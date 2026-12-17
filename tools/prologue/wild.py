@@ -43,6 +43,19 @@ def spread(sites, n, rng, tries=24):
     return chosen
 
 
+# 步速（像素/秒）。潜行最优先；「一直跑」×1.25，吃了面包 ×1.5，两者取大的，不叠加。
+WALK = 106
+SNEAK_SPEED = 53
+RUN_RATE = 1.25
+BREAD_RATE = 1.5
+
+
+def walk_speed(sneak, run=False, bread=False):
+    if sneak:
+        return SNEAK_SPEED
+    return WALK*max(RUN_RATE if run else 1, BREAD_RATE if bread else 1)
+
+
 def direction(dx, dy):
     return round(math.atan2(-dx,dy)*4/math.pi) % 8
 
@@ -72,6 +85,10 @@ class Field(Expedition, Signposts):
         self.wild = {}
         self.local = [dict() for _ in MAPS]
         self.walk_to = [None,None]
+        # 触屏摇杆推到底时自动跑，只在这次摇杆移动期间有效。
+        self.dash = [False,False]
+        # 关键时刻（如解锁路牌）置 True，rooms.py 会在一秒内存一次档。收服和进出门由 rooms.py 自己发现。
+        self.want_save = False
         self.notices = [None,None]
         self.finds = [set(),set()]
         self.harvest = {}
@@ -83,7 +100,7 @@ class Field(Expedition, Signposts):
         self.tracking = [None,None]
         for i,p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
-            p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, moving=False)
+            p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
             self.books.append([member(starter,1,TOWN)])
         for z, sites in enumerate(SITES):
             for j, spot in enumerate(spread(sites, POPULATION, self.rng)):
@@ -122,6 +139,7 @@ class Field(Expedition, Signposts):
         self.walk_to[i] = None
         self.tracking[i] = None
         self.axis[i] = None
+        self.dash[i] = False
         self.paths[i].clear()
         self.players[i]['moving'] = False
 
@@ -386,6 +404,11 @@ class Field(Expedition, Signposts):
             self.changes[seat]+=1
 
     def act(self,i,action,value):
+        if action == 'run':
+            # 「一直跑」是个人设置，对战中也能改。带布尔值时直接设定（客户端按本地记住的设置同步），否则切换。
+            p = self.players[i]
+            p['run'] = value if type(value) is bool else not p.get('run',False)
+            return
         if self.fights[i]:
             fight=self.fights[i]
             if isinstance(fight,Trial):return fight.act(i,action,value)
@@ -411,12 +434,15 @@ class Field(Expedition, Signposts):
         if action == 'interact':
             return self.interact(i,value)
         if action == 'axis':
-            if isinstance(value,list) and len(value)==2 and all(type(n) in (int,float) and -1<=n<=1 for n in value):
-                if self.life.lines[i] and not any(value): return
+            # 第三个数可选：触屏摇杆推到底时为 1，这次移动按跑步速度走。
+            if isinstance(value,list) and len(value) in (2,3) and all(type(n) in (int,float) and -1<=n<=1 for n in value):
+                dx,dy = value[:2]
+                if self.life.lines[i] and not (dx or dy): return
                 self.stop(i)
-                length = max(1, math.hypot(*value))
-                if any(value):
-                    self.axis[i] = (value[0]/length,value[1]/length,self.now+.34)
+                length = max(1, math.hypot(dx,dy))
+                if dx or dy:
+                    self.axis[i] = (dx/length,dy/length,self.now+.34)
+                    self.dash[i] = len(value)==3 and value[2]>0
         elif action == 'move':
             if isinstance(value,list) and len(value)==2 and all(type(n) is int and 0<=n<WIDTH*TILE for n in value):
                 self.stop(i)
@@ -574,7 +600,9 @@ class Field(Expedition, Signposts):
             if self.walk_to[i] and not self.paths[i]:
                 self.arrive(i)
                 continue
-            speed = 53 if p['sneak'] else 132.5 if self.life.sprint[i]>self.now else 106
+            # 单人模式的同伴跟着玩家的跑步设置走，免得被甩在后面。
+            run = p.get('run',False) or self.dash[i] or bool(self.solo and i and self.players[0].get('run',False))
+            speed = walk_speed(p['sneak'], run, self.life.sprint[i]>self.now)
             if self.tracking[i] is not None:
                 m = self.wild.get(self.tracking[i])
                 if not m or (math.dist(m['pos'],p['pos']) < 62 and visible(m['pos'],p['pos'],z)):

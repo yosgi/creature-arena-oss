@@ -3,18 +3,21 @@ import * as art from './art.js'
 import * as pad from './pad.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio } from './audio.js'
-// 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
-// 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
+// 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
+// 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
+// 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
 ;(function tvMode() {
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
   const padOn = () => [...(navigator.getGamepads?.() || [])].some(g => g && g.connected)
+  const pref = () => { try { return localStorage.getItem('prologue.tv') } catch { return null } }
   const want = () => q.get('tv') === '1' || parentTv() ||
-    (q.get('tv') !== '0' && window.parent === window && innerWidth >= 1600 &&
-     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())
+    (q.get('tv') !== '0' && window.parent === window && (pref() === 'on' || (pref() !== 'off' && innerWidth >= 1600 &&
+     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())))
   const apply = () => root.classList.toggle('tv', want())
   apply()
-  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize']) addEventListener(e, apply)
+  window.prologueTv = apply
+  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize', 'storage']) addEventListener(e, apply)
   if (window.parent !== window) setInterval(apply, 2000)
 })()
 // 同屏双人：couch.html 把两个本页放进同源 iframe，?couch=1 / ?couch=2 各占一个座位。
@@ -55,6 +58,7 @@ let enabled = false,
   timer,
   pressed = {},
   stick = null,
+  touchDash = false,
   stepAt = 0,
   walking = false
 const safeGet = (k) => {
@@ -197,7 +201,7 @@ function wire(packet) {
 }
 
 // 音效和野外配乐都由 audio.js 用 Web Audio 实时合成。同屏 2P 只放音效，配乐交给 1P，免得两份叠在一起。
-const audio = createAudio({ role: couchSeat === 2 ? 'secondary' : 'primary', stereo: !!couchSeat })
+const audio = createAudio({ role: couchSeat === 2 ? 'secondary' : 'primary', stereo: !!couchSeat, prefix: storePrefix + 'summer.audio.' })
 if (new URL(location.href).searchParams.has('debug')) window.__audio = audio
 // beep('caught') 放命名音效；旧的 beep(频率, 时长, 延迟) 映射成音高不同的 ui 提示音。
 function beep(hz = 580, sec = 0.1, delay = 0, opts) {
@@ -236,21 +240,117 @@ function music() {
   audio.music(null)
   if (current !== track) {
     song.src = './' + current + '.mp3'
-    song.volume = 0.24
     song.loop = true
     track = current
   }
-  song.volume = state?.scene.kind === 'letter' || state?.resting ? .045 : .24
+  song.volume = (state?.scene.kind === 'letter' || state?.resting ? .045 : .24) * audio.getVolumes().master
   if (song.paused) song.play().catch(() => {})
 }
 $('sound').onclick = () => {
-  enabled = !enabled
+  setMusic(!enabled)
+  beep()
+}
+function setMusic(on) {
+  enabled = on
+  remember('prologue.music', on ? '1' : '0')
   if (enabled) audio.unlock()
   audio.setEnabled(enabled)
   engine.push({ mute: !enabled })
   $('sound').textContent = enabled ? '音乐 开' : '音乐 关'
   music()
-  beep()
+  refreshPrefs()
+}
+// ---- 记住的设置 ----
+// 音乐开关、音量、一直跑、电视模式都写进 localStorage，同屏时按座位分开存（storePrefix）。
+// 电视模式是整块屏幕的事：单独打开时存 prologue.tv，同屏两座位共用父页面的 couch.prologue.tv。
+const tvKey = couchSeat ? 'couch.prologue.tv' : 'prologue.tv'
+const TV_LABEL = { auto: '自动', on: '开', off: '关' }
+function tvPref() {
+  try { return TV_LABEL[localStorage.getItem(tvKey)] ? localStorage.getItem(tvKey) : 'auto' } catch { return 'auto' }
+}
+function setTv(mode) {
+  try { localStorage.setItem(tvKey, mode) } catch {}
+  window.prologueTv?.()
+  try { if (couchSeat) parent.prologueTv?.() } catch {}
+}
+// 一直跑：本地记住的设置为准；没有记过就跟着服务端（存档里也有一份）。
+let runSynced = false
+function runPref() {
+  const v = safeGet('prologue.run')
+  return v === '1' ? true : v === '0' ? false : null
+}
+function toggleRun() {
+  if (state?.scene.kind !== 'field') return
+  const next = !state.players[me].run
+  remember('prologue.run', next ? '1' : '0')
+  runSynced = true
+  send('run', next)
+  toast(next ? '一直跑 · 开' : '一直跑 · 关')
+  beep(next ? 720 : 520, 0.05)
+}
+function syncRun() {
+  if (runSynced || state?.scene.kind !== 'field') return
+  runSynced = true
+  const want = runPref()
+  if (want !== null && want !== !!state.players[me].run) send('run', want)
+}
+function runIndicator() {
+  const el = $('run'), p = state.players[me]
+  if (!el) return
+  el.onclick = toggleRun
+  const on = !!p.run || touchDash
+  if (el.getAttribute('aria-pressed') !== String(on)) el.setAttribute('aria-pressed', on)
+  // 潜行优先：潜行时跑步不生效，标记变灰。
+  el.classList.toggle('muted', !!p.sneak)
+}
+let prefsBox = null
+function refreshPrefs() {
+  if (prefsBox?.isConnected) fillPrefs(prefsBox)
+}
+function fillPrefs(box) {
+  prefsBox = box
+  const vol = Math.round(audio.getVolumes().master * 100)
+  const run = state?.scene.kind === 'field' ? !!state.players[me].run : !!runPref()
+  box.innerHTML = '<h3>设置</h3>' +
+    '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>' +
+    '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
+    '<div class="prefRow"><span>一直跑<small>Shift · 手柄按下左摇杆 · 摇杆推到底</small></span><button id="prefRun" aria-pressed="' + run + '">' + (run ? '开' : '关') + '</button></div>' +
+    '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
+  $('prefMusic').onclick = () => setMusic(!enabled)
+  const step = (d) => {
+    audio.setVolumes({ master: Math.round(Math.min(1, Math.max(0, audio.getVolumes().master + d)) * 10) / 10 })
+    music()
+    refreshPrefs()
+    beep()
+  }
+  $('volDown').onclick = () => step(-0.1)
+  $('volUp').onclick = () => step(0.1)
+  $('volDown').disabled = vol <= 0
+  $('volUp').disabled = vol >= 100
+  $('prefRun').onclick = () => { toggleRun(); setTimeout(refreshPrefs, 150) }
+  $('prefTv').onclick = () => {
+    const order = ['auto', 'on', 'off']
+    setTv(order[(order.indexOf(tvPref()) + 1) % 3])
+    refreshPrefs()
+  }
+}
+addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
+let saveTimer = 0
+function flashSave() {
+  const el = $('saveFlash')
+  if (!el) return
+  el.hidden = false
+  // 贴在右上角按钮条的左边，不挡下面的互动按钮。
+  const nav = $('nav').getBoundingClientRect()
+  if (nav.width) {
+    el.style.right = Math.round(innerWidth - nav.left + 6) + 'px'
+    el.style.top = Math.round(nav.top + nav.height / 2 - el.offsetHeight / 2) + 'px'
+  }
+  el.classList.remove('show')
+  void el.offsetWidth
+  el.classList.add('show')
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show') }, 1100)
 }
 function toast(str) {
   $('toast').textContent = str
@@ -457,6 +557,7 @@ function connect(id) {
     if (data.code) {
       me = data.seat
       code = data.code
+      runSynced = false
       look = me
       engine.started = ''
       remember('summer.' + code, data.key)
@@ -473,6 +574,9 @@ function connect(id) {
     let old = state
     state = data
     syncBook(state)
+    syncRun()
+    // 关键时刻（收服、进出门）存完档，右上角闪一下存档图标。
+    if (old && typeof old.saveTick === 'number' && state.saveTick > old.saveTick) flashSave()
     if (state.scene.kind === 'field') {
       if(state.saved && (!old?.saved || old.scene.kind!=='field')){
         const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
@@ -1044,6 +1148,8 @@ function bindStick() {
       dist = Math.hypot(x, y)
     const r = Math.max(radius, dist)
     stick = dist < radius * 0.16 ? [0, 0] : [x / r, y / r]
+    // 触屏：摇杆推到底就自动跑。
+    touchDash = dist >= radius
     pad.firstChild.style.transform = 'translate(' + stick[0] * 31 + 'px,' + stick[1] * 31 + 'px)'
   }
   pad.onpointerdown = (e) => {
@@ -1057,6 +1163,7 @@ function bindStick() {
   }
   pad.onlostpointercapture = () => {
     stick = null
+    touchDash = false
     pad.firstChild.style.transform = ''
     steer()
   }
@@ -1072,7 +1179,10 @@ function near() {
 function update() {
   routeLabel()
   tutorialTick()
-  if (state.scene.kind === 'field') return field.update(state, me)
+  if (state.scene.kind === 'field') {
+    field.update(state, me)
+    return runIndicator()
+  }
   if ($('go')) {
     const a = state.scene
     $('go').textContent = state.ready[me]
@@ -1109,7 +1219,7 @@ function steer() {
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
   if (dx || dy || walking) {
-    send('axis', [dx, dy])
+    send('axis', touchDash && stick && (dx || dy) ? [dx, dy, 1] : [dx, dy])
     walking = !!(dx || dy)
   }
 }
@@ -1118,6 +1228,10 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
+  if (k === 'shift' && $('throwBall') && !ui.querySelector('dialog[open]')) {
+    if (!e.repeat) toggleRun()
+    return
+  }
   if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
     $('tripButton').click()
     return
@@ -1302,7 +1416,7 @@ const engine = (window.prologueEngine = {
   },
 })
 // ---- 同屏双人：手柄输入 ----
-// couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,lt,rt,back,start}}。nav 已带长按连发。
+// couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,l3,back,start}}。nav 已带长按连发。
 let padWalking = false, padSentAt = 0, padArenaHint = '', padRetreatAt = 0, padSneak = false
 function tapIf(id) {
   const el = $(id)
@@ -1320,6 +1434,7 @@ const PAD_KEYS = [
   ['X', ['reel', 'throwBall']],
   ['Y', ['challenge']],
   ['LB', ['sneak']],
+  ['L3', ['run']],
   ['Start', PANELS],
 ]
 let badged = []
@@ -1361,6 +1476,8 @@ function padField(p) {
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('throwBall')
   if (e.y) tapIf('challenge')
+  // 按下左摇杆切换「一直跑」。
+  if (e.l3) toggleRun()
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1505,6 +1622,7 @@ function padInput(p) {
     if (next || padWalking) {
       const started = !!next !== padWalking
       stick = next
+      touchDash = false
       padWalking = !!next
       $('stick').firstChild.style.transform = next ? 'translate(' + next[0] * 31 + 'px,' + next[1] * 31 + 'px)' : ''
       const now = performance.now()
@@ -1585,6 +1703,8 @@ async function boot() {
     loadDiscoveries()
     await art.init(data)
     if (couchSeat === 2) $('sound').hidden = true
+    // 记住的音乐开关。浏览器要等第一次点击或按键才出声（见文件末尾的解锁）。
+    if (safeGet('prologue.music') === '1') setMusic(true)
   } catch {
     panel('<p>素材加载中断</p>' + btn('reload', '重新载入'))
     on('reload', () => location.reload())

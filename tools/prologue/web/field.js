@@ -327,7 +327,9 @@ function backpack() {
     '<p class="wallet">金币 '+a.coins+'　香饵 '+a.bait+'</p>')+
     '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes)+'</span></h3>'+
     '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
-    '<p id="invitation"></p>'
+    '<p id="invitation"></p><section id="prefs"></section>'
+  // 设置区由 game.js 填（音乐、音量、一直跑、电视模式），它管本地存储。
+  dispatchEvent(new CustomEvent('prologue:prefs',{detail:$('prefs')}))
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{
@@ -537,7 +539,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="release" hidden>放生 · +5 金</button>'+
     '<button id="inspectPlace" hidden></button><button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
     '<section class="catchControls"><div id="wildFocus"></div><div class="row">'+
-    '<button id="sneak">潜行</button></div>'+
+    '<button id="sneak">潜行</button><button id="run" aria-pressed="false" title="一直跑">跑</button></div>'+
     '<div class="row"><button id="challenge">对战</button>'+
     '<button class="gold" id="throwBall"><i></i><span>投球</span></button></div></section>'+
     '<dialog id="fieldSheet"><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
