@@ -24,6 +24,8 @@ from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DEL
 from journey import Expedition, SPOTS, TRACKS,traits
 # 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
 from chapter1 import ChapterOne
+# 第二章的剧情：栗子、分头取证、两场合作战、最后一封信和末班车（chapter2.py）。
+from chapter2 import ChapterTwo
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -94,7 +96,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -140,6 +142,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.init_journey(seed)
         self.init_signs()
         self.init_ch1()
+        self.init_ch2()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -153,9 +156,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
             elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random()<.35:key=POOLS[z][1]
             elif self.sky in ('小雨','阵雨','雷雨') and zone.get('rain_pichu') and self.eco.random()<.38:key='pichu'
             elif zone.get('night_key') and self.life.night(self.now) and self.eco.random()<.3:key=zone['night_key']
+            elif zone.get('dusk_key') and self.dusk() and self.eco.random()<.06:key=zone['dusk_key']
         key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
-            # 夜行的雾翅蛾：白天抽到它就再抽一次（开局的保底位不受影响）。
+        for _ in range(6):
+            # 夜行的雾翅蛾、黑暗鸦、钟表鸮白天抽到就重抽；黄昏才出来的纸鹤灵别的时候抽到也重抽（开局的保底位不受影响）。
+            off_hours = hasattr(self,'sky') and (zone.get('night_key')==key and not self.life.night(self.now)
+                                                or zone.get('dusk_key')==key and not self.dusk())
+            if not off_hours:
+                break
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
         if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
@@ -182,6 +190,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         m = self.spawn(z,spot,key)
         m.update(rank=rank,level=level if level is not None else self.rng.randint(low,high))
         return m
+
+    def dusk(self):
+        """黄昏：16–20 点（柿子巷的纸鹤灵只在这时出来）。"""
+        return 16<=self.life.hour(self.now)<20
 
     def take(self,m):
         del self.local[m['region']][m['id']]
@@ -667,6 +679,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.tick_trip()
         self.tick_skills()
         self.tick_ch1()
+        self.tick_ch2()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']
