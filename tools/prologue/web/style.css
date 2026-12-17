@@ -1664,3 +1664,39 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 #evoCeremony.gentle.morph .evoOld { opacity:.5 }
 #evoCeremony.gentle.reveal .evoNew { opacity:1 }
 #evoCeremony.gentle.reveal .evoOld { opacity:0 }
+
+/* 商店的新货：今日特价、要徽章的货、喂成长果干、衣柜、HUD 上的效果倒计时（shop.js）。 */
+.itemRow small.count { color:#e6cf93 }
+.itemRow em.deal {
+  font-style:normal; font-size:11px; margin-left:6px; padding:1px 6px; border-radius:8px;
+  background:#ffcf6b; color:#3a2610; white-space:nowrap
+}
+.itemRow.special { background:linear-gradient(90deg,#ffcf6b1c,transparent 70%) }
+.itemRow.locked .itemIcon { filter:grayscale(.85) brightness(.75) }
+.itemRow.locked strong { color:#a9c1bb }
+.feedRow { display:flex; flex-wrap:wrap; gap:6px; padding:0 0 9px 41px }
+.feedRow button { margin:0; font-size:13px; padding:5px 10px; min-height:36px; border-radius:8px }
+.wardrobeTitle { margin:6px 0 4px; font-size:14px; color:#ffd981; border-top:1px solid #a4c7b929; padding-top:8px }
+#wardrobe { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:6px; padding-bottom:9px }
+#wardrobe button {
+  display:flex; flex-direction:column; align-items:center; gap:2px; margin:0; padding:4px 2px;
+  font-size:12px; min-height:0; border-radius:8px; line-height:1.2
+}
+#wardrobe canvas { width:42px; height:45px; image-rendering:pixelated }
+#wardrobe button[aria-pressed=true] { background:#235f50; color:#b3ffd1; border-color:#7bb9a1 }
+#effectChips {
+  position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  display:flex; gap:5px; pointer-events:none; z-index:3
+}
+.effectChip {
+  display:flex; align-items:center; gap:3px; padding:2px 8px 2px 3px; border-radius:14px;
+  background:#142f34d9; border:1px solid #ffe5a566; color:#ffe7ad; font-size:12px; font-variant-numeric:tabular-nums
+}
+.effectChip .itemIcon { width:18px; height:18px; filter:none }
+.effectChip b { color:#9ff0c4; font-weight:600 }
+/* 窄屏顶上一排已经挤满（小地图、存档提示、音乐、离开）：效果倒计时改放在左边按钮列下面，竖着排。 */
+@media(max-width:600px) {
+  #effectChips { left:max(14px,env(safe-area-inset-left)); transform:none; flex-direction:column; align-items:flex-start;
+    top:calc(max(12px,env(safe-area-inset-top)) + 232px) }
+  .indoors #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 140px) }
+}

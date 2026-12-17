@@ -74,6 +74,16 @@ export function details(art,c,scene,z,positions,t) {
     glow(u,v,15,'#adfff9cc')
     rect(u-1,v-5,2,10,'#f9ffd6');rect(u-4,v-1,8,2,'#f9ffd6')
   }
+  // 寻踪罗盘：本区的隐藏小路和足迹远远就闪，画成一圈金色的光和一个小爪印（shop.py view_extra）。
+  for(const [i,j] of scene.compass||[]) {
+    const u=i*24+12,v=j*24+12,k=(t*1.4+i*.37)%1
+    c.globalAlpha=1-k
+    c.beginPath();c.ellipse(u,v,6+k*14,3+k*7,0,0,7);c.lineWidth=2;c.strokeStyle='#ffd86a';c.stroke()
+    c.globalAlpha=1
+    glow(u,v,12,'#ffe28a88')
+    for(const [a,b] of [[-4,-3],[0,-5],[4,-3]]) oval(u+a,v+b,1.6,1.6,'#5a3b22')
+    oval(u,v+1,3,2.4,'#5a3b22')
+  }
   scene.lines.forEach((cast,i)=>{
     if(!cast) return
     const [a,b,bite]=cast,[x,y]=positions[i]

@@ -155,6 +155,8 @@ async function test() {
       const bag=async p=>p.evaluate(()=>window.testRoom.scene.bag)
       await a.keyboard.press('b')
       await a.waitForSelector('#inventory')
+      // 衣柜：还没买衣服时只有「原本的样子」，而且是穿着的。
+      assert.equal(await a.locator('#wardrobe [data-outfit=""][aria-pressed="true"]').count(),1)
       await shot(a,'bag-desktop')
       await click(a,'closeSheet')
       await click(b,'clock')
@@ -162,6 +164,11 @@ async function test() {
       await b.locator('#exits button').filter({hasText:'道具商店'}).click()
       await b.waitForSelector('#shop')
       await shot(b,'supplies')
+      // 货架：原来的几样排在前面，后面是追加的货、服装和一行今日特价（shop.py）。
+      assert.equal(await b.locator('#shop .itemRow.special').count(),1)
+      // 要的徽章比手里多的货一律禁用；每家店都卖一套服装。
+      for(const row of await b.locator('#shop .itemRow.locked').all()) assert(await row.locator('button').isDisabled())
+      assert.equal(await b.locator('#shop .itemRow').filter({hasText:'服装'}).count()>=1,true)
       await b.locator('[data-buy="1"]').click()
       await b.waitForFunction(()=>window.testRoom.scene.bag.balls===15)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.coins),8)

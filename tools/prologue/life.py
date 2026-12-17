@@ -4,6 +4,8 @@ from random import Random
 
 from encounter import member
 from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours, route
+# 商店货架、每日特价、新道具的效果和服装（shop.py）。
+import shop
 
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
@@ -44,6 +46,8 @@ ITEMS = {
     'bait': ('香饵', 9, '稀有咬钩率升至 35%，多留 1 秒。'),
     'bread': ('蜂蜜面包', 3, '步速 +50%，持续 90 秒。'),
 }
+# 新道具（青羽球、驱兽香囊……）的名字、上限和说明在 shop.SHOP_ITEMS，同形并进来。
+ITEMS.update(shop.SHOP_ITEMS)
 BALLS = [('balls',1,5), ('balls',5,22)]
 # 键是房间在 ROOMS 里的位置（= 住在那间屋的住户编号），按房间 ID 取。
 GOODS = {
@@ -52,6 +56,8 @@ GOODS = {
     ROOM_POS['room.bakery']: [('bread',1,9)] + BALLS,
     ROOM_POS['room.herbalist']: BALLS,
 }
+# 雾港新开的两处自助柜台（归巢会会馆、修船坊）。每家店追加的货架和每日特价见 shop.EXTRA / shop.SPECIALS。
+GOODS.update(shop.COUNTER_POS)
 HOUR = 20
 
 
@@ -123,6 +129,8 @@ class Life:
         self.ticket = 0
         self.found = set()
         self.votes = [None,None]
+        # 持续效果、衣柜、今日特价买过没有、睡到早上的次数（shop.py）。
+        shop.init_life(self)
 
     def hour(self,now):
         return (self.offset + now) / HOUR % 24
@@ -145,6 +153,8 @@ class Life:
             f.notice(i,'等好友也选同一时间。')
             return f.notice(1-i,'好友想休息到%d点。点背包一起休息。'%hour)
         self.votes = [None,None]
+        # 睡到早上算新的一天：每日特价换一样（钟点会被拨回去，单看钟点数不出天数）。
+        self.dawns += hour==8
         self.offset = hour*HOUR-f.now
         self.residents = [Resident(n,f.now,hour==20) for n in range(len(PEOPLE))]
         for j in range(2):
@@ -156,7 +166,7 @@ class Life:
         self.talk[i] = dict(id=self.ticket,n=n,counter=counter,
                             name="自助柜台" if counter else PEOPLE[n][0],
                             text="把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)],
-                            offers=GOODS.get(n),message='')
+                            offers=shop.offers(self,f,i,n,GOODS[n]) if n in GOODS else None,message='')
 
     def buy(self,f,i,request):
         panel = self.talk[i]
@@ -165,34 +175,29 @@ class Life:
         ticket,slot = request
         n = panel['n']
         if (type(ticket) is not int or ticket!=panel['id'] or
-                type(slot) is not int or not 0<=slot<len(GOODS[n])):
+                type(slot) is not int or not 0<=slot<len(panel['offers'])):
             return
-        z,x,y = self.post(n)
-        if panel['counter']:
-            z,x,y = n+OUTDOORS,5,3
+        # 自助柜台在屋里 (5,3)；雾港的柜台屋里没有住户，不能按住户编号取位置。
+        z,x,y = (n+OUTDOORS,5,3) if panel['counter'] else self.post(n)
         p = f.players[i]
         if p['region']!=z or dist(p['pos'],center(x,y))>26:
             self.talk[i] = None
             return
-        item,qty,cost = GOODS[n][slot]
-        name,limit,_ = ITEMS[item]
-        bag = self.bags[i]
+        item = panel['offers'][slot][0]
         self.ticket += 1
         panel['id'] = self.ticket
-        if not f.ch4_shop_ok(i,item):
-            # 第四章托球日：球在归巢会保管着，这时买的会在取回时被背包上限截掉，所以先不卖。
+        if not f.ch4_shop_ok(i,'balls' if item in shop.BALL_KINDS else item):
+            # 第四章托球日：球在归巢会保管着，这时买的会在取回时被背包上限截掉，所以先不卖。新出的几种球也一样。
             from chapter4 import SHOP_HOLDING
             panel['message'] = SHOP_HOLDING
-        elif self.coins[i]<cost:
-            panel['message'] = '零钱不够了。'
-        elif bag[item]+qty>limit:
-            panel['message'] = f'{name}最多带 {limit} 个。'
         else:
-            self.coins[i] -= cost
-            bag[item] += qty
-            panel['message'] = f'{name} +{qty}　金币 −{cost}'
+            panel['message'] = shop.purchase(self,f,i,n,panel['offers'][slot])
+        # 特价可能换了、徽章可能多了：每买一次都按现在的情况重排货架（顺序不变，下标照旧）。
+        panel['offers'] = shop.offers(self,f,i,n,GOODS[n])
 
     def use(self,f,i,value):
+        if shop.use(self,f,i,value):
+            return
         bag = self.bags[i]
         if value=='bread' and bag['bread'] and self.sprint[i]<=f.now:
             bag['bread'] -= 1
@@ -276,7 +281,7 @@ class Life:
                       r.n in GOODS,r.direction,r.moving] for r in self.residents if r.z==z]
         lines = [None if not l or l[0]!=z else [l[1],l[2],f.now>=l[3],l[5]] for l in self.lines]
         other = self.votes[1-i]
-        return dict(minutes=int(self.hour(f.now)*60),coins=self.coins[i],bag=self.bags[i].copy(),
+        return shop.view_extra(self,f,i,dict(minutes=int(self.hour(f.now)*60),coins=self.coins[i],bag=self.bags[i].copy(),
                     sprint=max(0,round(self.sprint[i]-f.now)),lines=lines,people=residents,
                     conversation=self.talk[i],routes=routes,glints=glints,pier=PIERS.get(z),
-                    counter=z-OUTDOORS in GOODS,invitation=other[0] if other and other[1]>f.now else None)
+                    counter=z-OUTDOORS in GOODS,invitation=other[0] if other and other[1]>f.now else None))
