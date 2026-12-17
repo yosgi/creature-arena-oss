@@ -5,7 +5,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+import struct
+try:
+    from PIL import Image
+except ImportError:  # 部署机器没装 Pillow：尺寸和色彩模式从 PNG 文件头读，逐行内容检查跳过。
+    Image = None
 
 import field_data
 from encounter import member, reward
@@ -61,9 +65,15 @@ class AssetTest(unittest.TestCase):
                     a = anims[name]
                     fw, fh = int(a.findtext('FrameWidth')), int(a.findtext('FrameHeight'))
                     frames = len(a.findall('./Durations/Duration'))
-                    img = Image.open(base / f'{name}-Anim.png')
-                    self.assertEqual(img.size, (fw * frames, fh * 8))
-                    self.assertEqual(img.mode, 'RGBA')
+                    path = base / f'{name}-Anim.png'
+                    head = path.read_bytes()[:26]
+                    self.assertEqual(head[:8], b'\x89PNG\r\n\x1a\n')
+                    w, h, depth, color = struct.unpack('>IIBB', head[16:26])
+                    self.assertEqual((w, h), (fw * frames, fh * 8))
+                    self.assertEqual((depth, color), (8, 6))  # 8 位 RGBA
+                    if Image is None:
+                        continue
+                    img = Image.open(path)
                     # 每个朝向的第一帧都画了东西，脚底附近不越出 24–48 像素的身高。
                     for row in range(8):
                         box = img.crop((0, row * fh, fw, (row + 1) * fh)).getbbox()
