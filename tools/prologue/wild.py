@@ -180,7 +180,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
             if near and crowd < PERCH_CAP:
                 spot = list(self.rng.choice(near))
             else:
-                key = self.rng.choice([k for k in POOLS[z] if k!=key])
+                # 按正常权重从本区别的物种里重抽，跳过夜行 / 黄昏物种（评审 C12）。
+                off = {zone.get('night_key'), zone.get('dusk_key')}
+                rest = [(k,w) for k,w in zip(POOLS[z],WEIGHTS) if k not in off]
+                if rest:
+                    key = self.rng.choices([k for k,_ in rest],[w for _,w in rest])[0]
         if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]

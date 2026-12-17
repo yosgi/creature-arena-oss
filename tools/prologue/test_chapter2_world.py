@@ -187,6 +187,16 @@ class Pools(unittest.TestCase):
             m = f.spawn(TOWNLET, list(SITES[TOWNLET][0]))
             f.local[TOWNLET][m['id']] = m
         self.assertLessEqual(sum(m['key'] == 'venonat' for m in f.local[TOWNLET].values()), PERCH_CAP)
+        # 满员后重抽按正常权重，不会抽回夜行物种（评审 C12）。
+        f.local[TOWNLET].clear()
+        for _ in range(PERCH_CAP):
+            m = f.spawn(TOWNLET, list(SITES[TOWNLET][0]), 'venonat')
+            f.local[TOWNLET][m['id']] = m
+        with mock.patch.object(f.eco, 'random', return_value=.1):
+            keys = [f.spawn(TOWNLET, list(SITES[TOWNLET][0]))['key'] for _ in range(200)]
+        self.assertNotIn('venonat', keys)
+        common = POOLS[TOWNLET][0]
+        self.assertGreater(keys.count(common), keys.count(POOLS[TOWNLET][6]))
 
     def test_lane_pool_has_seven_species(self):
         # 评审 C11：柿子巷七个保底位各不相同，稀有位是蒸汽蜗（不是好斗物种，可以进小镇）。
