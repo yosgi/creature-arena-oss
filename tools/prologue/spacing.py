@@ -5,13 +5,16 @@
   CLEAR 格以内不刷野生伙伴，玩家走过去说话时按钮不会被旁边的伙伴抢走。
 - 补位：被收服或跑掉后，在本区离现有伙伴最远的空地上补一只。
 - 走动：不往别的伙伴身边凑（GAP 以内只许走远），不钻进互动点 KEEP_OUT 格以内，不往住户身边凑，离家不超过 ROAM。
+- 住户（life.Resident）：停脚、发呆的格子离对战地点和门 REST 格以外；走路时能绕开对战地点就绕开。
 """
 import math
+from collections import deque
 from functools import lru_cache
 
+import journey
 from journey import SPOTS, TRAILS
 from life import PEOPLE, STROLLS, PIERS, PASSAGES
-from regions import SITES, GATES, SIGNS, OUTDOORS, TILE, cell
+from regions import SITES, GATES, SIGNS, OUTDOORS, STORM_ZONES, TILE, cell, center, clear, neighbours, route
 from skills import BY_ZONE
 
 # 格（切比雪夫距离，和 regions.near_gate 一致）：这些地方周围不刷野生伙伴。
@@ -22,6 +25,13 @@ KEEP_OUT = 2
 GAP = 2*TILE
 # 像素：离家最远走这么远。友好 / 好奇跟着玩家最多 130（temperament.LEASH_SOCIAL），好斗冲锋不受限。
 ROAM = 150
+# 格（切比雪夫距离）：住户不在对战地点和门这么近的地方停下（test_layout.py 也按这个量）。
+REST = 2
+# 住户为了绕开对战地点最多多走这么多倍的路（再加 4 格），再远就照常走。
+DETOUR = 1.5
+# 会开打的地点：霸主、道馆、精英（藏身处）、传说，以及约劲敌战的地方。
+BATTLE_KINDS = ('boss', 'gym', 'elite', 'legend')
+DUEL_SPOTS = ('rival2', 'rival3', 'station_bench')
 
 
 @lru_cache(None)
@@ -138,3 +148,73 @@ def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
         if d < GAP and d < math.dist(pos, o):
             return False
     return True
+
+
+@lru_cache(None)
+def battle_cells(z):
+    """z 区里对战地点会出现的所有格子：原位、暴鲤龙解网后挪到的几处、卡比兽醒后的位置、
+    霸主让开后的位置、雷雨时雷公的落点、精英的藏身处。和 journey.locations / spots_for 一致。"""
+    out = set()
+    for k, s in SPOTS.items():
+        if s['kind'] not in BATTLE_KINDS and k not in DUEL_SPOTS:
+            continue
+        if k == 'raikou' and z in STORM_ZONES:
+            out.add(journey.STORM_SPOT)
+        if s['z'] != z:
+            continue
+        if s['kind'] == 'elite':
+            out.add(tuple(TRAILS[k][2]))
+            continue
+        out.add((s['x'], s['y']))
+        if k == 'bay':
+            out.update(journey.BAY_PATH)
+        elif k == 'road':
+            out.add(journey.ROAD_AWAKE)
+        elif k == 'hollow':
+            out.add((s['x']+2, s['y']))
+    return frozenset(out)
+
+
+def _ring(points, r):
+    return frozenset((x+dx, y+dy) for x, y in points for dx in range(-r, r+1) for dy in range(-r, r+1))
+
+
+@lru_cache(None)
+def no_rest(z):
+    """住户不在这些格子停下：对战地点和出入口（通路、门）REST 格以内。"""
+    return _ring(battle_cells(z) | {(g['x'], g['y']) for g in GATES[z]}, REST)
+
+
+@lru_cache(None)
+def rest_spot(z, x, y):
+    """住户要在 (x, y) 停下：落在 no_rest 里就换成最近的、走得过去的空格（按步数找），找不到原样返回。"""
+    avoid = no_rest(z)
+    if (x, y) not in avoid:
+        return x, y
+    seen = {(x, y)}
+    todo = deque([(x, y)])
+    while todo:
+        q = todo.popleft()
+        if q not in avoid:
+            return q
+        for n in neighbours(*q):
+            if n not in seen and clear(center(*n), z):
+                seen.add(n)
+                todo.append(n)
+    return x, y
+
+
+def _length(pos, path):
+    """route 的路径（终点在前）有多长，像素。"""
+    return sum(math.dist(a, b) for a, b in zip([pos]+path[::-1], path[::-1]))
+
+
+def stroll_route(pos, x, y, z):
+    """住户走路：能绕开对战地点 REST 格以内就绕开（软约束）；绕路超过 DETOUR 倍加 4 格或绕不开就照常走。"""
+    dest = center(x, y)
+    plain = route(pos, dest, z, travel=True)
+    walls = _ring(battle_cells(z), REST) - {cell(pos), (x, y)}
+    around = route(pos, dest, z, travel=True, blocked=walls) if plain else []
+    if around and _length(pos, around) <= DETOUR*_length(pos, plain)+4*TILE:
+        return around
+    return plain

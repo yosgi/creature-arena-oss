@@ -163,8 +163,8 @@ def register(j):
     # 剧情地点。
     spot('reluctant', Z('sand_halls'), 40, 37, '不肯比赛的陶俑兵', 'story', 'terracot')
     spot('buoy', Z('sand_halls'), 22, 32, '半埋的旧浮标', 'story')
-    spot('suyan', Z('room.sandstone_gym'), 2, 6, '馆主宿岩', 'story')
-    spot('taiyi', Z('room.deepwood_gym'), 2, 6, '馆主苔衣', 'story')
+    spot('suyan', Z('room.sandstone_gym'), 1, 6, '馆主宿岩', 'story')
+    spot('taiyi', Z('room.deepwood_gym'), 1, 6, '馆主苔衣', 'story')
     spot('heart_talk', Z('elder_heart'), 27, 24, '古树下的两张折凳', 'story')
     spot('rival2', Z('elder_heart'), 50, 24, '根桥', 'story')
     for k in ('elite_deepwood', 'elite_elder', 'elite_stones', 'elite_halls'):

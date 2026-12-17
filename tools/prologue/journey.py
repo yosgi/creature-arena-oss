@@ -46,7 +46,7 @@ for n,(zid,form,x,y,lv,land,hint) in enumerate([
     ('moonview_cave','steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
     ('red_rock_valley','arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
     ('evergreen_wood','beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
-    ('windmill_meadow','rapidash',45,31,5,'lava','草叶上闪着火星。'),
+    ('windmill_meadow','rapidash',44,31,5,'lava','草叶上闪着火星。'),
     ('ranch','heracross',22,33,6,'grass','树皮上有一排角印。'),
     ('starfall_lake','lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
     ('rocky_shore','rhydon',27,30,6,'sand','岸边有一堆刚碎的石块。'),
@@ -70,11 +70,11 @@ spot('lost_prints0',Z('maple_wood'),30,19,'小小的脚印',transient=True)
 spot('lost_prints1',Z('maple_wood'),36,13,'小小的脚印',transient=True)
 spot('xiaoman',Z('maple_wood'),42,9,'小满','story',transient=True)
 spot('xiaoman_tent',Z('room.homing_tent'),2,6,'小满','story')
-spot('tent_keeper',Z('room.homing_tent'),4,4,'归巢会的苇姨','story')
-spot('hatch_nest',Z('room.homing_tent'),6,6,'孵蛋箱','story')
+spot('tent_keeper',Z('room.homing_tent'),4,3,'归巢会的苇姨','story')
+spot('hatch_nest',Z('room.homing_tent'),7,5,'孵蛋箱','story')
 # 枫桥镇车站的售票处、站台长椅和枫桥双人道馆由下面的 install_maple() 登记（坐标见 MAPLE_PLACES）。
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
-spot('lamplight',Z('tide_town'),30,34,'灯塔下的老电龙','story','ampharos')
+spot('lamplight',Z('tide_town'),31,34,'灯塔下的老电龙','story','ampharos')
 # 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
 LAMP_KEY={Z('room.lighthouse'),Z('room.photo_studio'),Z('room.wreck_hold')}
 LAMP_ROOMS=LAMP_KEY|{Z('room.windmill'),Z('room.bakery'),Z('room.miner_shelter')}
@@ -85,16 +85,21 @@ LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴�
       '电龙靠着你坐下，尾巴上的灯慢慢暗了。它好像没那么着急了。')
 LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是浪花。'
           '电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。')
-for n,(x,y) in enumerate([(26,36),(36,38),(44,36)]):
+# 暴鲤龙每解开一张网换一处（下标 = 解开的网数，locations 用）。几处都离沉船底舱的门、钓鱼栈桥至少 3 格，免得按钮抢在一起。
+BAY_PATH=[(34,36),(34,38),(37,39),(40,38)]
+# 卡比兽被叫醒后挪到的格子；雷雨时雷公落在别的雷雨区的格子（locations 用，spacing.battle_cells 也读）。
+ROAD_AWAKE=(36,29)
+STORM_SPOT=(32,24)
+for n,(x,y) in enumerate([(26,34),(40,35),(44,36)]):
     spot('net'+str(n),Z('shipwreck_bay'),x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
 for row in [
-    ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,22,'撕掉一角的照片'),
+    ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,23,'撕掉一角的照片'),
     ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
-    ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',40,32,'重复落下的花束'),
-    ('flute','windmill_meadow',36,23,'磨坊外的竹笛'),('nest','evergreen_wood',36,21,'嗡嗡作响的蜂巢'),
-    ('spring','starfall_lake',30,33,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
+    ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',38,32,'重复落下的花束'),
+    ('flute','windmill_meadow',33,19,'磨坊外的竹笛'),('nest','evergreen_wood',38,21,'嗡嗡作响的蜂巢'),
+    ('spring','starfall_lake',32,31,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
     ('rock','rocky_shore',30,24,'松动的岩壁'),('lamp','moonview_cave',34,26,'熄灭的矿灯'),
-    ('ford','starfall_lake',33,26,'漂浮的木桶')]:
+    ('ford','starfall_lake',33,27,'漂浮的木桶')]:
     key,zid,*rest=row
     spot(key,Z(zid),*rest)
 LEGENDS={
@@ -108,8 +113,8 @@ LEGENDS={
 # 雷公、炎帝、水君始终 10 级；2 枚徽章以后梦幻升到 14 级、凤王升到 13 级（凤王 14 级时探针单人胜率只有 33%）。
 # 2 枚以下全部和原来一样是 10 级。
 for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
-                         ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',30,27,'grass'),
-                         ('ho-oh','tide_town',27,31,'lava')]:
+                         ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',29,27,'grass'),
+                         ('ho-oh','tide_town',26,29,'lava')]:
     spot(key,Z(zid),x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
          **({'power':{'entei':2.8,'mew':1.6}[key]} if key in ('entei','mew') else {}))
 
@@ -131,7 +136,7 @@ MAPLE_KEEPSAKE={'ticket_booth':'return_ticket','station_bench':'bench_duel'}
 MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
              'station_bench':dict(name='站台长椅',kind='hook',form='')}
 # 三处地点的坐标：道馆在 room.maple_gym 里，售票处和长椅在枫桥镇北边的车站前。
-MAPLE_PLACES={'maple':('room.maple_gym',5,4),'ticket_booth':('maple_bridge',30,15),
+MAPLE_PLACES={'maple':('room.maple_gym',5,4),'ticket_booth':('maple_bridge',29,15),
               'station_bench':('maple_bridge',36,15)}
 
 
@@ -619,12 +624,12 @@ class Expedition:
             k=s['id']
             if (self.storm_zone if k=='raikou' else s['z'])!=z or not self.visible_spot(s):continue
             point=dict(s)
-            if k=='raikou' and z!=s['z']:point.update(x=32,y=24,z=z)
+            if k=='raikou' and z!=s['z']:point.update(x=STORM_SPOT[0],y=STORM_SPOT[1],z=z)
             if k=='bay':
                 freed=sum(n in self.flags for n in STEPS[k])
-                point['x'],point['y']=[(34,36),(36,36),(38,37),(40,37)][freed]
+                point['x'],point['y']=BAY_PATH[freed]
                 point['freed']=freed
-            if k=='road' and k in self.flags:point.update(x=36,y=29)
+            if k=='road' and k in self.flags:point.update(x=ROAD_AWAKE[0],y=ROAD_AWAKE[1])
             if k=='hollow' and k in self.flags:point.update(x=s['x']+2)
             if k=='village' and self.flags.get(k)=='散去幻境':point['form']=''
             if k in self.flags and s['kind']=='clue' and k not in SKILLS:

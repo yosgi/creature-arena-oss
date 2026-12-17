@@ -186,7 +186,7 @@ def register(j):
     spot('b_log', Z('room.lab_archive'), 3, 4, '卡住的档案柜', 'story')
     spot('fusebox', Z('room.lab_main'), 3, 4, '总闸柜', 'story')
     spot('rival3', Z('cliff_wind'), 10, 20, '断崖铁索桥', 'story')
-    spot('lan', Z('room.gorge_gym'), 2, 6, '馆主岚', 'story')
+    spot('lan', Z('room.gorge_gym'), 1, 6, '馆主岚', 'story')
     for k in ('elite_gorge', 'elite_cliff', 'elite_lab'):
         j.TRAILS[k] = j.plan_trail(k)
 
