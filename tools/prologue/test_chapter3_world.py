@@ -5,7 +5,9 @@ import json
 import tempfile
 import unittest
 from collections import deque
+import math
 from pathlib import Path
+from unittest.mock import patch
 
 import chapter3
 import journey
@@ -27,7 +29,7 @@ ROOM_IDS = ('room.sandstone_gym', 'room.deepwood_gym')
 CH1 = {Z(z) for z in ('maple_wood', 'orchard_slope', 'maple_bridge')}
 CH3_KEYS = {k for k, s in journey.SPOTS.items()
             if (s['z'] if s['z'] < OUTDOORS else ROOMS[s['z'] - OUTDOORS][0]) in NEW}
-FORBIDDEN = ('白川', '实验')
+FORBIDDEN = ('白川', '实验', '十年')
 
 
 def win(f, i, *keys):
@@ -252,13 +254,68 @@ class HeartAndRival(Helpers, unittest.TestCase):
         f = field()
         win(f, 0, *GYMS)
         self.do(f, 'rival2', 'duel')
+        self.assertTrue(f.fights[0].rival2)
         f.finish(0, 'retreat')
         self.assertEqual('waiting', f.ch3['rival']['state'])
-        self.assertIsNone(f.ch3['rival']['pending'])
         f.close_result(0)
         f.act(0, 'duel', None)
+        self.assertFalse(f.fights[0].rival2)
         f.finish(0, 'A')
         self.assertEqual('waiting', f.ch3['rival']['state'])
+
+    def test_declined_invite_then_bench_duel_does_not_count(self):
+        """评审 D1：拒绝根桥的邀请后，900 秒内没通关的好友发起长椅约战，不能被记成第二次劲敌战。"""
+        f = field(solo=False)
+        win(f, 0, *GYMS)
+        self.do(f, 'rival2', 'duel', 0)
+        v = f.invite
+        self.assertTrue(v['rival2'])
+        f.act(1, 'reply', [v['ticket'], False])
+        self.assertIsNone(f.invite)
+        f.now += 300
+        f.request(1, 'bench_duel')
+        v = f.invite
+        self.assertFalse(v['rival2'])
+        f.act(0, 'reply', [v['ticket'], True])
+        trial = f.fights[1]
+        self.assertTrue(trial.duel)
+        self.assertFalse(trial.rival2)
+        f.finish(1, 'A')
+        self.assertEqual('waiting', f.ch3['rival']['state'])
+        self.assertEqual([None, None], f.ch3['rival']['result'])
+        self.assertFalse(f.ch3_goal_done(0, 'rival2'))
+        self.assertFalse(f.ch3_goal_done(1, 'rival2'))
+        # 过期的邀请也一样：再按根桥，等邀请过期，之后的普通约战不算。
+        for i in (0, 1):
+            f.close_result(i)
+        self.do(f, 'rival2', 'duel', 0)
+        f.now = f.invite['until'] + 1
+        f.tick(.1)
+        self.assertIsNone(f.invite)
+        f.request(0, 'duel')
+        f.act(1, 'reply', [f.invite['ticket'], True])
+        f.finish(0, 'A')
+        self.assertEqual('waiting', f.ch3['rival']['state'])
+
+    def test_a_long_rival_duel_still_counts(self):
+        """评审 D2：根桥的对战打了 901 秒以上才结束，结果照样记下。"""
+        f = field()
+        win(f, 0, *GYMS)
+        self.do(f, 'rival2', 'duel')
+        f.now += 1500
+        f.finish(0, 'A')
+        self.assertEqual(('done', 'victory'), (f.ch3['rival']['state'], f.ch3['rival']['result'][0]))
+
+    def test_while_away_the_ai_still_helps_in_coop(self):
+        """评审 D4：劲敌离队只挡对战；道馆的共同挑战仍由 AI 同伴接第二席，单人不会卡住。"""
+        f = field()
+        win(f, 0, *GYMS)
+        self.duel(f, 'A')
+        self.assertTrue(f.ch3_rival_away())
+        self.do(f, 'sandstone', 'coop')
+        self.assertIsInstance(f.fights[0], Trial)
+        self.assertEqual([0, 1], f.fights[0].seats)
+        self.assertIn('约不了对战', chapter3.SOLO_AWAY)
 
 
 class Stele(Helpers, unittest.TestCase):
@@ -309,9 +366,43 @@ class Legend(unittest.TestCase):
         self.assertNotIn(f.sky, chapter3.RAINY)
         self.assertTrue(any(f.sky_at(t - d) in chapter3.RAINY for d in range(30, 901, 30)))
         self.assertTrue(f.visible_spot(journey.SPOTS['elderheart']))
-        # 同一个清晨，雨还在下：不出现。
-        f.sky = '小雨'
-        self.assertFalse(f.ch3_legend_ready())
+        # 窗口外不会自己出现：换一个从没出现过的世界，同一时刻下着雨就不出现。
+        g = field()
+        win(g, 0, *GYMS)
+        g.now, g.sky = t, '小雨'
+        self.assertFalse(g.ch3_legend_ready())
+
+    def test_it_stays_once_it_has_appeared(self):
+        """评审 D6：出现后留到当天结束（至少 LEGEND_STAY 秒），一场打得久的对战不会因为窗口过了而白打。"""
+        f = field()
+        win(f, 0, *GYMS)
+        t = self.find(f, True)
+        self.assertGreaterEqual(f.ch3_legend_until - t, chapter3.LEGEND_STAY)
+        f.now, f.sky = t + chapter3.LEGEND_STAY - 1, '小雨'
+        self.assertTrue(f.ch3_legend_ready())
+        f.now = f.ch3_legend_until + 1
+        f.sky = f.sky_at(f.now)
+        if not f.ch3_legend_window():
+            self.assertFalse(f.ch3_legend_ready())
+
+    def test_challenge_is_per_seat(self):
+        """评审 D5：好友两座道馆都通关时千年心木会出现，但没通关的人不能挑战，也不能邀请同行。"""
+        f = field(solo=False)
+        win(f, 0, *GYMS)
+        self.find(f, True)
+        s = journey.SPOTS['elderheart']
+        for i in (0, 1):
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']))
+            f.panel[i] = None
+            f.act(i, 'site', 'elderheart')
+        buttons = [[c for c, _ in f.view(i)['trip']['point']['buttons']] for i in (0, 1)]
+        self.assertIn('fight', buttons[0])
+        self.assertEqual([], buttons[1])
+        self.assertEqual(chapter3.LEGEND_WAIT, f.view(1)['trip']['point']['text'])
+        f.seen[1]['elderheart'] = '胜利'
+        f.panel[1] = None
+        f.act(1, 'site', 'elderheart')
+        self.assertNotIn('befriend', [c for c, _ in f.view(1)['trip']['point']['buttons']])
 
     def test_weather_helper_matches_the_live_sky(self):
         f = field()
@@ -346,12 +437,24 @@ class Saves(Helpers, unittest.TestCase):
             f = r.game.field
             f.ch3['reluctant'] = ['investigate', 'encourage']
             f.ch3['heart'] = [True, False]
+            f.now = 1000.0
             f.ch3['rival'].update(state='done', result=['loss', 'victory'], hints=['city', 'canyon'],
-                                  away_until=0, pending=None)
+                                  away_until=1600.0, pending=None)
             saves.checkpoint(r)
             raw = json.loads(gzip.decompress(r.path.read_bytes()))
             self.assertEqual(2, raw['version'])
-            self.assertEqual(f.ch3, self.restored(r).ch3)
+            back = self.restored(r)
+            self.assertEqual(f.ch3, back.ch3)
+            # 离队计时跟着存档走（Field.now 也存档），到点后回来。
+            self.assertEqual(1600.0, back.ch3['rival']['away_until'])
+            back.now = 1601.0
+            back.tick(.1)
+            self.assertEqual(0, back.ch3['rival']['away_until'])
+            # 评审 D3：太大、无穷大、负数、不是数字都不行；太大的截到「现在 + AWAY」。
+            for bad, want in ((1e15, 1000.0 + chapter3.AWAY), (math.inf, 0), (-5, 0), ('soon', 0), (True, 0)):
+                raw['chapter3']['rival']['away_until'] = bad
+                r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
+                self.assertEqual(want, self.restored(r).ch3['rival']['away_until'], bad)
             # 坏数据逐项丢回默认值；正在等待的约战不进存档。
             raw['chapter3'] = {'reluctant': ['shout', 'respect', 'x'], 'heart': 'yes',
                                'rival': {'state': 'done', 'result': ['victory', 5], 'hints': ['moon'],
@@ -374,10 +477,32 @@ class Saves(Helpers, unittest.TestCase):
 class NothingEscapes(Helpers, unittest.TestCase):
     def test_tick_act_view_survive_bad_state(self):
         f = field(solo=False)
-        for k in sorted(STORY | set(GYMS) | {'stele', 'elderheart', *chapter3.GLYPHS}):
-            for cmd in ('listen', 'duel', 'encourage', 'bogus', None, 3, [1]):
-                f.panel[0] = (k, 1)
-                f.act(0, 'resolve', [1, cmd])
+        win(f, 0, *GYMS)
+        calls = []
+        real = f._ch3_resolve
+
+        def spy(i, key, cmd):
+            calls.append((key, cmd))
+            return real(i, key, cmd)
+        with patch.object(f, '_ch3_resolve', side_effect=spy):
+            # 站到每个剧情地点上，按面板里真有的按钮（真的走进 _ch3_resolve）。
+            for k in sorted(STORY):
+                a = self.look(f, k)
+                for cmd, _ in a['buttons']:
+                    f.panel[0] = None
+                    self.look(f, k)
+                    f.act(0, 'resolve', [f.panel[0][1], cmd])
+                    f.invite = None
+            acted = {k for k, _ in calls}
+            # 面板外的坏命令直接喂给 ch3_resolve，也不能抛出。
+            for k in sorted(STORY):
+                for cmd in ('listen', 'duel', 'encourage', 'bogus', None, 3, [1], {'x': 1}):
+                    f.ch3_resolve(0, k, cmd)
+                    f.ch3_resolve(1, k, cmd)
+        # 面板按钮那一轮就进了 _ch3_resolve（评审 D7：原来的写法一次也没调到）。
+        self.assertEqual({'reluctant', 'heart_talk', 'rival2'}, acted)
+        self.assertTrue(any(cmd in (None, 3, 'bogus') for _, cmd in calls))
+        for k in sorted(set(GYMS) | {'stele', 'elderheart', *chapter3.GLYPHS}):
             f.act(0, 'site', k)
         for broken in (None, 5, {'reluctant': 'x'}, {'rival': None}, {'reluctant': [None, None], 'heart': [1],
                        'rival': dict(state='odd', result=[], hints=[], away_until='x', pending='y')}):

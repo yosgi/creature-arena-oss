@@ -5,16 +5,20 @@
   和场景技能挡支线，不挡任何主路。两座道馆（沙岩、深林）顺序随意，分别是第 4、5 枚徽章（按已获徽章数算）。
 - 不肯上场的伙伴：沙下回廊入口的陶俑兵。鼓励、尊重、调查三选一，按人记录，双人可以各选各的。
 - 两位馆主在各自道馆赛后对它看法相反；两座都赢了以后，古树之心有一场三方对话。
-- 第二次劲敌战：两座道馆都赢了才会在根桥出现，胜负照实记录。之后两人暂时分开：双人各自收到不同的下一站提示，
-  单人模式的劲敌离队一段时间。
+- 第二次劲敌战：两座道馆都赢了才会在根桥出现，胜负照实记录。只有从根桥发起的那一场算（Trial.rival2 标记，
+  见 journey.request），别处的劲敌对战、长椅约战都不算。之后两人暂时分开：双人各自收到不同的下一站提示，
+  单人模式的劲敌离队一段时间——这段时间只是约不了对战；道馆、精英、霸主的共同挑战仍由 AI 同伴接第二席，
+  单人不会因此卡住。
 - 碑王：先在风蚀石阵拓下三段碑文、念出来，沙暴就停了（场地从沙地换成晴天，碑王也弱一些）；也可以直接挑战。
-- 千年心木：两座道馆都通关、雨后的清晨才会出现在古树之心。
+- 千年心木：有人两座道馆都通关、雨后的清晨出现在古树之心；出现后留到当天结束（至少 LEGEND_STAY 秒），
+  打到一半窗口过了也不会消失。挑战和邀请同行按人：自己两座道馆都通关才行。
 - 本章不揭晓任何十年前的事。沙下回廊的旧浮标只描写外观，不解释。
 - 剧情状态整片世界共享，手记按人记录。所有入口自己吞掉异常：tick / act / restore 不能因为这里抛错。
 地点、文案登记在 register()，由 journey.py 在建表时调用（这里不在模块顶层导入 journey，免得循环导入）。
 """
 import copy
 import logging
+import math
 
 from regions import Z
 
@@ -27,16 +31,17 @@ GOALS = ['sandstone', 'deepwood', 'reluctant', 'stele', 'heart_talk', 'rival2']
 CHOICES = ('encourage', 'respect', 'investigate')
 RIVAL_STATES = ('waiting', 'done')
 RESULTS = (None, 'victory', 'loss', 'draw')
-# 劲敌离队的真实秒数（单人模式）。
+# 劲敌离队的游戏时长（秒，Field.now 的口径：房间的累计游玩时间，存档里一起保存）。
 AWAY = 900
-# 从根桥发起约战后，这么久之内开打的劲敌对战算作第二次劲敌战（双人要等好友接受邀请）。
-PENDING = 900
+# 千年心木出现后至少留这么久（秒）；一般留到当天结束。
+LEGEND_STAY = 300
 # 雨后：最近这么多秒内下过雨，现在雨停了。清晨：游戏时间 5–10 点。
 AFTER_RAIN = 900
 RAINY = ('小雨', '阵雨', '雷雨')
 
 
 def fresh_state():
+    # rival.pending 已不再使用（第二次劲敌战改为按 Trial.rival2 标记判断），保留字段只为存档结构不变，恒为 None。
     return dict(reluctant=[None, None], heart=[False, False],
                 rival=dict(state='waiting', pending=None, result=[None, None], hints=[None, None], away_until=0))
 
@@ -65,7 +70,7 @@ SUYAN = {
               '别勉强它，也别在它身上浪费时间——让它待在适合它的地方，对谁都好。」'),
 }
 TAIYI = {
-    'before': '苔衣给一排树苗浇水，水壶举得很稳。「我当了十年护林员。愿意长的树，才长得高。」',
+    'before': '苔衣给一排树苗浇水，水壶举得很稳。「我在这片林子里守了很多年。愿意长的树，才长得高。」',
     'after': ('苔衣蹲在那盆只有土的花盆旁边。「回廊口那只陶俑兵啊，它不是不行，是还没想好。'
               '等它自己愿意了，它会比谁都站得稳。我们能做的，就是别把它赶走。」'),
 }
@@ -87,7 +92,9 @@ RIVAL_HINT = {
     'canyon': '好友说起东边的峡谷：打雷的时候，整座山都在响。好友说想一个人去那边练练。',
 }
 RIVAL_RESULT = {'victory': '第二次劲敌战 · 你赢了', 'loss': '第二次劲敌战 · 好友赢了', 'draw': '第二次劲敌战 · 平手'}
-SOLO_AWAY = '劲敌说要去东边的峡谷练一阵，暂时离队了。「别担心，下一站见。」'
+SOLO_AWAY = ('劲敌说要去东边的峡谷练一阵，这段时间约不了对战。「要一起挑战道馆什么的，喊一声我就赶回来帮忙。下一站见。」')
+LEGEND_WAIT = ('雨水还挂在叶尖上。古树下那棵会走路的树看了你一眼，又慢慢转开了。\n'
+               '它好像在等一个把两座道馆都走过一遍的人。')
 SOLO_BACK = '劲敌从峡谷回来了，背包上多了几道划痕。「我回来了。下一站，一起走？」'
 
 
@@ -169,6 +176,8 @@ class ChapterThree:
 
     def init_ch3(self):
         self.ch3 = fresh_state()
+        # 千年心木这次出现留到什么时候（不进存档：重开房间后按天气重新判断）。
+        self.ch3_legend_until = 0
 
     # ---- 状态 ----
     def ch3_both(self, i):
@@ -221,14 +230,24 @@ class ChapterThree:
     def ch3_rival_away(self):
         return self.solo and self.ch3['rival']['away_until'] > self.now
 
+    def ch3_legend_window(self):
+        """现在是清晨（5–10 点），雨刚停（最近 AFTER_RAIN 秒内下过雨，现在没下）。"""
+        if not 5 <= self.life.hour(self.now) < 10 or self.sky in RAINY:
+            return False
+        return any(self.sky_at(self.now-t) in RAINY for t in range(30, AFTER_RAIN+1, 30))
+
     def ch3_legend_ready(self):
-        """千年心木：有人两座道馆都通关，现在是清晨（5–10 点），雨刚停（最近 AFTER_RAIN 秒内下过雨，现在没下）。"""
+        """千年心木在不在古树之心（整片世界一份）：有人两座道馆都通关，并且正在窗口里，或者这次出现还没到时候走。
+        出现后留到当天结束、至少 LEGEND_STAY 秒，免得一场对战打到一半它就消失。能不能挑战按人另判（journey.actions）。"""
         try:
             if not any(self.ch3_both(i) for i in self.ch3_seats()):
                 return False
-            if not 5 <= self.life.hour(self.now) < 10 or self.sky in RAINY:
-                return False
-            return any(self.sky_at(self.now-t) in RAINY for t in range(30, AFTER_RAIN+1, 30))
+            if self.ch3_legend_window():
+                from life import HOUR
+                left = (24-self.life.hour(self.now))*HOUR
+                self.ch3_legend_until = max(self.ch3_legend_until, self.now+max(LEGEND_STAY, left))
+                return True
+            return self.now < self.ch3_legend_until
         except Exception:
             logging.exception('Chapter three legend check failed')
             return False
@@ -308,20 +327,17 @@ class ChapterThree:
             self.record(i, HEART_LOG)
             return self.notice(i, '宿岩和苔衣起身告辞，往两个方向走了。')
         if key == 'rival2' and cmd == 'duel' and ch['rival']['state'] != 'done' and self.ch3_both(i):
-            ch['rival']['pending'] = self.now
-            return self.request(i, 'duel')
+            # 不再记「发起时刻」：标记跟着邀请走到 Trial 上（拒绝、过期、被挡下时自然就没有这场对战）。
+            return self.request(i, 'duel', rival2=True)
 
     def ch3_after_trial(self, trial, outcome):
-        """劲敌对战结束：从根桥发起的那一场记成第二次劲敌战（真实胜负），之后两人暂时分开。"""
+        """劲敌对战结束：从根桥发起的那一场（trial.rival2）记成第二次劲敌战（真实胜负），之后两人暂时分开。
+        打多久都算；撤退、断线不算，可以再约。"""
         try:
             rival = self.ch3['rival']
-            if not trial.duel or rival['state'] == 'done' or rival['pending'] is None:
-                return
-            if self.now-rival['pending'] > PENDING:
-                rival['pending'] = None
+            if not getattr(trial, 'rival2', False) or rival['state'] == 'done':
                 return
             if outcome in ('retreat', 'error'):
-                rival['pending'] = None
                 return
             rival.update(state='done', pending=None)
             for seat in trial.seats:
@@ -351,7 +367,8 @@ class ChapterThree:
             r = ch['rival']
             if (len(ch['reluctant']) == 2 and all(c in (None, *CHOICES) for c in ch['reluctant'])
                     and len(ch['heart']) == 2 and r['state'] in RIVAL_STATES
-                    and all(x in RESULTS for x in r['result']) and type(r['away_until']) in (int, float)):
+                    and all(x in RESULTS for x in r['result']) and type(r['away_until']) in (int, float)
+                    and math.isfinite(r['away_until'])):
                 return
         except Exception:
             pass
@@ -368,8 +385,7 @@ class ChapterThree:
                 if self.solo:
                     self.record(0, SOLO_BACK)
                     self.notice(0, SOLO_BACK)
-            if rival['pending'] is not None and self.now-rival['pending'] > PENDING and not any(self.fights):
-                rival['pending'] = None
+            rival['pending'] = None
         except Exception:
             logging.exception('Chapter three tick failed')
 
@@ -425,7 +441,9 @@ class ChapterThree:
                 hints = r.get('hints') if isinstance(r.get('hints'), list) else []
                 mine['hints'] = [h if h in RIVAL_HINT else None for h in (hints+[None, None])[:2]]
                 away = r.get('away_until')
-                mine['away_until'] = away if type(away) in (int, float) and away > 0 else 0
+                # 只收有限的正数，并且不超过「现在 + AWAY」（改坏的存档不能让劲敌永远不回来）。
+                ok = type(away) in (int, float) and math.isfinite(away) and away > 0
+                mine['away_until'] = min(away, self.now+AWAY) if ok else 0
             # 读档时不保留「刚发起的约战」：对战本身不存档。
             mine['pending'] = None
         except Exception:

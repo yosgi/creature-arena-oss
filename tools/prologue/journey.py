@@ -611,6 +611,10 @@ class Expedition:
             return dict(ticket=ticket,id=key,title=s['name'],text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。',
                         buttons=[],form=s['form'],level=s['level'])
         if key in CH3_STORY:return self.ch3_panel(i,key,ticket)
+        if key=='elderheart' and not self.ch3_both(i):
+            # 千年心木按人：两座第三章道馆都赢过的人才能挑战、邀请同行（好友先通关时它也会出现）。
+            return dict(ticket=ticket,id=key,title=s['name'],text=chapter3.LEGEND_WAIT,buttons=[],form=s['form'],
+                        level=self.spot_level(i,s))
         if key=='lamplight' and self.nearest(i,key):
             read=len(LAMP_ROOMS & self.finds[i])
             if self.seen[i].get('lamplight')=='done':text=LAMP[4]
@@ -792,8 +796,10 @@ class Expedition:
         if not self.open_track(key) or z not in (a,b):return
         self.cross(i,dict(to=b if z==a else a,landing=(32,24)))
 
-    def request(self,i,key,team=True):
+    def request(self,i,key,team=True,rival2=False):
+        # rival2：从根桥发起的第二次劲敌战（chapter3）。标记跟着邀请走到 Trial 上，只有带标记的对战才记成剧情战。
         duel=key in DUELS
+        rival2=rival2 and key=='duel'
         # 双人道馆只能两人一起打。
         if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
@@ -804,10 +810,10 @@ class Expedition:
         if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
         if not team or self.solo or self.offline[j]:
             if duel and self.offline[j] and not self.solo:return self.notice(i,'等好友回来再约战吧。')
-            return self.begin_trial(i,key,team)
+            return self.begin_trial(i,key,team,rival2)
         if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
         self.ticket+=1
-        self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,
+        self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,rival2=rival2,
                          name=DUELS[key]['name'] if duel else '共同挑战 · '+SPOTS[key]['name'])
         self.notice(i,'邀请已送到。')
 
@@ -823,14 +829,15 @@ class Expedition:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
                 return self.announce('发起人离开了挑战地点。')
-        self.begin_trial(v['host'],v['id'],True)
+        self.begin_trial(v['host'],v['id'],True,v.get('rival2',False))
 
-    def begin_trial(self,i,key,team):
+    def begin_trial(self,i,key,team,rival2=False):
         site=DUELS[key] if key in DUELS else SPOTS[key]
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
         trial=Trial(self,i,site,team)
+        trial.rival2=bool(rival2)
         self.invite=None
         self.busy_sites.add(key)
         for n in trial.seats:self.notices[n]=None
