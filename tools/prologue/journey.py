@@ -377,7 +377,7 @@ class Expedition:
                  if clear(center(x,y),p['region']) and (x==s['x'] or y==s['y'])]
         if choices:
             dest=min(choices,key=lambda q:dist(q,p['pos'])-15*(q[1]>dest[1]))
-        self.paths[i]=route(p['pos'],dest,p['region'],travel=True)
+        self.paths[i]=route(p['pos'],dest,p['region'],travel=True,blocked=self.walls(i,p['region']))
         if self.paths[i]:self.walk_to[i]=(dest,('spot',key))
 
     def inspect(self,i,key):
@@ -723,7 +723,7 @@ class Expedition:
             p=self.players[i]
             if mark and mark[0]==p['region']:
                 self.stop(i)
-                self.paths[i]=route(p['pos'],center(*mark[1:]),mark[0],travel=True)
+                self.paths[i]=route(p['pos'],center(*mark[1:]),mark[0],travel=True,blocked=self.walls(i,mark[0]))
         elif action=='share':
             note=self.last_clue(i)
             if note:

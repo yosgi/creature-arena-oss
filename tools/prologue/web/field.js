@@ -5,6 +5,11 @@ import {createFx,buildingLights} from './fx.js'
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
 import {interior,workshop,decorations,sign,details} from './places.js'
+// 路牌、小地图、大地图、故事目标（signs.js）。
+import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
+let mapHits=[], lastSigns=null, lastWarp=null
+// 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
+import * as skills from './skills.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const land = ['#60947a','#a5bcba','#777186','#c68050','#75ae5c','#acce65',
@@ -58,6 +63,7 @@ export function reset() {
   state = view = selected = target = marker = lastCode = null
   clearTimeout(notice)
   pendingUntil = 0
+  lastSigns = lastWarp = null
   frames.clear()
   effects = []
 }
@@ -252,73 +258,19 @@ function changeRegion(z) {
   })
 }
 function drawMap(canvas,big) {
-  const {bake,rect} = art
-  const g=canvas.getContext('2d'), w=canvas.width,h=canvas.height
-  const outside=z=>z<12?z:index.parents[z-12]
-  const point=z=>[(z%4+.5)*w/4,(Math.floor(z/4)+.5)*h/3]
+  const trip=state.scene.trip
   if (big) {
-    g.fillStyle='#102b32'
-    g.fillRect(0,0,w,h)
-    const routes=state.scene.routes.map(([,z,,,to])=>[z,to,true])
-    for(const n of state.scene.trip?.roads||[]){
-      const [,,a,b]=index.tracks[n]
-      routes.push([a,b,true])
-    }
-    for (const [a,b,secret] of [...index.links,...routes]) {
-      const [u,v]=point(a), [x,y]=point(b)
-      g.beginPath()
-      g.moveTo(u,v)
-      const curved=!secret && (b-a===2 || b-a===5)
-      if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+(a===0?-132:130),x,y)
-      else g.lineTo(x,y)
-      g.lineWidth=4
-      g.strokeStyle=secret?'#ffdb6c':curved?'#73bfd8':'#a2bca7'
-      g.stroke()
-    }
-    g.textAlign='center'
-    g.font='bold 27px system-ui'
-    index.zones.forEach((name,z)=>{
-      const [x,y]=point(z)
-      g.fillStyle=z===outside(region)?'#ffda8b':'#34525a'
-      g.fillRect(x-76,y-33,152,66)
-      g.fillStyle='#183539'
-      g.fillRect(x-73,y-30,146,60)
-      g.fillStyle=z===outside(region)?'#ffda8b':'#e5efe2'
-      g.fillText(name,x,y+9)
-      if(state.scene.trip?.visited.includes(z)){
-        g.fillStyle='#8aebbd'
-        g.fillRect(x-66,y-23,7,7)
-      }
-    })
-  } else {
-    if(!terrain) terrain=bake(width/tile,height/tile,()=>{
-      map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)rect(x,y,1,1,ground(x,y))})
-      for(const gate of map.gates) if(gate.kind==='gate') rect(gate.x-1,gate.y-1,3,3,'#fffbd8')
-    })
-    g.imageSmoothingEnabled=false
-    g.drawImage(terrain,0,0,w,h)
+    mapHits=worldMap(canvas,{index,state,seat,region,visited:trip?.visited,unlocked:state.scene.signs,
+      goal:state.scene.goal,finds:state.scene.finds})
+    $('atFriend').textContent=title(state.players[1-seat].region)
+    return
   }
-  for (const k of [1-seat,seat]) {
-    const p=state.players[k]
-    if(!big && region!==p.region) continue
-    const [x,y]=point(outside(p.region))
-    g.beginPath()
-    g.arc(big?x+(seat===k?-14:14):p.pos[0]*w/width,big?y+33:p.pos[1]*h/height,big?10:6,0,Math.PI*2)
-    g.lineWidth=3
-    g.strokeStyle='#152e34'
-    g.fillStyle=k===seat?'#ffe576':'#94faff'
-    g.stroke()
-    g.fill()
-  }
-  if(big && state.scene.trip){
-    for(const mark of state.scene.trip.marks)if(mark){
-      const [mx,my]=point(outside(mark[0]))
-      g.fillStyle='#ff926d'
-      g.fillRect(mx+55,my-43,17,18)
-      g.fillRect(mx+55,my-43,4,32)
-    }
-  }
-  if (big) $('atFriend').textContent=title(state.players[1-seat].region)
+  if(!terrain) terrain=art.bake(width/tile,height/tile,()=>{
+    map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y))})
+  })
+  minimap(canvas,{terrain,rows:map.rows,gates:map.gates,tile,region,indoor,players:state.players,seat,
+    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,goal:state.scene.goal,solo:state.solo,
+    t:performance.now()/1000})
 }
 function travelButton(label,sub,value) {
   const b=document.createElement('button')
@@ -377,7 +329,9 @@ function backpack() {
     '<p class="wallet">金币 '+a.coins+'　香饵 '+a.bait+'</p>')+
     '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes)+'</span></h3>'+
     '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
-    '<p id="invitation"></p>'
+    '<p id="invitation"></p><section id="prefs"></section>'
+  // 设置区由 game.js 填（音乐、音量、一直跑、电视模式），它管本地存储。
+  dispatchEvent(new CustomEvent('prologue:prefs',{detail:$('prefs')}))
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{
@@ -457,8 +411,9 @@ function openMap() {
   send('axis',[0,0])
   $('sheetBody').innerHTML='<h3>'+title(region)+'</h3><canvas id="fullMap" width="800" height="480"></canvas>'+
     '<p>🟡 自己　🔵 '+(state.solo?'同伴':'好友')+' · <span id="atFriend"></span></p>'+
-    '<div id="exits"></div><small id="foundNotes"></small>'
+    '<div id="exits"></div><div id="signposts"></div>'
   drawMap($('fullMap'),true)
+  signposts()
   map.gates.forEach((gate,i)=>{
     const b=document.createElement('button')
     b.innerHTML='<strong>'+title(gate.to)+'</strong><small>'+ (gate.kind==='gate'?gate.name:gate.kind==='exit'?'出门':index.shops?.includes(gate.to)?'道具商店':'进屋')+'</small>'
@@ -474,9 +429,28 @@ function openMap() {
     b.onclick=()=>{$('fieldSheet').close();send('shortcut',n)}
     $('exits').append(b)
   }
-  const found=state.scene.finds
-  if(found.length) $('foundNotes').textContent='已调查 · '+found.map(title).join('、')
   $('fieldSheet').showModal()
+}
+// 大地图下方的快速旅行按钮（手柄、键盘也能用），和点地图上的金色石碑一样。
+function warpTo(z) {
+  $('fieldSheet').close()
+  send('warp',z)
+}
+function signposts() {
+  const box=$('signposts'), open=(state.scene.signs||[]).filter(z=>z!==region)
+  $('fullMap').onclick=e=>{const hit=mapHit($('fullMap'),mapHits,e); if(hit) warpTo(hit.z)}
+  if(!open.length) {
+    box.innerHTML='<small>查看各区的路牌后，就能从这里快速旅行。</small>'
+    return
+  }
+  box.innerHTML='<small>'+(indoor?'到屋外才能快速旅行':'快速旅行 · 点地图上的金色石碑也可以')+'</small>'
+  for(const z of open) {
+    const b=document.createElement('button')
+    b.innerHTML='<strong>'+title(z)+'</strong><small>路牌</small>'
+    b.disabled=indoor
+    b.onclick=()=>warpTo(z)
+    box.appendChild(b)
+  }
 }
 // 不能直投的目标仍然可以选中，用来对战。
 function inReach(m) {
@@ -510,11 +484,14 @@ function promptNear(x,y) {
     return
   }
   for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},s.label||s.name)
+  const post=!indoor && index.signs?.[region]
+  if(post) offer(post[1],post[2],{sign:region},'查看路牌')
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'找'+name)
   if(indoor) offer(5,2,'inspect','查看'+map.item)
   map.gates.forEach((g,i)=>offer(g.x,g.y,i,g.kind==='gate'?'前往'+title(g.to):g.kind==='door'?'进入'+g.name:'出门'))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'调查亮光')
+  if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},skills.label(o))
   if(indoor) {
     best=Math.min(best,35)
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
@@ -565,7 +542,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="release" hidden>放生 · +5 金</button>'+
     '<button id="inspectPlace" hidden></button><button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
     '<section class="catchControls"><div id="wildFocus"></div><div class="row">'+
-    '<button id="sneak">潜行</button></div>'+
+    '<button id="sneak">潜行</button><button id="run" aria-pressed="false" title="一直跑">跑</button></div>'+
     '<div class="row"><button id="challenge">对战</button>'+
     '<button class="gold" id="throwBall"><i></i><span>投球</span></button></div></section>'+
     '<dialog id="fieldSheet"><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
@@ -580,7 +557,7 @@ export function mount(ui, transmit, message, sound, icon) {
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=openMap
-  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)send('sign',interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>$('fieldSheet').close()
   $('wildBook').onclick=openBook
   $('sneak').onclick=()=>send('sneak')
@@ -603,7 +580,17 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
+  // 新解锁的路牌弹一张小卡；传送（同区也算）淡入一下。
+  const signKey=seat+':'+(a.signs||[]).join(',')
+  if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
+    const before=lastSigns.split(':')[1].split(',')
+    for(const z of a.signs||[]) if(!before.includes(String(z))) { signCard(index.signs[z][3]); beep('notice') }
+  }
+  lastSigns=signKey
+  if(lastWarp!==null && a.warped!==lastWarp) arrivalAt=performance.now()/1000
+  lastWarp=a.warped
   updateLife(a)
+  skills.update(a,beep)
   if(a.trip)tripUpdate(a.trip)
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
@@ -705,6 +692,8 @@ export function tap(e) {
   for(const s of state.scene.trip?.spots||[]){
     if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return send('site',s.id)
   }
+  const post=!indoor && index.signs?.[region]
+  if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return send('sign',region)
   for(const [n,,,u,v] of state.scene.people) {
     if(Math.abs(u*24+12-x)<14 && y>=v*24-27 && y<=v*24+16) return send('interact',{talk:n})
   }
@@ -713,6 +702,8 @@ export function tap(e) {
     if(prop>=0) return send('interact',{prop})
   }
   if (indoor && j<=2 && i>=3 && i<=7) return send('interact','inspect')
+  const obstacle=!indoor && skills.at(state.scene,i,j)
+  if(obstacle) return send('interact',{skill:obstacle.id})
   const door=map.gates.findIndex(g=>{
     const dx=x-(g.x*tile+12),dy=y-(g.y*tile+12)
     if(g.kind==='door') return Math.abs(dx)<49 && dy<=6 && dy>=-96
@@ -875,6 +866,8 @@ export function draw(c,s,me,w,h,t) {
     for (const id of frames.keys()) if (typeof id==='number' && !present.has(id)) frames.delete(id)
   }
   if(!indoor && s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
+  if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote] of s.scene.wild) {
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
     const [u,v]=smooth(id,a,b,blend)
@@ -998,35 +991,24 @@ export function draw(c,s,me,w,h,t) {
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
   if(!indoor && wet)fx.rain(c,view,dt,wet)
+  const tv=document.documentElement.classList.contains('tv')
+  // 故事目标：在画面里时头顶一个红色「!」，跑出画面（或在别的区域）时画面边缘一个红色箭头。
+  const gp=goalPoint(s.scene.goal,region,map.gates)
+  if(gp){
+    // 目标在别的区域时，感叹号挂在该走的出口路牌上。
+    if(gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t)
+    const label='! '+(gp.here?s.scene.goal.name+' '+Math.round(Math.hypot(gp.x-pos[me][0],gp.y-pos[me][1])/16)+'m':'去'+title(gp.to))
+    // 本区目标按头顶感叹号的位置算，感叹号露在画面里就不再画箭头。
+    edgeArrow(c,view,gp.x,gp.here?gp.y-30:gp.y,'#ff6b5c',label,t,tv)
+  }
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
   s.players.forEach((p,k)=>{
     // 同屏双人时两人总在屏幕上（合屏或分屏），不需要箭头。
     // 单人模式的 AI 同伴、掉线的好友不画。
     if(couch || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
-    const [a,b]=pos[k], m=16
-    if(a>x+m/2 && a<x+w-m/2 && b>y+m && b<y+h-m/2) return
-    const cx2=x+w/2, cy2=y+h/2, dx=a-cx2, dy=b-cy2
-    const k2=Math.min((w/2-m)/Math.max(1e-3,Math.abs(dx)),(h/2-m)/Math.max(1e-3,Math.abs(dy)))
-    const u=cx2+dx*k2, v=cy2+dy*k2, ang=Math.atan2(dy,dx), pulse=1+Math.sin(t*5)*.08
-    const color='#8fe6ff'
-    c.save()
-    c.translate(u,v)
-    c.save()
-    c.rotate(ang)
-    c.scale(pulse,pulse)
-    c.beginPath()
-    c.moveTo(9,0); c.lineTo(-5,-7); c.lineTo(-2,0); c.lineTo(-5,7); c.closePath()
-    c.fillStyle=color; c.strokeStyle='#0b1d23'; c.lineWidth=2
-    c.stroke(); c.fill()
-    c.restore()
-    const meters=Math.round(Math.hypot(dx,dy)/16)
-    c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
-    c.textAlign='center'; c.textBaseline='middle'
-    const tx=-Math.cos(ang)*18, ty=-Math.sin(ang)*14
-    const text=(p.name||'队友')+' '+meters+'m'
-    c.lineWidth=3; c.strokeStyle='#0b1d23cc'; c.strokeText(text,tx,ty)
-    c.fillStyle=color; c.fillText(text,tx,ty)
-    c.restore()
+    const [a,b]=pos[k]
+    const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
+    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv)
   })
   if(t-arrivalAt<.32) {
     c.globalAlpha=clamp(1-(t-arrivalAt)/.32,0,1)

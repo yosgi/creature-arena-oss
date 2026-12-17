@@ -1,0 +1,159 @@
+"""路牌、快速旅行和故事目标。Field 混入这一组方法；服务端说了算，客户端只负责显示。"""
+from math import dist
+
+from regions import (SIGNS, ROOMS, NAMES, OUTDOORS, TOWN, GATES, center, clear, sign_landing,
+                     next_gate, route)
+from field_data import POOLS
+from journey import SPOTS, STEPS, heading
+
+# 站在路牌这么近（像素）就能直接查看，否则先走过去。
+SIGN_REACH = 46
+# 传送落地后几秒内好斗的野生伙伴不会扑上来（和战后保护同一个机制）。
+WARP_GRACE = 3
+# 故事目标的先后顺序：先镇上的道馆，再沿着各区的霸主往外走，最后回灯塔陪小灯。
+GOALS = ['tide', 'road', 'wind', 'school', 'bay', 'bridge', 'village', 'lamplight']
+
+
+def sign_center(z):
+    _, x, y, _ = SIGNS[z]
+    return center(x, y)
+
+
+def migrate_signs(visited, finds, seen):
+    """旧存档没有路牌：去过的区域、调查过的屋子和地点所在的区域都补发，潮汐镇总是解锁。"""
+    out = []
+    for i in range(2):
+        got = {TOWN}
+        got.update(z for z in (visited[i] if i < len(visited) else []) if type(z) is int and 0 <= z < OUTDOORS)
+        got.update(ROOMS[r-OUTDOORS][0] for r in (finds[i] if i < len(finds) else [])
+                   if type(r) is int and OUTDOORS <= r < OUTDOORS+len(ROOMS))
+        got.update(SPOTS[k]['z'] for k in (seen[i] if i < len(seen) else {}) if k in SPOTS)
+        out.append(got)
+    return out
+
+
+class Signposts:
+    def init_signs(self):
+        self.signs = [{TOWN}, {TOWN}]
+        # 每次传送加一，客户端看到变化就淡入一下（同区传送不会换图，也要有过渡）。
+        self.warped = [0, 0]
+
+    # ---- 查看路牌 ----
+    def walk_sign(self, i, z):
+        p = self.players[i]
+        if type(z) is not int or not 0 <= z < OUTDOORS or p['region'] != z:
+            return
+        if dist(p['pos'], sign_center(z)) <= SIGN_REACH:
+            self.stop(i)
+            return self.read_sign(i, z)
+        dest = center(*sign_landing(z))
+        self.stop(i)
+        # 场景技能的障碍（未砍的树、未推的石头）也要绕开。
+        self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=self.walls(i, z))
+        if self.paths[i]:
+            self.walk_to[i] = (dest, ('sign', z))
+
+    def read_sign(self, i, z):
+        p = self.players[i]
+        if p['region'] != z or dist(p['pos'], sign_center(z)) > SIGN_REACH+8:
+            return
+        x, y = sign_center(z)
+        if y < p['pos'][1]-4:
+            p['face'] = 4
+        if z not in self.signs[i]:
+            self.signs[i].add(z)
+            # 解锁路牌是关键时刻：rooms.py 看到 want_save 就立刻存一次档。
+            self.want_save = True
+            # 解锁卡片由客户端根据 signs 的变化弹出，这里只记进手记。
+            self.record(i, '解锁了' + SIGNS[z][3] + '，可以从地图快速旅行。')
+            self.changes[i] += 1
+            return
+        self.notice(i, self.sign_report(i, z))
+
+    def sign_report(self, i, z):
+        places = [s for s in SPOTS.values() if s['z'] == z and s['kind'] not in ('legend', 'elite')]
+        rooms = [n+OUTDOORS for n, r in enumerate(ROOMS) if r[0] == z]
+        done = sum(s['id'] in self.seen[i] for s in places) + sum(r in self.finds[i] for r in rooms)
+        pool = set(POOLS[z])
+        owned = {b.get('key') for b in self.books[i]} | {b.get('form') for b in self.books[i]}
+        lines = [NAMES[z] + '　已调查 %d/%d　物种 %d/%d' % (done, len(places)+len(rooms),
+                                                         len(pool & owned), len(pool))]
+        hint = self.sign_hint(i, z)
+        if hint:
+            lines.append('下一处 · ' + hint)
+        return '\n'.join(lines)
+
+    def sign_hint(self, i, z):
+        here = (SIGNS[z][1], SIGNS[z][2])
+        todo = [s for s in self.spots_for(i, z) if not s.get('hidden') and s['id'] not in self.seen[i]
+                and s['kind'] not in ('legend', 'elite')]
+        if todo:
+            s = min(todo, key=lambda s: dist(here, (s['x'], s['y'])))
+            return s['name'] + '（' + heading(here, (s['x'], s['y'])) + '边）'
+        for n, r in enumerate(ROOMS):
+            if r[0] == z and n+OUTDOORS not in self.finds[i]:
+                return r[4] + '（' + heading(here, (r[1], r[2])) + '边）'
+        for g in GATES[z]:
+            if g['kind'] == 'gate' and g['to'] not in self.visited[i]:
+                return '沿' + g['name'] + '去' + NAMES[g['to']]
+        return '这一带都走遍了'
+
+    # ---- 快速旅行 ----
+    def warp(self, i, z):
+        if type(z) is not int or not 0 <= z < OUTDOORS:
+            return
+        p = self.players[i]
+        if z not in self.signs[i] or self.busy(i) or p['region'] >= OUTDOORS or p.get('battling'):
+            return self.notice(i, '现在走不开')
+        x, y = sign_landing(z)
+        # 单人模式的同伴跟着一起走，和过出入口一样。
+        for seat in ([0, 1] if self.solo else [i]):
+            if seat != i and (self.fights[seat] or self.players[seat].get('battling')):
+                continue
+            self.stop(seat)
+            q = self.players[seat]
+            spot = center(x, y)
+            if seat != i:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if (x+dx, y+dy) != SIGNS[z][1:3] and clear(center(x+dx, y+dy), z, self.walls(seat, z)):
+                        spot = center(x+dx, y+dy)
+                        break
+            q.update(region=z, pos=spot, face=4, moving=False)
+            self.grace[seat] = max(self.grace[seat], self.now+WARP_GRACE)
+            self.warped[seat] += 1
+            self.events[seat] = None
+            self.changes[seat] += 1
+        self.notice(i, '来到了' + SIGNS[z][3])
+
+    def sign_act(self, i, action, value):
+        if action == 'sign':
+            return self.walk_sign(i, value)
+        if action == 'warp':
+            return self.warp(i, value)
+
+    # ---- 故事目标 ----
+    def goal_done(self, i, k):
+        if k == 'lamplight':
+            return self.seen[i].get(k) == 'done'
+        if SPOTS[k]['kind'] == 'gym':
+            return self.seen[i].get(k) == '胜利'
+        return k in self.flags or self.seen[i].get(k) == '胜利'
+
+    def goal(self, i):
+        """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。"""
+        k = next((k for k in GOALS if not self.goal_done(i, k)), None)
+        if not k:
+            return None
+        s = SPOTS[k]
+        # 霸主还缺前置线索时，先指向第一处没解决的线索。
+        step = next((n for n in STEPS.get(k, []) if n not in self.flags), None)
+        if step and k not in self.flags and self.seen[i].get(k) != '胜利':
+            s = SPOTS[step]
+        out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
+        z = self.players[i]['region']
+        if z != s['z']:
+            out['via'] = next_gate(z, s['z'])
+        return out
+
+    def travel_view(self, i):
+        return dict(signs=sorted(self.signs[i]), goal=self.goal(i), warped=self.warped[i])

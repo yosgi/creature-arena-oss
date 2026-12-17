@@ -1159,6 +1159,42 @@ input::placeholder {
 #atlas { top: max(12px, env(safe-area-inset-top)) }
 #atlas canvas { width:90px; display:block; border-radius:7px; margin-bottom:4px }
 #wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 94px); min-height:38px }
+/* 小地图：桌面 150×90，区域名压在地图底边上；手机缩到 120×72（见下方 media）。TV 模式整体放大 1.5 倍。 */
+#atlas { width:auto; position:absolute; padding:4px }
+#atlas canvas { width:150px; height:90px; margin:0; image-rendering:pixelated }
+#atlas span {
+  position:absolute; left:7px; bottom:7px; padding:0 6px; border-radius:7px;
+  background:#0b1d23c4; font-size:11px; line-height:17px; text-shadow:0 1px 0 #0b1d23;
+}
+.indoors #atlas span { position:static; background:none }
+#ui:not(.indoors) #wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 106px) }
+#ui:not(.indoors) #clock { top:calc(max(12px, env(safe-area-inset-top)) + 151px) }
+#ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 194px) }
+@media (max-width:450px), (max-height:500px) {
+  #atlas canvas { width:120px; height:72px }
+  #ui:not(.indoors) #wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 88px) }
+  #ui:not(.indoors) #clock { top:calc(max(12px, env(safe-area-inset-top)) + 133px) }
+  #ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 176px) }
+}
+@media (max-height:500px) {
+  #ui:not(.indoors) #clock { top:max(12px,env(safe-area-inset-top)); left:calc(max(14px,env(safe-area-inset-left)) + 136px) }
+  #ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 46px); left:calc(max(14px,env(safe-area-inset-left)) + 136px) }
+}
+#signposts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:7px; margin-bottom:12px }
+#signposts > small { grid-column:1/-1; color:#ffdf96 }
+#signposts button { display:grid; gap:1px; padding:5px; font-size:14px; border-color:#ffd76a; color:#ffe9a8 }
+#signposts button small { font-weight:500; color:#d9c27c }
+#fullMap { cursor:pointer }
+#signCard {
+  position:fixed; left:50%; top:22%; transform:translate(-50%,-10px) scale(.94); z-index:30;
+  display:grid; gap:3px; text-align:center; padding:12px 22px; border-radius:14px;
+  background:#1b2f2ff2; border:2px solid #ffd76a; color:#fff1c8; box-shadow:0 6px 24px #0008;
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+}
+#signCard.show { opacity:1; transform:translate(-50%,0) scale(1); pointer-events:auto }
+#signCard small { color:#ffd76a; font-weight:700; letter-spacing:.1em }
+#signCard strong { font-size:20px }
+#signCard span { font-size:12px; color:#bfd8cf }
 .catchControls {
   position:absolute;
   right:max(18px, env(safe-area-inset-right));
@@ -1523,3 +1559,23 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 @keyframes crPop { to { transform:none } }
 @keyframes crBurst { to { transform:scale(1); opacity:1 } }
 @keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
+/* 便利性：存档提示、跑步标记、设置 */
+#saveFlash {
+  position:absolute; z-index:3; pointer-events:none;
+  right:max(14px, env(safe-area-inset-right)); top:calc(max(12px, env(safe-area-inset-top)) + 44px);
+  display:flex; align-items:center; gap:5px; padding:3px 9px; border-radius:12px;
+  background:#122c30e6; border:1px solid #90aaa266; color:#c6ffba; font-size:12px; opacity:0;
+}
+#saveFlash svg { width:14px; height:14px }
+#saveFlash.show { animation:saveFlash 1s ease-out }
+@keyframes saveFlash { 0% { opacity:0; transform:translateY(-4px) } 15%,70% { opacity:1; transform:none } 100% { opacity:0 } }
+#run { flex:0 0 46px; padding-inline:0 }
+#run[aria-pressed=true] { background:#7a5a22; color:#ffe7a6; border-color:#ffd77a }
+#run.muted { opacity:.5 }
+#prefs { margin-top:10px; border-top:1px solid #90aaa244; padding-top:6px; text-align:left }
+#prefs h3 { font-size:14px; margin:2px 0 6px }
+.prefRow { display:flex; align-items:center; gap:6px; margin:4px 0 }
+.prefRow span { flex:1; font-size:14px }
+.prefRow small { display:block; font-size:11px; color:#a7bdbb }
+.prefRow button { min-width:52px; min-height:32px; padding:3px 10px; font-size:14px }
+.prefRow button[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }

@@ -186,24 +186,25 @@ MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 
-def clear(pos,z=TOWN):
+def clear(pos,z=TOWN,blocked=()):
+    # blocked：场景技能的障碍格（小树、裂岩、大石头），见 skills.py。
     x,y=cell(pos)
     rows=MAPS[z]['rows']
-    return 0<=y<len(rows) and 0<=x<len(rows[0]) and rows[y][x] in PASSABLE
+    return 0<=y<len(rows) and 0<=x<len(rows[0]) and rows[y][x] in PASSABLE and (x,y) not in blocked
 
 
-def visible(a,b,z=TOWN):
+def visible(a,b,z=TOWN,blocked=()):
     n=ceil(dist(a,b)/5)
-    return all(clear([x+(y-x)*k/n for x,y in zip(a,b)],z) for k in range(1,n))
+    return all(clear([x+(y-x)*k/n for x,y in zip(a,b)],z,blocked) for k in range(1,n))
 
 
 
 
-def route(a,b,z=TOWN,travel=False):
+def route(a,b,z=TOWN,travel=False,blocked=()):
     """Tap-to-walk stays local. Marked exits can be reached from across the region."""
-    if not clear(b,z) or (not travel and dist(a,b)>660):
+    if not clear(b,z,blocked) or (not travel and dist(a,b)>660):
         return []
-    if visible(a,b,z):
+    if visible(a,b,z,blocked):
         return [b]
     origin,goal=cell(a),cell(b)
     prev={origin:None}
@@ -217,7 +218,44 @@ def route(a,b,z=TOWN,travel=False):
                 node=prev[node]
             return path
         for point in neighbours(*node):
-            if point not in prev and clear(center(*point),z):
+            if point not in prev and clear(center(*point),z,blocked):
                 prev[point]=node
                 todo.append(point)
     return []
+
+
+
+# ---- 路牌（快速旅行）：每片野外一块，立在中央路口旁边的草地上，不挡路。----
+# region, column, row, name
+SIGNS = [(z,x,y,NAMES[z]+'路牌') for z,(x,y) in enumerate([
+    (34,22),(32,27),(30,22),(29,23),(32,21),(32,27),(35,23),(28,37),(32,21),(33,21),(32,21),(32,21)])]
+
+
+def sign_landing(z):
+    """路牌旁边站人的格子：优先路牌正下方，其次左右、上方；都不通就站在路牌上。"""
+    _,x,y,_=SIGNS[z]
+    for dx,dy in ((0,1),(-1,0),(1,0),(0,-1)):
+        if clear(center(x+dx,y+dy),z):
+            return x+dx,y+dy
+    return x,y
+
+
+def next_gate(z,dest):
+    """从 z 走到 dest 时，本区该走哪个出入口（GATES[z] 的下标）。同区或走不到返回 None。"""
+    if z==dest:
+        return None
+    first={}
+    todo=deque()
+    for n,g in enumerate(GATES[z]):
+        if g['to'] not in first and g['to']!=z:
+            first[g['to']]=n
+            todo.append(g['to'])
+    while todo:
+        r=todo.popleft()
+        if r==dest:
+            return first[r]
+        for g in GATES[r]:
+            if g['to'] not in first and g['to']!=z:
+                first[g['to']]=first[r]
+                todo.append(g['to'])
+    return None

@@ -9,6 +9,9 @@ import saves
 import logging
 
 alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+# 平时每 8 秒存一次；关键时刻（收服、进出门、field.want_save）立即存，但两次存档至少隔 1 秒。
+SAVE_EVERY=8
+SAVE_GAP=1
 
 class Room:
     def __init__(self):
@@ -25,15 +28,41 @@ class Room:
         self.saved_keys=None
         self.saved_at=0
         self.save_error=False
+        # 关键时刻存档成功的次数。客户端看到它变了就在右上角闪一下存档图标。
+        self.save_tick=0
+        self.moment=None
+        self.clock=time.monotonic
 
-    def save(self):
+    def save(self,noted=False):
         try:
             saves.checkpoint(self)
             self.save_error=False
+            if noted and self.path:self.save_tick+=1
         except OSError:
             logging.exception('Checkpoint failed')
             self.save_error=True
-        self.saved_at=time.monotonic()
+        self.saved_at=self.clock()
+        if self.game.field:self.game.field.want_save=False
+
+    def key_moment(self):
+        """伙伴册变长（收服、孵蛋）或有人换了区域（进出门、传送）就算关键时刻。"""
+        f=self.game.field
+        now=(tuple(len(b) for b in f.books),tuple(p['region'] for p in f.players))
+        changed=self.moment is not None and now!=self.moment
+        self.moment=now
+        return changed
+
+    def autosave(self,now=None):
+        """主循环每拍调用一次。返回这一拍有没有存档。"""
+        f=self.game.field
+        if not f:return False
+        now=self.clock() if now is None else now
+        if self.key_moment():f.want_save=True
+        urgent=bool(getattr(f,'want_save',False))
+        if now-self.saved_at>=SAVE_EVERY or (urgent and now-self.saved_at>=SAVE_GAP):
+            self.save(noted=urgent)
+            return True
+        return False
 
     def presence(self):
         if self.game.field:
@@ -125,6 +154,7 @@ class Room:
                     obj=dict(**self.game.view(i),online=online,canSolo=i==0 and self.can_start_solo())
                     if self.game.field:
                         obj['saved']=bool(self.path and self.saved_at and not self.save_error)
+                        obj['saveTick']=self.save_tick
                     match,side=self.match(i)
                     frame=match.frame(side) if match else None
                     if not match:self.latest[i]=None
@@ -161,7 +191,13 @@ async def loop(app):
                 r.close_matches()
                 del rooms[code]
                 continue
-            if r.running() and r.game.field and now-r.saved_at>=8:r.save()
+            if r.running() and r.game.field:
+                try:
+                    if r.autosave(now):r.change=True
+                except Exception:
+                    # 存档出错不能拖垮其他房间。
+                    logging.exception('Autosave failed')
+                    r.saved_at=now
             if r.running():
                 r.absent=None
                 if r.game.fight:
