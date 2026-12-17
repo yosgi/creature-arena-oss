@@ -314,6 +314,24 @@ class Effects(unittest.TestCase):
         f.start(0, m2)
         self.assertAlmostEqual(unit(lead)['mult'], f.fights[0].game.spec['field'][0]['mult'], 5)
 
+    def test_tonic_boosts_every_party_member(self):
+        """斗志饭团是全队 +10%：referee 现在每只队员按 parties 里自己的 mult 开局（不再借首发的 field[0]），
+        所以后备也要各自乘上 1.1，而且是在自己的倍率上乘（野生一方不变）。"""
+        f = field()
+        m = target(f)
+        f.add_mon(0, member('pichu', 4, wild_zone()))
+        f.add_mon(0, member('magikarp', 7, wild_zone()))
+        f.life.bags[0]['tonic'] = 1
+        f.act(0, 'use', ['use', 'tonic'])
+        f.start(0, m)
+        spec = f.fights[0].game.spec
+        slots = f.fights[0].slots
+        self.assertEqual(3, len(spec['parties'][0]))
+        for n, u in zip(slots, spec['parties'][0]):
+            self.assertAlmostEqual(unit(f.books[0][n])['mult']*1.1, u['mult'], 5)
+            self.assertEqual(unit(f.books[0][n])['level'], u['level'])
+        self.assertEqual(unit(m, .75)['mult'], spec['parties'][1][0]['mult'])
+
     def test_tonic_expires_unused(self):
         f = field()
         f.life.bags[0]['tonic'] = 1

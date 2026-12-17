@@ -440,6 +440,13 @@ class Excluded(unittest.TestCase):
         trial = Trial(f, 0, spot, False)
         self.assertFalse({2, 7} & set(trial.slots[0]))
         trial.game.close()
+        # 合作挑战（2v1，wild-picker）：两席的出战名单都不带放生了的。
+        coop = Trial(f, 0, spot, True)
+        self.assertTrue(coop.coop)
+        self.assertFalse({2, 7} & set(coop.slots[0]))
+        self.assertFalse(any(f.books[1][n].get('released') for n in coop.slots[1]))
+        self.assertEqual(1, len(coop.game.spec['parties'][2]))
+        coop.game.close()
 
     def test_counts_for_the_box_exclude_released_but_species_stay_known(self):
         f = self.f
