@@ -38,7 +38,20 @@ function stele(art,u,v,open,t) {
 }
 
 // ---- 野外：故事目标（红色感叹号）与边缘箭头 ----
-export function goalBadge(c,u,v,t) {
+export function goalBadge(c,u,v,t,quiet=false) {
+  if(quiet) {
+    // 低调版：小一号的暗黄圆点，不跳动、没有红色，只提醒「这里有事」。
+    const y=v-40
+    c.save()
+    c.beginPath()
+    c.arc(u,y,4.5,0,Math.PI*2)
+    c.fillStyle='#d8b55acc'; c.strokeStyle='#2a1f0f99'; c.lineWidth=1
+    c.stroke(); c.fill()
+    c.fillStyle='#2b2210'
+    c.fillRect(u-.5,y-2.5,1,3); c.fillRect(u-.5,y+1.5,1,1)
+    c.restore()
+    return
+  }
   const bob=Math.sin(t*4)*2, y=v-44+bob
   c.save()
   c.beginPath()

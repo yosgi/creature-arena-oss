@@ -317,8 +317,16 @@ async function test() {
       await a.waitForTimeout(525)
       await a.keyboard.up('d')
       await a.waitForTimeout(260)
+      // 动作键会粘住上一个目标（门），亮光要明显更近才换过去：没换就再往右挪一小步。
+      const glint=a.locator('#inspectPlace').filter({hasText:'调查亮光'})
+      for(let n=0;n<5 && !await glint.isVisible();n++){
+        await a.keyboard.down('d')
+        await a.waitForTimeout(110)
+        await a.keyboard.up('d')
+        await a.waitForTimeout(300)
+      }
       await shot(a,'secret')
-      await a.locator('#inspectPlace').filter({hasText:'调查亮光'}).click()
+      await glint.click()
       await b.waitForFunction(()=>window.testRoom.scene.routes.length===1)
       await go(b,'芦苇隧道')
       await enter(b,7,1)

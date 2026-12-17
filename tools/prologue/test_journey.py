@@ -233,6 +233,33 @@ class Journey(unittest.TestCase):
         self.assertEqual(f.stats[1]['wins'],1)
         self.assertEqual(f.stats[0]['losses'],1)
 
+    def test_duel_invite_cooldown(self):
+        # 婉拒或过期后 30 秒内不能再约，服务端拦（客户端的动作键看 duelWait）。
+        f=game()
+        f.now=60
+        f.act(0,'duel',None)
+        ticket=f.invite['ticket']
+        f.act(1,'reply',[ticket,False])
+        self.assertIsNone(f.invite)
+        f.act(0,'duel',None)
+        self.assertIsNone(f.invite)
+        self.assertGreater(f.view(0)['trip']['duelWait'],25)
+        f.act(1,'duel',None)
+        self.assertIsNone(f.invite)
+        f.now+=31
+        self.assertEqual(f.view(0)['trip']['duelWait'],0)
+        f.act(0,'duel',None)
+        self.assertIsNotNone(f.invite)
+        # 过期也一样
+        f.now=f.invite['until']+0.1
+        f.tick_trip()
+        self.assertIsNone(f.invite)
+        f.act(1,'duel',None)
+        self.assertIsNone(f.invite)
+        f.now+=31
+        f.act(1,'duel',None)
+        self.assertIsNotNone(f.invite)
+
     def test_checkpoint(self):
         with tempfile.TemporaryDirectory() as folder:
             r=Room()

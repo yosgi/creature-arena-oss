@@ -110,7 +110,7 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
   const [w, h, n] = meta.sprites[key],
     k = floor(phase * (anim === 'Idle' ? 6 : 10)) % n
   const { bottom, mid, width } = im.bounds
-  oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
+  if (!silhouette) oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
   c.drawImage(
     im,
     k * w,
@@ -474,8 +474,17 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
 }
 
 function hero(id, x, y, face = 0, phase = null, scale = 1) {
-  oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
-  trainerSprite(c, id, x, y, face, phase, c === ctx ? t : 0, scale)
+  if (!silhouette) oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
+  trainerSprite(c, id, x, y, face, phase, c === ctx || silhouette ? t : 0, scale)
+}
+// 描边用：把同一帧的精灵画到别的画布上取轮廓。不画脚下的影子（影子半透明，会描出一圈椭圆），
+// 待机动画用同一时刻，轮廓和屏幕上那一帧对得上。
+let silhouette = false
+function drawOn(g, fn) {
+  const previous = c
+  c = g
+  silhouette = true
+  try { fn(g) } finally { c = previous; silhouette = false }
 }
 export function previewTrainer(canvas, id, step = null) {
   const g = canvas.getContext('2d')
@@ -1656,7 +1665,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, rnd, imgs, photo})
+  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
