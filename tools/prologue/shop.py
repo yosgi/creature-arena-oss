@@ -11,7 +11,7 @@ wild.py 在投球（ball_kind / ball_bonus）、好斗伙伴扑人（repelled）
 import math
 from random import Random
 
-from regions import ROOM_POS, OUTDOORS, ZONES, SITES, REGION_IDS, TOWN, visible
+from regions import ROOM_POS, OUTDOORS, ZONES, SITES, REGION_IDS, TOWN, visible, cell
 
 # ---- 道具目录 ----
 # 与 life.ITEMS 同形：(名字, 背包上限, 说明)。life.py 用 ITEMS.update(SHOP_ITEMS) 并进去。
@@ -235,7 +235,11 @@ def lure(f, i):
         return False, '月光香要在野外点。'
     if len(f.local[z]) >= LURE_CROWD:
         return False, '这里的伙伴已经够多了。'
-    sites = [q for q in SITES[z] if 72 <= math.dist(q, p['pos']) <= 210 and visible(p['pos'], q, z)]
+    # 对战地点（spacing.battle_cells，含会挪到的格子）CLEAR 格以内不引伙伴过来，和平时刷新一样。
+    from spacing import battle_cells, CLEAR
+    fights = battle_cells(z)
+    sites = [q for q in SITES[z] if 72 <= math.dist(q, p['pos']) <= 210 and visible(p['pos'], q, z)
+             and all(max(abs(cell(q)[0]-a), abs(cell(q)[1]-b)) > CLEAR for a, b in fights)]
     if not sites:
         return False, '这里太窄了，香味散不开。'
     # 物种走和平时补位一样的 spawn（夜行 / 黄昏的重抽、栖木规则都照旧），只留稀有档 2–4、离玩家够近的那一只，

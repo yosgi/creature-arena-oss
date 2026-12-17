@@ -42,7 +42,7 @@ from signs import Signposts
 from regions import SIGNS
 from skills import FieldSkills
 # 野生伙伴均匀散开、给人和地点留白、走动不扎堆（spacing.py）。
-from spacing import spread, open_spot, open_sites, roomy
+from spacing import spread, open_spot, open_sites, roomy, battle_cells
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -885,6 +885,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         # 挑一格离两位训练家（含单人模式的同伴）最远的空地，别和人叠在一起。
         others = [o['pos'] for o in self.players if o['region']==z and o is not p]
         free = [q for q in spots if clear(q,z,walls)]
+        # 别落在对战地点（霸主、道馆、劲敌……会挪到的格子）旁边一格以内，免得按钮和对战地点抢（spacing.battle_cells）。
+        fights = battle_cells(z)
+        free = [q for q in free if all(max(abs(cell(q)[0]-a),abs(cell(q)[1]-b))>1 for a,b in fights)] or free
         spot = max(free, key=lambda q: min([math.dist(q,o) for o in others] or [0])) if free else list(p['pos'])
         m = self.spawn(z,spot,key)
         m.update(key=key,level=level,rank=5 if rare else 2,hooked=self.now+HOOK_STAY,owner=i,velocity=(0,0),

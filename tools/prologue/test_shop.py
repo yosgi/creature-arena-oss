@@ -365,6 +365,30 @@ class Effects(unittest.TestCase):
         f.act(0, 'use', ['use', 'lure'])  # 小镇里不能点
         self.assertEqual(1, f.life.bags[0]['lure'])
 
+    def test_lure_keeps_clear_of_battle_cells(self):
+        """月光香不把伙伴引到对战地点 spacing.CLEAR 格以内（和平时刷新一样，spacing.battle_cells）。"""
+        from unittest.mock import patch
+        from regions import cell
+        import spacing
+        f = field()
+        z = wild_zone()
+        f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+        # 假装玩家脚下就是对战地点：引来的伙伴都得在 CLEAR 格以外。
+        fight = cell(f.players[0]['pos'])
+        got = 0
+        with patch.object(spacing, 'battle_cells', lambda zone: frozenset({fight}) if zone == z else frozenset()):
+            for _ in range(10):
+                f.life.bags[0]['lure'] = 1
+                f.life.effects[0].pop('lure', None)
+                before = set(f.local[z])
+                f.act(0, 'use', ['use', 'lure'])
+                for k in set(f.local[z])-before:
+                    q = cell(f.local[z][k]['pos'])
+                    self.assertGreater(max(abs(q[0]-fight[0]), abs(q[1]-fight[1])), spacing.CLEAR)
+                    f.take(f.local[z][k])
+                    got += 1
+        self.assertGreater(got, 0)
+
     def test_compass_reveals_far_passages(self):
         f = field()
         name, a, b, dark = PASSAGES[0]

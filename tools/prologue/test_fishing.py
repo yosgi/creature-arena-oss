@@ -7,7 +7,7 @@ from unittest.mock import patch
 import fishing
 from fishing import Reel, params, bot, outcome, schedule, bits_ok, DT, MAX_TICKS, LEAD, BATCH
 from life import PIERS
-from regions import center
+from regions import center, cell
 from wild import Field, HOOK_STAY
 
 
@@ -404,6 +404,16 @@ class FishingField(unittest.TestCase):
         self.assertIsNotNone(self.f.fights[0])
         self.f.finish(0, 'victory')
         self.assertEqual(self.f.results[0]['refill'], 1)
+
+    def test_hooked_lands_away_from_battle_cells(self):
+        # 钓上岸的伙伴不落在对战地点旁边一格以内（spacing.battle_cells）：假装玩家左边那格是对战地点。
+        from unittest.mock import patch
+        import wild
+        cx, cy = cell(self.f.players[0]['pos'])
+        with patch.object(wild, 'battle_cells', lambda z: frozenset({(cx-1, cy)})):
+            m = self.land_creature()
+        q = cell(m['pos'])
+        self.assertGreater(max(abs(q[0]-(cx-1)), abs(q[1]-cy)), 1)
 
     def test_shop_ball_counts_as_having_a_ball(self):
         # 精灵球用完、但背包里选着青羽球（shop.py）：提示照常是「打倒它再投球」。
