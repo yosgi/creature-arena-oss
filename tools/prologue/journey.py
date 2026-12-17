@@ -852,7 +852,7 @@ class Expedition:
             if won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
-                # 单人时第二席是 AI 劲敌：只记胜负，不发徽章纪念页、不提升它的等级上限（评审 R7）。
+                # 单人时第二席是 AI 劲敌：它照常记下胜利（徽章数、上限跟着算），只是不写纪念页、不刷新「下一级」显示（评审 R7/R9）。
                 bot=self.solo and i==1
                 if site.get('badge') and fresh and not bot:
                     line+=' · 获得'+site['badge']
