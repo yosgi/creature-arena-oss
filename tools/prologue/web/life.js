@@ -124,7 +124,9 @@ export function facade(art,room) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
-    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a'})[room]
+    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a',
+    // 第五章：峡谷道馆、研究所主楼、研究所档案室。
+    'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'})[room]
   if(!tint) return
   if(['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
     r(-35,-37,70,11,dark)
@@ -155,6 +157,18 @@ export function facade(art,room) {
     // 柿子巷七号：一颗柿子，门牌「7」缺了一角。
     o(0,-45,6,5,'#e8742c');r(-3,-51,6,2,'#4f6b2a');r(-1,-53,2,3,'#4f6b2a')
     for(const x of [-38,32]) {o(x+5,-12,4,4,'#e8742c');o(x+11,-10,4,4,'#d9622b')}
+  } else if(room==='room.gorge_gym') {
+    // 峡谷道馆：门牌上一道闪电，屋顶一根避雷针。
+    l(2,-53,-2,-46,'#ffe35a',2.5);l(-2,-46,3,-45,'#ffe35a',2.5);l(3,-45,-1,-39,'#ffe35a',2.5)
+    l(30,-30,30,-58,dark,2);o(30,-58,2,2,'#ffe35a')
+  } else if(room==='room.lab_main') {
+    // 研究所主楼：门牌上一只空的小笼子，门边一个旧电闸箱。
+    r(-5,-50,10,8,dark);for(const x of [-3,0,3]) r(x,-50,1,8,light)
+    r(30,-20,8,11,dark);r(31,-19,6,9,'#7c8691');l(34,-17,34,-12,'#e0d25a',1.5)
+  } else if(room==='room.lab_archive') {
+    // 研究所档案室：门牌上一摞纸，门边贴着半张封条。
+    for(const y of [-50,-47,-44]) r(-5,y,10,2,y===-47?'#d9d2b8':light)
+    r(-38,-22,10,4,'#f1ead2');l(-38,-22,-28,-18,'#b8433a',1.5)
   } else if(room==='room.herder_hut') {
     for(let j=-1;j<=1;j++) o(j*4,-47,4,4,'#fffcea')
     o(0,-44,4,4,dark);r(-2,-45,1,1,light);r(1,-45,1,1,light)

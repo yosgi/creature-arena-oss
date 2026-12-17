@@ -39,6 +39,13 @@ export const VARIANTS = {
   harp: { bpm: 72, lead: 'flute', arp: 'pluck', bright: 4800, send: 0.45, swing: 0.06 },
   ruins: { bpm: 74, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 3800, send: 0.4, swing: 0 },
   sandglass: { bpm: 62, send: 0.65, chime: [24, 22, 19, 17] },
+  // 第五章：
+  //   thunder    雷鸣峡谷：山地变体，低音持续、手鼓更重、调式压暗，乐句开头远处一串低钟像闷雷
+  //   gale       断崖风道：山地变体，更快、更亮，长笛当风声，几乎不摇摆
+  //   industrial 废弃研究所外院：洞穴的极简变体，滴水打击乐留着，旋律换成干冷的拨弦、回声收短
+  thunder: { bpm: 72, root: 60, scale: [0, 2, 3, 7, 10], perc: 'hand', bright: 3600, send: 0.5, swing: 0, chime: [-12, -7, -12] },
+  gale: { bpm: 90, lead: 'flute', bright: 5600, send: 0.45, swing: 0.02 },
+  industrial: { bpm: 66, lead: 'pluck', arp: 'pluck', bright: 2600, send: 0.3, swing: 0 },
 }
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
