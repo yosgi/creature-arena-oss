@@ -53,7 +53,7 @@ MOVES = {
 # stats: max_hp, attack, defense, speed；和第一章同一档（第二章野生等级 8–12）。
 SPECIES = [
     dict(family='platcat', type='normal', second='', hp=182, atk=13, df=9, spd=90, role='melee', unite='speedster',
-         stance='skirmisher', range=46, radius=14, scale=0.74, color='e8c48a', partner='tailwind_cover',
+         stance='flanker', range=46, radius=14, scale=0.74, color='e8c48a', partner='tailwind_cover',
          moves=['ch2_whisker_swipe', 'ch2_platform_dash'], sig='ch2_last_train_bell', skill='ch2_on_time',
          forms=[('platcat', '站台猫', 'Platcat')]),
     dict(family='alleyhound', type='dark', second='', hp=194, atk=14, df=10, spd=80, role='melee', unite='all_rounder',
