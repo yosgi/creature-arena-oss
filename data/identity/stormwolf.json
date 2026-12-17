@@ -1,0 +1,17 @@
+{
+  "family_id": "stormwolf",
+  "role": "all_rounder",
+  "batch": "chapter5",
+  "forms": {
+    "stormwolf": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    },
+    "stormfang": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

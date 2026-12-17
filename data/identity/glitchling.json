@@ -1,0 +1,12 @@
+{
+  "family_id": "glitchling",
+  "role": "attacker",
+  "batch": "chapter5",
+  "forms": {
+    "glitchling": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

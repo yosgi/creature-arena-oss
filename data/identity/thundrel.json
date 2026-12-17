@@ -1,0 +1,12 @@
+{
+  "family_id": "thundrel",
+  "role": "attacker",
+  "batch": "chapter5",
+  "forms": {
+    "thundrel": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}
