@@ -4,12 +4,15 @@
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
   const padOn = () => [...(navigator.getGamepads?.() || [])].some(g => g && g.connected)
+  // 设置里记住的「开 / 关」，两个座位共用这一个（同一块屏幕）。?tv= 仍然优先。
+  const pref = () => { try { return localStorage.getItem('couch.prologue.tv') } catch { return null } }
   const want = () => q.get('tv') === '1' || parentTv() ||
-    (q.get('tv') !== '0' && window.parent === window && innerWidth >= 1600 &&
-     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())
+    (q.get('tv') !== '0' && window.parent === window && (pref() === 'on' || (pref() !== 'off' && innerWidth >= 1600 &&
+     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())))
   const apply = () => root.classList.toggle('tv', want())
   apply()
-  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize']) addEventListener(e, apply)
+  window.prologueTv = apply
+  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize', 'storage']) addEventListener(e, apply)
   if (window.parent !== window) setInterval(apply, 2000)
 })()
 // 同屏双人：两个同源 iframe 各占一个座位。这里读手柄和键盘，每帧把输入和镜头交给两边。
@@ -19,16 +22,16 @@ const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
 }
 
-// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 12-15 十字键。LT/RT 不用。
-const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9 }
+// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 不用。
+const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, l3: 10 }
 // 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
 const KEYS = [
   { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: ['KeyF', 'Space'], b: 'KeyG', x: 'KeyR', y: 'KeyT',
-    lb: 'KeyQ', rb: 'KeyE', back: 'Digit1', start: 'Tab' },
+    lb: 'KeyQ', rb: 'KeyE', l3: 'ShiftLeft', back: 'Digit1', start: 'Tab' },
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
-    lb: 'KeyU', rb: 'KeyP', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
+    lb: 'KeyU', rb: 'KeyP', l3: 'ShiftRight', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
-const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 回车 菜单']
+const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · 左 Shift 跑 · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 右 Shift 跑 · 回车 菜单']
 // taps 记住这一帧内按下又松开的键，短按也不会漏。
 const held = new Set(), taps = new Set()
 function bound(code) {
