@@ -1,0 +1,12 @@
+{
+  "family_id": "faceless",
+  "role": "supporter",
+  "batch": "chapter4",
+  "forms": {
+    "faceless": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

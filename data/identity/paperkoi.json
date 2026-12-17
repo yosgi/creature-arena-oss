@@ -1,0 +1,12 @@
+{
+  "family_id": "paperkoi",
+  "role": "attacker",
+  "batch": "chapter4",
+  "forms": {
+    "paperkoi": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "artillery"
+    }
+  }
+}
