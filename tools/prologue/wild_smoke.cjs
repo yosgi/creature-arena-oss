@@ -21,6 +21,59 @@ async function screen(browser,mobile) {
   })
   return p
 }
+// 钓鱼：等浮漂猛沉（轻点时不提竿），提竿，再用拉线机器人收线。机器人照着 #reelGame 上的数字按住 / 松开，
+// 手机用按住 #reel（pointer 事件），电脑用空格键。返回收获：'loot' / 'mon' / 'gone' / 'miss'（没拉上来）。
+async function reelBot(p,how){
+  const box=await p.locator('#reel').boundingBox()
+  if(how!=='key') await p.mouse.move(box.x+box.width/2,box.y+box.height/2)
+  let down=false, last=null
+  const press=async want=>{
+    if(want===down) return
+    down=want
+    if(how==='key') await (want?p.keyboard.down(' '):p.keyboard.up(' '))
+    else await (want?p.mouse.down():p.mouse.up())
+  }
+  for(let n=0;n<600;n++){
+    const s=await p.evaluate(()=>{const g=document.querySelector('#reelGame.show');return g?{...g.dataset}:null})
+    if(s) last=s
+    if(!s || s.result) break
+    const fish=+s.fish, zone=+s.zone, size=+s.size, vel=+s.vel
+    await press(zone+size/2+vel*Math.abs(vel)/6<fish)
+    await p.waitForTimeout(20)
+  }
+  await press(false)
+  return last
+}
+async function fishOnce(p,how,shots){
+  // 浮漂和拉线按 requestAnimationFrame 走，后台标签页不跑：先切到前台。
+  await p.bringToFront()
+  await p.waitForSelector('#reel:not([hidden])',{timeout:40000})
+  if(shots) {
+    // 轻点只有 0.35 秒：截不到就算了（截图是附带的），但不能卡住。
+    if(await p.waitForSelector('#reel[data-bob=nibble]',{timeout:8000}).then(()=>true,()=>false)) await shot(p,shots+'-nibble')
+    else console.log('nibble not caught')
+  }
+  await p.waitForSelector('#reel.gold',{timeout:20000})
+  if(shots) await shot(p,shots+'-plunge')
+  const haul=await p.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
+  // 咬钩窗口不到一秒：跳过可点性检查，立刻按。
+  if(how==='key') await p.keyboard.press('e')
+  else await p.locator('#reel').click({force:true,noWaitAfter:true})
+  if(!await p.waitForSelector('#reelGame.show',{timeout:2500}).then(()=>true,()=>false))
+    return 'miss:'+(await p.evaluate(()=>window.testRoom.scene.notice?.[1]))
+  const bot=reelBot(p,how)
+  if(shots) {
+    await p.waitForTimeout(1500)
+    await shot(p,shots+'-reel')
+  }
+  const local=await bot
+  await p.waitForSelector('#reel',{state:'hidden',timeout:20000})
+  const after=await p.evaluate(()=>window.testRoom.scene.haul)
+  if(!after || after[0]===haul) return 'lost:'+(local?.result||'?')+':'+(await p.evaluate(()=>window.testRoom.scene.notice?.[1]))
+  await p.waitForSelector('#haulCard.show',{timeout:3000})
+  if(shots) await shot(p,shots+'-haul-'+after[2])
+  return after[2]
+}
 const play=async (p,index)=>{
   await click(p,'pick'+index)
   await click(p,'ok')
@@ -202,15 +255,15 @@ async function test() {
       await a.waitForFunction(()=>window.testRoom.scene.sprint>80)
       assert.equal((await bag(a)).bread,0)
       await shot(a,'bag-sprint')
-      await click(b,'clock')
-      await b.locator('#exits button').filter({hasText:'去钓鱼'}).click()
-      await b.waitForSelector('#release',{timeout:40000})
-      await click(b,'release')
-      // 8 金币买了香饵（6）剩 2，放生得 5 → 7。
-      await b.waitForFunction(()=>window.testRoom.scene.coins===7)
+      // 电脑上钓一次：E 提竿，空格按住收线。钓到什么都不会直接入册，球也不会少。
+      if(await a.locator('#fieldSheet[open]').count()) await click(a,'closeSheet')
+      await click(a,'clock')
+      await a.locator('#exits button').filter({hasText:'去钓鱼'}).click()
+      const got=await fishOnce(a,'key','bag')
+      console.log('bag fishing:',got)
+      assert.equal(await a.evaluate(()=>window.testRoom.scene.book.length),1)
+      assert((await bag(a)).balls>=10)
       assert.equal((await bag(b)).balls,15)
-      assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
-      assert.equal((await bag(a)).balls,10)
       assert.deepEqual(errors,[])
       console.log('BAG PASS')
       return
@@ -237,15 +290,16 @@ async function test() {
       await shot(b,'shop')
       await click(b,'closeSheet')
       await go(b,'去钓鱼')
-      await b.waitForSelector('#reel',{timeout:20000})
+      await b.waitForSelector('#reel:not([hidden])',{timeout:20000})
+      assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.bait),0)
       await shot(b,'line')
-      await b.waitForSelector('#reel.gold')
-      await shot(b,'bite')
-      await click(b,'reel')
-      await b.waitForFunction(()=>window.testRoom.scene.book.length===2)
-      assert.equal(await b.evaluate(()=>window.testRoom.scene.coins),29)
-      assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.balls),9)
-      await shot(b,'fish')
+      // 带着香饵：轻点、猛沉、拉线、收获卡片各截一张。钓上什么都不直接入册。
+      const got=await fishOnce(b,'touch','life')
+      console.log('life fishing:',got)
+      // 香饵抛竿时用掉；杂物可能又钓回 1 个。
+      assert(await b.evaluate(()=>window.testRoom.scene.bag.bait)<=1)
+      assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
+      assert(await b.evaluate(()=>window.testRoom.scene.bag.balls)>=10)
       for(const p of [a,b]){
         await click(p,'clock')
         await click(p,'evening')
@@ -275,8 +329,9 @@ async function test() {
       await enter(b,TACKLE,1)
       await shot(b,'fishshop')
       await go(b,'自助柜台')
+      const coins=await b.evaluate(()=>window.testRoom.scene.coins)
       await click(b,'purchase')
-      await b.waitForFunction(()=>window.testRoom.scene.coins===23)
+      await b.waitForFunction(c=>window.testRoom.scene.coins===c-6,coins)
       await click(b,'closeSheet')
       assert.deepEqual(errors,[])
       console.log('LIFE PASS')
@@ -422,11 +477,53 @@ async function test() {
     assert(await b.isDisabled('#throwBall'))
     assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.balls),10)
     await click(b,'sneak')
-    await click(b,'clock')
-    await b.locator('#exits button').filter({hasText:'去钓鱼'}).click()
-    // 「去钓鱼」先走到水边再抛竿。走路放慢以后（6e0db53）从镇中心走过去要十几秒，14 秒不够。
-    await b.waitForSelector('#reel.gold',{timeout:40000})
-    await click(b,'reel')
+    // 钓到伙伴要先对战、打倒再投球：一直钓到有伙伴被拽上岸为止。
+    // 「去钓鱼」先走到水边再抛竿。走路放慢以后（6e0db53）从镇中心走过去要十几秒。
+    let hooked=null
+    for(let n=0;n<14 && !hooked;n++){
+      await click(b,'clock')
+      await b.locator('#exits button').filter({hasText:'去钓鱼'}).click()
+      const got=await fishOnce(b,'touch',n?null:'default')
+      console.log('cast',n,got)
+      if(got==='mon') hooked=await b.evaluate(()=>window.testRoom.scene.wild.find(w=>w[17]===1))
+      await b.waitForTimeout(400)
+    }
+    assert(hooked,'no creature hooked')
+    assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
+    // 钓上来的只能先对战：投球按钮是灰的。
+    await b.waitForFunction(id=>document.querySelector('#wildFocus').textContent.includes('先对战'),hooked[0])
+    assert(await b.isDisabled('#throwBall'))
+    await shot(b,'hooked')
+    // 钓上来的水系常克制初始伙伴，自动对战可能连输几次：输了它回到岸边，再打。
+    let fought=null
+    for(let n=0;n<6 && fought?.result!=='victory';n++){
+      if(n){ await click(b,'ok'); await b.waitForSelector('#challenge:enabled',{timeout:15000}) }
+      await click(b,'challenge')
+      if(!n) {
+        await b.waitForSelector('.engine.active',{timeout:40000})
+        await b.waitForTimeout(1500)
+        await shot(b,'hooked-battle')
+      }
+      await b.waitForSelector('[data-kind=wildResult]',{timeout:120000})
+      if(!n) await shot(b,'hooked-result')
+      fought=await b.evaluate(()=>window.testRoom.scene)
+    }
+    assert.equal(fought.result,'victory')
+    await b.waitForFunction(()=>!/快进/.test(document.querySelector('#ok').textContent),null,{timeout:10000})
+    if (fought.after.form!==fought.before.form) {
+      await click(b,'ok')
+      await b.waitForSelector('#evoCeremony .evoOk:enabled',{timeout:10000})
+      await b.keyboard.press('Enter')
+    } else await click(b,'ok')
+    await b.waitForSelector('#wildBook')
+    for(let n=0;n<8 && await b.evaluate(()=>window.testRoom.scene.book.length)<2;n++){
+      await b.waitForSelector('#throwBall:enabled')
+      await click(b,'throwBall')
+      await b.waitForTimeout(1400)
+    }
+    await b.waitForSelector('#catchReward.show',{timeout:5000})
+    await shot(b,'catch-popup')
+    await b.locator('#catchReward .cr-card').click()
     await b.waitForFunction(()=>window.testRoom.scene.book.length===2)
     assert.equal((await b.evaluate(()=>window.testRoom)).scene.book.length,2)
     assert.equal((await a.evaluate(()=>window.testRoom)).scene.book.length,1)

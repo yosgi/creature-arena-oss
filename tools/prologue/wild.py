@@ -6,6 +6,9 @@ from typing import NamedTuple
 from life import Life, PEOPLE, PIERS, PASSAGES, GOODS, ITEMS
 # 选用的球、驱兽香囊、斗志饭团（shop.py）。
 import shop
+# 钓上岸的伙伴在岸边等多少秒（progression.json 的 fishing.stay）。
+from fishing import TABLE as FISHING
+HOOK_STAY = FISHING['stay']
 from regions import FURNITURE
 from roster import PARTNERS
 from encounter import Encounter, member
@@ -131,6 +134,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.quiet_at = [0,0]
         self.respawn = []
         self.downed = set()
+        # 钓上岸、等着对战的伙伴（编号）。没人理就跳回水里，不占这片野外的名额。
+        self.hooked = set()
+        # 每座位最近一次得到伙伴（收服、邀请同行……）：客户端据此弹出收服奖励。
+        self.gains = [None,None]
+        self.gain_serial = Random().randrange(1<<20)
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None,None]
         self.init_skills()
@@ -258,6 +266,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         del self.wild[m['id']]
 
     def stop(self,i):
+        line=self.life.lines[i]
+        if line and line['phase']=='fight':
+            # 剧情传送、约战开场等把拉线打断：说一声，不发收获。
+            self.notice(i,'钓线断了，它游走了。')
         self.panel[i]=None
         self.life.talk[i] = self.life.lines[i] = None
         self.walk_to[i] = None
@@ -288,7 +300,12 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         behind = -(a[0]-b[0])*math.sin(angle)+(a[1]-b[1])*math.cos(angle) < -d*.55
         quiet = p['sneak'] and d<=SNEAK_RADIUS and self.now>=self.quiet_at[i]
         reason = ''
-        if m['wary'] & (1<<i):
+        if m.get('hooked') and m.get('owner')!=i:
+            reason = '好友钓上来的'
+        elif m.get('hooked'):
+            # 钓上来的伙伴一定要先打倒再投球，等级碾压也不能直投。
+            reason = '先对战'
+        elif m['wary'] & (1<<i):
             reason = '警觉'
         elif m['rank']>=5:
             reason = '稀有'
@@ -321,9 +338,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.take(m)
 
     def requeue(self,m):
-        # 栖息地叫来的稀有伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
+        # 栖息地叫来的稀有伙伴、钓上岸的伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
         # 月光香引来的（shop.lure）也一样：不然每点一次，这片野外就永远多一只。
-        if m.get('habitat') is not None or m.get('lured') or self.pocket_home(m['region'],m['home']):
+        if m.get('habitat') is not None or m.get('lured') or m.get('hooked') or self.pocket_home(m['region'],m['home']):
             return
         self.respawn.append((self.now+35,m['region'],m['home']))
 
@@ -331,7 +348,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         coins = 3+m["rank"] if coins else 0
         self.life.coins[i] += coins
         if caught:
-            self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)))
+            # 投球收服由客户端的投球动画弹奖励（events），这里不再另记一次。
+            self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)),source='throw')
         self.requeue(m)
         return coins
 
@@ -362,7 +380,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.take(m)
             self.requeue(m)
             if m['down_by'] is not None:
-                self.notice(m['down_by'],FORMS[m['key']]+'爬起来跑进了草丛。')
+                self.notice(m['down_by'],FORMS[m['key']]+('扑通一声跳回了水里。' if m.get('hooked') else '爬起来跑进了草丛。'))
 
     def finish(self,i,outcome):
         fight = self.fights[i]
@@ -389,6 +407,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 refill = self.life.bags[i]['balls'] = 1
         else:
             self.wild[m['id']] = self.local[m['region']][m['id']] = m
+            # 钓上来的没打赢：回到岸边，重新开始等待计时。
+            if m.get('hooked'):m['hooked']=self.now+HOOK_STAY
         p['battling'] = False
         self.changes[i] += 1
         self.fights[i] = None
@@ -560,8 +580,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             return
         p = self.players[i]
         z = p['region']
+        line = self.life.lines[i]
+        if line and line['phase']=='fight' and action not in ('fish','reel'):
+            # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
+            return
+        if action=='fish':
+            return self.life.fish(self,i,value)
         if action=='reel':
-            return self.life.reel(self,i,FORMS,release=value=='release')
+            return self.life.reel(self,i,value)
         if action=='use':
             return self.life.use(self,i,value)
         if action=='rest':
@@ -608,6 +634,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             info = self.capture(i,m) if m else None
             if not info:
                 return
+            if m.get('hooked') and m.get('owner')!=i:
+                return self.notice(i,'这是好友钓上来的。')
             if action=='challenge' and info.down:
                 return self.notice(i,'它已经趴下了。' if not info.reason else '这只是好友击倒的。')
             if action=='throw' and info.reason:
@@ -651,7 +679,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.events[i] = [self.now,result,m['key'],x,y,u,v,value,coins,
                               result=='caught' and len(self.books[i])-1 not in self.party[i],
                               # 10 新物种 11 等级 12 闪光 13 伙伴册总数（2 = 第一次自己收服）
-                              fresh, level, shiny, len(self.books[i])]
+                              fresh, level, shiny, len(self.books[i]),
+                              # 14 稀有（钓上来的稀有伙伴、稀有档物种）：奖励弹窗更隆重
+                              m['rank']>=5]
 
         elif action in ('sign','warp'):self.sign_act(i,action,value)
         else:self.trip_action(i,action,value)
@@ -723,7 +753,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                      [r.pos for r in self.life.residents if r.z==z])
 
     def wander(self,m,near,dt):
-        if m['down'] > self.now:
+        if m['down'] > self.now or m.get('hooked'):
+            # 趴下的、刚钓上岸的都待在原地。
             m['emote']=0
             return
         x,y = m['pos']
@@ -817,6 +848,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.last_refresh = self.now
         self.refresh = self.now+.12
         self.get_up()
+        self.tick_hooked()
         while self.respawn and self.respawn[0][0] <= self.now:
             _,z,_ = self.respawn.pop(0)
             # 不原地补：补到本区离现有伙伴最远的空地上，也不在玩家和住户眼前冒出来。
@@ -841,6 +873,39 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.harvest={k:t for k,t in self.harvest.items() if t>self.now}
         return True
 
+    def hook(self,i,key,level,rare):
+        """钓上来的伙伴：落在钓鱼的人身边，只有他能对战、打倒后投球；没人理 HOOK_STAY 秒后跳回水里。"""
+        p = self.players[i]
+        z = p['region']
+        if z >= OUTDOORS:
+            return None
+        cx,cy = cell(p['pos'])
+        walls = self.wild_walls(z)
+        spots = [center(cx+dx,cy+dy) for dx,dy in ((-1,0),(1,0),(-1,-1),(1,-1),(0,-1),(-1,1),(1,1),(0,1))]
+        # 挑一格离两位训练家（含单人模式的同伴）最远的空地，别和人叠在一起。
+        others = [o['pos'] for o in self.players if o['region']==z and o is not p]
+        free = [q for q in spots if clear(q,z,walls)]
+        spot = max(free, key=lambda q: min([math.dist(q,o) for o in others] or [0])) if free else list(p['pos'])
+        m = self.spawn(z,spot,key)
+        m.update(key=key,level=level,rank=5 if rare else 2,hooked=self.now+HOOK_STAY,owner=i,velocity=(0,0),
+                 until=0,next=self.now+HOOK_STAY,face=direction(p['pos'][0]-spot[0],p['pos'][1]-spot[1]))
+        self.hooked.add(m['id'])
+        return m
+
+    def tick_hooked(self):
+        for ident in list(self.hooked):
+            m = self.wild.get(ident)
+            if m is None:
+                # 正在对战的不在野外；收服了、跑掉了就不用再管。
+                if not any(f and getattr(f,'target',None) is not None and f.target.get('id')==ident for f in self.fights):
+                    self.hooked.discard(ident)
+                continue
+            if m['down'] > self.now or m['hooked'] > self.now:
+                continue
+            self.hooked.discard(ident)
+            self.take(m)
+            self.notice(m['owner'],FORMS[m['key']]+'等不及，扑通一声跳回了水里。')
+
     def view(self,i):
         if self.fights[i]:
             f=self.fights[i]
@@ -861,8 +926,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 nearby.append([m['id'],m['key'],round(u),round(v),m['face'],any(m['velocity']),
                                m['level'],info.rate,down,info.reason,
                                info.quiet,info.behind,int(bool(down) and m['down_by']==i),m['size'],m['shiny'],m['nature'],
-                               0 if down else m.get('emote',0)])
-        return dict(kind='field', wild=nearby, trip=self.trip_view(i),book=self.books[i].copy(),
+                               0 if down else m.get('emote',0),
+                               # 17 刚钓上岸（1 自己钓的，2 好友钓的）
+                               (1 if m['owner']==i else 2) if m.get('hooked') else 0])
+        gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
+        return dict(kind='field', wild=nearby, gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],

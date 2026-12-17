@@ -253,10 +253,16 @@ class Handover(Helpers, unittest.TestCase):
         f.act(0, 'throw', m['id'])
         self.assertEqual((3, books), (f.life.bags[0]['balls'], len(f.books[0])))
         self.assertEqual(chapter4.HOLDING, f.notices[0][1])
-        # 钓到的只能放生。
-        f.life.lines[0] = (WOODS, 30, 24, f.now - 1, f.now + 5, 0, False)
+        # 钓到的伙伴扑腾回水里（见 test_fishing）。
+        f.life.cast(f, 0, WOODS, 30, 25)
+        f.now = f.life.lines[0]['bite']
         f.act(0, 'reel', None)
+        f.life.lines[0]['catch'] = ('common', 'wooper', 2, 5)
+        sim = f.life.lines[0]['sim']
+        sim.progress, sim.result = 1000, 'win'
+        f.life.resolve(f, 0)
         self.assertEqual((3, books), (f.life.bags[0]['balls'], len(f.books[0])))
+        self.assertFalse(f.hooked)
 
     def test_marks_are_per_seat_and_in_order(self):
         f = field(solo=False)

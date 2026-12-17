@@ -1302,6 +1302,12 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
+  // 拉线小游戏：空格或 E 按住收线，松开放线。
+  if ((k === ' ' || k === 'e') && field.reelActive?.()) {
+    e.preventDefault()
+    field.reelHold(true)
+    return
+  }
   if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
     $('tripButton').click()
     return
@@ -1347,6 +1353,7 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => {
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
+  if (k === ' ' || k === 'e') field.reelHold?.(false)
   if (pressed[k]) {
     delete pressed[k]
     steer()
@@ -1354,6 +1361,7 @@ window.onkeyup = (e) => {
 }
 window.onblur = () => {
   if (couchHost()) return couchHost().blur()
+  field.reelHold?.(false)
   pressed = {}
   stick = null
   if ($('stick')) $('stick').firstChild.style.transform = ''
@@ -1550,6 +1558,11 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
+  // 拉线小游戏：按住 A（或 X）收线，松开放线；这时别的键都不交给野外。
+  if (field.reelActive()) {
+    field.reelHold(!!(p.held?.a || p.held?.x))
+    return
+  }
   if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('inspectPlace') || tapIf('counter') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('throwBall')
@@ -1718,6 +1731,8 @@ function padInput(p) {
     padHint(null, '')
     return padField(p)
   }
+  // 菜单或对话框盖住时松开收线，免得按着 A 打开菜单后一直算「按住」。
+  field.reelHold(false)
   if (padWalking) {
     padWalking = false
     stick = null

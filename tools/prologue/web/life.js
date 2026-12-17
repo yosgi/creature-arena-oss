@@ -1,3 +1,4 @@
+import {bobber} from './fishing.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -86,22 +87,36 @@ export function details(art,c,scene,z,positions,t) {
   }
   scene.lines.forEach((cast,i)=>{
     if(!cast) return
-    const [a,b,bite]=cast,[x,y]=positions[i]
-    const u=a*24+12,v=b*24+12+Math.sin(t*(bite?19:3))*(bite?3:1)
-    const dx=(u-x)*.55,dy=(v-y)*.5-18
+    // 浮漂按本地时钟画：假咬钩轻轻一点（小涟漪），真咬钩猛地沉下去（大水花 + 感叹号），拉线时绷紧乱晃。
+    const {mode,k}=bobber(cast),[x,y]=positions[i]
+    const fight=mode==='fight', bite=mode==='bite'
+    const dip=mode==='nibble'?Math.sin(k*Math.PI)*3:bite?6*k:fight?4+Math.sin(t*23)*3:0
+    const u=cast.x*24+12+(fight?Math.sin(t*9)*5:0),v=cast.y*24+12+Math.sin(t*3)*1+dip
+    const dx=(u-x)*.55,dy=(v-y)*.5-(fight?8:18)
     line(x,y-6,x+dx,y+dy,'#422e2d',2)
     line(x,y-7,x+dx,y+dy-1,'#f5c673')
-    line(x+dx,y+dy,u,v,'#fff4d6ae')
+    line(x+dx,y+dy,u,v,fight?'#fffef0':'#fff4d6ae')
     c.beginPath()
-    c.ellipse(u,v,6+(t*6)%6,2+(t*3)%3,0,0,7)
-    c.lineWidth=1
+    const ring=mode==='nibble'?(1-k)*8+4:bite||fight?10+(t*16)%12:6+(t*6)%6
+    c.ellipse(u,v-dip,ring,ring/3,0,0,7)
+    c.lineWidth=bite||fight?2:1
     c.strokeStyle='#d0faff'
     c.stroke()
-    oval(u,v,3,3,'#fffce0')
-    oval(u,v-2,3,2,'#ee473b')
-    if(bite) {
-      glow(u,v-9,18,'#fff186b5')
-      rect(u-1,v-20,3,8,'#fff395');rect(u-1,v-10,3,3,'#fff395')
+    if(bite||fight) {
+      // 猛沉：浮漂没进水里，两圈大水波 + 水花。
+      c.beginPath()
+      c.ellipse(u,v-dip,ring*1.7,ring*.55,0,0,7)
+      c.strokeStyle='#d0faff88'
+      c.stroke()
+      for(let n=0;n<8;n++) oval(u+Math.sin(t*11+n*1.3)*12,v-dip-3-Math.abs(Math.sin(t*13+n))*11,2,2,'#e8fdff')
+      if(bite) {
+        glow(u,v-26,24,'#fff186d0')
+        rect(u-2,v-40,5,12,'#fff395');rect(u-2,v-25,5,4,'#fff395')
+      }
+    } else {
+      if(mode==='nibble') oval(u+5,v-6,1.5,1.5,'#e8fdff')
+      oval(u,v,3,3,'#fffce0')
+      oval(u,v-2,3,2,'#ee473b')
     }
   })
 }

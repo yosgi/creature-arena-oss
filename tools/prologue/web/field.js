@@ -13,6 +13,8 @@ import * as skills from './skills.js'
 import * as pad from './pad.js'
 // 商店面板、背包（道具、选用的球、衣柜）、HUD 上的效果倒计时（shop.js）。
 import * as shopUi from './shop.js'
+// 浮漂、拉线小游戏和收获卡片（fishing.js）。
+import * as fishing from './fishing.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 // 每片野外的外观由服务端按区域属性下发（index.looks），不再按区域下标写死。
@@ -21,7 +23,7 @@ const landOf = z => look(z).land || '#9cc76e'
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let map, art, tile, width, height, terrain, send, beep, toast, portrait, state, seat, selected, target
 const ids = {}, frames = new Map(), chunks = new Map(), props = new Map()
-let view, effects = [], marker, lastTime, notice, lastCode, pendingUntil = 0
+let view, effects = [], marker, lastTime, notice, lastCode, pendingUntil = 0, lastGain = null
 // 同屏双人的镜头。couch.js 每帧给出两人的位置（同一份插值），上层画面只画自己那一半。
 let couch = null, couchPos = null
 export function couchCamera(c) { couch = c }
@@ -345,15 +347,16 @@ function updateLife(a) {
   $('clock').disabled=$('atlas').disabled=$('wildBook').disabled=!!cast
   $('ui').classList.toggle('fishing',!!cast)
   $('clock').title='金币 '+a.coins+' · 背包与休息'
-  const reel=$('reel')
+  // 浮漂的轻点 / 猛沉、拉线小游戏和收获卡片都在 fishing.js。
+  fishing.update(cast,a.haul)
+  const reel=$('reel'), fight=cast?.phase==='fight'
   reel.hidden=!cast
-  $('release').hidden=!cast || !a.bag?.balls || !cast[2]
+  $('cutLine').hidden=!fight
+  reel.classList.toggle('hold',fight)
   if(cast) {
-    if(cast[2] && !reel.classList.contains('gold')) beep('fishBite')
-    reel.classList.toggle('gold',cast[2])
-    const action=a.bag?(a.bag.balls?'提竿收服 · 1 球':'提竿放生 · +5 金'):'咬钩了！提竿'
-    reel.textContent=cast[2]?action:(cast[3]?'香饵':'普通竿')+' · 等浮漂下沉'
-  } else reel.classList.remove('gold')
+    reel.classList.toggle('gold',fishing.biting() || fight)
+    reel.textContent=fishing.label(cast)
+  } else { reel.classList.remove('gold'); delete reel.dataset.bob }
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes)
     if($('inventory')) {
@@ -440,7 +443,7 @@ function catchLabel(m,p) {
   // 角落的信息条只放一行关键结论；规则讲解在新手故事里讲过了。
   if(down) return label+' · '+(mine?(rate?'投球 '+rate+'%':'靠近投球'):'好友的')+' · '+down+'秒'
   if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · 靠近'
-  if(reason) return label+' · '+reason
+  if(reason) return label+' · '+(m[17]===1?'钓上岸 · ':'')+reason
   const bonus=[quiet?'潜行':'',rear?'背后':''].filter(Boolean).join('·')
   return label+' · 投球 '+rate+'%'+(bonus?' ('+bonus+')':'')
 }
@@ -538,7 +541,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button class="gold" id="acceptTrip">接受</button><button id="declineTrip">婉拒</button></section>'+
     '<button id="counter" hidden></button>'+
     '<button id="clock" aria-label="时间与背包"></button><button id="reel" hidden></button>'+
-    '<button id="release" hidden>放生 · +5 金</button>'+
+    '<button id="cutLine" hidden>剪线</button>'+
     '<button id="inspectPlace" hidden></button><button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
     '<section class="catchControls"><div id="wildFocus"></div><div class="row">'+
     '<button id="sneak">潜行</button></div>'+
@@ -548,8 +551,14 @@ export function mount(ui, transmit, message, sound, icon) {
   $('counter').onclick=()=>send('interact','counter')
   $('clock').onclick=backpack
   $('tripButton').onclick=()=>guide()
-  $('reel').onclick=()=>send('reel')
-  $('release').onclick=()=>send('reel','release')
+  // 等咬钩时点一下提竿；拉线时按住收线、松开放线（触屏、鼠标都走 pointer 事件）。
+  const reelButton=$('reel')
+  reelButton.onclick=()=>{ if(!fishing.active()) send('reel') }
+  reelButton.addEventListener('pointerdown',e=>{ if(fishing.active()){ e.preventDefault(); reelButton.setPointerCapture?.(e.pointerId); fishing.hold(true) } })
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) reelButton.addEventListener(type,()=>fishing.hold(false))
+  reelButton.addEventListener('contextmenu',e=>{ if(fishing.active()) e.preventDefault() })
+  $('cutLine').onclick=()=>send('reel','cut')
+  fishing.mount(send,beep,toast,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
   dialog.onclose=()=>{
     if(dialog.dataset.talk)send('bye')
@@ -570,6 +579,42 @@ export function mount(ui, transmit, message, sound, icon) {
   }
   $('challenge').onclick=()=>attempt('challenge')
   $('throwBall').onclick=()=>attempt('throw')
+}
+// 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种、闪光、稀有更隆重；点一下或几秒后自动收起，不挡操作。
+// 投球（events）、邀请同行和礼物（gain）都走这里。
+const KICKER={befriend:'愿意同行！',gift:'新伙伴加入'}
+function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
+  let box=document.getElementById('catchReward')
+  if(!box){
+    box=document.createElement('div')
+    box.id='catchReward'
+    box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
+      '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small>点击继续</small></div>'
+    // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
+    box.querySelector('.cr-card').onclick=()=>box.classList.remove('show')
+    document.body.appendChild(box)
+  }
+  const first=count===2, big=first||fresh||shiny||rare
+  const name=map.forms?.[key]||map.names[key]
+  box.classList.toggle('big',!!big)
+  box.classList.toggle('rare',!!(rare||shiny))
+  box.querySelector('.cr-kicker').textContent=first?'你的第一只伙伴！':shiny?'✦ 闪光伙伴 ✦':rare?'★ 稀有伙伴 ★':fresh?'新伙伴登记':KICKER[source]||'收服成功'
+  box.querySelector('h2').textContent=(source&&source!=='throw'?'得到了 ':'收服了 ')+name+'！'
+  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'已送到电脑箱':'加入了队伍')
+  box.querySelector('.cr-tags').textContent=[fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
+  const cv=box.querySelector('canvas')
+  const id=ids[key]||'wild_'+key
+  if(art.imgs[id+'Idle'])portrait(cv,id,true)
+  cv.classList.toggle('shiny',!!shiny)
+  box.classList.remove('show')
+  void box.offsetWidth
+  box.classList.add('show')
+  if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
+  else if(source) beep('caught')
+  // 故事教程等的就是这一刻（game.js 监听）。
+  dispatchEvent(new CustomEvent('prologue:caught',{detail:{key,first,fresh}}))
+  clearTimeout(rewardTimer)
+  rewardTimer=setTimeout(()=>box.classList.remove('show'),big?5600:3200)
 }
 export function update(s,me) {
   state=s
@@ -626,37 +671,12 @@ export function update(s,me) {
     for(const node of $('exits').querySelectorAll('.localStop')) node.remove()
     localStops(a)
   }
-  // 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种更隆重；点一下或几秒后自动收起，不挡操作。
-  function reward(event){
-    const [,,key,,,,,,coins,boxed,fresh,level,shiny,count]=event
-    let box=document.getElementById('catchReward')
-    if(!box){
-      box=document.createElement('div')
-      box.id='catchReward'
-      box.innerHTML='<div class="cr-burst"></div><div class="cr-card"><p class="cr-kicker"></p>'+
-        '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small>点击继续</small></div>'
-      // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
-      box.querySelector('.cr-card').onclick=()=>box.classList.remove('show')
-      document.body.appendChild(box)
-    }
-    const first=count===2, big=first||fresh||shiny
-    box.classList.toggle('big',!!big)
-    box.querySelector('.cr-kicker').textContent=first?'你的第一只伙伴！':shiny?'✦ 闪光伙伴 ✦':fresh?'新伙伴登记':'收服成功'
-    box.querySelector('h2').textContent='收服了 '+map.names[key]+'！'
-    box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'已送到电脑箱':'加入了队伍')
-    box.querySelector('.cr-tags').textContent=[fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
-    const cv=box.querySelector('canvas')
-    if(art.imgs[ids[key]+'Idle'])portrait(cv,ids[key],true)
-    cv.classList.toggle('shiny',!!shiny)
-    box.classList.remove('show')
-    void box.offsetWidth
-    box.classList.add('show')
-    if(big)beep('evolve',0,.25)
-    // 故事教程等的就是这一刻（game.js 监听）。
-    dispatchEvent(new CustomEvent('prologue:caught',{detail:{key,first,fresh}}))
-    clearTimeout(rewardTimer)
-    rewardTimer=setTimeout(()=>box.classList.remove('show'),big?4800:3000)
+  // 不是投球得到的伙伴（邀请同行、礼物……）也弹同一个大号收服奖励。刚连上时看到的旧记录不再弹。
+  if(a.gain && lastGain!==null && a.gain[0]!==lastGain) {
+    const [,,key,level,shiny,fresh,boxed,count,source,rare]=a.gain
+    reward({key,level,shiny,fresh,boxed,count,rare,source})
   }
+  if(a.gain || lastGain===null) lastGain=a.gain?a.gain[0]:0
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
     const [,result,key]=event
@@ -671,7 +691,8 @@ export function update(s,me) {
     clearTimeout(notice)
     notice=setTimeout(()=>{
       if(result==='caught') {
-        reward(event)
+        const [,,key,,,,,,coins,boxed,fresh,level,shiny,count,rare]=event
+        reward({key,coins,boxed,fresh,level,shiny,count,rare})
         beep('caught')
       } else {
         toast(map.names[key]+(stillDown?' 挣脱了！再投一次':' 挣脱了！先对战'))
@@ -686,7 +707,8 @@ export function tap(e) {
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
   if(state.scene.lines[seat]) {
-    const [a,b]=state.scene.lines[seat]
+    const {x:a,y:b}=state.scene.lines[seat]
+    if(fishing.active()) return
     if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) send('reel')
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
@@ -894,7 +916,7 @@ export function draw(c,s,me,w,h,t) {
   if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
-  for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote] of s.scene.wild) {
+  for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
     const [u,v]=smooth(id,a,b,blend)
     objects.push([v,()=>{
@@ -935,6 +957,11 @@ export function draw(c,s,me,w,h,t) {
         sprite(ids[key],0,0,face,walk?'Walk':'Idle',.78*(size||1),t+id*.42,!!shiny)
         c.restore()
         if(shiny){art.glow(u,v-20,11,'#ffe07699');rect(u-3,v-21,7,1,'#fff8b1');rect(u,v-24,1,7,'#fff8b1')}
+        // 刚钓上岸：身上滴水、脚下一圈水渍。
+        if(hooked){
+          c.beginPath();c.ellipse(u,v+3,13,4,0,0,7);c.fillStyle='#5fc7e655';c.fill()
+          for(let k=0;k<3;k++){ const d=(t*1.6+k/3)%1; rect(u-8+k*8,v-22+d*20,2,3,'#d6f6ff') }
+        }
         // 性格表情：♥ 亲人、? 好奇、! 好斗要扑过来、Zz 在睡、♪ 爱玩。
         if(emote && !hidden) drawEmote(c,emote,u,v,t,25*(size||1)+4)
       }
@@ -1515,3 +1542,7 @@ function tripUpdate(a){
     $('declineTrip').onclick=()=>send('reply',[v.ticket,false])
   }
 }
+
+// 拉线小游戏的按住 / 松开：键盘空格或 E、同屏手柄 A / X 都从 game.js 走这里。
+export function reelActive() { return fishing.active() }
+export function reelHold(on) { fishing.hold(on) }

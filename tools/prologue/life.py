@@ -1,8 +1,9 @@
 """Local life in a shared exploration room. Time skips never advance combat or respawns."""
 from math import dist, atan2, pi
-from random import Random
+from random import Random, SystemRandom
 
-from encounter import member
+import fishing
+from field_data import FORMS
 from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours, route
 # 商店货架、每日特价、新道具的效果和服装（shop.py）。
 import shop
@@ -14,7 +15,7 @@ PEOPLE = [
     ('弥生', 9, (Z('room.photo_studio'),7,4), (Z('tide_town'),38,23),
      '想拍灯塔的话，等天暗一点。窗子亮起来，在海里还能拍到一座。', '底片还没干。你看，角上那两个人又没站好。'),
     ('老汀', 10, (Z('room.tackle_shop'),3,4), (Z('tide_town'),24,29),
-     '小竿子也能钓。等浮漂一沉，赶紧提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩，能多等你一会儿。'),
+     '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
     ('麦子', 11, (Z('room.bakery'),7,4), (Z('tide_town'),40,29),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
     ('乔叔', 10, (Z('room.lighthouse'),3,5), (Z('tide_town'),30,32),
@@ -43,7 +44,7 @@ PIERS = {Z(k):v for k,v in [('mist_pines',(28,30)),('evergreen_wood',(27,29)),('
 # The field, the referee and the fishing pier spend from the same per-seat bag.
 ITEMS = {
     'balls': ('精灵球', 30, '每次投球消耗 1 个，挣脱也会消耗。'),
-    'bait': ('香饵', 9, '稀有咬钩率升至 35%，多留 1 秒。'),
+    'bait': ('香饵', 9, '稀有收获更常见，咬钩多留一会儿，拉线时捕捉框更大。'),
     'bread': ('蜂蜜面包', 3, '步速 +50%，持续 90 秒。'),
 }
 # 新道具（青羽球、驱兽香囊……）的名字、上限和说明在 shop.SHOP_ITEMS，同形并进来。
@@ -127,6 +128,12 @@ class Life:
         self.lines = [None,None]
         self.talk = [None,None]
         self.ticket = 0
+        # 钓鱼：抛竿编号、拉线输入的令牌桶、最近一次收获（客户端弹小卡片）。
+        # 编号从随机数起：服务端重启、读档后不会和客户端记着的旧编号撞上（不影响其他随机数）。
+        self.casts = SystemRandom().randrange(1<<20)
+        self.budget = [fishing.BUDGET]*2
+        self.hauls = [None,None]
+        self.hauls_serial = SystemRandom().randrange(1<<20)
         self.found = set()
         self.votes = [None,None]
         # 持续效果、衣柜、今日特价买过没有、睡到早上的次数（shop.py）。
@@ -205,36 +212,107 @@ class Life:
             bag[value[0]] = value[1]
 
     def cast(self,f,i,z,x,y):
+        """抛竿：先排好 1–3 次假咬钩（浮漂轻点）和一次真咬钩（浮漂猛沉），时间表发给客户端本地画。"""
         bag = self.bags[i]
-        bait = bag['autoBait'] and bag['bait']>0
+        bait = bool(bag['autoBait'] and bag['bait']>0)
         bag['bait'] -= int(bait)
-        bite = f.now+self.rng.uniform(1.7,3.4)
-        self.lines[i] = (z,x,y,bite,bite+2+bait,bait,self.night(f.now))
+        nibbles,bite,window = fishing.schedule(self.rng,bait)
+        self.casts += 1
+        now = f.now
+        self.lines[i] = dict(id=self.casts,z=z,x=x,y=y,cast=now,nibbles=[now+n for n in nibbles],bite=now+bite,
+                             window=window,end=now+bite+window+fishing.TABLE['grace'],bait=bait,
+                             night=self.night(now),phase='wait')
 
-    def reel(self,f,i,names,release=False):
+    def reel(self,f,i,value=None):
+        """提竿。真咬钩的窗口里提竿才算上钩（服务端判定，带一点网络宽限），之后进入拉线小游戏。"""
         line = self.lines[i]
         if not line:
             return
-        self.lines[i] = None
-        z,x,y,bite,end,bait,night = line
-        if not bite<=f.now<end:
-            return f.notice(i,'提早了，水面还没动。' if f.now<bite else '它溜走了。')
+        if line['phase']=='fight':
+            # 拉线中途只能剪线放弃；按住 / 松开走 fish 动作。
+            if value=='cut':
+                self.lines[i] = None
+                f.notice(i,'你剪断了线。')
+            return
+        now = f.now
+        if now<line['bite']:
+            self.lines[i] = None
+            if any(n<=now<n+.6 for n in line['nibbles']):
+                return f.notice(i,'浮漂只是轻轻一点。你一提竿，鱼被吓跑了。')
+            return f.notice(i,'提早了，水面还没动。')
+        if now>=line['end']:
+            self.lines[i] = None
+            return f.notice(i,'它溜走了。')
+        z = line['z']
         coast = z<OUTDOORS and ZONES[z].get('coast', False)
-        normal = ('shellder','kabuto') if coast else ('wooper','marill')
-        rare = ('lapras' if coast else 'mudkip') if night else ('squirtle' if coast else 'dratini')
-        key = rare if self.rng.random() < (.35 if bait else .08) else self.rng.choice(normal)
-        # Fishing must not supply a level-five lead to a new trainer.
-        level = min(self.rng.randint(2,5),f.books[i][f.players[i]['slot']]['level'])
-        self.coins[i]+=5
-        bag = self.bags[i]
-        # 托球日（第四章）精灵球在会馆保管着：钓上来的只能放生。
-        holding = getattr(f, 'ch4_holding', None)
-        if release or not bag['balls'] or (holding and holding(i)):
-            return f.notice(i,'放生了'+names[key]+' · 金币 +5')
-        bag['balls'] -= 1
-        f.add_mon(i,member(key,level,z))
-        destination='加入队伍' if len(f.books[i])-1 in f.party[i] else '已送到电脑箱'
-        f.notice(i,names[key]+destination+' · 精灵球 −1 · 金币 +5')
+        catch = fishing.outcome(self.rng,line['bait'],coast,line['night'])
+        seed = fishing.seed(self.rng)
+        p = fishing.params(catch[0],line['bait'])
+        line.update(phase='fight',catch=catch,start=now,sim=fishing.Reel(seed,p),seed=seed,params=p)
+
+    def fish(self,f,i,value):
+        """拉线小游戏的输入包 [钓线 id, 起始拍, 拍数, 位图]：第 k 位是第 起始拍+k 拍有没有按住。
+
+        只接受从服务端已经算到的那一拍接得上的包（重叠的部分跳过），也不收比墙钟快的拍子；
+        结果按服务端重放出来的算，不认客户端说的输赢。"""
+        line = self.lines[i]
+        if not line or line['phase']!='fight' or not fishing.bits_ok(value) or value[0]!=line['id']:
+            return
+        if self.budget[i]<1:
+            return
+        self.budget[i] -= 1
+        _,start,count,bits = value
+        sim = line['sim']
+        if start>sim.t:
+            return
+        limit = min(fishing.MAX_TICKS,int((f.now-line['start'])/fishing.DT)+fishing.LEAD)
+        for k in range(sim.t-start,count):
+            if start+k>=limit or sim.result:
+                break
+            sim.step(bits>>k&1)
+        if sim.result:
+            self.resolve(f,i)
+
+    def resolve(self,f,i):
+        line = self.lines[i]
+        self.lines[i] = None
+        result = line['sim'].result
+        if result=='lose':
+            return f.notice(i,'线一松，它挣脱了。')
+        if result!='win':
+            return f.notice(i,'它拖着线兜圈子，最后游走了。')
+        tier,key,*rest = line['catch']
+        self.hauls_serial += 1
+        if tier=='loot':
+            qty = rest[0]
+            bag = self.bags[i]
+            if key=='coins':
+                self.coins[i] += qty
+                text = f'金币 +{qty}'
+            elif bag[key]+qty>ITEMS[key][1] or not f.ch4_shop_ok(i,key):
+                # 背包装满（或托球日球不在身边）：折成 3 金币。
+                self.coins[i] += 3
+                text = ITEMS[key][0]+'装不下了 · 金币 +3'
+            else:
+                bag[key] += qty
+                text = f'{ITEMS[key][0]} +{qty}'
+            self.hauls[i] = [self.hauls_serial,f.now,'loot',key,qty,text]
+            return
+        if f.ch4_holding(i):
+            # 托球日（第四章）精灵球在会馆保管着：它扑腾两下又回到水里。
+            self.coins[i] += 5
+            self.hauls[i] = [self.hauls_serial,f.now,'gone',key,0,'金币 +5']
+            return f.notice(i,FORMS[key]+'扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5')
+        low,high = rest
+        # Fishing must not supply a creature above the lead's level to a new trainer.
+        level = min(self.rng.randint(low,high),f.books[i][f.players[i]['slot']]['level'])
+        m = f.hook(i,key,level,tier=='rare')
+        if not m:
+            self.coins[i] += 5
+            self.hauls[i] = [self.hauls_serial,f.now,'gone',key,0,'金币 +5']
+            return
+        self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,'打倒它再投球' if self.bags[i]['balls'] else '没球也能先打倒它，赢了送 1 个球']
+        f.notice(i,FORMS[key]+'被拽上了岸！打倒它再投球。')
 
     def passage(self,f,i,point):
         for n,(name,a,b,dark) in enumerate(PASSAGES):
@@ -261,9 +339,30 @@ class Life:
         for person in self.residents:
             person.step(f.now,dt,self.night(f.now),person.n in held)
         for i,line in enumerate(self.lines):
-            if line and f.now>=line[4]:
+            self.budget[i] = min(fishing.BUDGET,self.budget[i]+dt*fishing.REFILL)
+            if not line:
+                continue
+            if f.fights[i] or f.results[i]:
+                # 剧情或别的途径把人拉进了对战：这条线作废，不发收获。
+                self.lines[i] = None
+            elif line['phase']=='wait' and f.now>=line['end']:
                 self.lines[i] = None
                 f.notice(i,'浮漂又浮上来了。它溜走了。')
+            elif line['phase']=='fight' and f.now>=line['start']+fishing.MAX_TICKS*fishing.DT+fishing.SLACK:
+                # 客户端不再回传（断线、切后台）：剩下的拍子按松开补齐，照常判定。
+                while not line['sim'].result:
+                    line['sim'].step(0)
+                self.resolve(f,i)
+
+    def line_view(self,f,l,mine):
+        """钓线：时间都换成相对抛竿的秒数，客户端按 t 对齐本地时钟，自己画轻点和猛沉。"""
+        c = l['cast']
+        out = dict(id=l['id'],x=l['x'],y=l['y'],bait=l['bait'],phase=l['phase'],t=round(f.now-c,3),
+                   nib=[round(n-c,3) for n in l['nibbles']],bite=round(l['bite']-c,3),win=l['window'])
+        if mine and l['phase']=='fight':
+            out['game'] = dict(seed=l['seed'],p=l['params'],ack=l['sim'].t,dt=fishing.DT,
+                               at=round(f.now-l['start'],3),holds=''.join(l['sim'].holds))
+        return out
 
     def view(self,f,i):
         p = f.players[i]
@@ -277,9 +376,10 @@ class Life:
                 glints.append(src[1:])
         residents = [[r.n,*PEOPLE[r.n][:2],*(round(v/TILE-.5,2) for v in r.pos),
                       r.n in GOODS,r.direction,r.moving] for r in self.residents if r.z==z]
-        lines = [None if not l or l[0]!=z else [l[1],l[2],f.now>=l[3],l[5]] for l in self.lines]
+        lines = [None if not l or l['z']!=z else self.line_view(f,l,n==i) for n,l in enumerate(self.lines)]
+        haul = self.hauls[i] if self.hauls[i] and f.now-self.hauls[i][1]<6 else None
         other = self.votes[1-i]
         return shop.view_extra(self,f,i,dict(minutes=int(self.hour(f.now)*60),coins=self.coins[i],bag=self.bags[i].copy(),
                     sprint=max(0,round(self.sprint[i]-f.now)),lines=lines,people=residents,
-                    conversation=self.talk[i],routes=routes,glints=glints,pier=PIERS.get(z),
+                    conversation=self.talk[i],haul=haul,routes=routes,glints=glints,pier=PIERS.get(z),
                     counter=z-OUTDOORS in GOODS,invitation=other[0] if other and other[1]>f.now else None))
