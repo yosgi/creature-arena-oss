@@ -16,7 +16,7 @@
 import math
 from typing import NamedTuple, Optional
 
-from field_data import SKITTISH, CURIOUS, CHAPTER1_TEMPER, CHAPTER2_TEMPER, CHAPTER3_TEMPER, CHAPTER4_TEMPER
+from field_data import SKITTISH, CURIOUS, CHAPTER1_TEMPER, CHAPTER2_TEMPER, CHAPTER3_TEMPER, CHAPTER4_TEMPER, CHAPTER5_TEMPER
 
 # 与 field_data.CRUSH_GAP 保持一致（测试里有断言）。
 CRUSH_GAP = 3
@@ -73,8 +73,8 @@ assert sum(map(len, _GROUPS.values())) == len(TEMPER), 'species listed twice'
 for _key, _kind in [*CHAPTER1_TEMPER.items(), *CHAPTER3_TEMPER.items(), *CHAPTER4_TEMPER.items()]:
     assert TEMPER.get(_key, _kind) == _kind, _key
     TEMPER[_key] = _kind
-# 第二章同理（field_data.CHAPTER2_TEMPER，含沿用的波波、小磁怪等）。
-for _key, _kind in CHAPTER2_TEMPER.items():
+# 第二章同理（field_data.CHAPTER2_TEMPER，含沿用的波波、小磁怪等）；第五章（field_data.CHAPTER5_TEMPER）也一样。
+for _key, _kind in [*CHAPTER2_TEMPER.items(), *CHAPTER5_TEMPER.items()]:
     assert TEMPER.get(_key, _kind) == _kind, _key
     TEMPER[_key] = _kind
 TEMPERAMENTS = tuple(_GROUPS)

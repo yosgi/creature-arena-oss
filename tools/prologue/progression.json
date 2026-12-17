@@ -11,7 +11,9 @@
                  "mossback": [15], "dunemole": [14], "terracot": [15], "glyphsnake": [17], "barkling": [16],
                  "hoppip": [14, 18], "bellsprout": [15, 20], "ekans": [16], "spearow": [15], "ledyba": [16],
                  "lanternwisp": [17], "pendulyn": [18], "mirrormoth": [18], "natu": [19], "koffing": [18],
-                 "snubbull": [19], "seel": [18], "slowpoke": [19], "krabby": [18]}
+                 "snubbull": [19], "seel": [18], "slowpoke": [19], "krabby": [18],
+                 "labmouse": [21], "voltfinch": [21], "nimbray": [22], "stormwolf": [22], "sandshrew": [22],
+                 "elekid": [22], "doduo": [22], "voltorb": [22]}
   },
   "experience": {
     "_comment": "战后经验：上场过的伙伴拿全额；同队没上场的拿 bench_share 倍的「跟队经验」（向下取整，至少 1 点）。只有打赢野外伙伴和挑战才有经验，劲敌对战、落败、平手都没有。",
@@ -26,6 +28,7 @@
   "legend_tiers": {
     "mew": [[2, 14]],
     "ho-oh": [[2, 13]],
-    "elderheart": [[0, 18]]
+    "elderheart": [[0, 18]],
+    "thundrel": [[0, 24]]
   }
 }

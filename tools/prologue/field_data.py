@@ -210,15 +210,61 @@ SPECIES_LEVELS.update(CHAPTER4_LEVELS)
 ROAMING_AGGRESSIVE |= CHAPTER4_AGGRESSIVE
 
 
+# ---- 第五章（雷鸣峡谷、断崖风道、废弃研究所外院；见 docs/content_expansion_plan.md §3 M5）----
+# 一半原创（电纹鼠、电羽雀、云鳐、缆线蛇、雷鬃狼、噪点灵，外加传说鸣霆），另一半借用仓库里已有、
+# 但家乡和第一、二、三章都没出现过的物种。第四章（并行开发）借用幽灵 / 水 / 岩石 / 超能系，
+# 这里借用的偏电、飞行和山地：穿山鼠、电击怪、嘟嘟、天蝎、霹雳电球，稀有位是化石翼龙。
+# key: (中文名, 稀有档, 等级带, 栖息地, 性格, 原创)。鸣霆是传说，只在雷雨天的峡谷顶出现，不进 POOLS。
+CHAPTER5_SPECIES = {
+    'voltfinch': ('电羽雀', 0, (17, 20), '雷鸣峡谷', 'friendly', True),
+    'sandshrew': ('穿山鼠', 1, (17, 20), '雷鸣峡谷', 'shy', False),
+    'stormwolf': ('雷鬃狼', 2, (18, 21), '雷鸣峡谷', 'aggressive', True),
+    'elekid': ('电击怪', 3, (18, 21), '雷鸣峡谷', 'playful', False),
+    'doduo': ('嘟嘟', 0, (17, 20), '断崖风道', 'curious', False),
+    'gligar': ('天蝎', 2, (18, 21), '断崖风道', 'playful', False),
+    'nimbray': ('云鳐', 4, (19, 21), '断崖风道', 'lazy', True),
+    'aerodactyl': ('化石翼龙', 6, (21, 21), '断崖风道', 'aggressive', False),
+    'labmouse': ('电纹鼠', 0, (17, 20), '废弃研究所外院', 'curious', True),
+    'voltorb': ('霹雳电球', 1, (17, 20), '废弃研究所外院', 'lazy', False),
+    'cablesnake': ('缆线蛇', 3, (18, 21), '废弃研究所外院', 'aggressive', True),
+    'glitchling': ('噪点灵', 5, (20, 21), '废弃研究所外院', 'shy', True),
+}
+CHAPTER5_LEGEND = 'thundrel'
+# 电击怪在图鉴里属于电击兽家族（electabuzz）：species() 按家族收形态，这里补上家族名。
+CHAPTER5_FAMILIES = {'electabuzz'}
+CHAPTER5_ORIGINAL = {k for k, v in CHAPTER5_SPECIES.items() if v[5]} | {CHAPTER5_LEGEND}
+# 每片野外 7 个保底位，下标就是 rank；排在最后的是本区的稀有物种。区域按字符串 ID 对应。
+CHAPTER5_POOLS = {
+    'thunder_gorge': ['voltfinch', 'sandshrew', 'stormwolf', 'elekid', 'gligar', 'nimbray', 'aerodactyl'],
+    'cliff_wind': ['doduo', 'voltfinch', 'gligar', 'stormwolf', 'sandshrew', 'nimbray', 'aerodactyl'],
+    'lab_yard': ['labmouse', 'voltorb', 'cablesnake', 'elekid', 'voltfinch', 'nimbray', 'glitchling'],
+}
+CHAPTER5_ZONE_NAMES = {'thunder_gorge': '雷鸣峡谷', 'cliff_wind': '断崖风道', 'lab_yard': '废弃研究所外院'}
+HABITATS += [(CHAPTER5_ZONE_NAMES[z], ' '.join(keys)) for z, keys in CHAPTER5_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+CHAPTER5_LEVELS = {k: v[2] for k, v in CHAPTER5_SPECIES.items()}
+# 好斗的雷鬃狼（和进化形雷暴狼）、缆线蛇、化石翼龙：不在通路 3 格以内出生或游荡。
+CHAPTER5_AGGRESSIVE = {k for k, v in CHAPTER5_SPECIES.items() if v[4] == 'aggressive'} | {'stormfang'}
+# 按物种键配置的进化等级（progression.json 的 evolution.families；电击怪按自己的键 elekid 配）。
+CHAPTER5_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER5_SPECIES}
+CHAPTER5_TEMPER = {k: v[4] for k, v in CHAPTER5_SPECIES.items()}
+CHAPTER5_TEMPER[CHAPTER5_LEGEND] = 'shy'
+SKITTISH.update(k for k, t in CHAPTER5_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER5_TEMPER.items() if t == 'curious')
+SPECIES_LEVELS.update(CHAPTER5_LEVELS)
+ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
+
+
 EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
 
 def species():
     wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
-                         CHAPTER4_SPECIES, [CHAPTER4_LEGEND],
+                         CHAPTER4_SPECIES, [CHAPTER4_LEGEND], CHAPTER5_SPECIES, [CHAPTER5_LEGEND],
                          (p['id'] for p in PARTNERS))
-    # 第一～四章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
+    # 第一～五章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
     active = (set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
-              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND} | set(CHAPTER4_SPECIES) | {CHAPTER4_LEGEND})
+              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND} | set(CHAPTER4_SPECIES) | {CHAPTER4_LEGEND}
+              | set(CHAPTER5_SPECIES) | {CHAPTER5_LEGEND} | CHAPTER5_FAMILIES)
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)

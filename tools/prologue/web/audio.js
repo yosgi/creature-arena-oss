@@ -47,6 +47,27 @@ export const VARIANTS = {
   harbor: { bpm: 72, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 4000, send: 0.4, swing: 0.04, chime: [19, 24, 22, 15], fogDown: 3 },
   belfry: { bpm: 66, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 3400, send: 0.55, swing: 0, chime: [24, 19, 21, 14], fogDown: 2 },
   fogwood: { bpm: 64, root: 64, bright: 3000, send: 0.55, perc: 'brush', swing: 0.1, fogDown: 2 },
+  // 第五章：
+  //   thunder    雷鸣峡谷：山地变体，低音持续、手鼓更重、调式压暗，乐句开头远处一串低钟像闷雷
+  //   gale       断崖风道：山地变体，更快、更亮，长笛当风声，几乎不摇摆
+  //   industrial 废弃研究所外院：洞穴的极简变体，滴水打击乐留着，旋律换成干冷的拨弦、回声收短
+  thunder: { bpm: 72, root: 60, scale: [0, 2, 3, 7, 10], perc: 'hand', bright: 3600, send: 0.5, swing: 0, chime: [-12, -7, -12] },
+  gale: { bpm: 90, lead: 'flute', bright: 5600, send: 0.45, swing: 0.02 },
+  industrial: { bpm: 66, lead: 'pluck', arp: 'pluck', bright: 2600, send: 0.3, swing: 0 },
+  //   thunderstorm 雷鸣峡谷下雷雨时：thunder 加一层雷雨鼓（低沉大鼓 + 手鼓，乐句末一串通鼓像滚雷）
+  //   bare         基地出事以后的研究所外院、主楼、档案室：洞穴的极简变体，只剩滴水和稀疏的低音拨弦
+  thunderstorm: { bpm: 80, root: 60, scale: [0, 2, 3, 7, 10], perc: 'storm', bright: 3400, send: 0.5, swing: 0, chime: [-12, -7, -12] },
+  bare: { bpm: 54, root: 52, lead: 'pluck', arp: 'pluck', perc: 'drip', bright: 1800, send: 0.2, swing: 0 },
+}
+// 第五章的剧情配乐：在区域本来的音乐上换变体（还是原来的家族）。
+//   regionId 是 regions.py 的区域 / 房间 ID；ch5 是服务器下发的 trip.chapter5；sky 是当前天气。
+//   基地出事以后（ch5.incident），研究所外院和两间屋子放 cave 的 bare；雷鸣峡谷下雷雨时放 mountain 的 thunderstorm。
+//   其余情况原样返回 music（屋子里 music 是 undefined，照常放室内音乐）。
+export const CH5_LAB = ['lab_yard', 'room.lab_main', 'room.lab_archive']
+export function chapterMusic(music, regionId, ch5, sky) {
+  if (ch5 && ch5.incident && CH5_LAB.includes(regionId)) return { family: 'cave', variant: 'bare' }
+  if (regionId === 'thunder_gorge' && sky === '雷雨') return { family: 'mountain', variant: 'thunderstorm' }
+  return music
 }
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
@@ -722,6 +743,12 @@ export function createAudio(opts = {}) {
         // 车轮压过铁轨接缝：两短一停
         for (const s of [0, 3, 8, 11]) P(s, s % 8 === 0 ? 'rim' : 'wood', s % 8 === 0 ? 0.32 : 0.22)
         if (rng() < 0.4 * density) P(14, 'brush', 0.18)
+        break
+      case 'storm':
+        // 雷雨鼓：低沉的大鼓加手鼓，乐句最后一小节一串通鼓像滚雷
+        P(0, 'kick', 0.7); P(6, 'handDrum', 0.4); P(8, 'kick', 0.55); P(14, 'handDrum', 0.35)
+        if (rng() < 0.6 * density) P(11, 'handDrum', 0.3)
+        if (fill) for (const s of [12, 13, 14, 15]) P(s, 'tom', 0.35 + (s - 12) * 0.08)
         break
       case 'drip':
         if (rng() < 0.6) P(Math.floor(rng() * 16), 'drip', 0.4)

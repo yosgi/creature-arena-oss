@@ -17,8 +17,8 @@ class FieldTest(unittest.TestCase):
     def test_layout_reachable_and_complete(self):
         self.assertEqual(OUTDOORS,len(WORLD['zones']))
         self.assertEqual(len(ROOMS),len(WORLD['rooms']))
-        # 家乡 65 种加第一章 12 种、第二章 12 种、第三章 13 种（千年心木是传说，不在野外刷）。
-        self.assertEqual(65+12+12+13+12,len(set().union(*POOLS)))
+        # 家乡 65 种加第一章 12 种、第二章 12 种、第三章 13 种、第四章 12 种、第五章 12 种（千年心木、鸣霆是传说，不在野外刷）。
+        self.assertEqual(65+12+12+13+12+12,len(set().union(*POOLS)))
         self.assertEqual(set().union(*POOLS,{'scyther'}),{m['key'] for m in self.field.wild.values()})
         self.assertTrue(set(WORLD['names']).issuperset(set().union(*POOLS)))
         connected={TOWN}

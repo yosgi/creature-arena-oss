@@ -30,6 +30,8 @@ from chapter2 import ChapterTwo
 from chapter3 import ChapterThree
 # 第四章的剧情：托球日、伙伴自愿出战、无球道馆、钟楼停摆、修船坊的阿岸、无名者（chapter4.py）。
 from chapter4 import ChapterFour, HOLDING
+# 第五章的剧情：分头调查的两条线、第三次劲敌战、编号 07、基地出事、鸣霆（chapter5.py）。
+from chapter5 import ChapterFive
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -97,7 +99,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -151,6 +153,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch2()
         self.init_ch3()
         self.init_ch4()
+        self.init_ch5()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -750,6 +753,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch2()
         self.tick_ch3()
         self.tick_ch4()
+        self.tick_ch5()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']

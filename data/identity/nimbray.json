@@ -1,0 +1,17 @@
+{
+  "family_id": "nimbray",
+  "role": "supporter",
+  "batch": "chapter5",
+  "forms": {
+    "nimbray": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "stormray": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

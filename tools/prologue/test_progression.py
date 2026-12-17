@@ -43,7 +43,8 @@ class Cap(unittest.TestCase):
     def test_badges_come_from_gym_wins(self):
         f = field()
         self.assertEqual({'tide': '浪花徽章', 'wind': '风铃徽章', 'maple': '枫叶徽章',
-                          'sandstone': '沙岩徽章', 'deepwood': '深林徽章', 'fog_gym': '雾港徽章'},
+                          'sandstone': '沙岩徽章', 'deepwood': '深林徽章', 'fog_gym': '雾港徽章',
+                          'canyon_gym': '峡谷徽章'},
                          {k: s['badge'] for k, s in SPOTS.items() if s.get('badge')})
         self.assertEqual((0, 10), (f.badge_count(0), f.level_cap(0)))
         win_badges(f, 0, 'tide')
@@ -103,11 +104,11 @@ class Cap(unittest.TestCase):
 class Thresholds(unittest.TestCase):
     def test_existing_families_keep_5_10(self):
         # 第一、二章的家族（含第二章沿用的波波、走路草等）在 progression.json 里单独配置，其余（已有家族）一律 5/10。
-        # 第三、四章借用的物种（毽子草、喇叭芽、呆呆兽……）同样按本章的等级带单独配置。
-        from field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER4_EVOLUTION
+        # 第三、四章借用的物种（毽子草、喇叭芽、呆呆兽……）同样按本章的等级带单独配置；第五章（穿山鼠、电击怪……）也是。
+        from field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER4_EVOLUTION, CHAPTER5_EVOLUTION
         for key in LINES:
             if (key in CHAPTER1_SPECIES or key in CHAPTER2_SPECIES or key in CHAPTER3_EVOLUTION
-                    or key in CHAPTER4_EVOLUTION):continue
+                    or key in CHAPTER4_EVOLUTION or key in CHAPTER5_EVOLUTION):continue
             self.assertEqual((5, 10), requirements(key), key)
         self.assertEqual((11,), requirements('hollowbadger'))
         self.assertEqual((12,), requirements('crimsonhart'))

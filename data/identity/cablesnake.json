@@ -1,0 +1,12 @@
+{
+  "family_id": "cablesnake",
+  "role": "all_rounder",
+  "batch": "chapter5",
+  "forms": {
+    "cablesnake": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

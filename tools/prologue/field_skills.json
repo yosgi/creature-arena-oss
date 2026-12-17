@@ -53,6 +53,9 @@
     {"id": 36, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]},
     {"id": 37, "z": "fog_harbor", "x": 8, "y": 6, "kind": "cut", "purpose": "cache", "inside": [6, 7], "reward": ["bread", 2]},
     {"id": 38, "z": "clock_district", "x": 55, "y": 37, "kind": "smash", "purpose": "cache", "inside": [56, 39], "reward": ["coins", 25]},
-    {"id": 39, "z": "fog_woods", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["bait", 2]}
+    {"id": 39, "z": "fog_woods", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["bait", 2]},
+    {"id": 40, "z": "thunder_gorge", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["coins", 30]},
+    {"id": 41, "z": "cliff_wind", "x": 8, "y": 6, "kind": "smash", "purpose": "cache", "inside": [6, 7], "reward": ["balls", 3]},
+    {"id": 42, "z": "lab_yard", "x": 55, "y": 8, "kind": "smash", "purpose": "habitat", "inside": [56, 6]}
   ]
 }

@@ -1,0 +1,17 @@
+{
+  "family_id": "labmouse",
+  "role": "attacker",
+  "batch": "chapter5",
+  "forms": {
+    "labmouse": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    },
+    "surgemouse": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

@@ -124,7 +124,20 @@ def battle_cases(seeds):
                               terrain=s.get('terrain', ''),
                               phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
     cases += maple_cases(seeds)
+    cases += rival3_cases(seeds)
     return cases
+
+
+# 第五章第三次劲敌战（单人）：玩家按峡谷推荐等级（首发 Lv21、队友 Lv20，队友是哨兵鼠 + 峡谷第一只常见种），
+# 对劲敌在峡谷练出来的固定三只（chapter5.RIVAL_TEAM，倍率 1，和 Field.ch5_rival_team 一样）。没有场地效果。
+def rival3_cases(seeds):
+    from chapter5 import RIVAL_TEAM
+    from regions import Z
+    from trials import opponent
+    pool = POOLS[Z('thunder_gorge')]
+    foes = [unit(opponent(form, lv)) for form, lv in RIVAL_TEAM]
+    return [dict(name=f'rival rival3 L21 solo {lead}', seeds=seeds, terrain='', phase='',
+                 parties=[team(lead, 21, ['sentret', pool[0]], 20), foes]) for lead in STARTERS[:4]]
 
 
 # 枫桥双人道馆：只能两人一起打，所以「单人」也是 2v2，第二席是 AI 劲敌。
@@ -223,7 +236,7 @@ def main():
         spots = {}
         for r in results:
             parts = r['name'].split(' ')
-            if parts[0] in ('elite', 'boss', 'gym', 'legend'):
+            if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival'):
                 g = spots.setdefault(parts[1], {'solo': [0, 0], 'coop': [0, 0]})[parts[3]]
                 g[0] += r['wins']; g[1] += r['games']
         for k, g in spots.items():

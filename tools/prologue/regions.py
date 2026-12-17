@@ -110,6 +110,19 @@ ZONES = [
     dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
          wild=(14,18), sign=(26,30), chapter=4, grid=(4,1),
          nooks=[(55,40,2,2,55,39,'T')]),
+    # ---- 第五章（M5）：雷鸣峡谷、断崖风道、废弃研究所外院。见 docs/content_expansion_plan.md「M5 · 第五章」。----
+    # 挂在家乡东北：铁道旁荒地东坡进雷鸣峡谷（第二入口，现在就能走）；断崖风道南口的雷雨栈桥通钟楼区
+    # （第四章并行开发，钟楼区接入后才加这条路，见 LINKS 末尾）。三片之间互相连通，任意顺序都走得到。
+    # 新地形 shape：canyon 峡谷两侧的岩壁和谷底小溪、ledges 风道里一道道斜岩脊、yard 研究所外院的断墙。
+    dict(id='thunder_gorge', name='雷鸣峡谷', seed=50, density=2.4, stone=True, shape='canyon',
+         wild=(17,21), sign=(30,27), chapter=5, grid=(4,-1),
+         nooks=[(55,40,2,2,55,39,'R')]),
+    dict(id='cliff_wind', name='断崖风道', seed=51, density=2.6, stone=True, shape='ledges',
+         wild=(17,21), sign=(30,27), chapter=5, grid=(5,-1),
+         nooks=[(6,6,2,2,8,6,'R')]),
+    dict(id='lab_yard', name='废弃研究所外院', seed=52, density=2.5, stone=True, shape='yard',
+         wild=(17,21), sign=(22,27), chapter=5, grid=(5,-2),
+         nooks=[(55,6,2,2,55,8,'R')]),
 ]
 NAMES = [a['name'] for a in ZONES]
 OUTDOORS = len(ZONES)
@@ -147,6 +160,13 @@ ROOM_TABLE = [
      '船票的日期被海水泡没了，背面用铅笔写着：「救上来的，都要送回家。」'),
     ('room.fog_gym','clock_district',44,30,'cave','雾港道馆','雾港规矩',
      '墙上挂着一块木牌：「这座城里的伙伴不属于任何人。来比赛可以，赢了也别想带走谁。」'),
+    # 第五章：峡谷道馆（第七枚徽章）、废弃研究所的主楼和档案室。
+    ('room.gorge_gym','thunder_gorge',44,16,'cave','峡谷道馆','避雷记录',
+     '墙上贴着一张手写的表：每一场雷雨几点开始、几点停。最后一栏写着：「它今天也来了，站在最高那块石头上。」'),
+    ('room.lab_main','lab_yard',32,14,'station','研究所主楼','门禁卡',
+     '卡上的照片被刮掉了，只剩一行编号。背面用铅笔写着：「下班记得关总闸。」'),
+    ('room.lab_archive','lab_yard',46,22,'blue','研究所档案室','借阅登记',
+     '登记本里最后几页被整齐地撕掉了，只剩订书钉。前面一页写着：「资料全部封存，钥匙交上去了。」'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -205,7 +225,16 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     ('starfall_lake','fog_woods','湖东雾桥',EAST), ('fog_woods','fog_harbor','雾林石门',EAST),
     ('clock_district','fog_harbor','钟楼长街',SOUTH), ('clock_district','fog_woods','城墙外小道',(4,34),(48,5)),
     ('maple_bridge','fog_woods','雾林小火车',(50,8),(14,6)),
+    # 第五章：铁道旁荒地东坡进雷鸣峡谷；峡谷、风道、研究所外院三片互相连通。
+    ('railside_waste','thunder_gorge','荒地东坡',(59,12),(4,20)), ('thunder_gorge','cliff_wind','断崖铁索桥',EAST),
+    ('lab_yard','cliff_wind','研究所坡道',SOUTH), ('lab_yard','thunder_gorge','旧电缆沟',(5,38),(56,5)),
 ]]
+# 第四章（并行开发）的钟楼区在大地图 (5,0)，正好在断崖风道 (5,-1) 正南。两边约好：钟楼区北边正中
+# 三分之一留给第五章（不放出入口、建筑和水面），断崖风道南边正中也一样留空；「雷雨栈桥」从风道南口
+# (32,41) 接钟楼区北口 (32,5)。钟楼区还没合进来时 Z('clock_district') 不存在，先不加这条路；
+# 合并后这里自动生效（test_chapter5_world.Layout 里有一条在那之前跳过的测试）。
+if 'clock_district' in REGION_INDEX:
+    LINKS.append((Z('cliff_wind'),Z('clock_district'),'雷雨栈桥',*SOUTH))
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
 
@@ -281,6 +310,18 @@ def base(z,x,y,rng):
             if 4.3<d<5.5 and int((atan2(y-cy,x-cx)+3.1416)*8/3.1416)%2==0:
                 return 'R'
     if shape=='pillars' and x%9 in (0,1) and y%9 in (0,1) and 3<x<WIDTH-4 and 3<y<HEIGHT-4:
+        return 'R'
+    if shape=='canyon':
+        # 峡谷：南北两侧是高耸的岩壁，谷底一条细溪弯弯曲曲地穿过。
+        if abs(y-24-4*sin(x*.17)) > 15+2*sin(x*.5):
+            return 'R'
+        if abs(y-29-3*sin(x*.21)) < 1.1 and 6 < x < WIDTH-7:
+            return '~'
+    if shape=='ledges' and (x+2*y+int(3*sin(y*.4)))%17 in (0,1) and x%11<7:
+        # 风道：被风削出来的一道道斜岩脊，岩脊之间留着缺口。
+        return 'R'
+    if shape=='yard' and ((x%14 in (0,1) and y%11<5) or (y%11==0 and x%14<6)) and 4<x<WIDTH-5 and 4<y<HEIGHT-5:
+        # 研究所外院：倒了一半的围墙和隔断，一段一段的。
         return 'R'
     if ridge+rng.random()*1.4>zone['density']:
         return 'R' if stone else 'T'
@@ -486,6 +527,15 @@ FURNITURE = [
     [('钟面墙',1,3,3,1,'墙上一排钟，每一只走的时间都不一样。'),
      ('规矩牌',8,3,2,1,'「雾港规矩：伙伴不归任何人。」下面一行小字：「输赢都请好好道别。」'),
      ('雾灯',7,6,3,1,'三盏雾灯排成一排，灯罩里没有火，只有一团慢慢转的雾。')],
+    # 第五章：峡谷道馆、研究所主楼、档案室。
+    [('避雷针模型',1,3,2,2,'铜丝绕成的小塔，顶上焦黑了一块。'),('观测窗',7,3,3,1,'窗外正对着峡谷最高的那块石头。'),
+     ('雨衣挂钩',7,6,3,1,'一排挂钩上挂着湿透的雨衣，地上一圈水渍。')],
+    [('总闸柜',1,3,2,3,'铁门半开，里面一排大闸刀。最上面贴着褪色的字：「全院供电」。'),
+     ('空笼架',6,3,4,1,'一排小笼子，门都开着。每个笼子上挂着编号牌，从01数到12，07那块是新换的。'),
+     ('实验台',7,6,2,2,'台面上一圈烧焦的印子，像是什么东西坐在这儿被电了很久。')],
+    [('档案柜',1,3,2,3,'抽屉一格一格拉开，全是空的。只有最底下一格卡住了。'),
+     ('碎纸机',7,3,2,1,'纸屑塞满了，一根也拼不起来。'),
+     ('阅览桌',6,6,3,1,'桌上压着一张寻找伙伴的启事，照片上是一只翅膀受过伤的小鸟。')],
 ]
 
 
@@ -598,6 +648,14 @@ LOOKS = {
                            detail='cracks', music=dict(family='town', variant='belfry')),
     'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True, particles='fireflies',
                       mist=True, fog=True, detail='mushroom-purple', music=dict(family='forest', variant='fogwood')),
+    # 第五章：雷雨里的山地（thunder：低沉鼓点，雷雨时更重）、高处的风道（gale：风声加长音）、
+    # 研究所外院的工业洞穴变体（industrial：金属敲击节奏，仍是 cave 家族）。
+    'thunder_gorge': dict(land='#8e8c7c', rock='#5c5866', boulder='#6c6676', particles='dust', detail='pebbles',
+                          music=dict(family='mountain', variant='thunder')),
+    'cliff_wind': dict(land='#a6ae94', rock='#7a828e', boulder='#868e98', particles='leaves', detail='pebbles',
+                       music=dict(family='mountain', variant='gale')),
+    'lab_yard': dict(land='#8a9282', rock='#585c66', boulder='#6c707a', particles='dust', mist=True, detail='cracks',
+                     music=dict(family='cave', variant='industrial')),
 }
 
 

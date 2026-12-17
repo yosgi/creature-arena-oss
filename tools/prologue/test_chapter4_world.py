@@ -70,6 +70,9 @@ class Layout(unittest.TestCase):
         """和第五章的约定：钟楼区北边正中三分之一不放出入口、建筑，也没有水面。"""
         lo, hi = 64 // 3, 2 * 64 // 3
         for g in GATES[CLOCK]:
+            # 第五章接进来的雷雨栈桥（北口正中 (32,5) 通断崖风道）就是给这一段留的，其余出入口都不能占。
+            if g['name'] == '雷雨栈桥' and (g['x'], g['y']) == (32, 5) and g['to'] == Z('cliff_wind'):
+                continue
             self.assertFalse(lo <= g['x'] <= hi and g['y'] <= 6, g)
         for x, y, kind in MAPS[CLOCK]['buildings']:
             size = 1 if kind in ('mill', 'light', 'signal', 'clocktower') else 3 if kind in ('station', 'elder_tree') else 2

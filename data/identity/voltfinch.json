@@ -1,0 +1,17 @@
+{
+  "family_id": "voltfinch",
+  "role": "attacker",
+  "batch": "chapter5",
+  "forms": {
+    "voltfinch": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    },
+    "stormcrest": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

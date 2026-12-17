@@ -7,10 +7,12 @@ export function interior(art,room,furniture,id) {
     '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
   // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
   // 第四章：归巢会会馆（雾蓝）、修船坊（船木棕）、雾港道馆（钟楼灰、石地）。
+  // 第五章：峡谷道馆（雷云灰紫、石地）、研究所主楼（铁灰、石地）、研究所档案室（旧纸蓝灰）。
   const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a',
-    'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a','room.fog_gym':'#646a82'}
+    'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a','room.fog_gym':'#646a82',
+    'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
-  const stone=[0,4,9].includes(i)||id==='room.sandstone_gym'||id==='room.fog_gym'
+  const stone=[0,4,9].includes(i)||['room.sandstone_gym','room.fog_gym','room.gorge_gym','room.lab_main'].includes(id)
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
     r(12,12,240,209,dark)

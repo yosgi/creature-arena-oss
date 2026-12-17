@@ -329,7 +329,8 @@ class Rules(unittest.TestCase):
         self.stand(0, o)
         f.players[0]['region'] = (o['z']+1) % OUTDOORS
         f.act(0, 'skill', o['id'])
-        for bad in (-1, len(OBSTACLES), '0', 1.0, None, [0], {'x': 1}):
+        # 障碍 id 允许空号（按章节分段），所以「编号不对」取比最大 id 还大的那个，而不是 len(OBSTACLES)。
+        for bad in (-1, max(o['id'] for o in OBSTACLES) + 1, 10**6, True, '0', 1.0, None, [0], {'x': 1}):
             f.act(0, 'skill', bad)
             f.act(0, 'interact', {'skill': bad})
         self.assertFalse(f.cleared[0])
