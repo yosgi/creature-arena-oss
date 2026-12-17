@@ -733,6 +733,16 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
         self.assertEqual([], a.sent)
         self.assertEqual(1, len(b.sent))
         self.assertFalse(a.closed)
+        # 持续出错时同一错误一分钟内只记一次完整堆栈（评审 E7）；过了间隔再记。
+        with patch.object(r, 'connected', return_value=[True, True]), patch.object(r.game, 'view', side_effect=view), \
+                patch('rooms.logging.exception') as log:
+            for _ in range(20):
+                asyncio.run(r.broadcast())
+            self.assertEqual(0, log.call_count)
+            r._view_errors = {k: v - rooms.VIEW_ERROR_EVERY for k, v in r._view_errors.items()}
+            asyncio.run(r.broadcast())
+            self.assertEqual(1, log.call_count)
+        self.assertEqual(21, len(b.sent) - 1)
 
 
 class ReviewE2Balls(Helpers, unittest.TestCase):

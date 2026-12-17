@@ -167,9 +167,19 @@ class Room:
                         await c.close()
                 except asyncio.CancelledError:
                     raise
-                except Exception:
+                except Exception as e:
                     # One seat's broken view must not stop the other seat's updates (or later broadcasts).
-                    logging.exception('Broadcast to seat %d failed',i)
+                    # 同一个错误每座位每分钟只记一次完整堆栈，持续出错时不刷屏（评审 E7）。
+                    key=(i,type(e).__name__,str(e)[:80])
+                    seen=getattr(self,'_view_errors',None)
+                    if seen is None:seen=self._view_errors={}
+                    now=time.monotonic()
+                    if now-seen.get(key,-1e9)>=VIEW_ERROR_EVERY:
+                        seen[key]=now
+                        logging.exception('Broadcast to seat %d failed',i)
+
+# 同一座位同一错误的完整堆栈最短间隔（秒）。
+VIEW_ERROR_EVERY=60
 
 # A duel pauses while either rival is offline. The one still online can retreat at once,
 # and the duel is called off automatically after this many seconds.
