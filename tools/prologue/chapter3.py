@@ -101,13 +101,14 @@ def register(j):
     spot('deepwood', Z('room.deepwood_gym'), 5, 4, '深林道馆', 'gym', 'mossmound', 15, terrain='grass',
          ally='skiploom', bench=['skiploom', 'barkling'], bench_level=14, power=1.6, badge='深林徽章', rec=15)
     # 精英 4 只（每片新野外一只）。ID 用区域名，不按序号，免得和别的章节撞号。
-    for key, zid, form, x, y, lv, land, hint in [
-            ('elite_deepwood', 'deepwood', 'weepinbell', 14, 34, 15, 'grass', '头顶的树枝上垂下几根黏糊糊的藤，末梢还在滴汁。'),
-            ('elite_elder', 'elder_heart', 'groveward', 50, 12, 16, 'grass', '树皮上有一个新刻的人形，四肢的关节画得一清二楚。'),
-            ('elite_stones', 'wind_stones', 'fearow', 48, 36, 15, 'sand', '立石顶上落着一根很长的褐色羽毛，羽根沾着沙。'),
-            ('elite_halls', 'sand_halls', 'arbok', 14, 14, 16, 'sand', '沙地上拖出一道又宽又深的痕迹，一直钻进石柱后面。')]:
+    # power 按 balance_report.py --battles 调过（单人 50–84%），口呆花克制水、草、电三只初始伙伴，所以给得低。
+    for key, zid, form, x, y, lv, land, power, hint in [
+            ('elite_deepwood', 'deepwood', 'weepinbell', 14, 34, 15, 'grass', 1.7, '头顶的树枝上垂下几根黏糊糊的藤，末梢还在滴汁。'),
+            ('elite_elder', 'elder_heart', 'groveward', 50, 12, 16, 'grass', 2.8, '树皮上有一个新刻的人形，四肢的关节画得一清二楚。'),
+            ('elite_stones', 'wind_stones', 'fearow', 48, 36, 15, 'sand', 2.8, '立石顶上落着一根很长的褐色羽毛，羽根沾着沙。'),
+            ('elite_halls', 'sand_halls', 'arbok', 14, 14, 16, 'sand', 3.2, '沙地上拖出一道又宽又深的痕迹，一直钻进石柱后面。')]:
         z = Z(zid)
-        spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=2.4, rec=lv)
+        spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
     j.TRAIL_TEXT.update({
         'elite_deepwood': ('藤蔓越来越低，垂到了肩膀的高度。地上有被溶掉的落叶。', '一棵老树的树干上缠满了藤，藤下面的树皮被腐蚀得发白。',
                            '一片藤蔓织成的帘子后面，有什么东西在轻轻晃。', '藤帘猛地分开。一只口袋花倒挂下来，叶子像两把刀。', ''),
@@ -139,7 +140,7 @@ def register(j):
     # 进化故事霸主「沉睡的碑王」：可以直接打；先在风蚀石阵拓下三段碑文并念出来，沙暴会停（STEPS['stele']）。
     # calm：念过碑文后半血阶段的场地（neutral = 晴天，不再有沙暴），见 trials.Trial。
     spot('stele', Z('sand_halls'), 46, 10, '沉睡的碑王', 'boss', 'stelewyrm', 17, terrain='sand', ally='glyphsnake',
-         power=1.9, calm='neutral', rec=17)
+         power=2.4, calm='neutral', rec=17)
     for n, (x, y, name) in enumerate([(18, 12, '北边石环的碑文'), (46, 30, '东南石环的碑文'), (14, 31, '西南石环的碑文')]):
         spot(GLYPHS[n], Z('wind_stones'), x, y, name)
     j.CLUES.update({
@@ -151,7 +152,7 @@ def register(j):
     # 传说「千年心木」：两座道馆都通关、雨后的清晨出现在古树之心（Field.ch3_legend_ready）。
     j.LEGENDS['elderheart'] = ('雨后的古树', '雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。')
     spot('elderheart', Z('elder_heart'), 38, 21, j.LEGENDS['elderheart'][0], 'legend', 'elderheart', 18,
-         terrain='grass', ally='heartsprout', power=1.7, rec=18)
+         terrain='grass', ally='heartsprout', power=1.5, rec=18)
     # 剧情地点。
     spot('reluctant', Z('sand_halls'), 40, 37, '不肯比赛的陶俑兵', 'story', 'terracot')
     spot('buoy', Z('sand_halls'), 22, 32, '半埋的旧浮标', 'story')
