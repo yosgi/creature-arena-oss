@@ -48,7 +48,8 @@ class Signposts:
             return self.read_sign(i, z)
         dest = center(*sign_landing(z))
         self.stop(i)
-        self.paths[i] = route(p['pos'], dest, z, travel=True)
+        # 场景技能的障碍（未砍的树、未推的石头）也要绕开。
+        self.paths[i] = route(p['pos'], dest, z, travel=True, blocked=self.walls(i, z))
         if self.paths[i]:
             self.walk_to[i] = (dest, ('sign', z))
 
@@ -114,7 +115,7 @@ class Signposts:
             spot = center(x, y)
             if seat != i:
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    if (x+dx, y+dy) != SIGNS[z][1:3] and clear(center(x+dx, y+dy), z):
+                    if (x+dx, y+dy) != SIGNS[z][1:3] and clear(center(x+dx, y+dy), z, self.walls(seat, z)):
                         spot = center(x+dx, y+dy)
                         break
             q.update(region=z, pos=spot, face=4, moving=False)

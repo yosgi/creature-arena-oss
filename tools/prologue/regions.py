@@ -186,24 +186,25 @@ MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 
-def clear(pos,z=TOWN):
+def clear(pos,z=TOWN,blocked=()):
+    # blocked：场景技能的障碍格（小树、裂岩、大石头），见 skills.py。
     x,y=cell(pos)
     rows=MAPS[z]['rows']
-    return 0<=y<len(rows) and 0<=x<len(rows[0]) and rows[y][x] in PASSABLE
+    return 0<=y<len(rows) and 0<=x<len(rows[0]) and rows[y][x] in PASSABLE and (x,y) not in blocked
 
 
-def visible(a,b,z=TOWN):
+def visible(a,b,z=TOWN,blocked=()):
     n=ceil(dist(a,b)/5)
-    return all(clear([x+(y-x)*k/n for x,y in zip(a,b)],z) for k in range(1,n))
+    return all(clear([x+(y-x)*k/n for x,y in zip(a,b)],z,blocked) for k in range(1,n))
 
 
 
 
-def route(a,b,z=TOWN,travel=False):
+def route(a,b,z=TOWN,travel=False,blocked=()):
     """Tap-to-walk stays local. Marked exits can be reached from across the region."""
-    if not clear(b,z) or (not travel and dist(a,b)>660):
+    if not clear(b,z,blocked) or (not travel and dist(a,b)>660):
         return []
-    if visible(a,b,z):
+    if visible(a,b,z,blocked):
         return [b]
     origin,goal=cell(a),cell(b)
     prev={origin:None}
@@ -217,7 +218,7 @@ def route(a,b,z=TOWN,travel=False):
                 node=prev[node]
             return path
         for point in neighbours(*node):
-            if point not in prev and clear(center(*point),z):
+            if point not in prev and clear(center(*point),z,blocked):
                 prev[point]=node
                 todo.append(point)
     return []

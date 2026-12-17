@@ -8,6 +8,8 @@ import {interior,workshop,decorations,sign,details} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
 let mapHits=[], lastSigns=null, lastWarp=null
+// 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
+import * as skills from './skills.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const land = ['#60947a','#a5bcba','#777186','#c68050','#75ae5c','#acce65',
@@ -489,6 +491,7 @@ function promptNear(x,y) {
   map.gates.forEach((g,i)=>offer(g.x,g.y,i,g.kind==='gate'?'前往'+title(g.to):g.kind==='door'?'进入'+g.name:'出门'))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'调查亮光')
+  if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},skills.label(o))
   if(indoor) {
     best=Math.min(best,35)
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
@@ -587,6 +590,7 @@ export function update(s,me) {
   if(lastWarp!==null && a.warped!==lastWarp) arrivalAt=performance.now()/1000
   lastWarp=a.warped
   updateLife(a)
+  skills.update(a,beep)
   if(a.trip)tripUpdate(a.trip)
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
@@ -698,6 +702,8 @@ export function tap(e) {
     if(prop>=0) return send('interact',{prop})
   }
   if (indoor && j<=2 && i>=3 && i<=7) return send('interact','inspect')
+  const obstacle=!indoor && skills.at(state.scene,i,j)
+  if(obstacle) return send('interact',{skill:obstacle.id})
   const door=map.gates.findIndex(g=>{
     const dx=x-(g.x*tile+12),dy=y-(g.y*tile+12)
     if(g.kind==='door') return Math.abs(dx)<49 && dy<=6 && dy>=-96
@@ -861,6 +867,7 @@ export function draw(c,s,me,w,h,t) {
   }
   if(!indoor && s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
+  if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote] of s.scene.wild) {
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
     const [u,v]=smooth(id,a,b,blend)

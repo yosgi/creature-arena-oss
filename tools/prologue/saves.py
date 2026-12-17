@@ -33,7 +33,9 @@ def snapshot(r):
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
-        harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now])
+        harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
+        # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
+        skills=f.skill_state())
 
 
 def checkpoint(r):
@@ -78,6 +80,8 @@ def restore(r,key):
         f.signs+=[{TOWN} for _ in range(2-len(f.signs))]
     else:
         f.signs=migrate_signs(f.visited,f.finds,f.seen)
+    # 旧存档没有 skills：障碍都在原位。
+    f.load_skills(v.get('skills'))
     f.wild.clear()
     for group in f.local:group.clear()
     for m in v['monsters']:

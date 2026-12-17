@@ -24,6 +24,7 @@ from journey import Expedition, SPOTS, TRACKS,traits
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
+from skills import FieldSkills
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -68,7 +69,7 @@ class Capture(NamedTuple):
     down: bool
 
 
-class Field(Expedition, Signposts):
+class Field(Expedition, Signposts, FieldSkills):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -98,6 +99,7 @@ class Field(Expedition, Signposts):
         self.downed = set()
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None,None]
+        self.init_skills()
         for i,p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
             p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
@@ -281,7 +283,13 @@ class Field(Expedition, Signposts):
     def interact(self,i,value):
         p=self.players[i]
         z=p['region']
-        if type(value) is int and 0<=value<len(GATES[z]):
+        walls=self.walls(i,z)
+        if isinstance(value,dict) and 'skill' in value:
+            # 场景技能：走到障碍旁边，到了再用招式（skills.py）。
+            found=self.skill_target(i,value['skill'])
+            if not found: return
+            dest,target=found
+        elif type(value) is int and 0<=value<len(GATES[z]):
             gate=GATES[z][value]
             dest=center(gate['x'],gate['y'])
             target=('gate',gate)
@@ -296,7 +304,7 @@ class Field(Expedition, Signposts):
             if not 0<=n<len(PEOPLE): return
             r,x,y=self.life.post(n)
             if r!=z: return
-            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z)]
+            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z,walls)]
             dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
             target=('talk',n)
         elif isinstance(value,dict) and type(value.get('prop')) is int:
@@ -304,7 +312,7 @@ class Field(Expedition, Signposts):
             if z<OUTDOORS or not 0<=n<len(FURNITURE[z-OUTDOORS]): return
             name,x,y,w,h,note=FURNITURE[z-OUTDOORS][n]
             choices=[center(*pt) for a in range(x,x+w) for b in range(y,y+h)
-                     for pt in neighbours(a,b) if clear(center(*pt),z)]
+                     for pt in neighbours(a,b) if clear(center(*pt),z,walls)]
             dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
             target=('prop',name+' · '+note)
         elif value=='pier' and z in PIERS:
@@ -322,7 +330,7 @@ class Field(Expedition, Signposts):
             if z>=OUTDOORS or not (0<=x<WIDTH and 0<=y<HEIGHT): return
             kind=MAPS[z]['rows'][y][x]
             if kind not in 'TR~' or math.dist(p['pos'],center(x,y))>530: return
-            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z)]
+            choices=[center(*pt) for pt in neighbours(x,y) if clear(center(*pt),z,walls)]
             if not choices:
                 return self.notice(i,'从边上靠近试试')
             dest=min(choices,key=lambda pt:math.dist(p['pos'],pt))
@@ -330,7 +338,7 @@ class Field(Expedition, Signposts):
         else:
             return
         self.stop(i)
-        self.paths[i]=route(p['pos'],dest,z,travel=True)
+        self.paths[i]=route(p['pos'],dest,z,travel=True,blocked=walls)
         if self.paths[i]:
             self.walk_to[i]=(dest,target)
 
@@ -341,6 +349,7 @@ class Field(Expedition, Signposts):
         if math.dist(p['pos'],dest)>2: return
         if kind=='spot':return self.inspect(i,obj)
         if kind=='sign':return self.read_sign(i,obj)
+        if kind=='skill':return self.use_skill(i,obj)
         if kind=='gate':
             return self.cross(i,obj)
         if kind in ('talk','counter'):
@@ -433,6 +442,8 @@ class Field(Expedition, Signposts):
             return
         if action == 'interact':
             return self.interact(i,value)
+        if action == 'skill':
+            return self.use_skill(i,value)
         if action == 'axis':
             # 第三个数可选：触屏摇杆推到底时为 1，这次移动按跑步速度走。
             if isinstance(value,list) and len(value) in (2,3) and all(type(n) in (int,float) and -1<=n<=1 for n in value):
@@ -446,12 +457,12 @@ class Field(Expedition, Signposts):
         elif action == 'move':
             if isinstance(value,list) and len(value)==2 and all(type(n) is int and 0<=n<WIDTH*TILE for n in value):
                 self.stop(i)
-                self.paths[i] = route(p['pos'],value,z)
+                self.paths[i] = route(p['pos'],value,z,blocked=self.walls(i,z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)
             if m and math.dist(m['pos'],p['pos']) < 600:
                 self.stop(i)
-                self.paths[i] = route(p['pos'],m['pos'].copy(),z)
+                self.paths[i] = route(p['pos'],m['pos'].copy(),z,blocked=self.walls(i,z))
                 self.tracking[i] = value
         elif action == 'sneak':
             p['sneak'] = not p['sneak']
@@ -552,7 +563,8 @@ class Field(Expedition, Signposts):
         x,y = m['pos']
         vx,vy = m['velocity']
         dest = [x+vx*dt,y+vy*dt]
-        if self.now < m['until'] and clear(dest,m['region']) and visible(m['pos'],dest,m['region']):
+        walls = self.wild_walls(m['region'])
+        if self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls):
             m['pos'] = dest
         else:
             m['velocity'] = (0,0)
@@ -594,9 +606,11 @@ class Field(Expedition, Signposts):
         self.now += dt
         self.life.tick(self,dt)
         self.tick_trip()
+        self.tick_skills()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']
+            walls=self.walls(i,z)
             if self.walk_to[i] and not self.paths[i]:
                 self.arrive(i)
                 continue
@@ -614,11 +628,11 @@ class Field(Expedition, Signposts):
                 self.brain=self.now+.5
                 partner=self.players[1-i]
                 if z==partner['region'] and math.dist(p['pos'],partner['pos'])>56:
-                    self.paths[i]=path=route(p['pos'],partner['pos'].copy(),z,True)
+                    self.paths[i]=path=route(p['pos'],partner['pos'].copy(),z,True,walls)
             if self.solo and i and self.now >= self.brain:
                 self.brain = self.now+.4
                 target = self.players[0]['pos']
-                self.paths[i] = path = route(p['pos'],target,z) if math.dist(p['pos'],target)>44 else []
+                self.paths[i] = path = route(p['pos'],target,z,blocked=walls) if math.dist(p['pos'],target)>44 else []
             if self.solo and i and math.dist(self.players[0]['pos'],p['pos']) < 32:
                 self.stop(i)
             if self.axis[i] and self.axis[i][2] > self.now:
@@ -633,9 +647,9 @@ class Field(Expedition, Signposts):
             else:
                 p['moving'] = False
                 continue
-            if clear([x+dx,y],z):
+            if clear([x+dx,y],z,walls):
                 x += dx
-            if clear([x,y+dy],z):
+            if clear([x,y+dy],z,walls):
                 y += dy
             p.update(pos=[x,y],face=direction(dx,dy),moving=True)
         # At rest avoid streaming the whole landscape at LAN movement rates.
@@ -695,4 +709,4 @@ class Field(Expedition, Signposts):
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
                     finds=sorted(self.finds[i]),
                     notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
-                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i))
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i))
