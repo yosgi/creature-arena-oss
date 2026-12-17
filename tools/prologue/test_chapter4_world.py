@@ -411,7 +411,7 @@ class ClockTower(Helpers, unittest.TestCase):
         self.do(f, 'clocktower', 'fight')
         t = f.fights[0]
         spec = t.game.spec
-        boss = next(u for team in spec['parties'] for u in team if u['family'] == 'natu' and u['stage'] == 2)
+        boss = next(u for team in spec['parties'] for u in team if u['family'] == 'lanternwisp' and u['stage'] == 2)
         out = (spec.get('terrain', ''), spec.get('phase', ''), boss['health'])
         t.game.close()
         f.fights[0] = None

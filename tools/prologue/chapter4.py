@@ -117,7 +117,7 @@ FACE_TEXT = (
 )
 FACE_LOG = '在雾里远远看见了一个没有脸的小小身影。'
 GEAR_NOTE = {'gear0': '从运河边捞起一枚生锈的旧齿轮。', 'gear1': '在雾林的树根下找到一枚旧齿轮，齿上缠着青苔。'}
-CLOCK_NOTE = '指针往回拨了一格，停了很久的钟楼「当」地响了一声。雾散开一些，钟里的天然鸟慢慢抬起了头。'
+CLOCK_NOTE = '指针往回拨了一格，停了很久的钟楼「当」地响了一声。雾散开一些，钟里的灯火晃得没那么急了。'
 
 
 # ---- 地点登记（journey.py 建表时调用）----
@@ -132,8 +132,8 @@ def register(j):
     # 精英 3 只（每片新区域一只）。
     for key, zid, form, x, y, lv, land, power, hint in [
             ('elite_gate', 'clock_district', 'granbull', 50, 12, 19, 'sand', 2.6, '城门边的石狮子脚下有一圈很深的咬痕。'),
-            ('elite_marsh', 'fog_woods', 'weezing', 52, 36, 18, 'water', 4.2, '水洼上浮着一层紫色的雾，闻起来像烧焦的糖。'),
-            ('elite_mirror', 'fog_harbor', 'kaleidomoth', 54, 12, 18, 'grass', 3.8, '墙上贴着几片碎镜子，每一片里都映着同一只翅膀。')]:
+            ('elite_marsh', 'fog_woods', 'weezing', 52, 36, 18, 'water', 3.4, '水洼上浮着一层紫色的雾，闻起来像烧焦的糖。'),
+            ('elite_mirror', 'fog_harbor', 'kaleidomoth', 54, 12, 18, 'grass', 3.2, '墙上贴着几片碎镜子，每一片里都映着同一只翅膀。')]:
         z = Z(zid)
         spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
     j.TRAIL_TEXT.update({
@@ -150,17 +150,17 @@ def register(j):
         'elite_marsh': '双弹瓦斯吐出最后一口雾，慢慢飘回了洼地深处。',
         'elite_mirror': '万镜蛾停在你肩上歇了一会儿，翅膀上的碎镜映出了运河的天光，然后飞走了。',
         GYM: '雾见把雾港徽章放进你手心。「它们是自己来的，也会自己回去。谢谢你好好跟它们道别。」',
-        'clocktower': '天然鸟抖了抖羽毛，飞回钟楼顶上。过了一会儿，整座城的钟都「当」地响了一声。',
+        'clocktower': '宫灯魂的火慢慢暗下来，飘回钟楼顶上，天然鸟跟在后面。过了一会儿，整座城的钟都「当」地响了一声。',
         SWARM: '瓦斯弹们散开了，雾林的小路又能走了。会馆的伙伴们围着你的初始伙伴转圈。',
     })
     j.DETAIL.update({
         GYM: '馆主雾见站在一排钟下面。「这里的伙伴都是自愿来的。三只轮流上，赢了也不带走谁。」',
-        'clocktower': ('钟楼的大钟停在一个奇怪的时刻。钟面后面卡着一只很大的鸟，羽毛和石头一个颜色，'
-                       '一双眼睛一只看着过去，一只看着以后。'),
+        'clocktower': ('钟楼的大钟停在一个奇怪的时刻。钟面后面亮着一盏宫灯似的火，一闪一闪，像在等指针再走起来；'
+                       '旁边蹲着一只天然鸟，一只眼睛看着过去，一只看着以后。'),
     })
     # 进化故事霸主「钟楼停摆」：可以直接打；找回两枚旧齿轮、请阿岸修好再拨回指针，战斗换成平静的场地。
-    spot('clocktower', Z('clock_district'), 16, 18, '钟楼停摆', 'boss', 'xatu', 19, terrain='electric', ally='natu',
-         power=4.2, calm='neutral', rec=19)
+    spot('clocktower', Z('clock_district'), 16, 18, '钟楼停摆', 'boss', 'lanternshade', 19, terrain='electric',
+         ally='lanternwisp', bench=['xatu'], bench_level=19, power=4.0, calm='neutral', rec=19)
     spot('gear0', Z('fog_harbor'), 20, 30, '运河边的旧齿轮')
     spot('gear1', Z('fog_woods'), 24, 38, '树根下的旧齿轮')
     j.CLUES.update({
@@ -170,7 +170,7 @@ def register(j):
     j.STEPS['clocktower'] = [*GEARS, 'clock_fix']
     # 伙伴自愿出战：只有初始伙伴，只能邀请同伴（单人时 AI 劲敌接第二席），不能投球、不能邀请同行。
     spot(SWARM, Z('fog_woods'), 30, 40, '雾林深处的瓦斯弹群', 'boss', 'koffing', 17, terrain='neutral', ally='koffing',
-         bench=['koffing'], bench_level=15, power=1.0, ally_power=1.0, coop_only=True, starter_only=True, no_catch=True, rec=17)
+         bench=['koffing'], bench_level=16, power=1.3, ally_power=1.0, coop_only=True, starter_only=True, no_catch=True, rec=17)
     # 剧情地点。
     spot('hall_keeper', Z('room.homing_hall'), 2, 6, '栖婆婆', 'story')
     spot('roster', Z('room.homing_hall'), 8, 4, '认不出训练家的伙伴名册', 'story')
