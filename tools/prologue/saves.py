@@ -243,6 +243,8 @@ def restore(r,key):
     for m in f.wild.values():
         if m['down']>f.now:m['down']=m['next']=min(m['down'],f.now+DOWN_SECONDS)
     f.downed={m['id'] for m in f.wild.values() if m['down']>f.now}
+    # 存档之后新开放的区域（新章节）存档里没有野生伙伴：撒满出生点补满，不然那里永远是空的。
+    f.refill_empty()
     for bag in f.life.bags:
         bag.pop('special',None)
         bag.pop('autoSweet',None)
