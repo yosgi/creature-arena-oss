@@ -5,7 +5,7 @@ import gzip
 from pathlib import Path
 
 from wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
-from regions import SIGNS, NAMES, sign_landing, next_gate
+from regions import SIGNS, NAMES, sign_landing, next_gate, Z
 from signs import sign_center, migrate_signs, GOALS
 from encounter import member
 from rooms import Room
@@ -152,7 +152,8 @@ class SignTest(unittest.TestCase):
         self.assertEqual(f.view(0)['goal']['via'], 0)
         for k in GOALS:
             f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
-        self.assertIsNone(f.view(0)['goal'])
+        # 家乡的目标都做完了：接着指向第一章（枫树林里绕圈的小伙伴）。
+        self.assertEqual(f.view(0)['goal']['id'], 'lost_pup')
         # 好友的进度不影响自己的目标
         self.assertEqual(f.view(1)['goal']['id'], 'tide')
 
@@ -174,7 +175,9 @@ class SignTest(unittest.TestCase):
         self.assertEqual(len(WORLD['signs']), OUTDOORS)
 
     def test_migrate_signs(self):
-        got = migrate_signs([[9, 5, 13], [9]], [{16, 21}, set()], [{'bay': 'x', 'evidence:16': 'y'}, {}])
+        # 去过潮汐镇、风车草原和照相馆（室内不算）；读过灯塔和矿工避难所（补发所在的野外）。
+        got = migrate_signs([[9, 5, Z('room.photo_studio')], [9]], [{Z('room.lighthouse'), Z('room.miner_shelter')}, set()],
+                            [{'bay': 'x', 'evidence:room.lighthouse': 'y'}, {}])
         self.assertEqual(got[0], {9, 5, 9, 2, 11})
         self.assertEqual(got[1], {9})
 

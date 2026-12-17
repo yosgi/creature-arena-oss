@@ -83,7 +83,8 @@ def needed(z):
 class Layout(unittest.TestCase):
     def test_count_and_spread(self):
         self.assertGreaterEqual(len(OBSTACLES), 18)
-        self.assertLessEqual(len(OBSTACLES), 24)
+        # 家乡 12 片约 20 处；第一章三片各 1–2 处。
+        self.assertLessEqual(len(OBSTACLES), 2*OUTDOORS)
         for z in range(OUTDOORS):
             self.assertTrue(1 <= len(BY_ZONE[z]) <= 3, z)
         self.assertEqual({'cut', 'smash', 'strength'}, {o['kind'] for o in OBSTACLES})

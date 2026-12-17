@@ -126,7 +126,9 @@ class FieldTest(unittest.TestCase):
         for zone, pool in CHAPTER1_POOLS.items():
             self.assertEqual(len(pool), len(WEIGHTS), zone)
             self.assertTrue(set(pool) <= set(CHAPTER1_SPECIES))
-        self.assertFalse(set().union(*POOLS) & set(CHAPTER1_SPECIES))
+        # 家乡 12 片的 POOLS 里没有第一章物种；第一章的三片野外按 CHAPTER1_POOLS 接在后面。
+        self.assertFalse(set().union(*POOLS[:12]) & set(CHAPTER1_SPECIES))
+        self.assertEqual(list(CHAPTER1_POOLS.values()), POOLS[12:15])
         self.assertTrue(set().union(*CHAPTER1_POOLS.values()) == set(CHAPTER1_SPECIES))
 
     def test_catch_into_party(self):

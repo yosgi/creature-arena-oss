@@ -33,7 +33,7 @@ class TownTest(unittest.TestCase):
             self.assertEqual(self.a['pos'],center(5,3))
             self.use(0)
             self.assertLess(self.a['region'],OUTDOORS)
-        self.assertEqual(len(layouts),10)
+        self.assertEqual(len(layouts),len(FURNITURE))
 
     def test_residents(self):
         for night in (False,True):
