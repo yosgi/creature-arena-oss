@@ -389,6 +389,39 @@ class Effects(unittest.TestCase):
                     got += 1
         self.assertGreater(got, 0)
 
+    def test_lure_skips_ambushers_and_rain_pichu(self):
+        """评审 N1：月光香不引伏击种（常青林 60 次不出飞天螳螂），下雨时也不在避雨的区域引皮丘。"""
+        f = field()
+        z = Z('evergreen_wood')
+        self.assertEqual('scyther', ZONES[z]['ambusher'])
+        f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+        keys = []
+        for _ in range(60):
+            f.life.bags[0]['lure'] = 1
+            f.life.effects[0].pop('lure', None)
+            before = set(f.local[z])
+            f.act(0, 'use', ['use', 'lure'])
+            for k in set(f.local[z])-before:
+                keys.append(f.local[z][k]['key'])
+                f.take(f.local[z][k])
+        self.assertTrue(keys)
+        self.assertNotIn('scyther', keys)
+        z = Z('windmill_meadow')
+        self.assertTrue(ZONES[z].get('rain_pichu'))
+        f.sky = '小雨'
+        f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
+        keys = []
+        for _ in range(40):
+            f.life.bags[0]['lure'] = 1
+            f.life.effects[0].pop('lure', None)
+            before = set(f.local[z])
+            f.act(0, 'use', ['use', 'lure'])
+            for k in set(f.local[z])-before:
+                keys.append(f.local[z][k]['key'])
+                f.take(f.local[z][k])
+        self.assertTrue(keys)
+        self.assertNotIn('pichu', keys)
+
     def test_compass_reveals_far_passages(self):
         f = field()
         name, a, b, dark = PASSAGES[0]

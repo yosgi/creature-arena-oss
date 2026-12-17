@@ -39,6 +39,8 @@ TONIC_RATE = 1.1
 LURE_CROWD = 42
 # 月光香最多抽几次（每次 spawn 抽到稀有档 2–4 的机会约 35%，12 次几乎必中）。
 LURE_TRIES = 12
+# 下雨的天气（和 wild.py 判断雨天皮丘的写法一致）。
+RAIN = ('小雨', '阵雨', '雷雨')
 
 # ---- 服装 ----
 # 买一次永久拥有，换装免费。外观（配色、帽子）由客户端 art.js 按键名画。
@@ -244,10 +246,16 @@ def lure(f, i):
         return False, '这里太窄了，香味散不开。'
     # 物种走和平时补位一样的 spawn（夜行 / 黄昏的重抽、栖木规则都照旧），只留稀有档 2–4、离玩家够近的那一只，
     # 其余抽到的当场收回（评审 S5）。
+    # 不引伏击种（常青林的飞天螳螂，平时藏着等人路过）；下雨时也不引皮丘：雨里的皮丘会跑去
+    # 本区的避雨点聚着（wild.wander 的 rain_pichu），引过来也留不住（评审 N1）。
+    zone = ZONES[z]
+    banned = {zone.get('ambusher')} - {None}
+    if zone.get('rain_pichu') and getattr(f, 'sky', None) in RAIN:
+        banned.add('pichu')
     for _ in range(LURE_TRIES):
         spot = open_spot(z, [m['pos'] for m in f.local[z].values()], f.rng, sites=sites)
         m = f.spawn(z, spot)
-        if 2 <= m['rank'] <= 4 and math.dist(m['pos'], p['pos']) <= 230:
+        if 2 <= m['rank'] <= 4 and m['key'] not in banned and math.dist(m['pos'], p['pos']) <= 230:
             break
         f.take(m)
     else:
