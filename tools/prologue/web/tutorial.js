@@ -1,6 +1,6 @@
-// 新手操作教程：一条贴在画面上沿（或下沿）的提示条，一步一步教走动、互动、潜行、投球/对战、菜单和出牌。
+// 新手故事教程：林博士带着收服第一只伙伴，一步一步教走动、潜行、对战、出牌、投球、菜单和互动。
 // 不挡游戏：根节点 pointer-events:none，只有「下一步」「跳过」两个按钮能点；画面照常能看能玩。
-// 宿主把玩家真正做出的动作喂进来：controller.step({ type: 'move' | 'interact' | 'sneak' | 'throw' | 'battle' | 'menu' | 'card' })。
+// 宿主把玩家真正做出的动作喂进来：controller.step({ type: 'move' | 'sneak' | 'battle' | 'card' | 'won' | 'caught' | 'menu' })。
 // 另外认三个辅助事件：{ type: 'next' }（手柄 RB 之类，相当于点「下一步」）、
 // { type: 'back', down: true|false }（B 按下/松开，按住 0.8 秒跳过）、{ type: 'skip' }。
 
@@ -36,7 +36,8 @@ function padLike(m, isPad) {
     move: [[m.move, '走动']],
     interact: [[m.a, '互动']],
     sneak: [['按住 ' + m.lb, '潜行']],
-    catch: [[m.x, '投球'], [m.y, '对战']],
+    battle: [[m.y, '对战']],
+    caught: [[m.x, '投球']],
     menu: [[m.start, '打开菜单'], [m.lb + '/' + m.rb, '翻页']],
     card: [[[m.a, m.b, m.x, m.y].join('/'), '出牌'], [m.lb, '绝招'], ['按住 ' + m.start, '撤退']],
     next: m.rb,
@@ -49,7 +50,8 @@ const GLYPHS = {
     move: [['WASD', '走动'], ['方向键', '也行']],
     interact: [['E', '互动']],
     sneak: [['点「潜行」', '潜行']],
-    catch: [['空格', '投球'], ['点「对战」', '对战']],
+    battle: [['点「对战」', '对战']],
+    caught: [['空格', '投球'], ['点「投球」', '也行']],
     menu: [['B', '背包'], ['J', '手记']],
     card: [['点手牌', '出牌']],
     next: '',
@@ -60,7 +62,8 @@ const GLYPHS = {
     move: [['左下摇杆', '走动']],
     interact: [['点头顶的按钮', '互动']],
     sneak: [['点「潜行」', '潜行']],
-    catch: [['点「投球」', '投球'], ['点「对战」', '对战']],
+    battle: [['点「对战」', '对战']],
+    caught: [['点「投球」', '投球']],
     menu: [['点左上「背包」', '打开菜单']],
     card: [['点手牌', '出牌']],
     next: '',
@@ -72,20 +75,17 @@ const GLYPHS = {
   couch2: padLike(COUCH2, false),
 }
 
-// 六步。wait 是要等的动作；canNext 的步骤眼下可能做不到（身边没野生伙伴、还没进战斗），给一个「下一步」。
+// 一段小故事：林博士带你收服第一只伙伴，顺手把走动、潜行、对战、出牌、投球、菜单都教一遍。
+// wait 是要等的动作；canNext 的步骤眼下可能做不到（身边没有合适的野生伙伴、对战输了），给一个「下一步」。
+// 'caught' 由宿主在自己收服成功时喂进来；'won' 在打赢野战、对手趴下时喂进来。
+const SPEAKER = '林博士'
 const STEPS = [
-  { id: 'move', wait: ['move'], title: '先走两步', text: '到处逛逛，草丛里藏着野生伙伴。' },
-  { id: 'interact', wait: ['interact'], canNext: true, title: '靠近就能互动', text: '走到人、门或发光处，要做的事会浮在你头顶。' },
-  { id: 'sneak', wait: ['sneak'], title: '悄悄靠近', text: '潜行时脚步轻，贴近再投更容易抓到。' },
-  {
-    id: 'catch',
-    wait: ['throw', 'battle'],
-    canNext: true,
-    title: '投球，还是对战？',
-    text: '随行伙伴比它高 3 级以上，可以直接投球。不然就先对战：赢了它会趴下 20 秒，这时投球好抓得多。',
-  },
-  { id: 'menu', wait: ['menu'], title: '打开菜单', text: '手记、队伍、背包、地图都在这里。' },
-  { id: 'card', wait: ['card'], canNext: true, title: '对战靠出牌', text: '每张牌角上标着键，看准时机出手。' },
+  { id: 'move', wait: ['move'], title: '出发！', text: '「这只伙伴就交给你了。镇口草丛里有野生伙伴在闹腾，我们去收服你的第一只伙伴吧——先走两步。」' },
+  { id: 'sneak', wait: ['sneak'], canNext: true, title: '轻一点', text: '「看到头顶冒问号的那只了吗？它们容易受惊。潜行着慢慢靠近，别把它吓跑。」' },
+  { id: 'battle', wait: ['battle'], canNext: true, title: '先较量一下', text: '「它和你的伙伴差不多强，直接投球会被弹开。先对战！只有你的伙伴高出 3 级以上，才能直接投球。」' },
+  { id: 'card', wait: ['card', 'won'], canNext: true, title: '看准时机出牌', text: '「伙伴会自己打。你在旁边出牌帮它：护盾、换人、绝招，每张牌角上标着键。」' },
+  { id: 'caught', wait: ['caught'], canNext: true, title: '趁现在投球！', text: '「赢了！它趴下了，20 秒内只有你能抓它，投球的成功率高得多。输了也没关系，再找一只挑战。」' },
+  { id: 'menu', wait: ['menu'], canNext: true, title: '你的第一只伙伴', text: '「干得漂亮！队伍、背包、手记和地图都在菜单里。走到人、门或发光处，头顶会浮出能做的事。去冒险吧！」' },
 ]
 
 function el(tag, cls, text) {
@@ -137,7 +137,8 @@ export function startTutorial({ input = 'keyboard', container, onDone, seat, pos
   const dots = el('div', 'tut-dots')
   const count = el('span', 'tut-count')
   const title = el('div', 'tut-title')
-  head.append(dots, count)
+  const who = el('span', 'tut-who', SPEAKER)
+  head.append(who, dots, count)
   const text = el('div', 'tut-text')
   const keys = el('div', 'tut-keys')
   const foot = el('div', 'tut-foot')
@@ -179,7 +180,8 @@ export function startTutorial({ input = 'keyboard', container, onDone, seat, pos
     text.textContent = s.text
     keys.replaceChildren(...glyphs[s.id].map(([k, label]) => chip(k, label)))
     // 最后一步顺带告诉手柄玩家：Back 能再看一次键位。
-    if (s.id === 'card' && glyphs.legend) keys.append(chip(glyphs.legend, '看键位'))
+    if (s.id === 'menu') keys.append(...glyphs.interact.map(([k, label]) => chip(k, label)))
+    if (s.id === 'menu' && glyphs.legend) keys.append(chip(glyphs.legend, '看键位'))
     nextBtn.hidden = !s.canNext
     nextBtn.textContent = index === STEPS.length - 1 ? '完成' : '下一步'
     if (glyphs.next) nextBtn.dataset.key = glyphs.next
@@ -238,14 +240,24 @@ export function startTutorial({ input = 'keyboard', container, onDone, seat, pos
       if (e.down !== false) holdTimer = setTimeout(() => finish(true), HOLD_SKIP_MS)
       return true
     }
-    if (advancing) return false
+    // 收服是故事的终点之一，赶上「做到了」闪一下的空档也不能丢：等闪完再补喂一次。
+    if (advancing) {
+      if (type === 'caught') setTimeout(() => step(e), DONE_FLASH_MS + 20)
+      return false
+    }
     const s = STEPS[index]
     if (type === 'next') {
       if (!s.canNext) return false
       advance('next')
       return true
     }
-    if (!s.wait.includes(type)) return false
+    if (!s.wait.includes(type)) {
+      // 跳步：玩家提前开打、打赢或直接收服（比如等级碾压直接投球），故事跟着往前跳，不卡在旧步骤。
+      const j = ['battle', 'won', 'caught'].includes(type) ? STEPS.findIndex((t, k) => k > index && t.wait.includes(type)) : -1
+      if (j < 0) return false
+      index = j
+      render()
+    }
     advance('action')
     return true
   }

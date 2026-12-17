@@ -201,7 +201,11 @@ AFTER={
     'mew':'梦幻咯咯笑着绕你转了一圈，像是玩得很开心。',
     'ho-oh':'凤王展开双翼，一根闪着虹光的羽毛飘落下来。',
 }
-SKY=['晴','小雨','雷雨','晴','薄雾','阵雨']
+SKY=['晴','薄雾','晴','小雨','晴','雷雨']
+# 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
+# 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
+SKY_SPAN=[600,300,600,300,600,300]
+SKY_START=160  # 新存档 08:00 开局时正好在第一段「晴」的开头
 TEMPER=['好奇','谨慎','悠闲','活泼']
 def traits(m):
     return {k:m[k] for k in ('size','nature','shiny') if k in m}
@@ -286,12 +290,17 @@ class Expedition:
     def start_weather(self):
         h=self.life.hour(self.now)
         self.tide=int(h)%6<3
-        step=int((self.life.offset+self.now)//60)
+        cycle,left=divmod(self.life.offset+self.now-SKY_START,sum(SKY_SPAN))
+        k=0
+        while left>=SKY_SPAN[k]:
+            left-=SKY_SPAN[k]
+            k+=1
+        step=int(cycle)*len(SKY)+k
         if step==self.sky_step:return
         self.sky_step=step
-        self.sky=SKY[(step-2)%len(SKY)]
+        self.sky=SKY[k]
         if self.sky=='雷雨':
-            self.storm_zone=[5,6,7][(step//len(SKY))%3]
+            self.storm_zone=[5,6,7][int(cycle)%3]
         else:self.storm_zone=-1
 
     def visible_spot(self,s):

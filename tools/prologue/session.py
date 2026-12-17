@@ -235,7 +235,7 @@ class Adventure:
         fight=self.fight.meta if self.fight else None
         if self.field and self.field.fights[i]:
             fight=self.field.fights[i].meta(i)
-        return dict(explore=self.explore,outcome=outcome,journal=self.books[i].records.copy(),solo=self.solo,players=[dict(p,owned=p['owned'].copy(),team=p['team'].copy()) for p in players],ready=self.ready.copy(),scene=scene,step=self.index,
+        return dict(explore=self.explore,outcome=outcome,journal=self.books[i].records.copy(),solo=self.solo,players=[dict(p,owned=p['owned'].copy(),team=p['team'].copy(),offline=bool(self.field and self.field.offline[k])) for k,p in enumerate(players)],ready=self.ready.copy(),scene=scene,step=self.index,
             rev=self.revision_for(i),fight=fight,win=self.winner,
             pet=self.pet, keeper=self.keeper, decisions=self.decisions, results=self.record.copy(),
             stationPreview=self.station_preview, motto=self.motto,notes=self.notes,tickets=self.tickets,preview=self.preview,**SETTINGS[self.index])

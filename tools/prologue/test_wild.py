@@ -280,6 +280,10 @@ class FieldTest(unittest.TestCase):
             f.act(0,'throw',ident)
         self.assertEqual(f.events[0][1],'caught')
         self.assertEqual(len(f.books[0]),2)
+        # 奖励弹窗用：新物种、等级、伙伴册总数（2 = 第一次自己收服）。
+        self.assertTrue(f.events[0][10])
+        self.assertEqual(f.events[0][11],m['level'])
+        self.assertEqual(f.events[0][13],2)
         self.assertEqual(f.life.coins[0],coins)
         self.assertEqual(f.life.bags[0]['balls'],8)
         self.assertNotIn(ident,f.wild)
@@ -348,6 +352,19 @@ class FieldTest(unittest.TestCase):
         f.now+=30
         f.act(0,'ok',None)
         self.assertGreater(f.grace[0],f.now+9)
+
+    def test_weather_holds_five_to_ten_minutes(self):
+        f=self.field
+        seen=[]
+        for sec in range(0,2700,30):
+            f.life.offset=160+sec-f.now
+            f.start_weather()
+            seen.append(f.sky)
+        runs,last=[],None
+        for s in seen:
+            if s!=last:runs.append(0);last=s
+            runs[-1]+=30
+        self.assertTrue(all(300<=r<=600 for r in runs[1:-1]),runs)
 
     def test_spawns_spread_evenly(self):
         # 每片野外的出生点之间至少隔开一段距离，不会挤成一团。

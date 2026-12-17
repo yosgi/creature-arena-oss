@@ -1496,3 +1496,30 @@ html[data-couch] dialog[open][data-pad-hint]::after {
 }
 html[data-couch] dialog[open], html[data-couch] dialog[open] * { scroll-padding-bottom:44px }
 .battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }
+
+/* 收服奖励弹窗：第一次收服 / 新物种 / 闪光时更大、更亮 */
+#catchReward { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:120; opacity:0; transition:opacity .25s }
+#catchReward.show { opacity:1 }
+#catchReward.show .cr-card { pointer-events:auto; cursor:pointer }
+#catchReward .cr-burst { position:absolute; width:520px; height:520px; border-radius:50%;
+  background:repeating-conic-gradient(#ffe48a33 0 10deg,transparent 10deg 20deg); mask:radial-gradient(circle,#000 25%,transparent 68%);
+  -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%); transform:scale(.3); opacity:0 }
+#catchReward.big.show .cr-burst { animation:crSpin 6s linear infinite, crBurst .6s ease-out forwards }
+#catchReward .cr-card { position:relative; min-width:240px; max-width:86vw; padding:18px 26px 12px; text-align:center; color:#fff8e2;
+  background:linear-gradient(#173a44f2,#0b1d23f2); border:3px solid #ffe7a8; border-radius:18px; box-shadow:0 10px 40px #0009;
+  transform:scale(.6) translateY(20px) }
+#catchReward.show .cr-card { animation:crPop .45s cubic-bezier(.2,1.6,.4,1) forwards }
+#catchReward canvas { width:120px; height:120px; image-rendering:pixelated; display:block; margin:4px auto 0; filter:drop-shadow(0 6px 0 #0005) }
+#catchReward canvas.shiny { filter:hue-rotate(110deg) saturate(1.45) drop-shadow(0 0 12px #fff6) }
+#catchReward .cr-kicker { margin:0; font-size:13px; letter-spacing:2px; color:#ffd36b; font-weight:700 }
+#catchReward h2 { margin:6px 0 2px; font-size:24px }
+#catchReward.big h2 { font-size:30px; text-shadow:0 0 18px #ffd36b88 }
+#catchReward .cr-line { margin:2px 0; font-size:14px; opacity:.9 }
+#catchReward .cr-tags { margin:6px 0 0; font-size:14px; color:#9ff2c8; min-height:1em }
+#catchReward small { display:block; margin-top:8px; font-size:11px; opacity:.55 }
+body[data-half=left] #catchReward { right:50% }
+body[data-half=right] #catchReward { left:50% }
+html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
+@keyframes crPop { to { transform:none } }
+@keyframes crBurst { to { transform:scale(1); opacity:1 } }
+@keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }

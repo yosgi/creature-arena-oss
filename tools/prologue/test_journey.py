@@ -70,7 +70,8 @@ class Journey(unittest.TestCase):
             f.tick(.075)
             if f.panel[0]:break
         self.assertEqual(f.actions(0)['id'],'tide')
-        for h,sky in [(9,'小雨'),(12,'雷雨'),(18,'薄雾')]:
+        # 天气按真实时间 5–10 分钟一段（SKY_SPAN），一小时游戏时间 = 20 秒。
+        for h,sky in [(90,'小雨'),(135,'雷雨'),(40,'薄雾'),(8,'晴')]:
             f.life.offset=h*20-f.now
             f.tick_trip()
             self.assertEqual(f.sky,sky)
@@ -152,14 +153,14 @@ class Journey(unittest.TestCase):
     def test_legends(self):
         f=self.f
         self.do('spring','help')
-        f.life.offset=9*20
+        f.life.offset=90*20-f.now
         f.tick_trip()
         self.do('suicune','fight')
         f.finish(0,'A')
         f.act(0,'ok',None)
         self.do('suicune','befriend')
         self.assertEqual(f.books[0][-1]['key'],'suicune')
-        f.life.offset=12*20
+        f.life.offset=135*20-f.now
         f.tick_trip()
         self.do('raikou','fight')
         f.finish(0,'retreat')
