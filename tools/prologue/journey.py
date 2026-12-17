@@ -492,16 +492,29 @@ class Expedition:
         if len(self.party[i])<6:self.party[i].append(n)
         self.record(i,('异色 · ' if m.get('shiny') else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
 
+    # 每种整理操作带几个伙伴编号：[op, n]，换位 / 换下是 [op, a, b]。
+    TEAM_ARGS={'auto':0,'box':1,'up':1,'down':1,'in':1,'lead':1,'swap':2,'replace':2}
+
     def manage(self,i,v):
+        """整理队伍。v 是 [op, 编号…, (发出时看到的队伍)]，自动编队是 ['auto'] 或 ['auto', 队伍]。
+
+        最后一项可选：客户端发出操作时看到的队伍顺序。和现在的不一样就整条丢掉——
+        连点两下、网络重发或旧面板发来的操作只会生效一次，不会把伙伴多挪一格。
+        不管哪种操作，队伍都保持 1～6 只、不重复，随行（slot）永远是队伍第一只。"""
         if not isinstance(v,list) or not v:return
         team=self.party[i]
         book=self.books[i]
-        if v==['auto']:
+        op=v[0]
+        size=self.TEAM_ARGS.get(op) if isinstance(op,str) else None
+        if size is None or len(v) not in (size+1,size+2):return
+        ids=v[1:size+1]
+        if not all(type(n) is int and 0<=n<len(book) for n in ids):return
+        if len(v)==size+2 and v[-1]!=team:return
+        if op=='auto':
             ordered=sorted(range(len(book)),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
             team[:]=ordered[:6]
         else:
-            if len(v)!=2 or type(v[1])!=int or not 0<=v[1]<len(book):return
-            op,n=v
+            n=ids[0]
             if op=='box' and n in team and len(team)>1:team.remove(n)
             elif op=='up' and n in team and team.index(n):
                 # 和前一位互换。（以前写成 team[j-1],team[j]=team[j],n，两格都成了 n，队伍里出现两只一样的伙伴。）
@@ -511,23 +524,38 @@ class Expedition:
                 j=team.index(n)
                 team[j],team[j+1]=team[j+1],team[j]
             elif op=='in' and n not in team:
-                if len(team)>=6:return self.notice(i,'队伍已满，先寄存一只吧。')
+                if len(team)>=6:return self.notice(i,'队伍已满，先选一只换下来。')
                 team.append(n)
             elif op=='lead' and n in team:
                 team.remove(n)
                 team.insert(0,n)
+            elif op=='swap' and n in team and ids[1] in team and n!=ids[1]:
+                # 两只队伍里的伙伴互换位置。
+                a,b=team.index(n),team.index(ids[1])
+                team[a],team[b]=team[b],team[a]
+            elif op=='replace' and n not in team and ids[1] in team:
+                # 电脑箱里的 n 顶替队伍里的 ids[1]，站到它原来的位置；被换下的回电脑箱。
+                team[team.index(ids[1])]=n
             else:return
-        mon=book[team[0]]
+        self.sync_lead(i)
+
+    def sync_lead(self,i):
+        """随行的伙伴就是队伍第一只：地图上跟着走的、对战首发的都看 slot。"""
+        team=self.party[i]
+        mon=self.books[i][team[0]]
         self.players[i].update(slot=team[0],lead=mon['form'],shiny=mon.get('shiny',False),scale=mon.get('size',1))
 
     def clean_party(self):
-        """读档时修队伍：去掉重复和越界的编号（旧版「上移」会把同一只写进两格），空了就放回初始伙伴。"""
+        """读档时修队伍：去掉重复和越界的编号（旧版「上移」会把同一只写进两格），空了就放回初始伙伴。
+        随行也跟着对齐到队伍第一只，免得存档里的 slot 指向一只已经不在队伍里的伙伴。"""
         for i in range(2):
             book=self.books[i]
             seen=[]
             for n in self.party[i] if isinstance(self.party[i],list) else []:
                 if type(n) is int and 0<=n<len(book) and n not in seen:seen.append(n)
             self.party[i]=seen[:6] or [0]
+            if self.players[i].get('slot')!=self.party[i][0] or self.players[i].get('lead')!=book[self.party[i][0]]['form']:
+                self.sync_lead(i)
 
     def suggested(self,i,key):
         s=SPOTS[key]
