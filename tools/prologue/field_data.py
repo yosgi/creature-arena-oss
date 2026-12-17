@@ -1,5 +1,6 @@
 """The field uses real combat forms and their actual move sets."""
 from roster import PARTNERS, read
+from growth import stat_multiplier
 
 HABITATS = [
     ('雾松林', 'shroomish teddiursa treecko shuppet misdreavus umbreon absol'),
@@ -66,6 +67,13 @@ def species():
 
 
 FAMILY, LINES, START_STAGE, FORMS = species()
+# 显示名层（display_names.py）：FORMS 的值是给人看的名字，可以被 display_names.json 覆盖；键是物种键，不变。
+import display_names
+display_names.apply(FORMS)
+
+
+def display_name(key):
+    return display_names.display_name(FORMS, key)
 
 
 
@@ -74,8 +82,9 @@ ROOT = {form:k for k,line in LINES.items() for form in line}
 
 def unit(mon,health=1):
     key=mon['key']
+    # mult：等级带来的属性倍率，由 growth.stat_multiplier 统一计算，referee.gd 直接使用。
     return dict(family=FAMILY[key],stage=START_STAGE[key]+LINES[key].index(mon.get('form',key)),
-                level=mon['level'],health=health)
+                level=mon['level'],health=health,mult=stat_multiplier(mon['level']))
 
 def ability(form):
     types = CATALOG[form]

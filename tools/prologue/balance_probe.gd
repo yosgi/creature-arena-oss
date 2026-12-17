@@ -59,7 +59,9 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		for j in team.size():
 			var unit = runner.sim.units[team[j]]
 			var m: Dictionary = party[j]
-			var boost := 1.0 + (int(m.level) - 1) * float(c.get("level_step", 0.02))
+			# 候选规则（level_step）优先；否则用 growth.stat_multiplier 算好的 mult，与 referee.gd 一致。
+			var boost := 1.0 + (int(m.level) - 1) * float(c.level_step) if c.has("level_step") \
+				else float(m.get("mult", 1.0 + (int(m.level) - 1) * 0.02))
 			runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), {
 				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost, "defense": boost}})
 			unit.evolution_gates = [5, 10]

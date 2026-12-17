@@ -10,7 +10,7 @@ from encounter import Encounter, member
 from temperament import decide, Ctx, EMOTE_CODES
 from trials import Trial,active_slots,set_parties
 
-from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME,
+from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, ZONES, REGION_IDS,
                      WIDTH, HEIGHT, cell, center, neighbours, clear, visible, route)
 
 # 每片野外 36 只（原来 64 只太挤，一屏能看到二十来只）。
@@ -33,6 +33,16 @@ WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_S
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['signs'] = [list(s) for s in SIGNS]
+# 稳定区域 ID，下标与 zones + rooms 的运行时下标一致（客户端仍按整数下标通信）。
+WORLD['regionIds'] = list(REGION_IDS)
+
+
+# 两人各拿一半的证据：按房间 ID。
+CLUE_HALVES={
+    'room.lighthouse':('合照里的救援船，船头有一道白漆。','灯塔值班表上，最后一班没有签退。'),
+    'room.wreck_hold':('船头的白漆下刻着救援队的编号。','航海钟停在六点十分，和灯塔的日志一致。'),
+    'room.photo_studio':('底片上还有一只年迈的伙伴。','相机背面写着「小灯」。'),
+}
 
 
 def spread(sites, n, rng, tries=24):
@@ -115,17 +125,20 @@ class Field(Expedition, Signposts, FieldSkills):
         self.init_journey(seed)
         self.init_signs()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
-        self.local[4][max(self.local[4])].update(key='scyther',rank=4)
+        for z,zone in enumerate(ZONES):
+            if zone.get('ambusher'):
+                self.local[z][max(self.local[z])].update(key=zone['ambusher'],rank=4)
 
     def spawn(self,z,spot,key=None):
         self.serial += 1
+        zone = ZONES[z]
         if key is None and hasattr(self,'sky'):
-            if z==4 and self.eco.random()<.18:key='scyther'
-            elif self.life.night(self.now) and z in (0,2,11) and self.eco.random()<.35:key=POOLS[z][1]
-            elif self.sky in ('小雨','阵雨','雷雨') and z in (5,9) and self.eco.random()<.38:key='pichu'
+            if zone.get('ambusher') and self.eco.random()<.18:key=zone['ambusher']
+            elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random()<.35:key=POOLS[z][1]
+            elif self.sky in ('小雨','阵雨','雷雨') and zone.get('rain_pichu') and self.eco.random()<.38:key='pichu'
         key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
         self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=spot.copy(), face=0,
-            level=self.rng.randint(1,4) if z==TOWN else self.rng.randint(2,5)+(3 if z < 4 else 0), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
+            level=self.rng.randint(*zone['wild']), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
             until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))
 
         self.local[z][self.serial] = self.wild[self.serial]
@@ -370,14 +383,13 @@ class Field(Expedition, Signposts, FieldSkills):
         if kind=='inspect':
             self.finds[i].add(obj)
             p['face']=4
-            clues={16:('合照里的救援船，船头有一道白漆。','灯塔值班表上，最后一班没有签退。'),
-                   20:('船头的白漆下刻着救援队的编号。','航海钟停在六点十分，和灯塔的日志一致。'),
-                   13:('底片上还有一只年迈的伙伴。','相机背面写着「小灯」。')}
             note=ROOMS[obj-OUTDOORS][6]
-            if obj in clues:
+            clue=CLUE_HALVES.get(REGION_IDS[obj])
+            if clue:
                 # Two players each hold half of the evidence. Alone, you read both halves.
-                extra='\n'.join(clues[obj]) if self.solo else clues[obj][i]
-                self.seen[i]['evidence:'+str(obj)]=extra
+                extra='\n'.join(clue) if self.solo else clue[i]
+                # 键里用房间的稳定 ID（旧存档的 evidence:16 在 saves.py 迁移时换成 ID）。
+                self.seen[i]['evidence:'+REGION_IDS[obj]]=extra
                 self.record(i,extra)
                 note+='\n'+extra
             return self.notice(i,note)
@@ -386,7 +398,7 @@ class Field(Expedition, Signposts, FieldSkills):
         p['face']=direction(u-dest[0],v-dest[1])
         if self.life.passage(self,i,obj):
             return
-        if kind=='~' and z!=3:
+        if kind=='~' and not ZONES[z].get('lava'):
             return self.life.cast(self,i,z,x,y)
         self.shakes[obj]=self.now
         if self.harvest.get(obj,0)>self.now:
@@ -597,8 +609,8 @@ class Field(Expedition, Signposts, FieldSkills):
                     m.update(until=self.now,next=self.now+8)
                     return self.engage(seat,m)
                 self.run(m,-dx,-dy,min(105,d*1.3))
-            elif m['key']=='pichu' and self.sky in ('小雨','阵雨','雷雨') and m['region'] in (5,9):
-                u,v=center(29,28) if m['region']==9 else center(35,24)
+            elif m['key']=='pichu' and self.sky in ('小雨','阵雨','雷雨') and m['region']<OUTDOORS and ZONES[m['region']].get('rain_pichu'):
+                u,v=center(*ZONES[m['region']]['rain_pichu'])
                 self.run(m,u-x,v-y,min(65,math.hypot(u-x,v-y)))
             elif seat is not None:
                 # 每个物种的性格（胆小、亲人、好奇、好斗、慵懒、爱玩……）见 temperament.py。

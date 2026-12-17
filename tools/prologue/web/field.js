@@ -202,7 +202,7 @@ function prop(kind,z,n) {
     } else {
       house(0,0,kind==='red')
       streetLight(-54,4)
-      life.facade(art,n)
+      life.facade(art,index.regionIds?.[n])
     }
   })
   props.set(key,img)
@@ -244,7 +244,7 @@ function changeRegion(z) {
     width=map.rows[0].length*tile
     height=map.rows.length*tile
     terrain=null
-    roomImage=indoor?interior(art,z,map.furniture):null
+    roomImage=indoor?interior(art,z-index.zones.length,map.furniture):null
     chunks.clear()
     lightsCache=indoor?[]:buildingLights(map.buildings,tile)
     fx.clear()
@@ -1190,7 +1190,7 @@ function guide(tab='local'){
       b.onclick=()=>{ $('fieldSheet').close();send('site',s.id) }
       $('discoveries').append(b)
     }
-    if(!entries.length&&!trails.length)$('discoveries').innerHTML='<p>'+(region<12?'这一带没看到明显的动静。留意地上的足迹。':'看看屋内的陈设，或出门继续探索。')+'</p>'
+    if(!entries.length&&!trails.length)$('discoveries').innerHTML='<p>'+(region<index.zones.length?'这一带没看到明显的动静。留意地上的足迹。':'看看屋内的陈设，或出门继续探索。')+'</p>'
     body.insertAdjacentHTML('beforeend','<button id="searchPoint">四处找找有没有痕迹</button>')
     $('searchPoint').disabled=!a.spots.length
     sheetAction('searchPoint','search')

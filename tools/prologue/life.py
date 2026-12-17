@@ -3,39 +3,41 @@ from math import dist, atan2, pi
 from random import Random
 
 from encounter import member
-from regions import OUTDOORS, ROOMS, TILE, cell, center, clear, neighbours, route
+from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours, route
 
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
-    ('阿澄', 8, (12,3,4), (9,34,26),
+    ('阿澄', 8, (Z('room.lab'),3,4), (Z('tide_town'),34,26),
      '我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。', '湖边过来的？你鞋上还粘着芦苇呢。'),
-    ('弥生', 9, (13,7,4), (9,38,23),
+    ('弥生', 9, (Z('room.photo_studio'),7,4), (Z('tide_town'),38,23),
      '想拍灯塔的话，等天暗一点。窗子亮起来，在海里还能拍到一座。', '底片还没干。你看，角上那两个人又没站好。'),
-    ('老汀', 10, (14,3,4), (9,24,29),
+    ('老汀', 10, (Z('room.tackle_shop'),3,4), (Z('tide_town'),24,29),
      '小竿子也能钓。等浮漂一沉，赶紧提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩，能多等你一会儿。'),
-    ('麦子', 11, (15,7,4), (9,40,29),
+    ('麦子', 11, (Z('room.bakery'),7,4), (Z('tide_town'),40,29),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
-    ('乔叔', 10, (16,3,5), (9,30,32),
+    ('乔叔', 10, (Z('room.lighthouse'),3,5), (Z('tide_town'),30,32),
      '有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。', '看见海上那两个小点没？最后两条船也回来了。'),
-    ('小穗', 9, (17,7,4), (5,35,21),
+    ('小穗', 9, (Z('room.windmill'),7,4), (Z('windmill_meadow'),35,21),
      '磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。', '听，磨盘还在转。明早镇上等着这袋面粉呢。'),
-    ('阿牧', 12, (18,3,4), (6,28,21),
+    ('阿牧', 12, (Z('room.herder_hut'),3,4), (Z('ranch'),28,21),
      '小羊总往西边跑。风车底下那条小路，连它都知道。', '嘘。铃铛都裹好了，让它们睡会儿吧。'),
-    ('青禾', 11, (19,7,4), (6,38,28),
+    ('青禾', 11, (Z('room.herbalist'),7,4), (Z('ranch'),38,28),
      '打赢了，它会趴一会儿。别发呆，赶紧投球。', '这些捣碎的叶子，闻着像不像下过雨的森林？'),
-    ('砾子', 13, (20,3,4), (11,35,28),
+    ('砾子', 13, (Z('room.wreck_hold'),3,4), (Z('shipwreck_bay'),35,28),
      '我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。', '船往下沉的时候，那只铜钟还响了一下。'),
-    ('石伯', 12, (21,7,4), (2,38,25),
+    ('石伯', 12, (Z('room.miner_shelter'),7,4), (Z('moonview_cave'),38,25),
      '避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。', '从这儿出去闻到海腥味，别慌。那头就是沉船湾。'),
 ]
 # Each discovery permanently opens both directions for this expedition.
 PASSAGES = [
-    ('芦苇隧道', (9,40,22), (7,32,35), False),
-    ('穿林风道', (5,36,24), (0,28,20), False),
-    ('夜光矿道', (2,37,24), (11,39,28), True),
+    ('芦苇隧道', (Z('tide_town'),40,22), (Z('starfall_lake'),32,35), False),
+    ('穿林风道', (Z('windmill_meadow'),36,24), (Z('mist_pines'),28,20), False),
+    ('夜光矿道', (Z('moonview_cave'),37,24), (Z('shipwreck_bay'),39,28), True),
 ]
 # One convenient cast per region. Any accessible shoreline works.
-PIERS = {0:(28,30),4:(27,29),5:(45,38),7:(33,34),8:(36,41),9:(35,41),10:(37,41),11:(34,41)}
+PIERS = {Z(k):v for k,v in [('mist_pines',(28,30)),('evergreen_wood',(27,29)),('windmill_meadow',(45,38)),
+                            ('starfall_lake',(33,34)),('rocky_shore',(36,41)),('tide_town',(35,41)),
+                            ('white_sand',(37,41)),('shipwreck_bay',(34,41))]}
 # The field, the referee and the fishing pier spend from the same per-seat bag.
 ITEMS = {
     'balls': ('精灵球', 30, '每次投球消耗 1 个，挣脱也会消耗。'),
@@ -43,11 +45,12 @@ ITEMS = {
     'bread': ('蜂蜜面包', 3, '步速 +50%，持续 90 秒。'),
 }
 BALLS = [('balls',1,5), ('balls',5,22)]
+# 键是房间在 ROOMS 里的位置（= 住在那间屋的住户编号），按房间 ID 取。
 GOODS = {
-    0: BALLS + [('bait',1,6), ('bread',1,9)],
-    2: [('bait',1,6)] + BALLS,
-    3: [('bread',1,9)] + BALLS,
-    7: BALLS,
+    ROOM_POS['room.lab']: BALLS + [('bait',1,6), ('bread',1,9)],
+    ROOM_POS['room.tackle_shop']: [('bait',1,6)] + BALLS,
+    ROOM_POS['room.bakery']: [('bread',1,9)] + BALLS,
+    ROOM_POS['room.herbalist']: BALLS,
 }
 HOUR = 20
 
@@ -209,7 +212,7 @@ class Life:
         z,x,y,bite,end,bait,night = line
         if not bite<=f.now<end:
             return f.notice(i,'提早了，水面还没动。' if f.now<bite else '它溜走了。')
-        coast = z>=8
+        coast = z<OUTDOORS and ZONES[z].get('coast', False)
         normal = ('shellder','kabuto') if coast else ('wooper','marill')
         rare = ('lapras' if coast else 'mudkip') if night else ('squirtle' if coast else 'dratini')
         key = rare if self.rng.random() < (.35 if bait else .08) else self.rng.choice(normal)

@@ -24,7 +24,8 @@ func _initialize():
 		if spec.has("field"):
 			var member: Dictionary = spec.field[i]
 			entry.start_stage = int(member.stage)
-			var bonus := 1.0 + (int(member.level) - 1) * 0.02
+			# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%）；旧房间没有这个字段时按每级 +2%。
+			var bonus := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 			entry.stat_mult = {"hp":bonus, "attack":bonus, "defense":bonus}
 		seats.append(entry)
 		seeds[sides[i]] = randi()
@@ -57,7 +58,7 @@ func _initialize():
 				return
 			if spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
-				var boost := 1.0 + (int(member.level) - 1) * 0.02
+				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				var bonus := {"start_stage":int(member.stage), "stat_mult":{
 					"hp":boost * float(member.get("health",1)), "attack":boost, "defense":boost}}
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), bonus)

@@ -208,8 +208,8 @@ class Lamplight(unittest.TestCase):
         f.players[0].update(region=16, pos=center(5, 3))
         f.walk_to[0] = (center(5, 3), ('inspect', 16))
         f.arrive(0)
-        self.assertIn('签退', f.seen[0]['evidence:16'])
-        self.assertIn('白漆', f.seen[0]['evidence:16'])
+        self.assertIn('签退', f.seen[0]['evidence:room.lighthouse'])
+        self.assertIn('白漆', f.seen[0]['evidence:room.lighthouse'])
 
 
 class DuelDropout(unittest.TestCase):
