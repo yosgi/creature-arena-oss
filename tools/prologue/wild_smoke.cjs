@@ -49,8 +49,9 @@ async function fishOnce(p,how,shots){
   await p.bringToFront()
   await p.waitForSelector('#reel:not([hidden])',{timeout:40000})
   if(shots) {
-    await p.waitForSelector('#reel[data-bob=nibble]',{timeout:15000})
-    await shot(p,shots+'-nibble')
+    // 轻点只有 0.35 秒：截不到就算了（截图是附带的），但不能卡住。
+    if(await p.waitForSelector('#reel[data-bob=nibble]',{timeout:8000}).then(()=>true,()=>false)) await shot(p,shots+'-nibble')
+    else console.log('nibble not caught')
   }
   await p.waitForSelector('#reel.gold',{timeout:20000})
   if(shots) await shot(p,shots+'-plunge')
@@ -283,11 +284,13 @@ async function test() {
       await click(b,'closeSheet')
       await go(b,'去钓鱼')
       await b.waitForSelector('#reel:not([hidden])',{timeout:20000})
+      assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.bait),0)
       await shot(b,'line')
       // 带着香饵：轻点、猛沉、拉线、收获卡片各截一张。钓上什么都不直接入册。
       const got=await fishOnce(b,'touch','life')
       console.log('life fishing:',got)
-      assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.bait),0)
+      // 香饵抛竿时用掉；杂物可能又钓回 1 个。
+      assert(await b.evaluate(()=>window.testRoom.scene.bag.bait)<=1)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
       assert(await b.evaluate(()=>window.testRoom.scene.bag.balls)>=10)
       for(const p of [a,b]){

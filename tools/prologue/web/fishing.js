@@ -49,19 +49,25 @@ export class Reel {
 }
 
 const now = () => performance.now() / 1000
-// 每条钓线抛竿时刻的本地估计：取「收到时刻 − 服务端已过秒数」的最小值（延迟最小的那次最准）。
-// 键里带上时间表：服务端重启、读档后钓线编号会从头数，不能拿旧编号的时钟。
-const castAt = new Map()
+// 浮漂的本地时钟：按最近一次快照里服务端的已过秒数 t，加上收到之后过去的时间往前推。
+// 服务端时钟忙时会比墙钟慢，只在开头对一次表会让本地跑到服务端前面（猛沉画早了，提竿反而吓跑鱼）。
+// 只落后不超前：误差约一次单程延迟，由服务端的宽限时间兜住。时钟只往前走，不回跳。
+// 键里带上时间表：服务端重启、读档后钓线编号会重新数，不能拿旧编号的时钟。
+const clocks = new Map()
 const lineKey = line => line.id + '/' + line.bite + '/' + line.nib.join(',')
 export function sync(line) {
   if (!line) return
-  const guess = now() - line.t, key = lineKey(line)
-  const known = castAt.get(key)
-  if (known === undefined || guess < known) castAt.set(key, guess)
-  if (castAt.size > 16) castAt.delete(castAt.keys().next().value)
+  const key = lineKey(line), c = clocks.get(key)
+  if (!c || line.t !== c.t) clocks.set(key, { t: line.t, at: now(), shown: c ? c.shown : 0 })
+  if (clocks.size > 16) clocks.delete(clocks.keys().next().value)
 }
 export function elapsed(line) {
-  return now() - (castAt.get(lineKey(line)) ?? now() - line.t)
+  const c = clocks.get(lineKey(line))
+  if (!c) return line.t
+  // 两次快照之间最多往前推 0.5 秒，快照断了就停下等。
+  const e = Math.max(c.shown, c.t + Math.min(0.5, now() - c.at))
+  c.shown = e
+  return e
 }
 // 浮漂状态：'nibble'（轻点，0～1 衰减）、'bite'（猛沉）、'fight'（拉线）或 'wait'。
 export function bobber(line) {
