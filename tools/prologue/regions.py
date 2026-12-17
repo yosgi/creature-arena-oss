@@ -95,6 +95,21 @@ ZONES = [
     dict(id='sand_halls', name='沙下回廊', seed=33, density=2.3, stone=True, shape='pillars',
          wild=(11,15), sign=(26,28), chapter=3, grid=(-2,1),
          nooks=[(55,40,2,2,55,39,'R')]),
+    # ---- 第四章（M4）：雾港古城、钟楼区、城外雾林。见 docs/content_expansion_plan.md「M4 · 第四章」。----
+    # 挂在星落湖东边：星落湖东岸的「湖东雾桥」进城外雾林，再往东是雾港古城、往北是钟楼区；
+    # 枫桥站另有一趟「雾林小火车」直达雾林小站。不经过第一、二、三章也走得到。
+    #   layout   canals 雾港古城：几条运河和石桥，南边是海；belfry 钟楼区：中央一圈石板广场
+    #   landmarks 里的 clocktower 是钟楼区那座停摆的钟楼（不能进）
+    #   钟楼区北边正中三分之一留空（第五章接在这里），不放出入口、建筑和水面。
+    dict(id='fog_harbor', name='雾港古城', seed=40, density=2.6, coast=True, layout='canals', town=True,
+         wild=(14,18), sign=(30,27), chapter=4, grid=(5,1), night_key='paperkoi',
+         nooks=[(6,6,2,2,8,6,'T')]),
+    dict(id='clock_district', name='钟楼区', seed=41, density=2.4, stone=True, layout='belfry',
+         wild=(14,18), sign=(28,27), chapter=4, grid=(5,0), night_key='lanternwisp',
+         landmarks=[(16,14,'clocktower')], nooks=[(55,38,2,2,55,37,'R')]),
+    dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
+         wild=(14,18), sign=(26,30), chapter=4, grid=(4,1),
+         nooks=[(55,40,2,2,55,39,'T')]),
 ]
 NAMES = [a['name'] for a in ZONES]
 OUTDOORS = len(ZONES)
@@ -125,6 +140,13 @@ ROOM_TABLE = [
      '记录本的第一页写着：「石头生来就是石头。我们只是把它从沙里请出来。」\n下面一行字被划掉了，还能看清半句：「……也许它不想出来。」'),
     ('room.deepwood_gym','deepwood',22,17,'red','深林道馆','护林日志',
      '日志里记着每一棵树什么时候发芽。有一棵三年都没动静，旁边写着：「再等等。愿意长的树，自己会长。」'),
+    # 第四章：雾港古城的归巢会会馆和修船坊，钟楼区的雾港道馆。
+    ('room.homing_hall','fog_harbor',26,20,'blue','归巢会会馆','托球名册',
+     '名册上一页一页贴着精灵球的小照片，旁边写着主人的名字和取回的日子。\n最后几页的球没有名字，只画了一个问号。'),
+    ('room.shipwright','fog_harbor',50,32,'red','修船坊','旧船票',
+     '船票的日期被海水泡没了，背面用铅笔写着：「救上来的，都要送回家。」'),
+    ('room.fog_gym','clock_district',44,30,'cave','雾港道馆','雾港规矩',
+     '墙上挂着一块木牌：「这座城里的伙伴不属于任何人。来比赛可以，赢了也别想带走谁。」'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -178,6 +200,11 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     ('deepwood','evergreen_wood','林间深径',EAST), ('elder_heart','deepwood','深林北径',SOUTH),
     ('elder_heart','mist_pines','根桥',EAST), ('wind_stones','rocky_shore','西崖沙道',EAST),
     ('sand_halls','wind_stones','流沙阶梯',(40,41),(14,5)), ('sand_halls','deepwood','沙根隧道',(59,24),(8,41)),
+    # 第四章：星落湖东岸过雾桥进城外雾林；雾林往东是雾港古城、往北沿城墙外小道到钟楼区；钟楼区南下就是古城。
+    # 枫桥站月台的东头另有一趟雾林小火车，直达雾林西北角的小站（不经过第一、二、三章的野外也能来回）。
+    ('starfall_lake','fog_woods','湖东雾桥',EAST), ('fog_woods','fog_harbor','雾林石门',EAST),
+    ('clock_district','fog_harbor','钟楼长街',SOUTH), ('clock_district','fog_woods','城墙外小道',(4,34),(48,5)),
+    ('maple_bridge','fog_woods','雾林小火车',(50,8),(14,6)),
 ]]
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
 
@@ -300,6 +327,42 @@ def railyard(rows,pave):
         pave(x,22)
 
 
+def canals(rows,pave):
+    """雾港古城：两条南北向的运河（第 18～19 列、第 44～45 列）通到南边的海，几座石桥连着两岸；
+    中间是会馆前的石板广场。桥都在路面上，任何一岸都走得到。"""
+    for y in range(6,40):
+        for x in (18,19,44,45):
+            rows[y][x]='~'
+    for y in range(16,33):
+        for x in range(22,41):
+            rows[y][x]='=' if y==24 or x==32 else '.'
+    for x,y in [(24,18),(39,18),(24,30),(39,30),(28,27),(36,27)]:
+        rows[y][x]='T'
+    # 石桥：西运河三座、东运河三座，桥头接一段路面。
+    for by in (12,24,33):
+        for x in range(16,22):
+            pave(x,by)
+    for by in (14,24,34):
+        for x in range(42,48):
+            pave(x,by)
+    # 修船坊在东岸靠海，门口一条小路接到东桥。
+    for y in range(24,35):
+        pave(50,y)
+
+
+def belfry(rows,pave):
+    """钟楼区：中央一圈石板广场，四角立着石灯；西北是停摆的钟楼，东南是道馆。北边正中留空。"""
+    for y in range(18,32):
+        for x in range(20,45):
+            rows[y][x]='=' if y==24 or x==32 else '.'
+    for x,y in [(22,20),(42,20),(22,30),(42,30)]:
+        rows[y][x]='R'
+    for x in range(17,32):
+        pave(x,17)
+    for y in range(24,30):
+        pave(44,y)
+
+
 def carve(rows,x,y,w,h,ox,oy,wall):
     """挖一个小角落：内部 w×h 的空地，四周一圈树或岩石，只在 (ox, oy) 留一个口子（场景技能的障碍就放在这儿）。
     口子外面那一格也清成空地，保证能从外面走到口子跟前。"""
@@ -349,8 +412,12 @@ def landscape(z):
         lane(rows,pave)
     elif ZONES[z].get('layout')=='railyard':
         railyard(rows,pave)
+    elif ZONES[z].get('layout')=='canals':
+        canals(rows,pave)
+    elif ZONES[z].get('layout')=='belfry':
+        belfry(rows,pave)
     for x,y,k in buildings:
-        size=1 if k in ('mill','light','signal') else 3 if k in ('station','elder_tree') else 2
+        size=1 if k in ('mill','light','signal','clocktower') else 3 if k in ('station','elder_tree') else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
@@ -409,6 +476,16 @@ FURNITURE = [
      ('工具箱',7,6,3,1,'小铲子、毛刷、放大镜，每一件都擦得发亮。')],
     [('苗圃',1,3,3,2,'一排小树苗，每盆插着木牌。最边上那盆只有土，木牌上写着「还在想」。'),('树桩桌',7,6,3,1,'年轮一圈一圈，有人在最里面那圈画了个笑脸。'),
      ('雨具架',8,3,2,2,'挂着三件雨衣，最小的那件袖口磨破了。')],
+    # 第四章：归巢会会馆、修船坊、雾港道馆。
+    [('托球柜',1,3,3,2,'一格一格的小木柜，每格放一个精灵球，柜门上贴着名字和日子。'),
+     ('名册台',8,3,2,1,'摊开的名册写到一半，墨水还没干。'),
+     ('长凳',6,7,3,1,'凳子底下趴着一只小海狮，尾巴拍一下地板，又拍一下。')],
+    [('船台',1,3,4,2,'一条小渔船翻过来架在木台上，船底新补了几块木板。'),
+     ('工具墙',8,3,2,2,'刨子、凿子、麻绳挂得整整齐齐，墙角钉着一张发黄的潮汐表。'),
+     ('炉子',1,6,2,2,'铁壶在炉子上咕嘟咕嘟地响，旁边摆着两只杯子。')],
+    [('钟面墙',1,3,3,1,'墙上一排钟，每一只走的时间都不一样。'),
+     ('规矩牌',8,3,2,1,'「雾港规矩：伙伴不归任何人。」下面一行小字：「输赢都请好好道别。」'),
+     ('雾灯',7,6,3,1,'三盏雾灯排成一排，灯罩里没有火，只有一团慢慢转的雾。')],
 ]
 
 
@@ -513,6 +590,14 @@ LOOKS = {
                         music=dict(family='town', variant='ruins')),
     'sand_halls': dict(land='#a48a66', rock='#6e5843', boulder='#8a6a4a', crystal='#e7c873', particles='dust',
                        mist=True, detail='cracks', music=dict(family='cave', variant='sandglass')),
+    # 第四章：雾里的港口小镇（town 的运河变体，远处钟声）、钟楼区（town 的钟鸣变体）、城外雾林（forest 的雾林变体）。
+    #   fog   淡淡的一层雾幕（客户端画一层半透明的矩形），比 mist 的地面雾更薄、整片都有
+    'fog_harbor': dict(land='#8fa89a', water='#3d6f7f', rock='#6f7a7c', boulder='#7c8584', particles='spray', tufts=True,
+                       mist=True, fog=True, decor='canals', detail='pebbles', music=dict(family='town', variant='harbor')),
+    'clock_district': dict(land='#a39e94', rock='#6e6a66', boulder='#7d7770', mist=True, fog=True, decor='belfry',
+                           detail='cracks', music=dict(family='town', variant='belfry')),
+    'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True, particles='fireflies',
+                      mist=True, fog=True, detail='mushroom-purple', music=dict(family='forest', variant='fogwood')),
 }
 
 

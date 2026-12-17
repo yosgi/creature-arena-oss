@@ -263,6 +263,9 @@ class FieldSkills:
 
     def give_cache(self, i, reward):
         item, qty = reward
+        if item == 'balls' and self.ch4_gain_balls(i, qty):
+            from chapter4 import HELD_GAIN
+            return self.notice(i, '在角落里找到了精灵球 ×'+str(qty)+'！'+HELD_GAIN.format(n=qty))
         if item == 'coins':
             self.life.coins[i] += qty
         else:

@@ -179,7 +179,11 @@ class Life:
         bag = self.bags[i]
         self.ticket += 1
         panel['id'] = self.ticket
-        if self.coins[i]<cost:
+        if not f.ch4_shop_ok(i,item):
+            # 第四章托球日：球在归巢会保管着，这时买的会在取回时被背包上限截掉，所以先不卖。
+            from chapter4 import SHOP_HOLDING
+            panel['message'] = SHOP_HOLDING
+        elif self.coins[i]<cost:
             panel['message'] = '零钱不够了。'
         elif bag[item]+qty>limit:
             panel['message'] = f'{name}最多带 {limit} 个。'
@@ -220,7 +224,9 @@ class Life:
         level = min(self.rng.randint(2,5),f.books[i][f.players[i]['slot']]['level'])
         self.coins[i]+=5
         bag = self.bags[i]
-        if release or not bag['balls']:
+        # 托球日（第四章）精灵球在会馆保管着：钓上来的只能放生。
+        holding = getattr(f, 'ch4_holding', None)
+        if release or not bag['balls'] or (holding and holding(i)):
             return f.notice(i,'放生了'+names[key]+' · 金币 +5')
         bag['balls'] -= 1
         f.add_mon(i,member(key,level,z))

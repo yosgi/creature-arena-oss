@@ -50,6 +50,9 @@
     {"id": 33, "z": "elder_heart", "x": 55, "y": 37, "kind": "cut", "purpose": "cache", "inside": [56, 39], "reward": ["bread", 1]},
     {"id": 34, "z": "wind_stones", "x": 8, "y": 38, "kind": "smash", "purpose": "cache", "inside": [6, 39], "reward": ["coins", 20]},
     {"id": 35, "z": "wind_stones", "x": 55, "y": 8, "kind": "smash", "purpose": "cache", "inside": [56, 6], "reward": ["bait", 1]},
-    {"id": 36, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]}
+    {"id": 36, "z": "sand_halls", "x": 55, "y": 39, "kind": "smash", "purpose": "cache", "inside": [56, 41], "reward": ["balls", 3]},
+    {"id": 37, "z": "fog_harbor", "x": 8, "y": 6, "kind": "cut", "purpose": "cache", "inside": [6, 7], "reward": ["bread", 2]},
+    {"id": 38, "z": "clock_district", "x": 55, "y": 37, "kind": "smash", "purpose": "cache", "inside": [56, 39], "reward": ["coins", 25]},
+    {"id": 39, "z": "fog_woods", "x": 55, "y": 39, "kind": "cut", "purpose": "cache", "inside": [56, 41], "reward": ["bait", 2]}
   ]
 }

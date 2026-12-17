@@ -1,0 +1,17 @@
+{
+  "family_id": "pendulyn",
+  "role": "speedster",
+  "batch": "chapter4",
+  "forms": {
+    "pendulyn": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    },
+    "horolynx": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

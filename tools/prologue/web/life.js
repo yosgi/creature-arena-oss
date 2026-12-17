@@ -124,7 +124,8 @@ export function facade(art,room) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
-    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a'})[room]
+    'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a',
+    'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a'})[room]
   if(!tint) return
   if(['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
     r(-35,-37,70,11,dark)

@@ -163,15 +163,62 @@ CURIOUS.update(k for k, t in CHAPTER3_TEMPER.items() if t == 'curious')
 SPECIES_LEVELS.update(CHAPTER3_LEVELS)
 ROAMING_AGGRESSIVE |= CHAPTER3_AGGRESSIVE
 
+# ---- 第四章（雾港古城、钟楼区、城外雾林；见 docs/content_expansion_plan.md §3 M4）----
+# 一半是原创物种（提灯魂、旧伞妖、钟摆猫、碎镜蛾、雾面狐、纸灯鲤），另一半借用仓库里已有、
+# 家乡和第一、二、三章都没出现过的物种，代替计划表里的暂定名：
+#   港口海兽 → 小海狮（seel）  码头懒兽 → 呆呆兽（slowpoke）  运河蟹 → 大钳蟹（krabby）
+#   钟楼石像鸟 → 天然雀（natu）  雾沼蛤蟆 → 瓦斯弹（koffing）  看门犬 → 布鲁（snubbull）
+# 好斗的只有两种（瓦斯弹、布鲁），都不在雾港古城（小镇）里出生。
+# key: (中文名, 稀有档, 等级带, 栖息地, 性格, 原创)。幻之「无名者」只在雾里远远看见，不进 POOLS，也不能挑战。
+CHAPTER4_SPECIES = {
+    'seel': ('小海狮', 0, (14, 17), '雾港古城', 'playful', False),
+    'slowpoke': ('呆呆兽', 0, (14, 17), '雾港古城', 'lazy', False),
+    'lanternwisp': ('提灯魂', 1, (14, 17), '钟楼区（夜）', 'friendly', True),
+    'umbrellow': ('旧伞妖', 1, (14, 17), '城外雾林', 'friendly', True),
+    'krabby': ('大钳蟹', 2, (15, 18), '雾港古城', 'curious', False),
+    'natu': ('天然雀', 2, (15, 18), '钟楼区', 'lazy', False),
+    'pendulyn': ('钟摆猫', 2, (15, 18), '钟楼区', 'playful', True),
+    'koffing': ('瓦斯弹', 3, (16, 18), '城外雾林', 'aggressive', False),
+    'mirrormoth': ('碎镜蛾', 3, (16, 18), '城外雾林', 'curious', True),
+    'snubbull': ('布鲁', 4, (16, 18), '钟楼区', 'aggressive', False),
+    'hazefox': ('雾面狐', 4, (17, 18), '城外雾林', 'shy', True),
+    'paperkoi': ('纸灯鲤', 5, (17, 18), '雾港古城（夜）', 'shy', True),
+}
+CHAPTER4_LEGEND = 'faceless'
+CHAPTER4_ORIGINAL = {k for k, v in CHAPTER4_SPECIES.items() if v[5]} | {CHAPTER4_LEGEND}
+CHAPTER4_REUSED = [k for k, v in CHAPTER4_SPECIES.items() if not v[5]]
+# 原创物种的进化形（提灯魂 → 宫灯魂，钟摆猫 → 钟楼猫，碎镜蛾 → 万镜蛾）。
+CHAPTER4_EVOLVED = {'lanternwisp': 'lanternshade', 'pendulyn': 'horolynx', 'mirrormoth': 'kaleidomoth'}
+# 每片野外 7 个保底位，下标就是 rank。雾港古城是小镇，不放好斗物种；夜里古城的运河边多出纸灯鲤、
+# 钟楼区多出提灯魂（regions 的 night_key）。区域按字符串 ID 对应。
+CHAPTER4_POOLS = {
+    'fog_harbor': ['seel', 'slowpoke', 'krabby', 'lanternwisp', 'mirrormoth', 'hazefox', 'paperkoi'],
+    'clock_district': ['pendulyn', 'lanternwisp', 'natu', 'slowpoke', 'snubbull', 'umbrellow', 'hazefox'],
+    'fog_woods': ['umbrellow', 'slowpoke', 'krabby', 'koffing', 'mirrormoth', 'snubbull', 'hazefox'],
+}
+CHAPTER4_ZONE_NAMES = {'fog_harbor': '雾港古城', 'clock_district': '钟楼区', 'fog_woods': '城外雾林'}
+HABITATS += [(CHAPTER4_ZONE_NAMES[z], ' '.join(keys)) for z, keys in CHAPTER4_POOLS.items()]
+POOLS[:] = [row.split() for _, row in HABITATS]
+CHAPTER4_LEVELS = {k: v[2] for k, v in CHAPTER4_SPECIES.items()}
+CHAPTER4_AGGRESSIVE = {k for k, v in CHAPTER4_SPECIES.items() if v[4] == 'aggressive'} | {'weezing', 'granbull'}
+CHAPTER4_EVOLUTION = {k: v for k, v in FAMILY_REQUIREMENTS.items() if k in CHAPTER4_SPECIES}
+CHAPTER4_TEMPER = {k: v[4] for k, v in CHAPTER4_SPECIES.items()}
+CHAPTER4_TEMPER[CHAPTER4_LEGEND] = 'curious'
+SKITTISH.update(k for k, t in CHAPTER4_TEMPER.items() if t == 'shy')
+CURIOUS.update(k for k, t in CHAPTER4_TEMPER.items() if t == 'curious')
+SPECIES_LEVELS.update(CHAPTER4_LEVELS)
+ROAMING_AGGRESSIVE |= CHAPTER4_AGGRESSIVE
+
 
 EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
 
 def species():
     wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
+                         CHAPTER4_SPECIES, [CHAPTER4_LEGEND],
                          (p['id'] for p in PARTNERS))
-    # 第一、二、三章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
+    # 第一～四章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
     active = (set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
-              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND})
+              | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND} | set(CHAPTER4_SPECIES) | {CHAPTER4_LEGEND})
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)
