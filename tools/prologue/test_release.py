@@ -1,4 +1,7 @@
 """放生：保护规则、批量放生、经验公式和上限、放生后进化、防重放、放生的伙伴到处都不出现、存档新旧兼容、联机各管各的。"""
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -598,3 +601,28 @@ class Coop(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class Client(unittest.TestCase):
+    """评审 N3：确认框的报价编号每次加载随机起步，报价要编号和伙伴编号都对上才用。"""
+    def run_node(self, body):
+        web = Path(__file__).parent / 'web' / 'field.js'
+        script = "const f=await import(%s);%s" % (json.dumps(web.as_uri()), body)
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        return json.loads(out.stdout)
+
+    def test_nonce_is_seeded_randomly(self):
+        seeds = {self.run_node("console.log(JSON.stringify(f.askNonceNow()))") for _ in range(3)}
+        self.assertGreater(len(seeds), 1)
+        self.assertTrue(all(type(n) is int and 0 <= n < 2**31 for n in seeds))
+
+    def test_quote_must_match_ids_and_nonce(self):
+        r = self.run_node("""
+          const ask={ids:[3,5],nonce:7}
+          console.log(JSON.stringify([
+            f.quoteMatches({ids:[3,5],nonce:7},ask), f.quoteMatches({ids:[3,6],nonce:7},ask),
+            f.quoteMatches({ids:[3],nonce:7},ask), f.quoteMatches({ids:[3,5],nonce:8},ask),
+            f.quoteMatches({ids:null,nonce:7,error:'x'},ask), f.quoteMatches(null,ask)]))""")
+        self.assertEqual([True, False, False, False, False, False], r)

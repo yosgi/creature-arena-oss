@@ -1270,7 +1270,15 @@ const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调�
 let group='team', menu=-1, crewView=-1, pick=null, crewBusy=0, crewFocus='', crewPad=false, crewShown=''
 // 放生：bulk 是电脑箱「批量放生」时选中的编号（Set，不在批量模式时为 null）；
 // ask 是确认框 {ids, step}，step 2 是异色 / 高等级伙伴的第二次确认。经验由服务端报价（trip.quote），确认框只负责显示。
-let bulk=null, ask=null, askNonce=0
+// askNonce 从随机数起（评审 N3）：页面重载后不会又从 1 数，撞上服务端还留着的上一份报价。
+let bulk=null, ask=null, askNonce=Math.floor(Math.random()*2147483646)
+// 报价是不是这一次确认框要的：编号（nonce）和伙伴编号列表都要对上（评审 N3）。服务端原样带回发去的编号列表。
+export function quoteMatches(q,want){
+  return !!q && !!want && q.nonce===want.nonce && Array.isArray(q.ids) && q.ids.length===want.ids.length &&
+    q.ids.every((n,k)=>n===want.ids[k])
+}
+// 测试用：当前的报价编号。
+export function askNonceNow(){ return askNonce }
 function imageTag(k,shiny=false){
   return '<canvas class="monIcon'+(shiny?' shiny':'')+'" data-form="'+k+'" width="48" height="48"></canvas>'
 }
@@ -1329,7 +1337,7 @@ function precious(m,rules){
 }
 function releasePage(a,busy){
   const book=a.book, rules=a.trip.releaseRules||{}, q=a.trip.quote
-  const ready=!!q&&q.nonce===ask.nonce
+  const ready=quoteMatches(q,ask)
   const mons=ask.ids.map(n=>book[n])
   const rare=mons.filter(m=>precious(m,rules))
   let gain='<p class="askWait">正在估算队伍能拿到的经验…</p>'
