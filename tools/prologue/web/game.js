@@ -1,6 +1,7 @@
 import * as field from './field.js'
 import * as art from './art.js'
 import * as pad from './pad.js'
+import * as ceremony from './ceremony.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio } from './audio.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
@@ -821,40 +822,117 @@ function fieldTeam() {
   art.portrait(party.firstChild.firstChild, id, true)
   on('lead' + id, () => journal(id))
 }
+// ---- 野外 / 挑战的结算：逐只列出经验、升级、进化，再播进化仪式 ----
+const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
+const resultsAnimated = new Set()
+let resultRun = null
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+function growthRows(a) {
+  // 旧服务端没有 growth：用 before/after 拼出领队一行。
+  if (a.growth) return a.growth
+  if (!a.before || a.result === 'loss') return []
+  const b = a.before, f = a.after
+  return [{ slot: 0, old: b.form, form: f.form, prior: b.level, level: f.level, gained: a.gained, fought: true, lead: true,
+    levelled: f.level > b.level, evolved: f.form !== b.form, capped: f.next == null,
+    bar: [b.xp, b.floor ?? b.xp, b.next, f.xp, f.floor ?? f.xp, f.next] }]
+}
+function growthRow(r, i) {
+  const name = field.formName(r.old)
+  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>Lv.' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
+  const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
+  return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
+    '<div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level + '<b class="gainXp">' + gain + '</b></div>' +
+    '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
+    '<small class="gainLine" aria-live="polite"></small></div></li>'
+}
 function wildResult(a) {
-  const {before,after,gained,result}=a
+  const {result}=a
   const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
   const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':''].filter(Boolean).join('　')
-  const changed=after.form!==before.form
-  const growth=levelProgress(after)
-  const previous=before.level!==after.level ? '<span>Lv.'+before.level+' → </span>' : ''
-  const evolution=changed ? '<div class="evolution"><b>进化</b><span>'+
-    field.formName(before.form)+' → '+field.formName(after.form)+'</span></div>' : ''
-  const teammates=(a.teammates||[]).map(m=>{
-    const name=(m.old===m.form?'':field.formName(m.old)+' → ')+field.formName(m.form)
-    const level='Lv.'+(m.prior===m.level?'':m.prior+' → ')+m.level
-    return '<div class="teamGain"><span>'+name+'　'+level+'</span><b>+'+m.gained+' EXP</b></div>'
-  }).join('')
-  const icon=changed ? '<canvas id="previousForm" width="48" height="48"></canvas>' : ''
+  const rows=growthRows(a)
+  const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
+  const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
+  // 同一份结算重绘（重连、版本号变了）：不重播经验条，直接显示结果。
+  if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel('<h3>'+title+'</h3>'+
     (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
-    '<div class="growth"><div class="formChange">'+icon+'<canvas id="partner" width="48" height="48"></canvas></div>'+
-    '<div><strong>'+field.formName(after.form)+'</strong><div class="level">'+previous+'<b>Lv.'+
-    after.level+'</b></div></div></div><div class="experience"><div><span>+'+gained+' EXP</span><span>'+
-    growth.label+'</span></div><progress aria-label="伙伴经验" max="'+growth.max+'" value="'+growth.value+
-    '"></progress></div>'+evolution+teammates+(loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+    (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
+    (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
+    (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
+    (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+  const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
-    if (!$('partner') || state?.scene.kind!=='wildResult') return
-    if (changed) field.showPortrait($('previousForm'),before.form,art.portrait)
-    field.showPortrait($('partner'),after.form,art.portrait)
+    if (state?.scene.kind!=='wildResult') return
+    // 进化仪式播完之前先显示旧形态，留个悬念。
+    const waiting=pending().length>0
+    rows.forEach((r,i)=>{ const c=$('gain'+i)?.querySelector('canvas'); if (c) field.showPortrait(c,r.evolved && waiting?r.old:r.form,art.portrait) })
     if ($('caughtIcon')) field.showPortrait($('caughtIcon'),a.key,art.portrait)
   }
+  function settle(i) {
+    const li=$('gain'+i), r=rows[i]
+    if (!li) return
+    const segs=ceremony.barSegments(r.bar,r.levelled)
+    li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
+    li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
+    li.querySelector('.gainLine').textContent=lines[i].join('\n')
+    li.classList.add('done')
+    if (r.levelled) li.classList.add('levelled')
+    if (r.evolved) li.classList.add('evolving')
+  }
+  function finishAll() {
+    if (resultRun?.key===key) resultRun.cancel()
+    rows.forEach((_,i)=>settle(i))
+    resultsAnimated.add(key)
+    label()
+    icons()
+  }
+  function label() {
+    if (!$('ok')) return
+    const animating=resultRun?.key===key
+    $('ok').textContent=animating?'快进 ›':pending().length?'继续 ›':'继续探索'
+  }
   icons()
-  art.loadWild([a.key,before.form,after.form]).then(icons).catch(()=>toast('伙伴图像加载失败'))
-  if(changed) beep('evolve')
-  on('ok',()=>ok())
+  art.loadWild([a.key,...rows.flatMap(r=>[r.old,r.form])]).then(icons).catch(()=>toast('伙伴图像加载失败'))
+  if (resultsAnimated.has(key) || reducedMotion() || !rows.length) finishAll()
+  else animateRows()
+  function animateRows() {
+    // 一只一只来：经验条从之前走到之后，升级时先走满再从头走，配一声升级音。
+    let cancelled=false, raf=0
+    resultRun={key,cancel(){ cancelled=true; cancelAnimationFrame(raf); resultRun=null }}
+    label()
+    const segTime=480
+    let i=0, seg=0, began=performance.now()+260
+    const step=now=>{
+      if (cancelled || !$('gain'+i)) return
+      const r=rows[i], segs=ceremony.barSegments(r.bar,r.levelled), li=$('gain'+i)
+      const t=Math.max(0,Math.min(1,(now-began)/segTime))
+      const s=segs[seg]
+      li.classList.add('active')
+      li.querySelector('.xpBar i').style.width=((s.from+(s.to-s.from)*t)*100)+'%'
+      li.querySelector('.gainLine').textContent=lines[i].slice(0,seg+1).join('\n')
+      if (t>=1) {
+        if (seg===0 && r.levelled) beep('levelUp')
+        if (seg+1<segs.length) { seg++; began=now+120 }
+        else { li.classList.remove('active'); settle(i); i++; seg=0; began=now+200
+          if (i>=rows.length) { resultsAnimated.add(key); resultRun=null; label(); return } }
+      }
+      raf=requestAnimationFrame(step)
+    }
+    raf=requestAnimationFrame(step)
+  }
+  on('ok',()=>{
+    if (resultRun?.key===key) return finishAll()
+    const queue=pending()
+    if (!queue.length) return ok()
+    ceremoniesSeen.add(key)
+    ceremony.playAll(queue,{ name:field.formName, reduced:reducedMotion(), beep,
+      paint:(c,k)=>field.showPortrait(c,k,art.portrait), load:keys=>art.loadWild(keys) }).then(()=>{
+      if (state?.scene.kind==='wildResult' && state.scene.id===a.id) ok()
+    })
+  })
 }
 function battleResult(mine, wait) {
   const { scene, outcome } = state
@@ -1206,6 +1284,15 @@ function steer() {
 }
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
 window.onkeydown = (e) => {
+  if (ceremony.active()) {
+    // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
+    const k = e.key.toLowerCase()
+    if (k === ' ' || k === 'enter' || k === 'escape') {
+      e.preventDefault()
+      if (!e.repeat) ceremony.confirm()
+    }
+    return
+  }
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
@@ -1546,6 +1633,12 @@ function switchPanel(from, dir) {
   beep(640, 0.04, 0, 0.04)
 }
 function padInput(p) {
+  if (ceremony.active()) {
+    padBadges(false)
+    padHint(null, 'A 继续')
+    if (p.press.a || p.press.b) ceremony.confirm()
+    return
+  }
   if (!state) {
     const root = [...ui.querySelectorAll('dialog[open]')].pop() || ui
     return padMenu(root, p)

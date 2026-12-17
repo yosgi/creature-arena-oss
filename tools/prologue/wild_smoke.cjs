@@ -349,17 +349,22 @@ async function test() {
         await b.waitForSelector('[data-kind=wildResult]',{timeout:120000})
         result=await b.evaluate(()=>window.testRoom.scene)
       }
-      await shot(b,'result')
       console.log(result)
       assert.equal(result.result,'victory')
       assert(await b.isVisible('.downHint'))
       assert(result.gained>0)
+      // 结算清单：每只队伍成员一行，规则说明一行；经验条走完后按钮变成「继续」。
+      assert.equal(await b.locator('.gainRow').count(),result.growth.length)
+      assert(await b.isVisible('.shareRule'))
+      await b.waitForFunction(()=>!/快进/.test(document.querySelector('#ok').textContent),null,{timeout:10000})
+      await shot(b,'result')
       if (result.after.form!==result.before.form) {
-        await b.waitForTimeout(1400)
+        await click(b,'ok')
+        await b.waitForSelector('#evoCeremony')
+        await b.waitForSelector('#evoCeremony .evoOk:enabled',{timeout:10000})
         await shot(b,'evolution')
-        assert(await b.isVisible('.evolution'))
-      }
-      await click(b,'ok')
+        await b.keyboard.press('Enter')
+      } else await click(b,'ok')
       await b.waitForSelector('#wildBook')
       if (result.after.form!==result.before.form) {
         await b.waitForTimeout(360)

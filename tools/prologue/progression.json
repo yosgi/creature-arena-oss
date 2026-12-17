@@ -11,6 +11,10 @@
                  "mossback": [15], "dunemole": [14], "terracot": [15], "glyphsnake": [17], "barkling": [16],
                  "hoppip": [14, 18], "bellsprout": [15, 20], "ekans": [16], "spearow": [15], "ledyba": [16]}
   },
+  "experience": {
+    "_comment": "战后经验：上场过的伙伴拿全额；同队没上场的拿 bench_share 倍的「跟队经验」（向下取整，至少 1 点）。只有打赢野外伙伴和挑战才有经验，劲敌对战、落败、平手都没有。",
+    "bench_share": 0.5
+  },
   "stat_growth": {
     "step": 0.02,
     "until": 10,
