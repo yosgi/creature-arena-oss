@@ -2,6 +2,7 @@
 
 python3 balance_report.py            只算公式部分（秒出）
 python3 balance_report.py --battles  另外调用 Godot 跑 balance_probe.gd（数分钟）
+python3 balance_report.py --battles --only=maple --seeds=24  只跑枫桥双人道馆（单人 + AI 第二席、合作）
 """
 import json
 import subprocess
@@ -12,8 +13,8 @@ from pathlib import Path
 from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
 from encounter import curve, member
 from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
-from journey import SPOTS
-from trials import POWER
+from journey import SPOTS, MAPLE_GYM
+from trials import POWER, ally_unit
 from roster import PARTNERS, PROJECT
 
 STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
@@ -108,13 +109,42 @@ def battle_cases(seeds):
                               parties=[p, opponents(s)], terrain=s.get('terrain', ''),
                               phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
         if s['kind'] in ('boss', 'legend', 'gym'):
-            from trials import opponent
             p = team('charmander', lv, mates, max(1, lv-1))
             q = team('squirtle', lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
-                              parties=[p, q, opponents(s), [unit(opponent(s.get('ally', 'eevee'), s['level']), 1.4)]],
+                              parties=[p, q, opponents(s), [ally_unit(s)]],
                               terrain=s.get('terrain', ''),
                               phase=s.get('terrain', '') if s['kind'] in ('boss', 'legend') else ''))
+    cases += maple_cases(seeds)
+    return cases
+
+
+# 枫桥双人道馆：只能两人一起打，所以「单人」也是 2v2，第二席是 AI 劲敌。
+# 口径（推算，写明假设）：
+# - 玩家带着潮汐、牧风两枚徽章来，上限 13；首发 Lv12，队友 Lv11（推荐等级 = 道馆首发等级）。
+#   队友沿用其他遭遇的写法：哨兵鼠 + 本区第一只常见种（枫桥镇是孵巢鸟）。
+# - 单人时第二席是 AI 劲敌。按 journey.tick_trip 推算：劲敌每分钟随机一只拿 Lv4 野生的经验，
+#   上限 10 时一两个小时后停在 Lv9～10。这里取首发 Lv10、队友 Lv9。
+# - 合作时第二席换成好友的队伍（Lv12 + Lv11）。两种情况的物种完全一样，只差第二席的等级：
+#   成分对胜率的影响比两三级大得多（试过换劲敌的队友，单人反而比合作高），固定成分才比得出差别。
+# - 4 组首发轮流坐第一席，搭档是下一位初始伙伴；看合计，单看一组没有意义（火系打炽枫鹿天然占优）。
+MAPLE_MATES = ['sentret', 'nestkeeper']
+RIVAL_LEVELS = (10, 9)
+
+
+def maple_cases(seeds, site=None):
+    s = dict(MAPLE_GYM, id='maple', **(site or {}))
+    lv = min(level_cap(2), s['level'])
+    foes = [opponents(s), [ally_unit(s)]]
+    common = dict(seeds=seeds, terrain=s.get('terrain', ''), phase='')
+    cases = []
+    for n, lead in enumerate(STARTERS[:4]):
+        friend = STARTERS[(n+1) % 4]
+        me = team(lead, lv, MAPLE_MATES, lv-1)
+        cases.append(dict(name=f'gym maple L{s["level"]} solo {lead}+ai-{friend}', **common,
+                          parties=[me, team(friend, RIVAL_LEVELS[0], MAPLE_MATES, RIVAL_LEVELS[1]), *foes]))
+        cases.append(dict(name=f'gym maple L{s["level"]} coop {lead}+{friend}', **common,
+                          parties=[me, team(friend, lv, MAPLE_MATES, lv-1), *foes]))
     return cases
 
 

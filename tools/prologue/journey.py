@@ -90,10 +90,14 @@ for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei',
 # 馆主是车站便当铺的双胞胎：姐姐阿穗、弟弟阿麦，信条「两个人吃饭才香」。
 # 阿穗领衔：红枫鹿的进化形炽枫鹿 Lv12，替补孵巢鸟、啄木小鹟 Lv10；阿麦带一只枫铃鼠坐第二席。
 # 这座道馆只能两人一起打（duo）：双人时两位玩家都出牌，单人由 AI 同伴（劲敌）接第二席，
-# 走的是 Trial 现成的合作席位（solo 时第二席自动托管）。倍率由 balance_report.py --only=maple 定。
+# 走的是 Trial 现成的合作席位（solo 时第二席自动托管）。
+# 倍率由 balance_report.py --battles --only=maple 定：2v2 里玩家方有 6 只、馆方 4 只，1.25 起步时两种都是 100%。
+# 探针（24 种子 × 4 组首发）：2.6 → 单人 100%；3.5 → 单人 88%、合作 92%；3.7 → 单人 75%、合作 82%。
+# 单人（AI 第二席）和合作只差第二席低两级，胜率几乎一样，单人 50～75% 和合作 ≥90% 不能同时满足；
+# 取 3.5，保住合作的下限，单人偏易。见 docs/content_expansion_plan.md M1 道馆。
 MAPLE_GYM=dict(name='枫桥双人道馆',kind='gym',form='emberstag',level=12,terrain='grass',
                bench=['nestkeeper','tapwren'],bench_level=10,ally='mapleling',ally_level=10,ally_power=1.0,
-               power=1.25,badge='枫叶徽章',duo=True)
+               power=3.5,badge='枫叶徽章',duo=True)
 # 枫桥镇的两处钩子：拿到枫叶徽章后，售票处发回程票，站台长椅可以约劲敌战。
 MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
              'station_bench':dict(name='站台长椅',kind='hook',form='')}
