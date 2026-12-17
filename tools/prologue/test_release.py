@@ -117,6 +117,39 @@ class Protection(unittest.TestCase):
         f.act(0, 'team', ['release', [2, 4]])
         self.assertEqual([2, 4], released(f))
 
+    def test_old_save_bond_skips_an_earlier_wild_catch(self):
+        """评审 N1：结缘瓦斯弹群之前在雾林野外抓过一只瓦斯弹，读旧存档时 bond 要给首领那只（17 级），不给先抓的。"""
+        f = field(1)
+        f.add_mon(0, member('koffing', 15, Z('fog_woods')))     # 2 结缘前野外抓的
+        f.add_mon(0, member('koffing', 17, Z('fog_woods')))     # 3 结缘的首领
+        for m in f.books[0]:
+            m.pop('bond', None)
+        f.seen[0]['caught:fog_swarm'] = True
+        f.clean_party()
+        self.assertEqual([None, 'fog_swarm'], [f.books[0][n].get('bond') for n in (2, 3)])
+        f.act(0, 'team', ['release', [3]])
+        self.assertEqual([], released(f))
+        f.act(0, 'team', ['release', [2]])
+        self.assertEqual([2], released(f))
+
+    def test_old_save_bond_prefers_form_then_area_then_level(self):
+        f = field(1)
+        f.add_mon(0, dict(member('koffing', 17, Z('fog_woods')), form='weezing'))  # 2 形态不一致（进化过）
+        f.add_mon(0, member('koffing', 17, Z('mist_pines')))                       # 3 区域不对
+        f.add_mon(0, member('koffing', 12, Z('fog_woods')))                        # 4 区域对、等级差 5
+        f.add_mon(0, member('koffing', 16, Z('fog_woods')))                        # 5 区域对、等级差 1
+        for m in f.books[0]:
+            m.pop('bond', None)
+        f.seen[0]['caught:fog_swarm'] = True
+        f.stamp_bonds(0)
+        self.assertEqual([5], [n for n, m in enumerate(f.books[0]) if m.get('bond') == 'fog_swarm'])
+        # 没有形态一致的，才轮到进化过的那只。
+        for n in (3, 4, 5):
+            f.books[0][n]['released'] = True
+        f.books[0][5].pop('bond')
+        f.stamp_bonds(0)
+        self.assertEqual('fog_swarm', f.books[0][2].get('bond'))
+
     def test_bad_bond_values_are_dropped(self):
         f = field(3)
         f.books[0][1]['bond'] = ['bay']

@@ -10,7 +10,8 @@
 规则（数值在 progression.json 的 release）：
 - 不能放生：初始伙伴（第 0 只，第四章伙伴自愿战只认它）、已经放生的、结缘来的首领和传说（只看 bond）、
   队伍里最后一只（放生后队伍不能空）。对战中整条操作都不收。
-  旧存档没有 bond：读档时（clean_release）每个收服过的首领 / 传说地点只给一只最早收服、形态对得上的伙伴补上 bond，
+  旧存档没有 bond：读档时（clean_release）每个收服过的首领 / 传说地点只给一只形态对得上的伙伴补上 bond
+  （先看形态完全一致、再看收服区域、再看等级远近，最后才按收服先后，见 stamp_bonds），
   之后同一条进化线上野外抓的照样可以放生（评审 L2）。
 - 一次最多 max_per_call 只；编号必须是整数、在册、不重复。客户端带上发出时看到的队伍，和现在不一样就整条丢掉。
 - 重放安全：同一条再发一次，里面的伙伴已经放生了，整条不生效（不会重复发经验和金币）。
@@ -119,22 +120,39 @@ class Release:
             self.stamp_bonds(i)
 
     def stamp_bonds(self, i):
-        """旧存档补 bond：收服过的首领 / 传说地点，如果伙伴册里还没有谁带着它的 bond，
-        就给最早收服、形态是首领形态或更后面进化形态的那一只（没放生的、不是初始伙伴）补上。每个地点最多一只。"""
+        """旧存档补 bond：收服过的首领 / 传说地点，如果伙伴册里还没有谁带着它的 bond，就从候选里挑一只补上。
+        候选：没放生的、不是初始伙伴、还没有 bond、形态是首领形态或更后面的进化形态。每个地点最多一只。
+        挑哪只（评审 N1，旧版只按伙伴册顺序，结缘前在野外抓的同种会抢走 bond）：
+          1. 形态和首领一模一样的优先（结缘后还没进化的那只）；
+          2. 再看收服区域：记了 area、而且等于地点所在区域的优先；
+          3. 再看等级：离地点等级（spot_level）最近的优先；
+          4. 最后才按伙伴册顺序（先收服的优先）。"""
+        from journey import SPOTS
         book = self.books[i]
         seen = self.seen[i] if isinstance(self.seen[i], dict) else {}
         taken = {m.get('bond') for m in book}
         for k, (kind, form) in bond_spots().items():
             if 'caught:'+k not in seen or k in taken:
                 continue
+            spot = SPOTS[k]
+            try:
+                level = self.spot_level(i, spot)
+            except Exception:
+                level = spot.get('level', 1)
+            ranked = []
             for n, m in enumerate(book):
                 if n == 0 or m.get('released') or m.get('bond'):
                     continue
                 line = LINES.get(m.get('key'), [m.get('form')])
-                if form in line and m.get('form') in line and line.index(m['form']) >= line.index(form):
-                    m['bond'] = k
-                    taken.add(k)
-                    break
+                if not (form in line and m.get('form') in line and line.index(m['form']) >= line.index(form)):
+                    continue
+                area = m.get('area')
+                lv = m.get('level')
+                gap = abs(lv-level) if type(lv) in (int, float) and math.isfinite(lv) else math.inf
+                ranked.append(((m.get('form') != form, not (type(area) is int and area == spot.get('z')), gap, n), n))
+            if ranked:
+                book[min(ranked)[1]]['bond'] = k
+                taken.add(k)
 
     def kept(self, i):
         """还在身边（没放生）的伙伴编号，按伙伴册顺序。"""
