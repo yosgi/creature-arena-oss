@@ -250,7 +250,7 @@ class NewZonesGetWild(unittest.TestCase):
             v = read(r.path)
             box = v['data'] if 'monsters' in v.get('data', {}) else v
             box['monsters'] = [m for m in box['monsters'] if m['region'] not in (z, 'fog_harbor')]
-            box['serial'] = 1
+            v['data']['serial'] = 1
             write(r.path, v)
             g = restored(r.path).game.field
             self.assertFalse([e for e in g.respawn if e[1] == z])
