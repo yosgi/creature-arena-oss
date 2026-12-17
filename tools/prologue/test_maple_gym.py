@@ -12,7 +12,7 @@ import saves
 from encounter import member
 from journey import SPOTS, MAPLE_GYM, install_maple
 from regions import REGION_INDEX
-from trials import Trial
+from trials import Trial, COOP_TUNING, coop_budget
 from wild import Field, center
 from test_saves import room, restored
 
@@ -97,11 +97,13 @@ class Challenge(MapleFixture):
         spec = trial.game.spec
         self.assertTrue(spec['solo'])
         self.assertTrue(spec['coop'])
-        self.assertEqual([['crimsonhart', 'nestkeeper', 'tapwren'], ['mapleling']], spec['opponents'])
+        # 合作挑战是两名训练家对一只首领：没有后备、没有阿麦那一席，首领本身按合作倍率加强，不发伙伴牌。
+        self.assertEqual([['crimsonhart']], spec['opponents'])
+        self.assertEqual(3, len(spec['parties']))
         lead = spec['parties'][2][0]
-        self.assertEqual((12, MAPLE_GYM['power']), (lead['level'], lead['health']))
-        self.assertEqual([10, 10], [m['level'] for m in spec['parties'][2][1:]])
-        self.assertEqual(10, spec['parties'][3][0]['level'])
+        self.assertEqual(12, lead['level'])
+        self.assertAlmostEqual(coop_budget(MAPLE_GYM, MAPLE_GYM['power']) * COOP_TUNING['maple'], lead['health'])
+        self.assertIs(False, spec['partner_cards'])
         self.assertEqual('grass', spec['terrain'])
         # 第二席由 AI 托管：已加载、已挂载、assist 打开。
         self.assertEqual([False, True], trial.game.assist)
