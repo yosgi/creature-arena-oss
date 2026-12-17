@@ -743,6 +743,21 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
             asyncio.run(r.broadcast())
             self.assertEqual(1, log.call_count)
         self.assertEqual(21, len(b.sent) - 1)
+        # 消息每次不同（带编号）也按出错位置去重，表不会无限长（评审 E7 第三轮）。
+        n = [0]
+
+        def varying(i):
+            n[0] += 1
+            raise KeyError(f'spot_{n[0]}')
+        r2 = rooms.Room()
+        r2.clients = [Client(), Client()]
+        with patch.object(r2, 'connected', return_value=[True, True]), patch.object(r2.game, 'view', side_effect=varying), \
+                patch('rooms.logging.exception') as log:
+            for _ in range(500):
+                asyncio.run(r2.broadcast())
+        self.assertEqual(2, log.call_count)
+        self.assertLessEqual(len(r2._view_errors), rooms.VIEW_ERROR_KEYS)
+        self.assertEqual(2, len(r2._view_errors))
 
 
 class ReviewE2Balls(Helpers, unittest.TestCase):
