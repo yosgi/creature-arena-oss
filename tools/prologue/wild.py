@@ -32,6 +32,8 @@ from chapter3 import ChapterThree
 from signs import Signposts
 from regions import SIGNS
 from skills import FieldSkills
+# 野生伙伴均匀散开、给人和地点留白、走动不扎堆（spacing.py）。
+from spacing import spread, open_spot, open_sites, roomy
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -58,15 +60,6 @@ CLUE_HALVES={
     'room.wreck_hold':('船头的白漆下刻着救援队的编号。','航海钟停在六点十分，和灯塔的日志一致。'),
     'room.photo_studio':('底片上还有一只年迈的伙伴。','相机背面写着「小灯」。'),
 }
-
-
-def spread(sites, n, rng, tries=24):
-    """挑 n 个出生点：每次从几个随机候选里取离已选点最远的一个，分布均匀又不死板。"""
-    chosen = [rng.choice(sites)]
-    while len(chosen) < n:
-        chosen.append(max(rng.sample(sites, tries),
-                          key=lambda s: min((s[0]-c[0])**2+(s[1]-c[1])**2 for c in chosen)))
-    return chosen
 
 
 # 步速（像素/秒，2026-12 按玩家反馈从 106 调慢到 90）。潜行最优先；「一直跑」×1.25，吃了面包 ×1.5，两者取大的，不叠加。
@@ -137,11 +130,16 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             starter = PARTNERS[p['partner']]['id']
             p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
             self.books.append([member(starter,1,TOWN)])
-        for z, sites in enumerate(SITES):
-            for j, spot in enumerate(spread(sites, POPULATION, self.rng)):
+        for z in range(len(SITES)):
+            spots = spread(z, POPULATION, self.rng)
+            for j, spot in enumerate(spots):
+                # 栖木、好斗物种换位时也避开本区还没刷的出生点（spawn 里的 others）。
+                self.planned = spots[j+1:]
                 self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
+        self.planned = []
         # 出生点旁边放几只低等级的，第一场对战打得赢，赢了就能投球。
-        for dx,dy,key,level in [(-42,29,'mareep',2), (52,32,'sentret',1), (0,-60,'pichu',3)]:
+        # 三只都离研究所门口、阿澄、芦苇小包和路牌至少两格，去找人说话时不会先选中它们。
+        for dx,dy,key,level in [(-48,-24,'mareep',2), (0,48,'sentret',1), (48,-24,'pichu',3)]:
             self.spawn(TOWN,[HOME[0]+dx,HOME[1]+dy],key)
             self.wild[self.serial].update(level=level,face=direction(-dx,-dy),next=5)
 
@@ -181,7 +179,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                                          and not near_gate(z,*cell(q),3)])
             crowd = sum(m['key']==key for m in self.local[z].values())
             if near and crowd < PERCH_CAP:
-                spot = list(self.rng.choice(near))
+                # 栖木一带也挑离别的伙伴最远的一格，三只不挤在同一处。
+                spot = open_spot(z,[m['home'] for m in self.local[z].values()]+getattr(self,'planned',[]),self.rng,sites=near)
             else:
                 # 按正常权重从本区别的物种里重抽，跳过夜行 / 黄昏物种（评审 C12）。
                 off = {zone.get('night_key'), zone.get('dusk_key')}
@@ -190,12 +189,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                     key = self.rng.choices([k for k,_ in rest],[w for _,w in rest])[0]
         if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
-            options = [q for q in SITES[z] if calm_spot(z,q)]
+            options = [q for q in open_sites(z) if calm_spot(z,q)] or [q for q in SITES[z] if calm_spot(z,q)]
             if options:
-                # 从几个候选里挑离本区其他伙伴最远的那个，免得挤在一起。
-                others = [m['home'] for m in self.local[z].values()]
-                picks = [self.rng.choice(options) for _ in range(12)]
-                spot = list(max(picks, key=lambda q: min((math.dist(q,h) for h in others), default=0)))
+                # 挑离本区其他伙伴最远的那个，免得挤在一起。
+                spot = open_spot(z,[m['home'] for m in self.local[z].values()]+getattr(self,'planned',[]),self.rng,sites=options)
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
@@ -665,10 +662,22 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         walls = self.wild_walls(m['region'])
         # 第一章的好斗物种追人也不会追到出入口跟前（验收第 5 条）。
         calm = m['key'] not in ROAMING_AGGRESSIVE or calm_spot(m['region'],dest)
-        if calm and self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls):
+        if calm and self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls) and self.roomy(m,dest):
             m['pos'] = dest
         else:
             m['velocity'] = (0,0)
+
+    def crowd(self,z):
+        """z 区里会走动的人：住户和玩家（野生伙伴不往他们身边凑，也不在他们眼前补位）。"""
+        return [r.pos for r in self.life.residents if r.z==z]+[p['pos'] for p in self.players if p['region']==z]
+
+    def roomy(self,m,dest):
+        """走动不扎堆、不钻到住户和地点跟前、不离家太远（spacing.roomy）。好斗的冲锋不受限。"""
+        if m.get('temper_state',{}).get('mode')=='charge':
+            return True
+        z=m['region']
+        return roomy(z,m['pos'],dest,m['home'],[o['pos'] for o in self.local[z].values() if o is not m],
+                     [r.pos for r in self.life.residents if r.z==z])
 
     def wander(self,m,near,dt):
         if m['down'] > self.now:
@@ -764,8 +773,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.refresh = self.now+.12
         self.get_up()
         while self.respawn and self.respawn[0][0] <= self.now:
-            _,z,spot = self.respawn.pop(0)
-            self.spawn(z,spot)
+            _,z,_ = self.respawn.pop(0)
+            # 不原地补：补到本区离现有伙伴最远的空地上，也不在玩家和住户眼前冒出来。
+            self.spawn(z,open_spot(z,[m['pos'] for m in self.local[z].values()],self.rng,self.crowd(z)))
         for z in {p['region'] for p in self.players}:
             visitors=[p for p in (self.players[:1] if self.solo else self.players) if p['region']==z and not p.get('battling')]
             if not visitors: continue

@@ -483,45 +483,67 @@ function catchLabel(m,p) {
   const bonus=[quiet?'潜行':'',rear?'背后':''].filter(Boolean).join('·')
   return label+' · 投球 '+rate+'%'+(bonus?' ('+bonus+')':'')
 }
+// 互动键（E / A / 「找某某」按钮）挑目标：人、剧情地点、路牌算近一格（TALK_BONUS 像素），
+// 站在人旁边时不会被身后的门、通路、亮光、树和石头抢走；正站在门口时门照样优先，门不会被路过的人堵住。
+// 野生伙伴从来不是互动键的目标，它们只归「对战」「投球」管（pickWild）。
+export const TALK_BONUS=24
+export function pickInteract(offers) {
+  let best=null, score=Infinity
+  for(const o of offers) {
+    const s=o.d-(o.talk?TALK_BONUS:0)
+    if(s<score) { score=s; best=o }
+  }
+  return best
+}
+// 「对战」「投球」的自动目标：上一个目标还在范围里、也没比最近的那只远出 KEEP_TARGET 像素，就继续锁着它，
+// 两只挨得近时目标不会随着它们走动来回跳。near 已按（好友打趴的排后，再按距离）排好。
+export const KEEP_TARGET=12
+export function pickWild(near, prev, dist, blocked=()=>false) {
+  if(!near.length) return null
+  const held=prev==null ? null : near.find(m=>m[0]===prev)
+  return held && blocked(held)===blocked(near[0]) && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
+}
 function promptNear(x,y) {
   const button=$('inspectPlace')
-  let best=indoor?59:79
+  const reach=indoor?59:79
+  const offers=[]
   interact=null
-  const offer=(a,b,id,label)=>{
+  const offer=(a,b,id,label,talk=false,limit=reach)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y)
-    if(d>=best) return
-    best=d
-    interact=id
-    button.textContent=label
+    if(d<limit) offers.push({d,id,label,talk})
   }
   if(state.scene.lines[seat]) {
     button.hidden=true
     return
   }
-  for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},s.label||s.name)
+  for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},s.label||s.name,true)
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'查看路牌')
-  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'找'+name)
+  if(post) offer(post[1],post[2],{sign:region},'查看路牌',true)
+  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'找'+name,true)
   if(indoor) offer(5,2,'inspect','查看'+map.item)
   map.gates.forEach((g,i)=>offer(g.x,g.y,i,g.kind==='gate'?'前往'+title(g.to):g.kind==='door'?'进入'+g.name:'出门'))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'调查亮光')
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},skills.label(o))
   if(indoor) {
-    best=Math.min(best,35)
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
-      offer(col,row,{prop},'查看'+name)
+      offer(col,row,{prop},'查看'+name,false,35)
     })
   }
-  if(best>40 && !indoor) {
-    best=40
+  // 身边 40 像素内没有别的可做，才提示摇树、翻石头、钓鱼。
+  if(!indoor && !offers.some(o=>o.d<=40)) {
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
-        if(kind==='T'||kind==='R'||kind==='~') offer(i,j,[i,j],kind==='T'?'摇树':kind==='R'?'翻找石块':look(region).lava?'查看熔岩':'钓鱼')
+        if(kind==='T'||kind==='R'||kind==='~') offer(i,j,[i,j],kind==='T'?'摇树':kind==='R'?'翻找石块':look(region).lava?'查看熔岩':'钓鱼',false,40)
       }
+  }
+  const pick=pickInteract(offers)
+  if(pick) {
+    interact=pick.id
+    button.textContent=pick.label
   }
   button.hidden=interact===null
 }
@@ -620,7 +642,7 @@ export function update(s,me) {
   const near=a.wild.filter(inReach).sort((a,b)=>blocked(a)-blocked(b) || dist(a)-dist(b))
   const locked=a.wild.find(m=>m[0]===selected && dist(m)<260)
   if (!locked) selected=null
-  target=locked || near[0]
+  target=locked || pickWild(near,target?.[0],dist,blocked)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   const down=target?.[8], empty=a.bag?.balls===0, restricted=!!target?.[9] || empty
   $('challenge').disabled=!can || !!down
