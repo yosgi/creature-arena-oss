@@ -13,8 +13,94 @@ from trials import Trial
 from session import Adventure
 from story import stage
 from life import Resident,PEOPLE
-from regions import OUTDOORS,TOWN
+from regions import OUTDOORS,TOWN,HOME,region_id,region_index
 from signs import migrate_signs
+
+# 存档格式版本。旧版本读档时按 MIGRATIONS 一级一级升上来（1 → 2 → …），写档总是写最新版。
+VERSION=2
+# v1 存档里区域整数下标的含义：0..11 是野外（旧 NAMES 顺序），12..21 是室内（旧 ROOMS 顺序）。
+# 这张表冻结不改：以后 regions.py 怎么追加区域，v1 的下标都按这里解释。
+V1_REGIONS=('mist_pines','north_wind','moonview_cave','red_rock_valley','evergreen_wood','windmill_meadow',
+            'ranch','starfall_lake','rocky_shore','tide_town','white_sand','shipwreck_bay',
+            'room.lab','room.photo_studio','room.tackle_shop','room.bakery','room.lighthouse',
+            'room.windmill','room.herder_hut','room.herbalist','room.wreck_hold','room.miner_shelter')
+
+
+def remap(v,fn):
+    """把存档里所有带区域的字段用 fn 换一遍，返回新字典（不改原对象）。
+
+    fn(old) 返回新值，认不出来返回 None：列表里的项直接丢掉，玩家位置留 None 由读档放回潮汐镇，
+    伙伴的初遇地点（area）留 None。字段清单：玩家 region、伙伴册 area、visited、markers、respawn、
+    finds、signs、野生个体 region、harvest 的格子。"""
+    v=dict(v)
+    v['players']=[dict(p,region=fn(p.get('region'))) for p in v.get('players') or []]
+    data=v['data']=dict(v.get('data') or {})
+    if 'books' in data:
+        data['books']=[[dict(m,area=fn(m.get('area'))) for m in book] for book in data['books']]
+    if 'visited' in data:
+        data['visited']=[[z for z in map(fn,row) if z is not None] for row in data['visited']]
+    if 'markers' in data:
+        data['markers']=[[fn(m[0]),*m[1:]] if isinstance(m,list) and m and fn(m[0]) is not None else None
+                         for m in data['markers']]
+    if 'respawn' in data:
+        data['respawn']=[[t,fn(z),home] for t,z,home in data['respawn'] if fn(z) is not None]
+    for k in ('finds','signs'):
+        if isinstance(v.get(k),list):
+            v[k]=[[z for z in map(fn,row if isinstance(row,list) else []) if z is not None] for row in v[k]]
+    v['monsters']=[dict(m,region=fn(m.get('region'))) for m in v.get('monsters') or [] if fn(m.get('region')) is not None]
+    v['harvest']=[[[fn(k[0]),*k[1:]],t] for k,t in v.get('harvest') or [] if fn(k[0]) is not None]
+    return v
+
+
+def v1_region(z):
+    return V1_REGIONS[z] if type(z) is int and 0<=z<len(V1_REGIONS) else None
+
+
+def v1_to_v2(v):
+    """v1 → v2：区域整数下标换成稳定 ID；seen 里的 evidence:16 这类键换成 evidence:room.lighthouse。
+    队伍、背包、金币、旗标、路牌、场景技能、位置的内容都不变。"""
+    v=remap(v,v1_region)
+    seen=[]
+    for row in v['data'].get('seen') or []:
+        out={}
+        for k,x in row.items():
+            if k.startswith('evidence:') and k[9:].isdigit():
+                rid=v1_region(int(k[9:]))
+                if rid:k='evidence:'+rid
+            out[k]=x
+        seen.append(out)
+    if 'seen' in v['data']:v['data']['seen']=seen
+    v['version']=2
+    return v
+
+
+MIGRATIONS={1:v1_to_v2}
+
+
+def upgrade(v):
+    """按迁移链把任意旧版本升到 VERSION。版本不认识（包括比本服务新的）就报 ValueError。"""
+    if not isinstance(v,dict):raise ValueError('save is not an object')
+    try:
+        while v.get('version')!=VERSION:
+            step=MIGRATIONS.get(v.get('version'))
+            if not step:raise ValueError('unsupported save version %r'%v.get('version'))
+            v=step(v)
+    except (TypeError,AttributeError) as e:
+        raise ValueError('malformed save') from e
+    return v
+
+
+def encode(v):
+    """运行时（整数下标）→ 存档（稳定 ID）。"""
+    return remap(v,region_id)
+
+
+def decode(v):
+    """存档（稳定 ID）→ 运行时（按当前区域表生成的整数下标）。"""
+    try:
+        return remap(v,region_index)
+    except (TypeError,AttributeError) as e:
+        raise ValueError('malformed save') from e
 
 
 def directory(lan=False):
@@ -29,14 +115,14 @@ def snapshot(r):
     f=r.game.field
     a=f.life
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
-    return dict(version=1,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
+    return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
-        skills=f.skill_state())
+        skills=f.skill_state()))
 
 
 def checkpoint(r):
@@ -51,8 +137,19 @@ def checkpoint(r):
 
 def restore(r,key):
     if not isinstance(key,str) or not key:return False
-    v=json.loads(gzip.decompress(r.path.read_bytes()))
-    if v['version']!=1 or digest(key) not in v['keys']:return False
+    raw=r.path.read_bytes()
+    v=json.loads(gzip.decompress(raw))
+    old=v.get('version') if isinstance(v,dict) else None
+    v=upgrade(v)
+    if digest(key) not in v['keys']:return False
+    if old!=VERSION:
+        # 第一次读旧版存档：原文件另存一份（.v<版本>.bak），下次存档会写成新版本，出问题还能回滚。
+        try:
+            backup=r.path.with_name(r.path.name+'.v%s.bak'%old)
+            if not backup.exists():backup.write_bytes(raw)
+        except OSError:
+            logging.exception('Could not back up old save')
+    v=decode(v)
     g=Adventure()
     g.explore=True
     g.solo=v['solo']
@@ -67,6 +164,9 @@ def restore(r,key):
     g.scene=dict(kind='field')
     g.ready=[False,False]
     # Construct the field without altering the checkpoint's two positions.
+    for p in g.players:
+        # 区域 ID 已经不在区域表里（不该发生）：放回潮汐镇出生点，免得主循环拿 None 当下标。
+        if p.get('region') is None:p.update(region=TOWN,pos=list(HOME))
     first=[dict(p) for p in g.players]
     f=g.field=Field(g.players,g.solo)
     for i,p in enumerate(g.players):p.update(first[i])
@@ -90,6 +190,8 @@ def restore(r,key):
     f.wild.clear()
     for group in f.local:group.clear()
     for m in v['monsters']:
+        # 野生个体只在野外；坏数据（落在室内的）丢掉，免得主循环按野外表取属性时越界。
+        if type(m.get('region')) is not int or not 0<=m['region']<OUTDOORS:continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)
@@ -103,10 +205,13 @@ def restore(r,key):
     for bag in f.life.bags:
         bag.pop('special',None)
         bag.pop('autoSweet',None)
+    f.respawn=[(t,z,home) for t,z,home in f.respawn if type(z) is int and 0<=z<OUTDOORS]
     f.last_refresh=f.now
     f.sky_step=-1
     f.start_weather()
     f.life.residents=[Resident(n,f.now,f.life.night(f.now)) for n in range(len(PEOPLE))]
+    # 等级上限按当前徽章数重算（只影响「下一级所需经验」的显示，经验和等级不动）。
+    for i in range(len(f.books)):f.refresh_caps(i)
     r.game=g
     r.saved_keys=v['keys']
     # Non-None sentinel reserves the other seat until its owner returns.
