@@ -12,6 +12,8 @@ from trials import Trial
 from session import Adventure
 from story import stage
 from life import Resident,PEOPLE
+from regions import OUTDOORS,TOWN
+from signs import migrate_signs
 
 
 def directory(lan=False):
@@ -30,7 +32,7 @@ def snapshot(r):
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
-        found=sorted(a.found),finds=[sorted(s) for s in f.finds],monsters=monsters,
+        found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now])
 
 
@@ -68,6 +70,12 @@ def restore(r,key):
     f.life.found=set(v['found'])
     f.finds=list(map(set,v['finds']))
     f.harvest={tuple(k):t for k,t in v['harvest']}
+    # 路牌：旧存档没有这一项，按去过的区域补发；潮汐镇总是解锁。
+    if isinstance(v.get('signs'),list):
+        f.signs=[{z for z in (s if isinstance(s,list) else []) if type(z) is int and 0<=z<OUTDOORS}|{TOWN} for s in v['signs']][:2]
+        f.signs+=[{TOWN} for _ in range(2-len(f.signs))]
+    else:
+        f.signs=migrate_signs(f.visited,f.finds,f.seen)
     f.wild.clear()
     for group in f.local:group.clear()
     for m in v['monsters']:

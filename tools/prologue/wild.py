@@ -21,6 +21,9 @@ WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability)
 from journey import Expedition, SPOTS, TRACKS,traits
+# 路牌与快速旅行、故事目标（signs.py）。
+from signs import Signposts
+from regions import SIGNS
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -28,6 +31,7 @@ PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in 
 WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
+WORLD['signs'] = [list(s) for s in SIGNS]
 
 
 def spread(sites, n, rng, tries=24):
@@ -51,7 +55,7 @@ class Capture(NamedTuple):
     down: bool
 
 
-class Field(Expedition):
+class Field(Expedition, Signposts):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -90,6 +94,7 @@ class Field(Expedition):
             self.wild[self.serial].update(level=level,face=direction(-dx,-dy),next=5)
 
         self.init_journey(seed)
+        self.init_signs()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         self.local[4][max(self.local[4])].update(key='scyther',rank=4)
 
@@ -317,6 +322,7 @@ class Field(Expedition):
         self.stop(i)
         if math.dist(p['pos'],dest)>2: return
         if kind=='spot':return self.inspect(i,obj)
+        if kind=='sign':return self.read_sign(i,obj)
         if kind=='gate':
             return self.cross(i,obj)
         if kind in ('talk','counter'):
@@ -473,6 +479,7 @@ class Field(Expedition):
                               # 10 新物种 11 等级 12 闪光 13 伙伴册总数（2 = 第一次自己收服）
                               fresh, level, shiny, len(self.books[i])]
 
+        elif action in ('sign','warp'):self.sign_act(i,action,value)
         else:self.trip_action(i,action,value)
 
     def run(self,m,dx,dy,speed):
@@ -660,4 +667,4 @@ class Field(Expedition):
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
                     finds=sorted(self.finds[i]),
                     notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
-                    busy=self.now<self.cooldown[i], **self.life.view(self,i))
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i))

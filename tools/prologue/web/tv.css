@@ -50,6 +50,11 @@ html.tv #tripButton { top: 182px }
 html.tv .indoors #tripButton { top: 133px }
 html.tv .indoors #wildBook { top: 45px }
 html.tv .indoors #clock { top: 90px }
+/* 小地图在 TV 下保持桌面尺寸（150×90），整体随 HUD 放大 1.5 倍；下面的按钮让出位置。 */
+html.tv #ui:not(.indoors) #wildBook { top: 106px }
+html.tv #ui:not(.indoors) #clock { top: 151px; left: 0 }
+html.tv #ui:not(.indoors) #tripButton { top: 194px; left: 0 }
+html.tv #atlas canvas { width: 150px; height: 90px }
 html.tv .catchControls { right: 0; bottom: 0 }
 html.tv #inspectPlace { right: 0; top: 50px }
 html.tv .indoors #inspectPlace { bottom: 0; top: auto }

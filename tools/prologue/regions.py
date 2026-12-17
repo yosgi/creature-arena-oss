@@ -221,3 +221,40 @@ def route(a,b,z=TOWN,travel=False):
                 prev[point]=node
                 todo.append(point)
     return []
+
+
+
+# ---- 路牌（快速旅行）：每片野外一块，立在中央路口旁边的草地上，不挡路。----
+# region, column, row, name
+SIGNS = [(z,x,y,NAMES[z]+'路牌') for z,(x,y) in enumerate([
+    (34,22),(32,27),(30,22),(29,23),(32,21),(32,27),(35,23),(28,37),(32,21),(33,21),(32,21),(32,21)])]
+
+
+def sign_landing(z):
+    """路牌旁边站人的格子：优先路牌正下方，其次左右、上方；都不通就站在路牌上。"""
+    _,x,y,_=SIGNS[z]
+    for dx,dy in ((0,1),(-1,0),(1,0),(0,-1)):
+        if clear(center(x+dx,y+dy),z):
+            return x+dx,y+dy
+    return x,y
+
+
+def next_gate(z,dest):
+    """从 z 走到 dest 时，本区该走哪个出入口（GATES[z] 的下标）。同区或走不到返回 None。"""
+    if z==dest:
+        return None
+    first={}
+    todo=deque()
+    for n,g in enumerate(GATES[z]):
+        if g['to'] not in first and g['to']!=z:
+            first[g['to']]=n
+            todo.append(g['to'])
+    while todo:
+        r=todo.popleft()
+        if r==dest:
+            return first[r]
+        for g in GATES[r]:
+            if g['to'] not in first and g['to']!=z:
+                first[g['to']]=first[r]
+                todo.append(g['to'])
+    return None

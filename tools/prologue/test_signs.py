@@ -1,0 +1,226 @@
+import json
+import tempfile
+import unittest
+import gzip
+from pathlib import Path
+
+from wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
+from regions import SIGNS, NAMES, sign_landing, next_gate
+from signs import sign_center, migrate_signs, GOALS
+from encounter import member
+from rooms import Room
+import saves
+
+
+class SignTest(unittest.TestCase):
+    def setUp(self):
+        self.f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=3)
+        self.a, self.b = self.f.players
+
+    def run_until_idle(self, seat, steps=500):
+        for _ in range(steps):
+            self.f.tick(.075)
+            if not self.f.walk_to[seat]:
+                break
+
+    def place(self, seat, z, cell_xy):
+        self.f.players[seat].update(region=z, pos=center(*cell_xy))
+
+    def test_signs_layout(self):
+        self.assertEqual(len(SIGNS), OUTDOORS)
+        self.assertEqual(WORLD['signs'][TOWN][0], TOWN)
+        for z, x, y, name in SIGNS:
+            self.assertTrue(name.startswith(NAMES[z]))
+            self.assertIn(MAPS[z]['rows'][y][x], '.,')
+            # 站位格能从区域中心走到，且不在任何出入口上。
+            landing = sign_landing(z)
+            self.assertTrue(clear(center(*landing), z))
+            self.assertTrue(route(HOME, center(*landing), z, travel=True))
+            self.assertFalse(any((g['x'], g['y']) == (x, y) for g in GATES[z]))
+
+    def test_town_unlocked_at_start(self):
+        self.assertEqual(self.f.signs, [{TOWN}, {TOWN}])
+        self.assertEqual(self.f.view(0)['signs'], [TOWN])
+
+    def test_unlock_by_walking_and_reading(self):
+        f = self.f
+        self.place(0, 5, (32, 24))
+        f.act(0, 'sign', 5)
+        self.assertEqual(f.walk_to[0][1], ('sign', 5))
+        self.run_until_idle(0)
+        self.assertIn(5, f.signs[0])
+        self.assertNotIn(5, f.signs[1])
+        self.assertIn('风车草原路牌', f.log[0][-1])
+        self.assertEqual(f.view(0)['signs'], [5, TOWN])
+        # 第二次查看：显示本区进度和下一处提示。
+        f.act(0, 'sign', 5)
+        text = f.view(0)['notice'][1]
+        self.assertIn('已调查', text)
+        self.assertIn('物种', text)
+        self.assertIn('下一处', text)
+
+    def test_cannot_read_sign_of_another_region(self):
+        f = self.f
+        f.act(0, 'sign', 5)       # 人在潮汐镇
+        self.assertIsNone(f.walk_to[0])
+        for bad in (-1, 12, 99, '5', None, [5], 5.0):
+            f.act(0, 'sign', bad)
+            f.act(0, 'warp', bad)
+        self.assertEqual(f.signs[0], {TOWN})
+        self.assertEqual(self.a['region'], TOWN)
+
+    def test_warp_to_unlocked_sign(self):
+        f = self.f
+        f.signs[0].add(7)
+        before = f.warped[0]
+        f.act(0, 'warp', 7)
+        self.assertEqual(self.a['region'], 7)
+        self.assertEqual(self.a['pos'], center(*sign_landing(7)))
+        self.assertGreaterEqual(f.grace[0], f.now + 3 - 1e-9)
+        self.assertEqual(f.warped[0], before + 1)
+        self.assertEqual(self.b['region'], TOWN)   # 联机时好友不跟着走
+        self.assertIn('星落湖', f.view(0)['notice'][1])
+
+    def test_warp_rejections(self):
+        f = self.f
+        # 没解锁
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], TOWN)
+        self.assertEqual(f.notices[0][1], '现在走不开')
+        f.signs[0].add(3)
+        # 室内
+        self.a.update(region=OUTDOORS, pos=center(5, 7))
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], OUTDOORS)
+        self.a.update(region=TOWN, pos=HOME.copy())
+        # 忙：在对话、钓鱼、走路线中
+        f.life.talk[0] = 1
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], TOWN)
+        f.life.talk[0] = None
+        f.walk_to[0] = (HOME, ('gate', GATES[TOWN][0]))
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], TOWN)
+        f.walk_to[0] = None
+        # 结算画面开着：act 只接受 ok
+        f.results[0] = dict(kind='wildResult')
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], TOWN)
+        f.results[0] = None
+        # 好友在对战不影响自己
+        self.b['battling'] = True
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], 3)
+
+    def test_warp_during_battle_is_ignored(self):
+        f = self.f
+        f.signs[0].add(3)
+        m = next(m for m in f.local[TOWN].values())
+        m['pos'] = [self.a['pos'][0] + 20, self.a['pos'][1]]
+        f.start(0, m)
+        f.act(0, 'warp', 3)
+        self.assertEqual(self.a['region'], TOWN)
+        f.fights[0].game.close()
+
+    def test_solo_companion_follows(self):
+        f = Field([dict(partner=0), dict(partner=1)], True, seed=4)
+        f.signs[0].add(6)
+        f.act(0, 'warp', 6)
+        self.assertEqual([p['region'] for p in f.players], [6, 6])
+        self.assertNotEqual(f.players[0]['pos'], f.players[1]['pos'])
+        self.assertTrue(all(clear(p['pos'], 6) for p in f.players))
+        for _ in range(20):
+            f.tick(.075)
+
+    def test_goal_view(self):
+        f = self.f
+        g = f.view(0)['goal']
+        self.assertEqual(g['id'], GOALS[0])
+        self.assertEqual(g['z'], TOWN)
+        self.assertNotIn('via', g)
+        f.seen[0]['tide'] = '胜利'
+        g = f.view(0)['goal']
+        # 山路上的鼾声还没拾起竹笛：先指向竹笛。
+        self.assertEqual((g['id'], g['z']), ('flute', 5))
+        self.assertEqual(g['via'], next_gate(TOWN, 5))
+        self.assertEqual(GATES[TOWN][g['via']]['to'], 5)
+        f.flags['road'] = 'done'
+        self.assertEqual(f.view(0)['goal']['id'], 'wind')
+        # 室内：经由出门
+        self.a.update(region=OUTDOORS, pos=center(5, 7))
+        self.assertEqual(f.view(0)['goal']['via'], 0)
+        for k in GOALS:
+            f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
+        self.assertIsNone(f.view(0)['goal'])
+        # 好友的进度不影响自己的目标
+        self.assertEqual(f.view(1)['goal']['id'], 'tide')
+
+    def test_next_gate_reaches(self):
+        for z in range(len(MAPS)):
+            for dest in range(OUTDOORS):
+                n = next_gate(z, dest)
+                if z == dest:
+                    self.assertIsNone(n)
+                else:
+                    self.assertIsNotNone(n)
+
+    def test_map_view_data(self):
+        f = self.f
+        v = f.view(0)
+        for key in ('signs', 'goal', 'warped'):
+            self.assertIn(key, v)
+        json.dumps(v, ensure_ascii=False)
+        self.assertEqual(len(WORLD['signs']), OUTDOORS)
+
+    def test_migrate_signs(self):
+        got = migrate_signs([[9, 5, 13], [9]], [{16, 21}, set()], [{'bay': 'x', 'evidence:16': 'y'}, {}])
+        self.assertEqual(got[0], {9, 5, 9, 2, 11})
+        self.assertEqual(got[1], {9})
+
+
+class SaveTest(unittest.TestCase):
+    def start(self, folder):
+        r = Room()
+        r.path = Path(folder) / 'save.gz'
+        r.tokens = ['Alice', 'Bob']
+        g = r.game
+        g.explore = True
+        for i in (0, 1):
+            g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小' + str(i), look=i)))
+        for i in (0, 1):
+            g.choose(i, [i])
+        return r
+
+    def test_signs_survive_checkpoint(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = self.start(folder)
+            f = r.game.field
+            f.signs[0].update({3, 7})
+            r.save()
+            back = Room()
+            back.path = r.path
+            self.assertTrue(saves.restore(back, 'Alice'))
+            self.assertEqual(back.game.field.signs, [{3, 7, TOWN}, {TOWN}])
+            back.game.field.tick(.075)
+
+    def test_old_save_grants_visited_signs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = self.start(folder)
+            f = r.game.field
+            f.visited[0] += [5, 6]
+            f.finds[1].add(OUTDOORS + 9)   # 矿工避难所在月见洞
+            r.save()
+            v = json.loads(gzip.decompress(r.path.read_bytes()))
+            del v['signs']
+            r.path.write_bytes(gzip.compress(json.dumps(v, ensure_ascii=False).encode()))
+            back = Room()
+            back.path = r.path
+            self.assertTrue(saves.restore(back, 'Bob'))
+            ff = back.game.field
+            self.assertEqual(ff.signs[0], {TOWN, 5, 6})
+            self.assertEqual(ff.signs[1], {TOWN, 2})
+            self.assertIn('goal', back.game.view(0)['scene'])
+
+
+if __name__ == '__main__':
+    unittest.main()
