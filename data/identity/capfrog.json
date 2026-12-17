@@ -1,0 +1,12 @@
+{
+  "family_id": "capfrog",
+  "role": "attacker",
+  "batch": "chapter1",
+  "forms": {
+    "capfrog": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "artillery"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "family_id": "mistmoth",
+  "role": "attacker",
+  "batch": "chapter1",
+  "forms": {
+    "mistmoth": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

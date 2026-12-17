@@ -19,7 +19,8 @@ POPULATION = 36
 # At 100% a lone level-1 partner won only about half of its first fights (balance_report.py).
 WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
-                        DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability)
+                        DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
+                        CHAPTER1_SPECIES)
 from journey import Expedition, SPOTS, TRACKS,traits
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
@@ -144,6 +145,15 @@ class Field(Expedition, Signposts, FieldSkills):
         self.local[z][self.serial] = self.wild[self.serial]
         if hasattr(self,'eco'):self.give_traits(self.wild[self.serial])
         return self.wild[self.serial]
+
+    def spawn_chapter1(self,z,spot,key,level=None):
+        """刷一只第一章原创物种：稀有档和等级带取 field_data.CHAPTER1_SPECIES。
+
+        新区域接入前只给测试和调试用；接入后由区域的 CHAPTER1_POOLS 走普通 spawn。"""
+        _,rank,(low,high),_,_ = CHAPTER1_SPECIES[key]
+        m = self.spawn(z,spot,key)
+        m.update(rank=rank,level=level if level is not None else self.rng.randint(low,high))
+        return m
 
     def take(self,m):
         del self.local[m['region']][m['id']]

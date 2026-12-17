@@ -1,0 +1,12 @@
+{
+  "family_id": "mapleling",
+  "role": "speedster",
+  "batch": "chapter1",
+  "forms": {
+    "mapleling": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "flanker"
+    }
+  }
+}

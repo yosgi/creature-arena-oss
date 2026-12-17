@@ -16,7 +16,7 @@
 import math
 from typing import NamedTuple, Optional
 
-from field_data import SKITTISH, CURIOUS
+from field_data import SKITTISH, CURIOUS, CHAPTER1_TEMPER
 
 # 与 field_data.CRUSH_GAP 保持一致（测试里有断言）。
 CRUSH_GAP = 3
@@ -68,6 +68,10 @@ _GROUPS = {
 }
 TEMPER = {key: kind for kind, keys in _GROUPS.items() for key in keys}
 assert sum(map(len, _GROUPS.values())) == len(TEMPER), 'species listed twice'
+# 第一章原创物种的性格来自 field_data.CHAPTER1_TEMPER；胆小、好奇已经并进 SKITTISH / CURIOUS。
+for _key, _kind in CHAPTER1_TEMPER.items():
+    assert TEMPER.get(_key, _kind) == _kind, _key
+    TEMPER[_key] = _kind
 TEMPERAMENTS = tuple(_GROUPS)
 
 

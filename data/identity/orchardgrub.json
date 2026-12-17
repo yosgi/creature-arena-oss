@@ -1,0 +1,12 @@
+{
+  "family_id": "orchardgrub",
+  "role": "defender",
+  "batch": "chapter1",
+  "forms": {
+    "orchardgrub": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "artillery"
+    }
+  }
+}
