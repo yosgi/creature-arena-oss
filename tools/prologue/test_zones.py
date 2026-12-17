@@ -67,7 +67,8 @@ class Ids(unittest.TestCase):
                          {ROOM_TABLE[n][0] for n in GOODS})
         self.assertTrue(all(z < OUTDOORS for z in PIERS))
         # 家乡的地点都在野外；第一章的剧情地点和枫桥道馆可以在新加的屋子里。
-        ch1_rooms = {REGION_INDEX['room.homing_tent'], REGION_INDEX['room.maple_gym']}
+        ch1_rooms = {REGION_INDEX[k] for k in ('room.homing_tent', 'room.maple_gym', 'room.maple_station',
+                                               'room.signal_tower', 'room.lane_seven')}
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
         # 每间屋子的门在所属野外里，出门回到那片野外。

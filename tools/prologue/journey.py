@@ -185,6 +185,9 @@ COMPASS=['东','东南','南','西南','西','西北','北','东北']
 # 第一章由 chapter1.py 接管面板的地点（和 chapter1.STORY 一致；这里写一份，免得互相导入）。
 # 售票处和站台长椅是道馆的钩子（kind='hook'，见 hook_text），不归 chapter1.py。
 CH1_STORY={'lost_pup','lost_prints0','lost_prints1','xiaoman','xiaoman_tent','tent_keeper','hatch_nest'}
+# 第二章（chapter2.py）接管面板 / 可见性的地点。chapter2 在本文件末尾导入时自己登记进来。
+CH2_STORY=set()
+CH2_VISIBLE=set()
 
 
 def place_name(z):
@@ -495,6 +498,7 @@ class Expedition:
     def visible_spot(self,s):
         k=s['id']
         if k in CH1_STORY:return self.ch1_visible(k)
+        if k in CH2_VISIBLE:return self.ch2_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -593,6 +597,11 @@ class Expedition:
         add=lambda cmd,label:buttons.append([cmd,label])
         stage=self.trail_stage(i,key) if kind=='elite' else 4
         if key in CH1_STORY:return self.ch1_panel(i,key,ticket)
+        if key in CH2_STORY:return self.ch2_panel(i,key,ticket)
+        if s.get('after') and self.seen[i].get(s['after'])!='胜利':
+            # 复赛：先赢过原来的道馆才能挑战。
+            return dict(ticket=ticket,id=key,title=s['name'],text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。',
+                        buttons=[],form=s['form'],level=s['level'])
         if key=='lamplight' and self.nearest(i,key):
             read=len(LAMP_ROOMS & self.finds[i])
             if self.seen[i].get('lamplight')=='done':text=LAMP[4]
@@ -670,8 +679,10 @@ class Expedition:
                     # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
                     add('coop','和 AI 同伴一起挑战' if self.solo or self.offline[1-i] else '邀请好友一起挑战')
                 else:
-                    add('fight','独自挑战')
+                    # 合作战（coop_only）只能邀请同伴；单人时由 AI 同伴接第二席。
+                    if not s.get('coop_only'):add('fight','独自挑战')
                     add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
+                if s.get('feed') and key not in self.flags and self.life.bags[i]['bread']>=1:add('feed',s['feed'])
             elif key in self.busy_sites:text='这里已经有人在挑战了。'
             if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
             if key=='bay' and key in self.flags:text+='　它认出了你。'
@@ -688,6 +699,8 @@ class Expedition:
         self.panel[i]=None
         if not s or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
         if key in CH1_STORY:return self.ch1_resolve(i,key,cmd)
+        if key in CH2_STORY:return self.ch2_resolve(i,key,cmd)
+        if cmd=='feed':return self.ch2_feed(i,key)
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
@@ -849,7 +862,11 @@ class Expedition:
                     if 'firstDuel' not in self.seen[i]:self.seen[i]['firstDuel']=line
                 if trial.coop:self.stats[i]['coops']+=1
                 if k=='bench_duel':self.bench_result(i,result)
-            if won and not trial.duel:
+            need=site.get('after')
+            if won and not trial.duel and need and self.seen[i].get(need)!='胜利' and not (self.solo and i==1):
+                # 复赛只算给赢过原道馆的人：被好友邀进来的那位照样打完，但不记胜利、不发金币（评审 C3）。
+                line+=' · 先赢下'+SPOTS[need]['name']+'，复赛才算数'
+            elif won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
                 # 单人时第二席是 AI 劲敌：它照常记下胜利（徽章数、上限跟着算），只是不写纪念页、不刷新「下一级」显示（评审 R7/R9）。
@@ -865,13 +882,14 @@ class Expedition:
                                   site['badge']+' · 和'+mate+'一起在'+site['name']+'拿到。')
                     self.want_save=True
                 if fresh and k in AFTER:self.record(i,AFTER[k])
-                prize=18 if fresh else 4
+                prize=site.get('prize',18) if fresh else 4
                 self.life.coins[i]+=prize
                 teammates=self.grow_team(i,trial.used[i],trial.foe)
                 if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
                 if k=='hollow':
                     if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
                     self.ch1_rescue(i,'fight')
+                self.ch2_won(i,k)
             self.record(i,line)
             after=book[n]
             if self.solo and i==1:continue
@@ -1005,6 +1023,7 @@ class Expedition:
                     s['angle']=round(atan2(y1-y0,x1-x0),2)
                 s.pop('hint',None)
         self.ch1_decorate(i,spots)
+        self.ch2_decorate(i,spots)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
@@ -1016,4 +1035,19 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.ch1_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i))
+
+    def trip_story(self,i):
+        """第一、二章给客户端的剧情字段。
+
+        escort 是旧字段（只有一个随行位：送小枫回帐篷时优先小枫，之后是同行的栗子）；
+        escorts 按人给：每人身边最多一位，小枫跟着 0 号、栗子跟着 1 号时两只都画（评审 C6）。"""
+        out={**self.ch1_view(i),**self.ch2_view(i)}
+        escorts=[e for e in (out.get('escort'),out.get('follower')) if e]
+        out['escorts']=[e for n,e in enumerate(escorts) if all(e[1]!=x[1] for x in escorts[:n])]
+        if not out.get('escort') and out.get('follower'):out['escort']=out['follower']
+        return out
+
+
+# 第二章的地点、精英足迹和文案在 chapter2.py 里登记（它要用到上面的 spot / plan_trail）。
+import chapter2  # noqa: E402,F401

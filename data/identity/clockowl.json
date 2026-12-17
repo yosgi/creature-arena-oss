@@ -1,0 +1,12 @@
+{
+  "family_id": "clockowl",
+  "role": "attacker",
+  "batch": "chapter2",
+  "forms": {
+    "clockowl": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

@@ -72,6 +72,7 @@
     "res://data/johto/0251_celebi.json",
     "res://data/hoenn/first_wave.json",
     "res://data/hoenn/popular_routes.json",
-    "res://data/chapter1/creatures.json"
+    "res://data/chapter1/creatures.json",
+    "res://data/chapter2/creatures.json"
   ]
 }

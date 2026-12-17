@@ -20,10 +20,12 @@ POPULATION = 36
 WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
-                        CHAPTER1_SPECIES,CHAPTER1_LEVELS,CHAPTER1_AGGRESSIVE,GATE_CLEARANCE)
+                        CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
 from journey import Expedition, SPOTS, TRACKS,traits
 # 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
 from chapter1 import ChapterOne
+# 第二章的剧情：栗子、分头取证、两场合作战、最后一封信和末班车（chapter2.py）。
+from chapter2 import ChapterTwo
 # 路牌与快速旅行、故事目标（signs.py）。
 from signs import Signposts
 from regions import SIGNS
@@ -36,6 +38,10 @@ WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_S
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['signs'] = [list(s) for s in SIGNS]
+# 夜行物种的出生点（regions 的 night_perch 周围 3 格），第一次用到时算好。
+PERCHES = {}
+# 夜行物种在 night_perch 一带最多聚几只（评审 C10）。
+PERCH_CAP = 3
 # 区域外观（地面、树、粒子、配乐家族）和大地图格子，客户端按属性画，不再按下标写死（regions.LOOKS）。
 WORLD['looks'] = [zone_look(z) for z in range(OUTDOORS)]
 # 大地图上每条通路的弯曲量，和 links 一一对应。
@@ -94,7 +100,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -140,6 +146,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.init_journey(seed)
         self.init_signs()
         self.init_ch1()
+        self.init_ch2()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
             if zone.get('ambusher'):
@@ -154,11 +161,31 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
             elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random()<.35:key=POOLS[z][1]
             elif self.sky in ('小雨','阵雨','雷雨') and zone.get('rain_pichu') and self.eco.random()<.38:key='pichu'
             elif zone.get('night_key') and self.life.night(self.now) and self.eco.random()<.3:key=zone['night_key']
+            elif zone.get('dusk_key') and self.dusk() and self.eco.random()<.06:key=zone['dusk_key']
         key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if not asked and zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
-            # 夜行的雾翅蛾：白天抽到它就再抽一次（开局的保底位不受影响）。
+        for _ in range(6):
+            # 夜行的雾翅蛾、黑暗鸦、钟表鸮白天抽到就重抽；黄昏才出来的纸鹤灵别的时候抽到也重抽（开局的保底位、点名要的物种不受影响）。
+            off_hours = not asked and hasattr(self,'sky') and (zone.get('night_key')==key and not self.life.night(self.now)
+                                                or zone.get('dusk_key')==key and not self.dusk())
+            if not off_hours:
+                break
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if key in CHAPTER1_AGGRESSIVE and not calm_spot(z,spot):
+        if not asked and zone.get('night_perch') and key==zone.get('night_key'):
+            # 钟表鸮守着旧信号塔、毛球绕着枫桥站门口的灯：夜行物种只在自己那一格附近出生（评审 C8）。
+            # 离门口至少 3 格，不堵在站门、塔门前；同一片最多 PERCH_CAP 只，满了就换成本区别的物种（评审 C10）。
+            px,py = zone['night_perch']
+            near = PERCHES.setdefault(z,[q for q in SITES[z] if max(abs(cell(q)[0]-px),abs(cell(q)[1]-py))<=6
+                                         and not near_gate(z,*cell(q),3)])
+            crowd = sum(m['key']==key for m in self.local[z].values())
+            if near and crowd < PERCH_CAP:
+                spot = list(self.rng.choice(near))
+            else:
+                # 按正常权重从本区别的物种里重抽，跳过夜行 / 黄昏物种（评审 C12）。
+                off = {zone.get('night_key'), zone.get('dusk_key')}
+                rest = [(k,w) for k,w in zip(POOLS[z],WEIGHTS) if k not in off]
+                if rest:
+                    key = self.rng.choices([k for k,_ in rest],[w for _,w in rest])[0]
+        if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]
             if options:
@@ -166,7 +193,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
-        band = CHAPTER1_LEVELS.get(key, zone['wild'])
+        band = SPECIES_LEVELS.get(key, zone['wild'])
+        if key == zone.get('night_key') and zone.get('town') and zone.get('night_perch'):
+            # 小镇里的夜行物种（枫桥站外的毛球）跟着小镇的等级带，不比镇上别的伙伴高一截（评审 C10）。
+            band = zone['wild']
         self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=list(spot), face=0,
             level=self.rng.randint(*band), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
             until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))
@@ -183,6 +213,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         _,rank,(low,high),_,_ = CHAPTER1_SPECIES.get(m['key'],CHAPTER1_SPECIES[key])
         m.update(rank=rank,level=level if level is not None else self.rng.randint(low,high))
         return m
+
+    def dusk(self):
+        """黄昏：16–20 点（柿子巷的纸鹤灵只在这时出来）。"""
+        return 16<=self.life.hour(self.now)<20
 
     def take(self,m):
         del self.local[m['region']][m['id']]
@@ -623,7 +657,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         dest = [x+vx*dt,y+vy*dt]
         walls = self.wild_walls(m['region'])
         # 第一章的好斗物种追人也不会追到出入口跟前（验收第 5 条）。
-        calm = m['key'] not in CHAPTER1_AGGRESSIVE or calm_spot(m['region'],dest)
+        calm = m['key'] not in ROAMING_AGGRESSIVE or calm_spot(m['region'],dest)
         if calm and self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls):
             m['pos'] = dest
         else:
@@ -668,6 +702,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         self.tick_trip()
         self.tick_skills()
         self.tick_ch1()
+        self.tick_ch2()
         for i,p in enumerate(self.players):
             x,y = p['pos']
             z=p['region']

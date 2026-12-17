@@ -4,7 +4,7 @@ import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent} from './places.js'
+import {interior,workshop,decorations,sign,details,station,tent,signal} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
 let mapHits=[], lastSigns=null, lastWarp=null
@@ -179,6 +179,9 @@ function prop(kind,z,n) {
       // 果园：树冠上挂几颗果子。
       if (look(z).fruit) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30]].slice(0,2+n))
         { oval(x,y,3,3,'#d9433a'); rect(x-1,y-2,1,1,'#ffd6c0') }
+      // 柿子巷：每棵树都挂满橙红的柿子。
+      if (look(z).persimmon) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30],[4,-40]])
+        { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
     } else if (kind === 'R') {
       const rock = look(z).boulder || '#8e7356'
       for (const [x,y,r] of [[0,-11,13],[-7,-7,7],[8,-5,6]]) {
@@ -207,6 +210,7 @@ function prop(kind,z,n) {
       for(let j=0;j<24;j++) rect(-52+j,-26+j,106-2*j,1,j%6?'#905130':'#532f2e')
       for(let j=-2;j<=2;j++) oval(j*12,-18,3,3,'#412a2d')
     } else if (kind==='station') station(art)
+    else if (kind==='signal') signal(art,0)
     else if (kind==='tent') tent(art)
     else {
       house(0,0,kind==='red')
@@ -965,10 +969,11 @@ export function draw(c,s,me,w,h,t) {
       sprite(id,0,0,p.face,p.moving?'Walk':'Idle',size*(p.scale||1),undefined,!!p.shiny)
       c.restore()
     }])
-    // 第一章：走失的小枫跟在带它的人身后另一侧。
-    const escort=s.scene.trip?.escort
-    if(escort && escort[1]===i && ids[escort[0]]){
-      const [ex,ey]=smooth('escort',a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
+    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
+    const trip=s.scene.trip
+    const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
+    if(escort && ids[escort[0]]){
+      const [ex,ey]=smooth('escort'+i,a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
       objects.push([ey,()=>sprite(ids[escort[0]],ex,ey,p.face,p.moving?'Walk':'Idle',.62)])
     }
     if(p.moving && !indoor && !p.sneak && t-stepAt[i]>.26){

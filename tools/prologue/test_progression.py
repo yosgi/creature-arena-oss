@@ -101,13 +101,16 @@ class Cap(unittest.TestCase):
 
 class Thresholds(unittest.TestCase):
     def test_existing_families_keep_5_10(self):
-        # 第一章的新家族在 progression.json 里单独配置，其余（已有家族）一律 5/10。
-        from field_data import CHAPTER1_SPECIES
+        # 第一、二章的家族（含第二章沿用的波波、走路草等）在 progression.json 里单独配置，其余（已有家族）一律 5/10。
+        from field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES
         for key in LINES:
-            if key in CHAPTER1_SPECIES:continue
+            if key in CHAPTER1_SPECIES or key in CHAPTER2_SPECIES:continue
             self.assertEqual((5, 10), requirements(key), key)
         self.assertEqual((11,), requirements('hollowbadger'))
         self.assertEqual((12,), requirements('crimsonhart'))
+        self.assertEqual({'alleyhound': (13,), 'steamsnail': (13,), 'pidgey': (12, 18), 'oddish': (12, 18),
+                          'diglett': (14,), 'magnemite': (14,), 'venonat': (13,)},
+                         {k: requirements(k) for k in CHAPTER2_SPECIES if k in growth.FAMILY_REQUIREMENTS})
         mon = member('charmander', 4, 9)
         mon = reward(mon, dict(WILD, level=6), LINES['charmander'], 10)
         self.assertEqual((5, 'charmeleon'), (mon['level'], mon['form']))

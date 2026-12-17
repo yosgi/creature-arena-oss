@@ -1,0 +1,17 @@
+{
+  "family_id": "alleyhound",
+  "role": "all_rounder",
+  "batch": "chapter2",
+  "forms": {
+    "alleyhound": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "bruiser"
+    },
+    "lanewarden": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "bruiser"
+    }
+  }
+}

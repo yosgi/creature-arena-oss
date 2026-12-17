@@ -1,0 +1,937 @@
+{
+  "content_version": "2026-12-17-chapter2-creatures",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 9101,
+      "id": "platcat",
+      "name_en": "Platcat",
+      "name_zh": "站台猫",
+      "type": "normal",
+      "secondary_type": "",
+      "family_id": "platcat",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/platcat",
+      "original": true
+    },
+    {
+      "dex": 9102,
+      "id": "alleyhound",
+      "name_en": "Alleyhound",
+      "name_zh": "巷尾犬",
+      "type": "dark",
+      "secondary_type": "",
+      "family_id": "alleyhound",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/alleyhound",
+      "original": true
+    },
+    {
+      "dex": 9103,
+      "id": "lanewarden",
+      "name_en": "Lanewarden",
+      "name_zh": "护巷犬",
+      "type": "dark",
+      "secondary_type": "fighting",
+      "family_id": "alleyhound",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/lanewarden",
+      "original": true
+    },
+    {
+      "dex": 9104,
+      "id": "steamsnail",
+      "name_en": "Steamsnail",
+      "name_zh": "蒸汽蜗",
+      "type": "fire",
+      "secondary_type": "steel",
+      "family_id": "steamsnail",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/steamsnail",
+      "original": true
+    },
+    {
+      "dex": 9105,
+      "id": "locoshell",
+      "name_en": "Locoshell",
+      "name_zh": "机车螺",
+      "type": "fire",
+      "secondary_type": "steel",
+      "family_id": "steamsnail",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/locoshell",
+      "original": true
+    },
+    {
+      "dex": 9106,
+      "id": "tinbeetle",
+      "name_en": "Tinbeetle",
+      "name_zh": "铁皮甲虫",
+      "type": "bug",
+      "secondary_type": "steel",
+      "family_id": "tinbeetle",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/tinbeetle",
+      "original": true
+    },
+    {
+      "dex": 9107,
+      "id": "clockowl",
+      "name_en": "Clockowl",
+      "name_zh": "钟表鸮",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "family_id": "clockowl",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/clockowl",
+      "original": true
+    },
+    {
+      "dex": 9108,
+      "id": "origrane",
+      "name_en": "Origrane",
+      "name_zh": "纸鹤灵",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "family_id": "origrane",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/origrane",
+      "original": true
+    }
+  ],
+  "creatures": {
+    "platcat": {
+      "display_name": "PLATCAT",
+      "type": "normal",
+      "secondary_type": "",
+      "max_hp": 182,
+      "attack": 13,
+      "defense": 9,
+      "speed": 90,
+      "radius": 14,
+      "visual_scale": 0.74,
+      "preferred_range": 46,
+      "moves": [
+        "ch2_whisker_swipe",
+        "ch2_platform_dash"
+      ],
+      "sprite_dir": "res://assets/pokemon/platcat",
+      "placeholder_color": "e8c48a",
+      "signature": "ch2_last_train_bell",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "ch2_on_time",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "platcat",
+            "name_key": "pokemon.platcat.stage1",
+            "sprite_dir": "res://assets/pokemon/platcat",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.74,
+            "role": "melee",
+            "preferred_range": 46,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "alleyhound": {
+      "display_name": "ALLEYHOUND",
+      "type": "dark",
+      "secondary_type": "",
+      "max_hp": 194,
+      "attack": 14,
+      "defense": 10,
+      "speed": 80,
+      "radius": 15,
+      "visual_scale": 0.8,
+      "preferred_range": 48,
+      "moves": [
+        "ch2_alley_bite",
+        "ch2_can_kick"
+      ],
+      "sprite_dir": "res://assets/pokemon/alleyhound",
+      "placeholder_color": "5b4a42",
+      "signature": "ch2_night_patrol",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch2_stand_guard",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "alleyhound",
+            "name_key": "pokemon.alleyhound.stage1",
+            "sprite_dir": "res://assets/pokemon/alleyhound",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "lanewarden",
+            "name_key": "pokemon.alleyhound.stage2",
+            "sprite_dir": "res://assets/pokemon/lanewarden",
+            "hp_mult": 1.36,
+            "attack_mult": 1.3,
+            "defense_mult": 1.3,
+            "speed_mult": 1.05,
+            "visual_scale": 1.06,
+            "role": "melee",
+            "preferred_range": 48,
+            "move_overrides": {
+              "ch2_can_kick": "ch2_guard_rush"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "steamsnail": {
+      "display_name": "STEAMSNAIL",
+      "type": "fire",
+      "secondary_type": "steel",
+      "max_hp": 212,
+      "attack": 12,
+      "defense": 14,
+      "speed": 44,
+      "radius": 16,
+      "visual_scale": 0.78,
+      "preferred_range": 84,
+      "moves": [
+        "ch2_steam_puff",
+        "ch2_shell_tuck"
+      ],
+      "sprite_dir": "res://assets/pokemon/steamsnail",
+      "placeholder_color": "8a6a52",
+      "signature": "ch2_full_steam",
+      "role": "tank",
+      "unite_role": "defender",
+      "partner_skill": "ch2_warm_boiler",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "steamsnail",
+            "name_key": "pokemon.steamsnail.stage1",
+            "sprite_dir": "res://assets/pokemon/steamsnail",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.78,
+            "role": "tank",
+            "preferred_range": 84,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "locoshell",
+            "name_key": "pokemon.steamsnail.stage2",
+            "sprite_dir": "res://assets/pokemon/locoshell",
+            "hp_mult": 1.32,
+            "attack_mult": 1.3,
+            "defense_mult": 1.25,
+            "speed_mult": 1.1,
+            "visual_scale": 1.08,
+            "role": "tank",
+            "preferred_range": 84,
+            "move_overrides": {
+              "ch2_steam_puff": "ch2_piston_ram"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "tinbeetle": {
+      "display_name": "TINBEETLE",
+      "type": "bug",
+      "secondary_type": "steel",
+      "max_hp": 190,
+      "attack": 15,
+      "defense": 13,
+      "speed": 66,
+      "radius": 15,
+      "visual_scale": 0.8,
+      "preferred_range": 50,
+      "moves": [
+        "ch2_tin_ram",
+        "ch2_rivet_volley"
+      ],
+      "sprite_dir": "res://assets/pokemon/tinbeetle",
+      "placeholder_color": "9aa3ab",
+      "signature": "ch2_switchback_crash",
+      "role": "melee",
+      "unite_role": "all_rounder",
+      "partner_skill": "ch2_clang_call",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "tinbeetle",
+            "name_key": "pokemon.tinbeetle.stage1",
+            "sprite_dir": "res://assets/pokemon/tinbeetle",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.8,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "clockowl": {
+      "display_name": "CLOCKOWL",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "max_hp": 184,
+      "attack": 14,
+      "defense": 10,
+      "speed": 76,
+      "radius": 15,
+      "visual_scale": 0.84,
+      "preferred_range": 140,
+      "moves": [
+        "ch2_hand_beam",
+        "ch2_hourly_chime"
+      ],
+      "sprite_dir": "res://assets/pokemon/clockowl",
+      "placeholder_color": "c9a24a",
+      "signature": "ch2_midnight_strike",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch2_stop_the_clock",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "clockowl",
+            "name_key": "pokemon.clockowl.stage1",
+            "sprite_dir": "res://assets/pokemon/clockowl",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.84,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "origrane": {
+      "display_name": "ORIGRANE",
+      "type": "psychic",
+      "secondary_type": "flying",
+      "max_hp": 176,
+      "attack": 15,
+      "defense": 9,
+      "speed": 92,
+      "radius": 14,
+      "visual_scale": 0.82,
+      "preferred_range": 110,
+      "moves": [
+        "ch2_paper_edge",
+        "ch2_fold_glide"
+      ],
+      "sprite_dir": "res://assets/pokemon/origrane",
+      "placeholder_color": "f2ece0",
+      "signature": "ch2_thousand_cranes",
+      "role": "ranged",
+      "unite_role": "speedster",
+      "partner_skill": "ch2_wish_fold",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "origrane",
+            "name_key": "pokemon.origrane.stage1",
+            "sprite_dir": "res://assets/pokemon/origrane",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.82,
+            "role": "ranged",
+            "preferred_range": 110,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "ch2_whisker_swipe": {
+      "display_name": "WHISKER SWIPE",
+      "type": "normal",
+      "kind": "melee",
+      "power": 13.25,
+      "range": 50,
+      "windup": 0.2,
+      "cooldown": 1.75,
+      "vfx_profile": "quick_attack",
+      "sfx": "hit_light",
+      "action_start_interval": 1.72,
+      "template": "johto_sentret_quick_attack"
+    },
+    "ch2_platform_dash": {
+      "display_name": "PLATFORM DASH",
+      "type": "normal",
+      "kind": "dash",
+      "power": 17.75,
+      "range": 113,
+      "windup": 0.24,
+      "cooldown": 4.6,
+      "vfx_profile": "johto_aipom_pivot",
+      "sfx": "cast_swish",
+      "dash_speed": 405,
+      "dash_distance": 113,
+      "dash_miss_recovery": 0.66,
+      "dash_contact_only": true,
+      "dash_min_edge": 20,
+      "action_start_interval": 1.96,
+      "template": "johto_aipom_u_turn"
+    },
+    "ch2_last_train_bell": {
+      "display_name": "LAST TRAIN BELL",
+      "type": "normal",
+      "kind": "signature",
+      "power": 27.0,
+      "range": 0,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_furret_voice",
+      "sfx": "hit_heavy",
+      "radius": 84,
+      "ultimate_target": "self_area",
+      "shape": "circle",
+      "template": "johto_furret_hyper_voice"
+    },
+    "ch2_on_time": {
+      "display_name": "RIGHT ON TIME",
+      "type": "normal",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.35,
+      "cooldown": 0,
+      "vfx_profile": "agility",
+      "sfx": "status_buff",
+      "status": "partner_speed",
+      "duration": 1.4,
+      "status_target": "active_ally",
+      "target": "active_ally",
+      "template": "johto_sentret_baton_pass"
+    },
+    "ch2_alley_bite": {
+      "display_name": "ALLEY BITE",
+      "type": "dark",
+      "kind": "melee",
+      "power": 21.25,
+      "range": 55,
+      "windup": 0.28,
+      "cooldown": 2.82,
+      "vfx_profile": "bite",
+      "sfx": "hit_light",
+      "action_start_interval": 1.89,
+      "template": "johto_houndour_bite"
+    },
+    "ch2_can_kick": {
+      "display_name": "CAN KICK",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 17.2,
+      "range": 181,
+      "windup": 0.43,
+      "cooldown": 2.5,
+      "vfx_profile": "johto_smeargle_ink",
+      "sfx": "cast_swish",
+      "projectile_speed": 336,
+      "action_start_interval": 2.08,
+      "sketch_power_cap": 22,
+      "template": "johto_smeargle_sketch"
+    },
+    "ch2_guard_rush": {
+      "display_name": "GUARD RUSH",
+      "type": "fighting",
+      "kind": "melee",
+      "power": 22.12,
+      "range": 61,
+      "windup": 0.32,
+      "cooldown": 2.74,
+      "vfx_profile": "johto_heracross_palm",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.02,
+      "template": "johto_heracross_arm_thrust"
+    },
+    "ch2_night_patrol": {
+      "display_name": "NIGHT PATROL",
+      "type": "dark",
+      "kind": "signature",
+      "power": 30.0,
+      "range": 0,
+      "windup": 1.07,
+      "cooldown": 0,
+      "vfx_profile": "johto_umbreon_nightwave",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 82,
+      "ultimate_target": "self_area",
+      "template": "johto_umbreon_snarl"
+    },
+    "ch2_stand_guard": {
+      "display_name": "STAND GUARD",
+      "type": "dark",
+      "kind": "status",
+      "power": 0,
+      "range": 102,
+      "windup": 0.42,
+      "cooldown": 7.8,
+      "vfx_profile": "reflect",
+      "sfx": "status_buff",
+      "status": "defense_up_1",
+      "duration": 2.1,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95,
+      "template": "johto_ledyba_reflect"
+    },
+    "ch2_steam_puff": {
+      "display_name": "STEAM PUFF",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 15.0,
+      "range": 157,
+      "windup": 0.43,
+      "cooldown": 3.16,
+      "vfx_profile": "johto_slugma_coal",
+      "sfx": "cast_swish",
+      "projectile_speed": 291,
+      "action_start_interval": 2.22,
+      "template": "johto_slugma_flame_burst"
+    },
+    "ch2_shell_tuck": {
+      "display_name": "SHELL TUCK",
+      "type": "steel",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.37,
+      "cooldown": 8.8,
+      "vfx_profile": "iron_defense",
+      "sfx": "status_buff",
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.12,
+      "template": "johto_pineco_iron_defense"
+    },
+    "ch2_piston_ram": {
+      "display_name": "PISTON RAM",
+      "type": "fire",
+      "kind": "dash",
+      "power": 22.0,
+      "range": 105,
+      "windup": 0.32,
+      "cooldown": 4.23,
+      "vfx_profile": "johto_magby_cinder_roll",
+      "sfx": "hit_heavy",
+      "dash_distance": 102,
+      "dash_speed": 381,
+      "dash_min_edge": 14,
+      "dash_contact_only": true,
+      "action_start_interval": 2.13,
+      "template": "johto_magby_flame_wheel"
+    },
+    "ch2_full_steam": {
+      "display_name": "FULL STEAM AHEAD",
+      "type": "steel",
+      "kind": "signature",
+      "power": 44.0,
+      "range": 173,
+      "windup": 1.25,
+      "cooldown": 0,
+      "vfx_profile": "johto_steelix_impact",
+      "sfx": "hit_heavy",
+      "shape": "line",
+      "width": 88,
+      "pulse_radius": 58,
+      "pulse_interval": 0.82,
+      "pulse_count": 1,
+      "pulse_damage_scales": [
+        1.0
+      ],
+      "continuous_travel": true,
+      "pulse_fx": "steel_ram",
+      "template": "johto_steelix_heavy_slam"
+    },
+    "ch2_warm_boiler": {
+      "display_name": "WARM BOILER",
+      "type": "fire",
+      "kind": "status",
+      "power": 0,
+      "range": 106,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "heal",
+      "status": "regen",
+      "duration": 1.55,
+      "status_target": "area_ally",
+      "template": "johto_chinchou_aqua_ring"
+    },
+    "ch2_tin_ram": {
+      "display_name": "TIN RAM",
+      "type": "steel",
+      "kind": "melee",
+      "power": 18.8,
+      "range": 57,
+      "windup": 0.3,
+      "cooldown": 2.3,
+      "vfx_profile": "headbutt",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.12,
+      "template": "johto_dunsparce_headbutt"
+    },
+    "ch2_rivet_volley": {
+      "display_name": "RIVET VOLLEY",
+      "type": "steel",
+      "kind": "volley",
+      "power": 8.75,
+      "range": 175,
+      "windup": 0.44,
+      "cooldown": 2.96,
+      "vfx_profile": "pin_missile",
+      "sfx": "cast_swish",
+      "projectile_speed": 320,
+      "count": 3,
+      "spread_deg": 28,
+      "action_start_interval": 2.16,
+      "template": "johto_pineco_pin_missile"
+    },
+    "ch2_switchback_crash": {
+      "display_name": "SWITCHBACK CRASH",
+      "type": "bug",
+      "kind": "signature",
+      "power": 52.0,
+      "range": 157,
+      "windup": 1.09,
+      "cooldown": 0,
+      "vfx_profile": "johto_heracross_horn",
+      "sfx": "hit_heavy",
+      "shape": "line",
+      "width": 64,
+      "pulse_count": 1,
+      "pulse_interval": 0.48,
+      "dash_to_line_end": true,
+      "vfx_palette_type": "flying",
+      "vfx_color": "#9dbbfa",
+      "template": "johto_heracross_megahorn"
+    },
+    "ch2_clang_call": {
+      "display_name": "CLANG CALL",
+      "type": "bug",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.44,
+      "cooldown": 0,
+      "vfx_profile": "johto_houndour_pack_call",
+      "sfx": "status_buff",
+      "status_target": "area_ally",
+      "radius": 108,
+      "status": "partner_attack",
+      "duration": 2.1,
+      "template": "johto_houndour_howl"
+    },
+    "ch2_hand_beam": {
+      "display_name": "CLOCK HAND BEAM",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 20.6,
+      "range": 199,
+      "windup": 0.37,
+      "cooldown": 2.6,
+      "vfx_profile": "psybeam",
+      "sfx": "cast_swish",
+      "projectile_speed": 367,
+      "action_start_interval": 2.09,
+      "template": "johto_girafarig_psybeam"
+    },
+    "ch2_hourly_chime": {
+      "display_name": "HOURLY CHIME",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.85,
+      "cooldown": 11.2,
+      "vfx_profile": "hypnosis",
+      "sfx": "status_sleep",
+      "action_start_interval": 1.9,
+      "status": "sleep",
+      "duration": 0.85,
+      "status_target": "enemy",
+      "target": "enemy",
+      "template": "johto_hoothoot_hypnosis"
+    },
+    "ch2_midnight_strike": {
+      "display_name": "MIDNIGHT STRIKE",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 32.0,
+      "range": 195,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_xatu_future",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 125,
+      "template": "johto_xatu_future_sight"
+    },
+    "ch2_stop_the_clock": {
+      "display_name": "STOP THE CLOCK",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 150,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_murkrow_flock",
+      "sfx": "status_buff",
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 2.4,
+      "template": "johto_murkrow_quash"
+    },
+    "ch2_paper_edge": {
+      "display_name": "PAPER EDGE",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 15.0,
+      "range": 205,
+      "windup": 0.37,
+      "cooldown": 2.35,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "action_start_interval": 1.9,
+      "projectile_speed": 325,
+      "template": "johto_hoothoot_air_cutter"
+    },
+    "ch2_fold_glide": {
+      "display_name": "FOLD GLIDE",
+      "type": "flying",
+      "kind": "dash",
+      "power": 21.2,
+      "range": 116,
+      "windup": 0.28,
+      "cooldown": 3.62,
+      "vfx_profile": "johto_delibird_dive",
+      "sfx": "cast_swish",
+      "dash_distance": 106,
+      "dash_speed": 390,
+      "dash_min_edge": 15,
+      "dash_contact_only": true,
+      "action_start_interval": 2.03,
+      "template": "johto_delibird_drill_peck"
+    },
+    "ch2_thousand_cranes": {
+      "display_name": "THOUSAND CRANES",
+      "type": "flying",
+      "kind": "signature",
+      "power": 26.0,
+      "range": 165,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_noctowl_hurricane",
+      "sfx": "cast_swish",
+      "shape": "circle",
+      "radius": 120,
+      "template": "johto_noctowl_hurricane"
+    },
+    "ch2_wish_fold": {
+      "display_name": "WISHING FOLD",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 114,
+      "windup": 0.52,
+      "cooldown": 8.65,
+      "vfx_profile": "johto_togepi_ward",
+      "sfx": "status_buff",
+      "action_start_interval": 1.98,
+      "status": "crit_guard",
+      "duration": 2.5,
+      "status_target": "area_ally",
+      "template": "johto_togepi_safeguard"
+    }
+  },
+  "loadouts": {
+    "platcat": {
+      "moves": [
+        "ch2_whisker_swipe",
+        "ch2_platform_dash"
+      ],
+      "signature": "ch2_last_train_bell",
+      "partner_skill": "ch2_on_time",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "alleyhound": {
+      "moves": [
+        "ch2_alley_bite",
+        "ch2_can_kick"
+      ],
+      "signature": "ch2_night_patrol",
+      "partner_skill": "ch2_stand_guard",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "lanewarden": {
+      "moves": [
+        "ch2_alley_bite",
+        "ch2_guard_rush"
+      ],
+      "signature": "ch2_night_patrol",
+      "partner_skill": "ch2_stand_guard",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "steamsnail": {
+      "moves": [
+        "ch2_steam_puff",
+        "ch2_shell_tuck"
+      ],
+      "signature": "ch2_full_steam",
+      "partner_skill": "ch2_warm_boiler",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "locoshell": {
+      "moves": [
+        "ch2_piston_ram",
+        "ch2_shell_tuck"
+      ],
+      "signature": "ch2_full_steam",
+      "partner_skill": "ch2_warm_boiler",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "tinbeetle": {
+      "moves": [
+        "ch2_tin_ram",
+        "ch2_rivet_volley"
+      ],
+      "signature": "ch2_switchback_crash",
+      "partner_skill": "ch2_clang_call",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "clockowl": {
+      "moves": [
+        "ch2_hand_beam",
+        "ch2_hourly_chime"
+      ],
+      "signature": "ch2_midnight_strike",
+      "partner_skill": "ch2_stop_the_clock",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "origrane": {
+      "moves": [
+        "ch2_paper_edge",
+        "ch2_fold_glide"
+      ],
+      "signature": "ch2_thousand_cranes",
+      "partner_skill": "ch2_wish_fold",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    }
+  },
+  "partner_forms": {
+    "platcat": "tailwind_cover",
+    "alleyhound": "shadow_hunt",
+    "lanewarden": "shadow_hunt",
+    "steamsnail": "stone_guard",
+    "locoshell": "stone_guard",
+    "tinbeetle": "rock_break",
+    "clockowl": "dream_lock",
+    "origrane": "wind_chase"
+  },
+  "egg_tiers": {
+    "common": [
+      "platcat"
+    ],
+    "uncommon": [
+      "alleyhound",
+      "steamsnail"
+    ],
+    "rare": [
+      "tinbeetle",
+      "clockowl",
+      "origrane"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "platcat"
+    ],
+    "uncommon": [
+      "alleyhound",
+      "steamsnail"
+    ],
+    "rare": [
+      "tinbeetle",
+      "clockowl",
+      "origrane"
+    ]
+  },
+  "ultimate_profiles": {
+    "ch2_last_train_bell": "ring",
+    "ch2_night_patrol": "aura",
+    "ch2_full_steam": "quake",
+    "ch2_switchback_crash": "dash",
+    "ch2_midnight_strike": "orb",
+    "ch2_thousand_cranes": "storm"
+  },
+  "sources": {
+    "species": "docs/content_expansion_plan.md §3 M2",
+    "sprites": "tools/prologue/art_gen/chapter2.py"
+  }
+}

@@ -40,7 +40,7 @@ class Journey(unittest.TestCase):
             self.assertTrue(route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
-        for kind,n in [('boss',6),('elite',14),('legend',5),('gym',3)]:
+        for kind,n in [('boss',9),('elite',16),('legend',5),('gym',6)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_bay_both_orders_and_no_double_claim(self):
