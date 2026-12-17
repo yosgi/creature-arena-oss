@@ -6,7 +6,8 @@
   },
   "evolution": {
     "default": [5, 10],
-    "families": {"hollowbadger": [11], "crimsonhart": [12]}
+    "families": {"hollowbadger": [11], "crimsonhart": [12], "alleyhound": [13], "steamsnail": [13],
+                 "pidgey": [12, 18], "oddish": [12, 18], "diglett": [14], "magnemite": [14], "venonat": [13]}
   },
   "stat_growth": {
     "step": 0.02,

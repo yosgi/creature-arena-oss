@@ -1,0 +1,12 @@
+{
+  "family_id": "tinbeetle",
+  "role": "all_rounder",
+  "batch": "chapter2",
+  "forms": {
+    "tinbeetle": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "charger"
+    }
+  }
+}

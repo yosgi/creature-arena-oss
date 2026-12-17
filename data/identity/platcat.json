@@ -1,0 +1,12 @@
+{
+  "family_id": "platcat",
+  "role": "speedster",
+  "batch": "chapter2",
+  "forms": {
+    "platcat": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

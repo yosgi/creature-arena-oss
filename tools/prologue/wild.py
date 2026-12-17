@@ -20,7 +20,7 @@ POPULATION = 36
 WILD_HEALTH = .75
 from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
-                        CHAPTER1_SPECIES,CHAPTER1_LEVELS,CHAPTER1_AGGRESSIVE,GATE_CLEARANCE)
+                        CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
 from journey import Expedition, SPOTS, TRACKS,traits
 # 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
 from chapter1 import ChapterOne
@@ -157,7 +157,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         if zone.get('night_key')==key and hasattr(self,'sky') and not self.life.night(self.now):
             # 夜行的雾翅蛾：白天抽到它就再抽一次（开局的保底位不受影响）。
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
-        if key in CHAPTER1_AGGRESSIVE and not calm_spot(z,spot):
+        if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]
             if options:
@@ -165,7 +165,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
-        band = CHAPTER1_LEVELS.get(key, zone['wild'])
+        band = SPECIES_LEVELS.get(key, zone['wild'])
         self.wild[self.serial] = dict(id=self.serial, region=z, key=key, home=spot, pos=list(spot), face=0,
             level=self.rng.randint(*band), rank=POOLS[z].index(key) if key in POOLS[z] else 4,
             until=0, down=0, down_by=None, wary=0, velocity=(0,0), next=self.now+self.rng.uniform(1,5))
@@ -622,7 +622,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne):
         dest = [x+vx*dt,y+vy*dt]
         walls = self.wild_walls(m['region'])
         # 第一章的好斗物种追人也不会追到出入口跟前（验收第 5 条）。
-        calm = m['key'] not in CHAPTER1_AGGRESSIVE or calm_spot(m['region'],dest)
+        calm = m['key'] not in ROAMING_AGGRESSIVE or calm_spot(m['region'],dest)
         if calm and self.now < m['until'] and clear(dest,m['region'],walls) and visible(m['pos'],dest,m['region'],walls):
             m['pos'] = dest
         else:
