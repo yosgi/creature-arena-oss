@@ -84,6 +84,39 @@ for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei',
                          ('ho-oh','tide_town',27,31,'lava')]:
     spot(key,Z(zid),x,y,LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
          **({'power':{'entei':2.8,'mew':1.6}[key]} if key in ('entei','mew') else {}))
+
+# ---- 枫桥双人道馆（第一章收尾，见 docs/content_expansion_plan.md M1）----
+# 馆主是车站便当铺的双胞胎：姐姐阿穗、弟弟阿麦，信条「两个人吃饭才香」。
+# 阿穗领衔：红枫鹿的进化形炽枫鹿 Lv12，替补孵巢鸟、啄木小鹟 Lv10；阿麦带一只枫铃鼠坐第二席。
+# 这座道馆只能两人一起打（duo）：双人时两位玩家都出牌，单人由 AI 同伴（劲敌）接第二席，
+# 走的是 Trial 现成的合作席位（solo 时第二席自动托管）。倍率由 balance_report.py --only=maple 定。
+MAPLE_GYM=dict(name='枫桥双人道馆',kind='gym',form='emberstag',level=12,terrain='grass',
+               bench=['nestkeeper','tapwren'],bench_level=10,ally='mapleling',ally_level=10,ally_power=1.0,
+               power=1.25,badge='枫叶徽章',duo=True)
+# 枫桥镇的两处钩子：拿到枫叶徽章后，售票处发回程票，站台长椅可以约劲敌战。
+MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
+             'station_bench':dict(name='站台长椅',kind='hook',form='')}
+# 三处地点的坐标归地图分支（regions.py 新增 maple_bridge 与 room.maple_gym 时一并给出）。
+# 这里的坐标只是占位：区域不存在时不登记，测试用补丁放一个临时地点。
+MAPLE_PLACES={'maple':('room.maple_gym',32,20),'ticket_booth':('maple_bridge',30,24),
+              'station_bench':('maple_bridge',36,24)}
+
+
+def install_maple(places=None):
+    """把枫桥三处地点登记进 SPOTS。区域还没画出来的跳过；返回登记了哪些。"""
+    from regions import REGION_INDEX
+    done=[]
+    for key,(rid,x,y) in (places or MAPLE_PLACES).items():
+        if rid not in REGION_INDEX:continue
+        content=dict(MAPLE_GYM if key=='maple' else MAPLE_HOOKS[key])
+        name,kind,form=content.pop('name'),content.pop('kind'),content.pop('form')
+        level=content.pop('level',0)
+        spot(key,Z(rid),x,y,name,kind,form,level,**content)
+        done.append(key)
+    return done
+
+
+install_maple()
 # 精英不会站在第一处足迹上。每只沿两处新痕迹走到藏身处，等它现身后才能挑战。
 # 文案依次为：第二处痕迹、第三处痕迹、藏身处、现身，最后一项是现身条件未满足时的提示。
 TRAIL_TEXT={
@@ -167,6 +200,9 @@ TRACKS=[[key,name,Z(a),Z(b)] for key,name,a,b in [
     ['school','放学小路','mist_pines','windmill_meadow'],['rock','穿岩隧道','rocky_shore','moonview_cave'],
     ['lamp','矿灯小径','moonview_cave','north_wind'],['ford','浅水航道','starfall_lake','white_sand']]]
 DUEL=dict(id='duel',kind='duel',name='劲敌对战')
+# 枫桥站台长椅上约的劲敌战：规则和手记里的「劲敌对战」一样，只是真实胜负另记进纪念册。
+BENCH_DUEL=dict(id='bench_duel',kind='duel',name='站台长椅的劲敌战')
+DUELS={'duel':DUEL,'bench_duel':BENCH_DUEL}
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
 CLUES={
@@ -190,7 +226,23 @@ DETAIL={
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
     'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
     'wind':'风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
+    'maple':'便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。'
+            '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。',
 }
+# 枫桥镇钩子的台词。{other} 是同行的人（好友，或单人时的 AI 劲敌）。
+MAPLE_TEXT={
+    'booth_before':'售票处的窗口半开着。售票员推了推眼镜：「回程票？等你们从道馆出来再说吧。'
+                   '阿穗他们家的饭，可不是那么好吃的。」',
+    'booth_ready':'售票员看见你胸前的枫叶徽章，笑了。「双胞胎那边打过电话了。'
+                  '喏，六点十分那班，最后一趟回海边的车。」',
+    'booth_done':'回程票夹在纪念册里。六点十分，最后一趟回海边的车。',
+    'bench_before':'站台长椅上落了几片红叶，远处传来车站的钟声。等道馆那边的事办完，再来坐一会儿吧。',
+    'bench_ready':'长椅还带着太阳晒过的温度。{other}在你旁边坐下：「刚才那场我们是一伙的。现在……要不要比一比？」',
+    'bench_busy':'站台上正打得热闹，等这一场结束吧。',
+}
+# 纪念册（keepsakes）：每人一份，按 id 去重，存进存档 data.keepsakes。
+KEEPSAKE_LIMIT=40
+
 # 第一次赢下之后写进手记的一句话。精英、道馆与传说各有自己的反应。
 AFTER={
     'elite0':'月亮伊布眯起眼睛，环纹的光慢慢暗了下去。它转身走回了树根下。',
@@ -207,6 +259,8 @@ AFTER={
     'elite11':'勾魂眼嘿嘿笑着，丢给你一颗碎宝石，钻回了船底。',
     'tide':'海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」',
     'wind':'铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」',
+    'maple':'阿穗和阿麦一人一边，把枫叶徽章放进你们手心。「第一枚双人徽章，要两个人一起收好。」'
+            '「饭凉了就不香了，记得常回来。」',
     'raikou':'雷公仰头长啸，雷光一闪，它已经站在了远处的山脊上。',
     'entei':'炎帝看了你很久，地面的热气渐渐散了。',
     'suicune':'水君轻轻点了点泉面，泉水比刚才更清了。',
@@ -248,6 +302,7 @@ class Expedition:
         self.ballots={}
         self.next_search=[0,0]
         self.lurk=[None,None]
+        self.keepsakes=[[],[]]
         self.start_weather()
         for m in self.wild.values():self.give_traits(m)
 
@@ -258,6 +313,67 @@ class Expedition:
     def record(self,i,line):
         self.log[i].append(line)
         self.log[i]=self.log[i][-100:]
+
+    # ---- 纪念册 ----
+    def keep(self,i,key,title,text,**extra):
+        """写一页纪念册。同一 id 只留一页（再写就覆盖原位），返回这一页。"""
+        book=self.keepsakes[i]
+        page=dict(id=key,title=title,text=text,at=round(self.now,1),**extra)
+        for n,old in enumerate(book):
+            if old.get('id')==key:
+                book[n]=page
+                return page
+        book.append(page)
+        del book[:-KEEPSAKE_LIMIT]
+        return page
+
+    def keepsake(self,i,key):
+        return next((p for p in self.keepsakes[i] if p.get('id')==key),None)
+
+    def partner_name(self,i):
+        return self.players[1-i].get('name') or ('同伴' if self.solo else '好友')
+
+    # ---- 枫桥镇：售票处与站台长椅 ----
+    def maple_badge(self,i):
+        return self.seen[i].get('maple')=='胜利'
+
+    def hook_text(self,i,key,add):
+        if key=='ticket_booth':
+            if not self.maple_badge(i):return MAPLE_TEXT['booth_before']
+            if self.keepsake(i,'return_ticket'):return MAPLE_TEXT['booth_done']
+            add('ticket','收下回程票')
+            return MAPLE_TEXT['booth_ready']
+        if key=='station_bench':
+            if not self.maple_badge(i):return MAPLE_TEXT['bench_before']
+            if 'bench_duel' in self.busy_sites:return MAPLE_TEXT['bench_busy']
+            add('bench','约一场劲敌战')
+            text=MAPLE_TEXT['bench_ready'].format(other=self.partner_name(i))
+            page=self.keepsake(i,'bench_duel')
+            if page:text+='\n纪念册 · '+page['text']
+            return text
+        return ''
+
+    def claim_ticket(self,i):
+        """六点十分的回程票：拿到枫叶徽章以后才发，每人一张。"""
+        if not self.maple_badge(i) or self.keepsake(i,'return_ticket'):return
+        self.keep(i,'return_ticket','六点十分的回程票','枫桥站 → 潮汐镇，18:10 发车。票根上盖着一枚小小的枫叶章。')
+        self.record(i,'收下了六点十分的回程票。')
+        self.want_save=True
+        self.notice(i,'六点十分的回程票收进了纪念册。')
+
+    def bench_result(self,i,result):
+        """站台长椅劲敌战的真实胜负：第一场记下来，之后累计战绩。"""
+        page=self.keepsake(i,'bench_duel') or {}
+        old=page.get('tally')
+        tally=[n if type(n) is int and n>=0 else 0 for n in (old if isinstance(old,list) else [])][:3]
+        tally+=[0]*(3-len(tally))
+        tally[{'victory':0,'loss':1,'draw':2}[result]]+=1
+        word={'victory':'胜利','loss':'落败','draw':'平手'}[result]
+        first=page.get('first') or word
+        other=self.partner_name(i)
+        self.keep(i,'bench_duel','站台长椅的劲敌战',
+                  '第一场 · %s。和%s在长椅前一共比了 %d 场：%d 胜 %d 负 %d 平。'%(first,other,sum(tally),*tally),
+                  tally=tally,first=first,last=word)
 
     # ---- 徽章与等级上限 ----
     def badge_count(self,i):
@@ -463,6 +579,8 @@ class Expedition:
                         buttons=buttons,form='',level=0,stage=stage)
         elif key=='nest' and key in self.flags:
             text='蜂群追来了！快离开巢穴。'
+        elif kind=='hook':
+            text=self.hook_text(i,key,add)
         elif kind=='clue':
             if key.startswith('net'):
                 text='渔线勒住了鲤鱼王的尾鳍。水面上有一道影子，游了回来。'
@@ -498,8 +616,12 @@ class Expedition:
                 text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
             if key not in self.busy_sites and not (key=='village' and self.flags.get(key)=='散去幻境'):
                 if len(self.books[i])>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
-                add('fight','独自挑战')
-                add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
+                if s.get('duo'):
+                    # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
+                    add('coop','和 AI 同伴一起挑战' if self.solo or self.offline[1-i] else '邀请好友一起挑战')
+                else:
+                    add('fight','独自挑战')
+                    add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
             elif key in self.busy_sites:text='这里已经有人在挑战了。'
             if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
             if key=='bay' and key in self.flags:text+='　它认出了你。'
@@ -528,6 +650,8 @@ class Expedition:
             self.lurk[i]=(key,self.now+stay,list(self.players[i]['pos']))
             return self.notice(i,'你屏住呼吸，等它出来……' if not self.players[i]['sneak'] else '你压低身子，悄悄等着……')
         if cmd in ('fight','coop'):return self.request(i,key,cmd=='coop')
+        if cmd=='ticket':return self.claim_ticket(i)
+        if cmd=='bench':return self.request(i,'bench_duel')
         if cmd=='recommend':
             team=self.suggested(i,key)
             self.party[i][:]=team
@@ -583,7 +707,9 @@ class Expedition:
         self.cross(i,dict(to=b if z==a else a,landing=(32,24)))
 
     def request(self,i,key,team=True):
-        duel=key=='duel'
+        duel=key in DUELS
+        # 双人道馆只能两人一起打。
+        if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
         j=1-i
         if team and (self.fights[j] or self.results[j] and not self.offline[j]):
@@ -595,7 +721,7 @@ class Expedition:
         if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
         self.ticket+=1
         self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,
-                         name='劲敌对战' if duel else '共同挑战 · '+SPOTS[key]['name'])
+                         name=DUELS[key]['name'] if duel else '共同挑战 · '+SPOTS[key]['name'])
         self.notice(i,'邀请已送到。')
 
     def reply(self,i,value):
@@ -606,14 +732,14 @@ class Expedition:
         self.invite=None
         if not value[1]:return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
-        if v['id']!='duel':
+        if v['id'] not in DUELS:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:
                 return self.announce('发起人离开了挑战地点。')
         self.begin_trial(v['host'],v['id'],True)
 
     def begin_trial(self,i,key,team):
-        site=DUEL if key=='duel' else SPOTS[key]
+        site=DUELS[key] if key in DUELS else SPOTS[key]
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
@@ -667,12 +793,17 @@ class Expedition:
                     if result!='draw':self.stats[i]['wins' if won else 'losses']+=1
                     if 'firstDuel' not in self.seen[i]:self.seen[i]['firstDuel']=line
                 if trial.coop:self.stats[i]['coops']+=1
+                if k=='bench_duel':self.bench_result(i,result)
             if won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
                 if site.get('badge') and fresh:
                     line+=' · 获得'+site['badge']
                     self.refresh_caps(i)
+                    if site.get('duo'):
+                        self.keep(i,'maple_badge','第一枚双人徽章',
+                                  site['badge']+' · 和'+self.partner_name(i)+'一起在'+site['name']+'拿到。')
+                    self.want_save=True
                 if fresh and k in AFTER:self.record(i,AFTER[k])
                 prize=18 if fresh else 4
                 self.life.coins[i]+=prize
@@ -819,4 +950,4 @@ class Expedition:
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo)
+                    bot=self.offline[1-i] or self.solo,keepsakes=[dict(p) for p in self.keepsakes[i]])

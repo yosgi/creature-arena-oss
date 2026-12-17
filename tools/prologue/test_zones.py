@@ -66,7 +66,8 @@ class Ids(unittest.TestCase):
         self.assertEqual({'room.lab', 'room.tackle_shop', 'room.bakery', 'room.herbalist'},
                          {ROOM_TABLE[n][0] for n in GOODS})
         self.assertTrue(all(z < OUTDOORS for z in PIERS))
-        self.assertTrue(all(s['z'] < OUTDOORS for s in SPOTS.values()))
+        # 枫桥双人道馆是唯一放在室内的地点（room.maple_gym）。
+        self.assertTrue(all(s['z'] < OUTDOORS for s in SPOTS.values() if s['id'] != 'maple'))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
         # 每间屋子的门在所属野外里，出门回到那片野外。
         for n, (z, x, y, *_) in enumerate(ROOMS):

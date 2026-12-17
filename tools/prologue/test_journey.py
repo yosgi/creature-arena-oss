@@ -38,7 +38,8 @@ class Journey(unittest.TestCase):
             self.assertTrue(route(HOME,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
-        for kind,n in [('boss',5),('elite',12),('legend',5),('gym',2)]:
+        # 枫桥双人道馆在地图分支画出 room.maple_gym 后才登记。
+        for kind,n in [('boss',5),('elite',12),('legend',5),('gym',2+('maple' in SPOTS))]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_bay_both_orders_and_no_double_claim(self):

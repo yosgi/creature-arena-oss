@@ -117,12 +117,26 @@ def snapshot(r):
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
     return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
-             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown')},
+             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes')},
         life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
         skills=f.skill_state()))
+
+
+def clean_keepsakes(raw):
+    """每人一份纪念册：只留带字符串 id / title / text 的页，同一 id 只留第一页。"""
+    out=[]
+    for row in (raw if isinstance(raw,list) else [])[:2]:
+        pages,ids=[],set()
+        for page in row if isinstance(row,list) else []:
+            if not isinstance(page,dict) or not all(isinstance(page.get(k),str) for k in ('id','title','text')):continue
+            if page['id'] in ids:continue
+            ids.add(page['id'])
+            pages.append(dict(page))
+        out.append(pages)
+    return out+[[] for _ in range(2-len(out))]
 
 
 def checkpoint(r):
@@ -171,6 +185,8 @@ def restore(r,key):
     f=g.field=Field(g.players,g.solo)
     for i,p in enumerate(g.players):p.update(first[i])
     for k,x in v['data'].items():setattr(f,k,x)
+    # 纪念册（v2 追加字段）：旧存档没有，坏数据按空册处理。
+    f.keepsakes=clean_keepsakes(v['data'].get('keepsakes'))
     for k,x in v['life'].items():setattr(f.life,k,x)
     f.life.found=set(v['found'])
     f.finds=list(map(set,v['finds']))
