@@ -25,6 +25,15 @@ export const VARIANTS = {
   autumn: { bpm: 70, arp: 'marimba', perc: 'brush', bright: 3600, swing: 0.16 },
   bright: { bpm: 86, lead: 'pluck', arp: 'marimba', perc: 'soft', bright: 5800, swing: 0.08 },
   station: { chime: [12, 16, 19, 24] },
+  // 第三章：
+  //   deep      常青深林：低音、慢、混响更大（密林）
+  //   harp      古树之心：拨弦琶音当竖琴动机，留给传说
+  //   ruins     风蚀石阵：town 的调式换成带降二级的古调，手鼓，像风吹过石缝
+  //   sandglass 沙下回廊：cave 加更长的回声，乐句开头一串细碎的钟音像沙漏
+  deep: { bpm: 64, root: 62, bright: 2800, send: 0.5, perc: 'brush', swing: 0.1 },
+  harp: { bpm: 72, lead: 'flute', arp: 'pluck', bright: 4800, send: 0.45, swing: 0.06 },
+  ruins: { bpm: 74, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 3800, send: 0.4, swing: 0 },
+  sandglass: { bpm: 62, send: 0.65, chime: [24, 22, 19, 17] },
 }
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
