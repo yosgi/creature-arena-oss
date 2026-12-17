@@ -312,11 +312,11 @@ function fillPrefs(box) {
   const vol = Math.round(audio.getVolumes().master * 100)
   const run = state?.scene.kind === 'field' ? !!state.players[me].run : !!runPref()
   box.innerHTML = '<h3>设置</h3>' +
-    '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>' +
+    (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
     '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
     '<div class="prefRow"><span>一直跑<small>Shift · 手柄按下左摇杆 · 摇杆推到底</small></span><button id="prefRun" aria-pressed="' + run + '">' + (run ? '开' : '关') + '</button></div>' +
     '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
-  $('prefMusic').onclick = () => setMusic(!enabled)
+  if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
   const step = (d) => {
     audio.setVolumes({ master: Math.round(Math.min(1, Math.max(0, audio.getVolumes().master + d)) * 10) / 10 })
     music()
@@ -1704,7 +1704,8 @@ async function boot() {
     await art.init(data)
     if (couchSeat === 2) $('sound').hidden = true
     // 记住的音乐开关。浏览器要等第一次点击或按键才出声（见文件末尾的解锁）。
-    if (safeGet('prologue.music') === '1') setMusic(true)
+    // 同屏 2P 不放音乐（1P 那边放），只留音效：不读 2P 存的音乐开关，免得菜单和对战的 mp3 放两遍。
+    if (couchSeat !== 2 && safeGet('prologue.music') === '1') setMusic(true)
   } catch {
     panel('<p>素材加载中断</p>' + btn('reload', '重新载入'))
     on('reload', () => location.reload())

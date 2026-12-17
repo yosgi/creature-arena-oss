@@ -130,6 +130,7 @@ class Field(Expedition, Signposts, FieldSkills):
 
         self.local[z][self.serial] = self.wild[self.serial]
         if hasattr(self,'eco'):self.give_traits(self.wild[self.serial])
+        return self.wild[self.serial]
 
     def take(self,m):
         del self.local[m['region']][m['id']]
@@ -197,12 +198,18 @@ class Field(Expedition, Signposts, FieldSkills):
         # Reserve by removing it from the shared field in the same server action.
         self.take(m)
 
+    def requeue(self,m):
+        # 栖息地叫来的稀有伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
+        if m.get('habitat') is not None or self.pocket_home(m['region'],m['home']):
+            return
+        self.respawn.append((self.now+35,m['region'],m['home']))
+
     def remove(self,i,m,caught,coins=True):
         coins = 3+m["rank"] if coins else 0
         self.life.coins[i] += coins
         if caught:
             self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)))
-        self.respawn.append((self.now+35,m['region'],m['home']))
+        self.requeue(m)
         return coins
 
     def knock_down(self,i,m):
@@ -230,7 +237,7 @@ class Field(Expedition, Signposts, FieldSkills):
             m = self.wild.get(ident)
             if not m: continue
             self.take(m)
-            self.respawn.append((self.now+35,m['region'],m['home']))
+            self.requeue(m)
             if m['down_by'] is not None:
                 self.notice(m['down_by'],FORMS[m['key']]+'爬起来跑进了草丛。')
 

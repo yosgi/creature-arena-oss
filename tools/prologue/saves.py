@@ -1,5 +1,6 @@
 """Versioned room checkpoints. No peer messages, pipes or in-progress simulations on disk."""
 import hashlib
+import logging
 import json
 import os
 from pathlib import Path
@@ -82,6 +83,10 @@ def restore(r,key):
         f.signs=migrate_signs(f.visited,f.finds,f.seen)
     # 旧存档没有 skills：障碍都在原位。
     f.load_skills(v.get('skills'))
+    try:
+        f.unstick()
+    except Exception:
+        logging.exception('unstick after restore failed')
     f.wild.clear()
     for group in f.local:group.clear()
     for m in v['monsters']:

@@ -165,6 +165,8 @@ class FieldSkills:
             spot = center(tx, ty)
             if any(q['region'] == o['z'] and math.dist(q['pos'], spot) < 18 for q in self.players):
                 return self.notice(i, '石头那边有人，先让一让。')
+            if any(m['region'] == o['z'] and math.dist(m['pos'], spot) < 18 for m in self.wild.values()):
+                return self.notice(i, '石头那边有野生伙伴，等它走开。')
         self.stop(i)
         from wild import direction
         p['face'] = direction(u-p['pos'][0], v-p['pos'][1])
@@ -181,6 +183,28 @@ class FieldSkills:
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
 
+    def pocket_home(self, z, home):
+        """野生伙伴的出生点落在障碍格或栖息地里：这类不再原地补位（旧存档里可能有）。"""
+        if not 0 <= z < OUTDOORS:
+            return False
+        c = cell(home)
+        return any(c in ((o['x'], o['y']), tuple(o.get('to') or ()), tuple(o.get('inside') or ())) for o in BY_ZONE[z])
+
+    def unstick(self):
+        """读档时：旧存档的人可能正站在现在的障碍格上，或被关在障碍后面的角落里，挪到本区路牌旁。"""
+        from regions import route, sign_landing
+        for i, p in enumerate(self.players):
+            z = p['region']
+            if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
+                continue
+            walls = self.walls(i, z)
+            dest = center(*sign_landing(z))
+            stuck = cell(p['pos']) in walls or (math.dist(p['pos'], dest) > 24 and
+                                                not route(p['pos'], dest, z, travel=True, blocked=walls))
+            if stuck:
+                p['pos'] = list(dest)
+                self.paths[i] = []
+
     def zone_name(self, z):
         from regions import NAMES
         return NAMES[z]
@@ -192,11 +216,14 @@ class FieldSkills:
             return
         x, y = o['inside']
         home = center(x, y)
-        if any(m['region'] == o['z'] and math.dist(m['home'], home) < 1 for m in self.wild.values()):
+        # 只认栖息地自己叫来的那一只（带 habitat 标记）；它走了不补位（见 wild.requeue），下次开门再叫。
+        if any(m.get('habitat') == oid for m in self.wild.values()):
             return
         self.habitats[oid] = self.now
         key = self.rng.choice(POOLS[o['z']][4:6])
-        self.spawn(o['z'], home, key)
+        m = self.spawn(o['z'], home, key)
+        if isinstance(m, dict):
+            m['habitat'] = oid
 
     # ---- 每帧 ----
     def tick_skills(self):
@@ -214,8 +241,7 @@ class FieldSkills:
                 zones = here if self.solo else {self.players[seat]['region']}
                 for oid in [k for k, t in done.items() if self.now-t >= DAY and OBSTACLES[k]['z'] not in zones]:
                     del done[oid]
-            for oid in [k for k, t in self.caches[seat].items() if self.now-t >= DAY]:
-                del self.caches[seat][oid]
+            # 角落里的道具每人只能拿一次，不会每天刷新（免得反复刷金币和球）。
         for i, p in enumerate(self.players):
             if self.solo and i:
                 continue

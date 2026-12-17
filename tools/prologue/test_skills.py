@@ -364,6 +364,51 @@ class Rules(unittest.TestCase):
         f.act(0, 'skill', o['id'])
         self.assertEqual(count+1, len(f.local[o['z']]))
 
+    def test_habitat_works_again_after_the_rare_one_leaves(self):
+        # 评审发现：稀有伙伴被抓走后原地补了普通伙伴，栖息地从此不再叫稀有的。
+        f = self.f
+        o = self.first('smash', 'habitat')
+        f.add_mon(0, member('machop', 4, o['z']))
+        self.stand(0, o)
+        f.act(0, 'skill', o['id'])
+        m = f.wild[f.serial]
+        self.assertEqual(m['habitat'], o['id'])
+        f.take(m)
+        f.remove(0, m, True)
+        self.assertFalse(any(q[2] == m['home'] for q in f.respawn))
+        f.now += DAY + 1
+        f.cleared[0].clear()
+        f.act(0, 'skill', o['id'])
+        self.assertTrue(any(q.get('habitat') == o['id'] for q in f.wild.values()))
+
+    def test_corner_items_are_one_time(self):
+        f = self.f
+        o = next(o for o in OBSTACLES if 'reward' in o)
+        f.caches[0][o['id']] = f.now
+        f.now += DAY * 3
+        f.tick_skills()
+        self.assertIn(o['id'], f.caches[0])
+
+    def test_boulder_not_pushed_onto_a_wild_partner(self):
+        f = self.f
+        o = self.first('strength', 'shortcut')
+        f.add_mon(0, member('machop', 4, o['z']))
+        self.stand(0, o)
+        m = next(iter(f.local[o['z']].values()))
+        m['pos'] = list(center(*o['to']))
+        f.act(0, 'skill', o['id'])
+        self.assertNotIn(o['id'], f.pushed)
+
+    def test_old_save_player_on_obstacle_is_moved(self):
+        f = self.f
+        o = self.first('cut', 'habitat')
+        f.players[0].update(region=o['z'], pos=list(center(o['x'], o['y'])))
+        f.unstick()
+        self.assertNotIn(tuple(cell(f.players[0]['pos'])), f.walls(0, o['z']))
+        f.players[0]['pos'] = list(center(*o['inside']))
+        f.unstick()
+        self.assertNotEqual(cell(f.players[0]['pos']), tuple(o['inside']))
+
     def test_solo_companion_shares_the_path(self):
         f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
         o = next(o for o in OBSTACLES if o['kind'] == 'cut')
