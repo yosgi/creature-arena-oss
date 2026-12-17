@@ -338,18 +338,63 @@ class Handover(Helpers, unittest.TestCase):
         self.assertEqual('done', h['state'])
 
     def test_solo_ai_brings_its_own_starter(self):
-        for outcome, result in (('B', 'loss'), ('draw', 'draw')):
-            f = field()
-            self.hand(f, 0, 5)
-            self.follow(f)
-            self.do(f, SWARM, 'volunteer')
-            trial = f.fights[0]
-            self.assertEqual([0, 1], trial.seats)
-            self.assertEqual({0: [0], 1: [0]}, trial.slots)
-            self.finish(f, outcome)
-            self.assertEqual(('done', result), (f.ch4['hold'][0]['state'], f.ch4['hold'][0]['result']))
-            self.assertEqual(5, f.life.bags[0]['balls'])
-            self.assertIn(chapter4.SWARM_RESULT[result], json.dumps(f.log, ensure_ascii=False))
+        f = field()
+        self.hand(f, 0, 5)
+        self.follow(f)
+        self.do(f, SWARM, 'volunteer')
+        trial = f.fights[0]
+        self.assertEqual([0, 1], trial.seats)
+        self.assertEqual({0: [0], 1: [0]}, trial.slots)
+        self.finish(f, 'draw')
+        self.assertEqual(('done', 'draw'), (f.ch4['hold'][0]['state'], f.ch4['hold'][0]['result']))
+        self.assertEqual(5, f.life.bags[0]['balls'])
+        self.assertIn(chapter4.SWARM_RESULT['draw'], json.dumps(f.log, ensure_ascii=False))
+
+    def test_solo_ai_starter_matches_the_player_for_this_battle_only(self):
+        """评审 E5：AI 劲敌的初始伙伴这一场至少和玩家的初始伙伴同级；存下来的伙伴册不变。"""
+        f = field()
+        f.books[0][0]['level'] = 17
+        f.books[1][0]['level'] = 6
+        saved = json.dumps(f.books[1])
+        self.hand(f, 0, 5)
+        self.follow(f)
+        self.do(f, SWARM, 'volunteer')
+        side = f.fights[0].game.spec['parties'][1]
+        self.assertEqual(17, side[0]['level'])
+        self.assertEqual(saved, json.dumps(f.books[1]))
+        f.fights[0].game.close()
+        # 普通的共同挑战（不是 starter_only）不抬等级。
+        g = field()
+        g.books[1][0]['level'] = 6
+        self.do(g, 'clocktower', 'coop')
+        self.assertEqual(6, g.fights[0].member(g, 1, 0)['level'])
+        g.fights[0].game.close()
+
+    def test_a_loss_can_be_retried_and_balls_come_back_once(self):
+        """评审 E5：输了不是终局。球继续保管，记号不用重找，可以再上；赢了以后才还球，而且只还一次。"""
+        f = field()
+        h = self.hand(f, 0, 8)
+        self.follow(f)
+        until = h['until']
+        self.do(f, SWARM, 'volunteer')
+        f.now += 100
+        self.finish(f, 'B')
+        self.assertEqual(('chasing', 8, 'loss'), (h['state'], h['balls'], h['result']))
+        self.assertGreaterEqual(h['until'], max(until, f.now + HOLD))
+        self.assertEqual(0, f.life.bags[0]['balls'])
+        self.assertIn(chapter4.SWARM_RESULT['loss'], json.dumps(f.log, ensure_ascii=False))
+        a = self.look(f, SWARM)
+        self.assertIn('volunteer', buttons(a))
+        self.assertIn('再试一次', a['text'])
+        self.assertIn('还在', self.look(f, 'hall_keeper')['text'])
+        self.do(f, SWARM, 'volunteer')
+        trial = self.finish(f, 'A')
+        self.assertEqual(('done', 0, 'victory'), (h['state'], h['balls'], h['result']))
+        self.assertEqual(8, f.life.bags[0]['balls'])
+        f.ch4_after_trial(trial, 'A')
+        f.ch4_after_trial(trial, 'B')
+        self.assertEqual(8, f.life.bags[0]['balls'])
+        self.assertEqual('done', h['state'])
 
     def test_both_seats_chasing_both_get_their_own_balls(self):
         f = field(solo=False)
@@ -428,7 +473,7 @@ class ClockTower(Helpers, unittest.TestCase):
             self.do(f, k, 'help')
         self.assertNotIn('help', buttons(self.look(f, 'clocktower')))
         self.do(f, 'ashore', 'repair')
-        self.assertIn('clock_fix', f.flags)
+        self.assertIn(chapter4.FIXED, f.flags)
         self.assertNotIn('repair', buttons(self.look(f, 'ashore')))
         self.do(f, 'clocktower', 'help')
         self.assertTrue(f.helped('clocktower'))
@@ -534,12 +579,12 @@ class Saves(Helpers, unittest.TestCase):
                 self.write(r, raw)
                 self.assertEqual(want, self.restored(r).ch4['hold'][0]['until'], bad)
             # 坏数据逐项丢回默认值：球数截到 0–30，记号只认本座位按顺序的前缀，状态不认识就清空。
-            raw['chapter4'] = {'hold': [dict(state='chasing', balls=99, until=1100.0, marks=['chase_a1', 'chase_a0']),
+            raw['chapter4'] = {'hold': [dict(state='chasing', balls=150, until=1100.0, marks=['chase_a1', 'chase_a0']),
                                         dict(state='odd', balls='x', marks='y')],
                                'code': ['yes', True], 'rescue': 3, 'faceless': [9, -1, 2]}
             self.write(r, raw)
             back = self.restored(r).ch4
-            self.assertEqual(dict(state='chasing', balls=30, until=1100.0, marks=[], result=None), back['hold'][0])
+            self.assertEqual(dict(state='chasing', balls=chapter4.MAX_HELD, until=1100.0, marks=[], result=None), back['hold'][0])
             self.assertEqual(chapter4.fresh_hold(), back['hold'][1])
             self.assertEqual([False, True], back['code'])
             self.assertEqual([False, False], back['rescue'])
@@ -622,6 +667,212 @@ class NothingEscapes(Helpers, unittest.TestCase):
         self.assertIsNot(f.ch4['hold'][0], f.ch4['hold'][1])
 
 
+class ReviewE1Softlock(Helpers, unittest.TestCase):
+    """评审 E1：两枚齿轮都找到、钟还没修、道馆已赢、托球已结束时，路牌指向霸主的下一步。
+    原来下一步是一个 flag（不是地点），view() 抛 KeyError，整个房间的广播停掉。"""
+
+    def state(self, solo):
+        f = field(solo=solo)
+        for i in (0, 1):
+            win(f, i, GYM)
+            f.ch4['code'][i] = True
+            f.ch4['hold'][i].update(state='done', result='victory')
+            f.seen[i]['hall_keeper'] = f.seen[i]['roster'] = '看过'
+        for k in GEARS:
+            f.flags[k] = 'x'
+        return f
+
+    def test_view_in_every_chapter_four_zone_and_room(self):
+        for solo in (True, False):
+            f = self.state(solo)
+            for rid in ZONE_IDS + ROOM_IDS:
+                for i in (0, 1):
+                    f.players[i].update(region=Z(rid), pos=center(5, 7) if rid.startswith('room.') else center(32, 24))
+                    v = f.view(i)
+                    self.assertEqual('ashore', v['goal']['id'], (rid, i))
+            # 修好以后路牌指回钟楼。
+            self.do(f, 'ashore', 'repair')
+            f.players[0].update(region=CLOCK, pos=center(32, 24))
+            self.assertEqual('clocktower', f.view(0)['goal']['id'])
+
+    def test_every_steps_entry_is_a_spot(self):
+        for boss, steps in journey.STEPS.items():
+            self.assertIn(boss, journey.SPOTS, boss)
+            for n in steps:
+                self.assertIn(n, journey.SPOTS, (boss, n))
+
+    def test_broadcast_survives_a_broken_view(self):
+        """一个座位的 view 抛异常时记日志，另一个座位照常收到更新。"""
+        import asyncio
+        import rooms
+
+        class Client:
+            def __init__(self):
+                self.sent = []
+                self.closed = False
+
+            async def send_json(self, obj):
+                self.sent.append(obj)
+
+            async def close(self):
+                self.closed = True
+        r = rooms.Room()
+        a, b = Client(), Client()
+        r.clients = [a, b]
+        calls = []
+
+        def view(i):
+            calls.append(i)
+            if i == 0:
+                raise KeyError('clock_fix')
+            return dict(kind='lobby')
+        with patch.object(r, 'connected', return_value=[True, True]), patch.object(r.game, 'view', side_effect=view), \
+                self.assertLogs(level='ERROR'):
+            asyncio.run(r.broadcast())
+        self.assertEqual([0, 1], calls)
+        self.assertEqual([], a.sent)
+        self.assertEqual(1, len(b.sent))
+        self.assertFalse(a.closed)
+
+
+class ReviewE2Balls(Helpers, unittest.TestCase):
+    """评审 E2：托球期间得到的球不能在取回时被背包上限截掉。"""
+
+    def test_shop_refuses_balls_while_holding(self):
+        from life import GOODS
+        f = field()
+        f.life.bags[0]['balls'] = 25
+        self.do(f, 'hall_keeper', 'handover')
+        n = next(iter(GOODS))
+        f.players[0].update(region=n + OUTDOORS, pos=center(5, 3))
+        f.life.speak(f, 0, n, True)
+        panel = f.life.talk[0]
+        slot = next(k for k, g in enumerate(GOODS[n]) if g[0] == 'balls')
+        coins = f.life.coins[0]
+        f.act(0, 'buy', [panel['id'], slot])
+        self.assertEqual((0, coins), (f.life.bags[0]['balls'], f.life.coins[0]))
+        self.assertEqual(chapter4.SHOP_HOLDING, f.life.talk[0]['message'])
+        # 取回以后照常能买。
+        self.do(f, 'hall_keeper', 'cancel')
+        f.players[0].update(region=n + OUTDOORS, pos=center(5, 3))
+        f.life.coins[0] = 100
+        f.life.bags[0]['balls'] = 20
+        f.life.speak(f, 0, n, True)
+        f.act(0, 'buy', [f.life.talk[0]['id'], slot])
+        self.assertGreater(f.life.bags[0]['balls'], 20)
+
+    def test_gains_during_the_hold_are_deferred_not_dropped(self):
+        f = field()
+        f.life.bags[0]['balls'] = 25
+        self.do(f, 'hall_keeper', 'handover')
+        # 芦苇、灯塔谢礼、角落补给：都先寄到会馆。
+        self.assertTrue(f.ch4_gain_balls(0, 3))
+        f.give_cache(0, ['balls', 2])
+        self.assertEqual((0, 30), (f.life.bags[0]['balls'], f.ch4['hold'][0]['balls']))
+        self.assertIn(chapter4.HELD_GAIN.format(n=2), f.notices[0][1])
+        coins = f.life.coins[0]
+        self.do(f, 'hall_keeper', 'cancel')
+        self.assertEqual((30, coins), (f.life.bags[0]['balls'], f.life.coins[0]))
+        self.assertFalse(f.ch4_gain_balls(0, 3))
+
+    def test_return_converts_overflow_to_coins(self):
+        f = field()
+        f.life.bags[0]['balls'] = 25
+        self.do(f, 'hall_keeper', 'handover')
+        f.ch4_gain_balls(0, 10)
+        f.life.bags[0]['balls'] = 4          # 比如上一章留下的、存档改过的
+        coins = f.life.coins[0]
+        self.do(f, 'hall_keeper', 'cancel')
+        self.assertEqual(30, f.life.bags[0]['balls'])
+        self.assertEqual(coins + 9 * chapter4.BALL_PRICE, f.life.coins[0])
+
+    def test_wild_win_does_not_refill_while_holding(self):
+        f = field()
+        self.do(f, 'hall_keeper', 'handover')
+        p = f.players[0]
+        p.update(region=WOODS, pos=center(30, 24))
+        m = f.spawn(WOODS, center(31, 24), 'umbrellow')
+        f.cooldown[0] = 0
+        f.act(0, 'challenge', m['id'])
+        self.assertIsNotNone(f.fights[0])
+        f.finish(0, 'victory')
+        self.assertIsNone(f.fights[0])
+        self.assertEqual(0, f.life.bags[0]['balls'])
+        # 没在托球：打赢以后照常送一个保底球。
+        g = field()
+        g.life.bags[0]['balls'] = 0
+        g.players[0].update(region=WOODS, pos=center(30, 24))
+        m = g.spawn(WOODS, center(31, 24), 'umbrellow')
+        g.cooldown[0] = 0
+        g.act(0, 'challenge', m['id'])
+        g.finish(0, 'victory')
+        self.assertEqual(1, g.life.bags[0]['balls'])
+
+
+class ReviewE3E4Invites(Helpers, unittest.TestCase):
+    def test_partner_needs_the_code_for_the_gym(self):
+        """评审 E3：好友没答应雾港规矩，不能跟着拿第 6 枚徽章（发邀请、接受邀请两头都查）。"""
+        f = field(solo=False)
+        self.do(f, GYM, 'code')
+        self.do(f, GYM, 'coop')
+        self.assertIsNone(f.invite)
+        self.assertIsNone(f.fights[0])
+        # 发邀请时好友答应过，接受前状态被改回去：接受也被挡。
+        f.ch4['code'][1] = True
+        self.do(f, GYM, 'coop')
+        v = f.invite
+        self.assertEqual(GYM, v['id'])
+        f.ch4['code'][1] = False
+        f.act(1, 'reply', [v['ticket'], True])
+        self.assertIsNone(f.fights[0])
+        self.assertNotEqual('胜利', f.seen[1].get(GYM))
+        # 两人都答应了：照常开打，两人都拿徽章。
+        self.do(f, GYM, 'code', 1)
+        self.do(f, GYM, 'coop')
+        f.act(1, 'reply', [f.invite['ticket'], True])
+        self.assertIsInstance(f.fights[0], Trial)
+        f.finish(0, 'A')
+        self.assertEqual(['胜利', '胜利'], [f.seen[i].get(GYM) for i in (0, 1)])
+        # 精英、钟楼的共同挑战不需要规矩。
+        g = field(solo=False)
+        self.do(g, 'clocktower', 'coop')
+        self.assertEqual('clocktower', g.invite['id'])
+
+    def test_solo_gym_coop_still_works(self):
+        f = field()
+        self.do(f, GYM, 'code')
+        self.do(f, GYM, 'coop')
+        self.assertEqual([0, 1], f.fights[0].seats)
+
+    def test_swarm_invite_dies_with_the_hold(self):
+        """评审 E4：发起人的托球结束（取消 / 过期）后，等着的自愿战邀请作废，接受也开不了。"""
+        f = field(solo=False)
+        f.life.bags[0]['balls'] = 5
+        self.do(f, 'hall_keeper', 'handover')
+        for k in MARKS[0]:
+            self.do(f, k, 'follow')
+        self.do(f, SWARM, 'volunteer')
+        v = f.invite
+        self.do(f, 'hall_keeper', 'cancel')
+        self.assertIsNone(f.invite)
+        f.act(1, 'reply', [v['ticket'], True])
+        self.assertIsNone(f.fights[0])
+        # 过期也一样；就算邀请还挂着（比如旧版本留下的），接受时再查一遍。
+        self.do(f, 'hall_keeper', 'handover')
+        for k in MARKS[0]:
+            self.do(f, k, 'follow')
+        self.do(f, SWARM, 'volunteer')
+        v = dict(f.invite)
+        f.now = f.ch4['hold'][0]['until'] + 1
+        f.tick(.1)
+        self.assertIsNone(f.invite)
+        v['until'] = f.now + 30
+        f.invite = v
+        f.act(1, 'reply', [v['ticket'], True])
+        self.assertIsNone(f.fights[0])
+        self.assertNotEqual('胜利', f.seen[0].get(SWARM))
+
+
 class Text(Helpers, unittest.TestCase):
     """验收：第四章的任何文案、存档字段和给客户端的数据都不出现「白川」，也不出现「实验」「十年」。"""
 
@@ -677,6 +928,48 @@ class Text(Helpers, unittest.TestCase):
         views.append(json.dumps(f.ch4_state(), ensure_ascii=False))
         views.append(json.dumps(f.log, ensure_ascii=False))
         return views
+
+    def test_rescue_beat_after_a_real_lighthouse_ending(self):
+        """评审 E6：真的走完第一章灯塔的结局（日志里有第一章自己的那句），再去修船坊。
+        第四章这之后写出的日志、提示、面板文字都不出现禁用词，也不暗示徽章背面刻的字、不说两枚一样。"""
+        f = field()
+        tide = Z('tide_town')
+        f.finds[0].update(journey.LAMP_ROOMS)
+        f.life.offset = 18 * 20 - f.now
+        s = journey.SPOTS['lamplight']
+        f.players[0].update(region=tide, pos=center(s['x'], s['y']))
+        f.panel[0] = None
+        f.act(0, 'site', 'lamplight')
+        a = f.view(0)['trip']['point']
+        self.assertEqual(['stay'], buttons(a))
+        f.act(0, 'resolve', [a['ticket'], 'stay'])
+        self.assertEqual('done', f.seen[0]['lamplight'])
+        start = len(f.log[0])
+        seen = []
+        a = self.look(f, 'ashore')
+        seen.append(a['text'])
+        self.assertIn('badge', buttons(a))
+        self.do(f, 'ashore', 'badge')
+        seen.append(f.notices[0][1])
+        seen.append(self.look(f, 'ashore')['text'])
+        seen += f.log[0][start:]
+        # 客户端视图里除了整本日志（里面有第一章自己的那句）以外的部分。
+        trip = dict(f.view(0)['trip'])
+        self.assertIn(journey.LAMP_END, trip.pop('log')[start - 1 if start else 0:][0] + journey.LAMP_END)
+        seen.append(json.dumps(trip, ensure_ascii=False))
+        joined = '\n'.join(seen)
+        self.assertIn(chapter4.RESCUE_LOG, joined)
+        for word in FORBIDDEN + ('背面', '刻', '一模一样', '两枚', '名字'):
+            self.assertNotIn(word, joined, word)
+        furniture = json.dumps(FURNITURE[[r[0] for r in ROOM_TABLE].index('room.shipwright')], ensure_ascii=False)
+        self.assertNotIn('徽章', furniture)
+
+    def test_web_client_has_no_forbidden_words(self):
+        for path in sorted((Path(__file__).parent / 'web').glob('*.js')):
+            # 「实验台」是第一章研究所的家具名，不是剧情文字。
+            text = path.read_text(encoding='utf-8').replace('实验台', '')
+            for word in FORBIDDEN:
+                self.assertNotIn(word, text, (path.name, word))
 
     def test_no_forbidden_words(self):
         texts = self.texts() + self.played()

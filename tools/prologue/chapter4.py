@@ -47,6 +47,8 @@ HOLD = 960
 # 打完瓦斯弹群时归巢会的谢礼。
 THANKS = 30
 MAX_BALLS = 30
+# 阿岸修好齿轮后记在 flags 里的键：就是 STEPS['clocktower'] 的最后一步（必须是 SPOTS 里的地点，路牌会指过去）。
+FIXED = 'ashore'
 
 
 def fresh_hold():
@@ -68,11 +70,18 @@ KEEPER_DONE = {
     'loss': '栖婆婆把精灵球一个一个放回你手里。「瓦斯弹散了一些，剩下的会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」',
     'draw': '栖婆婆把精灵球一个一个放回你手里。「不分胜负也好，大家都平平安安回来了。」',
 }
+KEEPER_LOST = '\n「洼地里的瓦斯弹还在。不着急，{starter}缓过来了还能再去。」'
 HANDOVER_LOG = '托球日：把精灵球交给归巢会会馆保管。初始伙伴跟着会馆的伙伴们跑进了城外雾林。'
 CANCEL_NOTE = '栖婆婆把精灵球还给你。「不急，什么时候想好了再来。」'
 EXPIRE_NOTE = '托球日过去了。归巢会把精灵球送了回来，初始伙伴也自己跑回了你身边。'
 RETURN_NOTE = '归巢会把保管的精灵球还给了你（{n} 个）。'
 HOLDING = '精灵球在归巢会会馆保管着，托球日不能收服伙伴。'
+SHOP_HOLDING = '你的精灵球在归巢会那里保管着，等取回来再买吧。'
+HELD_GAIN = '捡到的 {n} 个精灵球先寄到归巢会，和你的那份放在一起。'
+# 托球期间寄到会馆的球可以超过背包上限；还的时候背包装不下的部分按商店价折成金币，一个也不丢。
+MAX_HELD = 99
+BALL_PRICE = 5
+SWARM_RETRY = '瓦斯弹还没散。{starter}喘了口气，又站回洼地边上。休息一下，可以再试一次。'
 MARK_TEXT = {
     'chase_a0': '泥地上有一串熟悉的小脚印，旁边落着一片会馆伙伴的羽毛。脚印往雾更浓的地方去了。',
     'chase_a1': '一截树枝被咬断了，断口还是新的。地上的脚印和几只别的伙伴的脚印混在一起，往雾林深处去了。',
@@ -96,10 +105,10 @@ ASHORE = ('修船坊里很暖和。一位头发花白的老师傅正在给一条
           '「城里的伙伴？它们不归谁，也不躲谁。」他用刨子推了一下木板，「你对它们好，它们记得。」')
 ASHORE_GEARS = '\n你把两枚旧齿轮摆在工作台上。阿岸拿起来看了看：「钟楼里的。锈住了，磨一磨还能用。」'
 ASHORE_FIXED = '\n阿岸修好的两枚齿轮擦得发亮。「装回去的时候，指针要往回拨一格。」'
-ASHORE_RESCUE = ('\n阿岸的目光落在你背包上那枚褪色的救援队徽章上，停了很久。'
-                 '他抬手摸了摸工具墙上挂着的那一枚——两枚一模一样。')
-RESCUE_DONE = '阿岸把徽章翻过来，看了一眼背面，又轻轻翻了回去，还给你。「收好它。」他回到船边，没有再说话。'
-RESCUE_LOG = '修船坊的阿岸认出了那枚旧救援队徽章。他什么也没说。'
+ASHORE_RESCUE = '\n阿岸的目光在你背包上那枚旧徽章上停了一下，手里的刨子也停了。'
+RESCUE_DONE = ('阿岸看了那枚徽章一眼，没有伸手去接。过了一会儿，他低头接着刨木板。'
+               '「……今天雾大，回去的路上看着点脚下。」他说起了明天的潮水，没再提徽章。')
+RESCUE_LOG = '修船坊的阿岸看见了那枚旧徽章，沉默了一会儿，说起了别的事。'
 FIX_NOTE = '阿岸修好了钟楼的两枚旧齿轮。'
 WUJIAN = {
     'before': ('馆主雾见坐在一排钟下面，每一只钟走的时间都不一样。「这里的伙伴都是自己来的，没有谁的球。'
@@ -167,7 +176,7 @@ def register(j):
         'gear0': '运河边的石缝里卡着一样东西，锈得发红，边上一圈细细的齿。',
         'gear1': '一棵老树的树根缠着一样圆圆的铁东西，青苔下面露出几个齿。',
     })
-    j.STEPS['clocktower'] = [*GEARS, 'clock_fix']
+    j.STEPS['clocktower'] = [*GEARS, FIXED]
     # 伙伴自愿出战：只有初始伙伴，只能邀请同伴（单人时 AI 劲敌接第二席），不能投球、不能邀请同行。
     spot(SWARM, Z('fog_woods'), 30, 40, '雾林深处的瓦斯弹群', 'boss', 'koffing', 17, terrain='neutral', ally='koffing',
          bench=['koffing'], bench_level=16, power=1.3, ally_power=1.0, coop_only=True, starter_only=True, no_catch=True, rec=17)
@@ -256,7 +265,7 @@ class ChapterFour:
         return self.seen[i].get('lamplight') == 'done' and not self.ch4['rescue'][i]
 
     def ch4_fix_open(self):
-        return all(g in self.flags for g in GEARS) and 'clock_fix' not in self.flags
+        return all(g in self.flags for g in GEARS) and FIXED not in self.flags
 
     def ch4_goals(self, i):
         self.ch4_check()
@@ -285,16 +294,42 @@ class ChapterFour:
 
     # ---- 精灵球保管 ----
     def ch4_return(self, i):
-        """把会馆保管的精灵球如数还回背包（上限 30）。保管数先清零，所以同一批球只会还一次。"""
+        """把会馆保管的精灵球如数还回背包。保管数先清零，所以同一批球只会还一次。
+        背包装不下的部分（上限 30）按商店价折成金币还给你，一个也不丢。"""
         h = self.ch4['hold'][i]
         n, h['balls'] = h['balls'], 0
         bag = self.life.bags[i]
-        bag['balls'] = min(MAX_BALLS, bag['balls']+n)
+        room = max(0, MAX_BALLS-bag['balls'])
+        bag['balls'] += min(n, room)
+        extra = max(0, n-room)
+        if extra:
+            self.life.coins[i] += extra*BALL_PRICE
+            self.notice(i, '背包装不下的 %d 个精灵球，归巢会按 %d 金币一个折给了你。' % (extra, BALL_PRICE))
         return n
+
+    def ch4_gain_balls(self, i, n):
+        """托球期间得到的精灵球（芦苇、灯塔谢礼、角落里的补给）先寄到会馆，取回时一起还。
+        返回 True 表示已经替你寄存了，调用方不要再往背包里放。"""
+        try:
+            if not self.ch4_holding(i) or type(n) is not int or n <= 0:
+                return False
+            h = self.ch4['hold'][i]
+            h['balls'] = min(MAX_HELD, h['balls']+n)
+            return True
+        except Exception:
+            logging.exception('Chapter four ball deposit failed')
+            return False
+
+    def ch4_shop_ok(self, i, item):
+        """托球日不能买精灵球（会被背包上限截掉）。"""
+        return item != 'balls' or not self.ch4_holding(i)
 
     def ch4_finish_hold(self, i, state, result=None):
         n = self.ch4_return(i)
         self.ch4['hold'][i].update(state=state, until=0, marks=[], result=result)
+        v = getattr(self, 'invite', None)
+        if isinstance(v, dict) and v.get('id') == SWARM and v.get('host') == i:
+            self.invite = None
         return n
 
     # ---- 调查面板 ----
@@ -321,8 +356,10 @@ class ChapterFour:
         if key == 'hall_keeper':
             if h['state'] == 'chasing':
                 found = len(h['marks'])
-                return (KEEPER_CHASING.format(starter=starter)+'\n记号 %d / %d' % (found, len(self.ch4_marks(i))),
-                        [['cancel', '先取回精灵球']], '')
+                text = KEEPER_CHASING.format(starter=starter)+'\n记号 %d / %d' % (found, len(self.ch4_marks(i)))
+                if h['result'] == 'loss':
+                    text += KEEPER_LOST.format(starter=starter)
+                return text, [['cancel', '先取回精灵球']], ''
             if h['state'] == 'done':
                 return KEEPER_DONE.get(h['result'] or 'draw', KEEPER_DONE['draw']).format(starter=starter), [], ''
             return KEEPER+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [['handover', '把精灵球交给会馆']], ''
@@ -330,7 +367,7 @@ class ChapterFour:
             return ROSTER, [], ''
         if key == 'ashore':
             text, buttons = ASHORE, []
-            if 'clock_fix' in self.flags:
+            if FIXED in self.flags:
                 text += ASHORE_FIXED
             elif self.ch4_fix_open():
                 text += ASHORE_GEARS
@@ -339,7 +376,7 @@ class ChapterFour:
                 text += '\n'+RESCUE_DONE
             elif self.ch4_rescue_open(i):
                 text += ASHORE_RESCUE
-                buttons.append(['badge', '把徽章递给他看'])
+                buttons.append(['badge', '问他怎么了'])
             return text, buttons, ''
         if key == 'wujian':
             if self.seen[i].get(GYM) == '胜利':
@@ -353,7 +390,8 @@ class ChapterFour:
             if h['state'] == 'chasing' and self.ch4_marks_done(i):
                 if SWARM in self.busy_sites:
                     return '这里已经有人在挑战了。', [], 'koffing'
-                return SWARM_READY.format(starter=starter), [['volunteer', '让%s上场' % starter]], 'koffing'
+                text = SWARM_RETRY if h['result'] == 'loss' else SWARM_READY
+                return text.format(starter=starter), [['volunteer', '让%s上场' % starter]], 'koffing'
             if h['state'] == 'chasing':
                 return SWARM_WAIT, [], ''
             if h['state'] == 'done':
@@ -408,7 +446,7 @@ class ChapterFour:
             # 标记不用另记：只有从这里发起、site id 是 fog_swarm 的那一场才算（ch4_after_trial）。
             return self.request(i, SWARM, True)
         if key == 'ashore' and cmd == 'repair' and self.ch4_fix_open():
-            self.flags['clock_fix'] = FIX_NOTE
+            self.flags[FIXED] = FIX_NOTE
             self.record(i, FIX_NOTE)
             return self.announce(FIX_NOTE+'「装回去的时候，指针要往回拨一格。」')
         if key == 'ashore' and cmd == 'badge' and self.ch4_rescue_open(i):
@@ -438,6 +476,22 @@ class ChapterFour:
             logging.exception('Chapter four request check failed')
             return False
 
+    def ch4_team_ok(self, host, key, partner):
+        """共同挑战开打前（发邀请时、对方接受时都查）：发起人照 ch4_request_ok；
+        雾港道馆要每个真人席位都答应过规矩（单人模式的 AI 同伴不算）。"""
+        try:
+            from journey import SPOTS
+            if not self.ch4_request_ok(host, key):
+                return False
+            if partner is not None and not self.solo and SPOTS.get(key, {}).get('code') and not self.ch4_code_ok(partner):
+                self.notice(host, '同伴还没答应雾港的规矩。')
+                self.notice(partner, '先答应雾港的规矩吧。')
+                return False
+            return True
+        except Exception:
+            logging.exception('Chapter four team check failed')
+            return False
+
     def ch4_after_trial(self, trial, outcome):
         """伙伴自愿战结束：从雾林深处发起的那一场（trial.site 的 id）才算。胜负照实记录；
         给这场里每个正在托球的人还球（只还一次）、发谢礼。撤退、断线、出错不算，可以再来。"""
@@ -451,6 +505,12 @@ class ChapterFour:
                 if h['state'] != 'chasing':
                     continue
                 result = 'draw' if outcome == 'draw' else 'victory' if outcome == 'A' else 'loss'
+                if result == 'loss':
+                    # 输了不算结束：球继续保管（期限重新算），记号也不用再找，可以再上一次。
+                    h.update(result='loss', until=max(h['until'], self.now+HOLD))
+                    self.record(seat, SWARM_RESULT[result])
+                    self.notice(seat, SWARM_RETRY.format(starter=self.ch4_starter(seat)))
+                    continue
                 n = self.ch4_finish_hold(seat, 'done', result)
                 self.life.coins[seat] += THANKS
                 self.record(seat, SWARM_RESULT[result])
@@ -465,7 +525,7 @@ class ChapterFour:
             ch = self.ch4
             ok = len(ch['hold']) == 2 and len(ch['code']) == 2 and len(ch['rescue']) == 2 and len(ch['faceless']) == 2
             for h in ch['hold']:
-                ok = (ok and h['state'] in STATES and type(h['balls']) is int and 0 <= h['balls'] <= MAX_BALLS
+                ok = (ok and h['state'] in STATES and type(h['balls']) is int and 0 <= h['balls'] <= MAX_HELD
                       and type(h['until']) in (int, float) and math.isfinite(h['until'])
                       and isinstance(h['marks'], list) and h['result'] in RESULTS)
             ok = ok and all(type(n) is int and 0 <= n < 8 for n in ch['faceless'])
@@ -556,7 +616,7 @@ class ChapterFour:
         state = raw.get('state')
         h['state'] = state if state in STATES else None
         balls = raw.get('balls')
-        h['balls'] = max(0, min(MAX_BALLS, balls)) if type(balls) is int else 0
+        h['balls'] = max(0, min(MAX_HELD, balls)) if type(balls) is int else 0
         if h['state'] == 'chasing':
             until = raw.get('until')
             ok = type(until) in (int, float) and math.isfinite(until) and until > 0
@@ -568,6 +628,8 @@ class ChapterFour:
             while n < len(mine) and n < len(marks) and marks[n] == mine[n]:
                 n += 1
             h['marks'] = mine[:n]
+            # 输过一次的伙伴自愿战：保留 loss，只影响面板文字（还能再试）。
+            h['result'] = 'loss' if raw.get('result') == 'loss' else None
         if h['state'] == 'done':
             result = raw.get('result')
             h['result'] = result if result in RESULTS[1:] else 'draw'

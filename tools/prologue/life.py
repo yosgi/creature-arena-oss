@@ -179,7 +179,11 @@ class Life:
         bag = self.bags[i]
         self.ticket += 1
         panel['id'] = self.ticket
-        if self.coins[i]<cost:
+        if not f.ch4_shop_ok(i,item):
+            # 第四章托球日：球在归巢会保管着，这时买的会在取回时被背包上限截掉，所以先不卖。
+            from chapter4 import SHOP_HOLDING
+            panel['message'] = SHOP_HOLDING
+        elif self.coins[i]<cost:
             panel['message'] = '零钱不够了。'
         elif bag[item]+qty>limit:
             panel['message'] = f'{name}最多带 {limit} 个。'

@@ -185,7 +185,8 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         s = SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
-        step = next((n for n in STEPS.get(k, []) if n not in self.flags), None)
+        # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
+        step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
         if step and k not in self.flags and self.seen[i].get(k) != '胜利':
             s = SPOTS[step]
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])

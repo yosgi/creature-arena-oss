@@ -157,9 +157,8 @@ def maple_cases(seeds, site=None):
 
 
 # 第四章的伙伴自愿战（starter_only，只能合作）：两边都只有初始伙伴。
-# 口径（推算，写明假设）：玩家的初始伙伴取推荐等级；单人时第二席是 AI 劲敌的初始伙伴，
-# 劲敌每分钟只拿一次 Lv4 野生的经验，到第四章大约停在 Lv12～13，这里取 13。
-RIVAL_STARTER = 13
+# 口径：玩家的初始伙伴取推荐等级；单人时第二席是 AI 劲敌的初始伙伴，trials.Trial.member
+# 会把它这一场抬到和玩家的初始伙伴同级，所以单人和双人的阵容一样，只是第二席换成 AI 操作。
 
 
 def starter_cases(k, s, lv, seeds):
@@ -170,7 +169,7 @@ def starter_cases(k, s, lv, seeds):
         friend = STARTERS[(n+1) % 4]
         me = [unit(mon(lead, lv))]
         cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}+ai-{friend}', **common,
-                          parties=[me, [unit(mon(friend, RIVAL_STARTER))], *foes]))
+                          parties=[me, [unit(mon(friend, lv))], *foes]))
         cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop {lead}+{friend}', **common,
                           parties=[me, [unit(mon(friend, lv))], *foes]))
     return cases

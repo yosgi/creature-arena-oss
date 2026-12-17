@@ -12,7 +12,7 @@ import chapter3
 from chapter3 import STORY as CH3_STORY
 # 第四章由 chapter4.py 接管面板的地点（同样不在模块顶层导入 journey）。
 import chapter4
-from chapter4 import STORY as CH4_STORY, SEAT_SPOTS as CH4_SEAT_SPOTS
+from chapter4 import STORY as CH4_STORY, SEAT_SPOTS as CH4_SEAT_SPOTS, HELD_GAIN
 
 SPOTS={}
 def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
@@ -743,7 +743,8 @@ class Expedition:
         if cmd=='stay':
             self.seen[i]['lamplight']='done'
             bag=self.life.bags[i]
-            bag['balls']=min(30,bag['balls']+3)
+            # 第四章托球日里收到的球先寄到归巢会，取回时一起还。
+            if not self.ch4_gain_balls(i,3):bag['balls']=min(30,bag['balls']+3)
             self.life.coins[i]+=20
             self.record(i,'灯塔的约定 · '+LAMP_END)
             self.notice(i,LAMP_END+'\n精灵球 +3　金币 +20')
@@ -797,10 +798,13 @@ class Expedition:
             note='鲤鱼王游回海里了。还剩 %d 张网。'%(2-sum(k in self.flags for k in STEPS['bay']))
         if key=='reed':
             bag=self.life.bags[i]
-            n=min(30-bag['balls'],3)
-            if not n:return self.notice(i,'背包已经装满了。')
-            bag['balls']+=n
-            note='芦苇里捡到 %d 个精灵球。'%n
+            if self.ch4_gain_balls(i,3):
+                note='芦苇里捡到 3 个精灵球。'+HELD_GAIN.format(n=3)
+            else:
+                n=min(30-bag['balls'],3)
+                if not n:return self.notice(i,'背包已经装满了。')
+                bag['balls']+=n
+                note='芦苇里捡到 %d 个精灵球。'%n
         if key=='nest':
             self.ambush[s['z']]=self.now+14
             note='蜂群追来了！快离开巢穴。'
@@ -830,6 +834,8 @@ class Expedition:
         if duel and self.ch3_rival_away():return self.notice(i,'劲敌去峡谷练习了，过一阵才回来。')
         # 第四章：雾港道馆先立规矩；伙伴自愿战只能由正在托球、记号都找到的人发起。
         if not duel and not self.ch4_request_ok(i,key):return
+        # 雾港道馆：共同挑战时同伴也要答应过规矩（单人模式的 AI 同伴不算）。
+        if not duel and team and not self.ch4_team_ok(i,key,j):return
         if team and (self.fights[j] or self.results[j] and not self.offline[j]):
             return self.notice(i,'同伴还没结束对战。')
         if self.results[j] and team:return self.notice(i,'等同伴看完上场战果吧。')
@@ -850,6 +856,9 @@ class Expedition:
         self.invite=None
         if not value[1]:return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
+        # 第四章：接受时再查一遍（发起人的托球可能已经结束、同伴可能还没答应雾港规矩）。
+        if v['id'] not in DUELS and not self.ch4_team_ok(v['host'],v['id'],i):
+            return self.announce('这次共同挑战已经开不了了。')
         if v['id'] not in DUELS:
             s=self.nearest(v['host'],v['id'])
             if not s or dist(center(s['x'],s['y']),self.players[v['host']]['pos'])>46:

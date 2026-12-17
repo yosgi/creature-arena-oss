@@ -165,6 +165,11 @@ class Room:
                 except (OSError,asyncio.TimeoutError):
                     if self.clients[i] is c:
                         await c.close()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    # One seat's broken view must not stop the other seat's updates (or later broadcasts).
+                    logging.exception('Broadcast to seat %d failed',i)
 
 # A duel pauses while either rival is offline. The one still online can retreat at once,
 # and the duel is called off automatically after this many seconds.

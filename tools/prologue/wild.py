@@ -356,7 +356,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             coins = 3+m['rank']
             self.life.coins[i] += coins
             self.knock_down(i,m)
-            if not self.life.bags[i]['balls']:
+            # 托球日背包是空的，但球都在归巢会：不送这一个保底球（取回时会被上限截掉）。
+            if not self.life.bags[i]['balls'] and not self.ch4_holding(i):
                 refill = self.life.bags[i]['balls'] = 1
         else:
             self.wild[m['id']] = self.local[m['region']][m['id']] = m

@@ -43,49 +43,67 @@ def flame(c, s, p, pal_out='flame', pal_in='flamecore', group='flame'):
 
 # ---------------------------------------------------------------- 提灯魂 / 宫灯魂
 
-def lanternwisp(p):
-    """提灯魂：一盏自己飘着的旧纸灯笼，竹骨一圈圈勒出鼓肚，两朵小火苗就是它的眼睛，底下垂着一根穗子。"""
-    h = 9.0 + p.bob
-    c = (0, h, 0)
-    parts = [
-        E(c, (4.4, 4.0, 4.4), 'paper', 'body', mat='glow'),
-        E((0, h + 4.0, 0), (2.6, 0.8, 2.6), 'wood', 'cap'),
-        E((0, h - 4.0, 0), (2.4, 0.8, 2.4), 'wood', 'cap'),
-        # 顶上的提环
-        E((0, h + 5.4, 0), (1.2, 1.2, 0.35), 'wood', 'handle', mat='flat'),
-        # 正面贴着一块补丁
-        E((-2.2, h - 1.6, 3.6), (1.0, 0.9, 0.3), 'patch', 'patch', mat='flat', rot=(0, -30, 10)),
-    ]
-    # 竹骨：三道横箍
-    for y, rr in ((h + 2.6, 3.6), (h, 4.5), (h - 2.6, 3.6)):
-        parts += ring((0, y, 0), rr, 10, (0.35, 0.3, 0.6), 'rib', 'rib', mat='flat')
-    # 火苗眼睛：贴在纸面前方，眨眼时火苗缩小
-    k = max(0.35, p.blink)
+def _paper_lantern(h, rx, ry, ribs, p, cap=2.2):
+    """竖着的椭圆纸灯笼：鼓肚纸身 + 一道道横向竹骨 + 上下两块深色木盖。"""
+    parts = [E((0, h, 0), (rx, ry, rx), 'paper', 'body'),
+             E((0, h + ry + 0.1, 0), (cap, 0.5, cap), 'cap', 'cap'),
+             E((0, h - ry - 0.1, 0), (cap * 0.92, 0.55, cap * 0.92), 'cap', 'cap')]
+    for k in range(1, ribs + 1):
+        dy = ry * (2 * k / (ribs + 1) - 1)
+        rr = rx * math.sqrt(max(0.0, 1 - (dy / ry) ** 2)) + 0.12
+        parts += ring((0, h + dy, 0), rr, 24, (0.3, 0.5, 1.1), 'rib', 'rib', mat='flat')
+    return parts
+
+
+def _glow_face(h, z, w, hgt, eye_dx, eye_s, p):
+    """纸里透出来的一团暖光就是脸，两朵小火苗是眼睛（眨眼时火苗缩小）。"""
+    parts = [E((0, h + 0.8, z), (w, hgt, 0.9), 'glowface', 'face', mat='glow')]
+    k = max(0.3, p.blink)
     for sx in (1, -1):
-        parts += flame((sx * 1.4, h + 0.2, 4.1), 1.3 * k, p)
+        # 火苗形的眼睛：深橙红的外焰压在亮黄的光上，才看得出是一双眼。
+        eye = [E((sx * eye_dx, h + 0.9, z + 0.75), (eye_s * 0.5, eye_s * 0.9 * k, 0.3), 'flame', 'eye', mat='flat'),
+               E((sx * eye_dx, h + 0.9 + eye_s * 0.7 * k, z + 0.75), (eye_s * 0.2, eye_s * 0.35 * k, 0.3), 'flame', 'eye',
+                 mat='flat')]
+        transform(eye, R=euler(0, 0, 10 * p.sway), pivot=(sx * eye_dx, h + 0.9, z))
+        parts += eye
+    return parts
+
+
+def lanternwisp(p):
+    """提灯魂：一盏自己飘着的竖椭圆纸灯笼。一道道竹骨勒出鼓肚，上下两块深色木盖，顶上一个提环，
+    底下垂着红穗子；纸里透出的暖光就是脸，两朵小火苗是眼睛。"""
+    h = 9.0 + p.bob
+    parts = _paper_lantern(h, 3.6, 4.8, 3, p, cap=1.8)
+    # 顶上的提环：一道细细的竹弓
+    for k in range(9):
+        a = math.pi * k / 8
+        parts.append(E((1.5 * math.cos(a), h + 5.1 + 1.9 * math.sin(a), 0), (0.36, 0.36, 0.36), 'handle', 'handle',
+                       mat='flat'))
+    # 正面一块旧补丁
+    parts.append(E((2.0, h - 2.8, 2.9), (0.8, 0.7, 0.3), 'patch', 'patch', mat='flat', rot=(0, 30, 12)))
+    parts += _glow_face(h, 3.1, 2.7, 2.3, 1.25, 1.5, p)
     # 穗子：一根绳 + 一簇流苏，跟着摆
-    tassel = [E((0, h - 5.6, 0), (0.25, 1.4, 0.25), 'tassel', 'tassel'),
-              E((0, h - 7.6, 0), (0.8, 1.2, 0.8), 'tassel', 'tassel'),
-              E((0, h - 6.8, 0), (0.55, 0.35, 0.55), 'wood', 'tassel')]
-    transform(tassel, R=euler(10 * p.sway, 0, 14 * p.sway), pivot=(0, h - 4.6, 0))
+    tassel = [E((0, h - 6.2, 0), (0.25, 1.2, 0.25), 'tassel', 'tassel'),
+              E((0, h - 8.0, 0), (0.85, 1.3, 0.85), 'tassel', 'tassel'),
+              E((0, h - 7.0, 0), (0.55, 0.35, 0.55), 'cap', 'tassel')]
+    transform(tassel, R=euler(10 * p.sway, 0, 14 * p.sway), pivot=(0, h - 5.2, 0))
     parts += tassel
-    transform(parts, scale=(1.25, 1.25, 1.25))
+    transform(parts, scale=(1.4, 1.4, 1.4))
     return parts
 
 
 def lanternshade(p):
-    """宫灯魂：提灯魂进化成一盏六角宫灯，金色木框、四角挂穗，纸袖一样的两只小手提着自己的灯火。"""
+    """宫灯魂：提灯魂进化成一盏六角宫灯。同样的红纸竹骨和透光的脸，外面多了金色木框、翘角小屋顶和四角挂穗，
+    纸袖一样的两只小手提着自己的灯火。"""
     h = 12.0 + p.bob
-    parts = [
-        E((0, h, 0), (5.2, 5.0, 5.2), 'paper', 'body', mat='glow'),
-        # 六角木框：上下两圈 + 六根立柱
-        E((0, h + 5.0, 0), (5.6, 0.9, 5.6), 'frame', 'frame'),
-        E((0, h - 5.0, 0), (5.2, 0.9, 5.2), 'frame', 'frame'),
+    parts = _paper_lantern(h, 4.6, 5.0, 3, p, cap=4.4)
+    parts += [
         # 小屋顶 + 宝珠
-        E((0, h + 6.6, 0), (4.0, 1.4, 4.0), 'roof', 'roof'),
-        E((0, h + 8.4, 0), (0.9, 0.9, 0.9), 'gold', 'roof', mat='glow'),
+        E((0, h + 6.6, 0), (4.6, 1.3, 4.6), 'roof', 'roof'),
+        E((0, h + 8.3, 0), (0.9, 0.9, 0.9), 'gold', 'roof', mat='glow'),
     ]
-    parts += ring((0, h, 0), 5.1, 6, (0.45, 4.6, 0.45), 'frame', 'post', phase=math.pi / 6)
+    # 六根金色立柱（框）
+    parts += ring((0, h, 0), 4.9, 6, (0.42, 5.0, 0.42), 'gold', 'post', phase=math.pi / 6)
     # 屋檐四角翘起的小钩，挂着穗子
     for k in range(4):
         a = 2 * math.pi * k / 4 + math.pi / 4
@@ -95,16 +113,13 @@ def lanternshade(p):
                   E((x, h + 1.4, z), (0.6, 1.0, 0.6), 'tassel', 'tassel%d' % k)]
         transform(tassel, R=euler(8 * p.sway, 0, 10 * p.sway), pivot=(x, h + 6.0, z))
         parts += tassel
-    # 火苗眼睛，比提灯魂大一圈，中间多一点金色的光
-    k = max(0.35, p.blink)
-    for sx in (1, -1):
-        parts += flame((sx * 1.7, h + 0.6, 4.9), 1.7 * k, p)
-    parts.append(E((0, h - 2.0, 5.0), (0.8, 0.5, 0.3), 'gold', 'mouth', mat='glow'))
+    parts += _glow_face(h, 4.2, 3.0, 2.7, 1.45, 1.7, p)
+    parts.append(E((0, h - 1.9, 4.7), (0.7, 0.4, 0.3), 'gold', 'mouth', mat='glow'))
     # 纸袖小手：从框边伸出来，跟着飘
     for sx in (1, -1):
-        sleeve = [E((sx * 6.4, h - 1.0, 1.0), (1.8, 0.9, 1.0), 'paper2', 'sleeve', rot=(0, 0, -sx * 25)),
-                  E((sx * 7.8, h - 2.0, 1.4), (0.7, 0.7, 0.7), 'paper', 'hand', mat='glow')]
-        transform(sleeve, R=euler(0, 0, sx * (10 * p.sway + 0.3 * p.flap)), pivot=(sx * 5.0, h - 0.6, 1.0))
+        sleeve = [E((sx * 6.0, h - 1.0, 1.0), (1.8, 0.9, 1.0), 'paper2', 'sleeve', rot=(0, 0, -sx * 25)),
+                  E((sx * 7.4, h - 2.0, 1.4), (0.7, 0.7, 0.7), 'glowface', 'hand', mat='glow')]
+        transform(sleeve, R=euler(0, 0, sx * (10 * p.sway + 0.3 * p.flap)), pivot=(sx * 4.8, h - 0.6, 1.0))
         parts += sleeve
     return parts
 
@@ -389,11 +404,12 @@ def faceless(p):
 
 CH4_SPECIES = {
     'lanternwisp': dict(build=lanternwisp, rig='misdreavus', pivot=9, length=10, kind='fly',
-                        palette=dict(paper='#f4b46a', wood='#5a3a2a', patch='#e8d6a8', rib='#7a4a2e', flame='#ff9a3a',
-                                     flamecore='#fff2a8', tassel='#c8342a', eye='#2a1a20')),
+                        palette=dict(paper='#d9482e', cap='#2a1a1e', handle='#8a5a3a', patch='#e8c890', rib='#5a1810',
+                                     glowface='#ffe27a', flame='#8a1e08', flamecore='#ff9a3a', tassel='#f0c040', eye='#2a1a20')),
     'lanternshade': dict(build=lanternshade, rig='haunter', pivot=12, length=10, kind='fly',
-                         palette=dict(paper='#f6c470', paper2='#eed2a0', frame='#8a4a24', roof='#6a2a22', gold='#e8c050',
-                                      flame='#ff8a32', flamecore='#fff2b0', tassel='#c8322a', eye='#2a1a20')),
+                         palette=dict(paper='#c8382a', paper2='#e88a5a', cap='#2a1a1e', rib='#5a1810', roof='#3a1a22',
+                                      gold='#e8c050', glowface='#ffe27a', flame='#8a1e08', flamecore='#ff9a3a',
+                                      tassel='#e8c050', eye='#2a1a20')),
     'umbrellow': dict(build=umbrellow, rig='hoppip', pivot=10, length=8, kind='hop',
                       palette=dict(canopy='#8a5ab0', canopy2='#6a8ac0', wood='#7a5a3a', patch='#d8c08a', patch2='#c86a5a',
                                    eyewhite='#f4efe2', eye='#2a1a30', tongue='#e86a7a', geta='#5a3a2a', cord='#c8342a')),
