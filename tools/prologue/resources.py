@@ -9,7 +9,7 @@ ASSETS=ROOT.parent.parent/'assets'
 FILES={'/':ROOT/'web/index.html','/game.js':ROOT/'web/game.js','/art.js':ROOT/'web/art.js',
        '/life.js':ROOT/'web/life.js','/places.js':ROOT/'web/places.js','/field.js':ROOT/'web/field.js','/signs.js':ROOT/'web/signs.js','/direct.js':ROOT/'web/direct.js',
        '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js','/ceremony.js':ROOT/'web/ceremony.js',
-       '/tutorial.js':ROOT/'web/tutorial.js','/tutorial.css':ROOT/'web/tutorial.css','/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
+       '/tutorial.js':ROOT/'web/tutorial.js','/tutorial.css':ROOT/'web/tutorial.css','/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/actions.js':ROOT/'web/actions.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
 for track in ['menu','battle','battle_hard']:
     FILES['/'+track+'.mp3']=ASSETS/'audio/music'/(track+'.mp3')
 BUNDLE=ROOT.parent.parent/'build/prologue-battle'

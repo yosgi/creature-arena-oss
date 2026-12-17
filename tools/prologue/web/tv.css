@@ -56,8 +56,6 @@ html.tv #ui:not(.indoors) #clock { top: 151px; left: 0 }
 html.tv #ui:not(.indoors) #tripButton { top: 194px; left: 0 }
 html.tv #atlas canvas { width: 150px; height: 90px }
 html.tv .catchControls { right: 0; bottom: 0 }
-html.tv #inspectPlace { right: 0; top: 50px }
-html.tv .indoors #inspectPlace { bottom: 0; top: auto }
 html.tv #reel { right: 0; bottom: 20px }
 html.tv .stick,
 html.tv #ui[data-kind=field] .stick { left: 0; bottom: 0 }
@@ -70,7 +68,6 @@ html.tv #tripButton,
 html.tv #counter,
 html.tv #reel,
 html.tv #release,
-html.tv #inspectPlace,
 html.tv #wildFocus,
 html.tv #requestBar,
 html.tv #encounterBar,
@@ -82,7 +79,7 @@ html.tv .catchControls button {
   box-shadow: 0 0 0 2px #000a, 0 3px 0 #0008;
   text-shadow: 0 1px 0 #000;
 }
-html.tv .catchControls button.gold,
+html.tv .catchControls [data-slot=primary],
 html.tv #reel.gold,
 html.tv #requestBar .gold {
   background: #ffd76a;

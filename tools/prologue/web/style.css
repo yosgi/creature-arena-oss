@@ -1201,16 +1201,70 @@ input::placeholder {
   bottom:max(28px, env(safe-area-inset-bottom));
   display:grid;
   gap:9px;
-  width:162px;
+  width:max-content; min-width:170px; max-width:min(58vw,270px);
 }
+.catchControls [data-slot=primary] > span { overflow:hidden; text-overflow:ellipsis; max-width:10em }
 .catchControls .row { gap:6px }
 .catchControls button { border-radius:24px; padding:6px 8px; font-size:15px; min-height:42px }
 #sneak[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
-#throwBall { display:flex; align-items:center; justify-content:center; gap:10px; min-height:54px; font-size:19px }
+/* ---- 右下角动作区：一个大主键 + 最多一个小副键（field.js layoutActions） ---- */
+.actionGrid {
+  display:grid; grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+  gap:7px; align-items:end;
+}
+.actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
+.actionGrid > button[hidden] { display:none }
+.catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
+.catchControls .actionGrid [data-slot=chip] {
+  grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;
+  min-height:38px; padding:4px 11px; font-size:13px; border-radius:19px;
+  background:#163339e6; color:#f4dc95; border:1px solid #cdb67a80; box-shadow:0 2px #0c1f24;
+}
+.catchControls .actionGrid [data-slot=primary] {
+  grid-area:main; width:100%; min-height:62px; padding:6px 12px; border-radius:31px;
+  display:grid; grid-template-columns:auto auto; grid-template-areas:"icon verb" "icon detail";
+  justify-content:center; align-items:center; column-gap:9px; text-align:left;
+  font-size:20px; line-height:1.1; color:#3a2414;
+  background:linear-gradient(#ffe79b,#f0bc55); border:2px solid #fff3c4;
+  box-shadow:inset 0 2px #fff6d2,0 4px #87502e,0 0 22px #ffd76a55;
+}
+[data-slot=primary] > i { grid-area:icon }
+[data-slot=primary] > span { grid-area:verb }
+[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:9.5em; overflow:hidden; text-overflow:ellipsis }
+[data-slot=primary]:has(> small) > span { align-self:end }
+.catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
+[data-slot=chip] > small { display:none }
+#challenge[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
+.catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
+/* 图标：精灵球画出来；其余用一个圆底小字形。 */
+#throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }
+[data-slot=chip] i, [data-slot=chip] .actIcon { width:17px; height:17px; font-size:10px }
 #throwBall i {
-  width:26px; height:26px; border-radius:50%; border:2px solid #3c2730;
+  border:2px solid #3c2730;
   background:radial-gradient(circle,#fff9ec 16%,#372c35 18% 31%,transparent 33%),
     linear-gradient(#f35542 43%,#372c35 43% 57%,#fff5dc 57%);
+}
+#challenge i::before { content:"VS" }
+#challenge i, .actIcon[data-icon=duel] { background:#7a2a1c; color:#ffe2cf; font-size:10px; letter-spacing:-.5px }
+.actIcon { background:#5a3a1a; color:#fff1c4 }
+[data-slot=chip] .actIcon { background:#d8b55a; color:#2b2210 }
+.actIcon[data-icon=talk]::before { content:"…" }
+.actIcon[data-icon=look]::before, .actIcon[data-icon=shop]::before { content:"i" }
+.actIcon[data-icon=pick]::before { content:"!" }
+.actIcon[data-icon=tree]::before { content:"♣" }
+.actIcon[data-icon=door]::before { content:"↑" }
+.actIcon[data-icon=fish]::before { content:"~" }
+.actIcon[data-icon=skill]::before { content:"✦" }
+.actIcon[data-icon=duel]::before { content:"VS" }
+/* 键盘玩家：动作键角上标出 E / F（触屏、手柄、同屏不标）。 */
+@media (hover:hover) and (pointer:fine) {
+  html:not([data-couch]) .actionGrid [data-slot] { position:relative }
+  html:not([data-couch]) .actionGrid [data-slot]::after {
+    position:absolute; top:-7px; right:6px; padding:0 5px; border-radius:6px; font-size:10px; line-height:15px;
+    background:#122b41; color:#ffe58a; border:1px solid #ffe58a88;
+  }
+  html:not([data-couch]) .actionGrid [data-slot=primary]::after { content:"E" }
+  html:not([data-couch]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
 }
 .catchControls button:disabled { opacity:.66 }
 #ui > .catchControls { pointer-events:none }
@@ -1230,14 +1284,11 @@ input::placeholder {
   .catchControls { bottom:14px; gap:6px }
 }
 @media (max-width:355px) {
-  .catchControls { width:147px; right:9px }
+  .catchControls { min-width:150px; right:9px }
   #wildFocus { font-size:12px }
   #ui[data-kind=field] .stick { left:12px }
 }
 
-#challenge, #throwBall { min-height:48px; font-size:16px; padding-inline:5px }
-#throwBall { gap:4px; flex:1.35 }
-#throwBall i { width:21px; height:21px }
 #wildList progress { display:block; width:100%; height:6px; accent-color:#82e9bc }
 #wildList span { flex:1; font-size:15px }
 #wildList small { font-size:12px }
@@ -1301,14 +1352,9 @@ input::placeholder {
   }
 }
 
-#inspectPlace {
-  position:absolute; right:max(18px,env(safe-area-inset-right)); top:max(62px,calc(env(safe-area-inset-top) + 48px));
-  min-height:39px; border:1px solid #ffde8f; background:#163339ed;
-  color:#ffe299; border-radius:22px; font-size:14px; padding:6px 14px;
-}
-.indoors #atlas canvas, .indoors .catchControls { display:none }
+/* 屋里没有野生伙伴：动作区只留动作键，潜行和伙伴信息条收起。 */
+.indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
 .indoors #wildBook { top:calc(max(12px,env(safe-area-inset-top)) + 45px) }
-.indoors #inspectPlace { bottom:max(32px,env(safe-area-inset-bottom)); top:auto; padding:10px 22px }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }
@@ -1317,10 +1363,6 @@ input::placeholder {
 @media(max-width:450px) {
   #exits { grid-template-columns:repeat(3,1fr) }
   #exits button { font-size:13px }
-}
-@media(max-height:460px) {
-  #inspectPlace { top:56px }
-  .indoors #inspectPlace { bottom:12px }
 }
 
 #clock, #reel {
@@ -1350,10 +1392,6 @@ input::placeholder {
   #clock, .indoors #clock { left:127px; top:max(12px,env(safe-area-inset-top)) }
 }
 #clock { white-space:nowrap; font-size:12px; padding-inline:2px; letter-spacing:0 }
-#counter {
-  position:absolute; right:max(18px,env(safe-area-inset-right)); top:max(62px,calc(env(safe-area-inset-top) + 48px));
-  background:#183332; color:#ffd273; border:1px solid #ffcd7a; font-size:14px; padding:6px 14px
-}
 
 /* Inventory and counter share the same item silhouettes and stock alignment. */
 #fieldSheet:has(#inventory,#shop) {
@@ -1395,8 +1433,6 @@ header.wallet strong::before {
 #conversation:has(#shop) p { font-size:14px; margin-bottom:10px; color:#d6e6d9 }
 #receipt { min-height:23px; margin-top:10px; font-size:14px; text-align:center; color:#96ecc0 }
 #release { position:absolute; bottom:max(119px,calc(env(safe-area-inset-bottom) + 71px)); right:18px; min-width:132px; font-size:14px }
-#throwBall { gap:3px; font-size:14px; white-space:nowrap; font-variant-numeric:tabular-nums }
-#throwBall i { flex:none; width:19px; height:19px }
 #catchFight { font-variant-numeric:tabular-nums; white-space:nowrap }
 @media(max-width:355px),(max-height:740px) {
   #fieldSheet:has(#inventory,#shop) { padding:10px }
@@ -1422,7 +1458,8 @@ header.wallet strong::before {
   border:1px solid #e9c379; background:#122f37; box-shadow:0 4px 15px #0e212470; font-size:14px;
 }
 #requestBar span { flex:1 }
-#requestBar button { padding:6px 10px; font-size:14px }
+#requestBar button { padding:6px 12px; font-size:15px; min-height:46px }
+#requestBar #acceptTrip { min-width:76px }
 #fieldSheet[open]:has(#crew,#guide,#point) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780

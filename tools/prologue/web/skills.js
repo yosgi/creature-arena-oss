@@ -223,3 +223,14 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
     objects.push([TOP + 1, () => partner(art, ids, form, pu, pv, k, face)])
   }
 }
+
+// 没清掉的障碍（互动键的目标）单独画一遍静止的样子，给描边取轮廓用（field.js 的 focus）。
+export function still(art, g, o, t) {
+  const u = o.x * 24 + 12, v = o.y * 24 + 20, previous = ctx
+  ctx = g
+  try {
+    if (o.kind === 'cut') sapling(art, u, v, t)
+    else if (o.kind === 'smash') crackedRock(art, u, v, t)
+    else boulder(art, u, v)
+  } finally { ctx = previous }
+}

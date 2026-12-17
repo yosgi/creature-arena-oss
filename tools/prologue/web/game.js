@@ -1308,15 +1308,13 @@ window.onkeydown = (e) => {
     $('clock').click()
     return
   }
-  if (k === 'e' && $('inspectPlace') && !ui.querySelector('dialog[open]')) {
-    if (!e.repeat && !$('reel').hidden) $('reel').click()
-    else if (!e.repeat && !$('inspectPlace').hidden) $('inspectPlace').click()
-    return
-  }
-  if (k === ' ' && $('throwBall') && !ui.querySelector('dialog[open]')) {
+  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格照旧收线；有好友邀请时先接受。
+  if ((k === 'e' || k === ' ' || k === 'f') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
-    if (!e.repeat && !$('reel').hidden) $('reel').click()
-    else if (!e.repeat) $('throwBall').click()
+    if (e.repeat) return
+    if (k !== 'f' && !$('reel').hidden) $('reel').click()
+    else if (k !== 'f' && pad.visible($('acceptTrip'))) $('acceptTrip').click()
+    else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
   // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
@@ -1495,8 +1493,10 @@ const engine = (window.prologueEngine = {
 // ---- 同屏双人：手柄输入 ----
 // couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,l3,back,start}}。nav 已带长按连发。
 let padWalking = false, padSentAt = 0, padArenaHint = '', padRetreatAt = 0, padSneak = false
+// 'primary' / 'chip' 是右下角动作区当前的主键和副键（field.actionButton），其余是按钮 id。
+const padEl = (id) => (id === 'primary' || id === 'chip' ? field.actionButton(id) : $(id))
 function tapIf(id) {
-  const el = $(id)
+  const el = padEl(id)
   if (!el || !pad.visible(el)) return false
   el.click()
   return true
@@ -1505,11 +1505,11 @@ function tapIf(id) {
 // 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如收线时 X 和 A 都是收线）。
 // 野外四个面板：手记、队伍、背包、地图。Start 打开第一个，菜单里肩键依次翻。
 const PANELS = ['tripButton', 'wildBook', 'clock', 'atlas']
+// 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。Y 不再单独管对战。
 const PAD_KEYS = [
-  ['A', ['reel', 'acceptTrip', 'inspectPlace', 'counter', 'go', 'ok']],
+  ['A', ['reel', 'acceptTrip', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
-  ['X', ['reel', 'throwBall']],
-  ['Y', ['challenge']],
+  ['X', ['reel', 'chip']],
   ['LB', ['sneak']],
   ['Start', PANELS],
 ]
@@ -1518,7 +1518,7 @@ function padBadges(on) {
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
-      const el = ids.map($).find(pad.visible)
+      const el = ids.map(padEl).find(pad.visible)
       if (el && !next.has(el)) next.set(el, key)
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
@@ -1548,10 +1548,9 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
-  if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('inspectPlace') || tapIf('counter') || tapIf('go') || tapIf('ok')
+  if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
-  if (e.x) tapIf('reel') || tapIf('throwBall')
-  if (e.y) tapIf('challenge')
+  if (e.x) tapIf('reel') || tapIf('chip')
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1810,7 +1809,7 @@ window.addEventListener('hashchange', () => {
 // 键盘、触屏、手柄最终都会点到同一批按钮，所以在 document 上捕获点击就能认出玩家做了什么。
 let tut = null, tutBack = false, tutFrom = null, tutKey = ''
 const TUT_CLICKS = {
-  inspectPlace: 'interact', counter: 'interact', reel: 'interact',
+  inspectPlace: 'interact', counter: 'interact', reel: 'interact', peerDuel: 'interact',
   sneak: 'sneak', throwBall: 'throw', challenge: 'battle',
   tripButton: 'menu', wildBook: 'menu', clock: 'menu', atlas: 'menu',
 }
