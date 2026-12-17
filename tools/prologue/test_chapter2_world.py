@@ -5,14 +5,16 @@ import json
 import re
 import tempfile
 import unittest
+from unittest import mock
 from collections import deque
 from pathlib import Path
 
 import chapter2
+import story
 import journey
 import saves
 from chapter2 import STORY, fresh_state, HALVES
-from field_data import CHAPTER2_POOLS, CHAPTER2_SPECIES, POOLS, GATE_CLEARANCE
+from field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
 from journey import SPOTS, TRAILS
 from life import HOUR
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
@@ -127,6 +129,9 @@ class Pools(unittest.TestCase):
             m = f.spawn(WASTE, list(SITES[WASTE][0]), 'alleyhound')
             x, y = cell(m['pos'])
             self.assertFalse(near_gate(WASTE, x, y, GATE_CLEARANCE))
+        # 点名要凶猛种也一样：柿子巷是小镇，没有能出生的地方，换成本区最温和的那只（评审 C5）。
+        for key in ('alleyhound', 'tinbeetle', 'lanewarden'):
+            self.assertEqual(POOLS[LANE][0], f.spawn(LANE, list(SITES[LANE][0]), key)['key'], key)
         lane = [m['key'] for m in f.wild.values() if m['region'] == LANE]
         self.assertFalse({'alleyhound', 'tinbeetle', 'lanewarden'} & set(lane))
         self.assertFalse([m for m in f.wild.values() if m['region'] >= OUTDOORS])
@@ -141,8 +146,36 @@ class Pools(unittest.TestCase):
         dusk = [f.spawn(LANE, list(SITES[LANE][0]))['key'] for _ in range(600)]
         self.assertIn('origrane', dusk)
         at(f, 23)
-        night = [f.spawn(WASTE, list(SITES[WASTE][0]))['key'] for _ in range(300)]
-        self.assertIn('clockowl', night)
+        night = [f.spawn(WASTE, list(SITES[WASTE][0])) for _ in range(300)]
+        self.assertIn('clockowl', [m['key'] for m in night])
+
+    def test_clockowl_only_on_the_tower_at_night(self):
+        """评审 C8：钟表鸮只在夜里的旧信号塔一带，柿子巷白天不出。"""
+        self.assertNotIn('clockowl', CHAPTER2_POOLS['柿子巷'])
+        f = field(seed=5)
+        for hour in (9, 12, 15):
+            at(f, hour)
+            for z in NEW:
+                self.assertNotIn('clockowl', [f.spawn(z, list(SITES[z][0]))['key'] for _ in range(300)])
+        at(f, 23)
+        owls = [m for m in (f.spawn(WASTE, list(SITES[WASTE][0])) for _ in range(400)) if m['key'] == 'clockowl']
+        self.assertTrue(owls)
+        tx, ty = ZONES[WASTE]['night_perch']
+        for m in owls:
+            x, y = cell(m['home'])
+            self.assertLessEqual(max(abs(x-tx), abs(y-ty)), 3, (x, y))
+
+    def test_venonat_outside_the_station_at_night(self):
+        """评审 C8：毛球夜里在枫桥站外出现，白天不在枫桥镇。"""
+        f = field(seed=6)
+        at(f, 12)
+        self.assertNotIn('venonat', [f.spawn(TOWNLET, list(SITES[TOWNLET][0]))['key'] for _ in range(300)])
+        at(f, 23)
+        bugs = [m for m in (f.spawn(TOWNLET, list(SITES[TOWNLET][0])) for _ in range(300)) if m['key'] == 'venonat']
+        self.assertTrue(bugs)
+        for m in bugs:
+            x, y = cell(m['home'])
+            self.assertLessEqual(max(abs(x-32), abs(y-15)), 4, (x, y))
 
 
 class Encounters(Helpers, unittest.TestCase):
@@ -238,6 +271,25 @@ class Encounters(Helpers, unittest.TestCase):
             self.assertIn('先赢下', a['text'])
 
 
+    def test_friend_without_the_gym_gets_no_rematch_reward(self):
+        """评审 C3：好友被邀进复赛，自己没赢过原道馆，就不记胜利、不发金币。"""
+        g = field(solo=False)
+        g.seen[0]['tide'] = '胜利'
+        a = self.look(g, 'tide_rematch', 0)
+        g.players[1].update(region=g.players[0]['region'], pos=list(g.players[0]['pos']))
+        g.act(0, 'resolve', [a['ticket'], 'coop'])
+        g.act(1, 'reply', [g.invite['ticket'], True])
+        self.assertIs(g.fights[0], g.fights[1])
+        coins = list(g.life.coins)
+        g.finish(0, 'A')
+        self.assertEqual(coins[0]+40, g.life.coins[0])
+        self.assertEqual('胜利', g.seen[0]['tide_rematch'])
+        self.assertEqual(coins[1], g.life.coins[1])
+        self.assertNotEqual('胜利', g.seen[1].get('tide_rematch'))
+        self.assertEqual(0, g.results[1]['coins'])
+        self.assertIn('潮汐', g.results[1]['trial'])
+
+
 class Evidence(Helpers, unittest.TestCase):
     def test_split_evidence_kept_per_person(self):
         """验收 1：一人读信，另一人能自由移动，证据按人保存。"""
@@ -267,6 +319,25 @@ class Evidence(Helpers, unittest.TestCase):
         f.act(0, 'resolve', [a['ticket'], 'swap'])
         self.assertEqual([list(HALVES), list(HALVES)], f.ch2['evidence'])
         self.assertTrue(f.ch2['swapped'])
+
+    def test_both_read_the_same_half(self):
+        """评审 C2/C7：两人都只读了报箱，路标指向售票窗口；长椅的标记在交换前不会因为看了一眼就消失。"""
+        f = field(solo=False)
+        f.ch2['chestnut']['met'] = True
+        a = self.look(f, 'platform_bench', 0)
+        self.assertNotIn('swap', [c for c, _ in a['buttons']])
+        self.assertFalse(f.ch2_done(0, 'platform_bench'))
+        self.do(f, 'old_mailbox', 'a', 0)
+        self.do(f, 'old_mailbox', 'a', 1)
+        for i in (0, 1):
+            self.assertEqual('ticket_window', f.ch2_goal_spot(i, 'evidence'))
+            self.assertFalse(f.ch2_done(i, 'platform_bench'))
+        f.players[0].update(region=STATION, pos=center(5, 7))
+        self.assertEqual('ticket_window', f.view(0)['goal']['id'])
+        self.do(f, 'ticket_window', 'a', 1)
+        self.assertEqual('platform_bench', f.ch2_goal_spot(0, 'evidence'))
+        self.assertTrue(f.ch2_done(1, 'platform_bench'))
+        self.assertFalse(f.ch2_done(0, 'platform_bench'))
 
     def test_solo_reads_both_halves(self):
         """验收 2：单人读到一半时手记补齐另一半，两半的原文都在手记里。"""
@@ -312,6 +383,35 @@ class Letter(Helpers, unittest.TestCase):
             self.assertIn('chestnut_morning', self.ids(f, LANE))
             self.assertNotIn('chestnut', self.ids(f, STATION))
 
+    def test_letter_before_meeting_the_cat(self):
+        """评审 C1：没先和栗子打招呼就读完了信，之后也随时能补上招呼，目标不会卡在栗子身上。"""
+        f = field()
+        self.do(f, 'tower_owl', 'coop')
+        f.finish(0, 'A')
+        f.close_result(0)
+        self.do(f, 'letter_pile', 'read')
+        self.do(f, 'ahe_mother', 'read')
+        self.assertTrue(f.ch2['done'])
+        self.assertFalse(f.ch2['chestnut']['met'])
+        at(f, 12)
+        self.assertIn('meet', [c for c, _ in self.look(f, 'chestnut')['buttons']])
+        at(f, 19)
+        self.assertEqual(['meet', 'watch'], [c for c, _ in self.look(f, 'chestnut')['buttons']])
+        self.do(f, 'chestnut', 'watch')
+        self.assertTrue(f.ch2['chestnut']['met'])
+        at(f, 8)
+        f.tick(.05)
+        self.do(f, 'chestnut_morning', 'follow')
+        self.assertNotIn('chestnut', f.ch2_goals(0))
+        f.players[0].update(region=LANE, pos=center(32, 24))
+        self.assertNotEqual('chestnut', (f.view(0)['goal'] or {}).get('id'))
+        # 存档里留下的旧状态（读完信、选完了，却没 met）也不卡。
+        g = field()
+        g.ch2['pages'].update(home=True, tower=True)
+        g.ch2['done'] = True
+        g.ch2['chestnut'].update(train='chosen', choice='afeng')
+        self.assertNotIn('chestnut', g.ch2_goals(0))
+
     def test_mother_without_any_lead_just_chats(self):
         f = field()
         a = self.look(f, 'ahe_mother')
@@ -338,6 +438,18 @@ class Letter(Helpers, unittest.TestCase):
         # 不占队伍：伙伴册里没有多一只站台猫。
         self.assertFalse([b for b in f.books[1] if b['key'] == 'platcat'])
         self.assertNotIn('chestnut', self.ids(f, STATION))
+
+    def test_cat_and_pup_follow_different_people(self):
+        """评审 C6：联机时栗子跟着 1 号、小枫跟着 0 号，两只都画在各自的人身边。"""
+        f = self.morning(solo=False)
+        self.do(f, 'chestnut_morning', 'follow', 1)
+        f.ch1['lost'].update(pup='escort', seat=0)
+        for i in (0, 1):
+            trip = f.view(i)['trip']
+            self.assertEqual([['mapleling', 0], ['platcat', 1]], trip['escorts'])
+        # 同一个人身边只留一位：送小枫的时候优先小枫。
+        f.ch1['lost']['seat'] = 1
+        self.assertEqual([['mapleling', 1]], f.view(0)['trip']['escorts'])
 
     def test_move_in_with_afeng(self):
         f = self.morning()
@@ -406,12 +518,52 @@ class Saves(Helpers, unittest.TestCase):
             self.assertFalse(back.ch2['done'])
 
     def test_nothing_escapes(self):
+        """站到每个地点跟前，用真的面板票据把出现过的按钮都按一遍，剧情处理确实跑到了；
+        再直接拿乱填的命令和坏状态去敲公开入口，都不往外抛（评审 C4）。"""
+        calls = []
+        real = chapter2.ChapterTwo._ch2_resolve
+
+        def spy(f, *a):
+            calls.append(a[:2])
+            return real(f, *a)
+        keys = sorted(STORY | {'hound', 'switchyard', 'tower_owl', 'afeng', 'tide_rematch'})
+        with mock.patch.object(chapter2.ChapterTwo, '_ch2_resolve', spy):
+            for solo in (True, False):
+                f = field(solo=solo)
+                for hour in (12, 19, 19, 8):
+                    at(f, hour)
+                    f.tick(.05)
+                    for i in ((0,) if solo else (0, 1)):
+                        for k in keys:
+                            p, s = f.players[i], f.nearest(i, k) or SPOTS[k]
+                            p.update(region=s['z'], pos=center(s['x'], s['y']))
+                            f.panel[i] = None
+                            f.act(i, 'site', k)
+                            a = f.view(i)['trip']['point']
+                            for cmd, _ in (a or {}).get('buttons', []):
+                                f.act(i, 'site', k)
+                                a = f.view(i)['trip']['point']
+                                if a:
+                                    f.act(i, 'resolve', [a['ticket'], cmd])
+                                for n in (0, 1):
+                                    if f.fights[n]:
+                                        f.finish(n, 'A')
+                                    f.close_result(n)
+        hit = set(calls)
+        for row in [(0, 'chestnut'), (0, 'old_mailbox'), (1, 'platform_bench'), (0, 'letter_pile'),
+                    (0, 'ahe_mother'), (0, 'chestnut_morning')]:
+            self.assertIn(row, hit)
         f = field()
-        for k in sorted(STORY | {'hound', 'switchyard', 'tower_owl', 'afeng', 'tide_rematch'}):
-            for cmd in ('meet', 'a', 'b', 'swap', 'read', 'watch', 'follow', 'afeng', 'feed', 'bogus', None, 3):
-                f.panel[0] = (k, 1)
-                f.act(0, 'resolve', [1, cmd])
-            f.act(0, 'site', k)
+        with self.assertLogs(level='ERROR'):
+            for bad in (None, 'x', {'chestnut': 3}, None):
+                for k in keys:
+                    for cmd in ('meet', 'a', 'swap', 'read', 'watch', 'follow', 'bogus', None, 3):
+                        f.ch2_resolve(0, k, cmd)
+                        f.ch2_feed(0, k)
+                        f.ch2_panel(0, k, 1)
+                f.ch2['pages'] = bad
+                f.ch2['chestnut'] = bad
+        f = field()
         f.ch2['chestnut'] = None
         f.ch2['evidence'] = 'x'
         f.tick(.1)
@@ -452,6 +604,14 @@ class Text(unittest.TestCase):
         for k in sorted(STORY):
             f.panel[0] = (k, 1)
             out.append(json.dumps(f.ch2_panel(0, k, 1), ensure_ascii=False))
+        # 评审 C9：图鉴档案、分头取证读到的两半线索、物种名、客户端里画出来的字也要查。
+        out += [(ROOT/'data/identity'/(k+'.json')).read_text() for k in CHAPTER2_ORIGINAL]
+        out.append(json.dumps(story.SEARCH, ensure_ascii=False))
+        forms = set(CHAPTER2_SPECIES) | set(CHAPTER2_EVOLVED.values())
+        out += [v[0] + v[3] for v in CHAPTER2_SPECIES.values()] + [FORMS[k] for k in sorted(forms)]
+        # 客户端整份扫：唯一的例外是家乡研究所里早就有的家具「实验台」，它不是第二章的字。
+        for js in sorted((ROOT/'tools/prologue/web').glob('*.js')):
+            out.append(js.read_text().replace("'实验台'", ''))
         return out
 
     def test_no_banned_words(self):
@@ -460,6 +620,13 @@ class Text(unittest.TestCase):
         for text in texts:
             for word in BANNED:
                 self.assertNotIn(word, text)
+
+    def test_scan_covers_identity_search_names_and_client(self):
+        """扫描面要真的盖到这几处：随便往一处塞个禁词，扫描就能抓到。"""
+        joined = '\n'.join(self.texts())
+        for probe in (chapter2.SEARCH[1][3][0][1], '道岔附近', FORMS['lanewarden'], 'trip?.escorts',
+                      '"family_id": "clockowl"', "case 'rails'"):
+            self.assertIn(probe, joined)
 
     def test_chestnut_and_lamplight_lines_do_not_echo(self):
         """栗子等了三年，小灯等了十年：两条线不用同一句台词互相呼应。"""

@@ -186,7 +186,8 @@ class ChapterTwo:
         if k == 'ticket_window':
             return 'window' in self.ch2['evidence'][i]
         if k == 'platform_bench':
-            return self.ch2['swapped'] or self.solo or k in self.seen[i]
+            # 看一眼不算：自己手里两半都齐了，长椅的标记才收起（评审 C7）。
+            return self.ch2['swapped'] or self.solo or self.ch2_full(i)
         if k == 'ahe_mother':
             return pages['home'] and (self.ch2['done'] or not pages['tower'])
         if k == 'letter_pile':
@@ -205,7 +206,9 @@ class ChapterTwo:
 
     def ch2_goal_done(self, i, k):
         if k == 'chestnut':
-            return self.ch2['chestnut']['met']
+            # 先读完信、陪它看了车、甚至已经做了选择，都算认识栗子了（评审 C1：不能卡在一个看不见的目标上）。
+            cat = self.ch2['chestnut']
+            return cat['met'] or cat['train'] != 'waiting' or cat['choice'] is not None
         if k == 'evidence':
             return self.ch2_full(i) or self.ch2['done']
         if k in ('switchyard', 'tower_owl'):
@@ -218,10 +221,12 @@ class ChapterTwo:
 
     def ch2_goal_spot(self, i, k):
         if k == 'evidence':
-            mine = self.ch2_halves(i)
-            if 'mailbox' not in mine:
-                return 'old_mailbox'
-            return 'ticket_window' if self.solo or not self.ch2['evidence'][1-i] else 'platform_bench'
+            # 两人手里的拼起来齐了才去长椅对一对；没齐就指向还没人读过的那一半（评审 C2）。
+            mine = set(self.ch2_halves(i))
+            both = mine | set(self.ch2['evidence'][1-i]) if not self.solo else mine
+            if both == set(HALVES):
+                return 'platform_bench'
+            return 'old_mailbox' if 'mailbox' not in both else 'ticket_window'
         if k == 'ahe_mother' and self.ch2['pages']['home'] and not self.ch2['pages']['tower']:
             return 'letter_pile'
         if k == 'last_train':
@@ -241,16 +246,17 @@ class ChapterTwo:
         cat, pages, ev = self.ch2['chestnut'], self.ch2['pages'], self.ch2['evidence']
         hour = self.life.hour(self.now)
         if key == 'chestnut':
+            # 还没打过招呼的话，什么时候来都能先蹲下来认识它（评审 C1）。
+            meet = [['meet', '在它旁边蹲下']] if not cat['met'] else []
             if cat['choice'] == 'afeng':
-                return CAT_HOME, [], CAT
+                return CAT_HOME, meet, CAT
             if cat['train'] == 'watched':
-                return CAT_WATCHED, [], CAT
+                return CAT_WATCHED, meet, CAT
             if self.ch2['done'] and 18 <= hour < 24:
-                return CAT_EVENING, [['watch', '坐在栗子旁边']], CAT
+                return CAT_EVENING, meet + [['watch', '坐在栗子旁边']], CAT
             if self.ch2['done']:
-                return CAT_LETTER, [], CAT
-            text = CAT_TEXT if not cat['met'] else CAT_WAIT
-            return text, ([['meet', '在它旁边蹲下']] if not cat['met'] else []), CAT
+                return CAT_LETTER, meet, CAT
+            return (CAT_TEXT if not cat['met'] else CAT_WAIT), meet, CAT
         if key == 'chestnut_morning':
             return MORNING, [['follow', '拍拍背包，邀它一起走'], ['afeng', '陪它去看看阿枫家的院子']], CAT
         if key in ('old_mailbox', 'ticket_window'):
@@ -336,7 +342,7 @@ class ChapterTwo:
         if key == 'chestnut' and cmd == 'watch' and self.ch2['done'] and cat['train'] == 'waiting':
             if not 18 <= self.life.hour(self.now) < 24:
                 return self.notice(i, '末班车还没到呢。傍晚六点以后再来吧。')
-            cat['train'] = 'watched'
+            cat.update(train='watched', met=True)
             self.ch2_tell('陪栗子看完了末班车。车开走以后，它第一次没有回长椅。')
             return self.notice(i, LAST_TRAIN)
         if key == 'chestnut_morning' and cmd in ('follow', 'afeng') and cat['train'] == 'morning':

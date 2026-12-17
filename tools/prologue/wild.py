@@ -38,6 +38,8 @@ WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_S
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['signs'] = [list(s) for s in SIGNS]
+# 夜行物种的出生点（regions 的 night_perch 周围 3 格），第一次用到时算好。
+PERCHES = {}
 # 区域外观（地面、树、粒子、配乐家族）和大地图格子，客户端按属性画，不再按下标写死（regions.LOOKS）。
 WORLD['looks'] = [zone_look(z) for z in range(OUTDOORS)]
 # 大地图上每条通路的弯曲量，和 links 一一对应。
@@ -166,6 +168,12 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
             if not off_hours:
                 break
             key = self.rng.choices(POOLS[z],WEIGHTS)[0]
+        if not asked and zone.get('night_perch') and key==zone.get('night_key'):
+            # 钟表鸮守着旧信号塔、毛球绕着枫桥站门口的灯：夜行物种只在自己那一格附近出生（评审 C8）。
+            px,py = zone['night_perch']
+            near = PERCHES.setdefault(z,[q for q in SITES[z] if max(abs(cell(q)[0]-px),abs(cell(q)[1]-py))<=3])
+            if near:
+                spot = list(self.rng.choice(near))
         if key in ROAMING_AGGRESSIVE and not calm_spot(z,spot):
             # 好斗的树洞獾不在小镇、不在通路 3 格以内出生：换到本区一处离出入口够远的出生点。
             options = [q for q in SITES[z] if calm_spot(z,q)]

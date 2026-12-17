@@ -97,9 +97,10 @@ CHAPTER2_REUSED = [k for k, v in CHAPTER2_SPECIES.items() if not v[5]]
 # 原创物种的进化形（巷尾犬 → 护巷犬，蒸汽蜗 → 机车螺）。
 CHAPTER2_EVOLVED = {'alleyhound': 'lanewarden', 'steamsnail': 'locoshell'}
 # 两片新野外各 7 个保底位（下标 = rank）。柿子巷是小镇，不放好斗物种（验收第 5 条：主街不刷凶猛种）。
-# 夜里柿子巷多出黑暗鸦、荒地多出钟表鸮（regions 的 night_key）。
+# 夜里柿子巷多出黑暗鸦、荒地的旧信号塔一带多出钟表鸮、枫桥站外多出毛球（regions 的 night_key / night_perch）。
+# 钟表鸮只住信号塔顶，不进柿子巷的保底位（评审 C8）；那一格给了站台常见的波波。
 CHAPTER2_POOLS = {
-    '柿子巷': ['platcat', 'pidgey', 'magnemite', 'murkrow', 'venonat', 'clockowl', 'origrane'],
+    '柿子巷': ['platcat', 'pidgey', 'magnemite', 'murkrow', 'venonat', 'pidgey', 'origrane'],
     '铁道旁荒地': ['oddish', 'diglett', 'alleyhound', 'steamsnail', 'tinbeetle', 'venonat', 'clockowl'],
 }
 HABITATS += [(zone, ' '.join(keys)) for zone, keys in CHAPTER2_POOLS.items()]

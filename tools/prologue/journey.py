@@ -862,7 +862,11 @@ class Expedition:
                     if 'firstDuel' not in self.seen[i]:self.seen[i]['firstDuel']=line
                 if trial.coop:self.stats[i]['coops']+=1
                 if k=='bench_duel':self.bench_result(i,result)
-            if won and not trial.duel:
+            need=site.get('after')
+            if won and not trial.duel and need and self.seen[i].get(need)!='胜利' and not (self.solo and i==1):
+                # 复赛只算给赢过原道馆的人：被好友邀进来的那位照样打完，但不记胜利、不发金币（评审 C3）。
+                line+=' · 先赢下'+SPOTS[need]['name']+'，复赛才算数'
+            elif won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
                 # 单人时第二席是 AI 劲敌：它照常记下胜利（徽章数、上限跟着算），只是不写纪念页、不刷新「下一级」显示（评审 R7/R9）。
@@ -1034,8 +1038,13 @@ class Expedition:
                     bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i))
 
     def trip_story(self,i):
-        """第一、二章给客户端的剧情字段。随行位只有一个：送小枫回帐篷时优先小枫，之后是同行的栗子。"""
+        """第一、二章给客户端的剧情字段。
+
+        escort 是旧字段（只有一个随行位：送小枫回帐篷时优先小枫，之后是同行的栗子）；
+        escorts 按人给：每人身边最多一位，小枫跟着 0 号、栗子跟着 1 号时两只都画（评审 C6）。"""
         out={**self.ch1_view(i),**self.ch2_view(i)}
+        escorts=[e for e in (out.get('escort'),out.get('follower')) if e]
+        out['escorts']=[e for n,e in enumerate(escorts) if all(e[1]!=x[1] for x in escorts[:n])]
         if not out.get('escort') and out.get('follower'):out['escort']=out['follower']
         return out
 

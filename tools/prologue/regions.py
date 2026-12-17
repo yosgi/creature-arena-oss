@@ -66,17 +66,18 @@ ZONES = [
          wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1), night_key='mistmoth',
          nooks=[(55,40,2,2,55,39,'T'),(6,40,2,2,8,40,'R')]),
     dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='station', town=True,
-         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2),
+         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), night_key='venonat', night_perch=(32,15),
          # 车站原来是不能进的地标（landmarks）；第二章起它就是 room.maple_station 的门面，占格和画法都不变。
          nooks=[(55,40,2,2,55,39,'T')]),
     # ---- 第二章（M2）：柿子巷、铁道旁荒地。见 docs/content_expansion_plan.md「M2 · 第二章」。----
     #   dusk_key   黄昏（16–20 点）更容易刷出的物种（柿子巷的纸鹤灵），其余时间抽到就重抽
+    #   night_perch 夜行物种（night_key）只在这一格附近出生：旧信号塔下的钟表鸮、枫桥站门口的毛球
     #   layout     lane 柿子巷：一条东西向的主街，两边柿子树；railyard 荒地：一段东西向的旧铁轨
     dict(id='persimmon_lane', name='柿子巷', seed=15, density=2.6, layout='lane', town=True,
          wild=(8,11), sign=(27,27), chapter=2, grid=(3,-2), night_key='murkrow', dusk_key='origrane',
          nooks=[(56,40,2,2,56,39,'T')]),
     dict(id='railside_waste', name='铁道旁荒地', seed=16, density=2.3, stone=True, layout='railyard',
-         wild=(9,12), sign=(28,21), chapter=2, grid=(3,-1), night_key='clockowl',
+         wild=(9,12), sign=(28,21), chapter=2, grid=(3,-1), night_key='clockowl', night_perch=(20,19),
          nooks=[(6,6,2,2,8,6,'R'),(55,40,2,2,55,39,'R')]),
 ]
 NAMES = [a['name'] for a in ZONES]

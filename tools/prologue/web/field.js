@@ -969,10 +969,11 @@ export function draw(c,s,me,w,h,t) {
       sprite(id,0,0,p.face,p.moving?'Walk':'Idle',size*(p.scale||1),undefined,!!p.shiny)
       c.restore()
     }])
-    // 第一章：走失的小枫跟在带它的人身后另一侧。
-    const escort=s.scene.trip?.escort
-    if(escort && escort[1]===i && ids[escort[0]]){
-      const [ex,ey]=smooth('escort',a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
+    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
+    const trip=s.scene.trip
+    const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
+    if(escort && ids[escort[0]]){
+      const [ex,ey]=smooth('escort'+i,a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
       objects.push([ey,()=>sprite(ids[escort[0]],ex,ey,p.face,p.moving?'Walk':'Idle',.62)])
     }
     if(p.moving && !indoor && !p.sneak && t-stepAt[i]>.26){
