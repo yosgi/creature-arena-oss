@@ -65,26 +65,72 @@ class Protection(unittest.TestCase):
 
     def test_legends_and_bonded_bosses_are_protected(self):
         f = field(1)
-        # 传说：形态本身就是传说。
-        f.add_mon(0, member('raikou', 10, Z('windmill_meadow')))
-        # 新存档：结缘来的首领带 bond。
+        # 结缘来的传说和首领都带 bond（邀请同行时写上，旧存档读档时补上）。
+        f.add_mon(0, dict(member('raikou', 10, Z('windmill_meadow')), bond='raikou'))
         f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados', bond='bay'))
-        # 旧存档：没有 bond，但收服过沉船湾的首领。
+        # 没有 bond 的就是野外抓的，哪怕形态和首领一样，也可以放生（评审 L2）。
         f.add_mon(0, dict(member('gastly', 6, Z('mist_pines')), form='gengar'))
         f.seen[0]['caught:school'] = True
-        # 普通野生的鬼斯（同一条进化线、形态早于首领）可以放生。
-        f.add_mon(0, member('gastly', 4, Z('mist_pines')))
-        for n in (2, 3, 4):
+        for n in (2, 3):
             f.act(0, 'team', ['release', [n]])
             self.assertNotIn(n, released(f), n)
         self.assertEqual('legend', f.bonded(0, 2))
         self.assertEqual('bond', f.bonded(0, 3))
-        self.assertEqual('bond', f.bonded(0, 4))
-        self.assertEqual('', f.bonded(0, 5))
-        view = f.trip_view(0)
-        self.assertEqual({'0', '2', '3', '4'}, set(view['locked']))
+        self.assertEqual('', f.bonded(0, 4))
+        self.assertEqual({'0', '2', '3'}, set(f.trip_view(0)['locked']))
+        f.act(0, 'team', ['release', [4]])
+        self.assertEqual([4], released(f))
+
+    def test_wild_catch_after_a_boss_can_be_released(self):
+        f = field(1)
+        # 和瓦斯弹群结缘（带 bond），之后又在野外抓了瓦斯弹、双弹瓦斯。
+        f.add_mon(0, dict(member('koffing', 17, Z('fog_woods')), bond='fog_swarm'))
+        f.seen[0]['caught:fog_swarm'] = True
+        f.add_mon(0, member('koffing', 15, Z('fog_woods')))
+        f.add_mon(0, dict(member('koffing', 18, Z('fog_woods')), form='weezing'))
+        # 读档也不会把野外抓的误标成结缘。
+        f.clean_party()
+        self.assertEqual(['fog_swarm', None, None], [f.books[0][n].get('bond') for n in (2, 3, 4)])
+        f.act(0, 'team', ['release', [2]])
+        self.assertEqual([], released(f))
+        f.act(0, 'team', ['release', [3, 4]])
+        self.assertEqual([3, 4], released(f))
+
+    def test_old_save_bonds_are_stamped_once_per_spot(self):
+        f = field(1)
+        # 旧存档：没有 bond。收服过沉船湾和旧校舍的首领，另外还有野外抓的鲤鱼王、暴鲤龙。
+        f.add_mon(0, member('magikarp', 5, Z('starfall_lake')))                       # 2 野外鲤鱼王（形态早于首领）
+        f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados'))  # 3 最早的暴鲤龙 = 结缘的
+        f.add_mon(0, dict(member('magikarp', 9, Z('starfall_lake')), form='gyarados'))  # 4 之后野外抓的
+        f.add_mon(0, dict(member('gastly', 6, Z('mist_pines')), form='gengar'))       # 5 结缘的耿鬼
+        for m in f.books[0]:
+            m.pop('bond', None)
+        f.seen[0].update({'caught:bay': True, 'caught:school': True})
+        f.clean_party()
+        self.assertEqual([None, None, 'bay', None, 'school'], [f.books[0][n].get('bond') for n in range(1, 6)])
+        # 再读一次不会多标。
+        f.clean_party()
+        self.assertEqual(['bay', 'school'], [m['bond'] for m in f.books[0] if m.get('bond')])
+        f.act(0, 'team', ['release', [3]])
         f.act(0, 'team', ['release', [5]])
-        self.assertEqual([5], released(f))
+        self.assertEqual([], released(f))
+        f.act(0, 'team', ['release', [2, 4]])
+        self.assertEqual([2, 4], released(f))
+
+    def test_bad_bond_values_are_dropped(self):
+        f = field(3)
+        f.books[0][1]['bond'] = ['bay']
+        f.books[0][2]['bond'] = 'nowhere'
+        f.books[0][3]['bond'] = 'bay'
+        f.clean_party()
+        self.assertNotIn('bond', f.books[0][1])
+        self.assertNotIn('bond', f.books[0][2])
+        self.assertEqual('bay', f.books[0][3]['bond'])
+        view = f.trip_view(0)
+        self.assertEqual({'0', '3'}, set(view['locked']))
+        # 不读档时坏值也不会让广播出错。
+        f.books[0][1]['bond'] = {'x': 1}
+        self.assertEqual({'0', '3'}, set(f.trip_view(0)['locked']))
 
     def test_befriend_marks_the_bond(self):
         f = field()
@@ -158,9 +204,13 @@ class Formula(unittest.TestCase):
         beat = reward(lead, dict(key=target['key'], level=target['level'], rank=0), LINES[lead['key']])['xp']-lead['xp']
         f.act(0, 'team', ['release', [2]])
         got = f.results[0]['growth'][0]['gained']
-        expected = int(scaled_xp(SPECIES['pichu'][1], target['level'], lead['level'])*release.SHARE)
+        cap = f.level_cap(0)
+        expected = int(scaled_xp(SPECIES['pichu'][1], target['level'], cap)*release.SHARE)
         self.assertEqual(expected, got)
         self.assertLess(got, beat*BENCH_SHARE)
+        # 参考等级是上限：每个队友拿的点数一样，和自己的等级无关。
+        self.assertEqual({got}, {r['gained'] for r in f.results[0]['growth'] if not r['capped']})
+        self.assertEqual(0, f.results[0]['coins'])
 
     def test_batches_and_streaks_have_diminishing_returns(self):
         one = field(13)
@@ -178,32 +228,53 @@ class Formula(unittest.TestCase):
         later = many.results[0]['growth'][0]['gained']
         self.assertLess(later, single)
         self.assertGreaterEqual(later, max(1, int(single*release.FLOOR)-1))
-        # 歇够了，疲劳清零。
+        # 歇够了，疲劳清零，和第一次一样多。
         many.act(0, 'ok', None)
         many.now += release.RECOVER*20
         many.add_mon(0, member('pichu', 3, 9))
         many.act(0, 'team', ['release', [15]])
-        lead = many.results[0]['growth'][0]
-        self.assertEqual(int(scaled_xp(SPECIES['pichu'][1], 3, lead['prior'])*release.SHARE), lead['gained'])
+        self.assertEqual(single, many.results[0]['growth'][0]['gained'])
+
+    def test_bulk_equals_singles_at_the_same_moment(self):
+        """评审 L1：一次放 12 只和同一时刻一只一只放 12 次，队伍拿到的经验、等级、形态完全一样。"""
+        def build():
+            f = field(5, level=2)
+            for n in range(12):
+                f.add_mon(0, member('pichu' if n % 2 else 'magikarp', 10+n, Z('windmill_meadow')))
+            return f
+        ids = list(range(6, 18))
+        bulk = build()
+        bulk.act(0, 'team', ['release', ids, bulk.party[0].copy()])
+        singles = build()
+        for n in ids:
+            singles.act(0, 'team', ['release', [n], singles.party[0].copy()])
+            singles.act(0, 'ok', None)
+        self.assertEqual(released(bulk), released(singles))
+        for n in bulk.party[0]:
+            a, b = bulk.books[0][n], singles.books[0][n]
+            self.assertEqual((a['level'], a['xp'], a['form']), (b['level'], b['xp'], b['form']), n)
+        self.assertEqual(bulk.release_fatigue, singles.release_fatigue)
+        # 而且真的升了不止一级（以前一次操作最多一级，批量吃亏）。
+        self.assertGreaterEqual(bulk.books[0][1]['level'], 5)
 
     def test_multipliers(self):
         self.assertEqual([1, .75, .5625], release.multipliers(0, 3))
         self.assertEqual([release.FLOOR]*2, release.multipliers(100, 2))
 
-    def test_level_cap_and_one_level_per_release(self):
+    def test_level_cap_is_the_only_limit(self):
         f = field(13, level=20)
         lead = member('charmander', 10, 9, cap=10)
         f.books[0][0] = lead
-        f.books[0][1] = member('squirtle', 3, 9)
+        f.books[0][1] = dict(member('squirtle', 8, 9), xp=curve('squirtle')[8]-1)
         f.act(0, 'team', ['release', list(range(7, 14))])
         rows = {r['slot']: r for r in f.results[0]['growth']}
         # 0 枚徽章上限 Lv.10：满级的不涨。
         self.assertEqual(0, rows[0]['gained'])
         self.assertTrue(rows[0]['capped'])
         self.assertIn('Lv.10', f.results[0]['capHint'])
-        # 一次操作最多升一级。
-        self.assertEqual(4, rows[1]['level'])
-        self.assertLess(f.books[0][1]['xp'], curve('squirtle')[4])
+        # 没有「一次最多一级」：8 → 10 一次升两级到上限，多出来的经验被上限截掉。
+        self.assertEqual(10, rows[1]['level'])
+        self.assertEqual(curve('squirtle')[9], f.books[0][1]['xp'])
 
     def test_evolution_after_release(self):
         f = field(7)
@@ -370,6 +441,80 @@ class Saves(unittest.TestCase):
             self.assertEqual([2], released(back))
             self.assertEqual([1], back.party[0])
             self.assertEqual(1, back.players[0]['slot'])
+
+
+class LoadRepair(unittest.TestCase):
+    def test_fatigue_is_clamped_on_load(self):
+        """评审 L4：非有限值、未来的时刻、超大层数都在读档时修掉。"""
+        f = field(3)
+        f.now = 500
+        for raw, want in (([[float('nan'), 1], [3, float('inf')]], [[0, 0], [0, 0]]),
+                          ([[2, 900], [10**9, 100]], [[2, 500], [release.MAX_FATIGUE, 100]]),
+                          ([[True, 1], 'x'], [[0, 0], [0, 0]]),
+                          ([[1.5, 400]], [[1.5, 400], [0, 0]])):
+            f.release_fatigue = raw
+            f.clean_party()
+            self.assertEqual(want, f.release_fatigue, raw)
+        # 时刻夹到现在以后照常恢复。
+        f.release_fatigue = [[2, 10**6], [0, 0]]
+        f.clean_party()
+        f.now += release.RECOVER*2
+        self.assertEqual(0, f.fatigue(0))
+
+    def test_old_save_keeps_bonded_creatures_protected(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            f.add_mon(0, member('pichu', 3, Z('windmill_meadow')))
+            f.add_mon(0, dict(member('magikarp', 7, Z('shipwreck_bay')), form='gyarados', bond='bay'))
+            f.add_mon(0, dict(member('magikarp', 9, Z('starfall_lake')), form='gyarados'))
+            f.seen[0]['caught:bay'] = True
+            r.save()
+            v = read(r.path)
+            for book in v['data']['books']:
+                for m in book:
+                    m.pop('bond', None)
+            write(r.path, v)
+            back = restored(r.path).game.field
+            self.assertEqual('bay', back.books[0][2].get('bond'))
+            self.assertNotIn('bond', back.books[0][3])
+            back.act(0, 'team', ['release', [2]])
+            self.assertEqual([], released(back))
+            back.act(0, 'team', ['release', [3]])
+            self.assertEqual([3], released(back))
+
+
+class QuoteNonce(unittest.TestCase):
+    def test_quote_echoes_the_nonce(self):
+        f = field(9)
+        f.act(0, 'team', ['quote', [7], f.party[0].copy(), 41])
+        q = f.quotes[0]
+        self.assertEqual(41, q['nonce'])
+        self.assertTrue(q['growth'])
+        f.act(0, 'team', ['quote', [7], f.party[0].copy(), 42])
+        self.assertEqual(42, f.quotes[0]['nonce'])
+
+    def test_invalid_quotes_come_back_as_errors(self):
+        f = field(9)
+        stale = f.party[0].copy()
+        f.act(0, 'team', ['swap', 1, 2])
+        f.act(0, 'team', ['quote', [7], stale, 5])
+        self.assertEqual(dict(ids=[7], nonce=5, error='队伍刚刚变了，请重新选择。'), f.quotes[0])
+        for n, v in enumerate((['quote', [99], f.party[0].copy(), 6], ['quote', [7, 7], f.party[0].copy(), 7],
+                               ['quote', 'x', f.party[0].copy(), 8], ['quote', list(range(1, 15)), f.party[0].copy(), 9],
+                               ['quote', [0], f.party[0].copy(), 10])):
+            f.act(0, 'team', v)
+            self.assertEqual(v[3], f.quotes[0]['nonce'], v)
+            self.assertTrue(f.quotes[0]['error'], v)
+            self.assertNotIn('growth', f.quotes[0])
+        # nonce 本身不对的整条丢掉。
+        before = f.quotes[0]
+        for bad in ('1', -1, 2**31, 1.5, True):
+            f.act(0, 'team', ['quote', [7], f.party[0].copy(), bad])
+            self.assertIs(before, f.quotes[0])
+        # release 不接受第四项。
+        f.act(0, 'team', ['release', [7], f.party[0].copy(), 3])
+        self.assertEqual([], released(f))
 
 
 class Coop(unittest.TestCase):

@@ -1146,7 +1146,7 @@ const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调�
 let group='team', menu=-1, crewView=-1, pick=null, crewBusy=0, crewFocus='', crewPad=false, crewShown=''
 // 放生：bulk 是电脑箱「批量放生」时选中的编号（Set，不在批量模式时为 null）；
 // ask 是确认框 {ids, step}，step 2 是异色 / 高等级伙伴的第二次确认。经验由服务端报价（trip.quote），确认框只负责显示。
-let bulk=null, ask=null
+let bulk=null, ask=null, askNonce=0
 function imageTag(k,shiny=false){
   return '<canvas class="monIcon'+(shiny?' shiny':'')+'" data-form="'+k+'" width="48" height="48"></canvas>'
 }
@@ -1182,9 +1182,11 @@ function crewAct(op,...ids){
 }
 // 放生：先要一份报价（不改服务端状态），确认后再发 release。都带上发出时看到的队伍。
 function askRelease(ids){
-  ask={ids:ids.slice(),step:1}
+  // 每次报价带一个新编号，确认框只认回来的同一个编号（评审 L6）。
+  askNonce=(askNonce+1)%2147483647
+  ask={ids:ids.slice(),step:1,nonce:askNonce}
   menu=-1
-  send('team',['quote',ask.ids,state.scene.trip.party.slice()])
+  send('team',['quote',ask.ids,state.scene.trip.party.slice(),ask.nonce])
   crewFocus='askCancel'
   partyPage()
 }
@@ -1203,7 +1205,7 @@ function precious(m,rules){
 }
 function releasePage(a,busy){
   const book=a.book, rules=a.trip.releaseRules||{}, q=a.trip.quote
-  const ready=q&&JSON.stringify(q.ids)===JSON.stringify(ask.ids)
+  const ready=!!q&&q.nonce===ask.nonce
   const mons=ask.ids.map(n=>book[n])
   const rare=mons.filter(m=>precious(m,rules))
   let gain='<p class="askWait">正在估算队伍能拿到的经验…</p>'

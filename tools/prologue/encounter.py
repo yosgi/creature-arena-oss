@@ -40,12 +40,14 @@ def reward(partner, opponent, line, cap=MAX_LEVEL, share=1):
     return gain(partner, amount, line, cap)
 
 
-def gain(partner, amount, line, cap=MAX_LEVEL):
-    """给一只伙伴加 amount 点经验：最多升一级，不超过上限 cap，按家族门槛进化。打赢（reward）和放生（release.py）共用。"""
+def gain(partner, amount, line, cap=MAX_LEVEL, one_level=True):
+    """给一只伙伴加 amount 点经验：不超过上限 cap，按家族门槛进化。打赢（reward）和放生（release.py）共用。
+    one_level：打赢时一场最多升一级（多出的经验丢掉）。放生传 False，只受上限约束，
+    这样一次放生多只和一只一只放拿到的经验完全一样（评审 L1）。"""
     levels = curve(partner['key'])
     xp, level = partner['xp'], partner['level']
     amount = max(0, int(amount))
-    top = levels[level+1]-1 if level+1 < cap else levels[cap-1]
+    top = levels[cap-1] if not one_level or level+1 >= cap else levels[level+1]-1
     new_xp = max(xp, min(xp+amount, top))
     new_level = bisect_right(levels, new_xp)
     gates = requirements(partner['key'])
