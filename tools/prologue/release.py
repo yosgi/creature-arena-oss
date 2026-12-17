@@ -57,6 +57,19 @@ def farewell(mon):
     return ('异色 · ' if mon.get('shiny') else '') + FORMS.get(mon.get('form'), '伙伴') + ' 回到了 ' + place + '。'
 
 
+_HEADS = None
+
+
+def bond_spots():
+    """能「邀请同行」的首领和传说：{地点: (kind, 形态)}。SPOTS 在 journey 里各章节追加完才齐，所以第一次用时再取。"""
+    global _HEADS
+    if _HEADS is None:
+        from journey import SPOTS
+        _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
+                  if s.get('kind') in ('legend', 'boss') and s.get('form')}
+    return _HEADS
+
+
 class Release:
     """混入 journey.Expedition：放生的服务端规则。"""
 
@@ -90,19 +103,17 @@ class Release:
 
     def bonded(self, i, n):
         """结缘来的伙伴：新存档有 bond；旧存档按「收服过这个首领 / 传说，形态在它那条进化线上不早于首领」认。"""
-        from journey import SPOTS
         m = self.books[i][n]
+        heads = bond_spots()
         if m.get('bond'):
-            return 'legend' if SPOTS.get(m['bond'], {}).get('kind') == 'legend' else 'bond'
+            return 'legend' if heads.get(m['bond'], ('', ''))[0] == 'legend' else 'bond'
         line = LINES.get(m.get('key'), [m.get('form')])
-        for k, s in SPOTS.items():
-            if s.get('kind') not in ('legend', 'boss') or not s.get('form'):
-                continue
-            if s['kind'] == 'legend' and m.get('form') == s['form']:
+        for k, (kind, form) in heads.items():
+            if kind == 'legend' and m.get('form') == form:
                 return 'legend'
-            if 'caught:'+k in self.seen[i] and s['form'] in line and m.get('form') in line \
-                    and line.index(m['form']) >= line.index(s['form']):
-                return 'legend' if s['kind'] == 'legend' else 'bond'
+            if 'caught:'+k in self.seen[i] and form in line and m.get('form') in line \
+                    and line.index(m['form']) >= line.index(form):
+                return 'legend' if kind == 'legend' else 'bond'
         return ''
 
     def lock_reason(self, i, n):
