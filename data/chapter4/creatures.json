@@ -1,0 +1,1104 @@
+{
+  "content_version": "2026-12-17-chapter4-creatures",
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 9401,
+      "id": "lanternwisp",
+      "name_en": "Lanternwisp",
+      "name_zh": "提灯魂",
+      "type": "ghost",
+      "secondary_type": "fire",
+      "family_id": "lanternwisp",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/lanternwisp",
+      "original": true
+    },
+    {
+      "dex": 9402,
+      "id": "lanternshade",
+      "name_en": "Lanternshade",
+      "name_zh": "宫灯魂",
+      "type": "ghost",
+      "secondary_type": "fire",
+      "family_id": "lanternwisp",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/lanternshade",
+      "original": true
+    },
+    {
+      "dex": 9403,
+      "id": "umbrellow",
+      "name_en": "Umbrellow",
+      "name_zh": "旧伞妖",
+      "type": "ghost",
+      "secondary_type": "flying",
+      "family_id": "umbrellow",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/umbrellow",
+      "original": true
+    },
+    {
+      "dex": 9404,
+      "id": "pendulyn",
+      "name_en": "Pendulyn",
+      "name_zh": "钟摆猫",
+      "type": "psychic",
+      "secondary_type": "",
+      "family_id": "pendulyn",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/pendulyn",
+      "original": true
+    },
+    {
+      "dex": 9405,
+      "id": "horolynx",
+      "name_en": "Horolynx",
+      "name_zh": "钟楼猫",
+      "type": "psychic",
+      "secondary_type": "steel",
+      "family_id": "pendulyn",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/horolynx",
+      "original": true
+    },
+    {
+      "dex": 9406,
+      "id": "mirrormoth",
+      "name_en": "Mirrormoth",
+      "name_zh": "碎镜蛾",
+      "type": "bug",
+      "secondary_type": "psychic",
+      "family_id": "mirrormoth",
+      "stage": 1,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/mirrormoth",
+      "original": true
+    },
+    {
+      "dex": 9407,
+      "id": "kaleidomoth",
+      "name_en": "Kaleidomoth",
+      "name_zh": "万镜蛾",
+      "type": "bug",
+      "secondary_type": "psychic",
+      "family_id": "mirrormoth",
+      "stage": 2,
+      "max_stage": 2,
+      "sprite_dir": "res://assets/pokemon/kaleidomoth",
+      "original": true
+    },
+    {
+      "dex": 9408,
+      "id": "hazefox",
+      "name_en": "Hazefox",
+      "name_zh": "雾面狐",
+      "type": "ghost",
+      "secondary_type": "fairy",
+      "family_id": "hazefox",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/hazefox",
+      "original": true
+    },
+    {
+      "dex": 9409,
+      "id": "paperkoi",
+      "name_en": "Paperkoi",
+      "name_zh": "纸灯鲤",
+      "type": "water",
+      "secondary_type": "ghost",
+      "family_id": "paperkoi",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/paperkoi",
+      "original": true
+    },
+    {
+      "dex": 9410,
+      "id": "faceless",
+      "name_en": "Faceless",
+      "name_zh": "无名者",
+      "type": "ghost",
+      "secondary_type": "psychic",
+      "family_id": "faceless",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/faceless",
+      "original": true
+    }
+  ],
+  "creatures": {
+    "lanternwisp": {
+      "display_name": "LANTERNWISP",
+      "type": "ghost",
+      "secondary_type": "fire",
+      "max_hp": 176,
+      "attack": 13,
+      "defense": 10,
+      "speed": 74,
+      "radius": 13,
+      "visual_scale": 0.72,
+      "preferred_range": 140,
+      "moves": [
+        "ch4_lantern_ember",
+        "ch4_flicker"
+      ],
+      "sprite_dir": "res://assets/pokemon/lanternwisp",
+      "placeholder_color": "f4b46a",
+      "signature": "ch4_lantern_parade",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch4_guiding_light",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "lanternwisp",
+            "name_key": "pokemon.lanternwisp.stage1",
+            "sprite_dir": "res://assets/pokemon/lanternwisp",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.72,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "lanternshade",
+            "name_key": "pokemon.lanternwisp.stage2",
+            "sprite_dir": "res://assets/pokemon/lanternshade",
+            "hp_mult": 1.3,
+            "attack_mult": 1.3,
+            "defense_mult": 1.2,
+            "speed_mult": 1.06,
+            "visual_scale": 0.96,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {
+              "ch4_lantern_ember": "ch4_palace_flame"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "umbrellow": {
+      "display_name": "UMBRELLOW",
+      "type": "ghost",
+      "secondary_type": "flying",
+      "max_hp": 184,
+      "attack": 13,
+      "defense": 11,
+      "speed": 82,
+      "radius": 14,
+      "visual_scale": 0.76,
+      "preferred_range": 130,
+      "moves": [
+        "ch4_rain_flick",
+        "ch4_umbrella_spin"
+      ],
+      "sprite_dir": "res://assets/pokemon/umbrellow",
+      "placeholder_color": "8a5ab0",
+      "signature": "ch4_downpour",
+      "role": "ranged",
+      "unite_role": "speedster",
+      "partner_skill": "ch4_shelter",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "umbrellow",
+            "name_key": "pokemon.umbrellow.stage1",
+            "sprite_dir": "res://assets/pokemon/umbrellow",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.76,
+            "role": "ranged",
+            "preferred_range": 130,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "pendulyn": {
+      "display_name": "PENDULYN",
+      "type": "psychic",
+      "secondary_type": "",
+      "max_hp": 184,
+      "attack": 14,
+      "defense": 11,
+      "speed": 84,
+      "radius": 14,
+      "visual_scale": 0.74,
+      "preferred_range": 50,
+      "moves": [
+        "ch4_pendulum_swipe",
+        "ch4_tick_tock"
+      ],
+      "sprite_dir": "res://assets/pokemon/pendulyn",
+      "placeholder_color": "7e8ab0",
+      "signature": "ch4_hour_strike",
+      "role": "melee",
+      "unite_role": "speedster",
+      "partner_skill": "ch4_rewind",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "pendulyn",
+            "name_key": "pokemon.pendulyn.stage1",
+            "sprite_dir": "res://assets/pokemon/pendulyn",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.74,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "horolynx",
+            "name_key": "pokemon.pendulyn.stage2",
+            "sprite_dir": "res://assets/pokemon/horolynx",
+            "hp_mult": 1.32,
+            "attack_mult": 1.32,
+            "defense_mult": 1.24,
+            "speed_mult": 1.06,
+            "visual_scale": 1.02,
+            "role": "melee",
+            "preferred_range": 50,
+            "move_overrides": {
+              "ch4_pendulum_swipe": "ch4_gear_pounce",
+              "ch4_tick_tock": "ch4_pendulum_swipe"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "mirrormoth": {
+      "display_name": "MIRRORMOTH",
+      "type": "bug",
+      "secondary_type": "psychic",
+      "max_hp": 178,
+      "attack": 12,
+      "defense": 11,
+      "speed": 76,
+      "radius": 13,
+      "visual_scale": 0.74,
+      "preferred_range": 140,
+      "moves": [
+        "ch4_shard_dust",
+        "ch4_dazzle"
+      ],
+      "sprite_dir": "res://assets/pokemon/mirrormoth",
+      "placeholder_color": "c8dceb",
+      "signature": "ch4_shatter_flash",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "ch4_mirror_veil",
+      "evolution": {
+        "max_stage": 2,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mirrormoth",
+            "name_key": "pokemon.mirrormoth.stage1",
+            "sprite_dir": "res://assets/pokemon/mirrormoth",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.74,
+            "role": "support",
+            "preferred_range": 140,
+            "move_overrides": {}
+          },
+          {
+            "stage": 2,
+            "form_id": "kaleidomoth",
+            "name_key": "pokemon.mirrormoth.stage2",
+            "sprite_dir": "res://assets/pokemon/kaleidomoth",
+            "hp_mult": 1.3,
+            "attack_mult": 1.28,
+            "defense_mult": 1.22,
+            "speed_mult": 1.06,
+            "visual_scale": 0.98,
+            "role": "support",
+            "preferred_range": 140,
+            "move_overrides": {
+              "ch4_shard_dust": "ch4_prism_beam",
+              "ch4_dazzle": "ch4_shard_dust"
+            },
+            "radius_mult": 1.2
+          }
+        ]
+      }
+    },
+    "hazefox": {
+      "display_name": "HAZEFOX",
+      "type": "ghost",
+      "secondary_type": "fairy",
+      "max_hp": 182,
+      "attack": 14,
+      "defense": 10,
+      "speed": 86,
+      "radius": 14,
+      "visual_scale": 0.78,
+      "preferred_range": 140,
+      "moves": [
+        "ch4_haze_bolt",
+        "ch4_fade_step"
+      ],
+      "sprite_dir": "res://assets/pokemon/hazefox",
+      "placeholder_color": "b8a8d0",
+      "signature": "ch4_mirage_fox",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch4_fog_veil",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "hazefox",
+            "name_key": "pokemon.hazefox.stage1",
+            "sprite_dir": "res://assets/pokemon/hazefox",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.78,
+            "role": "ranged",
+            "preferred_range": 140,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "paperkoi": {
+      "display_name": "PAPERKOI",
+      "type": "water",
+      "secondary_type": "ghost",
+      "max_hp": 188,
+      "attack": 13,
+      "defense": 11,
+      "speed": 70,
+      "radius": 14,
+      "visual_scale": 0.76,
+      "preferred_range": 150,
+      "moves": [
+        "ch4_paper_bubble",
+        "ch4_lamp_glow"
+      ],
+      "sprite_dir": "res://assets/pokemon/paperkoi",
+      "placeholder_color": "fbf2e2",
+      "signature": "ch4_lantern_flood",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "partner_skill": "ch4_float_lamp",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "paperkoi",
+            "name_key": "pokemon.paperkoi.stage1",
+            "sprite_dir": "res://assets/pokemon/paperkoi",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.76,
+            "role": "ranged",
+            "preferred_range": 150,
+            "move_overrides": {}
+          }
+        ]
+      }
+    },
+    "faceless": {
+      "display_name": "FACELESS",
+      "type": "ghost",
+      "secondary_type": "psychic",
+      "max_hp": 236,
+      "attack": 15,
+      "defense": 13,
+      "speed": 84,
+      "radius": 14,
+      "visual_scale": 0.9,
+      "preferred_range": 150,
+      "moves": [
+        "ch4_blank_gaze",
+        "ch4_nameless_pulse"
+      ],
+      "sprite_dir": "res://assets/pokemon/faceless",
+      "placeholder_color": "8a90a0",
+      "signature": "ch4_unwritten",
+      "role": "support",
+      "unite_role": "supporter",
+      "partner_skill": "ch4_forget",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "faceless",
+            "name_key": "pokemon.faceless.stage1",
+            "sprite_dir": "res://assets/pokemon/faceless",
+            "hp_mult": 1.0,
+            "attack_mult": 1.0,
+            "defense_mult": 1.0,
+            "speed_mult": 1.0,
+            "visual_scale": 0.9,
+            "role": "support",
+            "preferred_range": 150,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "moves": {
+    "ch4_lantern_ember": {
+      "display_name": "LANTERN EMBER",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 16.75,
+      "range": 157,
+      "windup": 0.33,
+      "cooldown": 3.08,
+      "vfx_profile": "johto_houndour_cinder",
+      "sfx": "cast_swish",
+      "projectile_speed": 336,
+      "action_start_interval": 1.97,
+      "template": "johto_houndour_ember"
+    },
+    "ch4_flicker": {
+      "display_name": "FLICKER",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 15.44,
+      "range": 193,
+      "windup": 0.4,
+      "cooldown": 2.82,
+      "vfx_profile": "hex",
+      "sfx": "cast_swish",
+      "projectile_speed": 319,
+      "action_start_interval": 2.07,
+      "template": "johto_misdreavus_hex"
+    },
+    "ch4_palace_flame": {
+      "display_name": "PALACE FLAME",
+      "type": "fire",
+      "kind": "projectile",
+      "power": 17.1,
+      "range": 235,
+      "windup": 0.62,
+      "cooldown": 2.8,
+      "action_start_interval": 2.4,
+      "projectile_speed": 265,
+      "vfx_profile": "johto_lava_plume",
+      "sfx": "hit_heavy",
+      "template": "johto_typhlosion_lava_plume"
+    },
+    "ch4_lantern_parade": {
+      "display_name": "LANTERN PARADE",
+      "type": "fire",
+      "kind": "signature",
+      "power": 43.0,
+      "range": 174,
+      "windup": 1.18,
+      "cooldown": 0,
+      "vfx_profile": "johto_magcargo_furnace",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 105,
+      "template": "johto_magcargo_fire_spin"
+    },
+    "ch4_guiding_light": {
+      "display_name": "GUIDING LIGHT",
+      "type": "fire",
+      "kind": "status",
+      "power": 0,
+      "range": 126,
+      "windup": 0.48,
+      "cooldown": 8.0,
+      "vfx_profile": "light_screen",
+      "sfx": "status_buff",
+      "status": "fortify",
+      "duration": 2.45,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95,
+      "template": "johto_ledian_light_screen"
+    },
+    "ch4_rain_flick": {
+      "display_name": "RAIN FLICK",
+      "type": "flying",
+      "kind": "projectile",
+      "power": 16.96,
+      "range": 194,
+      "windup": 0.34,
+      "cooldown": 2.52,
+      "vfx_profile": "air_cutter",
+      "sfx": "cast_swish",
+      "projectile_speed": 393,
+      "action_start_interval": 2.01,
+      "template": "johto_murkrow_air_cutter"
+    },
+    "ch4_umbrella_spin": {
+      "display_name": "UMBRELLA SPIN",
+      "type": "flying",
+      "kind": "dash",
+      "power": 16.25,
+      "range": 132,
+      "windup": 0.23,
+      "cooldown": 5.1,
+      "vfx_profile": "johto_crobat_flight",
+      "sfx": "cast_swish",
+      "action_start_interval": 1.95,
+      "dash_speed": 480,
+      "dash_distance": 132,
+      "dash_miss_recovery": 0.72,
+      "dash_min_edge": 69,
+      "dash_contact_only": true,
+      "template": "johto_crobat_acrobatics"
+    },
+    "ch4_downpour": {
+      "display_name": "DOWNPOUR",
+      "type": "flying",
+      "kind": "signature",
+      "power": 26.0,
+      "range": 165,
+      "windup": 1.2,
+      "cooldown": 0,
+      "vfx_profile": "johto_noctowl_hurricane",
+      "sfx": "cast_swish",
+      "shape": "circle",
+      "radius": 120,
+      "template": "johto_noctowl_hurricane"
+    },
+    "ch4_shelter": {
+      "display_name": "SHELTER",
+      "type": "flying",
+      "kind": "status",
+      "power": 0,
+      "range": 225,
+      "windup": 0.41,
+      "cooldown": 0,
+      "vfx_profile": "tailwind",
+      "sfx": "status_buff",
+      "status_target": "active_ally",
+      "status": "partner_speed",
+      "duration": 3.0,
+      "template": "johto_hoppip_tailwind"
+    },
+    "ch4_pendulum_swipe": {
+      "display_name": "PENDULUM SWIPE",
+      "type": "psychic",
+      "kind": "melee",
+      "power": 17.1,
+      "range": 61,
+      "windup": 0.29,
+      "cooldown": 2.74,
+      "vfx_profile": "johto_girafarig_hoof",
+      "sfx": "hit_heavy",
+      "action_start_interval": 2.06,
+      "template": "johto_girafarig_stomp"
+    },
+    "ch4_tick_tock": {
+      "display_name": "TICK TOCK",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 155,
+      "windup": 0.85,
+      "cooldown": 11.2,
+      "vfx_profile": "hypnosis",
+      "sfx": "status_sleep",
+      "action_start_interval": 1.9,
+      "status": "sleep",
+      "duration": 0.85,
+      "status_target": "enemy",
+      "target": "enemy",
+      "template": "johto_hoothoot_hypnosis"
+    },
+    "ch4_gear_pounce": {
+      "display_name": "GEAR POUNCE",
+      "kind": "melee",
+      "type": "steel",
+      "power": 18.0,
+      "range": 66,
+      "windup": 0.3,
+      "cooldown": 3.15,
+      "sfx": "hit_heavy",
+      "template": "hoenn_plate_backhand"
+    },
+    "ch4_hour_strike": {
+      "display_name": "HOUR STRIKE",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 47.0,
+      "range": 207,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_stantler_mirage_lane",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 78,
+      "pulse_fx": "profile",
+      "template": "johto_stantler_extrasensory"
+    },
+    "ch4_rewind": {
+      "display_name": "REWIND",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 0,
+      "windup": 0.38,
+      "cooldown": 8.8,
+      "vfx_profile": "amnesia",
+      "sfx": "status_buff",
+      "status_target": "self",
+      "status": "fortify",
+      "duration": 2.45,
+      "action_start_interval": 1.15,
+      "template": "johto_quagsire_amnesia"
+    },
+    "ch4_shard_dust": {
+      "display_name": "SHARD DUST",
+      "type": "bug",
+      "kind": "projectile",
+      "power": 16.59,
+      "range": 207,
+      "windup": 0.42,
+      "cooldown": 2.18,
+      "vfx_profile": "johto_silver_wind",
+      "sfx": "cast_swish",
+      "action_start_interval": 2.0,
+      "projectile_speed": 330,
+      "template": "johto_ledyba_silver_wind"
+    },
+    "ch4_dazzle": {
+      "display_name": "DAZZLE",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 16.36,
+      "range": 163,
+      "windup": 0.42,
+      "cooldown": 3.14,
+      "vfx_profile": "johto_smoochum_prism_echo",
+      "sfx": "cast_swish",
+      "projectile_speed": 319,
+      "action_start_interval": 2.13,
+      "template": "johto_smoochum_confusion"
+    },
+    "ch4_prism_beam": {
+      "display_name": "PRISM BEAM",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 18.02,
+      "range": 199,
+      "windup": 0.37,
+      "cooldown": 2.6,
+      "vfx_profile": "psybeam",
+      "sfx": "cast_swish",
+      "projectile_speed": 367,
+      "action_start_interval": 2.09,
+      "template": "johto_girafarig_psybeam"
+    },
+    "ch4_shatter_flash": {
+      "display_name": "SHATTER FLASH",
+      "type": "bug",
+      "kind": "signature",
+      "power": 28.0,
+      "range": 238,
+      "windup": 1.05,
+      "cooldown": 0,
+      "vfx_profile": "johto_ledian_buzz",
+      "sfx": "cast_swish",
+      "shape": "line",
+      "width": 100,
+      "pulse_fx": "sound",
+      "template": "johto_ledian_bug_buzz"
+    },
+    "ch4_mirror_veil": {
+      "display_name": "MIRROR VEIL",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 126,
+      "windup": 0.48,
+      "cooldown": 8.0,
+      "vfx_profile": "light_screen",
+      "sfx": "status_buff",
+      "status": "fortify",
+      "duration": 2.45,
+      "status_target": "area_ally",
+      "action_start_interval": 1.95,
+      "template": "johto_ledian_light_screen"
+    },
+    "ch4_haze_bolt": {
+      "display_name": "HAZE BOLT",
+      "type": "fairy",
+      "kind": "projectile",
+      "power": 17.16,
+      "range": 214,
+      "windup": 0.43,
+      "cooldown": 2.43,
+      "vfx_profile": "fairy_wind",
+      "sfx": "cast_swish",
+      "action_start_interval": 2.0,
+      "projectile_speed": 347,
+      "template": "johto_togetic_fairy_wind"
+    },
+    "ch4_fade_step": {
+      "display_name": "FADE STEP",
+      "type": "ghost",
+      "kind": "dash",
+      "power": 17.55,
+      "range": 112,
+      "windup": 0.19,
+      "cooldown": 4.7,
+      "vfx_profile": "johto_murkrow_wing_cut",
+      "sfx": "hit_light",
+      "dash_speed": 440,
+      "dash_distance": 102,
+      "dash_contact_only": true,
+      "dash_min_edge": 18,
+      "action_start_interval": 2.05,
+      "template": "johto_murkrow_sucker_punch"
+    },
+    "ch4_mirage_fox": {
+      "display_name": "MIRAGE FOX",
+      "type": "ghost",
+      "kind": "signature",
+      "power": 44.0,
+      "range": 186,
+      "windup": 1.12,
+      "cooldown": 0,
+      "vfx_profile": "johto_misdreavus_shadow",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 125,
+      "template": "johto_misdreavus_shadow_ball"
+    },
+    "ch4_fog_veil": {
+      "display_name": "FOG VEIL",
+      "type": "ghost",
+      "kind": "status",
+      "power": 0,
+      "range": 260,
+      "windup": 0.4,
+      "cooldown": 0,
+      "status": "slow",
+      "duration": 1.0,
+      "status_target": "enemy",
+      "target": "enemy",
+      "vfx_profile": "johto_smoke",
+      "sfx": "cast_swish",
+      "template": "johto_cyndaquil_smokescreen"
+    },
+    "ch4_paper_bubble": {
+      "display_name": "PAPER BUBBLE",
+      "type": "water",
+      "kind": "projectile",
+      "power": 16.2,
+      "range": 183,
+      "windup": 0.4,
+      "cooldown": 2.8,
+      "vfx_profile": "bubble_beam",
+      "sfx": "cast_swish",
+      "projectile_speed": 306,
+      "action_start_interval": 2.02,
+      "template": "johto_marill_bubble_beam"
+    },
+    "ch4_lamp_glow": {
+      "display_name": "LAMP GLOW",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 15.44,
+      "range": 193,
+      "windup": 0.4,
+      "cooldown": 2.82,
+      "vfx_profile": "hex",
+      "sfx": "cast_swish",
+      "projectile_speed": 319,
+      "action_start_interval": 2.07,
+      "template": "johto_misdreavus_hex"
+    },
+    "ch4_lantern_flood": {
+      "display_name": "LANTERN FLOOD",
+      "type": "water",
+      "kind": "signature",
+      "power": 34.0,
+      "range": 153,
+      "windup": 1.15,
+      "cooldown": 0,
+      "vfx_profile": "johto_azumarill_vortex",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 120,
+      "template": "johto_azumarill_whirlpool"
+    },
+    "ch4_float_lamp": {
+      "display_name": "FLOAT LAMP",
+      "type": "water",
+      "kind": "status",
+      "power": 0,
+      "range": 106,
+      "windup": 0.4,
+      "cooldown": 0,
+      "vfx_profile": "aqua_ring",
+      "sfx": "heal",
+      "status": "regen",
+      "duration": 1.55,
+      "status_target": "area_ally",
+      "template": "johto_chinchou_aqua_ring"
+    },
+    "ch4_blank_gaze": {
+      "display_name": "BLANK GAZE",
+      "type": "ghost",
+      "kind": "projectile",
+      "power": 17.82,
+      "range": 164,
+      "windup": 0.48,
+      "cooldown": 3.69,
+      "vfx_profile": "johto_porygon2_shadow_data",
+      "sfx": "hit_heavy",
+      "projectile_speed": 278,
+      "action_start_interval": 2.24,
+      "template": "johto_porygon2_shadow_ball"
+    },
+    "ch4_nameless_pulse": {
+      "display_name": "NAMELESS PULSE",
+      "type": "psychic",
+      "kind": "projectile",
+      "power": 18.25,
+      "range": 214,
+      "windup": 0.42,
+      "cooldown": 2.58,
+      "vfx_profile": "psyshock",
+      "sfx": "cast_swish",
+      "action_start_interval": 1.99,
+      "projectile_speed": 342,
+      "template": "johto_xatu_psyshock"
+    },
+    "ch4_unwritten": {
+      "display_name": "UNWRITTEN",
+      "type": "psychic",
+      "kind": "signature",
+      "power": 32.0,
+      "range": 195,
+      "windup": 1.1,
+      "cooldown": 0,
+      "vfx_profile": "johto_xatu_future",
+      "sfx": "hit_heavy",
+      "shape": "circle",
+      "radius": 125,
+      "template": "johto_xatu_future_sight"
+    },
+    "ch4_forget": {
+      "display_name": "FORGET",
+      "type": "psychic",
+      "kind": "status",
+      "power": 0,
+      "range": 140,
+      "windup": 0.43,
+      "cooldown": 0,
+      "vfx_profile": "johto_stantler_psychic_seal",
+      "sfx": "status_debuff",
+      "status_target": "enemy",
+      "status": "quashed",
+      "duration": 1.4,
+      "template": "johto_stantler_imprison"
+    }
+  },
+  "loadouts": {
+    "lanternwisp": {
+      "moves": [
+        "ch4_lantern_ember",
+        "ch4_flicker"
+      ],
+      "signature": "ch4_lantern_parade",
+      "partner_skill": "ch4_guiding_light",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "lanternshade": {
+      "moves": [
+        "ch4_palace_flame",
+        "ch4_flicker"
+      ],
+      "signature": "ch4_lantern_parade",
+      "partner_skill": "ch4_guiding_light",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "umbrellow": {
+      "moves": [
+        "ch4_rain_flick",
+        "ch4_umbrella_spin"
+      ],
+      "signature": "ch4_downpour",
+      "partner_skill": "ch4_shelter",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "pendulyn": {
+      "moves": [
+        "ch4_pendulum_swipe",
+        "ch4_tick_tock"
+      ],
+      "signature": "ch4_hour_strike",
+      "partner_skill": "ch4_rewind",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "horolynx": {
+      "moves": [
+        "ch4_gear_pounce",
+        "ch4_pendulum_swipe"
+      ],
+      "signature": "ch4_hour_strike",
+      "partner_skill": "ch4_rewind",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "mirrormoth": {
+      "moves": [
+        "ch4_shard_dust",
+        "ch4_dazzle"
+      ],
+      "signature": "ch4_shatter_flash",
+      "partner_skill": "ch4_mirror_veil",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "kaleidomoth": {
+      "moves": [
+        "ch4_prism_beam",
+        "ch4_shard_dust"
+      ],
+      "signature": "ch4_shatter_flash",
+      "partner_skill": "ch4_mirror_veil",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "hazefox": {
+      "moves": [
+        "ch4_haze_bolt",
+        "ch4_fade_step"
+      ],
+      "signature": "ch4_mirage_fox",
+      "partner_skill": "ch4_fog_veil",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "paperkoi": {
+      "moves": [
+        "ch4_paper_bubble",
+        "ch4_lamp_glow"
+      ],
+      "signature": "ch4_lantern_flood",
+      "partner_skill": "ch4_float_lamp",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    },
+    "faceless": {
+      "moves": [
+        "ch4_blank_gaze",
+        "ch4_nameless_pulse"
+      ],
+      "signature": "ch4_unwritten",
+      "partner_skill": "ch4_forget",
+      "source": {
+        "note": "原创物种：招式复制自现有招式（见 moves.*.template），只改名字与属性。"
+      }
+    }
+  },
+  "partner_forms": {
+    "lanternwisp": "flame_rally",
+    "lanternshade": "flame_rally",
+    "umbrellow": "tailwind_cover",
+    "pendulyn": "swift_assault",
+    "horolynx": "swift_assault",
+    "mirrormoth": "light_screen",
+    "kaleidomoth": "light_screen",
+    "hazefox": "shadow_hunt",
+    "paperkoi": "rain_stride",
+    "faceless": "mind_bind"
+  },
+  "egg_tiers": {
+    "common": [
+      "lanternwisp",
+      "umbrellow"
+    ],
+    "uncommon": [
+      "pendulyn",
+      "mirrormoth"
+    ],
+    "rare": [
+      "hazefox",
+      "paperkoi"
+    ],
+    "legendary": [
+      "faceless"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "lanternwisp",
+      "umbrellow"
+    ],
+    "uncommon": [
+      "pendulyn",
+      "mirrormoth"
+    ],
+    "rare": [
+      "hazefox",
+      "paperkoi"
+    ],
+    "legendary": [
+      "faceless"
+    ]
+  },
+  "ultimate_profiles": {
+    "ch4_lantern_parade": "storm",
+    "ch4_downpour": "storm",
+    "ch4_hour_strike": "spikes",
+    "ch4_shatter_flash": "channel",
+    "ch4_mirage_fox": "orb",
+    "ch4_lantern_flood": "storm",
+    "ch4_unwritten": "orb"
+  },
+  "sources": {
+    "species": "docs/content_expansion_plan.md §3 M4",
+    "sprites": "tools/prologue/art_gen/chapter4.py"
+  }
+}

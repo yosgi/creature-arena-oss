@@ -39,6 +39,14 @@ export const VARIANTS = {
   harp: { bpm: 72, lead: 'flute', arp: 'pluck', bright: 4800, send: 0.45, swing: 0.06 },
   ruins: { bpm: 74, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 3800, send: 0.4, swing: 0 },
   sandglass: { bpm: 62, send: 0.65, chime: [24, 22, 19, 17] },
+  // 第四章：
+  //   harbor   雾港古城：town 换成带降二级的古调（同 ruins），每个乐句开头远处钟楼报时
+  //   belfry   钟楼区：同一套古调，更慢、混响更大，钟声换成整点的四响
+  //   fogwood  城外雾林：forest 的雾天变体，低一点、暗一点、刷子鼓
+  //   fogDown  薄雾天整首降几个半音（场景里带 fog 时生效，见 normalize / makeSong）
+  harbor: { bpm: 72, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 4000, send: 0.4, swing: 0.04, chime: [19, 24, 22, 15], fogDown: 3 },
+  belfry: { bpm: 66, scale: [0, 1, 5, 7, 8], perc: 'hand', bright: 3400, send: 0.55, swing: 0, chime: [24, 19, 21, 14], fogDown: 2 },
+  fogwood: { bpm: 64, root: 64, bright: 3000, send: 0.55, perc: 'brush', swing: 0.1, fogDown: 2 },
   // 第五章：
   //   thunder    雷鸣峡谷：山地变体，低音持续、手鼓更重、调式压暗，乐句开头远处一串低钟像闷雷
   //   gale       断崖风道：山地变体，更快、更亮，长笛当风声，几乎不摇摆
@@ -513,9 +521,11 @@ export function createAudio(opts = {}) {
     const rainLevel = ambient ? (s.rain === 'storm' ? 2 : s.rain ? 1 : 0) : 0
     const styleName = mode === 'field' ? family : mode
     const fieldVariant = mode === 'field' ? variant : ''
+    // 第四章：薄雾天降调（只对写了 fogDown 的变体生效）。
+    const fog = !!(fieldVariant && s.fog && VARIANTS[fieldVariant].fogDown)
     // 场景键不含雨：下雨只切雨声层，不重启旋律
-    const key = [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant].join('|')
-    return { mode, family, styleName, variant: fieldVariant, seedPart, night, rainLevel, key, indoor: mode === 'indoor' }
+    const key = [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant, fog ? 'f' : ''].join('|')
+    return { mode, family, styleName, variant: fieldVariant, seedPart, night, rainLevel, key, indoor: mode === 'indoor', fog }
   }
 
   // 生成一首“歌”：动机、段落、和弦进行都由种子决定，64 小节后才重复
@@ -527,7 +537,7 @@ export function createAudio(opts = {}) {
     const transpose = sc.mode === 'field' ? Math.floor(rng() * 3) - 1 : 0 // 同族区域略微换调
     const st = {
       ...base,
-      root: base.root + transpose,
+      root: base.root + transpose - (sc.fog ? base.fogDown || 0 : 0),
       bpm: Math.round(base.bpm * (night ? 0.85 : 1) * (0.97 + rng() * 0.06)),
       density: night ? 0.55 : 1,
       bright: night ? Math.min(1500, base.bright) : base.bright,

@@ -125,6 +125,7 @@ export function facade(art,room) {
   const dark='#3a2734',light='#ffe7a3'
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
     'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a',
+    'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a',
     // 第五章：峡谷道馆、研究所主楼、研究所档案室。
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'})[room]
   if(!tint) return

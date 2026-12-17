@@ -1,0 +1,17 @@
+{
+  "family_id": "mirrormoth",
+  "role": "supporter",
+  "batch": "chapter4",
+  "forms": {
+    "mirrormoth": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "controller"
+    },
+    "kaleidomoth": {
+      "stage": 2,
+      "role_source": "project",
+      "stance": "controller"
+    }
+  }
+}

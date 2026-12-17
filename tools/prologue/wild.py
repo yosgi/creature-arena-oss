@@ -28,6 +28,8 @@ from chapter1 import ChapterOne
 from chapter2 import ChapterTwo
 # 第三章的剧情：不肯上场的伙伴、两座道馆的馆主、碑文与碑王、第二次劲敌战、千年心木（chapter3.py）。
 from chapter3 import ChapterThree
+# 第四章的剧情：托球日、伙伴自愿出战、无球道馆、钟楼停摆、修船坊的阿岸、无名者（chapter4.py）。
+from chapter4 import ChapterFour, HOLDING
 # 第五章的剧情：分头调查的两条线、第三次劲敌战、编号 07、基地出事、鸣霆（chapter5.py）。
 from chapter5 import ChapterFive
 # 路牌与快速旅行、故事目标（signs.py）。
@@ -104,7 +106,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFive):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -156,6 +158,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
+        self.init_ch4()
         self.init_ch5()
         # Keep the original 65-species guaranteed slots and one hidden ambusher.
         for z,zone in enumerate(ZONES):
@@ -360,7 +363,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             coins = 3+m['rank']
             self.life.coins[i] += coins
             self.knock_down(i,m)
-            if not self.life.bags[i]['balls']:
+            # 托球日背包是空的，但球都在归巢会：不送这一个保底球（取回时会被上限截掉）。
+            if not self.life.bags[i]['balls'] and not self.ch4_holding(i):
                 refill = self.life.bags[i]['balls'] = 1
         else:
             self.wild[m['id']] = self.local[m['region']][m['id']] = m
@@ -585,6 +589,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 return self.notice(i,'它已经趴下了。' if not info.reason else '这只是好友击倒的。')
             if action=='throw' and info.reason:
                 return self.notice(i,info.reason if info.down else '先对战')
+            if action=='throw' and self.ch4_holding(i):
+                # 托球日：精灵球在归巢会会馆保管着（第四章），服务端直接拦下。
+                return self.notice(i,HOLDING)
             bag = self.life.bags[i]
             if action=='throw':
                 if not bag['balls']:
@@ -717,6 +724,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch1()
         self.tick_ch2()
         self.tick_ch3()
+        self.tick_ch4()
         self.tick_ch5()
         for i,p in enumerate(self.players):
             x,y = p['pos']

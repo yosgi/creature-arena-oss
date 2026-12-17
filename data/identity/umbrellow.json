@@ -1,0 +1,12 @@
+{
+  "family_id": "umbrellow",
+  "role": "speedster",
+  "batch": "chapter4",
+  "forms": {
+    "umbrellow": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "skirmisher"
+    }
+  }
+}

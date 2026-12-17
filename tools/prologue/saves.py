@@ -131,6 +131,9 @@ def snapshot(r):
         # 第三章剧情（chapter3.py）：不肯比赛的陶俑兵（按人）、三方对话（按人）、第二次劲敌战的结果和下一站提示。
         # 同样是新加的字段，旧存档没有时读成初始状态，存档仍是 v2。
         chapter3=f.ch3_state(),
+        # 第四章剧情（chapter4.py）：托球日（按人：保管的球数、记号、结果）、雾港规矩、阿岸的徽章、无名者目击。
+        # 新加字段，旧存档没有时读成初始状态，存档仍是 v2。
+        chapter4=f.ch4_state(),
         # 第五章剧情（chapter5.py）：按人保存的 A / B 线证据、第三次劲敌战、编号 07 的结局、基地出事
         # （incident.egg='taken' 是第八章取回小满的蛋时校验的标记）。新加字段，旧存档读成初始状态，存档仍是 v2。
         chapter5=f.ch5_state()))
@@ -216,6 +219,8 @@ def restore(r,key):
     f.load_ch2(v.get('chapter2'))
     # 旧存档没有 chapter3：第三章从头开始。
     f.load_ch3(v.get('chapter3'))
+    # 旧存档没有 chapter4：第四章从头开始。
+    f.load_ch4(v.get('chapter4'))
     # 旧存档没有 chapter5：第五章从头开始。放在 load_ch1 之后：读完会把小满的蛋和基地事件对齐。
     f.load_ch5(v.get('chapter5'))
     try:

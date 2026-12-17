@@ -228,7 +228,7 @@ function fieldScene() {
   // 第五章：基地出事后研究所一带换成极简配乐，峡谷下雷雨时加雷雨鼓（audio.chapterMusic）。
   const special = chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)
   if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain: false, music: special } : { mode: 'indoor', region }
-  return { mode: 'field', region, night, rain, music: special }
+  return { mode: 'field', region, night, rain, music: special, fog: sky === '薄雾' }
 }
 function music() {
   const current = state?.fight ? (state.scene.kind === 'duel' ? 'battle' : 'battle_hard') : 'menu'

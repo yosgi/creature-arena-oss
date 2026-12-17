@@ -70,6 +70,7 @@ class Ids(unittest.TestCase):
         ch1_rooms = {REGION_INDEX[k] for k in ('room.homing_tent', 'room.maple_gym', 'room.maple_station',
                                                'room.signal_tower', 'room.lane_seven',
                                                'room.sandstone_gym', 'room.deepwood_gym',
+                                               'room.homing_hall', 'room.shipwright', 'room.fog_gym',
                                                'room.gorge_gym', 'room.lab_main', 'room.lab_archive')}
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))

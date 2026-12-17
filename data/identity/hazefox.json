@@ -1,0 +1,12 @@
+{
+  "family_id": "hazefox",
+  "role": "attacker",
+  "batch": "chapter4",
+  "forms": {
+    "hazefox": {
+      "stage": 1,
+      "role_source": "project",
+      "stance": "mobile_poke"
+    }
+  }
+}

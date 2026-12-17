@@ -75,6 +75,7 @@
     "res://data/chapter1/creatures.json",
     "res://data/chapter2/creatures.json",
     "res://data/chapter3/creatures.json",
+    "res://data/chapter4/creatures.json",
     "res://data/chapter5/creatures.json"
   ]
 }

@@ -77,9 +77,8 @@ class Layout(unittest.TestCase):
         self.assertTrue(east(CLIFF, GORGE))
         self.assertTrue(north(LAB, CLIFF))
 
-    @unittest.skipUnless('clock_district' in REGION_INDEX, '第四章的钟楼区还没合进来')
     def test_storm_pier_to_the_clock_district(self):
-        """第四章合并以后：断崖风道南口 (32,41) 的雷雨栈桥接钟楼区北口 (32,5)，钟楼区在风道正南。"""
+        """第四章已合并：断崖风道南口 (32,41) 的雷雨栈桥接钟楼区北口 (32,5)，钟楼区在风道正南。"""
         clock = Z('clock_district')
         south = [g for g in GATES[CLIFF] if g['to'] == clock]
         self.assertEqual(['雷雨栈桥'], [g['name'] for g in south])
@@ -92,11 +91,6 @@ class Layout(unittest.TestCase):
         self.assertFalse([g for g in GATES[GORGE] if g['to'] == clock])
         first = GATES[CLIFF][0]
         self.assertTrue(route(center(first['x'], first['y']), center(32, 41), CLIFF, travel=True, blocked=worst(CLIFF)))
-
-    def test_storm_pier_waits_for_chapter_four(self):
-        if 'clock_district' in REGION_INDEX:
-            self.skipTest('钟楼区已经合进来，上一条测试接手')
-        self.assertNotIn('雷雨栈桥', [g['name'] for z in range(OUTDOORS) for g in GATES[z]])
 
     def test_cliff_south_edge_is_kept_free(self):
         """断崖风道南边正中三分之一（栈桥接在这里）不放建筑、门和水面；也没有别的出入口占着。"""
@@ -193,22 +187,19 @@ class Routes(unittest.TestCase):
 
     def test_obstacle_ids_leave_room_for_chapter_four(self):
         """障碍 id 按章节分段：第四章 37–39，第五章 40–42（存档按 id 记，不能复用）。
-        第四章合并前 37–39 是空号；合并后 id 正好连续。"""
+        第四章已合并，id 正好连续 0–42。"""
         from skills import BY_ID, OBSTACLES
         mine = sorted(o['id'] for z in NEW for o in BY_ZONE[z])
         self.assertEqual([40, 41, 42], mine)
         ids = [o['id'] for o in OBSTACLES]
-        if 'clock_district' in REGION_INDEX:
-            self.assertEqual(list(range(43)), ids)
-        else:
-            self.assertEqual(list(range(37)) + [40, 41, 42], ids)
+        self.assertEqual(list(range(43)), ids)
         self.assertEqual(set(ids), set(BY_ID))
 
 
 class Gym(Helpers, unittest.TestCase):
     def test_badge_seven_and_levels(self):
-        """峡谷道馆按第 7 枚徽章设计：带着前面所有道馆的徽章来，赢了正好 7 枚（第四章的雾港道馆合并以后）。
-        第四章还没合进来时前面只有 5 座，赢了是 6 枚；等级上限表里第 7 枚对应的上限仍要够得着首发等级。"""
+        """峡谷道馆按第 7 枚徽章设计：带着前面 6 座道馆（含第四章的雾港道馆）的徽章来，赢了正好 7 枚；
+        等级上限表里第 7 枚对应的上限要够得着首发等级。"""
         from growth import level_cap
         s = journey.SPOTS[GYM]
         self.assertEqual(('峡谷徽章', 22, 'electric'), (s['badge'], s['level'], s['terrain']))
@@ -224,10 +215,7 @@ class Gym(Helpers, unittest.TestCase):
         f.finish(0, 'A')
         f.close_result(0)
         self.assertEqual(len(others) + 1, f.badge_count(0))
-        if 'clock_district' in REGION_INDEX:
-            self.assertEqual(7, f.badge_count(0))
-        else:
-            self.assertEqual(6, f.badge_count(0))
+        self.assertEqual(7, f.badge_count(0))
         self.assertIn('峡谷徽章', f.view(0)['trip']['badges'])
         # 再赢一次不重复发徽章、首胜金币。
         coins, badges = f.life.coins[0], f.badge_count(0)
@@ -669,7 +657,11 @@ class LegendJoin(Helpers, unittest.TestCase):
 
     def test_cannot_invite_a_partner_without_line_a(self):
         f = self.ready()
-        self.do(f, LEGEND, 'coop', 0)
+        # 评审 F15：面板上不显示「邀请好友」；直接发请求也会被挡下。
+        buttons = [c for c, _ in self.look(f, LEGEND, 0)['buttons']]
+        self.assertIn('fight', buttons)
+        self.assertNotIn('coop', buttons)
+        f.request(0, LEGEND, True)
         self.assertIsNone(f.invite)
         self.assertIsNone(f.fights[0])
         self.assertIn(chapter5.PARTNER_WAIT, json.dumps(f.view(0)['notice'], ensure_ascii=False))

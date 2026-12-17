@@ -9,6 +9,7 @@ from regions import ZONES
 import chapter1
 import chapter2
 import chapter3
+import chapter4
 import chapter5
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
@@ -163,15 +164,18 @@ class Signposts:
         """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
 
         在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。
-        第二章的区域和枫桥站里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标。"""
+        第二章的区域和枫桥站里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标；第四章同理。"""
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
-        ch1, ch2, ch3, ch5 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i), self.ch5_goals(i)
+        ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
+        ch4, ch5 = self.ch4_goals(i), self.ch5_goals(i)
         chapter = 2 if z == chapter2.STATION else ZONES[home].get('chapter')
-        # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第五章。
-        k = ch5[0] if ch5 and chapter == 5 else ch3[0] if ch3 and chapter == 3 else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
+        # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
+        k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
+            else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
         k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
-            or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch5[0] if ch5 else None)
+            or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None) \
+            or (ch5[0] if ch5 else None)
         if not k:
             return None
         if k in chapter1.GOALS and k not in chapter3.GOALS:
@@ -180,11 +184,14 @@ class Signposts:
             k = self.ch2_goal_spot(i, k)
         elif k in chapter3.GOALS:
             k = self.ch3_goal_spot(i, k)
+        elif k in chapter4.GOALS:
+            k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
         s = SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
-        step = next((n for n in STEPS.get(k, []) if n not in self.flags), None)
+        # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
+        step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
         if step and k not in self.flags and self.seen[i].get(k) != '胜利':
             s = SPOTS[step]
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
