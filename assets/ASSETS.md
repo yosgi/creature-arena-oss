@@ -9,6 +9,7 @@
 | `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
 | `props/barrel.png` | 场上补给木桶像素图条（21×27 一格 × 4：完好 / 裂纹 / 重裂 / 受击白剪影） | 项目原创，`tools/vfx/gen_barrel_sprite.py` 逐像素生成；曾比对 Kenney Roguelike RPG 的木桶格，9×11 像素过小、与土色地面同色，未采用 | 项目自有；仓库内收录 |
 | `audio/*.ogg` | 11 个初版界面、卡牌、命中与木桶音效；映射见 [音效清单](audio/README.md) | Kenney `interface-sounds.zip`、`impact-sounds.zip` | CC0；仓库内收录，尚未接入运行代码 |
+| `pokemon/{mapleling,pinecurl,tapwren,orchardgrub,strawcaw,nestkeeper,capfrog,hollowbadger,cragbadger,russetail,thornbeetle,mistmoth,crimsonhart,emberstag}/` | 第一章 14 个原创伙伴形态的八方向动画（待机、行走、攻击、受击、倒地） | 项目原创，`tools/prologue/art_gen/creatures.py` 用椭球部件程序化渲染生成；只沿用现有角色 `AnimData.xml` 的帧数与时长，不读取、不描摹任何现有角色图。对照表见 `docs/art/chapter1_creatures.png` | 项目自有；仓库内收录 |
 | `pokemon/` | 第一世代全国图鉴 001–151 个形态的八方向动画；每只按需收录运行所需动作 | CHUNSOFT 与 SpriteCollab 投稿者；每只见 `credits.txt`，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
 
 ## 宝可梦角色素材
@@ -22,6 +23,12 @@
 SpriteCollab 的 [使用政策](https://github.com/PMDCollab/SpriteCollab#submission-and-use-policy)和 [CC BY-NC 4.0 文本](https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md)说明了社区投稿的非商业与署名条件；它不能替原作权利人授权官方角色图、宝可梦形象或商标。当前根据项目所有者要求，将这些角色用于公开可访问的个人原型；这不表示已取得原作权利人的授权。
 
 四个初始角色参考版本：SpriteCollab `d7bec2755646d0ea6ee6027630635b2be62e4788`；其余形态取自 `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`。151 个形态的运行图片已收录在仓库；`tools/fetch_pokemon_reference.sh` 可重取最初 11 个形态。若将来使用社区补绘角色，还应按对应目录的 `credits.txt` 标注作者，并重新核查每项素材的权利。
+
+## 第一章原创伙伴
+
+枫树林、果园坡的 12 个原创物种和 2 个进化形（岩爪獾、炽枫鹿）是本仓库自己生成的原创作品，不属于 SpriteCollab 或任何系列作品素材。
+每个目录的 `credits.txt` 注明生成脚本和借用帧时长的参考角色。改造型、配色或动画后重新运行 `python3 tools/prologue/art_gen/creatures.py`，
+会同时更新图集、`AnimData.xml`、`data/battle_sprite_silhouettes.json` 中对应条目和对照表。
 
 ## 使用建议
 
