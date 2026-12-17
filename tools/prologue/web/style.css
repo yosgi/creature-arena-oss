@@ -1438,7 +1438,6 @@ header.wallet strong::before {
 #crew .partyLine button { font-size:13px; padding:5px 7px; gap:6px; border-radius:8px }
 #crew .partyLine .monRow { flex:1; min-width:0; background:#112e36; line-height:1.35 }
 #crew .monRow.viewed { border-color:#ffdf87; background:linear-gradient(115deg,#37544b,#263f3e) }
-#crew .partyLine button:last-child { width:63px; justify-content:center }
 #crew .monRow span { font-size:14px }
 #crew progress { height:4px; width:98%; margin:4px 0 0 }
 #crew .monRow small { font-weight:500 }
@@ -1484,7 +1483,6 @@ header.wallet strong::before {
 @media(max-width:355px) {
   #fieldSheet[open]:has(#crew,#guide,#point) { padding:10px }
   .tripTabs button { padding-inline:4px; font-size:13px }
-  #crew .partyLine button:last-child { width:58px; padding-inline:3px }
 }
 
 #guideBody .tripPhoto strong { color:#694429 }
@@ -1495,6 +1493,19 @@ header.wallet strong::before {
 }
 
 .monRow em.fighter { font-style:normal; font-size:11px; color:#1d2b22; background:#ffd97a; border-radius:5px; padding:1px 5px; margin-right:5px }
+.monRow em.fighter.lead { background:#9fe3c4 }
+/* 队伍面板：点伙伴弹出的小菜单、选第二只时的提示条、详情下的上移/下移 */
+#crew .monMenu { display:flex; gap:5px; margin:-2px 0 4px 18px; padding:6px; border-radius:9px; background:#0b2128; border:1px solid #cfb78055 }
+#crew .monMenu button { flex:1 1 0; min-width:0; justify-content:center; white-space:nowrap; font-size:13px; padding:7px 3px; border-radius:8px }
+#crew .monMenu [data-act=close] { flex:.7 1 0; background:#1a3940 }
+#pickHint:empty { display:none }
+#pickHint { display:flex; align-items:center; gap:8px; margin:0 0 8px; padding:8px 10px; border-radius:9px; background:#3b3420; border:1px solid #e9c379; font-size:13px; text-align:left }
+#pickHint p { flex:1; margin:0; line-height:1.5 }
+#pickHint b { color:#ffdb88 }
+#pickHint button { flex:none; padding:6px 12px; font-size:13px }
+#crew .monRow.picking { border-color:#9fe3c4; background:linear-gradient(115deg,#2b5a4f,#1d4040); opacity:1 }
+.crewKeys { display:flex; gap:7px; margin:8px 0 0 }
+.crewKeys button { flex:1; padding:6px 9px; font-size:14px; border-radius:8px }
 
 /* ---- 同屏双人（couch.html） ---- */
 .pad-focus { outline:3px solid #ffe27a !important; outline-offset:2px; box-shadow:0 0 0 6px #ffe27a33 }

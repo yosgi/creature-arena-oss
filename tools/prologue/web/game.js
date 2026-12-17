@@ -1228,6 +1228,15 @@ window.onkeydown = (e) => {
     else if (!e.repeat) $('throwBall').click()
     return
   }
+  // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
+  if (k.startsWith('arrow') && $('crew') && $('fieldSheet').open) {
+    e.preventDefault()
+    const root = $('fieldSheet'), list = pad.candidates(root)
+    const cur = pad.marked() || (root.contains(document.activeElement) && list.includes(document.activeElement) ? document.activeElement : null)
+    const next = cur ? pad.step(list, cur, k.slice(5)) : pad.preferred(list)
+    if (next) pad.mark(next)
+    return
+  }
   if (directions.includes(k) && $('stick')) {
     e.preventDefault()
     if (!pressed[k]) {

@@ -452,10 +452,10 @@ class Expedition:
         self.record(i,('异色 · ' if m.get('shiny') else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
 
     # 每种整理操作带几个伙伴编号：[op, n]，换位 / 换下是 [op, a, b]。
-    TEAM_ARGS={'box':1,'up':1,'down':1,'in':1,'lead':1,'swap':2,'replace':2}
+    TEAM_ARGS={'auto':0,'box':1,'up':1,'down':1,'in':1,'lead':1,'swap':2,'replace':2}
 
     def manage(self,i,v):
-        """整理队伍。v 是 ['auto'] 或 [op, 编号…, (发出时看到的队伍)]。
+        """整理队伍。v 是 [op, 编号…, (发出时看到的队伍)]，自动编队是 ['auto'] 或 ['auto', 队伍]。
 
         最后一项可选：客户端发出操作时看到的队伍顺序。和现在的不一样就整条丢掉——
         连点两下、网络重发或旧面板发来的操作只会生效一次，不会把伙伴多挪一格。
@@ -463,16 +463,16 @@ class Expedition:
         if not isinstance(v,list) or not v:return
         team=self.party[i]
         book=self.books[i]
-        if v==['auto']:
+        op=v[0]
+        size=self.TEAM_ARGS.get(op) if isinstance(op,str) else None
+        if size is None or len(v) not in (size+1,size+2):return
+        ids=v[1:size+1]
+        if not all(type(n) is int and 0<=n<len(book) for n in ids):return
+        if len(v)==size+2 and v[-1]!=team:return
+        if op=='auto':
             ordered=sorted(range(len(book)),key=lambda n:(book[n]['level'],sum(CATALOG[book[n]['form']][3:6])),reverse=True)
             team[:]=ordered[:6]
         else:
-            op=v[0]
-            size=self.TEAM_ARGS.get(op) if isinstance(op,str) else None
-            if size is None or len(v) not in (size+1,size+2):return
-            ids=v[1:size+1]
-            if not all(type(n) is int and 0<=n<len(book) for n in ids):return
-            if len(v)==size+2 and v[-1]!=team:return
             n=ids[0]
             if op=='box' and n in team and len(team)>1:team.remove(n)
             elif op=='up' and n in team and team.index(n):

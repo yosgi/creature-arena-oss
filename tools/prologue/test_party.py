@@ -102,6 +102,13 @@ class Party(unittest.TestCase):
         self.assertEqual(f.party[0],[5,2,1,3,0])
         f.act(0,'team',['box',3,[5,2,1,3,0]])
         self.assertEqual(f.party[0],[5,2,1,0])
+        f.act(0,'team',['auto',[0]])
+        self.assertEqual(f.party[0],[5,2,1,0])
+        f.act(0,'team',['auto',[5,2,1,0]])
+        self.assertEqual(sorted(f.party[0]),[0,1,2,3,4,5])
+        auto=f.party[0].copy()
+        f.act(0,'team',['auto',5])
+        self.assertEqual(f.party[0],auto)
         self.assertSound(f)
 
     def test_seats_are_separate(self):
