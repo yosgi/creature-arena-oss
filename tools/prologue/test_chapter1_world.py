@@ -350,12 +350,9 @@ class Encounters(Helpers, unittest.TestCase):
         p.update(region=GYM, pos=center(s['x'], s['y']))
         f.act(0, 'site', 'maple')
         a = f.view(0)['trip']['point']
-        self.assertIn('fight', [c for c, _ in a['buttons']])
-        f.act(0, 'resolve', [a['ticket'], 'fight'])
-        from trials import Trial
-        self.assertIsInstance(f.fights[0], Trial)
-        self.assertEqual('maple', f.fights[0].site['id'])
-        f.finish(0, 'A')
+        # 双人道馆只能两人一起打（挑战流程、AI 第二席见 test_maple_gym）。
+        self.assertEqual(['coop'], [c for c, _ in a['buttons']])
+        f.seen[0]['maple'] = '胜利'
         self.assertEqual(1, f.badge_count(0))
         f.close_result(0)
         self.assertIn('枫叶徽章', f.view(0)['trip']['badges'])
@@ -366,9 +363,10 @@ class Encounters(Helpers, unittest.TestCase):
         f = field()
         for k in ('ticket_booth', 'station_bench'):
             a = self.look(f, k)
+            # 拿到枫叶徽章之前只有台词（回程票、劲敌战见 test_maple_gym）。
             self.assertEqual([], a['buttons'])
             self.assertTrue(a['text'])
-        self.assertIn('六点十分', self.look(f, 'ticket_booth')['text'])
+        self.assertIn('回程票', self.look(f, 'ticket_booth')['text'])
 
 
 class Story(Helpers, unittest.TestCase):

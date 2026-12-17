@@ -21,7 +21,7 @@ TENT = Z('room.homing_tent')
 PUP = 'mapleling'
 PRINTS = ('lost_prints0', 'lost_prints1')
 # 剧情面板由这里接管的地点（霸主、蜜味线索、道馆仍走 journey 的通用流程）。
-STORY = {'lost_pup', *PRINTS, 'xiaoman', 'xiaoman_tent', 'tent_keeper', 'hatch_nest', 'ticket_booth', 'station_bench'}
+STORY = {'lost_pup', *PRINTS, 'xiaoman', 'xiaoman_tent', 'tent_keeper', 'hatch_nest'}
 # 第一章的故事目标：玩家在第一章的区域里时，路牌和红色感叹号优先指向这些（signs.goal）。
 GOALS = ['lost_pup', 'hollow', 'hatch_nest', 'maple']
 

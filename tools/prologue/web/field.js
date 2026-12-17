@@ -1087,7 +1087,7 @@ export function updateBattle(a) {
 // The same sheet hosts the party, the regional guide and the trainer's private album.
 const elements={water:'水',fire:'火',electric:'电',rock:'岩石',ground:'地面',grass:'草',ice:'冰',steel:'钢',
   ghost:'幽灵',dark:'恶',psychic:'超能',poison:'毒',fighting:'格斗',normal:'一般',dragon:'龙',flying:'飞行',bug:'虫',fairy:'妖精'}
-const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事'}
+const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事',hook:'车站'}
 let group='team', detail=-1
 function imageTag(k,shiny=false){
   return '<canvas class="monIcon'+(shiny?' shiny':'')+'" data-form="'+k+'" width="48" height="48"></canvas>'
@@ -1166,6 +1166,7 @@ function showCrew(){
 function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 function guide(tab='local'){
   const a=state.scene.trip,stats=a.stats
   if(!$('fieldSheet').open)send('axis',[0,0])
@@ -1229,6 +1230,7 @@ function guide(tab='local'){
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
+      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     art.photo($('pairPhoto'),state.players,[0,0],false)
@@ -1236,7 +1238,7 @@ function guide(tab='local'){
   if(!$('fieldSheet').open)$('fieldSheet').showModal()
 }
 function guideKey(a){
-  return [a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
