@@ -56,6 +56,8 @@ def anchors(z):
         out.update(tuple(e[1:]) for e in (a, b) if e[0] == z)
     if z < OUTDOORS:
         out.update((o['x'], o['y']) for o in BY_ZONE[z])
+    # 对战地点会挪到的位置（暴鲤龙解网后、卡比兽醒后、雷雨时雷公的落点、精英藏身处）也不刷野生伙伴。
+    out |= battle_cells(z)
     return frozenset(out)
 
 
@@ -158,7 +160,7 @@ def battle_cells(z):
     for k, s in SPOTS.items():
         if s['kind'] not in BATTLE_KINDS and k not in DUEL_SPOTS:
             continue
-        if k == 'raikou' and z in STORM_ZONES:
+        if k == 'raikou' and z in STORM_ZONES and z != s['z']:
             out.add(journey.STORM_SPOT)
         if s['z'] != z:
             continue
@@ -209,12 +211,32 @@ def _length(pos, path):
     return sum(math.dist(a, b) for a, b in zip([pos]+path[::-1], path[::-1]))
 
 
+def _walls(fights, ends, near):
+    """绕行时挡住的格子：对战地点 REST 格以内。near=True 时离起点、终点两格以内的格子只挡对战地点一格以内
+    （住户进出门口时门边往往就挨着对战地点，整圈都挡就出不了门）。对战地点本身总是挡住，起点终点不挡。"""
+    out = set()
+    for c in _ring(fights, REST):
+        if c in ends:
+            continue
+        gap = min(max(abs(c[0]-f[0]), abs(c[1]-f[1])) for f in fights)
+        edge = min(max(abs(c[0]-e[0]), abs(c[1]-e[1])) for e in ends)
+        if gap <= (min(REST, max(1, edge-1)) if near else REST):
+            out.add(c)
+    return out
+
+
 def stroll_route(pos, x, y, z):
-    """住户走路：能绕开对战地点 REST 格以内就绕开（软约束）；绕路超过 DETOUR 倍加 4 格或绕不开就照常走。"""
+    """住户走路：绕开对战地点 REST 格以内（软约束）。先整圈绕；不行就让起点、终点（多半是门口）旁边的圈缩到一格；
+    再不行只绕开对战地点本身；绕路超过 DETOUR 倍加 4 格或都绕不开就照常走。"""
     dest = center(x, y)
     plain = route(pos, dest, z, travel=True)
-    walls = _ring(battle_cells(z), REST) - {cell(pos), (x, y)}
-    around = route(pos, dest, z, travel=True, blocked=walls) if plain else []
-    if around and _length(pos, around) <= DETOUR*_length(pos, plain)+4*TILE:
-        return around
+    fights = battle_cells(z)
+    if not plain or not fights:
+        return plain
+    ends = {cell(pos), (x, y)}
+    limit = DETOUR*_length(pos, plain)+4*TILE
+    for walls in (_walls(fights, ends, False), _walls(fights, ends, True), set(fights)-ends):
+        around = route(pos, dest, z, travel=True, blocked=walls)
+        if around and _length(pos, around) <= limit:
+            return around
     return plain

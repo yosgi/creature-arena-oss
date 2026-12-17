@@ -134,7 +134,7 @@ def register(j):
     """把第五章的地点、精英足迹和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 峡谷道馆：阵容见 docs/content_expansion_plan.md M5；rec 是 balance_report.py 用的推荐等级。
-    spot(GYM, Z('room.gorge_gym'), 5, 4, '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
+    spot(GYM, Z('room.gorge_gym'), 5, 5, '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
          ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
     # 精英 3 只（每片野外一只）。power 按 balance_report.py --battles 调过（单人 50–84%）。
     for key, zid, form, x, y, lv, land, power, hint in [
@@ -170,7 +170,7 @@ def register(j):
                '它一见人就炸起电来。墙上的电线一直通到主楼的总闸。'),
     })
     # 进化故事霸主「编号 07」：可以直接打；也可以去主楼拉下总闸（fusebox），它会变回电纹鼠逃走。
-    spot(BOSS, Z('room.lab_archive'), 6, 4, '编号 07', 'boss', 'surgemouse', 22, terrain='electric', ally='labmouse',
+    spot(BOSS, Z('room.lab_archive'), 6, 5, '编号 07', 'boss', 'surgemouse', 22, terrain='electric', ally='labmouse',
          power=2.3, rec=22)
     # 传说「鸣霆」：雷雨时出现在雷鸣峡谷顶（Field.ch5_legend_ready），要有人查完 A 线。
     j.LEGENDS[LEGEND] = ('雷雨中的峡谷顶', '雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。')

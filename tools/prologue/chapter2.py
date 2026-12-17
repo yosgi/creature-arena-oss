@@ -38,9 +38,9 @@ spot('afeng', STATION, 1, 6, '站长阿枫', 'gym', 'locoshell', 12, terrain='sa
      bench=['platcat', 'pidgey'], bench_level=10, power=1.2, prize=30)
 spot('old_mailbox', STATION, 7, 6, '长椅下的旧报箱', 'story')
 spot('ticket_window', STATION, 3, 3, '售票窗口', 'story')
-spot('platform_bench', STATION, 8, 5, '候车长椅', 'story')
+spot('platform_bench', STATION, 9, 5, '候车长椅', 'story')
 spot('ahe_mother', HOME7, 4, 4, '阿禾的妈妈', 'story')
-spot('tower_owl', TOWER, 6, 4, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric', ally='murkrow',
+spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric', ally='murkrow',
      power=1.5, coop_only=True)
 spot('letter_pile', TOWER, 8, 7, '塔顶的信件堆', 'story')
 spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12, terrain='sand',

@@ -5,7 +5,9 @@
 - 对战地点和其他地点、门、钓鱼栈桥、捷径口至少 3 格；
 - 其余互动点之间（地点、住户、路牌、门、栈桥、捷径口）至少 3 格，两个住户之间至少 2 格；
 - 住户在站岗点和散步点之间走的路离对战地点至少 3 格，停脚的地方离对战地点和门 spacing.REST 格以外。
-枫桥站里五处剧情点挤在 9×5 的屋子里，放不下 3 格的间距，只要求对战地点（站长阿枫）离开它们，见 CRAMPED。
+- 场景技能的障碍（小树、裂岩、大石头，连同大石头推开后的位置）离对战地点至少 3 格，离其他地点、住户、路牌至少 2 格；
+- 屋里的「查看物件」点（5, 2）离对战地点至少 3 格，离其他地点、住户至少 2 格（自助柜台就是那件物件，不比）。
+枫桥站里五处剧情点挤在 9×5 的屋子里，放不下 3 格的间距：只有 CRAMPED 里逐对列出的可以近一些，也不能少于 2 格。
 """
 import itertools
 import math
@@ -15,13 +17,18 @@ from collections import deque
 import journey
 from journey import SPOTS, TRAILS, BAY_PATH, ROAD_AWAKE, STORM_SPOT
 from life import PEOPLE, STROLLS, PIERS, PASSAGES, GOODS, Resident
-from regions import GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
+from regions import ROOMS, GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
 from skills import BY_ZONE
 import spacing
 from spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
 
 # 只有这间屋子允许非对战的剧情点彼此靠近（屋子太小）。对战地点在这里照样要守规矩。
-CRAMPED = {Z('room.maple_station')}
+CRAMPED = {(Z('room.maple_station'), frozenset(pair)) for pair in
+           [('chestnut', 'ticket_window'), ('old_mailbox', 'platform_bench'), ('old_mailbox', 'door0')]}
+# 早就有的一对：星落湖拉普拉斯的藏身处（plan_trail 算出来的）离一棵居合斩小树 2 格。挪它要整条足迹跟着变，这次不动。
+CRAMPED.add((Z('starfall_lake'), frozenset(('elite7', 'cut#14'))))
+# CRAMPED 里的点对至少也要隔这么远。
+CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
 MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'photo', 'flowers', 'nest', 'flute',
                'elite5', 'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
@@ -79,6 +86,14 @@ def points():
     for name, a, b, _ in PASSAGES:
         for e in (a, b):
             out[e[0]].append(('passage', name, tuple(e[1:]), False, name))
+    for z in range(OUTDOORS):
+        for o in BY_ZONE[z]:
+            tag = '%s#%d' % (o['kind'], o['id'])
+            out[z].append(('obstacle', tag, (o['x'], o['y']), False, tag))
+            if o.get('to'):
+                out[z].append(('obstacle', tag+'→', tuple(o['to']), False, tag))
+    for z in range(OUTDOORS, len(REGION_IDS)):
+        out[z].append(('inspect', '查看物件', (5, 2), False, 'inspect'))
     return out
 
 
@@ -86,6 +101,18 @@ def need(a, b):
     """两点之间至少隔几格（0 = 不要求）。"""
     if a[4] == b[4]:
         return 0
+    kinds = {a[0], b[0]}
+    if 'obstacle' in kinds:
+        if a[3] or b[3]:
+            return 3
+        return 2 if kinds & {'spot', 'npc', 'sign'} else 0
+    if 'inspect' in kinds:
+        # 自助柜台就是屋里那件物件本身。
+        if 'counter' in (a[4], b[4]):
+            return 0
+        if a[3] or b[3]:
+            return 3
+        return 2 if kinds & {'spot', 'npc'} else 0
     if a[3] or b[3]:
         other = b[0] if a[3] else a[0]
         return 4 if other in ('npc', 'sign') else 3
@@ -114,8 +141,8 @@ class Separation(unittest.TestCase):
         for z, items in points().items():
             for a, b in itertools.combinations(items, 2):
                 n = need(a, b)
-                if z in CRAMPED and not (a[3] or b[3]):
-                    continue
+                if (z, frozenset((a[4], b[4]))) in CRAMPED:
+                    n = CRAMPED_FLOOR
                 if cheb(a[2], b[2]) < n:
                     bad.append((REGION_IDS[z], a[1], a[2], b[1], b[2], cheb(a[2], b[2]), n))
         self.assertEqual([], bad)
@@ -137,6 +164,19 @@ class Separation(unittest.TestCase):
                 self.assertTrue(path, person[0])
                 for q in fights:
                     self.assertGreater(min(cheb(q, c) for c in path), REST, (person[0], q))
+
+    def test_resident_door_legs_keep_off_battle_spots(self):
+        # 进出门（早上出门去站岗点、傍晚从站岗点或散步点回屋）也绕开对战地点：
+        # 门两格以内允许离对战地点 2 格（门边常常就挨着），其余地方要隔 REST 格以上，任何时候都不踩上去。
+        for n, person in enumerate(PEOPLE):
+            z, x, y = person[3]
+            door = (ROOMS[n][1], ROOMS[n][2]+1)
+            fights = battle_cells(z)
+            for a, b in ((door, (x, y)), ((x, y), door), (tuple(STROLLS[n]), door)):
+                for c in walk_cells(center(*a), *b, z):
+                    gap = min(cheb(c, q) for q in fights)
+                    edge = min(cheb(c, a), cheb(c, b))
+                    self.assertGreaterEqual(gap, 2 if edge <= 2 else REST+1, (person[0], a, b, c))
 
     def test_resident_stops_are_not_beside_battles_or_doors(self):
         for n, person in enumerate(PEOPLE):
@@ -161,7 +201,7 @@ class Walkable(unittest.TestCase):
         reach = {}
         for z, items in points().items():
             for kind, name, q, battle, _ in items:
-                if kind in ('door', 'pier', 'passage'):
+                if kind in ('door', 'pier', 'passage', 'obstacle', 'inspect'):
                     continue
                 if z not in reach:
                     reach[z] = reachable(z)
@@ -207,12 +247,13 @@ class RestingResidents(unittest.TestCase):
         self.assertEqual(r.waypoints[0], center(x, y+1))
 
     def test_stroll_route_falls_back_when_boxed_in(self):
-        # 起点、终点都在雷公落点旁边：绕不开就照常走，不会卡住不动。
+        # 起点、终点都在雷公落点旁边：整圈绕不开就把圈缩小，不会卡住不动。
         z = Z('ranch')
         x, y = STORM_SPOT
         path = stroll_route(center(x-1, y), x+1, y, z)
         self.assertTrue(path)
-        self.assertLessEqual(len(path), 3)
+        # 圈缩到只剩雷公落点本身：绕过去，但不踩上去。
+        self.assertNotIn((x, y), walk_cells(center(x-1, y), x+1, y, z))
 
     def test_residents_spawn_at_their_posts(self):
         for night in (False, True):

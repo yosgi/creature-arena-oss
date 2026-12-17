@@ -135,7 +135,7 @@ def register(j):
     spot = j.spot
     # 雾港道馆：阵容见 docs/content_expansion_plan.md M4；rec 是 balance_report.py 用的推荐等级。
     # code：先立下规矩才能挑战（按人）；no_catch：赢了也不能邀请同行。
-    spot(GYM, Z('room.fog_gym'), 5, 4, '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
+    spot(GYM, Z('room.fog_gym'), 5, 5, '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
          bench=['lanternshade', 'xatu'], bench_level=17, power=2.1, badge='雾港徽章', rec=19,
          code=True, no_catch=True)
     # 精英 3 只（每片新区域一只）。

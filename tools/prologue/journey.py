@@ -27,7 +27,7 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
             key=lambda q:dist(q,(x,y)))
     SPOTS[key]=dict(id=key,z=z,x=x,y=y,name=name,kind=kind,form=form,level=level,**extra)
 
-spot('bay',Z('shipwreck_bay'),33,36,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
+spot('bay',Z('shipwreck_bay'),34,35,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
 spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
 spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
 spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
@@ -46,6 +46,8 @@ for n,(zid,form,x,y,lv,land,hint) in enumerate([
     ('moonview_cave','steelix',25,17,9,'sand','矿石上有一条很深的擦痕。'),
     ('red_rock_valley','arcanine',41,32,8,'lava','灰烬里有烫脚的爪印。'),
     ('evergreen_wood','beedrill',35,20,5,'grass','树洞旁的蜂群越来越密了。'),
+    # 烈焰马的第一处足迹从 (45,31) 挪到 (44,31)，离湖上渡船的出入口 3 格；plan_trail 跟着把藏身处从 (26,43) 算到了 (27,42)。
+    # 存档只记足迹走到第几步（不记坐标），旧存档照常读，只是藏身处换了一格。
     ('windmill_meadow','rapidash',44,31,5,'lava','草叶上闪着火星。'),
     ('ranch','heracross',22,33,6,'grass','树皮上有一排角印。'),
     ('starfall_lake','lapras',37,34,7,'water','湖岸传来拖长的歌声。'),
@@ -69,8 +71,8 @@ spot('lost_pup',Z('maple_wood'),22,30,'原地绕圈的小伙伴','story','maplel
 spot('lost_prints0',Z('maple_wood'),30,19,'小小的脚印',transient=True)
 spot('lost_prints1',Z('maple_wood'),36,13,'小小的脚印',transient=True)
 spot('xiaoman',Z('maple_wood'),42,9,'小满','story',transient=True)
-spot('xiaoman_tent',Z('room.homing_tent'),2,6,'小满','story')
-spot('tent_keeper',Z('room.homing_tent'),4,3,'归巢会的苇姨','story')
+spot('xiaoman_tent',Z('room.homing_tent'),1,7,'小满','story')
+spot('tent_keeper',Z('room.homing_tent'),4,4,'归巢会的苇姨','story')
 spot('hatch_nest',Z('room.homing_tent'),7,5,'孵蛋箱','story')
 # 枫桥镇车站的售票处、站台长椅和枫桥双人道馆由下面的 install_maple() 登记（坐标见 MAPLE_PLACES）。
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
@@ -85,8 +87,8 @@ LAMP=('年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴�
       '电龙靠着你坐下，尾巴上的灯慢慢暗了。它好像没那么着急了。')
 LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是浪花。'
           '电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。')
-# 暴鲤龙每解开一张网换一处（下标 = 解开的网数，locations 用）。几处都离沉船底舱的门、钓鱼栈桥至少 3 格，免得按钮抢在一起。
-BAY_PATH=[(34,36),(34,38),(37,39),(40,38)]
+# 暴鲤龙每解开一张网换一处（下标 = 解开的网数，locations 用）。几处都离沉船底舱的门、钓鱼栈桥、怪力大石头（推开前后）至少 3 格，免得按钮抢在一起。
+BAY_PATH=[(34,35),(37,40),(38,39),(39,39)]
 # 卡比兽被叫醒后挪到的格子；雷雨时雷公落在别的雷雨区的格子（locations 用，spacing.battle_cells 也读）。
 ROAD_AWAKE=(36,29)
 STORM_SPOT=(32,24)
@@ -136,7 +138,7 @@ MAPLE_KEEPSAKE={'ticket_booth':'return_ticket','station_bench':'bench_duel'}
 MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
              'station_bench':dict(name='站台长椅',kind='hook',form='')}
 # 三处地点的坐标：道馆在 room.maple_gym 里，售票处和长椅在枫桥镇北边的车站前。
-MAPLE_PLACES={'maple':('room.maple_gym',5,4),'ticket_booth':('maple_bridge',29,15),
+MAPLE_PLACES={'maple':('room.maple_gym',5,5),'ticket_booth':('maple_bridge',29,15),
               'station_bench':('maple_bridge',36,15)}
 
 
