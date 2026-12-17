@@ -1466,6 +1466,8 @@ header.wallet strong::before {
 .tripPhoto canvas { display:block; width:100%; margin-bottom:6px }
 .medals { display:flex; justify-content:center; gap:12px; color:#99b0af }
 .medals .won { color:#ffdb88 }
+.keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
+.keepsake p { margin:2px 0 0 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }

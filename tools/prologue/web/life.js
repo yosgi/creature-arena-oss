@@ -260,7 +260,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       if(k==='hatch_nest'){
         oval(u,v,16,7,'#6b4a2e');oval(u,v-2,13,5,'#d9b860')
         if(trip.eggs?.shelter!=='hatched'){oval(u,v-7,6,8,'#ffffff');oval(u-2,v-10,2,2,'#f6c8a8')}
-        else sprite(ids.mapleling,u,v-4,2,'Idle',.55)
+        else sprite(ids.nestkeeper,u,v-4,2,'Idle',.55)
         return
       }
       if(k==='ticket_booth'){

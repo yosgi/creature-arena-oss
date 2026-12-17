@@ -14,6 +14,11 @@ def opponent(form,level):
     return dict(member(ROOT[form],level,-1),form=form,rank=5)
 
 
+def ally_unit(spot):
+    """合作战里对手方的第二席。默认与地点同级、1.4 倍生命；地点可用 ally_level / ally_power 改（如枫桥的阿麦）。"""
+    return unit(opponent(spot.get('ally','eevee'),spot.get('ally_level',spot['level'])),spot.get('ally_power',1.4))
+
+
 def set_parties(game,parties):
     game.spec['parties']=parties
     game.spec['picks']=[[m['family'] for m in team] for team in parties[:2]]
@@ -51,8 +56,7 @@ class Trial:
                 opponents.append(unit(opponent(form,spot.get('bench_level',spot['level']))))
             parties.append(opponents)
             if team:
-                ally=spot.get('ally','eevee')
-                parties.append([unit(opponent(ally,spot['level']),1.4)])
+                parties.append([ally_unit(spot)])
         self.game=Match([],field.solo or not team,opponents=['coop'] if self.coop else [],
                         gates=[],retry_balls=0)
         set_parties(self.game,parties)

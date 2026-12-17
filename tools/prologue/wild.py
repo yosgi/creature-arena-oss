@@ -151,6 +151,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
     def spawn(self,z,spot,key=None):
         self.serial += 1
         zone = ZONES[z]
+        asked = key is not None
         if key is None and hasattr(self,'sky'):
             if zone.get('ambusher') and self.eco.random()<.18:key=zone['ambusher']
             elif self.life.night(self.now) and zone.get('night_rare') and self.eco.random()<.35:key=POOLS[z][1]
@@ -159,8 +160,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
             elif zone.get('dusk_key') and self.dusk() and self.eco.random()<.06:key=zone['dusk_key']
         key = key or self.rng.choices(POOLS[z],WEIGHTS)[0]
         for _ in range(6):
-            # 夜行的雾翅蛾、黑暗鸦、钟表鸮白天抽到就重抽；黄昏才出来的纸鹤灵别的时候抽到也重抽（开局的保底位不受影响）。
-            off_hours = hasattr(self,'sky') and (zone.get('night_key')==key and not self.life.night(self.now)
+            # 夜行的雾翅蛾、黑暗鸦、钟表鸮白天抽到就重抽；黄昏才出来的纸鹤灵别的时候抽到也重抽（开局的保底位、点名要的物种不受影响）。
+            off_hours = not asked and hasattr(self,'sky') and (zone.get('night_key')==key and not self.life.night(self.now)
                                                 or zone.get('dusk_key')==key and not self.dusk())
             if not off_hours:
                 break
@@ -186,8 +187,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo):
         """刷一只第一章原创物种：稀有档和等级带取 field_data.CHAPTER1_SPECIES。
 
         新区域接入前只给测试和调试用；接入后由区域的 CHAPTER1_POOLS 走普通 spawn。"""
-        _,rank,(low,high),_,_ = CHAPTER1_SPECIES[key]
         m = self.spawn(z,spot,key)
+        _,rank,(low,high),_,_ = CHAPTER1_SPECIES.get(m['key'],CHAPTER1_SPECIES[key])
         m.update(rank=rank,level=level if level is not None else self.rng.randint(low,high))
         return m
 
