@@ -23,7 +23,7 @@ ARENA_SOURCE_COMMIT="$source_commit" ARENA_RELEASE_NOTES_COMMIT="$notes_commit" 
 # Build the prologue from the same archive as the room server and main client.
 (
   cd "$work_dir/source"
-  (cd tools/prologue && python3 -m unittest test_growth test_prologue test_solo test_direct test_wild test_life test_encounter test_journey test_temperament test_trail test_couch)
+  (cd tools/prologue && python3 -m unittest test_growth test_prologue test_solo test_direct test_wild test_life test_encounter test_journey test_temperament test_trail test_couch test_skills)
   bash tools/prologue/build_battle.sh
   python3 tools/prologue/package_web.py "$repo_root/build/cloudflare"
 )
