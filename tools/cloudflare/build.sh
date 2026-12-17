@@ -23,8 +23,9 @@ ARENA_SOURCE_COMMIT="$source_commit" ARENA_RELEASE_NOTES_COMMIT="$notes_commit" 
 # Build the prologue from the same archive as the room server and main client.
 (
   cd "$work_dir/source"
-  (cd tools/prologue && python3 -m unittest test_growth test_prologue test_solo test_direct test_wild test_life test_fishing test_encounter test_journey test_temperament test_trail test_couch test_signs test_comfort test_skills test_zones test_saves test_progression test_chapter1_species test_chapter1_world test_chapter2_species test_chapter2_world test_maple_gym test_chapter3_species test_chapter3_world test_chapter4_species test_chapter4_world test_chapter5_species test_chapter5_world test_party test_spread test_deploy_deps test_result_growth test_release test_shop test_layout test_action_button test_coop_boss)
+  (cd tools/prologue && python3 -m unittest test_growth test_prologue test_solo test_direct test_wild test_life test_fishing test_encounter test_journey test_temperament test_trail test_couch test_signs test_comfort test_skills test_zones test_saves test_progression test_chapter1_species test_chapter1_world test_chapter2_species test_chapter2_world test_maple_gym test_chapter3_species test_chapter3_world test_chapter4_species test_chapter4_world test_chapter5_species test_chapter5_world test_party test_spread test_deploy_deps test_result_growth test_release test_shop test_layout test_action_button test_coop_boss test_build_id)
   node tools/prologue/ceremony_test.mjs
   bash tools/prologue/build_battle.sh
-  python3 tools/prologue/package_web.py "$repo_root/build/cloudflare"
+  # 客户端的构建号（info.json 的 build）用同一个提交号，和 EC2 上的 .deploy_commit 对得上（build_id.py）。
+  ARENA_SOURCE_COMMIT="$source_commit" python3 tools/prologue/package_web.py "$repo_root/build/cloudflare"
 )

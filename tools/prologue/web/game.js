@@ -4,6 +4,8 @@ import * as pad from './pad.js'
 import * as ceremony from './ceremony.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio, chapterMusic } from './audio.js'
+// 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
+import * as build from './build.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
 // 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
@@ -40,7 +42,10 @@ let partners,
   roomRoute,
   route,
   roomUrl = '',
-  lanOrigin = ''
+  lanOrigin = '',
+  // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
+  clientBuild = '',
+  stale = false
 const lamps = ['金', '蓝', '红'],
   colors = ['#ffce53', '#80e1ff', '#ff9685']
 let ws,
@@ -515,7 +520,23 @@ function overlay(text, invite = false) {
   on('copy2', share)
   on('back', reset)
 }
+// sessionStorage 在隐私模式、沙箱 iframe 里可能整个用不了：拿不到就当没有（最多多刷新几次，不会卡住）。
+function session() {
+  try { return window.sessionStorage } catch { return null }
+}
+// 这页是旧代码：断开房间、不再处理游戏数据，提示后刷新（同屏双人刷整页）。
+function outdated(verdict, socket) {
+  stale = true
+  ws = null
+  try { socket.close() } catch {}
+  route?.close()
+  route = null
+  pause.hidden = false
+  pause.innerHTML = '<div class="card stack" id="buildStale" data-action="' + verdict.action + '"><h3>' + verdict.text + '</h3></div>'
+  setTimeout(() => build.reloadTarget(window).location.reload(), verdict.delay)
+}
 function connect(id) {
+  if (stale) return
   route?.close()
   route = null
   code = id
@@ -532,7 +553,7 @@ function connect(id) {
   }
   socket.onmessage = (ev) => receive(JSON.parse(ev.data))
   function receive(data) {
-    if (socket !== ws) return
+    if (socket !== ws || stale) return
     if (route && !route.accept(data)) return
     if (data.error) {
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
@@ -541,6 +562,9 @@ function connect(id) {
       return
     }
     if (data.code) {
+      const verdict = build.decide(clientBuild, data.build, session())
+      if (verdict.action !== 'ok') return outdated(verdict, socket)
+      build.settle(data.build, session())
       me = data.seat
       code = data.code
       runSynced = false
@@ -1790,6 +1814,7 @@ async function boot() {
   try {
     const data = await (await fetch('./info.json')).json()
     roomUrl = data.roomUrl || ''
+    clientBuild = data.build || ''
     lanOrigin = data.lanOrigin || ''
     if (data.direct && !lanOrigin) {
       try {

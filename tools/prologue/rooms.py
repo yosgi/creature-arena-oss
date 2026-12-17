@@ -307,7 +307,8 @@ async def join(app,ws,data,ip):
         match.meta['mounted'][side]=False
     try:
         if previous is not None:await previous.close(code=4000)
-        await ws.send_json(dict(code=code,seat=i,key=r.tokens[i]))
+        # build：服务端的构建号，客户端拿来和自己的比，不一样就刷新（build_id.py、web/build.js）。
+        await ws.send_json(dict(code=code,seat=i,key=r.tokens[i],build=app.get('build','')))
         r.change=True
         return seat
     except BaseException:

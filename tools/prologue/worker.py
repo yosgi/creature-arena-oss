@@ -7,6 +7,8 @@ import sys
 import traceback
 
 from rooms import join, leave, loop
+from build_id import server_build
+from resources import FILES
 
 
 def emit(peer, kind, payload):
@@ -38,7 +40,8 @@ async def serve(reader):
             emit(0, 'matches', count)
             last_count = count
 
-    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report)
+    # build：线上的构建号来自部署时写下的 .deploy_commit（receive_server_deploy.sh），入房回包带给客户端比对。
+    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report, build=server_build(FILES))
     seats = {}
     task = asyncio.create_task(loop(app))
     try:

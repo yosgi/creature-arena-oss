@@ -5,6 +5,7 @@ import shutil
 import sys
 
 from resources import FILES, sprites, BUNDLE
+from build_id import client_build
 from roster import PARTNERS
 from wild import WORLD
 from regions import MAPS
@@ -26,7 +27,9 @@ def package(site, ws_url):
         shutil.copy2(source, target)
     for i,region in enumerate(MAPS):
         (out/f'region-{i}.json').write_text(json.dumps(region,ensure_ascii=False))
-    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, field=WORLD, sprites=sprites)
+    # build：这份客户端的构建号（ARENA_SOURCE_COMMIT，和 EC2 上的 .deploy_commit 是同一个提交），见 build_id.py。
+    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, field=WORLD, sprites=sprites,
+                build=client_build(FILES))
     (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
     _, loader = package_assets((p for p in FILES.values() if p.parent == BUNDLE), arena)
     page = arena / 'index.html'

@@ -86,6 +86,45 @@ async function test() {
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
   try {
     const a=await screen(browser,false), b=await screen(browser,true)
+    if (process.argv.includes('--build')) {
+      // 构建号握手（评审 C1）：让这页的 info.json 带一个和服务端不一样的构建号，冒充旧版页面。
+      // 第一次入房：提示「游戏已更新，正在刷新…」并刷新；刷新后还对不上：「更新中，请稍候」，不再进房间。
+      await a.route('**/info.json',async route=>{
+        const response=await route.fetch()
+        const info=await response.json()
+        await route.fulfill({response,json:{...info,build:'stale-test'}})
+      })
+      let loads=0
+      a.on('load',()=>loads++)
+      const sent=[]
+      a.on('websocket',ws=>ws.on('framesent',f=>sent.push(String(f.payload))))
+      await a.goto(url+'?world=1')
+      await a.waitForSelector('#explore')
+      await click(a,'explore')
+      // 提示一闪就刷新了（等 0 秒），这里看页面确实重新加载了、防循环的记数记下了一次。
+      for(let k=0;k<50 && loads<2;k++) await a.waitForTimeout(100)
+      assert.equal(loads,2)
+      await a.waitForSelector('#explore')
+      const marks=await a.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('prologue.reload.')).map(k=>sessionStorage[k]))
+      assert.deepEqual(marks,['1'])
+      await a.waitForSelector('#explore')
+      await click(a,'explore')
+      await a.waitForSelector('#buildStale[data-action=wait]')
+      assert.match(await a.locator('#buildStale').innerText(),/更新中，请稍候/)
+      // 旧版页面只发过入房请求，没发任何游戏操作；也没进房间。
+      assert(sent.every(m=>m.includes('"t":"prologue"')),sent.join('\n'))
+      assert.equal(await a.locator('#roomcode').count(),0)
+      await a.waitForTimeout(1500)
+      assert.equal(loads,2)
+      // 构建号对得上的页面照常进房间。
+      await b.goto(url+'?world=1')
+      await b.waitForSelector('#explore')
+      await click(b,'explore')
+      await b.waitForSelector('#roomcode')
+      assert.deepEqual(errors,[])
+      console.log('BUILD PASS')
+      return
+    }
     if (process.argv.includes('--interiors')) {
       await a.route('**/art.js',async route=>{
         const response=await route.fetch()
