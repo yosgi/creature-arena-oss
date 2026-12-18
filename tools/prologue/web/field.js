@@ -65,7 +65,19 @@ export function init(data, tools) {
   data.partners.forEach((p,i) => ids[p.id] = i)
   ids.marill = 'marill'
 }
+// 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
+// 同一房间断线重连不清，重连时弹出的卡片照旧。
+let roomCode = null
+export function room(code) {
+  if(code===roomCode) return
+  roomCode=code
+  lastGain=null
+  fishing.forget()
+}
 export function reset() {
+  roomCode=null
+  lastGain=null
+  fishing.forget()
   region=requested=-1
   $('ui').classList.remove('indoors')
   state = view = selected = target = marker = lastCode = null

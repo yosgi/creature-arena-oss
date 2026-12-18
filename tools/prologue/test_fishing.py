@@ -1,5 +1,9 @@
 """钓鱼：假咬钩、咬钩窗口、拉线小游戏的服务端重放、收获表、钓上岸的伙伴（只能先对战再投球）。"""
+import json
 import math
+import shutil
+import subprocess
+from pathlib import Path
 import unittest
 from random import Random
 from unittest.mock import patch
@@ -509,6 +513,36 @@ class GainTest(unittest.TestCase):
         self.assertFalse(g[5])
         f.now += 9
         self.assertIsNone(f.view(0)['gain'])
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class HaulCardPerRoom(unittest.TestCase):
+    def test_room_switch_resets_the_haul_baseline(self):
+        # 评审 C7：收获序号按房间记。换房间后第一次视图重新当基准：不弹旧房间那张，也不吞新房间的第一张。
+        web = Path(__file__).parent / 'web'
+        script = """
+          let shown=0
+          const node=()=>({textContent:''})
+          const card={dataset:{},offsetWidth:1,classList:{add:k=>{if(k==='show')shown++},remove(){}},querySelector:node}
+          globalThis.document={getElementById:id=>id==='haulCard'?card:null,createElement:()=>card,body:{appendChild(){}}}
+          const f=await import(%s)
+          const h=n=>[n,0,'loot','coins',1,'x']
+          const out=[]
+          f.update(null,h(5)); out.push(shown)      // 刚连上：当基准
+          f.update(null,h(6)); out.push(shown)      // 新收获：弹
+          f.forget()                                 // 换到另一个存档
+          f.update(null,h(2)); out.push(shown)      // 那边的旧收获：不弹
+          f.update(null,h(3)); out.push(shown)      // 那边的第一张新收获：弹
+          console.log(JSON.stringify(out))
+        """ % json.dumps((web / 'fishing.js').as_uri())
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        self.assertEqual([0, 1, 1, 2], json.loads(out.stdout))
+        field = (web / 'field.js').read_text(encoding='utf-8')
+        body = field[field.index('export function room('):field.index('export function reset(')]
+        self.assertIn('fishing.forget()', body)
+        self.assertIn('lastGain=null', body)
+        self.assertIn('field.room(code)', (web / 'game.js').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

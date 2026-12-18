@@ -197,6 +197,11 @@ function frame() {
 }
 
 // field.js 每次收到快照调用：自己的钓线（或 null）和收获。
+// 换了房间（别的存档）：收获序号是按房间记的，旧房间的序号不能拿来比（评审 C7）。
+// 下一次视图重新当基准，不弹旧房间的卡，也不吞新房间的第一张。
+export function forget() {
+  haulSeen = null
+}
 export function update(mine, haul) {
   if (mine) sync(mine)
   const was = line

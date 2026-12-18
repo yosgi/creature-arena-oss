@@ -567,6 +567,7 @@ function connect(id) {
       build.settle(data.build, session())
       me = data.seat
       code = data.code
+      field.room(code)
       runSynced = false
       look = me
       engine.started = ''
