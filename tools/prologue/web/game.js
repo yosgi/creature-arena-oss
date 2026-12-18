@@ -1332,6 +1332,12 @@ window.onkeydown = (e) => {
     field.reelHold(true)
     return
   }
+  // 拉线时 Esc 或 B 剪线（和点「剪线」一样）；这时 B 不开背包（评审 C3）。
+  if ((k === 'escape' || k === 'b') && field.reelActive?.()) {
+    e.preventDefault()
+    if (!e.repeat) tapIf('cutLine')
+    return
+  }
   if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
     $('tripButton').click()
     return
@@ -1585,9 +1591,11 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
-  // 拉线小游戏：按住 A（或 X）收线，松开放线；这时别的键都不交给野外。
+  // 拉线小游戏：按住 A（或 X）收线，松开放线，B 剪线；这时别的键都不交给野外。
   if (field.reelActive()) {
     field.reelHold(!!(p.held?.a || p.held?.x))
+    // B 剪线（同屏键盘的 G / L 也是 B）。
+    if (e.b) tapIf('cutLine')
     return
   }
   if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')

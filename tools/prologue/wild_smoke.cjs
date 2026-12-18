@@ -303,6 +303,23 @@ async function test() {
       await a.locator('#exits button').filter({hasText:'去钓鱼'}).click()
       const got=await fishOnce(a,'key','bag')
       console.log('bag fishing:',got)
+      // 评审 C3：拉线时键盘 Esc、B 都能剪线（B 这时不开背包），剪了不给收获。
+      for(const key of ['Escape','b']){
+        const before=await a.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
+        await click(a,'clock')
+        await a.locator('#exits button').filter({hasText:'去钓鱼'}).click()
+        await a.bringToFront()
+        await a.waitForSelector('#reel.gold',{timeout:40000,state:'attached'})
+        await a.keyboard.press('e')
+        await a.waitForSelector('#reelGame.show',{timeout:2500})
+        await a.keyboard.press(key)
+        await a.waitForSelector('#reel',{state:'hidden',timeout:5000})
+        assert.equal(await a.locator('#fieldSheet[open]').count(),0,key)
+        // 收获提示过一阵会从视图里消失（序号变 0），只要不是新的序号就说明没给收获。
+        const after=await a.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
+        assert(after===0||after===before,key+' '+after)
+        assert.equal(await a.locator('#haulCard.show').count(),0,key)
+      }
       assert.equal(await a.evaluate(()=>window.testRoom.scene.book.length),1)
       assert((await bag(a)).balls>=10)
       assert.equal((await bag(b)).balls,15)

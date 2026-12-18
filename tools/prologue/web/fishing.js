@@ -205,7 +205,8 @@ export function update(mine, haul) {
     if (!game || game.id !== lineKey(mine)) {
       game = { id: lineKey(mine), sim: new Reel(mine.game.seed, mine.game.p), hist: [], ack: 0, dt: mine.game.dt,
         startLocal: now() - mine.game.at }
-      // 重连时服务端已经算过一段：照它记下的按 / 松先补齐，画面和判定保持一致。
+      // 服务端已经算过的几拍（开局到这次视图之间）：照它记下的按 / 松先补齐，画面和判定保持一致。
+      // 注意：拉线中途断线、刷新会让服务端直接断线（wild.py stop），不会从这里接着打。
       for (const c of mine.game.holds || '') { const h = c === '1' ? 1 : 0; game.hist.push(h); game.sim.step(h) }
       holding = false
       beep?.('signature')

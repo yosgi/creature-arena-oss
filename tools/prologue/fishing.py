@@ -62,7 +62,8 @@ class Reel:
         self.progress = start
         self.t = 0
         self.result = None
-        # 服务端已经算过的每一拍按没按（'0' / '1'），重连的客户端照着补齐画面。
+        # 服务端已经算过的每一拍按没按（'0' / '1'），客户端拿到视图时照着补齐画面（只补开局后的这几拍；
+        # 中途断线、刷新时服务端直接断线，不会让客户端接着打）。
         self.holds = []
 
     def rand(self, n):
