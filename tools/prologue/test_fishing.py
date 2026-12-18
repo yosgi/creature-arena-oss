@@ -498,6 +498,28 @@ class FishingField(unittest.TestCase):
             self.assertTrue(back and back[0]['hooked'])
 
 
+    def test_release_waits_for_the_line(self):
+        # 评审 E6：钓线还在（等咬钩、拉线中）时放生被拒绝，提示「先收线」，线和香饵都还在；收了线才能放。
+        from encounter import member
+        for n in range(3):
+            self.f.add_mon(0, member('pichu', 3, 9))
+        extra = len(self.f.books[0]) - 1
+        for phase in ('wait', 'fight'):
+            line = self.cast(0, bait=True) if phase == 'wait' else self.hook(0, bait=True)[0]
+            self.assertEqual(phase, line['phase'])
+            self.assertEqual(0, self.life.bags[0]['bait'])
+            self.f.act(0, 'team', ['release', [extra]])
+            self.assertFalse(self.f.books[0][extra].get('released'), phase)
+            self.assertEqual('先收线。', self.f.notices[0][1], phase)
+            self.f.tick(.075)
+            self.assertIs(line, self.life.lines[0], phase)
+            # 报价也说明原因，确认框不会停在「正在估算」。
+            self.f.act(0, 'team', ['quote', [extra], self.f.party[0].copy(), 3])
+            self.assertEqual('先收线。', self.f.quotes[0]['error'])
+            self.f.stop(0)
+        self.f.act(0, 'team', ['release', [extra]])
+        self.assertTrue(self.f.books[0][extra].get('released'))
+
     def test_restore_drops_hooked_with_a_bad_owner(self):
         # 评审 E1：存档里钓上岸的伙伴 owner 缺失或不是 0 / 1，读档时整只丢掉；视图和 tick 都不抛错。
         import saves, gzip, json, tempfile, pathlib

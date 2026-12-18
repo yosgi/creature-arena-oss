@@ -184,6 +184,9 @@ class Release:
             return '对战中不能放生。'
         if self.results[i]:
             return '先看完结算。'
+        # 钓线还在（等咬钩或拉线中）：放生会弹结算卡，下一个 tick 就把线悄悄收掉、香饵白扔（评审 E6）。
+        if self.life.lines[i]:
+            return '先收线。'
         return ''
 
     def release_plan(self, i, ids):
