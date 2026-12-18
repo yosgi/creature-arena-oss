@@ -338,6 +338,28 @@ async function test() {
       // 带着香饵：轻点、猛沉、拉线、收获卡片各截一张。钓上什么都不直接入册。
       const got=await fishOnce(b,'touch','life')
       console.log('life fishing:',got)
+      // 评审 C2：窄屏上「剪线」不能被摇杆或别的按钮盖住。拉线时屏幕上的东西都摆出来（剪线、收线键、摇杆、动作区）再量。
+      const size=b.viewportSize()
+      for(const [w,h] of [[320,568],[375,812],[390,844]]){
+        await b.setViewportSize({width:w,height:h})
+        const hits=await b.evaluate(()=>{
+          const cut=document.getElementById('cutLine'), reel=document.getElementById('reel')
+          const was=[cut.hidden,reel.hidden]
+          cut.hidden=reel.hidden=false
+          const r=cut.getBoundingClientRect(), out=[]
+          if(r.left<0||r.right>innerWidth||r.bottom>innerHeight) out.push('offscreen')
+          for(const el of document.querySelectorAll('#ui button, #ui .stick')){
+            if(el===cut||!el.offsetParent) continue
+            const o=el.getBoundingClientRect()
+            const x=Math.min(r.right,o.right)-Math.max(r.left,o.left), y=Math.min(r.bottom,o.bottom)-Math.max(r.top,o.top)
+            if(x>0&&y>0) out.push((el.id||el.className)+' '+Math.round(x)+'x'+Math.round(y))
+          }
+          ;[cut.hidden,reel.hidden]=was
+          return out
+        })
+        assert.deepEqual(hits,[],w+'x'+h)
+      }
+      await b.setViewportSize(size)
       // 香饵抛竿时用掉；杂物可能又钓回 1 个。
       assert(await b.evaluate(()=>window.testRoom.scene.bag.bait)<=1)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)

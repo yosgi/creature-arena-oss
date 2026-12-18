@@ -1764,6 +1764,10 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 /* 钓鱼：拉线小游戏（竖条 + 捕捉框 + 鱼 + 进度），剪线按钮，收获小卡片 */
 #cutLine { position:absolute; right:calc(18px + min(51vw,235px) + 10px); bottom:max(48px,env(safe-area-inset-bottom));
   min-height:44px; padding:0 14px; border-radius:12px; background:#142f34ed; border:1px solid #ffe5a591; color:#ffde91; font-size:14px }
+/* 窄屏（≤600px）动作区左边那点空隙落在摇杆上（评审 C2：375 / 320px 时左半个按钮被摇杆盖住）：改放在摇杆正上方。 */
+@media(max-width:600px) {
+  #cutLine { right:auto; left:max(24px,env(safe-area-inset-left)); bottom:calc(max(30px,env(safe-area-inset-bottom)) + 118px) }
+}
 #reel.hold { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
 #reelGame { position:fixed; right:max(24px,env(safe-area-inset-right)); top:50%; transform:translateY(-58%) scale(.85); z-index:60;
   display:none; grid-template-columns:auto auto; gap:8px; padding:12px 12px 8px; border-radius:16px;
