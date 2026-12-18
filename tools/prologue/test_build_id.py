@@ -1,4 +1,5 @@
 """构建号握手（评审 C1）：服务端 / 客户端构建号的来源、本地开发的兜底，以及客户端的刷新判定和防循环（web/build.js）。"""
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -66,6 +67,8 @@ class JoinPacket(unittest.IsolatedAsyncioTestCase):
         src = (Path(__file__).parent / 'worker.py').read_text(encoding='utf-8')
         self.assertIn('build=server_build(FILES)', src)
 
+    # 部署机的构建步骤只装了标准库，没有 aiohttp；server.py 要 aiohttp，没装就跳过。
+    @unittest.skipUnless(importlib.util.find_spec('aiohttp'), 'aiohttp not installed')
     async def test_dev_info_and_join_agree(self):
         import server
         app = server.make_app()

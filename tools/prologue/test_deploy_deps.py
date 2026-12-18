@@ -1,4 +1,4 @@
-"""部署机器只有标准库和 aiohttp：build.sh 跑的单测不能在模块顶层硬依赖 Pillow / numpy。
+"""部署机器构建网页那一步只有标准库：build.sh 跑的单测不能在模块顶层硬依赖 Pillow / numpy / aiohttp。
 
 第一章、第二章的物种测试都因为顶层 `from PIL import Image` 让部署失败过；这里按 build.sh 的单测列表
 逐个检查顶层 import（放在 try/except ImportError 里的不算）。"""
@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BUILD = HERE.parents[1] / 'tools/cloudflare/build.sh'
-OPTIONAL = {'PIL', 'numpy'}
+OPTIONAL = {'PIL', 'numpy', 'aiohttp'}
 
 
 def listed_modules():
