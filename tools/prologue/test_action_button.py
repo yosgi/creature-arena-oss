@@ -210,5 +210,15 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
 
 
+    def test_tutorial_names_the_buttons_not_the_verbs(self):
+        # 评审 C6：身边有居民时 E / A 是「对话」，「挑战」在副键上。教程只说哪个是主按钮、副键，
+        # 做什么看按钮上的字，不再写「E / 空格 挑战」「A 挑战」。
+        tut = (WEB / 'tutorial.js').read_text(encoding='utf-8')
+        for wrong in ("['E / 空格', '挑战']", "['E / 空格', '投球']", "[m.a, '挑战']", "[m.a, '投球']", '右下角「挑战」'):
+            self.assertNotIn(wrong, tut)
+        self.assertIn("['E / 空格', '主按钮'], ['F', '副键']", tut)
+        self.assertIn("[m.a, '主按钮'], [m.x, '副键']", tut)
+
+
 if __name__ == '__main__':
     unittest.main()
