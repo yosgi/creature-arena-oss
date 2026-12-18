@@ -685,3 +685,19 @@ class HaulCardPerRoom(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class JournalWhileReeling(unittest.TestCase):
+    """拉线时日志按钮和 J 键都不开日志：否则 Esc 会剪线却关不掉日志（评审 C10）。"""
+
+    def test_journal_is_locked_while_fishing(self):
+        web = Path(__file__).resolve().parent / 'web'
+        field = (web / 'field.js').read_text(encoding='utf-8')
+        game = (web / 'game.js').read_text(encoding='utf-8')
+        self.assertIn("$('tripButton').disabled=!!cast", field)
+        j = [l for l in game.splitlines() if "k==='j'" in l]
+        self.assertEqual(1, len(j), j)
+        self.assertIn('reelActive', j[0])
+        cut = [l for l in game.splitlines() if "k === 'escape' || k === 'b'" in l and 'reelActive' in l]
+        self.assertEqual(1, len(cut), cut)
+        self.assertIn("dialog[open]", cut[0])

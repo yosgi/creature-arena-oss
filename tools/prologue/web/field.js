@@ -357,7 +357,7 @@ function updateLife(a) {
   $('counter').hidden=!a.counter
   if(a.counter) $('counter').textContent=a.bag?'道具商店':'买'+a.counter
   $('clock').textContent=a.bag?'背包  '+life.clockLabel(a.minutes):life.clockLabel(a.minutes)+' · '+a.coins+'金'
-  $('clock').disabled=$('atlas').disabled=$('wildBook').disabled=!!cast
+  $('clock').disabled=$('atlas').disabled=$('wildBook').disabled=$('tripButton').disabled=!!cast
   $('ui').classList.toggle('fishing',!!cast)
   $('clock').title='金币 '+a.coins+' · 背包与休息'
   // 浮漂的轻点 / 猛沉、拉线小游戏和收获卡片都在 fishing.js。

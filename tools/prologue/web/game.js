@@ -1334,12 +1334,13 @@ window.onkeydown = (e) => {
     return
   }
   // 拉线时 Esc 或 B 剪线（和点「剪线」一样）；这时 B 不开背包（评审 C3）。
-  if ((k === 'escape' || k === 'b') && field.reelActive?.()) {
+  if ((k === 'escape' || k === 'b') && field.reelActive?.() && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (!e.repeat) tapIf('cutLine')
     return
   }
-  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
+  // 拉线时不开日志：开了以后 Esc 会剪线而不是关日志（评审 C10）。
+  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]') && !field.reelActive?.()){
     $('tripButton').click()
     return
   }
