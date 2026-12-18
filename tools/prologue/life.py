@@ -225,6 +225,16 @@ class Life:
               value[0]=='autoBait' and type(value[1]) is bool):
             bag[value[0]] = value[1]
 
+    def saved_bags(self):
+        """存档用的背包（评审 E5）：钓线不存档，重启或读档后线就没了，可抛竿时用掉的香饵已经扣了。
+        所以存档里把还在水里的线用掉的香饵先记回去（不超过上限）：线真的断在重启上，香饵不白丢；
+        没重启的话下一次存档时线已经收了，背包按实际数目存。"""
+        out=[dict(b) for b in self.bags]
+        for i,line in enumerate(self.lines):
+            if line and line.get('bait'):
+                out[i]['bait']=min(ITEMS['bait'][1],out[i].get('bait',0)+1)
+        return out
+
     def cast(self,f,i,z,x,y):
         """抛竿：先排好 1–3 次假咬钩（浮漂轻点）和一次真咬钩（浮漂猛沉），时间表发给客户端本地画。"""
         bag = self.bags[i]

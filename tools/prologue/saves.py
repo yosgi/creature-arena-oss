@@ -122,7 +122,8 @@ def snapshot(r):
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
              'release_fatigue')},
         # effects / wardrobe / deals 是商店追加的字段（shop.py）：旧存档没有时读成默认值，旧服务端读到也只是带着不用。
-        life={k:getattr(a,k) for k in ('coins','bags','sprint','offset','effects','wardrobe','deals')},
+        # bags 用 saved_bags：还在水里的线用掉的香饵记回去，重启 / 读档丢了线也不白扔（评审 E5）。
+        life={k:a.saved_bags() if k=='bags' else getattr(a,k) for k in ('coins','bags','sprint','offset','effects','wardrobe','deals')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。

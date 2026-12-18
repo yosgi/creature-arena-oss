@@ -520,6 +520,42 @@ class FishingField(unittest.TestCase):
         self.f.act(0, 'team', ['release', [extra]])
         self.assertTrue(self.f.books[0][extra].get('released'))
 
+    def test_restart_refunds_the_bait_of_a_dropped_line(self):
+        # 评审 E5：线不存档。重启 / 读档时还在水里的线（等咬钩、拉线中）用掉的香饵要退回来；没带香饵的线不退。
+        import saves, tempfile, pathlib
+        from rooms import Room
+        self.life.bags[0]['bait'] = 3
+        self.life.cast(self.f, 0, self.z, self.x, self.y)
+        self.assertTrue(self.life.lines[0]['bait'])
+        self.assertEqual(2, self.life.bags[0]['bait'])
+        line, _ = self.hook(1, bait=True)          # 2 号位：带香饵、正在拉线
+        self.assertEqual(0, self.life.bags[1]['bait'])
+        with tempfile.TemporaryDirectory() as d:
+            r = Room()
+            r.game.field = self.f
+            r.game.solo = False
+            r.tokens = ['a', 'b']
+            r.path = pathlib.Path(d) / 'X.gz'
+            r.save()
+            # 活着的房间不受影响：线还在，背包还是扣过的数。
+            self.assertEqual([2, 0], [b['bait'] for b in self.life.bags])
+            back = Room()
+            back.path = r.path
+            self.assertTrue(saves.restore(back, 'a'))
+            life = back.game.field.life
+            self.assertEqual([None, None], life.lines)
+            self.assertEqual([3, 1], [b['bait'] for b in life.bags])
+            # 上限：背包已满时不超过上限；不带香饵的线不退。
+            from life import ITEMS
+            self.f.stop(0)
+            self.f.stop(1)
+            self.life.bags[0].update(bait=ITEMS['bait'][1], autoBait=True)
+            self.life.lines[0] = dict(self.life.lines[1] or {}, bait=True)
+            self.life.bags[1].update(bait=0, autoBait=False)
+            self.life.cast(self.f, 1, self.z, self.x + 3, self.y)
+            self.assertFalse(self.life.lines[1]['bait'])
+            self.assertEqual([ITEMS['bait'][1], 0], [b['bait'] for b in self.life.saved_bags()])
+
     def test_restore_drops_hooked_with_a_bad_owner(self):
         # 评审 E1：存档里钓上岸的伙伴 owner 缺失或不是 0 / 1，读档时整只丢掉；视图和 tick 都不抛错。
         import saves, gzip, json, tempfile, pathlib
