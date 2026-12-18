@@ -237,6 +237,9 @@ def restore(r,key):
     for m in v['monsters']:
         # 野生个体只在野外；坏数据（落在室内的）丢掉，免得主循环按野外表取属性时越界。
         if type(m.get('region')) is not int or not 0<=m['region']<OUTDOORS:continue
+        # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
+        # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
+        if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)

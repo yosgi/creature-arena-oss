@@ -498,6 +498,86 @@ class FishingField(unittest.TestCase):
             self.assertTrue(back and back[0]['hooked'])
 
 
+    def test_restore_drops_hooked_with_a_bad_owner(self):
+        # 评审 E1：存档里钓上岸的伙伴 owner 缺失或不是 0 / 1，读档时整只丢掉；视图和 tick 都不抛错。
+        import saves, gzip, json, tempfile, pathlib
+        from rooms import Room
+        m = self.land_creature()
+        with tempfile.TemporaryDirectory() as d:
+            r = Room()
+            r.game.field = self.f
+            r.game.solo = False
+            r.tokens = ['a', 'b']
+            r.path = pathlib.Path(d) / 'X.gz'
+            r.save()
+            v = json.loads(gzip.decompress(r.path.read_bytes()))
+            for bad in ('gone', None, 'x', [], {}, True, 2, -1, 10 ** 400, 1):
+                for w in v['monsters']:
+                    if w['id'] == m['id']:
+                        if bad == 'gone': w.pop('owner', None)
+                        else: w['owner'] = bad
+                r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
+                back = Room()
+                back.path = r.path
+                self.assertTrue(saves.restore(back, 'a'))
+                f = back.game.field
+                kept = m['id'] in f.wild
+                # 只有真正的整数 1 能留下（True 也等于 1，但它不是座位号）。
+                self.assertEqual(kept, type(bad) is int and bad == 1, repr(bad))
+                self.assertEqual(kept, m['id'] in f.hooked, repr(bad))
+                f.view(0)
+                f.view(1)
+                f.now += HOOK_STAY + 1
+                f.tick(.075)
+
+
+class RoomFaultIsolation(unittest.IsolatedAsyncioTestCase):
+    async def test_one_room_tick_error_closes_only_that_room(self):
+        # 评审 E1：rooms.loop 里一个房间 tick 抛错：记日志、关掉这个房间（断开连接、不存档），别的房间照常跑。
+        import asyncio, tempfile
+        from collections import Counter
+        from rooms import join, loop
+        from test_growth import Peer
+        with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', PROLOGUE_DATA=d):
+            app = dict(rooms={}, creates=Counter(), lan=None, direct=None)
+            peers = [Peer(), Peer()]
+            seats = [await join(app, p, dict(code=''), 'ip%d' % n) for n, p in enumerate(peers)]
+            for s in seats:
+                g = s.room.game
+                g.solo = True
+                g.act(0, dict(rev=g.revision, action='ok', value=dict(name='小', look=0)))
+                g.choose(0, [0])
+            bad, good = (s.room for s in seats)
+            saved = []
+            bad.save = lambda *a, **k: saved.append(1)
+            ticks = []
+            def boom(dt):
+                raise TypeError('broken state')
+            bad.game.tick = boom
+            real = good.game.tick
+            good.game.tick = lambda dt: (ticks.append(dt), real(dt))[1]
+            task = asyncio.create_task(loop(app))
+            try:
+                with self.assertLogs(level='ERROR') as logs:
+                    for _ in range(40):
+                        await asyncio.sleep(.02)
+                        if ticks and bad not in app['rooms'].values():
+                            break
+                n = len(ticks)
+                await asyncio.sleep(.2)
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            self.assertNotIn(bad, app['rooms'].values())
+            self.assertIn(good, app['rooms'].values())
+            self.assertTrue(peers[0].closed)
+            self.assertFalse(peers[1].closed)
+            self.assertEqual([None, None], bad.clients)
+            self.assertEqual([], saved)
+            self.assertGreater(len(ticks), n)
+            self.assertTrue(any('Room tick failed' in line for line in logs.output))
+
+
 class GainTest(unittest.TestCase):
     def test_befriend_and_gifts_report_a_gain(self):
         f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
