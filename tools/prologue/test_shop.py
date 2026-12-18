@@ -58,6 +58,33 @@ def target(f, i=0, level=2, rank=0):
 
 
 class Catalogue(unittest.TestCase):
+    def test_badge_gates_match_on_every_shelf_and_special(self):
+        # 评审 E4：每日特价、雾港修船坊都不能比常规货架更早卖经验点心、强身剂、罗盘。
+        # 雾港不用徽章也走得到（test_chapter4_world.test_reachable_without_other_chapters），所以修船坊也要卡。
+        floor = {'snack': 1, 'tonic': 2, 'compass': 1}
+        rooms = set(shop.EXTRA) | set(shop.SPECIALS)
+        for room in rooms:
+            items = {r[0] for r in shop.EXTRA.get(room, ())} | {r[0] for r in shop.SPECIALS.get(room, ())}
+            for item in items & set(floor):
+                self.assertGreaterEqual(shop.need_of(room, item), floor[item], (room, item))
+        # 一般规则：特价的要求不低于这一样在任何常规货架上的最低要求。
+        for room, rows in shop.SPECIALS.items():
+            for item, *_ in rows:
+                regular = [r[3] for rr in shop.EXTRA.values() for r in rr if r[0] == item]
+                if regular:
+                    self.assertGreaterEqual(shop.need_of(room, item), min(regular), (room, item))
+
+    def test_shipwright_snack_needs_a_badge(self):
+        f = field()
+        f.life.coins[0] = 500
+        panel = at_counter(f, 'room.shipwright')
+        snack = next(row for row in panel['offers'] if row[0] == 'snack')
+        f.act(0, 'buy', [panel['id'], panel['offers'].index(snack)])
+        self.assertNotIn('snack', {k for k, v in f.life.bags[0].items() if v})
+        win_badges(f, 1)
+        at_counter(f, 'room.shipwright')
+        self.assertIn('+1', buy(f, 'snack'))
+
     def test_every_item_does_something_and_is_sold(self):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}

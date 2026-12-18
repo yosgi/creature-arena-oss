@@ -70,8 +70,9 @@ EXTRA = {
     # 雾港 · 归巢会会馆：各种球（托球日照样不卖球）。
     'room.homing_hall': [('ball_feather', 1, 11, 0), ('ball_night', 1, 8, 0), ('ball_dream', 1, 7, 0),
                          ('ball_crown', 1, 25, 6), ('charm', 1, 12, 0)],
-    # 雾港 · 修船坊：远行的装备。
-    'room.shipwright': [('compass', 1, 18, 0), ('tonic', 1, 15, 0), ('snack', 1, 22, 0), ('lure', 1, 26, 5),
+    # 雾港 · 修船坊：远行的装备。雾港不用徽章也走得到（test_chapter4_world.test_reachable_without_other_chapters），
+    # 所以经验点心、强身剂、罗盘的徽章要求和别家最低的一样（评审 E4），只是便宜一点。
+    'room.shipwright': [('compass', 1, 18, 1), ('tonic', 1, 15, 2), ('snack', 1, 22, 1), ('lure', 1, 26, 5),
                         ('explorer', 1, 90, 5), ('knight', 1, 160, 6)],
 }
 # 新开的自助柜台（这些屋子里没有住户）：基础几行。
@@ -86,7 +87,9 @@ SPECIALS = {
     'room.shipwright': [('compass', 1, 18), ('tonic', 2, 30), ('snack', 2, 44), ('lure', 1, 26)],
 }
 SPECIAL_RATE = .75
-SPECIAL_NEED = {'ball_crown': 6, 'lure': 2}
+# 店里自己货架上没有这一样时，每日特价按这里的徽章要求（有的话按自己货架那一行）。
+# 经验、强身类道具和罗盘也要和常规货架一致，不能靠特价绕过徽章（评审 E4：研究所的点心特价原来 0 徽章）。
+SPECIAL_NEED = {'ball_crown': 6, 'lure': 2, 'snack': 1, 'tonic': 2, 'compass': 1}
 
 COUNTER_POS = {ROOM_POS[k]: v for k, v in COUNTERS.items()}
 
