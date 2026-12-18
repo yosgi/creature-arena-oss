@@ -31,7 +31,7 @@ export function couchCamera(c) { couch = c }
 let couchAct=''
 export function couchPrompt(text) { couchAct=text }
 export function couchInfo() {
-  return { region, indoor: !!indoor, pos: couchPos, act: couchAct }
+  return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
 }
 // 两人在镜头里各占一半：离得近时镜头都停在中点，画面完全重合；离远了，镜头各自偏向自己一侧。
 export function splitCamera(a, b, w, h) {
@@ -577,14 +577,30 @@ function layoutActions(s,me,x,y,dist,down,empty) {
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
 }
 // 描边：主键的目标。精灵类沿轮廓描（actions.traceOutline），没有形状的画圆角框或光圈。只画自己的目标。
+// 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 drawFocus）。
+function ownFocus() {
+  return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null }
+}
+// 同屏合屏（评审 C5）：上层只画自己那一半，所以两层都要画两个人的轮廓，和头顶的按键提示一样。
+// 另一个座位的目标由 couch.js 从那一层取来（shared = couch.focus），按同一套规则画；自己的最后画，压在上面。
+export function focusPlan(s,me,own,shared) {
+  const plan=[]
+  for(const [k,f] of Object.entries(shared||{}))
+    if(+k!==me && f && s.players[+k]?.region===s.players[me].region) plan.push([+k,f])
+  plan.push([me,own])
+  return plan
+}
 function drawFocus(c,s,me,pos,t) {
-  const spec=actions.focusFor(actionNow.primary,interactPick)
+  for(const [k,f] of focusPlan(s,me,ownFocus(),couch?.focus)) drawFocusFor(c,s,k,pos,t,f)
+}
+function drawFocusFor(c,s,me,pos,t,{primary,pick,wild}) {
+  const spec=actions.focusFor(primary,pick)
   if(!spec || !art.drawOn) return
-  const col=spec.color, alpha=actions.pulse(t), pick=interactPick
+  const col=spec.color, alpha=actions.pulse(t)
   const trace=(box,paint,key)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha,key)
   const frame=(shape,x,y,w,h)=>actions.frameOutline(c,shape,x,y,w,h,col,alpha)
   if(spec.shape==='wild') {
-    const m=target, pt=m && frames.get(m[0])
+    const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
     if(!pt) return
     const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
     if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return frame('ring',u,v,14,5)
@@ -606,7 +622,8 @@ function drawFocus(c,s,me,pos,t) {
   if(spec.shape==='partner') {
     const i=1-me, p=s.players[i], [a,b]=pos[i]||[]
     if(!p || a==null) return
-    return trace([a-18,b-40,a+18,b+4],()=>art.hero(p.look,a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
+    // 和场景里画同伴用同一张换装后的图（评审 C4）：戴帽子、头盔时轮廓跟着高出一截（框上沿多留 16 像素）。
+    return trace([a-18,b-56,a+18,b+4],()=>art.hero(art.dressed(p.look,p.outfit),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
   }
   // 里屋的台子（柜台、要查看的物品）：台面一圈框。
   if(spec.shape==='desk') return frame('tile',4*24+4,2*24-8,3*24-8,28)
