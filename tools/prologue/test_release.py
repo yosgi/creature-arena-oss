@@ -578,6 +578,14 @@ class QuoteNonce(unittest.TestCase):
             self.assertEqual(v[3], f.quotes[0]['nonce'], v)
             self.assertTrue(f.quotes[0]['error'], v)
             self.assertNotIn('growth', f.quotes[0])
+        # 评审 E2：没通过校验的编号不回显（NaN、超大整数、字符串、越界），视图能按严格 JSON 序列化。
+        for n, ids in enumerate(([float('nan')], [float('inf')], [2 ** 80], ['7'], [99], [7, None], list(range(1, 15)))):
+            f.act(0, 'team', ['quote', ids, f.party[0].copy(), 20 + n])
+            self.assertEqual(dict(ids=None, nonce=20 + n), {k: f.quotes[0][k] for k in ('ids', 'nonce')}, ids)
+            json.dumps(f.view(0), allow_nan=False)
+        # 校验过的编号照常回显，确认框能对上这一次的报价。
+        f.act(0, 'team', ['quote', [7, 7], f.party[0].copy(), 30])
+        self.assertEqual([7, 7], f.quotes[0]['ids'])
         # nonce 本身不对的整条丢掉。
         before = f.quotes[0]
         for bad in ('1', -1, 2**31, 1.5, True):

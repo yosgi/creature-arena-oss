@@ -225,7 +225,11 @@ class Release:
 
         def refuse(reason):
             if quote:
-                self.quotes[i] = dict(ids=ids if isinstance(ids, list) else None, nonce=nonce, error=reason)
+                # 只回显校验得过的编号（整数、在伙伴册范围内、不超过上限）：客户端发来的原样回显会把 NaN、
+                # 超大整数之类带进这个座位以后的每一次广播，浏览器的 JSON.parse 直接报错（评审 E2）。
+                book = self.books[i]
+                safe = isinstance(ids, list) and len(ids) <= MAX_IDS and all(type(n) is int and 0 <= n < len(book) for n in ids)
+                self.quotes[i] = dict(ids=list(ids) if safe else None, nonce=nonce, error=reason)
 
         if len(v) not in (2, 3):
             return refuse('选择无效，请重新选择。')
