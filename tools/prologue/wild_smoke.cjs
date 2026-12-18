@@ -48,14 +48,16 @@ async function fishOnce(p,how,shots){
   // 浮漂和拉线按 requestAnimationFrame 走，后台标签页不跑：先切到前台。
   await p.bringToFront()
   await p.waitForSelector('#reel:not([hidden])',{timeout:40000})
-  if(shots) {
-    // 轻点只有 0.35 秒：截不到就算了（截图是附带的），但不能卡住。
-    if(await p.waitForSelector('#reel[data-bob=nibble]',{timeout:8000}).then(()=>true,()=>false)) await shot(p,shots+'-nibble')
-    else console.log('nibble not caught')
-  }
-  await p.waitForSelector('#reel.gold',{timeout:20000})
-  if(shots) await shot(p,shots+'-plunge')
+  // 评审 C9：以前先最多等 8 秒轻点再等咬钩，轻点没抓到时这 8 秒会把咬钩窗口（不到一秒）整个吃掉；
+  // 截图也夹在咬钩和按键之间。现在每帧在页面里看，轻点或咬钩谁先来都立刻返回；咬钩后先按，再截图。
+  const cue=()=>p.waitForFunction(()=>{const r=document.querySelector('#reel');return r?.classList.contains('gold')?'gold':r?.dataset.bob==='nibble'?'nibble':''},null,{polling:'raf',timeout:40000}).then(h=>h.jsonValue())
+  // 收获序号落地前不会变：先读好，咬钩后不再多一次往返。
   const haul=await p.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
+  const seen=await cue()
+  if(seen==='nibble') {
+    if(shots) await shot(p,shots+'-nibble')
+    await p.waitForSelector('#reel.gold',{timeout:20000,state:'attached'})
+  } else if(shots) console.log('nibble not caught')
   // 咬钩窗口不到一秒：跳过可点性检查，立刻按。
   if(how==='key') await p.keyboard.press('e')
   else await p.locator('#reel').click({force:true,noWaitAfter:true})
@@ -63,6 +65,7 @@ async function fishOnce(p,how,shots){
     return 'miss:'+(await p.evaluate(()=>window.testRoom.scene.notice?.[1]))
   const bot=reelBot(p,how)
   if(shots) {
+    await shot(p,shots+'-plunge')
     await p.waitForTimeout(1500)
     await shot(p,shots+'-reel')
   }
