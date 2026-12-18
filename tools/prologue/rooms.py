@@ -193,6 +193,21 @@ VIEW_ERROR_KEYS=64
 DUEL_WAIT=90
 
 
+def drop_room(rooms,code,r):
+    """把出错的房间从表里摘掉、关掉对战，断开两边的连接（返回要等的关闭协程）。自己再出错也不往外抛。"""
+    if rooms.get(code) is r:del rooms[code]
+    try:
+        if r.task and not r.task.done():r.task.cancel()
+        r.close_matches()
+    except Exception:
+        logging.exception('Closing matches of a failed room')
+    closing=[]
+    for i,c in enumerate(r.clients):
+        # 先把座位清空再断开：leave() 看到座位已经不是自己，就不会再拿坏状态存档。
+        r.clients[i]=None
+        if c is not None:closing.append(c.close(code=1011))
+    return closing
+
 async def loop(app):
     rooms=app['rooms']
     # LAN movement and input acknowledgments run at 40 Hz. The Godot referee
@@ -207,45 +222,51 @@ async def loop(app):
         if counter%(800*substeps)==0: app['creates'].clear()
         sends=[]
         for code,r in list(rooms.items()):
-            fast=app['lan'] or any(c and c.channel for c in r.clients)
-            if not fast and counter%substeps:continue
-            if not any(c is not None for c in r.clients) and now-r.last>6*3600:
-                r.close_matches()
-                del rooms[code]
-                continue
-            if r.running() and r.game.field:
-                try:
-                    if r.autosave(now):r.change=True
-                except Exception:
-                    # 存档出错不能拖垮其他房间。
-                    logging.exception('Autosave failed')
-                    r.saved_at=now
-            if r.running():
-                r.absent=None
-                if r.game.fight:
-                    if counter%substeps==0:
-                        if not r.task or r.task.done():
-                            r.task=asyncio.create_task(r.advance())
+            try:
+                fast=app['lan'] or any(c and c.channel for c in r.clients)
+                if not fast and counter%substeps:continue
+                if not any(c is not None for c in r.clients) and now-r.last>6*3600:
+                    r.close_matches()
+                    del rooms[code]
+                    continue
+                if r.running() and r.game.field:
+                    try:
+                        if r.autosave(now):r.change=True
+                    except Exception:
+                        # 存档出错不能拖垮其他房间。
+                        logging.exception('Autosave failed')
+                        r.saved_at=now
+                if r.running():
+                    r.absent=None
+                    if r.game.fight:
+                        if counter%substeps==0:
+                            if not r.task or r.task.done():
+                                r.task=asyncio.create_task(r.advance())
+                            r.change=True
+                    else:
+                        r.change |= r.game.tick(dt if fast else .075)
+                        if r.game.field and counter%substeps==0:
+                            r.step_field(True)
+                elif r.game.field and r.count_matches():
+                    if r.absent is None:r.absent=now
+                    duel=r.paused_duel()
+                    if duel and any(r.connected()) and now-r.absent>DUEL_WAIT:
+                        r.end_duel(duel,'好友迟迟没有回来，约战取消了。')
+                    elif now-r.absent>600:r.step_field(False)
+                elif r.game.fight:
+                    if r.absent is None:r.absent=now
+                    if now-r.absent>600 and r.game.fight.process and not r.game.fight.lock:
+                        r.game.fight.close()
+                        r.game.go(r.game.index)
                         r.change=True
-                else:
-                    r.change |= r.game.tick(dt if fast else .075)
-                    if r.game.field and counter%substeps==0:
-                        r.step_field(True)
-            elif r.game.field and r.count_matches():
-                if r.absent is None:r.absent=now
-                duel=r.paused_duel()
-                if duel and any(r.connected()) and now-r.absent>DUEL_WAIT:
-                    r.end_duel(duel,'好友迟迟没有回来，约战取消了。')
-                elif now-r.absent>600:r.step_field(False)
-            elif r.game.fight:
-                if r.absent is None:r.absent=now
-                if now-r.absent>600 and r.game.fight.process and not r.game.fight.lock:
-                    r.game.fight.close()
-                    r.game.go(r.game.index)
-                    r.change=True
-            if r.change or counter%(100*substeps)==0:
-                r.change=False
-                sends.append(r.broadcast())
+                if r.change or counter%(100*substeps)==0:
+                    r.change=False
+                    sends.append(r.broadcast())
+            except Exception:
+                # 一个房间的 tick 出错不能拖垮全局主循环（评审 E1）：记下堆栈，关掉这个房间，其他房间照常跑。
+                # 不存档（出错时的状态可能就是坏的），回到上次自动存档；玩家重连时从存档恢复。
+                logging.exception('Room tick failed, closing the room')
+                sends.extend(drop_room(rooms,code,r))
         if app.get('report'):
             app['report'](sum(r.count_matches() for r in rooms.values() if r.running()))
         if sends: await asyncio.gather(*sends,return_exceptions=True)
@@ -307,7 +328,8 @@ async def join(app,ws,data,ip):
         match.meta['mounted'][side]=False
     try:
         if previous is not None:await previous.close(code=4000)
-        await ws.send_json(dict(code=code,seat=i,key=r.tokens[i]))
+        # build：服务端的构建号，客户端拿来和自己的比，不一样就刷新（build_id.py、web/build.js）。
+        await ws.send_json(dict(code=code,seat=i,key=r.tokens[i],build=app.get('build','')))
         r.change=True
         return seat
     except BaseException:

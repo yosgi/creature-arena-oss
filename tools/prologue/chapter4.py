@@ -5,7 +5,7 @@
   只靠等级带（野生 14–18）挡支线，不挡任何主路。剧情事件都是可选的，顺序随意。
 - 雾港道馆（第 6 枚徽章，按已获徽章数算）是「无球道馆」：先立下雾港规矩（按人记录）才能挑战，
   馆方伙伴都是自由伙伴，赢了也不能邀请同行（地点带 no_catch，服务端拦）。
-- 托球日：在归巢会会馆把背包里的精灵球交给会馆保管（按人）。保管期间不能投球、钓到的也只能放生、
+- 托球日：在归巢会会馆把背包里的精灵球交给会馆保管（按人）。保管期间不能投球、钓上来的伙伴会跳回水里、
   不能邀请同行（服务端拦）。初始伙伴跟着会馆的伙伴跑进城外雾林，玩家顺着它留下的记号追过去：
   双人时两只初始伙伴各跑一个方向（各自的记号只有自己看得见），最后在雾林深处碰头。
 - 雾林深处的瓦斯弹群：「伙伴自愿」的合作战。只有初始伙伴出战（trials.Trial 按 starter_only 只取伙伴册第 0 只，
@@ -101,7 +101,7 @@ ROSTER = ('会馆角落的架子上放着一本厚厚的名册，封面写着「
           '每一页都画着一只伙伴：提灯魂、旧伞妖、钟摆猫……旁边记着它们在城里的什么地方被看见，'
           '「认人」那一栏全是空的。有几页写着同一句话：「它好像在等人，又好像忘了在等谁。」')
 ROSTER_LOG = '在归巢会会馆读了「认不出训练家的伙伴」名册。'
-ASHORE = ('修船坊里很暖和。一位头发花白的老师傅正在给一条小渔船补船底，大家都叫他阿岸。\n'
+ASHORE = ('修船坊里很暖和。一位头发花白的老师傅站在工具墙下磨刨刃，大家都叫他阿岸。\n屋子另一头的船台上架着他刚补好船底的小渔船。\n'
           '「城里的伙伴？它们不归谁，也不躲谁。」他用刨子推了一下木板，「你对它们好，它们记得。」')
 ASHORE_GEARS = '\n你把两枚旧齿轮摆在工作台上。阿岸拿起来看了看：「钟楼里的。锈住了，磨一磨还能用。」'
 ASHORE_FIXED = '\n阿岸修好的两枚齿轮擦得发亮。「装回去的时候，指针要往回拨一格。」'
@@ -135,7 +135,7 @@ def register(j):
     spot = j.spot
     # 雾港道馆：阵容见 docs/content_expansion_plan.md M4；rec 是 balance_report.py 用的推荐等级。
     # code：先立下规矩才能挑战（按人）；no_catch：赢了也不能邀请同行。
-    spot(GYM, Z('room.fog_gym'), 5, 4, '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
+    spot(GYM, Z('room.fog_gym'), 5, 5, '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
          bench=['lanternshade', 'xatu'], bench_level=17, power=2.1, badge='雾港徽章', rec=19,
          code=True, no_catch=True)
     # 精英 3 只（每片新区域一只）。
@@ -183,8 +183,10 @@ def register(j):
     # 剧情地点。
     spot('hall_keeper', Z('room.homing_hall'), 2, 6, '栖婆婆', 'story')
     spot('roster', Z('room.homing_hall'), 8, 4, '认不出训练家的伙伴名册', 'story')
-    spot('ashore', Z('room.shipwright'), 6, 5, '老船匠阿岸', 'story')
-    spot('wujian', Z('room.fog_gym'), 2, 6, '馆主雾见', 'story')
+    # 修船坊的自助柜台在 (5, 3)（shop.py）：老船匠站到东南角，和柜台、门都隔 3 格（test_layout）。
+    # 阿岸站在工具墙下（8..9,3..4），离柜台 (5,3) 和门口都留 3 格；ASHORE 的文字跟着写在工具墙边。
+    spot('ashore', Z('room.shipwright'), 8, 6, '老船匠阿岸', 'story')
+    spot('wujian', Z('room.fog_gym'), 1, 6, '馆主雾见', 'story')
     for key, (x, y) in zip(ALL_MARKS, [(20, 12), (24, 32), (52, 14), (48, 30)]):
         spot(key, Z('fog_woods'), x, y, '熟悉的小脚印', 'story')
     for key, (zid, x, y) in zip(FACELESS, [('fog_harbor', 40, 8), ('clock_district', 20, 12), ('fog_woods', 34, 16)]):
@@ -204,7 +206,7 @@ class ChapterFour:
         return [0] if self.solo else [0, 1]
 
     def ch4_holding(self, i):
-        """这位训练家的精灵球正在归巢会保管（托球日）：不能投球、不能邀请同行，钓到的只能放生。"""
+        """这位训练家的精灵球正在归巢会保管（托球日）：不能投球、不能邀请同行，钓上来的伙伴会跳回水里。"""
         try:
             return self.ch4['hold'][i]['state'] == 'chasing'
         except Exception:

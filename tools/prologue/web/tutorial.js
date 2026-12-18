@@ -23,8 +23,8 @@ export function markTutorialSeen(key) {
 }
 
 // 各输入方式的键位。全部对照 README「试玩操作」和 couch.js 的 KEYS、game.js 的键盘处理，不自造键。
-// 单人键盘：WASD/方向键走，E 互动，空格投球，B 背包，J 手记；潜行、对战、出牌用鼠标点。
-// 手柄：A 互动、B 返回、X 投球、Y 对战、按住 LB 潜行、Start 菜单、LB/RB 翻页、Back 看键位。
+// 单人键盘：WASD/方向键走，E 或空格按右下角的动作键（对话、挑战、投球……），F 按小副键，B 背包，J 手记；潜行、出牌用鼠标点。
+// 手柄：A 动作键（对话、挑战、投球……）、X 小副键、B 返回、按住 LB 潜行、Start 菜单、LB/RB 翻页、Back 看键位。
 // 同屏键盘：1P F/G/R/T = A/B/X/Y、Q/E = LB/RB、Tab 菜单、1 键位说明；2P K/L/I/O、U/P、回车、0。
 const PAD = { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', start: 'Start', back: 'Back', move: '左摇杆' }
 const COUCH1 = { a: 'F', b: 'G', x: 'R', y: 'T', lb: 'Q', rb: 'E', start: 'Tab', back: '1', move: 'WASD' }
@@ -36,8 +36,9 @@ function padLike(m, isPad) {
     move: [[m.move, '走动']],
     interact: [[m.a, '互动']],
     sneak: [['按住 ' + m.lb, '潜行']],
-    battle: [[m.y, '对战']],
-    caught: [[m.x, '投球']],
+    // 挑战、投球不一定在主按钮上（身边有人时主按钮是「对话」，挑战挪到副键）：只说键是哪个，按钮上写着做什么（评审 C6）。
+    battle: [[m.a, '主按钮'], [m.x, '副键'], ['看按钮上的字', '挑战']],
+    caught: [[m.a, '主按钮'], [m.x, '副键'], ['看按钮上的字', '投球']],
     menu: [[m.start, '打开菜单'], [m.lb + '/' + m.rb, '翻页']],
     card: [[[m.a, m.b, m.x, m.y].join('/'), '出牌'], [m.lb, '绝招'], ['按住 ' + m.start, '撤退']],
     next: m.rb,
@@ -48,10 +49,10 @@ function padLike(m, isPad) {
 const GLYPHS = {
   keyboard: {
     move: [['WASD', '走动'], ['方向键', '也行']],
-    interact: [['E', '互动']],
+    interact: [['E / 空格', '互动']],
     sneak: [['点「潜行」', '潜行']],
-    battle: [['点「对战」', '对战']],
-    caught: [['空格', '投球'], ['点「投球」', '也行']],
+    battle: [['E / 空格', '主按钮'], ['F', '副键'], ['点「挑战」', '也行']],
+    caught: [['E / 空格', '主按钮'], ['F', '副键'], ['点「投球」', '也行']],
     menu: [['B', '背包'], ['J', '手记']],
     card: [['点手牌', '出牌']],
     next: '',
@@ -60,10 +61,10 @@ const GLYPHS = {
   },
   touch: {
     move: [['左下摇杆', '走动']],
-    interact: [['点头顶的按钮', '互动']],
+    interact: [['点右下角的动作键', '互动']],
     sneak: [['点「潜行」', '潜行']],
-    battle: [['点「对战」', '对战']],
-    caught: [['点「投球」', '投球']],
+    battle: [['点写着「挑战」的按钮', '挑战']],
+    caught: [['点写着「投球」的按钮', '投球']],
     menu: [['点左上「背包」', '打开菜单']],
     card: [['点手牌', '出牌']],
     next: '',
@@ -82,10 +83,10 @@ const SPEAKER = '林博士'
 const STEPS = [
   { id: 'move', wait: ['move'], title: '出发！', text: '「这只伙伴就交给你了。镇口草丛里有野生伙伴在闹腾，我们去收服你的第一只伙伴吧——先走两步。」' },
   { id: 'sneak', wait: ['sneak'], canNext: true, title: '轻一点', text: '「看到头顶冒问号的那只了吗？它们容易受惊。潜行着慢慢靠近，别把它吓跑。」' },
-  { id: 'battle', wait: ['battle'], canNext: true, title: '先较量一下', text: '「它和你的伙伴差不多强，直接投球会被弹开。先对战！只有你的伙伴高出 3 级以上，才能直接投球。」' },
+  { id: 'battle', wait: ['battle'], canNext: true, title: '先较量一下', text: '「它和你的伙伴差不多强，直接投球会被弹开。先挑战它！只有你的伙伴高出 3 级以上，才能直接投球。」' },
   { id: 'card', wait: ['card', 'won'], canNext: true, title: '看准时机出牌', text: '「伙伴会自己打。你在旁边出牌帮它：护盾、换人、绝招，每张牌角上标着键。」' },
   { id: 'caught', wait: ['caught'], canNext: true, title: '趁现在投球！', text: '「赢了！它趴下了，20 秒内只有你能抓它，投球的成功率高得多。输了也没关系，再找一只挑战。」' },
-  { id: 'menu', wait: ['menu'], canNext: true, title: '你的第一只伙伴', text: '「干得漂亮！队伍、背包、手记和地图都在菜单里。走到人、门或发光处，头顶会浮出能做的事。去冒险吧！」' },
+  { id: 'menu', wait: ['menu'], canNext: true, title: '你的第一只伙伴', text: '「干得漂亮！队伍、背包、手记和地图都在菜单里。走到人、门或发光处，右下角的动作键就会变成能做的事，目标会亮一圈边。去冒险吧！」' },
 ]
 
 function el(tag, cls, text) {

@@ -25,8 +25,10 @@ const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 # 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
 const SIDES: Array[String] = ["player", "opponent"]
 const SIDES_2V2: Array[String] = ["a1", "a2", "b1", "b2"]
+# 2v1：两名训练家（a1 / a2）合力对付一只首领（b1）。冒险模式的合作挑战用；除了少一个 b2 席位，规则同 2v2。
+const SIDES_2V1: Array[String] = ["a1", "a2", "b1"]
 const TEAM_IDS: Array[String] = ["A", "B"]
-const MODES: Array[String] = ["1v1", "2v2"]
+const MODES: Array[String] = ["1v1", "2v2", "2v1"]
 # 单次 advance 最多补的 tick 数，防止卡顿后追帧爆炸。
 const MAX_CATCHUP_STEPS := 10
 # 浮点累减的残差容差：低于此值的剩余时间视为 0，避免计时多出 1 tick
@@ -63,6 +65,9 @@ static var report_match_issues: bool = true
 # v6 席位加成（契约 v6 第 3 节）：side -> {start_stage: int, stat_mult: {hp, attack, defense}}（已校验 / 夹取）。
 # 只含 match.seats 中显式给出加成的席位；缺省为空 = 旧行为。只在构造时生效（结果数值进入单位与快照）。
 var seat_bonus: Dictionary = {}
+# 伙伴牌开关（match.partner_cards，缺省 true）。冒险模式的合作挑战关掉：两名训练家已经互相支援，
+# 场上每人只留一只主战，不再召后备助战。随快照下发，客户端镜像补常驻牌时按它跳过伙伴牌。
+var partner_cards_enabled: bool = true
 # 席位加成数值倍率的允许范围。
 const SEAT_STAT_MULT_MIN := 1.0
 const SEAT_STAT_MULT_MAX := 1.25
@@ -210,6 +215,7 @@ func _setup_match(p_match: Dictionary) -> Dictionary:
 			rosters[side] = ids if ids is Array else []
 		return rosters
 	mode = String(p_match.get("mode", "1v1"))
+	partner_cards_enabled = bool(p_match.get("partner_cards", true))
 	if not MODES.has(mode):
 		_match_issue("unknown match mode '%s'; falling back to 1v1" % mode, true)
 		mode = "1v1"
@@ -330,7 +336,16 @@ func _match_issue(msg: String, is_error: bool) -> void:
 
 # 某模式的席位顺序。
 static func canonical_sides(p_mode: String) -> Array[String]:
-	return SIDES_2V2.duplicate() if p_mode == "2v2" else SIDES.duplicate()
+	if p_mode == "2v2":
+		return SIDES_2V2.duplicate()
+	if p_mode == "2v1":
+		return SIDES_2V1.duplicate()
+	return SIDES.duplicate()
+
+
+# 多席位（2v2 / 2v1）：按队伍结算、按队伍附加事件字段。
+func is_team_mode() -> bool:
+	return mode != "1v1"
 
 
 # 席位所属队伍：player / a1 / a2 → A，opponent / b1 / b2 → B。
@@ -349,7 +364,7 @@ static func default_roster(cfg, p_mode: String, side: String) -> Array:
 	if rr is Dictionary and (rr as Dictionary).get(side, []) is Array and not ((rr as Dictionary).get(side, []) as Array).is_empty():
 		return ((rr as Dictionary)[side] as Array).duplicate()
 	var key := side
-	if p_mode == "2v2":
+	if p_mode != "1v1":
 		key = "player" if canonical_team(side) == "A" else "opponent"
 	var ids: Variant = cfg.section("teams").get(key, [])
 	return (ids as Array).duplicate() if ids is Array else []
@@ -684,7 +699,7 @@ func targetable_enemies(side: String) -> Array:
 
 # 战术 AI 参照的"主要敌人"：1v1 为对方主战（可能为 null）；2v2 为离 from 最近的存活在场敌方主战。
 func primary_enemy(side: String, from: Vector2):
-	if mode != "2v2":
+	if not is_team_mode():
 		return get_active_unit(other_side(side))
 	var best = null
 	for s in enemy_sides(side):
@@ -782,12 +797,13 @@ func get_partner_targets(side: String) -> Array:
 
 # 1v1：对方席位。2v2：对位的敌方席位（a1↔b1、a2↔b2），只供 HUD 等需要单一对手的旧调用方使用。
 func other_side(side: String) -> String:
-	if mode == "2v2":
+	if is_team_mode():
 		match side:
 			"a1":
 				return "b1"
 			"a2":
-				return "b2"
+				# 2v1 只有一个敌方席位
+				return "b2" if sides.has("b2") else "b1"
 			"b1":
 				return "a1"
 			"b2":
@@ -3645,7 +3661,7 @@ func team_hp_score(team: String) -> float:
 
 # 获胜队伍 → winner 字段：1v1 为该队席位（player / opponent），2v2 为队伍 id；平局 "draw"。
 func _winner_label(team: String) -> String:
-	if team == "draw" or mode == "2v2":
+	if team == "draw" or is_team_mode():
 		return team
 	var ss := team_sides(team)
 	return String(ss[0]) if not ss.is_empty() else team
@@ -3689,7 +3705,7 @@ func _emit(type: String, fields: Dictionary) -> void:
 	ev.merge(fields)
 	if type == "battle_ended":
 		ev["battle_report"] = battle_report.summary().duplicate(true)
-	if mode == "2v2" and ev.has("side") and not ev.has("team"):
+	if is_team_mode() and ev.has("side") and not ev.has("team"):
 		ev["team"] = team_of(String(ev["side"]))
 	_events.append(ev)
 
@@ -3842,6 +3858,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"sides": sides_out,
 		"hand": rules.get_hand(viewer) if viewer != "" else [],
 		"viewer_side": viewer,
+		"partner_cards": partner_cards_enabled,
 	}
 
 
@@ -3849,6 +3866,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 # JSON 往返后整数变成 float，这里统一转换。阶段相关属性（攻击、防御、速度、招式、绝招、伙伴技能）由配置按阶段重建。
 # 席位按快照的 mode / side_order / side_teams 重建（镜像可用 1v1 默认构造后载入 2v2 快照）；旧快照视为 1v1。
 func load_snapshot(snap: Dictionary) -> void:
+	# 先于席位重建：新席位补常驻牌时要知道伙伴牌开没开。
+	partner_cards_enabled = bool(snap.get("partner_cards", true))
 	_load_seats(snap)
 	tick = int(snap.get("tick", 0))
 	elapsed = float(snap.get("elapsed", 0.0))

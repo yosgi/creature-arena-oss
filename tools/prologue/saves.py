@@ -7,7 +7,7 @@ from pathlib import Path
 import secrets
 import gzip
 from bridge import PROJECT
-from wild import Field
+from wild import Field, HOOK_STAY
 from field_data import DOWN_SECONDS
 from trials import Trial
 from session import Adventure
@@ -15,6 +15,7 @@ from story import stage
 from life import Resident,PEOPLE
 from regions import OUTDOORS,TOWN,HOME,region_id,region_index
 from signs import migrate_signs
+import shop
 
 # 存档格式版本。旧版本读档时按 MIGRATIONS 一级一级升上来（1 → 2 → …），写档总是写最新版。
 VERSION=2
@@ -117,8 +118,12 @@ def snapshot(r):
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
     return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
-             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes')},
-        life={k:getattr(a,k) for k in ('coins','bags','sprint','offset')},
+             'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
+             # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
+             'release_fatigue')},
+        # effects / wardrobe / deals 是商店追加的字段（shop.py）：旧存档没有时读成默认值，旧服务端读到也只是带着不用。
+        # bags 用 saved_bags：还在水里的线用掉的香饵记回去，重启 / 读档丢了线也不白扔（评审 E5）。
+        life={k:a.saved_bags() if k=='bags' else getattr(a,k) for k in ('coins','bags','sprint','offset','effects','wardrobe','deals')},
         found=sorted(a.found),finds=[sorted(s) for s in f.finds],signs=[sorted(s) for s in f.signs],monsters=monsters,
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
@@ -233,6 +238,9 @@ def restore(r,key):
     for m in v['monsters']:
         # 野生个体只在野外；坏数据（落在室内的）丢掉，免得主循环按野外表取属性时越界。
         if type(m.get('region')) is not int or not 0<=m['region']<OUTDOORS:continue
+        # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
+        # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
+        if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)
@@ -243,11 +251,18 @@ def restore(r,key):
     for m in f.wild.values():
         if m['down']>f.now:m['down']=m['next']=min(m['down'],f.now+DOWN_SECONDS)
     f.downed={m['id'] for m in f.wild.values() if m['down']>f.now}
+    # 钓上岸的伙伴随野生个体一起存档（hooked 是跳回水里的时刻）。
+    f.hooked={m['id'] for m in f.wild.values() if m.get('hooked')}
+    # 读档后重新给它们一段等待时间（存档时可能正在对战，计时早就过了）。
+    for m in f.wild.values():
+        if m.get('hooked'):m['hooked']=f.now+HOOK_STAY
     # 存档之后新开放的区域（新章节）存档里没有野生伙伴：撒满出生点补满，不然那里永远是空的。
     f.refill_empty()
     for bag in f.life.bags:
         bag.pop('special',None)
         bag.pop('autoSweet',None)
+    # 商店字段：补默认值、丢坏数据，身上的衣服必须在自己的衣柜里（旧存档一律是原本的样子）。
+    shop.clean_save(f)
     f.respawn=[(t,z,home) for t,z,home in f.respawn if type(z) is int and 0<=z<OUTDOORS]
     f.last_refresh=f.now
     f.sky_step=-1

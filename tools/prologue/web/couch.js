@@ -170,13 +170,15 @@ function step(now) {
     !f1.indoor && !f2.indoor && one.code === two.code)
   document.body.className = merged ? 'merged' : 'fixed'
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
+  // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
+  const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (a) guard(() => {
-    a.camera(merged ? { pts: f1.pos, tags, prompts, top: false } : { tags })
+    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false } : { tags })
     a.half(merged ? 'left' : '')
   })
   if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags, top: true })
+    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags, top: true })
     b.half(merged ? 'right' : '')
   })
 }

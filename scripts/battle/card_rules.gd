@@ -53,6 +53,12 @@ func ensure_sides(sim) -> void:
 		ensure_fixed_cards(sim, side)
 
 
+# 本局是否发伙伴牌（battle_sim.partner_cards_enabled；没有这个字段的旧核心 / 测试桩按开启）。
+static func partner_cards_on(sim) -> bool:
+	var v: Variant = sim.get("partner_cards_enabled") if sim is Object else null
+	return v == null or bool(v)
+
+
 # 常驻换人牌实例 id（固定，跨快照 / 重连不变）。
 static func swap_card_id(side: String) -> String:
 	return "%s_swap" % side
@@ -88,6 +94,8 @@ func ensure_fixed_cards(sim, side: String) -> void:
 	var at := 0
 	for kind in ["swap", "shield", "partner", "evolve"]:
 		if sim.config.card(kind).is_empty():
+			continue
+		if kind == "partner" and not partner_cards_on(sim):
 			continue
 		hand.insert(at, {
 			"card_id": "%s_%s" % [side, kind], "def_id": kind, "kind": kind,
@@ -393,7 +401,7 @@ func draw_weight(sim, side: String, def_id: String) -> float:
 	var w := float(sim.config.card(def_id).get("weight", 0.0))
 	match kind:
 		"partner":
-			if sim.get_bench_units(side).is_empty():
+			if not partner_cards_on(sim) or sim.get_bench_units(side).is_empty():
 				w = 0.0
 			elif sim.partner_of_team(sim.team_of(side)) != "":
 				w *= float(sim.config.card("draw_rules").get("partner_weight_when_active", 0.0))
@@ -580,6 +588,8 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 			if float(st.get("swap_cd_left", 0.0)) > TIME_EPSILON:
 				return "swap_cooldown"
 		"partner":
+			if not partner_cards_on(sim):
+				return "unknown_card"
 			# 每队最多 1 只伙伴：队友已召唤伙伴时同样拒绝
 			if sim.partner_of_team(sim.team_of(side)) != "":
 				return "partner_active"

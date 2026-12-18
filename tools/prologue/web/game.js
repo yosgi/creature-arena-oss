@@ -4,6 +4,8 @@ import * as pad from './pad.js'
 import * as ceremony from './ceremony.js'
 import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio, chapterMusic } from './audio.js'
+// 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
+import * as build from './build.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
 // 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
@@ -40,7 +42,10 @@ let partners,
   roomRoute,
   route,
   roomUrl = '',
-  lanOrigin = ''
+  lanOrigin = '',
+  // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
+  clientBuild = '',
+  stale = false
 const lamps = ['金', '蓝', '红'],
   colors = ['#ffce53', '#80e1ff', '#ff9685']
 let ws,
@@ -515,7 +520,23 @@ function overlay(text, invite = false) {
   on('copy2', share)
   on('back', reset)
 }
+// sessionStorage 在隐私模式、沙箱 iframe 里可能整个用不了：拿不到就当没有（最多多刷新几次，不会卡住）。
+function session() {
+  try { return window.sessionStorage } catch { return null }
+}
+// 这页是旧代码：断开房间、不再处理游戏数据，提示后刷新（同屏双人刷整页）。
+function outdated(verdict, socket) {
+  stale = true
+  ws = null
+  try { socket.close() } catch {}
+  route?.close()
+  route = null
+  pause.hidden = false
+  pause.innerHTML = '<div class="card stack" id="buildStale" data-action="' + verdict.action + '"><h3>' + verdict.text + '</h3></div>'
+  setTimeout(() => build.reloadTarget(window).location.reload(), verdict.delay)
+}
 function connect(id) {
+  if (stale) return
   route?.close()
   route = null
   code = id
@@ -532,7 +553,7 @@ function connect(id) {
   }
   socket.onmessage = (ev) => receive(JSON.parse(ev.data))
   function receive(data) {
-    if (socket !== ws) return
+    if (socket !== ws || stale) return
     if (route && !route.accept(data)) return
     if (data.error) {
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
@@ -541,8 +562,12 @@ function connect(id) {
       return
     }
     if (data.code) {
+      const verdict = build.decide(clientBuild, data.build, session())
+      if (verdict.action !== 'ok') return outdated(verdict, socket)
+      build.settle(data.build, session())
       me = data.seat
       code = data.code
+      field.room(code)
       runSynced = false
       look = me
       engine.started = ''
@@ -842,7 +867,7 @@ function growthRows(a) {
 }
 function growthRow(r, i) {
   const name = field.formName(r.old)
-  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const tag = r.release ? '<em class="role fought">同行</em>' : r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
   const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>Lv.' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
   const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
   return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
@@ -862,6 +887,8 @@ function wildResult(a) {
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel('<h3>'+title+'</h3>'+
     (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
+    // 放生：一只一句「○○ 回到了 XX 的原野。」
+    (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
@@ -1300,7 +1327,20 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
-  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]')){
+  // 拉线小游戏：空格或 E 按住收线，松开放线。
+  if ((k === ' ' || k === 'e') && field.reelActive?.()) {
+    e.preventDefault()
+    field.reelHold(true)
+    return
+  }
+  // 拉线时 Esc 或 B 剪线（和点「剪线」一样）；这时 B 不开背包（评审 C3）。
+  if ((k === 'escape' || k === 'b') && field.reelActive?.() && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (!e.repeat) tapIf('cutLine')
+    return
+  }
+  // 拉线时不开日志：开了以后 Esc 会剪线而不是关日志（评审 C10）。
+  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]') && !field.reelActive?.()){
     $('tripButton').click()
     return
   }
@@ -1308,15 +1348,14 @@ window.onkeydown = (e) => {
     $('clock').click()
     return
   }
-  if (k === 'e' && $('inspectPlace') && !ui.querySelector('dialog[open]')) {
-    if (!e.repeat && !$('reel').hidden) $('reel').click()
-    else if (!e.repeat && !$('inspectPlace').hidden) $('inspectPlace').click()
-    return
-  }
-  if (k === ' ' && $('throwBall') && !ui.querySelector('dialog[open]')) {
+  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格照旧收线。
+  // 好友的邀请只认 Y（或点邀请条），免得按空格投球时误接了邀请。
+  if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
-    if (!e.repeat && !$('reel').hidden) $('reel').click()
-    else if (!e.repeat) $('throwBall').click()
+    if (e.repeat) return
+    if (k === 'y') tapIf('acceptTrip')
+    else if (k !== 'f' && !$('reel').hidden) $('reel').click()
+    else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
   // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
@@ -1345,6 +1384,7 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => {
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
+  if (k === ' ' || k === 'e') field.reelHold?.(false)
   if (pressed[k]) {
     delete pressed[k]
     steer()
@@ -1352,6 +1392,7 @@ window.onkeyup = (e) => {
 }
 window.onblur = () => {
   if (couchHost()) return couchHost().blur()
+  field.reelHold?.(false)
   pressed = {}
   stick = null
   if ($('stick')) $('stick').firstChild.style.transform = ''
@@ -1495,8 +1536,10 @@ const engine = (window.prologueEngine = {
 // ---- 同屏双人：手柄输入 ----
 // couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,l3,back,start}}。nav 已带长按连发。
 let padWalking = false, padSentAt = 0, padArenaHint = '', padRetreatAt = 0, padSneak = false
+// 'primary' / 'chip' 是右下角动作区当前的主键和副键（field.actionButton），其余是按钮 id。
+const padEl = (id) => (id === 'primary' || id === 'chip' ? field.actionButton(id) : $(id))
 function tapIf(id) {
-  const el = $(id)
+  const el = padEl(id)
   if (!el || !pad.visible(el)) return false
   el.click()
   return true
@@ -1505,11 +1548,13 @@ function tapIf(id) {
 // 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如收线时 X 和 A 都是收线）。
 // 野外四个面板：手记、队伍、背包、地图。Start 打开第一个，菜单里肩键依次翻。
 const PANELS = ['tripButton', 'wildBook', 'clock', 'atlas']
+// 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。
+// 好友的邀请只认 Y 接受、B 婉拒，A 永远不会误接邀请。
 const PAD_KEYS = [
-  ['A', ['reel', 'acceptTrip', 'inspectPlace', 'counter', 'go', 'ok']],
+  ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
-  ['X', ['reel', 'throwBall']],
-  ['Y', ['challenge']],
+  ['X', ['reel', 'chip']],
+  ['Y', ['acceptTrip']],
   ['LB', ['sneak']],
   ['Start', PANELS],
 ]
@@ -1518,7 +1563,7 @@ function padBadges(on) {
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
-      const el = ids.map($).find(pad.visible)
+      const el = ids.map(padEl).find(pad.visible)
       if (el && !next.has(el)) next.set(el, key)
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
@@ -1548,10 +1593,17 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
-  if (e.a) tapIf('reel') || tapIf('acceptTrip') || tapIf('inspectPlace') || tapIf('counter') || tapIf('go') || tapIf('ok')
+  // 拉线小游戏：按住 A（或 X）收线，松开放线，B 剪线；这时别的键都不交给野外。
+  if (field.reelActive()) {
+    field.reelHold(!!(p.held?.a || p.held?.x))
+    // B 剪线（同屏键盘的 G / L 也是 B）。
+    if (e.b) tapIf('cutLine')
+    return
+  }
+  if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
-  if (e.x) tapIf('reel') || tapIf('throwBall')
-  if (e.y) tapIf('challenge')
+  if (e.x) tapIf('reel') || tapIf('chip')
+  if (e.y) tapIf('acceptTrip')
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1716,6 +1768,8 @@ function padInput(p) {
     padHint(null, '')
     return padField(p)
   }
+  // 菜单或对话框盖住时松开收线，免得按着 A 打开菜单后一直算「按住」。
+  field.reelHold(false)
   if (padWalking) {
     padWalking = false
     stick = null
@@ -1770,6 +1824,7 @@ async function boot() {
   try {
     const data = await (await fetch('./info.json')).json()
     roomUrl = data.roomUrl || ''
+    clientBuild = data.build || ''
     lanOrigin = data.lanOrigin || ''
     if (data.direct && !lanOrigin) {
       try {
@@ -1810,7 +1865,7 @@ window.addEventListener('hashchange', () => {
 // 键盘、触屏、手柄最终都会点到同一批按钮，所以在 document 上捕获点击就能认出玩家做了什么。
 let tut = null, tutBack = false, tutFrom = null, tutKey = ''
 const TUT_CLICKS = {
-  inspectPlace: 'interact', counter: 'interact', reel: 'interact',
+  inspectPlace: 'interact', counter: 'interact', reel: 'interact', peerDuel: 'interact',
   sneak: 'sneak', throwBall: 'throw', challenge: 'battle',
   tripButton: 'menu', wildBook: 'menu', clock: 'menu', atlas: 'menu',
 }

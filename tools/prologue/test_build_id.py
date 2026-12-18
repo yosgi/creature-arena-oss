@@ -1,0 +1,125 @@
+"""构建号握手（评审 C1）：服务端 / 客户端构建号的来源、本地开发的兜底，以及客户端的刷新判定和防循环（web/build.js）。"""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
+
+import build_id
+from build_id import server_build, client_build, files_hash
+from resources import FILES
+from rooms import join
+from test_growth import Peer
+
+WEB = Path(__file__).parent / 'web'
+
+
+class Sources(unittest.TestCase):
+    def test_dev_fallback_is_the_same_on_both_sides(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # 本地开发：没有环境变量、没有 .deploy_commit，两边都是网页文件的哈希，而且稳定。
+            a = server_build(FILES, env={}, project=Path(folder))
+            self.assertEqual(a, client_build(FILES, env={}))
+            self.assertEqual(a, server_build(FILES, env={}, project=Path(folder)))
+            self.assertTrue(a.startswith('dev-'))
+
+    def test_hash_only_follows_served_web_files(self):
+        h = files_hash(FILES)
+        self.assertEqual(h, files_hash({k: v for k, v in FILES.items() if not str(v).endswith('.png')}))
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder) / 'x.js'
+            fake.write_text('1')
+            # web/ 以外的文件不算。
+            self.assertEqual(h, files_hash(dict(FILES, **{'/x.js': fake})))
+
+    def test_deploy_commit_matches_the_pages_build(self):
+        sha = 'a' * 40
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / '.deploy_commit').write_text(sha + '\n')
+            self.assertEqual(sha, server_build(FILES, env={}, project=Path(folder)))
+            self.assertEqual(sha, client_build(FILES, env={'ARENA_SOURCE_COMMIT': sha}))
+            # 环境变量优先；坏值（含空格、unknown）当没有。
+            self.assertEqual('b1', server_build(FILES, env={'PROLOGUE_BUILD_ID': 'b1'}, project=Path(folder)))
+            self.assertEqual(sha, server_build(FILES, env={'PROLOGUE_BUILD_ID': 'x y'}, project=Path(folder)))
+        self.assertEqual(files_hash(FILES), client_build(FILES, env={'ARENA_SOURCE_COMMIT': 'unknown'}))
+
+    def test_build_script_stamps_the_commit(self):
+        script = (Path(__file__).resolve().parents[1] / 'cloudflare' / 'build.sh').read_text()
+        self.assertIn('ARENA_SOURCE_COMMIT="$source_commit" python3 tools/prologue/package_web.py', script)
+        deploy = (Path(__file__).resolve().parents[1] / 'ci' / 'receive_server_deploy.sh').read_text()
+        self.assertIn('.deploy_commit', deploy)
+
+
+class JoinPacket(unittest.IsolatedAsyncioTestCase):
+    async def test_join_reply_carries_the_server_build(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict('os.environ', PROLOGUE_DATA=folder):
+            app = dict(rooms={}, creates=Counter(), direct=None, build='abc123')
+            host = Peer()
+            await join(app, host, dict(code=''), 'one')
+            self.assertEqual('abc123', host.data['build'])
+
+    def test_production_worker_sends_the_build(self):
+        # 线上房间走 Godot → worker.py，不经过 server.py：worker 也得带上构建号。
+        src = (Path(__file__).parent / 'worker.py').read_text(encoding='utf-8')
+        self.assertIn('build=server_build(FILES)', src)
+
+    async def test_dev_info_and_join_agree(self):
+        import server
+        app = server.make_app()
+        self.assertEqual(server_build(FILES), app['build'])
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class ClientHandshake(unittest.TestCase):
+    def run_node(self, body):
+        script = "const b=await import(%s);%s" % (json.dumps((WEB / 'build.js').as_uri()), body)
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', out.stderr)
+        return json.loads(out.stdout)
+
+    STORE = "const m=new Map(),s={getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};"
+
+    def test_match_and_dev(self):
+        r = self.run_node(self.STORE + "console.log(JSON.stringify([b.decide('x','x',s), b.decide('dev-1','dev-1',s), b.decide('x','',s), b.decide('',null,s), m.size]))")
+        self.assertEqual([{'action': 'ok'}]*4 + [0], r)
+
+    def test_mismatch_reloads_once_then_backs_off(self):
+        r = self.run_node(self.STORE + """
+          const out=[]
+          for(let k=0;k<7;k++) out.push(b.decide('old','new',s))
+          // 换了一个服务端构建号：又能直接刷新一次。
+          out.push(b.decide('old','newer',s))
+          // 对上以后清掉记数。
+          b.settle('new',s); out.push(b.decide('old','new',s))
+          console.log(JSON.stringify(out.map(v=>[v.action,v.delay,v.text])))""")
+        self.assertEqual(['reload', 0, '游戏已更新，正在刷新…'], r[0])
+        self.assertEqual([['wait', d * 1000, '更新中，请稍候'] for d in (15, 30, 60, 120, 240, 240)], r[1:7])
+        self.assertEqual('reload', r[7][0])
+        self.assertEqual('reload', r[8][0])
+
+    def test_broken_storage_never_loops_fast(self):
+        r = self.run_node("""
+          const bad={getItem(){throw 1},setItem(){throw 1},removeItem(){throw 1}}
+          console.log(JSON.stringify([b.decide('a','b',bad).action, b.decide('a','b',null).action]))""")
+        # 存储用不了时记不住刷过没有：一律等 15 秒再刷，不会连环秒刷，也不抛错。
+        self.assertEqual(['wait', 'wait'], r)
+
+    def test_couch_frames_reload_the_whole_page(self):
+        r = self.run_node("""
+          const top={location:{origin:'o'}}; top.top=top
+          const frame={top,location:{origin:'o'}}
+          const other={top:{get location(){throw 1}},location:{origin:'o'}}
+          console.log(JSON.stringify([b.reloadTarget(frame)===top, b.reloadTarget(top)===top, b.reloadTarget(other)===other]))""")
+        self.assertEqual([True, True, True], r)
+
+
+class Wiring(unittest.TestCase):
+    def test_game_checks_the_build_before_acting(self):
+        src = (WEB / 'game.js').read_text(encoding='utf-8')
+        self.assertIn("if (socket !== ws || stale) return", src)
+        self.assertIn("build.decide(clientBuild, data.build, session())", src)
+        self.assertIn("clientBuild = data.build || ''", src)
+        self.assertIn('/build.js', FILES)

@@ -253,10 +253,16 @@ class Handover(Helpers, unittest.TestCase):
         f.act(0, 'throw', m['id'])
         self.assertEqual((3, books), (f.life.bags[0]['balls'], len(f.books[0])))
         self.assertEqual(chapter4.HOLDING, f.notices[0][1])
-        # 钓到的只能放生。
-        f.life.lines[0] = (WOODS, 30, 24, f.now - 1, f.now + 5, 0, False)
+        # 钓到的伙伴扑腾回水里（见 test_fishing）。
+        f.life.cast(f, 0, WOODS, 30, 25)
+        f.now = f.life.lines[0]['bite']
         f.act(0, 'reel', None)
+        f.life.lines[0]['catch'] = ('common', 'wooper', 2, 5)
+        sim = f.life.lines[0]['sim']
+        sim.progress, sim.result = 1000, 'win'
+        f.life.resolve(f, 0)
         self.assertEqual((3, books), (f.life.bags[0]['balls'], len(f.books[0])))
+        self.assertFalse(f.hooked)
 
     def test_marks_are_per_seat_and_in_order(self):
         f = field(solo=False)
@@ -998,6 +1004,19 @@ class Text(Helpers, unittest.TestCase):
             self.assertNotIn(word, joined, word)
         furniture = json.dumps(FURNITURE[[r[0] for r in ROOM_TABLE].index('room.shipwright')], ensure_ascii=False)
         self.assertNotIn('徽章', furniture)
+
+    def test_ashore_text_matches_where_he_stands(self):
+        # 评审 W1：阿岸挪到了工具墙下，离船台 4 格以上；文字不能再说他「正在给小渔船补船底」。
+        s = journey.SPOTS['ashore']
+        room = FURNITURE[[r[0] for r in ROOM_TABLE].index('room.shipwright')]
+        box = {name: (x, y, w, h) for name, x, y, w, h, _ in room}
+        def gap(name):
+            x, y, w, h = box[name]
+            return max(x - s['x'], s['x'] - (x + w - 1), 0) + max(y - s['y'], s['y'] - (y + h - 1), 0)
+        self.assertLessEqual(gap('工具墙'), 2)
+        self.assertGreater(gap('船台'), 2)
+        self.assertIn('工具墙', chapter4.ASHORE)
+        self.assertNotIn('正在给一条小渔船补船底', chapter4.ASHORE)
 
     def test_web_client_has_no_forbidden_words(self):
         for path in sorted((Path(__file__).parent / 'web').glob('*.js')):

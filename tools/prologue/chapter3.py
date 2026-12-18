@@ -103,9 +103,9 @@ def register(j):
     """把第三章的地点、精英足迹、碑文线索和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 两座道馆：阵容见 docs/content_expansion_plan.md M3；rec 是 balance_report.py 用的推荐等级。
-    spot('sandstone', Z('room.sandstone_gym'), 5, 4, '沙岩道馆', 'gym', 'terrarch', 15, terrain='sand',
+    spot('sandstone', Z('room.sandstone_gym'), 5, 5, '沙岩道馆', 'gym', 'terrarch', 15, terrain='sand',
          ally='dunedelver', bench=['dunedelver', 'ekans'], bench_level=14, power=1.6, badge='沙岩徽章', rec=15)
-    spot('deepwood', Z('room.deepwood_gym'), 5, 4, '深林道馆', 'gym', 'mossmound', 15, terrain='grass',
+    spot('deepwood', Z('room.deepwood_gym'), 5, 5, '深林道馆', 'gym', 'mossmound', 15, terrain='grass',
          ally='skiploom', bench=['skiploom', 'barkling'], bench_level=14, power=1.6, badge='深林徽章', rec=15)
     # 精英 4 只（每片新野外一只）。ID 用区域名，不按序号，免得和别的章节撞号。
     # power 按 balance_report.py --battles 调过（单人 50–84%），口呆花克制水、草、电三只初始伙伴，所以给得低。
@@ -163,8 +163,8 @@ def register(j):
     # 剧情地点。
     spot('reluctant', Z('sand_halls'), 40, 37, '不肯比赛的陶俑兵', 'story', 'terracot')
     spot('buoy', Z('sand_halls'), 22, 32, '半埋的旧浮标', 'story')
-    spot('suyan', Z('room.sandstone_gym'), 2, 6, '馆主宿岩', 'story')
-    spot('taiyi', Z('room.deepwood_gym'), 2, 6, '馆主苔衣', 'story')
+    spot('suyan', Z('room.sandstone_gym'), 1, 6, '馆主宿岩', 'story')
+    spot('taiyi', Z('room.deepwood_gym'), 1, 6, '馆主苔衣', 'story')
     spot('heart_talk', Z('elder_heart'), 27, 24, '古树下的两张折凳', 'story')
     spot('rival2', Z('elder_heart'), 50, 24, '根桥', 'story')
     for k in ('elite_deepwood', 'elite_elder', 'elite_stones', 'elite_halls'):

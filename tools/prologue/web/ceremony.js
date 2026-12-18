@@ -16,7 +16,8 @@ export function barSegments(bar, levelled) {
 export function rowLines(row, name) {
   const who = name(row.old)
   const lines = []
-  if (row.gained > 0) lines.push(who + (row.fought ? ' 获得了 ' : ' 跟队获得了 ') + row.gained + ' 点经验')
+  // 放生（row.release）时留在队伍里的每只都直接「获得」经验，不分上场 / 跟队。
+  if (row.gained > 0) lines.push(who + (row.fought || row.release ? ' 获得了 ' : ' 跟队获得了 ') + row.gained + ' 点经验')
   else if (row.capped) lines.push(who + ' 已到等级上限，没有获得经验')
   if (row.levelled) lines.push(who + ' 升到了 Lv.' + row.level + '！')
   if (row.evolved) lines.push('咦？' + who + ' 的样子……')
