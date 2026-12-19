@@ -256,15 +256,18 @@ const MAT = {
     return b
   },
   lava(r) {
-    // 熔岩：两三块半凝固的暗壳，几道亮纹，别太花。
+    // 熔岩：偶尔一块圆乎乎的半凝固暗壳（亮边朝上），两三道弯弯的亮纹。
     const b = blank(3)
-    for (let n = 0; n < 2; n++) {
-      const x = 3 + (r() * 16 | 0), y = 3 + (r() * 16 | 0), w = 2 + (r() * 3 | 0)
-      for (let j = 0; j < w - 1; j++) for (let i = 0; i < w + 1; i++) put(b, x + i, y + j, j === 0 ? 2 : 1)
+    if (r() < .6) {
+      const cx = 5 + r() * 14, cy = 5 + r() * 14, rad = 1.8 + r() * 1.6
+      for (let y = -4; y <= 4; y++) for (let x = -5; x <= 5; x++) {
+        const e = (x / (rad * 1.3)) ** 2 + (y / rad) ** 2
+        if (e < 1) put(b, Math.round(cx + x), Math.round(cy + y), y < -rad * .4 ? 2 : 1)
+      }
     }
-    for (let n = 0; n < 2; n++) {
-      const x = 2 + (r() * 16 | 0), y = 2 + (r() * 20 | 0), w = 3 + (r() * 4 | 0)
-      for (let k = 0; k < w; k++) put(b, x + k, y + (k > w / 2 ? 1 : 0), k % 3 ? 4 : 5)
+    for (let n = 0; n < 2 + (r() < .5 ? 1 : 0); n++) {
+      const x = 2 + (r() * 14 | 0), y = 3 + (r() * 18 | 0), w = 4 + (r() * 5 | 0), ph = r() * 6
+      for (let k = 0; k < w; k++) put(b, x + k, y + Math.round(Math.sin(k * .9 + ph) * .8), k === 0 || k === w - 1 ? 4 : 5)
     }
     return b
   },
@@ -545,7 +548,7 @@ export function shimmerAtlas(model) {
 // 岸边浪花：47 列（每种水岸形状一列）× 6 帧。浪花带随帧涨落，外侧散着几粒泡沫。
 export function foamAtlas(model) {
   const w = BLOB_MASKS.length * T, h = FOAM_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
-  const R = model.pal.ramps.shallow, foam = model.pal.lava ? parseHex('#ffe68a') : R[5]
+  const R = model.pal.ramps.shallow, foam = model.pal.lava ? parseHex('#ffe68a') : R[5].map(v => v + (250 - v) * .6)
   const seed = model.seed
   // 每帧一张泡沫噪声表，47 种岸形共用。
   const tables = Array.from({ length: FOAM_FRAMES }, (_, f) => {
