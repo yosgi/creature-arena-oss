@@ -120,10 +120,27 @@ export function zonePalette(look = {}) {
     : ramp(adjust(r.ground ? toHex(r.ground[3]) : land, 2, 1, -.02), { at: 3, light: .055 })
   r.dry = ramp(mix(land, '#d8c17a', .35), { at: 3 })
   r.forest = ramp(adjust(land, 4, 1.05, -.13), { at: 3, shift: 11 })
-  r.dirt = ramp(ground === 'snow' ? mix(BASE.dirt, BASE.snow, .42) : mix(BASE.dirt, land, .12), { at: 3, dark: .075, sat: .04 })
-  // 沙地上的路：压实的沙，比沙地暗一点、少一点黄。
-  r.packed = ramp(adjust(land, -2, .9, -.045), { at: 3, light: .05, dark: .06, shift: 6 })
-  r.cobble = ramp(mix(BASE.cobble, land, .06), { at: 3, dark: .11, light: .055, shift: 8, sat: .03 })
+  // 三种路面的基色和色阶参数；实际用的那一种下面再按和地面的反差校正一次。
+  const pathSpec = {
+    dirt: [ground === 'snow' ? mix(BASE.dirt, BASE.snow, .42) : mix(BASE.dirt, land, .12), { at: 3, dark: .075, sat: .04 }],
+    // 沙地上的路：压实的沙，比沙地暗、少一点黄。
+    packed: [adjust(land, -2, .9, -.045), { at: 3, light: .05, dark: .06, shift: 6 }],
+    cobble: [mix(BASE.cobble, land, .06), { at: 3, dark: .11, light: .055, shift: 8, sat: .03 }],
+  }
+  for (const k in pathSpec) r[k] = ramp(...pathSpec[k])
+  // 路是找出口的主要线索，和地面要拉开距离：中间级的 RGB 距离不低于旧版（统一 #e6be79 路面）反差的九成，
+  // 且在 [36, 90] 之间。不够就整条色阶朝远离地面的方向调亮度（路本来比地面亮就再亮，暗就再暗；到头了换方向）。
+  {
+    const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    const g = r.ground[3], target = Math.max(36, Math.min(90, .9 * dist(parseHex('#e6be79'), parseHex(land))))
+    const [base, opts] = pathSpec[p.path]
+    let flipped = false, dir = luma(r[p.path][3]) >= luma(g) && p.path !== 'packed' ? 1 : -1
+    for (let n = 1; n <= 30 && dist(r[p.path][3], g) < target; n++) {
+      const next = ramp(adjust(base, 0, 1, dir * .01 * n), opts)
+      if (dist(next[3], g) <= dist(r[p.path][3], g) && n > 3 && !flipped) { dir = -dir; n = 0; flipped = true; continue }
+      r[p.path] = next
+    }
+  }
   r.sand = ramp(ground === 'sand' ? land : mix(BASE.sand, land, .12), { at: 3, light: .05, dark: .07, sat: .02, shift: 7 })
   r.mud = ramp(mix(BASE.mud, land, .3), { at: 3 })
   r.shore = p.beach ? r.sand : lava ? ramp(BASE.crust, { at: 3, light: .09 }) : r.mud

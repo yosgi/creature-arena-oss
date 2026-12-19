@@ -130,7 +130,8 @@ class TerrainArt(unittest.TestCase):
               for(let i=1;i<ramp.length;i++) if(P.luma(ramp[i])<=P.luma(ramp[i-1])) bad.push(k+':'+i)
               if(ramp.some(c=>c.some(v=>!(v>=0&&v<=255)))) bad.push(k+':range')
             }
-            res.zones.push({id:zone.id,bad,ground:pal.ground,path:pal.path,beach:pal.beach})
+            res.zones.push({id:zone.id,bad,ground:pal.ground,path:pal.path,beach:pal.beach,
+              pathMid:P.toHex(pal.ramps[pal.path][3]),groundMid:P.toHex(pal.ramps.ground[3]),land:zone.look.land})
           }
           // 色相偏移：草绿色阶的暗部更靠近冷色（225°），亮部更靠近暖色（52°）。
           const g=P.ramp('#5a9a4a'), hue=c=>P.rgbToHsl(c)[0], gap=(a,b)=>Math.abs(((a-b+540)%360)-180), base=hue(P.parseHex('#5a9a4a'))
@@ -149,6 +150,13 @@ class TerrainArt(unittest.TestCase):
         self.assertEqual('cobble', kinds['tide_town']['path'])
         self.assertEqual(2, kinds['tide_town']['beach'])
         self.assertFalse(kinds['red_rock_valley']['beach'])
+        # 路和地面要分得清：中间级 RGB 距离至少 36，且不低于旧版（统一 #e6be79 路面）反差的 80%（上限按 80 算）。
+        rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+        dist = lambda a, b: sum((p - q) ** 2 for p, q in zip(rgb(a), rgb(b))) ** .5
+        for z in r['zones']:
+            d = dist(z['pathMid'], z['groundMid'])
+            self.assertGreaterEqual(d, 36, z['id'])
+            self.assertGreaterEqual(d, min(80, .8 * dist('#e6be79', z['land'])), z['id'])
 
     def test_every_zone_renders(self):
         r = self.run_node("""
@@ -169,20 +177,65 @@ class TerrainArt(unittest.TestCase):
               const k=F.rockSprite(pal,{seed:L.seed,n,frost:!!L.frost,moss:!L.soil,crystal:!!L.crystal||n===0})
               if(!t.data.some(v=>v) || !k.data.some(v=>v)) throw Error('empty sprite')
             }
-            // 立着的石块只画在可走格子旁边：每个能翻找的石块（身边有可走格子）都还有石块精灵。
-            let lost=0
+            // 每个岩块格怎么画：立石（boulder），或者格心像素真的是岩崖色阶里的颜色（cliff）。
+            const cliff=new Set(), r=m.pal.ramps.cliff
+            for(let i=0;i<r.length;i++) for(const o of [r[Math.max(0,i-1)],r[Math.min(r.length-1,i+1)],r[i]])
+              cliff.add(r[i].map((v,n)=>o===r[i]?v:(v+o[n])>>1).join())
+            const boulder=[], cliffy=[]
             for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(zone.rows[y][x]==='R'){
-              const reach=[-1,0,1].some(j=>[-1,0,1].some(i=>'.=+,'.includes(zone.rows[y+j]?.[x+i]??'R')))
-              if(reach && !T.needsBoulder(zone.rows,x,y)) lost++
+              if(T.drawsBoulder(m,x,y)) boulder.push([x,y])
+              const c=T.renderChunk(m,x,y,1,1).data, k=(12*24+12)*4
+              if(cliff.has([c[k],c[k+1],c[k+2]].join())) cliffy.push([x,y])
             }
-            res.push({id:zone.id,chunks,opaque,lost})
+            res.push({id:zone.id,chunks,opaque,boulder,cliffy})
           }
           out(res)""", timeout=300)
         self.assertEqual(regions.OUTDOORS, len(r))
-        for z in r:
+        for z, zone in zip(r, range(regions.OUTDOORS)):
             self.assertEqual(48, z['chunks'], z['id'])
             self.assertTrue(z['opaque'], z['id'])
-            self.assertEqual(0, z['lost'], z['id'])
+            rows = regions.MAPS[zone]['rows']
+            rocks = {(x, y) for y, row in enumerate(rows) for x, k in enumerate(row) if k == 'R'}
+            boulder = {tuple(p) for p in z['boulder']}
+            cliffy = {tuple(p) for p in z['cliffy']}
+            # 每个岩块格都看得出是岩石：要么有立石，要么画成了岩崖地形（不会是一格空地）。
+            self.assertEqual(set(), rocks - boulder - cliffy, z['id'])
+            # 服务器允许翻找的石块（wild.py：四邻有一格 clear，即 PASSABLE）一定有立石，玩家能看见点哪儿。
+            searchable = {(x, y) for x, y in rocks
+                          if any(0 <= b < len(rows) and 0 <= a < len(rows[0]) and rows[b][a] in regions.PASSABLE
+                                 for a, b in regions.neighbours(x, y))}
+            self.assertEqual(set(), searchable - boulder, z['id'])
+
+    def test_chunks_join_without_seams(self):
+        # 一次画 16×16 格和分成 8×8 块、4×4 小片画，像素必须完全一样（块边上的投影、桥影、软边草丛都不能断）。
+        # 每片野外取地图中间一处；有桥的野外再取一处桥正好在块最后一行的位置。
+        spots = []
+        for z in range(regions.OUTDOORS):
+            rows = regions.MAPS[z]['rows']
+            spots.append((z, 16, 16))
+            hit = next(((x // 8 * 8, y // 8 * 8) for y, row in enumerate(rows) for x, k in enumerate(row)
+                        if k == '+' and y % 8 == 7 and y + 1 < len(rows) and rows[y + 1][x] == '~'
+                        and x // 8 * 8 + 16 <= len(row) and y // 8 * 8 + 16 <= len(rows)), None)
+            if hit:
+                spots.append((z, hit[0], hit[1]))
+        self.assertGreater(len(spots), regions.OUTDOORS)
+        r = self.run_node("""
+          const spots=%s, res=[], models={}
+          for(const [z,cx,cy] of spots){
+            const m=models[z]||(models[z]=T.buildModel(zones[z].rows,zones[z].look,zones[z].look.seed))
+            const big=T.renderChunk(m,cx,cy,16,16).data
+            let diff=0
+            // 8×8 是缓存块，4×4 是前端分片画一块时的小片（field.js chunkStep），两种拼起来都要和整张一样。
+            for(const q of [8,4]) for(let oy=0;oy<16;oy+=q) for(let ox=0;ox<16;ox+=q){
+              const s=T.renderChunk(m,cx+ox,cy+oy,q,q).data, w=q*24
+              for(let y=0;y<w;y++) for(let x=0;x<w;x++) for(let n=0;n<4;n++)
+                if(s[(y*w+x)*4+n]!==big[((y+oy*24)*384+x+ox*24)*4+n]) diff++
+            }
+            res.push([zones[z].id,cx,cy,diff])
+          }
+          out(res)""" % json.dumps(spots), timeout=300)
+        for zid, cx, cy, diff in r:
+            self.assertEqual(0, diff, (zid, cx, cy))
 
     def test_served_to_pages(self):
         # 新的前端文件要在 resources.FILES 里，Pages 打包才会带上（resources 只用标准库读文件表）。

@@ -109,7 +109,7 @@ export function blobShape(index, margin, amp, seed) {
 export const L = { GROUND: 0, FOREST: 1, SHORE: 2, TALL: 3, PATH: 4, CLIFF: 5, WATER: 6, DEEP: 7 }
 const LAYERS = 8
 // [边距, 毛边]：边距决定过渡带落在格子里多深。
-const SHAPE = { 1: [4, 3], 2: [1.5, 2], 3: [3, 3], 4: [2.5, 1.6], 5: [1, 1.2], 6: [6, 2], 7: [7, 4.5] }
+const SHAPE = { 1: [4, 3], 2: [1.5, 2], 3: [3, 3], 4: [2.5, 1.6], 5: [1, 1.2], 6: [3, 1.5], 7: [7, 4.5] }
 const isWater = k => k === '~' || k === '+'
 const PASS = '.=+,'
 
@@ -119,6 +119,12 @@ export function needsBoulder(rows, i, j) {
   for (let y = j - 1; y <= j + 1; y++) for (let x = i - 1; x <= i + 1; x++)
     if (PASS.includes(rows[y]?.[x] ?? 'R')) return true
   return false
+}
+
+// 这一格画不画立着的石头：能走到的岩块都画；走不到、但又不够厚、没进岩崖地形层的零散岩块也画，
+// 免得一块挡路的岩块看上去是空地。
+export function drawsBoulder(model, i, j) {
+  return model.rows[j][i] === 'R' && (needsBoulder(model.rows, i, j) || !model.member[L.CLIFF][j * model.W + i])
 }
 
 // 每种材质的底图生成器：返回 576 个「色阶下标」（0～5），16+k 表示点缀色 ACCENTS[k]。
@@ -423,16 +429,17 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
   }
   // 大块明暗：世界坐标的两层值噪声。每 4 像素算一个点，中间双线性插值（省掉每像素 8 次哈希）。
   const ox = cx0 * T, oy = cy0 * T
-  const gw = pw / 4 + 1, grid = new Float32Array(gw * (ph / 4 + 1))
-  for (let gy = 0; gy <= ph / 4; gy++) for (let gx = 0; gx < gw; gx++) {
-    const x = ox + gx * 4, y = oy + gy * 4
+  // 网格四周多留一圈（左上各 4 像素、右下各 8 像素），查本块外一两像素（投影、草丛下沿）时取到的
+  // 和相邻块里同一位置的值完全一样，块与块之间不会有接缝。网格点都在世界坐标 4 的倍数上。
+  const gw = pw / 4 + 4, gh = ph / 4 + 4, grid = new Float32Array(gw * gh), grid2 = new Float32Array(gw * gh)
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const x = ox - 4 + gx * 4, y = oy - 4 + gy * 4
     grid[gy * gw + gx] = noise(seed + 301, x / 52, y / 52) * .7 + noise(seed + 302, x / 13, y / 13) * .3
+    grid2[gy * gw + gx] = noise(seed + 303, x / 11, y / 11)
   }
-  const grid2 = new Float32Array(gw * (ph / 4 + 1))
-  for (let gy = 0; gy <= ph / 4; gy++) for (let gx = 0; gx < gw; gx++)
-    grid2[gy * gw + gx] = noise(seed + 303, (ox + gx * 4) / 11, (oy + gy * 4) / 11)
   const lerpGrid = (g, px, py) => {
-    px = px < 0 ? 0 : px >= pw ? pw - 1 : px; py = py < 0 ? 0 : py >= ph ? ph - 1 : py
+    px += 4; py += 4
+    px = px < 0 ? 0 : px > pw + 11 ? pw + 11 : px; py = py < 0 ? 0 : py > ph + 11 ? ph + 11 : py
     const gx = px >> 2, gy = py >> 2, fx = (px & 3) / 4, fy = (py & 3) / 4, o = gy * gw + gx
     const a = g[o], b = g[o + 1], c = g[o + gw], d = g[o + gw + 1]
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
@@ -580,8 +587,10 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
   // 木桥：横向木板一条条铺满（板缝深、板面上沿亮、两头钉子），和原来的桥一样一眼看得出是能走的桥面；
   // 两侧临水的边描一道深色边，桥下的水投一道影子。
   const wood = pal.ramps.wood
-  for (let j = cy0; j < Math.min(H, cy0 + ch); j++) for (let i = cx0; i < Math.min(W, cx0 + cw); i++) {
+  // 从上一块的最后一行开始扫：那一行的桥投在本块第一行水面上的影子也要画（否则块边上缺一条影子）。
+  for (let j = Math.max(0, cy0 - 1); j < Math.min(H, cy0 + ch); j++) for (let i = cx0; i < Math.min(W, cx0 + cw); i++) {
     if (rows[j][i] !== '+') continue
+    if (j >= cy0) {
     const wetL = rows[j][i - 1] === '~', wetR = rows[j][i + 1] === '~'
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
       const row = ly % 6, board = Math.floor((j * T + ly) / 6)
@@ -593,6 +602,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       const px = (i - cx0) * T + lx, py = (j - cy0) * T + ly
       const rgb = wood[v], o = (py * pw + px) * 4
       out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]
+    }
     }
     // 桥下（南侧水格）的影子。
     if (rows[j + 1]?.[i] === '~' && j + 1 < cy0 + ch) for (let ly = 0; ly < 3; ly++) for (let lx = 0; lx < T; lx++) {
@@ -627,8 +637,9 @@ export function shimmerAtlas(model) {
   return { data: out, w, h }
 }
 // 岸边浪花：47 列（每种水岸形状一列）× 6 帧。浪花带随帧涨落，外侧散着几粒泡沫。
-export function foamAtlas(model) {
-  const w = BLOB_MASKS.length * T, h = FOAM_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
+// from / to：只生成第 from～to-1 种岸形（返回的条带从 x = from*24 开始），前端分几次空闲时间拼成整张。
+export function foamAtlas(model, from = 0, to = BLOB_MASKS.length) {
+  const w = (to - from) * T, h = FOAM_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
   const R = model.pal.ramps.shallow, foam = model.pal.lava ? parseHex('#ffe68a') : R[5].map(v => v + (250 - v) * .6)
   const seed = model.seed
   // 每帧一张泡沫噪声表，47 种岸形共用。
@@ -637,7 +648,7 @@ export function foamAtlas(model) {
     for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) t[py * T + px] = noise(seed + 77, (px + f * 1.5) / 4, py / 4, 6)
     return t
   })
-  for (let idx = 0; idx < BLOB_MASKS.length; idx++) {
+  for (let idx = from; idx < to; idx++) {
     if (idx === FULL) continue
     const d = model.shape(L.WATER, idx)
     for (let f = 0; f < FOAM_FRAMES; f++) {
@@ -650,7 +661,7 @@ export function foamAtlas(model) {
         if (v < swell) a = 230
         else if (v < swell + 2.2 && n > .62) a = 170
         if (!a) continue
-        const o = ((f * T + py) * w + idx * T + px) * 4
+        const o = ((f * T + py) * w + (idx - from) * T + px) * 4
         out[o] = foam[0]; out[o + 1] = foam[1]; out[o + 2] = foam[2]; out[o + 3] = a
       }
     }

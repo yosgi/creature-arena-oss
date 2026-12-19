@@ -66,10 +66,10 @@ async function main() {
   for (const z of zones) {
     const region = await (await fetch(url + 'region-' + z + '.json')).json()
     const at = arg('at') ? arg('at').split(',').map(Number) : spot(region.rows)
-    // 进区域的卡顿：切区域前开始记帧（CPU 降速 4 倍），看切过去 1.6 秒内最长的一帧和超过 50ms 的帧数。
+    // 进区域的卡顿：切区域前开始记帧（CPU 降速 4 倍），看切过去 1.5 秒内（截图之前）最长的一帧、超过 50ms 的帧数，以及其间 field.draw 最长一次。
     if (perf) {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-      await p.evaluate(() => { window.__entry = []; let last = performance.now(), end = last + 2400
+      await p.evaluate(() => { window.__entry = []; window.__draws = []; let last = performance.now(), end = last + 1500
         const tick = now => { window.__entry.push(now - last); last = now; if (now < end) requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
     }
     await p.evaluate(([z, at]) => {
@@ -88,7 +88,7 @@ async function main() {
     const name = tag + '-' + (phone ? 'phone-' : '') + String(z).padStart(2, '0') + '-' + info.field.zones[z]
     await p.screenshot({ path: path.join(out, name + '.png') })
     if (perf) {
-      const entry = await p.evaluate(() => { const e = window.__entry.slice(2); return { max: +Math.max(...e).toFixed(1), over50: e.filter(v => v > 50).length } })
+      const entry = await p.evaluate(() => { const e = window.__entry.slice(2); return { max: +Math.max(...e).toFixed(1), over50: e.filter(v => v > 50).length, drawMax: +Math.max(...window.__draws).toFixed(1) } })
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
       const row = { z, entryX4: entry }
       for (const rate of [1, 4]) {
