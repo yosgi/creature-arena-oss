@@ -112,10 +112,12 @@ export function zonePalette(look = {}) {
   }
   const r = p.ramps
   r.ground = ground === 'snow' ? ramp(mix(BASE.snow, land, .25), { at: 4, dark: .07, light: .035, shift: 6 })
-    : ramp(land, { at: 3, light: .058 })
+    // 偏灰的草地（如枫桥镇）稍微提一点饱和度，免得发灰发白。
+    : ramp(rgbToHsl(parseHex(land))[1] < .35 && ground === 'grass' ? adjust(land, 0, 1.18) : land, { at: 3, light: .058 })
   // 草的「茂盛」和「干枯」两个变体：高草丛用茂盛的，路边磨损处用干的。
-  r.lush = ground === 'snow' ? ramp(mix(land, '#86a294', .25), { at: 3, dark: .06, light: .05 })
-    : ramp(adjust(land, ground === 'grass' ? 5 : 0, 1.08, -.045), { at: 3 })
+  // 茂盛草只比地面深一点点、色相几乎不变；雪地上是落了雪的枯草，基色仍接近雪白。
+  r.lush = ground === 'snow' ? ramp(mix(BASE.snow, '#a9bfb6', .3), { at: 4, dark: .085, light: .03, shift: 6 })
+    : ramp(adjust(r.ground ? toHex(r.ground[3]) : land, 2, 1, -.02), { at: 3, light: .055 })
   r.dry = ramp(mix(land, '#d8c17a', .35), { at: 3 })
   r.forest = ramp(adjust(land, 4, 1.05, -.13), { at: 3, shift: 11 })
   r.dirt = ramp(ground === 'snow' ? mix(BASE.dirt, BASE.snow, .42) : mix(BASE.dirt, land, .12), { at: 3, dark: .075, sat: .04 })

@@ -130,10 +130,10 @@ const MAT = {
     // 都只差 ±1 级，远看是细腻的草纹，不会花。整片的明暗起伏交给世界坐标的噪声。
     const b = blank(3)
     for (let n = 0; n < 6; n++) put(b, 1 + (r() * 22 | 0), 1 + (r() * 22 | 0), r() < .5 ? 2 : 4)
-    for (let n = 0; n < 20; n++) {
+    for (let n = 0; n < 24; n++) {
       const x = 1 + (r() * 22 | 0), y = 3 + (r() * 19 | 0), h = r() < .35 ? 3 : 2
-      put(b, x, y, r() < .3 ? 1 : 2)
-      for (let k = 1; k < h; k++) put(b, x + (k === 2 && r() < .5 ? (r() < .5 ? -1 : 1) : 0), y - k, 4)
+      put(b, x, y, r() < .5 ? 1 : 2)
+      for (let k = 1; k < h; k++) put(b, x + (k === 2 && r() < .5 ? (r() < .5 ? -1 : 1) : 0), y - k, k === h - 1 && r() < .3 ? 5 : 4)
     }
     const tufts = (o.tufts ? 1 : 0) + (r() < .55 ? 1 : 0)
     for (let n = 0; n < tufts; n++) {
@@ -366,9 +366,27 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     across.push(x1 - x0 >= y1 - y0)
   }
   const bridgeAcross = (x, y) => across[bridge[y * W + x]] ?? true
+  // 软图层：茂盛草；沙地区的压实沙路（沙地上的路本来就淡，按格子切会是一块块方斑）。
+  const soft = []
+  soft[L.TALL] = true
+  if (pal.path === 'packed') soft[L.PATH] = true
+  const near = []
+  for (let l = 1; l < LAYERS; l++) {
+    if (!soft[l]) continue
+    near[l] = new Uint8Array(W * H)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let any = 0
+      for (let j = -1; j <= 1 && !any; j++) for (let i = -1; i <= 1; i++) if (member[l][Math.max(0, Math.min(H - 1, y + j)) * W + Math.max(0, Math.min(W - 1, x + i))]) { any = 1; break }
+      near[l][y * W + x] = any
+    }
+  }
+  // 区域花色：从点缀色里按种子挑三种（第一章果园、牧场这类花多的区域花更密）。
+  const fr = rng(seed * 3 + 71), pool = ACCENTS.map(parseHex).filter((_, k) => k !== 2)
+  const flowers = [0, 1, 2].map(() => pool.splice(Math.floor(fr() * pool.length), 1)[0])
+  const flowerRate = look.detail === 'daisies' ? .2 : look.soil ? 0 : .15
   // 深浅水中间的过渡色阶。
   const deepMid = R.shallow.map((c, i) => c.map((v, n) => (v + R.deep[i][n]) >> 1))
-  return { rows, W, H, look, seed, pal, member, blob, shape, tiles, variants, layerMat, kindAt, deepMid, bridgeAcross,
+  return { rows, W, H, look, seed, pal, member, blob, shape, tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, soft, near, flowers, flowerRate,
     // 给 field.js：某格某层的 blob 下标（不在该层时是 -1）。
     blobAt: (l, x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : blob[l][y * W + x] }
 }
@@ -410,11 +428,34 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     const x = ox + gx * 4, y = oy + gy * 4
     grid[gy * gw + gx] = noise(seed + 301, x / 52, y / 52) * .7 + noise(seed + 302, x / 13, y / 13) * .3
   }
-  const tone = (px, py) => {
+  const grid2 = new Float32Array(gw * (ph / 4 + 1))
+  for (let gy = 0; gy <= ph / 4; gy++) for (let gx = 0; gx < gw; gx++)
+    grid2[gy * gw + gx] = noise(seed + 303, (ox + gx * 4) / 11, (oy + gy * 4) / 11)
+  const lerpGrid = (g, px, py) => {
+    px = px < 0 ? 0 : px >= pw ? pw - 1 : px; py = py < 0 ? 0 : py >= ph ? ph - 1 : py
     const gx = px >> 2, gy = py >> 2, fx = (px & 3) / 4, fy = (py & 3) / 4, o = gy * gw + gx
-    const a = grid[o], b = grid[o + 1], c = grid[o + gw], d = grid[o + gw + 1]
+    const a = g[o], b = g[o + 1], c = g[o + gw], d = g[o + gw + 1]
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
   }
+  const tone = (px, py) => lerpGrid(grid, px, py)
+  // 软图层（茂盛草、沙地上的压实沙路）：不按格子切，而是把格子归属在格心之间平滑插值，再叠一层噪声，
+  // 取 0.5 等值线当边界，所以是顺着噪声走的圆润轮廓，不是一格一格的方块。返回 >0.5 在层内。
+  const soft = model.soft
+  const softField = (l, x, y) => {
+    const u = x / T - .5, v = y / T - .5, i0 = Math.floor(u), j0 = Math.floor(v)
+    let fx = u - i0, fy = v - j0
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
+    const m = member[l]
+    const ia = i0 < 0 ? 0 : i0 >= W ? W - 1 : i0, ib = i0 + 1 >= W ? W - 1 : i0 + 1 < 0 ? 0 : i0 + 1
+    const ja = (j0 < 0 ? 0 : j0 >= H ? H - 1 : j0) * W, jb = (j0 + 1 >= H ? H - 1 : j0 + 1 < 0 ? 0 : j0 + 1) * W
+    const a = m[ja + ia], b = m[ja + ib], c = m[jb + ia], d = m[jb + ib]
+    // 四个格心都在层里或都不在时，只有噪声能把它推过 0.5 的一半，直接判定，省掉插值噪声。
+    if (a + b + c + d === 4) return 1.2
+    if (a + b + c + d === 0) return -.2
+    const f = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
+    return f + (lerpGrid(grid2, x - ox, y - oy) - .5) * .7
+  }
+  const topBuf = new Uint8Array(pw * ph)
   // 逐格处理：一格里的图层归属、形状、底图只取一次。
   const tl = model.tiles, variants = model.variants
   const cellShapes = new Array(LAYERS)
@@ -422,17 +463,24 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     const c = Math.min(H - 1, j) * W + Math.min(W - 1, i), variant = variants[c]
     let any = 0
     for (let l = 1; l < LAYERS; l++) {
-      cellShapes[l] = member[l][c] ? shape(l, blob[l][c]) : null
-      if (cellShapes[l]) any = 1
+      cellShapes[l] = !soft[l] && member[l][c] ? shape(l, blob[l][c]) : null
+      if (cellShapes[l] || (soft[l] && model.near[l][c])) any = 1
     }
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
       const x = i * T + lx, y = j * T + ly, px = x - ox, py = y - oy, k = ly * T + lx
       // 最上面盖住这个像素的图层。
       let top = 0, d = 99
       if (any) for (let l = LAYERS - 1; l > 0; l--) {
+        if (soft[l]) {
+          if (!model.near[l][c]) continue
+          const f = softField(l, x, y)
+          if (f > .5) { top = l; d = (f - .5) * 16; break }
+          continue
+        }
         const sh = cellShapes[l]
         if (sh && sh[k] >= 0) { top = l; d = sh[k]; break }
       }
+      topBuf[py * pw + px] = top
       let code = tl[top][variant][k], ramp = ramps[top], dx = 0
       const b = BAYER4[(y & 3) * 4 + (x & 3)]
       // 陆地上的大块明暗起伏（±1 级，抖动过渡）。
@@ -442,11 +490,11 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
         // 水面、沙地、路面的起伏再弱一点，免得发花。
         const gain = top >= L.WATER && !model.pal.lava ? 2 : top === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4
         const s = (tone(px, py) - .5) * gain, e = (b - .5) * .16
-        half = s > .46 + e ? 1 : s < -.46 + e ? -1 : 0
+        half = s > .56 + e ? 1 : s < -.44 + e ? -1 : 0
       }
       if (top === L.TALL) {
         // 草丛下沿暗一级，像隆起的一块。
-        if (d < 2.5 && dAt(L.TALL, x, y + 1) < 0) dx -= 1
+        if (d < 2.5 && softField(L.TALL, x, y + 1) <= .5) half = -1
       } else if (top === L.PATH) {
         // 路边磨损：最外一圈暗半级（石板路本身有灰缝，不再加）。
         if (d < 1.4 && code < 16 && model.pal.path === 'dirt') half = -1
@@ -483,7 +531,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       if (top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
         if (dAt(L.CLIFF, x, y - 1) >= 0 || (dAt(L.CLIFF, x, y - 2) >= 0) || (dAt(L.CLIFF, x, y - 3) >= 0 && b < .5)) dx -= 2
       }
-      if (top < L.TALL && (member[L.TALL][c] || member[L.TALL][up]) && dAt(L.TALL, x, y - 1) >= 0) dx -= 1
+      if (top < L.TALL && model.near[L.TALL][c] && softField(L.TALL, x, y - 1) > .5) half = -1
       let rgb
       if (code >= 16) rgb = accents[code - 16]
       else {
@@ -494,21 +542,54 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]; out[o + 3] = 255
     }
   }
-  // 木桥：整格铺木板，顺着走的方向；两侧临水时加栏杆，桥下的水投一道影子。
-  const wood = model.pal.ramps.wood
+  // 地面点缀：每格按种子掷骰，撒小花（区域花色）、草丛、小石子；只画在露出地面 / 茂盛草的像素上。
+  const pal = model.pal, gR = ramps[0], stone = pal.ramps.boulder, flowers = model.flowers
+  const paint = (x, y, rgb) => {
+    const px = x - ox, py = y - oy
+    if (px < 0 || py < 0 || px >= pw || py >= ph) return
+    const t = topBuf[py * pw + px]
+    if (t !== L.GROUND && t !== L.TALL) return
+    const o = (py * pw + px) * 4
+    out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]
+  }
+  for (let j = cy0; j < Math.min(H, cy0 + ch); j++) for (let i = cx0; i < Math.min(W, cx0 + cw); i++) {
+    const kind = rows[j][i]
+    if (kind !== '.' && kind !== ',') continue
+    const h1 = hash3(i, j, seed + 61), h2 = hash3(i, j, seed + 62), h3 = hash3(i, j, seed + 63)
+    const x = i * T + 3 + Math.floor(h2 * 16), y = j * T + 4 + Math.floor(h3 * 15)
+    const grass = pal.ground === 'grass'
+    if (grass && h1 < model.flowerRate) {
+      // 小花：十字花瓣 + 花心，底下一像素花茎影子；偶尔旁边再开一朵小的。
+      const fc = flowers[Math.floor(hash3(i, j, seed + 64) * flowers.length)], core = accents[2]
+      paint(x, y + 2, gR[1]); paint(x, y + 1, gR[2])
+      paint(x - 1, y, fc); paint(x + 1, y, fc); paint(x, y - 1, fc); paint(x, y, core)
+      if (h2 < .5) { paint(x + 4, y + 3, gR[1]); paint(x + 4, y + 2, fc) }
+    } else if (h1 < model.flowerRate + .42 && pal.ground !== 'sand') {
+      // 草丛：五根叶子，根部暗、叶尖亮。
+      const lo = pal.ground === 'snow' ? pal.ramps.lush : gR
+      for (let k = -2; k <= 2; k++) paint(x + k, y, lo[1])
+      paint(x - 2, y - 1, lo[2]); paint(x - 1, y - 1, lo[2]); paint(x, y - 1, lo[2]); paint(x + 1, y - 1, lo[2]); paint(x + 2, y - 1, lo[2])
+      paint(x - 2, y - 2, lo[4]); paint(x, y - 2, lo[3]); paint(x, y - 3, lo[5]); paint(x + 2, y - 2, lo[4])
+      paint(x - 1, y - 2, lo[3]); paint(x + 1, y - 2, lo[3])
+    } else if (h1 > (grass ? .92 : pal.ground === 'sand' ? .9 : .76)) {
+      // 小石子：亮面朝左上，右下一像素影子。
+      paint(x, y, stone[4]); paint(x + 1, y, stone[3]); paint(x, y + 1, stone[2]); paint(x + 1, y + 1, stone[1])
+      paint(x + 2, y + 1, gR[1]); paint(x + 1, y + 2, gR[1])
+    }
+  }
+  // 木桥：横向木板一条条铺满（板缝深、板面上沿亮、两头钉子），和原来的桥一样一眼看得出是能走的桥面；
+  // 两侧临水的边描一道深色边，桥下的水投一道影子。
+  const wood = pal.ramps.wood
   for (let j = cy0; j < Math.min(H, cy0 + ch); j++) for (let i = cx0; i < Math.min(W, cx0 + cw); i++) {
     if (rows[j][i] !== '+') continue
-    const across = model.bridgeAcross(i, j)
-    const railA = across ? rows[j - 1]?.[i] === '~' : rows[j][i - 1] === '~'
-    const railB = across ? rows[j + 1]?.[i] === '~' : rows[j][i + 1] === '~'
+    const wetL = rows[j][i - 1] === '~', wetR = rows[j][i + 1] === '~'
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
-      const a = across ? lx : ly, s = across ? ly : lx
-      const plank = Math.floor(a / 4), seam = a % 4 === 3
-      let v = seam ? 1 : hash3(i * 7 + plank, j, seed + 41) < .5 ? 3 : 4
-      if (!seam && a % 4 === 0) v = Math.min(5, v + 1)
-      if ((s === 3 || s === 20) && a % 4 === 1) v = 0
-      if (railA && s < 3) v = s === 0 ? 1 : s === 1 ? 5 : 2
-      if (railB && s > 20) v = s === 23 ? 0 : s === 21 ? 4 : 2
+      const row = ly % 6, board = Math.floor((j * T + ly) / 6)
+      let v = row === 0 ? 1 : row === 1 ? 5 : hash3(board, i >> 1, seed + 41) < .5 ? 3 : 4
+      if (row === 5) v = 2
+      if (row === 3 && (lx === 2 || lx === 21)) v = 0
+      if ((wetL && lx === 0) || (wetR && lx === 23)) v = 0
+      else if ((wetL && lx === 1) || (wetR && lx === 22)) v = Math.min(v, 2)
       const px = (i - cx0) * T + lx, py = (j - cy0) * T + ly
       const rgb = wood[v], o = (py * pw + px) * 4
       out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]
