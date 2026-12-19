@@ -4,10 +4,10 @@ import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower} from './places.js'
+import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
-import {fieldSigns,goalBadge,goalPoint,edgeArrow,signCard,minimap,worldMap,mapHit} from './signs.js'
-let mapHits=[], lastSigns=null, lastWarp=null
+import {fieldSigns,edgeArrow,signCard,minimap,regionMap} from './signs.js'
+let lastSigns=null, lastWarp=null, waitingSign=null, trackGoal=false
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
 import * as actions from './actions.js'
@@ -26,7 +26,7 @@ const look = z => index?.looks?.[z] || {}
 const landOf = z => look(z).land || '#9cc76e'
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let map, art, tile, width, height, terrain, send, beep, toast, portrait, state, seat, selected, target
-const ids = {}, frames = new Map(), chunks = new Map(), props = new Map()
+const ids = {}, frames = new Map(), companions = new Map(), chunks = new Map(), props = new Map()
 let view, effects = [], marker, lastTime, notice, lastCode, pendingUntil = 0, lastGain = null
 // 同屏双人的镜头。couch.js 每帧给出两人的位置（同一份插值），上层画面只画自己那一半。
 let couch = null, couchPos = null
@@ -85,9 +85,12 @@ export function reset() {
   $('ui').classList.remove('indoors')
   state = view = selected = target = marker = lastCode = null
   clearTimeout(notice)
+  dismissReward()
   pendingUntil = 0
-  lastSigns = lastWarp = null
+  lastSigns = lastWarp = waitingSign = null
+  trackGoal=false
   frames.clear()
+  companions.clear()
   effects = []
 }
 // 小地图上每格的颜色：和地形用同一套色阶的中间级。
@@ -190,19 +193,96 @@ function buildWaterFx(z) {
   idleWork(()=>step(0))
 }
 
+// Source rectangles follow each silhouette, including spires above the row boundary.
+const houses = {
+  lab:[8,0,402,397], tackle_shop:[413,23,414,374], bakery:[831,0,419,386],
+  photo_studio:[0,404,415,405], herbalist:[416,413,420,397], hall:[837,386,417,423],
+  dojo:[0,817,424,432], temple:[425,810,410,441], clock:[836,809,418,443]
+}
+const landscape = {
+  oak:[0,0,418,388], ash:[424,0,408,386], maple:[833,0,421,389],
+  fir:[53,389,314,388], rock:[419,410,397,347], cave:[830,394,424,379],
+  light:[54,777,281,477], mill:[416,772,313,482], station:[755,775,499,479]
+}
+const architecture = {
+  gym_wind:'hall',gym_maple:'dojo',gym_deepwood:'hall',gym_sandstone:'temple',
+  city_gym:'clock',gym_gorge:'dojo',city_hall:'hall',city_exchange:'temple',
+  city_market:'bakery',city_arcade:'photo_studio',city_row:'clock',
+  red:'bakery',blue:'herbalist',clocktower:'clock'
+}
+
+function scenery(c,kind,z,n) {
+  const zone=look(z)
+  const room=index.regionIds?.[n]?.split('.')[1]
+  let name=architecture[kind] || kind
+  let width=110,height=98,offset=0
+  if(kind==='T'){
+    if(zone.fruit||zone.persimmon||zone.frost)return false
+    const autumn=zone.maple==='all'||(zone.maple==='some'&&n===1)
+    name=zone.pine?'fir':autumn?'maple':n%2?'ash':'oak'
+    width=(zone.pine?32:39)+n*3
+    height=(zone.pine?51:41)+n*4
+  }else if(kind==='R'){
+    if(zone.frost||zone.lava||zone.soil||zone.crystal||n===0)return false
+    name='rock'
+    width=32
+    height=24
+  }else if(kind==='red'||kind==='blue'){
+    if(houses[room])name=room
+    if(room==='herder_hut')name='herbalist'
+    if(room==='shipwright')name='tackle_shop'
+    if(name==='bakery')offset=-10
+  }else if(kind==='light'||kind==='mill'){
+    width=kind==='light'?69:79
+    height=124
+  }else if(kind==='cave'){
+    height=80
+  }else if(kind.startsWith('gym_')||['station','city_gym','city_exchange','city_hall'].includes(kind)){
+    width=138
+    height=124
+  }
+  const sheet=art.imgs[houses[name]?'world-houses':'world-landscape']
+  const bounds=houses[name]||landscape[name]
+  if(!sheet||!bounds)return false
+  c.save()
+  c.imageSmoothingEnabled=true
+  c.imageSmoothingQuality='high'
+  art.oval(4,0,width*.48,Math.min(10,width*.16),'#163b3a4d')
+  art.oval(1,-1,width*.39,Math.min(6,width*.11),'#1a303949')
+  if(kind==='gym_deepwood')c.filter='hue-rotate(-48deg)'
+  if(kind==='gym_gorge')c.filter='hue-rotate(-65deg)'
+  c.drawImage(sheet,...bounds,offset-width/2,4-height,width,height)
+  c.restore()
+  return true
+}
+
 function prop(kind,z,n) {
   const key = kind+'-'+z+'-'+n
   if (props.has(key)) return props.get(key)
   const {rect,oval,bake,tree,house,tower,line,streetLight} = art
-  const img = bake(144,140,c => {
+  const img = bake(288,280,c => {
+    c.scale(2,2)
     c.translate(72,128)
+    const painted=scenery(c,kind,z,n)
+    if(painted){
+      if(kind==='red'||kind==='blue'){
+        streetLight(-57,4)
+        c.save()
+        c.translate(-44,16)
+        c.scale(.8,.8)
+        life.facade(art,index.regionIds?.[n],true)
+        c.restore()
+      }
+      return
+    }
     const pal=model?.pal
     if ((kind==='T' || kind==='R') && pal) {
       const L=look(z)
       const spr=kind==='R' ? rockSprite(pal,{seed:L.seed??z,n,frost:!!L.frost,moss:!L.soil && !L.lava,crystal:!!L.crystal || n===0})
         : L.pine ? pineSprite(pal,{seed:L.seed??z,n,frost:!!L.frost})
         : treeSprite(pal,{seed:L.seed??z,n,maple:L.maple==='all' || (L.maple==='some' && n===1)})
-      c.putImageData(new ImageData(spr.data,spr.w,spr.h),72-spr.ax,128-spr.ay)
+      const sprite=art.bake(spr.w,spr.h,ctx=>ctx.putImageData(new ImageData(spr.data,spr.w,spr.h),0,0))
+      c.drawImage(sprite,-spr.ax,-spr.ay)
       if (kind==='T' && !L.pine) {
         // 果子按树冠实际形状放：每个预设点从树冠中心往外，缩到四周 3 像素都还在树冠里为止（小树也不会挂在外面）。
         const inside=(x,y)=>{const u=spr.ax+x,v=spr.ay+y;return u>=0&&v>=0&&u<spr.w&&v<spr.h&&spr.data[(v*spr.w+u)*4+3]>0}
@@ -224,6 +304,7 @@ function prop(kind,z,n) {
           { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
       }
     } else if (kind==='light'||kind==='mill') tower(0,0,.94,kind==='light')
+    else if (kind.startsWith('city_') || kind.startsWith('gym_')) cityFacade(art,kind)
     else if (kind==='cave') {
       for(let i=5;i>0;i--) oval(0,-i*5,23+i*7,24+i*4,'#534864')
       oval(0,-13,23,31,'#242339')
@@ -270,12 +351,15 @@ function title(z) {
 }
 function changeRegion(z) {
   requested=z
+  waitingSign=null
   view=target=selected=marker=lastNotice=interact=null
   frames.clear()
+  companions.clear()
   effects=[]
   clearTimeout(notice)
+  dismissReward()
   $('atlas').lastChild.textContent=title(z)
-  $('atlas').disabled=true
+  $('atlas').disabled=$('fieldMenu').disabled=$('journalQuick').disabled=true
   $('inspectPlace').hidden=true
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
@@ -286,8 +370,8 @@ function changeRegion(z) {
     width=map.rows[0].length*tile
     height=map.rows.length*tile
     terrain=null
-    roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z]):null
-    chunks.clear(); partial.clear()
+    roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
+    chunks.clear(); partial.clear(); props.clear()
     model=indoor?null:buildModel(map.rows,look(z),look(z).seed??z)
     // 水面动画图集放到空闲时生成，进区域那一帧只画地形；图集好了动画层才出现。
     waterFx=null
@@ -298,10 +382,16 @@ function changeRegion(z) {
       const next=()=>{ if(region!==z || !model || !kinds.length) return; const [k,n]=kinds.shift(); prop(k,z,n); idleWork(next) }
       idleWork(next)
     }
-    lightsCache=indoor?[]:buildingLights(map.buildings,tile)
+    if(map.gym) {
+      const {entry,checkpoints,stage}=map.gym
+      lightsCache=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
+        .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
+    } else {
+      lightsCache=indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
+    }
     fx.clear()
     arrivalAt=performance.now()/1000
-    $('atlas').disabled=false
+    $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
   }).catch(()=>{
     if(requested!==z || !$('atlas')) return
@@ -309,20 +399,12 @@ function changeRegion(z) {
     setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
   })
 }
-function drawMap(canvas,big) {
-  const trip=state.scene.trip
-  if (big) {
-    mapHits=worldMap(canvas,{index,state,seat,region,visited:trip?.visited,unlocked:state.scene.signs,
-      goal:state.scene.goal,finds:state.scene.finds})
-    $('atFriend').textContent=title(state.players[1-seat].region)
-    return
-  }
+function drawMap(canvas,marker=null,full=false) {
   if(!terrain) terrain=art.bake(width/tile,height/tile,()=>{
     map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y))})
   })
   minimap(canvas,{terrain,rows:map.rows,gates:map.gates,tile,region,indoor,players:state.players,seat,
-    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,goal:state.scene.goal,solo:state.solo,
-    t:performance.now()/1000})
+    pos:couchPos,view:full?null:view,marker,full,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
 }
 function travelButton(label,sub,value) {
   const b=document.createElement('button')
@@ -336,55 +418,86 @@ function stopKey(a) {
 }
 function localStops(a) {
   $('exits').dataset.stops=stopKey(a)
-  if(a.counter) travelButton('自助柜台',a.bag?'购买道具':a.counter,'counter')
+  if(a.counter) travelButton('自助柜台',a.shopName||'购物','counter')
   if($('inventory') && !a.counter && !a.people.some(p=>p[5])) {
     const door=map.gates.findIndex(g=>index.shops.includes(g.to))
-    if(door>=0) travelButton('道具商店',map.gates[door].name,door)
+    if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||'商店',map.gates[door].name,door)
   }
   if(a.pier) travelButton('去钓鱼','水边抛竿','pier')
-  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?(n===0?'道具商店':'买东西'):'聊聊',{talk:n})
+  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?'商店':'聊聊',{talk:n})
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
 function inventory(a) {
   shopUi.inventory(a,{send,index,art,look:state.players[seat].look,names:map.names})
 }
+function updateWardrobe(a) {
+  const box=$('wardrobe')
+  const remembered=pad.marked()
+  const focused=box.contains(remembered)?remembered:box.contains(document.activeElement)?document.activeElement:null
+  const wasPad=focused===remembered
+  shopUi.wardrobe(a,{send,index,art,look:state.players[seat].look})
+  if(focused?.dataset.slot || focused?.dataset.rotate){
+    const next=focused.dataset.rotate ? $(focused.id) : [...box.querySelectorAll('[data-outfit]')].find(b=>b.dataset.slot===focused.dataset.slot && b.dataset.outfit===focused.dataset.outfit)
+    if(next && wasPad)pad.mark(next)
+    else if(next)next.focus({preventScroll:true})
+  }
+}
+function openWardrobe() {
+  $('sheetBody').innerHTML='<section id="wardrobe"></section>'
+  updateWardrobe(state.scene)
+}
 function backpack() {
   const a=state.scene
-  send('axis',[0,0])
   $('sheetBody').innerHTML=(a.bag?
     '<header class="wallet"><h3>道具背包</h3><strong>'+a.coins+' 金币</strong></header><section id="inventory"></section>':
     '<p class="wallet">金币 '+a.coins+'　香饵 '+a.bait+'</p>')+
     '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes)+'</span></h3>'+
     '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
-    '<p id="invitation"></p><section id="prefs"></section>'
-  // 设置区由 game.js 填（音乐、音量、电视模式），它管本地存储。
-  dispatchEvent(new CustomEvent('prologue:prefs',{detail:$('prefs')}))
+    '<p id="invitation"></p>'
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{
     $('fieldSheet').close()
     send('rest',hour)
   }
-  $('fieldSheet').showModal()
 }
 function shop(a,panel) {
   shopUi.shopPanel(a,panel,{send,beep,index})
 }
+function updateFieldWallet(a) {
+  $('fieldMoney').lastElementChild.textContent=a.coins??0
+  const ball=shopUi.ballInfo(a,index), button=$('quickBall')
+  const key=ball.kind+'|'+ball.count
+  if(button.dataset.ball!==key) {
+    button.dataset.ball=key
+    button.innerHTML=shopUi.itemIcon(ball.kind,index)+'<span>'+ball.name+' ×'+ball.count+'</span>'
+    button.setAttribute('aria-label',ball.name+'，剩余 '+ball.count+' 个；切换球')
+  }
+  button.disabled=!!a.lines[seat]
+}
+function cycleBall() {
+  const a=state.scene, kind=shopUi.nextBall(a)
+  if(kind && kind!==a.ball) {
+    send('use',['ball',kind])
+    beep('notice')
+  }
+}
 function updateLife(a) {
   const cast=a.lines[seat], sheet=$('fieldSheet'), panel=a.conversation
-  if(a.bag) shopUi.hud(a,$('ui'))
+  if(a.bag) {
+    shopUi.hud(a,$('ui'))
+    updateFieldWallet(a)
+  }
   $('counter').hidden=!a.counter
-  if(a.counter) $('counter').textContent=a.bag?'道具商店':'买'+a.counter
-  $('clock').textContent=a.bag?'背包  '+life.clockLabel(a.minutes):life.clockLabel(a.minutes)+' · '+a.coins+'金'
-  $('clock').disabled=$('atlas').disabled=$('wildBook').disabled=$('tripButton').disabled=!!cast
+  if(a.counter) $('counter').textContent=a.shopName||'商店'
+  $('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast
+  $('journalQuick').hidden=!a.trip
   $('ui').classList.toggle('fishing',!!cast)
-  $('clock').title='金币 '+a.coins+' · 背包与休息'
   // 浮漂的轻点 / 猛沉、拉线小游戏和收获卡片都在 fishing.js。
   fishing.update(cast,a.haul)
   const reel=$('reel'), fight=cast?.phase==='fight'
-  reel.hidden=!cast
+  reel.hidden=!cast || fight
   $('cutLine').hidden=!fight
-  reel.classList.toggle('hold',fight)
   if(cast) {
     reel.classList.toggle('gold',fishing.biting() || fight)
     reel.textContent=fishing.label(cast)
@@ -396,6 +509,7 @@ function updateLife(a) {
       shopUi.tickInventory(a)
     }
   }
+  if(sheet.open && $('wardrobe') && $('wardrobe').dataset.items!==shopUi.wardrobeKey(a)) updateWardrobe(a)
   if($('invitation')) $('invitation').textContent=state.solo?'':a.invitation?'好友想休息到 '+a.invitation+' 点':'和好友选同一时间就能一起休息。'
   if(!panel) {
     if(sheet.dataset.talk) {
@@ -418,54 +532,82 @@ function updateLife(a) {
   if(!sheet.open) sheet.showModal()
 }
 
-function openMap() {
-  send('axis',[0,0])
-  $('sheetBody').innerHTML='<h3>'+title(region)+'</h3><canvas id="fullMap" width="800" height="480"></canvas>'+
-    '<p>🟡 自己　🔵 '+(state.solo?'同伴':'好友')+' · <span id="atFriend"></span></p>'+
-    '<div id="exits"></div><div id="signposts"></div>'
-  drawMap($('fullMap'),true)
-  signposts()
-  map.gates.forEach((gate,i)=>{
-    const b=document.createElement('button')
-    b.innerHTML='<strong>'+title(gate.to)+'</strong><small>'+ (gate.kind==='gate'?gate.name:gate.kind==='exit'?'出门':index.shops?.includes(gate.to)?'道具商店':'进屋')+'</small>'
-    b.onclick=()=>{ $('fieldSheet').close(); send('interact',i) }
-    $('exits').appendChild(b)
-  })
-  localStops(state.scene)
-  for(const n of state.scene.trip?.roads||[]){
-    const [,name,z,to]=index.tracks[n]
-    if(z!==region && to!==region)continue
-    const b=document.createElement('button')
-    b.textContent=name+' · '+title(region===z?to:z)
-    b.onclick=()=>{$('fieldSheet').close();send('shortcut',n)}
-    $('exits').append(b)
-  }
-  $('fieldSheet').showModal()
+function drawRegionMap(container,travel=false,flying=false) {
+  regionMap(container,{index,region,unlocked:state.scene.signs||[],visited:state.scene.trip?.visited||[],
+    goal:travel&&!flying?null:state.scene.goal,travel,onSelect:z=>warpTo(z,flying)})
 }
-// 大地图下方的快速旅行按钮（手柄、键盘也能用），和点地图上的金色石碑一样。
-function warpTo(z) {
+function journalHint(goal) {
+  const gate=goal.via==null?null:map.gates[goal.via]
+  const gym=index.spots?.[goal.id]?.kind==='gym'
+  const destination=goal.z===region?'就在这一带。':'在'+title(goal.z)+'。'
+  return (gym?'可以去挑战':'可以去看看')+goal.name+'。'+destination+(gate?'可以从「'+gate.name+'」过去。':'')
+}
+function goalMarker(goal) {
+  return goal?.z===region ? goal : goal?.via==null ? null : map.gates[goal.via]
+}
+function openMap() {
+  const goal=state.scene.goal
+  const gate=goal?.via==null?null:map.gates[goal.via]
+  const marker=goalMarker(goal)
+  const flying=state.scene.canFly&&!indoor
+  $('sheetBody').innerHTML='<section id="fullMap"><header class="mapHeading"><h3>区域地图</h3><small>当前位置 · '+title(region)+'</small></header>'+
+    (goal?'<div class="mapGoalHint"><p>'+esc(journalHint(goal))+'</p>'+
+      (marker?'<canvas id="journalLocalMap" width="160" height="96" aria-label="'+(gate?'通往目的地的出口位置':'目标在本区的位置')+'"></canvas>':'')+'</div>':'')+
+    (flying?'<p class="mapFlyHint">白羽翅膀 · 选择已解锁地点飞行</p>':'')+'<div id="mapRegions"></div></section>'
+  if(marker) drawMap($('journalLocalMap'),marker,true)
+  const box=$('mapRegions')
+  drawRegionMap(box,flying,flying)
+  const pin=box.querySelector('.regionTile.goal')
+  if(pin) box.firstElementChild.scrollLeft=pin.offsetLeft-(box.firstElementChild.clientWidth-pin.offsetWidth)/2
+}
+// 快速旅行只由实际交互的石碑打开。
+function warpTo(z,flying=false) {
   $('fieldSheet').close()
-  send('warp',z)
+  send(flying?'fly':'warp',z)
 }
 function signposts() {
-  const box=$('signposts'), open=(state.scene.signs||[]).filter(z=>z!==region)
-  $('fullMap').onclick=e=>{const hit=mapHit($('fullMap'),mapHits,e); if(hit) warpTo(hit.z)}
-  if(!open.length) {
-    box.innerHTML='<small>查看各区的路牌后，就能从这里快速旅行。</small>'
-    return
-  }
-  box.innerHTML='<small>'+(indoor?'到屋外才能快速旅行':'快速旅行 · 点地图上的金色石碑也可以')+'</small>'
-  for(const z of open) {
-    const b=document.createElement('button')
-    b.innerHTML='<strong>'+title(z)+'</strong><small>路牌</small>'
-    b.disabled=indoor
-    b.onclick=()=>warpTo(z)
-    box.appendChild(b)
-  }
+  drawRegionMap($('signposts'),true)
+}
+function openSignTravel() {
+  const sheet=$('fieldSheet')
+  if(!sheet || (sheet.open && !$('signUnlock'))) return
+  pad.clear()
+  $('sheetBody').innerHTML='<section id="signTravel"><header class="mapHeading"><h3>快速旅行</h3><small>当前位置 · '+title(region)+'</small></header><div id="signposts"></div></section>'
+  signposts()
+  $('sheetBody').scrollTop=0
+  if(!sheet.open) sheet.showModal()
+  $('signposts').querySelector('button')?.focus({preventScroll:true})
+}
+function openSignUnlock(z) {
+  const sheet=$('fieldSheet')
+  if(!sheet || sheet.open) return
+  pad.clear()
+  $('sheetBody').innerHTML='<section id="signUnlock"><h3>快速旅行已解锁</h3><strong></strong><p>此地点已加入快速旅行列表。</p><button class="gold" id="confirmSignUnlock">确认</button></section>'
+  $('signUnlock').querySelector('strong').textContent=title(z)
+  $('confirmSignUnlock').onclick=openSignTravel
+  sheet.showModal()
+}
+function interactSign(z) {
+  const post=index.signs?.[z], p=state.players[seat]
+  if(!post || p.region!==z) return
+  const close=withinInteraction(Math.hypot(post[1]*tile+tile/2-p.pos[0],post[2]*tile+tile/2-p.pos[1]),'sign')
+  waitingSign=state.scene.signs?.includes(z)?null:z
+  if(close) send('axis',[0,0])
+  if(close && waitingSign===null) openSignTravel()
+  else send('sign',z)
 }
 // 不能直投的目标仍然可以选中，用来对战。
 function inReach(m) {
   return !!(m?.[7] || m?.[9])
+}
+// 自动动作提示只在贴近目标时出现；点地图/物体自动寻路仍使用原来的入口。
+export const INTERACTION_REACH={outdoor:44, indoor:35, surface:34, furniture:33, wild:68}
+export function withinInteraction(d, kind, inside=false) {
+  const limit=INTERACTION_REACH[kind] ?? INTERACTION_REACH[inside?'indoor':'outdoor']
+  return d<limit
+}
+function reachableWild(m,x,y) {
+  return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild')
 }
 function catchLabel(m,p) {
   if (!m) return ''
@@ -485,15 +627,22 @@ function catchLabel(m,p) {
 // 野生伙伴、好友不在这里比，和互动目标一起交给 actions.pickAction 排。
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+// 角色朝向：0 朝南、2 朝西、4 朝北、6 朝东。约 100° 的前方扇区优先。
+export function facingTarget(face,dx,dy) {
+  const distance=Math.hypot(dx,dy)
+  const angle=face*Math.PI/4
+  return distance>2 && (-Math.sin(angle)*dx+Math.cos(angle)*dy)/distance>=.64
+}
 export function pickInteract(offers, prev=null) {
   let best=null, score=Infinity
+  const pool=offers.some(o=>o.front)?offers.filter(o=>o.front):offers
   const rank=o=>o.d-(o.talk?TALK_BONUS:0)
-  for(const o of offers) {
+  for(const o of pool) {
     const s=rank(o)
     if(s<score) { score=s; best=o }
   }
   if(best && prev!=null) {
-    const held=offers.find(o=>JSON.stringify(o.id)===prev)
+    const held=pool.find(o=>JSON.stringify(o.id)===prev)
     if(held && rank(held)<=score+KEEP_INTERACT) return held
   }
   return best
@@ -510,21 +659,23 @@ export function pickWild(near, prev, dist, blocked=()=>false) {
 // offer：d 距离、id 发给服务端的值、kind（见 actions.OFFER_KINDS）、detail 按钮上的小字、talk 是否算「说话」。
 let interactPick=null, deskNear=false
 function promptNear(x,y) {
-  const reach=indoor?59:79
+  const reach=INTERACTION_REACH[indoor?'indoor':'outdoor']
   const offers=[]
+  const face=state.players[seat].face
   const prevKey=interactPick?JSON.stringify(interactPick.id):null
   interact=interactPick=null
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=reach,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y)
-    if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],...extra})
+    if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...extra})
   }
   if(state.scene.lines[seat]) return
-  for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true)
+  for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
+    {difficulty:s.difficulty,battleKind:s.kind})
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'sign','路牌',true)
+  if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
-  if(indoor) offer(5,2,'inspect','inspect',map.item)
+  if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
@@ -534,16 +685,18 @@ function promptNear(x,y) {
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
-      offer(col,row,{prop},'furniture',name,false,35,{box:[a,b,w,h]})
+      offer(col,row,{prop},'furniture',name,false,INTERACTION_REACH.furniture,{box:[a,b,w,h]})
     })
   }
-  // 身边 40 像素内没有别的可做，才提示摇树、翻石头、钓鱼。
-  if(!indoor && !offers.some(o=>o.d<=40)) {
+  // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
+  if(!indoor) {
+    const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
+    const otherFront=offers.some(o=>o.front)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
-        if(kind==='T'||kind==='R'||kind==='~') offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
-          kind==='R'?'石块':kind==='~'&&look(region).lava?'熔岩':'',false,40)
+        if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
+          kind==='R'?'石块':kind==='~'&&look(region).lava?'熔岩':'',false,INTERACTION_REACH.surface)
       }
   }
   interactPick=pickInteract(offers,prevKey)
@@ -555,6 +708,14 @@ function promptNear(x,y) {
 // 互动目标、野生伙伴、好友、柜台交给 actions.decide 挑出主键和副键；这里把对应的按钮摆进右下角。
 // 按钮 id 不变（#inspectPlace / #counter / #peerDuel / #challenge / #throwBall），键盘、手柄、测试都还认这些 id。
 const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall'}
+const DIFFICULTY_LABEL={weak:'弱',medium:'中',strong:'强'}
+const BATTLE_LABEL={gym:'道馆对手',boss:'首领',elite:'精英',legend:'传说宝可梦'}
+function battleLabel(button,kind,difficulty,detail='') {
+  const label=DIFFICULTY_LABEL[difficulty]
+  if(label) button.dataset.difficulty=difficulty
+  else delete button.dataset.difficulty
+  setLabel(button,'duel',kind+(label?' · '+label:''),detail)
+}
 let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -581,12 +742,12 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     fishing,
     // 和野生伙伴比时只有人和路牌按「说话」档（近 24 像素）；剧情地点和门、道具一档（近 12 像素）——
     // 开场「芦苇中的小包」67 像素、身边的伙伴 48 像素，要让伙伴先上主键。
-    interact:interactPick && {act:'interact',d:interactPick.d,tier:interactPick.kind==='talk'||interactPick.kind==='sign'?0:1},
+    interact:interactPick && {act:'interact',d:interactPick.d,front:interactPick.front,tier:interactPick.kind==='talk'||interactPick.kind==='sign'?0:1},
     // 好友钓上岸的伙伴（target[17]===2）只能看，服务端不收挑战：和好友打趴的一样当「做不了」的灰键。
-    wild:target && {d:dist(target),reach:inReach(target)&&target[17]!==2,down,mine:target[12],rate:target[7],reason:target[9],empty},
+    wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target)&&target[17]!==2,down,mine:target[12],rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
-    counter:a.counter ? (deskNear ? 'near' : 'far') : false,
+    counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
   actionNow=r
@@ -600,17 +761,23 @@ function layoutActions(s,me,x,y,dist,down,empty) {
   }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
-    setLabel($('inspectPlace'),k.icon,interactPick.verb||k.verb,interactPick.detail||'')
+    const button=$('inspectPlace')
+    if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||'对手',interactPick.difficulty,interactPick.detail)
+    else {
+      delete button.dataset.difficulty
+      setLabel(button,k.icon,interactPick.verb||k.verb,interactPick.detail||'')
+    }
   }
-  if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.bag?'道具商店':'买'+a.counter):'商店','')
+  if(target) battleLabel($('challenge'),'野生宝可梦',target[18])
+  if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||'商店'):'商店','')
   if(r.chip==='duel') setLabel($('peerDuel'),'duel','邀请对战',peer.name||'')
   // 野生伙伴的名字、等级、成功率只在它占着主键或副键时显示，贴在动作键上面。
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
 }
-// 描边：主键的目标。精灵类沿轮廓描（actions.traceOutline），没有形状的画圆角框或光圈。只画自己的目标。
+// 主键的目标：人物和宝可梦描边，物体在脚下画圈。
 // 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 drawFocus）。
 function ownFocus() {
-  return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null }
+  return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // 同屏合屏（评审 C5）：上层只画自己那一半，所以两层都要画两个人的轮廓，和头顶的按键提示一样。
 // 另一个座位的目标由 couch.js 从那一层取来（shared = couch.focus），按同一套规则画；自己的最后画，压在上面。
@@ -624,17 +791,17 @@ export function focusPlan(s,me,own,shared) {
 function drawFocus(c,s,me,pos,t) {
   for(const [k,f] of focusPlan(s,me,ownFocus(),couch?.focus)) drawFocusFor(c,s,k,pos,t,f)
 }
-function drawFocusFor(c,s,me,pos,t,{primary,pick,wild}) {
-  const spec=actions.focusFor(primary,pick)
+function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty}) {
+  const spec=actions.focusFor(primary,pick,difficulty)
   if(!spec || !art.drawOn) return
   const col=spec.color, alpha=actions.pulse(t)
-  const trace=(box,paint,key)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha,key)
-  const frame=(shape,x,y,w,h)=>actions.frameOutline(c,shape,x,y,w,h,col,alpha)
+  const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
+  const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)
   if(spec.shape==='wild') {
     const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
     if(!pt) return
     const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
-    if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return frame('ring',u,v,14,5)
+    if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return ring(u,v,14,5)
     return trace([u-44,v-72,u+44,v+18],g=>{
       g.save()
       if(down) {
@@ -654,10 +821,12 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild}) {
     const i=1-me, p=s.players[i], [a,b]=pos[i]||[]
     if(!p || a==null) return
     // 和场景里画同伴用同一张换装后的图（评审 C4）：戴帽子、头盔时轮廓跟着高出一截（框上沿多留 16 像素）。
-    return trace([a-18,b-56,a+18,b+4],()=>art.hero(art.dressed(p.look,p.outfit),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
+    return trace([a-26,b-56,a+26,b+4],()=>art.hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
   }
-  // 里屋的台子（柜台、要查看的物品）：台面一圈框。
-  if(spec.shape==='desk') return frame('tile',4*24+4,2*24-8,3*24-8,28)
+  if(spec.shape==='desk') {
+    const [x,y]=map.inspect||[5,2]
+    return ring(x*tile+12,(y+1)*tile+7,27,7)
+  }
   if(!pick) return
   const [i,j]=pick.at, u=i*24+12, v=j*24+12
   if(spec.shape==='person') {
@@ -668,21 +837,12 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild}) {
     const face=moving ? direction : Math.hypot(me0[0]-pu,me0[1]-pv)<65 ? (8+Math.round(Math.atan2(pu-me0[0],me0[1]-pv)*4/Math.PI))%8 : 0
     return trace([pu-18,pv-40,pu+18,pv+4],()=>art.hero(lookId,pu,pv,face,moving?t*6:null,1))
   }
-  if(spec.shape==='prop') {
-    const pv=j*24+21, img=prop(map.rows[j][i],region,Math.floor(art.rnd(i*99+j)*4))
-    return trace([u-72,pv-128,u+72,pv+12],g=>g.drawImage(img,u-72,pv-128),'prop'+region+':'+i+','+j)
-  }
-  if(spec.shape==='obstacle' && pick.obstacle) return trace([u-34,v-56,u+34,v+20],g=>skills.still(art,g,pick.obstacle,t))
+  if(spec.shape==='prop') return ring(u,j*24+21,16,6)
   if(spec.shape==='furniture' && pick.box) {
     const [fa,fb,fw,fh]=pick.box
-    return frame('tile',fa*24,fb*24,fw*24,fh*24)
+    return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
   }
-  if(spec.shape==='tile') {
-    if(pick.kind==='sign') return frame('tile',u-12,v-26,24,34)
-    if(pick.kind==='door') return frame('tile',u-12,v-30,24,38)
-    return frame('tile',u-12,v-12,24,24)
-  }
-  frame('ring',u,v+6,16,6)
+  ring(u,v+6,16,6)
 }
 // 手柄、键盘找按钮用：'primary' 或 'chip'，看得见才返回。
 export function actionButton(slot) {
@@ -698,56 +858,103 @@ function openBook() {
     if(released)return
     const exp=next ? (xp-floor)+' / '+(next-floor)+' EXP' : '满级'
     const b = document.createElement('button')
-    b.innerHTML='<canvas width="48" height="48"></canvas><span>'+map.forms[key]+'　Lv.'+level+
-      '<small>'+(i ? map.zones[z] : '初始伙伴')+' · '+exp+'</small>'+
+    b.innerHTML='<canvas width="48" height="48"></canvas><span>'+map.forms[key]+'　Lv.'+level+typeBadges(key)+
+      '<small>'+(i ? map.zones[z] : '初始伙伴')+' · '+exp+'</small>'+statRow({form:key,level})+
       '<progress max="'+(next ? next-floor : 1)+'" value="'+(next ? xp-floor : 1)+'"></progress></span><b>'+(slot===i?'随行中':'随行')+'</b>'
     if (art.imgs[ids[key]+'Idle']) portrait(b.firstChild,ids[key],true)
     b.disabled=slot===i
     b.onclick=()=>{send('lead',i); dialog.close()}
     list.appendChild(b)
   })
-  send('axis',[0,0])
-  dialog.showModal()
+}
+function settings() {
+  $('sheetBody').innerHTML='<section id="prefs"></section>'
+  dispatchEvent(new CustomEvent('prologue:prefs',{detail:$('prefs')}))
+}
+
+const MENU_PAGES = [
+  ['bag','背包',backpack], ['wardrobe','衣柜',openWardrobe], ['team','队伍',openBook], ['journal','手记',guide],
+  ['map','地图',openMap], ['settings','设置',settings],
+]
+export function menuPage() {
+  const sheet=$('fieldSheet')
+  if(!sheet?.open || !$('sheetBody').querySelector('#camp, #wardrobe, #wildList, #guide, #fullMap, #prefs')) return null
+  return sheet.querySelector('#fieldMenuTabs [aria-current="true"]')?.dataset.menuPage
+}
+export function openMenu(page='bag') {
+  if(!$('fieldMenu') || $('fieldMenu').disabled) return
+  const entry=MENU_PAGES.find(([id])=>id===page)
+  if(!entry || (page==='journal' && !state.scene.trip)) return
+  const sheet=$('fieldSheet')
+  if(!sheet.open) send('axis',[0,0])
+  pad.clear()
+  const pages=MENU_PAGES.filter(([id])=>id!=='journal' || state.scene.trip)
+  const current=pages.findIndex(([id])=>id===page)
+  const previous=pages[(current+pages.length-1)%pages.length][0]
+  const next=pages[(current+1)%pages.length][0]
+  for(const tab of $('fieldMenuTabs').children){
+    if(tab.dataset.menuPage===previous) tab.dataset.shoulder='LB'
+    else if(tab.dataset.menuPage===next) tab.dataset.shoulder='RB'
+    else delete tab.dataset.shoulder
+    tab.hidden=tab.dataset.menuPage==='journal' && !state.scene.trip
+    const selected=tab.dataset.menuPage===page
+    tab.setAttribute('aria-current',String(selected))
+    tab.classList.toggle('gold',selected)
+  }
+  entry[2]()
+  $('sheetBody').scrollTop=0
+  if(!sheet.open)sheet.showModal()
+  else if(document.activeElement.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+}
+export function turnMenu(dir) {
+  const current=menuPage()
+  if(!current) return
+  const pages=MENU_PAGES.filter(([id])=>id!=='journal' || state.scene.trip)
+  const at=pages.findIndex(([id])=>id===current)
+  openMenu(pages[(at+dir+pages.length)%pages.length][0])
 }
 export function mount(ui, transmit, message, sound, icon) {
   send=transmit
   toast=message
   beep=sound
   portrait=icon
-  ui.innerHTML='<button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
-    '<button id="tripButton" hidden></button><section id="requestBar" hidden><span id="requestText"></span>'+
+  ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
+    '<button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>菜单</button><button id="journalQuick" aria-haspopup="dialog" title="手记（J）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>手记</button><div id="fieldWallet"><div id="fieldMoney"><span>金币</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="切换球"></button></div></div><section id="requestBar" hidden><span id="requestText"></span>'+
     '<button class="gold" id="acceptTrip">接受<small class="keyHint">Y</small></button><button id="declineTrip">婉拒</button></section>'+
-    '<button id="clock" aria-label="时间与背包"></button><button id="reel" hidden></button>'+
+    '<button id="reel" hidden></button>'+
     '<button id="cutLine" hidden>剪线</button>'+
-    '<button id="wildBook"></button><div class="stick" id="stick"><div></div></div>'+
+    '<div class="stick" id="stick"><div></div></div>'+
     // 右下角的动作区：一个主键（data-slot=primary）+ 最多一个小副键（data-slot=chip），由 layoutActions 摆。
     '<section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid">'+
     '<button id="sneak">潜行</button>'+
     '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
-    '<dialog id="fieldSheet"><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
+    '<dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="菜单分页">'+
+    MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('')+
+    '</nav><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
   $('counter').onclick=()=>send('interact','counter')
-  $('clock').onclick=backpack
-  $('tripButton').onclick=()=>guide()
-  // 等咬钩时点一下提竿；拉线时按住收线、松开放线（触屏、鼠标都走 pointer 事件）。
-  const reelButton=$('reel')
-  reelButton.onclick=()=>{ if(!fishing.active()) send('reel') }
-  reelButton.addEventListener('pointerdown',e=>{ if(fishing.active()){ e.preventDefault(); reelButton.setPointerCapture?.(e.pointerId); fishing.hold(true) } })
-  for(const type of ['pointerup','pointercancel','lostpointercapture']) reelButton.addEventListener(type,()=>fishing.hold(false))
-  reelButton.addEventListener('contextmenu',e=>{ if(fishing.active()) e.preventDefault() })
+  $('fieldMenu').onclick=()=>openMenu()
+  $('journalQuick').onclick=()=>openMenu('journal')
+  $('quickBall').onclick=cycleBall
+  for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
+  $('reel').onclick=()=>send('reel')
   $('cutLine').onclick=()=>send('reel','cut')
-  fishing.mount(send,beep,toast,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
+  fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
   dialog.onclose=()=>{
     if(dialog.dataset.talk)send('bye')
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
-  $('atlas').onclick=openMap
-  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)send('sign',interact.sign);else if(interact!==null) send('interact',interact)}
-  $('closeSheet').onclick=()=>$('fieldSheet').close()
+  $('atlas').onclick=()=>openMenu('map')
+  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
-  $('wildBook').onclick=openBook
+  dialog.addEventListener('click',e=>{
+    if((!$('signTravel') && !$('signUnlock')) || e.target!==dialog) return
+    const r=dialog.getBoundingClientRect()
+    if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) dialog.close()
+  })
   $('sneak').onclick=()=>send('sneak')
   function attempt(action) {
     if (!inReach(target) || (action==='throw' && !target[7])) return
@@ -760,6 +967,13 @@ export function mount(ui, transmit, message, sound, icon) {
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
 }
+export function dismissReward() {
+  const box=$('catchReward')
+  if(!box?.classList.contains('show')) return false
+  clearTimeout(rewardTimer)
+  box.classList.remove('show')
+  return true
+}
 // 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种、闪光、稀有更隆重；点一下或几秒后自动收起，不挡操作。
 // 投球（events）、邀请同行和礼物（gain）都走这里。
 const KICKER={befriend:'愿意同行！',gift:'新伙伴加入'}
@@ -769,18 +983,19 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
     box=document.createElement('div')
     box.id='catchReward'
     box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
-      '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small>点击继续</small></div>'
+      '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad">A 继续</small></div>'
     // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
-    box.querySelector('.cr-card').onclick=()=>box.classList.remove('show')
+    box.querySelector('.cr-card').onclick=dismissReward
     document.body.appendChild(box)
   }
   const first=count===2, big=first||fresh||shiny||rare
   const name=map.forms?.[key]||map.names[key]
   box.classList.toggle('big',!!big)
+  box.classList.toggle('boxed',!!boxed)
   box.classList.toggle('rare',!!(rare||shiny))
   box.querySelector('.cr-kicker').textContent=first?'你的第一只伙伴！':shiny?'✦ 闪光伙伴 ✦':rare?'★ 稀有伙伴 ★':fresh?'新伙伴登记':KICKER[source]||'收服成功'
   box.querySelector('h2').textContent=(source&&source!=='throw'?'得到了 ':'收服了 ')+name+'！'
-  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'已送到电脑箱':'加入了队伍')
+  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'队伍已满 · 已自动送入电脑箱':'加入了队伍')
   box.querySelector('.cr-tags').textContent=[fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
   const cv=box.querySelector('canvas')
   const id=ids[key]||'wild_'+key
@@ -791,10 +1006,8 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
   box.classList.add('show')
   if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
   else if(source) beep('caught')
-  // 故事教程等的就是这一刻（game.js 监听）。
-  dispatchEvent(new CustomEvent('prologue:caught',{detail:{key,first,fresh}}))
   clearTimeout(rewardTimer)
-  rewardTimer=setTimeout(()=>box.classList.remove('show'),big?5600:3200)
+  rewardTimer=setTimeout(dismissReward,big?5600:3200)
 }
 export function update(s,me) {
   state=s
@@ -809,9 +1022,15 @@ export function update(s,me) {
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
     const before=lastSigns.split(':')[1].split(',')
-    for(const z of a.signs||[]) if(!before.includes(String(z))) { signCard(index.signs[z][3]); beep('notice') }
+    for(const z of a.signs||[]) if(!before.includes(String(z)) && z!==waitingSign) { signCard(index.signs[z][3]); beep('notice') }
   }
   lastSigns=signKey
+  if(waitingSign!==null && a.signs?.includes(waitingSign)) {
+    const z=waitingSign
+    waitingSign=null
+    openSignUnlock(z)
+    beep('notice')
+  }
   if(lastWarp!==null && a.warped!==lastWarp) arrivalAt=performance.now()/1000
   lastWarp=a.warped
   updateLife(a)
@@ -825,27 +1044,32 @@ export function update(s,me) {
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
   // 好友打趴的目标排在最后：手柄没法切换目标，别让它挡住身边能对战的伙伴。
-  const blocked=m=>m[8] && !m[12]
-  const near=a.wild.filter(inReach).sort((a,b)=>blocked(a)-blocked(b) || dist(a)-dist(b))
-  const locked=a.wild.find(m=>m[0]===selected && dist(m)<260)
-  if (!locked) selected=null
-  target=locked || pickWild(near,target?.[0],dist,blocked)
+  const blocked=m=>!!(m[8] && !m[12] || m[17]===2)
+  const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
+  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(blocked(a))-Number(blocked(b)) || Number(front(b))-Number(front(a)) || dist(a)-dist(b))
+  const preferred=near.filter(m=>blocked(m)===blocked(near[0]) && front(m)===front(near[0]))
+  const locked=near.find(m=>m[0]===selected)
+  if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))selected=null
+  target=preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist,blocked)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
-  // 选中的球（青羽球……）用完了就换回精灵球，和服务端一致（shop.js ballInfo）。
+  // 服务端自动切到下一种有库存的球，投球标签和库存显示同步。
   const balls=shopUi.ballInfo(a,index)
   const down=target?.[8], empty=balls.empty
   $('challenge').disabled=!can || !!down
   $('throwBall').disabled=!can || !target?.[7] || empty
   $('throwBall').lastChild.textContent=balls.label
+  const throwIcon=$('throwBall').firstChild
+  if(throwIcon.dataset.ball!==balls.kind) {
+    throwIcon.dataset.ball=balls.kind
+    throwIcon.innerHTML=shopUi.itemIcon(balls.kind,index)
+  }
   $('sneak').setAttribute('aria-pressed',p.sneak)
   $('sneak').textContent=p.sneak?'潜行中':'潜行'
   $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
     empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
-  $('wildBook').textContent=a.trip?'队伍　'+a.trip.party.length+'/6':'伙伴　'+a.book.filter(m=>!m.released).length
   $('atlas').lastChild.textContent=title(region)
-  drawMap($('atlas').firstChild,false)
-  if ($('fullMap') && $('fieldSheet').open) drawMap($('fullMap'),true)
+  drawMap($('atlas').firstChild,trackGoal?goalMarker(a.goal):null)
   if ($('exits') && $('fieldSheet').open && $('exits').dataset.stops!==stopKey(a)) {
     for(const node of $('exits').querySelectorAll('.localStop')) node.remove()
     localStops(a)
@@ -896,7 +1120,7 @@ export function tap(e) {
     if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return send('site',s.id)
   }
   const post=!indoor && index.signs?.[region]
-  if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return send('sign',region)
+  if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return interactSign(region)
   for(const [n,,,u,v] of state.scene.people) {
     if(Math.abs(u*24+12-x)<14 && y>=v*24-27 && y<=v*24+16) return send('interact',{talk:n})
   }
@@ -904,7 +1128,8 @@ export function tap(e) {
     const prop=map.furniture.findIndex(([,u,v,w,h])=>i>=u && i<u+w && j>=v && j<v+h)
     if(prop>=0) return send('interact',{prop})
   }
-  if (indoor && j<=2 && i>=3 && i<=7) return send('interact','inspect')
+  const [inspectX,inspectY]=map.inspect||[5,2]
+  if (indoor && j>=Math.max(0,inspectY-2) && j<=inspectY && Math.abs(i-inspectX)<3) return send('interact','inspect')
   const obstacle=!indoor && skills.at(state.scene,i,j)
   if(obstacle) return send('interact',{skill:obstacle.id})
   const door=map.gates.findIndex(g=>{
@@ -921,7 +1146,7 @@ export function tap(e) {
     if(map.rows[j+1]?.[i]==='T') return send('interact',[i,j+1])
   }
   selected=m?.[0]
-  if (inReach(m)) return send('axis',[0,0])
+  if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
   marker=[...dest,performance.now()/1000]
@@ -929,12 +1154,99 @@ export function tap(e) {
   else send('move',dest)
 }
 
-function smooth(key,x,y,blend) {
+function smooth(key,x,y,blend,snapDistance=50) {
   const old = frames.get(key)
-  const point = !old || Math.hypot(old[0]-x,old[1]-y)>50 ? [x,y] :
+  const point = !old || Math.hypot(old[0]-x,old[1]-y)>snapDistance ? [x,y] :
     [old[0]+blend*(x-old[0]),old[1]+blend*(y-old[1])]
   frames.set(key,point)
   return point
+}
+// 随行沿主人实际走过的路线前进，保留一段路程距离，不追逐每帧变化的朝向。
+export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
+  const owner=[x,y], distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  const canReach=(a,b)=>{
+    const n=Math.max(1,Math.ceil(distance(a,b)/4))
+    for(let i=1;i<=n;i++)if(!walkable(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false
+    return true
+  }
+  dt=Math.max(0,Math.min(dt,.1))
+  if(!previous || distance(previous.anchor,owner)>140 || distance(previous.pos,owner)>155){
+    const sin=Math.sin(face*Math.PI/4),cos=Math.cos(face*Math.PI/4)
+    const offset=Math.min(Math.abs(side),spacing*.6)*Math.sign(side)
+    const behind=Math.sqrt(spacing*spacing-offset*offset)
+    const candidates=[[behind,offset],[behind,-offset],[spacing,0],[spacing/2,0],[0,offset],[0,-offset]]
+    const points=candidates.map(([trail,lateral])=>[x+sin*trail+cos*lateral,y-cos*trail+sin*lateral])
+    const pos=points.find(p=>walkable(...p)&&canReach(p,owner))||owner
+    return {pos,anchor:owner,trail:[owner],length:distance(pos,owner),face,moving:false,
+      motionTime:0,headingAt:pos,walkPhase:0,idlePhase:0}
+  }
+
+  let {pos,anchor,trail,length,headingAt,walkPhase,idlePhase,motionTime}=previous
+  trail=trail.slice()
+  // 只记录实际移动；走廊拐角沿两段可通行的路径转弯。
+  if(distance(anchor,owner)>=.8 && walkable(...owner)){
+    // 玩家折返时，删去尚未走过的重叠路线，伙伴无需绕一圈才跟上。
+    let shortened=false
+    for(let i=trail.length-2;i>=0;i--){
+      if(distance(trail[i],owner)>1 || !canReach(trail[i],owner))continue
+      trail=trail.slice(0,i+1)
+      anchor=trail[i]
+      length=distance(pos,trail[0])
+      for(let n=1;n<trail.length;n++)length+=distance(trail[n-1],trail[n])
+      shortened=true
+      break
+    }
+    if(!shortened && distance(pos,owner)<=1){
+      trail=[]
+      anchor=pos
+      length=0
+    }
+    const cornerX=[owner[0],anchor[1]],cornerY=[anchor[0],owner[1]]
+    const route=canReach(anchor,owner)?[owner]:
+      canReach(anchor,cornerX)&&canReach(cornerX,owner)?[cornerX,owner]:
+      canReach(anchor,cornerY)&&canReach(cornerY,owner)?[cornerY,owner]:[]
+    for(const point of route){
+      const gap=distance(anchor,point)
+      if(gap>.001){trail.push(point);length+=gap;anchor=point}
+    }
+  }
+  // 按剩余路线长度追赶。主人停止后，仍然留出 spacing 的距离。
+  let remaining=Math.min(150*dt,Math.max(0,length-spacing))
+  let moved=0
+  while(remaining>.001 && trail.length){
+    const target=trail[0],gap=distance(pos,target)
+    if(gap<.001){trail.shift();continue}
+    const step=Math.min(gap,remaining)
+    const next=[pos[0]+(target[0]-pos[0])*step/gap,pos[1]+(target[1]-pos[1])*step/gap]
+    if(!canReach(pos,next))break
+    pos=next
+    moved+=step
+    length=Math.max(0,length-step)
+    remaining-=step
+    if(step>=gap-.001)trail.shift()
+  }
+  let direction=previous.face
+  if(distance(headingAt,pos)>=3){
+    direction=(Math.round(Math.atan2(headingAt[0]-pos[0],pos[1]-headingAt[1])*4/Math.PI)+8)%8
+    headingAt=pos
+  }
+  // 网络快照间的短暂停顿不切换动作。走路动画随实际位移推进，停止后只做缓慢待机。
+  motionTime=moved>.08?.22:Math.max(0,motionTime-dt)
+  const moving=motionTime>0
+  walkPhase+=moved/90
+  if(!moving)idlePhase+=dt*.5
+  return {pos,anchor,trail,length,face:direction,moving,motionTime,headingAt,walkPhase,idlePhase}
+}
+function trailCompanion(key,x,y,face,side,dt,scene) {
+  const walkable=(a,b)=>{
+    const u=Math.floor(a/tile), v=Math.floor(b/tile)
+    return '.,=+'.includes(map.rows[v]?.[u] || '#') &&
+      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v)
+  }
+  const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
+  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
+  companions.set(key,next)
+  return next
 }
 function throwEffect(c,f,t) {
   const {sprite,oval,glow,rect,line}=art
@@ -1014,8 +1326,8 @@ export function draw(c,s,me,w,h,t) {
   }
   // 画布是每个世界像素 2 个像素，镜头取整到半像素，滚动步长减半更顺。
   const snap=v=>Math.round(v*2)/2
-  const x=indoor?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
-  const y=indoor?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
+  const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
+  const y=indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
   view={x,y,w,h}
   const pixels=side*tile
   if(cut){
@@ -1045,16 +1357,33 @@ export function draw(c,s,me,w,h,t) {
     }
   if(!indoor) prefetch(region)
   const objects=[]
+  for(const npc of s.scene.gymStaff||[]){
+    const [u,v]=npc.pos
+    const [px,py]=pos[me]
+    const face=(Math.round(Math.atan2(u-px,py-v)*4/Math.PI)+8)%8
+    objects.push([v,()=>{
+      hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
+      if(npc.approach) {
+        c.save()
+        c.fillStyle='#ffe99c'
+        c.font='bold 12px system-ui'
+        c.textAlign='center'
+        c.fillText('挑战！',u,v-33)
+        c.restore()
+      }
+    }])
+  }
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
     const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
     objects.push([v,()=>{
-      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?47:18) && b<v && v-b<(kind.length>1?98:54)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
+      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?64:21) && b<v && v-b<(kind.length>1?123:55)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
       if(fade) c.globalAlpha=.45
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
       // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
       const key=kind+'-'+z+'-'+n
-      if(props.has(key) || budget()) c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128)
+      if(props.has(key) || budget()) c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
+      if(kind==='city_gym'||kind.startsWith('gym_')) gymSign(c,u-48,v-28)
       const leafKey=i+','+j
       if(shake && !shaken.has(leafKey)){shaken.add(leafKey);fx.leaves(u,v-40,8)}
       if(!shake)shaken.delete(leafKey)
@@ -1096,8 +1425,10 @@ export function draw(c,s,me,w,h,t) {
   for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
   if (indoor) {
     workshop(art,map.furniture,t)
-    art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
-    rect(131,36,2,7,'#fffceb');rect(129,38,6,2,'#fffceb')
+    if(!map.gym) {
+      art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
+      rect(131,36,2,7,'#fffceb');rect(129,38,6,2,'#fffceb')
+    }
   } else {
     decorations(art,look(region),t,x,y,w,h,map.fences)
     for(const g of map.gates) if(g.kind==='gate') sign(art,g,t)
@@ -1108,20 +1439,16 @@ export function draw(c,s,me,w,h,t) {
     for (const id of frames.keys()) if (typeof id==='number' && !present.has(id)) frames.delete(id)
   }
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
-  if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  if(s.scene.trip){
+    const goal=s.scene.goal?.z===region ? s.scene.goal.id : null
+    life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids,goal)
+  }
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
     const [u,v]=smooth(id,a,b,blend)
     objects.push([v,()=>{
-      if (id===target?.[0]) {
-        c.strokeStyle=reason?'#ff926d':rate>=50?'#94ffbf':rate?'#fff4ac':'#ffffff99'
-        c.lineWidth=1.5
-        c.beginPath()
-        c.ellipse(u,v,14+Math.sin(t*4),5,0,0,7)
-        c.stroke()
-      }
       const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90
       if(hidden){
         if(key==='ditto'){oval(u,v-5,9,8,'#817f85');oval(u-3,v-9,4,3,'#b7b0b5');rect(u+2,v-6,2,2,'#321d3c')}
@@ -1163,30 +1490,38 @@ export function draw(c,s,me,w,h,t) {
     }])
   }
   s.players.forEach((p,i)=>{
-    if(p.region!==region) return
+    if(p.region!==region) { companions.delete('f'+i); companions.delete('escort'+i); return }
     const [a,b]=pos[i], angle=p.face*Math.PI/4
     const id=ids[p.lead]
     // Size from the idle frame so changing gait never rescales a companion.
     const bounds=art.imgs[id+'Idle']?.bounds
     // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
-    const [px,py]=smooth('f'+i,a+(i?21:-21)+Math.sin(angle)*4,b+6-Math.cos(angle)*10,blend*.45)
+    const follower=trailCompanion('f'+i,a,b,p.face,i?18:-18,dt,s.scene)
+    const [px,py]=follower.pos
     const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
     objects.push([behind ? -1 : py,()=>{
-      const bb=fx.bob(t,'f'+i,p.moving)
       c.save()
-      c.translate(px,py+bb.dy)
-      c.scale(bb.sx,bb.sy)
-      sprite(id,0,0,p.face,p.moving?'Walk':'Idle',size*(p.scale||1),undefined,!!p.shiny)
+      if(behind)c.globalAlpha*=.5
+      actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
+      sprite(id,px,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
       c.restore()
     }])
     // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=s.scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     if(escort && ids[escort[0]]){
-      const [ex,ey]=smooth('escort'+i,a+(i?-20:20)-Math.sin(angle)*14,b+8+Math.cos(angle)*12,blend*.35)
-      objects.push([ey,()=>sprite(ids[escort[0]],ex,ey,p.face,p.moving?'Walk':'Idle',.62)])
-    }
+      const companion=trailCompanion('escort'+i,a,b,p.face,i?-25:25,dt,s.scene)
+      const [ex,ey]=companion.pos
+      const overlap=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-ex)<16 && Math.abs(v-ey)<20)
+      objects.push([overlap ? -1 : ey,()=>{
+        c.save()
+        if(overlap)c.globalAlpha*=.5
+        actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
+        sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
+        c.restore()
+      }])
+    } else companions.delete('escort'+i)
     if(p.moving && !indoor && !p.sneak && t-stepAt[i]>.26){
       stepAt[i]=t
       fx.dust(a,b,{dir:Math.sin(angle)<0?0:Math.PI})
@@ -1194,7 +1529,7 @@ export function draw(c,s,me,w,h,t) {
     objects.push([b,()=>{
       const tag=couch?.tags?.[i]
       if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      hero(art.dressed(p.look,p.outfit),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=couch?.prompts ? couch.prompts[i] : i===me && couch ? couchAct : ''
       if (act) {
@@ -1241,22 +1576,16 @@ export function draw(c,s,me,w,h,t) {
   const lamps=(couch?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:indoor?[...lamps,{x:132,y:49,r:60,color:'#ffe67c'}]:[...lightsCache,...lamps]})
+    lights:[...lightsCache,...lamps]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
   if(!indoor && wet)fx.rain(c,view,dt,wet)
-  // 动作键要作用的那个东西描一圈亮边；画在夜色之后，晚上也一样醒目。
+  if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
+  // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t)
   const tv=document.documentElement.classList.contains('tv')
   const room=edgeRoom(view)
-  // 故事目标：只在画面里时头顶一个红色「!」。不再在画面边缘画一直指着目标的红箭头（玩家觉得打扰），
-  // 想找目标看小地图或世界地图。
-  const gp=goalPoint(s.scene.goal,region,map.gates)
-  // 目标在别的区域时，感叹号挂在该走的出口路牌上。
-  // 商店里目标在别处、感叹号挂在出口上时，它只是个暗黄小点，不抢动作键和柜台的风头；别的屋子照旧是红色「!」。
-  const quiet=gp && !gp.here && !!index.shops?.includes(region)
-  if(gp && gp.x>x-20 && gp.x<x+w+20 && gp.y>y && gp.y<y+h+50) goalBadge(c,gp.x,gp.y-(gp.here?0:12),t,quiet)
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
   s.players.forEach((p,k)=>{
     // 同屏双人时两人总在屏幕上（合屏或分屏），不需要箭头。
@@ -1304,16 +1633,19 @@ export function showPortrait(canvas,key,paint) {
 }
 export function battleUI(ui,a,transmit) {
   if(a.trial){
-    ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small></div><button id="retreat">撤退</button></section>')
-    $('retreat').onclick=()=>transmit('retreat')
+    const control=a.canRetreat===false?'<small class="gymMatchRule">馆主战 · 无法撤退</small>':
+      '<button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button>'
+    ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small><small id="battleMoney"></small></div>'+control+'</section>')
+    if($('retreat')) $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
     return
   }
   ui.insertAdjacentHTML('beforeend',
     '<section id="encounterBar"><div><strong>'+map.forms[a.key]+'　Lv.'+a.level+'</strong>'+
-    '<small id="wildHp"></small></div><button id="retreat">撤退</button></section>')
+    '<small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button></section>')
   $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
 }
 export function updateBattle(a) {
+  if($('battleMoney') && a.wallet!=null) $('battleMoney').textContent=a.wallet+' 金币'
   if(a.trial && $('trialPhase')){
     $('trialPhase').textContent=a.phase?'第二阶段 · 护盾与绝招':a.duel?'劲敌对战':a.coop?'双人协作':'独自挑战'
     $('encounterBar').classList.toggle('opening',!!a.phase)
@@ -1327,6 +1659,12 @@ export function updateBattle(a) {
 // The same sheet hosts the party, the regional guide and the trainer's private album.
 const elements={water:'水',fire:'火',electric:'电',rock:'岩石',ground:'地面',grass:'草',ice:'冰',steel:'钢',
   ghost:'幽灵',dark:'恶',psychic:'超能',poison:'毒',fighting:'格斗',normal:'一般',dragon:'龙',flying:'飞行',bug:'虫',fairy:'妖精'}
+function typeBadges(form) {
+  const row=index.catalog[form]
+  const types=[row[0],row[6]].filter(Boolean)
+  return '<span class="monTypes" aria-label="属性">'+types.map(t=>
+    '<span class="monType" data-type="'+t+'">'+(elements[t]||t)+'</span>').join('')+'</span>'
+}
 const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事',hook:'车站'}
 // 队伍面板：点一只伙伴弹出小菜单（查看 / 换位 / 设为随行 / 寄存或入队）。
 // group 是当前分页；menu 是开着菜单的那只；crewView 是展开详情的那只；
@@ -1349,16 +1687,32 @@ function imageTag(k,shiny=false){
 function fillIcons(){
   for(const canvas of $('sheetBody').querySelectorAll('[data-form]'))showPortrait(canvas,canvas.dataset.form,portrait)
 }
+// 已按当前形态、等级计算的实战基础属性，使用战斗引擎导出的未取整数值。
+export function memberStats(m,data) {
+  const g=data.statGrowth||{step:.02,until:10,late_step:.015,max_bonus:.48}
+  const boost=1+Math.min(g.max_bonus,g.step*(Math.min(m.level,g.until)-1)+g.late_step*Math.max(0,m.level-g.until))
+  const base=data.formStats?.[m.form]||data.catalog[m.form].slice(3,6)
+  return base.map(value=>Math.max(1,Math.round(value*boost)))
+}
+const STAT_ICONS=[
+  ['体力','#ff8d9d','<path d="M12 21 3.6 12.8C-1 7.8 5.8 1.9 12 8c6.2-6.1 13-.2 8.4 4.8Z"/>'],
+  ['攻击','#f8d58b','<path d="M19 2 22 5 11 16 8 16 8 13Z"/><path d="m6 12 6 6-2 2-2-2-4 4-2-2 4-4-2-2Z"/>'],
+  ['防御','#88d5f4','<path d="M12 2 21 6v6c0 5-5 8-9 10-4-2-9-5-9-10V6Z"/><path d="m12 6 5 2v4c0 3-2 5-5 7" fill="none" stroke="#30586b" stroke-width="1.6"/>']
+]
+function statRow(m) {
+  return '<span class="monStats">'+memberStats(m,index).map((value,i)=>{
+    const [label,color,path]=STAT_ICONS[i]
+    return '<span class="monStat" title="'+label+'" aria-label="'+label+' '+value+'"><svg viewBox="0 0 24 24" aria-hidden="true" fill="'+color+'">'+path+'</svg>'+value+'</span>'
+  }).join('')+'</span>'
+}
 function memberInfo(n){
   const m=state.scene.book[n], k=m.form
-  const [type,moves,ult,hp,atk,def,secondary]=index.catalog[k]
-  const boost=1+(m.level-1)*.02
+  const [type,moves,ult,,,,secondary]=index.catalog[k]
   const status=[type,secondary].filter(Boolean).map(v=>elements[v]||v).join(' / ')
   const list=moves.join('　·　')
   return '<section class="memberDetail"><strong>'+map.forms[k]+'　'+status+'</strong><small>'+
     [n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
-    '</small><p>体力 '+Math.round(hp*boost)+'　攻击 '+Math.round(atk*boost)+'　防御 '+Math.round(def*boost)+
-    '</p><p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
+    '</small>'+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
 }
 // 队伍面板的签名：队伍顺序和每只伙伴的样子（进化、升级、新收服进电脑箱）变了才重画。
 function crewKey(trip,book){
@@ -1504,9 +1858,9 @@ function partyPage(){
     if(bulk)btn.setAttribute('aria-pressed',chosen)
     const marks=(bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':'')+
       (at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
-    btn.innerHTML=imageTag(m.form,m.shiny)+'<span>'+marks+(m.shiny?'✦ ':'')+map.forms[m.form]+'　Lv.'+m.level+
+    btn.innerHTML=imageTag(m.form,m.shiny)+'<span>'+marks+(m.shiny?'✦ ':'')+map.forms[m.form]+'　Lv.'+m.level+typeBadges(m.form)+
       '<small>'+(bulk&&locked[n]?locked[n]:(n===0?'初始伙伴':title(m.area))+' · '+index.skills[m.form])+'</small>'+
-      '<progress value="'+(m.next?m.xp-m.floor:1)+'" max="'+(m.next?m.next-m.floor:1)+'"></progress></span>'
+      '<progress value="'+(m.next?m.xp-m.floor:1)+'" max="'+(m.next?m.next-m.floor:1)+'"></progress></span>'+statRow(m)
     btn.disabled=busy||pick?.kind==='swap'&&pick.from===n||!!bulk&&!!locked[n]
     btn.onclick=()=>{
       if(bulk){
@@ -1533,13 +1887,13 @@ function partyPage(){
     if(menu!==n)return
     // 小菜单就在这一行下面，手柄按下就能走进去。
     const items=at>=0?[
-      ['view','查看'],
+      ['view','招式'],
       ['swap','换位',team.length<2],
       ['lead',at===0?'随行中':'设为随行',at===0],
       ['box','寄存',team.length<=1],
       ['release','放生',team.length<=1||!!locked[n]],
     ]:[
-      ['view','查看'],
+      ['view','招式'],
       ['in',team.length>=6?'入队 · 换下谁':'入队'],
       ['release','放生',!!locked[n]],
     ]
@@ -1623,25 +1977,33 @@ function showCrew(){
   menu=crewView=-1
   pick=null
   bulk=ask=null
-  send('axis',[0,0])
   partyPage()
-  $('fieldSheet').showModal()
 }
 function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-function guide(tab='local'){
+function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
-  if(!$('fieldSheet').open)send('axis',[0,0])
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
-    '</strong></header><div class="tripTabs"><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
-  for(const page of ['local','friends','memory'])$(page+'Page').onclick=()=>guide(page)
+    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
+  for(const page of ['next','local','friends','memory'])$(page+'Page').onclick=()=>guide(page)
   $(tab+'Page').classList.add('gold')
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
   const body=$('guideBody')
-  if(tab==='local'){
+  if(tab==='next'){
+    const goal=state.scene.goal
+    body.innerHTML='<section class="journalHint">'+(goal?
+      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p><button id="journalMap" class="gold">在地图上查看</button>':
+      '<p>暂时没有新的剧情线索，可以继续自由探索。</p>')+'</section>'
+    if(goal) $('journalMap').onclick=()=>{
+      trackGoal=true
+      openMenu('map')
+      const marker=$('mapRegions').querySelector('.regionTile.goal')
+      marker?.focus({preventScroll:true})
+    }
+  }else if(tab==='local'){
     const p=state.players[seat].pos
     const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
     const trails=a.spots.filter(s=>s.hidden && s.stage>0)
@@ -1699,16 +2061,12 @@ function guide(tab='local'){
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     art.photo($('pairPhoto'),state.players,[0,0],false)
   }
-  if(!$('fieldSheet').open)$('fieldSheet').showModal()
 }
 function guideKey(a){
-  return [a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
-  $('tripButton').hidden=false
-  const label='手记 · '+a.sky
-  if($('tripButton').textContent!==label)$('tripButton').textContent=label
   if(sheet.open && $('crew') && $('crew').dataset.key!==crewKey(a,state.scene.book)){
     crewBusy=0
     partyPage()
@@ -1721,10 +2079,15 @@ function tripUpdate(a){
       $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
         (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
         (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
-        '<p>'+point.text+'</p><div class="pointButtons"></div></section>'
+        '<p>'+point.text+'</p>'+
+        (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">馆主战无法撤退。落败会扣除一半金币。</p>':'')+
+        '<div class="pointButtons"></div></section>'
       for(const [cmd,label] of point.buttons){
         const b=document.createElement('button')
-        b.textContent=label
+        const site=a.spots.find(s=>s.id===point.id)
+        const grade=cmd==='coop'?site?.coopDifficulty:cmd==='fight'?site?.difficulty:null
+        b.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
+        if(grade)b.dataset.difficulty=grade
         b.dataset.resolve=cmd
         if(cmd==='help'||cmd==='fight')b.className='gold'
         b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd])}
@@ -1750,6 +2113,6 @@ function tripUpdate(a){
   }
 }
 
-// 拉线小游戏的按住 / 松开：键盘空格或 E、同屏手柄 A / X 都从 game.js 走这里。
+// 手柄和键盘的收线按键与触屏按钮共用同一入口。
 export function reelActive() { return fishing.active() }
-export function reelHold(on) { fishing.hold(on) }
+export function reelTap(key) { fishing.tap(key) }

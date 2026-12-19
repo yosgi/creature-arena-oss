@@ -125,12 +125,41 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'interact', 'chip': None}, r[5])        # 冷却中不给（A4）
         self.assertEqual({'primary': None, 'chip': None}, r[6])              # 钓鱼时动作区让给收线（A8）
         self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[7])
-        self.assertEqual({'primary': 'interact', 'chip': 'counter'}, r[8])
-        self.assertEqual({'primary': None, 'chip': 'counter'}, r[9])
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[8])
+        self.assertEqual({'primary': None, 'chip': None}, r[9])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[10])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[11])          # 好友打趴的：灰的，只在没别的事时出现
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])      # 没球了：不给偷投
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[13])
+
+    def test_nearby_interaction_limits(self):
+        r = self.run_node("""
+          const near=f.withinInteraction
+          console.log(JSON.stringify([
+            near(43,'door'),near(44,'door'),near(34,'talk',true),near(35,'talk',true),
+            near(33,'surface'),near(34,'surface'),near(67,'wild'),near(68,'wild'),
+            f.pickInteract([],JSON.stringify({talk:1}))
+          ]))
+        """)
+        self.assertEqual([True,False,True,False,True,False,True,False,None],r)
+
+    def test_facing_priority(self):
+        r = self.run_node("""
+          const F=f.facingTarget
+          const back={id:'back',d:10,talk:true,front:false}
+          const front={id:'front',d:42,front:true}
+          const nearWild={act:'challenge',d:12,tier:2,front:false}
+          const ahead={act:'interact',d:42,tier:1,front:true}
+          console.log(JSON.stringify([
+            F(0,0,24),F(2,-24,0),F(4,0,-24),F(6,24,0),
+            F(0,0,-24),F(2,24,0),F(4,24,0),
+            f.pickInteract([back,front],JSON.stringify('back')).id,
+            a.pickAction([nearWild,ahead],'challenge').primary,
+            a.pickAction([{...nearWild,front:true},{...ahead,front:false}],'interact').primary
+          ]))
+        """)
+        self.assertEqual([True,True,True,True,False,False,False,
+                          'front','interact','challenge'], r)
 
     def test_interact_target_is_sticky(self):
         r = self.run_node("""
@@ -153,8 +182,8 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'interact', 'chip': None}, r[0])      # 走远了的伙伴不占副键
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[1])     # 身边没别的事时才显示（灰的）
         self.assertEqual({'primary': 'counter', 'chip': 'interact'}, r[2]) # 站在柜台前：买东西是主键
-        self.assertEqual({'primary': 'interact', 'chip': 'counter'}, r[3]) # 离得远：只是个小副键
-        self.assertEqual({'primary': None, 'chip': 'counter'}, r[4])       # 屋里没别的事也不升成主键
+        self.assertEqual({'primary': 'interact', 'chip': None}, r[3])      # 离开柜台后不再显示
+        self.assertEqual({'primary': None, 'chip': None}, r[4])             # 离得远清除柜台提示
         self.assertEqual({'primary': 'counter', 'chip': None}, r[5])
 
     def test_focus_mapping(self):
@@ -168,8 +197,8 @@ class ActionButton(unittest.TestCase):
         """)
         C = r[14]
         self.assertEqual({'shape': 'person', 'color': C['talk']}, r[0])
-        self.assertEqual({'shape': 'tile', 'color': C['talk']}, r[1])      # 路牌没有精灵：圆角框
-        self.assertEqual({'shape': 'prop', 'color': C['item']}, r[2])      # 树、石头沿轮廓描
+        self.assertEqual({'shape': 'tile', 'color': C['talk']}, r[1])      # 路牌用脚下细圈
+        self.assertEqual({'shape': 'prop', 'color': C['item']}, r[2])      # 树、石头用脚下细圈
         self.assertEqual('prop', r[3]['shape'])
         self.assertEqual('tile', r[4]['shape'])                            # 钓鱼点：水面那一格
         self.assertEqual('tile', r[5]['shape'])
@@ -178,11 +207,31 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'shape': 'wild', 'color': C['battle']}, r[8])
         self.assertEqual({'shape': 'wild', 'color': C['throw']}, r[9])
         self.assertEqual({'shape': 'partner', 'color': C['duel']}, r[10])
-        self.assertEqual({'shape': 'desk', 'color': C['item']}, r[11])  # 柜台没有精灵：框住里屋的台子
+        self.assertEqual({'shape': 'desk', 'color': C['item']}, r[11])  # 柜台前画细圈
         self.assertIsNone(r[12])
         self.assertIsNone(r[13])
         self.assertNotEqual(C['battle'], C['throw'])
         self.assertTrue(r[15])
+
+    def test_wild_outline_matches_difficulty(self):
+        r = self.run_node("""
+          const grades=['weak','medium','strong']
+          console.log(JSON.stringify(grades.map(grade=>[
+            a.focusFor('challenge',null,grade).color,
+            a.focusFor('throw',null,grade).color,
+            a.DIFFICULTY_COLORS[grade]
+          ])))
+        """)
+        self.assertEqual([['#91d397']*3,['#f8ce76']*3,['#f39b8c']*3],r)
+
+    def test_member_stats_follow_progression_and_raw_form_values(self):
+        r=self.run_node("""
+          const data={formStats:{wartortle:[229.6,11.99,14.17]},
+            statGrowth:{step:.02,until:10,late_step:.015,max_bonus:.48}}
+          const levels=[1,5,10,20,30]
+          console.log(JSON.stringify(levels.map(level=>f.memberStats({form:'wartortle',level},data))))
+        """)
+        self.assertEqual([[230,12,14],[248,13,15],[271,14,17],[305,16,19],[340,18,21]],r)
 
 
 class Wiring(unittest.TestCase):
@@ -200,24 +249,14 @@ class Wiring(unittest.TestCase):
 
     def test_pad_and_keys(self):
         game = (WEB / 'game.js').read_text(encoding='utf-8')
-        pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['Start'"))]
+        pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['L3'"))]
         self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)   # A 永远不接邀请
         self.assertIn("['X', ['reel', 'chip']]", pad)
-        self.assertIn("['Y', ['acceptTrip']]", pad)
+        self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
         self.assertIn("if (k === 'y') tapIf('acceptTrip')", game)
         self.assertIn("if (e.y) tapIf('acceptTrip')", game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
-
-
-    def test_tutorial_names_the_buttons_not_the_verbs(self):
-        # 评审 C6：身边有居民时 E / A 是「对话」，「挑战」在副键上。教程只说哪个是主按钮、副键，
-        # 做什么看按钮上的字，不再写「E / 空格 挑战」「A 挑战」。
-        tut = (WEB / 'tutorial.js').read_text(encoding='utf-8')
-        for wrong in ("['E / 空格', '挑战']", "['E / 空格', '投球']", "[m.a, '挑战']", "[m.a, '投球']", '右下角「挑战」'):
-            self.assertNotIn(wrong, tut)
-        self.assertIn("['E / 空格', '主按钮'], ['F', '副键']", tut)
-        self.assertIn("[m.a, '主按钮'], [m.x, '副键']", tut)
 
 
 if __name__ == '__main__':

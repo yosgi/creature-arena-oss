@@ -57,6 +57,47 @@ def target(f, i=0, level=2, rank=0):
     return m
 
 
+class GearEffects(unittest.TestCase):
+    def equip(self,f,slot,key):
+        f.life.wardrobe[0].append(key)
+        f.act(0,'use',['outfit',key] if slot=='outfit' else ['accessory',slot,key])
+
+    def test_capture_speed_and_fishing(self):
+        f=field()
+        self.equip(f,'hand','star_wand')
+        self.equip(f,'head','heart_glasses')
+        self.assertEqual(8,shop.ball_bonus(f,0,False))
+        self.equip(f,'outfit','explorer')
+        self.equip(f,'back','red_cape')
+        self.assertEqual(1.15,shop.equipped(f,0,'speed',1))
+        self.equip(f,'outfit','fisher')
+        f.life.bags[0]['bait']=1
+        f.life.cast(f,0,Z('tide_town'),0,0)
+        self.assertTrue(f.life.lines[0]['bait'])
+        self.assertEqual(1,f.life.bags[0]['bait'])
+        self.assertEqual(1,f.life.saved_bags()[0]['bait'])
+
+    def test_equipped_sword_and_wings_enable_field_abilities(self):
+        from skills import BY_ID
+        f=field()
+        obstacle=BY_ID[18]
+        f.players[0].update(region=obstacle['z'],pos=center(52,6))
+        f.books[0][0]=member('squirtle',1,obstacle['z'])
+        self.assertIsNone(f.skill_user(0,'cut'))
+        self.equip(f,'hand','silver_sword')
+        f.use_skill(0,obstacle['id'])
+        self.assertTrue(f.is_open(0,obstacle))
+        f.signs[0].add(Z('ranch'))
+        f.act(0,'fly',Z('ranch'))
+        self.assertEqual(obstacle['z'],f.players[0]['region'])
+        self.equip(f,'back','angel_wings')
+        self.assertTrue(f.view(0)['canFly'])
+        f.act(0,'fly',Z('ranch'))
+        self.assertEqual(Z('ranch'),f.players[0]['region'])
+        f.act(0,'use',['accessory','back',''])
+        self.assertFalse(f.view(0)['canFly'])
+
+
 class Catalogue(unittest.TestCase):
     def test_badge_gates_match_on_every_shelf_and_special(self):
         # 评审 E4：每日特价、雾港修船坊都不能比常规货架更早卖经验点心、强身剂、罗盘。
@@ -100,7 +141,22 @@ class Catalogue(unittest.TestCase):
         shelves = [tuple(sorted(r[0] for r in rows)) for rows in shop.EXTRA.values()]
         self.assertEqual(len(shelves), len(set(shelves)))
 
-    def test_original_rows_stay_first(self):
+    def test_town_shops_keep_regular_stock_and_specials_in_their_categories(self):
+        categories = {
+            'room.lab': set(shop.BALL_KINDS),
+            'room.photo_studio': set(shop.OUTFITS),
+            'room.tackle_shop': {'bait','compass'},
+            'room.bakery': {'bread','snack','tonic'},
+        }
+        f = field()
+        for room, allowed in categories.items():
+            panel = at_counter(f, room)
+            actual = {row[0] for row in panel['offers']}
+            self.assertTrue(actual)
+            self.assertTrue(actual <= allowed, (room, actual - allowed))
+            self.assertTrue({row[0] for row in shop.SPECIALS[room]} <= allowed)
+
+    def test_base_rows_stay_first(self):
         f = field()
         for n, rows in GOODS.items():
             offers = shop.offers(f.life, f, 0, n, rows)
@@ -303,6 +359,22 @@ class Balls(unittest.TestCase):
         bag.update(ballPick='ball_night', ball_night=0, balls=3)
         f.act(0, 'throw', m['id'])
         self.assertEqual(2, bag['balls'])
+
+    def test_last_ball_advances_to_next_owned_and_persists_pick(self):
+        f = field()
+        m = target(f)
+        bag = f.life.bags[0]
+        bag.update(balls=0, ball_feather=1, ball_night=0, ball_dream=2, ballPick='ball_feather')
+        f.act(0, 'throw', m['id'])
+        self.assertEqual(0, bag['ball_feather'])
+        self.assertEqual('ball_dream', bag['ballPick'])
+        self.assertEqual('ball_dream', f.view(0)['ball'])
+        bag['ball_feather'] = 1
+        self.assertEqual('ball_dream', shop.ball_kind(f.life, 0))
+        bag['ball_dream'] = 0
+        self.assertEqual('ball_feather', shop.ball_kind(f.life, 0))
+        bag['ball_feather'] = 0
+        self.assertEqual('balls', shop.ball_kind(f.life, 0))
 
 
 class Effects(unittest.TestCase):
@@ -580,7 +652,7 @@ class Outfits(unittest.TestCase):
     def test_buy_once_equip_free_and_validate(self):
         f = field()
         f.life.coins[0] = 200
-        at_counter(f, 'room.lab')
+        at_counter(f, 'room.photo_studio')
         self.assertIn('换上了', buy(f, 'trainer'))
         self.assertEqual(140, f.life.coins[0])
         self.assertEqual('trainer', f.players[0]['outfit'])
@@ -599,6 +671,32 @@ class Outfits(unittest.TestCase):
         self.assertNotIn('outfit', f.players[1])
         self.assertEqual(['trainer'], f.view(0)['wardrobe'])
         self.assertEqual([], f.view(1)['wardrobe'])
+
+    def test_independent_cosmetic_slots(self):
+        f = field()
+        f.life.coins[0] = 500
+        at_counter(f, 'room.photo_studio')
+        for key in ('rose_dress','star_wand','round_shield','fairy_wings','cat_ears'):
+            self.assertIn('换上了', buy(f,key))
+        p=f.players[0]
+        self.assertEqual('rose_dress',p['outfit'])
+        self.assertEqual({'hand':'star_wand','offhand':'round_shield','back':'fairy_wings','head':'cat_ears'},p['accessories'])
+        self.assertEqual(p['accessories'],f.view(0)['accessories'])
+        coins=f.life.coins[0]
+        for cmd in (['accessory','head','star_wand'],['accessory','hand','silver_sword'],
+                    ['outfit','star_wand'],['accessory',[], 'cat_ears']):
+            f.act(0,'use',cmd)
+        self.assertEqual('star_wand',p['accessories']['hand'])
+        self.assertEqual('rose_dress',p['outfit'])
+        f.act(0,'use',['accessory','hand',''])
+        self.assertNotIn('hand',p['accessories'])
+        f.act(0,'use',['accessory','hand','star_wand'])
+        f.act(1,'use',['accessory','hand','star_wand'])
+        self.assertNotIn('accessories',f.players[1])
+        self.assertEqual(coins,f.life.coins[0])
+        shop.clean_save(f)
+        self.assertEqual('fairy_wings',p['accessories']['back'])
+        self.assertEqual('cat_ears',p['accessories']['head'])
 
     def test_wizard_needs_badges(self):
         f = field()
@@ -635,15 +733,18 @@ class Saves(unittest.TestCase):
             r = room(folder)
             f = r.game.field
             f.life.coins[0] = 300
-            at_counter(f, 'room.bakery')
+            at_counter(f, 'room.photo_studio')
             buy(f, 'baker')
+            buy(f, 'star_wand')
+            buy(f, 'fairy_wings')
             f.life.bags[0].update(charm=2, ball_feather=4, ballPick='ball_feather')
             f.life.effects[0]['charm'] = f.now+50
             f.life.deals[0]['room.bakery'] = 3
             saves.checkpoint(r)
             g = restored(r.path).game.field
             self.assertEqual('baker', g.players[0]['outfit'])
-            self.assertEqual(['baker'], g.life.wardrobe[0])
+            self.assertEqual(['baker','star_wand','fairy_wings'], g.life.wardrobe[0])
+            self.assertEqual({'hand':'star_wand','back':'fairy_wings'},g.players[0]['accessories'])
             self.assertEqual((2, 4, 'ball_feather'), (g.life.bags[0]['charm'], g.life.bags[0]['ball_feather'], g.life.bags[0]['ballPick']))
             self.assertEqual([['charm', 50]], g.life.view(g, 0)['effects'])
             self.assertEqual({'room.bakery': 3}, g.life.deals[0])

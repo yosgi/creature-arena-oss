@@ -4,13 +4,18 @@ const path = require('node:path')
 const url = process.argv[2] || 'http://127.0.0.1:18884/'
 const errors = []
 const shot = (p,name) => p.screenshot({ path:path.join(__dirname,'../../build/prologue-check/wild-'+name+'.png') })
-const click = (p,id) => p.locator('#'+id).click({timeout:5000})
+const menuPages = { clock:'bag', wildBook:'team', tripButton:'journal' }
+const click = async (p,id) => {
+  const page = menuPages[id]
+  if (!page) return p.locator('#'+id).click({timeout:5000})
+  if (!await p.locator('#fieldSheet').evaluate(el=>el.open))
+    await p.locator('#fieldMenu').click({timeout:5000})
+  await p.locator('[data-menu-page="'+page+'"]').click({timeout:5000})
+}
 async function screen(browser,mobile) {
   const p=await browser.newPage(mobile ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true} :
     {viewport:{width:1060,height:670}})
   p.setDefaultTimeout(7000)
-  // 新手教程另有检查；这里先标记看过，免得提示卡挡住按钮。
-  await p.addInitScript(()=>{ for(const k of ['keyboard','touch','pad']) try{localStorage.setItem('summer.tutorial.story.'+k,'1')}catch{} })
   p.on('pageerror',e=>{errors.push(e.message); if(errors.length<4) console.log(e.stack)})
   p.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
   // Observe accepted snapshots even when the browser changes to the local data channel.
@@ -21,27 +26,17 @@ async function screen(browser,mobile) {
   })
   return p
 }
-// 钓鱼：等浮漂猛沉（轻点时不提竿），提竿，再用拉线机器人收线。机器人照着 #reelGame 上的数字按住 / 松开，
-// 手机用按住 #reel（pointer 事件），电脑用空格键。返回收获：'loot' / 'mon' / 'gone' / 'miss'（没拉上来）。
+// 钓鱼：等浮漂猛沉后提竿，在倒计时内按提示键。
 async function reelBot(p,how){
-  const box=await p.locator('#reel').boundingBox()
-  if(how!=='key') await p.mouse.move(box.x+box.width/2,box.y+box.height/2)
-  let down=false, last=null
-  const press=async want=>{
-    if(want===down) return
-    down=want
-    if(how==='key') await (want?p.keyboard.down(' '):p.keyboard.up(' '))
-    else await (want?p.mouse.down():p.mouse.up())
+  let last=null
+  for(let n=0;n<6;n++){
+    const cue=await p.evaluate(()=>{const g=document.querySelector('#reelGame.show');return g?{...g.dataset}:null})
+    if(!cue) break
+    last=cue
+    if(how==='key') await p.keyboard.press(cue.key)
+    else await p.locator('[data-fish-key="'+cue.key+'"]').click()
+    await p.waitForFunction(turn=>{const g=document.querySelector('#reelGame.show');return !g || g.dataset.turn!==turn},cue.turn,{timeout:4000})
   }
-  for(let n=0;n<600;n++){
-    const s=await p.evaluate(()=>{const g=document.querySelector('#reelGame.show');return g?{...g.dataset}:null})
-    if(s) last=s
-    if(!s || s.result) break
-    const fish=+s.fish, zone=+s.zone, size=+s.size, vel=+s.vel
-    await press(zone+size/2+vel*Math.abs(vel)/6<fish)
-    await p.waitForTimeout(20)
-  }
-  await press(false)
   return last
 }
 async function fishOnce(p,how,shots){
@@ -63,14 +58,9 @@ async function fishOnce(p,how,shots){
   else await p.locator('#reel').click({force:true,noWaitAfter:true})
   if(!await p.waitForSelector('#reelGame.show',{timeout:2500}).then(()=>true,()=>false))
     return 'miss:'+(await p.evaluate(()=>window.testRoom.scene.notice?.[1]))
-  const bot=reelBot(p,how)
-  if(shots) {
-    await shot(p,shots+'-plunge')
-    await p.waitForTimeout(1500)
-    await shot(p,shots+'-reel')
-  }
-  const local=await bot
-  await p.waitForSelector('#reel',{state:'hidden',timeout:20000})
+  if(shots) await shot(p,shots+'-reel')
+  const local=await reelBot(p,how)
+  await p.waitForSelector('#reelGame',{state:'hidden',timeout:20000})
   const after=await p.evaluate(()=>window.testRoom.scene.haul)
   if(!after || after[0]===haul) return 'lost:'+(local?.result||'?')+':'+(await p.evaluate(()=>window.testRoom.scene.notice?.[1]))
   await p.waitForSelector('#haulCard.show',{timeout:3000})
@@ -190,7 +180,7 @@ async function test() {
       // 走路按服务器时钟（每轮固定推进 75ms，实际约 80 像素/秒），沉船湾从网边走到断桅约 13 格、5～6 秒，
       // 默认 7 秒超时只剩一秒余量，机器一忙就超时。这里按走路时间给足余量。
       const reach=p=>p.waitForSelector('#point',{timeout:25000})
-      await b.waitForSelector('#tripButton')
+      await b.waitForSelector('#fieldMenu')
       await click(b,'wildBook')
       await check(b,'team')
       await click(b,'boxTab')
@@ -209,7 +199,7 @@ async function test() {
       await Promise.all([a,b].map(p=>p.waitForSelector('.engine.active',{timeout:50000})))
       await check(b,'duel')
       await click(a,'retreat')
-      await b.waitForSelector('#tripButton')
+      await b.waitForSelector('#fieldMenu')
       await click(b,'tripButton')
       await b.locator('[data-site="tide"]').click()
       await reach(b)
@@ -219,7 +209,7 @@ async function test() {
       await Promise.all([a,b].map(p=>p.waitForSelector('.engine.active',{timeout:30000})))
       await check(b,'coop')
       await click(b,'retreat')
-      await b.waitForSelector('#tripButton')
+      await b.waitForSelector('#fieldMenu')
       await check(b,'outside')
       await click(b,'atlas')
       await b.locator('#exits button').filter({hasText:'沉船湾'}).click()
@@ -235,7 +225,7 @@ async function test() {
       await b.locator('[data-resolve="help"]').click()
       await b.waitForFunction(()=>window.testRoom.scene.trip.stats.rescues===1)
       await b.reload()
-      await b.waitForSelector('#tripButton')
+      await b.waitForSelector('#fieldMenu')
       await check(b,'bay')
       assert.equal(await b.evaluate(()=>window.testRoom.scene.trip.stats.rescues),1)
       assert(!await b.evaluate(()=>window.testRoom.scene.trip.spots.some(s=>s.id==='net0')))
@@ -250,9 +240,10 @@ async function test() {
       const bag=async p=>p.evaluate(()=>window.testRoom.scene.bag)
       await a.keyboard.press('b')
       await a.waitForSelector('#inventory')
-      // 衣柜：还没买衣服时只有「原本的样子」，而且是穿着的。
-      assert.equal(await a.locator('#wardrobe [data-outfit=""][aria-pressed="true"]').count(),1)
+      assert.equal(await a.locator('#wardrobe').count(),0)
       await shot(a,'bag-desktop')
+      await a.locator('[data-menu-page="wardrobe"]').click()
+      assert.equal(await a.locator('#wardrobe [data-slot="outfit"][data-outfit=""][aria-pressed="true"]').count(),1)
       await click(a,'closeSheet')
       await click(b,'clock')
       await shot(b,'bag')
@@ -279,7 +270,7 @@ async function test() {
       await b.waitForFunction(()=>!window.testRoom.scene.bag.autoBait)
       await click(b,'closeSheet')
       await b.reload()
-      await b.waitForSelector('#clock')
+      await b.waitForSelector('#fieldMenu')
       assert.equal((await bag(b)).balls,15)
       assert.equal((await bag(b)).autoBait,false)
       await b.setViewportSize({width:320,height:568})
@@ -516,7 +507,7 @@ async function test() {
         await shot(b,'evolution')
         await b.keyboard.press('Enter')
       } else await click(b,'ok')
-      await b.waitForSelector('#wildBook')
+      await b.waitForSelector('#fieldMenu')
       if (result.after.form!==result.before.form) {
         await b.waitForTimeout(360)
         await shot(b,'evolved-field')
@@ -548,7 +539,7 @@ async function test() {
       await b.waitForFunction(()=>window.testRoom.players[1].slot===1)
       await click(b,'closeSheet')
       await b.reload()
-      await b.waitForSelector('#wildBook')
+      await b.waitForSelector('#fieldMenu')
       assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.balls),10-spent)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book[0].xp),result.after.xp)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),2)
@@ -556,7 +547,7 @@ async function test() {
       await click(b,'challenge')
       await b.waitForSelector('.engine.active',{timeout:35000})
       await click(b,'retreat')
-      await b.waitForSelector('#wildBook')
+      await b.waitForSelector('#fieldMenu')
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book[1].xp),await b.evaluate(()=>window.testRoom.scene.book[1].floor))
       assert.deepEqual(errors,[])
       console.log('FIELD BATTLE PASS')
@@ -604,7 +595,7 @@ async function test() {
       await b.waitForSelector('#evoCeremony .evoOk:enabled',{timeout:10000})
       await b.keyboard.press('Enter')
     } else await click(b,'ok')
-    await b.waitForSelector('#wildBook')
+    await b.waitForSelector('#fieldMenu')
     for(let n=0;n<8 && await b.evaluate(()=>window.testRoom.scene.book.length)<2;n++){
       await b.waitForSelector('#throwBall:enabled')
       await click(b,'throwBall')

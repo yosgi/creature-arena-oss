@@ -103,18 +103,43 @@ function shinySheet(key) {
   shinyCache.set(key, im)
   return im
 }
-function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false) {
+// 随行精灵的素材有些帧在透明画布上移动了数个像素。逐帧对齐中心和底部，
+// 让走路、转向和待机都围绕同一个世界坐标，而不是沿着素材的空白边缘跳动。
+const spriteAnchors = new Map()
+function stableSpriteAnchor(key,w,h,n,frame,row) {
+  if(!spriteAnchors.has(key)){
+    const src=imgs[key], canvas=document.createElement('canvas')
+    canvas.width=src.width;canvas.height=src.height
+    const g=canvas.getContext('2d')
+    g.drawImage(src,0,0)
+    const pixels=g.getImageData(0,0,src.width,src.height).data
+    const anchors=[]
+    for(let r=0;r<Math.floor(src.height/h);r++)for(let k=0;k<n;k++){
+      let left=w,right=-1,bottom=-1
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(pixels[((r*h+y)*src.width+k*w+x)*4+3]<=100)continue
+        left=Math.min(left,x);right=Math.max(right,x);bottom=Math.max(bottom,y)
+      }
+      anchors.push(bottom<0?src.bounds:{mid:(left+right+1)/2,bottom:bottom+1})
+    }
+    spriteAnchors.set(key,anchors)
+  }
+  return spriteAnchors.get(key)[row*n+frame]||imgs[key].bounds
+}
+function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false, stable = false) {
   const key = id + anim,
     im = shiny ? shinySheet(key) : imgs[key]
   if (!im?.bounds) return
   const [w, h, n] = meta.sprites[key],
     k = floor(phase * (anim === 'Idle' ? 6 : 10)) % n
-  const { bottom, mid, width } = im.bounds
+  const row=mod(8-face,8)
+  const {bottom,mid}=stable?stableSpriteAnchor(key,w,h,n,k,row):im.bounds
+  const {width}=im.bounds
   if (!silhouette) oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
   c.drawImage(
     im,
     k * w,
-    mod(8 - face, 8) * h,
+    row * h,
     w,
     h,
     Math.round(x - mid * scale),
@@ -436,11 +461,19 @@ const OUTFIT_LOOKS = {
   knight: { hat: 'helmet', top0: '6f7888', top1: 'a6b0bf', top2: 'd8e0ea', bottom0: '474e5c', bottom1: '5f6878', accent0: 'c43f3a', accent1: 'e8665a' },
   festival: { hat: 'flower', top0: '212d66', top1: '314597', top2: '4b66c2', bottom0: '212d66', bottom1: '314597', accent0: 'ee7aa0', accent1: 'ffc2d6' },
 }
+Object.assign(OUTFIT_LOOKS, {
+  rose_dress: {hat:'flower', top0:'923e65',top1:'dc6793',top2:'f5a7c2',bottom0:'923e65',bottom1:'dc6793',accent0:'fff1dc',accent1:'fff7eb',skirt:['#923e65','#e77fa5','#fff1dc']},
+  blue_dress: {hat:'bow',top0:'364985',top1:'5884c8',top2:'a4d3ef',bottom0:'364985',bottom1:'5884c8',accent0:'cce6ff',accent1:'f5fbff',skirt:['#263d72','#70a1e0','#d9f1ff']},
+  green_dress: {hat:'flower',top0:'36634c',top1:'6a9e65',top2:'bada8a',bottom0:'36634c',bottom1:'6a9e65',accent0:'e5ed9d',accent1:'f5f2b2',skirt:['#396449','#83ae6b','#dced9c']},
+  purple_dress: {hat:'bow',top0:'55336b',top1:'8b61ac',top2:'c6a2de',bottom0:'55336b',bottom1:'8b61ac',accent0:'f0b7e2',accent1:'fff0f5',skirt:['#4e315e','#9e71bc','#efd1ed']},
+  gold_armor: {hat:'helmet',top0:'8a5b27',top1:'ce9c43',top2:'ffe2a0',bottom0:'795021',bottom1:'c19343',accent0:'9f4147',accent1:'ed7867'},
+})
 const dressedIds = new Map()
 // 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
-export function dressed(look, outfit) {
+export function dressed(look, outfit, accessories = {}) {
   const style = OUTFIT_LOOKS[outfit]
-  if (!style || !trainerAtlasImage || !Number.isInteger(look) || look < 0 || look > 7) return look
+  if (!trainerAtlasImage || !Number.isInteger(look) || look < 0 || look > 7) return look
+  if (!style) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + outfit
   if (!dressedIds.has(key)) {
     const own = travellerLooks[look]
@@ -449,17 +482,87 @@ export function dressed(look, outfit) {
     trainerSheets.push(buildSheet({ base: own.base, hat: style.hat, rules: [...rules, ...rulesOf(own.palette)] }))
     dressedIds.set(key, trainerSheets.length - 1)
   }
-  return dressedIds.get(key)
+  const id=dressedIds.get(key)
+  return style.skirt || Object.keys(accessories || {}).length ? {id,accessories,skirt:style.skirt} : id
 }
 
+// 小型像素饰品跟随人物姿态绘制；翅膀先画，手持和头饰后画。
+function costumeLayer(g, costume, direction, layer, bob, headY= -25) {
+  if (!costume || typeof costume !== 'object') return
+  const {accessories:a={},skirt}=costume
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
+  const pixels=(x,y,rows,colors)=>{
+    rows.forEach((row,j)=>[...row].forEach((n,i)=>{if(n!=='.')rect(x+i,y+j,1,1,colors[Number(n)])}))
+  }
+  g.save()
+  g.translate(0,bob)
+  if(direction===2)g.scale(-1,1)
+  if(layer==='back'){
+    if(a.back==='red_cape' && direction!==1){
+      pixels(-8,-17,['..000000000000..','.01111111111110.','0111111111111110','0111111111111110','0112121212121110','0112121212121110','0112121212121110','0112121212121110','0112121212121110','.00000000000000.'],['#542936','#b7384f','#e5696c'])
+    }else if(a.back && a.back!=='red_cape'){
+      const colors=a.back==='angel_wings'?['#7f91a9','#f8f5e5','#b9d5e6']:a.back==='bat_wings'?['#33243f','#674878','#aa769e']:['#744c90','#e5a8e6','#a6d7ed']
+      const wing=a.back==='bat_wings'?['.......00.','.....00110','...0011110','.001111110','0112111110','0111211110','0111111110','0100010100','00...00..0']:['...000....','..01110...','.0112110..','01122110..','011221110.','.011211110','..01122110','...0111110','....01110.','.....000..']
+      for(const side of [-1,1]){
+        g.save();g.scale(side,1);pixels(6,-22,wing,colors);g.restore()
+      }
+    }
+  }else{
+    if(skirt){
+      pixels(-7,-11,['...0000000...','..011111110..','.01111111110.','0112111211110','0112111211110','0222222222220','.00000000000.'],skirt)
+    }
+    if(a.back==='red_cape' && direction===1){
+      pixels(-7,-16,['..00000000..','.0111111110.','011111111110','011212121110','011212121110','011212121110','011212121110','011212121110','011111111110','.0000000000.'],['#542936','#b7384f','#e5696c'])
+    }
+    if(a.hand==='silver_sword'||a.hand==='wood_sword'){
+      const blade=a.hand==='silver_sword'?'#d9f1f6':'#c28b57'
+      rect(8,-23,3,13,'#3e3546');rect(9,-23,1,11,blade);rect(6,-12,7,2,'#d9ad58');rect(9,-10,1,4,'#6b473d')
+    }else if(a.hand==='star_wand'||a.hand==='moon_wand'){
+      rect(9,-20,2,15,'#734e96');rect(9,-19,1,13,'#f2c8f0')
+      const star=a.hand==='star_wand'
+      pixels(6,-26,star?['...0...','..010..','0011100','.01110.','..101..','.0...0.']:['..000.','.01110','01110.','0110..','.01110','..000.'],star?['#926b37','#ffdc69']:['#58658a','#d9e7ff'])
+    }
+    if(a.offhand){
+      const colors=a.offhand==='round_shield'?['#524134','#a77a4d','#e1c49c']:['#514631','#3971a6','#f3d47c']
+      pixels(-13,-15,['..0000..','.011110.','01122110','01122110','01111110','.011110.','..0110..','...00...'],colors)
+    }
+    if(a.head==='gold_crown')pixels(-4,headY-bob-4,['0...0...0','10.010.01','111111111','122212221','000000000'],['#8c6236','#ffe484','#e9717b'])
+    if(a.head==='flower_crown')pixels(-6,headY-bob-1,['..020020020..','.021021021020','..000000000..'],['#47754f','#ffdb86','#f6a5c0'])
+    if(a.head==='cat_ears')pixels(-7,headY-bob-4,['.0...........0.','010.........010','0110.......0110','00000.....00000'],['#403747','#f3a5bb'])
+    if(a.head==='heart_glasses'&&direction!==1)pixels(-7,headY-bob+6,['.00.00...00.00.','011011000110110','.0110.....0110.','..00.......00..'],['#993c66','#f6aabe'])
+  }
+  g.restore()
+}
+const trainerHeadRows=new Map()
+function trainerHeadRow(id,col,walking) {
+  if(!trainerHeadRows.has(id)){
+    const sheet=trainerSheets[id], data=sheet.getContext('2d').getImageData(0,0,sheet.width,sheet.height).data
+    const rows=[]
+    for(let row=0;row<2;row++)for(let n=0;n<24;n++){
+      let top=0
+      while(top<31&&!data[4*((row*32+top)*sheet.width+n*24+12)+3])top++
+      rows.push(top-32)
+    }
+    trainerHeadRows.set(id,rows)
+  }
+  return trainerHeadRows.get(id)[col+(walking?24:0)]
+}
 function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1) {
   // Direction order in the sheets: right, up, left, down. Diagonals retain
   // sideways steps, while the room still accepts all eight movement directions.
   const direction = [3, 2, 2, 2, 1, 0, 0, 0][face]
+  const costume=id
+  if(typeof id==='object')id=id.id
   const frame = floor(phase ?? (time ? time * 4 + id * 1.5 : 0)) % framesPerDirection
   const col = direction * framesPerDirection + frame
   const w = 24 * scale,
     h = 32 * scale
+  g.save()
+  g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
+  g.scale(scale,scale)
+  const bob=phase===null?0:-(frame%3===1?1:0)
+  costumeLayer(g,costume,direction,'back',bob)
+  g.restore()
   g.drawImage(
     trainerSheets[id],
     col * 24,
@@ -471,6 +574,11 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
     w,
     h,
   )
+  g.save()
+  g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
+  g.scale(scale,scale)
+  costumeLayer(g,costume,direction,'front',bob,typeof costume==='object' && costume.accessories?.head ? trainerHeadRow(id,col,phase!==null) : -25)
+  g.restore()
 }
 
 function hero(id, x, y, face = 0, phase = null, scale = 1) {
@@ -486,11 +594,11 @@ function drawOn(g, fn) {
   silhouette = true
   try { fn(g) } finally { c = previous; silhouette = false }
 }
-export function previewTrainer(canvas, id, step = null) {
+export function previewTrainer(canvas, id, step = null, face = 0, scale = 2) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
   g.clearRect(0, 0, canvas.width, canvas.height)
-  trainerSprite(g, id, 28, 54, 0, step, 0, 2)
+  trainerSprite(g, id, canvas.width/2, canvas.height-2*scale, face, step, 0, scale)
 }
 
 export function portrait(canvas, id, mon = false) {
@@ -656,7 +764,7 @@ export function tickets(canvas, players, notes) {
   }
   for(let j=0; j<2; j++) {
     const x=150+j*48-24
-    hero(dressed(players[j].look, players[j].outfit),x,45,0,null,1.35)
+    hero(dressed(players[j].look, players[j].outfit, players[j].accessories),x,45,0,null,1.35)
     sprite(players[j].partner, x+(j ? 30 : -30),47,0,'Idle',1.1,0)
   }
   // Two enamel pins shaped like maple leaves.
@@ -717,8 +825,8 @@ export function photo(canvas, players, votes, rescued) {
     }
     c.restore()
   }
-  hero(dressed(players[0].look, players[0].outfit), 108, 155, 0, null, 2)
-  hero(dressed(players[1].look, players[1].outfit), 194, 155, 0, null, 2)
+  hero(dressed(players[0].look, players[0].outfit, players[0].accessories), 108, 155, 0, null, 2)
+  hero(dressed(players[1].look, players[1].outfit, players[1].accessories), 194, 155, 0, null, 2)
   sprite(players[0].owned[0], 70, 159, 0, 'Idle', 1.6, 0)
   sprite(players[1].owned[0], 232, 159, 0, 'Idle', 1.6, 0)
   sprite('lamp', 151, 157, 0, 'Idle', 1.5, 0)
@@ -984,7 +1092,7 @@ export function farewell(canvas, players, pet, keeper, outcome) {
   c.drawImage(mapleTerrain,395,240,276,120,12,12,276,120)
   carriage(54,149)
   for (let i=0;i<2;i++) {
-    hero(dressed(players[i].look, players[i].outfit),104+92*i,90,0,null,1.75)
+    hero(dressed(players[i].look, players[i].outfit, players[i].accessories),104+92*i,90,0,null,1.75)
     sprite(players[i].owned[0],69+162*i,92,0,'Idle',1.15,0)
   }
   if (keeper == null) hero(10,150,77,0,null,1.5)
@@ -1544,7 +1652,7 @@ function world(s, me) {
     ])
     drawables.push([
       close && i === me ? Infinity : y,
-      () => hero(dressed(p.look, p.outfit), x, y, moving ? face : walk ? p.face : 0, moving ? gait : null),
+      () => hero(dressed(p.look, p.outfit, p.accessories), x, y, moving ? face : walk ? p.face : 0, moving ? gait : null),
     ])
     if (walk && (i === me || !(labelOverlap || close))) {
       const nameX = Math.max(cam[0] + 26, Math.min(x, cam[0] + W - 26))
@@ -1667,6 +1775,7 @@ export async function init(data) {
   meta = data
   field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
+    ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
   terrain = town()

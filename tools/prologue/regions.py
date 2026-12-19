@@ -103,10 +103,13 @@ ZONES = [
     #   钟楼区北边正中三分之一留空（第五章接在这里），不放出入口、建筑和水面。
     dict(id='fog_harbor', name='雾港古城', seed=40, density=2.6, coast=True, layout='canals', town=True,
          wild=(14,18), sign=(30,27), chapter=4, grid=(5,1), night_key='paperkoi',
+         landmarks=[(11,17,'city_arcade'),(12,30,'city_row'),(33,14,'city_exchange'),
+                    (38,21,'city_row'),(32,34,'city_market'),(52,16,'city_row'),(56,27,'city_arcade')],
          nooks=[(6,6,2,2,8,6,'T')]),
     dict(id='clock_district', name='钟楼区', seed=41, density=2.4, stone=True, layout='belfry',
          wild=(14,18), sign=(28,27), chapter=4, grid=(5,0), night_key='lanternwisp',
-         landmarks=[(16,14,'clocktower')], nooks=[(55,38,2,2,55,37,'R')]),
+         landmarks=[(16,14,'clocktower'),(14,28,'city_row'),(24,15,'city_arcade'),
+                    (38,15,'city_row'),(52,21,'city_exchange'),(51,37,'city_row')], nooks=[(55,38,2,2,55,37,'R')]),
     dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
          wild=(14,18), sign=(27,30), chapter=4, grid=(4,1),
          nooks=[(55,40,2,2,55,39,'T')]),
@@ -128,10 +131,10 @@ NAMES = [a['name'] for a in ZONES]
 OUTDOORS = len(ZONES)
 # 室内：ID、所在野外的 ID、门的列、行、外观、屋名、调查物、说明。也只许在末尾追加。
 ROOM_TABLE = [
-    ('room.lab','tide_town',28,22,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
-    ('room.photo_studio','tide_town',37,22,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
-    ('room.tackle_shop','tide_town',23,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
-    ('room.bakery','tide_town',41,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
+    ('room.lab','tide_town',26,12,'red','海风研究所','观察手册','咩利羊喜欢树下的甜果。它吃东西时，你可以再走近一点。'),
+    ('room.photo_studio','tide_town',46,21,'blue','旧照相馆','底片','照片上有两个小孩，把脸贴在灯塔的窗户上。'),
+    ('room.tackle_shop','tide_town',17,28,'blue','渔具铺','潮汐表','退潮后，灯塔东边的栈桥通往沉船湾。'),
+    ('room.bakery','tide_town',49,28,'red','面包房','纸袋','袋子上写着「给小灯的，别放葡萄干」。'),
     ('room.lighthouse','tide_town',28,31,'light','旧灯塔','救援日志','最后一页只有一行字。\n「灯还亮着，船就找得到家。」'),
     ('room.windmill','windmill_meadow',36,19,'mill','风车磨坊','磨坊账本','十年前的秋天，磨坊给海边送了整整六车面粉。'),
     ('room.herder_hut','ranch',27,20,'red','牧人小屋','羊铃','铃铛里塞了棉花，旁边的纸条写着「小家伙刚睡着」。'),
@@ -141,7 +144,7 @@ ROOM_TABLE = [
     ('room.homing_tent','maple_bridge',24,20,'tent','归巢会帐篷','领养登记簿',
      '登记簿上一行一行写着名字：翅膀擦伤的孵巢鸟、走丢三天的枫铃鼠、被雨淋病的蘑伞蛙……\n'
      '每一行最后都写着同一句：「养好了，送它回家。」'),
-    ('room.maple_gym','maple_bridge',40,20,'red','枫桥道馆','便当菜单','菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
+    ('room.maple_gym','maple_bridge',40,20,'gym_maple','枫桥道馆','便当菜单','菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
     # 第二章：枫桥站（就是枫桥镇北边那座红瓦站房）、荒地里的旧信号塔、柿子巷七号（阿禾家）。
     ('room.maple_station','maple_bridge',32,13,'station','枫桥站','候车时刻表',
      '时刻表最下面一行用铅笔描过好多遍：「末班 18:10」。旁边画着一粒小小的栗子。'),
@@ -149,24 +152,26 @@ ROOM_TABLE = [
      '最后一页写着：「这条线停运了。信还会送到这儿来，先替它们收着。」'),
     ('room.lane_seven','persimmon_lane',40,21,'red','柿子巷七号','门牌','「7」字缺了一角，边上有几道小小的牙印。'),
     # 第三章：两座道馆，顺序随意。
-    ('room.sandstone_gym','wind_stones',41,18,'cave','沙岩道馆','发掘记录',
+    ('room.sandstone_gym','wind_stones',41,18,'gym_sandstone','沙岩道馆','发掘记录',
      '记录本的第一页写着：「石头生来就是石头。我们只是把它从沙里请出来。」\n下面一行字被划掉了，还能看清半句：「……也许它不想出来。」'),
-    ('room.deepwood_gym','deepwood',22,17,'red','深林道馆','护林日志',
+    ('room.deepwood_gym','deepwood',22,17,'gym_deepwood','深林道馆','护林日志',
      '日志里记着每一棵树什么时候发芽。有一棵三年都没动静，旁边写着：「再等等。愿意长的树，自己会长。」'),
     # 第四章：雾港古城的归巢会会馆和修船坊，钟楼区的雾港道馆。
-    ('room.homing_hall','fog_harbor',26,20,'blue','归巢会会馆','托球名册',
+    ('room.homing_hall','fog_harbor',26,20,'city_hall','归巢会会馆','托球名册',
      '名册上一页一页贴着精灵球的小照片，旁边写着主人的名字和取回的日子。\n最后几页的球没有名字，只画了一个问号。'),
     ('room.shipwright','fog_harbor',50,32,'red','修船坊','旧船票',
      '船票的日期被海水泡没了，背面用铅笔写着：「救上来的，都要送回家。」'),
-    ('room.fog_gym','clock_district',44,30,'cave','雾港道馆','雾港规矩',
+    ('room.fog_gym','clock_district',44,30,'city_gym','雾港道馆','雾港规矩',
      '墙上挂着一块木牌：「这座城里的伙伴不属于任何人。来比赛可以，赢了也别想带走谁。」'),
     # 第五章：峡谷道馆（第七枚徽章）、废弃研究所的主楼和档案室。
-    ('room.gorge_gym','thunder_gorge',44,16,'cave','峡谷道馆','避雷记录',
+    ('room.gorge_gym','thunder_gorge',44,16,'gym_gorge','峡谷道馆','避雷记录',
      '墙上贴着一张手写的表：每一场雷雨几点开始、几点停。最后一栏写着：「它今天也来了，站在最高那块石头上。」'),
     ('room.lab_main','lab_yard',32,14,'station','研究所主楼','门禁卡',
      '卡上的照片被刮掉了，只剩一行编号。背面用铅笔写着：「下班记得关总闸。」'),
     ('room.lab_archive','lab_yard',46,22,'blue','研究所档案室','借阅登记',
      '登记本里最后几页被整齐地撕掉了，只剩订书钉。前面一页写着：「资料全部封存，钥匙交上去了。」'),
+    ('room.wind_gym','ranch',30,27,'gym_wind','牧风道馆','风铃铭牌',
+     '穿过练习区的两扇门，就能到主擂台。听见风铃时，记得稳住脚步。'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -190,6 +195,18 @@ TOWN = Z('tide_town')
 ROOM_POS = {r[0]: n for n, r in enumerate(ROOM_TABLE)}
 # region, column, row, facade, interior, object, note
 ROOMS = [(Z(parent),*rest) for _,parent,*rest in ROOM_TABLE]
+
+# Arena geometry shared by walking, encounters and the room renderer.
+# Checkpoints are ordered from the entrance to the stage as (column, row).
+GYM_ROOMS = {
+    'room.wind_gym': dict(width=25, entry=17, checkpoints=((9,14),(17,10)), stage=(16,5)),
+    'room.maple_gym': dict(width=25, entry=17, checkpoints=((17,14),(9,10)), stage=(10,5)),
+    'room.sandstone_gym': dict(width=27, entry=19, checkpoints=((8,16),(20,11)), stage=(19,5)),
+    'room.deepwood_gym': dict(width=25, entry=18, checkpoints=((14,15),(6,10)), stage=(8,5)),
+    'room.fog_gym': dict(width=27, entry=18, checkpoints=((21,15),(13,10)), stage=(13,5)),
+    'room.gorge_gym': dict(width=29, entry=20, checkpoints=((10,17),(23,11)), stage=(21,5)),
+}
+
 # Each end has its own approach point. Some routes cross the coast by boat.
 # 没写两端坐标的通路：EAST 是 a 在西、b 在东（东西边缘相接），SOUTH 是 a 在北、b 在南。
 EAST = ((59,24),(4,24))
@@ -246,7 +263,10 @@ def center(x, y):
     return [x*TILE+12, y*TILE+12]
 
 
-HOME = center(32,24)
+HOME = center(32,24)  # 镇中心，也是旧存档的回退点。
+START = center(43,11)
+MEADOW_COLUMNS = range(35,51)
+MEADOW_ROWS = range(5,18)
 
 
 def neighbours(x, y):
@@ -264,8 +284,9 @@ def gates():
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
-        result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(5,7),name=name,kind='door'))
-        result.append([dict(x=5,y=8,to=z,landing=(x,y+1),name='出门',kind='exit')])
+        entry_y=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i],{}).get('entry',7)
+        result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(5,entry_y),name=name,kind='door'))
+        result.append([dict(x=5,y=entry_y+1,to=z,landing=(x,y+1),name='出门',kind='exit')])
     return result
 
 
@@ -375,8 +396,8 @@ def canals(rows,pave):
         for x in (18,19,44,45):
             rows[y][x]='~'
     for y in range(16,33):
-        for x in range(22,41):
-            rows[y][x]='=' if y==24 or x==32 else '.'
+        for x in range(22,42):
+            rows[y][x]='=' if 22<=y<=26 or 29<=x<=34 else '.'
     for x,y in [(24,18),(39,18),(24,30),(39,30),(28,27),(36,27)]:
         rows[y][x]='T'
     # 石桥：西运河三座、东运河三座，桥头接一段路面。
@@ -386,6 +407,14 @@ def canals(rows,pave):
     for by in (14,24,34):
         for x in range(42,48):
             pave(x,by)
+    # 沿运河铺设长街，与桥头交汇；中央横街通往城门和修船坊。
+    for y in range(9,37):
+        for x in (15,16,21,22,41,42,47,48):
+            pave(x,y)
+    for y in (23,24,25):
+        for x in range(6,60):
+            if x not in (18,19,44,45) or y==24:
+                pave(x,y)
     # 修船坊在东岸靠海，门口一条小路接到东桥。
     for y in range(24,35):
         pave(50,y)
@@ -395,7 +424,7 @@ def belfry(rows,pave):
     """钟楼区：中央一圈石板广场，四角立着石灯；西北是停摆的钟楼，东南是道馆。北边正中留空。"""
     for y in range(18,32):
         for x in range(20,45):
-            rows[y][x]='=' if y==24 or x==32 else '.'
+            rows[y][x]='=' if 22<=y<=26 or 29<=x<=34 else '.'
     for x,y in [(22,20),(42,20),(22,30),(42,30)]:
         rows[y][x]='R'
     for x in range(17,32):
@@ -438,11 +467,29 @@ def landscape(z):
         for y in range(17,34):
             for x in range(21,44):
                 rows[y][x]='=' if y==24 or x==32 or (y==30 and 28<=x<=32) else '.'
-        for x,y in [(25,22),(40,22),(26,26),(38,26),(29,28),(35,28),(23,19),(41,19)]:
+        for x,y in [(25,22),(49,21),(26,26),(38,26),(29,28),(23,19),(41,19)]:
             rows[y][x]='T'
         for col,row,count in FENCES:
             for x in range(col,col+count):
                 rows[row][x]='F'
+        # 商铺靠不同路段，正门用短支路接回镇上的道路。
+        for x, y0, y1 in ((17,24,29),(46,22,24),(49,24,29)):
+            for y in range(y0,y1+1):
+                pave(x,y)
+        for x in range(26,32):
+            pave(x,13)
+        # 新冒险从镇北草地出发，南边的土路在镇北主路并入。
+        for y in MEADOW_ROWS:
+            for x in MEADOW_COLUMNS:
+                if rows[y][x] in 'TR':
+                    rows[y][x]='.'
+        for x in range(32,44):
+            y=16-(x-32)//4
+            pave(x,y)
+            if x in (36,40):
+                pave(x,y+1)
+        for y in range(13,15):
+            pave(43,y)
         for y in range(29,39):
             pave(35,y)
         for x in range(28,33):
@@ -457,13 +504,18 @@ def landscape(z):
         canals(rows,pave)
     elif ZONES[z].get('layout')=='belfry':
         belfry(rows,pave)
+    if ZONES[z].get('layout') in ('canals','belfry'):
+        x,y=ZONES[z]['sign']
+        rows[y][x]='.'  # 广场上为石碑留一个草地基座。
     for x,y,k in buildings:
-        size=1 if k in ('mill','light','signal','clocktower') else 3 if k in ('station','elder_tree') else 2
+        size=1 if k in ('mill','light','signal','clocktower') else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
         pave(x,y+1)
 
+    if z==TOWN:
+        carve(rows,49,6,2,2,51,6,'T')
     for nook in ZONES[z].get('nooks',()):
         carve(rows,*nook)
 
@@ -482,7 +534,9 @@ def landscape(z):
         for x,kind in enumerate(row):
             if kind in PASSABLE and (x,y) not in reached:
                 row[x]='R'
-            elif kind in '.,' and (z!=TOWN or hypot(x-32,y-24)>5.5):
+            elif kind in '.,':
+                if z==TOWN and (hypot(x-32,y-24)<=5.5 or (x in MEADOW_COLUMNS and y in MEADOW_ROWS)):
+                    continue
                 sites.append(center(x,y))
     return dict(rows=[''.join(r) for r in rows],buildings=buildings,gates=GATES[z],fences=FENCES if z==TOWN else []),sites
 
@@ -536,17 +590,42 @@ FURNITURE = [
     [('档案柜',1,3,2,3,'抽屉一格一格拉开，全是空的。只有最底下一格卡住了。'),
      ('碎纸机',7,3,2,1,'纸屑塞满了，一根也拼不起来。'),
      ('阅览桌',6,6,3,1,'桌上压着一张寻找伙伴的启事，照片上是一只翅膀受过伤的小鸟。')],
+    [('风向仪',2,5,2,2,'铜制的风向仪总朝向北边。'),
+     ('备用风铃',21,5,2,2,'铃身的刻线记录着历次比赛的风速。')],
 ]
+
+
+# Keep the original inspectable props in the side bays and the lobby.
+for room,gym in GYM_ROOMS.items():
+    if room=='room.wind_gym':
+        continue
+    i=ROOM_POS[room]
+    left,right,lobby=FURNITURE[i]
+    FURNITURE[i]=[
+        (left[0],1,3,*left[3:]),
+        (right[0],gym['width']-right[3]-1,3,*right[3:]),
+        (lobby[0],gym['width']-7,gym['entry']+1-lobby[4],*lobby[3:]),
+    ]
 
 
 def interior(i):
     z,x,y,kind,name,item,note=ROOMS[i]
-    rows=[list(row) for row in ['###########']*3+['#.........#']*5+['#####.#####','###########']]
+    gym=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i])
+    width=gym['width'] if gym else 11
+    entry_y=GATES[OUTDOORS+i][0]['y']
+    rows=[list(row) for row in ['#'*width]*3+['#'+'.'*(width-2)+'#']*(entry_y-3)+
+          ['#####.'+'#'*(width-6),'#'*width]]
+    if gym:
+        for opening,row in gym['checkpoints']:
+            rows[row]=['#']*width
+            rows[row][opening]='.'
     for _,x,y,w,h,_ in FURNITURE[i]:
         for v in range(y,y+h):
             rows[v][x:x+w]=['#']*w
     return dict(rows=[''.join(row) for row in rows],furniture=[f[:5] for f in FURNITURE[i]],
-                buildings=[],gates=GATES[OUTDOORS+i],item=item,style=kind,home=z)
+                buildings=[],gates=GATES[OUTDOORS+i],item=item,style=kind,home=z,
+                inspect=(3,gym['entry']-1) if gym else (5,2),
+                **({'gym':gym} if gym else {}))
 
 
 MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))

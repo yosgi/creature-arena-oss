@@ -68,14 +68,14 @@ func _initialize():
 				return
 			if spec.has("field") and i < spec.field.size():
 				# 野外对战：每只队员用 parties 里自己的阶段和等级倍率（后备不再借首发的数值）；
-				# 生命倍率（health）仍不套用，野生一方的体力保持原样。旧房间没有 parties 时退回 field[i]。
+				# 野生体力按出战数量调整；旧房间没有 parties 时退回 field[i]。
 				var member: Dictionary = spec.field[i]
 				if spec.has("parties") and i < spec.parties.size() and j < spec.parties[i].size():
 					member = spec.parties[i][j]
 				# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%，封顶 1.48）；旧房间没有这个字段时按每级 +2%。
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id),
-					{"start_stage":int(member.stage), "stat_mult":{"hp":boost, "attack":boost, "defense":boost}})
+					{"start_stage":int(member.stage), "stat_mult":{"hp":boost * float(member.get("health",1)), "attack":boost, "defense":boost}})
 			elif spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
@@ -84,6 +84,9 @@ func _initialize():
 					"hp":boost * float(member.get("health",1)), "attack":boost * float(member.get("strength",1)), "defense":boost}}
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), bonus)
 			unit.evolution_gates = gates
+	# 冒险按每只伙伴的存档形态重设阶段，发生在初始发牌之后；重建最终形态的专属绝招牌。
+	for side in runner.sim.sides:
+		runner.sim.rules.ensure_signature_cards(runner.sim, side)
 	var enemy: String = "b1" if coop else "opponent"
 	var phase := false
 	if spec.has("terrain"):

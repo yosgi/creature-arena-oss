@@ -18,7 +18,11 @@ func _initialize():
 			for id in unit.move_ids:
 				moves.append(Text.resolve(Text.move_ref(id,cfg.data)))
 			var ult := Text.resolve(Text.move_ref(unit.signature_move_id,cfg.data)) if unit.is_final_stage() else ""
-			out[unit.form_id] = [unit.type,moves,ult,unit.max_hp,unit.attack,unit.defense,unit.secondary_type]
+			var entry: Dictionary = unit.stage_entry(creature, stage)
+			var raw := [unit.base_max_hp * float(entry.get("hp_mult", 1.0)),
+				unit.base_attack * float(entry.get("attack_mult", 1.0)),
+				unit.base_defense * float(entry.get("defense_mult", 1.0))]
+			out[unit.form_id] = [unit.type,moves,ult,unit.max_hp,unit.attack,unit.defense,unit.secondary_type,raw]
 	var path := "res://tools/prologue/field_catalog.json"
 	var file := FileAccess.open(path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(out,"",true)+"\n")

@@ -1141,50 +1141,35 @@ input::placeholder {
 }
 
 /* Free exploration shares the room picker and the movement pad. */
-#atlas, #wildBook, #wildFocus, #fieldSheet {
-  background: #142f34eb;
-  border: 1px solid #ffe5a591;
-  color: #fff1ce;
-  box-shadow: 0 2px 0 #10212566;
-  border-radius: 12px;
+#fieldNav {
+  position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left));
+  display:grid; justify-items:start; gap:8px;
 }
-#atlas, #wildBook {
-  position:absolute;
-  left: max(14px, env(safe-area-inset-left));
-  font-size: 13px;
-  padding: 5px;
-  width: 102px;
-  line-height: 1.4;
+#atlas, #fieldMenu, #journalQuick, #fieldMoney, #quickBall, #wildFocus, #fieldSheet {
+  background:#142f34eb; border:1px solid #ffe5a591; color:#fff1ce;
+  box-shadow:0 2px 0 #10212566; border-radius:12px;
 }
-#atlas { top: max(12px, env(safe-area-inset-top)) }
-#atlas canvas { width:90px; display:block; border-radius:7px; margin-bottom:4px }
-#wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 94px); min-height:38px }
-/* 小地图：桌面 150×90，区域名压在地图底边上；手机缩到 120×72（见下方 media）。TV 模式整体放大 1.5 倍。 */
-#atlas { width:auto; position:absolute; padding:4px }
-#atlas canvas { width:150px; height:90px; margin:0; image-rendering:pixelated }
+#atlas { position:relative; padding:4px; font-size:13px; min-width:80px }
+#atlas canvas { width:150px; height:90px; display:block; border-radius:7px; image-rendering:pixelated }
 #atlas span {
   position:absolute; left:7px; bottom:7px; padding:0 6px; border-radius:7px;
   background:#0b1d23c4; font-size:11px; line-height:17px; text-shadow:0 1px 0 #0b1d23;
 }
 .indoors #atlas span { position:static; background:none }
-#ui:not(.indoors) #wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 106px) }
-#ui:not(.indoors) #clock { top:calc(max(12px, env(safe-area-inset-top)) + 151px) }
-#ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 194px) }
+#fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
+#fieldWallet { display:grid; gap:7px; justify-items:start }
+#fieldMoney, #quickBall { min-height:34px; padding:5px 10px; font-size:14px; font-weight:700 }
+#fieldMoney { display:flex; align-items:center; font-variant-numeric:tabular-nums; pointer-events:none }
+#quickBall { display:flex; align-items:center; gap:6px; position:relative; white-space:nowrap }
+#quickBall .itemIcon { width:21px; height:21px; flex:none }
+#game:has(#fieldNav) #sound { display:none }
+@media(max-height:500px) { #fieldWallet { gap:4px } #fieldMoney,#quickBall { font-size:12px; padding:3px 7px; min-height:28px } }
 @media (max-width:450px), (max-height:500px) {
   #atlas canvas { width:120px; height:72px }
-  #ui:not(.indoors) #wildBook { top:calc(max(12px, env(safe-area-inset-top)) + 88px) }
-  #ui:not(.indoors) #clock { top:calc(max(12px, env(safe-area-inset-top)) + 133px) }
-  #ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 176px) }
 }
 @media (max-height:500px) {
-  #ui:not(.indoors) #clock { top:max(12px,env(safe-area-inset-top)); left:calc(max(14px,env(safe-area-inset-left)) + 136px) }
-  #ui:not(.indoors) #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 46px); left:calc(max(14px,env(safe-area-inset-left)) + 136px) }
+  #fieldNav { grid-auto-flow:column }
 }
-#signposts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:7px; margin-bottom:12px }
-#signposts > small { grid-column:1/-1; color:#ffdf96 }
-#signposts button { display:grid; gap:1px; padding:5px; font-size:14px; border-color:#ffd76a; color:#ffe9a8 }
-#signposts button small { font-weight:500; color:#d9c27c }
-#fullMap { cursor:pointer }
 #signCard {
   position:fixed; left:50%; top:22%; transform:translate(-50%,-10px) scale(.94); z-index:30;
   display:grid; gap:3px; text-align:center; padding:12px 22px; border-radius:14px;
@@ -1239,12 +1224,8 @@ input::placeholder {
 /* 图标：精灵球画出来；其余用一个圆底小字形。 */
 #throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }
 [data-slot=chip] i, [data-slot=chip] .actIcon { width:17px; height:17px; font-size:10px }
-#throwBall i {
-  border:2px solid #3c2730;
-  background:radial-gradient(circle,#fff9ec 16%,#372c35 18% 31%,transparent 33%),
-    linear-gradient(#f35542 43%,#372c35 43% 57%,#fff5dc 57%);
-}
-#challenge i::before { content:"VS" }
+#throwBall i .itemIcon { width:100%; height:100%; display:block }
+#challenge i:not(.actIcon)::before { content:"VS" }
 #challenge i, .actIcon[data-icon=duel] { background:#7a2a1c; color:#ffe2cf; font-size:10px; letter-spacing:-.5px }
 .actIcon { background:#5a3a1a; color:#fff1c4 }
 [data-slot=chip] .actIcon { background:#d8b55a; color:#2b2210 }
@@ -1258,13 +1239,13 @@ input::placeholder {
 .actIcon[data-icon=duel]::before { content:"VS" }
 /* 键盘玩家：动作键角上标出 E / F（触屏、手柄、同屏不标）。 */
 @media (hover:hover) and (pointer:fine) {
-  html:not([data-couch]) .actionGrid [data-slot] { position:relative }
-  html:not([data-couch]) .actionGrid [data-slot]::after {
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot] { position:relative }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot]::after {
     position:absolute; top:-7px; right:6px; padding:0 5px; border-radius:6px; font-size:10px; line-height:15px;
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a88;
   }
-  html:not([data-couch]) .actionGrid [data-slot=primary]::after { content:"E" }
-  html:not([data-couch]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
 }
 .catchControls button:disabled { opacity:.66 }
 #ui > .catchControls { pointer-events:none }
@@ -1274,7 +1255,6 @@ input::placeholder {
 #fieldSheet { width:min(93vw,630px); max-height:92dvh; padding:16px; text-align:center; overscroll-behavior:contain }
 #fieldSheet::backdrop { background:#11212777 }
 #fieldSheet h3 { margin:0 0 12px }
-#fullMap { width:100%; max-height:55dvh; object-fit:contain }
 #wildList { display:grid; gap:8px; overflow-y:auto; max-height:57dvh; margin-bottom:14px }
 #wildList button { display:flex; gap:14px; align-items:center; text-align:left; padding:5px 10px }
 #wildList button:disabled { opacity:1; border-color:#edc880 }
@@ -1308,7 +1288,10 @@ input::placeholder {
 }
 #encounterBar div { flex:1; line-height:1.35; font-size:15px }
 #encounterBar small { display:block; color:#a2e8cf; font-variant-numeric:tabular-nums }
+#encounterBar #trialPhase,#encounterBar #wildHp,#encounterBar #battleMoney { display:inline-block }
+#battleMoney { margin-left:10px; color:#ffdf96 !important }
 #encounterBar button { font-size:14px; padding:5px 10px; border-radius:10px }
+#encounterBar #retreat { position:relative }
 #encounterBar.opening small { color:#ffdc83 }
 #encounterBar.opening #catchFight { box-shadow:0 0 12px #f5dd8b77 }
 #catchFx { position:absolute; inset:0; background:#11273280; display:grid; place-content:center; justify-items:center; gap:12px; text-shadow:0 1px 4px #102228 }
@@ -1354,7 +1337,6 @@ input::placeholder {
 
 /* 屋里没有野生伙伴：动作区只留动作键，潜行和伙伴信息条收起。 */
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
-.indoors #wildBook { top:calc(max(12px,env(safe-area-inset-top)) + 45px) }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }
@@ -1365,15 +1347,10 @@ input::placeholder {
   #exits button { font-size:13px }
 }
 
-#clock, #reel {
+#reel {
   position:absolute; background:#142f34ed; border:1px solid #ffe5a591; color:#ffde91;
   border-radius:12px; min-height:36px; padding:5px; font-variant-numeric:tabular-nums;
 }
-#clock {
-  top:calc(max(12px,env(safe-area-inset-top)) + 139px);
-  left:max(14px,env(safe-area-inset-left)); width:102px; font-size:12px
-}
-.indoors #clock { top:calc(max(12px,env(safe-area-inset-top)) + 90px) }
 #reel {
   bottom:max(48px,env(safe-area-inset-bottom)); right:18px;
   min-height:60px; width:min(51vw,235px); font-size:16px
@@ -1388,10 +1365,6 @@ input::placeholder {
 #purchase { display:block; width:100%; margin-top:10px }
 #camp { display:flex; justify-content:center; gap:10px }
 #invitation { font-size:14px; color:#e9d89c }
-@media(max-height:500px) {
-  #clock, .indoors #clock { left:127px; top:max(12px,env(safe-area-inset-top)) }
-}
-#clock { white-space:nowrap; font-size:12px; padding-inline:2px; letter-spacing:0 }
 
 /* Inventory and counter share the same item silhouettes and stock alignment. */
 #fieldSheet:has(#inventory,#shop) {
@@ -1445,12 +1418,25 @@ header.wallet strong::before {
 #fieldSheet:has(#shop,#inventory) #closeSheet { flex:none }
 
 /* The journal, party and field encounters use the same sheet as the map. */
-#tripButton {
-  position:absolute; left:max(14px,env(safe-area-inset-left)); top:calc(max(12px,env(safe-area-inset-top)) + 182px);
-  width:102px; padding:4px; min-height:36px; font-size:13px; color:#b6eddd;
-  background:#152f35ed; border:1px solid #ffe5a591; border-radius:12px;
+#fieldMenuTabs { display:none }
+#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+  display:flex; flex-direction:column; width:min(94vw,480px); overflow:hidden;
 }
-.indoors #tripButton { top:calc(max(12px,env(safe-area-inset-top)) + 133px) }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #fieldMenuTabs {
+  display:flex; gap:4px; flex:none; margin:0 0 12px; padding:10px 0 7px;
+  border-bottom:1px solid #90aaa244;
+}
+#fieldMenuTabs button { flex:1; min-width:0; min-height:36px; padding:4px 1px; font-size:clamp(11px,3vw,14px); position:relative; overflow:visible }
+#fieldMenuTabs button[data-shoulder]::before {
+  content:attr(data-shoulder); position:absolute; left:50%; top:-12px; transform:translateX(-50%);
+  background:#142f34; color:#ffe3a0; font:800 10px/15px system-ui,sans-serif;
+  padding:0 4px; border:1px solid #ffdc9199; border-radius:5px;
+}
+#fieldMenuTabs button[hidden] { display:none }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #sheetBody {
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+}
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #closeSheet { flex:none; margin-top:8px }
 #requestBar {
   position:absolute; left:50%; transform:translateX(-50%); width:min(93vw,410px); top:27%; z-index:4;
   display:flex; align-items:center; gap:7px; padding:10px; border-radius:12px;
@@ -1462,7 +1448,7 @@ header.wallet strong::before {
 /* 邀请只认 Y（键盘、手柄）或点按钮；触屏和同屏（同屏有自己的键位角标）不显示 Y。 */
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
-html[data-couch] #acceptTrip .keyHint { display:none }
+html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #fieldSheet[open]:has(#crew,#guide,#point) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780
@@ -1516,7 +1502,6 @@ html[data-couch] #acceptTrip .keyHint { display:none }
 #point .pointButtons { margin:2px 0 }
 #point .pointButtons button { min-width:40% }
 @media(max-height:500px) {
-  #tripButton,.indoors #tripButton { top:calc(max(12px, env(safe-area-inset-top)) + 46px); left:127px }
   #fieldSheet[open]:has(#crew,#guide,#point) { padding:10px }
   #crew #wildList { max-height:none }
 }
@@ -1585,13 +1570,14 @@ body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { backgr
 body[data-half] #fieldSheet { width:min(46vw,630px) }
 
 /* 同屏双人：手柄键位角标和菜单底部操作提示 */
-html[data-couch] [data-pad]::after {
+html:is([data-couch],[data-gamepad]) [data-pad]::after {
   content:attr(data-pad); position:absolute; left:-7px; top:-9px; z-index:3; min-width:12px; padding:0 5px;
   border-radius:9px; background:#ffe27a; color:#2a1d08; font:800 10px/17px system-ui,sans-serif; letter-spacing:0;
   text-align:center; box-shadow:0 1px 3px #0009; pointer-events:none
 }
+html:is([data-couch],[data-gamepad]) #retreat[data-pad]::after { left:auto; right:0 }
 html[data-couch="2"] [data-pad]::after { background:#8fe6ff; color:#08222c }
-html[data-couch] [data-pad] { overflow:visible }
+html:is([data-couch],[data-gamepad]) [data-pad] { overflow:visible }
 #padHint {
   position:fixed; left:50%; bottom:46px; transform:translateX(-50%); z-index:40; pointer-events:none;
   background:#122b41ee; border:1px solid #ffe27a66; color:#fff3c8; border-radius:14px; padding:4px 14px;
@@ -1600,11 +1586,11 @@ html[data-couch] [data-pad] { overflow:visible }
 html[data-couch="2"] #padHint { border-color:#8fe6ff66 }
 body[data-half=left] #padHint { left:25% }
 body[data-half=right] #padHint { left:75% }
-html[data-couch] dialog[open][data-pad-hint]::after {
+html:is([data-couch],[data-gamepad]) dialog[open][data-pad-hint]::after {
   content:attr(data-pad-hint); display:block; position:sticky; bottom:0; margin-top:10px; text-align:center;
   font-size:12px; color:#fff3c8; background:#122b41ee; border-radius:12px; padding:4px 12px; pointer-events:none
 }
-html[data-couch] dialog[open], html[data-couch] dialog[open] * { scroll-padding-bottom:44px }
+html:is([data-couch],[data-gamepad]) dialog[open], html:is([data-couch],[data-gamepad]) dialog[open] * { scroll-padding-bottom:44px }
 .battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }
 
 /* 收服奖励弹窗：第一次收服 / 新物种 / 闪光时更大、更亮 */
@@ -1626,7 +1612,9 @@ html[data-couch] dialog[open], html[data-couch] dialog[open] * { scroll-padding-
 #catchReward.big h2 { font-size:30px; text-shadow:0 0 18px #ffd36b88 }
 #catchReward .cr-line { margin:2px 0; font-size:14px; opacity:.9 }
 #catchReward .cr-tags { margin:6px 0 0; font-size:14px; color:#9ff2c8; min-height:1em }
-#catchReward small { display:block; margin-top:8px; font-size:11px; opacity:.55 }
+#catchReward small { display:block; margin-top:8px; font-size:11px; opacity:.75 }
+#catchReward .cr-gamepad, html:is([data-couch],[data-gamepad]) #catchReward .cr-pointer { display:none }
+html:is([data-couch],[data-gamepad]) #catchReward .cr-gamepad { display:block }
 body[data-half=left] #catchReward { right:50% }
 body[data-half=right] #catchReward { left:50% }
 html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
@@ -1737,13 +1725,34 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 .itemRow.locked strong { color:#a9c1bb }
 .feedRow { display:flex; flex-wrap:wrap; gap:6px; padding:0 0 9px 41px }
 .feedRow button { margin:0; font-size:13px; padding:5px 10px; min-height:36px; border-radius:8px }
-.wardrobeTitle { margin:6px 0 4px; font-size:14px; color:#ffd981; border-top:1px solid #a4c7b929; padding-top:8px }
-#wardrobe { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:6px; padding-bottom:9px }
+#fieldSheet[open]:has(#wardrobe) { width:min(94vw,690px) }
+#wardrobe { display:grid; grid-template-columns:minmax(188px,.85fr) minmax(0,1.15fr); align-items:start; gap:14px; padding:10px; background:#0b252cbd; border:1px solid #517276; border-radius:12px; text-align:left }
+.wardrobeGroups { display:grid; gap:10px; min-width:0 }
+.wardrobeGroups > small { font-size:12px; color:#b2d3cc }
+.wardrobePreview { position:sticky; top:0; align-self:start; display:grid; justify-items:center; gap:8px; padding:12px; border:1px solid #52777b; border-radius:10px; background:linear-gradient(160deg,#274950,#18343b 75%); z-index:1 }
+.wardrobePreview h4 { margin:0; font-size:14px; color:#f9db9e }
+#wardrobe #wardrobePreview { display:block; width:min(100%,224px); height:auto; aspect-ratio:1; background:radial-gradient(ellipse at 50% 80%,#4f77795c,transparent 70%); image-rendering:pixelated }
+.wardrobeRotate { display:flex; align-items:center; justify-content:center; gap:10px; width:100% }
+.wardrobeRotate #wardrobeDirection { color:#dce8d9; font-size:13px; min-width:3em; text-align:center }
+#wardrobe .wardrobeRotate button { flex:none; width:42px; min-height:36px; font-size:22px; padding:3px }
+@media(max-width:540px) {
+  #wardrobe { grid-template-columns:minmax(0,1fr) }
+  .wardrobePreview { grid-template-columns:minmax(0,1fr) minmax(100px,1fr); grid-template-rows:auto 1fr; justify-items:center; gap:4px 8px; padding:8px }
+  .wardrobePreview h4 { grid-column:2; grid-row:1; align-self:end }
+  #wardrobe #wardrobePreview { grid-column:1; grid-row:1/3; width:min(100%,156px,28dvh) }
+  .wardrobeRotate { grid-column:2; grid-row:2; align-self:center; gap:5px }
+  #wardrobe .wardrobeRotate button { width:32px; min-height:32px }
+}
+@media(max-height:480px) and (min-width:541px) {
+  #wardrobe #wardrobePreview { width:min(100%,148px) }
+}
+.wardrobeGroup h5 { margin:0 0 5px; color:#d1ddcf; font-size:13px }
+.wardrobeChoices { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:6px }
 #wardrobe button {
   display:flex; flex-direction:column; align-items:center; gap:2px; margin:0; padding:4px 2px;
   font-size:12px; min-height:0; border-radius:8px; line-height:1.2
 }
-#wardrobe canvas { width:42px; height:45px; image-rendering:pixelated }
+#wardrobe canvas { width:54px; height:55px; image-rendering:pixelated }
 #wardrobe button[aria-pressed=true] { background:#235f50; color:#b3ffd1; border-color:#7bb9a1 }
 #effectChips {
   position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
@@ -1761,35 +1770,24 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
     top:calc(max(12px,env(safe-area-inset-top)) + 232px) }
   .indoors #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 140px) }
 }
-/* 钓鱼：拉线小游戏（竖条 + 捕捉框 + 鱼 + 进度），剪线按钮，收获小卡片 */
-#cutLine { position:absolute; right:calc(18px + min(51vw,235px) + 10px); bottom:max(48px,env(safe-area-inset-bottom));
+/* 限时收线提示和剪线按钮。 */
+#cutLine { position:absolute; right:max(18px,env(safe-area-inset-right)); bottom:max(48px,env(safe-area-inset-bottom));
   min-height:44px; padding:0 14px; border-radius:12px; background:#142f34ed; border:1px solid #ffe5a591; color:#ffde91; font-size:14px }
-/* 窄屏（≤600px）动作区左边那点空隙落在摇杆上（评审 C2：375 / 320px 时左半个按钮被摇杆盖住）：改放在摇杆正上方。 */
-@media(max-width:600px) {
-  #cutLine { right:auto; left:max(24px,env(safe-area-inset-left)); bottom:calc(max(30px,env(safe-area-inset-bottom)) + 118px) }
-}
-#reel.hold { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
-#reelGame { position:fixed; right:max(24px,env(safe-area-inset-right)); top:50%; transform:translateY(-58%) scale(.85); z-index:60;
-  display:none; grid-template-columns:auto auto; gap:8px; padding:12px 12px 8px; border-radius:16px;
-  background:#0d2228e8; border:2px solid #ffe7a8; box-shadow:0 10px 30px #0008; opacity:0; transition:opacity .2s, transform .2s; pointer-events:none }
-#reelGame.show { display:grid; opacity:1; transform:translateY(-58%) }
-#reelGame .rg-track { position:relative; width:44px; height:min(46vh,280px); border-radius:10px; overflow:hidden;
-  background:linear-gradient(#1d6b86,#0f3a52 70%,#0b2a3b); box-shadow:inset 0 0 0 2px #0006 }
-#reelGame .rg-zone { position:absolute; left:3px; right:3px; border-radius:7px; background:#7cf2a955; border:2px solid #9dffc3;
-  box-shadow:0 0 10px #8affb955 }
-#reelGame.inside .rg-zone { background:#9dffc388; border-color:#e6fff0 }
-#reelGame.holding .rg-zone { border-color:#ffe48a }
-#reelGame .rg-fish { position:absolute; left:50%; margin-left:-13px; height:16px; transition:none; filter:drop-shadow(0 2px 0 #0006) }
-#reelGame:not(.inside) .rg-fish { animation:rgWiggle .18s ease-in-out infinite alternate }
-#reelGame .rg-meter { position:relative; width:12px; height:min(46vh,280px); border-radius:6px; background:#0006; overflow:hidden }
-#reelGame .rg-meter i { position:absolute; left:0; right:0; bottom:0; background:linear-gradient(#ffe48a,#7cf2a9); transition:height .08s linear }
-#reelGame .rg-meter.low i { background:linear-gradient(#ffb27a,#ff6a5a) }
-#reelGame .rg-hint { grid-column:1 / span 2; margin:4px 0 0; width:120px; font-size:12px; line-height:1.35; text-align:center; color:#ffe5a5 }
-@keyframes rgWiggle { from { rotate:-12deg } to { rotate:12deg } }
-@media (max-width:620px) {
-  #reelGame { right:max(12px,env(safe-area-inset-right)); top:38% }
-  #reelGame .rg-track, #reelGame .rg-meter { height:min(36vh,240px) }
-}
+#reelGame { display:none; position:fixed; z-index:60; left:50%; bottom:max(17vh,88px); transform:translateX(-50%);
+  width:min(82vw,280px); padding:12px; border-radius:14px; color:#fff1ce; background:#0d2228f5;
+  border:1px solid #ffe7a8; box-shadow:0 8px 24px #0007; text-align:center }
+#reelGame.show { display:block }
+#reelGame header { display:flex; justify-content:space-between; font-size:14px }
+#reelGame .rg-prompt { margin:6px 0; font-size:clamp(21px,4vw,29px); font-weight:700 }
+#reelGame .rg-timer { height:6px; overflow:hidden; border-radius:5px; background:#233c43; margin-bottom:10px }
+#reelGame .rg-timer i { display:block; height:100%; background:#ffd675; transform-origin:left }
+#reelGame .rg-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+#reelGame .rg-keys button { min-height:38px; padding:3px 0 }
+#reelGame .rg-feedback { color:#c8dcd2; font-size:13px; min-height:1.4em; margin:6px 0 0 }
+#reelGame[data-feedback="hit"] .rg-feedback { color:#a9f4c3 }
+#reelGame[data-feedback="miss"] .rg-feedback { color:#ffb89e }
+body[data-half=left] #reelGame { left:25%; width:min(44vw,280px) }
+body[data-half=right] #reelGame { left:75%; width:min(44vw,280px) }
 #haulCard { position:fixed; left:50%; top:calc(max(12px,env(safe-area-inset-top)) + 160px); z-index:110; display:flex; gap:10px; align-items:center;
   padding:10px 16px 10px 10px; border-radius:14px; background:linear-gradient(#173a44f2,#0b1d23f2); border:2px solid #ffe7a8; color:#fff8e2;
   box-shadow:0 8px 24px #0008; transform:translate(-50%,30px) scale(.8); opacity:0; pointer-events:none; transition:opacity .2s }
@@ -1808,3 +1806,235 @@ body[data-half=right] #haulCard { left:75% }
   -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
 #catchReward.rare.show .cr-rays { animation:crSpin 9s linear infinite reverse, crBurst .8s ease-out forwards }
 #catchReward.rare .cr-card { border-color:#fff2b3; box-shadow:0 0 50px #ffd36b88, 0 10px 40px #0009 }
+
+.badge-award { display:grid; justify-items:center; gap:4px; padding:14px; color:#ffe5a0; background:radial-gradient(ellipse,#86652e66,#142833); border:1px solid #bc9a58; border-radius:12px }
+.badge-award i { display:grid; place-items:center; width:64px; height:64px; margin:2px; font:normal 38px/1 sans-serif; color:#d6f5ff; background:#267b94; border:5px double #ffe4a0; border-radius:50%; box-shadow:0 0 20px #f4c45e66 }
+.badge-award span { font-size:13px; letter-spacing:.12em }
+.badge-award strong { font-size:20px }
+@media (prefers-reduced-motion:no-preference) {
+  .badge-award i { animation:badge-reveal .65s ease-out both }
+  @keyframes badge-reveal { from { transform:scale(.55); opacity:0 } to { transform:scale(1); opacity:1 } }
+}
+#catchReward.boxed .cr-line { color:#ffe3a3; font-weight:700; max-width:250px; line-height:1.5; opacity:1 }
+
+/* 预估对战难度：主键、副键和地点挑战选项使用同样的颜色与文字。 */
+.catchControls .actionGrid button[data-difficulty="weak"], #point button[data-difficulty="weak"] {
+  background:linear-gradient(#b5e7ab,#66b67b); color:#123d29; border-color:#d6ffca; box-shadow:0 3px #2d7350;
+}
+.catchControls .actionGrid button[data-difficulty="medium"], #point button[data-difficulty="medium"] {
+  background:linear-gradient(#ffe4a2,#eeb75a); color:#58350e; border-color:#fff2c5; box-shadow:0 3px #9b6a23;
+}
+.catchControls .actionGrid button[data-difficulty="strong"], #point button[data-difficulty="strong"] {
+  background:linear-gradient(#ffb3a0,#e87b6e); color:#60231f; border-color:#ffe4da; box-shadow:0 3px #a4433e;
+}
+.catchControls .actionGrid button[data-difficulty] > small { color:inherit }
+.catchControls .actionGrid button[data-difficulty] .actIcon { background:#243336; color:#fff0df }
+
+#signUnlock { display:grid; gap:12px; justify-items:center; padding:8px 5px }
+#signUnlock strong { font-size:23px; color:#ffe3a0 }
+#signUnlock p { margin:0 0 6px }
+#confirmSignUnlock { min-width:130px }
+
+/* 总菜单优先保证阅读和手柄操作空间。 */
+#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+  width:min(94vw,800px); height:min(90dvh,820px); max-height:92dvh;
+  padding:clamp(12px,2.2vw,24px); font-size:17px; background:#17363d;
+}
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #sheetBody {
+  flex:1; min-height:0; padding:2px 4px 8px; overflow:auto;
+}
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #closeSheet {
+  min-height:44px; font-size:17px; border-radius:10px;
+}
+#fieldMenuTabs { gap:7px }
+#fieldMenuTabs button { min-height:44px; font-size:clamp(14px,2.5vw,18px); font-weight:700 }
+#fieldMenuTabs button[data-shoulder]::before { font-size:12px; line-height:17px; top:-13px }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) h3 { font-size:clamp(19px,2.5vw,23px) }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) header.wallet strong { font-size:16px }
+#crew header.wallet strong::before { display:none }
+#fieldSheet:has(#crew,#guide,#fullMap) .tripTabs button { font-size:16px; min-height:44px }
+#fieldSheet:has(#camp) .itemRow { font-size:17px; min-height:54px }
+#fieldSheet:has(#camp) .itemRow small,#fieldSheet:has(#camp) .itemRow b { font-size:14px }
+#fieldSheet:has(#camp) .itemRow button { font-size:15px; width:82px }
+#fieldSheet:has(#camp) #exits button,#fieldSheet:has(#camp) #camp button { font-size:16px; padding:7px }
+#fieldSheet:has(#camp) .areaTime { font-size:17px }
+#fieldSheet #wardrobe button { font-size:15px }
+#fieldSheet #wardrobe .wardrobeGroup h5,#fieldSheet #wardrobe .wardrobePreview h4 { font-size:17px }
+#fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(105px,1fr)) }
+#fieldSheet #wardrobe #wardrobePreview { width:min(100%,280px) }
+#fieldSheet #prefs .prefRow { margin:10px 0 }
+#fieldSheet #prefs .prefRow span,#fieldSheet #prefs .prefRow button { font-size:17px }
+#fieldSheet #prefs .prefRow button { min-height:44px }
+#fieldSheet #guideBody { font-size:17px }
+#fieldSheet #discoveries span,#fieldSheet #discoveries b { font-size:16px }
+#fieldSheet #crew #wildList { max-height:none; overflow:visible; gap:8px }
+#fieldSheet #crew .monRow { display:grid; grid-template-columns:48px minmax(0,1fr) auto; min-height:70px; gap:12px; padding:9px 12px }
+#fieldSheet #crew .monRow > span:not(.monStats) { min-width:0; font-size:18px }
+#fieldSheet #crew .monRow small { font-size:14px }
+#fieldSheet #crew .monRow em.fighter { font-size:12px }
+#fieldSheet #crew .monMenu button { min-height:40px; font-size:15px }
+#fieldSheet #crew progress { height:6px }
+.monStats { display:flex; align-items:center; gap:12px; flex:none; font-variant-numeric:tabular-nums; white-space:nowrap }
+#fieldSheet #wildList .monStats { flex:none }
+.monStats .monStat,#fieldSheet #wildList .monStats .monStat { display:inline-flex; align-items:center; gap:4px; flex:none; font-size:17px; font-weight:700 }
+.monStat svg { flex:none; width:20px; height:20px; filter:drop-shadow(0 1px 0 #0b2530) }
+.memberDetail .monStats { margin-top:8px; justify-content:flex-start }
+#fieldSheet:has(#signTravel,#signUnlock) #closeSheet { display:none }
+.mapHeading { display:flex; align-items:center; justify-content:space-between; margin:4px 0 12px; padding:10px 14px; border:1px solid #638180; border-radius:10px; background:#102b32 }
+#fullMap .mapHeading h3,#signTravel .mapHeading h3 { margin:0 }
+.mapHeading small { color:#f9d78c; font-size:14px }
+body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,800px); padding:10px }
+@media(max-width:520px) {
+  #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { padding:10px }
+  #fieldSheet #crew .monRow { grid-template-columns:42px minmax(0,1fr); gap:3px 8px; padding:8px }
+  #fieldSheet #crew .monRow .monStats { grid-column:2 }
+  #fieldSheet #crew .monRow > span:not(.monStats) { font-size:16px }
+  #fieldSheet #wildList .monStats .monStat { font-size:15px }
+  .monStats { gap:10px }
+  .monStat svg { width:18px; height:18px }
+  #fieldMenuTabs { gap:3px }
+  #fieldMenuTabs button { min-height:40px; font-size:14px }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,156px,28dvh) }
+}
+body[data-half] #fieldSheet #crew .monRow { grid-template-columns:42px minmax(0,1fr); gap:3px 8px }
+body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
+
+/* 队伍卡片同时展示当前形态的单、双属性。 */
+#fieldSheet #wildList .monTypes { --type-color:#bdd1d4; display:inline-flex; gap:4px; flex:none; margin-left:7px; vertical-align:middle; white-space:nowrap }
+#fieldSheet #wildList .monTypes .monType {
+  display:inline-flex; flex:none; align-items:center; justify-content:center;
+  padding:2px 6px; border-radius:5px; border:1px solid color-mix(in srgb,var(--type-color) 60%,transparent);
+  background:color-mix(in srgb,var(--type-color) 18%,#15363c); color:var(--type-color);
+  font-size:13px; font-weight:800; line-height:1.2;
+}
+.monType[data-type=fire] { --type-color:#ff9d82 }
+.monType[data-type=water] { --type-color:#94d2ff }
+.monType[data-type=grass] { --type-color:#a6e397 }
+.monType[data-type=electric] { --type-color:#ffe083 }
+.monType[data-type=ice] { --type-color:#a0ebec }
+.monType[data-type=ground],.monType[data-type=rock] { --type-color:#e6be81 }
+.monType[data-type=psychic],.monType[data-type=fairy] { --type-color:#f4a9dd }
+.monType[data-type=ghost],.monType[data-type=poison] { --type-color:#c0a4f6 }
+.monType[data-type=dark],.monType[data-type=steel] { --type-color:#b5c2dd }
+.monType[data-type=fighting] { --type-color:#ffa9a0 }
+.monType[data-type=flying],.monType[data-type=dragon] { --type-color:#9cb8ff }
+.monType[data-type=bug] { --type-color:#c1d982 }
+
+/* 战后结算宽屏三列，窄屏两列；小尺寸下保留滚动兜底。 */
+#ui[data-kind=wildResult] .battle-result {
+  width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2vw,22px);
+  gap:10px; overflow-y:auto; container-type:inline-size;
+}
+#ui[data-kind=wildResult] .battle-result h3 { font-size:clamp(19px,2.5vw,24px); letter-spacing:.04em }
+#ui[data-kind=wildResult] .gainList { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+#ui[data-kind=wildResult] .gainList:not(:has(> :nth-child(3))) { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)) }
+#ui[data-kind=wildResult] .gainRow {
+  display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; min-height:100px;
+  padding:10px; gap:9px; background:#102c33; border:1px solid #64827d; border-radius:10px;
+}
+#ui[data-kind=wildResult] .gainRow.active { background:#244c49; border-color:#a4e8cb }
+#ui[data-kind=wildResult] .gainRow.evolving { background:#534630; border-color:#edcb7f }
+#ui[data-kind=wildResult] .gainRow canvas { width:48px; height:48px }
+#ui[data-kind=wildResult] .gainHead { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 5px; font-size:14px }
+#ui[data-kind=wildResult] .gainHead strong { font-size:16px; color:#f6f4e4 }
+#ui[data-kind=wildResult] .gainHead .role { justify-self:end }
+#ui[data-kind=wildResult] .gainHead .gainXp { margin-left:0; text-align:right; color:#a5edbe }
+#ui[data-kind=wildResult] .gainHead .lvUp b { font-size:15px }
+#ui[data-kind=wildResult] .gainLine { min-height:1.25em; font-size:13px; line-height:1.25 }
+.gainAnnouncement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+#ui[data-kind=wildResult] .xpBar { height:7px }
+#ui[data-kind=wildResult] .battle-result #ok { min-height:44px; font-size:17px }
+#ui[data-kind=wildResult] .battle-result .badge-award {
+  display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; gap:2px 12px;
+  align-items:center; justify-content:center; padding:8px 14px;
+}
+#ui[data-kind=wildResult] .badge-award i { grid-column:1; grid-row:1/3; width:56px; height:56px; font-size:32px }
+#ui[data-kind=wildResult] .badge-award span { align-self:end; text-align:left }
+#ui[data-kind=wildResult] .badge-award strong { align-self:start; text-align:left }
+@container (max-width:680px) {
+  #ui[data-kind=wildResult] .gainList { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  #ui[data-kind=wildResult] .gainRow { grid-template-columns:36px minmax(0,1fr); padding:7px; gap:5px }
+  #ui[data-kind=wildResult] .gainRow canvas { width:36px; height:36px }
+  #ui[data-kind=wildResult] .gainHead { font-size:12px }
+  #ui[data-kind=wildResult] .gainHead strong { font-size:14px }
+  #ui[data-kind=wildResult] .gainHead .lvUp b { font-size:13px }
+  #ui[data-kind=wildResult] .gainLine { font-size:11px }
+}
+@container (max-width:430px) {
+  #ui[data-kind=wildResult] .gainRow { grid-template-columns:minmax(0,1fr); gap:3px; padding:6px; min-height:105px }
+  #ui[data-kind=wildResult] .gainRow canvas { width:32px; height:32px; justify-self:center }
+  #ui[data-kind=wildResult] .gainHead { white-space:normal }
+  #ui[data-kind=wildResult] .gainHead .role { font-size:10px }
+}
+@media(max-height:480px) {
+  #ui[data-kind=wildResult] .battle-result { gap:6px; padding:10px 14px }
+  #ui[data-kind=wildResult] .gainRow { min-height:74px; padding:5px 8px }
+  #ui[data-kind=wildResult] .gainLine { min-height:1.3em; font-size:11px }
+  #ui[data-kind=wildResult] .battle-result #ok { min-height:34px }
+}
+
+/* 总菜单和石碑使用同一张可滚动的区域示意图，按实际地图格位置绘制。 */
+#fieldSheet[open]:has(#signTravel) {
+  width:min(96vw,1000px); max-height:92dvh; padding:14px; overflow:hidden; display:flex; flex-direction:column;
+  background:#18363b;
+}
+#fieldSheet:has(#signTravel) #sheetBody { min-height:0; overflow:auto; scrollbar-width:thin }
+.regionMapFrame {
+  width:100%; overflow:auto; scrollbar-width:thin; padding:5px;
+  border:1px solid #64817d; border-radius:12px;
+  background:radial-gradient(ellipse at 38% 42%,#31565a,#142e38 80%);
+}
+.regionMap {
+  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px);
+  grid-template-columns:repeat(var(--map-cols),minmax(0,1fr));
+  grid-template-rows:repeat(var(--map-rows),minmax(70px,auto));
+  gap:0; padding:0;
+}
+.regionLinks { position:absolute; inset:0; width:100%; height:100%; z-index:-1; overflow:visible; pointer-events:none }
+.regionLinks line { stroke:#87a9a1; stroke-width:.035; stroke-opacity:.48; stroke-linecap:round; stroke-dasharray:.055 .048 }
+.regionLinks line.open { stroke:#d0b778; stroke-dasharray:none; stroke-opacity:.85 }
+.regionTile {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  margin:3px; padding:3px 2px; min-width:0; min-height:0;
+  border:1px solid #86a49c55; border-radius:9px; background:#203d42;
+  color:#d4e4df; text-align:center; line-height:1.2; box-shadow:0 2px #102a30;
+}
+.regionIcon { width:28px; height:28px; display:block; filter:drop-shadow(0 2px 0 #132c30); flex:none }
+.regionTile strong { color:inherit; font-size:clamp(11px,1.4vw,15px); white-space:normal; font-weight:800; text-wrap:balance }
+.regionTile small { font-size:10px; color:#a9c7be; white-space:nowrap }
+.regionTile.locked { background:#20373d; border-color:#71868140; color:#b7cbc6 }
+.regionTile.locked .regionIcon { opacity:.67; filter:saturate(.65) }
+.regionTile.locked small { color:#9caaa7 }
+.regionTile.unlocked { background:linear-gradient(#3c5851,#253e3d); border-color:#dfc17c; color:#ffe6a1 }
+.regionTile.unlocked small { color:#ccdda8 }
+.regionTile.current { background:linear-gradient(#857343,#4d5136); color:#fff0c1; border:2px solid #ffe2a2; box-shadow:0 0 10px #ffd46f44 }
+.regionTile.current small { color:#fff1b5 }
+button.regionTile:hover { border-color:#fff0c1; background:#4b6758 }
+#fieldSheet #signposts button.regionTile { width:auto; font-weight:700; gap:1px; padding:3px 2px }
+body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px) }
+@media(max-width:600px) {
+  #fieldSheet[open]:has(#signTravel) { width:96vw; padding:10px }
+  .regionMap { min-width:calc(var(--map-cols)*81px) }
+}
+
+.journalHint { padding:16px; border:1px solid #688583; border-radius:10px; background:#102b32 }
+.journalHint h4 { margin:0; color:#ffdf96; font-size:20px }
+.journalHint button { padding:8px 14px; font-size:16px }
+.mapGoalHint { display:flex; align-items:center; gap:12px; margin:0 0 10px; color:#d8e9df; text-align:left; font-size:15px }
+.mapGoalHint p { flex:1 }
+#journalLocalMap { width:min(34%,144px); height:auto; border:1px solid #688583; border-radius:6px; image-rendering:pixelated }
+.regionTile.goal { border-color:#aff1d5; box-shadow:inset 0 0 0 1px #aff1d5,0 0 8px #aff1d54d }
+.regionGoalPin { position:absolute; top:1px; right:5px; color:#bcf7dd; line-height:1; font-size:14px; text-shadow:0 1px 2px #0b2224 }
+
+#fieldMenu:not([hidden]),#journalQuick:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:6px }
+#fieldMoney { gap:5px }
+#fieldMoney svg,#fieldMenu svg,#journalQuick svg { width:16px; height:16px; flex:none }
+
+#encounterBar .gymMatchRule,#point .gymMatchRule { color:#ffe1a2; font-size:13px; font-weight:700 }
+#point .gymMatchRule { background:#69533345; border-radius:8px; margin:0 0 7px; padding:6px 10px }
+
+.gymLoss { padding:9px 14px; border:1px solid #cd816f; border-radius:8px; background:#563734; color:#ffe3db }
+.gymLoss strong { color:#ffb3a1; margin-inline-start:6px; font-variant-numeric:tabular-nums }
+
+#wardrobe .gearEffect { display:block; font-size:11px; line-height:1.35; color:#bceacb }
+.mapFlyHint { color:#bceacb; text-align:left; margin:0 0 8px }

@@ -1,53 +1,5 @@
-// 钓鱼的客户端：浮漂的本地时钟（轻点 / 猛沉按服务端发来的时间表本地画），拉线小游戏，收获小卡片。
-// 拉线模拟和 fishing.py 的 Reel 一模一样（整数运算 + xorshift32），服务端用同一份「按住 / 松开」重放判定结果。
-const BAR = 1000, FULL = 1000, BATCH = 24, SEND_EVERY = 0.2
-
-export class Reel {
-  constructor(seed, p) {
-    ;[this.speed, this.dart, this.rmin, this.rmax, this.size, this.gain, this.drain,
-      this.lift, this.gravity, this.vmax, this.limit, this.progress] = p
-    this.x = (seed >>> 0) || 1
-    this.fish = BAR / 2
-    this.target = this.fish
-    this.wait = 0
-    this.fast = false
-    this.zone = 0
-    this.vel = 0
-    this.t = 0
-    this.result = null
-  }
-  rand(n) {
-    let x = this.x
-    x = (x ^ (x << 13)) >>> 0
-    x = (x ^ (x >>> 17)) >>> 0
-    x = (x ^ (x << 5)) >>> 0
-    this.x = x
-    return x % n
-  }
-  step(hold) {
-    if (this.result) return this.result
-    if (this.wait <= 0) {
-      this.target = this.rand(BAR + 1)
-      this.wait = this.rmin + this.rand(this.rmax - this.rmin + 1)
-      this.fast = this.rand(100) < this.dart
-    }
-    this.wait -= 1
-    const s = this.speed * (this.fast ? 2 : 1)
-    this.fish += Math.max(-s, Math.min(s, this.target - this.fish))
-    this.vel = Math.max(-this.vmax, Math.min(this.vmax, this.vel + (hold ? this.lift : -this.gravity)))
-    this.zone += this.vel
-    if (this.zone < 0) { this.zone = 0; this.vel = 0 }
-    else if (this.zone > BAR - this.size) { this.zone = BAR - this.size; this.vel = 0 }
-    const inside = this.zone <= this.fish && this.fish <= this.zone + this.size
-    this.progress = Math.max(0, Math.min(FULL, this.progress + (inside ? this.gain : -this.drain)))
-    this.t += 1
-    if (this.progress >= FULL) this.result = 'win'
-    else if (this.progress <= 0) this.result = 'lose'
-    else if (this.t >= this.limit) this.result = 'timeout'
-    return this.result
-  }
-}
-
+// 钓鱼：本地绘制浮漂和限时提示，结果由服务端根据当前提示与输入判定。
+const KEYS = ['a','b','x','y']
 const now = () => performance.now() / 1000
 // 浮漂的本地时钟：按最近一次快照里服务端的已过秒数 t，加上收到之后过去的时间往前推。
 // 服务端时钟忙时会比墙钟慢，只在开头对一次表会让本地跑到服务端前面（猛沉画早了，提竿反而吓跑鱼）。
@@ -78,85 +30,59 @@ export function bobber(line) {
   return { mode: 'wait', k: 0 }
 }
 
-let send, beep, toast, names, $ = id => document.getElementById(id)
-let line = null, game = null, holding = false, lastSend = 0, cues = new Set(), raf = 0, haulSeen = null
-export function mount(transmit, sound, message, formNames) {
+const $ = id => document.getElementById(id)
+let send, beep, names, line = null, game = null, cues = new Set(), raf = 0, haulSeen = null
+export function mount(transmit, sound, formNames) {
   send = transmit
   beep = sound
-  toast = message
   names = formNames
 }
 export function active() {
-  return !!(game && line && line.phase === 'fight')
+  return !!game
 }
-export function hold(on) {
-  if (!active()) { holding = false; return }
-  if (on && !holding) beep?.('reel')
-  holding = !!on
-  $('reelGame')?.classList.toggle('holding', holding)
+export function tap(key) {
+  if (!game || game.pending || !KEYS.includes(key)) return
+  game.pending = true
+  const correct = key === game.key
+  $('reelGame').querySelector('.rg-feedback').textContent = correct ? '拉住了！' : '按错键了'
+  $('reelGame').dataset.feedback = correct ? 'hit' : 'miss'
+  if (correct) beep?.('reel')
+  send('fish', [line.id, game.turn, key])
 }
-// 本地是否已经看到真咬钩（按钮变金色、提示提竿）。
 export function biting() {
   return !!(line && line.phase === 'wait' && elapsed(line) >= line.bite)
 }
 
-// 钓竿按钮上的字：等待、轻点（别急）、猛沉（提竿）、拉线（按住）。
+// 钓竿按钮上的字：等待、轻点（别急）、猛沉（提竿）。
 export function label(l) {
   const mode = bobber(l).mode
-  return mode === 'fight' ? '按住收线' : mode === 'bite' ? '咬钩了！提竿' : mode === 'nibble' ? '浮漂动了……别急' :
+  return mode === 'bite' ? '咬钩了！提竿' : mode === 'nibble' ? '浮漂动了……别急' :
     (l.bait ? '香饵' : '普通竿') + ' · 等浮漂猛沉'
 }
 
 function buildUi() {
   let box = $('reelGame')
   if (box) return box
-  box = document.createElement('div')
+  box = document.createElement('section')
   box.id = 'reelGame'
-  box.innerHTML = '<div class="rg-track"><div class="rg-zone"></div><div class="rg-fish"><svg viewBox="0 0 24 14" width="26" height="15">' +
-    '<path d="M2 7 L7 2 L7 5 C10 1 18 1 22 7 C18 13 10 13 7 9 L7 12 Z" fill="#ffd36b" stroke="#3a2420" stroke-width="1.2"/>' +
-    '<circle cx="17.5" cy="6" r="1.2" fill="#3a2420"/></svg></div></div>' +
-    '<div class="rg-meter"><i></i></div><p class="rg-hint"></p>'
+  box.setAttribute('aria-label','收线')
+  box.innerHTML = '<header><strong>收线</strong><span class="rg-progress"></span></header>'+
+    '<p class="rg-prompt" aria-live="polite"></p><div class="rg-timer" aria-hidden="true"><i></i></div>'+
+    '<div class="rg-keys">'+KEYS.map(key=>'<button type="button" data-fish-key="'+key+'">'+key.toUpperCase()+'</button>').join('')+
+    '</div><p class="rg-feedback" role="status"></p>'
+  box.querySelectorAll('button').forEach(b=>{b.onclick=()=>tap(b.dataset.fishKey)})
   document.body.appendChild(box)
   return box
 }
 
-function render() {
-  const box = buildUi()
-  const sim = game.sim
-  const track = box.querySelector('.rg-track')
-  const h = track.clientHeight || 260
-  box.querySelector('.rg-zone').style.cssText = 'height:' + (sim.size / BAR * 100) + '%;bottom:' + (sim.zone / BAR * 100) + '%'
-  const fish = box.querySelector('.rg-fish')
-  fish.style.bottom = 'calc(' + (sim.fish / BAR * 100) + '% - 8px)'
-  const inside = sim.zone <= sim.fish && sim.fish <= sim.zone + sim.size
-  box.classList.toggle('inside', inside)
-  box.querySelector('.rg-meter i').style.height = (sim.progress / FULL * 100) + '%'
-  box.querySelector('.rg-meter').classList.toggle('low', sim.progress < 250)
-  // 测试和自动化读这几个数（wild_smoke 的拉线机器人）。
-  box.dataset.fish = sim.fish
-  box.dataset.zone = sim.zone
-  box.dataset.size = sim.size
-  box.dataset.vel = sim.vel
-  box.dataset.progress = sim.progress
-  box.dataset.result = sim.result || ''
-  const left = Math.max(0, Math.ceil((sim.limit - sim.t) * game.dt))
-  box.querySelector('.rg-hint').textContent = sim.result === 'win' ? '收线中……' : sim.result ? '它要跑了……' :
-    (inside ? '稳住！' : (matchMedia('(pointer: fine)').matches ? '按住空格' : '按住') + '让框上升，松开下落') + '　' + left + ' 秒'
-  void h
-}
-
-function flush() {
-  if (!game) return
-  // 每 0.2 秒最多一包（房间对每个连接有每秒 45 包的上限，服务端还有自己的令牌桶）。
-  const t = now()
-  if (t - lastSend < SEND_EVERY) return
-  const from = Math.min(game.ack, game.hist.length)
-  const count = Math.min(BATCH, game.hist.length - from)
-  if (count <= 0) return
-  lastSend = t
-  let bits = 0
-  for (let k = 0; k < count; k++) if (game.hist[from + k]) bits |= 1 << k
-  send('fish', [line.id, from, count, bits])
+function showCue(box) {
+  box.dataset.turn = game.turn
+  box.dataset.key = game.key
+  delete box.dataset.feedback
+  box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
+  box.querySelector('.rg-prompt').textContent = '按 ' + game.key.toUpperCase()
+  box.querySelector('.rg-feedback').textContent = game.retries ? '可容错一次' : '最后一次机会'
+  for (const key of box.querySelectorAll('[data-fish-key]')) key.classList.toggle('gold',key.dataset.fishKey===game.key)
 }
 
 function frame() {
@@ -185,13 +111,8 @@ function frame() {
       navigator.vibrate?.([90, 40, 140])
     }
   } else if (game) {
-    const target = Math.floor((now() - game.startLocal) / game.dt)
-    while (game.sim.t < target && !game.sim.result) {
-      game.hist.push(holding ? 1 : 0)
-      game.sim.step(holding)
-    }
-    render()
-    flush()
+    const left = Math.max(0,game.deadline-now())
+    $('reelGame').querySelector('.rg-timer i').style.transform = 'scaleX('+(left/game.window)+')'
   }
   raf = requestAnimationFrame(frame)
 }
@@ -201,28 +122,31 @@ function frame() {
 // 下一次视图重新当基准，不弹旧房间的卡，也不吞新房间的第一张。
 export function forget() {
   haulSeen = null
+  line = game = null
+  cues.clear()
+  $('reelGame')?.classList.remove('show')
 }
 export function update(mine, haul) {
   if (mine) sync(mine)
   const was = line
   line = mine
-  if (mine && mine.phase === 'fight' && mine.game) {
-    if (!game || game.id !== lineKey(mine)) {
-      game = { id: lineKey(mine), sim: new Reel(mine.game.seed, mine.game.p), hist: [], ack: 0, dt: mine.game.dt,
-        startLocal: now() - mine.game.at }
-      // 服务端已经算过的几拍（开局到这次视图之间）：照它记下的按 / 松先补齐，画面和判定保持一致。
-      // 注意：拉线中途断线、刷新会让服务端直接断线（wild.py stop），不会从这里接着打。
-      for (const c of mine.game.holds || '') { const h = c === '1' ? 1 : 0; game.hist.push(h); game.sim.step(h) }
-      holding = false
-      beep?.('signature')
-      navigator.vibrate?.(60)
-      buildUi().classList.add('show')
+  if (mine?.phase === 'fight' && KEYS.includes(mine.game?.key)) {
+    const cue=mine.game, id=lineKey(mine)
+    const deadline=now()+cue.left
+    if (!game || game.id!==id || cue.turn>game.turn) {
+      const first=!game || game.id!==id
+      game={...cue,id,deadline,pending:false}
+      const box=buildUi()
+      showCue(box)
+      box.classList.add('show')
+      beep?.(first?'signature':'fishNibble')
+      navigator.vibrate?.(first?60:20)
+    } else if (game.id===id && cue.turn===game.turn) {
+      game.deadline=Math.min(game.deadline,deadline)
     }
-    game.ack = mine.game.ack
   } else if (game) {
-    game = null
-    holding = false
-    $('reelGame')?.classList.remove('show', 'holding')
+    game=null
+    $('reelGame')?.classList.remove('show')
   }
   if (line && !raf) raf = requestAnimationFrame(frame)
   if (was && !line) for (const k of [...cues]) if (k.startsWith(lineKey(was) + ':')) cues.delete(k)

@@ -2,12 +2,13 @@
 from bridge import Match
 from growth import REQUIREMENTS
 from field_data import unit,ROOT
+from formation import rating
 from encounter import member
 
 
 # Health multiplier for the featured opponent of each challenge kind.
 # A spot may override it with 'power'; balance_report.py --battles checks the result.
-POWER={'boss':2.3,'gym':1.35,'legend':1.9,'elite':3.0}
+POWER={'boss':2.3,'gym':1.35,'legend':1.9,'elite':3.0,'gym_staff':1.0}
 
 # 合作挑战（两名训练家，含单人时的 AI 同伴、好友掉线时的 AI 代打）：对面只有一只首领。
 # 不再有后备、不再有第二席帮手（玩家反馈：两人打首领时场上伙伴太多、太乱），改成把首领本身加强：
@@ -72,9 +73,34 @@ def active_slots(field,i):
     return ([first]+[n for n in field.party[i] if n!=first])[:BATTLE_SIZE]
 
 
+def difficulty(field, i, form, level, *, health=1, site=None, coop=False):
+    """Estimate matchup danger using the active three, type matchups, and opponent health."""
+    slots = [0] if site and site.get('starter_only') else active_slots(field, i)
+    teams = [field.books[i][n] for n in slots]
+    lead = teams[0]['form']
+    foes = [(form, level, health)]
+    strength = 1
+    if site:
+        power = site.get('power', POWER[site['kind']])
+        if field.helped(site['id']):
+            power *= .75
+        if coop:
+            teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
+            health = coop_budget(site, power) * site.get('coop_health', COOP_TUNING.get(site['id'], COOP_HEALTH))
+            strength = site.get('coop_strength', COOP_STRENGTH)
+            foes = [(form, level, health)]
+        else:
+            foes = [(form, level, power)] + [(m, site.get('bench_level', level), 1) for m in site.get('bench', [])]
+    own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
+    enemy = sum(rating(dict(form=m, level=lv), lead) * hp ** .5 * strength ** .5 for m, lv, hp in foes)
+    ratio = enemy / max(own, .01)
+    return 'weak' if ratio < .72 else 'strong' if ratio > 1.18 else 'medium'
+
+
 class Trial:
     def __init__(self,field,host,spot,team):
         self.site=spot
+        self.locked_gym = spot['kind']=='gym' and spot['id']!='afeng'
         self.host=host
         self.duel=spot['kind']=='duel'
         self.coop=not self.duel and team
@@ -127,11 +153,11 @@ class Trial:
 
     def scene(self,i):
         return dict(kind='wildFight',trial=self.site['name'],key=self.foe['form'],
-                    duel=self.duel,phase=self.game.phase,coop=self.coop,ending=self.outcome)
+                    duel=self.duel,phase=self.game.phase,coop=self.coop,ending=self.outcome,canRetreat=not self.locked_gym)
 
     def act(self,i,action,value):
         if self.outcome or self.retreated is not None or self.game.winner:return
-        if action=='retreat':
+        if action=='retreat' and not self.locked_gym:
             self.retreated=i
         elif action in ('card','load','mount'):
             self.game.action(self.seats.index(i),action,value)

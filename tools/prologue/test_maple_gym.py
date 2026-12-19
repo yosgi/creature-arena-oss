@@ -15,6 +15,7 @@ from regions import REGION_INDEX
 from trials import Trial, COOP_TUNING, coop_budget
 from wild import Field, center
 from test_saves import room, restored
+from test_chapter1_world import cleared_gym_staff
 
 # 临时地点：都放在潮汐镇出生点附近（测试夹具，不是正式布局）。
 FIXTURE_PLACES = {'maple': ('tide_town', 30, 26), 'ticket_booth': ('tide_town', 34, 26),
@@ -33,6 +34,7 @@ class MapleFixture(unittest.TestCase):
 
     def field(self, solo=False):
         f = Field([dict(partner=0, name='小林'), dict(partner=1, name='小岚')], solo, seed=1)
+        for i in (0,1):cleared_gym_staff(f,'maple',i)
         return f
 
     def panel(self, f, key, i=0):
@@ -276,6 +278,7 @@ class Saves(MapleFixture):
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             f = r.game.field
+            cleared_gym_staff(f,'maple')
             self.two_badges(f)
             self.win_gym(f, solo=False)
             self.press(f, 'ticket_booth', 'ticket')

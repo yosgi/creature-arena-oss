@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 import saves
-from regions import REGION_IDS, TOWN, HOME, OUTDOORS, Z
+from regions import REGION_IDS, TOWN, HOME, OUTDOORS, ROOMS, ROOM_POS, Z, center, clear
 from rooms import Room
 from wild import center
 from encounter import member
@@ -53,6 +53,25 @@ def restored(path, key='Alice'):
 
 
 class Migration(unittest.TestCase):
+    def test_old_gym_save_resumes_in_lobby_and_keeps_staff_wins(self):
+        gym=Z('room.maple_gym')
+        guard='gym_staff:maple:0'
+        with tempfile.TemporaryDirectory() as folder:
+            r=room(folder)
+            f=r.game.field
+            f.players[0].update(region=gym,pos=center(5,5))
+            f.seen[0][guard]='胜利'
+            legacy=saves.snapshot(r)
+            legacy.pop('gymLayout')
+            write(r.path,legacy)
+            migrated=restored(r.path)
+            self.assertEqual(center(5,17),migrated.game.field.players[0]['pos'])
+            self.assertEqual('胜利',migrated.game.field.seen[0][guard])
+            stage=center(10,5)
+            migrated.game.field.players[0]['pos']=stage
+            saves.checkpoint(migrated)
+            self.assertEqual(stage,restored(r.path).game.field.players[0]['pos'])
+
     def test_real_v1_sample_loads(self):
         """fixtures/save_v1_sample.json 是迁移前的代码（M1a 之前）真实写出的 v1 存档。"""
         v1 = json.loads(FIXTURE.read_text(encoding='utf-8'))
@@ -192,6 +211,24 @@ class Migration(unittest.TestCase):
             self.assertEqual(n-1, len(f.wild))
             for _ in range(3):
                 f.tick(.075)
+
+    def test_town_save_recovers_positions_covered_by_new_buildings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            data = read(r.path)
+            _, x, y, *_ = ROOMS[ROOM_POS['room.lab']]
+            blocked = center(x,y)
+            player = data['players'][0]
+            player.update(region='tide_town', pos=blocked)
+            mon = next(m for m in data['monsters'] if m['region']=='tide_town')
+            mon.update(pos=blocked, home=blocked)
+            write(r.path, data)
+            f = restored(r.path).game.field
+            self.assertEqual(f.players[0]['region'], TOWN)
+            for pos in (f.players[0]['pos'], f.wild[mon['id']]['pos'], f.wild[mon['id']]['home']):
+                self.assertNotEqual(pos, blocked)
+                self.assertTrue(clear(pos, TOWN))
 
     def test_two_badges_raise_the_cap_after_load(self):
         """读档时按徽章数重算上限：两枚徽章后，10 级的伙伴又有下一级了。"""

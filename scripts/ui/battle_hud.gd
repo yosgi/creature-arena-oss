@@ -804,6 +804,11 @@ func get_team_dot_center(unit_id: String) -> Vector2:
 	return Vector2(-1, -1)
 
 
+func signature_slot_unlocked() -> bool:
+	var u = _display_unit(viewer_side)
+	return u != null and u.is_alive() and _unit_stage(u).x >= _unit_stage(u).y and _unit_signature_move(str(u.id)) != ""
+
+
 func get_signature_slot_rect() -> Rect2:
 	var s: float = _scale
 	var y0: float = size.y - BOTTOM_H * s
@@ -1091,7 +1096,7 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 			queue_redraw()
 			return
 	# 绝招槽里还没有卡：轻点显示蓄力说明
-	if get_signature_slot_rect().has_point(pos):
+	if signature_slot_unlocked() and get_signature_slot_rect().has_point(pos):
 		ui_sound.emit("ui_click")
 		_show_charge_tip()
 
@@ -2212,7 +2217,7 @@ func _card_slots() -> Array:
 	for c in hand:
 		var cd: Dictionary = c
 		if str(cd["kind"]) == "signature":
-			if str(cd.get("unit_id", "")) == active_id:
+			if str(cd.get("unit_id", "")) == active_id and signature_slot_unlocked():
 				out.append({"card": cd, "rect": get_signature_slot_rect(), "mini": false, "sig": true})
 		elif fixed and not fixed_done and _is_fixed_swap(cd):
 			fixed_done = true
@@ -2933,7 +2938,7 @@ func _draw_bottom(w: float, h: float) -> void:
 		var d: Dictionary = e
 		if bool(d["sig"]) and not bool(d["mini"]):
 			has_sig = true
-	if not has_sig:
+	if not has_sig and signature_slot_unlocked():
 		_draw_signature_charging(get_signature_slot_rect())
 	for e in slots:
 		var d: Dictionary = e

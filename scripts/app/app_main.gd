@@ -146,6 +146,10 @@ func _ready() -> void:
 		if progress != null:
 			cloud_save.set_progress(progress)
 	_route_startup(args)
+	if OS.has_feature("rumblefield_mac"):
+		var pad = preload("res://scripts/app/desktop_pad.gd").new()
+		pad.name = "DesktopPad"
+		add_child(pad)
 	_reclaim_coop_claims()
 	# 启动时已是写者：上面已补领过，首帧不再因"刚成为写者"重复取回
 	_was_progress_writer = _progress_is_writer()
@@ -750,6 +754,8 @@ func _show_room() -> void:
 func _show_battle() -> void:
 	var battle: Control = BattleScreen.new()
 	battle.name = "BattleScreen"
+	if OS.has_feature("rumblefield_mac"):
+		battle.hud_factory = func(): return preload("res://scripts/ui/pad_battle_hud.gd").new()
 	battle.sfx = sfx
 	battle.diagnostic_sink = Callable(self, "_diag")
 	battle.tutorial_steps = int(settings.tutorial_steps) if "tutorial_steps" in settings else 7

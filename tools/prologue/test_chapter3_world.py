@@ -17,7 +17,7 @@ from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS,
                      route, zone_grid)
 from rooms import Room
 from skills import BY_ZONE
-from test_chapter1_world import Helpers, field, gate, worst
+from test_chapter1_world import Helpers, cleared_gym_staff, field, gate, worst
 from trials import Trial
 from wild import WORLD
 
@@ -117,7 +117,8 @@ class Routes(unittest.TestCase):
                 self.assertTrue(route(center(g['x'], g['y']), center(s['x'], s['y']), s['z'], True,
                                       blocked=worst(s['z'])), k)
             else:
-                self.assertTrue(route(center(5, 7), center(s['x'], s['y']), s['z'], True), k)
+                exit = GATES[s['z']][0]
+                self.assertTrue(route(center(exit['x'], exit['y']-1), center(s['x'], s['y']), s['z'], True), k)
 
     def test_skill_corners_stay_optional(self):
         for z in NEW:
@@ -135,6 +136,7 @@ class Gyms(Helpers, unittest.TestCase):
             win(f, 0, 'tide', 'wind', 'maple')
             for n, k in enumerate(order):
                 s = journey.SPOTS[k]
+                cleared_gym_staff(f,k)
                 self.do(f, k, 'fight')
                 self.assertIsInstance(f.fights[0], Trial)
                 self.assertEqual(s['terrain'], f.fights[0].game.spec['terrain'])
@@ -145,6 +147,7 @@ class Gyms(Helpers, unittest.TestCase):
 
     def test_a_gym_works_with_zero_badges(self):
         f = field()
+        cleared_gym_staff(f,'deepwood')
         self.do(f, 'deepwood', 'fight')
         f.finish(0, 'A')
         self.assertEqual(1, f.badge_count(0))

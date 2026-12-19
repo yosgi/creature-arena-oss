@@ -9,7 +9,7 @@ from unittest.mock import patch
 from bridge import PROJECT
 from encounter import member, reward
 from rooms import Room
-from wild import LINES, FAMILY, START_STAGE, FORMS
+from wild import LINES, FAMILY, START_STAGE, FORMS, HOME
 
 
 class Encounters(unittest.IsolatedAsyncioTestCase):
@@ -23,6 +23,8 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
             game.choose(i,[i])
         self.field = game.field
         self.ident = max(self.field.wild)-1
+        for p in self.field.players:
+            p['pos'] = HOME.copy()
 
     def play(self,i,action,value=None):
         g = self.room.game
@@ -97,7 +99,11 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(mon['level']<=after['level']<=mon['level']+1)
                 # 按家族门槛算形态（已有家族 5/10，第一章新家族见 progression.json）。
                 stage=sum(n<=after['level'] for n in requirements(key))
-                self.assertEqual(after['form'],line[min(stage,len(line)-1)])
+                if key == 'eevee' and stage:
+                    self.assertIn(after['form'], ('vaporeon','jolteon','flareon','espeon','umbreon'))
+                    if mon['form'] != 'eevee': self.assertEqual(after['form'], mon['form'])
+                else:
+                    self.assertEqual(after['form'],line[min(stage,len(line)-1)])
                 mon=after
             self.assertEqual(mon['level'],10)
             self.assertIsNone(mon['next'])
@@ -159,6 +165,53 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         await proc.wait()
         self.assertIsNone(match.process)
         self.assertIn(self.ident,f.wild)
+
+    def test_adventure_final_forms_get_manual_and_enemy_signatures(self):
+        spec = dict(coop=False, opponents=[], picks=[['charmander'], ['squirtle']], solo=True,
+                    gates=[[0, 0], [0, 0]], retry_balls=0,
+                    parties=[[dict(family=key, stage=3, level=10, mult=1, health=6, strength=.2)]
+                             for key in ('charmander', 'squirtle')])
+        proc = subprocess.Popen([os.environ.get('PROLOGUE_GODOT','godot'), '--headless',
+                                 '--path', str(PROJECT), '-s', 'tools/prologue/referee.gd'],
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True)
+        manual = enemy = False
+        cards = []
+        try:
+            proc.stdin.write(json.dumps(spec)+'\n')
+            for n in range(1000):
+                proc.stdin.write(json.dumps(dict(cards=cards, assist=[False,False], delta=.075 if n else 0))+'\n')
+                proc.stdin.flush()
+                cards = []
+                while True:
+                    raw = proc.stdout.readline()
+                    self.assertTrue(raw, 'referee exited')
+                    if raw.startswith('@battle'): break
+                reply = json.loads(raw[7:])
+                player, foe = reply['packets']
+                for frame in (player, foe):
+                    unit = frame['state']['units'][frame['state']['active'][frame['side']]]
+                    if not n:
+                        self.assertEqual(3, unit['evolution_stage'])
+                        self.assertTrue(any(c['kind']=='signature' and c['unit_id']==unit['id']
+                                            for c in frame['state']['hand']))
+                own = player['state']['units']['player_0']
+                opponent = player['state']['units']['opponent_0']
+                for event in player['events'] + foe['events']:
+                    if event.get('type')=='card_played' and event.get('kind')=='signature':
+                        manual |= event.get('side')=='player' and not event.get('auto',False)
+                        enemy |= event.get('side')=='opponent'
+                if manual and enemy: break
+                if reply['winner']: break
+                if not manual and own['signature_charge'] >= 1 and own['state'] not in ('entering','channeling'):
+                    card = next(c for c in player['state']['hand'] if c['kind']=='signature')
+                    cards=[dict(seat=0,card=dict(card_id=card['card_id'],target=dict(point=opponent['position'])))]
+            self.assertTrue(manual, 'player can manually cast the charged signature')
+            self.assertTrue(enemy, 'opponent automatically uses a signature')
+        finally:
+            proc.stdin.close()
+            proc.wait(30)
+            proc.stdout.close()
 
     def referee_cards(self, spec):
         """Run one whole referee match and list what the opponent seat played or got shielded by."""

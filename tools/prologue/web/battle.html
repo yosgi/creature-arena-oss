@@ -16,6 +16,14 @@ window.arenaRead=()=>queue.shift()||''
 let pads=[]
 window.arenaPad=data=>{if(pads.length<16)pads.push(JSON.stringify(data))}
 window.arenaPadRead=()=>pads.shift()||''
+// 外层游戏已经由玩家开启声音，向战斗引擎传递同一份声音设置。
+let audioSettings=''
+window.arenaAudioSettings=data=>{
+ audioSettings=JSON.stringify(data)
+ if(data.enabled)window.arenaResumeSound?.()
+}
+window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
+window.arenaSfx=priority=>owner.battleSfx(priority)
 window.arenaBooted=()=>owner.ready()
 window.arenaMounted=id=>owner.mount(id)
 window.arenaCard=command=>owner.play(JSON.parse(command))

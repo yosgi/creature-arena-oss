@@ -1,6 +1,7 @@
 """队伍 / 电脑箱整理：服务端 manage() 的换位、换下、随行同步和防重放。"""
 import unittest
-from wild import Field
+from unittest.mock import patch
+from wild import Field, TOWN, HOME
 from encounter import member
 from trials import active_slots
 
@@ -21,6 +22,22 @@ class Party(unittest.TestCase):
         self.assertEqual(p['slot'],team[0])
         self.assertEqual(p['lead'],f.books[i][team[0]]['form'])
         self.assertEqual(active_slots(f,i),team[:3])
+
+    def test_eevee_evolution_branches_are_stable_and_battle_ready(self):
+        from encounter import gain, curve
+        from field_data import LINES, unit
+        for roll, form, family, stage in [(0,'vaporeon','eevee',2), (27,'jolteon','jolteon',1),
+                                         (54,'flareon','flareon',1), (80,'espeon','espeon',2),
+                                         (90,'umbreon','umbreon',2)]:
+            m = dict(member('eevee',4,TOWN), evolution_roll=roll)
+            result = gain(m, curve('eevee')[4] - m['xp'], LINES['eevee'])
+            self.assertEqual(result['form'], form)
+            self.assertEqual(result, gain(m, curve('eevee')[4] - m['xp'], LINES['eevee']))
+            self.assertEqual((unit(result)['family'], unit(result)['stage']), (family, stage))
+            self.assertEqual(gain(result, 500, LINES['eevee'])['form'], form)
+        # 已经进化的旧存档不能被新概率规则替换。
+        old = dict(member('eevee',6,TOWN), form='vaporeon', evolution_roll=99)
+        self.assertEqual(gain(old, 500, LINES['eevee'])['form'], 'vaporeon')
 
     def test_swap_two_party_members(self):
         f=field(5)
@@ -49,6 +66,36 @@ class Party(unittest.TestCase):
         f.act(0,'team',['box',2])
         self.assertEqual(f.players[0]['slot'],f.party[0][0])
         self.assertSound(f)
+
+    def test_catching_a_new_partner_keeps_the_manually_chosen_lead(self):
+        f=field(2)
+        f.books[0][2]=member('pikachu',5,TOWN)
+        f.act(0,'team',['lead',2])
+        f.players[0]['pos']=HOME.copy()
+        team=f.party[0].copy()
+        for _ in range(2):
+            target=f.spawn(TOWN,[HOME[0],HOME[1]+30],'sentret')
+            target['level']=1
+            with patch.object(f.rng,'randrange',return_value=0):
+                f.act(0,'throw',target['id'])
+            self.assertEqual('caught',f.events[0][1])
+            self.assertEqual(2,f.players[0]['slot'])
+            self.assertEqual('pikachu',f.players[0]['lead'])
+            f.now+=2  # Move past the previous throw's cooldown.
+        self.assertEqual(team+[3,4],f.party[0])
+        self.assertSound(f)
+
+    def test_solo_rival_recruits_without_replacing_its_lead(self):
+        f=field(1,seat=1)
+        f.solo=True
+        f.manage(1,['lead',1])
+        initial=f.party[1].copy()
+        f.now=f.next_ai
+        with patch.object(f.eco,'choice',side_effect=lambda seq: seq[-1]):
+            f.tick_trip()
+        self.assertEqual(initial+[2],f.party[1])
+        self.assertEqual(1,f.players[1]['slot'])
+        self.assertSound(f,1)
 
     def test_replace_moves_box_and_party_in_one_step(self):
         f=field(7)

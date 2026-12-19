@@ -1,14 +1,17 @@
 import unittest
+from fishing import TABLE as FISHING
 
 from life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
-from regions import FURNITURE, OUTDOORS, HOME, MAPS, center, clear, route
+from regions import FURNITURE, OUTDOORS, HOME, MAPS, ROOM_POS, center, clear, route
 from wild import Field
+from journey import GYM_STAFF
 
 
 class TownTest(unittest.TestCase):
     def setUp(self):
         self.f = Field([dict(partner=0),dict(partner=1)],False,seed=42)
         self.a,self.b = self.f.players
+        self.a['pos'] = HOME.copy()
         self.life = self.f.life
 
     def use(self,value,i=0):
@@ -20,17 +23,21 @@ class TownTest(unittest.TestCase):
         self.assertIsNone(self.f.walk_to[i],value)
 
     def test_homes(self):
+        # Exercise furniture after clearing the mandatory matches on the route.
+        self.f.seen[0].update({key:'胜利' for key in GYM_STAFF})
         layouts=set()
         for i,props in enumerate(FURNITURE):
             z=i+OUTDOORS
             layouts.add(tuple(MAPS[z]['rows']))
-            self.a.update(region=z,pos=center(5,7))
+            door=MAPS[z]['gates'][0]
+            self.a.update(region=z,pos=center(door['x'],door['y']-1))
             for j,(name,x,y,w,h,note) in enumerate(props):
                 self.assertFalse(clear(center(x,y),z))
                 self.use(dict(prop=j))
                 self.assertIn(note,self.f.view(0)['notice'][1])
             self.use('inspect')
-            self.assertEqual(self.a['pos'],center(5,3))
+            x,y=MAPS[z]['inspect']
+            self.assertEqual(self.a['pos'],center(x,y+1))
             self.use(0)
             self.assertLess(self.a['region'],OUTDOORS)
         self.assertEqual(len(layouts),len(FURNITURE))
@@ -68,20 +75,20 @@ class TownTest(unittest.TestCase):
                 if night: self.assertEqual(r.pos,center(*r.inside[1:]))
 
     def test_shop_and_replay(self):
-        # 家乡的四家店（雾港新开的柜台和追加的货架见 test_shop.py）。
-        for n in list(GOODS)[:4]:
+        for key in ('lab','tackle_shop','bakery'):
+            n=ROOM_POS['room.'+key]
             self.a.update(region=n+OUTDOORS,pos=center(5,7))
             self.use('counter')
             ticket=self.life.talk[0]['id']
             for i in [1,0,0]:
                 self.f.act(i,'buy',[ticket,0])
             self.assertEqual(self.life.coins[1],30)
-        self.assertEqual(self.life.coins[0],5)
-        self.assertEqual(self.life.bags[0],dict(balls=12,bait=1,bread=1,autoBait=True))
+        self.assertEqual(self.life.coins[0],10)
+        self.assertEqual(self.life.bags[0],dict(balls=11,bait=1,bread=1,autoBait=True))
         self.assertEqual(self.life.sprint[0],0)
         self.life.coins[0]=0
         self.f.act(0,'buy',[self.life.talk[0]['id'],0])
-        self.assertEqual(self.life.bags[0]['balls'],12)
+        self.assertEqual(self.life.bags[0]['bread'],1)
 
     def test_supplies_and_limits(self):
         self.use(dict(talk=0))
@@ -153,7 +160,7 @@ class TownTest(unittest.TestCase):
         self.life.bags[0]['bait']=1
         self.use([35,41])
         line=self.life.lines[0]
-        self.assertAlmostEqual(line['end']-line['bite'],1.2+.25)
+        self.assertAlmostEqual(line['end']-line['bite'],FISHING['window_bait']+FISHING['grace'])
         self.assertEqual(self.life.bags[0]['bait'],0)
         self.f.act(0,'reel',None)
         self.use('pier')

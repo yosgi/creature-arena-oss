@@ -1,6 +1,6 @@
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
-export function interior(art,room,furniture,id) {
+export function interior(art,room,furniture,id,rows,gym) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
   // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。第二章：枫桥站（站台绿）、旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
@@ -13,6 +13,7 @@ export function interior(art,room,furniture,id) {
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
   const stone=[0,4,9].includes(i)||['room.sandstone_gym','room.fog_gym','room.gorge_gym','room.lab_main'].includes(id)
+  if(gym) return gymInterior(art,furniture,rows,gym,GYM_INTERIORS[id])
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
     r(12,12,240,209,dark)
@@ -636,4 +637,192 @@ export function workshop(art,props,t) {
       rect(x,y,1,3,'#644037')
     }
   }
+}
+
+export function cityFacade(art,kind) {
+  const {rect:r,oval:o,line:l}=art
+  const civic=kind.startsWith('gym_') || ['city_hall','city_gym','city_exchange','city_market'].includes(kind)
+  const [wall,edge,roof,metal]=GYM_FACADES[kind] || (kind==='city_gym'?['#8b9cac','#4c6279','#344e6b','#edcc86']:
+    kind==='city_hall'?['#aeb5ac','#667d78','#507b77','#f1d59b']:
+    kind==='city_market'?['#bdab8b','#796f61','#854d50','#f5be88']:
+    kind==='city_exchange'?['#a7aa9c','#5d7475','#407484','#e7c881']:
+    kind==='city_arcade'?['#b5a58e','#74666a','#846163','#eac387']:['#9aaba5','#5d7874','#587181','#f2d393'])
+  const span=civic?68:53, top=civic?-103:-79
+  o(0,0,span+3,7,'#183c3b70')
+  r(-span,top,span*2,-top,edge)
+  r(-span+4,top+4,span*2-10,-top-9,wall)
+  for(let y=top+12;y<-4;y+=9) for(let x=-span+5+(y%2)*4;x<span-8;x+=15) r(x,y,9,1,'#24414524')
+  r(-span-2,-8,span*2+4,6,edge); r(-span-3,-9,span*2+6,2,metal)
+  for(let y=top+20;y<-23;y+=26) {
+    r(-span+3,y+17,span*2-7,3,edge)
+    for(let x=-span+12;x<span-9;x+=18){
+      if(Math.abs(x+4)<13 && y>-58) continue
+      r(x-1,y,11,15,edge); o(x+4,y,5,4,edge)
+      r(x+1,y+1,7,12,'#254755'); o(x+4,y+1,3,3,'#254755')
+      r(x+2,y+2,5,4,metal); r(x+4,y+1,1,12,edge); r(x-2,y+14,13,2,metal)
+    }
+  }
+  for(let j=0;j<12;j++) r(-span+j*2,top-j,span*2-j*4,2,roof)
+  r(-span-2,top+1,span*2+4,5,roof); r(-span-2,top+5,span*2+4,2,metal)
+  for(const x of civic?[-54,-30,30,54]:[-44,44]){
+    r(x-3,top+13,7,-top-23,edge);r(x-2,top+13,2,-top-23,metal)
+    r(x-5,top+11,11,4,wall); r(x-5,-13,11,4,wall)
+  }
+  if(civic){
+    r(-18,-50,36,47,edge);o(0,-51,18,13,edge);o(0,-51,13,10,metal)
+    r(-14,-51,28,47,roof);r(-11,-46,22,43,'#233b48');r(-1,-45,2,43,edge)
+    r(-19,-32,38,4,metal);r(-17,-2,34,4,wall);r(-23,2,46,4,edge)
+    o(0,top+20,10,10,edge);o(0,top+20,8,8,metal)
+    l(-4,top+20,4,top+20,roof,2);l(0,top+16,0,top+24,roof,2)
+  }else{
+    r(-12,-29,24,27,roof);o(0,-29,12,8,roof)
+    r(-8,-25,16,23,'#203f49');r(-13,-3,26,3,metal)
+  }
+}
+
+function arenaFloor(art,x,y,w,h,tint) {
+  const {rect:r,oval:o}=art
+  r(x-w/2-3,y-h/2+4,w+6,h,'#263542')
+  r(x-w/2,y-h/2,w,h,'#e3c68a')
+  r(x-w/2+3,y-h/2+3,w-6,h-6,'#293946')
+  r(x-w/2+6,y-h/2+6,w-12,h-12,tint)
+  r(x-1,y-h/2+7,2,h-14,'#ead8aa')
+  o(x,y,10,10,'#ead8aa')
+  o(x,y,8,8,tint)
+  for(const dx of [-1,1]) for(const dy of [-1,1]) r(x+dx*(w/2-7)-2,y+dy*(h/2-7)-2,4,4,'#fff0b9')
+}
+
+const GYM_FACADES={
+  gym_wind:['#c7bea1','#6b7d76','#456d70','#eed49b'],
+  gym_maple:['#c89e7c','#775247','#9c473f','#ffe19c'],
+  gym_sandstone:['#c7aa80','#866749','#a47852','#f3d495'],
+  gym_deepwood:['#a3b086','#566d52','#42664d','#dfd696'],
+  gym_gorge:['#9a97ab','#535971','#494567','#e6d495'],
+}
+const GYM_INTERIORS={
+  'room.wind_gym':{wall:'#526a64',stone:'#819b8c',floor:'#437c7e',trim:'#e1c780',glass:'#93c5c6',motif:'chime'},
+  'room.maple_gym':{wall:'#665049',stone:'#a28976',floor:'#825048',trim:'#e6b67a',glass:'#dc9a78',motif:'leaf'},
+  'room.sandstone_gym':{wall:'#695744',stone:'#ad9876',floor:'#8e694f',trim:'#edd4a0',glass:'#d7ae79',motif:'stone'},
+  'room.deepwood_gym':{wall:'#425f54',stone:'#7e927a',floor:'#4b775e',trim:'#d4d79b',glass:'#98c092',motif:'vine'},
+  'room.fog_gym':{wall:'#596779',stone:'#758391',floor:'#447180',trim:'#d2b68b',glass:'#7ab4c4',motif:'clock'},
+  'room.gorge_gym':{wall:'#555371',stone:'#808098',floor:'#585887',trim:'#e4ce83',glass:'#a6a2d4',motif:'coil'},
+}
+
+function gymMotif(art,colors,x,y) {
+  const {rect:r,line:l,oval:o}=art
+  switch(colors.motif) {
+    case 'chime':
+      for(let n=-10;n<=10;n+=5){
+        l(x+n,y-10,x+n,y-4+(n+10)%7,colors.trim,1)
+        o(x+n,y-3+(n+10)%7,1.5,2,colors.trim)
+      }
+      break
+    case 'leaf':
+    case 'vine':
+      l(x,y+8,x+2,y-10,colors.trim,2)
+      o(x-5,y-1,6,4,colors.glass)
+      o(x+6,y-6,7,4,colors.trim)
+      break
+    case 'stone':
+      r(x-8,y-9,16,17,colors.trim)
+      for(let n=-5;n<=5;n+=5)r(x-4,y+n,8,2,colors.wall)
+      break
+    case 'clock':
+      o(x,y,10,10,colors.trim)
+      o(x,y,8,8,colors.wall)
+      l(x,y-5,x,y,colors.trim,1)
+      l(x,y,x+4,y+2,colors.trim,1)
+      break
+    case 'coil':
+      r(x-7,y+5,14,4,colors.trim)
+      for(let n=-5;n<=4;n+=3)o(x,y+n,6,2,colors.glass)
+      l(x+5,y-7,x+10,y-10,colors.trim,1)
+      break
+  }
+}
+
+function gymInterior(art,furniture,rows,{entry,checkpoints,stage},colors) {
+  const {bake,rect:r,line:l,oval:o}=art
+  const width=rows[0].length*24, height=rows.length*24
+  const walls=new Set(checkpoints.map(([,y])=>y))
+  const [arenaX,arenaY]=stage.map(n=>n*24+12)
+  const stageX=arenaX+24
+  const stageBottom=arenaY+50
+  return bake(width,height,()=>{
+    r(0,0,width,height,'#182f37')
+    for(const [y,row] of rows.entries()) for(let x=1;x<row.length-1;x++){
+      if(y===0||y===rows.length-1)continue
+      const u=x*24,v=y*24
+      if(row[x]==='#'&&(walls.has(y)||y<=2||y===entry+1)){
+        r(u,v,24,24,colors.wall)
+        r(u,v,24,3,colors.stone)
+        r(u,v+19,24,5,'#182f3766')
+        r(u+1,v+6,22,1,'#fff5cc22')
+      }else{
+        r(u,v,24,24,colors.stone)
+        if((x+y)%2===0)r(u,v,24,24,'#182f3714')
+        r(u,v,24,1,'#fff5cc26')
+        r(u,v,1,24,'#182f3722')
+      }
+    }
+    // The floor inlay follows the open side of each wall and ends at the stage steps.
+    const [first,second]=checkpoints
+    const turnY=Math.round((first[1]+second[1])/2)
+    const path=[[5,entry+1],[5,entry-1],[first[0],entry-1],[first[0],turnY],
+      [second[0],turnY],[second[0],second[1]-1],[stage[0]+1,second[1]-1],[stage[0]+1,stage[1]+2]]
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1].map(n=>n*24+12),[u,v]=path[i].map(n=>n*24+12)
+      l(x,y,u,v,'#182f374d',12)
+    }
+    for(let i=1;i<path.length;i++){
+      const [x,y]=path[i-1].map(n=>n*24+12),[u,v]=path[i].map(n=>n*24+12)
+      l(x,y,u,v,colors.trim,6)
+    }
+    arenaFloor(art,stageX,arenaY,244,100,colors.floor)
+    r(stageX-20,stageBottom,40,7,colors.wall)
+    r(stageX-18,stageBottom,36,2,colors.trim)
+    r(stageX-24,stageBottom+7,48,4,colors.wall)
+    for(const u of [stageX-101,stageX+101]) for(const v of [arenaY-34,arenaY+31]){
+      o(u,v,13,5,'#182f3766')
+      r(u-2,v-18,4,20,colors.wall)
+      gymMotif(art,colors,u,v-15)
+    }
+    for(let x=53;x<width-32;x+=72){
+      r(x,25,36,37,'#293d46')
+      r(x+3,28,30,28,colors.glass)
+      r(x+17,28,2,28,colors.wall)
+      r(x,56,36,4,colors.trim)
+    }
+    for(const [n,[x,y]] of checkpoints.entries()){
+      const u=x*24+12,v=y*24
+      r(u-19,v-13,5,30,colors.wall)
+      r(u+14,v-13,5,30,colors.wall)
+      r(u-20,v-16,40,5,colors.trim)
+      gymMotif(art,colors,u,v-17)
+      for(let j=0;j<=n;j++)r(u-6+j*8,v+7,4,3,'#fff8cc')
+    }
+    for(const prop of furniture) furnishing(art,prop)
+  })
+}
+
+export function gymSign(ctx,x,y) {
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.fillStyle='#493226'
+  ctx.fillRect(-18,-2,36,24)
+  ctx.fillStyle='#a96b42'
+  ctx.fillRect(-16,0,32,20)
+  ctx.fillStyle='#d29a5f'
+  ctx.fillRect(-16,1,32,2)
+  ctx.fillRect(-12,17,24,1)
+  ctx.fillStyle='#6d4935'
+  ctx.fillRect(-13,4,2,2)
+  ctx.fillRect(11,4,2,2)
+  ctx.strokeStyle='#ffedb9'
+  ctx.lineWidth=2
+  ctx.strokeRect(-8,5,16,10)
+  ctx.beginPath()
+  ctx.moveTo(-8,9);ctx.lineTo(8,9);ctx.moveTo(-4,5);ctx.lineTo(-4,15)
+  ctx.moveTo(4,5);ctx.lineTo(4,15);ctx.stroke()
+  ctx.restore()
 }

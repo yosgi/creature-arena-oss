@@ -11,6 +11,7 @@ const CUE_RECOVERY_SPEED := 7.0
 var volume := 0.45
 var muted := false
 var unlocked := true
+var parent_controlled := false
 var current_track := ""
 var _players: Array[AudioStreamPlayer] = []
 var _active := -1
@@ -66,6 +67,9 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			# 网页战斗运行于可见的 iframe；外页获得焦点仍然在玩同一局。
+			if parent_controlled and OS.has_feature("web") and bool(JavaScriptBridge.eval("document.visibilityState === 'visible'", true)):
+				return
 			_backgrounded = true
 			_pause_players(true)
 			_log_state("background")
@@ -136,6 +140,12 @@ func stop() -> void:
 	if _result != null:
 		_result.stop()
 		_result.stream = null
+
+
+func unlock_from_parent() -> void:
+	unlocked = true
+	_backgrounded = false
+	_update_output()
 
 
 func set_volume(linear: float) -> void:

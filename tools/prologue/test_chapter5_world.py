@@ -20,7 +20,7 @@ from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, REGION_INDEX, ROOM
                      clear, route, zone_grid)
 from rooms import Room
 from skills import BY_ZONE
-from test_chapter1_world import Helpers, field, worst
+from test_chapter1_world import Helpers, cleared_gym_staff, field, worst
 from trials import Trial
 from field_data import CHAPTER5_ORIGINAL
 from wild import WORLD
@@ -177,7 +177,8 @@ class Routes(unittest.TestCase):
                 for x, y in journey.TRAILS.get(k, ()):
                     self.assertTrue(route(center(g['x'], g['y']), center(x, y), s['z'], True, blocked=worst(s['z'])), k)
             else:
-                self.assertTrue(route(center(5, 7), center(s['x'], s['y']), s['z'], True), k)
+                exit = GATES[s['z']][0]
+                self.assertTrue(route(center(exit['x'], exit['y']-1), center(s['x'], s['y']), s['z'], True), k)
 
     def test_skill_corners_stay_optional(self):
         for z in NEW:
@@ -209,6 +210,7 @@ class Gym(Helpers, unittest.TestCase):
         others = sorted(k for k, v in journey.SPOTS.items() if v.get('badge') and k != GYM)
         f = field()
         win(f, 0, *others)
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'fight')
         self.assertIsInstance(f.fights[0], Trial)
         self.assertEqual('electric', f.fights[0].game.spec['terrain'])
@@ -219,6 +221,7 @@ class Gym(Helpers, unittest.TestCase):
         self.assertIn('峡谷徽章', f.view(0)['trip']['badges'])
         # 再赢一次不重复发徽章、首胜金币。
         coins, badges = f.life.coins[0], f.badge_count(0)
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'fight')
         f.finish(0, 'A')
         self.assertEqual(badges, f.badge_count(0))
@@ -230,6 +233,7 @@ class Gym(Helpers, unittest.TestCase):
         from growth import GROWTH, stat_multiplier
         f = field()
         self.assertEqual(10, f.level_cap(0))
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'fight')
         t = f.fights[0]
         foes = t.game.spec['parties'][1]

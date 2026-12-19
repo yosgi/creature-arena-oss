@@ -14,6 +14,7 @@ from pathlib import Path
 from regions import OUTDOORS, REGION_INDEX, SITES, center, cell
 from field_data import CATALOG, FORMS, POOLS
 from life import HOUR, ITEMS
+from shop import equipped, OUTFITS
 
 DATA = json.loads((Path(__file__).resolve().parent/'field_skills.json').read_text(encoding='utf-8'))
 SKILLS = DATA['skills']
@@ -151,6 +152,10 @@ class FieldSkills:
         except Exception:
             logging.exception('Field skill failed')
 
+    def skill_user(self,i,kind):
+        return qualified(self.books[i],self.party[i],kind) or (
+            'silver_sword' if kind=='cut' and equipped(self,i,'cut') else None)
+
     def _use_skill(self, i, oid):
         if type(oid) is not int or oid not in BY_ID:
             return
@@ -166,7 +171,7 @@ class FieldSkills:
             return self.notice(i, '再靠近一点。')
         kind = o['kind']
         rule = SKILLS[kind]
-        form = qualified(self.books[i], self.party[i], kind)
+        form = self.skill_user(i,kind)
         if not form:
             self.notice(i, rule['hint'])
             # 手记里只留一次提示，免得反复点刷屏。
@@ -185,7 +190,7 @@ class FieldSkills:
         self.stop(i)
         from wild import direction
         p['face'] = direction(u-p['pos'][0], v-p['pos'][1])
-        name = FORMS.get(form, form)
+        name = OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
         if kind == 'strength':
             self.pushed[oid] = (tx, ty)
             if not self.solo:
@@ -194,7 +199,7 @@ class FieldSkills:
         else:
             self.cleared[self.skill_seat(i)][oid] = self.now
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
-        self.notice(i, name+'用'+rule['move']+VERBS[kind]+'！')
+        self.notice(i, '用'+name+'砍开了小树！' if form=='silver_sword' else name+'用'+rule['move']+VERBS[kind]+'！')
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
 
@@ -304,9 +309,9 @@ class FieldSkills:
             kind = o['kind']
             x, y = self.boulder(o)
             opened = self.is_open(i, o)
-            form = None if opened else qualified(self.books[i], self.party[i], kind)
+            form = None if opened else self.skill_user(i,kind)
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
-                            who=FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
+                            who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
                             hint=SKILLS[kind]['hint'],
                             cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i] else None))
         events = [e if e and self.now-e[0] < 1.4 and BY_ID[e[1]]['z'] == z else None

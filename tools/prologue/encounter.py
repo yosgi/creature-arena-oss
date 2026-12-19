@@ -1,6 +1,7 @@
 """One trainer versus one wild individual, using the regular Godot referee."""
 from bisect import bisect_right
 import math
+from secrets import randbelow
 
 from bridge import Match
 from growth import CURVES, MAX_LEVEL, REQUIREMENTS, SPECIES, scaled_xp, requirements
@@ -13,8 +14,19 @@ def curve(key):
 
 def member(key, level, area, cap=MAX_LEVEL):
     levels = curve(key)
-    return dict(key=key, form=key, area=area, level=level, xp=levels[level-1],
-                floor=levels[level-1], next=levels[level] if level<cap else None)
+    mon = dict(key=key, form=key, area=area, level=level, xp=levels[level-1],
+               floor=levels[level-1], next=levels[level] if level<cap else None)
+    return with_evolution_roll(mon)
+
+
+EEVEE_EVOLUTIONS = ('vaporeon', 'jolteon', 'flareon', 'espeon', 'umbreon')
+
+
+def with_evolution_roll(mon):
+    # 每只伊布预先抽取一次，令成长预览和实际结算一致，读档也不重抽。
+    if mon.get('key') == 'eevee' and mon.get('form') == 'eevee' and 'evolution_roll' not in mon:
+        return dict(mon, evolution_roll=randbelow(100))
+    return mon
 
 
 def capped(mon, cap):
@@ -23,7 +35,7 @@ def capped(mon, cap):
     level = mon.get('level')
     if type(level) is not int or not 1 <= level <= len(levels):
         return mon
-    return dict(mon, next=levels[level] if level<min(cap, len(levels)) else None)
+    return dict(with_evolution_roll(mon), next=levels[level] if level<min(cap, len(levels)) else None)
 
 
 def reward(partner, opponent, line, cap=MAX_LEVEL, share=1):
@@ -55,7 +67,15 @@ def gain(partner, amount, line, cap=MAX_LEVEL, one_level=True):
     # A recruited boss may already exceed the usual level gate for its form.
     if partner.get('form') in line:
         stage = max(stage, line.index(partner['form']))
-    return dict(partner, xp=new_xp, level=new_level, form=line[stage],
+    form = line[stage]
+    if partner['key'] == 'eevee':
+        if partner['form'] in EEVEE_EVOLUTIONS:
+            form = partner['form']
+        elif stage:
+            roll = partner.get('evolution_roll', 0)
+            # 27% 水、27% 雷、26% 火、10% 太阳、10% 月亮。
+            form = EEVEE_EVOLUTIONS[bisect_right((27, 54, 80, 90), roll)]
+    return dict(partner, xp=new_xp, level=new_level, form=form,
                 floor=levels[new_level-1], next=levels[new_level] if new_level<cap else None)
 
 

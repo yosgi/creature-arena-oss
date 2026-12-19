@@ -21,7 +21,7 @@ from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS,
                      route, zone_grid)
 from rooms import Room
 from skills import BY_ZONE, OBSTACLES
-from test_chapter1_world import Helpers, field, gate, walk, worst
+from test_chapter1_world import Helpers, cleared_gym_staff, field, gate, walk, worst
 from trials import Trial
 from wild import WORLD
 
@@ -169,7 +169,8 @@ class Routes(unittest.TestCase):
                 self.assertTrue(route(center(g['x'], g['y']), center(s['x'], s['y']), s['z'], True,
                                       blocked=worst(s['z'])), k)
             else:
-                self.assertTrue(route(center(5, 7), center(s['x'], s['y']), s['z'], True), k)
+                exit = GATES[s['z']][0]
+                self.assertTrue(route(center(exit['x'], exit['y']-1), center(s['x'], s['y']), s['z'], True), k)
 
 
 class Gym(Helpers, unittest.TestCase):
@@ -184,6 +185,7 @@ class Gym(Helpers, unittest.TestCase):
         self.assertEqual(['code'], buttons(a))
         f.request(0, GYM, False)
         self.assertIsNone(f.fights[0])
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'code')
         self.assertTrue(f.ch4['code'][0])
         self.assertIn(chapter4.CODE_LOG, json.dumps(f.log, ensure_ascii=False))
@@ -214,6 +216,7 @@ class Gym(Helpers, unittest.TestCase):
 
     def test_badge_works_with_zero_badges(self):
         f = field()
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'code')
         self.do(f, GYM, 'fight')
         f.finish(0, 'A')
@@ -854,6 +857,7 @@ class ReviewE3E4Invites(Helpers, unittest.TestCase):
     def test_partner_needs_the_code_for_the_gym(self):
         """评审 E3：好友没答应雾港规矩，不能跟着拿第 6 枚徽章（发邀请、接受邀请两头都查）。"""
         f = field(solo=False)
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'code')
         self.do(f, GYM, 'coop')
         self.assertIsNone(f.invite)
@@ -881,6 +885,7 @@ class ReviewE3E4Invites(Helpers, unittest.TestCase):
 
     def test_solo_gym_coop_still_works(self):
         f = field()
+        cleared_gym_staff(f,GYM)
         self.do(f, GYM, 'code')
         self.do(f, GYM, 'coop')
         self.assertEqual([0, 1], f.fights[0].seats)

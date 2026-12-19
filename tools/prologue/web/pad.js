@@ -1,3 +1,39 @@
+// 浏览器或嵌入页禁用手柄时，保留键鼠和触屏控制。
+export function gamepads() {
+  try { return navigator.getGamepads?.() || [] } catch { return [] }
+}
+
+// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 不用。
+export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, l3: 10 }
+export function readPad(g) {
+  const dead = v => (Math.abs(v) < 0.22 ? 0 : v)
+  const b = n => !!g.buttons[n]?.pressed
+  let x = dead(g.axes[0] || 0), y = dead(g.axes[1] || 0)
+  const dx = b(15) - b(14), dy = b(13) - b(12)
+  if (dx || dy) { x = dx; y = dy }
+  const out = { x, y, held: {} }
+  for (const [k, n] of Object.entries(BUTTONS)) out.held[k] = b(n)
+  return out
+}
+
+export function inputState(last = {}) {
+  return { last, dir: '', next: 0 }
+}
+function direction(x, y) {
+  if (Math.max(Math.abs(x), Math.abs(y)) < 0.55) return ''
+  return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up')
+}
+export function sample(s, raw, now) {
+  const press = {}
+  for (const k of Object.keys(BUTTONS)) press[k] = raw.held[k] && !s.last[k]
+  s.last = raw.held
+  const dir = direction(raw.x, raw.y)
+  let nav = ''
+  if (dir !== s.dir) { s.dir = dir; nav = dir; s.next = now + 380 }
+  else if (dir && now >= s.next) { nav = dir; s.next = now + 140 }
+  return { x: raw.x, y: raw.y, nav, press, held: { ...raw.held } }
+}
+
 // 手柄在菜单里的焦点导航。只挑看得见、能点的控件，按方向找最近的一个。
 // 手柄打不了字，文字输入框不进焦点循环。
 const PICK = 'button, input[type=checkbox], input[type=radio], input[type=range], select, summary, a[href]:not([target=_blank]), [tabindex]:not([tabindex="-1"])'

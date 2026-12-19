@@ -16,6 +16,7 @@ from encounter import curve, member
 from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
 from journey import SPOTS, MAPLE_GYM
 from trials import POWER, opposing_side
+from wild import wild_health
 from roster import PARTNERS, PROJECT
 
 STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
@@ -88,7 +89,7 @@ def battle_cases(seeds):
                              (4, 'machop', 6), (5, 'geodude', 7), (7, 'houndour', 8)]:
             mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
             cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds,
-                              parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl))]]))
+                              parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl), wild_health(1+len(mates)))]]))
     # 传说的徽章档位（progression.json legend_tiers）：按升档后的等级再跑一遍，随行等级取该档的上限。
     sites = list(SPOTS.items())
     for k, s in SPOTS.items():

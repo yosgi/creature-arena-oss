@@ -1,9 +1,11 @@
+import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
+
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
 ;(function tvMode() {
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
-  const padOn = () => [...(navigator.getGamepads?.() || [])].some(g => g && g.connected)
+  const padOn = () => [...gamepads()].some(g => g && g.connected)
   // 设置里记住的「开 / 关」，两个座位共用这一个（同一块屏幕）。?tv= 仍然优先。
   const pref = () => { try { return localStorage.getItem('couch.prologue.tv') } catch { return null } }
   const want = () => q.get('tv') === '1' || parentTv() ||
@@ -22,14 +24,12 @@ const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
 }
 
-// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 不用。
-const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, l3: 10 }
 // 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
 const KEYS = [
   { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: ['KeyF', 'Space'], b: 'KeyG', x: 'KeyR', y: 'KeyT',
-    lb: 'KeyQ', rb: 'KeyE', l3: 'ShiftLeft', back: 'Digit1', start: 'Tab' },
+    lb: 'KeyQ', rb: 'KeyE', back: 'Digit1', start: 'Tab' },
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
-    lb: 'KeyU', rb: 'KeyP', l3: 'ShiftRight', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
+    lb: 'KeyU', rb: 'KeyP', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
 const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 回车 菜单']
 // taps 记住这一帧内按下又松开的键，短按也不会漏。
@@ -68,40 +68,18 @@ function readKeys(map) {
   for (const k of Object.keys(BUTTONS)) out.held[k] = keyDown(map[k])
   return out
 }
-function readPad(g) {
-  const dead = v => (Math.abs(v) < 0.22 ? 0 : v)
-  const b = n => !!g.buttons[n]?.pressed
-  let x = dead(g.axes[0] || 0), y = dead(g.axes[1] || 0)
-  const dx = b(15) - b(14), dy = b(13) - b(12)
-  if (dx || dy) { x = dx; y = dy }
-  const out = { x, y, held: {} }
-  for (const [k, n] of Object.entries(BUTTONS)) out.held[k] = b(n)
-  return out
-}
-
-const last = [{}, {}], navState = [{ dir: '', next: 0 }, { dir: '', next: 0 }]
-function direction(x, y) {
-  if (Math.max(Math.abs(x), Math.abs(y)) < 0.55) return ''
-  return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up')
-}
+const controls = [inputState(), inputState()]
 function input(i, raw, now) {
-  const press = {}
-  for (const k of Object.keys(BUTTONS)) press[k] = raw.held[k] && !last[i][k]
-  // Back 只用来再看一次键位说明，不交给游戏。
-  if (press.back) showLegend(now)
-  press.back = false
-  last[i] = raw.held
-  const dir = direction(raw.x, raw.y), s = navState[i]
-  let nav = ''
-  if (dir !== s.dir) { s.dir = dir; nav = dir; s.next = now + 380 }
-  else if (dir && now >= s.next) { nav = dir; s.next = now + 140 }
-  return { x: raw.x, y: raw.y, nav, press, held: { ...raw.held } }
+  const p = sample(controls[i], raw, now)
+  if (p.press.back) showLegend(now)
+  p.press.back = false
+  return p
 }
 
 // 手柄按 gamepad.index 固定绑定座位：先按键的手柄先占 1P，拔掉后只空出自己的座位，不会串到另一人。
 const seats = [null, null], keyboardAt = [-Infinity, -Infinity]
 function bindPads(now) {
-  const all = navigator.getGamepads?.() || []
+  const all = gamepads()
   const live = i => all[i] && all[i].connected
   seats.forEach((index, s) => { if (index != null && !live(index)) seats[s] = null })
   for (const g of all) {
@@ -112,7 +90,7 @@ function bindPads(now) {
     const free = open.find(s => now - keyboardAt[s] > 10000) ?? open[0]
     if (woke && free != null) {
       seats[free] = g.index
-      last[free] = readPad(g).held // 唤醒手柄的那一下不算操作
+      controls[free] = inputState(readPad(g).held) // 唤醒手柄的那一下不算操作
     }
   }
   return seats.map(index => (index == null ? null : all[index]))

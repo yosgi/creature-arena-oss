@@ -1,3 +1,4 @@
+from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS
 import math
 import unittest
 from collections import deque
@@ -5,7 +6,7 @@ from unittest.mock import patch
 
 from session import Adventure
 from wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
-                  TOWN, OUTDOORS, POPULATION, GATES, ROOMS,
+                  TOWN, OUTDOORS, OUTDOOR_COMPANION_GAP, POPULATION, GATES, ROOMS,
                   clear, neighbours, route, visible)
 
 
@@ -13,6 +14,9 @@ class FieldTest(unittest.TestCase):
     def setUp(self):
         self.field = Field([dict(partner=0),dict(partner=1)],False,seed=7)
         self.a,self.b = self.field.players
+        # 这些动作测试在镇中心的固定野生伙伴附近布置。
+        self.a['pos'] = HOME.copy()
+        self.b['pos'] = [HOME[0]+30,HOME[1]]
 
     def test_layout_reachable_and_complete(self):
         self.assertEqual(OUTDOORS,len(WORLD['zones']))
@@ -57,7 +61,9 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(self.field.walk_to[seat])
 
     def test_roundtrip_and_independent_rooms(self):
+        from journey import GYM_STAFF
         f=self.field
+        f.seen[0].update({key:'胜利' for key in GYM_STAFF})
         for z,gates in enumerate(GATES):
             for n,gate in enumerate(gates):
                 self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(5,7))
@@ -112,7 +118,9 @@ class FieldTest(unittest.TestCase):
         self.use(0,0)
         self.assertEqual(self.a['region'],8)
         self.assertEqual(self.b['region'],8)
-        self.assertLess(math.dist(self.a['pos'],self.b['pos']),40)
+        gap=math.dist(self.a['pos'],self.b['pos'])
+        self.assertGreaterEqual(gap,TILE)
+        self.assertLessEqual(gap,OUTDOOR_COMPANION_GAP)
 
     def test_throw_exclusive_and_respawn(self):
         f=self.field
@@ -141,8 +149,9 @@ class FieldTest(unittest.TestCase):
 
     def test_obstacles_distance_and_untrusted_actions(self):
         f=self.field
-        self.assertFalse(visible(center(28,23),center(28,19)))
-        self.assertFalse(route(HOME,center(28,22)))
+        _,x,y,*_ = ROOMS[ROOM_POS['room.lab']]
+        self.assertFalse(visible(center(x,y+1),center(x,y-3)))
+        self.assertFalse(route(HOME,center(x,y)))
         self.assertFalse(route(HOME,center(26,18)))  # garden fence
         self.assertTrue(route(HOME,center(25,18)))
         for a in ['throw','feed','lead','move','axis','approach']:
@@ -233,6 +242,28 @@ class FieldTest(unittest.TestCase):
         m['rank']=5
         self.assertEqual(f.capture(0,m).reason,'稀有')
         self.assertEqual(f.chance(0,m),0)
+
+    def test_wild_health_scales_with_actual_battle_team(self):
+        from encounter import member
+        from trials import difficulty
+        f=self.field
+        ident=max(f.wild)-1
+        m=f.wild[ident]
+        for key in ('pichu','sentret','mareep'):
+            f.add_mon(0,member(key,3,TOWN))
+        for size,health in [(1,.75),(2,.90),(3,1.0),(4,1.0)]:
+            with self.subTest(size=size):
+                f.party[0]=list(range(size))
+                grade=next(w[18] for w in f.view(0)['wild'] if w[0]==ident)
+                self.assertEqual(difficulty(f,0,m['key'],m['level'],health=health),grade)
+                f.act(0,'challenge',ident)
+                try:
+                    fight=f.fights[0]
+                    self.assertEqual(min(size,3),len(fight.slots))
+                    self.assertEqual(health,fight.game.spec['parties'][1][0]['health'])
+                    self.assertEqual(health,fight.game.spec['field'][1]['health'])
+                finally:
+                    if f.fights[0]:f.finish(0,'retreat')
 
     def test_victory_knocks_down_then_throw(self):
         f=self.field
@@ -418,12 +449,20 @@ class FieldTest(unittest.TestCase):
         a.choose(0,[3])
         self.assertEqual('field',a.kind)
         self.assertEqual(len(a.view(0)['scene']['book']),1)
+        self.assertEqual(a.players[0]['pos'],START)
+        self.assertEqual(a.players[1]['pos'],[START[0]+OUTDOOR_COMPANION_GAP,START[1]])
+        self.assertTrue(all(clear(p['pos'], TOWN) for p in a.players))
+        self.assertTrue(route(START, HOME, TOWN, travel=True))
+        self.assertFalse(any(x in MEADOW_COLUMNS and y in MEADOW_ROWS
+                             for x,y in (cell(m['home']) for m in a.field.local[TOWN].values())))
         a.act(0,dict(action='sneak',rev=a.revision-1))
         self.assertFalse(a.players[0]['sneak'])
         a.act(0,dict(action='move',value=center(32,18),rev=a.revision))
-        for _ in range(50):
+        for _ in range(100):
             a.tick(.075)
-        self.assertLess(math.dist(a.players[0]['pos'],a.players[1]['pos']),50)
+        distance=math.dist(a.players[0]['pos'],a.players[1]['pos'])
+        self.assertGreaterEqual(distance,OUTDOOR_COMPANION_GAP-TILE/2)
+        self.assertLessEqual(distance,OUTDOOR_COMPANION_GAP+TILE)
         self.assertLess(a.players[0]['pos'][1],HOME[1]-5*TILE)
         self.assertFalse(Adventure().explore)
 

@@ -73,6 +73,7 @@ class SignTest(unittest.TestCase):
     def test_warp_to_unlocked_sign(self):
         f = self.f
         f.signs[0].add(7)
+        self.place(0,TOWN,sign_landing(TOWN))
         before = f.warped[0]
         f.act(0, 'warp', 7)
         self.assertEqual(self.a['region'], 7)
@@ -94,6 +95,10 @@ class SignTest(unittest.TestCase):
         f.act(0, 'warp', 3)
         self.assertEqual(self.a['region'], OUTDOORS)
         self.a.update(region=TOWN, pos=HOME.copy())
+        f.act(0,'warp',3)
+        self.assertEqual(self.a['region'],TOWN)
+        self.assertIn('靠近',f.notices[0][1])
+        self.place(0,TOWN,sign_landing(TOWN))
         # 忙：在对话、钓鱼、走路线中
         f.life.talk[0] = 1
         f.act(0, 'warp', 3)
@@ -126,6 +131,7 @@ class SignTest(unittest.TestCase):
     def test_solo_companion_follows(self):
         f = Field([dict(partner=0), dict(partner=1)], True, seed=4)
         f.signs[0].add(6)
+        f.players[0].update(region=TOWN,pos=center(*sign_landing(TOWN)))
         f.act(0, 'warp', 6)
         self.assertEqual([p['region'] for p in f.players], [6, 6])
         self.assertNotEqual(f.players[0]['pos'], f.players[1]['pos'])
@@ -238,7 +244,11 @@ class NoGoalArrow(unittest.TestCase):
         calls = [line for line in src.splitlines() if 'edgeArrow(' in line and 'import' not in line]
         self.assertEqual(1, len(calls), calls)
         self.assertIn('队友', calls[0])
-        self.assertIn('goalBadge(', src)
+        self.assertNotIn('goalBadge(', src)
+        self.assertIn('s.scene.goal?.z===region', src)
+        life = (Path(__file__).resolve().parent / 'web/life.js').read_text(encoding='utf-8')
+        self.assertIn('s.id===goal && !s.done && size', life)
+        self.assertIn('goalBadge(c,px,py', life)
 
 
 class NoFakeCreatures(unittest.TestCase):

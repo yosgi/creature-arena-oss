@@ -17,7 +17,7 @@
 //   副键：野生伙伴能偷投时副键总是「投球」（它是主键时主键是「挑战」）；它不是主键时副键是它的动作；
 //        它是主键、又没有偷投时，副键放另一件事。
 //   好友的「邀请对战」只做副键，而且只在身边没有野生伙伴、副键空着时出现（见 peerAvailable）。
-//   商店里的「自助柜台」就在里屋的台子上：站到台前它是主键；离得远只做一个不显眼的小副键。
+//   商店里的「自助柜台」站到台前才显示为主键。
 //   好友发来的邀请不占动作区：只能点邀请条上的按钮，或按 Y 接受（键盘和手柄都是）。
 
 export const KEEP_ACTION = 12
@@ -30,10 +30,11 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
   const raw = c => c.d - (c.act === prev ? KEEP_ACTION : 0)
   const score = c => raw(c) - (TIER_BONUS[c.tier] ?? 0)
   const beats = (a, b) => {
+    if (!!a.front !== !!b.front) return !!a.front
     const [x, y] = a.closest || b.closest ? [raw(a), raw(b)] : [score(a), score(b)]
     return x < y || (x === y && a.tier < b.tier)
   }
-  const order = [...pool].sort((a, b) => score(a) - score(b) || a.tier - b.tier)
+  const order = [...pool].sort((a, b) => Number(!!b.front) - Number(!!a.front) || score(a) - score(b) || a.tier - b.tier)
   const best = order.find(a => pool.every(b => b === a || beats(a, b))) || order[0] || null
   const wild = pool.find(c => c.tier === 2)
   let chip = null
@@ -43,12 +44,11 @@ export function pickAction(cands, prev = null, counter = false, peer = false) {
     else chip = rest[0]?.act || null
   }
   let primary = best ? best.act : null
-  // 柜台：站到柜台前（counter === 'near'）才是主键，原来的主键退成副键；
-  // 离得远只在副键空着时挂一个小副键，告诉你这里能买东西，不和主键抢。
-  if (counter === 'near') {
+  // 柜台：只在柜台前出现，原来的主键退成副键。
+  if (counter === 'near' && (!best?.front || best.act === 'interact')) {
     chip = primary || chip
     primary = 'counter'
-  } else if (counter && !chip) chip = 'counter'
+  }
   if (peer && !chip && !all.some(c => c.tier === 2)) chip = 'duel'
   return { primary, chip }
 }
@@ -67,13 +67,13 @@ export function wildCandidate(t) {
   if (!t) return null
   const throwable = !!t.rate && !t.empty
   const live = !!t.reach && (t.down ? !!t.mine && throwable : true)
-  return { act: t.down ? 'throw' : 'challenge', d: t.d, tier: 2, closest: !!t.down && live,
+  return { act: t.down ? 'throw' : 'challenge', d: t.d, front: t.front, tier: 2, closest: !!t.down && live,
     alt: !t.down && throwable && !t.reason ? 'throw' : null, alone: !live }
 }
 
 // 动作区的完整决定（field.js 的 layoutActions 只负责收集输入和摆按钮）：
 //   o.interact  互动目标的候选（或 null）    o.wild  wildCandidate 的输入（或 null）
-//   o.peer      peerAvailable 的输入（或 null）  o.counter  'near' | 'far' | false   o.fishing  正在钓鱼
+//   o.peer      peerAvailable 的输入（或 null）  o.counter  'near' | false   o.fishing  正在钓鱼
 // 钓鱼时动作区整个让给收线 / 放生按钮。
 export function decide(o, prev = null) {
   if (o.fishing) return { primary: null, chip: null }
@@ -82,7 +82,7 @@ export function decide(o, prev = null) {
 }
 
 // 互动键候选（field.js 的 offer）按 kind 决定按钮上的动词、图标和描边的形状、颜色。
-// shape：sprite 类（person / partner / wild / prop / obstacle）沿着精灵轮廓描；没有形状可描的用 tile（圆角方框）或 ring（脚下光圈）。
+// 人物和宝可梦沿精灵轮廓描，物体在脚下画细圈。
 export const OFFER_KINDS = {
   talk: { verb: '对话', icon: 'talk', shape: 'person', color: 'talk' },
   spot: { verb: '查看', icon: 'look', shape: 'ring', color: 'talk' },
@@ -98,13 +98,15 @@ export const OFFER_KINDS = {
   lava: { verb: '查看', icon: 'look', shape: 'tile', color: 'item' },
   skill: { verb: '', icon: 'skill', shape: 'obstacle', color: 'item' },
 }
-// 亮色在草地、沙地、夜色里都要显眼；外面再垫一圈深色，浅色地面上也看得清。
+// 野生宝可梦的轮廓颜色与其难度按钮一致。
+export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }
+// 其他颜色区分对话、物体、对战和投球。
 export const FOCUS_COLORS = { talk: '#ffffff', item: '#4ff0ff', battle: '#ff6a2b', throw: '#ffcc1a', duel: '#ff6a2b' }
 
 // 主键 → 要描边的东西。pick 是互动键选中的 offer。返回 null 表示不描。
-export function focusFor(primary, pick) {
-  if (primary === 'challenge') return { shape: 'wild', color: FOCUS_COLORS.battle }
-  if (primary === 'throw') return { shape: 'wild', color: FOCUS_COLORS.throw }
+export function focusFor(primary, pick, difficulty) {
+  if (primary === 'challenge') return { shape: 'wild', color: DIFFICULTY_COLORS[difficulty] || FOCUS_COLORS.battle }
+  if (primary === 'throw') return { shape: 'wild', color: DIFFICULTY_COLORS[difficulty] || FOCUS_COLORS.throw }
   if (primary === 'duel') return { shape: 'partner', color: FOCUS_COLORS.duel }
   // 商店柜台和屋里要查看的东西都在里屋的台子上。
   if (primary === 'counter') return { shape: 'desk', color: FOCUS_COLORS.item }
@@ -115,81 +117,53 @@ export function focusFor(primary, pick) {
   return null
 }
 
-// ---- 描边绘制 ----
-// 把目标这一帧单独画到小画布上（只画精灵本身），用位移叠加把轮廓向外扩 r 像素，涂色后挖掉原图，剩下一圈边。
-// 全程只用 drawImage / fillRect，不读回像素，GPU 上一次十几次小图拷贝；静止的东西（树、石头、障碍）按 key 缓存。
-const RING = Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6), Math.sin(i * Math.PI / 6)])
-let src = null, tmp = null, shared = null
-const cache = new Map()
+// 对精灵的当前帧做一圈细描边，保留朝向、动作和换装后的实际轮廓。
+let source, outline
 function canvas(old, w, h) {
   const cv = old || document.createElement('canvas')
-  if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h) }
+  if (cv.width < w || cv.height < h) {
+    cv.width = Math.max(cv.width, w)
+    cv.height = Math.max(cv.height, h)
+  }
   return cv
 }
-function dilate(into, from, w, h, r, color) {
-  const g = into.getContext('2d')
-  g.globalCompositeOperation = 'source-over'
-  // 只处理用得到的 w×h 一块（画布会被更大的目标撑大，没必要每次清整张）。from 的整张在 traceOutline 里清过，位移时不会带进旧像素。
-  g.clearRect(0, 0, w, h)
-  for (const [x, y] of RING) g.drawImage(from, 0, 0, w, h, Math.round(x * r), Math.round(y * r), w, h)
-  g.globalCompositeOperation = 'source-in'
-  g.fillStyle = color
-  g.fillRect(0, 0, w, h)
-  g.globalCompositeOperation = 'source-over'
-}
-// box：世界坐标 [左, 上, 右, 下]，要能装下整个精灵。paint(g) 在世界坐标里画目标。
-export function traceOutline(c, drawOn, box, color, paint, alpha = 1, key = null) {
+export function traceOutline(c, drawOn, box, color, paint, alpha = 1) {
   const m = c.getTransform(), s = m.a
-  const r = Math.max(2, Math.round(s * 1.5)), halo = r + Math.max(2, Math.round(s)), pad = halo + 1
+  const r = Math.max(1, Math.round(s * .7)), pad = r + 1
   const w = Math.ceil((box[2] - box[0]) * s) + pad * 2, h = Math.ceil((box[3] - box[1]) * s) + pad * 2
-  const id = key && key + '|' + s + '|' + color
-  let hit = id && cache.get(id)
-  if (!hit) {
-    src = canvas(src, w, h)
-    const g = src.getContext('2d')
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.clearRect(0, 0, src.width, src.height)
-    g.imageSmoothingEnabled = false
-    g.setTransform(s, 0, 0, s, pad - box[0] * s, pad - box[1] * s)
-    drawOn(g, () => paint(g))
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    tmp = canvas(tmp, w, h)
-    const out = id ? canvas(null, w, h) : (shared = canvas(shared, w, h))
-    const o = out.getContext('2d')
-    o.clearRect(0, 0, w, h)
-    dilate(tmp, src, w, h, halo, '#0b1a22')
-    o.globalAlpha = .85
-    o.drawImage(tmp, 0, 0)
-    o.globalAlpha = 1
-    dilate(tmp, src, w, h, r, color)
-    o.drawImage(tmp, 0, 0)
-    o.globalCompositeOperation = 'destination-out'
-    o.drawImage(src, 0, 0)
-    o.globalCompositeOperation = 'source-over'
-    hit = { out, x: box[0] - pad / s, y: box[1] - pad / s, w, h }
-    if (id) {
-      if (cache.size > 24) cache.delete(cache.keys().next().value)
-      cache.set(id, hit)
-    }
+  source = canvas(source, w, h)
+  outline = canvas(outline, w, h)
+  const g = source.getContext('2d'), out = outline.getContext('2d')
+  g.resetTransform()
+  g.clearRect(0, 0, w, h)
+  g.imageSmoothingEnabled = false
+  g.setTransform(s, 0, 0, s, pad - box[0] * s, pad - box[1] * s)
+  drawOn(g, () => paint(g))
+  out.clearRect(0, 0, outline.width, outline.height)
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4
+    out.drawImage(source, 0, 0, w, h, Math.round(Math.cos(angle)*r), Math.round(Math.sin(angle)*r), w, h)
   }
+  out.globalCompositeOperation = 'source-in'
+  out.fillStyle = color
+  out.fillRect(0, 0, w, h)
+  out.globalCompositeOperation = 'destination-out'
+  out.drawImage(source, 0, 0, w, h, 0, 0, w, h)
+  out.globalCompositeOperation = 'source-over'
   c.save()
-  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.resetTransform()
   c.globalAlpha = alpha
-  c.drawImage(hit.out, 0, 0, hit.w, hit.h, Math.round(m.a * hit.x + m.e), Math.round(m.d * hit.y + m.f), hit.w, hit.h)
+  c.drawImage(outline, 0, 0, w, h, Math.round(s * box[0] + m.e) - pad, Math.round(s * box[1] + m.f) - pad, w, h)
   c.restore()
 }
-// 没有形状可描的目标：圆角方框（路牌、门、水面）或脚下光圈（地点、亮光）。同样先垫深色再描亮色。
-export function frameOutline(c, shape, x, y, w, h, color, alpha = 1) {
+export function focusRing(c, x, y, w, h, color, alpha = 1) {
   c.save()
   c.globalAlpha = alpha
-  for (const [style, width] of [['#0b1a22d9', 4.5], [color, 2.2]]) {
-    c.strokeStyle = style
-    c.lineWidth = width
-    c.beginPath()
-    if (shape === 'ring') c.ellipse(x, y, w, h, 0, 0, Math.PI * 2)
-    else c.roundRect(x, y, w, h, 4)
-    c.stroke()
-  }
+  c.strokeStyle = color
+  c.lineWidth = 1.15
+  c.beginPath()
+  c.ellipse(x, y, w, h, 0, 0, Math.PI * 2)
+  c.stroke()
   c.restore()
 }
 // 轻微的呼吸感；系统设置了减少动态就不闪。

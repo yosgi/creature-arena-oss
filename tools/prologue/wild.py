@@ -13,17 +13,17 @@ from regions import FURNITURE
 from roster import PARTNERS
 from encounter import Encounter, member
 from temperament import decide, Ctx, EMOTE_CODES
-from trials import Trial,active_slots,set_parties
+from trials import Trial,active_slots,set_parties,difficulty
 
-from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, ZONES, REGION_IDS,
+from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, START, ZONES, REGION_IDS,
                      WIDTH, HEIGHT, cell, center, neighbours, clear, visible, route, zone_look, link_bend, near_gate)
 
 # 每片野外 36 只（原来 64 只太挤，一屏能看到二十来只）。
 POPULATION = 36
-# Wild individuals are untrained: they enter a battle with 75% of a partner's health.
-# At 100% a lone level-1 partner won only about half of its first fights (balance_report.py).
-WILD_HEALTH = .75
-from field_data import (HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
+# 野战按实际能出战的伙伴数量恢复野生体力；开局独战保留原有的保护。
+WILD_HEALTH_BY_TEAM = (.75, .90, 1.0)
+from growth import GROWTH
+from field_data import (FORM_STATS,HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
                         CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
 from journey import Expedition, SPOTS, TRACKS,traits,share_rule,NO_XP
@@ -47,12 +47,15 @@ from spacing import spread, open_spot, open_sites, roomy, battle_cells
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
 PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in SPOTS.items()}
-WORLD = dict(catalog=CATALOG,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
+WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
+WORLD['shopLabels'] = {n+OUTDOORS: label for n, label in shop.LABELS.items()}
 WORLD['signs'] = [list(s) for s in SIGNS]
 # 服装目录（名字、价格、说明）。外观由客户端 art.js 按键名画。
 WORLD['outfits'] = shop.OUTFITS
+WORLD['accessorySlots'] = shop.ACCESSORY_SLOTS
+WORLD['gearEffects'] = {key:spec[2] for key,spec in shop.GEAR_EFFECTS.items()}
 # 夜行物种的出生点（regions 的 night_perch 周围 3 格），第一次用到时算好。
 PERCHES = {}
 # 夜行物种在 night_perch 一带最多聚几只（评审 C10）。
@@ -78,12 +81,19 @@ WALK = 90
 SNEAK_SPEED = 45
 RUN_RATE = 1.25
 BREAD_RATE = 1.5
+OUTDOOR_COMPANION_GAP = 3 * TILE
+INDOOR_COMPANION_GAP = 2 * TILE
 
 
 def walk_speed(sneak, run=False, bread=False):
     if sneak:
         return SNEAK_SPEED
     return WALK*max(RUN_RATE if run else 1, BREAD_RATE if bread else 1)
+
+
+
+def wild_health(team_size):
+    return WILD_HEALTH_BY_TEAM[team_size - 1]
 
 
 def direction(dx, dy):
@@ -144,7 +154,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_skills()
         for i,p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
-            p.update(region=TOWN,pos=[HOME[0]+i*30,HOME[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
+            offset = OUTDOOR_COMPANION_GAP if solo else 30
+            p.update(region=TOWN,pos=[START[0]+i*offset,START[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
             self.books.append([member(starter,1,TOWN)])
         for z in range(len(SITES)):
             spots = spread(z, POPULATION, self.rng)
@@ -153,7 +164,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 self.planned = spots[j+1:]
                 self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
         self.planned = []
-        # 出生点旁边放几只低等级的，第一场对战打得赢，赢了就能投球。
+        # 镇中心保留几只低等级伙伴，沿路进镇后就可以挑战。
         # 三只都离研究所门口、阿澄、芦苇小包和路牌至少两格，去找人说话时不会先选中它们。
         for dx,dy,key,level in [(-48,-24,'mareep',2), (0,48,'sentret',1), (48,-24,'pichu',3)]:
             self.spawn(TOWN,[HOME[0]+dx,HOME[1]+dy],key)
@@ -324,9 +335,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def start(self,i,m):
         p = self.players[i]
         partner = self.books[i][p['slot']]
-        lineup=[unit(partner),unit(m,WILD_HEALTH)]
+        slots=active_slots(self,i)
+        lineup=[unit(partner),unit(m,wild_health(len(slots)))]
         fight=self.fights[i]=Encounter(partner,m,lineup)
-        fight.slots=active_slots(self,i)
+        fight.slots=slots
         fight.used={p['slot']}
         set_parties(fight.game,[[unit(self.books[i][n]) for n in fight.slots],[lineup[1]]])
         if self.sky in ('小雨','阵雨','雷雨'):
@@ -446,7 +458,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             dest=center(gate['x'],gate['y'])
             target=('gate',gate)
         elif value=='inspect' and z>=OUTDOORS:
-            dest=center(5,3)
+            x,y=MAPS[z]['inspect']
+            dest=center(x,y+1)
             target=('inspect',z)
         elif value=='counter' and z-OUTDOORS in GOODS:
             dest=center(5,3)
@@ -548,6 +561,18 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         m.update(until=self.now+max(0,math.dist(m['pos'],dest)-28)/68,next=self.now+5)
         self.notice(i,FORMS[m['key']]+'听到了动静！')
 
+    def companion_landing(self, origin, z, seat):
+        """过门或传送时，在主角旁有路可走的地方给同行者留位。"""
+        blocked = self.walls(seat,z)
+        gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
+        x,y = origin
+        for step in range(gap,0,-TILE):
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                point = [x+dx*step,y+dy*step]
+                if clear(point,z,blocked) and visible(origin,point,z,blocked):
+                    return point
+        return origin.copy()
+
     def cross(self,i,obj):
         z=obj['to']
         for seat in ([0,1] if self.solo else [i]):
@@ -555,12 +580,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             a=self.players[seat]
             a.update(region=z,pos=center(*obj['landing']),face=4 if z>=OUTDOORS else 0)
             if seat!=i:
-                for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
-                    x,y=obj['landing']
-                    q=center(x+dx,y+dy)
-                    if clear(q,z):
-                        a['pos']=q
-                        break
+                a['pos']=self.companion_landing(a['pos'],z,seat)
             self.events[seat]=self.notices[seat]=None
             self.changes[seat]+=1
 
@@ -577,6 +597,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if self.results[i]:
             if action == 'ok':
                 self.close_result(i)
+            return
+        if self.staff_approach[i]:
             return
         p = self.players[i]
         z = p['region']
@@ -645,11 +667,13 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 return self.notice(i,HOLDING)
             bag = self.life.bags[i]
             if action=='throw':
-                # 背包里选中的球还有就用它（青羽球、萤夜球……），没有了用精灵球。
+                # 消耗当前球；用完后持久保存自动选中的下一种有库存的球。
                 kind = shop.ball_kind(self.life,i)
                 if not bag.get(kind):
                     return self.notice(i,'精灵球用完了。击败野生伙伴可补 1 个。')
                 bag[kind] -= 1
+                bag['ballPick'] = kind
+                bag['ballPick'] = shop.ball_kind(self.life,i)
             self.stop(i)
             x,y = p['pos']
             u,v = m['pos']
@@ -683,19 +707,19 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                               # 14 稀有（钓上来的稀有伙伴、稀有档物种）：奖励弹窗更隆重
                               m['rank']>=5]
 
-        elif action in ('sign','warp'):self.sign_act(i,action,value)
+        elif action in ('sign','warp','fly'):self.sign_act(i,action,value)
         else:self.trip_action(i,action,value)
 
     def run(self,m,dx,dy,speed):
         scale = speed/max(.01,math.hypot(dx,dy))
         m.update(velocity=(dx*scale,dy*scale),face=direction(dx,dy))
 
-    def busy(self,i):
+    def busy(self,i,include_walk=True):
         p=self.players[i]
         # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
         # 单人模式的第二席是 AI 劲敌，没有人替它打野外对战：好斗的伙伴不能扑它，否则这场对战没人载入、
         # 最后以连接中断收场，结算一直挂着，劲敌也就一直「还没结束对战」。
-        return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or self.walk_to[i] or
+        return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
                     self.panel[i] or self.lurk[i] or self.invite)
 
@@ -808,6 +832,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             # 单人模式的同伴跟着玩家的跑步设置走，免得被甩在后面。
             run = p.get('run',False) or self.dash[i] or bool(self.solo and i and self.players[0].get('run',False))
             speed = walk_speed(p['sneak'], run, self.life.sprint[i]>self.now)
+            if not p['sneak']:
+                speed *= shop.equipped(self,0 if self.solo and i else i,'speed',1)
             if self.tracking[i] is not None:
                 m = self.wild.get(self.tracking[i])
                 if not m or (math.dist(m['pos'],p['pos']) < 62 and visible(m['pos'],p['pos'],z)):
@@ -815,17 +841,23 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.offline[i] and not self.fights[i] and not self.results[i] and self.now>=self.brain:
+            if self.solo and i:
+                leader=self.players[0]
+                gap=INDOOR_COMPANION_GAP if z>=OUTDOORS else OUTDOOR_COMPANION_GAP
+                target=leader['pos']
+                same_region=z==leader['region']
+                distance=math.dist(p['pos'],target) if same_region else 0
+                if not same_region or (distance<=gap and visible(p['pos'],target,z,walls)):
+                    path.clear()
+                elif self.now>=self.brain:
+                    self.brain=self.now+.4
+                    if path or distance>gap+TILE or not visible(p['pos'],target,z,walls):
+                        self.paths[i]=path=route(p['pos'],target,z,True,walls)
+            elif self.offline[i] and not self.fights[i] and not self.results[i] and self.now>=self.brain:
                 self.brain=self.now+.5
                 partner=self.players[1-i]
                 if z==partner['region'] and math.dist(p['pos'],partner['pos'])>56:
                     self.paths[i]=path=route(p['pos'],partner['pos'].copy(),z,True,walls)
-            if self.solo and i and self.now >= self.brain:
-                self.brain = self.now+.4
-                target = self.players[0]['pos']
-                self.paths[i] = path = route(p['pos'],target,z,blocked=walls) if math.dist(p['pos'],target)>44 else []
-            if self.solo and i and math.dist(self.players[0]['pos'],p['pos']) < 32:
-                self.stop(i)
             if self.axis[i] and self.axis[i][2] > self.now:
                 dx,dy,_ = self.axis[i]
                 dx,dy = dx*speed*dt,dy*speed*dt
@@ -914,12 +946,13 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def view(self,i):
         if self.fights[i]:
             f=self.fights[i]
-            return f.scene(i) if isinstance(f,Trial) else f.scene()
+            return dict(f.scene(i) if isinstance(f,Trial) else f.scene(), wallet=self.life.coins[i])
         if self.results[i]:
-            return self.results[i]
+            return dict(self.results[i], wallet=self.life.coins[i])
         x,y = self.players[i]['pos']
         z = self.players[i]['region']
         nearby = []
+        health = wild_health(len(active_slots(self,i)))
         for m in self.local[z].values():
             u,v = m['pos']
             if abs(x-u)<435 and abs(y-v)<335:
@@ -933,9 +966,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                                info.quiet,info.behind,int(bool(down) and m['down_by']==i),m['size'],m['shiny'],m['nature'],
                                0 if down else m.get('emote',0),
                                # 17 刚钓上岸（1 自己钓的，2 好友钓的）
-                               (1 if m['owner']==i else 2) if m.get('hooked') else 0])
+                               (1 if m['owner']==i else 2) if m.get('hooked') else 0,
+                               difficulty(self,i,m['key'],m['level'],health=health)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
-        return dict(kind='field', wild=nearby, gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        return dict(kind='field', wild=nearby, gymStaff=list(self.gym_staff(i)), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],

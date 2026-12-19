@@ -39,21 +39,7 @@ html.tv #nav {
   transform-origin: 100% 0;
 }
 /* 容器内部原先用 env(safe-area-inset-*) 的偏移已经被外层安全区覆盖，收紧成固定小间距 */
-html.tv #atlas,
-html.tv #wildBook,
-html.tv #clock,
-html.tv #tripButton { left: 0 }
-html.tv #atlas { top: 0 }
-html.tv #wildBook { top: 94px }
-html.tv #clock { top: 139px }
-html.tv #tripButton { top: 182px }
-html.tv .indoors #tripButton { top: 133px }
-html.tv .indoors #wildBook { top: 45px }
-html.tv .indoors #clock { top: 90px }
-/* 小地图在 TV 下保持桌面尺寸（150×90），整体随 HUD 放大 1.5 倍；下面的按钮让出位置。 */
-html.tv #ui:not(.indoors) #wildBook { top: 106px }
-html.tv #ui:not(.indoors) #clock { top: 151px; left: 0 }
-html.tv #ui:not(.indoors) #tripButton { top: 194px; left: 0 }
+html.tv #fieldNav { top:0; left:0 }
 html.tv #atlas canvas { width: 150px; height: 90px }
 html.tv .catchControls { right: 0; bottom: 0 }
 html.tv #reel { right: 0; bottom: 20px }
@@ -62,9 +48,10 @@ html.tv #ui[data-kind=field] .stick { left: 0; bottom: 0 }
 
 /* ---------- 高对比面板 ---------- */
 html.tv #atlas,
-html.tv #wildBook,
-html.tv #clock,
-html.tv #tripButton,
+html.tv #fieldMenu,
+html.tv #journalQuick,
+html.tv #fieldMoney,
+html.tv #quickBall,
 html.tv #counter,
 html.tv #reel,
 html.tv #cutLine,
@@ -129,7 +116,7 @@ html.tv [data-pad]::after {
   border-radius: 11px;
   box-shadow: 0 0 0 2px #000b;
 }
-html.tv[data-couch] dialog[open][data-pad-hint]::after {
+html.tv:is([data-couch],[data-gamepad]) dialog[open][data-pad-hint]::after {
   font-size: 16px;
   padding: 6px 14px;
   border: 2px solid #ffe27a88;
@@ -145,11 +132,6 @@ html.tv #fieldSheet {
 }
 html.tv body[data-half] #fieldSheet { width: min(30vw, 630px) }
 html.tv #fieldSheet::backdrop { background: #050d10b3 }
-
-/* ---------- 新手教程卡片（tutorial.css）：字更大，离边缘 5% ---------- */
-html.tv .tut-root { padding-left: var(--tv-safe-x); padding-right: var(--tv-safe-x) }
-html.tv .tut-root[data-pos=top] { top: calc(var(--tv-safe-y) + 10px) }
-html.tv .tut-card { width: min(100%, 900px); border-width: 3px; background: #0b1d23f2 }
 
 /* ---------- 同屏双人外壳 couch.html ---------- */
 /* 固定左右分屏时的中缝：更粗更亮 */
@@ -194,3 +176,15 @@ html.tv body[data-half=right] #ui {
   width: calc((50vw - 2 * var(--tv-safe-x)) / var(--tv-scale));
 }
 html.tv body[data-half=left] #nav { right: calc(50vw + var(--tv-safe-x)) }
+
+html.tv .catchControls .actionGrid button[data-difficulty="weak"] { background:#91d397; color:#173d27; border-color:#d9ffcb; text-shadow:none }
+html.tv .catchControls .actionGrid button[data-difficulty="medium"] { background:#f8ce76; color:#58350e; border-color:#fff2c5; text-shadow:none }
+html.tv .catchControls .actionGrid button[data-difficulty="strong"] { background:#f39b8c; color:#60231f; border-color:#ffe4da; text-shadow:none }
+
+html.tv #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+  width:min(60vw,800px); height:58vh; max-height:58vh; padding:12px;
+}
+html.tv body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(30vw,800px) }
+
+html.tv #fieldSheet[open]:has(#signTravel) { width:min(64vw,1000px); max-height:59vh; padding:10px }
+html.tv body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(30vw,1000px) }

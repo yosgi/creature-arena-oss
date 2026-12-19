@@ -11,6 +11,7 @@ import chapter2
 import chapter3
 import chapter4
 import chapter5
+from shop import equipped
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
 SIGN_REACH = 46
@@ -71,7 +72,7 @@ class Signposts:
             # 解锁路牌是关键时刻：rooms.py 看到 want_save 就立刻存一次档。
             self.want_save = True
             # 解锁卡片由客户端根据 signs 的变化弹出，这里只记进手记。
-            self.record(i, '解锁了' + SIGNS[z][3] + '，可以从地图快速旅行。')
+            self.record(i, '解锁了' + SIGNS[z][3] + '，可以在石碑处快速旅行。')
             self.changes[i] += 1
             return
         self.notice(i, self.sign_report(i, z))
@@ -120,12 +121,18 @@ class Signposts:
         return '这一带都走遍了'
 
     # ---- 快速旅行 ----
-    def warp(self, i, z):
+    def warp(self, i, z, flying=False):
         if type(z) is not int or not 0 <= z < OUTDOORS:
             return
         p = self.players[i]
         if z not in self.signs[i] or self.busy(i) or p['region'] >= OUTDOORS or p.get('battling'):
             return self.notice(i, '现在走不开')
+        origin = p['region']
+        if flying:
+            if not equipped(self,i,'fly'):
+                return self.notice(i, '需要佩戴白羽翅膀才能从地图飞行。')
+        elif origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH:
+            return self.notice(i, '靠近已解锁的石碑才能快速旅行。')
         x, y = sign_landing(z)
         # 单人模式的同伴跟着一起走，和过出入口一样。
         for seat in ([0, 1] if self.solo else [i]):
@@ -135,10 +142,7 @@ class Signposts:
             q = self.players[seat]
             spot = center(x, y)
             if seat != i:
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    if (x+dx, y+dy) != SIGNS[z][1:3] and clear(center(x+dx, y+dy), z, self.walls(seat, z)):
-                        spot = center(x+dx, y+dy)
-                        break
+                spot = self.companion_landing(spot,z,seat)
             q.update(region=z, pos=spot, face=4, moving=False)
             self.grace[seat] = max(self.grace[seat], self.now+WARP_GRACE)
             self.warped[seat] += 1
@@ -149,8 +153,8 @@ class Signposts:
     def sign_act(self, i, action, value):
         if action == 'sign':
             return self.walk_sign(i, value)
-        if action == 'warp':
-            return self.warp(i, value)
+        if action in ('warp','fly'):
+            return self.warp(i, value, flying=action=='fly')
 
     # ---- 故事目标 ----
     def goal_done(self, i, k):

@@ -2,7 +2,6 @@ import * as field from './field.js'
 import * as art from './art.js'
 import * as pad from './pad.js'
 import * as ceremony from './ceremony.js'
-import { startTutorial, tutorialSeen, markTutorialSeen } from './tutorial.js'
 import { createAudio, chapterMusic } from './audio.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
@@ -12,7 +11,7 @@ import * as build from './build.js'
 ;(function tvMode() {
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
-  const padOn = () => [...(navigator.getGamepads?.() || [])].some(g => g && g.connected)
+  const padOn = () => [...pad.gamepads()].some(g => g && g.connected)
   const pref = () => { try { return localStorage.getItem('prologue.tv') } catch { return null } }
   const want = () => q.get('tv') === '1' || parentTv() ||
     (q.get('tv') !== '0' && window.parent === window && (pref() === 'on' || (pref() !== 'off' && innerWidth >= 1600 &&
@@ -223,8 +222,7 @@ function beep(hz = 580, sec = 0.1, delay = 0, opts) {
 // 野外、室内、钓鱼、野战和野战结算用合成配乐；序章剧情和道馆仍放原来的 mp3。
 function fieldScene() {
   const k = state?.scene.kind
-  if (!state || !['field', 'wildFight', 'wildResult'].includes(k)) return null
-  if (k === 'wildFight') return { mode: state.scene.trial ? 'boss' : 'battle' }
+  if (!state || !['field', 'wildResult'].includes(k)) return null
   if (k === 'wildResult') return { mode: 'result' }
   const s = state.scene, region = state.players[me]?.region ?? 9
   const night = Math.abs((s.minutes ?? 720) / 60 - 12) > 5
@@ -237,9 +235,16 @@ function fieldScene() {
   return { mode: 'field', region, night, rain, music: special, fog: sky === '薄雾' }
 }
 function music() {
-  const current = state?.fight ? (state.scene.kind === 'duel' ? 'battle' : 'battle_hard') : 'menu'
+  const current = 'menu'
   if (!enabled) {
     song.pause()
+    audio.music(null)
+    return
+  }
+  // 战斗引擎负责原有的战斗配乐。网页探索音乐在进入战斗后停止。
+  if (state?.fight || state?.scene.kind==='wildFight') {
+    song.pause()
+    track=''
     audio.music(null)
     return
   }
@@ -257,7 +262,7 @@ function music() {
     song.loop = true
     track = current
   }
-  song.volume = (state?.scene.kind === 'letter' || state?.resting ? .045 : .24) * audio.getVolumes().master
+  song.volume = (state?.scene.kind === 'letter' || state?.resting ? .045 : state?.fight ? .13 : .24) * audio.getVolumes().master
   if (song.paused) song.play().catch(() => {})
 }
 $('sound').onclick = () => {
@@ -267,8 +272,9 @@ $('sound').onclick = () => {
 function setMusic(on) {
   enabled = on
   remember('prologue.music', on ? '1' : '0')
-  if (enabled) audio.unlock()
   audio.setEnabled(enabled)
+  if (enabled) audio.unlock().then(() => engine.mixAudio())
+  engine.mixAudio()
   engine.push({ mute: !enabled })
   $('sound').textContent = enabled ? '音乐 开' : '音乐 关'
   music()
@@ -304,13 +310,20 @@ function refreshPrefs() {
 function fillPrefs(box) {
   prefsBox = box
   const vol = Math.round(audio.getVolumes().master * 100)
-  box.innerHTML = '<h3>设置</h3>' +
+  if (!box.hasChildNodes()) box.innerHTML = '<h3>设置</h3>' +
     (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
     '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
     '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
+  if ($('prefMusic')) {
+    $('prefMusic').textContent = enabled ? '开' : '关'
+    $('prefMusic').setAttribute('aria-pressed', enabled)
+  }
+  $('prefVolume').textContent = vol + '%'
+  $('prefTv').textContent = TV_LABEL[tvPref()]
   if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
   const step = (d) => {
     audio.setVolumes({ master: Math.round(Math.min(1, Math.max(0, audio.getVolumes().master + d)) * 10) / 10 })
+    engine.mixAudio()
     music()
     refreshPrefs()
     beep()
@@ -642,7 +655,8 @@ function connect(id) {
         } else if (state.outcome?.evolutions.length) {
           beep('evolve')
         } else if (state.scene.kind === 'wildResult') {
-          beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
+          if (state.scene.badge) beep('evolveFanfare')
+          else beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
         } else beep('confirm')
       }
       signature = next
@@ -868,32 +882,37 @@ function growthRows(a) {
 function growthRow(r, i) {
   const name = field.formName(r.old)
   const tag = r.release ? '<em class="role fought">同行</em>' : r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
-  const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>Lv.' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
+  const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
   const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
   return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
     '<div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level + '<b class="gainXp">' + gain + '</b></div>' +
     '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
-    '<small class="gainLine" aria-live="polite"></small></div></li>'
+    '<small class="gainLine" aria-live="polite"></small><span class="gainAnnouncement" aria-live="polite"></span></div></li>'
 }
 function wildResult(a) {
   const {result}=a
   const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
-  const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':''].filter(Boolean).join('　')
+  const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
+  const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':'',a.wallet!=null?'余额 '+a.wallet+' 金币':''].filter(Boolean).join('　')
   const rows=growthRows(a)
   const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
   const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
   // 同一份结算重绘（重连、版本号变了）：不重播经验条，直接显示结果。
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
-  panel('<h3>'+title+'</h3>'+
-    (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'已送到电脑箱':'加入队伍')+'</div>':'')+
+  panel('<h3></h3>'+
+    (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
+    (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
     // 放生：一只一句「○○ 回到了 XX 的原野。」
     (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
+    (a.coinsLost!=null?'<p class="gymLoss">落败扣款 <strong>−'+a.coinsLost+' 金币</strong></p>':'')+
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+  ui.querySelector('.battle-result h3').textContent=badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title
+  if (badge) ui.querySelector('.badge-award strong').textContent=badge
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
     if (state?.scene.kind!=='wildResult') return
@@ -908,7 +927,8 @@ function wildResult(a) {
     const segs=ceremony.barSegments(r.bar,r.levelled)
     li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
     li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
-    li.querySelector('.gainLine').textContent=lines[i].join('\n')
+    li.querySelector('.gainLine').textContent=r.evolved?'即将进化！':r.levelled?'等级提升！':''
+    li.querySelector('.gainAnnouncement').textContent=lines[i].join('。')
     li.classList.add('done')
     if (r.levelled) li.classList.add('levelled')
     if (r.evolved) li.classList.add('evolving')
@@ -943,7 +963,7 @@ function wildResult(a) {
       const s=segs[seg]
       li.classList.add('active')
       li.querySelector('.xpBar i').style.width=((s.from+(s.to-s.from)*t)*100)+'%'
-      li.querySelector('.gainLine').textContent=lines[i].slice(0,seg+1).join('\n')
+      li.querySelector('.gainAnnouncement').textContent=lines[i].slice(0,seg+1).join('。')
       if (t>=1) {
         if (seg===0 && r.levelled) beep('levelUp')
         if (seg+1<segs.length) { seg++; began=now+120 }
@@ -1070,7 +1090,7 @@ function paint() {
   if (k === 'field') {
     field.mount(ui, send, toast, beep, art.portrait)
     bindStick()
-    return beginTutorial()
+    return
   }
   if (k === 'wildResult') return wildResult(a)
   if (k === 'result' || k === 'retry') return battleResult(mine, wait)
@@ -1268,7 +1288,6 @@ function near() {
 }
 function update() {
   routeLabel()
-  tutorialTick()
   if (state.scene.kind === 'field') {
     field.update(state, me)
     return runIndicator()
@@ -1327,39 +1346,47 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
-  // 拉线小游戏：空格或 E 按住收线，松开放线。
-  if ((k === ' ' || k === 'e') && field.reelActive?.()) {
+  if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
+      !ui.querySelector('dialog[open]') && field.dismissReward()) {
     e.preventDefault()
-    field.reelHold(true)
     return
   }
-  // 拉线时 Esc 或 B 剪线（和点「剪线」一样）；这时 B 不开背包（评审 C3）。
-  if ((k === 'escape' || k === 'b') && field.reelActive?.() && !ui.querySelector('dialog[open]')) {
+  if (field.reelActive()) {
+    if (['a','b','x','y','escape'].includes(k)) {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (k === 'escape') tapIf('cutLine')
+        else field.reelTap(k)
+      }
+    }
+    return
+  }
+  if ((k === ' ' || k === 'e' || k === 'enter') && tapIf('reel', e.repeat)) {
     e.preventDefault()
-    if (!e.repeat) tapIf('cutLine')
     return
   }
-  // 拉线时不开日志：开了以后 Esc 会剪线而不是关日志（评审 C10）。
-  if(k==='j' && $('tripButton') && !$('tripButton').hidden && !e.repeat && !ui.querySelector('dialog[open]') && !field.reelActive?.()){
-    $('tripButton').click()
-    return
+  if (['l', 'j', 'b'].includes(k) && $('fieldMenu') && !e.repeat) {
+    if (k === 'l' && field.menuPage()) {
+      $('fieldSheet').close()
+      return
+    }
+    if (!ui.querySelector('dialog[open]') && !$('fieldMenu').disabled) {
+      field.openMenu(k === 'j' ? 'journal' : 'bag')
+      return
+    }
   }
-  if (k === 'b' && $('clock') && !e.repeat && !ui.querySelector('dialog[open]')) {
-    $('clock').click()
-    return
-  }
-  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格照旧收线。
+  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格负责提竿。
   // 好友的邀请只认 Y（或点邀请条），免得按空格投球时误接了邀请。
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('acceptTrip')
+    if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
   // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
-  if (k.startsWith('arrow') && $('crew') && $('fieldSheet').open) {
+  if (k.startsWith('arrow') && ($('crew') || $('signTravel')) && $('fieldSheet').open) {
     e.preventDefault()
     const root = $('fieldSheet'), list = pad.candidates(root)
     const cur = pad.marked() || (root.contains(document.activeElement) && list.includes(document.activeElement) ? document.activeElement : null)
@@ -1384,7 +1411,6 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => {
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
-  if (k === ' ' || k === 'e') field.reelHold?.(false)
   if (pressed[k]) {
     delete pressed[k]
     steer()
@@ -1392,7 +1418,6 @@ window.onkeyup = (e) => {
 }
 window.onblur = () => {
   if (couchHost()) return couchHost().blur()
-  field.reelHold?.(false)
   pressed = {}
   stick = null
   if ($('stick')) $('stick').firstChild.style.transform = ''
@@ -1401,6 +1426,7 @@ window.onblur = () => {
 setInterval(steer, 88)
 let lastDraw = 0, lastNow = 0
 function draw(now = 0) {
+  if (!couchSeat) pollPad(now)
   const interval = now - lastNow
   lastNow = now
   // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
@@ -1445,6 +1471,7 @@ const engine = (window.prologueEngine = {
   ready() {
     this.loaded = true
     this.push({ mute: !enabled })
+    this.mixAudio()
     if (state?.fight) {
       send('load')
       this.started = state.fight.id
@@ -1462,6 +1489,15 @@ const engine = (window.prologueEngine = {
   },
   push(msg) {
     if (this.loaded) this.frame.contentWindow.arenaPush(msg)
+  },
+  mixAudio() {
+    const volume=audio.getVolumes()
+    this.frame?.contentWindow?.arenaAudioSettings?.({
+      enabled, unlocked:audio.stats().state==='running', volume:volume.master*volume.sfx, musicVolume:volume.master*volume.music
+    })
+  },
+  battleSfx(priority) {
+    if(window.__audio)window.__battleSound={priority,count:(window.__battleSound?.count||0)+1}
   },
   pad(input) {
     if (this.loaded)
@@ -1481,6 +1517,7 @@ const engine = (window.prologueEngine = {
       const index = unit && state.players[me].team[unit.slot]
       const growth = state.journal?.[index]
       frame.evolutionLocked = state.explore || growth?.gates?.[unit?.evolution_stage - 1] !== 0
+      frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       if (this.loaded) this.push(frame)
       else this.buffer = frame
     }
@@ -1533,30 +1570,73 @@ const engine = (window.prologueEngine = {
     $('game').classList.toggle('combat', visible)
   },
 })
-// ---- 同屏双人：手柄输入 ----
-// couch.js 每帧送来 {x, y, nav, press:{a,b,x,y,lb,rb,l3,back,start}}。nav 已带长按连发。
-let padWalking = false, padSentAt = 0, padArenaHint = '', padRetreatAt = 0, padSneak = false
+// 普通网页自己读手柄。同屏座位只收 couch.js 分配的输入，避免一只手柄控制两人。
+let activePad = null, controls = null
+function pollPad(now) {
+  if (document.hidden || !document.hasFocus()) return releasePad()
+  const all = pad.gamepads()
+  if (activePad !== null && !all[activePad]?.connected) releasePad()
+  if (activePad === null) {
+    const g = all.find(g => g?.connected &&
+      (g.buttons.some(b => b.pressed) || Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.32))
+    if (!g) return
+    activePad = g.index
+    // 收线和收服确认是限时/明确的操作，切换输入设备时第一下也要响应。
+    const immediate = field.reelActive() || document.querySelector('#catchReward.show') ||
+      state?.fight
+    controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
+    document.documentElement.dataset.gamepad = 'on'
+  }
+  const p = pad.sample(controls, pad.readPad(all[activePad]), now)
+  if (p.press.back) toast('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单')
+  padInput(p)
+}
+function releasePad() {
+  if (activePad === null) return
+  activePad = null
+  controls = null
+  delete document.documentElement.dataset.gamepad
+  if (padWalking) {
+    padWalking = false
+    stick = null
+    if ($('stick')) $('stick').firstChild.style.transform = ''
+    steer()
+  }
+  padSneakOff()
+  if (padArenaHint) engine.pad({ press: {} })
+  padArenaHint = ''
+  pad.clear()
+  padBadges(false)
+  padHint(null, '')
+}
+if (!couchSeat) {
+  addEventListener('keydown', releasePad, true)
+  addEventListener('pointerdown', releasePad, true)
+  addEventListener('blur', () => { if (!document.hasFocus()) releasePad() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad() })
+}
+let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
 // 'primary' / 'chip' 是右下角动作区当前的主键和副键（field.actionButton），其余是按钮 id。
 const padEl = (id) => (id === 'primary' || id === 'chip' ? field.actionButton(id) : $(id))
-function tapIf(id) {
+function tapIf(id, ignorePress = false) {
   const el = padEl(id)
   if (!el || !pad.visible(el)) return false
-  el.click()
+  if (!ignorePress) el.click()
   return true
 }
-// 同屏模式的按键提示：野外按钮挂键位角标，菜单底部挂一行操作说明。只改 data 属性，界面重绘后下一帧自动补上。
-// 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如收线时 X 和 A 都是收线）。
-// 野外四个面板：手记、队伍、背包、地图。Start 打开第一个，菜单里肩键依次翻。
-const PANELS = ['tripButton', 'wildBook', 'clock', 'atlas']
+// 手柄模式的按键提示：野外按钮挂键位角标，菜单底部挂一行操作说明。只改 data 属性，界面重绘后下一帧自动补上。
+// 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如 X 和 A 都能提竿）。
 // 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。
 // 好友的邀请只认 Y 接受、B 婉拒，A 永远不会误接邀请。
 const PAD_KEYS = [
   ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
   ['X', ['reel', 'chip']],
-  ['Y', ['acceptTrip']],
+  ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
-  ['Start', PANELS],
+  ['RB', ['quickBall']],
+  ['L3', ['fieldMenu']],
+  ['Start', ['cutLine']],
 ]
 let badged = []
 function padBadges(on) {
@@ -1593,25 +1673,24 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
-  // 拉线小游戏：按住 A（或 X）收线，松开放线，B 剪线；这时别的键都不交给野外。
   if (field.reelActive()) {
-    field.reelHold(!!(p.held?.a || p.held?.x))
-    // B 剪线（同屏键盘的 G / L 也是 B）。
-    if (e.b) tapIf('cutLine')
+    if (e.start) tapIf('cutLine')
+    else {
+      const key = ['a','b','x','y'].find(key => e[key])
+      if (key) field.reelTap(key)
+    }
     return
   }
   if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('chip')
-  if (e.y) tapIf('acceptTrip')
+  if (e.rb) tapIf('quickBall')
+  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
   if (!p.held?.lb) padSneakOff()
-  if (e.start) {
-    const first = panelsReady()[0]
-    if (first) $(first).click()
-  }
+  if (e.l3 || e.start) tapIf('fieldMenu')
 }
 function padSneakOff() {
   if (!padSneak) return
@@ -1622,7 +1701,7 @@ function padSneakOff() {
   else send('sneak')
 }
 function padMenu(root, p) {
-  const list = pad.candidates(root)
+  const list = pad.candidates(root).filter(el => !el.matches('[data-menu-page]'))
   let cur = pad.marked()
   if (cur && !root.contains(cur)) cur = null
   if (!cur) {
@@ -1643,9 +1722,16 @@ function padMenu(root, p) {
   const e = p.press
   const dlg = root.tagName === 'DIALOG' ? root : null
   const back = list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
+  const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
+  if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
+  if (inFieldMenu && (e.lb || e.rb)) {
+    field.turnMenu(e.rb ? 1 : -1)
+    return beep(640, 0.04, 0, 0.04)
+  }
+  if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   padBadges(false)
   if (list.length)
-    padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (currentPanel() || root.querySelector('.tripTabs') ? ' · LB/RB 翻页' : '') + (currentPanel() ? ' · Start 关闭' : ''))
+    padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
   else {
     if (dlg) delete dlg.dataset.padHint
     padHint(null, '')
@@ -1655,47 +1741,7 @@ function padMenu(root, p) {
     if (back) back.click()
     else if (dlg) dlg.close()
   }
-  // 肩键翻页：先在本页的分页标签里走，走到头就换到下一个面板（手记 → 队伍 → 背包 → 地图）。
-  const strip = root.querySelector('.tripTabs')
-  const panel = currentPanel()
-  if (e.lb || e.rb) {
-    const dir = e.rb ? 1 : -1
-    // 只认真正的分页标签（id 以 Tab / Page 结尾）。队伍页的同一行里还有「自动编队」「寄存」这类操作按钮，不能被肩键点到。
-    const tabs = strip ? [...strip.querySelectorAll('button')].filter(t => /(Tab|Page)$/.test(t.id) && pad.visible(t)) : []
-    const at = tabs.findIndex(t => t.classList.contains('gold') || t.getAttribute('aria-selected') === 'true')
-    const inside = at >= 0 && tabs[at + dir]
-    if (inside) tabs[at + dir].click()
-    else if (panel) switchPanel(panel, dir)
-    else if (tabs.length) tabs[at < 0 ? (dir > 0 ? 0 : tabs.length - 1) : (at + dir + tabs.length) % tabs.length].click()
-  }
-  if (e.start && panel) $('fieldSheet').close()
-}
-// 野外的四个面板共用一个对话框，按里面的内容认出现在开着哪个。
-function currentPanel() {
-  const sheet = $('fieldSheet'), body = $('sheetBody')
-  if (!sheet?.open || !body) return ''
-  if (body.querySelector('#guide')) return 'tripButton'
-  if (body.querySelector('#fullMap')) return 'atlas'
-  if (body.querySelector('#camp, #inventory')) return 'clock'
-  if (body.querySelector('#wildList, #crew')) return 'wildBook'
-  return ''
-}
-function panelsReady() {
-  return PANELS.filter(id => {
-    const el = $(id)
-    return el && !el.hidden && !el.disabled && !el.closest('[hidden]')
-  })
-}
-function switchPanel(from, dir) {
-  const list = panelsReady()
-  if (!list.length) return
-  const at = list.indexOf(from)
-  const next = list[at < 0 ? 0 : (at + dir + list.length) % list.length]
-  if (next === from) return
-  $('fieldSheet').close()
-  pad.clear()
-  $(next).click()
-  beep(640, 0.04, 0, 0.04)
+
 }
 function padInput(p) {
   if (ceremony.active()) {
@@ -1708,26 +1754,19 @@ function padInput(p) {
     const root = [...ui.querySelectorAll('dialog[open]')].pop() || ui
     return padMenu(root, p)
   }
+  if (p.press.a && state.scene.kind === 'field' && pause.hidden &&
+      !ui.querySelector('dialog[open]') && field.dismissReward()) return
   if (!p.held?.lb) padSneakOff()
+  if (state.fight && p.press.start && tapIf('retreat')) return
   if (state.fight && engine.frame?.classList.contains('active')) {
-    // 战斗里：A/B/X/Y 各出一张手牌、LB 出绝招（交给战场），左右换一组牌；按住 Start 0.8 秒撤退。
+    // 战斗中 Start 触发撤退；A/B/X/Y 出牌，LB 释放绝招。
     padBadges(false)
     padHint(null, '')
     padSneakOff()
-    // 只认战斗中新按下的 Start；撤退过一次就锁住，松开前不再触发。
-    const now = performance.now()
-    if (!p.held?.start) padRetreatAt = 0
-    else if (p.press.start && pad.visible($('retreat'))) padRetreatAt = now
-    else if (padRetreatAt > 0 && now - padRetreatAt >= 800) {
-      padRetreatAt = -1
-      tapIf('retreat')
-    }
-    // 战场里出牌区上方的提示按当前能做的事拼出来；变了就推一次。
     const hint = ['A/B/X/Y 出牌', 'LB 绝招']
-    if (pad.visible($('retreat'))) hint.push(padRetreatAt > 0 ? '继续按住…撤退' : '按住 Start 撤退')
+    if (pad.visible($('retreat'))) hint.push('Start 撤退')
     const text = hint.join(' · ')
     const e = p.press
-    if (tut && (e.a || e.b || e.x || e.y || e.lb)) tut.step({ type: 'card' })
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
       padArenaHint = text
       engine.pad({ nav: p.nav, press: { a: e.a, b: e.b, x: e.x, y: e.y, lb: e.lb }, hint: text })
@@ -1735,11 +1774,6 @@ function padInput(p) {
     return
   }
   padArenaHint = ''
-  padRetreatAt = 0
-  if (tut) {
-    if (p.press.rb) tut.step({ type: 'next' })
-    if (!!p.held?.b !== tutBack) tut.step({ type: 'back', down: (tutBack = !!p.held?.b) })
-  }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
   const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
   if (free) {
@@ -1768,8 +1802,6 @@ function padInput(p) {
     padHint(null, '')
     return padField(p)
   }
-  // 菜单或对话框盖住时松开收线，免得按着 A 打开菜单后一直算「按住」。
-  field.reelHold(false)
   if (padWalking) {
     padWalking = false
     stick = null
@@ -1860,68 +1892,9 @@ window.addEventListener('hashchange', () => {
   if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
 })
 
-// —— 新手故事教程 ——
-// 第一次进野外、伙伴册里还只有初始伙伴时，林博士带你收服第一只伙伴，按输入方式显示对应键位。
-// 键盘、触屏、手柄最终都会点到同一批按钮，所以在 document 上捕获点击就能认出玩家做了什么。
-let tut = null, tutBack = false, tutFrom = null, tutKey = ''
-const TUT_CLICKS = {
-  inspectPlace: 'interact', counter: 'interact', reel: 'interact', peerDuel: 'interact',
-  sneak: 'sneak', throwBall: 'throw', challenge: 'battle',
-  tripButton: 'menu', wildBook: 'menu', clock: 'menu', atlas: 'menu',
-}
-document.addEventListener('click', (e) => {
-  const id = tut && e.target.closest?.('button')?.id
-  if (id && TUT_CLICKS[id]) tut.step({ type: TUT_CLICKS[id] })
-}, true)
-addEventListener('prologue:caught', () => tut?.step({ type: 'caught' }))
-function inputKind() {
-  if (couchSeat) return 'couch' + couchSeat
-  if ([...(navigator.getGamepads?.() || [])].some(Boolean)) return 'pad'
-  return matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard'
-}
-function beginTutorial() {
-  if (tut) return
-  const kind = inputKind()
-  tutKey = 'story.' + kind + (couchSeat === 2 ? '.2' : '')
-  if (tutorialSeen(tutKey)) return
-  // 已经自己收服过伙伴的老存档不再从「第一只伙伴」讲起。
-  if ((state.scene.book?.length || 0) > 1) return markTutorialSeen(tutKey)
-  tutFrom = null
-  tut = startTutorial({
-    input: kind,
-    // 竖屏手机左上角是地图、队伍、背包，教程卡放到下面（tutorial.css 会让开摇杆和动作按钮）。
-    position: innerWidth < 700 ? 'bottom' : 'top',
-    onDone: () => {
-      markTutorialSeen(tutKey)
-      tut = null
-    },
-  })
-}
-function tutorialTick() {
-  const root = document.querySelector('.tut-root')
-  if (!tut || !root) return
-  // 只在野外和野战里显示；对话、结算、菜单之外的场景先藏起来，回到野外接着教。
-  const kind = state.scene.kind
-  root.hidden = !(kind === 'field' || state.fight)
-  // 被好斗的伙伴扑上来也算开打；打赢、对手趴下就跳到投球那一步。
-  if (state.fight) tut.step({ type: 'battle' })
-  if (kind === 'wildResult' && state.scene.down) { tut.step({ type: 'battle' }); tut.step({ type: 'won' }) }
-  const pos = state.players[me]?.pos
-  if (kind === 'field' && pos) {
-    tutFrom ??= pos.slice()
-    if (Math.hypot(pos[0] - tutFrom[0], pos[1] - tutFrom[1]) > 24) tut.step({ type: 'move' })
-    // 走动时卡片变淡，停下 0.6 秒后恢复。
-    const now = performance.now()
-    if (tutLast && Math.hypot(pos[0] - tutLast[0], pos[1] - tutLast[1]) > 1) tutMovedAt = now
-    tutLast = pos.slice()
-    root.classList.toggle('tut-dim', now - tutMovedAt < 600)
-  } else {
-    // 离开野外（比如边走边被扑进战斗）就恢复不透明，回来时重新算。
-    root.classList.remove('tut-dim')
-    tutLast = null
-  }
-}
-let tutLast = null, tutMovedAt = -1e9
-
 // 浏览器要求先有一次用户操作才能出声：第一次点击或按键时解锁音频。
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (enabled) audio.unlock() }, { once: true, capture: true })
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => {
+  if (!enabled) return
+  engine.mixAudio()
+  if(audio.stats().state!=='running')audio.unlock().then(()=>engine.mixAudio())
+}, {capture: true})

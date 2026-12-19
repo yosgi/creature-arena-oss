@@ -305,13 +305,18 @@ def display_name(key):
 
 
 
-CATALOG = {k:v for k,v in read('tools/prologue/field_catalog.json').items() if k in FORMS}
+_EXPORT = read('tools/prologue/field_catalog.json')
+CATALOG = {k:v[:7] for k,v in _EXPORT.items() if k in FORMS}
+FORM_STATS = {k:v[7] if len(v)>7 else v[3:6] for k,v in _EXPORT.items() if k in FORMS}
 ROOT = {form:k for k,line in LINES.items() for form in line}
 
 def unit(mon,health=1):
     key=mon['key']
     # mult：等级带来的属性倍率，由 growth.stat_multiplier 统一计算，referee.gd 直接使用。
-    return dict(family=FAMILY[key],stage=START_STAGE[key]+LINES[key].index(mon.get('form',key)),
+    form = mon.get('form',key)
+    # 独立的终形态家族使用自己的战斗配置，伙伴册仍保留伊布作为原物种。
+    battle_key = form if key == 'eevee' and form in ('jolteon','flareon','espeon','umbreon') else key
+    return dict(family=FAMILY[battle_key],stage=START_STAGE[battle_key]+LINES[battle_key].index(form),
                 level=mon['level'],health=health,mult=stat_multiplier(mon['level']))
 
 def ability(form):

@@ -13,7 +13,7 @@ from trials import Trial
 from session import Adventure
 from story import stage
 from life import Resident,PEOPLE
-from regions import OUTDOORS,TOWN,HOME,region_id,region_index
+from regions import Z,OUTDOORS,TOWN,HOME,GATES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
 from signs import migrate_signs
 import shop
 
@@ -116,7 +116,7 @@ def snapshot(r):
     f=r.game.field
     a=f.life
     monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
-    return encode(dict(version=VERSION,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
+    return encode(dict(version=VERSION,gymLayout=1,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
@@ -168,6 +168,19 @@ def checkpoint(r):
     os.replace(tmp,path)
 
 
+EXPANDED_GYMS = {Z(r) for r in GYM_ROOMS if r!='room.wind_gym'}
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge'))}
+
+def town_walkable(pos,z=TOWN):
+    """旧存档的位置落在新门面上时，换到最近的可走格。"""
+    if clear(pos,z):
+        return pos
+    x,y = pos
+    return min((center(u,v) for v,row in enumerate(MAPS[z]['rows'])
+                for u,tile in enumerate(row) if tile in PASSABLE),
+               key=lambda q: (q[0]-x)**2+(q[1]-y)**2)
+
+
 def restore(r,key):
     if not isinstance(key,str) or not key:return False
     raw=r.path.read_bytes()
@@ -200,6 +213,14 @@ def restore(r,key):
     for p in g.players:
         # 区域 ID 已经不在区域表里（不该发生）：放回潮汐镇出生点，免得主循环拿 None 当下标。
         if p.get('region') is None:p.update(region=TOWN,pos=list(HOME))
+        elif p['region'] in EXPANDED_GYMS:
+            if not v.get('gymLayout'):
+                # The old single-room floor is now past the staff checkpoints.
+                gate=GATES[p['region']][0]
+                p['pos']=center(gate['x'],gate['y']-1)
+            else:
+                p['pos']=town_walkable(p['pos'],p['region'])
+        elif p['region'] in REMODELED_REGIONS:p['pos']=town_walkable(p['pos'],p['region'])
     first=[dict(p) for p in g.players]
     f=g.field=Field(g.players,g.solo)
     for i,p in enumerate(g.players):p.update(first[i])
@@ -246,6 +267,9 @@ def restore(r,key):
         m.setdefault('down',0)
         m.setdefault('down_by',None)
         m.setdefault('emote',0)
+        if m['region']==TOWN:
+            m['pos']=town_walkable(m['pos'])
+            m['home']=town_walkable(m['home'])
         f.wild[m['id']]=f.local[m['region']][m['id']]=m
     # 结算画面不存档：读档后趴着的伙伴直接进入 20 秒倒计时，不再等满 DOWN_HOLD。
     for m in f.wild.values():

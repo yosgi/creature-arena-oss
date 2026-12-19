@@ -1,0 +1,23 @@
+#!/bin/bash
+# Verify a fresh extraction and boot the release with a test-only scene driver.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+test -f "$1"
+shots="$(mktemp -d "$PWD/build/macos/verify.XXXXXXXX")"
+echo "$shots"
+ditto -x -k "$1" "$shots"
+app="$shots/Pokémon Rumblefield.app"
+codesign --verify --deep --strict --verbose=2 "$app"
+main="$app/Contents/MacOS/Rumblefield"
+for bin in "$main" "$app/Contents/Helpers/Adventure.app/Contents/MacOS/Adventure"; do
+    lipo "$bin" -verify_arch arm64 x86_64
+done
+export RUMBLEFIELD_SHOTS="$shots"
+"$main" --audio-driver Dummy --quit-after 10 --log-file "$shots/launch.log"
+# Release binaries do not execute external scripts. Inspect the exact same
+# shipped PCK with the matching editor after booting the actual app above.
+godot --audio-driver Dummy --main-pack "$app/Contents/Resources/Rumblefield.pck" --script "$PWD/tools/macos/smoke.gd" --quit-after 600 --log-file "$shots/training.log"
+test -s "$shots/training.png"
+godot --audio-driver Dummy --main-pack "$app/Contents/Resources/Rumblefield.pck" --script "$PWD/tools/macos/check_pad.gd" --quit-after 1200 --log-file "$shots/pad.log"
+grep -q "PASS back to battle" "$shots/pad.log"
+if grep -E '^(SCRIPT )?ERROR:' "$shots/launch.log" "$shots/training.log" "$shots/pad.log"; then exit 1; fi

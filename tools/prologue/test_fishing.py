@@ -9,69 +9,41 @@ from random import Random
 from unittest.mock import patch
 
 import fishing
-from fishing import Reel, params, bot, outcome, schedule, bits_ok, DT, MAX_TICKS, LEAD, BATCH
+from fishing import Reel, outcome, schedule, tap_ok, KEYS
 from life import PIERS
 from regions import center, cell
 from wild import Field, HOOK_STAY
 
 
 
-def winning(tier, bait, start=1):
-    """找一个普通玩家（bot）能赢的种子，返回 (种子, 输入)。"""
-    for s in range(start, start + 200):
-        result, inputs = bot(s, params(tier, bait), react=1)
-        if result == 'win':
-            return s, inputs
-    raise AssertionError('no winning seed')
-
-
 class ReelTest(unittest.TestCase):
-    def test_deterministic_and_bounded(self):
-        p = params('common', False)
-        a, b = Reel(99, p), Reel(99, p)
-        rng = Random(3)
-        for _ in range(MAX_TICKS):
-            hold = rng.random() < .5
-            self.assertEqual(a.step(hold), b.step(hold))
-            self.assertEqual((a.fish, a.zone, a.progress), (b.fish, b.zone, b.progress))
-            self.assertTrue(0 <= a.fish <= 1000 and 0 <= a.zone <= 1000 - a.size and 0 <= a.progress <= 1000)
-            if a.result:
-                break
-        self.assertIsNotNone(a.result)
+    def test_sequence_and_difficulty(self):
+        for tier, beats in [('loot', 3), ('common', 3), ('rare', 4)]:
+            sim = Reel(Random(13), tier, False, 5)
+            self.assertEqual(len(set(sim.keys)), beats)
+            self.assertTrue(set(sim.keys) <= set(KEYS))
+            self.assertGreater(Reel(Random(13), tier, True, 5).window, sim.window)
+            for i, key in enumerate(sim.keys):
+                self.assertEqual(sim.key, key)
+                sim.advance(5 + i * .3, key)
+            self.assertEqual(sim.result, 'win')
 
-    def test_timeout_and_lose(self):
-        # 进度既不涨也不掉：撑满 10 秒判超时。
-        p = params('loot', False)
-        p[5] = p[6] = 0
-        sim = Reel(5, p)
-        while not sim.result:
-            sim.step(0)
-        self.assertEqual((sim.result, sim.t), ('timeout', MAX_TICKS))
-        # 一直按住、框贴在顶上：鱼大多不在框里，进度掉光。
-        lost = 0
-        for s in range(1, 60):
-            sim = Reel(s, params('rare', False))
-            while not sim.result:
-                sim.step(1)
-            lost += sim.result == 'lose'
-        self.assertGreater(lost, 30)
-
-    def test_difficulty_by_tier_and_bait(self):
-        # 同一个普通玩家：杂物最好拉，稀有最难；香饵让框变大、更好拉。
-        def rate(tier, bait):
-            wins = sum(bot(s, params(tier, bait), react=4, noise=Random(s))[0] == 'win' for s in range(1, 201))
-            return wins / 200
-        loot, common, rare = rate('loot', 0), rate('common', 0), rate('rare', 0)
-        self.assertGreater(loot, common)
-        self.assertGreater(common, rare)
-        self.assertGreater(rate('rare', 1), rare)
-        self.assertGreater(loot, .85)
-        self.assertLess(rare, .4)
-        self.assertGreater(params('rare', 1)[4], params('rare', 0)[4])
-        # 拉线 5～10 秒：最快也要 5 秒左右（满分玩家），最长 10 秒。
-        _, inputs = winning('loot', 0)
-        self.assertGreaterEqual(len(inputs) * DT, 4)
-        self.assertLessEqual(MAX_TICKS * DT, 10)
+    def test_wrong_key_and_timeout(self):
+        sim = Reel(Random(5), 'rare', False, 0)
+        key = sim.key
+        wrong = next(k for k in KEYS if k != key)
+        sim.advance(.1, wrong)
+        self.assertEqual((sim.done, sim.mistakes, sim.turn, sim.key), (0, 1, 1, key))
+        sim.advance(.2, key)
+        self.assertEqual(sim.done, 1)
+        sim.advance(.3, key)
+        self.assertEqual(sim.result, 'lose')
+        sim = Reel(Random(5), 'common', False, 0)
+        sim.advance(sim.deadline + fishing.TABLE['grace'] - .01)
+        self.assertEqual(sim.mistakes, 0)
+        for _ in range(2):
+            sim.advance(sim.deadline + fishing.TABLE['grace'] + .01)
+        self.assertEqual(sim.result, 'timeout')
 
     def test_schedule(self):
         rng = Random(1)
@@ -80,8 +52,8 @@ class ReelTest(unittest.TestCase):
             self.assertTrue(1 <= len(nibbles) <= 3)
             self.assertEqual(nibbles, sorted(nibbles))
             self.assertGreater(bite, nibbles[-1] + .8)
-            self.assertEqual(window, .8)
-        self.assertEqual(schedule(rng, True)[2], 1.2)
+            self.assertEqual(window, fishing.TABLE['window'])
+        self.assertEqual(schedule(rng, True)[2], fishing.TABLE['window_bait'])
 
     def test_outcome_table(self):
         for bait, rare_rate in ((False, .03), (True, .10)):
@@ -99,45 +71,11 @@ class ReelTest(unittest.TestCase):
         self.assertEqual({outcome(rng, True, True, True)[1] for _ in range(3000)} - {'shellder', 'kabuto', 'coins', 'bait', 'bread', 'balls'},
                          {'lapras'})
 
-    def test_browser_simulation_matches(self):
-        """web/fishing.js 的 Reel 和这里逐拍一致（同一种子、同一串输入）。"""
-        import json, shutil, subprocess
-        from pathlib import Path
-        node = shutil.which('node')
-        if not node:
-            self.skipTest('node not installed')
-        cases = []
-        for n, tier in enumerate(('loot', 'common', 'rare')):
-            for bait in (False, True):
-                seed = 12345 + n * 7 + bait
-                rng = Random(seed)
-                inputs = [int(rng.random() < .55) for _ in range(MAX_TICKS)]
-                sim = Reel(seed, params(tier, bait))
-                trace = []
-                for h in inputs:
-                    sim.step(h)
-                    trace.append([sim.fish, sim.zone, sim.vel, sim.progress])
-                    if sim.result:
-                        break
-                cases.append(dict(seed=seed, p=params(tier, bait), inputs=inputs, trace=trace, result=sim.result))
-        web = (Path(__file__).resolve().parent / 'web' / 'fishing.js').as_uri()
-        script = ("import(%s).then(({Reel})=>{const cases=JSON.parse(require('fs').readFileSync(0,'utf8'));"
-                  "console.log(JSON.stringify(cases.map(c=>{const s=new Reel(c.seed,c.p),t=[];"
-                  "for(const h of c.inputs){s.step(h);t.push([s.fish,s.zone,s.vel,s.progress]);if(s.result)break}"
-                  "return {trace:t,result:s.result}})))})") % json.dumps(web)
-        out = subprocess.run([node, '-e', script], input=json.dumps(cases), capture_output=True, text=True, timeout=30)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        for case, got in zip(cases, json.loads(out.stdout)):
-            self.assertEqual(got['trace'], case['trace'])
-            self.assertEqual(got['result'], case['result'])
-
-    def test_bits_ok(self):
-        good = [1, 0, 24, (1 << 24) - 1]
-        self.assertTrue(bits_ok(good))
-        for bad in ([1, 0, 25, 0], [1, 0, 0, 0], [1, -1, 3, 0], [1, 0, 3, 8], [1, 0, 3, -1], [True, 0, 3, 0],
-                    [1, 0.0, 3, 0], [1, 0, 3, float('nan')], [1, 0, 3], 'x', None, {'win': True},
-                    [1, MAX_TICKS + 1, 3, 0], [1, 0, 3, 0, 0], list(range(10000))):
-            self.assertFalse(bits_ok(bad), bad)
+    def test_tap_ok(self):
+        self.assertTrue(tap_ok([1, 0, 'a']))
+        for bad in ([True, 0, 'a'], [1, 0.0, 'b'], [1, 0, 'z'], [1, 0, {}],
+                    [1, 0, 'x', 0], [], None, 'win', {'key': 'y'}):
+            self.assertFalse(tap_ok(bad), bad)
 
 
 class FishingField(unittest.TestCase):
@@ -160,40 +98,29 @@ class FishingField(unittest.TestCase):
         self.f.act(i, 'reel', None)
         self.assertEqual(line['phase'], 'fight')
         line['catch'] = catch
-        seed, inputs = winning(tier or catch[0], bait)
-        line.update(seed=seed, params=params(tier or catch[0], bait), sim=Reel(seed, params(tier or catch[0], bait)))
-        return line, inputs
+        line['sim'] = Reel(Random(1), tier or catch[0], bait, self.f.now)
+        return line, line['sim'].keys
 
     def play(self, i, line, inputs, step=.25):
-        """按墙钟节奏回传输入：每次时间前进 step 秒，发从服务端确认的那一拍起的一包。"""
-        sent = 0
-        while self.life.lines[i] is line and sent < 400:
-            sent += 1
+        sim = line['sim']
+        for key in inputs:
+            if self.life.lines[i] is not line:
+                break
             self.f.now += step
-            self.life.budget[i] = fishing.BUDGET
-            ack = line['sim'].t
-            chunk = inputs[ack:ack + BATCH]
-            if not chunk:
-                chunk = [0]
-            bits = sum(b << k for k, b in enumerate(chunk))
-            self.f.act(i, 'fish', [line['id'], ack, len(chunk), bits])
-        return line['sim'].result
+            self.f.act(i, 'fish', [line['id'], sim.turn, key])
+        return sim.result
 
-    def test_nibble_spooks(self):
+    def test_early_reel_preserves_line(self):
         line = self.cast()
-        self.f.now = line['nibbles'][0] + .1
-        self.f.act(0, 'reel', None)
-        self.assertIsNone(self.life.lines[0])
-        self.assertIn('吓跑', self.f.notices[0][1])
-        line = self.cast()
-        self.f.now = line['cast'] + .2
-        self.f.act(0, 'reel', None)
-        self.assertIsNone(self.life.lines[0])
-        self.assertIn('提早', self.f.notices[0][1])
+        for t in (line['cast'] + .2, line['nibbles'][0] + .1):
+            self.f.now = t
+            self.f.act(0, 'reel', None)
+            self.assertIs(self.life.lines[0], line)
+            self.assertIn('等浮漂', self.f.notices[0][1])
         self.assertEqual(len(self.f.books[0]), 1)
 
     def test_bite_window_and_grace(self):
-        for bait, window in ((False, .8), (True, 1.2)):
+        for bait, window in ((False, fishing.TABLE['window']), (True, fishing.TABLE['window_bait'])):
             line = self.cast(bait=bait)
             self.assertEqual(line['window'], window)
             self.f.now = line['bite'] + window + fishing.TABLE['grace'] - .01
@@ -221,11 +148,11 @@ class FishingField(unittest.TestCase):
         self.f.now = line['bite']
         self.f.act(0, 'reel', None)
         v = self.f.view(0)['lines'][0]
-        self.assertEqual(v['game']['seed'], line['seed'])
-        self.assertEqual(v['game']['p'], line['params'])
-        self.assertEqual(v['game']['ack'], 0)
-        self.assertEqual(v['game']['holds'], '')
-        # 好友看得到浮漂在拉线，但拿不到种子；收获在服务端，客户端不知道。
+        self.assertEqual(v['game']['key'], line['sim'].key)
+        self.assertEqual(v['game']['turn'], 0)
+        self.assertEqual(v['game']['done'], 0)
+        self.assertNotIn('keys', v['game'])
+        # 好友看得到浮漂在拉线，拿不到当前提示；收获由服务端保管。
         other = self.f.view(1)['lines'][0]
         self.assertEqual(other['phase'], 'fight')
         self.assertNotIn('game', other)
@@ -240,7 +167,7 @@ class FishingField(unittest.TestCase):
         self.assertEqual(haul[2:5], ['loot', 'bait', 1])
         # 重发、再提竿都不会再给一次。
         for _ in range(3):
-            self.f.act(0, 'fish', [line['id'], 0, BATCH, (1 << BATCH) - 1])
+            self.f.act(0, 'fish', [line['id'], 0, 'a'])
             self.f.act(0, 'reel', None)
         self.assertEqual(self.life.bags[0]['bait'], 1)
         coins = self.life.coins[0]
@@ -255,51 +182,31 @@ class FishingField(unittest.TestCase):
 
     def test_lose_and_timeout_give_nothing(self):
         line, _ = self.hook(catch=('common', 'wooper', 2, 5), tier='rare')
-        # 一直按着：服务端按同样输入重放，跟本地模拟结果一致。
-        local = Reel(line['seed'], line['params'])
-        while not local.result:
-            local.step(1)
-        result = self.play(0, line, [1] * MAX_TICKS)
-        self.assertEqual(result, local.result)
-        self.assertNotEqual(result, 'win')
-        # 客户端不再回传：墙钟过了上限，服务端按松开补齐，照样判定，不给东西。
+        sim = line['sim']
+        wrong = next(k for k in KEYS if k != sim.key)
+        self.assertEqual(self.play(0, line, [wrong, wrong]), 'lose')
         line, _ = self.hook(catch=('common', 'wooper', 2, 5))
-        self.f.now = line['start'] + MAX_TICKS * DT + fishing.SLACK
-        self.f.tick(.075)
+        for _ in range(2):
+            self.f.now = line['sim'].deadline + fishing.TABLE['grace'] + .01
+            self.f.tick(.075)
         self.assertIsNone(self.life.lines[0])
-        self.assertNotEqual(line['sim'].result, 'win')
+        self.assertEqual(line['sim'].result, 'timeout')
         self.assertFalse(self.f.hooked)
         self.assertEqual(len(self.f.books[0]), 1)
 
     def test_cheating_input_rejected(self):
         line, inputs = self.hook(catch=('rare', 'dratini', 2, 5))
         sim = line['sim']
-        # 坏包：类型、范围、id 不对，NaN、巨型数组、自称赢了——都不抛异常，也不推进。
-        for bad in ([line['id'], 0, 3, float('nan')], [line['id'], 0, 3, True], [line['id'] + 1, 0, 3, 7],
-                    [line['id'], 0, 99, 1], [line['id'], -1, 3, 1], list(range(5000)), {'result': 'win'},
-                    'win', None, [line['id'], 0, 3, 2 ** 80], [str(line['id']), 0, 3, 1]):
-            self.life.budget[0] = fishing.BUDGET
+        for bad in ([line['id'], 0, float('nan')], [line['id'], 0, True], [line['id'] + 1, 0, 'a'],
+                    [line['id'], 99, 'a'], [line['id'], -1, 'a'], list(range(5000)), {'result': 'win'},
+                    'win', None, [str(line['id']), 0, 'a']):
             self.f.act(0, 'fish', bad)
             self.f.act(0, 'reel', bad)
-        self.assertEqual((sim.t, line['phase']), (0, 'fight'))
-        # 比墙钟快：一口气发完也只收墙钟允许的 LEAD 拍。
-        for start in range(0, MAX_TICKS, BATCH):
-            self.life.budget[0] = fishing.BUDGET
-            self.f.act(0, 'fish', [line['id'], start, BATCH, (1 << BATCH) - 1])
-        self.assertEqual(sim.t, LEAD)
-        self.assertEqual(self.f.view(0)['lines'][0]['game']['holds'], '1' * LEAD)
-        # 跳拍的包丢掉；重叠的部分不能改写已经算过的拍子。
-        self.f.now += 1
-        self.life.budget[0] = fishing.BUDGET
-        self.f.act(0, 'fish', [line['id'], sim.t + 1, 3, 7])
-        self.assertEqual(sim.t, LEAD)
-        before = (sim.zone, sim.vel)
-        self.f.act(0, 'fish', [line['id'], 0, LEAD, 0])
-        self.assertEqual((sim.t, sim.zone, sim.vel), (LEAD, *before))
-        # 限流：令牌用完的包直接丢。
-        self.life.budget[0] = 0
-        self.f.act(0, 'fish', [line['id'], sim.t, 2, 3])
-        self.assertEqual(sim.t, LEAD)
+        self.assertEqual((sim.done, line['phase']), (0, 'fight'))
+        self.f.act(0, 'fish', [line['id'], 0, sim.key])
+        self.assertEqual(sim.done, 1)
+        self.f.act(0, 'fish', [line['id'], 0, sim.key])
+        self.assertEqual(sim.done, 1)
         # 拉线时走路、对战、交谈都不打断，也不生效。
         pos = list(self.f.players[0]['pos'])
         for action, value in (('axis', [1, 0]), ('move', [100, 100]), ('interact', 'pier'), ('challenge', max(self.f.wild))):
@@ -318,13 +225,12 @@ class FishingField(unittest.TestCase):
         self.f.tick(.075)
         self.assertIsNone(self.life.lines[0])
         self.f.finish(0, 'retreat')
-        self.f.tick(fishing.MAX_TICKS * DT + fishing.SLACK + 1)
+        self.f.tick(15)
         self.assertEqual(self.life.coins[0], coins)
 
     def test_tick_never_raises_on_garbage(self):
         line, _ = self.hook()
         for bad in ([None] * 4, [line['id'], None, 1, 0], [line['id'], 0, 1, [1]], [{}] * 4, [line['id'], 0, 1, 1e308]):
-            self.life.budget[0] = fishing.BUDGET
             self.f.act(0, 'fish', bad)
         self.f.tick(.075)
         self.f.view(0)
@@ -469,8 +375,8 @@ class FishingField(unittest.TestCase):
         self.assertEqual(b['phase'], 'fight')
         self.assertEqual(a['phase'], 'fight')
         # 1 号拿 0 号的钓线 id 发输入没用。
-        self.f.act(1, 'fish', [a['id'], 0, 3, 7])
-        self.assertEqual(a['sim'].t, 0)
+        self.f.act(1, 'fish', [a['id'], 0, a['sim'].key])
+        self.assertEqual(a['sim'].done, 0)
         self.f.act(1, 'reel', 'cut')
         self.f.act(1, 'axis', [0, -1])
         y = self.f.players[1]['pos'][1]
@@ -694,10 +600,7 @@ class JournalWhileReeling(unittest.TestCase):
         web = Path(__file__).resolve().parent / 'web'
         field = (web / 'field.js').read_text(encoding='utf-8')
         game = (web / 'game.js').read_text(encoding='utf-8')
-        self.assertIn("$('tripButton').disabled=!!cast", field)
-        j = [l for l in game.splitlines() if "k==='j'" in l]
-        self.assertEqual(1, len(j), j)
-        self.assertIn('reelActive', j[0])
-        cut = [l for l in game.splitlines() if "k === 'escape' || k === 'b'" in l and 'reelActive' in l]
-        self.assertEqual(1, len(cut), cut)
-        self.assertIn("dialog[open]", cut[0])
+        self.assertIn("$('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast", field)
+        keyboard = game.index('if (field.reelActive())')
+        self.assertLess(keyboard, game.index("['l', 'j', 'b'].includes(k)", keyboard))
+        self.assertIn("if (k === 'escape') tapIf('cutLine')", game[keyboard:])

@@ -124,6 +124,8 @@ class FieldTest(unittest.TestCase):
         return self.field.spawn_chapter1(TOWN, [HOME[0] + 20, HOME[1] + 24], key, level)
 
     def test_spawn_rank_and_level_band(self):
+        # 这个测试观察镇中心附近强制刷出的伙伴，需要从镇中心读取视图。
+        self.field.players[0]['pos']=HOME.copy()
         for key, (_, rank, (low, high), _, _) in CHAPTER1_SPECIES.items():
             m = self.force(key)
             self.assertEqual((m['key'], m['rank']), (key, rank))

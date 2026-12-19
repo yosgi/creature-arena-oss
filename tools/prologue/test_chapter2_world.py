@@ -20,7 +20,7 @@ from life import HOUR
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
                      clear, near_gate, route, zone_look)
 from rooms import Room
-from test_chapter1_world import Helpers, field, gate, walk, worst
+from test_chapter1_world import Helpers, cleared_gym_staff, field, gate, walk, worst
 from trials import Trial
 from wild import WORLD, calm_spot, PERCH_CAP
 
@@ -280,8 +280,10 @@ class Encounters(Helpers, unittest.TestCase):
             f = field()
             f.players[0]['region'] = SPOTS[k]['z']
             self.assertNotIn(k, {s['id'] for s in f.view(0)['trip']['spots']})
+            cleared_gym_staff(f,orig)
             self.do(f, orig, 'fight')
             f.finish(0, 'A')
+            self.assertEqual(SPOTS[orig]['badge'], f.results[0]['badge'])
             f.close_result(0)
             badges = f.badge_count(0)
             coins = f.life.coins[0]
@@ -289,14 +291,19 @@ class Encounters(Helpers, unittest.TestCase):
             f.finish(0, 'A')
             self.assertEqual(badges, f.badge_count(0))
             self.assertEqual(coins+40, f.life.coins[0])
+            self.assertIsNone(f.results[0]['badge'])
             f.close_result(0)
-            # 好友还没赢过原道馆：看得到复赛，但只能先去打原道馆。
+            # 首战和复赛用同一场地，每个玩家只看到自己的阶段。
             g = field(solo=False)
             g.seen[0][orig] = '胜利'
-            a = self.look(g, k, 1)
-            self.assertEqual([], a['buttons'])
-            self.assertIn('先赢下', a['text'])
-
+            g.players[1]['region'] = SPOTS[orig]['z']
+            ids = {s['id'] for s in g.view(1)['trip']['spots']}
+            self.assertIn(orig, ids)
+            self.assertNotIn(k, ids)
+            g.players[0]['region'] = SPOTS[orig]['z']
+            own = {s['id'] for s in g.view(0)['trip']['spots']}
+            self.assertIn(k, own)
+            self.assertNotIn(orig, own)
 
     def test_friend_without_the_gym_gets_no_rematch_reward(self):
         """评审 C3：好友被邀进复赛，自己没赢过原道馆，就不记胜利、不发金币。"""

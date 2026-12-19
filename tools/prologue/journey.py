@@ -1,12 +1,12 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from random import Random
-from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,Z,STORM_ZONES
+from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
 from encounter import member,reward,capped
 from growth import level_cap,legend_level,BENCH_SHARE,CHAMPION_CAP
 import secrets
-from trials import Trial
+from trials import Trial,difficulty,POWER
 from formation import suggest,verdict,advice
 from release import Release
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
@@ -35,7 +35,7 @@ spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','nineta
 spot('road',Z('windmill_meadow'),32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
 spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
-spot('wind',Z('ranch'),30,28,'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
+spot('wind',Z('room.wind_gym'),*GYM_ROOMS['room.wind_gym']['stage'],'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
      bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
 # 镇上的猫老大是多数人遇到的第一只精英，拉普拉斯本身就耐打。其余用默认倍率。
 ELITE_POWER={'tide_town':.6,'starfall_lake':1.2,'evergreen_wood':1.6,'windmill_meadow':1.7,'white_sand':1.7,
@@ -132,14 +132,14 @@ for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei',
 # 取 3.5，保住合作的下限，单人偏易。见 docs/content_expansion_plan.md M1 道馆。
 MAPLE_GYM=dict(name='枫桥双人道馆',kind='gym',form='emberstag',level=12,terrain='grass',
                bench=['nestkeeper','tapwren'],bench_level=10,ally='mapleling',ally_level=10,ally_power=1.0,
-               power=3.5,badge='枫叶徽章',duo=True)
+               power=3.5,badge='枫叶徽章',duo=True,trainers=(7,11))
 # 枫桥镇的两处钩子：拿到枫叶徽章后，售票处发回程票，站台长椅可以约劲敌战。
 # 钩子完成的标志：纪念册里有对应的一页。
 MAPLE_KEEPSAKE={'ticket_booth':'return_ticket','station_bench':'bench_duel'}
 MAPLE_HOOKS={'ticket_booth':dict(name='售票处',kind='hook',form=''),
              'station_bench':dict(name='站台长椅',kind='hook',form='')}
 # 三处地点的坐标：道馆在 room.maple_gym 里，售票处和长椅在枫桥镇北边的车站前。
-MAPLE_PLACES={'maple':('room.maple_gym',5,5),'ticket_booth':('maple_bridge',29,15),
+MAPLE_PLACES={'maple':('room.maple_gym',*GYM_ROOMS['room.maple_gym']['stage']),'ticket_booth':('maple_bridge',29,15),
               'station_bench':('maple_bridge',36,15)}
 
 
@@ -393,6 +393,21 @@ def traits(m):
 # 只有初始伙伴上场的那一战（第四章伙伴自愿战）结算里的规则说明。
 STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
 
+# Staff battle records use the same per-player diary as leaders, without adding story goals.
+GYM_STAFF={}
+for leader,room,terrain,crew in (
+    ('wind','room.wind_gym','electric',[('牧场馆员','mareep',7),('风铃陪练','flaaffy',8)]),
+    ('maple','room.maple_gym','grass',[('迎宾馆员','tapwren',9),('双打陪练','nestkeeper',11)]),
+    ('sandstone','room.sandstone_gym','sand',[('巡场馆员','dunemole',12),('石阵陪练','dunedelver',14)]),
+    ('deepwood','room.deepwood_gym','grass',[('巡林馆员','skiploom',12),('苗圃陪练','barkling',14)]),
+    ('fog_gym','room.fog_gym','',[('门厅馆员','xatu',16),('钟台陪练','lanternshade',18)]),
+    ('canyon_gym','room.gorge_gym','electric',[('巡场馆员','electrode',19),('避雷台陪练','dodrio',21)]),
+):
+    for n,((name,form,level),(x,y)) in enumerate(zip(crew,GYM_ROOMS[room]['checkpoints'])):
+        key=f'gym_staff:{leader}:{n}'
+        GYM_STAFF[key]=dict(id=key,z=Z(room),name=name,form=form,level=level,kind='gym_staff',
+                            leader=leader,x=x,y=y-1,look=[7,9][n],terrain=terrain,prize=8)
+
 class Expedition(Release):
     def init_journey(self,seed):
         self.eco=Random(seed)
@@ -420,6 +435,8 @@ class Expedition(Release):
         self.ballots={}
         self.next_search=[0,0]
         self.lurk=[None,None]
+        self.staff_approach=[None,None]
+        self.staff_retry=[{},{}]
         self.keepsakes=[[],[]]
         self.init_release()
         self.start_weather()
@@ -674,6 +691,10 @@ class Expedition(Release):
     def spots_for(self,i,z):
         out=[]
         for s in self.locations(z):
+            # 两座馆各自共用首战和复赛擂台，按自己的战绩切换。
+            gym=s['id'].removesuffix('_rematch')
+            if gym in ('tide','wind') and (s['id']==gym)==(self.seen[i].get(gym)=='胜利'):
+                continue
             # 第四章：自己的记号、自己还没看过的无名者，只有这一位训练家看得见。
             if s['id'] in CH4_SEAT_SPOTS and not self.ch4_seat_visible(i,s['id']):continue
             if s['kind']=='elite':
@@ -701,7 +722,8 @@ class Expedition(Release):
         p=self.players[i]
         dest=center(s['x'],s['y'])
         if s['kind']=='elite' and s['stage']<4 and dist(p['pos'],dest)>120:
-            return self.notice(i,'痕迹太浅了，得走近了自己找。')
+            bearing=heading(p['pos'],dest)
+            return self.notice(i,'痕迹在你的'+bearing+'边，走到附近后自己找。')
         self.stop(i)
         if dist(p['pos'],dest)<=42:return self.inspect(i,key)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
@@ -743,6 +765,9 @@ class Expedition(Release):
         if key in CH4_STORY:return self.ch4_panel(i,key,ticket)
         if s.get('code') and not self.ch4_code_ok(i):return self.ch4_code_panel(i,key,ticket)
         if key in CH5_STORY:return self.ch5_panel(i,key,ticket)
+        if self.gym_staff_remaining(i,key):
+            return dict(ticket=ticket,id=key,title=s['name'],text=self.gym_staff_notice(i,key),
+                        buttons=[],form=s['form'],level=s['level'])
         gated=self.ch5_gate(i,key,ticket)
         if gated:return gated
         if key=='elderheart' and not self.ch3_both(i):
@@ -961,6 +986,7 @@ class Expedition(Release):
         # 双人道馆只能两人一起打。
         if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
+        if self.gym_staff_remaining(i,key):return self.notice(i,self.gym_staff_notice(i,key))
         # 精英只能独自挑战（面板上也不给「邀请同伴」）：手改的请求同样拒绝，不悄悄改成单挑。
         if team and SPOTS.get(key,{}).get('kind')=='elite':return self.notice(i,'这只精英只能独自挑战。')
         j=1-i
@@ -994,6 +1020,8 @@ class Expedition(Release):
             if plain_duel(v):self.duel_cool=self.now+DUEL_COOLDOWN
             return self.announce('邀请已取消。')
         if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:return
+        if self.gym_staff_remaining(v['host'],v['id']):
+            return self.notice(v['host'],self.gym_staff_notice(v['host'],v['id']))
         # 第四章：接受时再查一遍（发起人的托球可能已经结束、同伴可能还没答应雾港规矩）。
         if v['id'] not in DUELS and not self.ch4_team_ok(v['host'],v['id'],i):
             return self.announce('这次共同挑战已经开不了了。')
@@ -1006,7 +1034,7 @@ class Expedition(Release):
         self.begin_trial(v['host'],v['id'],True,v.get('rival2',False),v.get('rival3',False))
 
     def begin_trial(self,i,key,team,rival2=False,rival3=False):
-        site=DUELS[key] if key in DUELS else SPOTS[key]
+        site=DUELS.get(key) or GYM_STAFF.get(key) or SPOTS[key]
         # 最后一道保险：鸣霆的第二席没查完 A 线时只算发起人一个人（拿不到胜利、金币、经验和结交）。
         if team and self.ch5_partner_blocked(i,key):team=False
         if site.get('kind')=='legend':
@@ -1047,16 +1075,23 @@ class Expedition(Release):
             self.players[i]['battling']=False
             self.changes[i]+=1
             self.fights[i]=None
+            if site['kind']=='gym_staff' and outcome!='A':
+                self.staff_retry[i][k]=self.now+10
             if outcome=='retreat':
                 self.notice(i,'对战已结束，双方回到原处。')
                 continue
             won=outcome==('B' if trial.duel and i!=trial.host else 'A')
             result=outcome if outcome in ('draw','error') else 'victory' if won else 'loss'
+            badge=None
             book=self.books[i]
             # 出战的第一只（一般就是首发；伙伴自愿战只有初始伙伴，是伙伴册第 0 只）。
             n=trial.slots[i][0]
             before=book[n]
-            prize=0
+            prize=lost=0
+            if result=='loss' and trial.locked_gym and not (self.solo and i==1):
+                lost=self.life.coins[i]//2
+                self.life.coins[i]-=lost
+                self.want_save=True
             teammates=[]
             growth=[]
             rule=NO_XP['duel'] if trial.duel else NO_XP.get(result,'')
@@ -1078,10 +1113,12 @@ class Expedition(Release):
             elif won and not trial.duel:
                 fresh=self.seen[i].get(k)!='胜利'
                 self.seen[i][k]='胜利'
+                if site['kind']=='gym_staff':self.want_save=True
                 # 单人时第二席是 AI 劲敌：它照常记下胜利（徽章数、上限跟着算），只是不写纪念页、不刷新「下一级」显示（评审 R7/R9）。
                 bot=self.solo and i==1
                 if site.get('badge') and fresh and not bot:
-                    line+=' · 获得'+site['badge']
+                    badge=site['badge']
+                    line+=' · 获得'+badge
                     self.refresh_caps(i)
                     # 好友掉线、由 AI 代打的那一席不写纪念页：等真的一起打赢再记。
                     if site.get('duo') and not self.offline[i]:
@@ -1106,7 +1143,7 @@ class Expedition(Release):
             after=book[n]
             if self.solo and i==1:continue
             self.results[i]=dict(kind='wildResult',result=result,trial=line,key=trial.foe['form'],
-                before=before,after=after,gained=after['xp']-before['xp'],coins=prize,teammates=teammates,
+                before=before,after=after,gained=after['xp']-before['xp'],coins=prize,coinsLost=lost if result=='loss' and trial.locked_gym else None,teammates=teammates,badge=badge,
                 **self.growth_result(i,growth,rule))
         # 第三章：从根桥发起的劲敌对战记成第二次劲敌战。
         self.ch3_after_trial(trial,outcome)
@@ -1155,6 +1192,54 @@ class Expedition(Release):
             self.record(i,line)
         return after
 
+    def gym_staff_remaining(self,i,key):
+        if self.seen[i].get(key)=='胜利':
+            return []
+        return [s['name'] for n,s in GYM_STAFF.items() if s['leader']==key and self.seen[i].get(n)!='胜利']
+
+    def gym_staff_notice(self,i,key):
+        names=self.gym_staff_remaining(i,key)
+        return '挑战馆主前，请先战胜馆员：'+'、'.join(names)+'。靠近馆员就能开始。'
+
+    def gym_staff(self,i):
+        z=self.players[i]['region']
+        pending=self.staff_approach[i]
+        for key,s in GYM_STAFF.items():
+            if s['z']!=z:
+                continue
+            cleared=self.seen[i].get(key)=='胜利' or self.seen[i].get(s['leader'])=='胜利'
+            pos=center(s['x'],s['y'])
+            approach=bool(pending and pending[0]==key)
+            if approach:
+                target=self.players[i]['pos']
+                progress=min(1,max(0,(self.now-pending[1])/.52))
+                fraction=progress*max(0,1-22/max(22,dist(pos,target)))
+                pos=[a+(b-a)*fraction for a,b in zip(pos,target)]
+            yield dict(id=key,name=s['name'],pos=pos,look=s['look'],approach=approach,cleared=cleared)
+
+    def tick_gym_staff(self,i,p):
+        pending=self.staff_approach[i]
+        if self.busy(i,include_walk=False):
+            self.staff_approach[i]=None
+            return
+        for npc in self.gym_staff(i):
+            key=npc['id']
+            if npc['cleared'] or key in self.busy_sites or self.now<self.staff_retry[i].get(key,0):
+                continue
+            s=GYM_STAFF[key]
+            pos=center(s['x'],s['y'])
+            if dist(p['pos'],pos)>46 or not visible(p['pos'],pos,p['region']):
+                continue
+            if not pending or pending[0]!=key:
+                self.stop(i)
+                self.staff_approach[i]=(key,self.now)
+                self.notice(i,s['name']+'走了过来，准备挑战你。')
+            elif self.now>=pending[1]+.52:
+                self.staff_approach[i]=None
+                self.begin_trial(i,key,False)
+            return
+        self.staff_approach[i]=None
+
     def tick_trip(self):
         self.start_weather()
         if self.build_at and self.now>=self.build_at:
@@ -1182,6 +1267,7 @@ class Expedition(Release):
             if self.offline[i] and self.results[i]:
                 self.close_result(i)
             if p['region'] not in self.visited[i]:self.visited[i].append(p['region'])
+            self.tick_gym_staff(i,p)
         # 第三章的劲敌暂时离队时，不在你身边收服、练级。
         if self.solo and self.now>=self.next_ai and not self.fights[1] and not self.ch3_rival_away():
             self.next_ai=self.now+60
@@ -1193,7 +1279,6 @@ class Expedition(Release):
                 self.add_mon(1,member(key,min(5,1+len(book)),z))
                 self.notice(0,'同行的劲敌收服了'+FORMS[key]+'。')
             self.grow(1,self.players[1]['slot'],dict(key=POOLS[z][0],rank=1,level=4))
-            self.manage(1,['lead',self.eco.choice(self.party[1])])
 
     def trip_action(self,i,action,value):
         if action=='team':self.manage(i,value)
@@ -1251,7 +1336,7 @@ class Expedition(Release):
 
     def trip_view(self,i):
         z=self.players[i]['region']
-        spots=self.spots_for(i,z)
+        spots=[dict(s) for s in self.spots_for(i,z)]
         for s in spots:
             k=s['id']
             s['done']=k in self.flags or self.seen[i].get(k) in ('胜利','done')
@@ -1272,6 +1357,11 @@ class Expedition(Release):
         self.ch3_decorate(i,spots)
         self.ch4_decorate(i,spots)
         self.ch5_decorate(i,spots)
+        for s in spots:
+            if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
+                s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
+                if s['kind'] != 'elite':
+                    s['coopDifficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=True)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,

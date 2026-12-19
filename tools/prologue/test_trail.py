@@ -68,6 +68,7 @@ class Trail(unittest.TestCase):
         self.assertGreater(far, 200)
         f.act(0, 'site', 'elite9')
         self.assertFalse(f.paths[0])
+        self.assertIn('西北', f.notices[0][1])
         self.assertIn('自己找', f.notices[0][1])
 
     def test_search_gives_a_bearing_not_a_route(self):

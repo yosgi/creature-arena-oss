@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sea" x2=".25" y2="1"><stop stop-color="#30717a"/><stop offset="1" stop-color="#0b2334"/></linearGradient>
+    <linearGradient id="gold" x2=".24" y2="1"><stop stop-color="#fff2b8"/><stop offset="1" stop-color="#bc7936"/></linearGradient>
+    <linearGradient id="coral" x2=".16" y2="1"><stop stop-color="#ffac70"/><stop offset="1" stop-color="#c63d40"/></linearGradient>
+    <linearGradient id="ivory" x2="0" y2="1"><stop stop-color="#fff7d9"/><stop offset="1" stop-color="#bccac4"/></linearGradient>
+  </defs>
+  <rect x="102" y="109" width="820" height="820" rx="183" fill="#081924"/>
+  <rect x="105" y="95" width="814" height="814" rx="180" fill="url(#sea)" stroke="#5a9295" stroke-width="6"/>
+  <g transform="translate(512 504) rotate(-18)">
+    <circle cy="19" r="318" fill="#051821"/>
+    <circle r="313" fill="#101f2a" stroke="url(#gold)" stroke-width="14"/>
+    <path d="M-281-25A282 282 0 0 1 281-25Z" fill="url(#coral)"/>
+    <path d="M-281 25A282 282 0 0 0 281 25Z" fill="url(#ivory)"/>
+    <path d="M-201-145Q-148-219-65-239" fill="none" stroke="#fff2ce" stroke-width="26" stroke-linecap="round" opacity=".75"/>
+    <circle r="105" fill="#0f202b"/>
+    <circle r="68" fill="url(#gold)" stroke="#fff2c3" stroke-width="7"/>
+    <circle r="39" fill="#ffda78"/>
+  </g>
+  <path d="M777 165Q785 220 836 228Q785 236 777 291Q768 236 717 228Q768 220 777 165Z" fill="#ffebad"/>
+</svg>

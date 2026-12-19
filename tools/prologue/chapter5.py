@@ -25,7 +25,7 @@
 import copy
 import logging
 
-from regions import Z
+from regions import GYM_ROOMS, Z
 
 GYM = 'canyon_gym'
 BOSS = 'no07'
@@ -134,7 +134,7 @@ def register(j):
     """把第五章的地点、精英足迹和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 峡谷道馆：阵容见 docs/content_expansion_plan.md M5；rec 是 balance_report.py 用的推荐等级。
-    spot(GYM, Z('room.gorge_gym'), 5, 5, '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
+    spot(GYM, Z('room.gorge_gym'), *GYM_ROOMS['room.gorge_gym']['stage'], '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
          ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
     # 精英 3 只（每片野外一只）。power 按 balance_report.py --battles 调过（单人 50–84%）。
     for key, zid, form, x, y, lv, land, power, hint in [
@@ -186,7 +186,8 @@ def register(j):
     spot('b_log', Z('room.lab_archive'), 3, 4, '卡住的档案柜', 'story')
     spot('fusebox', Z('room.lab_main'), 3, 4, '总闸柜', 'story')
     spot('rival3', Z('cliff_wind'), 10, 20, '断崖铁索桥', 'story')
-    spot('lan', Z('room.gorge_gym'), 1, 6, '馆主岚', 'story')
+    x,y=GYM_ROOMS['room.gorge_gym']['stage']
+    spot('lan', Z('room.gorge_gym'), x+3, y, '馆主岚', 'story', trainer=9)
     for k in ('elite_gorge', 'elite_cliff', 'elite_lab'):
         j.TRAILS[k] = j.plan_trail(k)
 

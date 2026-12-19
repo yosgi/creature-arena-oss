@@ -117,8 +117,10 @@ func ensure_signature_cards(sim, side: String) -> void:
 		if String(existing.get("kind", "")) != "signature":
 			continue
 		var owner = sim.units.get(String(existing.get("unit_id", "")))
-		if owner == null or not owner.is_final_stage():
+		if owner == null or not owner.is_final_stage() or owner.signature_move_id == "":
 			hand.remove_at(i)
+		else:
+			existing["move_id"] = owner.signature_move_id
 	for uid in sim.teams.get(side, []):
 		var u = sim.units.get(uid)
 		if u == null or u.signature_move_id == "" or not u.is_alive() or not u.is_final_stage():

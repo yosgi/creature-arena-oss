@@ -1,4 +1,4 @@
-// 路牌（快速旅行）、左上角小地图、大地图、故事目标标记和画面边缘箭头。
+// 路牌（快速旅行）、左上角小地图、故事目标标记和画面边缘箭头。
 // 服务端在野外画面里给出 signs（已解锁路牌所在的区域）、goal（下一个故事目标）和 warped（传送次数）。
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const GOLD='#ffd76a', RED='#ff5a4a', CYAN='#8fe6ff', ME='#ffe576'
@@ -37,29 +37,16 @@ function stele(art,u,v,open,t) {
   }
 }
 
-// ---- 野外：故事目标（红色感叹号）与边缘箭头 ----
-export function goalBadge(c,u,v,t,quiet=false) {
-  if(quiet) {
-    // 低调版：小一号的暗黄圆点，不跳动、没有红色，只提醒「这里有事」。
-    const y=v-40
-    c.save()
-    c.beginPath()
-    c.arc(u,y,4.5,0,Math.PI*2)
-    c.fillStyle='#d8b55acc'; c.strokeStyle='#2a1f0f99'; c.lineWidth=1
-    c.stroke(); c.fill()
-    c.fillStyle='#2b2210'
-    c.fillRect(u-.5,y-2.5,1,3); c.fillRect(u-.5,y+1.5,1,1)
-    c.restore()
-    return
-  }
-  const bob=Math.sin(t*4)*2, y=v-44+bob
+// 剧情目标现身时，在精灵头顶画提示。
+export function goalBadge(c,u,v,height,t) {
+  const y=v-height-12+Math.sin(t*4)*1.5
   c.save()
   c.beginPath()
-  c.arc(u,y,8,0,Math.PI*2)
-  c.fillStyle=RED; c.strokeStyle='#2a0f12'; c.lineWidth=2
+  c.arc(u,y,6,0,Math.PI*2)
+  c.fillStyle=RED; c.strokeStyle='#2a0f12'; c.lineWidth=1.2
   c.stroke(); c.fill()
   c.fillStyle='#fff6e8'
-  c.fillRect(u-1,y-5,2,6); c.fillRect(u-1,y+2.5,2,2)
+  c.fillRect(u-.75,y-3.5,1.5,4); c.fillRect(u-.75,y+1.75,1.5,1.5)
   c.restore()
 }
 // 目标在画面外时，在画面边缘画一个指向它的箭头和文字。返回是否画了。
@@ -121,13 +108,6 @@ export function edgeArrow(c,view,a,b,color,text,t,big,room) {
   return true
 }
 // 故事目标在世界坐标里的位置：本区就是目标本身，别的区就是该走的出入口。
-export function goalPoint(goal,region,gates) {
-  if(!goal) return null
-  if(goal.z===region) return {x:goal.x*24+12,y:goal.y*24+12,here:true}
-  const g=goal.via!=null?gates?.[goal.via]:null
-  return g?{x:g.x*24+12,y:g.y*24+12,here:false,to:g.to}:null
-}
-
 // ---- 解锁卡片 ----
 let cardTimer=0
 export function signCard(name) {
@@ -135,7 +115,7 @@ export function signCard(name) {
   if(!box){
     box=document.createElement('div')
     box.id='signCard'
-    box.innerHTML='<small>解锁了</small><strong></strong><span>在地图上点金色石碑就能快速旅行</span>'
+    box.innerHTML='<small>解锁了</small><strong></strong><span>靠近已解锁的石碑即可快速旅行</span>'
     box.onclick=()=>box.classList.remove('show')
     document.body.appendChild(box)
   }
@@ -148,24 +128,11 @@ export function signCard(name) {
 }
 
 // ---- 左上角小地图：只画当前区域，主角居中，跟随视野框 ----
-function bang(g,x,y,r) {
-  g.beginPath(); g.arc(x,y,r,0,Math.PI*2)
-  g.fillStyle=RED; g.strokeStyle='#2a0f12'; g.lineWidth=1.5
-  g.stroke(); g.fill()
-  g.fillStyle='#fff'
-  g.fillRect(x-.8,y-r*.6,1.6,r*.75); g.fillRect(x-.8,y+r*.3,1.6,1.6)
-}
-function edgeDot(g,W,H,x,y,pad) {
+function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
-function pointer(g,x,y,ang,color) {
-  g.save(); g.translate(x,y); g.rotate(ang)
-  g.beginPath(); g.moveTo(6,0); g.lineTo(-4,-4.5); g.lineTo(-2,0); g.lineTo(-4,4.5); g.closePath()
-  g.fillStyle=color; g.strokeStyle='#0b1d23'; g.lineWidth=1.5
-  g.stroke(); g.fill(); g.restore()
-}
 export function minimap(canvas,o) {
-  const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,signs,unlocked,goal,solo,t}=o
+  const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,marker,full,signs,unlocked,solo}=o
   const g=canvas.getContext('2d'), W=canvas.width, H=canvas.height
   const mw=rows[0].length, mh=rows.length
   g.clearRect(0,0,W,H)
@@ -173,7 +140,7 @@ export function minimap(canvas,o) {
   // 室内房间很小，整间画出来；野外取主角周围一块，靠边时不再跟随，免得画出地图外。
   let s,ox,oy,dx=0,dy=0
   const me=pos?.[seat]||players[seat].pos
-  if(indoor || mw<=24){
+  if(full || indoor || mw<=24){
     s=Math.min(W/mw,H/mh); ox=0; oy=0; dx=(W-mw*s)/2; dy=(H-mh*s)/2
   } else {
     const ww=Math.min(mw,40), wh=Math.min(mh,ww*H/W)
@@ -212,158 +179,132 @@ export function minimap(canvas,o) {
   players.forEach((p,k)=>{
     if(k===seat || p.region!==region || (p.offline && !solo)) return
     const q=pos?.[k]||p.pos
-    const [x,y,out]=edgeDot(g,W,H,X(q[0]),Y(q[1]),4)
+    const [x,y,out]=edgeDot(W,H,X(q[0]),Y(q[1]),4)
     g.beginPath(); g.arc(x,y,out?2.6:3.2,0,Math.PI*2)
     g.fillStyle=CYAN; g.strokeStyle='#0b1d23'; g.lineWidth=1.5
     g.stroke(); g.fill()
   })
-  // 故事目标：本区画红色「!」，在别的区就在边上画朝向该走出口的箭头。
-  const gp=goalPoint(goal,region,gates)
-  if(gp){
-    const x=X(gp.x), y=Y(gp.y), pad=7
-    const inside=x>=pad&&x<=W-pad&&y>=pad&&y<=H-pad
-    if(inside){
-      if(!gp.here){ g.strokeStyle=RED; g.lineWidth=1.5; g.strokeRect(x-5,y-5,10,10) }
-      bang(g,x,y-(gp.here?0:9),4.5+Math.sin((t||0)*4)*.4)
-    } else {
-      const cx=W/2, cy=H/2, ang=Math.atan2(y-cy,x-cx)
-      const k=Math.min((W/2-pad)/Math.max(1e-3,Math.abs(x-cx)),(H/2-pad)/Math.max(1e-3,Math.abs(y-cy)))
-      pointer(g,cx+(x-cx)*k,cy+(y-cy)*k,ang,RED)
-    }
-  }
   // 自己：黄点。
   const x=X(me[0]), y=Y(me[1])
   g.beginPath(); g.arc(x,y,3.6,0,Math.PI*2)
   g.fillStyle=ME; g.strokeStyle='#152e34'; g.lineWidth=1.5
   g.stroke(); g.fill()
+  if(marker){
+    const [mx,my]=edgeDot(W,H,X((marker.x+.5)*tile),Y((marker.y+.5)*tile),8)
+    g.beginPath()
+    g.moveTo(mx,my-6); g.lineTo(mx+6,my); g.lineTo(mx,my+6); g.lineTo(mx-6,my); g.closePath()
+    g.strokeStyle='#10262c'; g.lineWidth=2; g.fillStyle='#bcf7dd'
+    g.stroke(); g.fill()
+  }
 }
 
-// ---- 大地图：只画去过的区域；相邻没去过的画灰色剪影加「？」，其余不画 ----
-export function worldMap(canvas,o) {
-  const {index,state,seat,region,visited,unlocked,goal,finds,title}=o
-  const g=canvas.getContext('2d'), w=canvas.width, h=canvas.height
-  const zones=index.zones.length
-  const outside=z=>z<zones?z:index.parents[z-zones]
-  const known=new Set([outside(region),...(visited||[]).map(outside)])
-  const near=new Set()
-  for(const [a,b] of index.links){
-    if(known.has(a)&&!known.has(b)) near.add(b)
-    if(known.has(b)&&!known.has(a)) near.add(a)
-  }
-  // 每片野外在大地图上的格子由服务端下发（look.grid）。画面范围 = 家乡 4 × 3 格，
-  // 再扩到所有去过、相邻的区域；没走到第一章时和原来的布局完全一样。
-  const grid=z=>index.looks?.[z]?.grid||[z%4,Math.floor(z/4)]
-  let left=0,right=3,top=0,bottom=2
-  for(const z of [...known,...near,...(goal?[outside(goal.z)]:[])]) if(z<zones){
-    const [c,r]=grid(z)
-    left=Math.min(left,c);right=Math.max(right,c);top=Math.min(top,r);bottom=Math.max(bottom,r)
-  }
-  const cw=w/(right-left+1), ch=h/(bottom-top+1)
-  const point=z=>{const [c,r]=grid(z);return [(c-left+.5)*cw,(r-top+.5)*ch]}
-  g.fillStyle='#102b32'
-  g.fillRect(0,0,w,h)
-  const routes=(state.scene.routes||[]).map(([,z,,,to])=>[z,to,true])
-  for(const n of state.scene.trip?.roads||[]){
-    const [,,a,b]=index.tracks[n]
-    routes.push([a,b,true])
-  }
-  const bends=index.bends||[]
-  for (const [n,[a,b,secret]] of [...index.links,...routes].entries()) {
-    const shown=z=>known.has(z)||(!secret&&near.has(z))
-    if(!shown(a)||!shown(b)||(!known.has(a)&&!known.has(b))) continue
-    const dim=!known.has(a)||!known.has(b)
-    const [u,v]=point(a), [x,y]=point(b)
-    g.beginPath()
-    g.moveTo(u,v)
-    // 弯曲量按原来每行 160 像素写的，行高变了就等比缩放。
-    const bend=!secret && n<index.links.length ? bends[n]||0 : 0, curved=bend!==0
-    if(curved) g.quadraticCurveTo((x+u)/2,(y+v)/2+bend*ch/(h/3),x,y)
-    else g.lineTo(x,y)
-    g.lineWidth=4
-    g.setLineDash(dim?[8,8]:[])
-    g.strokeStyle=dim?'#4c6668':secret?'#ffdb6c':curved?'#73bfd8':'#a2bca7'
-    g.stroke()
-  }
-  g.setLineDash([])
-  g.textAlign='center'
-  g.textBaseline='alphabetic'
-  // 每个区域调查过几间屋子：区域格里的小勾。
-  const checks={}
-  for(const r of finds||[]) if(r>=zones){ const z=outside(r); checks[z]=(checks[z]||0)+1 }
-  const hits=[]
-  index.zones.forEach((name,z)=>{
-    const [x,y]=point(z)
-    if(known.has(z)){
-      const here=z===outside(region)
-      g.fillStyle=here?'#ffda8b':'#34525a'
-      g.fillRect(x-76,y-33,152,66)
-      g.fillStyle='#183539'
-      g.fillRect(x-73,y-30,146,60)
-      g.font='bold 27px system-ui'
-      g.fillStyle=here?'#ffda8b':'#e5efe2'
-      g.fillText(name,x,y+9)
-      if(checks[z]){
-        g.font='bold 15px system-ui'
-        g.fillStyle='#8aebbd'
-        g.textAlign='left'
-        g.fillText('✓'.repeat(Math.min(3,checks[z])),x-68,y-14)
-        g.textAlign='center'
-      }
-      if(unlocked?.includes(z) && z<zones){
-        // 已解锁的路牌：金色石碑，点一下快速旅行。
-        const sx=x+58, sy=y+12
-        g.fillStyle='#2a2414'; g.fillRect(sx-9,sy-15,18,25)
-        g.fillStyle=GOLD; g.fillRect(sx-7,sy-13,14,21)
-        g.fillStyle='#8a6a22'
-        for(const r of [-9,-5,-1,3]) g.fillRect(sx-4,sy+r,8,2)
-        hits.push({z,x:sx,y:sy,r:22})
-      }
-    } else if(near.has(z)){
-      g.fillStyle='#24393d'
-      g.fillRect(x-76,y-33,152,66)
-      g.fillStyle='#1a2d31'
-      g.fillRect(x-73,y-30,146,60)
-      g.font='bold 32px system-ui'
-      g.fillStyle='#5b7477'
-      g.fillText('？',x,y+11)
-    }
-  })
-  for (const k of [1-seat,seat]) {
-    const p=state.players[k]
-    if(!p) continue
-    const [x,y]=point(outside(p.region))
-    g.beginPath()
-    g.arc(x+(seat===k?-14:14),y+33,10,0,Math.PI*2)
-    g.lineWidth=3
-    g.strokeStyle='#152e34'
-    g.fillStyle=k===seat?ME:CYAN
-    g.stroke()
-    g.fill()
-  }
-  for(const mark of state.scene.trip?.marks||[])if(mark){
-    const [mx,my]=point(outside(mark[0]))
-    g.fillStyle='#ff926d'
-    g.fillRect(mx+55,my-43,17,18)
-    g.fillRect(mx+55,my-43,4,32)
-  }
-  // 下一个故事目标：标在它所在的区域格上（没去过的区域也标，给出方向）。
-  if(goal){
-    const [x,y]=point(outside(goal.z))
-    bang(g,x+70,y-33,14)
-    g.font='bold 19px system-ui'
-    g.lineWidth=5; g.strokeStyle='#102b32'
-    g.strokeText('目标 · '+goal.name,x,y-42)
-    g.fillStyle='#ffb4a8'
-    g.fillText('目标 · '+goal.name,x,y-42)
-  }
-  return hits
+// 同一张区域示意图可用于总菜单和石碑。只有石碑传送模式的已解锁地点可按 A 前往。
+const LANDSCAPE_ICONS = {
+  forest:'<path fill="#47694d" d="M1 35Q23 22 47 35V47H1Z"/><path fill="#30674c" d="M5 29 15 8 25 29Z"/><path fill="#76bd77" d="M5 24 15 4 25 24Z"/><path fill="#345d4a" d="M23 33 34 12 46 33Z"/><path fill="#68a868" d="M23 27 34 7 46 27Z"/><path stroke="#d3a66a" stroke-width="3" d="M15 24v10M34 27v9"/>',
+  meadow:'<path fill="#5b9560" d="M2 37Q14 19 28 30Q39 22 46 32V46H2Z"/><path fill="#a5cc7e" d="M2 37Q14 27 28 36Q38 28 46 33V43H2Z"/><path stroke="#eddd99" stroke-width="2" d="M12 34v-9l-3-4m3 9 4-6m18 11v-9l-3-4m3 9 4-6"/><circle cx="24" cy="25" r="2.5" fill="#fbde88"/>',
+  mountain:'<path fill="#647b88" d="M1 40 17 13 29 32 37 17 48 40Z"/><path fill="#a7bbc0" d="m10 25 7-12 8 13-8-4Z"/><path fill="#92a7ad" d="m30 28 7-11 7 13-7-4Z"/><path fill="#425d62" d="M1 40h47v5H1Z"/>',
+  cave:'<path fill="#667b7d" d="M3 40 7 20 15 11 33 11 43 23 46 40Z"/><path fill="#40585d" d="M8 40 12 22 23 15 34 21 40 40Z"/><path fill="#152d38" d="M17 40V29l7-7 8 7v11Z"/><path fill="#a1b4ae" d="m7 20 8-9 8 4-11 7Z"/>',
+  lava:'<path fill="#92584a" d="M2 41 17 10 33 10 46 41Z"/><path fill="#d27b65" d="m17 10 7 5 9-5-6 14 4 8-4 9H17l6-11-4-7Z"/><path fill="#ffc881" d="m23 16 3 8-3 6 4 5-3 6h-4l3-7-5-6Z"/><path fill="#f5b179" d="M1 42h46v3H1Z"/>',
+  lake:'<ellipse cx="24" cy="34" rx="23" ry="12" fill="#648b62"/><ellipse cx="24" cy="34" rx="19" ry="9" fill="#4ba6c0"/><path stroke="#bfe7e7" stroke-width="2" d="M8 32h12m5 6h12m-8-9h9"/><path fill="#94b57b" d="M4 29 8 17 12 29ZM35 28 40 16 45 28Z"/>',
+  beach:'<path fill="#519cba" d="M1 9h46v36H1Z"/><path fill="#e9ce96" d="M1 25Q16 15 28 28T47 32V45H1Z"/><path stroke="#d8f5eb" stroke-width="2" fill="none" d="M1 23Q16 13 28 26T47 30"/><path fill="#a68465" d="M32 36h6l-3 3Z"/><path stroke="#d6b87d" d="M7 37h9m0 4h6"/>',
+  shore:'<path fill="#4d91af" d="M1 9h46v36H1Z"/><path fill="#ad9980" d="M1 26 9 19 20 29 29 23 47 34V45H1Z"/><path stroke="#d4efed" stroke-width="2" fill="none" d="m1 24 8-7 11 10 9-6 18 11"/><path fill="#746c64" d="m8 39 6-11 9 11Zm23 2 5-8 7 8Z"/>',
+  ruins:'<path fill="#8e8a6e" d="M1 39 8 32h32l7 7v6H1Z"/><path fill="#c4ad82" d="M6 35 9 11 15 7 19 13v22Zm22 0 3-26 6-3 5 6v23Z"/><path stroke="#796b58" stroke-width="2" d="m11 17 5 4-4 5m23-10 4 4-4 6"/>',
+  rails:'<path fill="#736c5b" d="M1 45 15 10h18l14 35Z"/><path stroke="#cab38e" stroke-width="4" d="M13 16h22M9 25h30M5 36h38"/><path stroke="#afb3ad" stroke-width="3" d="m16 10-10 35m26-35 10 35"/>',
+  industrial:'<path fill="#52656d" d="M3 41V21l13-9v11l15-9v7h14v20Z"/><path fill="#9baaa9" d="M8 26h8v8H8Zm14 0h8v8h-8Zm14 0h6v8h-6Z"/><path fill="#324a53" d="M18 35h10v6H18Z"/><path fill="#c6ac78" d="M35 6h5v15h-5Z"/>',
+  bay:'<path fill="#4da0b8" d="M1 9h46v36H1Z"/><path stroke="#bfe8e8" stroke-width="2" d="M4 35h10m21 3h10"/><path fill="#8e644b" d="m8 30 33 4-7 8-17-1Z"/><path stroke="#e2c38d" stroke-width="3" d="m23 10-3 23m0-9 11-7"/><path fill="#d3d2b9" d="m25 12-3 12 10-5Z"/>',
+  town:'<path fill="#5b8a78" d="M1 37Q24 26 47 37V45H1Z"/><path fill="#ecd4a0" d="M8 24h20v17H8Z"/><path fill="#c67864" d="M4 25 18 12 32 25Z"/><path fill="#634a43" d="M16 32h6v9h-6Z"/><path fill="#d4c198" d="M31 19h11v22H31Z"/><path fill="#7ba4a0" d="m29 20 7-12 8 12Z"/>',
 }
-// 大地图上点到了哪块路牌。
-export function mapHit(canvas,hits,e) {
-  const r=canvas.getBoundingClientRect()
-  // object-fit:contain：画面按比例缩放后居中。
-  const k=Math.min(r.width/canvas.width,r.height/canvas.height)
-  const x=(e.clientX-r.left-(r.width-canvas.width*k)/2)/k
-  const y=(e.clientY-r.top-(r.height-canvas.height*k)/2)/k
-  return hits.find(s=>Math.hypot(s.x-x,s.y-y)<s.r)
+function landscapeKind(look) {
+  const family=look.music?.family, variant=look.music?.variant
+  if(variant==='ruins') return 'ruins'
+  if(variant==='rails') return 'rails'
+  if(variant==='industrial') return 'industrial'
+  if(look.detail==='driftwood' && look.coast) return 'bay'
+  if(look.lava) return 'lava'
+  if(family==='town') return 'town'
+  if(look.coast) return look.detail==='shells'?'beach':'shore'
+  if(family==='sea') return 'lake'
+  if(family==='forest') return 'forest'
+  if(family==='mountain') return 'mountain'
+  if(family==='cave') return 'cave'
+  return 'meadow'
+}
+
+export function regionMapLayout(index) {
+  const points=index.zones.map((name,z)=>{
+    const [x,y]=index.looks?.[z]?.grid||[z%4,Math.floor(z/4)]
+    return {z,name,x,y,kind:landscapeKind(index.looks?.[z]||{})}
+  })
+  const left=Math.min(...points.map(p=>p.x)), top=Math.min(...points.map(p=>p.y))
+  return {
+    cols:Math.max(...points.map(p=>p.x))-left+1,
+    rows:Math.max(...points.map(p=>p.y))-top+1,
+    points:points.map(p=>({...p,x:p.x-left,y:p.y-top})),
+  }
+}
+
+export function regionMap(container,{index,region,unlocked,visited,goal,travel,onSelect}) {
+  const {points,cols,rows}=regionMapLayout(index)
+  const outdoors=z=>z<index.zones.length?z:index.parents[z-index.zones.length]
+  const current=outdoors(region), goalRegion=goal?outdoors(goal.z):null
+  const opened=new Set(unlocked), explored=new Set(visited)
+  const frame=document.createElement('div')
+  frame.className='regionMapFrame'
+  const board=document.createElement('div')
+  board.className='regionMap'
+  board.style.setProperty('--map-cols',cols)
+  board.style.setProperty('--map-rows',rows)
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.classList.add('regionLinks')
+  svg.setAttribute('viewBox','0 0 '+cols+' '+rows)
+  svg.setAttribute('preserveAspectRatio','none')
+  svg.setAttribute('aria-hidden','true')
+  for(const [a,b] of index.links){
+    const from=points[a],to=points[b]
+    if(!from||!to)continue
+    const line=document.createElementNS(svg.namespaceURI,'line')
+    line.setAttribute('x1',from.x+.5)
+    line.setAttribute('y1',from.y+.5)
+    line.setAttribute('x2',to.x+.5)
+    line.setAttribute('y2',to.y+.5)
+    if(opened.has(a)&&opened.has(b))line.classList.add('open')
+    svg.append(line)
+  }
+  board.append(svg)
+  for(const p of points) {
+    const here=p.z===current, open=opened.has(p.z)
+    const marked=p.z===goalRegion
+    const selectable=travel&&open&&!here
+    const tile=document.createElement(selectable?'button':'div')
+    tile.className='regionTile'+(here?' current':open?' unlocked':' locked')+(marked?' goal':'')
+    tile.dataset.region=p.z
+    tile.dataset.terrain=p.kind
+    tile.style.gridColumn=p.x+1
+    tile.style.gridRow=p.y+1
+    tile.setAttribute('aria-label',p.name+'，'+(here?'当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索，石碑未解锁':'石碑未解锁')+(marked?'，剧情提示：'+goal.name:''))
+    if(selectable) {
+      tile.type='button'
+      tile.onclick=()=>onSelect(p.z)
+    } else if(!travel) tile.tabIndex=0
+    const icon=document.createElementNS(svg.namespaceURI,'svg')
+    icon.setAttribute('viewBox','0 0 48 48')
+    icon.setAttribute('aria-hidden','true')
+    icon.classList.add('regionIcon')
+    icon.innerHTML=LANDSCAPE_ICONS[p.kind]
+    const label=document.createElement('strong')
+    label.textContent=p.name
+    const status=document.createElement('small')
+    status.textContent=here?'◆ 当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索':'未解锁'
+    tile.append(icon,label,status)
+    if(marked) {
+      const pin=document.createElement('span')
+      pin.className='regionGoalPin'
+      pin.textContent='◆'
+      pin.setAttribute('aria-hidden','true')
+      tile.append(pin)
+    }
+    board.append(tile)
+  }
+  frame.append(board)
+  container.replaceChildren(frame)
 }

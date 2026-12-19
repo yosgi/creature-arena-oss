@@ -93,13 +93,13 @@ def points():
             if o.get('to'):
                 out[z].append(('obstacle', tag+'→', tuple(o['to']), False, tag))
     for z in range(OUTDOORS, len(REGION_IDS)):
-        out[z].append(('inspect', '查看物件', (5, 2), False, 'inspect'))
+        out[z].append(('inspect', '查看物件', MAPS[z]['inspect'], False, 'inspect'))
     return out
 
 
 def need(a, b):
     """两点之间至少隔几格（0 = 不要求）。"""
-    if a[4] == b[4]:
+    if a[4] == b[4] or {a[4], b[4]} == {'tide', 'tide_rematch'} or {a[4], b[4]} == {'wind', 'wind_rematch'}:
         return 0
     kinds = {a[0], b[0]}
     if 'obstacle' in kinds:

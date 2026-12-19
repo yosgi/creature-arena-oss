@@ -53,18 +53,66 @@ OUTFITS = {
     'knight': ('铁卫铠甲', 160, '银色胸甲和带羽饰的头盔，看起来很能打。'),
     'festival': ('灯会浴衣', 100, '靛蓝浴衣配一朵花簪。只在每日特价里偶尔出现。'),
 }
+# 饰品与服装共用拥有清单，但各自独立穿戴，可以混搭。
+ACCESSORY_SLOTS = {
+    'wood_sword': 'hand', 'silver_sword': 'hand', 'star_wand': 'hand', 'moon_wand': 'hand',
+    'round_shield': 'offhand', 'crest_shield': 'offhand',
+    'fairy_wings': 'back', 'angel_wings': 'back', 'bat_wings': 'back', 'red_cape': 'back',
+    'gold_crown': 'head', 'flower_crown': 'head', 'cat_ears': 'head', 'heart_glasses': 'head',
+}
+OUTFITS.update({
+    'rose_dress': ('蔷薇蓬蓬裙', 45, '粉红裙摆与奶油色花边。'),
+    'blue_dress': ('星蓝礼服裙', 60, '蓝色长裙与银白腰带。'),
+    'green_dress': ('林间精灵裙', 55, '嫩绿色叶片裙摆。'),
+    'purple_dress': ('月影蕾丝裙', 65, '紫色裙摆与深色镶边。'),
+    'gold_armor': ('金辉盔甲', 100, '金色胸甲与深红披肩配色。'),
+    'wood_sword': ('木剑', 25, '轻巧的木制装饰剑。'),
+    'silver_sword': ('银辉剑', 55, '银色剑身与金色护手。'),
+    'star_wand': ('星星仙女棒', 35, '顶端是一颗金色星星。'),
+    'moon_wand': ('月亮魔杖', 45, '蓝紫色杖身与银色弯月。'),
+    'round_shield': ('橡木圆盾', 30, '木纹圆盾与铁质边缘。'),
+    'crest_shield': ('纹章盾牌', 55, '蓝白纹章与金边。'),
+    'fairy_wings': ('蝴蝶仙翼', 60, '粉紫渐变的蝴蝶翅膀。'),
+    'angel_wings': ('白羽翅膀', 70, '奶白色羽翼。'),
+    'bat_wings': ('暗夜蝠翼', 65, '深紫色蝙蝠翅膀。'),
+    'red_cape': ('红绒披风', 40, '红色披风与金色扣饰。'),
+    'gold_crown': ('金色皇冠', 40, '金冠与红宝石。'),
+    'flower_crown': ('春日花环', 25, '粉色花朵与绿叶。'),
+    'cat_ears': ('猫耳发箍', 25, '深色猫耳与粉色内耳。'),
+    'heart_glasses': ('爱心眼镜', 25, '粉红爱心镜框。'),
+})
 assert not set(OUTFITS) & set(SHOP_ITEMS)
+
+GEAR_EFFECTS = {
+    'explorer': ('speed', 1.10, '普通步行和跑步速度 +10%'),
+    'red_cape': ('speed', 1.15, '普通步行和跑步速度 +15%'),
+    'silver_sword': ('cut', True, '可以砍开挡路的小树'),
+    'angel_wings': ('fly', True, '在户外打开地图，飞往已解锁的石碑'),
+    'fisher': ('save_bait', True, '使用香饵钓鱼时保留香饵'),
+    'star_wand': ('catch', 8, '投球成功率 +8 个百分点'),
+    'heart_glasses': ('catch', 5, '投球成功率 +5 个百分点'),
+}
+for key, (_, _, effect_label) in GEAR_EFFECTS.items():
+    name, price, description = OUTFITS[key]
+    OUTFITS[key] = (name, price, description + ' ' + effect_label + '。')
+
+
+def equipped(f, i, effect, default=0):
+    p=f.players[i]
+    worn=(p.get('outfit'), *p.get('accessories', {}).values())
+    values=[GEAR_EFFECTS[k][1] for k in worn if k in GEAR_EFFECTS and k in f.life.wardrobe[i] and GEAR_EFFECTS[k][0]==effect]
+    return max(values, default=default)
+
 
 # ---- 货架 ----
 # 每行 (道具或服装, 数量, 价格, 需要的徽章数)。life.GOODS 里原有的几行排在最前面，这里的追加在后面。
 BALLS = [('balls', 1, 5), ('balls', 5, 22)]
 EXTRA = {
-    # 海风研究所：训练家补给。
-    'room.lab': [('ball_feather', 1, 12, 1), ('compass', 1, 20, 2), ('trainer', 1, 60, 0)],
-    # 渔具铺：钓具和夜里用的东西。
-    'room.tackle_shop': [('ball_night', 1, 9, 0), ('compass', 1, 20, 1), ('fisher', 1, 60, 0)],
-    # 面包房：吃的。
-    'room.bakery': [('snack', 1, 24, 1), ('tonic', 1, 16, 2), ('baker', 1, 45, 0)],
+    # 潮汐镇的四家店各有分工。
+    'room.lab': [('ball_feather', 1, 12, 1), ('ball_night', 1, 9, 0)],
+    'room.photo_studio': [(key, 1, price, 0) for key, (_, price, _) in OUTFITS.items() if key not in ('festival', 'wizard', 'explorer', 'knight')],
+    'room.tackle_shop': [('compass', 1, 20, 1)],
+    'room.bakery': [('snack', 1, 24, 1), ('tonic', 1, 16, 2)],
     # 草药房：香囊、香料和安眠球。
     'room.herbalist': [('charm', 1, 14, 0), ('ball_dream', 1, 8, 0), ('lure', 1, 28, 2), ('wizard', 1, 120, 2)],
     # 雾港 · 归巢会会馆：各种球（托球日照样不卖球）。
@@ -79,9 +127,10 @@ EXTRA = {
 COUNTERS = {'room.homing_hall': BALLS, 'room.shipwright': []}
 # 每日特价：每家店从自己的池子里按游戏日抽一样，打七五折，每人每天限买一次。
 SPECIALS = {
-    'room.lab': [('balls', 10, 50), ('ball_feather', 3, 36), ('snack', 1, 24), ('compass', 1, 20)],
-    'room.tackle_shop': [('bait', 3, 18), ('ball_night', 3, 27), ('compass', 1, 20), ('festival', 1, 100)],
-    'room.bakery': [('bread', 2, 18), ('snack', 1, 24), ('tonic', 2, 32), ('festival', 1, 100)],
+    'room.lab': [('balls', 10, 50), ('ball_feather', 3, 36), ('ball_night', 3, 27)],
+    'room.photo_studio': [('trainer', 1, 60), ('fisher', 1, 60), ('baker', 1, 45), ('festival', 1, 100)],
+    'room.tackle_shop': [('bait', 3, 18), ('compass', 1, 20)],
+    'room.bakery': [('bread', 2, 18), ('snack', 1, 24), ('tonic', 2, 32)],
     'room.herbalist': [('charm', 2, 28), ('ball_dream', 3, 24), ('lure', 1, 28), ('bread', 1, 9)],
     'room.homing_hall': [('balls', 10, 50), ('ball_feather', 3, 33), ('ball_crown', 1, 25), ('festival', 1, 100)],
     'room.shipwright': [('compass', 1, 18), ('tonic', 2, 30), ('snack', 2, 44), ('lure', 1, 26)],
@@ -91,6 +140,10 @@ SPECIAL_RATE = .75
 # 经验、强身类道具和罗盘也要和常规货架一致，不能靠特价绕过徽章（评审 E4：研究所的点心特价原来 0 徽章）。
 SPECIAL_NEED = {'ball_crown': 6, 'lure': 2, 'snack': 1, 'tonic': 2, 'compass': 1}
 
+LABELS = {ROOM_POS[room]: name for room, name in {
+    'room.lab': '精灵球补给', 'room.photo_studio': '服饰柜台',
+    'room.tackle_shop': '钓具与道具', 'room.bakery': '食品补给',
+}.items()}
 COUNTER_POS = {ROOM_POS[k]: v for k, v in COUNTERS.items()}
 
 
@@ -178,7 +231,10 @@ def purchase(life, f, i, n, row):
             return '零钱不够了。'
         life.coins[i] -= cost
         life.wardrobe[i].append(item)
-        f.players[i]['outfit'] = item
+        if item in ACCESSORY_SLOTS:
+            f.players[i].setdefault('accessories', {})[ACCESSORY_SLOTS[item]] = item
+        else:
+            f.players[i]['outfit'] = item
         if tag == 'special':
             life.deals[i][room] = d
         return '换上了%s　金币 −%d' % (OUTFITS[item][0], cost)
@@ -196,20 +252,24 @@ def purchase(life, f, i, n, row):
 
 # ---- 球 ----
 def ball_kind(life, i):
-    """这次投球用哪种球：选中的还有就用它，没有了用精灵球。"""
+    """选中的球用完后，按球的排列顺序自动寻找下一种有库存的球。"""
     bag = life.bags[i]
     pick = bag.get('ballPick', 'balls')
-    return pick if pick in BALL_KINDS and bag.get(pick, 0) > 0 else 'balls'
+    start = BALL_KINDS.index(pick) if pick in BALL_KINDS else 0
+    order = BALL_KINDS[start:] + BALL_KINDS[:start]
+    return next((kind for kind in order if bag.get(kind, 0) > 0), 'balls')
 
 
 def ball_bonus(f, i, down):
     """选中的球加的成功率（百分点）。只是加在原来的公式上，原来的上下限照旧。"""
     kind = ball_kind(f.life, i)
     if kind == 'ball_night':
-        return NIGHT_BONUS if f.life.night(f.now) else 0
-    if kind == 'ball_dream':
-        return DREAM_BONUS if down else 0
-    return BALL_BONUS.get(kind, 0)
+        bonus = NIGHT_BONUS if f.life.night(f.now) else 0
+    elif kind == 'ball_dream':
+        bonus = DREAM_BONUS if down else 0
+    else:
+        bonus = BALL_BONUS.get(kind, 0)
+    return bonus + equipped(f,i,'catch')
 
 
 # ---- 效果 ----
@@ -297,13 +357,26 @@ def use(life, f, i, value):
     bag = life.bags[i]
     if verb == 'ball' and len(value) == 2:
         if isinstance(value[1], str) and value[1] in BALL_KINDS:
-            bag['ballPick'] = value[1]
+            if bag.get('ballPick') != value[1]:
+                bag['ballPick'] = value[1]
+                f.want_save = True
         return True
     if verb == 'outfit' and len(value) == 2:
         key = value[1]
-        if key == '' or (isinstance(key, str) and key in OUTFITS and key in life.wardrobe[i]):
+        if key == '' or (isinstance(key, str) and key in OUTFITS and key not in ACCESSORY_SLOTS and key in life.wardrobe[i]):
             f.players[i]['outfit'] = key
             f.want_save = True
+        return True
+    if verb == 'accessory' and len(value) == 3:
+        slot, key = value[1:]
+        if isinstance(slot, str) and slot in ACCESSORY_SLOTS.values() and isinstance(key, str):
+            if key == '' or (ACCESSORY_SLOTS.get(key) == slot and key in life.wardrobe[i]):
+                equipped = f.players[i].setdefault('accessories', {})
+                if key:
+                    equipped[slot] = key
+                else:
+                    equipped.pop(slot, None)
+                f.want_save = True
         return True
     # 先确认是字符串再查表：列表、字典不能拿去查 dict（评审 S3）。
     if verb != 'use' or len(value) not in (2, 3) or not isinstance(value[1], str) or value[1] not in SHOP_ITEMS:
@@ -343,6 +416,8 @@ def view_extra(life, f, i, out):
     out['ball'] = ball_kind(life, i)
     out['badges'] = badges(f, i)
     out['outfit'] = f.players[i].get('outfit', '')
+    out['accessories'] = dict(f.players[i].get('accessories', {}))
+    out['canFly'] = bool(equipped(f,i,'fly'))
     out['compass'] = []
     if active(life, i, 'compass', now):
         from life import PASSAGES
@@ -392,5 +467,9 @@ def clean_save(f):
             bag.pop('ballPick', None)
     for i, p in enumerate(f.players[:2]):
         # 没换过装的存档没有这个字段，就让它没有（客户端按原本的样子画）。
-        if 'outfit' in p and p['outfit'] not in life.wardrobe[i]:
+        if 'outfit' in p and (p['outfit'] not in life.wardrobe[i] or p['outfit'] in ACCESSORY_SLOTS):
             p.pop('outfit')
+        if 'accessories' in p:
+            raw = p['accessories']
+            p['accessories'] = {slot: key for slot, key in (raw.items() if isinstance(raw, dict) else ())
+                                if isinstance(key, str) and ACCESSORY_SLOTS.get(key) == slot and key in life.wardrobe[i]}

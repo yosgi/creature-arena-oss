@@ -4,7 +4,7 @@ import unittest
 from encounter import member, reward, curve
 from growth import BENCH_SHARE, scaled_xp, SPECIES
 from journey import NO_XP, share_rule
-from wild import Field, LINES
+from wild import Field, LINES, HOME
 
 
 def party(f, i, mons):
@@ -18,6 +18,8 @@ class ResultGrowth(unittest.TestCase):
     def setUp(self):
         self.f = Field([dict(partner=0), dict(partner=1)], False, seed=7)
         self.ident = max(self.f.wild) - 1
+        for p in self.f.players:
+            p['pos'] = HOME.copy()
 
     def wild_win(self, i=0):
         f = self.f

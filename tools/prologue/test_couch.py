@@ -27,7 +27,7 @@ class CouchFiles(unittest.TestCase):
 
     def test_arena_has_pad_channel(self):
         self.assertIn('arenaPadRead', (WEB / 'battle.html').read_text())
-        self.assertIn('func pad_input', (Path(__file__).parent / 'battle_client.gd').read_text())
+        self.assertIn('func pad_input', (Path(__file__).resolve().parents[2] / 'scripts/ui/pad_battle_hud.gd').read_text())
 
 
 @unittest.skipUnless(shutil.which('node'), 'node not installed')
@@ -56,6 +56,77 @@ class SplitCamera(unittest.TestCase):
         self.assertAlmostEqual(225 / 4, r['vertical'])
 
 
+    def test_companion_stops_and_does_not_snap_between_blocked_candidates(self):
+        r = self.run_node("""
+          const free=(x,y)=>!(x<90 && y<100)
+          let p=f.companionStep(null,100,100,0,-18,44,1/60,free)
+          const initial=p.pos.slice()
+          for(let i=0;i<120;i++)p=f.companionStep(p,100,100,i%8,-18,44,1/60,free)
+          const stationary=JSON.stringify(p.pos)===JSON.stringify(initial) && !p.moving
+          let max=0, clear=true
+          for(let i=0;i<90;i++){
+            const prev=p.pos
+            p=f.companionStep(p,100+i,100,6,-18,44,1/60,free)
+            max=Math.max(max,Math.hypot(p.pos[0]-prev[0],p.pos[1]-prev[1]))
+            clear=clear && free(...p.pos)
+          }
+          for(let i=0;i<120;i++)p=f.companionStep(p,189,100,i%8,-18,44,1/60,free)
+          console.log(JSON.stringify({stationary,max,clear,stopped:!p.moving,gap:Math.hypot(p.pos[0]-189,p.pos[1]-100)}))
+        """)
+        self.assertTrue(r['stationary'])
+        self.assertTrue(r['clear'])
+        self.assertTrue(r['stopped'])
+        self.assertLessEqual(r['max'], 2.51)
+        self.assertGreater(r['gap'], 30)
+        self.assertLess(r['gap'], 55)
+
+    def test_companion_walk_does_not_flicker_at_snapshot_rate(self):
+        r = self.run_node("""
+          const free=(x,y)=>true
+          let p=f.companionStep(null,100,100,6,-18,44,1/60,free)
+          let owner=100,server=100,changes=0,max=0
+          for(let i=0;i<240;i++){
+            if(i%5===0)server+=7.5
+            owner+=(server-owner)*(1-Math.exp(-19/60))
+            const prev=p
+            p=f.companionStep(p,owner,100,6,-18,44,1/60,free)
+            if(p.moving!==prev.moving)changes++
+            max=Math.max(max,Math.hypot(p.pos[0]-prev.pos[0],p.pos[1]-prev.pos[1]))
+          }
+          for(let i=0;i<90;i++){
+            owner+=(server-owner)*(1-Math.exp(-19/60))
+            const prev=p
+            p=f.companionStep(p,owner,100,6,-18,44,1/60,free)
+            if(p.moving!==prev.moving)changes++
+          }
+          console.log(JSON.stringify({changes,max,gap:Math.abs(owner-p.pos[0]),stopped:!p.moving}))
+        """)
+        self.assertEqual(r['changes'],2)
+        self.assertLessEqual(r['max'],2.51)
+        self.assertTrue(r['stopped'])
+        self.assertAlmostEqual(r['gap'],44,delta=2)
+
+    def test_companion_follows_bend_around_wall(self):
+        r = self.run_node("""
+          const free=(x,y)=>(x>=25&&x<=190&&y>=88&&y<=112)||(x>=169&&x<=190&&y>=15&&y<=112)
+          let p=f.companionStep(null,100,100,6,-18,44,1/60,free), max=0, clear=true
+          const go=(x,y,face)=>{
+            const old=p.pos
+            p=f.companionStep(p,x,y,face,-18,44,1/60,free)
+            max=Math.max(max,Math.hypot(p.pos[0]-old[0],p.pos[1]-old[1]))
+            clear=clear&&free(...p.pos)
+          }
+          for(let i=1;i<=80;i++)go(100+i,100,6)
+          for(let i=1;i<=80;i++)go(180,100-i,4)
+          for(let i=0;i<90;i++)go(180,20,4)
+          console.log(JSON.stringify({max,clear,pos:p.pos,stopped:!p.moving}))
+        """)
+        self.assertTrue(r['clear'])
+        self.assertLessEqual(r['max'],2.51)
+        self.assertAlmostEqual(r['pos'][0],180,delta=2)
+        self.assertAlmostEqual(r['pos'][1],64,delta=2)
+        self.assertTrue(r['stopped'])
+
     def test_merged_layers_draw_both_outlines(self):
         # 评审 C5：合屏时两层都要画两个座位的动作目标轮廓；分屏、不同区域时只画自己的。
         r = self.run_node("""
@@ -80,7 +151,7 @@ class SplitCamera(unittest.TestCase):
         # 评审 C4：同伴的轮廓和场景里一样画换装后的样子（帽子、头盔不被描边盖住）。
         src = (WEB / 'field.js').read_text()
         body = src[src.index("if(spec.shape==='partner')"):src.index("if(spec.shape==='desk')")]
-        self.assertIn('art.hero(art.dressed(p.look,p.outfit)', body)
+        self.assertIn('art.hero(art.dressed(p.look,p.outfit,p.accessories)', body)
 
 
 if __name__ == '__main__':

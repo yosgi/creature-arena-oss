@@ -106,13 +106,19 @@ func _ready() -> void:
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
-	# 故事冒险（开放世界，/prologue/）：网页版才有。地址按 WebBridge 的 origin 拼成绝对地址：
+	# 网页按 WebBridge 的 origin 跳转。Mac 包把线上冒险放在独立的 WebKit 窗口里。
 	# Pages 上就是本站，同源直接跳；itch 版的包里没有 prologue/，origin 被 itch 构建改成 Pages，
 	# 不同源就新开标签页打开 Pages 上的开放世界，不在 itch 的 iframe 里跳 404。
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
 		var story_button := _entry(col, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
 		story_button.pressed.connect(func() -> void:
 			ui_sound.emit("ui_click")
+			if OS.has_feature("rumblefield_mac"):
+				var contents := OS.get_executable_path().get_base_dir().get_base_dir()
+				var helper := contents.path_join("Helpers/Adventure.app")
+				if not FileAccess.file_exists(helper.path_join("Contents/MacOS/Adventure")) or OS.create_process("/usr/bin/open", [helper]) < 0:
+					OS.shell_open("https://creature-arena.pages.dev/prologue/")
+				return
 			JavaScriptBridge.eval(story_url_script(WebBridge.new().get_origin()), true))
 	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
 	training_button.pressed.connect(func() -> void:
@@ -159,12 +165,15 @@ func _ready() -> void:
 		ui_sound.emit("ui_click")
 		saves_requested.emit())
 	save_row.add_child(saves_button)
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
 		move_gallery_button = UiStyle.make_button("", UiStyle.GREEN, 30, 96)
 		move_gallery_button.name = "MoveGallery"
 		move_gallery_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		move_gallery_button.pressed.connect(func() -> void:
 			var url := "move-gallery/?lang=en" if Loc.get_locale() == "en" else "move-gallery/"
+			if OS.has_feature("rumblefield_mac"):
+				OS.shell_open("https://creature-arena.pages.dev/" + url)
+				return
 			JavaScriptBridge.eval("window.location.assign(%s)" % JSON.stringify(url), true))
 		save_row.add_child(move_gallery_button)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)

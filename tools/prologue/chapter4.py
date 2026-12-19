@@ -25,7 +25,7 @@ import copy
 import logging
 import math
 
-from regions import Z
+from regions import GYM_ROOMS, Z
 
 GYM = 'fog_gym'
 SWARM = 'fog_swarm'
@@ -135,7 +135,7 @@ def register(j):
     spot = j.spot
     # 雾港道馆：阵容见 docs/content_expansion_plan.md M4；rec 是 balance_report.py 用的推荐等级。
     # code：先立下规矩才能挑战（按人）；no_catch：赢了也不能邀请同行。
-    spot(GYM, Z('room.fog_gym'), 5, 5, '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
+    spot(GYM, Z('room.fog_gym'), *GYM_ROOMS['room.fog_gym']['stage'], '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
          bench=['lanternshade', 'xatu'], bench_level=17, power=2.1, badge='雾港徽章', rec=19,
          code=True, no_catch=True)
     # 精英 3 只（每片新区域一只）。
@@ -186,7 +186,8 @@ def register(j):
     # 修船坊的自助柜台在 (5, 3)（shop.py）：老船匠站到东南角，和柜台、门都隔 3 格（test_layout）。
     # 阿岸站在工具墙下（8..9,3..4），离柜台 (5,3) 和门口都留 3 格；ASHORE 的文字跟着写在工具墙边。
     spot('ashore', Z('room.shipwright'), 8, 6, '老船匠阿岸', 'story')
-    spot('wujian', Z('room.fog_gym'), 1, 6, '馆主雾见', 'story')
+    x,y=GYM_ROOMS['room.fog_gym']['stage']
+    spot('wujian', Z('room.fog_gym'), x+3, y, '馆主雾见', 'story', trainer=10)
     for key, (x, y) in zip(ALL_MARKS, [(20, 12), (24, 32), (52, 14), (48, 30)]):
         spot(key, Z('fog_woods'), x, y, '熟悉的小脚印', 'story')
     for key, (zid, x, y) in zip(FACELESS, [('fog_harbor', 40, 8), ('clock_district', 20, 12), ('fog_woods', 34, 16)]):

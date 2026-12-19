@@ -1172,6 +1172,8 @@ export function createAudio(opts = {}) {
         rain: rain ? rain.level : 0,
         played: totalPlayed, stolen, rateLimited: limited,
         bpm: songs.find(s => !s.stopAt)?.st.bpm || 0,
+        musicGain: nodes?.music.gain.value,
+        duckGain: nodes?.duck.gain.value,
         level,
       }
     },

@@ -9,7 +9,7 @@ from pathlib import Path
 import rooms
 import saves
 from rooms import Room
-from wild import Field, walk_speed, WALK, SNEAK_SPEED, HOME, TOWN, GATES, center
+from wild import Field, walk_speed, WALK, SNEAK_SPEED, HOME, TOWN, GATES, OUTDOOR_COMPANION_GAP, center
 
 
 def field_room(folder):
@@ -114,6 +114,19 @@ class RunSpeed(unittest.TestCase):
         f.tick(.1)
         moved = math.dist(before, b['pos'])
         self.assertAlmostEqual(moved, WALK*1.25*.1, places=2)
+
+    def test_solo_companion_stops_before_reaching_player(self):
+        f = Field([dict(partner=0), dict(partner=1)], True, seed=3)
+        leader, follower = f.players
+        x, y = leader['pos']
+        follower['pos'] = [x-160, y]
+        for _ in range(45):
+            f.tick(.075)
+        distance = math.dist(leader['pos'], follower['pos'])
+        self.assertGreaterEqual(distance, OUTDOOR_COMPANION_GAP-WALK*.075)
+        self.assertLessEqual(distance, OUTDOOR_COMPANION_GAP)
+        self.assertFalse(follower['moving'])
+
 
 
 class ImmediateSave(unittest.TestCase):

@@ -21,10 +21,20 @@ const ICONS = {
 // 服装图标：一件小衣服，颜色和 art.js 里的配色对应。
 const OUTFIT_COLORS = {
   trainer: ['#d8434a', '#f2f0e6'], fisher: ['#e6b229', '#386076'], baker: ['#f4f1e8', '#7d5d48'],
-  wizard: ['#52358a', '#f5c94a'], explorer: ['#ad9459', '#5c874a'], knight: ['#a6b0bf', '#c43f3a'], festival: ['#314597', '#ee7aa0'],
+  rose_dress:['#dc6793','#fff1dc'],blue_dress:['#5884c8','#d9f1ff'],green_dress:['#6a9e65','#dced9c'],purple_dress:['#8b61ac','#efd1ed'],gold_armor:['#ce9c43','#9f4147'],wizard: ['#52358a', '#f5c94a'], explorer: ['#ad9459', '#5c874a'], knight: ['#a6b0bf', '#c43f3a'], festival: ['#314597', '#ee7aa0'],
 }
 function outfitIcon(key) {
   const [a, b] = OUTFIT_COLORS[key] || ['#999', '#666']
+  if(key.endsWith('_sword'))return '<path d="M10 18L14 3l4-1 1 4-5 13Z" fill="'+(key==='wood_sword'?'#b88b55':'#cce8f4')+'"/><path d="M6 16l10 4M10 18l-3 4" stroke="#d9ad58" stroke-width="3"/>'
+  if(key.endsWith('_wand'))return '<path d="M7 22L14 8" stroke="#b99ae6" stroke-width="3"/><path d="M14 2l2 4 5 1-4 3 1 5-4-2-4 2 1-5-3-3 4-1Z" fill="#ffe183"/>'
+  if(key.endsWith('_shield'))return '<path d="M12 2L21 6v7q-2 6-9 9-7-3-9-9V6Z" fill="'+(key==='round_shield'?'#b48857':'#4c86b8')+'"/><path d="M12 6v12m-5-6h10" stroke="#f4d480"/>'
+  if(key.endsWith('_wings'))return '<path d="M12 17Q2 19 2 3Q10 3 12 13Q14 3 22 3Q22 19 12 17Z" fill="'+(key==='bat_wings'?'#8e6da2':key==='angel_wings'?'#f5f1dd':'#eab6e9')+'"/>'
+  if(key.endsWith('_dress'))return '<path d="M8 3h8l-1 7 6 12H3l6-12Z" fill="'+a+'"/><path d="M8 10h8M6 18h12" stroke="'+b+'"/>'
+  if(key.includes('crown'))return '<path d="M3 6l5 5 4-7 4 7 5-5-2 13H5Z" fill="#f5ce73"/>'
+  if(key==='cat_ears')return '<path d="M3 17V4l8 8h2l8-8v13Z" fill="#d5a4c1"/>'
+  if(key==='heart_glasses')return '<path d="M3 8q3-4 7 0l2 3 2-3q4-4 7 0-1 6-7 9l-2-3-2 3Q4 14 3 8Z" fill="#f3a1c1"/>'
+  if(key==='red_cape')return '<path d="M8 3h8l5 18H3Z" fill="#b7384f"/><path d="M8 3l4 5 4-5" stroke="#e6c271"/>'
+
   return '<path d="M8 3l-6 4 3 4 2-1v11h10V10l2 1 3-4-6-4q-2 3-4 3t-4-3Z" fill="' + a + '"/><path d="M11 9h2v11h-2Z" fill="' + b + '" stroke="none"/>'
 }
 export function itemIcon(key, index) {
@@ -50,7 +60,7 @@ export function shopPanel(a, panel, { send, beep, index }) {
     const full = outfit ? have : have + qty > limit
     const disabled = locked || full || a.coins < cost
     const label = locked ? '需 ' + need + ' 徽章' : outfit && have ? '已拥有' : full ? (qty === 1 ? '已满' : '装不下') : a.coins < cost ? '余额不足' : '购买'
-    const count = outfit ? (have ? '已在衣柜' : '服装 · 买一次一直能穿') : '持有 ' + have + ' / ' + limit
+    const count = outfit ? (have ? '已在衣柜' : (index.accessorySlots?.[key]?'配饰 · 永久拥有':'服装 · 永久拥有')) : '持有 ' + have + ' / ' + limit
     const extra = key === 'balls' && qty > 1 ? ' · 省 3 金' : ''
     return '<div class="itemRow' + (tag === 'special' ? ' special' : '') + (locked ? ' locked' : '') + '">' + itemIcon(key, index) +
       '<div><strong>' + esc(name) + (qty > 1 ? ' ×' + qty : '') + '</strong> <b>' + cost + ' 金</b>' +
@@ -59,7 +69,7 @@ export function shopPanel(a, panel, { send, beep, index }) {
       '<button ' + (i === 0 ? 'id="purchase" ' : '') + 'data-buy="' + i + '" class="gold" ' + (disabled ? 'disabled' : '') +
       ' aria-label="' + esc(label + name) + ' ×' + qty + '，' + cost + ' 金币">' + label + '</button></div>'
   }).join('')
-  $('conversation').innerHTML = '<header class="wallet"><h3>道具商店</h3><strong>' + a.coins + ' 金币</strong></header>' +
+  $('conversation').innerHTML = '<header class="wallet"><h3>' + esc(panel.shop_name || '道具商店') + '</h3><strong>' + a.coins + ' 金币</strong></header>' +
     '<p>' + esc(panel.name) + '　' + esc(panel.text) + '</p><section id="shop">' + rows + '</section>' +
     '<div role="status" id="receipt">' + esc(panel.message) + '</div>'
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -74,7 +84,7 @@ export function shopPanel(a, panel, { send, beep, index }) {
 export function inventoryKey(a) {
   const fx = effectsOf(a)
   const party = (a.trip?.party || [0]).map(n => [n, a.book?.[n]?.level, a.book?.[n]?.next == null])
-  return JSON.stringify([a.bag, !!a.sprint, Object.keys(fx), a.wardrobe, a.outfit, a.ball, party])
+  return JSON.stringify([a.bag, !!a.sprint, Object.keys(fx), a.ball, party])
 }
 let feeding = false
 export function inventory(a, { send, index, art, look, names }) {
@@ -107,23 +117,12 @@ export function inventory(a, { send, index, art, look, names }) {
     }
     return row
   })
-  // 衣柜：原本的样子 + 买过的衣服，点一下就换（不花钱）。
-  const owned = ['', ...(a.wardrobe || [])]
-  const wardrobe = '<h4 class="wardrobeTitle">衣柜</h4><div id="wardrobe">' + owned.map(key => {
-    const on = (a.outfit || '') === key
-    return '<button data-outfit="' + key + '" aria-pressed="' + on + '"><canvas width="56" height="60"></canvas><span>' +
-      esc(key ? index.outfits[key][0] : '原本的样子') + '</span></button>'
-  }).join('') + '</div>' + (owned.length === 1 ? '<small>在镇上的商店买了衣服，就能在这里换装。</small>' : '')
-  $('inventory').innerHTML = rows.join('') + wardrobe
+  $('inventory').innerHTML = rows.join('')
   const box = $('inventory')
   box.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => send('use', [b.dataset.toggle, !bag[b.dataset.toggle]]))
   box.querySelectorAll('[data-ball]').forEach(b => b.onclick = () => send('use', ['ball', b.dataset.ball]))
   box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { b.disabled = true; send('use', ['use', b.dataset.use]) })
   box.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feeding = false; send('use', ['use', 'snack', Number(b.dataset.feed)]) })
-  box.querySelectorAll('[data-outfit]').forEach(b => {
-    if (art?.previewTrainer) art.previewTrainer(b.firstChild, art.dressed(look, b.dataset.outfit), null)
-    b.onclick = () => send('use', ['outfit', b.dataset.outfit])
-  })
   const snack = box.querySelector('[data-snack]')
   if (snack) snack.onclick = () => {
     feeding = !feeding
@@ -131,6 +130,46 @@ export function inventory(a, { send, index, art, look, names }) {
     box.querySelector('[data-feed]:not(:disabled)')?.focus()
   }
   if ($('eatBread')) $('eatBread').onclick = () => send('use', 'bread')
+}
+export function wardrobeKey(a) {
+  return JSON.stringify([a.wardrobe, a.outfit, a.accessories])
+}
+export function wardrobe(a, {send,index,art,look}) {
+  const box=$('wardrobe')
+  box.dataset.items=wardrobeKey(a)
+  const owned = a.wardrobe || [], equipment=a.accessories||{}, slots=index.accessorySlots||{}
+  const groups=[['outfit','服装'],['head','头饰'],['hand','手持'],['offhand','盾牌'],['back','背部']]
+  const faces=[0,2,4,6], directions=['正面','左侧','背面','右侧']
+  let angle=Number(box.dataset.angle)||0
+  box.innerHTML = '<aside class="wardrobePreview" aria-label="人物搭配预览">'+
+    '<h4>当前搭配</h4><canvas id="wardrobePreview" width="224" height="224" role="img" aria-label="当前装扮"></canvas>'+
+    '<div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="向左旋转">↶</button>'+
+    '<span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="向右旋转">↷</button></div></aside>'+
+    '<div class="wardrobeGroups">'+groups.map(([slot,label])=>{
+    const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
+    const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')
+    return '<section class="wardrobeGroup"><h5>'+label+'</h5><div class="wardrobeChoices">'+choices.map(key=>
+      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="72" height="74"></canvas><span>'+
+      esc(key?index.outfits[key][0]:slot==='outfit'?'原本的样子':'不佩戴')+'</span>'+
+      (index.gearEffects?.[key]?'<small class="gearEffect">'+esc(index.gearEffects[key])+'</small>':'')+'</button>'
+    ).join('')+'</div></section>'
+  }).join('')+(owned.length===0?'<small>旧照相馆出售服装和配饰。</small>':'')+'</div>'
+  const drawPreview=()=>{
+    box.dataset.angle=angle
+    $('wardrobeDirection').textContent=directions[angle]
+    if(art?.previewTrainer)art.previewTrainer($('wardrobePreview'),art.dressed(look,a.outfit,equipment),null,faces[angle],6)
+  }
+  for(const button of box.querySelectorAll('[data-rotate]'))button.onclick=()=>{
+    angle=(angle+Number(button.dataset.rotate)+faces.length)%faces.length
+    drawPreview()
+  }
+  drawPreview()
+  box.querySelectorAll('[data-outfit]').forEach(b => {
+    const {outfit:key,slot}=b.dataset
+    const preview=slot==='outfit'?equipment:{...equipment,[slot]:key}
+    if (art?.previewTrainer) art.previewTrainer(b.firstChild, art.dressed(look,slot==='outfit'?key:a.outfit,preview),null)
+    b.onclick = () => send('use',slot==='outfit'?['outfit',key]:['accessory',slot,key])
+  })
 }
 // 每帧（服务端快照）就地更新按钮上的秒数。
 export function tickInventory(a) {
@@ -163,12 +202,21 @@ export function hud(a, ui) {
   }
 }
 
-// 投球按钮：选中的球还有就用它，没有了用精灵球（和服务端 shop.ball_kind 一致）。
+// 服务端下发当前球。快速换球始终跳过空库存。
 export function ballInfo(a, index) {
   const bag = a.bag
-  if (!bag) return { empty: false, label: '投球' }
-  const kind = a.ball && bag[a.ball] > 0 ? a.ball : 'balls'
+  if (!bag) return { kind:'balls', count:0, empty:false, label:'投球', name:'精灵球' }
+  const kind = BALLS.includes(a.ball) ? a.ball : 'balls'
   const count = bag[kind] || 0
   const short = kind === 'balls' ? '投球' : index.items[kind][0].replace(/球$/, '')
-  return { empty: !count, label: count ? short + ' ' + count : '用完' }
+  return { kind, count, name:index.items[kind][0], empty: !count, label: count ? short + ' ' + count : '用完' }
+}
+
+export function nextBall(a) {
+  const start=BALLS.indexOf(a.ball)
+  for(let step=1;step<=BALLS.length;step++) {
+    const kind=BALLS[(start+step)%BALLS.length]
+    if(a.bag?.[kind]>0) return kind
+  }
+  return null
 }

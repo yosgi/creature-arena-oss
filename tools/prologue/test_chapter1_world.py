@@ -11,7 +11,7 @@ import saves
 from chapter1 import STORY, fresh_state
 from encounter import member, reward
 from field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
-from journey import SPOTS, TRAILS
+from journey import GYM_STAFF, SPOTS, TRAILS
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, ZONES, Z, cell, center, clear,
                      near_gate, neighbours, route, sign_landing, zone_grid)
 from rooms import Room
@@ -53,6 +53,10 @@ def walk(test, f, i, z, n):
         if f.players[i]['region'] == g['to']:
             return g
     test.fail((NAMES[z], g['name'], 'never arrived'))
+
+
+def cleared_gym_staff(f, leader, i=0):
+    f.seen[i].update({k:'胜利' for k,s in GYM_STAFF.items() if s['leader']==leader})
 
 
 class Helpers:
@@ -348,6 +352,7 @@ class Encounters(Helpers, unittest.TestCase):
         self.assertEqual((GYM, 'gym', '枫叶徽章'), (s['z'], s['kind'], s['badge']))
         p = f.players[0]
         p.update(region=GYM, pos=center(s['x'], s['y']))
+        cleared_gym_staff(f,'maple')
         f.act(0, 'site', 'maple')
         a = f.view(0)['trip']['point']
         # 双人道馆只能两人一起打（挑战流程、AI 第二席见 test_maple_gym）。
@@ -555,7 +560,7 @@ class Signposts(unittest.TestCase):
             f.act(0, 'sign', z)
             self.assertIn(z, f.signs[0])
         self.assertTrue(set(NEW) <= set(f.view(0)['signs']))
-        f.players[0].update(region=Z('tide_town'), pos=center(32, 24))
+        f.players[0].update(region=Z('tide_town'), pos=center(*sign_landing(Z('tide_town'))))
         f.act(0, 'warp', WOOD)
         self.assertEqual(WOOD, f.players[0]['region'])
         # 路牌说明：本区调查进度，加上第一章的碾压直投说明。

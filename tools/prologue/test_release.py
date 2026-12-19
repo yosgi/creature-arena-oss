@@ -15,7 +15,7 @@ from formation import suggest
 from regions import Z
 from rooms import Room
 from trials import active_slots, Trial
-from wild import Field, LINES, center
+from wild import Field, LINES, center, HOME
 from test_saves import room, restored, read, write
 
 
@@ -59,6 +59,7 @@ class Protection(unittest.TestCase):
     def test_not_while_fighting(self):
         f = field(3)
         ident = max(f.wild) - 1
+        f.players[0]['pos'] = HOME.copy()
         f.act(0, 'challenge', ident)
         self.assertTrue(f.fights[0])
         # 对战中 act 直接交给对战；直接调 manage 也会被拦。

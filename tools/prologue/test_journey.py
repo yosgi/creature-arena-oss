@@ -7,8 +7,10 @@ from rooms import Room,join,leave
 from test_growth import Peer
 from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
-from journey import DUEL
-from field_data import CATALOG
+from journey import DUEL,GYM_STAFF
+from trials import difficulty
+from regions import GATES, GYM_ROOMS, cell, region_id
+from field_data import CATALOG,FORM_STATS
 import saves
 
 def game(solo=False):
@@ -36,7 +38,11 @@ class Journey(unittest.TestCase):
         self.assertEqual(set(CATALOG),set(FORMS))
         for k,s in SPOTS.items():
             # 屋里的地点（第一章的帐篷和道馆）从门口走过去。
-            start=HOME if s['z']<OUTDOORS else center(5,7)
+            if s['z']<OUTDOORS:
+                start=HOME
+            else:
+                exit=GATES[s['z']][0]
+                start=center(exit['x'],exit['y']-1)
             self.assertTrue(route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
@@ -45,6 +51,94 @@ class Journey(unittest.TestCase):
         # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。
         for kind,n in [('boss',13),('elite',26),('legend',7),('gym',10)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
+
+    def test_gym_staff_and_leader_loss(self):
+        f=self.f
+        guard=GYM_STAFF['gym_staff:fog_gym:0']
+        f.players[0].update(region=guard['z'],pos=center(guard['x'],guard['y']+1))
+        leader=SPOTS['fog_gym']
+        f.walk_to[0]=(center(leader['x'],leader['y']),('site','fog_gym'))
+        f.tick(.075)
+        self.assertEqual(guard['id'],f.staff_approach[0][0])
+        f.tick(.6)
+        self.assertEqual(guard['id'],f.fights[0].site['id'])
+        f.finish(0,'A')
+        f.close_result(0)
+        self.assertEqual('胜利',f.seen[0][guard['id']])
+        self.assertNotIn(guard['id'],f.seen[1])
+        self.assertTrue(next(n for n in f.view(0)['gymStaff'] if n['id']==guard['id'])['cleared'])
+
+        f.ch4['code'][0]=True
+        f.request(0,'fog_gym',False)
+        self.assertIsNone(f.fights[0])
+        self.assertIn('钟台陪练',f.notices[0][1])
+        f.begin_trial(0,'gym_staff:fog_gym:1',False)
+        f.finish(0,'A')
+        f.close_result(0)
+        f.life.coins[0]=79
+        f.request(0,'fog_gym',False)
+        self.assertFalse(f.view(0)['canRetreat'])
+        f.act(0,'retreat',None)
+        self.assertIsNone(f.fights[0].retreated)
+        f.finish(0,'B')
+        self.assertEqual(40,f.life.coins[0])
+        self.assertEqual(39,f.view(0)['coinsLost'])
+        f.close_result(0)
+        self.assertEqual([],f.gym_staff_remaining(0,'fog_gym'))
+        f.request(0,'fog_gym',False)
+        f.finish(0,'error')
+        self.assertEqual(40,f.life.coins[0])
+
+    def test_indoor_gyms_use_two_ordered_checkpoints(self):
+        leaders = ('wind','maple','sandstone','deepwood','fog_gym','canyon_gym')
+        for key in leaders:
+            with self.subTest(gym=key):
+                s=SPOTS[key]
+                z=s['z']
+                layout=GYM_ROOMS[region_id(z)]
+                exit=GATES[z][0]
+                door=next(g for g in GATES[exit['to']] if g['to']==z)
+                self.assertEqual((5,layout['entry']),door['landing'])
+                self.assertFalse(any(s['id']==key for s in self.f.spots_for(0,exit['to'])))
+                start=center(*door['landing'])
+                stage=center(s['x'],s['y'])
+                cells=[cell(pos) for pos in reversed(route(start,stage,z,travel=True))]
+                first,second=layout['checkpoints']
+                self.assertLess(cells.index(first),cells.index(second))
+                for n,checkpoint in enumerate((first,second)):
+                    guard=GYM_STAFF[f'gym_staff:{key}:{n}']
+                    self.assertTrue(clear(center(guard['x'],guard['y']),z))
+                    self.assertFalse(route(start,stage,z,travel=True,blocked={checkpoint}))
+        self.assertEqual(SPOTS['wind']['z'],SPOTS['wind_rematch']['z'])
+
+    def test_staff_victories_survive_leader_defeat_and_save_restore(self):
+        from test_saves import room,restored
+        with tempfile.TemporaryDirectory() as folder:
+            r=room(folder)
+            f=r.game.field
+            f.ch4['code'][0]=True
+            for key in ('gym_staff:fog_gym:0','gym_staff:fog_gym:1'):
+                f.begin_trial(0,key,False)
+                f.finish(0,'A')
+                f.close_result(0)
+            f.request(0,'fog_gym',False)
+            f.finish(0,'B')
+            r.save()
+            after=restored(r.path).game.field
+            self.assertEqual([],after.gym_staff_remaining(0,'fog_gym'))
+            self.assertEqual(2,len(after.gym_staff_remaining(1,'fog_gym')))
+            after.request(0,'fog_gym',False)
+            self.assertIsNotNone(after.fights[0])
+            after.finish(0,'error')
+
+    def test_difficulty_uses_active_team_and_matchup(self):
+        f=self.f
+        f.books[0]=[member('squirtle',1,0),member('bulbasaur',10,0),member('pikachu',10,0)]
+        f.party[0]=[0]
+        self.assertEqual('medium',difficulty(f,0,'wartortle',6))
+        self.assertEqual('strong',difficulty(f,0,'blastoise',12))
+        f.party[0]=[0,1,2]
+        self.assertEqual('weak',difficulty(f,0,'blastoise',12))
 
     def test_bay_both_orders_and_no_double_claim(self):
         f=self.f
@@ -217,9 +311,10 @@ class Journey(unittest.TestCase):
             self.assertEqual(f.results[i]['coins'],18)
             f.act(i,'ok',None)
             self.assertEqual(f.view(i)['trip']['badges'],['浪花徽章'])
-        self.do('tide','fight')
+        self.do('tide_rematch','fight')
         f.finish(0,'A')
-        self.assertEqual(f.results[0]['coins'],4)
+        self.assertEqual(f.results[0]['coins'],40)
+        self.assertIsNone(f.results[0]['badge'])
 
     def test_solo_and_ai(self):
         f=game(True)
@@ -321,6 +416,32 @@ class Journey(unittest.TestCase):
             restored.game.view(0)
 
 class Godot(unittest.IsolatedAsyncioTestCase):
+    async def test_real_wild_battle_applies_health_step(self):
+        import math
+        from growth import stat_multiplier
+        f=game()
+        f.add_mon(0,member('pichu',3,9))
+        f.add_mon(0,member('sentret',3,9))
+        m=f.spawn(9,center(32,24),'squirtle')
+        m['level']=4
+        for count, health in [(1,.75),(2,.90),(3,1.0)]:
+            f.party[0]=list(range(count))
+            f.start(0,m)
+            fight=f.fights[0]
+            try:
+                f.act(0,'load',None)
+                await f.advance(0)
+                frame=fight.game.frame(0)
+                self.assertTrue(frame,fight.game.log)
+                foe=frame['state']['units']['opponent_0']
+                expected=math.floor(FORM_STATS['squirtle'][0]*stat_multiplier(4)*health+.5)
+                self.assertEqual(expected,foe['max_hp'])
+                self.assertEqual(expected,foe['hp'])
+            finally:
+                proc=fight.game.process
+                f.finish(0,'retreat')
+                if proc:await proc.wait()
+
     async def test_referee(self):
         for key,team,solo in [('duel',True,False),('bay',True,False),('wind',False,False),('tide',True,True)]:
             f=game(solo)
@@ -352,7 +473,11 @@ class Godot(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(m.assist[1])
                     await f.advance(0)
                 f.act(0,'retreat',None)
-                await f.advance(0)
+                if t.locked_gym:
+                    self.assertIsNone(t.retreated)
+                    f.finish(0,'error')
+                else:
+                    await f.advance(0)
                 self.assertFalse(any(f.fights))
             finally:
                 m.close()

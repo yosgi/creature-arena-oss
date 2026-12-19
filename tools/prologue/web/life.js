@@ -1,3 +1,5 @@
+import {gymSign} from './places.js'
+import {goalBadge} from './signs.js'
 import {bobber} from './fishing.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
@@ -145,7 +147,7 @@ export function clockLabel(minutes) {
 
 // Keep each street recognisable even before the player sees a shopkeeper.
 // room：房间的稳定 ID（regions.py 的 ROOM_TABLE）。
-export function facade(art,room) {
+export function facade(art,room,signOnly=false) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
@@ -154,7 +156,7 @@ export function facade(art,room) {
     // 第五章：峡谷道馆、研究所主楼、研究所档案室。
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'})[room]
   if(!tint) return
-  if(['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
+  if(!signOnly && ['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
     r(-35,-37,70,11,dark)
     for(let i=0;i<9;i++) {
       const u=i*7.5-33,col=i%2?'#ffedba':tint
@@ -165,11 +167,11 @@ export function facade(art,room) {
   }
   o(0,-46,13,12,dark);o(0,-46,11,10,light);o(0,-46,10,9,tint)
   if(room==='room.lab') {
-    r(-2,-52,4,8,light);r(-4,-52,8,2,light)
-    o(0,-43,5,4,light);o(0,-42,4,2,'#62c8ba')
+    o(0,-46,8,7,light);o(0,-48,7,4,'#d65d50')
+    r(-7,-46,14,2,dark);o(0,-45,2.5,2.5,dark);o(0,-45,1.5,1.5,light)
   } else if(room==='room.photo_studio') {
-    r(-7,-50,14,9,light);r(-4,-52,6,2,light)
-    o(1,-46,4,4,dark);o(0,-47,2,2,'#84d9e3')
+    r(-4,-52,8,12,light);r(-8,-51,4,5,light);r(4,-51,4,5,light)
+    r(-2,-53,4,3,tint);r(-3,-42,6,1,'#e8b178')
   } else if(room==='room.tackle_shop') {
     o(-1,-46,6,4,light);l(3,-46,7,-49,light,3);l(3,-46,7,-43,light,3);o(-4,-47,1,1,dark)
   } else if(room==='room.bakery') {
@@ -206,7 +208,63 @@ export function facade(art,room) {
 }
 
 // Place evidence in world coordinates, so it can be discovered without opening the journal.
-export function landmarks(art,c,objects,trip,view,me,t,ids) {
+function footprints(art,c,s,u,v,opacity,tracked,actors=[]) {
+  const angle=s.angle??0, ca=Math.cos(angle), sa=Math.sin(angle)
+  c.save()
+  c.globalAlpha*=opacity
+  for(let j=0;j<4;j++){
+    const along=j*9-12, side=j%2?3:-3
+    const x=u+ca*along-sa*side, y=v+sa*along+ca*side
+    if(actors.some(([a,b])=>Math.abs(x-a)<12 && y>b-30 && y<b+3))continue
+    if(tracked)art.oval(x,y,3.6,4,'#fff1b4')
+    art.oval(x,y,2.4,3,tracked?'#533720':'#654e35')
+    art.oval(x+ca*3,y+sa*3,1.2,1.2,tracked?'#fff1b4':'#654e35')
+  }
+  c.restore()
+}
+
+export function trackedFootprints(art,c,trip,me,actors) {
+  for(const s of trip.spots){
+    if(s.kind!=='elite' || (s.stage!==1 && s.stage!==2))continue
+    const u=s.x*24+12,v=s.y*24+12
+    const d=Math.hypot(u-me[0],v-me[1])
+    const opacity=Math.max(0,Math.min(1,(190-d)/72))
+    if(opacity)footprints(art,c,s,u,v,opacity,true,actors)
+  }
+}
+
+function tideStage(art,u,v) {
+  const {rect,oval}=art
+  oval(u,v+13,54,22,'#203d3b70')
+  rect(u-49,v-22,98,38,'#5a665d')
+  rect(u-47,v-23,94,36,'#97a994')
+  rect(u-43,v-20,86,30,'#b9c4a4')
+  for(const dx of [-39,39]){
+    rect(u+dx-2,v-36,4,42,'#6c513a')
+    rect(u+dx-2,v-37,4,2,'#ffdb8c')
+    rect(u+dx-8,v-34,16,18,'#287a82')
+    rect(u+dx-8,v-17,16,2,'#f6d89a')
+  }
+  rect(u-30,v-12,60,24,'#544139')
+  rect(u-28,v-16,56,25,'#b37c4c')
+  rect(u-26,v-14,52,20,'#d8ac70')
+  for(let y=v-10;y<v+5;y+=5)rect(u-26,y,52,1,'#bc8a57')
+  rect(u-22,v-11,44,16,'#397276')
+  rect(u-21,v-10,42,14,'#4c9296')
+  rect(u-16,v-7,32,1,'#92c1b0')
+  rect(u-16,v+0,32,1,'#92c1b0')
+  for(const dx of [-27,27]){
+    rect(u+dx-1,v-22,3,15,'#654631')
+    rect(u+dx-2,v-23,5,2,'#ffe7a0')
+    rect(u+dx-1,v+1,3,9,'#654631')
+    rect(u+dx-2,v,5,2,'#ffe7a0')
+  }
+  rect(u-25,v-14,50,1,'#ead098')
+  rect(u-8,v+10,16,3,'#ab774c')
+  rect(u-10,v+13,20,2,'#815840')
+}
+
+export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   for(const s of trip.spots){
@@ -226,18 +284,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       }
       if(s.done)sprite(ids.machop,u+42,v+20,2,'Walk',.78)
     }
-    if(s.kind==='gym'){
-      for(const side of [-1,1]){
-        const a=u+side*23
-        rect(a-2,v-43,4,42,'#573d32');rect(a-1,v-43,2,42,'#ce9752')
-        oval(a,v-45,3,3,'#ffe185')
-        for(let r=0;r<20;r++){
-          const offset=Math.round(Math.sin(t*3+r*.21)*1.8)
-          rect(a-7+offset,v-40+r,15,1,r===0||r===19?'#ffe4a4':k==='tide'?'#287697':'#428756')
-        }
-        oval(a,v-31,5,5,'#142f38');oval(a,v-31,4,4,'#ffdf8a');oval(a,v-31,2,2,'#a76e3f')
-      }
-      oval(u,v,21,8,'#614f38');oval(u,v-2,20,7,'#d7b86f');oval(u,v-2,16,5,'#2b4850')
+    const tideGym=k==='tide'||k==='tide_rematch'
+    if(tideGym){
+      tideStage(art,u,v)
+      gymSign(c,u,v-64)
     }
     if(k==='school'||k==='desk'){
       for(const a of k==='school'?[-30,25]:[0]){
@@ -261,9 +311,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       if(s.done)oval(u-19,v-24,6,4,'#d9b860')
       for(let j=0;j<5;j++)oval(u-19+Math.sin(j*2)*22,v-84+Math.cos(j*3)*8,16,11,['#c9532a','#e39a35','#a8382a'][j%3])
     }
+    const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       // ---- 第二章 ----
       const pin=()=>{if(!s.done){const top=v-(k==='ahe_mother'?44:24)+bob*2;glow(u,top,9,'#ffce86aa');rect(u-1,top-4,2,8,'#ffce86');rect(u-4,top-1,8,2,'#ffce86')}}
+      let marked=false
+      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);pin();return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);pin();return}
       if(k==='old_mailbox'){
         rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
@@ -323,19 +376,9 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
           line(u+j*5-1,v-16,u+j*5+2,v,'#95633b',1)
         }
       }else if(s.kind==='elite' && !s.form){
-        // Fresh marks are faint: only a trainer standing close can make them out.
-        const near=s.stage===0?1:Math.max(0,Math.min(1,(190-d)/70))
-        if(near>0 && s.stage<3){
-          const a=s.angle??0, ca=Math.cos(a), sa=Math.sin(a)
-          const ink=s.stage===0?'#654e35':'#6f5a40'
-          for(let j=0;j<4;j++){
-            const f=j*9-12, side=(j%2?3:-3)
-            const px=u+ca*f-sa*side, py=v+sa*f+ca*side
-            c.globalAlpha=near*(s.stage===0?1:.75)
-            oval(px,py,2.4,3,ink);oval(px+ca*3,py+sa*3,1.2,1.2,ink)
-          }
-          c.globalAlpha=1
-        }else if(near>0){
+        if(s.stage===0)footprints(art,c,s,u,v,1,false)
+        const near=s.stage===3?Math.max(0,Math.min(1,(190-d)/70)):0
+        if(near>0){
           const sway=Math.sin(t*5)*2.5*(s.done?0:1)
           c.globalAlpha=near
           for(let j=-2;j<=2;j++)line(u+j*5,v+4,u+j*5+sway*(1-Math.abs(j)*.2),v-9+Math.abs(j)*2,'#3f7a3c',2)
@@ -356,7 +399,18 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
           for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
-        sprite(ids[s.form],u+slide,v+(k==='road'?0:bob*2),slide>0?6:2,slide?'Walk':'Idle',scale)
+        const px=u+slide-(tideGym?12:0), py=v+(k==='road'?0:bob*2)-(tideGym?6:0)
+        sprite(ids[s.form],px,py,s.kind==='gym'?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
+        for(const [i,look] of (s.trainers||[]).entries()){
+          const x=u+29+i*29,y=v-6
+          art.hero(look,x,y,face(x,y),null,.95)
+        }
+        if(k==='wind'||k==='wind_rematch')art.hero(9,u+29,v-6,face(u+29,v-6),null,.95)
+        if(s.id===goal && !s.done && size){
+          goalBadge(c,px,py,size.height*scale,t)
+          marked=true
+        }
         if(k==='road' || k==='school') {
           c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText(k==='road'?'Z z':'…',u+12,v-37+bob*2)
         }
@@ -372,7 +426,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       }else if(k!=='desk'&&k!=='honey'&&k!=='fruit'){
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }
-      if(!s.done && (!s.hidden || s.stage===0 || d<95)){
+      if(!marked && !s.done && (!s.hidden || s.stage===0 || d<95)){
         const top=v-(s.kind==='boss'||s.kind==='legend'?55:s.kind==='gym'?42:22)+bob*2
         glow(u,top,10,mark+'aa')
         rect(u-1,top-4,2,8,mark);rect(u-4,top-1,8,2,mark)
