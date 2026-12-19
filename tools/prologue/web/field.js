@@ -16,6 +16,9 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
+// 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
+import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
+import {treeSprite,pineSprite,rockSprite} from './flora.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 // 每片野外的外观由服务端按区域属性下发（index.looks），不再按区域下标写死。
@@ -87,91 +90,104 @@ export function reset() {
   frames.clear()
   effects = []
 }
+// 小地图上每格的颜色：和地形用同一套色阶的中间级。
 function ground(x,y) {
-  const z = region
+  const z = region, p = model?.pal
+  if(!p) return landOf(z)
   switch(map.rows[y]?.[x]) {
-    case '~': return look(z).water || '#3c99a6'
-    case '+': return '#b97d48'
-    case '=': return '#e6be79'
-    case 'T': return '#488456'
-    case 'R': return look(z).rock || '#806857'
+    case '~': return p.swatch('shallow')
+    case '+': return p.swatch('wood')
+    case '=': return p.swatch(p.path)
+    case 'T': return p.swatch('forest')
+    case 'R': return p.swatch('cliff')
     case '#': return '#884837'
-    default: return landOf(z)
+    default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
   }
 }
 // Small cached pieces keep the continuous world within phone canvas limits.
+// 静态地形按 8×8 格一块预渲染成离屏画布：进区域时先画看得见的几块，其余在空闲时（requestIdleCallback）
+// 由近到远补齐，整片 64×48 格一共 48 块，换区域才清掉重建。每帧只画水面闪光和浪花两层动画。
 const side = 8
-function chunk(cx,cy) {
+let model=null, waterFx=null, idleQueued=false, chunkCost=1.5
+// 一块分四次（每次 4×4 格）画完：慢手机上画一整块要二三十毫秒，拆开后每帧只花几毫秒。
+// partial 里是画到一半的块；chunkStep 每次画一小片，画完才放进 chunks（之前那块先铺底色）。
+const partial=new Map()
+function chunkStep(cx,cy) {
   const key = cx+','+cy
-  if (chunks.has(key)) {
-    const hit=chunks.get(key)
-    chunks.delete(key)
-    chunks.set(key,hit)
-    return hit
-  }
-  const {bake,rect,rnd,line,oval} = art
-  const canvas = bake(side*tile,side*tile,() => {
+  const hit=chunks.get(key)
+  if (hit) return hit
+  const t0=performance.now()
+  let p=partial.get(key)
+  if(!p) partial.set(key,p={canvas:art.bake(side*tile,side*tile,()=>{}),step:0})
+  const half=side/2, qx=p.step%2, qy=p.step>>1
+  const px = renderChunk(model,cx*side+qx*half,cy*side+qy*half,half,half)
+  p.canvas.getContext('2d').putImageData(new ImageData(px.data,px.w,px.h),qx*half*tile,qy*half*tile)
+  chunkCost=chunkCost*.7+(performance.now()-t0)*.3
+  if(++p.step<4) return null
+  partial.delete(key)
+  const {bake,rnd} = art
+  // 各区域的地面小物件（蘑菇、落叶、麦穗、贝壳、睡莲……）照旧画在地形上面。
+  const canvas=bake(side*tile,side*tile,c=>{
+    c.drawImage(p.canvas,0,0)
     for (let j=0;j<side;j++) for (let i=0;i<side;i++) {
-      const x = cx*side+i, y = cy*side+j, u=i*tile, v=j*tile
-      const kind = map.rows[y][x], z = region, seed = y*170+x
-      const noise = n => rnd(seed*137+n)
-      const soil = kind === '=' || !!look(z).soil
-      rect(u,v,tile,tile,'RT#'.includes(kind) ? landOf(z) : ground(x,y))
-      if (kind === '+') {
-        for(let l=0;l<24;l+=6) {
-          rect(u,v+l,24,1,'#663e31')
-          rect(u,v+l+1,24,1,'#f4cf85')
-          for (const a of [2,21]) rect(u+a,v+l+3,1,1,'#382c31')
-        }
-        continue
-      }
-      if (kind === '~') {
-        if(!look(z).lava) for (let n=0;n<6;n++) rect(u+noise(n)*18,v+noise(n+6)*23,6,1,n%2?'#88f2ec55':'#18456844')
-        details(art,look(z),kind,u,v,noise)
-        for (const [dx,dy] of [[0,-1],[0,1],[1,0],[-1,0]]) {
-          const next = map.rows[y+dy]?.[x+dx]
-          if (!next || '~+'.includes(next)) continue
-          for(let l=0;l<24;l++) {
-            const d = 4+Math.sin(l*.37+seed)*1.5
-            const a = u+(dx ? (dx>0?24-d:0) : l), b = v+(dy ? (dy>0?24-d:0) : l)
-            rect(a,b,dx?d:1,dy?d:1,look(z).lava?'#ff9a3f':'#89dcc9')
-            rect(u+(dx ? (dx>0?22:0) : l),v+(dy ? (dy>0?22:0) : l),dx?2:1,dy?2:1,look(z).lava?'#ffed89':'#ffefbf')
-          }
-        }
-        continue
-      }
-      if (kind === '=') {
-        for (let n=0;n<24;n+=3) {
-          const d = noise(n)*4+1
-          if (map.rows[y-1][x] !== '=') rect(u+n,v,3,d,landOf(z))
-          if (map.rows[y+1][x] !== '=') rect(u+n,v+24-d,3,d,landOf(z))
-          if (map.rows[y][x-1] !== '=') rect(u,v+n,d,3,landOf(z))
-          if (map.rows[y][x+1] !== '=') rect(u+24-d,v+n,d,3,landOf(z))
-        }
-      }
-      const count = kind === ',' ? 21 : 9
-      for (let n=0;n<count;n++) {
-        const a=u+noise(n+32)*22, b=v+noise(n+62)*22
-        rect(a,b,n%4+1,1,n%2?'#fffadd42':'#40372a24')
-        if (soil || n%3) continue
-        rect(a,b-2,1,3,'#33593975')
-        rect(a+2,b-1,1,2,'#497343a0')
-        if (n===0 && noise(2)<.34) {
-          rect(a-1,b-3,4,2, ['#fffce1','#ff8a6b','#f8cd47','#cca1ee'][seed%4])
-          rect(a,b-4,2,2,'#fff0a7')
-        }
-      }
-      details(art,look(z),kind,u,v,noise)
-      if (kind==='T' || kind==='R') oval(u+12,v+18,12,6,'#15342e40')
-      if (kind==='.' && look(z).tufts && noise(9)<.12) {
-        for(let n=0;n<4;n++) line(u+6*n,v+17,u+6*n+3,v+12,'#508644',2)
-      }
+      const x = cx*side+i, y = cy*side+j, kind = map.rows[y]?.[x]
+      if (kind===undefined) continue
+      const seed = y*170+x
+      details(art,look(region),kind,i*tile,j*tile,n => rnd(seed*137+n))
     }
   })
-  // 按最近使用淘汰：命中时挪到队尾（见 chunk() 开头），这里删的是最久没用的。
-  if (chunks.size >= 40) chunks.delete(chunks.keys().next().value)
   chunks.set(key,canvas)
   return canvas
+}
+function chunk(cx,cy) {
+  let img=null
+  while(!(img=chunkStep(cx,cy)));
+  return img
+}
+const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
+// 一小段空闲活儿（一片浪花图集、一张精灵）：这次空闲剩的时间不够就等下一次，最多让 8 次，
+// 免得超时被强行塞进忙碌的一帧里。
+const idleWork=(fn,tries=0)=>typeof requestIdleCallback==='function'
+  ? requestIdleCallback(d=>d.timeRemaining()>=8 || tries>=8 ? fn() : idleWork(fn,tries+1),{timeout:400})
+  : setTimeout(fn,40)
+// 空闲时补齐还没画的块，离镜头近的先画；本帧剩余时间不够画一块就留到下次。
+function prefetch(z) {
+  if(idleQueued || indoor || !model || chunks.size>=Math.ceil(model.W/side)*Math.ceil(model.H/side)) return
+  idleQueued=true
+  const run=deadline=>{
+    idleQueued=false
+    if(region!==z || indoor || !model) return
+    const cx=view?(view.x+view.w/2)/(side*tile):0, cy=view?(view.y+view.h/2)/(side*tile):0
+    const todo=[]
+    for(let j=0;j<Math.ceil(model.H/side);j++) for(let i=0;i<Math.ceil(model.W/side);i++)
+      if(!chunks.has(i+','+j)) todo.push([Math.hypot(i+.5-cx,j+.5-cy),i,j])
+    todo.sort((a,b)=>a[0]-b[0])
+    let done=0
+    for(const [,i,j] of todo){
+      // 按小片画：剩余时间够一片就画一片，画不完的块下次接着画。
+      let img=null
+      while(!img && (deadline.timeRemaining()>=chunkCost+1 || (deadline.fake && !done))) { img=chunkStep(i,j); done++ }
+      if(!img) break
+    }
+    prefetch(z)
+  }
+  if(typeof requestIdleCallback==='function') requestIdleCallback(run,{timeout:1500})
+  // iOS Safari 没有 requestIdleCallback：每 20ms 给一段 6ms 的预算，模拟空闲回调（每次至少画一块）。
+  else setTimeout(()=>{const t0=performance.now();run({timeRemaining:()=>Math.max(0,6-(performance.now()-t0)),fake:true})},20)
+}
+// 水面动画图集（闪光 8 帧 × 4 变体、浪花 47 种岸形 × 6 帧），每区域生成一次。
+// 浪花图集分片生成：每次空闲回调做 8 种岸形，拼到同一张画布上（还没做到的岸形暂时没有浪花），
+// 免得一次做完 47 种在慢手机上卡住一帧。
+function buildWaterFx(z) {
+  const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
+  waterFx={shimmer:toCanvas(shimmerAtlas(model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
+  const step=from=>{
+    if(region!==z || !model || !waterFx) return
+    const part=foamAtlas(model,from,Math.min(47,from+8))
+    waterFx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),from*tile,0)
+    if(from+8<47) idleWork(()=>step(from+8))
+  }
+  idleWork(()=>step(0))
 }
 
 function prop(kind,z,n) {
@@ -180,39 +196,32 @@ function prop(kind,z,n) {
   const {rect,oval,bake,tree,house,tower,line,streetLight} = art
   const img = bake(144,140,c => {
     c.translate(72,128)
-    if (kind==='T' && look(z).pine) {
-      rect(-3,-24,6,24,'#443039')
-      for(let tier=0;tier<3;tier++) {
-        const y=-11-tier*11
-        for(let j=0;j<18;j++) {
-          const r=Math.floor((18-j)*(.83-tier*.093))
-          rect(-r,y-j,2*r+1,3,['#234443','#2c5550','#33615a'][tier])
-          rect(-r,y-j,r+2,1,'#509178')
-          if(j%4===0)rect(-r-1,y-j,3,2,'#96c581')
+    const pal=model?.pal
+    if ((kind==='T' || kind==='R') && pal) {
+      const L=look(z)
+      const spr=kind==='R' ? rockSprite(pal,{seed:L.seed??z,n,frost:!!L.frost,moss:!L.soil && !L.lava,crystal:!!L.crystal || n===0})
+        : L.pine ? pineSprite(pal,{seed:L.seed??z,n,frost:!!L.frost})
+        : treeSprite(pal,{seed:L.seed??z,n,maple:L.maple==='all' || (L.maple==='some' && n===1)})
+      c.putImageData(new ImageData(spr.data,spr.w,spr.h),72-spr.ax,128-spr.ay)
+      if (kind==='T' && !L.pine) {
+        // 果子按树冠实际形状放：每个预设点从树冠中心往外，缩到四周 3 像素都还在树冠里为止（小树也不会挂在外面）。
+        const inside=(x,y)=>{const u=spr.ax+x,v=spr.ay+y;return u>=0&&v>=0&&u<spr.w&&v<spr.h&&spr.data[(v*spr.w+u)*4+3]>0}
+        let sx=0,sy=0,sn=0
+        for(let v=0;v<spr.ay-22;v++) for(let u=0;u<spr.w;u++) if(spr.data[(v*spr.w+u)*4+3]){sx+=u-spr.ax;sy+=v-spr.ay;sn++}
+        const cx=sn?sx/sn:0, cy=sn?sy/sn:-40
+        const fit=([x,y])=>{
+          for(let k=0;k<=12;k++){
+            const f=1-k*.08, u=Math.round(cx+(x-cx)*f), v=Math.round(cy+(y-cy)*f)
+            if(inside(u,v)&&inside(u-3,v)&&inside(u+3,v)&&inside(u,v-3)&&inside(u,v+3)) return [u,v]
+          }
+          return [Math.round(cx),Math.round(cy)]
         }
-      }
-    } else if (kind === 'T') {
-      const maple = look(z).maple
-      tree(0,0,.76+n*.1,maple==='all' || (maple==='some' && n===1))
-      // 果园：树冠上挂几颗果子。
-      if (look(z).fruit) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30]].slice(0,2+n))
-        { oval(x,y,3,3,'#d9433a'); rect(x-1,y-2,1,1,'#ffd6c0') }
-      // 柿子巷：每棵树都挂满橙红的柿子。
-      if (look(z).persimmon) for (const [x,y] of [[-12,-44],[9,-52],[14,-36],[-4,-60],[-16,-30],[4,-40]])
-        { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
-    } else if (kind === 'R') {
-      const rock = look(z).boulder || '#8e7356'
-      for (const [x,y,r] of [[0,-11,13],[-7,-7,7],[8,-5,6]]) {
-        oval(x,y,r,r,'#433e48')
-        oval(x,y-1,r-1,r-1,rock)
-        oval(x-2,y-r*.52,r*.72,r*.36,look(z).frost?'#ecfffe':'#ffedc049')
-      }
-      if (look(z).crystal || n===0) {
-        for (let i=0;i<3;i++) {
-          const h = 8 + (i===1?10:3)
-          rect(i*5-8,-18-h,5,h,look(z).crystal||'#bacad7')
-          rect(i*5-7,-18-h,2,h-3,'#fffddb88')
-        }
+        // 果园：树冠上挂几颗果子。
+        if (L.fruit) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28]].slice(0,2+n).map(fit))
+          { oval(x,y,3,3,'#d9433a'); rect(x-1,y-2,1,1,'#ffd6c0') }
+        // 柿子巷：每棵树都挂满橙红的柿子。
+        if (L.persimmon) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28],[4,-36]].map(fit))
+          { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
       }
     } else if (kind==='light'||kind==='mill') tower(0,0,.94,kind==='light')
     else if (kind==='cave') {
@@ -278,7 +287,17 @@ function changeRegion(z) {
     height=map.rows.length*tile
     terrain=null
     roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z]):null
-    chunks.clear()
+    chunks.clear(); partial.clear()
+    model=indoor?null:buildModel(map.rows,look(z),look(z).seed??z)
+    // 水面动画图集放到空闲时生成，进区域那一帧只画地形；图集好了动画层才出现。
+    waterFx=null
+    if(model) idle(()=>{ if(region===z && model && !waterFx) buildWaterFx(z) })
+    // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
+    if(model){
+      const kinds=['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n]))
+      const next=()=>{ if(region!==z || !model || !kinds.length) return; const [k,n]=kinds.shift(); prop(k,z,n); idleWork(next) }
+      idleWork(next)
+    }
     lightsCache=indoor?[]:buildingLights(map.buildings,tile)
     fx.clear()
     arrivalAt=performance.now()/1000
@@ -1011,19 +1030,31 @@ export function draw(c,s,me,w,h,t) {
   c.save()
   if(indoor) rect(0,0,w,h,'#122631')
   c.translate(-x,-y)
+  // 本帧现画地形（每次一小片）/ 精灵的预算：先保证画一个，之后只要本帧已花的时间不到 6ms 就继续，最多 6 个。
+  const frameStart=performance.now()
+  let built=0
+  const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
   if(indoor) c.drawImage(roomImage,0,0)
   else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
-    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++)
-      c.drawImage(chunk(i,j),i*pixels,j*pixels)
+    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
+      // 每帧只现画预算内的几块，其余先铺底色、由空闲预取补上（离镜头近的先画）。进区域淡入的暗幕下
+      // 正好把看得见的几块摊到十几帧里画完；淡入结束后也不会一帧里把剩下的全画掉造成卡顿。
+      const img=chunks.get(i+','+j) || (budget() ? chunkStep(i,j) : null)
+      if(img) c.drawImage(img,i*pixels,j*pixels)
+      else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
+    }
+  if(!indoor) prefetch(region)
   const objects=[]
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
     const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
     objects.push([v,()=>{
-      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?47:18) && b<v && v-b<(kind.length>1?98:46)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
+      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?47:18) && b<v && v-b<(kind.length>1?98:54)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
       if(fade) c.globalAlpha=.45
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
-      c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128)
+      // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
+      const key=kind+'-'+z+'-'+n
+      if(props.has(key) || budget()) c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128)
       const leafKey=i+','+j
       if(shake && !shaken.has(leafKey)){shaken.add(leafKey);fx.leaves(u,v-40,8)}
       if(!shake)shaken.delete(leafKey)
@@ -1043,19 +1074,23 @@ export function draw(c,s,me,w,h,t) {
       c.globalAlpha=1
     }])
   }
+  const lava=!indoor && look(region).lava
   if(!indoor) for (let j=Math.max(0,Math.floor(y/tile)-1);j<Math.min(map.rows.length,(y+h+56)/tile);j++)
     for (let i=Math.max(0,Math.floor(x/tile)-1);i<Math.min(map.rows[0].length,(x+w+24)/tile);i++) {
       const kind=map.rows[j][i]
-      if(kind==='T'||kind==='R') add(i,j,kind)
-      if(kind==='~') {
-        const phase=t*1.8+i*5+j*3
-        const px=i*tile+10+Math.sin(phase)*6,py=j*tile+10+Math.cos(phase)*8
-        rect(px,py,5,1,look(region).lava?'#ffe588':'#fcffea99')
-        if(look(region).lava && Math.sin(phase)>.7) art.glow(px,py,14,'#ffac3d88')
-        if(look(region).coast && Math.sin(t*2+j*.8+i*.14)>.76) {
-          rect(i*tile,py,15,1,'#fff0cd88')
-          rect(i*tile+14,py+1,8,1,'#fff0cd88')
+      // 被岩块围死、已经画成岩崖地形的格子不再叠立石；其余岩块（能翻找的、零散挡路的）都画石头。
+      if(kind==='T'||(kind==='R' && model && drawsBoulder(model,i,j))) add(i,j,kind)
+      if(kind==='~' && waterFx) {
+        // 动画层：每格一张闪光小图（各格错开相位），岸边再叠一张对应岸形的浪花。
+        const h=hash3(i,j,77), u=i*tile, v=j*tile
+        const f=(Math.floor(t*5+h*SHIMMER_FRAMES))%SHIMMER_FRAMES
+        c.drawImage(waterFx.shimmer,(h*VARIANTS|0)*tile,f*tile,tile,tile,u,v,tile,tile)
+        const b=model.blobAt(LAYER.WATER,i,j)
+        if(b>=0 && b!==FULL){
+          const g=(Math.floor(t*3.2+(i+j)*.35))%FOAM_FRAMES
+          c.drawImage(waterFx.foam,b*tile,g*tile,tile,tile,u,v,tile,tile)
         }
+        if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
     }
   for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
