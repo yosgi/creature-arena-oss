@@ -106,7 +106,13 @@ func run():
 	await settle()
 	var hud = app.screen.hud
 	check(hud.has_method("pad_input") and hud.pad_hint!="","battle shortcuts")
+	var first = hud._pad_slots()[0].card
 	await tap(JOY_BUTTON_A)
+	if first.kind == "swap":
+		check(hud._pad_swap_open() and hud.pad_swap_card_id == first.card_id, "A opens swap choices")
+		await tap(JOY_BUTTON_B)
+		check(not hud._pad_swap_open(), "B closes swap choices")
+		await tap(JOY_BUTTON_B)
 	check(hud.pad_flash_until > 0, "face button routed to card")
 	await shot("pad-battle")
 	await tap(JOY_BUTTON_START)
