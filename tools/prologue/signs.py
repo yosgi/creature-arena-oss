@@ -158,6 +158,8 @@ class Signposts:
 
     # ---- 故事目标 ----
     def goal_done(self, i, k):
+        if self.tide_story['active'] and k == 'lamplight':
+            return True  # 新旅程的电龙目标由 tide_goal 单独管理。
         if k == 'lamplight':
             return self.seen[i].get(k) == 'done'
         if SPOTS[k]['kind'] == 'gym':
@@ -177,6 +179,7 @@ class Signposts:
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
+        k = k or self.tide_goal(i)
         k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
             or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None) \
             or (ch5[0] if ch5 else None)
@@ -192,11 +195,11 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
-        s = SPOTS[k]
+        s = self.tide_goal_location(k) or SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
-        if step and k not in self.flags and self.seen[i].get(k) != '胜利':
+        if step and k not in self.flags and self.seen[i].get(k) != '胜利' and not (k=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags):
             s = SPOTS[step]
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']

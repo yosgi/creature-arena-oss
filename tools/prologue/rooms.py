@@ -20,7 +20,6 @@ class Room:
         self.clients=[None,None]
         self.last=time.monotonic()
         self.change=True
-        self.task=None
         self.latest=[None,None]
         self.encounters=[None,None]
         self.absent=None
@@ -86,16 +85,13 @@ class Room:
         if field and field.fights[i]:
             f=field.fights[i]
             return f.game,f.seats.index(i) if isinstance(f,Trial) else 0
-        return self.game.fight,i
+        return None,i
 
     def count_matches(self):
-        if self.game.field:
-            return len({f for f in self.game.field.fights if f})
-        return int(bool(self.game.fight))
+        if not self.game.field:return 0
+        return len({f for f in self.game.field.fights if f})
 
     def close_matches(self):
-        if self.game.fight:
-            self.game.fight.close()
         if self.game.field:
             for f in self.game.field.fights:
                 if f:
@@ -140,10 +136,6 @@ class Room:
         elif self.game.kind=='lobby' or (self.match(i)[0] and name in ('load','mount')) or self.running():
             self.game.act(i,action)
             if self.game.field and not self.saved_at:self.save()
-        self.change=True
-
-    async def advance(self):
-        await self.game.advance_match()
         self.change=True
 
     async def broadcast(self):
@@ -197,7 +189,6 @@ def drop_room(rooms,code,r):
     """把出错的房间从表里摘掉、关掉对战，断开两边的连接（返回要等的关闭协程）。自己再出错也不往外抛。"""
     if rooms.get(code) is r:del rooms[code]
     try:
-        if r.task and not r.task.done():r.task.cancel()
         r.close_matches()
     except Exception:
         logging.exception('Closing matches of a failed room')
@@ -238,27 +229,15 @@ async def loop(app):
                         r.saved_at=now
                 if r.running():
                     r.absent=None
-                    if r.game.fight:
-                        if counter%substeps==0:
-                            if not r.task or r.task.done():
-                                r.task=asyncio.create_task(r.advance())
-                            r.change=True
-                    else:
-                        r.change |= r.game.tick(dt if fast else .075)
-                        if r.game.field and counter%substeps==0:
-                            r.step_field(True)
+                    r.change |= r.game.tick(dt if fast else .075)
+                    if r.game.field and counter%substeps==0:
+                        r.step_field(True)
                 elif r.game.field and r.count_matches():
                     if r.absent is None:r.absent=now
                     duel=r.paused_duel()
                     if duel and any(r.connected()) and now-r.absent>DUEL_WAIT:
                         r.end_duel(duel,'好友迟迟没有回来，约战取消了。')
                     elif now-r.absent>600:r.step_field(False)
-                elif r.game.fight:
-                    if r.absent is None:r.absent=now
-                    if now-r.absent>600 and r.game.fight.process and not r.game.fight.lock:
-                        r.game.fight.close()
-                        r.game.go(r.game.index)
-                        r.change=True
                 if r.change or counter%(100*substeps)==0:
                     r.change=False
                     sends.append(r.broadcast())
@@ -289,9 +268,6 @@ async def join(app,ws,data,ip):
             if code not in rooms and not (saves.directory(bool(app.get('lan')))/(code+'.gz')).exists():break
         rooms[code]=Room()
         rooms[code].path=saves.directory(bool(app.get('lan')))/(code+'.gz')
-        # Old clients may omit chapter or request a retired preview. All new
-        # rooms use the field. Rejoining never changes an existing room.
-        rooms[code].game.explore=True
     if type(code)!=str or (code not in rooms and (len(code)!=8 or any(c not in alphabet for c in code))):
         return await error('房间不存在或已结束，请核对邀请码')
     if code not in rooms:

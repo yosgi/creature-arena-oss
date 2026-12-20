@@ -26,6 +26,7 @@ const look = z => index?.looks?.[z] || {}
 const landOf = z => look(z).land || '#9cc76e'
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let map, art, tile, width, height, terrain, send, beep, toast, portrait, state, seat, selected, target
+let storyPoint=null, storyLine=0
 const ids = {}, frames = new Map(), companions = new Map(), chunks = new Map(), props = new Map()
 let view, effects = [], marker, lastTime, notice, lastCode, pendingUntil = 0, lastGain = null
 // 同屏双人的镜头。couch.js 每帧给出两人的位置（同一份插值），上层画面只画自己那一半。
@@ -82,7 +83,9 @@ export function reset() {
   lastGain=null
   fishing.forget()
   region=requested=-1
-  $('ui').classList.remove('indoors')
+  $('ui').classList.remove('indoors','story-talking')
+  storyPoint=null
+  storyLine=0
   state = view = selected = target = marker = lastCode = null
   clearTimeout(notice)
   dismissReward()
@@ -918,6 +921,9 @@ export function mount(ui, transmit, message, sound, icon) {
   toast=message
   beep=sound
   portrait=icon
+  storyPoint=null
+  storyLine=0
+  ui.classList.remove('story-talking')
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
     '<button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>菜单</button><button id="journalQuick" aria-haspopup="dialog" title="手记（J）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>手记</button><div id="fieldWallet"><div id="fieldMoney"><span>金币</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="切换球"></button></div></div><section id="requestBar" hidden><span id="requestText"></span>'+
     '<button class="gold" id="acceptTrip">接受<small class="keyHint">Y</small></button><button id="declineTrip">婉拒</button></section>'+
@@ -930,6 +936,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
+    '<section id="storyDialogue" role="region" aria-label="剧情对话" hidden></section>'+
     '<dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="菜单分页">'+
     MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('')+
     '</nav><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
@@ -2065,6 +2072,93 @@ function guide(tab='next'){
 function guideKey(a){
   return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
+export function storyActive() {
+  return !!$('storyDialogue') && !$('storyDialogue').hidden
+}
+function closeStory() {
+  storyPoint=null
+  storyLine=0
+  const box=$('storyDialogue')
+  if(box) box.hidden=true
+  $('ui').classList.remove('story-talking')
+}
+function chooseStory(point, command) {
+  closeStory()
+  send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?undefined:[point.ticket,command])
+}
+function advanceStory() {
+  if(!storyPoint || storyLine>=storyPoint.dialogue.length-1)return
+  storyLine++
+  paintStory()
+}
+function paintStory() {
+  const box=$('storyDialogue'), point=storyPoint
+  if(!box || !point)return
+  const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
+  const who=state.players.find(p=>p.name===row.speaker)
+  box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
+    '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
+  const cv=box.querySelector('canvas')
+  const residentLook={'乔叔':10,'海音':6,'麦子':11}[row.speaker]
+  if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
+  else if(row.speaker==='电龙'){cv.hidden=false;portrait(cv,ids.ampharos,true)}
+  box.querySelector('strong').textContent=row.speaker||point.title
+  box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
+  box.querySelector('p').textContent=row.text
+  box.querySelector('p').onclick=last?null:advanceStory
+  const choices=box.querySelector('.storyChoices')
+  if(!last){
+    const next=document.createElement('button')
+    next.id='storyNext';next.className='gold';next.textContent='继续 ›';next.onclick=advanceStory
+    choices.append(next)
+  }else{
+    for(const [cmd,label] of point.buttons){
+      const button=document.createElement('button')
+      button.textContent=label;button.dataset.resolve=cmd
+      if(!choices.childElementCount)button.className='gold'
+      button.onclick=()=>chooseStory(point,cmd)
+      choices.append(button)
+    }
+    if(!choices.childElementCount){
+      const button=document.createElement('button')
+      button.className='gold';button.textContent='继续';button.onclick=()=>chooseStory(point,'dismiss')
+      choices.append(button)
+    }
+  }
+  const back=document.createElement('button')
+  back.id='storyBack';back.className='storyBack';back.textContent='返回';back.onclick=()=>chooseStory(point,'dismiss')
+  choices.append(back)
+}
+function updateStory(point) {
+  const box=$('storyDialogue')
+  if(!box)return
+  if(!point?.dialogue?.length){if(storyPoint)closeStory();return}
+  if(storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
+  if(storyPoint?.ticket!==point.ticket)storyLine=0
+  storyPoint=point
+  storyLine=Math.min(storyLine,point.dialogue.length-1)
+  box.hidden=false
+  $('ui').classList.add('story-talking')
+  paintStory()
+}
+export function storyKey(key) {
+  if(!storyActive())return false
+  const box=$('storyDialogue'), buttons=[...box.querySelectorAll('button')]
+  if(key==='escape')$('storyBack').click()
+  else if(key==='enter'||key===' '||key==='e'){
+    const current=box.contains(document.activeElement)?document.activeElement:null
+    if($('storyNext'))$('storyNext').click()
+    else if(current?.tagName==='BUTTON')current.click()
+    else if(buttons.length===2)buttons[0].click()
+    else buttons[0]?.focus()
+  }else if(['arrowleft','arrowright','arrowup','arrowdown'].includes(key)){
+    const current=buttons.indexOf(document.activeElement)
+    const offset=key==='arrowleft'||key==='arrowup'?-1:1
+    buttons[(current<0?0:(current+offset+buttons.length)%buttons.length)]?.focus()
+  }
+  return true
+}
+
 function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
   if(sheet.open && $('crew') && $('crew').dataset.key!==crewKey(a,state.scene.book)){
@@ -2072,14 +2166,17 @@ function tripUpdate(a){
     partyPage()
   }
   if(sheet.open && $('guide') && $('guide').dataset.signature!==guideKey(a))guide($('guide').dataset.tab)
-  if(point){
+  updateStory(point)
+  if(point?.dialogue){
+    if(sheet.dataset.site){delete sheet.dataset.site;if(sheet.open)sheet.close()}
+  }else if(point){
     const key=JSON.stringify(point)
     if(sheet.dataset.site!==key){
       sheet.dataset.site=key
       $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
         (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
         (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
-        '<p>'+point.text+'</p>'+
+        '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
         (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">馆主战无法撤退。落败会扣除一半金币。</p>':'')+
         '<div class="pointButtons"></div></section>'
       for(const [cmd,label] of point.buttons){

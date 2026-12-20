@@ -45,13 +45,10 @@ let partners,
   // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
   clientBuild = '',
   stale = false
-const lamps = ['金', '蓝', '红'],
-  colors = ['#ffce53', '#80e1ff', '#ff9685']
 let ws,
   code = '',
   me = 0,
   state = null,
-  places,
   signature = '',
   look = 0,
   nick = '',
@@ -107,14 +104,7 @@ function syncBook(next) {
       remember('prologue.companions', JSON.stringify([...discoveries]))
     }
   }
-  if (!next.preview && next.results?.duel && ['photo','tickets','end'].includes(next.scene.kind)) {
-    const memory = {
-      code, players: next.players.map(({name, look, owned}) => ({name, look, owned:[owned[0]]})),
-      votes: next.motto, win: next.win, tickets: next.tickets, decisions: next.decisions,
-      keeper: next.keeper, results: next.results
-    }
-    remember('journey.album', JSON.stringify([memory, ...memories().filter(m => m.code !== code)]))
-  }
+
 }
 
 function memories() {
@@ -262,7 +252,7 @@ function music() {
     song.loop = true
     track = current
   }
-  song.volume = (state?.scene.kind === 'letter' || state?.resting ? .045 : state?.fight ? .13 : .24) * audio.getVolumes().master
+  song.volume = (state?.resting ? .045 : .24) * audio.getVolumes().master
   if (song.paused) song.play().catch(() => {})
 }
 $('sound').onclick = () => {
@@ -616,21 +606,17 @@ function connect(id) {
       art.loadWild(keys).catch(()=>toast('部分伙伴图像加载失败'))
     }
     if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
-        (!state.explore || state.scene.duel || state.scene.kind==='pick'))
+        (state.scene.duel || state.scene.kind === 'pick'))
       overlay('好友暂时离线，冒险已暂停', true)
     else pause.hidden = true
     if (old?.fight && !state.fight) engine.stop()
-    const storyPreload = !state.explore && (state.scene.kind === 'pick' ||
-      (state.players[me].partner >= 0 && !state.atPier && !state.marill))
-    if (state.fight || storyPreload) engine.preload()
+    if (state.fight) engine.preload()
     if (state.fight) engine.sync(data)
     const next = JSON.stringify([
       state.rev,
       state.ready,
       state.canSolo,
       state.online,
-      state.scene.lit,
-      state.scene.track,
       state.fight?.id,
     ])
     if (signature !== next) {
@@ -641,26 +627,13 @@ function connect(id) {
         stick = null
         walking = false
         stepAt = Date.now()
-        if (state.scene.cue === 'hatch') {
-          beep('evolve')
-        } else if (state.scene.kind === 'letter' || state.scene.cue === 'lastGone') {
-          if (enabled) audio.duck(0.6, 3)
-          beep('loss')
-        } else if (state.scene.cue === 'knock') {
-          beep('door')
-        } else if (['depart','lastCall','arrival'].includes(state.scene.cue) || state.scene.connected) {
-          beep('notice')
-        } else if (state.scene.cue === 'alarm') {
-          for (const beat of [0, 0.32, 0.64]) beep('notice', 0, beat)
-        } else if (state.outcome?.evolutions.length) {
-          beep('evolve')
-        } else if (state.scene.kind === 'wildResult') {
+        if (state.scene.kind === 'wildResult') {
           if (state.scene.badge) beep('evolveFanfare')
           else beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
         } else beep('confirm')
       }
       signature = next
-      if (state.rev !== old?.rev || !$('go')) paint()
+      paint()
       music()
     }
     update()
@@ -723,7 +696,7 @@ function lobby() {
       btn('copy', inviting ? '复制链接' : '复制邀请链接') +
       '</div>' +
       (inviting ? lanInvitation() : '') +
-      '<h2>' + (state.explore ? '自由探索 · ' : '') + '选择训练家</h2><div class="faces">' +
+      '<h2>自由探索 · 选择训练家</h2><div class="faces">' +
       Array.from(
         { length: 8 },
         (_, i) =>
@@ -802,7 +775,7 @@ function picker() {
   const scroll = $('grid')?.scrollTop || 0
   if (mine && Array.isArray(state.scene.pending)) choice = [...state.scene.pending]
   panel(
-    '<div class="picker-top"><div class="badge">' + (state.preview ? '枫桥镇' : '海风研究所') +
+    '<div class="picker-top"><div class="badge">海风研究所' +
     '</div><h2>选一只同行的伙伴</h2></div>' +
       '<div class="picks" id="grid">' +
       partners
@@ -855,21 +828,6 @@ function picker() {
   $('grid').scrollTop = scroll
   on('ok', () => (mine ? send('cancel') : ok(choice)))
 }
-function fieldTeam() {
-  const id = state.players[me].partner
-  const party = $('party')
-  if (!party || id < 0 || party.firstChild) return
-  const name = partners[id].name
-  party.innerHTML = '<button id="lead' + id + '" aria-label="查看' + name + '">' +
-    '<canvas width="48" height="48"></canvas><span>Lv.' + state.journal[id].level + '</span></button>'
-  art.portrait(party.firstChild.firstChild, id, true)
-  on('lead' + id, () => journal(id))
-}
-// ---- 野外 / 挑战的结算：逐只列出经验、升级、进化，再播进化仪式 ----
-const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
-const resultsAnimated = new Set()
-let resultRun = null
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 function growthRows(a) {
   // 旧服务端没有 growth：用 before/after 拼出领队一行。
   if (a.growth) return a.growth
@@ -985,106 +943,9 @@ function wildResult(a) {
     })
   })
 }
-function battleResult(mine, wait) {
-  const { scene, outcome } = state
-  const retry = scene.kind === 'retry'
-  const title = retry ? scene.text.split('。', 1)[0] :
-    scene.winner ? (scene.battle === 'post' ? '邮路练习' : '果园小径') +
-      ({A:'　胜利',B:'　落败'}[scene.winner] || '　平手') :
-    scene.battle === 'gym' ? '获得枫桥徽章' : scene.battle === 'rescue' ? '救援成功' : '劲敌战结束'
-  const id = state.players[me].partner
-  const mon = partners[id]
-  let summary = ''
-  if (outcome) {
-    const { start, level, gained, evolutions } = outcome
-    const { value, max, label } = levelProgress(state.journal[id])
-    const previous = level > start ? '<span>Lv.' + start + ' → </span>' : ''
-    const gain = gained ? '+' + gained + ' EXP' : ''
-    const row = evolutions.map(j =>
-      '<div class="evolution"><b>进化</b><span>' +
-      mon.stages[j] + ' → ' + mon.stages[j + 1] + '</span></div>'
-    ).join('')
-    summary = '<div class="growth"><canvas id="partner" width="48" height="48"></canvas>' +
-      '<div><strong>' + mon.name + '</strong><div class="level">' + previous + '<b>Lv.' + level + '</b></div></div>' +
-      '</div><div class="experience"><div><span>' + gain + '</span><span>' +
-      label + '</span></div>' +
-      '<progress aria-label="伙伴经验" max="' + max + '" value="' + value + '"></progress></div>' + row
-  }
-  panel('<h3>' + title + '</h3>' + summary +
-    btn('ok', retry && !mine ? '再试一次' : wait, 'gold'), 'battle-result')
-  if (outcome) art.portrait($('partner'), id, true)
-  $('ok').disabled = mine
-  on('ok', () => ok())
-}
-function rails(a, mine, wait) {
-  const edges = ['上、右', '右、下', '下、左', '左、上']
-  const tiles = a.track.map((angle, i) => {
-    const own = (i % 4 < 2 ? 0 : 1) === me
-    return '<button id="rail' + i + '" data-angle="' + angle + '" aria-label="轨道 ' +
-      (i + 1) + '，' + edges[angle] + '"' + (own && !a.connected ? '' : ' disabled') +
-      '><svg viewBox="0 0 60 60" style="transform:rotate(' + angle*90 + 'deg)" aria-hidden="true">' +
-      '<path d="M30 0 A30 30 0 0 0 60 30" stroke="#241e22" stroke-width="17" stroke-dasharray="4 4" fill="none"/>' +
-      '<path d="M25 0 A35 35 0 0 0 60 35 M35 0 A25 25 0 0 0 60 25" stroke="currentColor" stroke-width="3" fill="none"/>' +
-      '</svg></button>'
-  }).join('')
-  const cart = a.connected ? '<svg class="cart" viewBox="0 0 240 120" aria-hidden="true">' +
-    '<g><rect x="-11" y="-8" width="22" height="16" rx="3" stroke="#4a221a" stroke-width="2" fill="#e85838"/>' +
-    '<rect x="-6" y="-5" width="12" height="10" fill="#ffda8c"/>' +
-    '<animateMotion dur="1.65s" fill="freeze" rotate="auto" path="M0 30 Q30 30 30 60 C30 100 90 100 90 60 C90 20 150 20 150 60 C150 100 210 100 210 60 Q210 30 240 30"/></g></svg>' : ''
-  panel('<strong>' + (a.connected ? '道岔接通' : '转动弯轨，接通两端') +
-    '</strong><div class="rail-names"><span>' + state.players[0].name + '</span><span>' +
-    state.players[1].name + '</span></div><div class="rails">' + tiles + cart +
-    '</div>' + (a.connected ? btn('ok', wait, 'gold') : ''), 'switchboard')
-  for (let i=0; i<8; i++) on('rail'+i, () => send('turn', {tile:i, angle:a.track[i]}))
-  if (a.connected) {
-    $('ok').disabled = mine
-    on('ok', () => ok())
-  }
-}
-
-function ticketPage(mine, wait) {
-  panel('<strong>第一章　第一次离开家</strong>' +
-    '<canvas id="souvenir" width="900" height="738" aria-label="枫桥徽章和两张回程票"></canvas>' +
-    '<div class="row">' + btn('save','保存车票') + btn('ok',mine ? wait : '进入第二章','gold') + '</div>', 'ticket-page')
-  // The trainer who paid for the ice bought ticket 01 first.
-  const seats = state.win === 0 ? [1, 0] : [0, 1]
-  art.tickets($('souvenir'), seats.map(i => state.players[i]), seats.map(i => state.tickets[i]))
-  on('save', () => {
-    const link = document.createElement('a')
-    link.href = $('souvenir').toDataURL()
-    link.download = '枫桥站 · 六点十分.png'
-    link.click()
-  })
-  $('ok').disabled = mine
-  on('ok', () => ok())
-}
-
-function chapterEnd() {
-  const {players, keeper, pet, decisions} = state
-  const outcome = keeper == null ? '栗子在阿枫家住下了。' : '栗子加入了' + players[keeper].name + '的队伍。'
-  panel('<strong>第二章　被遗弃的伙伴</strong>' +
-    '<canvas id="souvenir" width="900" height="600" aria-label="栗子的明信片"></canvas>' +
-    '<div class="letters">' + players.map((p,i) => '<div>' + p.name +
-        (decisions[i] === 0 ? '　邀栗子一起旅行' : '　想送栗子去阿枫家') + '</div>').join('') + '</div>' +
-    '<div class="row">' + btn('save','保存明信片') + btn('ok','返回标题','gold') + '</div>', 'ticket-page station-end')
-  art.farewell($('souvenir'),players,pet,keeper,outcome)
-  on('save', () => {
-    const link = document.createElement('a')
-    link.href = $('souvenir').toDataURL()
-    link.download = '枫桥站 · 栗子.png'
-    link.click()
-  })
-  on('ok', reset)
-}
-
 function paint() {
-  const a = state.scene,
-    k = a.kind,
-    mine = state.ready[me],
-    other = state.players[1 - me].name
+  const a = state.scene, k = a.kind
   ui.dataset.kind = k
-  ui.dataset.step = state.step
-  const wait = mine ? '等待' + other + '…' : '继续　›'
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
   if (k === 'field') {
@@ -1093,160 +954,15 @@ function paint() {
     return
   }
   if (k === 'wildResult') return wildResult(a)
-  if (k === 'result' || k === 'retry') return battleResult(mine, wait)
-  if (k === 'talk') {
-    ui.innerHTML =
-      '<section class="dialog card"><h3>' +
-      (a.speaker != null ? '<canvas id="speaker" width="48" height="48"></canvas>' : '') +
-      a.who +
-      '</h3><p>' +
-      a.text + '</p>' +
-      (a.cue === 'exchange' ? '<div class="letters">' + state.tickets.map((v,i) =>
-        '<div>' + state.players[i].name + '　<span>「' + v + '」</span></div>').join('') + '</div>' : '') +
-      btn('ok', wait, 'gold') +
-      '</section>'
-    $('ok').disabled = mine
-    if (a.speaker != null) art.portrait($('speaker'), a.speaker)
-    on('ok', () => ok())
-    ui.querySelector('.dialog').onclick = (e) => {
-      if (!e.target.closest('button') && Date.now() - stepAt > 160) $('ok').click()
-    }
-    return
-  }
-  if (k === 'rails') return rails(a, mine, wait)
-  if (k === 'tickets') return ticketPage(mine,wait)
-  if (k === 'end') return chapterEnd()
-  if (k === 'letter') {
-    panel('<article class="station-letter"><small>枫桥站　亲启</small><p></p><strong>阿禾</strong></article>' +
-      btn('ok',wait,'gold'), 'envelope')
-    ui.querySelector('article p').textContent = a.text
-    $('ok').disabled = mine
-    on('ok', () => ok())
-    return
-  }
-  if (['vote','ticket','inspect','homeChoice'].includes(k)) {
-    panel(
-      (k === 'ticket' ? '<div class="stub"><strong>枫桥　→　潮汐镇</strong><b>18:10</b></div>' : '') +
-      '<h3>' + a.text +
-        '</h3><div class="choice">' +
-        (mine ? '<p>' + wait + '</p>' : a.options.map((o, i) => btn('v' + i, o)).join('')) +
-        '</div>',
-    )
-    on('v0', () => ok(0))
-    on('v1', () => ok(1))
-    return
-  }
-  if (k === 'photo' || k === 'postcard') {
-    const end = k === 'postcard',
-      p = state.players
-    const notes = state.notes.map((v, i) => p[i].name + '　「' + v + '」')
-    if (end && state.notes[0] === state.notes[1])
-      notes.splice(0, 2, '「' + state.notes[0] + '」')
-    panel(
-      (end ? '<h2>出发日</h2>' : '') +
-        '<div class="photo"><canvas id="pic" width="320" height="174"></canvas>' +
-        p[0].name +
-        '　&　' +
-        p[1].name +
-        '　·　潮汐镇</div>' +
-        (end
-          ? '<div class="sep">' +
-            notes.map(v => '<p>' + v + '</p>').join('') +
-            '</div><strong>序章 完</strong>'
-          : '') +
-        '<div class="row">' +
-        btn('save', '保存合照') +
-        btn('ok', end && !mine ? '进入第一章' : wait, 'gold') +
-        '</div>',
-    )
-    art.photo($('pic'), p, state.motto, end)
-    $('ok').disabled = mine
-    on('save', () => {
-      const out = document.createElement('canvas')
-      out.width = 960
-      out.height = 620 + notes.length * 56
-      const g = out.getContext('2d')
-      g.fillStyle = '#fff6d8'
-      g.fillRect(0, 0, out.width, out.height)
-      g.imageSmoothingEnabled = false
-      g.drawImage($('pic'), 18, 18, 924, 502)
-      g.fillStyle = '#293644'
-      g.font = 'bold 32px sans-serif'
-      g.textAlign = 'center'
-      g.fillText(p[0].name + ' & ' + p[1].name + '　·　潮汐镇', 480, 582, 890)
-      notes.forEach((v, i) => g.fillText(v, 480, 642 + i * 56, 890))
-      const link = document.createElement('a')
-      link.href = out.toDataURL()
-      link.download = '潮汐镇的合照.png'
-      link.click()
-    })
-    on('ok', () => ok())
-    return
-  }
-  if (k === 'signal') {
-    const read = a.role === 'read',
-      lit = a.lit,
-      show = read ? a.color : lit[0]
-    const pressedLamp = lit[read ? 0 : 1]
-    panel(
-      '<div class="badge">旧灯塔　' +
-        a.done +
-        ' / 6</div><h2>' +
-        (read ? (lit.length === 1 ? '等待回应…' : '发信号') : '转动透镜') +
-        '</h2>' +
-        '<div class="signal" style="background:' +
-        (colors[show] || '#80949e') +
-        '">' +
-        (show == null ? '等待灯光…' : lamps[show] + '色') +
-        '</div>' +
-        '<div class="row lamps">' +
-        lamps
-          .map(
-            (v, i) => '<button id="lamp' + i + '" style="background:' + colors[i] + '">' + v + '</button>',
-          )
-          .join('') +
-        '</div>' +
-        (lit.length === 2 ? '<small role="status">信号没对上</small>' : ''),
-    )
-    lamps.forEach((_, i) => {
-      $('lamp' + i).setAttribute('aria-pressed', pressedLamp === i)
-      on('lamp' + i, () => {
-        send('lamp', i)
-        beep(360 + i * 170, 0.4)
-      })
-      $('lamp' + i).disabled = !read && !lit.length
-    })
-    return
-  }
-  if (state.fight) {
+  if (k === 'wildFight') {
     clearTimeout(timer)
-    $('toast').hidden=true
-    ui.innerHTML =
-      '<div class="center card stack" id="loading"><h2>' +
-      (k === 'wildFight' ? a.trial || '野外对战 · ' + field.formName(a.key) : k === 'duel' ? '劲敌战' : k === 'gym' ? '枫桥道馆' : k === 'post' ? '邮路练习' : k === 'orchardBattle' ? '果园小径' : '码头救援') +
+    $('toast').hidden = true
+    ui.innerHTML = '<div class="center card stack" id="loading"><h2>' +
+      (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
-    if (k === 'wildFight') field.battleUI(ui,a,send)
+    field.battleUI(ui, a, send)
     engine.update()
-    return
   }
-  const name = places[a.target][2]
-  const task = k === 'split' ? (me ? '取回灯片' : '取回透镜') : a.goal
-  ui.innerHTML =
-    '<button class="mission" id="objective"><strong>' +
-    (a.target === 'yard' ? '去广场会合' : task) +
-    '</strong></button>' +
-    '<div id="party"></div><div class="stick" id="stick"><div></div></div><div class="actions">' +
-    (state.solo ? '' : btn('follow', '找 ' + other)) +
-    btn('go', '前往 ' + name, 'gold') +
-    '</div>'
-  on('follow', () => send('move', 'friend'))
-  on('objective', () => $('go').click())
-  on('go', () => {
-    if (state.ready[me]) return send('cancel')
-    if (near()) return ok()
-    send('move', 'goal')
-  })
-  bindStick()
 }
 function bindStick() {
   const pad = $('stick')
@@ -1278,50 +994,21 @@ function bindStick() {
     steer()
   }
 }
-function near() {
-  const [x, y] = state.players[me].pos,
-    [a, b] = places[state.scene.target]
-  // Let the shortcut finish its last steps. A manual interaction never repositions anyone.
-  const dest = state.scene.dest
-  if (dest && Math.hypot(dest[0] - a, dest[1] - b) <= 16) return false
-  return Math.hypot(a - x, b - y) <= 36
-}
 function update() {
   routeLabel()
   if (state.scene.kind === 'field') {
     field.update(state, me)
     return runIndicator()
   }
-  if ($('go')) {
-    const a = state.scene
-    $('go').textContent = state.ready[me]
-      ? state.solo
-        ? '等同伴 · 取消'
-        : '等待好友 · 取消'
-      : near()
-        ? a.button
-        : '前往 ' + places[a.target][2]
-    $('go').classList.toggle('arrived', near() && !state.ready[me])
-    $('stick').classList.toggle('inactive', state.ready[me])
-    fieldTeam()
-    for (const b of $('party').children) b.disabled = state.ready[me]
-    if ($('follow')) {
-      $('follow').disabled = state.ready[me]
-      $('follow').textContent = (state.ready[1 - me] ? '已到 · 找 ' : '找 ') + state.players[1 - me].name
-    }
-  }
   if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }
 $('world').onpointerdown = (e) => {
+  if(field.storyActive())return
   if ($('throwBall') && pause.hidden) return field.tap(e)
-  if (!$('go') || state.ready[me] || !pause.hidden) return
-  const dest = art.position(e.clientX, e.clientY, state.scene.target, state.maple)
-  if (dest === 'goal' && near()) ok()
-  else if (dest) send('move', dest)
 }
 function steer() {
-  if (ui.querySelector('dialog[open]') || !$('stick') || !pause.hidden || state.ready[me]) return
+  if (field.storyActive() || ui.querySelector('dialog[open]') || !$('stick') || !pause.hidden || state.ready[me]) return
   const down = (a, b) => Number(!!(pressed[a] || pressed[b]))
   const [dx, dy] = stick || [
     down('d', 'arrowright') - down('a', 'arrowleft'),
@@ -1346,6 +1033,9 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
+  if (field.storyActive()){
+    e.preventDefault();if(!e.repeat)field.storyKey(k);return
+  }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
       !ui.querySelector('dialog[open]') && field.dismissReward()) {
     e.preventDefault()
@@ -1402,10 +1092,10 @@ window.onkeydown = (e) => {
     }
     return
   }
-  if ((k === ' ' || k === 'enter') && ($('go') || $('ok'))) {
-    if (e.target.matches('button:focus-visible') && e.target !== $('go') && e.target !== $('ok')) return
+  if ((k === ' ' || k === 'enter') && $('ok')) {
+    if (e.target.matches('button:focus-visible') && e.target !== $('ok')) return
     e.preventDefault()
-    if (!e.repeat && Date.now() - stepAt > 160) ($('ok') || $('go')).click()
+    if (!e.repeat && Date.now() - stepAt > 160) $('ok').click()
   }
 }
 window.onkeyup = (e) => {
@@ -1431,7 +1121,7 @@ function draw(now = 0) {
   lastNow = now
   // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
   const low = field.fx.quality === 'low'
-  const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : walking || state?.scene.dest ? 14 : 30
+  const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : 30
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
     if (!state?.fight || !engine.frame?.classList.contains('active')) art.draw(state, me)
@@ -1512,11 +1202,7 @@ const engine = (window.prologueEngine = {
       if (this.showing === fight.id) send('mount', fight.id)
     }
     if (frame) {
-      // Always bind the visible hand to the active party slot, including on reconnect.
-      const unit = frame.state.units[frame.state.active[frame.side]]
-      const index = unit && state.players[me].team[unit.slot]
-      const growth = state.journal?.[index]
-      frame.evolutionLocked = state.explore || growth?.gates?.[unit?.evolution_stage - 1] !== 0
+      frame.evolutionLocked = true
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       if (this.loaded) this.push(frame)
       else this.buffer = frame
@@ -1774,6 +1460,11 @@ function padInput(p) {
     return
   }
   padArenaHint = ''
+  if(field.storyActive() && pause.hidden){
+    if(padWalking){padWalking=false;stick=null}
+    if(p.press.a && $('storyNext')){ $('storyNext').click();pad.clear();return }
+    return padMenu($('storyDialogue'),p)
+  }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
   const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
   if (free) {
@@ -1819,7 +1510,7 @@ window.couchApi = {
       kind: state?.scene.kind || '',
       fight: !!(state?.fight && engine.frame?.classList.contains('active')),
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
-      menu: !!ui.querySelector('dialog[open]') || !pause.hidden,
+      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden,
     }
   },
   join(room) {
@@ -1865,7 +1556,6 @@ async function boot() {
         // The regular connection works even without the optional LAN transport.
       }
     }
-    places = data.places
     outdoorCount = data.field?.zones?.length ?? outdoorCount
     zoneMusic = (data.field?.looks || []).map(look => look.music)
     regionIds = data.field?.regionIds || []

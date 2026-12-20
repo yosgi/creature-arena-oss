@@ -9,7 +9,6 @@ from build_id import client_build
 from roster import PARTNERS
 from wild import WORLD
 from regions import MAPS
-from story import PLACES, BLOCKS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'cloudflare'))
 from stream_parts import package_assets
@@ -28,7 +27,7 @@ def package(site, ws_url):
     for i,region in enumerate(MAPS):
         (out/f'region-{i}.json').write_text(json.dumps(region,ensure_ascii=False))
     # build：这份客户端的构建号（ARENA_SOURCE_COMMIT，和 EC2 上的 .deploy_commit 是同一个提交），见 build_id.py。
-    info = dict(roomUrl=ws_url, places=PLACES, blocks=BLOCKS, partners=PARTNERS, field=WORLD, sprites=sprites,
+    info = dict(roomUrl=ws_url, partners=PARTNERS, field=WORLD, sprites=sprites,
                 build=client_build(FILES))
     (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
     _, loader = package_assets((p for p in FILES.values() if p.parent == BUNDLE), arena)

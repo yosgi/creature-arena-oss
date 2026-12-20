@@ -85,7 +85,7 @@ class Encounter:
         self.partner = partner
         self.target = target
         self.game = Match([[unit['family']] for unit in lineup], True, opponents=[],
-                          gates=[list(REQUIREMENTS),list(REQUIREMENTS)],retry_balls=0)
+                          gates=[list(REQUIREMENTS),list(REQUIREMENTS)])
         # Field evolution happens between fights, never via an in-battle card.
         self.game.spec['field'] = lineup
         self.game.meta['count'] = 1.5

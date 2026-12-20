@@ -95,10 +95,6 @@ func _initialize():
 	# 护盾、进化、伙伴、换人都是训练家的牌；它自己的招式（含满级后自动放的绝招）仍由单位 AI 照常驱动。
 	var wild: bool = spec.has("field")
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
-	# With no bench, let a defeated pair spend their unlocked evolutions earlier on retry.
-	if coop and int(spec.get("retry_balls", 0)) > 0:
-		for side in sides:
-			runner.sim.rules.add_pokeball_progress(runner.sim,side,float(spec.retry_balls),"rescue_retry")
 	if auto_seats[1]:
 		runner.enable_tactics(sides[1], "default")
 	if coop:

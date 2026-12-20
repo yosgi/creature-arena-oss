@@ -220,7 +220,6 @@ class DuelDropout(unittest.TestCase):
         from trials import Trial
         r = Room()
         g = r.game
-        g.explore = True
         for i in (0, 1):
             g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小'+str(i), look=i)))
         for i in (0, 1):

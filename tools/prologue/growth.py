@@ -12,7 +12,7 @@ PROGRESSION = json.loads((Path(__file__).resolve().parent/'progression.json').re
 REQUIREMENTS = tuple(PROGRESSION['evolution']['default'])
 # 新家族按基础形态的物种键单独配置，如 {'sproutling': (14, 26)}。
 FAMILY_REQUIREMENTS = {k: tuple(v) for k, v in PROGRESSION['evolution']['families'].items()}
-# 0–1 枚徽章时的等级上限，也是旧线性剧情（Collection）的上限：首小时手感不变。
+# 0–1 枚徽章时的等级上限。
 MAX_LEVEL = 10
 # 按徽章数的上限表（下标 = 徽章数），以及四天王通关后的上限。
 CAP_BY_BADGES = tuple(PROGRESSION['level_cap']['by_badges'])
@@ -73,15 +73,6 @@ SPECIES = {
     'zubat': ('medium-fast', 49), 'magikarp': ('slow', 40),
 }
 
-# The same encounter defines the referee's roster, its gates and the reward.
-ENCOUNTERS = {
-    'rescue': (('zubat', 2), ('magikarp', 3)),
-    'gym': (('growlithe', 4), ('mareep', 4)),
-    'post': (('torchic', 4), ('mudkip', 4)),
-    'orchardBattle': (('psyduck', 5), ('chikorita', 5)),
-}
-
-
 def total_xp(group, level):
     if level == 1:
         return 0
@@ -100,7 +91,7 @@ CURVES = {group: tuple(total_xp(group,n) for n in range(1,LEVEL_LIMIT+1))
 
 
 def thresholds(index):
-    # 旧线性剧情的成长册仍然只到 MAX_LEVEL 级。
+    # 首页伙伴册的初始伙伴预览只到 MAX_LEVEL 级。
     group,_ = SPECIES[PARTNERS[index]['id']]
     return CURVES[group][:MAX_LEVEL]
 
@@ -127,13 +118,3 @@ def describe(index, xp):
     gates = evolution_gates(level)[:len(stages)-1]
     return dict(level=level, xp=xp, cap=curve[-1], gates=gates,
                 floor=curve[level-1], next=curve[level] if level<MAX_LEVEL else None)
-
-
-class Collection:
-    def __init__(self):
-        self.records = {}
-
-    def earn(self, team, amount):
-        for index in team:
-            xp = self.records.get(index, {}).get('xp', 0)
-            self.records[index] = describe(index, xp + amount)

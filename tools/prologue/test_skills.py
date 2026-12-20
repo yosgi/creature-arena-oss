@@ -435,7 +435,6 @@ class Saves(unittest.TestCase):
         r.path = Path(folder)/'save.gz'
         r.tokens = ['Alice', 'Bob']
         g = r.game
-        g.explore = True
         for i in (0, 1):
             g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小'+str(i), look=i)))
         for i in (0, 1):
@@ -474,6 +473,7 @@ class Saves(unittest.TestCase):
             def old(room):
                 v = snapshot(room)
                 del v['skills']
+                v.pop('tideStory', None)  # 此夹具模拟新剧情开放前的存档。
                 return v
             saves.snapshot = old
             try:

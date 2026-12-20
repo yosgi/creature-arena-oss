@@ -9,7 +9,6 @@ from direct import DirectHost
 from rooms import join, leave, loop
 from resources import FILES, sprites
 from build_id import server_build
-from story import PLACES, BLOCKS
 from roster import PARTNERS
 from wild import WORLD
 from regions import MAPS
@@ -56,7 +55,7 @@ async def static(request):
         raise web.HTTPNotFound()
     if request.path in ('/info','/info.json'):
         # 本地直接发 info.json 时，客户端的构建号就是这台服务端的（永远一致）；Pages 上由 package_web.py 写。
-        info=dict(places=PLACES,blocks=BLOCKS,field=WORLD, sprites=sprites,partners=PARTNERS,build=request.app['build'])
+        info=dict(field=WORLD, sprites=sprites,partners=PARTNERS,build=request.app['build'])
         if request.app['lan']:
             info['lanOrigin']=request.app['lan'].origin
         if request.app['direct'] and request.app['direct'].enabled:

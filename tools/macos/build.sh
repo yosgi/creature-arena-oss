@@ -18,15 +18,17 @@ if ! git diff --quiet "$source_ref" HEAD --; then
 fi
 rev="$(git rev-parse --short "$source_ref")"
 build="$(date +%y%m%d%H%M)"
+app_version="${APP_VERSION:-1.1.22}"
+if [[ ! "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "APP_VERSION must have three numeric components" >&2; exit 1; fi
 cp -R project.godot scripts scenes data assets "$work/"
 # ARM64 export requires mobile texture import in the staging project only.
 printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >>"$work/project.godot"
 cp tools/macos/medallion.svg "$work/"
-python3 - "$work" "$template" "$build" <<'PY'
+python3 - "$work" "$template" "$build" "$app_version" <<'PY'
 import sys, pathlib
 p=pathlib.Path(sys.argv[1])
 s=pathlib.Path('tools/macos/preset.cfg').read_text()
-s=s.replace('@MAC_TEMPLATE@',str(pathlib.Path(sys.argv[2]).resolve())).replace('@BUILD@',sys.argv[3])
+s=s.replace('@MAC_TEMPLATE@',str(pathlib.Path(sys.argv[2]).resolve())).replace('@BUILD@',sys.argv[3]).replace('@APP_VERSION@',sys.argv[4])
 s=s.replace('data/i18n/*.json',','.join(str(d)+'/*.json' for d in sorted(pathlib.Path('data').iterdir()) if d.is_dir()))
 (p/'export_presets.cfg').write_text(s)
 PY
@@ -50,7 +52,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$stage/arm64" "$stage/x86_64" -output "$helper/Contents/MacOS/Adventure"
 cp "$app/Contents/Resources/icon.icns" "$helper/Contents/Resources/"
-python3 - "$app" "$helper" "$rev" <<'PY'
+python3 - "$app" "$helper" "$rev" "$app_version" <<'PY'
 from pathlib import Path
 import sys,plistlib
 app,helper=(Path(p)/'Contents/Info.plist' for p in sys.argv[1:3])
@@ -61,7 +63,7 @@ binary=info['CFBundleExecutable']
 (app.parent/'MacOS'/binary).rename(app.parent/'MacOS'/'Rumblefield')
 (app.parent/'Resources'/(binary+'.pck')).rename(app.parent/'Resources'/'Rumblefield.pck')
 info.pop('LSMinimumSystemVersionByArchitecture',None)
-info.update(LSMinimumSystemVersion='13.0',CFBundleExecutable='Rumblefield',CFBundleShortVersionString='1.0.1',RumblefieldSource=sys.argv[3])
+info.update(LSMinimumSystemVersion='13.0',CFBundleExecutable='Rumblefield',CFBundleShortVersionString=sys.argv[4],RumblefieldSource=sys.argv[3])
 app.write_bytes(plistlib.dumps(info))
 helper.write_bytes(plistlib.dumps(dict(
     CFBundleExecutable='Adventure',CFBundleIdentifier=info['CFBundleIdentifier']+'.adventure',
@@ -72,7 +74,7 @@ PY
 codesign --force --sign - --timestamp=none "$helper"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict --verbose=4 "$app"
-dest="$out/$rev-$(date +%Y%m%d-%H%M%S)"
+dest="$out/$app_version-$rev-$(date +%Y%m%d-%H%M%S)"
 mkdir "$dest"
 mv "$app" "$dest/"
 ditto -c -k --sequesterRsrc --keepParent "$dest/Pokémon Rumblefield.app" "$dest/Rumblefield-macOS-universal.zip"

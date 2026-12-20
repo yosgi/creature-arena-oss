@@ -43,14 +43,3 @@ PARTNERS, ASSETS = catalog()
 def valid(picks):
     return (isinstance(picks, list) and len(picks) == 1
             and type(picks[0]) is int and 0 <= picks[0] < len(FAMILIES))
-
-
-def battle_team(player):
-    team = player['team']
-    if not valid(team) or team[0] not in player['owned'] or team[0] != player['partner']:
-        raise ValueError('Invalid prologue team')
-    return [FAMILIES[i] for i in team]
-
-
-if __name__ == '__main__':
-    print(' '.join(ASSETS))

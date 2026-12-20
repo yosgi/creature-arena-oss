@@ -10,10 +10,9 @@ from collections import deque
 from pathlib import Path
 
 import chapter2
-import story
 import journey
 import saves
-from chapter2 import STORY, fresh_state, HALVES
+from chapter2 import STORY, SEARCH, fresh_state, HALVES
 from field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
 from journey import SPOTS, TRAILS
 from life import HOUR
@@ -499,7 +498,6 @@ class Saves(Helpers, unittest.TestCase):
         r.path = Path(folder)/'CH2SAVE0.gz'
         r.tokens = ['Alice', 'Bob']
         g = r.game
-        g.explore = True
         for i in (0, 1):
             g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小'+str(i), look=i)))
         for i in (0, 1):
@@ -640,7 +638,7 @@ class Text(unittest.TestCase):
             out.append(json.dumps(f.ch2_panel(0, k, 1), ensure_ascii=False))
         # 评审 C9：图鉴档案、分头取证读到的两半线索、物种名、客户端里画出来的字也要查。
         out += [(ROOT/'data/identity'/(k+'.json')).read_text() for k in CHAPTER2_ORIGINAL]
-        out.append(json.dumps(story.SEARCH, ensure_ascii=False))
+        out.append(json.dumps(SEARCH, ensure_ascii=False))
         forms = set(CHAPTER2_SPECIES) | set(CHAPTER2_EVOLVED.values())
         out += [v[0] + v[3] for v in CHAPTER2_SPECIES.values()] + [FORMS[k] for k in sorted(forms)]
         # 客户端整份扫：唯一的例外是家乡研究所里早就有的家具「实验台」，它不是第二章的字。

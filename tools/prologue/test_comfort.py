@@ -17,7 +17,6 @@ def field_room(folder):
     r.path = Path(folder)/'save.gz'
     r.tokens = ['Alice', 'Bob']
     g = r.game
-    g.explore = True
     for i in (0, 1):
         g.act(i, dict(rev=g.revision, action='ok', value=dict(name='小'+str(i), look=i)))
     for i in (0, 1):

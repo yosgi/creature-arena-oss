@@ -1,5 +1,6 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
+from tide_story import STORY_SPOTS
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS
@@ -32,7 +33,7 @@ spot('bay',Z('shipwreck_bay'),34,35,'断桅下的黑影','boss','gyarados',7,ter
 spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
 spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
 spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
-spot('road',Z('windmill_meadow'),32,22,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
+spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
 spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
 spot('wind',Z('room.wind_gym'),*GYM_ROOMS['room.wind_gym']['stage'],'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
@@ -77,7 +78,7 @@ spot('tent_keeper',Z('room.homing_tent'),4,4,'归巢会的苇姨','story')
 spot('hatch_nest',Z('room.homing_tent'),7,5,'孵蛋箱','story')
 # 枫桥镇车站的售票处、站台长椅和枫桥双人道馆由下面的 install_maple() 登记（坐标见 MAPLE_PLACES）。
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
-spot('lamplight',Z('tide_town'),31,34,'灯塔下的老电龙','story','ampharos')
+spot('lamplight',Z('tide_town'),31,34,'灯塔下的电龙','story','ampharos')
 # 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
 LAMP_KEY={Z('room.lighthouse'),Z('room.photo_studio'),Z('room.wreck_hold')}
 LAMP_ROOMS=LAMP_KEY|{Z('room.windmill'),Z('room.bakery'),Z('room.miner_shelter')}
@@ -91,7 +92,7 @@ LAMP_END=('远处的海面上，好像有一点光回应了一下。也许只是
 # 暴鲤龙每解开一张网换一处（下标 = 解开的网数，locations 用）。几处都离沉船底舱的门、钓鱼栈桥、怪力大石头（推开前后）至少 3 格，免得按钮抢在一起。
 BAY_PATH=[(34,35),(37,40),(38,39),(39,39)]
 # 卡比兽被叫醒后挪到的格子；雷雨时雷公落在别的雷雨区的格子（locations 用，spacing.battle_cells 也读）。
-ROAD_AWAKE=(36,29)
+ROAD_AWAKE=(58,27)
 STORM_SPOT=(32,24)
 for n,(x,y) in enumerate([(26,34),(40,35),(44,36)]):
     spot('net'+str(n),Z('shipwreck_bay'),x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
@@ -651,7 +652,7 @@ class Expedition(Release):
         if k in CH4_STORY:return self.ch4_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
-        if k=='lamplight':return 15<=self.life.hour(self.now)<21
+        if k=='lamplight':return self.tide_story['active'] or 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
             return {'raikou':self.sky=='雷雨','entei':self.sky=='晴' and not self.life.night(self.now),
                     'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨'),
@@ -728,7 +729,7 @@ class Expedition(Release):
         if dist(p['pos'],dest)<=42:return self.inspect(i,key)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
         choices=[center(x,y) for x,y in neighbours(s['x'],s['y'])
-                 if clear(center(x,y),p['region']) and (x==s['x'] or y==s['y'])]
+                 if clear(center(x,y),p['region'],self.walls(i,p['region'])) and (x==s['x'] or y==s['y'])]
         if choices:
             dest=min(choices,key=lambda q:dist(q,p['pos'])-15*(q[1]>dest[1]))
         self.paths[i]=route(p['pos'],dest,p['region'],travel=True,blocked=self.walls(i,p['region']))
@@ -738,6 +739,9 @@ class Expedition(Release):
         s=self.nearest(i,key)
         if not s or dist(self.players[i]['pos'],center(s['x'],s['y']))>46:
             return self.notice(i,'这里已经没有动静了。')
+        if key=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags:
+            self.flags['meadow_met']='发现卡比兽挡住去牧场的路。'
+            self.want_save=True
         if key not in self.seen[i]:
             self.seen[i][key]=s['name']
             self.record(i,'在'+place_name(self.players[i]['region'])+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
@@ -749,6 +753,8 @@ class Expedition(Release):
 
     def actions(self,i):
         key,ticket=self.panel[i]
+        if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
+            return self.tide_point(i,key,ticket)
         s=SPOTS[key]
         kind=s['kind']
         text=DETAIL.get(key,s.get('hint',CLUES.get(key,'')))
@@ -765,6 +771,8 @@ class Expedition(Release):
         if key in CH4_STORY:return self.ch4_panel(i,key,ticket)
         if s.get('code') and not self.ch4_code_ok(i):return self.ch4_code_panel(i,key,ticket)
         if key in CH5_STORY:return self.ch5_panel(i,key,ticket)
+        if self.tide_story['active'] and key in ('tide','tide_rematch') and self.tide_story['met'] and not self.tide_story['heard'] and self.tide_seen_gym():
+            return dict(ticket=ticket,id=key,title='馆主海音',text='「你们想问灯塔下的电龙吧？」',buttons=[['ask_dragon','打听电龙的事情']],form='',level=0)
         if self.gym_staff_remaining(i,key):
             return dict(ticket=ticket,id=key,title=s['name'],text=self.gym_staff_notice(i,key),
                         buttons=[],form=s['form'],level=s['level'])
@@ -784,7 +792,7 @@ class Expedition(Release):
             else:
                 text=LAMP[3]
                 add('stay','陪它坐一会儿')
-            return dict(ticket=ticket,id=key,title='小灯',text=text,buttons=buttons,form='ampharos',level=0)
+            return dict(ticket=ticket,id=key,title='电龙',text=text,buttons=buttons,form='ampharos',level=0)
         if not self.nearest(i,key):
             text='水位变了。' if key.startswith('net') else '动静消失了。'
         elif stage<4:
@@ -877,16 +885,27 @@ class Expedition(Release):
             if kind in ('legend','boss') and (self.seen[i].get(key)=='胜利' or key=='bay' and key in self.flags) and 'caught:'+key not in self.seen[i] and key not in self.busy_sites \
                     and not s.get('no_catch') and not self.ch4_holding(i):
                 add('befriend','邀请同行 · 1 球')
-        return dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=self.spot_level(i,s))
+        point=dict(ticket=ticket,id=key,title=s['name'],text=text,buttons=buttons,form=s['form'],level=self.spot_level(i,s))
+        if self.tide_story['active'] and key=='road' and key not in self.flags:
+            rows=(('A','穿过这片草原，应该就能到下一座道馆了。'), ('B','等等，前面好像有什么东西。'), ('旁白','一只卡比兽躺在麦田小径的入口，呼呼大睡。'), ('A','这么大一只宝可梦？正好检验一下我们最近的训练成果！'), ('B','可它又没有攻击我们。能不能想办法叫醒它？'))
+            point['text']=self.tide_lines(rows)+'\n'+text
+            return self.story_panel(point)
+        if self.tide_story['active'] and key=='flute':
+            point['text']=CLUES['flute']
+            return self.story_panel(point)
+        return point
 
     def resolve(self,i,value):
         if not self.panel[i] or not isinstance(value,list) or len(value)!=2:return
         key,ticket=self.panel[i]
         if value[0]!=ticket or not any(a==value[1] for a,b in self.actions(i)['buttons']):return
         cmd=value[1]
-        s=self.nearest(i,key)
         self.panel[i]=None
+        if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
+            return self.tide_resolve(i,key,cmd)
+        s=self.nearest(i,key)
         if not s or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
+        if cmd=='ask_dragon' and self.tide_story['active'] and self.tide_seen_gym():return self.tide_reveal(i)
         if key in CH1_STORY:return self.ch1_resolve(i,key,cmd)
         if key in CH2_STORY:return self.ch2_resolve(i,key,cmd)
         if cmd=='feed':return self.ch2_feed(i,key)
@@ -963,6 +982,10 @@ class Expedition(Release):
             self.ambush[s['z']]=self.now+14
             note='蜂群追来了！快离开巢穴。'
         self.flags[key]=note
+        if key=='road' and self.tide_story['active']:
+            self.flags['road_method']='bread' if cmd=='snack' else 'flute'
+            self.want_save=True
+            self.tide_open(i,'meadow_result')
         self.record(i,note)
         self.announce(note)
         if key=='hollow':self.ch1_rescue(i,'lure')
@@ -1070,6 +1093,7 @@ class Expedition(Release):
         trial.game.close()
         site=trial.site
         k=site['id']
+        first_road = k=='road' and 'road' not in self.flags and self.tide_story['active']
         self.busy_sites.discard(k)
         for i in trial.seats:
             self.players[i]['battling']=False
@@ -1134,7 +1158,11 @@ class Expedition(Release):
                 alone=bool(trial.site.get('starter_only'))
                 teammates,growth=self.grow_team(i,trial.used[i],trial.foe,n,bench=not alone)
                 rule=STARTER_ONLY_RULE if alone else share_rule()
-                if k=='road' and k not in self.flags:self.flags[k]='山路已经让开了。'
+                if k=='road' and k not in self.flags:
+                    self.flags[k]='山路已经让开了。'
+                    if self.tide_story['active']:
+                        self.flags['road_method']='fight'
+                        self.want_save=True
                 if k=='hollow':
                     if k not in self.flags:self.flags[k]='岩爪獾让开了树洞。洞里有一颗沾着落叶的蛋。'
                     self.ch1_rescue(i,'fight')
@@ -1145,6 +1173,16 @@ class Expedition(Release):
             self.results[i]=dict(kind='wildResult',result=result,trial=line,key=trial.foe['form'],
                 before=before,after=after,gained=after['xp']-before['xp'],coins=prize,coinsLost=lost if result=='loss' and trial.locked_gym else None,teammates=teammates,badge=badge,
                 **self.growth_result(i,growth,rule))
+        if first_road and outcome=='A':
+            for seat in trial.seats:
+                if self.results[seat]:self.results[seat]['meadowStory']=True
+        if self.tide_story['active'] and k=='tide' and outcome=='A' and self.tide_story['met'] and not self.tide_story['heard']:
+            self.tide_story['heard']=True
+            for seat in ([0] if self.solo else [0,1]):
+                self.record(seat,'海音说：电龙的训练家一周前出海，至今没有回来。')
+            for seat in trial.seats:
+                if self.results[seat]:self.results[seat]['tideStory']=True
+            self.want_save=True
         # 第三章：从根桥发起的劲敌对战记成第二次劲敌战。
         self.ch3_after_trial(trial,outcome)
         # 第四章：从雾林深处发起的伙伴自愿战打完，还球、记结果。
@@ -1284,7 +1322,9 @@ class Expedition(Release):
         if action=='team':self.manage(i,value)
         elif action=='site' and isinstance(value,str) and value in SPOTS:self.visit(i,value)
         elif action=='resolve':self.resolve(i,value)
-        elif action=='dismiss':self.panel[i]=None
+        elif action=='dismiss':
+            self.tide_dismiss(i)
+            self.panel[i]=None
         elif action=='shortcut':self.travel_track(i,value)
         elif action=='duel':
             # 动作键 / 手记里的普通劲敌战：婉拒或过期后冷却 30 秒（剧情里的劲敌战不受影响）。
@@ -1340,6 +1380,9 @@ class Expedition(Release):
         for s in spots:
             k=s['id']
             s['done']=k in self.flags or self.seen[i].get(k) in ('胜利','done')
+            if self.tide_story['active'] and k=='lamplight':
+                s['done']=bool(self.tide_story['choice'][i])
+                s['fed']='give' in self.tide_story['choice']
             # 售票处拿到回程票、长椅打过一场劲敌战才算完成（它们不写 seen，评审 R6）。
             if k in MAPLE_KEEPSAKE:s['done']=bool(self.keepsake(i,MAPLE_KEEPSAKE[k]))
             if s['kind']=='elite':

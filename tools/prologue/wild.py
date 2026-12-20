@@ -15,7 +15,7 @@ from encounter import Encounter, member
 from temperament import decide, Ctx, EMOTE_CODES
 from trials import Trial,active_slots,set_parties,difficulty
 
-from regions import (MAPS, SITES, TOWN, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, START, ZONES, REGION_IDS,
+from regions import (MAPS, SITES, TOWN, Z, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, START, ZONES, REGION_IDS,
                      WIDTH, HEIGHT, cell, center, neighbours, clear, visible, route, zone_look, link_bend, near_gate)
 
 # 每片野外 36 只（原来 64 只太挤，一屏能看到二十来只）。
@@ -43,10 +43,12 @@ from regions import SIGNS
 from skills import FieldSkills
 # 野生伙伴均匀散开、给人和地点留白、走动不扎堆（spacing.py）。
 from spacing import spread, open_spot, open_sites, roomy, battle_cells
+from tide_story import TideStory, STORY_SPOTS
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
 PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in SPOTS.items()}
+PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=TOWN) for k in STORY_SPOTS})
 WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
@@ -72,7 +74,7 @@ WORLD['regionIds'] = list(REGION_IDS)
 CLUE_HALVES={
     'room.lighthouse':('合照里的救援船，船头有一道白漆。','灯塔值班表上，最后一班没有签退。'),
     'room.wreck_hold':('船头的白漆下刻着救援队的编号。','航海钟停在六点十分，和灯塔的日志一致。'),
-    'room.photo_studio':('底片上还有一只年迈的伙伴。','相机背面写着「小灯」。'),
+    'room.photo_studio':('底片上还有一只年迈的伙伴。','相机背面写着「电龙」。'),
 }
 
 
@@ -116,7 +118,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -172,6 +174,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
         self.init_journey(seed)
         self.init_signs()
+        self.init_tide_story()
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
@@ -383,6 +386,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.grace[i] = max(self.grace[i], self.now + 10)
         self.changes[i] += 1
         self.results[i] = None
+        if done and done.get('tideStory'):
+            self.tide_reveal(i)
+        if done and done.get('meadowStory'):
+            self.tide_open(i,'meadow_result')
 
     def get_up(self):
         for ident in [n for n in self.downed if n not in self.wild or self.wild[n]['down'] <= self.now]:
@@ -444,6 +451,17 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def notice(self,i,text):
         self.notices[i]=[self.now,text]
 
+    def road_blocked(self, source, dest):
+        return (self.tide_story['active'] and {source,dest} == {Z('windmill_meadow'),Z('ranch')}
+                and 'road' not in self.flags)
+
+    def walls(self,i,z):
+        walls=set(FieldSkills.walls(self,i,z))
+        if self.tide_story['active'] and z==Z('windmill_meadow') and 'road' not in self.flags:
+            road=SPOTS['road']
+            walls.add((road['x'],road['y']))
+        return walls
+
     def interact(self,i,value):
         p=self.players[i]
         z=p['region']
@@ -455,6 +473,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             dest,target=found
         elif type(value) is int and 0<=value<len(GATES[z]):
             gate=GATES[z][value]
+            if gate['kind']=='gate' and self.road_blocked(z,gate['to']):
+                if z==Z('windmill_meadow'):
+                    return self.visit(i,'road')
+                return self.notice(i,'麦田小径另一侧被卡比兽堵住了。')
             dest=center(gate['x'],gate['y'])
             target=('gate',gate)
         elif value=='inspect' and z>=OUTDOORS:
@@ -575,6 +597,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def cross(self,i,obj):
         z=obj['to']
+        if self.road_blocked(self.players[i]['region'],z):
+            self.stop(i)
+            return self.notice(i,'卡比兽堵住了麦田小径，先想办法让它挪开吧。')
+        leaving = self.players[i]['region'] == TOWN and z == Z('windmill_meadow')
         for seat in ([0,1] if self.solo else [i]):
             self.stop(seat)
             a=self.players[seat]
@@ -583,6 +609,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 a['pos']=self.companion_landing(a['pos'],z,seat)
             self.events[seat]=self.notices[seat]=None
             self.changes[seat]+=1
+        if (leaving and self.tide_story['active'] and self.tide_seen_gym()
+                and not self.tide_story['departure'][i]):
+            self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
         if action == 'run':

@@ -443,7 +443,6 @@ class FieldTest(unittest.TestCase):
 
     def test_adventure_entry_and_isolation(self):
         a=Adventure()
-        a.explore=True
         a.start_solo(a.revision,dict(name='小安',look=0))
         self.assertEqual('pick',a.kind)
         a.choose(0,[3])
@@ -464,7 +463,6 @@ class FieldTest(unittest.TestCase):
         self.assertGreaterEqual(distance,OUTDOOR_COMPANION_GAP-TILE/2)
         self.assertLessEqual(distance,OUTDOOR_COMPANION_GAP+TILE)
         self.assertLess(a.players[0]['pos'][1],HOME[1]-5*TILE)
-        self.assertFalse(Adventure().explore)
 
 
 if __name__=='__main__':

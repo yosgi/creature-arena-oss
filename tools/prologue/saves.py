@@ -11,7 +11,6 @@ from wild import Field, HOOK_STAY
 from field_data import DOWN_SECONDS
 from trials import Trial
 from session import Adventure
-from story import stage
 from life import Resident,PEOPLE
 from regions import Z,OUTDOORS,TOWN,HOME,GATES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
 from signs import migrate_signs
@@ -141,7 +140,7 @@ def snapshot(r):
         chapter4=f.ch4_state(),
         # 第五章剧情（chapter5.py）：按人保存的 A / B 线证据、第三次劲敌战、编号 07 的结局、基地出事
         # （incident.egg='taken' 是第八章取回小满的蛋时校验的标记）。新加字段，旧存档读成初始状态，存档仍是 v2。
-        chapter5=f.ch5_state()))
+        chapter5=f.ch5_state(), tideStory=f.tide_state()))
 
 
 def clean_keepsakes(raw):
@@ -197,18 +196,14 @@ def restore(r,key):
             logging.exception('Could not back up old save')
     v=decode(v)
     g=Adventure()
-    g.explore=True
     g.solo=v['solo']
-    g.go(stage('pick'))
+    g.revision+=1
     g.players=v['players']
-    for i,p in enumerate(g.players):
+    for p in g.players:
         p.update(battling=False,moving=False)
         # 「一直跑」已经去掉了：旧存档里开着的也一律关掉，读档后照常步速。
         p['run']=False
-        g.books[i].earn([p['partner']],0)
     g.kind='field'
-    g.scene=dict(kind='field')
-    g.ready=[False,False]
     # Construct the field without altering the checkpoint's two positions.
     for p in g.players:
         # 区域 ID 已经不在区域表里（不该发生）：放回潮汐镇出生点，免得主循环拿 None 当下标。
@@ -241,6 +236,11 @@ def restore(r,key):
     # 旧存档没有 skills：障碍都在原位。
     f.load_skills(v.get('skills'))
     # 旧存档没有 chapter1：剧情从头开始，两颗蛋都在原来的位置。
+    f.load_tide_story(v.get('tideStory'))
+    if f.tide_story['active']:
+        for i in ([0] if f.solo else [0,1]):
+            if not f.tide_story['opening'][i] and f.players[i]['region']==TOWN:
+                f.tide_open(i, 'tide_opening')
     f.load_ch1(v.get('chapter1'))
     # 旧存档没有 chapter2：栗子还在站台等车，证据都没找。
     f.load_ch2(v.get('chapter2'))

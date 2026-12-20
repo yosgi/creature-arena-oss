@@ -104,7 +104,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     }
     await p.tap('#ok')
     await step('field')
-    assert.equal(state.at(-1).explore,true)
+    assert.equal(state.at(-1).scene.kind, 'field')
     assert.deepEqual(state.at(-1).players[0].owned,[3])
     await shot('town')
     const latest = () => state.at(-1).players[0].pos

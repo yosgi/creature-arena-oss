@@ -16,7 +16,6 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.room = Room()
         game = self.room.game
-        game.explore = True
         for i in range(2):
             game.act(i,dict(rev=game.revision,action='ok',value=dict(name='小'+str(i),look=i)))
         for i in range(2):

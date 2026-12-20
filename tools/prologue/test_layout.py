@@ -113,6 +113,8 @@ def need(a, b):
         if a[3] or b[3]:
             return 3
         return 2 if kinds & {'spot', 'npc'} else 0
+    # 卡比兽本来就堵在麦田小径出口，解决后挪到路边。
+    if {a[1], b[1]} == {'road','麦田小径'}:return 0
     if a[3] or b[3]:
         other = b[0] if a[3] else a[0]
         return 4 if other in ('npc', 'sign') else 3

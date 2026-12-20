@@ -181,10 +181,11 @@ class Life:
             f.notice(j,'天亮了。' if hour==8 else '镇上的灯亮了。')
 
     def speak(self,f,i,n,counter):
+        if not counter and f.tide_talk(i,n):return
         self.ticket += 1
         self.talk[i] = dict(id=self.ticket,n=n,counter=counter,
                             name="自助柜台" if counter else PEOPLE[n][0], shop_name=shop.LABELS.get(n),
-                            text="把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)],
+                            text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n==3 and f.tide_story['active'] and f.tide_story['accepted'] else "把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self,f,i,n,GOODS[n]) if n in GOODS else None,message='')
 
     def buy(self,f,i,request):

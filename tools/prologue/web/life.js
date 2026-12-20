@@ -1,6 +1,7 @@
 import {gymSign} from './places.js'
 import {goalBadge} from './signs.js'
 import {bobber} from './fishing.js'
+import {drawEmote, EMOTES} from './emotes.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -388,7 +389,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
       }else if(s.form){
         const boss=s.kind==='boss'||s.kind==='legend'
         const size=art.imgs[ids[s.form]+'Idle']?.bounds
-        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
+        const scale=size?Math.min(2,((k==='road'&&!s.done)?76:boss?50:34)/Math.max(size.width,size.height)):1
         const slide=k==='bay'?Math.sin(t*1.1)*(26-5*s.freed):s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(k==='bay'){
           oval(u,v-2,37,10,'#27526888')
@@ -400,7 +401,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide-(tideGym?12:0), py=v+(k==='road'?0:bob*2)-(tideGym?6:0)
-        sprite(ids[s.form],px,py,s.kind==='gym'?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&s.fed?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
         if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6

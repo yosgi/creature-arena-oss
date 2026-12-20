@@ -10,11 +10,11 @@ PROJECT=Path(__file__).resolve().parents[2]
 SLOTS=asyncio.Semaphore(4)
 
 class Match:
-    def __init__(self,picks,solo,*,opponents,gates,retry_balls):
+    def __init__(self,picks,solo,*,opponents,gates):
         self.assist=[False,False]
         self.phase=False
         self.spec=dict(coop=bool(opponents),opponents=opponents,picks=picks,solo=solo,
-                       gates=gates,retry_balls=retry_balls)
+                       gates=gates)
         self.process=None
         self.id=secrets.token_hex(8)
         self.log=Path(os.environ.get('PROLOGUE_DATA',PROJECT/'build/prologue-battle'))/('ref-'+self.id+'.log')

@@ -117,7 +117,7 @@ class Trial:
             # 合作时对面只有这一只首领（2v1），不再加后备和第二席帮手。
             parties.append(opposing_side(spot,power,self.coop))
         self.game=Match([],field.solo or not team,opponents=['coop'] if self.coop else [],
-                        gates=[],retry_balls=0)
+                        gates=[])
         set_parties(self.game,parties)
         if self.coop:
             # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。

@@ -4,7 +4,7 @@
 所以第二章的全部文案都集中在本文件，文案检查测试（test_chapter2_world）只要扫这一处和 data/i18n/chapter2.json。
 - 栗子：枫桥站里每班车都要挨节车厢看一遍的站台猫。三年前它的训练家阿禾坐车去城里看病，那年冬天病重没能回来。
   她的病只是病，和任何人做过的事都没有关系；本章没有反派。
-- 分头取证（沿用序章 CHAPTER_TWO 的 evidence 节点和 story.SEARCH 的两半线索）：
+- 分头取证：
   长椅下的旧报箱（mailbox）和售票窗口（window）各藏一半。双人时证据按人保存，谁读到算谁的，
   读信的人开着面板，另一位照样能走动；两人在候车长椅交换。单人读到一半时手记会把另一半补齐。
 - 两场合作战（走 journey 的通用挑战流程，coop_only：只能邀请同伴，单人由 AI 同伴接第二席）：
@@ -22,7 +22,15 @@ import logging
 import journey
 from journey import SPOTS, spot, plan_trail
 from regions import Z
-from story import SEARCH
+
+SEARCH = (
+    ('bench','看看长椅下的报箱','旧报箱里有两样东西。',(
+        ('翻看旧信封','一粒小栗子，画在邮票旁边。寄件地址只剩下了「柿子巷」。'),
+        ('翻看退信簿','有一行是阿禾的名字！地址写着柿子巷，门牌号被水泡掉了。'))),
+    ('depot','去售票处打听','售票员还记得阿禾。',(
+        ('问她住在哪儿','「门牌号？七号呀。每年秋天，她家门口的柿子都得分半棵树给街坊。」'),
+        ('问栗子的名字','栗子小时候老去咬门牌。售票员说，七号那个七，缺了一角。'))),
+)
 
 STATION = Z('room.maple_station')
 TOWER = Z('room.signal_tower')
