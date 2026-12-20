@@ -34,7 +34,7 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
 
     def test_field_ownership_and_seat_revisions(self):
         game = self.room.game
-        rev = game.revision
+        rev = game.revision_for(0)
         self.play(1,'challenge',self.ident)
         self.play(0,'challenge',self.ident)
         self.play(0,'throw',self.ident)
