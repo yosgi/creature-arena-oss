@@ -90,7 +90,7 @@ export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips']
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120,
   itemGet: 300, keyItem: 800, questAccept: 1000, questComplete: 1500, badge: 3000, heal: 2000, shopBell: 400, purchase: 120,
-  save: 4000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
+  save: 60000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
   bossIntro: 3000, legendIntro: 3000 }
 // 大音效：自动压低音乐（压低比例, 秒）
 const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
@@ -1064,16 +1064,16 @@ export function createAudio(opts = {}) {
       const gym = G.opts.kind === 'gym'
       const root = [50, 52, 55, 49, 47, 45][ch] + (gym ? 5 : 0)
       const shape = gym ? [[0, 4, 7], [2, 7, 11], [4, 7, 12]][ch % 3] : [[0, 1, 7], [0, 3, 6], [0, 1, 5]][ch % 3]
-      tone(G, { type: 'sine', f: mtof(root - 12), f2: mtof(root - 24), dur: 0.8, vol: 0.28 })
-      hiss(G, { type: 'lowpass', f: 1200, f2: 300, dur: 0.6, vol: 0.1, buf: 'pink' })
+      tone(G, { type: 'sine', f: mtof(root - 12), f2: mtof(root - 24), dur: 0.8, vol: 0.22 })
+      hiss(G, { type: 'lowpass', f: 1200, f2: 300, dur: 0.6, vol: 0.06, buf: 'pink' })
       // 颤音弦：锯齿波过滤波，音量快速起伏
-      tone(G, { type: 'sawtooth', f: mtof(root), dur: 1.2, vol: 0.04, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1 })
-      tone(G, { type: 'sawtooth', f: mtof(root + 7), dur: 1.2, vol: 0.03, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1, detune: 8 })
-      // 三下重音和一个长音
-      shape.forEach((x, i) => tone(G, { type: 'square', f: mtof(root + 12 + x), dur: 0.12, vol: 0.05, filter: { f: 2600 }, t: 0.9 + i * (0.12 + ch * 0.01) }))
-      tone(G, { type: 'square', f: mtof(root + 12 + shape[2] + (gym ? 5 : 1)), dur: 0.7, vol: 0.05, filter: { f: 2200, f2: 900 }, t: 1.32 + ch * 0.03 })
-      tone(G, { type: 'sine', f: 90, f2: 40, dur: 0.6, vol: 0.25, t: 1.32 + ch * 0.03 })
-      hiss(G, { type: 'highpass', f: 4000, dur: 0.25, vol: 0.06, t: 1.32 + ch * 0.03 })
+      tone(G, { type: 'sawtooth', f: mtof(root), dur: 1.2, vol: 0.028, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1 })
+      tone(G, { type: 'sawtooth', f: mtof(root + 7), dur: 1.2, vol: 0.02, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1 })
+      // 三下重音和一个长音。最后一击固定在 1.32 秒：以前按章节往后挪，和弦乐收尾撞在一起时 Chrome 偶尔出单采样尖峰（峰值到 0.9）
+      shape.forEach((x, i) => tone(G, { type: 'square', f: mtof(root + 12 + x), dur: 0.12, vol: 0.045, filter: { f: 2600 }, t: 0.9 + i * (0.12 + ch * 0.01) }))
+      tone(G, { type: 'square', f: mtof(root + 12 + shape[2] + (gym ? 5 : 1)), dur: 0.7, vol: 0.045, filter: { f: 2200, f2: 900 }, t: 1.32 })
+      tone(G, { type: 'sine', f: 90, f2: 40, dur: 0.6, vol: 0.2, t: 1.32 })
+      hiss(G, { type: 'highpass', f: 4000, dur: 0.25, vol: 0.04, t: 1.32 })
     },
     // 传说现身：竖琴式的利底亚上行刮奏、高音钟和低音涌起。约 3 秒。
     legendIntro: G => {
@@ -1306,7 +1306,8 @@ export function createAudio(opts = {}) {
     for (let i = 0; i < edge; i++) { const k = i / edge; d[i] *= k; d[d.length - 1 - i] *= k }
     return (bedBufs[name] = buf)
   }
-  const BED_LEVEL = { waves: 0.16, wind: 0.12, birds: 0.05, crickets: 0.035, drips: 0.08 }
+  // 声床都要明显低于音乐（游戏里只有总音量，玩家没法单独调小环境声）
+  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05 }
   // 搭一张声床：全部是循环源 + 固定滤波器 + 低频振荡器（起伏），整张床只在出现 / 消失时建一次。
   function makeBed(name, t) {
     const g = ctx.createGain()
@@ -1376,7 +1377,8 @@ export function createAudio(opts = {}) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = indoor ? 200 : 500
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = indoor ? 900 : level === 2 ? 5000 : 3600
     const g = ctx.createGain()
-    const target = (level === 2 ? 0.2 : 0.12) * (indoor ? 0.6 : 1)
+    // 雨声跟音效音量走（环境总线），电平压到区域音乐之下
+    const target = (level === 2 ? 0.1 : 0.06) * (indoor ? 0.6 : 1)
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(target, t + FADE)
     src.connect(hp).connect(lp).connect(g).connect(nodes.amb)

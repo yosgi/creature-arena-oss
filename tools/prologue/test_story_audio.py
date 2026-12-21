@@ -71,7 +71,7 @@ class StoryAudio(unittest.TestCase):
             seen.add(row['id'])
             self.assertTrue(('mood' in row) != ('music' in row), row['id'])
             if 'mood' in row:
-                self.assertIn(row['mood'], self.data['moods'], row['id'])
+                self.assertIn(row['mood'], self.data['moods'] + [''], row['id'])   # 空串：明确保持区域音乐
             else:
                 self.assertIn(row['music']['family'], self.data['families'], row['id'])
                 self.assertIn(row['music']['variant'], self.data['variants'], row['id'])
@@ -85,7 +85,12 @@ class StoryAudio(unittest.TestCase):
             if 'sky' in when:
                 self.assertIn(when['sky'], (HERE / 'wild.py').read_text() + (HERE / 'journey.py').read_text())
             self.assertIn(row['chapter'], range(6), row['id'])
-            self.assertTrue(row.get('note'), row['id'])
+            # 剧情梗概只写在注释里，不随客户端下发（评审 A4）
+            self.assertNotIn('note', row, row['id'])
+            self.assertTrue(set(row) <= {'id', 'chapter', 'when', 'mood', 'music', 'zone'}, row['id'])
+            self.assertTrue(set(when) <= {'scene', 'point', 'kind', 'region', 'sky', 'night', 'flag', 'badge', 'button', 'mine'}, row['id'])
+            if 'button' in when:
+                self.assertIn("'%s'" % when['button'], ''.join(self.server_sources()), row['id'])
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
@@ -104,7 +109,7 @@ class StoryAudio(unittest.TestCase):
         for need in ('starter', 'opening', 'kind_legend', 'kind_gym', 'kind_boss', 'badge'):
             self.assertIn(need, ids)
         # 每种情绪至少被一个真实时刻用到
-        self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods})
+        self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods} - {''})
 
     def test_stings_and_coast(self):
         for key, ch in self.data['stings'].items():
@@ -124,14 +129,14 @@ class StoryAudio(unittest.TestCase):
           const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
           out([R({point:'tide_reveal'}), R({point:'lamplight',night:true}), R({point:'lamplight',night:false}),
                R({point:'maple',kind:'gym'}), R({point:'raikou',kind:'legend'}), R({point:'no07',kind:'boss'}),
-               R({trip:{chapter4:{hold:'chasing'}}}), R({trip:{chapter4:{hold:'done'}}}), R({trip:{escort:['mapleling',0]}}),
+               R({trip:{chapter4:{hold:'chasing'}}}), R({trip:{chapter4:{hold:'done'}}}), R({trip:{escort:['mapleling',0]},me:0}), R({trip:{escort:['mapleling',0]},me:1}),
                R({trip:{escort:['platcat',0]}}), R({point:'honey',kind:'clue'}), R({}),
                s.resolveStory({scene:'pick'}).mood, s.resolveStory({scene:'wildResult',badge:true}).mood, s.resolveStory({scene:'wildResult'}),
                a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:true},'晴'),
                a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:false},'晴'),
                a.chapterMusic(undefined,'thunder_gorge',null,'雷雨')])
         """)
-        self.assertEqual(['sad', 'night', 'sad', 'heroic', 'legend', 'tense', 'tense', None, 'rival', None, None, None,
+        self.assertEqual(['sad', 'night', 'sad', 'heroic', 'legend', 'tense', 'tense', None, 'rival', None, None, None, None,
                           'rival', 'celebrate', None, dict(family='cave', variant='bare'),
                           dict(family='cave', variant='industrial'), dict(family='mountain', variant='thunderstorm')], r)
 
@@ -162,6 +167,42 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual([None, None], r[5:7])
         self.assertEqual('legendIntro', r[7]['cue'])
         self.assertIsNone(r[8])
+
+    def test_zone_moods_are_time_limited(self):
+        """评审 A3：任务状态（带小枫、托球日追逐）每次只放 ZONE_MS，之后回到区域音乐；换区域或下一个剧情点后重新计时。
+        带小枫只给带着它的人；第一次见阿响不换音乐，对质时才紧张（A4）。"""
+        r = self.node("""
+          const s=await import(SM)
+          const ids=['maple_wood','orchard_slope']
+          const st=(region,trip,me=0)=>({scene:{kind:'field',minutes:600,trip:{spots:[],sky:'晴',...trip}},players:[{region},{region}]})
+          const M=(region,trip,t,me=0)=>s.storyScene({mode:'field',region},st(region,trip),me,ids,t).story??null
+          const esc={escort:['mapleling',0]}
+          const seq=[M(0,esc,0), M(0,esc,60000), M(0,esc,91000), M(0,esc,200000),
+                     M(1,esc,201000), M(1,esc,292000),                                  // 换区域：重新计时，90 秒后又停
+                     M(1,{...esc,point:{id:'honey',buttons:[]}},293000),                // 剧情点打开（没有情绪的线索）
+                     M(1,esc,294000), M(1,esc,385000),                                  // 关掉后重新计时
+                     M(0,esc,400000,1),                                                 // 另一位玩家：小枫不跟着他
+                     M(0,{chapter4:{hold:'chasing'}},500000), M(0,{chapter4:{hold:'chasing'}},591000),
+                     M(0,{...esc,point:{id:'lost_prints0'}},600000)]                    // 剧情点的情绪优先于任务状态
+          const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
+          const ranch=[R({point:'ranch_fraud',kind:'gym_staff',buttons:['pay','refuse']}), R({point:'ranch_fraud',kind:'gym_staff',buttons:['fight']}),
+                       R({point:'ranch_fraud',kind:'gym_staff',buttons:[]}), R({point:'ranch_evidence'})]
+          out({seq,ranch,ms:s.ZONE_MS})
+        """)
+        self.assertEqual(90000, r['ms'])
+        self.assertEqual(['rival', 'rival', None, None, 'rival', None, 'rival', 'rival', None, None, 'tense', None, 'mystery'], r['seq'])
+        self.assertEqual([None, 'tense', None, 'mystery'], r['ranch'])
+        self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'ranch_story.py').read_text())
+
+    def test_footstep_surface_from_zone_look(self):
+        import regions
+        r = self.node("""
+          const s=await import(SM)
+          out([s.surfaceFor('.',false,%s), s.surfaceFor('.',false,%s), s.surfaceFor('.',false,%s), s.surfaceFor('+',false,%s),
+               s.surfaceFor('=',false,{}), s.surfaceFor('.',true,{}), s.surfaceFor('.',false,undefined)])
+        """ % tuple(json.dumps(regions.zone_look(regions.Z(z))) for z in ('white_sand', 'north_wind', 'evergreen_wood', 'white_sand')))
+        self.assertEqual(['sand', 'sand', 'grass', 'bridge', 'stone', 'wood', 'grass'], r)
+        self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', (WEB / 'field.js').read_text())
 
     # ---- 滞回 ----
     def test_hysteresis(self):
@@ -255,6 +296,7 @@ class StoryAudio(unittest.TestCase):
             amount, secs = t['AUTO_DUCK'][cue]
             self.assertTrue(0 < amount <= 1 and 0 < secs <= 4, cue)
         # 小音效不压音乐、优先级最低
+        self.assertGreaterEqual(t['RATE']['save'], 60000)   # 存档提示：进出门也会存档，最多一分钟响一次（评审 A9）
         for cue in ('bump', 'pageTurn', 'save'):
             self.assertNotIn(cue, t['AUTO_DUCK'])
             self.assertLessEqual(t['PRIORITY'][cue], 1)
@@ -288,12 +330,15 @@ class StoryAudio(unittest.TestCase):
 
     def test_notice_cues_from_server_text(self):
         texts = ['乔叔的委托已开启 · 金币 +30', '迷路的伙伴回家了。小满塞给你一包甜树果钱 · 金币 +15', '天亮了。', '镇上的灯亮了。',
+                 '天亮了。柿子巷口好像有谁在等你。', '鲤鱼王扑通一声跳回了水里。', '鲤鱼王扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5',
                  '衣柜 + 赶海雨衣', '六点十分的回程票收进了纪念册。', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
-        for t in texts[:7]:
+        for t in texts[:5] + texts[7:10]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
+        self.assertIn("'天亮了。' if hour==8 else '镇上的灯亮了。'", (HERE / 'life.py').read_text())   # 只在 rest() 里发
+        self.assertIn('扑通一声跳回了水里', (HERE / 'wild.py').read_text())
         r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
-        self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'keyItem', 'keyItem', 'itemGet', 'encounter',
+        self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
                           'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
 
     @classmethod
@@ -308,22 +353,22 @@ class StoryAudio(unittest.TestCase):
           const rows=['....','.++.','====']
           const P=(x,y,moving,o={})=>({pos:[x,y],moving,region:1,...o})
           s._resetSfx()
-          s.fieldSfx(P(8,8,false),null,rows,16,false,beep,0)
-          s.fieldSfx(P(20,24,true),null,rows,16,false,beep,100)        // 走上木桥
-          s.fieldSfx(P(26,24,true),null,rows,16,false,beep,250)        // 太快：不重复
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,500)        // 石板路
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,600)        // 顶墙
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,900)        // 超过 250 ms：撞墙
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,1200)       // 限频
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,1700)
-          s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,2500)  // 潜行没有脚步声
-          s.fieldSfx(P(48,40,true),null,rows,16,true,beep,3000)        // 室内木地板
+          s.fieldSfx(P(8,8,false),null,rows,16,false,beep,null,0)
+          s.fieldSfx(P(20,24,true),null,rows,16,false,beep,null,100)        // 走上木桥
+          s.fieldSfx(P(26,24,true),null,rows,16,false,beep,null,250)        // 太快：不重复
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,500)        // 石板路
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,600)        // 顶墙
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,900)        // 超过 250 ms：撞墙
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,1200)       // 限频
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,1700)
+          s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,null,2500)  // 潜行没有脚步声
+          s.fieldSfx(P(48,40,true),null,rows,16,true,beep,null,3000)        // 室内木地板
           // 任务完成：剧情步骤多了一条
           const trip=(story,done)=>({story,spots:[{id:'xiaoman',kind:'story',done}]})
-          s.fieldSfx(P(48,40,false),{trip:trip({},false)},rows,16,true,beep,4000)
-          s.fieldSfx(P(48,40,false),{trip:trip({},true)},rows,16,true,beep,4100)
-          s.fieldSfx(P(48,40,false),{trip:trip({bay:'x'},true)},rows,16,true,beep,4200)
-          s.fieldSfx(P(48,40,false,{region:2}),{trip:{story:{bay:'x'},spots:[{id:'zz',kind:'story',done:true}]}},rows,16,true,beep,4300)
+          s.fieldSfx(P(48,40,false),{trip:trip({},false)},rows,16,true,beep,null,4000)
+          s.fieldSfx(P(48,40,false),{trip:trip({},true)},rows,16,true,beep,null,4100)
+          s.fieldSfx(P(48,40,false),{trip:trip({bay:'x'},true)},rows,16,true,beep,null,4200)
+          s.fieldSfx(P(48,40,false,{region:2}),{trip:{story:{bay:'x'},spots:[{id:'zz',kind:'story',done:true}]}},rows,16,true,beep,null,4300)
           out({voices,log})
         """)
         self.assertEqual(['narrator', 'creature', 'person', 'creature'], r['voices'])
@@ -334,7 +379,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn("from './story_music.js'", game)
         self.assertIn('storyScene(fieldScene(), state, me, regionIds)', game)
         self.assertIn("beep('badge')", game)
-        self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep)', field)
+        self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
         self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'resources.py').read_text())))
         self.assertNotIn('.mp3', (WEB / 'audio.js').read_text() + (WEB / 'story_music.js').read_text())

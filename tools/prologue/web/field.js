@@ -1051,7 +1051,7 @@ export function update(s,me) {
   lastWarp=a.warped
   updateLife(a)
   skills.update(a,beep)
-  fieldSfx(p,a,map.rows,tile,indoor,beep)
+  fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   if(a.trip)tripUpdate(a.trip)
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
