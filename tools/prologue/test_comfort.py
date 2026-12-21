@@ -181,7 +181,7 @@ class ImmediateSave(unittest.TestCase):
 
     def test_door_triggers_save(self):
         f = self.f
-        gate = GATES[TOWN][0]
+        gate = next(g for g in GATES[TOWN] if g['kind'] == 'door')
         self.t += 2
         f.cross(0, gate)
         self.assertTrue(self.r.autosave())
