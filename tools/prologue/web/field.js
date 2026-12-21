@@ -2,10 +2,10 @@ import * as life from './life.js'
 // 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
 // 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
 import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
-  initWorld,resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
+  resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
 import {L as LAYER} from './terrain.js'
-// 原先在这里的画面接口，game.js、art.js、couch.js 和测试照旧从 field.js 取。
-export {fx,draw,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
+// 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
+export {fx,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
 let rewardTimer=0
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
@@ -27,9 +27,6 @@ let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
   return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
-}
-export function init(data, tools) {
-  initWorld(data, tools)
 }
 // 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
 // 同一房间断线重连不清，重连时弹出的卡片照旧。

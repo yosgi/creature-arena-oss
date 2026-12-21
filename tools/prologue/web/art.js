@@ -1,4 +1,5 @@
-import * as field from './field.js'
+// 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
+import * as world from './world.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -933,7 +934,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
+  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
@@ -954,7 +955,7 @@ export function draw(s, me) {
     ctx.imageSmoothingEnabled = false
   }
   c = ctx
-  if (s?.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)
+  if (s?.scene.kind === 'field') world.draw(ctx, s, me, W, H, t)
   else if (s?.fight) rect(0, 0, W, H, '#132b33')
   else bay(W, H)
 }

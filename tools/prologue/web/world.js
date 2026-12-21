@@ -2,6 +2,7 @@
 // 投球特效、光照，以及同屏双人的镜头。只管画，不碰界面 DOM（按钮、对话框、提示、音效）；交互和界面在 field.js。
 // 区域、地图、镜头这些 field.js 也要读的状态归这里（export let，field.js 只读），改动都走下面几个小函数。
 // 画面要用到的交互状态（目标、动作描边、开着的门、HUD 留白）归 field.js，由它用 bindField 交过来，这里不 import field.js。
+// 每片区域的数据是一个 Region（makeRegion / show），按区域下标缓存，能同时留几片；只画画面的部分第一次画到才建。
 import * as life from './life.js'
 import {drawEmote} from './emotes.js'
 import {createFx,buildingLights} from './fx.js'
@@ -16,11 +17,12 @@ import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LA
 import {treeSprite,pineSprite,rockSprite} from './flora.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
-let lightsCache=[], stepAt=[0,0], shaken=new Set()
+let stepAt=[0,0], shaken=new Set()
 // field.js 也要读的状态（只读；要改走 initWorld / requestRegion / enterRegion / resetWorld / setMarker / addEffect）。
-export let index, map, art, tile, width, height, region=-1, requested=-1, indoor, view, marker, effects = []
+// region / map / indoor / width / height / model 是当前座位所在那片（cur，见下面的 Region）的镜像。
+export let index, map, art, tile, width, height, model=null, region=-1, requested=-1, indoor, view, marker, effects = []
 export const ids = {}
-const frames = new Map(), companions = new Map(), chunks = new Map(), props = new Map()
+const frames = new Map(), companions = new Map()
 let lastTime
 // field.js 的钩子：target() 当前野生目标、focus() 自己座位的动作目标、gateShown(i) 门是否开放、edgeRoom(view) 队友箭头的留白。
 // field.js 绑定前（或单独引入本模块时）用的默认值：没有选中目标、没有动作轮廓、路牌都显示、不留边。
@@ -70,17 +72,63 @@ export function initWorld(data, tools) {
   ids.marill = 'marill'
 }
 
+// 一片区域（Region）：地图、室内与否、宽高、地形模型进区域时就建好（field.js 的逻辑和小地图要读，不画也要有）；
+// 地形块、树石和建筑精灵、水面动画、室内房间图、道馆观众、灯光只有画面用，第一次画这片时才建（show），
+// 不画画面的页面不付这笔钱。按区域下标缓存，最多留 KEEP 片，按最近进入的顺序淘汰，当前座位所在的那片不淘汰。
+// KEEP=2：当前这片加刚离开的一片，进出门回到大区不用重画；一片室外约 10–15 MB，手机上也不至于吃紧（评审 N3）。
+const KEEP=2, regions=new Map()
+let cur=null
+function makeRegion(z,data) {
+  const m={...index,...data}, indoor=!!m.item
+  return {z,data,map:m,indoor,width:m.rows[0].length*tile,height:m.rows.length*tile,
+    model:indoor?null:buildModel(m.rows,look(z),look(z).seed??z),shown:false}
+}
+// 空闲时的预烘焙和预取只给正在画的区域做：离开就停，回来从停下的地方接着做（warm 每帧检查一次）。
+// 现在只有一个座位的镜头；以后多个镜头时，这里改成“有镜头在画这片”。
+const live=R=>R===cur
+// 第一次画这片：建好只给画面用的数据，开始空闲预烘焙。
+function show(R) {
+  const {z,map,indoor,model}=R
+  R.shown=true
+  R.chunks=new Map(); R.partial=new Map(); R.props=new Map()
+  R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null
+  loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
+  R.roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
+  // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
+  R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
+  if(map.gym) {
+    const {entry,checkpoints,stage}=map.gym
+    R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
+      .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
+  } else {
+    R.lights=indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
+  }
+}
+function warm(R) {
+  if(!R.model) return
+  // 水面动画图集放到空闲时生成，进区域那一帧只画地形；图集好了动画层才出现。
+  if(!R.water && R.foamAt<47) {
+    R.water=true
+    if(R.waterFx) idleWork(()=>foamStep(R))
+    else idle(()=>{ if(!live(R)) return R.water=false; buildWaterFx(R) })
+  }
+  if(!R.baking && R.kinds.length) {
+    R.baking=true
+    const next=()=>{ if(!live(R) || !R.kinds.length) return R.baking=false; const [k,n]=R.kinds.shift(); prop(R,k,n); idleWork(next) }
+    idleWork(next)
+  }
+}
+
 // Small cached pieces keep the continuous world within phone canvas limits.
 // 静态地形按 8×8 格一块预渲染成离屏画布：进区域时先画看得见的几块，其余在空闲时（requestIdleCallback）
-// 由近到远补齐，整片 64×48 格一共 48 块，换区域才清掉重建。每帧只画水面闪光和浪花两层动画。
+// 由近到远补齐，整片 64×48 格一共 48 块，跟着这片区域缓存（R.chunks）。每帧只画水面闪光和浪花两层动画。
 const side = 8
-export let model=null
-let waterFx=null, idleQueued=false, chunkCost=1.5
+// 每块的耗时量的是这台设备，所有区域共用。
+let chunkCost=1.5
 // 一块分四次（每次 4×4 格）画完：慢手机上画一整块要二三十毫秒，拆开后每帧只花几毫秒。
 // partial 里是画到一半的块；chunkStep 每次画一小片，画完才放进 chunks（之前那块先铺底色）。
-const partial=new Map()
-function chunkStep(cx,cy) {
-  const key = cx+','+cy
+function chunkStep(R,cx,cy) {
+  const {chunks,partial,model,map}=R, key = cx+','+cy
   const hit=chunks.get(key)
   if (hit) return hit
   const t0=performance.now()
@@ -100,16 +148,11 @@ function chunkStep(cx,cy) {
       const x = cx*side+i, y = cy*side+j, kind = map.rows[y]?.[x]
       if (kind===undefined) continue
       const seed = y*170+x
-      details(art,look(region),kind,i*tile,j*tile,n => rnd(seed*137+n))
+      details(art,look(R.z),kind,i*tile,j*tile,n => rnd(seed*137+n))
     }
   })
   chunks.set(key,canvas)
   return canvas
-}
-function chunk(cx,cy) {
-  let img=null
-  while(!(img=chunkStep(cx,cy)));
-  return img
 }
 const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
 // 一小段空闲活儿（一片浪花图集、一张精灵）：这次空闲剩的时间不够就等下一次，最多让 8 次，
@@ -117,14 +160,15 @@ const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,
 const idleWork=(fn,tries=0)=>typeof requestIdleCallback==='function'
   ? requestIdleCallback(d=>d.timeRemaining()>=8 || tries>=8 ? fn() : idleWork(fn,tries+1),{timeout:400})
   : setTimeout(fn,40)
-// 空闲时补齐还没画的块，离镜头近的先画；本帧剩余时间不够画一块就留到下次。
-function prefetch(z) {
-  if(idleQueued || indoor || !model || chunks.size>=Math.ceil(model.W/side)*Math.ceil(model.H/side)) return
-  idleQueued=true
+// 空闲时补齐还没画的块，离这片镜头（R.view）近的先画；本帧剩余时间不够画一块就留到下次。
+function prefetch(R) {
+  const {model,chunks}=R
+  if(R.idleQueued || !model || chunks.size>=Math.ceil(model.W/side)*Math.ceil(model.H/side)) return
+  R.idleQueued=true
   const run=deadline=>{
-    idleQueued=false
-    if(region!==z || indoor || !model) return
-    const cx=view?(view.x+view.w/2)/(side*tile):0, cy=view?(view.y+view.h/2)/(side*tile):0
+    R.idleQueued=false
+    if(!live(R)) return
+    const view=R.view, cx=view?(view.x+view.w/2)/(side*tile):0, cy=view?(view.y+view.h/2)/(side*tile):0
     const todo=[]
     for(let j=0;j<Math.ceil(model.H/side);j++) for(let i=0;i<Math.ceil(model.W/side);i++)
       if(!chunks.has(i+','+j)) todo.push([Math.hypot(i+.5-cx,j+.5-cy),i,j])
@@ -133,10 +177,10 @@ function prefetch(z) {
     for(const [,i,j] of todo){
       // 按小片画：剩余时间够一片就画一片，画不完的块下次接着画。
       let img=null
-      while(!img && (deadline.timeRemaining()>=chunkCost+1 || (deadline.fake && !done))) { img=chunkStep(i,j); done++ }
+      while(!img && (deadline.timeRemaining()>=chunkCost+1 || (deadline.fake && !done))) { img=chunkStep(R,i,j); done++ }
       if(!img) break
     }
-    prefetch(z)
+    prefetch(R)
   }
   if(typeof requestIdleCallback==='function') requestIdleCallback(run,{timeout:1500})
   // iOS Safari 没有 requestIdleCallback：每 20ms 给一段 6ms 的预算，模拟空闲回调（每次至少画一块）。
@@ -144,17 +188,19 @@ function prefetch(z) {
 }
 // 水面动画图集（闪光 8 帧 × 4 变体、浪花 47 种岸形 × 6 帧），每区域生成一次。
 // 浪花图集分片生成：每次空闲回调做 8 种岸形，拼到同一张画布上（还没做到的岸形暂时没有浪花），
-// 免得一次做完 47 种在慢手机上卡住一帧。
-function buildWaterFx(z) {
+// 免得一次做完 47 种在慢手机上卡住一帧。做到哪一片记在 R.foamAt，离开这片就停，回来接着做。
+function buildWaterFx(R) {
   const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
-  waterFx={shimmer:toCanvas(shimmerAtlas(model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
-  const step=from=>{
-    if(region!==z || !model || !waterFx) return
-    const part=foamAtlas(model,from,Math.min(47,from+8))
-    waterFx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),from*tile,0)
-    if(from+8<47) idleWork(()=>step(from+8))
-  }
-  idleWork(()=>step(0))
+  R.waterFx={shimmer:toCanvas(shimmerAtlas(R.model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
+  idleWork(()=>foamStep(R))
+}
+function foamStep(R) {
+  if(!live(R)) return R.water=false
+  const from=R.foamAt, part=foamAtlas(R.model,from,Math.min(47,from+8))
+  R.waterFx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),from*tile,0)
+  R.foamAt=from+8
+  if(R.foamAt<47) idleWork(()=>foamStep(R))
+  else R.water=false
 }
 
 // Source rectangles follow each silhouette, including spires above the row boundary.
@@ -220,8 +266,8 @@ function scenery(c,kind,z,n) {
   return true
 }
 
-function prop(kind,z,n) {
-  const key = kind+'-'+z+'-'+n
+function prop(R,kind,n) {
+  const {z,props}=R, key = kind+'-'+z+'-'+n
   if (props.has(key)) return props.get(key)
   const {rect,oval,bake,tree,house,tower,line,streetLight} = art
   const img = bake(288,280,c => {
@@ -239,7 +285,7 @@ function prop(kind,z,n) {
       }
       return
     }
-    const pal=model?.pal
+    const pal=R.model?.pal
     if ((kind==='T' || kind==='R') && pal) {
       const L=look(z)
       const spr=kind==='R' ? rockSprite(pal,{seed:L.seed??z,n,frost:!!L.frost,moss:!L.soil && !L.lava,crystal:!!L.crystal || n===0})
@@ -297,7 +343,7 @@ function prop(kind,z,n) {
 }
 
 const cache=new Map()
-let roomImage,arrivalAt=0
+let arrivalAt=0
 const GYM_SPECTATORS={
   'room.wind_gym':['pidgey','spearow','butterfree','doduo','farfetchd'],
   'room.maple_gym':['oddish','bellsprout','pidgey','kakuna','venonat'],
@@ -307,12 +353,11 @@ const GYM_SPECTATORS={
   'room.gorge_gym':['voltorb','magnemite','pikachu','electabuzz','abra'],
 }
 // These figures are scenery only. They never enter the target or collision lists.
-let gymAudience=[]
-let gymPractice=[]
-function loadGymScenery(id,gym,rows) {
+// 观众和练习场记在这片区域上（R.gymAudience / R.gymPractice）。
+function loadGymScenery(R,id,gym,rows) {
   const forms=gym && GYM_SPECTATORS[id]
-  gymAudience=[]
-  gymPractice=[]
+  const gymAudience=R.gymAudience=[]
+  R.gymPractice=[]
   if(!forms)return
   art.loadWild(forms,['Idle']).catch(error=>console.warn('Gym spectator art unavailable',error))
   const [stageCol,stageRow]=gym.stage
@@ -326,13 +371,16 @@ function loadGymScenery(id,gym,rows) {
         look:(n+tier+(side<0?0:3)+stageCol)%8,form:tier===seats.length-1&&seat===1?forms[side<0?0:2]:null})
     }
   }
-  gymPractice=gymPracticeAreas(id,rows,gym).map((court,i)=>({
+  R.gymPractice=gymPracticeAreas(id,rows,gym).map((court,i)=>({
     ...court,first:forms[i%forms.length],second:forms[(i+2)%forms.length],
     trainer:(i+stageCol)%8,phase:i*.63+stageRow*.1,
   }))
 }
 // 区域地图（region-z.json），最多缓存 4 片。
 export function loadArea(z) {
+  // 命中时挪到最后，按最近使用淘汰：常回的大区（如潮汐镇）不会因为先取过就先被丢掉。
+  const hit=cache.get(z)
+  if (hit) { cache.delete(z); cache.set(z,hit) }
   if (!cache.has(z)) {
     if (cache.size>=4) cache.delete(cache.keys().next().value)
     const promise=fetch('./region-'+z+'.json').then(r=>{
@@ -355,8 +403,11 @@ export function requestRegion(z) {
   requested=z
   forget()
 }
+// 回大厅：没有当前区域，各片的画面缓存也一起放掉（下次进区域重建，和以前一样）。
 export function resetWorld() {
   region=-1
+  cur=null
+  regions.clear()
   requestRegion(-1)
 }
 // 点地图走路时脚下的落点圈。
@@ -365,33 +416,17 @@ export function setMarker(m) { marker=m }
 export function markArrival() { arrivalAt=performance.now()/1000 }
 // 投球动画：seat 是投球的座位，event 是服务端的投球记录。
 export function addEffect(seat,event) { effects.push({seat,event,start:performance.now()/1000}) }
-// 区域数据到了：换上新地图，清掉上一片的地形块和精灵，重建地形模型、水面动画、道馆观众和室内房间图。
+// 区域数据到了：换成这片的 Region（缓存里有同一份数据的就沿用，地形块和精灵都还在），
+// 当前座位那几个 export 跟着指过去。只给画面用的数据等第一次画这片时再建（show）。
 export function enterRegion(z,data) {
-  region=z
-  map={...index,...data}
-  indoor=!!map.item
-  width=map.rows[0].length*tile
-  height=map.rows.length*tile
-  loadGymScenery(index.regionIds?.[z],map.gym,map.rows)
-  roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
-  chunks.clear(); partial.clear(); props.clear()
-  model=indoor?null:buildModel(map.rows,look(z),look(z).seed??z)
-  // 水面动画图集放到空闲时生成，进区域那一帧只画地形；图集好了动画层才出现。
-  waterFx=null
-  if(model) idle(()=>{ if(region===z && model && !waterFx) buildWaterFx(z) })
-  // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
-  if(model){
-    const kinds=['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n]))
-    const next=()=>{ if(region!==z || !model || !kinds.length) return; const [k,n]=kinds.shift(); prop(k,z,n); idleWork(next) }
-    idleWork(next)
-  }
-  if(map.gym) {
-    const {entry,checkpoints,stage}=map.gym
-    lightsCache=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
-      .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
-  } else {
-    lightsCache=indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
-  }
+  let R=regions.get(z)
+  if(R?.data!==data) R=makeRegion(z,data)
+  // 最近进的排在最后；超过 KEEP 片从最久没进的开始丢，当前这片不丢。
+  regions.delete(z)
+  regions.set(z,R)
+  cur=R
+  region=z; map=R.map; indoor=R.indoor; width=R.width; height=R.height; model=R.model
+  for(const [k,old] of regions) if(regions.size>KEEP && old!==cur) regions.delete(k)
   fx.clear()
   arrivalAt=performance.now()/1000
 }
@@ -404,10 +439,10 @@ export function focusPlan(s,me,own,shared) {
   plan.push([me,own])
   return plan
 }
-function drawFocus(c,s,me,pos,t) {
-  for(const [k,f] of focusPlan(s,me,hooks.focus(),couch?.focus)) drawFocusFor(c,s,k,pos,t,f)
+function drawFocus(c,s,me,pos,t,R) {
+  for(const [k,f] of focusPlan(s,me,hooks.focus(),couch?.focus)) drawFocusFor(c,s,k,pos,t,f,R)
 }
-function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty}) {
+function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R) {
   const spec=actions.focusFor(primary,pick,difficulty), target=hooks.target()
   if(!spec || !art.drawOn) return
   const col=spec.color, alpha=actions.pulse(t)
@@ -440,7 +475,7 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty}) {
     return trace([a-26,b-56,a+26,b+4],()=>art.hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
   }
   if(spec.shape==='desk') {
-    const [x,y]=map.inspect||[5,2]
+    const [x,y]=R.map.inspect||[5,2]
     return ring(x*tile+12,(y+1)*tile+7,27,7)
   }
   if(!pick) return
@@ -543,7 +578,8 @@ export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
   if(!moving)idlePhase+=dt*.5
   return {pos,anchor,trail,length,face:direction,moving,motionTime,headingAt,walkPhase,idlePhase}
 }
-function trailCompanion(key,x,y,face,side,dt,scene) {
+function trailCompanion(R,key,x,y,face,side,dt,scene) {
+  const {map,indoor}=R
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
     return '.,=+'.includes(map.rows[v]?.[u] || '#') &&
@@ -591,11 +627,17 @@ function throwEffect(c,f,t) {
 
 export function draw(c,s,me,w,h,t) {
   const {sprite,hero,oval,line,rect,rnd} = art, target=hooks.target()
-  if(region!==s.players[me].region) {
+  // 画这个座位所在的那片。现在只有一个座位：那片还没进好（换区域等数据的那几帧）就先铺底色。
+  const R=regions.get(s.players[me].region)
+  if(!R || R!==cur) {
     if(couch?.top)c.clearRect(0,0,w,h)
     else rect(0,0,w,h,'#132b33')
     return
   }
+  if(!R.shown) show(R)
+  warm(R)
+  // 下面的 region / map / indoor / width / height / model 都是这片的（遮住模块里当前座位那份）。
+  const {z:region,map,indoor,width,height,model}=R
   const dt=Math.min(.1,Math.max(0,t-(lastTime || t)))
   const blend=1-Math.exp(-Math.min(.2,t-(lastTime || t-.03))*19)
   lastTime=t
@@ -616,7 +658,7 @@ export function draw(c,s,me,w,h,t) {
   const snap=v=>Math.round(v*2)/2
   const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
   const y=indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
-  view={x,y,w,h}
+  view=R.view={x,y,w,h}
   const pixels=side*tile
   if(cut){
     c.clearRect(0,0,w,h)
@@ -634,25 +676,25 @@ export function draw(c,s,me,w,h,t) {
   const frameStart=performance.now()
   let built=0
   const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
-  if(indoor) c.drawImage(roomImage,0,0)
+  if(indoor) c.drawImage(R.roomImage,0,0)
   else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
     for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
       // 每帧只现画预算内的几块，其余先铺底色、由空闲预取补上（离镜头近的先画）。进区域淡入的暗幕下
       // 正好把看得见的几块摊到十几帧里画完；淡入结束后也不会一帧里把剩下的全画掉造成卡顿。
-      const img=chunks.get(i+','+j) || (budget() ? chunkStep(i,j) : null)
+      const img=R.chunks.get(i+','+j) || (budget() ? chunkStep(R,i,j) : null)
       if(img) c.drawImage(img,i*pixels,j*pixels)
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
-  if(!indoor) prefetch(region)
+  if(!indoor) prefetch(R)
   const objects=[]
-  for(const {x:u,y:v,face,look:trainer,form} of gymAudience){
+  for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
     objects.push([v,()=>{
       if(form)sprite('wild_'+form,u,v,face,'Idle',.63,t*.55+u*.01,false,true)
       else hero(trainer,u,v,face,null,.73)
     }])
   }
-  for(const {x:u,y:v,target,direction,first,second,trainer,phase} of gymPractice){
+  for(const {x:u,y:v,target,direction,first,second,trainer,phase} of R.gymPractice){
     if(u<x-48||u>x+w+48||v<y-12||v>y+h+36)continue
     const beat=(t*.68+phase)%1
     const lunge=(start)=>Math.max(0,1-Math.abs(beat-start)/.12)
@@ -698,7 +740,7 @@ export function draw(c,s,me,w,h,t) {
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
       // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
       const key=kind+'-'+z+'-'+n
-      if(props.has(key) || budget()) c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
+      if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
       if(kind==='city_gym'||kind.startsWith('gym_')) gymSign(c,u-48,v-28)
       const leafKey=i+','+j
       if(shake && !shaken.has(leafKey)){shaken.add(leafKey);fx.leaves(u,v-40,8)}
@@ -725,15 +767,15 @@ export function draw(c,s,me,w,h,t) {
       const kind=map.rows[j][i]
       // 被岩块围死、已经画成岩崖地形的格子不再叠立石；其余岩块（能翻找的、零散挡路的）都画石头。
       if(kind==='T'||(kind==='R' && model && drawsBoulder(model,i,j))) add(i,j,kind)
-      if(kind==='~' && waterFx) {
+      if(kind==='~' && R.waterFx) {
         // 动画层：每格一张闪光小图（各格错开相位），岸边再叠一张对应岸形的浪花。
         const h=hash3(i,j,77), u=i*tile, v=j*tile
         const f=(Math.floor(t*5+h*SHIMMER_FRAMES))%SHIMMER_FRAMES
-        c.drawImage(waterFx.shimmer,(h*VARIANTS|0)*tile,f*tile,tile,tile,u,v,tile,tile)
+        c.drawImage(R.waterFx.shimmer,(h*VARIANTS|0)*tile,f*tile,tile,tile,u,v,tile,tile)
         const b=model.blobAt(LAYER.WATER,i,j)
         if(b>=0 && b!==FULL){
           const g=(Math.floor(t*3.2+(i+j)*.35))%FOAM_FRAMES
-          c.drawImage(waterFx.foam,b*tile,g*tile,tile,tile,u,v,tile,tile)
+          c.drawImage(R.waterFx.foam,b*tile,g*tile,tile,tile,u,v,tile,tile)
         }
         if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
@@ -809,7 +851,7 @@ export function draw(c,s,me,w,h,t) {
     const bounds=art.imgs[id+'Idle']?.bounds
     // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
-    const follower=trailCompanion('f'+i,a,b,p.face,i?18:-18,dt,s.scene)
+    const follower=trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,s.scene)
     const [px,py]=follower.pos
     const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
     objects.push([behind ? -1 : py,()=>{
@@ -823,7 +865,7 @@ export function draw(c,s,me,w,h,t) {
     const trip=s.scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     if(escort && ids[escort[0]]){
-      const companion=trailCompanion('escort'+i,a,b,p.face,i?-25:25,dt,s.scene)
+      const companion=trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,s.scene)
       const [ex,ey]=companion.pos
       const overlap=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-ex)<16 && Math.abs(v-ey)<20)
       objects.push([overlap ? -1 : ey,()=>{
@@ -892,14 +934,14 @@ export function draw(c,s,me,w,h,t) {
   const lamps=(couch?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:[...lightsCache,...lamps]})
+    lights:[...R.lights,...lamps]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
   if(!indoor && wet)fx.rain(c,view,dt,wet)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   // 动作目标画在夜色之后，晚上也一样清楚。
-  drawFocus(c,s,me,pos,t)
+  drawFocus(c,s,me,pos,t,R)
   const tv=document.documentElement.classList.contains('tv')
   const room=hooks.edgeRoom(view)
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
