@@ -98,8 +98,6 @@ function trim() {
   let spare=0
   for(const [k,R] of [...regions].reverse()) if(!live(R) && spare++) regions.delete(k)
 }
-// 缓存着哪几片（区域下标，最近用的在后），调试和测试用。
-export const cachedRegions=()=>[...regions.keys()]
 // 各片画过没有、建了多少地形块和精灵（同屏座位页应该一块都没建），调试和测试用。
 export const regionStats=()=>[...regions.values()].map(R=>({z:R.z,shown:R.shown,chunks:R.chunks?.size||0,props:R.props?.size||0}))
 // 这个座位能画这片吗：单座位页面要等 enterRegion 换好 cur（换区域等数据的那几帧先铺底色），多座位看 seatRegion。
