@@ -57,6 +57,70 @@ class Pure(unittest.TestCase):
         self.assertNotIn('undefined', ''.join(lines))
 
 
+# 假页面 + 假时钟：只记账，足够让 createIntro 的状态机真正跑起来。
+FAKE_PAGE = r'''
+let now=0,queue=[],reveals=0,since=0
+Object.defineProperty(globalThis,'performance',{value:{now:()=>now},configurable:true})
+globalThis.setTimeout=(fn,ms)=>{const t={fn,at:now+Math.max(0,ms)};queue.push(t);return t}
+globalThis.clearTimeout=t=>{queue=queue.filter(x=>x!==t)}
+const run=ms=>{const end=now+ms;for(;;){const t=queue.filter(x=>x.at<=end).sort((a,b)=>a.at-b.at)[0];if(!t)break;queue=queue.filter(x=>x!==t);now=Math.max(now,t.at);t.fn()}now=end}
+const ctx=new Proxy({},{get:()=>()=>({}),set:()=>true})
+const el=()=>({style:{},dataset:{},kids:[],append(...k){this.kids.push(...k)},prepend(k){this.kids.push(k)},appendChild(k){this.kids.push(k);return k},
+  setAttribute(){},classList:{add(){},toggle(){}},getContext:()=>ctx,remove(){this.gone=true},animate:()=>({cancel(){},finish(){}})})
+globalThis.document={createElement:el}
+const nodes=[]
+const root={insertBefore:n=>nodes.push(n),querySelector:()=>null,querySelectorAll:()=>nodes.filter(n=>!n.gone)}
+const make=(o={})=>m.createIntro({root,onReveal:()=>reveals++,since:()=>since,...o})
+const begin=(it,o={})=>it.start({id:'f1',width:400,height:600,look:{},team:[{sheet:null}],foe:{sheet:null},line:'x',...o})
+'''
+
+
+@unittest.skipUnless(shutil.which('node'), 'node is required')
+class Lifecycle(unittest.TestCase):
+    def countdown(self, seconds, before=2000):
+        """战场好了以后按服务端的节奏每 75 ms 问一次，返回 (露出时刻 ms, 剩余秒数)。"""
+        return node(FAKE_PAGE + f"const it=make();begin(it);run({before});let left={seconds};const t0=now;"
+                    "for(let k=0;k<80;k++){if(it.ready(left))return [now-t0,left];run(75);left=Math.max(0,left-.075)}return null")
+
+    def test_ending_plays_in_full_for_every_countdown(self):
+        # 野外 1.5 秒、共同挑战 2 秒、默认 3 秒：收尾都要放完（不会中途一帧跳到合死），揭幕也赶在开战前放完。
+        encounter = (WEB.parent / 'encounter.py').read_text()
+        wild = float(re.search(r"count'?\]?\s*=\s*([\d.]+)", encounter)[1])
+        self.assertEqual(wild, 1.5)
+        times = node('return m.TIMES')
+        for seconds in (wild, 2, 3):
+            at, left = self.countdown(seconds)
+            self.assertGreaterEqual(at, times['hop'] + times['shut'], seconds)
+            self.assertGreaterEqual(left * 1000, times['reveal'], seconds)
+
+    def test_late_message_opens_at_once(self):
+        self.assertEqual(self.countdown(.5)[0], 0)
+        self.assertEqual(self.countdown(0)[0], 0)
+
+    def test_fight_starting_during_the_ending_opens_at_once(self):
+        got = node(FAKE_PAGE + 'const it=make();begin(it);run(2000);const a=it.ready(3);run(100);return [a,it.ready(2.9),it.ready(0),it.busy,reveals]')
+        self.assertEqual(got, [False, False, True, False, 0])
+
+    def test_arena_ready_early_skips_the_jog(self):
+        got = node(FAKE_PAGE + 'const it=make();begin(it);run(100);const a=it.ready(3);run(259);const b=reveals;run(2);return [a,b,reveals,it.busy]')
+        self.assertEqual(got, [False, 0, 1, False])
+
+    def test_stop_clears_everything_in_every_phase(self):
+        for lead, ask in ((100, False), (2000, False), (2000, True)):
+            got = node(FAKE_PAGE + f"const it=make();begin(it);run({lead});{'it.ready(3);' if ask else ''}it.stop();run(3000);"
+                       "return [reveals,queue.length,nodes.filter(n=>!n.gone).length,it.busy,it.ready(3)]")
+            self.assertEqual(got, [0, 0, 0, False, True])
+
+    def test_open_removes_the_scene_and_a_second_fight_replays(self):
+        got = node(FAKE_PAGE + "const it=make();begin(it);run(2000);it.ready(3);run(500);it.open(null);run(500);"
+                   "const gone=nodes.every(n=>n.gone);begin(it,{id:'f2'});return [gone,it.busy,it.id]")
+        self.assertEqual(got, [True, True, 'f2'])
+
+    def test_reduced_motion_opens_without_an_ending(self):
+        got = node(FAKE_PAGE + 'const it=make({reduced:()=>true});begin(it);return [it.busy,it.ready(3),nodes.every(n=>n.gone),queue.length]')
+        self.assertEqual(got, [True, True, True, 0])
+
+
 class Wiring(unittest.TestCase):
     def setUp(self):
         self.intro = (WEB / 'battle_intro.js').read_text()
@@ -70,8 +134,10 @@ class Wiring(unittest.TestCase):
         self.assertLess(times['hop'] + times['shut'] + times['reveal'], 1000)
         self.assertLess(times['close'], 500)
 
-    def test_countdown_almost_over_skips_the_ending(self):
-        self.assertIn('intro.ready(state.fight.count < 1.2)', self.game)
+    def test_arena_visibility_is_always_a_boolean(self):
+        # classList.toggle(name, undefined) 会翻转：共同挑战的 scene 没有 joining，战场曾因此闪现。
+        self.assertIn("classList.toggle('active', !!on)", self.game)
+        self.assertIn('const up = !!(f.id === this.showing', self.game)
 
     def test_only_compositor_friendly_animation(self):
         self.assertNotRegex(self.intro, r"steps\(\d")

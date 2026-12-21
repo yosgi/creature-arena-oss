@@ -175,7 +175,7 @@ const box = (className, parent) => {
  *  since    (哪一步) => 另一个座位这一步已经放了多少毫秒（两座位拼成一幅时用，后到的跟上先到的，中缝才对得齐）。
  */
 export function createIntro({ root, onReveal, reduced = () => false, since = () => 0 }) {
-  let el = null, id = '', phase = 'idle', began = 0, opts = null, timers = [], loops = [], prints = [], parts = {}, built = ''
+  let el = null, id = '', phase = 'idle', began = 0, endAt = 0, opts = null, timers = [], loops = [], prints = [], parts = {}, built = ''
   const later = (ms, fn) => timers.push(setTimeout(fn, ms))
   const clear = () => { timers.forEach(clearTimeout); timers = [] }
   const run = (node, frames, options) => (reduced() ? null : node.animate(frames, options))
@@ -346,13 +346,19 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     cast(team, foe) { if (el && phase !== 'done') { Object.assign(opts, { team, foe }); build(...built.split('x').map(Number)) } },
     /**
      * 战场好了就每次都问：返回 true 才露出战场。第一次问时收尾（对手跳出来、精灵球合上），合好了调 onReveal。
-     * hurry：开战倒计时快走完了（主线程刚才卡住、消息到晚了），不收尾，直接打开，不能让人看着过场挨打。
+     * left：离开战还剩几秒。剩的时间放不完收尾和揭幕（主线程刚才卡住、消息到晚了）就不收尾，直接打开；
+     * 收尾已经在放时让它放完，只有定时器晚到或已经开战才提前结束。不能让人看着过场挨打。
      */
-    ready(hurry = false) {
+    ready(left = Infinity) {
       if (phase === 'idle' || phase === 'done') return true
-      if (hurry) { clear(); phase = 'done'; return true }
+      if (phase === 'ending' ? left <= 0 || performance.now() >= endAt : left * 1000 < TIMES.hop + TIMES.shut + 30 + TIMES.reveal) {
+        clear()
+        phase = 'done'
+        return true
+      }
       if (phase === 'ending') return false
       const finish = () => { phase = 'done'; onReveal() }
+      const finishIn = ms => { endAt = performance.now() + ms; later(ms, finish) }
       if (reduced()) { phase = 'done'; api.open(); return true }
       // 看时间不看 phase：主线程卡住时定时器会晚到，精灵球其实已经打开了。
       const past = api.elapsed(), early = past < TIMES.close + TIMES.hold
@@ -362,7 +368,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       if (early) {
         // 战场早就好了：不放小跑，精灵球合上（第一段动画自己放完、停住）后直接打开。
         opening.forEach(a => a.cancel())
-        later(Math.max(0, TIMES.close - past) + 60, finish)
+        finishIn(Math.max(0, TIMES.close - past) + 60)
         return false
       }
       prints.forEach(p => { p.fill?.finish(); p.style.opacity = 1 })
@@ -375,7 +381,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
         run(hop, leap, { duration: TIMES.hop + 60, easing: 'ease-out' })
       }
       halves(true, TIMES.hop, TIMES.shut, 'ease-in')
-      later(Math.max(0, TIMES.hop + TIMES.shut + 30 - skip), finish)
+      finishIn(Math.max(0, TIMES.hop + TIMES.shut + 30 - skip))
       return false
     },
     /** 露出战场：精灵球打开，战场（arena，可无）从中线向上下展开，放完把过场拿掉。 */

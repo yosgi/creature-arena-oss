@@ -1137,8 +1137,7 @@ function introDone(id, arena) {
     try { before = +localStorage.getItem(storePrefix + key) } catch {}
     remember(key, nextExpected(before, intro.elapsed()))
   }
-  // 倒计时只剩一秒出头就不再收尾。
-  if (!intro.ready(state.fight.count < 1.2)) return false
+  if (!intro.ready(state.fight.count)) return false
   intro.open(arena)
   return true
 }
@@ -1455,8 +1454,8 @@ const engine = (window.prologueEngine = {
   },
   // 显示 / 收起战场：占位跟着一起换，主机按占位摆。
   showFrame(on) {
-    this.frame?.classList.toggle('active', on)
-    this.slot?.classList.toggle('active', on)
+    this.frame?.classList.toggle('active', !!on)
+    this.slot?.classList.toggle('active', !!on)
   },
   completeLoad() {
     clearTimeout(this.deadline)
@@ -1589,8 +1588,10 @@ const engine = (window.prologueEngine = {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
       return
     }
-    const visible = f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))) &&
-      introDone(f.id, document.body.dataset.sharedBattle === '1' && !arenaHost() ? null : this.frame)
+    // 一定要是布尔值：共同挑战的 scene 没有 joining，算出 undefined 时 classList.toggle 会把战场来回翻开又藏起。
+    const up = !!(f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))))
+    // 旧路径（core=0）合屏时战场只留 1px 给主页面拷贝，不能放揭幕动画，否则会盖过那条裁剪、从手牌后面露出来。
+    const visible = up && introDone(f.id, localSharedFight() && !arenaHost() ? null : this.frame)
     const msg = this.failed
       ? '加载失败，刷新可重连'
       : !this.loaded
