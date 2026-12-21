@@ -43,10 +43,13 @@ async function main() {
   p.on('pageerror', e => console.log('PAGEERROR', e.message))
   await p.route('**/game.js', async route => {
     const r = await route.fetch()
-    const body = (await r.text()).replace('state = data', 'state = window.testRoom = (window.__force ? window.__force(data) : data)')
+    // 找不到绘制调用就直接报错，免得量出一堆空数据还当真（art.js 改过写法以后这里曾经静默失效）。
+    const text = await r.text(), call = /(\w+)\.draw\(ctx, s, me, W, H, t\)/
+    if (!call.test(text)) throw Error('terrain_shots: art.js 里找不到世界绘制调用')
+    const body = text.replace(call, "{ const t0=performance.now(); $1.draw(ctx, s, me, W, H, t); (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
     await route.fulfill({ response: r, body })
   })
-  // field.draw 的耗时（毫秒），一帧一个数。
+  // 世界绘制（world.draw）的耗时（毫秒），一帧一个数。
   await p.route('**/art.js', async route => {
     const r = await route.fetch()
     const body = (await r.text()).replace("else if (s.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)",

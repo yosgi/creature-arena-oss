@@ -9,6 +9,91 @@ import sys
 PROJECT=Path(__file__).resolve().parents[2]
 SLOTS=asyncio.Semaphore(4)
 
+
+def log_path(name):
+    return Path(os.environ.get('PROLOGUE_DATA',PROJECT/'build/prologue-battle'))/('ref-'+name+'.log')
+
+
+async def spawn(log):
+    log.parent.mkdir(parents=True,exist_ok=True)
+    return await asyncio.create_subprocess_exec(
+        os.environ.get('PROLOGUE_GODOT','godot'),'--headless','--path',str(PROJECT),
+        '--log-file',str(log),
+        '-s','tools/prologue/referee.gd',stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,limit=1024*1024)
+
+
+class Spare:
+    """预先启动好的一个裁判进程：Godot 已经启动、项目脚本已经载入，停在 referee.gd 读 stdin 那一步。
+
+    每场对战都要起一个 headless Godot，冷启动到第一帧实测 1.0–2.6 秒，占了野外对战「正在同步双方阵容」的大头；
+    用备好的进程只剩 0.3–0.4 秒（建对局 + 第一步模拟）。只备一个，开局拿走后隔几秒再补，免得和刚开的对战抢 CPU。
+    只有服务器（server.py 的 run）打开；单元测试里的 Match 照旧冷启动，不会留下多余进程。
+    备用进程开服（或上一场开局几秒后）就载入了脚本：改了 referee / 战斗 GDScript 要重启服务器，
+    开发时也可以设 PROLOGUE_SPARE=0 关掉，回到每场冷启动。
+    服务器异常退出时，备用进程的 stdin 被关掉，referee.gd 读到空内容就自己退出。"""
+    REFILL_AFTER = 3
+
+    def __init__(self):
+        self.on=False
+        self.proc=None
+        self.log=None
+        self.task=None
+
+    def enable(self):
+        if os.environ.get('PROLOGUE_SPARE','1')=='0':return
+        self.on=True
+        self.refill(0)
+
+    def refill(self,delay=None):
+        if delay is None:delay=self.REFILL_AFTER
+        if self.on and self.proc is None and (self.task is None or self.task.done()):
+            self.task=asyncio.create_task(self.start(delay))
+
+    async def start(self,delay):
+        if delay:await asyncio.sleep(delay)
+        log=log_path('spare-'+secrets.token_hex(8))
+        try:proc=await spawn(log)
+        except Exception:
+            # 备不上（找不到 Godot 等）就算了：开局时照旧冷启动，那里会报错。
+            log.unlink(missing_ok=True)
+            return
+        if not self.on:
+            await self.discard(proc,log)
+            return
+        self.proc,self.log=proc,log
+
+    def take(self):
+        """拿走备用进程（没有或已经退出就返回 (None, None)），并排上下一个。"""
+        proc,log=self.proc,self.log
+        self.proc=self.log=None
+        if proc and proc.returncode is not None:
+            log.unlink(missing_ok=True)
+            proc=log=None
+        self.refill()
+        return proc,log
+
+    @staticmethod
+    async def discard(proc,log):
+        if proc.returncode is None:
+            try:proc.terminate()
+            except ProcessLookupError:pass
+        await proc.wait()
+        log.unlink(missing_ok=True)
+
+    async def close(self):
+        self.on=False
+        if self.task and not self.task.done():
+            self.task.cancel()
+            await asyncio.gather(self.task,return_exceptions=True)
+        if self.proc:
+            proc,log=self.proc,self.log
+            self.proc=self.log=None
+            await self.discard(proc,log)
+
+
+SPARE=Spare()
+
 class Match:
     def __init__(self,picks,solo,*,opponents,gates):
         self.assist=[False,False]
@@ -17,7 +102,7 @@ class Match:
                        gates=gates)
         self.process=None
         self.id=secrets.token_hex(8)
-        self.log=Path(os.environ.get('PROLOGUE_DATA',PROJECT/'build/prologue-battle'))/('ref-'+self.id+'.log')
+        self.log=log_path(self.id)
         self.meta=dict(id=self.id,loaded=[False,solo],mounted=[False,solo],count=3)
         self.inbox=[]
         self.frames=None
@@ -56,12 +141,10 @@ class Match:
             if SLOTS.locked():return
             await SLOTS.acquire()
             try:
-                self.log.parent.mkdir(parents=True,exist_ok=True)
-                proc=self.process=await asyncio.create_subprocess_exec(
-                    os.environ.get('PROLOGUE_GODOT','godot'),'--headless','--path',str(PROJECT),
-                    '--log-file',str(self.log),
-                    '-s','tools/prologue/referee.gd',stdin=asyncio.subprocess.PIPE,
-                    stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,limit=1024*1024)
+                proc,log=SPARE.take()
+                if proc:self.log=log
+                else:proc=await spawn(self.log)
+                self.process=proc
             except Exception:
                 SLOTS.release()
                 raise

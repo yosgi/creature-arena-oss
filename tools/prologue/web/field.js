@@ -1,12 +1,14 @@
 import * as life from './life.js'
-import {drawEmote} from './emotes.js'
-import {createFx,buildingLights} from './fx.js'
-// 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
-export const fx=createFx({seed:1})
-let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
+// 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
+// 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
+import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
+  resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
+import {L as LAYER} from './terrain.js'
+// 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
+export {fx,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
+let rewardTimer=0
 // 路牌、小地图、大地图、故事目标（signs.js）。
-import {fieldSigns,edgeArrow,signCard,minimap,regionMap} from './signs.js'
+import {signCard,minimap,regionMap} from './signs.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
@@ -16,59 +18,19 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
-// 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
-import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
-import {treeSprite,pineSprite,rockSprite} from './flora.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
-// 每片野外的外观由服务端按区域属性下发（index.looks），不再按区域下标写死。
-const look = z => index?.looks?.[z] || {}
-const landOf = z => look(z).land || '#9cc76e'
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-let map, art, tile, width, height, terrain, send, beep, toast, portrait, state, seat, selected, target
+let terrain, send, beep, toast, portrait, state, seat, selected, target
 let storyPoint=null, storyLine=0
-const ids = {}, frames = new Map(), companions = new Map(), chunks = new Map(), props = new Map()
-let view, effects = [], marker, lastTime, notice, lastCode, pendingUntil = 0, lastGain = null
-// 同屏双人的镜头。couch.js 每帧给出两人的位置（同一份插值），上层画面只画自己那一半。
-let couch = null, couchPos = null
-export function couchCamera(c) { couch = c }
-let couchAct=''
-export function couchPrompt(text) { couchAct=text }
+let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
   return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
 }
-// 两人在镜头里各占一半：离得近时镜头都停在中点，画面完全重合；离远了，镜头各自偏向自己一侧。
-export function splitCamera(a, b, w, h) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy)
-  if (d < 1) return { cx: a[0], cy: a[1], ux: 1, uy: 0, apart: 0 }
-  const ux = dx / d, uy = dy / d
-  const reach = .25 * Math.min(Math.abs(ux) > 1e-3 ? w / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-3 ? h / Math.abs(uy) : 1e9)
-  const k = Math.min(d / 2, reach)
-  return { cx: a[0] + ux * k, cy: a[1] + uy * k, ux, uy, apart: d / 2 - reach }
-}
-// 屏幕矩形里 (p - 中心)·u >= 0 的那一半。
-function halfPlane(w, h, ux, uy) {
-  const corners = [[0, 0], [w, 0], [w, h], [0, h]], out = []
-  const side = ([x, y]) => (x - w / 2) * ux + (y - h / 2) * uy
-  corners.forEach((p, i) => {
-    const q = corners[(i + 1) % 4], sp = side(p), sq = side(q)
-    if (sp >= 0) out.push(p)
-    if ((sp >= 0) !== (sq >= 0)) {
-      const k = sp / (sp - sq)
-      out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k])
-    }
-  })
-  return out
-}
-export function init(data, tools) {
-  art = tools
-  index = map = data.field
-  life.configure(index)
-  tile = map.tile
-  for (const key of Object.keys(map.forms)) ids[key] = 'wild_' + key
-  data.partners.forEach((p,i) => ids[p.id] = i)
-  ids.marill = 'marill'
+// 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
+export function drawInfo() {
+  return { act: couchAct, focus: ownFocus(), target }
 }
 // 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
 // 同一房间断线重连不清，重连时弹出的卡片照旧。
@@ -83,18 +45,15 @@ export function reset() {
   roomCode=null
   lastGain=null
   fishing.forget()
-  region=requested=-1
+  resetWorld()
   $('ui').classList.remove('indoors','story-talking')
   storyPoint=null
   storyLine=0
-  state = view = selected = target = marker = lastCode = null
+  state = selected = target = lastCode = null
   clearTimeout(notice)
   dismissReward()
   pendingUntil = 0
   lastSigns = lastWarp = waitingSign = null
-  frames.clear()
-  companions.clear()
-  effects = []
 }
 // 小地图上每格的颜色：和地形用同一套色阶的中间级。
 function ground(x,y) {
@@ -110,288 +69,14 @@ function ground(x,y) {
     default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
   }
 }
-// Small cached pieces keep the continuous world within phone canvas limits.
-// 静态地形按 8×8 格一块预渲染成离屏画布：进区域时先画看得见的几块，其余在空闲时（requestIdleCallback）
-// 由近到远补齐，整片 64×48 格一共 48 块，换区域才清掉重建。每帧只画水面闪光和浪花两层动画。
-const side = 8
-let model=null, waterFx=null, idleQueued=false, chunkCost=1.5
-// 一块分四次（每次 4×4 格）画完：慢手机上画一整块要二三十毫秒，拆开后每帧只花几毫秒。
-// partial 里是画到一半的块；chunkStep 每次画一小片，画完才放进 chunks（之前那块先铺底色）。
-const partial=new Map()
-function chunkStep(cx,cy) {
-  const key = cx+','+cy
-  const hit=chunks.get(key)
-  if (hit) return hit
-  const t0=performance.now()
-  let p=partial.get(key)
-  if(!p) partial.set(key,p={canvas:art.bake(side*tile,side*tile,()=>{}),step:0})
-  const half=side/2, qx=p.step%2, qy=p.step>>1
-  const px = renderChunk(model,cx*side+qx*half,cy*side+qy*half,half,half)
-  p.canvas.getContext('2d').putImageData(new ImageData(px.data,px.w,px.h),qx*half*tile,qy*half*tile)
-  chunkCost=chunkCost*.7+(performance.now()-t0)*.3
-  if(++p.step<4) return null
-  partial.delete(key)
-  const {bake,rnd} = art
-  // 各区域的地面小物件（蘑菇、落叶、麦穗、贝壳、睡莲……）照旧画在地形上面。
-  const canvas=bake(side*tile,side*tile,c=>{
-    c.drawImage(p.canvas,0,0)
-    for (let j=0;j<side;j++) for (let i=0;i<side;i++) {
-      const x = cx*side+i, y = cy*side+j, kind = map.rows[y]?.[x]
-      if (kind===undefined) continue
-      const seed = y*170+x
-      details(art,look(region),kind,i*tile,j*tile,n => rnd(seed*137+n))
-    }
-  })
-  chunks.set(key,canvas)
-  return canvas
-}
-function chunk(cx,cy) {
-  let img=null
-  while(!(img=chunkStep(cx,cy)));
-  return img
-}
-const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
-// 一小段空闲活儿（一片浪花图集、一张精灵）：这次空闲剩的时间不够就等下一次，最多让 8 次，
-// 免得超时被强行塞进忙碌的一帧里。
-const idleWork=(fn,tries=0)=>typeof requestIdleCallback==='function'
-  ? requestIdleCallback(d=>d.timeRemaining()>=8 || tries>=8 ? fn() : idleWork(fn,tries+1),{timeout:400})
-  : setTimeout(fn,40)
-// 空闲时补齐还没画的块，离镜头近的先画；本帧剩余时间不够画一块就留到下次。
-function prefetch(z) {
-  if(idleQueued || indoor || !model || chunks.size>=Math.ceil(model.W/side)*Math.ceil(model.H/side)) return
-  idleQueued=true
-  const run=deadline=>{
-    idleQueued=false
-    if(region!==z || indoor || !model) return
-    const cx=view?(view.x+view.w/2)/(side*tile):0, cy=view?(view.y+view.h/2)/(side*tile):0
-    const todo=[]
-    for(let j=0;j<Math.ceil(model.H/side);j++) for(let i=0;i<Math.ceil(model.W/side);i++)
-      if(!chunks.has(i+','+j)) todo.push([Math.hypot(i+.5-cx,j+.5-cy),i,j])
-    todo.sort((a,b)=>a[0]-b[0])
-    let done=0
-    for(const [,i,j] of todo){
-      // 按小片画：剩余时间够一片就画一片，画不完的块下次接着画。
-      let img=null
-      while(!img && (deadline.timeRemaining()>=chunkCost+1 || (deadline.fake && !done))) { img=chunkStep(i,j); done++ }
-      if(!img) break
-    }
-    prefetch(z)
-  }
-  if(typeof requestIdleCallback==='function') requestIdleCallback(run,{timeout:1500})
-  // iOS Safari 没有 requestIdleCallback：每 20ms 给一段 6ms 的预算，模拟空闲回调（每次至少画一块）。
-  else setTimeout(()=>{const t0=performance.now();run({timeRemaining:()=>Math.max(0,6-(performance.now()-t0)),fake:true})},20)
-}
-// 水面动画图集（闪光 8 帧 × 4 变体、浪花 47 种岸形 × 6 帧），每区域生成一次。
-// 浪花图集分片生成：每次空闲回调做 8 种岸形，拼到同一张画布上（还没做到的岸形暂时没有浪花），
-// 免得一次做完 47 种在慢手机上卡住一帧。
-function buildWaterFx(z) {
-  const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
-  waterFx={shimmer:toCanvas(shimmerAtlas(model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
-  const step=from=>{
-    if(region!==z || !model || !waterFx) return
-    const part=foamAtlas(model,from,Math.min(47,from+8))
-    waterFx.foam.getContext('2d').putImageData(new ImageData(part.data,part.w,part.h),from*tile,0)
-    if(from+8<47) idleWork(()=>step(from+8))
-  }
-  idleWork(()=>step(0))
-}
-
-// Source rectangles follow each silhouette, including spires above the row boundary.
-const houses = {
-  lab:[8,0,402,397], tackle_shop:[413,23,414,374], bakery:[831,0,419,386],
-  photo_studio:[0,404,415,405], herbalist:[416,413,420,397], hall:[837,386,417,423],
-  dojo:[0,817,424,432], temple:[425,810,410,441], clock:[836,809,418,443]
-}
-const landscape = {
-  oak:[0,0,418,388], ash:[424,0,408,386], maple:[833,0,421,389],
-  fir:[53,389,314,388], rock:[419,410,397,347], cave:[830,394,424,379],
-  light:[54,777,281,477], mill:[416,772,313,482], station:[755,775,499,479]
-}
-const architecture = {
-  gym_wind:'hall',gym_maple:'dojo',gym_deepwood:'hall',gym_sandstone:'temple',
-  city_gym:'clock',gym_gorge:'dojo',city_hall:'hall',city_exchange:'temple',
-  city_market:'bakery',city_arcade:'photo_studio',city_row:'clock',
-  red:'bakery',blue:'herbalist',clocktower:'clock'
-}
-
-function scenery(c,kind,z,n) {
-  const zone=look(z)
-  const room=index.regionIds?.[n]?.split('.')[1]
-  let name=architecture[kind] || kind
-  let width=110,height=98,offset=0
-  if(kind==='T'){
-    if(zone.fruit||zone.persimmon||zone.frost)return false
-    const autumn=zone.maple==='all'||(zone.maple==='some'&&n===1)
-    name=zone.pine?'fir':autumn?'maple':n%2?'ash':'oak'
-    width=(zone.pine?32:39)+n*3
-    height=(zone.pine?51:41)+n*4
-  }else if(kind==='R'){
-    if(zone.frost||zone.lava||zone.soil||zone.crystal||n===0)return false
-    name='rock'
-    width=32
-    height=24
-  }else if(kind==='red'||kind==='blue'){
-    if(houses[room])name=room
-    if(room==='herder_hut')name='herbalist'
-    if(room==='shipwright')name='tackle_shop'
-    if(name==='bakery')offset=-10
-  }else if(kind==='light'||kind==='mill'){
-    width=kind==='light'?69:79
-    height=124
-  }else if(kind==='cave'){
-    height=80
-  }else if(kind.startsWith('gym_')||['station','city_gym','city_exchange','city_hall'].includes(kind)){
-    width=138
-    height=124
-  }
-  const sheet=art.imgs[houses[name]?'world-houses':'world-landscape']
-  const bounds=houses[name]||landscape[name]
-  if(!sheet||!bounds)return false
-  c.save()
-  c.imageSmoothingEnabled=true
-  c.imageSmoothingQuality='high'
-  art.oval(4,0,width*.48,Math.min(10,width*.16),'#163b3a4d')
-  art.oval(1,-1,width*.39,Math.min(6,width*.11),'#1a303949')
-  if(kind==='gym_deepwood')c.filter='hue-rotate(-48deg)'
-  if(kind==='gym_gorge')c.filter='hue-rotate(-65deg)'
-  c.drawImage(sheet,...bounds,offset-width/2,4-height,width,height)
-  c.restore()
-  return true
-}
-
-function prop(kind,z,n) {
-  const key = kind+'-'+z+'-'+n
-  if (props.has(key)) return props.get(key)
-  const {rect,oval,bake,tree,house,tower,line,streetLight} = art
-  const img = bake(288,280,c => {
-    c.scale(2,2)
-    c.translate(72,128)
-    const painted=scenery(c,kind,z,n)
-    if(painted){
-      if(kind==='red'||kind==='blue'){
-        streetLight(-57,4)
-        c.save()
-        c.translate(-44,16)
-        c.scale(.8,.8)
-        life.facade(art,index.regionIds?.[n],true)
-        c.restore()
-      }
-      return
-    }
-    const pal=model?.pal
-    if ((kind==='T' || kind==='R') && pal) {
-      const L=look(z)
-      const spr=kind==='R' ? rockSprite(pal,{seed:L.seed??z,n,frost:!!L.frost,moss:!L.soil && !L.lava,crystal:!!L.crystal || n===0})
-        : L.pine ? pineSprite(pal,{seed:L.seed??z,n,frost:!!L.frost})
-        : treeSprite(pal,{seed:L.seed??z,n,maple:L.maple==='all' || (L.maple==='some' && n===1)})
-      const sprite=art.bake(spr.w,spr.h,ctx=>ctx.putImageData(new ImageData(spr.data,spr.w,spr.h),0,0))
-      c.drawImage(sprite,-spr.ax,-spr.ay)
-      if (kind==='T' && !L.pine) {
-        // 果子按树冠实际形状放：每个预设点从树冠中心往外，缩到四周 3 像素都还在树冠里为止（小树也不会挂在外面）。
-        const inside=(x,y)=>{const u=spr.ax+x,v=spr.ay+y;return u>=0&&v>=0&&u<spr.w&&v<spr.h&&spr.data[(v*spr.w+u)*4+3]>0}
-        let sx=0,sy=0,sn=0
-        for(let v=0;v<spr.ay-22;v++) for(let u=0;u<spr.w;u++) if(spr.data[(v*spr.w+u)*4+3]){sx+=u-spr.ax;sy+=v-spr.ay;sn++}
-        const cx=sn?sx/sn:0, cy=sn?sy/sn:-40
-        const fit=([x,y])=>{
-          for(let k=0;k<=12;k++){
-            const f=1-k*.08, u=Math.round(cx+(x-cx)*f), v=Math.round(cy+(y-cy)*f)
-            if(inside(u,v)&&inside(u-3,v)&&inside(u+3,v)&&inside(u,v-3)&&inside(u,v+3)) return [u,v]
-          }
-          return [Math.round(cx),Math.round(cy)]
-        }
-        // 果园：树冠上挂几颗果子。
-        if (L.fruit) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28]].slice(0,2+n).map(fit))
-          { oval(x,y,3,3,'#d9433a'); rect(x-1,y-2,1,1,'#ffd6c0') }
-        // 柿子巷：每棵树都挂满橙红的柿子。
-        if (L.persimmon) for (const [x,y] of [[-12,-40],[9,-48],[14,-32],[-4,-56],[-16,-28],[4,-36]].map(fit))
-          { oval(x,y,3.5,3,'#e8742c'); rect(x-1,y-3,2,1,'#4f6b2a'); rect(x-2,y-1,1,1,'#ffd2a0') }
-      }
-    } else if (kind==='light'||kind==='mill') tower(0,0,.94,kind==='light')
-    else if (kind.startsWith('city_') || kind.startsWith('gym_')) cityFacade(art,kind)
-    else if (kind==='cave') {
-      for(let i=5;i>0;i--) oval(0,-i*5,23+i*7,24+i*4,'#534864')
-      oval(0,-13,23,31,'#242339')
-      rect(-30,0,60,20,landOf(z))
-      streetLight(-33,0)
-    } else if (kind==='wreck') {
-      c.rotate(-.23)
-      rect(-4,-95,7,83,'#5f3731')
-      rect(-31,-76,62,4,'#784036')
-      for(let j=0;j<30;j++) rect(-28+j*.6,-72+j,50-j*.9,1,'#f3dea8')
-      for(let j=0;j<24;j++) rect(-52+j,-26+j,106-2*j,1,j%6?'#905130':'#532f2e')
-      for(let j=-2;j<=2;j++) oval(j*12,-18,3,3,'#412a2d')
-    } else if (kind==='station') station(art)
-    else if (kind==='signal') signal(art,0)
-    else if (kind==='tent') tent(art)
-    else if (kind==='elder_tree') { c.scale(.7,.7); elderTree(art) }
-    else if (kind==='clocktower') { c.scale(.75,.75); clocktower(art,0) }
-    else {
-      house(0,0,kind==='red')
-      streetLight(-54,4)
-      life.facade(art,index.regionIds?.[n])
-    }
-  })
-  props.set(key,img)
-  return img
-}
-
-const cache=new Map()
-let index,region=-1,requested=-1,indoor,roomImage,lastNotice,interact,arrivalAt=0
-const GYM_SPECTATORS={
-  'room.wind_gym':['pidgey','spearow','butterfree','doduo','farfetchd'],
-  'room.maple_gym':['oddish','bellsprout','pidgey','kakuna','venonat'],
-  'room.sandstone_gym':['sandshrew','diglett','geodude','graveler','onix'],
-  'room.deepwood_gym':['gloom','venonat','zubat','ekans','bellsprout'],
-  'room.fog_gym':['krabby','shellder','marill','seel','slowpoke'],
-  'room.gorge_gym':['voltorb','magnemite','pikachu','electabuzz','abra'],
-}
-// These figures are scenery only. They never enter the target or collision lists.
-let gymAudience=[]
-let gymPractice=[]
-function loadGymScenery(id,gym,rows) {
-  const forms=gym && GYM_SPECTATORS[id]
-  gymAudience=[]
-  gymPractice=[]
-  if(!forms)return
-  art.loadWild(forms,['Idle']).catch(error=>console.warn('Gym spectator art unavailable',error))
-  const [stageCol,stageRow]=gym.stage
-  const centerX=(stageCol+1.5)*tile,centerY=(stageRow+.5)*tile
-  for(const {x,y,side,seats,tierHeight} of gymStands(id,gym)){
-    for(const [tier,capacity] of seats.entries())for(let seat=0;seat<capacity;seat++){
-      const n=tier*4+seat
-      const u=x+(seat+.5-capacity/2)*65/capacity,v=y-47+(tier+1)*tierHeight
-      const face=(Math.round(Math.atan2(u-centerX,centerY-v)*4/Math.PI)+8)%8
-      gymAudience.push({x:u,y:v,face,
-        look:(n+tier+(side<0?0:3)+stageCol)%8,form:tier===seats.length-1&&seat===1?forms[side<0?0:2]:null})
-    }
-  }
-  gymPractice=gymPracticeAreas(id,rows,gym).map((court,i)=>({
-    ...court,first:forms[i%forms.length],second:forms[(i+2)%forms.length],
-    trainer:(i+stageCol)%8,phase:i*.63+stageRow*.1,
-  }))
-}
-function loadArea(z) {
-  if (!cache.has(z)) {
-    if (cache.size>=4) cache.delete(cache.keys().next().value)
-    const promise=fetch('./region-'+z+'.json').then(r=>{
-      if(!r.ok) throw Error('Map unavailable')
-      return r.json()
-    })
-    cache.set(z,promise)
-    promise.catch(()=>cache.delete(z))
-  }
-  return cache.get(z)
-}
+let lastNotice,interact
 function title(z) {
   return index.zones[z] || index.rooms[z-index.zones.length] || '远方'
 }
 function changeRegion(z) {
-  requested=z
+  requestRegion(z)
   waitingSign=null
-  view=target=selected=marker=lastNotice=interact=null
-  frames.clear()
-  companions.clear()
-  effects=[]
+  target=selected=lastNotice=interact=null
   clearTimeout(notice)
   dismissReward()
   $('atlas').lastChild.textContent=title(z)
@@ -400,34 +85,8 @@ function changeRegion(z) {
   $('ui').classList.toggle('indoors',z>=index.zones.length)
   loadArea(z).then(data=>{
     if(requested!==z || !$('atlas')) return
-    region=z
-    map={...index,...data}
-    indoor=!!map.item
-    width=map.rows[0].length*tile
-    height=map.rows.length*tile
     terrain=null
-    loadGymScenery(index.regionIds?.[z],map.gym,map.rows)
-    roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
-    chunks.clear(); partial.clear(); props.clear()
-    model=indoor?null:buildModel(map.rows,look(z),look(z).seed??z)
-    // 水面动画图集放到空闲时生成，进区域那一帧只画地形；图集好了动画层才出现。
-    waterFx=null
-    if(model) idle(()=>{ if(region===z && model && !waterFx) buildWaterFx(z) })
-    // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
-    if(model){
-      const kinds=['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n]))
-      const next=()=>{ if(region!==z || !model || !kinds.length) return; const [k,n]=kinds.shift(); prop(k,z,n); idleWork(next) }
-      idleWork(next)
-    }
-    if(map.gym) {
-      const {entry,checkpoints,stage}=map.gym
-      lightsCache=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
-        .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
-    } else {
-      lightsCache=indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
-    }
-    fx.clear()
-    arrivalAt=performance.now()/1000
+    enterRegion(z,data)
     $('atlas').disabled=$('fieldMenu').disabled=false
     update(state,seat)
   }).catch(()=>{
@@ -883,75 +542,12 @@ function layoutActions(s,me,x,y,dist,down,empty) {
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
 }
 // 主键的目标：人物和宝可梦描边，物体在脚下画圈。
-// 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 drawFocus）。
+// 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 world.js 的 drawFocus）。
 function ownFocus() {
   return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
-// 同屏合屏（评审 C5）：上层只画自己那一半，所以两层都要画两个人的轮廓，和头顶的按键提示一样。
-// 另一个座位的目标由 couch.js 从那一层取来（shared = couch.focus），按同一套规则画；自己的最后画，压在上面。
-export function focusPlan(s,me,own,shared) {
-  const plan=[]
-  for(const [k,f] of Object.entries(shared||{}))
-    if(+k!==me && f && s.players[+k]?.region===s.players[me].region) plan.push([+k,f])
-  plan.push([me,own])
-  return plan
-}
-function drawFocus(c,s,me,pos,t) {
-  for(const [k,f] of focusPlan(s,me,ownFocus(),couch?.focus)) drawFocusFor(c,s,k,pos,t,f)
-}
-function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty}) {
-  const spec=actions.focusFor(primary,pick,difficulty)
-  if(!spec || !art.drawOn) return
-  const col=spec.color, alpha=actions.pulse(t)
-  const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
-  const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)
-  if(spec.shape==='wild') {
-    const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
-    if(!pt) return
-    const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
-    if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return ring(u,v,14,5)
-    return trace([u-44,v-72,u+44,v+18],g=>{
-      g.save()
-      if(down) {
-        g.translate(u,v-4)
-        g.rotate(Math.PI/2)
-        art.sprite(ids[key],0,10,face,'Idle',.72*(size||1),0,!!shiny)
-      } else {
-        const bb=fx.bob(t,id,walk)
-        g.translate(u,v+bb.dy)
-        g.scale(bb.sx,bb.sy)
-        art.sprite(ids[key],0,0,face,walk?'Walk':'Idle',.78*(size||1),t+id*.42,!!shiny)
-      }
-      g.restore()
-    })
-  }
-  if(spec.shape==='partner') {
-    const i=1-me, p=s.players[i], [a,b]=pos[i]||[]
-    if(!p || a==null) return
-    // 和场景里画同伴用同一张换装后的图（评审 C4）：戴帽子、头盔时轮廓跟着高出一截（框上沿多留 16 像素）。
-    return trace([a-26,b-56,a+26,b+4],()=>art.hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
-  }
-  if(spec.shape==='desk') {
-    const [x,y]=map.inspect||[5,2]
-    return ring(x*tile+12,(y+1)*tile+7,27,7)
-  }
-  if(!pick) return
-  const [i,j]=pick.at, u=i*24+12, v=j*24+12
-  if(spec.shape==='person') {
-    const who=s.scene.people.find(q=>q[0]===pick.id.talk)
-    if(!who) return
-    const [,,lookId,pi,pj,,direction,moving]=who, pu=pi*24+12, pv=pj*24+12, me0=pos[me]
-    // 朝向和 life.residents 一样算，轮廓才对得上。
-    const face=moving ? direction : Math.hypot(me0[0]-pu,me0[1]-pv)<65 ? (8+Math.round(Math.atan2(pu-me0[0],me0[1]-pv)*4/Math.PI))%8 : 0
-    return trace([pu-18,pv-40,pu+18,pv+4],()=>art.hero(lookId,pu,pv,face,moving?t*6:null,1))
-  }
-  if(spec.shape==='prop') return ring(u,j*24+21,16,6)
-  if(spec.shape==='furniture' && pick.box) {
-    const [fa,fb,fw,fh]=pick.box
-    return ring((fa+fw/2)*24,(fb+fh)*24-3,Math.max(9,fw*10),6)
-  }
-  ring(u,v+6,16,6)
-}
+// world.js 画面要读的交互状态（见 world.js 的 bindField）。
+bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom})
 // 手柄、键盘找按钮用：'primary' 或 'chip'，看得见才返回。
 export function actionButton(slot) {
   const el=document.querySelector('#actionDock [data-slot="'+slot+'"]')
@@ -1158,7 +754,7 @@ export function update(s,me) {
     openSignUnlock(z)
     beep('notice')
   }
-  if(lastWarp!==null && a.warped!==lastWarp) arrivalAt=performance.now()/1000
+  if(lastWarp!==null && a.warped!==lastWarp) markArrival()
   lastWarp=a.warped
   updateLife(a)
   skills.update(a,beep)
@@ -1222,7 +818,7 @@ export function update(s,me) {
   a.events.forEach((event,i)=>{
     if (!event || effects.some(f=>f.seat===i && f.event[0]===event[0])) return
     const [,result,key]=event
-    effects.push({seat:i,event,start:performance.now()/1000})
+    addEffect(i,event)
     if (i!==me) return
     const code=event[0]+'-'+event[7]
     if(code===lastCode) return
@@ -1288,138 +884,9 @@ export function tap(e) {
   if (reachableWild(m,...state.players[seat].pos)) return send('axis',[0,0])
   const dest=m?[m[2],m[3]]:[x,y]
   if(!'.,=+'.includes(map.rows[Math.floor(dest[1]/tile)]?.[Math.floor(dest[0]/tile)])) return
-  marker=[...dest,performance.now()/1000]
+  setMarker([...dest,performance.now()/1000])
   if (m) send('approach',m[0])
   else send('move',dest)
-}
-
-function smooth(key,x,y,blend,snapDistance=50) {
-  const old = frames.get(key)
-  const point = !old || Math.hypot(old[0]-x,old[1]-y)>snapDistance ? [x,y] :
-    [old[0]+blend*(x-old[0]),old[1]+blend*(y-old[1])]
-  frames.set(key,point)
-  return point
-}
-// 随行沿主人实际走过的路线前进，保留一段路程距离，不追逐每帧变化的朝向。
-export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
-  const owner=[x,y], distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-  const canReach=(a,b)=>{
-    const n=Math.max(1,Math.ceil(distance(a,b)/4))
-    for(let i=1;i<=n;i++)if(!walkable(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false
-    return true
-  }
-  dt=Math.max(0,Math.min(dt,.1))
-  if(!previous || distance(previous.anchor,owner)>140 || distance(previous.pos,owner)>155){
-    const sin=Math.sin(face*Math.PI/4),cos=Math.cos(face*Math.PI/4)
-    const offset=Math.min(Math.abs(side),spacing*.6)*Math.sign(side)
-    const behind=Math.sqrt(spacing*spacing-offset*offset)
-    const candidates=[[behind,offset],[behind,-offset],[spacing,0],[spacing/2,0],[0,offset],[0,-offset]]
-    const points=candidates.map(([trail,lateral])=>[x+sin*trail+cos*lateral,y-cos*trail+sin*lateral])
-    const pos=points.find(p=>walkable(...p)&&canReach(p,owner))||owner
-    return {pos,anchor:owner,trail:[owner],length:distance(pos,owner),face,moving:false,
-      motionTime:0,headingAt:pos,walkPhase:0,idlePhase:0}
-  }
-
-  let {pos,anchor,trail,length,headingAt,walkPhase,idlePhase,motionTime}=previous
-  trail=trail.slice()
-  // 只记录实际移动；走廊拐角沿两段可通行的路径转弯。
-  if(distance(anchor,owner)>=.8 && walkable(...owner)){
-    // 玩家折返时，删去尚未走过的重叠路线，伙伴无需绕一圈才跟上。
-    let shortened=false
-    for(let i=trail.length-2;i>=0;i--){
-      if(distance(trail[i],owner)>1 || !canReach(trail[i],owner))continue
-      trail=trail.slice(0,i+1)
-      anchor=trail[i]
-      length=distance(pos,trail[0])
-      for(let n=1;n<trail.length;n++)length+=distance(trail[n-1],trail[n])
-      shortened=true
-      break
-    }
-    if(!shortened && distance(pos,owner)<=1){
-      trail=[]
-      anchor=pos
-      length=0
-    }
-    const cornerX=[owner[0],anchor[1]],cornerY=[anchor[0],owner[1]]
-    const route=canReach(anchor,owner)?[owner]:
-      canReach(anchor,cornerX)&&canReach(cornerX,owner)?[cornerX,owner]:
-      canReach(anchor,cornerY)&&canReach(cornerY,owner)?[cornerY,owner]:[]
-    for(const point of route){
-      const gap=distance(anchor,point)
-      if(gap>.001){trail.push(point);length+=gap;anchor=point}
-    }
-  }
-  // 按剩余路线长度追赶。主人停止后，仍然留出 spacing 的距离。
-  let remaining=Math.min(150*dt,Math.max(0,length-spacing))
-  let moved=0
-  while(remaining>.001 && trail.length){
-    const target=trail[0],gap=distance(pos,target)
-    if(gap<.001){trail.shift();continue}
-    const step=Math.min(gap,remaining)
-    const next=[pos[0]+(target[0]-pos[0])*step/gap,pos[1]+(target[1]-pos[1])*step/gap]
-    if(!canReach(pos,next))break
-    pos=next
-    moved+=step
-    length=Math.max(0,length-step)
-    remaining-=step
-    if(step>=gap-.001)trail.shift()
-  }
-  let direction=previous.face
-  if(distance(headingAt,pos)>=3){
-    direction=(Math.round(Math.atan2(headingAt[0]-pos[0],pos[1]-headingAt[1])*4/Math.PI)+8)%8
-    headingAt=pos
-  }
-  // 网络快照间的短暂停顿不切换动作。走路动画随实际位移推进，停止后只做缓慢待机。
-  motionTime=moved>.08?.22:Math.max(0,motionTime-dt)
-  const moving=motionTime>0
-  walkPhase+=moved/90
-  if(!moving)idlePhase+=dt*.5
-  return {pos,anchor,trail,length,face:direction,moving,motionTime,headingAt,walkPhase,idlePhase}
-}
-function trailCompanion(key,x,y,face,side,dt,scene) {
-  const walkable=(a,b)=>{
-    const u=Math.floor(a/tile), v=Math.floor(b/tile)
-    return '.,=+'.includes(map.rows[v]?.[u] || '#') &&
-      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v)
-  }
-  const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
-  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
-  companions.set(key,next)
-  return next
-}
-function throwEffect(c,f,t) {
-  const {sprite,oval,glow,rect,line}=art
-  const [,result,key,x,y,u,v]=f.event, elapsed=t-f.start
-  const caught=result==='caught', k=clamp(elapsed/.34,0,1)
-  const a=x+(u-x)*k, b=y-15+(v-y+10)*k-Math.sin(k*Math.PI)*24
-  if (k<1 && caught) sprite(ids[key],u,v,0,'Idle',.9)
-  if (elapsed<.34) {
-    for(let n=0;n<4;n++) oval(a-(u-x)*n*.024,b+1,2-n*.4,2-n*.4,'#fff2ad99')
-  }
-  if (elapsed>.88) {
-    const r=(elapsed-.88)*62
-    if (r<=30) for(let n=0;n<8;n++) {
-      const q=n*Math.PI/4
-      const px=u+Math.cos(q)*r,py=v-6+Math.sin(q)*r
-      line(px-2,py,px+2,py,caught?'#fff2a4':'#e7faff',1)
-      line(px,py-2,px,py+2,'white',1)
-    }
-    return
-  }
-  c.save()
-  c.translate(a,b)
-  c.rotate(k===1?Math.sin(elapsed*32)*.48:0)
-  glow(0,0,11,'#ffeeac77')
-  oval(0,0,5,5,'#312638')
-  oval(0,0,4,4,'#fff6d9')
-  {
-    rect(-3,-4,6,4,'#e84735')
-    rect(-4,-2,8,2,'#e84735')
-    rect(-5,-1,10,2,'#302438')
-    oval(0,0,2,2,'#302438')
-    oval(0,0,1,1,'#fff9e2')
-  }
-  c.restore()
 }
 
 // 队友箭头要留在的区域和要躲开的 HUD：摇杆、右下角动作按钮、小地图、顶栏按钮。
@@ -1444,340 +911,6 @@ function edgeRoom(view) {
   const {safe,avoid}=hudLayout(), k=view.w/innerWidth
   const world=([l,t,r,b])=>[view.x+l*k,view.y+t*k,view.x+r*k,view.y+b*k]
   return {safe:world(safe),avoid:avoid.map(world)}
-}
-export function draw(c,s,me,w,h,t) {
-  const {sprite,hero,oval,line,rect,rnd} = art
-  if(region!==s.players[me].region) {
-    if(couch?.top)c.clearRect(0,0,w,h)
-    else rect(0,0,w,h,'#132b33')
-    return
-  }
-  const dt=Math.min(.1,Math.max(0,t-(lastTime || t)))
-  const blend=1-Math.exp(-Math.min(.2,t-(lastTime || t-.03))*19)
-  lastTime=t
-  const rides=s.scene.trip?.lakeRides||[]
-  const pos=s.players.map((p,i)=>{
-    const ride=rides[i]
-    const at=ride?[ride[0]+(ride[2]-ride[0])*ride[4],ride[1]+(ride[3]-ride[1])*ride[4]]:p.pos
-    return smooth('p'+i,...at,blend)
-  })
-  couchPos=pos.map(p=>[...p])
-  let cx=pos[me][0], cy=pos[me][1]+h*.02, cut=null
-  if(couch?.pts && !indoor){
-    const cam=splitCamera(couch.pts[me],couch.pts[1-me],w,h)
-    cx=cam.cx; cy=cam.cy
-    if(couch.top)cut=cam
-  }
-  // 画布是每个世界像素 2 个像素，镜头取整到半像素，滚动步长减半更顺。
-  const snap=v=>Math.round(v*2)/2
-  const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
-  const y=indoor && (height<=240 || height<=h)?snap((height-h)/2):snap(clamp(cy-h/2,0,height-h))
-  view={x,y,w,h}
-  const pixels=side*tile
-  if(cut){
-    c.clearRect(0,0,w,h)
-    c.save()
-    c.beginPath()
-    // u 从自己指向对方，自己在屏幕上落在 -u 那一侧。
-    halfPlane(w,h,-cut.ux,-cut.uy).forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
-    c.closePath()
-    c.clip()
-  }
-  c.save()
-  if(indoor) rect(0,0,w,h,'#122631')
-  c.translate(-x,-y)
-  // 本帧现画地形（每次一小片）/ 精灵的预算：先保证画一个，之后只要本帧已花的时间不到 6ms 就继续，最多 6 个。
-  const frameStart=performance.now()
-  let built=0
-  const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
-  if(indoor) c.drawImage(roomImage,0,0)
-  else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
-    for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
-      // 每帧只现画预算内的几块，其余先铺底色、由空闲预取补上（离镜头近的先画）。进区域淡入的暗幕下
-      // 正好把看得见的几块摊到十几帧里画完；淡入结束后也不会一帧里把剩下的全画掉造成卡顿。
-      const img=chunks.get(i+','+j) || (budget() ? chunkStep(i,j) : null)
-      if(img) c.drawImage(img,i*pixels,j*pixels)
-      else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
-    }
-  if(!indoor) prefetch(region)
-  const objects=[]
-  for(const {x:u,y:v,face,look:trainer,form} of gymAudience){
-    if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
-    objects.push([v,()=>{
-      if(form)sprite('wild_'+form,u,v,face,'Idle',.63,t*.55+u*.01,false,true)
-      else hero(trainer,u,v,face,null,.73)
-    }])
-  }
-  for(const {x:u,y:v,target,direction,first,second,trainer,phase} of gymPractice){
-    if(u<x-48||u>x+w+48||v<y-12||v>y+h+36)continue
-    const beat=(t*.68+phase)%1
-    const lunge=(start)=>Math.max(0,1-Math.abs(beat-start)/.12)
-    objects.push([v,()=>{
-      const step=lunge(.35), reply=lunge(.77)
-      const face=direction>0?6:2
-      const trainee=(form,x,y,facing,time)=>{
-        const id='wild_'+form, bounds=art.imgs[id+'Idle']?.bounds
-        if(bounds)sprite(id,x,y,facing,'Idle',Math.min(.74,23/Math.max(bounds.width,bounds.height)),time,false,true)
-      }
-      if(target)hero(trainer,u-26*direction,v+3,face,null,.72)
-      trainee(first,u+direction*((target?-5:-18)+(target?20:14)*step),v+3-4*step,face,t*.7+phase)
-      if(!target)trainee(second,u+18-14*reply,v+3-4*reply,2,t*.7+phase+.5)
-      if(step>.86||(!target&&reply>.86)){
-        const hit=u+(target?23*direction:0), high=v-(target?12:7)
-        line(hit-4,high,hit+4,high,'#ffe7a6',1)
-        line(hit,high-4,hit,high+4,'#ffe7a6',1)
-      }
-    }])
-  }
-  for(const npc of s.scene.gymStaff||[]){
-    const [u,v]=npc.pos
-    const [px,py]=pos[me]
-    const face=(Math.round(Math.atan2(u-px,py-v)*4/Math.PI)+8)%8
-    objects.push([v,()=>{
-      hero(npc.look,u,v,face,npc.approach?t*8:null,.95)
-      if(npc.approach) {
-        c.save()
-        c.fillStyle='#ffe99c'
-        c.font='bold 12px system-ui'
-        c.textAlign='center'
-        c.fillText('挑战！',u,v-33)
-        c.restore()
-      }
-    }])
-  }
-  const add=(i,j,kind)=>{
-    const u=i*tile+12,v=j*tile+21
-    const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
-    objects.push([v,()=>{
-      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?64:21) && b<v && v-b<(kind.length>1?123:55)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
-      if(fade) c.globalAlpha=.45
-      const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
-      // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
-      const key=kind+'-'+z+'-'+n
-      if(props.has(key) || budget()) c.drawImage(prop(kind,z,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
-      if(kind==='city_gym'||kind.startsWith('gym_')) gymSign(c,u-48,v-28)
-      const leafKey=i+','+j
-      if(shake && !shaken.has(leafKey)){shaken.add(leafKey);fx.leaves(u,v-40,8)}
-      if(!shake)shaken.delete(leafKey)
-      if(shake) for(let k=0;k<5;k++) oval(u+Math.sin(k*73+t*4)*17,v-32+((t*46+k*19)%32),2,1,'#fff095')
-      if (kind==='mill') {
-        c.save()
-        c.translate(u,v-57)
-        c.rotate(t*.58)
-        for (let k=0;k<4;k++) {
-          c.rotate(Math.PI/2)
-          rect(-1,0,3,42,'#553736')
-          rect(1,10,8,31,'#ffe6ae')
-          for(let r=10;r<43;r+=6) rect(1,r,8,1,'#ae743c')
-        }
-        c.restore()
-      }
-      c.globalAlpha=1
-    }])
-  }
-  const lava=!indoor && look(region).lava
-  if(!indoor) for (let j=Math.max(0,Math.floor(y/tile)-1);j<Math.min(map.rows.length,(y+h+56)/tile);j++)
-    for (let i=Math.max(0,Math.floor(x/tile)-1);i<Math.min(map.rows[0].length,(x+w+24)/tile);i++) {
-      const kind=map.rows[j][i]
-      // 被岩块围死、已经画成岩崖地形的格子不再叠立石；其余岩块（能翻找的、零散挡路的）都画石头。
-      if(kind==='T'||(kind==='R' && model && drawsBoulder(model,i,j))) add(i,j,kind)
-      if(kind==='~' && waterFx) {
-        // 动画层：每格一张闪光小图（各格错开相位），岸边再叠一张对应岸形的浪花。
-        const h=hash3(i,j,77), u=i*tile, v=j*tile
-        const f=(Math.floor(t*5+h*SHIMMER_FRAMES))%SHIMMER_FRAMES
-        c.drawImage(waterFx.shimmer,(h*VARIANTS|0)*tile,f*tile,tile,tile,u,v,tile,tile)
-        const b=model.blobAt(LAYER.WATER,i,j)
-        if(b>=0 && b!==FULL){
-          const g=(Math.floor(t*3.2+(i+j)*.35))%FOAM_FRAMES
-          c.drawImage(waterFx.foam,b*tile,g*tile,tile,tile,u,v,tile,tile)
-        }
-        if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
-      }
-    }
-  for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
-  if (indoor) {
-    workshop(art,map.furniture,t)
-    if(!map.gym) {
-      art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
-    }
-  } else {
-    decorations(art,look(region),t,x,y,w,h,map.fences)
-    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&gateShown(i)) sign(art,g,t)
-  }
-  if(marker && t-marker[2]<.5) oval(marker[0],marker[1],6,3,'#fff1abbb')
-  if (frames.size>90) {
-    const present=new Set(s.scene.wild.map(m=>m[0]))
-    for (const id of frames.keys()) if (typeof id==='number' && !present.has(id)) frames.delete(id)
-  }
-  // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
-  if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
-  if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
-  if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
-  for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
-    if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
-    const [u,v]=smooth(id,a,b,blend)
-    objects.push([v,()=>{
-      const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90
-      if(hidden){
-        if(key==='ditto'){oval(u,v-5,9,8,'#817f85');oval(u-3,v-9,4,3,'#b7b0b5');rect(u+2,v-6,2,2,'#321d3c')}
-        else for(let i=-2;i<=2;i++)line(u+i*3,v,u+i*4+Math.sin(t*8)*2,v-11,'#45884d',2)
-      }else if(down){
-        // 被打趴：侧躺在地上，头顶转着小星星，脚下一圈倒计时（自己打趴的是绿色，好友的灰色）。
-        c.save()
-        c.translate(u,v-4)
-        c.rotate(Math.PI/2)
-        sprite(ids[key],0,10,face,'Idle',.72*(size||1),0,!!shiny)
-        c.restore()
-        for(let k=0;k<3;k++){
-          const a=t*2.6+k*2.09
-          rect(u+Math.cos(a)*9-1,v-20+Math.sin(a)*3-1,3,3,'#ffe27a')
-        }
-        c.strokeStyle=mine?'#94ffbf':'#c9d3d6'
-        c.lineWidth=2
-        c.beginPath()
-        c.arc(u,v+1,13,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,down/20))
-        c.stroke()
-      }else{
-        // 走路时轻轻一跳、站着时微微呼吸（fx.bob）。
-        const bb=fx.bob(t,id,walk)
-        c.save()
-        c.translate(u,v+bb.dy)
-        c.scale(bb.sx,bb.sy)
-        // 野外的伙伴略缩小（原 .93），地图更清爽，也和随行伙伴拉开主次。
-        sprite(ids[key],0,0,face,walk?'Walk':'Idle',.78*(size||1),t+id*.42,!!shiny)
-        c.restore()
-        if(shiny){art.glow(u,v-20,11,'#ffe07699');rect(u-3,v-21,7,1,'#fff8b1');rect(u,v-24,1,7,'#fff8b1')}
-        // 刚钓上岸：身上滴水、脚下一圈水渍。
-        if(hooked){
-          c.beginPath();c.ellipse(u,v+3,13,4,0,0,7);c.fillStyle='#5fc7e655';c.fill()
-          for(let k=0;k<3;k++){ const d=(t*1.6+k/3)%1; rect(u-8+k*8,v-22+d*20,2,3,'#d6f6ff') }
-        }
-        // 性格表情：♥ 亲人、? 好奇、! 好斗要扑过来、Zz 在睡、♪ 爱玩。
-        if(emote && !hidden) drawEmote(c,emote,u,v,t,25*(size||1)+4)
-      }
-    }])
-  }
-  s.players.forEach((p,i)=>{
-    if(p.region!==region) { companions.delete('f'+i); companions.delete('escort'+i); return }
-    const [a,b]=pos[i], angle=p.face*Math.PI/4
-    const id=ids[p.lead]
-    // Size from the idle frame so changing gait never rescales a companion.
-    const bounds=art.imgs[id+'Idle']?.bounds
-    // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
-    const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
-    const follower=trailCompanion('f'+i,a,b,p.face,i?18:-18,dt,s.scene)
-    const [px,py]=follower.pos
-    const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
-    objects.push([behind ? -1 : py,()=>{
-      c.save()
-      if(behind)c.globalAlpha*=.5
-      actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
-      sprite(id,px,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
-      c.restore()
-    }])
-    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
-    const trip=s.scene.trip
-    const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
-    if(escort && ids[escort[0]]){
-      const companion=trailCompanion('escort'+i,a,b,p.face,i?-25:25,dt,s.scene)
-      const [ex,ey]=companion.pos
-      const overlap=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-ex)<16 && Math.abs(v-ey)<20)
-      objects.push([overlap ? -1 : ey,()=>{
-        c.save()
-        if(overlap)c.globalAlpha*=.5
-        actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
-        sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
-        c.restore()
-      }])
-    } else companions.delete('escort'+i)
-    if(p.moving && !indoor && !p.sneak && t-stepAt[i]>.26){
-      stepAt[i]=t
-      fx.dust(a,b,{dir:Math.sin(angle)<0?0:Math.PI})
-    }
-    objects.push([b,()=>{
-      const tag=couch?.tags?.[i]
-      if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      if(rides[i]){
-        const [start,,end]=rides[i], facing=end>start?6:2
-        if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
-        hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
-      // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
-      const act=couch?.prompts ? couch.prompts[i] : i===me && couch ? couchAct : ''
-      if (act) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
-        c.textAlign='center'
-        // 两人挨着时 2P 的提示往上错开一行，免得叠在一起。
-        const other=pos[1-i], close=tag==='2P' && couch?.prompts?.[1-i] && other && Math.abs(other[0]-a)<80 && Math.abs(other[1]-b)<30
-        const bw=c.measureText(act).width+12, y=b-(tag?50:38)-(close?17:0)
-        c.fillStyle='#122b41e8'
-        c.beginPath()
-        c.roundRect(a-bw/2,y-9,bw,14,7)
-        c.fill()
-        c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(act,a,y+1.5)
-      }
-      if (tag) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
-        c.textAlign='center'
-        c.strokeStyle='#132d37'
-        c.lineWidth=2
-        const label=p.battling?tag+' · 对战中':tag
-        c.strokeText(label,a,b-28)
-        c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(label,a,b-28)
-      } else if (i!==me && !s.solo) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
-        c.textAlign='center'
-        c.strokeStyle='#132d37'
-        c.lineWidth=2
-        const label=p.battling?p.name+' · 对战中':p.name
-        c.strokeText(label,a,b-28)
-        c.fillStyle='#c3fff2'
-        c.fillText(label,a,b-28)
-      }
-    }])
-  })
-  life.residents(art,objects,s.scene.people,pos[me],t)
-  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
-  effects=effects.filter(f=>t-f.start<2)
-  for (const f of effects) throwEffect(c,f,t)
-  fx.update(dt)
-  fx.draw(c,view)
-  // 暮色、夜色和暖光（窗户、路灯、灯塔、主角提灯）由 fx.lighting 画；life.light 只留灯塔光束和萤火虫。
-  const lamps=(couch?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
-  fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:[...lightsCache,...lamps]})
-  life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
-  life.details(art,c,s.scene,region,pos,t)
-  if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false})
-  if(!indoor && wet)fx.rain(c,view,dt,wet)
-  if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
-  // 动作目标画在夜色之后，晚上也一样清楚。
-  drawFocus(c,s,me,pos,t)
-  const tv=document.documentElement.classList.contains('tv')
-  const room=edgeRoom(view)
-  // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。
-  s.players.forEach((p,k)=>{
-    // 同屏双人时两人总在屏幕上（合屏或分屏），不需要箭头。
-    // 单人模式的 AI 同伴、掉线的好友不画。
-    if(couch || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
-    const [a,b]=pos[k]
-    const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
-    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv,room)
-  })
-  if(t-arrivalAt<.32) {
-    c.globalAlpha=clamp(1-(t-arrivalAt)/.32,0,1)
-    rect(x,y,w,h,'#132b33')
-  }
-  c.restore()
-  if(cut){
-    c.restore()
-    // 下层（1P）的按钮必须露出来，在自己的画面上挖掉那些位置。
-    const ratio=w/innerWidth
-    for(const [u,v,bw,bh] of couch.holes||[])c.clearRect(u*ratio-1,v*ratio-1,bw*ratio+2,bh*ratio+2)
-  }
 }
 
 export function formName(key) {

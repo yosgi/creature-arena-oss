@@ -54,9 +54,20 @@ class Trail(unittest.TestCase):
         # The footprint moved on. Its new place is the second mark, not the den.
         s = f.nearest(0, 'elite9')
         self.assertEqual(TRAILS['elite9'][1], (s['x'], s['y']))
-        # The trail is personal: the friend still sees the first footprint.
+        # The trail is part of the shared map: the friend sees the same, second mark (couch halves agree).
         f.players[1]['region'] = SPOTS['elite9']['z']
-        self.assertEqual(TRAILS['elite9'][0], (f.nearest(1, 'elite9')['x'], f.nearest(1, 'elite9')['y']))
+        self.assertEqual(TRAILS['elite9'][1], (f.nearest(1, 'elite9')['x'], f.nearest(1, 'elite9')['y']))
+        self.assertEqual(1, f.trail_stage(1, 'elite9'))
+
+    def test_either_trainer_moves_the_shared_trail_on(self):
+        f = self.f
+        self.look('elite9')
+        f.panel[0] = None
+        # The friend picks up from the second mark; both now follow the third.
+        a = self.look('elite9', 1)
+        self.assertIn('痕迹往', a['text'])
+        self.assertEqual([2, 2], [f.trail_stage(i, 'elite9') for i in (0, 1)])
+        self.assertEqual(f.nearest(0, 'elite9'), f.nearest(1, 'elite9'))
 
     def test_hidden_marks_cannot_be_auto_walked(self):
         f = self.f
@@ -175,7 +186,25 @@ class Trail(unittest.TestCase):
         f = self.f
         f.seen[0]['elite9'] = '隐秘足迹'
         self.assertEqual(4, f.trail_stage(0, 'elite9'))
-        self.assertEqual(0, f.trail_stage(1, 'elite9'))
+        # Saves from before the shared trail line up on the furthest progress.
+        self.assertEqual(4, f.trail_stage(1, 'elite9'))
+
+    def test_friend_at_the_den_still_has_to_wait(self):
+        # Review B1: the friend inspecting the shared den must not count as an old-save reveal.
+        f = self.f
+        self.follow_to_den('elite9')
+        f.panel[0] = None
+        self.assertEqual([3, 3], [f.trail_stage(i, 'elite9') for i in (0, 1)])
+        a = self.look('elite9', 1)
+        self.assertEqual(['wait'], [c for c, _ in a['buttons']])
+        self.assertEqual([3, 3], [f.trail_stage(i, 'elite9') for i in (0, 1)])
+        self.assertEqual(3, f.seen[1]['trail:elite9'])
+
+    def test_split_progress_from_old_saves_lines_up(self):
+        f = self.f
+        f.seen[0]['trail:elite9'] = 2
+        f.seen[1]['trail:elite9'] = 0
+        self.assertEqual([2, 2], [f.trail_stage(i, 'elite9') for i in (0, 1)])
 
     def test_hidden_elite_sends_no_battle_data(self):
         import wild
