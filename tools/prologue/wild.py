@@ -10,7 +10,7 @@ import shop
 from fishing import TABLE as FISHING
 HOOK_STAY = FISHING['stay']
 from regions import FURNITURE
-from roster import PARTNERS
+from roster import PARTNERS, TRAINER_NAMES
 from encounter import Encounter, member
 from temperament import decide, Ctx, EMOTE_CODES
 from trials import Trial,active_slots,set_parties,difficulty
@@ -54,6 +54,7 @@ PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=TOWN) for k in STORY_SPOTS})
 WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
+WORLD['trainerNames'] = TRAINER_NAMES
 WORLD['shopLabels'] = {n+OUTDOORS: label for n, label in shop.LABELS.items()}
 WORLD['signs'] = [list(s) for s in SIGNS]
 # 服装目录（名字、价格、说明）。外观由客户端 art.js 按键名画。
@@ -306,7 +307,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             return None
         gap = m['level'] - self.books[i][p['slot']]['level']
         if m['down'] > self.now:
-            if m['down_by'] != i:
+            if i not in m.get('down_team',[m['down_by']]):
                 return Capture(0,'好友击倒的',0,0,True)
             # 趴下的伙伴不看潜行、朝向和距离，只看稀有度和等级差。
             rate = CATCH_BASE[m['rank']] + DOWN_BONUS - (5*gap if gap>0 else 0) + shop.ball_bonus(self,i,True)
@@ -342,6 +343,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         slots=active_slots(self,i)
         lineup=[unit(partner),unit(m,wild_health(len(slots)))]
         fight=self.fights[i]=Encounter(partner,m,lineup)
+        fight.host=i
+        fight.seats=[i]
         fight.slots=slots
         fight.used={p['slot']}
         set_parties(fight.game,[[unit(self.books[i][n]) for n in fight.slots],[lineup[1]]])
@@ -353,6 +356,33 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         # Reserve by removing it from the shared field in the same server action.
         self.take(m)
 
+    def nearby_wild_fight(self,i):
+        """Only a free, nearby human can join the other trainer's live encounter."""
+        j=1-i
+        f=self.fights[j]
+        p,other=self.players[i],self.players[j]
+        if (self.solo or self.offline[i] or self.offline[j] or self.fights[i] or self.results[i] or
+                self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or self.invite or
+                not isinstance(f,Encounter) or len(f.seats)!=1 or f.retreating or f.outcome or f.game.winner or
+                p['region']!=other['region'] or math.dist(p['pos'],other['pos'])>110 or
+                not visible(p['pos'],other['pos'],p['region'])):
+            return None
+        return f
+
+    def join_wild(self,i,ident):
+        f=self.nearby_wild_fight(i)
+        if not f or ident!=f.game.id:return
+        slots=active_slots(self,i)
+        party=[unit(self.books[i][n]) for n in slots]
+        if shop.active(self.life,i,'tonic',self.now):
+            f.ally_tonic=self.life.effects[i].pop('tonic')
+            for mon in party:mon['mult']=round(mon.get('mult',1)*shop.TONIC_RATE,6)
+        self.stop(i)
+        f.join(i,slots,party)
+        self.fights[i]=f
+        self.players[i]['battling']=True
+        self.changes[i]+=1
+
     def remove(self,i,m,caught,coins=True):
         coins = 3+m["rank"] if coins else 0
         self.life.coins[i] += coins
@@ -361,11 +391,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)),source='throw')
         return coins
 
-    def knock_down(self,i,m):
+    def knock_down(self,i,m,team=None):
         """对战赢了：它趴在原地，只有赢的人能投球，过一会儿爬起来跑掉。"""
         # 结算画面还开着时先多留一会儿（DOWN_HOLD），玩家点「继续探索」后才开始 20 秒倒计时；
         # 掉线或一直不点，也会在 DOWN_HOLD 后爬起来。
-        m.update(down=self.now+DOWN_HOLD, down_by=i, velocity=(0,0), until=0, next=self.now+DOWN_HOLD)
+        m.update(down=self.now+DOWN_HOLD, down_by=i, down_team=list(team or [i]), velocity=(0,0), until=0, next=self.now+DOWN_HOLD)
         self.wild[m['id']] = self.local[m['region']][m['id']] = m
         self.downed.add(m['id'])
 
@@ -373,7 +403,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         """关掉结算画面：自己打趴的伙伴从这一刻开始 20 秒倒计时。掉线清结算也走这里。"""
         done=self.results[i]
         m=self.wild.get(done.get('downId')) if done and done.get('down') else None
-        if m and m['down_by']==i and m['down']>self.now:
+        if m and i in m.get('down_team',[m['down_by']]) and m['down']>self.now:
             m['down']=m['next']=min(m['down'],self.now+DOWN_SECONDS)
         # 战后保护从关掉结算画面算起，在结算页看久了回到野外也不会马上被扑。
         self.grace[i] = max(self.grace[i], self.now + 10)
@@ -404,45 +434,59 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.grace[i] = self.now + 10
         if isinstance(fight,Trial):return self.finish_trial(fight,outcome)
         fight.game.close()
-        p = self.players[i]
-        m, before = fight.target, fight.partner
-        after = before
-        coins = refill = 0
-        teammates=growth=[]
-        if outcome == 'victory':
-            teammates,growth=self.grow_team(i,fight.used,m)
-            after=self.books[i][p['slot']]
-            self.stats[i]['battles']+=1
-            self.record(i,'击败了'+FORMS[m['key']])
-            coins = 3+m['rank']
-            self.life.coins[i] += coins
-            self.knock_down(i,m)
-            # 托球日背包是空的，但球都在归巢会：不送这一个保底球（取回时会被上限截掉）。
-            if not self.life.bags[i]['balls'] and not self.ch4_holding(i):
-                refill = self.life.bags[i]['balls'] = 1
+        host=fight.host
+        m=fight.target
+        joined=fight.game.joined
+        participants=fight.seats if joined else [host]
+        if outcome=='victory':
+            capture_seats=[host] if m.get('hooked') else participants
+            self.knock_down(host,m,capture_seats)
         else:
-            self.wild[m['id']] = self.local[m['region']][m['id']] = m
-            # 钓上来的没打赢：回到岸边，重新开始等待计时。
+            self.wild[m['id']]=self.local[m['region']][m['id']]=m
             if m.get('hooked'):m['hooked']=self.now+HOOK_STAY
-        p['battling'] = False
-        self.changes[i] += 1
-        self.fights[i] = None
-        if outcome != 'retreat':
-            self.results[i] = dict(kind='wildResult',result=outcome, key=m['key'],level=m['level'],
-                                   before=before,after=after,gained=after['xp']-before['xp'],
-                                   coins=coins,refill=refill,teammates=teammates,
-                                   down=DOWN_SECONDS if outcome=='victory' else 0,downId=m['id'],
-                                   **self.growth_result(i,growth,share_rule() if outcome=='victory' else NO_XP.get(outcome,'')))
+        for seat in fight.seats:
+            p=self.players[seat]
+            self.grace[seat]=self.now+10
+            p['battling']=False
+            self.changes[seat]+=1
+            self.fights[seat]=None
+            if seat not in participants:
+                if fight.ally_tonic is not None and fight.ally_tonic>self.now:
+                    self.life.effects[seat]['tonic']=fight.ally_tonic
+                self.notice(seat,'战斗已结束。')
+                continue
+            before=fight.partner if seat==host else self.books[seat][p['slot']]
+            after=before
+            coins=refill=0
+            teammates,growth=[],[]
+            if outcome=='victory':
+                used=fight.used if seat==host else fight.ally_used
+                teammates,growth=self.grow_team(seat,used,m)
+                after=self.books[seat][p['slot']]
+                self.stats[seat]['battles']+=1
+                self.record(seat,'击败了'+FORMS[m['key']])
+                coins=3+m['rank']
+                self.life.coins[seat]+=coins
+                if not self.life.bags[seat]['balls'] and not self.ch4_holding(seat):
+                    refill=self.life.bags[seat]['balls']=1
+            if outcome!='retreat':
+                self.results[seat]=dict(kind='wildResult',result=outcome,key=m['key'],level=m['level'],
+                    before=before,after=after,gained=after['xp']-before['xp'],coins=coins,refill=refill,
+                    teammates=teammates,down=DOWN_SECONDS if outcome=='victory' and seat in m['down_team'] else 0,
+                    downId=m['id'],**self.growth_result(seat,growth,share_rule() if outcome=='victory' else NO_XP.get(outcome,'')))
 
     async def advance(self,i):
-        fight = self.fights[i]
-        if not fight or isinstance(fight,Trial) and fight.host!=i:return
-        outcome = await fight.tick(self.rng)
-        if not isinstance(fight,Trial) and (frame:=fight.game.frame(0)):
-            uid=frame['state'].get('active',{}).get('player')
-            if uid:fight.used.add(fight.slots[frame['state']['units'][uid]['slot']])
-        if self.fights[i] is fight and outcome:
-            self.finish(i,outcome)
+        fight=self.fights[i]
+        if not fight or fight.host!=i:return
+        outcome=await fight.tick(self.rng)
+        if isinstance(fight,Encounter):
+            for n,slots,used in ((0,fight.slots,fight.used),(1,fight.ally_slots,fight.ally_used)):
+                if not slots:continue
+                frame=fight.game.frame(n)
+                if frame:
+                    uid=frame['state'].get('active',{}).get(frame['side'])
+                    if uid:used.add(slots[frame['state']['units'][uid]['slot']])
+        if self.fights[i] is fight and outcome:self.finish(i,outcome)
 
     def notice(self,i,text):
         self.notices[i]=[self.now,text]
@@ -668,12 +712,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if self.fights[i]:
             fight=self.fights[i]
             if isinstance(fight,Trial):return fight.act(i,action,value)
-            return fight.act(action,value)
+            return fight.act(action,value,fight.seats.index(i))
         if self.results[i]:
             if action == 'ok':
                 self.close_result(i)
             return
         if self.staff_approach[i]:
+            if action=='gymReady':
+                self.start_gym_staff(i,value)
             return
         p = self.players[i]
         z = p['region']
@@ -682,6 +728,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if line and line['phase']=='fight' and action not in ('fish','reel'):
             # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
             return
+        if action=='joinWild':return self.join_wild(i,value)
         if action=='fish':
             return self.life.fish(self,i,value)
         if action=='reel':
@@ -1040,13 +1087,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 down = min(DOWN_SECONDS,max(0,math.ceil(m['down']-self.now)))
                 nearby.append([m['id'],m['key'],round(u),round(v),m['face'],any(m['velocity']),
                                m['level'],info.rate,down,info.reason,
-                               info.quiet,info.behind,int(bool(down) and m['down_by']==i),m['size'],m['shiny'],m['nature'],
+                               info.quiet,info.behind,int(bool(down) and i in m.get('down_team',[m['down_by']])),m['size'],m['shiny'],m['nature'],
                                0 if down else m.get('emote',0),
                                # 17 刚钓上岸（1 自己钓的，2 好友钓的）
                                (1 if m['owner']==i else 2) if m.get('hooked') else 0,
                                difficulty(self,i,m['key'],m['level'],health=health)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
-        return dict(kind='field', wild=nearby, gymStaff=list(self.gym_staff(i)), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        ally=self.nearby_wild_fight(i)
+        return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],

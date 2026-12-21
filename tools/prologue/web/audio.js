@@ -212,7 +212,7 @@ export function createAudio(opts = {}) {
     let sfxOut = sfx
     if (stereo && ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner()
-      pan.pan.value = role === 'secondary' ? 0.35 : -0.35
+      pan.pan.value = role === 'secondary' ? 0.65 : -0.65
       sfx.connect(pan); sfxOut = pan
     }
     sfxOut.connect(master)
@@ -1122,10 +1122,22 @@ export function createAudio(opts = {}) {
     },
 
     // 切换背景音乐场景；场景不变则什么都不做
-    music(scene) {
+    music(scene, immediate = false) {
       wantScene = scene ? { ...scene } : null
       if (role === 'secondary' || !ctx || !enabled) return
-      if (!scene) { for (const s of songs) fadeOutSong(s); sceneKey = ''; setRain(0, false); return }
+      if (!scene) {
+        for (const song of songs.slice()) {
+          if (immediate) {
+            song.out.gain.cancelScheduledValues(ctx.currentTime)
+            song.out.gain.value = 0
+            song.send.gain.value = 0
+            disposeSong(song)
+          } else fadeOutSong(song)
+        }
+        sceneKey = ''
+        setRain(0, false)
+        return
+      }
       applyScene(true)
     },
 

@@ -631,10 +631,11 @@ strong,
   border: 0;
   left: 50%;
   top: 50%;
-  transform: translate(-50%, -50%);
+  transform: translate(calc(-50% - 200vw), -50%);
   height: min(100dvh, 177.7778vw);
   width: min(100vw, 56.25dvh);
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
 }
 /* Keep the WebKit battle canvas visible beneath the loading card while
@@ -643,7 +644,9 @@ strong,
   visibility: visible;
 }
 .engine.active {
+  transform: translate(-50%, -50%);
   visibility: visible;
+  opacity: 1;
   pointer-events: auto;
 }
 #ui,
@@ -1167,7 +1170,7 @@ input::placeholder {
 #fieldMoney { display:flex; align-items:center; font-variant-numeric:tabular-nums; pointer-events:none }
 #quickBall { display:flex; align-items:center; gap:6px; position:relative; white-space:nowrap }
 #quickBall .itemIcon { width:21px; height:21px; flex:none }
-#game:has(#fieldNav) #sound { display:none }
+#game:has(#fieldNav) #nav { display:none }
 @media(max-height:500px) { #fieldWallet { gap:4px } #fieldMoney,#quickBall { font-size:12px; padding:3px 7px; min-height:28px } }
 @media (max-width:450px), (max-height:500px) {
   #atlas canvas { width:120px; height:72px }
@@ -1285,6 +1288,21 @@ input::placeholder {
   top:calc(50% + var(--bar)/2);
   height:min(calc(100dvh - var(--bar)),177.7778vw);
   width:min(100vw,calc((100dvh - var(--bar))*0.5625));
+}
+/* The outer page draws the battlefield; both hands are independent HTML panels. */
+body[data-shared-battle="1"] #game:has(#encounterBar) .engine.active {
+  top:auto;
+  bottom:22px;
+  transform:translateX(-50%);
+  /* Keep a tiny painted region behind the panel so WebKit continues rendering. */
+  clip-path:inset(calc(100% - 1px) 10px 0);
+  pointer-events:none;
+}
+body[data-shared-battle="1"] #encounterBar {
+  width:100%;
+}
+body[data-shared-battle="1"] #loading.countdown {
+  top:30%;
 }
 #encounterBar {
   position:absolute; left:50%; top:env(safe-area-inset-top); transform:translateX(-50%);
@@ -1418,13 +1436,13 @@ header.wallet strong::before {
   #inventory ~ #exits button { padding:2px }
   #encounterBar button { font-size:13px; padding-inline:6px }
 }
-#fieldSheet[open]:has(#shop,#inventory) { display:flex; flex-direction:column; overflow:hidden }
+#fieldSheet:has(#shop,#inventory) { display:flex; flex-direction:column; overflow:hidden }
 #fieldSheet:has(#shop,#inventory) #sheetBody { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin }
 #fieldSheet:has(#shop,#inventory) #closeSheet { flex:none }
 
 /* The journal, party and field encounters use the same sheet as the map. */
 #fieldMenuTabs { display:none }
-#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
   display:flex; flex-direction:column; width:min(94vw,480px); overflow:hidden;
 }
 #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #fieldMenuTabs {
@@ -1454,7 +1472,7 @@ header.wallet strong::before {
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
 html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
-#fieldSheet[open]:has(#crew,#guide,#point) {
+#fieldSheet:has(#crew,#guide,#point) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780
 }
@@ -1507,11 +1525,11 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #point .pointButtons { margin:2px 0 }
 #point .pointButtons button { min-width:40% }
 @media(max-height:500px) {
-  #fieldSheet[open]:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
   #crew #wildList { max-height:none }
 }
 @media(max-width:355px) {
-  #fieldSheet[open]:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
   .tripTabs button { padding-inline:4px; font-size:13px }
 }
 
@@ -1561,7 +1579,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 /* ---- 同屏双人（couch.html） ---- */
 .pad-focus { outline:3px solid #ffe27a !important; outline-offset:2px; box-shadow:0 0 0 6px #ffe27a33 }
 html[data-couch="2"] .pad-focus { outline-color:#8fe6ff !important; box-shadow:0 0 0 6px #8fe6ff33 }
-html[data-couch="2"] body { background:transparent }
+html[data-couch="2"] body:not([data-half]) { background:#132b33 }
+html[data-couch="2"] body[data-half] { background:transparent }
 .couch-wait { text-align:center; max-width:320px; margin:auto }
 /* 合屏时两个页面叠在一起，各自的按钮只占自己那半边。 */
 body[data-half=left] #ui, body[data-half=left] #pause { right:50% }
@@ -1569,10 +1588,45 @@ body[data-half=right] #ui, body[data-half=right] #pause { left:50% }
 body[data-half=left] #nav { right:calc(50% + 12px) }
 body[data-half=left] #toast { left:25% }
 body[data-half=right] #toast { left:75% }
-body[data-half=left] dialog[open] { inset:0 50% 0 0 }
-body[data-half=right] dialog[open] { inset:0 0 0 50% }
+body[data-half=left] dialog { inset:0 50% 0 0 }
+body[data-half=right] dialog { inset:0 0 0 50% }
 body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { background:transparent }
 body[data-half] #fieldSheet { width:min(46vw,630px) }
+
+/* 同屏两人的 HUD 靠各自外侧，中央留给野外，触屏摇杆仅在需要时显示。 */
+html[data-couch] #ui[data-kind=field] #fieldNav { grid-auto-flow:row }
+html[data-couch="2"] #ui[data-kind=field] #fieldNav {
+  left:auto; right:max(14px,env(safe-area-inset-right)); justify-items:end;
+}
+html[data-couch="2"] #fieldWallet { justify-items:end }
+html[data-couch="2"] #atlas span { left:auto; right:7px }
+html[data-couch] #ui[data-kind=field] #actionDock {
+  min-width:min(170px,56%); max-width:min(60%,270px);
+}
+html[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  right:auto; left:max(18px,env(safe-area-inset-left)); max-width:min(60%,270px);
+}
+html[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  left:auto; right:max(18px,env(safe-area-inset-right)); max-width:min(60%,270px);
+}
+html[data-couch="2"] #actionDock .actionGrid {
+  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+}
+html[data-couch="2"] #actionDock .actionGrid #sneak { justify-self:end }
+html[data-couch="2"] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html[data-couch] #ui[data-kind=field] #stick {
+  left:50%; right:auto; bottom:max(150px,env(safe-area-inset-bottom));
+  transform:translateX(-50%); transform-origin:center bottom;
+}
+/* 保留摇杆 DOM 供真实手柄移动逻辑使用，隐藏其视觉与触摸区域。 */
+html[data-gamepad] #ui #stick { display:none }
+html.tv[data-couch="2"] #ui[data-kind=field] #fieldNav { right:0 }
+html.tv[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
+html.tv[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
+html.tv[data-couch] #ui[data-kind=field] #stick { bottom:150px }
+@media (max-width:450px), (max-height:500px) {
+  html[data-couch] #ui[data-kind=field] #stick { transform:translateX(-50%) scale(.85) }
+}
 
 /* 同屏双人：手柄键位角标和菜单底部操作提示 */
 html:is([data-couch],[data-gamepad]) [data-pad]::after {
@@ -1747,7 +1801,7 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 .itemRow.locked strong { color:#a9c1bb }
 .feedRow { display:flex; flex-wrap:wrap; gap:6px; padding:0 0 9px 41px }
 .feedRow button { margin:0; font-size:13px; padding:5px 10px; min-height:36px; border-radius:8px }
-#fieldSheet[open]:has(#wardrobe) { width:min(94vw,690px) }
+#fieldSheet:has(#wardrobe) { width:min(94vw,690px) }
 #wardrobe { display:grid; grid-template-columns:minmax(188px,.85fr) minmax(0,1.15fr); align-items:start; gap:14px; padding:10px; background:#0b252cbd; border:1px solid #517276; border-radius:12px; text-align:left }
 .wardrobeGroups { display:grid; gap:10px; min-width:0 }
 .wardrobeGroups > small { font-size:12px; color:#b2d3cc }
@@ -1918,7 +1972,7 @@ body[data-half=right] #haulCard { left:75% }
 #confirmSignUnlock { min-width:130px }
 
 /* 总菜单优先保证阅读和手柄操作空间。 */
-#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
   width:min(94vw,800px); height:min(90dvh,820px); max-height:92dvh;
   padding:clamp(12px,2.2vw,24px); font-size:17px; background:#17363d;
 }
@@ -1965,9 +2019,9 @@ body[data-half=right] #haulCard { left:75% }
 .mapHeading { display:flex; align-items:center; justify-content:space-between; margin:4px 0 12px; padding:10px 14px; border:1px solid #638180; border-radius:10px; background:#102b32 }
 #fullMap .mapHeading h3,#signTravel .mapHeading h3 { margin:0 }
 .mapHeading small { color:#f9d78c; font-size:14px }
-body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,800px); padding:10px }
+body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,800px); padding:10px }
 @media(max-width:520px) {
-  #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { padding:10px }
+  #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { padding:10px }
   #fieldSheet #crew .monRow { grid-template-columns:42px minmax(0,1fr); gap:3px 8px; padding:8px }
   #fieldSheet #crew .monRow .monStats { grid-column:2 }
   #fieldSheet #crew .monRow > span:not(.monStats) { font-size:16px }
@@ -2056,7 +2110,7 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
 }
 
 /* 总菜单和石碑使用同一张可滚动的区域示意图，按实际地图格位置绘制。 */
-#fieldSheet[open]:has(#signTravel) {
+#fieldSheet:has(#signTravel) {
   width:min(96vw,1000px); max-height:92dvh; padding:14px; overflow:hidden; display:flex; flex-direction:column;
   background:#18363b;
 }
@@ -2093,9 +2147,9 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
 .regionTile.current small { color:#fff1b5 }
 button.regionTile:hover { border-color:#fff0c1; background:#4b6758 }
 #fieldSheet #signposts button.regionTile { width:auto; font-weight:700; gap:1px; padding:3px 2px }
-body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px) }
+body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 @media(max-width:600px) {
-  #fieldSheet[open]:has(#signTravel) { width:96vw; padding:10px }
+  #fieldSheet:has(#signTravel) { width:96vw; padding:10px }
   .regionMap { min-width:calc(var(--map-cols)*81px) }
 }
 
@@ -2138,3 +2192,359 @@ body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px) }
   .storyChoices button{flex:1}
   .storyChoices .storyBack{flex:0 0 auto}
 }
+
+#wildJoinBar { position:absolute; top:80px; left:50%; transform:translateX(-50%); z-index:5; white-space:nowrap }
+
+/* Matching panels for both trainers on the shared battlefield. */
+#sharedControls {
+  position:absolute; inset:auto 10px 18px; padding:12px; border:1px solid #57717a;
+  background:#132b33; border-radius:12px; color:#fff2d1; z-index:3;
+  --seat-ink:#9beaff;
+}
+#sharedControls .shared-hand-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px; color:var(--seat-ink); font-size:15px }
+#sharedControls .shared-energy { font-size:13px; font-weight:700; white-space:nowrap }
+#sharedControls .shared-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:6px; margin:0 0 10px }
+#sharedControls .shared-mon { padding:6px; border:1px solid #57717a; border-radius:7px; min-width:0; display:grid; gap:3px; font-size:12px; background:#193841 }
+#sharedControls .shared-mon[data-active="true"] { border-color:var(--seat-ink); background:#254752 }
+#sharedControls .shared-mon[data-fainted="true"] { opacity:.55 }
+#sharedControls .shared-mon strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#sharedControls .shared-mon small { color:#a2e8cf }
+#sharedControls .shared-mon .shared-avatar { justify-self:center }
+#sharedControls .shared-avatar { display:block; width:36px; height:36px; image-rendering:pixelated; background:#10272c; border-radius:7px }
+#sharedControls .shared-health { width:100%; min-width:0; display:grid; gap:3px }
+#sharedControls .shared-hp-value { color:#d7efe7; font-size:11px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap }
+#sharedControls .shared-hp-track { height:6px; border-radius:4px; background:#0c2228; overflow:hidden }
+#sharedControls .shared-hp-track i { display:block; height:100%; border-radius:inherit; background:#92d895 }
+#sharedControls .shared-hp-track[data-health="medium"] i { background:#f2c75e }
+#sharedControls .shared-hp-track[data-health="low"] i { background:#ed786c }
+#sharedControls .shared-swap-target .shared-avatar { width:44px; height:44px }
+#sharedControls .shared-swap-target .shared-health { text-align:center; max-width:120px }
+#sharedControls .shared-hand-header strong { color:var(--seat-ink) }
+#sharedControls .shared-hand-hint { text-align:center; font-size:13px; color:#a2e8cf; margin-bottom:8px }
+#sharedControls .shared-cards { display:flex; gap:6px; flex-wrap:wrap }
+#sharedControls .shared-card {
+  flex:1 1 72px; min-width:0; min-height:84px; padding:8px; display:flex;
+  flex-direction:column; align-items:center; gap:5px; border:1px solid #8fe6ff;
+  background:#254752; color:#fff2d1; border-radius:8px; font-size:14px;
+}
+#sharedControls .shared-card[data-kind="swap"] { border-color:#c4a5e5 }
+#sharedControls .shared-card[data-kind="signature"] {
+  flex-basis:100%; min-height:60px; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center; gap:7px; border-color:#ffdf96; background:#3d392a;
+}
+#sharedControls .shared-card[data-kind="signature"]:disabled { opacity:.92; border-color:#958252 }
+#sharedControls .shared-card[data-kind="signature"][data-ready="true"] { border-color:#ffdd72; box-shadow:inset 0 0 14px #f6c14d30 }
+#sharedControls .shared-charge-status { justify-self:end; color:#ffe2a0; font-variant-numeric:tabular-nums; white-space:nowrap }
+#sharedControls .shared-card[data-ready="true"] .shared-charge-status { color:#ffefaa; font-weight:800 }
+#sharedControls .shared-charge-track { grid-column:1/-1; height:7px; border-radius:5px; background:#211f18; overflow:hidden }
+#sharedControls .shared-charge-track i { display:block; height:100%; background:linear-gradient(90deg,#d7a442,#ffe07c); border-radius:inherit }
+#sharedControls .shared-card[data-ready="true"] .shared-charge-track i { background:#ffe58a }
+#sharedControls .shared-cancel { flex-basis:100%; min-height:36px }
+#sharedControls .shared-card strong { text-align:center; overflow-wrap:anywhere }
+#sharedControls .shared-card:disabled { opacity:.55 }
+#sharedControls .shared-card small { font-size:11px; color:#a2e8cf }
+#sharedControls .shared-key { align-self:flex-start; color:#10272c; background:#9beaff; padding:2px 5px; border-radius:4px; font-weight:700 }
+
+body[data-control-only] #world { visibility:hidden }
+html[data-couch="1"] #sharedControls { --seat-ink:#ffe27a }
+html[data-couch="1"] #sharedControls .shared-key { background:#ffe27a }
+html[data-couch="1"] #sharedControls .shared-card:not([data-kind="signature"]) { border-color:#ffe27a }
+
+#prefs .pref-exit { padding-top:10px; border-top:1px solid #90aaa244 }
+#prefLeave,#prefLeaveConfirm { color:#ffb89e; border-color:#c78269; background:#51352d }
+#prefLeaveAsk { padding:10px; border:1px solid #c78269; border-radius:8px; background:#392b27 }
+#prefLeaveAsk p { margin:0 0 8px; font-size:14px }
+#prefLeaveAsk .prefRow button { flex:1 }
+
+
+/* 玩家专属弹窗过渡：独立的 translate/scale 不会覆盖已有的布局 transform。 */
+:root { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
+html[data-couch="2"] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
+.trainer-name-row { display:flex; align-items:center; gap:8px }
+.trainer-name-row input { flex:1; min-width:0 }
+.trainer-name-row button { flex:none; white-space:nowrap; padding-inline:12px }
+@keyframes seatPopupIn {
+  0% { translate:var(--popup-from) 0; scale:.96 .99; opacity:0 }
+  72% { translate:var(--popup-bounce) 0; scale:1.015 .99; opacity:1 }
+  88% { translate:0 0; scale:.995 1.005; opacity:1 }
+  100% { translate:0 0; scale:1; opacity:1 }
+}
+@keyframes seatBackdropIn { from { opacity:0 } to { opacity:1 } }
+
+/* Modal close removes focus/inertness immediately; discrete display/overlay
+   transitions retain the outgoing pixels on browsers that support them. */
+dialog {
+  translate:var(--popup-back) 0; scale:.98; opacity:0;
+  transition:translate .18s ease-in, scale .18s ease-in, opacity .18s ease-in;
+}
+@supports (transition-behavior:allow-discrete) {
+  dialog {
+    transition:translate .18s ease-in, scale .18s ease-in, opacity .18s ease-in,
+      display .18s allow-discrete, overlay .18s allow-discrete;
+  }
+}
+dialog[open] {
+  translate:0 0; scale:1; opacity:1;
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+@supports (transition-behavior:allow-discrete) and (overlay:auto) {
+  /* Keep the outgoing state interpolated as well as the entrance. */
+  dialog[open] {
+    animation:none;
+    transition:translate .36s cubic-bezier(.2,1.12,.35,1),
+      scale .36s cubic-bezier(.2,1.12,.35,1), opacity .25s ease-out,
+      display .36s allow-discrete, overlay .36s allow-discrete;
+  }
+  @starting-style {
+    dialog[open] { translate:var(--popup-from) 0; scale:.96 .99; opacity:0 }
+  }
+}
+dialog[open]::backdrop { animation:seatBackdropIn .22s ease-out both }
+#fieldSheet:not([open]) { display:none !important }
+dialog:not([open]) { pointer-events:none }
+
+/* Newly rendered conversations, results and notices share the same entrance. */
+#ui > .dialog.card,
+#ui[data-kind]:not([data-kind=lobby],[data-kind=pick]) > .center.card:not(#loading):not(.couch-wait),
+#pause:not([hidden]) > .card,
+#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+  animation-duration:.29s;
+}
+
+#catchReward .cr-card {
+  transform:none; translate:var(--popup-back) 0; scale:.98;
+  transition:translate .18s ease-in, scale .18s ease-in;
+}
+#catchReward.show .cr-card {
+  translate:0 0; scale:1;
+  animation:seatPopupIn .37s cubic-bezier(.16,.8,.3,1) both;
+}
+#signCard, #haulCard {
+  transform:translateX(-50%); translate:var(--popup-back) 0; scale:.98;
+  transition:opacity .18s ease-in, translate .18s ease-in, scale .18s ease-in;
+}
+#signCard.show, #haulCard.show {
+  transform:translateX(-50%); translate:0 0; scale:1;
+  animation:seatPopupIn .34s cubic-bezier(.16,.8,.3,1) both;
+}
+body[data-half=left] #signCard { left:25% }
+body[data-half=right] #signCard { left:75% }
+#reelGame.show { animation:seatPopupIn .24s cubic-bezier(.16,.8,.3,1) both }
+
+#evoCeremony {
+  translate:var(--popup-back) 0; scale:.98; pointer-events:none;
+  transition:opacity .22s, translate .18s ease-in, scale .18s ease-in;
+}
+#evoCeremony.open {
+  translate:0 0; scale:1; pointer-events:auto;
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+body[data-half=left] #evoCeremony { right:50% }
+body[data-half=right] #evoCeremony { left:50% }
+@media(prefers-reduced-motion:reduce) {
+  dialog, dialog[open], dialog[open]::backdrop,
+  #ui > .dialog.card, #ui[data-kind] > .center.card,
+  #pause > .card, #requestBar, #wildJoinBar, #toast,
+  #catchReward .cr-card, #catchReward.show .cr-card,
+  #signCard, #signCard.show, #haulCard, #haulCard.show,
+  #reelGame, #reelGame.show, #evoCeremony, #evoCeremony.open {
+    animation:none !important; transition:none !important;
+    translate:0 0; scale:1;
+  }
+}
+
+/* Content stays inside the panel and the shoulder/trigger hints remain visible. */
+.popup-exit { position:fixed; z-index:2147483647; pointer-events:none; overflow:visible }
+[data-page-hidden] { display:none !important }
+.popup-pages { display:flex; flex:none; justify-content:center; align-items:center; gap:12px; margin:6px 0 0; min-height:32px; font-size:14px; color:#ffe6ad }
+.popup-pages[hidden] { display:none !important }
+.popup-pages button { padding:3px 12px; min-height:30px; background:#29474c; border-color:#809a8c; font-size:14px; line-height:1.2 }
+.popup-pages kbd { font-size:11px; font-weight:700; color:#ffe8ae }
+.popup-pages span { min-width:4em; text-align:center; font-variant-numeric:tabular-nums }
+#fieldSheet[open] { display:flex; flex-direction:column; overflow:hidden }
+#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:min(88dvh,780px); max-height:92dvh; width:min(94vw,800px) }
+body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { width:min(46vw,800px) }
+#fieldSheet[open] #sheetBody { flex:1 1 auto; min-height:0; overflow:hidden; padding:3px 4px }
+#fieldSheet[open] #closeSheet { flex:none; margin-top:6px }
+#fieldSheet[open] #wildList { max-height:none; overflow:visible }
+#fieldSheet #conversation:has(#shop) { max-width:none }
+#fieldSheet #prefs { display:grid; grid-template-columns:minmax(0,1fr); gap:5px }
+#fieldSheet #prefs .prefRow { margin:3px 0 }
+#fieldSheet #prefs .prefRow span,#fieldSheet #prefs .prefRow button { font-size:16px }
+#fieldSheet #prefs #prefLeaveAsk { padding:5px }
+#fieldSheet #prefs h3 { margin:0 0 2px }
+#fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(82px,1fr)) }
+.wardrobeGroup:not(:has(.wardrobeChoices > button:not([data-page-hidden]))) { display:none }
+#fieldSheet #wardrobe #wardrobePreview { width:min(100%,200px,25dvh) }
+#fieldSheet .regionMapFrame { overflow:hidden; padding:3px }
+#fieldSheet .regionMap { min-width:0; grid-template-rows:repeat(var(--map-rows),minmax(42px,auto)) }
+#fieldSheet .regionTile { margin:1px; padding:2px; gap:0; border-radius:5px }
+#fieldSheet .regionTile strong { font-size:clamp(10px,1.15vw,14px); overflow-wrap:anywhere }
+#fieldSheet .regionTile small { font-size:9px; white-space:normal }
+#fieldSheet .regionIcon { width:22px; height:22px }
+#fieldSheet #fullMap .mapGoalHint { max-height:92px }
+#fieldSheet #fullMap .mapGoalHint canvas { max-height:72px; width:auto }
+#fieldSheet #inventory:not(:has(> :not([data-page-hidden]))) { display:none }
+#fieldSheet .travelNotes:not(:has(p:not([data-page-hidden]))) { display:none }
+#fieldSheet #wildList .emptyBox { font-size:12px; margin:3px 0 }
+.card:has([data-paged]), dialog:has([data-paged]) { overflow:hidden }
+.card .picks[data-paged], .card .book-list[data-paged], .battle-result .gainList[data-paged] { overflow:hidden; min-height:0 }
+.selection { grid-template-rows:auto minmax(0,1fr) auto auto }
+#ui[data-kind=wildResult] .battle-result:has(.gainList[data-paged]) { display:flex; flex-direction:column; max-height:94%; overflow:hidden }
+#ui[data-kind=wildResult] .battle-result .gainList[data-paged] { flex:1 1 auto; min-height:0; max-height:52dvh }
+dialog.lan-menu:has(.stack[data-paged]) { display:flex; flex-direction:column; overflow:hidden }
+dialog.lan-menu .stack[data-paged] { min-height:0; overflow:hidden }
+@media(max-height:560px) {
+  #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:94dvh; padding:8px }
+  #fieldSheet #fieldMenuTabs { margin-bottom:4px; padding:5px 0 }
+  #fieldSheet #prefs .prefRow { margin:1px 0 }
+  #fieldSheet #prefs .prefRow button { min-height:30px; padding:3px 8px }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,105px,23dvh) }
+  #fieldSheet .regionMap { grid-template-rows:repeat(var(--map-rows),minmax(34px,auto)) }
+  #fieldSheet .regionIcon { width:17px; height:17px }
+}
+#fieldSheet[open]:has(#signTravel) { height:min(86dvh,700px) }
+#fieldSheet #fullMap .mapGoalHint { margin-bottom:4px }
+#fieldSheet #fullMap .mapGoalHint p { margin:3px 0; font-size:13px }
+#fieldSheet .mapHeading { margin:2px 0 5px; padding:5px 8px }
+#fieldSheet .regionMapFrame .regionMap { height:100%; grid-template-rows:repeat(var(--map-rows),minmax(0,1fr)) }
+#fieldSheet .map-compact .regionIcon { width:16px; height:16px }
+#fieldSheet .map-compact .regionTile small { display:none }
+#fieldSheet .map-compact .regionTile strong { font-size:11px }
+#fieldSheet #prefs { margin-top:0; padding-top:0; border-top:0; gap:8px }
+#fieldSheet #prefs .prefGroup { padding:8px 12px; border:1px solid #64827d; border-radius:10px; background:#112e36 }
+#fieldSheet #prefs .prefGroup h4 { margin:0 0 4px; color:#f5d48e; font-size:14px; letter-spacing:.035em }
+#fieldSheet #prefs .pref-exit { border:0; padding:0 }
+#fieldSheet #prefs #prefLeaveAsk { margin-top:6px }
+@media(max-height:560px) {
+  #fieldSheet #prefs .prefGroup { padding:5px 8px }
+  #fieldSheet #prefs { gap:4px }
+}
+
+/* Ordinary notices use the same spring easing in both directions. */
+#catchReward .cr-card, #signCard, #haulCard, #evoCeremony {
+  transition:translate .24s cubic-bezier(.4,0,.75,.35), scale .24s ease-in, opacity .24s ease-in;
+}
+#catchReward.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open {
+  animation:none;
+  transition:translate .36s cubic-bezier(.2,1.12,.35,1), scale .36s cubic-bezier(.2,1.12,.35,1), opacity .22s ease-out;
+}
+#reelGame { display:block; visibility:hidden; opacity:0; translate:var(--popup-back) 0; scale:.98; pointer-events:none; transition:translate .24s ease-in, opacity .24s ease-in, visibility 0s .24s }
+#reelGame.show { visibility:visible; opacity:1; translate:0 0; scale:1; pointer-events:auto; animation:none; transition:translate .28s cubic-bezier(.2,1.12,.35,1), opacity .2s, visibility 0s }
+@starting-style {
+  #catchReward.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open, #reelGame.show { translate:var(--popup-from) 0; scale:.96; opacity:0 }
+}
+
+/* A fixed split gives each player a full half-screen viewport. Use its width,
+   while the merged roaming view still reserves only its own half. */
+#fieldSheet[open]:has(#shop) {
+  width:min(93vw,660px); height:min(83dvh,740px); padding:clamp(10px,2vw,20px);
+}
+body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,660px) }
+#fieldSheet #conversation:has(#shop) > p { margin:4px 0 10px; font-size:14px }
+#fieldSheet #shop { padding:0 12px }
+#fieldSheet #shop .itemRow { min-height:66px; padding:8px 0; gap:12px }
+#fieldSheet #shop .itemRow > div { min-width:0 }
+#fieldSheet #shop .itemRow strong { font-size:16px }
+#fieldSheet #shop .itemRow small { font-size:13px; line-height:1.38 }
+#fieldSheet #shop .itemRow button { flex:none; width:84px; font-size:14px }
+#fieldSheet #receipt { margin-top:6px; min-height:18px; line-height:1.35 }
+#fieldSheet[open]:has(#point) { width:min(91vw,600px) }
+body[data-half] #fieldSheet[open]:has(#point) { width:min(45vw,600px) }
+#fieldSheet #point { padding:4px }
+#fieldSheet #point p { margin:6px 0; padding:10px 12px; line-height:1.72 }
+#fieldSheet #point .pointButtons button { min-height:42px }
+#ui > .dialog.card:has(.popup-pages:not([hidden])) { display:flex; flex-direction:column; gap:7px; overflow:hidden }
+#ui > .dialog.card:has(.popup-pages:not([hidden])) > button { align-self:flex-end }
+html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { display:none }
+@media(max-height:720px) {
+  #ui[data-kind=wildResult] .battle-result { gap:6px; padding:10px 13px }
+  #ui[data-kind=wildResult] .battle-result h3 { margin:0; font-size:20px; line-height:1.3 }
+  #ui[data-kind=wildResult] .battle-result .badge-award { padding:5px 10px; gap:0 10px; min-height:0 }
+  #ui[data-kind=wildResult] .battle-result .badge-award i { width:42px; height:42px; font-size:24px }
+  #ui[data-kind=wildResult] .battle-result .badge-award strong { font-size:18px }
+  #ui[data-kind=wildResult] .battle-result .badge-award span { font-size:12px }
+  #ui[data-kind=wildResult] .gainList { gap:6px }
+  #ui[data-kind=wildResult] .gainRow { min-height:76px; padding:5px 7px; gap:6px }
+  #ui[data-kind=wildResult] .gainRow canvas { width:36px; height:36px }
+  #ui[data-kind=wildResult] .gainHead { font-size:12px; gap:1px 4px }
+  #ui[data-kind=wildResult] .gainHead strong { font-size:14px }
+  #ui[data-kind=wildResult] .gainLine { font-size:11px }
+  #ui[data-kind=wildResult] .xpBar { height:5px; margin:3px 0 1px }
+  #ui[data-kind=wildResult] .battle-result #ok { min-height:38px; padding:5px }
+  #ui[data-kind=wildResult] .battle-result .wallet { margin:0 }
+  #ui[data-kind=wildResult] .shareRule { margin:0; font-size:12px; line-height:1.4 }
+  #fieldSheet #point p { padding:6px 8px; line-height:1.6 }
+  #fieldSheet #shop .itemRow { min-height:58px; padding:5px 0 }
+}
+@media(max-height:530px) {
+  #ui[data-kind=wildResult] .gainRow { min-height:68px }
+  #fieldSheet[open]:has(#shop) { height:92dvh }
+}
+
+/* Conversation panels sit at the bottom like the chapter dialogue. Keep the
+   world visible above each seat's text, including when both players talk. */
+#fieldSheet[open]:has(.storyDialogue) {
+  inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;
+  margin:0 auto; width:min(94vw,630px); height:auto; max-height:68dvh;
+  padding:12px 16px 14px; color:#fff6d5;
+  background:linear-gradient(140deg,#214446fa,#112a30fd 80%);
+  border:1px solid #e5c784; border-radius:8px;
+  box-shadow:inset 0 0 0 3px #142727,inset 0 0 0 4px #73918a66,0 0 0 2px #142528,0 6px #13232bcc,0 15px 40px #07151950;
+}
+body[data-half=left] #fieldSheet[open]:has(.storyDialogue) { inset:auto 50% max(18px,env(safe-area-inset-bottom)) 0; width:min(46vw,630px) }
+body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(18px,env(safe-area-inset-bottom)) 50%; width:min(46vw,630px) }
+#fieldSheet[open]:has(.storyDialogue)::backdrop { background:transparent }
+#fieldSheet:has(.storyDialogue) #closeSheet,
+#fieldSheet:has(.storyDialogue) > .popup-pages { display:none!important }
+#fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
+#fieldSheet #point.storyDialogue, #fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
+.storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
+#fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; color:#ffd981; line-height:1.3 }
+#fieldSheet .storyDialogue header canvas { display:block; width:42px; height:42px; margin:0; border-radius:4px; border:1px solid #aaad86; background:#31514e }
+#fieldSheet .storyDialogue .storyLine { padding:0; margin:8px 0 9px; min-height:2.7em; font-size:17px; line-height:1.7; color:#fff6dc; white-space:pre-line; text-align:left; overflow-wrap:anywhere }
+.storyDialogue footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px }
+.storyDialogue .storyCount { font-size:11px; color:#a6c5bb; margin-right:auto }
+.storyDialogue #storyNext { margin-left:auto; min-width:110px; min-height:40px; padding:5px 12px; font-size:15px }
+.storyChoices { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex:1 }
+.storyChoices[hidden] { display:none }
+.storyChoices button { min-height:38px; padding:5px 12px; font-size:14px }
+#fieldSheet .storyDialogue button[data-resolve]:not([data-difficulty]) { border-color:#e1c78b }
+@media(max-height:540px) {
+  #fieldSheet[open]:has(.storyDialogue) { bottom:9px; padding:9px 12px 10px; max-height:78dvh }
+  #fieldSheet .storyDialogue header h3 { font-size:15px }
+  #fieldSheet .storyDialogue header canvas { width:32px; height:32px }
+  #fieldSheet .storyDialogue .storyLine { font-size:15px; line-height:1.55; margin:5px 0 }
+  .storyDialogue footer { min-height:32px }
+  .storyDialogue #storyNext,.storyChoices button { min-height:34px; padding:4px 8px }
+}
+/* Compact second-level pages retain useful density on a small split screen. */
+@media(max-height:720px) {
+  #fieldSheet #crew .monRow { min-height:65px; padding:5px 8px; gap:2px 7px }
+  #fieldSheet #crew .monRow > span:not(.monStats) { font-size:15px; line-height:1.2 }
+  #fieldSheet #crew .monRow small { font-size:12px }
+  #fieldSheet #crew .monRow progress { height:4px; margin:2px 0 0 }
+  #fieldSheet #crew .monStats .monStat { font-size:13px }
+  #fieldSheet #crew #wildList { gap:5px; margin-bottom:3px }
+  #fieldSheet #crew #wildList .emptyBox { padding:3px 0; margin:2px 0; line-height:1.3 }
+  #fieldSheet #crew .tripTabs { margin:4px 0 7px; gap:5px }
+  #fieldSheet #crew .tripTabs button { min-height:34px; font-size:14px; padding:3px }
+  #fieldSheet #crew header.wallet { margin-bottom:4px }
+}
+@media(min-width:400px) and (max-height:720px) {
+  #fieldSheet #wardrobe { grid-template-columns:minmax(110px,.42fr) minmax(0,1fr); gap:8px; padding:7px }
+  #fieldSheet #wardrobe .wardrobePreview { display:flex; flex-direction:column; align-items:center; gap:4px; padding:5px }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,136px,25dvh) }
+  #fieldSheet #wardrobe .wardrobePreview h4 { font-size:14px; text-align:center }
+  #fieldSheet #wardrobe .wardrobeRotate { gap:4px }
+  #fieldSheet #wardrobe .wardrobeRotate button { width:29px; min-height:28px }
+  #fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:5px }
+  #fieldSheet #wardrobe .wardrobeChoices button { font-size:12px; padding:3px 1px }
+  #fieldSheet #wardrobe .wardrobeChoices canvas { width:39px; height:40px }
+  #fieldSheet #wardrobe .wardrobeGroup h5 { font-size:14px; margin:0 0 3px }
+}
+#fieldSheet #releaseAsk { padding:8px 10px }
+#fieldSheet #releaseAsk p { margin:4px 0 }

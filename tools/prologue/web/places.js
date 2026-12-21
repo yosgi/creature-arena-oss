@@ -13,7 +13,7 @@ export function interior(art,room,furniture,id,rows,gym) {
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
   const stone=[0,4,9].includes(i)||['room.sandstone_gym','room.fog_gym','room.gorge_gym','room.lab_main'].includes(id)
-  if(gym) return gymInterior(art,furniture,rows,gym,GYM_INTERIORS[id])
+  if(gym) return gymInterior(art,furniture,rows,id,gym,GYM_INTERIORS[id])
   return bake(264,240,()=>{
     // Raised floor with a recessed threshold.
     r(12,12,240,209,dark)
@@ -718,10 +718,14 @@ function gymMotif(art,colors,x,y) {
       }
       break
     case 'leaf':
-    case 'vine':
       l(x,y+8,x+2,y-10,colors.trim,2)
       o(x-5,y-1,6,4,colors.glass)
       o(x+6,y-6,7,4,colors.trim)
+      break
+    case 'vine':
+      l(x-5,y+8,x+5,y-8,colors.trim,2)
+      for(const [dx,dy] of [[-7,4],[4,1],[-3,-4],[8,-8]])
+        o(x+dx,y+dy,4,2,colors.glass)
       break
     case 'stone':
       r(x-8,y-9,16,17,colors.trim)
@@ -741,13 +745,123 @@ function gymMotif(art,colors,x,y) {
   }
 }
 
-function gymInterior(art,furniture,rows,{entry,checkpoints,stage},colors) {
-  const {bake,rect:r,line:l,oval:o}=art
+function gymWindow(art, colors, x, y) {
+  const {rect:r,line:l,oval:o}=art
+  const {wall,glass,trim,motif}=colors
+  r(x-2,y+4,40,35,'#17262f')
+  r(x+3,y,30,39,'#17262f')
+  r(x+6,y+3,24,33,glass)
+  r(x+1,y+7,34,26,glass)
+  if(motif==='chime'||motif==='clock'){
+    o(x+18,y+17,9,9,'#ffedaf55')
+    gymMotif(art,colors,x+18,y+17)
+  }else if(motif==='leaf'||motif==='vine'){
+    for(const offset of [0,12]) {
+      l(x+8+offset,y+29,x+14+offset,y+8,wall,1)
+      o(x+6+offset,y+19,4,2,trim)
+      o(x+14+offset,y+13,4,2,trim)
+    }
+  }else{
+    l(x+6,y+27,x+13,y+13,wall,2)
+    l(x+13,y+13,x+21,y+21,wall,2)
+    l(x+21,y+21,x+29,y+9,trim,2)
+  }
+  r(x-4,y+34,44,4,wall)
+  r(x-4,y+34,44,1,trim)
+  r(x+5,y+40,26,2,'#14252b66')
+}
+
+function gymCourt(art, colors, x, y) {
+  const {rect:r}=art
+  const {wall,floor,trim}=colors
+  const left=x-122, top=y-50, bottom=y+50
+  r(left-5,top+9,254,99,'#172a3066')
+  r(left,bottom-2,244,11,wall)
+  arenaFloor(art,x,y,244,100,floor)
+  r(left+5,bottom-4,234,2,trim)
+  r(left+5,bottom+3,234,1,'#14272e77')
+  for(let step=0;step<3;step++){
+    const span=40+step*8
+    r(x-span/2,bottom+step*4,span,4,wall)
+    r(x-span/2,bottom+step*4,span,1,trim)
+  }
+}
+
+// Stand offsets are relative to the arena center. Practice offsets are in
+// tiles, relative to the entrance and then to each trainer checkpoint.
+const GYM_LAYOUTS={
+  'room.wind_gym':{stands:[[-89,-6,[4,4,3]],[87,7,[4,3,4]]],practice:[[[-3,'spar'],[5,'right']],[[5,'left']],[[-4,'spar'],[5,'right']]]},
+  'room.maple_gym':{stands:[[-88,9,[3,4,4]],[91,-12,[4,4,4]]],practice:[[[7,'left']],[[-5,'spar'],[5,'right']],[[-5,'left'],[5,'spar']]]},
+  'room.sandstone_gym':{stands:[[-87,5,[4,4,4,3]],[84,-4,[3,3,4]]],practice:[[[-3,'left'],[7,'spar']],[[6,'right']],[[-5,'spar'],[4,'left']]]},
+  'room.deepwood_gym':{stands:[[-82,-9,[3,4,3]],[91,12,[4,4,3,4]]],practice:[[[6,'spar']],[[-5,'left'],[5,'spar']],[[4,'right'],[10,'left']]]},
+  'room.fog_gym':{stands:[[-92,10,[4,4,3,4]],[83,2,[3,4,3]]],practice:[[[-3,'spar'],[6,'right']],[[-6,'left']],[[-4,'right'],[6,'spar']]]},
+  'room.gorge_gym':{stands:[[-91,-12,[4,3,4,3]],[84,11,[3,4,4]]],practice:[[[9,'right']],[[-5,'spar'],[5,'left']],[[-8,'spar']]]},
+}
+
+export function gymStands(id,{stage:[col,row]}) {
+  return GYM_LAYOUTS[id].stands.map(([dx,dy,seats])=>({
+    x:col*24+36+dx,y:row*24+12+dy,side:Math.sign(dx),seats,
+    tierHeight:seats.length===4?18:24,
+  }))
+}
+
+export function gymPracticeAreas(id,rows,{entry,checkpoints}) {
+  return [[5,entry+1],...checkpoints].flatMap(([opening,row],i)=>
+    GYM_LAYOUTS[id].practice[i].flatMap(([offset,mode])=>{
+      const col=opening+offset
+      // Only decorate existing solid tiles, and leave the gate clear.
+      if(col<2||col>rows[row].length-3||rows[row].slice(col-1,col+2)!=='###')return []
+      return [{x:col*24+12,y:row*24+12,target:mode!=='spar',direction:mode==='left'?-1:1}]
+    }))
+}
+
+function gymStand(art, colors, {x,y,seats,tierHeight}) {
+  const {rect:r}=art
+  const {wall,stone,trim,floor,glass}=colors
+  r(x-35,y-41,72,78,'#15293088')
+  r(x-36,y-44,72,77,wall)
+  for(const [tier,capacity] of seats.entries()){
+    const v=y-40+tier*tierHeight
+    r(x-33,v,66,tierHeight-5,tier%2?stone:floor)
+    r(x-33,v+tierHeight-6,66,5,wall)
+    r(x-33,v+tierHeight-6,66,1,trim)
+    for(let seat=1;seat<capacity;seat++)r(x-33+66*seat/capacity,v,1,tierHeight-6,'#172a3055')
+  }
+  r(x-36,y+31,72,3,trim)
+  for(const offset of [-36,33]){
+    r(x+offset,y-43,3,77,trim)
+    r(x+offset,y-46,3,3,glass)
+  }
+}
+
+function gymPracticeCourt(art, colors, {x,y,target,direction}) {
+  const {rect:r,line:l,oval:o}=art
+  const {wall,floor,trim}=colors
+  r(x-36,y-10,72,23,'#182e35')
+  r(x-34,y-9,68,19,floor)
+  r(x-32,y-7,64,1,'#f5e6bb66')
+  l(x,y-6,x,y+9,'#f5e6bb66',1)
+  o(x,y+2,7,4,'#e8dbad33')
+  // Front rail aligns with the solid map strip rather than an open tile.
+  r(x-36,y+8,72,3,wall)
+  r(x-36,y+8,72,1,trim)
+  for(const offset of [-35,0,33])r(x+offset,y+5,2,8,trim)
+  if(target){
+    const u=x+direction*24
+    r(u-1,y-15,3,17,wall)
+    o(u,y-17,8,7,trim)
+    o(u,y-17,5,4,'#984d3d')
+    o(u,y-17,2,2,'#ffe8b0')
+  }
+}
+
+function gymInterior(art,furniture,rows,id,gym,colors) {
+  const {entry,checkpoints,stage}=gym
+  const {bake,rect:r,line:l}=art
   const width=rows[0].length*24, height=rows.length*24
   const walls=new Set(checkpoints.map(([,y])=>y))
   const [arenaX,arenaY]=stage.map(n=>n*24+12)
   const stageX=arenaX+24
-  const stageBottom=arenaY+50
   return bake(width,height,()=>{
     r(0,0,width,height,'#182f37')
     for(const [y,row] of rows.entries()) for(let x=1;x<row.length-1;x++){
@@ -758,11 +872,17 @@ function gymInterior(art,furniture,rows,{entry,checkpoints,stage},colors) {
         r(u,v,24,3,colors.stone)
         r(u,v+19,24,5,'#182f3766')
         r(u+1,v+6,22,1,'#fff5cc22')
+        r(u+(y%2?5:15),v+7,1,11,'#14272e44')
+        r(u,v+14,24,1,'#14272e44')
       }else{
         r(u,v,24,24,colors.stone)
         if((x+y)%2===0)r(u,v,24,24,'#182f3714')
         r(u,v,24,1,'#fff5cc26')
         r(u,v,1,24,'#182f3722')
+        if((x+y)%3===0){
+          r(u+4,v+7,9,1,'#fff5cc24')
+          r(u+12,v+17,6,1,'#182f372e')
+        }
       }
     }
     // The floor inlay follows the open side of each wall and ends at the stage steps.
@@ -776,31 +896,26 @@ function gymInterior(art,furniture,rows,{entry,checkpoints,stage},colors) {
     }
     for(let i=1;i<path.length;i++){
       const [x,y]=path[i-1].map(n=>n*24+12),[u,v]=path[i].map(n=>n*24+12)
-      l(x,y,u,v,colors.trim,6)
+      l(x,y,u,v,colors.floor,8)
+      const acrossX=x===u?1:0, acrossY=y===v?1:0
+      for(const offset of [-3,3]) l(x+acrossX*offset,y+acrossY*offset,u+acrossX*offset,v+acrossY*offset,colors.trim,1)
     }
-    arenaFloor(art,stageX,arenaY,244,100,colors.floor)
-    r(stageX-20,stageBottom,40,7,colors.wall)
-    r(stageX-18,stageBottom,36,2,colors.trim)
-    r(stageX-24,stageBottom+7,48,4,colors.wall)
-    for(const u of [stageX-101,stageX+101]) for(const v of [arenaY-34,arenaY+31]){
-      o(u,v,13,5,'#182f3766')
-      r(u-2,v-18,4,20,colors.wall)
-      gymMotif(art,colors,u,v-15)
-    }
-    for(let x=53;x<width-32;x+=72){
-      r(x,25,36,37,'#293d46')
-      r(x+3,28,30,28,colors.glass)
-      r(x+17,28,2,28,colors.wall)
-      r(x,56,36,4,colors.trim)
-    }
+    gymCourt(art,colors,stageX,arenaY)
+    for(const stand of gymStands(id,gym))gymStand(art,colors,stand)
+    for(let x=53;x<width-42;x+=72)gymWindow(art,colors,x,23)
     for(const [n,[x,y]] of checkpoints.entries()){
       const u=x*24+12,v=y*24
       r(u-19,v-13,5,30,colors.wall)
       r(u+14,v-13,5,30,colors.wall)
+      r(u-21,v+14,9,4,'#182f3755')
+      r(u+12,v+14,9,4,'#182f3755')
       r(u-20,v-16,40,5,colors.trim)
+      r(u-18,v-12,2,26,colors.glass)
+      r(u+15,v-12,2,26,colors.glass)
       gymMotif(art,colors,u,v-17)
       for(let j=0;j<=n;j++)r(u-6+j*8,v+7,4,3,'#fff8cc')
     }
+    for(const court of gymPracticeAreas(id,rows,gym))gymPracticeCourt(art,colors,court)
     for(const prop of furniture) furnishing(art,prop)
   })
 }

@@ -106,7 +106,7 @@ func _ready() -> void:
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
-	# 网页按 WebBridge 的 origin 跳转。Mac 包把线上冒险放在独立的 WebKit 窗口里。
+	# 网页按 WebBridge 的 origin 跳转。Mac 包将冒险交给独立的内置 WebKit 窗口。
 	# Pages 上就是本站，同源直接跳；itch 版的包里没有 prologue/，origin 被 itch 构建改成 Pages，
 	# 不同源就新开标签页打开 Pages 上的开放世界，不在 itch 的 iframe 里跳 404。
 	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
@@ -120,6 +120,14 @@ func _ready() -> void:
 					OS.shell_open("https://creature-arena.pages.dev/prologue/")
 				return
 			JavaScriptBridge.eval(story_url_script(WebBridge.new().get_origin()), true))
+	if OS.has_feature("rumblefield_mac"):
+		var contents := OS.get_executable_path().get_base_dir().get_base_dir()
+		var helper := contents.path_join("Helpers/Adventure.app")
+		if DirAccess.dir_exists_absolute(helper.path_join("Contents/Resources/embedded")):
+			var couch_button := _entry(col, "LocalCoop", "menu.local_coop", "menu.local_coop.hint", UiStyle.PLAYER_ACCENT)
+			couch_button.pressed.connect(func() -> void:
+				ui_sound.emit("ui_click")
+				OS.create_process("/usr/bin/open", ["-a", helper, "rumblefield-adventure://local/couch"]))
 	var training_button := _entry(col, "Training", "menu.training", "menu.training.hint", UiStyle.GREEN)
 	training_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")

@@ -907,10 +907,10 @@ async function loadSheet(key) {
   imgs[key] = im
 }
 const pendingSheets = new Map()
-export function loadWild(keys) {
+export function loadWild(keys, animations=['Walk','Idle','Sleep']) {
   const sheets = []
   for (const id of keys) {
-    for (const anim of ['Walk','Idle','Sleep']) {
+    for (const anim of animations) {
       const key='wild_'+id+anim
       if (!meta.sprites[key] || imgs[key]) continue
       if (!pendingSheets.has(key)) {

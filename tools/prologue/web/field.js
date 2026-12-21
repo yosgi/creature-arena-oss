@@ -4,7 +4,7 @@ import {createFx,buildingLights} from './fx.js'
 // 粒子、光照、雨、脚步尘土、走路的轻跳。画质按设备自动选，掉帧时自动降到 low。
 export const fx=createFx({seed:1})
 let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
-import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign} from './places.js'
+import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,edgeArrow,signCard,minimap,regionMap} from './signs.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
@@ -35,6 +35,7 @@ export function couchCamera(c) { couch = c }
 let couchAct=''
 export function couchPrompt(text) { couchAct=text }
 export function couchInfo() {
+  if (region < 0 || region !== state?.players[seat].region || !view) return null
   return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
 }
 // 两人在镜头里各占一半：离得近时镜头都停在中点，画面完全重合；离远了，镜头各自偏向自己一侧。
@@ -336,6 +337,39 @@ function prop(kind,z,n) {
 
 const cache=new Map()
 let index,region=-1,requested=-1,indoor,roomImage,lastNotice,interact,arrivalAt=0
+const GYM_SPECTATORS={
+  'room.wind_gym':['pidgey','spearow','butterfree','doduo','farfetchd'],
+  'room.maple_gym':['oddish','bellsprout','pidgey','kakuna','venonat'],
+  'room.sandstone_gym':['sandshrew','diglett','geodude','graveler','onix'],
+  'room.deepwood_gym':['gloom','venonat','zubat','ekans','bellsprout'],
+  'room.fog_gym':['krabby','shellder','marill','seel','slowpoke'],
+  'room.gorge_gym':['voltorb','magnemite','pikachu','electabuzz','abra'],
+}
+// These figures are scenery only. They never enter the target or collision lists.
+let gymAudience=[]
+let gymPractice=[]
+function loadGymScenery(id,gym,rows) {
+  const forms=gym && GYM_SPECTATORS[id]
+  gymAudience=[]
+  gymPractice=[]
+  if(!forms)return
+  art.loadWild(forms,['Idle']).catch(error=>console.warn('Gym spectator art unavailable',error))
+  const [stageCol,stageRow]=gym.stage
+  const centerX=(stageCol+1.5)*tile,centerY=(stageRow+.5)*tile
+  for(const {x,y,side,seats,tierHeight} of gymStands(id,gym)){
+    for(const [tier,capacity] of seats.entries())for(let seat=0;seat<capacity;seat++){
+      const n=tier*4+seat
+      const u=x+(seat+.5-capacity/2)*65/capacity,v=y-47+(tier+1)*tierHeight
+      const face=(Math.round(Math.atan2(u-centerX,centerY-v)*4/Math.PI)+8)%8
+      gymAudience.push({x:u,y:v,face,
+        look:(n+tier+(side<0?0:3)+stageCol)%8,form:tier===seats.length-1&&seat===1?forms[side<0?0:2]:null})
+    }
+  }
+  gymPractice=gymPracticeAreas(id,rows,gym).map((court,i)=>({
+    ...court,first:forms[i%forms.length],second:forms[(i+2)%forms.length],
+    trainer:(i+stageCol)%8,phase:i*.63+stageRow*.1,
+  }))
+}
 function loadArea(z) {
   if (!cache.has(z)) {
     if (cache.size>=4) cache.delete(cache.keys().next().value)
@@ -372,6 +406,7 @@ function changeRegion(z) {
     width=map.rows[0].length*tile
     height=map.rows.length*tile
     terrain=null
+    loadGymScenery(index.regionIds?.[z],map.gym,map.rows)
     roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
     chunks.clear(); partial.clear(); props.clear()
     model=indoor?null:buildModel(map.rows,look(z),look(z).seed??z)
@@ -466,6 +501,73 @@ function backpack() {
 function shop(a,panel) {
   shopUi.shopPanel(a,panel,{send,beep,index})
 }
+
+// Narrative interactions use the same bottom-of-screen reading rhythm as
+// chapter dialogue. All decisions appear after the last line has been read.
+function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=false}={}) {
+  const sheet=$('fieldSheet')
+  const seatWidth=document.body.dataset.half ? innerWidth/2 : innerWidth
+  const limit=Math.max(32,Math.min(108,Math.floor((seatWidth-64)/17)*4))
+  const pages=[]
+  const speech=Array.isArray(text)?text:[[name,text]]
+  for(const [speaker,line] of speech)for(const paragraph of String(line||'').split(/\n+/).filter(Boolean)){
+    let rest=paragraph.trim()
+    while(rest.length>limit){
+      const head=rest.slice(0,limit)
+      const cut=Math.max(head.lastIndexOf('。'),head.lastIndexOf('！'),head.lastIndexOf('？'),head.lastIndexOf('；'))+1
+      const end=cut>=limit*.55?cut:limit
+      pages.push([speaker,rest.slice(0,end)])
+      rest=rest.slice(end)
+    }
+    if(rest)pages.push([speaker,rest])
+  }
+  if(!pages.length)pages.push([name,''])
+  $('sheetBody').innerHTML='<section id="'+id+'" class="storyDialogue"><header>'+
+    (form?imageTag(form):'')+'<h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
+    '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
+    '<div class="storyChoices" hidden></div></footer></section>'
+  const box=$(id), next=$('storyNext'), options=box.querySelector('.storyChoices')
+  choices.forEach(button=>options.append(button))
+  if(choices.length===1||optional){
+    const later=document.createElement('button')
+    later.textContent='稍后再说'
+    later.onclick=()=>sheet.close()
+    options.append(later)
+  }
+  let at=0
+  const paint=()=>{
+    box.querySelector('h3').textContent=pages[at][0]
+    box.querySelector('.storyLine').textContent=pages[at][1]
+    box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
+    next.textContent=at<pages.length-1||choices.length?'继续　›':endLabel||'结束对话'
+  }
+  next.onclick=()=>{
+    if(at<pages.length-1){at++;paint();return}
+    if(choices.length){
+      next.hidden=true
+      options.hidden=false
+      pad.clear()
+    }else sheet.close()
+  }
+  paint()
+  fillIcons()
+  if(!sheet.open)sheet.showModal()
+}
+
+function gymGreeting(greeting) {
+  const sheet=$('fieldSheet')
+  if(!greeting){
+    if(sheet.open&&$('gymGreeting'))sheet.close()
+    delete sheet.dataset.greeting
+    return
+  }
+  const key=greeting.id+':'+greeting.started
+  if(sheet.dataset.greeting===key)return
+  sheet.dataset.greeting=key
+  storyDialogue('gymGreeting',greeting.name,greeting.text,'',[],{
+    endLabel:'开始对战',
+  })
+}
 function updateFieldWallet(a) {
   $('fieldMoney').lastElementChild.textContent=a.coins??0
   const ball=shopUi.ballInfo(a,index), button=$('quickBall')
@@ -521,9 +623,18 @@ function updateLife(a) {
     return
   }
   if(sheet.dataset.talk===String(panel.id)) return
+  const buyFocus=pad.marked()?.dataset.buy
   sheet.dataset.talk=panel.id
+  if(!panel.offers && !panel.goods){
+    storyDialogue('conversation',panel.name,panel.text,'')
+    return
+  }
   $('sheetBody').innerHTML='<section id="conversation"><h3>'+panel.name+'</h3><p>'+panel.text+'</p></section>'
-  if(panel.offers) shop(a,panel)
+  if(panel.offers){
+    shop(a,panel)
+    const focused=buyFocus!==undefined&&$('shop').querySelector('[data-buy="'+buyFocus+'"]:not(:disabled)')
+    if(focused)pad.mark(focused)
+  }
   else if(panel.goods) {
     const [name,cost,description]=panel.goods
     $('conversation').insertAdjacentHTML('beforeend','<div class="wares"><strong>'+name+'</strong><p>'+description+'</p>'+
@@ -921,6 +1032,7 @@ export function mount(ui, transmit, message, sound, icon) {
   ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
     '<button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>菜单</button><button id="journalQuick" aria-haspopup="dialog" title="手记（J）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>手记</button><div id="fieldWallet"><div id="fieldMoney"><span>金币</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="切换球"></button></div></div><section id="requestBar" hidden><span id="requestText"></span>'+
     '<button class="gold" id="acceptTrip">接受<small class="keyHint">Y</small></button><button id="declineTrip">婉拒</button></section>'+
+    '<section id="wildJoinBar" hidden><button class="gold" id="joinWild">Y 加入战斗</button></section>'+
     '<button id="reel" hidden></button>'+
     '<button id="cutLine" hidden>剪线</button>'+
     '<div class="stick" id="stick"><div></div></div>'+
@@ -944,6 +1056,7 @@ export function mount(ui, transmit, message, sound, icon) {
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
   dialog.onclose=()=>{
+    if(dialog.querySelector('#gymGreeting')&&state?.scene?.gymGreeting)send('gymReady',state.scene.gymGreeting.id)
     if(dialog.dataset.talk)send('bye')
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
@@ -1050,6 +1163,13 @@ export function update(s,me) {
   updateLife(a)
   skills.update(a,beep)
   if(a.trip)tripUpdate(a.trip)
+  gymGreeting(a.gymGreeting)
+  const nearbyBattle=a.joinWild
+  $('wildJoinBar').hidden=!nearbyBattle
+  if(nearbyBattle){
+    $('joinWild').textContent='加入战斗 · '+nearbyBattle.name
+    $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
+  }
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
@@ -1381,6 +1501,34 @@ export function draw(c,s,me,w,h,t) {
     }
   if(!indoor) prefetch(region)
   const objects=[]
+  for(const {x:u,y:v,face,look:trainer,form} of gymAudience){
+    if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
+    objects.push([v,()=>{
+      if(form)sprite('wild_'+form,u,v,face,'Idle',.63,t*.55+u*.01,false,true)
+      else hero(trainer,u,v,face,null,.73)
+    }])
+  }
+  for(const {x:u,y:v,target,direction,first,second,trainer,phase} of gymPractice){
+    if(u<x-48||u>x+w+48||v<y-12||v>y+h+36)continue
+    const beat=(t*.68+phase)%1
+    const lunge=(start)=>Math.max(0,1-Math.abs(beat-start)/.12)
+    objects.push([v,()=>{
+      const step=lunge(.35), reply=lunge(.77)
+      const face=direction>0?6:2
+      const trainee=(form,x,y,facing,time)=>{
+        const id='wild_'+form, bounds=art.imgs[id+'Idle']?.bounds
+        if(bounds)sprite(id,x,y,facing,'Idle',Math.min(.74,23/Math.max(bounds.width,bounds.height)),time,false,true)
+      }
+      if(target)hero(trainer,u-26*direction,v+3,face,null,.72)
+      trainee(first,u+direction*((target?-5:-18)+(target?20:14)*step),v+3-4*step,face,t*.7+phase)
+      if(!target)trainee(second,u+18-14*reply,v+3-4*reply,2,t*.7+phase+.5)
+      if(step>.86||(!target&&reply>.86)){
+        const hit=u+(target?23*direction:0), high=v-(target?12:7)
+        line(hit-4,high,hit+4,high,'#ffe7a6',1)
+        line(hit,high-4,hit,high+4,'#ffe7a6',1)
+      }
+    }])
+  }
   for(const npc of s.scene.gymStaff||[]){
     const [u,v]=npc.pos
     const [px,py]=pos[me]
@@ -1626,23 +1774,6 @@ export function draw(c,s,me,w,h,t) {
   c.restore()
   if(cut){
     c.restore()
-    // 分开以后才画分界线，越走越远线越实，合并时完全看不出接缝。
-    const k=clamp(cut.apart/36,0,1)
-    if(k>0){
-      const px=-cut.uy, py=cut.ux, L=w+h
-      c.save()
-      c.globalAlpha=k
-      c.strokeStyle='#0c1c24'
-      c.lineWidth=3
-      c.beginPath()
-      c.moveTo(w/2-px*L,h/2-py*L)
-      c.lineTo(w/2+px*L,h/2+py*L)
-      c.stroke()
-      c.strokeStyle='#ffe9a6'
-      c.lineWidth=1
-      c.stroke()
-      c.restore()
-    }
     // 下层（1P）的按钮必须露出来，在自己的画面上挖掉那些位置。
     const ratio=w/innerWidth
     for(const [u,v,bw,bh] of couch.holes||[])c.clearRect(u*ratio-1,v*ratio-1,bw*ratio+2,bh*ratio+2)
@@ -1653,7 +1784,9 @@ export function formName(key) {
   return map.forms[key]
 }
 export function showPortrait(canvas,key,paint) {
-  if (art.imgs[ids[key]+'Idle']) paint(canvas,ids[key],true)
+  if (!art.imgs[ids[key]+'Idle']) return false
+  paint(canvas,ids[key],true)
+  return true
 }
 export function battleUI(ui,a,transmit) {
   if(a.trial){
@@ -1676,7 +1809,7 @@ export function updateBattle(a) {
     return
   }
   if (!$('wildHp')) return
-  $('wildHp').textContent='体力 '+a.hp+'%'
+  $('wildHp').textContent='体力 '+a.hp+'%'+(a.coop?' · 双人协作':'')
   $('retreat').disabled=!!a.ending
 }
 
@@ -2187,25 +2320,36 @@ function tripUpdate(a){
     const key=JSON.stringify(point)
     if(sheet.dataset.site!==key){
       sheet.dataset.site=key
-      $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
-        (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
-        (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
-        '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
-        (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">馆主战无法撤退。落败会扣除一半金币。</p>':'')+
-        '<div class="pointButtons"></div></section>'
-      for(const [cmd,label] of point.buttons){
+      const kind=index.spots[point.id].kind
+      const site=a.spots.find(s=>s.id===point.id)
+      const buttons=point.buttons.map(([cmd,label])=>{
         const b=document.createElement('button')
-        const site=a.spots.find(s=>s.id===point.id)
         const grade=cmd==='coop'?site?.coopDifficulty:cmd==='fight'?site?.difficulty:null
         b.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
         if(grade)b.dataset.difficulty=grade
         b.dataset.resolve=cmd
         if(cmd==='help'||cmd==='fight')b.className='gold'
         b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd])}
-        $('point').lastChild.append(b)
+        return b
+      })
+      if(point.speech){
+        const advice=point.text.split('\n').find(line=>line.startsWith('首发'))
+        const terms=[advice,point.id==='afeng'?'':'馆主战无法撤退。落败会扣除一半金币。'].filter(Boolean).join('\n')
+        const speech=terms?[...point.speech,['对战信息',terms]]:point.speech
+        storyDialogue('point',point.title,speech,point.form,buttons,{optional:true})
+      }else if(kind==='story'||kind==='hook'){
+        storyDialogue('point',point.title,point.text,point.form,buttons)
+      }else{
+        $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
+          (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
+          (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
+          '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
+          (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">馆主战无法撤退。落败会扣除一半金币。</p>':'')+
+          '<div class="pointButtons"></div></section>'
+        $('point').lastChild.append(...buttons)
+        fillIcons()
+        if(!sheet.open)sheet.showModal()
       }
-      fillIcons()
-      if(!sheet.open)sheet.showModal()
       beep(570,.14)
     }
   }else if(sheet.dataset.site){

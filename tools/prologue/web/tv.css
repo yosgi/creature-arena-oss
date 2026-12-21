@@ -135,38 +135,6 @@ html.tv #fieldSheet::backdrop { background: #050d10b3 }
 
 /* ---------- 同屏双人外壳 couch.html ---------- */
 /* 固定左右分屏时的中缝：更粗更亮 */
-html.tv body.fixed::after {
-  left: calc(50% - 4px);
-  width: 8px;
-  background: #0c1c24;
-  box-shadow: 0 0 0 2px #ffe9a6, 0 0 12px #ffe9a699;
-}
-/* 底部键位说明：更大的字、离底边 5% */
-html.tv #pads {
-  bottom: var(--tv-safe-y);
-  gap: 12px 16px;
-  width: calc(100vw - 2 * var(--tv-safe-x));
-  flex-wrap: wrap;
-  justify-content: center;
-}
-html.tv #pads span,
-html.tv #pads em {
-  font-size: 19px;
-  line-height: 1.6;
-  padding: 8px 18px;
-  border-radius: 20px;
-  background: #0b1d23f2;
-  border: 2px solid #fff4bf90;
-}
-/* 说明文字单独占一行放在两个座位标签下面，不被挤成窄条 */
-html.tv #pads em { order: 3; flex: 0 1 auto; white-space: normal; max-width: 100% }
-/* 电视上说明条多停留一会儿再淡出（仍由 couch.js 切换 .quiet） */
-html.tv #pads.quiet { opacity: 0; transition-delay: 2s }
-
-@media (prefers-reduced-motion: reduce) {
-  html.tv #pads { transition: none }
-}
-
 /* 同屏合屏：两层 iframe 都是全宽，各自的 HUD 只占自己那半边（与 style.css 的 data-half 规则对应）。 */
 html.tv body[data-half=left] #ui {
   width: calc((50vw - 2 * var(--tv-safe-x)) / var(--tv-scale));
@@ -181,10 +149,22 @@ html.tv .catchControls .actionGrid button[data-difficulty="weak"] { background:#
 html.tv .catchControls .actionGrid button[data-difficulty="medium"] { background:#f8ce76; color:#58350e; border-color:#fff2c5; text-shadow:none }
 html.tv .catchControls .actionGrid button[data-difficulty="strong"] { background:#f39b8c; color:#60231f; border-color:#ffe4da; text-shadow:none }
 
-html.tv #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+html.tv #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
   width:min(60vw,800px); height:58vh; max-height:58vh; padding:12px;
 }
-html.tv body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(30vw,800px) }
+html.tv body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(30vw,800px) }
 
-html.tv #fieldSheet[open]:has(#signTravel) { width:min(64vw,1000px); max-height:59vh; padding:10px }
-html.tv body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(30vw,1000px) }
+html.tv #fieldSheet:has(#signTravel) { width:min(64vw,1000px); max-height:59vh; padding:10px }
+html.tv body[data-half] #fieldSheet:has(#signTravel) { width:min(30vw,1000px) }
+
+html.tv #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) {
+  width:min(60vw,800px); height:58vh; max-height:60vh;
+}
+html.tv body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { width:min(30vw,800px) }
+html.tv #fieldSheet[open]:has(#signTravel) { height:58vh }
+html.tv #fieldSheet[open]:has(#shop) { width:min(60vw,660px); height:56vh; max-height:60vh }
+html.tv body[data-half] #fieldSheet[open]:has(#shop) { width:min(30vw,660px) }
+html.tv #fieldSheet[open]:has(#point) { width:min(60vw,600px) }
+html.tv body[data-half] #fieldSheet[open]:has(#point) { width:min(30vw,600px) }
+html.tv #fieldSheet[open]:has(.storyDialogue) { width:min(60vw,630px); max-height:48vh }
+html.tv body[data-half] #fieldSheet[open]:has(.storyDialogue) { width:min(30vw,630px) }

@@ -5,6 +5,41 @@ html,body{margin:0;overflow:hidden;height:100%;width:100%;background:#132b33}
 canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 </style></head><body>
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
+<script>
+// Godot routes its streamed sounds and sampled buses straight to the destination.
+// Insert a seat-specific stereo output in this battle iframe only.
+const seat = Number(new URL(parent.location.href).searchParams.get('couch')) || 0
+if (seat && window.AudioNode) {
+  const connect = AudioNode.prototype.connect
+  const disconnect = AudioNode.prototype.disconnect
+  const outputs = new WeakMap()
+  const panners = new Set()
+  let shared = false
+  window.arenaSharedAudio = on => {
+    shared = on
+    for (const output of panners) output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
+  }
+  AudioNode.prototype.connect = function(destination, ...args) {
+    if (destination === this.context.destination && this.context.createStereoPanner) {
+      let output = outputs.get(this.context)
+      if (!output) {
+        output = this.context.createStereoPanner()
+        output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
+        panners.add(output)
+        connect.call(output, destination)
+        outputs.set(this.context, output)
+      }
+      return connect.call(this, output, ...args)
+    }
+    return connect.call(this, destination, ...args)
+  }
+  AudioNode.prototype.disconnect = function(destination, ...args) {
+    if (destination === this.context.destination && outputs.has(this.context))
+      return disconnect.call(this, outputs.get(this.context), ...args)
+    return arguments.length ? disconnect.call(this, destination, ...args) : disconnect.call(this)
+  }
+}
+</script>
 <script src="./index.js"></script>
 <script>
 // 同屏双人：战场画布拿到焦点时，键盘照样交给外层页面。
@@ -24,16 +59,26 @@ window.arenaAudioSettings=data=>{
 }
 window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
 window.arenaSfx=priority=>owner.battleSfx(priority)
-window.arenaBooted=()=>owner.ready()
-window.arenaMounted=id=>owner.mount(id)
+window.arenaBooted=()=>owner.ready(window)
+// The seat page keeps ticking while its preloaded arena is outside the visible area.
+window.arenaMounted=id=>parent.requestAnimationFrame(()=>parent.requestAnimationFrame(()=>owner.mount(id,window)))
 window.arenaCard=command=>owner.play(JSON.parse(command))
 window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{
- if(data.stop)queue=[]
+ if(data.stop){queue=[];pads=[]}
  if(queue.length>=8)queue.splice(0,queue.length-1)
  queue.push(JSON.stringify(data))
 }
-const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas:document.getElementById('canvas')})
-engine.startGame({onProgress:(n,m)=>owner.progress(n,m)}).catch(e=>{console.error(e);owner.error()})
+const canvas=document.getElementById('canvas')
+// Shared local battles sample the first seat's arena after Godot has drawn it.
+if (seat) {
+  const getContext = canvas.getContext.bind(canvas)
+  canvas.getContext = (type, options) => getContext(type,
+    ['webgl', 'webgl2', 'experimental-webgl'].includes(type)
+      ? { ...options, preserveDrawingBuffer: true } : options)
+}
+canvas.addEventListener('webglcontextlost',()=>owner.contextLost(window))
+const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas})
+engine.startGame({onProgress:(n,m)=>owner.progress(n,window)}).catch(e=>{console.error(e);owner.error(window)})
 </script></body></html>

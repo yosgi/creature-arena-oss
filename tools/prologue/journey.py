@@ -289,6 +289,38 @@ DETAIL={
     'maple':'便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。'
             '「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。',
 }
+GYM_DIALOGUE={
+    'tide': [('海音','我小时候在码头替船家看潮。有人听见浪大就慌，我反倒怕它突然安静。'),
+             ('海音','我想让镇上的孩子都学会看水，也学会等伙伴准备好。来，听听这场对战的潮声。')],
+    'wind': [('铃野','我拿过一回牧场接力第一。奖杯呢？拿去垫歪草垛了，正合适。'),
+             ('铃野','我更想看看，风都变了，你们还能不能接住彼此的步子。')],
+    'maple': [('阿穗','小时候店里再忙，阿麦也会把最好吃的那口留给我。我就想，打双打也该这样。'),
+              ('阿麦','她是说，我以前总抢先上场。今天我们带了两份便当，也留了两个挑战席。')],
+    'sandstone': [('宿岩','年轻时我打碎过馆里最大的一块试石，得意了整整一年。后来才看懂，裂纹早就在那儿。'),
+                  ('宿岩','我现在教的是先看清，再出手。别急着证明你有多大力气。')],
+    'deepwood': [('苔衣','我把第一枚徽章挂在苗圃里了。刚来的伙伴听见金属响会害怕，后来倒常趴在它下面睡觉。'),
+                 ('苔衣','我希望来到这儿的伙伴，连说“今天不想打”也可以。你和伙伴都准备好了，再来吧。')],
+    'fog_gym': [('雾见','小时候我以为钟走得准，就能让该回来的人都赶上最后一班船。后来修了半辈子钟，才知道有些等待没法催。'),
+                ('雾见','这里的伙伴都是自己走进来的。我想让它们随时也能自己走出去。对战时，你会替谁做决定？')],
+    'canyon_gym': [('岚','我曾经为了追一道闪电，把观测本落在崖顶。回来一看，搭档还在原地替我压着纸。'),
+                   ('岚','我要把峡谷里每条安全的路都记下来。今天先看看雷声响起来时，你会不会留心身边的伙伴。')],
+    'afeng': [('阿枫','我当站长之前也四处挑战，最后记得最清楚的，是有人等我下车。'),
+              ('阿枫','打一场友谊赛吧。茶在炉子上，我记得关火。')],
+    'tide_rematch': [('海音','你上回赢了以后，我把那天的潮位圈了起来。'),
+                     ('海音','今天是另一种潮。这回不发徽章，试试看你能听出多少不同。')],
+    'wind_rematch': [('铃野','我把风铃挂高了一格，旧节拍已经不管用了。'),
+                     ('铃野','上次是你跟着风跑。这回来试试让风跟着你。')],
+}
+
+ROAD_TRAINERS={
+    'road_trainer_xiaoshu': ('windmill_meadow',36,30,'小树',6,'我跟风车比谁先转晕。输了三次，还是没学会它那招。'),
+    'road_trainer_ayan': ('rocky_shore',27,24,'阿砚',9,'我把石头排成一条路，回头一看，我的伙伴全给搬回去了。'),
+    'road_trainer_luxi': ('white_sand',30,24,'鹭汐',8,'朋友都在练第一招。我先练收招，省得一兴奋又打翻自己的水壶。'),
+}
+for key,(zone,x,y,name,look,line) in ROAD_TRAINERS.items():
+    spot(key,Z(zone),x,y,name,'story',trainer=look)
+    DETAIL[key]=line
+
 # 枫桥镇钩子的台词。{other} 是同行的人（好友，或单人时的 AI 劲敌）。
 MAPLE_TEXT={
     'booth_before':'售票处的窗口半开着。售票员推了推眼镜：「回程票？等你们从道馆出来再说吧。'
@@ -339,16 +371,22 @@ STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
 # Staff battle records use the same per-player diary as leaders, without adding story goals.
 GYM_STAFF={}
 for leader,room,terrain,crew in (
-    ('wind','room.wind_gym','electric',[('牧场馆员','mareep',7),('风铃陪练','flaaffy',8)]),
-    ('maple','room.maple_gym','grass',[('迎宾馆员','tapwren',9),('双打陪练','nestkeeper',11)]),
-    ('sandstone','room.sandstone_gym','sand',[('巡场馆员','dunemole',12),('石阵陪练','dunedelver',14)]),
-    ('deepwood','room.deepwood_gym','grass',[('巡林馆员','skiploom',12),('苗圃陪练','barkling',14)]),
-    ('fog_gym','room.fog_gym','',[('门厅馆员','xatu',16),('钟台陪练','lanternshade',18)]),
-    ('canyon_gym','room.gorge_gym','electric',[('巡场馆员','electrode',19),('避雷台陪练','dodrio',21)]),
+    ('wind','room.wind_gym','electric',[('禾声','mareep',7,'我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),
+                                      ('小蓬','flaaffy',8,'我今天练的是先笑再出招。好了，现在少出一招也值了！')]),
+    ('maple','room.maple_gym','grass',[('米栗','tapwren',9,'便当剩最后一盒，别争。赢了我，你们一人一半。'),
+                                    ('栖舟','nestkeeper',11,'我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。')]),
+    ('sandstone','room.sandstone_gym','sand',[('砾青','dunemole',12,'踩过石板的声音很诚实。你重心在哪儿，我一听就知道。'),
+                                            ('岑石','dunedelver',14,'馆主说我太急。你数到三我再出手……一、二，三！')]),
+    ('deepwood','room.deepwood_gym','grass',[('苔米','skiploom',12,'别踩我刚补好的小苗。对战输了可以再来，小苗可没有第二条命。'),
+                                          ('柚枝','barkling',14,'我每天记下伙伴肯不肯上场。今天它在本子上盖了三个爪印。')]),
+    ('fog_gym','room.fog_gym','',[('乌白','xatu',16,'我守门也修钟。今天钟慢两分，但我出手可没跟着慢。'),
+                                ('阿檐','lanternshade',18,'钟台陪练阿檐。要是听见铃响了，就当是我给你加油。')]),
+    ('canyon_gym','room.gorge_gym','electric',[('岳听','electrode',19,'雷到之前会先起风。对战也一样，总有人先露出一点破绽。'),
+                                             ('飞砾','dodrio',21,'我的嘟嘟利有三个主意。要不你来看看，今天是谁说了算？')]),
 ):
-    for n,((name,form,level),(x,y)) in enumerate(zip(crew,GYM_ROOMS[room]['checkpoints'])):
+    for n,((name,form,level,line),(x,y)) in enumerate(zip(crew,GYM_ROOMS[room]['checkpoints'])):
         key=f'gym_staff:{leader}:{n}'
-        GYM_STAFF[key]=dict(id=key,z=Z(room),name=name,form=form,level=level,kind='gym_staff',
+        GYM_STAFF[key]=dict(id=key,z=Z(room),name=name,line=line,form=form,level=level,kind='gym_staff',
                             leader=leader,x=x,y=y-1,look=[7,9][n],terrain=terrain,prize=8)
 
 class Expedition(Release):
@@ -1115,7 +1153,7 @@ class Expedition(Release):
     def set_presence(self,offline):
         self.offline=offline[:]
         for i,f in enumerate(self.fights):
-            if not isinstance(f,Trial) or f.duel:continue
+            if not f or getattr(f,'duel',False) or (not isinstance(f,Trial) and len(f.seats)<2):continue
             side=f.seats.index(i)
             was=f.game.assist[side]
             ai=offline[i] or self.solo and i==1
@@ -1291,6 +1329,22 @@ class Expedition(Release):
         names=self.gym_staff_remaining(i,key)
         return '挑战馆主前，请先战胜馆员：'+'、'.join(names)+'。靠近馆员就能开始。'
 
+    def gym_greeting(self,i):
+        pending=self.staff_approach[i]
+        if pending:
+            key,started=pending
+            staff=GYM_STAFF[key]
+            return dict(id=key,started=started,name=staff['name'],text=staff['line'])
+        return None
+
+    def start_gym_staff(self,i,key):
+        pending=self.staff_approach[i]
+        if not pending or key!=pending[0]:
+            return
+        self.staff_approach[i]=None
+        if key not in self.busy_sites and not self.busy(i,include_walk=False):
+            self.begin_trial(i,key,False)
+
     def gym_staff(self,i):
         z=self.players[i]['region']
         pending=self.staff_approach[i]
@@ -1323,10 +1377,8 @@ class Expedition(Release):
             if not pending or pending[0]!=key:
                 self.stop(i)
                 self.staff_approach[i]=(key,self.now)
-                self.notice(i,s['name']+'走了过来，准备挑战你。')
-            elif self.now>=pending[1]+.52:
-                self.staff_approach[i]=None
-                self.begin_trial(i,key,False)
+            elif self.now>=pending[1]+15:
+                self.start_gym_staff(i,key)
             return
         self.staff_approach[i]=None
 
@@ -1460,8 +1512,10 @@ class Expedition(Release):
                     s['coopDifficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=True)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
-        return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,
-                    point=self.actions(i) if self.panel[i] else None,
+        point=self.actions(i) if self.panel[i] else None
+        if point and point['id'] in GYM_DIALOGUE and any(cmd in ('fight','coop') for cmd,_ in point['buttons']):
+            point['speech']=GYM_DIALOGUE[point['id']]
+        return dict(party=self.party[i].copy(),sky=self.sky,low=self.tide,spots=spots,point=point,
                     roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],

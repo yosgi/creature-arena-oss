@@ -24,6 +24,8 @@ class Match:
         self.over=0
         self.winner=''
         self.lock=False
+        self.join_party=None
+        self.joined=False
 
     def action(self,i,name,val):
         if name=='load': self.meta['loaded'][i]=True
@@ -64,11 +66,13 @@ class Match:
                 SLOTS.release()
                 raise
             self.write(self.spec)
-        if self.frames and not all(self.meta['mounted']):return
-        if self.frames and self.meta['count']>0:
+        adding=self.join_party is not None and not self.joined
+        if self.frames and not all(self.meta['mounted']) and not adding:return
+        if self.frames and self.meta['count']>0 and not adding:
             self.meta['count']=max(0,round(self.meta['count']-.075,3))
             return
-        self.write(dict(cards=self.inbox,assist=self.assist,delta=.075 if self.frames else 0))
+        self.write(dict(cards=self.inbox,assist=self.assist,delta=.075 if self.frames and not adding else 0,
+                        join=self.join_party if adding else None))
         self.inbox=[]
         await proc.stdin.drain()
         while True:
@@ -77,6 +81,7 @@ class Match:
             if raw.startswith(b'@battle'):break
         reply=json.loads(raw[7:])
         self.phase=reply.get('phase',False)
+        self.joined=reply.get('joined',False)
         self.frames=reply['packets']
         for frame in self.frames:frame['id']=self.id
         self.winner=reply['winner']
@@ -96,4 +101,5 @@ class Match:
             finally:self.lock=False
 
     def frame(self,i):
+        if i==1 and self.join_party is not None and not self.joined:return None
         return self.frames[i] if self.frames and not self.winner=='error' else None

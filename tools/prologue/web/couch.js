@@ -27,11 +27,10 @@ const api = i => {
 // 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
 const KEYS = [
   { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: ['KeyF', 'Space'], b: 'KeyG', x: 'KeyR', y: 'KeyT',
-    lb: 'KeyQ', rb: 'KeyE', back: 'Digit1', start: 'Tab' },
+    lb: 'KeyQ', rb: 'KeyE', lt: 'KeyZ', rt: 'KeyC', back: 'Digit1', start: 'Tab' },
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
-    lb: 'KeyU', rb: 'KeyP', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
+    lb: 'KeyU', rb: 'KeyP', lt: 'KeyJ', rt: 'KeyM', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
-const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 回车 菜单']
 // taps 记住这一帧内按下又松开的键，短按也不会漏。
 const held = new Set(), taps = new Set()
 function bound(code) {
@@ -55,7 +54,24 @@ function release() {
     taps.clear()
   }, 0)
 }
-window.couchHost = { key: keyEvent, blur: release }
+// Godot startup compiles WebAssembly on the same WebKit page as both seats.
+let arenaQueue = Promise.resolve()
+window.couchHost = {
+  key: keyEvent,
+  blur: release,
+  leave() {
+    api(0)?.leave()
+    api(1)?.leave()
+  },
+  setSound(on) {
+    api(0)?.setSound(on)
+    api(1)?.setSound(on)
+  },
+  queueArena(start) {
+    arenaQueue = arenaQueue.then(start).catch(console.error)
+    return arenaQueue
+  },
+}
 addEventListener('keydown', e => keyEvent(e, true))
 addEventListener('keyup', e => keyEvent(e, false))
 addEventListener('blur', release)
@@ -71,7 +87,6 @@ function readKeys(map) {
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
-  if (p.press.back) showLegend(now)
   p.press.back = false
   return p
 }
@@ -96,10 +111,86 @@ function bindPads(now) {
   return seats.map(index => (index == null ? null : all[index]))
 }
 
-let joinAt = 0, joinWait = 3000, labels = ['', ''], quietAt = performance.now() + 6000
-function showLegend(now) {
-  quietAt = now + 6000
+const sharedArena = document.getElementById('sharedArena')
+const sharedContext = sharedArena.getContext('2d', { alpha: false })
+const sharedHeader = document.getElementById('sharedBattleHeader')
+const sharedTitle = document.getElementById('sharedBattleTitle')
+const sharedToggle = document.getElementById('sharedBattleToggle')
+let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
+let rendererSeat = 0, pendingSource = null
+sharedToggle.onclick = () => {
+  splitMatch = splitMatch === sharedId ? '' : sharedId
+  sharedWaitAt = performance.now()
 }
+
+function sharedLayout(a, b, one, two, now) {
+  const match = one?.sharedMatch
+  const same = !!(match && two?.sharedMatch?.id === match.id && one.code === two.code)
+  if (same && sharedId !== match.id) {
+    sharedWaitAt = now
+    // A mid-battle join keeps the engine already running, including a 2P host.
+    rendererSeat = two.rendererActive && !one.rendererActive ||
+      !one.rendererActive && two.rendererLoaded && !one.rendererLoaded ? 1 : 0
+  }
+  sharedId = same ? match.id : ''
+  if (!same) {
+    // A seat that remains in combat after the other leaves needs its own view.
+    if (one?.sharedMatch && (one.controlsOnly || !two?.joined || one.code !== two.code)) {
+      a.chooseBattleRenderer(one.fightId, true)
+    }
+    if (two?.sharedMatch && (two.controlsOnly || !one?.joined || one.code !== two.code)) {
+      b.chooseBattleRenderer(two.fightId, true)
+    }
+    splitMatch = ''
+    checkedSource = null
+    pendingSource = null
+  }
+  if (sharedHeader.hidden === same) sharedHeader.hidden = !same
+  if (same && (one.controlsAvailable === false || two.controlsAvailable === false)) splitMatch = sharedId
+  const combined = same && splitMatch !== sharedId
+  if (same) {
+    const title = match.duel ? '双人对战' : '共同挑战'
+    const toggle = combined ? '分屏' : '合屏'
+    if (sharedTitle.textContent !== title) sharedTitle.textContent = title
+    if (sharedToggle.textContent !== toggle) sharedToggle.textContent = toggle
+    // Choose roles before either engine waits for the other seat to mount.
+    a.chooseBattleRenderer(sharedId, !combined || rendererSeat === 0)
+    b.chooseBattleRenderer(sharedId, !combined || rendererSeat === 1)
+  }
+  let active = combined && one.sharedReady && two.sharedReady
+  if (active) {
+    const source = (rendererSeat === 0 ? a : b).arenaCanvas()
+    try {
+      if (!source?.width || !source.height) throw Error('Arena unavailable')
+      if (source !== pendingSource) {
+        pendingSource = source
+        sharedWaitAt = now
+      }
+      if (source !== checkedSource || now - sharedDrawAt >= 32) {
+        // The portrait HUD reserves its final 316 of 1280 logical pixels for cards.
+        sharedContext.drawImage(source, 0, 0, source.width, source.height * 964 / 1280, 0, 0, 720, 964)
+        sharedDrawAt = now
+        if (source !== checkedSource) {
+          const points = [[180,240],[360,480],[540,720]].map(([x,y])=>[...sharedContext.getImageData(x,y,1,1).data])
+          if (points.every(p => p[0] < 4 && p[1] < 4 && p[2] < 4)) {
+            if (now - sharedWaitAt > 1800) throw Error('Shared arena is not drawable')
+            active = false
+          } else checkedSource = source
+        }
+      }
+    } catch (error) {
+      console.warn(error)
+      splitMatch = sharedId
+      active = false
+    }
+  }
+  if (sharedArena.hidden === active) sharedArena.hidden = !active
+  a?.sharedBattleLayout(active)
+  b?.sharedBattleLayout(active)
+  return active
+}
+
+let joinAt = 0, joinWait = 3000
 function frame(now) {
   requestAnimationFrame(frame)
   try {
@@ -120,21 +211,18 @@ function step(now) {
   const pads = bindPads(now)
   const raws = [0, 1].map(i => (pads[i] ? readPad(pads[i]) : readKeys(KEYS[i])))
   raws.forEach((r, i) => { if (!pads[i] && (r.x || r.y || Object.values(r.held).some(Boolean))) keyboardAt[i] = now })
-  const sources = [0, 1].map(i => (pads[i] ? '手柄 ' + (pads[i].index + 1) : KEY_HELP[i]))
-  sources.forEach((label, i) => {
-    if (label !== labels[i]) {
-      labels[i] = label
-      document.getElementById('pad' + (i + 1)).textContent = (i ? '2P · ' : '1P · ') + label
-      quietAt = now + 6000
-    }
-  })
-  document.getElementById('pads').classList.toggle('quiet', now > quietAt)
   taps.clear()
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
+  const sharedSound = a?.soundState()
+  if (sharedSound && b) {
+    const secondSound = b.soundState()
+    if (sharedSound.enabled !== secondSound.enabled) b.setSound(sharedSound.enabled)
+    a.sharedBattle(secondSound.battle)
+  }
   const p1 = input(0, raws[0], now), p2 = input(1, raws[1], now)
-  if (a) guard(() => a.input(p1))
-  if (b) guard(() => b.input(p2))
+  if (a) guard(() => a.input(p1, !!pads[0]))
+  if (b) guard(() => b.input(p2, !!pads[1]))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait
@@ -144,9 +232,13 @@ function step(now) {
   if (two?.joined) joinWait = 3000
   if (one && !one.online && two?.online) b.leave()
   const f1 = one?.field, f2 = two?.field
-  const merged = !!(f1 && f2 && f1.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
+  const merged = !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.indoor && !f2.indoor && one.code === two.code)
-  document.body.className = merged ? 'merged' : 'fixed'
+  const shared = sharedLayout(a,b,one,two,now)
+  const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
+  if (document.body.className !== layout) document.body.className = layout
+  if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
+      !one.hasRenderer && !two.hasRenderer) a.prewarmBattle()
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
@@ -156,7 +248,7 @@ function step(now) {
     a.half(merged ? 'left' : '')
   })
   if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags, top: true })
+    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags })
     b.half(merged ? 'right' : '')
   })
 }

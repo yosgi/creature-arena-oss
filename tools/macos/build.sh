@@ -18,7 +18,7 @@ if ! git diff --quiet "$source_ref" HEAD --; then
 fi
 rev="$(git rev-parse --short "$source_ref")"
 build="$(date +%y%m%d%H%M)"
-app_version="${APP_VERSION:-1.1.32}"
+app_version="${APP_VERSION:-1.1.33}"
 if [[ ! "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "APP_VERSION must have three numeric components" >&2; exit 1; fi
 cp -R project.godot scripts scenes data assets "$work/"
 # ARM64 export requires mobile texture import in the staging project only.
@@ -70,6 +70,8 @@ app.write_bytes(plistlib.dumps(info))
 helper.write_bytes(plistlib.dumps(dict(
     CFBundleExecutable='Adventure',CFBundleIdentifier=info['CFBundleIdentifier']+'.adventure',
     CFBundleName='潮汐镇',CFBundlePackageType='APPL',CFBundleIconFile='icon.icns',
+    CFBundleURLTypes=[dict(CFBundleURLName=info['CFBundleIdentifier']+'.adventure',
+                           CFBundleURLSchemes=['rumblefield-adventure'])],
     CFBundleShortVersionString=info['CFBundleShortVersionString'],CFBundleVersion=info['CFBundleVersion'],
     LSMinimumSystemVersion='12.0',NSHighResolutionCapable=True)))
 PY
