@@ -4,6 +4,10 @@
 //  - 背景音乐用种子化的模式生成器按小节生成，64 小节一循环；前瞻调度器（25 ms 一次，提前 0.15 s）排音符。
 //  - 每个发声节点在结束时断开连接，并计数，stats() 可查看活跃声部数，防止长时间运行泄漏。
 //  - 双人同屏（两个 iframe）时 secondary 只出音效、不出音乐，避免 BGM 叠两遍。
+//  - 剧情情绪（MOODS）：scene.story 指定，经 createStoryDirector 滞回后盖过区域音乐；剧情时刻表在 story_music.js。
+//  - 环境声床（海浪、山风、鸟叫、虫鸣、滴水、雨）走单独的环境总线，跟随音效音量和静音；全部用循环的噪声 / 预渲染缓冲，不在调度器里逐个造节点。
+
+import { variantFor } from './story_music.js'
 
 const PREFIX_DEFAULT = 'summer.audio.'
 const LOOKAHEAD = 0.15 // 调度提前量（秒）
@@ -63,25 +67,42 @@ export const VARIANTS = {
 //   regionId 是 regions.py 的区域 / 房间 ID；ch5 是服务器下发的 trip.chapter5；sky 是当前天气。
 //   基地出事以后（ch5.incident），研究所外院和两间屋子放 cave 的 bare；雷鸣峡谷下雷雨时放 mountain 的 thunderstorm。
 //   其余情况原样返回 music（屋子里 music 是 undefined，照常放室内音乐）。
+// 现在这两条规则是 story_music.js 的 STORY_TRIGGERS 里带 music 的两行，这里只是保留原来的接口。
 export const CH5_LAB = ['lab_yard', 'room.lab_main', 'room.lab_archive']
 export function chapterMusic(music, regionId, ch5, sky) {
-  if (ch5 && ch5.incident && CH5_LAB.includes(regionId)) return { family: 'cave', variant: 'bare' }
-  if (regionId === 'thunder_gorge' && sky === '雷雨') return { family: 'mountain', variant: 'thunderstorm' }
-  return music
+  return variantFor(music, { scene: 'field', region: regionId, sky, trip: { chapter5: ch5 } })
 }
 export const MODES = ['title', 'field', 'indoor', 'battle', 'boss', 'result', 'fishing']
 export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', 'talk', 'throw', 'wobble',
   'caught', 'escaped', 'knockDown', 'getUp', 'card', 'signature', 'hit', 'victory', 'loss', 'levelUp',
-  'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'fishNibble', 'fishSplash', 'reel', 'door', 'rustle', 'notice', 'error']
+  'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'fishNibble', 'fishSplash', 'reel', 'door', 'rustle', 'notice', 'error',
+  // 剧情与生活音效
+  'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
+  'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro']
+// 新加的音效（测试和演示页用）
+export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
+// 剧情情绪：紧张（反派 / 事件）、悬疑（调查）、伤感（离别 / 失去）、决意（大战之前）、伙伴（劲敌和同伴，轻快）、
+// 传说（敬畏，竖琴和钟）、庆祝（委托完成、徽章）、夜曲（安静的夜）。
+export const MOODS = ['tense', 'mystery', 'sad', 'heroic', 'rival', 'legend', 'celebrate', 'night']
+// 环境声床
+export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
-const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120 }
+const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120,
+  itemGet: 300, keyItem: 800, questAccept: 1000, questComplete: 1500, badge: 3000, heal: 2000, shopBell: 400, purchase: 120,
+  save: 60000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
+  bossIntro: 3000, legendIntro: 3000 }
 // 大音效：自动压低音乐（压低比例, 秒）
 const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
-  caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0] }
+  caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0],
+  itemGet: [0.4, 1.0], keyItem: [0.6, 1.8], questAccept: [0.45, 1.2], questComplete: [0.6, 2.0], badge: [0.8, 3.2],
+  heal: [0.6, 2.2], encounter: [0.3, 0.6], bossIntro: [0.85, 2.4], legendIntro: [0.8, 3.0] }
 // 抢占优先级：数字越大越不容易被抢
 const PRIORITY = { step: 0, ui: 0, talk: 0, rustle: 1, reel: 1, hit: 1, coin: 1, wobble: 2, card: 2,
-  victory: 4, loss: 4, evolve: 4, evolveRise: 4, evolveFanfare: 4, caught: 4, signature: 3, levelUp: 3 }
+  victory: 4, loss: 4, evolve: 4, evolveRise: 4, evolveFanfare: 4, caught: 4, signature: 3, levelUp: 3,
+  bump: 0, pageTurn: 0, save: 1, splash: 1, treeShake: 1, rockSearch: 1, jump: 1, shopBell: 2, purchase: 2, itemGet: 3, encounter: 3,
+  questAccept: 3, keyItem: 4, questComplete: 4, badge: 4, heal: 4, bossIntro: 4, legendIntro: 4 }
+export const _tables = { RATE, AUTO_DUCK, PRIORITY, MAX_SFX }
 
 // ---------- 小工具 ----------
 function mulberry32(a) {
@@ -130,7 +151,379 @@ const STYLES = {
     prog: [[[0, 'm'], [8, 'M'], [10, 'M'], [0, 'm']], [[0, 'm'], [5, 'm'], [10, 'M'], [7, 'M']], [[8, 'M'], [10, 'M'], [3, 'M'], [7, 'sus']]] },
   boss: { bpm: 140, root: 50, scale: [0, 1, 5, 7, 8], lead: 'square', arp: 'bell', bass: 'pulseBass', pad: 'dark', perc: 'boss', send: 0.2, bright: 2800, swing: 0, fast: true,
     prog: [[[0, 'm'], [1, 'M'], [0, 'm'], [8, 'M']], [[0, 'm'], [10, 'M'], [8, 'M'], [7, 'M']], [[5, 'm'], [1, 'M'], [7, 'M'], [7, 'M']]] },
+  // ---- 剧情情绪：同一套乐器，各有一眼认得出的调式、速度和节奏型 ----
+  // 紧张：降二级的弗里几亚调，脉冲低音像心跳，低通压暗，打击乐是低沉的心跳鼓加细碎的嗒嗒声
+  tense: { bpm: 104, root: 50, scale: [0, 1, 3, 7, 8], lead: 'pluck', arp: 'pluck', bass: 'pulseBass', pad: 'dark', perc: 'tense', send: 0.3, bright: 2400, swing: 0,
+    prog: [[[0, 'm'], [1, 'M'], [0, 'm'], [1, 'M']], [[0, 'm'], [8, 'M'], [1, 'M'], [7, 'sus']]] },
+  // 悬疑：升四级的调式，钟音主旋律、玻璃垫，像钟表一样稀疏的嘀嗒
+  mystery: { bpm: 66, root: 57, scale: [0, 2, 3, 6, 7, 9], lead: 'bell', arp: 'marimba', bass: 'softBass', pad: 'glass', perc: 'tick', send: 0.5, bright: 3400, swing: 0.06,
+    prog: [[[0, 'm7'], [2, 'm7'], [0, 'm7'], [6, 'sus']], [[0, 'm'], [3, 'M7'], [2, 'm7'], [7, 'sus']]] },
+  // 伤感：自然小调的长笛，八音盒琶音，没有鼓
+  sad: { bpm: 58, root: 62, scale: [0, 2, 3, 5, 7, 8, 10], lead: 'flute', arp: 'musicBox', bass: 'softBass', pad: 'airy', perc: 'none', send: 0.45, bright: 3000, swing: 0.04, density: 0.8,
+    prog: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[5, 'm'], [0, 'm'], [8, 'M7'], [7, 'sus']]] },
+  // 决意：大调，方波号角式主旋律，持续低音，小军鼓进行曲
+  heroic: { bpm: 108, root: 55, scale: [0, 2, 4, 7, 9], lead: 'square', arp: 'bell', bass: 'drone', pad: 'warm', perc: 'march', send: 0.28, bright: 4200, swing: 0, fast: true,
+    prog: [[[0, 'M'], [5, 'M'], [7, 'M'], [0, 'M']], [[9, 'm'], [5, 'M'], [2, 'm7'], [7, 'sus']]] },
+  // 伙伴：轻快的大调五声，拨弦 + 木琴，摇摆的反拍
+  rival: { bpm: 118, root: 62, scale: [0, 2, 4, 7, 9], lead: 'pluck', arp: 'marimba', bass: 'softBass', pad: 'warm', perc: 'rival', send: 0.2, bright: 6000, swing: 0.12,
+    prog: [[[0, 'M'], [9, 'm'], [5, 'M'], [7, 'M']], [[0, 'add9'], [4, 'm'], [5, 'M'], [7, 'sus']]] },
+  // 传说：利底亚调，竖琴式拨弦琶音和高音钟，持续低音，大混响，乐句开头一串钟声
+  legend: { bpm: 56, root: 60, scale: [0, 2, 4, 6, 7, 9, 11], lead: 'bell', arp: 'pluck', bass: 'drone', pad: 'glass', perc: 'none', send: 0.7, bright: 5200, swing: 0,
+    chime: [24, 31, 28, 36], prog: [[[0, 'M7'], [2, 'M'], [0, 'M7'], [2, 'M']], [[7, 'M'], [2, 'M'], [4, 'm7'], [0, 'add9']]] },
+  // 庆祝：明亮的大调，钟琴主旋律、木琴、节日鼓（底鼓 + 拍手 + 沙锤）
+  celebrate: { bpm: 126, root: 65, scale: [0, 2, 4, 7, 9], lead: 'bell', arp: 'marimba', bass: 'softBass', pad: 'warm', perc: 'festival', send: 0.25, bright: 6400, swing: 0.06, fast: true,
+    prog: [[[0, 'M'], [5, 'M'], [7, 'M'], [0, 'M']], [[5, 'M'], [7, 'M'], [9, 'm'], [7, 'M']]] },
+  // 夜曲：慢、八音盒、暖垫，很稀疏
+  night: { bpm: 54, root: 60, scale: [0, 2, 4, 7, 9], lead: 'musicBox', arp: 'marimba', bass: 'softBass', pad: 'warm', perc: 'none', send: 0.5, bright: 2400, swing: 0.1, density: 0.6,
+    prog: [[[0, 'M7'], [9, 'm7'], [5, 'M7'], [7, 'sus']], [[5, 'M7'], [4, 'm7'], [2, 'm7'], [0, 'M7']]] },
 }
+
+// ---------- 纯函数：场景归一化、作曲（不碰 AudioContext，node 里也能跑，测试直接调用） ----------
+// 环境声床：按地域族、昼夜、天气挑（海浪、山风、白天鸟叫、夜里虫鸣、洞穴滴水）。雨声另有雨声层。
+export function ambientFor(mode, family, night, rainLevel, coast) {
+  if (mode !== 'field' && mode !== 'fishing') return []
+  const out = []
+  if (family === 'sea' || coast || mode === 'fishing') out.push('waves')
+  if (family === 'mountain') out.push('wind')
+  if (family === 'cave') out.push('drips')
+  if (!rainLevel && (family === 'forest' || family === 'meadow' || family === 'town')) out.push(night ? 'crickets' : 'birds')
+  return out
+}
+
+// scene → 归一化的场景。mood 是剧情导演（createStoryDirector）当前生效的情绪，不是 scene.story 本身：
+// 情绪要经过滞回才生效，免得对话框一开一关就换歌。
+export function normalize(scene, mood) {
+  const s = scene || {}
+  const mode = MODES.includes(s.mode) ? s.mode : 'field'
+  let family = 'town', seedPart = 'x'
+  if (typeof s.region === 'number' && Number.isFinite(s.region)) {
+    family = REGION_FAMILY[s.region] || 'town'
+    seedPart = String(s.region)
+  } else if (FAMILIES.includes(s.region)) { family = s.region; seedPart = s.region }
+  // 服务端下发的音乐属性优先（新区域不靠下标）。
+  if (s.music && FAMILIES.includes(s.music.family)) family = s.music.family
+  const variant = s.music && Object.hasOwn(VARIANTS, s.music.variant) ? s.music.variant : ''
+  const ambient = mode === 'field' || mode === 'fishing' || mode === 'indoor'
+  const night = ambient && !!s.night
+  const rainLevel = ambient ? (s.rain === 'storm' ? 2 : s.rain ? 1 : 0) : 0
+  // 剧情情绪盖过区域音乐（战斗模式除外）。同一种情绪在哪儿都是同一首（种子固定），一听就认得出。
+  const story = mood && MOODS.includes(mood) && mode !== 'battle' && mode !== 'boss' ? mood : ''
+  const styleName = story || (mode === 'field' ? family : mode)
+  const fieldVariant = !story && mode === 'field' ? variant : ''
+  // 第四章：薄雾天降调（只对写了 fogDown 的变体生效）。
+  const fog = !!(fieldVariant && s.fog && VARIANTS[fieldVariant].fogDown)
+  if (story) seedPart = 'story'
+  // 场景键不含雨和环境声：下雨、换声床只切环境层，不重启旋律。情绪的键不含模式：剧情中进出门不换歌。
+  const key = story ? ['story', story].join('|') : [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant, fog ? 'f' : ''].join('|')
+  const beds = ambientFor(mode, family, night, rainLevel, !!s.coast)
+  return { mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor', fog, story, beds }
+}
+
+// 生成一首“歌”：动机、段落、和弦进行都由种子决定，64 小节后才重复
+export function makeSong(sc) {
+  const base = { ...(STYLES[sc.styleName] || STYLES.town), ...(VARIANTS[sc.variant] || {}) }
+  const seed = hash(sc.styleName + (sc.variant || ''), sc.seedPart)
+  const rng = mulberry32(seed)
+  const night = sc.night
+  const transpose = sc.mode === 'field' && !sc.story ? Math.floor(rng() * 3) - 1 : 0 // 同族区域略微换调
+  const st = {
+    ...base,
+    root: base.root + transpose - (sc.fog ? base.fogDown || 0 : 0),
+    bpm: Math.round(base.bpm * (night ? 0.85 : 1) * (0.97 + rng() * 0.06)),
+    density: (night ? 0.55 : 1) * (base.density || 1),
+    bright: night ? Math.min(1500, base.bright) : base.bright,
+    send: night ? base.send + 0.15 : base.send,
+    percVol: night ? 0.45 : 1,
+  }
+  // 动机：节奏 + 旋律轮廓
+  const motifs = []
+  for (let m = 0; m < 8; m++) {
+    const notes = []
+    const grid = st.fast ? 1 : 2 // 慢歌用八分音符网格
+    let deg = Math.floor(rng() * 4)
+    for (let s = 0; s < 16; s += grid) {
+      const strong = s % 4 === 0
+      const p = (strong ? 0.75 : 0.35) * (m % 4 === 3 ? 0.6 : 1)
+      if (s === 0 || rng() < p) {
+        const r = rng()
+        deg += r < 0.15 ? -2 : r < 0.45 ? -1 : r < 0.6 ? 0 : r < 0.9 ? 1 : 2
+        deg = clamp(deg, -3, 7)
+        notes.push({ s, deg, len: grid * (rng() < 0.3 ? 2 : 1), strong })
+      }
+    }
+    // 计算每个音的时值：延续到下一个音之前
+    for (let i = 0; i < notes.length; i++) {
+      const next = notes[i + 1] ? notes[i + 1].s : 16
+      notes[i].len = Math.max(notes[i].len, Math.min(next - notes[i].s, 6))
+    }
+    motifs.push(notes)
+  }
+  // 4 段 × 16 小节；每段一种和弦进行和一种动机组合
+  const forms = [['A', 'A', 'B', 'A'], ['A', 'B', 'A', 'C'], ['A', 'B', 'C', 'B']]
+  const form = pick(rng, forms)
+  const sections = form.map((letter, i) => ({
+    letter,
+    prog: st.prog[(letter.charCodeAt(0) - 65 + Math.floor(rng() * st.prog.length)) % st.prog.length],
+    motifSet: letter === 'A' ? [0, 1, 0, 2] : letter === 'B' ? [3, 4, 3, 5] : [6, 7, 6, 2],
+    arp: rng() < 0.6 || i === 2,
+    lead: !(i === 0 && rng() < 0.5) || !!sc.story, // 有时第一段只有伴奏，像前奏；剧情主题一开始就要听到旋律
+    density: [0.75, 1, 0.85, 1][i],
+  }))
+  return {
+    sc, st, seed, motifs, sections,
+    out: null, filter: null, send: null,
+    step: 0, bar: 0, next: 0, events: null,
+    fadeEnd: 0, stopAt: 0, done: false,
+  }
+}
+
+// 把某小节展开成 16 个步进的事件
+export function barEvents(song, barIndex) {
+  const { st, sections, motifs } = song
+  const cyc = barIndex % CYCLE_BARS
+  const sec = sections[Math.floor(cyc / 16)]
+  const inSec = cyc % 16
+  const phraseBar = inSec % 4
+  const rng = mulberry32(hash(song.seed, cyc))
+  const [chordRoot, quality] = sec.prog[phraseBar]
+  const chord = CHORD[quality].map(x => x + chordRoot)
+  const pcs = new Set(chord.map(x => ((x % 12) + 12) % 12))
+  const ev = Array.from({ length: 16 }, () => [])
+  const density = st.density * sec.density
+  const scale = st.scale, n = scale.length
+  const degToMidi = (d, oct) => st.root + oct * 12 + scale[((d % n) + n) % n] + 12 * Math.floor(d / n)
+  // 和弦根音在音阶中的大致位置
+  let rootDeg = 0
+  for (let d = 0; d < n; d++) if (Math.abs(scale[d] - (chordRoot % 12)) < Math.abs(scale[rootDeg] - (chordRoot % 12))) rootDeg = d
+  const snap = m => { // 强拍贴近和弦音
+    for (const off of [0, 1, -1, 2, -2]) if (pcs.has((((m + off) % 12) + 12) % 12)) return m + off
+    return m
+  }
+
+  // 车站钟声：每个乐句第一小节的开头，四个音一拍一个
+  if (st.chime && phraseBar === 0 && inSec % 8 === 0)
+    st.chime.forEach((x, i) => ev[i * 4].push({ inst: 'bell', midi: st.root + x, len: 6, vel: 0.5 }))
+
+  // 远处的汽笛：每个乐句第三小节的开头，两个拉长的低音
+  if (st.whistle && phraseBar === 2 && inSec % 8 === 2)
+    st.whistle.forEach((x, i) => ev[i * 8].push({ inst: 'flute', midi: st.root + x, len: 7, vel: 0.22 }))
+
+  // 和声垫：每小节一个和弦
+  ev[0].push({ inst: st.pad, notes: chord.map(x => st.root - 12 + x + (x > 9 ? -12 : 0)), len: 16, vel: 0.5 })
+
+  // 低音
+  if (st.bass === 'pulseBass') {
+    for (let s = 0; s < 16; s += 2) ev[s].push({ inst: 'pulseBass', midi: st.root - 24 + chordRoot + (s === 6 || s === 14 ? 12 : 0), len: 1.6, vel: s % 4 === 0 ? 0.9 : 0.6 })
+  } else if (st.bass === 'drone') {
+    if (phraseBar === 0) ev[0].push({ inst: 'drone', midi: st.root - 24, len: 64, vel: 0.5 })
+    ev[0].push({ inst: 'softBass', midi: st.root - 24 + chordRoot, len: 8, vel: 0.5 })
+  } else {
+    ev[0].push({ inst: 'softBass', midi: st.root - 24 + chordRoot, len: 7, vel: 0.7 })
+    if (rng() < 0.7 * density) ev[8].push({ inst: 'softBass', midi: st.root - 24 + chordRoot + 7, len: 6, vel: 0.5 })
+    if (rng() < 0.25 * density) ev[14].push({ inst: 'softBass', midi: st.root - 24 + chordRoot + 12, len: 2, vel: 0.35 })
+  }
+
+  // 主旋律：动机 + 变奏
+  if (sec.lead && !(sc_isIntro(cyc) && song.sc.mode !== 'battle' && !song.sc.story)) {
+    const motif = motifs[sec.motifSet[phraseBar]]
+    const base = rootDeg + (sec.letter === 'B' ? 2 : 0)
+    const octave = st.lead === 'musicBox' || st.lead === 'bell' ? 1 : 0
+    motif.forEach((note, i) => {
+      if (!note.strong && rng() > density) return // 夜晚 / 安静段落稀疏一些
+      if (rng() < 0.12) return // 小概率漏音，避免机械
+      let deg = base + note.deg
+      if (rng() < 0.18) deg += rng() < 0.5 ? 1 : -1 // 变奏
+      let m = degToMidi(deg, octave)
+      if (note.strong) m = snap(m)
+      // 乐句最后一小节：最后一个音落在和弦根音上并延长
+      const last = phraseBar === 3 && i === motif.length - 1
+      if (last) m = snap(degToMidi(rootDeg, octave))
+      ev[note.s].push({ inst: st.lead, midi: m, len: last ? 16 - note.s : note.len, vel: note.strong ? 0.85 : 0.65 })
+    })
+  }
+
+  // 琶音 / 副旋律
+  if (sec.arp && rng() < 0.85) {
+    const tones = chord.map(x => st.root + x + (st.fast ? 0 : 12))
+    tones.push(tones[0] + 12)
+    const stepSize = st.fast ? 2 : (density < 0.8 ? 4 : 2)
+    const up = rng() < 0.5
+    let k = 0
+    for (let s = 0; s < 16; s += stepSize) {
+      if (!st.fast && rng() > 0.75 * density) { k++; continue }
+      const idx = up ? k % tones.length : tones.length - 1 - (k % tones.length)
+      ev[s].push({ inst: st.arp, midi: tones[idx], len: stepSize, vel: 0.35 })
+      k++
+    }
+  }
+
+  // 打击乐
+  const pv = st.percVol
+  const P = (s, inst, vel) => ev[s].push({ inst, vel: vel * pv })
+  const fill = phraseBar === 3
+  switch (st.perc) {
+    case 'soft':
+      P(0, 'kick', 0.55); if (rng() < 0.8) P(8, 'kick', 0.4)
+      if (!song.sc.night) for (let s = 2; s < 16; s += 4) P(s, 'shaker', s % 8 === 2 ? 0.35 : 0.25)
+      if (rng() < 0.5) P(12, 'rim', 0.3)
+      break
+    case 'wood':
+      P(0, 'handDrum', 0.5)
+      for (const s of [3, 6, 10, 13]) if (rng() < 0.6 * density) P(s, 'wood', 0.3)
+      break
+    case 'brush':
+      P(0, 'kick', 0.4); P(4, 'brush', 0.35); P(12, 'brush', 0.35)
+      if (rng() < 0.5) P(10, 'brush', 0.2)
+      break
+    case 'rails':
+      // 车轮压过铁轨接缝：两短一停
+      for (const s of [0, 3, 8, 11]) P(s, s % 8 === 0 ? 'rim' : 'wood', s % 8 === 0 ? 0.32 : 0.22)
+      if (rng() < 0.4 * density) P(14, 'brush', 0.18)
+      break
+    case 'storm':
+      // 雷雨鼓：低沉的大鼓加手鼓，乐句最后一小节一串通鼓像滚雷
+      P(0, 'kick', 0.7); P(6, 'handDrum', 0.4); P(8, 'kick', 0.55); P(14, 'handDrum', 0.35)
+      if (rng() < 0.6 * density) P(11, 'handDrum', 0.3)
+      if (fill) for (const s of [12, 13, 14, 15]) P(s, 'tom', 0.35 + (s - 12) * 0.08)
+      break
+    case 'drip':
+      if (rng() < 0.6) P(Math.floor(rng() * 16), 'drip', 0.4)
+      if (rng() < 0.3) P(Math.floor(rng() * 16), 'drip', 0.3)
+      break
+    case 'hand':
+      for (const s of [0, 6, 8, 14]) if (s === 0 || rng() < 0.7 * density) P(s, 'handDrum', s === 0 ? 0.55 : 0.35)
+      if (!song.sc.night) for (let s = 4; s < 16; s += 8) P(s, 'shaker', 0.25)
+      break
+    case 'battle':
+      P(0, 'kick', 0.9); P(8, 'kick', 0.8); if (rng() < 0.5) P(10, 'kick', 0.5)
+      P(4, 'snare', 0.6); P(12, 'snare', 0.65)
+      for (let s = 0; s < 16; s += 2) P(s, 'hat', s % 4 === 2 ? 0.35 : 0.22)
+      if (fill) for (const s of [13, 14, 15]) P(s, 'snare', 0.35 + (s - 13) * 0.1)
+      break
+    case 'tense':
+      // 心跳：咚-咚 停；细碎的嗒嗒声；乐句末一串通鼓
+      P(0, 'kick', 0.6); P(3, 'kick', 0.4); P(8, 'kick', 0.55); P(11, 'kick', 0.35)
+      for (let s = 2; s < 16; s += 4) P(s, 'rim', 0.18)
+      if (fill) for (const s of [13, 14, 15]) P(s, 'tom', 0.3 + (s - 13) * 0.08)
+      break
+    case 'tick':
+      // 钟表的嘀嗒：每拍一声，偶尔停一下
+      for (let s = 0; s < 16; s += 4) if (s === 0 || rng() < 0.8) P(s, 'rim', s === 0 ? 0.2 : 0.13)
+      if (rng() < 0.4) P(Math.floor(rng() * 16), 'drip', 0.22)
+      break
+    case 'march':
+      P(0, 'kick', 0.65); P(8, 'kick', 0.55)
+      P(4, 'snare', 0.4); P(12, 'snare', 0.45); P(14, 'snare', 0.22); P(15, 'snare', 0.26)
+      if (fill) for (const s of [9, 10, 11]) P(s, 'snare', 0.25)
+      break
+    case 'rival':
+      P(0, 'kick', 0.55); P(6, 'kick', 0.35); P(8, 'kick', 0.45)
+      P(4, 'rim', 0.3); P(12, 'rim', 0.32)
+      for (let s = 2; s < 16; s += 4) P(s, 'shaker', 0.25)
+      break
+    case 'festival':
+      P(0, 'kick', 0.65); P(8, 'kick', 0.6); if (rng() < 0.5) P(11, 'kick', 0.35)
+      P(4, 'snare', 0.42); P(12, 'snare', 0.46)
+      for (let s = 0; s < 16; s += 2) P(s, 'shaker', s % 4 === 2 ? 0.3 : 0.18)
+      if (fill) for (const s of [13, 14, 15]) P(s, 'tom', 0.3)
+      break
+    case 'boss':
+      for (const s of [0, 3, 8, 11]) P(s, 'kick', 0.85)
+      P(12, 'snare', 0.65); if (rng() < 0.5) P(4, 'snare', 0.4)
+      for (let s = 0; s < 16; s += 2) P(s, 'hat', 0.2)
+      if (fill) for (const s of [12, 13, 14, 15]) P(s, 'tom', 0.5)
+      break
+    default: break
+  }
+  return ev
+}
+function sc_isIntro(cyc) { return cyc < 2 } // 每次循环开头两小节不放主旋律，起前奏作用
+
+// ---------- 剧情导演：情绪的滞回 ----------
+// 服务端的剧情点（对话框、道馆面板）会很快地开开关关；直接跟着换歌会来回闪。规则：
+//  - 新情绪要连续请求 enter 毫秒才生效（快速点开又关掉的对话框不换歌）；
+//  - 请求消失后再保持 hold 毫秒才淡回区域音乐（逐句翻对话、面板重画的空档不会掉回去）；
+//  - 从一种情绪换到另一种，当前情绪至少要放 minPlay 毫秒；
+//  - immediate（换区域、换模式时）直接切到请求的情绪，不等。
+// 时钟由调用方传入（毫秒），测试可以随意快进。
+export function createStoryDirector({ enter = 450, hold = 4000, minPlay = 2500 } = {}) {
+  let active = null, since = -1e12, pending = null, pendingSince = 0, lostAt = -1
+  const set = (mood, t) => { active = mood; since = t; pending = null; lostAt = -1 }
+  return {
+    update(t, want, immediate) {
+      want = want || null
+      if (want === active) { pending = null; lostAt = -1; return active }
+      if (immediate) { set(want, t); return active }
+      if (!want) {
+        pending = null
+        if (lostAt < 0) lostAt = t
+        if (t - lostAt >= hold) set(null, t)
+        return active
+      }
+      if (pending !== want) { pending = want; pendingSince = t }
+      if (t - pendingSince >= enter && (active === null || t - since >= minPlay)) set(want, t)
+      return active
+    },
+    get active() { return active },
+    reset() { set(null, -1e12) },
+  }
+}
+
+// ---------- 环境声床的预渲染缓冲（只算一次，循环播放） ----------
+// 每个函数写入一个 Float32Array，返回值在 -1..1 之间；rng 固定种子，结果确定。
+export const BED_RENDER = {
+  // 鸟叫：7 秒里散落几段啁啾，每段 2–5 声快速上滑的短音
+  birds(d, sr, rng) {
+    for (let k = 0; k < 6; k++) {
+      let t0 = (0.3 + k * 1.1 + rng() * 0.6) * sr
+      const n = 2 + Math.floor(rng() * 4), f0 = 2600 + rng() * 1600, up = 1.3 + rng() * 0.5
+      for (let c = 0; c < n; c++) {
+        const len = Math.floor((0.04 + rng() * 0.05) * sr)
+        let ph = 0
+        for (let i = 0; i < len && t0 + i < d.length; i++) {
+          const x = i / len
+          ph += 2 * Math.PI * f0 * (1 + (up - 1) * x) / sr
+          d[Math.floor(t0) + i] += Math.sin(ph) * Math.sin(Math.PI * x) * 0.5
+        }
+        t0 += len + (0.03 + rng() * 0.06) * sr
+      }
+    }
+  },
+  // 虫鸣：两只蟋蟀，4.4 / 5.1 kHz 的载波按 30 Hz 脉冲开合，三四下一组
+  crickets(d, sr, rng) {
+    for (const [f, gap, off] of [[4400, 0.48, 0.05], [5100, 0.61, 0.27]]) {
+      for (let t = off; t < d.length / sr - 0.2; t += gap * (0.9 + rng() * 0.2)) {
+        const pulses = 3 + Math.floor(rng() * 2)
+        for (let p = 0; p < pulses; p++) {
+          const a = Math.floor((t + p / 30) * sr), len = Math.floor(sr / 60)
+          for (let i = 0; i < len && a + i < d.length; i++) d[a + i] += Math.sin(2 * Math.PI * f * (a + i) / sr) * Math.sin(Math.PI * i / len) * 0.35
+        }
+      }
+    }
+  },
+  // 滴水：几滴上滑的短音，各带两声回声
+  drips(d, sr, rng) {
+    for (let k = 0; k < 5; k++) {
+      const t0 = (0.4 + k * 1.15 + rng() * 0.5) * sr, f0 = 1100 + rng() * 1000
+      for (const [delay, amp] of [[0, 0.6], [0.19, 0.22], [0.38, 0.09]]) {
+        const a = Math.floor(t0 + delay * sr), len = Math.floor(0.08 * sr)
+        let ph = 0
+        for (let i = 0; i < len && a + i < d.length; i++) {
+          ph += 2 * Math.PI * f0 * (1 + i / len) / sr
+          d[a + i] += Math.sin(ph) * Math.exp(-i / (0.015 * sr)) * amp
+        }
+      }
+    }
+  },
+  // 雨点：很多极短的高音点，代替原来每滴一个振荡器
+  drops(d, sr, rng) {
+    for (let t = 0.02; t < d.length / sr - 0.05; t += 0.03 + rng() * 0.12) {
+      const a = Math.floor(t * sr), len = Math.floor(0.03 * sr), f = 1800 + rng() * 2600, amp = 0.15 + rng() * 0.35
+      for (let i = 0; i < len && a + i < d.length; i++) d[a + i] += Math.sin(2 * Math.PI * f * (1 + i / len) * i / sr) * Math.exp(-i / (0.006 * sr)) * amp
+    }
+  },
+}
+export const BED_SECONDS = { birds: 7.3, crickets: 2.9, drips: 6.1, drops: 3.7 }
 
 // ---------- 存储（所有访问都包 try/catch） ----------
 function load(prefix, key, fallback) {
@@ -151,7 +544,9 @@ function save(prefix, key, value) {
  *  opts.stereo   双人模式左右声像：primary 偏左、secondary 偏右。secondary 默认 true，primary 默认 false。
  *  opts.prefix   localStorage 前缀，默认 'summer.audio.'
  *  opts.meter    true 时挂一个分析器，stats() 返回当前峰值，便于调试电平。
- *  opts.now      可注入时钟（毫秒），用于限频；默认 performance.now。
+ *  opts.now      可注入时钟（毫秒），用于限频和剧情滞回；默认 performance.now。
+ *  opts.context  注入现成的 AudioContext / OfflineAudioContext（离线渲染测试用，配合 _pump）。
+ *  opts.story    剧情导演参数 { enter, hold, minPlay }（毫秒），见 createStoryDirector。
  *  opts.maxSfx   同时最多音效组数，默认 12（同屏主机一份声音放两个座位的音效时给 24）。
  */
 export function createAudio(opts = {}) {
@@ -169,6 +564,8 @@ export function createAudio(opts = {}) {
     sfx: clamp(load(prefix, 'sfx', 1), 0, 1),
   }
 
+  let ambient = null // 环境声音量；没单独设过就跟音效音量
+
   let ctx = null
   let nodes = null // 固定的总线节点
   let noise = null // 预渲染噪声 { white, pink }
@@ -185,12 +582,22 @@ export function createAudio(opts = {}) {
   const lastPlayed = Object.create(null)
   const live = { music: 0, sfx: 0, ambient: 0 }
   let totalPlayed = 0, stolen = 0, limited = 0
+  const director = createStoryDirector(opts.story)
+  let appliedMood = null // 当前场景键用的情绪
+  let baseKey = '' // 不含情绪的场景键：变了说明换了区域 / 模式，情绪立刻跟上
+  const beds = new Map() // 正在响的环境声床 name → { g, srcs, all }
+  const bedBufs = Object.create(null) // 预渲染的声床缓冲，按需生成一次
+  let gestures = false
 
   // ---------- 图构建 ----------
   function build() {
-    const AC = globalThis.AudioContext || globalThis.webkitAudioContext
-    if (!AC) return false
-    ctx = new AC({ latencyHint: 'interactive' })
+    if (opts.context) ctx = opts.context
+    else {
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext
+      if (!AC) return false
+      // 老版 WebKit 的 webkitAudioContext 不认构造参数
+      try { ctx = new AC({ latencyHint: 'interactive' }) } catch { ctx = new AC() }
+    }
     const master = ctx.createGain()
     const comp = ctx.createDynamicsCompressor()
     comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4
@@ -218,6 +625,9 @@ export function createAudio(opts = {}) {
       sfx.connect(pan); sfxOut = pan
     }
     sfxOut.connect(master)
+    // 环境总线：海浪、风、鸟、虫、滴水和雨声。跟随音效音量（不跟音乐），总静音时随主音量一起关掉。
+    const amb = ctx.createGain()
+    amb.connect(master)
 
     // 预渲染噪声，只做一次
     const len = ctx.sampleRate * 2
@@ -250,7 +660,7 @@ export function createAudio(opts = {}) {
     const sfxSend = ctx.createGain(); sfxSend.gain.value = 0.12
     sfx.connect(sfxSend).connect(reverb)
 
-    nodes = { master, comp, limiter, music, duck, sfx, reverb, meter }
+    nodes = { master, comp, limiter, music, duck, sfx, amb, reverb, meter }
     applyVolumes(true)
     return true
   }
@@ -267,6 +677,22 @@ export function createAudio(opts = {}) {
     // 音乐内部有约 2.6 倍补偿，使默认 0.35 的音乐在游戏里不至于太轻
     set(nodes.music.gain, vol.music * 2.6)
     set(nodes.sfx.gain, vol.sfx)
+    set(nodes.amb.gain, ambient ?? vol.sfx)
+  }
+  function resumeCtx() {
+    if (!ctx || !ctx.resume || opts.context) return Promise.resolve()
+    try { return ctx.resume() || Promise.resolve() } catch { return Promise.resolve() }
+  }
+  // WebKit / Safari：只有在用户手势里 resume 才算数；iOS 上来电等会把状态变成 interrupted。
+  // 解锁之后挂一组轻量的手势监听，状态不在 running 就再 resume 一次（触屏的 pointerdown 在 WebKit 里不算手势，所以也听 touchend / click）。
+  function onGesture() {
+    if (!ctx || !enabled || destroyed || hiddenSuspended || (doc && doc.hidden)) return
+    if (ctx.state !== 'running' && ctx.state !== 'closed') resumeCtx().catch?.(() => {})
+  }
+  function listenGestures() {
+    if (gestures || !doc || opts.context) return
+    gestures = true
+    for (const type of ['touchend', 'pointerup', 'click', 'keydown']) doc.addEventListener(type, onGesture, { capture: true, passive: true })
   }
 
   // ---------- 声部（节点）管理 ----------
@@ -411,14 +837,23 @@ export function createAudio(opts = {}) {
       if (surf === 'stone') { hiss(G, { type: 'bandpass', f: 1800 * j, dur: 0.04, vol: 0.06, q: 2 }); tone(G, { f: 180 * j, f2: 120, dur: 0.05, vol: 0.05 }) }
       else if (surf === 'wood') { tone(G, { type: 'triangle', f: 260 * j, f2: 180, dur: 0.06, vol: 0.08 }); hiss(G, { f: 1200, dur: 0.03, vol: 0.03 }) }
       else if (surf === 'sand') hiss(G, { type: 'lowpass', f: 1400 * j, dur: 0.07, vol: 0.07, buf: 'pink' })
+      else if (surf === 'bridge') {
+        // 木桥：空心木板的「咚」，加一点共鸣
+        tone(G, { type: 'triangle', f: 210 * j, f2: 150, dur: 0.08, vol: 0.08 })
+        hiss(G, { type: 'bandpass', f: 420 * j, dur: 0.07, vol: 0.05, q: 4, buf: 'pink' })
+      }
       else if (surf === 'water') { hiss(G, { type: 'bandpass', f: 900 * j, f2: 2500, dur: 0.09, vol: 0.06, q: 1.5 }); tone(G, { f: 500 * j, f2: 900, dur: 0.05, vol: 0.03 }) }
       else hiss(G, { type: 'bandpass', f: 2600 * j, dur: 0.05, vol: 0.05, q: 1.2 })
     },
     talk: G => {
-      // 对话字符音：opts.pitch 可传半音偏移区分角色
+      // 对话提示音：opts.voice 分说话人 —— person 人（方波哔哔）、creature 伙伴（啾啾滑音）、narrator 旁白（轻轻一下）。
+      // opts.pitch 仍可传半音偏移区分角色。
       const notes = [0, 2, 4, 7, 9]
       const m = 72 + notes[Math.floor(Math.random() * notes.length)]
-      tone(G, { type: 'square', f: mtof(m), dur: 0.04, vol: 0.035, filter: { f: 2400 } })
+      const v = G.opts.voice
+      if (v === 'creature') tone(G, { type: 'sine', f: mtof(m + 5), f2: mtof(m + 12), dur: 0.09, vol: 0.07 })
+      else if (v === 'narrator') tone(G, { type: 'triangle', f: mtof(m - 12), dur: 0.05, vol: 0.04, filter: { f: 1600 } })
+      else tone(G, { type: 'square', f: mtof(m), dur: 0.04, vol: 0.035, filter: { f: 2400 } })
     },
     throw: G => {
       hiss(G, { type: 'bandpass', f: 600, f2: 3500, dur: 0.32, vol: 0.14, q: 1.4, a: 0.05 })
@@ -527,90 +962,138 @@ export function createAudio(opts = {}) {
     },
     notice: G => { tone(G, { type: 'triangle', f: 988, dur: 0.07, vol: 0.12 }); tone(G, { type: 'triangle', f: 1480, dur: 0.16, vol: 0.12, t: 0.08 }) },
     error: G => { tone(G, { type: 'square', f: 196, dur: 0.09, vol: 0.06, filter: { f: 900 } }); tone(G, { type: 'square', f: 185, dur: 0.14, vol: 0.06, t: 0.11, filter: { f: 900 } }) },
+    // ---- 剧情与生活音效（全部原创合成） ----
+    // 得到道具：三个上行的短音加一点闪光
+    itemGet: G => {
+      arp(G, [76, 79, 84], 0.07, { type: 'square', dur: 0.12, vol: 0.05, filter: { f: 3200 } })
+      tone(G, { type: 'triangle', f: mtof(88), dur: 0.45, vol: 0.09, t: 0.21 })
+      arp(G, [96, 100], 0.05, { type: 'sine', dur: 0.25, vol: 0.03, t: 0.28 })
+    },
+    // 重要道具：一段完整的小号角，结尾长音下垫和弦
+    keyItem: G => {
+      arp(G, [67, 72, 76, 79], 0.1, { type: 'square', dur: 0.14, vol: 0.05, filter: { f: 3000 } })
+      tone(G, { type: 'triangle', f: mtof(84), dur: 1.2, vol: 0.11, t: 0.42 })
+      tone(G, { type: 'triangle', f: mtof(86), dur: 0.08, vol: 0.05, t: 0.9 })
+      arp(G, [60, 67, 72, 76], 0, { type: 'sine', dur: 1.4, vol: 0.04, t: 0.42, a: 0.05 })
+      arp(G, [91, 96, 100, 103], 0.06, { type: 'sine', dur: 0.4, vol: 0.025, t: 0.6 })
+    },
+    // 接受委托：「嗒—哒！」两步上行，第二步落在五度上
+    questAccept: G => {
+      tone(G, { type: 'triangle', f: mtof(67), dur: 0.12, vol: 0.11 })
+      tone(G, { type: 'triangle', f: mtof(74), dur: 0.5, vol: 0.12, t: 0.12 })
+      arp(G, [55, 62, 67], 0, { type: 'sine', dur: 0.6, vol: 0.04, t: 0.12, a: 0.03 })
+      hiss(G, { type: 'highpass', f: 5000, dur: 0.12, vol: 0.03, t: 0.12 })
+    },
+    // 委托完成：三组上行琶音，落在主和弦上
+    questComplete: G => {
+      arp(G, [72, 76, 79], 0.08, { type: 'triangle', dur: 0.16, vol: 0.1 })
+      arp(G, [77, 81, 84], 0.08, { type: 'triangle', dur: 0.16, vol: 0.1, t: 0.3 })
+      tone(G, { type: 'triangle', f: mtof(84), dur: 1.1, vol: 0.12, t: 0.6 })
+      arp(G, [60, 64, 67, 72], 0, { type: 'sine', dur: 1.3, vol: 0.045, t: 0.6, a: 0.05 })
+      arp(G, [88, 91, 96], 0.07, { type: 'sine', dur: 0.5, vol: 0.03, t: 0.8 })
+    },
+    // 徽章：低音一击，两段铜管式琶音，长长的主和弦和一串闪光
+    badge: G => {
+      tone(G, { type: 'sine', f: 85, f2: 42, dur: 0.7, vol: 0.3 })
+      hiss(G, { type: 'highpass', f: 2500, dur: 0.5, vol: 0.07 })
+      arp(G, [60, 64, 67, 72], 0.09, { type: 'sawtooth', dur: 0.18, vol: 0.035, filter: { f: 2400 }, t: 0.05 })
+      arp(G, [65, 69, 72, 77], 0.09, { type: 'sawtooth', dur: 0.18, vol: 0.035, filter: { f: 2600 }, t: 0.45 })
+      tone(G, { type: 'triangle', f: mtof(84), dur: 1.8, vol: 0.12, t: 0.85 })
+      arp(G, [60, 67, 72, 76, 79], 0, { type: 'sine', dur: 2.0, vol: 0.04, t: 0.85, a: 0.06 })
+      for (let i = 0; i < 6; i++) tone(G, { type: 'sine', f: mtof(91 + (i % 3) * 5), dur: 0.2, vol: 0.025, t: 1.0 + i * 0.12 })
+    },
+    // 休息 / 回复：八音盒的一小段摇篮曲
+    heal: G => {
+      arp(G, [72, 76, 79, 84, 79, 84, 88], 0.16, { type: 'sine', dur: 0.5, vol: 0.07 })
+      arp(G, [60, 64, 67], 0, { type: 'sine', dur: 1.2, vol: 0.035, t: 1.12, a: 0.1 })
+      tone(G, { type: 'sine', f: mtof(91), dur: 0.9, vol: 0.04, t: 1.12 })
+    },
+    // 商店门铃：两下不协和的小铃
+    shopBell: G => {
+      for (const [f, t] of [[1568, 0], [2093, 0.11]]) {
+        tone(G, { type: 'sine', f, dur: 0.7, vol: 0.07, t })
+        tone(G, { type: 'sine', f: f * 2.76, dur: 0.25, vol: 0.02, t })
+      }
+    },
+    // 买下：钱币落盒的「咔」加两声叮当
+    purchase: G => {
+      hiss(G, { type: 'bandpass', f: 3500, dur: 0.03, vol: 0.08, q: 3 })
+      tone(G, { type: 'triangle', f: mtof(88), dur: 0.08, vol: 0.09, t: 0.04 })
+      tone(G, { type: 'triangle', f: mtof(93), dur: 0.3, vol: 0.09, t: 0.11 })
+    },
+    // 存档：很轻的两声
+    save: G => { tone(G, { type: 'sine', f: mtof(84), dur: 0.12, vol: 0.035 }); tone(G, { type: 'sine', f: mtof(91), dur: 0.22, vol: 0.03, t: 0.09 }) },
+    // 跳跃：上扬的「嘣」，落地一声闷响（目前野外没有跳崖机制，留给以后的台阶 / 怪力）
+    jump: G => {
+      tone(G, { type: 'triangle', f: 280, f2: 820, dur: 0.16, vol: 0.08 })
+      tone(G, { type: 'sine', f: 130, f2: 70, dur: 0.1, vol: 0.12, t: 0.24 })
+      hiss(G, { type: 'lowpass', f: 900, dur: 0.06, vol: 0.05, t: 0.24, buf: 'pink' })
+    },
+    // 撞墙：短促的闷响
+    bump: G => {
+      tone(G, { type: 'sine', f: 140, f2: 62, dur: 0.14, vol: 0.2 })
+      hiss(G, { type: 'lowpass', f: 700, dur: 0.07, vol: 0.07, buf: 'pink' })
+    },
+    // 水花：噪声上扫加一个「扑通」
+    splash: G => {
+      hiss(G, { type: 'bandpass', f: 700, f2: 2600, dur: 0.35, vol: 0.13, q: 0.7, a: 0.01 })
+      tone(G, { type: 'sine', f: 620, f2: 190, dur: 0.14, vol: 0.08 })
+      for (let i = 0; i < 3; i++) tone(G, { type: 'sine', f: 1400 + i * 500, f2: 2600, dur: 0.04, vol: 0.025, t: 0.12 + i * 0.07 })
+    },
+    // 摇树：一阵更长更低的沙沙，加一下树干的闷响
+    treeShake: G => {
+      tone(G, { type: 'sine', f: 160, f2: 110, dur: 0.1, vol: 0.09 })
+      for (let i = 0; i < 6; i++) hiss(G, { type: 'bandpass', f: 1500 + (i % 3) * 600, dur: 0.12, vol: 0.055, q: 0.8, t: 0.03 + i * 0.07 })
+    },
+    // 翻石头：石头刮擦两下，一声「嗑」
+    rockSearch: G => {
+      hiss(G, { type: 'bandpass', f: 1700, f2: 1200, dur: 0.12, vol: 0.07, q: 2 })
+      hiss(G, { type: 'bandpass', f: 1400, f2: 900, dur: 0.1, vol: 0.06, q: 2, t: 0.14 })
+      tone(G, { type: 'triangle', f: 820, f2: 600, dur: 0.05, vol: 0.07, t: 0.26 })
+    },
+    // 野生伙伴扑过来：「！」两下上行的警示音
+    encounter: G => {
+      hiss(G, { type: 'highpass', f: 3000, dur: 0.06, vol: 0.08 })
+      tone(G, { type: 'square', f: mtof(84), dur: 0.07, vol: 0.06, filter: { f: 3500 } })
+      tone(G, { type: 'square', f: mtof(91), f2: mtof(96), dur: 0.2, vol: 0.06, t: 0.08, filter: { f: 4000 } })
+    },
+    // 翻页：纸张掠过
+    pageTurn: G => {
+      hiss(G, { type: 'highpass', f: 1800, f2: 5500, dur: 0.11, vol: 0.05, a: 0.03 })
+      tone(G, { type: 'triangle', f: 1900, dur: 0.02, vol: 0.02, t: 0.1 })
+    },
+    // 首领 / 馆主开场：opts.chapter（0–5）换调和节奏，opts.kind 'gym' 明亮上行、'boss' 低沉。约 2 秒。
+    bossIntro: G => {
+      const ch = clamp(G.opts.chapter | 0, 0, 5)
+      const gym = G.opts.kind === 'gym'
+      const root = [50, 52, 55, 49, 47, 45][ch] + (gym ? 5 : 0)
+      const shape = gym ? [[0, 4, 7], [2, 7, 11], [4, 7, 12]][ch % 3] : [[0, 1, 7], [0, 3, 6], [0, 1, 5]][ch % 3]
+      tone(G, { type: 'sine', f: mtof(root - 12), f2: mtof(root - 24), dur: 0.8, vol: 0.22 })
+      hiss(G, { type: 'lowpass', f: 1200, f2: 300, dur: 0.6, vol: 0.06, buf: 'pink' })
+      // 颤音弦：锯齿波过滤波，音量快速起伏
+      tone(G, { type: 'sawtooth', f: mtof(root), dur: 1.2, vol: 0.028, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1 })
+      tone(G, { type: 'sawtooth', f: mtof(root + 7), dur: 1.2, vol: 0.02, a: 0.3, filter: { f: 500, f2: 2200 }, t: 0.1 })
+      // 三下重音和一个长音。最后一击固定在 1.32 秒：以前按章节往后挪，和弦乐收尾撞在一起时 Chrome 偶尔出单采样尖峰（峰值到 0.9）
+      shape.forEach((x, i) => tone(G, { type: 'square', f: mtof(root + 12 + x), dur: 0.12, vol: 0.045, filter: { f: 2600 }, t: 0.9 + i * (0.12 + ch * 0.01) }))
+      tone(G, { type: 'square', f: mtof(root + 12 + shape[2] + (gym ? 5 : 1)), dur: 0.7, vol: 0.045, filter: { f: 2200, f2: 900 }, t: 1.32 })
+      tone(G, { type: 'sine', f: 90, f2: 40, dur: 0.6, vol: 0.2, t: 1.32 })
+      hiss(G, { type: 'highpass', f: 4000, dur: 0.25, vol: 0.04, t: 1.32 })
+    },
+    // 传说现身：竖琴式的利底亚上行刮奏、高音钟和低音涌起。约 3 秒。
+    legendIntro: G => {
+      tone(G, { type: 'sine', f: mtof(36), dur: 2.8, vol: 0.12, a: 1.0 })
+      hiss(G, { type: 'bandpass', f: 300, f2: 3000, dur: 2.4, vol: 0.04, q: 3, a: 1.4 })
+      const lyd = [0, 2, 4, 6, 7, 9, 11]
+      for (let i = 0; i < 14; i++) tone(G, { type: 'triangle', f: mtof(60 + lyd[i % 7] + 12 * Math.floor(i / 7)), dur: 0.9, vol: 0.05, t: 0.2 + i * 0.055 })
+      for (const [m, t] of [[96, 1.1], [91, 1.45], [98, 1.8], [103, 2.2]]) {
+        tone(G, { type: 'sine', f: mtof(m), dur: 1.2, vol: 0.04, t })
+        tone(G, { type: 'sine', f: mtof(m) * 2.76, dur: 0.4, vol: 0.012, t })
+      }
+      arp(G, [60, 67, 74, 78], 0, { type: 'sine', dur: 1.8, vol: 0.035, t: 1.1, a: 0.4 })
+    },
   }
 
   // ---------- 背景音乐 ----------
-  function normalize(scene) {
-    const s = scene || {}
-    const mode = MODES.includes(s.mode) ? s.mode : 'field'
-    let family = 'town', seedPart = 'x'
-    if (typeof s.region === 'number' && Number.isFinite(s.region)) {
-      family = REGION_FAMILY[s.region] || 'town'
-      seedPart = String(s.region)
-    } else if (FAMILIES.includes(s.region)) { family = s.region; seedPart = s.region }
-    // 服务端下发的音乐属性优先（新区域不靠下标）。
-    if (s.music && FAMILIES.includes(s.music.family)) family = s.music.family
-    const variant = s.music && Object.hasOwn(VARIANTS, s.music.variant) ? s.music.variant : ''
-    const ambient = mode === 'field' || mode === 'fishing' || mode === 'indoor'
-    const night = ambient && !!s.night
-    const rainLevel = ambient ? (s.rain === 'storm' ? 2 : s.rain ? 1 : 0) : 0
-    const styleName = mode === 'field' ? family : mode
-    const fieldVariant = mode === 'field' ? variant : ''
-    // 第四章：薄雾天降调（只对写了 fogDown 的变体生效）。
-    const fog = !!(fieldVariant && s.fog && VARIANTS[fieldVariant].fogDown)
-    // 场景键不含雨：下雨只切雨声层，不重启旋律
-    const key = [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant, fog ? 'f' : ''].join('|')
-    return { mode, family, styleName, variant: fieldVariant, seedPart, night, rainLevel, key, indoor: mode === 'indoor', fog }
-  }
-
-  // 生成一首“歌”：动机、段落、和弦进行都由种子决定，64 小节后才重复
-  function makeSong(sc) {
-    const base = { ...(STYLES[sc.styleName] || STYLES.town), ...(VARIANTS[sc.variant] || {}) }
-    const seed = hash(sc.styleName + (sc.variant || ''), sc.seedPart)
-    const rng = mulberry32(seed)
-    const night = sc.night
-    const transpose = sc.mode === 'field' ? Math.floor(rng() * 3) - 1 : 0 // 同族区域略微换调
-    const st = {
-      ...base,
-      root: base.root + transpose - (sc.fog ? base.fogDown || 0 : 0),
-      bpm: Math.round(base.bpm * (night ? 0.85 : 1) * (0.97 + rng() * 0.06)),
-      density: night ? 0.55 : 1,
-      bright: night ? Math.min(1500, base.bright) : base.bright,
-      send: night ? base.send + 0.15 : base.send,
-      percVol: night ? 0.45 : 1,
-    }
-    // 动机：节奏 + 旋律轮廓
-    const motifs = []
-    for (let m = 0; m < 8; m++) {
-      const notes = []
-      const grid = st.fast ? 1 : 2 // 慢歌用八分音符网格
-      let deg = Math.floor(rng() * 4)
-      for (let s = 0; s < 16; s += grid) {
-        const strong = s % 4 === 0
-        const p = (strong ? 0.75 : 0.35) * (m % 4 === 3 ? 0.6 : 1)
-        if (s === 0 || rng() < p) {
-          const r = rng()
-          deg += r < 0.15 ? -2 : r < 0.45 ? -1 : r < 0.6 ? 0 : r < 0.9 ? 1 : 2
-          deg = clamp(deg, -3, 7)
-          notes.push({ s, deg, len: grid * (rng() < 0.3 ? 2 : 1), strong })
-        }
-      }
-      // 计算每个音的时值：延续到下一个音之前
-      for (let i = 0; i < notes.length; i++) {
-        const next = notes[i + 1] ? notes[i + 1].s : 16
-        notes[i].len = Math.max(notes[i].len, Math.min(next - notes[i].s, 6))
-      }
-      motifs.push(notes)
-    }
-    // 4 段 × 16 小节；每段一种和弦进行和一种动机组合
-    const forms = [['A', 'A', 'B', 'A'], ['A', 'B', 'A', 'C'], ['A', 'B', 'C', 'B']]
-    const form = pick(rng, forms)
-    const sections = form.map((letter, i) => ({
-      letter,
-      prog: st.prog[(letter.charCodeAt(0) - 65 + Math.floor(rng() * st.prog.length)) % st.prog.length],
-      motifSet: letter === 'A' ? [0, 1, 0, 2] : letter === 'B' ? [3, 4, 3, 5] : [6, 7, 6, 2],
-      arp: rng() < 0.6 || i === 2,
-      lead: !(i === 0 && rng() < 0.5), // 有时第一段只有伴奏，像前奏
-      density: [0.75, 1, 0.85, 1][i],
-    }))
-    return {
-      sc, st, seed, motifs, sections,
-      out: null, filter: null, send: null,
-      step: 0, bar: 0, next: 0, events: null,
-      fadeEnd: 0, stopAt: 0, done: false,
-    }
-  }
-
   function startSong(sc, fadeIn) {
     const song = makeSong(sc)
     const t = ctx.currentTime
@@ -650,140 +1133,6 @@ export function createAudio(opts = {}) {
     setTimeout(() => { for (const n of [out, filter, send]) { try { n.disconnect() } catch { /* 忽略 */ } } }, 2500)
   }
 
-  // 把某小节展开成 16 个步进的事件
-  function barEvents(song, barIndex) {
-    const { st, sections, motifs } = song
-    const cyc = barIndex % CYCLE_BARS
-    const sec = sections[Math.floor(cyc / 16)]
-    const inSec = cyc % 16
-    const phraseBar = inSec % 4
-    const rng = mulberry32(hash(song.seed, cyc))
-    const [chordRoot, quality] = sec.prog[phraseBar]
-    const chord = CHORD[quality].map(x => x + chordRoot)
-    const pcs = new Set(chord.map(x => ((x % 12) + 12) % 12))
-    const ev = Array.from({ length: 16 }, () => [])
-    const density = st.density * sec.density
-    const scale = st.scale, n = scale.length
-    const degToMidi = (d, oct) => st.root + oct * 12 + scale[((d % n) + n) % n] + 12 * Math.floor(d / n)
-    // 和弦根音在音阶中的大致位置
-    let rootDeg = 0
-    for (let d = 0; d < n; d++) if (Math.abs(scale[d] - (chordRoot % 12)) < Math.abs(scale[rootDeg] - (chordRoot % 12))) rootDeg = d
-    const snap = m => { // 强拍贴近和弦音
-      for (const off of [0, 1, -1, 2, -2]) if (pcs.has((((m + off) % 12) + 12) % 12)) return m + off
-      return m
-    }
-
-    // 车站钟声：每个乐句第一小节的开头，四个音一拍一个
-    if (st.chime && phraseBar === 0 && inSec % 8 === 0)
-      st.chime.forEach((x, i) => ev[i * 4].push({ inst: 'bell', midi: st.root + x, len: 6, vel: 0.5 }))
-
-    // 远处的汽笛：每个乐句第三小节的开头，两个拉长的低音
-    if (st.whistle && phraseBar === 2 && inSec % 8 === 2)
-      st.whistle.forEach((x, i) => ev[i * 8].push({ inst: 'flute', midi: st.root + x, len: 7, vel: 0.22 }))
-
-    // 和声垫：每小节一个和弦
-    ev[0].push({ inst: st.pad, notes: chord.map(x => st.root - 12 + x + (x > 9 ? -12 : 0)), len: 16, vel: 0.5 })
-
-    // 低音
-    if (st.bass === 'pulseBass') {
-      for (let s = 0; s < 16; s += 2) ev[s].push({ inst: 'pulseBass', midi: st.root - 24 + chordRoot + (s === 6 || s === 14 ? 12 : 0), len: 1.6, vel: s % 4 === 0 ? 0.9 : 0.6 })
-    } else if (st.bass === 'drone') {
-      if (phraseBar === 0) ev[0].push({ inst: 'drone', midi: st.root - 24, len: 64, vel: 0.5 })
-      ev[0].push({ inst: 'softBass', midi: st.root - 24 + chordRoot, len: 8, vel: 0.5 })
-    } else {
-      ev[0].push({ inst: 'softBass', midi: st.root - 24 + chordRoot, len: 7, vel: 0.7 })
-      if (rng() < 0.7 * density) ev[8].push({ inst: 'softBass', midi: st.root - 24 + chordRoot + 7, len: 6, vel: 0.5 })
-      if (rng() < 0.25 * density) ev[14].push({ inst: 'softBass', midi: st.root - 24 + chordRoot + 12, len: 2, vel: 0.35 })
-    }
-
-    // 主旋律：动机 + 变奏
-    if (sec.lead && !(sc_isIntro(cyc) && song.sc.mode !== 'battle')) {
-      const motif = motifs[sec.motifSet[phraseBar]]
-      const base = rootDeg + (sec.letter === 'B' ? 2 : 0)
-      const octave = st.lead === 'musicBox' || st.lead === 'bell' ? 1 : 0
-      motif.forEach((note, i) => {
-        if (!note.strong && rng() > density) return // 夜晚 / 安静段落稀疏一些
-        if (rng() < 0.12) return // 小概率漏音，避免机械
-        let deg = base + note.deg
-        if (rng() < 0.18) deg += rng() < 0.5 ? 1 : -1 // 变奏
-        let m = degToMidi(deg, octave)
-        if (note.strong) m = snap(m)
-        // 乐句最后一小节：最后一个音落在和弦根音上并延长
-        const last = phraseBar === 3 && i === motif.length - 1
-        if (last) m = snap(degToMidi(rootDeg, octave))
-        ev[note.s].push({ inst: st.lead, midi: m, len: last ? 16 - note.s : note.len, vel: note.strong ? 0.85 : 0.65 })
-      })
-    }
-
-    // 琶音 / 副旋律
-    if (sec.arp && rng() < 0.85) {
-      const tones = chord.map(x => st.root + x + (st.fast ? 0 : 12))
-      tones.push(tones[0] + 12)
-      const stepSize = st.fast ? 2 : (density < 0.8 ? 4 : 2)
-      const up = rng() < 0.5
-      let k = 0
-      for (let s = 0; s < 16; s += stepSize) {
-        if (!st.fast && rng() > 0.75 * density) { k++; continue }
-        const idx = up ? k % tones.length : tones.length - 1 - (k % tones.length)
-        ev[s].push({ inst: st.arp, midi: tones[idx], len: stepSize, vel: 0.35 })
-        k++
-      }
-    }
-
-    // 打击乐
-    const pv = st.percVol
-    const P = (s, inst, vel) => ev[s].push({ inst, vel: vel * pv })
-    const fill = phraseBar === 3
-    switch (st.perc) {
-      case 'soft':
-        P(0, 'kick', 0.55); if (rng() < 0.8) P(8, 'kick', 0.4)
-        if (!song.sc.night) for (let s = 2; s < 16; s += 4) P(s, 'shaker', s % 8 === 2 ? 0.35 : 0.25)
-        if (rng() < 0.5) P(12, 'rim', 0.3)
-        break
-      case 'wood':
-        P(0, 'handDrum', 0.5)
-        for (const s of [3, 6, 10, 13]) if (rng() < 0.6 * density) P(s, 'wood', 0.3)
-        break
-      case 'brush':
-        P(0, 'kick', 0.4); P(4, 'brush', 0.35); P(12, 'brush', 0.35)
-        if (rng() < 0.5) P(10, 'brush', 0.2)
-        break
-      case 'rails':
-        // 车轮压过铁轨接缝：两短一停
-        for (const s of [0, 3, 8, 11]) P(s, s % 8 === 0 ? 'rim' : 'wood', s % 8 === 0 ? 0.32 : 0.22)
-        if (rng() < 0.4 * density) P(14, 'brush', 0.18)
-        break
-      case 'storm':
-        // 雷雨鼓：低沉的大鼓加手鼓，乐句最后一小节一串通鼓像滚雷
-        P(0, 'kick', 0.7); P(6, 'handDrum', 0.4); P(8, 'kick', 0.55); P(14, 'handDrum', 0.35)
-        if (rng() < 0.6 * density) P(11, 'handDrum', 0.3)
-        if (fill) for (const s of [12, 13, 14, 15]) P(s, 'tom', 0.35 + (s - 12) * 0.08)
-        break
-      case 'drip':
-        if (rng() < 0.6) P(Math.floor(rng() * 16), 'drip', 0.4)
-        if (rng() < 0.3) P(Math.floor(rng() * 16), 'drip', 0.3)
-        break
-      case 'hand':
-        for (const s of [0, 6, 8, 14]) if (s === 0 || rng() < 0.7 * density) P(s, 'handDrum', s === 0 ? 0.55 : 0.35)
-        if (!song.sc.night) for (let s = 4; s < 16; s += 8) P(s, 'shaker', 0.25)
-        break
-      case 'battle':
-        P(0, 'kick', 0.9); P(8, 'kick', 0.8); if (rng() < 0.5) P(10, 'kick', 0.5)
-        P(4, 'snare', 0.6); P(12, 'snare', 0.65)
-        for (let s = 0; s < 16; s += 2) P(s, 'hat', s % 4 === 2 ? 0.35 : 0.22)
-        if (fill) for (const s of [13, 14, 15]) P(s, 'snare', 0.35 + (s - 13) * 0.1)
-        break
-      case 'boss':
-        for (const s of [0, 3, 8, 11]) P(s, 'kick', 0.85)
-        P(12, 'snare', 0.65); if (rng() < 0.5) P(4, 'snare', 0.4)
-        for (let s = 0; s < 16; s += 2) P(s, 'hat', 0.2)
-        if (fill) for (const s of [12, 13, 14, 15]) P(s, 'tom', 0.5)
-        break
-      default: break
-    }
-    return ev
-  }
-  function sc_isIntro(cyc) { return cyc < 2 } // 每次循环开头两小节不放主旋律，起前奏作用
 
   // 音乐乐器：所有节点挂在 song.filter 上
   function playInst(song, e, t, stepDur) {
@@ -948,6 +1297,73 @@ export function createAudio(opts = {}) {
     }
   }
 
+  // ---------- 环境声床 ----------
+  // 预渲染缓冲（鸟、虫、滴水、雨点）第一次用到时才生成，之后一直复用。
+  function bedBuffer(name) {
+    if (bedBufs[name]) return bedBufs[name]
+    const sr = ctx.sampleRate
+    const buf = ctx.createBuffer(1, Math.floor(sr * BED_SECONDS[name]), sr)
+    const d = buf.getChannelData(0)
+    BED_RENDER[name](d, sr, mulberry32(hash('bed', name)))
+    // 首尾 20 ms 淡入淡出，循环接缝不出咔嗒声
+    const edge = Math.floor(sr * 0.02)
+    for (let i = 0; i < edge; i++) { const k = i / edge; d[i] *= k; d[d.length - 1 - i] *= k }
+    return (bedBufs[name] = buf)
+  }
+  // 声床都要明显低于音乐（游戏里只有总音量，玩家没法单独调小环境声）
+  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05 }
+  // 搭一张声床：全部是循环源 + 固定滤波器 + 低频振荡器（起伏），整张床只在出现 / 消失时建一次。
+  function makeBed(name, t) {
+    const g = ctx.createGain()
+    const level = BED_LEVEL[name]
+    const srcs = [], all = [g]
+    const loop = buf => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; srcs.push(s); all.push(s); return s }
+    const lfo = (rate, depth, param) => { const o = osc('sine', rate, t); const d = ctx.createGain(); d.gain.value = depth; o.connect(d).connect(param); srcs.push(o); all.push(o, d) }
+    const filt = (type, f, q) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; all.push(x); return x }
+    const body = ctx.createGain(); body.gain.value = 1; all.push(body)
+    if (name === 'waves') {
+      // 海浪：粉噪声过低通，音量和截止频率慢慢起伏像一阵阵浪
+      const f = filt('lowpass', 650, 0.4)
+      loop(noise.pink).connect(f).connect(body)
+      body.gain.value = 0.7; lfo(0.085, 0.3, body.gain); lfo(0.06, 260, f.frequency)
+    } else if (name === 'wind') {
+      const f = filt('bandpass', 520, 0.7)
+      loop(noise.white).connect(f).connect(body)
+      body.gain.value = 0.45; lfo(0.07, 0.25, body.gain); lfo(0.045, 240, f.frequency)
+    } else {
+      const f = filt('highpass', name === 'drips' ? 600 : 1500, 0.5)
+      loop(bedBuffer(name)).connect(f).connect(body)
+      // 第二个副本放慢一点、错开起点，掩盖循环周期
+      if (name !== 'drips') { const s2 = loop(bedBuffer(name)); s2.playbackRate.value = 0.93; const g2 = ctx.createGain(); g2.gain.value = 0.6; all.push(g2); s2.connect(g2).connect(f) }
+    }
+    body.connect(g).connect(nodes.amb)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(level, t + FADE)
+    srcs.forEach((s, i) => { if (s.loop) s.start(t, (i * 1.7) % 2) })
+    live.ambient++
+    return { name, g, srcs, all }
+  }
+  function dropBed(bed) {
+    const t = ctx.currentTime
+    bed.g.gain.cancelScheduledValues(t)
+    bed.g.gain.setValueAtTime(bed.g.gain.value, t)
+    bed.g.gain.linearRampToValueAtTime(0, t + FADE)
+    for (const s of bed.srcs) { try { s.stop(t + FADE + 0.05) } catch { /* 忽略 */ } }
+    let gone = false
+    bed.srcs[0].onended = () => {
+      if (gone) return
+      gone = true
+      live.ambient--
+      for (const n of bed.all) { try { n.disconnect() } catch { /* 忽略 */ } }
+    }
+  }
+  // names：想要的声床列表。已在响的保持，多的淡出，缺的淡入。
+  function setBeds(names) {
+    if (!ctx || role === 'secondary') return
+    for (const [name, bed] of beds) if (!names.includes(name)) { beds.delete(name); dropBed(bed) }
+    for (const name of names) if (!beds.has(name) && BED_LEVEL[name]) beds.set(name, makeBed(name, ctx.currentTime))
+  }
+
   // ---------- 雨声层 ----------
   function setRain(level, indoor) {
     if (!ctx || role === 'secondary') return
@@ -957,7 +1373,7 @@ export function createAudio(opts = {}) {
       r.g.gain.cancelScheduledValues(t)
       r.g.gain.setValueAtTime(r.g.gain.value, t)
       r.g.gain.linearRampToValueAtTime(0, t + FADE)
-      try { r.src.stop(t + FADE + 0.05) } catch { /* 忽略 */ }
+      for (const s of r.srcs) { try { s.stop(t + FADE + 0.05) } catch { /* 忽略 */ } }
     }
     if (!level || rain) return
     const src = ctx.createBufferSource()
@@ -965,30 +1381,27 @@ export function createAudio(opts = {}) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = indoor ? 200 : 500
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = indoor ? 900 : level === 2 ? 5000 : 3600
     const g = ctx.createGain()
-    const target = (level === 2 ? 0.2 : 0.12) * (indoor ? 0.6 : 1)
+    // 雨声跟音效音量走（环境总线），电平压到区域音乐之下
+    const target = (level === 2 ? 0.1 : 0.06) * (indoor ? 0.6 : 1)
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(target, t + FADE)
-    src.connect(hp).connect(lp).connect(g).connect(nodes.music)
-    src.start(t)
-    rain = { src, g, level, indoor, nextDrop: t + 0.5, nextThunder: t + 8 + Math.random() * 10 }
+    src.connect(hp).connect(lp).connect(g).connect(nodes.amb)
+    // 雨点：循环的预渲染缓冲（以前每滴一个振荡器）；雷雨时快一点
+    const drops = ctx.createBufferSource()
+    drops.buffer = bedBuffer('drops'); drops.loop = true
+    drops.playbackRate.value = level === 2 ? 1.25 : 1
+    const dg = ctx.createGain(); dg.gain.value = indoor ? 0.25 : 0.6
+    drops.connect(dg).connect(g)
+    src.start(t); drops.start(t)
+    rain = { srcs: [src, drops], g, level, indoor, nextThunder: t + 8 + Math.random() * 10 }
     live.ambient++
-    src.onended = () => { live.ambient--; for (const n of [src, hp, lp, g]) { try { n.disconnect() } catch { /* 忽略 */ } } }
+    src.onended = () => { live.ambient--; for (const n of [src, drops, dg, hp, lp, g]) { try { n.disconnect() } catch { /* 忽略 */ } } }
   }
 
-  // 雨滴和雷声由调度器偶尔触发
+  // 雷声由调度器偶尔触发（十几秒一次，不是每拍）
   function rainTick(t) {
     if (!rain) return
     const horizon = t + LOOKAHEAD
-    while (rain.nextDrop < horizon) {
-      const at = rain.nextDrop
-      const g = ctx.createGain()
-      const o = osc('sine', 1800 + Math.random() * 2200, at)
-      o.frequency.exponentialRampToValueAtTime(3500 + Math.random() * 1500, at + 0.03)
-      env(g, at, 0.001, (rain.indoor ? 0.008 : 0.018) * Math.random(), 0.04)
-      o.connect(g).connect(nodes.music)
-      voice('ambient', [o], [o, g], at + 0.06)
-      rain.nextDrop = at + 0.05 + Math.random() * (rain.level === 2 ? 0.15 : 0.35)
-    }
     if (rain.level === 2 && rain.nextThunder < horizon) {
       const at = rain.nextThunder
       const s = noiseSrc('pink', at)
@@ -998,18 +1411,17 @@ export function createAudio(opts = {}) {
       g.gain.setValueAtTime(0.0001, at)
       g.gain.linearRampToValueAtTime(0.35 * (rain.indoor ? 0.5 : 1), at + 0.15)
       g.gain.exponentialRampToValueAtTime(0.0001, at + 3.2)
-      s.connect(lp).connect(g).connect(nodes.music)
+      s.connect(lp).connect(g).connect(nodes.amb)
       voice('ambient', [s], [s, lp, g], at + 3.3)
       rain.nextThunder = at + 14 + Math.random() * 20
     }
   }
 
   // ---------- 前瞻调度器 ----------
-  function tick() {
-    if (!ctx || ctx.state !== 'running' || !enabled) return
-    const t = ctx.currentTime
-    const horizon = t + LOOKAHEAD
-    for (const song of songs.slice()) {
+  // 每 25 ms 一次，不分配临时数组（倒序遍历，处理中可以安全删除）。
+  function schedule(t, horizon) {
+    for (let k = songs.length - 1; k >= 0; k--) {
+      const song = songs[k]
       if (song.stopAt && t > song.stopAt) { disposeSong(song); continue }
       // 后台节流或挂起后回来：跳过积压，不一次性补排
       if (song.next < t - 0.1) song.next = t + 0.02
@@ -1019,7 +1431,8 @@ export function createAudio(opts = {}) {
         if (s === 0) song.events = barEvents(song, song.bar)
         const swing = s % 2 === 1 ? song.st.swing * stepDur : 0
         if (!song.stopAt || song.next < song.stopAt) {
-          for (const e of song.events[s]) playInst(song, e, song.next + swing, stepDur)
+          const evs = song.events[s]
+          for (let i = 0; i < evs.length; i++) playInst(song, evs[i], song.next + swing, stepDur)
         }
         song.next += stepDur
         song.step++
@@ -1028,9 +1441,19 @@ export function createAudio(opts = {}) {
     }
     rainTick(t)
   }
+  function tick() {
+    if (!ctx || ctx.state !== 'running' || !enabled) return
+    // 剧情情绪的滞回按时钟走：数据包停了（原地不动时服务端少发包）也能按时淡回区域音乐。
+    if (wantScene && role !== 'secondary') {
+      const m = director.update(now(), wantScene.story, false)
+      if (m !== appliedMood) applyScene(true)
+    }
+    const t = ctx.currentTime
+    schedule(t, t + LOOKAHEAD)
+  }
 
   function startTimer() {
-    if (!timer && !destroyed) timer = setInterval(tick, TICK_MS)
+    if (!timer && !destroyed && !opts.context) timer = setInterval(tick, TICK_MS)
   }
   function stopTimer() {
     if (timer) { clearInterval(timer); timer = null }
@@ -1039,7 +1462,8 @@ export function createAudio(opts = {}) {
   // 应用期望的场景（解锁后 / 开启后调用）
   function applyScene(fadeIn) {
     if (!ctx || !enabled || role === 'secondary' || !wantScene) return
-    const sc = normalize(wantScene)
+    const sc = normalize(wantScene, director.active)
+    appliedMood = director.active
     if (sc.key !== sceneKey || !songs.some(s => !s.stopAt)) {
       for (const s of songs) fadeOutSong(s)
       startSong(sc, fadeIn)
@@ -1047,6 +1471,7 @@ export function createAudio(opts = {}) {
     }
     rainWant = sc.rainLevel; rainIndoor = sc.indoor
     setRain(rainWant, rainIndoor)
+    setBeds(sc.beds)
   }
 
   // ---------- 可见性：切后台挂起 ----------
@@ -1067,7 +1492,15 @@ export function createAudio(opts = {}) {
         if (!ctx && !build()) return Promise.resolve(false)
       } catch { return Promise.resolve(false) }
       startTimer()
-      const p = enabled ? ctx.resume() : Promise.resolve()
+      listenGestures()
+      // iOS / 老 WebKit：在手势里放一个 1 采样的静音缓冲才算真正解锁
+      try {
+        const b = ctx.createBufferSource()
+        b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+        b.connect(ctx.destination); b.start(0)
+        b.onended = () => { try { b.disconnect() } catch { /* 忽略 */ } }
+      } catch { /* 忽略 */ }
+      const p = enabled ? resumeCtx() : Promise.resolve()
       return p.then(() => { applyScene(true); return true }, () => false)
     },
 
@@ -1077,13 +1510,14 @@ export function createAudio(opts = {}) {
       if (!ctx) return
       applyVolumes(true) // 静音立即生效
       if (enabled) {
-        ctx.resume().catch(() => {})
+        resumeCtx().catch?.(() => {})
         applyScene(true)
       } else {
-        // 停掉音乐与雨声，释放 CPU；重新开启时从头淡入
+        // 停掉音乐、雨声和环境声床，释放 CPU；重新开启时从头淡入
         for (const s of songs.slice()) { fadeOutSong(s); disposeSong(s) }
         sceneKey = ''
         setRain(0, false)
+        setBeds([])
         for (const g of groups.slice()) g.kill()
       }
     },
@@ -1093,6 +1527,8 @@ export function createAudio(opts = {}) {
       for (const k of ['master', 'music', 'sfx']) {
         if (typeof v[k] === 'number' && Number.isFinite(v[k])) { vol[k] = clamp(v[k], 0, 1); save(prefix, k, vol[k]) }
       }
+      // 不存盘：同屏主机的音效音量按座位乘在每一声上，环境声要单独跟 1P 的设置
+      if (typeof v.ambient === 'number' && Number.isFinite(v.ambient)) ambient = clamp(v.ambient, 0, 1)
       applyVolumes(false)
     },
     getVolumes: () => ({ ...vol }),
@@ -1109,7 +1545,7 @@ export function createAudio(opts = {}) {
       const key = (o.channel || '') + cue
       if (lastPlayed[key] != null && Math.abs(tNow - lastPlayed[key]) < gap) { limited++; return false }
       lastPlayed[key] = tNow
-      if (ctx.state === 'suspended' && !hiddenSuspended) ctx.resume().catch(() => {})
+      if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !hiddenSuspended) resumeCtx().catch?.(() => {})
       try {
         const { g, t0 } = newGroup(cue, PRIORITY[cue] ?? 2, clamp(o.volume ?? 1, 0, 2), o.pan)
         const G = { g, t0, delay: Math.max(0, o.delay || 0), pitch: Math.pow(2, (o.pitch || 0) / 12), opts: o }
@@ -1125,9 +1561,15 @@ export function createAudio(opts = {}) {
       }
     },
 
-    // 切换背景音乐场景；场景不变则什么都不做
+    // 切换背景音乐场景；场景不变则什么都不做。
+    // scene.story 是想要的剧情情绪（MOODS 之一）；经滞回后才生效。换区域 / 换模式时情绪立刻跟上。
     music(scene, immediate = false) {
       wantScene = scene ? { ...scene } : null
+      if (scene) {
+        const base = normalize(scene, null).key
+        director.update(now(), scene.story, base !== baseKey)
+        baseKey = base
+      } else { baseKey = ''; director.reset() }
       if (role === 'secondary' || !ctx || !enabled) return
       if (!scene) {
         for (const song of songs.slice()) {
@@ -1140,9 +1582,20 @@ export function createAudio(opts = {}) {
         }
         sceneKey = ''
         setRain(0, false)
+        setBeds([])
         return
       }
       applyScene(true)
+    },
+    // 当前生效的剧情情绪（滞回之后）
+    mood: () => director.active,
+
+    // 离线渲染测试：把接下来 seconds 秒的音乐一次排好（OfflineAudioContext 在渲染前时间不走）。
+    _pump(seconds) {
+      if (!ctx) return
+      if (wantScene) { director.update(now(), wantScene.story, true); applyScene(false) }
+      for (const song of songs) song.next = Math.min(song.next, 0.02)
+      schedule(0, seconds)
     },
 
     // 压低音乐 amount（0–1）持续 seconds 秒，之后平滑恢复
@@ -1185,6 +1638,8 @@ export function createAudio(opts = {}) {
         sfxGroups: groups.length,
         songs: songs.length,
         scene: sceneKey,
+        mood: director.active,
+        beds: [...beds.keys()],
         rain: rain ? rain.level : 0,
         played: totalPlayed, stolen, rateLimited: limited,
         bpm: songs.find(s => !s.stopAt)?.st.bpm || 0,
@@ -1199,10 +1654,13 @@ export function createAudio(opts = {}) {
       destroyed = true
       stopTimer()
       if (doc) doc.removeEventListener('visibilitychange', onVisibility)
+      if (doc && gestures) for (const type of ['touchend', 'pointerup', 'click', 'keydown']) doc.removeEventListener(type, onGesture, { capture: true })
       songs.length = 0
+      beds.clear()
       groups.length = 0
       rain = null
-      if (ctx) { try { ctx.close() } catch { /* 忽略 */ } }
+      // 注入的上下文（离线渲染）由调用方管，不替它关
+      if (ctx && !opts.context) { try { ctx.close()?.catch?.(() => {}) } catch { /* 忽略 */ } }
       ctx = null; nodes = null
     },
   }

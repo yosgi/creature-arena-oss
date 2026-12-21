@@ -76,7 +76,7 @@ export function shopPanel(a, panel, { send, beep, index }) {
     $('shop').querySelectorAll('button').forEach(btn => btn.disabled = true)
     send('buy', [panel.id, Number(b.dataset.buy)])
   })
-  if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('coin')
+  if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('purchase')
 }
 
 // ---- 背包 ----

@@ -6,6 +6,7 @@ import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
 import { createAudio, chapterMusic, musicPlayer } from './audio.js'
+import { storyScene, fightSting } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
@@ -268,8 +269,12 @@ function music() {
   const current = sharedBattle || 'menu'
   if (!enabled) return apply({})
   // 战斗引擎负责原有的战斗配乐。网页探索音乐在进入战斗后停止。
+  // 进首领 / 道馆 / 传说战的那一包放一声开场短音（同一场只放一次）。
+  const sting = battleMusic() && fightSting(state)
+  if (sting) beep(sting.cue, 0, 0, sting)
   if (!couchSeat && battleMusic()) return apply({ reset: true })
-  const scene = sharedBattle ? null : fieldScene()
+  // 2P 在打、1P 在野外时放战斗曲，但剧情状态照记，免得 1P 接着开战时漏掉开场音。
+  const story = storyScene(fieldScene(), state, me, regionIds), scene = sharedBattle ? null : story
   if (scene) return apply({ scene, rest: !!state.resting })
   const volumes = audio.getVolumes()
   apply({ track: current, cut: !!sharedBattle, volume: sharedBattle ? volumes.master * volumes.music * .5 :
@@ -374,6 +379,7 @@ function fillPrefs(box) {
 addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
 let saveTimer = 0
 function flashSave() {
+  beep('save')
   const el = $('saveFlash')
   if (!el) return
   el.hidden = false
@@ -700,14 +706,14 @@ function connect(id) {
         walking = false
         stepAt = Date.now()
         if (state.scene.kind === 'wildResult') {
-          if (state.scene.badge) beep('evolveFanfare')
+          if (state.scene.badge) beep('badge')
           else beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
         } else beep('confirm')
       }
       signature = next
       paint()
       music()
-    }
+    } else if (state.scene.kind === 'field') music() // 剧情点开关不一定改 rev：每个野外包都报一次剧情情绪
     update()
   }
   socket.onclose = (e) => {
