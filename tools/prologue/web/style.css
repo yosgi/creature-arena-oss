@@ -1624,6 +1624,40 @@ html.tv[data-couch="2"] #ui[data-kind=field] #fieldNav { right:0 }
 html.tv[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
 html.tv[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
 html.tv[data-couch] #ui[data-kind=field] #stick { bottom:150px }
+/* 合屏时两人会换边（couch.js halves）：外侧按此刻所在的半边算，不按座位号，否则换边后两人的 HUD 都挤到中缝。
+   分屏（固定左右）时没有 data-half，仍按上面的座位号规则。 */
+html[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav {
+  right:auto; left:max(14px,env(safe-area-inset-left)); justify-items:start;
+}
+html[data-couch] body[data-half=right] #ui[data-kind=field] #fieldNav {
+  left:auto; right:max(14px,env(safe-area-inset-right)); justify-items:end;
+}
+html[data-couch] body[data-half=left] #fieldWallet { justify-items:start }
+html[data-couch] body[data-half=right] #fieldWallet { justify-items:end }
+html[data-couch] body[data-half=left] #atlas span { right:auto; left:7px }
+html[data-couch] body[data-half=right] #atlas span { left:auto; right:7px }
+html[data-couch] body[data-half=left] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  right:auto; left:max(18px,env(safe-area-inset-left));
+}
+html[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  left:auto; right:max(18px,env(safe-area-inset-right));
+}
+html[data-couch] body[data-half=left] #actionDock .actionGrid {
+  grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+}
+html[data-couch] body[data-half=right] #actionDock .actionGrid {
+  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+}
+html[data-couch] body[data-half=left] #actionDock .actionGrid #sneak { justify-self:start }
+html[data-couch] body[data-half=left] #actionDock .actionGrid [data-slot=chip] { justify-self:end }
+html[data-couch] body[data-half=right] #actionDock .actionGrid #sneak { justify-self:end }
+html[data-couch] body[data-half=right] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html.tv[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav { left:0 }
+html.tv[data-couch] body[data-half=right] #ui[data-kind=field] #fieldNav { right:0 }
+html.tv[data-couch] body[data-half=left] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
+html.tv[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
+html[data-couch] body[data-half=left] { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
+html[data-couch] body[data-half=right] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
 @media (max-width:450px), (max-height:500px) {
   html[data-couch] #ui[data-kind=field] #stick { transform:translateX(-50%) scale(.85) }
 }

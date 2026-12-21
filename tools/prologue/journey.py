@@ -809,9 +809,11 @@ class Expedition(Release):
         if key not in self.seen[i]:
             self.seen[i][key]=s['name']
             self.record(i,'在'+place_name(self.players[i]['region'])+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
-        if s['kind']=='elite' and s['stage']<3:
+        if s['kind']=='elite' and s['stage']<4:
             # Each mark points to the next one. The trainer still has to walk there and look.
-            self.seen[i]['trail:'+key]=s['stage']+1
+            # 到了藏身处（3）也要写下自己的进度：进度是两人共用的，好友可能直接走到藏身处；
+            # 只记了 seen[key] 没有 trail 键时，trail_stage 会按旧存档当成「已现身」（4），跳过蹲守。
+            self.seen[i]['trail:'+key]=s['stage']+(s['stage']<3)
         self.ticket+=1
         self.panel[i]=(key,self.ticket)
 

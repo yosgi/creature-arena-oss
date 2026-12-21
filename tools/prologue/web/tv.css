@@ -175,14 +175,15 @@ html.tv body[data-half] #fieldSheet[open]:has(.storyDialogue) { width:min(30vw,6
 html.tv :is(#ui, dialog) p { font-size: max(15px, 1em) }
 html.tv :is(#ui, dialog) small { font-size: max(15px, .8em) }
 /* 动作按钮里的小字有宽度上限（9.5em 省略号），只大一号，免得被截断 */
-html.tv [data-slot] > small { font-size: 13px }
+html.tv :is(#ui, dialog) [data-slot] > small { font-size: 13px }
 html.tv :is(#ui, dialog) :is(.stages, .experience > div, .teamGain, .itemRow b, #discoveries b, #signCard span, .book-list small) { font-size: 15px }
 html.tv :is(#ui, dialog) :is(.entries, .letters, .memberDetail, #guideBody, .wares p, #crew .monRow span) { font-size: 16px }
 html.tv :is(#ui, dialog) :is(.monRow em.fighter, .monType) { font-size: 14px }
-html.tv .storySpeaker small { font-size: 15px }
-html.tv .storyText { font-size: clamp(18px, 2.4vw, 22px) }
+html.tv :is(#ui, dialog) .storySpeaker small { font-size: 15px }
+html.tv :is(#ui, dialog) .storyText { font-size: clamp(18px, 2.4vw, 22px) }
 html.tv .storyChoices .storyBack { font-size: 15px }
 html.tv #wildFocus { font-size: 16px }
 html.tv #padHint { font-size: 15px }
 html.tv #atlas span { font-size: 13px }
 html.tv #fieldSheet #wildList .monTypes .monType { font-size: 14px }
+html.tv :is(#ui, dialog) #crew .monRow span.monType { font-size: 14px }

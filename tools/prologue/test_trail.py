@@ -189,6 +189,17 @@ class Trail(unittest.TestCase):
         # Saves from before the shared trail line up on the furthest progress.
         self.assertEqual(4, f.trail_stage(1, 'elite9'))
 
+    def test_friend_at_the_den_still_has_to_wait(self):
+        # Review B1: the friend inspecting the shared den must not count as an old-save reveal.
+        f = self.f
+        self.follow_to_den('elite9')
+        f.panel[0] = None
+        self.assertEqual([3, 3], [f.trail_stage(i, 'elite9') for i in (0, 1)])
+        a = self.look('elite9', 1)
+        self.assertEqual(['wait'], [c for c, _ in a['buttons']])
+        self.assertEqual([3, 3], [f.trail_stage(i, 'elite9') for i in (0, 1)])
+        self.assertEqual(3, f.seen[1]['trail:elite9'])
+
     def test_split_progress_from_old_saves_lines_up(self):
         f = self.f
         f.seen[0]['trail:elite9'] = 2

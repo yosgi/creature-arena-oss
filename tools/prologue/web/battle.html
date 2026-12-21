@@ -44,7 +44,7 @@ if (seat && window.AudioNode) {
 // 战场 iframe 第一次对战后会一直留着（预热和复用），但打完只是隐藏，Godot 主循环照样每帧跑、每帧画；
 // 同屏双人时两个座位各有一个，野外会明显变卡。不在对战时把主循环降到每秒 4 次：
 // 仍然能读到下一场对战的第一帧（最多晚 250 ms），收到战况帧立刻恢复满帧。
-let arenaIdle = false
+let arenaIdle = false, arenaWake = () => {}
 {
   const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window)
   const later = new Map()
@@ -52,11 +52,16 @@ let arenaIdle = false
   window.requestAnimationFrame = cb => {
     if (!arenaIdle) return raf(cb)
     const id = --next
-    later.set(id, setTimeout(() => { later.delete(id); raf(cb) }, 250))
+    later.set(id, { cb, timer: setTimeout(() => { later.delete(id); raf(cb) }, 250) })
     return id
   }
   window.cancelAnimationFrame = id => {
-    if (id < 0) { clearTimeout(later.get(id)); later.delete(id) } else cancel(id)
+    if (id < 0) { clearTimeout(later.get(id)?.timer); later.delete(id) } else cancel(id)
+  }
+  // 战况帧到了就别再等那 250 ms：服务端 40 Hz 时会攒满队列（上限 8 帧）、丢掉开场的事件。
+  arenaWake = () => {
+    arenaIdle = false
+    for (const [id, { cb, timer }] of later) { clearTimeout(timer); later.delete(id); raf(cb) }
   }
 }
 </script>
@@ -88,7 +93,7 @@ window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{
  if(data.stop){queue=[];pads=[];arenaIdle=true}
- if(data.state)arenaIdle=false
+ if(data.state&&arenaIdle)arenaWake()
  if(queue.length>=8)queue.splice(0,queue.length-1)
  queue.push(JSON.stringify(data))
 }

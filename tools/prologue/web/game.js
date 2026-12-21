@@ -1764,7 +1764,9 @@ window.couchApi = {
         id: state.fight.id, duel: !!state.scene.duel,
       } : null,
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
-      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden,
+      // 合屏换边时用：这些界面开着（含钓鱼收线、进化、收服奖励等不在 dialog 里的弹层）就不换边。
+      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
+        !!document.querySelector('#reelGame.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
     }
   },
   join(room) {
