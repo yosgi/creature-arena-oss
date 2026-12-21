@@ -74,10 +74,10 @@ class Mix(unittest.TestCase):
         # 原创的：野外 6 族（三族能进化）+ 幻之无名者，共 10 个形态都在第四章的包里。
         self.assertEqual(set(NEW_FORMS), {f for k in CHAPTER4_ORIGINAL for f in LINES[k]})
         self.assertEqual(10, len(NEW_FORMS))
-        # 借用的：家乡 12 片和第一、二、三章的野外池里都没有，也不是前三章的物种。
+        # 小海狮在审核后的潮汐镇和第四章都出现；其他借用物种此前不出现。
         earlier = set().union(*POOLS[:EARLIER_ZONES])
+        self.assertEqual({'seel'}, reused & earlier)
         for key in reused:
-            self.assertNotIn(key, earlier, key)
             for table in (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES):
                 self.assertNotIn(key, table, key)
             self.assertNotIn(key, NEW_FORMS)
@@ -167,7 +167,7 @@ class Pools(unittest.TestCase):
                 low, high = CHAPTER4_SPECIES[m['key']][2]
                 self.assertTrue(low <= m['level'] <= high, m)
                 self.assertEqual(POOLS[z].index(m['key']), m['rank'])
-            self.assertEqual(set(POOLS[z]), {m['key'] for m in f.local[z].values()} & set(POOLS[z]), zid)
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(POOLS[z]), zid)
         for key, v in CHAPTER4_SPECIES.items():
             self.assertEqual(v[4], temper(key), key)
             self.assertEqual(v[4] == 'aggressive', key in AGGRESSIVE, key)

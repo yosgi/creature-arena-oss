@@ -9,7 +9,7 @@ from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
 from journey import DUEL,GYM_STAFF
 from trials import difficulty
-from regions import GATES, GYM_ROOMS, cell, region_id
+from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id
 from field_data import CATALOG,FORM_STATS
 import saves
 
@@ -43,13 +43,16 @@ class Journey(unittest.TestCase):
             else:
                 exit=GATES[s['z']][0]
                 start=center(exit['x'],exit['y']-1)
-            self.assertTrue(route(start,center(s['x'],s['y']),s['z'],True),k)
+            if k in ('lake_island','suicune'):
+                # 水君和回程点只能乘拉普拉斯登岛后接触。
+                start = center(*LAKE_ISLAND)
+            self.assertTrue(start == center(s['x'],s['y']) or route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
         # 第二章加了霸主、精英和道馆复赛；第三章加了碑王、4 只精英、千年心木和两座道馆；
         # 第四章加了钟楼停摆、伙伴自愿战（boss 类）、3 只精英和雾港道馆；
         # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。
-        for kind,n in [('boss',13),('elite',26),('legend',7),('gym',10)]:
+        for kind,n in [('boss',14),('elite',1),('legend',7),('gym',10)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_gym_staff_and_leader_loss(self):

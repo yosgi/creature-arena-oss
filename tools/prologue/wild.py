@@ -23,7 +23,7 @@ POPULATION = 36
 # 野战按实际能出战的伙伴数量恢复野生体力；开局独战保留原有的保护。
 WILD_HEALTH_BY_TEAM = (.75, .90, 1.0)
 from growth import GROWTH
-from field_data import (FORM_STATS,HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
+from field_data import (partner_rarity,FORM_STATS,HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
                         CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
 from journey import Expedition, SPOTS, TRACKS,traits,share_rule,NO_XP
@@ -44,6 +44,8 @@ from skills import FieldSkills
 # 野生伙伴均匀散开、给人和地点留白、走动不扎堆（spacing.py）。
 from spacing import spread, open_spot, open_sites, roomy, battle_cells
 from tide_story import TideStory, STORY_SPOTS
+from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
+from ranch_story import RanchStory, FRAUD, HUT, RETURN
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -118,7 +120,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, LakeStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -144,7 +146,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.harvest = {}
         self.shakes = {}
         self.quiet_at = [0,0]
-        self.respawn = []
+        self.respawn = []  # Legacy save field; ordinary encounters no longer respawn individually.
+        self.wild_days = {}
         self.downed = set()
         # 钓上岸、等着对战的伙伴（编号）。没人理就跳回水里，不占这片野外的名额。
         self.hooked = set()
@@ -159,53 +162,50 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             offset = OUTDOOR_COMPANION_GAP if solo else 30
             p.update(region=TOWN,pos=[START[0]+i*offset,START[1]], lead=starter, slot=0, sneak=False, run=False, moving=False)
             self.books.append([member(starter,1,TOWN)])
-        for z in range(len(SITES)):
-            spots = spread(z, POPULATION, self.rng)
-            for j, spot in enumerate(spots):
-                # 栖木、好斗物种换位时也避开本区还没刷的出生点（spawn 里的 others）。
-                self.planned = spots[j+1:]
-                self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
-        self.planned = []
-        # 镇中心保留几只低等级伙伴，沿路进镇后就可以挑战。
-        # 三只都离研究所门口、阿澄、芦苇小包和路牌至少两格，去找人说话时不会先选中它们。
-        for dx,dy,key,level in [(-48,-24,'mareep',2), (0,48,'sentret',1), (48,-24,'pichu',3)]:
-            self.spawn(TOWN,[HOME[0]+dx,HOME[1]+dy],key)
-            self.wild[self.serial].update(level=level,face=direction(-dx,-dy),next=5)
-
         self.init_journey(seed)
+        # Allocate the first day's shared field; every slot is a random draw.
+        # Town is generated last so its three nearby beginner encounters remain easy to find.
+        for z in [n for n in range(len(SITES)) if n != TOWN] + [TOWN]:
+            self.populate_wild_day(z)
+
         self.init_signs()
         self.init_tide_story()
+        self.init_lake()
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
-        # Keep the original 65-species guaranteed slots and one hidden ambusher.
-        for z,zone in enumerate(ZONES):
-            if zone.get('ambusher'):
-                self.local[z][max(self.local[z])].update(key=zone['ambusher'],rank=4)
+    def populate_wild_day(self,z):
+        """Generate one shared population for a game date, without guaranteed species."""
+        spots = spread(z, POPULATION, self.rng)
+        for j, spot in enumerate(spots):
+            self.planned = spots[j+1:]
+            self.spawn(z, spot)
+        self.planned = []
+        if z == TOWN:
+            # Retain three accessible encounters near the laboratory, with random species.
+            for dx,dy,level in [(-48,-24,2), (0,48,1), (48,-24,3)]:
+                m = self.spawn(z,[HOME[0]+dx,HOME[1]+dy])
+                m.update(level=level,face=direction(-dx,-dy),next=self.now+5)
+        self.wild_days[REGION_IDS[z]] = self.life.day(self.now)
 
-    def refill_empty(self):
-        """读档后补野生伙伴：存档里一只都没有的野外（多半是存档之后才开放的新区域）刷满 POPULATION 只。
-        出生点和开局一样均匀撒开，前 7 只是保底物种，有伏击者的区域最后一只换成它；其余按当时的天色走平时补位的规则。
-        已经有野生伙伴的区域不动，个体、等级和趴下状态都照存档来。指向补满区域的旧补位条目丢掉，免得超员。
-        返回补过的区域。"""
-        # 编号接着存档里最大的往后排：serial 缺失或偏小时也不会覆盖已有的个体。
-        self.serial = max(self.serial, max(self.wild, default=0))
-        filled=[]
-        for z in range(len(SITES)):
-            if self.local[z]:continue
-            spots = spread(z, POPULATION, self.rng)
-            for j, spot in enumerate(spots):
-                self.planned = spots[j+1:]
-                self.spawn(z, spot, POOLS[z][j] if j < 7 else None)
-            self.planned = []
-            if ZONES[z].get('ambusher') and self.local[z]:
-                self.local[z][max(self.local[z])].update(key=ZONES[z]['ambusher'],rank=4)
-            filled.append(z)
-        if filled:
-            self.respawn = [e for e in self.respawn if e[1] not in filled]
-        return filled
+    def ensure_wild_day(self,z):
+        if z >= OUTDOORS or self.wild_days.get(REGION_IDS[z]) == self.life.day(self.now):
+            return
+        # Never invalidate a live wild battle, including a battle shared across a date change.
+        if any(f and not isinstance(f,Trial) and f.target['region'] == z for f in self.fights):
+            return
+        if any(m['down'] > self.now for m in self.local[z].values() if not m.get('hooked')):
+            return
+        for m in list(self.local[z].values()):
+            # Fishing and habitat discoveries have their own lifecycle.
+            if m.get('hooked') or m.get('habitat') is not None:
+                continue
+            self.downed.discard(m['id'])
+            self.take(m)
+        self.populate_wild_day(z)
+        self.want_save = True
 
     def spawn(self,z,spot,key=None):
         self.serial += 1
@@ -250,7 +250,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             else:
                 key = POOLS[z][0]
         # 第一章物种按自己的等级带（枫铃鼠 6–9……红枫鹿 10），家乡物种按区域的等级带。
-        band = SPECIES_LEVELS.get(key, zone['wild'])
+        band = (zone['wild'] if z in (TOWN, Z('windmill_meadow'), Z('ranch'))
+                else SPECIES_LEVELS.get(key, zone['wild']))
         if key == zone.get('night_key') and zone.get('town') and zone.get('night_perch'):
             # 小镇里的夜行物种（枫桥站外的毛球）跟着小镇的等级带，不比镇上别的伙伴高一截（评审 C10）。
             band = zone['wild']
@@ -352,20 +353,12 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         # Reserve by removing it from the shared field in the same server action.
         self.take(m)
 
-    def requeue(self,m):
-        # 栖息地叫来的稀有伙伴、钓上岸的伙伴、出生点在障碍格里的（旧存档）走了就不原地补位。
-        # 月光香引来的（shop.lure）也一样：不然每点一次，这片野外就永远多一只。
-        if m.get('habitat') is not None or m.get('lured') or m.get('hooked') or self.pocket_home(m['region'],m['home']):
-            return
-        self.respawn.append((self.now+35,m['region'],m['home']))
-
     def remove(self,i,m,caught,coins=True):
         coins = 3+m["rank"] if coins else 0
         self.life.coins[i] += coins
         if caught:
             # 投球收服由客户端的投球动画弹奖励（events），这里不再另记一次。
             self.add_mon(i,dict(member(m['key'],m['level'],m['region']),**traits(m)),source='throw')
-        self.requeue(m)
         return coins
 
     def knock_down(self,i,m):
@@ -388,8 +381,12 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.results[i] = None
         if done and done.get('tideStory'):
             self.tide_reveal(i)
+        if done and done.get('lakeStory'):
+            self.tide_open(i,done['lakeStory'])
+        if done and done.get('ranchStory'):
+            self.tide_open(i, RETURN)
         if done and done.get('meadowStory'):
-            self.tide_open(i,'meadow_result')
+            self.close_road_result(i)
 
     def get_up(self):
         for ident in [n for n in self.downed if n not in self.wild or self.wild[n]['down'] <= self.now]:
@@ -397,7 +394,6 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             m = self.wild.get(ident)
             if not m: continue
             self.take(m)
-            self.requeue(m)
             if m['down_by'] is not None:
                 self.notice(m['down_by'],FORMS[m['key']]+('扑通一声跳回了水里。' if m.get('hooked') else '爬起来跑进了草丛。'))
 
@@ -451,15 +447,52 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def notice(self,i,text):
         self.notices[i]=[self.now,text]
 
+    def story_regions(self):
+        """The shared adventure map reveals destinations as the current story is completed."""
+        if not self.tide_story['active']:
+            return set(range(OUTDOORS))
+        meadow, ranch, lake = (Z(key) for key in ('windmill_meadow','ranch','starfall_lake'))
+        opening = {TOWN, meadow, ranch, lake}
+        # Keep places already reached in existing saves accessible.
+        reached = {z for row in self.visited for z in row if 0 <= z < OUTDOORS}
+        for p in self.players:
+            z = p['region']
+            reached.add(z if z < OUTDOORS else ROOMS[z-OUTDOORS][0])
+        visible = {TOWN} | reached
+        if self.tide_seen_gym() and any(self.tide_story['choice']):
+            visible.add(meadow)
+        if self.road_ready():
+            visible.update((meadow,ranch))
+        if FRAUD in self.flags:
+            visible.update((meadow,ranch,lake))
+        if any(row.get('suicune') == '胜利' for row in self.seen):
+            visible.add(lake)
+            # Beyond the authored opening, reveal the existing neighboring routes
+            # as the shared expedition reaches them.
+            for z in (reached-opening) | {lake}:
+                visible.update(g['to'] for g in GATES[z] if g['kind']=='gate')
+        return visible
+
+    def gate_open(self, source, dest, revealed=None):
+        if source >= OUTDOORS or dest >= OUTDOORS:
+            return True
+        if revealed is None:
+            revealed = self.story_regions()
+        return source in revealed and dest in revealed and not self.road_blocked(source,dest)
+
     def road_blocked(self, source, dest):
         return (self.tide_story['active'] and {source,dest} == {Z('windmill_meadow'),Z('ranch')}
-                and 'road' not in self.flags)
+                and not self.road_ready())
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
-        if self.tide_story['active'] and z==Z('windmill_meadow') and 'road' not in self.flags:
+        if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
+        if self.tide_story['active'] and z < OUTDOORS:
+            revealed = self.story_regions()
+            walls.update((g['x'],g['y']) for g in GATES[z]
+                         if g['kind']=='gate' and not self.gate_open(z,g['to'],revealed))
         return walls
 
     def interact(self,i,value):
@@ -477,6 +510,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 if z==Z('windmill_meadow'):
                     return self.visit(i,'road')
                 return self.notice(i,'麦田小径另一侧被卡比兽堵住了。')
+            if gate['kind']=='gate' and not self.gate_open(z,gate['to']):
+                return
             dest=center(gate['x'],gate['y'])
             target=('gate',gate)
         elif value=='inspect' and z>=OUTDOORS:
@@ -551,6 +586,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if kind=='inspect':
             self.finds[i].add(obj)
             p['face']=4
+            if obj == HUT and self.ranch_evidence(i):
+                return
             note=ROOMS[obj-OUTDOORS][6]
             clue=CLUE_HALVES.get(REGION_IDS[obj])
             if clue:
@@ -600,6 +637,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if self.road_blocked(self.players[i]['region'],z):
             self.stop(i)
             return self.notice(i,'卡比兽堵住了麦田小径，先想办法让它挪开吧。')
+        if not self.gate_open(self.players[i]['region'],z):
+            self.stop(i)
+            return
+        lake_entry = self.players[i]['region'] == Z('ranch') and z == LAKE
         leaving = self.players[i]['region'] == TOWN and z == Z('windmill_meadow')
         for seat in ([0,1] if self.solo else [i]):
             self.stop(seat)
@@ -609,11 +650,16 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 a['pos']=self.companion_landing(a['pos'],z,seat)
             self.events[seat]=self.notices[seat]=None
             self.changes[seat]+=1
+            if z not in self.visited[seat]:self.visited[seat].append(z)
+        if lake_entry and self.tide_story['active'] and self.lake_visible(LAKE_FIRST):
+            self.tide_open(i,LAKE_FIRST)
         if (leaving and self.tide_story['active'] and self.tide_seen_gym()
                 and not self.tide_story['departure'][i]):
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
+        if self.lake_rides[i]:
+            return
         if action == 'run':
             # 「一直跑」是个人设置，对战中也能改。带布尔值时直接设定（客户端按本地记住的设置同步），否则切换。
             p = self.players[i]
@@ -631,6 +677,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             return
         p = self.players[i]
         z = p['region']
+        self.ensure_wild_day(z)
         line = self.life.lines[i]
         if line and line['phase']=='fight' and action not in ('fish','reel'):
             # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
@@ -734,7 +781,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                               # 10 新物种 11 等级 12 闪光 13 伙伴册总数（2 = 第一次自己收服）
                               fresh, level, shiny, len(self.books[i]),
                               # 14 稀有（钓上来的稀有伙伴、稀有档物种）：奖励弹窗更隆重
-                              m['rank']>=5]
+                              m['rank']>=5, partner_rarity(m['key'],m['rank'])]
 
         elif action in ('sign','warp','fly'):self.sign_act(i,action,value)
         else:self.trip_action(i,action,value)
@@ -851,7 +898,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch3()
         self.tick_ch4()
         self.tick_ch5()
+        self.tick_lake()
         for i,p in enumerate(self.players):
+            if self.lake_rides[i]:
+                continue
             x,y = p['pos']
             z=p['region']
             walls=self.walls(i,z)
@@ -912,11 +962,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.refresh = self.now+.12
         self.get_up()
         self.tick_hooked()
-        while self.respawn and self.respawn[0][0] <= self.now:
-            _,z,_ = self.respawn.pop(0)
-            # 不原地补：补到本区离现有伙伴最远的空地上，也不在玩家和住户眼前冒出来。
-            self.spawn(z,open_spot(z,[m['pos'] for m in self.local[z].values()],self.rng,self.crowd(z)))
         for z in {p['region'] for p in self.players}:
+            self.ensure_wild_day(z)
             visitors=[p for p in (self.players[:1] if self.solo else self.players) if p['region']==z and not p.get('battling')]
             if not visitors: continue
             # 用副本遍历：好斗的伙伴扑上来会开战，开战时会把它从 local 里拿走。
@@ -936,7 +983,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.harvest={k:t for k,t in self.harvest.items() if t>self.now}
         return True
 
-    def hook(self,i,key,level,rare):
+    def hook(self,i,key,level,rank):
         """钓上来的伙伴：落在钓鱼的人身边，只有他能对战、打倒后投球；没人理 HOOK_STAY 秒后跳回水里。"""
         p = self.players[i]
         z = p['region']
@@ -953,7 +1000,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         free = [q for q in free if all(max(abs(cell(q)[0]-a),abs(cell(q)[1]-b))>1 for a,b in fights)] or free
         spot = max(free, key=lambda q: min([math.dist(q,o) for o in others] or [0])) if free else list(p['pos'])
         m = self.spawn(z,spot,key)
-        m.update(key=key,level=level,rank=5 if rare else 2,hooked=self.now+HOOK_STAY,owner=i,velocity=(0,0),
+        m.update(key=key,level=level,rank=rank,hooked=self.now+HOOK_STAY,owner=i,velocity=(0,0),
                  until=0,next=self.now+HOOK_STAY,face=direction(p['pos'][0]-spot[0],p['pos'][1]-spot[1]))
         self.hooked.add(m['id'])
         return m
@@ -980,6 +1027,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             return dict(self.results[i], wallet=self.life.coins[i])
         x,y = self.players[i]['pos']
         z = self.players[i]['region']
+        self.ensure_wild_day(z)
         nearby = []
         health = wild_health(len(active_slots(self,i)))
         for m in self.local[z].values():

@@ -78,12 +78,14 @@ _HEADS = None
 
 
 def bond_spots():
-    """能「邀请同行」的首领和传说：{地点: (kind, 形态)}。SPOTS 在 journey 里各章节追加完才齐，所以第一次用时再取。"""
+    """可成为结缘伙伴的首领、精英和传说：{地点: (kind, 形态)}。SPOTS 在 journey 里各章节追加完才齐，所以第一次用时再取。"""
     global _HEADS
     if _HEADS is None:
         from journey import SPOTS
+        from lake_story import LAPRAS
         _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
-                  if s.get('kind') in ('legend', 'boss') and s.get('form')}
+                  if s.get('kind') in ('legend', 'boss', 'elite') and s.get('form')}
+        _HEADS[LAPRAS] = ('boss','lapras')
     return _HEADS
 
 
@@ -129,15 +131,16 @@ class Release:
           3. 再看等级：离地点等级（spot_level）最近的优先；
           4. 最后才按伙伴册顺序（先收服的优先）。"""
         from journey import SPOTS
+        from lake_story import LAPRAS, SHORE
         book = self.books[i]
         seen = self.seen[i] if isinstance(self.seen[i], dict) else {}
         taken = {m.get('bond') for m in book}
         for k, (kind, form) in bond_spots().items():
             if 'caught:'+k not in seen or k in taken:
                 continue
-            spot = SPOTS[k]
+            spot = SPOTS[SHORE] if k == LAPRAS else SPOTS[k]
             try:
-                level = self.spot_level(i, spot)
+                level = 7 if k == LAPRAS else self.spot_level(i, spot)
             except Exception:
                 level = spot.get('level', 1)
             ranked = []

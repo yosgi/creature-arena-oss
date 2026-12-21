@@ -20,7 +20,7 @@ import copy
 import logging
 
 import journey
-from journey import SPOTS, spot, plan_trail
+from journey import SPOTS, spot
 from regions import Z
 
 SEARCH = (
@@ -62,22 +62,6 @@ spot('tide_rematch', Z('tide_town'), SPOTS['tide']['x'], SPOTS['tide']['y'], '�
      ally='azumarill', bench=['golduck', 'marill'], bench_level=11, power=1.25, after='tide', prize=40)
 spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym', 'ampharos', 12, terrain='electric',
      ally='raichu', bench=['jolteon', 'flaaffy'], bench_level=11, power=1.3, after='wind', prize=40)
-
-# 精英：柿子巷的巷尾犬头领、荒地的机车螺（蒸汽蜗进化形）。下标接在第一章两只后面。
-ELITES = [('elite14', 'persimmon_lane', 'alleyhound', 50, 16, 12, 'sand', '路边一个饭盒被翻倒了，饭粒撒了一地，旁边全是爪印。'),
-          ('elite15', 'railside_waste', 'locoshell', 52, 37, 13, 'sand', '铁轨上结着一圈白白的水垢，摸上去还是温的。')]
-for key, zid, form, x, y, lv, land, hint in ELITES:
-    z = Z(zid)
-    spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=journey.POOLS[z][1], hint=hint)
-journey.TRAIL_TEXT.update({
-    'elite14': ('爪印绕过一排垃圾桶，桶盖被掀开了一半。', '墙根下有几根灰色的毛，旁边是一只被叼走又扔下的鞋。',
-                '柿子树下的阴影里，几双眼睛一起亮了一下。', '巷尾犬头领从树影里走出来，嘴里还叼着半个饭团。它不打算让。', ''),
-    'elite15': ('枕木上有一道湿湿的拖痕，冒着淡淡的白汽。', '一截铁轨被烘得发烫，蒸汽贴着地面慢慢飘。',
-                '废弃的道岔边，一团白汽一下一下地喷出来，像有人在烧水。', '白汽散开，一只机车螺鸣了一声汽笛，轮子一样的壳沿转了半圈。', ''),
-})
-journey.TRAIL_COVER.update({'elite14': 'T', 'elite15': 'R'})
-for key, *_ in ELITES:
-    journey.TRAILS[key] = plan_trail(key)
 
 journey.DETAIL.update({
     'afeng': '站长阿枫把帽子往后一推。「来一场友谊赛？赢了输了都请你喝站台的热茶。」',

@@ -637,6 +637,11 @@ strong,
   visibility: hidden;
   pointer-events: none;
 }
+/* Keep the WebKit battle canvas visible beneath the loading card while
+   it renders the first frame and acknowledges the match. */
+#game:has(#loading:not([hidden])) .engine {
+  visibility: visible;
+}
 .engine.active {
   visibility: visible;
   pointer-events: auto;
@@ -1593,25 +1598,41 @@ html:is([data-couch],[data-gamepad]) dialog[open][data-pad-hint]::after {
 html:is([data-couch],[data-gamepad]) dialog[open], html:is([data-couch],[data-gamepad]) dialog[open] * { scroll-padding-bottom:44px }
 .battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }
 
-/* 收服奖励弹窗：第一次收服 / 新物种 / 闪光时更大、更亮 */
-#catchReward { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:120; opacity:0; transition:opacity .25s }
+/* 收服奖励：普通白、稀有蓝、非常稀有紫、传说金、梦幻彩色。 */
+#catchReward {
+  --rarity:#f4f7fa; --rarity-glow:#b8c3d0; --cr-width:270px; --cr-portrait:122px; --cr-mark:"●";
+  --cr-bg:radial-gradient(ellipse at 50% 36%,#4b5664,#23323c 65%,#131f27);
+  position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:120;
+  opacity:0; transition:opacity .25s; isolation:isolate;
+}
 #catchReward.show { opacity:1 }
 #catchReward.show .cr-card { pointer-events:auto; cursor:pointer }
-#catchReward .cr-burst { position:absolute; width:520px; height:520px; border-radius:50%;
-  background:repeating-conic-gradient(#ffe48a33 0 10deg,transparent 10deg 20deg); mask:radial-gradient(circle,#000 25%,transparent 68%);
-  -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%); transform:scale(.3); opacity:0 }
+#catchReward .cr-burst { position:absolute; width:min(720px,110vw); aspect-ratio:1; border-radius:50%;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 26%,transparent) 0 10deg,transparent 10deg 20deg);
+  mask:radial-gradient(circle,#000 25%,transparent 68%); -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);
+  transform:scale(.3); opacity:0 }
 #catchReward.big.show .cr-burst { animation:crSpin 6s linear infinite, crBurst .6s ease-out forwards }
-#catchReward .cr-card { position:relative; min-width:240px; max-width:86vw; padding:18px 26px 12px; text-align:center; color:#fff8e2;
-  background:linear-gradient(#173a44f2,#0b1d23f2); border:3px solid #ffe7a8; border-radius:18px; box-shadow:0 10px 40px #0009;
+#catchReward .cr-card { position:relative; box-sizing:border-box; width:min(var(--cr-width),calc(100% - 30px));
+  padding:18px 18px 14px; text-align:center; color:#fff8ee; background:var(--cr-bg);
+  border:2px solid var(--rarity); border-radius:18px; box-shadow:0 10px 40px #0009;
   transform:scale(.6) translateY(20px) }
 #catchReward.show .cr-card { animation:crPop .45s cubic-bezier(.2,1.6,.4,1) forwards }
-#catchReward canvas { width:120px; height:120px; image-rendering:pixelated; display:block; margin:4px auto 0; filter:drop-shadow(0 6px 0 #0005) }
+#catchReward .cr-kicker { position:relative; display:inline-flex; align-items:center; gap:7px; margin:0;
+  padding:5px 14px; border-radius:999px; border:1px solid var(--rarity); background:#07121b90;
+  font-size:13px; letter-spacing:.1em; color:var(--rarity); font-weight:800 }
+#catchReward .cr-kicker::before { content:var(--cr-mark); font-size:14px; line-height:1 }
+#catchReward .cr-portrait { position:relative; display:grid; place-items:center; width:var(--cr-portrait);
+  height:var(--cr-portrait); margin:12px auto 4px; isolation:isolate; border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--rarity-glow) 32%,transparent),transparent 72%) }
+#catchReward .cr-portrait::before { content:""; position:absolute; inset:3px; border:2px solid var(--rarity);
+  opacity:.4; border-radius:50%; z-index:-1 }
+#catchReward canvas { width:90%; height:90%; image-rendering:pixelated; display:block;
+  filter:drop-shadow(0 6px 0 #0005) }
 #catchReward canvas.shiny { filter:hue-rotate(110deg) saturate(1.45) drop-shadow(0 0 12px #fff6) }
-#catchReward .cr-kicker { margin:0; font-size:13px; letter-spacing:2px; color:#ffd36b; font-weight:700 }
-#catchReward h2 { margin:6px 0 2px; font-size:24px }
-#catchReward.big h2 { font-size:30px; text-shadow:0 0 18px #ffd36b88 }
-#catchReward .cr-line { margin:2px 0; font-size:14px; opacity:.9 }
-#catchReward .cr-tags { margin:6px 0 0; font-size:14px; color:#9ff2c8; min-height:1em }
+#catchReward h2 { margin:6px 0 4px; font-size:24px; line-height:1.25 }
+#catchReward.big h2 { font-size:29px; text-shadow:0 0 14px color-mix(in srgb,var(--rarity-glow) 46%,transparent) }
+#catchReward .cr-line { margin:2px 0; font-size:14px; opacity:.94 }
+#catchReward .cr-tags { margin:7px 0 0; font-size:14px; color:#b8f6d5; min-height:1em }
 #catchReward small { display:block; margin-top:8px; font-size:11px; opacity:.75 }
 #catchReward .cr-gamepad, html:is([data-couch],[data-gamepad]) #catchReward .cr-pointer { display:none }
 html:is([data-couch],[data-gamepad]) #catchReward .cr-gamepad { display:block }
@@ -1621,6 +1642,7 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 @keyframes crPop { to { transform:none } }
 @keyframes crBurst { to { transform:scale(1); opacity:1 } }
 @keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
+
 /* 便利性：存档提示、跑步标记、设置 */
 #saveFlash {
   position:absolute; z-index:3; pointer-events:none;
@@ -1800,12 +1822,72 @@ body[data-half=right] #reelGame { left:75%; width:min(44vw,280px) }
 @keyframes haulPop { to { transform:translate(-50%,0) scale(1) } }
 body[data-half=left] #haulCard { left:25% }
 body[data-half=right] #haulCard { left:75% }
-/* 稀有 / 闪光：更大的光芒和第二层旋转光束 */
-#catchReward .cr-rays { position:absolute; width:760px; height:760px; border-radius:50%; opacity:0;
-  background:repeating-conic-gradient(#fff2b322 0 4deg,transparent 4deg 15deg); mask:radial-gradient(circle,#000 18%,transparent 66%);
-  -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
+/* 钓获提示与最终收服使用一致的稀有度颜色。 */
+#haulCard[data-rarity="normal"] { border-color:#e5edf4 }
+#haulCard[data-rarity="normal"] b { background:#e5edf4; color:#23323a }
+#haulCard[data-rarity="rare"] { border-color:#75c3ff; box-shadow:0 0 18px #399bff75,0 8px 24px #0008 }
+#haulCard[data-rarity="rare"] b { background:#3598eb; color:#fff }
+#haulCard[data-rarity="rare"] small { color:#8cd1ff }
+#haulCard[data-rarity="very-rare"] { border-color:#d0a1ff; box-shadow:0 0 25px #ad5dff8c,0 8px 24px #0008 }
+#haulCard[data-rarity="very-rare"] b { background:#9c5cf2; color:#fff }
+#haulCard[data-rarity="very-rare"] small { color:#dfbaff }
+
+#catchReward .cr-rays { position:absolute; width:min(870px,125vw); aspect-ratio:1; border-radius:50%; opacity:0;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 24%,transparent) 0 4deg,transparent 4deg 15deg);
+  mask:radial-gradient(circle,#000 18%,transparent 66%); -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
 #catchReward.rare.show .cr-rays { animation:crSpin 9s linear infinite reverse, crBurst .8s ease-out forwards }
-#catchReward.rare .cr-card { border-color:#fff2b3; box-shadow:0 0 50px #ffd36b88, 0 10px 40px #0009 }
+#catchReward[data-rarity="rare"] {
+  --rarity:#76c8ff; --rarity-glow:#258dff; --cr-width:314px; --cr-portrait:140px; --cr-mark:"◆";
+  --cr-bg:radial-gradient(ellipse at 50% 36%,#205ab0,#142b54 60%,#0a192d);
+}
+#catchReward[data-rarity="rare"] .cr-card { border:3px solid var(--rarity); box-shadow:0 0 29px #278fff90, inset 0 0 25px #3e9aff45,0 10px 40px #0009 }
+#catchReward[data-rarity="rare"] .cr-kicker { background:#144d92; box-shadow:0 0 10px #63bdff65 }
+#catchReward[data-rarity="rare"] .cr-portrait::before { border:3px solid #7fcfff; box-shadow:0 0 15px #50b5ff; opacity:.75 }
+
+#catchReward[data-rarity="very-rare"] {
+  --rarity:#e1b4ff; --rarity-glow:#ba62ff; --cr-width:354px; --cr-portrait:158px; --cr-mark:"✦";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#733bb6,#35225f 60%,#1b1033);
+}
+#catchReward[data-rarity="very-rare"] .cr-card { border:3px double var(--rarity); box-shadow:0 0 45px #ab5cffb0,inset 0 0 35px #9f4cfa60,0 12px 40px #000b }
+#catchReward[data-rarity="very-rare"] .cr-kicker { background:#64369b; box-shadow:0 0 16px #c879ff70 }
+#catchReward[data-rarity="very-rare"] .cr-portrait::before { border:3px dashed #efc4ff; opacity:.85; box-shadow:0 0 22px #cc7cff }
+#catchReward[data-rarity="very-rare"] .cr-portrait { background:radial-gradient(circle,#dd9cff65,#b55eff30 52%,transparent 72%) }
+
+#catchReward[data-rarity="legendary"] {
+  --rarity:#ffe29a; --rarity-glow:#ffc34e; --cr-width:390px; --cr-portrait:174px; --cr-mark:"✷";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#97652a,#503616 59%,#22180e);
+}
+#catchReward[data-rarity="legendary"] .cr-card { border:6px double #ffe29a; border-radius:25px;
+  box-shadow:0 0 65px #ffbd52ad,inset 0 0 45px #e5a43285,0 12px 50px #000a }
+#catchReward[data-rarity="legendary"] .cr-kicker { background:linear-gradient(#ffeeb0,#e9af40); color:#42270d; padding-inline:20px; box-shadow:0 0 21px #ffe7a88a }
+#catchReward[data-rarity="legendary"] .cr-portrait { background:radial-gradient(circle,#ffdf8d80,#cb8c3350 53%,transparent 75%) }
+#catchReward[data-rarity="legendary"] .cr-portrait::before { border:5px double #ffeab0; opacity:.9; box-shadow:0 0 24px #ffcf62 }
+#catchReward[data-rarity="legendary"] .cr-portrait::after { content:""; position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,#ffeabb75 0deg 4deg,transparent 4deg 30deg);
+  mask:radial-gradient(circle,transparent 51%,#000 53% 68%,transparent 70%); z-index:-1 }
+
+#catchReward[data-rarity="mythical"] {
+  --rarity:#fff0ff; --rarity-glow:#e6a5ff; --cr-width:406px; --cr-portrait:180px; --cr-mark:"✧";
+  --rainbow:linear-gradient(115deg,#ff8f92,#ffe070,#8eefa5,#7ecbff,#d9a3ff,#ff8fca);
+}
+#catchReward[data-rarity="mythical"] .cr-card { border:5px solid transparent; border-radius:27px;
+  background:radial-gradient(ellipse at 50% 38%,#755d9d,#263750 51%,#191f39 78%) padding-box,var(--rainbow) border-box;
+  box-shadow:-16px 0 45px #ff9ea650,16px 0 45px #88d4ff65,0 0 62px #db9eff91,0 10px 50px #000b }
+#catchReward[data-rarity="mythical"] .cr-kicker { background:var(--rainbow); color:#292138; border-color:#fff5; padding-inline:20px; box-shadow:0 0 24px #e9d1ffaa }
+#catchReward[data-rarity="mythical"] .cr-portrait { background:conic-gradient(#ff9b9b99,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff9b9b99) }
+#catchReward[data-rarity="mythical"] .cr-portrait::before { inset:8px; background:radial-gradient(circle,#e9daffb0,#3c4969 72%); border:3px solid #fff7; opacity:1; box-shadow:0 0 28px #fff7 }
+#catchReward[data-rarity="mythical"] .cr-rays { background:conic-gradient(#ff8f9299,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff8f9299) }
+
+@media (max-height:540px), (max-width:420px) {
+  #catchReward .cr-card { padding:12px 12px 9px }
+  #catchReward .cr-portrait { width:min(var(--cr-portrait),130px); height:min(var(--cr-portrait),130px); margin:8px auto 2px }
+  #catchReward.big h2 { font-size:24px }
+  html.tv #catchReward .cr-card { zoom:1 }
+}
+@media (prefers-reduced-motion:reduce) {
+  #catchReward.show .cr-card { animation:none; transform:none }
+  #catchReward.big.show .cr-burst, #catchReward.rare.show .cr-rays { animation:none; transform:none; opacity:.7 }
+}
 
 .badge-award { display:grid; justify-items:center; gap:4px; padding:14px; color:#ffe5a0; background:radial-gradient(ellipse,#86652e66,#142833); border:1px solid #bc9a58; border-radius:12px }
 .badge-award i { display:grid; place-items:center; width:64px; height:64px; margin:2px; font:normal 38px/1 sans-serif; color:#d6f5ff; background:#267b94; border:5px double #ffe4a0; border-radius:50%; box-shadow:0 0 20px #f4c45e66 }
@@ -1985,7 +2067,7 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
   background:radial-gradient(ellipse at 38% 42%,#31565a,#142e38 80%);
 }
 .regionMap {
-  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px);
+  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px); max-width:calc(var(--map-cols)*180px); margin-inline:auto;
   grid-template-columns:repeat(var(--map-cols),minmax(0,1fr));
   grid-template-rows:repeat(var(--map-rows),minmax(70px,auto));
   gap:0; padding:0;
@@ -2019,12 +2101,6 @@ body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px) }
 
 .journalHint { padding:16px; border:1px solid #688583; border-radius:10px; background:#102b32 }
 .journalHint h4 { margin:0; color:#ffdf96; font-size:20px }
-.journalHint button { padding:8px 14px; font-size:16px }
-.mapGoalHint { display:flex; align-items:center; gap:12px; margin:0 0 10px; color:#d8e9df; text-align:left; font-size:15px }
-.mapGoalHint p { flex:1 }
-#journalLocalMap { width:min(34%,144px); height:auto; border:1px solid #688583; border-radius:6px; image-rendering:pixelated }
-.regionTile.goal { border-color:#aff1d5; box-shadow:inset 0 0 0 1px #aff1d5,0 0 8px #aff1d54d }
-.regionGoalPin { position:absolute; top:1px; right:5px; color:#bcf7dd; line-height:1; font-size:14px; text-shadow:0 1px 2px #0b2224 }
 
 #fieldMenu:not([hidden]),#journalQuick:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:6px }
 #fieldMoney { gap:5px }

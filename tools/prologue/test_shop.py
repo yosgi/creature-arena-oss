@@ -524,7 +524,8 @@ class Effects(unittest.TestCase):
         self.assertTrue(keys)
         self.assertNotIn('scyther', keys)
         z = Z('windmill_meadow')
-        self.assertTrue(ZONES[z].get('rain_pichu'))
+        self.assertFalse(ZONES[z].get('rain_pichu'))
+        self.assertTrue(ZONES[Z('tide_town')].get('rain_pichu'))
         f.sky = '小雨'
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
         keys = []
@@ -611,7 +612,6 @@ class Review(unittest.TestCase):
             (k,) = set(f.local[z])-before
             m = f.local[z][k]
             f.take(m)
-            f.requeue(m)
         self.assertEqual(base, len(f.local[z]))
         self.assertFalse([e for e in f.respawn if e[1] == z])
 

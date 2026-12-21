@@ -103,7 +103,7 @@ final class Controllers {
     func reset() { last = [] }
     private func poll() {
         guard let view = page else {return}
-        guard NSApp.isActive, view.window?.isKeyWindow == true, view.url?.host == "creature-arena.pages.dev" else {
+        guard NSApp.isActive, view.window?.isKeyWindow == true, (view.url?.host == "creature-arena.pages.dev" || view.url?.absoluteString.hasPrefix("http://127.0.0.1:18774/") == true) else {
             if hid.active { hid.active = false; hid.states = hid.states.map { _ in PadState() } }
             send([],to:view)
             return

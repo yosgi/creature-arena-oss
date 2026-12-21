@@ -25,13 +25,14 @@ from spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
 # 只有这间屋子允许非对战的剧情点彼此靠近（屋子太小）。对战地点在这里照样要守规矩。
 CRAMPED = {(Z('room.maple_station'), frozenset(pair)) for pair in
            [('chestnut', 'ticket_window'), ('old_mailbox', 'platform_bench'), ('old_mailbox', 'door0')]}
-# 早就有的一对：星落湖拉普拉斯的藏身处（plan_trail 算出来的）离一棵居合斩小树 2 格。挪它要整条足迹跟着变，这次不动。
-CRAMPED.add((Z('starfall_lake'), frozenset(('elite7', 'cut#14'))))
+# 废网与泉眼相邻，渡口仍留在可以骑乘的栈道上。
+CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
+               [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
 # CRAMPED 里的点对至少也要隔这么远。
 CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
 MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'photo', 'flowers', 'nest', 'flute',
-               'elite5', 'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
+               'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
                'hatch_nest', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']
 
@@ -99,6 +100,8 @@ def points():
 
 def need(a, b):
     """两点之间至少隔几格（0 = 不要求）。"""
+    if {a[4],b[4]} == {'lake_net','spring'}:
+        return 1
     if a[4] == b[4] or {a[4], b[4]} == {'tide', 'tide_rematch'} or {a[4], b[4]} == {'wind', 'wind_rematch'}:
         return 0
     kinds = {a[0], b[0]}
@@ -176,7 +179,7 @@ class Separation(unittest.TestCase):
             fights = battle_cells(z)
             for a, b in ((door, (x, y)), ((x, y), door), (tuple(STROLLS[n]), door)):
                 for c in walk_cells(center(*a), *b, z):
-                    gap = min(cheb(c, q) for q in fights)
+                    gap = min((cheb(c, q) for q in fights), default=float("inf"))
                     edge = min(cheb(c, a), cheb(c, b))
                     self.assertGreaterEqual(gap, 2 if edge <= 2 else REST+1, (person[0], a, b, c))
 
@@ -207,7 +210,12 @@ class Walkable(unittest.TestCase):
                     continue
                 if z not in reach:
                     reach[z] = reachable(z)
-                self.assertIn(q, reach[z], (REGION_IDS[z], name))
+                if name in ('lake_island','suicune'):
+                    from regions import LAKE_ISLAND, route
+                    self.assertNotIn(q,reach[z])
+                    self.assertTrue(route(center(*LAKE_ISLAND),center(*q),z,True))
+                else:
+                    self.assertIn(q,reach[z],(REGION_IDS[z],name))
 
     def test_moved_points(self):
         for k in MOVED_SPOTS:

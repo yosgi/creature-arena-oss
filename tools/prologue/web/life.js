@@ -1,5 +1,4 @@
 import {gymSign} from './places.js'
-import {goalBadge} from './signs.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
@@ -142,8 +141,8 @@ export function residents(art,objects,people,me,t) {
   }
 }
 
-export function clockLabel(minutes) {
-  return (minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+export function clockLabel(minutes, day) {
+  return (Number.isInteger(day) ? '第'+day+'天　' : '')+(minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 
 // Keep each street recognisable even before the player sees a shopkeeper.
@@ -265,7 +264,7 @@ function tideStage(art,u,v) {
   rect(u-10,v+13,20,2,'#815840')
 }
 
-export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
+export function landmarks(art,c,objects,trip,view,me,t,ids) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   for(const s of trip.spots){
@@ -273,7 +272,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
     const k=s.id, bob=Math.sin(t*2+u)
-    const mark=s.kind==='gym'?'#ffe591':s.kind==='legend'?'#e8cbff':'#ffce86'
     if(k==='bridge'){
       const n=s.done?10:trip.building?Math.ceil(10-trip.building*.75):2
       for(let i=0;i<10;i++){
@@ -312,30 +310,69 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
       if(s.done)oval(u-19,v-24,6,4,'#d9b860')
       for(let j=0;j<5;j++)oval(u-19+Math.sin(j*2)*22,v-84+Math.cos(j*3)*8,16,11,['#c9532a','#e39a35','#a8382a'][j%3])
     }
+    if(k==='lake_shore' && s.rainbow){
+      c.save()
+      c.globalAlpha=.64
+      for(const [i,color] of ['#ed838d','#f1c476','#f3e78b','#9cdda4','#83d2ee','#ba9de6'].entries()){
+        c.beginPath()
+        c.moveTo(u+6,v+i*1.8)
+        c.quadraticCurveTo(u+72,v-47+i*1.8,u+145,v+i*1.8)
+        c.strokeStyle=color
+        c.lineWidth=2.2
+        c.stroke()
+      }
+      c.restore()
+    }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       // ---- 第二章 ----
-      const pin=()=>{if(!s.done){const top=v-(k==='ahe_mother'?44:24)+bob*2;glow(u,top,9,'#ffce86aa');rect(u-1,top-4,2,8,'#ffce86');rect(u-4,top-1,8,2,'#ffce86')}}
-      let marked=false
-      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);pin();return}
-      if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);pin();return}
+      if(k==='lake_shore'||k==='lake_island'){
+        const onIsland=me[0]>=39*24 && me[1]>=29*24 && me[1]<32*24
+        const riding=trip.lakeRides?.some(ride=>ride &&
+          Math.abs(ride[0]+(ride[2]-ride[0])*ride[4]-me[0])<22 &&
+          Math.abs(ride[1]+(ride[3]-ride[1])*ride[4]-me[1])<22)
+        if(!riding && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
+        return
+      }
+      if(k==='lake_net'){
+        sprite(ids.lapras,u,v,2,'Idle',.9)
+        for(const x of [u-26,u+24]){
+          rect(x-3,v-19,6,21,'#533729')
+          rect(x-2,v-19,4,17,'#a77c52')
+        }
+        line(u-23,v-15,u+26,v-12,'#695043',5)
+        for(let j=-2;j<=2;j++){
+          line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
+          line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
+        }
+        art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
+        art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
+        return
+      }
+      if(k==='ranch_fraud'){
+        art.hero(s.trainer,u,v,face(u,v),null,.95)
+        art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
+        return
+      }
+      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
+      if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_mailbox'){
         rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
-        rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');pin();return
+        rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');return
       }
       if(k==='ticket_window'){
         rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
-        rect(u-16,v-34,32,6,'#b2462e');rect(u-4,v-12,8,3,'#f6e6c2');pin();return
+        rect(u-16,v-34,32,6,'#b2462e');rect(u-4,v-12,8,3,'#f6e6c2');return
       }
       if(k==='platform_bench'){
         rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
         if(trip.evidence?.length)for(const [n,h] of trip.evidence.entries())rect(u-10+n*10,v-14,7,5,h==='mailbox'?'#f5dca1':'#e8742c')
-        pin();return
+        return
       }
       if(k==='letter_pile'){
         for(let j=0;j<6;j++)rect(u-14+(j%3)*9,v-6-Math.floor(j/3)*5,9,5,j%2?'#f5e6c8':'#e8d6b0')
         rect(u-3,v-14,8,5,'#fff6dc');oval(u+1,v-12,1.5,1.5,'#b2462e')
-        pin();return
+        return
       }
       if(k==='lost_prints0'||k==='lost_prints1'){
         // 小爪印：一串朝下一处线索的方向。
@@ -348,7 +385,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
       }
       if(k==='xiaoman'||k==='xiaoman_tent'||k==='tent_keeper'){
         art.hero(k==='tent_keeper'?7:5,u,v,0,null,.95)
-        if(!s.done){const top=v-44+bob*2;glow(u,top,9,'#ffce86aa');rect(u-1,top-4,2,8,'#ffce86');rect(u-4,top-1,8,2,'#ffce86')}
         return
       }
       if(k==='hatch_nest'){
@@ -387,9 +423,21 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
           c.globalAlpha=1
         }
       }else if(s.form){
+        if(k==='road'){
+          const sleeping=!s.roadMoving
+          const anim=sleeping&&art.imgs[ids[s.form]+'Sleep']?'Sleep':s.roadWalking?'Walk':'Idle'
+          const size=art.imgs[ids[s.form]+anim]?.bounds
+          const scale=size?Math.min(2.1,72/Math.max(size.width,size.height)):1.7
+          sprite(ids[s.form],u,v,0,anim,scale)
+          if(sleeping){
+            c.fillStyle='#fff8cc';c.font='bold 11px system-ui'
+            c.fillText('Z z',u+16,v-37+bob*2)
+          }
+          return
+        }
         const boss=s.kind==='boss'||s.kind==='legend'
         const size=art.imgs[ids[s.form]+'Idle']?.bounds
-        const scale=size?Math.min(2,((k==='road'&&!s.done)?76:boss?50:34)/Math.max(size.width,size.height)):1
+        const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
         const slide=k==='bay'?Math.sin(t*1.1)*(26-5*s.freed):s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(k==='bay'){
           oval(u,v-2,37,10,'#27526888')
@@ -400,8 +448,9 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
           for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
-        const px=u+slide-(tideGym?12:0), py=v+(k==='road'?0:bob*2)-(tideGym?6:0)
+        const px=u+slide-(tideGym?12:0), py=v+bob*2-(tideGym?6:0)
         sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&s.fed?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
         if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
         if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
@@ -409,12 +458,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
           art.hero(look,x,y,face(x,y),null,.95)
         }
         if(k==='wind'||k==='wind_rematch')art.hero(9,u+29,v-6,face(u+29,v-6),null,.95)
-        if(s.id===goal && !s.done && size){
-          goalBadge(c,px,py,size.height*scale,t)
-          marked=true
-        }
-        if(k==='road' || k==='school') {
-          c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText(k==='road'?'Z z':'…',u+12,v-37+bob*2)
+        if(k==='school') {
+          c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText('…',u+12,v-37+bob*2)
         }
       }else if(k==='nest'){
         const chase=trip.swarm && d<210
@@ -424,14 +469,9 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,goal) {
       }else if(k==='timber'||k==='flute'){
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
       }else if(k==='well'||k==='spring'||k==='ford'){
-        oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,'#82cbd7')
+        oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
       }else if(k!=='desk'&&k!=='honey'&&k!=='fruit'){
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
-      }
-      if(!marked && !s.done && (!s.hidden || s.stage===0 || d<95)){
-        const top=v-(s.kind==='boss'||s.kind==='legend'?55:s.kind==='gym'?42:22)+bob*2
-        glow(u,top,10,mark+'aa')
-        rect(u-1,top-4,2,8,mark);rect(u-4,top-1,8,2,mark)
       }
     }])
   }

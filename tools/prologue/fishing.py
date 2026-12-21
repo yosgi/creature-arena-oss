@@ -4,7 +4,8 @@ from pathlib import Path
 
 TABLE = json.loads((Path(__file__).resolve().parent/'progression.json').read_text(encoding='utf-8'))['fishing']
 
-TIERS = ('loot', 'common', 'rare')
+TIERS = ('loot', 'common', 'rare', 'very-rare')
+RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}
 KEYS = ('a', 'b', 'x', 'y')
 
 
@@ -66,16 +67,22 @@ def schedule(rng, bait):
     return nibbles, bite, TABLE['window_bait' if bait else 'window']
 
 
-def outcome(rng, bait, coast, night):
-    """咬钩时决定收获：('loot', 道具, 数量) 或 ('common' / 'rare', 物种键, 等级下限, 等级上限)。"""
-    weights = TABLE['outcomes_bait' if bait else 'outcomes']
+def outcome(rng, bait, coast, night, region=None):
+    """咬钩时决定收获：('loot', 道具, 数量) 或 ('common' / 'rare' / 'very-rare', 物种键, 等级下限, 等级上限)。"""
+    pool = TABLE['regions'].get(region, {}).get('night' if night else 'day')
+    if pool:
+        weights = pool.get('weights', TABLE['regional_weights'])['bait' if bait else 'plain']
+    else:
+        weights = TABLE['outcomes_bait' if bait else 'outcomes']
     tier = rng.choices(TIERS, [weights[t] for t in TIERS])[0]
     if tier == 'loot':
         rows = TABLE['loot']
         item, low, high, _ = rng.choices(rows, [r[3] for r in rows])[0]
         return tier, item, rng.randint(low, high)
-    if tier == 'common':
+    if pool:
+        key = pool[tier]
+    elif tier == 'common':
         key = rng.choice(TABLE['common']['coast' if coast else 'inland'])
     else:
-        key = TABLE['rare'][('coast' if coast else 'inland') + ('_night' if night else '_day')]
+        key = TABLE['very-rare'][('coast' if coast else 'inland') + ('_night' if night else '_day')]
     return tier, key, *TABLE['levels']

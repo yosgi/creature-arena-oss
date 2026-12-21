@@ -108,7 +108,7 @@ class FieldSpread(unittest.TestCase):
 
     def test_town_starters_keep_clear_of_people(self):
         f = Field([dict(partner=0), dict(partner=1)], False, seed=1)
-        starters = [m for m in f.local[TOWN].values() if m['key'] in ('mareep', 'sentret', 'pichu') and math.dist(m['home'], HOME) < 80]
+        starters = [m for m in f.local[TOWN].values() if math.dist(m['home'], HOME) < 80]
         self.assertEqual(3, len(starters))
         for m in starters:
             self.assertGreaterEqual(min(chebyshev(m['home'], a) for a in anchors(TOWN)), 2, m['key'])
@@ -162,19 +162,17 @@ class FieldSpread(unittest.TestCase):
         left = sorted(f.local[z].values(), key=lambda m: m['home'][0])[:6]
         for m in left:
             f.take(m)
-            f.requeue(m)
         before = set(f.local[z])
         f.now += 40
         f.players[0]['moving'] = True
         f.tick(.1)
-        fresh = [m for k, m in f.local[z].items() if k not in before]
-        self.assertEqual(6, len(fresh))
-        others = [m['pos'] for k, m in f.local[z].items() if k in before]
-        for m in fresh:
-            self.assertGreater(min(math.dist(m['home'], o) for o in others), 2*TILE)
-            self.assertNotIn(cell(m['home']), guard(z))
-            self.assertGreater(min(math.dist(m['home'], p['pos']) for p in f.players), (CLEAR+.5)*TILE)
-        self.assertGreater(nearest([m['home'] for m in fresh]), 2*TILE)
+        self.assertEqual(before, set(f.local[z]))
+        from life import HOUR
+        f.life.offset += 24 * HOUR
+        f.ensure_wild_day(z)
+        self.assertEqual(POPULATION,len(f.local[z]))
+        self.assertFalse(before & set(f.local[z]))
+        self.assertGreater(nearest(self.homes(f,z)),40)
 
 
 @unittest.skipUnless(shutil.which('node'), 'node not installed')

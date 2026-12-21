@@ -8,11 +8,11 @@ HABITATS = [
     ('月见洞', 'zubat gastly abra mawile sableye larvitar onix'),
     ('赤岩谷', 'houndour magby growlithe cyndaquil vulpix charmander flareon'),
     ('常青林', 'caterpie weedle chikorita bulbasaur mankey pinsir heracross'),
-    ('风车草原', 'mareep ponyta nidoran-m pichu swablu jolteon snorlax'),
-    ('牧场', 'sentret igglybuff farfetchd togepi kangaskhan ralts espeon'),
+    ('风车草原', 'ponyta nidoran-m hoppip swablu torchic jolteon snorlax'),
+    ('牧场', 'mareep igglybuff sentret togepi kangaskhan ralts espeon'),
     ('星落湖', 'wooper psyduck marill totodile mudkip dratini lapras'),
     ('岩岸', 'geodude trapinch rhyhorn kabuto aron larvitar onix'),
-    ('潮汐镇', 'meowth sentret mareep pichu torchic eevee ditto'),
+    ('潮汐镇', 'meowth psyduck marill pichu seel eevee ditto'),
     ('白沙滩', 'shellder marill psyduck squirtle mudkip eevee dratini'),
     ('沉船湾', 'wooper shellder shuppet gastly kabuto sableye lapras'),
 ]
@@ -255,7 +255,7 @@ SPECIES_LEVELS.update(CHAPTER5_LEVELS)
 ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
 
 
-EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther'}
+EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther','farfetchd'}
 
 def species():
     wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
@@ -309,6 +309,22 @@ _EXPORT = read('tools/prologue/field_catalog.json')
 CATALOG = {k:v[:7] for k,v in _EXPORT.items() if k in FORMS}
 FORM_STATS = {k:v[7] if len(v)>7 else v[3:6] for k,v in _EXPORT.items() if k in FORMS}
 ROOT = {form:k for k,line in LINES.items() for form in line}
+
+# Presentation rarity follows the existing encounter ranks; legendary and
+# mythical species have their own category regardless of acquisition method.
+LEGENDARY_FORMS = {'raikou', 'entei', 'suicune', 'ho-oh', CHAPTER3_LEGEND, CHAPTER4_LEGEND, CHAPTER5_LEGEND}
+MYTHICAL_FORMS = {'mew'}
+
+def partner_rarity(form, rank=None):
+    if form in MYTHICAL_FORMS:
+        return 'mythical'
+    if form in LEGENDARY_FORMS:
+        return 'legendary'
+    if rank is None:
+        root = ROOT.get(form, form)
+        rank = min((pool.index(root) for pool in POOLS if root in pool), default=0)
+    return 'very-rare' if rank >= 5 else 'rare' if rank >= 3 else 'normal'
+
 
 def unit(mon,health=1):
     key=mon['key']

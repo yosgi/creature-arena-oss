@@ -174,7 +174,7 @@ class Pools(unittest.TestCase):
                 low, high = CHAPTER5_SPECIES[m['key']][2]
                 self.assertTrue(low <= m['level'] <= high, m)
                 self.assertEqual(POOLS[z].index(m['key']), m['rank'])
-            self.assertEqual(set(POOLS[z]), {m['key'] for m in f.local[z].values()} & set(POOLS[z]), zid)
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(POOLS[z]), zid)
         for key, v in CHAPTER5_SPECIES.items():
             self.assertEqual(v[4], temper(key), key)
             self.assertEqual(v[4] == 'aggressive', key in AGGRESSIVE, key)

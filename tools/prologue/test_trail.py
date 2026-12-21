@@ -2,7 +2,7 @@
 import unittest
 from math import dist
 from wild import Field, SPOTS, center, route
-from journey import TRAILS, TRAIL_STAY, TRAIL_WHEN
+from journey import TRAILS, TRAIL_STAY
 from regions import Z
 import saves
 
@@ -33,7 +33,7 @@ class Trail(unittest.TestCase):
         return next(s for s in self.f.view(i)['trip']['spots'] if s['id'] == key)
 
     def test_marks_are_spread_and_reachable(self):
-        self.assertEqual(26, len(TRAILS))
+        self.assertEqual({'elite9'}, set(TRAILS))
         for key, pts in TRAILS.items():
             z = SPOTS[key]['z']
             for a, b in zip(pts, pts[1:]):
@@ -103,6 +103,56 @@ class Trail(unittest.TestCase):
         self.assertEqual('persian', self.spot('elite9')['form'])
         self.assertFalse(self.spot('elite9')['hidden'])
 
+    def test_elite_victory_captures_once_per_week_and_persists(self):
+        from tempfile import TemporaryDirectory
+        from test_saves import room, restored
+        key = 'elite9'
+        with TemporaryDirectory() as folder:
+            r=room(folder)
+            f=self.f=r.game.field
+            for i in (0,1):f.act(i,'dismiss',None)
+            f.seen[0]['trail:'+key]=4
+            a=self.look(key)
+            f.act(0,'resolve',[a['ticket'],'fight'])
+            f.finish_trial(f.fights[0],'B')
+            self.assertFalse(f.elite_captured_this_week(key))
+            self.assertIsNotNone(f.nearest(0,key))
+            f.close_result(0)
+            a=self.look(key)
+            f.act(0,'resolve',[a['ticket'],'fight'])
+            ally=self.look(key,1)
+            elite=f.fights[0]
+            f.finish_trial(elite,'A')
+            self.assertTrue(f.elite_captured_this_week(key))
+            self.assertEqual(dict(level=elite.foe['level'],boxed=False),f.results[0]['eliteCapture'])
+            self.assertEqual('persian',f.books[0][-1]['form'])
+            self.assertEqual([10,10],[bag['balls'] for bag in f.life.bags])
+            self.assertIsNone(f.panel[1])
+            f.act(1,'resolve',[ally['ticket'],'fight'])
+            f.begin_trial(1,key,False)
+            self.assertIsNone(f.fights[1])
+            self.assertEqual([2,1],list(map(len,f.books)))
+            r.save()
+            back=restored(r.path).game.field
+            for i in (0,1):
+                self.assertIsNone(back.nearest(i,key))
+            self.assertEqual(key,back.books[0][-1]['bond'])
+            from life import HOUR
+            back.life.offset += 6*24*HOUR
+            self.assertTrue(back.elite_captured_this_week(key))
+            back.life.offset += 24*HOUR
+            self.assertFalse(back.elite_captured_this_week(key))
+            for i in (0,1):
+                self.assertEqual(0,back.trail_stage(i,key))
+                self.assertIsNotNone(back.nearest(i,key))
+            back.seen[1]['trail:'+key]=4
+            self.f=back
+            a=self.look(key,1)
+            back.act(1,'resolve',[a['ticket'],'fight'])
+            back.finish_trial(back.fights[1],'A')
+            self.assertEqual([2,2],list(map(len,back.books)))
+            self.assertTrue(back.elite_captured_this_week(key))
+
     def test_walking_away_spoils_the_wait(self):
         f = self.f
         a = self.follow_to_den('elite9')
@@ -121,26 +171,11 @@ class Trail(unittest.TestCase):
         f.tick(TRAIL_STAY[1]+.1)
         self.assertEqual(4, f.trail_stage(0, 'elite9'))
 
-    def test_night_and_tide_conditions(self):
-        f = self.f
-        self.assertEqual('night', TRAIL_WHEN['elite0'])
-        a = self.follow_to_den('elite0')
-        self.assertEqual([], a['buttons'])
-        self.assertIn('天黑', a['text'])
-        f.panel[0] = None
-        f.life.offset = 22*20-f.now
-        a = self.look('elite0')
-        self.assertEqual(['wait'], [c for c, _ in a['buttons']])
-        f.act(0, 'resolve', [a['ticket'], 'wait'])
-        f.life.offset = 10*20-f.now   # 天亮了，它不会出来
-        f.tick(.2)
-        self.assertIsNone(f.lurk[0])
-
     def test_old_saves_keep_seen_elites_revealed(self):
         f = self.f
-        f.seen[0]['elite3'] = '隐秘足迹'
-        self.assertEqual(4, f.trail_stage(0, 'elite3'))
-        self.assertEqual(0, f.trail_stage(1, 'elite3'))
+        f.seen[0]['elite9'] = '隐秘足迹'
+        self.assertEqual(4, f.trail_stage(0, 'elite9'))
+        self.assertEqual(0, f.trail_stage(1, 'elite9'))
 
     def test_hidden_elite_sends_no_battle_data(self):
         import wild
@@ -152,11 +187,11 @@ class Trail(unittest.TestCase):
 
     def test_no_auto_walk_to_next_mark(self):
         f = self.f
-        self.look('elite3')
+        self.look('elite9')
         f.panel[0] = None
-        f.act(0, 'site', 'elite3')
+        f.act(0, 'site', 'elite9')
         self.assertFalse(f.walk_to[0])
-        self.assertEqual(1, f.trail_stage(0, 'elite3'))
+        self.assertEqual(1, f.trail_stage(0, 'elite9'))
 
     def test_progress_survives_checkpoint(self):
         f = self.f

@@ -14,7 +14,7 @@ import journey
 import saves
 from chapter2 import STORY, SEARCH, fresh_state, HALVES
 from field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
-from journey import SPOTS, TRAILS
+from journey import SPOTS
 from life import HOUR
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
                      clear, near_gate, route, zone_look)
@@ -205,15 +205,7 @@ class Pools(unittest.TestCase):
 
 
 class Encounters(Helpers, unittest.TestCase):
-    def test_elites_and_boss(self):
-        e14, e15 = SPOTS['elite14'], SPOTS['elite15']
-        self.assertEqual((LANE, 'alleyhound', 12), (e14['z'], e14['form'], e14['level']))
-        self.assertIn('饭盒', e14['hint'])
-        self.assertEqual((WASTE, 'locoshell', 13), (e15['z'], e15['form'], e15['level']))
-        self.assertIn('水垢', e15['hint'])
-        for k in ('elite14', 'elite15'):
-            for q in TRAILS[k]:
-                self.assertTrue(route(center(32, 24), center(*q), SPOTS[k]['z'], True), (k, q))
+    def test_hound_boss(self):
         h = SPOTS['hound']
         self.assertEqual((WASTE, 'boss', 'lanewarden', 13), (h['z'], h['kind'], h['form'], h['level']))
 

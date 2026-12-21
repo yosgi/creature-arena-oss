@@ -1,0 +1,228 @@
+"""Shared Starfall Lake encounter and a two-way Lapras crossing."""
+from math import dist
+
+from encounter import member
+from regions import Z, LAKE_SHORE, LAKE_ISLAND, center
+
+LAKE = Z('starfall_lake')
+FIRST = 'lake_first'
+NET = 'lake_net'
+SHORE = 'lake_shore'
+ISLAND = 'lake_island'
+LEGEND = 'suicune'
+LAPRAS = 'lake_lapras'
+AFTERMATH = 'lake_aftermath'
+RESCUE = 'lake_rescue'
+STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, 'spring', 'lake_welcome'}
+SITES = {FIRST, NET, SHORE, ISLAND}
+RAIN = {'小雨', '阵雨', '雷雨'}
+RIDE_TIME = 2.4
+
+INTRO = (
+    ('旁白', '栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。'),
+    ('水君', '（意念）人类在岸上留下废网，让污水流进湖里。大自然已经千疮百孔，你们还要拿走什么？'),
+    ('A', '我们什么也没拿。你愿意让我们看看这湖出了什么事吗？'),
+    ('水君', '（意念）你们总说自己与别人不同。来，让我看看你们会怎么出手。'),
+)
+DEFEAT = (
+    ('旁白', '水君只掀起一阵浪，两人的伙伴就被打倒了。它踏着水面退到湖心的小岛上。'),
+    ('A', '一招都接不住……现在追过去也没用。'),
+    ('B', '它刚才说了废网。看，南岸的泉眼旁边有东西在撞木桩。'),
+    ('A', '去看看。等知道发生了什么，再去找它。'),
+)
+NET_LINES = (
+    ('旁白', '一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。'),
+    ('B', '先别拉。它越挣扎，绳子就收得越紧。'),
+    ('黑衣人', '手拿开。这只拉普拉斯是我们先找到的。网也是我们的。'),
+    ('A', '你们把它绑成这样，还说它是你们的？'),
+    ('黑衣人', '我们找的是能横渡这片湖的宝可梦。你非要插手，就赢了再跟我谈。'),
+)
+FREE = (
+    ('黑衣人', '把网扔了。回去就说，渡湖的办法得另找。'),
+    ('旁白', '黑衣人退进芦苇。两人解开木桩上的绳结，把废网整张拖上了岸。'),
+    ('B', '好了，前鳍能动了。你可以回湖里去。'),
+    ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
+    ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
+)
+REMATCH = (
+    ('水君', '（意念）泉眼的水又流动了。拉普拉斯也自己选择了跟你们来。'),
+    ('B', '那张网已经拖上岸了。它再也困不住谁。'),
+    ('A', '我们想再跟你打一场。这次，能听完我们的话吗？'),
+    ('水君', '（意念）我听见了。来吧，这一次，让你们的伙伴自己回应。'),
+)
+
+
+class LakeStory:
+    def init_lake(self):
+        self.lake_rides = [None, None]
+
+    def lake_visible(self, key):
+        met = FIRST in self.flags
+        rescued = NET in self.flags
+        if key == FIRST:
+            return not met
+        if key == NET:
+            return met and not rescued
+        if key == SHORE:
+            return rescued
+        if key == LEGEND:
+            return LAPRAS in self.flags and self.sky in RAIN
+        return LAPRAS in self.flags
+
+    def migrate_lake_claims(self):
+        """Recover the recipient of the former one-per-room Lapras reward."""
+        if LAPRAS not in self.flags:
+            return
+        for i in range(len(self.books)):
+            if self.story_claimed(i,LAPRAS):
+                self.seen[i]['caught:'+LAPRAS] = True
+        if any(self.story_claimed(i,LAPRAS) for i in range(len(self.books))):
+            return
+        # Old clients could strip the bond on reload. The recipient's personal
+        # reward entry immediately preceded the shared rescue entry.
+        owners = []
+        for i, log in enumerate(self.log):
+            if any(a in ('拉普拉斯加入队伍','拉普拉斯传送到电脑箱') and b == self.flags[LAPRAS]
+                   for a,b in zip(log,log[1:])):
+                owners.append(i)
+        if not owners:
+            owners = [i for i,book in enumerate(self.books)
+                      if any(m.get('form') == 'lapras' and m.get('area') == LAKE for m in book)]
+        if len(owners) == 1:
+            self.seen[owners[0]]['caught:'+LAPRAS] = True
+
+    def lake_point(self, i, key, ticket):
+        from journey import SPOTS
+        buttons = []
+        rainbow = self.sky in RAIN
+        if key == FIRST:
+            title, rows = '水君', INTRO
+            if key not in self.busy_sites:
+                buttons = [['accept', '迎战水君']]
+        elif key == AFTERMATH:
+            title, rows = '水君去了湖心', DEFEAT
+        elif key == NET:
+            title, rows = '泉眼旁的拉普拉斯', NET_LINES
+            if key not in self.busy_sites:
+                buttons = [['fight', '挑战黑衣人']]
+        elif key == 'lake_welcome':
+            title = '新的同行伙伴'
+            rows = (('A', '拉普拉斯，欢迎你。'),
+                    ('B', '它在看湖心。等下雨了，我们到栈道那边看看。'))
+        elif key == 'spring':
+            title = '星落湖的泉眼'
+            rows = (('旁白', '废网已经拖上岸，清水从石缝里流了出来。' if NET in self.flags else
+                     '积水发黑。绳结从泉边的木桩一直拖到拉普拉斯的鳍上。'),)
+        elif key == RESCUE or key == SHORE and LAPRAS not in self.flags:
+            title, rows = '拉普拉斯', FREE
+            if NET in self.flags and not self.shared_story_claimed(LAPRAS):
+                buttons = [['join', '邀请拉普拉斯加入队伍']]
+        elif key in (SHORE, ISLAND):
+            title = '湖心航线'
+            if key == ISLAND:
+                rows = (('B', '拉普拉斯在等我们。想回岸边，随时都能走。'),)
+                buttons = [['ride', '骑拉普拉斯回岸']]
+            elif rainbow:
+                rows = (
+                    ('旁白', '雨点落在水面上，泉水上方浮起一道低低的彩虹，另一头正落在湖心的小岛上。'),
+                    ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND) else '拉普拉斯，我们再去岛上看看吧。'),
+                    ('旁白', '拉普拉斯靠近栈道，把背贴到水边。'),
+                )
+                buttons = [['ride', '骑拉普拉斯沿彩虹登岛']]
+            else:
+                rows = (('B', '今天看不清去小岛的路。下雨的时候，再来看看吧。'),)
+            if key == SHORE and NET in self.flags and not self.shared_story_claimed(LAPRAS):
+                rows += (('旁白', '拉普拉斯靠近你，愿意和你一起冒险。'),)
+                buttons.append(['join', '邀请拉普拉斯加入队伍'])
+        elif key == LEGEND and not self.lake_visible(LEGEND):
+            title = '湖心小岛'
+            rows = (('旁白', '水君已经加入了队伍。' if self.shared_story_claimed(LEGEND) else
+                     '水君离开了湖心。等下一场雨再来吧。'),)
+        else:
+            title = '水君'
+            won = self.seen[i].get(LEGEND) == '胜利'
+            caught = self.shared_story_claimed(LEGEND)
+            rows = (('水君', '（意念）湖会记得你们今天做的事。'),) if won or caught else REMATCH
+            if won and not caught:
+                rows += (('旁白', '水君停在你面前，等着你的决定。'),)
+                if self.life.bags[i]['balls'] > 0 and not self.ch4_holding(i):
+                    buttons = [['befriend', '邀请水君同行 · 1 球']]
+                else:
+                    rows += (('旁白', '需要随身携带一颗精灵球才能邀请它。'),)
+            elif not won and not caught and key not in self.busy_sites:
+                buttons = [['fight', '再次挑战水君']]
+        form = SPOTS[key]['form'] if key in SPOTS else ''
+        return self.story_panel(dict(ticket=ticket,id=key,title=title,text=self.tide_lines(rows),
+                                     buttons=buttons,form=form,level=0))
+
+    def lake_record(self, message):
+        for seat in ([0] if self.solo else [0, 1]):
+            self.record(seat, message)
+        self.want_save = True
+
+    def lake_resolve(self, i, key, cmd):
+        from journey import SPOTS
+        p = self.players[i]
+        s = SPOTS[NET] if key == RESCUE else self.nearest(i,key)
+        reach = 80 if key == FIRST else 46
+        if p['region'] != LAKE or not s or dist(p['pos'],center(s['x'],s['y'])) > reach:
+            return
+        if cmd in ('accept','fight'):
+            self.request(i,key,team=False)
+        elif cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags and not self.shared_story_claimed(LAPRAS):
+            self.seen[i]['caught:'+LAPRAS] = True
+            self.add_mon(i,dict(member('lapras',7,LAKE),bond=LAPRAS),source='gift',rare=True)
+            if LAPRAS not in self.flags:
+                self.flags[LAPRAS] = '拉普拉斯愿意载两位训练家横渡星落湖。'
+                self.lake_record(self.flags[LAPRAS])
+            self.want_save = True
+            self.notice(i, '拉普拉斯已加入队伍或寄放到电脑箱。')
+            self.tide_open(i, 'lake_welcome')
+        elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
+            self.start_lake_ride(i,key == ISLAND)
+
+    def lake_trial_result(self, i, key, outcome):
+        if key == FIRST and outcome == 'B' and FIRST not in self.flags:
+            self.flags[FIRST] = '水君击败了我们，退到湖心小岛。'
+            self.lake_record(self.flags[FIRST])
+            self.results[i]['lakeStory'] = AFTERMATH
+        elif key == NET and outcome == 'A' and NET not in self.flags:
+            self.flags[NET] = '打败了黑衣人，解开了拉普拉斯身上的废网。'
+            self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'
+            self.lake_record(self.flags[NET])
+            self.results[i]['lakeStory'] = RESCUE
+
+    def start_lake_ride(self, i, returning):
+        start,end = (LAKE_ISLAND,LAKE_SHORE) if returning else (LAKE_SHORE,LAKE_ISLAND)
+        for seat in ([0,1] if self.solo else [i]):
+            self.stop(seat)
+            self.lake_rides[seat] = (self.now, center(*start), center(*end))
+            self.grace[seat] = max(self.grace[seat],self.now + RIDE_TIME + 4)
+            self.changes[seat] += 1
+
+    def tick_lake(self):
+        if self.tide_story['active']:
+            for i,panel in enumerate(self.panel):
+                if panel and panel[0] == LEGEND and not self.lake_visible(LEGEND):
+                    self.panel[i] = None
+                    self.changes[i] += 1
+                    if self.sky not in RAIN:
+                        self.notice(i,'雨停了，水君离开了湖心。')
+        for i,ride in enumerate(self.lake_rides):
+            if not ride or self.now < ride[0]+RIDE_TIME:
+                continue
+            self.lake_rides[i] = None
+            end = ride[2]
+            if self.solo and i:
+                end = self.companion_landing(end,LAKE,i)
+            self.players[i].update(pos=end, moving=False)
+            self.changes[i] += 1
+            self.want_save = True
+
+    def lake_view(self, z):
+        if z != LAKE:
+            return {}
+        return dict(lakeRides=[
+            [*ride[1],*ride[2],min(1,(self.now-ride[0])/RIDE_TIME)] if ride else None
+            for ride in self.lake_rides
+        ])

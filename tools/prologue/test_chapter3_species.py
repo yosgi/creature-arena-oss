@@ -69,10 +69,10 @@ class Mix(unittest.TestCase):
         # 原创的：野外 6 族 + 传说千年心木，共 12 个形态都在第三章的包里。
         self.assertEqual(set(NEW_FORMS), {f for k in CHAPTER3_ORIGINAL for f in LINES[k]})
         self.assertEqual(12, len(NEW_FORMS))
-        # 借用的：不在家乡 12 片、第一章、第二章里；也不是车站主题的电、钢系。
+        # 毽子草在审核后的风车草原和第三章都出现；其他借用物种此前不出现。
         home = set().union(*POOLS[:HOME_ZONES])
+        self.assertEqual({'hoppip'}, reused & home)
         for key in reused:
-            self.assertNotIn(key, home, key)
             self.assertNotIn(key, CHAPTER1_SPECIES, key)
             self.assertNotIn(key, CHAPTER2_SPECIES, key)
             self.assertNotIn(key, NEW_FORMS)
@@ -153,7 +153,7 @@ class Pools(unittest.TestCase):
                 low, high = CHAPTER3_SPECIES[m['key']][2]
                 self.assertTrue(low <= m['level'] <= high, m)
                 self.assertEqual(POOLS[z].index(m['key']), m['rank'])
-            self.assertEqual(set(POOLS[z]), {m['key'] for m in f.local[z].values()} & set(POOLS[z]), zid)
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(POOLS[z]), zid)
         for key, v in CHAPTER3_SPECIES.items():
             self.assertEqual(v[4], temper(key), key)
             self.assertEqual(v[4] == 'aggressive', key in AGGRESSIVE, key)

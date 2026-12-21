@@ -34,7 +34,7 @@ GEARS = ('gear0', 'gear1')
 MARKS = (('chase_a0', 'chase_a1'), ('chase_b0', 'chase_b1'))
 ALL_MARKS = MARKS[0]+MARKS[1]
 FACELESS = ('faceless0', 'faceless1', 'faceless2')
-# 剧情面板由这里接管的地点（道馆、霸主、齿轮、精英仍走 journey 的通用流程）。
+# 剧情面板由这里接管的地点（道馆、霸主、齿轮仍走 journey 的通用流程）。
 STORY = {'hall_keeper', 'roster', 'ashore', 'wujian', SWARM, *ALL_MARKS, *FACELESS}
 # 只对某一位训练家显示的地点（自己的记号、自己还没看过的无名者），见 journey.spots_for。
 SEAT_SPOTS = {*ALL_MARKS, *FACELESS}
@@ -131,33 +131,14 @@ CLOCK_NOTE = '指针往回拨了一格，停了很久的钟楼「当」地响了
 
 # ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第四章的地点、精英足迹、齿轮线索和文案登记进 journey 的表。j 是 journey 模块。"""
+    """把第四章的地点、齿轮线索和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 雾港道馆：阵容见 docs/content_expansion_plan.md M4；rec 是 balance_report.py 用的推荐等级。
     # code：先立下规矩才能挑战（按人）；no_catch：赢了也不能邀请同行。
     spot(GYM, Z('room.fog_gym'), *GYM_ROOMS['room.fog_gym']['stage'], '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
          bench=['lanternshade', 'xatu'], bench_level=17, power=2.1, badge='雾港徽章', rec=19,
          code=True, no_catch=True)
-    # 精英 3 只（每片新区域一只）。
-    for key, zid, form, x, y, lv, land, power, hint in [
-            ('elite_gate', 'clock_district', 'granbull', 50, 12, 19, 'sand', 2.6, '城门边的石狮子脚下有一圈很深的咬痕。'),
-            ('elite_marsh', 'fog_woods', 'weezing', 52, 36, 18, 'water', 3.4, '水洼上浮着一层紫色的雾，闻起来像烧焦的糖。'),
-            ('elite_mirror', 'fog_harbor', 'kaleidomoth', 54, 12, 18, 'grass', 3.2, '墙上贴着几片碎镜子，每一片里都映着同一只翅膀。')]:
-        z = Z(zid)
-        spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
-    j.TRAIL_TEXT.update({
-        'elite_gate': ('石板路上有一串方方的爪印，每一步都踩得很重。', '一截铁链被咬断了，扔在城墙根下。',
-                       '城门洞里传来低低的呼噜声，像是有谁在打盹。', '城门洞里站起一只布鲁皇，项圈上的铁环叮当作响。', ''),
-        'elite_marsh': ('紫色的雾一团一团地贴着水面飘。', '几只瓦斯弹缩在树根后面，见了你就往雾里躲。',
-                        '洼地中间的雾忽然鼓了起来，像一个大气球。', '雾散开，一只双弹瓦斯慢慢浮了起来，两张脸一起瞪着你。', ''),
-        'elite_mirror': ('碎镜片一路贴到了运河边，每一片都朝着同一个方向。', '石桥的栏杆上停着几只碎镜蛾，翅膀一闪一闪。',
-                         '运河尽头的旧仓库里，有一团光在墙上转来转去。', '一只万镜蛾从仓库的梁上落下来，翅膀上映出了好几个你。', ''),
-    })
-    j.TRAIL_COVER.update({'elite_gate': 'R', 'elite_marsh': 'T', 'elite_mirror': 'T'})
     j.AFTER.update({
-        'elite_gate': '布鲁皇甩了甩脑袋，趴回城门洞里，把下巴搁在前爪上。',
-        'elite_marsh': '双弹瓦斯吐出最后一口雾，慢慢飘回了洼地深处。',
-        'elite_mirror': '万镜蛾停在你肩上歇了一会儿，翅膀上的碎镜映出了运河的天光，然后飞走了。',
         GYM: '雾见把雾港徽章放进你手心。「它们是自己来的，也会自己回去。谢谢你好好跟它们道别。」',
         'clocktower': '宫灯魂的火慢慢暗下来，飘回钟楼顶上，天然鸟跟在后面。过了一会儿，整座城的钟都「当」地响了一声。',
         SWARM: '瓦斯弹们散开了，雾林的小路又能走了。会馆的伙伴们围着你的初始伙伴转圈。',
@@ -192,8 +173,6 @@ def register(j):
         spot(key, Z('fog_woods'), x, y, '熟悉的小脚印', 'story')
     for key, (zid, x, y) in zip(FACELESS, [('fog_harbor', 40, 8), ('clock_district', 20, 12), ('fog_woods', 34, 16)]):
         spot(key, Z(zid), x, y, '雾里的小小身影', 'story', 'faceless')
-    for k in ('elite_gate', 'elite_marsh', 'elite_mirror'):
-        j.TRAILS[k] = j.plan_trail(k)
 
 
 class ChapterFour:

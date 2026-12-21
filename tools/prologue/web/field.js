@@ -7,7 +7,7 @@ let lightsCache=[], stepAt=[0,0], shaken=new Set(), rewardTimer=0
 import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign} from './places.js'
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {fieldSigns,edgeArrow,signCard,minimap,regionMap} from './signs.js'
-let lastSigns=null, lastWarp=null, waitingSign=null, trackGoal=false
+let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
 import * as actions from './actions.js'
@@ -91,7 +91,6 @@ export function reset() {
   dismissReward()
   pendingUntil = 0
   lastSigns = lastWarp = waitingSign = null
-  trackGoal=false
   frames.clear()
   companions.clear()
   effects = []
@@ -402,12 +401,12 @@ function changeRegion(z) {
     setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
   })
 }
-function drawMap(canvas,marker=null,full=false) {
+function drawMap(canvas) {
   if(!terrain) terrain=art.bake(width/tile,height/tile,()=>{
     map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y))})
   })
-  minimap(canvas,{terrain,rows:map.rows,gates:map.gates,tile,region,indoor,players:state.players,seat,
-    pos:couchPos,view:full?null:view,marker,full,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
+  minimap(canvas,{terrain,rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
+    pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
 }
 function travelButton(label,sub,value) {
   const b=document.createElement('button')
@@ -454,7 +453,7 @@ function backpack() {
   $('sheetBody').innerHTML=(a.bag?
     '<header class="wallet"><h3>道具背包</h3><strong>'+a.coins+' 金币</strong></header><section id="inventory"></section>':
     '<p class="wallet">金币 '+a.coins+'　香饵 '+a.bait+'</p>')+
-    '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes)+'</span></h3>'+
+    '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes,a.day)+'</span></h3>'+
     '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
     '<p id="invitation"></p>'
   if(a.bag) inventory(a)
@@ -506,7 +505,7 @@ function updateLife(a) {
     reel.textContent=fishing.label(cast)
   } else { reel.classList.remove('gold'); delete reel.dataset.bob }
   if(sheet.open && $('bagTime')) {
-    $('bagTime').textContent=life.clockLabel(a.minutes)
+    $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
     if($('inventory')) {
       if($('inventory').dataset.items!==shopUi.inventoryKey(a)) inventory(a)
       shopUi.tickInventory(a)
@@ -535,9 +534,16 @@ function updateLife(a) {
   if(!sheet.open) sheet.showModal()
 }
 
+function gateShown(i) {
+  return !state.scene.openGates || state.scene.openGates.includes(i)
+}
+function regionMapKey(a) {
+  return JSON.stringify([a.revealedRegions,a.revealedLinks,a.signs,a.trip?.visited,region,a.canFly])
+}
 function drawRegionMap(container,travel=false,flying=false) {
-  regionMap(container,{index,region,unlocked:state.scene.signs||[],visited:state.scene.trip?.visited||[],
-    goal:travel&&!flying?null:state.scene.goal,travel,onSelect:z=>warpTo(z,flying)})
+  container.dataset.mapKey=regionMapKey(state.scene)
+  regionMap(container,{index,region,unlocked:state.scene.signs||[],visited:state.scene.trip?.visited||[],revealed:state.scene.revealedRegions,links:state.scene.revealedLinks,
+    travel,onSelect:z=>warpTo(z,flying)})
 }
 function journalHint(goal) {
   const gate=goal.via==null?null:map.gates[goal.via]
@@ -545,23 +551,11 @@ function journalHint(goal) {
   const destination=goal.z===region?'就在这一带。':'在'+title(goal.z)+'。'
   return (gym?'可以去挑战':'可以去看看')+goal.name+'。'+destination+(gate?'可以从「'+gate.name+'」过去。':'')
 }
-function goalMarker(goal) {
-  return goal?.z===region ? goal : goal?.via==null ? null : map.gates[goal.via]
-}
 function openMap() {
-  const goal=state.scene.goal
-  const gate=goal?.via==null?null:map.gates[goal.via]
-  const marker=goalMarker(goal)
   const flying=state.scene.canFly&&!indoor
   $('sheetBody').innerHTML='<section id="fullMap"><header class="mapHeading"><h3>区域地图</h3><small>当前位置 · '+title(region)+'</small></header>'+
-    (goal?'<div class="mapGoalHint"><p>'+esc(journalHint(goal))+'</p>'+
-      (marker?'<canvas id="journalLocalMap" width="160" height="96" aria-label="'+(gate?'通往目的地的出口位置':'目标在本区的位置')+'"></canvas>':'')+'</div>':'')+
     (flying?'<p class="mapFlyHint">白羽翅膀 · 选择已解锁地点飞行</p>':'')+'<div id="mapRegions"></div></section>'
-  if(marker) drawMap($('journalLocalMap'),marker,true)
-  const box=$('mapRegions')
-  drawRegionMap(box,flying,flying)
-  const pin=box.querySelector('.regionTile.goal')
-  if(pin) box.firstElementChild.scrollLeft=pin.offsetLeft-(box.firstElementChild.clientWidth-pin.offsetWidth)/2
+  drawRegionMap($('mapRegions'),flying,flying)
 }
 // 快速旅行只由实际交互的石碑打开。
 function warpTo(z,flying=false) {
@@ -673,13 +667,13 @@ function promptNear(x,y) {
     if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...extra})
   }
   if(state.scene.lines[seat]) return
-  for(const s of state.scene.trip?.spots||[])offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
     {difficulty:s.difficulty,battleKind:s.kind})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
-  map.gates.forEach((g,i)=>offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
+  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
@@ -983,30 +977,43 @@ export function dismissReward() {
 }
 // 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种、闪光、稀有更隆重；点一下或几秒后自动收起，不挡操作。
 // 投球（events）、邀请同行和礼物（gain）都走这里。
-const KICKER={befriend:'愿意同行！',gift:'新伙伴加入'}
-function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
+const RARITY_LABELS={normal:'普通伙伴',rare:'稀有伙伴','very-rare':'非常稀有伙伴',legendary:'传说伙伴',mythical:'梦幻伙伴'}
+function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
   let box=document.getElementById('catchReward')
   if(!box){
     box=document.createElement('div')
     box.id='catchReward'
     box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
-      '<canvas width="48" height="48"></canvas><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad">A 继续</small></div>'
+      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad">A 继续</small></div>'
     // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
     box.querySelector('.cr-card').onclick=dismissReward
     document.body.appendChild(box)
   }
-  const first=count===2, big=first||fresh||shiny||rare
+  const tier=Object.hasOwn(RARITY_LABELS,rarity)?rarity:rare?'very-rare':'normal'
+  const first=count===2, big=first||fresh||shiny||tier!=='normal'
   const name=map.forms?.[key]||map.names[key]
   box.classList.toggle('big',!!big)
   box.classList.toggle('boxed',!!boxed)
-  box.classList.toggle('rare',!!(rare||shiny))
-  box.querySelector('.cr-kicker').textContent=first?'你的第一只伙伴！':shiny?'✦ 闪光伙伴 ✦':rare?'★ 稀有伙伴 ★':fresh?'新伙伴登记':KICKER[source]||'收服成功'
+  box.dataset.rarity=tier
+  box.classList.toggle('rare',tier!=='normal'||!!shiny)
+  box.querySelector('.cr-kicker').textContent=RARITY_LABELS[tier]
   box.querySelector('h2').textContent=(source&&source!=='throw'?'得到了 ':'收服了 ')+name+'！'
   box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'队伍已满 · 已自动送入电脑箱':'加入了队伍')
-  box.querySelector('.cr-tags').textContent=[fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
+  box.querySelector('.cr-tags').textContent=[shiny?'✦ 闪光伙伴 ✦':'',first?'你的第一只伙伴！':'',fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
   const cv=box.querySelector('canvas')
-  const id=ids[key]||'wild_'+key
-  if(art.imgs[id+'Idle'])portrait(cv,id,true)
+  const id=ids[key]??'wild_'+key
+  // A newly encountered species may still be loading. Never retain the last
+  // reward's creature or let an earlier image overwrite this one.
+  box.dataset.partner=key
+  cv.getContext('2d').clearRect(0,0,cv.width,cv.height)
+  delete box.dataset.portraitReady
+  const drawPortrait=()=>{
+    if(box.dataset.partner!==key||!art.imgs[id+'Idle'])return
+    portrait(cv,id,true)
+    box.dataset.portraitReady='true'
+  }
+  if(art.imgs[id+'Idle']) drawPortrait()
+  else art.loadWild([key]).then(drawPortrait).catch(()=>{})
   cv.classList.toggle('shiny',!!shiny)
   box.classList.remove('show')
   void box.offsetWidth
@@ -1014,7 +1021,7 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source}){
   if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
   else if(source) beep('caught')
   clearTimeout(rewardTimer)
-  rewardTimer=setTimeout(dismissReward,big?5600:3200)
+  rewardTimer=setTimeout(dismissReward,tier==='legendary'||tier==='mythical'?7000:big?5600:3200)
 }
 export function update(s,me) {
   state=s
@@ -1076,15 +1083,20 @@ export function update(s,me) {
     empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
   $('atlas').lastChild.textContent=title(region)
-  drawMap($('atlas').firstChild,trackGoal?goalMarker(a.goal):null)
+  drawMap($('atlas').firstChild)
+  const mapContainer=$('mapRegions')||$('signposts')
+  if(mapContainer && $('fieldSheet').open && mapContainer.dataset.mapKey!==regionMapKey(a)) {
+    const flying=mapContainer.id==='mapRegions' && a.canFly && !indoor
+    drawRegionMap(mapContainer,mapContainer.id==='signposts'||flying,flying)
+  }
   if ($('exits') && $('fieldSheet').open && $('exits').dataset.stops!==stopKey(a)) {
     for(const node of $('exits').querySelectorAll('.localStop')) node.remove()
     localStops(a)
   }
   // 不是投球得到的伙伴（邀请同行、礼物……）也弹同一个大号收服奖励。刚连上时看到的旧记录不再弹。
   if(a.gain && lastGain!==null && a.gain[0]!==lastGain) {
-    const [,,key,level,shiny,fresh,boxed,count,source,rare]=a.gain
-    reward({key,level,shiny,fresh,boxed,count,rare,source})
+    const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=a.gain
+    reward({key,level,shiny,fresh,boxed,count,rare,source,rarity})
   }
   if(a.gain || lastGain===null) lastGain=a.gain?a.gain[0]:0
   a.events.forEach((event,i)=>{
@@ -1101,8 +1113,8 @@ export function update(s,me) {
     clearTimeout(notice)
     notice=setTimeout(()=>{
       if(result==='caught') {
-        const [,,key,,,,,,coins,boxed,fresh,level,shiny,count,rare]=event
-        reward({key,coins,boxed,fresh,level,shiny,count,rare})
+        const [,,key,,,,,,coins,boxed,fresh,level,shiny,count,rare,rarity]=event
+        reward({key,coins,boxed,fresh,level,shiny,count,rare,rarity})
         beep('caught')
       } else {
         toast(map.names[key]+(stillDown?' 挣脱了！再投一次':' 挣脱了！先对战'))
@@ -1290,7 +1302,7 @@ function throwEffect(c,f,t) {
   c.restore()
 }
 
-// 画面边缘标记（故事目标、队友箭头）要留在的区域和要躲开的 HUD：摇杆、右下角动作按钮、小地图、顶栏按钮。
+// 队友箭头要留在的区域和要躲开的 HUD：摇杆、右下角动作按钮、小地图、顶栏按钮。
 // 直接量 DOM，桌面、手机、电视和同屏半屏的布局都不用另写。量 DOM 会强制重排，每 250 ms 才重新量一次。
 // 区域取 #ui 的范围：平时是整个窗口，同屏合屏时是自己那半边。结果是 CSS 像素，画的时候再换成世界坐标。
 let hudEdges=null, hudEdgesAt=-1e9
@@ -1323,7 +1335,12 @@ export function draw(c,s,me,w,h,t) {
   const dt=Math.min(.1,Math.max(0,t-(lastTime || t)))
   const blend=1-Math.exp(-Math.min(.2,t-(lastTime || t-.03))*19)
   lastTime=t
-  const pos=s.players.map((p,i)=>smooth('p'+i,...p.pos,blend))
+  const rides=s.scene.trip?.lakeRides||[]
+  const pos=s.players.map((p,i)=>{
+    const ride=rides[i]
+    const at=ride?[ride[0]+(ride[2]-ride[0])*ride[4],ride[1]+(ride[3]-ride[1])*ride[4]]:p.pos
+    return smooth('p'+i,...at,blend)
+  })
   couchPos=pos.map(p=>[...p])
   let cx=pos[me][0], cy=pos[me][1]+h*.02, cut=null
   if(couch?.pts && !indoor){
@@ -1434,11 +1451,10 @@ export function draw(c,s,me,w,h,t) {
     workshop(art,map.furniture,t)
     if(!map.gym) {
       art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
-      rect(131,36,2,7,'#fffceb');rect(129,38,6,2,'#fffceb')
     }
   } else {
     decorations(art,look(region),t,x,y,w,h,map.fences)
-    for(const g of map.gates) if(g.kind==='gate') sign(art,g,t)
+    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&gateShown(i)) sign(art,g,t)
   }
   if(marker && t-marker[2]<.5) oval(marker[0],marker[1],6,3,'#fff1abbb')
   if (frames.size>90) {
@@ -1446,10 +1462,7 @@ export function draw(c,s,me,w,h,t) {
     for (const id of frames.keys()) if (typeof id==='number' && !present.has(id)) frames.delete(id)
   }
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
-  if(s.scene.trip){
-    const goal=s.scene.goal?.z===region ? s.scene.goal.id : null
-    life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids,goal)
-  }
+  if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1536,7 +1549,11 @@ export function draw(c,s,me,w,h,t) {
     objects.push([b,()=>{
       const tag=couch?.tags?.[i]
       if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      if(rides[i]){
+        const [start,,end]=rides[i], facing=end>start?6:2
+        if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
+        hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
+      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=couch?.prompts ? couch.prompts[i] : i===me && couch ? couchAct : ''
       if (act) {
@@ -2002,14 +2019,8 @@ function guide(tab='next'){
   if(tab==='next'){
     const goal=state.scene.goal
     body.innerHTML='<section class="journalHint">'+(goal?
-      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p><button id="journalMap" class="gold">在地图上查看</button>':
+      '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
       '<p>暂时没有新的剧情线索，可以继续自由探索。</p>')+'</section>'
-    if(goal) $('journalMap').onclick=()=>{
-      trackGoal=true
-      openMenu('map')
-      const marker=$('mapRegions').querySelector('.regionTile.goal')
-      marker?.focus({preventScroll:true})
-    }
   }else if(tab==='local'){
     const p=state.players[seat].pos
     const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
@@ -2099,9 +2110,12 @@ function paintStory() {
   box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11}[row.speaker]
+  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
-  else if(row.speaker==='电龙'){cv.hidden=false;portrait(cv,ids.ampharos,true)}
+  else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
+    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]
+    if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
+  }
   box.querySelector('strong').textContent=row.speaker||point.title
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text

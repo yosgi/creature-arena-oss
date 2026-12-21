@@ -11,7 +11,7 @@ import saves
 from chapter1 import STORY, fresh_state
 from encounter import member, reward
 from field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
-from journey import GYM_STAFF, SPOTS, TRAILS
+from journey import GYM_STAFF, SPOTS
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, ZONES, Z, cell, center, clear,
                      near_gate, neighbours, route, sign_landing, zone_grid)
 from rooms import Room
@@ -194,9 +194,9 @@ class Pools(unittest.TestCase):
                 self.assertTrue(low <= m['level'] <= high, m)
                 self.assertEqual(POOLS[m['region']].index(m['key']), m['rank'])
                 found[m['region']].add(m['key'])
-        # 开局每片都有 7 个保底物种。
+        # 开局只随机抽取本区域的物种。
         for z in NEW:
-            self.assertEqual(set(POOLS[z]), found[z], NAMES[z])
+            self.assertTrue(found[z] <= set(POOLS[z]), NAMES[z])
         # 0～1 枚徽章时进入枫树林：一部分是 6～7 级（能碾压），一部分更高（要先对战）。
         levels = [m['level'] for m in f.wild.values() if m['region'] == WOOD]
         self.assertTrue(any(v <= 7 for v in levels) and any(v >= 8 for v in levels))
@@ -329,18 +329,6 @@ class Crush(unittest.TestCase):
 
 
 class Encounters(Helpers, unittest.TestCase):
-    def test_elites(self):
-        e12, e13 = SPOTS['elite12'], SPOTS['elite13']
-        self.assertEqual((WOOD, 'crimsonhart', 11, 'elite'), (e12['z'], e12['form'], e12['level'], e12['kind']))
-        self.assertIn('焦色的角印', e12['hint'])
-        self.assertEqual((ORCHARD, 'strawcaw', 10, 'elite'), (e13['z'], e13['form'], e13['level'], e13['kind']))
-        self.assertIn('稻草人', e13['hint'])
-        self.assertFalse([k for k, s in SPOTS.items() if s['kind'] == 'elite' and s['z'] == TOWNLET])
-        for k in ('elite12', 'elite13'):
-            self.assertEqual(3, len(TRAILS[k]))
-            for q in TRAILS[k]:
-                self.assertTrue(route(center(32, 24), center(*q), SPOTS[k]['z'], True), (k, q))
-
     def test_boss_blocks_the_hollow(self):
         s = SPOTS['hollow']
         self.assertEqual((WOOD, 'boss', 'cragbadger', 10), (s['z'], s['kind'], s['form'], s['level']))

@@ -38,7 +38,7 @@ ZONES = [
     dict(id='evergreen_wood', name='常青林', seed=4, density=1.85, shape='river', river_x=23,
          wild=(2,5), sign=(32,21), ambusher='scyther'),
     dict(id='windmill_meadow', name='风车草原', seed=5, density=3.05, shape='river', river_x=44,
-         wild=(2,5), sign=(32,27), rain_pichu=(35,24), storm=True),
+         wild=(2,5), sign=(32,27), storm=True),
     dict(id='ranch', name='牧场', seed=6, density=3.12, shape='hedges',
          wild=(2,5), sign=(36,23), storm=True),
     dict(id='starfall_lake', name='星落湖', seed=7, density=2.55, shape='lake',
@@ -629,6 +629,14 @@ def interior(i):
 
 
 MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))
+# Water separates the landing from the island even when the rainbow is visible.
+LAKE_SHORE = (33, 29)
+LAKE_ISLAND = (39, 29)
+lake_rows = MAPS[Z('starfall_lake')]['rows']
+for y, start, end in ((29,39,45),(30,39,45),(31,40,44)):
+    row = lake_rows[y]
+    assert set(row[start:end]) == {'~'}
+    lake_rows[y] = row[:start] + '.'*(end-start) + row[end:]
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 

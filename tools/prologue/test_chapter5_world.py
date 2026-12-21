@@ -848,7 +848,7 @@ class NothingEscapes(Helpers, unittest.TestCase):
         # 面板按钮那一轮就真的进了 _ch5_resolve。
         self.assertTrue({*B_CLUES, 'fusebox', 'rival3'} <= acted, acted)
         self.assertTrue(any(cmd in (None, 3, 'bogus') for _, cmd in calls))
-        for k in (GYM, BOSS, LEGEND, 'elite_gorge'):
+        for k in (GYM, BOSS, LEGEND):
             f.act(0, 'site', k)
         for broken in (None, 5, {'evidence': 'x'}, {'rival': None}, {'evidence': [[], []], 'summary': 1, 'boss': 'odd',
                        'rival': dict(state='odd', result=[]), 'incident': 'egg'}):

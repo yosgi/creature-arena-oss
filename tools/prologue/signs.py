@@ -116,7 +116,7 @@ class Signposts:
             if r[0] == z and n+OUTDOORS not in self.finds[i]:
                 return r[4] + '（' + heading(here, (r[1], r[2])) + '边）'
         for g in GATES[z]:
-            if g['kind'] == 'gate' and g['to'] not in self.visited[i]:
+            if g['kind'] == 'gate' and g['to'] not in self.visited[i] and self.gate_open(z,g['to']):
                 return '沿' + g['name'] + '去' + NAMES[g['to']]
         return '这一带都走遍了'
 
@@ -125,7 +125,7 @@ class Signposts:
         if type(z) is not int or not 0 <= z < OUTDOORS:
             return
         p = self.players[i]
-        if z not in self.signs[i] or self.busy(i) or p['region'] >= OUTDOORS or p.get('battling'):
+        if z not in self.story_regions() or z not in self.signs[i] or self.busy(i) or p['region'] >= OUTDOORS or p.get('battling'):
             return self.notice(i, '现在走不开')
         origin = p['region']
         if flying:
@@ -179,7 +179,7 @@ class Signposts:
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
-        k = k or self.tide_goal(i)
+        k = self.ranch_goal(home) or k or self.tide_goal(i)
         k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
             or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None) \
             or (ch5[0] if ch5 else None)
@@ -195,7 +195,7 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
-        s = self.tide_goal_location(k) or SPOTS[k]
+        s = self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
@@ -208,4 +208,18 @@ class Signposts:
         return out
 
     def travel_view(self, i):
-        return dict(signs=sorted(self.signs[i]), goal=self.goal(i), warped=self.warped[i])
+        z = self.players[i]['region']
+        revealed = self.story_regions()
+        gates = [n for n,g in enumerate(GATES[z]) if g['kind'] != 'gate' or self.gate_open(z,g['to'],revealed)]
+        goal = self.goal(i)
+        if goal:
+            dest = goal['z']
+            home = dest if dest < OUTDOORS else ROOMS[dest-OUTDOORS][0]
+            if home not in revealed:
+                goal = None
+            elif goal.get('via') not in gates:
+                goal.pop('via',None)
+        links = [[a,g['to']] for a in sorted(revealed) for g in GATES[a]
+                 if g['kind']=='gate' and a < g['to'] and self.gate_open(a,g['to'],revealed)]
+        return dict(signs=sorted(self.signs[i] & revealed), goal=goal, warped=self.warped[i],
+                    revealedRegions=sorted(revealed), revealedLinks=links, openGates=gates)

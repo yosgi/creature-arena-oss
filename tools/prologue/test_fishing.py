@@ -18,7 +18,7 @@ from wild import Field, HOOK_STAY
 
 class ReelTest(unittest.TestCase):
     def test_sequence_and_difficulty(self):
-        for tier, beats in [('loot', 3), ('common', 3), ('rare', 4)]:
+        for tier, beats in [('loot', 3), ('common', 3), ('rare', 4), ('very-rare', 4)]:
             sim = Reel(Random(13), tier, False, 5)
             self.assertEqual(len(set(sim.keys)), beats)
             self.assertTrue(set(sim.keys) <= set(KEYS))
@@ -60,16 +60,38 @@ class ReelTest(unittest.TestCase):
             rng = Random(11)
             draws = [outcome(rng, bait, False, False) for _ in range(20000)]
             tiers = [d[0] for d in draws]
-            self.assertAlmostEqual(tiers.count('rare') / 20000, rare_rate, delta=.01)
+            self.assertAlmostEqual(tiers.count('very-rare') / 20000, rare_rate, delta=.01)
             self.assertAlmostEqual(tiers.count('common') / 20000, .35, delta=.015)
             self.assertAlmostEqual(tiers.count('loot') / 20000, 1 - .35 - rare_rate, delta=.015)
             items = {d[1] for d in draws if d[0] == 'loot'}
             self.assertEqual(items, {'coins', 'bait', 'bread', 'balls'})
             self.assertEqual({d[1] for d in draws if d[0] == 'common'}, {'wooper', 'marill'})
-            self.assertEqual({d[1] for d in draws if d[0] == 'rare'}, {'dratini'})
+            self.assertEqual({d[1] for d in draws if d[0] == 'very-rare'}, {'dratini'})
         rng = Random(2)
         self.assertEqual({outcome(rng, True, True, True)[1] for _ in range(3000)} - {'shellder', 'kabuto', 'coins', 'bait', 'bread', 'balls'},
                          {'lapras'})
+
+    def test_approved_regional_pools_and_weights(self):
+        regions = {
+            'tide_town': (('shellder','krabby','squirtle'),('shellder','seel','kabuto')),
+            'windmill_meadow': (('magikarp','slowpoke','mudkip'),('marill','slowpoke','mudkip')),
+            'starfall_lake': (('psyduck','totodile','dratini'),('wooper','totodile','dratini')),
+        }
+        for region, days in regions.items():
+            for night, species in enumerate(days):
+                for bait in (False, True):
+                    expected = [45,35,15,5] if bait else [60,30,8,2]
+                    if region == 'starfall_lake' and night:
+                        expected[0] -= 1
+                        expected[-1] += 1
+                    rng = Random(23)
+                    catches = [outcome(rng,bait,region=='tide_town',bool(night),region) for _ in range(12000)]
+                    for tier, rate in zip(fishing.TIERS,expected):
+                        selection = [d for d in catches if d[0]==tier]
+                        self.assertAlmostEqual(len(selection)/12000,rate/100,delta=.015)
+                        if tier != 'loot':
+                            self.assertEqual({d[1] for d in selection},{species[fishing.TIERS.index(tier)-1]})
+        self.assertEqual(13,len({key for days in regions.values() for pool in days for key in pool}))
 
     def test_tap_ok(self):
         self.assertTrue(tap_ok([1, 0, 'a']))
@@ -295,9 +317,10 @@ class FishingField(unittest.TestCase):
         # 投球收服不重复记 gains（投球动画自己弹奖励）。
         self.assertIsNone(self.f.gains[0])
 
-    def test_rare_catch_flags_big_reward(self):
-        m = self.land_creature(key='dratini', tier='rare')
+    def test_very_rare_catch_flags_big_reward(self):
+        m = self.land_creature(key='dratini', tier='very-rare')
         self.assertEqual(m['rank'], 5)
+        self.assertEqual(self.f.view(0)['haul'][6],'very-rare')
         self.f.act(0, 'challenge', m['id'])
         self.f.finish(0, 'victory')
         self.f.close_result(0)
@@ -305,6 +328,21 @@ class FishingField(unittest.TestCase):
         with patch.object(self.f.rng, 'randrange', return_value=0):
             self.f.act(0, 'throw', m['id'])
         self.assertTrue(self.f.events[0][14])
+        self.assertEqual('very-rare',self.f.events[0][15])
+
+    def test_rare_catch_stays_blue(self):
+        m = self.land_creature(key='krabby',tier='rare')
+        self.assertEqual(3,m['rank'])
+        self.assertEqual('rare',self.f.view(0)['haul'][6])
+        self.f.act(0,'challenge',m['id'])
+        self.f.finish(0,'victory')
+        self.f.close_result(0)
+        self.f.cooldown[0]=0
+        with patch.object(self.f.rng,'randrange',return_value=0):
+            self.f.act(0,'throw',m['id'])
+        self.assertEqual('caught',self.f.events[0][1])
+        self.assertFalse(self.f.events[0][14])
+        self.assertEqual('rare',self.f.events[0][15])
 
     def test_no_balls_still_fights(self):
         self.life.bags[0]['balls'] = 0
@@ -549,7 +587,7 @@ class GainTest(unittest.TestCase):
         g = f.view(0)['gain']
         self.assertEqual(g[2:4], ['wooper', 3])
         self.assertTrue(g[5])
-        self.assertEqual(g[8:], ['befriend', True])
+        self.assertEqual(g[8:], ['befriend', True, 'very-rare'])
         serial = g[0]
         f.add_mon(0, dict(f.books[0][0], key='wooper', form='wooper', level=2))
         g = f.view(0)['gain']

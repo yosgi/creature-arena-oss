@@ -4,6 +4,9 @@ import WebKit
 // Keep the client and room protocol on the same release. All room credentials
 // stay in this helper's persistent WebKit store.
 final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+    let local = URL(string: "http://127.0.0.1:18774/")!
+    var server = Process()
+    var ready = false
     let home = URL(string: "https://creature-arena.pages.dev/prologue/")!
     var window: NSWindow!
     var page: WKWebView!
@@ -22,6 +25,9 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         }
         let game = NSMenu()
         menu.addItem(withTitle: "冒险", action: nil, keyEquivalent: "").submenu = game
+        game.addItem(withTitle: "本机冒险", action: #selector(playLocal), keyEquivalent: "1").target = self
+        game.addItem(withTitle: "线上冒险", action: #selector(playOnline), keyEquivalent: "2").target = self
+        game.addItem(withTitle: "本地双人", action: #selector(playCouch), keyEquivalent: "3").target = self
         game.addItem(withTitle: "重新载入", action: #selector(reloadPage), keyEquivalent: "r").target = self
         game.addItem(withTitle: "在浏览器打开首页", action: #selector(openBrowser), keyEquivalent: "b").target = self
         game.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
@@ -49,7 +55,86 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(page)
         NSApp.activate(ignoringOtherApps: true)
+        if Bundle.main.url(forResource: "embedded", withExtension: nil) != nil {
+            startServer()
+        } else {
+            playOnline()
+        }
+    }
+
+    func startServer() {
+        ready = false
+        server = Process()
+        let root = Bundle.main.resourceURL!.appendingPathComponent("embedded")
+        let data = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Rumblefield/Adventure")
+        window.title = "潮汐镇 · 正在启动本机冒险"
+        server.executableURL = root.appendingPathComponent("runtime/bin/python3.11")
+        server.arguments = ["-E", "-s", "-B", root.appendingPathComponent("game/tools/prologue/local_server.py").path, String(local.port!)]
+        server.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin",
+                              "PROLOGUE_GODOT": root.appendingPathComponent("runtime/bin/Godot").path,
+                              "PROLOGUE_DATA": data.path, "LANG":"en_US.UTF-8"]
+        let pipe = Pipe()
+        server.standardOutput = pipe
+        do {
+            try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+            try server.run()
+            pipe.fileHandleForWriting.closeFile()
+        } catch {
+            localFailure()
+            return
+        }
+        DispatchQueue.global().async {
+            let message = pipe.fileHandleForReading.availableData
+            DispatchQueue.main.async {
+                self.ready = String(data: message, encoding: .utf8)?.hasPrefix("READY") == true
+                if !self.ready {
+                    self.localFailure()
+                } else {
+                    self.playLocal()
+                }
+            }
+        }
+    }
+
+    func localFailure() {
+        let alert = NSAlert()
+        alert.messageText = "本机冒险启动失败"
+        alert.informativeText = "请关闭其他本机冒险窗口后重试，或进入线上冒险。"
+        alert.addButton(withTitle: "线上冒险")
+        alert.addButton(withTitle: "退出")
+        alert.beginSheetModal(for: window) { result in
+            if result == .alertFirstButtonReturn { self.playOnline() } else { self.window.close() }
+        }
+    }
+
+    @objc func playLocal() {
+        guard ready, server.isRunning else { if !server.isRunning { startServer() }; return }
+        window.title = "潮汐镇 · 本机冒险"
+        page.load(URLRequest(url: local, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
+
+    @objc func playCouch() {
+        guard ready, server.isRunning else { localFailure(); return }
+        let couch = local.appendingPathComponent("couch.html")
+        window.title = "潮汐镇 · 本地双人"
+        if page.url != couch {
+            page.load(URLRequest(url: couch, cachePolicy: .reloadIgnoringLocalCacheData))
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func playOnline() {
+        window.title = "潮汐镇 · 线上冒险"
         page.load(URLRequest(url: home))
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if server.isRunning {
+            server.terminate()
+            server.waitUntilExit()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -60,6 +145,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.targetFrame?.isMainFrame == false ||
+            (ready && server.isRunning && url.scheme == local.scheme && url.host == local.host && url.port == local.port) ||
             (url.scheme == "https" && url.host == home.host && url.path.hasPrefix(home.path)) {
             decisionHandler(.allow)
         } else {
@@ -76,11 +162,11 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         let alert = NSAlert()
         alert.messageText = "暂时无法打开潮汐镇"
         alert.informativeText = error.localizedDescription
-        for title in ["重试","在浏览器中打开","关闭"] { alert.addButton(withTitle: title) }
+        for title in ["重试","线上冒险","关闭"] { alert.addButton(withTitle: title) }
         alert.beginSheetModal(for: window) { result in
             self.showingError = false
             if result == .alertFirstButtonReturn { self.reloadPage() }
-            else { if result == .alertSecondButtonReturn { self.openBrowser() }; self.window.close() }
+            else { if result == .alertSecondButtonReturn { self.playOnline() } else { self.window.close() } }
         }
     }
     func webView(_ view: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError error: Error) { loadFailed(error) }

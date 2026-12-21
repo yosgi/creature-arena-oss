@@ -34,7 +34,7 @@ for ident,species in species_by_id.items():
         source=anim.findtext('CopyOf',name)
         anim=anims[source] if source in anims else anim
         file=base/(source+'-Anim.png')
-        if name not in ('Walk','Idle') or not file.exists():continue
+        if (name not in ('Walk','Idle') and not (species=='snorlax' and name=='Sleep')) or not file.exists():continue
         key=str(ident)+name
         FILES['/'+key+'.png']=file
         sprites[key]=[int(anim.findtext(k)) for k in ('FrameWidth','FrameHeight')]

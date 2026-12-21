@@ -847,8 +847,14 @@ function growthRow(r, i) {
     '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
     '<small class="gainLine" aria-live="polite"></small><span class="gainAnnouncement" aria-live="polite"></span></div></li>'
 }
+const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
+const resultsAnimated = new Set()
+let resultRun = null
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
+
 function wildResult(a) {
   const {result}=a
+  const caught=a.eliteCapture||(result==='caught'?a:null)
   const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
   const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
@@ -860,7 +866,8 @@ function wildResult(a) {
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel('<h3></h3>'+
     (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
-    (result==='caught'?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>Lv.'+a.level+'　'+(a.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
+    (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
+      (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
     // 放生：一只一句「○○ 回到了 XX 的原野。」
     (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+

@@ -1,7 +1,7 @@
-// 路牌（快速旅行）、左上角小地图、故事目标标记和画面边缘箭头。
-// 服务端在野外画面里给出 signs（已解锁路牌所在的区域）、goal（下一个故事目标）和 warped（传送次数）。
+// 路牌（快速旅行）、左上角小地图和队友箭头。
+// 服务端在野外画面里给出 signs（已解锁路牌所在的区域）和 warped（传送次数）。
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-const GOLD='#ffd76a', RED='#ff5a4a', CYAN='#8fe6ff', ME='#ffe576'
+const GOLD='#ffd76a', CYAN='#8fe6ff', ME='#ffe576'
 
 // ---- 野外：路牌石碑 ----
 export function fieldSigns(art,objects,signs,region,unlocked,view,t) {
@@ -37,25 +37,13 @@ function stele(art,u,v,open,t) {
   }
 }
 
-// 剧情目标现身时，在精灵头顶画提示。
-export function goalBadge(c,u,v,height,t) {
-  const y=v-height-12+Math.sin(t*4)*1.5
-  c.save()
-  c.beginPath()
-  c.arc(u,y,6,0,Math.PI*2)
-  c.fillStyle=RED; c.strokeStyle='#2a0f12'; c.lineWidth=1.2
-  c.stroke(); c.fill()
-  c.fillStyle='#fff6e8'
-  c.fillRect(u-.75,y-3.5,1.5,4); c.fillRect(u-.75,y+1.75,1.5,1.5)
-  c.restore()
-}
 // 目标在画面外时，在画面边缘画一个指向它的箭头和文字。返回是否画了。
 // room（可选）：{safe:[x0,y0,x1,y1], avoid:[[x0,y0,x1,y1],...]}，都是世界坐标。
 // 箭头和文字整体留在 safe 里（同屏合屏时是自己那半边），并且不压到 avoid（摇杆、右下角按钮、小地图等）。
 // 做法：箭头仍在「safe 中心 → 目标」这条射线上，只沿射线往回收，直到整块标记不碰任何按钮，方向始终准确。
 export function edgeArrow(c,view,a,b,color,text,t,big,room) {
-  const {x,y,w,h}=view, m=16
-  if(a>x+m/2 && a<x+w-m/2 && b>y+m && b<y+h-m/2) return false
+  const {x,y,w,h}=view
+  if(a>=x && a<=x+w && b>=y && b<=y+h) return false
   const [sx0,sy0,sx1,sy1]=room?.safe||[x,y,x+w,y+h]
   const cx=(sx0+sx1)/2, cy=(sy0+sy1)/2, dx=a-cx, dy=b-cy
   const len=Math.max(1e-3,Math.hypot(dx,dy)), ux=dx/len, uy=dy/len
@@ -132,7 +120,7 @@ function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
 export function minimap(canvas,o) {
-  const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,marker,full,signs,unlocked,solo}=o
+  const {terrain,rows,gates,tile,region,indoor,players,seat,pos,view,signs,unlocked,solo}=o
   const g=canvas.getContext('2d'), W=canvas.width, H=canvas.height
   const mw=rows[0].length, mh=rows.length
   g.clearRect(0,0,W,H)
@@ -140,7 +128,7 @@ export function minimap(canvas,o) {
   // 室内房间很小，整间画出来；野外取主角周围一块，靠边时不再跟随，免得画出地图外。
   let s,ox,oy,dx=0,dy=0
   const me=pos?.[seat]||players[seat].pos
-  if(full || indoor || mw<=24){
+  if(indoor || mw<=24){
     s=Math.min(W/mw,H/mh); ox=0; oy=0; dx=(W-mw*s)/2; dy=(H-mh*s)/2
   } else {
     const ww=Math.min(mw,40), wh=Math.min(mh,ww*H/W)
@@ -189,13 +177,7 @@ export function minimap(canvas,o) {
   g.beginPath(); g.arc(x,y,3.6,0,Math.PI*2)
   g.fillStyle=ME; g.strokeStyle='#152e34'; g.lineWidth=1.5
   g.stroke(); g.fill()
-  if(marker){
-    const [mx,my]=edgeDot(W,H,X((marker.x+.5)*tile),Y((marker.y+.5)*tile),8)
-    g.beginPath()
-    g.moveTo(mx,my-6); g.lineTo(mx+6,my); g.lineTo(mx,my+6); g.lineTo(mx-6,my); g.closePath()
-    g.strokeStyle='#10262c'; g.lineWidth=2; g.fillStyle='#bcf7dd'
-    g.stroke(); g.fill()
-  }
+
 }
 
 // 同一张区域示意图可用于总菜单和石碑。只有石碑传送模式的已解锁地点可按 A 前往。
@@ -230,23 +212,25 @@ function landscapeKind(look) {
   return 'meadow'
 }
 
-export function regionMapLayout(index) {
+export function regionMapLayout(index, revealed) {
   const points=index.zones.map((name,z)=>{
     const [x,y]=index.looks?.[z]?.grid||[z%4,Math.floor(z/4)]
     return {z,name,x,y,kind:landscapeKind(index.looks?.[z]||{})}
   })
-  const left=Math.min(...points.map(p=>p.x)), top=Math.min(...points.map(p=>p.y))
+  const visible=revealed ? points.filter(p=>revealed.includes(p.z)) : points
+  const left=Math.min(...visible.map(p=>p.x)), top=Math.min(...visible.map(p=>p.y))
   return {
-    cols:Math.max(...points.map(p=>p.x))-left+1,
-    rows:Math.max(...points.map(p=>p.y))-top+1,
-    points:points.map(p=>({...p,x:p.x-left,y:p.y-top})),
+    cols:Math.max(...visible.map(p=>p.x))-left+1,
+    rows:Math.max(...visible.map(p=>p.y))-top+1,
+    points:visible.map(p=>({...p,x:p.x-left,y:p.y-top})),
   }
 }
 
-export function regionMap(container,{index,region,unlocked,visited,goal,travel,onSelect}) {
-  const {points,cols,rows}=regionMapLayout(index)
+export function regionMap(container,{index,region,unlocked,visited,revealed,links,travel,onSelect}) {
+  const {points,cols,rows}=regionMapLayout(index,revealed)
+  const byRegion=new Map(points.map(p=>[p.z,p]))
   const outdoors=z=>z<index.zones.length?z:index.parents[z-index.zones.length]
-  const current=outdoors(region), goalRegion=goal?outdoors(goal.z):null
+  const current=outdoors(region)
   const opened=new Set(unlocked), explored=new Set(visited)
   const frame=document.createElement('div')
   frame.className='regionMapFrame'
@@ -259,8 +243,8 @@ export function regionMap(container,{index,region,unlocked,visited,goal,travel,o
   svg.setAttribute('viewBox','0 0 '+cols+' '+rows)
   svg.setAttribute('preserveAspectRatio','none')
   svg.setAttribute('aria-hidden','true')
-  for(const [a,b] of index.links){
-    const from=points[a],to=points[b]
+  for(const [a,b] of (links||index.links)){
+    const from=byRegion.get(a),to=byRegion.get(b)
     if(!from||!to)continue
     const line=document.createElementNS(svg.namespaceURI,'line')
     line.setAttribute('x1',from.x+.5)
@@ -273,15 +257,14 @@ export function regionMap(container,{index,region,unlocked,visited,goal,travel,o
   board.append(svg)
   for(const p of points) {
     const here=p.z===current, open=opened.has(p.z)
-    const marked=p.z===goalRegion
     const selectable=travel&&open&&!here
     const tile=document.createElement(selectable?'button':'div')
-    tile.className='regionTile'+(here?' current':open?' unlocked':' locked')+(marked?' goal':'')
+    tile.className='regionTile'+(here?' current':open?' unlocked':' locked')
     tile.dataset.region=p.z
     tile.dataset.terrain=p.kind
     tile.style.gridColumn=p.x+1
     tile.style.gridRow=p.y+1
-    tile.setAttribute('aria-label',p.name+'，'+(here?'当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索，石碑未解锁':'石碑未解锁')+(marked?'，剧情提示：'+goal.name:''))
+    tile.setAttribute('aria-label',p.name+'，'+(here?'当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索，石碑未解锁':revealed?'可前往，石碑未解锁':'石碑未解锁'))
     if(selectable) {
       tile.type='button'
       tile.onclick=()=>onSelect(p.z)
@@ -294,15 +277,8 @@ export function regionMap(container,{index,region,unlocked,visited,goal,travel,o
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?'◆ 当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索':'未解锁'
+    status.textContent=here?'◆ 当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索':revealed?'可前往':'未解锁'
     tile.append(icon,label,status)
-    if(marked) {
-      const pin=document.createElement('span')
-      pin.className='regionGoalPin'
-      pin.textContent='◆'
-      pin.setAttribute('aria-hidden','true')
-      tile.append(pin)
-    }
     board.append(tile)
   }
   frame.append(board)

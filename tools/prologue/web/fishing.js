@@ -154,12 +154,13 @@ export function update(mine, haul) {
 }
 
 const LOOT_ICON = { coins: '金', bait: '饵', bread: '包', balls: '球' }
+const RARITY_LABELS = {normal:'普通', rare:'稀有', 'very-rare':'非常稀有'}
 function showHaul(haul) {
   // 刚连上时看到的旧收获不再弹。
   if (haulSeen === null) { haulSeen = haul ? haul[0] : 0; return }
   if (!haul || haul[0] === haulSeen) return
   haulSeen = haul[0]
-  const [, , kind, key, , text] = haul
+  const [, , kind, key, , text, rarity] = haul
   let card = $('haulCard')
   if (!card) {
     card = document.createElement('div')
@@ -169,10 +170,11 @@ function showHaul(haul) {
     document.body.appendChild(card)
   }
   card.dataset.kind = kind
+  card.dataset.rarity = kind === 'mon' && RARITY_LABELS[rarity] ? rarity : ''
   card.querySelector('b').textContent = kind === 'loot' ? LOOT_ICON[key] || '?' : kind === 'mon' ? '!' : '~'
   card.querySelector('strong').textContent = kind === 'loot' ? '钓到了东西！' :
     kind === 'mon' ? '上钩了！' + (names?.[key] || '') + '被拽上了岸' : (names?.[key] || '') + '扑通一声跳回水里'
-  card.querySelector('small').textContent = text
+  card.querySelector('small').textContent = kind === 'mon' && RARITY_LABELS[rarity] ? RARITY_LABELS[rarity] + ' · ' + text : text
   card.classList.remove('show')
   void card.offsetWidth
   card.classList.add('show')

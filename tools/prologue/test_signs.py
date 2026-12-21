@@ -236,7 +236,7 @@ if __name__ == '__main__':
 
 
 class NoGoalArrow(unittest.TestCase):
-    """玩家不想要画面边缘一直指着故事目标的红箭头：主画面只保留目标头顶的「!」，队友箭头照旧。"""
+    """任务线索只在手记显示，画面边缘的箭头只指向离开视野的真人队友。"""
 
     def test_field_draws_no_edge_arrow_to_the_goal(self):
         src = (Path(__file__).resolve().parent / 'web/field.js').read_text(encoding='utf-8')
@@ -244,10 +244,13 @@ class NoGoalArrow(unittest.TestCase):
         self.assertEqual(1, len(calls), calls)
         self.assertIn('队友', calls[0])
         self.assertNotIn('goalBadge(', src)
-        self.assertIn('s.scene.goal?.z===region', src)
+        self.assertIn('journalHint(goal)', src)
+        self.assertNotIn('goalMarker', src)
+        self.assertNotIn('journalLocalMap', src)
         life = (Path(__file__).resolve().parent / 'web/life.js').read_text(encoding='utf-8')
-        self.assertIn('s.id===goal && !s.done && size', life)
-        self.assertIn('goalBadge(c,px,py', life)
+        self.assertNotIn('goalBadge(', life)
+        signs = (Path(__file__).resolve().parent / 'web/signs.js').read_text(encoding='utf-8')
+        self.assertNotIn('regionGoalPin', signs)
 
 
 class NoFakeCreatures(unittest.TestCase):

@@ -122,6 +122,8 @@ class Trial:
         if self.coop:
             # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。
             self.game.spec['partner_cards']=False
+        if spot.get('scripted_defeat'):
+            self.game.spec['scripted_defeat'] = True
         if not self.duel:
             if spot.get('terrain') and not field.helped(spot['id']):
                 self.game.spec['terrain']=spot['terrain']

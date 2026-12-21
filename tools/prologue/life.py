@@ -1,12 +1,13 @@
-"""Local life in a shared exploration room. Time skips never advance combat or respawns."""
+"""Local life in a shared exploration room."""
 from math import dist, atan2, pi
 from random import Random, SystemRandom
 
 import fishing
-from field_data import FORMS
-from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, cell, center, clear, neighbours
+from field_data import FORMS, partner_rarity
+from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center, clear, neighbours
 # 商店货架、每日特价、新道具的效果和服装（shop.py）。
 import shop
+from ranch_story import HERDER, FRAUD, SHEEP
 
 # Name, portrait, indoor post, daytime post, two lines of dialogue.
 PEOPLE = [
@@ -15,7 +16,7 @@ PEOPLE = [
     ('弥生', 9, (Z('room.photo_studio'),7,4), (Z('tide_town'),47,25),
      '这几件衣服都能试穿。要拍灯塔的话，等窗子亮起来再去。', '底片还没干。你看，角上那两个人又没站好。'),
     ('老汀', 10, (Z('room.tackle_shop'),3,4), (Z('tide_town'),15,25),
-     '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！夜里这片海偶尔有拉普拉斯。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
+     '小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！白天有机会钓到杰尼龟，夜里这片海偶尔会出现化石盔。', '夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。'),
     ('麦子', 11, (Z('room.bakery'),7,4), (Z('tide_town'),51,25),
      '刚出炉。别把两块都吃了，给同行的那位也留一块吧。', '明早的面团醒着呢，我倒是困了。'),
     ('乔叔', 10, (Z('room.lighthouse'),3,5), (Z('tide_town'),32,31),
@@ -156,6 +157,9 @@ class Life:
     def hour(self,now):
         return (self.offset + now) / HOUR % 24
 
+    def day(self,now):
+        return int((self.offset + now) // (24 * HOUR))
+
     def night(self,now):
         return not 6 <= self.hour(now) < 18
 
@@ -174,7 +178,12 @@ class Life:
             f.notice(i,'等好友也选同一时间。')
             return f.notice(1-i,'好友想休息到%d点。点背包一起休息。'%hour)
         self.votes = [None,None]
-        self.offset = hour*HOUR-f.now
+        current = self.offset + f.now
+        target = (self.day(f.now)*24 + hour)*HOUR
+        if target <= current:
+            target += 24*HOUR
+        self.offset = target-f.now
+        f.want_save = True
         self.residents = [Resident(n,f.now,hour==20) for n in range(len(PEOPLE))]
         for j in range(2):
             self.talk[j] = None
@@ -182,6 +191,9 @@ class Life:
 
     def speak(self,f,i,n,counter):
         if not counter and f.tide_talk(i,n):return
+        if not counter and n == HERDER and FRAUD in f.flags:
+            f.tide_open(i, SHEEP)
+            return
         self.ticket += 1
         self.talk[i] = dict(id=self.ticket,n=n,counter=counter,
                             name="自助柜台" if counter else PEOPLE[n][0], shop_name=shop.LABELS.get(n),
@@ -268,7 +280,7 @@ class Life:
             return f.notice(i,'它溜走了。')
         z = line['z']
         coast = z<OUTDOORS and ZONES[z].get('coast', False)
-        catch = fishing.outcome(self.rng,line['bait'],coast,line['night'])
+        catch = fishing.outcome(self.rng,line['bait'],coast,line['night'],REGION_IDS[z])
         line.update(phase='fight',catch=catch,sim=fishing.Reel(self.rng,catch[0],line['bait'],now))
 
     def fish(self,f,i,value):
@@ -316,20 +328,25 @@ class Life:
         low,high = rest
         # Fishing must not supply a creature above the lead's level to a new trainer.
         level = min(self.rng.randint(low,high),f.books[i][f.players[i]['slot']]['level'])
-        m = f.hook(i,key,level,tier=='rare')
+        m = f.hook(i,key,level,fishing.RANKS[tier])
         if not m:
             self.coins[i] += 5
             self.hauls[i] = [self.hauls_serial,f.now,'gone',key,0,'金币 +5']
             return
         # 「有没有球」按这次投球真会用的那种算（选中的青羽球等用完才换回精灵球，见 shop.ball_kind）。
         armed = self.bags[i].get(shop.ball_kind(self,i),0)>0
-        self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,'打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球']
+        self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,
+                         '打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球',
+                         partner_rarity(key,m['rank'])]
         f.notice(i,FORMS[key]+'被拽上了岸！打倒它再投球。')
 
     def passage(self,f,i,point):
         for n,(name,a,b,dark) in enumerate(PASSAGES):
             if point not in (a,b):
                 continue
+            z,x,y = b if point==a else a
+            if not f.gate_open(point[0],z):
+                return True
             if n not in self.found:
                 if dark and not self.night(f.now):
                     f.notice(i,'石缝里全是碎晶。等天黑再来看看吧。')
@@ -338,7 +355,6 @@ class Life:
                 for seat in range(2):
                     f.notice(seat,'发现了'+name+'！地图上多了一条路。')
                 return True
-            z,x,y = b if point==a else a
             landing = next(q for q in neighbours(x,y) if clear(center(*q),z))
             f.cross(i,dict(to=z,landing=landing))
             return True
@@ -349,6 +365,8 @@ class Life:
         held = {panel['n'] for panel in self.talk if panel and not panel['counter']}
         held.update(w[1][1] for w in f.walk_to if w and w[1][0]=='talk')
         for person in self.residents:
+            if f.ranch_herder_post(person):
+                continue
             person.step(f.now,dt,self.night(f.now),person.n in held)
         for i,line in enumerate(self.lines):
             if not line:
@@ -379,6 +397,8 @@ class Life:
         routes,glints = [],[]
         for n,(name,a,b,dark) in enumerate(PASSAGES):
             src,dst = (a,b) if a[0]==z else (b,a)
+            if not f.gate_open(src[0],dst[0]):
+                continue
             if n in self.found:
                 routes.append([name,*src,dst[0],n])
             elif src[0]==z and (not dark or self.night(f.now)) and dist(p['pos'],center(*src[1:]))<135:
@@ -388,7 +408,7 @@ class Life:
         lines = [None if not l or l['z']!=z else self.line_view(f,l,n==i) for n,l in enumerate(self.lines)]
         haul = self.hauls[i] if self.hauls[i] and f.now-self.hauls[i][1]<6 else None
         other = self.votes[1-i]
-        return shop.view_extra(self,f,i,dict(minutes=int(self.hour(f.now)*60),coins=self.coins[i],bag=self.bags[i].copy(),
+        return shop.view_extra(self,f,i,dict(minutes=int(self.hour(f.now)*60),day=self.day(f.now)+1,coins=self.coins[i],bag=self.bags[i].copy(),
                     sprint=max(0,round(self.sprint[i]-f.now)),lines=lines,people=residents,
                     conversation=self.talk[i],haul=haul,routes=routes,glints=glints,pier=PIERS.get(z),
                     counter=z-OUTDOORS in GOODS,shopName=shop.LABELS.get(z-OUTDOORS),invitation=other[0] if other and other[1]>f.now else None))

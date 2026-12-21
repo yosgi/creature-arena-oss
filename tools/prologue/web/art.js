@@ -109,8 +109,8 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     im = shiny ? shinySheet(key) : imgs[key]
   if (!im?.bounds) return
   const [w, h, n] = meta.sprites[key],
-    k = floor(phase * (anim === 'Idle' ? 6 : 10)) % n
-  const row=mod(8-face,8)
+    k = floor(phase * (anim === 'Sleep' ? 1.2 : anim === 'Idle' ? 6 : 10)) % n
+  const row=Math.min(mod(8-face,8),Math.floor(im.height/h)-1)
   const {bottom,mid}=stable?stableSpriteAnchor(key,w,h,n,k,row):im.bounds
   const {width}=im.bounds
   if (!silhouette) oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
@@ -228,6 +228,8 @@ const travellerLooks = [
   {base:3,hat:'bow',palette:{a2394b:'437657',ae4a52:'54976e','6f494d':'315648'}},
   {base:0,hat:'mail',palette:{'959d58':'418b97','687253':'296278'}},
   {base:1,hat:'bun',palette:{a85377:'845369',b95d72:'bd798b'}},
+  {base:2,hat:'glasses',palette:{'6c6e85':'21222e',c2b8d5:'303141',d8d0e0:'45465b'}},
+  {base:3,hat:'conductor',palette:{a2394b:'242431',ae4a52:'373549','6f494d':'20212c','5a444a':'181921','8b8bab':'765f89'}},
 ]
 
 // Small accessories in local head coordinates. Side frames face right before mirroring.
@@ -588,7 +590,7 @@ export function portrait(canvas, id, mon = false) {
     sprite(id, 24, 42, 0, 'Idle', Math.min(2, 40 / width, 38 / height), 0)
   } else {
     // Shoulder crop for dialogue. Reserve extra space above hats and the bun.
-    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26][id]
+    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26, 24, 26][id]
     trainerSprite(c, id, 24, height * 2.5 + 2, 0, null, 0, 2.5)
   }
   c = ctx
@@ -908,7 +910,7 @@ const pendingSheets = new Map()
 export function loadWild(keys) {
   const sheets = []
   for (const id of keys) {
-    for (const anim of ['Walk','Idle']) {
+    for (const anim of ['Walk','Idle','Sleep']) {
       const key='wild_'+id+anim
       if (!meta.sprites[key] || imgs[key]) continue
       if (!pendingSheets.has(key)) {
@@ -931,7 +933,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo})
+  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

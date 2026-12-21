@@ -33,7 +33,7 @@ LEGEND = 'thundrel'
 A_CLUES = ('a_nest', 'a_ring', 'a_tag')
 B_CLUES = ('b_seal', 'b_memo', 'b_log')
 CLUES = A_CLUES + B_CLUES
-# 剧情面板由这里接管的地点（道馆、精英、霸主、传说仍走 journey 的通用流程）。
+# 剧情面板由这里接管的地点（道馆、霸主、传说仍走 journey 的通用流程）。
 STORY = {*CLUES, 'xm_camp', 'fusebox', 'rival3', 'lan'}
 # 可见性由这里判断、面板仍走通用流程的地点：编号 07 拉闸逃走后就不在了。
 VISIBLE = {BOSS}
@@ -131,34 +131,12 @@ LEGEND_WAIT = ('雨帘里有一道影子站在峡谷最高的石头上，角上�
 
 # ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第五章的地点、精英足迹和文案登记进 journey 的表。j 是 journey 模块。"""
+    """把第五章的地点和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 峡谷道馆：阵容见 docs/content_expansion_plan.md M5；rec 是 balance_report.py 用的推荐等级。
     spot(GYM, Z('room.gorge_gym'), *GYM_ROOMS['room.gorge_gym']['stage'], '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
          ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
-    # 精英 3 只（每片野外一只）。power 按 balance_report.py --battles 调过（单人 50–84%）。
-    for key, zid, form, x, y, lv, land, power, hint in [
-            ('elite_gorge', 'thunder_gorge', 'stormfang', 10, 38, 22, 'electric', 1.25,
-             '岩壁上有几道很深的爪痕，焦黑的边上还冒着细细的烟。'),
-            ('elite_cliff', 'cliff_wind', 'stormray', 48, 12, 21, 'electric', 1.8,
-             '风道里飘着一小团低低的乌云，云下的石头是湿的。'),
-            ('elite_lab', 'lab_yard', 'electrode', 52, 36, 21, 'electric', 3.6,
-             '断墙根下滚着几颗烧焦的小螺丝，地上有一圈圈被电过的印子。')]:
-        z = Z(zid)
-        spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
-    j.TRAIL_TEXT.update({
-        'elite_gorge': ('爪痕越来越密，一块岩石被整个劈开了。', '地上有一圈烧焦的草，像有什么东西在这儿嚎过。',
-                        '岩壁下的阴影里，有一对发亮的眼睛一闪。', '雷光一闪，雷暴狼头领从岩壁上跃下来，鬃毛噼啪作响。', ''),
-        'elite_cliff': ('乌云往风道深处飘，云下的石头上长出了一层青苔。', '风停了一下，头顶传来低低的雷声。',
-                        '风道最窄的地方，一大团乌云贴着地面不动。', '乌云猛地张开，雷云鳐从云里滑了出来。', ''),
-        'elite_lab': ('螺丝一路滚到断墙后面，墙上有一道新的焦痕。', '空气里有一股烧焦的味道，地上的水洼在嗡嗡响。',
-                      '一堆废零件中间，有个圆滚滚的东西在发光。', '零件堆哗地散开，顽皮雷弹蹦了出来，浑身噼啪冒火花。', ''),
-    })
-    j.TRAIL_COVER.update({'elite_gorge': 'R', 'elite_cliff': 'R', 'elite_lab': 'R'})
     j.AFTER.update({
-        'elite_gorge': '雷暴狼头领低吼一声，鬃毛慢慢伏下去，带着狼群消失在雨里。',
-        'elite_cliff': '雷云鳐绕着你飞了一圈，云里落下几滴雨，又滑回了风道深处。',
-        'elite_lab': '顽皮雷弹的火花一点点熄了，它滚回零件堆里，像是累了。',
         GYM: ('岚把峡谷徽章放进你手心。「雷声停了，可雷还会再来。'
               '峡谷顶上那只伙伴，下次打雷的时候去看看吧。」'),
         BOSS: '涌雷鼠身上的电光暗了下去。它缩在档案柜旁边喘气，颈上那圈旧金属环磕在地上叮的一响。',
@@ -188,8 +166,6 @@ def register(j):
     spot('rival3', Z('cliff_wind'), 10, 20, '断崖铁索桥', 'story')
     x,y=GYM_ROOMS['room.gorge_gym']['stage']
     spot('lan', Z('room.gorge_gym'), x+3, y, '馆主岚', 'story', trainer=9)
-    for k in ('elite_gorge', 'elite_cliff', 'elite_lab'):
-        j.TRAILS[k] = j.plan_trail(k)
 
 
 def valid_evidence(raw):

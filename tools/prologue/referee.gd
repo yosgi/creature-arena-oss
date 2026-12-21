@@ -107,6 +107,16 @@ func _initialize():
 		var cmd = Serde.from_json(raw)
 		if not cmd is Dictionary:
 			break
+		if spec.get("scripted_defeat", false) and float(cmd.delta) > 0:
+			var target = runner.sim.get_active_unit(sides[0])
+			var attacker = runner.sim.get_active_unit(enemy)
+			if target != null and attacker != null:
+				if target.state == "entering":
+					runner.sim.set_unit_state(target, "idle", "")
+				for uid in runner.sim.teams[sides[0]]:
+					if uid != target.id:
+						runner.sim.units[uid].hp = 0
+				runner.sim._status_damage(target, "wave", target.hp, attacker.id)
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)))
 			if wild and i == 1:

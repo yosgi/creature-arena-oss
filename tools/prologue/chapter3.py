@@ -7,7 +7,7 @@
 - 两位馆主在各自道馆赛后对它看法相反；两座都赢了以后，古树之心有一场三方对话。
 - 第二次劲敌战：两座道馆都赢了才会在根桥出现，胜负照实记录。只有从根桥发起的那一场算（Trial.rival2 标记，
   见 journey.request），别处的劲敌对战、长椅约战都不算。之后两人暂时分开：双人各自收到不同的下一站提示，
-  单人模式的劲敌离队一段时间——这段时间只是约不了对战；道馆、精英、霸主的共同挑战仍由 AI 同伴接第二席，
+  单人模式的劲敌离队一段时间——这段时间只是约不了对战；道馆、霸主的共同挑战仍由 AI 同伴接第二席，
   单人不会因此卡住。
 - 碑王：先在风蚀石阵拓下三段碑文、念出来，沙暴就停了（场地从沙地换成晴天，碑王也弱一些）；也可以直接挑战。
 - 千年心木：有人两座道馆都通关、雨后的清晨出现在古树之心；出现后留到当天结束（至少 LEGEND_STAY 秒），
@@ -24,7 +24,7 @@ from regions import GYM_ROOMS, Z
 
 GYMS = ('sandstone', 'deepwood')
 GLYPHS = ('glyph0', 'glyph1', 'glyph2')
-# 剧情面板由这里接管的地点（道馆、碑王、碑文、精英、传说仍走 journey 的通用流程）。
+# 剧情面板由这里接管的地点（道馆、碑王、碑文、传说仍走 journey 的通用流程）。
 STORY = {'reluctant', 'buoy', 'suyan', 'taiyi', 'heart_talk', 'rival2'}
 # 第三章的故事目标：玩家在第三章的区域里时，路牌和红色感叹号优先指向这些（signs.goal）。
 GOALS = ['sandstone', 'deepwood', 'reluctant', 'stele', 'heart_talk', 'rival2']
@@ -100,38 +100,14 @@ SOLO_BACK = '劲敌从峡谷回来了，背包上多了几道划痕。「我回�
 
 # ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第三章的地点、精英足迹、碑文线索和文案登记进 journey 的表。j 是 journey 模块。"""
+    """把第三章的地点、碑文线索和文案登记进 journey 的表。j 是 journey 模块。"""
     spot = j.spot
     # 两座道馆：阵容见 docs/content_expansion_plan.md M3；rec 是 balance_report.py 用的推荐等级。
     spot('sandstone', Z('room.sandstone_gym'), *GYM_ROOMS['room.sandstone_gym']['stage'], '沙岩道馆', 'gym', 'terrarch', 15, terrain='sand',
          ally='dunedelver', bench=['dunedelver', 'ekans'], bench_level=14, power=1.6, badge='沙岩徽章', rec=15)
     spot('deepwood', Z('room.deepwood_gym'), *GYM_ROOMS['room.deepwood_gym']['stage'], '深林道馆', 'gym', 'mossmound', 15, terrain='grass',
          ally='skiploom', bench=['skiploom', 'barkling'], bench_level=14, power=1.6, badge='深林徽章', rec=15)
-    # 精英 4 只（每片新野外一只）。ID 用区域名，不按序号，免得和别的章节撞号。
-    # power 按 balance_report.py --battles 调过（单人 50–84%），口呆花克制水、草、电三只初始伙伴，所以给得低。
-    for key, zid, form, x, y, lv, land, power, hint in [
-            ('elite_deepwood', 'deepwood', 'weepinbell', 14, 34, 15, 'grass', 1.7, '头顶的树枝上垂下几根黏糊糊的藤，末梢还在滴汁。'),
-            ('elite_elder', 'elder_heart', 'groveward', 50, 12, 16, 'grass', 2.8, '树皮上有一个新刻的人形，四肢的关节画得一清二楚。'),
-            ('elite_stones', 'wind_stones', 'fearow', 48, 36, 15, 'sand', 2.8, '立石顶上落着一根很长的褐色羽毛，羽根沾着沙。'),
-            ('elite_halls', 'sand_halls', 'arbok', 14, 14, 16, 'sand', 3.2, '沙地上拖出一道又宽又深的痕迹，一直钻进石柱后面。')]:
-        z = Z(zid)
-        spot(key, z, x, y, '隐秘足迹', 'elite', form, lv, terrain=land, ally=j.POOLS[z][1], hint=hint, power=power, rec=lv)
-    j.TRAIL_TEXT.update({
-        'elite_deepwood': ('藤蔓越来越低，垂到了肩膀的高度。地上有被溶掉的落叶。', '一棵老树的树干上缠满了藤，藤下面的树皮被腐蚀得发白。',
-                           '一片藤蔓织成的帘子后面，有什么东西在轻轻晃。', '藤帘猛地分开。一只口袋花倒挂下来，叶子像两把刀。', ''),
-        'elite_elder': ('又一棵树上刻着人形，这次举着一只手，像在打招呼。', '地上的苔藓被踩出一圈脚印，像有谁在原地转了好几圈。',
-                        '几棵树围成一圈，中间立着一截一人高的老树桩。', '老树桩动了。林守偶抖掉身上的苔藓，学着你的样子歪了歪头。', ''),
-        'elite_stones': ('沙地上有一串很大的爪印，每一步都隔得很远。', '石缝里塞着几块啃剩的果核，旁边又是一根褐色长羽。',
-                         '最高的那根立石顶上，有一团被风吹乱的羽毛。', '风一停，一只大嘴雀从立石顶上俯冲下来，翅膀卷起一片沙。', ''),
-        'elite_halls': ('拖痕旁边落着一片蜕下的蛇皮，上面的花纹像一张脸。', '石柱上有一圈一圈的勒痕，柱脚的沙被扫得干干净净。',
-                        '回廊最暗的角落里，传来一阵低低的嘶嘶声。', '阿柏怪从石柱后面昂起头，胸前的花纹在暗处慢慢张开。', ''),
-    })
-    j.TRAIL_COVER.update({'elite_deepwood': 'T', 'elite_elder': 'T', 'elite_stones': 'R', 'elite_halls': 'R'})
     j.AFTER.update({
-        'elite_deepwood': '口袋花收起叶子，慢慢缩回了藤帘后面。滴下来的汁不再冒烟了。',
-        'elite_elder': '林守偶把一片苔藓按在你手背上，又学着你的样子挥了挥手，退回了树桩里。',
-        'elite_stones': '大嘴雀拍拍翅膀飞回立石顶上，冲你叫了一声，像是在说「下次再来」。',
-        'elite_halls': '阿柏怪合上胸前的花纹，盘回了石柱后面的阴影里。',
         'sandstone': ('宿岩把沙岩徽章放进你手心。「回廊口那只不肯比赛的陶俑兵？它天生就不是那块料。'
                       '别勉强它，也别在它身上浪费时间。」'),
         'deepwood': ('苔衣摘下一枚深林徽章。「回廊口那只不肯上场的陶俑兵，不是不行，是还没想好。'
@@ -169,8 +145,6 @@ def register(j):
     spot('taiyi', Z('room.deepwood_gym'), x+3, y, '馆主苔衣', 'story', trainer=8)
     spot('heart_talk', Z('elder_heart'), 27, 24, '古树下的两张折凳', 'story')
     spot('rival2', Z('elder_heart'), 50, 24, '根桥', 'story')
-    for k in ('elite_deepwood', 'elite_elder', 'elite_stones', 'elite_halls'):
-        j.TRAILS[k] = j.plan_trail(k)
 
 
 class ChapterThree:

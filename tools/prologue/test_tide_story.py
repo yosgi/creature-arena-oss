@@ -188,6 +188,22 @@ class TideStoryTest(unittest.TestCase):
         self.look(0,'road')
         self.resolve(0,'help')
         self.assertEqual(f.flags['road_method'],'flute')
+        from journey import ROAD_WALK_TIME, ROAD_AWAKE
+        self.assertFalse(f.open_track('road'))
+        self.assertFalse(clear(center(gate['x'],gate['y']),meadow,f.walls(1,meadow)))
+        # Both seats see the same intermediate walk coordinates and hidden exit.
+        f.now+=ROAD_WALK_TIME/2
+        f.tick_road_move()
+        point=next(s for s in f.locations(meadow) if s['id']=='road')
+        self.assertTrue(point['roadWalking'])
+        self.assertAlmostEqual((road['x']+ROAD_AWAKE[0])/2,point['x'])
+        self.assertAlmostEqual((road['y']+ROAD_AWAKE[1])/2,point['y'])
+        self.assertFalse(f.open_track('road'))
+        f.now+=ROAD_WALK_TIME/2+.01
+        f.tick_road_move()
+        point=next(s for s in f.locations(meadow) if s['id']=='road')
+        self.assertEqual(ROAD_AWAKE,(point['x'],point['y']))
+        self.assertNotIn('roadMoving',point)
         self.assertTrue(clear(center(gate['x'],gate['y']),meadow,f.walls(1,meadow)))
         self.assertTrue(f.open_track('road'))
         self.assertEqual(f.actions(0)['id'],'meadow_result')
@@ -217,6 +233,49 @@ class TideStoryTest(unittest.TestCase):
         f.begin_trial(0,'road',False)
         f.finish_trial(f.fights[0],'A')
         self.assertEqual(f.flags['road_method'],'fight')
+        self.assertFalse(f.open_track('road'))
         f.close_result(0)
+        self.assertIsNone(f.panel[0])
+        from journey import ROAD_WALK_TIME
+        f.now+=ROAD_WALK_TIME+.01
+        f.tick_road_move()
         self.assertEqual(f.actions(0)['id'],'meadow_result')
         self.assertTrue(f.open_track('road'))
+
+    def test_story_regions_and_gates_are_shared_and_progressively_revealed(self):
+        from regions import GATES, Z, TOWN
+        from ranch_story import FRAUD
+        game = Adventure()
+        game.open_picker()
+        game.choose(0,[0])
+        game.choose(1,[1])
+        f=game.field
+        for i in (0,1):f.act(i,'dismiss',None)
+        meadow,ranch,lake=(Z(k) for k in ('windmill_meadow','ranch','starfall_lake'))
+        def gate(source,dest):
+            return next(g for g in GATES[source] if g['to']==dest)
+        self.assertEqual({TOWN},f.story_regions())
+        self.assertEqual([TOWN],f.view(0)['revealedRegions'])
+        f.cross(0,gate(TOWN,meadow))
+        self.assertEqual(TOWN,f.players[0]['region'])
+        f.life.found.add(0)
+        self.assertFalse(f.gate_open(TOWN,lake))
+        f.seen[1]['tide']='胜利'
+        f.tide_story['choice'][1]='keep'
+        self.assertEqual({TOWN,meadow},f.story_regions())
+        self.assertEqual(f.view(0)['revealedRegions'],f.view(1)['revealedRegions'])
+        f.cross(0,gate(TOWN,meadow))
+        self.assertEqual(meadow,f.players[0]['region'])
+        self.assertFalse(f.gate_open(meadow,ranch))
+        self.assertFalse(f.gate_open(meadow,lake))
+        f.flags['road']='road clear'
+        self.assertTrue(f.gate_open(meadow,ranch))
+        f.cross(0,gate(meadow,ranch))
+        self.assertFalse(f.gate_open(ranch,lake))
+        f.flags[FRAUD]='rescued'
+        self.assertTrue(f.gate_open(ranch,lake))
+        f.cross(0,gate(ranch,lake))
+        self.assertEqual(lake,f.players[0]['region'])
+        self.assertEqual({TOWN,meadow,ranch,lake},f.story_regions())
+        f.seen[0]['suicune']='胜利'
+        self.assertTrue(f.gate_open(lake,Z('fog_woods')))

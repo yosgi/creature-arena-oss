@@ -14,6 +14,8 @@ class FieldTest(unittest.TestCase):
     def setUp(self):
         self.field = Field([dict(partner=0),dict(partner=1)],False,seed=7)
         self.a,self.b = self.field.players
+        # Combat mechanics use a known low-level encounter; wild generation is tested separately.
+        self.field.wild[max(self.field.wild)-1].update(key='meowth',rank=0,level=1)
         # 这些动作测试在镇中心的固定野生伙伴附近布置。
         self.a['pos'] = HOME.copy()
         self.b['pos'] = [HOME[0]+30,HOME[1]]
@@ -21,9 +23,9 @@ class FieldTest(unittest.TestCase):
     def test_layout_reachable_and_complete(self):
         self.assertEqual(OUTDOORS,len(WORLD['zones']))
         self.assertEqual(len(ROOMS),len(WORLD['rooms']))
-        # 家乡 65 种加第一章 12 种、第二章 12 种、第三章 13 种、第四章 12 种、第五章 12 种（千年心木、鸣霆是传说，不在野外刷）。
-        self.assertEqual(65+12+12+13+12+12,len(set().union(*POOLS)))
-        self.assertEqual(set().union(*POOLS,{'scyther'}),{m['key'] for m in self.field.wild.values()})
+        # 所有区域的野生物种去重后共 125 种（传说伙伴不在普通野外刷新）。
+        self.assertEqual(125,len(set().union(*POOLS)))
+        self.assertTrue({m['key'] for m in self.field.wild.values()} <= set().union(*POOLS,{'scyther'}))
         self.assertTrue(set(WORLD['names']).issuperset(set().union(*POOLS)))
         connected={TOWN}
         todo=deque(connected)
@@ -52,6 +54,61 @@ class FieldTest(unittest.TestCase):
             else:
                 self.assertIn((5,3),reached)
         self.assertEqual(len(connected),len(MAPS))
+
+    def test_opening_maps_use_approved_wild_pools(self):
+        from regions import Z, ZONES
+        from field_data import partner_rarity, WEIGHTS
+        expected = {
+            'tide_town': 'meowth psyduck marill pichu seel eevee ditto',
+            'windmill_meadow': 'ponyta nidoran-m hoppip swablu torchic jolteon snorlax',
+            'ranch': 'mareep igglybuff sentret togepi kangaskhan ralts espeon',
+        }
+        self.assertEqual([73, 22, 5], [sum(WEIGHTS[:3]), sum(WEIGHTS[3:5]), sum(WEIGHTS[5:])])
+        f = self.field
+        f.sky = '小雨'
+        for region, pool in expected.items():
+            z = Z(region)
+            pool = pool.split()
+            self.assertEqual(pool, POOLS[z])
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(pool))
+            for _ in range(100):
+                m = f.spawn(z, SITES[z][0])
+                self.assertIn(m['key'], pool)
+                f.take(m)
+            for m in f.local[z].values():
+                self.assertEqual(pool.index(m['key']), m['rank'])
+                self.assertEqual(('normal', 'rare', 'very-rare')[(m['rank'] >= 3) + (m['rank'] >= 5)],
+                                 partner_rarity(m['key'], m['rank']))
+                lo, hi = ZONES[z]['wild']
+                self.assertTrue(lo <= m['level'] <= hi)
+
+    def test_shared_daily_population(self):
+        from life import HOUR
+        from regions import Z, REGION_IDS
+        f = Field([dict(partner=0),dict(partner=1)], False, seed=7)
+        z = Z('ranch')
+        self.assertNotEqual(set(POOLS[z]), {m['key'] for m in f.local[z].values()})
+        f.players[0].update(region=z,pos=list(SITES[z][0]))
+        f.players[1].update(region=z,pos=list(SITES[z][0]))
+        initial = set(f.local[z])
+        f.take(f.local[z][next(iter(initial))])
+        remaining = set(f.local[z])
+        f.now += 40
+        f.view(0)
+        f.view(1)
+        self.assertEqual(remaining, set(f.local[z]))
+        f.life.offset += 24*HOUR
+        f.view(0)
+        fresh = set(f.local[z])
+        self.assertEqual(POPULATION,len(fresh))
+        self.assertFalse(initial & fresh)
+        self.assertEqual(f.life.day(f.now),f.wild_days[REGION_IDS[z]])
+        f.view(1)
+        f.players[0]['region'] = TOWN
+        f.view(0)
+        f.players[0]['region'] = z
+        f.view(0)
+        self.assertEqual(fresh, set(f.local[z]))
 
     def use(self,seat,value):
         self.field.act(seat,'interact',value)
@@ -139,11 +196,11 @@ class FieldTest(unittest.TestCase):
         self.assertEqual([b['balls'] for b in f.life.bags],[10,9])
         self.assertNotIn(ident,f.wild)
         f.act(1,'lead',1)
-        self.assertEqual(self.b['lead'],'sentret')
+        self.assertEqual(self.b['lead'],'meowth')
         self.assertEqual(self.b['partner'],1)
         for _ in range(480):
             f.tick(.075)
-        self.assertEqual(len(f.wild),POPULATION*OUTDOORS+3)
+        self.assertEqual(len(f.wild),POPULATION*OUTDOORS+2)
         self.assertNotIn(ident,f.wild)
         self.assertNotEqual(f.view(1)['book'],f.view(0)['book'])
 
@@ -168,7 +225,7 @@ class FieldTest(unittest.TestCase):
         ident=max(f.wild)-1
         m=f.wild[ident]
         for book in f.books:book[0]['level']=4
-        # 尾立 34 + 碾压 15 = 49（在 64 像素内，不扣距离）；潜行生效后 +14。
+        # 喵喵 34 + 碾压 15 = 49（在 64 像素内，不扣距离）；潜行生效后 +14。
         self.assertEqual(f.chance(0,m),49)
         f.act(0,'sneak',None)
         self.assertEqual(f.chance(0,m),49)
@@ -211,7 +268,7 @@ class FieldTest(unittest.TestCase):
         f.act(0,'challenge',ident)
         f.finish(0,'victory')
         self.assertEqual(f.results[0]['refill'],1)
-        self.assertEqual(f.results[0]['coins'],4)
+        self.assertEqual(f.results[0]['coins'],3)
         self.assertEqual(f.life.bags[0]['balls'],1)
         self.assertEqual(f.life.bags[1]['balls'],10)
 
@@ -319,7 +376,7 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(f.life.coins[0],coins)
         self.assertEqual(f.life.bags[0]['balls'],8)
         self.assertNotIn(ident,f.wild)
-        self.assertEqual(len(f.respawn),1)
+        self.assertFalse(f.respawn)
 
     def test_knocked_down_gets_up_and_leaves(self):
         f=self.field
@@ -337,7 +394,7 @@ class FieldTest(unittest.TestCase):
         self.a['moving']=True
         f.tick(.075)
         self.assertNotIn(ident,f.wild)
-        self.assertEqual(len(f.respawn),1)
+        self.assertFalse(f.respawn)
         self.assertIn('跑进了草丛',f.notices[0][1])
         self.assertFalse(f.downed)
 

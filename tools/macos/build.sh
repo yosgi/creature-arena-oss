@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build a self-contained universal native client with an online WebKit adventure window.
+# Build a self-contained universal native client with a bundled WebKit adventure runtime.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 out="$PWD/build/macos"
@@ -18,7 +18,7 @@ if ! git diff --quiet "$source_ref" HEAD --; then
 fi
 rev="$(git rev-parse --short "$source_ref")"
 build="$(date +%y%m%d%H%M)"
-app_version="${APP_VERSION:-1.1.22}"
+app_version="${APP_VERSION:-1.1.32}"
 if [[ ! "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "APP_VERSION must have three numeric components" >&2; exit 1; fi
 cp -R project.godot scripts scenes data assets "$work/"
 # ARM64 export requires mobile texture import in the staging project only.
@@ -45,6 +45,8 @@ run_engine export --export-release macOS "$app"
 test -d "$app/Contents/MacOS"
 helper="$app/Contents/Helpers/Adventure.app"
 mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
+bash tools/prologue/build_battle.sh
+python3 tools/macos/offline.py "$helper/Contents/Resources/embedded"
 cp tools/macos/controller.js "$helper/Contents/Resources/"
 cp tools/macos/Adventure.swift "$stage/main.swift"
 for arch in arm64 x86_64; do

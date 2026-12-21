@@ -84,9 +84,10 @@ class Migration(unittest.TestCase):
             # 队伍、伙伴册、旗标、记录、统计原样读回。
             for k in ('books', 'party', 'flags', 'log', 'stats', 'now'):
                 self.assertEqual(d[k], getattr(f, k), k)
-            # v1 只有家乡 12 片：之后开放的野外读档时补满野生伙伴，编号接着往后排，不和存档里的撞。
-            self.assertGreater(f.serial, d['serial'])
-            self.assertTrue(all(f.local[z] for z in range(OUTDOORS)))
+            # Older populations get their first daily draw when visited.
+            self.assertGreaterEqual(f.serial, d['serial'])
+            self.assertTrue(all(f.local[z] for z in range(12)))
+            self.assertFalse(f.local[Z('fog_harbor')])
             self.assertEqual(v1['life']['coins'], f.life.coins)
             self.assertEqual(v1['life']['bags'], f.life.bags)
             self.assertEqual(set(v1['found']), f.life.found)
@@ -151,7 +152,6 @@ class Migration(unittest.TestCase):
             f.visited[1] += [Z('ranch'), Z('room.herder_hut')]
             f.markers[1] = [Z('ranch'), 12, 13]
             f.harvest[(Z('evergreen_wood'), 3, 4)] = f.now+30
-            f.respawn.append((f.now+20, Z('ranch'), [240.0, 300.0]))
             f.cleared[1][1] = f.now
             f.players[1].update(region=Z('ranch'), pos=center(30, 30))
             before = saves.snapshot(r)
@@ -247,8 +247,8 @@ class Migration(unittest.TestCase):
 
 
 class NewZonesGetWild(unittest.TestCase):
-    def test_zone_missing_from_the_save_is_filled_on_load(self):
-        """存档里没有某片野外的野生伙伴（存档之后才开放的新区域）：读档时按开局规则刷满，老区域原样。"""
+    def test_zone_missing_from_the_save_is_filled_on_visit(self):
+        """A newly added zone is populated on its first visit; other populations are unchanged."""
         import wild
         z = Z('fog_harbor')
         with tempfile.TemporaryDirectory() as folder:
@@ -259,16 +259,16 @@ class NewZonesGetWild(unittest.TestCase):
             box = v['data'] if 'monsters' in v.get('data', {}) else v
             box['monsters'] = [m for m in box['monsters'] if not here(m)]
             kept = sorted(m['id'] for m in box['monsters'])
+            v['data']['wild_days'].pop('fog_harbor')
             write(r.path, v)
-            f = restored(r.path).game.field
+            back = restored(r.path)
+            f = back.game.field
+            f.ensure_wild_day(z)
             self.assertEqual(wild.POPULATION, len(f.local[z]))
-            keys = [m['key'] for m in f.local[z].values()]
-            for key in wild.POOLS[z][:7]:
-                self.assertIn(key, keys)
+            self.assertTrue({m['key'] for m in f.local[z].values()} <= set(wild.POOLS[z]))
             # 存档里有的个体一只不少，id 不和新补的撞。
             self.assertEqual(kept, sorted(i for i, m in f.wild.items() if m['region'] != z))
             # 把补过的这份存下来再读：已经补过的区域照存档来，不会再补一遍。
-            back = restored(r.path)
             spots = sorted((m['key'], tuple(m['home'])) for m in back.game.field.local[z].values())
             back.save()
             again = restored(r.path).game.field
@@ -287,14 +287,35 @@ class NewZonesGetWild(unittest.TestCase):
             box = v['data'] if 'monsters' in v.get('data', {}) else v
             box['monsters'] = [m for m in box['monsters'] if m['region'] not in (z, 'fog_harbor')]
             v['data']['serial'] = 1
+            v['data'].pop('wild_days')
             write(r.path, v)
             g = restored(r.path).game.field
             self.assertFalse([e for e in g.respawn if e[1] == z])
+            g.ensure_wild_day(z)
+            self.assertEqual(wild.POPULATION,len(g.local[z]))
             g.now += 60
             for _ in range(600):
                 g.tick(.1)
             self.assertLessEqual(len(g.local[z]), wild.POPULATION)
             self.assertEqual(len(g.wild), sum(len(group) for group in g.local))
+
+
+    def test_empty_map_stays_empty_until_next_day_after_reload(self):
+        from life import HOUR
+        from wild import POPULATION
+        z = Z('ranch')
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            for m in list(f.local[z].values()):
+                f.take(m)
+            r.save()
+            g = restored(r.path).game.field
+            g.ensure_wild_day(z)
+            self.assertFalse(g.local[z])
+            g.life.offset += 24*HOUR
+            g.ensure_wild_day(z)
+            self.assertEqual(POPULATION,len(g.local[z]))
 
 
 class RunRemoved(unittest.TestCase):

@@ -52,7 +52,7 @@ class Cap(unittest.TestCase):
         win_badges(f, 0, 'wind')
         self.assertEqual((2, 13), (f.badge_count(0), f.level_cap(0)))
         # 精英、霸主不算徽章；徽章按人算。
-        win_badges(f, 0, 'bay', 'elite0')
+        win_badges(f, 0, 'bay', 'elite9')
         self.assertEqual(2, f.badge_count(0))
         self.assertEqual(10, f.level_cap(1))
 

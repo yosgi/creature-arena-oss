@@ -8,7 +8,7 @@ import saves
 from encounter import member
 from journey import SPOTS, TRAILS
 from life import PEOPLE, PIERS, PASSAGES
-from regions import GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, neighbours, route
+from regions import Z, GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, neighbours, route
 from rooms import Room
 from skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
 from wild import Field
@@ -104,6 +104,11 @@ class Layout(unittest.TestCase):
             base = reach(z, ())
             now = reach(z, walls)
             for name, q in needed(z).items():
+                if z == Z('starfall_lake') and name in ('spot lake_island','spot suicune'):
+                    from regions import LAKE_ISLAND
+                    self.assertNotIn(q,base)
+                    self.assertIn(q,reach(z,walls,LAKE_ISLAND))
+                    continue
                 self.assertIn(q, base, (z, name))
                 self.assertIn(q, now, (z, name, 'blocked by an obstacle'))
                 # 用现成的寻路代码再确认一次。
