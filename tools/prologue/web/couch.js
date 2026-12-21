@@ -256,6 +256,23 @@ window.couchHost = {
   },
   sound,
   arenas,
+  // 两个座位的过场拼成一幅时对齐用：这一步（key）第一次有座位来问时记下时刻，返回到现在过了多少毫秒。
+  introClock(key) {
+    if (!introSteps.has(key)) {
+      if (introSteps.size > 30) introSteps.clear()
+      introSteps.set(key, performance.now())
+    }
+    return performance.now() - introSteps.get(key)
+  },
+  // 战斗过场的开场底图：主机画布上这个座位那一半此刻的画面（对战时一律左右分屏）。主机没在画时为 null。
+  snapshot(seat) {
+    const src = document.getElementById('world')
+    if (!hostCore || !src || src.hidden || !src.width) return null
+    const out = document.createElement('canvas'), half = Math.floor(src.width / 2)
+    out.width = half; out.height = src.height
+    out.getContext('2d').drawImage(src, seat === 2 ? src.width - half : 0, 0, half, src.height, 0, 0, half, src.height)
+    return out
+  },
 }
 addEventListener('keydown', e => keyEvent(e, true))
 addEventListener('keyup', e => keyEvent(e, false))
@@ -303,6 +320,7 @@ const sharedTitle = document.getElementById('sharedBattleTitle')
 const sharedToggle = document.getElementById('sharedBattleToggle')
 let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
 let rendererSeat = 0, pendingSource = null
+const introSteps = new Map()
 sharedToggle.onclick = () => {
   splitMatch = splitMatch === sharedId ? '' : sharedId
   sharedWaitAt = performance.now()

@@ -5,6 +5,7 @@ import * as world from './world.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
+import { createIntro, introLine, nextExpected } from './battle_intro.js'
 import { createAudio, chapterMusic, musicPlayer } from './audio.js'
 import { storyScene, fightSting } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
@@ -676,6 +677,7 @@ function connect(id) {
       if (card) exitCopy(card)
       pause.hidden = true
     }
+    if (state.scene.kind === 'field') fieldMinutes = state.scene.minutes ?? 720
     if (old?.fight && !state.fight) engine.stop()
     // 预热（或上一场）载入失败的战场留着失败的 iframe，preload 会直接跳过：新一场开局时丢掉它重新载入。
     if (state.fight && !old?.fight && engine.failed && !engine.loaded) engine.releaseRenderer()
@@ -1062,6 +1064,7 @@ function paint() {
     if (previous) exitCopy(previous)
   }
   ui.dataset.kind = k
+  if (k !== 'wildFight') intro.stop()
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
   if (k === 'field') {
@@ -1073,12 +1076,71 @@ function paint() {
   if (k === 'wildFight') {
     clearTimeout(timer)
     $('toast').hidden = true
-    ui.innerHTML = '<div class="center card stack" id="loading"><h2>' +
+    ui.innerHTML = '<div class="center card stack behind" id="loading"><h2>' +
       (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
     field.battleUI(ui, a, send)
+    startIntro(a)
     engine.update()
   }
+}
+// 战斗过场（battle_intro.js）。同屏时每个座位放自己的；两人同时进共同挑战时左右拼成一幅：左边两只伙伴，右边对手。
+const intro = createIntro({ root: $('game'), onReveal: () => engine.update(), reduced: () => reducedMotion(),
+  since: step => couchHost()?.introClock?.(step) || 0 })
+let fieldMinutes = 720, introKey = ''
+addEventListener('resize', () => intro.resize($('game').clientWidth, $('game').clientHeight))
+function startIntro(a) {
+  const id = state.fight?.id
+  // 重连、重画界面时战场已经在放，或这一场的过场已经开始了：不再放。
+  if (!id || intro.id === id || engine.frame?.classList.contains('active')) return
+  const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
+  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel ? (couchSeat === 1 ? 'left' : 'right') : ''
+  const pals = side ? state.players : together && other ? [mine, other] : [mine]
+  const foeKey = a.key || (a.duel && other?.lead)
+  const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
+    { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
+  const [team, foe] = cast()
+  // 同屏的合屏切分屏要到下一帧才换版，先按半屏算好大小。
+  const w = couchSeat ? Math.floor(parent.innerWidth / 2) : $('game').clientWidth
+  introKey = 'intro.ms.' + (engine.loaded ? 'warm' : 'cold')
+  let expected = NaN
+  try { expected = +localStorage.getItem(storePrefix + introKey) } catch {}
+  const region = mine.region ?? 9
+  intro.start({
+    id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
+    look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.trial }),
+  })
+  if (team.some(m => !m.sheet) || !foe.sheet) {
+    art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])
+      .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
+  }
+}
+// 开场那一刻的野外画面：主机在画就取主机画布上自己那一半，否则取本页画布。
+function fieldShot() {
+  if (reducedMotion()) return null
+  if (hosted) return couchHost()?.snapshot?.(couchSeat) || null
+  const src = $('world')
+  if (!src?.width) return null
+  const out = document.createElement('canvas')
+  out.width = src.width; out.height = src.height
+  out.getContext('2d').drawImage(src, 0, 0)
+  return out
+}
+// 战场可以露出来了吗：过场收尾（对手跳出来、精灵球合上）放完才行。没有过场时直接可以。
+function introDone(id, arena) {
+  if (intro.id !== id) return true
+  if (introKey) {
+    const key = introKey
+    introKey = ''
+    let before = NaN
+    try { before = +localStorage.getItem(storePrefix + key) } catch {}
+    remember(key, nextExpected(before, intro.elapsed()))
+  }
+  // 倒计时只剩一秒出头就不再收尾。
+  if (!intro.ready(state.fight.count < 1.2)) return false
+  intro.open(arena)
+  return true
 }
 function bindStick() {
   const pad = $('stick')
@@ -1456,6 +1518,7 @@ const engine = (window.prologueEngine = {
     }
   },
   stop() {
+    intro.stop()
     this.showFrame(false)
     this.push({ stop: true })
     this.started = ''
@@ -1507,11 +1570,18 @@ const engine = (window.prologueEngine = {
     else retry()
     this.update()
   },
+  // 过场放着的时候文字卡片藏在后面（仍留在页面上：读屏能读到，战场也靠它保持可见、继续渲染）；载入失败时照常显示。
+  behind(msg = '') {
+    $('loading').classList.toggle('behind', intro.busy && !this.failed)
+    // 同屏时另一位就坐在旁边，不用说「等好友」。
+    if (intro.busy && !couchSeat && /^等好友/.test(msg)) intro.say(msg)
+  },
   update() {
     if (!state?.fight || !$('progress')) return
     const f = state.fight
     if (this.controlOnly) {
-      const visible = this.showing === f.id && f.mounted.every(Boolean)
+      const visible = this.showing === f.id && f.mounted.every(Boolean) && introDone(f.id, null)
+      this.behind()
       $('progress').textContent = visible ? (f.count ? '准备　' + Math.ceil(f.count) : '') : '正在同步双方阵容…'
       $('loading').hidden = visible && !f.count
       $('loading').classList.toggle('countdown', visible)
@@ -1519,11 +1589,12 @@ const engine = (window.prologueEngine = {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
       return
     }
-    const visible = f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active')))
+    const visible = f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))) &&
+      introDone(f.id, document.body.dataset.sharedBattle === '1' && !arenaHost() ? null : this.frame)
     const msg = this.failed
       ? '加载失败，刷新可重连'
       : !this.loaded
-        ? '正在载入战场　' + Math.floor(this.bytes / 1048576) + ' MB'
+        ? '正在载入战场…'
         : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
           ? '等好友载入战场…'
           : !visible
@@ -1534,6 +1605,7 @@ const engine = (window.prologueEngine = {
     $('progress').textContent = msg
     $('loading').hidden = visible && !msg
     $('loading').classList.toggle('countdown', visible)
+    this.behind(msg)
     this.showFrame(visible)
     $('game').classList.toggle('combat', visible)
     if (document.body.dataset.sharedBattle === '1') {
@@ -1837,7 +1909,7 @@ window.couchApi = {
         (!state.scene.joining || state.scene.coop && engine.lastFrame.state.mode !== '1v1')
         ? !!engine.lastFrame.controls : null,
       hasRenderer: !!engine.frame || !!engine.loading,
-      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean)),
+      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean) && !(intro.id === state.fight.id && intro.busy)),
       sharedMatch: localSharedFight() ? {
         id: state.fight.id, duel: !!state.scene.duel,
       } : null,
