@@ -148,8 +148,8 @@ class SplitCamera(unittest.TestCase):
         self.assertIn('focus: ownFocus()', (WEB / 'field.js').read_text())
 
     def test_partner_outline_traces_the_dressed_sprite(self):
-        # 评审 C4：同伴的轮廓和场景里一样画换装后的样子（帽子、头盔不被描边盖住）。
-        src = (WEB / 'field.js').read_text()
+        # 评审 C4：同伴的轮廓和场景里一样画换装后的样子（帽子、头盔不被描边盖住）。描边在 world.js 里画。
+        src = (WEB / 'world.js').read_text()
         body = src[src.index("if(spec.shape==='partner')"):src.index("if(spec.shape==='desk')")]
         self.assertIn('art.hero(art.dressed(p.look,p.outfit,p.accessories)', body)
 
