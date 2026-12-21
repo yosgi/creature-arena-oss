@@ -1,6 +1,7 @@
 import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
+import * as world from './world.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
@@ -28,6 +29,20 @@ import * as build from './build.js'
 const couchSeat = Number(new URL(location.href).searchParams.get('couch')) || 0
 const couchHost = () => (couchSeat && window.parent !== window ? window.parent.couchHost : null)
 if (couchSeat) document.documentElement.dataset.couch = couchSeat
+// 同屏主机画面（couch.html 默认，?core=0 关）：主机一块画布画两人的野外，本页只管连线、界面和声音。
+// 主机在时（couchHost().core），落点圈、传送淡入、投球特效交给主机按本座位画；主机每帧交回镜头（couchApi.view）。
+const coreHost = () => couchHost()?.core || null
+let hostedAt = 0, hosted = false, stateAt = 0
+// 本页这一帧会不会画野外（野外场景，没在对战，或对战画面还没盖上来）；主机只画这样的座位。
+const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
+  (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
+// excluded：主机看到本页要画野外、却明说不画（两边房间不同）；worldSince：本页刚开始要画野外的时刻。
+// 刚进野外那一帧主机可能还没交镜头（iframe 的 rAF 先于主页面跑），先等它 250 ms，免得本页先画一帧、开始建地形块。
+let excluded = false, worldSince = 0, wasWorld = false
+if (couchSeat) world.forward((kind, ...args) => {
+  const host = coreHost()
+  if (host && state) host[kind](me, world.region, ...args)
+})
 const storePrefix = couchSeat === 2 ? 'couch2.' : ''
 // Retire old mode links without dropping a room invitation or other query flags.
 const entryUrl = new URL(location.href)
@@ -640,6 +655,7 @@ function connect(id) {
     }
     let old = state
     state = data
+    stateAt = performance.timeOrigin + performance.now()
     syncBook(state)
     syncRun()
     // 关键时刻（收服、进出门）存完档，右上角闪一下存档图标。
@@ -1230,12 +1246,29 @@ function draw(now = 0) {
   // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
   const low = field.fx.quality === 'low'
   const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : 30
+  // 主机在画本座位的野外：本页不画（不建地形块和精灵），页面透明露出主机画布。主机 250 ms 没交镜头就自己画。
+  const wantWorld = !!couchSeat && fieldWorld(), at = performance.now()
+  if (wantWorld && !wasWorld) worldSince = at
+  wasWorld = wantWorld
+  const host = !!couchSeat && !!coreHost() && (at - hostedAt < 250 || (wantWorld && !excluded && at - worldSince < 250))
+  if (host !== hosted) {
+    hosted = host
+    document.documentElement.toggleAttribute('data-hosted', host)
+    // 本页画布上留着交给主机之前画的画面（大厅、选伙伴），清掉；之后不再画，直到主机不画了。
+    if (host) {
+      const g = $('world').getContext('2d')
+      g.save()
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, $('world').width, $('world').height)
+      g.restore()
+    }
+  }
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
-    if (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))) art.draw(state, me)
+    if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(state, me)
     // 喂给 fx 的是这一帧自己画了多久，不是两帧间隔：60 Hz 屏幕的间隔本来就有 16.7 ms，
     // 偶尔一次卡顿（换区烘焙、GC）也不该把整局降到 low。持续超过 20 ms 才降，低于 9 ms 再升回来。
-    if (state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
+    if (!hosted && state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
     if (state?.scene.kind === 'lobby' && !state.ready[me]) {
       const frame = Math.min(6, Math.max(0, Math.floor((now - previewStarted) / 110)))
       if (frame !== previewStep) {
@@ -1835,6 +1868,24 @@ window.couchApi = {
   },
   camera(c) {
     field.couchCamera(c)
+  },
+  // 主机画面：本座位最新的状态（at 是收到的时刻，跨页可比）和只有本页知道的画面信息。
+  // world：本页这一帧会画野外（野外场景，没在对战，或对战画面还没盖上来），主机只画这样的座位。
+  seatState() {
+    if (!state || !ws) return null
+    return { state, me, code, at: stateAt, world: fieldWorld(), ...field.drawInfo() }
+  },
+  // 主机每帧交来 {view, pos, z}：本座位的镜头（z 是镜头所在区域，区域还没进好时 view 为 null）和插值后的位置。
+  // 交来 null 表示主机不画本座位了，本页自己画。
+  view(cam) {
+    if (!cam) {
+      hostedAt = 0
+      excluded = fieldWorld()
+      return
+    }
+    excluded = false
+    hostedAt = performance.now()
+    world.hostView(cam.view, cam.pos, cam.z)
   },
   half(side) {
     if (side) {

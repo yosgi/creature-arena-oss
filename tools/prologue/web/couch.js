@@ -23,6 +23,32 @@ const frames = [document.getElementById('p1'), document.getElementById('p2')]
 const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
 }
+// 主机画面（默认）：本页一块画布画两人的野外（core.js），两个 iframe 只当界面壳。?core=0 走原来的两层 iframe 各画各的。
+const coreMode = new URLSearchParams(location.search).get('core') !== '0'
+let hostCore = null
+if (coreMode) {
+  const canvas = document.createElement('canvas')
+  canvas.id = 'world'
+  canvas.setAttribute('aria-hidden', 'true')
+  document.body.prepend(canvas)
+  // 主机画面载入失败就退回各页自己画（座位页看不到 couchHost.core、也收不到镜头）。
+  import('./core.js').then(m => {
+    hostCore = m
+    window.couchHost.core = m.events
+    // 素材一直载不完（没失败也没好）就别让座位页一直透明等着：15 秒还没好就退回各页自己画。
+    setTimeout(() => { if (hostCore === m && !m.isReady()) dropCore('host init timed out') }, 15000)
+    return m.init()
+  }).catch(e => dropCore(e))
+}
+// 退回原来的两层 iframe（各页自己画）：载入失败、初始化超时、或连续出错时。
+function dropCore(why) {
+  if (!hostCore) return
+  console.error('couch host renderer off:', why)
+  hostCore = window.couchHost.core = null
+  const canvas = document.getElementById('world')
+  if (canvas) canvas.hidden = true
+}
+let coreFails = 0
 
 // 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
 const KEYS = [
@@ -249,18 +275,29 @@ function step(now) {
   if (two?.joined) joinWait = 3000
   if (one && !one.online && two?.online) b.leave()
   const f1 = one?.field, f2 = two?.field
-  const merged = !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
+  // 主机画面：合不合屏看两个座位的状态（主机自己的区域和位置），不看各层的 field 信息。
+  // 主机模块还没载到或载入失败（hostCore 为空）时整帧走原来的两层 iframe，照样能合屏（评审 N3）。
+  const useCore = !!(coreMode && hostCore)
+  const ss = useCore ? [a && guard(() => a.seatState()), b && guard(() => b.seatState())] : null
+  const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.indoor && !f2.indoor && one.code === two.code)
   const shared = sharedLayout(a,b,one,two,now)
   const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) a.prewarmBattle()
+  const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
+  if (useCore) {
+    const side = halves(merged, one, two, { pos: hostCore.positions() })
+    coreFrame([a, b], ss, merged, shared, tags)
+    if (a) guard(() => a.half(side[0]))
+    if (b) guard(() => b.half(side[1]))
+    return
+  }
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
   const side = halves(merged, one, two, f1)
-  const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (a) guard(() => {
     a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false } : { tags })
     a.half(side[0])
@@ -269,5 +306,40 @@ function step(now) {
     b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags })
     b.half(side[1])
   })
+}
+// 主机画面的一帧：主机画哪几个座位、各自的镜头，画完把镜头交回座位页（点地图、小地图、提示位置用）。
+// 合屏时两人整屏各一个镜头，1P 不裁，2P 只画自己那一半（接缝两边一致）；分屏时各画在自己 iframe 的位置上。
+// 在对战、大厅、选伙伴、没连上的座位不画，由座位页自己显示；两边房间不同（或座位号相同）时主机只画 1P。
+// 主机还在载入素材、或这片区域还没进好时也算主机在画（座位页透明、不自己画），免得座位页先建一遍地形。
+function coreFrame(apis, ss, merged, shared, tags) {
+  const draw = [0, 1].map(i => (!shared && ss[i]?.world ? ss[i] : null))
+  if (draw[0] && draw[1] && (draw[0].code !== draw[1].code || draw[0].me === draw[1].me)) draw[1] = null
+  const both = (k, none) => ({ [ss[0]?.me]: ss[0]?.[k] || none, [ss[1]?.me]: ss[1]?.[k] || none })
+  const seats = draw.map((s, i) => {
+    if (!s) return null
+    const cam = { tags, target: s.target ?? null,
+      prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
+      focus: merged ? both('focus', null) : { [s.me]: s.focus || null } }
+    if (merged) return { ss: s, cam: { ...cam, split: true, clip: i === 1 } }
+    const r = frames[i].getBoundingClientRect()
+    return { ss: s, rect: [r.left, r.top, r.width, r.height], cam }
+  })
+  // 对战中、打完的结算画面（wildResult 等）都留着区域，回到野外不用重进、不闪一帧空白和淡入；回大厅、选伙伴、断线才放掉（评审 N2）。
+  const keep = ss.filter((s, i) => s && !seats[i] && !['lobby', 'pick'].includes(s.state.scene.kind)).map(s => s.me)
+  let views = null
+  try {
+    views = hostCore.render(seats, keep)
+    coreFails = 0
+  } catch (e) {
+    // 偶尔一帧出错照常退给座位页自己画；连着 30 帧（约半秒）都出错就整个关掉主机画面，不再每帧刷错误。
+    if (++coreFails === 1) console.error(e)
+    if (coreFails >= 30) dropCore(e)
+    views = [null, null]
+  }
+  apis.forEach((x, i) => x && guard(() => {
+    x.view(views[i])
+    // 主机不画的座位自己画，镜头照分屏时那样只给标签。
+    x.camera(views[i] ? null : { tags })
+  }))
 }
 requestAnimationFrame(frame)

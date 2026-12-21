@@ -28,6 +28,10 @@ export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
   return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
 }
+// 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
+export function drawInfo() {
+  return { act: couchAct, focus: ownFocus(), target }
+}
 // 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
 // 同一房间断线重连不清，重连时弹出的卡片照旧。
 let roomCode = null

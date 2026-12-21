@@ -100,6 +100,8 @@ function trim() {
 }
 // 缓存着哪几片（区域下标，最近用的在后），调试和测试用。
 export const cachedRegions=()=>[...regions.keys()]
+// 各片画过没有、建了多少地形块和精灵（同屏座位页应该一块都没建），调试和测试用。
+export const regionStats=()=>[...regions.values()].map(R=>({z:R.z,shown:R.shown,chunks:R.chunks?.size||0,props:R.props?.size||0}))
 // 这个座位能画这片吗：单座位页面要等 enterRegion 换好 cur（换区域等数据的那几帧先铺底色），多座位看 seatRegion。
 const ready=(R,me)=>!!R && (R===cur || seatRegion.get(me)===R)
 // 第一次画这片：建好只给画面用的数据，开始空闲预烘焙。
@@ -411,6 +413,7 @@ export function loadArea(z) {
 // 换区域、回大厅时丢掉上一片的镜头、插值、随行和特效。
 function forget() {
   view=marker=null
+  marks.clear()
   for(const k of Object.keys(views)) delete views[k]
   frames.clear()
   companions.clear()
@@ -421,6 +424,7 @@ export function requestRegion(z,seat) {
   if(seat!=null) {
     seatRegion.delete(seat)
     delete views[seat]
+    marks.delete(seat)
     frames.delete('p'+seat); companions.delete('f'+seat); companions.delete('escort'+seat)
     effects=effects.filter(f=>f.seat!==seat)
     return
@@ -437,15 +441,35 @@ export function resetWorld() {
   arrivals.clear()
   requestRegion(-1)
 }
-// 点地图走路时脚下的落点圈。
-export function setMarker(m) { marker=m }
+// 同屏主机画面（couch.html 的 core.js）：座位页（iframe）不画野外，下面几样画面上的事照常记在本页，
+// 同时经 forward 交给主机按座位画（主机用自己的时钟重新盖时间）。fn 返回假（没有主机）就只记本页，和以前一样。
+let fwd=null
+export function forward(fn) { fwd=fn }
+// 点地图走路时脚下的落点圈。给 seat（主机）：记成这个座位的，只在它的镜头、z 那片里画。
+const marks=new Map()
+export function setMarker(m,seat,z) {
+  if(seat!=null) return marks.set(seat,[m[0],m[1],m[2],z])
+  marker=m
+  fwd?.('marker',m)
+}
 // 传送（同区也算）淡入一下；给 seat 时只淡入这个座位的镜头。
 export function markArrival(seat) {
   if(seat!=null) arrivals.set(seat,performance.now()/1000)
-  else arrivalAt=performance.now()/1000
+  else { arrivalAt=performance.now()/1000; fwd?.('arrival') }
 }
 // 投球动画：seat 是投球的座位，event 是服务端的投球记录。给 z（投球那片区域）时只在看这片的镜头里画，不给就都画。
-export function addEffect(seat,event,z) { effects.push({seat,event,start:performance.now()/1000,z}) }
+export function addEffect(seat,event,z) {
+  effects.push({seat,event,start:performance.now()/1000,z})
+  fwd?.('effect',seat,event)
+}
+// 座位页由主机画野外时，主机每帧交来这个座位的镜头（z 是镜头所在区域）和插值后的位置：
+// field.js 的点地图、小地图视野框、couchInfo 照旧读 view / couchPos。本页不跑 frame，投球特效的寿命在这里推进。
+export function hostView(v,pos,z) {
+  view=v && z===region ? v : null
+  couchPos=pos || null
+  const t=performance.now()/1000
+  if(effects.some(f=>t-f.start>=2)) effects=effects.filter(f=>t-f.start<2)
+}
 // 区域数据到了：换成这片的 Region（缓存里有同一份数据的就沿用，地形块和精灵都还在）。
 // 不给 seat：单座位页面，当前座位那几个 export 跟着指过去。给 seat：多座位，只记成这个座位进好的那片。
 // 只给画面用的数据等第一次画这片时再建（show）。
@@ -933,9 +957,13 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
   } else {
     decorations(art,look(region),t,x,y,w,h,map.fences)
-    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&hooks.gateShown(i)) sign(art,g,t)
+    // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
+    const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
+    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
   }
-  if(marker && R===cur && t-marker[2]<.5) oval(marker[0],marker[1],6,3,'#fff1abbb')
+  // 多镜头（主机）按座位取落点圈；单座位照旧只画本页当前那片的。
+  const mk=cam ? marks.get(me) : R===cur && marker
+  if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)

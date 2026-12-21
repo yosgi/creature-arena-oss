@@ -1582,6 +1582,8 @@ html[data-couch="2"] .pad-focus { outline-color:#8fe6ff !important; box-shadow:0
 html[data-couch="2"] body:not([data-half]) { background:#132b33 }
 html[data-couch="2"] body[data-half] { background:transparent }
 .couch-wait { text-align:center; max-width:320px; margin:auto }
+/* 同屏主机画面：野外由 couch.html 的主机画布画在 iframe 后面，座位页透明。 */
+html[data-hosted] body { background:transparent !important }
 /* 合屏时两个页面叠在一起，各自的按钮只占自己那半边。 */
 body[data-half=left] #ui, body[data-half=left] #pause { right:50% }
 body[data-half=right] #ui, body[data-half=right] #pause { left:50% }
