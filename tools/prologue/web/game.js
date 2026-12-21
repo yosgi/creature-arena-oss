@@ -3,6 +3,7 @@ import * as art from './art.js'
 import * as pad from './pad.js'
 import * as ceremony from './ceremony.js'
 import { createAudio, chapterMusic } from './audio.js'
+import { storyScene, fightSting } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
@@ -235,10 +236,11 @@ function music() {
   if (state?.fight || state?.scene.kind==='wildFight') {
     song.pause()
     track=''
+    const sting = fightSting(state); if (sting) beep(sting.cue, 0, 0, sting)
     audio.music(null)
     return
   }
-  const scene = fieldScene()
+  const scene = storyScene(fieldScene(), state, me, regionIds)
   if (scene) {
     song.pause()
     track = ''
@@ -331,6 +333,7 @@ function fillPrefs(box) {
 addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
 let saveTimer = 0
 function flashSave() {
+  beep('save')
   const el = $('saveFlash')
   if (!el) return
   el.hidden = false
@@ -628,14 +631,14 @@ function connect(id) {
         walking = false
         stepAt = Date.now()
         if (state.scene.kind === 'wildResult') {
-          if (state.scene.badge) beep('evolveFanfare')
+          if (state.scene.badge) beep('badge')
           else beep(state.scene.result === 'victory' ? 'knockDown' : state.scene.result === 'loss' ? 'loss' : 'confirm')
         } else beep('confirm')
       }
       signature = next
       paint()
       music()
-    }
+    } else if (state.scene.kind === 'field') music() // 剧情点开关不一定改 rev：每个野外包都报一次剧情情绪
     update()
   }
   socket.onclose = (e) => {

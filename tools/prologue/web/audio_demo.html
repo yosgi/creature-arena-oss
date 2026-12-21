@@ -31,19 +31,29 @@
 <label>区域 <select id="region"></select></label>
 <label><input id="night" type="checkbox"> 夜晚</label>
 <label>天气 <select id="rain"><option value="">晴</option><option value="1">雨</option><option value="storm">雷雨</option></select></label>
+<label><input id="coast" type="checkbox"> 海边（海浪声床）</label>
 <button id="stopMusic">停止音乐</button>
 <button id="duck">闪避 0.6 / 2s</button>
 
+<h2>剧情情绪（盖过区域音乐；带滞回，点「无」后约 4 秒淡回）</h2>
+<div id="moods"></div>
+<p id="moodNow"></p>
+
 <h2>音效</h2>
 <div id="cues"></div>
-<label>脚步地面 <select id="surface"><option>grass</option><option>sand</option><option>stone</option><option>wood</option><option>water</option></select></label>
+<label>脚步地面 <select id="surface"><option>grass</option><option>sand</option><option>stone</option><option>wood</option><option>water</option><option>bridge</option></select></label>
+<label>对话声 <select id="voice"><option>person</option><option>creature</option><option>narrator</option></select></label>
+<label>首领开场章节 <select id="chapter"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label>种类 <select id="bossKind"><option>boss</option><option>gym</option></select></label>
+<h2>新加的剧情 / 生活音效</h2>
+<div id="newCues"></div>
 <button id="burst">连发 500 个音效（压力测试）</button>
 
 <h2>状态</h2>
 <pre id="stats"></pre>
 
 <script type="module">
-import { createAudio, CUES, MODES, FAMILIES, REGION_FAMILY } from './audio.js'
+import { createAudio, CUES, NEW_CUES, MOODS, MODES, FAMILIES, REGION_FAMILY } from './audio.js'
 
 const $ = id => document.getElementById(id)
 const audio = createAudio({ role: 'primary', meter: true, debug: true })
@@ -57,10 +67,18 @@ names.forEach((n, i) => $('region').add(new Option(i + ' ' + n + '（' + REGION_
 
 const scene = () => {
   const r = $('region').value
-  return { mode: $('mode').value, region: /^\d+$/.test(r) ? Number(r) : r, night: $('night').checked, rain: $('rain').value === 'storm' ? 'storm' : !!$('rain').value }
+  return { mode: $('mode').value, region: /^\d+$/.test(r) ? Number(r) : r, night: $('night').checked, rain: $('rain').value === 'storm' ? 'storm' : !!$('rain').value,
+    coast: $('coast').checked, story: mood || undefined }
 }
+let mood = ''
 const applyScene = () => audio.music(scene())
-for (const id of ['mode', 'region', 'night', 'rain']) $(id).onchange = applyScene
+for (const id of ['mode', 'region', 'night', 'rain', 'coast']) $(id).onchange = applyScene
+for (const m of ['', ...MOODS]) {
+  const b = document.createElement('button')
+  b.textContent = m || '无'
+  b.onclick = () => { audio.unlock(); mood = m; applyScene(); for (const x of $('moods').children) x.classList.toggle('on', x === b) }
+  $('moods').append(b)
+}
 
 const vols = audio.getVolumes()
 $('vMaster').value = vols.master; $('vMusic').value = vols.music; $('vSfx').value = vols.sfx
@@ -76,19 +94,27 @@ $('stopMusic').onclick = () => audio.music(null)
 $('duck').onclick = () => audio.duck(0.6, 2)
 
 let wob = 0
-for (const cue of CUES) {
+const cueOpts = cue => cue === 'step' ? { surface: $('surface').value } : cue === 'talk' ? { voice: $('voice').value } :
+  cue === 'bossIntro' ? { chapter: +$('chapter').value, kind: $('bossKind').value } : {}
+for (const cue of NEW_CUES) {
+  const b = document.createElement('button')
+  b.textContent = cue
+  b.onclick = () => { audio.unlock(); audio.play(cue, cueOpts(cue)) }
+  $('newCues').append(b)
+}
+for (const cue of CUES.filter(c => !NEW_CUES.includes(c))) {
   const b = document.createElement('button')
   b.textContent = cue
   b.onclick = () => {
     audio.unlock()
-    const o = cue === 'step' ? { surface: $('surface').value } : cue === 'wobble' ? { index: (wob++ % 3) + 1 } : cue === 'hit' ? { strength: Math.random() } : {}
+    const o = cue === 'step' || cue === 'talk' ? cueOpts(cue) : cue === 'wobble' ? { index: (wob++ % 3) + 1 } : cue === 'hit' ? { strength: Math.random() } : {}
     audio.play(cue, o)
   }
   $('cues').append(b)
 }
 $('burst').onclick = () => { for (let i = 0; i < 500; i++) audio.play(CUES[i % CUES.length]) }
 
-setInterval(() => { $('stats').textContent = JSON.stringify(audio.stats(), null, 1) }, 250)
+setInterval(() => { $('stats').textContent = JSON.stringify(audio.stats(), null, 1); $('moodNow').textContent = '当前生效：' + (audio.mood() || '区域音乐') }, 250)
 </script>
 </body>
 </html>

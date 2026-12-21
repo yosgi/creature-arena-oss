@@ -1,0 +1,344 @@
+"""剧情配乐与新音效（web/story_music.js、web/audio.js）：触发表里的 ID 都真实存在、情绪曲确定性、滞回不闪烁、
+新音效都有配方且限频 / 优先级 / 闪避合理、提示文字映射到正确的音效。
+
+模块顶层只用标准库；需要 node（没装就跳过）。服务端数据（journey / regions / 章节模块）在 setUpClass 里才导入。
+声音本身的离线渲染（非静音、无 NaN、峰值 ≤ 1）在 audio_render_check.cjs 里用 Chromium 跑。
+"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WEB = HERE / 'web'
+
+# node 里没有 Web Audio：一个只记账的假 AudioContext，足够让 createAudio 建图、排音符、放音效。
+FAKE_CONTEXT = r"""
+class Param { constructor(v){this.value=v} setValueAtTime(v){this.value=v;return this} linearRampToValueAtTime(v){return this}
+  exponentialRampToValueAtTime(v){if(!(v>0))throw new Error('exp ramp to '+v);return this} setTargetAtTime(){return this} cancelScheduledValues(){return this} }
+let created=0
+class Node { constructor(){created++;this.gain=new Param(1);this.frequency=new Param(440);this.Q=new Param(1);this.detune=new Param(0);
+  this.pan=new Param(0);this.playbackRate=new Param(1);this.threshold=new Param(0);this.knee=new Param(0);this.ratio=new Param(1);
+  this.attack=new Param(0);this.release=new Param(0)} connect(n){return n} disconnect(){} start(){} stop(){} }
+class Ctx { constructor(){this.currentTime=0;this.sampleRate=8000;this.state='running';this.destination=new Node()}
+  createGain(){return new Node()} createOscillator(){return new Node()} createBufferSource(){return new Node()}
+  createBiquadFilter(){return new Node()} createConvolver(){return new Node()} createDynamicsCompressor(){return new Node()}
+  createStereoPanner(){return new Node()} createAnalyser(){return new Node()}
+  createBuffer(ch,len){const d=Array.from({length:ch},()=>new Float32Array(len));return {length:len,numberOfChannels:ch,getChannelData:i=>d[i]}}
+  resume(){return Promise.resolve()} suspend(){return Promise.resolve()} close(){return Promise.resolve()} }
+"""
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class StoryAudio(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import journey
+        import regions
+        import tide_story
+        import lake_story
+        import ranch_story
+        import chapter1
+        cls.SPOTS = journey.SPOTS
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | {'lamplight'}
+        cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
+        cls.region_ids = set(regions.REGION_IDS)
+        cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
+        cls.pup = chapter1.PUP
+        cls.data = cls.node("""
+          const s=await import(SM), a=await import(AU)
+          out({triggers:s.STORY_TRIGGERS, stings:s.BOSS_STINGS, legends:s.LEGEND_STINGS, coast:s.COAST_ZONES,
+               moods:a.MOODS, cues:a.CUES, fresh:a.NEW_CUES, variants:Object.keys(a.VARIANTS), families:a.FAMILIES, tables:a._tables})
+        """)
+
+    @staticmethod
+    def node(body):
+        script = ('const SM=%s, AU=%s; const out=x=>console.log(JSON.stringify(x));' % (
+            json.dumps((WEB / 'story_music.js').as_uri()), json.dumps((WEB / 'audio.js').as_uri()))) + FAKE_CONTEXT + body
+        res = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        if res.returncode or res.stderr:
+            raise AssertionError(res.stderr or res.stdout)
+        return json.loads(res.stdout)
+
+    # ---- 触发表 ----
+    def test_trigger_ids_exist(self):
+        seen = set()
+        for row in self.data['triggers']:
+            when = row['when']
+            self.assertNotIn(row['id'], seen, '重复的触发 id')
+            seen.add(row['id'])
+            self.assertTrue(('mood' in row) != ('music' in row), row['id'])
+            if 'mood' in row:
+                self.assertIn(row['mood'], self.data['moods'], row['id'])
+            else:
+                self.assertIn(row['music']['family'], self.data['families'], row['id'])
+                self.assertIn(row['music']['variant'], self.data['variants'], row['id'])
+            for p in when.get('point', []):
+                self.assertIn(p, self.points, '%s：剧情点 %s 在服务端不存在' % (row['id'], p))
+            for k in when.get('kind', []):
+                self.assertIn(k, self.kinds, row['id'])
+            for r in when.get('region', []):
+                self.assertIn(r, self.region_ids, row['id'])
+            self.assertIn(when.get('scene', 'field'), ('field', 'pick', 'wildResult'), row['id'])
+            if 'sky' in when:
+                self.assertIn(when['sky'], (HERE / 'wild.py').read_text() + (HERE / 'journey.py').read_text())
+            self.assertIn(row['chapter'], range(6), row['id'])
+            self.assertTrue(row.get('note'), row['id'])
+
+    def test_flags_match_server_views(self):
+        flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True)}, flags)
+        self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
+        ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
+        self.assertIn("state='chasing'", ch4)
+        self.assertIn('chapter4=dict(hold=', ch4)
+        self.assertIn('incident=ch', ch5)
+
+    def test_coverage_per_chapter(self):
+        moods = [r for r in self.data['triggers'] if 'mood' in r]
+        for ch in range(6):
+            self.assertGreaterEqual(len([r for r in moods if r['chapter'] == ch]), 2, ch)
+        ids = {r['id'] for r in moods}
+        for need in ('starter', 'opening', 'kind_legend', 'kind_gym', 'kind_boss', 'badge'):
+            self.assertIn(need, ids)
+        # 每种情绪至少被一个真实时刻用到
+        self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods})
+
+    def test_stings_and_coast(self):
+        for key, ch in self.data['stings'].items():
+            self.assertIn(key, self.SPOTS)
+            self.assertIn(self.SPOTS[key]['kind'], ('gym', 'boss', 'gym_staff'), key)
+            self.assertIn(ch, range(6))
+        for ch in range(1, 6):
+            self.assertIn(ch, self.data['stings'].values())
+        for key in self.data['legends']:
+            self.assertIn(self.SPOTS[key]['kind'], ('legend', 'boss'), key)
+            self.assertTrue(self.SPOTS[key]['kind'] == 'legend' or key == 'lake_first')
+        self.assertEqual(self.coast, sorted(self.data['coast']))
+
+    def test_resolution(self):
+        r = self.node("""
+          const s=await import(SM), a=await import(AU)
+          const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
+          out([R({point:'tide_reveal'}), R({point:'lamplight',night:true}), R({point:'lamplight',night:false}),
+               R({point:'maple',kind:'gym'}), R({point:'raikou',kind:'legend'}), R({point:'no07',kind:'boss'}),
+               R({trip:{chapter4:{hold:'chasing'}}}), R({trip:{chapter4:{hold:'done'}}}), R({trip:{escort:['mapleling',0]}}),
+               R({trip:{escort:['platcat',0]}}), R({point:'honey',kind:'clue'}), R({}),
+               s.resolveStory({scene:'pick'}).mood, s.resolveStory({scene:'wildResult',badge:true}).mood, s.resolveStory({scene:'wildResult'}),
+               a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:true},'晴'),
+               a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:false},'晴'),
+               a.chapterMusic(undefined,'thunder_gorge',null,'雷雨')])
+        """)
+        self.assertEqual(['sad', 'night', 'sad', 'heroic', 'legend', 'tense', 'tense', None, 'rival', None, None, None,
+                          'rival', 'celebrate', None, dict(family='cave', variant='bare'),
+                          dict(family='cave', variant='industrial'), dict(family='mountain', variant='thunderstorm')], r)
+
+    def test_story_scene_and_sting(self):
+        r = self.node("""
+          const s=await import(SM)
+          const ids=['tide_town','maple_wood']
+          const field=(point,spots,extra={})=>({scene:{kind:'field',minutes:600,trip:{point,spots,sky:'晴',...extra}},players:[{region:1},{region:0}]})
+          const gym={id:'maple',kind:'gym',name:'枫桥双人道馆',form:'emberstag'}
+          const a=s.storyScene({mode:'field',region:1},field({id:'maple'},[gym]),0,ids,1000)
+          const pick=s.storyScene(null,{scene:{kind:'pick'}},0,ids)
+          const coast=s.storyScene({mode:'field',region:0},{scene:{kind:'field',trip:{spots:[]}},players:[{region:0}]},0,ids)
+          const st1=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2000)
+          const st2=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2100)   // 同一场：不再响
+          s.storyScene({mode:'field',region:1},field(null,[gym]),0,ids,30000)
+          const st3=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},45000)  // 太久以前看的面板
+          s._resetMemo()
+          s.storyScene({mode:'field',region:1},field({id:'raikou'},[{id:'raikou',kind:'legend',name:'雷云下的影子',form:'raikou'}]),0,ids,50000)
+          const st4=s.fightSting({scene:{kind:'wildFight',trial:'雷云下的影子',key:'raikou'}},52000)
+          const st5=s.fightSting({scene:{kind:'wildFight',key:'pidgey'}},52000)
+          out([a.story,a.storyId,pick,coast.coast,st1,st2,st3,st4,st5])
+        """)
+        self.assertEqual('heroic', r[0])
+        self.assertEqual('kind_gym', r[1])
+        self.assertEqual({'mode': 'title', 'story': 'rival', 'storyId': 'starter'}, r[2])
+        self.assertTrue(r[3])
+        self.assertEqual({'cue': 'bossIntro', 'chapter': 1, 'kind': 'gym'}, r[4])
+        self.assertEqual([None, None], r[5:7])
+        self.assertEqual('legendIntro', r[7]['cue'])
+        self.assertIsNone(r[8])
+
+    # ---- 滞回 ----
+    def test_hysteresis(self):
+        r = self.node("""
+          const a=await import(AU)
+          const d=a.createStoryDirector({enter:450,hold:4000,minPlay:2500})
+          const seq=[]
+          const at=(t,w,imm)=>seq.push(d.update(t,w,imm))
+          at(0,null); at(100,'sad'); at(300,'sad'); at(400,null); at(600,null)         // 不到 450 ms 就关掉：不换
+          at(1000,'sad'); at(1500,'sad')                                                  // 持续 500 ms：换
+          for(let t=1600;t<5000;t+=200) at(t, t%400<200?null:'sad')                       // 对话逐句翻页，请求忽有忽无：一直保持
+          at(5000,null); at(8700,null); at(8900,null)                                     // 最后一次请求在 4800：4 秒后才淡回
+          at(9200,'tense'); at(9700,'tense')                                              // 连续请求 500 ms：换
+          at(10000,'mystery'); at(10500,'mystery')                                        // 刚换不到 minPlay：先不换
+          at(12300,'mystery')                                                            // 放够 2.5 秒且一直在请求：换
+          at(12400,null,true)                                                            // 换区域：立刻
+          out(seq)
+        """)
+        self.assertEqual([None, None, None, None, None, None, 'sad'], r[:7])
+        self.assertEqual({'sad'}, set(r[7:7 + 17]))
+        tail = r[7 + 17:]
+        self.assertEqual(['sad', 'sad', None, None, 'tense', 'tense', 'tense', 'mystery', None], tail)
+
+    def test_engine_applies_mood_with_hold(self):
+        r = self.node("""
+          const a=await import(AU)
+          let clock=0
+          globalThis.AudioContext=Ctx
+          const au=a.createAudio({now:()=>clock,prefix:'t.'})
+          await au.unlock()
+          const keys=[]
+          const send=(t,story)=>{clock=t;au.music({mode:'field',region:3,story});keys.push(au.stats().scene)}
+          send(0); send(100,'mystery'); send(700,'mystery'); send(800); send(2000); send(5000)
+          send(6000,'legend'); send(6050,'legend'); clock=6600; au._pump(1); keys.push(au.stats().scene)
+          au.destroy()
+          out(keys)
+        """)
+        region = 'field|cave|3|d||'
+        self.assertEqual([region, region, 'story|mystery', 'story|mystery', 'story|mystery', region,
+                          region, region, 'story|legend'], r)
+
+    # ---- 作曲 ----
+    def test_moods_render_bars_deterministically(self):
+        r = self.node("""
+          const a=await import(AU)
+          const sig={}
+          for(const mood of a.MOODS){
+            const run=()=>{const song=a.makeSong(a.normalize({mode:'field',region:5,night:true},mood));
+              return JSON.stringify(Array.from({length:64},(_,b)=>a.barEvents(song,b)))}
+            const x=run(), y=run()
+            const song=a.makeSong(a.normalize({mode:'indoor',region:40},mood))
+            const ev=Array.from({length:16},(_,b)=>a.barEvents(song,b)).flat(2)
+            sig[mood]={same:x===y, other:run()===JSON.stringify(Array.from({length:64},(_,b)=>a.barEvents(song,b))),
+              bpm:song.st.bpm, lead:ev.filter(e=>e.inst===song.st.lead&&e.midi).length, notes:ev.length,
+              bad:ev.filter(e=>(e.midi!=null&&!Number.isFinite(e.midi))||(e.notes&&e.notes.some(n=>!Number.isFinite(n)))).length}
+          }
+          out(sig)
+        """)
+        bpms = set()
+        for mood, s in r.items():
+            self.assertTrue(s['same'], mood)
+            self.assertTrue(s['other'], mood + '：同一种情绪在哪儿都是同一首')
+            self.assertGreater(s['lead'], 8, mood)
+            self.assertEqual(0, s['bad'], mood)
+            bpms.add(s['bpm'])
+        self.assertGreaterEqual(len(bpms), 6)
+
+    def test_ambient_beds(self):
+        r = self.node("""
+          const a=await import(AU)
+          const B=s=>a.normalize(s).beds
+          out([B({mode:'field',region:'sea'}),B({mode:'field',region:'forest'}),B({mode:'field',region:'forest',night:true}),
+               B({mode:'field',region:'forest',rain:true}),B({mode:'field',region:'mountain'}),B({mode:'field',region:'cave'}),
+               B({mode:'field',region:9,coast:true}),B({mode:'indoor',region:40}),B({mode:'result'}),B({mode:'field',region:'meadow',story:'tense'}),
+               a.normalize({mode:'field',region:3},'tense').beds])
+        """)
+        self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
+                          ['drips']], r)
+
+    # ---- 音效 ----
+    def test_new_cues_tables(self):
+        t, fresh = self.data['tables'], self.data['fresh']
+        need = {'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
+                'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro'}
+        self.assertEqual(need, set(fresh))
+        for cue in fresh:
+            self.assertIn(cue, self.data['cues'])
+            self.assertGreaterEqual(t['RATE'][cue], 30, cue)
+            self.assertIn(t['PRIORITY'][cue], range(5), cue)
+        for cue in ('badge', 'questComplete', 'keyItem', 'heal', 'bossIntro', 'legendIntro', 'questAccept', 'itemGet'):
+            amount, secs = t['AUTO_DUCK'][cue]
+            self.assertTrue(0 < amount <= 1 and 0 < secs <= 4, cue)
+        # 小音效不压音乐、优先级最低
+        for cue in ('bump', 'pageTurn', 'save'):
+            self.assertNotIn(cue, t['AUTO_DUCK'])
+            self.assertLessEqual(t['PRIORITY'][cue], 1)
+        self.assertGreaterEqual(t['RATE']['bump'], 500)
+        self.assertEqual(12, t['MAX_SFX'])
+
+    def test_every_cue_plays_and_limits_hold(self):
+        r = self.node("""
+          const a=await import(AU)
+          let clock=0
+          globalThis.AudioContext=Ctx
+          const au=a.createAudio({now:()=>clock,prefix:'t2.'})
+          await au.unlock()
+          const ok={}
+          for(const cue of a.CUES){clock+=5000; ok[cue]=au.play(cue,{voice:'creature',chapter:2,kind:'gym',surface:'bridge'})}
+          clock+=5000
+          const bumps=[au.play('bump'),au.play('bump')]; clock+=700; bumps.push(au.play('bump'))
+          for(let i=0;i<40;i++){clock+=1000;au.play('badge')}
+          const st=au.stats()
+          au.setEnabled(false)
+          const off=au.play('itemGet')
+          au.setEnabled(true)
+          au.destroy()
+          out({ok,bumps,groups:st.sfxGroups,stolen:st.stolen,off})
+        """)
+        self.assertEqual({k: True for k in self.data['cues']}, r['ok'])
+        self.assertEqual([True, False, True], r['bumps'])
+        self.assertLessEqual(r['groups'], 12)
+        self.assertGreater(r['stolen'], 0)
+        self.assertFalse(r['off'])
+
+    def test_notice_cues_from_server_text(self):
+        texts = ['乔叔的委托已开启 · 金币 +30', '迷路的伙伴回家了。小满塞给你一包甜树果钱 · 金币 +15', '天亮了。', '镇上的灯亮了。',
+                 '衣柜 + 赶海雨衣', '六点十分的回程票收进了纪念册。', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
+                 '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
+        for t in texts[:7]:
+            self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
+        r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
+        self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'keyItem', 'keyItem', 'itemGet', 'encounter',
+                          'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
+
+    @classmethod
+    def server_sources(cls):
+        return [p.read_text() for p in HERE.glob('*.py') if not p.name.startswith('test_')]
+
+    def test_talk_and_field_sfx(self):
+        r = self.node("""
+          const s=await import(SM)
+          const voices=['旁白','电龙','乔叔','咕咕'].map(n=>s.talkVoice(n,{pidgey:'咕咕'}))
+          const log=[]; const beep=(c,_,__,o)=>log.push(c+(o?.surface?':'+o.surface:''))
+          const rows=['....','.++.','====']
+          const P=(x,y,moving,o={})=>({pos:[x,y],moving,region:1,...o})
+          s._resetSfx()
+          s.fieldSfx(P(8,8,false),null,rows,16,false,beep,0)
+          s.fieldSfx(P(20,24,true),null,rows,16,false,beep,100)        // 走上木桥
+          s.fieldSfx(P(26,24,true),null,rows,16,false,beep,250)        // 太快：不重复
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,500)        // 石板路
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,600)        // 顶墙
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,900)        // 超过 250 ms：撞墙
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,1200)       // 限频
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,1700)
+          s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,2500)  // 潜行没有脚步声
+          s.fieldSfx(P(48,40,true),null,rows,16,true,beep,3000)        // 室内木地板
+          // 任务完成：剧情步骤多了一条
+          const trip=(story,done)=>({story,spots:[{id:'xiaoman',kind:'story',done}]})
+          s.fieldSfx(P(48,40,false),{trip:trip({},false)},rows,16,true,beep,4000)
+          s.fieldSfx(P(48,40,false),{trip:trip({},true)},rows,16,true,beep,4100)
+          s.fieldSfx(P(48,40,false),{trip:trip({bay:'x'},true)},rows,16,true,beep,4200)
+          s.fieldSfx(P(48,40,false,{region:2}),{trip:{story:{bay:'x'},spots:[{id:'zz',kind:'story',done:true}]}},rows,16,true,beep,4300)
+          out({voices,log})
+        """)
+        self.assertEqual(['narrator', 'creature', 'person', 'creature'], r['voices'])
+        self.assertEqual(['step:bridge', 'step:stone', 'bump', 'bump', 'step:wood', 'questComplete', 'questComplete'], r['log'])
+
+    def test_hooks_stay_small(self):
+        game, field = (WEB / 'game.js').read_text(), (WEB / 'field.js').read_text()
+        self.assertIn("from './story_music.js'", game)
+        self.assertIn('storyScene(fieldScene(), state, me, regionIds)', game)
+        self.assertIn("beep('badge')", game)
+        self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep)', field)
+        self.assertIn('beep(noticeCue(a.notice[1]))', field)
+        self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'resources.py').read_text())))
+        self.assertNotIn('.mp3', (WEB / 'audio.js').read_text() + (WEB / 'story_music.js').read_text())
+
+
+if __name__ == '__main__':
+    unittest.main()

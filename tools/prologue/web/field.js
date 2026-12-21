@@ -16,6 +16,7 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
+import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 // 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
 import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
 import {treeSprite,pineSprite,rockSprite} from './flora.js'
@@ -522,6 +523,7 @@ function updateLife(a) {
   }
   if(sheet.dataset.talk===String(panel.id)) return
   sheet.dataset.talk=panel.id
+  if(!panel.message) beep(panel.offers||panel.goods?'shopBell':'talk',0,0,{voice:'person'})
   $('sheetBody').innerHTML='<section id="conversation"><h3>'+panel.name+'</h3><p>'+panel.text+'</p></section>'
   if(panel.offers) shop(a,panel)
   else if(panel.goods) {
@@ -1049,12 +1051,13 @@ export function update(s,me) {
   lastWarp=a.warped
   updateLife(a)
   skills.update(a,beep)
+  fieldSfx(p,a,map.rows,tile,indoor,beep)
   if(a.trip)tripUpdate(a.trip)
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
     toast(a.notice[1])
-    beep(/扑了过来/.test(a.notice[1])?'signature':/跑进了草丛/.test(a.notice[1])?'getUp':/沙沙|什么也没/.test(a.notice[1])?'rustle':'notice')
+    beep(noticeCue(a.notice[1]))
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
   // 好友打趴的目标排在最后：手柄没法切换目标，别让它挡住身边能对战的伙伴。
@@ -2011,7 +2014,7 @@ function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','local','friends','memory'])$(page+'Page').onclick=()=>guide(page)
+  for(const page of ['next','local','friends','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
@@ -2119,6 +2122,7 @@ function paintStory() {
   box.querySelector('strong').textContent=row.speaker||point.title
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text
+  beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
   box.querySelector('p').onclick=last?null:advanceStory
   const choices=box.querySelector('.storyChoices')
   if(!last){
