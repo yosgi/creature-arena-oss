@@ -43,8 +43,8 @@ if (coreMode) {
 }
 // 退回原来的两层 iframe（各页自己画）：载入失败、初始化超时、或连续出错时。
 function dropCore(why) {
-  if (!hostCore) return
   console.error('couch host renderer off:', why)
+  if (!hostCore) return
   hostCore = window.couchHost.core = null
   const canvas = document.getElementById('world')
   if (canvas) canvas.hidden = true
@@ -132,11 +132,26 @@ const arenas = arenaShells && {
 }
 const sharedSlot = document.getElementById('sharedSlot')
 const r1 = v => Math.round(v * 10) / 10
+// evenodd 下重叠的洞会互相抵消（断线卡片盖着倒计时、提示时按钮会被战场盖住），先切成互不重叠的矩形；切过的不留圆角。
+function splitHoles(holes) {
+  const out = []
+  for (const hole of holes) {
+    let parts = [hole]
+    for (const [ox, oy, ow, oh] of out) parts = parts.flatMap(p => {
+      const [x, y, w, h] = p, x2 = x + w, y2 = y + h
+      const l = Math.max(x, ox), t = Math.max(y, oy), r = Math.min(x2, ox + ow), b = Math.min(y2, oy + oh)
+      if (l >= r || t >= b) return [p]
+      return [[x, y, w, t - y, 0], [x, b, w, y2 - b, 0], [x, t, l - x, b - t, 0], [r, t, x2 - r, b - t, 0]].filter(q => q[2] > 0 && q[3] > 0)
+    })
+    out.push(...parts)
+  }
+  return out
+}
 // 战场上给座位页的界面挖洞：整块减去每个圆角矩形（evenodd），坐标相对外壳。
 function holesPath([l, t], w, h, holes) {
   if (!holes.length) return 'none'
   let d = 'M0 0H' + r1(w) + 'V' + r1(h) + 'H0Z'
-  for (const [x0, y0, hw, hh, r0] of holes) {
+  for (const [x0, y0, hw, hh, r0] of splitHoles(holes)) {
     const x = r1(x0 - l), y = r1(y0 - t), x2 = r1(x + hw), y2 = r1(y + hh), r = r1(Math.min(r0, hw / 2, hh / 2))
     const a = 'A' + r + ' ' + r + ' 0 0 1 '
     d += 'M' + r1(x + r) + ' ' + y + 'H' + r1(x2 - r) + a + x2 + ' ' + r1(y + r) + 'V' + r1(y2 - r) + a + r1(x2 - r) + ' ' + y2 +
@@ -219,13 +234,24 @@ window.couchHost = {
   },
   // seat：排队的座位。那一页编译到一半刷新了，它的 start 永远不会结束：那页重新载入或 40 秒（比座位页 35 秒的超时长）就放行下一个，
   // 免得之后两人的战场都卡在「正在载入战场」（评审 N2，原来就有）。
+  // 40 秒从轮到它时算起；还没轮到那页就换掉了，就不再替旧页开战场（会留下没人管的战场）。
+  // 比对文档而不是只听 load：页面第一次载入慢时，排队之后也会来一次 load，那不算换页。
   queueArena(start, seat) {
-    const gone = new Promise(resolve => {
-      const el = seat ? frames[seat - 1] : null
-      el?.addEventListener('load', resolve, { once: true })
-      setTimeout(resolve, 40000)
-    })
-    arenaQueue = arenaQueue.then(() => Promise.race([start(), gone])).catch(console.error)
+    const el = seat ? frames[seat - 1] : null, page = el?.contentDocument
+    const reloaded = () => !!el && el.contentDocument !== page
+    arenaQueue = arenaQueue.then(async () => {
+      if (reloaded()) return
+      let timer, check
+      const gone = new Promise(resolve => {
+        timer = setTimeout(resolve, 40000)
+        check = () => reloaded() && resolve()
+        el?.addEventListener('load', check)
+      })
+      try { await Promise.race([start(), gone]) } finally {
+        clearTimeout(timer)
+        el?.removeEventListener('load', check)
+      }
+    }).catch(console.error)
     return arenaQueue
   },
   sound,
