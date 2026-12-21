@@ -86,6 +86,16 @@ class SpareTest(unittest.TestCase):
                 await spare.close()
         self.run_async(body)
 
+    def test_env_switch_turns_the_spare_off(self):
+        async def body():
+            spare = bridge.Spare()
+            with mock.patch.dict('os.environ', PROLOGUE_SPARE='0'):
+                spare.enable()
+            await asyncio.sleep(.05)
+            self.assertFalse(spare.on)
+            self.assertEqual([], self.calls)
+        self.run_async(body)
+
     def test_matches_alone_never_start_a_spare(self):
         # Only server.py's run() turns the spare on; a Match by itself cold-starts and lines nothing up.
         async def body():

@@ -29,6 +29,8 @@ class Spare:
     每场对战都要起一个 headless Godot，冷启动到第一帧实测 1.0–2.6 秒，占了野外对战「正在同步双方阵容」的大头；
     用备好的进程只剩 0.3–0.4 秒（建对局 + 第一步模拟）。只备一个，开局拿走后隔几秒再补，免得和刚开的对战抢 CPU。
     只有服务器（server.py 的 run）打开；单元测试里的 Match 照旧冷启动，不会留下多余进程。
+    备用进程开服（或上一场开局几秒后）就载入了脚本：改了 referee / 战斗 GDScript 要重启服务器，
+    开发时也可以设 PROLOGUE_SPARE=0 关掉，回到每场冷启动。
     服务器异常退出时，备用进程的 stdin 被关掉，referee.gd 读到空内容就自己退出。"""
     REFILL_AFTER = 3
 
@@ -39,6 +41,7 @@ class Spare:
         self.task=None
 
     def enable(self):
+        if os.environ.get('PROLOGUE_SPARE','1')=='0':return
         self.on=True
         self.refill(0)
 

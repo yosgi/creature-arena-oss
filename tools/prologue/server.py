@@ -20,10 +20,12 @@ async def run(app):
     # 先备好一个裁判进程，第一场野外对战也不用等 Godot 冷启动（见 bridge.Spare）。
     bridge.SPARE.enable()
     yield
-    await bridge.SPARE.close()
     for room in app['rooms'].values():
         room.save()
         room.close_matches()
+    # 先存档再收备用裁判；收不掉也不影响退出。
+    try:await asyncio.wait_for(bridge.SPARE.close(),5)
+    except (asyncio.TimeoutError,OSError):pass
     t.cancel()
     await asyncio.gather(t,return_exceptions=True)
     if app['direct']:await app['direct'].close()

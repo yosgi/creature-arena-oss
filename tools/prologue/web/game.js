@@ -667,6 +667,8 @@ function connect(id) {
       pause.hidden = true
     }
     if (old?.fight && !state.fight) engine.stop()
+    // 预热（或上一场）载入失败的战场留着失败的 iframe，preload 会直接跳过：新一场开局时丢掉它重新载入。
+    if (state.fight && !old?.fight && engine.failed && !engine.loaded) engine.releaseRenderer()
     if (state.fight && (!couchSeat || !localSharedFight() || engine.roleId === state.fight.id && !engine.controlOnly)) engine.preload()
     if (state.fight) engine.sync(data)
     // 单人网页（不是同屏座位，同屏由 couch.js 预热）：在野外待 2.5 秒后预热战场，
