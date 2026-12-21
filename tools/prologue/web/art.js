@@ -1,4 +1,5 @@
-import * as field from './field.js'
+// 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
+import * as world from './world.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -563,7 +564,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
 
 function hero(id, x, y, face = 0, phase = null, scale = 1) {
   if (!silhouette) oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
-  trainerSprite(c, id, x, y, face, phase, c === ctx || silhouette ? t : 0, scale)
+  trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale)
 }
 // 描边用：把同一帧的精灵画到别的画布上取轮廓。不画脚下的影子（影子半透明，会描出一圈椭圆），
 // 待机动画用同一时刻，轮廓和屏幕上那一帧对得上。
@@ -907,10 +908,10 @@ async function loadSheet(key) {
   imgs[key] = im
 }
 const pendingSheets = new Map()
-export function loadWild(keys) {
+export function loadWild(keys, animations=['Walk','Idle','Sleep']) {
   const sheets = []
   for (const id of keys) {
-    for (const anim of ['Walk','Idle','Sleep']) {
+    for (const anim of animations) {
       const key='wild_'+id+anim
       if (!meta.sprites[key] || imgs[key]) continue
       if (!pendingSheets.has(key)) {
@@ -933,18 +934,21 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  field.init(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
+  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
 }
+// 野外的缩放（CSS 像素 / 世界像素）：室内按房间大小，室外按画面大小。单座位 draw 和多镜头 drawViews 共用。
+const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ? Math.min(w/278,h/314,3) :
+  Math.max(w/780, h/540, Math.min(w/252,h/215,2.85))
+// 单座位：整块画布一个镜头，每个世界像素 RESOLUTION 个画布像素。
 export function draw(s, me) {
   t = performance.now() / 1000
   const w = board.clientWidth,
     h = board.clientHeight
-  zoom = s?.scene.kind === 'field' && s.players[me].region>=meta.field.zones.length ? Math.min(w/278,h/314,3) :
-    s?.scene.kind === 'field' ? Math.max(w/780, h/540, Math.min(w/252,h/215,2.85)) : Math.max(1.25, w / 760, h / 610, Math.min(w / 210, h / 204, 3.25))
+  zoom = s?.scene.kind === 'field' ? fieldZoom(s, me, w, h) : Math.max(1.25, w / 760, h / 610, Math.min(w / 210, h / 204, 3.25))
   if (W !== Math.ceil(w / zoom) || H !== Math.ceil(h / zoom)) {
     W = Math.ceil(w / zoom)
     H = Math.ceil(h / zoom)
@@ -954,10 +958,78 @@ export function draw(s, me) {
     ctx.imageSmoothingEnabled = false
   }
   c = ctx
-  if (s?.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)
+  if (s?.scene.kind === 'field') world.draw(ctx, s, me, W, H, t)
   else if (s?.fight) rect(0, 0, W, H, '#132b33')
   else bay(W, H)
 }
+// 多镜头：一块画布上画几个座位的镜头（同屏的合屏、分屏）。list 每项 {s, me, rect, cam}：
+//   s / me：这个座位的状态和座位号（每个镜头用自己座位的状态，服务端按座位裁剪）；
+//   rect：[x, y, w, h]，画布上的位置（CSS 像素），不给就是整块；每块按 fieldZoom 各算缩放（室内、室外可以不同）；
+//   cam：原样交给 world.drawView（split / clip / center / tags / prompts / focus / target，见那里）。
+// 状态按 list 的顺序交给 world.frame：同一个东西出现在几份状态里时以后面的为准，调用方把最新收到的状态放最后。
+// 画的顺序（谁压在上面）和收到的先后不一样时，每项给 at（收到的时刻）：交给 frame 时按 at 从早到晚排，画仍按 list 的顺序。
+// 只画野外；now 可以注入（秒），缺省取 performance.now()。
+export function drawViews(list, now = performance.now() / 1000) {
+  t = now
+  const w = board.clientWidth, h = board.clientHeight
+  const views = list.filter(v => v.s?.scene.kind === 'field').map(v => {
+    const [x, y, vw, vh] = v.rect || [0, 0, w, h]
+    return { ...v, x, y, vw, vh, z: fieldZoom(v.s, v.me, vw, vh) }
+  })
+  // 画布分辨率按最小的缩放定：每个镜头的每个世界像素都至少 RESOLUTION 个画布像素（缩放不到 1 的小镜头不再加大画布）。
+  const k = RESOLUTION / Math.max(1, Math.min(...views.map(v => v.z), 3))
+  const bw = Math.ceil(w * k), bh = Math.ceil(h * k)
+  if (board.width !== bw || board.height !== bh) {
+    board.width = bw
+    board.height = bh
+    // 画布换了尺寸，变换也清掉了：下次单座位 draw 重新设。
+    W = H = undefined
+  }
+  c = ctx
+  // 中途出错也要配平 save/restore，不然裁剪区和状态栈一帧帧叠上去（评审 N5）。
+  ctx.save()
+  try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, bw, bh)
+    ctx.imageSmoothingEnabled = false
+    world.frame(t, views.some(v => v.at != null) ? [...views].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) : views)
+    views.forEach((v, n) => {
+      // 镜头的左上角取整到画布像素：地形块的边落在整像素上，块和块之间不会透出细缝。
+      const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
+      const vw = Math.ceil(v.vw / v.z), vh = Math.ceil(v.vh / v.z)
+      ctx.save()
+      try {
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.beginPath()
+        ctx.rect(ox, oy, Math.round((v.x + v.vw) * k) - ox, Math.round((v.y + v.vh) * k) - oy)
+        ctx.clip()
+        if (Math.abs(s - RESOLUTION) < 1e-6) {
+          ctx.setTransform(s, 0, 0, s, ox, oy)
+          world.drawView(ctx, v.s, v.me, vw, vh, t, v.cam)
+        } else {
+          // 缩放比别的镜头大（分屏时一边室内一边室外）：每世界像素不是整数个画布像素，直接画地形块之间会有缝。
+          // 先按单座位的分辨率（RESOLUTION）画到这个镜头自己的离屏画布，再整张贴上来（和 iframe 画布被 CSS 放大一样）。
+          const off = (spare[n] ||= document.createElement('canvas'))
+          if (off.width !== vw * RESOLUTION || off.height !== vh * RESOLUTION) {
+            off.width = vw * RESOLUTION
+            off.height = vh * RESOLUTION
+          }
+          const g = off.getContext('2d')
+          g.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0)
+          g.clearRect(0, 0, vw, vh)
+          g.imageSmoothingEnabled = false
+          c = screen = g
+          try { world.drawView(g, v.s, v.me, vw, vh, t, v.cam) } finally { c = ctx; screen = null }
+          ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+        }
+      } finally { ctx.restore() }
+    })
+  } finally { ctx.restore() }
+}
+// drawViews 里缩放不同的镜头各用一块离屏画布（按 list 里的位置）。
+// screen：正在当作屏幕画的离屏画布，人物待机动画照常走（不是取轮廓用的临时画布，评审 N1）。
+const spare = []
+let screen = null
 
 // Modern Interiors Free v2.2 by LimeZu. Non-commercial use only. Generated by pack_trainers.cjs.
 const trainerAtlas =

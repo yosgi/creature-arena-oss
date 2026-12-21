@@ -1,8 +1,11 @@
+import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
+import * as world from './world.js'
 import * as pad from './pad.js'
+import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
-import { createAudio, chapterMusic } from './audio.js'
+import { createAudio, chapterMusic, musicPlayer } from './audio.js'
 import { storyScene, fightSting } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
@@ -27,6 +30,20 @@ import * as build from './build.js'
 const couchSeat = Number(new URL(location.href).searchParams.get('couch')) || 0
 const couchHost = () => (couchSeat && window.parent !== window ? window.parent.couchHost : null)
 if (couchSeat) document.documentElement.dataset.couch = couchSeat
+// 同屏主机画面（couch.html 默认，?core=0 关）：主机一块画布画两人的野外，本页只管连线、界面和声音。
+// 主机在时（couchHost().core），落点圈、传送淡入、投球特效交给主机按本座位画；主机每帧交回镜头（couchApi.view）。
+const coreHost = () => couchHost()?.core || null
+let hostedAt = 0, hosted = false, stateAt = 0
+// 本页这一帧会不会画野外（野外场景，没在对战，或对战画面还没盖上来）；主机只画这样的座位。
+const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
+  (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
+// excluded：主机看到本页要画野外、却明说不画（两边房间不同）；worldSince：本页刚开始要画野外的时刻。
+// 刚进野外那一帧主机可能还没交镜头（iframe 的 rAF 先于主页面跑），先等它 250 ms，免得本页先画一帧、开始建地形块。
+let excluded = false, worldSince = 0, wasWorld = false
+if (couchSeat) world.forward((kind, ...args) => {
+  const host = coreHost()
+  if (host && state) host[kind](me, world.region, ...args)
+})
 const storePrefix = couchSeat === 2 ? 'couch2.' : ''
 // Retire old mode links without dropping a room invitation or other query flags.
 const entryUrl = new URL(location.href)
@@ -53,6 +70,8 @@ let ws,
   signature = '',
   look = 0,
   nick = '',
+  nickEdited = false,
+  nickRoom = '',
   choice = []
 // 野外区域数：运行时下标小于它的是野外，其余是室内（regions.py 按表生成）。
 let outdoorCount = 12
@@ -60,9 +79,7 @@ let outdoorCount = 12
 let zoneMusic = []
 let regionIds = []
 let enabled = false,
-  song = new Audio(),
   ctx,
-  track = '',
   timer,
   pressed = {},
   stick = null,
@@ -159,7 +176,7 @@ function journal(lead) {
   )
   if (memories().length) {
     dialog.querySelector('.book-list').insertAdjacentHTML('beforebegin',btn('album','冒险纪念册','lite'))
-    on('album', () => { dialog.close(); dialog.remove(); album() })
+    on('album', () => { dialog.close(); retirePanel(dialog); album() })
   }
   dialog.classList.add('journal')
   const list = dialog.querySelector('.book-list')
@@ -204,11 +221,21 @@ function wire(packet) {
 // 音效和野外配乐都由 audio.js 用 Web Audio 实时合成。同屏 2P 只放音效，配乐交给 1P，免得两份叠在一起。
 const audio = createAudio({ role: couchSeat === 2 ? 'secondary' : 'primary', stereo: !!couchSeat, prefix: storePrefix + 'summer.audio.' })
 if (new URL(location.href).searchParams.has('debug')) window.__audio = audio
+const playMusic = musicPlayer(audio)
+// 同屏主机模式（couch.html 默认）：声音由主机页一份放（couchHost().sound），本页不建 AudioContext，
+// 音效、配乐、开关、解锁都带上座位交过去；本页的 audio 只记音量设置。?core=0 时没有，本页自己放。
+const hostSound = () => couchHost()?.sound || null
+const soundRunning = () => (hostSound() ? hostSound().state() : audio.stats().state) === 'running'
+function unlockSound() {
+  const h = hostSound()
+  return (h ? h.unlock() : audio.unlock()).then(() => engine.mixAudio())
+}
 // beep('caught') 放命名音效；旧的 beep(频率, 时长, 延迟) 映射成音高不同的 ui 提示音。
 function beep(hz = 580, sec = 0.1, delay = 0, opts) {
   if (!enabled) return
-  if (typeof hz === 'string') return audio.play(hz, { delay, ...(opts || {}) })
-  audio.play('ui', { delay, pitch: Math.round(12 * Math.log2(hz / 580)) })
+  const o = typeof hz === 'string' ? { delay, ...(opts || {}) } : { delay, pitch: Math.round(12 * Math.log2(hz / 580)) }
+  const cue = typeof hz === 'string' ? hz : 'ui', h = hostSound()
+  return h ? h.play(couchSeat, cue, o, audio.getVolumes()) : audio.play(cue, o)
 }
 // 野外、室内、钓鱼、野战和野战结算用合成配乐；序章剧情和道馆仍放原来的 mp3。
 function fieldScene() {
@@ -225,47 +252,49 @@ function fieldScene() {
   if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain: false, music: special } : { mode: 'indoor', region }
   return { mode: 'field', region, night, rain, music: special, fog: sky === '薄雾' }
 }
+let otherBattleMusic = ''
+function battleMusic() {
+  return state?.fight || state?.scene.kind === 'wildFight'
+    ? (state.scene.trial ? 'battle_hard' : 'battle') : ''
+}
 function music() {
-  const current = 'menu'
-  if (!enabled) {
-    song.pause()
-    audio.music(null)
+  // 主机模式下 2P 不碰配乐（主机那一份放的是 1P 的）。
+  if (couchSeat === 2) {
+    if (!hostSound()) playMusic({})
     return
   }
+  const h = hostSound(), apply = m => (h ? h.music(m, audio.getVolumes()) : playMusic(m))
+  const tracks = [battleMusic(), otherBattleMusic]
+  const sharedBattle = couchSeat ? (tracks.includes('battle_hard') ? 'battle_hard' : tracks.find(Boolean)) : ''
+  const current = sharedBattle || 'menu'
+  if (!enabled) return apply({})
   // 战斗引擎负责原有的战斗配乐。网页探索音乐在进入战斗后停止。
-  if (state?.fight || state?.scene.kind==='wildFight') {
-    song.pause()
-    track=''
-    const sting = fightSting(state); if (sting) beep(sting.cue, 0, 0, sting)
-    audio.music(null)
-    return
-  }
-  const scene = storyScene(fieldScene(), state, me, regionIds)
-  if (scene) {
-    song.pause()
-    track = ''
-    audio.music(scene)
-    if (state.resting) audio.duck(0.8, 1)
-    return
-  }
-  audio.music(null)
-  if (current !== track) {
-    song.src = './' + current + '.mp3'
-    song.loop = true
-    track = current
-  }
-  song.volume = (state?.resting ? .045 : .24) * audio.getVolumes().master
-  if (song.paused) song.play().catch(() => {})
+  // 进首领 / 道馆 / 传说战的那一包放一声开场短音（同一场只放一次）。
+  const sting = battleMusic() && fightSting(state)
+  if (sting) beep(sting.cue, 0, 0, sting)
+  if (!couchSeat && battleMusic()) return apply({ reset: true })
+  // 2P 在打、1P 在野外时放战斗曲，但剧情状态照记，免得 1P 接着开战时漏掉开场音。
+  const story = storyScene(fieldScene(), state, me, regionIds), scene = sharedBattle ? null : story
+  if (scene) return apply({ scene, rest: !!state.resting })
+  const volumes = audio.getVolumes()
+  apply({ track: current, cut: !!sharedBattle, volume: sharedBattle ? volumes.master * volumes.music * .5 :
+    (state?.resting ? .045 : .24) * volumes.master })
 }
 $('sound').onclick = () => {
   setMusic(!enabled)
   beep()
 }
-function setMusic(on) {
+function setMusic(on, shared = false) {
+  if (couchSeat === 2 && !shared) {
+    couchHost()?.setSound(on)
+    return
+  }
+  if (enabled === on && shared) return
   enabled = on
-  remember('prologue.music', on ? '1' : '0')
+  if (couchSeat !== 2) remember('prologue.music', on ? '1' : '0')
   audio.setEnabled(enabled)
-  if (enabled) audio.unlock().then(() => engine.mixAudio())
+  hostSound()?.enable(enabled)
+  if (enabled) unlockSound()
   engine.mixAudio()
   engine.push({ mute: !enabled })
   $('sound').textContent = enabled ? '音乐 开' : '音乐 关'
@@ -302,10 +331,13 @@ function refreshPrefs() {
 function fillPrefs(box) {
   prefsBox = box
   const vol = Math.round(audio.getVolumes().master * 100)
-  if (!box.hasChildNodes()) box.innerHTML = '<h3>设置</h3>' +
+  if (!box.hasChildNodes()) box.innerHTML = '<h3>设置</h3><section class="prefGroup"><h4>声音</h4>' +
     (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
     '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
-    '<div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>'
+    '</section><section class="prefGroup"><h4>显示</h4><div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>' +
+    '</section><section class="prefGroup"><h4>冒险</h4><div class="prefRow pref-exit"><span>返回标题画面</span><button id="prefLeave">返回标题</button></div>' +
+    '<section id="prefLeaveAsk" hidden><p>' + (couchSeat ? '结束本地双人冒险并返回标题？' : '结束冒险并返回标题？') +
+    '</p><div class="prefRow"><button id="prefLeaveCancel">取消</button><button id="prefLeaveConfirm">确认离开</button></div></section></section>'
   if ($('prefMusic')) {
     $('prefMusic').textContent = enabled ? '开' : '关'
     $('prefMusic').setAttribute('aria-pressed', enabled)
@@ -328,6 +360,20 @@ function fillPrefs(box) {
     const order = ['auto', 'on', 'off']
     setTv(order[(order.indexOf(tvPref()) + 1) % 3])
     refreshPrefs()
+  }
+  $('prefLeave').onclick = () => {
+    $('prefLeaveAsk').hidden = false
+    $('prefLeave').disabled = true
+    pad.mark($('prefLeaveCancel'))
+  }
+  $('prefLeaveCancel').onclick = () => {
+    $('prefLeaveAsk').hidden = true
+    $('prefLeave').disabled = false
+    pad.mark($('prefLeave'))
+  }
+  $('prefLeaveConfirm').onclick = () => {
+    if (couchSeat && couchHost()) couchHost().leave()
+    else reset()
   }
 }
 addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
@@ -401,12 +447,20 @@ function localDestination(raw) {
   if (!(a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31))) return
   return 'http://' + parts.join('.') + ':' + port + '/' + (m[3] ? '#' + m[3].toUpperCase() : '')
 }
+function retirePanel(dialog) {
+  if (dialog.dataset.retiring) return
+  dialog.dataset.retiring = '1'
+  // Release IDs immediately so a new panel can open before the exit completes.
+  for (const child of dialog.querySelectorAll('[id]')) child.removeAttribute('id')
+  const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200
+  setTimeout(() => { if (!dialog.open) dialog.remove() }, delay)
+}
 function openPanel(contents) {
   const dialog = document.createElement('dialog')
   dialog.className = 'card lan-menu'
   dialog.innerHTML = '<div class="stack">' + contents + btn('lanClose', '返回', 'lite') + '</div>'
   ui.appendChild(dialog)
-  dialog.onclose = () => dialog.remove()
+  dialog.onclose = () => retirePanel(dialog)
   on('lanClose', () => dialog.close())
   dialog.showModal()
   return dialog
@@ -501,7 +555,7 @@ function home() {
   on('journal', () => journal())
   on('archives',()=>{
     const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,'继续 · '+k)).join(''))
-    for(const k of archive)on('save'+k,()=>{dlg.close();dlg.remove();connect(k)})
+    for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);connect(k)})
   })
   on('explore', () => connect(''))
   on('resume', () => connect(prior))
@@ -573,6 +627,11 @@ function connect(id) {
       build.settle(data.build, session())
       me = data.seat
       code = data.code
+      if (nickRoom !== code) {
+        nickRoom = code
+        nick = ''
+        nickEdited = false
+      }
       field.room(code)
       runSynced = false
       look = me
@@ -590,6 +649,7 @@ function connect(id) {
     }
     let old = state
     state = data
+    stateAt = performance.timeOrigin + performance.now()
     syncBook(state)
     syncRun()
     // 关键时刻（收服、进出门）存完档，右上角闪一下存档图标。
@@ -611,10 +671,25 @@ function connect(id) {
     if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
         (state.scene.duel || state.scene.kind === 'pick'))
       overlay('好友暂时离线，冒险已暂停', true)
-    else pause.hidden = true
+    else if (!pause.hidden) {
+      const card = pause.querySelector('.card')
+      if (card) exitCopy(card)
+      pause.hidden = true
+    }
     if (old?.fight && !state.fight) engine.stop()
-    if (state.fight) engine.preload()
+    // 预热（或上一场）载入失败的战场留着失败的 iframe，preload 会直接跳过：新一场开局时丢掉它重新载入。
+    if (state.fight && !old?.fight && engine.failed && !engine.loaded) engine.releaseRenderer()
+    if (state.fight && (!couchSeat || !localSharedFight() || engine.roleId === state.fight.id && !engine.controlOnly)) engine.preload()
     if (state.fight) engine.sync(data)
+    // 单人网页（不是同屏座位，同屏由 couch.js 预热）：在野外待 2.5 秒后预热战场，
+    // 第一场野外对战就不用现等引擎下载、编译和首次初始化（实测约 10 秒，预热后不到 1 秒）。
+    // 预热好的战场在对战外每秒只跑 4 帧（battle.html）。手机等粗指针设备不预热，省内存和流量。
+    if (!couchSeat && state.scene.kind === 'field' && !engine.frame && !engine.loading && !prewarmAt &&
+        matchMedia('(pointer: fine)').matches)
+      prewarmAt = setTimeout(() => {
+        prewarmAt = 0
+        if (state?.scene.kind === 'field' && !engine.frame) engine.preload()
+      }, 2500)
     const next = JSON.stringify([
       state.rev,
       state.ready,
@@ -674,14 +749,25 @@ function routeLabel() {
     : !paired ? (local ? '已通过局域网直连' : '在线连接')
     : '我方' + (local ? '局域网' : '在线') + ' · 好友' + (peerLocal ? '局域网' : '在线')
 }
+let trainerNames = []
+function randomTrainerName(appearance, previous = '') {
+  const pool = trainerNames[appearance % 2] || []
+  const other = state?.players?.[1 - me]?.name
+  const options = pool.filter(name => name !== previous && name !== other)
+  const available = options.length ? options : pool
+  return available[Math.floor(Math.random() * available.length)] || (appearance % 2 ? '小薇' : '阿曜')
+}
 let previewStep = -1,
   previewStarted = 0
 function lobby() {
   const r = state.ready,
     other = state.players[1 - me],
     p = state.players[me]
-  // 手柄打不了字，同屏双人先给两个默认名字。
-  nick = nick || p.name || (couchSeat ? ['', '小林', '小海'][couchSeat] : '')
+  // 随机名字跟随所选形象；手动输入与从存档恢复的名字保留。
+  if (!nick && !nickEdited) {
+    nick = p.name || randomTrainerName(look)
+    nickEdited = !!p.name
+  }
   if (r[me]) {
     look = p.look
     nick = p.name
@@ -703,14 +789,15 @@ function lobby() {
       Array.from(
         { length: 8 },
         (_, i) =>
-          '<button aria-label="形象 ' +
+          '<button aria-label="' + (i % 2 ? '女性形象 ' : '男性形象 ') +
           (i + 1) +
           '" id="look' +
           i +
           '"><canvas width="56" height="56"></canvas></button>',
       ).join('') +
       '</div>' +
-      '<input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">' +
+      '<div class="trainer-name-row"><input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">' +
+      btn('randomName', '随机名字') + '</div>' +
       '<small id="friend">' +
       (state.canSolo
         ? '等待好友加入…'
@@ -740,6 +827,10 @@ function lobby() {
       b.setAttribute('aria-pressed', String(look === i))
       art.previewTrainer(b.firstChild, i)
       on(b.id, () => {
+        if (i !== look && !nickEdited) {
+          nick = randomTrainerName(i, nick)
+          $('name').value = nick
+        }
         look = i
         faces()
       })
@@ -748,18 +839,28 @@ function lobby() {
   faces()
   $('name').value = nick
   $('name').disabled = r[me]
-  $('name').oninput = (e) => (nick = e.target.value)
+  $('name').oninput = (e) => {
+    nick = e.target.value
+    nickEdited = true
+  }
+  $('randomName').disabled = r[me]
+  on('randomName', () => {
+    nick = randomTrainerName(look, nick)
+    nickEdited = false
+    $('name').value = nick
+  })
   on('copy', share)
   on('showqr', () => openPanel(lanInvitation() + '<strong>房间码　' + code + '</strong>'))
   on('solo', () => {
-    const name = nick.trim() || '小林'
+    const name = nick.trim() || randomTrainerName(look)
     if (!/^[\p{L}\p{N} ·_-]{1,8}$/u.test(name)) return toast('取一个 1 至 8 字的名字吧')
     send('solo', { name, look })
   })
   on('ready', () => {
     if (r[me]) return send('cancel')
-    if (!/^[\p{L}\p{N} ·_-]{1,8}$/u.test(nick.trim())) return toast('取一个 1 至 8 字的名字吧')
-    ok({ name: nick.trim(), look })
+    const name = nick.trim() || randomTrainerName(look)
+    if (!/^[\p{L}\p{N} ·_-]{1,8}$/u.test(name)) return toast('取一个 1 至 8 字的名字吧')
+    ok({ name, look })
   })
 }
 const types = {
@@ -927,6 +1028,7 @@ function wildResult(a) {
     const step=now=>{
       if (cancelled || !$('gain'+i)) return
       const r=rows[i], segs=ceremony.barSegments(r.bar,r.levelled), li=$('gain'+i)
+      if (!li.classList.contains('active')) revealPopupElement(li)
       const t=Math.max(0,Math.min(1,(now-began)/segTime))
       const s=segs[seg]
       li.classList.add('active')
@@ -955,6 +1057,10 @@ function wildResult(a) {
 }
 function paint() {
   const a = state.scene, k = a.kind
+  if (ui.dataset.kind && ui.dataset.kind !== k && !['lobby','pick','field'].includes(ui.dataset.kind)) {
+    const previous = ui.querySelector(':scope > .dialog.card, :scope > .center.card:not(#loading)')
+    if (previous) exitCopy(previous)
+  }
   ui.dataset.kind = k
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
@@ -1080,12 +1186,14 @@ window.onkeydown = (e) => {
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
+    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
   // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
+  const pageRoot = ui.querySelector('dialog[open]') || ui
+  if ((k === 'pageup' || k === 'pagedown') && turnPopup(pageRoot, k === 'pagedown' ? 1 : -1)) { e.preventDefault(); return }
   if (k.startsWith('arrow') && ($('crew') || $('signTravel')) && $('fieldSheet').open) {
     e.preventDefault()
     const root = $('fieldSheet'), list = pad.candidates(root)
@@ -1132,12 +1240,29 @@ function draw(now = 0) {
   // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
   const low = field.fx.quality === 'low'
   const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : 30
+  // 主机在画本座位的野外：本页不画（不建地形块和精灵），页面透明露出主机画布。主机 250 ms 没交镜头就自己画。
+  const wantWorld = !!couchSeat && fieldWorld(), at = performance.now()
+  if (wantWorld && !wasWorld) worldSince = at
+  wasWorld = wantWorld
+  const host = !!couchSeat && !!coreHost() && (at - hostedAt < 250 || (wantWorld && !excluded && at - worldSince < 250))
+  if (host !== hosted) {
+    hosted = host
+    document.documentElement.toggleAttribute('data-hosted', host)
+    // 本页画布上留着交给主机之前画的画面（大厅、选伙伴），清掉；之后不再画，直到主机不画了。
+    if (host) {
+      const g = $('world').getContext('2d')
+      g.save()
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.clearRect(0, 0, $('world').width, $('world').height)
+      g.restore()
+    }
+  }
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
-    if (!state?.fight || !engine.frame?.classList.contains('active')) art.draw(state, me)
+    if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(state, me)
     // 喂给 fx 的是这一帧自己画了多久，不是两帧间隔：60 Hz 屏幕的间隔本来就有 16.7 ms，
     // 偶尔一次卡顿（换区烘焙、GC）也不该把整局降到 low。持续超过 20 ms 才降，低于 9 ms 再升回来。
-    if (state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
+    if (!hosted && state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
     if (state?.scene.kind === 'lobby' && !state.ready[me]) {
       const frame = Math.min(6, Math.max(0, Math.floor((now - previewStarted) / 110)))
       if (frame !== previewStep) {
@@ -1151,38 +1276,146 @@ function draw(now = 0) {
   requestAnimationFrame(draw)
 }
 let hudCache = [], hudAt = 0
+const sharedHand = new SharedHand((action, value) => {
+  beep('confirm')
+  send(action, value)
+}, couchSeat, {
+  load: key => art.loadWild([key]),
+  paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait)
+})
+function localSharedFight() {
+  return !!(couchSeat && state?.fight && !state.solo && (state.scene.coop || state.scene.duel || state.scene.joining))
+}
+let prewarmAt = 0, slotCache = null
+// 主机画面下战场在主页面里，本页刷新或关掉不会带走它：离开时交还主机，免得留一个没主人的战场一直跑（评审 N1）。
+addEventListener('pagehide', () => {
+  if (engine.slot || engine.frame) try { arenaHost()?.close(couchSeat, engine.frame) } catch {}
+})
+// 同屏主机模式：战场 iframe 由主机页开、主机页按本页的占位（.engine.slot，和以前战场一样的 CSS）摆位置；
+// 本页照样经 frame.contentWindow 推战况帧、读手柄、调声音，战场的回调也照样回到这个 engine。?core=0 时没有。
+const arenaHost = () => couchHost()?.arenas || null
 const engine = (window.prologueEngine = {
   frame: null,
+  slot: null,
   loaded: false,
   failed: false,
   started: '',
   showing: '',
-  buffer: null,
+  lastFrame: null,
+  loading: null,
+  recoveries: 0,
   bytes: 0,
   preload() {
-    if (this.frame) return
-    const el = (this.frame = document.createElement('iframe'))
-    el.title = '对战场'
-    el.className = 'engine'
-    el.src = roomUrl ? './arena/' : './arena/index.html'
-    el.allow = 'autoplay'
-    $('game').appendChild(el)
+    if (this.controlOnly || this.frame || this.loading) return
+    const start = () => new Promise(resolve => {
+      if (this.controlOnly || this.frame) { resolve(); return }
+      this.finishLoad = resolve
+      const src = roomUrl ? './arena/' : './arena/index.html'
+      const mount = el => {
+        this.frame = el
+        this.deadline = setTimeout(() => this.error(el.contentWindow), 35000)
+      }
+      const arenas = arenaHost()
+      if (arenas) {
+        // 主机的座位外壳还没载好时等一下；等的时候被放掉（只控制、出错重开）就不要了。
+        arenas.open(couchSeat, src, this).then(el => {
+          if (this.finishLoad !== resolve) return arenas.close(couchSeat, el)
+          this.slot = $('game').appendChild(document.createElement('div'))
+          this.slot.className = 'engine slot'
+          mount(el)
+        }, error => {
+          console.error(error)
+          if (this.finishLoad !== resolve) return
+          this.completeLoad()
+          this.failed = true
+          this.update()
+        })
+        return
+      }
+      const el = document.createElement('iframe')
+      el.title = '对战场'
+      el.className = 'engine'
+      el.src = src
+      el.allow = 'autoplay'
+      $('game').appendChild(el)
+      mount(el)
+    })
+    const host = couchHost()
+    this.loading = (host ? host.queueArena(start, couchSeat) : start()).finally(() => {
+      this.loading = null
+    })
   },
-  ready() {
+  roleId: '',
+  controlOnly: false,
+  chooseRenderer(id, render) {
+    if (state?.fight?.id !== id) return
+    const control = !render
+    if (this.roleId === id && this.controlOnly === control) return
+    const wasControl = this.controlOnly
+    this.roleId = id
+    this.controlOnly = control
+    document.body.toggleAttribute('data-control-only', control)
+    if (control) {
+      // A preloaded WASM instance is also released, including its WebGL context.
+      this.releaseRenderer()
+      this.sync({fight: state.fight})
+    } else {
+      sharedHand.clear()
+      if (wasControl) {
+        this.started = ''
+        this.showing = ''
+      }
+      this.failed = false
+      this.preload()
+      if (this.loaded) {
+        this.sync({fight: state.fight})
+        if (this.lastFrame?.id === id && this.showing !== id) this.push(this.lastFrame)
+      }
+    }
+    this.update()
+  },
+  releaseRenderer() {
+    this.completeLoad()
+    this.dropFrame()
+    this.loaded = false
+    this.failed = false
+    this.bytes = 0
+    this.started = ''
+    this.showing = ''
+  },
+  // 战场 iframe 和占位一起去掉（主机开的交回主机关）。
+  dropFrame() {
+    if (this.slot) arenaHost()?.close(couchSeat, this.frame)
+    else this.frame?.remove()
+    this.slot?.remove()
+    this.slot = null
+    this.frame = null
+  },
+  // 显示 / 收起战场：占位跟着一起换，主机按占位摆。
+  showFrame(on) {
+    this.frame?.classList.toggle('active', on)
+    this.slot?.classList.toggle('active', on)
+  },
+  completeLoad() {
+    clearTimeout(this.deadline)
+    this.finishLoad?.()
+    this.finishLoad = null
+  },
+  ready(source) {
+    if (source !== this.frame?.contentWindow) return
     this.loaded = true
+    this.completeLoad()
     this.push({ mute: !enabled })
     this.mixAudio()
     if (state?.fight) {
       send('load')
       this.started = state.fight.id
-    }
-    if (this.buffer) {
-      this.push(this.buffer)
-      this.buffer = null
+      if (this.lastFrame?.id === state.fight.id) this.push(this.lastFrame)
     }
     this.update()
   },
-  mount(id) {
+  mount(id, source) {
+    if (source !== this.frame?.contentWindow || state?.fight?.id !== id) return
     this.showing = id
     send('mount', id)
     this.update()
@@ -1193,7 +1426,7 @@ const engine = (window.prologueEngine = {
   mixAudio() {
     const volume=audio.getVolumes()
     this.frame?.contentWindow?.arenaAudioSettings?.({
-      enabled, unlocked:audio.stats().state==='running', volume:volume.master*volume.sfx, musicVolume:volume.master*volume.music
+      enabled, unlocked:soundRunning(), volume:volume.master*volume.sfx, musicVolume:couchSeat ? 0 : volume.master*volume.music
     })
   },
   battleSfx(priority) {
@@ -1206,7 +1439,7 @@ const engine = (window.prologueEngine = {
       })
   },
   sync({ fight, frame }) {
-    if (this.loaded && this.started !== fight.id) {
+    if ((this.loaded || this.controlOnly) && this.started !== fight.id) {
       send('load')
       this.started = fight.id
       if (this.showing === fight.id) send('mount', fight.id)
@@ -1214,16 +1447,26 @@ const engine = (window.prologueEngine = {
     if (frame) {
       frame.evolutionLocked = true
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
-      if (this.loaded) this.push(frame)
-      else this.buffer = frame
+      this.lastFrame = frame
+      if (!this.controlOnly) this.push(frame)
+    }
+    if (this.controlOnly && this.lastFrame?.id === fight.id && this.lastFrame.controls && this.showing !== fight.id) {
+      this.showing = fight.id
+      send('mount', fight.id)
     }
   },
   stop() {
-    this.frame?.classList.remove('active')
+    this.showFrame(false)
     this.push({ stop: true })
     this.started = ''
     this.showing = ''
-    this.buffer = null
+    this.lastFrame = null
+    this.recoveries = 0
+    this.roleId = ''
+    this.controlOnly = false
+    document.body.removeAttribute('data-control-only')
+    delete document.body.dataset.sharedBattle
+    sharedHand.clear()
     $('game').classList.remove('combat')
   },
   play(value) {
@@ -1236,23 +1479,52 @@ const engine = (window.prologueEngine = {
     $('sound').click()
     toast(enabled ? '声音已开启' : '声音已关闭')
   },
-  progress(n) {
+  progress(n, source) {
+    if (source !== this.frame?.contentWindow) return
     this.bytes = n
     this.update()
   },
-  error() {
+  error(source) {
+    if (source !== this.frame?.contentWindow) return
+    this.completeLoad()
+    this.loaded = false
+    this.showing = ''
+    this.showFrame(false)
     this.failed = true
+    this.update()
+  },
+  contextLost(source) {
+    if (!couchSeat || source !== this.frame?.contentWindow) return
+    this.error(source)
+    if (this.recoveries++ > 0) return
+    if (this.lastFrame) this.lastFrame = { ...this.lastFrame, events: [] }
+    this.dropFrame()
+    this.started = ''
+    this.bytes = 0
+    this.failed = false
+    const retry = () => this.preload()
+    if (this.loading) this.loading.finally(retry)
+    else retry()
     this.update()
   },
   update() {
     if (!state?.fight || !$('progress')) return
-    const f = state.fight,
-      visible = f.id === this.showing && f.mounted.every(Boolean)
+    const f = state.fight
+    if (this.controlOnly) {
+      const visible = this.showing === f.id && f.mounted.every(Boolean)
+      $('progress').textContent = visible ? (f.count ? '准备　' + Math.ceil(f.count) : '') : '正在同步双方阵容…'
+      $('loading').hidden = visible && !f.count
+      $('loading').classList.toggle('countdown', visible)
+      $('game').classList.toggle('combat', visible)
+      sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
+      return
+    }
+    const visible = f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active')))
     const msg = this.failed
       ? '加载失败，刷新可重连'
       : !this.loaded
         ? '正在载入战场　' + Math.floor(this.bytes / 1048576) + ' MB'
-        : !f.loaded[1 - me]
+        : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
           ? '等好友载入战场…'
           : !visible
             ? '正在同步双方阵容…'
@@ -1262,8 +1534,11 @@ const engine = (window.prologueEngine = {
     $('progress').textContent = msg
     $('loading').hidden = visible && !msg
     $('loading').classList.toggle('countdown', visible)
-    this.frame.classList.toggle('active', visible)
+    this.showFrame(visible)
     $('game').classList.toggle('combat', visible)
+    if (document.body.dataset.sharedBattle === '1') {
+      sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
+    }
   },
 })
 // 普通网页自己读手柄。同屏座位只收 couch.js 分配的输入，避免一只手柄控制两人。
@@ -1328,7 +1603,7 @@ const PAD_KEYS = [
   ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
   ['X', ['reel', 'chip']],
-  ['Y', ['acceptTrip', 'journalQuick']],
+  ['Y', ['joinWild', 'acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
   ['RB', ['quickBall']],
   ['L3', ['fieldMenu']],
@@ -1336,6 +1611,7 @@ const PAD_KEYS = [
 ]
 let badged = []
 function padBadges(on) {
+  if (!on && !badged.length) return
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
@@ -1365,7 +1641,7 @@ function padHint(root, text) {
   if (inDialog && root.dataset.padHint !== text) root.dataset.padHint = text
   const bar = inDialog ? '' : text
   if (hintBar.textContent !== bar) hintBar.textContent = bar
-  hintBar.hidden = !bar
+  if (hintBar.hidden === !!bar) hintBar.hidden = !bar
 }
 function padField(p) {
   const e = p.press
@@ -1381,7 +1657,7 @@ function padField(p) {
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
   // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
@@ -1396,7 +1672,28 @@ function padSneakOff() {
   if (el) el.click()
   else send('sneak')
 }
+let menuRoot = null, menuDirty = true
+// The field clock and labels can update while a panel is open. Recheck the
+// controls only when their structure or availability changes.
+const menuChanges = new MutationObserver(records => {
+  if (records.some(record => record.type === 'attributes' ||
+      [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE))) menuDirty = true
+})
+function watchPadMenu(root) {
+  if (root === menuRoot) return
+  menuChanges.disconnect()
+  menuRoot = root
+  menuDirty = true
+  if (root) menuChanges.observe(root, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['disabled', 'hidden', 'open', 'data-page-hidden'],
+  })
+}
+addEventListener('resize', () => { menuDirty = true })
 function padMenu(root, p) {
+  watchPadMenu(root)
+  if (!menuDirty && !p.nav && !Object.values(p.press).some(Boolean)) return
+  menuDirty = false
   const list = pad.candidates(root).filter(el => !el.matches('[data-menu-page]'))
   let cur = pad.marked()
   if (cur && !root.contains(cur)) cur = null
@@ -1419,14 +1716,17 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   const back = list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
+  if ((e.lt || e.rt) && turnPopup(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
+  if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
   if (inFieldMenu && (e.lb || e.rb)) {
     field.turnMenu(e.rb ? 1 : -1)
     return beep(640, 0.04, 0, 0.04)
   }
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
+  if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
-  if (list.length)
+  if (list.length && !couchSeat)
     padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
   else {
     if (dlg) delete dlg.dataset.padHint
@@ -1440,6 +1740,7 @@ function padMenu(root, p) {
 
 }
 function padInput(p) {
+  if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
     padHint(null, 'A 继续')
@@ -1454,7 +1755,15 @@ function padInput(p) {
       !ui.querySelector('dialog[open]') && field.dismissReward()) return
   if (!p.held?.lb) padSneakOff()
   if (state.fight && p.press.start && tapIf('retreat')) return
+  if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
+    watchPadMenu(null)
+    padBadges(false)
+    padHint(null, '')
+    if (p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press)
+    return
+  }
   if (state.fight && engine.frame?.classList.contains('active')) {
+    watchPadMenu(null)
     // 战斗中 Start 触发撤退；A/B/X/Y 出牌，LB 释放绝招。
     padBadges(false)
     padHint(null, '')
@@ -1478,6 +1787,7 @@ function padInput(p) {
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
   const free = !dlg && pause.hidden && $('stick') && !state.ready[me]
   if (free) {
+    watchPadMenu(null)
     const mag = Math.hypot(p.x, p.y)
     // 量化到 16 个方向。方向只更新 stick，由每 88ms 一次的 steer 发出；只有起步和停下立刻发送，
     // 且两次立即发送至少隔 120ms，摇杆抖动也不会超出服务器每秒 45 条的限流。
@@ -1518,9 +1828,23 @@ window.couchApi = {
       online: !!ws,
       joined: !!(ws && state),
       kind: state?.scene.kind || '',
-      fight: !!(state?.fight && engine.frame?.classList.contains('active')),
+      fight: !!state?.fight,
+      fightId: state?.fight?.id || '',
+      rendererActive: !!engine.frame?.classList.contains('active'),
+      rendererLoaded: engine.loaded,
+      controlsOnly: engine.controlOnly,
+      controlsAvailable: state?.fight && engine.lastFrame?.id === state.fight.id &&
+        (!state.scene.joining || state.scene.coop && engine.lastFrame.state.mode !== '1v1')
+        ? !!engine.lastFrame.controls : null,
+      hasRenderer: !!engine.frame || !!engine.loading,
+      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean)),
+      sharedMatch: localSharedFight() ? {
+        id: state.fight.id, duel: !!state.scene.duel,
+      } : null,
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
-      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden,
+      // 合屏换边时用：这些界面开着（含钓鱼收线、进化、收服奖励等不在 dialog 里的弹层）就不换边。
+      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
+        !!document.querySelector('#reelGame.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
     }
   },
   join(room) {
@@ -1529,7 +1853,62 @@ window.couchApi = {
   leave() {
     if (ws) reset()
   },
-  input: padInput,
+  input(p, usingController) {
+    if (typeof usingController === 'boolean' &&
+        document.documentElement.hasAttribute('data-gamepad') !== usingController) {
+      document.documentElement.toggleAttribute('data-gamepad', usingController)
+      hudAt = 0
+      menuDirty = true
+    }
+    padInput(p)
+  },
+  prewarmBattle: () => engine.preload(),
+  chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
+  arenaCanvas() {
+    return engine.frame?.contentDocument?.getElementById('canvas') || null
+  },
+  // 主机模式：战场在本页该在的位置（占位的矩形、可见性，本页视口坐标），和盖在它上面的界面（倒计时、提示、弹窗），
+  // 主机在战场上给这些挖洞，让它们照旧显示在战场上面、也照旧点得到。没开战场时为 null。
+  arenaSlot() {
+    const slot = engine.slot
+    if (!slot) return null
+    // 量位置会强制重排，主机每帧都问：同一状态下对战中 100 ms、闲着 250 ms 才重新量一次（同 hud()，评审 N5）。
+    const at = performance.now(), key = slot.className + '|' + (document.body.dataset.sharedBattle || '')
+    if (slotCache && slotCache.key === key && at - slotCache.at < (slotCache.active ? 100 : 250)) return slotCache.out
+    const r = slot.getBoundingClientRect(), css = getComputedStyle(slot), active = slot.classList.contains('active')
+    const holes = [], taken = []
+    // 战场盖在本页上面，本页压在战场上的界面要挖洞露出来：#ui 下的卡片、提示、暂停、存档小标，以及不在卡片里的打开的对话框（评审 N4）。
+    // 已经挖过的元素里面的子元素不再挖（evenodd 下重叠的洞会互相抵消）。
+    if (active) for (const el of document.querySelectorAll('#ui > :not([hidden]), #toast:not([hidden]), #pause:not([hidden]), #saveFlash.show, dialog[open]')) {
+      if (taken.some(t => t.contains(el))) continue
+      const b = el.getBoundingClientRect()
+      if (!b.width || !b.height || b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) continue
+      const look = getComputedStyle(el)
+      if (look.display === 'none' || look.visibility === 'hidden') continue
+      taken.push(el)
+      holes.push([b.left, b.top, b.width, b.height, parseFloat(look.borderTopLeftRadius) || 0])
+    }
+    const out = { rect: [r.left, r.top, r.width, r.height], visible: css.visibility === 'visible', opacity: css.opacity, active, holes }
+    slotCache = { key, at, active, out }
+    return out
+  },
+  mixAudio: () => engine.mixAudio(),
+  sharedBattleLayout(on) {
+    const value = on ? '1' : ''
+    if (document.body.dataset.sharedBattle !== value) {
+      document.body.dataset.sharedBattle = value
+      engine.frame?.contentWindow?.arenaSharedAudio?.(on)
+      if (!on && !engine.controlOnly) sharedHand.clear()
+      engine.update()
+    }
+  },
+  soundState: () => ({ enabled, battle: battleMusic() }),
+  setSound: (on) => setMusic(on, true),
+  sharedBattle(track) {
+    if (otherBattleMusic === track) return
+    otherBattleMusic = track
+    music()
+  },
   // 合屏时上层画面要给下层的按钮留出空洞，这里报出本页可见按钮的位置（CSS 像素）。
   hud() {
     // 每 250 ms 才重新量一次：getBoundingClientRect / getComputedStyle 会强制重排。
@@ -1537,7 +1916,7 @@ window.couchApi = {
     if (at - hudAt < 250) return hudCache
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // 禁用的按钮也看得见，同样要露出来。
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
@@ -1549,8 +1928,34 @@ window.couchApi = {
   camera(c) {
     field.couchCamera(c)
   },
+  // 主机画面：本座位最新的状态（at 是收到的时刻，跨页可比）和只有本页知道的画面信息。
+  // world：本页这一帧会画野外（野外场景，没在对战，或对战画面还没盖上来），主机只画这样的座位。
+  seatState() {
+    if (!state || !ws) return null
+    return { state, me, code, at: stateAt, world: fieldWorld(), ...field.drawInfo() }
+  },
+  // 主机每帧交来 {view, pos, z}：本座位的镜头（z 是镜头所在区域，区域还没进好时 view 为 null）和插值后的位置。
+  // 交来 null 表示主机不画本座位了，本页自己画。
+  view(cam) {
+    if (!cam) {
+      hostedAt = 0
+      excluded = fieldWorld()
+      return
+    }
+    excluded = false
+    hostedAt = performance.now()
+    world.hostView(cam.view, cam.pos, cam.z)
+  },
   half(side) {
-    if ((document.body.dataset.half || '') !== side) document.body.dataset.half = side
+    if (side) {
+      if (document.body.dataset.half !== side) {
+        document.body.dataset.half = side
+        // 换边后上层要立刻按新位置挖洞，不等 hud() 的 250 ms 缓存过期。
+        hudAt = 0
+      }
+    } else if (document.body.hasAttribute('data-half')) {
+      delete document.body.dataset.half
+    }
   },
 }
 async function boot() {
@@ -1570,6 +1975,7 @@ async function boot() {
     zoneMusic = (data.field?.looks || []).map(look => look.music)
     regionIds = data.field?.regionIds || []
     partners = data.partners
+    trainerNames = data.field?.trainerNames || []
     loadDiscoveries()
     await art.init(data)
     if (couchSeat === 2) $('sound').hidden = true
@@ -1596,5 +2002,5 @@ window.addEventListener('hashchange', () => {
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => {
   if (!enabled) return
   engine.mixAudio()
-  if(audio.stats().state!=='running')audio.unlock().then(()=>engine.mixAudio())
+  if (!soundRunning()) unlockSound()
 }, {capture: true})

@@ -5,6 +5,66 @@ html,body{margin:0;overflow:hidden;height:100%;width:100%;background:#132b33}
 canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 </style></head><body>
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
+<script>
+// Godot routes its streamed sounds and sampled buses straight to the destination.
+// Insert a seat-specific stereo output in this battle iframe only.
+const seat = Number(new URL(parent.location.href).searchParams.get('couch')) || 0
+if (seat && window.AudioNode) {
+  const connect = AudioNode.prototype.connect
+  const disconnect = AudioNode.prototype.disconnect
+  const outputs = new WeakMap()
+  const panners = new Set()
+  let shared = false
+  window.arenaSharedAudio = on => {
+    shared = on
+    for (const output of panners) output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
+  }
+  AudioNode.prototype.connect = function(destination, ...args) {
+    if (destination === this.context.destination && this.context.createStereoPanner) {
+      let output = outputs.get(this.context)
+      if (!output) {
+        output = this.context.createStereoPanner()
+        output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
+        panners.add(output)
+        connect.call(output, destination)
+        outputs.set(this.context, output)
+      }
+      return connect.call(this, output, ...args)
+    }
+    return connect.call(this, destination, ...args)
+  }
+  AudioNode.prototype.disconnect = function(destination, ...args) {
+    if (destination === this.context.destination && outputs.has(this.context))
+      return disconnect.call(this, outputs.get(this.context), ...args)
+    return arguments.length ? disconnect.call(this, destination, ...args) : disconnect.call(this)
+  }
+}
+</script>
+<script>
+// 战场 iframe 第一次对战后会一直留着（预热和复用），但打完只是隐藏，Godot 主循环照样每帧跑、每帧画；
+// 同屏双人时两个座位各有一个，野外会明显变卡。不在对战时把主循环降到每秒 4 次：
+// 仍然能读到下一场对战的第一帧（最多晚 250 ms），收到战况帧立刻恢复满帧。
+let arenaIdle = false, arenaWake = () => {}
+{
+  const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window)
+  const later = new Map()
+  let next = 0
+  window.requestAnimationFrame = cb => {
+    if (!arenaIdle) return raf(cb)
+    const id = --next
+    later.set(id, { cb, timer: setTimeout(() => { later.delete(id); raf(cb) }, 250) })
+    return id
+  }
+  window.cancelAnimationFrame = id => {
+    if (id < 0) { clearTimeout(later.get(id)?.timer); later.delete(id) } else cancel(id)
+  }
+  // 战况帧到了就别再等那 250 ms：服务端 40 Hz 时会攒满队列（上限 8 帧）、丢掉开场的事件。
+  arenaWake = () => {
+    arenaIdle = false
+    for (const [id, { cb, timer }] of later) { clearTimeout(timer); later.delete(id); raf(cb) }
+  }
+}
+</script>
 <script src="./index.js"></script>
 <script>
 // 同屏双人：战场画布拿到焦点时，键盘照样交给外层页面。
@@ -24,16 +84,28 @@ window.arenaAudioSettings=data=>{
 }
 window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
 window.arenaSfx=priority=>owner.battleSfx(priority)
-window.arenaBooted=()=>owner.ready()
-window.arenaMounted=id=>owner.mount(id)
+// 刚载入（预热）时先空闲；owner.ready 若正处在对战中会立刻推战况帧，再把主循环唤醒。
+window.arenaBooted=()=>{arenaIdle=true;owner.ready(window)}
+// The seat page keeps ticking while its preloaded arena is outside the visible area.
+window.arenaMounted=id=>parent.requestAnimationFrame(()=>parent.requestAnimationFrame(()=>owner.mount(id,window)))
 window.arenaCard=command=>owner.play(JSON.parse(command))
 window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{
- if(data.stop)queue=[]
+ if(data.stop){queue=[];pads=[];arenaIdle=true}
+ if(data.state&&arenaIdle)arenaWake()
  if(queue.length>=8)queue.splice(0,queue.length-1)
  queue.push(JSON.stringify(data))
 }
-const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas:document.getElementById('canvas')})
-engine.startGame({onProgress:(n,m)=>owner.progress(n,m)}).catch(e=>{console.error(e);owner.error()})
+const canvas=document.getElementById('canvas')
+// Shared local battles sample the first seat's arena after Godot has drawn it.
+if (seat) {
+  const getContext = canvas.getContext.bind(canvas)
+  canvas.getContext = (type, options) => getContext(type,
+    ['webgl', 'webgl2', 'experimental-webgl'].includes(type)
+      ? { ...options, preserveDrawingBuffer: true } : options)
+}
+canvas.addEventListener('webglcontextlost',()=>owner.contextLost(window))
+const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas})
+engine.startGame({onProgress:(n,m)=>owner.progress(n,window)}).catch(e=>{console.error(e);owner.error(window)})
 </script></body></html>

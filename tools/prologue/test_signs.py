@@ -240,13 +240,16 @@ class NoGoalArrow(unittest.TestCase):
 
     def test_field_draws_no_edge_arrow_to_the_goal(self):
         src = (Path(__file__).resolve().parent / 'web/field.js').read_text(encoding='utf-8')
-        calls = [line for line in src.splitlines() if 'edgeArrow(' in line and 'import' not in line]
+        # 画面（含队友箭头）在 world.js；两份一起查，箭头只能有一处、只指向队友。
+        world = (Path(__file__).resolve().parent / 'web/world.js').read_text(encoding='utf-8')
+        calls = [line for line in (src + world).splitlines() if 'edgeArrow(' in line and 'import' not in line]
         self.assertEqual(1, len(calls), calls)
         self.assertIn('队友', calls[0])
-        self.assertNotIn('goalBadge(', src)
+        for text in (src, world):
+            self.assertNotIn('goalBadge(', text)
+            self.assertNotIn('goalMarker', text)
+            self.assertNotIn('journalLocalMap', text)
         self.assertIn('journalHint(goal)', src)
-        self.assertNotIn('goalMarker', src)
-        self.assertNotIn('journalLocalMap', src)
         life = (Path(__file__).resolve().parent / 'web/life.js').read_text(encoding='utf-8')
         self.assertNotIn('goalBadge(', life)
         signs = (Path(__file__).resolve().parent / 'web/signs.js').read_text(encoding='utf-8')

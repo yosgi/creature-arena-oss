@@ -227,7 +227,8 @@ export function trackedFootprints(art,c,trip,me,actors) {
   for(const s of trip.spots){
     if(s.kind!=='elite' || (s.stage!==1 && s.stage!==2))continue
     const u=s.x*24+12,v=s.y*24+12
-    const d=Math.hypot(u-me[0],v-me[1])
+    // 足迹进度两人共用，离任何一位在场的训练家近都显出来：合屏时左右两半由不同座位画，按「离自己多远」算会在接缝两边不一致。
+    const d=Math.min(...[me,...actors].map(([a,b])=>Math.hypot(u-a,v-b)))
     const opacity=Math.max(0,Math.min(1,(190-d)/72))
     if(opacity)footprints(art,c,s,u,v,opacity,true,actors)
   }
@@ -476,14 +477,17 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     }])
   }
 }
-let rescue={key:-1,start:0}
+// 快龙救援的计时按镜头分开记（opts.slot，缺省 0）：两个镜头看不同区域时不会互相把计时重置。
+const rescues=[]
 // opts.rain=false：雨滴交给 fx.rain（带水花的粒子池），这里只画雨天的色调、薄雾和快龙。
 export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const {x,y,w,h}=view
   const {rect,oval,line,sprite}=art
   // 海边（look.coast）的雷雨里快龙出海救援。
   const key=trip.sky==='雷雨'&&look(z).coast?z:-1
-  if(key!==rescue.key)rescue={key,start:t+2.5}
+  const slot=opts.slot??0
+  if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
+  const rescue=rescues[slot]
   if(trip.sky==='薄雾'){
     rect(x,y,w,h,'#ccdbe334')
     for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')

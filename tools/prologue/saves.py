@@ -114,7 +114,7 @@ def digest(key):
 def snapshot(r):
     f=r.game.field
     a=f.life
-    monsters=list(f.wild.values())+[b.target for b in f.fights if b and not isinstance(b,Trial)]
+    monsters=list(f.wild.values())+[b.target for b in dict.fromkeys(f.fights) if b and not isinstance(b,Trial)]
     return encode(dict(version=VERSION,gymLayout=1,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
@@ -266,6 +266,7 @@ def restore(r,key):
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)
         m.setdefault('down_by',None)
+        if not isinstance(m.get('down_team'),list):m.pop('down_team',None)
         m.setdefault('emote',0)
         if m['region']==TOWN:
             m['pos']=town_walkable(m['pos'])

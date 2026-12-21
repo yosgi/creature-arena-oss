@@ -1,4 +1,5 @@
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
+import { createAudio, musicPlayer } from './audio.js'
 
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
@@ -23,15 +24,163 @@ const frames = [document.getElementById('p1'), document.getElementById('p2')]
 const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
 }
+// 主机画面（默认）：本页一块画布画两人的野外（core.js），两个 iframe 只当界面壳。?core=0 走原来的两层 iframe 各画各的。
+const coreMode = new URLSearchParams(location.search).get('core') !== '0'
+let hostCore = null
+if (coreMode) {
+  const canvas = document.createElement('canvas')
+  canvas.id = 'world'
+  canvas.setAttribute('aria-hidden', 'true')
+  document.body.prepend(canvas)
+  // 主机画面载入失败就退回各页自己画（座位页看不到 couchHost.core、也收不到镜头）。
+  import('./core.js').then(m => {
+    hostCore = m
+    window.couchHost.core = m.events
+    // 素材一直载不完（没失败也没好）就别让座位页一直透明等着：15 秒还没好就退回各页自己画。
+    setTimeout(() => { if (hostCore === m && !m.isReady()) dropCore('host init timed out') }, 15000)
+    return m.init()
+  }).catch(e => dropCore(e))
+}
+// 退回原来的两层 iframe（各页自己画）：载入失败、初始化超时、或连续出错时。
+function dropCore(why) {
+  if (!hostCore) return
+  console.error('couch host renderer off:', why)
+  hostCore = window.couchHost.core = null
+  const canvas = document.getElementById('world')
+  if (canvas) canvas.hidden = true
+}
+let coreFails = 0
+
+// 主机模式的声音（?core=0 时为 null）：本页一个 AudioContext 放两个座位的音效和 1P 的配乐，座位页不再各建一个。
+// 配乐规则仍在 1P 座位页的 music() 里算（含 2P 战斗曲交给 1P），算好的「放什么」交来这里放；2P 不碰配乐。
+// 音效按座位：声像 1P 偏左、2P 偏右，音量用座位自己的设置，限流分开记；2P 的音效不压低配乐（以前 2P 那份没有配乐可压）。
+// 退回座位页自己画野外（dropCore）只关画面，声音和战场仍归本页，中途不换手，不会出现两份配乐。
+const sound = coreMode ? (() => {
+  const audio = createAudio({ stereo: false, prefix: 'couch.host.audio.', maxSfx: 24 })
+  audio.setEnabled(false)
+  audio.setVolumes({ master: 1, sfx: 1 })
+  if (new URLSearchParams(location.search).has('debug')) window.__audio = audio
+  const playMusic = musicPlayer(audio)
+  let musicVolume = -1, ambientVolume = -1
+  const unlock = () => audio.unlock().then(ok => {
+    api(0)?.mixAudio?.()
+    api(1)?.mixAudio?.()
+    return ok
+  })
+  // 第一次在本页（或战场里）点一下、按个键就解锁；座位页里的手势由座位页转来（unlock）。
+  const gesture = () => { if (audio.isEnabled() && audio.stats().state !== 'running') unlock() }
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, gesture, { capture: true })
+  return {
+    gesture,
+    play(seat, cue, o = {}, vol = { master: 1, sfx: 1 }) {
+      return audio.play(cue, { ...o, channel: seat, pan: seat === 2 ? .65 : -.65,
+        volume: (o.volume ?? 1) * vol.master * vol.sfx, duck: seat === 2 ? false : o.duck })
+    },
+    music(m, vol) {
+      const v = vol.master * vol.music, amb = vol.master * vol.sfx
+      if (v !== musicVolume || amb !== ambientVolume) audio.setVolumes({ music: (musicVolume = v), ambient: (ambientVolume = amb) })
+      playMusic(m)
+    },
+    enable(on) { if (audio.isEnabled() !== on) audio.setEnabled(on) },
+    unlock,
+    state: () => audio.stats().state,
+  }
+})() : null
+
+// 主机模式的战场（?core=0 时为 null）：每个座位一个外壳 arena-seat.html?couch=N（一直留着），战场 iframe 开在外壳里，
+// 外壳的 prologueEngine 指回那个座位页的 engine。战场页按 parent 的网址认座位（声像、保留画面），所以战场构建不用改。
+// 平时外壳按座位页里的占位（.engine.slot，同以前战场的 CSS）摆，盖在座位页上面；座位页盖在战场上的界面（倒计时、提示、弹窗）
+// 由主机挖洞露出来，也照样点得到。共享合屏时出画面那个座位的战场直接摆在中间（#sharedSlot），不再每 32 ms 拷一帧。
+// 编译仍排 queueArena 一个一个来，预热、复用、出错重开、35 秒超时都还在座位页的 engine 里。
+const arenaShells = coreMode ? [1, 2].map(seat => {
+  const el = document.createElement('iframe')
+  el.className = 'arena'
+  el.title = seat + 'P 对战场'
+  el.allow = 'autoplay; gamepad'
+  const ready = new Promise(resolve => { el.onload = resolve })
+  el.src = './arena-seat.html?couch=' + seat
+  document.body.appendChild(el)
+  ready.then(() => {
+    // 战场载好后在下两帧报「已上场」（parent.requestAnimationFrame）：外壳停在屏幕外时可能不跑帧，借本页的。
+    el.contentWindow.requestAnimationFrame = cb => requestAnimationFrame(cb)
+    el.contentWindow.cancelAnimationFrame = id => cancelAnimationFrame(id)
+  })
+  return { el, ready, frame: null, key: null }
+}) : null
+const arenas = arenaShells && {
+  async open(seat, src, owner) {
+    const s = arenaShells[seat - 1]
+    await s.ready
+    s.frame?.remove()
+    s.el.contentWindow.prologueEngine = owner
+    const f = (s.frame = s.el.contentDocument.createElement('iframe'))
+    f.title = '对战场'
+    f.className = 'engine'
+    f.allow = 'autoplay'
+    f.src = src
+    // 在战场里点牌也算第一次手势（解锁声音）。
+    f.addEventListener('load', () => { try { f.contentWindow.addEventListener('pointerdown', () => sound?.gesture(), true) } catch {} })
+    s.el.contentDocument.body.appendChild(f)
+    return f
+  },
+  close(seat, f) {
+    const s = arenaShells[seat - 1]
+    if (f && s.frame !== f) return f.remove()
+    s.frame?.remove()
+    s.frame = null
+  },
+}
+const sharedSlot = document.getElementById('sharedSlot')
+const r1 = v => Math.round(v * 10) / 10
+// 战场上给座位页的界面挖洞：整块减去每个圆角矩形（evenodd），坐标相对外壳。
+function holesPath([l, t], w, h, holes) {
+  if (!holes.length) return 'none'
+  let d = 'M0 0H' + r1(w) + 'V' + r1(h) + 'H0Z'
+  for (const [x0, y0, hw, hh, r0] of holes) {
+    const x = r1(x0 - l), y = r1(y0 - t), x2 = r1(x + hw), y2 = r1(y + hh), r = r1(Math.min(r0, hw / 2, hh / 2))
+    const a = 'A' + r + ' ' + r + ' 0 0 1 '
+    d += 'M' + r1(x + r) + ' ' + y + 'H' + r1(x2 - r) + a + x2 + ' ' + r1(y + r) + 'V' + r1(y2 - r) + a + r1(x2 - r) + ' ' + y2 +
+      'H' + r1(x + r) + a + x + ' ' + r1(y2 - r) + 'V' + r1(y + r) + a + r1(x + r) + ' ' + y + 'Z'
+  }
+  return "path(evenodd,'" + d + "')"
+}
+// 每帧摆两个座位的战场外壳。shared：共享合屏正在显示（出画面的座位 rendererSeat 摆中间，只露上面 964/1280，牌在两边座位页）。
+function placeArenas(shared) {
+  arenaShells.forEach((s, i) => {
+    let st = null
+    if (s.frame && shared && i === rendererSeat) {
+      const r = sharedSlot.getBoundingClientRect(), h = r.width * 1280 / 720
+      st = { box: [r.left, r.top, r.width, h], vis: 'visible', op: '1', pe: 'none', clip: 'inset(0 0 ' + r1(h - r.height) + 'px 0)' }
+    } else if (s.frame) {
+      const x = api(i), slot = x && guard(() => x.arenaSlot?.())
+      if (slot) {
+        const f = frames[i].getBoundingClientRect(), [l, t, w, h] = slot.rect
+        st = { box: [f.left + l, f.top + t, w, h], vis: slot.visible ? 'visible' : 'hidden', op: slot.opacity,
+          pe: slot.active ? 'auto' : 'none', clip: holesPath(slot.rect, w, h, slot.holes) }
+      }
+    }
+    const key = st && JSON.stringify(st)
+    if (key === s.key) return
+    s.key = key
+    const css = s.el.style
+    if (!st) {
+      css.visibility = 'hidden'
+      css.pointerEvents = 'none'
+      return
+    }
+    const [l, t, w, h] = st.box.map(r1)
+    Object.assign(css, { left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px', visibility: st.vis, opacity: st.op,
+      pointerEvents: st.pe, clipPath: st.clip })
+  })
+}
 
 // 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
 const KEYS = [
   { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: ['KeyF', 'Space'], b: 'KeyG', x: 'KeyR', y: 'KeyT',
-    lb: 'KeyQ', rb: 'KeyE', back: 'Digit1', start: 'Tab' },
+    lb: 'KeyQ', rb: 'KeyE', lt: 'KeyZ', rt: 'KeyC', back: 'Digit1', start: 'Tab' },
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
-    lb: 'KeyU', rb: 'KeyP', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
+    lb: 'KeyU', rb: 'KeyP', lt: 'KeyJ', rt: 'KeyM', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
-const KEY_HELP = ['键盘 WASD · F/G/R/T = A/B/X/Y · Q/E = LB/RB · Tab 菜单', '键盘 方向键 · K/L/I/O = A/B/X/Y · U/P = LB/RB · 回车 菜单']
 // taps 记住这一帧内按下又松开的键，短按也不会漏。
 const held = new Set(), taps = new Set()
 function bound(code) {
@@ -55,7 +204,33 @@ function release() {
     taps.clear()
   }, 0)
 }
-window.couchHost = { key: keyEvent, blur: release }
+// Godot startup compiles WebAssembly on the same WebKit page as both seats.
+let arenaQueue = Promise.resolve()
+window.couchHost = {
+  key: keyEvent,
+  blur: release,
+  leave() {
+    api(0)?.leave()
+    api(1)?.leave()
+  },
+  setSound(on) {
+    api(0)?.setSound(on)
+    api(1)?.setSound(on)
+  },
+  // seat：排队的座位。那一页编译到一半刷新了，它的 start 永远不会结束：那页重新载入或 40 秒（比座位页 35 秒的超时长）就放行下一个，
+  // 免得之后两人的战场都卡在「正在载入战场」（评审 N2，原来就有）。
+  queueArena(start, seat) {
+    const gone = new Promise(resolve => {
+      const el = seat ? frames[seat - 1] : null
+      el?.addEventListener('load', resolve, { once: true })
+      setTimeout(resolve, 40000)
+    })
+    arenaQueue = arenaQueue.then(() => Promise.race([start(), gone])).catch(console.error)
+    return arenaQueue
+  },
+  sound,
+  arenas,
+}
 addEventListener('keydown', e => keyEvent(e, true))
 addEventListener('keyup', e => keyEvent(e, false))
 addEventListener('blur', release)
@@ -71,7 +246,6 @@ function readKeys(map) {
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
-  if (p.press.back) showLegend(now)
   p.press.back = false
   return p
 }
@@ -96,9 +270,104 @@ function bindPads(now) {
   return seats.map(index => (index == null ? null : all[index]))
 }
 
-let joinAt = 0, joinWait = 3000, labels = ['', ''], quietAt = performance.now() + 6000
-function showLegend(now) {
-  quietAt = now + 6000
+const sharedArena = document.getElementById('sharedArena')
+const sharedContext = sharedArena.getContext('2d', { alpha: false })
+const sharedHeader = document.getElementById('sharedBattleHeader')
+const sharedTitle = document.getElementById('sharedBattleTitle')
+const sharedToggle = document.getElementById('sharedBattleToggle')
+let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
+let rendererSeat = 0, pendingSource = null
+sharedToggle.onclick = () => {
+  splitMatch = splitMatch === sharedId ? '' : sharedId
+  sharedWaitAt = performance.now()
+}
+
+function sharedLayout(a, b, one, two, now) {
+  const match = one?.sharedMatch
+  const same = !!(match && two?.sharedMatch?.id === match.id && one.code === two.code)
+  if (same && sharedId !== match.id) {
+    sharedWaitAt = now
+    // A mid-battle join keeps the engine already running, including a 2P host.
+    rendererSeat = two.rendererActive && !one.rendererActive ||
+      !one.rendererActive && two.rendererLoaded && !one.rendererLoaded ? 1 : 0
+  }
+  sharedId = same ? match.id : ''
+  if (!same) {
+    // A seat that remains in combat after the other leaves needs its own view.
+    if (one?.sharedMatch && (one.controlsOnly || !two?.joined || one.code !== two.code)) {
+      a.chooseBattleRenderer(one.fightId, true)
+    }
+    if (two?.sharedMatch && (two.controlsOnly || !one?.joined || one.code !== two.code)) {
+      b.chooseBattleRenderer(two.fightId, true)
+    }
+    splitMatch = ''
+    checkedSource = null
+    pendingSource = null
+  }
+  if (sharedHeader.hidden === same) sharedHeader.hidden = !same
+  if (same && (one.controlsAvailable === false || two.controlsAvailable === false)) splitMatch = sharedId
+  const combined = same && splitMatch !== sharedId
+  if (same) {
+    const title = match.duel ? '双人对战' : '共同挑战'
+    const toggle = combined ? '分屏' : '合屏'
+    if (sharedTitle.textContent !== title) sharedTitle.textContent = title
+    if (sharedToggle.textContent !== toggle) sharedToggle.textContent = toggle
+    // Choose roles before either engine waits for the other seat to mount.
+    a.chooseBattleRenderer(sharedId, !combined || rendererSeat === 0)
+    b.chooseBattleRenderer(sharedId, !combined || rendererSeat === 1)
+  }
+  let active = combined && one.sharedReady && two.sharedReady
+  if (active) {
+    const source = (rendererSeat === 0 ? a : b).arenaCanvas()
+    try {
+      if (!source?.width || !source.height) throw Error('Arena unavailable')
+      if (source !== pendingSource) {
+        pendingSource = source
+        sharedWaitAt = now
+      }
+      // 主机自己摆战场时不再每 32 ms 拷一帧，换了画面来源才拷一次，看是不是全黑（画不出来就分屏）。
+      if (source !== checkedSource || (!arenaShells && now - sharedDrawAt >= 32)) {
+        // The portrait HUD reserves its final 316 of 1280 logical pixels for cards.
+        sharedContext.drawImage(source, 0, 0, source.width, source.height * 964 / 1280, 0, 0, 720, 964)
+        sharedDrawAt = now
+        if (source !== checkedSource) {
+          const points = [[180,240],[360,480],[540,720]].map(([x,y])=>[...sharedContext.getImageData(x,y,1,1).data])
+          if (points.every(p => p[0] < 4 && p[1] < 4 && p[2] < 4)) {
+            if (now - sharedWaitAt > 1800) throw Error('Shared arena is not drawable')
+            active = false
+          } else checkedSource = source
+        }
+      }
+    } catch (error) {
+      console.warn(error)
+      splitMatch = sharedId
+      active = false
+    }
+  }
+  const copy = active && !arenaShells
+  if (sharedArena.hidden === copy) sharedArena.hidden = !copy
+  a?.sharedBattleLayout(active)
+  b?.sharedBattleLayout(active)
+  return active
+}
+
+let joinAt = 0, joinWait = 3000
+// 合屏时每人的 HUD 和弹窗放在自己此刻在屏幕上的那一侧：分割线沿两人连线的中垂线转，
+// 1P 走到 2P 右边后，1P 的弹窗也该跟到右半边，不能留在原先的左半边。
+// 刚合屏时按当下左右分；之后左右差超过两格（48 世界像素）才换边，免得两人上下站着时来回跳；
+// 任何一边开着菜单、对话或剧情时不换，免得正在操作的界面突然跳走。
+const SWAP_AT = 48
+let swapped = false, wasMerged = false
+function halves(merged, one, two, f1) {
+  const a = f1?.pos?.[one?.me], b = f1?.pos?.[two?.me]
+  if (merged && a && b) {
+    const dx = b[0] - a[0]
+    if (!wasMerged) swapped = dx < 0
+    else if (!one.menu && !two.menu && (swapped ? dx > SWAP_AT : dx < -SWAP_AT)) swapped = !swapped
+  }
+  wasMerged = merged
+  if (!merged) return ['', '']
+  return swapped ? ['right', 'left'] : ['left', 'right']
 }
 function frame(now) {
   requestAnimationFrame(frame)
@@ -120,21 +389,18 @@ function step(now) {
   const pads = bindPads(now)
   const raws = [0, 1].map(i => (pads[i] ? readPad(pads[i]) : readKeys(KEYS[i])))
   raws.forEach((r, i) => { if (!pads[i] && (r.x || r.y || Object.values(r.held).some(Boolean))) keyboardAt[i] = now })
-  const sources = [0, 1].map(i => (pads[i] ? '手柄 ' + (pads[i].index + 1) : KEY_HELP[i]))
-  sources.forEach((label, i) => {
-    if (label !== labels[i]) {
-      labels[i] = label
-      document.getElementById('pad' + (i + 1)).textContent = (i ? '2P · ' : '1P · ') + label
-      quietAt = now + 6000
-    }
-  })
-  document.getElementById('pads').classList.toggle('quiet', now > quietAt)
   taps.clear()
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
+  const sharedSound = a?.soundState()
+  if (sharedSound && b) {
+    const secondSound = b.soundState()
+    if (sharedSound.enabled !== secondSound.enabled) b.setSound(sharedSound.enabled)
+    a.sharedBattle(secondSound.battle)
+  }
   const p1 = input(0, raws[0], now), p2 = input(1, raws[1], now)
-  if (a) guard(() => a.input(p1))
-  if (b) guard(() => b.input(p2))
+  if (a) guard(() => a.input(p1, !!pads[0]))
+  if (b) guard(() => b.input(p2, !!pads[1]))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait
@@ -144,20 +410,72 @@ function step(now) {
   if (two?.joined) joinWait = 3000
   if (one && !one.online && two?.online) b.leave()
   const f1 = one?.field, f2 = two?.field
-  const merged = !!(f1 && f2 && f1.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
+  // 主机画面：合不合屏看两个座位的状态（主机自己的区域和位置），不看各层的 field 信息。
+  // 主机模块还没载到或载入失败（hostCore 为空）时整帧走原来的两层 iframe，照样能合屏（评审 N3）。
+  const useCore = !!(coreMode && hostCore)
+  const ss = useCore ? [a && guard(() => a.seatState()), b && guard(() => b.seatState())] : null
+  const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.indoor && !f2.indoor && one.code === two.code)
-  document.body.className = merged ? 'merged' : 'fixed'
+  const shared = sharedLayout(a,b,one,two,now)
+  const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
+  if (document.body.className !== layout) document.body.className = layout
+  if (arenaShells) placeArenas(shared)
+  if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
+      !one.hasRenderer && !two.hasRenderer) a.prewarmBattle()
+  const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
+  if (useCore) {
+    const side = halves(merged, one, two, { pos: hostCore.positions() })
+    coreFrame([a, b], ss, merged, shared, tags)
+    if (a) guard(() => a.half(side[0]))
+    if (b) guard(() => b.half(side[1]))
+    return
+  }
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
-  const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
+  const side = halves(merged, one, two, f1)
   if (a) guard(() => {
     a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false } : { tags })
-    a.half(merged ? 'left' : '')
+    a.half(side[0])
   })
   if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags, top: true })
-    b.half(merged ? 'right' : '')
+    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags })
+    b.half(side[1])
   })
+}
+// 主机画面的一帧：主机画哪几个座位、各自的镜头，画完把镜头交回座位页（点地图、小地图、提示位置用）。
+// 合屏时两人整屏各一个镜头，1P 不裁，2P 只画自己那一半（接缝两边一致）；分屏时各画在自己 iframe 的位置上。
+// 在对战、大厅、选伙伴、没连上的座位不画，由座位页自己显示；两边房间不同（或座位号相同）时主机只画 1P。
+// 主机还在载入素材、或这片区域还没进好时也算主机在画（座位页透明、不自己画），免得座位页先建一遍地形。
+function coreFrame(apis, ss, merged, shared, tags) {
+  const draw = [0, 1].map(i => (!shared && ss[i]?.world ? ss[i] : null))
+  if (draw[0] && draw[1] && (draw[0].code !== draw[1].code || draw[0].me === draw[1].me)) draw[1] = null
+  const both = (k, none) => ({ [ss[0]?.me]: ss[0]?.[k] || none, [ss[1]?.me]: ss[1]?.[k] || none })
+  const seats = draw.map((s, i) => {
+    if (!s) return null
+    const cam = { tags, target: s.target ?? null,
+      prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
+      focus: merged ? both('focus', null) : { [s.me]: s.focus || null } }
+    if (merged) return { ss: s, cam: { ...cam, split: true, clip: i === 1 } }
+    const r = frames[i].getBoundingClientRect()
+    return { ss: s, rect: [r.left, r.top, r.width, r.height], cam }
+  })
+  // 对战中、打完的结算画面（wildResult 等）都留着区域，回到野外不用重进、不闪一帧空白和淡入；回大厅、选伙伴、断线才放掉（评审 N2）。
+  const keep = ss.filter((s, i) => s && !seats[i] && !['lobby', 'pick'].includes(s.state.scene.kind)).map(s => s.me)
+  let views = null
+  try {
+    views = hostCore.render(seats, keep)
+    coreFails = 0
+  } catch (e) {
+    // 偶尔一帧出错照常退给座位页自己画；连着 30 帧（约半秒）都出错就整个关掉主机画面，不再每帧刷错误。
+    if (++coreFails === 1) console.error(e)
+    if (coreFails >= 30) dropCore(e)
+    views = [null, null]
+  }
+  apis.forEach((x, i) => x && guard(() => {
+    x.view(views[i])
+    // 主机不画的座位自己画，镜头照分屏时那样只给标签。
+    x.camera(views[i] ? null : { tags })
+  }))
 }
 requestAnimationFrame(frame)

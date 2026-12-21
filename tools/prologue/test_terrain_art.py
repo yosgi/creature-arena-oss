@@ -240,7 +240,7 @@ class TerrainArt(unittest.TestCase):
     def test_served_to_pages(self):
         # 新的前端文件要在 resources.FILES 里，Pages 打包才会带上（resources 只用标准库读文件表）。
         text = (Path(__file__).resolve().parent / 'resources.py').read_text()
-        for name in ('palette.js', 'terrain.js', 'flora.js'):
+        for name in ('palette.js', 'terrain.js', 'flora.js', 'world.js'):
             self.assertIn("'/%s':ROOT/'web/%s'" % (name, name), text)
 
 

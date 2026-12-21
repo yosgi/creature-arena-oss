@@ -63,6 +63,9 @@ func run():
 	check(pad.selected.name=="StoryAdventure","stick selects adventure")
 	await shot("pad-menu")
 	await tap(JOY_BUTTON_DPAD_DOWN)
+	if root.find_child("LocalCoop", true, false):
+		check(pad.selected.name=="LocalCoop","d-pad selects local co-op")
+		await tap(JOY_BUTTON_DPAD_DOWN)
 	check(pad.selected.name=="Training","d-pad")
 	await tap(JOY_BUTTON_A)
 	if app.session==null or not app.session.has_method("is_training"):

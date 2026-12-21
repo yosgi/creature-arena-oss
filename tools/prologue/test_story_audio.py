@@ -382,7 +382,10 @@ class StoryAudio(unittest.TestCase):
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
         self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'resources.py').read_text())))
-        self.assertNotIn('.mp3', (WEB / 'audio.js').read_text() + (WEB / 'story_music.js').read_text())
+        # musicPlayer（菜单、战斗曲）本来就放 mp3，只查合成引擎和剧情表。
+        engine = (WEB / 'audio.js').read_text().split('// 配乐：music 是「现在该放什么」')
+        self.assertEqual(len(engine), 2)
+        self.assertNotIn('.mp3', engine[0] + (WEB / 'story_music.js').read_text())
 
 
 if __name__ == '__main__':

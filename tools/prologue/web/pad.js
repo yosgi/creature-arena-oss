@@ -3,8 +3,8 @@ export function gamepads() {
   try { return navigator.getGamepads?.() || [] } catch { return [] }
 }
 
-// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 不用。
-export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, back: 8, start: 9, l3: 10 }
+// 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 内容分页。
+export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10 }
 export function readPad(g) {
   const dead = v => (Math.abs(v) < 0.22 ? 0 : v)
   const b = n => !!g.buttons[n]?.pressed
@@ -39,7 +39,7 @@ export function sample(s, raw, now) {
 const PICK = 'button, input[type=checkbox], input[type=radio], input[type=range], select, summary, a[href]:not([target=_blank]), [tabindex]:not([tabindex="-1"])'
 
 export function visible(el) {
-  if (!el || el.hidden || el.disabled || el.closest('[hidden]')) return false
+  if (!el || el.hidden || el.disabled || el.closest('[hidden], [data-page-hidden]')) return false
   const r = el.getBoundingClientRect()
   if (!r.width || !r.height) return false
   const s = getComputedStyle(el)
@@ -88,7 +88,7 @@ export function mark(el) {
   el.classList.add('pad-focus')
   // 同屏模式不移动真实焦点：焦点在两个 iframe 之间跳会触发失焦，清掉另一人按住的键。
   if (!document.documentElement.dataset.couch) el.focus({ preventScroll: true })
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (!el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 export function marked() {
   return ring && ring.isConnected && visible(ring) ? ring : null

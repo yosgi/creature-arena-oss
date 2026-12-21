@@ -101,13 +101,13 @@ class Layout(unittest.TestCase):
             self.assertTrue(WORLD['looks'][z]['mist'])
         audio = (Path(__file__).parent / 'web/audio.js').read_text()
         places = (Path(__file__).parent / 'web/places.js').read_text()
-        field_js = (Path(__file__).parent / 'web/field.js').read_text()
+        world_js = (Path(__file__).parent / 'web/world.js').read_text()
         for v in ('harbor:', 'belfry:', 'fogwood:', 'fogDown'):
             self.assertIn(v, audio)
         for rid in ROOM_IDS:
             self.assertIn(rid, places)
         self.assertIn('look.fog', places)
-        self.assertIn("kind==='clocktower'", field_js)
+        self.assertIn("kind==='clocktower'", world_js)
         self.assertIn((16, 14, 'clocktower'), [tuple(b) for b in MAPS[CLOCK]['buildings']])
 
 

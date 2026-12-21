@@ -547,12 +547,14 @@ function save(prefix, key, value) {
  *  opts.now      可注入时钟（毫秒），用于限频和剧情滞回；默认 performance.now。
  *  opts.context  注入现成的 AudioContext / OfflineAudioContext（离线渲染测试用，配合 _pump）。
  *  opts.story    剧情导演参数 { enter, hold, minPlay }（毫秒），见 createStoryDirector。
+ *  opts.maxSfx   同时最多音效组数，默认 12（同屏主机一份声音放两个座位的音效时给 24）。
  */
 export function createAudio(opts = {}) {
   const role = opts.role === 'secondary' ? 'secondary' : 'primary'
   const stereo = opts.stereo ?? role === 'secondary'
   const prefix = opts.prefix || PREFIX_DEFAULT
   const now = opts.now || (() => (globalThis.performance ? performance.now() : Date.now()))
+  const maxSfx = opts.maxSfx || MAX_SFX
   const doc = globalThis.document
 
   let enabled = load(prefix, 'enabled', true)
@@ -561,6 +563,8 @@ export function createAudio(opts = {}) {
     music: clamp(load(prefix, 'music', 0.35), 0, 1),
     sfx: clamp(load(prefix, 'sfx', 1), 0, 1),
   }
+
+  let ambient = null // 环境声音量；没单独设过就跟音效音量
 
   let ctx = null
   let nodes = null // 固定的总线节点
@@ -617,7 +621,7 @@ export function createAudio(opts = {}) {
     let sfxOut = sfx
     if (stereo && ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner()
-      pan.pan.value = role === 'secondary' ? 0.35 : -0.35
+      pan.pan.value = role === 'secondary' ? 0.65 : -0.65
       sfx.connect(pan); sfxOut = pan
     }
     sfxOut.connect(master)
@@ -673,7 +677,7 @@ export function createAudio(opts = {}) {
     // 音乐内部有约 2.6 倍补偿，使默认 0.35 的音乐在游戏里不至于太轻
     set(nodes.music.gain, vol.music * 2.6)
     set(nodes.sfx.gain, vol.sfx)
-    set(nodes.amb.gain, vol.sfx)
+    set(nodes.amb.gain, ambient ?? vol.sfx)
   }
   function resumeCtx() {
     if (!ctx || !ctx.resume || opts.context) return Promise.resolve()
@@ -733,7 +737,7 @@ export function createAudio(opts = {}) {
   // ---------- 音效组 ----------
   function newGroup(cue, priority, gainValue, pan) {
     // 超出上限：抢最低优先级里最旧的
-    while (groups.length >= MAX_SFX) {
+    while (groups.length >= maxSfx) {
       let victim = 0
       for (let i = 1; i < groups.length; i++) {
         if (groups[i].priority < groups[victim].priority) victim = i
@@ -1523,11 +1527,14 @@ export function createAudio(opts = {}) {
       for (const k of ['master', 'music', 'sfx']) {
         if (typeof v[k] === 'number' && Number.isFinite(v[k])) { vol[k] = clamp(v[k], 0, 1); save(prefix, k, vol[k]) }
       }
+      // 不存盘：同屏主机的音效音量按座位乘在每一声上，环境声要单独跟 1P 的设置
+      if (typeof v.ambient === 'number' && Number.isFinite(v.ambient)) ambient = clamp(v.ambient, 0, 1)
       applyVolumes(false)
     },
     getVolumes: () => ({ ...vol }),
 
-    // 播放命名音效。opts: { volume 0–1, pitch 半音, pan -1..1, delay 秒, surface, strength, index }
+    // 播放命名音效。opts: { volume 0–1, pitch 半音, pan -1..1, delay 秒, surface, strength, index, channel }
+    // channel：限流分开记（同屏主机按座位分，两人同时走路的脚步声各响各的，同以前两份声音一样）。
     play(cue, o = {}) {
       if (!enabled || !ctx || ctx.state === 'closed' || destroyed) return false
       const recipe = RECIPES[cue]
@@ -1535,8 +1542,9 @@ export function createAudio(opts = {}) {
       // 按实际发声时刻限流：同一刻排好的三次晃动（delay 不同）都要能响。
       const tNow = now() + Math.max(0, o.delay || 0) * 1000
       const gap = RATE[cue] ?? 30
-      if (lastPlayed[cue] != null && Math.abs(tNow - lastPlayed[cue]) < gap) { limited++; return false }
-      lastPlayed[cue] = tNow
+      const key = (o.channel || '') + cue
+      if (lastPlayed[key] != null && Math.abs(tNow - lastPlayed[key]) < gap) { limited++; return false }
+      lastPlayed[key] = tNow
       if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !hiddenSuspended) resumeCtx().catch?.(() => {})
       try {
         const { g, t0 } = newGroup(cue, PRIORITY[cue] ?? 2, clamp(o.volume ?? 1, 0, 2), o.pan)
@@ -1555,7 +1563,7 @@ export function createAudio(opts = {}) {
 
     // 切换背景音乐场景；场景不变则什么都不做。
     // scene.story 是想要的剧情情绪（MOODS 之一）；经滞回后才生效。换区域 / 换模式时情绪立刻跟上。
-    music(scene) {
+    music(scene, immediate = false) {
       wantScene = scene ? { ...scene } : null
       if (scene) {
         const base = normalize(scene, null).key
@@ -1563,7 +1571,20 @@ export function createAudio(opts = {}) {
         baseKey = base
       } else { baseKey = ''; director.reset() }
       if (role === 'secondary' || !ctx || !enabled) return
-      if (!scene) { for (const s of songs) fadeOutSong(s); sceneKey = ''; setRain(0, false); setBeds([]); return }
+      if (!scene) {
+        for (const song of songs.slice()) {
+          if (immediate) {
+            song.out.gain.cancelScheduledValues(ctx.currentTime)
+            song.out.gain.value = 0
+            song.send.gain.value = 0
+            disposeSong(song)
+          } else fadeOutSong(song)
+        }
+        sceneKey = ''
+        setRain(0, false)
+        setBeds([])
+        return
+      }
       applyScene(true)
     },
     // 当前生效的剧情情绪（滞回之后）
@@ -1644,4 +1665,34 @@ export function createAudio(opts = {}) {
     },
   }
   return api
+}
+
+// 配乐：music 是「现在该放什么」——{ scene, rest } 合成配乐（rest 时压低），{ track, volume, cut } 放 mp3
+// （cut：立刻停掉合成配乐），都没有就停（reset 时下次 mp3 从头载）。规则在 game.js 的 music() 里算；
+// 同屏主机模式下 1P 座位页算好交给主机（couch.js）用主机这一份放，平时本页自己放。
+export function musicPlayer(audio, song = new Audio()) {
+  let track = ''
+  return m => {
+    if (!m.scene && !m.track) {
+      song.pause()
+      if (m.reset) track = ''
+      audio.music(null)
+      return
+    }
+    if (m.scene) {
+      song.pause()
+      track = ''
+      audio.music(m.scene)
+      if (m.rest) audio.duck(0.8, 1)
+      return
+    }
+    audio.music(null, !!m.cut)
+    if (m.track !== track) {
+      song.src = './' + m.track + '.mp3'
+      song.loop = true
+      track = m.track
+    }
+    song.volume = m.volume
+    if (song.paused) song.play().catch(() => {})
+  }
 }

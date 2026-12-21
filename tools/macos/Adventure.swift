@@ -7,6 +7,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     let local = URL(string: "http://127.0.0.1:18774/")!
     var server = Process()
     var ready = false
+    var couchRequested = false
     let home = URL(string: "https://creature-arena.pages.dev/prologue/")!
     var window: NSWindow!
     var page: WKWebView!
@@ -90,6 +91,8 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
                 self.ready = String(data: message, encoding: .utf8)?.hasPrefix("READY") == true
                 if !self.ready {
                     self.localFailure()
+                } else if self.couchRequested {
+                    self.playCouch()
                 } else {
                     self.playLocal()
                 }
@@ -112,6 +115,12 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         guard ready, server.isRunning else { if !server.isRunning { startServer() }; return }
         window.title = "潮汐镇 · 本机冒险"
         page.load(URLRequest(url: local, cachePolicy: .reloadIgnoringLocalCacheData))
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.absoluteString == "rumblefield-adventure://local/couch" }) else { return }
+        couchRequested = true
+        if ready { playCouch() }
     }
 
     @objc func playCouch() {

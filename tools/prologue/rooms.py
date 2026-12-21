@@ -84,7 +84,7 @@ class Room:
         field=self.game.field
         if field and field.fights[i]:
             f=field.fights[i]
-            return f.game,f.seats.index(i) if isinstance(f,Trial) else 0
+            return f.game,f.seats.index(i)
         return None,i
 
     def count_matches(self):
@@ -100,7 +100,7 @@ class Room:
     def step_field(self,active):
         field=self.game.field
         for i,f in enumerate(field.fights):
-            if not f or (isinstance(f,Trial) and f.host!=i) or (self.encounters[i] and not self.encounters[i].done()):
+            if not f or f.host!=i or (self.encounters[i] and not self.encounters[i].done()):
                 continue
             if active:
                 self.encounters[i]=asyncio.create_task(field.advance(i))

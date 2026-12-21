@@ -9,23 +9,32 @@
     <style>
       html, body { margin:0; height:100%; overflow:hidden; background:#10272c; font:14px/1.5 system-ui,'PingFang SC',sans-serif; color:#fff6d5 }
       iframe { position:fixed; top:0; height:100%; border:0; background:transparent }
+      /* 主机画面：两人的野外画在 iframe 后面这块画布上（couch.js 创建，?core=0 时没有）。 */
+      #world { position:fixed; inset:0; width:100%; height:100%; image-rendering:pixelated }
       body.fixed #p1 { left:0; width:50% }
       body.fixed #p2 { left:50%; width:50% }
-      body.fixed::after { content:''; position:fixed; left:calc(50% - 2px); top:0; bottom:0; width:4px; background:#0c1c24; box-shadow:0 0 0 1px #ffe9a655; z-index:3; pointer-events:none }
+      body.fixed::after { content:""; position:fixed; inset:0 auto 0 50%; width:4px; transform:translateX(-50%); z-index:8; pointer-events:none; background:#dfd2a1; box-shadow:0 0 0 1px #10272c,0 0 8px #142b35 }
       body.merged #p1, body.merged #p2 { left:0; width:100% }
       body.merged #p2 { pointer-events:none; z-index:2 }
-      #pads { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); z-index:4; display:flex; gap:10px; pointer-events:none; transition:opacity .6s }
-      #pads span { align-self:center; background:#122b41e6; border:1px solid #fff4bf50; border-radius:14px; padding:4px 12px; font-size:12px; white-space:nowrap }
-      #pads span:first-child { color:#ffe58a } #pads span:last-child { color:#9beaff }
-      #pads em { font-style:normal; text-align:center; line-height:1.7; font-size:12px; background:#122b41e6; border-radius:14px; padding:4px 12px; white-space:nowrap; color:#e9e2c8 }
-      #pads.quiet { opacity:0 }
+      body.shared-battle { --arenaWidth: min(46vw, calc((100dvh - 74px) * 720 / 964)); --seatWidth: calc((100vw - var(--arenaWidth)) / 2); background: #132b33 }
+      body.shared-battle #p1 { left:0; width:var(--seatWidth) }
+      body.shared-battle #p2 { right:0; width:var(--seatWidth) }
+      #sharedArena { position:fixed; left:50%; top:62px; transform:translateX(-50%); width: var(--arenaWidth); height:auto; max-height:calc(100dvh - 74px); image-rendering:pixelated; z-index:3; pointer-events:none }
+      /* 主机模式的战场外壳（couch.js 开、每帧摆位置）；#sharedSlot 是共享合屏时中间那一格（同 #sharedArena 的位置和比例）。 */
+      iframe.arena { left:-200vw; width:720px; height:1280px; z-index:3; visibility:hidden; pointer-events:none }
+      #sharedSlot { position:fixed; left:50%; top:62px; transform:translateX(-50%); width:var(--arenaWidth); aspect-ratio:720/964; max-height:calc(100dvh - 74px); visibility:hidden; pointer-events:none }
+      #sharedBattleHeader { position:fixed; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; background:#122b41; color:#fff2d1; border:1px solid #57717a; border-radius:12px; padding:5px 10px; z-index:5; white-space:nowrap }
+      #sharedBattleHeader button { border:1px solid #7a938f; border-radius:8px; background:#254752; color:#fff2d1; padding:5px 11px; font:inherit; cursor:pointer }
+      [hidden] { display:none !important }
     </style>
     <link rel="stylesheet" href="./tv.css" />
   </head>
   <body class="fixed">
     <iframe id="p1" title="1P" src="./?couch=1" allow="autoplay; gamepad"></iframe>
     <iframe id="p2" title="2P" src="./?couch=2" allow="autoplay; gamepad"></iframe>
-    <div id="pads"><span id="pad1">1P · 键盘</span><em>摇杆移动 · A 动作键 · B 取消 · X 副键 · Y 接受邀请 · 按住 LB 潜行 · 按下左摇杆打开菜单（LB/RB 翻页）<br />战斗：A/B/X/Y 出牌 · LB 绝招 · Start 撤退 · Back 再看这张说明<br />钓鱼：按提示按 A/B/X/Y · Start 剪线</em><span id="pad2">2P · 键盘</span></div>
+    <canvas id="sharedArena" width="720" height="964" hidden aria-label="共享战场"></canvas>
+    <div id="sharedSlot" aria-hidden="true"></div>
+    <div id="sharedBattleHeader" hidden><strong id="sharedBattleTitle">共同挑战</strong><button id="sharedBattleToggle" type="button">分屏</button></div>
     <script type="module" src="./couch.js"></script>
   </body>
 </html>

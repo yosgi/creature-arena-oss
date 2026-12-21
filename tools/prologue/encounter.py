@@ -93,10 +93,23 @@ class Encounter:
         self.outcome = None
         self.delay = 0
         self.loading = 0
+        self.host = 0
+        self.seats = []
+        self.ally_slots = []
+        self.ally_used = set()
+        self.ally_tonic = None
+
+    def join(self, seat, slots, party):
+        self.seats.append(seat)
+        self.ally_slots = slots
+        self.ally_used = {slots[0]}
+        self.game.join_party = party
+        self.game.meta['loaded'][1] = False
+        self.game.meta['mounted'][1] = False
 
     def meta(self, seat):
         meta = self.game.meta.copy()
-        if seat == 1:
+        if self.host == 1:
             for key in ('loaded','mounted'):
                 meta[key] = meta[key][::-1]
         return meta
@@ -110,15 +123,15 @@ class Encounter:
 
     def scene(self):
         return dict(kind='wildFight', key=self.target['key'], level=self.target['level'],
-                    hp=math.ceil(self.health()*100), ending=self.outcome)
+                    hp=math.ceil(self.health()*100), ending=self.outcome, coop=self.game.joined, joining=len(self.seats)>1 and not all(self.game.meta['mounted']))
 
-    def act(self, name, value):
+    def act(self, name, value, seat=0):
         if self.outcome or self.retreating or self.game.winner:
             return
         if name == 'retreat':
             self.retreating = True
         elif name in ('load','mount','card'):
-            self.game.action(0,name,value)
+            self.game.action(seat,name,value)
 
     async def tick(self, rng):
         # Commands are serialized here, never close a child while its pipe is being read.

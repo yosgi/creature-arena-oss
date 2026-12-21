@@ -83,7 +83,10 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
   const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N)
   const life = new Float32Array(N), span = new Float32Array(N), size = new Float32Array(N)
   const kind = new Uint8Array(N), tint = new Uint8Array(N)
+  // 每个粒子记下生在哪片区域（tag 设定，之后生的都记这个）：多个镜头看不同区域时，各画各区域的粒子。
+  const zone = new Int32Array(N)
   let alive = 0 // 活着的粒子都在 [0, alive)，死掉的和末尾交换
+  let mark = 0
 
   function spawn(k, x, y, sx, sy, ttl, sz, c = 0) {
     // 低画质只用一半容量；满了就覆盖最老的那一格之外的随机一格，避免无限增长。
@@ -92,13 +95,13 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     if (alive >= cap) i = (random() * cap) | 0
     else alive++
     px[i] = x; py[i] = y; vx[i] = sx; vy[i] = sy
-    life[i] = 0; span[i] = ttl; size[i] = sz; kind[i] = k; tint[i] = c
+    life[i] = 0; span[i] = ttl; size[i] = sz; kind[i] = k; tint[i] = c; zone[i] = mark
   }
   function kill(i) {
     const j = --alive
     if (i === j) return
     px[i] = px[j]; py[i] = py[j]; vx[i] = vx[j]; vy[i] = vy[j]
-    life[i] = life[j]; span[i] = span[j]; size[i] = size[j]; kind[i] = kind[j]; tint[i] = tint[j]
+    life[i] = life[j]; span[i] = span[j]; size[i] = size[j]; kind[i] = kind[j]; tint[i] = tint[j]; zone[i] = zone[j]
   }
 
   // ---- 雨滴池：独立于粒子池，按强度保留前 n 个 ----
@@ -349,8 +352,11 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       }
     },
 
+    // 之后生出的粒子记在区域 z 上（见 draw 的 only）。
+    tag(z) { mark = z },
     // 画粒子。camera = {x,y,w,h}（世界坐标），视口外的粒子跳过。按种类分批，减少状态切换。
-    draw(ctx, camera) {
+    // only：只画记在这片区域上的粒子（多镜头）；不给就全画。
+    draw(ctx, camera, only) {
       if (!alive) return
       const x0 = camera ? camera.x - 8 : -1e9, y0 = camera ? camera.y - 8 : -1e9
       const x1 = camera ? camera.x + camera.w + 8 : 1e9, y1 = camera ? camera.y + camera.h + 8 : 1e9
@@ -360,7 +366,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
         else if (k === SPLASH) ctx.fillStyle = SPLASH_COLOR
         else if (k === SPARK) ctx.fillStyle = SPARK_COLOR
         for (let i = 0; i < alive; i++) {
-          if (kind[i] !== k) continue
+          if (kind[i] !== k || (only != null && zone[i] !== only)) continue
           const x = px[i], y = py[i]
           if (x < x0 || x > x1 || y < y0 || y > y1) continue
           const f = life[i] / span[i]
