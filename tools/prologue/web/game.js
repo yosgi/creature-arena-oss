@@ -669,6 +669,15 @@ function connect(id) {
     if (old?.fight && !state.fight) engine.stop()
     if (state.fight && (!couchSeat || !localSharedFight() || engine.roleId === state.fight.id && !engine.controlOnly)) engine.preload()
     if (state.fight) engine.sync(data)
+    // 单人网页（不是同屏座位，同屏由 couch.js 预热）：在野外待 2.5 秒后预热战场，
+    // 第一场野外对战就不用现等引擎下载、编译和首次初始化（实测约 10 秒，预热后不到 1 秒）。
+    // 预热好的战场在对战外每秒只跑 4 帧（battle.html）。手机等粗指针设备不预热，省内存和流量。
+    if (!couchSeat && state.scene.kind === 'field' && !engine.frame && !engine.loading && !prewarmAt &&
+        matchMedia('(pointer: fine)').matches)
+      prewarmAt = setTimeout(() => {
+        prewarmAt = 0
+        if (state?.scene.kind === 'field' && !engine.frame) engine.preload()
+      }, 2500)
     const next = JSON.stringify([
       state.rev,
       state.ready,
@@ -1248,6 +1257,7 @@ const sharedHand = new SharedHand((action, value) => {
 function localSharedFight() {
   return !!(couchSeat && state?.fight && !state.solo && (state.scene.coop || state.scene.duel || state.scene.joining))
 }
+let prewarmAt = 0
 const engine = (window.prologueEngine = {
   frame: null,
   loaded: false,
