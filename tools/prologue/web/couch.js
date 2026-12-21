@@ -191,6 +191,23 @@ function sharedLayout(a, b, one, two, now) {
 }
 
 let joinAt = 0, joinWait = 3000
+// 合屏时每人的 HUD 和弹窗放在自己此刻在屏幕上的那一侧：分割线沿两人连线的中垂线转，
+// 1P 走到 2P 右边后，1P 的弹窗也该跟到右半边，不能留在原先的左半边。
+// 刚合屏时按当下左右分；之后左右差超过两格（48 世界像素）才换边，免得两人上下站着时来回跳；
+// 任何一边开着菜单、对话或剧情时不换，免得正在操作的界面突然跳走。
+const SWAP_AT = 48
+let swapped = false, wasMerged = false
+function halves(merged, one, two, f1) {
+  const a = f1?.pos?.[one?.me], b = f1?.pos?.[two?.me]
+  if (merged && a && b) {
+    const dx = b[0] - a[0]
+    if (!wasMerged) swapped = dx < 0
+    else if (!one.menu && !two.menu && (swapped ? dx > SWAP_AT : dx < -SWAP_AT)) swapped = !swapped
+  }
+  wasMerged = merged
+  if (!merged) return ['', '']
+  return swapped ? ['right', 'left'] : ['left', 'right']
+}
 function frame(now) {
   requestAnimationFrame(frame)
   try {
@@ -242,14 +259,15 @@ function step(now) {
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
+  const side = halves(merged, one, two, f1)
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (a) guard(() => {
     a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false } : { tags })
-    a.half(merged ? 'left' : '')
+    a.half(side[0])
   })
   if (b) guard(() => {
     b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags })
-    b.half(merged ? 'right' : '')
+    b.half(side[1])
   })
 }
 requestAnimationFrame(frame)

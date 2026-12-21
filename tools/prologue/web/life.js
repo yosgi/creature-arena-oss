@@ -227,7 +227,8 @@ export function trackedFootprints(art,c,trip,me,actors) {
   for(const s of trip.spots){
     if(s.kind!=='elite' || (s.stage!==1 && s.stage!==2))continue
     const u=s.x*24+12,v=s.y*24+12
-    const d=Math.hypot(u-me[0],v-me[1])
+    // 足迹进度两人共用，离任何一位在场的训练家近都显出来：合屏时左右两半由不同座位画，按「离自己多远」算会在接缝两边不一致。
+    const d=Math.min(...[me,...actors].map(([a,b])=>Math.hypot(u-a,v-b)))
     const opacity=Math.max(0,Math.min(1,(190-d)/72))
     if(opacity)footprints(art,c,s,u,v,opacity,true,actors)
   }

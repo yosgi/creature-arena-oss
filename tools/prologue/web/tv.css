@@ -168,3 +168,21 @@ html.tv #fieldSheet[open]:has(#point) { width:min(60vw,600px) }
 html.tv body[data-half] #fieldSheet[open]:has(#point) { width:min(30vw,600px) }
 html.tv #fieldSheet[open]:has(.storyDialogue) { width:min(60vw,630px); max-height:48vh }
 html.tv body[data-half] #fieldSheet[open]:has(.storyDialogue) { width:min(30vw,630px) }
+
+/* ---------- 说明文字再大一号（用户反馈：电视上说明文字太小） ----------
+   之前实测：弹窗里的说明小字 10–14px（放大后 15–21px）。这里只抬「说明性」的小字，标题、按钮、数字角标不动。
+   用 max(…, em)：段落不比周围正文小（继承正文字号的不变），small 保留一点层级；偏小的都抬到 15px。弹窗里还会再乘 1.5。 */
+html.tv :is(#ui, dialog) p { font-size: max(15px, 1em) }
+html.tv :is(#ui, dialog) small { font-size: max(15px, .8em) }
+/* 动作按钮里的小字有宽度上限（9.5em 省略号），只大一号，免得被截断 */
+html.tv [data-slot] > small { font-size: 13px }
+html.tv :is(#ui, dialog) :is(.stages, .experience > div, .teamGain, .itemRow b, #discoveries b, #signCard span, .book-list small) { font-size: 15px }
+html.tv :is(#ui, dialog) :is(.entries, .letters, .memberDetail, #guideBody, .wares p, #crew .monRow span) { font-size: 16px }
+html.tv :is(#ui, dialog) :is(.monRow em.fighter, .monType) { font-size: 14px }
+html.tv .storySpeaker small { font-size: 15px }
+html.tv .storyText { font-size: clamp(18px, 2.4vw, 22px) }
+html.tv .storyChoices .storyBack { font-size: 15px }
+html.tv #wildFocus { font-size: 16px }
+html.tv #padHint { font-size: 15px }
+html.tv #atlas span { font-size: 13px }
+html.tv #fieldSheet #wildList .monTypes .monType { font-size: 14px }

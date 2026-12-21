@@ -741,9 +741,15 @@ class Expedition(Release):
         return self.flags.get('elite-week:'+key) == self.elite_week()
 
     def trail_stage(self,i,key):
-        """0 first footprint, 1-2 following, 3 den found, 4 revealed. Older saves reveal what was seen."""
-        if 'trail:'+key in self.seen[i]:return self.seen[i]['trail:'+key]
-        return 4 if key in self.seen[i] else 0
+        """0 first footprint, 1-2 following, 3 den found, 4 revealed. Older saves reveal what was seen.
+
+        足迹是地图上的东西，同一房间的训练家共用一份进度：谁往前追了一步，另一位看到的也是同一处痕迹。
+        同屏合屏时左右两半由两个座位各自画，进度各算各的就会一边有脚印、一边没有。
+        这里取两人里走得最远的那一份，旧存档里已经分叉的进度读出来也会对齐；收服后两边一起清零（见 finish_trial）。"""
+        def stage(seen):
+            if 'trail:'+key in seen:return seen['trail:'+key]
+            return 4 if key in seen else 0
+        return max(stage(seen) for seen in self.seen)
 
     def spots_for(self,i,z):
         out=[]

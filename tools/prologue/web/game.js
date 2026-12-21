@@ -1824,7 +1824,11 @@ window.couchApi = {
   },
   half(side) {
     if (side) {
-      if (document.body.dataset.half !== side) document.body.dataset.half = side
+      if (document.body.dataset.half !== side) {
+        document.body.dataset.half = side
+        // 换边后上层要立刻按新位置挖洞，不等 hud() 的 250 ms 缓存过期。
+        hudAt = 0
+      }
     } else if (document.body.hasAttribute('data-half')) {
       delete document.body.dataset.half
     }
