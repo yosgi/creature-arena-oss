@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parent
 ASSETS=ROOT.parent.parent/'assets'
 FILES={'/':ROOT/'web/index.html','/build.js':ROOT/'web/build.js','/game.js':ROOT/'web/game.js','/popup.js':ROOT/'web/popup.js','/art.js':ROOT/'web/art.js',
        '/life.js':ROOT/'web/life.js','/places.js':ROOT/'web/places.js','/field.js':ROOT/'web/field.js','/world.js':ROOT/'web/world.js','/core.js':ROOT/'web/core.js','/signs.js':ROOT/'web/signs.js','/direct.js':ROOT/'web/direct.js',
-       '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js','/shared-hand.js':ROOT/'web/shared-hand.js','/ceremony.js':ROOT/'web/ceremony.js',
+       '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/arena-seat.html':ROOT/'web/arena-seat.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js','/shared-hand.js':ROOT/'web/shared-hand.js','/ceremony.js':ROOT/'web/ceremony.js',
        '/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/shop.js':ROOT/'web/shop.js','/fishing.js':ROOT/'web/fishing.js','/actions.js':ROOT/'web/actions.js','/palette.js':ROOT/'web/palette.js','/terrain.js':ROOT/'web/terrain.js','/flora.js':ROOT/'web/flora.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
 for atlas in ('world-houses.png','world-landscape.png'):
     FILES['/'+atlas]=ROOT/'web'/atlas

@@ -42,6 +42,28 @@ class CouchFiles(unittest.TestCase):
         self.assertIn('if (!hosted && (!state?.fight', game)
         self.assertIn('html[data-hosted] body { background:transparent !important }', (WEB / 'style.css').read_text())
 
+    def test_host_owns_sound_and_arenas_in_core_mode(self):
+        # 主机模式：声音一份在主机（座位页带座位转交），战场开在主机的座位外壳里；?core=0 时两样都没有，座位页照旧自己来。
+        couch = (WEB / 'couch.js').read_text()
+        self.assertIn('const sound = coreMode ?', couch)
+        self.assertIn('const arenaShells = coreMode ?', couch)
+        self.assertIn("'./arena-seat.html?couch=' + seat", couch)
+        self.assertIn('s.el.contentWindow.prologueEngine = owner', couch)
+        self.assertIn('sound,\n  arenas,', couch)
+        self.assertIn('/arena-seat.html', FILES)
+        self.assertTrue(FILES['/arena-seat.html'].exists())
+        # 外壳页靠战场页现有的约定：按 parent 的网址认座位、从 parent.prologueEngine 找主人、键盘交 parent.parent.couchHost。
+        battle = (WEB / 'battle.html').read_text()
+        for v in ("new URL(parent.location.href).searchParams.get('couch')", 'const owner=parent.prologueEngine',
+                  'parent.parent.couchHost?.key'):
+            self.assertIn(v, battle)
+        game = (WEB / 'game.js').read_text()
+        self.assertIn("const hostSound = () => couchHost()?.sound || null", game)
+        self.assertIn("const arenaHost = () => couchHost()?.arenas || null", game)
+        # 座位页只在没有主机声音时才自己解锁（建 AudioContext）。
+        self.assertEqual(1, game.count('audio.unlock()'))
+        self.assertIn('(h ? h.unlock() : audio.unlock())', game)
+
     def test_arena_has_pad_channel(self):
         self.assertIn('arenaPadRead', (WEB / 'battle.html').read_text())
         self.assertIn('func pad_input', (Path(__file__).resolve().parents[2] / 'scripts/ui/pad_battle_hud.gd').read_text())
@@ -179,6 +201,31 @@ class SplitCamera(unittest.TestCase):
         self.assertIsNone(r['wrong'])
         self.assertEqual({'x': 1, 'y': 2, 'w': 3, 'h': 4}, r['view'])
         self.assertEqual([[5, 6]], r['pos'])
+
+    def test_music_player_follows_the_same_rules(self):
+        # 配乐的「放什么」：合成配乐、mp3（换曲才重载、cut 立刻停合成）、停（reset 时下次 mp3 从头载）。主机和座位页共用这一份。
+        r = self.run_node("""
+          const {musicPlayer}=await import(%s)
+          const log=[], audio={music:(s,i)=>log.push(['music',s&&s.mode,!!i]), duck:(a,b)=>log.push(['duck',a,b])}
+          const song={paused:true,src:'',loop:false,volume:1,pause(){this.paused=true;log.push(['pause'])},play(){this.paused=false;log.push(['play',this.src]);return Promise.resolve()}}
+          const set=musicPlayer(audio,song)
+          set({scene:{mode:'field'},rest:true})
+          set({track:'menu',volume:.2})
+          set({track:'menu',volume:.3,cut:true})
+          set({})
+          set({track:'menu',volume:.3})
+          set({reset:true})
+          set({track:'menu',volume:.3})
+          console.log(JSON.stringify({log,volume:song.volume}))
+        """ % json.dumps((WEB / 'audio.js').as_uri()))
+        self.assertEqual([['pause'], ['music', 'field', False], ['duck', 0.8, 1],
+                          ['music', None, False], ['play', './menu.mp3'],
+                          ['music', None, True],
+                          ['pause'], ['music', None, False],
+                          ['music', None, False], ['play', './menu.mp3'],
+                          ['pause'], ['music', None, False],
+                          ['music', None, False], ['play', './menu.mp3']], r['log'])
+        self.assertEqual(0.3, r['volume'])
 
     def test_couch_passes_focus_to_both_layers(self):
         couch = (WEB / 'couch.js').read_text()
