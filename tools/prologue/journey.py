@@ -29,6 +29,9 @@ from bay_story import STORY as BAY_STORY, QUIET as BAY_QUIET
 # 第五章（chapter5.py）同理：接管面板的地点、可见性另判的地点、按人挡住的地点。
 import chapter5
 from chapter5 import STORY as CH5_STORY, VISIBLE as CH5_VISIBLE
+# 北风山《断桥》（north_story.py）同理：接管面板的地点。
+import north_story
+from north_story import STORY as NORTH_STORY, SPOT_KEYS as NORTH_SPOTS, ACT as NORTH_ACT
 
 SPOTS={}
 def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
@@ -41,7 +44,6 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
 
 # 沉船湾《烧起来的渔村》（bay_story.py）：暴鲤龙、三处小鲤鱼王、村民、屋子和底舱。
 bay_story.register(spot)
-spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
 spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
 spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
 spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
@@ -91,7 +93,6 @@ ROAD_AWAKE=(58,27)
 ROAD_WALK_TIME=2.4
 STORM_SPOT=(32,24)
 for row in [
-    ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
     ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',38,32,'重复落下的花束'),
     ('flute','windmill_meadow',33,19,'磨坊外的竹笛'),('nest','evergreen_wood',38,21,'嗡嗡作响的蜂巢'),
     ('spring','starfall_lake',32,31,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
@@ -270,8 +271,6 @@ def plain_duel(invite):
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
 CLUES={
-    'stone':'背起一块刻着桥墩编号的石头。远处传来腕力的叫声。',
-    'timber':'这截松木正好能搭上对岸。怪力朝你挥了挥手。',
     'well':'井底只有天空。你明明就站在井边。',
     'flowers':'一枝花还没落地，另一枝一模一样的花又从她手里滑了下来。',
     'flute':'吹一下，山路那边的鼾声就停一阵。',
@@ -280,10 +279,9 @@ CLUES={
     'honey':'树皮上淌着金黄的蜂蜜，甜味顺着风往东边飘。岩爪獾隔一会儿就抬起鼻子朝这边嗅。也许东边的果园坡有它更喜欢的东西。',
     'fruit':'老果树上挂着熟透的蜜果，蜂蜜味就是从这儿飘过去的。摘一颗带去枫树林，也许能把岩爪獾引开。',
 }
-STEPS={'bay':list(bay_story.SITES),'school':[],'bridge':['stone','timber'],
+STEPS={'bay':list(bay_story.SITES),'school':[],'bridge':['north_rope','stone','timber'],
        'village':['well','flowers'],'road':['flute'],'hollow':['honey','fruit']}
 DETAIL={
-    'bridge':'它把石头往对岸推。山上还缺一块石料和一截横梁。',
     'village':'卖花人第三次从井旁经过，手里还是那一束花。',
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
     'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
@@ -362,6 +360,8 @@ chapter5.register(_sys.modules[__name__])
 fog_story.register(_sys.modules[__name__])
 # ---- 雾松林《数到十》：旧校舍的地点登记在 school_story.register。----
 school_story.register(_sys.modules[__name__])
+# ---- 北风山《断桥》：地点登记在 north_story.register。----
+north_story.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -426,7 +426,7 @@ class Expedition(Release):
         self.busy_sites=set()
         self.ticket=0
         self.ambush={}
-        self.build_at=0
+        self.build_at=0   # 只为读旧存档留着：旧版铺桥时的完工时刻（north_story.north_load）
         self.road_move=None
         self.ballots={}
         self.next_search=[0,0]
@@ -714,6 +714,7 @@ class Expedition(Release):
         if k in FOG_SPOTS:return self.fog_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
         if k in SCHOOL_SPOTS:return self.school_visible(k)
+        if k in NORTH_SPOTS:return self.north_visible(k)
         if k in LAKE_SITES or k == LAKE_LEGEND and self.tide_story['active']:
             return self.tide_story['active'] and self.lake_visible(k)
         if k=='old_photo':return self.tide_story['active']
@@ -746,6 +747,9 @@ class Expedition(Release):
                 continue
             if k in BAY_STORY:
                 out.append(self.bay_point(point))
+                continue
+            if k in NORTH_SPOTS:
+                out.append(self.north_point(point))
                 continue
             if k == LAKE_NET:
                 point.update(kind='story',form='lapras',label='废网')
@@ -830,6 +834,7 @@ class Expedition(Release):
             elif s['kind']=='legend':
                 s=dict(s,hidden=s['id'] not in self.seen[i],level=self.spot_level(i,s))
             out.append(s)
+        out.extend(self.north_acts(i,z))
         return out
 
     def nearest(self,i,key):
@@ -838,6 +843,8 @@ class Expedition(Release):
 
     def visit(self,i,key):
         s=self.nearest(i,key)
+        # 北风山的动作键就在脚下，按了马上生效，不停步。
+        if key==NORTH_ACT:return self.north_touch(i,key)
         if not s:return self.notice(i,'刚才的动静消失了。')
         if s.get('roadMoving'):return self.notice(i,'卡比兽正在让开道路。')
         if key==FRAUD and FRAUD in self.flags:return self.notice(i,'阿响和小芒头也不回地跑了。')
@@ -861,6 +868,7 @@ class Expedition(Release):
         if not s or dist(self.players[i]['pos'],center(s['x'],s['y']))>46:
             return self.notice(i,'这里已经没有动静了。')
         if key in BAY_QUIET:return self.bay_inspect(i,key)
+        if key in NORTH_SPOTS and self.north_touch(i,key):return
         if key=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags:
             self.flags['meadow_met']='发现卡比兽挡住去牧场的路。'
             self.want_save=True
@@ -879,6 +887,7 @@ class Expedition(Release):
         self.panel[i]=(key,self.ticket)
         if key in FARM_STORY:self.farm_met(i,key)
         if key in FOG_SPOTS:self.fog_inspected(i,key)
+        if key in NORTH_SPOTS:self.north_inspected(i,key)
 
     def actions(self,i):
         key,ticket=self.panel[i]
@@ -892,6 +901,8 @@ class Expedition(Release):
             return self.school_point(i,key,ticket)
         if key in FARM_STORY:
             return self.farm_panel(i,key,ticket)
+        if key in NORTH_STORY:
+            return self.north_panel(i,key,ticket)
         if key in BAY_STORY:
             return self.bay_panel(i,key,ticket)
         if self.tide_story['active'] and (key in STORY_SPOTS or key in DRAGON_SPOTS):
@@ -973,7 +984,6 @@ class Expedition(Release):
                 elif key=='road':
                     if self.life.bags[i]['bread']>=1:add('snack','引开它 · 蜂蜜面包 ×1')
                     if score:add('help','吹响竹笛')
-                elif key=='bridge' and self.build_at:text='怪力正在铺最后几块木板。'
                 elif key=='hollow':
                     # 蜜味和蜜果都找到了才能引开它；随时都可以直接挑战。
                     if score==len(steps):add('help','用蜜果引开它')
@@ -994,7 +1004,6 @@ class Expedition(Release):
                     text='留下村庄，或让古道重现。决定会一直保留。'
                     add('keep','保留幻境')
                     add('reveal','散去幻境')
-                elif score==len(steps):add('help',{'bridge':'一起搭桥'}[key])
                 elif score:text+='　已找到 '+str(score)+' / '+str(len(steps))
                 if self.flags.get(key)=='保留幻境':text='卖花人递来一束新花。这次她没有松手。'
             if s['form'] and not (key=='village' and self.flags.get(key)=='散去幻境'):
@@ -1045,6 +1054,8 @@ class Expedition(Release):
             return self.school_resolve(i,key,cmd)
         if key in FARM_STORY:
             return self.farm_resolve(i,key,cmd)
+        if key in NORTH_STORY:
+            return self.north_resolve(i,key,cmd)
         if key=='lamplight' and cmd=='give_photo':
             return self.bay_give_photo(i) if self.nearest(i,key) else None
         if key in BAY_STORY:
@@ -1105,9 +1116,6 @@ class Expedition(Release):
         if cmd=='snack':
             if self.life.bags[i]['bread']<1:return
             self.life.bags[i]['bread']-=1
-        if key=='bridge':
-            self.build_at=self.now+12
-            return self.announce('怪力扛起横梁。桥下传来一声回应。')
         note={'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
               'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。',
               'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
@@ -1216,6 +1224,7 @@ class Expedition(Release):
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
+        site=self.north_site(site)
         trial=Trial(self,i,site,team)
         trial.rival2=bool(rival2)
         trial.rival3=bool(rival3)
@@ -1369,6 +1378,8 @@ class Expedition(Release):
         self.ch5_after_trial(trial,outcome)
         # 旧校舍：陪阿影闹着玩的那一场，输赢都算比过了。
         self.school_after_trial(trial,outcome)
+        # 北风山：从盔甲鸟嘴里拿回绳子。
+        self.north_after_trial(trial,outcome)
 
     def grow_team(self,i,used,target,lead=None,bench=True):
         """打赢以后给队伍发经验。上场过的（used）拿全额，同队没上场的拿 BENCH_SHARE 倍的跟队经验。
@@ -1477,11 +1488,6 @@ class Expedition(Release):
         self.tick_road_move()
         self.tick_ranch()
         self.tick_dragon()
-        if self.build_at and self.now>=self.build_at:
-            self.build_at=0
-            self.flags['bridge']='山脊石桥已连通。腕力从对岸跑了过来。'
-            self.announce(self.flags['bridge'])
-            for i in range(2):self.record(i,self.flags['bridge'])
         if self.invite and self.invite['until']<=self.now:
             if plain_duel(self.invite):self.duel_cool=self.now+DUEL_COOLDOWN
             self.invite=None
@@ -1604,6 +1610,7 @@ class Expedition(Release):
         self.ch5_decorate(i,spots)
         self.fog_decorate(i,spots)
         self.school_decorate(i,spots)
+        self.north_decorate(i,spots)
         for s in spots:
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
@@ -1622,9 +1629,9 @@ class Expedition(Release):
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],title=self.title_view(i),
                     **self.lake_view(z), **self.bay_view(i,z),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
-                    building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
+                    first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.fog_view(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i), **self.school_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.fog_view(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i), **self.school_view(i), north_scarf=self.north_scarf(), **self.north_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。
@@ -1634,9 +1641,11 @@ class Expedition(Release):
         out={**self.ch1_view(i),**self.ch2_view(i)}
         # 牧场的阿牧是人不是伙伴，写成 '@外观号'；跟着谁时先画他。城外雾林里找到的雾面狐同样排在前面。
         herder=self.ranch_follow()
+        aron=self.north_follow()
         fox=self.fog_follow()
         escorts=[e for e in (herder is not None and ['@'+str(RANCH_HERDER_LOOK),herder],
                              fox is not None and ['hazefox',fox],
+                             aron is not None and ['aron',aron],
                              out.get('escort'),out.get('follower')) if e]
         out['escorts']=[e for n,e in enumerate(escorts) if all(e[1]!=x[1] for x in escorts[:n])]
         if not out.get('escort') and out.get('follower'):out['escort']=out['follower']

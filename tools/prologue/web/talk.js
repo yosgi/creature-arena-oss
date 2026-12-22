@@ -100,6 +100,7 @@ export function createTalk(press) {
 // 名字和地点对不上的人：在哪个地点、用哪个外观画的（life.js 的 landmarks）。其他人按地点的名字找。
 const CAST = {
   阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  木伯: ['north_soup', 6], 暖婆婆: ['north_soup', 13], // 热汤桌边的几位
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
 }
 const HERDER = ['阿牧', '@12'] // 跟在玩家身后的阿牧（trip.escorts）

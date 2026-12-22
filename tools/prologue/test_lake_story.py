@@ -312,7 +312,7 @@ class Starfall(unittest.TestCase):
                 for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
                 continue
             if goal['z']==z:
-                key='bay' if goal['id']=='bay_aunt' else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
+                key='bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
                 order.append(key)
                 f.flags[key]='done'
                 if key=='school':f.flags['school_end']='stay'
@@ -440,7 +440,7 @@ class Starfall(unittest.TestCase):
             self.assertNotIn('join',dict(self.open(i,SHORE)['buttons']))
     def test_generic_story_boss_claim_is_shared(self):
         f=self.f
-        key='bridge'
+        key='hollow'
         tickets=[]
         for i in (0,1):
             f.seen[i][key]='胜利'

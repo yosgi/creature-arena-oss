@@ -100,7 +100,7 @@ export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
 //   night     夜曲：安静的夜
 export const MOODS = ['tense', 'mystery', 'sad', 'heroic', 'rival', 'legend', 'celebrate', 'night', 'warm', 'playful', 'uncanny']
 // 环境声床
-export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips', 'fire']
+export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips', 'fire', 'breeze']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120,
@@ -333,6 +333,8 @@ export function normalize(scene, mood) {
   let beds = ambientFor(mode, family, night, rainLevel, !!s.coast)
   // 诡异的时候连鸟叫虫鸣也停了，只剩风
   if (story === 'uncanny' && beds.length) beds = ['wind', ...beds.filter(b => b === 'waves')]
+  // 北风山的桥修好以后，风就小了
+  if (s.calm) beds = beds.map(b => b === 'wind' ? 'breeze' : b)
   if (s.burning && (mode === 'field' || mode === 'fishing')) beds.push('fire')
   // 写好的曲子：情绪 / 模式 / 变体自带的优先，其次按 12 个老区域的序号；都没有就随机生成
   const own = mode === 'field' && !story && !fieldVariant && typeof s.region === 'number' ? REGION_TUNE[s.region] : ''
@@ -1689,7 +1691,7 @@ export function createAudio(opts = {}) {
     return (bedBufs[name] = buf)
   }
   // 声床都要明显低于音乐（游戏里只有总音量，玩家没法单独调小环境声）
-  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05, fire: 0.07 }
+  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05, fire: 0.07, breeze: 0.018 }
   // 搭一张声床：全部是循环源 + 固定滤波器 + 低频振荡器（起伏），整张床只在出现 / 消失时建一次。
   function makeBed(name, t) {
     const g = ctx.createGain()
@@ -1704,7 +1706,7 @@ export function createAudio(opts = {}) {
       const f = filt('lowpass', 650, 0.4)
       loop(noise.pink).connect(f).connect(body)
       body.gain.value = 0.7; lfo(0.085, 0.3, body.gain); lfo(0.06, 260, f.frequency)
-    } else if (name === 'wind') {
+    } else if (name === 'wind' || name === 'breeze') {
       const f = filt('bandpass', 520, 0.7)
       loop(noise.white).connect(f).connect(body)
       body.gain.value = 0.45; lfo(0.07, 0.25, body.gain); lfo(0.045, 240, f.frequency)

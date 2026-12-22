@@ -40,12 +40,13 @@ class StoryAudio(unittest.TestCase):
         import tide_story
         import lake_story
         import bay_story
+        import north_story
         import ranch_story
         import fog_story
         import school_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | ranch_story.STORY | fog_story.STORY \
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | fog_story.STORY \
             | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
@@ -100,7 +101,11 @@ class StoryAudio(unittest.TestCase):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
         self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
-                          ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True)}, flags)
+                          ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
+                          ('north.step', 'walk'), ('north.play', True)}, flags)
+        north = (HERE / 'north_story.py').read_text()
+        self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("self.north_go('walk')", north)
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -287,10 +292,10 @@ class StoryAudio(unittest.TestCase):
           out([B({mode:'field',region:'sea'}),B({mode:'field',region:'forest'}),B({mode:'field',region:'forest',night:true}),
                B({mode:'field',region:'forest',rain:true}),B({mode:'field',region:'mountain'}),B({mode:'field',region:'cave'}),
                B({mode:'field',region:9,coast:true}),B({mode:'indoor',region:40}),B({mode:'result'}),B({mode:'field',region:'meadow',story:'tense'}),
-               a.normalize({mode:'field',region:3},'tense').beds, a.normalize({mode:'field',region:0,night:true},'uncanny').beds,B({mode:'field',region:'sea',burning:true})])
+               a.normalize({mode:'field',region:3},'tense').beds, a.normalize({mode:'field',region:0,night:true},'uncanny').beds,B({mode:'field',region:'sea',burning:true}),B({mode:'field',region:'mountain',calm:true})])
         """)
         self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
-                          ['wind'], ['wind'], ['waves', 'fire']], r)
+                          ['wind'], ['wind'], ['waves', 'fire'], ['breeze']], r)
 
     # ---- 暖的游戏：曲子 ----
     def test_every_home_region_has_its_own_tune(self):

@@ -62,6 +62,15 @@ export const STORY_TRIGGERS = [
   { id: 'bay_down', chapter: 0, when: { point: ['bay_down'] }, mood: 'sad' }, // 它回头看见了烧着的村子
   { id: 'bay_hold', chapter: 0, when: { point: ['hold_box', 'hold_bell'] }, mood: 'mystery' }, // 底舱里躲过的人
   { id: 'bay_fire', chapter: 0, when: { point: ['bay', 'bay_intro', 'bay_ask', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_west', 'bay_mast', 'bay_east'] }, mood: 'tense' },
+  // 北风山《断桥》：三户人家的小游戏在表末的 zone 行。
+  { id: 'north_snatch', chapter: 0, when: { point: ['north_snatch', 'north_bird'] }, mood: 'tense' }, // 盔甲鸟叼走绳头
+  { id: 'north_carve', chapter: 0, when: { point: ['north_carve'] }, mood: 'mystery' }, // 老桥柱上刻着的灯塔
+  { id: 'north_match', chapter: 0, when: { point: ['bridge'], button: 'fight' }, mood: 'heroic' }, // 桥修好以后和怪力比一场
+  { id: 'north_meet', chapter: 0, when: { point: ['north_meet'] }, mood: 'warm' }, // 一个人扛横梁的怪力和驼背的木伯
+  { id: 'north_gift', chapter: 0, when: { point: ['north_gift'] }, mood: 'warm' }, // 头巾系到怪力胳膊上
+  { id: 'north_ending', chapter: 0, when: { point: ['north_ending'] }, mood: 'warm' }, // 茶棚里的热汤
+  { id: 'north_walk', chapter: 0, zone: true, when: { flag: ['north.step', 'walk'] }, mood: 'warm' }, // 木伯自己走过桥
+  { id: 'north_play', chapter: 0, zone: true, when: { flag: ['north.play', true] }, mood: 'playful' }, // 赶羊、逗可可多拉、领毽子草
   // ---- 第一章《第一次离开家》 ----
   { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'warm' }, // 原地绕圈的小伙伴、找伙伴的小满
   { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'playful' }, // 小小的脚印
@@ -125,7 +134,7 @@ export const STORY_TRIGGERS = [
 
 // 首领 / 道馆开场短音：spot ID → 章节（决定调性和动机）。传说战另放 legendIntro。
 export const BOSS_STINGS = {
-  tide: 0, wind: 0, tide_rematch: 0, wind_rematch: 0, road: 0, bay: 0, school: 0, bridge: 0, village: 0, ranch_fraud: 0, lake_net: 0,
+  tide: 0, wind: 0, tide_rematch: 0, wind_rematch: 0, road: 0, bay: 0, school: 0, bridge: 0, north_bird: 0, village: 0, ranch_fraud: 0, lake_net: 0,
   maple: 1, hollow: 1,
   afeng: 2, tower_owl: 2, switchyard: 2, hound: 2,
   sandstone: 3, deepwood: 3, stele: 3,
@@ -219,6 +228,8 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   if (COAST_ZONES.includes(regionId)) out.coast = true
   // 沉船湾还有屋子烧着：垫一层火声。
   if (trip?.bay?.houses?.some(h => h === 'burning' || h === 'collapsed' || h === 'charred') && !(trip.bay.scene?.kind === 'rain' && trip.sky === '阵雨')) out.burning = true
+  // 北风山的桥修好了：山里的风声变小。
+  if (['soup', 'done'].includes(trip?.north?.step)) out.calm = true
   if (hit) { out.story = hit.mood; out.storyId = hit.id }
   return out
 }

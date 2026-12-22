@@ -4,6 +4,7 @@ import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
+import * as north from './north.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -297,12 +298,14 @@ function flight(flee,t,late) {
   }
   return null
 }
-export function landmarks(art,c,objects,trip,view,me,t,ids) {
+export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
+  north.landmarks(art,c,objects,trip,view,me,t,ids,players)
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
     if(trip.bay && ownsBay(s.id))continue
+    if(s.north)continue // 北风山的人和东西都由 north.js 画
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -321,17 +324,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
     const k=s.id, bob=Math.sin(t*2+u)
-    if(k==='bridge'){
-      const n=s.done?10:trip.building?Math.ceil(10-trip.building*.75):2
-      for(let i=0;i<10;i++){
-        rect(u-58+i*12,v+11,12,19,'#466b80')
-        if(i<n || i===9){
-          rect(u-58+i*12,v+9,11,22,'#593f30')
-          rect(u-57+i*12,v+9,9,19,'#dfa762')
-        }
-      }
-      if(s.done)sprite(ids.machop,u+42,v+20,2,'Walk',.78)
-    }
     const tideGym=k==='tide'||k==='tide_rematch'
     if(tideGym){
       tideStage(art,u,v)

@@ -13,6 +13,7 @@ import chapter2
 import chapter3
 import chapter4
 import chapter5
+from north_story import SPOT_KEYS as NORTH_SPOTS
 from shop import equipped
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
@@ -187,7 +188,7 @@ class Signposts:
         # 在别的章节区域里仍先指那一章的目标。
         fog = self.fog_goal(i)
         k = self.ranch_goal(home) or self.lake_goal(i, home) or (fog if home in (LAKE, WOODS) else None) \
-            or self.school_goal(home) or self.bay_goal_here(home) or k or self.tide_goal(i) or fog
+            or self.school_goal(home) or self.bay_goal_here(home) or self.north_goal(i, home) or k or self.tide_goal(i) or fog
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -207,6 +208,8 @@ class Signposts:
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
         s = self.fog_goal_location(k) or self.school_goal_location(i, k) or self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
+        if s.get('id') in NORTH_SPOTS:
+            s = self.north_point(dict(s))
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)

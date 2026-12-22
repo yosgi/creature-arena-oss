@@ -9,6 +9,8 @@ from collections import deque
 from math import cos, sin, hypot, dist, ceil, atan2
 from random import Random
 
+import north_map
+
 TILE = 24
 WIDTH, HEIGHT = 64, 48
 PASSABLE = '.=+,'
@@ -29,7 +31,7 @@ PASSABLE = '.=+,'
 ZONES = [
     dict(id='mist_pines', name='雾松林', seed=0, density=1.65, shape='river', river_x=23,
          wild=(5,8), sign=(34,21), night_rare=True),
-    dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges',
+    dict(id='north_wind', name='北风山', seed=1, density=2.5, stone=True, shape='ridges', layout='gorge', landmarks=north_map.HOUSES,
          wild=(5,8), sign=(32,28)),
     dict(id='moonview_cave', name='月见洞', seed=2, density=1.95, stone=True, shape='bands',
          wild=(5,8), sign=(30,22), night_rare=True),
@@ -614,6 +616,8 @@ def landscape(z):
         lakeside(rows,pave)
     elif ZONES[z].get('layout')=='village':
         village(rows,pave)
+    elif ZONES[z].get('layout')=='gorge':
+        north_map.shape(rows)
     if ZONES[z].get('layout') in ('canals','belfry') or ZONES[z]['id']=='ranch':
         x,y=ZONES[z]['sign']
         rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
@@ -649,6 +653,8 @@ def landscape(z):
                 if z==TOWN and (hypot(x-32,y-24)<=5.5 or (x in MEADOW_COLUMNS and y in MEADOW_ROWS)):
                     continue
                 if ZONES[z].get('layout')=='village' and VILLAGE[0]<=x<=VILLAGE[2] and VILLAGE[1]<=y<=VILLAGE[3]+3:
+                    continue
+                if ZONES[z].get('layout')=='gorge' and north_map.quiet(x,y):
                     continue
                 sites.append(center(x,y))
     return dict(rows=[''.join(r) for r in rows],buildings=buildings,gates=GATES[z],fences=FENCES if z==TOWN else []),sites

@@ -387,7 +387,7 @@ function furnishing(art,[kind,col,row,cols,rows]) {
 }
 
 // 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
-export function decorations(art,look,t,x,y,w,h,fences) {
+export function decorations(art,look,t,x,y,w,h,fences,blow) {
   const {rect,oval,line,rnd}=art
   if(look.decor==='station') rails(art,x,y,w,h,7)
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
@@ -436,7 +436,7 @@ export function decorations(art,look,t,x,y,w,h,fences) {
     }
   }
   for(let i=0;i<Math.ceil(w*h/5100);i++) {
-    const u=x+((rnd(i+63)*w+t*(leaves?14:6))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+h*100)%h)
+    const u=x+((rnd(i+63)*w+t*(leaves?14:6)+(snow&&blow?blow[0]%w+w:0))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+(snow&&blow?blow[1]%h+h:0)+h*100)%h)
     if(snow||fire) rect(u,v,2,2,snow?'#fffef7cc':'#ffdd84')
     else if(leaves) {
       // 落叶：左右摆着往下飘。
