@@ -126,12 +126,14 @@ class Trial:
         if self.coop:
             # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。
             self.game.spec['partner_cards']=False
-        if spot.get('scripted_defeat'):
-            self.game.spec['scripted_defeat'] = True
+        if spot.get('stand'):
+            # 剧情战：打不倒对面，撑到援军来一起把它逼退（scripts/battle/story_stand.gd）。援军不进任何人的队伍。
+            form,level=spot['stand']
+            self.game.spec['stand']=unit(opponent(form,level))
         if not self.duel:
             if spot.get('terrain') and not field.helped(spot['id']):
                 self.game.spec['terrain']=spot['terrain']
-            if spot['kind'] in ('boss','legend'):
+            if spot['kind'] in ('boss','legend') and not spot.get('stand'):
                 self.game.spec['phase']=spot['terrain']
                 # 第三章碑王：念过碑文（helped）以后，半血阶段换成 calm 的场地（neutral = 晴天，不再起沙暴）。
                 if spot.get('calm') and field.helped(spot['id']):

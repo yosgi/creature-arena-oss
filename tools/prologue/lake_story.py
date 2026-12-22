@@ -14,7 +14,9 @@ LEGEND = 'suicune'
 LAPRAS = 'lake_lapras'
 AFTERMATH = 'lake_aftermath'
 RESCUE = 'lake_rescue'
-STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, 'spring', 'lake_welcome'}
+DRAGON = 'lake_dragon'      # 打完以后，还没走的电龙
+DRAGON_SPOT = (9, 22)
+STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, DRAGON, 'spring', 'lake_welcome'}
 SITES = {FIRST, NET, SHORE, ISLAND}
 RAIN = {'小雨', '阵雨', '雷雨'}
 RIDE_TIME = 2.4
@@ -25,10 +27,26 @@ INTRO = (
     ('A', '我们什么也没拿。你愿意让我们看看这湖出了什么事吗？'),
     ('水君', '（意念）你们总说自己与别人不同。来，让我看看你们会怎么出手。'),
 )
-DEFEAT = (
-    ('旁白', '水君只掀起一阵浪，两人的伙伴就被打倒了。它踏着水面退到湖心的小岛上。'),
-    ('A', '一招都接不住……现在追过去也没用。'),
-    ('B', '它刚才说了废网。看，南岸的泉眼旁边有东西在撞木桩。'),
+# 第一次交手打不赢：撑到电龙赶来，一起把水君逼退（对战里的过程见 scripts/battle/story_stand.gd）。
+DRIVEN_OFF = (
+    ('旁白', '水雾合上了。水君的影子退到湖心的小岛上，栈道边一下子静了下来。'),
+    ('A', '它的伤口一直在合上……要不是电龙，我们撑不到最后。'),
+    ('B', '电龙！你怎么会在这儿？'),
+    ('电龙', '（轻鸣）'),
+)
+# 电龙为什么会来：在灯塔下拍过合照的（flags['tide_photo']），它认得照片上的人。
+WHY_PHOTO = (
+    ('旁白', '电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。'),
+    ('B', '它记得照片上的我们。看见湖这边的天色不对，就一路赶来了。'),
+)
+WHY_LIGHT = (
+    ('旁白', '电龙回头望了望潮汐镇的方向，尾巴上的灯一明一暗。'),
+    ('B', '灯塔那么高，它一定是看见湖这边的天色不对，就一路赶来了。'),
+)
+FAREWELL = (
+    ('旁白', '电龙挨着你们站了一会儿。等水雾散开，它才转过身，慢慢往灯塔走。'),
+    ('A', '谢谢你，电龙。等我们有了你主人的消息，第一个告诉你。'),
+    ('B', '水君刚才说到了废网。看，南岸的泉眼旁边有东西在撞木桩。'),
     ('A', '去看看。等知道发生了什么，再去找它。'),
 )
 NET_LINES = (
@@ -56,6 +74,10 @@ REMATCH = (
 class LakeStory:
     def init_lake(self):
         self.lake_rides = [None, None]
+
+    def lake_dragon_here(self):
+        """战后的对话还没看完时，电龙站在栈道边；看完它就回灯塔了。"""
+        return any(p and p[0] == AFTERMATH and not self.offline[i] for i, p in enumerate(self.panel))
 
     def lake_visible(self, key):
         met = FIRST in self.flags
@@ -131,7 +153,10 @@ class LakeStory:
             if key not in self.busy_sites:
                 buttons = [['accept', '迎战水君']]
         elif key == AFTERMATH:
-            title, rows = '水君去了湖心', DEFEAT
+            title = '水君去了湖心'
+            rows = DRIVEN_OFF + (WHY_PHOTO if 'tide_photo' in self.flags else WHY_LIGHT) + FAREWELL
+        elif key == DRAGON:
+            title, rows = '电龙', (('电龙', '（轻鸣）'),)
         elif key == NET:
             title, rows = '泉眼旁的拉普拉斯', NET_LINES
             if key not in self.busy_sites:
@@ -196,13 +221,23 @@ class LakeStory:
 
     def lake_resolve(self, i, key, cmd):
         from journey import SPOTS
+        if key == DRAGON:
+            return
         p = self.players[i]
         s = SPOTS[NET] if key == RESCUE else self.nearest(i,key)
         reach = 80 if key == FIRST else 46
         if p['region'] != LAKE or not s or dist(p['pos'],center(s['x'],s['y'])) > reach:
             return
         if cmd in ('accept','fight'):
-            self.request(i,key,team=False)
+            j = 1-i
+            # 水君找上的是两位训练家：同伴也在湖区、手上没有别的对战，就一起上。不在场就先一个人撑着。
+            if key == FIRST and key not in self.busy_sites and not self.solo and not self.offline[j] \
+                    and self.players[j]['region'] == LAKE \
+                    and not any(self.fights) and not any(self.results):
+                self.panel[j] = None
+                self.begin_trial(i,key,True)
+            else:
+                self.request(i,key,team=False)
         elif cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags and not self.shared_story_claimed(LAPRAS):
             self.seen[i]['caught:'+LAPRAS] = True
             self.add_mon(i,dict(member('lapras',7,LAKE),bond=LAPRAS),source='gift',rare=True)
@@ -216,10 +251,12 @@ class LakeStory:
             self.start_lake_ride(i,key == ISLAND)
 
     def lake_trial_result(self, i, key, outcome):
-        if key == FIRST and outcome == 'B' and FIRST not in self.flags:
-            self.flags[FIRST] = '水君击败了我们，退到湖心小岛。'
+        if key == FIRST and outcome == 'A' and FIRST not in self.flags:
+            self.flags[FIRST] = '灯塔下的电龙赶来帮忙，和我们一起击退了水君。它退到了湖心小岛。'
             self.lake_record(self.flags[FIRST])
-            self.results[i]['lakeStory'] = AFTERMATH
+            for result in self.results:
+                if result:
+                    result['lakeStory'] = AFTERMATH
         elif key == NET and outcome == 'A' and NET not in self.flags:
             self.flags[NET] = '打败了黑衣人，解开了拉普拉斯身上的废网。'
             self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'

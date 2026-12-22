@@ -2152,6 +2152,7 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
 }
 .verdict[data-result=victory],.verdict[data-result=caught] { --ink:#fff3c4; --edge:#f4c95d; --band:#b57a18 }
 .verdict[data-result=loss] { --ink:#ffd9d0; --edge:#a8574b; --band:#5b2a2a }
+.verdict[data-result=repelled] { --ink:#e2f6ff; --edge:#7fc4dd; --band:#245a73 }
 .verdict[data-result=draw] { --ink:#dbe8f2; --edge:#6f8ca0; --band:#2f4a5c }
 .battle-result .verdict strong { color:inherit; font-size:clamp(28px,5cqw,40px); line-height:1.15; letter-spacing:.12em; text-indent:.12em; text-shadow:0 2px 0 #0007 }
 .verdict i { font:normal 24px/1 sans-serif; opacity:.9 }

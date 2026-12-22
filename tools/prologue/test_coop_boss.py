@@ -175,7 +175,7 @@ class CoopBoss(unittest.TestCase):
         self.assertGreater(COOP_STRENGTH,1)
         # 能邀请同伴的首领、传说、道馆都按 balance_report 校准过。
         for k,s in SPOTS.items():
-            if s['kind'] in ('boss','legend','gym') and k != 'bench_duel' and not s.get('scripted_defeat'):
+            if s['kind'] in ('boss','legend','gym') and k != 'bench_duel' and not s.get('stand'):
                 self.assertIn(k,COOP_TUNING,k)
 
     def test_solo_trials_are_unchanged(self):

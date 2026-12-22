@@ -44,7 +44,7 @@ export const STORY_TRIGGERS = [
   { id: 'ranch_offer', chapter: 0, when: { point: ['ranch_fraud'] }, mood: '' }, // mood 为空：明确保持区域音乐（不落到 gym_staff 的兜底）
   { id: 'ranch_return', chapter: 0, when: { point: ['ranch_return'] }, mood: 'celebrate' }, // 小羊回家
   { id: 'lake_first', chapter: 0, when: { point: ['lake_first', 'suicune'] }, mood: 'legend' }, // 水君踏着湖面出现 / 湖心再战
-  { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'sad' }, // 一招都接不住，水君退回湖心
+  { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'rival' }, // 电龙赶来一起击退了水君，陪了一会儿才回灯塔
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
   { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'rival' }, // 解开渔网，拉普拉斯愿意同行
   { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄

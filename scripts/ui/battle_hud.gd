@@ -136,7 +136,7 @@ const REASONS: Array[String] = ["battle_over", "card_not_in_hand", "unknown_card
 # fainted 是 card_targets 对倒地队员给出的原因（不是出牌拒绝原因）。
 const BLOCKING_REASONS: Array[String] = ["max_stage", "partner_active", "partner_cooldown", "invalid_target", "no_bench",
 	"battle_over", "card_not_in_hand", "unknown_card", "owner_not_active", "fainted"]
-const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "aborted"]
+const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "aborted", "driven_off"]
 # 击倒结束时先留给战场收尾演出（终结慢动作、K.O. 字样、胜利彩纸 / 失败压暗）的时间，再弹出结算面板；
 # 其余原因（超时 / 弃权 / 中止）直接进入面板动画。期间覆盖层已拦截输入，点按立即跳到面板。
 const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
@@ -1571,10 +1571,13 @@ func _show_result(winner: String, reason: String, time_sec: float, winner_team: 
 	# 服务端中止（如进程关闭）：winner_team = "none" / reason = "aborted"，不判平局
 	if wt == "none" or reason == "aborted":
 		outcome = "aborted"
+	# 剧情战：对手自己退走，既不是胜利也不是落败
+	if reason == "driven_off":
+		outcome = "driven_off"
 	_result_title = outcome
 	_result_color = GREEN if outcome == "victory" else (RED if outcome == "defeat" else GOLD)
 	_result_team = ""
-	if _team_mode() and outcome != "aborted":
+	if _team_mode() and not outcome in ["aborted", "driven_off"]:
 		_result_team = {"victory": "win", "defeat": "lose"}.get(outcome, "draw")
 	_result_reason = reason
 	_result_time = time_sec

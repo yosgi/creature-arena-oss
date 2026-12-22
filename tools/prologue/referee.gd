@@ -7,6 +7,7 @@ const Serde = preload("res://scripts/net/serde.gd")
 const BattleUnit = preload("res://scripts/battle/battle_unit.gd")
 const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
+const StoryStand = preload("res://scripts/battle/story_stand.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const BattleText = preload("res://scripts/ui/battle_text.gd")
 
@@ -102,6 +103,9 @@ func _initialize():
 	# 野外对战（spec.field）的第二席是野生伙伴，没有训练家：不开出牌 AI，也不收它的出牌指令。
 	# 护盾、进化、伙伴、换人都是训练家的牌；它自己的招式（含满级后自动放的绝招）仍由单位 AI 照常驱动。
 	var wild: bool = spec.has("field")
+	# 剧情战：对面打不倒，援军到了才一起把它逼退（见 story_stand.gd）。
+	if spec.get("stand") is Dictionary:
+		runner.sim.story = StoryStand.new(sides[0], enemy, spec.stand)
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
 	if auto_seats[1]:
@@ -120,16 +124,6 @@ func _initialize():
 			_add_wild_ally(runner.sim, cmd.join, spec.gates[0])
 			sides[1] = "a2"
 			joined = true
-		if spec.get("scripted_defeat", false) and float(cmd.delta) > 0:
-			var target = runner.sim.get_active_unit(sides[0])
-			var attacker = runner.sim.get_active_unit(enemy)
-			if target != null and attacker != null:
-				if target.state == "entering":
-					runner.sim.set_unit_state(target, "idle", "")
-				for uid in runner.sim.teams[sides[0]]:
-					if uid != target.id:
-						runner.sim.units[uid].hp = 0
-				runner.sim._status_damage(target, "wave", target.hp, attacker.id)
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)) and not wild)
 			if wild and not joined and i == 1:
