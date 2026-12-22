@@ -821,9 +821,13 @@ function connect(id) {
       if (state.rev !== old?.rev) {
         if (state.scene.kind === 'pick')
           choice = [...(state.scene.pending || state.players[me].team)]
-        pressed = {}
+        // 还在野外走着，只是剧情往前动了一下（机关打通、手记多一条）：按住的方向照旧，人不停步。
+        // 触屏摇杆跟着页面重画换了新的，要重新按；walking 留着，下一拍会把停步发出去。
+        if (state.scene.kind !== 'field' || old?.scene.kind !== 'field') {
+          pressed = {}
+          walking = false
+        }
         stick = null
-        walking = false
         stepAt = Date.now()
         if (state.scene.kind === 'wildResult') {
           if (state.scene.badge) beep('badge')

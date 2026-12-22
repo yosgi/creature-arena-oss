@@ -710,6 +710,22 @@ const maple = {
       objects.push([b + 10, () => { FOOD[STATIONS[n]](art, a - 2, b); r(a + 3, b - 10 - k, 9, 7, '#dfe6ea'); r(a + 3, b - 4 - k, 9, 1, '#fff'); r(a + 11, b - 10 - k, 6, 3, '#5a3328') }])
     }
   },
+  // 墙上的菜单没整块露在画面里（站在切菜台、左右分屏）：在画面顶上夹一张小票，一直看得到还缺什么。
+  pin(art, c, g, view) {
+    if (g.open || !g.menu?.length || view.x <= 17 * T + 14 && view.x + view.w >= 17 * T + 98 && view.y <= 8 * T - 10) return
+    const { rect: r, line: l } = art, w = g.menu.length * 25 + 38, x = view.x + view.w / 2 - w / 2, y = view.y + 5
+    c.save()
+    r(x - 1.5, y - 1.5, w + 3, 27, '#253342'); r(x, y, w, 24, '#fffaf0'); r(x, y, w, 3, '#e8622c')
+    c.fillStyle = '#7a3a1c'; c.font = 'bold 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('菜单', x + 7, y + 14)
+    g.menu.forEach((kind, i) => {
+      const u = x + 46 + i * 25, v = y + 13, done = g.box.includes(kind)
+      c.globalAlpha = done ? .45 : 1
+      FOOD[kind](art, u, v)
+      c.globalAlpha = 1
+      if (done) { l(u - 6, v, u - 2, v + 5, '#2f9a5a', 3); l(u - 2, v + 5, u + 7, v - 7, '#2f9a5a', 3) }
+    })
+    c.restore()
+  },
   // 双胞胎一前一后从出餐台后面冒出来，击一下掌；平时把一盒便当传来传去。
   leader(art, c, objects, R, g, view, t, ids, me, spot) {
     const [sx, sy] = R.map.gym.stage, s = g.stage, x = mid(sx), y = (sy - 1) * T + 2
@@ -798,7 +814,7 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
     const at = room.leader(lens, c, objects, R, g, view, t, ids, pos[me], spot)
     if (g.stage.line) talks.push([...at, g.stage.line])
   }
-  return talks.length ? () => { for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
+  return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
 }
 // 房间里的灯（fx.js 的光照）。
 export function lights(map) {

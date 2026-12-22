@@ -104,10 +104,41 @@ class TideGym(unittest.TestCase):
         self.assertTrue(go(f,0,13,6))
         run(f,.2)
         self.assertTrue(room.open)
+        # 先看清「路开了」，馆主再登场。
+        self.assertEqual('away',room.stage['state'])
+        run(f,2)
         self.assertEqual('enter',room.stage['state'])
         self.assertEqual(0,room.fails)
         # 同伴自己跟得上来。
         self.assertTrue(run(f,20,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
+
+    def test_nobody_waits_on_the_island_for_the_water(self):
+        """都到了小岛，岸边的水车立刻松手；还有人没过来就继续扶着。"""
+        f, room = field('tide')
+        use(self,f,0,0)
+        self.assertTrue(run(f,3,lambda: room.low))
+        f.players[0]['pos'], f.players[1]['pos'] = center(9,12), center(8,16)
+        run(f,.3)
+        self.assertEqual('mate',room.wheels[0][0])
+        f.players[1]['pos'] = center(8,12)
+        run(f,.3)
+        self.assertIsNone(room.wheels[0])
+        self.assertTrue(run(f,2,lambda: not room.low))
+        self.assertEqual(0,room.fails)
+
+    def test_a_closed_way_says_why(self):
+        f, room = field('tide')
+        f.players[0]['pos'] = center(8,18)
+        run(f,.6)
+        self.assertNotIn('石头路还在水下',str(f.notices[0]))
+        run(f,1)
+        self.assertIn('石头路还在水下',str(f.notices[0]))
+        use(self,f,0,0)
+        self.assertTrue(run(f,3,lambda: room.low))
+        room.wheels[1] = ('mate',f.now,0)
+        f.players[0]['pos'] = center(12,11)
+        run(f,1.6)
+        self.assertIn('木筏还搁在沙地上',str(f.notices[0]))
 
     def test_two_players_take_turns(self):
         f, room = field('tide',solo=False)

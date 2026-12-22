@@ -19,6 +19,7 @@ HINT_AFTER = 3
 IDLE_HINT = 75          # 这么久没进展，也提示一次
 REACH = 46              # 和其他地点一样：站这么近才能动手
 ENTRANCE = 2.6          # 馆主登场
+BREATH = 1.8            # 刚打通时先看清「路开了」，馆主再登场，两句话不叠在一起
 REACTION = 7            # 赢了、输了的动作和话停留多久
 SAY = 6                 # 学员头上的话停留多久
 OPEN = 'gym_open:'
@@ -149,7 +150,7 @@ class Room:
                 self.tip()
         s = self.stage
         age = self.f.now-s['at']
-        if s['state'] == 'away' and self.open and any(
+        if s['state'] == 'away' and self.open and (self.opened is None or self.f.now-self.opened > BREATH) and any(
                 self.f.players[i]['pos'][1] < center(0,self.deck+1)[1]-12 and not self.f.fights[i] for i in seats):
             # 走到台前，馆主才登场；赢过的换一句话。
             words = LINES[self.leader]
@@ -190,6 +191,7 @@ class Tide(Room):
         self.low = False
         self.turning = None         # (变成什么, 什么时候)
         self.wheels = [None,None]   # 每只水车：('seat', i) 或 ('mate', 开始时间, 替谁)
+        self.waiting = {}           # 谁在过不去的路口站了多久：座位 → (哪条路, 从什么时候)
         self.kind = {p:k for k in GATED for p in cells(self.rows, k)}
         self.gates = {k:{p for p,v in self.kind.items() if v == k} for k in GATED}
 
@@ -232,13 +234,40 @@ class Tide(Room):
         return [i for i,p in enumerate(self.f.players)
                 if p['region'] == self.z and self.kind.get(cell(p['pos'])) == kind]
 
+    def across(self):
+        """屋里的人（含单人时跟着走的同伴）都过了石头路。"""
+        here = [p['pos'] for p in self.f.players if p['region'] == self.z]
+        return bool(here) and all(cell(pos)[1] <= 13 for pos in here)
+
+    def explain(self):
+        """站在过不去的路口：说一声为什么，不用等学员来提示。"""
+        f, now = self.f, self.f.now
+        for i in self.seats():
+            x,y = cell(f.players[i]['pos'])
+            at = '' if self.turning else '=' if not self.low and y == 18 and x in (8,9) else '+' if self.low and y == 11 and x in (12,13) else ''
+            was = self.waiting.get(i)
+            if not at:
+                self.waiting.pop(i,None)
+            elif not was or was[0] != at:
+                self.waiting[i] = (at,now)
+            elif now-was[1] > 1.2:
+                self.waiting[i] = (at,now+10)
+                f.notice(i, '石头路还在水下。扶住左边的水车，潮水就会退。' if at == '=' else
+                         '木筏还搁在沙地上。松开水车，水涨起来它就浮了。')
+
     def update(self):
         f, now = self.f, self.f.now
+        self.explain()
         for n,who in enumerate(self.wheels):
             if who and who[0] == 'seat' and not self.near(who[1], self.WHEELS[n], 30):
                 self.wheels[n] = None
             elif who and who[0] == 'mate':
                 age = now-who[1]
+                # 大家都到小岛了：岸边那只水车不用再扶，马上松手，不让人干等木筏浮起来。
+                if n == 0 and age > .5 and self.across():
+                    self.wheels[n] = None
+                    for i in self.seats(): f.notice(i, f.gym_mate(who[2])+'松开了水车，水要涨起来了。去右边坐木筏吧！')
+                    continue
                 if age > self.MATE_MAX or age > self.MATE and not self.on('='):
                     self.wheels[n] = None
         want = any(self.wheels)
@@ -249,7 +278,7 @@ class Tide(Room):
         elif now >= self.turning[1]:
             self.low, self.turning = want, None
             self.wash('+' if self.low else '=')
-        if any(f.players[i]['pos'][1] < center(0,self.deck+1)[1]-12 for i in self.seats()):
+        if any(f.players[i]['pos'][1] < center(0,9)[1]-12 for i in self.seats()):
             self.unlock('水车「咔」地卡住了，石头路和木筏都留在水面上。去见馆主吧！')
 
     def wash(self, kind):
