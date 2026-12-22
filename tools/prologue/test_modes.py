@@ -59,6 +59,19 @@ class ModeFunctions(unittest.TestCase):
         self.assertIn("'Key" + keys['1'] + "'", first)
         self.assertIn("'Key" + keys['2'] + "'", second)
 
+    def test_couch_key_names_match_the_real_bindings(self):
+        # 界面上写的键（pad.js）要和 couch.js 真正听的键一致：每个座位逐个对。
+        script = "import {COUCH_KEYS} from %s;console.log(JSON.stringify(COUCH_KEYS))" % json.dumps((WEB/'pad.js').as_uri())
+        names = json.loads(subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True).stdout)
+        couch = (WEB/'couch.js').read_text()
+        rows = re.findall(r"\{ up: 'Key.*?\},|\{ up: 'Arrow.*?\},", couch, re.S)
+        self.assertEqual(len(rows), 2)
+        for seat, row in zip('12', rows):
+            for name, shown in names[seat].items():
+                bind = {'L3': 'start'}.get(name, name.lower())  # 键盘没有 L3，菜单走 start
+                codes = re.search(r"\b%s: (\[[^\]]+\]|'\w+')" % bind, row).group(1)
+                self.assertIn({'Tab': "'Tab'", '回车': "'Enter'"}.get(shown, "'Key%s'" % shown), codes, (seat, name))
+
 
 class ModeWiring(unittest.TestCase):
     def test_title_offers_all_modes(self):

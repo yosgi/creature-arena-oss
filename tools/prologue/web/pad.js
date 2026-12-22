@@ -5,6 +5,21 @@ export function gamepads() {
 
 // 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 内容分页。
 export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10 }
+// 同屏两人共用一块键盘时，各座位的键（和 couch.js 的 KEYS 一致，test_couch.py 核对）。菜单在键盘上是 Start 那个键。
+export const COUCH_KEYS = {
+  1: { A: 'F', B: 'G', X: 'R', Y: 'T', LB: 'Q', RB: 'E', LT: 'Z', RT: 'C', L3: 'Tab', Start: 'Tab' },
+  2: { A: 'K', B: 'L', X: 'I', Y: 'O', LB: 'U', RB: 'P', LT: 'J', RT: 'M', L3: '回车', Start: '回车' },
+}
+// 界面上该写哪个键：手柄写 A / B / X / Y；同屏的座位正用键盘时写键盘上真正要按的那个。
+export function keyName(key) {
+  const root = globalThis.document?.documentElement, seat = root?.dataset?.couch
+  return seat && !root.hasAttribute('data-gamepad') ? COUCH_KEYS[seat]?.[key] || key : key
+}
+// 写死在界面里的键位小标：data-keycap 记手柄上的名字，换了设备时由 refreshKeycaps 改字。
+export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'
+export function refreshKeycaps(root = document) {
+  for (const el of root.querySelectorAll('[data-keycap]')) el.textContent = keyName(el.dataset.keycap)
+}
 export function readPad(g) {
   const dead = v => (Math.abs(v) < 0.22 ? 0 : v)
   const b = n => !!g.buttons[n]?.pressed

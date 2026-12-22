@@ -1,3 +1,4 @@
+import { keyName, refreshKeycaps } from './pad.js'
 // 钓鱼：本地绘制浮漂和限时提示，结果由服务端根据当前提示与输入判定。
 const KEYS = ['a','b','x','y']
 const now = () => performance.now() / 1000
@@ -68,7 +69,7 @@ function buildUi() {
   box.setAttribute('aria-label','收线')
   box.innerHTML = '<header><strong>收线</strong><span class="rg-progress"></span></header>'+
     '<p class="rg-prompt" aria-live="polite"></p><div class="rg-timer" aria-hidden="true"><i></i></div>'+
-    '<div class="rg-keys">'+KEYS.map(key=>'<button type="button" data-fish-key="'+key+'">'+key.toUpperCase()+'</button>').join('')+
+    '<div class="rg-keys">'+KEYS.map(key=>'<button type="button" data-fish-key="'+key+'" data-keycap="'+key.toUpperCase()+'"></button>').join('')+
     '</div><p class="rg-feedback" role="status"></p>'
   box.querySelectorAll('button').forEach(b=>{b.onclick=()=>tap(b.dataset.fishKey)})
   document.body.appendChild(box)
@@ -80,7 +81,8 @@ function showCue(box) {
   box.dataset.key = game.key
   delete box.dataset.feedback
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
-  box.querySelector('.rg-prompt').textContent = '按 ' + game.key.toUpperCase()
+  refreshKeycaps(box)
+  box.querySelector('.rg-prompt').textContent = '按 ' + keyName(game.key.toUpperCase())
   box.querySelector('.rg-feedback').textContent = game.retries ? '可容错一次' : '最后一次机会'
   for (const key of box.querySelectorAll('[data-fish-key]')) key.classList.toggle('gold',key.dataset.fishKey===game.key)
 }

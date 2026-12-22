@@ -620,8 +620,8 @@ export function openMenu(page='bag') {
   const previous=pages[(current+pages.length-1)%pages.length][0]
   const next=pages[(current+1)%pages.length][0]
   for(const tab of $('fieldMenuTabs').children){
-    if(tab.dataset.menuPage===previous) tab.dataset.shoulder='LB'
-    else if(tab.dataset.menuPage===next) tab.dataset.shoulder='RB'
+    if(tab.dataset.menuPage===previous) tab.dataset.shoulder=pad.keyName('LB')
+    else if(tab.dataset.menuPage===next) tab.dataset.shoulder=pad.keyName('RB')
     else delete tab.dataset.shoulder
     tab.hidden=tab.dataset.menuPage==='journal' && !state.scene.trip
     const selected=tab.dataset.menuPage===page
@@ -632,6 +632,15 @@ export function openMenu(page='bag') {
   $('sheetBody').scrollTop=0
   if(!sheet.open)sheet.showModal()
   else if(document.activeElement.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+}
+// 同屏的座位在手柄和键盘之间换了：把开着的界面上写的键改过来。
+export function keysChanged() {
+  if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
+  if(!$('fieldMenuTabs')) return
+  const at=[...$('fieldMenuTabs').children].filter(tab=>!tab.hidden), now=at.findIndex(tab=>tab.getAttribute('aria-current')==='true')
+  if(now<0) return
+  at[(now+at.length-1)%at.length].dataset.shoulder=pad.keyName('LB')
+  at[(now+1)%at.length].dataset.shoulder=pad.keyName('RB')
 }
 export function turnMenu(dir) {
   const current=menuPage()
@@ -723,11 +732,12 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
     box=document.createElement('div')
     box.id='catchReward'
     box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
-      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad">A 继续</small></div>'
+      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad"></small></div>'
     // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
     box.querySelector('.cr-card').onclick=dismissReward
     document.body.appendChild(box)
   }
+  box.querySelector('.cr-gamepad').textContent=pad.keyName('A')+' 继续'
   const tier=Object.hasOwn(RARITY_LABELS,rarity)?rarity:rare?'very-rare':'normal'
   const first=count===2, big=first||fresh||shiny||tier!=='normal'
   const name=map.forms?.[key]||map.names[key]
@@ -955,14 +965,14 @@ export function showPortrait(canvas,key,paint) {
 export function battleUI(ui,a,transmit) {
   if(a.trial){
     const control=a.canRetreat===false?'<small class="gymMatchRule">馆主战 · 无法撤退</small>':
-      '<button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button>'
+      '<button id="retreat" data-pad="'+pad.keyName('Start')+'" aria-label="撤退（'+(pad.keyName('Start')==='Start'?'手柄 Start':pad.keyName('Start'))+'）">撤退</button>'
     ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small><small id="battleMoney"></small></div>'+control+'</section>')
     if($('retreat')) $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
     return
   }
   ui.insertAdjacentHTML('beforeend',
     '<section id="encounterBar"><div><strong>'+map.forms[a.key]+'　Lv.'+a.level+'</strong>'+
-    '<small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button></section>')
+    '<small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="'+pad.keyName('Start')+'" aria-label="撤退（'+(pad.keyName('Start')==='Start'?'手柄 Start':pad.keyName('Start'))+'）">撤退</button></section>')
   $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
 }
 export function updateBattle(a) {

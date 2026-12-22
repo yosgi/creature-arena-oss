@@ -40,10 +40,10 @@
       #sharedTalk i.seat2 { color:#8fe0ff }
       /* 有人用手柄时的 A / B 键标：A 贴左上角或跟在 1P / 2P 后面，B 贴右上角。 */
       #sharedTalk button { position:relative }
-      #sharedTalk [data-key]::after { content:attr(data-key); content:attr(data-key) / ''; min-width:19px; font:800 12px/19px system-ui,sans-serif; text-align:center; color:#fff; background:#2c8442; border-radius:10px; box-shadow:0 0 0 1.5px #10272c }
-      #sharedTalk [data-key=B]::after { background:#c03a34 }
+      #sharedTalk [data-key]::after { content:attr(data-key); content:attr(data-key) / ''; min-width:19px; padding:0 4px; box-sizing:border-box; font:800 12px/19px system-ui,sans-serif; text-align:center; color:#fff; background:#2c8442; border-radius:10px; box-shadow:0 0 0 1.5px #10272c }
+      #sharedTalk [data-back]::after { background:#c03a34 }
       #sharedTalk button[data-key]::after { position:absolute; left:-6px; top:-9px }
-      #sharedTalk button[data-key=B]::after { left:auto; right:-6px }
+      #sharedTalk button[data-back]::after { left:auto; right:-6px }
       #sharedTalk i[data-key]::after { display:inline-block; margin-left:5px }
       html.tv #sharedTalk { width:min(80vw,1100px) }
       html.tv #sharedTalk strong { font-size:24px }

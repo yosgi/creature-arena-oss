@@ -1814,13 +1814,15 @@ function padBadges(on) {
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
   const act = [...next].find(([, key]) => key === 'A')?.[0]
-  field.couchPrompt(act ? 'A ' + act.textContent.replace(/\s+/g, ' ').trim().slice(0, 10) : '')
+  field.couchPrompt(act ? pad.keyName('A') + ' ' + act.textContent.replace(/\s+/g, ' ').trim().slice(0, 10) : '')
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
-  for (const [el, key] of next)
+  for (const [el, button] of next) {
+    const key = pad.keyName(button)
     if (el.dataset.pad !== key) {
       el.dataset.pad = key
       if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
     }
+  }
   badged = [...next.keys()]
 }
 let hintBar = null
@@ -1942,7 +1944,7 @@ function padInput(p) {
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
-    padHint(null, 'A 继续')
+    padHint(null, pad.keyName('A') + ' 继续')
     if (p.press.a || p.press.b) ceremony.confirm()
     return
   }
@@ -1967,8 +1969,9 @@ function padInput(p) {
     padBadges(false)
     padHint(null, '')
     padSneakOff()
-    const hint = ['A/B/X/Y 出牌', 'LB 绝招']
-    if (pad.visible($('retreat'))) hint.push('Start 撤退')
+    const k = pad.keyName, keyboard = k('A') !== 'A'
+    const hint = [keyboard ? '键盘 ' + ['A', 'B', 'X', 'Y'].map(b => b + '=' + k(b)).join(' ') : 'A/B/X/Y 出牌', (keyboard ? 'LB=' + k('LB') : 'LB') + ' 绝招']
+    if (pad.visible($('retreat'))) hint.push(k('Start') + ' 撤退')
     const text = hint.join(' · ')
     const e = p.press
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
@@ -2063,6 +2066,8 @@ window.couchApi = {
       document.documentElement.toggleAttribute('data-gamepad', usingController)
       hudAt = 0
       menuDirty = true
+      pad.refreshKeycaps()
+      field.keysChanged()
     }
     padInput(p)
   },

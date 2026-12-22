@@ -1,3 +1,4 @@
+import { COUCH_KEYS } from './pad.js'
 // 同屏双人的合并对话：两人在看同一段对话时，主机（couch.js）把两边的对话框合成屏幕底部正中的一个。
 // 两边的对话仍各自留着（只是藏起来），翻页、选择照旧走各自的代码；这里只决定能不能合、对方按了之后这边跟着做什么，再把内容画出来。
 
@@ -40,18 +41,19 @@ export function createTalk(press) {
   document.body.appendChild(box)
   const [face, name, count] = box.firstChild.children, line = box.children[1], foot = box.lastChild
   let drawn = ''
-  function button(label, i, gold, who, key = '') {
+  function button(label, i, gold, who, key = '', back = false) {
     const b = document.createElement('button')
     b.type = 'button'
     b.tabIndex = -1
     b.textContent = label
     b.classList.toggle('gold', gold)
     if (key) b.dataset.key = key
+    if (i === -2 || back) b.dataset.back = ''
     for (const [seat, onPad] of who) {
       const tag = document.createElement('i')
       tag.className = 'seat' + seat
       tag.textContent = seat + 'P'
-      if (onPad) tag.dataset.key = 'A'
+      tag.dataset.key = onPad ? 'A' : COUCH_KEYS[seat].A
       b.append(tag)
     }
     b.onclick = () => press(i)
@@ -83,11 +85,12 @@ export function createTalk(press) {
       const real = a.cmds.filter(Boolean)
       hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? '各自选择' : real.length > 1 ? '谁选都算两个人的' : '谁按确认都行'
       foot.append(hint)
-      // 用手柄的人：A 标在他的光标旁边（只有「继续」时直接标在按钮上），B 标在「返回」上。
-      const pad = a.pad || b.pad, on = test => [[1, a.pad], [2, b.pad]].filter(([s]) => test(s === 1 ? a : b))
-      if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? on(x => x.focus === i) : [], pad && i === a.back ? 'B' : ''))
-      else button('继续　›', -1, true, [], pad ? 'A' : '')
-      if (pad && a.back < 0) button('返回', -2, false, a.choices.length ? on(x => x.onBack) : [], 'B')
+      // 确认键标在各自的光标旁边（只有「继续」时直接标在按钮上），返回键标在「返回」上。用键盘的座位写键盘上的键。
+      const both = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])].join(' / ')
+      const on = test => [[1, a.pad], [2, b.pad]].filter(([s]) => test(s === 1 ? a : b))
+      if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? on(x => x.focus === i) : [], i === a.back ? both('B') : '', i === a.back))
+      else button('继续　›', -1, true, [], both('A'))
+      if (a.back < 0) button('返回', -2, false, a.choices.length ? on(x => x.onBack) : [], both('B'))
       box.hidden = false
     },
   }
