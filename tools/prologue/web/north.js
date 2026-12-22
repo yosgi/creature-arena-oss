@@ -791,8 +791,10 @@ function carving(art, objects, t) {
 export function landmarks(art, c, objects, trip, view, me, t, ids, players = []) {
   const north = trip.north
   if (!north) return
+  // 看不见的那几户不画（格子坐标，四周留了余量）。
+  const sees = (x0, y0, x1, y1) => view.x < x1 * TILE && view.x + view.w > x0 * TILE && view.y < y1 * TILE && view.y + view.h > y0 * TILE
   const calls = new Set(art.talking ? [] : trip.spots.filter(s => s.call).map(s => s.id))
-  family(art, c, objects, north, me, t, ids, calls)
+  if (sees(24, 3, 62, 20)) family(art, c, objects, north, me, t, ids, calls)
   guests(art, c, objects, north, players)
   hauler(art, c, objects, north, t, ids, calls)
   if (north.step === 'walk') crossing(art, c, objects, clock('walk', north.walk, t), t, ids)
@@ -800,9 +802,9 @@ export function landmarks(art, c, objects, trip, view, me, t, ids, players = [])
   objects.push([DECK_BOTTOM + 3, () => posts(art, DECK_BOTTOM + 3)])
   carving(art, objects, t)
   skarmory(art, c, objects, north, t, ids, calls)
-  fold(art, c, objects, north, t, ids, calls, me)
-  smith(art, c, objects, north, t, ids, calls, me)
-  tea(art, c, objects, north, t, ids, calls, me)
+  if (sees(9, 12, 33, 24)) fold(art, c, objects, north, t, ids, calls, me)
+  if (sees(40, 14, 58, 37)) smith(art, c, objects, north, t, ids, calls, me)
+  if (sees(3, 25, 34, 42)) tea(art, c, objects, north, t, ids, calls, me)
   breath(art, objects, view, t)
   objects.push([DECK_BOTTOM + 4, () => flag(art, c, DECK - 31, DECK_BOTTOM - 26, 24, ['#4d86c4', '#e8f0f6'], t)])
   if (north.helper) {
@@ -814,15 +816,17 @@ export function landmarks(art, c, objects, trip, view, me, t, ids, players = [])
 
 // 搭桥和过桥时镜头往桥中间挪，对岸也看得见；人自己始终留在画面里。每个座位各算各的。
 const focus = new Map()
+// pts：在这片区域里的人，自己排第一。两人合在一个画面里时，两边算出来的镜头要一样（按座位排好再夹）。
 export function camera(trip, me, pts, cx, cy, w, h, t) {
-  const north = trip?.north, [a, b] = pts[0] || [cx, cy]
-  const on = north && (north.step === 'walk' ? Math.hypot(a - DECK, b - 330) < 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined && Math.hypot(a - DECK, b - 330) < 230)
+  const north = trip?.north, far = pts.map(([x, y]) => Math.hypot(x - DECK, y - 330)), least = Math.min(...far)
+  const reach = !north ? 0 : north.step === 'walk' ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
+  const on = reach && least < reach && far[0] < reach + 250
   const old = focus.get(me) || [0, t], k = clamp(old[0] + (on ? 1 : -1) * clamp(t - old[1], 0, .1) / .9, 0, 1)
   focus.set(me, [k, t])
   if (!k) return [cx, cy]
-  const e = k * k * (3 - 2 * k)
+  const e = k * k * (3 - 2 * k), order = pts.length > 1 ? [...me ? [pts[1], pts[0]] : pts, pts[0]] : pts
   let u = lerp(cx, DECK, e), v = lerp(cy, 300, e)
-  for (const [px, py] of pts) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + 40, py + h / 2 - 50) }
+  for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + 40, py + h / 2 - 50) }
   return [u, v]
 }
 // 夜里也亮着的地方：茶棚的灯笼、打铁铺的炉火、热汤那晚的长桌。
@@ -932,4 +936,27 @@ export function overlay(art, c, trip, view, me, t, ids) {
     const u = me[0], v = me[1] - 60
     art.rect(u - 26, v - 5, 52, 12, INK); for (let n = 0; n < 8; n++) art.rect(u - 23 + n * 6, v - 2, 3, 6, n < north.got ? '#e3eaef' : '#55636f')
   }
+}
+
+// ---- 声音：小动作配现成的短音，只由离得最近的座位放（同屏两个页面不会放两遍） ----
+const CUES = {
+  nail: ['rockSearch', 7], clang: ['shopBell', -4], clank: ['rockSearch', -3], gate: ['door', 0], home: ['itemGet', 0], catch: ['confirm', 3],
+  plop: ['bump', -5], burp: ['bump', 6], burp2: ['bump', 6], bonk: ['bump', 0], push: ['ui', 4], dash: ['rustle', 5], twirl: ['treeShake', 5],
+  spin: ['treeShake', 7], baa: ['talk', -3], heart: ['ui', 9], snow: ['rustle', 0], flex: ['jump', -4], gift: ['itemGet', 2],
+}
+let heard = -1, phase = ''
+export function sounds(state, me) {
+  const north = state.scene.trip?.north, out = []
+  if (!north) { phase = ''; return out }
+  const mine = state.players[me], gap = (p, x, y) => Math.hypot(p.pos[0] - x, p.pos[1] - y)
+  const nearest = (x, y) => gap(mine, x, y) < 330 && !state.players.some((p, i) => i !== me && p && !state.solo && p.region === mine.region && gap(p, x, y) < gap(mine, x, y) - 1)
+  if (north.fx.length && north.fx.at(-1)[0] < heard) heard = -1 // 服务重启过，编号从头来
+  for (const [id, kind, x, y, age] of north.fx) {
+    if (id <= heard) continue
+    heard = id
+    if (CUES[kind] && age < 1.2 && nearest(x, y)) out.push([CUES[kind][0], { pitch: CUES[kind][1] }])
+  }
+  // 起风：在雪坡上才听得到，桥搭好以后山里的风就小了。
+  if (north.wind[0] !== phase) { phase = north.wind[0]; if (phase === 'warn' && nearest(16 * TILE, 32 * TILE)) out.push(['rustle', { pitch: -7 }]) }
+  return out
 }

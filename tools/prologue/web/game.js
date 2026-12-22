@@ -751,6 +751,7 @@ function connect(id) {
         for(const item of state.scene.book) keys.add(item.form)
       }
       art.loadWild(keys).catch(()=>toast('部分伙伴图像加载失败'))
+      for(const [cue,o] of north.sounds(state,me))beep(cue,0,0,o)
     }
     if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
         (state.scene.duel || state.scene.kind === 'pick'))
