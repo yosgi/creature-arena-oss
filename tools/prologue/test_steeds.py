@@ -478,6 +478,33 @@ class Together(unittest.TestCase):
         self.assertEqual('ride', f.players[1]['ride']['ph'])
         return f, r
 
+    def test_the_back_rider_warps_or_stays_on(self):
+        """后座的人传送：能去就只有自己过去，前座照样骑；去不了就还坐在后面。"""
+        sx, sy = sign_center(RANCH)
+        gone = 0
+        for dx in range(-40, 41, 16):
+            for dy in range(-40, 41, 16):
+                f = self.pair()
+                if isinstance(f, tuple):
+                    f = f[0]
+                f.story_regions = lambda: set(range(OUTDOORS))
+                at = [sx+dx, sy+dy]
+                if not clear(at, RANCH, f.walls(0, RANCH)) or cell(at) not in f.dry_land(0, RANCH):
+                    continue
+                f.signs[1] |= {RANCH, MEADOW}
+                for q in f.players:
+                    q['pos'] = list(at)
+                    q['ride']['at'] = list(at)
+                self.assertEqual(1, f.players[1]['ride']['seat'])
+                ok = f.warp_refusal(1, MEADOW) is None
+                f.act(1, 'warp', MEADOW)
+                run(f, 1.5)
+                self.assertEqual(MEADOW if ok else RANCH, f.players[1]['region'])
+                self.assertEqual(ok, not f.players[1].get('ride'))
+                self.assertTrue(f.players[0].get('ride'))
+                gone += ok
+        self.assertGreater(gone, 3)
+
     def test_front_steers_back_waves_and_throws(self):
         f, r = self.pair()
         x = r['at'][0]

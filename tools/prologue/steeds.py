@@ -226,17 +226,17 @@ class Steeds:
         if action == 'throw' and r['ph'] == 'ride':
             r['act'] = [r['act'][0]+1, 'wave']
             return False
+        if r['ph'] == 'ride' and action in ('warp', 'fly'):
+            # 前座后座都一样：去不了就照样骑着，只说一声原因。
+            why = self.warp_refusal(i, value, action == 'fly')
+            if why is None:
+                # 下马时人会往旁边挪一点，所以不再量一遍离石碑多远。
+                self.steed_end(i, False)
+                self.warp_go(i, value)
+            elif why:
+                self.notice(i, why)
+            return True
         if r['ph'] == 'ride' and not r['seat']:
-            if action in ('warp', 'fly'):
-                # 去不了就照样骑着，只说一声原因。
-                why = self.warp_refusal(i, value, action == 'fly')
-                if why is None:
-                    # 下马时人会往旁边挪一点，所以不再量一遍离石碑多远。
-                    self.steed_end(i, False)
-                    self.warp_go(i, value)
-                elif why:
-                    self.notice(i, why)
-                return True
             if action == 'shortcut' and r.get('lent'):
                 self.sea_say(i, 'lent', '它回头朝铃野那边看了看，不肯走远。', 5)
                 return True
