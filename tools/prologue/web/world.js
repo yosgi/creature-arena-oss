@@ -586,7 +586,8 @@ function drawFocus(c,s,me,pos,t,R,co,target) {
 }
 function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
   const spec=actions.focusFor(primary,pick,difficulty)
-  if(!spec || !art.drawOn) return
+  // 已经坐下了：按钮是「起身」，不用再圈出座位。
+  if(!spec || !art.drawOn || spec.shape==='ring' && s.scene.rest?.[me]) return
   const col=spec.color, alpha=actions.pulse(t)
   const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
   const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)

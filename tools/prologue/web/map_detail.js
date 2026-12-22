@@ -82,7 +82,14 @@ const GROUND = {
   petals(r, x, y, q) { if (q.n(1) < .6 * q.k) for (let k = 0; k < 3; k++) r(x + q.n(k + 3) * 21, y + q.n(k + 9) * 21, 3, 2, ['#79b04c', '#c9a94c', '#8dc05a'][k]) },
   straw(r, x, y, q) { if (q.n(1) < .75 * q.k) for (let k = 0; k < 6; k++) { const a = x + q.n(k + 3) * 19, b = y + q.n(k + 13) * 21; r(a, b, 4, 1, k % 2 ? '#e8c45c' : '#c79a3e'); if (k % 3 === 0) r(a + 1, b + 1, 1, 3, '#d6ad4a') } },
   windfall(r, x, y, q) { if (q.n(1) < .3) { const a = x + 5 + q.n(2) * 12, b = y + 8 + q.n(3) * 10; r(a - 2, b, 5, 4, '#a93430'); r(a - 1, b - 1, 4, 4, '#dc4b40'); r(a - 1, b - 1, 1, 1, '#ffb9a8'); r(a + 1, b - 3, 1, 2, '#5d7a3a') } if (q.n(4) < .5) for (let k = 0; k < 2; k++) r(x + q.n(k + 5) * 20, y + q.n(k + 8) * 20, 3, 2, '#7fae49') },
-  furrows(r, x, y, q) { r(x, y, 24, 24, css('#a07a4e', 3)); for (let k = 0; k < 3; k++) { r(x, y + k * 8 + 5, 24, 3, css('#a07a4e', 1)); r(x, y + k * 8, 24, 1, css('#a07a4e', 4)) } for (let k = 0; k < 2; k++) if (q.n(k) < .7) { const a = x + 3 + k * 11 + q.n(k + 4) * 4, b = y + 4 + q.n(k + 6) * 12; r(a - 2, b, 7, 3, '#4f8a45'); r(a - 1, b - 1, 3, 2, '#79b04c'); r(a + 2, b + 1, 3, 2, '#79b04c') } },
+  // 翻过的地：一垄一垄，靠边的地方垄头长短不齐。
+  furrows(r, x, y, q) {
+    for (let k = 0; k < 12; k++) {
+      const row = (q.y - q.y0) * 12 + k, last = (q.y1 - q.y0 + 1) * 12 - 1, end = Math.min(row, last - row)
+      const a = q.x === q.x0 ? 2 + Math.round(hash(q.y * 4 + (k >> 2), 3) * 7) + (end < 2 ? 5 - end * 2 : 0) : 0, b = q.x === q.x1 ? 2 + Math.round(hash(q.y * 4 + (k >> 2), 8) * 7) + (end < 2 ? 5 - end * 2 : 0) : 0
+      r(x + a, y + k * 2, 24 - a - b, 2, css('#a07a4e', k % 4 === 3 ? 1 : k % 4 === 2 ? 2 : k % 4 ? 3 : 4))
+    }
+    for (let k = 0; k < 2; k++) if (q.n(k) < .7) { const a = x + 3 + k * 11 + q.n(k + 4) * 4, b = y + 4 + q.n(k + 6) * 12; r(a - 2, b, 7, 3, '#4f8a45'); r(a - 1, b - 1, 3, 2, '#79b04c'); r(a + 2, b + 1, 3, 2, '#79b04c') } },
   slabs(r, x, y, q) { if (q.n(1) < .3 * q.k) { const w = 12 + q.n(2) * 7 | 0, h = 6 + q.n(3) * 5 | 0, a = x + q.n(4) * (23 - w), b = y + 3 + q.n(5) * (18 - h); r(a + 1, b, w - 2, h + 1, '#7a6e60'); r(a, b + 1, w, h - 1, '#7a6e60'); r(a + 1, b, w - 2, h - 1, '#a2967f'); r(a + 1, b, w - 3, 1, '#c6baa0'); r(a + w / 2 | 0, b + 2, 1, h - 4, '#857962') } else if (q.n(6) < .25) for (let k = 0; k < 3; k++) { const a = x + 3 + q.n(k + 7) * 17, b = y + 4 + q.n(k + 11) * 15; r(a, b, 4, 2, '#8b7f6c'); r(a, b - 1, 3, 1, '#c6baa0') } },
   leafcarpet(r, x, y, q) { const m = q.n(1) < q.k * 1.2 ? 3 + q.k * 12 : 1; for (let k = 0; k < m; k++) r(x + q.n(k + 3) * 21, y + q.n(k + 33) * 21, 2 + k % 2, 2, ['#c9532a', '#e39a35', '#a8382a', '#e6b94a', '#d8742e'][k % 5]) },
   steps(r, x, y, q) { r(x + 1, y + 2, 22, 9, '#7d776f'); r(x + 1, y + 1, 21, 8, '#aaa294'); r(x + 2, y + 1, 19, 1, '#cbc4b4'); r(x + 3, y + 14, 19, 8, '#7d776f'); r(x + 3, y + 13, 18, 7, '#a29a8c'); r(x + 4, y + 13, 16, 1, '#c5beae') },
@@ -95,13 +102,20 @@ const GROUND = {
   },
   glowmoss(r, x, y, q) { if (q.n(1) < .5 * q.k) { const m = 3 + q.n(2) * 5; for (let k = 0; k < m; k++) { const a = x + 3 + q.n(k + 3) * 16, b = y + 4 + q.n(k + 13) * 15; r(a - 1, b, 5, 2, '#3f8f8a'); r(a, b - 1, 3, 2, '#6fd8c0'); if (k % 3 === 0) r(a + 1, b - 1, 1, 1, '#e4fff2') } } },
   sunpatch(r, x, y, q) { const cx = (q.x0 + q.x1 + 1) * 12, cy = (q.y0 + q.y1 + 1) * 12; for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) { const e = Math.hypot((q.x * 24 + i - cx) / 74, (q.y * 24 + j - cy) / 58) + (hash(q.x * 24 + i, q.y * 24 + j) - .5) * .22; if (e < 1) r(x + i, y + j, 2, 2, css('#86b868', e < .5 ? 4 : e < .8 ? 3 : 2)) } if (q.n(1) < .7 * q.k) GROUND.daisies(r, x, y, { ...q, k: 3 }) },
+  // 水洼边上一圈小石头，盖住方方的岸。
+  poolrim(r, x, y, q) {
+    const wet = (i, j) => q.rows[q.y + j]?.[q.x + i] === '~', [dark, mid, light] = [['#5f5a52', '#8e877b', '#bdb5a5'], ['#3c3658', '#6a6290', '#a49cc8'], ['#a47a48', '#cfa565', '#f6dda6']][q.v || 0]
+    const stone = (a, b, n) => { const w = 5 + q.n(n) * 5 | 0, h = 3 + q.n(n + 20) * 3 | 0; a = clamp(a - w / 2, 0, 24 - w) | 0; b = clamp(b - h / 2, 0, 23 - h) | 0; r(x + a, y + b + 1, w, h, dark); r(x + a + 1, y + b, w - 2, h, mid); r(x + a + 1, y + b, w - 3, 1, light) }
+    for (let k = 0; k < 4; k++) { const s = k * 6 + 3, d = 3 + q.n(k + 40) * 3; if (wet(0, 1)) stone(s, 23 - d, k); if (wet(1, 0)) stone(23 - d, s, k + 4); if (wet(-1, 0)) stone(d, s, k + 8); if (wet(0, -1)) stone(s, d, k + 12) }
+    for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (wet(i, j) && !wet(i, 0) && !wet(0, j)) stone(i > 0 ? 20 : 3, j > 0 ? 20 : 3, 16 + i + j)
+  },
   rails(r, x, y) { for (let k = 0; k < 3; k++) { r(x + 1 + k * 8, y + 3, 4, 19, '#5a4038'); r(x + 1 + k * 8, y + 3, 1, 19, '#8a6450') } for (const b of [7, 17]) { r(x, y + b, 24, 1, '#c8ccd6'); r(x, y + b + 1, 24, 1, '#7a7f8c'); r(x, y + b + 2, 24, 1, '#3a3644') } },
 }
 const OVER_ROAD = new Set(['planks', 'rails'])
 // 地形块烤好以后往上添一格（world.js 的 finishChunk 每格调用一次）。
 export function ground(art, look, rows, i, j, x, y, noise) {
   const kind = rows[j][i]
-  if (!look.decals || !'.,='.includes(kind)) return
+  if (!look.decals || !'.,=#'.includes(kind)) return   // # 是摆着东西的格子，底下的地还是地
   for (const [name, x0, y0, x1, y1, v] of look.decals) {
     if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name)) continue
     // k：越靠近这一片的边上越稀，看不出方框。
@@ -377,7 +391,7 @@ const appleThief = (x, y) => ({ forms: ['aipom'], draw(E) {
 const CRITTERS = {
   white_sand: [crab(23, 34), crab(11, 31), crab(34, 37), crab(46, 35), tailFisher(31, 38), starryShore([[34, 38], [37, 37], [35, 39], [13, 36], [45, 36]]),
     still('psyduck', 16, 9, { bob: 1, scale: .74 }), still('psyduck', 18, 9.6, { bob: 1.2, scale: .5 }), still('psyduck', 17, 10.3, { bob: 1.3, scale: .5 }), still('shellder', 49, 6, { scale: .6 })],
-  windmill_meadow: [drift(['skiploom', 'hoppip', 'hoppip', 'hoppip', 'jumpluff'], 15, 15), family('ledyba', [[8, 26], [19, 26]], [.6, .45, .45]), family('mareep', [[54, 40], [57, 37], [50, 41]], [.75, .52])],
+  windmill_meadow: [drift(['skiploom', 'hoppip', 'hoppip', 'hoppip', 'jumpluff'], 15, 15), still('poliwag', 10, 38, { bob: 1, scale: .6 }), still('poliwag', 12, 39, { bob: 1.2, scale: .45 }), still('poliwag', 9.6, 39, { bob: 1.1, scale: .45 }), family('ledyba', [[8, 26], [19, 26]], [.6, .45, .45]), family('mareep', [[54, 40], [57, 37], [50, 41]], [.75, .52])],
   orchard_slope: [appleThief(40, 4), appleThief(43, 8), perch('strawcaw', 24, 10, 19, -33, .55), still('teddiursa', 40, 42.4, { scale: .7 }), family('ledyba', [[50, 9], [57, 9]], [.55, .42])],
   rocky_shore: [still('seel', 24.3, 41.6, { scale: .8, dy: -2 }), still('seel', 25.6, 42, { scale: .56, dy: -4 }), still('dewgong', 26.4, 41.6, { scale: .72, dy: 0 }), crab(8, 30), crab(45, 34), crab(40, 37), still('staryu', 43.4, 33.3, { scale: .42, nap: false, bob: .4 }), still('shellder', 4.6, 28.2, { scale: .45, bob: .4 }), still('wooper', 46.4, 35.2, { scale: .5, bob: .5 })],
   maple_wood: [family('sentret', [[14, 21], [21, 23], [17, 18]], [.75, .5, .5]), still('pinecurl', 6, 29, { scale: .7 }), still('teddiursa', 9.6, 31.4, { scale: .7, face: 6 })],
