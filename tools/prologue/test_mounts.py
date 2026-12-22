@@ -20,6 +20,7 @@ from regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center,
 from session import Adventure
 from wild import Field
 
+WATER = [k for k, v in RIDES.items() if v['kind'] == 'water']
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
 
 
@@ -253,7 +254,7 @@ class Riding(unittest.TestCase):
 
     def test_turning_takes_time_and_the_dragon_swings_wide(self):
         width = {}
-        for form in RIDES:
+        for form in WATER:
             f = field(form=form)
             r = afloat(f, BAY, 20, 43, a=0)
             r['v'] = RIDES[form]['speed']
@@ -453,7 +454,7 @@ class Together(unittest.TestCase):
         self.assertIsNone(f.join_offer(1))
 
     def test_a_solo_companion_always_comes_along(self):
-        for form in RIDES:
+        for form in WATER:
             f = field(solo=True, form=form)
             put(f, 0, TOWN, 26, 37)
             put(f, 1, TOWN, 26, 36)

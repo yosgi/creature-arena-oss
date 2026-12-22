@@ -29,6 +29,8 @@ SOLID = {
     'stump': [(0, 0), (1, 0)], 'treehouse': [(0, 0), (1, 0), (0, -1), (1, -1)],
     # 月见洞
     'crystal': [(0, 0)], 'bigcrystal': [(0, 0), (1, 0)], 'chime': [(0, 0)], 'minecart': [(0, 0), (1, 0)], 'stalagmite': [(0, 0)],
+    # 骑着烈焰马能跳过去的（steeds.LOW）：横的矮栏、竖的矮栏、倒木。走路的人从旁边绕，所以别摆在独一条的路上。
+    'lowrail': [(0, 0), (1, 0), (2, 0)], 'siderail': [(0, 0)], 'fallen': [(0, 0), (1, 0), (2, 0)],
     # 到处都能用的
     'bench': [(0, 0), (1, 0)], 'telescope': [(0, 0)],
 }
@@ -80,6 +82,12 @@ GROUND = {
     ],
 }
 
+
+def rail(x, y, n=3):
+    """一道竖着的矮栅栏：从 (x, y) 往南 n 格。每格单独一件，前后遮挡才对。"""
+    return [('siderail', x, y+k, int(not k)) for k in range(n)]
+
+
 PROPS = {
     'white_sand': [
         ('palm', 13, 8, 0), ('palm', 21, 7, 1), ('palm', 16, 6, 2), ('palm', 13, 12, 1), ('palm', 19, 12, 0), ('palm', 12, 10, 2),
@@ -96,12 +104,14 @@ PROPS = {
             [(28, 32), (34, 33), (28, 35), (34, 39), (28, 39), (34, 41), (27, 30), (38, 23), (28, 19), (34, 13), (28, 13), (28, 8)])],
         ('hayroll', 53, 37), ('hayroll', 57, 40), ('hayroll', 52, 43), ('hayroll', 59, 44), ('haystack', 56, 34),
         ('picnic', 39, 11), ('windpine', 7, 36), ('windpine', 57, 8),
+        ('lowrail', 50, 19), *rail(12, 18), ('fallen', 22, 37),
     ],
     'orchard_slope': [
         ('ladder', 41, 8), ('ladder', 10, 30), ('basket', 38, 5), ('basket', 44, 9), ('basket', 45, 12), ('basket', 8, 35), ('basket', 13, 31),
         ('stall', 37, 20), ('scarecrow', 24, 10),
         ('pumpkin', 21, 8, 0), ('pumpkin', 27, 9, 1), ('pumpkin', 22, 11, 2), ('pumpkin', 26, 11, 0),
         ('tub', 53, 33), ('barrels', 56, 31), ('cart', 58, 34),
+        *rail(44, 20), ('lowrail', 23, 16),
         ('hive', 37, 41, 0), ('hive', 39, 41, 1), ('hive', 41, 41, 2), ('cart', 40, 31), ('basket', 38, 32),
         ('bench', 55, 12),
     ],
@@ -113,14 +123,14 @@ PROPS = {
         ('sealrock', 25, 42), ('blowhole', 48, 41),
     ],
     'maple_wood': [
-        ('bigmaple', 27, 25),
+        ('bigmaple', 27, 25), ('fallen', 22, 12), ('fallen', 50, 19),
         *[('leafpile', x, y, n % 3) for n, (x, y) in enumerate(
             [(25, 25), (20, 20), (11, 20), (38, 32), (16, 43), (34, 25), (22, 17), (41, 32), (57, 27), (21, 41)])],
         ('logstack', 18, 35), ('logstack', 17, 38), ('chopping', 20, 38), ('campfire', 24, 36), ('logseat', 23, 37), ('logseat', 25, 37),
         ('pavilion', 36, 8), ('lantern', 27, 18), ('lantern', 34, 15), ('lantern', 28, 10), ('lantern', 34, 10), ('lantern', 43, 12),
     ],
     'evergreen_wood': [
-        ('biglog', 36, 11),
+        ('biglog', 36, 11), ('fallen', 51, 12), ('fallen', 8, 34),
         ('mushroom', 6, 6, 0), ('mushroom', 11, 6, 1), ('mushroom', 5, 9, 2), ('mushroom', 12, 9, 0), ('mushroom', 7, 11, 1), ('mushroom', 10, 11, 2),
         ('feeder', 28, 19), ('stump', 13, 31), ('treehouse', 57, 40),
         ('mushroom', 38, 6, 1), ('mushroom', 24, 23, 0), ('mushroom', 44, 43, 2),
@@ -133,7 +143,9 @@ PROPS = {
         ('bench', 52, 36),
     ],
     'tide_town': [('bench', 37, 9)],
-    'ranch': [('hayroll', 14, 18), ('hayroll', 4, 13), ('hayroll', 53, 39), ('hayroll', 57, 42), ('hayroll', 6, 38)],
+    'mist_pines': [('fallen', 42, 32)],
+    'ranch': [('hayroll', 14, 18), ('hayroll', 4, 13), ('hayroll', 53, 39), ('hayroll', 57, 42), ('hayroll', 6, 38),
+              *rail(19, 33), ('lowrail', 21, 39), ('lowrail', 7, 29), ('lowrail', 55, 28)],
     'starfall_lake': [('telescope', 10, 7), ('bench', 7, 8)],
 }
 

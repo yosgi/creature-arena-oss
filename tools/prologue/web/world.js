@@ -633,7 +633,7 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
   if(spec.shape==='partner') {
     const i=1-me, p=s.players[i], [a,b]=pos[i]||[]
     if(!p || a==null) return
-    if(p.ride) return ring(a,b+5,38,13)
+    if(p.ride) return ring(a,b+(mounts.onLand(p)?3:5),mounts.onLand(p)?33:38,mounts.onLand(p)?11:13)
     // 和场景里画同伴用同一张换装后的图（评审 C4）：戴帽子、头盔时轮廓跟着高出一截（框上沿多留 16 像素）。
     return trace([a-26,b-56,a+26,b+4],()=>art.hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
   }
@@ -866,7 +866,7 @@ export function frame(t,list) {
     if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
     else companions.delete('escort'+i)
     // 走散时不扬尘土：两个镜头共用一批粒子，别让同伴的脚步露出来。
-    if(p.moving && !R.indoor && !p.sneak && !trip?.apart && t-stepAt[i]>.26){
+    if(p.moving && !R.indoor && !p.ride && !p.sneak && !trip?.apart && t-stepAt[i]>.26){
       stepAt[i]=t
       fx.tag(R.z)
       fx.dust(a,b,{dir:Math.sin(p.face*Math.PI/4)<0?0:Math.PI})
@@ -1279,14 +1279,14 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   life.residents(art,objects,s.scene.people,pos[me],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
-  mounts.drawDrops(c,region)
+  mounts.drawDrops(c,region,t)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // 多镜头时只画这片区域的粒子（单座位只有一片，全画）。
   fx.draw(c,view,cam?region:undefined)
   // 暮色、夜色和暖光（窗户、路灯、灯塔、主角提灯）由 fx.lighting 画；life.light 只留灯塔光束和萤火虫。
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,sky:dusk.sky,
-    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...town.lights(R,s.scene.trip,view,t)]})
+    lights:[...R.lights,...lamps,...north.lights(s.scene.trip),...bay.lights(bayNow),...town.lights(R,s.scene.trip,view,t),...(indoor?[]:mounts.lights(s,region,pos,t))]})
   if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false,calm:env.snow?0:1-env.wet})
   life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)

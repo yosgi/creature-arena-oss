@@ -6,6 +6,7 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
+import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {spot as townSpot, orangeTag} from './town.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
@@ -480,7 +481,8 @@ function farm(art,c,s,u,v,t,ids,face) {
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
     }
-  }else{
+  }else if(k==='farm_steed')drawTeacher(art,c,ids,s.form,u,v,t)
+  else{
     const size=art.imgs[ids[s.form]+'Idle']?.bounds
     const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
     sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)

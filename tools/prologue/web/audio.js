@@ -101,7 +101,7 @@ export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', '
   // 沉船湾（bay.js）
   'beamCharge', 'beamFire', 'houseFall', 'dragonRoar', 'dragonPurr', 'ropeCut', 'cagePry', 'stoneShift',
   // 骑乘（mounts.js）
-  'mountUp', 'swim', 'mountHum', 'surge']
+  'mountUp', 'swim', 'mountHum', 'surge', 'hoof', 'neigh', 'whistle']
 // 新加的音效（测试和演示页用）
 export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
 // 剧情情绪。这是个暖心的游戏：拿不准就用 warm，或者不写（保持区域音乐）；uncanny 要少用，才吓得住人。
@@ -121,7 +121,7 @@ const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin
   save: 60000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
   bossIntro: 3000, legendIntro: 3000, episode: 1500,
   beamCharge: 1000, beamFire: 700, houseFall: 600, dragonRoar: 2000, dragonPurr: 900, ropeCut: 150, cagePry: 150, stoneShift: 150,
-  mountUp: 300, swim: 260, mountHum: 1500, surge: 1500 }
+  mountUp: 300, swim: 260, mountHum: 1500, surge: 1500, hoof: 45, neigh: 900, whistle: 500 }
 // 大音效：自动压低音乐（压低比例, 秒）
 const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
   caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0],
@@ -134,7 +134,7 @@ const PRIORITY = { step: 0, ui: 0, talk: 0, rustle: 1, reel: 1, hit: 1, coin: 1,
   bump: 0, pageTurn: 0, save: 1, splash: 1, treeShake: 1, rockSearch: 1, jump: 1, shopBell: 2, purchase: 2, itemGet: 3, encounter: 3,
   questAccept: 3, keyItem: 4, questComplete: 4, badge: 4, heal: 4, bossIntro: 4, legendIntro: 4, episode: 2,
   beamCharge: 2, beamFire: 3, houseFall: 3, dragonRoar: 4, dragonPurr: 2, ropeCut: 2, cagePry: 2, stoneShift: 2,
-  mountUp: 1, swim: 0, mountHum: 2, surge: 2 }
+  mountUp: 1, swim: 0, mountHum: 2, surge: 2, hoof: 0, neigh: 2, whistle: 1 }
 export const _tables = { RATE, AUTO_DUCK, PRIORITY, MAX_SFX }
 
 // ---------- 小工具 ----------
@@ -1358,6 +1358,30 @@ export function createAudio(opts = {}) {
       tone(G, { type: 'sine', f: 95, f2: 58, dur: 0.7, vol: 0.14, a: 0.06 })
       hiss(G, { type: 'lowpass', f: 700, f2: 1900, dur: 0.8, vol: 0.13, a: 0.14, buf: 'pink' })
       hiss(G, { type: 'bandpass', f: 2600, f2: 1600, dur: 0.6, vol: 0.05, q: 0.6, t: 0.35 })
+    },
+    // 马蹄：一声短短的「嗒」。路上脆，草地闷，沙地雪地软，木桥空空的，雨里带一点水声；落地的那一下更重
+    hoof: (G, o = {}) => {
+      const [f, bright, wet] = { road: [210, 1500, 0], grass: [135, 620, 0], soft: [110, 480, 0], wood: [185, 900, 0], wet: [140, 900, 1] }[o.ground] || [140, 700, 0]
+      const v = (o.accent ? 1.25 : 1) * (o.heavy ? 1.7 : 1), p = 0.94 + Math.random() * 0.12
+      tone(G, { type: 'sine', f: f * p, f2: f * 0.5, dur: o.heavy ? 0.13 : 0.07, vol: 0.13 * v })
+      hiss(G, { type: 'bandpass', f: bright * p, dur: 0.035, vol: 0.07 * v, q: 1.1 })
+      if (o.ground === 'wood') tone(G, { type: 'triangle', f: 320 * p, f2: 250, dur: 0.06, vol: 0.05 * v })
+      if (wet) hiss(G, { type: 'highpass', f: 2400, dur: 0.07, vol: 0.03, t: 0.02 })
+    },
+    // 嘶鸣：由高往下抖着落的一声；soft 是摸摸它时鼻子里轻轻的一声噗
+    neigh: (G, o = {}) => {
+      if (o.soft) { for (let i = 0; i < 5; i++) hiss(G, { type: 'lowpass', f: 520 - i * 50, dur: 0.05, vol: 0.07 - i * 0.008, t: i * 0.055, buf: 'pink' }); return tone(G, { type: 'triangle', f: 190, f2: 150, dur: 0.26, vol: 0.035, a: 0.04 }) }
+      for (let i = 0; i < 9; i++) {
+        const f = 980 - i * 62 + (i % 2 ? 90 : -40)
+        tone(G, { type: 'sawtooth', f, f2: f * 0.92, dur: 0.085, vol: 0.028 * (1 - i / 14), a: 0.012, t: i * 0.068 })
+        tone(G, { type: 'triangle', f: f * 0.5, f2: f * 0.47, dur: 0.085, vol: 0.05 * (1 - i / 14), a: 0.012, t: i * 0.068 })
+      }
+      hiss(G, { type: 'bandpass', f: 1500, f2: 700, dur: 0.6, vol: 0.03, q: 0.8, a: 0.05, buf: 'pink' })
+    },
+    // 吹口哨叫它：两声，后一声往上挑
+    whistle: G => {
+      tone(G, { type: 'sine', f: 1250, f2: 1500, dur: 0.13, vol: 0.055, a: 0.02 })
+      tone(G, { type: 'sine', f: 1400, f2: 2050, dur: 0.24, vol: 0.06, a: 0.02, t: 0.18 })
     },
     // 摇树：一阵更长更低的沙沙，加一下树干的闷响
     treeShake: G => {

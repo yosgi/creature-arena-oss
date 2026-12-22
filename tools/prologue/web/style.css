@@ -2796,14 +2796,34 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 /* 骑乘（mounts.js）：动作键上的图标、伙伴页的一行说明、缩略图上的小记号 */
 .actIcon[data-icon=ride]::before { content:"≈" }
 .actIcon[data-icon=land]::before { content:"↥" }
+.actIcon[data-icon=steed]::before { content:"Ω"; font-weight:900 }
+.actIcon[data-icon=down]::before { content:"↧" }
 .actIcon[data-icon=heart]::before { content:"♥" }
 .actIcon[data-icon=wave]::before { content:"☼" }
 .rideMark { display:inline-block; width:15px; height:15px; margin-right:4px; border-radius:50%; vertical-align:-2px; flex:none;
   background:#4fb4dc radial-gradient(circle at 50% 36%,#fff 0 3px,transparent 3.6px); box-shadow:inset 0 -5px #2c7fae,inset 0 0 0 1px #d9f5ff99 }
+.rideMark.land { background:#d9632f linear-gradient(#ffd98a,#ff9b45) no-repeat 50% 0/100% 45%; box-shadow:inset 0 -5px #9c3a22,inset 0 0 0 1px #ffe3b599;
+  -webkit-mask:none; position:relative }
+.rideMark.land::after { content:""; position:absolute; left:4px; top:3px; width:7px; height:8px; border:2px solid #fff6dc; border-bottom:0; border-radius:4px 4px 0 0; box-sizing:border-box }
+.rideLine.land { color:#ffeeda }
+.rideLine.land b { color:#ffc07a }
 .rideMark.wait, .rideLine.later .rideMark { filter:grayscale(1); opacity:.6 }
 .rideLine { display:flex; align-items:center; gap:4px; margin:6px 0; font-size:13px; line-height:1.5; color:#dff6ff }
 .rideLine b { margin-right:8px; color:#8fe0ff }
 .rideLine.later, .rideLine.later b { color:#a9b4b8 }
+
+.rideCards { display:grid; gap:6px; margin:6px 0 }
+.rideCard { display:flex; gap:12px; align-items:center; padding:5px 12px; border-radius:12px; background:#ffffff12; border:1px solid #ffffff1f }
+.ridePic { width:60px; height:60px; flex:none; display:grid; place-items:center }
+.ridePic img, .ridePic canvas { width:60px; height:60px; object-fit:contain; image-rendering:pixelated }
+.rideCard strong { display:block; font-size:16px }
+.rideCard strong em { margin-left:8px; font-style:normal; font-size:12px; opacity:.75 }
+.rideCard small { display:flex; align-items:center; margin:1px 0 }
+.rideCard p { margin:1px 0; font-size:13px; line-height:1.4 }
+.rideCard b { font-size:13px; color:#ffd98a }
+.rideCard.unridden .ridePic { opacity:.55 }
+.rideCard.unknown .ridePic { filter:brightness(0) invert(.8) opacity(.38) }
+.rideNote { font-size:12px; opacity:.8; margin:6px 0 }
 
 /* ---- 枫桥镇：小活动面板和坐车提示条（town_games.js） ---- */
 #ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }

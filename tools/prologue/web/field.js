@@ -452,7 +452,7 @@ export function withinInteraction(d, kind, inside=false) {
 }
 function reachableWild(m,x,y) {
   // 水里的只有骑着的人够得着；坐骑大，隔远一点也行。
-  if(m[19]) return !!state.players[seat].ride && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
+  if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
   return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild')
 }
 function catchLabel(m,p) {
@@ -515,7 +515,9 @@ function promptNear(x,y) {
     const d=Math.hypot(a*24+12-x,b*24+12-y)
     if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...actions.offerText(detail,extra)})
   }
-  if(state.scene.lines[seat] || state.players[seat].ride) return
+  // 骑着马也能说话、看路牌、进门（按下去它自己停住让人下来）；树、石头、水边、长椅这些要先下来。飞奔的时候什么都不提示，免得一路闪。
+  const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
+  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
     {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
@@ -529,7 +531,7 @@ function promptNear(x,y) {
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
   // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。
-  if(!indoor) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
+  if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,reach,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
@@ -540,7 +542,7 @@ function promptNear(x,y) {
   }
   // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
   // 人就在身边（不到一格半）时先说话，树和石头不抢。
-  if(!indoor && !offers.some(o=>o.kind==='talk' && o.d<30)) {
+  if(!indoor && !mounted && !offers.some(o=>o.kind==='talk' && o.d<30)) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
     // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
@@ -602,7 +604,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
-  const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind)
+  const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
@@ -612,7 +614,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     }
     el.hidden=!slot
   }
-  for(const [id,o] of rides) { $(id).dataset.quiet=o.what==='fish'||o.what==='pet'?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
+  for(const [id,o] of rides) { $(id).dataset.quiet=o.quiet?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
@@ -927,7 +929,7 @@ export function update(s,me) {
   }
   $('sneak').setAttribute('aria-pressed',p.sneak)
   $('sneak').textContent=p.sneak?'潜行中':'潜行'
-  $('sneak').hidden=!!p.ride
+  $('sneak').hidden=!!p.ride && !mounts.onLand(p)
   $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
     empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
@@ -987,7 +989,7 @@ export function tap(e) {
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
   }
-  if(state.players[seat].ride) {
+  if(state.players[seat].ride && !mounts.onLand(state.players[seat])) {
     // 骑着时点水面就往那边游，点水里的伙伴就靠过去。
     const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
     if(m) { selected=m[0]; return send('approach',m[0]) }
@@ -1469,8 +1471,8 @@ function guide(tab='next'){ keepFocus($('sheetBody'),()=>drawGuide(tab)) }
 function drawGuide(tab){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+skyName(a.sky,look(region))+' · '+(a.low?'退潮':'涨潮')+
-    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','local','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="ridesPage">坐骑</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
+  for(const page of ['next','local','friends','people','rides','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
@@ -1531,6 +1533,11 @@ function drawGuide(tab){
     if($('goMark'))$('goMark').disabled=mark[0]!==region
   }else if(tab==='people'){
     peoplePage(body,index,a,{art,ids,portrait,title})
+  }else if(tab==='rides'){
+    mounts.ridesPage(body,index,state.scene.book,a,imageTag)
+    fillIcons()
+    // 没遇到过的那几只，图还没载过。
+    art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('ridesPage')?.isConnected&&fillIcons()).catch(()=>{})
   }else if(a.school?.stolen){
     body.innerHTML=school.COVER+'<p class="journalHint">纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。</p>'
   }else{
@@ -1555,7 +1562,7 @@ function drawGuide(tab){
   school.paintPages(body)
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),mounts.ridesKey(index,state.scene.book,a),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden

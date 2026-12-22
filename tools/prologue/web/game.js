@@ -14,6 +14,7 @@ import { createAudio, chapterMusic, musicPlayer } from './audio.js'
 import { storyScene, fightSting, townSound, villageSound } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
+import { albumMark } from './mounts.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
 // 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
@@ -223,6 +224,7 @@ function journal(lead) {
       const lock = growth.gates?.[j]
       stage.textContent = lock ? 'Lv.' + lock + ' ？' : name
       stage.classList.toggle('locked', !!lock)
+      if (!lock) stage.insertAdjacentHTML('afterbegin', albumMark(world.index, name))
       entry.querySelector('.stages').append(stage)
     })
   }
