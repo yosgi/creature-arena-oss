@@ -1,0 +1,411 @@
+import tempfile
+import unittest
+from collections import deque
+from math import dist
+from pathlib import Path
+
+import saves
+import valley_story as V
+from encounter import member
+from journey import SPOTS, STEPS, TRACKS
+from regions import GATES, MAPS, SITES, SIGNS, Z, cell, center, clear, neighbours, sign_landing
+from rooms import Room
+from session import Adventure
+
+VALLEY = V.VALLEY
+
+
+class Village(unittest.TestCase):
+    solo = False
+
+    def setUp(self):
+        game = self.game = Adventure()
+        if self.solo:
+            game.solo = True
+        game.open_picker()
+        game.choose(0, [0])
+        if not self.solo:
+            game.choose(1, [1])
+        self.f = game.field
+        for i in (0, 1):
+            self.f.act(i, 'dismiss', None)
+
+    # ---- 帮手 ----
+    def put(self, i, x, y):
+        self.f.stop(i)
+        self.f.players[i].update(region=VALLEY, pos=center(x, y))
+
+    def open(self, i, key):
+        """走到地点旁边打开它。"""
+        f = self.f
+        s = f.nearest(i, key) if f.players[i]['region'] == VALLEY else None
+        s = s or next(dict(q) for q in f.spots_for(i, VALLEY) if q['id'] == key)
+        walls = f.walls(i, VALLEY)
+        spots = [(s['x'], s['y']), *neighbours(s['x'], s['y'])]
+        self.put(i, *next(q for q in spots if clear(center(*q), VALLEY, walls)))
+        f.act(i, 'site', key)
+        self.assertIsNotNone(f.panel[i], key)
+        return f.actions(i)
+
+    def pick(self, i, cmd):
+        point = self.f.actions(i)
+        self.assertIn(cmd, dict(point['buttons']))
+        self.f.act(i, 'resolve', [point['ticket'], cmd])
+
+    def run_for(self, seconds, dt=.1):
+        for _ in range(round(seconds/dt)):
+            self.f.tick(dt)
+
+    def text(self, i):
+        return self.f.actions(i)['text']
+
+    def seats(self):
+        return (0,) if self.solo else (0, 1)
+
+    def close(self):
+        for i in self.seats():
+            self.f.act(i, 'dismiss', None)
+
+    def enter(self):
+        for i in (0, 1):
+            self.put(i, 30, 33+(i and not self.solo))
+        self.f.tick(.05)
+        for i in self.seats():
+            self.assertEqual(V.ENTER, self.f.panel[i][0])
+        self.close()
+
+    def to_odd(self):
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.close()
+        self.open(0, V.ALU)
+        self.assertEqual('odd', self.f.valley_phase())
+        self.close()
+
+    def to_choice(self):
+        self.to_odd()
+        self.open(0, V.WELL)
+        self.close()
+        self.open(0, V.GRAVE)
+        self.f.act(0, 'dismiss', None)
+        for _ in range(400):
+            self.f.tick(.1)
+            if self.f.panel[0]:
+                break
+        self.assertEqual(V.GRAVE_TALK, self.f.panel[0][0])
+        self.close()
+        self.assertEqual('choice', self.f.valley_phase())
+        self.run_for(20)
+        self.assertTrue(self.f.valley_visible(V.FOX))
+
+    def look(self, i):
+        """看过那一天的回忆，停在选择上。"""
+        self.open(i, V.FOX)
+        if self.f.panel[i][0] == V.MEMORY:
+            self.pick(i, 'truth')
+        self.assertEqual(V.FOX, self.f.panel[i][0])
+
+    def vote(self, cmd):
+        for i in self.seats():
+            self.look(i)
+        for i in self.seats():
+            self.pick(i, cmd)
+
+    def win(self):
+        self.vote('stop')
+        self.pick(0, 'fight')
+        self.f.finish_trial(self.f.fights[0], 'A')
+
+    def morning(self):
+        self.win()
+        self.f.close_result(0)
+        self.run_for(.3)
+        for i in self.seats():
+            self.assertEqual(V.FAREWELL, self.f.panel[i][0])
+        self.close()
+        self.run_for(V.FADE_END+.5)
+
+
+class Story(Village):
+    def test_every_stage_until_the_choice(self):
+        f = self.f
+        self.enter()
+        self.assertEqual(V.GRANNY, f.goal(0)['id'])
+        self.open(0, V.GRANNY)
+        self.assertIn('拿一枝', self.text(0))
+        self.assertTrue(f.keepsake(0, V.FLOWER))
+        self.assertIsNone(f.keepsake(1, V.FLOWER))
+        view = f.trip_view(1)['valley']
+        self.assertEqual([1, 0], view['wear'])
+        self.assertEqual(0, view['give'][0])
+        self.open(1, V.GRANNY)
+        self.assertIn('拿一枝', self.text(1))
+        self.close()
+        self.assertEqual(V.ALU, f.goal(0)['id'])
+        self.open(0, V.ALU)
+        self.assertIn(V.ALU_LINE, self.text(0))
+        self.assertIn('有影子', self.text(0))
+        self.pick(0, 'more')
+        self.assertIn('先别声张', self.text(0))
+        self.assertNotIn('more', dict(f.actions(0)['buttons']))
+        self.assertEqual(V.WELL, f.goal(0)['id'])
+        self.open(1, V.WELL)
+        self.assertTrue(f.trip_view(0)['valley'].get('mirror'))
+        self.close()
+        self.assertEqual(V.GRAVE, f.goal(1)['id'])
+
+    def test_knocking_twice_also_gives_it_away(self):
+        self.enter()
+        self.open(0, V.GRANNY)
+        self.open(0, V.DOORS[0])
+        self.assertEqual('live', self.f.valley_phase())
+        first = self.text(0)
+        self.open(1, V.DOORS[0])
+        self.assertEqual('odd', self.f.valley_phase())
+        self.assertTrue(self.text(1).startswith(first))
+
+    def test_granny_walks_to_the_grave_by_herself(self):
+        self.to_odd()
+        f, seen = self.f, False
+        for _ in range(900):
+            f.tick(.1)
+            seen = seen or f.valley_granny.there() and f.valley_granny.goal == V.GRAVE_STAND and f.valley_fox.there()
+        self.assertTrue(seen)
+
+    def test_both_must_agree_and_can_change_their_minds(self):
+        self.to_choice()
+        f = self.f
+        self.look(0)
+        self.pick(0, 'stop')
+        self.assertNotIn(V.CHOICE, f.flags)
+        self.look(1)
+        self.assertIn('让它停下来', self.text(1).splitlines()[0])
+        self.pick(1, 'stay')
+        self.assertNotIn('village', f.flags)
+        self.look(1)
+        self.pick(1, 'stop')
+        self.assertEqual('stop', f.flags[V.CHOICE])
+        self.assertIn('fight', dict(f.actions(0)['buttons']))
+        self.pick(0, 'undo')
+        self.assertNotIn(V.CHOICE, f.flags)
+        self.assertEqual({'stop', 'stay', 'more'}, set(dict(f.actions(0)['buttons'])))
+
+    def test_losing_can_be_retried(self):
+        self.to_choice()
+        self.vote('stop')
+        self.pick(0, 'fight')
+        self.f.finish_trial(self.f.fights[0], 'B')
+        self.f.close_result(0)
+        self.assertNotIn('village', self.f.flags)
+        self.open(0, V.FOX)
+        self.assertIn('fight', dict(self.f.actions(0)['buttons']))
+
+    def test_stopping_fades_the_village_and_the_fox_joins_once(self):
+        self.to_choice()
+        f = self.f
+        self.win()
+        self.assertEqual(V.STOP, f.flags['village'])
+        self.assertTrue(f.open_track('village'))
+        f.close_result(0)
+        self.run_for(.3)
+        self.assertEqual('farewell', f.valley_phase())
+        self.close()
+        day = f.life.day(f.now)
+        self.run_for(1)
+        self.assertEqual('fading', f.valley_phase())
+        before = f.players[0]['pos'][:]
+        f.act(0, 'move', center(20, 33))
+        self.run_for(5)
+        self.assertEqual(before, f.players[0]['pos'])
+        # 村尾的房子已经散了，村口的还在。
+        far, near = V.VILLAGE['houses'][0], V.VILLAGE['houses'][-1]
+        self.assertNotIn(tuple(far), f.valley_walls())
+        self.assertIn(tuple(near), f.valley_walls())
+        self.run_for(V.FADE_END)
+        self.assertEqual('ruin', f.valley_phase())
+        self.assertEqual(day+1, f.life.day(f.now))
+        self.assertEqual(6, int(f.life.hour(f.now)))
+        for i in (0, 1):
+            self.assertEqual(V.DAWN, f.panel[i][0])
+        self.run_for(9)
+        self.assertLess(min(dist(f.valley_fox.pos, p['pos']) for p in f.players), 36)   # 走过来，坐在身边
+        balls = f.life.bags[1]['balls']
+        self.pick(0, 'pet')
+        self.assertEqual(0, f.trip_view(1)['valley']['pet'][0])
+        self.pick(1, 'join')
+        self.assertEqual(balls, f.life.bags[1]['balls'])
+        self.run_for(15)
+        self.assertFalse(f.valley_visible(V.FOX))
+        self.assertEqual([0, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
+
+    def test_the_fox_waits_at_the_grave(self):
+        self.to_choice()
+        self.morning()
+        self.pick(0, 'later')
+        self.close()
+        self.run_for(20)
+        self.open(0, V.FOX)
+        self.pick(0, 'join')
+        self.assertTrue(self.f.shared_story_claimed('village'))
+        self.assertEqual('ninetales', self.f.books[0][-1]['form'])
+
+    def test_staying_changes_the_valley_the_next_day(self):
+        self.to_choice()
+        f = self.f
+        self.vote('stay')
+        self.assertEqual(V.LEAVE, f.flags['village'])
+        self.assertTrue(f.open_track('village'))
+        self.assertEqual(V.STAY, f.panel[1][0])
+        self.close()
+        self.put(0, 9, 32)
+        self.run_for(30)
+        self.assertEqual(V.SEND, f.panel[0][0])
+        self.close()
+        # 天过去了，但还有人在山谷里：不会在眼前忽然换样子。
+        f.life.offset += 24*20
+        self.run_for(1)
+        self.assertEqual('kept', f.valley_phase())
+        for p in f.players:
+            p.update(region=Z('tide_town'), pos=center(30, 25))
+        self.run_for(1)
+        self.assertEqual('rest', f.valley_phase())
+        self.open(0, V.FOX)
+        self.assertIn('干了的花', self.text(0))
+        self.assertEqual({'pet', 'lay'}, set(dict(f.actions(0)['buttons'])))
+        self.pick(0, 'lay')
+        self.assertIn(V.LAID, f.flags)
+        self.open(0, V.FOX)
+        self.assertNotIn('lay', dict(f.actions(0)['buttons']))
+        self.assertFalse(f.shared_story_claimed('village'))
+
+    def test_guest_and_the_note(self):
+        f = self.f
+        self.enter()
+        for part in ('灯塔', '有人劝', '灯塔'):
+            self.open(0, V.GUEST)
+            self.assertIn(part, self.text(0))
+        self.assertFalse(f.valley_visible(V.NOTE))
+        for end, phase in ((V.STOP, 'ruin'), (V.LEAVE, 'rest')):
+            f.flags.update({'village': end, V.REST: '1'})
+            self.assertEqual(phase, f.valley_phase())
+            self.assertFalse(f.valley_visible(V.GUEST))
+            self.assertIn('往北走', self.open(0, V.NOTE)['text'])
+
+    def test_narration_is_never_taken_for_a_speaker(self):
+        self.to_choice()
+        f, names = self.f, {p['name'] for p in self.f.players}
+        people = names | {'主角 A', '主角 B', '旁白', '阿禄', '绯婆婆', '孩子', '阿谷', '旅人', '屋里的人'}
+        for phase in ('live', 'odd', 'choice', 'kept', 'ruin', 'rest'):
+            f.valley_phase = lambda phase=phase: phase
+            for key in V.STORY:
+                f.panel[0] = (key, 999)
+                point = f.valley_point(0, key, 999)
+                self.assertLessEqual(len(point['dialogue']), 3, (phase, key))
+                for row in point['dialogue']:
+                    self.assertIn(row['speaker'], people, (phase, key))
+
+
+class Alone(Village):
+    solo = True
+
+    def test_one_player_decides_alone(self):
+        self.to_choice()
+        self.morning()
+        self.assertEqual(V.DAWN, self.f.panel[0][0])
+        self.pick(0, 'join')
+        self.assertTrue(self.f.shared_story_claimed('village'))
+
+
+class Ground(Village):
+    def reach(self, start):
+        walls, todo, seen = self.f.valley_walls(), deque([start]), {start}
+        while todo:
+            for q in neighbours(*todo.popleft()):
+                if q not in seen and clear(center(*q), VALLEY, walls):
+                    seen.add(q)
+                    todo.append(q)
+        return seen
+
+    def test_houses_and_ruins_leave_every_place_reachable(self):
+        f, start = self.f, sign_landing(VALLEY)
+        whole = self.reach(start)
+        f.flags['village'] = V.STOP
+        ruined = self.reach(start)
+        # 房子没了只会多出路来；墙基不会把谁关住。
+        self.assertLessEqual(whole, ruined)
+        self.assertLessEqual({q for n in range(len(V.DOORS)) for q in V.house_cells(n)-V.ruin_cells(n)}, ruined)
+        for seen in (whole, ruined):
+            for g in GATES[VALLEY]:
+                self.assertIn((g['x'], g['y']), seen)
+            for key in V.SPOT_KEYS-{V.FOX}:
+                s = SPOTS[key]
+                self.assertTrue({(s['x'], s['y']), *neighbours(s['x'], s['y'])} & seen, key)
+        for at in (V.MOUTH, V.FOX_MOUTH, V.GRAVE_STAND, V.FOX_GRAVE, V.TRACK_STAND, *V.STROLL):
+            self.assertIn(at, whole)
+        self.assertFalse([q for q in SITES[VALLEY] if V.inside(q)])
+
+    def test_spots_stay_where_they_were_drawn(self):
+        for n, (x, y) in enumerate(V.VILLAGE['houses']):
+            self.assertEqual((x, y+1), (SPOTS[V.DOORS[n]]['x'], SPOTS[V.DOORS[n]]['y']))
+        for key, at in ((V.WELL, 'well'), (V.GRAVE, 'grave'), (V.GUEST, 'bench'), (V.TRACK, 'track'), (V.KIDS, 'stone')):
+            self.assertEqual(V.VILLAGE[at], (SPOTS[key]['x'], SPOTS[key]['y']))
+        self.assertEqual(V.FOX_MOUTH, (SPOTS['village']['x'], SPOTS['village']['y']))
+
+
+class Saves(Village):
+    def reload(self):
+        with tempfile.TemporaryDirectory() as folder:
+            old, new = Room(), Room()
+            old.path = new.path = Path(folder)/'room.json.gz'
+            old.game, old.tokens = self.game, ['a', 'b']
+            saves.checkpoint(old)
+            self.assertTrue(saves.restore(new, 'a'))
+            self.game, self.f = new.game, new.game.field
+            self.f.offline = [False, False]
+
+    def test_old_choices_load_into_the_matching_stage(self):
+        f = self.f
+        for flags, bond, phase in (({'village': '散去幻境', 'well': 'x', 'flowers': 'x'}, False, 'ruin'),
+                                   ({'village': '保留幻境'}, False, 'rest'), ({}, True, 'ruin'), ({'well': 'x'}, False, 'live')):
+            self.setUp()
+            self.f.flags.update(flags)
+            if bond:
+                self.f.add_mon(1, dict(member('vulpix', 9, VALLEY), form='ninetales', bond='village'))
+            self.reload()
+            self.assertEqual(phase, self.f.valley_phase(), flags)
+            self.assertEqual('village' in flags or bond, self.f.open_track('village'))
+            if bond:
+                self.assertFalse(self.f.valley_visible(V.FOX))
+        self.assertIsNotNone(f)
+
+    def test_a_player_saved_inside_a_house_gets_out(self):
+        self.put(0, *V.VILLAGE['houses'][1])
+        self.reload()
+        self.assertNotIn(cell(self.f.players[0]['pos']), self.f.walls(0, VALLEY))
+
+    def test_leaving_after_the_win_replays_the_farewell(self):
+        self.to_choice()
+        self.win()
+        self.reload()
+        self.assertEqual('farewell', self.f.valley_phase())
+        for i in (0, 1):
+            self.put(i, 26, 33)
+        self.run_for(.3)
+        self.assertEqual(V.FAREWELL, self.f.panel[0][0])
+
+
+class Tables(unittest.TestCase):
+    def test_cards_only_use_known_flags(self):
+        known = {v for k, v in vars(V).items() if k.isupper() and isinstance(v, str)}
+        for key, card in V.CARDS.items():
+            self.assertIn(key, SPOTS)
+            self.assertEqual({'name', 'look', 'zone', 'line', 'moments'}, set(card))
+            for row in card['moments']:
+                self.assertIn(row[0], known)
+        self.assertEqual([], STEPS['village'])
+        self.assertEqual(1, sum(t[0] == 'village' for t in TRACKS))
+        self.assertIn('village', MAPS[VALLEY])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -191,7 +191,7 @@ class Journey(unittest.TestCase):
 
     def test_solutions(self):
         f=self.f
-        for key in ('stone','timber','bridge','desk','photo','flute','road','well','flowers'):
+        for key in ('stone','timber','bridge','desk','photo','flute','road'):
             self.do(key,'help')
         self.assertNotIn('bridge',f.flags)
         f.now+=13
@@ -201,11 +201,10 @@ class Journey(unittest.TestCase):
         self.assertTrue(f.open_track('school'))
         self.assertTrue(f.open_track('bridge'))
         self.assertTrue(f.open_track('road'))
-        self.do('village','keep')
-        self.do('village','reveal',1)
-        self.assertNotIn('village',f.flags)
-        self.do('village','reveal')
-        self.assertTrue(f.open_track('village'))
+        # 赤岩谷的两种选择都会开古道，过程见 test_valley_story.py。
+        for end in ('散去幻境','保留幻境'):
+            f.flags['village']=end
+            self.assertTrue(f.open_track('village'))
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f

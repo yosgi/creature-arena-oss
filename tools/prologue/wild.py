@@ -52,6 +52,8 @@ from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
+# 赤岩谷《没有影子的村庄》：村子和墙基两种样子、两种结局（valley_story.py）。
+from valley_story import ValleyStory, VALLEY, FAREWELL as VALLEY_FAREWELL, VILLAGE_CELLS
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -176,7 +178,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, ValleyStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -227,6 +229,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_signs()
         self.init_tide_story()
         self.init_lake()
+        self.init_valley()
         self.init_ranch()
         self.init_ch1()
         self.init_ch2()
@@ -481,6 +484,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
             self.tide_open(i,done['lakeStory'])
+        if done and done.get('valleyStory'):
+            self.valley_told.add(i)
+            self.tide_open(i,VALLEY_FAREWELL)
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
@@ -611,6 +617,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
+        if z==VALLEY:walls|=self.valley_walls()
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
@@ -619,6 +626,11 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             walls.update((g['x'],g['y']) for g in GATES[z]
                          if g['kind']=='gate' and not self.gate_open(z,g['to'],revealed))
         return walls
+
+    def wild_walls(self,z):
+        # 野生伙伴不进赤岩谷的旧村子。
+        walls=FieldSkills.wild_walls(self,z)
+        return set(walls)|VILLAGE_CELLS if z==VALLEY else walls
 
     def interact(self,i,value):
         p=self.players[i]
@@ -785,7 +797,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
-        if self.lake_rides[i]:
+        if self.lake_rides[i] or self.valley_watching(i):
             return
         if action == 'run':
             # 「一直跑」是个人设置，对战中也能改。带布尔值时直接设定（客户端按本地记住的设置同步），否则切换。
@@ -927,7 +939,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         # 好斗的伙伴扑它会开出一场没人载入的对战，最后以连接中断收场。
         return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
-                    self.panel[i] or self.lurk[i] or self.invite)
+                    self.panel[i] or self.lurk[i] or self.invite or self.valley_watching(i))
 
     def temperament(self,m,near,dt,i):
         z=m['region']
@@ -1029,8 +1041,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch4()
         self.tick_ch5()
         self.tick_lake()
+        self.tick_valley()
         for i,p in enumerate(self.players):
-            if self.lake_rides[i]:
+            if self.lake_rides[i] or self.valley_watching(i):
                 continue
             x,y = p['pos']
             z=p['region']

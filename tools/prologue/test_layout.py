@@ -28,10 +28,12 @@ CRAMPED = {(Z('room.maple_station'), frozenset(pair)) for pair in
 # 废网与泉眼相邻，渡口仍留在可以骑乘的栈道上。
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
+# 赤岩谷里不会同时出现的点：绯婆婆在的时候九尾只跟着她，旅人走了才留下纸条（valley_story.valley_visible）。
+NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('valley_guest', 'valley_note')]}
 # CRAMPED 里的点对至少也要隔这么远。
 CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
-MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'photo', 'flowers', 'nest', 'flute',
+MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'photo', 'nest', 'flute',
                'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
                'hatch_nest', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']
@@ -146,6 +148,8 @@ class Separation(unittest.TestCase):
         for z, items in points().items():
             for a, b in itertools.combinations(items, 2):
                 n = need(a, b)
+                if frozenset((a[4], b[4])) in NEVER_TOGETHER:
+                    continue
                 if (z, frozenset((a[4], b[4]))) in CRAMPED:
                     n = CRAMPED_FLOOR
                 if cheb(a[2], b[2]) < n:

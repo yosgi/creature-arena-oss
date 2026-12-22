@@ -4,6 +4,8 @@ from tide_story import STORY_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
+import valley_story
+from valley_story import STORY as VALLEY_STORY, SPOT_KEYS as VALLEY_SPOTS
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS,partner_rarity
@@ -35,7 +37,6 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
 spot('bay',Z('shipwreck_bay'),34,35,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
 spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
 spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
-spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
 spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
 spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
@@ -88,7 +89,6 @@ for n,(x,y) in enumerate([(26,34),(40,35),(44,36)]):
 for row in [
     ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,23,'撕掉一角的照片'),
     ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
-    ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',38,32,'重复落下的花束'),
     ('flute','windmill_meadow',33,19,'磨坊外的竹笛'),('nest','evergreen_wood',38,21,'嗡嗡作响的蜂巢'),
     ('spring','starfall_lake',32,31,'发黑的泉眼'),('reed','tide_town',30,26,'芦苇中的小包'),
     ('rock','rocky_shore',30,24,'松动的岩壁'),('lamp','moonview_cave',34,26,'熄灭的矿灯'),
@@ -269,8 +269,6 @@ CLUES={
     'photo':'照片背面写着「阿影和我，放学后」。最右边的影子多了一双耳朵。',
     'stone':'背起一块刻着桥墩编号的石头。远处传来腕力的叫声。',
     'timber':'这截松木正好能搭上对岸。怪力朝你挥了挥手。',
-    'well':'井底只有天空。你明明就站在井边。',
-    'flowers':'一枝花还没落地，另一枝一模一样的花又从她手里滑了下来。',
     'flute':'吹一下，山路那边的鼾声就停一阵。',
     'nest':'蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。',
     'spring':'捞起泉眼里的废网。水底有一枚浅蓝色的脚印。',
@@ -278,12 +276,11 @@ CLUES={
     'fruit':'老果树上挂着熟透的蜜果，蜂蜜味就是从这儿飘过去的。摘一颗带去枫树林，也许能把岩爪獾引开。',
 }
 STEPS={'bay':['net0','net1','net2'],'school':['desk','photo'],'bridge':['stone','timber'],
-       'village':['well','flowers'],'road':['flute'],'hollow':['honey','fruit']}
+       'village':[],'road':['flute'],'hollow':['honey','fruit']}
 DETAIL={
     'bay':'它一次次折回浅滩。退潮时，断桅附近有几张网在动。',
     'school':'草地上有人数到了九。课桌和照片散落在旧校舍的两侧。',
     'bridge':'它把石头往对岸推。山上还缺一块石料和一截横梁。',
-    'village':'卖花人第三次从井旁经过，手里还是那一束花。',
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
     'tide':'馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」',
     'wind':'风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」',
@@ -357,6 +354,8 @@ chapter3.register(_sys.modules[__name__])
 chapter4.register(_sys.modules[__name__])
 # ---- 第五章（雷鸣峡谷、断崖风道、废弃研究所外院）：地点、精英足迹和文案登记在 chapter5.register。----
 chapter5.register(_sys.modules[__name__])
+# ---- 赤岩谷《没有影子的村庄》：地点登记在 valley_story.register。----
+valley_story.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -423,7 +422,6 @@ class Expedition(Release):
         self.ambush={}
         self.build_at=0
         self.road_move=None
-        self.ballots={}
         self.next_search=[0,0]
         self.lurk=[None,None]
         self.staff_approach=[None,None]
@@ -663,7 +661,7 @@ class Expedition(Release):
     def open_track(self,key):
         if key=='road' and self.tide_story['active']:
             return self.road_ready()
-        return key in self.flags and self.flags[key]!='保留幻境'
+        return key in self.flags
 
     def start_weather(self):
         h=self.life.hour(self.now)
@@ -702,6 +700,7 @@ class Expedition(Release):
         if k in CH1_STORY:return self.ch1_visible(k)
         if k in CH2_VISIBLE:return self.ch2_visible(k)
         if k in FARM_STORY:return self.farm_visible(k)
+        if k in VALLEY_SPOTS:return self.valley_visible(k)
         if k in CH3_STORY:return self.ch3_visible(k)
         if k in CH4_STORY:return self.ch4_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
@@ -725,6 +724,9 @@ class Expedition(Release):
             point=dict(s)
             if k in FARM_STORY:
                 out.append(self.farm_point(point))
+                continue
+            if k in VALLEY_SPOTS:
+                out.append(self.valley_spot(point))
                 continue
             if k == LAKE_NET:
                 point.update(kind='story',form='lapras',label='废网')
@@ -758,7 +760,6 @@ class Expedition(Release):
                 else:
                     point.update(x=ROAD_AWAKE[0],y=ROAD_AWAKE[1])
             if k=='hollow' and k in self.flags:point.update(x=s['x']+2)
-            if k=='village' and self.flags.get(k)=='散去幻境':point['form']=''
             if k == 'spring' and self.tide_story['active']:
                 point['lakeSpring'] = 'clear' if LAKE_NET in self.flags else 'dark'
                 out.append(point)
@@ -852,6 +853,7 @@ class Expedition(Release):
         self.ticket+=1
         self.panel[i]=(key,self.ticket)
         if key in FARM_STORY:self.farm_met(i,key)
+        if key in VALLEY_SPOTS:self.valley_inspected(i,key)
 
     def actions(self,i):
         key,ticket=self.panel[i]
@@ -861,6 +863,8 @@ class Expedition(Release):
             return self.ranch_point(i,key,ticket)
         if key in FARM_STORY:
             return self.farm_panel(i,key,ticket)
+        if key in VALLEY_STORY:
+            return self.valley_point(i,key,ticket)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
             return self.tide_point(i,key,ticket)
         s=SPOTS[key]
@@ -962,17 +966,12 @@ class Expedition(Release):
                     elif all(g in self.flags for g in chapter4.GEARS):text+='\n两枚旧齿轮都找到了。修船坊的阿岸也许修得好。'
                     elif score:text+='　齿轮 '+str(score)+' / 2'
                     else:text+='\n钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。'
-                elif key=='village' and score==2:
-                    text='留下村庄，或让古道重现。决定会一直保留。'
-                    add('keep','保留幻境')
-                    add('reveal','散去幻境')
                 elif score==len(steps):add('help',{'bay':'放下精灵球','bridge':'一起搭桥'}[key])
                 elif score:text+='　已找到 '+str(score)+' / '+str(len(steps))
-                if self.flags.get(key)=='保留幻境':text='卖花人递来一束新花。这次她没有松手。'
-            if s['form'] and not (key=='village' and self.flags.get(key)=='散去幻境'):
+            if s['form']:
                 lead=self.players[i]['lead']
                 text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
-            if key not in self.busy_sites and not (key=='village' and self.flags.get(key)=='散去幻境'):
+            if key not in self.busy_sites:
                 if len(self.kept(i))>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
                 if s.get('duo'):
                     # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
@@ -1014,6 +1013,8 @@ class Expedition(Release):
             return self.ranch_resolve(i,key,cmd)
         if key in FARM_STORY:
             return self.farm_resolve(i,key,cmd)
+        if key in VALLEY_STORY:
+            return self.valley_resolve(i,key,cmd)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
             return self.tide_resolve(i,key,cmd)
         s=self.nearest(i,key)
@@ -1062,11 +1063,6 @@ class Expedition(Release):
             self.add_mon(i,dict(member(ROOT[s['form']],self.spot_level(i,s),s['z']),form=s['form'],bond=key),source='befriend',rare=True)
             return self.notice(i,FORMS[s['form']]+'愿意同行了。')
         if key in self.flags or key in self.busy_sites:return
-        if key=='village' and not self.solo:
-            self.ballots[i]=cmd
-            if self.ballots.get(1-i)!=cmd:
-                self.notice(1-i,'好友想'+('保留幻境' if cmd=='keep' else '散去幻境')+'，来村口看看吧。')
-                return self.notice(i,'等好友也做出相同的决定。')
         if cmd=='snack':
             if self.life.bags[i]['bread']<1:return
             self.life.bags[i]['bread']-=1
@@ -1074,7 +1070,7 @@ class Expedition(Release):
             self.build_at=self.now+12
             return self.announce('怪力扛起横梁。桥下传来一声回应。')
         note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','school':'阿影从最后一张课桌下钻了出来。放学小路通了。',
-              'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
+              'road':'它翻了个身，挪到路边睡着了。',
               'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。',
               'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
               'hollow':'岩爪獾闻着蜜果的香味走开了。树洞里滚出一颗沾着落叶的蛋。',
@@ -1327,6 +1323,8 @@ class Expedition(Release):
         self.ch4_after_trial(trial,outcome)
         # 第五章：铁索桥上发起的劲敌对战记成第三次劲敌战；编号 07 打赢算结束。
         self.ch5_after_trial(trial,outcome)
+        # 赤岩谷：打赢九尾，关掉结算就是绯婆婆的告别。
+        self.valley_after_trial(trial,outcome)
 
     def grow_team(self,i,used,target,lead=None,bench=True):
         """打赢以后给队伍发经验。上场过的（used）拿全额，同队没上场的拿 BENCH_SHARE 倍的跟队经验。
@@ -1554,6 +1552,7 @@ class Expedition(Release):
         self.ch3_decorate(i,spots)
         self.ch4_decorate(i,spots)
         self.ch5_decorate(i,spots)
+        self.valley_decorate(i,spots)
         for s in spots:
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
@@ -1569,7 +1568,7 @@ class Expedition(Release):
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],
-                    **self.lake_view(z),
+                    **self.lake_view(z), **self.valley_view(i),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),

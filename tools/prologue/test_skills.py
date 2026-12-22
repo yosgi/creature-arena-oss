@@ -12,6 +12,7 @@ from regions import Z, GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, 
 from rooms import Room
 from skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
 from wild import Field
+from valley_story import VALLEY
 
 
 def everything(z):
@@ -352,6 +353,7 @@ class Rules(unittest.TestCase):
         for o in OBSTACLES:
             f = self.f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
             f.grace = [1e9, 1e9]
+            f.seen[0]['valley_enter'] = 1  # 走进赤岩谷的村子会先弹一段对话
             f.add_mon(0, member('machop', 4, o['z']))
             f.party[0] = [1, 0] if o['kind'] != 'cut' else [0, 1]
             self.stand(0, o)
@@ -541,7 +543,8 @@ class Saves(unittest.TestCase):
             self.assertEqual([{}, {}], ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in range(OUTDOORS):
-                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)))
+                village = ff.valley_walls() if z == VALLEY else set()
+                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-village))
             ff.tick(.075)
 
     def test_bad_skill_data_is_ignored(self):

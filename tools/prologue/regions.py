@@ -648,6 +648,27 @@ for y, start, end in ((29,39,45),(30,39,45),(31,40,44)):
     row = lake_rows[y]
     assert set(row[start:end]) == {'~'}
     lake_rows[y] = row[:start] + '.'*(end-start) + row[end:]
+# 赤岩谷的旧村子（valley_story.py）：一条东西向的街、街南北两排房子。房子不写进 rows，
+# 因为同一块地有时是村子、有时只剩墙基；哪些格子过不去由 valley_story 按当时的样子算（Field.walls）。
+RED_ROCK = Z('red_rock_valley')
+VILLAGE = dict(
+    rect=(5, 27, 31, 39),                  # 村子的范围（格，两端都算）：黄昏只罩在这里面
+    houses=((9, 37), (14, 31), (20, 31), (20, 37), (26, 37), (26, 31)),   # 门前中间那一格的上一格；从村尾数到村口
+    well=(16, 35), grave=(20, 29), bench=(30, 31), lamp=(31, 30), oven=(23, 35), rack=(23, 37),
+    stone=(11, 33), field=(29, 28, 32, 30), track=(5, 32))
+village_rows = [list(row) for row in MAPS[RED_ROCK]['rows']]
+for x, y in ((18, 29), (19, 29), (20, 29), (19, 30), (20, 30), (9, 37), (11, 37)):
+    village_rows[y][x] = '.'               # 房子和坟前要走得过去，挪开几块石头
+for y, start, end in ((32, 5, 31), (33, 5, 31), (38, 18, 29)):
+    village_rows[y][start:end] = '='*(end-start)
+for y in range(34, 39):
+    village_rows[y][17] = '='
+MAPS[RED_ROCK]['rows'] = [''.join(row) for row in village_rows]
+MAPS[RED_ROCK]['village'] = VILLAGE
+# 村里不出野生伙伴：坟前、井边和街上都是说话的地方。
+SITES[RED_ROCK][:] = [q for q in SITES[RED_ROCK]
+                      if not (VILLAGE['rect'][0]-1 <= cell(q)[0] <= VILLAGE['rect'][2]+1
+                              and VILLAGE['rect'][1]-1 <= cell(q)[1] <= VILLAGE['rect'][3]+1)]
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 
