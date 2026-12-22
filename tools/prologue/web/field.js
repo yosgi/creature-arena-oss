@@ -659,7 +659,8 @@ export function openMenu(page='bag') {
   entry[2]()
   $('sheetBody').scrollTop=0
   if(!sheet.open)sheet.showModal()
-  else if(document.activeElement.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+  // 浏览器总把焦点给第一个标签（背包）：挪到正开着的这一页。
+  if(document.activeElement?.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
 }
 // 在手柄和键盘之间换了：把开着的界面上写的键改过来。
 export function keysChanged() {

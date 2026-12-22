@@ -273,6 +273,28 @@ class Wiring(unittest.TestCase):
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
 
+    PAGE = """
+      const p=await import(%s)
+      const el=(id,y,o={})=>({id,textContent:id,classList:{contains:c=>c==='gold'&&!!o.gold},
+        closest:s=>o.tab&&s.includes('.tripTabs')?{}:null,
+        matches:s=>s==='.tripTabs > .gold'?!!(o.tab&&o.gold):s.includes('[data-buy]')&&!!o.buy,
+        getBoundingClientRect:()=>({left:0,right:100,width:100,top:y,bottom:y+20,height:20})})
+    """ % json.dumps((WEB / 'pad.js').as_uri())
+
+    def test_a_page_with_only_the_way_out_focuses_its_open_tab(self):
+        """手记里能停的只剩「返回」时，光标停在开着的那一页：刚打开就按 A 不会把手记关掉。"""
+        r = self.run_node(self.PAGE + """
+          const back=el('closeSheet',200), open=el('nextPage',0,{tab:1,gold:1}), other=el('localPage',0,{tab:1})
+          console.log(JSON.stringify([p.preferred([other,open,back]).id,p.preferred([open,el('row',50),back]).id,
+            p.preferred([el('buy',50,{buy:1,gold:1}),back]).id]))""")
+        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)   # 商店仍停在返回，不停在购买上
+
+    def test_down_from_the_way_out_wraps_to_the_first_item(self):
+        r = self.run_node(self.PAGE + """
+          const back=el('closeSheet',200), tab=el('nextPage',0,{tab:1}), buy=el('buy',50,{buy:1}), list=[tab,buy,back]
+          console.log(JSON.stringify([p.step(list,back,'down').id,p.step(list,back,'up').id,p.step([back],back,'down')]))""")
+        self.assertEqual(['buy', 'buy', None], r)
+
 
 if __name__ == '__main__':
     unittest.main()

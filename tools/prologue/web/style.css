@@ -1188,7 +1188,7 @@ input::placeholder {
 #atlas canvas { width:150px; height:90px; display:block; border-radius:7px; image-rendering:pixelated }
 #atlas span {
   position:absolute; left:7px; bottom:7px; padding:0 6px; border-radius:7px;
-  background:#0b1d23c4; font-size:11px; line-height:17px; text-shadow:0 1px 0 #0b1d23;
+  background:#0b1d23c4; font-size:12.5px; line-height:18px; text-shadow:0 1px 0 #0b1d23;
 }
 .indoors #atlas span { position:static; background:none }
 #fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
@@ -1282,7 +1282,7 @@ input::placeholder {
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
   /* 其余常用按钮的键，和 game.js 的键盘一致。 */
-  html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet)::after {
+  html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
     display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
   }
@@ -1291,7 +1291,8 @@ input::placeholder {
   html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
   html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
   html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
-  html:not([data-couch],[data-gamepad]) #storyNext::after { content:"E" }
+  /* 剧情框只有一个能选的按钮时，E 就是它。 */
+  html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
   html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
   /* 电脑上不画屏幕摇杆；真的用手指点了（data-touch）才出来。 */
   html:not([data-touch]) #ui .stick { display:none }
@@ -2507,7 +2508,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet .regionMap { min-width:0; grid-template-rows:repeat(var(--map-rows),minmax(42px,auto)) }
 #fieldSheet .regionTile { margin:1px; padding:2px; gap:0; border-radius:5px }
 #fieldSheet .regionTile strong { font-size:clamp(10px,1.15vw,14px); overflow-wrap:anywhere }
-#fieldSheet .regionTile small { font-size:9px; white-space:normal }
+#fieldSheet .regionTile small { font-size:clamp(9px,.85vw,12px); white-space:normal }
 #fieldSheet .regionIcon { width:22px; height:22px }
 #fieldSheet #fullMap .mapGoalHint { max-height:92px }
 #fieldSheet #fullMap .mapGoalHint canvas { max-height:72px; width:auto }

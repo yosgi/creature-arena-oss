@@ -81,7 +81,9 @@ export function preferred(list) {
   // 整页都不能放生时也停在第一行（按 A 只会说明原因）。
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))
   if (row) return row
-  return list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
+  const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
+  // 整页只剩「返回」能停（手记）：停在正看着的那一页的标签上，不然刚打开按 A 就关掉了。
+  return first?.id === 'closeSheet' && list.find(el => el.matches('.tripTabs > .gold')) || first
 }
 
 export function step(list, from, dir) {
@@ -99,6 +101,9 @@ export function step(list, from, dir) {
     const s = Math.max(0, along) + across * 2.2
     if (s < score) { score = s, best = el }
   }
+  // 「返回」在最底下，再按下就绕回这一页的第一项（商店默认停在返回，不绕就像按了没反应）。
+  if (!best && dir === 'down' && from.id === 'closeSheet')
+    return list.find(el => el !== from && !el.closest('#fieldMenuTabs, .tripTabs')) || null
   return best
 }
 
