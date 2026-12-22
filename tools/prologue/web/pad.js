@@ -10,10 +10,13 @@ export const COUCH_KEYS = {
   1: { A: 'F', B: 'G', X: 'R', Y: 'T', LB: 'Q', RB: 'E', LT: 'Z', RT: 'C', L3: 'Tab', Start: 'Tab' },
   2: { A: 'K', B: 'L', X: 'I', Y: 'O', LB: 'U', RB: 'P', LT: 'J', RT: 'M', L3: '回车', Start: '回车' },
 }
+// 单人用键盘时菜单里的换页键（game.js 的 menuKey）。野外按钮上的键由 style.css 标。
+const SOLO_KEYS = { LB: 'Q', RB: 'E', LT: 'Z', RT: 'C' }
 // 界面上该写哪个键：手柄写 A / B / X / Y；同屏的座位正用键盘时写键盘上真正要按的那个。
 export function keyName(key) {
-  const root = globalThis.document?.documentElement, seat = root?.dataset?.couch
-  return seat && !root.hasAttribute('data-gamepad') ? COUCH_KEYS[seat]?.[key] || key : key
+  const root = globalThis.document?.documentElement
+  if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
+  return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
 }
 // 写死在界面里的键位小标：data-keycap 记手柄上的名字，换了设备时由 refreshKeycaps 改字。
 export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'

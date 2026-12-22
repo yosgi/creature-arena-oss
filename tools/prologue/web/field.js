@@ -199,6 +199,14 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     (id==='gymGreeting'?'':'<button class="talkBack padOnly">返回</button>')+'</footer></section>'
   const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
+  // 连按确认翻到选项这一步时先停半拍，免得顺手选中（和剧情对话的 CHOICE_HOLD 一样，一直连按就一直不算）。
+  let openAt=0
+  options.addEventListener('click',e=>{
+    if(performance.now()>=openAt)return
+    openAt=performance.now()+CHOICE_HOLD
+    e.stopImmediatePropagation()
+    e.preventDefault()
+  },true)
   if(choices.length===1||optional){
     const later=document.createElement('button')
     later.textContent='稍后再说'
@@ -221,9 +229,14 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     options.hidden=false
     if(back&&options.querySelector('.talkBack'))back.hidden=true
     pad.clear()
+    openAt=performance.now()+CHOICE_HOLD
+    // 「继续」收起后光标别丢：键盘接着就能用方向键选（手柄下一帧自己会找）。
+    if(!document.documentElement.dataset.couch)options.querySelector('button')?.focus({preventScroll:true})
     return true
   }
   next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
+  // 点对话的文字也能翻页，和剧情对话一样。
+  box.querySelector('.storyLine').onclick=()=>{ if(at<pages.length-1)advance() }
   const back=box.querySelector('.padOnly')
   if(back)back.onclick=()=>sheet.close()
   sheetTalk={id,box,at,advance,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
@@ -287,7 +300,7 @@ function updateLife(a) {
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
     if($('inventory')) {
-      if($('inventory').dataset.items!==shopUi.inventoryKey(a)) inventory(a)
+      if($('inventory').dataset.items!==shopUi.inventoryKey(a)) keepFocus($('inventory'),()=>inventory(a))
       shopUi.tickInventory(a)
     }
   }
@@ -603,6 +616,17 @@ const MENU_PAGES = [
   ['bag','背包',backpack], ['wardrobe','衣柜',openWardrobe], ['team','队伍',openBook], ['journal','手记',guide],
   ['map','地图',openMap], ['settings','设置',settings],
 ]
+// 面板的内容重画前后，光标留在同一个控件上（手柄的高亮框或键盘焦点）；那个控件没了就不管。
+function keepFocus(box,redraw) {
+  const mark=pad.marked(), at=box.contains(mark)?mark:box.contains(document.activeElement)?document.activeElement:null
+  const data=at&&Object.entries(at.dataset).find(([k])=>!['pad','paged'].includes(k))
+  const key=at&&(at.id?'#'+at.id:data&&'[data-'+data[0].replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(data[1])+'"]')
+  redraw()
+  const next=key&&box.querySelector(key)
+  if(!next||next.disabled)return
+  if(at===mark)pad.mark(next)
+  else next.focus({preventScroll:true})
+}
 export function menuPage() {
   const sheet=$('fieldSheet')
   if(!sheet?.open || !$('sheetBody').querySelector('#camp, #wardrobe, #wildList, #guide, #fullMap, #prefs')) return null
@@ -633,8 +657,9 @@ export function openMenu(page='bag') {
   if(!sheet.open)sheet.showModal()
   else if(document.activeElement.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
 }
-// 同屏的座位在手柄和键盘之间换了：把开着的界面上写的键改过来。
+// 在手柄和键盘之间换了：把开着的界面上写的键改过来。
 export function keysChanged() {
+  pad.refreshKeycaps()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
   if(!$('fieldMenuTabs')) return
   const at=[...$('fieldMenuTabs').children].filter(tab=>!tab.hidden), now=at.findIndex(tab=>tab.getAttribute('aria-current')==='true')
@@ -1361,7 +1386,8 @@ function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-function guide(tab='next'){
+function guide(tab='next'){ keepFocus($('sheetBody'),()=>drawGuide(tab)) }
+function drawGuide(tab){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'

@@ -1267,6 +1267,8 @@ function update() {
   if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }
+// 屏幕摇杆只给真的在用触屏的人：电脑上默认不画（style.css 的 data-touch）。
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.documentElement.dataset.touch = '' }, true)
 $('world').onpointerdown = (e) => {
   if(field.storyActive())return
   if ($('throwBall') && pause.hidden) return field.tap(e)
@@ -1284,6 +1286,42 @@ function steer() {
   }
 }
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
+const MENU_KEYS = { l: 'bag', b: 'bag', j: 'journal', m: 'map' }
+const ARROWS = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' }
+// 键盘在菜单、面板和标题页里和手柄一样用：方向键或 WASD 挪光标，E（或回车、空格）确认，Q / E 换菜单页，Esc 返回。
+// 返回 true 表示这个键用掉了。站在野外、没开面板时不管（方向键走路）。
+function menuKey(e, k, root) {
+  const dialog = root.tagName === 'DIALOG'
+  if (!dialog && ($('stick') || state?.fight)) return false
+  if (dialog && field.menuPage() && (k === 'q' || k === 'e')) {
+    if (!e.repeat) {
+      field.turnMenu(k === 'e' ? 1 : -1)
+      beep(640, 0.04, 0, 0.04)
+    }
+    return true
+  }
+  const list = pad.candidates(root).filter(el => !el.matches('[data-menu-page]'))
+  const at = pad.marked() || document.activeElement
+  const cur = root.contains(at) && list.includes(at) ? at : null
+  if (ARROWS[k]) {
+    const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
+    if (next) pad.mark(next)
+    return true
+  }
+  if (k !== 'e' && k !== 'enter' && k !== ' ') return false
+  // 光标正停在按钮上：回车和空格交给浏览器自己点。
+  if (k !== 'e' && cur) return false
+  if (e.repeat) return true
+  const next = field.talkNext()
+  if (next) next.click()
+  else if (cur) cur.click()
+  else if (dialog || !$('ok')) {
+    // 还没有光标：先亮出来，下一下才算确认。
+    const first = pad.preferred(list)
+    if (first) pad.mark(first)
+  } else return false
+  return true
+}
 window.onkeydown = (e) => {
   if (ceremony.active()) {
     // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
@@ -1319,13 +1357,15 @@ window.onkeydown = (e) => {
     e.preventDefault()
     return
   }
-  if (['l', 'j', 'b'].includes(k) && $('fieldMenu') && !e.repeat) {
-    if (k === 'l' && field.menuPage()) {
+  if (MENU_KEYS[k] && $('fieldMenu') && !e.repeat) {
+    const page = field.menuPage()
+    // 再按一次同一个键（或 L）收起；菜单开着时按别的键直接翻到那一页。
+    if (page && (k === 'l' || page === MENU_KEYS[k])) {
       $('fieldSheet').close()
       return
     }
-    if (!ui.querySelector('dialog[open]') && !$('fieldMenu').disabled) {
-      field.openMenu(k === 'j' ? 'journal' : 'bag')
+    if ((page || !ui.querySelector('dialog[open]')) && !$('fieldMenu').disabled) {
+      field.openMenu(MENU_KEYS[k])
       return
     }
   }
@@ -1339,17 +1379,16 @@ window.onkeydown = (e) => {
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
-  // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
-  const pageRoot = ui.querySelector('dialog[open]') || ui
-  if ((k === 'pageup' || k === 'pagedown') && turnPopup(pageRoot, k === 'pagedown' ? 1 : -1)) { e.preventDefault(); return }
-  if (k.startsWith('arrow') && ($('crew') || $('signTravel')) && $('fieldSheet').open) {
+  // 潜行和换球也有键，不用伸手去拿鼠标。
+  if ((k === 'q' || k === 'r') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
-    const root = $('fieldSheet'), list = pad.candidates(root)
-    const cur = pad.marked() || (root.contains(document.activeElement) && list.includes(document.activeElement) ? document.activeElement : null)
-    const next = cur ? pad.step(list, cur, k.slice(5)) : pad.preferred(list)
-    if (next) pad.mark(next)
+    if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
     return
   }
+  const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
+  const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
+  if (turn && turnPopup(pageRoot, turn)) { e.preventDefault(); return }
+  if (menuKey(e, k, pageRoot)) { e.preventDefault(); return }
   if (directions.includes(k) && $('stick')) {
     e.preventDefault()
     if (!pressed[k]) {
@@ -1358,7 +1397,7 @@ window.onkeydown = (e) => {
     }
     return
   }
-  if ((k === ' ' || k === 'enter') && $('ok')) {
+  if ((k === ' ' || k === 'enter' || k === 'e') && $('ok')) {
     if (e.target.matches('button:focus-visible') && e.target !== $('ok')) return
     e.preventDefault()
     if (!e.repeat && Date.now() - stepAt > 160) $('ok').click()
@@ -1751,6 +1790,7 @@ function pollPad(now) {
       state?.fight
     controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
     document.documentElement.dataset.gamepad = 'on'
+    field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
   if (p.press.back) toast('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单')
@@ -1761,6 +1801,7 @@ function releasePad() {
   activePad = null
   controls = null
   delete document.documentElement.dataset.gamepad
+  field.keysChanged()
   if (padWalking) {
     padWalking = false
     stick = null
@@ -1776,7 +1817,7 @@ function releasePad() {
 }
 if (!couchSeat) {
   addEventListener('keydown', releasePad, true)
-  addEventListener('pointerdown', releasePad, true)
+  addEventListener('pointerdown', () => { releasePad(); pad.clear() }, true) // 换成鼠标：收起手柄、键盘的光标
   addEventListener('blur', () => { if (!document.hasFocus()) releasePad() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad() })
 }
@@ -2066,7 +2107,6 @@ window.couchApi = {
       document.documentElement.toggleAttribute('data-gamepad', usingController)
       hudAt = 0
       menuDirty = true
-      pad.refreshKeycaps()
       field.keysChanged()
     }
     padInput(p)
