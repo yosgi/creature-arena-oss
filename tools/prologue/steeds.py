@@ -320,8 +320,10 @@ class Steeds:
         if self.ride_phase(i, r):
             return
         mate = self.rider_mate(i)
-        if self.mount_busy(i) or self.valley_watching(i) or not self.steed_country(i, r['z']) or self.offline[i] and mate is None:
+        if self.mount_busy(i) or self.valley_watching(i) or not self.steed_country(i, r['z']):
             return self.steed_leave(i)
+        if self.offline[i] and mate is None:
+            self.stop(i)                 # 掉线、刷新页面：它自己停下来等，回来接着骑
         if r.get('hop'):
             return self.steed_fly(i, r)
         spec = RIDES[r['form']]
@@ -577,5 +579,5 @@ class Steeds:
         if r['v'] <= 20:
             out.append(['pet', '', r['form']])
         elif r['seat']:
-            out.insert(0, ['wave', '', ''])
+            out.insert(0, ['wave', '', 'land'])
         return out

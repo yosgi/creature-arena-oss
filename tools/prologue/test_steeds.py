@@ -416,9 +416,14 @@ class ByItself(unittest.TestCase):
         r = up(f)
         run(f, 1, axis=(-1, 0))
         f.offline[0] = True
+        f.act(0, 'move', center(10, 23))
         run(f, 1.5)
-        self.assertIsNone(f.players[0].get('ride'))
+        self.assertEqual(('ride', 0), (r['ph'], r['v']))             # 停在原地等，回来接着骑
         self.assertTrue(clear(f.players[0]['pos'], RANCH, f.walls(0, RANCH)), r)
+        x = r['at'][0]
+        f.offline[0] = False
+        run(f, 1, axis=(1, 0))
+        self.assertGreater(r['at'][0], x+30)
 
 
 class Together(unittest.TestCase):
@@ -669,6 +674,12 @@ class Client(unittest.TestCase):
         self.assertEqual(['interact', 'duel', []], r[5])               # 不抢邀请对战
         self.assertEqual(['ride', 'rideSide', [['rideMain', '下马'], ['rideSide', '摸摸烈焰马']]], r[6])
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
+
+    def test_the_horse_has_its_own_icons(self):
+        r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])
+          out([pick([['on','land','rapidash']]),pick([['join','','rapidash']]),pick([['wave','','land'],['off','','land']]),pick([['on','','lapras']]),pick([['off','','']])])""")
+        self.assertEqual([[['骑上烈焰马', 'steed', True]], [['坐到后面', 'steed', False]], [['挥挥手', 'wave', True], ['下马', 'down', True]],
+                          [['骑上拉普拉斯', 'ride', False]], [['上岸', 'land', False]]], r)
 
     def test_seats_mirror_and_follow_the_body(self):
         r = self.node("""const q=[];for(let row=0;row<8;row++)for(let k=0;k<8;k++)for(const n of [0,1])q.push([row,k,n,S.seatAt(row,k,n),S.seatAt((8-row)%8,k,n)]);out(q)""")

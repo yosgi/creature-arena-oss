@@ -517,7 +517,7 @@ function promptNear(x,y) {
   }
   // 骑着马也能说话、看路牌、进门（按下去它自己停住让人下来）；树、石头、水边、长椅这些要先下来。飞奔的时候什么都不提示，免得一路闪。
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
-  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>96)) return
+  if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
     {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]

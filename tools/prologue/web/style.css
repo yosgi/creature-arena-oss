@@ -2796,6 +2796,8 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 /* 骑乘（mounts.js）：动作键上的图标、伙伴页的一行说明、缩略图上的小记号 */
 .actIcon[data-icon=ride]::before { content:"≈" }
 .actIcon[data-icon=land]::before { content:"↥" }
+.actIcon[data-icon=steed]::before { content:"Ω"; font-weight:900 }
+.actIcon[data-icon=down]::before { content:"↧" }
 .actIcon[data-icon=heart]::before { content:"♥" }
 .actIcon[data-icon=wave]::before { content:"☼" }
 .rideMark { display:inline-block; width:15px; height:15px; margin-right:4px; border-radius:50%; vertical-align:-2px; flex:none;

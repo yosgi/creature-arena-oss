@@ -790,11 +790,11 @@ export function offers(index,scene) {
     const verb={on:'骑上'+name,off:form==='land'?'下马':'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
     const label=what==='find' ? ({bottle:'捞起瓶子',drift:'翻翻浮木',crate:'打开箱子',chest:'打开箱子',shell:'看看贝壳',nest:'看看草窝'}[form]||verb) : verb
     // quiet：只在右下角的按钮上写，不在头顶飘字。陆地上随时能上马、下马，一直飘着太吵。
-    return {what,id,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land'}
+    return {what,id,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
   })
 }
 
-const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave'}
+const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave'}, STEED_ICONS={on:'steed',join:'steed',off:'down'}
 // 骑乘的动作放进右下角的主键和副键（不加新键）。r 是 actions.decide 的结果，会就地改；返回 [[按钮 id, 动作], …]。
 //   身边有野生伙伴、剧情、人：那些照旧在主键；只有「钓鱼」让位给「骑上」。空着的位置补上骑乘的。
 //   陆地的「骑上」哪里都能用，所以不抢：身边正有别的事、人还在走的时候先不冒出来，免得连按时一脚踩上去。
@@ -803,7 +803,7 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   const land=o=>o.what==='on' && o.id==='land'
   if(occupied || !list.some(land)) landAt=now
   if(!r.primary && now-landAt<450) list=list.filter(o=>!land(o))
-  const out=[], left=list.map(o=>({...o,icon:ICONS[o.what]}))
+  const out=[], left=list.map(o=>({...o,icon:o.steed&&STEED_ICONS[o.what]||ICONS[o.what]}))
   if(!left.length) return out
   if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
