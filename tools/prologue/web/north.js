@@ -917,7 +917,8 @@ export function overlay(art, c, trip, view, me, t, ids) {
   }
   // 搭桥的力道条。
   if (north.ready) {
-    if (north.rope && north.side === 0 && north.rope[0] === 'ready') gauge(art, c, me[0], me[1] - 72, 74, swing(0, clock('mark', north.rope[1], t)), .28, .72)
+    // 力道条都画在桥上固定的位置：同屏合成一个画面时，两半拼起来还是一根。
+    if (north.rope && north.rope[0] === 'ready') gauge(art, c, DECK, clamp(DECK_BOTTOM - 52, y + 40, y + h - 60), 74, swing(0, clock('mark', north.rope[1], t)), .28, .72)
     if (north.beam) {
       const [tilt, grow] = north.beam, [, k] = ease('tilt', 0, tilt * 40, t), u = DECK, v = clamp(DECK_TOP + 44, y + 40, y + h - 60)
       art.rect(u - 41, v - 2, 82, 11, INK); art.rect(u - 39, v, 78, 7, '#5d6f7c'); art.rect(u - 19, v, 38, 7, '#7ed08a'); art.oval(u + clamp(k, -36, 36), v + 3.5, 5, 5, INK); art.oval(u + clamp(k, -36, 36), v + 3.5, 3.8, 3.8, Math.abs(tilt) < .5 ? '#fffbe0' : '#ffb14a')
@@ -931,9 +932,9 @@ export function overlay(art, c, trip, view, me, t, ids) {
       if (north.studs < 8) { c.fillStyle = turn === north.side ? '#ffe27a' : '#cfdbe3'; c.beginPath(); c.moveTo(DECK - 8, b); c.lineTo(DECK + 8, b); c.lineTo(DECK, b + 10); c.fill() }
     }
   }
-  if (north.got !== undefined && north.nails?.length + north.got > 0) {
+  if (north.got !== undefined && north.pot && north.nails?.length + north.got > 0) {
     // 捡了几颗钉子。
-    const u = me[0], v = me[1] - 60
+    const u = north.pot[0], v = north.pot[1] - 36
     art.rect(u - 26, v - 5, 52, 12, INK); for (let n = 0; n < 8; n++) art.rect(u - 23 + n * 6, v - 2, 3, 6, n < north.got ? '#e3eaef' : '#55636f')
   }
 }
