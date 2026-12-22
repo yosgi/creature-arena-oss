@@ -45,6 +45,9 @@ def band_flag(i):
 
 # ---- 地点 ----
 def place(key, z, x, y, name, label, form='', **extra):
+    # 「坐小火车」「踩鼓」本身就是动作，直接当按钮上的字；「看看……」由页面拆成「查看 + 对象」。
+    if not label.startswith(('看看', '查看')):
+        extra.setdefault('verb', label)
     spot(key, z, x, y, name, 'story', form, town=True, label=label, **extra)
 
 
