@@ -1,6 +1,6 @@
 // 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
 import * as world from './world.js'
-import { drawGear } from './gear_art.js'
+import { drawGear, drawHat } from './gear_art.js'
 import { PEOPLE, lookOf, paintTrainer } from './trainer_art.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
@@ -133,140 +133,6 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
 const framesPerDirection = 6
 const trainerSheets = [], trainerSpecs = []
 
-// Small accessories in local head coordinates. Side frames face right before mirroring.
-function gear(g, style, direction) {
-  const side = direction === 0 || direction === 2,
-    back = direction === 1
-  if (direction === 2) g.scale(-1, 1)
-  const paint = (x, y, rows, colors) => {
-    const palette = ['', '#393348', ...colors]
-    rows.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        if (row[i] === '.') continue
-        g.fillStyle = palette[Number(row[i])]
-        g.fillRect(x + i, y + j, 1, 1)
-      }
-    })
-  }
-  if (style === 'conductor') {
-    paint(-8, -2, ['..111111111111..','.13333333333331.','1333333443333331','1222222442222221',
-      '1444444444444441','.11111111111111.'], ['#15354a','#356078','#ffca59'])
-    if (!back) paint(side ? 1 : -6, 4, side ? ['122222221','.11111111'] : ['122222222221','111111111111'], ['#1a384e'])
-  } else if (style === 'cap' || style === 'mail') {
-    const capColors = style === 'mail' ? ['#1d5262','#32868b','#6ac4b7','#ffe1a1'] : ['#ac3946', '#ed5548', '#ff8861', '#fff1c6']
-    paint(
-      -8,
-      -2,
-      [
-        '.....111111.....',
-        '...1144433311...',
-        '..144433333331..',
-        '.14333333333321.',
-        '.13333333333321.',
-        '1333333333333221',
-        '1222222222222221',
-        '.11111111111111.',
-      ],
-      capColors,
-    )
-    if (back) paint(-3, 3, ['.1111.', '155551', '111111'], capColors)
-    else {
-      paint(side ? 2 : -2, 0, ['.55.', '5555', '5555', '.55.'], capColors)
-      paint(
-        side ? 0 : -7,
-        4,
-        [
-          side ? '..1111111.' : '.111111111111.',
-          side ? '1333333331' : '13333333333331',
-          side ? '122222211.' : '12222222222221',
-          side ? '.111111...' : '.111111111111.',
-        ],
-        capColors,
-      )
-    }
-  } else if (style === 'beret') {
-    paint(
-      -9,
-      -2,
-      [
-        '.......1111.......',
-        '....1113443111....',
-        '..11444433333311..',
-        '.1444333333333321.',
-        '143333333333333321',
-        '133333333333332221',
-        '.1222222222222111.',
-        '..111111111111....',
-      ],
-      ['#206678', '#31a7a5', '#6ee3c3'],
-    )
-    paint(
-      back ? 3 : -7,
-      1,
-      ['..2..', '.232.', '23432', '.232.', '..2..'],
-      ['#fff2c5', '#ffdd87', '#fba038'],
-    )
-  } else if (style === 'phones') {
-    paint(
-      -7,
-      -1,
-      [
-        '....111111....',
-        '..1133333311..',
-        '.133111111331.',
-        '131........131',
-        '12..........21',
-        '12..........21',
-        '12..........21',
-        '12..........21',
-      ],
-      ['#4a4e69', '#9bbce8'],
-    )
-    for (const x of side ? [-4] : [-9, 5])
-      paint(x, 6, ['.11.', '1331', '1431', '1221', '.11.'], ['#c37232', '#ffb02e', '#fff281'])
-  } else if (style === 'bucket') {
-    paint(-9, -2, ['....1111111111....', '...144433333331...', '...133333333331...', '..11222222222211..',
-      '.1333333333333331.', '122222222222222221', '.1111111111111111.'], ['#a8770f', '#efbf2e', '#ffe680'])
-  } else if (style === 'toque') {
-    paint(-7, -5, ['...11111111...', '..1444433331..', '.144333333331.', '.133333333331.', '..1333333331..',
-      '.133333333331.', '.122222222221.', '.111111111111.'], ['#c6bfb1', '#f6f3ea', '#ffffff'])
-  } else if (style === 'wizard') {
-    paint(-9, -6, ['..........111.....', '........114431....', '.......1433331....', '......143331.1....', '.....1433331......', '....143355331.....',
-      '...14333553331....', '..1433333333321...', '..1555555555551...', '.111111111111111..', '14444333333322221.', '.111111111111111..'],
-      ['#2a1c45', '#55388f', '#8a66cc', '#ffd75a'])
-  } else if (style === 'pith') {
-    paint(-8, -3, ['.....111111.....', '...1144433311...', '..144333333331..', '.13333333333331.', '.12222222222221.',
-      '1111111111111111', '1555555555555551', '.11111111111111.'], ['#7d6a3e', '#cdb479', '#efe0a8', '#5f4b2e'])
-  } else if (style === 'flower') {
-    paint(back ? -3 : side ? -5 : 2, 0, ['.2.2.', '23432', '.242.', '23432', '.2.2.'], ['#e85a8a', '#ffc0d4', '#ffe680'])
-  } else if (style === 'visor') {
-    const capColors = ['#c9c4b8', '#f4f1e8', '#ffffff', '#e0393f']
-    paint(-8, -2, ['.....111111.....', '...1144433311...', '..144433333331..', '.14333333333321.', '.13333333333321.',
-      '1333333333333221', '1555555555555551', '.11111111111111.'], capColors)
-    if (!back)
-      paint(side ? 0 : -7, 4, [side ? '..1111111.' : '.111111111111.', side ? '1555555551' : '15555555555551',
-        side ? '122222211.' : '12222222222221', side ? '.111111...' : '.111111111111.'], capColors)
-  } else if (style === 'bow') {
-    paint(
-      back ? 0 : -8,
-      -1,
-      ['.11...11.', '1431.1341', '143323341', '133323331', '122111221', '.11...11.'],
-      ['#9a3f68', '#e96486', '#ffcc9b'],
-    )
-  } else if (style === 'glasses' && side) {
-    paint(-2, 8, ['.....111.', '....1...1', '11111...1', '....1...1', '.....111.'], [])
-  } else if (style === 'glasses' && direction === 3) {
-    paint(-6, 8, ['.1111..1111.', '1....11....1', '1....11....1', '1....11....1', '.1111..1111.'], [])
-  } else if (style === 'bun') {
-    paint(
-      -4,
-      -3,
-      ['..1111..', '.144431.', '14333331', '13333331', '.122221.', '..3333..'],
-      ['#805669', '#c9babb', '#f4e3d1'],
-    )
-  }
-}
-
 function addSheet(spec) {
   const sheet = document.createElement('canvas')
   sheet.width = 24 * 24
@@ -281,7 +147,7 @@ function addSheet(spec) {
         g.save()
         g.beginPath(); g.rect(col * 24, row * 32, 24, 32); g.clip()
         g.translate(col * 24 + 12, row * 32 + 6 - up)
-        gear(g, spec.hat, floor(col / framesPerDirection))
+        drawHat(g, spec.hat, floor(col / framesPerDirection))
         g.restore()
       }
   trainerSpecs.push(spec)
@@ -297,7 +163,7 @@ export function wearColors(look) {
 }
 
 // ---- 服装（商店里买的衣服）----
-// 键名和服务端 shop.OUTFITS 一致。帽子在 gear() 里画。
+// 键名和服务端 shop.OUTFITS 一致。帽子在 gear_art.js 的 drawHat 里画。
 const OUTFIT_LOOKS = {
   trainer: { hat: 'visor', top0: 'a42c3a', top1: 'd8434a', top2: 'f2564c', bottom0: '2c3b62', bottom1: '3c5288', accent0: 'e9e3d4', accent1: 'ffffff' },
   fisher: { hat: 'bucket', top0: 'c2841a', top1: 'e6b229', top2: 'ffd84a', bottom0: '28465a', bottom1: '386076', accent0: 'fff09a', accent1: 'fff8cf' },

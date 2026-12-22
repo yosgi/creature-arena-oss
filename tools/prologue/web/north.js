@@ -793,7 +793,8 @@ export function landmarks(art, c, objects, trip, view, me, t, ids, players = [])
   if (!north) return
   // 看不见的那几户不画（格子坐标，四周留了余量）。
   const sees = (x0, y0, x1, y1) => view.x < x1 * TILE && view.x + view.w > x0 * TILE && view.y < y1 * TILE && view.y + view.h > y0 * TILE
-  const calls = new Set(trip.spots.filter(s => s.call).map(s => s.id))
+  // 对话特写时 talk.js 给 talking：不画叫人的标记。
+  const calls = new Set(art.talking ? [] : trip.spots.filter(s => s.call).map(s => s.id))
   if (sees(24, 3, 62, 20)) family(art, c, objects, north, me, t, ids, calls)
   guests(art, c, objects, north, players)
   hauler(art, c, objects, north, t, ids, calls)

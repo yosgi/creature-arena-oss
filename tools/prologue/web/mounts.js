@@ -117,12 +117,14 @@ export function rider(art,look,face,pose) {
     for(const s of [-1,1]) { box(c+s*13-5,base-5,10,11,INK); box(c+s*13-3,base-3,6,6,pants); box(c+s*13-3,base+2,6,2,'#4a3a35') }
   }
   // 身子：一行行往前挪，越高挪得越多，就是弯腰，不是整个人平移。
-  const top=feet-56, rows=cut-top
+  const top=feet-64, rows=cut-top      // 整个 32 行都要，高帽子才不缺尖
   for(let y=0;y<rows;y+=2) {
     const up=(rows-y)/rows
     const dx=side ? Math.round(side*lean*up*3.2/2)*2 : 0
     const dy=side ? (lean>0?Math.round(lean*up*1.5/2)*2:0) : lean>0 ? (dir===1?-2*Math.round(up):Math.round(lean*up)*2) : lean<0 ? -2*Math.round(up) : 0
-    g.drawImage(raw,0,top+y,W,2,dx,base-rows+y+dy,W,2)
+    // 正、背面往上抬的那几行多带一行下来，抬起的地方才不会裂开一条缝。
+    const tall=!side && dy<0 ? Math.min(4,rows-y) : 2
+    g.drawImage(raw,0,top+y,W,tall,dx,base-rows+y+dy,W,tall)
   }
   if(side) {
     // 侧面：大腿往前、小腿垂下来夹着坐骑。

@@ -721,6 +721,10 @@ class Outfits(unittest.TestCase):
             self.assertEqual([60, 65], f.life.coins)
             self.assertEqual([['red_cape'], []], f.life.wardrobe)
             self.assertEqual({'back': 'red_cape'}, f.players[0]['accessories'])
+        for coins, want in (('x', [25, 0]), (None, [25, 0]), ([7], [32, 0]), ({}, [25, 0]), ([float('nan'), 3.0], [25, 3])):
+            f.life.coins, f.life.wardrobe = coins, [['wood_sword'], []]      # 金币坏了的存档照样能读
+            shop.clean_save(f)
+            self.assertEqual(want, f.life.coins)
         for key in shop.RETIRED:
             self.assertNotIn(key, [row[0] for row in shop.EXTRA['room.photo_studio']])
 
@@ -874,13 +878,37 @@ const suit={hat:null,top0:'6f7c93',top1:'a9b6c8',top2:'eef4fb',bottom0:'474e62',
 const paint=s=>{const px=new Map();T.paintTrainer({fillRect(x,y){px.set(x+','+y,this.fillStyle)}},s);return px}
 T.PEOPLE.forEach((who,n)=>{
   const px=paint(T.lookOf(n)); let bad=0
-  for(let c=0;c<24;c++)for(const r of [0,32]){let foot=0;for(let x=0;x<24;x++)if(px.has((c*24+x)+','+(r+31)))foot++;if(!foot)bad++}
+  for(let c=0;c<24;c++)for(const r of [0,32]){
+    let foot=0,top=32
+    for(let x=0;x<24;x++){if(px.has((c*24+x)+','+(r+31)))foot++;for(let y=0;y<top;y++)if(px.has((c*24+x)+','+(r+y)))top=y}
+    if(!foot||top<5||top>9)bad++                // 头顶在第 5 到 9 行，上面留给帽子
+  }
   if(px.has('undefined')||[...px.values()].some(c=>!/^#[0-9a-f]{6}$/.test(c)))bad+=100
   const hair=n<8?[...paint(T.lookOf(n,suit)).values()].filter(c=>c===who.hair).length:0
   out.push([n,bad,hair])
 })
 console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
         self.assertEqual([[n, 0, 0] for n in range(16)], out)
+
+    def test_every_hat_fits_above_the_head(self):
+        """帽子整顶都在格子里（抬头那一帧高一格也不缺尖），而且压在头发上，不悬空。"""
+        source = (self.WEB/'art.js').read_text(encoding='utf-8')+(self.WEB/'trainer_art.js').read_text(encoding='utf-8')
+        hats = sorted(set(re.findall(r"hat: ?'(\w+)'", source)+re.findall(r"someone\('\w+', '(\w+)'", source))-{'none'})
+        self.assertIn('wizard', hats)
+        out = self.node("""
+const out={}
+for(const hat of %s)for(let d=0;d<4;d++){
+  let top=99,low=-99,wide=0
+  const g={scale(){},fillRect(x,y,w,h){top=Math.min(top,y);low=Math.max(low,y+h-1);wide=Math.max(wide,Math.abs(x),Math.abs(x+w))}}
+  G.drawHat(g,hat,d); if(top<99)(out[hat]||=[]).push([d,top+6,low+6,wide])
+}
+console.log(JSON.stringify(out))""" % json.dumps(hats))
+        self.assertEqual(set(hats), set(out))
+        for hat, rows in out.items():
+            for direction, top, low, wide in rows:
+                self.assertGreaterEqual(top, 1, (hat, direction))
+                self.assertGreaterEqual(low, 8, (hat, direction))
+                self.assertLessEqual(wide, 12, (hat, direction))
 
     def test_the_map_gets_every_drawing_function_it_uses(self):
         """地图只拿得到 initWorld 交过去的那些函数：少一个，骑上坐骑或坐下时画面就停住。"""
@@ -889,7 +917,7 @@ console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_
         given = {part.split(':')[0].strip() for part in given.split(',')}
         for name in ('world.js', 'mounts.js', 'steeds.js', 'map_detail.js', 'town.js', 'north.js'):
             used = set(re.findall(r'(?<![\w.$])art\??\.(\w+)', (self.WEB/name).read_text(encoding='utf-8')))
-            self.assertEqual(set(), used-given, name)
+            self.assertEqual(set(), used-given-{'talking'}, name)     # talking 只在对话特写时由 talk.js 给
 
     def test_the_page_can_load_it(self):
         from resources import FILES

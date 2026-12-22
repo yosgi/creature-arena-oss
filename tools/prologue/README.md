@@ -145,7 +145,7 @@ NODE_PATH=../../build/prologue-check/node_modules node lan_smoke.cjs http://127.
 人物是代码画的原创像素画，在 `web/trainer_art.js`，没有用外部图集。圆头、大眼睛、粗轮廓，八个可选主角都围一条会飘的围巾。
 
 - `PEOPLE` 是每个人的发型、肤色、衣服和围巾。0 至 7 是可选主角，8 以后是镇上的人。
-- 帽子在 `web/art.js` 的 `gear()`，手持、盾、翅膀和头饰在 `web/gear_art.js`。
+- 帽子、手持、盾、翅膀和头饰都在 `web/gear_art.js`。
 - 手的位置只有一张表（`gear_art.js` 的 `handAt`），画胳膊和握剑都用它。
 
 每张表是 24 列乘 2 行，每格 24×32：朝向（右、上、左、下）各 6 帧，第一行站着，第二行走路。人物在进入游戏时画一次，选人、对话、地图和合照共用。

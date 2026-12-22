@@ -472,6 +472,8 @@ def clean_save(f):
         k: float(t) for k, t in (e.items() if isinstance(e, dict) else ())
         # 先比大小再转 float：存档里的超大整数转 float 会溢出；NaN、无穷比较都是 False（评审 S6）。
         if k in DURATION and type(t) in (int, float) and abs(t) < 1e15})
+    # 金币坏了也要能读档：不是数的当 0。
+    life.coins = rows(getattr(life, 'coins', None), lambda c: c if type(c) is int else int(c) if type(c) is float and abs(c) < 1e15 else 0)
     # 退钱和从衣柜拿走在同一次读档里做完，再存一次就没有这件了，不会退第二遍。
     for i, back in enumerate(rows(getattr(life, 'wardrobe', None), lambda w: sum(
             RETIRED[k] for k in {k for k in (w if isinstance(w, list) else ()) if isinstance(k, str) and k in RETIRED}))):

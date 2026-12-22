@@ -915,7 +915,7 @@ function lobby() {
           (i + 1) +
           '" id="look' +
           i +
-          '"><canvas width="56" height="56"></canvas></button>',
+          '"><canvas width="56" height="68"></canvas></button>',
       ).join('') +
       '</div>' +
       '<div class="trainer-name-row"><input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">' +
