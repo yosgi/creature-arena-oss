@@ -125,12 +125,13 @@ export function details(art,c,scene,z,positions,t) {
   })
 }
 
-export function residents(art,objects,people,me,t) {
-  for(const [n,,look,i,j,shop,direction,moving] of people) {
+// hop(名字)：这个人刚开口时抬高几像素（speakers.js）。
+export function residents(art,objects,people,me,t,hop=()=>0) {
+  for(const [n,name,look,i,j,shop,direction,moving] of people) {
     const u=i*24+12,v=j*24+12
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
-      art.hero(look,u,v,face,moving?t*6:null,1)
+      art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
       const y=v-33+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')
       art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')

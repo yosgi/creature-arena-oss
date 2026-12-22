@@ -1,4 +1,5 @@
 import { COUCH_KEYS } from './pad.js'
+import { dress, hop } from './speakers.js'
 // 同屏双人的合并对话：两人在看同一段对话时，主机（couch.js）把两边的对话框合成屏幕底部正中的一个。
 // 两边的对话仍各自留着（只是藏起来），翻页、选择照旧走各自的代码；这里只决定能不能合、对方按了之后这边跟着做什么，再把内容画出来。
 
@@ -34,13 +35,13 @@ export function createTalk(press) {
   box.hidden = true
   box.setAttribute('role', 'region')
   box.setAttribute('aria-label', '两人一起的对话')
-  box.innerHTML = '<header><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>' +
+  box.innerHTML = '<header><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>' +
     '<p aria-live="polite"></p><footer></footer>'
   // 焦点留在原处：移到这里会让座位页失焦，清掉两人按住的键。
   box.addEventListener('pointerdown', e => e.preventDefault())
   document.body.appendChild(box)
   const [face, name, count] = box.firstChild.children, line = box.children[1], foot = box.lastChild
-  let drawn = ''
+  let drawn = '', spoke = ''
   function button(label, i, gold, who, key = '', back = false) {
     const b = document.createElement('button')
     b.type = 'button'
@@ -62,22 +63,24 @@ export function createTalk(press) {
   return {
     hide() {
       if (!box.hidden) box.hidden = true
-      drawn = ''
+      drawn = spoke = ''
     },
     show(a, b) {
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, !!a.face])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, !!a.face, a.speaker])
       if (key === drawn) return
       drawn = key
-      name.textContent = who
+      const by = a.speaker || { kind: 'person', name: who, color: '' }
+      dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
+      spoke = by.kind + by.name
       line.textContent = text.join('\n')
       count.textContent = a.rows.length > 1 ? at + 1 + ' / ' + a.rows.length : ''
       face.hidden = !a.face
       if (a.face) {
         const c = face.getContext('2d')
         c.imageSmoothingEnabled = false
-        c.clearRect(0, 0, 56, 56)
-        c.drawImage(a.face, 0, 0, 56, 56)
+        c.clearRect(0, 0, 48, 48)
+        c.drawImage(a.face, 0, 0, 48, 48)
       }
       foot.textContent = ''
       const hint = document.createElement('span')
@@ -105,23 +108,35 @@ const CAST = {
 const HERDER = ['阿牧', '@12'] // 跟在玩家身后的阿牧（trip.escorts）
 
 // 剧情地点上的人照常画，顺便记下画在哪里：以后加人、挪位置，这里不用跟着改。
-export function watchCast(art) {
+// 刚开口的人轻轻跳两下：按上一帧找到的位置认出是哪一个（lastAt），记位置时仍记没跳的高度。
+const lastAt = new Map()
+const lift = (talks, x, top) => {
+  for (const talk of talks) {
+    const at = talk.who && lastAt.get(talk.who)
+    if (at && Math.abs(at[0] - x) < 3 && Math.abs(at[1] - top) < 6) return hop(talk.since)
+  }
+  return 0
+}
+export function watchCast(art, talks = []) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
-    hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y, ...rest) } },
+    hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
     figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32 }) } }, // 不用精灵图、自己画的人（fog_art.js）
     sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
       const size = art.imgs[key + anim]?.bounds
-      seen.push({ x, y, top: y - (size ? size.height * scale + 3 : 30) })
-      return art.sprite(key, x, y, face, anim, scale, ...rest)
+      const top = y - (size ? size.height * scale + 3 : 30)
+      seen.push({ x, y, top })
+      return art.sprite(key, x, y - lift(talks, x, top), face, anim, scale, ...rest)
     } },
   })
   return { art: lens, seen }
 }
 
 // 说这句话的人头顶在哪 [x, y]；画面里没有这个人时为 null。
-export function speakerAt({ who, spot }, { scene, seen, forms = {}, escort = () => null }) {
+export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort = () => null, player = () => null }) {
+  // 主角自己说话：标在自己头顶的名字上面。
+  if (!who && seat >= 0) return player(seat)
   if (!who) return null
   // 居民头上本来就有个小气泡，标在它上面。
   const person = scene.people?.find(p => p[1] === who)
@@ -156,12 +171,15 @@ export function speakerAt({ who, spot }, { scene, seen, forms = {}, escort = () 
 export function speakerMarks(art, t, talks, cast) {
   const done = new Set()
   for (const talk of talks) {
-    const at = speakerAt(talk, cast), key = at && at.map(Math.round).join()
+    const at = speakerAt(talk, cast)
+    if (talk.who) lastAt.set(talk.who, at || [NaN, NaN])
+    const key = at && at.map(Math.round).join()
     if (!at || done.has(key)) continue
     done.add(key)
     const x = at[0], y = at[1] - 13 + Math.sin(t * 5) * 1.2
     art.rect(x - 3, y, 6, 13, '#253342')
-    art.rect(x - 2, y + 1, 4, 7, '#ffda4a')
-    art.rect(x - 2, y + 9, 4, 3, '#ffda4a')
+    // 颜色和对话框的名牌一样。
+    art.rect(x - 2, y + 1, 4, 7, talk.color || '#ffda4a')
+    art.rect(x - 2, y + 9, 4, 3, talk.color || '#ffda4a')
   }
 }

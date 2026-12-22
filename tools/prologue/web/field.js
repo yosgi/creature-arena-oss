@@ -22,6 +22,8 @@ import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
 import {grannyPortrait} from './fog_art.js'
+// 谁在说话：颜色、头像、名牌（speakers.js 的表）。
+import * as speakers from './speakers.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
@@ -193,7 +195,7 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   }
   if(!pages.length)pages.push([name,''])
   $('sheetBody').innerHTML='<section id="'+id+'" class="storyDialogue"><header>'+
-    (form?imageTag(form):'')+'<h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
+    '<canvas width="48" height="48" hidden></canvas><h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
     '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
     '<div class="storyChoices" hidden></div>'+
     // 只有用手柄时才露出来，告诉他 B 能返回；约战问候看完就开打，没有返回。
@@ -218,7 +220,7 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   let at=0
   const paint=()=>{
     if(sheetTalk?.box===box)sheetTalk.at=at
-    box.querySelector('h3').textContent=pages[at][0]
+    showSpeaker(box,'h3',pages[at][0],name,form)
     box.querySelector('.storyLine').textContent=pages[at][1]
     box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
     next.textContent=at<pages.length-1||choices.length?'继续　›':endLabel||'结束对话'
@@ -240,7 +242,8 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   box.querySelector('.storyLine').onclick=()=>{ if(at<pages.length-1)advance() }
   const back=box.querySelector('.padOnly')
   if(back)back.onclick=()=>sheet.close()
-  sheetTalk={id,box,at,advance,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
+  lastWho=''
+  sheetTalk={id,box,at,advance,title:name,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
   fillIcons()
   if(!sheet.open)sheet.showModal()
@@ -1483,6 +1486,7 @@ function closeStory() {
   storyPoint=null
   storyLine=0
   const box=$('storyDialogue')
+  lastWho=''
   // 清空：留着的旧按钮会和对话卡里的同名。
   if(box){box.hidden=true;box.textContent=''}
   showPhoto(null)
@@ -1504,14 +1508,44 @@ export function talkInfo() {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
     return {id:storyPoint.id,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
-      ...talkButtons(storyLine===last?box:null),face:talkFace(box)}
+      ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(storyPoint.dialogue[storyLine]?.speaker||storyPoint.title,storyPoint.title)}
   }
   const t=sheetTalk
   if(!t||!sheet?.open||!t.box.isConnected)return null
   const options=t.box.querySelector('.storyChoices'), open=!options.hidden
-  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box)}
+  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box),speaker:speakerNow(t.rows[t.at].split('\n')[0],t.title)}
 }
 const storyRows=new WeakMap()
+// ---- 谁在说话 ----
+let lastWho='', spokenBy={who:null,since:0}
+const whoIs=(name,title,form)=>speakers.describe(name,title,{players:state?.players,scene:state?.scene,cards:index?.people,forms:map?.forms,form})
+// 名字后面的小标：同屏写 1P / 2P，单人只在自己说话时写「你」。
+const seatMark=who=>who.kind!=='player'?'':document.documentElement.dataset.couch?(who.seat===seat?document.documentElement.dataset.couch:3-document.documentElement.dataset.couch)+'P':who.seat===seat?'你':''
+const speakerNow=(name,title)=>{const who=whoIs(name,title);return {kind:who.kind,name:who.name,color:who.color,mark:seatMark(who)}}
+function showSpeaker(box,tag,name,title,form) {
+  const who=whoIs(name,title,name===title?form:null), key=who.kind+name
+  const changed=lastWho!==key
+  lastWho=key
+  speakers.dress(box,box.querySelector('header'),box.querySelector(tag),who,seatMark(who),changed)
+  drawFace(box.querySelector('header canvas'),who,form)
+}
+// 头像：人、换了衣服的人、伙伴、自己画的，都没有就写名字的第一个字。旁白和地点说明不画（地点自带伙伴的照画）。
+function drawFace(canvas,who,form) {
+  let look=who.look
+  if(who.kind==='narrator'||who.kind==='scene')look=form||null
+  canvas.hidden=look==null&&who.kind!=='person'
+  if(canvas.hidden)return
+  if(look==null)return speakers.initial(canvas,who)
+  if(look==='granny')return grannyPortrait(art,canvas)
+  if(typeof look==='string'){
+    if(showPortrait(canvas,look,portrait))return
+    // 图还没载进来：先写名字，载好再换。
+    if(who.color)speakers.initial(canvas,who)
+    if(ids[look]!=null)art.loadWild([look],['Idle']).then(()=>canvas.isConnected&&showPortrait(canvas,look,portrait)).catch(()=>{})
+    return
+  }
+  portrait(canvas,Array.isArray(look)?art.dressed(...look):typeof look==='object'?art.dressed(look.look,look.outfit,look.accessories):look,false)
+}
 const talkFace=box=>box.querySelector('header canvas:not([hidden])')
 function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button')]:[]
@@ -1584,20 +1618,9 @@ function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
-  const who=state.players.find(p=>p.name===row.speaker)
-  box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
+  box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
-  const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'槐叔':8,
-    // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
-    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
-  if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
-  else if(row.speaker==='栖婆婆'){cv.hidden=false;grannyPortrait(art,cv)}
-  else if(['电龙','水君','拉普拉斯','双弹瓦斯'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing'}[row.speaker]
-    if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
-  }
-  box.querySelector('strong').textContent=row.speaker||point.title
+  showSpeaker(box,'strong',row.speaker||point.title,point.title)
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text
   if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
@@ -1736,9 +1759,15 @@ export function talkNext() {
 }
 // 正在显示的这句是谁说的，给画面标感叹号用；spot 是在哪个地点聊。自己人和旁白的 who 是空的。没在对话时为 null。
 function talkNow() {
-  let who='', spot=''
+  const now=speakingNow()
+  if(!now)spokenBy={who:null,since:0}   // 聊完了：下次开口再跳
+  return now
+}
+function speakingNow() {
+  let who='', spot='', title=''
   if(storyActive()&&storyPoint){
-    who=storyPoint.dialogue[storyLine]?.speaker||storyPoint.title
+    title=storyPoint.title
+    who=storyPoint.dialogue[storyLine]?.speaker||title
     spot=storyPoint.id
   }else{
     const t=sheetTalk
@@ -1746,5 +1775,8 @@ function talkNow() {
     who=t.rows[t.at].split('\n')[0]
     if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
-  return {spot,who:who==='旁白'||state?.players.some(p=>p?.name===who)?'':who}
+  const now=whoIs(who,title), talking=now.kind==='player'||now.kind==='person'
+  // since：这个人开口的时刻，地图上的人跟着轻轻跳一下（speakers.js 的 hop）；跨页可比。
+  if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
+  return {spot,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
 }

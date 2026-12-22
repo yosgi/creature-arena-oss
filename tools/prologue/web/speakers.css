@@ -1,0 +1,22 @@
+/* ---- 谁在说话（speakers.js） ----
+   单独一份：座位页（index.html）和同屏主机页（couch.html）都要用。
+   颜色只上名牌、头像框和对话框的边，正文保持原来的浅字深底；名字、头像、1P/2P 小标、地图上的感叹号也都说明是谁，不只靠颜色。 */
+.speakerTag { display:inline-block; padding:2px 11px 3px; border-radius:6px; background:var(--speaker,#e5cc91); color:#10242b; font-weight:700; line-height:1.35 }
+.speakerTag em { margin-left:7px; padding:0 5px; border-radius:4px; background:#10242b; color:var(--speaker,#e5cc91); font-size:.75em; font-style:normal }
+:is(#storyDialogue, #sharedTalk)[data-voice] { border-color:var(--speaker,#e5cc91); border-left-width:6px }
+#fieldSheet[open]:has(.storyDialogue[data-voice]) { padding-left:0; padding-right:16px }
+#fieldSheet .storyDialogue[data-voice] { padding-left:14px; border-left:6px solid var(--speaker,#e5c784) }
+:is(#storyDialogue, #sharedTalk, .storyDialogue) header canvas { border:2px solid var(--speaker,#aaad86); border-radius:6px; background:#31514e }
+/* 旁白：没有名牌底色，边也淡下去，正文斜一点轻一点，一看就不是谁在说。 */
+:is(#storyDialogue, #sharedTalk, #fieldSheet .storyDialogue)[data-voice=narrator] { border-color:#5f7d78 }
+[data-voice=narrator] .speakerTag { background:none; padding-left:0; color:#a9c4bb; font-weight:500; font-size:14px }
+[data-voice=narrator] :is(.storyText, .storyLine), #sharedTalk[data-voice=narrator] p { color:#d9e6df!important }
+:is(#storyDialogue, #sharedTalk, #fieldSheet .storyDialogue)[data-voice=person] button:not(.gold,.pad-focus) { border-color:var(--speaker) }
+/* 地点说明（路牌、旧照片）：标题照旧，不当成人名。 */
+[data-voice=scene] .speakerTag { background:none; padding-left:0; color:#ffd981 }
+/* 换人时名牌滑进来，头像弹一下。 */
+.speakerIn .speakerTag { animation:speakerTag .24s ease-out }
+.speakerIn canvas { animation:speakerFace .3s ease-out }
+@keyframes speakerTag { from { transform:translateX(-10px); opacity:.2 } }
+@keyframes speakerFace { 0% { transform:scale(.8) } 60% { transform:scale(1.1) } }
+@media (prefers-reduced-motion:reduce) { .speakerIn :is(.speakerTag, canvas) { animation:none } }

@@ -1423,7 +1423,7 @@ body[data-shared-battle="1"] #loading.countdown {
 #reel.gold { color:#392714; background:#ffcf6b; box-shadow:0 0 25px #ffdc6e75 }
 .fishing .catchControls { display:none }
 #conversation { text-align:left; max-width:380px; margin:0 auto 16px; line-height:1.65 }
-#conversation h3, .wallet { color:#ffd981 }
+#conversation:not(.storyDialogue) h3, .wallet { color:#ffd981 }
 .wares { background:#0f242c; padding:14px; border-radius:12px }
 .wares p { font-size:14px; margin:4px 0; color:#c2dfdd }
 .wares small { color:#ffdf8d }
@@ -1571,7 +1571,7 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }
 #point canvas { width:96px; display:block; margin:12px auto; filter:drop-shadow(0 4px 10px #f6df9244) }
-#fieldSheet #point h3 { margin:12px 0 0; color:#ffdc91 }
+#fieldSheet #point:not(.storyDialogue) h3 { margin:12px 0 0; color:#ffdc91 }
 #point p { padding:14px; color:#d3e7d9; line-height:1.85; text-align:left; white-space:pre-line }
 #point .pointButtons { margin:2px 0 }
 #point .pointButtons button { min-width:40% }
@@ -2288,8 +2288,8 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
   color:#f7f0db; box-shadow:0 5px 22px #10232a88; pointer-events:auto;
 }
 .storySpeaker {display:flex;align-items:center;gap:10px;min-height:30px}
-.storySpeaker canvas {width:44px;height:44px;image-rendering:pixelated}
-.storySpeaker strong {color:#ffe08c;font-size:17px}
+.storySpeaker canvas {width:48px;height:48px;image-rendering:pixelated}
+.storySpeaker strong {font-size:17px}
 .storySpeaker small {margin-left:auto;color:#d3e4dc;font-size:12px}
 .storyText {margin:7px 0 12px;min-height:2.8em;line-height:1.6;white-space:pre-line;text-align:left;font-size:clamp(16px,2.2vw,20px)}
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
@@ -2632,8 +2632,9 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
 #fieldSheet #point.storyDialogue, #fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
 .storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
-#fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; color:#ffd981; line-height:1.3 }
-#fieldSheet .storyDialogue header canvas { display:block; width:42px; height:42px; margin:0; border-radius:4px; border:1px solid #aaad86; background:#31514e }
+#fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; line-height:1.35 }
+#fieldSheet .storyDialogue header canvas { width:48px; height:48px; margin:0 }
+#fieldSheet .storyDialogue header canvas:not([hidden]) { display:block }
 #fieldSheet .storyDialogue .storyLine { padding:0; margin:8px 0 9px; min-height:2.7em; font-size:17px; line-height:1.7; color:#fff6dc; white-space:pre-line; text-align:left; overflow-wrap:anywhere }
 .storyDialogue footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px }
 .storyDialogue .storyCount { font-size:11px; color:#a6c5bb; margin-right:auto }

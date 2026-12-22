@@ -13,6 +13,7 @@ import * as actions from './actions.js'
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
 import {watchCast,speakerMarks} from './talk.js'
+import {hop as speakerHop} from './speakers.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {scenery as fixtures,followFox,heel} from './fog_art.js'
@@ -1048,7 +1049,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
-  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
+  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art,talks):null
+  // 刚开口的主角或居民轻轻跳两下。
+  const talkHop=test=>Math.max(0,...talks.filter(test).map(o=>speakerHop(o.since)))
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
@@ -1133,7 +1136,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(overlap)c.globalAlpha*=.5
         actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
         const look=escortLook(escort[0])
-        if(look!==null)hero(look,ex,ey,companion.face,companion.moving?t*8:null,.95)
+        if(look!==null)hero(look,ex,ey-(look===12?talkHop(o=>o.who==='阿牧'):0),companion.face,companion.moving?t*8:null,.95)
         else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
         c.restore()
       }])
@@ -1145,7 +1148,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
@@ -1182,7 +1185,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
     }])
   })
-  life.residents(art,objects,s.scene.people,pos[me],t)
+  life.residents(art,objects,s.scene.people,pos[me],t,name=>talkHop(o=>o.who===name))
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // 多镜头时只画这片区域的粒子（单座位只有一片，全画）。
@@ -1199,7 +1202,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
-    escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
+    escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
+    // 主角的标记浮在自己名字（1P / 2P）上面。
+    player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t,R,co,target)
   const tv=document.documentElement.classList.contains('tv')

@@ -28,8 +28,8 @@
       /* 两人合成一个的对话（talk.js）：横跨两边、放在底部正中，盖在两个座位页上面。 */
       #sharedTalk { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9; box-sizing:border-box; width:min(92vw,820px); max-height:46dvh; overflow:auto; padding:14px 20px; color:#fff6dc; background:linear-gradient(140deg,#214446fa,#112a30fd 80%); border:1px solid #e5c784; border-radius:10px; box-shadow:inset 0 0 0 3px #142727,0 0 0 2px #142528,0 12px 34px #07151966 }
       #sharedTalk header { display:flex; align-items:center; gap:10px; min-height:30px }
-      #sharedTalk canvas { width:44px; height:44px; image-rendering:pixelated }
-      #sharedTalk strong { color:#ffe08c; font-size:18px }
+      #sharedTalk canvas { width:48px; height:48px; image-rendering:pixelated }
+      #sharedTalk strong { font-size:18px }
       #sharedTalk small { margin-left:auto; color:#d3e4dc; font-size:13px }
       #sharedTalk p { margin:8px 0 12px; min-height:2.8em; font-size:clamp(17px,1.6vw,21px); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere }
       #sharedTalk footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px }
@@ -52,6 +52,7 @@
       html.tv #sharedTalk button { font-size:21px; min-height:52px }
       [hidden] { display:none !important }
     </style>
+    <link rel="stylesheet" href="./speakers.css" />
     <link rel="stylesheet" href="./tv.css" />
   </head>
   <body class="fixed">
