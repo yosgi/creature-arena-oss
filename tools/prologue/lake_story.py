@@ -264,3 +264,17 @@ class LakeStory:
             [*ride[1],*ride[2],min(1,(self.now-ride[0])/RIDE_TIME)] if ride else None
             for ride in self.lake_rides
         ])
+
+
+# 手记里的人物卡片（写法见 people.py）。
+CARDS = {
+    'suicune': dict(name='水君', look='suicune', zone=LAKE, line='（意念）湖会记得你们今天做的事。', moments=[
+        (FIRST, '一招就把我们打退，踏着湖面回了湖心。'),
+        ('seen:'+LEGEND, '胜利', '在湖心小岛上，听完了我们的回答。'),
+        ('seen:caught:'+LEGEND, '愿意和我们一起走了。'),
+    ]),
+    'lapras': dict(name='拉普拉斯', look='lapras', zone=LAKE, line='（轻鸣）要过湖的话，我带你们去。', moments=[
+        (NET, '我们解开它身上的废网，它游出两步，又掉头回来。'),
+        (LAPRAS, '把背贴到水边，载我们横渡星落湖。'),
+    ]),
+}

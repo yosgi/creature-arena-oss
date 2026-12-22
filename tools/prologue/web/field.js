@@ -9,6 +9,8 @@ export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPromp
 let rewardTimer=0
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
+// 手记里的人物卡片（people.js）。
+import {peoplePage,peopleKey} from './people.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
@@ -659,6 +661,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
+    '<figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="照片"></canvas></figure>'+
     '<section id="storyDialogue" role="region" aria-label="剧情对话" hidden></section>'+
     '<dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="菜单分页">'+
     MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('')+
@@ -1351,8 +1354,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
-    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','local','friends','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
+  for(const page of ['next','local','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
@@ -1411,18 +1414,27 @@ function guide(tab='next'){
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue
     sheetAction('shareEvidence','share')
     if($('goMark'))$('goMark').disabled=mark[0]!==region
+  }else if(tab==='people'){
+    peoplePage(body,index,a,{art,ids,portrait,title})
   }else{
+    // 路上得到的照片：[画布 id, 说明, 怎么画]，再多一张就在这里加一行。
+    const album=[
+      a.dragonPhoto&&['dragonPhoto','和电龙的合照 · 灯塔下',cv=>art.dragonPhoto(cv,a.dragonPhoto)],
+    ].filter(Boolean)
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
+      album.map(([id,label])=>'<div class="tripPhoto"><canvas id="'+id+'" width="320" height="174"></canvas><strong>'+label+'</strong></div>').join('')+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
       (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
-    art.photo($('pairPhoto'),state.players,[0,0],false)
+    // 出发那天还不认识电龙；和它的合照另有一张。
+    art.photo($('pairPhoto'),state.players,[0,0],false,false)
+    for(const [id,,paint] of album)paint($(id))
   }
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
@@ -1433,6 +1445,7 @@ function closeStory() {
   const box=$('storyDialogue')
   // 清空：留着的旧按钮会和对话卡里的同名。
   if(box){box.hidden=true;box.textContent=''}
+  showPhoto(null)
   $('ui').classList.remove('story-talking')
 }
 // 刚答完的那段：服务器收到之前，晚一步到的旧状态里还有它，别又弹出来。真没办成（被拒绝）过一会儿会再出现。
@@ -1508,6 +1521,20 @@ export function talkPress(i) {
   else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
 }
 
+// 对话带着照片（dragon_photo.py）：在对话框上方摆出来，这段对话收起才收走。刚拍的那张闪一下。
+function showPhoto(point) {
+  const card=$('storyPhoto'), key=point?.photo?point.ticket+point.photo:''
+  if(!card || (card.dataset.shown||'')===key)return
+  card.dataset.shown=key
+  card.hidden=!key
+  if(!key)return
+  card.className=point.photo
+  if(point.photo==='old')art.oldPhoto(card.firstChild)
+  else{
+    art.dragonPhoto(card.firstChild,state.scene.trip.dragonPhoto)
+    beep('pageTurn')
+  }
+}
 function advanceStory() {
   if(!storyPoint || storyLine>=storyPoint.dialogue.length-1)return
   storyLine++
@@ -1574,6 +1601,7 @@ function updateStory(point) {
   storyPoint=point
   storyLine=Math.min(storyLine,point.dialogue.length-1)
   box.hidden=false
+  showPhoto(point)
   $('ui').classList.add('story-talking')
   paintStory()
 }

@@ -32,8 +32,8 @@ export const STORY_TRIGGERS = [
   // ---- 家乡：潮汐镇《等待归来的电龙》 ----
   { id: 'tide_reveal', chapter: 0, when: { point: ['tide_reveal'] }, mood: 'sad' }, // 海音：电龙的训练家出海未归
   { id: 'lamplight_night', chapter: 0, when: { point: ['lamplight'], night: true }, mood: 'night' }, // 夜里陪电龙坐一会儿
-  { id: 'lamplight', chapter: 0, when: { point: ['lamplight'] }, mood: 'sad' }, // 灯塔下望海的电龙
-  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome'] }, mood: 'rival' }, // 送不送面包之后两人的交流
+  { id: 'lamplight', chapter: 0, when: { point: ['lamplight', 'old_photo'] }, mood: 'sad' }, // 灯塔下望海的电龙
+  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome', 'dragon_photo', 'dragon_print'] }, mood: 'rival' }, // 送不送面包之后两人的交流，和接着拍的合照
   { id: 'tide_departure', chapter: 0, when: { point: ['tide_departure'] }, mood: 'heroic' }, // 离开潮汐镇，向风车草原出发
   // ---- 家乡：风车草原 / 牧场 / 星落湖 ----
   { id: 'road_snorlax', chapter: 0, when: { point: ['road', 'flute'] }, mood: 'mystery' }, // 挡路的卡比兽和磨坊外的竹笛

@@ -276,3 +276,25 @@ class RanchStory:
             return dict(id=FRAUD, name='守着小羊的阿响' if EVIDENCE in self.flags else '叫不醒的小羊',
                         z=RANCH, x=spot['x'], y=spot['y'])
         return None
+
+
+# 手记里的人物卡片（写法见 people.py）。
+CARDS = {
+    'amu': dict(name='阿牧', look=HERDER_LOOK, zone=RANCH, line='小卷，起来吃草了。', moments=[
+        (EVIDENCE, '跟我们说小卷只是在打盹，一起回去当面问清楚。'),
+        (FRAUD, '接小卷回家，还塞给我们刚烤好的面包。'),
+    ]),
+    'xiaojuan': dict(name='小卷', look='mareep', zone=RANCH, line='咩……（又睡着了）', moments=[
+        (CHOICE, '趴在草里怎么叫都不醒，尾巴尖一闪一闪。'),
+        (FRAUD, '阿牧喊了一声，它打个哈欠就站了起来。'),
+        ('farm_blanket', 'lamb', '盖上了棉婆婆用十二团毛织的毯子。'),
+    ]),
+    'axiang': dict(name='阿响', look=8, zone=RANCH, line='不够也行，身上有多少先给我多少。', moments=[
+        (CHOICE, ('0', '1'), '拿走了我们的“药钱”。'),
+        (CHOICE, 'refused', '想骗我们的“药钱”，没骗成。'),
+        (FRAUD, '被我们拆穿，头也不回地跑出了牧场。'),
+    ]),
+    'xiaomang': dict(name='小芒', look=9, zone=RANCH, line='够了，阿响。', moments=[
+        (FRAUD, '人家主人来了，是小芒先开口，让阿响把小羊还回去。'),
+    ]),
+}

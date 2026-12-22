@@ -180,6 +180,7 @@ html.tv :is(#ui, dialog) :is(.stages, .experience > div, .teamGain, .itemRow b, 
 html.tv :is(#ui, dialog) :is(.entries, .letters, .memberDetail, #guideBody, .wares p, #crew .monRow span) { font-size: 16px }
 html.tv :is(#ui, dialog) :is(.monRow em.fighter, .monType) { font-size: 14px }
 html.tv :is(#ui, dialog) .storySpeaker small { font-size: 15px }
+html.tv #guideBody .personCard :is(.personLine, ul) { font-size: 15px }
 html.tv :is(#ui, dialog) .storyText { font-size: clamp(18px, 2.4vw, 22px) }
 html.tv .storyChoices .storyBack { font-size: 15px }
 html.tv #wildFocus { font-size: 16px }
