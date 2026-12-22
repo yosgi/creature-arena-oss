@@ -119,10 +119,10 @@ CORNER = TILE
 def round_corner(x, y, dx, dy, z, walls):
     """直着走被挡住时，这一步该往旁边挪多少（像素，带方向）；不用挪或挪不过去就是 0。
 
-    只管基本朝着一个方向走的时候；斜着推时照旧贴着墙走。两边一样近就不动，免得来回晃。"""
+    只管基本朝着一个方向走的时候（手柄会把方向收到 22.5 度一档，那一档也算）；斜着推时照旧贴着墙走。"""
     side = abs(dx) > abs(dy)          # 左右走：往上下挪
     ahead, drift = (dx, dy) if side else (dy, dx)
-    if not ahead or abs(drift) > abs(ahead)*.4:
+    if not ahead or abs(drift) > abs(ahead)*.45:
         return 0
     at = lambda k, go=0: [x+go, y+k] if side else [x+k, y+go]
     if clear(at(0, ahead), z, walls):
@@ -134,11 +134,26 @@ def round_corner(x, y, dx, dy, z, walls):
             if clear(at(sign*k, ahead), z, walls):
                 return k
     left, right = gap(-1), gap(1)
-    if left == right:
+    # 正对着一棵树、一块石头推：两边差不多近（格子边界差一个像素）就停在它面前，方便按键。
+    if left is None and right is None or None not in (left, right) and abs(left-right) <= 2:
         return 0
     sign = -1 if right is None or left is not None and left < right else 1
     near = left if sign < 0 else right
     return sign*min(near, math.hypot(dx, dy))
+
+
+def step_player(x, y, dx, dy, z, walls, slip=0, steering=False):
+    """走一步，返回新位置。滑过拐角的时候只滑、不算摇杆歪的那一点，不然两边抵消，人会停在缺口旁边。"""
+    side = abs(dx) > abs(dy)
+    if slip:
+        return (x, y+slip) if side else (x+slip, y)
+    # 推摇杆时先走主方向：歪的那一点要是先走，会把刚滑到缺口的人又推回墙后面。
+    for across in ((side, not side) if steering else (True, False)):
+        if across and clear([x+dx, y], z, walls):
+            x += dx
+        elif not across and clear([x, y+dy], z, walls):
+            y += dy
+    return x, y
 
 
 def direction(dx, dy):
@@ -1057,12 +1072,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 p['moving'] = False
                 continue
             slip = round_corner(x,y,dx,dy,z,walls) if steering else 0
-            if clear([x+dx,y],z,walls):
-                x += dx
-            if clear([x,y+dy],z,walls):
-                y += dy
-            if slip:
-                x,y = (x,y+slip) if abs(dx)>abs(dy) else (x+slip,y)
+            x,y = step_player(x,y,dx,dy,z,walls,slip,steering)
             p.update(pos=[x,y],face=direction(dx,dy),moving=True)
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not any(p['moving'] for p in self.players):

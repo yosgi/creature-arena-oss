@@ -1,12 +1,14 @@
 """推着摇杆直走撞上边角时自动滑过去（wild.round_corner）：木栈道一阶一阶的，不该老被拐角挡住。"""
 import json
+import math
+import random
 import re
 import subprocess
 import unittest
 from pathlib import Path
 from regions import MAPS, PASSABLE, Z, clear
 from session import Adventure
-from wild import round_corner
+from wild import round_corner, step_player
 
 LAKE = Z('starfall_lake')
 
@@ -61,6 +63,35 @@ class RoundCorner(unittest.TestCase):
             f.tick(.05)
         self.assertGreater(p['pos'][0], (self.x+1)*24)
         self.assertTrue(clear(p['pos'], LAKE))
+
+
+    def test_tilted_stick_is_never_pinned_beside_a_gap(self):
+        # 触屏摇杆很少推得笔直：歪着推（哪怕歪向缺口的反面）也要走得过去，不能停在原地。
+        rng = random.Random(3)
+        for z in (LAKE, Z('ranch'), Z('tide_town'), Z('fog_harbor')):
+            rows = MAPS[z]['rows']
+            cells = [(i, j) for j, r in enumerate(rows) for i, t in enumerate(r) if t in PASSABLE]
+            for tilt in (0, 6, 10, 15, 22.5):
+                for _ in range(40):
+                    i, j = rng.choice(cells)
+                    x, y = i*24+rng.random()*23, j*24+rng.random()*23
+                    a = math.radians(rng.choice((0, 90, 180, 270))+rng.choice((-1, 1))*tilt)
+                    dx, dy, trail, slid = 6*math.cos(a), 6*math.sin(a), [], []
+                    for _ in range(150):
+                        slip = round_corner(x, y, dx, dy, z, ())
+                        x, y = step_player(x, y, dx, dy, z, (), slip, True)
+                        self.assertTrue(clear([x, y], z))
+                        trail.append((x, y))
+                        slid.append(bool(slip))
+                    # 停下来可以（前面真没路），但不能一边滑一边停在原地。
+                    if math.dist(trail[-1], trail[-20]) < 3:
+                        self.assertFalse(any(slid[-20:]), (z, i, j, tilt, trail[-1]))
+
+    def test_facing_a_single_obstacle_stays_in_front_of_it(self):
+        rows = MAPS[LAKE]['rows']
+        i, j = next((i, j) for j in range(2, len(rows)-2) for i in range(2, len(rows[0])-2)
+                    if all(rows[j+b][i+a] in PASSABLE for a in (-1, 0, 1) for b in (-1, 0, 1)))
+        self.assertEqual(0, round_corner((i-1)*24+22, j*24+12, 5, 0, LAKE, {(i, j)}))
 
 
 class TerrainWatchdog(unittest.TestCase):
