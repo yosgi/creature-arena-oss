@@ -277,7 +277,7 @@ class Starfall(unittest.TestCase):
         self.assertEqual('晴',f.sky)
 
     def test_rainbow_only_points_the_way_once(self):
-        """栈道边的彩虹是头一回登岛的指路：不下雨没有，登过岛就不再出现，按钮和旁白也不再提它。"""
+        """栈道边的彩虹是头一回登岛的指路：不下雨没有，登过岛就不再出现；开着对话时先等着。"""
         f=self.f
         shore=lambda:next(s for s in f.spots_for(0,LAKE) if s['id']==SHORE)
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
@@ -286,13 +286,23 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
         self.assertTrue(shore()['rainbow'])
-        self.assertIn('彩虹',str(self.open(0,SHORE)))
+        self.assertNotIn('彩虹',str(self.open(0,SHORE)))      # 它会淡掉，对话里就不说
+        self.assertEqual('wait',shore()['rainbow'])
         self.select(0,'ride')
         self.assertFalse(shore()['rainbow'])
         f.lake_rides=[None,None]
         panel=self.open(1,SHORE)
         self.assertIn('ride',dict(panel['buttons']))
-        self.assertNotIn('彩虹',str(panel))
+
+    def test_the_story_rain_falls_only_near_the_island(self):
+        """水君带来的雨只下在渡口和小岛一带：走开就停，在边上来回走不会忽下忽停。"""
+        f=self.f
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
+        def sky(x):
+            for p in f.players:p.update(region=LAKE,pos=center(x,29))
+            f.tick(.05)
+            return f.sky
+        self.assertEqual(['晴','晴','小雨','小雨','晴','晴'],[sky(x) for x in (12,21,25,21,12,21)])
 
     def test_rainbow_fades_after_a_few_seconds(self):
         import json,subprocess

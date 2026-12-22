@@ -333,9 +333,19 @@ north_story.register(_sys.modules[__name__])
 # ---- 赤岩谷《没有影子的村庄》：地点登记在 valley_story.register。----
 valley_story.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
-# 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
-# 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
-SKY_SPAN=[600,300,600,300,600,300]
+# 每种天气持续的真实秒数：4–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，大部分时间是晴天，
+# 薄雾和雷雨各 5 分钟；小雨 4 分钟，而且隔一轮才下一次（RAIN_TURN），算偶尔的特别天气。
+SKY_SPAN=[620,300,620,240,620,300]
+# 四轮里「小雨」那一段依次是什么：下过一次就歇一轮，下一次下得大一点（规则上和小雨一样）。
+RAIN_TURN=['小雨','晴','阵雨','晴']
+def weather_at(seconds):
+    """天气循环走到第几秒 → (第几轮, 第几段, 天气)。"""
+    cycle,left=divmod(seconds,sum(SKY_SPAN))
+    k=0
+    while left>=SKY_SPAN[k]:
+        left-=SKY_SPAN[k]
+        k+=1
+    return int(cycle),k,RAIN_TURN[int(cycle)%4] if SKY[k]=='小雨' else SKY[k]
 # 雷公只在雷雨天出现，而且每场雷雨只有 20% 的机会（一轮天气 45 分钟，雷雨占其中 5 分钟）。
 RAIKOU_CHANCE=.2
 STORM_ROLL='storm-roll'
@@ -612,20 +622,15 @@ class Expedition(Release):
     def start_weather(self):
         h=self.life.hour(self.now)
         self.tide=int(h)%6<3
-        cycle,left=divmod(self.life.offset+self.now-SKY_START,sum(SKY_SPAN))
-        k=0
-        while left>=SKY_SPAN[k]:
-            left-=SKY_SPAN[k]
-            k+=1
-        # 湖心的水君只在雨里现身：救下拉普拉斯以后、水君加入之前，有人在湖区就一直下雨，不用干等天气（见 lake_waiting）。
+        cycle,k,sky=weather_at(self.life.offset+self.now-SKY_START)
+        # 湖心的水君只在雨里现身：救下拉普拉斯以后、水君加入之前，有人走近渡口或小岛就下雨，不用干等天气（见 lake_waiting）。
         wet=self.lake_waiting()
-        step=(int(cycle)*len(SKY)+k,wet)
+        step=(cycle*len(SKY)+k,wet)
         if step==self.sky_step:return
         self.sky_step=step
-        self.sky='小雨' if wet and SKY[k] not in LAKE_RAIN else SKY[k]
-        if SKY[k]=='小雨' and int(cycle)%2:self.sky='阵雨' # 隔一轮下得大一点，规则上和小雨一样
-        if self.sky=='雷雨' and self.raikou_comes(int(cycle)):
-            self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
+        self.sky='小雨' if wet and sky not in LAKE_RAIN else sky
+        if self.sky=='雷雨' and self.raikou_comes(cycle):
+            self.storm_zone=STORM_ZONES[cycle%len(STORM_ZONES)]
         else:self.storm_zone=-1
         # 九尾和村子的故事没了结之前，炎帝不来，免得它站在村边抢戏。
         self.entei_near=self.sky=='晴' and 'village' in self.flags and self.legend_comes(SUN_ROLL,step[0],ENTEI_CHANCE)

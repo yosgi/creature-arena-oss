@@ -3,7 +3,7 @@ from math import dist
 
 import swimmers
 from encounter import member
-from regions import Z, LAKE_SHORE, LAKE_ISLAND, cell, center
+from regions import TILE, Z, LAKE_SHORE, LAKE_ISLAND, cell, center
 
 LAKE = Z('starfall_lake')
 FIRST = 'lake_first'
@@ -103,17 +103,29 @@ class LakeStory:
 
     def lake_bow(self):
         """栈道边的彩虹只是头一回登岛的指路：登过岛、打赢或收服了水君，就不再出现。"""
-        return (self.sky in RAIN and LAPRAS in self.flags and CROSSED not in self.flags
-                and not self.lake_cleared() and not self.shared_story_claimed(LEGEND))
+        if self.sky not in RAIN or LAPRAS not in self.flags or CROSSED in self.flags or self.lake_cleared() \
+                or self.shared_story_claimed(LEGEND):
+            return False
+        # 有人开着对话时先等一等，免得十来秒的彩虹在对话后面就放完了。
+        return 'wait' if any(self.panel) else True
 
     def lake_waiting(self):
-        """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在湖区。
-        打赢以后雨也不停：雨一停水君就走了。去买球、读档回来都还能邀请它，等它加入才放晴。"""
+        """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在渡口或小岛附近：水君带来的雨只下在它身边，
+        离开这一带就停，不会整片湖区一直下。走近 10 格开始下，离开 15 格才停，在边上来回走不会忽下忽停。
+        打赢以后走近照样下：去买球、读档回来都还能邀请它，等它加入才放晴。"""
         # 开局排第一次天气时，故事状态还没建好。
-        if not getattr(self, 'tide_story', {}).get('active') or LAPRAS not in self.flags or not any(
-                p['region'] == LAKE for p in self.players[:1 if self.solo else 2]):
-            return False
-        return not (self.lake_cleared() and self.shared_story_claimed(LEGEND))
+        reach = (15 if getattr(self, 'lake_wet', False) else 10)*TILE
+        self.lake_wet = bool(
+            getattr(self, 'tide_story', {}).get('active') and LAPRAS in self.flags
+            and any(p['region'] == LAKE and self.from_island(p['pos']) < reach for p in self.players[:1 if self.solo else 2])
+            and not (self.lake_cleared() and self.shared_story_claimed(LEGEND)))
+        return self.lake_wet
+
+    @staticmethod
+    def from_island(pos):
+        """离渡口到小岛这一线多远（像素）。"""
+        (ax, ay), (bx, _) = center(*LAKE_SHORE), center(LAKE_ISLAND[0]+4, LAKE_ISLAND[1])
+        return dist(pos, (min(max(pos[0], ax), bx), ay))
 
     def lake_goal(self, i, home):
         """湖区的下一步：水君 → 废网 → 邀请拉普拉斯。之后路牌就指下一段主线；水君是可选的，
@@ -189,12 +201,11 @@ class LakeStory:
                 buttons = [['ride', '骑拉普拉斯回岸']]
             elif rainbow:
                 rows = (
-                    ('旁白', '雨点落在水面上，泉水上方浮起一道低低的彩虹，另一头正落在湖心的小岛上。' if self.lake_bow() else
-                     '雨点落在水面上，湖心的小岛在雨里若隐若现。'),
+                    ('旁白', '雨点落在水面上，湖心的小岛在雨里若隐若现。'),
                     ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND) else '拉普拉斯，我们再去岛上看看吧。'),
                     ('旁白', '拉普拉斯靠近栈道，把背贴到水边。'),
                 )
-                buttons = [['ride', '骑拉普拉斯沿彩虹登岛' if self.lake_bow() else '骑拉普拉斯登岛']]
+                buttons = [['ride', '骑拉普拉斯登岛']]
             else:
                 rows = (('B', '今天看不清去小岛的路。下雨的时候，再来看看吧。'),)
             if key == SHORE and NET in self.flags and not self.shared_story_claimed(LAPRAS):

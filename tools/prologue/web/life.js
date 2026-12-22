@@ -315,7 +315,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     // 重做过的道馆：馆主连同登场、输赢的动作都由 gyms.js 画。
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
-    const bow=k==='lake_shore' && s.rainbow ? dockBowAlpha(d<DOCK_BOW.near,t) : 0
+    const bow=k==='lake_shore' && s.rainbow ? dockBowAlpha(d<DOCK_BOW.near && s.rainbow!=='wait',t) : 0
     if(bow>0){
       c.save()
       c.globalAlpha=.64*bow

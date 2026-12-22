@@ -278,7 +278,7 @@ class StoryTest(BayStoryTest):
         self.enter()
         self.calm()
         self.finish()
-        for at in ((45, 36), (46, 36), (47, 37), (47, 38), (47, 39)):
+        for at in ((45, 36), (46, 36), (47, 36), (47, 37), (47, 38), (47, 39)):
             with self.subTest(at=at):
                 f.panel[0] = None
                 self.put(0, *at)

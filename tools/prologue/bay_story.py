@@ -47,7 +47,8 @@ BACK = 'bay_back'        # seen：告别以后又回来过
 CARP_LEVEL = 8
 # 平息以后，小鲤鱼王等在栈桥西边的水里（和 web/bay.js 的 WAIT 是同一处）。
 # 它和暴鲤龙都在水里，人只能站在岸上和栈桥上，所以隔着两格多也够得着。
-WAIT_AT, WATER_REACH = (45, 38), 66
+# 小鲤鱼王的范围再大一点，栈桥靠岸的第一块木板也算在旁边。
+WAIT_AT, WATER_REACH, CARP_REACH = (45, 38), 66, 74
 
 # 平息以后每间屋子过几天修好。
 REPAIR = (2, 3, 4, 3, 2)
@@ -413,7 +414,7 @@ class BayStory:
             # 平静以后不再是要打的首领。
             point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸', reach=WATER_REACH)
         elif k == CARP:
-            point.update(label='小鲤鱼王', verb='邀请', x=WAIT_AT[0], y=WAIT_AT[1], reach=WATER_REACH)
+            point.update(label='小鲤鱼王', verb='邀请', x=WAIT_AT[0], y=WAIT_AT[1], reach=CARP_REACH)
             if self.shared_story_claimed(CARP):
                 point['verb'] = '喂'
         if k in QUIET:

@@ -230,13 +230,8 @@ class ChapterThree:
 
     def sky_at(self, t):
         """t 时刻的天气，和 journey.start_weather 同一套循环。"""
-        from journey import SKY, SKY_SPAN, SKY_START
-        left = (self.life.offset+t-SKY_START) % sum(SKY_SPAN)
-        k = 0
-        while left >= SKY_SPAN[k]:
-            left -= SKY_SPAN[k]
-            k += 1
-        return SKY[k]
+        from journey import SKY_START, weather_at
+        return weather_at(self.life.offset+t-SKY_START)[2]
 
     # ---- 调查面板 ----
     def ch3_panel(self, i, key, ticket):
