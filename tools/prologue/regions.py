@@ -9,6 +9,8 @@ from collections import deque
 from math import cos, sin, hypot, dist, ceil, atan2
 from random import Random
 
+import seas
+
 TILE = 24
 WIDTH, HEIGHT = 64, 48
 PASSABLE = '.=+,'
@@ -766,6 +768,8 @@ for y, start, end in ((29,39,45),(30,39,45),(31,40,44)):
     row = lake_rows[y]
     assert set(row[start:end]) == {'~'}
     lake_rows[y] = row[:start] + '.'*(end-start) + row[end:]
+# 骑伙伴出海：打通相邻的海、放上走路到不了的小岛（数据和几何都在 seas.py）。
+seas.carve(MAPS, REGION_INDEX)
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 

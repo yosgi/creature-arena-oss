@@ -1620,7 +1620,7 @@ class Expedition(Release):
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
                     dragonPhoto=self.dragon_photo(),bayPhoto='bay_photo' in self.flags,people=people.met(self,i),
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],title=self.title_view(i),
-                    **self.lake_view(z), **self.bay_view(i,z),
+                    **self.lake_view(z), **self.bay_view(i,z), **self.mount_view(i),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),

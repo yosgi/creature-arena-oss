@@ -303,7 +303,9 @@ class BayStory:
         return [i for i in self.bay_seats() if self.players[i]['region'] == BAY and not self.offline[i]]
 
     def bay_occupied(self, i):
-        return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i])
+        # 骑在水上时也不打断：等上了岸再放镜头。
+        return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or
+                    self.players[i].get('ride'))
 
     def bay_note(self, text):
         for seat in self.bay_seats():

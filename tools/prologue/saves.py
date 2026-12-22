@@ -255,6 +255,8 @@ def restore(r,key):
     f.load_titles(v.get('titles'))
     # 雾松林的旧校舍：旧存档里已经通了放学小路、或耿鬼已经同行的，直接算结局之后。
     f.load_school()
+    # 骑乘：旧存档没有 ride；还能接着骑的停在原来的水面上，对不上的由下面的 unstick 送回岸上。
+    f.load_mounts()
     try:
         f.unstick()
     except Exception:
@@ -266,6 +268,8 @@ def restore(r,key):
         if type(m.get('region')) is not int or not 0<=m['region']<OUTDOORS:continue
         # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
         # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
+        # 水里的伙伴不跟着存档走，下次下水再来。
+        if m.get('water'):continue
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)

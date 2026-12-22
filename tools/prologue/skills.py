@@ -222,6 +222,8 @@ class FieldSkills:
             z = p['region']
             if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
                 continue
+            if self.sea_safe(i):
+                continue
             walls = self.walls(i, z)
             dest = center(*sign_landing(z))
             if z == Z('starfall_lake') and 'lake_lapras' in self.flags:
