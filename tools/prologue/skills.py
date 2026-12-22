@@ -99,6 +99,10 @@ class FieldSkills:
     def boulder(self, o):
         return tuple(self.pushed.get(o['id'], (o['x'], o['y'])))
 
+    def under_boulder(self, i, o):
+        """大石头原来压着的那一格有这位玩家还没拿过的道具（每人一份，只能拿一次）。"""
+        return o['kind'] == 'strength' and 'reward' in o and o['id'] not in self.caches[i]
+
     def is_open(self, i, o):
         if o['kind'] == 'strength':
             return o['id'] in self.pushed
@@ -199,7 +203,8 @@ class FieldSkills:
         else:
             self.cleared[self.skill_seat(i)][oid] = self.now
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
-        self.notice(i, '用'+name+'砍开了小树！' if form=='silver_sword' else name+'用'+rule['move']+VERBS[kind]+'！')
+        self.notice(i, '用'+name+'砍开了小树！' if form=='silver_sword' else name+'用'+rule['move']+VERBS[kind]+'！'
+                    + ('下面好像压着什么东西。' if self.under_boulder(i, o) else ''))
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
 
@@ -278,24 +283,25 @@ class FieldSkills:
                     continue
                 if cell(p['pos']) == tuple(o['inside']):
                     self.caches[i][o['id']] = self.now
-                    self.give_cache(i, o['reward'])
+                    self.give_cache(i, o['reward'], '大石头下面' if o['kind'] == 'strength' else '角落里')
 
-    def give_cache(self, i, reward):
+    def give_cache(self, i, reward, where='角落里'):
         item, qty = reward
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from chapter4 import HELD_GAIN
-            return self.notice(i, '在角落里找到了精灵球 ×'+str(qty)+'！'+HELD_GAIN.format(n=qty))
+            return self.notice(i, '在'+where+'找到了精灵球 ×'+str(qty)+'！'+HELD_GAIN.format(n=qty))
         if item == 'coins':
             self.life.coins[i] += qty
         else:
             bag, limit = self.life.bags[i], ITEMS[item][1]
-            if bag[item] >= limit:
+            have = bag.get(item, 0)     # 商店道具没拿过时背包里没有这一栏
+            if have >= limit:
                 item, qty = 'coins', 10
                 self.life.coins[i] += qty
             else:
-                qty = min(qty, limit-bag[item])
-                bag[item] += qty
-        self.notice(i, '在角落里找到了'+ITEM_NAMES[item]+' ×'+str(qty)+'！')
+                qty = min(qty, limit-have)
+                bag[item] = have+qty
+        self.notice(i, '在'+where+'找到了'+ITEM_NAMES[item]+' ×'+str(qty)+'！')
 
     # ---- 给客户端 ----
     def skills_view(self, i):
@@ -318,7 +324,9 @@ class FieldSkills:
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
                             who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
                             hint=SKILLS[kind]['hint'],
-                            cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i] else None))
+                            # 压在大石头下面的道具，推开以后才看得见。
+                            cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i]
+                            and (opened or kind != 'strength') else None))
         events = [e if e and self.now-e[0] < 1.4 and BY_ID[e[1]]['z'] == z else None
                   for e in self.skill_events]
         return dict(obstacles=out, skillEvents=events)

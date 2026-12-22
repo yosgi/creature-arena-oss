@@ -263,6 +263,31 @@ class Rules(unittest.TestCase):
         self.assertNotIn(o['id'], f.cleared[0])
         self.assertIn((o['x'], o['y']), f.walls(0, o['z']))
 
+    def test_reward_under_the_meadow_boulder(self):
+        """风车草原的大石头：推开前看不见道具；推开后两人各能拿一次，不会重复拿。"""
+        f = self.f
+        o = next(o for o in OBSTACLES if o['z'] == Z('windmill_meadow') and o['kind'] == 'strength')
+        item, qty = o['reward']
+        self.assertEqual((o['x'], o['y']), tuple(o['inside']))
+        shown = lambda i: next(v for v in f.view(i)['obstacles'] if v['id'] == o['id'])['cache']
+        f.add_mon(0, member('machop', 4, o['z']))
+        self.stand(0, o)
+        f.players[0]['pos'] = center(o['x']-1, o['y'])      # 往东推，站在西边
+        self.assertIsNone(shown(0))
+        f.act(0, 'skill', o['id'])
+        self.assertIn('下面好像压着什么东西', f.notices[0][1])
+        f.players[1]['region'] = o['z']
+        for i in (0, 1):
+            self.assertEqual(o['inside'], shown(i))
+            before = f.life.bags[i].get(item, 0)
+            f.players[i]['pos'] = center(*o['inside'])
+            f.tick_skills()
+            self.assertEqual(before+qty, f.life.bags[i][item])
+            self.assertIn('在大石头下面找到了', f.notices[i][1])
+            self.assertIsNone(shown(i))
+            f.tick_skills()
+            self.assertEqual(before+qty, f.life.bags[i][item])
+
     def test_shared_boulder(self):
         f = self.f
         o = self.first('strength')
