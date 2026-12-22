@@ -78,30 +78,35 @@ export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', '
   'evolve', 'evolveRise', 'evolveFanfare', 'coin', 'fishBite', 'fishNibble', 'fishSplash', 'reel', 'door', 'rustle', 'notice', 'error',
   // 剧情与生活音效
   'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
-  'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro']
+  'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro',
+  // 沉船湾（bay.js）
+  'beamCharge', 'beamFire', 'houseFall', 'dragonRoar', 'dragonPurr', 'ropeCut', 'cagePry', 'stoneShift']
 // 新加的音效（测试和演示页用）
 export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
 // 剧情情绪：紧张（反派 / 事件）、悬疑（调查）、伤感（离别 / 失去）、决意（大战之前）、伙伴（劲敌和同伴，轻快）、
 // 传说（敬畏，竖琴和钟）、庆祝（委托完成、徽章）、夜曲（安静的夜）。
 export const MOODS = ['tense', 'mystery', 'sad', 'heroic', 'rival', 'legend', 'celebrate', 'night']
 // 环境声床
-export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips']
+export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips', 'fire']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120,
   itemGet: 300, keyItem: 800, questAccept: 1000, questComplete: 1500, badge: 3000, heal: 2000, shopBell: 400, purchase: 120,
   save: 60000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
-  bossIntro: 3000, legendIntro: 3000 }
+  bossIntro: 3000, legendIntro: 3000,
+  beamCharge: 1000, beamFire: 700, houseFall: 600, dragonRoar: 2000, dragonPurr: 900, ropeCut: 150, cagePry: 150, stoneShift: 150 }
 // 大音效：自动压低音乐（压低比例, 秒）
 const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
   caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0],
   itemGet: [0.4, 1.0], keyItem: [0.6, 1.8], questAccept: [0.45, 1.2], questComplete: [0.6, 2.0], badge: [0.8, 3.2],
-  heal: [0.6, 2.2], encounter: [0.3, 0.6], bossIntro: [0.85, 2.4], legendIntro: [0.8, 3.0] }
+  heal: [0.6, 2.2], encounter: [0.3, 0.6], bossIntro: [0.85, 2.4], legendIntro: [0.8, 3.0],
+  dragonRoar: [0.6, 2.4], houseFall: [0.35, 1.0] }
 // 抢占优先级：数字越大越不容易被抢
 const PRIORITY = { step: 0, ui: 0, talk: 0, rustle: 1, reel: 1, hit: 1, coin: 1, wobble: 2, card: 2,
   victory: 4, loss: 4, evolve: 4, evolveRise: 4, evolveFanfare: 4, caught: 4, signature: 3, levelUp: 3,
   bump: 0, pageTurn: 0, save: 1, splash: 1, treeShake: 1, rockSearch: 1, jump: 1, shopBell: 2, purchase: 2, itemGet: 3, encounter: 3,
-  questAccept: 3, keyItem: 4, questComplete: 4, badge: 4, heal: 4, bossIntro: 4, legendIntro: 4 }
+  questAccept: 3, keyItem: 4, questComplete: 4, badge: 4, heal: 4, bossIntro: 4, legendIntro: 4,
+  beamCharge: 2, beamFire: 3, houseFall: 3, dragonRoar: 4, dragonPurr: 2, ropeCut: 2, cagePry: 2, stoneShift: 2 }
 export const _tables = { RATE, AUTO_DUCK, PRIORITY, MAX_SFX }
 
 // ---------- 小工具 ----------
@@ -216,6 +221,7 @@ export function normalize(scene, mood) {
   // 场景键不含雨和环境声：下雨、换声床只切环境层，不重启旋律。情绪的键不含模式：剧情中进出门不换歌。
   const key = story ? ['story', story].join('|') : [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant, fog ? 'f' : ''].join('|')
   const beds = ambientFor(mode, family, night, rainLevel, !!s.coast)
+  if (s.burning && (mode === 'field' || mode === 'fishing')) beds.push('fire')
   return { mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor', fog, story, beds }
 }
 
@@ -515,6 +521,15 @@ export const BED_RENDER = {
       }
     }
   },
+  // 火：低低的呼呼声垫底，上面是疏密不匀的噼啪，偶尔一声大的
+  fire(d, sr, rng) {
+    let low = 0
+    for (let i = 0; i < d.length; i++) { low += (rng() * 2 - 1 - low) * 0.02; d[i] += low * (1.5 + 0.6 * Math.sin(i / sr * 5.1) + 0.4 * Math.sin(i / sr * 13.7)) }
+    for (let t = 0.03; t < d.length / sr - 0.06; t += 0.015 + rng() * rng() * 0.22) {
+      const a = Math.floor(t * sr), big = rng() > 0.9, len = Math.floor((big ? 0.035 : 0.009) * sr), amp = big ? 0.75 : 0.12 + rng() * 0.35
+      for (let i = 0; i < len && a + i < d.length; i++) d[a + i] += (rng() * 2 - 1) * Math.exp(-i / (len * 0.25)) * amp
+    }
+  },
   // 雨点：很多极短的高音点，代替原来每滴一个振荡器
   drops(d, sr, rng) {
     for (let t = 0.02; t < d.length / sr - 0.05; t += 0.03 + rng() * 0.12) {
@@ -523,7 +538,7 @@ export const BED_RENDER = {
     }
   },
 }
-export const BED_SECONDS = { birds: 7.3, crickets: 2.9, drips: 6.1, drops: 3.7 }
+export const BED_SECONDS = { birds: 7.3, crickets: 2.9, drips: 6.1, drops: 3.7, fire: 5.3 }
 
 // ---------- 存储（所有访问都包 try/catch） ----------
 function load(prefix, key, fallback) {
@@ -1079,6 +1094,48 @@ export function createAudio(opts = {}) {
       tone(G, { type: 'sine', f: 90, f2: 40, dur: 0.6, vol: 0.2, t: 1.32 })
       hiss(G, { type: 'highpass', f: 4000, dur: 0.25, vol: 0.04, t: 1.32 })
     },
+    // 破坏死光蓄力：越聚越高的嗡鸣；放出来：一道又粗又亮的噪声
+    beamCharge: G => {
+      tone(G, { type: 'sawtooth', f: 70, f2: 420, dur: 1.6, vol: 0.05, a: 0.5, filter: { f: 300, f2: 2600 } })
+      tone(G, { type: 'sine', f: 300, f2: 1500, dur: 1.6, vol: 0.05, a: 0.7 })
+      for (let i = 0; i < 7; i++) tone(G, { type: 'triangle', f: 900 + i * 210, f2: 1300 + i * 260, dur: 0.12, vol: 0.022, t: 0.35 + i * (0.2 - i * 0.012) })
+    },
+    beamFire: G => {
+      hiss(G, { type: 'bandpass', f: 900, f2: 420, dur: 1.35, vol: 0.2, q: 0.6, a: 0.02 })
+      hiss(G, { type: 'highpass', f: 3800, dur: 0.9, vol: 0.05, a: 0.01 })
+      tone(G, { type: 'sawtooth', f: 190, f2: 84, dur: 1.3, vol: 0.09, a: 0.01, filter: { f: 1500, f2: 500 } })
+      tone(G, { type: 'sine', f: 88, f2: 40, dur: 1.2, vol: 0.2 })
+    },
+    // 屋顶塌下来：一声闷响，接着碎木落地
+    houseFall: G => {
+      tone(G, { type: 'sine', f: 110, f2: 34, dur: 0.7, vol: 0.28 })
+      hiss(G, { type: 'lowpass', f: 1500, f2: 260, dur: 0.9, vol: 0.2, buf: 'pink' })
+      for (let i = 0; i < 6; i++) tone(G, { type: 'triangle', f: 340 - i * 28 + (i % 2) * 90, f2: 150, dur: 0.07, vol: 0.06, t: 0.18 + i * 0.09 + (i % 3) * 0.02 })
+    },
+    // 暴鲤龙长啸：先往上扬，再长长地落下来
+    dragonRoar: G => {
+      tone(G, { type: 'sawtooth', f: 150, f2: 330, dur: 0.5, vol: 0.08, a: 0.12, filter: { f: 700, f2: 1700, q: 2 } })
+      tone(G, { type: 'sawtooth', f: 330, f2: 118, dur: 1.7, vol: 0.1, a: 0.1, t: 0.4, filter: { f: 1700, f2: 480, q: 2 } })
+      tone(G, { type: 'sawtooth', f: 334, f2: 121, dur: 1.7, vol: 0.06, a: 0.1, t: 0.4, detune: 14, filter: { f: 1300, f2: 420, q: 2 } })
+      hiss(G, { type: 'bandpass', f: 900, f2: 380, dur: 1.9, vol: 0.07, q: 0.9, a: 0.3, t: 0.1 })
+    },
+    dragonPurr: G => {
+      for (let i = 0; i < 3; i++) tone(G, { type: 'sine', f: 196 + i * 40, f2: 262 + i * 40, dur: 0.24, vol: 0.09, a: 0.05, t: i * 0.2 })
+      hiss(G, { type: 'bandpass', f: 700, f2: 1500, dur: 0.4, vol: 0.03, a: 0.1, t: 0.1 })
+    },
+    // 剪绳子、撬铁笼、推石头
+    ropeCut: G => {
+      hiss(G, { type: 'highpass', f: 3600, dur: 0.05, vol: 0.09 }); hiss(G, { type: 'highpass', f: 4200, dur: 0.05, vol: 0.09, t: 0.08 })
+      tone(G, { type: 'triangle', f: 420, f2: 170, dur: 0.12, vol: 0.12, t: 0.1 })
+    },
+    cagePry: G => {
+      for (const [f, v] of [[523, 0.07], [1187, 0.05], [1873, 0.035]]) tone(G, { type: 'square', f, f2: f * 0.98, dur: 0.42, vol: v * 0.7, filter: { f: 3200 } })
+      hiss(G, { type: 'bandpass', f: 2600, dur: 0.05, vol: 0.12, q: 2 })
+    },
+    stoneShift: G => {
+      hiss(G, { type: 'lowpass', f: 700, f2: 320, dur: 0.32, vol: 0.2, buf: 'pink', a: 0.03 })
+      tone(G, { type: 'sine', f: 120, f2: 62, dur: 0.16, vol: 0.18, t: 0.22 })
+    },
     // 传说现身：竖琴式的利底亚上行刮奏、高音钟和低音涌起。约 3 秒。
     legendIntro: G => {
       tone(G, { type: 'sine', f: mtof(36), dur: 2.8, vol: 0.12, a: 1.0 })
@@ -1311,7 +1368,7 @@ export function createAudio(opts = {}) {
     return (bedBufs[name] = buf)
   }
   // 声床都要明显低于音乐（游戏里只有总音量，玩家没法单独调小环境声）
-  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05 }
+  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05, fire: 0.07 }
   // 搭一张声床：全部是循环源 + 固定滤波器 + 低频振荡器（起伏），整张床只在出现 / 消失时建一次。
   function makeBed(name, t) {
     const g = ctx.createGain()
@@ -1331,7 +1388,7 @@ export function createAudio(opts = {}) {
       loop(noise.white).connect(f).connect(body)
       body.gain.value = 0.45; lfo(0.07, 0.25, body.gain); lfo(0.045, 240, f.frequency)
     } else {
-      const f = filt('highpass', name === 'drips' ? 600 : 1500, 0.5)
+      const f = filt('highpass', name === 'fire' ? 90 : name === 'drips' ? 600 : 1500, 0.5)
       loop(bedBuffer(name)).connect(f).connect(body)
       // 第二个副本放慢一点、错开起点，掩盖循环周期
       if (name !== 'drips') { const s2 = loop(bedBuffer(name)); s2.playbackRate.value = 0.93; const g2 = ctx.createGain(); g2.gain.value = 0.6; all.push(g2); s2.connect(g2).connect(f) }

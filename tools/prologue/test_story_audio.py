@@ -39,10 +39,11 @@ class StoryAudio(unittest.TestCase):
         import regions
         import tide_story
         import lake_story
+        import bay_story
         import ranch_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | {'lamplight'}
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | ranch_story.STORY | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
@@ -94,7 +95,8 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True)}, flags)
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True),
+                          ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True)}, flags)
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -277,16 +279,17 @@ class StoryAudio(unittest.TestCase):
           out([B({mode:'field',region:'sea'}),B({mode:'field',region:'forest'}),B({mode:'field',region:'forest',night:true}),
                B({mode:'field',region:'forest',rain:true}),B({mode:'field',region:'mountain'}),B({mode:'field',region:'cave'}),
                B({mode:'field',region:9,coast:true}),B({mode:'indoor',region:40}),B({mode:'result'}),B({mode:'field',region:'meadow',story:'tense'}),
-               a.normalize({mode:'field',region:3},'tense').beds])
+               a.normalize({mode:'field',region:3},'tense').beds,B({mode:'field',region:'sea',burning:true})])
         """)
         self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
-                          ['drips']], r)
+                          ['drips'], ['waves', 'fire']], r)
 
     # ---- 音效 ----
     def test_new_cues_tables(self):
         t, fresh = self.data['tables'], self.data['fresh']
         need = {'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
-                'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro'}
+                'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro',
+                'beamCharge', 'beamFire', 'houseFall', 'dragonRoar', 'dragonPurr', 'ropeCut', 'cagePry', 'stoneShift'}
         self.assertEqual(need, set(fresh))
         for cue in fresh:
             self.assertIn(cue, self.data['cues'])

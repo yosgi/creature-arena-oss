@@ -48,7 +48,12 @@ export const STORY_TRIGGERS = [
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
   { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'rival' }, // 解开渔网，拉普拉斯愿意同行
   { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄
-  { id: 'bay_shadow', chapter: 0, when: { point: ['bay'] }, mood: 'tense' }, // 断桅下的黑影
+  // 沉船湾：村子烧着的时候紧张，雨落下来以后暖回来（下面的 zone 行管没在说话的时候）。
+  { id: 'bay_after', chapter: 0, when: { point: ['bay', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_carp'], flag: ['bay.rained', true] }, mood: 'rival' },
+  { id: 'bay_farewell', chapter: 0, when: { point: ['bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp'] }, mood: 'rival' },
+  { id: 'bay_down', chapter: 0, when: { point: ['bay_down'] }, mood: 'sad' }, // 它回头看见了烧着的村子
+  { id: 'bay_hold', chapter: 0, when: { point: ['hold_box', 'hold_bell'] }, mood: 'mystery' }, // 底舱里躲过的人
+  { id: 'bay_fire', chapter: 0, when: { point: ['bay', 'bay_intro', 'bay_ask', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_west', 'bay_mast', 'bay_east'] }, mood: 'tense' },
   // ---- 第一章《第一次离开家》 ----
   { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'sad' }, // 原地绕圈的小伙伴、找伙伴的小满
   { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'mystery' }, // 小小的脚印
@@ -86,6 +91,9 @@ export const STORY_TRIGGERS = [
   // ---- 任务状态（zone）：整段任务期间都成立的条件。放在最后，剧情点和种类兜底都优先；
   //      每次进区域或刚结束一个剧情点后只放 ZONE_MS（约 90 秒），之后回到区域音乐，免得一首循环十几分钟。 ----
   { id: 'ch1_escort', chapter: 1, zone: true, when: { flag: ['escort.0', 'mapleling'], mine: 'escort.1' }, mood: 'rival' }, // 带走失的小枫回帐篷（只给带着它的人）
+  { id: 'bay_burning', chapter: 0, zone: true, when: { flag: ['bay.phase', 'burn'] }, mood: 'tense' },
+  { id: 'bay_raging', chapter: 0, zone: true, when: { flag: ['bay.phase', 'ready'] }, mood: 'tense' },
+  { id: 'bay_rain', chapter: 0, zone: true, when: { flag: ['bay.phase', 'rain'] }, mood: 'rival' },
   { id: 'ch4_chase', chapter: 4, zone: true, when: { flag: ['chapter4.hold', 'chasing'] }, mood: 'tense' }, // 托球日：追跑进雾林的初始伙伴（按人）
 ]
 
@@ -183,6 +191,8 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   } else if (!point) memo.zone = ''
   const out = { ...scene }
   if (COAST_ZONES.includes(regionId)) out.coast = true
+  // 沉船湾还有屋子烧着：垫一层火声。
+  if (trip?.bay?.houses?.some(h => h === 'burning' || h === 'collapsed' || h === 'charred') && !(trip.bay.scene?.kind === 'rain' && trip.sky === '阵雨')) out.burning = true
   if (hit) { out.story = hit.mood; out.storyId = hit.id }
   return out
 }
