@@ -6,6 +6,7 @@ import re
 import subprocess
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from regions import MAPS, PASSABLE, Z, clear
 from session import Adventure
 from wild import round_corner, step_player
@@ -86,6 +87,31 @@ class RoundCorner(unittest.TestCase):
                     # 停下来可以（前面真没路），但不能一边滑一边停在原地。
                     if math.dist(trail[-1], trail[-20]) < 3:
                         self.assertFalse(any(slid[-20:]), (z, i, j, tilt, trail[-1]))
+
+    def test_pad_direction_step_is_covered(self):
+        # 手柄把方向收到 22.5 度一档，稍微推歪就是这一档，也要能滑。
+        x, y = self.spot
+        self.assertGreater(round_corner(x, y, 5*.92, 5*.38, LAKE, ()), 0)
+
+    def test_tick_tells_the_stick_from_a_path(self):
+        game = Adventure()
+        game.open_picker()
+        game.choose(0, [0])
+        game.choose(1, [1])
+        f = game.field
+        for i in (0, 1):
+            f.act(i, 'dismiss', None)
+        f.players[0].update(region=LAKE, pos=self.spot.copy())
+        with patch('wild.step_player', wraps=step_player) as step:
+            f.act(0, 'axis', [1, 0])
+            f.tick(.075)
+            self.assertTrue(step.call_args.args[6])   # slip
+            self.assertTrue(step.call_args.args[7])   # steering
+            f.act(0, 'axis', [0, 0])
+            x, y = f.players[0]['pos']
+            f.paths[0] = [[x, y+20]]
+            f.tick(.075)
+            self.assertFalse(step.call_args.args[7])
 
     def test_facing_a_single_obstacle_stays_in_front_of_it(self):
         rows = MAPS[LAKE]['rows']
