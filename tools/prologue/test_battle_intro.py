@@ -121,6 +121,19 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(got, [True, True, True, 0])
 
 
+class DuelOpponent(unittest.TestCase):
+    def test_each_side_faces_the_other_lead(self):
+        from journey import DUELS
+        from trials import Trial
+        from wild import Field
+        for host in (0, 1):
+            field = Field([dict(partner=0), dict(partner=1)], False, seed=1)
+            trial = Trial(field, host, DUELS['duel'], True)
+            leads = [field.books[i][field.players[i]['slot']]['form'] for i in (0, 1)]
+            self.assertNotEqual(*leads)
+            self.assertEqual([trial.scene(i)['key'] for i in (0, 1)], leads[::-1])
+
+
 class Wiring(unittest.TestCase):
     def setUp(self):
         self.intro = (WEB / 'battle_intro.js').read_text()

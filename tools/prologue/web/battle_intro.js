@@ -384,8 +384,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       finishIn(Math.max(0, TIMES.hop + TIMES.shut + 30 - skip))
       return false
     },
-    /** 露出战场：精灵球打开，战场（arena，可无）从中线向上下展开，放完把过场拿掉。 */
-    open(arena) {
+    /** 露出战场：精灵球打开（button：圆钮跟着缩小，还是直接藏掉），战场（arena，可无）从中线向上下展开，放完把过场拿掉。 */
+    open(arena, button = true) {
       if (!el || phase !== 'done') return
       const node = el, old = loops
       el = null; loops = []
@@ -393,7 +393,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       const gone = () => { old.forEach(a => a.cancel()); node.remove() }
       if (reduced()) return gone()
       follow(':open')
-      if (opts.side) parts.dot.style.visibility = 'hidden' // 这时两边正换成三栏，圆钮会裂成两半
+      if (!button) parts.dot.style.visibility = 'hidden'
       parts.stage.remove()
       opts.shot?.remove()
       halves(false, 0, TIMES.reveal, 'cubic-bezier(.3,.6,.3,1)')

@@ -110,6 +110,8 @@ class Trial:
         parties=[[unit(self.member(field,i,n)) for n in self.slots[i]] for i in self.seats]
         if self.duel:
             self.foe=field.books[1-host][self.slots[1-host][0]]
+            # 受邀方面对的是发起方的首发（只给过场画面用；结算仍按 foe）。
+            self.challenger=field.books[host][self.slots[host][0]]
         else:
             self.foe=opponent(spot['form'],spot['level'])
             power=spot.get('power',POWER[spot['kind']])
@@ -154,7 +156,8 @@ class Trial:
         return m
 
     def scene(self,i):
-        return dict(kind='wildFight',trial=self.site['name'],key=self.foe['form'],
+        foe=self.challenger if self.duel and i!=self.host else self.foe
+        return dict(kind='wildFight',trial=self.site['name'],key=foe['form'],
                     duel=self.duel,phase=self.game.phase,coop=self.coop,ending=self.outcome,canRetreat=not self.locked_gym)
 
     def act(self,i,action,value):

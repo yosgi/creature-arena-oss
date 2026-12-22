@@ -1096,7 +1096,7 @@ function startIntro(a) {
   const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
   const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel ? (couchSeat === 1 ? 'left' : 'right') : ''
   const pals = side ? state.players : together && other ? [mine, other] : [mine]
-  const foeKey = a.key || (a.duel && other?.lead)
+  const foeKey = a.key
   const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
     { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
   const [team, foe] = cast()
@@ -1109,7 +1109,7 @@ function startIntro(a) {
   intro.start({
     id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
     look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
-    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.trial }),
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.duel ? '' : a.trial }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {
     art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])
@@ -1138,7 +1138,8 @@ function introDone(id, arena) {
     remember(key, nextExpected(before, intro.elapsed()))
   }
   if (!intro.ready(state.fight.count)) return false
-  intro.open(arena)
+  // 合屏时两边正换成三栏，圆钮会单独悬在空底上。
+  intro.open(arena, !localSharedFight())
   return true
 }
 function bindStick() {
