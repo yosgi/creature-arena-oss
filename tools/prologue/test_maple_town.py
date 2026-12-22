@@ -9,7 +9,7 @@ import town_map
 import town_train as tt
 from field_data import FORMS
 from journey import SPOTS
-from regions import GATES, MAPS, Z, center, clear, route
+from regions import GATES, MAPS, Z, cell, center, clear, route
 from session import Adventure
 from life import HOUR
 
@@ -228,6 +228,21 @@ class Games(Town):
         self.go(1, 'game_race')
         self.assertIs(f.town_play[0], f.town_play[1])
         self.assertTrue(f.paths[0] and f.paths[1])
+
+    def test_two_racers_stand_side_by_side(self):
+        for first in (0, 1):
+            self.setUp()
+            f = self.f
+            for i in (first, 1-first):
+                self.go(i, 'game_race')
+            ends = [cell(f.paths[i][-1]) for i in (0, 1)]
+            self.assertNotEqual(*ends)
+
+    def test_an_invite_is_announced_over_the_game_panel(self):
+        f = self.f
+        self.go(1, 'game_koi')
+        f.request(0, 'tide', True)
+        self.assertIn('按 Y 接受', f.notices[1][1])
 
     def test_race_finishes_without_any_help(self):
         self.play('race')

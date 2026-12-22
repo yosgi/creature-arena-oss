@@ -403,8 +403,6 @@ class Race(Play):
         for form, name in LOCALS:
             self.add(form, name, None)
         self.order = []
-        r = town_map.RACE
-        self.f.town_stand(self.seats[0], (r['x'], r['y']))
 
     def add(self, form, name, seat, shiny=False):
         r = self.rng

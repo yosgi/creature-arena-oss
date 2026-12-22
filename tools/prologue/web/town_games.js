@@ -12,6 +12,8 @@ let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, 
 export function mount(transmit,sound,a,i) { send=transmit; beep=sound; art=a; ids=i }
 export const active=()=>!!(play||ride)
 export const playing=()=>!!play
+// 提示里写的 A / B / X / Y，换成这位玩家手上真正要按的。
+export const keyed=text=>sayKeys(text,k=>actionKey(k,couch(),onPad()))
 export function steer(dx) { steerX=dx }
 const now=()=>performance.now()/1000
 // 面板自己的时钟：只往前走，最多比最近一次快照快 0.4 秒。

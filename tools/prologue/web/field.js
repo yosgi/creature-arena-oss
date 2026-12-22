@@ -908,7 +908,7 @@ export function update(s,me) {
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
-    toast(a.notice[1])
+    toast(a.notice[1].startsWith('同伴邀请你')?townUi.keyed(a.notice[1]):a.notice[1])
     beep(noticeCue(a.notice[1]))
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)

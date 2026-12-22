@@ -1127,6 +1127,9 @@ class Expedition(Release):
                 self.panel[j]=None
                 self.changes[j]+=1
             else:self.notice(j,'同伴邀请你：'+self.invite['name']+'。说完话就能回应。')
+        elif self.town_play[j]:
+            # 枫桥镇小活动的画面会盖住邀请条，用提示说一声（按键名由客户端换成对方设备上的）。
+            self.notice(j,'同伴邀请你：'+self.invite['name']+'。按 Y 接受。')
 
     def reply(self,i,value):
         v=self.invite
