@@ -397,6 +397,30 @@ class TideStoryTest(unittest.TestCase):
                 f.players[0].update(region=z,pos=center(5,6))
                 self.assertEqual('tide_quest',f.goal(0)['id'],ROOMS[z-OUTDOORS][1])
 
+    def test_declining_then_winning_the_gym_still_shows_the_way(self):
+        """先说不帮忙、直接赢了道馆：目标重新指向乔叔，答应以后照常走到草原。"""
+        f=self.setup_game(solo=True)
+        panel=self.look(0,'tide_quest')
+        f.act(0,'resolve',[panel['ticket'],'later'])
+        self.assertEqual('tide',f.goal(0)['id'])
+        f.seen[0]['tide']='胜利'
+        self.assertEqual('tide_quest',f.travel_view(0)['goal']['id'])
+        panel=self.look(0,'tide_quest')
+        f.act(0,'resolve',[panel['ticket'],'accept'])
+        self.assertEqual('tide_bakery',f.travel_view(0)['goal']['id'])
+        f.life.bags[0]['bread']=3
+        for step in ('lamplight','tide_rematch','lamplight'):
+            self.assertEqual(step,f.travel_view(0)['goal']['id'])
+            panel=self.look(0,'lamplight') if step=='lamplight' else None
+            if step=='tide_rematch':
+                f.tide_reveal(0)
+                f.act(0,'dismiss',None)
+            else:
+                cmds=[k for k,_ in panel['buttons']]
+                f.act(0,'resolve',[panel['ticket'],'meet_dragon' if 'meet_dragon' in cmds else 'give_bread'])
+                f.act(0,'dismiss',None)
+        self.assertEqual('road',f.travel_view(0)['goal']['id'])
+
     def test_snorlax_physically_blocks_gate_and_flute_opens_it(self):
         f=self.setup_game()
         meadow,ranch=Z('windmill_meadow'),Z('ranch')

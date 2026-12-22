@@ -319,7 +319,10 @@ class TideStory(DragonPhoto):
         story = self.tide_story
         if not story['active']:
             return None
-        if story['choice'][i] or story['deferred'][i] and not story['accepted']:
+        if story['choice'][i]:
+            return None
+        # 说过「暂时不帮忙」就不再催；可是赢了道馆以后，往草原的路要等电龙这件事有了结果才开，得重新指回乔叔。
+        if story['deferred'][i] and not story['accepted'] and (not self.tide_seen_gym() or any(story['choice'])):
             return None
         if not story['accepted']:
             # 乔叔傍晚回码头的屋里：跟进屋里也照样指着他，不然目标会在门里门外来回跳。

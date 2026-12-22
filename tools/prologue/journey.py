@@ -52,7 +52,7 @@ spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,t
 spot('tide',Z('room.tide_gym'),*GYM_ROOMS['room.tide_gym']['stage'],'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
 spot('wind',Z('room.wind_gym'),*GYM_ROOMS['room.wind_gym']['stage'],'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
-     bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
+     bench=['flaaffy','jolteon'],power=1.0,badge='风铃徽章')
 spot(FRAUD,RANCH,33,29,'阿响','gym_staff','zubat',6,prize=0)
 spot(SHEEP,RANCH,33,32,'小卷','clue','mareep')
 spot(LAKE_FIRST,LAKE,7,23,'水君','boss','suicune',10,terrain='water',stand=('ampharos',14),prize=0)
