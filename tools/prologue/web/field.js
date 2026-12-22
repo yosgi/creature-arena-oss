@@ -477,7 +477,8 @@ function promptNear(x,y) {
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=reach,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y)
-    if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...extra})
+    // 动作本身就说清楚了的（抛绳、开门），下面不再重复写一遍。
+    if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),detail,...extra,...(extra.verb&&extra.verb===(extra.detail??detail)?{detail:''}:{})})
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
