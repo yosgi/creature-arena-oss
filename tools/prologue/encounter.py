@@ -98,14 +98,18 @@ class Encounter:
         self.ally_slots = []
         self.ally_used = set()
         self.ally_tonic = None
+        self.ai_ally = False
 
-    def join(self, seat, slots, party):
+    def join(self, seat, slots, party, ai=False):
+        """第二位训练家加入。ai：单人模式的同伴，没有页面要载入，由裁判里的战术 AI 出牌。"""
         self.seats.append(seat)
+        self.ai_ally = ai
         self.ally_slots = slots
         self.ally_used = {slots[0]}
         self.game.join_party = party
-        self.game.meta['loaded'][1] = False
-        self.game.meta['mounted'][1] = False
+        self.game.meta['loaded'][1] = ai
+        self.game.meta['mounted'][1] = ai
+        self.game.assist[1] = ai
 
     def meta(self, seat):
         meta = self.game.meta.copy()
@@ -122,8 +126,10 @@ class Encounter:
         return max(0,min(1,unit['hp']/max(unit['max_hp'],1)))
 
     def scene(self):
+        # AI 同伴一开场就在，不用等它载入：直接算双人，过场和提示都不会说「等好友」。
         return dict(kind='wildFight', key=self.target['key'], level=self.target['level'],
-                    hp=math.ceil(self.health()*100), ending=self.outcome, coop=self.game.joined, joining=len(self.seats)>1 and not all(self.game.meta['mounted']))
+                    hp=math.ceil(self.health()*100), ending=self.outcome, coop=self.game.joined or self.ai_ally,
+                    joining=len(self.seats)>1 and not self.ai_ally and not all(self.game.meta['mounted']))
 
     def act(self, name, value, seat=0):
         if self.outcome or self.retreating or self.game.winner:

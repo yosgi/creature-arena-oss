@@ -81,7 +81,9 @@ func _initialize():
 				# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%，封顶 1.48）；旧房间没有这个字段时按每级 +2%。
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id),
-					{"start_stage":int(member.stage), "stat_mult":{"hp":boost * float(member.get("health",1)), "attack":boost, "defense":boost}})
+					{"start_stage":int(member.stage), "stat_mult":{"hp":boost * float(member.get("health",1)),
+						# strength：攻击额外倍率（AI 同伴一起打时的野生伙伴用），缺省 1。
+						"attack":boost * float(member.get("strength",1)), "defense":boost}})
 			elif spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))

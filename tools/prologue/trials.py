@@ -73,13 +73,15 @@ def active_slots(field,i):
     return ([first]+[n for n in field.party[i] if n!=first])[:BATTLE_SIZE]
 
 
-def difficulty(field, i, form, level, *, health=1, site=None, coop=False):
+def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
     lead = teams[0]['form']
+    if ally:
+        # 单人模式的 AI 同伴会一起打这场野外对战。
+        teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
     foes = [(form, level, health)]
-    strength = 1
     if site:
         power = site.get('power', POWER[site['kind']])
         if field.helped(site['id']):

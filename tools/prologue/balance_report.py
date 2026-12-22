@@ -16,7 +16,7 @@ from encounter import curve, member
 from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
 from journey import SPOTS, MAPLE_GYM
 from trials import POWER, opposing_side
-from wild import wild_health
+from wild import wild_health, ally_foe
 from roster import PARTNERS, PROJECT
 
 STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
@@ -88,8 +88,13 @@ def battle_cases(seeds):
         for lv, wild, wl in [(1, 'sentret', 2), (2, 'mareep', 3), (3, 'pichu', 4),
                              (4, 'machop', 6), (5, 'geodude', 7), (7, 'houndour', 8)]:
             mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
-            cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds,
-                              parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl), wild_health(1+len(mates)))]]))
+            p = team(lead, lv, mates, max(1, lv-1))
+            cases.append(dict(name=f'wild {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True,
+                              parties=[p, [unit(mon(wild, wl), wild_health(len(p)))]]))
+            # 单人模式的 AI 同伴一起打：同伴低一级，队伍数量相同；野生伙伴按 wild.ally_foe 加强。
+            pal = STARTERS[(STARTERS.index(lead)+1) % len(STARTERS)]
+            cases.append(dict(name=f'wild+ally {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True, partner_cards=False,
+                              parties=[p, team(pal, max(1, lv-1), mates, max(1, lv-2)), [ally_foe(mon(wild, wl), len(p))]]))
     # 传说的徽章档位（progression.json legend_tiers）：按升档后的等级再跑一遍，随行等级取该档的上限。
     sites = list(SPOTS.items())
     for k, s in SPOTS.items():
