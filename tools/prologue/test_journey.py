@@ -52,8 +52,8 @@ class Journey(unittest.TestCase):
                 if form:self.assertIn(form,FORMS)
         # 第二章加了霸主、精英和道馆复赛；第三章加了碑王、4 只精英、千年心木和两座道馆；
         # 第四章加了钟楼停摆、伙伴自愿战（boss 类）、3 只精英和雾港道馆；
-        # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。
-        for kind,n in [('boss',14),('elite',1),('legend',7),('gym',10)]:
+        # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。北风山加了抢绳子的盔甲鸟（boss 类）。
+        for kind,n in [('boss',15),('elite',1),('legend',7),('gym',10)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_gym_staff_and_leader_loss(self):
@@ -191,15 +191,12 @@ class Journey(unittest.TestCase):
 
     def test_solutions(self):
         f=self.f
-        for key in ('stone','timber','bridge','desk','photo','flute','road','well','flowers'):
+        for key in ('desk','photo','flute','road','well','flowers'):
             self.do(key,'help')
-        self.assertNotIn('bridge',f.flags)
-        f.now+=13
         f.life.offset=20*20-f.now
         f.tick_trip()
         self.do('school','help')
         self.assertTrue(f.open_track('school'))
-        self.assertTrue(f.open_track('bridge'))
         self.assertTrue(f.open_track('road'))
         self.do('village','keep')
         self.do('village','reveal',1)

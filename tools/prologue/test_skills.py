@@ -541,7 +541,8 @@ class Saves(unittest.TestCase):
             self.assertEqual([{}, {}], ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in range(OUTDOORS):
-                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)))
+                # 北风山的断桥和羊圈的矮门也挡路（north_story），和障碍分开算。
+                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-set(ff.north_walls(z))))
             ff.tick(.075)
 
     def test_bad_skill_data_is_ignored(self):

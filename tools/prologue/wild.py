@@ -49,6 +49,7 @@ from skills import FieldSkills
 from spacing import spread, open_spot, open_sites, roomy, battle_cells
 from tide_story import TideStory, STORY_SPOTS
 from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
+from north_story import NorthStory
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
@@ -176,7 +177,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -233,6 +234,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
+        self.init_north()
     def populate_wild_day(self,z):
         """Generate one shared population for a game date, without guaranteed species."""
         spots = spread(z, POPULATION, self.rng)
@@ -484,6 +486,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
+        if done and done.get('northStory'):
+            self.tide_open(i, done['northStory'])
         if done and done.get('meadowStory'):
             self.close_road_result(i)
 
@@ -611,6 +615,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
+        walls.update(self.north_walls(z))
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
@@ -1028,6 +1033,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch3()
         self.tick_ch4()
         self.tick_ch5()
+        self.tick_north(dt)
         self.tick_lake()
         for i,p in enumerate(self.players):
             if self.lake_rides[i]:
