@@ -129,6 +129,9 @@ class Catalogue(unittest.TestCase):
     def test_every_item_does_something_and_is_sold(self):
         sold = {row[0] for rows in shop.EXTRA.values() for row in rows}
         sold |= {row[0] for rows in shop.SPECIALS.values() for row in rows}
+        # 只送不卖：晨芽生物体检送的伤药、枫桥镇集章卡的头饰。
+        self.assertFalse({'salve', 'maple_crown'} & sold)
+        sold |= {'salve', 'maple_crown'}
         for key in shop.SHOP_ITEMS:
             self.assertIn(key, ITEMS)
             self.assertIn(key, sold)
@@ -467,7 +470,12 @@ class Effects(unittest.TestCase):
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
         f.life.bags[0]['lure'] = 2
         before = set(f.local[z])
-        f.act(0, 'use', ['use', 'lure'])
+        # 香味不是每次都引得来（没来不扣），换到引得来的那一次再看。
+        for _ in range(6):
+            f.act(0, 'use', ['use', 'lure'])
+            if set(f.local[z]) != before:
+                break
+            self.assertEqual(2, f.life.bags[0]['lure'])
         new = [f.local[z][k] for k in set(f.local[z])-before]
         self.assertEqual(1, len(new))
         self.assertTrue(2 <= new[0]['rank'] <= 4)
@@ -608,7 +616,10 @@ class Review(unittest.TestCase):
             f.life.bags[0]['lure'] = 1
             f.life.effects[0].pop('lure', None)
             before = set(f.local[z])
-            f.act(0, 'use', ['use', 'lure'])
+            for _ in range(6):
+                f.act(0, 'use', ['use', 'lure'])
+                if set(f.local[z]) != before:
+                    break
             (k,) = set(f.local[z])-before
             m = f.local[z][k]
             f.take(m)

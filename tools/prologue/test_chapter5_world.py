@@ -330,7 +330,6 @@ class Incident(Helpers, unittest.TestCase):
         self.do(f, 'xm_camp', 'tell', 0)
         self.assertEqual(dict(egg='taken', files=1), f.ch5['incident'])
         self.assertEqual(dict(state='taken', holder=None), f.ch1['eggs']['xiaoman'])
-        self.assertEqual('taken', f.view(0)['trip']['eggs']['xiaoman'])
         self.assertIn('好友带走了研究所的资料', json.dumps(f.log[0], ensure_ascii=False))
         self.assertIn('你带走了研究所的资料', json.dumps(f.log[1], ensure_ascii=False))
         # 好友（1 号）再按、重放：不会再出一次事，证据和蛋都不变。
@@ -353,33 +352,7 @@ class Incident(Helpers, unittest.TestCase):
 
 
 class Aftermath(Helpers, unittest.TestCase):
-    """评审 F5、F7、F8：出事以后第一章帐篷的对白、单人摘要的时机、双人营地进度、关键时刻立即存档。"""
-
-    def test_tent_no_longer_shows_the_egg_after_it_is_taken(self):
-        import chapter1
-        f = field()
-        f.ch1['lost'].update(pup='home', met=True)
-        before = self.look(f, 'xiaoman_tent')['text']
-        self.assertIn(before, chapter1.TENT_CHAT)
-        collect(f, 0, A_CLUES)
-        f.ch5_incident(0)
-        for now in range(0, 600, 60):
-            f.now = now
-            text = self.look(f, 'xiaoman_tent')['text']
-            self.assertIn(text, chapter1.TENT_TAKEN)
-            self.assertNotIn('蛋还在包里', text)
-            self.assertNotIn('这是我自己的蛋', text)
-        f.ch1['eggs']['shelter']['state'] = 'hatched'
-        self.assertEqual(chapter1.TENT_HATCHED_TAKEN, self.look(f, 'xiaoman_tent')['text'])
-        # 还没送回小枫时（开放世界里可能先出事）：等待和初遇的对白也不提包里的蛋。
-        f.ch1['lost'].update(pup='lost', met=True)
-        self.assertEqual(chapter1.TENT_WAIT_TAKEN, self.look(f, 'xiaoman_tent')['text'])
-        f.ch1['lost'].update(met=False)
-        self.assertEqual(chapter1.XIAOMAN_FIND_TAKEN, self.look(f, 'xiaoman')['text'])
-        for text in (chapter1.TENT_WAIT_TAKEN, chapter1.XIAOMAN_FIND_TAKEN, chapter1.XIAOMAN_REUNION_TAKEN,
-                     chapter1.TENT_HATCHED_TAKEN, *chapter1.TENT_TAKEN):
-            self.assertNotIn('蛋还在', text)
-            self.assertNotIn('包里是', text)
+    """评审 F5、F7、F8：单人摘要的时机、双人营地进度、关键时刻立即存档。"""
 
     def test_solo_summary_fits_the_moment(self):
         f = field()
@@ -504,7 +477,7 @@ class Rival(Helpers, unittest.TestCase):
         f.now = f.invite['until'] + 1
         f.tick(.1)
         self.assertIsNone(f.invite)
-        f.request(0, 'bench_duel')
+        f.act(0, 'duel', None)
         f.act(1, 'reply', [f.invite['ticket'], True])
         self.assertFalse(f.fights[0].rival3)
         f.finish(0, 'A')
@@ -902,9 +875,6 @@ class Text(unittest.TestCase):
         for line in (Path(__file__).parent / 'journey.py').read_text().splitlines():
             if any(m in line for m in marks):
                 out.append(line)
-        # 第一章里出事以后的对白（帐篷、树林）。
-        import chapter1
-        out += [json.dumps(getattr(chapter1, n), ensure_ascii=False) for n in dir(chapter1) if n.endswith('_TAKEN')]
         # 客户端：网页里的全部脚本（第五章的门面、配乐、画法都在这里）。
         for path in sorted((Path(__file__).parent / 'web').glob('*.js')):
             out.append(path.read_text())

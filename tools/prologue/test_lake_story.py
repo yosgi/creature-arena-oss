@@ -224,7 +224,7 @@ class Starfall(unittest.TestCase):
             goal=f.view(0)['goal']
             self.assertIsNotNone(goal,order)
             z=f.players[0]['region']
-            if goal['id']=='lost_pup' and goal['z']==z:break
+            if goal['id']=='maple' and goal['z']==z:break
             if goal['z']==z:
                 key=next(k for k,steps in STEPS.items() if goal['id'] in steps)
                 order.append(key)
