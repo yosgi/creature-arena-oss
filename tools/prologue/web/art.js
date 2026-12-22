@@ -675,8 +675,8 @@ function tower(x, y, k = 1, on = true) {
 }
 function bay(w, h, photo = false) {
   const s = h * (w < h * 0.8 ? 0.48 : 0.61),
-    x = w * (photo ? 0.76 : w < 330 ? 0.77 : 0.745),
-    k = Math.min(w / 310, h / 248) * 1.08
+    x = w * (photo.at || (photo ? 0.76 : w < 330 ? 0.77 : 0.745)),
+    k = photo.k || Math.min(w / 310, h / 248) * 1.08
   const sky = c.createLinearGradient(0, 0, 0, h)
   for (let [p, col] of [
     [0, '#344f89'],
@@ -747,7 +747,7 @@ function bay(w, h, photo = false) {
     }
   }
 }
-export function photo(canvas, players, votes, rescued) {
+export function photo(canvas, players, votes, rescued, lamp = true) {
   c = canvas.getContext('2d')
   c.imageSmoothingEnabled = false
   bay(320, 174, true)
@@ -772,9 +772,76 @@ export function photo(canvas, players, votes, rescued) {
   hero(dressed(players[1].look, players[1].outfit, players[1].accessories), 194, 155, 0, null, 2)
   sprite(players[0].owned[0], 70, 159, 0, 'Idle', 1.6, 0)
   sprite(players[1].owned[0], 232, 159, 0, 'Idle', 1.6, 0)
-  sprite('lamp', 151, 157, 0, 'Idle', 1.5, 0)
+  if (lamp) sprite('lamp', 151, 157, 0, 'Idle', 1.5, 0)
   c.restore()
   c = ctx
+}
+// 两张灯塔下的照片（dragon_photo.py）：固定在 t = 0 那一刻，每次打开都一样。
+function snapshot(canvas, paint) {
+  const previous = c, at = t
+  c = canvas.getContext('2d')
+  c.imageSmoothingEnabled = false
+  t = 0
+  try { paint() } finally { c = previous; t = at }
+}
+function lawn(top, colors) {
+  for (let i = 0; i < 320; i += 2) {
+    const y = top + Math.abs(i - 160) * 0.05 + rnd(i) * 2
+    rect(i, y, 2, 174 - y, colors[0])
+    rect(i, y, 2, 3, colors[1])
+    if (i % 10 === 0) rect(i, y + 6 + rnd(i + 3) * 26, 1, 3, colors[2])
+  }
+}
+// 合照：shot = {looks: [两人当时的样子], fed: 有没有喂过面包}。
+export function dragonPhoto(canvas, shot) {
+  snapshot(canvas, () => {
+    bay(320, 174, { at: 0.5, k: 1.22 })
+    lawn(134, ['#4c6b58', '#83a56d', '#b9cc86'])
+    // 尾巴上的灯：在它身后照出一圈光。
+    glow(160, 122, 46, '#ffd36a')
+    const [a, b] = shot.looks.map(p => dressed(p.look, p.outfit, p.accessories))
+    sprite('lamp', 160, 159, 0, 'Idle', 2.3, 0)
+    hero(a, 108, 161, 0, null, 2)
+    hero(b, 212, 161, 0, null, 2)
+    if (shot.fed) {
+      rect(180, 159, 13, 9, '#5b3b2a')
+      rect(181, 158, 11, 9, '#c98a4b')
+      rect(182, 158, 9, 3, '#f0bd74')
+      rect(184, 158, 1, 3, '#a96a38')
+      rect(188, 158, 1, 3, '#a96a38')
+    }
+  })
+}
+// 旧照片：主人只有背影，怀里抱着小时候的电龙。
+export function oldPhoto(canvas) {
+  snapshot(canvas, () => {
+    bay(320, 174, { at: 0.36, k: 1.22 })
+    lawn(134, ['#5c6458', '#94987a', '#bcb88e'])
+    // 抱在臂弯里：小羊从他肩后探出头看镜头，袖子横过来托着它。
+    const lamb = meta.partners.findIndex(p => p.id === 'mareep')
+    hero(dressed(4, 'explorer', {}), 178, 161, 4, null, 2)
+    c.save()
+    c.beginPath()
+    c.rect(188, 100, 60, 52)
+    c.clip()
+    sprite(lamb, 199, 157, 0, 'Idle', 1.5, 0)
+    c.restore()
+    rect(187, 148, 24, 7, '#33251f')
+    rect(188, 149, 22, 5, '#a8794a')
+    rect(207, 149, 4, 5, '#f0c79c')
+    c.globalCompositeOperation = 'color'
+    rect(0, 0, 320, 174, '#b58a58')
+    // 纯黑的描边也褪成深褐色。
+    c.globalCompositeOperation = 'lighten'
+    rect(0, 0, 320, 174, '#4a3320')
+    c.globalCompositeOperation = 'source-over'
+    rect(0, 0, 320, 174, '#f3dcae38')
+    // 折痕、磨白的边角。
+    line(238, 0, 226, 174, '#fff4d866', 1)
+    line(0, 52, 320, 47, '#fff4d83d', 1)
+    for (const [x, y] of [[0, 0], [320, 0], [0, 174], [320, 174]]) oval(x, y, 20, 13, '#f3e3c2d0')
+    for (let i = 0; i < 26; i++) rect(rnd(i) * 320, rnd(i + 40) * 174, 1 + rnd(i + 9) * 2, 1, '#fff4d870')
+  })
 }
 function tile(u, v, x, y, n = 1, m = 1, k = 1) {
   c.drawImage(tiles, u * 16, v * 16, 16 * n, 16 * m, floor(x), floor(y), n * 16 * k, m * 16 * k)
@@ -952,7 +1019,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, loadWild})
+  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

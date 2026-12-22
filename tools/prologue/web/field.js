@@ -658,6 +658,7 @@ export function mount(ui, transmit, message, sound, icon) {
     '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
+    '<figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="照片"></canvas></figure>'+
     '<section id="storyDialogue" role="region" aria-label="剧情对话" hidden></section>'+
     '<dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="菜单分页">'+
     MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('')+
@@ -1411,17 +1412,24 @@ function guide(tab='next'){
     sheetAction('shareEvidence','share')
     if($('goMark'))$('goMark').disabled=mark[0]!==region
   }else{
+    // 路上得到的照片：[画布 id, 说明, 怎么画]，再多一张就在这里加一行。
+    const album=[
+      a.dragonPhoto&&['dragonPhoto','和电龙的合照 · 灯塔下',cv=>art.dragonPhoto(cv,a.dragonPhoto)],
+    ].filter(Boolean)
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
+      album.map(([id,label])=>'<div class="tripPhoto"><canvas id="'+id+'" width="320" height="174"></canvas><strong>'+label+'</strong></div>').join('')+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
       (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
-    art.photo($('pairPhoto'),state.players,[0,0],false)
+    // 出发那天还不认识电龙；和它的合照另有一张。
+    art.photo($('pairPhoto'),state.players,[0,0],false,false)
+    for(const [id,,paint] of album)paint($(id))
   }
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
@@ -1432,6 +1440,7 @@ function closeStory() {
   const box=$('storyDialogue')
   // 清空：留着的旧按钮会和对话卡里的同名。
   if(box){box.hidden=true;box.textContent=''}
+  showPhoto(null)
   $('ui').classList.remove('story-talking')
 }
 // 刚答完的那段：服务器收到之前，晚一步到的旧状态里还有它，别又弹出来。真没办成（被拒绝）过一会儿会再出现。
@@ -1507,6 +1516,20 @@ export function talkPress(i) {
   else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
 }
 
+// 对话带着照片（dragon_photo.py）：在对话框上方摆出来，这段对话收起才收走。刚拍的那张闪一下。
+function showPhoto(point) {
+  const card=$('storyPhoto'), key=point?.photo?point.ticket+point.photo:''
+  if(!card || (card.dataset.shown||'')===key)return
+  card.dataset.shown=key
+  card.hidden=!key
+  if(!key)return
+  card.className=point.photo
+  if(point.photo==='old')art.oldPhoto(card.firstChild)
+  else{
+    art.dragonPhoto(card.firstChild,state.scene.trip.dragonPhoto)
+    beep('pageTurn')
+  }
+}
 function advanceStory() {
   if(!storyPoint || storyLine>=storyPoint.dialogue.length-1)return
   storyLine++
@@ -1572,6 +1595,7 @@ function updateStory(point) {
   storyPoint=point
   storyLine=Math.min(storyLine,point.dialogue.length-1)
   box.hidden=false
+  showPhoto(point)
   $('ui').classList.add('story-talking')
   paintStory()
 }

@@ -1,6 +1,6 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
-from tide_story import STORY_SPOTS
+from tide_story import STORY_SPOTS, DRAGON_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
@@ -67,6 +67,8 @@ spot('hatch_nest',Z('room.homing_tent'),7,5,'孵蛋箱','story')
 # 枫桥镇车站的售票处、站台长椅和枫桥双人道馆由下面的 install_maple() 登记（坐标见 MAPLE_PLACES）。
 # 小灯：序章里那只年迈的电龙。傍晚坐在灯塔下看海，读过足够多的旧物才会明白它在等什么。
 spot('lamplight',Z('tide_town'),31,34,'灯塔下的电龙','story','ampharos')
+# 主人和小咩利羊的旧照片（dragon_photo.py）。
+spot('old_photo',Z('room.lighthouse'),9,6,'小桌上的旧照片','story')
 # 小灯要读的旧物：先要灯塔，再凑齐灯塔、照相馆、沉船底舱三处（LAMP_KEY），一共读到四处。
 LAMP_KEY={Z('room.lighthouse'),Z('room.photo_studio'),Z('room.wreck_hold')}
 LAMP_ROOMS=LAMP_KEY|{Z('room.windmill'),Z('room.bakery'),Z('room.miner_shelter')}
@@ -699,6 +701,7 @@ class Expedition(Release):
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
         if k in LAKE_SITES or k == LAKE_LEGEND and self.tide_story['active']:
             return self.tide_story['active'] and self.lake_visible(k)
+        if k=='old_photo':return self.tide_story['active']
         if k.startswith('net'):return self.tide and k not in self.flags
         if k=='lamplight':return self.tide_story['active'] or 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
@@ -853,7 +856,7 @@ class Expedition(Release):
             return self.ranch_point(i,key,ticket)
         if key in FARM_STORY:
             return self.farm_panel(i,key,ticket)
-        if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
+        if self.tide_story['active'] and (key in STORY_SPOTS or key in DRAGON_SPOTS):
             return self.tide_point(i,key,ticket)
         s=SPOTS[key]
         kind=s['kind']
@@ -1006,7 +1009,7 @@ class Expedition(Release):
             return self.ranch_resolve(i,key,cmd)
         if key in FARM_STORY:
             return self.farm_resolve(i,key,cmd)
-        if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
+        if self.tide_story['active'] and (key in STORY_SPOTS or key in DRAGON_SPOTS and cmd!='stay'):
             return self.tide_resolve(i,key,cmd)
         s=self.nearest(i,key)
         if not s or s.get('roadMoving') or dist(center(s['x'],s['y']),self.players[i]['pos'])>46:return
@@ -1529,6 +1532,7 @@ class Expedition(Release):
             if self.tide_story['active'] and k=='lamplight':
                 s['done']=bool(self.tide_story['choice'][i])
                 s['fed']='give' in self.tide_story['choice']
+            if k in DRAGON_SPOTS:s['photo']=bool(self.dragon_photo())
             # 售票处拿到回程票、长椅打过一场劲敌战才算完成（它们不写 seen，评审 R6）。
             if k in MAPLE_KEEPSAKE:s['done']=bool(self.keepsake(i,MAPLE_KEEPSAKE[k]))
             if s['kind']=='elite':
@@ -1561,7 +1565,7 @@ class Expedition(Release):
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],
-                    **self.lake_view(z),
+                    dragonPhoto=self.dragon_photo(),**self.lake_view(z),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
