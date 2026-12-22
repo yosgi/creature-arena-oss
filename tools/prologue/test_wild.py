@@ -1,7 +1,9 @@
-from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS
+from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
 import math
 import unittest
 from collections import deque
+from gym_plans import PLANS
+from gyms import OPEN
 from unittest.mock import patch
 
 from regions import REGION_INDEX, UPSTAIRS, ZONES
@@ -33,7 +35,8 @@ class FieldTest(unittest.TestCase):
         while todo:
             z=todo.popleft()
             self.assertGreaterEqual(len(GATES[z]),2 if z<OUTDOORS else 1)
-            reached={cell(HOME) if z<OUTDOORS else (5,7)}
+            gym=PLANS.get(REGION_IDS[z])  # 有机关的道馆：从门口走，要走得到馆主跟前。
+            reached={cell(HOME) if z<OUTDOORS else (gym['door'],gym['entry']) if gym else (5,7)}
             cells=deque(reached)
             while cells:
                 for xy in neighbours(*cells.popleft()):
@@ -53,7 +56,7 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(all(cell(q) in reached for q in SITES[z]))
                 self.assertTrue(all(cell(m['pos']) in reached for m in self.field.local[z].values()))
             else:
-                self.assertIn((5,3),reached)
+                self.assertIn((gym['stage'][0],gym['stage'][1]+1) if gym else (5,3),reached)
         # 晨芽生物楼上几层不走门，坐电梯上去（regions.UPSTAIRS）；它们的楼梯能下到大厅。
         self.assertEqual(len(connected),len(MAPS)-len(UPSTAIRS))
         for rid,(down,landing) in UPSTAIRS.items():
@@ -124,17 +127,15 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(self.field.walk_to[seat])
 
     def test_roundtrip_and_independent_rooms(self):
-        import school_story
-        import valley_story
         from journey import GYM_STAFF
         f=self.field
         f.seen[0].update({key:'胜利' for key in GYM_STAFF})
-        f.flags[school_story.DONE]='1' # 旧校舍的蓝门要等故事开始才推得开
-        f.flags[valley_story.FOX]=valley_story.STOP # 走进赤岩谷的村子会先遇上开场对话
-        f.bay_hold_shut=lambda z:False              # 黑衣人走了以后，沉船的舱口才放人进
+        f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关都打通了，从屋子中间也走得出去。
+        f.flags.update(school='1',school_end='stay',village='散去幻境',bay='已救出')  # 剧情走完：旧校舍、村子和沉船底舱都进得去。
         for z,gates in enumerate(GATES):
             for n,gate in enumerate(gates):
-                self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(5,7))
+                gym=PLANS.get(REGION_IDS[z])
+                self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(gym['stage'][0],gym['stage'][1]+1) if gym else center(5,7))
                 self.use(0,n)
                 self.assertEqual(self.a['region'],gate['to'],gate)
                 self.assertEqual(self.a['pos'],center(*gate['landing']))

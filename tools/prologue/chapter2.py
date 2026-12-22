@@ -34,10 +34,13 @@ spot('hound', Z('railside_waste'), 12, 25, '末班车前的巷尾犬', 'boss', '
      ally='alleyhound', power=1.6, feed='喂它 · 蜂蜜面包 ×1')
 spot('chestnut_morning', Z('persimmon_lane'), 7, 23, '早晨跟上来的栗子', 'story', CAT, transient=True)
 # 潮汐、牧风道馆复赛：Lv12，只发金币，不再发徽章；要先赢过原来的道馆（after）。
-spot('tide_rematch', Z('tide_town'), SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym', 'blastoise', 12, terrain='water',
+spot('tide_rematch', SPOTS['tide']['z'], SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym', 'blastoise', 12, terrain='water',
      ally='azumarill', bench=['golduck', 'marill'], bench_level=11, power=1.25, after='tide', prize=40)
 spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym', 'ampharos', 12, terrain='electric',
      ally='raichu', bench=['jolteon', 'flaaffy'], bench_level=11, power=1.3, after='wind', prize=40)
+# 复赛和首战是同一块场地：spot() 会避开已经占用的格子，这里放回馆主站的那一格。
+for k in ('tide', 'wind'):
+    SPOTS[k+'_rematch'].update(x=SPOTS[k]['x'], y=SPOTS[k]['y'])
 
 journey.DETAIL.update({
     'switchyard': '一群铁皮甲虫挤在道岔上，背壳撞得铁轨叮当响。这条线早停了，可它们还是不肯让开。一个人挡不住，叫上同伴吧。',

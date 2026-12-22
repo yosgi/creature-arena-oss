@@ -119,6 +119,9 @@ var end_reason: String = ""
 # 剧情战（story_stand.gd）：只由冒险裁判挂上；null = 普通对战。story_view 是给画面看的那份（镜像从快照读）。
 var story = null
 var story_view: Dictionary = {}
+# 道馆馆主战的场地规则（gym_rules.gd）；其他对战恒为 null。镜像端只收 gym_view 来画。
+var gym = null
+var gym_view: Dictionary = {}
 
 var battle_report = BattleReport.new()
 var _events: Array = []
@@ -634,6 +637,8 @@ func step() -> void:
 	if not training_mode:
 		_update_barrels()
 	_apply_terrain_heal()
+	if gym != null:
+		gym.tick(self)
 	_update_velocities()
 	if story != null:
 		story.tick(self)
@@ -3875,6 +3880,8 @@ func snapshot(viewer_side: String) -> Dictionary:
 	# 只有剧情战带这个字段，其余模式的快照逐位不变。
 	if story != null:
 		out["story"] = story.view(self)
+	if gym != null:
+		out["gym"] = gym.view(self)
 	return out
 
 
@@ -3893,6 +3900,7 @@ func load_snapshot(snap: Dictionary) -> void:
 	winner = String(snap.get("winner", ""))
 	end_reason = String(snap.get("end_reason", ""))
 	story_view = snap["story"] if snap.get("story") is Dictionary else {}
+	gym_view = snap["gym"] if snap.get("gym") is Dictionary else {}
 	winner_team = String(snap.get("winner_team", ""))
 	if winner_team == "" and winner != "":
 		winner_team = winner if winner == "draw" or TEAM_IDS.has(winner) else team_of(winner)

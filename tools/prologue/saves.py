@@ -116,7 +116,7 @@ def snapshot(r):
     f=r.game.field
     a=f.life
     monsters=list(f.wild.values())+[b.target for b in dict.fromkeys(f.fights) if b and not isinstance(b,Trial)]
-    return encode(dict(version=VERSION,gymLayout=1,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.town_saved(),
+    return encode(dict(version=VERSION,gymLayout=2,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.town_saved(),
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
@@ -169,7 +169,8 @@ def checkpoint(r):
     os.replace(tmp,path)
 
 
-EXPANDED_GYMS = {Z(r) for r in GYM_ROOMS if r!='room.wind_gym'}
+# 重做过的三座（有平面图）由 Field.gym_restore 安排位置。
+EXPANDED_GYMS = {Z(r) for r,gym in GYM_ROOMS.items() if 'plan' not in gym}
 REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge','mist_pines','shipwreck_bay','north_wind','maple_wood','room.homing_tent','room.maple_station'))}
 
 def town_walkable(pos,z=TOWN):
@@ -258,6 +259,8 @@ def restore(r,key):
     f.north_load()
     # 赤岩谷：旧存档的两种选择、已经收服的九尾换成对应的段落（valley_story.py）。
     f.load_valley()
+    # 道馆换过样子（gymLayout 1 → 2）：旧存档里站在屋里的人从门口进；机关走到一半的也回到门口。
+    f.gym_restore(v.get('gymLayout',0)<2)
     try:
         f.unstick()
     except Exception:

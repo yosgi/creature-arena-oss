@@ -59,6 +59,8 @@ from school_story import SchoolStory
 from ranch_life import RanchLife
 # 野外身边能做的小事：坐下、堆沙堡、踢皮球（map_play.py）。
 from map_play import MapPlay
+# 重做过的道馆：机关、学员、馆主登场（gyms.py）。放在 Expedition 前面。
+from gyms import Gyms
 # 进地图时的小标题（titles.py）。
 import titles
 # 沉船湾：烧起来的渔村（bay_story.py）。
@@ -196,7 +198,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles):
+class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -259,6 +261,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
+        self.init_gyms()
         self.init_school()
         self.init_north()
     def populate_wild_day(self,z):
@@ -505,6 +508,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         self.grace[i] = max(self.grace[i], self.now + 10)
         self.changes[i] += 1
         self.results[i] = None
+        self.gym_result(i)
         if done and done.get('tideStory'):
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
@@ -650,6 +654,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
+        walls.update(self.gym_walls(z))
         walls.update(self.school_walls(z))
         walls.update(self.north_walls(z))
         if z==VALLEY:walls|=self.valley_walls()
@@ -752,6 +757,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         if kind=='sign':return self.read_sign(i,obj)
         if kind=='skill':return self.use_skill(i,obj)
         if kind=='play':return self.play_use(i,obj)
+        if kind=='gym':return self.gym_arrive(i,obj)
         if kind=='gate':
             return self.cross(i,obj)
         if kind in ('talk','counter'):
@@ -875,6 +881,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         if line and line['phase']=='fight' and action not in ('fish','reel'):
             # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
             return
+        if self.gym_act(i,action,value):return
         if action=='joinWild':return self.join_wild(i,value)
         if action=='fish':
             return self.life.fish(self,i,value)
@@ -1093,6 +1100,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         self.tick_ch5()
         self.tick_north(dt)
         self.tick_lake()
+        self.tick_gyms()
         self.tick_fog()
         rolling=self.tick_play(dt)
         self.tick_school()
@@ -1100,7 +1108,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
         self.tick_valley()
         self.tick_town(dt)
         for i,p in enumerate(self.players):
-            if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_hold(i):
+            if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_hold(i) or self.gym_held(i):
                 continue
             x,y = p['pos']
             z=p['region']
@@ -1248,7 +1256,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
                                difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
-        return self.fog_mask(i, dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        return self.fog_mask(i, dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gym=self.gym_scene(i), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],

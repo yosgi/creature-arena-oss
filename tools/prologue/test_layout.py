@@ -198,7 +198,7 @@ class Separation(unittest.TestCase):
         self.assertIn((SPOTS['bay']['x'], SPOTS['bay']['y']), battle_cells(Z('shipwreck_bay')))
         self.assertIn(ROAD_AWAKE, battle_cells(Z('windmill_meadow')))
         self.assertIn(tuple(TRAILS['elite9'][2]), battle_cells(Z('tide_town')))
-        self.assertIn((SPOTS['tide']['x'], SPOTS['tide']['y']), battle_cells(Z('tide_town')))
+        self.assertIn((SPOTS['tide']['x'], SPOTS['tide']['y']), battle_cells(SPOTS['tide']['z']))
         self.assertIn((SPOTS['rival2']['x'], SPOTS['rival2']['y']), battle_cells(SPOTS['rival2']['z']))
 
 

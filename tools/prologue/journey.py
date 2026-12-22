@@ -47,7 +47,7 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
 # 沉船湾《烧起来的渔村》（bay_story.py）：暴鲤龙、三处小鲤鱼王、村民、屋子和底舱。
 bay_story.register(spot)
 spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
-spot('tide',Z('tide_town'),36,29,'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
+spot('tide',Z('room.tide_gym'),*GYM_ROOMS['room.tide_gym']['stage'],'潮汐道馆','gym','wartortle',5,terrain='water',ally='marill',
      bench=['psyduck'],bench_level=3,power=1.1,badge='浪花徽章')
 spot('wind',Z('room.wind_gym'),*GYM_ROOMS['room.wind_gym']['stage'],'牧风道馆','gym','ampharos',9,terrain='electric',ally='raichu',
      bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
@@ -343,6 +343,7 @@ STARTER_ONLY_RULE='这一战只有初始伙伴上场，经验只给它。'
 # Staff battle records use the same per-player diary as leaders, without adding story goals.
 GYM_STAFF={}
 for leader,room,terrain,crew in (
+    ('tide','room.tide_gym','water',[('汐汐','krabby',4,'别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。')]),
     ('wind','room.wind_gym','electric',[('禾声','mareep',7,'我的羊听得出哪只风铃松了。你可别让它听出你在紧张。'),
                                       ('小蓬','flaaffy',8,'我今天练的是先笑再出招。好了，现在少出一招也值了！')]),
     ('maple','room.maple_gym','grass',[('米栗','tapwren',9,'便当剩最后一盒，别争。赢了我，你们一人一半。'),

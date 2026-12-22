@@ -64,9 +64,11 @@ class Migration(unittest.TestCase):
             legacy.pop('gymLayout')
             write(r.path,legacy)
             migrated=restored(r.path)
-            self.assertEqual(center(5,17),migrated.game.field.players[0]['pos'])
+            self.assertEqual(center(12,18),migrated.game.field.players[0]['pos'])
             self.assertEqual('胜利',migrated.game.field.seen[0][guard])
-            stage=center(10,5)
+            # 房间没打通时停在半路也会回门口；打通以后，站在馆主跟前也原样留着。
+            migrated.game.field.flags['gym_open:maple']='x'
+            stage=center(12,7)
             migrated.game.field.players[0]['pos']=stage
             saves.checkpoint(migrated)
             self.assertEqual(stage,restored(r.path).game.field.players[0]['pos'])

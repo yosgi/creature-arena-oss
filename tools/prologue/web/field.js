@@ -16,6 +16,7 @@ import {peoplePage,peopleKey} from './people.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
+import * as gyms from './gyms.js'
 import * as actions from './actions.js'
 import * as pad from './pad.js'
 // 商店面板、背包（道具、选用的球、衣柜）、HUD 上的效果倒计时（shop.js）。
@@ -494,6 +495,7 @@ function promptNear(x,y) {
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
+  for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
@@ -722,7 +724,7 @@ export function mount(ui, transmit, message, sound, icon) {
   }
   $('atlas').onclick=()=>openMenu('map')
   // 中央站的远途站台：直接打开大地图，坐车去点亮过路牌的地方。
-  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -825,6 +827,7 @@ export function update(s,me) {
   updateLife(a)
   townUi.update(s,me,index)
   skills.update(a,beep)
+  gyms.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   // 沉船湾：死光、塌屋、长啸的声音按服务器的钟响（离渔村越远越轻）；过场时收起按钮。
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
@@ -916,6 +919,9 @@ export function tap(e) {
   if(!view || !state || townUi.active()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
+  if(gyms.steering(state.scene)) return send('move',[x,y])
+  const device=gyms.tapped(state.scene,x,y)
+  if(device) return send('gym',device)
   if(state.scene.lines[seat]) {
     const {x:a,y:b}=state.scene.lines[seat]
     if(fishing.active()) return

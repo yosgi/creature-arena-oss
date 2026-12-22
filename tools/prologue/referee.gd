@@ -8,6 +8,7 @@ const BattleUnit = preload("res://scripts/battle/battle_unit.gd")
 const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
 const StoryStand = preload("res://scripts/battle/story_stand.gd")
+const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const BattleText = preload("res://scripts/ui/battle_text.gd")
 
@@ -106,6 +107,9 @@ func _initialize():
 	# 剧情战：对面打不倒，援军到了才一起把它逼退（见 story_stand.gd）。
 	if spec.get("stand") is Dictionary:
 		runner.sim.story = StoryStand.new(sides[0], enemy, spec.stand)
+	# 馆主战的场地规则：涨潮、换风、抢便当（见 gym_rules.gd）。
+	if spec.has("gym"):
+		runner.sim.gym = GymRules.create(String(spec.gym))
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
 	if auto_seats[1]:

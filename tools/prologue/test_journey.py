@@ -102,7 +102,8 @@ class Journey(unittest.TestCase):
         self.assertEqual(40,f.life.coins[0])
 
     def test_indoor_gyms_use_two_ordered_checkpoints(self):
-        leaders = ('wind','maple','sandstone','deepwood','fog_gym','canyon_gym')
+        # 潮汐、牧风、枫桥三座重做过，走法不同，见 test_gyms.py。
+        leaders = ('sandstone','deepwood','fog_gym','canyon_gym')
         for key in leaders:
             with self.subTest(gym=key):
                 s=SPOTS[key]
@@ -172,6 +173,8 @@ class Journey(unittest.TestCase):
 
     def test_real_approach_and_weather(self):
         f=self.f
+        f.flags['gym_open:tide']='x'
+        f.players[0].update(region=SPOTS['tide']['z'],pos=center(11,20))
         f.act(0,'site','tide')
         for _ in range(200):
             f.tick(.075)

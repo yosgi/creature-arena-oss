@@ -10,9 +10,10 @@ from unittest.mock import patch
 
 import saves
 from encounter import member
+from field_data import FAMILY
 from journey import SPOTS, MAPLE_GYM, install_maple
 from regions import REGION_INDEX
-from trials import Trial, COOP_TUNING, coop_budget
+from trials import Trial, TWINS, coop_budget
 from wild import Field, center
 from test_saves import room, restored
 from test_chapter1_world import cleared_gym_staff
@@ -95,12 +96,14 @@ class Challenge(MapleFixture):
         spec = trial.game.spec
         self.assertTrue(spec['solo'])
         self.assertTrue(spec['coop'])
-        # 合作挑战是两名训练家对一只首领：没有后备、没有阿麦那一席，首领本身按合作倍率加强，不发伙伴牌。
-        self.assertEqual([['crimsonhart']], spec['opponents'])
-        self.assertEqual(3, len(spec['parties']))
-        lead = spec['parties'][2][0]
-        self.assertEqual(12, lead['level'])
-        self.assertAlmostEqual(coop_budget(MAPLE_GYM, MAPLE_GYM['power']) * COOP_TUNING['maple'], lead['health'])
+        # 两名训练家对双胞胎：阿穗、阿麦各出一只，场上抢便当（gym_rules.gd 的 bento）。
+        self.assertEqual(2, len(spec['opponents']))
+        self.assertEqual(4, len(spec['parties']))
+        self.assertEqual('bento', spec['gym'])
+        lead, partner = (spec['parties'][n][0] for n in (2, 3))
+        self.assertEqual(('crimsonhart', 12), (lead['family'], lead['level']))
+        self.assertEqual(FAMILY['mapleling'], partner['family'])
+        self.assertAlmostEqual(coop_budget(MAPLE_GYM, MAPLE_GYM['power']) * TWINS['maple']['health'][0], lead['health'])
         self.assertIs(False, spec['partner_cards'])
         self.assertEqual('grass', spec['terrain'])
         # 第二席由 AI 托管：已加载、已挂载、assist 打开。

@@ -18,7 +18,7 @@ import unittest
 from bridge import PROJECT
 from encounter import member
 from journey import SPOTS
-from trials import Trial, POWER, COOP_HEALTH, COOP_STRENGTH, COOP_TUNING, coop_budget
+from trials import Trial, POWER, COOP_HEALTH, COOP_STRENGTH, COOP_TUNING, TWINS, coop_budget
 from wild import Field, LINES, center
 
 
@@ -156,6 +156,11 @@ class CoopBoss(unittest.TestCase):
                 spec=t.game.spec
                 t.game.close()
                 self.assertTrue(t.coop,k)
+                if k in TWINS:  # 双胞胎道馆是二对二，见 test_maple_gym.py。
+                    self.assertEqual((4,2,4),(len(spec['parties']),len(spec['opponents']),len(spec['gates'])),k)
+                    self.assertTrue(all(len(p)==1 for p in spec['parties'][2:]),k)
+                    self.assertIs(False,spec['partner_cards'],k)
+                    continue
                 self.assertEqual(3,len(spec['parties']),k)
                 self.assertEqual(1,len(spec['opponents']),k)
                 self.assertEqual([[spec['parties'][2][0]['family']]],spec['opponents'],k)
