@@ -2660,3 +2660,16 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 /* 同屏双人看同一段对话时由主机合成一个（couch.html 的 #sharedTalk），两边自己的框藏起来，操作照旧。
    只能用透明：手柄选按钮时会跳过 visibility:hidden 和 pointer-events:none 的（pad.js 的 visible）。鼠标由 field.js 拦。 */
 body[data-talk=shared] :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }
+
+/* 对话里用手柄时，A、B 直接标在按钮上：A 跟着光标，B 固定在返回上。换回键盘、鼠标就不显示。
+   两边角各一个，光标停在返回上时两个都看得见。 */
+.storyDialogue .padOnly { display:none; font-size:13px; min-height:38px; padding:5px 12px; opacity:.85 }
+html[data-gamepad] .storyDialogue .padOnly:not([hidden]) { display:inline-block }
+html[data-gamepad] :is(#storyDialogue, .storyDialogue) button { position:relative; overflow:visible }
+html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after,
+html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before {
+  position:absolute; top:-9px; z-index:3; min-width:18px; border-radius:9px; color:#fff; font:800 11px/18px system-ui,sans-serif;
+  text-align:center; letter-spacing:0; text-shadow:none; box-shadow:0 0 0 1.5px #10272c; pointer-events:none
+}
+html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:'A'; content:'A' / ''; left:-5px; background:#2c8442 }
+html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:'B'; content:'B' / ''; right:-5px; background:#c03a34 }

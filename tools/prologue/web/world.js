@@ -12,6 +12,7 @@ import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
@@ -980,7 +981,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
-  if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
+  const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
+  if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1125,6 +1128,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
+  if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
+    escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
   // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t,R,co,target)
   const tv=document.documentElement.classList.contains('tv')

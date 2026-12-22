@@ -59,6 +59,44 @@ class PartnerMove(unittest.TestCase):
         self.assertEqual(set(got), {''})
 
 
+CAST = """
+const S=(id,name,x,y,o={})=>({id,name,x,y,kind:'story',form:'',...o}), C=n=>n*24+12
+const art={imgs:{wild_ampharosIdle:{bounds:{height:40}}},hero(){},sprite(){}}, w=t.watchCast(art)
+const at=(who,scene,o={})=>t.speakerAt({who,spot:''},{scene,seen:w.seen,forms:{ampharos:'电龙'},...o})
+"""
+
+
+@unittest.skipUnless(shutil.which('node'), 'needs node')
+class Speaker(unittest.TestCase):
+    """头上的感叹号要标在真正说话的人头上，找不到就不标。"""
+
+    def test_people_named_like_their_spot(self):
+        self.assertEqual([[60, 30], [252, 30], None, None], js(CAST + """
+          w.art.hero(7,C(2),C(2));w.art.hero({id:9},C(10),C(2))
+          const s={trip:{spots:[S('p','棉婆婆',2,2),S('suyan','馆主宿岩',10,2)]}}
+          return ['棉婆婆','宿岩','','没来的人'].map(n=>at(n,s))"""))
+
+    def test_neighbours_are_told_apart(self):
+        self.assertEqual([[60, 30], [85, 35], [85, 35], [60, 77]], js(CAST + """
+          w.art.hero(8,C(2),C(2));w.art.hero(9,C(2)+25,C(2)+5);w.art.sprite('wild_ampharos',C(2),C(4)+12,0,'Idle',1)
+          const s={trip:{spots:[S('ranch_fraud','阿响',2,2),S('lamplight','灯塔下的电龙',2,4,{form:'ampharos'})]}}
+          return ['阿响','小芒','路过的旅人','电龙'].map(n=>at(n,s))"""))
+
+    def test_gym_partner_is_not_the_leader(self):
+        self.assertEqual([[75, 23], None], js(CAST + """
+          w.art.sprite('wild_ampharos',C(2),C(2),0,'Idle',1);w.art.hero(6,C(2)+15,C(2)-7);w.art.sprite('wild_ampharos',C(30),C(2),0,'Idle',1)
+          const s={trip:{spots:[S('tide_rematch','潮汐道馆 · 复赛',2,2,{kind:'gym',form:'ampharos'}),S('afeng','站长阿枫',30,2,{kind:'gym',form:'ampharos'})]}}
+          return ['海音','阿枫'].map(n=>at(n,s))"""))
+
+    def test_moving_people(self):
+        # 居民、跟在身后的阿牧、走过来约战的学徒、正在逃跑的小芒。
+        self.assertEqual([[60, 19], [100, 170], None, [50, 4], [900, 870]], js(CAST + """
+          w.art.hero(9,900,900)
+          const trip={escorts:[['@12',1]],spots:[S('ranch_fraud','阿响',2,2,{flee:{}})]}, escort=i=>i===1&&[100,200]
+          return [at('渔夫',{people:[[1,'渔夫',10,2,2]]}),at('阿牧',{trip},{escort}),at('阿牧',{trip}),
+            at('禾声',{gymStaff:[{name:'禾声',pos:[50,50],approach:true}]}),at('小芒',{trip})]"""))
+
+
 class Wiring(unittest.TestCase):
     def test_served(self):
         self.assertTrue(FILES['/talk.js'].exists())

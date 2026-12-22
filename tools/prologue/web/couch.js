@@ -565,13 +565,14 @@ function step(now) {
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
   // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
+  const talks = merged ? [f1.talk, f2.talk] : null
   const side = halves(merged, one, two, f1)
   if (a) guard(() => {
-    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false } : { tags })
+    a.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: false, talks } : { tags })
     a.half(side[0])
   })
   if (b) guard(() => {
-    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, holes: (a && guard(() => a.hud())) || [] } : { tags })
+    b.camera(merged ? { pts: f1.pos, tags, prompts, focus, top: true, talks, holes: (a && guard(() => a.hud())) || [] } : { tags })
     b.half(side[1])
   })
 }
@@ -587,7 +588,8 @@ function coreFrame(apis, ss, merged, shared, tags) {
     if (!s) return null
     const cam = { tags, target: s.target ?? null,
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
-      focus: merged ? both('focus', null) : { [s.me]: s.focus || null } }
+      focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
+      talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk] }
     if (merged) return { ss: s, cam: { ...cam, split: true, clip: i === 1 } }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam }

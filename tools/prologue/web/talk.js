@@ -22,7 +22,7 @@ const TOGETHER = {
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
-// 画面：一个对话框，press(seat, i) 是鼠标或触屏点了第 i 个按钮（-1 是「继续」）。
+// 画面：一个对话框，press(i) 是鼠标或触屏点了第 i 个按钮（-1 是「继续」，-2 是「返回」）。
 export function createTalk(press) {
   const box = document.createElement('section')
   box.id = 'sharedTalk'
@@ -36,16 +36,18 @@ export function createTalk(press) {
   document.body.appendChild(box)
   const [face, name, count] = box.firstChild.children, line = box.children[1], foot = box.lastChild
   let drawn = ''
-  function button(label, i, gold, who) {
+  function button(label, i, gold, who, key = '') {
     const b = document.createElement('button')
     b.type = 'button'
     b.tabIndex = -1
     b.textContent = label
     b.classList.toggle('gold', gold)
-    for (const seat of who) {
+    if (key) b.dataset.key = key
+    for (const [seat, onPad] of who) {
       const tag = document.createElement('i')
       tag.className = 'seat' + seat
       tag.textContent = seat + 'P'
+      if (onPad) tag.dataset.key = 'A'
       b.append(tag)
     }
     b.onclick = () => press(i)
@@ -58,7 +60,7 @@ export function createTalk(press) {
     },
     show(a, b) {
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, !!a.face])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, !!a.face])
       if (key === drawn) return
       drawn = key
       name.textContent = who
@@ -77,9 +79,81 @@ export function createTalk(press) {
       const real = a.cmds.filter(Boolean)
       hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? '各自选择' : real.length > 1 ? '谁选都算两个人的' : '谁按确认都行'
       foot.append(hint)
-      if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? [1, 2].filter(s => (s === 1 ? a : b).focus === i) : []))
-      else button('继续　›', -1, true, [])
+      // 用手柄的人：A 标在他的光标旁边（只有「继续」时直接标在按钮上），B 标在「返回」上。
+      const pad = a.pad || b.pad, on = test => [[1, a.pad], [2, b.pad]].filter(([s]) => test(s === 1 ? a : b))
+      if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? on(x => x.focus === i) : [], pad && i === a.back ? 'B' : ''))
+      else button('继续　›', -1, true, [], pad ? 'A' : '')
+      if (pad && a.back < 0) button('返回', -2, false, a.choices.length ? on(x => x.onBack) : [], 'B')
       box.hidden = false
     },
+  }
+}
+
+// ---- 谁在说话 ----
+// 名字和地点对不上的人：在哪个地点、用哪个外观画的（life.js 的 landmarks）。其他人按地点的名字找。
+const CAST = {
+  阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
+}
+const HERDER = ['阿牧', '@12'] // 跟在玩家身后的阿牧（trip.escorts）
+
+// 剧情地点上的人照常画，顺便记下画在哪里：以后加人、挪位置，这里不用跟着改。
+export function watchCast(art) {
+  const seen = []
+  const lens = Object.create(art, {
+    talking: { value: true },
+    hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y, ...rest) } },
+    sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
+      const size = art.imgs[key + anim]?.bounds
+      seen.push({ x, y, top: y - (size ? size.height * scale + 3 : 30) })
+      return art.sprite(key, x, y, face, anim, scale, ...rest)
+    } },
+  })
+  return { art: lens, seen }
+}
+
+// 说这句话的人头顶在哪 [x, y]；画面里没有这个人时为 null。
+export function speakerAt({ who, spot }, { scene, seen, forms = {}, escort = () => null }) {
+  if (!who) return null
+  // 居民头上本来就有个小气泡，标在它上面。
+  const person = scene.people?.find(p => p[1] === who)
+  if (person) return [person[3] * 24 + 12, person[4] * 24 - 29]
+  const trip = scene.trip, mate = trip?.escorts?.find(e => e[0] === HERDER[1])
+  const beside = who === HERDER[0] && mate && escort(mate[1])
+  if (beside) return [beside[0], beside[1] - 30]
+  const staff = scene.gymStaff?.find(p => p.name === who)
+  if (staff) return [staff.pos[0], staff.pos[1] - (staff.approach ? 46 : 30)]
+  const spots = [...trip?.spots || []].sort((a, b) => (b.id === spot) - (a.id === spot))
+  const near = (s, list, reach) => {
+    const gap = d => Math.hypot(d.x - s.x * 24 - 12, d.y - s.y * 24 - 12)
+    const d = list.filter(d => gap(d) < reach).sort((a, b) => gap(a) - gap(b))[0]
+    return d && [d.x, d.top]
+  }
+  for (const s of spots) {
+    // 「馆主宿岩」也是「宿岩」。道馆里陪练的伙伴不会说话，只认人。
+    if (!s.name?.endsWith(who) && forms[s.form] !== who) continue
+    // 本人就站在地点上，圈小一点，免得认成旁边的人。
+    const at = near(s, s.kind === 'gym' ? seen.filter(d => d.look !== undefined) : seen, 40)
+    if (at) return at
+  }
+  const [id, look] = CAST[who] || []
+  const s = id && spots.find(s => s.id.replace('_rematch', '') === id)
+  if (!s) return null
+  const drawn = seen.filter(d => d.look === look)
+  // 正在逃跑的人离地点很远，按外观找。
+  return s.flee ? drawn[0] ? [drawn[0].x, drawn[0].top] : null : near(s, drawn, 72)
+}
+
+// 在说话的人头上标一个小感叹号。两人听同一个人说话时只标一个。
+export function speakerMarks(art, t, talks, cast) {
+  const done = new Set()
+  for (const talk of talks) {
+    const at = speakerAt(talk, cast), key = at && at.map(Math.round).join()
+    if (!at || done.has(key)) continue
+    done.add(key)
+    const x = at[0], y = at[1] - 13 + Math.sin(t * 5) * 1.2
+    art.rect(x - 3, y, 6, 13, '#253342')
+    art.rect(x - 2, y + 1, 4, 7, '#ffda4a')
+    art.rect(x - 2, y + 9, 4, 3, '#ffda4a')
   }
 }

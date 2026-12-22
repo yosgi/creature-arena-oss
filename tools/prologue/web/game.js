@@ -1908,7 +1908,9 @@ function padMenu(root, p) {
   }
   const e = p.press
   const dlg = root.tagName === 'DIALOG' ? root : null
-  const back = list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
+  // 对话里不挂操作说明：A、B 直接标在按钮上（style.css 的 .talkBack 和 .pad-focus）。
+  const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   if ((e.lt || e.rt) && turnPopup(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
@@ -1920,16 +1922,17 @@ function padMenu(root, p) {
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
-  if (list.length && !couchSeat)
+  if (list.length && !couchSeat && !talk)
     padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
   else {
     if (dlg) delete dlg.dataset.padHint
     padHint(null, '')
   }
-  if (e.a && cur) cur.click()
+  if (e.a && cur) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
-    else if (dlg) dlg.close()
+    // 道馆学徒的约战问候一收起就开打，没有返回可按，B 不管用。
+    else if (dlg && !dlg.querySelector('#gymGreeting')) dlg.close()
   }
 
 }
@@ -1978,7 +1981,7 @@ function padInput(p) {
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;stick=null}
     // 只找剧情栏里的：和居民聊完，关掉的对话卡里还留着同名按钮，按到它选项就没反应。
-    const next=$('storyDialogue').querySelector('#storyNext')
+    const next=field.talkNext()
     if(p.press.a && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }

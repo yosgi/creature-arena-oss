@@ -31,11 +31,11 @@ const TURN_HOLD=350
 let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
-  return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus() }
+  return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus(), talk: talkNow() }
 }
 // 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
 export function drawInfo() {
-  return { act: couchAct, focus: ownFocus(), target }
+  return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
 // 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
 // 同一房间断线重连不清，重连时弹出的卡片照旧。
@@ -189,12 +189,15 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   $('sheetBody').innerHTML='<section id="'+id+'" class="storyDialogue"><header>'+
     (form?imageTag(form):'')+'<h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
     '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
-    '<div class="storyChoices" hidden></div></footer></section>'
+    '<div class="storyChoices" hidden></div>'+
+    // 只有用手柄时才露出来，告诉他 B 能返回；约战问候看完就开打，没有返回。
+    (id==='gymGreeting'?'':'<button class="talkBack padOnly">返回</button>')+'</footer></section>'
   const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
   if(choices.length===1||optional){
     const later=document.createElement('button')
     later.textContent='稍后再说'
+    later.className='talkBack'
     later.onclick=()=>sheet.close()
     options.append(later)
   }
@@ -211,10 +214,13 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     if(!choices.length||next.hidden)return false
     next.hidden=true
     options.hidden=false
+    if(back&&options.querySelector('.talkBack'))back.hidden=true
     pad.clear()
     return true
   }
   next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
+  const back=box.querySelector('.padOnly')
+  if(back)back.onclick=()=>sheet.close()
   sheetTalk={id,box,at,advance,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
   fillIcons()
@@ -559,7 +565,7 @@ function ownFocus() {
   return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // world.js 画面要读的交互状态（见 world.js 的 bindField）。
-bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom})
+bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom, talk:()=>talkNow()})
 // 手柄、键盘找按钮用：'primary' 或 'chip'，看得见才返回。
 export function actionButton(slot) {
   const el=document.querySelector('#actionDock [data-slot="'+slot+'"]')
@@ -1453,7 +1459,10 @@ const storyRows=new WeakMap()
 const talkFace=box=>box.querySelector('header canvas:not([hidden])')
 function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button')]:[]
-  return {choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(pad.marked())}
+  const at=pad.marked()
+  // pad：这边现在用的是手柄；back：B 键那个按钮是第几个；onBack：光标停在它上面。
+  return {choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+    pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // 主机告诉这边合上了没有；合上时把自己的对话框藏起来。收起时晚一点再放出来，不让正在关的框闪一下。
 export function talkTogether(picked) {
@@ -1489,10 +1498,10 @@ export function talkPartner(id,cmd) {
   if(same)same.click()
   else $('fieldSheet')?.close()
 }
-// 鼠标或触屏点了主机那个框：-1 是继续，其他是第几个选项。
+// 鼠标或触屏点了主机那个框：-1 是继续，-2 是返回，其他是第几个选项。
 export function talkPress(i) {
   const root=storyActive()?$('storyDialogue'):sheetTalk?.box
-  if(i<0)root?.querySelector('#storyNext')?.click()
+  if(i<0)root?.querySelector(i===-2?'.talkBack':'#storyNext')?.click()
   else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
 }
 
@@ -1540,7 +1549,7 @@ function paintStory(quiet=false) {
     }
   }
   const back=document.createElement('button')
-  back.id='storyBack';back.className='storyBack';back.textContent='返回';back.onclick=()=>chooseStory(point,'dismiss')
+  back.id='storyBack';back.className='storyBack talkBack';back.textContent='返回';back.onclick=()=>chooseStory(point,'dismiss')
   choices.append(back)
 }
 function updateStory(point) {
@@ -1641,3 +1650,25 @@ function tripUpdate(a){
 // 手柄和键盘的收线按键与触屏按钮共用同一入口。
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
+
+// ---- 手柄按 A / 谁在说话 ----
+// A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。
+export function talkNext() {
+  const root=storyActive()?$('storyDialogue'):$('fieldSheet')?.open&&sheetTalk?.box.isConnected?sheetTalk.box:null
+  const next=root?.querySelector('#storyNext'), at=pad.marked()
+  return !next||next.hidden||!together&&at&&at!==next&&root.contains(at)?null:next
+}
+// 正在显示的这句是谁说的，给画面标感叹号用；spot 是在哪个地点聊。自己人和旁白的 who 是空的。没在对话时为 null。
+function talkNow() {
+  let who='', spot=''
+  if(storyActive()&&storyPoint){
+    who=storyPoint.dialogue[storyLine]?.speaker||storyPoint.title
+    spot=storyPoint.id
+  }else{
+    const t=sheetTalk
+    if(!t||!$('fieldSheet')?.open||!t.box.isConnected)return null
+    who=t.rows[t.at].split('\n')[0]
+    if(t.id==='point')spot=state?.scene.trip?.point?.id||''
+  }
+  return {spot,who:who==='旁白'||state?.players.some(p=>p?.name===who)?'':who}
+}

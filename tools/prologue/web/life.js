@@ -396,7 +396,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       if(k==='ranch_fraud'){
         art.hero(s.trainer,u,v,face(u,v),null,.95)
         art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
-        if(s.call){
+        if(s.call&&!art.talking){
           // 该找他说话了：头上跳一个感叹号。
           const y=v-44+Math.abs(Math.sin(t*4))*-5
           rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
