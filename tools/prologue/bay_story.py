@@ -664,7 +664,6 @@ class BayStory:
         self.flags[CARP] = '最小的那只鲤鱼王跟着我们一起旅行了。'
         self.add_mon(i, dict(member('magikarp', CARP_LEVEL, BAY), bond=CARP), source='gift', rare=True)
         self.bay_note(self.flags[CARP])
-        self.notice(i, '小鲤鱼王已加入队伍或寄放到电脑箱。')
 
     def bay_ride_along(self, i):
         """暴鲤龙同行：不用再打、不用球，全队一只，谁先答应就跟谁走（和拉普拉斯一样）。
@@ -682,7 +681,6 @@ class BayStory:
         self.bay_gain = (i, self.gains[i])
         self.gains[i] = shown
         self.bay_note(self.flags[JOINED])
-        self.notice(i, '暴鲤龙已加入队伍或寄放到电脑箱。')
         for n in range(2):
             self.changes[n] += 1
 

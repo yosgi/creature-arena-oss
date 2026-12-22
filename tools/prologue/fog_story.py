@@ -294,7 +294,15 @@ class FogStory:
         if k not in HEARD or THIN in self.flags:
             return True
         met = self.fog_met(i)
+        if self.fog_aside(i) == k:
+            return True  # 镜头正放着同伴那一处
         return met == k or met is None and HEARD[k] not in self.flags
+
+    def fog_aside(self, i):
+        """正在看「另一边」：镜头该放的是哪一处（同伴谈的那一处）。"""
+        if not self.panel[i] or self.panel[i][0] != ASIDE:
+            return None
+        return LEAD if self.fog_met(i) == GRANNY else GRANNY
 
     def fog_spot(self, point):
         k = point['id']
@@ -358,6 +366,10 @@ class FogStory:
     def fog_view(self, i):
         z = self.players[i]['region']
         out = dict(apart=self.fog_apart(), fog=self.fog_level(z))
+        aside = self.fog_aside(i)
+        if aside and z == WOODS:
+            from journey import SPOTS
+            out['aside'] = [SPOTS[aside]['x'], SPOTS[aside]['y']]
         if self.fog_follow() is not None:
             out['fox'] = dict(left=TANGLES-self.fog_combs(), stroke=self.now-self.fog_stroke < 1.2)
         return out
@@ -450,7 +462,7 @@ class FogStory:
         elif key == ASIDE:
             # 走散的同伴那边：谈的是我没去的那一处。
             me = 1-i
-            other = LEAD if self.fog_met(i) == GRANNY else GRANNY
+            other = self.fog_aside(i) or (LEAD if self.fog_met(i) == GRANNY else GRANNY)
             rows, more = ASIDE_LINES[other], other
         elif key == GRANNY:
             title, rows, more = '栖婆婆', GRANNY_LINES, GRANNY

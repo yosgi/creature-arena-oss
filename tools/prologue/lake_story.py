@@ -245,7 +245,6 @@ class LakeStory:
                 self.flags[LAPRAS] = '拉普拉斯愿意载两位训练家横渡星落湖。'
                 self.lake_record(self.flags[LAPRAS])
             self.want_save = True
-            self.notice(i, '拉普拉斯已加入队伍或寄放到电脑箱。')
             self.tide_open(i, 'lake_welcome')
         elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
             self.start_lake_ride(i,key == ISLAND)

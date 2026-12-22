@@ -363,3 +363,32 @@ export function scenery(art, objects, list, view, t) {
     else if (kind === 'bridge') bridgeRails(art, objects, at.map(n => n * 24), t)
   }
 }
+
+// ---- 「另一边」：单人时把镜头切到同伴那一处 ----
+// 雾先涌上来盖住画面，盖满的时候换地方，再散开；说完用同样的办法回来。
+const COVER = .45, asides = new Map()
+export function asideCamera(trip, me, cx, cy, t) {
+  const want = trip?.aside || null
+  let a = asides.get(me)
+  if (!a) { if (!want) return [cx, cy]; asides.set(me, a = { at: null, next: want, since: t }) }
+  if (String(want) !== String(a.next)) { a.next = want; a.since = t }
+  if (a.at !== a.next && t - a.since >= COVER) { a.at = a.next; a.since = t; }
+  a.k = a.at === a.next ? Math.max(0, 1 - (t - a.since) / .7) : Math.min(1, (t - a.since) / COVER)
+  if (!a.at && !a.next && !a.k) { asides.delete(me); return [cx, cy] }
+  return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34] : [cx, cy]
+}
+// 走散的同伴本来不在这份状态里（位置被雾遮着），这时候让人看见他站在那儿听。
+export function asidePartner(art, objects, me, look, t) {
+  const at = asides.get(me)?.at
+  if (!at) return
+  const x = at[0] * 24 + 12 + 31, y = at[1] * 24 + 12 + 5
+  objects.push([y, () => { art.oval(x, y, 9, 3, '#00000030'); art.hero(look, x, y, 2, null, 1) }])
+}
+export function asideMist(c, me, v, t) {
+  const k = asides.get(me)?.k
+  if (!k) return
+  c.globalAlpha = k * k * (3 - 2 * k)
+  c.fillStyle = '#dfe9ea'
+  c.fillRect(v.x - 1, v.y - 1, v.w + 2, v.h + 2)
+  c.globalAlpha = 1
+}

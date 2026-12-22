@@ -692,6 +692,18 @@ class Goals(Helpers):
         self.put(0, (20, 20), LAKE)
         self.assertNotIn(f.goal(0)['id'], fog.STORY)
 
+    def test_the_view_shows_the_other_side_while_it_is_told(self):
+        """单人看「另一边」时，镜头要放同伴那一处：给出地点，那里的人也看得见。"""
+        f = self.f
+        for mine, other in ((LEAD, GRANNY), (GRANNY, LEAD)):
+            f.fog_met = lambda i, k=mine: k
+            f.players[0]['region'] = WOODS
+            f.panel[0] = None
+            self.assertNotIn('aside', f.fog_view(0))
+            f.panel[0] = (fog.ASIDE, 1)
+            self.assertEqual([SPOTS[other]['x'], SPOTS[other]['y']], f.fog_view(0)['aside'])
+            self.assertTrue(f.fog_seat_visible(0, other))
+
     def test_every_step_has_a_reachable_goal(self):
         from test_layout import reachable
         cells = reachable(WOODS)

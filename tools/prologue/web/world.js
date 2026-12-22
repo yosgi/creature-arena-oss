@@ -25,7 +25,7 @@ import * as gyms from './gyms.js'
 import {hop as speakerHop} from './speakers.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
-import {scenery as fixtures,followFox,heel} from './fog_art.js'
+import {scenery as fixtures,followFox,heel,asideCamera,asidePartner,asideMist} from './fog_art.js'
 // 每片野外自己的地标、地上花纹、住在那儿的伙伴和坐下的人（map_detail.js）。
 import * as detail from './map_detail.js'
 import {interior,windowPanes,workshop,decorations,sign,details,station,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
@@ -951,6 +951,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
+  if(!indoor && !cut && !clip)[cx,cy]=asideCamera(s.scene.trip,me,cx,cy,t)
   // 画布是每个世界像素 2 个像素，镜头取整到半像素，滚动步长减半更顺。
   const snap=v=>Math.round(v*2)/2
   const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
@@ -1278,6 +1279,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   life.residents(art,objects,s.scene.people,pos[me],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
@@ -1319,6 +1321,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
     edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv,room)
   })
+  if(!indoor)asideMist(c,me,view,t)
   const arrived=arrivals.get(me) ?? arrivalAt
   if(t-arrived<.32) {
     c.globalAlpha=clamp(1-(t-arrived)/.32,0,1)
