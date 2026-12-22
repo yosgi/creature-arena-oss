@@ -21,6 +21,8 @@ import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {scenery as fixtures,followFox,heel} from './fog_art.js'
+// 每片野外自己的地标、地上花纹、住在那儿的伙伴和坐下的人（map_detail.js）。
+import * as detail from './map_detail.js'
 import {interior,windowPanes,workshop,decorations,sign,details,station,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
 // 天气：雨雪、雷电、彩虹、云影、飞虫、窗外（weather.js）。
 import * as weather from './weather.js'
@@ -132,7 +134,10 @@ function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
+    R.lights=map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z))]
+    if(!indoor) detail.prepare(look(z),bakery())
+    const live=indoor?[]:detail.forms(index.regionIds?.[z])
+    if(live.length) art.loadWild(live).catch(()=>{})
   }
 }
 function warm(R) {
@@ -184,6 +189,7 @@ function finishChunk(R,cx,cy,ground) {
       if (kind===undefined) continue
       const seed = y*170+x
       details(art,look(R.z),kind,i*tile,j*tile,n => rnd(seed*137+n))
+      detail.ground(art,look(R.z),map.rows,x,y,i*tile,j*tile,n => rnd(seed*137+n))
     }
     if(index.regionIds?.[R.z]==='north_wind')north.ground(art,c,cx*side*tile,cy*side*tile,side*tile)
   })
@@ -199,7 +205,8 @@ function bakery() {
   if(typeof Worker==='undefined') return baker
   try {
     baker=new Worker(new URL('./terrain_worker.js',import.meta.url),{type:'module'})
-    baker.onmessage=({data:{id,x,y,data,w,h}})=>{
+    baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay}})=>{
+      if(prop) return detail.baked(prop,{data,w,h,ax,ay})
       const R=[...regions.values()].find(R=>R.bakeId===id), key=x/side+','+y/side
       if(!R?.asked.delete(key) || R.chunks.has(key)) return
       finishChunk(R,x/side,y/side,art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0)))
@@ -212,6 +219,7 @@ function quitBakery(why) {
   console.warn('Terrain worker unavailable',why)
   baker?.terminate()
   baker=null
+  detail.forget()
   for(const R of regions.values()) R.asked?.clear()
 }
 function askChunk(R,i,j) {
@@ -591,7 +599,8 @@ function drawFocus(c,s,me,pos,t,R,co,target) {
 }
 function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
   const spec=actions.focusFor(primary,pick,difficulty)
-  if(!spec || !art.drawOn) return
+  // 已经坐下了：按钮是「起身」，不用再圈出座位。
+  if(!spec || !art.drawOn || spec.shape==='ring' && s.scene.rest?.[me]) return
   const col=spec.color, alpha=actions.pulse(t)
   const trace=(box,paint)=>actions.traceOutline(c,art.drawOn,box,col,paint,alpha)
   const ring=(x,y,w,h)=>actions.focusRing(c,x,y,w,h,col,alpha)
@@ -1079,6 +1088,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
     decorations(art,look(region),t,x,y,w,h,map.fences,env,north.blow(s.scene.trip))
     fixtures(art,objects,look(region).scenery,view,t)
+    if(look(region).things) {
+      const hour=(s.scene.minutes??720)/60, play=s.scene.play||[]
+      detail.things({art,c,objects,view,t,look:look(region),region,id:index.regionIds?.[region],rows:map.rows,rest:s.scene.rest||[],ball:s.scene.beachBall,
+        people:pos.filter((_,i)=>s.players[i].region===region), row:id=>play.find(p=>p.id===id), dark:clamp((Math.abs(hour-12)-5)/2,0,1),
+        wild:(form,u,v,face,anim,scale,phase)=>sprite(ids[form],u,v,face,art.imgs[ids[form]+anim]?anim:'Idle',scale,phase,false,true)})
+    }
     // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
     for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
@@ -1146,7 +1161,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   s.players.forEach((p,i)=>{
     if(p.region!==region) return
-    const [a,b]=pos[i]
+    let [a,b]=pos[i]
     const id=ids[p.lead]
     // Size from the idle frame so changing gait never rescales a companion.
     const bounds=art.imgs[id+'Idle']?.bounds
@@ -1192,18 +1207,22 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.restore()
       }])
     }
-    objects.push([aboard?b+40:b,()=>{
-      const b=aboard?pos[i][1]-14:pos[i][1]
+    // 坐在长椅、秋千上的人画到座位上（map_play.py）。
+    const chair=!indoor && !aboard && fresh[i] && detail.sit(s.scene.rest,i,a,b,t)
+    if(chair) [a,b]=[chair.x,chair.y]
+    objects.push([aboard?b+40:chair?chair.sort:b,()=>{
+      const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
       const tag=co?.tags?.[i]
-      if (!aboard && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
+      if (!aboard && !chair && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
       if(aboard){
         // 见上。
       }else if(rides[i]){
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
-      if(s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
+      }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero(art.dressed(p.look,p.outfit,p.accessories),u,v,face,null,1),t)
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      if(!chair && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {

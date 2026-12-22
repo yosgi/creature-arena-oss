@@ -217,7 +217,7 @@ class FieldSkills:
 
     def unstick(self):
         """读档时：旧存档的人可能正站在现在的障碍格上，或被关在障碍后面的角落里，挪到本区路牌旁。"""
-        from regions import route, sign_landing, LAKE_ISLAND, Z
+        from regions import clear, route, sign_landing, LAKE_ISLAND, Z
         for i, p in enumerate(self.players):
             z = p['region']
             if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
@@ -229,7 +229,7 @@ class FieldSkills:
                 if cell(p['pos']) not in walls and route(p['pos'], island, z, travel=True, blocked=walls):
                     # The island is deliberately disconnected from the road network.
                     continue
-            stuck = cell(p['pos']) in walls or (math.dist(p['pos'], dest) > 24 and
+            stuck = not clear(p['pos'], z, walls) or (math.dist(p['pos'], dest) > 24 and
                                                 not route(p['pos'], dest, z, travel=True, blocked=walls))
             if stuck:
                 p['pos'] = list(dest)

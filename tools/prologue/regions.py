@@ -12,6 +12,8 @@ import town_map
 
 import north_map
 
+import map_detail
+
 TILE = 24
 WIDTH, HEIGHT = 64, 48
 PASSABLE = '.=+,'
@@ -641,6 +643,7 @@ def landscape(z):
         carve(rows,49,6,2,2,51,6,'T')
     for nook in ZONES[z].get('nooks',()):
         carve(rows,*nook)
+    map_detail.apply(ZONES[z]['id'],rows)
 
     reached={(32,24)}
     todo=deque(reached)
@@ -931,7 +934,7 @@ def zone_look(z):
     # 没写外观的野外（只有测试里临时追加的）用潮汐镇的草地色。
     look = {'water': '#3c99a6', 'rock': '#806857', 'boulder': '#8e7356', **LOOKS.get(zone['id'], {'land': '#9cc76e'})}
     look.update(soil=bool(zone.get('stone')), coast=bool(zone.get('coast')), lava=bool(zone.get('lava')),
-                grid=list(zone_grid(z)), chapter=zone.get('chapter', 0), seed=zone.get('seed', z))
+                grid=list(zone_grid(z)), chapter=zone.get('chapter', 0), seed=zone.get('seed', z), **map_detail.look(zone['id']))
     return look
 
 
