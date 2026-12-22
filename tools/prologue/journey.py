@@ -3,6 +3,8 @@ from math import dist,atan2
 from tide_story import STORY_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
+import school_story
+from school_story import STORY as SCHOOL_STORY, SPOT_KEYS as SCHOOL_SPOTS
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
@@ -33,7 +35,6 @@ def spot(key,z,x,y,name,kind='clue',form='',level=0,**extra):
     SPOTS[key]=dict(id=key,z=z,x=x,y=y,name=name,kind=kind,form=form,level=level,**extra)
 
 spot('bay',Z('shipwreck_bay'),34,35,'断桅下的黑影','boss','gyarados',7,terrain='water',ally='cloyster')
-spot('school',Z('mist_pines'),32,25,'旧校舍的笑声','boss','gengar',6,terrain='ice',ally='haunter',power=3.0)
 spot('bridge',Z('north_wind'),32,24,'断桥的搬运工','boss','machamp',8,terrain='sand',ally='machoke',power=2.6)
 spot('village',Z('red_rock_valley'),33,26,'没有影子的村庄','boss','ninetales',8,terrain='lava',ally='vulpix',power=4.5)
 spot('road',Z('windmill_meadow'),59,24,'山路上的鼾声','boss','snorlax',5,terrain='grass',ally='teddiursa',power=1.4)
@@ -86,7 +87,6 @@ STORM_SPOT=(32,24)
 for n,(x,y) in enumerate([(26,34),(40,35),(44,36)]):
     spot('net'+str(n),Z('shipwreck_bay'),x,y,['西滩的旧网','断桅下的绳结','东岸的浮标'][n],form='magikarp')
 for row in [
-    ('desk','mist_pines',36,29,'歪斜的课桌'),('photo','mist_pines',29,23,'撕掉一角的照片'),
     ('stone','north_wind',26,34,'废弃石料场'),('timber','north_wind',40,32,'倒下的松树'),
     ('well','red_rock_valley',24,20,'没有倒影的井'),('flowers','red_rock_valley',38,32,'重复落下的花束'),
     ('flute','windmill_meadow',33,19,'磨坊外的竹笛'),('nest','evergreen_wood',38,21,'嗡嗡作响的蜂巢'),
@@ -265,8 +265,6 @@ def plain_duel(invite):
 SKILLS={'rock':'碎岩','lamp':'照明','ford':'渡水','reed':'寻物'}
 TRAILS={k:plan_trail(k) for k,v in SPOTS.items() if v['kind']=='elite'}
 CLUES={
-    'desk':'课桌底下刻着一行字，数到十，别忘了喊我的名字。',
-    'photo':'照片背面写着「阿影和我，放学后」。最右边的影子多了一双耳朵。',
     'stone':'背起一块刻着桥墩编号的石头。远处传来腕力的叫声。',
     'timber':'这截松木正好能搭上对岸。怪力朝你挥了挥手。',
     'well':'井底只有天空。你明明就站在井边。',
@@ -277,11 +275,10 @@ CLUES={
     'honey':'树皮上淌着金黄的蜂蜜，甜味顺着风往东边飘。岩爪獾隔一会儿就抬起鼻子朝这边嗅。也许东边的果园坡有它更喜欢的东西。',
     'fruit':'老果树上挂着熟透的蜜果，蜂蜜味就是从这儿飘过去的。摘一颗带去枫树林，也许能把岩爪獾引开。',
 }
-STEPS={'bay':['net0','net1','net2'],'school':['desk','photo'],'bridge':['stone','timber'],
+STEPS={'bay':['net0','net1','net2'],'school':[],'bridge':['stone','timber'],
        'village':['well','flowers'],'road':['flute'],'hollow':['honey','fruit']}
 DETAIL={
     'bay':'它一次次折回浅滩。退潮时，断桅附近有几张网在动。',
-    'school':'草地上有人数到了九。课桌和照片散落在旧校舍的两侧。',
     'bridge':'它把石头往对岸推。山上还缺一块石料和一截横梁。',
     'village':'卖花人第三次从井旁经过，手里还是那一束花。',
     'road':'它在山口睡熟了。磨坊方向传来一声短笛。',
@@ -357,6 +354,8 @@ chapter3.register(_sys.modules[__name__])
 chapter4.register(_sys.modules[__name__])
 # ---- 第五章（雷鸣峡谷、断崖风道、废弃研究所外院）：地点、精英足迹和文案登记在 chapter5.register。----
 chapter5.register(_sys.modules[__name__])
+# ---- 雾松林《数到十》：旧校舍的地点登记在 school_story.register。----
+school_story.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -705,6 +704,7 @@ class Expedition(Release):
         if k in CH3_STORY:return self.ch3_visible(k)
         if k in CH4_STORY:return self.ch4_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
+        if k in SCHOOL_SPOTS:return self.school_visible(k)
         if k in LAKE_SITES or k == LAKE_LEGEND and self.tide_story['active']:
             return self.tide_story['active'] and self.lake_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
@@ -725,6 +725,9 @@ class Expedition(Release):
             point=dict(s)
             if k in FARM_STORY:
                 out.append(self.farm_point(point))
+                continue
+            if k in SCHOOL_SPOTS:
+                out.append(self.school_spot(point))
                 continue
             if k == LAKE_NET:
                 point.update(kind='story',form='lapras',label='废网')
@@ -841,6 +844,8 @@ class Expedition(Release):
         if key=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags:
             self.flags['meadow_met']='发现卡比兽挡住去牧场的路。'
             self.want_save=True
+        # 旧校舍里拍课桌、推秋千、摇铃：当场就有动静，不弹对话。
+        if key in SCHOOL_SPOTS and self.school_touch(i,key):return
         if key not in self.seen[i]:
             self.seen[i][key]=s['name']
             self.record(i,'在'+place_name(self.players[i]['region'])+'发现了'+(s['hint'] if s['kind']=='elite' else s['name']))
@@ -859,6 +864,8 @@ class Expedition(Release):
             return self.lake_point(i,key,ticket)
         if key in RANCH_STORY:
             return self.ranch_point(i,key,ticket)
+        if key in SCHOOL_STORY:
+            return self.school_point(i,key,ticket)
         if key in FARM_STORY:
             return self.farm_panel(i,key,ticket)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
@@ -942,9 +949,6 @@ class Expedition(Release):
                 elif key=='road':
                     if self.life.bags[i]['bread']>=1:add('snack','引开它 · 蜂蜜面包 ×1')
                     if score:add('help','吹响竹笛')
-                elif key=='school' and score==2:
-                    if self.life.night(self.now):add('help','喊一声「阿影！」')
-                    else:text='没人应声。等天黑再来吧。'
                 elif key=='bridge' and self.build_at:text='怪力正在铺最后几块木板。'
                 elif key=='hollow':
                     # 蜜味和蜜果都找到了才能引开它；随时都可以直接挑战。
@@ -1012,6 +1016,8 @@ class Expedition(Release):
             return self.lake_resolve(i,key,cmd)
         if key in RANCH_STORY:
             return self.ranch_resolve(i,key,cmd)
+        if key in SCHOOL_STORY:
+            return self.school_resolve(i,key,cmd)
         if key in FARM_STORY:
             return self.farm_resolve(i,key,cmd)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
@@ -1073,8 +1079,7 @@ class Expedition(Release):
         if key=='bridge':
             self.build_at=self.now+12
             return self.announce('怪力扛起横梁。桥下传来一声回应。')
-        note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','school':'阿影从最后一张课桌下钻了出来。放学小路通了。',
-              'road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
+        note={'bay':'暴鲤龙让开航道。小鱼跟在它身后。','road':'它翻了个身，挪到路边睡着了。','village':'保留幻境' if cmd=='keep' else '散去幻境',
               'reed':'芦苇里捡到 3 个精灵球。','spring':'泉水清了，雨天再来吧。',
               'honey':'蜂蜜的甜味飘向东边的果园坡。','fruit':'摘到了一颗熟透的蜜果，甜味能飘出好远。',
               'hollow':'岩爪獾闻着蜜果的香味走开了。树洞里滚出一颗沾着落叶的蛋。',
@@ -1327,6 +1332,8 @@ class Expedition(Release):
         self.ch4_after_trial(trial,outcome)
         # 第五章：铁索桥上发起的劲敌对战记成第三次劲敌战；编号 07 打赢算结束。
         self.ch5_after_trial(trial,outcome)
+        # 旧校舍：陪阿影闹着玩的那一场，输赢都算比过了。
+        self.school_after_trial(trial,outcome)
 
     def grow_team(self,i,used,target,lead=None,bench=True):
         """打赢以后给队伍发经验。上场过的（used）拿全额，同队没上场的拿 BENCH_SHARE 倍的跟队经验。
@@ -1554,6 +1561,7 @@ class Expedition(Release):
         self.ch3_decorate(i,spots)
         self.ch4_decorate(i,spots)
         self.ch5_decorate(i,spots)
+        self.school_decorate(i,spots)
         for s in spots:
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
@@ -1573,7 +1581,7 @@ class Expedition(Release):
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i), **self.school_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。

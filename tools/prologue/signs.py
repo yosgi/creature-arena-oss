@@ -162,6 +162,8 @@ class Signposts:
             return True  # 新旅程的电龙目标由 tide_goal 单独管理。
         if k == 'lamplight':
             return self.seen[i].get(k) == 'done'
+        if k == 'school':
+            return self.school_over()
         if SPOTS[k]['kind'] == 'gym':
             return self.seen[i].get(k) == '胜利'
         return k in self.flags or self.seen[i].get(k) == '胜利'
@@ -179,7 +181,7 @@ class Signposts:
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
-        k = self.ranch_goal(home) or self.lake_goal(i, home) or k or self.tide_goal(i)
+        k = self.ranch_goal(home) or self.lake_goal(i, home) or self.school_goal(home) or k or self.tide_goal(i)
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -198,7 +200,7 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
-        s = self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
+        s = self.school_goal_location(i, k) or self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)

@@ -191,14 +191,11 @@ class Journey(unittest.TestCase):
 
     def test_solutions(self):
         f=self.f
-        for key in ('stone','timber','bridge','desk','photo','flute','road','well','flowers'):
+        for key in ('stone','timber','bridge','flute','road','well','flowers'):
             self.do(key,'help')
         self.assertNotIn('bridge',f.flags)
         f.now+=13
-        f.life.offset=20*20-f.now
         f.tick_trip()
-        self.do('school','help')
-        self.assertTrue(f.open_track('school'))
         self.assertTrue(f.open_track('bridge'))
         self.assertTrue(f.open_track('road'))
         self.do('village','keep')
@@ -209,11 +206,11 @@ class Journey(unittest.TestCase):
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f
-        f.seen[0]['school']='胜利'
-        self.do('school','befriend')
-        self.assertEqual(f.books[0][-1]['form'],'gengar')
+        f.seen[0]['bay']='胜利'
+        self.do('bay','befriend')
+        self.assertEqual(f.books[0][-1]['form'],'gyarados')
         mon=f.grow(0,len(f.books[0])-1,dict(key='pichu',rank=0,level=2))
-        self.assertEqual(mon['form'],'gengar')
+        self.assertEqual(mon['form'],'gyarados')
 
     def test_ambush(self):
         f=self.f

@@ -31,7 +31,7 @@ CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
 # CRAMPED 里的点对至少也要隔这么远。
 CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
-MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'photo', 'flowers', 'nest', 'flute',
+MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'flowers', 'nest', 'flute',
                'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
                'hatch_nest', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']

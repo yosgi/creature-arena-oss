@@ -168,7 +168,7 @@ def checkpoint(r):
 
 
 EXPANDED_GYMS = {Z(r) for r in GYM_ROOMS if r!='room.wind_gym'}
-REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge'))}
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge','mist_pines'))}
 
 def town_walkable(pos,z=TOWN):
     """旧存档的位置落在新门面上时，换到最近的可走格。"""
@@ -250,6 +250,8 @@ def restore(r,key):
     f.load_ch4(v.get('chapter4'))
     # 旧存档没有 chapter5：第五章从头开始。放在 load_ch1 之后：读完会把小满的蛋和基地事件对齐。
     f.load_ch5(v.get('chapter5'))
+    # 雾松林的旧校舍：旧存档里已经通了放学小路、或耿鬼已经同行的，直接算结局之后。
+    f.load_school()
     try:
         f.unstick()
     except Exception:

@@ -73,7 +73,7 @@ class Ids(unittest.TestCase):
                                                'room.sandstone_gym', 'room.deepwood_gym',
                                                'room.homing_hall', 'room.shipwright', 'room.fog_gym',
                                                'room.gorge_gym', 'room.lab_main', 'room.lab_archive',
-                                               'room.wool_shed', 'room.dog_house', 'room.cheese_house')}
+                                               'room.wool_shed', 'room.dog_house', 'room.cheese_house', 'room.old_school')}
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
         # 每间屋子的门在所属野外里，出门回到那片野外。

@@ -176,6 +176,9 @@ ROOM_TABLE = [
     ('room.wool_shed','ranch',9,20,'blue','羊毛棚','织布机','织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
     ('room.dog_house','ranch',54,20,'red','牧犬小屋','旧奖牌','「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
     ('room.cheese_house','ranch',42,12,'blue','奶酪坊','身高刻度','门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
+    # 雾松林的旧校舍，故事在 school_story.py，里面的格局见 PLANS。
+    ('room.old_school','mist_pines',32,16,'school','旧校舍','值日表',
+     '每一格都写着值日生的名字。最下面一格每天都是同一个：「阿影，负责躲好」。'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -209,6 +212,29 @@ GYM_ROOMS = {
     'room.deepwood_gym': dict(width=25, entry=18, checkpoints=((14,15),(6,10)), stage=(8,5)),
     'room.fog_gym': dict(width=27, entry=18, checkpoints=((21,15),(13,10)), stage=(13,5)),
     'room.gorge_gym': dict(width=29, entry=20, checkpoints=((10,17),(23,11)), stage=(21,5)),
+}
+
+# 不是标准小屋的室内：整张平面图写在这里（# 墙和桌子、. 地板）。entry 是进门那一格的行，inspect 是墙上那件物件。
+# 旧校舍：左边门厅，上面一条长走廊（北墙是窗），走廊下面依次是一年级教室、储物间、音乐室、最后一间教室。
+PLANS = {
+    'room.old_school': dict(entry=14, inspect=(3,2), rows=[
+        '#############################################',
+        '#############################################',
+        '#############################################',
+        '#...........................................#',
+        '#...........................................#',
+        '#...........................................#',
+        '#........#.###########.####.#########.#######',
+        '#........#.###########.####.#########.#######',
+        '#........#..........#...##.........##.......#',
+        '#........#..........#...##.........##.......#',
+        '#........#..#..#..#.#...##.........##...#..##',
+        '#........#..........#...##.........##.......#',
+        '#........#..........#...##.........##.......#',
+        '#........#..#..#..#.#...##.........##.......#',
+        '#........#..........#...##.........##.......#',
+        '#####.#######################################',
+    ]),
 }
 
 # Each end has its own approach point. Some routes cross the coast by boat.
@@ -288,7 +314,7 @@ def gates():
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
-        entry_y=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i],{}).get('entry',7)
+        entry_y=(GYM_ROOMS | PLANS).get(REGION_IDS[OUTDOORS+i],{}).get('entry',7)
         result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(5,entry_y),name=name,kind='door'))
         result.append([dict(x=5,y=entry_y+1,to=z,landing=(x,y+1),name='出门',kind='exit')])
     return result
@@ -450,6 +476,16 @@ def carve(rows,x,y,w,h,ox,oy,wall):
     rows[oy+dy][ox+dx]='.'
 
 
+def schoolyard(rows,pave,x,y):
+    """旧校舍门前的操场：长满草，一条石板路通到路口；围着几棵树，歪树和秋千各留一块空地。"""
+    for v in range(y-3,y+5):
+        for u in range(x-8,x+6):
+            if rows[v][u] in 'TR':
+                rows[v][u]=','
+    for v in range(y+1,y+8):
+        pave(x,v)
+
+
 def landscape(z):
     rng = Random(409+ZONES[z]['seed'])
     rows = [[base(z,x,y,rng) for x in range(WIDTH)] for y in range(HEIGHT)]
@@ -512,7 +548,8 @@ def landscape(z):
         x,y=ZONES[z]['sign']
         rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
     for x,y,k in buildings:
-        size=1 if k in ('mill','light','signal','clocktower') else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
+        size=1 if k in ('mill','light','signal','clocktower') else 4 if k=='school' else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
+        if k=='school':schoolyard(rows,pave,x,y)
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
@@ -603,6 +640,12 @@ FURNITURE = [
      ('饭盆',7,6,2,1,'盆底写着「大麦」。旁边的小碗写着「白糖，路过可以吃」。')],
     [('奶酪架',7,3,3,2,'圆奶酪一排排摆着，每一块都插着小旗，写着能吃的日子。'),('奶桶',1,3,1,3,'木桶外面结着一层小水珠，凉丝丝的。'),
      ('小饭桌',7,6,3,1,'三副碗筷，一副扣着。桌角压着一沓画满风筝的纸。')],
+    # 旧校舍：门厅的鞋柜和塌了的楼梯、储物间、音乐室的钢琴、最后一间教室的讲台。课桌和椅子写在 PLANS 里。
+    [('鞋柜',1,8,1,5,'最矮的一格贴着「阿影」。里面没有鞋，只有一片松针叶。'),
+     ('塌掉的楼梯',7,8,2,3,'楼梯断了一截，上不去二楼。扶手被滑得亮亮的。'),
+     ('体操垫',21,11,2,3,'垫子中间陷下去圆圆的一块，凉丝丝的，像是刚有谁睡过。'),
+     ('旧钢琴',31,12,3,2,'按下最左边的键，隔了一会儿，远处有人跟着哼了一声。'),
+     ('讲台',42,8,2,1,'粉笔盒里只剩一截紫色的粉笔，短得快捏不住了。')],
 ]
 
 
@@ -630,13 +673,16 @@ def interior(i):
         for opening,row in gym['checkpoints']:
             rows[row]=['#']*width
             rows[row][opening]='.'
+    plan=PLANS.get(REGION_IDS[OUTDOORS+i])
+    if plan:
+        rows=[list(row) for row in plan['rows']]
     for _,x,y,w,h,_ in FURNITURE[i]:
         for v in range(y,y+h):
             rows[v][x:x+w]=['#']*w
     return dict(rows=[''.join(row) for row in rows],furniture=[f[:5] for f in FURNITURE[i]],
                 buildings=[],gates=GATES[OUTDOORS+i],item=item,style=kind,home=z,
-                inspect=(3,gym['entry']-1) if gym else (5,2),
-                **({'gym':gym} if gym else {}))
+                inspect=plan['inspect'] if plan else (3,gym['entry']-1) if gym else (5,2),
+                **({'gym':gym} if gym else {}),**({'plan':True} if plan else {}))
 
 
 MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))
