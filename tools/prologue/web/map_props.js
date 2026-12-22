@@ -360,6 +360,37 @@ const MAKE = {
   chime: [34, 56, 17, 50, (p, v) => { rock(p, 0, -2, 10, 6, '#655c80', v + 2); crystalAt(p, 0, -4, 5, 22 + v * 3, 0, CHIMES[v % 5]); p.edge(.5).shadow(1, 1, 11, 3) }],
   minecart: [78, 54, 24, 46, p => { p.poly([[-14, -26], [38, -26], [33, -7], [-9, -7]], IRON, (x, y) => (x < 0 ? 4 : x > 26 ? 2 : 3) - (y === -16 ? 1 : 0)); p.plank(-16, -28, 56, 3, IRON, 4); for (const x of [-8, 10, 28]) p.ball(x, -20, 1.2, 1.2, IRON, { lo: 4 }); rock(p, 0, -28, 9, 7, '#655c80', 3); rock(p, 25, -28, 9, 6, '#655c80', 5); crystalAt(p, 11, -28, 4, 14, 3, '#7fc4ec'); crystalAt(p, 19, -28, 3, 9, 2, '#e59ad8'); for (const x of [0, 24]) { p.ball(x, -5, 5.5, 5.5, '#4a4650'); p.ball(x, -5, 2, 2, IRON) } p.edge().shadow(12, 1, 29, 5) }],
   stalagmite: [40, 56, 20, 50, (p, v) => { for (const [x, w, h] of v ? [[-6, 6, 24], [7, 7, 36]] : [[0, 9, 42], [11, 5, 18]]) for (let j = 0; j <= h; j++) { const q = w * (1 - (j / h) ** .8) + .6; for (let i = -q; i <= q; i++) this_set(p, x + i, -j, K('#7b7196'), (i < -q * .3 ? 4 : i < q * .4 ? 3 : 1.8) - (j % 7 < 1 ? .8 : 0)) } p.edge().shadow(1, 0, 14, 4) }],
+  // ---- 烈焰马能跳过去的（steeds.py 的 LOW）：都只到膝盖高 ----
+  lowrail: [84, 34, 18, 26, p => {
+    for (const x of [-10, 13, 36, 55]) p.post(x, -15, 5, 16, WOOD, .3)
+    p.plank(-12, -13, 73, 4, WOOD, 4); p.plank(-12, -7, 73, 3, WOOD, 3)
+    for (const x of [-8, 15, 38, 57]) p.fill(x, -12, 1, 2, IRON, 2)
+    for (const x of [-6, 20, 33, 52]) for (let k = -2; k <= 2; k++) p.line(x + k * 2, 1, x + k * 3, -4 - (k & 1) * 2, LEAF, 3 + (k & 1))
+    p.edge().shadow(25, 1, 38, 4)
+  }],
+  // 竖着的一格一段，前后遮挡才对；v=1 是最北头那一段，不再往上接。
+  siderail: [22, 52, 11, 45, (p, v) => {
+    if (!v) { p.fill(-1, -31, 4, 22, WOOD, 4); p.fill(2, -31, 1, 22, WOOD, 2); p.fill(-1, -9, 3, 4, WOOD, 2) }
+    p.post(-2, -15, 6, 16, WOOD, .3); p.fill(-2, -15, 6, 2, WOOD, 5)
+    for (let k = -1; k <= 2; k++) p.line(3 + k * 2, 1, 3 + k * 3, -4 - (k & 1) * 2, LEAF, 3 + (k & 1))
+    p.edge().shadow(1, 1, 7, 3)
+  }],
+  fallen: [92, 40, 20, 30, p => {
+    const R = K(DARK), M = K(LEAF)
+    for (let x = -12; x <= 58; x++) {
+      const w = 7 + (hash3(x >> 3, 2, 4) < .4 ? 1 : 0) + (x < -8 ? x + 8 : 0) / 2
+      for (let y = -w; y <= w; y++) {
+        const l = -y / w, moss = l > .25 && hash3((x + 40) >> 2, (y + 20) >> 1, 9) < .16 + .3 * hash3((x + 40) >> 4, 1, 3)
+        let k = l > .55 ? 4 : l > .05 ? 3 : l > -.5 ? 2 : 1
+        if ((y + 20) % 4 === 0 && hash3((x + 40) >> 3, y + 20, 6) < .6) k = Math.max(1, k - 1)
+        p.set(x, y - 7, (moss ? M : R)[k])
+      }
+    }
+    p.ball(58, -7, 4, 7, TAN, { flat: .7 }); p.ball(58, -7, 2, 4, DARK, { flat: 1, lo: 3 }); p.ball(58, -7, 1, 2, TAN, { flat: 1 })
+    p.line(18, -13, 23, -22, DARK, 3, 3); p.line(23, -21, 28, -23, DARK, 2, 2); p.ball(29, -23, 3, 2, LEAF)
+    for (const [x, y] of [[36, -14], [41, -13], [2, -14]]) { p.fill(x, y, 2, 3, CREAM, 4); p.ball(x + .5, y - 1, 3, 2, RED) }
+    p.edge().shadow(24, 1, 38, 5)
+  }],
   // ---- 到处都有 ----
   bench: [66, 40, 18, 34, p => { p.plank(-11, -26, 46, 4, WOOD, 4); p.plank(-11, -20, 46, 4, WOOD, 3); p.post(-9, -26, 3, 16, IRON, 0); p.post(31, -26, 3, 16, IRON, 0); p.plank(-12, -13, 48, 6, WOOD, 4); p.fill(-9, -7, 3, 7, IRON, 2); p.fill(31, -7, 3, 7, IRON, 2); p.edge().shadow(12, 0, 27, 4) }],
   telescope: [52, 62, 26, 54, p => { for (let y = -3; y <= 4; y++) for (let x = -20; x <= 20; x++) if ((x / 20) ** 2 + (y / 5) ** 2 <= 1) p.set(x, y, K(WOOD)[(x + 40) % 6 ? 3 : 1]); p.line(0, -24, -11, 0, DARK, 3, 2); p.line(0, -24, 11, 0, DARK, 2, 2); p.line(0, -24, 0, 1, DARK, 3, 2); p.line(-13, -20, 14, -38, GOLD, 3, 6); p.line(-13, -22, 14, -40, GOLD, 5, 2); p.line(12, -36, 17, -40, GOLD, 4, 8); p.ball(0, -27, 3, 3, IRON); p.edge().shadow(1, 3, 22, 5) }],

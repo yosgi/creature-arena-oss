@@ -1,0 +1,644 @@
+"""陆地坐骑（烈焰马）：上下、手感、跳栅栏、过门、自己下来、两个人同坐、铃野教的那一圈、存档。"""
+import math
+import tempfile
+import unittest
+from collections import deque
+from pathlib import Path
+
+import reins_story
+import steeds
+from mounts import NEED, RIDES, facing, public
+from regions import GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
+from reins_story import FLAGS, RANCH, STEED, TEACHER
+from steeds import JUMPS
+from test_mounts import field, put, restored, run, saved_room, write_save
+from test_mounts import give as add
+
+MEADOW, WIND, WOODS, BAY = Z('windmill_meadow'), Z('north_wind'), Z('fog_woods'), Z('shipwreck_bay')
+GYM = Z('room.wind_gym')
+TOP = RIDES['rapidash']['speed']
+
+
+def horse(solo=True, z=RANCH, at=(26, 34), **extra):
+    f = field(solo, None)
+    n = steed(f)
+    f.books[0][n].update(extra)
+    put(f, 0, z, *at)
+    if solo:
+        put(f, 1, z, at[0]-1, at[1])
+    f.grace[:] = [f.now+9999]*2
+    return f
+
+
+def steed(f, i=0, ready=True):
+    n = add(f, i, 'rapidash', False)
+    if ready:
+        f.books[i][n]['walked'] = NEED
+    return n
+
+
+def up(f, i=0):
+    f.act(i, 'interact', {'ride': 'on', 'id': 'land'})
+    run(f, 1.6)
+    r = f.players[i].get('ride')
+    assert r and r['ph'] == 'ride', f.notices[i]
+    return r
+
+
+def off(f, i=0):
+    f.act(i, 'interact', {'ride': 'off'})
+    run(f, 1.4)
+    assert not f.players[i].get('ride')
+
+
+def does(f, i=0):
+    return [d[:2] for d in (f.mount_view(i)['mount'] or dict(do=[]))['do']]
+
+
+class Riding(unittest.TestCase):
+    def test_get_on_run_and_get_off(self):
+        f = horse()
+        self.assertIn(['on', 'land'], does(f))
+        f.act(0, 'interact', {'ride': 'on', 'id': 'land'})
+        r = f.players[0]['ride']
+        self.assertEqual('on', r['ph'])
+        self.assertGreater(math.dist(r['glide'], r['at']), 60)       # 从远处跑过来，不是凭空冒出来
+        run(f, 1.6)
+        self.assertEqual('ride', r['ph'])
+        self.assertEqual('ride', f.players[1]['ride']['ph'])          # 单人的同伴坐在后面
+        self.assertIn(['off', ''], does(f))
+        x = r['at'][0]
+        run(f, .3, axis=(-1, 0))
+        slow = r['v']
+        run(f, 1.5, axis=(-1, 0))
+        self.assertLess(slow, r['v'])
+        self.assertGreater(r['v'], TOP*.8)
+        self.assertLess(r['at'][0], x-120)
+        off(f)
+        for i in (0, 1):
+            self.assertTrue(clear(f.players[i]['pos'], RANCH, f.walls(i, RANCH)))
+        self.assertEqual('rapidash', f.players[0]['moor']['form'])
+
+    def test_a_hard_stop_rears_and_a_soft_one_does_not(self):
+        f = horse(at=(28, 37))
+        r = up(f)
+        run(f, .35, axis=(-1, 0))
+        run(f, 1.5)
+        self.assertEqual((0, 0), (r['rear'], r['v']))
+        put_ride(f, 28, 37)
+        r = f.players[0]['ride']
+        run(f, 1.4, axis=(-1, 0))
+        x = r['at'][0]
+        run(f, .2)
+        self.assertGreater(r['v'], 60)                                # 滑一段，不是立刻钉住
+        run(f, 1)
+        self.assertEqual((1, 0), (r['rear'], r['v']))
+        self.assertTrue(20 < x-r['at'][0] < 110, x-r['at'][0])
+
+    def test_grass_is_slower_than_the_road(self):
+        f = horse(z=RANCH, at=(8, 23))
+        up(f)
+        run(f, 1.6, axis=(1, 0))
+        road = f.players[0]['ride']['v']
+        put_ride(f, 41, 41)
+        run(f, .9, axis=(1, 0))
+        run(f, .2, axis=(1, 0))
+        self.assertGreater(road, TOP*.97)
+        self.assertLess(f.players[0]['ride']['v'], TOP*.88)
+
+    def test_turning_right_round_takes_a_moment(self):
+        f = horse(at=(28, 37))
+        r = up(f)
+        run(f, 1.2, axis=(-1, 0))
+        run(f, .05, axis=(1, 0))
+        self.assertGreater(abs(r['a']), 2)                            # 没有一下子掉头
+        run(f, 1.4, axis=(1, 0))
+        self.assertLess(abs(r['a']), .2)
+        self.assertGreater(r['v'], 60)
+
+    def test_same_rule_as_the_others_before_it_lets_you_on(self):
+        f = field(True, None)
+        n = steed(f, ready=False)
+        put(f, 0, RANCH, 20, 40)
+        put(f, 1, RANCH, 20, 41)
+        self.assertNotIn(['on', 'land'], does(f))
+        f.act(0, 'interact', {'ride': 'on', 'id': 'land'})
+        self.assertIsNone(f.players[0].get('ride'))
+        f.grace[:] = [f.now+9999]*2
+        for k in range(200):
+            f.players[0]['pos'] = center(20+k % 2, 40)
+            f.mount_steps(0, f.players[0])
+        self.assertGreaterEqual(f.books[0][n]['walked'], NEED)
+        self.assertIn('肯让你骑', f.notices[0][1])
+        self.assertIn(['on', 'land'], does(f))
+
+    def test_ponyta_says_what_it_will_become(self):
+        self.assertEqual('rapidash', public()['later']['ponyta'])
+        self.assertEqual('land', public()['rides']['rapidash']['kind'])
+
+    def test_water_and_land_do_not_mix(self):
+        f = horse(z=TOWN, at=(20, 34))
+        self.assertIsNone(f.mount_ready(0))                           # 烈焰马不下水
+        r = up(f)
+        for _ in range(4):
+            run(f, 1, axis=(0, 1))
+        x, y = cell(r['at'])
+        self.assertIn(MAPS[TOWN]['rows'][y][x], PASSABLE)
+        self.assertEqual([], [m for m in f.local[TOWN].values() if m.get('water')])
+
+    def test_distance_together_is_written_down(self):
+        f = horse()
+        up(f)
+        for k in range(8):
+            run(f, 1, axis=((-1, 0), (1, 0))[k % 2])
+        self.assertGreaterEqual(f.books[0][f.players[0]['ride']['n']]['ridden'], 30)
+
+    def test_garbage_is_harmless(self):
+        f = horse()
+        up(f)
+        for action in ('axis', 'move', 'approach', 'interact', 'throw', 'challenge', 'site', 'sign', 'meet', 'shortcut', 'skill', 'warp'):
+            for value in (None, [], [1], 'x', {}, [None, 2], {'talk': -4}, {'ride': 7}, -3, 10**9, [10**9, 4], {'skill': []}, True):
+                f.act(0, action, value)
+                f.tick(.05)
+
+
+def put_ride(f, x, y, a=math.pi):
+    for i in (0, 1):
+        r = f.players[i].get('ride')
+        if r:
+            r.update(at=center(x, y), a=a, v=0)
+            f.players[i]['pos'] = center(x, y)
+
+
+class Jumping(unittest.TestCase):
+    def test_every_low_thing_lands_on_ground_you_can_walk_to(self):
+        """每一处能跳的，两边落脚的格子都走得到路牌；跳不跳都不会被关住，也抄不了剧情的近路。"""
+        f = horse()
+        for z, cells in JUMPS.items():
+            main = f.dry_land(0, z)
+            tried = 0
+            for x, y in cells:
+                self.assertNotIn(MAPS[z]['rows'][y][x], PASSABLE)
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    here = x-dx, y-dy
+                    if not clear(center(*here), z, f.walls(0, z)):
+                        continue
+                    r = dict(z=z, at=center(*here), v=150, form='rapidash')
+                    f.players[0].update(region=z, pos=center(*here))
+                    if f.steed_jump(0, r, math.atan2(dy, dx), 150, 40):
+                        tried += 1
+                        self.assertIn(cell(r['hop'][3:5]), main, (REGION_IDS[z], x, y))
+            self.assertGreater(tried, 0, REGION_IDS[z])
+
+    def test_props_leave_a_way_round(self):
+        """走路的人从每一处矮栅栏旁边都绕得过去，不用走太远。"""
+        for z, cells in JUMPS.items():
+            for x, y in cells:
+                for a, b in (((x-1, y), (x+1, y)), ((x, y-1), (x, y+1))):
+                    if clear(center(*a), z) and clear(center(*b), z):
+                        self.assertLess(steps(z, a, b), 26, (REGION_IDS[z], x, y))
+
+    def test_running_at_a_rail_clears_it(self):
+        f = horse(at=(27, 34))
+        r = up(f)
+        hop = run(f, 3, axis=(-1, 0), until=lambda: r.get('hop'))
+        self.assertTrue(hop)
+        high = [r['at'][0]]
+        while r.get('hop'):
+            f.tick(.05)
+            high.append(r['at'][0])
+        self.assertLess(cell(r['at'])[0], 19)
+        self.assertEqual(sorted(high, reverse=True), high)
+        self.assertEqual(1, r['jumps'])
+        self.assertGreater(r['v'], 100)
+
+    def test_standing_against_it_also_jumps_but_not_sideways(self):
+        f = horse(at=(20, 34))
+        r = up(f)
+        put_ride(f, 20, 34)
+        run(f, 1.2, axis=(-1, 0))
+        self.assertEqual(1, r['jumps'])
+        put_ride(f, 20, 34, math.pi/2)
+        run(f, .4, axis=(0, 1))
+        self.assertEqual(1, r['jumps'])
+
+    def test_nobody_on_foot_gets_over(self):
+        f = horse(at=(20, 34))
+        run(f, 2, axis=(-1, 0))
+        self.assertGreaterEqual(cell(f.players[0]['pos'])[0], 20)
+
+    def test_a_wall_behind_the_rail_is_refused(self):
+        f = horse(at=(20, 34))
+        r = up(f)
+        put_ride(f, 20, 34)
+        plain = f.walls
+        f.walls = lambda i, z: plain(i, z) | {(18, 33), (18, 34), (18, 35)}
+        run(f, 1.5, axis=(-1, 0))
+        self.assertEqual(0, r['jumps'])
+        self.assertGreaterEqual(cell(r['at'])[0], 20)
+
+
+def steps(z, a, b):
+    seen, todo = {a: 0}, deque([a])
+    while todo:
+        c = todo.popleft()
+        if c == b:
+            return seen[c]
+        for n in ((c[0]+1, c[1]), (c[0]-1, c[1]), (c[0], c[1]+1), (c[0], c[1]-1)):
+            if n not in seen and clear(center(*n), z):
+                seen[n] = seen[c]+1
+                todo.append(n)
+    return 999
+
+
+class ByItself(unittest.TestCase):
+    """该下来的时候自己下来，出来以后它还在。"""
+    def test_a_door_near_and_far(self):
+        for at in ((29, 30), (25, 40)):
+            f = horse(at=at)
+            up(f)
+            door = next(n for n, g in enumerate(GATES[RANCH]) if g['to'] == GYM)
+            f.act(0, 'interact', door)
+            self.assertTrue(run(f, 12, until=lambda: f.players[0]['region'] == GYM), at)
+            p = f.players[0]
+            self.assertIsNone(p.get('ride'))
+            self.assertIsNone(f.players[1].get('ride'))
+            run(f, 40)
+            self.assertEqual(RANCH, p['moor']['z'])                  # 在屋里待再久也等着
+            f.cross(0, GATES[GYM][0])
+            run(f, 1)
+            self.assertIn('moor', p)
+            self.assertLess(math.dist(p['moor']['at'], p['pos']), 110)
+            self.assertIn(['on', 'land'], does(f))
+            f.act(0, 'interact', {'ride': 'on', 'id': 'land'})
+            self.assertIn('glide', p['ride'])
+
+    def test_a_road_out_is_ridden_through(self):
+        f = horse(at=(30, 39))
+        r = up(f)
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        to = GATES[RANCH][gate]['to']
+        f.act(0, 'interact', gate)
+        self.assertTrue(run(f, 8, until=lambda: f.players[0]['region'] == to))
+        for i in (0, 1):
+            self.assertEqual(('ride', to), (f.players[i]['ride']['ph'], f.players[i]['ride']['z']))
+            self.assertIn(to, f.visited[i])
+        run(f, .5)
+        self.assertTrue(clear(r['at'], to))
+
+    def test_every_road_on_every_map_can_be_ridden(self):
+        f = horse()
+        for z in range(OUTDOORS):
+            for n, g in enumerate(GATES[z]):
+                if g['kind'] != 'gate' or not f.steed_country(0, z) or not f.steed_country(0, g['to']):
+                    continue
+                put(f, 0, z, g['x'], g['y'])
+                put(f, 1, z, g['x'], g['y'])
+                f.players[0].pop('moor', None)
+                f.sky = '晴'
+                up(f)
+                f.act(0, 'interact', n)
+                self.assertTrue(run(f, 5, until=lambda: f.players[0]['region'] == g['to']), (REGION_IDS[z], g['name'], f.notices[0]))
+                f.panel[0] = None
+                f.players[0].pop('ride', None), f.players[1].pop('ride', None)
+
+    def test_a_closed_story_road_stays_closed(self):
+        f = horse(z=Z('tide_town'), at=(33, 24))
+        f.tide_story['active'] = True
+        r = up(f)
+        shut = next((n, g) for n, g in enumerate(GATES[TOWN]) if g['kind'] == 'gate' and not f.gate_open(TOWN, g['to']))
+        f.act(0, 'interact', shut[0])
+        run(f, 6)
+        self.assertEqual(TOWN, f.players[0]['region'])
+        self.assertTrue(clear(r['at'], TOWN, f.walls(0, TOWN)))
+
+    def test_things_done_on_foot(self):
+        cases = {'sneak': (None, lambda f: f.players[0]['sneak']),
+                 'site': ('farm_well', lambda f: f.panel[0]),
+                 'interact': ({'play': 'none'}, lambda f: True)}
+        for action, (value, done) in cases.items():
+            f = horse(at=(21, 31))
+            up(f)
+            f.act(0, action, value)
+            self.assertTrue(run(f, 5, until=lambda: not f.players[0].get('ride') and done(f)), action)
+
+    def test_a_far_away_neighbour_is_ridden_to_then_spoken_to(self):
+        f = horse(at=(18, 38))
+        r = up(f)
+        f.act(0, 'site', 'farm_dog')
+        run(f, 1.2)
+        self.assertGreater(r['v'], 60)
+        self.assertTrue(run(f, 14, until=lambda: f.panel[0]))
+        self.assertEqual('farm_dog', f.panel[0][0])
+        run(f, 1)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertEqual('farm_dog', f.panel[0][0])                  # 下来没把刚打开的话关掉
+
+    def test_a_panel_a_fight_and_a_teleport(self):
+        f = horse()
+        up(f)
+        f.tide_open(0, 'farm_well')
+        run(f, 1)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertTrue(f.panel[0])
+        f = horse(z=MEADOW, at=(26, 11))
+        r = up(f)
+        m = f.spawn(MEADOW, [r['at'][0]+30, r['at'][1]], 'hoppip')
+        m.update(key='hoppip', level=3)
+        f.grace[:] = [0, 0]
+        f.engage(0, m)
+        self.assertTrue(f.fights[0])
+        f.tick(.05)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertIsNone(f.players[1].get('ride'))
+        self.assertTrue(clear(f.players[0]['pos'], MEADOW))
+        f = horse()
+        up(f)
+        f.players[0].update(region=TOWN, pos=center(33, 24))
+        f.tick(.05)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertEqual(center(33, 24), f.players[0]['pos'])
+
+    def test_not_indoors_not_in_the_burning_village_not_in_the_fog(self):
+        f = horse()
+        f.flags.clear()
+        for z, at in ((GYM, (12, 18)), (BAY, (32, 24))):
+            put(f, 0, z, *at)
+            self.assertNotIn(['on', 'land'], does(f), REGION_IDS[z])
+        f.tide_story['active'] = True
+        from fog_story import START
+        f.flags[START] = '1'
+        put(f, 0, WOODS, *sign_landing(WOODS))
+        self.assertNotIn(['on', 'land'], does(f))
+
+    def test_boxed_or_released_on_its_back(self):
+        f = horse(solo=False)
+        r = up(f)
+        at = list(r['at'])
+        f.party[0].remove(r['n'])
+        f.tick(.05)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertLess(math.dist(at, f.players[0]['pos']), 30)
+        self.assertIn('下了马', f.notices[0][1])
+
+    def test_a_dropped_player_does_not_leave_a_horse_running(self):
+        f = horse(solo=False)
+        r = up(f)
+        run(f, 1, axis=(-1, 0))
+        f.offline[0] = True
+        run(f, 1.5)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertTrue(clear(f.players[0]['pos'], RANCH, f.walls(0, RANCH)), r)
+
+
+class Together(unittest.TestCase):
+    def pair(self):
+        f = horse(solo=False, at=(26, 37))
+        put(f, 1, RANCH, 26, 39)
+        r = up(f)
+        self.assertIn(['join', ''], does(f, 1))
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.5)
+        self.assertEqual('ride', f.players[1]['ride']['ph'])
+        return f, r
+
+    def test_front_steers_back_waves_and_throws(self):
+        f, r = self.pair()
+        x = r['at'][0]
+        run(f, .6, i=1, axis=(1, 0))
+        self.assertEqual(x, r['at'][0])
+        run(f, .9, axis=(-1, 0))
+        self.assertLess(r['at'][0], x-30)
+        self.assertEqual(r['at'], f.players[1]['pos'])
+        self.assertIn(['wave', ''], does(f, 1))
+        f.act(1, 'interact', {'ride': 'wave'})
+        self.assertEqual('wave', f.players[1]['ride']['act'][1])
+        run(f, 1.5)
+        m = f.spawn(RANCH, [r['at'][0]+40, r['at'][1]], 'mareep')
+        m.update(key='mareep', level=3, down=f.now+20, beaten=1)
+        f.act(1, 'throw', m['id'])
+        self.assertIsNotNone(f.players[1].get('ride'))
+
+    def test_the_back_rider_leaves_alone_and_the_front_takes_both(self):
+        f, r = self.pair()
+        f.act(1, 'sneak', None)
+        run(f, .8)
+        self.assertIsNone(f.players[1].get('ride'))
+        self.assertTrue(f.players[1]['sneak'])
+        self.assertIsNotNone(f.players[0].get('ride'))
+        f, r = self.pair()
+        off(f)
+        self.assertIsNone(f.players[1].get('ride'))
+        self.assertGreater(math.dist(f.players[0]['pos'], f.players[1]['pos']), 14)
+
+    def test_the_friend_rides_through_the_road_too(self):
+        f, r = self.pair()
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        to = GATES[RANCH][gate]['to']
+        f.act(0, 'interact', gate)
+        run(f, 8, until=lambda: f.players[0]['region'] == to)
+        self.assertEqual([to, to], [p['region'] for p in f.players])
+        self.assertEqual([to, to], [p['ride']['z'] for p in f.players])
+        self.assertIn(to, f.visited[1])
+
+    def test_the_friend_takes_over_when_the_front_drops_out(self):
+        f, r = self.pair()
+        f.offline[0] = True
+        x = r['at'][0]
+        run(f, 1, i=1, axis=(-1, 0))
+        self.assertLess(r['at'][0], x-30)
+
+    def test_each_on_their_own(self):
+        f = horse(solo=False, at=(26, 34))
+        steed(f, 1)
+        put(f, 1, RANCH, 26, 40)
+        up(f)
+        up(f, 1)
+        run(f, .8, axis=(-1, 0))
+        self.assertGreater(math.dist(f.players[0]['pos'], f.players[1]['pos']), 40)
+        self.assertEqual([0, 0], [p['ride']['seat'] for p in f.players])
+
+
+class Lesson(unittest.TestCase):
+    def start(self, solo=True, won=(0, 1)):
+        f = field(solo, None)
+        for i in won:
+            f.seen[i]['wind'] = '胜利'
+        put(f, 0, RANCH, 27, 32)
+        put(f, 1, RANCH, 28, 33)
+        f.grace[:] = [f.now+9999]*2
+        return f
+
+    def ids(self, f, i=0):
+        return {s['id'] for s in f.spots_for(i, RANCH)} & reins_story.STORY
+
+    def talk(self, f, key=TEACHER, cmd='ride', i=0):
+        f.inspect(i, key)
+        point = f.actions(i)
+        if cmd:
+            self.assertIn(cmd, [b[0] for b in point['buttons']])
+            f.resolve(i, [point['ticket'], cmd])
+        return point
+
+    def lap(self, f, i=0):
+        r = f.players[i]['ride']
+        for goal, near in ((FLAGS[0], 40), (FLAGS[1], 40), ((26, 32), 60)):
+            f.act(i, 'move', [round(v) for v in center(*goal)])
+            self.assertTrue(run(f, 14, until=lambda: math.dist(r['at'], center(*goal)) < near), (goal, r))
+            f.stop(i)
+        run(f, 4)
+
+    def test_only_after_the_badge(self):
+        f = self.start(won=())
+        self.assertEqual(set(), self.ids(f))
+        f.seen[0]['wind'] = '胜利'
+        self.assertEqual(reins_story.STORY, self.ids(f))
+        f.tick(.05)
+        self.assertIn('招手', f.notices[0][1])
+
+    def test_a_lap_earns_the_reins(self):
+        for solo in (True, False):
+            f = self.start(solo)
+            self.talk(f)
+            run(f, 1.6)
+            r = f.players[0]['ride']
+            self.assertEqual(1, r['lent'])
+            self.assertNotIn(STEED, self.ids(f))                      # 骑走了，原地不再画一匹
+            if not solo:
+                f.act(1, 'interact', {'ride': 'join'})
+                run(f, 1.5)
+                self.assertEqual('ride', f.players[1]['ride']['ph'])
+            self.lap(f)
+            self.assertGreaterEqual(r['jumps'], 1)
+            for i in ((0,) if solo else (0, 1)):
+                self.assertIn('reins', f.seen[i])
+                self.assertIsNone(f.players[i].get('ride'))
+                point = f.actions(i)
+                self.assertEqual(TEACHER, point['id'])
+                self.assertIn('缰绳', point['text'])
+                self.assertTrue(f.keepsake(i, 'reins'))
+            f.panel[:] = [None, None]
+            run(f, 24)
+            self.assertIn(STEED, self.ids(f))
+            self.assertIn(TEACHER, self.ids(f))                       # 她还在旁边看着
+            f.players[0]['region'] = TOWN
+            f.tick(.05)
+            put(f, 0, RANCH, 27, 32)
+            self.assertEqual({STEED}, self.ids(f))                    # 再来时她回道馆了，马还在
+            put(f, 0, RANCH, 24, 33)
+            self.talk(f, STEED)
+            run(f, 1.6)
+            self.assertEqual(4, f.players[0]['ride']['lent'])
+
+    def test_stopping_halfway_and_starting_again(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        run(f, 1, axis=(0, 1))
+        off(f)
+        self.assertNotIn('reins', f.seen[0])
+        run(f, 25)
+        self.assertEqual(reins_story.STORY, self.ids(f))
+        put(f, 0, RANCH, 27, 32)
+        self.talk(f)
+        run(f, 1.6)
+        self.assertEqual(1, f.players[0]['ride']['lent'])
+
+    def test_the_borrowed_horse_stays_on_the_ranch(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 1.6)
+        gate = next(n for n, g in enumerate(GATES[RANCH]) if (g['x'], g['y']) == (32, 41))
+        f.act(0, 'interact', gate)
+        run(f, 5)
+        self.assertEqual(RANCH, f.players[0]['region'])
+        self.assertIn('不肯走远', f.notices[0][1])
+
+    def test_one_horse_one_lesson_at_a_time(self):
+        f = self.start(False)
+        self.talk(f)
+        put(f, 1, RANCH, 27, 32)
+        self.assertEqual([], self.talk(f, cmd=None, i=1)['buttons'])
+        f.farm_resolve(1, TEACHER, 'ride')
+        self.assertIsNone(f.players[1].get('ride'))
+
+    def test_the_friend_without_the_badge_sees_nobody(self):
+        f = self.start(False, won=(0,))
+        self.assertEqual((reins_story.STORY, set()), (self.ids(f, 0), self.ids(f, 1)))
+
+    def test_saves_from_before_still_meet_her(self):
+        """以前赢过道馆的存档里没有这些记录，读进来她照样在。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(Path(folder))
+            f = r.game.field
+            f.tide_story['active'] = False
+            f.panel[:] = [None, None]
+            f.seen[0]['wind'] = '胜利'
+            put(f, 0, RANCH, 27, 32)
+            r.save()
+            back = restored(r.path).game.field
+            self.assertEqual(reins_story.STORY, self.ids(back))
+            back.seen[0]['reins'] = '收到了'
+            self.assertTrue(back.reins_view(0)['reins'])
+
+
+class Saves(unittest.TestCase):
+    def reload(self, prepare, solo=False):
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(Path(folder))
+            f = r.game.field
+            r.game.solo = f.solo = solo
+            f.tide_story['active'] = False
+            f.panel[:] = [None, None]
+            steed(f)
+            put(f, 0, RANCH, 27, 34)
+            put(f, 1, RANCH, 28, 34)
+            f.grace[:] = [f.now+9999]*2
+            up(f)
+            prepare(f)
+            r.save()
+            return f, restored(r.path).game.field
+
+    def test_riding_survives(self):
+        old, new = self.reload(lambda f: run(f, .8, axis=(-1, 0)))
+        r = new.players[0]['ride']
+        self.assertEqual(('ride', 0, 'rapidash'), (r['ph'], r['v'], r['form']))
+        self.assertLess(math.dist(r['at'], old.players[0]['ride']['at']), 1)
+        run(new, 1, axis=(0, 1))
+        self.assertGreater(new.players[0]['ride']['at'][1], r['from'][1] if 'from' in r else 0)
+
+    def test_saved_in_mid_air_lands_on_the_far_side(self):
+        def jump(f):
+            r = f.players[0]['ride']
+            self.assertTrue(run(f, 3, axis=(-1, 0), until=lambda: r.get('hop')))
+            run(f, .15)
+            self.assertFalse(clear(f.players[0]['pos'], RANCH))
+        _, new = self.reload(jump)
+        self.assertEqual(18, cell(new.players[0]['pos'])[0])
+        self.assertTrue(clear(new.players[0]['pos'], RANCH))
+        self.assertNotIn('hop', new.players[0]['ride'])
+
+    def test_a_lent_or_broken_ride_puts_you_on_your_feet(self):
+        def lent(f):
+            f.players[0]['ride'].update(lent=2, n=None)
+        def lost(f):
+            f.party[0].remove(f.players[0]['ride']['n'])
+        def bad(f):
+            f.players[0]['ride']['hop'] = [1, 'x', 2]
+            f.players[0]['ride']['at'] = [None, 4]
+        for change in (lent, lost, bad):
+            _, new = self.reload(change)
+            self.assertIsNone(new.players[0].get('ride'), change.__name__)
+            self.assertTrue(clear(new.players[0]['pos'], RANCH), change.__name__)
+
+    def test_distance_and_reins_are_kept(self):
+        def far(f):
+            f.books[0][f.players[0]['ride']['n']]['ridden'] = 90
+            f.seen[0]['reins'] = '收到了'
+        _, new = self.reload(far)
+        self.assertEqual(90, new.books[0][new.players[0]['ride']['n']]['ridden'])
+        self.assertIn('reins', new.seen[0])
+
+
+if __name__ == '__main__':
+    unittest.main()

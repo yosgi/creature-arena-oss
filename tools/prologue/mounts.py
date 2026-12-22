@@ -1,4 +1,4 @@
-"""骑乘：先做水面上的两只，拉普拉斯和暴鲤龙。设计见 story_mounts.md，水域数据在 seas.py。
+"""骑乘：水面上的拉普拉斯和暴鲤龙，陆地上的烈焰马。设计见 story_mounts.md，水域数据在 seas.py，陆地的跑法在 steeds.py。
 
 状态都挂在玩家身上，跟着玩家一起广播、一起存档：
   p['ride']  正骑着：form 形态、n 伙伴册编号（驾驭的人才有）、seat 0 在前 / 1 在后、z 区域、at 坐骑位置、
@@ -7,12 +7,13 @@
   p['moor']  刚下来，坐骑还停在岸边：form、shiny、at、face、z、until
 旧存档没有这两项，读进来就是没在骑。
 
-以后加陆地坐骑：RIDES 里加一行 kind='land'，手感参数照填；要新写的是「哪里能骑」（这里用 seas 的那几处）和上下鞍的落点。"""
+上下的动作、两个人同坐、存档是共用的；kind='land' 的，哪里能骑、怎么跑、落在哪转到 steeds.py 的 steed_*。"""
 import math
 
 import seas
 import shop
-from regions import MAPS, PASSABLE, TILE, LAKE_ISLAND, Z, center, cell, clear, sign_landing
+import steeds
+from regions import MAPS, OUTDOORS, PASSABLE, TILE, LAKE_ISLAND, Z, center, cell, clear, sign_landing
 
 NEED = 150              # 非剧情的伙伴一起走这么多格以后才肯让人骑
 CHUNK = 30              # 每走这么多格记一次，免得伙伴册每帧都在变
@@ -30,6 +31,8 @@ RIDES = {
                    text='背着两个人慢慢游，停下来还能在它背上钓鱼。'),
     'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=1, wild=True,
                      text='游得很快，急流和漩涡也拦不住它。背上只坐得下一位训练家。'),
+    'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=2.1, seats=2, wild=False,
+                     text='路上跑得最快，矮栅栏和倒木一跃就过。背上坐得下两位训练家。'),
 }
 BAY = Z('shipwreck_bay')
 LAKE = Z('starfall_lake')
@@ -60,10 +63,11 @@ def ready(mon):
 
 def public():
     from field_data import ROOT, LINES
+    import reins_story
     # 还没长成能骑的样子的：伙伴页说一声进化以后可以骑。
     later = {step: form for form in RIDES for step in LINES[ROOT[form]] if LINES[ROOT[form]].index(step) < LINES[ROOT[form]].index(form)}
     return dict(later=later, rides={k: dict(kind=v['kind'], text=v['text'], seats=v['seats']) for k, v in RIDES.items()},
-                need=NEED, finds={f['id']: [Z(f['zone']), f['x'], f['y'], f['look']] for f in seas.FINDS}, **seas.world())
+                need=NEED, lesson=reins_story.public(), finds={f['id']: [Z(f['zone']), f['x'], f['y'], f['look']] for f in seas.FINDS}, **seas.world())
 
 
 def flood(z, start, walls=()):
@@ -103,14 +107,16 @@ class Mounts:
         self.sea_said = [{}, {}]             # 同一句提示隔一阵才说一次
         self.sea_next = {}                   # 区域 -> 下一只水里的伙伴什么时候来
         self.sea_empty = {}                  # 区域 -> 没有人在水上多久了
+        self.init_steeds()
+        self.init_reins()
 
     # ---- 谁能骑、在哪骑 ----
-    def mount_ready(self, i, wild=None):
-        """队伍里第一只现在能骑下水的伙伴：(编号, 伙伴)；没有返回 None。"""
+    def mount_ready(self, i, wild=None, kind='water'):
+        """队伍里第一只现在能骑的伙伴（默认是能下水的）：(编号, 伙伴)；没有返回 None。"""
         for n in self.party[i]:
             mon = self.books[i][n]
             ride = RIDES.get(mon.get('form'))
-            if ride and ride['kind'] == 'water' and not mon.get('released') and ready(mon) and (wild is None or ride['wild'] == wild):
+            if ride and ride['kind'] == kind and not mon.get('released') and ready(mon) and (wild is None or ride['wild'] == wild):
                 return n, mon
         return None
 
@@ -260,6 +266,13 @@ class Mounts:
     def mount_off(self, i):
         p = self.players[i]
         r = p['ride']
+        if self.steed_kind(r):
+            # 跑着的先收住再下；坐在后面的随时能自己跳下来。
+            self.stop(i)
+            if r['v'] > 45 and not r['seat']:
+                self.steed_then[i] = ('', None)
+                return
+            return self.steed_leave(i)
         mate = self.rider_mate(i)
         leaving = [i]+([mate] if mate is not None and r['seat'] == 0 else [])
         for seat in leaving:
@@ -286,7 +299,7 @@ class Mounts:
         r = p.pop('ride', None)
         p.pop('moor', None)
         self.sea_goal[i] = []
-        if home and p['region'] in SHORE:
+        if home and p['region'] in SHORE and not self.steed_kind(r):
             self.stop(i)
             p['pos'] = list(self.shore_home(i, r and r['at']))
         if text:
@@ -303,22 +316,26 @@ class Mounts:
             # 传送、剧情把人带走了：人已经在别处，只把坐骑收起来。
             self.mount_drop(i)
             return False
+        land = self.steed_kind(r)
         if r['seat'] == 1:
             mate = self.players[1-i]
             o = mate.get('ride')
             if r['ph'] != 'off' and not (o and o['seat'] == 0 and o['form'] == r['form'] and o['z'] == r['z']):
-                self.mount_drop(i, '' if self.solo else '坐骑离开了，你先回到岸上。', True)
+                self.mount_drop(i, '' if self.solo else '坐骑先走了，你跳了下来。' if land else '坐骑离开了，你先回到岸上。', True)
                 return False
             return True
         n = r['n']
         ok = type(n) is int and n in self.party[i] and 0 <= n < len(self.books[i]) and not self.books[i][n].get('released') and \
             self.books[i][n]['form'] == r['form']
+        if land and (ok or r.get('lent')):
+            return True
         if r['ph'] != 'off' and (not ok or self.bay_held(i) or self.lake_rides[i]):
             mate = self.rider_mate(i)
             name = self.mount_name(r['form'])
-            self.mount_drop(i, '' if ok else f'{name}先把你送回岸边，才去休息。', True)
+            bye = f'{name}停下来让你下了马，才去休息。' if land else f'{name}先把你送回岸边，才去休息。'
+            self.mount_drop(i, '' if ok else bye, True)
             if mate is not None:
-                self.mount_drop(mate, '' if ok or self.solo else f'{name}先把你送回岸边，才去休息。', True)
+                self.mount_drop(mate, '' if ok or self.solo else bye, True)
             return False
         return True
 
@@ -331,6 +348,8 @@ class Mounts:
             return True
         if not r:
             return False
+        if self.steed_kind(r):
+            return self.steed_act(i, r, action, value)
         if r['ph'] != 'ride':
             # 上下的那一下不能插别的动作；菜单、整理队伍照常。
             return action in GROUNDED or action in ('axis', 'move', 'approach', 'interact', 'throw', 'challenge', 'use')
@@ -371,7 +390,7 @@ class Mounts:
         p = self.players[i]
         r = p.get('ride')
         if what == 'on':
-            return self.mount_up(i)
+            return self.steed_up(i) if ident == 'land' else self.mount_up(i)
         if what == 'join':
             return self.mount_join(i)
         if what == 'find':
@@ -396,7 +415,7 @@ class Mounts:
                 if mate:
                     mate['act'] = [mate['act'][0]+1, 'look']
             return
-        if what == 'fish' and r['v'] <= 30:
+        if what == 'fish' and r['v'] <= 30 and not self.steed_kind(r):
             spot = self.fish_spot(r)
             if spot:
                 self.stop(i)
@@ -423,7 +442,7 @@ class Mounts:
     def find_near(self, i):
         p = self.players[i]
         r = p.get('ride')
-        if self.solo and i or p['region'] not in SHORE:
+        if self.solo and i or p['region'] not in SHORE or self.steed_kind(r):
             return None
         near = [(math.dist(center(f['x'], f['y']), p['pos']), f['id']) for f in self.sea_finds(i)
                 if (MAPS[p['region']]['rows'][f['y']][f['x']] == '~') == bool(r)]
@@ -458,10 +477,14 @@ class Mounts:
 
     # ---- 每一刻 ----
     def tick_mounts(self, dt):
+        self.tick_steeds()
+        self.tick_reins()
         for i, p in enumerate(self.players):
             self.mount_steps(i, p)
             moor = p.get('moor')
-            if moor and (moor['z'] != p['region'] or moor['until'] < self.now and
+            # 进屋以后，陆地上的坐骑还在门口等着。
+            waits = moor and p['region'] >= OUTDOORS and self.steed_kind(moor)
+            if moor and not waits and (moor['z'] != p['region'] or moor['until'] < self.now and
                          (math.dist(moor['at'], p['pos']) > MOOR_NEAR or moor['until']+14 < self.now)):
                 p.pop('moor')
             if self.mount_sync(i) and p['ride']['seat'] == 0:
@@ -490,7 +513,8 @@ class Mounts:
                 mon['walked'] = mon.get('walked', 0)+CHUNK
                 total -= CHUNK
                 if ready(mon):
-                    self.notice(i, f"{self.mount_name(mon['form'])}伏低身子看着你。到了水边，它肯让你骑了。")
+                    where = '它肯让你骑了。' if self.steed_kind(mon) else '到了水边，它肯让你骑了。'
+                    self.notice(i, f"{self.mount_name(mon['form'])}伏低身子看着你。{where}")
                     self.record(i, f"{self.mount_name(mon['form'])}肯让我骑了")
                     self.want_save = True
             self.mount_walk[i, n] = total
@@ -500,7 +524,8 @@ class Mounts:
         if r['ph'] == 'ride':
             return False
         p = self.players[i]
-        length = MOUNT_TIME if r['ph'] == 'on' else LEAVE_TIME
+        land = self.steed_kind(r)
+        length = (steeds.ON_TIME if land else MOUNT_TIME) if r['ph'] == 'on' else steeds.OFF_TIME if land else LEAVE_TIME
         r['k'] = round(min(1, (self.now-r['t'])/length), 2)
         a, b = (r['from'], r['at']) if r['ph'] == 'on' else (r['at'], r['to'])
         # 上来先等坐骑游到跟前，后半段才起跳；下去是直接跳。
@@ -516,12 +541,17 @@ class Mounts:
             r.update(ph='ride', t=self.now)
             r.pop('from', None)
             r.pop('glide', None)
+            r.pop('ball', None)
             p['pos'] = list(r['at'])
             p['face'] = facing(r['a'])
             return False
         p.pop('ride')
         p.update(pos=list(r['to']), moving=False)
-        if r['seat'] == 0:
+        if land:
+            if r['seat'] == 0:
+                p['moor'] = self.steed_wait(r, r['at'], p['pos'])
+            self.steed_down(i)
+        elif r['seat'] == 0:
             back = math.atan2(p['pos'][1]-r['at'][1], p['pos'][0]-r['at'][0])
             p['moor'] = dict(form=r['form'], shiny=r['shiny'], at=self.moor_spot(r, p['pos']), a=r['a'], look=facing(back), z=r['z'],
                              until=self.now+MOOR_TIME, pet=0, **{'from': r['at']})
@@ -551,8 +581,13 @@ class Mounts:
     def tick_passenger(self, i):
         p = self.players[i]
         r = p['ride']
+        land = self.steed_kind(r)
+        if land and self.steed_fighting(i):
+            return self.steed_end(i)
         if self.ride_phase(i, r):
             return
+        if land and self.mount_busy(i):
+            return self.steed_leave(i)
         o = self.players[1-i].get('ride')
         if not o:
             return
@@ -562,6 +597,8 @@ class Mounts:
     def tick_mount(self, i, dt):
         p = self.players[i]
         r = p['ride']
+        if self.steed_kind(r):
+            return self.tick_steed(i, dt)
         if self.ride_phase(i, r):
             return
         mate = self.rider_mate(i)
@@ -606,7 +643,10 @@ class Mounts:
         if flow and not held:
             dx, dy = dx+flow[0]*46*dt, dy+flow[1]*46*dt
         if dx or dy:
+            x, y = r['at']
             v = self.ride_step(i, r, dx, dy, v, spec, bool(want))
+            if r['z'] == p['region'] and math.dist((x, y), r['at']) < 60:
+                self.steed_walked(i, r, math.dist((x, y), r['at']))
         r.update(a=round(a, 3), v=round(v, 1))
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
 
@@ -725,9 +765,10 @@ class Mounts:
             if r is None:
                 p.pop('ride', None)
                 continue
-            good = isinstance(r, dict) and r.get('form') in RIDES and p['region'] in SHORE and r.get('seat') in (0, 1) and \
+            land = isinstance(r, dict) and r.get('form') in RIDES and self.steed_kind(r)
+            good = isinstance(r, dict) and r.get('form') in RIDES and (land or p['region'] in SHORE) and r.get('seat') in (0, 1) and \
                 isinstance(r.get('at'), list) and len(r['at']) == 2 and all(map(number, r['at'])) and number(r.get('a')) and \
-                seas.open_water(p['region'], r['at'])
+                (self.steed_load(i, r) if land else seas.open_water(p['region'], r['at']))
             if good and r['seat'] == 0:
                 n = r.get('n')
                 good = type(n) is int and n in self.party[i] and self.books[i][n].get('form') == r['form'] and ready(self.books[i][n])
@@ -755,7 +796,7 @@ class Mounts:
         """有人在水上时，那片海里才有东西游；人走了一阵就散。"""
         for rid in seas.SEAS:
             z = Z(rid)
-            riders = [p for p in self.players if p.get('ride') and p['region'] == z]
+            riders = [p for p in self.players if p.get('ride') and p['region'] == z and not self.steed_kind(p['ride'])]
             swim = [m for m in self.local[z].values() if m.get('water') and not m.get('hooked')]
             if not riders:
                 if swim and self.sea_empty.setdefault(z, self.now+20) < self.now:
@@ -806,7 +847,7 @@ class Mounts:
         """够不够得着：水里的只有骑在水上的人够得着，别的照旧要看得见。"""
         if m.get('water'):
             r = self.players[i].get('ride')
-            return bool(r and r['ph'] == 'ride')
+            return bool(r and r['ph'] == 'ride' and not self.steed_kind(r))
         return None
 
     def swim(self, m, near, dt):
@@ -816,7 +857,7 @@ class Mounts:
             m['velocity'] = (0, 0)
             return
         x, y = m['pos']
-        r = near.get('ride')
+        r = None if self.steed_kind(near.get('ride')) else near.get('ride')
         dx, dy = near['pos'][0]-x, near['pos'][1]-y
         d = math.hypot(dx, dy) or 1
         if m['next'] <= self.now or r and m['manner'] != 'drift' and d < 150 and m['next']-self.now > .35:
@@ -890,14 +931,19 @@ class Mounts:
         """这位玩家现在能做的骑乘动作，按先后排；还有看得见的漂流物。"""
         p = self.players[i]
         z = p['region']
-        if z not in SHORE or self.solo and i:
-            return dict(mount=None)
+        extra = self.reins_view(i)
+        if z >= OUTDOORS or self.solo and i:
+            return dict(mount=None, **extra)
         r = p.get('ride')
         do = []
-        find = None if self.mount_busy(i) else self.find_near(i)
+        free = not self.mount_busy(i)
+        find = self.find_near(i) if free else None
         if find:
             do.append(['find', find['id'], find['look']])
-        if r and r['ph'] == 'ride' and not self.mount_busy(i):
+        if r and self.steed_kind(r):
+            if free:
+                do += self.steed_do(i)
+        elif r and r['ph'] == 'ride' and free:
             if r['v'] < 130 and self.land_spot(i, r['at']):
                 do.append(['off', '', ''])
             if r['v'] <= 20:
@@ -913,11 +959,17 @@ class Mounts:
                 do.append(['on', '', offer[1]['form']])
             moor = p.get('moor')
             # 摸过一次就把按钮让出来，不占着钓鱼的位置。
-            if moor and not moor['pet'] and math.dist(moor['at'], p['pos']) < MOOR_NEAR and not self.mount_busy(i):
+            pet = moor and not moor['pet'] and moor['z'] == z and math.dist(moor['at'], p['pos']) < MOOR_NEAR and free
+            steed = self.steed_offer(i)
+            if steed:
+                do.append(['on', 'land', steed[1]['form']])
+            if pet:
                 do.append(['pet', '', moor['form']])
+        if z not in SHORE:
+            return dict(mount=dict(do=do, finds=[], out=False), **extra)
         # out：拉普拉斯正被人骑着或停在岸边，星落湖栈道旁就不再画一只。
         out = any((q.get('ride') or q.get('moor') or {}).get('form') == 'lapras' for q in self.players if q['region'] == z)
-        return dict(mount=dict(do=do, finds=[f['id'] for f in self.sea_finds(i)], out=out))
+        return dict(mount=dict(do=do, finds=[f['id'] for f in self.sea_finds(i)], out=out), **extra)
 
 
 _field = {}

@@ -21,7 +21,7 @@ for ext in ['html','js','wasm','pck','audio.worklet.js','audio.position.worklet.
     FILES['/arena/index.'+ext]=BUNDLE/('index.'+ext)
 sprites={}
 # 剧情里要用到的其他动作；其余形态只带走路和待机，省下载。
-STORY_ANIMS={'ninetales':('HitGround',),'gengar':('Pain','HitGround'),'snorlax':('Sleep',),'gyarados':('Attack','Hurt','Sleep'),'magikarp':('Attack','Hurt','Sleep')}
+STORY_ANIMS={'ninetales':('HitGround',),'gengar':('Pain','HitGround'),'snorlax':('Sleep',),'gyarados':('Attack','Hurt','Sleep'),'magikarp':('Attack','Hurt','Sleep'),'rapidash':('Attack',)}
 species_by_id={i:p['id'] for i,p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos',marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for

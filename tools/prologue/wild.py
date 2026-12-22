@@ -65,6 +65,8 @@ from gyms import Gyms
 import titles
 # 骑着伙伴下水（mounts.py，水域数据在 seas.py）。
 import mounts
+from steeds import Steeds
+from reins_story import Reins
 # 沉船湾：烧起来的渔村（bay_story.py）。
 from bay_story import BayStory, PANELS as BAY_PANELS, BAY
 # 赤岩谷《没有影子的村庄》：村子和墙基两种样子、两种结局（valley_story.py）。
@@ -201,7 +203,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles, mounts.Mounts):
+class Field(Gyms, NorthStory, Reins, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles, Steeds, mounts.Mounts):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -1004,7 +1006,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
         # 单人模式的第二席是 AI 同伴，只会加入玩家开的野外对战（companion_joins），自己不能当发起人：
         # 好斗的伙伴扑它会开出一场没人载入的对战，最后以连接中断收场。
-        return bool((self.solo and i==1) or self.town_busy(i) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
+        return bool((self.solo and i==1) or (p.get('ride') or {}).get('ph') in ('on','off') or self.town_busy(i) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
                     self.panel[i] or self.lurk[i] or self.invite or self.valley_watching(i))
 
