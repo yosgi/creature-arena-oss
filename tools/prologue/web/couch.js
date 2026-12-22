@@ -1,6 +1,7 @@
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
+import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup } from './warmup.js'
 
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
@@ -430,6 +431,17 @@ function shareTalk(a, b, one, two) {
   talkBox.show(a.talk(), b.talk())
 }
 
+// 两人在玩枫桥镇的同一局小活动：合成正中一个大面板（town_shared.js）。各玩各的、一边走开了就各回各的那半边。
+const townBox = createTownBox((seat, k) => api(seat - 1)?.townPress(k))
+function shareTown(a, b, one, two) {
+  const pair = a && b && one?.joined && two?.joined && one.code === two.code && one.me !== two.me
+  const ta = pair ? a.town() : null, tb = pair ? b.town() : null, on = samePlay(ta, tb)
+  a?.townShare(on, tb?.steer)
+  b?.townShare(on, ta?.steer)
+  if (on) townBox.show(ta, tb)
+  else townBox.hide()
+}
+
 let joinAt = 0, joinWait = 3000
 // 合屏时每人的 HUD 和弹窗放在自己此刻在屏幕上的那一侧：分割线沿两人连线的中垂线转，
 // 1P 走到 2P 右边后，1P 的弹窗也该跟到右半边，不能留在原先的左半边。
@@ -525,6 +537,7 @@ function step(now) {
   if (a) guard(() => a.input(p1, onPad[0]))
   if (b) guard(() => b.input(p2, onPad[1]))
   guard(() => shareTalk(a, b, one, two))
+  guard(() => shareTown(a, b, one, two))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait

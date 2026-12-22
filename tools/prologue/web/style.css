@@ -2811,8 +2811,15 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
 #townPlay[data-shape=small].show { animation:none }
+/* 一细条：标题、时间、一句话、按钮排成一行。赛跑放在最上面，不挡跑道近处的伙伴。 */
+#townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92vw,640px); padding:6px 12px }
+#townPlay[data-shape=small] :is(header,p,footer) { margin:0 }
+#townPlay[data-shape=small] footer button { min-height:32px }
+#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto }
+/* 两人在玩同一局：主机画正中的大面板，自己这块藏起来（town_shared.js）。 */
+body[data-town-shared] #townPlay { visibility:hidden }
 #townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
-#townBar { bottom:max(18px,env(safe-area-inset-bottom)); max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+#townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
@@ -2820,7 +2827,10 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 body[data-half=left] :is(#townPlay,#townBar) { left:25% }
 body[data-half=right] :is(#townPlay,#townBar) { left:75% }
 body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
-body[data-half] #townPlay[data-shape=small] { width:min(43vw,390px) }
+body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43vw,460px) }
+/* 半边屏幕窄，最上面的角上是小地图：细条往中线靠。 */
+body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:none }
+body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:none }
 body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
 body[data-half] #townBar { max-width:46vw }
 .townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
@@ -2828,3 +2838,4 @@ body[data-half] #townBar { max-width:46vw }
 
 /* 小活动的面板开着：提示条挪到面板上方，不被压住。 */
 :has(#townPlay.show) #toast { top:max(12px,calc(50vh - 340px)); z-index:59 }
+body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }

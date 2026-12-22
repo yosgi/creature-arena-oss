@@ -18,6 +18,12 @@ export function keyName(key) {
   if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
   return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
 }
+// 不走焦点、直接按键的面板（枫桥镇的小活动）：手柄写 A / B / X / Y；同屏的座位（1、2）用键盘时写各自真正要按的；
+// 单人键盘写 E / Esc / F / Y（game.js 的 onkeydown）。左右不写。
+export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ? '' :
+  onPad ? k.toUpperCase() : couch ? COUCH_KEYS[couch][k.toUpperCase()] : { a: 'E', b: 'Esc', x: 'F', y: 'Y' }[k]
+// 服务端写的玩法说明里的 A / B / X / Y，换成这台设备上真正要按的键。
+export const sayKeys = (text, name) => text.replace(/(?<![A-Za-z])[ABXY](?![A-Za-z])/g, k => name(k.toLowerCase()))
 // 写死在界面里的键位小标：data-keycap 记手柄上的名字，换了设备时由 refreshKeycaps 改字。
 export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'
 export function refreshKeycaps(root = document) {

@@ -1801,7 +1801,8 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
 // 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x)
+export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
 
 // ---- 手柄按 A / 谁在说话 ----
 // A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。

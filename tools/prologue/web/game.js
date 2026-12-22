@@ -2196,6 +2196,10 @@ window.couchApi = {
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
+  // 正在玩的枫桥镇小活动：两人玩同一局时主机合成一个大面板（town_shared.js）。暂停、升级等盖在上面时不合。
+  town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
+  townShare: (on, steer) => field.townShare(on, steer),
+  townPress: k => field.townPress(k),
   prewarmBattle: () => engine.preload(),
   warmEngine,
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
@@ -2251,7 +2255,7 @@ window.couchApi = {
     if (at - hudAt < 250) return hudCache
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // 禁用的按钮也看得见，同样要露出来。
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
