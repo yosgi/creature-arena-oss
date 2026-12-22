@@ -1529,11 +1529,20 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .friendCard { padding:20px; text-align:center; font-size:19px }
 .friendCard small { font-size:13px; margin:6px 0 }
 .tripPhoto { background:#f6e2b9; color:#704b32; padding:6px; border-radius:5px; text-align:center }
-.tripPhoto canvas { display:block; width:100%; margin-bottom:6px }
+.tripPhoto canvas { display:block; width:min(100%,440px); margin:0 auto 6px }
 .medals { display:flex; justify-content:center; gap:12px; color:#99b0af }
 .medals .won { color:#ffdb88 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
+/* 手记里的人物卡片：宽的时候两列，分屏的半边一列。 */
+.peopleCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:8px }
+.personCard { display:flex; gap:10px; padding:8px 10px; border-radius:6px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+.personCard canvas { flex:none; align-self:flex-start; width:54px; height:63px; border-radius:5px; background:#8fb7a4; image-rendering:pixelated }
+.personCard > div { min-width:0; flex:1 }
+#guideBody .personCard h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; color:#5d3f2b; font-size:16px }
+#guideBody .personCard small { color:#8b6a4c; font-size:12px; font-weight:400 }
+#guideBody .personCard .personLine { margin:2px 0 4px; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
+.personCard ul { margin:0; padding-left:16px; font-size:13px; line-height:1.45 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }
@@ -2260,6 +2269,20 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
+/* 对话里展示的照片：摆在对话框上方，同屏双人时各在自己那半边。 */
+#storyPhoto {
+  position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
+  width:min(calc(100% - 32px),500px,82dvh); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
+  transform:translateX(-50%) rotate(-1.5deg); pointer-events:none;
+}
+#storyPhoto[hidden] { display:none }
+#storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
+#storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
+#storyPhoto.new { animation:photoIn .5s ease-out }
+#storyPhoto.new::after { content:''; position:absolute; inset:0; background:#fff; border-radius:3px; opacity:0; animation:photoDevelop 1.5s ease-out }
+@keyframes photoIn { from { opacity:0; margin-top:-24px } }
+@keyframes photoDevelop { from { opacity:1 } }
+@media (prefers-reduced-motion:reduce) { #storyPhoto.new, #storyPhoto.new::after { animation:none } }
 #ui.story-talking #stick,#ui.story-talking #actionDock,#ui.story-talking #requestBar {visibility:hidden;pointer-events:none}
 #ui.story-talking #fieldNav {pointer-events:none}
 @media (max-width:520px){

@@ -22,6 +22,7 @@ const TOGETHER = {
   // 城外雾林：走哪条路、找到脚印和雾面狐，都是两个人的事。
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
   'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
+  'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 

@@ -159,6 +159,224 @@ class TideStoryTest(unittest.TestCase):
                 self.assertEqual(f.tide_story['choice'],list(choices))
                 self.assertEqual(next(s for s in f.trip_view(1)['spots'] if s['id']=='lamplight')['fed'],'give' in choices)
 
+    # ---- 灯塔下的合照（dragon_photo.py） ----
+    def to_outcome(self, i=0, solo=False, give=True):
+        f=self.setup_game(solo)
+        f.tide_story.update(accepted=True,met=True,heard=True)
+        f.life.bags[i]['bread']=3
+        self.look(i,'lamplight')
+        self.resolve(i,'give_bread' if give else 'keep_bread')
+        return f
+
+    def save_and_restore(self, edit=None):
+        with TemporaryDirectory() as folder:
+            room=Room()
+            room.game=self.game
+            room.tokens=['owner','guest']
+            room.path=Path(folder)/'game.gz'
+            saves.checkpoint(room)
+            if edit:
+                import gzip,json
+                v=json.loads(gzip.decompress(room.path.read_bytes()))
+                edit(v)
+                room.path.write_bytes(gzip.compress(json.dumps(v).encode()))
+            back=Room()
+            back.path=room.path
+            self.assertTrue(saves.restore(back,'owner'))
+            return back.game.field
+
+    def test_photo_follows_both_choices_and_freezes_the_looks(self):
+        for give in (True,False):
+            for solo in (True,False):
+                with self.subTest(give=give,solo=solo):
+                    f=self.to_outcome(give=give,solo=solo)
+                    f.players[0]['outfit']='fisher'
+                    f.players[1]['region']=Z('ranch')      # 另一位不在也照样拍、照样说话
+                    self.resolve(0,'continue')
+                    lead=f.actions(0)
+                    self.assertEqual('dragon_photo',lead['id'])
+                    self.assertEqual(give,'它肯吃东西了' in lead['text'])
+                    self.assertIn('乙',{r['speaker'] for r in lead['dialogue']})
+                    self.assertIsNone(f.trip_view(0)['dragonPhoto'])
+                    f.want_save=False
+                    self.resolve(0,'shoot')
+                    self.assertTrue(f.want_save)
+                    self.assertEqual(('dragon_print','new'),(f.actions(0)['id'],f.actions(0)['photo']))
+                    self.assertIn('tide_photo',f.flags)
+                    shot=deepcopy(f.dragon_photo())
+                    self.assertEqual(('fisher',give),(shot['looks'][0]['outfit'],shot['fed']))
+                    f.players[0].update(outfit='baker',accessories={'hat':'x'})
+                    self.assertEqual(shot,f.trip_view(1)['dragonPhoto'])
+                    self.resolve(0,'continue')
+                    self.assertIsNone(f.panel[0])
+                    self.assertEqual(int(give),f.life.wardrobe[0].count('fisher'))
+
+    def test_photo_is_taken_once_and_shared_with_a_nearby_friend(self):
+        f=self.to_outcome()
+        f.players[1].update(region=TOWN,pos=list(f.players[0]['pos']))
+        self.resolve(0,'continue')
+        f.tide_open(1,'dragon_photo')
+        late=f.actions(1)
+        self.resolve(0,'shoot')
+        self.assertEqual(['dragon_print']*2,[p[0] for p in f.panel])
+        shot=f.dragon_photo()
+        f.act(1,'resolve',[late['ticket'],'shoot'])        # 晚到的那一下不算
+        self.assertIs(shot,f.dragon_photo())
+        for i in (0,1):
+            self.assertEqual(1,sum('拍了一张合照' in line for line in f.log[i]))
+        # 第二个人后来才选面包：不再拍第二张。
+        f.panel=[None,None]
+        f.life.bags[1]['bread']=3
+        self.look(1,'lamplight')
+        self.resolve(1,'keep_bread')
+        self.resolve(1,'continue')
+        self.assertIsNone(f.panel[1])
+
+    def test_photo_does_not_interrupt_a_busy_or_distant_friend(self):
+        for setup in (lambda f:f.players[1].update(region=Z('ranch')),lambda f:f.tide_open(1,'tide_departure')):
+            f=self.to_outcome()
+            f.players[1].update(region=TOWN,pos=list(f.players[0]['pos']))
+            setup(f)
+            before=f.panel[1]
+            self.resolve(0,'continue')
+            self.resolve(0,'shoot')
+            self.assertEqual(before,f.panel[1])
+            self.assertIn('合照',f.notices[1][1])
+
+    def test_skipping_the_photo_blocks_nothing_and_it_waits_by_the_lighthouse(self):
+        f=self.to_outcome(solo=True)
+        f.act(0,'dismiss',None)
+        self.assertIsNone(f.panel[0])
+        self.assertNotIn('tide_photo',f.flags)
+        self.assertNotEqual('lamplight',(f.goal(0) or {}).get('id'))
+        self.look(0,'lamplight')
+        self.resolve(0,'photo')
+        self.resolve(0,'shoot')
+        self.assertIn('tide_photo',f.flags)
+        # 走远了再按，不拍。
+        g=self.to_outcome(solo=True)
+        self.resolve(0,'continue')
+        g.players[0]['region']=Z('ranch')
+        self.resolve(0,'shoot')
+        self.assertNotIn('tide_photo',g.flags)
+
+    def test_old_and_damaged_saves_can_still_take_the_photo(self):
+        f=self.to_outcome(solo=True)
+        self.resolve(0,'continue')
+        self.resolve(0,'shoot')
+        shot=deepcopy(f.dragon_photo())
+        back=self.save_and_restore()
+        self.assertEqual(shot,back.dragon_photo())
+        self.assertIn('tide_photo',back.flags)
+        def old(v):
+            v['tideStory'].pop('photo')
+            v['data']['flags'].pop('tide_photo')
+        def flag_only(v):v['tideStory']['photo']=dict(looks=[{'look':99},None])
+        def photo_only(v):v['data']['flags'].pop('tide_photo')
+        for edit in (old,flag_only,photo_only):
+            with self.subTest(edit=edit.__name__):
+                self.f=f=self.save_and_restore(edit)
+                self.assertIsNone(f.dragon_photo())
+                self.assertNotIn('tide_photo',f.flags)
+                self.look(0,'lamplight')
+                self.resolve(0,'photo')
+                self.resolve(0,'shoot')
+                self.assertIsNotNone(f.dragon_photo())
+
+    def test_old_photo_gains_its_meaning_after_the_new_one(self):
+        f=self.to_outcome(solo=True)
+        f.panel[0]=None
+        before=self.look(0,'old_photo')
+        self.assertEqual('old',before['photo'])
+        self.assertNotIn('主人',before['text'])
+        self.assertNotIn('它在等的人',before['text'])
+        self.look(0,'lamplight')
+        self.resolve(0,'photo')
+        self.resolve(0,'shoot')
+        after=self.look(0,'old_photo')
+        self.assertIn('它在等的人',after['text'])
+        self.assertNotIn('白川',before['text']+after['text'])
+        self.resolve(0,'continue')
+        self.assertTrue(next(s for s in f.trip_view(0)['spots'] if s['id']=='old_photo')['done'])
+
+    def test_dragon_greets_friends_differently_along_the_journey(self):
+        f=self.to_outcome(solo=True)
+        self.resolve(0,'continue')
+        self.resolve(0,'shoot')
+        said=[self.look(0,'lamplight')['text']]
+        for key in ('ranch_fraud','lake_net'):
+            f.flags[key]='x'
+            said.append(self.look(0,'lamplight')['text'])
+        f.seen[0]['maple']='胜利'
+        said.append(self.look(0,'lamplight')['text'])
+        self.assertEqual(4,len(set(said)))
+        self.assertTrue(all('尾巴' in line for line in said))
+        self.assertTrue(next(s for s in f.trip_view(0)['spots'] if s['id']=='lamplight')['photo'])
+
+    # ---- 电龙的招呼和摸摸头 ----
+    def walk(self, i, away=0, region=TOWN):
+        from journey import SPOTS
+        s=SPOTS['lamplight']
+        x,y=center(s['x'],s['y'])
+        self.game.field.players[i].update(region=region,pos=[x+away,y])
+
+    def moment(self, dt=.1):
+        f=self.game.field
+        f.now+=dt
+        f.tick_dragon()
+        return (f.dragon_moment() or {}).get('kind')
+
+    def test_dragon_ignores_everyone_until_they_have_kept_it_company(self):
+        f=self.setup_game(solo=True)
+        f.panel=[None,None]
+        self.walk(0)
+        self.assertIsNone(self.moment())
+        self.assertNotIn('pet',[k for k,_ in self.look(0,'lamplight')['buttons']])
+
+    def test_dragon_greets_once_and_does_not_nag(self):
+        f=self.to_outcome(solo=True)
+        self.walk(0)
+        self.assertIsNone(self.moment())          # 正在看剧情
+        f.panel[0]=None
+        self.assertEqual('greet',self.moment())
+        self.assertEqual('greet',f.trip_view(0)['spots'][[s['id'] for s in f.trip_view(0)['spots']].index('lamplight')]['act']['kind'])
+        self.assertIsNone(self.moment(3))         # 做完就停，站着不动不会再来
+        self.assertIsNone(self.moment(90))
+        self.walk(0,400);self.moment()
+        self.walk(0)
+        self.assertEqual('greet',self.moment())
+        self.walk(0,400);self.moment(3)
+        self.walk(0)
+        self.assertIsNone(self.moment())          # 刚打过招呼，马上回头不重复
+        self.walk(0,400);self.moment(90)
+        self.walk(0);self.moment()
+        f.tide_open(0,'lamplight')
+        self.assertIsNone(self.moment())          # 一开始说话，招呼就停下
+
+    def test_dragon_is_happier_when_friends_return_after_the_photo(self):
+        f=self.to_outcome(solo=False)
+        self.walk(0);self.walk(1,30)
+        self.resolve(0,'continue');self.resolve(0,'shoot')
+        f.panel=[None,None]
+        self.assertEqual('greet',self.moment())
+        self.walk(0,region=Z('ranch'));self.moment(3)
+        self.walk(0)
+        self.assertEqual('welcome',self.moment())
+        self.assertIsNone(self.moment(3))
+        f.load_tide_story(deepcopy(f.tide_state()))   # 读档回来也算久别
+        self.assertEqual('welcome',self.moment())
+
+    def test_petting(self):
+        f=self.to_outcome(solo=True)
+        f.panel[0]=None
+        self.look(0,'lamplight')
+        saved=deepcopy(f.tide_state())
+        self.resolve(0,'pet')
+        self.assertIsNone(f.panel[0])
+        self.assertEqual('pet',f.dragon_moment()['kind'])
+        self.assertIn('电龙',f.notices[0][1])
+        self.assertEqual(saved,f.tide_state())        # 只是动作，不进存档
+
     def test_shared_acceptance_rejects_stale_second_click(self):
         f=self.setup_game()
         p0=self.look(0,'tide_quest')

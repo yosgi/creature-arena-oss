@@ -2,6 +2,7 @@ import {gymSign} from './places.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
+import {drawDragon} from './dragon.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -412,6 +413,15 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
+      if(k==='old_photo'){
+        // 小桌和相框；拍过合照后，旁边多一个新的。
+        rect(u-17,v-11,34,5,'#4c3328');rect(u-16,v-11,32,3,'#a56f43')
+        rect(u-14,v-6,3,7,'#4c3328');rect(u+11,v-6,3,7,'#4c3328')
+        const frame=(x,edge,paper,mark)=>{rect(x-7,v-24,14,13,'#33241f');rect(x-6,v-23,12,11,edge);rect(x-4,v-21,8,7,paper);rect(x-2,v-18,2,4,mark);rect(x+1,v-17,2,3,'#f2e2b8')}
+        frame(s.photo?u-8:u,'#8a6a48','#c9a878','#6b5138')
+        if(s.photo)frame(u+8,'#e8c069','#8fb7c4','#d8605a')
+        return
+      }
       if(k==='old_mailbox'){
         rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
         rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');return
@@ -500,9 +510,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide-(tideGym?12:0), py=v+bob*2-(tideGym?6:0)
-        sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&s.fed?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
+        if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
         if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
-        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
+        if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6

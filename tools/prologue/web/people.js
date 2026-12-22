@@ -1,0 +1,21 @@
+// 手记「人物」：遇到过的人和伙伴，每人一张小卡。静态内容在 index.people，发生过哪几件事在 trip.people（people.py）。
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+export const peopleKey=trip=>Object.values(trip.people||{}).join('/')
+export function peoplePage(body,index,trip,{art,ids,portrait,title}) {
+  const met=Object.entries(index.people||{}).filter(([key])=>trip.people?.[key]?.length)
+  body.innerHTML=met.length?'<div class="peopleCards">'+met.map(([key,p])=>
+    '<article class="personCard" data-key="person-'+esc(key)+'"><canvas width="48" height="56" data-person="'+esc(key)+'"></canvas><div><h4>'+esc(p.name)+
+    '<small>'+esc(title(p.zone))+'</small></h4><p class="personLine">'+esc(p.line)+'</p><ul>'+
+    trip.people[key].map(n=>'<li>'+esc(p.moments[n])+'</li>').join('')+'</ul></div></article>').join('')+'</div>':
+    '<p>还没有认识谁。路上遇到的人，会记在这里。</p>'
+  const paint=()=>{
+    for(const canvas of body.querySelectorAll('[data-person]')){
+      const look=index.people[canvas.dataset.person].look
+      if(typeof look==='string'){if(art.imgs[ids[look]+'Idle'])portrait(canvas,ids[look],true)}
+      else portrait(canvas,Array.isArray(look)?art.dressed(...look):look,false)
+    }
+  }
+  paint()
+  const forms=met.map(([,p])=>p.look).filter(look=>typeof look==='string'&&!art.imgs[ids[look]+'Idle'])
+  if(forms.length)art.loadWild(forms,['Idle']).then(()=>body.isConnected&&paint()).catch(()=>{})
+}

@@ -2,6 +2,7 @@
 from pathlib import Path
 from roster import PARTNERS
 from wild import WORLD
+import people
 import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parent
@@ -9,7 +10,8 @@ ASSETS=ROOT.parent.parent/'assets'
 FILES={'/':ROOT/'web/index.html','/build.js':ROOT/'web/build.js','/game.js':ROOT/'web/game.js','/popup.js':ROOT/'web/popup.js','/art.js':ROOT/'web/art.js',
        '/life.js':ROOT/'web/life.js','/places.js':ROOT/'web/places.js','/field.js':ROOT/'web/field.js','/world.js':ROOT/'web/world.js','/core.js':ROOT/'web/core.js','/signs.js':ROOT/'web/signs.js','/direct.js':ROOT/'web/direct.js',
        '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/arena-seat.html':ROOT/'web/arena-seat.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js','/shared-hand.js':ROOT/'web/shared-hand.js','/ceremony.js':ROOT/'web/ceremony.js',
-       '/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/story_music.js':ROOT/'web/story_music.js','/battle_intro.js':ROOT/'web/battle_intro.js','/modes.js':ROOT/'web/modes.js','/talk.js':ROOT/'web/talk.js','/warmup.js':ROOT/'web/warmup.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/shop.js':ROOT/'web/shop.js','/fishing.js':ROOT/'web/fishing.js','/swimmers.js':ROOT/'web/swimmers.js','/fog_art.js':ROOT/'web/fog_art.js','/actions.js':ROOT/'web/actions.js','/palette.js':ROOT/'web/palette.js','/terrain.js':ROOT/'web/terrain.js','/terrain_worker.js':ROOT/'web/terrain_worker.js','/flora.js':ROOT/'web/flora.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
+       '/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/story_music.js':ROOT/'web/story_music.js','/battle_intro.js':ROOT/'web/battle_intro.js','/modes.js':ROOT/'web/modes.js','/talk.js':ROOT/'web/talk.js','/warmup.js':ROOT/'web/warmup.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/shop.js':ROOT/'web/shop.js','/fishing.js':ROOT/'web/fishing.js','/swimmers.js':ROOT/'web/swimmers.js','/fog_art.js':ROOT/'web/fog_art.js','/actions.js':ROOT/'web/actions.js','/palette.js':ROOT/'web/palette.js','/terrain.js':ROOT/'web/terrain.js','/terrain_worker.js':ROOT/'web/terrain_worker.js','/flora.js':ROOT/'web/flora.js','/dragon.js':ROOT/'web/dragon.js','/people.js':ROOT/'web/people.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
+WORLD['people']=people.catalog()
 for atlas in ('world-houses.png','world-landscape.png'):
     FILES['/'+atlas]=ROOT/'web'/atlas
 for track in ['menu','battle','battle_hard']:
@@ -34,7 +36,9 @@ for ident,species in species_by_id.items():
         source=anim.findtext('CopyOf',name)
         anim=anims[source] if source in anims else anim
         file=base/(source+'-Anim.png')
-        if (name not in ('Walk','Idle') and not (species=='snorlax' and name=='Sleep')) or not file.exists():continue
+        # 电龙的甩尾巴（Shoot）和闭眼（Sleep）只给灯塔下那只用（web/dragon.js）。
+        extra=species=='snorlax' and name=='Sleep' or ident=='lamp' and name in ('Shoot','Sleep')
+        if (name not in ('Walk','Idle') and not extra) or not file.exists():continue
         key=str(ident)+name
         FILES['/'+key+'.png']=file
         sprites[key]=[int(anim.findtext(k)) for k in ('FrameWidth','FrameHeight')]
