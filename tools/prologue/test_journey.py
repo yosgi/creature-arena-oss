@@ -198,7 +198,7 @@ class Journey(unittest.TestCase):
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f
-        f.add_mon(0,member('gyarados',12,0),source='gift')
+        f.add_mon(0,dict(member('magikarp',12,0),form='gyarados'),source='gift')
         self.assertEqual(f.books[0][-1]['form'],'gyarados')
         mon=f.grow(0,len(f.books[0])-1,dict(key='pichu',rank=0,level=2))
         self.assertEqual(mon['form'],'gyarados')
