@@ -88,7 +88,9 @@ export const CUES = ['ui', 'confirm', 'back', 'menuOpen', 'menuClose', 'step', '
   'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
   'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro', 'episode',
   // 沉船湾（bay.js）
-  'beamCharge', 'beamFire', 'houseFall', 'dragonRoar', 'dragonPurr', 'ropeCut', 'cagePry', 'stoneShift']
+  'beamCharge', 'beamFire', 'houseFall', 'dragonRoar', 'dragonPurr', 'ropeCut', 'cagePry', 'stoneShift',
+  // 骑乘（mounts.js）
+  'mountUp', 'swim', 'mountHum', 'surge']
 // 新加的音效（测试和演示页用）
 export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
 // 剧情情绪。这是个暖心的游戏：拿不准就用 warm，或者不写（保持区域音乐）；uncanny 要少用，才吓得住人。
@@ -107,7 +109,8 @@ const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin
   itemGet: 300, keyItem: 800, questAccept: 1000, questComplete: 1500, badge: 3000, heal: 2000, shopBell: 400, purchase: 120,
   save: 60000, jump: 150, bump: 600, splash: 200, treeShake: 300, rockSearch: 300, encounter: 800, pageTurn: 80,
   bossIntro: 3000, legendIntro: 3000, episode: 1500,
-  beamCharge: 1000, beamFire: 700, houseFall: 600, dragonRoar: 2000, dragonPurr: 900, ropeCut: 150, cagePry: 150, stoneShift: 150 }
+  beamCharge: 1000, beamFire: 700, houseFall: 600, dragonRoar: 2000, dragonPurr: 900, ropeCut: 150, cagePry: 150, stoneShift: 150,
+  mountUp: 300, swim: 260, mountHum: 1500, surge: 1500 }
 // 大音效：自动压低音乐（压低比例, 秒）
 const AUTO_DUCK = { signature: [0.55, 1.4], victory: [0.7, 2.6], loss: [0.7, 2.6], evolve: [0.7, 3.2], evolveRise: [0.6, 3.6], evolveFanfare: [0.8, 3.0],
   caught: [0.5, 1.6], levelUp: [0.45, 1.2], knockDown: [0.35, 1.0],
@@ -119,7 +122,8 @@ const PRIORITY = { step: 0, ui: 0, talk: 0, rustle: 1, reel: 1, hit: 1, coin: 1,
   victory: 4, loss: 4, evolve: 4, evolveRise: 4, evolveFanfare: 4, caught: 4, signature: 3, levelUp: 3,
   bump: 0, pageTurn: 0, save: 1, splash: 1, treeShake: 1, rockSearch: 1, jump: 1, shopBell: 2, purchase: 2, itemGet: 3, encounter: 3,
   questAccept: 3, keyItem: 4, questComplete: 4, badge: 4, heal: 4, bossIntro: 4, legendIntro: 4, episode: 2,
-  beamCharge: 2, beamFire: 3, houseFall: 3, dragonRoar: 4, dragonPurr: 2, ropeCut: 2, cagePry: 2, stoneShift: 2 }
+  beamCharge: 2, beamFire: 3, houseFall: 3, dragonRoar: 4, dragonPurr: 2, ropeCut: 2, cagePry: 2, stoneShift: 2,
+  mountUp: 1, swim: 0, mountHum: 2, surge: 2 }
 export const _tables = { RATE, AUTO_DUCK, PRIORITY, MAX_SFX }
 
 // ---------- 小工具 ----------
@@ -1263,6 +1267,33 @@ export function createAudio(opts = {}) {
       hiss(G, { type: 'bandpass', f: 700, f2: 2600, dur: 0.35, vol: 0.13, q: 0.7, a: 0.01 })
       tone(G, { type: 'sine', f: 620, f2: 190, dur: 0.14, vol: 0.08 })
       for (let i = 0; i < 3; i++) tone(G, { type: 'sine', f: 1400 + i * 500, f2: 2600, dur: 0.04, vol: 0.025, t: 0.12 + i * 0.07 })
+    },
+    // 骑乘：跨上去（一声轻跃、一声闷闷的坐稳）；下来时倒过来
+    mountUp: (G, o = {}) => {
+      tone(G, { type: 'triangle', f: o.off ? 420 : 300, f2: o.off ? 300 : 520, dur: 0.14, vol: 0.07 })
+      tone(G, { type: 'sine', f: 170, f2: 90, dur: 0.16, vol: 0.13, t: o.off ? 0.3 : 0.4 })
+      hiss(G, { type: 'lowpass', f: 900, dur: 0.16, vol: 0.05, buf: 'pink', t: o.off ? 0.3 : 0.4 })
+    },
+    // 划水：一下柔和的水声；暴鲤龙的更低更宽
+    swim: (G, o = {}) => {
+      const w = o.heavy ? 0.7 : 1
+      hiss(G, { type: 'bandpass', f: 620 * w, f2: 1500 * w, dur: 0.5, vol: 0.1, q: 0.6, a: 0.12, buf: 'pink' })
+      hiss(G, { type: 'lowpass', f: 420 * w, dur: 0.4, vol: 0.06, a: 0.1, t: 0.12, buf: 'pink' })
+    },
+    // 拉普拉斯哼歌：两三个圆圆的长音，像在水面上飘；被摸摸时短一点、亮一点
+    mountHum: (G, o = {}) => {
+      const notes = o.deep ? [41, 45] : o.bright ? [76, 81] : [69, 73, 76]
+      notes.forEach((n, i) => {
+        const f = 440 * 2 ** ((n - 69) / 12), t = i * (o.bright ? 0.16 : 0.34)
+        tone(G, { type: 'sine', f: f * 0.985, f2: f, dur: o.bright ? 0.34 : 0.62, vol: 0.06, a: 0.09, t })
+        tone(G, { type: 'triangle', f: f * 2, dur: o.bright ? 0.26 : 0.5, vol: 0.012, a: 0.1, t })
+      })
+    },
+    // 暴鲤龙破浪：低低的一阵涌动，后面跟着散开的水沫
+    surge: G => {
+      tone(G, { type: 'sine', f: 95, f2: 58, dur: 0.7, vol: 0.14, a: 0.06 })
+      hiss(G, { type: 'lowpass', f: 700, f2: 1900, dur: 0.8, vol: 0.13, a: 0.14, buf: 'pink' })
+      hiss(G, { type: 'bandpass', f: 2600, f2: 1600, dur: 0.6, vol: 0.05, q: 0.6, t: 0.35 })
     },
     // 摇树：一阵更长更低的沙沙，加一下树干的闷响
     treeShake: G => {

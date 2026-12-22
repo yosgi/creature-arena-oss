@@ -17,7 +17,8 @@ from regions import MAPS, PASSABLE, TILE, LAKE_ISLAND, Z, center, cell, clear, s
 NEED = 150              # 非剧情的伙伴一起走这么多格以后才肯让人骑
 CHUNK = 30              # 每走这么多格记一次，免得伙伴册每帧都在变
 MOUNT_TIME, LEAVE_TIME = 1.15, .6
-REACH = 62              # 离水多近能叫坐骑过来
+REACH = 72              # 离水多近能叫坐骑过来
+MOOR_NEAR = 112          # 停在旁边等着的坐骑，这么近能摸到
 LAND_REACH = 50         # 离岸多近能下去
 MOOR_TIME = 7
 LIFE_COUNT = 9          # 一片海同时有几只水里的伙伴
@@ -35,6 +36,13 @@ LAKE = Z('starfall_lake')
 # 骑着的时候不理会的操作：都是要在地上走过去、或者站在地上才做的事。
 GROUNDED = {'sneak', 'site', 'skill', 'sign', 'warp', 'fly', 'shortcut', 'meet', 'rest', 'rescue'}
 
+ELBOW = 50              # 水里的伙伴和坐骑之间至少留这么宽
+
+
+def roomy(z, at):
+    """水里的伙伴待得下：脚下和身子后面都是水，不会看着像坐在小岛上。"""
+    return seas.open_water(z, at) and seas.open_water(z, (at[0], at[1]-14)) and not seas.rough(z, at)
+
 
 def wrap(a):
     return (a+math.pi) % (2*math.pi)-math.pi
@@ -51,7 +59,10 @@ def ready(mon):
 
 
 def public():
-    return dict(rides={k: dict(kind=v['kind'], text=v['text'], seats=v['seats']) for k, v in RIDES.items()},
+    from field_data import ROOT, LINES
+    # 还没长成能骑的样子的：伙伴页说一声进化以后可以骑。
+    later = {step: form for form in RIDES for step in LINES[ROOT[form]] if LINES[ROOT[form]].index(step) < LINES[ROOT[form]].index(form)}
+    return dict(later=later, rides={k: dict(kind=v['kind'], text=v['text'], seats=v['seats']) for k, v in RIDES.items()},
                 need=NEED, finds={f['id']: [Z(f['zone']), f['x'], f['y'], f['look']] for f in seas.FINDS}, **seas.world())
 
 
@@ -137,9 +148,6 @@ class Mounts:
         if not found:
             return None
         n, mon = found
-        moor = p.get('moor')
-        if moor and moor['form'] == mon['form'] and moor['z'] == z and math.dist(moor['at'], p['pos']) < 90:
-            return n, mon, list(moor['at'])
         spot = self.water_spot(z, p['pos'], RIDES[mon['form']]['wild'])
         return (n, mon, spot) if spot else None
 
@@ -201,9 +209,13 @@ class Mounts:
         face = round(math.atan2(p['pos'][1]-spot[1], p['pos'][0]-spot[0]), 2)
         moor = p.pop('moor', None)
         # 停着等人的时候侧着身子：背离岸近，好上。
-        a = round(face+math.pi/2, 2) if not moor else moor['a']
+        a = round(face+math.pi/2, 2)
         p['ride'] = self.seat(p, mon['form'], n, 0, spot, a, mon)
-        p['ride']['swim'] = int(not moor)
+        # 刚才停在旁边等着的，就从那里游过来；不然从水底浮上来。
+        near = moor and moor['form'] == mon['form'] and moor['z'] == p['region'] and math.dist(moor['at'], spot) < 180
+        if near:
+            p['ride']['glide'] = moor['at']
+        p['ride']['swim'] = int(not near)
         if self.solo:
             q = self.players[1]
             if q['region'] == p['region'] and not self.fights[1]:
@@ -366,7 +378,7 @@ class Mounts:
             return self.sea_pick(i, ident)
         if what == 'pet' and not r:
             moor = p.get('moor')
-            if moor and math.dist(moor['at'], p['pos']) < 90:
+            if moor and math.dist(moor['at'], p['pos']) < MOOR_NEAR:
                 moor.update(pet=moor.get('pet', 0)+1, until=self.now+MOOR_TIME)
                 self.players[i]['face'] = facing(math.atan2(moor['at'][1]-p['pos'][1], moor['at'][0]-p['pos'][0]))
             return
@@ -450,7 +462,7 @@ class Mounts:
             self.mount_steps(i, p)
             moor = p.get('moor')
             if moor and (moor['z'] != p['region'] or moor['until'] < self.now and
-                         (math.dist(moor['at'], p['pos']) > 70 or moor['until']+14 < self.now)):
+                         (math.dist(moor['at'], p['pos']) > MOOR_NEAR or moor['until']+14 < self.now)):
                 p.pop('moor')
             if self.mount_sync(i) and p['ride']['seat'] == 0:
                 self.tick_ride(i, dt)
@@ -503,6 +515,7 @@ class Mounts:
         if r['ph'] == 'on':
             r.update(ph='ride', t=self.now)
             r.pop('from', None)
+            r.pop('glide', None)
             p['pos'] = list(r['at'])
             p['face'] = facing(r['a'])
             return False
@@ -510,9 +523,30 @@ class Mounts:
         p.update(pos=list(r['to']), moving=False)
         if r['seat'] == 0:
             back = math.atan2(p['pos'][1]-r['at'][1], p['pos'][0]-r['at'][0])
-            p['moor'] = dict(form=r['form'], shiny=r['shiny'], at=r['at'], a=r['a'], look=facing(back), z=r['z'], until=self.now+MOOR_TIME, pet=0)
+            p['moor'] = dict(form=r['form'], shiny=r['shiny'], at=self.moor_spot(r, p['pos']), a=r['a'], look=facing(back), z=r['z'],
+                             until=self.now+MOOR_TIME, pet=0, **{'from': r['at']})
         self.want_save = True
         return True
+
+    def moor_spot(self, r, pos):
+        """人下来以后，坐骑往外退一点等着：不挡住站在岸边的人，也不压在岸上。"""
+        z, at = r['z'], r['at']
+        wild = RIDES[r['form']]['wild']
+        i, j = seas.node(at)
+        field = seas.nodes(z)
+        best = None
+        for a in range(i-8, i+9):
+            for b in range(j-8, j+9):
+                if (a, b) not in field:
+                    continue
+                spot = seas.node_pos((a, b))
+                far = math.dist(spot, pos)
+                # 正南边最挡人：身子会盖住岸上的人，要退得更远。
+                need = 92 if spot[1] > pos[1] and abs(spot[0]-pos[0]) < 60 else 64
+                cost = math.dist(spot, at)+max(0, need-far)*4
+                if far < MOOR_NEAR-6 and (best is None or cost < best[0]) and seas.straight(z, at, spot, wild):
+                    best = cost, spot
+        return best[1] if best else list(at)
 
     def tick_passenger(self, i):
         p = self.players[i]
@@ -755,7 +789,7 @@ class Mounts:
         for _ in range(24):
             at = seas.node_pos(field[self.eco.randrange(len(field))])
             d = min(math.dist(at, p['pos']) for p in riders)
-            if not (170 if first else 250) < d < 900 or seas.rough(z, at) or any(math.dist(at, o) < 90 for o in others):
+            if not (170 if first else 250) < d < 900 or not roomy(z, at) or any(math.dist(at, o) < 90 for o in others):
                 continue
             far = seas.depth(z, at)
             if deep == 'deep' and far < 2 or deep == 'shallow' and far > 2:
@@ -827,9 +861,13 @@ class Mounts:
             m.update(until=self.now+hold, next=self.now+hold)
         vx, vy = m['velocity']
         z = m['region']
+        if r and d < ELBOW and m['manner'] != 'bump':
+            # 坐骑游过来，水把它推到旁边：不会叠在坐骑身上。
+            vx, vy = -dx/d*(40+r['v']), -dy/d*(40+r['v'])
+        tight = not roomy(z, m['pos'])
         for u, v in ((vx, vy), (vx, 0), (0, vy)):
             dest = [x+u*dt, y+v*dt]
-            if (u or v) and seas.open_water(z, dest) and not seas.rough(z, dest):
+            if (u or v) and (roomy(z, dest) or tight and seas.open_water(z, dest)):
                 m['pos'] = dest
                 return
         m['velocity'] = (0, 0)
@@ -874,9 +912,12 @@ class Mounts:
             if offer:
                 do.append(['on', '', offer[1]['form']])
             moor = p.get('moor')
-            if moor and math.dist(moor['at'], p['pos']) < 90 and not self.mount_busy(i):
+            # 摸过一次就把按钮让出来，不占着钓鱼的位置。
+            if moor and not moor['pet'] and math.dist(moor['at'], p['pos']) < MOOR_NEAR and not self.mount_busy(i):
                 do.append(['pet', '', moor['form']])
-        return dict(mount=dict(do=do, finds=[f['id'] for f in self.sea_finds(i)]))
+        # out：拉普拉斯正被人骑着或停在岸边，星落湖栈道旁就不再画一只。
+        out = any((q.get('ride') or q.get('moor') or {}).get('form') == 'lapras' for q in self.players if q['region'] == z)
+        return dict(mount=dict(do=do, finds=[f['id'] for f in self.sea_finds(i)], out=out))
 
 
 _field = {}

@@ -14,6 +14,7 @@ import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
 import * as school from './school.js'
 import * as bay from './bay.js'
+import * as mounts from './mounts.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
@@ -588,6 +589,7 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
     const m=wild==null ? null : wild===target?.[0] ? target : s.scene.wild.find(q=>q[0]===wild), pt=m && frames.get(m[0])
     if(!pt) return
     const [id,key,,,face,walk,,,down,,,,,size,shiny]=m, [u,v]=pt
+    if(m[19] && !down) return ring(u,v+3,19,7)
     if(!ids[key] || ((key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90)) return ring(u,v,14,5)
     return trace([u-44,v-72,u+44,v+18],g=>{
       g.save()
@@ -607,6 +609,7 @@ function drawFocusFor(c,s,me,pos,t,{primary,pick,wild,difficulty},R,target) {
   if(spec.shape==='partner') {
     const i=1-me, p=s.players[i], [a,b]=pos[i]||[]
     if(!p || a==null) return
+    if(p.ride) return ring(a,b+5,38,13)
     // 和场景里画同伴用同一张换装后的图（评审 C4）：戴帽子、头盔时轮廓跟着高出一截（框上沿多留 16 像素）。
     return trace([a-26,b-56,a+26,b+4],()=>art.hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1))
   }
@@ -815,12 +818,15 @@ export function frame(t,list) {
   for(const {s} of list) for(const m of s.scene.wild) wild.set(m[0],m)
   for(const [id,m] of wild) smooth(id,m[2],m[3],blend)
   if (frames.size>90) for (const id of frames.keys()) if (typeof id==='number' && !wild.has(id)) frames.delete(id)
+  mounts.step(t,dt,who,placed,index,z=>regions.get(z)?.map?.rows)
   // 随行伙伴和脚步尘土：只算在画的区域里的玩家；场景（障碍、同行的小家伙）取和他同区域的座位的状态。
   who.forEach(({p,s},i)=>{
     const R=regions.get(p.region)
     if(!used.has(R)) { companions.delete('f'+i); companions.delete('escort'+i); return }
     const scene=(list.findLast(q=>q.s.players[q.me].region===p.region)?.s || s).scene
     const [a,b]=placed[i]
+    // 骑着的时候随行伙伴收起来，同行的人留在岸上等。
+    if(mounts.leftBehind(i,p,companions)) return
     const lure=scene.trip?.school?.lure, led=lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
     if(led) companions.set('f'+i,led)
     else trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
@@ -1051,6 +1057,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 多镜头（主机）按座位取落点圈；单座位照旧只画本页当前那片的。
   const mk=cam ? marks.get(me) : R===cur && marker
   if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
+  const looks=s.players.map(p=>art.dressed(p.look,p.outfit,p.accessories))
+  const decks=indoor?[]:mounts.deckCopies(c,index,region,map.rows,s,pos)
+  if(!indoor)mounts.drawWater(art,c,index,region,map.rows,view,t,s)
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
@@ -1062,9 +1071,16 @@ export function drawView(c,s,me,w,h,t,cam) {
   const bayNow=s.scene.trip?.bay ? bay.stage(cast?.art||art,c,objects,s.scene.trip,view,people,t) : null
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
-  for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
+  for (const m of s.scene.wild) {
+    const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked]=m
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
     const [u,v]=frames.get(id)||[a,b]
+    if(m[19] && !down){
+      // 水里的：远看是影子，近了才浮上来。
+      const near=Math.min(...pos.filter((_,i)=>s.players[i].region===region).map(q=>Math.hypot(q[0]-u,q[1]-v)))
+      objects.push([v,()=>mounts.drawSwimmer(art,c,ids,m,u,v,t,hooked?0:near,s.scene.minutes<360||s.scene.minutes>=1080,dt)])
+      continue
+    }
     objects.push([v,()=>{
       const hidden=(key==='ditto'||key==='scyther') && !down && Math.hypot(u-pos[me][0],v-pos[me][1])>90
       if(hidden){
@@ -1115,7 +1131,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
     // 随行伙伴的位置在 frame 里推进好了，这里只画。
-    const follower=fresh[i] && companions.get('f'+i)
+    const follower=fresh[i] && !mounts.hidesFollower(i,p) && companions.get('f'+i)
     if(follower) {
       const [px,py]=follower.pos
       const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
@@ -1148,14 +1164,15 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.restore()
       }])
     }
-    objects.push([b,()=>{
+    const up=mounts.lift(p,i)
+    objects.push([p.ride?b+4:b,()=>{
       const tag=co?.tags?.[i]
-      if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
+      if (!p.ride && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
       if(rides[i]){
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
-      }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      }else if(!p.ride) hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
@@ -1163,7 +1180,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.textAlign='center'
         // 两人挨着时 2P 的提示往上错开一行，免得叠在一起。
         const other=pos[1-i], close=tag==='2P' && co?.prompts?.[1-i] && other && Math.abs(other[0]-a)<80 && Math.abs(other[1]-b)<30
-        const bw=c.measureText(act).width+12, y=b-(tag?50:38)-(close?17:0)
+        const bw=c.measureText(act).width+12, y=b-(tag?50:38)-(close?17:0)-up
         c.fillStyle='#122b41e8'
         c.beginPath()
         c.roundRect(a-bw/2,y-9,bw,14,7)
@@ -1177,23 +1194,25 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.strokeStyle='#132d37'
         c.lineWidth=2
         const label=p.battling?tag+' · 对战中':tag
-        c.strokeText(label,a,b-28)
+        c.strokeText(label,a,b-28-up)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(label,a,b-28)
+        c.fillText(label,a,b-28-up)
       } else if (i!==me && !s.solo) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
         const label=p.battling?p.name+' · 对战中':p.name
-        c.strokeText(label,a,b-28)
+        c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
-        c.fillText(label,a,b-28)
+        c.fillText(label,a,b-28-up)
       }
     }])
   })
+  if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,looks,view,t,decks)
   life.residents(art,objects,s.scene.people,pos[me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+  mounts.drawDrops(c,region)
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // 多镜头时只画这片区域的粒子（单座位只有一片，全画）。
   fx.draw(c,view,cam?region:undefined)
@@ -1203,7 +1222,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
     lights:[...R.lights,...lamps,...bay.lights(bayNow)]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
-  life.details(art,c,s.scene,region,pos,t)
+  life.details(art,c,s.scene,region,pos.map((q,i)=>s.players[i].ride?[q[0],q[1]-mounts.lift(s.players[i],i)-6]:q),t)
   school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
   if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)

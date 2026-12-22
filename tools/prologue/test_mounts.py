@@ -22,6 +22,20 @@ from session import Adventure
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
 
 
+def saved_room(folder):
+    from test_saves import room
+    return room(folder)
+
+
+def write_save(path, data):
+    path.write_bytes(gzip.compress(json.dumps(data, ensure_ascii=False).encode()))
+
+
+def restored(path):
+    from test_saves import restored as back
+    return back(path)
+
+
 def field(solo=False, form='lapras', bond=True, seat=0):
     game = Adventure()
     game.solo = solo
@@ -220,7 +234,7 @@ class Riding(unittest.TestCase):
         self.assertGreater(max(speeds), RIDES['lapras']['speed']*.95)
         self.assertLessEqual(max(speeds), RIDES['lapras']['speed'])
         # 松手还滑出去一段，最后停住。
-        r['at'] = center(20, 43)
+        r = afloat(f, TOWN, 20, 43)
         r['v'] = 122
         f.axis[0] = None
         x = r['at'][0]
@@ -603,13 +617,68 @@ class Encounters(unittest.TestCase):
 
 
 class Saving(unittest.TestCase):
-    def trip(self, f):
-        with tempfile.TemporaryDirectory() as d:
-            room = f.game
-            room.path = Path(d)/'a.json.gz'
-            data = saves.snapshot(room) if hasattr(saves, 'snapshot') else None
-            text = json.loads(json.dumps(data))
-        return text
+    def reload(self, change=None, prepare=None, z=None, x=20, y=43, solo=False):
+        """真的写一份存档文件再读回来。change(快照) 可以先改一改，装成旧存档或坏存档。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(folder)
+            r.game.solo = solo
+            f = r.game.field
+            f.solo = solo
+            f.tide_story['active'] = False
+            give(f, 0, 'lapras')
+            afloat(f, SAND if z is None else z, x, y)
+            if prepare:
+                prepare(f)
+            data = saves.snapshot(r)
+            if change:
+                change(data)
+            write_save(r.path, data)
+            back = restored(r.path)
+            saves.checkpoint(back)
+            return f, restored(r.path).game.field
+
+    def test_a_real_save_file_keeps_the_ride_the_walks_and_the_finds(self):
+        def prepare(f):
+            f.players[0]['ride']['v'] = 90
+            f.seen[0]['sea:sand_drift'] = 1
+            f.books[0][0]['walked'] = 87
+        for z, x, y in ((SAND, 20, 43), (TOWN, 30, 43), (LAKE, 24, 24)):
+            old, new = self.reload(prepare=prepare, z=z, x=x, y=y)
+            p = new.players[0]
+            self.assertEqual(('ride', 'lapras', 0), (p['ride']['ph'], p['ride']['form'], p['ride']['v']))
+            self.assertEqual((z, center(x, y), center(x, y)), (p['region'], p['pos'], p['ride']['at']))
+            self.assertEqual(87, new.books[0][0]['walked'])
+            self.assertNotIn('sand_drift', [d['id'] for d in new.sea_finds(0)] if z == SAND else [])
+            self.assertTrue(new.seen[0].get('sea:sand_drift'))
+            run(new, 1, axis=(1, 0))
+            self.assertGreater(new.players[0]['pos'][0], center(x, y)[0])
+
+    def test_a_solo_save_keeps_both_on_its_back(self):
+        old, new = self.reload(solo=True)
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in new.players])
+
+    def test_a_save_from_before_riding_loads(self):
+        def change(data):
+            for p in data['players']:
+                p.pop('ride', None)
+                p.pop('moor', None)
+            for book in data['data']['books']:
+                for mon in book:
+                    mon.pop('walked', None)
+        def ashore(f):
+            f.players[0].pop('ride')
+            f.players[0].update(region=TOWN, pos=center(30, 30))
+        old, new = self.reload(change, ashore)
+        self.assertNotIn('ride', new.players[0])
+        self.assertTrue(clear(new.players[0]['pos'], TOWN))
+        run(new, .5)
+
+    def test_a_save_that_lost_its_mount_comes_back_on_land(self):
+        def change(data):
+            for p in data['players']:
+                p.pop('ride', None)
+        old, new = self.reload(change)
+        self.assertIn(cell(new.players[0]['pos']), SHORE[SAND]['main'])
 
     def test_the_ride_survives_a_save(self):
         f = field()

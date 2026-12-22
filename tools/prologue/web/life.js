@@ -372,7 +372,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         const riding=trip.lakeRides?.some(ride=>ride &&
           Math.abs(ride[0]+(ride[2]-ride[0])*ride[4]-me[0])<22 &&
           Math.abs(ride[1]+(ride[3]-ride[1])*ride[4]-me[1])<22)
-        if(!riding && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
+        if(!riding && !trip.mount?.out && (k==='lake_island')===onIsland)sprite(ids.lapras,u,v,2,'Idle',.9)
         return
       }
       if(k==='lake_net'){

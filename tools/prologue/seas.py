@@ -9,6 +9,7 @@ TILE = 24
 WIDTH, HEIGHT = 64, 48
 STEP = 12          # 水上寻路和体检用的细格：半格
 HALF = 15          # 坐骑身体半宽：两边都得是水，不会半个身子骑上岸
+BACK = 10               # 身子后面（画面上方）留多宽的水
 
 # 能下水的地方。海是一整条海岸线，西到东依次相连；星落湖只有泄洪渠的步道连着沉船湾，水不通。
 SEAS = ('rocky_shore', 'tide_town', 'white_sand', 'shipwreck_bay', 'starfall_lake')
@@ -39,7 +40,7 @@ WHIRLS = {
 # (x, y, 宽, 高, 穿过去的方向：'x' 东西向、'y' 南北向)
 ARCHES = {
     'shipwreck_bay': [(10, 21, 4, 3, 'y')],
-    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'), (43, 22, 3, 5, 'y')],
+    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'), (43, 22, 4, 5, 'y')],
 }
 
 # 水里、小岛上能找到的东西，每位玩家各一份。
@@ -161,8 +162,8 @@ def floats(z, pos):
         return False
     if x < 2*TILE+HALF and side_of(z, -1) is None or x > 62*TILE-HALF and side_of(z, 1) is None:
         return False
-    j = int(y//TILE)
-    return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j) for dx in (-HALF, 0, HALF))
+    # 身后也要留一点水：贴着北岸时，水圈和身子不会画到沙滩上。
+    return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j) for j in {int(y//TILE), int((y-BACK)//TILE)} for dx in (-HALF, 0, HALF))
 
 
 def current(z, pos):

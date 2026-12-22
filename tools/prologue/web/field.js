@@ -25,6 +25,7 @@ import * as school from './school.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 import {createTitles} from './titles.js'
 import * as bay from './bay.js'
+import * as mounts from './mounts.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -415,6 +416,8 @@ export function withinInteraction(d, kind, inside=false) {
   return d<limit
 }
 function reachableWild(m,x,y) {
+  // 水里的只有骑着的人够得着；坐骑大，隔远一点也行。
+  if(m[19]) return !!state.players[seat].ride && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
   return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild')
 }
 function catchLabel(m,p) {
@@ -477,7 +480,7 @@ function promptNear(x,y) {
     const d=Math.hypot(a*24+12-x,b*24+12-y)
     if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...extra})
   }
-  if(state.scene.lines[seat]) return
+  if(state.scene.lines[seat] || state.players[seat].ride) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
     {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{})})
   const post=!indoor && index.signs?.[region]
@@ -515,7 +518,7 @@ function promptNear(x,y) {
 // ---- 单一动作键 ----
 // 互动目标、野生伙伴、好友、柜台交给 actions.decide 挑出主键和副键；这里把对应的按钮摆进右下角。
 // 按钮 id 不变（#inspectPlace / #counter / #peerDuel / #challenge / #throwBall），键盘、手柄、测试都还认这些 id。
-const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall'}
+const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide'}
 const DIFFICULTY_LABEL={weak:'弱',medium:'中',strong:'强'}
 const BATTLE_LABEL={gym:'道馆对手',boss:'首领',elite:'精英',legend:'传说宝可梦'}
 function battleLabel(button,kind,difficulty,detail='') {
@@ -558,6 +561,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     counter:a.counter && deskNear && interactPick?.kind==='inspect' ? 'near' : false,
   },actionPrev)
   actionPrev=r.primary
+  const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind)
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
@@ -567,6 +571,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     }
     el.hidden=!slot
   }
+  for(const [id,o] of rides) { setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
@@ -585,7 +590,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
 // 主键的目标：人物和宝可梦描边，物体在脚下画圈。
 // 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 world.js 的 drawFocus）。
 function ownFocus() {
-  return { primary: actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
+  return { primary: actionNow.primary?.startsWith('ride') ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // world.js 画面要读的交互状态（见 world.js 的 bindField）。
 bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom, talk:()=>talkNow()})
@@ -677,7 +682,7 @@ export function mount(ui, transmit, message, sound, icon) {
     // 右下角的动作区：一个主键（data-slot=primary）+ 最多一个小副键（data-slot=chip），由 layoutActions 摆。
     '<section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid">'+
     '<button id="sneak">潜行</button>'+
-    '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button>'+
+    '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button>'+
     '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
     '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
     '<figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="照片"></canvas></figure>'+
@@ -808,7 +813,8 @@ export function update(s,me) {
   lastWarp=a.warped
   updateLife(a)
   skills.update(a,beep)
-  fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
+  if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
+  mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // 沉船湾：死光、塌屋、长啸的声音按服务器的钟响（离渔村越远越轻）；过场时收起按钮。
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
   $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
@@ -850,6 +856,7 @@ export function update(s,me) {
   }
   $('sneak').setAttribute('aria-pressed',p.sneak)
   $('sneak').textContent=p.sneak?'潜行中':'潜行'
+  $('sneak').hidden=!!p.ride
   $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
     empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
@@ -905,6 +912,13 @@ export function tap(e) {
     if(Math.hypot(a*tile+12-x,b*tile+12-y)<32) send('reel')
     else if('.,=+'.includes(map.rows[j]?.[i])) send('move',[x,y])
     return
+  }
+  if(state.players[seat].ride) {
+    // 骑着时点水面就往那边游，点水里的伙伴就靠过去。
+    const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
+    if(m) { selected=m[0]; return send('approach',m[0]) }
+    setMarker([x,y,performance.now()/1000])
+    return send('move',[x,y])
   }
   for(const s of state.scene.trip?.spots||[]){
     if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return send('site',s.id)
@@ -1080,11 +1094,11 @@ function memberInfo(n){
   const list=moves.join('　·　')
   return '<section class="memberDetail"><strong>'+map.forms[k]+'　'+status+'</strong><small>'+
     [n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
-    '</small>'+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
+    '</small>'+mounts.rideLine(index,m)+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
 }
 // 队伍面板的签名：队伍顺序和每只伙伴的样子（进化、升级、新收服进电脑箱）变了才重画。
 function crewKey(trip,book){
-  return trip.party.join(',')+'|'+book.map(m=>m.form+':'+m.level+':'+m.xp+':'+(m.shiny?1:0)+(m.released?':r':'')).join(',')+
+  return trip.party.join(',')+'|'+book.map(m=>m.form+':'+m.level+':'+m.xp+':'+(m.walked||0)+':'+(m.shiny?1:0)+(m.released?':r':'')).join(',')+
     '|'+JSON.stringify(trip.quote||null)+'|'+Object.keys(trip.locked||{}).join(',')
 }
 // 发一条整理操作。末尾带上发出时看到的队伍：服务端只在队伍没变时执行，连点、重发都只生效一次。
@@ -1133,7 +1147,7 @@ function releasePage(a,busy){
       '</b>'+(r.evolved?'<em>要进化了！</em>':'')+'</li>').join('')+'</ul>'+
       (q.coins?'<small class="wallet">金币 +'+q.coins+'</small>':'')+(q.capHint?'<p class="capHint">'+q.capHint+'</p>':'')
   $('wildList').innerHTML='<section id="releaseAsk"><h4>放生'+(mons.length>1?' '+mons.length+' 只伙伴':' '+map.forms[mons[0].form])+'？</h4>'+
-    '<div class="askMons">'+mons.map(m=>'<span>'+imageTag(m.form,m.shiny)+'<small>'+(m.shiny?'✦ ':'')+map.forms[m.form]+' Lv.'+m.level+'</small></span>').join('')+'</div>'+
+    '<div class="askMons">'+mons.map(m=>'<span>'+imageTag(m.form,m.shiny)+'<small>'+(m.shiny?'✦ ':'')+map.forms[m.form]+' Lv.'+m.level+'</small>'+mounts.rideBadge(index,m)+'</span>').join('')+'</div>'+
     '<p>放生后它们会回到原野，不能再找回来。图鉴里的收服记录会留着。</p>'+gain+
     (ask.step===2?'<p class="askWarn">其中有'+[rare.some(m=>m.shiny)?'异色伙伴':'',rare.some(m=>m.level>=(rules.confirmLevel||15))?'Lv.'+(rules.confirmLevel||15)+' 以上的伙伴':''].filter(Boolean).join('和')+
       '。真的要放生吗？再按一次「确定放生」。</p>':'')+
@@ -1256,7 +1270,7 @@ function partyPage(){
     else if(bulk)btn.setAttribute('aria-pressed',chosen)
     const marks=(bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':'')+
       (at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
-    btn.innerHTML=imageTag(m.form,m.shiny)+'<span>'+marks+(m.shiny?'✦ ':'')+map.forms[m.form]+'　Lv.'+m.level+typeBadges(m.form)+
+    btn.innerHTML=imageTag(m.form,m.shiny)+'<span>'+mounts.rideBadge(index,m)+marks+(m.shiny?'✦ ':'')+map.forms[m.form]+'　Lv.'+m.level+typeBadges(m.form)+
       '<small>'+(bulk&&locked[n]?locked[n]:(n===0?'初始伙伴':title(m.area))+' · '+index.skills[m.form])+'</small>'+
       '<progress value="'+(m.next?m.xp-m.floor:1)+'" max="'+(m.next?m.next-m.floor:1)+'"></progress></span>'+statRow(m)
     btn.disabled=busy||pick?.kind==='swap'&&pick.from===n
