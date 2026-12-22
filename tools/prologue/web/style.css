@@ -2147,8 +2147,8 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
 .battle-result .verdict strong { color:inherit; font-size:clamp(28px,5cqw,40px); line-height:1.15; letter-spacing:.12em; text-indent:.12em; text-shadow:0 2px 0 #0007 }
 .verdict i { font:normal 24px/1 sans-serif; opacity:.9 }
 @media (prefers-reduced-motion:no-preference) {
-  .verdict:is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
-  .verdict:is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
+  .verdict:not(.still):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
+  .verdict:not(.still):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
   @keyframes verdictPop { from { transform:scale(1.7); opacity:0 } }
   @keyframes verdictStar { from { transform:scale(0) rotate(-180deg) } }
 }

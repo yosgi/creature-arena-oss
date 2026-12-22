@@ -466,7 +466,18 @@ function guard(fn) {
 // 刚按下一个键，或刚把方向推过半（摇杆轻微漂移不算）。
 const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
 const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
-let warm = null
+// 预热的是 1P 的战场，但两边的战场排同一条队（queueArena）：哪边开打都要马上放行，否则另一边会一直等在后面。
+// 每次现取 1P 那页的开关，那页刷新过也不会拿着旧的。
+const engine1 = () => api(0)?.warmEngine
+const warm = createWarmup({
+  open: () => engine1()?.open(),
+  held: () => !!engine1()?.held(),
+  go: () => engine1()?.go(),
+  loaded: () => !!engine1()?.loaded(),
+  failed: () => !!engine1()?.failed(),
+  fighting: () => [0, 1].some(i => guard(() => api(i)?.warmEngine.fighting())),
+})
+let heldUnder = []
 function step(now) {
   const pads = bindPads(now)
   // 手柄和键盘都能操作自己的座位，谁刚按下就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应；
@@ -490,8 +501,17 @@ function step(now) {
   })
   taps.clear()
   // 加载画面盖着时按键不给座位；没盖着时记下「刚动过」，免得正走着路时启动战场。
-  if (warm?.covered) raws.fill(IDLE)
-  else if (raws.some(r => pushed(r) || Object.values(r.held).some(Boolean))) warm?.touch()
+  if (warm.covered) {
+    // 盖着时就按住的键，画面收起后不算新按下，免得误点「准备」或选中伙伴。
+    raws.forEach((r, i) => { heldUnder[i] = r.held })
+    raws.fill(IDLE)
+  } else {
+    if (heldUnder[0]) {
+      controls.forEach((c, i) => { c.last = heldUnder[i] })
+      heldUnder = []
+    }
+    if (raws.some(r => pushed(r) || Object.values(r.held).some(Boolean))) warm.touch()
+  }
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
   const sharedSound = a?.soundState()
@@ -530,9 +550,8 @@ function step(now) {
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {
-    warm ||= createWarmup(a.warmEngine)
-    // 第一次盖着加载画面预热；以后战场出错重开过，就照旧直接载。
-    if (warm.done) a.prewarmBattle()
+    // 第一次盖着加载画面预热；开始过却两边都没有战场，说明出错重开或 1P 那页刷新过，照旧直接载。
+    if (warm.started) a.prewarmBattle()
     else warm.begin()
   }
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null

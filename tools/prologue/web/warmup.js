@@ -73,8 +73,14 @@ export function createWarmup(engine, { local = isLocal(location.hostname) } = {}
   let phase = '', el = null, timer = 0, began = 0, heldAt = 0, touched = 0
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   // 盖着的时候按键不能漏给后面的界面（松开照常放过去，免得方向键一直按着）。
-  const block = e => { if (el) { e.stopImmediatePropagation(); e.preventDefault() } }
-  addEventListener('keydown', block, true)
+  // 带 Cmd / Ctrl / Alt 的是系统和浏览器的快捷键，不拦。
+  addEventListener('keydown', e => {
+    touched = performance.now()
+    if (!el || e.metaKey || e.ctrlKey || e.altKey) return
+    e.stopImmediatePropagation()
+    e.preventDefault()
+  }, true)
+  addEventListener('pointerdown', () => { touched = performance.now() }, true)
   function uncover() {
     const old = el
     el = null
@@ -95,7 +101,7 @@ export function createWarmup(engine, { local = isLocal(location.hostname) } = {}
   }
   return {
     get covered() { return !!el },
-    get done() { return phase === 'done' },
+    get started() { return !!phase },
     touch() { touched = performance.now() },
     begin() {
       if (phase) return

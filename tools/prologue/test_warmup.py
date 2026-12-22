@@ -1,4 +1,4 @@
-"""战场预热的时机（web/warmup.js nextStep）和载入开关的接线。"""
+"""战场预热（web/warmup.js）：什么时候启动，以及按键拦截和开打放行。"""
 import json
 import subprocess
 import unittest
@@ -37,6 +37,29 @@ class WarmupTest(unittest.TestCase):
     def test_a_fight_boots_at_once_and_hands_over(self):
         self.assertEqual([(True,True,True),(True,False,True),(False,False,True)],steps(
             dict(covered=True,fighting=True),dict(fighting=True),dict(phase='boot',fighting=True)))
+
+    def run_warmup(self, body):
+        stub='''
+          const on={};let ticks=[];globalThis.addEventListener=(t,f)=>on[t]=f;globalThis.matchMedia=()=>({matches:true});
+          globalThis.location={hostname:'game.test'};globalThis.setInterval=f=>ticks.push(f);globalThis.clearInterval=()=>{ticks=[]};
+          const node=()=>({style:{},dataset:{},append(){},setAttribute(){},remove(){this.gone=true},appendChild(c){return c},getContext:()=>({fillRect(){}})});
+          globalThis.document={createElement:node,body:node()};
+          const e={log:[],isHeld:false,fight:false,open(){this.log.push('open')},go(){this.log.push('go')},held(){return this.isHeld},loaded:()=>false,failed:()=>false,fighting(){return this.fight}};
+          const tick=()=>ticks.forEach(f=>f());
+          const key=o=>{let stopped=false;on.keydown({...o,stopImmediatePropagation(){stopped=true},preventDefault(){}});return stopped};
+          const {createWarmup}=await import('./warmup.js');'''
+        out=subprocess.run(['node','--input-type=module','-e',stub+body],cwd=WEB,capture_output=True,text=True,check=True).stdout
+        return json.loads(out)
+
+    def test_a_fight_releases_a_parked_engine_while_the_player_is_busy(self):
+        self.assertEqual([['open'],['open','go'],['open','go']],self.run_warmup('''
+          const w=createWarmup(e,{local:false}),out=[];w.begin();w.begin();e.isHeld=true;w.touch();tick();out.push([...e.log]);
+          e.fight=true;tick();out.push([...e.log]);tick();out.push([...e.log]);console.log(JSON.stringify(out))'''))
+
+    def test_curtain_blocks_game_keys_but_not_shortcuts(self):
+        self.assertEqual([False,True,False,False,False],self.run_warmup('''
+          const w=createWarmup(e,{local:true}),out=[key({code:'KeyF'})];w.begin();out.push(key({code:'KeyF'}),key({code:'KeyR',metaKey:true}));
+          e.loaded=()=>true;tick();out.push(w.covered,key({code:'KeyF'}));console.log(JSON.stringify(out))'''))
 
     def test_only_this_machine_gets_the_curtain(self):
         code="import {isLocal} from './warmup.js';console.log(['127.0.0.1','localhost','[::1]','192.168.1.5','example.test'].map(isLocal).join())"

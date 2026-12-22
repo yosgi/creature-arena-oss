@@ -1043,7 +1043,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
-  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'平手 · ', error:'战斗连接中断'}
+  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
   // 胜负先用大横幅说清楚：没有徽章的首领（精英、传说、馆员、复赛）以前和落败长得一样，只有标题里两个小字不同。
   const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝']}[result]
@@ -1054,7 +1054,7 @@ function wildResult(a) {
   const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
   // 同一份结算重绘（重连、版本号变了）：不重播经验条，直接显示结果。
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
-  panel((verdict?'<div class="verdict" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
+  panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+'" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
     (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
     (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
       (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
