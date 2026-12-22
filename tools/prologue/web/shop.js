@@ -74,8 +74,13 @@ export function shopPanel(a, panel, { send, beep, index }) {
   $('conversation').innerHTML = '<header class="wallet"><h3>' + esc(panel.shop_name || '道具商店') + '</h3><strong>' + a.coins + ' 金币</strong></header>' +
     '<p><b class="speakerTag" style="--speaker:' + esc(speakerColor(panel.name)) + '">' + esc(panel.name) + '</b>　' + esc(panel.text) + '</p><section id="shop">' + rows + '</section>' +
     '<div role="status" id="receipt">' + esc(panel.message) + '</div>'
+  let buying = false
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => {
-    $('shop').querySelectorAll('button').forEach(btn => btn.disabled = true)
+    if (buying) return
+    buying = true
+    // 按下的这个不禁用：不然光标会跳去「返回」，想再买一个时一按就把店关了。
+    $('shop').querySelectorAll('button').forEach(btn => { if (btn !== b) btn.disabled = true })
+    b.setAttribute('aria-busy', 'true')
     send('buy', [panel.id, Number(b.dataset.buy)])
   })
   if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('purchase')

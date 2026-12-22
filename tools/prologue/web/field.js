@@ -318,7 +318,8 @@ function updateLife(a) {
     return
   }
   if(sheet.dataset.talk===String(panel.id)) return
-  const buyFocus=pad.marked()?.dataset.buy
+  // 买完重画：光标（手柄或键盘）留在刚买的那一行，可以接着买。
+  const padBuy=pad.marked()?.dataset.buy, buyFocus=padBuy??document.activeElement?.dataset?.buy
   sheet.dataset.talk=panel.id
   if(!panel.message) beep(panel.offers||panel.goods?'shopBell':'talk',0,0,{voice:'person'})
   if(!panel.offers && !panel.goods){
@@ -329,7 +330,8 @@ function updateLife(a) {
   if(panel.offers){
     shop(a,panel)
     const focused=buyFocus!==undefined&&$('shop').querySelector('[data-buy="'+buyFocus+'"]:not(:disabled)')
-    if(focused)pad.mark(focused)
+    if(focused&&padBuy!==undefined)pad.mark(focused)
+    else if(focused)focused.focus({preventScroll:true})
   }
   else if(panel.goods) {
     const [name,cost,description]=panel.goods
@@ -338,7 +340,11 @@ function updateLife(a) {
     $('purchase').disabled=a.coins<cost
     $('purchase').onclick=()=>{ $('purchase').disabled=true; send('buy',panel.id) }
   }
-  if(!sheet.open) sheet.showModal()
+  if(!sheet.open){
+    sheet.showModal()
+    // 浏览器会把焦点给第一个「购买」；停在返回，免得开店时多按一下就花了钱（手柄也是这样）。
+    if(document.activeElement?.matches('[data-buy], #purchase')) $('closeSheet').focus({preventScroll:true})
+  }
 }
 
 function gateShown(i) {
