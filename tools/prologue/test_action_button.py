@@ -230,6 +230,20 @@ class ActionButton(unittest.TestCase):
         self.assertNotEqual(C['battle'], C['throw'])
         self.assertTrue(r[15])
 
+    def test_overhead_prompt_has_two_parts(self):
+        r = self.run_node('''
+          const drawn=[], c={measureText:s=>({width:s.length*8}),beginPath(){},fill(){},roundRect(x,y,w){drawn.push(['box',x,w])},fillText(s,x){drawn.push([s,x,this.fillStyle])}}
+          const text=a.overhead('F','进门','旧校舍')
+          a.drawOverhead(c,text,100,50,'#ffe58a',9)
+          console.log(JSON.stringify([text,a.overhead('A','投球'),a.overhead('A','查看','邀请暴鲤龙一起同行去旅行'),drawn]))''')
+        self.assertEqual(['F 进门\n旧校舍', 'A 投球'], r[:2])
+        self.assertEqual('A 查看\n邀请暴鲤龙一起…', r[2])
+        box, detail, main = r[3]
+        self.assertEqual(('旧校舍', 'F 进门'), (detail[0], main[0]))
+        self.assertGreater(detail[1], main[1] + len(main[0])*8 + 4)      # 两段之间留空
+        self.assertNotEqual(detail[2], main[2])
+        self.assertAlmostEqual(100, box[1] + box[2]/2)                   # 整条仍在头顶正中
+
     def test_wild_outline_matches_difficulty(self):
         r = self.run_node("""
           const grades=['weak','medium','strong']
@@ -249,6 +263,28 @@ class ActionButton(unittest.TestCase):
           console.log(JSON.stringify(levels.map(level=>f.memberStats({form:'wartortle',level},data))))
         """)
         self.assertEqual([[230,12,14],[248,13,15],[271,14,17],[305,16,19],[340,18,21]],r)
+
+    PAGE = """
+      const p=await import(%s)
+      const el=(id,y,o={})=>({id,textContent:id,classList:{contains:c=>c==='gold'&&!!o.gold},
+        closest:s=>o.tab&&s.includes('.tripTabs')?{}:null,
+        matches:s=>s==='.tripTabs > .gold'?!!(o.tab&&o.gold):s.includes('[data-buy]')&&!!o.buy,
+        getBoundingClientRect:()=>({left:0,right:100,width:100,top:y,bottom:y+20,height:20})})
+    """ % json.dumps((WEB / 'pad.js').as_uri())
+
+    def test_a_page_with_only_the_way_out_focuses_its_open_tab(self):
+        """手记里能停的只剩「返回」时，光标停在开着的那一页：刚打开就按 A 不会把手记关掉。"""
+        r = self.run_node(self.PAGE + """
+          const back=el('closeSheet',200), open=el('nextPage',0,{tab:1,gold:1}), other=el('localPage',0,{tab:1})
+          console.log(JSON.stringify([p.preferred([other,open,back]).id,p.preferred([open,el('row',50),back]).id,
+            p.preferred([el('buy',50,{buy:1,gold:1}),back]).id]))""")
+        self.assertEqual(['nextPage', 'row', 'closeSheet'], r)   # 商店仍停在返回，不停在购买上
+
+    def test_down_from_the_way_out_wraps_to_the_first_item(self):
+        r = self.run_node(self.PAGE + """
+          const back=el('closeSheet',200), tab=el('nextPage',0,{tab:1}), buy=el('buy',50,{buy:1}), list=[tab,buy,back]
+          console.log(JSON.stringify([p.step(list,back,'down').id,p.step(list,back,'up').id,p.step([back],back,'down')]))""")
+        self.assertEqual(['buy', 'buy', None], r)
 
 
 class Wiring(unittest.TestCase):

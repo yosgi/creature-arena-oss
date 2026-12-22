@@ -123,6 +123,29 @@ export function spotPrompt(label) {
   const own = /^(.+?) · (.+)$/.exec(label)   // 「梳毛 · 雾面狐」：动词自己写
   return own ? { verb: own[1], detail: own[2] } : { detail: label }
 }
+// 头顶的按键提示：「F 进门」和「旧校舍」两段，中间用换行隔开传给画面，画的时候后一段小一点、淡一点。
+// 太长会盖住人，超出的收成省略号。
+const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
+export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, 10) + (detail.trim() ? '\n' + clip(detail, 8) : '')
+export function drawOverhead(c, text, x, y, color, size) {
+  const [main, detail = ''] = text.split('\n'), big = 'bold ' + size + 'px system-ui', small = Math.round(size * .86) + 'px system-ui'
+  c.font = big
+  const w = c.measureText(main).width
+  c.font = small
+  const d = detail ? c.measureText(detail).width : 0, gap = detail ? 6 : 0, left = x - (w + gap + d) / 2
+  c.fillStyle = '#122b41e8'
+  c.beginPath()
+  c.roundRect(left - 6, y - 9, w + gap + d + 12, 14, 7)
+  c.fill()
+  c.textAlign = 'left'
+  if (detail) {
+    c.fillStyle = '#d3e4dc'
+    c.fillText(detail, left + w + gap, y + 1.2)
+  }
+  c.font = big
+  c.fillStyle = color
+  c.fillText(main, left, y + 1.5)
+}
 // 野生宝可梦的轮廓颜色与其难度按钮一致。
 export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }
 // 其他颜色区分对话、物体、对战和投球。

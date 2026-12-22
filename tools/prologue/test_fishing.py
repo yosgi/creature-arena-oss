@@ -640,5 +640,5 @@ class JournalWhileReeling(unittest.TestCase):
         game = (web / 'game.js').read_text(encoding='utf-8')
         self.assertIn("$('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast", field)
         keyboard = game.index('if (field.reelActive())')
-        self.assertLess(keyboard, game.index("['l', 'j', 'b'].includes(k)", keyboard))
+        self.assertLess(keyboard, game.index("MENU_KEYS[k] && $('fieldMenu')", keyboard))
         self.assertIn("if (k === 'escape') tapIf('cutLine')", game[keyboard:])

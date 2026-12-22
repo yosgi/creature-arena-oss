@@ -32,6 +32,11 @@ func _run() -> void:
 	arena.set_viewer_side("player")
 	hud.setup(sim, "player")
 	hud.set_arena_view(arena)
+	# 共用键盘时牌面写真正的键，换回手柄又写 A / B / X / Y。
+	hud.pad_input({"hint": "", "names": {"a": "K", "lb": "U"}})
+	_check(hud._pad_name("a") == "K" and hud._pad_name("lb") == "U" and hud._pad_name("x") == "X", "keyboard key names")
+	hud.pad_input({"hint": "", "names": {}})
+	_check(hud._pad_name("a") == "A" and hud._pad_name("lb") == "LB", "pad key names")
 	hud.card_play_requested.connect(func(cid, target):
 		requests.append([cid, target])
 		sim.play_card("player", cid, target)

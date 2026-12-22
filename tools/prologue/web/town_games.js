@@ -3,11 +3,12 @@
 // 有场地的活动（赛跑、上台亮相、体检、画像）画面在地图上，面板缩成底部一条，不挡视线。
 import {clock,trainAt,carAt,doodle,poser} from './town.js'
 import {prize,picture,heart} from './town_rooms.js'
+import {actionKey,sayKeys} from './pad.js'
 const $=id=>document.getElementById(id), PI=Math.PI, W=320, H=184
 const DARK='#2c2233', CREAM='#fff2cf', GOLD='#ffd36b', RED='#c8553a'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 const SEAT=['#ffcf4d','#6fd0ff']
-let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, raf=0, got=0, shown=0, serverT=0, look=null, turn=0, steerX=0, struck=null, heard='', shape='', arrow=null
+let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, raf=0, got=0, shown=0, serverT=0, look=null, turn=0, steerX=0, struck=null, heard='', shape='', arrow=null, both=false, mateSteer=0
 export function mount(transmit,sound,a,i) { send=transmit; beep=sound; art=a; ids=i }
 export const active=()=>!!(play||ride)
 export const playing=()=>!!play
@@ -29,17 +30,16 @@ export function tap(k) {
   if(ride?.car && k==='a') beep?.(660,.18,0,.08)   // 车头那一声等服务端的汽笛，两个人一起听见
   send('town',[k])
 }
-const press=k=>{ if(k==='left'||k==='right') { if(play?.kind==='drums') tap(k); else { send('axis',[k==='left'?-1:1,0]); send('axis',[0,0]) } } else tap(k) }
+export const press=k=>{ if(k==='left'||k==='right') { if(play?.kind==='drums') tap(k); else { send('axis',[k==='left'?-1:1,0]); send('axis',[0,0]) } } else tap(k) }
 
 // ---- DOM ----
-const LETTER={a:['A','E'],b:['B','Esc'],x:['X','F'],y:['Y','Y'],left:['',''],right:['','']}
-const pads=()=>document.documentElement.hasAttribute('data-couch')||document.documentElement.hasAttribute('data-gamepad')
+const onPad=()=>document.documentElement.hasAttribute('data-gamepad'), couch=()=>+document.documentElement.dataset.couch||0
 function buttons(box,list) {
-  const key=JSON.stringify(list)+pads()
+  const key=JSON.stringify(list)+onPad()
   if(box.dataset.key===key) return
   box.dataset.key=key; box.replaceChildren()
   for(const [k,label] of list) {
-    const b=document.createElement('button'), hint=LETTER[k][pads()?0:1]
+    const b=document.createElement('button'), hint=actionKey(k,couch(),onPad())
     b.type='button'; b.className='tp-'+k
     if(hint) { const i=document.createElement('kbd'); i.textContent=hint; b.append(i) }
     b.append(label); b.onpointerdown=e=>{ e.preventDefault(); press(k) }
@@ -80,7 +80,7 @@ export function update(s,me,data) {
   if(play||look) { layout(box); if(!raf) raf=requestAnimationFrame(frame) }
   if(bar) strip(town)
 }
-export function hide() { play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show') }
+export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show') }
 // 汽笛：小火车在附近，要开了或有人拉了一下。
 let blew=0, stood=null
 function whistle(town,s) {
@@ -91,17 +91,36 @@ function whistle(town,s) {
   if(pull) blew=town.toot
   stood=leaving
 }
-function layout(box) {
-  const small=!!compact(), kind=look?'look':small?'small':'full'
-  if(box.dataset.shape!==kind) box.dataset.shape=kind
-  const [title,left]=box.firstChild.children, line=box.children[2]
+// 面板上的字：shape 是大小（full 整张、small 一条、look 看画），how 是玩法（两人一样），line 是说给这一位的。
+function words() {
+  const shape=look?'look':compact()?'small':'full'
   const text=look?'':play.phase==='gather'?play.how:play.phase==='end'?play.line:play.kind==='sitting'&&play.oops!=null&&play.oops<1.6?'「哎呀，动了动了！再来——」':play.kind==='ferris'||play.kind==='card'||play.kind==='koi'||play.kind==='ring'||play.kind==='drums'||play.kind==='sort'?'':play.kind==='race'?raceLine():''
   const name=look?(look==='sprout_photo'?'墙上的相框':'墙上的画'):play.title
-  if(title.textContent!==name) title.textContent=name
   const seats=play?.seats?.length, clockText=look||play.kind==='card'||play.phase==='end'||play.kind==='sitting'?'':play.phase==='gather'?(seats>1?'两个人都到啦':Math.ceil(play.left)+' 秒后开始'):Math.ceil(play.left)+' 秒'
+  return {shape,title:name,clock:clockText,text}
+}
+function layout(box) {
+  const {shape,title:name,clock:clockText,text}=words(), [title,left]=box.firstChild.children, line=box.children[2]
+  if(box.dataset.shape!==shape) box.dataset.shape=shape
+  if(box.dataset.kind!==(play?.kind||'')) box.dataset.kind=play?.kind||''
+  if(title.textContent!==name) title.textContent=name
   if(left.textContent!==clockText) left.textContent=clockText
-  if(line.textContent!==text) line.textContent=text
+  const said=sayKeys(text,k=>actionKey(k,couch(),onPad()))
+  if(line.textContent!==said) line.textContent=said
   buttons(box.lastChild,look?[]:play.bar)
+}
+// 同屏时交给主机的（town_shared.js）：正在玩的这一局，字、按钮和画好的画面。没在玩时为 null。
+export function sharedInfo() {
+  const box=$('townPlay')
+  if(!play||!box) return null
+  const {shape,title,clock,text}=words(), gather=play.phase==='gather'
+  return {id:play.id,kind:play.kind,region:state.players[seat].region,shape,title,clock,how:gather?text:'',line:gather?'':text,bar:play.bar,pad:onPad(),steer:steerX,canvas:box.children[1]}
+}
+// 主机把两边合上了（on）：自己的面板藏起来，画面改成两个人的都标出来，摩天轮的窗两个人都能转。
+export function share(on,steer=0) {
+  mateSteer=steer
+  if(both===on) return
+  both=on; document.body.toggleAttribute('data-town-shared',on)
 }
 function raceLine() { const me=play.runners?.find(r=>r[2]===seat); return !me?'':me[7]!=null?'跑完啦！':me[5]?me[1]+{flower:'停下来闻花了',butterfly:'追蝴蝶去了',nap:'趴下打盹了',dance:'跳起舞来了'}[me[5]]+'——喊它！':'第 '+Math.min(play.laps,Math.floor(me[4])+1)+' / '+play.laps+' 圈' }
 function strip(town) {
@@ -140,9 +159,11 @@ function frame() {
   raf=requestAnimationFrame(frame)
   if(play && play.phase==='play') { if(play.kind==='race') box.children[2].textContent=raceLine(); }
   if(box.dataset.shape==='small') return
-  const g=box.children[1].getContext('2d'), t=now()
+  // 合上时放得更大，画细一点。
+  const c=box.children[1], fine=both?3:2, g=c.getContext('2d'), t=now()
+  if(c.width!==W*fine) { c.width=W*fine; c.height=H*fine }
   art.drawOn(g,()=>{
-    g.setTransform(2,0,0,2,0,0); g.imageSmoothingEnabled=false; g.globalAlpha=1; g.clearRect(0,0,W,H)
+    g.setTransform(fine,0,0,fine,0,0); g.imageSmoothingEnabled=false; g.globalAlpha=1; g.clearRect(0,0,W,H)
     if(look==='sprout_photo') { backdrop(g,'#e3f1ee','#cfe6e2'); picture(art,g,W/2,H/2+4,4.6) }
     else if(look) { backdrop(g,'#e9d8b6','#dcc79c'); const list=state.scene.trip.town?.drawings||[]; list.forEach((d,n)=>sheet(g,W/2+(list.length>1?(n?72:-72):0),H/2,d)) }
     else { (SCENES[play.kind]||(()=>backdrop(g,'#244b52','#1c3b42')))(g,time(),t); if(play.phase==='gather') gather(g,t) }
@@ -153,7 +174,7 @@ function text(g,s,x,y,size=11,color=CREAM,align='center',edge) { g.font='bold '+
 function gather(g,t) {
   g.fillStyle='#14263699'; g.fillRect(0,0,W,H)
   state.players.forEach((p,i)=>{ const on=play.seats.includes(i)||state.solo; g.globalAlpha=on?1:.35; art.hero(art.dressed(p.look,p.outfit,p.accessories),W/2+(i?34:-34),108-(on?Math.abs(Math.sin(t*4+i))*4:0),0,null,2); g.globalAlpha=1; if(on) text(g,p.name||'',W/2+(i?34:-34),124,9,SEAT[i],'center',DARK) })
-  if(!state.solo && play.seats.length<2) text(g,'好友走过来按 A，就能一起玩',W/2,150,11,CREAM,'center',DARK)
+  if(!state.solo && play.seats.length<2) text(g,'好友也走过来，就能一起玩',W/2,150,11,CREAM,'center',DARK)
 }
 function mon(g,form,x,y,size,face=0,anim='Idle',shiny=false,t=now()) { const id=ids[form], b=art.imgs[id+'Idle']?.bounds; if(!b) return; art.sprite(id,x,y,face,art.imgs[id+anim]?anim:'Idle',size/Math.max(b.width,b.height),t,!!shiny,true) }
 
@@ -209,11 +230,16 @@ const LANE=[W/2-52,W/2+52], LINE_Y=136
 function drums(g,t,wall) {
   const {rect,oval}=art, beat=play.beat||.56, pulse=1-mod(t/beat,1)
   backdrop(g,'#7a2a3a','#8a3346'); for(let k=0;k<6;k++) { const x=20+k*56; oval(x,14+Math.sin(wall+k)*2,9,10,DARK); oval(x,14+Math.sin(wall+k)*2,8,9,k%2?'#ffc85a':'#ff9b4a') }
-  LANE.forEach((x,n)=>{ g.globalAlpha=.35; rect(x-24,0,48,LINE_Y,n?'#2d7f86':'#d8912c'); g.globalAlpha=1; const hit=struck?.lane===(n?'right':'left')&&now()-struck.at<.16; oval(x,LINE_Y+10,37,24,DARK); oval(x,LINE_Y+8,34,21,'#b8322f'); oval(x,LINE_Y+(hit?8:5),28+pulse*1.6,16,DARK); oval(x,LINE_Y+(hit?8:5),26.6+pulse*1.6,14.6,hit?GOLD:'#fbeed0'); text(g,n?'右':'左',x,LINE_Y+11,13,n?'#2d7f86':'#b8691c') })
-  const mine=new Map(play.hits?.[seat]||[]), other=new Map(Object.entries(play.hits||{}).find(([i])=>+i!==seat)?.[1]||[])
+  // 合上时，好友踩的那一下按服务端记的画。
+  const mate=both?play.last?.[1-seat]:null, stepped=side=>struck?.lane===side&&now()-struck.at<.16||mate?.[1]===side&&t-mate[0]<.2
+  LANE.forEach((x,n)=>{ g.globalAlpha=.35; rect(x-24,0,48,LINE_Y,n?'#2d7f86':'#d8912c'); g.globalAlpha=1; const hit=stepped(n?'right':'left'); oval(x,LINE_Y+10,37,24,DARK); oval(x,LINE_Y+8,34,21,'#b8322f'); oval(x,LINE_Y+(hit?8:5),28+pulse*1.6,16,DARK); oval(x,LINE_Y+(hit?8:5),26.6+pulse*1.6,14.6,hit?GOLD:'#fbeed0'); text(g,n?'右':'左',x,LINE_Y+11,13,n?'#2d7f86':'#b8691c') })
+  // 自己踩中的鼓点收掉；合上时两个人都踩中了才收，先踩中的那位在旁边亮一颗自己颜色的心。
+  const who=both?play.seats:[seat], hits=i=>new Map(play.hits?.[i]||[]), mine=who.map(hits), other=both?null:hits(1-seat)
   ;(play.notes||[]).forEach(([at,lane],n)=>{ const dy=(at-t)*96, y=LINE_Y+5-dy, x=LANE[lane]
-    if(mine.has(n)) { const age=t-at; if(age<.6&&age>-.3) { g.globalAlpha=clamp(1-age/.6,0,1); text(g,mine.get(n)>1?'咚！':'哒',x+(lane?46:-46),LINE_Y-6-age*24,mine.get(n)>1?15:12,mine.get(n)>1?GOLD:CREAM,'center',DARK); g.globalAlpha=1 } return }
-    if(y<-12||y>H+6) return; g.globalAlpha=y>LINE_Y+20?.35:1; oval(x,y,15,12,DARK); oval(x,y,13.4,10.4,lane?'#4fc0b4':'#ffb347'); oval(x-3,y-3,5,3,'#ffffff99'); if(other.has(n)) heart(g,x+15,y-6,2.4,SEAT[1-seat]); g.globalAlpha=1 })
+    const age=t-at
+    if(age<.6&&age>-.3) mine.forEach((got,k)=>{ if(!got.has(n)) return; const good=got.get(n)>1, right=both?who[k]:lane; g.globalAlpha=clamp(1-age/.6,0,1); text(g,good?'咚！':'哒',x+(right?46:-46),LINE_Y-6-age*24,good?15:12,both?SEAT[who[k]]:good?GOLD:CREAM,'center',DARK); g.globalAlpha=1 })
+    if(mine.every(got=>got.has(n))) return
+    if(y<-12||y>H+6) return; g.globalAlpha=y>LINE_Y+20?.35:1; oval(x,y,15,12,DARK); oval(x,y,13.4,10.4,lane?'#4fc0b4':'#ffb347'); oval(x-3,y-3,5,3,'#ffffff99'); if(other?.has(n)) heart(g,x+15,y-6,2.4,SEAT[1-seat]); if(both) who.forEach((i,k)=>mine[k].has(n)&&heart(g,x+(i?17:-17),y-6,3,SEAT[i])); g.globalAlpha=1 })
   if(play.phase==='play'&&t<beat*3.6) text(g,['先听','三','二','一'][clamp(Math.floor(t/beat),0,3)],W/2,82,22,CREAM,'center',DARK)
   // 拍子声：每拍轻轻一下，伙伴在两边跟着跳。
   if(play.phase==='play') { const n=Math.floor(t/beat); if(drums.id!==play.id||drums.n!==n) { if(drums.id===play.id) beep?.(n%4?330:440,.05,0,.05); drums.id=play.id; drums.n=n } }
@@ -222,7 +248,7 @@ function drums(g,t,wall) {
 }
 function ferris(g,t) {
   const {rect,oval,line}=art, k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
-  turn=clamp(turn+steerX*.02,-1,1); if(!steerX) turn*=.996
+  const pull=clamp(steerX+(both?mateSteer:0),-1,1); turn=clamp(turn+pull*.02,-1,1); if(!pull) turn*=.996
   const sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,night?'#16244a':dusk?'#5a5a9a':'#6fc0ea'); sky.addColorStop(1,night?'#3b4d7a':dusk?'#ffb27a':'#e2f6f6'); g.fillStyle=sky; g.fillRect(0,0,W,H)
   const px=-turn*110
   if(night) for(let n=0;n<40;n++) rect(mod(noise(n,1)*W*1.6+px*.2,W*1.2)-20,noise(n,2)*80,1.6,1.6,noise(n,Math.floor(now()*2))>.2?'#fff6cf':'#8fa0cf')
@@ -251,7 +277,7 @@ function contest(g,t,wall) {
   const {rect,oval}=art; backdrop(g,'#8a2f4a','#a43c5a'); rect(0,H-44,W,44,DARK); rect(0,H-42,W,12,'#e0b27a'); rect(0,H-30,W,30,'#a56a45')
   const list=Object.entries(play.acts||{})
   list.forEach(([i,a],n)=>{ const x=list.length>1?W/2+(n?78:-78):W/2, y=H-36; g.globalAlpha=.25; g.fillStyle='#fff6c0'; g.beginPath(); g.moveTo(x-10,0); g.lineTo(x+10,0); g.lineTo(x+46,y+4); g.lineTo(x-46,y+4); g.fill(); g.globalAlpha=1; oval(x,y+2,40,7,'#ffe9a8')
-    poser(art,g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall,2); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?'准备好了！':'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,+i===seat?SEAT[i]:CREAM,'center',DARK) }
+    poser(art,g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall,2); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?'准备好了！':'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,both||+i===seat?SEAT[i]:CREAM,'center',DARK) }
     if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK); for(let k=0;k<12;k++) heart(g,x-38+(k%6)*15,40+Math.floor(k/6)*12,3.4,'#ff7f94') } })
 }
 // 合影：取景框里、相片上、手记里都用这一张。
@@ -272,7 +298,7 @@ function photo(g,t,wall) {
   if(play.phase==='end'&&snap) { backdrop(g,'#6b4131','#5e392b'); g.save(); g.translate(W/2,H/2); g.rotate(-.035); g.scale(.84,.84); g.fillStyle='#00000055'; g.fillRect(-W/2-5,-H/2-3,W+20,H+20); g.fillStyle='#fffaf0'; g.fillRect(-W/2-8,-H/2-8,W+16,H+16); g.translate(-W/2,-H/2); g.beginPath(); g.rect(0,0,W,H); g.clip(); bridge(g,snap.night); group(g,snap,0); g.restore(); return }
   bridge(g,isNight()); const who=state.solo?[0,1]:play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
   g.strokeStyle='#ffffffcc'; g.lineWidth=2; for(const [x,y,a,b] of [[14,12,1,1],[W-14,12,-1,1],[14,H-12,1,-1],[W-14,H-12,-1,-1]]) { g.beginPath(); g.moveTo(x+a*18,y); g.lineTo(x,y); g.lineTo(x,y+b*14); g.stroke() }
-  const mine=play.pose?.[seat]; if(play.count==null) { if(mine) text(g,(play.ready?.includes(seat)?'准备好了':'◀ '+mine[1]+' ▶'),W/2,24,13,SEAT[seat],'center',DARK) }
+  if(play.count==null) { for(const i of both?play.seats:[seat]) if(play.pose?.[i]) text(g,play.ready?.includes(i)?'准备好了':'◀ '+play.pose[i][1]+' ▶',W/2+(both?(i?64:-64):0),24,13,SEAT[i],'center',DARK) }
   else { const c=since(play.count); if(c<3) text(g,String(3-Math.floor(c)),W/2,60,40,CREAM,'center',DARK); else { g.globalAlpha=clamp(1-(c-3)/.5,0,1); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.globalAlpha=1 } }
 }
 export function snapshot(canvas,snap,a=art) {
@@ -290,7 +316,10 @@ function sort(g,t,wall) {
     const c=blue?'#4a86d0':'#e2563f'; oval(x,y,11,10.6,DARK); oval(x,y,9.8,9.4,c); oval(x-3,y-3.6,3.4,2.4,'#ffffffaa'); line(x,y-9,x+3,y-15,'#4f8f56',2.4); oval(x+6,y-14,4,2.2,'#7cc25a'); g.globalAlpha=1
   }
   const arm=(play.items||[]).filter(q=>q[2]!=null).at(-1), lean=arm&&t-arm[3]<.35?(arm[2]?1:-1)*26:0; line(W/2-34,H,W/2-34+lean*.4,100,DARK,9); line(W/2-34,H,W/2-34+lean*.4,100,'#fff',6); oval(W/2-34+lean*.4,98,7,7,'#57b79c')
-  text(g,'分好 '+(play.good||0)+' / '+(play.total||18),W/2,H-6,12,'#2f5a62','center','#fff'); mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)
+  // 数字放右上角：底下中间是机械臂的杆子。
+  text(g,'分好 '+(play.good||0)+' / '+(play.total||18),W-10,20,12,'#2f5a62','right','#fff')
+  if(both) for(const i of play.seats) mon(g,state.players[i].lead,W/2+(i?62:-62),116,30,0,'Idle',state.players[i].shiny)
+  else mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)
 }
 function checkupCard(g,t,wall) {
   const {rect,oval}=art, c=play.card; backdrop(g,'#e3f1ee','#d4e8e4'); rect(38,8,244,168,'#4f7f86'); rect(40,10,240,164,'#fffefa'); rect(40,10,240,22,'#57b79c'); text(g,'伙伴体检卡',W/2,26,13,'#fff')

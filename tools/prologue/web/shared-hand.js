@@ -1,3 +1,4 @@
+import { keyName } from './pad.js'
 // Both local seats use the same authoritative card IDs and legal targets.
 // The renderer is used only for the central shared battlefield.
 // 键位和战场里的手柄界面（scripts/ui/pad_battle_hud.gd）同一条规则：跟着牌的种类走，不随手牌位置变。
@@ -125,7 +126,7 @@ export class SharedHand {
   render() {
     const chosen = this.cards.find(card => card.id === this.selection)
     const layout = faceKeys(this.cards, this.page)
-    const key = JSON.stringify([this.selection, layout.page, this.playable, this.data?.energy, this.data?.roster,
+    const key = JSON.stringify([keyName('A'), this.selection, layout.page, this.playable, this.data?.energy, this.data?.roster,
       this.cards.map(card => [card.id, card.title, card.cost, card.charge,
         card.targets.map(t => [t.target.unit_id, t.name, t.ok, t.reason])])])
     if (key === this.key) return
@@ -159,7 +160,7 @@ export class SharedHand {
       el.dataset.kind = card.kind
       const allowed = target ? target.ok : card.targets.some(t => t.ok)
       el.disabled = !this.playable || !allowed
-      el.append(text('span', label.toUpperCase(), 'shared-key'))
+      el.append(text('span', keyName(label.toUpperCase()), 'shared-key'))
       const mon = target && this.data.roster?.find(member => member.id === target.target.unit_id)
       if (mon) {
         el.classList.add('shared-swap-target')
@@ -171,7 +172,7 @@ export class SharedHand {
         const percent = Math.max(0, Math.min(100, card.charge.percent))
         const ready = this.playable && allowed
         el.dataset.ready = ready
-        const status = ready ? 'LB 可释放' : percent < 100
+        const status = ready ? keyName('LB') + ' 可释放' : percent < 100
           ? percent + '% · 预计 ' + card.charge.seconds + ' 秒'
           : '100% · ' + (reasonText[card.targets[0]?.reason] || '等待行动')
         el.append(text('small', status, 'shared-charge-status'))
@@ -191,12 +192,12 @@ export class SharedHand {
       el.onclick = () => this.press(card.id, index)
       return el
     }
-    const title = chosen ? text('div', '选择换上谁 · B 取消', 'shared-hand-hint') : null
+    const title = chosen ? text('div', '选择换上谁 · ' + keyName('B') + ' 取消', 'shared-hand-hint') : null
     if (chosen) {
       chosen.targets.forEach((target, i) => {
         if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], target, i))
       })
-      const cancel = text('button', 'B 取消', 'shared-cancel')
+      const cancel = text('button', keyName('B') + ' 取消', 'shared-cancel')
       cancel.onclick = () => { this.selection = null; this.render() }
       list.append(cancel)
     } else {

@@ -132,13 +132,13 @@ export function details(art,c,scene,z,positions,t) {
   })
 }
 
-// wet：雨有多大，下大了街上的人会撑伞。
-export function residents(art,objects,people,me,t,wet=0) {
-  for(const [n,,look,i,j,shop,direction,moving] of people) {
+// wet：雨有多大，下大了街上的人会撑伞。hop(名字)：这个人刚开口时抬高几像素（speakers.js）。
+export function residents(art,objects,people,me,t,wet=0,hop=()=>0) {
+  for(const [n,name,look,i,j,shop,direction,moving] of people) {
     const u=i*24+12,v=j*24+12
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
-      art.hero(look,u,v,face,moving?t*6:null,1)
+      art.hero(look,u,v-hop(name),face,moving?t*6:null,1)
       if(wet>.12)umbrella(art,u,v,n)
       const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')

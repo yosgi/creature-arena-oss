@@ -3,6 +3,7 @@ import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './pop
 import * as field from './field.js'
 import * as art from './art.js'
 import * as world from './world.js'
+import { overhead } from './actions.js'
 import * as north from './north.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
@@ -418,10 +419,21 @@ function flashSave() {
   saveTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show') }, 1100)
 }
 function toast(str) {
-  $('toast').textContent = str
-  $('toast').hidden = false
+  hideToast()
+  const el = $('toast')
+  el.textContent = str
+  el.hidden = false
+  // 开着面板时，普通层会被对话框盖住，提示就白说了：临时放到顶层（popover），收起时撤掉。
+  if (el.showPopover && document.querySelector('dialog[open]')) {
+    el.popover = 'manual'
+    el.showPopover()
+  }
+  timer = setTimeout(hideToast, 2400)
+}
+function hideToast() {
   clearTimeout(timer)
-  timer = setTimeout(() => ($('toast').hidden = true), 2400)
+  $('toast').hidden = true
+  $('toast').removeAttribute('popover')
 }
 function btn(id, text, cls = '') {
   return '<button id="' + id + '" class="' + cls + '">' + text + '</button>'
@@ -545,8 +557,7 @@ function lanInvitation() {
 function reset() {
   field.reset()
   engine.stop()
-  clearTimeout(timer)
-  $('toast').hidden = true
+  hideToast()
   route?.close()
   route = null
   ui.removeAttribute('data-kind')
@@ -565,7 +576,23 @@ function reset() {
   home()
 }
 $('leave').onclick = () => {
-  if (confirm('返回标题？')) reset()
+  // 用自己的小窗问：浏览器自带的确认框手柄按不到，有的应用窗口里也不会弹出来。
+  if (ui.querySelector('#leaveYes')) return
+  const dlg = openPanel('<h3>返回标题？</h3>' + btn('leaveYes', '确认离开'))
+  on('leaveYes', () => { dlg.close(); $('lobbyBack') ? leaveSetup() : reset() })
+  const stay = $('lanClose')
+  if (document.documentElement.hasAttribute('data-gamepad')) pad.mark(stay)
+  else stay.focus()
+}
+// 从准备页退回标题。这份冒险还没开始，不该占着「继续冒险」。
+let fresh = null
+function leaveSetup() {
+  if (fresh?.code === code) {
+    remember('summer.last', fresh.last)
+    try { localStorage.removeItem(storePrefix + 'wild.mode.' + code) } catch {}
+  }
+  fresh = null
+  reset()
 }
 function home() {
   if (couchSeat === 2) {
@@ -725,6 +752,9 @@ function connect(id) {
       look = me
       engine.started = ''
       remember('summer.' + code, data.key)
+      // 新开的房间先记下原来的「继续冒险」是哪份：还没出发就退回去时要换回来。
+      if (!id) fresh = { code, last: safeGet('summer.last') || '' }
+      else if (fresh?.code !== code) fresh = null // 准备页里断线重连的仍算新开的
       remember('summer.last', code)
       history.replaceState(null, '', location.pathname + location.search + '#' + code)
       $('leave').hidden = false
@@ -908,7 +938,8 @@ function lobby() {
         r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
       )) +
       (state.canSolo && !couchSeat ? btn('solo', alone ? '出发' : '开始单人', 'gold') : '') +
-      '</div>',
+      // 选错了模式能退回去；手柄按 B 也是它。同屏由 1P 退，2P 跟着走。
+      '</div>' + (couchSeat === 2 ? '' : btn('lobbyBack', '返回', 'lite')),
     inviting ? 'lan-lobby' : '',
   )
   function faces() {
@@ -943,6 +974,7 @@ function lobby() {
     nickEdited = false
     $('name').value = nick
   })
+  on('lobbyBack', leaveSetup)
   on('copy', share)
   on('showqr', () => openPanel(lanInvitation() + '<strong>房间码　' + code + '</strong>'))
   on('solo', () => {
@@ -1050,6 +1082,7 @@ const resultsAnimated = new Set()
 let resultRun = null
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
+const RESULT_HOLD = 500
 function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
@@ -1141,7 +1174,10 @@ function wildResult(a) {
     }
     raf=requestAnimationFrame(step)
   }
+  // 结算刚盖上来时，手上还在连按出牌的那一下不算，免得没看清就关掉。
+  const openedAt=performance.now()
   on('ok',()=>{
+    if (performance.now()-openedAt<RESULT_HOLD) return
     if (resultRun?.key===key) return finishAll()
     const queue=pending()
     if (!queue.length) return ok()
@@ -1169,8 +1205,7 @@ function paint() {
   }
   if (k === 'wildResult') return wildResult(a)
   if (k === 'wildFight') {
-    clearTimeout(timer)
-    $('toast').hidden = true
+    hideToast()
     ui.innerHTML = '<div class="center card stack behind" id="loading"><h2>' +
       (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
@@ -1277,6 +1312,8 @@ function update() {
   if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }
+// 屏幕摇杆只给真的在用触屏的人：电脑上默认不画（style.css 的 data-touch）。
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.documentElement.dataset.touch = '' }, true)
 $('world').onpointerdown = (e) => {
   if(field.storyActive())return
   if ($('throwBall') && pause.hidden) return field.tap(e)
@@ -1295,6 +1332,42 @@ function steer() {
   }
 }
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
+const MENU_KEYS = { l: 'bag', b: 'bag', j: 'journal', m: 'map' }
+const ARROWS = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' }
+// 键盘在菜单、面板和标题页里和手柄一样用：方向键或 WASD 挪光标，E（或回车、空格）确认，Q / E 换菜单页，Esc 返回。
+// 返回 true 表示这个键用掉了。站在野外、没开面板时不管（方向键走路）。
+function menuKey(e, k, root) {
+  const dialog = root.tagName === 'DIALOG'
+  if (!dialog && ($('stick') || state?.fight)) return false
+  if (dialog && field.menuPage() && (k === 'q' || k === 'e')) {
+    if (!e.repeat) {
+      field.turnMenu(k === 'e' ? 1 : -1)
+      beep(640, 0.04, 0, 0.04)
+    }
+    return true
+  }
+  const list = pad.candidates(root).filter(el => !el.matches('[data-menu-page]'))
+  const at = pad.marked() || document.activeElement
+  const cur = root.contains(at) && list.includes(at) ? at : null
+  if (ARROWS[k]) {
+    const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
+    if (next) pad.mark(next)
+    return true
+  }
+  if (k !== 'e' && k !== 'enter' && k !== ' ') return false
+  // 光标正停在按钮上：回车和空格交给浏览器自己点。
+  if (k !== 'e' && cur) return false
+  if (e.repeat) return true
+  const next = field.talkNext()
+  if (next) next.click()
+  else if (cur) cur.click()
+  else if (dialog || !$('ok')) {
+    // 还没有光标：先亮出来，下一下才算确认。
+    const first = pad.preferred(list)
+    if (first) pad.mark(first)
+  } else return false
+  return true
+}
 window.onkeydown = (e) => {
   if (ceremony.active()) {
     // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
@@ -1312,7 +1385,7 @@ window.onkeydown = (e) => {
     e.preventDefault();if(!e.repeat)field.storyKey(k);return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
-      !ui.querySelector('dialog[open]') && (field.dismissReward() || field.titleSkip())) {
+      !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) {
     e.preventDefault()
     return
   }
@@ -1339,13 +1412,15 @@ window.onkeydown = (e) => {
     e.preventDefault()
     return
   }
-  if (['l', 'j', 'b'].includes(k) && $('fieldMenu') && !e.repeat) {
-    if (k === 'l' && field.menuPage()) {
+  if (MENU_KEYS[k] && $('fieldMenu') && !e.repeat) {
+    const page = field.menuPage()
+    // 再按一次同一个键（或 L）收起；菜单开着时按别的键直接翻到那一页。
+    if (page && (k === 'l' || page === MENU_KEYS[k])) {
       $('fieldSheet').close()
       return
     }
-    if (!ui.querySelector('dialog[open]') && !$('fieldMenu').disabled) {
-      field.openMenu(k === 'j' ? 'journal' : 'bag')
+    if ((page || !ui.querySelector('dialog[open]')) && !$('fieldMenu').disabled) {
+      field.openMenu(MENU_KEYS[k])
       return
     }
   }
@@ -1359,17 +1434,16 @@ window.onkeydown = (e) => {
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
-  // 队伍面板里方向键像手柄十字键一样挪焦点（Enter / 空格确认，Esc 一层层退）。
-  const pageRoot = ui.querySelector('dialog[open]') || ui
-  if ((k === 'pageup' || k === 'pagedown') && turnPopup(pageRoot, k === 'pagedown' ? 1 : -1)) { e.preventDefault(); return }
-  if (k.startsWith('arrow') && ($('crew') || $('signTravel')) && $('fieldSheet').open) {
+  // 潜行和换球也有键，不用伸手去拿鼠标。
+  if ((k === 'q' || k === 'r') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
-    const root = $('fieldSheet'), list = pad.candidates(root)
-    const cur = pad.marked() || (root.contains(document.activeElement) && list.includes(document.activeElement) ? document.activeElement : null)
-    const next = cur ? pad.step(list, cur, k.slice(5)) : pad.preferred(list)
-    if (next) pad.mark(next)
+    if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
     return
   }
+  const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
+  const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
+  if (turn && turnPopup(pageRoot, turn)) { e.preventDefault(); return }
+  if (menuKey(e, k, pageRoot)) { e.preventDefault(); return }
   if (directions.includes(k) && $('stick')) {
     e.preventDefault()
     if (!pressed[k]) {
@@ -1378,7 +1452,7 @@ window.onkeydown = (e) => {
     }
     return
   }
-  if ((k === ' ' || k === 'enter') && $('ok')) {
+  if ((k === ' ' || k === 'enter' || k === 'e') && $('ok')) {
     if (e.target.matches('button:focus-visible') && e.target !== $('ok')) return
     e.preventDefault()
     if (!e.repeat && Date.now() - stepAt > 160) $('ok').click()
@@ -1627,6 +1701,7 @@ const engine = (window.prologueEngine = {
     if (this.loaded)
       this.frame.contentWindow.arenaPad?.({
         nav: input.nav, ...input.press, hint: input.hint || '', color: couchSeat === 2 ? '8fe6ff' : 'ffe27a',
+        names: Object.fromEntries(['A', 'B', 'X', 'Y', 'LB'].filter(k => pad.keyName(k) !== k).map(k => [k.toLowerCase(), pad.keyName(k)])),
       })
   },
   sync({ fight, frame }) {
@@ -1771,6 +1846,7 @@ function pollPad(now) {
       state?.fight
     controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
     document.documentElement.dataset.gamepad = 'on'
+    field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
   if (p.press.back) toast('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单')
@@ -1781,6 +1857,7 @@ function releasePad() {
   activePad = null
   controls = null
   delete document.documentElement.dataset.gamepad
+  field.keysChanged()
   if (padWalking) {
     padWalking = false
     stick = null
@@ -1796,7 +1873,7 @@ function releasePad() {
 }
 if (!couchSeat) {
   addEventListener('keydown', releasePad, true)
-  addEventListener('pointerdown', releasePad, true)
+  addEventListener('pointerdown', () => { releasePad(); pad.clear() }, true) // 换成鼠标：收起手柄、键盘的光标
   addEventListener('blur', () => { if (!document.hasFocus()) releasePad() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad() })
 }
@@ -1834,13 +1911,16 @@ function padBadges(on) {
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
   const act = [...next].find(([, key]) => key === 'A')?.[0]
-  field.couchPrompt(act ? 'A ' + act.textContent.replace(/\s+/g, ' ').trim().slice(0, 10) : '')
+  const label = act?.querySelector(':scope > span')
+  field.couchPrompt(!act ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
-  for (const [el, key] of next)
+  for (const [el, button] of next) {
+    const key = pad.keyName(button)
     if (el.dataset.pad !== key) {
       el.dataset.pad = key
       if (getComputedStyle(el).position === 'static') el.style.position = 'relative'
     }
+  }
   badged = [...next.keys()]
 }
 let hintBar = null
@@ -1936,7 +2016,7 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   // 对话里不挂操作说明：A、B 直接标在按钮上（style.css 的 .talkBack 和 .pad-focus）。
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
-  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   if ((e.lt || e.rt) && turnPopup(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
@@ -1948,7 +2028,11 @@ function padMenu(root, p) {
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
-  if (list.length && !couchSeat && !talk)
+  // 同屏时只写在打开的面板里（半边屏幕窄，写短一点），键用各自真正要按的。
+  const k = pad.keyName
+  if (couchSeat && dlg && list.length && !talk)
+    padHint(root, k('A') + ' 确认 · ' + k('B') + ' 返回' + (inFieldMenu ? ' · ' + k('LB') + '/' + k('RB') + ' 换页' : '') + (inFieldMenu==='wardrobe' ? ' · ' + k('X') + '/' + k('Y') + ' 旋转' : ''))
+  else if (list.length && !couchSeat && !talk)
     padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
   else {
     if (dlg) delete dlg.dataset.padHint
@@ -1968,7 +2052,7 @@ function padInput(p) {
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
-    padHint(null, 'A 继续')
+    padHint(null, pad.keyName('A') + ' 继续')
     if (p.press.a || p.press.b) ceremony.confirm()
     return
   }
@@ -1977,7 +2061,7 @@ function padInput(p) {
     return padMenu(root, p)
   }
   if (p.press.a && state.scene.kind === 'field' && pause.hidden &&
-      !ui.querySelector('dialog[open]') && (field.dismissReward() || field.titleSkip())) return
+      !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) return
   if (!p.held?.lb) padSneakOff()
   if (state.fight && p.press.start && tapIf('retreat')) return
   if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
@@ -1993,8 +2077,9 @@ function padInput(p) {
     padBadges(false)
     padHint(null, '')
     padSneakOff()
-    const hint = ['A/B/X/Y 出牌', 'LB 绝招']
-    if (pad.visible($('retreat'))) hint.push('Start 撤退')
+    const k = pad.keyName
+    const hint = [['A', 'B', 'X', 'Y'].map(k).join('/') + ' 出牌', k('LB') + ' 绝招']
+    if (pad.visible($('retreat'))) hint.push(k('Start') + ' 撤退')
     const text = hint.join(' · ')
     const e = p.press
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
@@ -2045,6 +2130,14 @@ function padInput(p) {
     stick = null
     steer()
   }
+  // 战场还在载入：屏幕上只有「撤退」。不给它光标，免得开战时还在连按 A 就直接撤退了；要撤退按 Start（上面已处理）。
+  if (state.fight && !dlg && pause.hidden && pad.candidates(ui).every(el => el.id === 'retreat')) {
+    watchPadMenu(null)
+    pad.clear()
+    padBadges(false)
+    padHint(null, '')
+    return
+  }
   padMenu(dlg || (pause.hidden ? ui : pause), p)
 }
 field.bindTitles({
@@ -2094,6 +2187,7 @@ window.couchApi = {
       document.documentElement.toggleAttribute('data-gamepad', usingController)
       hudAt = 0
       menuDirty = true
+      field.keysChanged()
     }
     padInput(p)
   },
@@ -2103,6 +2197,10 @@ window.couchApi = {
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
+  // 正在玩的枫桥镇小活动：两人玩同一局时主机合成一个大面板（town_shared.js）。暂停、升级等盖在上面时不合。
+  town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
+  townShare: (on, steer) => field.townShare(on, steer),
+  townPress: k => field.townPress(k),
   prewarmBattle: () => engine.preload(),
   warmEngine,
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
@@ -2158,7 +2256,7 @@ window.couchApi = {
     if (at - hudAt < 250) return hudCache
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // 禁用的按钮也看得见，同样要露出来。
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue

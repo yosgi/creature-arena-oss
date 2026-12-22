@@ -93,7 +93,7 @@ class Pressing(unittest.TestCase):
     def test_the_title_card_does_not_eat_the_first_press(self):
         web = Path(__file__).parent/'web'
         self.assertIn("titles.skip() && actionNow.primary!=='interact'", (web/'field.js').read_text())
-        self.assertEqual(2, (web/'game.js').read_text().count('field.dismissReward() || field.titleSkip()'))
+        self.assertEqual(2, (web/'game.js').read_text().count('|| field.titleSkip()'))
 
 
 class Playing(unittest.TestCase):

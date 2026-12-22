@@ -8,6 +8,8 @@ const PAD_FREE := ["x", "y"]
 var pad_page := 0
 var pad_color := Color("ffe27a")
 var pad_hint := ""
+# 两人共用键盘时，牌面上写真正要按的键：{"a": "F", …}。用手柄时是空的，照写 A / B / X / Y。
+var pad_names := {}
 var pad_flash_rect := Rect2()
 var pad_flash_until := 0
 const SWAP_KEYS := ["a", "x", "y"]
@@ -130,9 +132,15 @@ func _pad_target(card: Dictionary) -> Dictionary:
 			return {"point": _vec(aim.position)} if aim != null else {}
 	return {"unit_id": _active_id(viewer_side)}
 
+func _pad_name(key: String) -> String:
+	return str(pad_names.get(key, key.to_upper()))
+
 func pad_input(cmd: Dictionary) -> void:
 	if cmd.has("color"):
 		pad_color = Color(str(cmd.color))
+	if cmd.get("names") is Dictionary:
+		pad_names = cmd.names
+		queue_redraw()
 	if cmd.has("hint"):
 		pad_hint = str(cmd.hint)
 		queue_redraw()
@@ -183,7 +191,7 @@ func _draw() -> void:
 	var px := maxf(22.0, 26.0 * _scale)
 	if _overlay_visible:
 		if get_result_intro_progress() >= 1.0:
-			var hint := "A 继续"
+			var hint := _pad_name("a") + " 继续"
 			if OS.has_feature("rumblefield_mac"):
 				hint = "A Exit · X Next" if Loc.get_locale()=="en" else "A 返回 · X 继续"
 			_pad_hint_line(hint, Vector2(view.x * 0.5, view.y - px * 1.2), px)
@@ -195,15 +203,15 @@ func _draw() -> void:
 	var pages: int = layout["pages"]
 	var badges: Array = []
 	for key in layout["keys"]:
-		badges.append([layout["keys"][key]["rect"], str(key).to_upper()])
+		badges.append([layout["keys"][key]["rect"], _pad_name(str(key))])
 	if signature_slot_unlocked():
-		badges.append([get_signature_slot_rect(), "LB"])
+		badges.append([get_signature_slot_rect(), _pad_name("lb")])
 	if badges.is_empty():
 		return
 	var top := INF
 	for b in badges:
 		top = minf(top, (b[0] as Rect2).position.y)
-	var text := pad_hint if signature_slot_unlocked() else pad_hint.replace(" · LB 绝招", "").replace(" · LB Ultimate", "")
+	var text := pad_hint if signature_slot_unlocked() else pad_hint.replace(" · %s 绝招" % _pad_name("lb"), "").replace(" · LB Ultimate", "")
 	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(view.x * 0.5, top - 10.0 * _scale), px)
 	# 牌面左上角挂键位；刚按下的那张闪一下边框。
 	var r := maxf(13.0, 17.0 * _scale)
@@ -225,7 +233,7 @@ func _draw_pad_swap(view: Vector2, px: float) -> void:
 	if chips.is_empty():
 		return
 	var first: Rect2 = chips[0]["rect"]
-	var title := "Select teammate · B Cancel" if Loc.get_locale() == "en" else "选择换上谁 · B 取消"
+	var title := ("Select teammate · %s Cancel" if Loc.get_locale() == "en" else "选择换上谁 · %s 取消") % _pad_name("b")
 	_pad_hint_line(title, Vector2(view.x * 0.5, first.position.y - px * 0.7), px)
 	for chip in chips:
 		var index := pad_swap_ids.find(str(chip["unit_id"]))
@@ -236,7 +244,7 @@ func _draw_pad_swap(view: Vector2, px: float) -> void:
 		var box := Rect2(r.position + Vector2(5.0, 4.0) * _scale, Vector2(radius * 2.0, radius * 2.0))
 		draw_rect(box, pad_color)
 		draw_rect(box, Color(0.05, 0.1, 0.14, 0.9), false, 2.0 * _scale)
-		_text(SWAP_KEYS[index].to_upper(), box.get_center() + Vector2(0, radius * 0.38), radius * 1.1, Color(0.12, 0.08, 0.02), 1)
+		_text(_pad_name(SWAP_KEYS[index]), box.get_center() + Vector2(0, radius * 0.38), radius * 1.1, Color(0.12, 0.08, 0.02), 1)
 
 # 手柄提示条：深色圆角底，文字用 1P 金 / 2P 蓝。baseline 是文字基线的中心点。
 func _pad_hint_line(text: String, baseline: Vector2, px: float) -> void:

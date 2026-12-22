@@ -1,5 +1,7 @@
 // 商店面板、背包（道具、选用的球、衣柜）和 HUD 上的效果倒计时。
 // 图标全部用 SVG 在代码里画，不引外部素材。服务端规则见 shop.py：这里只负责显示和把操作发回去。
+import { speakerColor } from './speakers.js'
+
 const $ = id => document.getElementById(id)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
@@ -72,10 +74,15 @@ export function shopPanel(a, panel, { send, beep, index }) {
       ' aria-label="' + esc(label + name) + ' ×' + qty + '，' + cost + ' 金币">' + label + '</button></div>'
   }).join('')
   $('conversation').innerHTML = '<header class="wallet"><h3>' + esc(panel.shop_name || '道具商店') + '</h3><strong>' + a.coins + ' 金币</strong></header>' +
-    '<p>' + esc(panel.name) + '　' + esc(panel.text) + '</p><section id="shop">' + rows + '</section>' +
+    '<p><b class="speakerTag" style="--speaker:' + esc(speakerColor(panel.name)) + '">' + esc(panel.name) + '</b>　' + esc(panel.text) + '</p><section id="shop">' + rows + '</section>' +
     '<div role="status" id="receipt">' + esc(panel.message) + '</div>'
+  let buying = false
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => {
-    $('shop').querySelectorAll('button').forEach(btn => btn.disabled = true)
+    if (buying) return
+    buying = true
+    // 按下的这个不禁用：不然光标会跳去「返回」，想再买一个时一按就把店关了。
+    $('shop').querySelectorAll('button').forEach(btn => { if (btn !== b) btn.disabled = true })
+    b.setAttribute('aria-busy', 'true')
     send('buy', [panel.id, Number(b.dataset.buy)])
   })
   if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('purchase')

@@ -5,6 +5,30 @@ export function gamepads() {
 
 // 标准手柄布局：0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start, 10 L3（按下左摇杆）, 12-15 十字键。LT/RT 内容分页。
 export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, l3: 10 }
+// 同屏两人共用一块键盘时，各座位的键（和 couch.js 的 KEYS 一致，test_couch.py 核对）。菜单在键盘上是 Start 那个键。
+export const COUCH_KEYS = {
+  1: { A: 'F', B: 'G', X: 'R', Y: 'T', LB: 'Q', RB: 'E', LT: 'Z', RT: 'C', L3: 'Tab', Start: 'Tab' },
+  2: { A: 'K', B: 'L', X: 'I', Y: 'O', LB: 'U', RB: 'P', LT: 'J', RT: 'M', L3: '回车', Start: '回车' },
+}
+// 单人用键盘时菜单里的换页键（game.js 的 menuKey）。野外按钮上的键由 style.css 标。
+const SOLO_KEYS = { LB: 'Q', RB: 'E', LT: 'Z', RT: 'C' }
+// 界面上该写哪个键：手柄写 A / B / X / Y；同屏的座位正用键盘时写键盘上真正要按的那个。
+export function keyName(key) {
+  const root = globalThis.document?.documentElement
+  if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
+  return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
+}
+// 不走焦点、直接按键的面板（枫桥镇的小活动）：手柄写 A / B / X / Y；同屏的座位（1、2）用键盘时写各自真正要按的；
+// 单人键盘写 E / Esc / F / Y（game.js 的 onkeydown）。左右不写。
+export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ? '' :
+  onPad ? k.toUpperCase() : couch ? COUCH_KEYS[couch][k.toUpperCase()] : { a: 'E', b: 'Esc', x: 'F', y: 'Y' }[k]
+// 服务端写的玩法说明里的 A / B / X / Y，换成这台设备上真正要按的键。
+export const sayKeys = (text, name) => text.replace(/(?<![A-Za-z])[ABXY](?![A-Za-z])/g, k => name(k.toLowerCase()))
+// 写死在界面里的键位小标：data-keycap 记手柄上的名字，换了设备时由 refreshKeycaps 改字。
+export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'
+export function refreshKeycaps(root = document) {
+  for (const el of root.querySelectorAll('[data-keycap]')) el.textContent = keyName(el.dataset.keycap)
+}
 export function readPad(g) {
   const dead = v => (Math.abs(v) < 0.22 ? 0 : v)
   const b = n => !!g.buttons[n]?.pressed
@@ -63,7 +87,9 @@ export function preferred(list) {
   // 整页都不能放生时也停在第一行（按 A 只会说明原因）。
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))
   if (row) return row
-  return list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
+  const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
+  // 整页只剩「返回」能停（手记）：停在正看着的那一页的标签上，不然刚打开按 A 就关掉了。
+  return first?.id === 'closeSheet' && list.find(el => el.matches('.tripTabs > .gold')) || first
 }
 
 export function step(list, from, dir) {
@@ -81,6 +107,9 @@ export function step(list, from, dir) {
     const s = Math.max(0, along) + across * 2.2
     if (s < score) { score = s, best = el }
   }
+  // 「返回」在最底下，再按下就绕回这一页的第一项（商店默认停在返回，不绕就像按了没反应）。
+  if (!best && dir === 'down' && from.id === 'closeSheet')
+    return list.find(el => el !== from && !el.closest('#fieldMenuTabs, .tripTabs')) || null
   return best
 }
 

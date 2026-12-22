@@ -28,8 +28,8 @@
       /* 两人合成一个的对话（talk.js）：横跨两边、放在底部正中，盖在两个座位页上面。 */
       #sharedTalk { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9; box-sizing:border-box; width:min(92vw,820px); max-height:46dvh; overflow:auto; padding:14px 20px; color:#fff6dc; background:linear-gradient(140deg,#214446fa,#112a30fd 80%); border:1px solid #e5c784; border-radius:10px; box-shadow:inset 0 0 0 3px #142727,0 0 0 2px #142528,0 12px 34px #07151966 }
       #sharedTalk header { display:flex; align-items:center; gap:10px; min-height:30px }
-      #sharedTalk canvas { width:44px; height:44px; image-rendering:pixelated }
-      #sharedTalk strong { color:#ffe08c; font-size:18px }
+      #sharedTalk canvas { width:48px; height:48px; image-rendering:pixelated }
+      #sharedTalk strong { font-size:18px }
       #sharedTalk small { margin-left:auto; color:#d3e4dc; font-size:13px }
       #sharedTalk p { margin:8px 0 12px; min-height:2.8em; font-size:clamp(17px,1.6vw,21px); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere }
       #sharedTalk footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px }
@@ -40,18 +40,55 @@
       #sharedTalk i.seat2 { color:#8fe0ff }
       /* 有人用手柄时的 A / B 键标：A 贴左上角或跟在 1P / 2P 后面，B 贴右上角。 */
       #sharedTalk button { position:relative }
-      #sharedTalk [data-key]::after { content:attr(data-key); content:attr(data-key) / ''; min-width:19px; font:800 12px/19px system-ui,sans-serif; text-align:center; color:#fff; background:#2c8442; border-radius:10px; box-shadow:0 0 0 1.5px #10272c }
-      #sharedTalk [data-key=B]::after { background:#c03a34 }
+      #sharedTalk [data-key]::after { content:attr(data-key); content:attr(data-key) / ''; min-width:19px; padding:0 4px; box-sizing:border-box; font:800 12px/19px system-ui,sans-serif; text-align:center; color:#fff; background:#2c8442; border-radius:10px; box-shadow:0 0 0 1.5px #10272c }
+      #sharedTalk [data-back]::after { background:#c03a34 }
       #sharedTalk button[data-key]::after { position:absolute; left:-6px; top:-9px }
-      #sharedTalk button[data-key=B]::after { left:auto; right:-6px }
+      #sharedTalk button[data-back]::after { left:auto; right:-6px }
       #sharedTalk i[data-key]::after { display:inline-block; margin-left:5px }
       html.tv #sharedTalk { width:min(80vw,1100px) }
       html.tv #sharedTalk strong { font-size:24px }
+      html.tv #sharedTalk canvas { width:72px; height:72px }
       html.tv #sharedTalk p { font-size:26px }
       html.tv #sharedTalk :is(small,footer span,i) { font-size:18px }
       html.tv #sharedTalk button { font-size:21px; min-height:52px }
+      /* 两人一起玩的枫桥镇小活动（town_shared.js）：正中一个大面板，下面一人一栏，用各自的颜色。 */
+      #sharedTown { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9; box-sizing:border-box; width:min(94vw,800px,calc((100dvh - 290px)*1.74)); padding:10px 14px 12px; color:#fff6dc; background:#3a2230f5; border:2px solid #ffd99a; border-radius:18px; box-shadow:0 12px 34px #0009; user-select:none; -webkit-user-select:none }
+      #sharedTown header { display:flex; justify-content:space-between; align-items:baseline; gap:14px; margin-bottom:7px }
+      #sharedTown strong { font-size:18px }
+      #sharedTown small { font-size:15px; color:#ffdca6; font-variant-numeric:tabular-nums }
+      #sharedTown canvas { display:block; width:100%; height:auto; border-radius:10px }
+      #sharedTown p { margin:0; font-size:16px; line-height:1.5; text-wrap:balance }
+      #sharedTown p:empty { display:none }
+      #sharedTown .how { margin-top:8px; text-align:center }
+      #sharedTown footer { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:9px }
+      #sharedTown footer > div { --seat:#ffe58a; display:flex; flex-wrap:wrap; align-items:center; gap:6px 9px; padding:7px 10px; border:1.5px solid var(--seat); border-radius:12px; background:#2c1a26 }
+      #sharedTown footer > .seat2 { --seat:#9beaff }
+      #sharedTown footer b { flex:none; padding:1px 8px; border-radius:7px; font-size:14px; color:#10242b; background:var(--seat) }
+      #sharedTown footer p { flex:1 1 60%; font-size:15px }
+      #sharedTown footer span { display:flex; flex-wrap:wrap; gap:6px }
+      #sharedTown button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:3px 11px; font:inherit; font-size:14px; color:#fff6dc; background:#5a3542; border:1px solid #ffd99a88; border-radius:11px; cursor:pointer }
+      #sharedTown .tp-a { font-weight:700; color:#43251f; background:var(--seat); border-color:#fff }
+      #sharedTown kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
+      /* 画面在地图上的活动（赛跑、上台亮相）：缩成一细条，赛跑放最上面，不挡跑道近处的伙伴。 */
+      #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 390px); padding:5px 10px; border-radius:14px }
+      #sharedTown[data-shape=small][hidden] { display:none }
+      #sharedTown[data-shape=small][data-kind=race] { top:max(8px,env(safe-area-inset-top)); bottom:auto }
+      #sharedTown[data-shape=small] header { order:1; flex-direction:column; align-items:center; gap:0; margin:0; white-space:nowrap }
+      #sharedTown[data-shape=small] strong { font-size:15px; line-height:1.25 }
+      #sharedTown[data-shape=small] small { font-size:13px; line-height:1.2 }
+      #sharedTown[data-shape=small] footer { display:contents }
+      #sharedTown[data-shape=small] footer > div { flex-wrap:nowrap; padding:4px 8px }
+      #sharedTown[data-shape=small] footer > .seat2 { order:2 }
+      #sharedTown[data-shape=small] footer p { flex:0 1 auto; font-size:14px; line-height:1.3 }
+      #sharedTown[data-shape=small] footer span { flex-wrap:nowrap }
+      #sharedTown[data-shape=small] button { min-height:32px; white-space:nowrap }
+      html.tv #sharedTown { width:min(80vw,1240px,calc((100dvh - 300px)*1.74)) }
+      html.tv #sharedTown[data-shape=small] { width:max-content; max-width:calc(100vw - 560px) }
+      html.tv #sharedTown :is(strong,p,footer p) { font-size:24px }
+      html.tv #sharedTown :is(small,button,kbd,footer b) { font-size:20px }
       [hidden] { display:none !important }
     </style>
+    <link rel="stylesheet" href="./speakers.css" />
     <link rel="stylesheet" href="./tv.css" />
   </head>
   <body class="fixed">

@@ -475,6 +475,15 @@ strong,
   box-shadow: 0 3px 10px #0004;
   z-index: 9;
 }
+/* 面板开着时提示条放在顶层（game.js 的 toast），先清掉浏览器给 popover 的默认样式。 */
+#toast[popover] {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  top: max(12px, 2.5%);
+  margin: 0;
+  border: 1px solid #ffe58a88;
+}
 #pause:not([hidden]) {
   position: absolute;
   inset: 0;
@@ -1179,7 +1188,7 @@ input::placeholder {
 #atlas canvas { width:150px; height:90px; display:block; border-radius:7px; image-rendering:pixelated }
 #atlas span {
   position:absolute; left:7px; bottom:7px; padding:0 6px; border-radius:7px;
-  background:#0b1d23c4; font-size:11px; line-height:17px; text-shadow:0 1px 0 #0b1d23;
+  background:#0b1d23c4; font-size:12.5px; line-height:18px; text-shadow:0 1px 0 #0b1d23;
 }
 .indoors #atlas span { position:static; background:none }
 #fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
@@ -1272,7 +1281,23 @@ input::placeholder {
   }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
+  /* 其余常用按钮的键，和 game.js 的键盘一致。 */
+  html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
+    display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
+    background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
+  }
+  html:not([data-couch],[data-gamepad]) #sneak::after { content:"Q" }
+  html:not([data-couch],[data-gamepad]) #quickBall::after { content:"R" }
+  html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
+  html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
+  /* 剧情框只有一个能选的按钮时，E 就是它。 */
+  html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
+  html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
+  /* 电脑上不画屏幕摇杆；真的用手指点了（data-touch）才出来。 */
+  html:not([data-touch]) #ui .stick { display:none }
 }
+@media (hover:none), (pointer:coarse) { html:not([data-couch],[data-gamepad])  #fieldMenuTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .popup-pages kbd { display:none } }
 .catchControls button:disabled { opacity:.66 }
 #ui > .catchControls { pointer-events:none }
 .catchControls button { pointer-events:auto; touch-action:manipulation }
@@ -1401,7 +1426,7 @@ body[data-shared-battle="1"] #loading.countdown {
 #reel.gold { color:#392714; background:#ffcf6b; box-shadow:0 0 25px #ffdc6e75 }
 .fishing .catchControls { display:none }
 #conversation { text-align:left; max-width:380px; margin:0 auto 16px; line-height:1.65 }
-#conversation h3, .wallet { color:#ffd981 }
+#conversation:not(.storyDialogue) h3, .wallet { color:#ffd981 }
 .wares { background:#0f242c; padding:14px; border-radius:12px }
 .wares p { font-size:14px; margin:4px 0; color:#c2dfdd }
 .wares small { color:#ffdf8d }
@@ -1549,7 +1574,7 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }
 #point canvas { width:96px; display:block; margin:12px auto; filter:drop-shadow(0 4px 10px #f6df9244) }
-#fieldSheet #point h3 { margin:12px 0 0; color:#ffdc91 }
+#fieldSheet #point:not(.storyDialogue) h3 { margin:12px 0 0; color:#ffdc91 }
 #point p { padding:14px; color:#d3e7d9; line-height:1.85; text-align:left; white-space:pre-line }
 #point .pointButtons { margin:2px 0 }
 #point .pointButtons button { min-width:40% }
@@ -1775,6 +1800,9 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
   background:#122c30e6; border:1px solid #90aaa266; color:#c6ffba; font-size:12px; opacity:0;
 }
 #saveFlash svg { width:14px; height:14px }
+/* 同屏时两角都是小地图和钱包，存档小标放在正上方；合屏只要一个，2P 的不画。 */
+html[data-couch] #saveFlash { left:0; right:0; width:max-content; margin:auto; top:max(10px,env(safe-area-inset-top)) }
+html[data-couch="2"] body[data-half] #saveFlash { display:none }
 #saveFlash.show { animation:saveFlash 1s ease-out }
 @keyframes saveFlash { 0% { opacity:0; transform:translateY(-4px) } 15%,70% { opacity:1; transform:none } 100% { opacity:0 } }
 #run { flex:0 0 46px; padding-inline:0 }
@@ -2264,8 +2292,8 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
   color:#f7f0db; box-shadow:0 5px 22px #10232a88; pointer-events:auto;
 }
 .storySpeaker {display:flex;align-items:center;gap:10px;min-height:30px}
-.storySpeaker canvas {width:44px;height:44px;image-rendering:pixelated}
-.storySpeaker strong {color:#ffe08c;font-size:17px}
+.storySpeaker canvas {width:48px;height:48px;image-rendering:pixelated}
+.storySpeaker strong {font-size:17px}
 .storySpeaker small {margin-left:auto;color:#d3e4dc;font-size:12px}
 .storyText {margin:7px 0 12px;min-height:2.8em;line-height:1.6;white-space:pre-line;text-align:left;font-size:clamp(16px,2.2vw,20px)}
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
@@ -2483,7 +2511,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet .regionMap { min-width:0; grid-template-rows:repeat(var(--map-rows),minmax(42px,auto)) }
 #fieldSheet .regionTile { margin:1px; padding:2px; gap:0; border-radius:5px }
 #fieldSheet .regionTile strong { font-size:clamp(10px,1.15vw,14px); overflow-wrap:anywhere }
-#fieldSheet .regionTile small { font-size:9px; white-space:normal }
+#fieldSheet .regionTile small { font-size:clamp(9px,.85vw,12px); white-space:normal }
 #fieldSheet .regionIcon { width:22px; height:22px }
 #fieldSheet #fullMap .mapGoalHint { max-height:92px }
 #fieldSheet #fullMap .mapGoalHint canvas { max-height:72px; width:auto }
@@ -2608,8 +2636,9 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
 #fieldSheet #point.storyDialogue, #fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
 .storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
-#fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; color:#ffd981; line-height:1.3 }
-#fieldSheet .storyDialogue header canvas { display:block; width:42px; height:42px; margin:0; border-radius:4px; border:1px solid #aaad86; background:#31514e }
+#fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; line-height:1.35 }
+#fieldSheet .storyDialogue header canvas { width:48px; height:48px; margin:0 }
+#fieldSheet .storyDialogue header canvas:not([hidden]) { display:block }
 #fieldSheet .storyDialogue .storyLine { padding:0; margin:8px 0 9px; min-height:2.7em; font-size:17px; line-height:1.7; color:#fff6dc; white-space:pre-line; text-align:left; overflow-wrap:anywhere }
 .storyDialogue footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:38px }
 .storyDialogue .storyCount { font-size:11px; color:#a6c5bb; margin-right:auto }
@@ -2687,18 +2716,20 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
    只能用透明：手柄选按钮时会跳过 visibility:hidden 和 pointer-events:none 的（pad.js 的 visible）。鼠标由 field.js 拦。 */
 body[data-talk=shared] :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }
 
-/* 对话里用手柄时，A、B 直接标在按钮上：A 跟着光标，B 固定在返回上。换回键盘、鼠标就不显示。
+/* 对话里用手柄时，A、B 直接标在按钮上：A 跟着光标，B 固定在返回上。同屏的座位用键盘时写键盘上的键（pad.js 的 COUCH_KEYS）。
    两边角各一个，光标停在返回上时两个都看得见。 */
 .storyDialogue .padOnly { display:none; font-size:13px; min-height:38px; padding:5px 12px; opacity:.85 }
-html[data-gamepad] .storyDialogue .padOnly:not([hidden]) { display:inline-block }
-html[data-gamepad] :is(#storyDialogue, .storyDialogue) button { position:relative; overflow:visible }
-html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after,
-html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before {
+html:is([data-gamepad],[data-couch]) .storyDialogue .padOnly:not([hidden]) { display:inline-block }
+html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button { position:relative; overflow:visible }
+html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button.pad-focus::after,
+html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button.talkBack::before {
   position:absolute; top:-9px; z-index:3; min-width:18px; border-radius:9px; color:#fff; font:800 11px/18px system-ui,sans-serif;
   text-align:center; letter-spacing:0; text-shadow:none; box-shadow:0 0 0 1.5px #10272c; pointer-events:none
 }
-html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:'A'; content:'A' / ''; left:-5px; background:#2c8442 }
-html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:'B'; content:'B' / ''; right:-5px; background:#c03a34 }
+html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:var(--key-a,'A'); content:var(--key-a,'A') / ''; left:-5px; background:#2c8442 }
+html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:var(--key-b,'B'); content:var(--key-b,'B') / ''; right:-5px; background:#c03a34 }
+html[data-couch="1"]:not([data-gamepad]) { --key-a:'F'; --key-b:'G' }
+html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 
 /* 进地图的小标题（titles.js）：第一次来是一张标题卡，以后只有一个小名牌。都不挡点击，可以照常走动。 */
 #episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
@@ -2780,8 +2811,15 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
 #townPlay[data-shape=small].show { animation:none }
+/* 一细条：标题、时间、一句话、按钮排成一行。赛跑放在最上面，不挡跑道近处的伙伴。 */
+#townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92vw,640px); padding:6px 12px }
+#townPlay[data-shape=small] :is(header,p,footer) { margin:0 }
+#townPlay[data-shape=small] footer button { min-height:32px }
+#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto }
+/* 两人在玩同一局：主机画正中的大面板，自己这块藏起来（town_shared.js）。 */
+body[data-town-shared] #townPlay { visibility:hidden }
 #townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
-#townBar { bottom:max(18px,env(safe-area-inset-bottom)); max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+#townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
@@ -2789,7 +2827,10 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 body[data-half=left] :is(#townPlay,#townBar) { left:25% }
 body[data-half=right] :is(#townPlay,#townBar) { left:75% }
 body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
-body[data-half] #townPlay[data-shape=small] { width:min(43vw,390px) }
+body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43vw,460px) }
+/* 半边屏幕窄，最上面的角上是小地图：细条往中线靠。 */
+body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:none }
+body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:none }
 body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
 body[data-half] #townBar { max-width:46vw }
 .townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
@@ -2797,3 +2838,4 @@ body[data-half] #townBar { max-width:46vw }
 
 /* 小活动的面板开着：提示条挪到面板上方，不被压住。 */
 :has(#townPlay.show) #toast { top:max(12px,calc(50vh - 340px)); z-index:59 }
+body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }

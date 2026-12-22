@@ -8,7 +8,8 @@ import {map,art,tile,width,height,index,region,requested,indoor,view,model,effec
 import {L as LAYER} from './terrain.js'
 // 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
-let rewardTimer=0
+let rewardTimer=0, rewardAt=0
+const REWARD_HOLD=700
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
 // 手记里的人物卡片（people.js）。
@@ -24,6 +25,8 @@ import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
 import {grannyPortrait} from './fog_art.js'
+// 谁在说话：颜色、头像、名牌（speakers.js 的表）。
+import * as speakers from './speakers.js'
 import * as school from './school.js'
 // 枫桥镇的小活动面板、坐小火车的提示条（town_games.js）。
 import * as townUi from './town_games.js'
@@ -220,13 +223,21 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   }
   if(!pages.length)pages.push([name,''])
   $('sheetBody').innerHTML='<section id="'+id+'" class="storyDialogue"><header>'+
-    (form?imageTag(form):'')+'<h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
+    '<canvas width="48" height="48" hidden></canvas><h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
     '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
     '<div class="storyChoices" hidden></div>'+
     // 只有用手柄时才露出来，告诉他 B 能返回；约战问候看完就开打，没有返回。
     (id==='gymGreeting'?'':'<button class="talkBack padOnly">返回</button>')+'</footer></section>'
   const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
+  // 连按确认翻到选项这一步时先停半拍，免得顺手选中（和剧情对话的 CHOICE_HOLD 一样，一直连按就一直不算）。
+  let openAt=0
+  options.addEventListener('click',e=>{
+    if(performance.now()>=openAt)return
+    openAt=performance.now()+CHOICE_HOLD
+    e.stopImmediatePropagation()
+    e.preventDefault()
+  },true)
   if(choices.length===1||optional){
     const later=document.createElement('button')
     later.textContent='稍后再说'
@@ -237,7 +248,7 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   let at=0
   const paint=()=>{
     if(sheetTalk?.box===box)sheetTalk.at=at
-    box.querySelector('h3').textContent=pages[at][0]
+    showSpeaker(box,'h3',pages[at][0],name,form)
     box.querySelector('.storyLine').textContent=pages[at][1]
     box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
     next.textContent=at<pages.length-1||choices.length?'继续　›':endLabel||'结束对话'
@@ -249,12 +260,18 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     options.hidden=false
     if(back&&options.querySelector('.talkBack'))back.hidden=true
     pad.clear()
+    openAt=performance.now()+CHOICE_HOLD
+    // 「继续」收起后光标别丢：键盘接着就能用方向键选（手柄下一帧自己会找）。
+    if(!document.documentElement.dataset.couch)options.querySelector('button')?.focus({preventScroll:true})
     return true
   }
   next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
+  // 点对话的文字也能翻页，和剧情对话一样。
+  box.querySelector('.storyLine').onclick=()=>{ if(at<pages.length-1)advance() }
   const back=box.querySelector('.padOnly')
   if(back)back.onclick=()=>sheet.close()
-  sheetTalk={id,box,at,advance,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
+  lastWho=''
+  sheetTalk={id,box,at,advance,title:name,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
   fillIcons()
   if(!sheet.open)sheet.showModal()
@@ -315,7 +332,7 @@ function updateLife(a) {
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
     if($('inventory')) {
-      if($('inventory').dataset.items!==shopUi.inventoryKey(a)) inventory(a)
+      if($('inventory').dataset.items!==shopUi.inventoryKey(a)) keepFocus($('inventory'),()=>inventory(a))
       shopUi.tickInventory(a)
     }
   }
@@ -329,7 +346,8 @@ function updateLife(a) {
     return
   }
   if(sheet.dataset.talk===String(panel.id)) return
-  const buyFocus=pad.marked()?.dataset.buy
+  // 买完重画：光标（手柄或键盘）留在刚买的那一行，可以接着买。
+  const padBuy=pad.marked()?.dataset.buy, buyFocus=padBuy??document.activeElement?.dataset?.buy
   sheet.dataset.talk=panel.id
   if(!panel.message) beep(panel.offers||panel.goods?'shopBell':'talk',0,0,{voice:'person'})
   if(!panel.offers && !panel.goods){
@@ -340,7 +358,8 @@ function updateLife(a) {
   if(panel.offers){
     shop(a,panel)
     const focused=buyFocus!==undefined&&$('shop').querySelector('[data-buy="'+buyFocus+'"]:not(:disabled)')
-    if(focused)pad.mark(focused)
+    if(focused&&padBuy!==undefined)pad.mark(focused)
+    else if(focused)focused.focus({preventScroll:true})
   }
   else if(panel.goods) {
     const [name,cost,description]=panel.goods
@@ -349,7 +368,11 @@ function updateLife(a) {
     $('purchase').disabled=a.coins<cost
     $('purchase').onclick=()=>{ $('purchase').disabled=true; send('buy',panel.id) }
   }
-  if(!sheet.open) sheet.showModal()
+  if(!sheet.open){
+    sheet.showModal()
+    // 浏览器会把焦点给第一个「购买」；停在返回，免得开店时多按一下就花了钱（手柄也是这样）。
+    if(document.activeElement?.matches('[data-buy], #purchase')) $('closeSheet').focus({preventScroll:true})
+  }
 }
 
 function gateShown(i) {
@@ -512,7 +535,8 @@ function promptNear(x,y) {
     })
   }
   // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
-  if(!indoor) {
+  // 人就在身边（不到一格半）时先说话，树和石头不抢。
+  if(!indoor && !offers.some(o=>o.kind==='talk' && o.d<30)) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
     // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
@@ -637,6 +661,17 @@ const MENU_PAGES = [
   ['bag','背包',backpack], ['wardrobe','衣柜',openWardrobe], ['team','队伍',openBook], ['journal','手记',guide],
   ['map','地图',openMap], ['settings','设置',settings],
 ]
+// 面板的内容重画前后，光标留在同一个控件上（手柄的高亮框或键盘焦点）；那个控件没了就不管。
+function keepFocus(box,redraw) {
+  const mark=pad.marked(), at=box.contains(mark)?mark:box.contains(document.activeElement)?document.activeElement:null
+  const data=at&&Object.entries(at.dataset).find(([k])=>!['pad','paged'].includes(k))
+  const key=at&&(at.id?'#'+at.id:data&&'[data-'+data[0].replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+CSS.escape(data[1])+'"]')
+  redraw()
+  const next=key&&box.querySelector(key)
+  if(!next||next.disabled)return
+  if(at===mark)pad.mark(next)
+  else next.focus({preventScroll:true})
+}
 export function menuPage() {
   const sheet=$('fieldSheet')
   if(!sheet?.open || !$('sheetBody').querySelector('#camp, #wardrobe, #wildList, #guide, #fullMap, #prefs')) return null
@@ -654,8 +689,8 @@ export function openMenu(page='bag') {
   const previous=pages[(current+pages.length-1)%pages.length][0]
   const next=pages[(current+1)%pages.length][0]
   for(const tab of $('fieldMenuTabs').children){
-    if(tab.dataset.menuPage===previous) tab.dataset.shoulder='LB'
-    else if(tab.dataset.menuPage===next) tab.dataset.shoulder='RB'
+    if(tab.dataset.menuPage===previous) tab.dataset.shoulder=pad.keyName('LB')
+    else if(tab.dataset.menuPage===next) tab.dataset.shoulder=pad.keyName('RB')
     else delete tab.dataset.shoulder
     tab.hidden=tab.dataset.menuPage==='journal' && !state.scene.trip
     const selected=tab.dataset.menuPage===page
@@ -665,7 +700,18 @@ export function openMenu(page='bag') {
   entry[2]()
   $('sheetBody').scrollTop=0
   if(!sheet.open)sheet.showModal()
-  else if(document.activeElement.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+  // 浏览器总把焦点给第一个标签（背包）：挪到正开着的这一页。
+  if(document.activeElement?.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
+}
+// 在手柄和键盘之间换了：把开着的界面上写的键改过来。
+export function keysChanged() {
+  pad.refreshKeycaps()
+  if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
+  if(!$('fieldMenuTabs')) return
+  const at=[...$('fieldMenuTabs').children].filter(tab=>!tab.hidden), now=at.findIndex(tab=>tab.getAttribute('aria-current')==='true')
+  if(now<0) return
+  at[(now+at.length-1)%at.length].dataset.shoulder=pad.keyName('LB')
+  at[(now+1)%at.length].dataset.shoulder=pad.keyName('RB')
 }
 export function turnMenu(dir) {
   const current=menuPage()
@@ -744,9 +790,11 @@ export function mount(ui, transmit, message, sound, icon) {
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
 }
-export function dismissReward() {
+// force 为假是按确认键收的：刚弹出来的那一下多半是还在连按投球，不收，让人看清收服了谁。
+export function dismissReward(force=true) {
   const box=$('catchReward')
   if(!box?.classList.contains('show')) return false
+  if(!force && performance.now()-rewardAt<REWARD_HOLD) return true
   clearTimeout(rewardTimer)
   box.classList.remove('show')
   return true
@@ -760,11 +808,12 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
     box=document.createElement('div')
     box.id='catchReward'
     box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
-      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad">A 继续</small></div>'
+      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad"></small></div>'
     // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
     box.querySelector('.cr-card').onclick=dismissReward
     document.body.appendChild(box)
   }
+  box.querySelector('.cr-gamepad').textContent=pad.keyName('A')+' 继续'
   const tier=Object.hasOwn(RARITY_LABELS,rarity)?rarity:rare?'very-rare':'normal'
   const first=count===2, big=first||fresh||shiny||tier!=='normal'
   const name=map.forms?.[key]||map.names[key]
@@ -797,6 +846,7 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
   if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
   else if(source) beep('caught')
   clearTimeout(rewardTimer)
+  rewardAt=performance.now()
   rewardTimer=setTimeout(dismissReward,tier==='legendary'||tier==='mythical'?7000:big?5600:3200)
 }
 export function update(s,me) {
@@ -1004,14 +1054,14 @@ export function showPortrait(canvas,key,paint) {
 export function battleUI(ui,a,transmit) {
   if(a.trial){
     const control=a.canRetreat===false?'<small class="gymMatchRule">馆主战 · 无法撤退</small>':
-      '<button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button>'
+      '<button id="retreat" data-pad="'+pad.keyName('Start')+'" aria-label="撤退（'+(pad.keyName('Start')==='Start'?'手柄 Start':pad.keyName('Start'))+'）">撤退</button>'
     ui.insertAdjacentHTML('beforeend','<section id="encounterBar"><div><strong>'+a.trial+'</strong><small id="trialPhase"></small><small id="battleMoney"></small></div>'+control+'</section>')
     if($('retreat')) $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
     return
   }
   ui.insertAdjacentHTML('beforeend',
     '<section id="encounterBar"><div><strong>'+map.forms[a.key]+'　Lv.'+a.level+'</strong>'+
-    '<small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="Start" aria-label="撤退（手柄 Start）">撤退</button></section>')
+    '<small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="'+pad.keyName('Start')+'" aria-label="撤退（'+(pad.keyName('Start')==='Start'?'手柄 Start':pad.keyName('Start'))+'）">撤退</button></section>')
   $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
 }
 export function updateBattle(a) {
@@ -1400,7 +1450,8 @@ function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-function guide(tab='next'){
+function guide(tab='next'){ keepFocus($('sheetBody'),()=>drawGuide(tab)) }
+function drawGuide(tab){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+skyName(a.sky,look(region))+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
@@ -1498,6 +1549,7 @@ function closeStory() {
   storyPoint=null
   storyLine=0
   const box=$('storyDialogue')
+  lastWho=''
   // 清空：留着的旧按钮会和对话卡里的同名。
   if(box){box.hidden=true;box.textContent=''}
   showPhoto(null)
@@ -1519,14 +1571,45 @@ export function talkInfo() {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
     return {id:storyPoint.id,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
-      ...talkButtons(storyLine===last?box:null),face:talkFace(box)}
+      ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(storyPoint.dialogue[storyLine]?.speaker||storyPoint.title,storyPoint.title)}
   }
   const t=sheetTalk
   if(!t||!sheet?.open||!t.box.isConnected)return null
   const options=t.box.querySelector('.storyChoices'), open=!options.hidden
-  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box)}
+  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box),speaker:speakerNow(t.rows[t.at].split('\n')[0],t.title)}
 }
 const storyRows=new WeakMap()
+// ---- 谁在说话 ----
+let lastWho='', spokenBy={who:null,since:0}
+const whoIs=(name,title,form)=>speakers.describe(name,title,{players:state?.players,scene:state?.scene,cards:index?.people,forms:map?.forms,form})
+// 名字后面的小标：同屏写 1P / 2P，单人只在自己说话时写「你」。
+const seatMark=who=>who.kind!=='player'?'':document.documentElement.dataset.couch?(who.seat===seat?document.documentElement.dataset.couch:3-document.documentElement.dataset.couch)+'P':who.seat===seat?'你':''
+const speakerNow=(name,title)=>{const who=whoIs(name,title);return {kind:who.kind,name:who.name,color:who.color,mark:seatMark(who)}}
+function showSpeaker(box,tag,name,title,form) {
+  const who=whoIs(name,title,name===title?form:null), key=who.kind+name
+  const changed=lastWho!==key
+  lastWho=key
+  speakers.dress(box,box.querySelector('header'),box.querySelector(tag),who,seatMark(who),changed)
+  drawFace(box.querySelector('header canvas'),who,form)
+}
+// 头像：人、换了衣服的人、伙伴、自己画的，都没有就写名字的第一个字。旁白和地点说明不画（地点自带伙伴的照画）。
+function drawFace(canvas,who,form) {
+  let look=who.look
+  if(who.kind==='narrator'||who.kind==='scene')look=form||null
+  canvas.hidden=look==null&&who.kind!=='person'
+  if(canvas.hidden)return
+  if(look==null)return speakers.initial(canvas,who)
+  if(look==='granny')return grannyPortrait(art,canvas)
+  if(look[0]==='@'){if(!villager(canvas,look.slice(1))&&!villager(canvas,who.name))speakers.initial(canvas,who);return}
+  if(typeof look==='string'){
+    if(showPortrait(canvas,look,portrait))return
+    // 图还没载进来：先写名字，载好再换。
+    if(who.color)speakers.initial(canvas,who)
+    if(ids[look]!=null)art.loadWild([look],['Idle']).then(()=>canvas.isConnected&&showPortrait(canvas,look,portrait)).catch(()=>{})
+    return
+  }
+  portrait(canvas,Array.isArray(look)?art.dressed(...look):typeof look==='object'?art.dressed(look.look,look.outfit,look.accessories):look,false)
+}
 const talkFace=box=>box.querySelector('header canvas:not([hidden])')
 function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button')]:[]
@@ -1599,23 +1682,9 @@ function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
-  const who=state.players.find(p=>p.name===row.speaker)
-  box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
+  box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
-  const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'槐叔':8,
-    '海生婶':art.dressed(3,'baker'),'阿满':art.dressed(0,'explorer'),'老船工':art.dressed(4,'fisher'),
-    // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
-    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker] ?? north.portraitLook(row.speaker,art)
-  // 赤岩谷的村民是 valley.js 自己画的。
-  if(!who && villager(cv,row.speaker))cv.hidden=false
-  else if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
-  else if(row.speaker==='栖婆婆'){cv.hidden=false;grannyPortrait(art,cv)}
-  else if(['电龙','水君','拉普拉斯','双弹瓦斯','阿影','九尾'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing','阿影':'gengar','九尾':'ninetales'}[row.speaker]
-    if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
-  }
-  box.querySelector('strong').textContent=row.speaker||point.title
+  showSpeaker(box,'strong',row.speaker||point.title,point.title)
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text
   if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
@@ -1747,7 +1816,8 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
 // 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x)
+export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
 
 // ---- 手柄按 A / 谁在说话 ----
 // A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。
@@ -1758,9 +1828,15 @@ export function talkNext() {
 }
 // 正在显示的这句是谁说的，给画面标感叹号用；spot 是在哪个地点聊。自己人和旁白的 who 是空的。没在对话时为 null。
 function talkNow() {
-  let who='', spot=''
+  const now=speakingNow()
+  if(!now)spokenBy={who:null,since:0}   // 聊完了：下次开口再跳
+  return now
+}
+function speakingNow() {
+  let who='', spot='', title=''
   if(storyActive()&&storyPoint){
-    who=storyPoint.dialogue[storyLine]?.speaker||storyPoint.title
+    title=storyPoint.title
+    who=storyPoint.dialogue[storyLine]?.speaker||title
     spot=storyPoint.id
   }else{
     const t=sheetTalk
@@ -1768,5 +1844,8 @@ function talkNow() {
     who=t.rows[t.at].split('\n')[0]
     if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
-  return {spot,who:who==='旁白'||state?.players.some(p=>p?.name===who)?'':who}
+  const now=whoIs(who,title), talking=now.kind==='player'||now.kind==='person'
+  // since：这个人开口的时刻，地图上的人跟着轻轻跳一下（speakers.js 的 hop）；跨页可比。
+  if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
+  return {spot,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
 }
