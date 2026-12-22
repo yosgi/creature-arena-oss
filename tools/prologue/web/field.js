@@ -1585,6 +1585,7 @@ function drawFace(canvas,who,form) {
   if(canvas.hidden)return
   if(look==null)return speakers.initial(canvas,who)
   if(look==='granny')return grannyPortrait(art,canvas)
+  if(look[0]==='@'){if(!villager(canvas,look.slice(1))&&!villager(canvas,who.name))speakers.initial(canvas,who);return}
   if(typeof look==='string'){
     if(showPortrait(canvas,look,portrait))return
     // 图还没载进来：先写名字，载好再换。

@@ -14,7 +14,8 @@ BOX = '#20383f'      # 对话框的底色（style.css 的 #storyDialogue）
 # 会在同一段故事里说话的人；加新剧情时把名单写进来，就会一起核对。
 SCENES = ('乔叔 海音 电龙 小穗', '阿牧 阿响 小芒 海音', '棉婆婆 老杜 团嫂 小豆', '铃野 小穗', '阿穗 阿麦 阿枫',
           '水君 拉普拉斯 黑衣人', '栖婆婆 双弹瓦斯 槐叔 雾见 海音', '海生婶 老船工 阿满 黑衣人头目 黑衣人',
-          '小穗 豆包 阿影', '木伯 铁叔 小棠 秋嫂 暖婆婆 岚')
+          '小穗 豆包 阿影', '木伯 铁叔 小棠 秋嫂 暖婆婆 岚', '绯婆婆 阿禄 阿谷 孩子 旅人 九尾',
+          '林知夏 糖饼婆婆 小画家 坐过站的爷爷')
 # 三种色弱看到的颜色（Machado 2009，完全缺失）。
 SIGHT = {
     'normal': ((1, 0, 0), (0, 1, 0), (0, 0, 1)),
@@ -85,7 +86,7 @@ class Colors(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('node'), 'needs node')
 class WhoIsTalking(unittest.TestCase):
-    CTX = "const ctx={players:[{name:'小林',look:0},{name:'海音',look:3}],scene:{people:[[0,'阿澄',2]],gymStaff:[{name:'学徒',look:4}],trip:{spots:[{name:'馆主宿岩',trainer:13},{name:'旧木牌'}]}},cards:{x:{name:'木伯',look:'north_mubo'}},forms:{pidgey:'波波'}};"
+    CTX = "const ctx={players:[{name:'小林',look:0},{name:'海音',look:3}],scene:{people:[[0,'阿澄',2]],gymStaff:[{name:'学徒',look:4}],trip:{spots:[{name:'馆主宿岩',trainer:13},{name:'旧木牌'}]}},cards:{x:{name:'守桥人',look:'machamp'}},forms:{pidgey:'波波'}};"
 
     def who(self, *args):
         return js(self.CTX + 'return t.describe(' + ','.join(json.dumps(a) for a in args) + ',ctx)')
@@ -104,8 +105,8 @@ class WhoIsTalking(unittest.TestCase):
         self.assertEqual(self.who('乔叔的来信', '乔叔的来信')['kind'], 'scene')
 
     def test_faces_come_from_the_scene_the_journal_and_the_dex(self):
-        self.assertEqual([self.who(n, '')['look'] for n in ('阿澄', '学徒', '宿岩', '木伯', '波波', '乔叔', '谁')],
-                         [2, 4, 13, 'north_mubo', 'pidgey', 10, None])
+        self.assertEqual([self.who(n, '')['look'] for n in ('阿澄', '学徒', '宿岩', '守桥人', '波波', '乔叔', '谁')],
+                         [2, 4, 13, 'machamp', 'pidgey', 10, None])
 
     def test_the_hop_ends_and_never_goes_down(self):
         got = js('return [-5,0,100,150,300,450,619,620,9999].map(ms=>t.hop(1000,1000+ms))')

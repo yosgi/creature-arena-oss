@@ -1,7 +1,7 @@
 // 谁在说话：名字 → 颜色和头像。对话框的名牌和边、选项的边、头顶的感叹号、手记的人物卡都从这里取。
 // 新剧情不用登记：表里没有的名字自动从 PALETTE 里固定分到一个颜色，头像从居民、人物卡、地点或图鉴里找（faceOf）。
 // 想给常出场的人定一个颜色，就在 SPEAKERS 加一行；look 可以不写，照样去找。color 都是浅色：名牌上压深色字（INK），test_speakers.py 核对对比度和色弱下的区别。
-// look：人物外观号，换了衣服的写 [外观号, 衣服]；伙伴写形态名；granny 是自己画的头像（fog_art.js）。
+// look：人物外观号，换了衣服的写 [外观号, 衣服]；伙伴写形态名；granny 是自己画的头像（fog_art.js）；@名字 是赤岩谷自己画的村民（valley.js 的 portrait）。
 export const INK = '#10242b'
 // 两位主角用游戏里一直在用的 1P 金、2P 蓝（头顶名字、光标、键位小标都是这两种）。
 export const PLAYER_COLORS = ['#ffe58a', '#9beaff']
@@ -25,21 +25,32 @@ export const SPEAKERS = {
   电龙: { color: '#ffc02e', look: 'ampharos' },
   拉普拉斯: { color: '#51a6cc', look: 'lapras' },
   黑衣人: { color: '#dae1d7', look: 14 },
-  黑衣人头目: { color: '#8f97b8' },
+  黑衣人头目: { color: '#8f97b8', look: 15 },
   栖婆婆: { color: '#949bf8', look: 'granny' },
   双弹瓦斯: { color: '#e6a0f1', look: 'weezing' },
   槐叔: { color: '#adc07a', look: 8 },
   雾见: { color: '#9cadbd' },
-  海生婶: { color: '#fc9daf' },
-  老船工: { color: '#a8b788' },
-  阿满: { color: '#dba565' },
-  豆包: { color: '#eba753' },
-  阿影: { color: '#b59af0' },
-  木伯: { color: '#bea17a' },
-  铁叔: { color: '#db8356' },
-  小棠: { color: '#fe9dcb' },
-  秋嫂: { color: '#b7d68b' },
-  暖婆婆: { color: '#bcb6ee' },
+  海生婶: { color: '#fc9daf', look: [3, 'baker'] },
+  老船工: { color: '#a8b788', look: [4, 'fisher'] },
+  阿满: { color: '#dba565', look: [0, 'explorer'] },
+  豆包: { color: '#eba753', look: 3 },
+  阿影: { color: '#b59af0', look: 'gengar' },
+  木伯: { color: '#bea17a', look: 6 },
+  铁叔: { color: '#db8356', look: [6, 'knight'] },
+  小棠: { color: '#fe9dcb', look: [3, 'rose_dress'] },
+  秋嫂: { color: '#b7d68b', look: [7, 'green_dress'] },
+  暖婆婆: { color: '#bcb6ee', look: 13 },
+  绯婆婆: { color: '#e9bfb2', look: '@绯婆婆' },
+  阿禄: { color: '#d3a748', look: '@阿禄' },
+  阿谷: { color: '#9cce88', look: '@阿谷' },
+  孩子: { color: '#b9f7d7', look: '@孩子' },
+  旅人: { color: '#a5aab5', look: '@旅人' },
+  借住的旅人: { color: '#a5aab5', look: '@旅人' },
+  九尾: { color: '#fcaf07', look: 'ninetales' },
+  林知夏: { color: '#a1cebb' },
+  糖饼婆婆: { color: '#ed809a' },
+  小画家: { color: '#ffb095' },
+  坐过站的爷爷: { color: '#8ca0e7' },
   岚: { color: '#79c2a1' },
   宿岩: { color: '#d0a08a' },
   苔衣: { color: '#9ed07a' },
