@@ -425,7 +425,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
   }
   if (e.bow > .01) {
     const bw = Math.round(w / 2 / 8) * 8, bh = Math.round(h * .3 / 8) * 8
-    c.globalAlpha = .6 * e.bow
+    c.globalAlpha = .48 * e.bow
     // 彩虹很远：镜头走一大段，它只挪一点点。
     c.drawImage(bowSprite(bw, bh), x - 10 - clamp(x / (map.rows[0].length * 24)) * 20, y + h * .1, w + 40, bh * 2)
   }
