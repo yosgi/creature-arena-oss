@@ -488,7 +488,7 @@ class Godot(unittest.IsolatedAsyncioTestCase):
         f.add_mon(0,member('sentret',3,9))
         m=f.spawn(9,center(32,24),'squirtle')
         m['level']=4
-        for count, health in [(1,.75),(2,.90),(3,1.0)]:
+        for count, health in [(1,.55),(2,.90),(3,1.0)]:
             f.party[0]=list(range(count))
             f.start(0,m)
             fight=f.fights[0]

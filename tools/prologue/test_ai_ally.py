@@ -55,7 +55,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fight.game.meta['mounted'], [False, True])
         self.assertEqual(fight.game.assist, [False, True])
         foe = fight.game.spec['parties'][1][0]
-        self.assertAlmostEqual(foe['health'], wild_health(len(active_slots(f, 0)))*WILD_ALLY_HEALTH)
+        self.assertAlmostEqual(foe['health'], wild_health(len(active_slots(f, 0)), f.books[0][0]['level'])*WILD_ALLY_HEALTH)
         self.assertEqual(foe['strength'], WILD_ALLY_STRENGTH)
         self.room.presence()
         self.assertEqual(fight.game.assist, [False, True])

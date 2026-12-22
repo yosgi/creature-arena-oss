@@ -33,7 +33,7 @@ COOP_TUNING={
 GYM_RULES={'tide':'tide','tide_rematch':'tide','wind':'wind','wind_rematch':'wind','maple':'bento'}
 # 对面也是两个人一起上的道馆：第二席的伙伴、等级，以及两只各分到多少生命预算和攻击倍率。
 # 枫桥的双胞胎一人一只（阿穗的炽枫鹿、阿麦的枫铃鼠），互相喂便当；数值由 balance_report.py --only=maple 校准。
-TWINS={'maple':dict(form='mapleling',level=12,health=(.36,.36),strength=(1.0,1.0))}
+TWINS={'maple':dict(form='mapleling',level=12,health=(.32,.32),strength=(1.0,1.0))}
 
 
 def coop_budget(spot,power):

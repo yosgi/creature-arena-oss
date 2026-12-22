@@ -326,9 +326,11 @@ class FieldTest(unittest.TestCase):
         m=f.wild[ident]
         for key in ('pichu','sentret','mareep'):
             f.add_mon(0,member(key,3,TOWN))
-        for size,health in [(1,.75),(2,.90),(3,1.0),(4,1.0)]:
-            with self.subTest(size=size):
+        # 一只伙伴 1–2 级时对手只有五成半体力（刚出门），长到 3 级回到平常的数。
+        for size,level,health in [(1,1,.55),(1,2,.55),(1,3,.75),(2,3,.90),(3,3,1.0),(4,3,1.0)]:
+            with self.subTest(size=size,level=level):
                 f.party[0]=list(range(size))
+                f.books[0][0]['level']=level
                 grade=next(w[18] for w in f.view(0)['wild'] if w[0]==ident)
                 self.assertEqual(difficulty(f,0,m['key'],m['level'],health=health),grade)
                 f.act(0,'challenge',ident)

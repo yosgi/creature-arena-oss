@@ -23,6 +23,8 @@ from regions import (ROADWORKS, MAPS, SITES, TOWN, Z, GATES, ROOMS, NAMES, OUTDO
 POPULATION = 36
 # 野战按实际能出战的伙伴数量恢复野生体力；开局独战保留原有的保护。
 WILD_HEALTH_BY_TEAM = (.75, .90, 1.0)
+# 刚出门：只有一只伙伴、还没到 3 级。原来小火龙带队第一场十场输七场，头几场野战不该是输着开始的。
+FIRST_STEPS_LEVEL, FIRST_STEPS_HEALTH = 2, .55
 # 单人模式的 AI 同伴一起打时，野生伙伴的体力和攻击倍率。用 balance_report.py --battles --only=wild 校准：
 # 时长和自己打差不多（约 25 秒），剩余体力稍多；同伴等级落后、少一只伙伴时也不比自己打更难。
 WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH = 1.7, 1.2
@@ -131,13 +133,15 @@ def walk_speed(sneak, run=False, bread=False):
 
 
 
-def wild_health(team_size):
+def wild_health(team_size, level=99):
+    if team_size == 1 and level <= FIRST_STEPS_LEVEL:
+        return FIRST_STEPS_HEALTH
     return WILD_HEALTH_BY_TEAM[team_size - 1]
 
 
-def ally_foe(m, team_size):
+def ally_foe(m, team_size, level=99):
     """AI 同伴一起打时的野生伙伴：体力和攻击都加强。"""
-    return dict(unit(m,wild_health(team_size)*WILD_ALLY_HEALTH),strength=WILD_ALLY_STRENGTH)
+    return dict(unit(m,wild_health(team_size,level)*WILD_ALLY_HEALTH),strength=WILD_ALLY_STRENGTH)
 
 
 # 推着摇杆直走时撞上边角：旁边这么近（像素）有路，就顺着边滑过去（木栈道一阶一阶的，拐角很多）。
@@ -439,7 +443,7 @@ class Field(Gyms, NorthStory, Reins, Expedition, Signposts, FieldSkills, Chapter
         partner = self.books[i][p['slot']]
         slots=active_slots(self,i)
         ally=self.companion_joins(i)
-        lineup=[unit(partner),ally_foe(m,len(slots)) if ally else unit(m,wild_health(len(slots)))]
+        lineup=[unit(partner),ally_foe(m,len(slots),partner['level']) if ally else unit(m,wild_health(len(slots),partner['level']))]
         fight=self.fights[i]=Encounter(partner,m,lineup)
         fight.host=i
         fight.seats=[i]
@@ -1265,7 +1269,7 @@ class Field(Gyms, NorthStory, Reins, Expedition, Signposts, FieldSkills, Chapter
         self.ensure_wild_day(z)
         nearby = []
         with_ally = self.companion_joins(i)
-        health = wild_health(len(active_slots(self,i)))*(WILD_ALLY_HEALTH if with_ally else 1)
+        health = wild_health(len(active_slots(self,i)),self.books[i][self.players[i]['slot']]['level'])*(WILD_ALLY_HEALTH if with_ally else 1)
         strength = WILD_ALLY_STRENGTH if with_ally else 1
         for m in self.local[z].values():
             u,v = m['pos']
