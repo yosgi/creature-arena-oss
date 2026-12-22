@@ -124,9 +124,14 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(self.field.walk_to[seat])
 
     def test_roundtrip_and_independent_rooms(self):
+        import school_story
+        import valley_story
         from journey import GYM_STAFF
         f=self.field
         f.seen[0].update({key:'胜利' for key in GYM_STAFF})
+        f.flags[school_story.DONE]='1' # 旧校舍的蓝门要等故事开始才推得开
+        f.flags[valley_story.FOX]=valley_story.STOP # 走进赤岩谷的村子会先遇上开场对话
+        f.bay_hold_shut=lambda z:False              # 黑衣人走了以后，沉船的舱口才放人进
         for z,gates in enumerate(GATES):
             for n,gate in enumerate(gates):
                 self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(5,7))

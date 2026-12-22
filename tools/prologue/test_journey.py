@@ -292,6 +292,18 @@ class Journey(unittest.TestCase):
         self.do('raikou','fight')
         f.finish(0,'retreat')
 
+    def test_every_other_rain_is_a_shower(self):
+        """小雨那一段隔一轮下成阵雨；别的天气不变，湖区等水君时补的雨也还是小雨。"""
+        from journey import SKY, SKY_SPAN, SKY_START
+        f = self.f
+        skies = []
+        for cycle in range(4):
+            for k in range(len(SKY)):
+                f.now = SKY_START-f.life.offset+cycle*sum(SKY_SPAN)+sum(SKY_SPAN[:k])+1
+                f.start_weather()
+                skies.append(f.sky)
+        self.assertEqual([*SKY, *('阵雨' if s == '小雨' else s for s in SKY)]*2, skies)
+
     def test_raikou_comes_with_one_storm_in_five(self):
         """雷公只在雷雨天出现，每场 20%；同一场只掷一次，读档重算天气也不重掷。"""
         f=self.f

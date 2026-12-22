@@ -603,6 +603,7 @@ class Expedition(Release):
         if step==self.sky_step:return
         self.sky_step=step
         self.sky='小雨' if wet and SKY[k] not in LAKE_RAIN else SKY[k]
+        if SKY[k]=='小雨' and int(cycle)%2:self.sky='阵雨' # 隔一轮下得大一点，规则上和小雨一样
         if self.sky=='雷雨' and self.raikou_comes(int(cycle)):
             self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1

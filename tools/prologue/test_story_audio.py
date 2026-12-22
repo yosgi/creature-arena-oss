@@ -366,6 +366,29 @@ class StoryAudio(unittest.TestCase):
         self.assertGreater(r['m_warm']['long'], .6)
         self.assertGreater(r['m_tense']['drums'], 3)
 
+    def test_the_town_changes_instruments_without_restarting(self):
+        """枫桥镇：四个街区是同一首曲子、同一个场景键，只换乐器，而且等到下一个乐句才换；晨芽生物楼里是另一首。"""
+        r = self.node("""
+          const a=await import(AU), s=await import(SM)
+          const at=(x,y,id='maple_bridge')=>s.townSound(id,[x*24,y*24])
+          const scene=t=>({mode:'field',region:14,music:{family:'town',variant:'station'},...t})
+          const places=[at(30,20),at(12,22),at(40,38),at(50,24)], N=places.map(t=>a.normalize(scene(t),null))
+          const lead=(song,b)=>[...new Set(a.barEvents(song,b).flat().filter(e=>e.midi&&['keys','nylon','marimba','pluck'].includes(e.inst)&&e.vel>.6).map(e=>e.inst))]
+          const songs=N.map(n=>lead(a.makeSong(n),2)[0])
+          const moving=a.makeSong({...N[0]}); const seq=[2,3,4,5,6].map(b=>{if(b===4)moving.sc.voice='park';return lead(moving,b)[0]})
+          const lab=a.normalize({mode:'field',region:60,...at(5,5,'room.sprout_lab')},null)
+          const chordOnly=['soft','warm','airy','glass','dark','glassy'], bad=[]            // 只能弹和弦的音色不能当主奏、琶音
+          for(const n of [...N,lab]){const song=a.makeSong(n);for(let b=0;b<64;b++)for(const e of a.barEvents(song,b).flat())if(chordOnly.includes(e.inst)!==Array.isArray(e.notes))bad.push(e.inst)}
+          out({bad,keys:new Set(N.map(n=>n.key)).size,songs,seq,lab:[lab.tune,lab.beds],else:at(1,1,'ranch'),voices:N.map(n=>n.voice)})
+        """)
+        self.assertEqual([], r['bad'])
+        self.assertEqual(1, r['keys'])
+        self.assertEqual(['', 'market', 'park', 'modern'], r['voices'])
+        self.assertEqual(['keys', 'nylon', 'marimba', 'pluck'], r['songs'])
+        self.assertEqual(['keys', 'keys', 'keys', 'keys', 'marimba'], r['seq'])
+        self.assertEqual(['sprout', []], r['lab'])
+        self.assertIsNone(r['else'])
+
     def test_only_one_tune_sounds_at_a_time(self):
         """换曲：旧的几乎听不见了，新的才出第一个音；连着换几次也只有最后要的那一首；停音乐（进战斗）很快就没声；
         打完回来是同一片区域的曲子，从上次那一句接着放。"""
