@@ -514,7 +514,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         // 拍过合照就认得人了：走近时尾巴上的灯连亮两下。
         const beat=t%2.6
         if(k==='lamplight' && s.photo && d<130 && (beat<.25 || beat>.45 && beat<.7))glow(px,py-20,34,'#ffe98acc')
-        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
+        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6

@@ -817,18 +817,10 @@ export function oldPhoto(canvas) {
   snapshot(canvas, () => {
     bay(320, 174, { at: 0.36, k: 1.22 })
     lawn(134, ['#5c6458', '#94987a', '#bcb88e'])
-    // 抱在臂弯里：小羊从他肩后探出头看镜头，袖子横过来托着它。
+    // 横抱在胸前：先画小羊再画背影，一边探出头，另一边露出尾巴尖。
     const lamb = meta.partners.findIndex(p => p.id === 'mareep')
+    drawOn(c, () => sprite(lamb, 180, 153, 6, 'Idle', 2.1, 0))
     hero(dressed(4, 'explorer', {}), 178, 161, 4, null, 2)
-    c.save()
-    c.beginPath()
-    c.rect(188, 100, 60, 52)
-    c.clip()
-    sprite(lamb, 199, 157, 0, 'Idle', 1.5, 0)
-    c.restore()
-    rect(187, 148, 24, 7, '#33251f')
-    rect(188, 149, 22, 5, '#a8794a')
-    rect(207, 149, 4, 5, '#f0c79c')
     c.globalCompositeOperation = 'color'
     rect(0, 0, 320, 174, '#b58a58')
     // 纯黑的描边也褪成深褐色。
