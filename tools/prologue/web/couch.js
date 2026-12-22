@@ -449,14 +449,18 @@ function step(now) {
   // 键盘有个键没收到松开（macOS 按着 Cmd 时会丢），也不能让手柄没反应。
   const raws = [0, 1].map(i => {
     const keys = readKeys(KEYS[i]), stick = pads[i] ? readPad(pads[i]) : null
-    if (keys.x || keys.y || Object.values(keys.held).some(Boolean)) keyboardAt[i] = now
+    const typing = !!(keys.x || keys.y || Object.values(keys.held).some(Boolean))
+    if (typing) keyboardAt[i] = now
     const before = onPad[i], old = seen[i]
     if (!stick) onPad[i] = false
     else if (fresh(stick, old.pad)) onPad[i] = true
     else if (fresh(keys, old.keys)) onPad[i] = false
-    else if (now - keyboardAt[i] > 10000) onPad[i] = true
+    else if (!typing && (pushed(stick) || now - keyboardAt[i] > 10000)) onPad[i] = true // 键盘松开了、摇杆还推着：接着走
     // 换过去的那一刻，本来就按着的键不算新按下。
-    if (before !== onPad[i]) controls[i].last = (onPad[i] ? old.pad : old.keys).held
+    if (before !== onPad[i]) {
+      controls[i].last = (onPad[i] ? old.pad : old.keys).held
+      controls[i].dir = ''
+    }
     seen[i] = { keys, pad: stick || IDLE }
     return onPad[i] ? stick : keys
   })
