@@ -47,9 +47,9 @@ const url = process.argv[2] || 'http://127.0.0.1:8867/'
     }
     const shot = name => p.screenshot({path: path.join(__dirname, '../../build/prologue-check/gamepad-' + name + '.png')})
     await p.goto(url)
-    await p.waitForSelector('#explore')
+    await p.waitForSelector('#modeSolo')
     await press(0)
-    await p.waitForSelector('#explore.pad-focus') // wake only, no accidental confirmation
+    await p.waitForSelector('#modeSolo.pad-focus') // wake only, no accidental confirmation
     await press(0)
     await p.waitForSelector('#solo.pad-focus')
     await press(0)

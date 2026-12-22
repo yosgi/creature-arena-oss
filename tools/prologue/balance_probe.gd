@@ -74,6 +74,9 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 	if str(c.get("terrain", "")) != "":
 		runner.apply_opening_terrain(c.terrain, enemy)
 	for side in sides:
+		# 野外对战（wild）的对手没有训练家，不开出牌 AI（和 referee.gd 一致）。
+		if side == enemy and bool(c.get("wild", false)):
+			continue
 		runner.enable_tactics(side, "default")
 	var phased := false
 	var t := 0.0

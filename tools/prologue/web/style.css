@@ -142,7 +142,7 @@ strong,
   left: 10%;
   top: 48%;
   transform: translateY(-50%);
-  width: min(38%, 365px);
+  width: max(min(38%, 365px), 230px);
   display: grid;
   gap: 14px;
   text-align: center;
@@ -172,10 +172,20 @@ strong,
 .home > button {
   font-size: 19px;
 }
+.home > .mode {
+  display: grid;
+  gap: 1px;
+  padding: 7px 12px;
+}
+.home .mode small { font-size: 13px; color: #cfe3e0 }
+.home .mode.gold small { color: #4d3614 }
+.home .row > button { flex: 1 }
 .home .gold {
   margin-top: 22px;
 }
-.home #journal {
+.home #journal,
+.home #archives,
+.home #modes {
   background: #122f39da;
   color: #fff0c2;
   border-color: #d6c38999;
@@ -571,10 +581,17 @@ strong,
     width: 90%;
     transform: translateX(-50%);
     gap: 10px;
+    /* 标题和按钮之间的留白是一块能压缩的空隙：按钮多、窗口矮或字号大时先压它，按钮不会掉出屏幕，也不压到底下的署名。 */
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 32px);
+    display: flex;
+    flex-direction: column;
   }
-  .home .gold {
-    margin-top: min(49dvh, calc(100dvh - 300px));
-  }
+  .home > * { flex: none }
+  .home h3 { order: -2 }
+  .home::before { content: ''; order: -1; flex: 0 1 40dvh; min-height: 0 }
+  .home > button,
+  .home .row { margin: 0 auto }
+  .home .gold { margin-top: 0 }
   .foot {
     font-size: 12px;
   }
@@ -639,9 +656,12 @@ strong,
   pointer-events: none;
 }
 /* Keep the WebKit battle canvas visible beneath the loading card while
-   it renders the first frame and acknowledges the match. */
+   it renders the first frame and acknowledges the match.
+   位置也要放回屏幕里（全透明、不接点击）：停在屏幕外时 WebKit 会把它的 requestAnimationFrame 降到最慢约 10 秒一次，
+   载好的战场要白等几秒才画出第一帧（https://bugs.webkit.org/show_bug.cgi?id=211482）。 */
 #game:has(#loading:not([hidden])) .engine {
   visibility: visible;
+  transform: translate(-50%, -50%);
 }
 .engine.active {
   transform: translate(-50%, -50%);
@@ -1041,10 +1061,8 @@ input::placeholder {
   .book-list { max-height: 42dvh }
   .home { gap: 6px }
 }
-
-@media (max-aspect-ratio: 4/5) {
-  .home:has(#resume) .gold { margin-top: min(48dvh, calc(100dvh - 405px)) }
-  .home:not(:has(#resume)) .gold { margin-top: min(49dvh, calc(100dvh - 346px)) }
+@media (max-aspect-ratio: 4/5) and (max-height: 700px) {
+  html.tv .home .mode small { display: none }
 }
 #toast { pointer-events: none }
 
@@ -1536,10 +1554,6 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #guideBody .tripPhoto strong { color:#694429 }
 #guideBody .wallet strong { color:#ffdf97 }
 #ui[data-kind=field] #wildList { touch-action:pan-y }
-@media(max-aspect-ratio:4/5) {
-  .home:has(#archives) .gold { margin-top:min(40dvh,calc(100dvh - 465px)) }
-}
-
 .monRow em.fighter { font-style:normal; font-size:11px; color:#1d2b22; background:#ffd97a; border-radius:5px; padding:1px 5px; margin-right:5px }
 .monRow em.fighter.lead { background:#9fe3c4 }
 /* 队伍面板：点伙伴弹出的小菜单、选第二只时的提示条、详情下的上移/下移 */
@@ -2584,3 +2598,32 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 }
 #fieldSheet #releaseAsk { padding:8px 10px }
 #fieldSheet #releaseAsk p { margin:4px 0 }
+
+#ui:has(#loading.behind) #sharedControls { visibility:hidden }
+/* 战斗过场（battle_intro.js）：盖在野外画布上、战场（.engine，z-index 1）和界面下面。动画全在脚本里用 Web Animations 排。 */
+#loading.behind { opacity:0 !important; animation:none !important; pointer-events:none }
+.battleIntro { position:absolute; inset:0; z-index:0; overflow:hidden; background:#132b33; pointer-events:none }
+.battleIntro canvas { display:block; width:auto; height:auto; image-rendering:pixelated }
+.battleIntro .biShot, .biStage { position:absolute; inset:0 }
+.battleIntro .biShot { width:100%; height:100%; object-fit:cover }
+.biStage { isolation:isolate }
+.biScene { position:absolute; top:0; bottom:0; left:0; overflow:hidden }
+.biScene > canvas { position:absolute; left:0; top:0 }
+.biMon, .biHide { position:absolute }
+.biHide { z-index:5; transform-origin:50% 100% }
+.biView { overflow:hidden }
+.biHop, .biView canvas, .biScene > canvas, .biHalf, .biDot { will-change:transform }
+.biFoot { position:absolute; left:0; right:0; bottom:9%; display:flex; flex-direction:column; align-items:center; gap:14px }
+.biLine { max-width:86%; padding:7px 18px; border-radius:999px; background:#10272cd9; color:#fff2ce; font-weight:700; font-size:18px; line-height:1.4; text-align:center }
+.biPrints { display:flex; gap:12px; padding:7px 16px 4px; border-radius:999px; background:#10272c99 }
+.biPrint { opacity:.28; filter:drop-shadow(0 1px 0 #10272c) }
+.biPrint:nth-child(even) { margin-top:9px }
+/* 两人拼成一幅：话在左边，脚印在右边 */
+[data-side=left] .biPrints, [data-side=right] .biLine { visibility:hidden }
+.biHalf { position:absolute; left:0; right:0; height:50.2% }
+.biHalf.top { top:0; background:linear-gradient(#f0685a, #e2483d 60%, #c93a34); border-bottom:9px solid #1d2b33; transform:translateY(-104%) }
+.biHalf.bottom { bottom:0; background:linear-gradient(#e6dcc8, #fbf3df 40%, #fff9ea); border-top:9px solid #1d2b33; transform:translateY(104%) }
+.biDot { position:absolute; left:50%; top:50%; width:74px; height:74px; margin:-37px; box-sizing:border-box; border-radius:50%;
+  background:radial-gradient(circle, #fffdf4 0 36%, #1d2b33 37% 46%, #fbf3df 47%); border:9px solid #1d2b33; transform:scale(0) }
+[data-side=left] .biDot { left:100% }
+[data-side=right] .biDot { left:0 }

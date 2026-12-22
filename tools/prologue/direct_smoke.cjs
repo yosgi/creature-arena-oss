@@ -43,6 +43,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
         }
       })
       await p.goto(url)
+      await p.click('#modeFriends')
       await p.waitForSelector('#explore')
       assert.equal(await p.innerText('#lan'), '局域网优先')
     })
@@ -88,6 +89,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     const c = await browser.newPage({ viewport: { width: 320, height: 568 } })
     await c.addInitScript(() => { window.RTCPeerConnection = undefined })
     await c.goto(url)
+    await c.click('#modeFriends')
     await c.click('#explore')
     await c.waitForSelector('#route[data-route="online"]')
     await c.click('#solo')

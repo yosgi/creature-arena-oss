@@ -1,0 +1,168 @@
+"""战斗过场（web/battle_intro.js）：纯函数、文件登记，以及「不拖慢开战」的约定。"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+from resources import FILES
+
+WEB = Path(__file__).resolve().parent / 'web'
+
+
+def node(body):
+    code = f"import * as m from {json.dumps((WEB / 'battle_intro.js').as_uri())};const out=(()=>{{{body}}})();console.log(JSON.stringify(out))"
+    run = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=30)
+    if run.returncode:
+        raise AssertionError(run.stderr)
+    return json.loads(run.stdout)
+
+
+@unittest.skipUnless(shutil.which('node'), 'node is required')
+class Pure(unittest.TestCase):
+    def test_walk_frames_hold_and_cover_the_whole_cycle(self):
+        frames = node('return m.heldFrames(4, 40)')
+        self.assertEqual(len(frames), 8)
+        self.assertEqual(frames[0], {'offset': 0, 'transform': 'translateX(0px)'})
+        self.assertEqual(frames[-1], {'offset': 1, 'transform': 'translateX(-120px)'})
+        offsets = [f['offset'] for f in frames]
+        self.assertEqual(offsets, sorted(offsets))
+        for k in range(0, 8, 2):
+            self.assertEqual(frames[k]['transform'], frames[k + 1]['transform'])
+
+    def test_last_paw_print_waits_for_the_arena(self):
+        delays = node('return Array.from({length:8},(_,k)=>m.printDelay(k,4000,8))')
+        self.assertEqual(delays[:7], [500, 1000, 1500, 2000, 2500, 3000, 3500])
+        self.assertIsNone(delays[7])
+
+    def test_expected_time_is_averaged_and_clamped(self):
+        got = node('return [m.nextExpected(NaN,3000),m.nextExpected(0,3000),m.nextExpected(1000,3000),m.nextExpected(NaN,90000),m.nextExpected(NaN,5)]')
+        self.assertEqual(got, [3000, 3000, 2000, 12000, 600])
+
+    def test_scenery_follows_every_region(self):
+        from wild import WORLD
+        looks = WORLD['looks']
+        kinds = node('return [m.sceneryFor(),m.sceneryFor({},true),m.sceneryFor({frost:1}),m.sceneryFor({crystal:1}),m.sceneryFor({detail:"shells"}),'
+                     f'...Object.values({json.dumps(looks)}).map(x=>m.sceneryFor(x))]')
+        self.assertEqual(kinds[:5], ['grass', 'indoor', 'snow', 'cave', 'sand'])
+        self.assertGreater(len(kinds), 15)
+        self.assertEqual(set(kinds), {'grass', 'indoor', 'snow', 'cave', 'sand'})
+
+    def test_both_seats_say_the_same_line(self):
+        lines = node("const n={mine:'喵喵',foe:'可达鸭'};return [m.introLine('abc',n),m.introLine('abc',n),"
+                     "...Array.from({length:40},(_,k)=>m.introLine('f'+k,n)),m.introLine('',n),m.introLine('abc',{...n,trial:'潮汐道馆'})]")
+        self.assertEqual(lines[0], lines[1])
+        self.assertGreaterEqual(len(set(lines)), 4)
+        self.assertNotIn('undefined', ''.join(lines))
+
+
+# 假页面 + 假时钟：只记账，足够让 createIntro 的状态机真正跑起来。
+FAKE_PAGE = r'''
+let now=0,queue=[],reveals=0,since=0
+Object.defineProperty(globalThis,'performance',{value:{now:()=>now},configurable:true})
+globalThis.setTimeout=(fn,ms)=>{const t={fn,at:now+Math.max(0,ms)};queue.push(t);return t}
+globalThis.clearTimeout=t=>{queue=queue.filter(x=>x!==t)}
+const run=ms=>{const end=now+ms;for(;;){const t=queue.filter(x=>x.at<=end).sort((a,b)=>a.at-b.at)[0];if(!t)break;queue=queue.filter(x=>x!==t);now=Math.max(now,t.at);t.fn()}now=end}
+const ctx=new Proxy({},{get:()=>()=>({}),set:()=>true})
+const el=()=>({style:{},dataset:{},kids:[],append(...k){this.kids.push(...k)},prepend(k){this.kids.push(k)},appendChild(k){this.kids.push(k);return k},
+  setAttribute(){},classList:{add(){},toggle(){}},getContext:()=>ctx,remove(){this.gone=true},animate:()=>({cancel(){},finish(){}})})
+globalThis.document={createElement:el}
+const nodes=[]
+const root={insertBefore:n=>nodes.push(n),querySelector:()=>null,querySelectorAll:()=>nodes.filter(n=>!n.gone)}
+const make=(o={})=>m.createIntro({root,onReveal:()=>reveals++,since:()=>since,...o})
+const begin=(it,o={})=>it.start({id:'f1',width:400,height:600,look:{},team:[{sheet:null}],foe:{sheet:null},line:'x',...o})
+'''
+
+
+@unittest.skipUnless(shutil.which('node'), 'node is required')
+class Lifecycle(unittest.TestCase):
+    def countdown(self, seconds, before=2000):
+        """战场好了以后按服务端的节奏每 75 ms 问一次，返回 (露出时刻 ms, 剩余秒数)。"""
+        return node(FAKE_PAGE + f"const it=make();begin(it);run({before});let left={seconds};const t0=now;"
+                    "for(let k=0;k<80;k++){if(it.ready(left))return [now-t0,left];run(75);left=Math.max(0,left-.075)}return null")
+
+    def test_ending_plays_in_full_for_every_countdown(self):
+        # 野外 1.5 秒、共同挑战 2 秒、默认 3 秒：收尾都要放完（不会中途一帧跳到合死），揭幕也赶在开战前放完。
+        encounter = (WEB.parent / 'encounter.py').read_text()
+        wild = float(re.search(r"count'?\]?\s*=\s*([\d.]+)", encounter)[1])
+        self.assertEqual(wild, 1.5)
+        times = node('return m.TIMES')
+        for seconds in (wild, 2, 3):
+            at, left = self.countdown(seconds)
+            self.assertGreaterEqual(at, times['hop'] + times['shut'], seconds)
+            self.assertGreaterEqual(left * 1000, times['reveal'], seconds)
+
+    def test_late_message_opens_at_once(self):
+        self.assertEqual(self.countdown(.5)[0], 0)
+        self.assertEqual(self.countdown(0)[0], 0)
+
+    def test_fight_starting_during_the_ending_opens_at_once(self):
+        got = node(FAKE_PAGE + 'const it=make();begin(it);run(2000);const a=it.ready(3);run(100);return [a,it.ready(2.9),it.ready(0),it.busy,reveals]')
+        self.assertEqual(got, [False, False, True, False, 0])
+
+    def test_arena_ready_early_skips_the_jog(self):
+        got = node(FAKE_PAGE + 'const it=make();begin(it);run(100);const a=it.ready(3);run(259);const b=reveals;run(2);return [a,b,reveals,it.busy]')
+        self.assertEqual(got, [False, 0, 1, False])
+
+    def test_stop_clears_everything_in_every_phase(self):
+        for lead, ask in ((100, False), (2000, False), (2000, True)):
+            got = node(FAKE_PAGE + f"const it=make();begin(it);run({lead});{'it.ready(3);' if ask else ''}it.stop();run(3000);"
+                       "return [reveals,queue.length,nodes.filter(n=>!n.gone).length,it.busy,it.ready(3)]")
+            self.assertEqual(got, [0, 0, 0, False, True])
+
+    def test_open_removes_the_scene_and_a_second_fight_replays(self):
+        got = node(FAKE_PAGE + "const it=make();begin(it);run(2000);it.ready(3);run(500);it.open(null);run(500);"
+                   "const gone=nodes.every(n=>n.gone);begin(it,{id:'f2'});return [gone,it.busy,it.id]")
+        self.assertEqual(got, [True, True, 'f2'])
+
+    def test_reduced_motion_opens_without_an_ending(self):
+        got = node(FAKE_PAGE + 'const it=make({reduced:()=>true});begin(it);return [it.busy,it.ready(3),nodes.every(n=>n.gone),queue.length]')
+        self.assertEqual(got, [True, True, True, 0])
+
+
+class DuelOpponent(unittest.TestCase):
+    def test_each_side_faces_the_other_lead(self):
+        from journey import DUELS
+        from trials import Trial
+        from wild import Field
+        for host in (0, 1):
+            field = Field([dict(partner=0), dict(partner=1)], False, seed=1)
+            trial = Trial(field, host, DUELS['duel'], True)
+            leads = [field.books[i][field.players[i]['slot']]['form'] for i in (0, 1)]
+            self.assertNotEqual(*leads)
+            self.assertEqual([trial.scene(i)['key'] for i in (0, 1)], leads[::-1])
+
+
+class Wiring(unittest.TestCase):
+    def setUp(self):
+        self.intro = (WEB / 'battle_intro.js').read_text()
+        self.game = (WEB / 'game.js').read_text()
+
+    def test_module_is_served(self):
+        self.assertEqual(FILES['/battle_intro.js'], WEB / 'battle_intro.js')
+
+    def test_transition_never_costs_more_than_a_second(self):
+        times = {k: int(v) for k, v in re.findall(r'(\w+): (\d+)', re.search(r'export const TIMES = \{(.*?)\}', self.intro)[1])}
+        self.assertLess(times['hop'] + times['shut'] + times['reveal'], 1000)
+        self.assertLess(times['close'], 500)
+
+    def test_arena_visibility_is_always_a_boolean(self):
+        # classList.toggle(name, undefined) 会翻转：共同挑战的 scene 没有 joining，战场曾因此闪现。
+        self.assertIn("classList.toggle('active', !!on)", self.game)
+        self.assertIn('const up = !!(f.id === this.showing', self.game)
+
+    def test_only_compositor_friendly_animation(self):
+        self.assertNotRegex(self.intro, r"steps\(\d")
+        self.assertNotIn('requestAnimationFrame', self.intro)
+
+    def test_loading_arena_stays_on_screen(self):
+        # 停在屏幕外时 WebKit 会把它降到最慢约 10 秒刷新一次，载好的战场要白等几秒（在 Mac 应用里实测过）。
+        css = (WEB / 'style.css').read_text()
+        rule = re.search(r'#game:has\(#loading:not\(\[hidden\]\)\) \.engine \{(.*?)\}', css, re.S)[1]
+        self.assertIn('visibility: visible', rule)
+        self.assertIn('transform: translate(-50%, -50%)', rule)
+
+
+if __name__ == '__main__':
+    unittest.main()

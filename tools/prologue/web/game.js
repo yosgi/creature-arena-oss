@@ -1,3 +1,4 @@
+import { CODE, couchReadyLine, pageUrl, saveLabel, saveMode, savesFor } from './modes.js'
 import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
@@ -5,6 +6,7 @@ import * as world from './world.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
+import { createIntro, introLine, nextExpected } from './battle_intro.js'
 import { createAudio, chapterMusic, musicPlayer } from './audio.js'
 import { storyScene, fightSting } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
@@ -63,6 +65,8 @@ let partners,
   // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
   clientBuild = '',
   stale = false
+// mode：标题页选的模式（只有单人要改准备页）；refused：2P 上次被房间拒绝的原因。
+let mode = '', refused = ''
 let ws,
   code = '',
   me = 0,
@@ -89,6 +93,14 @@ let enabled = false,
 const safeGet = (k) => {
   try {
     return localStorage.getItem(storePrefix + k)
+  } catch {
+    return ''
+  }
+}
+// 不带座位前缀：标题页要看 2P 座位有没有留过钥匙。
+const rawGet = (k) => {
+  try {
+    return localStorage.getItem(k)
   } catch {
     return ''
   }
@@ -465,6 +477,22 @@ function openPanel(contents) {
   dialog.showModal()
   return dialog
 }
+function resumed() {
+  if (couchSeat !== 1 || parent === window) return
+  const url = new URL(parent.location.href)
+  if (!url.searchParams.has('resume')) return
+  url.searchParams.delete('resume')
+  parent.history.replaceState(null, '', url)
+}
+// 整个同屏页换成单人页，用网址里的房间号继续。
+function leaveCouch() {
+  const id = code
+  remember('wild.mode.' + id, 'solo')
+  const old = ws
+  ws = null
+  old?.close()
+  if (couchSeat === 1) parent.location.replace(pageUrl('./', parent.location.search) + '#' + id)
+}
 function networkMenu() {
   if (lanOrigin) {
     openPanel(
@@ -530,39 +558,78 @@ $('leave').onclick = () => {
 }
 function home() {
   if (couchSeat === 2) {
-    ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2><p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>'
+    ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2>' + (refused
+      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。想接着玩：1P 点「离开」→「返回选模式」→「继续冒险」。想两个人同屏：点「离开」后开始新冒险。</small></section>'
+      : '<p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>')
     return
   }
-  const prior = /^[A-Z2-9]{8}$/.test(safeGet('summer.last'))?safeGet('summer.last'):''
-  const archive=(safeGet('wild.saves')||'').split(',').filter(s=>s!==prior && /^[A-Z2-9]{8}$/.test(s))
-  ui.innerHTML =
-    (roomUrl ? '' : '<button id="lan" class="network-button chip' +
-    (lanOrigin ? ' local' : '') +
-    '">' +
-    '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7Q10 0 18 7M5 10Q10 5.5 15 10M8 13Q10 11 12 13M10 16h.1"/></svg>' +
-    (lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机') +
-    '</button>') +
-    '<div class="home"><h3>潮汐镇</h3>' +
-    btn('explore', lanOrigin ? '创建局域网房间' : '自由探索', 'gold') +
-    '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
-    btn('join', '加入房间') +
-    '</div>' +
-    (prior ? btn('resume', '继续探索 · ' + prior) : '') +
-    (archive.length?btn('archives','其他存档 · '+archive.length,'lite'):'')+
-    btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') +
+  mode = ''
+  const { prior, archive } = savesFor(couchSeat === 1, rawGet)
+  const saves = archive.length ? btn('archives', (prior ? '其他存档 · ' : '存档 · ') + archive.length, 'lite') : ''
+  const pick = (id, name, note, cls = '') =>
+    '<button id="' + id + '" class="mode ' + cls + '"><b>' + name + '</b><small>' + note + '</small></button>'
+  ui.innerHTML = '<div class="home">' + (couchSeat
+    ? '<h3>同屏双人</h3>' +
+      (prior ? btn('resume', '继续冒险 · ' + prior, 'gold') : '') +
+      btn('explore', '开始新冒险', prior ? '' : 'gold') +
+      saves + btn('modes', '返回选模式', 'lite')
+    : '<h3>潮汐镇</h3>' +
+      (prior ? pick('resume', '继续冒险', saveLabel(prior, rawGet), 'gold') : '') +
+      pick('modeSolo', '单人冒险', 'AI 同伴陪你一起', prior ? '' : 'gold') +
+      (canCouch() ? pick('modeCouch', '同屏双人', '一台电脑两个人') : '') +
+      pick('modeFriends', '好友联机', '各用各的设备') +
+      '<div class="row">' + saves + btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') + '</div>') +
     '</div><div class="foot">人物美术 · <a href="https://limezu.itch.io/moderninteriors" target="_blank" rel="noopener noreferrer">LimeZu</a></div>'
-  on('lan', networkMenu)
   on('journal', () => journal())
   on('archives',()=>{
-    const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,'继续 · '+k)).join(''))
-    for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);connect(k)})
+    const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,saveLabel(k,rawGet))).join(''))
+    for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);resume(k)})
   })
   on('explore', () => connect(''))
-  on('resume', () => connect(prior))
+  on('resume', () => resume(prior))
+  on('modes', () => parent.location.assign(pageUrl('./', parent.location.search)))
+  on('modeSolo', () => {
+    mode = 'solo'
+    connect('')
+  })
+  on('modeCouch', () => location.assign(pageUrl('./couch.html', location.search)))
+  on('modeFriends', friendsMenu)
+}
+// 手机上两个人挤不下一块屏幕，不给同屏双人。
+function canCouch() {
+  return !(matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700)
+}
+// 同屏双人的存档要回到同屏页，2P 才能一起进来。
+function resume(id) {
+  if (!couchSeat && canCouch() && saveMode(id, rawGet) === 'couch') location.assign(pageUrl('./couch.html', location.search, { resume: id }))
+  else connect(id)
+}
+function friendsMenu() {
+  // Mac 应用里的本机冒险只有这台电脑连得上，和远处的好友玩要走线上。
+  const inApp = !!window.rumblefieldControllers && location.hostname === '127.0.0.1'
+  const dlg = openPanel(
+    '<h3>好友联机</h3>' +
+      (inApp ? '<small>和不在身边的好友玩：点屏幕顶部菜单「冒险 → 线上冒险」（⌘2），再选好友联机。</small>' : '') +
+      btn('explore', lanOrigin ? '创建局域网房间' : '创建房间', 'gold') +
+      '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
+      btn('join', '加入房间') + '</div>' +
+      (roomUrl ? '' : btn('lan', lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机', lanOrigin ? 'lite local' : 'lite')),
+  )
+  const go = (id) => {
+    dlg.close()
+    retirePanel(dlg)
+    connect(id)
+  }
+  on('lan', () => {
+    dlg.close()
+    retirePanel(dlg)
+    networkMenu()
+  })
+  on('explore', () => go(''))
   on('join', () => {
     const s = $('invite').value.trim().toUpperCase()
-    if (!/^[A-Z2-9]{8}$/.test(s)) return toast('请填写 8 位邀请码')
-    connect(s)
+    if (!CODE.test(s)) return toast('请填写 8 位邀请码')
+    go(s)
   })
   $('invite').onkeydown = (e) => {
     if (e.key === 'Enter') $('join').click()
@@ -616,15 +683,25 @@ function connect(id) {
     if (socket !== ws || stale) return
     if (route && !route.accept(data)) return
     if (data.error) {
+      resumed()
+      if (couchSeat === 2) {
+        refused = data.error
+        // 另一个位置在别人手里：是联机存档，选模式页的「继续冒险」会直接用联机页打开它。
+        if (data.error.includes('已满') && !saveMode(id, rawGet)) try { localStorage.setItem('wild.mode.' + id, 'friends') } catch {}
+      }
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
       reset()
       toast(data.error)
       return
     }
     if (data.code) {
+      refused = ''
       const verdict = build.decide(clientBuild, data.build, session())
       if (verdict.action !== 'ok') return outdated(verdict, socket)
       build.settle(data.build, session())
+      resumed()
+      // 选了单人、还没出发就刷新或离开：回来仍是单人准备页。
+      if (!id && mode === 'solo') remember('wild.mode.' + data.code, 'solo')
       me = data.seat
       code = data.code
       if (nickRoom !== code) {
@@ -647,6 +724,8 @@ function connect(id) {
       }
       return
     }
+    // 单人存档的第二个位置是 AI 同伴，2P 永远进不来：直接换到单人页继续这份存档。
+    if (couchSeat && data.solo) return leaveCouch()
     let old = state
     state = data
     stateAt = performance.timeOrigin + performance.now()
@@ -658,6 +737,8 @@ function connect(id) {
       if(state.saved && (!old?.saved || old.scene.kind!=='field')){
         const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
         remember('wild.saves',[code,...records].slice(0,20).join(','))
+        // 同屏不记：2P 进去过就有钥匙（saveMode）。只从同屏页打开过、2P 没进去的联机存档不能算同屏（评审 B1）。
+        if (state.solo || !couchSeat) remember('wild.mode.' + code, state.solo ? 'solo' : 'friends')
       }
       const keys=new Set(state.scene.wild.map(m=>m[1]))
       for (const p of state.players) keys.add(p.lead)
@@ -676,6 +757,7 @@ function connect(id) {
       if (card) exitCopy(card)
       pause.hidden = true
     }
+    if (state.scene.kind === 'field') fieldMinutes = state.scene.minutes ?? 720
     if (old?.fight && !state.fight) engine.stop()
     // 预热（或上一场）载入失败的战场留着失败的 iframe，preload 会直接跳过：新一场开局时丢掉它重新载入。
     if (state.fight && !old?.fight && engine.failed && !engine.loaded) engine.releaseRenderer()
@@ -772,9 +854,11 @@ function lobby() {
     look = p.look
     nick = p.name
   }
-  const inviting = lanOrigin && state.canSolo
+  // 从标题页选了单人冒险：不谈邀请和准备，选好训练家就出发。
+  const alone = !couchSeat && state.canSolo && (mode === 'solo' || saveMode(code, rawGet) === 'solo')
+  const inviting = lanOrigin && state.canSolo && !alone
   panel(
-    '<div class="invite">' +
+    (alone || couchSeat ? '' : '<div class="invite">' +
       (lanOrigin ? '<small class="network-tag">局域网</small>' : '') +
       (roomRoute ? '<div class="room-line">' : '') +
       '<strong id="roomcode">' +
@@ -783,9 +867,9 @@ function lobby() {
       (roomRoute ? '<small id="route" role="status"></small></div>' : '') +
       (inviting ? btn('showqr', '扫码邀请') : '') +
       btn('copy', inviting ? '复制链接' : '复制邀请链接') +
-      '</div>' +
+      '</div>') +
       (inviting ? lanInvitation() : '') +
-      '<h2>自由探索 · 选择训练家</h2><div class="faces">' +
+      '<h2>' + (alone ? '单人冒险' : couchSeat ? couchSeat + 'P' : '好友联机') + ' · 选择训练家</h2><div class="faces">' +
       Array.from(
         { length: 8 },
         (_, i) =>
@@ -799,7 +883,11 @@ function lobby() {
       '<div class="trainer-name-row"><input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">' +
       btn('randomName', '随机名字') + '</div>' +
       '<small id="friend">' +
-      (state.canSolo
+      (alone
+        ? 'AI 同伴会一路跟着你，一起打野外战斗和道馆'
+        : couchSeat
+        ? couchReadyLine(couchSeat, r[me], r[1 - me], state.online[1 - me])
+        : state.canSolo
         ? '等待好友加入…'
         : !state.online[1 - me]
           ? '等待对方重新连接'
@@ -808,12 +896,12 @@ function lobby() {
             : '好友正在选择角色') +
       '</small>' +
       '<div class="row">' +
-      btn(
+      (alone ? '' : btn(
         'ready',
         r[me] ? '取消准备' : state.canSolo && !couchSeat ? '双人准备' : '准备出发',
         r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
-      ) +
-      (state.canSolo && !couchSeat ? btn('solo', '开始单人', 'gold') : '') +
+      )) +
+      (state.canSolo && !couchSeat ? btn('solo', alone ? '出发' : '开始单人', 'gold') : '') +
       '</div>',
     inviting ? 'lan-lobby' : '',
   )
@@ -1062,6 +1150,7 @@ function paint() {
     if (previous) exitCopy(previous)
   }
   ui.dataset.kind = k
+  if (k !== 'wildFight') intro.stop()
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
   if (k === 'field') {
@@ -1073,12 +1162,72 @@ function paint() {
   if (k === 'wildFight') {
     clearTimeout(timer)
     $('toast').hidden = true
-    ui.innerHTML = '<div class="center card stack" id="loading"><h2>' +
+    ui.innerHTML = '<div class="center card stack behind" id="loading"><h2>' +
       (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
     field.battleUI(ui, a, send)
+    startIntro(a)
     engine.update()
   }
+}
+// 战斗过场（battle_intro.js）。同屏时每个座位放自己的；两人同时进共同挑战时左右拼成一幅：左边两只伙伴，右边对手。
+const intro = createIntro({ root: $('game'), onReveal: () => engine.update(), reduced: () => reducedMotion(),
+  since: step => couchHost()?.introClock?.(step) || 0 })
+let fieldMinutes = 720, introKey = ''
+addEventListener('resize', () => intro.resize($('game').clientWidth, $('game').clientHeight))
+function startIntro(a) {
+  const id = state.fight?.id
+  // 重连、重画界面时战场已经在放，或这一场的过场已经开始了：不再放。
+  if (!id || intro.id === id || engine.frame?.classList.contains('active')) return
+  const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
+  // 另一半真的由另一个座位在放时才拼成一幅，否则会缺掉对手那半边。
+  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? (couchSeat === 1 ? 'left' : 'right') : ''
+  const pals = side ? state.players : together && other ? [mine, other] : [mine]
+  const foeKey = a.key
+  const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
+    { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
+  const [team, foe] = cast()
+  // 同屏的合屏切分屏要到下一帧才换版，先按半屏算好大小。
+  const w = couchSeat ? Math.floor(parent.innerWidth / 2) : $('game').clientWidth
+  introKey = 'intro.ms.' + (engine.loaded ? 'warm' : 'cold')
+  let expected = NaN
+  try { expected = +localStorage.getItem(storePrefix + introKey) } catch {}
+  const region = mine.region ?? 9
+  intro.start({
+    id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
+    look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.duel ? '' : a.trial }),
+  })
+  if (team.some(m => !m.sheet) || !foe.sheet) {
+    art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])
+      .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
+  }
+}
+// 开场那一刻的野外画面：主机在画就取主机画布上自己那一半，否则取本页画布。
+function fieldShot() {
+  if (reducedMotion()) return null
+  if (hosted) return couchHost()?.snapshot?.(couchSeat) || null
+  const src = $('world')
+  if (!src?.width) return null
+  const out = document.createElement('canvas')
+  out.width = src.width; out.height = src.height
+  out.getContext('2d').drawImage(src, 0, 0)
+  return out
+}
+// 战场可以露出来了吗：过场收尾（对手跳出来、精灵球合上）放完才行。没有过场时直接可以。
+function introDone(id, arena) {
+  if (intro.id !== id) return true
+  if (introKey) {
+    const key = introKey
+    introKey = ''
+    let before = NaN
+    try { before = +localStorage.getItem(storePrefix + key) } catch {}
+    remember(key, nextExpected(before, intro.elapsed()))
+  }
+  if (!intro.ready(state.fight.count)) return false
+  // 合屏时两边正换成三栏，圆钮会单独悬在空底上。
+  intro.open(arena, !localSharedFight())
+  return true
 }
 function bindStick() {
   const pad = $('stick')
@@ -1393,8 +1542,8 @@ const engine = (window.prologueEngine = {
   },
   // 显示 / 收起战场：占位跟着一起换，主机按占位摆。
   showFrame(on) {
-    this.frame?.classList.toggle('active', on)
-    this.slot?.classList.toggle('active', on)
+    this.frame?.classList.toggle('active', !!on)
+    this.slot?.classList.toggle('active', !!on)
   },
   completeLoad() {
     clearTimeout(this.deadline)
@@ -1456,6 +1605,7 @@ const engine = (window.prologueEngine = {
     }
   },
   stop() {
+    intro.stop()
     this.showFrame(false)
     this.push({ stop: true })
     this.started = ''
@@ -1507,11 +1657,18 @@ const engine = (window.prologueEngine = {
     else retry()
     this.update()
   },
+  // 过场放着的时候文字卡片藏在后面（仍留在页面上：读屏能读到，战场也靠它保持可见、继续渲染）；载入失败时照常显示。
+  behind(msg = '') {
+    $('loading').classList.toggle('behind', intro.busy && !this.failed)
+    // 同屏时另一位就坐在旁边，不用说「等好友」。
+    if (intro.busy && !couchSeat && /^等好友/.test(msg)) intro.say(msg)
+  },
   update() {
     if (!state?.fight || !$('progress')) return
     const f = state.fight
     if (this.controlOnly) {
-      const visible = this.showing === f.id && f.mounted.every(Boolean)
+      const visible = this.showing === f.id && f.mounted.every(Boolean) && introDone(f.id, null)
+      this.behind()
       $('progress').textContent = visible ? (f.count ? '准备　' + Math.ceil(f.count) : '') : '正在同步双方阵容…'
       $('loading').hidden = visible && !f.count
       $('loading').classList.toggle('countdown', visible)
@@ -1519,11 +1676,14 @@ const engine = (window.prologueEngine = {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
       return
     }
-    const visible = f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active')))
+    // 一定要是布尔值：共同挑战的 scene 没有 joining，算出 undefined 时 classList.toggle 会把战场来回翻开又藏起。
+    const up = !!(f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))))
+    // 旧路径（core=0）合屏时战场只留 1px 给主页面拷贝，不能放揭幕动画，否则会盖过那条裁剪、从手牌后面露出来。
+    const visible = up && introDone(f.id, localSharedFight() && !arenaHost() ? null : this.frame)
     const msg = this.failed
       ? '加载失败，刷新可重连'
       : !this.loaded
-        ? '正在载入战场　' + Math.floor(this.bytes / 1048576) + ' MB'
+        ? '正在载入战场…'
         : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
           ? '等好友载入战场…'
           : !visible
@@ -1534,6 +1694,7 @@ const engine = (window.prologueEngine = {
     $('progress').textContent = msg
     $('loading').hidden = visible && !msg
     $('loading').classList.toggle('countdown', visible)
+    this.behind(msg)
     this.showFrame(visible)
     $('game').classList.toggle('combat', visible)
     if (document.body.dataset.sharedBattle === '1') {
@@ -1827,6 +1988,7 @@ window.couchApi = {
       me,
       online: !!ws,
       joined: !!(ws && state),
+      refused: !!refused,
       kind: state?.scene.kind || '',
       fight: !!state?.fight,
       fightId: state?.fight?.id || '',
@@ -1837,7 +1999,7 @@ window.couchApi = {
         (!state.scene.joining || state.scene.coop && engine.lastFrame.state.mode !== '1v1')
         ? !!engine.lastFrame.controls : null,
       hasRenderer: !!engine.frame || !!engine.loading,
-      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean)),
+      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean) && !(intro.id === state.fight.id && intro.busy)),
       sharedMatch: localSharedFight() ? {
         id: state.fight.id, duel: !!state.scene.duel,
       } : null,
@@ -1851,7 +2013,9 @@ window.couchApi = {
     if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
   },
   leave() {
-    if (ws) reset()
+    if (!ws && !refused) return
+    refused = ''
+    reset()
   },
   input(p, usingController) {
     if (typeof usingController === 'boolean' &&
@@ -1990,7 +2154,12 @@ async function boot() {
   draw()
   const room = location.hash.slice(1).toUpperCase()
   if (/^[A-Z2-9]{8}$/.test(room)) connect(room)
-  else home()
+  else {
+    home()
+    // 标题页点了同屏双人的存档：同屏页打开后 1P 直接继续它。进了房间（或被拒绝）才去掉参数，旧版页面自己刷新时不会丢。
+    const id = couchSeat === 1 && parent !== window ? new URL(parent.location.href).searchParams.get('resume') || '' : ''
+    if (CODE.test(id)) connect(id)
+  }
 }
 boot()
 window.addEventListener('hashchange', () => {

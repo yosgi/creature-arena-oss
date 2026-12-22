@@ -22,6 +22,9 @@ from regions import (MAPS, SITES, TOWN, Z, GATES, ROOMS, NAMES, OUTDOORS, TILE, 
 POPULATION = 36
 # 野战按实际能出战的伙伴数量恢复野生体力；开局独战保留原有的保护。
 WILD_HEALTH_BY_TEAM = (.75, .90, 1.0)
+# 单人模式的 AI 同伴一起打时，野生伙伴的体力和攻击倍率。用 balance_report.py --battles --only=wild 校准：
+# 时长和自己打差不多（约 25 秒），剩余体力稍多；同伴等级落后、少一只伙伴时也不比自己打更难。
+WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH = 1.7, 1.2
 from growth import GROWTH
 from field_data import (partner_rarity,FORM_STATS,HABITATS,POOLS,WEIGHTS,CATCH_BASE,SNEAK_RADIUS,SNEAK_DELAY,CRUSH_GAP,
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
@@ -99,6 +102,11 @@ def walk_speed(sneak, run=False, bread=False):
 
 def wild_health(team_size):
     return WILD_HEALTH_BY_TEAM[team_size - 1]
+
+
+def ally_foe(m, team_size):
+    """AI 同伴一起打时的野生伙伴：体力和攻击都加强。"""
+    return dict(unit(m,wild_health(team_size)*WILD_ALLY_HEALTH),strength=WILD_ALLY_STRENGTH)
 
 
 def direction(dx, dy):
@@ -341,7 +349,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         p = self.players[i]
         partner = self.books[i][p['slot']]
         slots=active_slots(self,i)
-        lineup=[unit(partner),unit(m,wild_health(len(slots)))]
+        ally=self.companion_joins(i)
+        lineup=[unit(partner),ally_foe(m,len(slots)) if ally else unit(m,wild_health(len(slots)))]
         fight=self.fights[i]=Encounter(partner,m,lineup)
         fight.host=i
         fight.seats=[i]
@@ -351,10 +360,17 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if self.sky in ('小雨','阵雨','雷雨'):
             fight.game.spec['terrain']='electric' if self.sky=='雷雨' else 'water'
         shop.boost_battle(self,i,fight)
+        if ally:self.enter_wild(1-i,fight,ai=True)
         self.changes[i] += 1
         p['battling'] = True
         # Reserve by removing it from the shared field in the same server action.
         self.take(m)
+
+    def companion_joins(self,i):
+        """单人模式：同行的 AI 同伴和玩家在同一片区域、手上没事时，野外对战一开场就一起上。"""
+        j=1-i
+        return bool(self.solo and i==0 and self.books[j] and not self.fights[j] and not self.ch3_rival_away() and
+                    self.players[j]['region']==self.players[i]['region'])
 
     def nearby_wild_fight(self,i):
         """Only a free, nearby human can join the other trainer's live encounter."""
@@ -372,13 +388,17 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def join_wild(self,i,ident):
         f=self.nearby_wild_fight(i)
         if not f or ident!=f.game.id:return
+        self.enter_wild(i,f)
+
+    def enter_wild(self,i,f,ai=False):
+        """第二位训练家（真人或单人模式的 AI 同伴）带着自己的队伍进入这场野外对战。"""
         slots=active_slots(self,i)
         party=[unit(self.books[i][n]) for n in slots]
         if shop.active(self.life,i,'tonic',self.now):
             f.ally_tonic=self.life.effects[i].pop('tonic')
             for mon in party:mon['mult']=round(mon.get('mult',1)*shop.TONIC_RATE,6)
         self.stop(i)
-        f.join(i,slots,party)
+        f.join(i,slots,party,ai)
         self.fights[i]=f
         self.players[i]['battling']=True
         self.changes[i]+=1
@@ -439,7 +459,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         joined=fight.game.joined
         participants=fight.seats if joined else [host]
         if outcome=='victory':
-            capture_seats=[host] if m.get('hooked') else participants
+            # 单人模式的 AI 同伴不投球，打趴的伙伴只留给玩家。
+            capture_seats=[host] if m.get('hooked') or self.solo else participants
             self.knock_down(host,m,capture_seats)
         else:
             self.wild[m['id']]=self.local[m['region']][m['id']]=m
@@ -469,6 +490,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 self.life.coins[seat]+=coins
                 if not self.life.bags[seat]['balls'] and not self.ch4_holding(seat):
                     refill=self.life.bags[seat]['balls']=1
+            # AI 同伴照常拿经验，但没有人替它关结算画面：不留结算，免得它一直算「还没结束对战」。
+            if self.solo and seat==1:continue
             if outcome!='retreat':
                 self.results[seat]=dict(kind='wildResult',result=outcome,key=m['key'],level=m['level'],
                     before=before,after=after,gained=after['xp']-before['xp'],coins=coins,refill=refill,
@@ -840,8 +863,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def busy(self,i,include_walk=True):
         p=self.players[i]
         # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
-        # 单人模式的第二席是 AI 劲敌，没有人替它打野外对战：好斗的伙伴不能扑它，否则这场对战没人载入、
-        # 最后以连接中断收场，结算一直挂着，劲敌也就一直「还没结束对战」。
+        # 单人模式的第二席是 AI 同伴，只会加入玩家开的野外对战（companion_joins），自己不能当发起人：
+        # 好斗的伙伴扑它会开出一场没人载入的对战，最后以连接中断收场。
         return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
                     self.panel[i] or self.lurk[i] or self.invite)
@@ -1076,7 +1099,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         z = self.players[i]['region']
         self.ensure_wild_day(z)
         nearby = []
-        health = wild_health(len(active_slots(self,i)))
+        with_ally = self.companion_joins(i)
+        health = wild_health(len(active_slots(self,i)))*(WILD_ALLY_HEALTH if with_ally else 1)
+        strength = WILD_ALLY_STRENGTH if with_ally else 1
         for m in self.local[z].values():
             u,v = m['pos']
             if abs(x-u)<435 and abs(y-v)<335:
@@ -1091,7 +1116,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                                0 if down else m.get('emote',0),
                                # 17 刚钓上岸（1 自己钓的，2 好友钓的）
                                (1 if m['owner']==i else 2) if m.get('hooked') else 0,
-                               difficulty(self,i,m['key'],m['level'],health=health)])
+                               difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
         return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),

@@ -575,6 +575,24 @@ function drawOn(g, fn) {
   silhouette = true
   try { fn(g) } finally { c = previous; silhouette = false }
 }
+// 过场用的走路长条：同一朝向的每帧按脚底中点对齐，横着排成一张（battle_intro.js 只露一格、逐格平移）。
+// 图还没载入时返回 null。tall 是伙伴本身的高度（不含透明边）。
+export function walkStrip(id, face, anim = 'Walk', shiny = false) {
+  const key = id + anim, src = imgs[key]
+  if (!src?.bounds) return null
+  const im = shiny ? shinySheet(key) : src
+  const [w, h, n] = meta.sprites[key], row = Math.min(mod(8 - face, 8), Math.floor(src.height / h) - 1), cell = w + 8
+  const canvas = document.createElement('canvas')
+  canvas.width = cell * n; canvas.height = h
+  const g = canvas.getContext('2d')
+  for (let k = 0; k < n; k++) {
+    const { mid, bottom } = stableSpriteAnchor(key, w, h, n, k, row)
+    g.save(); g.beginPath(); g.rect(k * cell, 0, cell, h); g.clip()
+    g.drawImage(im, k * w, row * h, w, h, k * cell + Math.round(cell / 2 - mid), Math.round(h - bottom), w, h)
+    g.restore()
+  }
+  return { canvas, w: cell, h, n, tall: src.bounds.height }
+}
 export function previewTrainer(canvas, id, step = null, face = 0, scale = 2) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false

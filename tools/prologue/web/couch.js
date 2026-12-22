@@ -256,6 +256,28 @@ window.couchHost = {
   },
   sound,
   arenas,
+  // 两个座位是不是在同一个房间里、各玩各的角色（同伴是 AI、掉线或在另一台设备上时不是）。
+  paired() {
+    const [one, two] = [0, 1].map(i => guard(() => api(i)?.info()))
+    return !!(one?.joined && two?.joined && one.code === two.code && one.me !== two.me)
+  },
+  // 两个座位的过场拼成一幅时对齐用：这一步（key）第一次有座位来问时记下时刻，返回到现在过了多少毫秒。
+  introClock(key) {
+    if (!introSteps.has(key)) {
+      if (introSteps.size > 30) introSteps.clear()
+      introSteps.set(key, performance.now())
+    }
+    return performance.now() - introSteps.get(key)
+  },
+  // 战斗过场的开场底图：主机画布上这个座位那一半此刻的画面（对战时一律左右分屏）。主机没在画时为 null。
+  snapshot(seat) {
+    const src = document.getElementById('world')
+    if (!hostCore || !src || src.hidden || !src.width) return null
+    const out = document.createElement('canvas'), half = Math.floor(src.width / 2)
+    out.width = half; out.height = src.height
+    out.getContext('2d').drawImage(src, seat === 2 ? src.width - half : 0, 0, half, src.height, 0, 0, half, src.height)
+    return out
+  },
 }
 addEventListener('keydown', e => keyEvent(e, true))
 addEventListener('keyup', e => keyEvent(e, false))
@@ -278,6 +300,9 @@ function input(i, raw, now) {
 
 // 手柄按 gamepad.index 固定绑定座位：先按键的手柄先占 1P，拔掉后只空出自己的座位，不会串到另一人。
 const seats = [null, null], keyboardAt = [-Infinity, -Infinity]
+// onPad：这个座位此刻听手柄还是键盘；seen：两样东西上一帧各按着什么。
+const IDLE = { x: 0, y: 0, held: {} }
+const onPad = [false, false], seen = [{ keys: IDLE, pad: IDLE }, { keys: IDLE, pad: IDLE }]
 function bindPads(now) {
   const all = gamepads()
   const live = i => all[i] && all[i].connected
@@ -290,7 +315,10 @@ function bindPads(now) {
     const free = open.find(s => now - keyboardAt[s] > 10000) ?? open[0]
     if (woke && free != null) {
       seats[free] = g.index
-      controls[free] = inputState(readPad(g).held) // 唤醒手柄的那一下不算操作
+      const pad = readPad(g)
+      controls[free] = inputState(pad.held) // 唤醒手柄的那一下不算操作
+      seen[free] = { keys: seen[free].keys, pad }
+      onPad[free] = true
     }
   }
   return seats.map(index => (index == null ? null : all[index]))
@@ -303,6 +331,7 @@ const sharedTitle = document.getElementById('sharedBattleTitle')
 const sharedToggle = document.getElementById('sharedBattleToggle')
 let sharedId = '', splitMatch = '', sharedDrawAt = 0, checkedSource = null, sharedWaitAt = 0
 let rendererSeat = 0, pendingSource = null
+const introSteps = new Map()
 sharedToggle.onclick = () => {
   splitMatch = splitMatch === sharedId ? '' : sharedId
   sharedWaitAt = performance.now()
@@ -411,10 +440,30 @@ function guard(fn) {
     return null
   }
 }
+// 刚按下一个键，或刚把方向推过半（摇杆轻微漂移不算）。
+const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
+const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
 function step(now) {
   const pads = bindPads(now)
-  const raws = [0, 1].map(i => (pads[i] ? readPad(pads[i]) : readKeys(KEYS[i])))
-  raws.forEach((r, i) => { if (!pads[i] && (r.x || r.y || Object.values(r.held).some(Boolean))) keyboardAt[i] = now })
+  // 手柄和键盘都能操作自己的座位，谁刚按下就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应；
+  // 键盘有个键没收到松开（macOS 按着 Cmd 时会丢），也不能让手柄没反应。
+  const raws = [0, 1].map(i => {
+    const keys = readKeys(KEYS[i]), stick = pads[i] ? readPad(pads[i]) : null
+    const typing = !!(keys.x || keys.y || Object.values(keys.held).some(Boolean))
+    if (typing) keyboardAt[i] = now
+    const before = onPad[i], old = seen[i]
+    if (!stick) onPad[i] = false
+    else if (fresh(stick, old.pad)) onPad[i] = true
+    else if (fresh(keys, old.keys)) onPad[i] = false
+    else if (!typing && (pushed(stick) || now - keyboardAt[i] > 10000)) onPad[i] = true // 键盘松开了、摇杆还推着：接着走
+    // 换过去的那一刻，本来就按着的键不算新按下。
+    if (before !== onPad[i]) {
+      controls[i].last = (onPad[i] ? old.pad : old.keys).held
+      controls[i].dir = ''
+    }
+    seen[i] = { keys, pad: stick || IDLE }
+    return onPad[i] ? stick : keys
+  })
   taps.clear()
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
@@ -425,8 +474,8 @@ function step(now) {
     a.sharedBattle(secondSound.battle)
   }
   const p1 = input(0, raws[0], now), p2 = input(1, raws[1], now)
-  if (a) guard(() => a.input(p1, !!pads[0]))
-  if (b) guard(() => b.input(p2, !!pads[1]))
+  if (a) guard(() => a.input(p1, onPad[0]))
+  if (b) guard(() => b.input(p2, onPad[1]))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait
@@ -434,7 +483,12 @@ function step(now) {
     b.join(one.code)
   }
   if (two?.joined) joinWait = 3000
-  if (one && !one.online && two?.online) b.leave()
+  if (one && !one.online) {
+    // 1P 回到标题：2P 跟着离开（或收起「进不来」的提示），下次 1P 进房间时马上跟进，不接着上次拉长的间隔等。
+    if (two?.online || two?.refused) b.leave()
+    joinAt = 0
+    joinWait = 3000
+  }
   const f1 = one?.field, f2 = two?.field
   // 主机画面：合不合屏看两个座位的状态（主机自己的区域和位置），不看各层的 field 信息。
   // 主机模块还没载到或载入失败（hostCore 为空）时整帧走原来的两层 iframe，照样能合屏（评审 N3）。

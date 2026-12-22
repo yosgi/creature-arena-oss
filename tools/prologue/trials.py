@@ -73,13 +73,15 @@ def active_slots(field,i):
     return ([first]+[n for n in field.party[i] if n!=first])[:BATTLE_SIZE]
 
 
-def difficulty(field, i, form, level, *, health=1, site=None, coop=False):
+def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=False, ally=False):
     """Estimate matchup danger using the active three, type matchups, and opponent health."""
     slots = [0] if site and site.get('starter_only') else active_slots(field, i)
     teams = [field.books[i][n] for n in slots]
     lead = teams[0]['form']
+    if ally:
+        # 单人模式的 AI 同伴会一起打这场野外对战。
+        teams += [field.books[1-i][n] for n in active_slots(field, 1-i)]
     foes = [(form, level, health)]
-    strength = 1
     if site:
         power = site.get('power', POWER[site['kind']])
         if field.helped(site['id']):
@@ -110,6 +112,8 @@ class Trial:
         parties=[[unit(self.member(field,i,n)) for n in self.slots[i]] for i in self.seats]
         if self.duel:
             self.foe=field.books[1-host][self.slots[1-host][0]]
+            # 受邀方面对的是发起方的首发（只给过场画面用；结算仍按 foe）。
+            self.challenger=field.books[host][self.slots[host][0]]
         else:
             self.foe=opponent(spot['form'],spot['level'])
             power=spot.get('power',POWER[spot['kind']])
@@ -154,7 +158,8 @@ class Trial:
         return m
 
     def scene(self,i):
-        return dict(kind='wildFight',trial=self.site['name'],key=self.foe['form'],
+        foe=self.challenger if self.duel and i!=self.host else self.foe
+        return dict(kind='wildFight',trial=self.site['name'],key=foe['form'],
                     duel=self.duel,phase=self.game.phase,coop=self.coop,ending=self.outcome,canRetreat=not self.locked_gym)
 
     def act(self,i,action,value):
