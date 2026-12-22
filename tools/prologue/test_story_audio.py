@@ -40,9 +40,10 @@ class StoryAudio(unittest.TestCase):
         import tide_story
         import lake_story
         import ranch_story
+        import valley_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | {'lamplight'}
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | valley_story.STORY | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
@@ -94,7 +95,8 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True)}, flags)
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('valley.mirror', True)}, flags)
+        self.assertIn("out['mirror'] = 1", (HERE / 'valley_story.py').read_text())
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -110,6 +112,25 @@ class StoryAudio(unittest.TestCase):
             self.assertIn(need, ids)
         # 每种情绪至少被一个真实时刻用到
         self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods} - {''})
+
+    def test_red_rock_village_goes_quiet_layer_by_layer(self):
+        warm, odd, slow, fade, dawn, ruin, away, off = self.node("""
+          const s=await import(SM), a=await import(AU)
+          const V=v=>{const q=s.villageSound({near:1,...v}); return q && {...q, key:a.normalize({mode:'field',region:3,...q}).beds}}
+          out([V({phase:'live',sound:'warm'}),V({phase:'odd',sound:'warm'}),V({phase:'choice',sound:'slow'}),V({phase:'fading',sound:'fade',fade:8}),
+               V({phase:'fading',sound:'fade',fade:22}),V({phase:'ruin',sound:''}),V({near:0,sound:'warm'}),s.villageSound(undefined)])""")
+        self.assertEqual((['chatter', 'kitchen'], ['kitchen', 'wind'], ['wind'], ['wind'], ['wind', 'birds'], ['wind', 'birds']),
+                         tuple(v['key'] for v in (warm, odd, slow, fade, dawn, ruin)))
+        self.assertEqual(['hearth', 'hearth', 'hearthSlow', 'hush'], [v['music']['variant'] for v in (warm, odd, slow, fade)])
+        self.assertEqual([None, None], [away, off])
+        # 放慢的那首和原来的是同一条旋律；散去时一个音都没有。
+        same, silent = self.node("""
+          const a=await import(AU)
+          const song=v=>a.makeSong(a.normalize({mode:'field',region:3,music:{family:'town',variant:v}}))
+          const x=song('hearth'), y=song('hearthSlow'), z=song('hush')
+          out([JSON.stringify(x.motifs)===JSON.stringify(y.motifs) && x.st.bpm>y.st.bpm+15, a.barEvents(z,0).every(q=>!q.length) && a.barEvents(z,17).every(q=>!q.length)])""")
+        self.assertTrue(same)
+        self.assertTrue(silent)
 
     def test_stings_and_coast(self):
         for key, ch in self.data['stings'].items():

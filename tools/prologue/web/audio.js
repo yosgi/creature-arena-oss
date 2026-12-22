@@ -29,6 +29,13 @@ export const VARIANTS = {
   autumn: { bpm: 70, arp: 'marimba', perc: 'brush', bright: 3600, swing: 0.16 },
   bright: { bpm: 86, lead: 'pluck', arp: 'marimba', perc: 'soft', bright: 5800, swing: 0.08 },
   station: { chime: [12, 16, 19, 24] },
+  // 赤岩谷的旧村子（story_music.js 的 villageSound）：
+  //   hearth      傍晚的村子：长笛和拨弦，暖而不急
+  //   hearthSlow  真相和选择：同一首曲子（tune 相同，旋律不变）放慢、放暗
+  //   hush        村子一点点散去时：没有音乐，只剩环境声
+  hearth: { bpm: 78, lead: 'flute', arp: 'pluck', perc: 'soft', bright: 4200, send: 0.32, swing: 0.12, tune: 'hearth' },
+  hearthSlow: { bpm: 54, lead: 'flute', arp: 'pluck', perc: 'brush', bright: 2600, send: 0.5, swing: 0.08, tune: 'hearth' },
+  hush: { hush: true },
   // 第二章
   //   dusk   柿子巷：小镇的黄昏变体，长笛代手风琴拉长音，每隔一段远处响一声低低的汽笛
   //   rails  铁道旁荒地：山地的平缓变体，打击乐换成「咔嗒、咔嗒」的铁轨节奏
@@ -85,7 +92,7 @@ export const NEW_CUES = CUES.slice(CUES.indexOf('itemGet'))
 // 传说（敬畏，竖琴和钟）、庆祝（委托完成、徽章）、夜曲（安静的夜）。
 export const MOODS = ['tense', 'mystery', 'sad', 'heroic', 'rival', 'legend', 'celebrate', 'night']
 // 环境声床
-export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips']
+export const BEDS = ['waves', 'wind', 'birds', 'crickets', 'drips', 'chatter', 'kitchen']
 
 // 同一音效的最小间隔（毫秒），其余默认 30 ms
 const RATE = { step: 120, ui: 40, talk: 55, wobble: 180, hit: 45, reel: 70, coin: 45, rustle: 90, notice: 150, error: 120,
@@ -215,14 +222,15 @@ export function normalize(scene, mood) {
   if (story) seedPart = 'story'
   // 场景键不含雨和环境声：下雨、换声床只切环境层，不重启旋律。情绪的键不含模式：剧情中进出门不换歌。
   const key = story ? ['story', story].join('|') : [mode, styleName, seedPart, night ? 'n' : 'd', fieldVariant, fog ? 'f' : ''].join('|')
-  const beds = ambientFor(mode, family, night, rainLevel, !!s.coast)
+  // 场景自己指定声床的（赤岩谷的旧村子一层层安静下来）按它的来。
+  const beds = Array.isArray(s.beds) ? s.beds.filter(b => BEDS.includes(b)) : ambientFor(mode, family, night, rainLevel, !!s.coast)
   return { mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor', fog, story, beds }
 }
 
 // 生成一首“歌”：动机、段落、和弦进行都由种子决定，64 小节后才重复
 export function makeSong(sc) {
   const base = { ...(STYLES[sc.styleName] || STYLES.town), ...(VARIANTS[sc.variant] || {}) }
-  const seed = hash(sc.styleName + (sc.variant || ''), sc.seedPart)
+  const seed = hash(sc.styleName + (base.tune || sc.variant || ''), sc.seedPart)
   const rng = mulberry32(seed)
   const night = sc.night
   const transpose = sc.mode === 'field' && !sc.story ? Math.floor(rng() * 3) - 1 : 0 // 同族区域略微换调
@@ -289,6 +297,7 @@ export function barEvents(song, barIndex) {
   const chord = CHORD[quality].map(x => x + chordRoot)
   const pcs = new Set(chord.map(x => ((x % 12) + 12) % 12))
   const ev = Array.from({ length: 16 }, () => [])
+  if (st.hush) return ev
   const density = st.density * sec.density
   const scale = st.scale, n = scale.length
   const degToMidi = (d, oct) => st.root + oct * 12 + scale[((d % n) + n) % n] + 12 * Math.floor(d / n)
@@ -515,6 +524,42 @@ export const BED_RENDER = {
       }
     }
   },
+  // 村里的说话声：远处两三个人轻声聊天，听得出有人、听不清词（低沉的元音，一句几个音节，隔一会儿再一句）
+  chatter(d, sr, rng) {
+    for (const [f0, off] of [[135, 0.2], [205, 1.9], [262, 3.6]]) {
+      for (let t = off; t < d.length / sr - 1.4; t += 2.6 + rng() * 1.6) {
+        const words = 3 + Math.floor(rng() * 5)
+        for (let k = 0, at = t; k < words && at < d.length / sr - 0.3; k++) {
+          const len = 0.1 + rng() * 0.12, f = f0 * (0.92 + rng() * 0.22), vowel = 420 + rng() * 480, a = Math.floor(at * sr), n = Math.floor(len * sr)
+          let ph = 0
+          for (let i = 0; i < n && a + i < d.length; i++) {
+            ph += 2 * Math.PI * f * (1 - 0.08 * i / n) / sr
+            let v = 0
+            for (let h = 1; h < 7; h++) v += Math.sin(ph * h) / (1 + ((f * h - vowel) / 190) ** 2)
+            d[a + i] += v * Math.sin(Math.PI * i / n) * 0.2
+          }
+          at += len + 0.03 + rng() * 0.07
+        }
+      }
+    }
+  },
+  // 厨房：勺子碰锅沿的两三下轻响，夹着柴火的噼啪
+  kitchen(d, sr, rng) {
+    for (let t = 0.3; t < d.length / sr - 0.6; t += 1.1 + rng() * 1.3) {
+      const hits = 1 + Math.floor(rng() * 3), f = 1500 + rng() * 500
+      for (let k = 0; k < hits; k++) {
+        const a = Math.floor((t + k * 0.17) * sr), amp = 0.32 * (1 - k * 0.22)
+        for (let i = 0; i < 0.3 * sr && a + i < d.length; i++) {
+          const s = i / sr
+          d[a + i] += (Math.sin(2 * Math.PI * f * s) + 0.6 * Math.sin(2 * Math.PI * f * 1.52 * s) + 0.35 * Math.sin(2 * Math.PI * f * 2.43 * s)) * Math.exp(-s * 24) * amp
+        }
+      }
+    }
+    for (let t = 0.05; t < d.length / sr - 0.05; t += 0.06 + rng() * 0.3) {
+      const a = Math.floor(t * sr), amp = 0.05 + rng() * 0.16
+      for (let i = 0; i < 0.006 * sr && a + i < d.length; i++) d[a + i] += (rng() * 2 - 1) * Math.exp(-i / (0.0015 * sr)) * amp
+    }
+  },
   // 雨点：很多极短的高音点，代替原来每滴一个振荡器
   drops(d, sr, rng) {
     for (let t = 0.02; t < d.length / sr - 0.05; t += 0.03 + rng() * 0.12) {
@@ -523,7 +568,7 @@ export const BED_RENDER = {
     }
   },
 }
-export const BED_SECONDS = { birds: 7.3, crickets: 2.9, drips: 6.1, drops: 3.7 }
+export const BED_SECONDS = { birds: 7.3, crickets: 2.9, drips: 6.1, drops: 3.7, chatter: 9.7, kitchen: 7.9 }
 
 // ---------- 存储（所有访问都包 try/catch） ----------
 function load(prefix, key, fallback) {
@@ -1311,7 +1356,7 @@ export function createAudio(opts = {}) {
     return (bedBufs[name] = buf)
   }
   // 声床都要明显低于音乐（游戏里只有总音量，玩家没法单独调小环境声）
-  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05 }
+  const BED_LEVEL = { waves: 0.045, wind: 0.06, birds: 0.035, crickets: 0.025, drips: 0.05, chatter: 0.04, kitchen: 0.03 }
   // 搭一张声床：全部是循环源 + 固定滤波器 + 低频振荡器（起伏），整张床只在出现 / 消失时建一次。
   function makeBed(name, t) {
     const g = ctx.createGain()
@@ -1331,7 +1376,7 @@ export function createAudio(opts = {}) {
       loop(noise.white).connect(f).connect(body)
       body.gain.value = 0.45; lfo(0.07, 0.25, body.gain); lfo(0.045, 240, f.frequency)
     } else {
-      const f = filt('highpass', name === 'drips' ? 600 : 1500, 0.5)
+      const f = filt('highpass', { drips: 600, chatter: 120, kitchen: 700 }[name] || 1500, 0.5)
       loop(bedBuffer(name)).connect(f).connect(body)
       // 第二个副本放慢一点、错开起点，掩盖循环周期
       if (name !== 'drips') { const s2 = loop(bedBuffer(name)); s2.playbackRate.value = 0.93; const g2 = ctx.createGain(); g2.gain.value = 0.6; all.push(g2); s2.connect(g2).connect(f) }

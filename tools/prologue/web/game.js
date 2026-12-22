@@ -9,7 +9,7 @@ import * as ceremony from './ceremony.js'
 import { createIntro, introLine, nextExpected } from './battle_intro.js'
 import { createWarmup } from './warmup.js'
 import { createAudio, chapterMusic, musicPlayer } from './audio.js'
-import { storyScene, fightSting } from './story_music.js'
+import { storyScene, fightSting, villageSound } from './story_music.js'
 // 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
 import * as build from './build.js'
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
@@ -263,6 +263,9 @@ function fieldScene() {
   // 第五章：基地出事后研究所一带换成极简配乐，峡谷下雷雨时加雷雨鼓（audio.chapterMusic）。
   const special = chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)
   if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain: false, music: special } : { mode: 'indoor', region }
+  // 赤岩谷的旧村子：自己的曲子和声床，没有雨声，也不分昼夜。
+  const village = villageSound(s.trip?.valley)
+  if (village) return { mode: 'field', region, night: village.music ? false : night, rain: village.music ? false : rain, music: village.music || special, beds: village.music || !rain && !night ? village.beds : undefined }
   return { mode: 'field', region, night, rain, music: special, fog: sky === '薄雾' }
 }
 let otherBattleMusic = ''
