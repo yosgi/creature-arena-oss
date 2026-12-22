@@ -231,9 +231,10 @@ class Steeds:
                 # 去不了就照样骑着，只说一声原因。
                 why = self.warp_refusal(i, value, action == 'fly')
                 if why is None:
+                    # 下马时人会往旁边挪一点，所以不再量一遍离石碑多远。
                     self.steed_end(i, False)
-                    return False
-                if why:
+                    self.warp_go(i, value)
+                elif why:
                     self.notice(i, why)
                 return True
             if action == 'shortcut' and r.get('lent'):

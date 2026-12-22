@@ -13,6 +13,7 @@ from journey import TRACKS
 from mounts import NEED, RIDES, facing, public
 from regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
 from reins_story import FLAGS, RANCH, STEED, TEACHER
+from signs import sign_center
 from steeds import JUMPS
 from test_mounts import field, put, restored, run, saved_room, write_save
 from test_mounts import give as add
@@ -180,6 +181,28 @@ class Refused(unittest.TestCase):
         f.act(0, 'warp', MEADOW)
         self.assertTrue(f.players[0].get('ride'))
         self.assertTrue(f.notices[0])
+
+    def test_an_allowed_warp_always_goes(self):
+        """石碑边上每个能骑到的位置：查过能去，就一定过去，不会下了马又说离得太远。"""
+        f = horse()
+        f.story_regions = lambda: set(range(OUTDOORS))
+        r = up(f)
+        sx, sy = sign_center(RANCH)
+        gone = 0
+        for dx in range(-44, 45, 8):
+            for dy in range(-44, 45, 8):
+                at = [sx+dx, sy+dy]
+                if not clear(at, RANCH, f.walls(0, RANCH)) or cell(at) not in f.dry_land(0, RANCH):
+                    continue
+                f.signs[0] |= {RANCH, MEADOW}
+                f.players[0].update(region=RANCH, pos=list(at), ride=dict(r, z=RANCH, at=list(at)))
+                f.panel[0] = None
+                if f.warp_refusal(0, MEADOW) is not None:
+                    continue
+                f.act(0, 'warp', MEADOW)
+                self.assertEqual(MEADOW, f.players[0]['region'], (dx, dy))
+                gone += 1
+        self.assertGreater(gone, 10)
 
     def test_junk_from_the_client(self):
         f = horse()

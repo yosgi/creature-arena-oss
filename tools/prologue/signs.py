@@ -142,6 +142,10 @@ class Signposts:
         why = self.warp_refusal(i, z, flying)
         if why is not None:
             return why and self.notice(i, why)
+        self.warp_go(i, z)
+
+    def warp_go(self, i, z):
+        """已经查过能去，直接过去。"""
         x, y = sign_landing(z)
         # 单人模式的同伴跟着一起走，和过出入口一样。
         for seat in ([0, 1] if self.solo else [i]):
