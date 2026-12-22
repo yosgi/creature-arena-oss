@@ -222,6 +222,13 @@ class Games(Town):
                 self.tap(i, 'a')
         self.play('race', each, (0, 1))
 
+    def test_the_friend_who_joins_also_walks_to_the_track(self):
+        f = self.f
+        self.go(0, 'game_race')
+        self.go(1, 'game_race')
+        self.assertIs(f.town_play[0], f.town_play[1])
+        self.assertTrue(f.paths[0] and f.paths[1])
+
     def test_race_finishes_without_any_help(self):
         self.play('race')
 

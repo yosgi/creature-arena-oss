@@ -311,6 +311,9 @@ class Wiring(unittest.TestCase):
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)
+        # 坐小火车、玩镇上的小活动时按键归它们管，但邀请还是能接。
+        self.assertIn("if (k === 'y' && !e.repeat && tapIf('acceptTrip'))", game)
+        self.assertIn("if (e.y && tapIf('acceptTrip')) return", game)
 
 
 if __name__ == '__main__':

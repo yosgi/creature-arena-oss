@@ -1441,7 +1441,9 @@ window.onkeydown = (e) => {
     return
   }
   // 枫桥镇的小活动和小火车：E / 空格 = A，F = X，Y = Y，Esc / Q = B；方向键照常当摇杆。
+  // 好友的邀请只等三十几秒，这时候 Y 先用来接受。
   if (field.townActive() && !ui.querySelector('dialog[open]')) {
+    if (k === 'y' && !e.repeat && tapIf('acceptTrip')) return e.preventDefault()
     const key = { e: 'a', ' ': 'a', enter: 'a', f: 'x', y: 'y', escape: 'b', q: 'b', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }[k]
     if (key) {
       e.preventDefault()
@@ -2019,6 +2021,7 @@ function padField(p) {
   const e = p.press
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
+    if (e.y && tapIf('acceptTrip')) return
     const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
     if (key) field.townTap(key)
     return

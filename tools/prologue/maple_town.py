@@ -342,8 +342,8 @@ class MapleTown:
         friend = self.town_friend(i)
         other = self.town_play[friend] if friend is not None else None
         if other and other.kind == kind:
+            self.stop(i)      # 先停下再加入：join 里会安排这个人走到场地上，之后再停就不走了
             if other.join(i):
-                self.stop(i)
                 self.town_play[i] = other
                 self.notice(friend, (self.players[i].get('name') or '好友')+'来一起玩了！')
                 return
