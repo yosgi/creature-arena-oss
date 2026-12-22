@@ -7,7 +7,13 @@ import { handAt } from './gear_art.js'
 
 export const INK = '#2a2338'
 const RIGHT = 0, UP = 1, LEFT = 2, DOWN = 3
-const shade = (hex, k) => '#' + [1, 3, 5].map(i => {
+const shades = new Map()
+const shade = (hex, k) => {
+  const key = hex + k
+  if (!shades.has(key)) shades.set(key, mixed(hex, k))
+  return shades.get(key)
+}
+const mixed = (hex, k) => '#' + [1, 3, 5].map(i => {
   const v = parseInt(hex.slice(i, i + 2), 16)
   return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')
 }).join('')
@@ -42,14 +48,16 @@ export function lookOf(look, outfit = null, bare = false) {
   return { ...who, top, bottom, accent: hex(outfit.accent1), bare, hat: bare ? null : outfit.hat, skirt: outfit.skirt, armor: outfit.armor }
 }
 
+// 一格画布，四周各多留 12 格，画出格子的部分最后不搬过去。用数字下标：进枫桥镇时要一口气画好多套衣服。
+const WIDE = 48, TALL = 56, at = (x, y) => (y + 12) * WIDE + x + 24
 class Pixels {
-  constructor() { this.map = new Map() }
-  set(x, y, c) { this.map.set(x + ',' + y, [x, y, c]) }
+  constructor() { this.dots = new Array(WIDE * TALL).fill('') }
+  set(x, y, c) { this.dots[at(x, y)] = c }
+  has(x, y) { return this.dots[at(x, y)] !== '' }
   // 一个部件：先描一圈粗轮廓，再填颜色；后画的部件盖住先画的，接缝处自然有一条线。
   part(cells, ink = INK) {
-    const have = new Set(cells.map(([x, y]) => x + ',' + y))
-    if (ink) for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!have.has((x + i) + ',' + (y + j))) this.set(x + i, y + j, ink)
-    for (const [x, y, c] of cells) this.set(x, y, c)
+    if (ink) for (const [x, y] of cells) { const n = at(x, y); this.dots[n + 1] = this.dots[n - 1] = this.dots[n + WIDE] = this.dots[n - WIDE] = ink }
+    for (const [x, y, c] of cells) this.dots[at(x, y)] = c
   }
 }
 const grid = (rows, x0, y0, colors) => rows.flatMap((row, y) => [...row].flatMap((n, x) => n === '.' ? [] : [[x + x0, y + y0, colors[n] || n]]))
@@ -110,7 +118,7 @@ function head(p, s, view, top) {
 }
 // 头发只在外侧描边：压在脸上的发梢不描，脸才干净。
 function rim(p, cells) {
-  for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!p.map.has((x + i) + ',' + (y + j))) p.set(x + i, y + j, INK)
+  for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!p.has(x + i, y + j)) p.set(x + i, y + j, INK)
 }
 
 // ---- 身体 ----
@@ -200,12 +208,13 @@ function frame(spec, direction, walking, n) {
 
 /** 画一整张人物表。s：{ skin, hair, style, eye, top:[暗,中,亮], bottom:[暗,亮], boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }。 */
 export function paintTrainer(g, s) {
-  for (const walking of [false, true]) for (let direction = 0; direction < 4; direction++) for (let n = 0; n < 6; n++) {
-    const x0 = (direction * 6 + n) * 24 + 12, y0 = walking ? 32 : 0
-    for (const [x, y, c] of frame(s, direction, walking, n).map.values()) {
-      const u = direction === LEFT ? -1 - x : x
-      if (u < -12 || u > 11 || y < 0 || y > 31) continue
-      g.fillStyle = c; g.fillRect(x0 + u, y0 + y, 1, 1)
+  for (const walking of [false, true]) for (const direction of [RIGHT, UP, DOWN]) for (let n = 0; n < 6; n++) {
+    const { dots } = frame(s, direction, walking, n), y0 = walking ? 32 : 0, x0 = (direction * 6 + n) * 24 + 12, left = (LEFT * 6 + n) * 24 + 11
+    for (let y = 0; y < 32; y++) for (let x = -12; x < 12; x++) {
+      const c = dots[at(x, y)]
+      if (!c) continue
+      g.fillStyle = c; g.fillRect(x0 + x, y0 + y, 1, 1)
+      if (direction === RIGHT) g.fillRect(left - x, y0 + y, 1, 1)
     }
   }
 }
