@@ -87,7 +87,7 @@ for key, (x, y, look, outfit, lines) in TALK.items():
     place(key, TOWN, x, y, '镇民', '聊两句', trainer=look, outfit=outfit)
 
 # 枫树林的落叶堆。
-LEAVES = [('leaf0', 9, 38), ('leaf1', 14, 34), ('leaf2', 24, 30), ('leaf3', 33, 21), ('leaf4', 50, 23)]
+LEAVES = [('leaf0', 9, 38), ('leaf1', 14, 34), ('leaf2', 28, 34), ('leaf3', 33, 21), ('leaf4', 50, 23)]
 for key, x, y in LEAVES:
     place(key, WOOD, x, y, '落叶堆', '跳进去')
 
