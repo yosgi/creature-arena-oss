@@ -108,7 +108,7 @@ const ready=(R,me)=>!!R && (R===cur || seatRegion.get(me)===R)
 function show(R) {
   const {z,map,indoor,model}=R
   R.shown=true
-  R.chunks=new Map(); R.partial=new Map(); R.props=new Map()
+  R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Set()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
   R.roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
@@ -146,7 +146,7 @@ let chunkCost=1.5
 // 一块分四次（每次 4×4 格）画完：慢手机上画一整块要二三十毫秒，拆开后每帧只花几毫秒。
 // partial 里是画到一半的块；chunkStep 每次画一小片，画完才放进 chunks（之前那块先铺底色）。
 function chunkStep(R,cx,cy) {
-  const {chunks,partial,model,map}=R, key = cx+','+cy
+  const {chunks,partial,model}=R, key = cx+','+cy
   const hit=chunks.get(key)
   if (hit) return hit
   const t0=performance.now()
@@ -158,10 +158,14 @@ function chunkStep(R,cx,cy) {
   chunkCost=chunkCost*.7+(performance.now()-t0)*.3
   if(++p.step<4) return null
   partial.delete(key)
+  return finishChunk(R,cx,cy,p.canvas)
+}
+function finishChunk(R,cx,cy,ground) {
+  const {map}=R
   const {bake,rnd} = art
   // 各区域的地面小物件（蘑菇、落叶、麦穗、贝壳、睡莲……）照旧画在地形上面。
   const canvas=bake(side*tile,side*tile,c=>{
-    c.drawImage(p.canvas,0,0)
+    c.drawImage(ground,0,0)
     for (let j=0;j<side;j++) for (let i=0;i<side;i++) {
       const x = cx*side+i, y = cy*side+j, kind = map.rows[y]?.[x]
       if (kind===undefined) continue
@@ -169,8 +173,32 @@ function chunkStep(R,cx,cy) {
       details(art,look(R.z),kind,i*tile,j*tile,n => rnd(seed*137+n))
     }
   })
-  chunks.set(key,canvas)
+  R.chunks.set(cx+','+cy,canvas)
   return canvas
+}
+// 有后台线程就让它算地形（terrain_worker.js），主线程只贴图；Mac 应用没有 requestIdleCallback，
+// 在主线程上算会让进区域后的头几秒一卡一卡。起不来或出错就退回上面的 chunkStep。
+let baker, bakeId=0
+function bakery() {
+  if(baker!==undefined) return baker
+  baker=null
+  if(typeof Worker==='undefined') return baker
+  try {
+    baker=new Worker(new URL('./terrain_worker.js',import.meta.url),{type:'module'})
+    baker.onmessage=({data:{id,x,y,data,w,h}})=>{
+      const R=[...regions.values()].find(R=>R.bakeId===id), key=x/side+','+y/side
+      if(!R?.asked.delete(key) || R.chunks.has(key)) return
+      finishChunk(R,x/side,y/side,art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0)))
+    }
+    baker.onerror=e=>{ console.warn('Terrain worker unavailable',e.message); baker?.terminate(); baker=null; for(const R of regions.values()) R.asked?.clear() }
+  } catch { baker=null }
+  return baker
+}
+function askChunk(R,i,j) {
+  const key=i+','+j
+  if(R.asked.has(key)) return
+  R.asked.add(key)
+  baker.postMessage({id:R.bakeId??=++bakeId,rows:R.map.rows,look:look(R.z),seed:look(R.z).seed??R.z,x:i*side,y:j*side,side})
 }
 const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
 // 一小段空闲活儿（一片浪花图集、一张精灵）：这次空闲剩的时间不够就等下一次，最多让 8 次，
@@ -182,7 +210,9 @@ const idleWork=(fn,tries=0)=>typeof requestIdleCallback==='function'
 function prefetch(R) {
   const {model,chunks}=R
   if(R.idleQueued || !model || chunks.size>=Math.ceil(model.W/side)*Math.ceil(model.H/side)) return
-  R.idleQueued=true
+  // 后台线程一次只排两块，镜头移动时看得见的块不用排在远处的后面。
+  if(bakery() && R.asked.size>=2) return
+  R.idleQueued=!baker
   const run=deadline=>{
     R.idleQueued=false
     if(!live(R)) return
@@ -191,6 +221,7 @@ function prefetch(R) {
     for(let j=0;j<Math.ceil(model.H/side);j++) for(let i=0;i<Math.ceil(model.W/side);i++)
       if(!chunks.has(i+','+j)) todo.push([Math.hypot(i+.5-cx,j+.5-cy),i,j])
     todo.sort((a,b)=>a[0]-b[0])
+    if(baker) return todo.filter(([,i,j])=>!R.asked.has(i+','+j)).slice(0,2).forEach(([,i,j])=>askChunk(R,i,j))
     let done=0
     for(const [,i,j] of todo){
       // 按小片画：剩余时间够一片就画一片，画不完的块下次接着画。
@@ -200,6 +231,7 @@ function prefetch(R) {
     }
     prefetch(R)
   }
+  if(baker) return run()
   if(typeof requestIdleCallback==='function') requestIdleCallback(run,{timeout:1500})
   // iOS Safari 没有 requestIdleCallback：每 20ms 给一段 6ms 的预算，模拟空闲回调（每次至少画一块）。
   else setTimeout(()=>{const t0=performance.now();run({timeRemaining:()=>Math.max(0,6-(performance.now()-t0)),fake:true})},20)
@@ -872,7 +904,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
       // 每帧只现画预算内的几块，其余先铺底色、由空闲预取补上（离镜头近的先画）。进区域淡入的暗幕下
       // 正好把看得见的几块摊到十几帧里画完；淡入结束后也不会一帧里把剩下的全画掉造成卡顿。
-      const img=R.chunks.get(i+','+j) || (budget() ? chunkStep(R,i,j) : null)
+      const img=R.chunks.get(i+','+j) || (bakery() ? askChunk(R,i,j) : budget() ? chunkStep(R,i,j) : null)
       if(img) c.drawImage(img,i*pixels,j*pixels)
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
