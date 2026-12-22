@@ -306,8 +306,8 @@ class Journey(unittest.TestCase):
         self.do('raikou','fight')
         f.finish(0,'retreat')
 
-    def test_raikou_comes_with_one_storm_in_twenty(self):
-        """雷公只在雷雨天出现，每场 5%；同一场只掷一次，读档重算天气也不重掷。"""
+    def test_raikou_comes_with_one_storm_in_five(self):
+        """雷公只在雷雨天出现，每场 20%；同一场只掷一次，读档重算天气也不重掷。"""
         f=self.f
         here=lambda:[z for z in STORM_ZONES if any(s['id']=='raikou' for s in f.locations(z))]
         came=0
@@ -322,7 +322,7 @@ class Journey(unittest.TestCase):
                     f.sky_step=-1
                     f.start_weather()
                     self.assertEqual(found,here())
-        self.assertTrue(60<=came<=140,came)
+        self.assertTrue(330<=came<=470,came)
 
     def test_independent_invites(self):
         f=self.f
