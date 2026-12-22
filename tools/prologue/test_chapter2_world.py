@@ -19,7 +19,7 @@ from life import HOUR
 from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
                      clear, near_gate, route, zone_look)
 from rooms import Room
-from test_chapter1_world import Helpers, cleared_gym_staff, field, gate, walk, worst
+from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, walk, worst
 from trials import Trial
 from wild import WORLD, calm_spot, PERCH_CAP
 

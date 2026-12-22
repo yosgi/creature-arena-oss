@@ -10,6 +10,7 @@ import * as north from './north.js'
 import {drawEmote} from './emotes.js'
 import {createFx,buildingLights} from './fx.js'
 import * as actions from './actions.js'
+import {roadworks} from './roadworks.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
@@ -1106,6 +1107,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
     for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
+    for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
   // 多镜头（主机）按座位取落点圈；单座位照旧只画本页当前那片的。
   const mk=cam ? marks.get(me) : R===cur && marker

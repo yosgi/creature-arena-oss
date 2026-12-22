@@ -334,6 +334,14 @@ class ChapterFour:
             self.invite = None
         return n
 
+    def ch4_release(self):
+        """那一章重做以前，去归巢会的路封着：读到球还寄存在会馆的旧存档，当场如数还给玩家。"""
+        if not self.roadworks:
+            return
+        for i in self.ch4_seats():
+            if self.ch4_holding(i):
+                self.ch4_finish_hold(i, None)
+
     # ---- 谁在主持托球日 ----
     def ch4_host(self):
         """会馆里的主持人：栖婆婆去世以后换成槐叔。返回地图和路牌用的字段。"""

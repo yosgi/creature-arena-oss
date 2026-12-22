@@ -140,9 +140,9 @@ class RanchLifeTests(unittest.TestCase):
             self.assertIn(rows[y][x], '=+')
 
     def test_portraits_wear_the_same_clothes_as_the_people(self):
-        source=(Path(__file__).resolve().parent/'web/field.js').read_text(encoding='utf-8')
+        source=(Path(__file__).resolve().parent/'web/speakers.js').read_text(encoding='utf-8')
         for key,(look,outfit) in LOOKS.items():
-            self.assertIn("'%s':art.dressed(%d,'%s')" % (SPOTS[key]['name'],look,outfit),source)
+            self.assertRegex(source,r"%s: \{[^}]*look: \[%d, '%s'\]" % (SPOTS[key]['name'],look,outfit))
 
 
 if __name__ == '__main__':

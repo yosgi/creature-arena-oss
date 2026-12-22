@@ -247,4 +247,5 @@ class Signposts:
         links = [[a,g['to']] for a in sorted(revealed) for g in GATES[a]
                  if g['kind']=='gate' and a < g['to'] and self.gate_open(a,g['to'],revealed)]
         return dict(signs=sorted(self.signs[i] & revealed), goal=goal, warped=self.warped[i],
-                    revealedRegions=sorted(revealed), revealedLinks=links, openGates=gates)
+                    revealedRegions=sorted(revealed), revealedLinks=links, openGates=gates,
+                    roadworks=[n for n,g in enumerate(GATES[z]) if g['kind']=='gate' and self.under_works(z,g['to'])])

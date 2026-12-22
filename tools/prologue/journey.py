@@ -25,6 +25,8 @@ import chapter3
 from chapter3 import STORY as CH3_STORY
 # 第四章由 chapter4.py 接管面板的地点（同样不在模块顶层导入 journey）。
 import chapter4
+from chapter4 import ALL_MARKS,FACELESS,SWARM
+CH4_LEFT=(*ALL_MARKS,*FACELESS,SWARM)
 from chapter4 import STORY as CH4_STORY, SEAT_SPOTS as CH4_SEAT_SPOTS, HELD_GAIN
 import bay_story
 from bay_story import STORY as BAY_STORY, QUIET as BAY_QUIET
@@ -193,6 +195,9 @@ def plan_trail(key):
         bearing=atan2(best[1][1]-py,best[1][0]-px)
     return points
 
+
+# 旧第四章留在城外雾林里的齿轮、小脚印和身影：那一章重做以前不出现。
+LEFTOVERS={'gear1',*CH4_LEFT}
 
 TRACKS=[[key,name,Z(a),Z(b)] for key,name,a,b in [
     ['bay','潮汐暗道','shipwreck_bay','starfall_lake'],['bridge','山脊石桥','north_wind','red_rock_valley'],
@@ -625,6 +630,7 @@ class Expedition(Release):
 
     def visible_spot(self,s):
         k=s['id']
+        if self.roadworks and k in LEFTOVERS:return False
         if k in CH2_VISIBLE:return self.ch2_visible(k)
         if k in FARM_STORY:return self.farm_visible(k)
         if k in VALLEY_SPOTS:return self.valley_visible(k)

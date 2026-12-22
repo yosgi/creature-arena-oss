@@ -1,0 +1,38 @@
+// 「前面还在修路」：还没开放的路口拦一排木栏，一块牌子，一盏慢慢亮灭的小灯。哪些路口由服务器定（regions.ROADWORKS）。
+const BOX=24, wood='#b9824c', dark='#6d4527', edge='#2c1a1e', cream='#fff0c4', red='#e06a4c'
+function trestle(c,x,y) {
+  c.fillStyle='#0003'; c.fillRect(x-12,y+5,24,3)
+  c.fillStyle=edge
+  c.fillRect(x-10,y-9,4,16); c.fillRect(x+6,y-9,4,16)
+  c.fillStyle=dark
+  c.fillRect(x-9,y-8,2,14); c.fillRect(x+7,y-8,2,14)
+  for(const v of [-9,-2]) {
+    c.fillStyle=edge; c.fillRect(x-13,y+v-1,26,6)
+    c.fillStyle=cream; c.fillRect(x-12,y+v,24,4)
+    c.fillStyle=red
+    for(let u=-12;u<12;u+=8) c.fillRect(x+u,y+v,4,4)
+  }
+}
+export function roadworks(c,objects,gate,t) {
+  if(!gate) return
+  const x=gate.x*BOX+12, y=gate.y*BOX+12
+  for(const n of [-1,0,1]) objects.push([y+8,()=>trestle(c,x+n*26,y)])
+  // 牌子立在木栏旁边、朝里的一侧。
+  const u=x+39, v=y+(gate.y<=10?14:-10)
+  objects.push([v+9,()=>{
+    c.fillStyle='#0003'; c.fillRect(u-7,v+6,14,3)
+    c.fillStyle=edge; c.fillRect(u-3,v-8,6,16)
+    c.fillStyle=dark; c.fillRect(u-2,v-8,4,15)
+    c.fillStyle=edge; c.fillRect(u-13,v-22,26,16)
+    c.fillStyle=wood; c.fillRect(u-12,v-21,24,14)
+    c.fillStyle='#d6a468'; c.fillRect(u-12,v-21,24,2)
+    // 一把小铲子和一截路，不写字也看得懂。
+    c.fillStyle=cream; c.fillRect(u-8,v-17,2,6); c.fillRect(u-9,v-12,4,3)
+    c.fillStyle=edge; c.fillRect(u-2,v-16,10,6)
+    c.fillStyle=cream; c.fillRect(u,v-13,2,1); c.fillRect(u+4,v-13,2,1)
+    const lit=.5+.5*Math.sin(t*2.2)
+    c.fillStyle=edge; c.fillRect(u-3,v-27,6,6)
+    c.fillStyle=lit>.45?'#ffd76a':'#a8742f'; c.fillRect(u-2,v-26,4,4)
+    if(lit>.45){ c.globalAlpha=.16*lit; c.beginPath(); c.arc(u,v-24,11,0,7); c.fill(); c.globalAlpha=1 }
+  }])
+}

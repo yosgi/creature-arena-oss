@@ -20,7 +20,7 @@ from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, REGION_INDEX, ROOM
                      clear, route, zone_grid)
 from rooms import Room
 from skills import BY_ZONE
-from test_chapter1_world import Helpers, cleared_gym_staff, field, worst
+from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, worst
 from trials import Trial
 from field_data import CHAPTER5_ORIGINAL
 from wild import WORLD

@@ -309,6 +309,17 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
 # 合并后这里自动生效（test_chapter5_world.Layout 里有一条在那之前跳过的测试）。
 if 'clock_district' in REGION_INDEX:
     LINKS.append((Z('cliff_wind'),Z('clock_district'),'雷雨栈桥',*SOUTH))
+# 后面几章的故事还没重新做：这些地方先不开放，路口拦着木栏，写着「前面还在修路」。做好一片就从这里拿掉一片。
+ROADWORKS = frozenset(Z(key) for key in (
+    'orchard_slope','persimmon_lane','railside_waste','deepwood','elder_heart','wind_stones','sand_halls',
+    'fog_harbor','clock_district','thunder_gorge','cliff_wind','lab_yard'))
+
+
+def outside(z):
+    """屋里算在它所在的那片野外。"""
+    return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
+
+
 # 潮汐道馆门前（39,31）空一格，篱笆从旁边接着排。
 FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(41,31,3)]
 

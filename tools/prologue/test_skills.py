@@ -542,10 +542,11 @@ class Saves(unittest.TestCase):
             ff = restored.game.field
             self.assertEqual([{}, {}], ff.cleared)
             self.assertEqual({}, ff.pushed)
-            for z in range(OUTDOORS):
+            for z in sorted(set(range(OUTDOORS))-ff.roadworks):
+                works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate' and ff.under_works(z, g['to']) for n in (-1, 0, 1)}
                 village = ff.valley_walls() if z == VALLEY else set()
                 # 北风山的断桥和羊圈的矮门也挡路（north_story），和障碍分开算。
-                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-village-ff.bay_walls(z)-set(ff.north_walls(z))))
+                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))))
             ff.tick(.075)
 
     def test_bad_skill_data_is_ignored(self):

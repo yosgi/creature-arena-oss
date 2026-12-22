@@ -25,6 +25,18 @@ TENT, GYM = Z('room.homing_tent'), Z('room.maple_gym')
 NEW = (WOOD, ORCHARD, TOWNLET)
 
 
+def setUpModule():
+    """这些地方现在拦着「前面还在修路」；测试里先把路打开。"""
+    from wild import Field
+    Field.roadworks = frozenset()
+
+
+def tearDownModule():
+    from regions import ROADWORKS
+    from wild import Field
+    Field.roadworks = ROADWORKS
+
+
 def field(solo=True, seed=5):
     f = Field([dict(partner=0), dict(partner=1)], solo, seed=seed)
     f.grace = [1e9, 1e9]

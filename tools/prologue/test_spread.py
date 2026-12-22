@@ -54,7 +54,7 @@ class Layout(unittest.TestCase):
         z = 4
         pts = spread(z, POPULATION, rng)
         # 拿掉一只：补位应该补回它留下的那片空地附近，而不是挤到别的伙伴身边。
-        hole = pts.pop(11)
+        hole = pts.pop(14)
         spot = spacing.open_spot(z, pts, rng)
         room = lambda q: min(math.dist(q, p) for p in pts)
         # 和逐格找出的最空的地方相比差不了多少（只抽 160 个候选）。

@@ -16,7 +16,7 @@ from encounter import Encounter, member
 from temperament import decide, Ctx, EMOTE_CODES
 from trials import Trial,active_slots,set_parties,difficulty
 
-from regions import (MAPS, SITES, TOWN, Z, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, START, ZONES, REGION_IDS,
+from regions import (ROADWORKS, MAPS, SITES, TOWN, Z, GATES, ROOMS, NAMES, OUTDOORS, TILE, HOME, START, ZONES, REGION_IDS,
                      WIDTH, HEIGHT, cell, center, neighbours, clear, visible, route, zone_look, link_bend, near_gate)
 
 # 每片野外 36 只（原来 64 只太挤，一屏能看到二十来只）。
@@ -202,6 +202,9 @@ def calm_spot(z, spot):
 
 
 class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles, mounts.Mounts):
+    # 还没开放的地方（regions.ROADWORKS）。旧章节的测试把它换成空集。
+    roadworks = ROADWORKS
+
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -615,6 +618,9 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
 
     def story_regions(self):
         """The shared adventure map reveals destinations as the current story is completed."""
+        return self._story_regions()-self.roadworks
+
+    def _story_regions(self):
         if not self.tide_story['active']:
             return set(range(OUTDOORS))
         meadow, ranch, lake = (Z(key) for key in ('windmill_meadow','ranch','starfall_lake'))
@@ -655,6 +661,9 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             revealed = self.story_regions()
         return source in revealed and dest in revealed and not self.road_blocked(source,dest)
 
+    def under_works(self, source, dest):
+        return dest in self.roadworks and source not in self.roadworks
+
     def road_blocked(self, source, dest):
         return (self.tide_story['active'] and {source,dest} == {Z('windmill_meadow'),Z('ranch')}
                 and not self.road_ready())
@@ -668,10 +677,12 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
-        if self.tide_story['active'] and z < OUTDOORS:
+        if z < OUTDOORS and (self.tide_story['active'] or self.roadworks):
             revealed = self.story_regions()
             walls.update((g['x'],g['y']) for g in GATES[z]
                          if g['kind']=='gate' and not self.gate_open(z,g['to'],revealed))
+            # 修路的木栏有三格宽，两边也过不去。
+            walls.update((g['x']+n,g['y']) for g in GATES[z] if g['kind']=='gate' and self.under_works(z,g['to']) for n in (-1,1))
         return walls | self.bay_walls(z)
 
     def wild_walls(self,z):
@@ -701,6 +712,8 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
                 if z==Z('windmill_meadow'):
                     return self.visit(i,'road')
                 return self.notice(i,'麦田小径另一侧被卡比兽堵住了。')
+            if gate['kind']=='gate' and self.under_works(z,gate['to']):
+                return self.notice(i,'前面还在修路，过些日子再来吧。')
             if gate['kind']=='gate' and not self.gate_open(z,gate['to']):
                 return
             dest=center(gate['x'],gate['y'])

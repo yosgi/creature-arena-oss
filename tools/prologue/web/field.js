@@ -525,6 +525,7 @@ function promptNear(x,y) {
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
+  for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign','前面还在修路',false,reach+14,{verb:'看看'})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
   // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。

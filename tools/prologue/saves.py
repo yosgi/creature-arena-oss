@@ -12,7 +12,7 @@ from field_data import DOWN_SECONDS
 from trials import Trial
 from session import Adventure
 from life import Resident,PEOPLE
-from regions import REGION_IDS,Z,OUTDOORS,TOWN,HOME,GATES,ZONES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
+from regions import outside,REGION_IDS,Z,OUTDOORS,TOWN,HOME,GATES,ZONES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
 from signs import migrate_signs
 import shop
 from valley_story import VALLEY,inside as in_village
@@ -210,7 +210,7 @@ def restore(r,key):
     # Construct the field without altering the checkpoint's two positions.
     for p in g.players:
         # 区域 ID 已经不在区域表里（不该发生）：放回潮汐镇出生点，免得主循环拿 None 当下标。
-        if p.get('region') is None:p.update(region=TOWN,pos=list(HOME))
+        if p.get('region') is None or outside(p['region']) in Field.roadworks:p.update(region=TOWN,pos=list(HOME))
         elif p['region'] in EXPANDED_GYMS:
             if not v.get('gymLayout'):
                 # The old single-room floor is now past the staff checkpoints.
@@ -263,6 +263,7 @@ def restore(r,key):
     f.gym_restore(v.get('gymLayout',0)<2)
     # 骑乘：旧存档没有 ride；还能接着骑的停在原来的水面上，对不上的由下面的 unstick 送回岸上。
     f.load_mounts()
+    f.ch4_release()
     try:
         f.unstick()
     except Exception:

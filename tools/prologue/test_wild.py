@@ -1,4 +1,4 @@
-from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
+from regions import outside, MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
 import math
 import unittest
 from collections import deque
@@ -133,10 +133,15 @@ class FieldTest(unittest.TestCase):
         f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关都打通了，从屋子中间也走得出去。
         f.flags.update(school='1',school_end='stay',village='散去幻境',bay='已救出')  # 剧情走完：旧校舍、村子和沉船底舱都进得去。
         for z,gates in enumerate(GATES):
+            if outside(z) in f.roadworks:continue
             for n,gate in enumerate(gates):
                 gym=PLANS.get(REGION_IDS[z])
                 self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(gym['stage'][0],gym['stage'][1]+1) if gym else center(5,7))
                 self.use(0,n)
+                if f.under_works(z,gate['to']):  # 前面还在修路：过不去，走近了有说明。
+                    self.assertEqual(self.a['region'],z)
+                    self.assertIn('修路',f.notices[0][1])
+                    continue
                 self.assertEqual(self.a['region'],gate['to'],gate)
                 self.assertEqual(self.a['pos'],center(*gate['landing']))
                 self.assertEqual(self.b['region'],TOWN)
@@ -146,7 +151,8 @@ class FieldTest(unittest.TestCase):
                     self.assertIn(gate['to'],f.view(0)['finds'])
                     self.use(0,0)
                     self.assertEqual(self.a['region'],z)
-        self.assertEqual(len(f.finds[0]),len(ROOMS)-len(UPSTAIRS))
+        shut=[r for r in ROOMS if r[0] in f.roadworks]
+        self.assertEqual(len(f.finds[0]),len(ROOMS)-len(UPSTAIRS)-len(shut))
         self.assertFalse(f.finds[1])
 
     def test_cross_region_targets_and_harvest(self):

@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import chapter4
 import fog_story as fog
@@ -15,6 +16,7 @@ from lake_story import FIRST, LAKE, LAPRAS, NET
 from regions import GATES, OUTDOORS, Z, center
 from session import Adventure
 from test_saves import restored, room
+from wild import Field
 
 HALL = Z('room.homing_hall')
 ENTRY = (4, 24)
@@ -648,6 +650,7 @@ class Host(Helpers):
         self.tick()
         self.assertIn(START, f.flags)
 
+    @mock.patch.object(Field, 'roadworks', frozenset())
     def test_swarm_still_works_after_either_ending(self):
         for route in (STRAIGHT, DETOUR):
             with self.subTest(route):
@@ -731,6 +734,17 @@ class Saves(Helpers):
         self.assertIn(START, f.flags)
         self.assertTrue(f.fog_apart())
 
+    def test_old_save_gets_its_balls_back_while_the_road_is_shut(self):
+        """去归巢会的路还在修：寄存着的球读档就还，也不再算托球日。"""
+        def chasing():
+            self.f.life.bags[0]['balls'] = 2
+            self.f.ch4['hold'][0].update(state='chasing', balls=9, until=self.f.now+900, marks=['chase_a0'])
+        f = self.reload(chasing)
+        self.assertEqual(11, f.life.bags[0]['balls'])
+        self.assertFalse(f.ch4_holding(0))
+        self.assertFalse([s for s in SPOTS.values() if s['id'] in chapter4.ALL_MARKS and f.visible_spot(s)])
+
+    @mock.patch.object(Field, 'roadworks', frozenset())
     def test_old_save_in_the_middle_of_the_chase(self):
         def chasing():
             self.put(0, (20, 20))
@@ -793,6 +807,7 @@ class Saves(Helpers):
                 self.put(0, ENTRY)
                 self.assertEqual(route == DETOUR, f.nearest(0, BRIDGE) is not None)
 
+    @mock.patch.object(Field, 'roadworks', frozenset())
     def test_held_balls_come_back_after_a_reload_with_the_new_host(self):
         def held():
             self.detour()
