@@ -5,6 +5,7 @@ import * as art from './art.js'
 import * as world from './world.js'
 import { sync as syncLine } from './fishing.js'
 import * as skills from './skills.js'
+import * as north from './north.js'
 
 let zones = 0, ready = false
 export async function init() {
@@ -19,7 +20,9 @@ const indoor = z => z >= zones
 export function mergeable(a, b) {
   if (!ready || !a?.world || !b?.world || a.code !== b.code || a.me === b.me || a.state.fight || b.state.fight) return false
   const z = a.state.players[a.me].region
-  return z >= 0 && z === b.state.players[b.me].region && !indoor(z)
+  // 城外雾林走散时，双方状态里的对方都是遮住的（region -1）：站在一起也保持分屏。
+  return z >= 0 && z === b.state.players[b.me].region && !indoor(z) &&
+    a.state.players[b.me].region === z && b.state.players[a.me].region === z
 }
 // 主机插值后的位置（按座位），合屏换边用。
 export const positions = () => world.couchPos
@@ -60,8 +63,9 @@ function arrive(s, me) {
   seen.add(s)
   const keys = new Set(s.scene.wild.map(m => m[1]))
   for (const p of s.players) if (p) keys.add(p.lead)
-  for (const spot of s.scene.trip?.spots || []) if (spot.form) keys.add(spot.form)
+  for (const k of world.storyForms(s.scene.trip)) keys.add(k)
   if (s.scene.trip) for (const k of ['dragonite', 'beedrill', 'pikachu', 'machop']) keys.add(k)
+  for (const k of north.forms(s.scene.trip)) keys.add(k)
   art.loadWild(keys).catch(() => {})
   const line = s.scene.lines?.[me]
   if (line) syncLine(line)

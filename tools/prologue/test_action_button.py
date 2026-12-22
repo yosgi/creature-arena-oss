@@ -26,6 +26,13 @@ class ActionButton(unittest.TestCase):
       const out=x=>console.log(JSON.stringify(x))
     """
 
+    def test_offer_text_never_repeats_the_verb(self):
+        r = self.run_node("""
+          console.log(JSON.stringify([a.offerText('阿牧'), a.offerText('抛绳',{verb:'抛绳'}), a.offerText('鸟窝',{verb:'查看',front:1}),
+            a.offerText('',{verb:'前往',detail:'牧场'})]))""")
+        self.assertEqual([{'detail': '阿牧'}, {'verb': '抛绳', 'detail': ''}, {'verb': '查看', 'front': 1, 'detail': '鸟窝'},
+                          {'verb': '前往', 'detail': '牧场'}], r)
+
     def test_priority(self):
         r = self.run_node(self.PRELUDE + """
           out([

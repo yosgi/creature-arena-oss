@@ -4,7 +4,7 @@ from gyms import OPEN
 from fishing import TABLE as FISHING
 
 from life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
-from regions import FURNITURE, OUTDOORS, HOME, MAPS, ROOM_POS, center, clear, route
+from regions import FURNITURE, OUTDOORS, HOME, MAPS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center, clear, route
 from wild import Field
 from journey import GYM_STAFF
 
@@ -28,6 +28,7 @@ class TownTest(unittest.TestCase):
         # Exercise furniture after clearing the mandatory matches on the route.
         self.f.seen[0].update({key:'胜利' for key in GYM_STAFF})
         self.f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关打通以后，每件家具都走得到。
+        self.f.flags.update(school='1',school_end='stay')   # 旧校舍最后一间教室的门开着
         layouts=set()
         for i,props in enumerate(FURNITURE):
             z=i+OUTDOORS
@@ -42,6 +43,9 @@ class TownTest(unittest.TestCase):
             x,y=MAPS[z]['inspect']
             self.assertEqual(self.a['pos'],center(x,y+1))
             self.use(0)
+            if REGION_IDS[z] in UPSTAIRS:       # 晨芽生物楼上：楼梯下到大厅
+                self.assertEqual(REGION_INDEX[UPSTAIRS[REGION_IDS[z]][0]],self.a['region'])
+                continue
             self.assertLess(self.a['region'],OUTDOORS)
         self.assertEqual(len(layouts),len(FURNITURE))
 

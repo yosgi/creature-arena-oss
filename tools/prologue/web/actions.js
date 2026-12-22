@@ -81,6 +81,12 @@ export function decide(o, prev = null) {
   return pickAction(cands, prev, o.counter || false, !!o.peer && peerAvailable(o.peer))
 }
 
+// 一个互动候选的附加信息和按钮小字。人物、亮光、坐船这些没有附加信息（extra 不给）。
+// 动作本身就说清楚了的（抛绳、开门），小字不再重复写一遍。
+export function offerText(detail, extra = {}) {
+  const small = extra.detail ?? detail
+  return { ...extra, detail: extra.verb && extra.verb === small ? '' : small }
+}
 // 互动键候选（field.js 的 offer）按 kind 决定按钮上的动词、图标和描边的形状、颜色。
 // 人物和宝可梦沿精灵轮廓描，物体在脚下画细圈。
 export const OFFER_KINDS = {
@@ -99,6 +105,15 @@ export const OFFER_KINDS = {
   fish: { verb: '钓鱼', icon: 'fish', shape: 'tile', color: 'item' },
   lava: { verb: '查看', icon: 'look', shape: 'tile', color: 'item' },
   skill: { verb: '', icon: 'skill', shape: 'obstacle', color: 'item' },
+}
+// 剧情地点的按钮：label 里自带动词的（「和阿岸说话」「看看脚印」）拆成动词和对象，免得写成「查看看看脚印」。
+export function spotPrompt(label) {
+  const talk = /^和(.+)说话$/.exec(label), seen = /^(?:查看|看看)(.+)$/.exec(label), go = /^去(.+)看看$/.exec(label)
+  if (talk) return { verb: '对话', detail: talk[1], icon: 'talk' }
+  if (seen) return { verb: '查看', detail: seen[1] }
+  if (go) return { verb: '查看', detail: go[1] }
+  const own = /^(.+?) · (.+)$/.exec(label)   // 「梳毛 · 雾面狐」：动词自己写
+  return own ? { verb: own[1], detail: own[2] } : { detail: label }
 }
 // 野生宝可梦的轮廓颜色与其难度按钮一致。
 export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }

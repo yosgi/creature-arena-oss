@@ -6,11 +6,13 @@ from regions import (SIGNS, ROOMS, NAMES, OUTDOORS, TOWN, GATES, center, clear, 
 from field_data import POOLS, CRUSH_GAP
 from journey import SPOTS, STEPS, heading
 from regions import ZONES
-import chapter1
+from lake_story import LAKE
+from fog_story import WOODS
 import chapter2
 import chapter3
 import chapter4
 import chapter5
+from north_story import SPOT_KEYS as NORTH_SPOTS
 from shop import equipped
 
 # 站在路牌这么近（像素）就能直接查看，否则先走过去。
@@ -131,7 +133,7 @@ class Signposts:
         if flying:
             if not equipped(self,i,'fly'):
                 return self.notice(i, '需要佩戴白羽翅膀才能从地图飞行。')
-        elif origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH:
+        elif not self.town_platform(i) and (origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH):
             return self.notice(i, '靠近已解锁的石碑才能快速旅行。')
         x, y = sign_landing(z)
         # 单人模式的同伴跟着一起走，和过出入口一样。
@@ -162,6 +164,10 @@ class Signposts:
             return True  # 新旅程的电龙目标由 tide_goal 单独管理。
         if k == 'lamplight':
             return self.seen[i].get(k) == 'done'
+        if k == 'school':
+            return self.school_over()
+        if k == 'village':
+            return k in self.flags  # 打赢不算完：两种结局都只看最后的决定。
         if SPOTS[k]['kind'] == 'gym':
             return self.seen[i].get(k) == '胜利'
         return k in self.flags or self.seen[i].get(k) == '胜利'
@@ -169,17 +175,21 @@ class Signposts:
     def goal(self, i):
         """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
 
-        在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。
-        第二章的区域和枫桥站里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标；第四章同理。"""
+        在第一章的区域（含道馆）里时，先指第一章的目标（枫桥道馆）；家乡的目标都做完了也接着指它。
+        第二章的区域里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标；第四章同理。"""
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
         ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
         ch4, ch5 = self.ch4_goals(i), self.ch5_goals(i)
-        chapter = 2 if z == chapter2.STATION else ZONES[home].get('chapter')
+        chapter = ZONES[home].get('chapter')
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
-        k = self.ranch_goal(home) or self.lake_goal(i, home) or k or self.tide_goal(i)
+        # 救下拉普拉斯以后，下一段主线是城外雾林：在雾林里排在第四章前面，在星落湖排在灯塔的委托前面，
+        # 在别的章节区域里仍先指那一章的目标。
+        fog = self.fog_goal(i)
+        k = self.ranch_goal(home) or self.lake_goal(i, home) or (fog if home in (LAKE, WOODS) else None) \
+            or self.school_goal(home) or self.bay_goal_here(home) or self.valley_goal(home) or self.north_goal(i, home) or k or self.tide_goal(i) or fog
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -188,9 +198,7 @@ class Signposts:
             or (ch5[0] if ch5 else None)
         if not k:
             return None
-        if k in chapter1.GOALS and k not in chapter3.GOALS:
-            k = self.ch1_goal_spot(i, k)
-        elif k in chapter2.GOALS:
+        if k in chapter2.GOALS:
             k = self.ch2_goal_spot(i, k)
         elif k in chapter3.GOALS:
             k = self.ch3_goal_spot(i, k)
@@ -198,12 +206,20 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
-        s = self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
+        s = self.fog_goal_location(k) or self.valley_goal_location(k) or self.school_goal_location(i, k) or self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
+        if s.get('id') in NORTH_SPOTS:
+            s = self.north_point(dict(s))
         # 霸主还缺前置线索时，先指向第一处没解决的线索。
         # 只认 SPOTS 里的地点：步骤表里混进别的键（比如只是个 flag）也不能让 view 抛 KeyError。
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
         if step and k not in self.flags and self.seen[i].get(k) != '胜利' and not (k=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags):
             s = SPOTS[step]
+        if k == 'hall_keeper' and s['id'] == k:
+            s = dict(s, **self.ch4_host())
+        if k == 'bay':
+            # 沉船湾：先指村口的海生婶，再指没救的那一处（bay_story.bay_goal）。
+            step = self.bay_goal()
+            s = dict(SPOTS[step['id']], **step)
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:

@@ -178,9 +178,9 @@ class CoopBoss(unittest.TestCase):
     def test_coop_multiplier_makes_the_boss_stronger(self):
         self.assertGreater(COOP_HEALTH,1)
         self.assertGreater(COOP_STRENGTH,1)
-        # 能邀请同伴的首领、传说、道馆都按 balance_report 校准过。
+        # 能邀请同伴的首领、传说、道馆都按 balance_report 校准过。双弹瓦斯只能一个人上（fog_story 里 team=False）。
         for k,s in SPOTS.items():
-            if s['kind'] in ('boss','legend','gym') and k != 'bench_duel' and not s.get('stand'):
+            if s['kind'] in ('boss','legend','gym') and k not in ('bench_duel','fog_lead') and not s.get('stand'):
                 self.assertIn(k,COOP_TUNING,k)
 
     def test_solo_trials_are_unchanged(self):

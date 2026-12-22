@@ -8,6 +8,7 @@ from pathlib import Path
 from random import Random
 
 import spacing
+from regions import ZONES
 from spacing import CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, open_sites, roomy, spread
 from wild import Field, OUTDOORS, POPULATION, SITES, TILE, TOWN, HOME, center, cell
 
@@ -99,7 +100,7 @@ class FieldSpread(unittest.TestCase):
             f = Field([dict(partner=0), dict(partner=1)], False, seed=seed)
             for z in range(OUTDOORS):
                 homes = self.homes(f, z)
-                self.assertGreaterEqual(len(homes), POPULATION)
+                self.assertGreaterEqual(len(homes), ZONES[z].get('population', POPULATION))
                 self.assertGreater(nearest(homes), 40, (seed, z))
                 # 小镇出生点旁边的三只新手伙伴单独测（离人和地点至少两格）。
                 near = [q for q in homes if min(chebyshev(q, a) for a in anchors(z)) <= KEEP_OUT

@@ -112,7 +112,7 @@ function fieldUnits(root) {
   }
   if (root.querySelector('#shop')) return singles(list(root, '#shop > .itemRow'))
   if (root.querySelector('#guide')) {
-    return singles(list(root, '.paths > button, #discoveries > *, .keepsake, .travelNotes > p, .tripPhoto, .medals, #guideBody > p:not(:empty)'))
+    return singles(list(root, '.paths > button, #discoveries > *, .personCard, .keepsake, .travelNotes > p, .tripPhoto, .medals, #guideBody > p:not(:empty)'))
   }
   if (root.querySelector('#wildList')) return singles(list(root, '#wildList > button'))
   if (root.querySelector('#point')) return singles(list(root, '#point > p, .pointButtons > button'))

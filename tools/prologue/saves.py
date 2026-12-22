@@ -12,9 +12,10 @@ from field_data import DOWN_SECONDS
 from trials import Trial
 from session import Adventure
 from life import Resident,PEOPLE
-from regions import REGION_IDS,Z,OUTDOORS,TOWN,HOME,GATES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
+from regions import REGION_IDS,Z,OUTDOORS,TOWN,HOME,GATES,ZONES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
 from signs import migrate_signs
 import shop
+from valley_story import VALLEY,inside as in_village
 
 # 存档格式版本。旧版本读档时按 MIGRATIONS 一级一级升上来（1 → 2 → …），写档总是写最新版。
 VERSION=2
@@ -115,7 +116,7 @@ def snapshot(r):
     f=r.game.field
     a=f.life
     monsters=list(f.wild.values())+[b.target for b in dict.fromkeys(f.fights) if b and not isinstance(b,Trial)]
-    return encode(dict(version=VERSION,gymLayout=2,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.players,
+    return encode(dict(version=VERSION,gymLayout=2,keys=r.saved_keys or [digest(k) for k in r.tokens],solo=f.solo,players=f.town_saved(),
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
@@ -127,8 +128,7 @@ def snapshot(r):
         harvest=[[list(k),v] for k,v in f.harvest.items() if v>f.now],
         # 场景技能：各自砍掉的树、打碎的石头，共享的推开的石头（skills.py）。
         skills=f.skill_state(),
-        # 第一章剧情（chapter1.py）：迷路的伙伴、救助站的蛋（eggs.shelter）和小满的蛋（eggs.xiaoman）分开存。
-        # 新加的字段，旧存档没有时读成初始状态，不需要升版本。
+        # 旧第一章留下的状态（chapter1.py）：内容已经撤掉，字段原样读写，第五章还要用其中一项。
         chapter1=f.ch1_state(),
         # 第二章剧情（chapter2.py）：栗子的去留、按人保存的两半证据、最后一封信的两页。新加字段，旧存档读成初始状态。
         chapter2=f.ch2_state(),
@@ -140,7 +140,9 @@ def snapshot(r):
         chapter4=f.ch4_state(),
         # 第五章剧情（chapter5.py）：按人保存的 A / B 线证据、第三次劲敌战、编号 07 的结局、基地出事
         # （incident.egg='taken' 是第八章取回小满的蛋时校验的标记）。新加字段，旧存档读成初始状态，存档仍是 v2。
-        chapter5=f.ch5_state(), tideStory=f.tide_state()))
+        chapter5=f.ch5_state(), tideStory=f.tide_state(),
+        # 看过哪些地图的标题卡、走到的先后（titles.py）。新加字段，旧存档没有时按去过的区域补。
+        titles=f.title_state()))
 
 
 def clean_keepsakes(raw):
@@ -169,7 +171,7 @@ def checkpoint(r):
 
 # 重做过的三座（有平面图）由 Field.gym_restore 安排位置。
 EXPANDED_GYMS = {Z(r) for r,gym in GYM_ROOMS.items() if 'plan' not in gym}
-REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge'))}
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge','mist_pines','shipwreck_bay','north_wind','maple_wood','room.homing_tent','room.maple_station'))}
 
 def town_walkable(pos,z=TOWN):
     """旧存档的位置落在新门面上时，换到最近的可走格。"""
@@ -236,7 +238,6 @@ def restore(r,key):
         f.signs=migrate_signs(f.visited,f.finds,f.seen)
     # 旧存档没有 skills：障碍都在原位。
     f.load_skills(v.get('skills'))
-    # 旧存档没有 chapter1：剧情从头开始，两颗蛋都在原来的位置。
     f.load_tide_story(v.get('tideStory'))
     if f.tide_story['active']:
         for i in ([0] if f.solo else [0,1]):
@@ -251,6 +252,13 @@ def restore(r,key):
     f.load_ch4(v.get('chapter4'))
     # 旧存档没有 chapter5：第五章从头开始。放在 load_ch1 之后：读完会把小满的蛋和基地事件对齐。
     f.load_ch5(v.get('chapter5'))
+    f.load_titles(v.get('titles'))
+    # 雾松林的旧校舍：旧存档里已经通了放学小路、或耿鬼已经同行的，直接算结局之后。
+    f.load_school()
+    # 北风山：旧存档接到《断桥》对应的阶段，站在新山谷里的人挪到安全的地方。
+    f.north_load()
+    # 赤岩谷：旧存档的两种选择、已经收服的九尾换成对应的段落（valley_story.py）。
+    f.load_valley()
     # 道馆换过样子（gymLayout 1 → 2）：旧存档里站在屋里的人从门口进；机关走到一半的也回到门口。
     f.gym_restore(v.get('gymLayout',0)<2)
     try:
@@ -265,12 +273,16 @@ def restore(r,key):
         # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
         # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
+        # 赤岩谷的旧村子里不再有野生伙伴，旧存档里正好在那儿的不放回去。
+        if m['region']==VALLEY and in_village(m['pos']):continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)
         m.setdefault('down_by',None)
         if not isinstance(m.get('down_team'),list):m.pop('down_team',None)
         m.setdefault('emote',0)
+        # 枫桥镇改成大城镇后野生伙伴只有几只：旧存档里多出来的不再放回去。
+        if len(f.local[m['region']])>=ZONES[m['region']].get('population',999) and not m.get('hooked'):continue
         if m['region'] in REMODELED_REGIONS:
             m['pos']=town_walkable(m['pos'],m['region'])
             m['home']=town_walkable(m['home'],m['region'])

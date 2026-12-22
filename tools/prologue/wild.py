@@ -31,7 +31,7 @@ from field_data import (partner_rarity,FORM_STATS,HABITATS,POOLS,WEIGHTS,CATCH_B
                         DOWN_SECONDS,DOWN_HOLD,DOWN_BONUS,SKITTISH,CURIOUS,FAMILY,LINES,START_STAGE,FORMS,CATALOG,unit,ability,
                         CHAPTER1_SPECIES,SPECIES_LEVELS,ROAMING_AGGRESSIVE,GATE_CLEARANCE)
 from journey import Expedition, SPOTS, TRACKS,traits,share_rule,NO_XP
-# 第一章的剧情：迷路的伙伴、两颗蛋、守着树洞的獾（chapter1.py）。
+# 旧第一章留下的状态（chapter1.py）。
 from chapter1 import ChapterOne
 # 第二章的剧情：栗子、分头取证、两场合作战、最后一封信和末班车（chapter2.py）。
 from chapter2 import ChapterTwo
@@ -49,20 +49,37 @@ from skills import FieldSkills
 from spacing import spread, open_spot, open_sites, roomy, battle_cells
 from tide_story import TideStory, STORY_SPOTS
 from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
+from north_story import NorthStory
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
+# 城外雾林《雾是谁的家》：走散、两处会面、两条路（fog_story.py）。
+from fog_story import FogStory
+# 雾松林《数到十》：旧校舍的捉迷藏（school_story.py）。
+from school_story import SchoolStory
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
 # 重做过的道馆：机关、学员、馆主登场（gyms.py）。放在 Expedition 前面。
 from gyms import Gyms
+# 进地图时的小标题（titles.py）。
+import titles
+# 沉船湾：烧起来的渔村（bay_story.py）。
+from bay_story import BayStory, PANELS as BAY_PANELS, BAY
+# 赤岩谷《没有影子的村庄》：村子和墙基两种样子、两种结局（valley_story.py）。
+from valley_story import ValleyStory, VALLEY, FAREWELL as VALLEY_FAREWELL, VILLAGE_CELLS
+# 枫桥镇：小火车、小活动、晨芽生物（maple_town.py）。
+import maple_town
+from maple_town import MapleTown
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
 PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in SPOTS.items()}
 PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=TOWN) for k in STORY_SPOTS})
+PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=BAY) for k in BAY_PANELS})
 WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['trainerNames'] = TRAINER_NAMES
+# 枫桥镇的环线、时刻表、摊位（客户端按同一份表画车）。
+WORLD['town'] = maple_town.public()
 WORLD['swimmers'] = swimmers.SCHOOLS
 WORLD['shopLabels'] = {n+OUTDOORS: label for n, label in shop.LABELS.items()}
 WORLD['signs'] = [list(s) for s in SIGNS]
@@ -80,6 +97,7 @@ WORLD['looks'] = [zone_look(z) for z in range(OUTDOORS)]
 WORLD['bends'] = [link_bend(a,b) for a,b in WORLD['links']]
 # 稳定区域 ID，下标与 zones + rooms 的运行时下标一致（客户端仍按整数下标通信）。
 WORLD['regionIds'] = list(REGION_IDS)
+WORLD['titles'] = titles.public()
 
 
 # 两人各拿一半的证据：按房间 ID。
@@ -178,7 +196,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -227,18 +245,25 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
             self.populate_wild_day(z)
 
         self.init_signs()
+        self.init_titles()
         self.init_tide_story()
         self.init_lake()
+        self.init_fog()
+        self.init_valley()
         self.init_ranch()
+        self.init_bay()
+        self.init_town()
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
         self.init_gyms()
+        self.init_school()
+        self.init_north()
     def populate_wild_day(self,z):
         """Generate one shared population for a game date, without guaranteed species."""
-        spots = spread(z, POPULATION, self.rng)
+        spots = spread(z, ZONES[z].get('population',POPULATION), self.rng)
         for j, spot in enumerate(spots):
             self.planned = spots[j+1:]
             self.spawn(z, spot)
@@ -420,7 +445,7 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
     def companion_joins(self,i):
         """单人模式：同行的 AI 同伴和玩家在同一片区域、手上没事时，野外对战一开场就一起上。"""
         j=1-i
-        return bool(self.solo and i==0 and self.books[j] and not self.fights[j] and not self.ch3_rival_away() and
+        return bool(self.solo and i==0 and self.books[j] and not self.fights[j] and not self.ch3_rival_away() and not self.fog_apart() and
                     self.players[j]['region']==self.players[i]['region'])
 
     def nearby_wild_fight(self,i):
@@ -431,7 +456,7 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
         if (self.solo or self.offline[i] or self.offline[j] or self.fights[i] or self.results[i] or
                 self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or self.invite or
                 not isinstance(f,Encounter) or len(f.seats)!=1 or f.retreating or f.outcome or f.game.winner or
-                p['region']!=other['region'] or math.dist(p['pos'],other['pos'])>110 or
+                p['region']!=other['region'] or self.fog_apart() or math.dist(p['pos'],other['pos'])>110 or
                 not visible(p['pos'],other['pos'],p['region'])):
             return None
         return f
@@ -485,9 +510,20 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
             self.tide_open(i,done['lakeStory'])
+        if done and done.get('fogStory'):
+            self.tide_open(i,done['fogStory'])
+        if done and done.get('schoolStory'):
+            self.school_result_closed(i)
+        if done and done.get('bayStory'):
+            self.bay_after_result(i,done['bayStory'])
+        if done and done.get('valleyStory'):
+            self.valley_told.add(i)
+            self.tide_open(i,VALLEY_FAREWELL)
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
+        if done and done.get('northStory'):
+            self.tide_open(i, done['northStory'])
         if done and done.get('meadowStory'):
             self.close_road_result(i)
 
@@ -616,6 +652,9 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
         walls.update(self.gym_walls(z))
+        walls.update(self.school_walls(z))
+        walls.update(self.north_walls(z))
+        if z==VALLEY:walls|=self.valley_walls()
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
@@ -623,7 +662,12 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
             revealed = self.story_regions()
             walls.update((g['x'],g['y']) for g in GATES[z]
                          if g['kind']=='gate' and not self.gate_open(z,g['to'],revealed))
-        return walls
+        return walls | self.bay_walls(z)
+
+    def wild_walls(self,z):
+        # 野生伙伴不进赤岩谷的旧村子。
+        walls=super().wild_walls(z)  # 逐层往下：北风山的断桥、砍树和石头都算
+        return set(walls)|VILLAGE_CELLS if z==VALLEY else walls
 
     def interact(self,i,value):
         p=self.players[i]
@@ -771,6 +815,13 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
         if not self.gate_open(self.players[i]['region'],z):
             self.stop(i)
             return
+        if self.school_shut(i,z):
+            return self.stop(i)
+        if self.bay_hold_shut(z):
+            self.stop(i)
+            return self.notice(i,'黑衣人守着舱口，不让人进去。')
+        if self.town_leaving(i,obj):
+            return
         lake_entry = self.players[i]['region'] == Z('ranch') and z == LAKE
         leaving = self.players[i]['region'] == TOWN and z == Z('windmill_meadow')
         for seat in ([0,1] if self.solo else [i]):
@@ -791,7 +842,9 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
-        if self.lake_rides[i]:
+        if action == 'title':
+            return self.title_report(i,value)
+        if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_act(i,action,value):
             return
         if action == 'run':
             # 「一直跑」是个人设置，对战中也能改。带布尔值时直接设定（客户端按本地记住的设置同步），否则切换。
@@ -842,14 +895,14 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
             if isinstance(value,list) and len(value) in (2,3) and all(type(n) in (int,float) and -1<=n<=1 for n in value):
                 dx,dy = value[:2]
                 if self.life.lines[i] and not (dx or dy): return
-                self.stop(i)
+                self.stroll(i)
                 length = max(1, math.hypot(dx,dy))
                 if dx or dy:
                     self.axis[i] = (dx/length,dy/length,self.now+.34)
                     self.dash[i] = len(value)==3 and value[2]>0
         elif action == 'move':
             if isinstance(value,list) and len(value)==2 and all(type(n) is int and 0<=n<WIDTH*TILE for n in value):
-                self.stop(i)
+                self.stroll(i)
                 self.paths[i] = route(p['pos'],value,z,blocked=self.walls(i,z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)
@@ -932,9 +985,9 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
         # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
         # 单人模式的第二席是 AI 同伴，只会加入玩家开的野外对战（companion_joins），自己不能当发起人：
         # 好斗的伙伴扑它会开出一场没人载入的对战，最后以连接中断收场。
-        return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
+        return bool((self.solo and i==1) or self.town_busy(i) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
-                    self.panel[i] or self.lurk[i] or self.invite)
+                    self.panel[i] or self.lurk[i] or self.invite or self.valley_watching(i))
 
     def temperament(self,m,near,dt,i):
         z=m['region']
@@ -1030,15 +1083,20 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
         self.life.tick(self,dt)
         self.tick_trip()
         self.tick_skills()
-        self.tick_ch1()
         self.tick_ch2()
         self.tick_ch3()
         self.tick_ch4()
         self.tick_ch5()
+        self.tick_north(dt)
         self.tick_lake()
         self.tick_gyms()
+        self.tick_fog()
+        self.tick_school()
+        self.tick_bay()
+        self.tick_valley()
+        self.tick_town(dt)
         for i,p in enumerate(self.players):
-            if self.lake_rides[i] or self.gym_held(i):
+            if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_hold(i) or self.gym_held(i):
                 continue
             x,y = p['pos']
             z=p['region']
@@ -1186,10 +1244,10 @@ class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, Ch
                                difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
-        return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gym=self.gym_scene(i), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        return self.fog_mask(i, dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gym=self.gym_scene(i), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
                     finds=sorted(self.finds[i]),
                     notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
-                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i))
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i)))

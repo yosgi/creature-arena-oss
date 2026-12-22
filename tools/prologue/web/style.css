@@ -1378,6 +1378,8 @@ body[data-shared-battle="1"] #loading.countdown {
 
 /* 屋里没有野生伙伴：动作区只留动作键，潜行和伙伴信息条收起。 */
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
+/* 过场镜头播放时收起地图上的按钮（沉船湾）。 */
+#ui.in-scene #fieldNav, #ui.in-scene #stick, #ui.in-scene #actionDock { visibility:hidden }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }
@@ -1529,11 +1531,20 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .friendCard { padding:20px; text-align:center; font-size:19px }
 .friendCard small { font-size:13px; margin:6px 0 }
 .tripPhoto { background:#f6e2b9; color:#704b32; padding:6px; border-radius:5px; text-align:center }
-.tripPhoto canvas { display:block; width:100%; margin-bottom:6px }
+.tripPhoto canvas { display:block; width:min(100%,440px); margin:0 auto 6px }
 .medals { display:flex; justify-content:center; gap:12px; color:#99b0af }
 .medals .won { color:#ffdb88 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
+/* 手记里的人物卡片：宽的时候两列，分屏的半边一列。 */
+.peopleCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:8px }
+.personCard { display:flex; gap:10px; padding:8px 10px; border-radius:6px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+.personCard canvas { flex:none; align-self:flex-start; width:54px; height:63px; border-radius:5px; background:#8fb7a4; image-rendering:pixelated }
+.personCard > div { min-width:0; flex:1 }
+#guideBody .personCard h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; color:#5d3f2b; font-size:16px }
+#guideBody .personCard small { color:#8b6a4c; font-size:12px; font-weight:400 }
+#guideBody .personCard .personLine { margin:2px 0 4px; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
+.personCard ul { margin:0; padding-left:16px; font-size:13px; line-height:1.45 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }
@@ -2260,6 +2271,20 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
+/* 对话里展示的照片：摆在对话框上方，同屏双人时各在自己那半边。 */
+#storyPhoto {
+  position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
+  width:min(calc(100% - 32px),500px,82dvh); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
+  transform:translateX(-50%) rotate(-1.5deg); pointer-events:none;
+}
+#storyPhoto[hidden] { display:none }
+#storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
+#storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
+#storyPhoto.new { animation:photoIn .5s ease-out }
+#storyPhoto.new::after { content:''; position:absolute; inset:0; background:#fff; border-radius:3px; opacity:0; animation:photoDevelop 1.5s ease-out }
+@keyframes photoIn { from { opacity:0; margin-top:-24px } }
+@keyframes photoDevelop { from { opacity:1 } }
+@media (prefers-reduced-motion:reduce) { #storyPhoto.new, #storyPhoto.new::after { animation:none } }
 #ui.story-talking #stick,#ui.story-talking #actionDock,#ui.story-talking #requestBar {visibility:hidden;pointer-events:none}
 #ui.story-talking #fieldNav {pointer-events:none}
 @media (max-width:520px){
@@ -2674,3 +2699,101 @@ html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before {
 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:'A'; content:'A' / ''; left:-5px; background:#2c8442 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:'B'; content:'B' / ''; right:-5px; background:#c03a34 }
+
+/* 进地图的小标题（titles.js）：第一次来是一张标题卡，以后只有一个小名牌。都不挡点击，可以照常走动。 */
+#episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
+#episodeCard { --ep:1; top:clamp(12px,9dvh,110px); padding:0 12px }
+.epPaper {
+  display:flex; align-items:center; gap:calc(20px*var(--ep)); box-sizing:border-box; max-width:min(100%,calc(680px*var(--ep)));
+  padding:calc(14px*var(--ep)) calc(30px*var(--ep)) calc(14px*var(--ep)) calc(18px*var(--ep)); color:#4a3328; background:#fff6dc;
+  border:calc(3px*var(--ep)) solid #6b4a35; border-radius:22px 14px 26px 16px/16px 24px 14px 22px; rotate:-.7deg;
+  box-shadow:inset 0 0 0 calc(4px*var(--ep)) #fff6dc, inset 0 0 0 calc(5px*var(--ep)) #e2bd84, 0 7px 0 #3a281f55, 0 12px 26px #0006;
+  animation:epIn .42s cubic-bezier(.2,1.3,.4,1) both;
+}
+.epPic { flex:none; padding:calc(5px*var(--ep)); padding-bottom:calc(11px*var(--ep)); background:#fff; border-radius:3px; rotate:-3deg; box-shadow:0 2px 7px #4a332866 }
+.epPic canvas { display:block; width:calc(180px*var(--ep)); height:calc(120px*var(--ep)); image-rendering:pixelated }
+.epText { min-width:0; display:grid; gap:calc(5px*var(--ep)); justify-items:start }
+.epText small { padding:0 calc(10px*var(--ep)); font:800 calc(15px*var(--ep))/1.7 'Yuanti SC','PingFang SC',system-ui,sans-serif; color:#fff8e4; background:#cc5a45; border-radius:9px 6px 10px 7px; rotate:-1deg; white-space:nowrap }
+.epText strong {
+  display:flex; white-space:nowrap; color:#d8762f; -webkit-text-stroke:.16em #fffdf2; paint-order:stroke fill;
+  font:900 calc(min(46px,340px/var(--n,7))*var(--ep))/1.18 'Hannotate SC','HanziPen SC','Yuanti SC','YouYuan','PingFang SC',system-ui,sans-serif;
+  filter:drop-shadow(0 2px 0 #7a4527) drop-shadow(0 0 1px #7a4527);
+}
+.epText strong span { display:inline-block; transform:translateY(var(--lift)) rotate(var(--tilt)); animation:epChar .3s cubic-bezier(.2,1.6,.4,1) both }
+.epText p { margin:0; font:600 calc(17px*var(--ep))/1.45 'Yuanti SC','PingFang SC',system-ui,sans-serif; animation:epFade .4s .55s both }
+#episodeCard.out .epPaper { animation:epOut .3s ease-in both }
+#mapTag { top:max(12px,env(safe-area-inset-top)) }
+#mapTag { display:flex; justify-content:center; align-items:baseline }
+#mapTag { width:max-content; margin:0 auto; gap:3px; padding:5px 16px; font:800 17px/1.4 'Yuanti SC','PingFang SC',system-ui,sans-serif; color:#fff3d0; background:#17343bd9; border:1px solid #e1c78b; border-radius:14px 10px 15px 11px; animation:epTag .3s ease-out both }
+#mapTag small { font-size:14px; font-weight:600; color:#ffd98f }
+#mapTag.out { animation:epTagOut .28s ease-in both }
+/* 提示条平时就在标题卡那个位置，卡在时往下让。 */
+body[data-episode] #toast { top:56% }
+@keyframes epIn { from { opacity:0; transform:translateY(-34px) scale(.9) rotate(2deg) } }
+@keyframes epOut { to { opacity:0; transform:translateY(-22px) scale(.96) } }
+@keyframes epChar { from { opacity:0; transform:translateY(-.5em) rotate(calc(var(--tilt)*-3)) scale(.6) } }
+@keyframes epFade { from { opacity:0 } }
+@keyframes epTag { from { opacity:0; transform:translateY(-12px) } }
+@keyframes epTagOut { to { opacity:0; transform:translateY(-10px) } }
+@media(max-width:700px), (max-height:560px) { #episodeCard { --ep:.72 } }
+@media(max-width:460px) {
+  /* 手机竖屏：图在上，字在下，让开左上角的小地图和按钮。 */
+  #episodeCard { --ep:.8; top:24dvh }
+  .epPaper { flex-direction:column; gap:8px; padding:14px 18px }
+  .epText { justify-items:center; text-align:center }
+  #mapTag { margin:0 12px 0 auto }
+}
+html.tv #episodeCard { --ep:1.45; top:clamp(24px,8dvh,120px) }
+html.tv #mapTag { top:calc(var(--tv-safe-y) + 6px); font-size:26px; padding:7px 24px }
+html.tv #mapTag small { font-size:21px }
+html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
+@media(prefers-reduced-motion:reduce) {
+  .epPaper, .epText strong span, .epText p, #mapTag { animation:epFade .2s both }
+  .epText strong span { animation:none }
+  #episodeCard.out .epPaper, #mapTag.out { animation:none; opacity:0 }
+}
+/* 旧校舍：手记被叼走时的涂鸦封面，和找回来以后多出的那一页（school.js）。 */
+.schoolCover { margin:4px 0 12px; text-align:center }
+.schoolCover canvas, .schoolPage canvas { display:block; width:min(100%,264px); height:auto; margin:0 auto; border-radius:8px }
+.schoolCover canvas { box-shadow:0 4px 12px #0007; transform:rotate(-1.5deg) }
+.schoolPage { border-left-color:#8a63c9 }
+.schoolPage canvas { margin:4px 0 8px }
+
+/* ---- 枫桥镇：小活动面板和坐车提示条（town_games.js） ---- */
+#ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
+#townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
+  border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
+#townPlay { top:50%; transform:translate(-50%,-50%); width:min(92vw,580px,calc((100vh - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
+#townPlay.show { display:block; animation:seatPopupIn .24s cubic-bezier(.16,.8,.3,1) both }
+#townPlay header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:6px; font-size:15px }
+#townPlay header span { font-size:13px; color:#ffdca6; font-variant-numeric:tabular-nums }
+#townPlay canvas { display:block; width:100%; height:auto; border-radius:9px; image-rendering:auto }
+#townPlay p { margin:8px 4px 0; font-size:15px; line-height:1.55; text-wrap:balance }
+#townPlay p:empty { display:none }
+#townPlay footer, #townBar footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
+#townPlay footer { margin-top:9px }
+#townPlay footer:empty, #townBar footer:empty { display:none }
+#townPlay footer button, #townBar footer button { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:4px 14px; border-radius:12px; background:#5a3542;
+  border:1px solid #ffd99a88; color:#fff6dc; font-size:14px; touch-action:manipulation }
+#townPlay footer .tp-a, #townBar footer .tp-a { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+#townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
+#townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
+#townPlay[data-shape=small] canvas { display:none }
+#townPlay[data-shape=small].show { animation:none }
+#townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
+#townBar { bottom:max(18px,env(safe-area-inset-bottom)); max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+#townBar.show { display:flex }
+#townBar canvas { width:26px; height:26px; flex:none }
+#townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
+@media (pointer:coarse) { #townPlay kbd, #townBar kbd { display:none } #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
+body[data-half=left] :is(#townPlay,#townBar) { left:25% }
+body[data-half=right] :is(#townPlay,#townBar) { left:75% }
+body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
+body[data-half] #townPlay[data-shape=small] { width:min(43vw,390px) }
+body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
+body[data-half] #townBar { max-width:46vw }
+.townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
+@media (prefers-reduced-motion:reduce) { #townPlay.show { animation:none } }
+
+/* 小活动的面板开着：提示条挪到面板上方，不被压住。 */
+:has(#townPlay.show) #toast { top:max(12px,calc(50vh - 340px)); z-index:59 }

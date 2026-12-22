@@ -840,18 +840,18 @@ class Gyms:
 
 # 人物卡（people.py 汇总）：只写道馆里亲眼见到的一面，和别处同一个 id 的合成一张。
 CARDS = {
-    'haiyin': dict(name='海音', look=6, zone=Z('tide_town'), line='能听出潮水要变的人。小时候在码头替船家看潮。', moments=[
+    'haiyin': dict(name='海音', look=6, zone=Z('tide_town'), line='「听，水要变了。」', moments=[
         (OPEN+'tide', '水车卡住的那一声，她在台上全听见了。'),
         ('seen:tide', '胜利', '把浪花徽章放进你手心：「下回涨潮的时候，再来听听。」'),
         ('seen:tide_rematch', '胜利', '她把你赢的那天，在潮位表上又圈了一次。')]),
-    'lingye': dict(name='铃野', look=9, zone=Z('ranch'), line='牧场接力赛的头一名，奖杯拿去垫了草垛。', moments=[
+    'lingye': dict(name='铃野', look=9, zone=Z('ranch'), line='「别跟风犟，跟着它走！」', moments=[
         (OPEN+'wind', '你坐着草橇冲进草堆的时候，她笑得最大声。'),
         ('seen:wind', '胜利', '摘下一枚风铃给你：「风会记住你的。」'),
         ('seen:wind_rematch', '胜利', '风铃又挂高了一格。她说是给你下次留的。')]),
-    'asui': dict(name='阿穗', look=7, zone=Z('maple_bridge'), line='双胞胎里的姐姐。喊菜单的是她，尝味道的也是她。', moments=[
+    'asui': dict(name='阿穗', look=7, zone=Z('maple_bridge'), line='「今天的菜单，听好啦！」', moments=[
         (OPEN+'maple', '吃过你们装的便当，说「明天可以来上班」。'),
         ('seen:maple', '胜利', '和弟弟一人一边，把枫叶徽章放进你们手心。')]),
-    'amai': dict(name='阿麦', look=11, zone=Z('maple_bridge'), line='双胞胎里的弟弟。最好吃的那一口，总留给姐姐。', moments=[
+    'amai': dict(name='阿麦', look=11, zone=Z('maple_bridge'), line='「最好吃的那口，给姐姐。」', moments=[
         (OPEN+'maple', '偷偷往你的那盒里多放了一片胡萝卜。'),
         ('seen:maple', '胜利', '输了也要先问一句：「饭凉了没有？」')]),
 }

@@ -1,6 +1,13 @@
 import {drawsSpot} from './gyms.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
+import {landmark as fogLandmark,callMark} from './fog_art.js'
+import {drawDragon} from './dragon.js'
+import {owns as ownsBay} from './bay.js'
+import * as north from './north.js'
+import * as valley from './valley.js'
+import {umbrella} from './weather.js'
+import {spot as townSpot, orangeTag} from './town.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -59,10 +66,12 @@ export function light(art,c,a,z,map,view,me,t,opts={}) {
       }
       if(tint)glow(u,v,36,'#ffb24b55')
     }
-    for(let i=0;i<52;i++){
+    // 萤火虫：下雨、下雪时不出来。
+    const calm=opts.calm??1
+    if(calm>.05)for(let i=0;i<52;i++){
       const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
       if(u<x||u>x+w||v<y||v>y+h) continue
-      c.globalAlpha=night*(.6+.4*Math.sin(i+t*2))
+      c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
       glow(u,v,8,'#eafa6999');oval(u,v,1,1,'#fffca0')
     }
   }
@@ -123,13 +132,15 @@ export function details(art,c,scene,z,positions,t) {
   })
 }
 
-export function residents(art,objects,people,me,t) {
+// wet：雨有多大，下大了街上的人会撑伞。
+export function residents(art,objects,people,me,t,wet=0) {
   for(const [n,,look,i,j,shop,direction,moving] of people) {
     const u=i*24+12,v=j*24+12
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
       art.hero(look,u,v,face,moving?t*6:null,1)
-      const y=v-33+Math.sin(t*2+n)
+      if(wet>.12)umbrella(art,u,v,n)
+      const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')
       art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
       art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
@@ -263,10 +274,15 @@ function flight(flee,t,late) {
   }
   return null
 }
-export function landmarks(art,c,objects,trip,view,me,t,ids) {
+export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
+  north.landmarks(art,c,objects,trip,view,me,t,ids,players)
   for(const s of trip.spots){
+    if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
+    if(trip.bay && ownsBay(s.id))continue
+    if(s.north)continue // 北风山的人和东西都由 north.js 画
+    if(valley.owns(s.id))continue  // 赤岩谷的旧村子由 valley.js 画
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -287,39 +303,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     // 重做过的道馆：馆主连同登场、输赢的动作都由 gyms.js 画。
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
-    if(k==='bridge'){
-      const n=s.done?10:trip.building?Math.ceil(10-trip.building*.75):2
-      for(let i=0;i<10;i++){
-        rect(u-58+i*12,v+11,12,19,'#466b80')
-        if(i<n || i===9){
-          rect(u-58+i*12,v+9,11,22,'#593f30')
-          rect(u-57+i*12,v+9,9,19,'#dfa762')
-        }
-      }
-      if(s.done)sprite(ids.machop,u+42,v+20,2,'Walk',.78)
-    }
-    if(k==='school'||k==='desk'){
-      for(const a of k==='school'?[-30,25]:[0]){
-        let b=u+a+Math.floor(Math.sin(t+a)*2)
-        rect(b-8,v-7,3,9,'#724b32');rect(b+6,v-7,3,9,'#724b32')
-        rect(b-10,v-13,21,8,'#653e34');rect(b-9,v-13,19,5,'#e1aa65')
-        rect(b-5,v-13,7,4,'#f3e8c8')
-      }
-    }
-    if(k==='village'&&!trip.story.village?.includes('散去')){
-      for(const a of [-36,36]){
-        glow(u+a,v-14,36,'#fbadff80')
-        art.hero(10,u+a,v,0,null,.9)
-        for(let j=0;j<6;j++)oval(u+a+Math.sin(j*8)*8,v-24+((t*14+j*4)%24),2,1,'#ffabb6')
-      }
-    }
-    if(k==='hollow'){
-      // 老枫树的树洞：獾挡在洞口，救出来之后洞里露出一窝软草。
-      rect(u-30,v-70,22,74,'#5b3b2a');rect(u-28,v-70,6,74,'#8a5a3a')
-      oval(u-19,v-30,8,12,'#1d1410')
-      if(s.done)oval(u-19,v-24,6,4,'#d9b860')
-      for(let j=0;j<5;j++)oval(u-19+Math.sin(j*2)*22,v-84+Math.cos(j*3)*8,16,11,['#c9532a','#e39a35','#a8382a'][j%3])
-    }
     if(k==='lake_shore' && s.rainbow){
       c.save()
       c.globalAlpha=.64
@@ -333,6 +316,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       }
       c.restore()
     }
+    if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       // ---- 第二章 ----
@@ -355,6 +339,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
           line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
           line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
         }
+        // 网角上挂着一枚小标签。
+        orangeTag(art,u+21,v-12)
         art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
         art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
         return
@@ -371,19 +357,19 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
+      // 城外雾林的两串脚印，和家乡湿地的画法一样。
+      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
+      // 栖婆婆、雾面狐、双弹瓦斯和幼崽（fog_art.js）。
+      if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
-      if(k==='old_mailbox'){
-        rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
-        rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');return
-      }
-      if(k==='ticket_window'){
-        rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
-        rect(u-16,v-34,32,6,'#b2462e');rect(u-4,v-12,8,3,'#f6e6c2');return
-      }
-      if(k==='platform_bench'){
-        rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
-        if(trip.evidence?.length)for(const [n,h] of trip.evidence.entries())rect(u-10+n*10,v-14,7,5,h==='mailbox'?'#f5dca1':'#e8742c')
+      if(k==='old_photo'){
+        // 小桌和相框；拍过合照后，旁边多一个新的。
+        rect(u-17,v-11,34,5,'#4c3328');rect(u-16,v-11,32,3,'#a56f43')
+        rect(u-14,v-6,3,7,'#4c3328');rect(u+11,v-6,3,7,'#4c3328')
+        const frame=(x,edge,paper,mark)=>{rect(x-7,v-24,14,13,'#33241f');rect(x-6,v-23,12,11,edge);rect(x-4,v-21,8,7,paper);rect(x-2,v-18,2,4,mark);rect(x+1,v-17,2,3,'#f2e2b8')}
+        frame(s.photo?u-8:u,'#8a6a48','#c9a878','#6b5138')
+        if(s.photo)frame(u+8,'#e8c069','#8fb7c4','#d8605a')
         return
       }
       if(k==='letter_pile'){
@@ -391,45 +377,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         rect(u-3,v-14,8,5,'#fff6dc');oval(u+1,v-12,1.5,1.5,'#b2462e')
         return
       }
-      if(k==='lost_prints0'||k==='lost_prints1'){
-        // 小爪印：一串朝下一处线索的方向。
-        const a=s.angle??0, ca=Math.cos(a), sa=Math.sin(a)
-        for(let j=0;j<5;j++){
-          const f=j*8-16, side=j%2?3:-3
-          oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
-        }
-        return
-      }
-      if(k==='xiaoman'||k==='xiaoman_tent'||k==='tent_keeper'){
-        art.hero(k==='tent_keeper'?7:5,u,v,0,null,.95)
-        return
-      }
-      if(k==='hatch_nest'){
-        oval(u,v,16,7,'#6b4a2e');oval(u,v-2,13,5,'#d9b860')
-        if(trip.eggs?.shelter!=='hatched'){oval(u,v-7,6,8,'#ffffff');oval(u-2,v-10,2,2,'#f6c8a8')}
-        else sprite(ids.nestkeeper,u,v-4,2,'Idle',.55)
-        return
-      }
-      if(k==='ticket_booth'){
-        rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
-        rect(u-16,v-34,32,6,'#b2462e');return
-      }
-      if(k==='station_bench'){
-        rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
-        return
-      }
-      if(k==='honey'){
-        rect(u-6,v-40,12,40,'#5b3b2a');for(let j=0;j<3;j++)oval(u-2+j*2,v-22+((t*6+j*7)%14),1.5,2.5,'#f2b34a')
-      }else if(k==='fruit'){
-        oval(u,v-3,11,6,'#985337');for(const [dx,dy] of [[-5,-7],[0,-9],[5,-7]])oval(u+dx,v+dy,3.5,3.5,'#d9433a')
-      }else if(k.startsWith('net')){
-        oval(u,v,18,6,'#538b9a')
-        sprite(ids.magikarp,u,v-1,2,'Walk',.85)
-        for(let j=-2;j<=2;j++){
-          line(u-12,v-9+j*3,u+11,v-5+j*3,'#f6d7a3',1)
-          line(u+j*5-1,v-16,u+j*5+2,v,'#95633b',1)
-        }
-      }else if(s.kind==='elite' && !s.form){
+      if(s.kind==='elite' && !s.form){
         if(s.stage===0)footprints(art,c,s,u,v,1,false)
         const near=s.stage===3?Math.max(0,Math.min(1,(190-d)/70)):0
         if(near>0){
@@ -455,26 +403,16 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         const boss=s.kind==='boss'||s.kind==='legend'
         const size=art.imgs[ids[s.form]+'Idle']?.bounds
         const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
-        const slide=k==='bay'?Math.sin(t*1.1)*(26-5*s.freed):s.kind==='elite'?Math.sin(t*1.5)*7:0
-        if(k==='bay'){
-          oval(u,v-2,37,10,'#27526888')
-          for(let n=0;n<s.freed;n++){
-            const fish=t*2+n*2.1
-            sprite(ids.magikarp,u+Math.sin(fish)*38,v+13+Math.cos(fish)*7,Math.cos(fish)>0?6:2,'Walk',.54)
-          }
-          for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
-        }
+        const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide, py=v+bob*2
-        sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&s.fed?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
+        if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
         if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
-        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
+        if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6
           art.hero(look,x,y,face(x,y),null,.95)
-        }
-        if(k==='school') {
-          c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText('…',u+12,v-37+bob*2)
         }
       }else if(k==='nest'){
         const chase=trip.swarm && d<210
@@ -483,12 +421,20 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         for(let j=-1;j<=1;j++)oval(u+j*7,v-4,7,6-j,'#746b64')
       }else if(k==='timber'||k==='flute'){
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
-      }else if(k==='well'||k==='spring'||k==='ford'){
+      }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
-      }else if(k!=='desk'&&k!=='honey'&&k!=='fruit'){
+      }else{
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }
     }])
+  }
+}
+// 小爪印：一串朝下一处线索的方向。
+function pawPrints({oval},u,v,a=0) {
+  const ca=Math.cos(a), sa=Math.sin(a)
+  for(let j=0;j<5;j++){
+    const f=j*8-16, side=j%2?3:-3
+    oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
   }
 }
 // 牧场的日常（ranch_life.py）：羊毛、风筝、告示板这些小物件，和趴着数羊的大麦。返回 true 表示画完了。
@@ -554,33 +500,41 @@ function kite({rect,line,oval},x,y,t) {
 }
 // 快龙救援的计时按镜头分开记（opts.slot，缺省 0）：两个镜头看不同区域时不会互相把计时重置。
 const rescues=[]
-// opts.rain=false：雨滴交给 fx.rain（带水花的粒子池），这里只画雨天的色调、薄雾和快龙。
+// 雨、雷、薄雾和晴天的光影在 weather.js；这里画跟剧情有关的：城外雾林的浓雾、风暴里的快龙和插的小旗。
 export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const {x,y,w,h}=view
-  const {rect,oval,line,sprite}=art
+  const {rect,oval,sprite}=art
   // 海边（look.coast）的雷雨里快龙出海救援。
   const key=trip.sky==='雷雨'&&look(z).coast?z:-1
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
-  if(trip.sky==='薄雾'){
-    rect(x,y,w,h,'#ccdbe334')
-    for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')
-  }else if(trip.sky!=='晴'){
-    const storm=trip.sky==='雷雨'
-    rect(x,y,w,h,storm?'#0924494a':'#183d5625')
-    if(opts.rain!==false)for(let j=0;j<(storm?135:72);j++){
-      const u=x+((j*81.2+t*38)%w),v=y+((j*173.7+t*(170+j%3*20))%h)
-      line(u,v,u-2,v-6,'#d7f2ff66',.8)
-    }
-    // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
-    const k=(t-rescue.start)/6
-    if(key>=0&&k>=0&&k<=1){
-      const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4
-      oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
-      sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
+  // 城外雾林的故事：走散时浓雾把画面四周都盖住，只看得清身边；之后只剩双弹瓦斯和幼崽身边那一团。
+  if(trip.fog===2){
+    const u=x+w/2,v=y+h/2,g=c.createRadialGradient(u,v,50,u,v,Math.max(w,h)*.55)
+    g.addColorStop(0,'#dbe6ea30');g.addColorStop(.45,'#d3e0e6a0');g.addColorStop(1,'#cbdae1ee')
+    c.fillStyle=g;c.fillRect(x,y,w,h)
+    for(let i=0;i<9;i++)oval(x+(i*73+t*10)%(w+120)-60,y+((i*127)%h),92,10,'#f4fbff2e')
+  }else if(trip.fog===1){
+    const s=trip.spots.find(s=>s.id==='fog_lead')
+    if(s){
+      const u=s.x*24+12,v=s.y*24,g=c.createRadialGradient(u,v,10,u,v,170)
+      g.addColorStop(0,'#dbe6ea78');g.addColorStop(.6,'#d3e0e64a');g.addColorStop(1,'#d3e0e600')
+      c.fillStyle=g;c.fillRect(u-170,v-170,340,340)
+      for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
     }
   }
+  // strength：天气有多浓（赤岩谷的旧村子里没有风暴）。
+  c.save()
+  c.globalAlpha*=opts.strength??1
+  // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
+  const k=(t-rescue.start)/6
+  if(key>=0&&k>=0&&k<=1){
+    const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4
+    oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
+    sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
+  }
+  c.restore()
   for(const mark of trip.marks){
     if(!mark||mark[0]!==z)continue
     const u=mark[1]*24+12,v=mark[2]*24+12

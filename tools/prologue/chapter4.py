@@ -70,6 +70,26 @@ KEEPER_DONE = {
     'loss': '栖婆婆把精灵球一个一个放回你手里。「瓦斯弹散了一些，剩下的会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」',
     'draw': '栖婆婆把精灵球一个一个放回你手里。「不分胜负也好，大家都平平安安回来了。」',
 }
+# 栖婆婆在城外雾林的远路结局里去世以后（fog_story），由槐叔接着办托球日。
+# 之前已经在婆婆手里托过球的，名册上的那一页还在；正托着的，球由槐叔还。
+HOST_KEEPER = ('会馆里坐着一位戴眼镜的老人，大家叫他槐叔。墙边的木柜里一格一格放着精灵球，每格都贴着名字，都是栖婆婆的字。\n'
+               '「往后托球日由我来办。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」'
+               '他往窗外看了一眼，「雾林南边的洼地来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」')
+HOST_CHASING = ('槐叔翻开托球名册，指给你看写着你名字的那一格，精灵球都在里面。\n'
+                '「{starter}跟着会馆的伙伴们跑进雾林去了。顺着它留下的记号找吧，它不会走远的。」')
+HOST_DONE = {
+    'victory': '槐叔翻开托球名册，找到写着你名字的那一页。「雾林的小路通了。{starter}是自己要去的，你要好好夸夸它。」',
+    'loss': '槐叔翻开托球名册，找到写着你名字的那一页。「剩下的瓦斯弹，会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」',
+    'draw': '槐叔翻开托球名册，找到写着你名字的那一页。「不分胜负也好，大家都平平安安回来了。」',
+}
+HOST_ROSTER = '\n名册前面那些字，都是栖婆婆一笔一笔写的。'
+# 走直路的结局以后，雾面狐跟着栖婆婆回了会馆。
+KEEPER_FOX = '\n雾面狐趴在她脚边打盹，听见你的脚步声，耳朵动了动。'
+# 雾林的故事有了结局以后，南边洼地的这群瓦斯弹是从哪儿来的。
+SWARM_AFTER = {
+    'straight': '\n领头的双弹瓦斯不在了，这几只跑散了，挤在这片洼地里不肯走。',
+    'detour': '\n它们是新来的，还没找到林子中央的双弹瓦斯。',
+}
 KEEPER_LOST = '\n「洼地里的瓦斯弹还在。不着急，{starter}缓过来了还能再去。」'
 HANDOVER_LOG = '托球日：把精灵球交给归巢会会馆保管。初始伙伴跟着会馆的伙伴们跑进了城外雾林。'
 CANCEL_NOTE = '栖婆婆把精灵球还给你。「不急，什么时候想好了再来。」'
@@ -314,6 +334,21 @@ class ChapterFour:
             self.invite = None
         return n
 
+    # ---- 谁在主持托球日 ----
+    def ch4_host(self):
+        """会馆里的主持人：栖婆婆去世以后换成槐叔。返回地图和路牌用的字段。"""
+        from fog_story import HOST, HOST_LOOK, KEEPER_LOOK, END, STRAIGHT
+        if self.fog_keeper_gone():
+            return dict(name=HOST, trainer=HOST_LOOK)
+        out = dict(name='栖婆婆', trainer=KEEPER_LOOK, pose='stand', tool=True)
+        if self.flags.get(END) == STRAIGHT:
+            out['pet'] = 'hazefox'
+        return out
+
+    def ch4_swarm_note(self):
+        from fog_story import END
+        return SWARM_AFTER.get(self.flags.get(END), '')
+
     # ---- 调查面板 ----
     def ch4_panel(self, i, key, ticket):
         from journey import SPOTS
@@ -322,7 +357,8 @@ class ChapterFour:
         except Exception:
             logging.exception('Chapter four panel failed')
             text, buttons, form = '', [], ''
-        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons, form=form, level=0)
+        title = self.ch4_host()['name'] if key == 'hall_keeper' else SPOTS[key]['name']
+        return dict(ticket=ticket, id=key, title=title, text=text, buttons=buttons, form=form, level=0)
 
     def ch4_starter(self, i):
         from field_data import FORMS
@@ -336,15 +372,19 @@ class ChapterFour:
         h = ch['hold'][i]
         starter = self.ch4_starter(i)
         if key == 'hall_keeper':
+            gone = self.fog_keeper_gone()
+            fox = KEEPER_FOX if self.ch4_host().get('pet') else ''
             if h['state'] == 'chasing':
                 found = len(h['marks'])
-                text = KEEPER_CHASING.format(starter=starter)+'\n记号 %d / %d' % (found, len(self.ch4_marks(i)))
+                text = (HOST_CHASING if gone else KEEPER_CHASING).format(starter=starter)+'\n记号 %d / %d' % (found, len(self.ch4_marks(i)))
                 if h['result'] == 'loss':
                     text += KEEPER_LOST.format(starter=starter)
                 return text, [['cancel', '先取回精灵球']], ''
             if h['state'] == 'done':
-                return KEEPER_DONE.get(h['result'] or 'draw', KEEPER_DONE['draw']).format(starter=starter), [], ''
-            return KEEPER+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [['handover', '把精灵球交给会馆']], ''
+                lines = HOST_DONE if gone else KEEPER_DONE
+                return (lines.get(h['result'] or 'draw', lines['draw']).format(starter=starter)
+                        + (HOST_ROSTER if gone else fox)), [], ''
+            return (HOST_KEEPER if gone else KEEPER)+fox+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [['handover', '把精灵球交给会馆']], ''
         if key == 'roster':
             return ROSTER, [], ''
         if key == 'ashore':
@@ -373,12 +413,12 @@ class ChapterFour:
                 if SWARM in self.busy_sites:
                     return '这里已经有人在挑战了。', [], 'koffing'
                 text = SWARM_RETRY if h['result'] == 'loss' else SWARM_READY
-                return text.format(starter=starter), [['volunteer', '让%s上场' % starter]], 'koffing'
+                return text.format(starter=starter)+self.ch4_swarm_note(), [['volunteer', '让%s上场' % starter]], 'koffing'
             if h['state'] == 'chasing':
                 return SWARM_WAIT, [], ''
             if h['state'] == 'done':
                 return SWARM_DONE, [], ''
-            return SWARM_IDLE, [], ''
+            return SWARM_IDLE+self.ch4_swarm_note(), [], ''
         if key in FACELESS:
             n = bin(ch['faceless'][i]).count('1')
             return FACE_TEXT[min(n, len(FACE_TEXT)-1)], [['watch', '静静地看着它']], 'faceless'
@@ -414,7 +454,7 @@ class ChapterFour:
             return self.notice(i, '交出了 %d 个精灵球。%s跑出会馆，往城外雾林去了。' % (n, self.ch4_starter(i)))
         if key == 'hall_keeper' and cmd == 'cancel' and h['state'] == 'chasing' and not self.fights[i]:
             self.ch4_finish_hold(i, None)
-            return self.notice(i, CANCEL_NOTE)
+            return self.notice(i, CANCEL_NOTE.replace('栖婆婆', self.ch4_host()['name']))
         if key == 'roster':
             return
         if key in ALL_MARKS and cmd == 'follow' and h['state'] == 'chasing':
@@ -554,7 +594,7 @@ class ChapterFour:
                 if k in STORY:
                     s['done'] = self.ch4_done(i, k)
                 if k == 'hall_keeper':
-                    s['label'] = '和栖婆婆说话'
+                    s['label'] = '和%s说话' % self.ch4_host()['name']
                 elif k == 'ashore':
                     s['label'] = '和阿岸说话'
                 elif k == 'wujian':
