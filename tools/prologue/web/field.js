@@ -1846,6 +1846,8 @@ function tripUpdate(a){
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
 // 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
+// 离开野外画面（进对战、看结果）时收起小活动：面板不能盖在战斗上，也不能继续吃确认键。回到野外由下一份快照重新打开。
+export const leaveTown=()=>townUi.hide()
 export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
 export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
 

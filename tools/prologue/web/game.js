@@ -1197,6 +1197,7 @@ function paint() {
     if (previous) exitCopy(previous)
   }
   ui.dataset.kind = k
+  if (k !== 'field') field.leaveTown()
   if (k !== 'wildFight') intro.stop()
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()

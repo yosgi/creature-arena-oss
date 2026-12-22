@@ -84,7 +84,7 @@ export function update(s,me,data) {
   if(play||look) { layout(box); if(!raf) raf=requestAnimationFrame(frame) }
   if(bar) strip(town)
 }
-export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show') }
+export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show'); $('ui')?.classList.remove('town-busy') }
 // 汽笛：小火车在附近，要开了或有人拉了一下。
 let blew=0, stood=null
 function whistle(town,s) {

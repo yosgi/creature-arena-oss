@@ -466,6 +466,49 @@ class Client(unittest.TestCase):
             for a, b in zip(want, rows):
                 self.assertLess(dist(a[:2], b[:2]), .5, t)
 
+    def test_the_town_panel_leaves_with_the_field(self):
+        """小活动里接受邀请进对战：面板收起，也不再占着确认键；对战画面一出来就要收。"""
+        import subprocess
+        from pathlib import Path
+        web = Path(__file__).parent/'web'
+        script = '''
+const cls=()=>{const s=new Set();return {toggle(k,on){on?s.add(k):s.delete(k)},remove:k=>s.delete(k),add:k=>s.add(k),contains:k=>s.has(k)}}
+const any=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':any(),set:()=>true,apply:()=>any()})
+const el=()=>({dataset:{},classList:cls(),children:[],style:{},textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},getContext:any,setAttribute(){},get firstChild(){return this.children[0]},get lastChild(){return this.children.at(-1)}})
+const kids=(e,n)=>{for(let k=0;k<n;k++)e.children.push(el());return e}
+const box=kids(el(),4),ids={townPlay:box,townBar:kids(el(),3),ui:el()};kids(box.children[0],2)
+globalThis.document={getElementById:i=>ids[i]||null,createElement:el,body:{append(){},toggleAttribute(){}},documentElement:{dataset:{},hasAttribute:()=>false},querySelector:()=>null}
+globalThis.requestAnimationFrame=()=>1
+const T=await import(%s),scene=%s
+T.mount(()=>{},()=>{},{loadWild:()=>Promise.resolve()},{})
+const now=()=>[box.classList.contains('show'),T.active(),ids.ui.classList.contains('town-busy')]
+T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify([on,now()]))'''
+        f = self.town()
+        view = json.dumps(f, ensure_ascii=False, default=str)
+        res = subprocess.run(['node', '--input-type=module', '-e', script % (json.dumps((web/'town_games.js').as_uri()), view)],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr)
+        self.assertEqual([[True]*3, [False]*3], json.loads(res.stdout))
+        paint = (web/'game.js').read_text(encoding='utf-8').split('\nfunction paint() {', 1)[1].split('\n}\n', 1)[0]
+        self.assertLess(paint.index("if (k !== 'field') field.leaveTown()"), paint.index("if (k === 'wildFight')"))
+
+    def town(self):
+        from session import Adventure
+        g = Adventure()
+        g.open_picker()
+        g.choose(0, [0])
+        g.choose(1, [1])
+        f = g.field
+        f.act(1, 'dismiss', None)
+        s = SPOTS['game_koi']
+        f.players[1].update(region=s['z'], pos=center(s['x'], s['y']), moving=False)
+        f.stop(1)
+        f.act(1, 'site', 'game_koi')
+        for _ in range(300):
+            f.tick(1/30)
+        self.assertTrue(f.town_play[1])
+        return g.view(1)
+
     def test_old_first_chapter_is_gone(self):
         """旧第一章的人和地点不再登记，枫桥镇和车站里也没有旧第二章的人。"""
         gone = {'lost_pup', 'lost_prints0', 'lost_prints1', 'xiaoman', 'xiaoman_tent', 'tent_keeper', 'hollow', 'hatch_nest', 'honey',
