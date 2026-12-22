@@ -1,7 +1,7 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from tide_story import STORY_SPOTS
-from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
+from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, DRAGON as LAKE_DRAGON, DRAGON_SPOT, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
 import fog_story
@@ -45,7 +45,7 @@ spot('wind',Z('room.wind_gym'),*GYM_ROOMS['room.wind_gym']['stage'],'牧风道�
      bench=['flaaffy','jolteon'],power=1.2,badge='风铃徽章')
 spot(FRAUD,RANCH,33,29,'阿响','gym_staff','zubat',6,prize=0)
 spot(SHEEP,RANCH,33,32,'小卷','clue','mareep')
-spot(LAKE_FIRST,LAKE,7,23,'水君','boss','suicune',10,terrain='water',scripted_defeat=True,prize=0)
+spot(LAKE_FIRST,LAKE,7,23,'水君','boss','suicune',10,terrain='water',stand=('ampharos',14),prize=0)
 spot(LAKE_NET,LAKE,31,32,'被网缠住的拉普拉斯','gym_staff','murkrow',7,prize=0)
 spot(LAKE_BANK,LAKE,*LAKE_SHORE,'拉普拉斯渡口','story','lapras')
 spot(LAKE_DOCK,LAKE,*LAKE_ISLAND,'返回湖岸','story','lapras')
@@ -230,6 +230,7 @@ def share_rule():
 
 
 NO_XP={'loss':'没有打赢，这场不加经验。','draw':'平手，这场不加经验。','error':'连接中断，这场不算。',
+       'repelled':'水君自己退走了，没有分出胜负，这场不加经验。',
        'duel':'劲敌对战是切磋，不加经验。','rematch':'先赢下原道馆，这场复赛才算数，不加经验。'}
 
 
@@ -705,6 +706,7 @@ class Expedition(Release):
         if k in LAKE_SITES or k == LAKE_LEGEND and self.tide_story['active']:
             return self.tide_story['active'] and self.lake_visible(k)
         if k.startswith('net'):return self.tide and k not in self.flags
+        if k=='lamplight' and self.lake_dragon_here():return False
         if k=='lamplight':return self.tide_story['active'] or 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
             return {'raikou':self.sky=='雷雨','entei':self.sky=='晴' and not self.life.night(self.now),
@@ -767,6 +769,9 @@ class Expedition(Release):
             if k in self.flags and s['kind']=='clue' and k not in SKILLS:
                 if k!='nest' or self.ambush.get(z,0)<=self.now:continue
             out.append(point)
+        if z==LAKE and self.lake_dragon_here():
+            out.append(dict(id=LAKE_DRAGON,name='电龙',label='电龙',kind='story',form='ampharos',z=z,level=0,
+                            x=DRAGON_SPOT[0],y=DRAGON_SPOT[1]))
         return out
 
     def elite_week(self):
@@ -1237,6 +1242,9 @@ class Expedition(Release):
                 continue
             won=outcome==('B' if trial.duel and i!=trial.host else 'A')
             result=outcome if outcome in ('draw','error') else 'victory' if won else 'loss'
+            if won and site.get('stand'):
+                # 对面是被逼退的：不算打赢，不发金币、经验，也不记胜利。
+                won,result=False,'repelled'
             badge=None
             captured=None
             book=self.books[i]
@@ -1252,7 +1260,7 @@ class Expedition(Release):
             growth=[]
             rule=NO_XP['duel'] if trial.duel else NO_XP.get(result,'')
             title=FORMS[site['form']] if site.get('kind') in ('elite','legend') else site['name']
-            line=title+' · '+{'draw':'平手','error':'连接中断','victory':'胜利','loss':'落败'}[result]
+            line=title+' · '+{'draw':'平手','error':'连接中断','victory':'胜利','loss':'落败','repelled':'击退'}[result]
             if result!='error':
                 self.stats[i]['battles']+=1
                 if trial.duel:
@@ -1487,7 +1495,7 @@ class Expedition(Release):
     def trip_action(self,i,action,value):
         if action in ('mark','meet','share') and self.fog_apart():return self.notice(i,fog_story.FAR)
         if action=='team':self.manage(i,value)
-        elif action=='site' and isinstance(value,str) and value in SPOTS:self.visit(i,value)
+        elif action=='site' and isinstance(value,str) and (value in SPOTS or value==LAKE_DRAGON):self.visit(i,value)
         elif action=='resolve':self.resolve(i,value)
         elif action=='dismiss':
             self.tide_dismiss(i)

@@ -293,7 +293,7 @@ func _dispatch_events() -> void:
 		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "battle_ended":
 			var result_ev := _sfx_event(ev as Dictionary, side)
 			var winner: String = str(result_ev.get("winner", ""))
-			match_result.emit("draw" if winner in ["", "draw"] else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
+			match_result.emit("draw" if winner in ["", "draw"] or str(result_ev.get("reason", "")) == "driven_off" else "victory" if winner == side else "defeat", _sfx_fresh(ev as Dictionary, now))
 			if session.has_method("is_pve") and session.is_pve() and "last_outcome" in session:
 				var reward: Dictionary = session.last_outcome
 				if reward.get("ok", false) and reward.get("mark_gained", false):

@@ -1,8 +1,8 @@
 import unittest
 
 from journey import SPOTS
-from lake_story import AFTERMATH, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE, RIDE_TIME, SHORE
-from regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, route
+from lake_story import AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE, RIDE_TIME, SHORE
+from regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
 from session import Adventure
 from test_coop_boss import referee
 from encounter import member
@@ -38,7 +38,7 @@ class Starfall(unittest.TestCase):
         self.assertEqual(partner_rarity('suicune',5),'legendary')
         self.assertEqual(partner_rarity('mew',5),'mythical')
 
-    def test_first_wave_is_authoritative_and_defeats_the_roster(self):
+    def test_first_fight_always_ends_with_suicune_driven_off(self):
         f=self.f
         ranch=Z('ranch')
         f.players[0].update(region=ranch)
@@ -50,14 +50,93 @@ class Starfall(unittest.TestCase):
             f.add_mon(0,member('lapras',7,LAKE))
         self.select(0,'accept')
         trial=f.fights[0]
-        frames=referee(trial.game.spec,8)
-        self.assertEqual('B',frames[-1]['winner'])
-        f.finish_trial(trial,'B')
+        # 同伴还在别处：先一个人撑着。不出牌，也一定走到「一起把它逼退」。
+        self.assertEqual([0],trial.seats)
+        self.assertNotIn('phase',trial.game.spec)
+        frames=referee(trial.game.spec,1200,assist=(False,False))
+        states=[r['packets'][0]['state'] for r in frames]
+        self.assertEqual('A',frames[-1]['winner'])
+        self.assertEqual('driven_off',states[-1]['end_reason'])
+        self.assertTrue(40<=len(frames)*.075<=80,len(frames)*.075)
+        phases=[]
+        for s in states:
+            if s['story']['phase'] not in phases:phases.append(s['story']['phase'])
+        self.assertEqual(['hold','call','helper','leave'],phases)
+        def standing(s):
+            units={u['id']:u for u in (s['units'].values() if isinstance(s['units'],dict) else s['units'])}
+            return sum(units[k]['hp']>0 for k in s['teams']['player'])
+        self.assertTrue(all(standing(s)>=1 for s in states))
+        # 电龙只是来帮忙：不进这一席的名单，也不进伙伴册。
+        self.assertNotIn('player_story',states[-1]['teams']['player'])
+        kinds=[e.get('phase') for r in frames for e in r['packets'][0]['events'] if e['type']=='story_beat']
+        self.assertGreaterEqual(kinds.count('mend'),1)
+        books,xp=[len(b) for b in f.books],[m['xp'] for m in f.books[0]]
+        f.finish_trial(trial,'A')
+        result=f.results[0]
+        self.assertEqual(('repelled','水君 · 击退',0,[]),(result['result'],result['trial'],result['coins'],result['growth']))
         f.close_result(0)
         self.assertEqual(AFTERMATH,f.actions(0)['id'])
         self.assertNotIn('胜利',f.seen[0].values())
         self.assertEqual(30,f.life.coins[0])
+        self.assertEqual((books,xp),([len(b) for b in f.books],[m['xp'] for m in f.books[0]]))
+        self.assertFalse(any(m['form']=='ampharos' for b in f.books for m in b))
+        self.assertIn('电龙',f.flags[FIRST])
+        self.assertFalse(any('落败' in line or '击败了我们' in line for line in f.log[0]))
+        self.assertIsNone(f.nearest(0,FIRST))
         self.assertEqual(NET,self.open(1,NET)['id'])
+
+    def test_ampharos_stays_for_the_talk_and_then_goes_home(self):
+        f=self.f
+        lamp=SPOTS['lamplight']
+        def at_home():return any(s['id']=='lamplight' for s in f.locations(lamp['z']))
+        def at_lake():return any(s['id']==DRAGON for s in f.locations(LAKE))
+        self.assertTrue(clear(center(*DRAGON_SPOT),LAKE))
+        for photo in (False,True):
+            f.flags.pop(FIRST,None)
+            if photo:f.flags['tide_photo']='灯塔下的合照'
+            self.open(0,FIRST)
+            self.select(0,'accept')
+            self.assertEqual((True,False),(at_home(),at_lake()))
+            f.finish_trial(f.fights[0],'A')
+            f.close_result(0)
+            text=''.join(line['text'] for line in f.actions(0)['dialogue'])
+            self.assertEqual(photo,'合照' in text)
+            self.assertIn(FAREWELL[0][1],text)
+            self.assertEqual((False,True),(at_home(),at_lake()))
+            # 另一位这时去点电龙，也有得看，不会出错。
+            f.players[1].update(region=LAKE,pos=center(*DRAGON_SPOT))
+            f.act(1,'site',DRAGON)
+            self.assertEqual('电龙',f.actions(1)['title'])
+            f.act(1,'dismiss',None)
+            f.act(0,'dismiss',None)
+            self.assertEqual((True,False),(at_home(),at_lake()))
+            f.players[1].update(region=Z('ranch'))
+
+    def test_both_trainers_at_the_lake_fight_together(self):
+        f=self.f
+        self.open(1,FIRST)
+        self.open(0,FIRST)
+        self.select(0,'accept')
+        trial=f.fights[0]
+        self.assertIs(trial,f.fights[1])
+        self.assertEqual([0,1],sorted(trial.seats))
+        self.assertIsNone(f.panel[1])
+        self.assertEqual(3,len(trial.game.spec['parties']))
+        f.finish_trial(trial,'A')
+        for i in (0,1):
+            f.close_result(i)
+            self.assertEqual(AFTERMATH,f.actions(i)['id'])
+            f.act(i,'dismiss',None)
+        self.assertEqual(1,sum(FIRST==k for k in f.flags))
+
+    def test_a_broken_connection_leaves_the_first_fight_open(self):
+        f=self.f
+        self.open(0,FIRST)
+        self.select(0,'accept')
+        f.finish_trial(f.fights[0],'error')
+        f.close_result(0)
+        self.assertNotIn(FIRST,f.flags)
+        self.assertIn('accept',dict(self.open(0,FIRST)['buttons']))
 
     def test_rescue_crossing_and_normal_rematch(self):
         f=self.f
@@ -95,7 +174,8 @@ class Starfall(unittest.TestCase):
         self.open(0,LEGEND)
         self.select(0,'fight')
         trial=f.fights[0]
-        self.assertNotIn('scripted_defeat',trial.game.spec)
+        self.assertNotIn('stand',trial.game.spec)
+        self.assertEqual('water',trial.game.spec['phase'])
         f.finish_trial(trial,'A')
         f.close_result(0)
         self.open(0,LEGEND)
