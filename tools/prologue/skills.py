@@ -328,6 +328,8 @@ class FieldSkills:
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
                             who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
                             hint=SKILLS[kind]['hint'],
+                            # 角落里放的是球时告诉客户端是哪种，画成看得见的球。
+                            ball=next((r for r in o.get('reward', [])[:1] if r.startswith('ball')), None),
                             # 压在大石头下面的道具，推开以后才看得见。
                             cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i]
                             and (opened or kind != 'strength') else None))

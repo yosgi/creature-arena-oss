@@ -288,6 +288,21 @@ class Rules(unittest.TestCase):
             f.tick_skills()
             self.assertEqual(before+qty, f.life.bags[i][item])
 
+    def test_town_corner_holds_ten_crown_balls(self):
+        """潮汐镇右上角那圈树：砍开之前就看得见球，每人进去捡 10 个金冠球，只有一次。"""
+        f = self.f
+        o = next(o for o in OBSTACLES if o['z'] == Z('tide_town'))
+        self.assertEqual(['ball_crown', 10], o['reward'])
+        for i in (0, 1):
+            f.players[i]['region'] = o['z']
+            view = next(v for v in f.view(i)['obstacles'] if v['id'] == o['id'])
+            self.assertEqual(('ball_crown', o['inside'], False), (view['ball'], view['cache'], view['open']))
+            f.players[i]['pos'] = center(*o['inside'])
+            f.tick_skills()
+            f.tick_skills()
+            self.assertEqual(10, f.life.bags[i]['ball_crown'])
+            self.assertIn('金冠球 ×10', f.notices[i][1])
+
     def test_shared_boulder(self):
         f = self.f
         o = self.first('strength')

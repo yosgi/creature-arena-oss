@@ -126,13 +126,28 @@ function stump(art, u, v) { big(u, v, 1.5, () => stumpShape(art, 0, 0)) }
 function crackedRock(art, u, v, t, shake = 0) { big(u, v, 1.5, () => crackedRockShape(art, 0, 0, t + u * .0125, shake)) }
 function rubble(art, u, v) { big(u, v, 1.5, () => rubbleShape(art, 0, 0)) }
 function boulder(art, u, v) { big(u, v, 1.5, () => boulderShape(art, 0, 0)) }
-function pouch(art, u, v, t) {
+// 和球一样浮在树冠上面，隔着树也看得见。
+function pouch(art, u, ground, t) {
   const { rect, oval, glow } = art
+  const v = ground - 19 + Math.sin(t * 2.4) * 2
+  oval(u, ground - 1, 6, 2.5, '#1b2a3a44')
   glow(u, v - 5, 9 + Math.sin(t * 3) * 2, '#fff0a055')
   oval(u, v - 3, 5, 4, '#9b6a3c')
   rect(u - 2, v - 8, 4, 2, '#7a4f2c')
   rect(u - 1, v - 9, 2, 1, '#ffe48a')
   if ((t * 1.3) % 1.8 < .3) { rect(u + 5, v - 11, 1, 4, '#fffbe0'); rect(u + 4, v - 10, 3, 1, '#fffbe0') }
+}
+
+// 角落里放的是球：一颗浮着的精灵球，颜色跟着种类走。
+function prize(art, u, v, t, kind) {
+  const { rect, oval, glow } = art
+  const y = v - 24 + Math.sin(t * 2.4) * 2, crown = kind === 'ball_crown'
+  oval(u, v - 1, 6, 2.5, '#1b2a3a44')
+  glow(u, y, 17 + Math.sin(t * 3) * 2, '#ffe89a77')
+  oval(u, y, 8, 8, '#2a2438'); oval(u, y, 7, 7, '#fbf6ea')
+  for (let k = 0; k < 7; k++) { const w = Math.sqrt(49 - (k + .5) ** 2); rect(u - w, y - 1 - k, w * 2, 1, ({ ball_crown: '#f0b429', ball_night: '#33509c' })[kind] || '#e2504a') }
+  rect(u - 7, y - 1, 14, 2, '#2a2438'); oval(u, y, 2.6, 2.6, '#2a2438'); oval(u, y, 1.6, 1.6, '#ffffff')
+  if (crown) for (const x of [-4, 0, 4]) rect(u + x - 1, y - 10 - (x ? 0 : 1), 2, 3, '#ffe27a')
 }
 
 // 伙伴出场：从招式那一侧跳出来，招式结束后淡出。
@@ -155,12 +170,8 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
     if (o.cache) {
       const [cx, cy] = o.cache, pu = cx * 24 + 12, pv = cy * 24 + 18
       if (pu > x - 30 && pu < x + w + 30 && pv > y - 30 && pv < y + h + 30) {
-        objects.push([pv, () => pouch(art, pu, pv, t)])
-        // 角落常被树冠挡住：在上面再闪一颗小星，告诉你那里有东西。
-        objects.push([pv + 80, () => {
-          const s = (t * 1.1 + cx) % 2.2
-          if (s < .5) { const r = 2 + s * 4; art.rect(pu - .5, pv - 30 - r, 1, r * 2, '#fff6c8'); art.rect(pu - r, pv - 30.5, r * 2, 1, '#fff6c8') }
-        }])
+        if (o.ball) objects.push([pv + 80, () => prize(art, pu, pv, t, o.ball)])
+        else objects.push([pv + 80, () => pouch(art, pu, pv, t)])
       }
     }
     if (u < x - 60 || u > x + w + 60 || v < y - 40 || v > y + h + 60) continue
