@@ -184,6 +184,13 @@ class Targeting(unittest.TestCase):
         self.assertEqual('', out.stderr)
         return json.loads(out.stdout)
 
+    def test_living_spots_are_people_and_partners_not_clues(self):
+        r = self.run_node("""
+          console.log(JSON.stringify([{kind:'story',form:'magikarp'},{kind:'story',trainer:0},{kind:'clue',form:''},
+            {kind:'elite',form:'arcanine',stage:2},{kind:'elite',form:'arcanine',stage:4}].map(f.livingSpot)))
+        """)
+        self.assertEqual([True, True, False, False, True], r)
+
     def test_talking_beats_doors_and_terrain(self):
         r = self.run_node("""
           const talk={d:50,id:{talk:2},talk:true}, sign={d:52,id:{sign:9},talk:true}

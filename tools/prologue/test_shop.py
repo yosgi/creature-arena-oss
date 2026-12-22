@@ -860,7 +860,8 @@ console.log(JSON.stringify(out))""")
     def test_the_page_can_load_it(self):
         from resources import FILES
         self.assertTrue(FILES['/gear_art.js'].exists())
-        self.assertIn("stow:true", (self.WEB/'mounts.js').read_text(encoding='utf-8'))
+        for name in ('mounts.js', 'world.js'):       # 骑乘、坐下时剑和盾背到背上
+            self.assertIn('art.stowed', (self.WEB/name).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

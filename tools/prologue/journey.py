@@ -795,10 +795,14 @@ class Expedition(Release):
             bearing=heading(p['pos'],dest)
             return self.notice(i,'痕迹在你的'+bearing+'边，走到附近后自己找。')
         self.stop(i)
-        if dist(p['pos'],dest)<=42:return self.inspect(i,key)
+        # reach：待在水里的伙伴，隔着两格多也够得着（见 bay_point）。
+        if dist(p['pos'],dest)<=s.get('reach',46)-4:return self.inspect(i,key)
         # Stand beside the discovery, leaving its sprite and the trainer visible.
         choices=[center(x,y) for x,y in neighbours(s['x'],s['y'])
                  if clear(center(x,y),p['region'],self.walls(i,p['region'])) and (x==s['x'] or y==s['y'])]
+        if not choices and s.get('reach'):
+            choices=[q for q in (center(x,y) for x in range(s['x']-2,s['x']+3) for y in range(s['y']-2,s['y']+3))
+                     if dist(q,dest)<=s['reach']-6 and clear(q,p['region'],self.walls(i,p['region']))]
         if choices:
             dest=min(choices,key=lambda q:dist(q,p['pos'])-15*(q[1]>dest[1]))
         self.paths[i]=route(p['pos'],dest,p['region'],travel=True,blocked=self.walls(i,p['region']))
@@ -806,7 +810,7 @@ class Expedition(Release):
 
     def inspect(self,i,key):
         s=self.nearest(i,key)
-        if not s or dist(self.players[i]['pos'],center(s['x'],s['y']))>46:
+        if not s or dist(self.players[i]['pos'],center(s['x'],s['y']))>s.get('reach',46):
             return self.notice(i,'这里已经没有动静了。')
         if key in BAY_QUIET:return self.bay_inspect(i,key)
         if key in NORTH_SPOTS and self.north_touch(i,key):return

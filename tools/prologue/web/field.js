@@ -477,6 +477,8 @@ function catchLabel(m,p) {
 // 野生伙伴、好友不在这里比，和互动目标一起交给 actions.pickAction 排。
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
+// 剧情地点里站着人或伙伴的（不是脚印、木箱这些东西）。没追到底的精英只有痕迹，不算。
+export const livingSpot=s=>(s.kind!=='elite' || s.stage>=4) && !!(s.form || s.trainer!=null)
 // 角色朝向：0 朝南、2 朝西、4 朝北、6 朝东。约 100° 的前方扇区优先。
 export function facingTarget(face,dx,dy) {
   const distance=Math.hypot(dx,dy)
@@ -522,11 +524,11 @@ function promptNear(x,y) {
   // 骑着马也能说话、看路牌、进门（按下去它自己停住让人下来）；树、石头、水边、长椅这些要先下来。飞奔的时候什么都不提示，免得一路闪。
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
-  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:reach,
+    {live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
-  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
+  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,reach,{live:true})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
@@ -545,14 +547,17 @@ function promptNear(x,y) {
     })
   }
   // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
-  // 人就在身边（不到一格半）时先说话，树和石头不抢。
-  if(!indoor && !mounted && !offers.some(o=>o.kind==='talk' && o.d<30)) {
+  // 人或伙伴就在身边（不到一格半）时先和他们互动，树和石头不抢；
+  // 只要够得着人或伙伴，哪怕正对着水，也不提示钓鱼：走开一点再抛竿。
+  const living=offers.filter(o=>o.live)
+  if(!indoor && !mounted && !living.some(o=>o.d<30)) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
     // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
+        if(kind==='~' && living.length) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
           kind==='R'?'石块':kind==='~'&&look(region).lava?'熔岩':'',false,INTERACTION_REACH.surface)
       }

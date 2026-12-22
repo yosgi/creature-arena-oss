@@ -269,6 +269,30 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.shared_story_claimed(CARP))
         self.assertTrue(f.bonded(0, len(f.books[0])-1))
 
+    def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
+        """它画在哪儿就在哪儿能互动：岸边和栈桥上都够得着，点它也会自己走过去。"""
+        import re
+        x, y = map(float, re.search(r'const WAIT = \[([\d.]+), ([\d.]+)\]', (Path(bay.__file__).parent/'web/bay.js').read_text(encoding='utf-8')).groups())
+        self.assertLess(dist((x*TILE, y*TILE), center(*bay.WAIT_AT)), 6)
+        f = self.f
+        self.enter()
+        self.calm()
+        self.finish()
+        for at in ((45, 36), (46, 36), (47, 37), (47, 38), (47, 39)):
+            with self.subTest(at=at):
+                f.panel[0] = None
+                self.put(0, *at)
+                f.act(0, 'site', CARP)
+                self.assertEqual(CARP, (f.panel[0] or [None])[0])
+        f.panel[0] = None
+        self.put(0, 46, 33)
+        f.act(0, 'site', CARP)
+        self.assertIsNone(f.panel[0])
+        self.run_for(4)
+        self.assertEqual(CARP, (f.panel[0] or [None])[0])
+        self.choose(0, 'join')      # 隔着这么远，选项也要按得动
+        self.assertTrue(f.shared_story_claimed(CARP))
+
     def test_dismissing_the_farewell_counts_as_later(self):
         self.enter()
         self.calm()

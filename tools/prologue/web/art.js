@@ -477,6 +477,9 @@ export function dressed(look, outfit, accessories = {}) {
   return style?.skirt || Object.keys(accessories || {}).length ? {id,accessories,skirt:style?.skirt} : id
 }
 
+// 坐下、骑乘时双手有别的事：剑和盾背到背上。
+export const stowed = costume => typeof costume === 'object' ? { ...costume, stow: true } : costume
+
 // 裙摆画在身前；手持、盾、背饰和头饰在 gear_art.js，跟着这一帧的手和头走。
 function costumeLayer(g, costume, direction, layer, bob, pose) {
   if (!costume || typeof costume !== 'object') return

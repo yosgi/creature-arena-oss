@@ -45,6 +45,9 @@ WON = '_won'             # 某一处的黑衣人打赢了，小鲤鱼王还没�
 BACK = 'bay_back'        # seen：告别以后又回来过
 
 CARP_LEVEL = 8
+# 平息以后，小鲤鱼王等在栈桥西边的水里（和 web/bay.js 的 WAIT 是同一处）。
+# 它和暴鲤龙都在水里，人只能站在岸上和栈桥上，所以隔着两格多也够得着。
+WAIT_AT, WATER_REACH = (45, 38), 66
 
 # 平息以后每间屋子过几天修好。
 REPAIR = (2, 3, 4, 3, 2)
@@ -408,9 +411,9 @@ class BayStory:
                     point.pop(f, None)
         elif k == GYARADOS and self.bay_calm():
             # 平静以后不再是要打的首领。
-            point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸')
+            point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸', reach=WATER_REACH)
         elif k == CARP:
-            point['label'] = '小鲤鱼王'
+            point.update(label='小鲤鱼王', verb='邀请', x=WAIT_AT[0], y=WAIT_AT[1], reach=WATER_REACH)
             if self.shared_story_claimed(CARP):
                 point['verb'] = '喂'
         if k in QUIET:
@@ -642,7 +645,7 @@ class BayStory:
         if key == HOMECOMING:
             return self.bay_ride_along(i) if cmd == 'join' else None
         s = self.nearest(i, key)
-        if not s or dist(p['pos'], center(s['x'], s['y'])) > 46 or cmd == 'later':
+        if not s or dist(p['pos'], center(s['x'], s['y'])) > s.get('reach', 46) or cmd == 'later':
             return
         if cmd == 'fight' and key in SITES and key+WON not in self.flags:
             self.request(i, key, team=False)

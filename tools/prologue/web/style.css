@@ -2701,8 +2701,8 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet #crew.team.viewing > #wildList { gap:6px }
 /* 出战的三只左边有一道金边：看招式、调顺序时标签收起了，也看得出谁会上场。 */
 #crew.team .monRow.fights { box-shadow:inset 3px 0 #ffd97a }
-/* 单人时面板更宽，电脑箱一排放三只。 */
-@media(min-width:900px) { body:not([data-half]) #fieldSheet[open] #crew.box > #wildList { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+/* 单人时面板更宽，电脑箱一排放三只；电视分成左右两半时每半只有 960 宽，还是两只。 */
+@media(min-width:1100px) { body:not([data-half]) #fieldSheet[open] #crew.box > #wildList { grid-template-columns:repeat(3,minmax(0,1fr)) } }
 @media(max-width:520px) {
   #fieldSheet #crew .monRow { grid-template-columns:30px minmax(0,1fr); gap:5px; padding:6px 5px }
   #fieldSheet #crew .monRow > canvas { width:30px; height:30px }

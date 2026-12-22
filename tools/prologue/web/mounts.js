@@ -115,7 +115,7 @@ export function rider(art,look,face,pose) {
   const W=64, H=80, base=66               // 画布一格半像素；base 是坐下的那条线
   const raw=document.createElement('canvas'); raw.width=W; raw.height=H
   // 骑着的时候手要扶着坐骑：剑和盾背到背上。
-  art.previewTrainer(raw,typeof look==='object'?{...look,stow:true}:look,null,face,2)
+  art.previewTrainer(raw,art.stowed(look),null,face,2)
   // 皮肤、衣服、裤子的颜色从没戴装备的样子里取，不然会取到披风或法杖的颜色。
   const plain=document.createElement('canvas'); plain.width=W; plain.height=H
   art.previewTrainer(plain,typeof look==='object'?{...look,accessories:{}}:look,null,face,2)
