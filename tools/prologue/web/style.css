@@ -2673,3 +2673,9 @@ html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before {
 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:'A'; content:'A' / ''; left:-5px; background:#2c8442 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:'B'; content:'B' / ''; right:-5px; background:#c03a34 }
+/* 旧校舍：手记被叼走时的涂鸦封面，和找回来以后多出的那一页（school.js）。 */
+.schoolCover { margin:4px 0 12px; text-align:center }
+.schoolCover canvas, .schoolPage canvas { display:block; width:min(100%,264px); height:auto; margin:0 auto; border-radius:8px }
+.schoolCover canvas { box-shadow:0 4px 12px #0007; transform:rotate(-1.5deg) }
+.schoolPage { border-left-color:#8a63c9 }
+.schoolPage canvas { margin:4px 0 8px }

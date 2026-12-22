@@ -56,7 +56,7 @@ WINDOWS = (3, 13, 19, 25, 32, 40)
 LAST_DOOR = ((37, 6), (37, 7))
 LAST_LEFT = 36*TILE
 
-NEAR_DOOR = 150        # 像素：走到蓝门这么近，手记就没了
+NEAR_DOOR = 92        # 像素：走到蓝门这么近，手记就没了
 COUNT_WINDOW = 8       # 秒：两个人按「数到十」可以差这么久
 ROUND_LIMIT = 600      # 秒：再玩一局时，一直没人找就算它赢
 BARK_EVERY = 9
@@ -257,9 +257,17 @@ class SchoolStory:
         hold = [i for i in hold if self.players[i]['region'] == z and not self.fights[i] and not self.results[i]]
         for i in hold:
             self.stop(i)
+        self.school_show_gain()
         self.school_scene = dict(kind=kind, seat=seat, z=z, at=self.now, hold=hold, then=then, **extra)
         for i in range(2):
             self.changes[i] += 1
+
+    def school_show_gain(self):
+        """「得到了耿鬼」的大弹窗等它钻进影子以后再弹；小动画被别的顶掉时也照样弹。"""
+        seat, gain = (self.school_scene or {}).get('gain') or (None, None)
+        if gain:
+            gain[1] = self.now
+            self.gains[seat] = gain
 
     def school_scene_tick(self):
         scene = self.school_scene
@@ -272,6 +280,7 @@ class SchoolStory:
             self.grace[i] = max(self.grace[i], self.now+2)
         if self.now-scene['at'] < SCENES[scene['kind']]:
             return
+        self.school_show_gain()
         self.school_scene = None
         for i in range(2):
             self.changes[i] += 1
@@ -454,7 +463,9 @@ class SchoolStory:
         self.school_rung = True
         here = [i for i in self.school_here() if self.players[i]['region'] == self.players[seat]['region']]
         if seat in here:
-            self.school_play('leave', seat, here if self.players[seat]['region'] == SCHOOL else ())
+            if self.players[seat]['region'] == SCHOOL:
+                gain, self.gains[seat] = self.gains[seat], None
+                self.school_play('leave', seat, here, gain=(seat, gain))
         for i in self.school_seats():
             if i != seat:
                 self.notice(i, '阿影钻进了%s的影子里，一起放学了。' % self.school_name(seat))
@@ -498,7 +509,7 @@ class SchoolStory:
 
     def school_spot(self, point):
         k = point['id']
-        if k == GHOST and COUNTED in self.flags:
+        if k == GHOST and self.school_stage() != 'last':
             point.update(kind='story')
         if k == KEEPER:
             point['form'] = 'gengar'
@@ -510,6 +521,10 @@ class SchoolStory:
         stage, hide = self.school_stage(), self.school_hide()
         target = self.school_target()
         kids = self.school_kids()
+        scene = self.school_scene
+        if scene and i in scene['hold']:
+            # 小动画放着的时候没有能按的东西，提示也先收起来（画面不看这份名单）。
+            spots[:] = [s for s in spots if s['id'] not in SPOT_KEYS]
         for s in spots:
             k = s['id']
             if k not in SPOT_KEYS:
@@ -534,7 +549,7 @@ class SchoolStory:
                    mood='eerie' if stage in ('quiet', 'hide0') else 'play' if self.school_round or stage in ('hide1', 'hide2', 'last')
                    else 'warm' if stage in ('play', 'choice') else '',
                    count=10 if self.school_kids() else 9 if not self.school_over() else 0,
-                   kids=self.school_kids(), doodle=self.school_visits % len(DOODLES), won=self.flags.get(PLAYED) == 'A',
+                   kids=self.school_kids(), busy=bool(self.school_round), doodle=self.school_visits % len(DOODLES), won=self.flags.get(PLAYED) == 'A',
                    tally=COUNTED not in self.flags and DONE not in self.flags)
         if hide == 0:
             out['desk'] = self.school_where()[0]
@@ -547,12 +562,13 @@ class SchoolStory:
                     out['lure'] = [gaze['seat'], gaze['x']-gaze['side']*40, 9*TILE+8]
         elif hide == 2:
             out['ears'] = self.school_haunted()
-        marks = {k: [round(self.now-at, 2), data] for k, (at, data) in self.school_marks.items() if self.now-at < 9}
+        marks = {k: [round(self.now-at, 2), data, round(at, 2)] for k, (at, data) in self.school_marks.items() if self.now-at < 9}
         if marks:
             out['marks'] = marks
         scene = self.school_scene
         if scene and scene['z'] == z:
-            out['scene'] = {k: v for k, v in scene.items() if k not in ('at', 'z', 'then', 'note')} | dict(t=round(self.now-scene['at'], 2))
+            out['scene'] = {k: v for k, v in scene.items() if k not in ('at', 'z', 'then', 'note', 'gain')} | dict(
+                id=round(scene['at'], 2), t=round(self.now-scene['at'], 2))
         return dict(school=out)
 
     def school_walls(self, z):
@@ -669,7 +685,7 @@ class SchoolStory:
                 buttons += [[c, {'fight': '再比一场', 'coop': '两个人再比一场'}[c]] for c, _ in fight]
         elif key == KEEPER:
             title, form = '阿影', 'gengar'
-            rows = (('旁白', '阿影躲在小穗背后，冲你竖起一根手指，别说出去。' if self.school_kids()
+            rows = (('旁白', '阿影缩在草丛后面，冲你竖起一根手指，别说出去。' if self.school_kids()
                      else '阿影倒挂在门框上，一看见你就咧开嘴。'),)
             buttons = [['pat', '摸摸头'], ['again', '再玩一局捉迷藏'], ['invite', '一起放学']]
         elif key == TREE:
@@ -682,7 +698,7 @@ class SchoolStory:
             title, rows = '豆包', (('豆包', '不用推我。后面有个凉凉的人在推呢。'),)
         elif key == FRAMES:
             title = '画像'
-            rows = (('旁白', '最边上多了一张新画像。阿影打着领结，努力不笑，还是露出了一颗牙。' if self.school_over()
+            rows = (('旁白', '门边多了一张新画像。阿影打着领结，努力不笑，还是露出了一颗牙。' if self.school_over()
                      else '五张画像都板着脸，一动不动。'),)
         elif key == BOARD:
             title = '黑板'

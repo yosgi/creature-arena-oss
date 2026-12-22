@@ -47,7 +47,12 @@ export const STORY_TRIGGERS = [
   { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'sad' }, // 一招都接不住，水君退回湖心
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
   { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'rival' }, // 解开渔网，拉普拉斯愿意同行
-  { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄
+  { id: 'old_mysteries', chapter: 0, when: { point: ['village', 'well', 'flowers'] }, mood: 'mystery' }, // 没有影子的村庄
+  // 雾松林《数到十》：对话前几行，校舍里的整段气氛在表末的 zone 行。
+  { id: 'school_stolen', chapter: 0, when: { point: ['school_stolen'] }, mood: 'mystery' }, // 手记被叼走
+  { id: 'school_ears', chapter: 0, when: { point: ['school_ears'] }, mood: 'rival' }, // 你的影子有耳朵（合并时换成俏皮）
+  { id: 'school_home', chapter: 0, when: { point: ['school_home'] }, mood: 'celebrate' }, // 找到你了，阿影（合并时换成温馨）
+  { id: 'school_ghost', chapter: 0, when: { point: ['school', 'school_keeper'] }, mood: 'rival' }, // 陪阿影玩（合并时换成俏皮）
   { id: 'bay_shadow', chapter: 0, when: { point: ['bay'] }, mood: 'tense' }, // 断桅下的黑影
   // ---- 第一章《第一次离开家》 ----
   { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'sad' }, // 原地绕圈的小伙伴、找伙伴的小满
@@ -86,6 +91,9 @@ export const STORY_TRIGGERS = [
   // ---- 任务状态（zone）：整段任务期间都成立的条件。放在最后，剧情点和种类兜底都优先；
   //      每次进区域或刚结束一个剧情点后只放 ZONE_MS（约 90 秒），之后回到区域音乐，免得一首循环十几分钟。 ----
   { id: 'ch1_escort', chapter: 1, zone: true, when: { flag: ['escort.0', 'mapleling'], mine: 'escort.1' }, mood: 'rival' }, // 带走失的小枫回帐篷（只给带着它的人）
+  { id: 'school_eerie', chapter: 0, zone: true, when: { flag: ['school.mood', 'eerie'] }, mood: 'mystery' }, // 雾里有人数到九：找到第一次之前
+  { id: 'school_play', chapter: 0, zone: true, when: { flag: ['school.mood', 'play'] }, mood: 'rival' }, // 捉迷藏玩开了（合并时换成俏皮）
+  { id: 'school_warm', chapter: 0, zone: true, when: { flag: ['school.mood', 'warm'] }, mood: 'celebrate' }, // 数到十前后（合并时换成温馨）
   { id: 'ch4_chase', chapter: 4, zone: true, when: { flag: ['chapter4.hold', 'chasing'] }, mood: 'tense' }, // 托球日：追跑进雾林的初始伙伴（按人）
 ]
 
@@ -229,7 +237,7 @@ export function noticeCue(text) {
 
 // 对话逐句的提示音按说话人分三种：旁白（轻）、伙伴（啾啾的滑音）、人（方波哔哔）。
 // names 是伙伴名（map.names / map.forms 的值）；剧情里会说话的伙伴名单另外列上，免得还没加载图鉴时认错。
-const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '小枫', '咩利羊', '小卷']
+const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '小枫', '咩利羊', '小卷', '阿影']
 export function talkVoice(speaker, names) {
   if (!speaker || speaker === '旁白') return 'narrator'
   if (CREATURE_SPEAKERS.includes(speaker)) return 'creature'
@@ -259,7 +267,7 @@ export function questSfx(trip, region, beep) {
   const fresh = region !== quests.region
   quests.region = region
   for (const s of trip.spots || []) {
-    if (s.kind !== 'story') continue
+    if (s.kind !== 'story' || s.quiet) continue
     if (s.done) {
       if (!fresh && !quests.done.has(s.id) && quests.seen?.has(s.id)) fire = true
       quests.done.add(s.id)

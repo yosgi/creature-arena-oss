@@ -25,6 +25,7 @@ class TownTest(unittest.TestCase):
     def test_homes(self):
         # Exercise furniture after clearing the mandatory matches on the route.
         self.f.seen[0].update({key:'胜利' for key in GYM_STAFF})
+        self.f.flags.update(school='1',school_end='stay')   # 旧校舍最后一间教室的门开着
         layouts=set()
         for i,props in enumerate(FURNITURE):
             z=i+OUTDOORS

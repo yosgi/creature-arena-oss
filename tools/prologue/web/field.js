@@ -18,6 +18,7 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
+import * as school from './school.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
@@ -339,6 +340,8 @@ function journalHint(goal) {
   const gate=goal.via==null?null:map.gates[goal.via]
   const gym=index.spots?.[goal.id]?.kind==='gym'
   const destination=goal.z===region?'就在这一带。':'在'+title(goal.z)+'。'
+  // 旧校舍的目标本身就是一句提示，不再套「可以去看看」。
+  if(goal.id==='school')return destination+(gate?'可以从「'+gate.name+'」过去。':'')
   return (gym?'可以去挑战':'可以去看看')+goal.name+'。'+destination+(gate?'可以从「'+gate.name+'」过去。':'')
 }
 function openMap() {
@@ -786,6 +789,7 @@ export function update(s,me) {
   skills.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   if(a.trip)tripUpdate(a.trip)
+  school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
@@ -1358,7 +1362,7 @@ function guide(tab='next'){
   const body=$('guideBody')
   if(tab==='next'){
     const goal=state.scene.goal
-    body.innerHTML='<section class="journalHint">'+(goal?
+    body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
       '<p>暂时没有新的剧情线索，可以继续自由探索。</p>')+'</section>'
   }else if(tab==='local'){
@@ -1410,18 +1414,21 @@ function guide(tab='next'){
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue
     sheetAction('shareEvidence','share')
     if($('goMark'))$('goMark').disabled=mark[0]!==region
+  }else if(a.school?.stolen){
+    body.innerHTML=school.COVER+'<p class="journalHint">纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。</p>'
   }else{
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
-      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
+      (a.school?.page?school.PAGE:'')+(a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     art.photo($('pairPhoto'),state.players,[0,0],false)
   }
+  school.paintPages(body)
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.school?.stolen,!!a.school?.page,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
@@ -1522,10 +1529,10 @@ function paintStory(quiet=false) {
   const cv=box.querySelector('canvas')
   const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
-    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
+    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
-  else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]
+  else if(['电龙','水君','拉普拉斯','阿影'].includes(row.speaker)){
+    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','阿影':'gengar'}[row.speaker]
     if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
   }
   box.querySelector('strong').textContent=row.speaker||point.title

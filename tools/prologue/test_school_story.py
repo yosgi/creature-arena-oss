@@ -379,6 +379,24 @@ class Endings(Helpers):
         self.assertFalse(self.f.school_visible(GHOST) or self.f.school_visible(KEEPER))
         self.assertIn('明天回来', self.touch(0, BOARD)['text'])
 
+    def test_join_popup_waits_for_the_goodbye(self):
+        f = self.f
+        for interrupt in (False, True):
+            f.flags[END] = STAY
+            f.school_scene = f.gains[0] = f.gains[1] = None
+            for i in (0, 1):
+                f.books[i] = [m for m in f.books[i] if m.get('bond') != GHOST]
+                f.seen[i].pop('caught:'+GHOST, None)
+                f.players[i]['region'] = SCHOOL
+            f.school_join(0)
+            self.assertEqual(f.school_scene['kind'], 'leave')
+            self.assertIsNone(f.gains[0])
+            if interrupt:
+                f.school_play('again', 1)
+            else:
+                self.tick(5)
+            self.assertEqual(f.gains[0][2], 'gengar')
+
     def test_stay_then_play_again_and_invite_later(self):
         self.finish(STAY)
         f = self.f
