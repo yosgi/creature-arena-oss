@@ -733,7 +733,9 @@ export async function init(data) {
   tiles = imgs.tiles
 }
 // 野外的缩放（CSS 像素 / 世界像素）：室内按房间大小，室外按画面大小。单座位 draw 和多镜头 drawViews 共用。
-const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ? Math.min(w/278,h/314,3) :
+// 一眼看得全的小屋子（264×240）撑满画面；大厅和道馆跟着人走，多露一点四周。
+const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ?
+  (world.wholeRoom(s.players[me].region) ? Math.min(w/270,h/244,4) : Math.min(w/278,h/314,3)) :
   Math.max(w/780, h/540, Math.min(w/252,h/215,2.85))
 // 单座位：整块画布一个镜头，每个世界像素 RESOLUTION 个画布像素。
 export function draw(s, me) {

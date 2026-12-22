@@ -16,12 +16,13 @@ export async function init() {
 }
 export const isReady = () => ready
 const indoor = z => z >= zones
-// 两人能不能合屏：都由主机画、同一房间不同座位、同一片室外。
+// 两人能不能合屏：都由主机画、同一房间不同座位、同一片室外或同一间小屋子
+// （小屋子一眼看得全，合成一张放大的，不用左右画两份一样的；大厅和道馆要跟着人走，照旧分屏）。
 export function mergeable(a, b) {
   if (!ready || !a?.world || !b?.world || a.code !== b.code || a.me === b.me || a.state.fight || b.state.fight) return false
   const z = a.state.players[a.me].region
   // 城外雾林走散时，双方状态里的对方都是遮住的（region -1）：站在一起也保持分屏。
-  return z >= 0 && z === b.state.players[b.me].region && !indoor(z) &&
+  return z >= 0 && z === b.state.players[b.me].region && (!indoor(z) || world.wholeRoom(z)) &&
     a.state.players[b.me].region === z && b.state.players[a.me].region === z
 }
 // 主机插值后的位置（按座位），合屏换边用。

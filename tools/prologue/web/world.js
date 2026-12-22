@@ -898,6 +898,9 @@ export function clipTo(c,poly) {
   c.closePath()
   c.clip()
 }
+// 进好的室内有多大（世界像素），不是室内或还没进好是 [0,0]；wholeRoom：一眼看得全的小屋子（店铺、民宅）。
+export function roomSize(z) { const R=regions.get(z); return R?.indoor && R.map ? [R.width,R.height] : [0,0] }
+export function wholeRoom(z) { const [w,h]=roomSize(z); return w>0 && w<=264 && h<=240 }
 // 画一个镜头（先调过本帧的 frame）。c 已经缩放好、原点在镜头左上角，w×h 是镜头的世界像素大小。
 // cam 不给：单座位 / 两层 iframe 的同屏（看 couchCamera 设的 couch）。cam 给了就是一页画几个镜头的同屏，couch 不看：
 //   center [x,y]：镜头中心（世界像素），不给就跟着自己；
