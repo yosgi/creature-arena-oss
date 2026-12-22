@@ -27,6 +27,9 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
                 game.choose(i, [i])
         f = self.field = game.field
         self.ident = max(f.wild)-1
+        for ident in (self.ident, self.ident-1):
+            # 固定对手：随机抽到会催眠、下毒的高级伙伴时，对战的长短和胜负都不稳定。
+            f.wild[ident].update(key='sentret', level=2, rank=2)
         for p in f.players:
             p['pos'] = HOME.copy()
         self.room.presence()
@@ -102,6 +105,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         f = self.open()
         self.play('challenge', self.ident)
         match = f.fights[0].game
+        match.spec['parties'][1][0].update(health=3, strength=.2)  # 不痛，一定打得赢
         self.play('load')
         await f.advance(0)
         proc = match.process
@@ -110,7 +114,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(frame['state']['mode'], '2v1')
         foe = frame['state']['units']['opponent_0']
         self.play('mount', match.id)
-        ally_used = helped = False
+        helped = False
         for _ in range(4000):
             await f.advance(0)
             if not f.fights[0]:
@@ -119,8 +123,6 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             for e in packet['events'] if packet else ():
                 if str(e.get('source_id', e.get('attacker_id', ''))).startswith('a2'):
                     helped = True
-                if e.get('type') == 'card_played' and e.get('side') == 'a2':
-                    ally_used = True
         await proc.wait()
         self.assertIsNone(f.fights[0], '对战应该能打完')
         self.assertGreater(foe['max_hp'], 0)
@@ -130,11 +132,39 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(f.books[1][0]['xp'], 0)
         self.assertEqual(f.fights, [None, None])
 
+    async def test_companion_plays_its_own_cards(self):
+        # 同伴的 AI 在体力低于一半又被盯上时开护盾（tactics.shield_hp_threshold）：
+        # 对手打不倒、玩家先倒下，它就一定会被压到半血以下，中间有好几下的余地出牌。
+        f = self.open()
+        self.play('challenge', self.ident)
+        match = f.fights[0].game
+        match.spec['parties'][1][0].update(health=60)
+        match.spec['parties'][0][0]['health'] = .3
+        match.join_party[0]['health'] = 3
+        self.play('load')
+        await f.advance(0)
+        proc = match.process
+        self.play('mount', match.id)
+        played = False
+        for _ in range(1500):
+            await f.advance(0)
+            packet = match.frame(0)
+            played = bool(packet) and any(e.get('type') == 'card_played' and e.get('side') == 'a2'
+                                          for e in packet['events'])
+            if played or not f.fights[0]:
+                break
+        self.play('retreat')
+        await f.advance(0)
+        await proc.wait()
+        self.assertTrue(played, '同伴的出牌 AI 开着')
+
     async def first_hit(self, strength):
         f = self.open()
         self.play('challenge', self.ident)
         match = f.fights[0].game
         match.spec['parties'][1][0].update(strength=strength, health=50)
+        for mon in match.spec['parties'][0]+match.join_party:
+            mon['health'] = 100  # 伤害不会被剩余体力封顶
         self.play('load')
         await f.advance(0)
         self.play('mount', match.id)
@@ -155,10 +185,10 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         return hit
 
     async def test_wild_strength_reaches_the_referee(self):
-        # 攻击倍率以前在野外对战里会被忽略：加强十倍后，野生伙伴的第一下要明显更痛。
-        weak, strong = await self.first_hit(1), await self.first_hit(10)
+        # 攻击倍率以前在野外对战里会被忽略：加强一百倍后，野生伙伴的第一下要明显更痛。
+        weak, strong = await self.first_hit(1), await self.first_hit(100)
         self.assertGreater(weak, 0)
-        self.assertGreater(strong, weak*3)
+        self.assertGreater(strong, weak*10)
 
 
 if __name__ == '__main__':

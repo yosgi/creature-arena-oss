@@ -863,8 +863,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def busy(self,i,include_walk=True):
         p=self.players[i]
         # 调查面板、屏息等待脚印、等好友回复邀请时也算忙：好斗的伙伴不会这时扑上来。
-        # 单人模式的第二席是 AI 劲敌，没有人替它打野外对战：好斗的伙伴不能扑它，否则这场对战没人载入、
-        # 最后以连接中断收场，结算一直挂着，劲敌也就一直「还没结束对战」。
+        # 单人模式的第二席是 AI 同伴，只会加入玩家开的野外对战（companion_joins），自己不能当发起人：
+        # 好斗的伙伴扑它会开出一场没人载入的对战，最后以连接中断收场。
         return bool((self.solo and i==1) or self.fights[i] or self.results[i] or p.get('battling') or (include_walk and self.walk_to[i]) or
                     self.life.talk[i] or self.life.lines[i] or self.offline[i] or
                     self.panel[i] or self.lurk[i] or self.invite)
