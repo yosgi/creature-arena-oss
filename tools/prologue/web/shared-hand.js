@@ -66,11 +66,15 @@ export class SharedHand {
     this.root.hidden = true
     // 按着牌的时候不重画：能量、血量一秒变好几次，按下和松开之间换掉按钮，浏览器就不算点击（评审 R5-23）。
     this.held = false
-    this.root.onpointerdown = () => {
+    this.root.onpointerdown = e => {
+      if (e.button) return
       this.held = true
       const end = () => {
         removeEventListener('pointerup', end, true)
         removeEventListener('pointercancel', end, true)
+        // 弹出右键菜单、窗口失去焦点时可能等不到松开（评审 R5-31）。
+        removeEventListener('contextmenu', end, true)
+        removeEventListener('blur', end)
         // 点击紧跟在松开之后，等它处理完再补上错过的重画。
         setTimeout(() => {
           this.held = false
@@ -79,6 +83,8 @@ export class SharedHand {
       }
       addEventListener('pointerup', end, true)
       addEventListener('pointercancel', end, true)
+      addEventListener('contextmenu', end, true)
+      addEventListener('blur', end)
     }
     // 单人放大战场时左边的一栏：对手、队友此刻场上的伙伴和剩下的时间（合屏、半边屏幕时样式里收起）。
     this.info = document.createElement('section')

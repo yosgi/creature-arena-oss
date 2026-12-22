@@ -1411,6 +1411,9 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-mon .shared-avatar { width:26px; height:26px }
   body[data-battle=side] #sharedControls .shared-mon strong { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   body[data-battle=side] #sharedControls .shared-card { min-height:44px; font-size:13px }
+  /* 窄到 200 像素时也排成一行三个，绝招才不会被挤出去。 */
+  body[data-battle=side] #sharedControls .shared-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  body[data-battle=side] #sharedControls .shared-card:not([data-kind="signature"]) { flex-basis:50px; padding:4px 3px }
   body[data-battle=side] { --edge:6px }
   body[data-battle=side] #battleInfo { padding:7px; gap:5px }
   body[data-battle=side] #battleInfo .battle-side { padding:3px 6px; grid-template-columns:32px minmax(0,1fr) }

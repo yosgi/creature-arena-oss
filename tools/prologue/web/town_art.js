@@ -183,8 +183,10 @@ function sproutTower(art,g) {
 const cache=new Map()
 function baked(art,kind) {
   if(cache.has(kind)) return cache.get(kind)
-  if(art.mayBake && !art.mayBake()) return null   // 这一帧已经现画过一件，下一帧再画
-  const p=PAINTED[kind], [w,h]=p?[150,150]:[BUILT[kind][0]+20,BUILT[kind][1]+24]
+  const p=PAINTED[kind]
+  if(p && !art.imgs['world-houses']) return null   // 房屋图没载入：画不了，也别占这一帧的名额（评审 R5-33）
+  if(art.mayBake && !art.mayBake()) return null    // 这一帧已经现画过一件，下一帧再画
+  const [w,h]=p?[150,150]:[BUILT[kind][0]+20,BUILT[kind][1]+24]
   const paint=p&&recolor(art,p[0],p[1],p[2],p[3])
   if(p && !paint) return null
   const img=art.bake(w*2,h*2,g=>{

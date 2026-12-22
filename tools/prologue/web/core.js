@@ -84,13 +84,17 @@ export function render(seats, keep = []) {
   const now = performance.now(), interval = now - lastAt
   lastAt = now
   const list = []
+  // 同一间小屋子合成一张：平时画 1P 那份，2P 用同一个镜头（评审 R5-29）；
+  // 1P 刚走进来、那片还没进好，而 2P 已经在屋里：先画 2P 那份，不黑一下（评审 R5-32）。
+  const here = v => entered.get(v.ss.me) === v.ss.state.players[v.ss.me].region
+  const pair = seats.find(v => v?.shared), first = pair && seats.find(v => v && !v.shared)
+  const shown = pair && first && !here(first) && here(pair) ? pair : first
   for (const v of seats) {
     if (!v || !ready) continue
     const { state: s, me, at } = v.ss
     arrive(s, me)
     track(me, s.players[me].region)
-    // 同一间小屋子合成一张：只画 1P 那份，2P 用同一个镜头（评审 R5-29）。
-    if (!v.shared) list.push({ s, me, at, rect: v.rect, cam: v.cam })
+    if (!pair || v === shown) list.push({ s, me, at, rect: v.rect, cam: v.cam })
   }
   for (const me of [...want.keys()]) if (!seats.some(v => v?.ss.me === me) && !keep.includes(me)) release(me)
   if (!ready || !list.length) {
@@ -107,7 +111,7 @@ export function render(seats, keep = []) {
   if (interval > 0 && interval < 250 && !document.hidden) world.fx.frame((performance.now() - now) / list.length)
   return seats.map(v => {
     if (!v) return null
-    const me = v.ss.me, view = world.viewOf(v.shared ? 1 - me : me)
+    const me = v.ss.me, view = world.viewOf(pair ? shown.ss.me : me)
     return { view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1 }
   })
 }

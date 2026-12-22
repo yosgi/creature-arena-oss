@@ -244,7 +244,7 @@ class Tide(Room):
         f, now = self.f, self.f.now
         for i in self.seats():
             x,y = cell(f.players[i]['pos'])
-            at = '' if self.turning else '=' if not self.low and y == 18 and x in (8,9) else '+' if self.low and y == 11 and x in (12,13) else ''
+            at = '' if self.turning else '=' if not self.low and y == 18 and x in (8,9) else '+' if self.low and y == 11 and x in (13,14) else ''
             was = self.waiting.get(i)
             if not at:
                 self.waiting.pop(i,None)

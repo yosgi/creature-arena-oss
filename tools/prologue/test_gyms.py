@@ -136,7 +136,10 @@ class TideGym(unittest.TestCase):
         use(self,f,0,0)
         self.assertTrue(run(f,3,lambda: room.low))
         room.wheels[1] = ('mate',f.now,0)
-        f.players[0]['pos'] = center(12,11)
+        f.players[0]['pos'] = center(12,11)     # 木筏在 13、14 列，旁边一格不算
+        run(f,1.6)
+        self.assertNotIn('木筏还搁在沙地上',str(f.notices[0]))
+        f.players[0]['pos'] = center(14,11)
         run(f,1.6)
         self.assertIn('木筏还搁在沙地上',str(f.notices[0]))
 
