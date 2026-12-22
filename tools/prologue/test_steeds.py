@@ -760,7 +760,7 @@ class Client(unittest.TestCase):
         r = self.node("""const scene=d=>({trip:{mount:{do:d}}}), on=M.offers(index,scene([['on','land','rapidash']])), off=M.offers(index,scene([['off','','land'],['pet','','rapidash']]))
           const go=(p,c,list,kind,busy,now)=>{ const r={primary:p,chip:c}, got=M.pickRide(r,list,kind,busy,now).map(([k,o])=>[k,o.label]); return [r.primary,r.chip,got] }
           out([on[0].value,go(null,null,on,null,true,1000),go(null,null,on,null,false,1200),go(null,null,on,null,false,1500),go('interact',null,on,'fish',true,2000),go('interact','duel',on,'talk',true,2100),
-            go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100)])""")
+            go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100),go('challenge','throw',off,null,true,3200)])""")
         self.assertEqual({'ride': 'on', 'id': 'land'}, r[0])
         self.assertEqual([None, None, []], r[2])                      # 刚说完话，连按不会一脚踩上马
         self.assertEqual(['ride', None, [['rideMain', '骑上烈焰马']]], r[3])
@@ -768,6 +768,7 @@ class Client(unittest.TestCase):
         self.assertEqual(['interact', 'duel', []], r[5])               # 不抢邀请对战
         self.assertEqual(['ride', 'rideSide', [['rideMain', '下马'], ['rideSide', '摸摸烈焰马']]], r[6])
         self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
+        self.assertEqual(['challenge', 'rideSide', [['rideSide', '下马']]], r[8])  # 身边有两件事也下得来
 
     def test_the_horse_has_its_own_icons(self):
         r = self.node("""const pick=d=>M.pickRide({primary:null,chip:null},M.offers(index,{trip:{mount:{do:d}}}),null,false,1e9).map(([k,o])=>[o.label,o.icon,o.quiet])

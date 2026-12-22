@@ -448,16 +448,27 @@ function interactSign(z) {
 function inReach(m) {
   return !!(m?.[7] || m?.[9])
 }
-// 自动动作提示只在贴近目标时出现；点地图/物体自动寻路仍使用原来的入口。
-export const INTERACTION_REACH={outdoor:44, indoor:35, surface:34, furniture:33, wild:68}
-export function withinInteraction(d, kind, inside=false) {
+// 自动动作提示只在目标跟前出现：[面朝它时, 没面朝它时] 的像素距离（一格 24）。
+// 隔着两格就冒出来的话，路过谁都会抢走按钮，想找块空地骑上、下来都难。
+// 服务端的判定（46）比这里宽，按下去不会落空；点地图/物体自动寻路仍使用原来的入口。
+export const INTERACTION_REACH={outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
+export function withinInteraction(d, kind, inside=false, front=true) {
   const limit=INTERACTION_REACH[kind] ?? INTERACTION_REACH[inside?'indoor':'outdoor']
-  return d<limit
+  return d<limit[front?0:1]
+}
+// 占好几格的东西（大树、雕像、码头），中心站不到跟前：从中心到最近能站的那格有多远，就多让多少。
+// 能站上去、或者旁边一格就能站的是 0。
+export function standOff(open,a,b) {
+  if(open(a,b)) return 0
+  let best=Infinity
+  for(let j=-2;j<=2;j++) for(let i=-2;i<=2;i++)
+    if(open(a+i,b+j)) best=Math.min(best,Math.hypot(Math.max(0,Math.abs(i)-.5),Math.max(0,Math.abs(j)-.5))*24)
+  return best===Infinity ? 0 : Math.max(0,best-12)
 }
 function reachableWild(m,x,y) {
   // 水里的只有骑着的人够得着；坐骑大，隔远一点也行。
   if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
-  return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild')
+  return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild',false,facingTarget(state.players[seat].face,m[2]-x,m[3]-y))
 }
 function catchLabel(m,p) {
   if (!m) return ''
@@ -511,34 +522,40 @@ export function pickWild(near, prev, dist, blocked=()=>false) {
 // offer：d 距离、id 发给服务端的值、kind（见 actions.OFFER_KINDS）、detail 按钮上的小字、talk 是否算「说话」。
 let interactPick=null, deskNear=false
 function promptNear(x,y) {
-  const reach=INTERACTION_REACH[indoor?'indoor':'outdoor']
+  const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // 能走的格子，同 regions.py 的 PASSABLE
   const offers=[]
   const face=state.players[seat].face
   const prevKey=interactPick?JSON.stringify(interactPick.id):null
   interact=interactPick=null
   deskNear=false
-  const offer=(a,b,id,kind,detail,talk=false,limit=reach,extra)=>{
-    const d=Math.hypot(a*24+12-x,b*24+12-y)
-    if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...actions.offerText(detail,extra)})
+  const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
+    const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y)
+    // 数字是这件事自己定的距离（几个人一起做的大场面），不看朝向。
+    let most=limit
+    if(Array.isArray(limit)) {
+      if(d>=limit[0]+24) return
+      most=limit[front?0:1]+standOff(open,a,b)+(JSON.stringify(id)===prevKey?4:0)
+    }
+    if(d<most) offers.push({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
   }
   // 骑着马也能说话、看路牌、进门（按下去它自己停住让人下来）；树、石头、水边、长椅这些要先下来。飞奔的时候什么都不提示，免得一路闪。
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
-  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:reach,
+  for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
-  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,reach,{live:true})
+  if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,near,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
+  for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
-  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
+  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,near,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
-  for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign','前面还在修路',false,reach+14,{verb:'看看'})
+  for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign','前面还在修路',false,58,{verb:'看看'})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
   // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。
-  if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
-  if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,reach,{verb:skills.label(o),obstacle:o})
+  if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,near,{verb:p.verb})
+  if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
       const col=clamp(Math.floor(x/tile),a,a+w-1)
@@ -551,7 +568,7 @@ function promptNear(x,y) {
   // 只要够得着人或伙伴，哪怕正对着水，也不提示钓鱼：走开一点再抛竿。
   const living=offers.filter(o=>o.live)
   if(!indoor && !mounted && !living.some(o=>o.d<30)) {
-    const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
+    const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
     // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)

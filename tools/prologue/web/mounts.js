@@ -777,7 +777,7 @@ export function offers(index,scene) {
     const verb={on:'骑上'+name,off:form==='land'?'下马':'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
     const label=what==='find' ? ({bottle:'捞起瓶子',drift:'翻翻浮木',crate:'打开箱子',chest:'打开箱子',shell:'看看贝壳',nest:'看看草窝'}[form]||verb) : verb
     // quiet：只在右下角的按钮上写，不在头顶飘字。陆地上随时能上马、下马，一直飘着太吵。
-    return {what,id,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
+    return {what,id,form,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
   })
 }
 
@@ -798,7 +798,10 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
     out.push(['rideMain',left.shift()])
     if(had && !r.chip) r.chip=had
   }
-  if(left.length && (!r.chip || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
+  // 骑着马的时候，副键一定留给「下马」：不然身边有两件事就下不来。
+  const off=left.findIndex(o=>o.what==='off' && o.form==='land')
+  if(off>0 && r.primary!=='ride') left.unshift(...left.splice(off,1))
+  if(left.length && (!r.chip || off>=0 && r.primary!=='ride' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
     r.chip='rideSide'
     out.push(['rideSide',left[0]])
   }

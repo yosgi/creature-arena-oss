@@ -153,12 +153,24 @@ class ActionButton(unittest.TestCase):
         r = self.run_node("""
           const near=f.withinInteraction
           console.log(JSON.stringify([
-            near(43,'door'),near(44,'door'),near(34,'talk',true),near(35,'talk',true),
-            near(33,'surface'),near(34,'surface'),near(67,'wild'),near(68,'wild'),
+            near(37,'door'),near(38,'door'),near(34,'talk',true),near(35,'talk',true),
+            near(33,'surface'),near(34,'surface'),near(51,'wild'),near(52,'wild'),
             f.pickInteract([],JSON.stringify({talk:1}))
           ]))
         """)
         self.assertEqual([True,False,True,False,True,False,True,False,None],r)
+
+    def test_things_behind_you_only_count_when_touching(self):
+        r = self.run_node("""
+          const near=f.withinInteraction, rows=['.....','.TTT.','.TTT.','.TTT.','.....','TTTTT','TTTTT','TTTTT']
+          const open=(i,j)=>'.=+,'.includes(rows[j]?.[i]??'T')
+          console.log(JSON.stringify([
+            near(25,'talk',false,false),near(26,'talk',false,false),near(37,'wild',false,false),near(38,'wild',false,false),
+            f.standOff(open,0,0),f.standOff(open,1,2),f.standOff(open,2,2),f.standOff(open,2,7)
+          ]))
+        """)
+        # 贴着单格的东西不用多让；占三格的从中心让一格；四周都站不了的不让（本来就走不到）。
+        self.assertEqual([True,False,True,False,0,0,24,0],r)
 
     def test_facing_priority(self):
         r = self.run_node("""
