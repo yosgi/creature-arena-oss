@@ -1175,8 +1175,8 @@ function memberInfo(n){
   const [type,moves,ult,,,,secondary]=index.catalog[k]
   const status=[type,secondary].filter(Boolean).map(v=>elements[v]||v).join(' / ')
   const list=moves.join('　·　')
-  return '<section class="memberDetail"><strong>'+map.forms[k]+'　'+status+'</strong><small>'+
-    [n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
+  return '<section class="memberDetail"><strong>'+map.forms[k]+'</strong><small>'+
+    [status,n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
     '</small>'+mounts.rideLine(index,m)+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
 }
 // 队伍面板的签名：队伍顺序和每只伙伴的样子（进化、升级、新收服进电脑箱）变了才重画。
@@ -1335,8 +1335,9 @@ function partyPage(){
         '<button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">批量放生</button>'
       $('bulkRelease').disabled=busy||!free.length
       $('bulkRelease').onclick=()=>{
-        // 留在正在看的这一页，焦点给这一页第一只能放生的。
-        const here=[...$('wildList').querySelectorAll('.monRow')].filter(pad.visible).map(b=>+b.dataset.mon).find(n=>!locked[n])
+        // 列表停在正看着的地方，焦点给画面里第一只能放生的。
+        const seen=$('wildList').getBoundingClientRect()
+        const here=[...$('wildList').querySelectorAll('.monRow')].filter(b=>{ const r=b.getBoundingClientRect(); return pad.visible(b) && r.top>=seen.top-2 && r.bottom<=seen.bottom+2 }).map(b=>+b.dataset.mon).find(n=>!locked[n])
         bulk=new Set();menu=-1;crewFocus='mon'+(here??free[0]??'');partyPage()
       }
     }
@@ -1345,7 +1346,7 @@ function partyPage(){
   list.forEach(n=>{
     const m=book[n], at=team.indexOf(n), btn=document.createElement('button')
     const chosen=!!bulk?.has(n)
-    btn.className='monRow'+(menu===n||crewView===n?' viewed':'')+(pick?.from===n?' picking':'')+(chosen?' chosen':'')+(bulk&&locked[n]?' locked':'')
+    btn.className='monRow'+(at>=0&&at<3?' fights':'')+(menu===n||crewView===n?' viewed':'')+(pick?.from===n?' picking':'')+(chosen?' chosen':'')+(bulk&&locked[n]?' locked':'')
     btn.dataset.key='mon'+n
     btn.dataset.mon=n
     // 不能放生的那几只不设 disabled：手柄能走到，点了会说明原因。

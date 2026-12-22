@@ -2106,7 +2106,14 @@ function padMenu(root, p) {
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
+  const k = pad.keyName
   // 面板底下不写操作说明，位置留给内容：返回、换页、旋转的键都标在各自的按钮上。
+  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y']]) {
+    const el = $(id)
+    if (!el || el.dataset.pad === k(key)) continue
+    el.dataset.pad = k(key)
+    el.style.position = 'relative'
+  }
   padHint(list.length && !couchSeat && !talk && !dlg ? '✛ 选择 · A 确认' + (back ? ' · B 返回' : '') : '')
   if (e.a && cur) ((talk && field.talkNext()) || cur).click()
   if (e.b) {

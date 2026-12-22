@@ -2657,7 +2657,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   #fieldSheet #wardrobe .wardrobeRotate button { width:29px; min-height:28px }
   #fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:5px }
   #fieldSheet #wardrobe .wardrobeChoices button { font-size:12px; padding:3px 1px }
-  #fieldSheet #wardrobe .wardrobeChoices canvas { width:39px; height:40px }
+  #fieldSheet #wardrobe .wardrobeChoices canvas { width:48px; height:49.3px; margin:-6px -4px -3px }
   #fieldSheet #wardrobe .wardrobeGroup h5 { font-size:14px; margin:0 0 3px }
 }
 /* 队伍、电脑箱：两列小卡片，不分页。队伍六只一屏放得下；电脑箱在列表里往下滚，光标到哪儿滚到哪儿。 */
@@ -2699,9 +2699,11 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet #crew.team.viewing .monRow > canvas { width:44px; height:44px }
 #fieldSheet #crew.team.viewing :is(.monMarks,.monRow progress) { display:none }
 #fieldSheet #crew.team.viewing > #wildList { gap:6px }
+/* 出战的三只左边有一道金边：看招式、调顺序时标签收起了，也看得出谁会上场。 */
+#crew.team .monRow.fights { box-shadow:inset 3px 0 #ffd97a }
 /* 单人时面板更宽，电脑箱一排放三只。 */
 @media(min-width:900px) { body:not([data-half]) #fieldSheet[open] #crew.box > #wildList { grid-template-columns:repeat(3,minmax(0,1fr)) } }
-@media(max-width:430px) {
+@media(max-width:520px) {
   #fieldSheet #crew .monRow { grid-template-columns:30px minmax(0,1fr); gap:5px; padding:6px 5px }
   #fieldSheet #crew .monRow > canvas { width:30px; height:30px }
   #fieldSheet #crew .monRow span.monName { font-size:14px; gap:4px }
@@ -2713,6 +2715,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   #fieldSheet #crew .monRow .monStat svg { width:12px; height:12px }
 }
 @media(max-width:520px) { #fieldSheet #crew .monMenu { flex-wrap:wrap } #fieldSheet #crew .monMenu button { flex:1 1 30% } }
+@media(max-width:380px) { #fieldSheet #crew .monRow { grid-template-columns:24px minmax(0,1fr); gap:4px } #fieldSheet #crew .monRow > canvas { width:24px; height:24px } #fieldSheet #wildList .monRow .monStats .monStat { font-size:11px; letter-spacing:-.02em } #fieldSheet #crew .monRow .monStats { gap:3px } #fieldSheet #crew .monRow .monStat svg { width:10px; height:10px } }
 /* 同屏的半边比较窄时，数值跟着缩一点，不伸出卡片。 */
 @media(max-width:1150px) {
   body[data-half] #fieldSheet #crew .monRow { grid-template-columns:40px minmax(0,1fr); gap:7px; padding-inline:7px }

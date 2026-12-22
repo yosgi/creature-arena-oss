@@ -1,6 +1,10 @@
 """商店：货架、徽章解锁、每日特价、新道具的效果、服装（衣柜）和存档兼容。"""
+import base64
 import gzip
+import io
 import json
+import re
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -794,6 +798,69 @@ class Saves(unittest.TestCase):
             self.assertNotIn('ballPick', g.life.bags[0])
             self.assertNotIn('outfit', g.players[0])
             self.assertNotIn('outfit', g.players[1])
+
+
+class GearArt(unittest.TestCase):
+    """装备的像素画（web/gear_art.js）：每件都画得出来，剑和盾跟着手。"""
+    WEB = Path(__file__).resolve().parent/'web'
+
+    def node(self, body):
+        script = """
+const cells=[];const ctx=()=>({save(){},restore(){},scale(){},fillRect(){},drawImage(...a){cells.push(a.slice(1))}})
+globalThis.document={createElement:()=>({width:0,height:0,getContext:ctx})}
+const G=await import(%s);""" % json.dumps((self.WEB/'gear_art.js').as_uri())+body
+        res = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr)
+        return json.loads(res.stdout)
+
+    def test_every_accessory_is_drawn_from_every_side(self):
+        out = self.node("""
+const slots=%s,out={}
+for(const [key,slot] of Object.entries(slots)){
+  const row=[]
+  for(let direction=0;direction<4;direction++)for(const walking of [false,true])for(let frame=0;frame<6;frame++)for(const stow of [false,true]){
+    cells.length=0
+    for(const layer of ['back','front'])G.drawGear(ctx(),{[slot]:key},{direction,layer,walking,frame,time:0,headY:-25,bob:0,stow})
+    row.push([direction,cells.length])
+  }
+  out[key]={icon:G.gearIcon(key).length,empty:[...new Set(row.filter(r=>!r[1]).map(r=>r[0]))]}
+}
+console.log(JSON.stringify(out))""" % json.dumps(shop.ACCESSORY_SLOTS))
+        self.assertEqual(set(shop.ACCESSORY_SLOTS), set(out))
+        for key, got in out.items():
+            self.assertGreater(got['icon'], 200, key)
+            # 眼镜从背后看不到，其余每个方向都看得到。
+            self.assertEqual([1] if key == 'heart_glasses' else [], got['empty'], key)
+
+    def test_sword_and_shield_follow_the_hands(self):
+        """手位表和人物底图对得上：看得见的手那一格真的是皮肤的颜色。"""
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('需要 Pillow')
+        source = (self.WEB/'art.js').read_text(encoding='utf-8')
+        data = re.search(r"const trainerAtlas\s*=\s*['\"`\s]*data:image/png;base64,([^'\"`]+)", source).group(1)
+        atlas = Image.open(io.BytesIO(base64.b64decode(data))).convert('RGBA')
+        hands = self.node("""
+const out=[];for(let d=0;d<4;d++)for(const w of [0,1])for(let f=0;f<6;f++)for(const h of ['right','left'])out.push([d,w,f,h,G.handAt(d,!!w,f,h)])
+console.log(JSON.stringify(out))""")
+        near = 0
+        for d, walk, f, hand, (x, y) in hands:
+            if d == 1 or (d == 0) != (hand == 'right') and d != 3:
+                continue    # 背面、身子另一侧的手会被挡住
+            if d == 2:
+                x = 14-x
+            for base in (0, 3):
+                block = [atlas.getpixel(((d*6+f)*16+x+u, base*64+walk*32+y+v)) for u in (0, 1) for v in (0, 1)]
+                skin = [p for p in block if p[3] and p[0] > 235 and 130 < p[1] < 200]
+                self.assertGreaterEqual(len(skin), 3, (d, walk, f, hand, base, block))
+                near += 1
+        self.assertEqual(2*(12+12+24), near)
+
+    def test_the_page_can_load_it(self):
+        from resources import FILES
+        self.assertTrue(FILES['/gear_art.js'].exists())
+        self.assertIn("stow:true", (self.WEB/'mounts.js').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

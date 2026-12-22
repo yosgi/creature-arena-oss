@@ -1,5 +1,6 @@
 // 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
 import * as world from './world.js'
+import { drawGear } from './gear_art.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -462,68 +463,31 @@ const dressedIds = new Map()
 export function dressed(look, outfit, accessories = {}) {
   const style = OUTFIT_LOOKS[outfit]
   if (!trainerAtlasImage || !Number.isInteger(look) || look < 0 || look > 7) return look
-  if (!style) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
-  const key = look + ':' + outfit
+  // 戴了头饰就摘掉原来的帽子，不然皇冠会叠在头盔、贝雷帽上面。眼镜不影响帽子。
+  const own = travellerLooks[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
+  if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
+  const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
   if (!dressedIds.has(key)) {
-    const own = travellerLooks[look]
     // 衣服的颜色排在前面先匹配；头发、皮肤沿用玩家自己的配色。
-    const rules = CLOTHES[own.base].map(([src, role, from = 0, to = 32]) => [parseInt(src, 16), parseInt(style[role], 16), from, to])
-    trainerSheets.push(buildSheet({ base: own.base, hat: style.hat, rules: [...rules, ...rulesOf(own.palette)] }))
+    const rules = !style ? [] : CLOTHES[own.base].map(([src, role, from = 0, to = 32]) => [parseInt(src, 16), parseInt(style[role], 16), from, to])
+    trainerSheets.push(buildSheet({ base: own.base, hat: bare ? null : style.hat, rules: [...rules, ...rulesOf(own.palette)] }))
     dressedIds.set(key, trainerSheets.length - 1)
   }
   const id=dressedIds.get(key)
-  return style.skirt || Object.keys(accessories || {}).length ? {id,accessories,skirt:style.skirt} : id
+  return style?.skirt || Object.keys(accessories || {}).length ? {id,accessories,skirt:style?.skirt} : id
 }
 
-// 小型像素饰品跟随人物姿态绘制；翅膀先画，手持和头饰后画。
-function costumeLayer(g, costume, direction, layer, bob, headY= -25) {
+// 裙摆画在身前；手持、盾、背饰和头饰在 gear_art.js，跟着这一帧的手和头走。
+function costumeLayer(g, costume, direction, layer, bob, pose) {
   if (!costume || typeof costume !== 'object') return
-  const {accessories:a={},skirt}=costume
-  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
-  const pixels=(x,y,rows,colors)=>{
-    rows.forEach((row,j)=>[...row].forEach((n,i)=>{if(n!=='.')rect(x+i,y+j,1,1,colors[Number(n)])}))
-  }
+  const {accessories:a={},skirt,stow}=costume
   g.save()
-  g.translate(0,bob)
   if(direction===2)g.scale(-1,1)
-  if(layer==='back'){
-    if(a.back==='red_cape' && direction!==1){
-      pixels(-8,-17,['..000000000000..','.01111111111110.','0111111111111110','0111111111111110','0112121212121110','0112121212121110','0112121212121110','0112121212121110','0112121212121110','.00000000000000.'],['#542936','#b7384f','#e5696c'])
-    }else if(a.back && a.back!=='red_cape'){
-      const colors=a.back==='angel_wings'?['#7f91a9','#f8f5e5','#b9d5e6']:a.back==='bat_wings'?['#33243f','#674878','#aa769e']:['#744c90','#e5a8e6','#a6d7ed']
-      const wing=a.back==='bat_wings'?['.......00.','.....00110','...0011110','.001111110','0112111110','0111211110','0111111110','0100010100','00...00..0']:['...000....','..01110...','.0112110..','01122110..','011221110.','.011211110','..01122110','...0111110','....01110.','.....000..']
-      for(const side of [-1,1]){
-        g.save();g.scale(side,1);pixels(6,-22,wing,colors);g.restore()
-      }
-    }
-  }else{
-    if(skirt){
-      pixels(-7,-11,['...0000000...','..011111110..','.01111111110.','0112111211110','0112111211110','0222222222220','.00000000000.'],skirt)
-    }
-    if(a.back==='red_cape' && direction===1){
-      pixels(-7,-16,['..00000000..','.0111111110.','011111111110','011212121110','011212121110','011212121110','011212121110','011212121110','011111111110','.0000000000.'],['#542936','#b7384f','#e5696c'])
-    }
-    if(a.hand==='silver_sword'||a.hand==='wood_sword'){
-      const blade=a.hand==='silver_sword'?'#d9f1f6':'#c28b57'
-      rect(8,-23,3,13,'#3e3546');rect(9,-23,1,11,blade);rect(6,-12,7,2,'#d9ad58');rect(9,-10,1,4,'#6b473d')
-    }else if(a.hand==='star_wand'||a.hand==='moon_wand'){
-      rect(9,-20,2,15,'#734e96');rect(9,-19,1,13,'#f2c8f0')
-      const star=a.hand==='star_wand'
-      pixels(6,-26,star?['...0...','..010..','0011100','.01110.','..101..','.0...0.']:['..000.','.01110','01110.','0110..','.01110','..000.'],star?['#926b37','#ffdc69']:['#58658a','#d9e7ff'])
-    }
-    if(a.offhand){
-      const colors=a.offhand==='round_shield'?['#524134','#a77a4d','#e1c49c']:['#514631','#3971a6','#f3d47c']
-      pixels(-13,-15,['..0000..','.011110.','01122110','01122110','01111110','.011110.','..0110..','...00...'],colors)
-    }
-    if(a.head==='gold_crown')pixels(-4,headY-bob-4,['0...0...0','10.010.01','111111111','122212221','000000000'],['#8c6236','#ffe484','#e9717b'])
-    if(a.head==='flower_crown')pixels(-6,headY-bob-1,['..020020020..','.021021021020','..000000000..'],['#47754f','#ffdb86','#f6a5c0'])
-    if(a.head==='maple_crown'){
-      pixels(-7,headY-bob-2,['.0..0.....0..0.','.01010...01010.','..01220002210..','...000000000...'],['#8a2f26','#e2563f','#ffc25a'])
-      pixels(-2,headY-bob-5,['..0..','0.1.0','01210','.010.'],['#8a2f26','#f0703f','#ffd98a'])
-    }
-    if(a.head==='cat_ears')pixels(-7,headY-bob-4,['.0...........0.','010.........010','0110.......0110','00000.....00000'],['#403747','#f3a5bb'])
-    if(a.head==='heart_glasses'&&direction!==1)pixels(-7,headY-bob+6,['.00.00...00.00.','011011000110110','.0110.....0110.','..00.......00..'],['#993c66','#f6aabe'])
+  if(layer==='front' && skirt){
+    ['...0000000...','..011111110..','.01111111110.','0112111211110','0112111211110','0222222222220','.00000000000.'].forEach((row,j)=>
+      [...row].forEach((n,i)=>{ if(n!=='.'){ g.fillStyle=skirt[Number(n)]; g.fillRect(i-7,j-11+bob,1,1) } }))
   }
+  drawGear(g,a||{},{...pose,direction,layer,bob,stow})
   g.restore()
 }
 const trainerHeadRows=new Map()
@@ -553,8 +517,10 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
-  const bob=phase===null?0:-(frame%3===1?1:0)
-  costumeLayer(g,costume,direction,'back',bob)
+  // 身子这一帧抬起一格没有：走路是第 1、4 帧，站着呼吸是第 2、3 帧。
+  const bob=-Number(phase===null?frame===2||frame===3:frame%3===1)
+  const pose={walking:phase!==null,frame,time,fist:(hx,hy)=>g.drawImage(trainerSheets[id],col*24+12+hx,(phase===null?0:32)+32+hy,2,2,hx,hy,2,2)}
+  costumeLayer(g,costume,direction,'back',bob,pose)
   g.restore()
   g.drawImage(
     trainerSheets[id],
@@ -570,7 +536,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
-  costumeLayer(g,costume,direction,'front',bob,typeof costume==='object' && costume.accessories?.head ? trainerHeadRow(id,col,phase!==null) : -25)
+  costumeLayer(g,costume,direction,'front',bob,{...pose,headY:typeof costume==='object' && costume.accessories?.head ? trainerHeadRow(id,col,phase!==null) : -25})
   g.restore()
 }
 

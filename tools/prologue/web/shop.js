@@ -1,6 +1,7 @@
 // 商店面板、背包（道具、选用的球、衣柜）和 HUD 上的效果倒计时。
 // 图标全部用 SVG 在代码里画，不引外部素材。服务端规则见 shop.py：这里只负责显示和把操作发回去。
 import { speakerColor } from './speakers.js'
+import { gearIcon } from './gear_art.js'
 
 const $ = id => document.getElementById(id)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -28,17 +29,9 @@ const OUTFIT_COLORS = {
 }
 function outfitIcon(key) {
   const [a, b] = OUTFIT_COLORS[key] || ['#999', '#666']
-  if(key.endsWith('_sword'))return '<path d="M10 18L14 3l4-1 1 4-5 13Z" fill="'+(key==='wood_sword'?'#b88b55':'#cce8f4')+'"/><path d="M6 16l10 4M10 18l-3 4" stroke="#d9ad58" stroke-width="3"/>'
-  if(key.endsWith('_wand'))return '<path d="M7 22L14 8" stroke="#b99ae6" stroke-width="3"/><path d="M14 2l2 4 5 1-4 3 1 5-4-2-4 2 1-5-3-3 4-1Z" fill="#ffe183"/>'
-  if(key.endsWith('_shield'))return '<path d="M12 2L21 6v7q-2 6-9 9-7-3-9-9V6Z" fill="'+(key==='round_shield'?'#b48857':'#4c86b8')+'"/><path d="M12 6v12m-5-6h10" stroke="#f4d480"/>'
-  if(key.endsWith('_wings'))return '<path d="M12 17Q2 19 2 3Q10 3 12 13Q14 3 22 3Q22 19 12 17Z" fill="'+(key==='bat_wings'?'#8e6da2':key==='angel_wings'?'#f5f1dd':'#eab6e9')+'"/>'
+  const drawn = gearIcon(key)
+  if (drawn) return drawn
   if(key.endsWith('_dress'))return '<path d="M8 3h8l-1 7 6 12H3l6-12Z" fill="'+a+'"/><path d="M8 10h8M6 18h12" stroke="'+b+'"/>'
-  if(key==='maple_crown')return '<path d="M12 2l2 5 4-2-1 5 5 1-4 4 1 4-6-1-1 4-1-4-6 1 1-4-4-4 5-1-1-5 4 2Z" fill="#e2563f"/>'
-  if(key.includes('crown'))return '<path d="M3 6l5 5 4-7 4 7 5-5-2 13H5Z" fill="#f5ce73"/>'
-  if(key==='cat_ears')return '<path d="M3 17V4l8 8h2l8-8v13Z" fill="#d5a4c1"/>'
-  if(key==='heart_glasses')return '<path d="M3 8q3-4 7 0l2 3 2-3q4-4 7 0-1 6-7 9l-2-3-2 3Q4 14 3 8Z" fill="#f3a1c1"/>'
-  if(key==='red_cape')return '<path d="M8 3h8l5 18H3Z" fill="#b7384f"/><path d="M8 3l4 5 4-5" stroke="#e6c271"/>'
-
   return '<path d="M8 3l-6 4 3 4 2-1v11h10V10l2 1 3-4-6-4q-2 3-4 3t-4-3Z" fill="' + a + '"/><path d="M11 9h2v11h-2Z" fill="' + b + '" stroke="none"/>'
 }
 export function itemIcon(key, index) {
@@ -155,7 +148,9 @@ export function wardrobe(a, {send,index,art,look}) {
   const box=$('wardrobe')
   box.dataset.items=wardrobeKey(a)
   const owned = a.wardrobe || [], equipment=a.accessories||{}, slots=index.accessorySlots||{}
+  // 一件都没有的分类不列：只剩一个「不佩戴」没什么可选的。
   const groups=[['outfit','服装'],['head','头饰'],['hand','手持'],['offhand','盾牌'],['back','背部']]
+    .filter(([slot])=>slot==='outfit'||owned.some(k=>slots[k]===slot))
   const faces=[0,2,4,6], directions=['正面','左侧','背面','右侧']
   let angle=Number(box.dataset.angle)||0
   box.innerHTML = '<aside class="wardrobePreview" aria-label="人物搭配预览">'+
