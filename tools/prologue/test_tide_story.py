@@ -277,5 +277,6 @@ class TideStoryTest(unittest.TestCase):
         f.cross(0,gate(ranch,lake))
         self.assertEqual(lake,f.players[0]['region'])
         self.assertEqual({TOWN,meadow,ranch,lake},f.story_regions())
-        f.seen[0]['suicune']='胜利'
+        self.assertFalse(f.gate_open(lake,Z('fog_woods')))
+        f.flags['lake_net']='rescued'
         self.assertTrue(f.gate_open(lake,Z('fog_woods')))

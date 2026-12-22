@@ -180,7 +180,10 @@ class Signposts:
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
         k = self.ranch_goal(home) or self.lake_goal(i, home) or k or self.tide_goal(i)
-        k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
+        revealed = self.story_regions()
+        left = [k for k in GOALS if not self.goal_done(i, k)]
+        # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
+        k = k or next((k for k in left if self.goal_home(k) in revealed), None) or (left[0] if left else None) or (ch1[0] if ch1 else None) \
             or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None) \
             or (ch5[0] if ch5 else None)
         if not k:
@@ -204,8 +207,13 @@ class Signposts:
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:
-            out['via'] = next_gate(z, s['z'])
+            out['via'] = next_gate(z, s['z'], self.road_ahead(revealed))
         return out
+
+    def goal_home(self, k):
+        """目标所在的野外区域（在屋里就是屋子所在的那片）。"""
+        z = SPOTS[k]['z']
+        return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
 
     def travel_view(self, i):
         z = self.players[i]['region']
@@ -215,7 +223,8 @@ class Signposts:
         if goal:
             dest = goal['z']
             home = dest if dest < OUTDOORS else ROOMS[dest-OUTDOORS][0]
-            if home not in revealed:
+            # 还没露出来、但顺着开着的路能走到的（星落湖开路以后）照样指过去。
+            if home not in revealed and not (self.lake_roads_open() and goal.get('via') in gates):
                 goal = None
             elif goal.get('via') not in gates:
                 goal.pop('via',None)

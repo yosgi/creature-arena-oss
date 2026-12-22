@@ -581,13 +581,22 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             visible.update((meadow,ranch))
         if FRAUD in self.flags:
             visible.update((meadow,ranch,lake))
-        if any(row.get('suicune') == '胜利' for row in self.seen):
+        if self.lake_roads_open():
             visible.add(lake)
             # Beyond the authored opening, reveal the existing neighboring routes
             # as the shared expedition reaches them.
             for z in (reached-opening) | {lake}:
                 visible.update(g['to'] for g in GATES[z] if g['kind']=='gate')
         return visible
+
+    def road_ahead(self, revealed):
+        """路牌找路用：现在开着的路，加上走到那里就会露出来的路（见 story_regions 的最后一段）。"""
+        opening = {TOWN, *(Z(key) for key in ('windmill_meadow','ranch'))}
+        def passable(a, b):
+            if self.gate_open(a, b, revealed):
+                return True
+            return self.lake_roads_open() and a not in opening and not self.road_blocked(a, b)
+        return passable
 
     def gate_open(self, source, dest, revealed=None):
         if source >= OUTDOORS or dest >= OUTDOORS:

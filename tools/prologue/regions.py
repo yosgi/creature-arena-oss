@@ -800,14 +800,16 @@ def sign_landing(z):
     return x,y
 
 
-def next_gate(z,dest):
-    """从 z 走到 dest 时，本区该走哪个出入口（GATES[z] 的下标）。同区或走不到返回 None。"""
+def next_gate(z,dest,passable=None):
+    """从 z 走到 dest 时，本区该走哪个出入口（GATES[z] 的下标）。同区或走不到返回 None。
+
+    passable(a,b)：这条路现在能不能走；不给就当全都通。"""
     if z==dest:
         return None
     first={}
     todo=deque()
     for n,g in enumerate(GATES[z]):
-        if g['to'] not in first and g['to']!=z:
+        if g['to'] not in first and g['to']!=z and (passable is None or passable(z,g['to'])):
             first[g['to']]=n
             todo.append(g['to'])
     while todo:
@@ -815,7 +817,7 @@ def next_gate(z,dest):
         if r==dest:
             return first[r]
         for g in GATES[r]:
-            if g['to'] not in first and g['to']!=z:
+            if g['to'] not in first and g['to']!=z and (passable is None or passable(r,g['to'])):
                 first[g['to']]=first[r]
                 todo.append(g['to'])
     return None

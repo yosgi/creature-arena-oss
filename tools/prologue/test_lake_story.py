@@ -161,7 +161,7 @@ class Starfall(unittest.TestCase):
         self.assertIsNotNone(f.nearest(0,ISLAND))
 
     def test_rain_waits_for_the_players_until_suicune_joins(self):
-        """救下拉普拉斯后湖区就下雨、路牌指着渡口；打赢后路开放，雨等水君加入才停。"""
+        """救下拉普拉斯后路就开、湖区就下雨；水君可打可不打，雨等它加入才停。"""
         f=self.f
         north=Z('red_rock_valley')
         for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
@@ -172,14 +172,13 @@ class Starfall(unittest.TestCase):
         f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined'})
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
-        self.assertEqual(SHORE,f.goal(0)['id'])
+        self.assertNotIn(f.goal(0)['id'],(SHORE,LEGEND))
         self.assertIn('ride',dict(self.open(0,SHORE)['buttons']))
-        self.assertNotIn(north,f.story_regions())
+        self.assertIn(north,f.story_regions())
         # 都离开湖区就恢复平常的天气，回来又下。
         for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
         f.tick(.05)
         self.assertEqual('晴',f.sky)
-        self.assertEqual(SHORE,f.goal(0)['id'])
         f.players[1].update(region=LAKE,pos=center(*LAKE_SHORE))
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
@@ -187,7 +186,7 @@ class Starfall(unittest.TestCase):
         self.open(0,LEGEND)
         self.select(0,'fight')
         f.finish_trial(f.fights[0],'A')
-        self.assertIn('都开放了',f.notices[0][1]+f.notices[1][1])
+        self.assertIn('邀请它',f.notices[0][1]+f.notices[1][1])
         f.close_result(0)
         f.tick(.05)
         self.assertEqual('小雨',f.sky)
@@ -212,13 +211,67 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('晴',f.sky)
 
+    def test_signposts_lead_from_the_lake_to_chapter_one(self):
+        """救下拉普拉斯以后手记一直有下一步，而且指的每个出入口都开着，一路能走到第一章。"""
+        from journey import STEPS
+        f=self.f
+        f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'])
+        f.flags.update({'ranch_fraud':'done','road':'clear',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
+        for row in f.seen:row.update(tide='胜利',wind='胜利')
+        for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
+        order=[]
+        for _ in range(30):
+            goal=f.view(0)['goal']
+            self.assertIsNotNone(goal,order)
+            z=f.players[0]['region']
+            if goal['id']=='lost_pup' and goal['z']==z:break
+            if goal['z']==z:
+                key=next(k for k,steps in STEPS.items() if goal['id'] in steps)
+                order.append(key)
+                f.flags[key]='done'
+                continue
+            gate=GATES[z][goal['via']]
+            self.assertTrue(f.gate_open(z,gate['to']),(z,goal))
+            for p in f.players:p.update(region=z,pos=center(gate['x'],gate['y']))
+            f.now+=5
+            f.cross(0,gate)
+            self.assertEqual(gate['to'],f.players[0]['region'])
+        else:self.fail(order)
+        self.assertEqual(['bay','village','school','bridge'],order)
+
     def test_goal_points_at_suicune_once_on_the_island(self):
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
         f.players[0].update(region=LAKE,pos=center(*LAKE_ISLAND))
         f.players[1].update(region=LAKE,pos=center(*LAKE_SHORE))
         self.assertEqual(LEGEND,f.goal(0)['id'])
-        self.assertEqual(SHORE,f.goal(1)['id'])
+        self.assertNotIn(f.goal(1)['id'],(SHORE,LEGEND))
+
+    def test_rescuing_lapras_opens_the_roads_without_suicune(self):
+        """水君是神兽，不挡主线：打退黑衣人就能走，邀不邀请拉普拉斯、见不见水君都行。"""
+        f=self.f
+        f.tide_story['active']=True
+        f.flags.update({'ranch_fraud':'done',FIRST:'met'})
+        ways=[Z(k) for k in ('red_rock_valley','fog_woods','shipwreck_bay')]
+        for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
+        self.assertFalse(any(f.gate_open(LAKE,z) for z in ways))
+        self.assertEqual(NET,f.goal(0)['id'])
+        self.open(0,NET)
+        self.select(0,'fight')
+        f.finish_trial(f.fights[0],'A')
+        self.assertIn('都开放了',f.notices[0][1])
+        self.assertIn('都开放了',f.notices[1][1])
+        self.assertTrue(all(f.gate_open(LAKE,z) for z in ways))
+        self.assertFalse(f.lake_cleared())
+        # 还没邀请拉普拉斯时，路牌先指它；之后就指下一段主线。
+        self.assertEqual(SHORE,f.goal(0)['id'])
+        f.close_result(0)
+        self.select(0,'join')
+        self.assertNotIn(f.goal(0)['id'],(FIRST,NET,SHORE,LEGEND))
+        f.cross(0,next(g for g in GATES[LAKE] if g['to']==ways[0]))
+        self.assertEqual(ways[0],f.players[0]['region'])
+        # 走远以后，更外面的路也照样露出来。
+        self.assertTrue(f.gate_open(ways[0],Z('moonview_cave')))
 
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory

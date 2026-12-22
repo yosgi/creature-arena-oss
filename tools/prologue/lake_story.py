@@ -39,8 +39,8 @@ NET_LINES = (
     ('黑衣人', '我们找的是能横渡这片湖的宝可梦。你非要插手，就赢了再跟我谈。'),
 )
 FREE = (
-    ('黑衣人', '把网扔了。回去就说，渡湖的办法得另找。'),
-    ('旁白', '黑衣人退进芦苇。两人解开木桩上的绳结，把废网整张拖上了岸。'),
+    ('黑衣人', '把网扔了，路口的人也都撤。回去就说，渡湖的办法得另找。'),
+    ('旁白', '黑衣人退进芦苇，湖边几条路上也没人守着了。两人解开木桩上的绳结，把废网整张拖上了岸。'),
     ('B', '好了，前鳍能动了。你可以回湖里去。'),
     ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
     ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
@@ -73,6 +73,11 @@ class LakeStory:
     def lake_cleared(self):
         return any(row.get(LEGEND) == '胜利' for row in self.seen)
 
+    def lake_roads_open(self):
+        """救下拉普拉斯，黑衣人撤走，湖边去别处的路就开。水君是神兽，打不打随玩家，不挡主线。
+        老存档里先打赢了水君的也算。"""
+        return NET in self.flags or self.lake_cleared()
+
     def lake_waiting(self):
         """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在湖区。
         打赢以后雨也不停：雨一停水君就走了。去买球、读档回来都还能邀请它，等它加入才放晴。"""
@@ -83,13 +88,16 @@ class LakeStory:
         return not (self.lake_cleared() and self.shared_story_claimed(LEGEND))
 
     def lake_goal(self, i, home):
-        """湖区的下一步：水君 → 废网 → 渡口 → 湖心。打赢水君之后才放行去别处的路，所以要一直指到它。"""
+        """湖区的下一步：水君 → 废网 → 邀请拉普拉斯。之后路牌就指下一段主线；水君是可选的，
+        只有已经上了岛才指着它。"""
         from ranch_story import FRAUD, RANCH
         if home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags or self.lake_cleared():
             return None
         x, y = cell(self.players[i]['pos'])
         if home == LAKE and x >= LAKE_ISLAND[0] and LAKE_ISLAND[1] <= y <= LAKE_ISLAND[1]+2 and x < LAKE_ISLAND[0]+6:
-            return LEGEND   # 已经上岛了，就指着水君，别指回岸边的渡口。
+            return LEGEND   # 已经上岛了，就指着水君。
+        if self.shared_story_claimed(LAPRAS):
+            return None
         return FIRST if FIRST not in self.flags else NET if NET not in self.flags else SHORE
 
     def migrate_lake_claims(self):
@@ -133,7 +141,7 @@ class LakeStory:
             rows = (('A', '拉普拉斯，欢迎你。'),
                     ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。') if not self.lake_cleared() else
                     ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
-                    ('B', '水君就在那座小岛上。我们到栈道去，骑拉普拉斯过湖吧。') if not self.lake_cleared() else
+                    ('B', '水君就在那座小岛上。想去见它，就到栈道骑拉普拉斯过湖；急着赶路，以后再来也行。') if not self.lake_cleared() else
                     ('B', '以后要过湖，就到栈道来找它。'))
         elif key == 'spring':
             title = '星落湖的泉眼'
@@ -216,9 +224,11 @@ class LakeStory:
             self.flags[NET] = '打败了黑衣人，解开了拉普拉斯身上的废网。'
             self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'
             self.lake_record(self.flags[NET])
+            if self.tide_story['active']:
+                self.announce('黑衣人撤走了。湖边通往北边、南边和东边的路都开放了。')
             self.results[i]['lakeStory'] = RESCUE
         elif key == LEGEND and outcome == 'A' and self.tide_story['active']:
-            self.announce('水君认可了你们。湖边通往北边、南边和东边的路都开放了。')
+            self.announce('水君认可了你们。带着精灵球，就能邀请它同行。')
 
     def start_lake_ride(self, i, returning):
         start,end = (LAKE_ISLAND,LAKE_SHORE) if returning else (LAKE_SHORE,LAKE_ISLAND)

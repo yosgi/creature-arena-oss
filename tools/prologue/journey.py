@@ -670,7 +670,7 @@ class Expedition(Release):
         while left>=SKY_SPAN[k]:
             left-=SKY_SPAN[k]
             k+=1
-        # 湖心的水君只在雨里现身：救下拉普拉斯以后、打赢它之前，有人在湖区就一直下雨，不用干等天气（见 lake_waiting）。
+        # 湖心的水君只在雨里现身：救下拉普拉斯以后、水君加入之前，有人在湖区就一直下雨，不用干等天气（见 lake_waiting）。
         wet=self.lake_waiting()
         step=(int(cycle)*len(SKY)+k,wet)
         if step==self.sky_step:return
