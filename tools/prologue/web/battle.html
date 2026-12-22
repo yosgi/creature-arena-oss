@@ -98,12 +98,20 @@ window.arenaPush=data=>{
  queue.push(JSON.stringify(data))
 }
 const canvas=document.getElementById('canvas')
-// Shared local battles sample the first seat's arena after Godot has drawn it.
-if (seat) {
+{
   const getContext = canvas.getContext.bind(canvas)
-  canvas.getContext = (type, options) => getContext(type,
-    ['webgl', 'webgl2', 'experimental-webgl'].includes(type)
-      ? { ...options, preserveDrawingBuffer: true } : options)
+  canvas.getContext = (type, options) => {
+    const webgl = ['webgl', 'webgl2', 'experimental-webgl'].includes(type)
+    // Shared local battles sample the first seat's arena after Godot has drawn it.
+    const gl = getContext(type, webgl && seat ? { ...options, preserveDrawingBuffer: true } : options)
+    // Godot 的 2D 着色器带 flat 变量。WebGL 规定 flat 取「最后一个顶点」的值，Metal 只会取第一个，
+    // 所以 Safari 内核每画一次就另建一个 64 KB 的索引缓冲来换顺序：对战时每秒几千个，几场就涨过 8 GB，
+    // 系统直接结束网页，玩家看到的是「玩着玩着退出」。改成取第一个顶点就不用换了；
+    // 同一次绘制里各顶点的 flat 值本来就一样，画面不变。没有这个扩展的浏览器照旧。
+    const provoking = webgl && gl?.getExtension('WEBGL_provoking_vertex')
+    if (provoking) provoking.provokingVertexWEBGL(provoking.FIRST_VERTEX_CONVENTION_WEBGL)
+    return gl
+  }
 }
 canvas.addEventListener('webglcontextlost',()=>owner.contextLost(window))
 const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas})
