@@ -313,6 +313,70 @@ class TideStoryTest(unittest.TestCase):
         self.assertTrue(all('尾巴' in line for line in said))
         self.assertTrue(next(s for s in f.trip_view(0)['spots'] if s['id']=='lamplight')['photo'])
 
+    # ---- 电龙的招呼和摸摸头 ----
+    def walk(self, i, away=0, region=TOWN):
+        from journey import SPOTS
+        s=SPOTS['lamplight']
+        x,y=center(s['x'],s['y'])
+        self.game.field.players[i].update(region=region,pos=[x+away,y])
+
+    def moment(self, dt=.1):
+        f=self.game.field
+        f.now+=dt
+        f.tick_dragon()
+        return (f.dragon_moment() or {}).get('kind')
+
+    def test_dragon_ignores_everyone_until_they_have_kept_it_company(self):
+        f=self.setup_game(solo=True)
+        f.panel=[None,None]
+        self.walk(0)
+        self.assertIsNone(self.moment())
+        self.assertNotIn('pet',[k for k,_ in self.look(0,'lamplight')['buttons']])
+
+    def test_dragon_greets_once_and_does_not_nag(self):
+        f=self.to_outcome(solo=True)
+        self.walk(0)
+        self.assertIsNone(self.moment())          # 正在看剧情
+        f.panel[0]=None
+        self.assertEqual('greet',self.moment())
+        self.assertEqual('greet',f.trip_view(0)['spots'][[s['id'] for s in f.trip_view(0)['spots']].index('lamplight')]['act']['kind'])
+        self.assertIsNone(self.moment(3))         # 做完就停，站着不动不会再来
+        self.assertIsNone(self.moment(90))
+        self.walk(0,400);self.moment()
+        self.walk(0)
+        self.assertEqual('greet',self.moment())
+        self.walk(0,400);self.moment(3)
+        self.walk(0)
+        self.assertIsNone(self.moment())          # 刚打过招呼，马上回头不重复
+        self.walk(0,400);self.moment(90)
+        self.walk(0);self.moment()
+        f.tide_open(0,'lamplight')
+        self.assertIsNone(self.moment())          # 一开始说话，招呼就停下
+
+    def test_dragon_is_happier_when_friends_return_after_the_photo(self):
+        f=self.to_outcome(solo=False)
+        self.walk(0);self.walk(1,30)
+        self.resolve(0,'continue');self.resolve(0,'shoot')
+        f.panel=[None,None]
+        self.assertEqual('greet',self.moment())
+        self.walk(0,region=Z('ranch'));self.moment(3)
+        self.walk(0)
+        self.assertEqual('welcome',self.moment())
+        self.assertIsNone(self.moment(3))
+        f.load_tide_story(deepcopy(f.tide_state()))   # 读档回来也算久别
+        self.assertEqual('welcome',self.moment())
+
+    def test_petting(self):
+        f=self.to_outcome(solo=True)
+        f.panel[0]=None
+        self.look(0,'lamplight')
+        saved=deepcopy(f.tide_state())
+        self.resolve(0,'pet')
+        self.assertIsNone(f.panel[0])
+        self.assertEqual('pet',f.dragon_moment()['kind'])
+        self.assertIn('电龙',f.notices[0][1])
+        self.assertEqual(saved,f.tide_state())        # 只是动作，不进存档
+
     def test_shared_acceptance_rejects_stale_second_click(self):
         f=self.setup_game()
         p0=self.look(0,'tide_quest')

@@ -1,6 +1,7 @@
 import {gymSign} from './places.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
+import {drawDragon} from './dragon.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -509,12 +510,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide-(tideGym?12:0), py=v+bob*2-(tideGym?6:0)
-        sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
+        const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
+        if(!greeting)sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&(s.fed||s.photo)?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
         if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
-        // 拍过合照就认得人了：走近时尾巴上的灯连亮两下。
-        const beat=t%2.6
-        if(k==='lamplight' && s.photo && d<130 && (beat<.25 || beat>.45 && beat<.7))glow(px,py-20,34,'#ffe98acc')
-        if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
+        if(k==='lamplight' && s.fed && !greeting && d<105)drawEmote(c,EMOTES.heart,px,py,t,56)
         if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6

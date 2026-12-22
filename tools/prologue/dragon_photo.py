@@ -1,4 +1,6 @@
-"""灯塔下的合照：乔叔给两位主角和电龙拍一张，收进手记；灯塔里还摆着主人和小咩利羊的旧照片。
+"""灯塔下的电龙：和它的合照、灯塔里的旧照片，还有它的招呼和摸摸头。
+
+乔叔给两位主角和电龙拍一张合照，收进手记；灯塔里还摆着主人和小咩利羊的旧照片。
 
 以后的章节要用这张合照：
 - 拍过没有：flags[PHOTO_FLAG]（全队共用，存在 flags 里）；
@@ -6,7 +8,7 @@
 """
 from math import dist
 
-from regions import TOWN, Z, center
+from regions import OUTDOORS, TOWN, center
 
 PHOTO_FLAG = 'tide_photo'
 LEAD, PRINT, OLD = 'dragon_photo', 'dragon_print', 'old_photo'
@@ -16,6 +18,10 @@ DRAGON_SPOTS = {'lamplight', OLD}
 NOTE = '乔叔在灯塔下给我们和电龙拍了一张合照。'
 # 好友在这个距离以内（像素）、手上没事时，一起看刚拍好的照片。
 NEARBY = 200
+# 电龙的动作和各自的时长（秒，和 web/dragon.js 一致）；走多近算见到、走多远算离开；两次招呼至少隔多久。
+GREET, WELCOME, PET = 'greet', 'welcome', 'pet'
+ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 2.8}
+GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
 
 LEAD_FED = (
     ('乔叔', '它肯吃东西了！都别动，我上楼拿相机。'),
@@ -135,3 +141,50 @@ class DragonPhoto:
                         self.changes[j] += 1
                     self.notice(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
         self.tide_open(i, PRINT)
+
+    # ---- 打招呼和摸摸头 ----
+    # 走近时甩甩尾巴、亮一下灯（GREET）；拍过合照后，从别处回镇上再见到，会高兴得跳起来（WELCOME）。
+    # 只有动作，不存档；客户端按 dragon_moment 给的种类和时刻画（web/dragon.js）。
+    def init_dragon(self):
+        self.dragon_act = None              # {'kind', 'at'}
+        self.dragon_armed = [True, True]    # 走远过，下次走近才算
+        self.dragon_away = [False, False]   # 拍照以后离开过潮汐镇
+        self.dragon_rest = 0                # 这之前不再打一般的招呼
+
+    def dragon_play(self, kind):
+        self.dragon_act = dict(kind=kind, at=self.now)
+        self.dragon_rest = self.now+GREET_REST
+
+    def dragon_moment(self):
+        act = self.dragon_act
+        return dict(kind=act['kind'], at=round(act['at'], 2), age=round(self.now-act['at'], 2)) if act else None
+
+    def tick_dragon(self):
+        act = self.dragon_act
+        if act and self.now-act['at'] >= ACT_TIME[act['kind']]:
+            self.dragon_act = act = None
+        # 还没送面包、也没陪它坐过：它只望着海，不理人。
+        if not self.tide_story['active'] or not any(self.tide_story['choice']):
+            return
+        seats = [0] if self.solo else [0, 1]
+        # 旁边有人正在看剧情：不打招呼，正打着的也停下。
+        talking = any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
+        if talking and act and act['kind'] != PET:
+            self.dragon_act = act = None
+        for i in seats:
+            if self.players[i]['region'] < OUTDOORS and self.players[i]['region'] != TOWN:
+                self.dragon_away[i] = True
+            if not self.near_dragon(i, GREET_FAR):
+                self.dragon_armed[i] = True
+            elif self.dragon_armed[i] and self.near_dragon(i, GREET_NEAR) and not talking \
+                    and not self.busy(i, include_walk=False):
+                self.dragon_armed[i] = False
+                welcome = bool(self.dragon_photo()) and self.dragon_away[i]
+                self.dragon_away[i] = False
+                if not self.dragon_act and (welcome or self.now >= self.dragon_rest):
+                    self.dragon_play(WELCOME if welcome else GREET)
+
+    def pet_dragon(self, i):
+        self.dragon_play(PET)
+        self.notice(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
+                    '电龙眯起眼睛，把头往你手心里蹭了蹭。')

@@ -19,7 +19,7 @@ export function sharedStage(a, b) {
 const TOGETHER = {
   dismiss: 'same', continue: 'same', coop: 'close',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
-  'dragon_photo:shoot': 'same',
+  'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 

@@ -9,6 +9,8 @@ export {fx,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './
 let rewardTimer=0
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
+// 手记里的人物卡片（people.js）。
+import {peoplePage,peopleKey} from './people.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
@@ -1351,8 +1353,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
-    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','local','friends','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+    '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
+  for(const page of ['next','local','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
@@ -1411,6 +1413,8 @@ function guide(tab='next'){
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue
     sheetAction('shareEvidence','share')
     if($('goMark'))$('goMark').disabled=mark[0]!==region
+  }else if(tab==='people'){
+    peoplePage(body,index,a,{art,ids,portrait,title})
   }else{
     // 路上得到的照片：[画布 id, 说明, 怎么画]，再多一张就在这里加一行。
     const album=[
@@ -1429,7 +1433,7 @@ function guide(tab='next'){
   }
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden

@@ -1,5 +1,6 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
+import people
 from tide_story import STORY_SPOTS, DRAGON_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
@@ -1429,6 +1430,7 @@ class Expedition(Release):
         self.start_weather()
         self.tick_road_move()
         self.tick_ranch()
+        self.tick_dragon()
         if self.build_at and self.now>=self.build_at:
             self.build_at=0
             self.flags['bridge']='山脊石桥已连通。腕力从对岸跑了过来。'
@@ -1532,6 +1534,7 @@ class Expedition(Release):
             if self.tide_story['active'] and k=='lamplight':
                 s['done']=bool(self.tide_story['choice'][i])
                 s['fed']='give' in self.tide_story['choice']
+                s['act']=self.dragon_moment()
             if k in DRAGON_SPOTS:s['photo']=bool(self.dragon_photo())
             # 售票处拿到回程票、长椅打过一场劲敌战才算完成（它们不写 seen，评审 R6）。
             if k in MAPLE_KEEPSAKE:s['done']=bool(self.keepsake(i,MAPLE_KEEPSAKE[k]))
@@ -1565,7 +1568,7 @@ class Expedition(Release):
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],
-                    dragonPhoto=self.dragon_photo(),**self.lake_view(z),
+                    dragonPhoto=self.dragon_photo(),people=people.met(self,i),**self.lake_view(z),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),

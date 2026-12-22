@@ -3,7 +3,7 @@
 from copy import deepcopy
 from math import dist
 
-from dragon_photo import DRAGON_SPOTS, OLD, PHOTO_PANELS, DragonPhoto
+from dragon_photo import DRAGON_SPOTS, OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from regions import TOWN, Z, center
 
 
@@ -59,6 +59,7 @@ class TideStory(DragonPhoto):
         self.tide_story = dict(active=False, met=False, heard=False, accepted=False,
                                deferred=[False, False], choice=[None, None], opening=[False, False],
                                departure=[False, False], photo=None)
+        self.init_dragon()
 
     def start_tide_story(self):
         self.tide_story['active'] = True
@@ -84,6 +85,7 @@ class TideStory(DragonPhoto):
             else:
                 self.tide_story[k] = [v is True for v in vals]
         self.load_dragon_photo(value)
+        self.dragon_away = [True, True]     # 隔了一阵再打开游戏，也算回来看它
         # 已完成的选择直接恢复，不重新消耗或发奖。
         if any(self.tide_story['choice']):
             self.tide_story['accepted'] = True
@@ -188,6 +190,7 @@ class TideStory(DragonPhoto):
                     text = ('电龙已经肯吃东西了，抬头欢迎你。' if fed else
                             '电龙认出了你，轻轻叫了一声，又望向海面。')
                     buttons.append(['photo', '和电龙拍张合照'])
+                buttons.append(['pet', '摸摸头'])
                 # 保留独立的救援调查线索，供后面的雾港事件接续。
                 if self.tide_badge_ready(i):
                     buttons.append(['stay', '陪电龙坐一会儿'])
@@ -272,6 +275,9 @@ class TideStory(DragonPhoto):
         elif key == 'lamplight':
             if cmd == 'photo' and story['choice'][i]:
                 self.offer_photo(i)
+            elif cmd == 'pet' and story['choice'][i]:
+                self.pet_dragon(i)
+                return
             elif cmd == 'meet_dragon' and story['accepted'] and not story['met']:
                 story['met'] = True
                 self.record(i, '电龙一直望着大海，没有回应。')
@@ -321,3 +327,35 @@ class TideStory(DragonPhoto):
         if not story['heard']:
             return 'tide_rematch' if self.seen[i].get('tide') == '胜利' else 'tide'
         return 'tide_bakery' if self.life.bags[i].get('bread', 0) < AMOUNT else 'lamplight'
+
+
+# 手记里的人物卡片（写法见 people.py）。
+MEADOW = Z('windmill_meadow')
+CARDS = {
+    'qiao': dict(name='乔叔', look=10, zone=TOWN, line='灯塔亮着，船就找得到家。', moments=[
+        ('tide:accepted', '托我们给灯塔下的电龙买三份蜂蜜面包。'),
+        ('tide:give', '看见电龙肯吃东西，高兴得送了我们一件赶海雨衣。'),
+        (PHOTO_FLAG, '跑上楼拿相机，给我们和电龙拍了合照。'),
+        ('farm_letter', 'mail', '帮我们把小豆的信捎上了晚班船。'),
+    ]),
+    'ampharos': dict(name='电龙', look='ampharos', zone=TOWN, line='（尾巴上的灯，亮了两下）', moments=[
+        ('tide:met', '它一直望着海，头也没回。'),
+        ('tide:give', '它闻了闻我们带来的面包，慢慢吃完了。'),
+        ('tide:keep', '我们陪它在灯塔下坐了一会儿。'),
+        (PHOTO_FLAG, '它挤到我们中间，一起拍了合照。'),
+    ]),
+    'haiyin': dict(name='海音', look=6, zone=TOWN, line='听，潮水在往回涨。', moments=[
+        ('seen:tide', '胜利', '输给我们，把浪花徽章放进我们手心。'),
+        ('tide:heard', '告诉我们，电龙在等一个出海的人。'),
+    ]),
+    'xiaosui': dict(name='小穗', look=9, zone=MEADOW, line='面粉可不等人！', moments=[
+        ('meadow_mill', '面粉送不出去，急得在磨坊门口等人帮忙。'),
+        ('road', '路一通，就把面粉送到了牧场。'),
+    ]),
+    'snorlax': dict(name='卡比兽', look='snorlax', zone=MEADOW, line='呼……呼噜……', moments=[
+        ('meadow_met', '躺在麦田小径上，把整条路都挡住了。'),
+        ('road_method', 'fight', '跟我们打了一场，挪到路边接着睡。'),
+        ('road_method', 'bread', '闻着面包香醒过来，让开了路。'),
+        ('road_method', 'flute', '听见竹笛，伸了个懒腰，自己让开了。'),
+    ]),
+}

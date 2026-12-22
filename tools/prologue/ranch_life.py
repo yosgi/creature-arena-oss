@@ -313,3 +313,34 @@ class RanchLife:
         elif key == KITE_KID and self.farm_replied() and REPLY not in self.flags:
             self.flags[REPLY] = '1'
             self.farm_note('小豆收到爸爸的回音了。')
+
+
+# 手记里的人物卡片（写法见 people.py）。
+CARDS = {
+    WEAVER: dict(name='棉婆婆', look=LOOKS[WEAVER], zone=RANCH, line='不剪。它们自己会蹭掉的。', moments=[
+        (BLANKET, 'lamb', '用我们捡来的羊毛织好毯子，盖在了小卷身上。'),
+        (BLANKET, 'ewe', '用我们捡来的羊毛织好毯子，盖在了白糖身上。'),
+    ]),
+    SHEPHERD: dict(name='老杜', look=LOOKS[SHEPHERD], zone=RANCH, line='话它听不懂，味道它认得。', moments=[
+        (HEARD, '跟我们讲了大麦每天在路口等谁。'),
+        (COUNTED, '大麦终于肯回家吃饭了，老杜也睡了个好觉。'),
+    ]),
+    DOG: dict(name='大麦', look='growlithe', zone=RANCH, line='（点一下头，数一只羊）', moments=[
+        (HEARD, '每天数到第十一只就停下，坐在路口等。'),
+        (COUNTED, '闻了闻铃绳，点了第十二下头，跑去找白糖了。'),
+    ]),
+    EWE: dict(name='白糖', look='mareep', zone=RANCH, line='（往旁边蹭一蹭，看看大麦在不在）', moments=[
+        (ROPE, '听见大麦的名字，把旧铃绳推到了我们脚边。'),
+        (COUNTED, '大麦找来了，两个老朋友又趴在一起。'),
+        (BLANKET, 'ewe', '腿怕凉，现在有毯子盖了。'),
+    ]),
+    KITE_KID: dict(name='小豆', look=LOOKS[KITE_KID], zone=RANCH, line='亮三下，就是“看见了”！', moments=[
+        (KITE, '写给爸爸的信飞上了树，我们帮忙取了下来。'),
+        (LETTER, 'fly', '和我们一起接上长线，把信放上了天。'),
+        (LETTER, 'mail', '把信交给我们，托乔叔捎上了船。'),
+        (REPLY, '收到了爸爸的回音。'),
+    ]),
+    DAIRYMAID: dict(name='团嫂', look=LOOKS[DAIRYMAID], zone=RANCH, line='杯子在架子上，别用最小的那只。', moments=[
+        (LETTER, '谢谢我们帮小豆寄信，锅里总给我们留着热牛奶。'),
+    ]),
+}

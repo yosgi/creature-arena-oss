@@ -1534,6 +1534,15 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .medals .won { color:#ffdb88 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
+/* 手记里的人物卡片：宽的时候两列，分屏的半边一列。 */
+.peopleCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:8px }
+.personCard { display:flex; gap:10px; padding:8px 10px; border-radius:6px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+.personCard canvas { flex:none; align-self:flex-start; width:54px; height:63px; border-radius:5px; background:#8fb7a4; image-rendering:pixelated }
+.personCard > div { min-width:0; flex:1 }
+#guideBody .personCard h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; color:#5d3f2b; font-size:16px }
+#guideBody .personCard small { color:#8b6a4c; font-size:12px; font-weight:400 }
+#guideBody .personCard .personLine { margin:2px 0 4px; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
+.personCard ul { margin:0; padding-left:16px; font-size:13px; line-height:1.45 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
 #point { padding:8px 4px; text-align:center }
