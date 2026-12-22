@@ -310,6 +310,52 @@ class Story(Village):
                     self.assertIn(row['speaker'], people, (phase, key))
 
 
+class Together(Village):
+    def test_one_can_decide_while_the_other_is_offline(self):
+        for cmd in ('stop', 'stay'):
+            self.setUp()
+            self.to_choice()
+            self.look(0)
+            self.f.offline[1] = True
+            self.f.stop(1)
+            self.pick(0, cmd)
+            self.assertNotEqual('choice' if cmd == 'stay' else None, self.f.valley_phase())
+            self.assertTrue(self.f.valley_can_fight() if cmd == 'stop' else self.f.flags[V.FOX] == V.LEAVE)
+
+    def test_an_online_friend_still_has_a_say(self):
+        self.to_choice()
+        self.look(0)
+        self.pick(0, 'stop')
+        self.assertFalse(self.f.valley_can_fight())
+
+    def test_changing_your_mind_cancels_the_invite(self):
+        f = self.f
+        self.to_choice()
+        self.vote('stop')
+        self.pick(0, 'coop')
+        ticket = f.invite['ticket']
+        self.open(0, V.FOX)
+        self.pick(0, 'undo')
+        self.assertIsNone(f.invite)
+        f.act(1, 'reply', [ticket, True])
+        self.assertEqual([None, None], f.fights)
+
+    def test_a_fight_is_not_frozen_while_the_village_fades(self):
+        f = self.f
+        self.to_choice()
+        self.win()
+        f.close_result(0)
+        self.run_for(.3)
+        self.close()
+        self.run_for(1)
+        self.assertEqual('fading', f.valley_phase())
+        self.assertTrue(f.valley_watching(0) and f.valley_watching(1))
+        f.fights[0] = object()
+        self.assertFalse(f.valley_watching(0))
+        self.assertTrue(f.valley_watching(1))
+        f.fights[0] = None
+
+
 class Alone(Village):
     solo = True
 

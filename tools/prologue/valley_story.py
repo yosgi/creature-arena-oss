@@ -255,6 +255,8 @@ class ValleyStory:
     def valley_watching(self, i):
         """散去的时候，在场的人站着看，不走动。"""
         seat = 0 if self.solo else i
+        if self.fights[i] or self.results[i]:
+            return False      # 正在对战或看结算的人照常操作
         return bool(self.valley_fading and seat in self.valley_told and self.players[seat]['region'] == VALLEY)
 
     def load_valley(self):
@@ -580,6 +582,8 @@ class ValleyStory:
         if cmd == 'undo' and self.valley_can_fight() and FOX not in self.busy_sites:
             self.flags.pop(CHOICE)
             self.valley_votes.clear()
+            if self.invite and self.invite['id'] == FOX:
+                self.invite = None      # 反悔了，刚才发出去的共同挑战也作废
             self.want_save = True
             return self.valley_tell(i, FOX)
         if cmd in ('fight', 'coop') and self.valley_can_fight():
@@ -602,10 +606,9 @@ class ValleyStory:
 
     def valley_vote(self, i, cmd):
         self.valley_votes[i] = cmd
-        if not self.solo and self.valley_votes.get(1-i) != cmd:
+        # 同伴不在线时一个人就能定，和旧校舍、北风山一样，不然这一章会一直停在这里。
+        if not self.solo and not self.offline[1-i] and self.valley_votes.get(1-i) != cmd:
             wish = '让它停下来' if cmd == 'stop' else '让它留在这一天'
-            if self.offline[1-i]:
-                return self.notice(i, '等同伴回来，再一起决定吧。')
             self.notice(1-i, '%s想%s，去村口看看九尾吧。' % (self.players[i].get('name') or '同伴', wish))
             self.changes[1-i] += 1
             return self.notice(i, '等同伴也做出相同的决定。')

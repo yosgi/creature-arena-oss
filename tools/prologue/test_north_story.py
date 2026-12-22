@@ -138,6 +138,15 @@ class Sheep(unittest.TestCase):
         self.assertEqual('', verb(f, 0))
         self.assertIsNotNone(self.herd(f, [0, 1]))
 
+    def test_a_long_wild_fight_does_not_scatter_the_sheep(self):
+        f = make()
+        f.n_sheep[0]['pos'] = center(15, 17)
+        f.fights[0] = object()
+        for _ in range(int(20/DT)):
+            f.tick_north(DT)
+        f.fights[0] = None
+        self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
+
     def test_an_open_gate_lets_a_sheep_out(self):
         f = make(at=(30, 21))
         f.n_sheep[0]['pos'] = center(15, 17)

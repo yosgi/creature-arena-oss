@@ -10,7 +10,7 @@ import math
 from collections import deque
 
 import map_detail
-from regions import FENCES, GATES, MAPS, OUTDOORS, SIGNS, TILE, TOWN, Z, center, cell, clear, route, visible
+from regions import FENCES, GATES, HEIGHT, MAPS, OUTDOORS, SIGNS, TILE, TOWN, WIDTH, Z, center, cell, clear, route, visible
 
 # 能跳过去的矮东西：低栅栏（横、竖）和倒木。高的围栏、树篱、石头都不行。
 LOW = ('lowrail', 'siderail', 'fallen')
@@ -228,8 +228,17 @@ class Steeds:
             return False
         if r['ph'] == 'ride' and not r['seat']:
             if action in ('warp', 'fly'):
-                self.steed_end(i, False)
-                return False
+                # 去不了就照样骑着，只说一声原因。
+                why = self.warp_refusal(i, value, action == 'fly')
+                if why is None:
+                    self.steed_end(i, False)
+                    return False
+                if why:
+                    self.notice(i, why)
+                return True
+            if action == 'shortcut' and r.get('lent'):
+                self.sea_say(i, 'lent', '它回头朝铃野那边看了看，不肯走远。', 5)
+                return True
             if action == 'shortcut':
                 self.steed_carry(i, lambda seat: self.travel_track(seat, value))
                 return True
@@ -260,7 +269,8 @@ class Steeds:
         if isinstance(value, dict) and type(value.get('talk')) is int and 0 <= value['talk'] < len(self.life.residents):
             here, x, y = self.life.post(value['talk'])
             return center(x, y) if here == z else None
-        if isinstance(value, list) and len(value) == 2 and all(type(n) is int for n in value):
+        if isinstance(value, list) and len(value) == 2 and type(value[0]) is int and type(value[1]) is int \
+                and 0 <= value[0] < WIDTH and 0 <= value[1] < HEIGHT:
             return center(*value)
         return None
 
@@ -322,6 +332,8 @@ class Steeds:
         mate = self.rider_mate(i)
         if self.mount_busy(i) or self.valley_watching(i) or not self.steed_country(i, r['z']):
             return self.steed_leave(i)
+        if self.offline[i] and mate is None and r.get('lent'):
+            return self.steed_end(i)     # 借来的那匹自己回铃野身边，别占着不让好友骑
         if self.offline[i] and mate is None:
             self.stop(i)                 # 掉线、刷新页面：它自己停下来等，回来接着骑
         if r.get('hop'):

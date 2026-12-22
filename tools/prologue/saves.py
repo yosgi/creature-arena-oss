@@ -120,7 +120,9 @@ def snapshot(r):
         data={k:getattr(f,k) for k in ('now','serial','books','party','flags','log','stats','seen',
              'visited','markers','next_ai','respawn','build_at','quiet_at','cooldown','keepsakes',
              # 放生的连放疲劳（release.py）。新加字段，旧存档没有时读成 0；放生标记本身存在伙伴册里（released: true）。
-             'release_fatigue','wild_days')},
+             'release_fatigue','wild_days',
+             # 首领和馆主各连输了几次（journey.eased）。新加字段，旧存档没有时从零开始。
+             'tries')},
         # effects / wardrobe / deals 是商店追加的字段（shop.py）：旧存档没有时读成默认值，旧服务端读到也只是带着不用。
         # bags 用 saved_bags：还在水里的线用掉的香饵记回去，重启 / 读档丢了线也不白扔（评审 E5）。
         life={k:a.saved_bags() if k=='bags' else getattr(a,k) for k in ('coins','bags','sprint','offset','effects','wardrobe','deals')},
@@ -143,6 +145,10 @@ def snapshot(r):
         chapter5=f.ch5_state(), tideStory=f.tide_state(),
         # 看过哪些地图的标题卡、走到的先后（titles.py）。新加字段，旧存档没有时按去过的区域补。
         titles=f.title_state()))
+
+
+def clean_tries(raw):
+    return {k:min(n,99) for k,n in raw.items() if type(k) is str and type(n) is int and n>0} if isinstance(raw,dict) else {}
 
 
 def clean_keepsakes(raw):
@@ -226,6 +232,7 @@ def restore(r,key):
     f.clean_party()
     # 纪念册（v2 追加字段）：旧存档没有，坏数据按空册处理。
     f.keepsakes=clean_keepsakes(v['data'].get('keepsakes'))
+    f.tries=clean_tries(v['data'].get('tries'))
     for k,x in v['life'].items():setattr(f.life,k,x)
     f.life.found=set(v['found'])
     f.finds=list(map(set,v['finds']))

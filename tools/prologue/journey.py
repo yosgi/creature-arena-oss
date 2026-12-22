@@ -942,7 +942,8 @@ class Expedition(Release):
             if s['form']:
                 lead=self.players[i]['lead']
                 text+='\n首发'+FORMS[lead]+'对它'+verdict(lead,s['form'])+'：'+advice(lead,s['form'])+'。'
-            if key not in self.busy_sites:
+            if not s['form']:pass   # 路上只聊天的人（小树、阿砚、鹭汐）：没有伙伴可打，不给挑战和编队
+            elif key not in self.busy_sites:
                 if len(self.kept(i))>1 and self.party[i]!=self.suggested(i,key):add('recommend','推荐编队')
                 if s.get('duo'):
                     # 双人道馆没有「独自挑战」：单人或好友离线时由 AI 同伴接第二席。
@@ -955,7 +956,7 @@ class Expedition(Release):
                     if s['kind']!='elite' and not self.ch5_partner_blocked(i,key):
                         add('coop','邀请同伴' if self.solo or self.offline[1-i] else '邀请好友')
                 if s.get('feed') and key not in self.flags and self.life.bags[i]['bread']>=1:add('feed',s['feed'])
-            elif key in self.busy_sites:text='这里已经有人在挑战了。'
+            else:text='这里已经有人在挑战了。'
             if key in self.seen[i] and self.seen[i][key]=='胜利':text+='　已战胜'
             if kind in ('legend','boss') and self.shared_story_claimed(key):text+='　已经加入了队伍。'
             if kind in ('legend','boss') and self.seen[i].get(key)=='胜利' and not self.shared_story_claimed(key) and key not in self.busy_sites \

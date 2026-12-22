@@ -124,18 +124,24 @@ class Signposts:
         return '这一带都走遍了'
 
     # ---- 快速旅行 ----
-    def warp(self, i, z, flying=False):
+    def warp_refusal(self, i, z, flying=False):
+        """现在能不能传送过去：能就返回 None，不能就返回要说的话（乱填的地图号不用说，返回空）。"""
         if type(z) is not int or not 0 <= z < OUTDOORS:
-            return
+            return ''
         p = self.players[i]
         if z not in self.story_regions() or z not in self.signs[i] or self.busy(i) or p['region'] >= OUTDOORS or p.get('battling'):
-            return self.notice(i, '现在走不开')
+            return '现在走不开'
         origin = p['region']
         if flying:
             if not equipped(self,i,'fly'):
-                return self.notice(i, '需要佩戴白羽翅膀才能从地图飞行。')
+                return '需要佩戴白羽翅膀才能从地图飞行。'
         elif not self.town_platform(i) and (origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH):
-            return self.notice(i, '靠近已解锁的石碑才能快速旅行。')
+            return '靠近已解锁的石碑才能快速旅行。'
+
+    def warp(self, i, z, flying=False):
+        why = self.warp_refusal(i, z, flying)
+        if why is not None:
+            return why and self.notice(i, why)
         x, y = sign_landing(z)
         # 单人模式的同伴跟着一起走，和过出入口一样。
         for seat in ([0, 1] if self.solo else [i]):

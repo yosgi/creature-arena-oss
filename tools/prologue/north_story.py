@@ -197,6 +197,15 @@ def wind_at(now, calm=False):
 
 
 class NorthStory:
+    @property
+    def n_losses(self):
+        """输给盔甲鸟几次；和别的首领一起记在 tries 里，跟着存档。"""
+        return self.tries.get(BIRD, 0)
+
+    @n_losses.setter
+    def n_losses(self, n):
+        self.tries[BIRD] = n
+
     def init_north(self):
         """只在运行时用的东西，都不存档。"""
         self.n_rng = Random(20)
@@ -205,7 +214,6 @@ class NorthStory:
         self.n_send = False           # 两个人都在这边时，让随行的伙伴去对岸
         self.n_away = 0
         self.n_votes = {}
-        self.n_losses = 0
         self.north_reset()
 
     def north_reset(self):
@@ -1204,6 +1212,8 @@ class NorthStory:
     def tick_north(self, dt):
         crew = self.north_crew()
         if not crew:
+            if any(self.players[i]['region'] == WIND and not self.offline[i] for i in self.north_seats()):
+                return                # 人还在这儿，只是在对战或看结算：先停着，打完接着玩
             self.n_away += dt
             if self.n_away > 10:
                 self.n_away = -1e9    # 都走了：小游戏从头摆好，只做一次

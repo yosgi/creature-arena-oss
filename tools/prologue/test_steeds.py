@@ -9,6 +9,7 @@ from pathlib import Path
 
 import reins_story
 import steeds
+from journey import TRACKS
 from mounts import NEED, RIDES, facing, public
 from regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
 from reins_story import FLAGS, RANCH, STEED, TEACHER
@@ -170,6 +171,23 @@ def put_ride(f, x, y, a=math.pi):
         if r:
             r.update(at=center(x, y), a=a, v=0)
             f.players[i]['pos'] = center(x, y)
+
+
+class Refused(unittest.TestCase):
+    def test_a_refused_warp_keeps_you_in_the_saddle(self):
+        f = horse()
+        up(f)
+        f.act(0, 'warp', MEADOW)
+        self.assertTrue(f.players[0].get('ride'))
+        self.assertTrue(f.notices[0])
+
+    def test_junk_from_the_client(self):
+        f = horse()
+        up(f)
+        for action, value in (('move', [10**400, 5]), ('interact', [10**400, 5]), ('interact', [-1, 5]),
+                              (['move'], None), ({}, None), (None, None)):
+            f.act(0, action, value)
+        self.assertTrue(f.players[0].get('ride'))
 
 
 class Jumping(unittest.TestCase):
@@ -522,6 +540,32 @@ class Lesson(unittest.TestCase):
             self.assertTrue(run(f, 14, until=lambda: math.dist(r['at'], center(*goal)) < near), (goal, r))
             f.stop(i)
         run(f, 4)
+
+    def test_the_borrowed_horse_refuses_the_track_too(self):
+        f = self.start()
+        self.talk(f)
+        run(f, 3)
+        track = next(n for n, row in enumerate(TRACKS) if RANCH in row[2:4])
+        f.flags.update({row[0]: '通了' for row in TRACKS})
+        f.story_regions = lambda: set(range(OUTDOORS))
+        self.assertTrue(f.open_track(TRACKS[track][0]) and f.gate_open(RANCH, MEADOW))
+        f.act(0, 'shortcut', track)
+        run(f, 2)
+        self.assertEqual(RANCH, f.players[0]['region'])
+        self.assertTrue(f.players[0]['ride']['lent'])
+
+    def test_a_rider_who_drops_out_gives_the_horse_back(self):
+        f = self.start(solo=False)
+        self.talk(f)
+        run(f, 3)
+        f.offline[0] = True
+        f.stop(0)
+        run(f, 30)
+        self.assertFalse(f.players[0].get('ride'))
+        put(f, 1, RANCH, 27, 32)
+        self.talk(f, i=1)
+        run(f, 3)
+        self.assertTrue(f.players[1]['ride']['lent'])
 
     def test_only_after_the_badge(self):
         f = self.start(won=())

@@ -12,6 +12,7 @@ from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START,STEPS
 from trials import difficulty
 from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
 from field_data import CATALOG,FORM_STATS
+import journey
 import saves
 
 def game(solo=False):
@@ -522,6 +523,26 @@ class Journey(unittest.TestCase):
             for i in (0,1):ff.players[i]['moving']=True
             for _ in range(5):ff.tick(.075)
             restored.game.view(0)
+
+class JustTalking(unittest.TestCase):
+    """只聊天、没有伙伴的人（小树、阿砚、鹭汐）：对话能打开，也没有挑战按钮。带着几只伙伴时以前会让画面停住。"""
+    def test_road_trainers_only_talk(self):
+        for team in (1, 3):
+            for key in journey.ROAD_TRAINERS:
+                f = game(solo=True)
+                while len(f.books[0]) < team:
+                    f.books[0].append(dict(f.books[0][0]))
+                f.party[0] = list(range(team))
+                s = SPOTS[key]
+                f.players[0].update(region=s['z'], pos=center(s['x'], s['y']))
+                f.panel[0] = (key, 1)
+                point = f.actions(0)
+                self.assertEqual([], point['buttons'])
+                self.assertIn(journey.DETAIL[key], point['text'])
+                f.resolve(0, [1, 'fight'])
+                self.assertIsNone(f.fights[0])
+                f.view(0)
+
 
 class Godot(unittest.IsolatedAsyncioTestCase):
     async def test_real_wild_battle_applies_health_step(self):

@@ -13,7 +13,7 @@ import math
 import seas
 import shop
 import steeds
-from regions import MAPS, OUTDOORS, PASSABLE, TILE, LAKE_ISLAND, Z, center, cell, clear, sign_landing
+from regions import MAPS, OUTDOORS, PASSABLE, TILE, WIDTH, LAKE_ISLAND, Z, center, cell, clear, sign_landing
 
 NEED = 150              # 非剧情的伙伴一起走这么多格以后才肯让人骑
 CHUNK = 30              # 每走这么多格记一次，免得伙伴册每帧都在变
@@ -160,10 +160,13 @@ class Mounts:
     def dry_land(self, i, z):
         """现在从路牌走得到的地。被剧情路障、小树、大石头关起来的角落不算，免得靠了岸却走不出去。"""
         walls = frozenset(self.walls(i, z))
-        old = _dry.get(z)
-        if not old or old[0] != walls:
-            old = _dry[z] = walls, flood(z, sign_landing(z), walls)
-        return old[1]
+        # 两个人砍过的树可能不一样，各记各的；一张图最多留四份。
+        kept = _dry.setdefault(z, {})
+        if walls not in kept:
+            if len(kept) >= 4:
+                kept.clear()
+            kept[walls] = flood(z, sign_landing(z), walls)
+        return kept[walls]
 
     def land_spot(self, i, at, skip=()):
         """从这里能踩上去的地：最近的一格能站人、走得出去的岸。"""
@@ -354,7 +357,7 @@ class Mounts:
             # 上下的那一下不能插别的动作；菜单、整理队伍照常。
             return action in GROUNDED or action in ('axis', 'move', 'approach', 'interact', 'throw', 'challenge', 'use')
         if action == 'move':
-            if isinstance(value, list) and len(value) == 2 and all(type(n) is int for n in value):
+            if isinstance(value, list) and len(value) == 2 and all(type(n) is int and 0 <= n < WIDTH*TILE for n in value):
                 self.stroll(i)
                 self.steer_to(i, [float(n) for n in value])
             return True

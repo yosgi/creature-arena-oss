@@ -880,6 +880,8 @@ class Field(Gyms, NorthStory, Reins, Expedition, Signposts, FieldSkills, Chapter
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
+        if type(action) is not str:
+            return
         if action == 'title':
             return self.title_report(i,value)
         if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_act(i,action,value):

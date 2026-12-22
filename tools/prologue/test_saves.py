@@ -320,6 +320,32 @@ class NewZonesGetWild(unittest.TestCase):
             self.assertEqual(POPULATION,len(g.local[z]))
 
 
+class Tries(unittest.TestCase):
+    def test_easing_after_losses_survives_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            f.tries['tide'] = 2
+            f.n_losses = 3
+            r.save()
+            back = restored(r.path).game.field
+            self.assertEqual({'tide': 2, 'north_bird': 3}, back.tries)
+            self.assertEqual(3, back.n_losses)
+
+    def test_old_or_broken_saves_start_from_zero(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            v = read(r.path)
+            for bad in (None, [], 'x', {'tide': 'many', 'wind': -1}):
+                v['data']['tries'] = bad
+                write(r.path, v)
+                self.assertEqual({}, restored(r.path).game.field.tries)
+            del v['data']['tries']
+            write(r.path, v)
+            self.assertEqual({}, restored(r.path).game.field.tries)
+
+
 class RunRemoved(unittest.TestCase):
     def test_old_save_with_run_on_loads_walking(self):
         """「一直跑」去掉以后，旧存档里 run=True 的读档后一律关掉，服务端按正常步速走。"""
