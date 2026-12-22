@@ -1152,17 +1152,9 @@ export function drawView(c,s,me,w,h,t,cam) {
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
-        c.textAlign='center'
         // 两人挨着时 2P 的提示往上错开一行，免得叠在一起。
         const other=pos[1-i], close=tag==='2P' && co?.prompts?.[1-i] && other && Math.abs(other[0]-a)<80 && Math.abs(other[1]-b)<30
-        const bw=c.measureText(act).width+12, y=b-(tag?50:38)-(close?17:0)
-        c.fillStyle='#122b41e8'
-        c.beginPath()
-        c.roundRect(a-bw/2,y-9,bw,14,7)
-        c.fill()
-        c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(act,a,y+1.5)
+        actions.drawOverhead(c,act,a,b-(tag?50:38)-(close?17:0),tag==='2P'?'#9beaff':'#ffe58a',document.documentElement.classList.contains('tv')?12:9)
       }
       if (tag) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'

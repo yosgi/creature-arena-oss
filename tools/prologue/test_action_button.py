@@ -213,6 +213,20 @@ class ActionButton(unittest.TestCase):
         self.assertNotEqual(C['battle'], C['throw'])
         self.assertTrue(r[15])
 
+    def test_overhead_prompt_has_two_parts(self):
+        r = self.run_node('''
+          const drawn=[], c={measureText:s=>({width:s.length*8}),beginPath(){},fill(){},roundRect(x,y,w){drawn.push(['box',x,w])},fillText(s,x){drawn.push([s,x,this.fillStyle])}}
+          const text=a.overhead('F','进门','旧校舍')
+          a.drawOverhead(c,text,100,50,'#ffe58a',9)
+          console.log(JSON.stringify([text,a.overhead('A','投球'),a.overhead('A','查看','邀请暴鲤龙一起同行去旅行'),drawn]))''')
+        self.assertEqual(['F 进门\n旧校舍', 'A 投球'], r[:2])
+        self.assertEqual('A 查看\n邀请暴鲤龙一起…', r[2])
+        box, detail, main = r[3]
+        self.assertEqual(('旧校舍', 'F 进门'), (detail[0], main[0]))
+        self.assertGreater(detail[1], main[1] + len(main[0])*8 + 4)      # 两段之间留空
+        self.assertNotEqual(detail[2], main[2])
+        self.assertAlmostEqual(100, box[1] + box[2]/2)                   # 整条仍在头顶正中
+
     def test_wild_outline_matches_difficulty(self):
         r = self.run_node("""
           const grades=['weak','medium','strong']

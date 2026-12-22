@@ -3,6 +3,7 @@ import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './pop
 import * as field from './field.js'
 import * as art from './art.js'
 import * as world from './world.js'
+import { overhead } from './actions.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
@@ -1870,7 +1871,8 @@ function padBadges(on) {
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
   const act = [...next].find(([, key]) => key === 'A')?.[0]
-  field.couchPrompt(act ? pad.keyName('A') + ' ' + act.textContent.replace(/\s+/g, ' ').trim().slice(0, 10) : '')
+  const label = act?.querySelector(':scope > span')
+  field.couchPrompt(!act ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)
