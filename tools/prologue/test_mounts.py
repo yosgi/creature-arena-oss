@@ -1,0 +1,772 @@
+"""骑乘：水域、手感、上下、跨海、水里的伙伴、找到的东西、存档和各种「忽然不在了」。"""
+import copy
+import gzip
+import json
+import math
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import mounts
+import saves
+import seas
+from bay_story import GYARADOS
+from encounter import Encounter, member
+from lake_story import LAPRAS, LEGEND
+from life import ITEMS
+from mounts import NEED, RIDES, SHORE, facing, ready
+from regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center, clear, sign_landing
+from session import Adventure
+from wild import Field
+
+TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
+
+
+def saved_room(folder):
+    from test_saves import room
+    return room(folder)
+
+
+def write_save(path, data):
+    path.write_bytes(gzip.compress(json.dumps(data, ensure_ascii=False).encode()))
+
+
+def restored(path):
+    from test_saves import restored as back
+    return back(path)
+
+
+def field(solo=False, form='lapras', bond=True, seat=0):
+    game = Adventure()
+    game.solo = solo
+    game.open_picker()
+    game.choose(0, [0])
+    if game.field is None:
+        game.choose(1, [1])
+    f = game.field
+    f.game = game
+    for i in (0, 1):
+        f.act(i, 'dismiss', None)
+        f.panel[i] = None
+    f.tide_story['active'] = False
+    f.flags[GYARADOS] = '试过'
+    if form:
+        give(f, seat, form, bond)
+    return f
+
+
+def give(f, i, form, bond=True):
+    from field_data import ROOT
+    mon = dict(member(ROOT[form], 20, LAKE), form=form)
+    if bond:
+        mon['bond'] = {'lapras': LAPRAS, 'gyarados': GYARADOS}[form]
+    f.add_mon(i, mon)
+    f.gains[i] = None
+    return len(f.books[i])-1
+
+
+def put(f, i, z, x, y):
+    f.stop(i)
+    f.players[i].update(region=z, pos=center(x, y))
+    f.players[i].pop('ride', None)
+
+
+def run(f, seconds, i=0, axis=None, dt=.05, until=None):
+    for _ in range(round(seconds/dt)):
+        if axis:
+            f.act(i, 'axis', list(axis))
+        f.tick(dt)
+        if until and until():
+            return True
+    return False
+
+
+def ride(f, i=0):
+    f.act(i, 'interact', {'ride': 'on'})
+    run(f, 1.3)
+    assert f.players[i].get('ride', {}).get('ph') == 'ride', f.notices[i]
+    return f.players[i]['ride']
+
+
+def afloat(f, z, x, y, i=0, a=0):
+    """直接把人放到水面上骑着。"""
+    p = f.players[i]
+    f.stop(i)
+    n, mon = f.mount_ready(i)
+    p.update(region=z, pos=center(x, y))
+    p['ride'] = f.seat(p, mon['form'], n, 0, center(x, y), a, mon)
+    p['ride'].update(ph='ride', k=1)
+    p['ride'].pop('from')
+    p['face'] = facing(a)
+    if f.solo:
+        q = f.players[1]
+        q.update(region=z, pos=center(x, y))
+        q['ride'] = f.seat(q, mon['form'], None, 1, center(x, y), a, mon)
+        q['ride'].update(ph='ride', k=1)
+    return p['ride']
+
+
+class Water(unittest.TestCase):
+    def test_neighbouring_seas_open_onto_each_other_and_the_lake_stays_apart(self):
+        self.assertEqual([None, TOWN], [seas.beside(ROCK, -1), seas.beside(ROCK, 1)])
+        self.assertEqual([ROCK, SAND], [seas.beside(TOWN, -1), seas.beside(TOWN, 1)])
+        self.assertEqual([TOWN, BAY], [seas.beside(SAND, -1), seas.beside(SAND, 1)])
+        self.assertEqual([SAND, None], [seas.beside(BAY, -1), seas.beside(BAY, 1)])
+        self.assertEqual([None, None], [seas.beside(LAKE, -1), seas.beside(LAKE, 1)])
+        # 打通的地方两边都是水；没有邻居的那一侧到不了地图边。
+        for a, b in ((ROCK, TOWN), (TOWN, SAND), (SAND, BAY)):
+            for y in seas.MOUTH:
+                self.assertTrue(seas.open_water(a, [WIDTH*TILE-17, y*TILE+12]))
+                self.assertTrue(seas.open_water(b, [17, y*TILE+12]))
+        self.assertFalse(any(seas.node_pos(n)[0] < 2*TILE for n in seas.nodes(ROCK)))
+        self.assertFalse(any(seas.node_pos(n)[0] > 62*TILE for n in seas.nodes(BAY)))
+        # 路上本来就走得通的邻居，水上的邻居一定也是路上的邻居。
+        for rid in seas.COAST[:-1]:
+            z = Z(rid)
+            self.assertIn(seas.beside(z, 1), [g['to'] for g in GATES[z]])
+
+    def test_every_sea_is_one_piece_and_the_main_lane_is_calm(self):
+        for rid in seas.SEAS:
+            z = Z(rid)
+            for wild in (True, False):
+                left = {n for n in seas.nodes(z) if wild or not seas.rough(z, seas.node_pos(n))}
+                groups = []
+                while left:
+                    todo = [left.pop()]
+                    size = 1
+                    while todo:
+                        i, j = todo.pop()
+                        for n in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):
+                            if n in left:
+                                left.discard(n)
+                                todo.append(n)
+                                size += 1
+                    groups.append(size)
+                # 平静的水最多多出急流围住的那一角（岩岸西角、漩涡眼）。
+                self.assertLessEqual(len(groups), 1 if wild else 2, (rid, wild, groups))
+        for z in map(Z, seas.COAST):
+            west = [17, 43*TILE] if seas.beside(z, -1) else [22*TILE, 43*TILE]
+            east = [WIDTH*TILE-17, 43*TILE] if seas.beside(z, 1) else [55*TILE, 43*TILE]
+            self.assertTrue(seas.sea_route(z, west, east))
+
+    def test_a_pond_is_not_the_sea(self):
+        """白沙滩椰林里的泻湖不通大海：召不出坐骑。"""
+        z = Z('white_sand')
+        self.assertTrue(seas.floats(z, [17*TILE, 9*TILE]))
+        self.assertFalse(seas.open_water(z, [17*TILE, 9*TILE]))
+
+    def test_no_place_on_the_water_is_a_dead_end(self):
+        """每一格能骑到的水，都能游到一处能下脚、走得回路上的岸。"""
+        f = field()
+        for rid in seas.SEAS:
+            z = Z(rid)
+            f.players[0]['region'] = z
+            land = set()
+            for n in seas.nodes(z):
+                pos = seas.node_pos(n)
+                spot = f.land_spot(0, pos)
+                if spot and spot in SHORE[z]['main']:
+                    land.add(n)
+            self.assertGreater(len(land), 60, rid)
+            near = lambda n: [m for m in ((n[0]+1, n[1]), (n[0]-1, n[1]), (n[0], n[1]+1), (n[0], n[1]-1)) if m in seas.nodes(z)]
+            rough = lambda n: seas.rough(z, seas.node_pos(n))
+            for wild in (False, True):
+                go = lambda a, b: wild or not rough(b) or rough(a)
+                out, todo = set(land), list(land)
+                while todo:
+                    a = todo.pop()
+                    for b in near(a):
+                        if b not in out and go(a, b):
+                            out.add(b)
+                            todo.append(b)
+                back, todo = set(land), list(land)
+                while todo:
+                    b = todo.pop()
+                    for a in near(b):
+                        if a not in back and go(a, b):
+                            back.add(a)
+                            todo.append(a)
+                self.assertEqual(set(), out-back, (rid, wild))
+                if wild:
+                    self.assertEqual(seas.nodes(z), out, rid)
+
+    def test_islets_are_only_reachable_by_water_and_let_you_back_on(self):
+        f = field()
+        for rid, boxes in seas.ISLETS.items():
+            z = Z(rid)
+            for x, y, w, h in boxes:
+                for i in range(w):
+                    for j in range(h):
+                        self.assertNotIn((x+i, y+j), SHORE[z]['main'])
+                        self.assertIn((x+i, y+j), SHORE[z]['isle'])
+                        self.assertTrue(clear(center(x+i, y+j), z))
+                        self.assertIsNotNone(f.water_spot(z, center(x+i, y+j)), (rid, x+i, y+j))
+
+    def test_finds_are_where_a_rider_or_a_walker_can_reach_them(self):
+        self.assertEqual(len(seas.FINDS), len(seas.FIND))
+        for q in seas.FINDS:
+            z = Z(q['zone'])
+            self.assertIn(q['item'], ITEMS)
+            kind = MAPS[z]['rows'][q['y']][q['x']]
+            self.assertTrue(seas.open_water(z, center(q['x'], q['y'])) if kind == '~' else seas.islet(z, q['x'], q['y']), q['id'])
+
+    def test_life_can_be_drawn_and_caught(self):
+        from field_data import FORMS, LINES
+        from resources import FILES
+        for rid, rows in seas.LIFE.items():
+            self.assertTrue({'any', 'night'} <= {r[4] for r in rows})
+            self.assertTrue({r[6] for r in rows} >= {'shy', 'drift'})
+            for form, *_ in rows:
+                self.assertIn(form, FORMS)
+                for step in LINES[form] if form != 'dratini' else ():
+                    self.assertTrue(any(f'/{p}{step}Walk.png' in FILES for p in ('wild_', '')), step)
+
+
+class Riding(unittest.TestCase):
+    def test_get_on_swim_and_get_off(self):
+        f = field()
+        put(f, 0, TOWN, 26, 37)
+        self.assertIn(['on', '', 'lapras'], f.mount_view(0)['mount']['do'])
+        ride(f)
+        r = f.players[0]['ride']
+        self.assertEqual(r['at'], f.players[0]['pos'])
+        speeds = []
+        for _ in range(60):
+            f.act(0, 'axis', [1, 0])
+            f.tick(.05)
+            speeds.append(f.players[0]['ride']['v'])
+        # 起步有个过程，最后稳在它的速度上。
+        self.assertLess(speeds[2], 30)
+        self.assertGreater(max(speeds), RIDES['lapras']['speed']*.95)
+        self.assertLessEqual(max(speeds), RIDES['lapras']['speed'])
+        # 松手还滑出去一段，最后停住。
+        r = afloat(f, TOWN, 20, 43)
+        r['v'] = 122
+        f.axis[0] = None
+        x = r['at'][0]
+        run(f, .5)
+        self.assertGreater(f.players[0]['ride']['at'][0]-x, 20)
+        run(f, 5)
+        self.assertEqual(0, f.players[0]['ride']['v'])
+        self.assertFalse(f.players[0]['moving'])
+
+    def test_turning_takes_time_and_the_dragon_swings_wide(self):
+        width = {}
+        for form in RIDES:
+            f = field(form=form)
+            r = afloat(f, BAY, 20, 43, a=0)
+            r['v'] = RIDES[form]['speed']
+            faces = [f.players[0]['face']]
+            top = r['at'][1]
+            for _ in range(60):
+                f.act(0, 'axis', [0, -1])
+                f.tick(.05)
+                if faces[-1] != f.players[0]['face']:
+                    faces.append(f.players[0]['face'])
+                if f.players[0]['face'] == 4:
+                    break
+            # 从朝东拐到朝北，中间经过东北，不会一下跳过去。
+            self.assertEqual([6, 5, 4], faces[-3:], form)
+            width[form] = r['at'][0]-20*TILE
+            self.assertLess(r['at'][1], top)
+        self.assertGreater(width['gyarados'], width['lapras']*1.5)
+
+    def test_getting_off_at_every_shore(self):
+        """五片水每一处能靠岸的地方真的下一次船：落脚的格能站人、走得出去，坐骑停在旁边，再按一次能上去。"""
+        f = field()
+        from regions import route
+        for rid in seas.SEAS:
+            z = Z(rid)
+            f.players[0]['region'] = z
+            nodes = sorted(n for n in seas.nodes(z) if f.land_spot(0, seas.node_pos(n)))
+            for n in nodes[::17]:
+                pos = seas.node_pos(n)
+                afloat(f, z, 0, 0)
+                f.players[0]['pos'] = list(pos)
+                f.players[0]['ride']['at'] = list(pos)
+                f.grace[0] = f.now+99      # 岸上的野生伙伴先别扑过来
+                f.act(0, 'interact', {'ride': 'off'})
+                for _ in range(20):
+                    f.tick(.05)
+                    f.bay_scene = None
+                p = f.players[0]
+                self.assertNotIn('ride', p, (rid, pos, f.notices[0]))
+                self.assertTrue(clear(p['pos'], z, f.walls(0, z)), (rid, pos))
+                spot = cell(p['pos'])
+                self.assertTrue(spot in SHORE[z]['isle'] or route(p['pos'], center(*sign_landing(z)), z, travel=True, blocked=f.walls(0, z)), (rid, spot))
+                f.panel[0] = None
+                self.assertIsNotNone(f.mount_offer(0), (rid, pos))
+
+    def test_the_dragon_enters_rough_water_and_lapras_refuses(self):
+        for form, wild in (('lapras', False), ('gyarados', True)):
+            f = field(form=form)
+            r = afloat(f, ROCK, 15, 43, a=math.pi)
+            run(f, 6, axis=(-1, 0))
+            self.assertEqual(wild, r['at'][0] < 10*TILE, form)
+        self.assertIn('急流', self.say_rough())
+
+    def say_rough(self):
+        f = field()
+        afloat(f, SAND, 34, 42, a=math.pi/2)
+        run(f, 1.5, axis=(0, 1))
+        return (f.notices[0] or ['', ''])[1]
+
+    def test_already_inside_rough_water_you_can_always_leave(self):
+        f = field()
+        r = afloat(f, BAY, 7, 32)
+        run(f, 8, axis=(1, 0))
+        self.assertFalse(seas.rough(BAY, r['at']))
+
+    def test_only_rides_when_the_partner_is_willing(self):
+        f = field(bond=False)
+        n = f.party[0][-1]
+        put(f, 0, TOWN, 26, 37)
+        self.assertEqual([], f.mount_view(0)['mount']['do'])
+        f.act(0, 'interact', {'ride': 'on'})
+        run(f, .2)
+        self.assertNotIn('ride', f.players[0])
+        put(f, 0, TOWN, 12, 24)
+        for k in range(12):
+            for axis in ((1, 0), (-1, 0)):
+                run(f, 4.5, axis=axis)
+        self.assertTrue(ready(f.books[0][n]), f.books[0][n].get('walked'))
+        self.assertGreaterEqual(f.books[0][n]['walked'], NEED)
+        put(f, 0, TOWN, 26, 37)
+        ride(f)
+
+    def test_tap_on_the_water_swims_there(self):
+        f = field()
+        r = afloat(f, LAKE, 20, 16)
+        goal = [int(v) for v in center(46, 13)]
+        f.act(0, 'move', goal)
+        run(f, 25, until=lambda: math.dist(r['at'], goal) < 14)
+        self.assertLess(math.dist(r['at'], goal), 14)
+
+
+class Crossing(unittest.TestCase):
+    def test_swim_from_the_town_to_the_wreck_bay(self):
+        f = field()
+        r = afloat(f, TOWN, 34, 43)
+        self.assertTrue(run(f, 60, axis=(1, 0), until=lambda: f.players[0]['region'] == BAY))
+        self.assertTrue({TOWN, SAND, BAY} <= set(f.visited[0]) | {TOWN})
+        self.assertGreater(r['v'], 60)
+        self.assertTrue(run(f, 60, axis=(-1, 0), until=lambda: f.players[0]['region'] == ROCK))
+
+    def test_a_closed_story_stays_closed(self):
+        f = field()
+        f.tide_story['active'] = True
+        f.visited = [[TOWN], [TOWN]]
+        f.players[1]['region'] = TOWN
+        self.assertFalse(f.gate_open(TOWN, SAND))
+        afloat(f, TOWN, 58, 43)
+        run(f, 6, axis=(1, 0))
+        self.assertEqual(TOWN, f.players[0]['region'])
+        self.assertIn('岸上', f.notices[0][1])
+        f = field()
+        f.flags.pop(GYARADOS)
+        afloat(f, SAND, 58, 43)
+        run(f, 6, axis=(1, 0))
+        self.assertEqual(SAND, f.players[0]['region'])
+        self.assertIn('沉船湾', f.notices[0][1])
+        put(f, 0, BAY, 23, 38)
+        f.panel[0] = None
+        f.act(0, 'interact', {'ride': 'on'})
+        self.assertNotIn('ride', f.players[0])
+
+    def test_the_island_waits_for_the_rain_story(self):
+        f = field()
+        afloat(f, LAKE, 38, 30)
+        self.assertIsNone(f.land_spot(0, f.players[0]['ride']['at']))
+        f.seen[0][LEGEND] = '胜利'
+        self.assertIsNotNone(f.land_spot(0, f.players[0]['ride']['at']))
+
+    def test_the_title_card_shows_when_arriving_by_water(self):
+        f = field()
+        f.title_seen = [set(), set()]
+        afloat(f, TOWN, 60, 43)
+        run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND)
+        run(f, .3)
+        self.assertEqual('white_sand', f.title_at[0] == SAND and 'white_sand')
+        f = field()
+        f.title_seen = [set(), set()]
+        afloat(f, SAND, 60, 43)
+        run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == BAY)
+        run(f, .3)
+        self.assertEqual('shipwreck_bay' in f.title_order, True)
+        self.assertIsNotNone(f.title_view(0))
+
+
+class Together(unittest.TestCase):
+    def pair(self):
+        f = field()
+        put(f, 0, TOWN, 26, 37)
+        put(f, 1, TOWN, 25, 37)
+        ride(f)
+        self.assertIn(['join', '', 'lapras'], f.mount_view(1)['mount']['do'])
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.3)
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+        return f
+
+    def test_a_friend_sits_behind_and_rides_across(self):
+        f = self.pair()
+        self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
+        self.assertEqual(SAND, f.players[1]['region'])
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+        # 后面的人推摇杆不会把坐骑拽走，但能挥手。
+        run(f, 5)
+        x = f.players[0]['pos'][0]
+        run(f, 1, i=1, axis=(-1, 0))
+        self.assertEqual(x, f.players[0]['pos'][0])
+        f.act(1, 'interact', {'ride': 'wave'})
+        self.assertEqual('wave', f.players[1]['ride']['act'][1])
+
+    def test_both_get_off_together_and_the_back_rider_can_leave_alone(self):
+        f = self.pair()
+        f.act(1, 'interact', {'ride': 'off'})
+        run(f, 1)
+        self.assertNotIn('ride', f.players[1])
+        self.assertIn('ride', f.players[0])
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.3)
+        f.act(0, 'interact', {'ride': 'off'})
+        run(f, 1)
+        for p in f.players:
+            self.assertNotIn('ride', p)
+            self.assertTrue(clear(p['pos'], TOWN))
+        self.assertNotEqual(f.players[0]['pos'], f.players[1]['pos'])
+        self.assertEqual('lapras', f.players[0]['moor']['form'])
+
+    def test_when_the_front_rider_drops_out_the_friend_can_steer_home(self):
+        f = self.pair()
+        f.offline[0] = True
+        x = f.players[1]['pos'][0]
+        run(f, 3, i=1, axis=(1, 0))
+        self.assertGreater(f.players[1]['pos'][0]-x, 60)
+
+    def test_the_dragon_carries_one_trainer(self):
+        f = field(form='gyarados')
+        put(f, 0, TOWN, 26, 37)
+        put(f, 1, TOWN, 25, 37)
+        ride(f)
+        self.assertIsNone(f.join_offer(1))
+
+    def test_a_solo_companion_always_comes_along(self):
+        for form in RIDES:
+            f = field(solo=True, form=form)
+            put(f, 0, TOWN, 26, 37)
+            put(f, 1, TOWN, 26, 36)
+            ride(f)
+            self.assertEqual(1, f.players[1]['ride']['seat'])
+            self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
+            self.assertEqual(SAND, f.players[1]['region'])
+
+
+class NeverStuck(unittest.TestCase):
+    def dry(self, f, i=0):
+        p = f.players[i]
+        self.assertNotIn('ride', p)
+        self.assertTrue(clear(p['pos'], p['region'], f.walls(i, p['region'])), p['pos'])
+        self.assertIn(cell(p['pos']), SHORE[p['region']]['main'])
+
+    def test_boxing_or_releasing_the_mount_on_the_water(self):
+        f = field()
+        afloat(f, SAND, 20, 43)
+        n = f.players[0]['ride']['n']
+        f.act(0, 'team', ['box', n])
+        run(f, .2)
+        self.assertNotIn(n, f.party[0])
+        self.dry(f)
+        self.assertIn('岸', f.notices[0][1])
+
+    def test_an_islet_without_a_mount_sends_you_back(self):
+        f = field()
+        put(f, 0, SAND, 25, 42)
+        run(f, .3)
+        self.assertEqual((25, 42), cell(f.players[0]['pos']))
+        f.act(0, 'team', ['box', f.party[0][-1]])
+        run(f, .3)
+        self.dry(f)
+
+    def test_teleports_and_scenes_put_the_mount_away(self):
+        f = field()
+        afloat(f, SAND, 20, 43)
+        f.players[0].update(region=TOWN, pos=center(*sign_landing(TOWN)))
+        run(f, .2)
+        self.dry(f)
+        afloat(f, BAY, 20, 43)
+        with mock.patch.object(f, 'bay_held', lambda i: i == 0):
+            f.tick_mounts(.05)
+        self.dry(f)
+
+    def test_battle_keeps_the_seat(self):
+        f = field()
+        r = afloat(f, LAKE, 20, 16)
+        run(f, .2)
+        m = f.spawn(LAKE, center(22, 16), 'goldeen')
+        m.update(key='goldeen', level=2, rank=1, water=True, manner='drift', hour='any', wind=0, next=f.now+99)
+        r['v'] = 100
+        self.assertIsNotNone(f.capture(0, m))
+        with mock.patch('encounter.Match'):
+            f.act(0, 'challenge', m['id'])
+            self.assertIsInstance(f.fights[0], Encounter)
+            at = list(r['at'])
+            run(f, 2, axis=(1, 0))
+            self.assertLess(math.dist(at, r['at']), 40)
+            f.fights[0].game.joined = False
+            f.finish(0, 'victory')
+        f.act(0, 'ok', None)
+        run(f, .2)
+        self.assertEqual('ride', f.players[0]['ride']['ph'])
+        self.assertIn(m['id'], f.wild)
+        self.assertGreater(m['down'], f.now)
+        self.assertTrue(f.capture(0, m).down)
+
+    def test_walking_actions_are_ignored_on_the_water(self):
+        f = field()
+        afloat(f, LAKE, 33, 28)
+        for action, value in (('sneak', None), ('site', 'lake_shore'), ('interact', 0), ('interact', [20, 16]), ('sign', 0)):
+            f.act(0, action, value)
+        self.assertIsNone(f.walk_to[0])
+        self.assertFalse(f.players[0]['sneak'])
+
+    def test_garbage_from_a_client_is_harmless(self):
+        f = field()
+        for value in ({'ride': None}, {'ride': 5}, {'ride': 'off'}, {'ride': 'find', 'id': 7}, {'ride': 'find', 'id': []}, {'ride': 'fish'},
+                      {'ride': 'join'}, {'ride': 'pet'}, {'ride': {}}):
+            f.act(0, 'interact', value)
+        afloat(f, LAKE, 20, 16)
+        for value in ({'ride': []}, {'ride': 'on'}, {'ride': 'find', 'id': {}}, {'ride': 'join'}):
+            f.act(0, 'interact', value)
+        for value in ([float('nan'), 1], None, [1], ['a', 'b'], [10**9, -5]):
+            f.act(0, 'move', value)
+        f.act(0, 'approach', 'x')
+        run(f, .3)
+        self.assertEqual('ride', f.players[0]['ride']['ph'])
+
+
+class Encounters(unittest.TestCase):
+    def test_life_gathers_around_riders_and_leaves_with_them(self):
+        f = field()
+        afloat(f, LAKE, 20, 16)
+        run(f, 25)
+        swim = [m for m in f.local[LAKE].values() if m.get('water')]
+        self.assertGreaterEqual(len(swim), 5)
+        self.assertLessEqual(len(swim), mounts.LIFE_COUNT)
+        for m in swim:
+            self.assertTrue(seas.floats(LAKE, m['pos']))
+        # 岸上的人够不着水里的；只有骑在水上的人能对战、投球。
+        put(f, 1, LAKE, 12, 28)
+        for m in swim:
+            self.assertIsNone(f.capture(1, dict(m, pos=list(f.players[1]['pos']))))
+        put(f, 0, LAKE, 30, 38)
+        run(f, 25)
+        self.assertEqual([], [m for m in f.local[LAKE].values() if m.get('water')])
+
+    def one(self, f, manner, form, dx):
+        x, y = f.players[0]['ride']['at']
+        z = f.players[0]['region']
+        m = f.spawn(z, [x+dx, y], form)
+        m.update(key=form, water=True, manner=manner, hour='any', wind=6, next=0, home=[x+dx, y])
+        return m
+
+    def test_shy_curious_and_playful(self):
+        for manner, form in (('shy', 'horsea'), ('follow', 'goldeen'), ('bump', 'magikarp')):
+            f = field()
+            r = afloat(f, LAKE, 20, 17)
+            f.sea_next[LAKE] = 1e9
+            m = self.one(f, manner, form, 100)
+            d = []
+            for _ in range(120):
+                f.tick(.05)
+                d.append(math.dist(m['pos'], r['at']))
+            if manner == 'shy':
+                self.assertGreater(max(d), 160)
+            elif manner == 'follow':
+                self.assertLess(min(d), 85)
+            else:
+                self.assertGreater(r['hit'], 0)
+
+    def test_night_life_is_different(self):
+        f = field()
+        for night, form in ((True, 'chinchou'), (False, 'chinchou')):
+            with mock.patch.object(f.life, 'night', lambda now, night=night: night):
+                r = [f.players[0]]
+                r[0].update(region=BAY, pos=center(20, 42))
+                keys = {m['key'] for m in (f.sea_spawn(BAY, r) for _ in range(60)) if m}
+            self.assertEqual(night, form in keys)
+            for m in list(f.local[BAY].values()):
+                if m.get('water'):
+                    f.take(m)
+
+    def test_finds_are_once_per_player_and_kept(self):
+        f = field()
+        afloat(f, TOWN, 30, 43)
+        run(f, .1)
+        self.assertEqual(['find', 'tide_bottle', 'bottle'], f.mount_view(0)['mount']['do'][0])
+        before = f.life.bags[0].get('bait', 0)
+        f.act(0, 'interact', {'ride': 'find', 'id': 'tide_bottle'})
+        f.act(0, 'interact', {'ride': 'find', 'id': 'tide_bottle'})
+        self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[0]['bait'])
+        self.assertIsNotNone(f.keepsake(0, 'sea_tide_bottle'))
+        self.assertNotIn('tide_bottle', f.mount_view(0)['mount']['finds'])
+        self.assertIn('tide_bottle', [q['id'] for q in f.sea_finds(1)] if f.players[1]['region'] == TOWN else ['tide_bottle'])
+
+    def test_fishing_from_its_back(self):
+        f = field()
+        afloat(f, LAKE, 20, 16)
+        f.act(0, 'interact', {'ride': 'fish'})
+        line = f.life.lines[0]
+        self.assertEqual('~', MAPS[LAKE]['rows'][line['y']][line['x']])
+        m = f.hook(0, 'poliwag', 5, 0)
+        self.assertTrue(seas.floats(LAKE, m['pos']))
+        self.assertIsNotNone(f.capture(0, m))
+
+
+class Town(unittest.TestCase):
+    """枫桥镇：小火车、小活动和骑乘互不打架；镇里的河不能骑。"""
+    def test_the_town_river_is_not_rideable(self):
+        z = Z('maple_bridge')
+        self.assertNotIn(z, SHORE)
+        f = field()
+        rows = MAPS[z]['rows']
+        banks = [(x, y) for y in range(1, HEIGHT-1) for x in range(1, WIDTH-1) if rows[y][x] in '.=+,' and
+                 any(rows[y+b][x+a] == '~' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        self.assertGreater(len(banks), 40)
+        for x, y in banks[::7]:
+            put(f, 0, z, x, y)
+            self.assertIsNone(f.mount_offer(0))
+            f.act(0, 'interact', {'ride': 'on'})
+            self.assertNotIn('ride', f.players[0])
+
+    def test_a_rider_cannot_board_the_train_or_start_a_game(self):
+        from maple_town import PLACES
+        self.assertFalse(set(PLACES) & set(SHORE))
+        f = field()
+        r = afloat(f, SAND, 20, 43)
+        for site in [k for k in __import__('journey').SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
+            f.act(0, 'site', site)
+            f.act(0, 'interact', {'site': site})
+        for key in ('a', 'b', 'x', ['hit', 'left']):
+            f.act(0, 'town', key)
+        self.assertEqual(([None, None], [None, None]), (list(f.town_ride), list(f.town_play)))
+        self.assertIs(r, f.players[0]['ride'])
+        # 真有哪条路把骑着的人送进了镇子，坐骑也会收起来，不会骑着上街。
+        f.players[0]['region'] = Z('maple_bridge')
+        run(f, .3)
+        self.assertNotIn('ride', f.players[0])
+
+    def test_nobody_mounts_from_the_train(self):
+        f = field()
+        put(f, 0, SAND, 36, 39)
+        self.assertIsNotNone(f.mount_offer(0))
+        f.town_ride[0] = dict(car=1, since=f.now)
+        self.assertIsNone(f.mount_offer(0))
+
+    def test_no_other_story_replaces_a_riding_method(self):
+        # 几条故事线都混进同一个 Field：名字撞了，后面的会悄悄被盖掉。
+        for name in vars(mounts.Mounts):
+            if not name.startswith('__'):
+                self.assertIs(getattr(Field, name), getattr(mounts.Mounts, name), name)
+
+
+class Saving(unittest.TestCase):
+    def reload(self, change=None, prepare=None, z=None, x=20, y=43, solo=False):
+        """真的写一份存档文件再读回来。change(快照) 可以先改一改，装成旧存档或坏存档。"""
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(folder)
+            r.game.solo = solo
+            f = r.game.field
+            f.solo = solo
+            f.tide_story['active'] = False
+            give(f, 0, 'lapras')
+            afloat(f, SAND if z is None else z, x, y)
+            if prepare:
+                prepare(f)
+            data = saves.snapshot(r)
+            if change:
+                change(data)
+            write_save(r.path, data)
+            back = restored(r.path)
+            saves.checkpoint(back)
+            return f, restored(r.path).game.field
+
+    def test_a_real_save_file_keeps_the_ride_the_walks_and_the_finds(self):
+        def prepare(f):
+            f.players[0]['ride']['v'] = 90
+            f.seen[0]['sea:sand_drift'] = 1
+            f.books[0][0]['walked'] = 87
+        for z, x, y in ((SAND, 20, 43), (TOWN, 30, 43), (LAKE, 24, 24)):
+            old, new = self.reload(prepare=prepare, z=z, x=x, y=y)
+            p = new.players[0]
+            self.assertEqual(('ride', 'lapras', 0), (p['ride']['ph'], p['ride']['form'], p['ride']['v']))
+            self.assertEqual((z, center(x, y), center(x, y)), (p['region'], p['pos'], p['ride']['at']))
+            self.assertEqual(87, new.books[0][0]['walked'])
+            self.assertNotIn('sand_drift', [d['id'] for d in new.sea_finds(0)] if z == SAND else [])
+            self.assertTrue(new.seen[0].get('sea:sand_drift'))
+            run(new, 1, axis=(1, 0))
+            self.assertGreater(new.players[0]['pos'][0], center(x, y)[0])
+
+    def test_a_solo_save_keeps_both_on_its_back(self):
+        old, new = self.reload(solo=True)
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in new.players])
+
+    def test_a_save_from_before_riding_loads(self):
+        def change(data):
+            for p in data['players']:
+                p.pop('ride', None)
+                p.pop('moor', None)
+            for book in data['data']['books']:
+                for mon in book:
+                    mon.pop('walked', None)
+        def ashore(f):
+            f.players[0].pop('ride')
+            f.players[0].update(region=TOWN, pos=center(30, 30))
+        old, new = self.reload(change, ashore)
+        self.assertNotIn('ride', new.players[0])
+        self.assertTrue(clear(new.players[0]['pos'], TOWN))
+        run(new, .5)
+
+    def test_a_save_that_lost_its_mount_comes_back_on_land(self):
+        def change(data):
+            for p in data['players']:
+                p.pop('ride', None)
+        old, new = self.reload(change)
+        self.assertIn(cell(new.players[0]['pos']), SHORE[SAND]['main'])
+
+    def test_the_ride_survives_a_save(self):
+        f = field()
+        r = afloat(f, SAND, 20, 43)
+        r['v'] = 80
+        players = json.loads(json.dumps(f.players))
+        g = field()
+        g.books, g.party = f.books, f.party
+        for p, q in zip(g.players, players):
+            p.update(q)
+        g.load_mounts()
+        self.assertEqual('ride', g.players[0]['ride']['ph'])
+        self.assertEqual(0, g.players[0]['ride']['v'])
+        self.assertEqual(center(20, 43), g.players[0]['pos'])
+        run(g, 1, axis=(1, 0))
+        self.assertGreater(g.players[0]['pos'][0], center(20, 43)[0])
+
+    def test_bad_or_stale_rides_go_ashore(self):
+        good = {}
+        for change in (dict(form='pidgey'), dict(n=99), dict(at=[1, 2]), dict(at='x'), dict(seat=1), dict(a=None), dict(a=float('nan')), dict(form=None)):
+            f = field()
+            afloat(f, SAND, 20, 43)
+            f.players[0]['ride'].update(change)
+            f.load_mounts()
+            self.assertNotIn('ride', f.players[0], change)
+            self.assertIn(cell(f.players[0]['pos']), SHORE[SAND]['main'], change)
+        for junk in (5, [], 'x', {}):
+            f = field()
+            afloat(f, SAND, 20, 43)
+            f.players[0]['ride'] = junk
+            f.load_mounts()
+            self.assertNotIn('ride', f.players[0])
+
+
+if __name__ == '__main__':
+    unittest.main()

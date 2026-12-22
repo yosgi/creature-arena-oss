@@ -196,7 +196,7 @@ class MapPlay:
                     self.rest[1] = None
                 continue
             axis = self.axis[i] and self.axis[i][2] > self.now and hypot(*self.axis[i][:2]) > .2
-            if axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i] or not self.play_near(i, r['id']):
+            if axis or self.paths[i] or self.fights[i] or self.results[i] or self.panel[i] or self.players[i].get('ride') or not self.play_near(i, r['id']):
                 self.play_stand(i)
         return self.roll_ball(dt)
 

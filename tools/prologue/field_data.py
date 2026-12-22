@@ -257,6 +257,8 @@ ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
 
 # 星落湖里游着的鱼（swimmers.py）：主游戏的冒险名单里没有，只在湖里看得到、钓得到。
 LAKE_SPECIES = {'goldeen','poliwag','horsea','staryu'}
+# 骑着伙伴出海才遇得到的（seas.LIFE）。
+LAKE_SPECIES |= {'tentacool','chinchou','corsola','qwilfish','mantine'}
 EXTRA = LAKE_SPECIES | {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther','farfetchd'}
 
 def species():

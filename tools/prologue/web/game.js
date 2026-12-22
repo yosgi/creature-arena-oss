@@ -1103,7 +1103,7 @@ function wildResult(a) {
       (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
     // 放生：一只一句「○○ 回到了 XX 的原野。」
     (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
-    (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+'趴在地上了。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
+    (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+(a.afloat?'没力气了，浮在水面上':'趴在地上了')+'。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
@@ -1911,8 +1911,9 @@ function padBadges(on) {
     }
   // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
   const act = [...next].find(([, key]) => key === 'A')?.[0]
+  // 骑在背上发呆时能做的（钓鱼、摸摸）只留在按钮上，不一直挂在头顶。
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)

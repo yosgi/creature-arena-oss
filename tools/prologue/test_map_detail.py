@@ -235,6 +235,15 @@ class Playing(unittest.TestCase):
             self.assertTrue(clear(g.players[0]['pos'], g.players[0]['region']), name)
 
 
+class Mounting(Playing):
+    def test_getting_on_a_mount_leaves_the_seat(self):
+        self.use('sand_drift')
+        self.assertTrue(self.f.rest[0])
+        self.f.players[0]['ride'] = dict(ph='on')
+        self.f.tick_play(.05)
+        self.assertIsNone(self.f.rest[0])
+
+
 class PlayingAlone(Playing):
     solo = True
 

@@ -340,7 +340,7 @@ class Life:
         self.hauls[i] = [self.hauls_serial,f.now,'mon',key,level,
                          '打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球',
                          partner_rarity(key,m['rank'])]
-        f.notice(i,FORMS[key]+'被拽上了岸！打倒它再投球。')
+        f.notice(i,FORMS[key]+('被拉到了跟前' if f.players[i].get('ride') else '被拽上了岸')+'！打倒它再投球。')
 
     def passage(self,f,i,point):
         for n,(name,a,b,dark) in enumerate(PASSAGES):

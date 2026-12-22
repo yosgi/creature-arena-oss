@@ -3,6 +3,8 @@
 1. 死角：能站人、却走不到任何出入口的格子（掉进去就出不来）。
 2. 卡墙：像人一样推着摇杆（只有十六个方向，看着前方几格走），从每个出入口走到其他出入口和剧情点，
    一秒多没有前进就记下来。用的是游戏真正的走路代码（wild.round_corner / step_player）。
+3. 水上（骑乘）：每一处骑得到的水面都要游得到能下来的岸，拉普拉斯和暴鲤龙各查一遍；
+   再从一处岸边像人一样推着摇杆骑到别处的岸，用的是游戏真正的骑乘代码（mounts.tick_mount）。
 只读地图，不碰存档。看不见的墙（画面上是空地、实际走不过去）查不出来，要靠截图。"""
 import math
 import sys
@@ -88,7 +90,100 @@ def audit(z):
                 r = walk(z, rows, a, b)
                 if r is False:cut.append((a, b))
                 elif r:stuck[r] += 1
-    return pockets(rows, doors), stuck, cut
+    # 水里的小岛本来就只有骑着才到得了，不算死角。
+    import seas
+    return [h for h in pockets(rows, doors) if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
+
+
+def sea_field():
+    """一位训练家，带着两只坐骑。"""
+    from encounter import member
+    from field_data import ROOT
+    from session import Adventure
+    game = Adventure()
+    game.solo = True
+    game.open_picker()
+    game.choose(0, [0])
+    f = game.field
+    f.tide_story['active'] = False
+    f.panel[:] = [None, None]
+    for form in ('lapras', 'gyarados'):
+        f.add_mon(0, dict(member(ROOT[form], 20, 0), form=form, bond=form))
+        f.gains[0] = None
+    return f
+
+
+def steer(f, z, form, start, goal):
+    """从水面 start 推着摇杆骑到 goal。返回 (怎么了, 位置)；顺利到达是 None，没有路是 False。"""
+    import seas
+    from mounts import RIDES
+    wild = RIDES[form]['wild']
+    way = seas.sea_route(z, start, goal, wild)
+    if not way:
+        return False
+    n = next(n for n in f.party[0] if f.books[0][n]['form'] == form)
+    p = f.players[0]
+    p.update(region=z, pos=list(start))
+    aim = math.atan2(way[-1][1]-start[1], way[-1][0]-start[0])
+    p['ride'] = f.seat(p, form, n, 0, list(start), aim, f.books[0][n])
+    p['ride'].update(ph='ride', k=1)
+    f.players[1].pop('ride', None)
+    r, t, mark, moved = p['ride'], 0, list(start), 0
+    limit = 12+4*sum(math.dist(a, b) for a, b in zip([start]+way[::-1], way[::-1]))/RIDES[form]['speed']
+    while math.dist(r['at'], goal) > 30:
+        while len(way) > 1 and (math.dist(r['at'], way[-1]) < 8 or seas.straight(z, r['at'], way[-2], wild)):
+            way.pop()
+        if r['z'] != z:
+            return '游到隔壁去了', cell(r['at'])
+        if math.dist(r['at'], mark) > 10:
+            mark, moved = list(r['at']), t
+        if t-moved > 2.5:
+            return '推不动', cell(r['at'])
+        if t > limit:
+            return '绕圈', cell(r['at'])
+        u, v = way[-1]
+        a = round(math.atan2(v-r['at'][1], u-r['at'][0])*8/math.pi)*math.pi/8
+        f.axis[0] = (math.cos(a), math.sin(a), f.now+1)
+        f.tick_mount(0, DT)
+        t += DT
+    return None
+
+
+def audit_water(z, f):
+    """返回 [(坐骑, 下不来的水面数, 卡住的地方, 没有路的两处)]。
+    被急流隔开、只有暴鲤龙进得去的水面，拉普拉斯到不了，不算它的。"""
+    import seas
+    from mounts import RIDES
+    out = []
+    f.players[0]['region'] = z
+    for form, ride in RIDES.items():
+        nodes = {n for n in seas.nodes(z) if ride['wild'] or not seas.rough(z, seas.node_pos(n))}
+        docks = {n for n in nodes if f.land_spot(0, seas.node_pos(n))}
+        # 从隔壁的海游进来的地方也要查。
+        doors = {n for n in nodes if n[0] == 0 and seas.side_of(z, -1) or n[0] == 2*seas.WIDTH-1 and seas.side_of(z, 1)}
+        seen, todo = set(docks), deque(docks)
+        while todo:
+            i, j = todo.popleft()
+            for n in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):
+                if n in nodes and n not in seen:
+                    seen.add(n)
+                    todo.append(n)
+        # 互相离得最远的几处停靠点，两两骑一趟。
+        far = [min(docks)] if docks else []
+        while docks and len(far) < 7:
+            far.append(max(docks, key=lambda n: min(math.dist(n, m) for m in far)))
+        stuck, cut = Counter(), []
+        for a in far:
+            for b in far:
+                if a != b:
+                    r = steer(f, z, form, seas.node_pos(a), seas.node_pos(b))
+                    if r is False:
+                        cut.append((a, b))
+                    elif r:
+                        stuck[r] += 1
+        out.append((form, len(doors-seen)+(len(nodes-seen) if ride['wild'] else 0), dict(stuck), cut))
+    f.players[0].pop('ride', None)
+    return out
 
 
 if __name__ == '__main__':
@@ -101,3 +196,8 @@ if __name__ == '__main__':
             print(f'{rid}：死角 {[(len(h), h[0]) for h in holes]}　卡墙 {dict(stuck)}　走不到 {cut[:4]}', flush=True)
         else:
             print(f'{rid}：没有问题', flush=True)
+        import seas
+        if rid in seas.SEAS:
+            for form, lost, stuck, cut in audit_water(z, sea_field()):
+                bad = lost or stuck or cut
+                print(f'  水上 {form}：'+(f'下不来 {lost}　卡住 {stuck}　没有路 {cut[:4]}' if bad else '没有问题'), flush=True)

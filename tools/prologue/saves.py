@@ -261,6 +261,8 @@ def restore(r,key):
     f.load_valley()
     # 道馆换过样子（gymLayout 1 → 2）：旧存档里站在屋里的人从门口进；机关走到一半的也回到门口。
     f.gym_restore(v.get('gymLayout',0)<2)
+    # 骑乘：旧存档没有 ride；还能接着骑的停在原来的水面上，对不上的由下面的 unstick 送回岸上。
+    f.load_mounts()
     try:
         f.unstick()
     except Exception:
@@ -272,6 +274,8 @@ def restore(r,key):
         if type(m.get('region')) is not int or not 0<=m['region']<OUTDOORS:continue
         # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
         # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
+        # 水里的伙伴不跟着存档走，下次下水再来。
+        if m.get('water'):continue
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
         # 赤岩谷的旧村子里不再有野生伙伴，旧存档里正好在那儿的不放回去。
         if m['region']==VALLEY and in_village(m['pos']):continue

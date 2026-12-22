@@ -63,6 +63,8 @@ from map_play import MapPlay
 from gyms import Gyms
 # 进地图时的小标题（titles.py）。
 import titles
+# 骑着伙伴下水（mounts.py，水域数据在 seas.py）。
+import mounts
 # 沉船湾：烧起来的渔村（bay_story.py）。
 from bay_story import BayStory, PANELS as BAY_PANELS, BAY
 # 赤岩谷《没有影子的村庄》：村子和墙基两种样子、两种结局（valley_story.py）。
@@ -100,6 +102,7 @@ WORLD['bends'] = [link_bend(a,b) for a,b in WORLD['links']]
 # 稳定区域 ID，下标与 zones + rooms 的运行时下标一致（客户端仍按整数下标通信）。
 WORLD['regionIds'] = list(REGION_IDS)
 WORLD['titles'] = titles.public()
+WORLD['mounts'] = mounts.public()
 
 
 # 两人各拿一半的证据：按房间 ID。
@@ -198,7 +201,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles):
+class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, SchoolStory, BayStory, ValleyStory, MapleTown, titles.MapTitles, mounts.Mounts):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -263,6 +266,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         self.init_ch5()
         self.init_gyms()
         self.init_school()
+        self.init_mounts()
         self.init_north()
     def populate_wild_day(self,z):
         """Generate one shared population for a game date, without guaranteed species."""
@@ -288,7 +292,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             return
         for m in list(self.local[z].values()):
             # Fishing and habitat discoveries have their own lifecycle.
-            if m.get('hooked') or m.get('habitat') is not None:
+            if m.get('hooked') or m.get('habitat') is not None or m.get('water'):
                 continue
             self.downed.discard(m['id'])
             self.take(m)
@@ -390,7 +394,8 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         p = self.players[i]
         a,b = p['pos'],m['pos']
         d = math.dist(a,b)
-        if m['region'] != p['region'] or d > 102 or not visible(a,b,p['region']):
+        afloat = self.within(i,m)
+        if m['region'] != p['region'] or d > 102 or not (visible(a,b,p['region']) if afloat is None else afloat):
             return None
         gap = m['level'] - self.books[i][p['slot']]['level']
         if m['down'] > self.now:
@@ -438,6 +443,8 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         set_parties(fight.game,[[unit(self.books[i][n]) for n in fight.slots],[lineup[1]]])
         if self.sky in ('小雨','阵雨','雷雨'):
             fight.game.spec['terrain']='electric' if self.sky=='雷雨' else 'water'
+        if m.get('water'):
+            fight.game.spec['terrain']='water'
         shop.boost_battle(self,i,fight)
         if ally:self.enter_wild(1-i,fight,ai=True)
         self.changes[i] += 1
@@ -460,7 +467,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
                 self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or self.invite or
                 not isinstance(f,Encounter) or len(f.seats)!=1 or f.retreating or f.outcome or f.game.winner or
                 p['region']!=other['region'] or self.fog_apart() or math.dist(p['pos'],other['pos'])>110 or
-                not visible(p['pos'],other['pos'],p['region'])):
+                not (p.get('ride') and other.get('ride') or visible(p['pos'],other['pos'],p['region']))):
             return None
         return f
 
@@ -537,7 +544,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             if not m: continue
             self.take(m)
             if m['down_by'] is not None:
-                self.notice(m['down_by'],FORMS[m['key']]+('扑通一声跳回了水里。' if m.get('hooked') else '爬起来跑进了草丛。'))
+                self.notice(m['down_by'],FORMS[m['key']]+('扑通一声跳回了水里。' if m.get('hooked') or m.get('water') else '爬起来跑进了草丛。'))
 
     def finish(self,i,outcome):
         fight = self.fights[i]
@@ -587,7 +594,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             if outcome!='retreat':
                 self.results[seat]=dict(kind='wildResult',result=outcome,key=m['key'],level=m['level'],
                     before=before,after=after,gained=after['xp']-before['xp'],coins=coins,refill=refill,
-                    teammates=teammates,down=DOWN_SECONDS if outcome=='victory' and seat in m['down_team'] else 0,
+                    teammates=teammates,down=DOWN_SECONDS if outcome=='victory' and seat in m['down_team'] else 0,afloat=bool(m.get('water')),
                     downId=m['id'],**self.growth_result(seat,growth,share_rule() if outcome=='victory' else NO_XP.get(outcome,'')))
 
     async def advance(self,i):
@@ -882,6 +889,7 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
             return
         if self.gym_act(i,action,value):return
+        if self.ride_act(i,action,value):return
         if action=='joinWild':return self.join_wild(i,value)
         if action=='fish':
             return self.life.fish(self,i,value)
@@ -1060,6 +1068,8 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
             # 趴下的、刚钓上岸的都待在原地。
             m['emote']=0
             return
+        if m.get('water'):
+            return self.swim(m,near,dt)
         x,y = m['pos']
         if m['next'] <= self.now:
             dx,dy = x-near['pos'][0], y-near['pos'][1]
@@ -1107,8 +1117,9 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         self.tick_bay()
         self.tick_valley()
         self.tick_town(dt)
+        self.tick_mounts(dt)
         for i,p in enumerate(self.players):
-            if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_hold(i) or self.gym_held(i):
+            if self.lake_rides[i] or self.bay_held(i) or self.valley_watching(i) or self.town_hold(i) or self.gym_held(i) or p.get('ride'):
                 continue
             x,y = p['pos']
             z=p['region']
@@ -1196,6 +1207,8 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
         z = p['region']
         if z >= OUTDOORS:
             return None
+        if p.get('ride'):
+            return self.hook_afloat(i,key,level,rank)
         cx,cy = cell(p['pos'])
         walls = self.wild_walls(z)
         spots = [center(cx+dx,cy+dy) for dx,dy in ((-1,0),(1,0),(-1,-1),(1,-1),(0,-1),(-1,1),(1,1),(0,1))]
@@ -1253,7 +1266,9 @@ class Field(Gyms, NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, Ch
                                0 if down else m.get('emote',0),
                                # 17 刚钓上岸（1 自己钓的，2 好友钓的）
                                (1 if m['owner']==i else 2) if m.get('hooked') else 0,
-                               difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
+                               difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally),
+                               # 19 在水里（远处只看得到影子）
+                               int(bool(m.get('water')))])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
         return self.fog_mask(i, dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gym=self.gym_scene(i), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),

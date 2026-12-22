@@ -1,0 +1,924 @@
+"""骑乘：先做水面上的两只，拉普拉斯和暴鲤龙。设计见 story_mounts.md，水域数据在 seas.py。
+
+状态都挂在玩家身上，跟着玩家一起广播、一起存档：
+  p['ride']  正骑着：form 形态、n 伙伴册编号（驾驭的人才有）、seat 0 在前 / 1 在后、z 区域、at 坐骑位置、
+             a 朝向（弧度，0 朝东、顺时针）、v 速度、ph on 上来 / ride 骑行 / off 下去、t 这一段的开始时刻、k 进度 0..1、
+             hit 撞了几下、act [编号, 'pet' | 'wave' | 'look']
+  p['moor']  刚下来，坐骑还停在岸边：form、shiny、at、face、z、until
+旧存档没有这两项，读进来就是没在骑。
+
+以后加陆地坐骑：RIDES 里加一行 kind='land'，手感参数照填；要新写的是「哪里能骑」（这里用 seas 的那几处）和上下鞍的落点。"""
+import math
+
+import seas
+import shop
+from regions import MAPS, PASSABLE, TILE, LAKE_ISLAND, Z, center, cell, clear, sign_landing
+
+NEED = 150              # 非剧情的伙伴一起走这么多格以后才肯让人骑
+CHUNK = 30              # 每走这么多格记一次，免得伙伴册每帧都在变
+MOUNT_TIME, LEAVE_TIME = 1.15, .6
+REACH = 72              # 离水多近能叫坐骑过来
+MOOR_NEAR = 112          # 停在旁边等着的坐骑，这么近能摸到
+LAND_REACH = 50         # 离岸多近能下去
+MOOR_TIME = 7
+LIFE_COUNT = 9          # 一片海同时有几只水里的伙伴
+TURN_BACK = 2.2         # 要拐的角度比这大就先收住再掉头
+
+# 手感：speed 最快（像素/秒，走路 90），accel 起步，brake 收住，turn 每秒能转多少弧度，glide 松手后速度每秒衰减的快慢。
+RIDES = {
+    'lapras': dict(kind='water', speed=122, accel=88, brake=150, turn=2.9, glide=1.25, seats=2, wild=False,
+                   text='背着两个人慢慢游，停下来还能在它背上钓鱼。'),
+    'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=1, wild=True,
+                     text='游得很快，急流和漩涡也拦不住它。背上只坐得下一位训练家。'),
+}
+BAY = Z('shipwreck_bay')
+LAKE = Z('starfall_lake')
+# 骑着的时候不理会的操作：都是要在地上走过去、或者站在地上才做的事。
+GROUNDED = {'sneak', 'site', 'skill', 'sign', 'warp', 'fly', 'shortcut', 'meet', 'rest', 'rescue'}
+
+ELBOW = 50              # 水里的伙伴和坐骑之间至少留这么宽
+
+
+def roomy(z, at):
+    """水里的伙伴待得下：脚下和身子后面都是水，不会看着像坐在小岛上。"""
+    return seas.open_water(z, at) and seas.open_water(z, (at[0], at[1]-14)) and not seas.rough(z, at)
+
+
+def wrap(a):
+    return (a+math.pi) % (2*math.pi)-math.pi
+
+
+def facing(a):
+    """弧度（0 朝东、顺时针）换成八个朝向（0 朝南、2 朝西、4 朝北、6 朝东）。"""
+    return round(math.atan2(-math.cos(a), math.sin(a))*4/math.pi) % 8
+
+
+def ready(mon):
+    """这只伙伴肯不肯让人骑：剧情里结伴的一开始就肯，别的要一起走一段。"""
+    return bool(mon.get('bond') or mon.get('walked', 0) >= NEED)
+
+
+def public():
+    from field_data import ROOT, LINES
+    # 还没长成能骑的样子的：伙伴页说一声进化以后可以骑。
+    later = {step: form for form in RIDES for step in LINES[ROOT[form]] if LINES[ROOT[form]].index(step) < LINES[ROOT[form]].index(form)}
+    return dict(later=later, rides={k: dict(kind=v['kind'], text=v['text'], seats=v['seats']) for k, v in RIDES.items()},
+                need=NEED, finds={f['id']: [Z(f['zone']), f['x'], f['y'], f['look']] for f in seas.FINDS}, **seas.world())
+
+
+def flood(z, start, walls=()):
+    """从一格出发走得到的所有格子。"""
+    rows = MAPS[z]['rows']
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for p in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if p not in seen and p not in walls and 0 <= p[1] < len(rows) and 0 <= p[0] < len(rows[0]) and rows[p[1]][p[0]] in PASSABLE:
+                seen.add(p)
+                todo.append(p)
+    return seen
+
+
+def _shore():
+    """每片海能下脚的地：从路牌走得到的（mainland），和只有水路能到的小岛（islet）。"""
+    out = {}
+    for rid in seas.SEAS:
+        z = Z(rid)
+        isles = set()
+        for x, y, w, h in seas.ISLETS.get(rid, ()):
+            isles |= {(x+i, y+j) for i in range(w) for j in range(h)}
+        out[z] = dict(main=flood(z, sign_landing(z)), isle=isles, story=flood(z, LAKE_ISLAND) if rid == 'starfall_lake' else set())
+    return out
+
+
+SHORE = _shore()
+_spots = {}
+
+
+class Mounts:
+    def init_mounts(self):
+        self.mount_walk = {}                 # (座位, 编号) -> 还没记进伙伴册的步数（格）
+        self.mount_last = [None, None]       # 上一刻的位置，用来数步子
+        self.sea_goal = [[], []]             # 点水面时要去的一串点（先走最后一个）
+        self.sea_said = [{}, {}]             # 同一句提示隔一阵才说一次
+        self.sea_next = {}                   # 区域 -> 下一只水里的伙伴什么时候来
+        self.sea_empty = {}                  # 区域 -> 没有人在水上多久了
+
+    # ---- 谁能骑、在哪骑 ----
+    def mount_ready(self, i, wild=None):
+        """队伍里第一只现在能骑下水的伙伴：(编号, 伙伴)；没有返回 None。"""
+        for n in self.party[i]:
+            mon = self.books[i][n]
+            ride = RIDES.get(mon.get('form'))
+            if ride and ride['kind'] == 'water' and not mon.get('released') and ready(mon) and (wild is None or ride['wild'] == wild):
+                return n, mon
+        return None
+
+    def mount_busy(self, i):
+        return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or
+                    self.staff_approach[i] or self.players[i].get('battling') or self.lake_rides[i] or self.bay_held(i) or self.town_busy(i))
+
+    def water_spot(self, z, pos, wild=False):
+        """站在这里，坐骑会停到哪：离得最近、身体放得下的水面。"""
+        key = (z, cell(pos), wild)
+        if key not in _spots:
+            field = seas.nodes(z)
+            i, j = seas.node(center(*key[1]))
+            near = [(math.dist(seas.node_pos((a, b)), center(*key[1])), (a, b))
+                    for a in range(i-6, i+7) for b in range(j-6, j+7) if (a, b) in field]
+            near = [(d, n) for d, n in near if d <= REACH and (wild or not seas.rough(z, seas.node_pos(n)))]
+            _spots[key] = seas.node_pos(min(near)[1]) if near else None
+        spot = _spots[key]
+        return list(spot) if spot else None
+
+    def mount_shut(self, i):
+        """这片水现在为什么不能骑；可以骑返回空串。"""
+        z = self.players[i]['region']
+        if z == BAY and not self.bay_calm():
+            return '海面上还翻着浪，它不敢下水。先把村子里的事弄明白吧。'
+        return ''
+
+    def mount_offer(self, i):
+        """站在岸边时能不能叫坐骑过来：(编号, 伙伴, 停靠点)。"""
+        p = self.players[i]
+        z = p['region']
+        if z not in SHORE or p.get('ride') or self.solo and i or self.mount_busy(i):
+            return None
+        found = self.mount_ready(i)
+        if not found:
+            return None
+        n, mon = found
+        spot = self.water_spot(z, p['pos'], RIDES[mon['form']]['wild'])
+        return (n, mon, spot) if spot else None
+
+    def dry_land(self, i, z):
+        """现在从路牌走得到的地。被剧情路障、小树、大石头关起来的角落不算，免得靠了岸却走不出去。"""
+        walls = frozenset(self.walls(i, z))
+        old = _dry.get(z)
+        if not old or old[0] != walls:
+            old = _dry[z] = walls, flood(z, sign_landing(z), walls)
+        return old[1]
+
+    def land_spot(self, i, at, skip=()):
+        """从这里能踩上去的地：最近的一格能站人、走得出去的岸。"""
+        z = self.players[i]['region']
+        shore = SHORE.get(z)
+        if not shore:
+            return None
+        x, y = cell(at)
+        main = self.dry_land(i, z)
+        best = None
+        for a in range(x-2, x+3):
+            for b in range(y-2, y+3):
+                if (a, b) in skip or not ((a, b) in main or (a, b) in shore['isle'] or
+                                          (a, b) in shore['story'] and self.lake_cleared()):
+                    continue
+                d = math.dist(center(a, b), at)
+                if d <= LAND_REACH and (best is None or d < best[0]):
+                    best = d, (a, b)
+        return best and best[1]
+
+    def shore_home(self, i, at=None):
+        """离得最近、能走回路上的岸。坐骑忽然不在了，就把人送到这里。"""
+        p = self.players[i]
+        z = p['region']
+        at = at or p['pos']
+        return center(*min(self.dry_land(i, z), key=lambda s: math.dist(center(*s), at)))
+
+    def sea_say(self, i, key, text, wait=6):
+        if self.sea_said[i].get(key, -99) <= self.now:
+            self.sea_said[i][key] = self.now+wait
+            self.notice(i, text)
+
+    def mount_name(self, form):
+        from field_data import FORMS
+        return FORMS[form]
+
+    # ---- 上来、下去 ----
+    def mount_up(self, i):
+        p = self.players[i]
+        offer = self.mount_offer(i)
+        if not offer:
+            return
+        why = self.mount_shut(i)
+        if why:
+            return self.notice(i, why)
+        n, mon, spot = offer
+        self.stop(i)
+        p['sneak'] = False
+        face = round(math.atan2(p['pos'][1]-spot[1], p['pos'][0]-spot[0]), 2)
+        moor = p.pop('moor', None)
+        # 停着等人的时候侧着身子：背离岸近，好上。
+        a = round(face+math.pi/2, 2)
+        p['ride'] = self.seat(p, mon['form'], n, 0, spot, a, mon)
+        # 刚才停在旁边等着的，就从那里游过来；不然从水底浮上来。
+        near = moor and moor['form'] == mon['form'] and moor['z'] == p['region'] and math.dist(moor['at'], spot) < 180
+        if near:
+            p['ride']['glide'] = moor['at']
+        p['ride']['swim'] = int(not near)
+        if self.solo:
+            q = self.players[1]
+            if q['region'] == p['region'] and not self.fights[1]:
+                self.stop(1)
+                if math.dist(q['pos'], p['pos']) > 100:
+                    q['pos'] = self.companion_landing(p['pos'], p['region'], 1)
+                q.pop('moor', None)
+                q['ride'] = self.seat(q, mon['form'], None, 1, spot, a, mon)
+        self.want_save = True
+
+    def seat(self, p, form, n, seat, at, a, mon=None):
+        return dict(form=form, n=n, shiny=bool(mon and mon.get('shiny')), seat=seat, z=p['region'], at=[round(v, 1) for v in at],
+                    a=a, v=0, ph='on', t=self.now, k=0, hit=0, act=[0, ''], swim=0, **{'from': [round(v, 1) for v in p['pos']]})
+
+    def mount_join(self, i):
+        """坐到好友的拉普拉斯背上。"""
+        host = self.join_offer(i)
+        if host is None:
+            return
+        q = self.players[host]
+        r = q['ride']
+        self.stop(i)
+        p = self.players[i]
+        p.pop('moor', None)
+        p['sneak'] = False
+        p['ride'] = self.seat(p, r['form'], None, 1, r['at'], r['a'])
+        p['ride']['shiny'] = r['shiny']
+
+    def join_offer(self, i):
+        p, q = self.players[i], self.players[1-i]
+        r = q.get('ride')
+        if (self.solo or p.get('ride') or not r or r['seat'] or r['ph'] != 'ride' or r['z'] != p['region'] or r['v'] > 45 or
+                RIDES[r['form']]['seats'] < 2 or self.mount_busy(i) or math.dist(r['at'], p['pos']) > 74):
+            return None
+        return 1-i
+
+    def rider_mate(self, i):
+        """和 i 坐在同一只背上的另一位；没有返回 None。"""
+        r, o = self.players[i].get('ride'), self.players[1-i].get('ride')
+        return 1-i if r and o and r['seat'] != o['seat'] and r['z'] == o['z'] and r['form'] == o['form'] else None
+
+    def mount_off(self, i):
+        p = self.players[i]
+        r = p['ride']
+        mate = self.rider_mate(i)
+        leaving = [i]+([mate] if mate is not None and r['seat'] == 0 else [])
+        for seat in leaving:
+            if self.fights[seat] or self.results[seat]:
+                return self.notice(i, '等好友打完这一场再靠岸吧。')
+        taken = []
+        for seat in leaving:
+            spot = self.land_spot(seat, r['at'], taken)
+            if spot is None and taken:
+                spot = taken[0]
+            if spot is None:
+                return self.sea_say(i, 'far', '再靠近岸边一点，才跳得上去。', 2)
+            taken.append(spot)
+        for seat, spot in zip(leaving, taken):
+            q = self.players[seat]
+            self.stop(seat)
+            self.sea_goal[seat] = []
+            q['ride'].update(ph='off', t=self.now, k=0, v=0, to=center(*spot))
+        self.want_save = True
+
+    def mount_drop(self, i, text='', home=False):
+        """坐骑忽然不在了（换下队伍、放生、传送走、读到坏数据）：不留在水上。"""
+        p = self.players[i]
+        r = p.pop('ride', None)
+        p.pop('moor', None)
+        self.sea_goal[i] = []
+        if home and p['region'] in SHORE:
+            self.stop(i)
+            p['pos'] = list(self.shore_home(i, r and r['at']))
+        if text:
+            self.notice(i, text)
+        self.want_save = True
+
+    def mount_sync(self, i):
+        """坐骑还在不在。返回还能不能接着骑。"""
+        p = self.players[i]
+        r = p.get('ride')
+        if not r:
+            return False
+        if r['z'] != p['region'] or math.dist(p['pos'], r['at']) > 130:
+            # 传送、剧情把人带走了：人已经在别处，只把坐骑收起来。
+            self.mount_drop(i)
+            return False
+        if r['seat'] == 1:
+            mate = self.players[1-i]
+            o = mate.get('ride')
+            if r['ph'] != 'off' and not (o and o['seat'] == 0 and o['form'] == r['form'] and o['z'] == r['z']):
+                self.mount_drop(i, '' if self.solo else '坐骑离开了，你先回到岸上。', True)
+                return False
+            return True
+        n = r['n']
+        ok = type(n) is int and n in self.party[i] and 0 <= n < len(self.books[i]) and not self.books[i][n].get('released') and \
+            self.books[i][n]['form'] == r['form']
+        if r['ph'] != 'off' and (not ok or self.bay_held(i) or self.lake_rides[i]):
+            mate = self.rider_mate(i)
+            name = self.mount_name(r['form'])
+            self.mount_drop(i, '' if ok else f'{name}先把你送回岸边，才去休息。', True)
+            if mate is not None:
+                self.mount_drop(mate, '' if ok or self.solo else f'{name}先把你送回岸边，才去休息。', True)
+            return False
+        return True
+
+    # ---- 操作 ----
+    def ride_act(self, i, action, value):
+        """act() 里最先问一声：骑着的时候的操作在这里处理。返回 True 表示已经处理完。"""
+        r = self.players[i].get('ride')
+        if action == 'interact' and isinstance(value, dict) and 'ride' in value:
+            self.ride_do(i, value.get('ride'), value.get('id'))
+            return True
+        if not r:
+            return False
+        if r['ph'] != 'ride':
+            # 上下的那一下不能插别的动作；菜单、整理队伍照常。
+            return action in GROUNDED or action in ('axis', 'move', 'approach', 'interact', 'throw', 'challenge', 'use')
+        if action == 'move':
+            if isinstance(value, list) and len(value) == 2 and all(type(n) is int for n in value):
+                self.stroll(i)
+                self.steer_to(i, [float(n) for n in value])
+            return True
+        if action == 'approach':
+            m = self.local[r['z']].get(value) if type(value) is int else None
+            if m and m.get('water'):
+                self.stop(i)
+                self.steer_to(i, list(m['pos']))
+            return True
+        if action == 'axis' and self.life.lines[i] and isinstance(value, list) and value[:2] != [0, 0]:
+            self.sea_goal[i] = []
+            return False
+        if action == 'axis':
+            if isinstance(value, list) and any(value[:2]):
+                self.sea_goal[i] = []
+            return False
+        return action in GROUNDED or action == 'interact'
+
+    def steer_to(self, i, goal):
+        """点水面：游过去。点在岸上就游到最近的水边。"""
+        host = i if self.players[i]['ride']['seat'] == 0 else None
+        if host is None:
+            return
+        r = self.players[i]['ride']
+        z = r['z']
+        wild = RIDES[r['form']]['wild']
+        if not seas.open_water(z, goal):
+            near = min(seas.nodes(z), key=lambda n: math.dist(seas.node_pos(n), goal))
+            goal = seas.node_pos(near)
+        self.sea_goal[i] = seas.sea_route(z, r['at'], goal, wild)
+
+    def ride_do(self, i, what, ident=None):
+        p = self.players[i]
+        r = p.get('ride')
+        if what == 'on':
+            return self.mount_up(i)
+        if what == 'join':
+            return self.mount_join(i)
+        if what == 'find':
+            return self.sea_pick(i, ident)
+        if what == 'pet' and not r:
+            moor = p.get('moor')
+            if moor and math.dist(moor['at'], p['pos']) < MOOR_NEAR:
+                moor.update(pet=moor.get('pet', 0)+1, until=self.now+MOOR_TIME)
+                self.players[i]['face'] = facing(math.atan2(moor['at'][1]-p['pos'][1], moor['at'][0]-p['pos'][0]))
+            return
+        if not r or r['ph'] != 'ride' or self.mount_busy(i):
+            return
+        if what == 'off':
+            return self.mount_off(i)
+        if what in ('pet', 'wave'):
+            if what == 'pet' and r['v'] > 20:
+                return
+            r['act'] = [r['act'][0]+1, what]
+            if what == 'pet' and r['seat'] == 1:
+                # 后面的人伸手拍拍，坐骑也会回头：反应画在前面那位的坐骑上。
+                mate = self.players[1-i].get('ride')
+                if mate:
+                    mate['act'] = [mate['act'][0]+1, 'look']
+            return
+        if what == 'fish' and r['v'] <= 30:
+            spot = self.fish_spot(r)
+            if spot:
+                self.stop(i)
+                self.life.cast(self, i, r['z'], *spot)
+
+    def fish_spot(self, r):
+        """坐在背上往哪抛竿：先朝着前面，前面不是水就换个方向。"""
+        x, y = cell(r['at'])
+        rows = MAPS[r['z']]['rows']
+        for turn in (0, 1, -1, 2, -2, 3, -3, 4):
+            a = r['a']+turn*math.pi/4
+            for far in (3, 2):
+                u, v = x+round(math.cos(a)*far), y+round(math.sin(a)*far)
+                if 0 <= v < len(rows) and 0 <= u < len(rows[0]) and rows[v][u] == '~':
+                    return u, v
+        return None
+
+    # ---- 水上、小岛上能找到的 ----
+    def sea_finds(self, i):
+        p = self.players[i]
+        rid = seas.sea(p['region'])
+        return [f for f in seas.FINDS if f['zone'] == rid and 'sea:'+f['id'] not in self.seen[i]]
+
+    def find_near(self, i):
+        p = self.players[i]
+        r = p.get('ride')
+        if self.solo and i or p['region'] not in SHORE:
+            return None
+        near = [(math.dist(center(f['x'], f['y']), p['pos']), f['id']) for f in self.sea_finds(i)
+                if (MAPS[p['region']]['rows'][f['y']][f['x']] == '~') == bool(r)]
+        near = [n for n in near if n[0] <= (48 if r else 40)]
+        return seas.FIND[min(near)[1]] if near else None
+
+    def sea_pick(self, i, ident):
+        f = self.find_near(i)
+        if not f or f['id'] != ident or self.mount_busy(i):
+            return
+        self.stop(i)
+        from life import ITEMS
+        p = self.players[i]
+        p['face'] = facing(math.atan2(center(f['x'], f['y'])[1]-p['pos'][1], center(f['x'], f['y'])[0]-p['pos'][0]))
+        name, cap, _ = ITEMS[f['item']]
+        bag = self.life.bags[i]
+        self.seen[i]['sea:'+f['id']] = '找到了'
+        left = max(0, bag.get(f['item'], 0)+f['count']-cap)
+        bag[f['item']] = min(cap, bag.get(f['item'], 0)+f['count'])
+        text = f"{name} +{f['count']-left}" if f['count'] > left else ''
+        if left:
+            # 背包装满的那几个折成金币，和钓鱼一样。
+            self.life.coins[i] += left*3
+            text += ('，' if text else '')+f'装不下的换成金币 +{left*3}'
+        self.life.hauls_serial += 1
+        self.life.hauls[i] = [self.life.hauls_serial, self.now, 'loot', f['item'], f['count'], text]
+        if f['page']:
+            self.keep(i, 'sea_'+f['id'], f['page'], f['text'])
+        self.record(i, f['page'] or f"在水上找到了{name}")
+        self.notice(i, f['text'])
+        self.want_save = True
+
+    # ---- 每一刻 ----
+    def tick_mounts(self, dt):
+        for i, p in enumerate(self.players):
+            self.mount_steps(i, p)
+            moor = p.get('moor')
+            if moor and (moor['z'] != p['region'] or moor['until'] < self.now and
+                         (math.dist(moor['at'], p['pos']) > MOOR_NEAR or moor['until']+14 < self.now)):
+                p.pop('moor')
+            if self.mount_sync(i) and p['ride']['seat'] == 0:
+                self.tick_mount(i, dt)
+        for i, p in enumerate(self.players):
+            if p.get('ride') and p['ride']['seat'] == 1:
+                self.tick_passenger(i)
+        self.tick_islets()
+        self.tick_sea_life()
+
+    def mount_steps(self, i, p):
+        """没有剧情交情的伙伴：一起走一段路，它才肯让人骑。"""
+        last, here = self.mount_last[i], (p['region'], *p['pos'])
+        self.mount_last[i] = here
+        if not last or last[0] != here[0] or p.get('ride'):
+            return
+        d = math.dist(last[1:], here[1:])
+        if not 0 < d < 60:
+            return
+        for n in self.party[i]:
+            mon = self.books[i][n]
+            if mon.get('form') not in RIDES or ready(mon):
+                continue
+            total = self.mount_walk.get((i, n), 0)+d/TILE
+            if total >= CHUNK:
+                mon['walked'] = mon.get('walked', 0)+CHUNK
+                total -= CHUNK
+                if ready(mon):
+                    self.notice(i, f"{self.mount_name(mon['form'])}伏低身子看着你。到了水边，它肯让你骑了。")
+                    self.record(i, f"{self.mount_name(mon['form'])}肯让我骑了")
+                    self.want_save = True
+            self.mount_walk[i, n] = total
+
+    def ride_phase(self, i, r):
+        """上来 / 下去的那一段。返回 True 表示还没到能骑的时候。"""
+        if r['ph'] == 'ride':
+            return False
+        p = self.players[i]
+        length = MOUNT_TIME if r['ph'] == 'on' else LEAVE_TIME
+        r['k'] = round(min(1, (self.now-r['t'])/length), 2)
+        a, b = (r['from'], r['at']) if r['ph'] == 'on' else (r['at'], r['to'])
+        # 上来先等坐骑游到跟前，后半段才起跳；下去是直接跳。
+        q = max(0, (r['k']-.52)/.48) if r['ph'] == 'on' else r['k']
+        p['pos'] = [u+(v-u)*q for u, v in zip(a, b)]
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        if dx or dy:
+            p['face'] = facing(math.atan2(dy, dx))
+        p['moving'] = True
+        if r['k'] < 1:
+            return True
+        if r['ph'] == 'on':
+            r.update(ph='ride', t=self.now)
+            r.pop('from', None)
+            r.pop('glide', None)
+            p['pos'] = list(r['at'])
+            p['face'] = facing(r['a'])
+            return False
+        p.pop('ride')
+        p.update(pos=list(r['to']), moving=False)
+        if r['seat'] == 0:
+            back = math.atan2(p['pos'][1]-r['at'][1], p['pos'][0]-r['at'][0])
+            p['moor'] = dict(form=r['form'], shiny=r['shiny'], at=self.moor_spot(r, p['pos']), a=r['a'], look=facing(back), z=r['z'],
+                             until=self.now+MOOR_TIME, pet=0, **{'from': r['at']})
+        self.want_save = True
+        return True
+
+    def moor_spot(self, r, pos):
+        """人下来以后，坐骑往外退一点等着：不挡住站在岸边的人，也不压在岸上。"""
+        z, at = r['z'], r['at']
+        wild = RIDES[r['form']]['wild']
+        i, j = seas.node(at)
+        field = seas.nodes(z)
+        best = None
+        for a in range(i-8, i+9):
+            for b in range(j-8, j+9):
+                if (a, b) not in field:
+                    continue
+                spot = seas.node_pos((a, b))
+                far = math.dist(spot, pos)
+                # 正南边最挡人：身子会盖住岸上的人，要退得更远。
+                need = 92 if spot[1] > pos[1] and abs(spot[0]-pos[0]) < 60 else 64
+                cost = math.dist(spot, at)+max(0, need-far)*4
+                if far < MOOR_NEAR-6 and (best is None or cost < best[0]) and seas.straight(z, at, spot, wild):
+                    best = cost, spot
+        return best[1] if best else list(at)
+
+    def tick_passenger(self, i):
+        p = self.players[i]
+        r = p['ride']
+        if self.ride_phase(i, r):
+            return
+        o = self.players[1-i].get('ride')
+        if not o:
+            return
+        r.update(at=o['at'], a=o['a'], v=o['v'], z=o['z'], hit=o['hit'])
+        p.update(pos=list(o['at']), face=facing(o['a']), moving=o['v'] > 6)
+
+    def tick_mount(self, i, dt):
+        p = self.players[i]
+        r = p['ride']
+        if self.ride_phase(i, r):
+            return
+        mate = self.rider_mate(i)
+        spec = RIDES[r['form']]
+        held = self.mount_busy(i) or mate is not None and self.mount_busy(mate) or \
+            mate is not None and self.players[mate]['ride']['ph'] != 'ride'
+        # 坐在前面的人掉线了，后面的人接手，不会一起漂在海上。
+        pilot = mate if self.offline[i] and mate is not None and not self.solo else i
+        axis = self.axis[pilot]
+        want = None
+        if not held and axis and axis[2] > self.now:
+            want = axis[0], axis[1]
+        elif not held and self.sea_goal[i]:
+            u, v = self.sea_goal[i][-1]
+            du, dv = u-r['at'][0], v-r['at'][1]
+            d = math.hypot(du, dv)
+            last = len(self.sea_goal[i]) == 1
+            if d < (10 if last else 20):
+                self.sea_goal[i].pop()
+            else:
+                k = min(1, max(.3, d/70)) if last else 1
+                want = du/d*k, dv/d*k
+        a, v = r['a'], r['v']
+        if want:
+            aim = math.atan2(want[1], want[0])
+            push = min(1, math.hypot(*want))
+            diff = wrap(aim-a)
+            top = spec['speed']*push*max(.22, math.cos(min(abs(diff), 1.35)))
+            if abs(diff) > TURN_BACK and v > spec['speed']*.35:
+                top = 0
+            # 越快越难拐：暴鲤龙全速时绕一个大弯，停下来能原地掉头。
+            rate = spec['turn']*(1.25-.35*v/spec['speed'])
+            a = wrap(a+max(-rate*dt, min(rate*dt, diff)))
+            step = (spec['accel'] if top > v else spec['brake'])*dt
+            v += max(-step, min(step, top-v))
+        else:
+            v *= math.exp(-(6 if held else spec['glide'])*dt)
+            if v < 5:
+                v = 0
+        flow = seas.current(r['z'], r['at'])
+        dx, dy = math.cos(a)*v*dt, math.sin(a)*v*dt
+        if flow and not held:
+            dx, dy = dx+flow[0]*46*dt, dy+flow[1]*46*dt
+        if dx or dy:
+            v = self.ride_step(i, r, dx, dy, v, spec, bool(want))
+        r.update(a=round(a, 3), v=round(v, 1))
+        p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
+
+    def ride_step(self, i, r, dx, dy, v, spec, pushing):
+        """在水上走一步：撞到岸顺着岸滑，进不去的急流停住，游到地图边就进相邻的海。返回新的速度。"""
+        z = r['z']
+        x, y = r['at']
+        side = 1 if x+dx > 64*TILE-16 else -1 if x+dx < 16 else 0
+        if side and dx*side > 0:
+            if self.sea_cross(i, r, side):
+                return v
+            r['at'] = [x, y]
+            return 0
+        def free(a, b):
+            if not seas.floats(z, (a, b)):
+                return False
+            if not spec['wild'] and seas.rough(z, (a, b)) and not seas.rough(z, (x, y)):
+                if pushing:
+                    name = self.mount_name(r['form'])
+                    tip = '让暴鲤龙来试试？' if self.mount_ready(i, True) else '要是有不怕急流的伙伴就好了。'
+                    self.sea_say(i, 'rough', f'{name}停住了，朝急流摇摇头。{tip}', 9)
+                return False
+            return True
+        if free(x+dx, y+dy):
+            r['at'] = [round(x+dx, 2), round(y+dy, 2)]
+            return v
+        if y+dy > 46*TILE+14 and pushing and dy > .3:
+            self.sea_say(i, 'deep', f"再往外就是看不到边的深海了。{self.mount_name(r['form'])}回头看看你，没有往前。", 25)
+        for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
+            if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
+                r['at'] = [round(x+a, 2), round(y+b, 2)]
+                # 贴着岸蹭过去：只剩沿岸的那一点速度。
+                part = (abs(a)+abs(b))/max(.01, math.hypot(dx, dy))
+                return min(v, max(v*.965, v*part))
+        slip = self.round_shore(free, x, y, dx, dy) if pushing else 0
+        if slip:
+            r['at'] = [round(x, 2), round(y+slip, 2)] if abs(dx) > abs(dy) else [round(x+slip, 2), round(y, 2)]
+            return max(min(v, 60), 40)
+        if v > 60:
+            r['hit'] += 1
+        return v*.35 if v > 60 else 0
+
+    @staticmethod
+    def round_shore(free, x, y, dx, dy):
+        """正对着岸角、小岛推过去：旁边不远就能绕开的话，顺着边滑过去。平直的岸就停在跟前。"""
+        side = abs(dx) > abs(dy)
+        ahead = math.copysign(14, dx if side else dy)
+        for k in range(4, 57, 4):
+            for sign in (1, -1):
+                at = (lambda go, off: (x+go, y+off)) if side else (lambda go, off: (x+off, y+go))
+                if free(*at(ahead, sign*k)) and all(free(*at(0, sign*n)) for n in range(4, k+1, 4)):
+                    return sign*min(k, max(1.5, math.hypot(dx, dy)))
+        return 0
+
+    def sea_cross(self, i, r, side):
+        """游到相邻的海。规矩和走路过门一样：故事还没开的地方不让去，只是在水上说一声。"""
+        z = r['z']
+        to = seas.beside(z, side)
+        name = self.mount_name(r['form'])
+        if to is None:
+            return False
+        if not self.gate_open(z, to) or self.school_shut(i, to):
+            self.sea_say(i, 'shut', f'{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。', 9)
+            return False
+        if to == BAY and not self.bay_calm():
+            self.sea_say(i, 'shut', f'沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。', 9)
+            return False
+        x = 17 if side > 0 else 64*TILE-17
+        mate = self.rider_mate(i)
+        for seat in [i]+([mate] if mate is not None else []):
+            q = self.players[seat]
+            q['region'] = q['ride']['z'] = to
+            q['ride']['at'] = [x, r['at'][1]]
+            q['pos'] = [x, r['at'][1]]
+            self.sea_goal[seat] = []
+            self.events[seat] = self.notices[seat] = None
+            self.changes[seat] += 1
+            if to not in self.visited[seat]:
+                self.visited[seat].append(to)
+        r['at'] = [x, r['at'][1]]
+        self.ensure_wild_day(to)
+        self.want_save = True
+        return True
+
+    def tick_islets(self):
+        """人在小岛上，能骑的伙伴却不在队伍里了：送回岸上，不会困在岛上。"""
+        for i, p in enumerate(self.players):
+            if p.get('ride') or p['region'] not in SHORE or self.solo and i or self.mount_busy(i):
+                continue
+            spot = cell(p['pos'])
+            wet = spot not in SHORE[p['region']]['isle'] and MAPS[p['region']]['rows'][spot[1]][spot[0]] == '~'
+            if wet or spot in SHORE[p['region']]['isle'] and not self.mount_ready(i) and self.join_offer(i) is None and not self.mate_afloat(i):
+                self.mount_drop(i, '' if wet else '能下水的伙伴不在队伍里。路过的渔船把你捎回了岸边。', True)
+                if self.solo:
+                    self.players[1].pop('ride', None)
+                    self.players[1]['pos'] = self.companion_landing(p['pos'], p['region'], 1)
+
+    def mate_afloat(self, i):
+        """好友正骑着拉普拉斯在附近：等他来接。"""
+        r = self.players[1-i].get('ride')
+        return bool(not self.solo and r and not self.offline[1-i] and r['z'] == self.players[i]['region'] and RIDES[r['form']]['seats'] > 1)
+
+    def sea_safe(self, i):
+        """读档时（skills.unstick）：骑在水上、或者在小岛上而且有伙伴能带他回来，就不用挪。"""
+        p = self.players[i]
+        return bool(p.get('ride')) or p['region'] in SHORE and cell(p['pos']) in SHORE[p['region']]['isle'] and \
+            (self.solo and i and self.sea_safe(0) or bool(self.mount_ready(i)))
+
+    def load_mounts(self):
+        """读档：还能接着骑就接着骑（停在水上、速度清零），对不上就收起来，由 unstick 挪回岸上。"""
+        def number(v):
+            return type(v) in (int, float) and math.isfinite(v)
+        for i, p in enumerate(self.players):
+            p.pop('moor', None)
+            r = p.get('ride')
+            if r is None:
+                p.pop('ride', None)
+                continue
+            good = isinstance(r, dict) and r.get('form') in RIDES and p['region'] in SHORE and r.get('seat') in (0, 1) and \
+                isinstance(r.get('at'), list) and len(r['at']) == 2 and all(map(number, r['at'])) and number(r.get('a')) and \
+                seas.open_water(p['region'], r['at'])
+            if good and r['seat'] == 0:
+                n = r.get('n')
+                good = type(n) is int and n in self.party[i] and self.books[i][n].get('form') == r['form'] and ready(self.books[i][n])
+            if not good:
+                p.pop('ride')
+                continue
+            p['ride'] = self.seat(p, r['form'], r.get('n') if r['seat'] == 0 else None, r['seat'], r['at'], r['a'], r)
+            p['ride'].update(ph='ride', k=1)
+            p['ride'].pop('from')
+            p.update(pos=list(r['at']), face=facing(r['a']), moving=False)
+        for i, p in enumerate(self.players):
+            r, o = p.get('ride'), self.players[1-i].get('ride')
+            if r and r['seat'] == 1 and not (o and o['seat'] == 0 and o['form'] == r['form'] and self.players[1-i]['region'] == p['region']):
+                p.pop('ride')
+        for i, p in enumerate(self.players):
+            if p['region'] not in SHORE or p.get('ride') or self.sea_safe(i):
+                continue
+            x, y = cell(p['pos'])
+            shore = SHORE[p['region']]
+            if (x, y) in shore['isle'] or MAPS[p['region']]['rows'][min(y, len(MAPS[p['region']]['rows'])-1)][min(x, seas.WIDTH-1)] == '~':
+                p['pos'] = list(self.shore_home(i))
+
+    # ---- 水里的伙伴 ----
+    def tick_sea_life(self):
+        """有人在水上时，那片海里才有东西游；人走了一阵就散。"""
+        for rid in seas.SEAS:
+            z = Z(rid)
+            riders = [p for p in self.players if p.get('ride') and p['region'] == z]
+            swim = [m for m in self.local[z].values() if m.get('water') and not m.get('hooked')]
+            if not riders:
+                if swim and self.sea_empty.setdefault(z, self.now+20) < self.now:
+                    for m in swim:
+                        if m['down'] <= self.now:
+                            self.take(m)
+                    self.sea_empty.pop(z)
+                continue
+            self.sea_empty.pop(z, None)
+            for m in swim:
+                # 夜里的和白天的换班：离人远的先走。
+                if m['down'] <= self.now and m['hour'] != 'any' and (m['hour'] == 'night') != self.life.night(self.now) and \
+                        min(math.dist(m['pos'], p['pos']) for p in riders) > 330:
+                    self.take(m)
+                    swim.remove(m)
+                    break
+            if len(swim) < LIFE_COUNT and self.sea_next.get(z, 0) <= self.now:
+                # 刚下水时一下子来几只，之后慢慢补。
+                if self.sea_spawn(z, riders, first=len(swim) < 5):
+                    self.sea_next[z] = self.now+(.05 if len(swim) < 5 else self.eco.uniform(3, 7))
+                else:
+                    self.sea_next[z] = self.now+1
+
+    def sea_spawn(self, z, riders, first=False):
+        night = self.life.night(self.now)
+        rows = [r for r in seas.LIFE[seas.sea(z)] if r[4] == 'any' or (r[4] == 'night') == night]
+        form, _, (low, high), deep, hour, rank, manner = self.eco.choices(rows, [r[1] for r in rows])[0]
+        field = sorted(seas.nodes(z)) if z not in _field else _field[z]
+        _field[z] = field
+        others = [m['pos'] for m in self.local[z].values() if m.get('water')]
+        for _ in range(24):
+            at = seas.node_pos(field[self.eco.randrange(len(field))])
+            d = min(math.dist(at, p['pos']) for p in riders)
+            if not (170 if first else 250) < d < 900 or not roomy(z, at) or any(math.dist(at, o) < 90 for o in others):
+                continue
+            far = seas.depth(z, at)
+            if deep == 'deep' and far < 2 or deep == 'shallow' and far > 2:
+                continue
+            m = self.spawn(z, at, form)
+            lead = max(self.books[i][self.players[i]['slot']]['level'] for i in range(2) if self.players[i] in riders)
+            # 队伍早就练起来了的，水里的也跟着大一点，不至于全是一碰就倒。
+            m.update(key=form, level=self.eco.randint(low, high)+min(6, max(0, (lead-high)//2)), rank=rank, water=True, manner=manner,
+                     hour=hour, wind=6, face=self.eco.randrange(8), next=self.now+self.eco.uniform(0, 2))
+            return m
+        return None
+
+    def within(self, i, m):
+        """够不够得着：水里的只有骑在水上的人够得着，别的照旧要看得见。"""
+        if m.get('water'):
+            r = self.players[i].get('ride')
+            return bool(r and r['ph'] == 'ride')
+        return None
+
+    def swim(self, m, near, dt):
+        """水里的伙伴怎么动：胆小的躲、好奇的跟、调皮的来撞一下、水母随水漂。"""
+        if m['down'] > self.now or m.get('hooked'):
+            m['emote'] = 0
+            m['velocity'] = (0, 0)
+            return
+        x, y = m['pos']
+        r = near.get('ride')
+        dx, dy = near['pos'][0]-x, near['pos'][1]-y
+        d = math.hypot(dx, dy) or 1
+        if m['next'] <= self.now or r and m['manner'] != 'drift' and d < 150 and m['next']-self.now > .35:
+            rng = self.eco
+            m['emote'] = 0
+            hold = rng.uniform(1.4, 3)
+            if r and m['manner'] == 'shy' and d < 125 and m['wind'] > 0:
+                # 逃得过一时，逃不了太久：累了就停下来喘气，追得上。
+                self.run(m, -dx, -dy, 104)
+                m['wind'] -= 1
+                m['emote'] = 3
+                hold = .5
+            elif r and m['manner'] == 'follow' and d < 250 and m['wind'] > 0:
+                side = 1 if m['id'] % 2 else -1
+                a = r['a']+side*2.2
+                u, v = near['pos'][0]+math.cos(a)*66-x, near['pos'][1]+math.sin(a)*66-y
+                gap = math.hypot(u, v)
+                if gap > 14:
+                    self.run(m, u, v, min(150, 26+gap*1.5))
+                else:
+                    m['velocity'] = (0, 0)
+                    m['face'] = facing(r['a'])
+                m['wind'] -= .06
+                m['emote'] = 5 if gap < 40 and m['wind'] < 5.4 else 0
+                hold = .25
+            elif r and m['manner'] == 'bump' and d < 190 and m['wind'] > 0:
+                self.run(m, dx, dy, 118)
+                if d < 38:
+                    r['hit'] += 1
+                    m['wind'] = 0
+                    m['rest'] = self.now+16
+                    self.run(m, -dx, -dy, 90)
+                hold = .22
+            else:
+                a = rng.uniform(-math.pi, math.pi)
+                home = math.dist(m['pos'], m['home'])
+                if home > 170:
+                    a = math.atan2(m['home'][1]-y, m['home'][0]-x)
+                self.run(m, math.cos(a), math.sin(a), 9 if m['manner'] == 'drift' else rng.uniform(14, 26))
+                if m['wind'] < 6 and m.get('rest', 0) <= self.now:
+                    m['wind'] = min(6, m['wind']+2)
+            m.update(until=self.now+hold, next=self.now+hold)
+        vx, vy = m['velocity']
+        z = m['region']
+        if r and d < ELBOW and m['manner'] != 'bump':
+            # 坐骑游过来，水把它推到旁边：不会叠在坐骑身上。
+            vx, vy = -dx/d*(40+r['v']), -dy/d*(40+r['v'])
+        tight = not roomy(z, m['pos'])
+        for u, v in ((vx, vy), (vx, 0), (0, vy)):
+            dest = [x+u*dt, y+v*dt]
+            if (u or v) and (roomy(z, dest) or tight and seas.open_water(z, dest)):
+                m['pos'] = dest
+                return
+        m['velocity'] = (0, 0)
+
+    def hook_afloat(self, i, key, level, rank):
+        """坐在坐骑背上钓到的：浮在旁边的水面上，不落到岸上。"""
+        p = self.players[i]
+        z = p['region']
+        spots = [seas.node_pos(n) for n in seas.nodes(z) if 40 < math.dist(seas.node_pos(n), p['pos']) < 66 and not seas.rough(z, seas.node_pos(n))]
+        spot = max(spots, key=lambda s: (abs(s[0]-p['pos'][0]), s[1])) if spots else list(p['pos'])
+        from wild import HOOK_STAY
+        m = self.spawn(z, spot, key)
+        m.update(key=key, level=level, rank=rank, hooked=self.now+HOOK_STAY, owner=i, velocity=(0, 0), water=True, manner='drift',
+                 hour='any', wind=0, until=0, next=self.now+HOOK_STAY, face=facing(math.atan2(p['pos'][1]-spot[1], p['pos'][0]-spot[0])))
+        self.hooked.add(m['id'])
+        return m
+
+    # ---- 给客户端 ----
+    def mount_view(self, i):
+        """这位玩家现在能做的骑乘动作，按先后排；还有看得见的漂流物。"""
+        p = self.players[i]
+        z = p['region']
+        if z not in SHORE or self.solo and i:
+            return dict(mount=None)
+        r = p.get('ride')
+        do = []
+        find = None if self.mount_busy(i) else self.find_near(i)
+        if find:
+            do.append(['find', find['id'], find['look']])
+        if r and r['ph'] == 'ride' and not self.mount_busy(i):
+            if r['v'] < 130 and self.land_spot(i, r['at']):
+                do.append(['off', '', ''])
+            if r['v'] <= 20:
+                do += [['fish', '', ''], ['pet', '', r['form']]]
+            elif r['seat']:
+                do.append(['wave', '', ''])
+        elif not r:
+            host = self.join_offer(i)
+            if host is not None:
+                do.append(['join', '', self.players[host]['ride']['form']])
+            offer = self.mount_offer(i)
+            if offer:
+                do.append(['on', '', offer[1]['form']])
+            moor = p.get('moor')
+            # 摸过一次就把按钮让出来，不占着钓鱼的位置。
+            if moor and not moor['pet'] and math.dist(moor['at'], p['pos']) < MOOR_NEAR and not self.mount_busy(i):
+                do.append(['pet', '', moor['form']])
+        # out：拉普拉斯正被人骑着或停在岸边，星落湖栈道旁就不再画一只。
+        out = any((q.get('ride') or q.get('moor') or {}).get('form') == 'lapras' for q in self.players if q['region'] == z)
+        return dict(mount=dict(do=do, finds=[f['id'] for f in self.sea_finds(i)], out=out))
+
+
+_field = {}
+_dry = {}

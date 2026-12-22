@@ -14,6 +14,7 @@ import north_map
 
 import map_detail
 from gym_plans import PLANS as GYM_PLANS
+import seas
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
@@ -834,6 +835,8 @@ MAPS[RED_ROCK]['village'] = VILLAGE
 SITES[RED_ROCK][:] = [q for q in SITES[RED_ROCK]
                       if not (VILLAGE['rect'][0]-1 <= cell(q)[0] <= VILLAGE['rect'][2]+1
                               and VILLAGE['rect'][1]-1 <= cell(q)[1] <= VILLAGE['rect'][3]+1)]
+# 骑伙伴出海：打通相邻的海、放上走路到不了的小岛（数据和几何都在 seas.py）。
+seas.carve(MAPS, REGION_INDEX)
 MAPS.extend(interior(i) for i in range(len(ROOMS)))
 
 

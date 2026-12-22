@@ -2789,6 +2789,17 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 .schoolCover canvas { box-shadow:0 4px 12px #0007; transform:rotate(-1.5deg) }
 .schoolPage { border-left-color:#8a63c9 }
 .schoolPage canvas { margin:4px 0 8px }
+/* 骑乘（mounts.js）：动作键上的图标、伙伴页的一行说明、缩略图上的小记号 */
+.actIcon[data-icon=ride]::before { content:"≈" }
+.actIcon[data-icon=land]::before { content:"↥" }
+.actIcon[data-icon=heart]::before { content:"♥" }
+.actIcon[data-icon=wave]::before { content:"☼" }
+.rideMark { display:inline-block; width:15px; height:15px; margin-right:4px; border-radius:50%; vertical-align:-2px; flex:none;
+  background:#4fb4dc radial-gradient(circle at 50% 36%,#fff 0 3px,transparent 3.6px); box-shadow:inset 0 -5px #2c7fae,inset 0 0 0 1px #d9f5ff99 }
+.rideMark.wait, .rideLine.later .rideMark { filter:grayscale(1); opacity:.6 }
+.rideLine { display:flex; align-items:center; gap:4px; margin:6px 0; font-size:13px; line-height:1.5; color:#dff6ff }
+.rideLine b { margin-right:8px; color:#8fe0ff }
+.rideLine.later, .rideLine.later b { color:#a9b4b8 }
 
 /* ---- 枫桥镇：小活动面板和坐车提示条（town_games.js） ---- */
 #ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
