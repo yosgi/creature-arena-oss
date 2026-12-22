@@ -131,7 +131,7 @@ function puff(key, color, w = 180, h = 90) {
     }
   })
 }
-const BOW = ['#ed838d', '#f1b476', '#f3e78b', '#9cdda4', '#83d2ee', '#a9a0ea', '#c99be0']
+const BOW = ['#ff5f6d', '#ffa24d', '#ffe85e', '#6fdd82', '#4fbcff', '#7c80f5', '#bd74f0']
 const bowSprite = (w, h) => sprite('bow' + w + 'x' + h, w, h, g => {
   const r = Math.hypot(w * .5, h) * .86, cx = w / 2, cy = h * .1 + r, band = Math.max(2, h * .017)
   g.lineWidth = band + .6
@@ -225,9 +225,9 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
 
 // ---- 雨 ----
 // 每一滴都落在地上的一个点：前半段在空中，后半段在那个点溅起来（水面上是一圈波纹）。离得近的雨丝长、快、少，不溅水。
-const FAR = 150, NEAR = 24
+const FAR = 210, NEAR = 30
 export function drops(view, e, low = false) {
-  const area = clamp(view.w * view.h / (640 * 400), .3, 1.7) * (low ? .5 : 1)
+  const area = clamp(view.w * view.h / (640 * 400), .3, 1.1) * (low ? .5 : 1)
   return [Math.round(FAR * area * Math.pow(e.wet, .75)), Math.round(NEAR * area * clamp(e.wet * 1.25 - .2))]
 }
 function rain(c, map, view, e, low) {
@@ -236,14 +236,14 @@ function rain(c, map, view, e, low) {
   const slope = (.1 + e.wet * .22) + Math.sin(t * .35) * .05 * e.wet
   const rings = [], pops = []
   c.fillStyle = '#d9eeff'
-  c.globalAlpha = .42 + .1 * e.wet
+  c.globalAlpha = .46 + .16 * e.wet
   c.beginPath()
   for (let i = 0; i < far; i++) {
     const span = .85 + pick(i, 51) * .55, life = t / span + pick(i, 52), n = Math.floor(life), f = life - n
     const u = wrap(pick(i, n) * 4096, x, w), v = wrap(pick(n + 7, i + 3) * 4096, y, h)
     if (f < .5) {
       const up = (1 - f / .5) * 130, a = Math.round(u + up * slope), b = Math.round(v - up)
-      const long = 3 + (i & 1)
+      const long = 3 + (i & 1) + (e.wet > .8 ? 1 : 0)
       c.rect(a, b - long, 1, long); c.rect(a + (slope > .2 ? 1 : 0), b - long * 2, 1, long)
     } else if (f < .72 && !low) {
       const k = map.rows[Math.floor(v / 24)]?.[Math.floor(u / 24)], q = (f - .5) / .22
@@ -282,7 +282,7 @@ function rain(c, map, view, e, low) {
 }
 // 雪地里：雪下大了，还是慢慢飘。
 function snowfall(c, view, e, low) {
-  const { x, y, w, h } = view, { t } = e, n = Math.round(110 * clamp(w * h / 256000, .3, 1.7) * (low ? .5 : 1) * e.wet)
+  const { x, y, w, h } = view, { t } = e, n = Math.round(230 * clamp(w * h / 256000, .3, 1.1) * (low ? .5 : 1) * e.wet)
   c.fillStyle = '#fffef7'
   for (let i = 0; i < n; i++) {
     const big = i % 5 === 0, v = wrap(pick(i, 71) * 4096 + t * (big ? 46 : 30 + pick(i, 72) * 10), y, h)
