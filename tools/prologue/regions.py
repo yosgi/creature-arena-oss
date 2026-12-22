@@ -8,6 +8,7 @@
 from collections import deque
 from math import cos, sin, hypot, dist, ceil, atan2
 from random import Random
+import town_map
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
@@ -65,9 +66,10 @@ ZONES = [
     dict(id='orchard_slope', name='果园坡', seed=13, density=2.9, shape='hedges',
          wild=(6,10), sign=(30,22), chapter=1, grid=(2,-1), night_key='mistmoth',
          nooks=[(55,40,2,2,55,39,'T'),(6,40,2,2,8,40,'R')]),
-    dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='station', town=True,
-         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), night_key='venonat', night_perch=(32,15),
-         # 车站原来是不能进的地标（landmarks）；第二章起它就是 room.maple_station 的门面，占格和画法都不变。
+    dict(id='maple_bridge', name='枫桥镇', seed=14, density=2.5, layout='maple_town', town=True,
+         wild=(7,9), sign=(30,27), chapter=1, grid=(2,-2), night_key='venonat', night_perch=(24,38),
+         # 大城镇（town_map.py）：街区、环线、摊位都在那里；镇里人多，野生伙伴只有几只（population）。
+         population=8, landmarks=town_map.LANDMARKS,
          nooks=[(55,40,2,2,55,39,'T')]),
     # ---- 第二章（M2）：柿子巷、铁道旁荒地。见 docs/content_expansion_plan.md「M2 · 第二章」。----
     #   dusk_key   黄昏（16–20 点）更容易刷出的物种（柿子巷的纸鹤灵），其余时间抽到就重抽
@@ -141,13 +143,13 @@ ROOM_TABLE = [
     ('room.herbalist','ranch',37,27,'blue','草药房','压花簿','夹着一片来自雾松林的叶子。翻面能看见小小的脚印。'),
     ('room.wreck_hold','shipwreck_bay',37,35,'wreck','沉船底舱','黄铜铭牌','盐渍下面刻着一座灯塔。它的窗户和镇上的一模一样。'),
     ('room.miner_shelter','moonview_cave',37,20,'cave','矿工避难所','旧头灯','电池早就没电了。头灯里面，一颗小石头还在发光。'),
-    ('room.homing_tent','maple_bridge',24,20,'tent','归巢会帐篷','领养登记簿',
-     '登记簿上一行一行写着名字：翅膀擦伤的孵巢鸟、走丢三天的枫铃鼠、被雨淋病的蘑伞蛙……\n'
-     '每一行最后都写着同一句：「养好了，送它回家。」'),
+    # 枫桥镇的红叶旅馆。ID 是旧的，存档认它，不改。
+    ('room.homing_tent','maple_bridge',24,20,'town_inn','红叶旅馆','留言簿',
+     '「隔壁房间的呼噜声像小火车。」下面有人回：「那就是小火车。」'),
     ('room.maple_gym','maple_bridge',40,20,'gym_maple','枫桥道馆','便当菜单','菜单最下面用红笔写着：「两个人吃饭才香。双人套餐，第二份半价。」'),
     # 第二章：枫桥站（就是枫桥镇北边那座红瓦站房）、荒地里的旧信号塔、柿子巷七号（阿禾家）。
-    ('room.maple_station','maple_bridge',32,13,'station','枫桥站','候车时刻表',
-     '时刻表最下面一行用铅笔描过好多遍：「末班 18:10」。旁边画着一粒小小的栗子。'),
+    ('room.maple_station','maple_bridge',32,13,'station','中央站','线路图',
+     '一圈铁轨画成一片枫叶的样子。四个站都盖着小小的爪印章。'),
     ('room.signal_tower','railside_waste',20,20,'signal','旧信号塔','扳道日志',
      '最后一页写着：「这条线停运了。信还会送到这儿来，先替它们收着。」'),
     ('room.lane_seven','persimmon_lane',40,21,'red','柿子巷七号','门牌','「7」字缺了一角，边上有几道小小的牙印。'),
@@ -176,7 +178,22 @@ ROOM_TABLE = [
     ('room.wool_shed','ranch',9,20,'blue','羊毛棚','织布机','织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
     ('room.dog_house','ranch',54,20,'red','牧犬小屋','旧奖牌','「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
     ('room.cheese_house','ranch',42,12,'blue','奶酪坊','身高刻度','门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
+    # 枫桥镇：面包店，晨芽生物的四层楼。楼上几层没有临街的门，坐电梯或走楼梯（见 UPSTAIRS）。
+    ('room.maple_bakery','maple_bridge',25,13,'town_bread','枫糖面包店','今日黑板','「今日特供：枫糖螺旋包。明日特供：今天没卖完的枫糖螺旋包。」'),
+    ('room.sprout_lobby','maple_bridge',50,20,'sprout','晨芽生物','访客登记簿','每一页都签得整整齐齐。有一行是一个小爪印，后面写着：「它也要签。」'),
+    ('room.sprout_checkup','maple_bridge',50,20,'sprout_floor','二楼体检中心','身高尺','尺子最下面画着一只绿毛虫，最上面画着一只大岩蛇，箭头指向天花板外面。'),
+    ('room.sprout_lab','maple_bridge',50,20,'sprout_floor','三楼实验室','育苗盆','一排小苗，每一盆都插着名牌：大壮、二壮、还是大壮。'),
+    ('room.sprout_canteen','maple_bridge',50,20,'sprout_floor','四楼食堂','今日菜单','「番茄炖饭、蘑菇浓汤、布丁（每人限一个，伙伴也算人）。」'),
 ]
+# 楼上的房间：从哪间屋子上来、下楼落在那间屋子的哪一格。它们在镇上没有门，也不占镇上的格子。
+UPSTAIRS = {k: ('room.sprout_lobby', (4, 5)) for k in ('room.sprout_checkup', 'room.sprout_lab', 'room.sprout_canteen')}
+# 比普通屋子（11×9）大的房间：宽、出口那行、出口的列恒为 5。
+HALLS = {
+    'room.sprout_lobby': dict(width=21, entry=12, inspect=(12, 2)),
+    'room.sprout_checkup': dict(width=19, entry=11, inspect=(6, 2)),
+    'room.sprout_lab': dict(width=21, entry=11, inspect=(6, 2)),
+    'room.sprout_canteen': dict(width=19, entry=11, inspect=(6, 2)),
+}
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
 REGION_INDEX = {k: z for z, k in enumerate(REGION_IDS)}
@@ -233,7 +250,7 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
     # 第一章：北风山北口、雾松林东北、月见洞北口通往新区域；新区域之间互相连通，任意顺序都走得到。
     ('maple_wood','north_wind','北山垭口',SOUTH), ('mist_pines','maple_wood','松枫小径',(59,8),(6,42)),
     ('orchard_slope','moonview_cave','果园石阶',SOUTH), ('maple_wood','orchard_slope','枫果小道',EAST),
-    ('maple_bridge','orchard_slope','车站坡道',SOUTH), ('maple_wood','maple_bridge','枫桥',(57,6),(6,41)),
+    ('maple_bridge','orchard_slope','车站坡道',SOUTH), ('maple_wood','maple_bridge','枫林小路',(57,6),(6,41)),
     # 第二章：柿子巷在枫桥镇东；铁道旁荒地在柿子巷南，再往南过旧铁路桥就是赤岩谷北口。
     ('maple_bridge','persimmon_lane','柿子巷口',EAST), ('persimmon_lane','railside_waste','铁道小路',SOUTH),
     ('railside_waste','red_rock_valley','旧铁路桥',SOUTH),
@@ -288,7 +305,12 @@ def gates():
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
-        entry_y=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i],{}).get('entry',7)
+        rid=REGION_IDS[OUTDOORS+i]
+        entry_y=(GYM_ROOMS.get(rid) or HALLS.get(rid) or {}).get('entry',7)
+        if rid in UPSTAIRS:
+            up,landing=UPSTAIRS[rid]
+            result.append([dict(x=5,y=entry_y+1,to=Z(up),landing=landing,name='楼梯',kind='exit')])
+            continue
         result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(5,entry_y),name=name,kind='door'))
         result.append([dict(x=5,y=entry_y+1,to=z,landing=(x,y+1),name='出门',kind='exit')])
     return result
@@ -351,22 +373,6 @@ def base(z,x,y,rng):
     if ridge+rng.random()*1.4>zone['density']:
         return 'R' if stone else 'T'
     return ',' if ridge<-.5 else '.'
-
-
-def station(rows,pave):
-    """枫桥镇：北边一条铁轨和站台，车站前是十字街口的小广场，四角种树。"""
-    for y in range(7,10):
-        for x in range(3,WIDTH-3):
-            rows[y][x]='.'
-    for y in range(14,34):
-        for x in range(18,47):
-            rows[y][x]='=' if y==24 or x==32 or (y==15 and 26<=x<=38) else '.'
-    for x,y in [(21,16),(43,16),(21,31),(43,31),(27,28),(37,28),(19,23),(45,25)]:
-        rows[y][x]='T'
-    # 站台两侧各一条小路，绕过车站通到铁轨边。
-    for y in range(9,15):
-        pave(27,y)
-        pave(37,y)
 
 
 def lane(rows,pave):
@@ -453,7 +459,7 @@ def carve(rows,x,y,w,h,ox,oy,wall):
 def landscape(z):
     rng = Random(409+ZONES[z]['seed'])
     rows = [[base(z,x,y,rng) for x in range(WIDTH)] for y in range(HEIGHT)]
-    buildings = [(x,y,k) for r,x,y,k,*_ in ROOMS if r==z]+[tuple(b) for b in ZONES[z].get('landmarks',())]
+    buildings = [(x,y,k) for n,(r,x,y,k,*_) in enumerate(ROOMS) if r==z and REGION_IDS[OUTDOORS+n] not in UPSTAIRS]+[tuple(b) for b in ZONES[z].get('landmarks',())]
     def pave(x,y):
         rows[y][x] = '+' if rows[y][x] in '~+' else '='
 
@@ -498,8 +504,8 @@ def landscape(z):
             pave(35,y)
         for x in range(28,33):
             pave(x,32)
-    if ZONES[z].get('layout')=='station':
-        station(rows,pave)
+    if ZONES[z].get('layout')=='maple_town':
+        town_map.layout(rows)
     elif ZONES[z].get('layout')=='lane':
         lane(rows,pave)
     elif ZONES[z].get('layout')=='railyard':
@@ -512,12 +518,14 @@ def landscape(z):
         x,y=ZONES[z]['sign']
         rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
     for x,y,k in buildings:
-        size=1 if k in ('mill','light','signal','clocktower') else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
+        size=town_map.SIZE[k] if k in town_map.SIZE else 1 if k in ('mill','light','signal','clocktower') else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
         for yy in range(y-2,y+1):
             for xx in range(x-size,x+size+1):
                 rows[yy][xx]='#'
         pave(x,y+1)
 
+    if ZONES[z]['id']=='maple_wood':
+        town_map.wood_line(rows)
     if z==TOWN:
         carve(rows,49,6,2,2,51,6,'T')
     for nook in ZONES[z].get('nooks',()):
@@ -557,14 +565,14 @@ FURNITURE = [
     [('花圃',1,3,3,2,'叶子背面停着一只瓢虫。'),('花圃',2,6,3,2,'土里冒出几颗白芽。'),('药柜',8,3,2,4,'小抽屉里装着晒干的甜树果。')],
     [('木箱',1,3,2,3,'箱底的邮票还没湿。'),('破舱口',6,3,4,2,'海水一下一下拍着船底。'),('铜钟',7,6,2,2,'钟舌用布紧紧包住了。')],
     [('矿晶',1,3,3,3,'这石头到夜里会发光。'),('矿车',6,6,4,2,'车轮上全是海盐。'),('镐架',8,3,2,2,'木柄上刻着工友们的名字。')],
-    [('帆布床',1,3,2,2,'小毯子叠得方方正正，枕头上粘着一根孵巢鸟的绒毛。'),('药柜',8,3,2,2,'抽屉上贴着字条：「甜树果，一天两颗，别多给。」'),
-     ('孵蛋箱',7,6,3,1,'稻草铺得软软的，中间空着一个蛋的位置。')],
+    [('双层床',1,3,2,2,'两张床叠在一起。上铺的梯子上挂着一只小号的枕头。'),('奖品架',8,3,2,2,'套圈摊赢来的东西都摆在这儿。'),
+     ('小圆桌',7,6,3,1,'两杯热可可，杯口都搭着一片枫叶饼干。')],
     [('便当柜台',1,3,3,1,'玻璃柜里摆着两份一模一样的枫叶便当。'),('长凳',7,6,3,1,'两个坐垫挨在一起，中间放着一副筷子。'),
      ('票价牌',8,3,2,2,'「枫桥 → 潮汐镇　末班 18:10　首班 6:10」')],
     # 第二章：枫桥站、旧信号塔、柿子巷七号。
-    [('时刻表',1,3,2,1,'早班、午班、末班，一天三趟。每一趟旁边都被小爪子按过一个灰印。'),
-     ('行李架',8,3,2,1,'架子上放着一只没人认领的小饭盒，盖子擦得亮亮的。'),
-     ('候车长椅',6,7,3,1,'椅面中间被晒得发白，正好是一只猫蜷起来的大小。')],
+    [('线路图',1,3,2,1,'小火车一圈四站。有人在每一站旁边画了一样好吃的。'),
+     ('火车模型',8,3,2,1,'按一下红按钮，小车头就「呜」地跑一圈。'),
+     ('候车长椅',7,6,3,1,'椅背做成了车厢的样子，坐上去就想晃腿。')],
     [('扳道杆',1,3,3,1,'铁杆上缠着布条。扳一下，楼下传来「咔嗒」一声。'),
      ('信号灯',8,3,2,2,'红灯、绿灯都蒙着灰，只有一盏小黄灯还亮着。'),
      ('楼梯',1,6,2,2,'楼梯通往塔顶，台阶上落着几根深蓝色的羽毛。')],
@@ -603,6 +611,17 @@ FURNITURE = [
      ('饭盆',7,6,2,1,'盆底写着「大麦」。旁边的小碗写着「白糖，路过可以吃」。')],
     [('奶酪架',7,3,3,2,'圆奶酪一排排摆着，每一块都插着小旗，写着能吃的日子。'),('奶桶',1,3,1,3,'木桶外面结着一层小水珠，凉丝丝的。'),
      ('小饭桌',7,6,3,1,'三副碗筷，一副扣着。桌角压着一沓画满风筝的纸。')],
+    # 枫桥镇的面包店，晨芽生物的四层楼（位置和 web/town_rooms.js 里画的一致）。
+    [('烤炉',1,3,3,2,'炉门一开，满屋子都是枫糖味。'),('面包架',8,3,2,3,'枫糖螺旋包摆成一座小塔，最顶上那个缺了一口。'),
+     ('试吃台',2,6,3,1,'小碟子上写着「一人一块」。旁边画着一只伸过来的小爪子。')],
+    [('前台',8,6,5,1,'桌上摆着一盆小苗，叶子擦得发亮。'),('屏幕墙',14,3,5,1,'屏幕上一群伙伴在草地上打滚，一遍又一遍。'),
+     ('沙发',15,9,4,1,'软得能把人整个吞进去。')],
+    [('体检台',8,4,3,2,'圆台子一圈一圈地亮，踩上去有点痒。'),('等候椅',12,8,5,1,'椅子上印着小爪印，一格坐一只。'),
+     ('储物柜',1,4,1,4,'一排白柜子，门上贴着员工的名字。')],
+    [('装瓶台',7,5,7,2,'机械臂夹起瓶子，放下，再夹起一个。一滴都不洒。'),('分拣台',15,8,4,1,'红树果进红篮子，蓝树果进蓝篮子。'),
+     ('试剂柜',1,4,2,1,'瓶瓶罐罐排得整整齐齐，标签全朝外。')],
+    [('取餐台',11,3,6,1,'布丁只剩两个了。'),('长餐桌',4,6,4,1,'桌上压着一张加班表，背面画满了小火车。'),
+     ('长餐桌',11,6,4,1,'有人把番茄都挑到了盘子边上。')],
 ]
 
 
@@ -622,7 +641,8 @@ for room,gym in GYM_ROOMS.items():
 def interior(i):
     z,x,y,kind,name,item,note=ROOMS[i]
     gym=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i])
-    width=gym['width'] if gym else 11
+    hall=HALLS.get(REGION_IDS[OUTDOORS+i])
+    width=gym['width'] if gym else hall['width'] if hall else 11
     entry_y=GATES[OUTDOORS+i][0]['y']
     rows=[list(row) for row in ['#'*width]*3+['#'+'.'*(width-2)+'#']*(entry_y-3)+
           ['#####.'+'#'*(width-6),'#'*width]]
@@ -635,8 +655,8 @@ def interior(i):
             rows[v][x:x+w]=['#']*w
     return dict(rows=[''.join(row) for row in rows],furniture=[f[:5] for f in FURNITURE[i]],
                 buildings=[],gates=GATES[OUTDOORS+i],item=item,style=kind,home=z,
-                inspect=(3,gym['entry']-1) if gym else (5,2),
-                **({'gym':gym} if gym else {}))
+                inspect=(3,gym['entry']-1) if gym else hall.get('inspect',(5,2)) if hall else (5,2),
+                **({'gym':gym} if gym else {}),**({'hall':REGION_IDS[OUTDOORS+i]} if hall else {}))
 
 
 MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))
