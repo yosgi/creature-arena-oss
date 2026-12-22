@@ -18,6 +18,7 @@ from life import ITEMS
 from mounts import NEED, RIDES, SHORE, facing, ready
 from regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center, clear, sign_landing
 from session import Adventure
+from wild import Field
 
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
 
@@ -278,6 +279,7 @@ class Riding(unittest.TestCase):
                 afloat(f, z, 0, 0)
                 f.players[0]['pos'] = list(pos)
                 f.players[0]['ride']['at'] = list(pos)
+                f.grace[0] = f.now+99      # 岸上的野生伙伴先别扑过来
                 f.act(0, 'interact', {'ride': 'off'})
                 for _ in range(20):
                     f.tick(.05)
@@ -614,6 +616,53 @@ class Encounters(unittest.TestCase):
         m = f.hook(0, 'poliwag', 5, 0)
         self.assertTrue(seas.floats(LAKE, m['pos']))
         self.assertIsNotNone(f.capture(0, m))
+
+
+class Town(unittest.TestCase):
+    """枫桥镇：小火车、小活动和骑乘互不打架；镇里的河不能骑。"""
+    def test_the_town_river_is_not_rideable(self):
+        z = Z('maple_bridge')
+        self.assertNotIn(z, SHORE)
+        f = field()
+        rows = MAPS[z]['rows']
+        banks = [(x, y) for y in range(1, HEIGHT-1) for x in range(1, WIDTH-1) if rows[y][x] in '.=+,' and
+                 any(rows[y+b][x+a] == '~' for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+        self.assertGreater(len(banks), 40)
+        for x, y in banks[::7]:
+            put(f, 0, z, x, y)
+            self.assertIsNone(f.mount_offer(0))
+            f.act(0, 'interact', {'ride': 'on'})
+            self.assertNotIn('ride', f.players[0])
+
+    def test_a_rider_cannot_board_the_train_or_start_a_game(self):
+        from maple_town import PLACES
+        self.assertFalse(set(PLACES) & set(SHORE))
+        f = field()
+        r = afloat(f, SAND, 20, 43)
+        for site in [k for k in __import__('journey').SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
+            f.act(0, 'site', site)
+            f.act(0, 'interact', {'site': site})
+        for key in ('a', 'b', 'x', ['hit', 'left']):
+            f.act(0, 'town', key)
+        self.assertEqual(([None, None], [None, None]), (list(f.town_ride), list(f.town_play)))
+        self.assertIs(r, f.players[0]['ride'])
+        # 真有哪条路把骑着的人送进了镇子，坐骑也会收起来，不会骑着上街。
+        f.players[0]['region'] = Z('maple_bridge')
+        run(f, .3)
+        self.assertNotIn('ride', f.players[0])
+
+    def test_nobody_mounts_from_the_train(self):
+        f = field()
+        put(f, 0, SAND, 36, 39)
+        self.assertIsNotNone(f.mount_offer(0))
+        f.town_ride[0] = dict(car=1, since=f.now)
+        self.assertIsNone(f.mount_offer(0))
+
+    def test_no_other_story_replaces_a_riding_method(self):
+        # 几条故事线都混进同一个 Field：名字撞了，后面的会悄悄被盖掉。
+        for name in vars(mounts.Mounts):
+            if not name.startswith('__'):
+                self.assertIs(getattr(Field, name), getattr(mounts.Mounts, name), name)
 
 
 class Saving(unittest.TestCase):

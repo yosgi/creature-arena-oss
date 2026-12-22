@@ -40,17 +40,17 @@ class StoryAudio(unittest.TestCase):
         import tide_story
         import lake_story
         import bay_story
+        import north_story
         import ranch_story
+        import valley_story
         import fog_story
         import school_story
-        import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | ranch_story.STORY | fog_story.STORY \
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | valley_story.STORY | fog_story.STORY \
             | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
-        cls.pup = chapter1.PUP
         cls.data = cls.node("""
           const s=await import(SM), a=await import(AU)
           out({triggers:s.STORY_TRIGGERS, stings:s.BOSS_STINGS, legends:s.LEGEND_STINGS, coast:s.COAST_ZONES,
@@ -98,10 +98,14 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
+        self.assertEqual({('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
-                          ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True)}, flags)
-        self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
+                          ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
+                          ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
+        north = (HERE / 'north_story.py').read_text()
+        self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("self.north_go('walk')", north)
+        self.assertIn("out['mirror'] = 1", (HERE / 'valley_story.py').read_text())
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
         self.assertIn('chapter4=dict(hold=', ch4)
@@ -113,13 +117,32 @@ class StoryAudio(unittest.TestCase):
 
     def test_coverage_per_chapter(self):
         moods = [r for r in self.data['triggers'] if 'mood' in r]
-        for ch in range(6):
+        for ch in (0, 2, 3, 4, 5):      # 旧第一章撤掉了；枫桥镇用区域音乐，没有剧情情绪曲
             self.assertGreaterEqual(len([r for r in moods if r['chapter'] == ch]), 2, ch)
         ids = {r['id'] for r in moods}
         for need in ('starter', 'opening', 'kind_legend', 'kind_gym', 'kind_boss', 'badge'):
             self.assertIn(need, ids)
         # 每种情绪至少被一个真实时刻用到
         self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods} - {''})
+
+    def test_red_rock_village_goes_quiet_layer_by_layer(self):
+        warm, odd, slow, fade, dawn, ruin, away, off = self.node("""
+          const s=await import(SM), a=await import(AU)
+          const V=v=>{const q=s.villageSound({near:1,...v}); return q && {...q, key:a.normalize({mode:'field',region:3,...q}).beds}}
+          out([V({phase:'live',sound:'warm'}),V({phase:'odd',sound:'warm'}),V({phase:'choice',sound:'slow'}),V({phase:'fading',sound:'fade',fade:8}),
+               V({phase:'fading',sound:'fade',fade:22}),V({phase:'ruin',sound:''}),V({near:0,sound:'warm'}),s.villageSound(undefined)])""")
+        self.assertEqual((['chatter', 'kitchen'], ['kitchen', 'wind'], ['wind'], ['wind'], ['wind', 'birds'], ['wind', 'birds']),
+                         tuple(v['key'] for v in (warm, odd, slow, fade, dawn, ruin)))
+        self.assertEqual(['hearth', 'hearth', 'hearthSlow', 'hush'], [v['music']['variant'] for v in (warm, odd, slow, fade)])
+        self.assertEqual([None, None], [away, off])
+        # 放慢的那首和原来的是同一条旋律；散去时一个音都没有。
+        same, silent = self.node("""
+          const a=await import(AU)
+          const song=v=>a.makeSong(a.normalize({mode:'field',region:3,music:{family:'town',variant:v}}))
+          const x=song('hearth'), y=song('hearthSlow'), z=song('hush')
+          out([JSON.stringify(x.bars.map(b=>b.notes))===JSON.stringify(y.bars.map(b=>b.notes)) && x.bars.length>8 && x.st.bpm>y.st.bpm+15, a.barEvents(z,0).every(q=>!q.length) && a.barEvents(z,17).every(q=>!q.length)])""")
+        self.assertTrue(same)
+        self.assertTrue(silent)
 
     def test_stings_and_coast(self):
         for key, ch in self.data['stings'].items():
@@ -139,14 +162,13 @@ class StoryAudio(unittest.TestCase):
           const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
           out([R({point:'tide_reveal'}), R({point:'lamplight',night:true}), R({point:'lamplight',night:false}),
                R({point:'maple',kind:'gym'}), R({point:'raikou',kind:'legend'}), R({point:'no07',kind:'boss'}),
-               R({trip:{chapter4:{hold:'chasing'}}}), R({trip:{chapter4:{hold:'done'}}}), R({trip:{escort:['mapleling',0]},me:0}), R({trip:{escort:['mapleling',0]},me:1}),
-               R({trip:{escort:['platcat',0]}}), R({point:'honey',kind:'clue'}), R({}),
+               R({trip:{chapter4:{hold:'chasing'}}}), R({trip:{chapter4:{hold:'done'}}}),                R({trip:{escort:['platcat',0]}}), R({}),
                s.resolveStory({scene:'pick'}).mood, s.resolveStory({scene:'wildResult',badge:true}).mood, s.resolveStory({scene:'wildResult'}),
                a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:true},'晴'),
                a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:false},'晴'),
                a.chapterMusic(undefined,'thunder_gorge',null,'雷雨')])
         """)
-        self.assertEqual(['sad', 'night', 'warm', 'heroic', 'legend', 'tense', 'playful', None, 'rival', None, None, None, None,
+        self.assertEqual(['sad', 'night', 'warm', 'heroic', 'legend', 'tense', 'playful', None, None, None,
                           'rival', 'celebrate', None, dict(family='cave', variant='bare'),
                           dict(family='cave', variant='industrial'), dict(family='mountain', variant='thunderstorm')], r)
 
@@ -179,28 +201,27 @@ class StoryAudio(unittest.TestCase):
         self.assertIsNone(r[8])
 
     def test_zone_moods_are_time_limited(self):
-        """评审 A3：任务状态（带小枫、托球日追逐）每次只放 ZONE_MS，之后回到区域音乐；换区域或下一个剧情点后重新计时。
-        带小枫只给带着它的人；第一次见阿响不换音乐，对质时才紧张（A4）。"""
+        """评审 A3：任务状态（托球日追逐）每次只放 ZONE_MS，之后回到区域音乐；换区域或下一个剧情点后重新计时。
+        第一次见阿响不换音乐，对质时才紧张（A4）。"""
         r = self.node("""
           const s=await import(SM)
           const ids=['maple_wood','orchard_slope']
           const st=(region,trip,me=0)=>({scene:{kind:'field',minutes:600,trip:{spots:[],sky:'晴',...trip}},players:[{region},{region}]})
           const M=(region,trip,t,me=0)=>s.storyScene({mode:'field',region},st(region,trip),me,ids,t).story??null
-          const esc={escort:['mapleling',0]}
+          const esc={chapter4:{hold:'chasing'}}
           const seq=[M(0,esc,0), M(0,esc,60000), M(0,esc,91000), M(0,esc,200000),
                      M(1,esc,201000), M(1,esc,292000),                                  // 换区域：重新计时，90 秒后又停
                      M(1,{...esc,point:{id:'honey',buttons:[]}},293000),                // 剧情点打开（没有情绪的线索）
                      M(1,esc,294000), M(1,esc,385000),                                  // 关掉后重新计时
-                     M(0,esc,400000,1),                                                 // 另一位玩家：小枫不跟着他
                      M(0,{chapter4:{hold:'chasing'}},500000), M(0,{chapter4:{hold:'chasing'}},591000),
-                     M(0,{...esc,point:{id:'lost_prints0'}},600000)]                    // 剧情点的情绪优先于任务状态
+                     M(0,{...esc,point:{id:'glyph0'}},600000)]                    // 剧情点的情绪优先于任务状态
           const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
           const ranch=[R({point:'ranch_fraud',kind:'gym_staff',buttons:['pay','refuse']}), R({point:'ranch_fraud',kind:'gym_staff',buttons:['fight']}),
                        R({point:'ranch_fraud',kind:'gym_staff',buttons:[]}), R({point:'ranch_evidence'})]
           out({seq,ranch,ms:s.ZONE_MS})
         """)
         self.assertEqual(90000, r['ms'])
-        self.assertEqual(['rival', 'rival', None, None, 'rival', None, 'rival', 'rival', None, None, 'playful', None, 'playful'], r['seq'])
+        self.assertEqual(['playful', 'playful', None, None, 'playful', None, 'playful', 'playful', None, 'playful', None, 'mystery'], r['seq'])
         self.assertEqual([None, 'tense', None, 'mystery'], r['ranch'])
         self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'ranch_story.py').read_text())
 
@@ -287,10 +308,10 @@ class StoryAudio(unittest.TestCase):
           out([B({mode:'field',region:'sea'}),B({mode:'field',region:'forest'}),B({mode:'field',region:'forest',night:true}),
                B({mode:'field',region:'forest',rain:true}),B({mode:'field',region:'mountain'}),B({mode:'field',region:'cave'}),
                B({mode:'field',region:9,coast:true}),B({mode:'indoor',region:40}),B({mode:'result'}),B({mode:'field',region:'meadow',story:'tense'}),
-               a.normalize({mode:'field',region:3},'tense').beds, a.normalize({mode:'field',region:0,night:true},'uncanny').beds,B({mode:'field',region:'sea',burning:true})])
+               a.normalize({mode:'field',region:3},'tense').beds, a.normalize({mode:'field',region:0,night:true},'uncanny').beds,B({mode:'field',region:'sea',burning:true}),B({mode:'field',region:'mountain',calm:true})])
         """)
         self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
-                          ['wind'], ['wind'], ['waves', 'fire']], r)
+                          ['wind'], ['wind'], ['waves', 'fire'], ['breeze']], r)
 
     # ---- 暖的游戏：曲子 ----
     def test_every_home_region_has_its_own_tune(self):
@@ -382,11 +403,11 @@ class StoryAudio(unittest.TestCase):
           const s=await import(SM)
           const ids=['mist_pines','fog_woods','red_rock_valley']
           const M=(region,minutes,trip={},t=0)=>s.storyScene({mode:'field',region},{scene:{kind:'field',minutes,trip:{spots:[],sky:'晴',...trip}},players:[{region}]},0,ids,t).story??null
-          out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720)],
+          out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720,{point:{id:'well'},valley:{mirror:true}}),M(2,720)],
                rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
         """)
-        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', None], r['seq'])
-        self.assertEqual({'old_mysteries', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
+        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', 'uncanny', None], r['seq'])
+        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- 音效 ----
@@ -437,9 +458,9 @@ class StoryAudio(unittest.TestCase):
         self.assertFalse(r['off'])
 
     def test_notice_cues_from_server_text(self):
-        texts = ['乔叔的委托已开启 · 金币 +30', '迷路的伙伴回家了。小满塞给你一包甜树果钱 · 金币 +15', '天亮了。', '镇上的灯亮了。',
+        texts = ['乔叔的委托已开启 · 金币 +30', '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20', '天亮了。', '镇上的灯亮了。',
                  '天亮了。柿子巷口好像有谁在等你。', '鲤鱼王扑通一声跳回了水里。', '鲤鱼王扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5',
-                 '衣柜 + 赶海雨衣', '六点十分的回程票收进了纪念册。', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
+                 '衣柜 + 赶海雨衣', '体检卡收进了手记', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
         for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
@@ -473,7 +494,7 @@ class StoryAudio(unittest.TestCase):
           s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,null,2500)  // 潜行没有脚步声
           s.fieldSfx(P(48,40,true),null,rows,16,true,beep,null,3000)        // 室内木地板
           // 任务完成：剧情步骤多了一条
-          const trip=(story,done)=>({story,spots:[{id:'xiaoman',kind:'story',done}]})
+          const trip=(story,done)=>({story,spots:[{id:'letter_pile',kind:'story',done}]})
           s.fieldSfx(P(48,40,false),{trip:trip({},false)},rows,16,true,beep,null,4000)
           s.fieldSfx(P(48,40,false),{trip:trip({},true)},rows,16,true,beep,null,4100)
           s.fieldSfx(P(48,40,false),{trip:trip({bay:'x'},true)},rows,16,true,beep,null,4200)

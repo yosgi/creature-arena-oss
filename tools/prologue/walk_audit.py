@@ -4,7 +4,7 @@
 2. 卡墙：像人一样推着摇杆（只有十六个方向，看着前方几格走），从每个出入口走到其他出入口和剧情点，
    一秒多没有前进就记下来。用的是游戏真正的走路代码（wild.round_corner / step_player）。
 3. 水上（骑乘）：每一处骑得到的水面都要游得到能下来的岸，拉普拉斯和暴鲤龙各查一遍；
-   再从一处岸边像人一样推着摇杆骑到别处的岸，用的是游戏真正的骑乘代码（mounts.tick_ride）。
+   再从一处岸边像人一样推着摇杆骑到别处的岸，用的是游戏真正的骑乘代码（mounts.tick_mount）。
 只读地图，不碰存档。看不见的墙（画面上是空地、实际走不过去）查不出来，要靠截图。"""
 import math
 import sys
@@ -144,7 +144,7 @@ def steer(f, z, form, start, goal):
         u, v = way[-1]
         a = round(math.atan2(v-r['at'][1], u-r['at'][0])*8/math.pi)*math.pi/8
         f.axis[0] = (math.cos(a), math.sin(a), f.now+1)
-        f.tick_ride(0, DT)
+        f.tick_mount(0, DT)
         t += DT
     return None
 

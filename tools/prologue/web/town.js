@@ -1,0 +1,837 @@
+// 枫桥镇的画面：环线小火车、铺装和街景、来来往往的人、摊位和活动场地、傍晚的小节目，还有枫树林里的铁轨和落叶堆。
+// 房子的画法在 town_art.js，屋里（旅馆、车站、面包店、晨芽生物）在 town_rooms.js，小活动的面板和按键在 town_games.js。
+//
+// 车、行人、水花都只由服务端时间（trip.town.t）决定：本机按收到的时刻对表，两半屏幕、两台电脑看到的是同一列车、同一群人。
+// 时刻表和环线几何来自 index.town.train（town_train.py 的 public），这里的 trainAt / carAt 是它的翻译。
+import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
+
+
+let index=null, T=null
+export function configure(data) { index=data; T=data?.town||null }
+export const isTown=z=>!!T && z===T.zone
+export const isWood=z=>!!T && z===T.wood
+export const ours=kind=>TOWN_KINDS.has(kind)
+const TILE=24, PI=Math.PI
+const mod=(a,b)=>((a%b)+b)%b
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
+const face8=(dx,dy)=>(8+Math.round(Math.atan2(-dx,dy)*4/PI))%8
+// 出场的伙伴：第一次进镇时载入。
+const EXTRAS=['pichu','sentret','mapleling','magikarp','eevee','marill','igglybuff','pidgey','chikorita','togepi','jigglypuff','vulpix','growlithe','psyduck','butterfree']
+let asked=false
+export function prepare(art) {
+  if(asked) return
+  asked=true
+  art.loadWild(EXTRAS.filter(k=>index.forms[k]),['Walk','Idle','Sleep']).catch(()=>{})
+}
+
+// ---- 对表 ----
+let offset=null, lastStamp=null
+// 每帧调一次：收到新的服务端时刻就微调，差得多（刚进镇、掉线回来）就直接对齐。
+export function sync(trip,t) {
+  const now=trip?.town?.t
+  if(now==null || now===lastStamp) return
+  lastStamp=now
+  const want=now-t
+  offset=offset==null || Math.abs(want-offset)>.6 ? want : offset+(want-offset)*(want>offset?.25:.03)
+}
+export const clock=(trip,t)=>offset==null ? trip?.town?.t||0 : t+offset
+
+// ---- 小火车 ----
+function travelled(t,gap) {
+  const {speed:v,ease:e}=T.train, total=gap/v+e
+  if(t<=0) return 0
+  if(t>=total) return gap
+  if(t<e) return v/e/2*t*t
+  if(t>total-e) return gap-v/e/2*(total-t)**2
+  return v*(t-e/2)
+}
+export function trainAt(now) {
+  const {lap,legs}=T.train, t=mod(now,lap)
+  for(let n=0;n<legs.length;n++) {
+    const [go,arrive,start,gap]=legs[n]
+    if(t<go) return {d:start,stop:n,next:n,left:go-t}
+    if(t<arrive) return {d:start+travelled(t-go,gap),stop:null,next:(n+1)%legs.length,left:arrive-t}
+  }
+  return {d:legs[0][2],stop:0,next:0,left:0}
+}
+export function trackAt(d) {
+  const {track,length,radius:q}=T.train
+  d=mod(d,length)
+  for(const [kind,size,[x,y],a] of track) {
+    if(d<=size) {
+      if(kind==='line') return [x+Math.cos(a)*d,y+Math.sin(a)*d,a]
+      const k=a+d/q
+      return [x+Math.cos(k)*q,y+Math.sin(k)*q,k+PI/2]
+    }
+    d-=size
+  }
+  return [0,0,0]
+}
+export const carAt=(now,n)=>trackAt(trainAt(now).d-n*T.train.car)
+export function woodCars(now) {
+  const [every,speed,cars,y,length]=T.train.wood, n=Math.floor(now/every), head=mod(now,every)*speed-60
+  if(head-cars*T.train.car>length+60) return []
+  return Array.from({length:cars},(_,k)=>n%2 ? [length-head+k*T.train.car,y,PI] : [head-k*T.train.car,y,0])
+}
+// 坐在第几节、哪个座位：人在地图上的位置。
+const SEAT=[-13,12]
+function seatAt(now,car,i) {
+  const [x,y,a]=carAt(now,car), s=car===0 ? -15+i*9 : SEAT[i]
+  return [x+Math.cos(a)*s,y+Math.sin(a)*s,a]
+}
+export function rider(trip,i,t) {
+  const ride=trip?.town?.rides?.[i]
+  return ride ? seatAt(clock(trip,t),ride.car,i) : null
+}
+
+// 一节车：地面上转着角度的长方形往上拉高，朝南的侧面看得见，拐弯时也是顺的。
+const mix=(hex,k)=>{
+  const n=parseInt(hex.slice(1),16), f=v=>clamp(Math.round(k>0?v+(255-v)*k:v*(1+k)),0,255)
+  return '#'+[n>>16,n>>8&255,n&255].map(v=>f(v).toString(16).padStart(2,'0')).join('')
+}
+function corners(x,y,a,back,front,wide) {
+  const c=Math.cos(a), s=Math.sin(a)
+  return [[back,-wide],[front,-wide],[front,wide],[back,wide]].map(([u,v])=>[x+c*u-s*v,y+s*u+c*v])
+}
+function poly(g,points,color,edge) {
+  g.beginPath()
+  points.forEach(([x,y],n)=>n?g.lineTo(x,y):g.moveTo(x,y))
+  g.closePath()
+  g.fillStyle=color
+  g.fill()
+  if(edge) { g.strokeStyle=edge; g.lineWidth=1; g.stroke() }
+}
+// 朝南的几面墙；paint(画点的函数, 这一面的长度, 朝向) 往墙上加窗户、金边。
+function walls(g,pts,low,high,color,paint) {
+  for(let n=0;n<4;n++) {
+    const [ax,ay]=pts[n], [bx,by]=pts[(n+1)%4], len=Math.hypot(bx-ax,by-ay)
+    const ny=-(bx-ax)/len*-1, nx=(by-ay)/len
+    // 四角按顺时针排，外法线是 (dy, -dx)；朝南才画。
+    const south=-(bx-ax)/len
+    if(south<=.02) continue
+    const shade=mix(color,-.24*(1-south)-(nx>0?.06:0))
+    poly(g,[[ax,ay-low],[bx,by-low],[bx,by-high],[ax,ay-high]],shade,'#2c2233')
+    paint?.((u,h)=>[ax+(bx-ax)*u,ay+(by-ay)*u-h],len,n,shade)
+  }
+}
+const quad=(g,at,u0,u1,h0,h1,color)=>poly(g,[at(u0,h0),at(u1,h0),at(u1,h1),at(u0,h1)],color)
+const PAINT=['#b8322f','#2d7f86','#d8912c','#6b4f96','#c4472f']
+const GOLD='#ffd36b', DARK='#2c2233'
+
+function wheels(art,g,x,y,a,roll) {
+  g.save(); g.globalAlpha=.32
+  poly(g,corners(x+3,y+4,a,-24,24,13),'#132630')
+  g.restore()
+  const c=Math.cos(a), s=Math.sin(a)
+  if(Math.abs(c)<.35) return
+  for(const u of [-14,14]) {
+    const px=x+c*u-s*11*Math.sign(c||1), py=y+s*u+Math.abs(c)*11
+    art.oval(px,py,4.2,4.2,DARK); art.oval(px,py,2.8,2.8,'#8a8f98')
+    art.line(px,py,px+Math.cos(roll)*2.6,py+Math.sin(roll)*2.6,'#e9edf2',1)
+  }
+}
+// who：坐在这节里的人 [{u 前后位置, draw(x,y)}]。
+function carriage(art,g,n,x,y,a,roll,who,names,lit) {
+  const color=PAINT[n%PAINT.length], pts=corners(x,y,a,-21,21,11)
+  wheels(art,g,x,y,a,roll)
+  poly(g,pts.map(([u,v])=>[u,v-3]),mix(color,-.5),DARK)
+  poly(g,corners(x,y,a,-18,18,8.5).map(([u,v])=>[u,v-4]),'#6d4630')
+  const c=Math.cos(a), s=Math.sin(a)
+  // 椅背：一节两排。
+  for(const u of [-19,-3,13]) {
+    const p=corners(x+c*u,y+s*u,a,-1.5,1.5,8.5)
+    poly(g,[...p.map(([q,w])=>[q,w-10])],'#e0a45c','#5a3524')
+  }
+  who.map(p=>({...p,x:x+c*p.u-s*(p.v||0),y:y+s*p.u+c*(p.v||0)})).sort((p,q)=>p.y-q.y).forEach(p=>p.draw(p.x,p.y-2))
+  walls(g,pts,2,12,color,(at,len,_,shade)=>{
+    quad(g,at,0,1,9.5,11.5,GOLD)
+    const many=Math.max(1,Math.round(len/12))
+    for(let k=0;k<many;k++) quad(g,at,(k+.18)/many,(k+.82)/many,4,8,mix(shade,.22))
+  })
+  // 靠北的边只画一道金线，看得出车厢是敞开的。
+  g.strokeStyle=GOLD; g.lineWidth=1.4; g.beginPath()
+  pts.forEach(([u,v],k)=>k?g.lineTo(u,v-12):g.moveTo(u,v-12)); g.closePath(); g.stroke()
+  for(const [u,v] of pts) { art.rect(u-1,v-20,2,9,DARK); art.oval(u,v-21,1.8,1.8,lit?'#fff3b0':'#ffdf8c') }
+  if(names) {
+    const text=names.filter(Boolean).join(' & ')
+    g.font='bold 7px system-ui'; g.textAlign='center'
+    const w=Math.max(26,g.measureText(text).width+10), py=Math.max(...pts.map(p=>p[1]))-9
+    art.rect(x-w/2-1,py-1,w+2,11,DARK); art.rect(x-w/2,py,w,9,'#fff2cf')
+    g.fillStyle='#9b2f28'; g.fillText(text,x,py+7)
+  }
+}
+function engine(art,g,x,y,a,roll,who,lit) {
+  const c=Math.cos(a), s=Math.sin(a), red=PAINT[0]
+  wheels(art,g,x,y,a,roll)
+  const cab=()=>{
+    const pts=corners(x,y,a,-22,-3,12)
+    poly(g,pts.map(([u,v])=>[u,v-3]),'#5e2023',DARK)
+    who.map(p=>({...p,x:x+c*p.u,y:y+s*p.u})).sort((p,q)=>p.y-q.y).forEach(p=>p.draw(p.x,p.y-1))
+    walls(g,pts,2,15,red,at=>{ quad(g,at,0,1,12.5,14.5,GOLD); quad(g,at,.25,.75,5,10,mix(red,.25)) })
+    for(const [u,v] of pts) art.rect(u-1,v-38,2,24,DARK)
+    const roof=corners(x,y,a,-24,-1,14).map(([u,v])=>[u,v-37])
+    walls(g,roof.map(([u,v])=>[u,v+37]),37,40,'#8e2527')
+    poly(g,roof.map(([u,v])=>[u,v-3]),'#d9493c',DARK)
+    poly(g,corners(x,y,a,-20,-5,9).map(([u,v])=>[u,v-41]),'#ef7a5c')
+  }
+  const boiler=()=>{
+    const pts=corners(x,y,a,-4,22,9.5)
+    walls(g,pts,3,20,red,(at,len)=>{
+      quad(g,at,0,1,5,7,GOLD)
+      for(let k=1;k<4;k++) if(len>20) quad(g,at,k/4-.02,k/4+.02,4,20,GOLD)
+    })
+    poly(g,pts.map(([u,v])=>[u,v-20]),mix(red,.1),DARK)
+    poly(g,corners(x,y,a,-4,20,5).map(([u,v])=>[u,v-21]),mix(red,.32))
+    // 圆圆的车头灯和小鼻子。
+    const fx=x+c*23, fy=y+s*23
+    if(s>-.5) { art.oval(fx,fy-12,6*Math.max(.35,Math.abs(s)),7,DARK); art.oval(fx,fy-12,4.6*Math.max(.35,Math.abs(s)),5.6,'#ffe9a0') }
+    if(lit) art.glow(fx+c*10,fy+s*10-8,26,'#fff0a0aa')
+    // 黄铜气包和烟囱。
+    const dx=x+c*4, dy=y+s*4; art.oval(dx,dy-24,5,5,DARK); art.oval(dx,dy-24.5,3.8,3.8,'#ffcf5c')
+    const hx=x+c*15, hy=y+s*15
+    art.rect(hx-3.5,hy-36,7,16,DARK); art.rect(hx-2.5,hy-35,5,15,'#4a4653'); art.rect(hx-5.5,hy-39,11,5,DARK); art.rect(hx-4.5,hy-38,9,3,GOLD)
+  }
+  if(s>.15) { cab(); boiler() } else if(s<-.15) { boiler(); cab() } else { boiler(); cab() }
+}
+function steam(art,g,now,at,strong) {
+  // 烟是在「那一刻」的烟囱上冒出来的，所以会拖在车后面。
+  for(let k=0;k<7;k++) {
+    const age=mod(now*1.5+k/7*1.6,1.6)
+    const [x,y,a]=at(now-age*.55), life=age/1.6
+    g.globalAlpha=(1-life)*(strong?.9:.6)
+    const r=3+life*(strong?13:9)
+    art.oval(x+Math.cos(a)*15+Math.sin(k*9)*3*life,y+Math.sin(a)*15-39-life*26,r,r*.86,'#ffffff')
+  }
+  g.globalAlpha=1
+}
+function bubble(g,text,x,y,color='#5a2c26',size=9) {
+  g.font='bold '+size+'px system-ui'; g.textAlign='center'
+  const rows=text.split('\n'), w=Math.max(...rows.map(r=>g.measureText(r).width))+12, h=rows.length*(size+3)+7
+  g.fillStyle='#2c2233'; g.beginPath(); g.roundRect(x-w/2-1,y-h-1,w+2,h+2,7); g.fill()
+  g.beginPath(); g.moveTo(x-5,y); g.lineTo(x,y+6); g.lineTo(x+5,y); g.fill()
+  g.fillStyle='#fffaf0'; g.beginPath(); g.roundRect(x-w/2,y-h,w,h,6); g.fill()
+  g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
+  g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,x,y-h+size+3+n*(size+3)))
+}
+// 长句子折成两三行，气泡不会横穿半个屏幕。
+export function wrap(text,n=13) {
+  const out=[]
+  for(const part of text.split('\n')) {
+    let rest=part
+    while(rest.length>n+2) {
+      let cut=n
+      for(let k=n+1;k>n-5;k--) if('，。！？、…」'.includes(rest[k-1])) { cut=k; break }
+      out.push(rest.slice(0,cut)); rest=rest.slice(cut)
+    }
+    out.push(rest)
+  }
+  return out.join('\n')
+}
+export {bubble}
+
+const PASSENGERS={2:[{look:0,outfit:'grandpa',u:-1,id:'grandpa'}],3:[{look:5,outfit:'rose_dress',u:0},{look:6,outfit:'trainer',u:-13}],1:[]}
+// 坐车时朝哪边看：窗外（朝南），车头里朝前。
+function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
+  const town=trip.town, at=n=>carAt(now,n), on=(x,y)=>x>view.x-70&&x<view.x+view.w+70&&y>view.y-40&&y<view.y+view.h+90
+  const st=trainAt(now), roll=st.d/4
+  const toot=now-town.toot<1.4, leaving=st.stop!=null && st.left<1.6
+  for(let n=0;n<town.cars;n++) {
+    const [x,y,a]=at(n)
+    if(!on(x,y)) continue
+    const who=[]
+    for(const p of PASSENGERS[n]||[]) {
+      if((town.rides||[]).some((r,i)=>r?.car===n && Math.abs((n?SEAT[i]:0)-p.u)<8)) continue
+      const awake=p.id==='grandpa' && town.says?.some(q=>q[0]==='grandpa')
+      who.push({u:p.u,draw:(u,v)=>{
+        art.hero(art.dressed(p.look,p.outfit),u,v,0,null,.82)
+        if(p.id==='grandpa' && !awake) { g.fillStyle='#fff8cc'; g.font='bold 8px system-ui'; g.fillText('Z z',u+10,v-26-Math.sin(t*2)*2) }
+      }})
+    }
+    ;(town.rides||[]).forEach((r,i)=>{
+      const p=s.players[i]
+      if(!r || r.car!==n || !p) return
+      const waving=now-r.wave<1.6
+      who.push({u:n?SEAT[i]:-15+i*9,v:-3,draw:(u,v)=>{
+        const hop=waving||toot&&!n?Math.abs(Math.sin(t*9))*3:0
+        art.hero(art.dressed(p.look,p.outfit,p.accessories),u,v-hop,n?0:face8(Math.cos(a),Math.sin(a)),null,.86)
+        if(waving) { const k=Math.sin(t*14)*3; art.oval(u+9+k*.4,v-24-hop,2.4,2.4,'#ffd9b0'); art.line(u+6,v-15,u+9+k*.4,v-22-hop,'#ffd9b0',2) }
+      }})
+      const id=ids[p.lead], box=art.imgs[id+'Idle']?.bounds
+      if(n && box) who.push({u:SEAT[i]+(i?-1:1)*4,v:5,draw:(u,v)=>art.sprite(id,u,v-(waving?Math.abs(Math.sin(t*9+1))*3:0),0,'Idle',clamp(20/Math.max(box.width,box.height),.35,.7),t,!!p.shiny,true)})
+    })
+    objects.push([y+10,()=>n?carriage(art,g,n,x,y,a,roll,who,n===4?town.names:null,night):engine(art,g,x,y,a,roll,who,night)])
+  }
+  const [ex,ey]=at(0)
+  if(on(ex,ey)) objects.push([ey+60,()=>{
+    steam(art,g,now,q=>carAt(q,0),toot||leaving)
+    if(toot||leaving) bubble(g,'呜——',ex,ey-66-Math.abs(Math.sin(t*8))*2,'#b8322f',10)
+  }])
+}
+
+// ---- 地面：铺装、铁轨、桥、跑道。按 16×16 格一块烘焙，一片区域最多 12 块 ----
+const AREA=16
+const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
+function district(x,y) { return y>=33 ? 'park' : x>=43 && y>=17 ? 'new' : x<22 && y>=17 ? 'market' : 'plaza' }
+const PAVE={plaza:['#e2cba6','#d7bd95','#ecd8b6','#b99b78'],market:['#cf9b74','#c08a64','#dbaa82','#9a6c4e'],
+  park:['#e4c48f','#d9b67f','#efd3a2','#b8945f'],new:['#c6d2d6','#b7c5cb','#d6dfe1','#8fa1aa']}
+function paveCell(art,x,y,rows) {
+  const {rect}=art, d=district(x,y), [a,b,light,edge]=PAVE[d], u=x*TILE, v=y*TILE
+  const road=(i,j)=>'=+#'.includes(rows[j]?.[i]||'T')
+  rect(u,v,TILE,TILE,edge)
+  if(d==='market') {
+    for(let j=0;j<4;j++) for(let i=-1;i<3;i++) {
+      const px=Math.max(0,i*10+(j%2)*5), pw=Math.min(TILE,i*10+(j%2)*5+9)-px
+      if(pw>0) rect(u+px,v+j*6,pw,5,noise(x*4+i,y*4+j)>.5?a:noise(i+x,j-y)>.4?b:light)
+    }
+  } else if(d==='new') {
+    for(let j=0;j<2;j++) for(let i=0;i<2;i++) rect(u+i*12,v+j*12,11,11,noise(x*2+i,y*2+j)>.55?a:noise(x-i,y+j)>.5?light:b)
+    if((x+y)%6===0) rect(u+5,v+5,2,2,'#7fe0d0')
+  } else if(d==='park') {
+    for(let j=0;j<3;j++) for(let i=0;i<3;i++) rect(u+i*8,v+j*8,7,7,noise(x*3+i,y*3+j)>.6?light:(i+j+x+y)%2?a:b)
+  } else for(let j=0;j<3;j++) {
+    const s=j%2?6:0
+    for(let i=-1;i<2;i++) { const px=Math.max(0,i*12+s), pw=Math.min(TILE,i*12+s+11)-px; if(pw>0) rect(u+px,v+j*8,pw,7,noise(x*2+i,y*3+j)>.6?light:noise(x+i,y*7+j)>.45?a:b) }
+  }
+  // 路边石。
+  if(!road(x,y-1)) { rect(u,v,TILE,3,'#f6ead0'); rect(u,v+3,TILE,1,edge) }
+  if(!road(x,y+1)) { rect(u,v+TILE-3,TILE,3,'#f6ead0'); rect(u,v+TILE-1,TILE,1,edge) }
+  if(!road(x-1,y)) rect(u,v,3,TILE,'#f6ead0')
+  if(!road(x+1,y)) rect(u+TILE-3,v,3,TILE,'#f6ead0')
+}
+function rails(art,g,points,step=8) {
+  // points(d) 给 [x,y,a]；sleepers 先画完再画铁条，拐弯处不会压住。
+  const {length,at}=points
+  for(let d=0;d<length;d+=step) {
+    const [x,y,a]=at(d), c=Math.cos(a), s=Math.sin(a)
+    g.lineCap='butt'
+    art.line(x-s*11,y+c*11+1,x+s*11,y-c*11+1,'#3d2b2a',4.5)
+    art.line(x-s*11,y+c*11,x+s*11,y-c*11,'#9a6a45',3)
+  }
+  for(const side of [-7,7]) for(const [w,color,dy] of [[4,'#3b3440',1],[2.4,'#aab4c0',0],[1,'#eef3f8',-.6]]) {
+    g.strokeStyle=color; g.lineWidth=w; g.beginPath()
+    for(let d=0;d<=length;d+=6) { const [x,y,a]=at(d); g.lineTo(x-Math.sin(a)*side,y+Math.cos(a)*side+dy) }
+    g.stroke()
+  }
+}
+function groundTile(art,R,gx,gy) {
+  const {rect,oval,line}=art, rows=R.map.rows, X=gx*AREA*TILE, Y=gy*AREA*TILE, size=AREA*TILE
+  return art.bake(size,size,g=>{
+    g.translate(-X,-Y)
+    const each=fn=>{ for(let y=gy*AREA;y<Math.min(rows.length,(gy+1)*AREA);y++) for(let x=gx*AREA;x<Math.min(rows[0].length,(gx+1)*AREA);x++) fn(x,y,rows[y][x]) }
+    if(isWood(R.z)) {
+      const y=T.train.wood[3]
+      each((x,j,k)=>{ if((j===29||j===30) && k!=='~') for(let n=0;n<5;n++) rect(x*TILE+noise(x,n+j)*22,j*TILE+(j===29?14:0)+noise(n,x)*10,3,2,['#a68d6d','#8e7659','#c2aa84'][n%3]) })
+      each((x,j,k)=>{ if(j===T_WOOD_ROW && k==='~') { rect(x*TILE,y-13,TILE,27,'#5a3b2b'); rect(x*TILE,y-13,TILE,2,'#c58c55'); rect(x*TILE,y+12,TILE,2,'#c58c55') } })
+      return rails(art,g,{length:64*TILE,at:d=>[d,y,0]})
+    }
+    const race=T.race, inRace=(x,y)=>{ const e=k=>((x-race.x)/(race.rx+k))**2+((y-race.y)/(race.ry+k))**2; return e(1.1)<=1 && e(-1.1)>=1 }
+    each((x,y,k)=>{
+      if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>5) paveCell(art,x,y,rows)
+      else if((k==='.'||k===',') && noise(x*3,y*5)>.62) {
+        // 飘下来的红叶，草地上的小花。
+        for(let n=0;n<3;n++) { const u=x*TILE+noise(x,n)*20, v=y*TILE+noise(n,y+x)*20; oval(u,v,2.4,1.5,['#d9532f','#e88a35','#c23a34'][n]) }
+      }
+    })
+    // 广场中间的大枫叶拼花，喷泉压在叶心上。
+    const [fx,fy]=T.fountain, px=(fx+.5)*TILE, py=fy*TILE
+    oval(px,py,88,66,'#b1573f'); oval(px,py,84,62,'#f0dcb6'); oval(px,py,78,57,'#c96b46'); oval(px,py,75,54,'#e9cfa3')
+    g.save(); g.translate(px,py+4)
+    g.fillStyle='#c8553a'; g.beginPath()
+    for(let n=0;n<11;n++) { const a=-PI/2+(n-5)*.5, r=n%2?70:38; g.lineTo(Math.cos(a)*r,Math.sin(a)*r*.74) }
+    g.lineTo(6,30); g.lineTo(6,48); g.lineTo(-6,48); g.lineTo(-6,30); g.closePath(); g.fill(); g.restore()
+    // 赛跑道。
+    const cx=race.x*TILE+12, cy=race.y*TILE+12, rx=race.rx*TILE, ry=race.ry*TILE
+    // 跑道压着的路面先铺成草地，椭圆外面才不会露出石头角。
+    each((x,y,k)=>{ if(k==='=' && inRace(x,y)) { rect(x*TILE,y*TILE,TILE,TILE,'#c1bb82'); for(let n=0;n<7;n++) rect(x*TILE+noise(x*3,n+y)*22,y*TILE+noise(n,x+y*5)*22,2,2,['#beb977','#c8c299','#707d5a','#84965a'][n%4]) } })
+    const ring=(k,w,color)=>{ g.strokeStyle=color; g.lineWidth=w; g.beginPath(); g.ellipse(cx,cy,rx+k,ry+k,0,0,7); g.stroke() }
+    ring(0,58,'#f6ead0'); ring(0,53,'#b4573c'); ring(0,50,'#c96a48')
+    for(const k of [-13,0,13]) ring(k,1.4,'#f6dcc0')
+    for(let n=0;n<8;n++) for(let m=0;m<3;m++) rect(cx-4+m*4,cy-ry-24+n*6,4,6,(n+m)%2?'#fff':'#2c2233')
+    // 湖边木栈道、红叶老桥。
+    for(let y=34;y<36;y++) for(let x=7;x<20;x++) for(let n=0;n<4;n++) {
+      rect(x*TILE+n*6,y*TILE,6,TILE,noise(x*4+n,y)>.5?'#b98352':'#ab7647'); rect(x*TILE+n*6,y*TILE,1,TILE,'#7b5033')
+    }
+    rect(7*TILE,34*TILE,13*TILE,3,'#e2b982'); rect(7*TILE,36*TILE-4,13*TILE,4,'#7b5033')
+    const bx=13*TILE, bw=5*TILE
+    rect(bx,23*TILE-3,bw,3*TILE+8,'#5a2a26')
+    for(let n=0;n<bw/5;n++) rect(bx+n*5,23*TILE,4,3*TILE,['#c2553c','#cf6446','#b64a36'][n%3])
+    rect(bx,24*TILE+8,bw,8,'#e9b36a40')
+    // 环线。桥上的那几格先铺枕木桥面。
+    for(const y of [16,32]) { rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
+    g.strokeStyle='#a58f74'; g.lineWidth=28; g.beginPath()
+    for(let d=0;d<=T.train.length;d+=8) { const [x,y]=trackAt(d); g.lineTo(x,y) } g.closePath()
+    g.globalAlpha=.55; g.stroke(); g.globalAlpha=1
+    rails(art,g,{length:T.train.length,at:trackAt})
+    // 远途铁路和两处站台。
+    const ly=8*TILE+12
+    g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
+    rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]})
+    for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
+    // 环线的站台：黄线和小爪印。
+    for(const s of T.train.stops) { const u=s.x*TILE+12, v=s.y*TILE+12; oval(u,v,15,10,'#fff2cf'); oval(u,v,12.5,8,'#c8553a'); oval(u,v+1.5,3.6,2.8,'#fff2cf'); for(const k of [-4.5,0,4.5]) oval(u+k,v-3+Math.abs(k)*.25,1.5,1.7,'#fff2cf') }
+  })
+}
+const T_WOOD_ROW=30
+export function ground(art,c,R,view) {
+  if(!T || !(isTown(R.z)||isWood(R.z))) return
+  R.town||={tiles:new Map()}
+  const size=AREA*TILE
+  for(let j=Math.max(0,Math.floor(view.y/size));j*size<Math.min(R.height,view.y+view.h);j++)
+    for(let i=Math.max(0,Math.floor(view.x/size));i*size<Math.min(R.width,view.x+view.w);i++) {
+      const key=i+','+j
+      if(!R.town.tiles.has(key)) R.town.tiles.set(key,groundTile(art,R,i,j))
+      c.drawImage(R.town.tiles.get(key),i*size,j*size)
+    }
+}
+
+// ---- 街上的人 ----
+// 每条路线都不跨铁轨：[折线（格）, 几个人, 速度, 带不带伙伴]。位置只由时间决定。
+const WALKS=[
+  [[[10,24],[54,24]],9,30],[[[54,23.2],[18,23.2]],5,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],5,28],
+  [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],6,22],[[[18,14.4],[59,14.4]],6,30],[[[59,15],[27,15]],3,24],
+  [[[3.5,14.6],[12.5,14.6]],2,20],[[[13,18],[13,31]],3,22],[[[9.6,18],[9.6,31]],2,20],[[[21,21.5],[21,30.5]],3,22],[[[17.4,22],[17.4,30.6]],2,18],
+  [[[18,33.6],[54,33.6]],6,28],[[[20,36],[20,44],[31,44.2],[32.6,41],[32.6,35]],4,24],[[[8,35],[19,35]],3,18],
+  [[[46.5,21.6],[53,21.6]],2,20],[[[57.4,22],[60,22]],1,12],[[[5.6,22],[5.6,40]],2,20],[[[58,33.6],[58.6,37.2],[55.4,37.2]],2,16],
+]
+const PETS=['sentret','eevee','marill','pichu','mapleling','vulpix','growlithe','togepi','psyduck','chikorita']
+const CLOTHES=['trainer','fisher','rose_dress','explorer','blue_dress','','baker','green_dress','festival','','purple_dress','wizard']
+let crowd=null
+function people() {
+  if(crowd) return crowd
+  crowd=[]
+  for(const [points,many,speed] of WALKS) {
+    const path=points.map(([x,y])=>[x*TILE+12,y*TILE+12]), legs=[]
+    let length=0
+    for(let n=1;n<path.length;n++) { const d=Math.hypot(path[n][0]-path[n-1][0],path[n][1]-path[n-1][1]); legs.push([length,d,path[n-1],path[n]]); length+=d }
+    for(let k=0;k<many;k++) {
+      const n=crowd.length, pace=speed*(.8+noise(n,3)*.5)
+      crowd.push({legs,length,pace,start:noise(n,7)*length*2,lane:(noise(n,11)-.5)*14,look:Math.floor(noise(n,13)*8),outfit:CLOTHES[n%CLOTHES.length],
+        pet:noise(n,17)>.55?PETS[n%PETS.length]:null,rest:noise(n,19)*50,bag:noise(n,23)>.75})
+    }
+  }
+  return crowd
+}
+function walkerAt(p,now) {
+  // 走一段歇一歇：每 9 秒里有 2.4 秒停下来看看。
+  const beat=9, u=now+p.rest, k=Math.floor(u/beat), r=u-k*beat, gone=(k*(beat-2.4)+Math.min(r,beat-2.4))*p.pace+p.start
+  const w=mod(gone,p.length*2), back=w>p.length, d=back?p.length*2-w:w
+  const leg=p.legs.find(([a,l])=>d<=a+l)||p.legs.at(-1), q=clamp((d-leg[0])/leg[1],0,1), [a,b]=[leg[2],leg[3]]
+  const dx=(b[0]-a[0])/leg[1], dy=(b[1]-a[1])/leg[1], s=back?-1:1
+  return {x:a[0]+(b[0]-a[0])*q-dy*p.lane,y:a[1]+(b[1]-a[1])*q+dx*p.lane,dx:dx*s,dy:dy*s,moving:r<beat-2.4}
+}
+function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
+  const [ex,ey]=carAt(now,0)
+  // 夜深了人就少一些，傍晚最热闹。
+  const share=hour>=22||hour<6 ? .3 : hour>=17 ? 1 : .8
+  people().forEach((p,n)=>{
+    if(n%10/10>=share) return
+    const w=walkerAt(p,now)
+    if(w.x<view.x-30||w.x>view.x+view.w+30||w.y<view.y-6||w.y>view.y+view.h+44) return
+    // 有人走过来就往旁边让一让。
+    for(const [a,b] of pos) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<17) { w.x+=(d>1?dx/d:1)*(17-d); w.y+=(d>1?dy/d:0)*(17-d)*.6 } }
+    const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
+    objects.push([w.y,()=>{
+      art.hero(art.dressed(p.look,p.outfit),w.x,w.y,face,w.moving?now*p.pace/4.4:null,.95)
+      if(p.bag) { art.rect(w.x+6,w.y-11,7,8,DARK); art.rect(w.x+7,w.y-10,5,6,n%2?'#e9b34f':'#7fb7a4') }
+    }])
+    if(p.pet && ids[p.pet]) {
+      const q=walkerAt(p,now-.7), x=q.x-(w.moving?0:12), y=q.y+3
+      // 汽笛一响，近处的伙伴跟着叫。
+      const cry=now-toot<1.8 && Math.hypot(x-ex,y-ey)<230, hop=cry?Math.abs(Math.sin(now*9+n))*7:0
+      if(cry) objects.push([y+30,()=>{ g.fillStyle='#fff6dc'; g.strokeStyle='#5a2c26'; g.lineWidth=2.5; g.font='bold 11px system-ui'; g.textAlign='center'; g.strokeText('♪',x+8,y-20-hop); g.fillText('♪',x+8,y-20-hop) }])
+      objects.push([y,()=>art.sprite(ids[p.pet],x,y-hop,w.moving?face8(q.dx,q.dy):face,w.moving?'Walk':'Idle',.6,now+n,false,true)])
+    }
+  })
+}
+// 坐着不动的：长椅上、喷泉边、茶屋门口、湖边钓鱼。
+const SITTERS=[[29.2,20.3,3,'blue_dress','eevee'],[35.2,20.4,6,'fisher','psyduck'],[4,15.4,7,'granny',null],[18.6,36.3,1,'fisher','marill'],[49.6,19.4,2,'labcoat',null],
+  [52.4,24.6,1,'explorer','growlithe'],[24.6,24.6,5,'rose_dress','togepi'],[36,35.2,4,'trainer','vulpix'],[39.5,39.6,6,'festival','jigglypuff'],[46,39.6,2,'baker','sentret']]
+function drawSitters(art,g,objects,view,now,ids,cheer) {
+  SITTERS.forEach(([x,y,look,outfit,pet],n)=>{
+    const u=x*TILE+12, v=y*TILE+12
+    if(u<view.x-40||u>view.x+view.w+40||v<view.y-10||v>view.y+view.h+40) return
+    const hop=cheer && y>38 ? Math.abs(Math.sin(now*7+n))*4 : 0
+    objects.push([v,()=>{
+      art.hero(art.dressed(look,outfit),u,v-hop,[0,1,7][n%3],null,.95)
+      if(pet && ids[pet]) art.sprite(ids[pet],u+15,v+2-hop,0,n%3===2&&!cheer?'Sleep':'Idle',.6,now+n,false,true)
+    }])
+  })
+}
+
+// ---- 街景 ----
+const LAMPS=[[10,22.6],[13.6,26.6],[18,22.6],[22.6,22.6],[26.4,17],[38,17],[26.4,22.6],[38,22.6],[43,22.6],[48,25.8],[53.4,25.8],[57.2,17.6],[18,13.6],[28.6,13.6],[36.4,13.6],[43,13.6],[55,13.6],
+  [21.6,33],[27,33],[34.4,33],[44,33],[50,33],[54.6,35.8],[21.4,40],[34.4,41],[7.2,28],[7.2,38],[60.4,24.8]]
+const BENCHES=[[29.2,19.6],[35.2,19.7],[24.6,23.9],[52.4,23.9],[36,34.6],[4,14.8]]
+const PLANTERS=[[27.4,18],[37.2,18],[27.4,22.3],[37.2,22.3],[43.6,17.6],[53,17.4],[22.6,14.8],[44,14.8],[55.4,14.8],[34.4,36.6],[30.6,36.4]]
+const near=(view,u,v,m=60)=>u>view.x-m&&u<view.x+view.w+m&&v>view.y-20&&v<view.y+view.h+90
+function furniture(art,g,objects,view,now,night,town,ids,t) {
+  const {rect,oval,line}=art, put=(x,y,fn,m)=>{ const u=x*TILE+12, v=y*TILE+12; if(near(view,u,v,m)) objects.push([v,()=>fn(u,v)]) }
+  LAMPS.forEach(([x,y],n)=>put(x,y,(u,v)=>{
+    const modern=district(x,y)==='new'
+    if(modern) {
+      // 晨芽生物捐的路灯：一根细杆，顶上一片发光的小叶子。
+      oval(u+2,v,6,2,'#28373069'); rect(u-1.5,v-38,3,38,'#7d919b'); rect(u-1.5,v-38,1,38,'#dfe9ec')
+      oval(u-6,v-41,8,4.4,'#57b79c'); oval(u-6,v-42,6,2.8,night?'#dffff0':'#a9ecd4'); oval(u+7,v-38,6,3.4,'#57b79c'); oval(u+7,v-39,4.4,2,night?'#dffff0':'#a9ecd4')
+      if(night) art.glow(u,v-38,24,'#a6ffe088')
+    } else { art.streetLight(u,v); if(night) art.glow(u,v-27,26,'#ffd98099') }
+    if(n%3===1 && !modern) { rect(u+2,v-26,10,13,DARK); rect(u+3,v-25,8,11,['#c8553a','#2d7f86','#d8912c'][n%3]); oval(u+7,v-20,2.6,2.6,'#fff2cf') }
+  }))
+  BENCHES.forEach(([x,y])=>put(x,y,(u,v)=>{ rect(u-17,v-13,34,4,'#6b4131'); rect(u-17,v-12,34,2,'#c98a55'); rect(u-17,v-6,34,5,'#6b4131'); rect(u-17,v-6,34,3,'#dba066'); rect(u-14,v-1,3,5,DARK); rect(u+11,v-1,3,5,DARK) }))
+  PLANTERS.forEach(([x,y],n)=>put(x,y,(u,v)=>{
+    rect(u-12,v-9,24,11,DARK); rect(u-11,v-8,22,9,'#b8765a'); rect(u-11,v-8,22,3,'#d9977a')
+    for(let k=0;k<7;k++) { const px=u-9+k*3, py=v-11-(k%3)*3+Math.sin(now*1.6+k+n)*.6; oval(px,py+2,3.4,2.8,'#4f8f56'); oval(px,py-1,2.1,2.1,['#ff8f9c','#ffd66b','#fff4e4','#f0734f'][(k+n)%4]) }
+  }))
+  // 喷泉。
+  const [fx,fy]=T.fountain
+  put(fx,fy+.4,(u,v)=>{
+    oval(u,v-10,38,25,DARK); oval(u,v-12,37,24,'#d6c2a4'); oval(u,v-14,31,19,'#8a7a70'); oval(u,v-13,30,18,'#4aa3c4'); oval(u-4,v-16,20,10,'#8ad3e4')
+    for(let k=0;k<3;k++) { const r=mod(now*.7+k/3,1); g.globalAlpha=(1-r)*.6; g.strokeStyle='#eafcff'; g.lineWidth=1; g.beginPath(); g.ellipse(u,v-13,6+r*22,4+r*12,0,0,7); g.stroke() } g.globalAlpha=1
+    rect(u-4,v-32,8,20,'#b7a489'); rect(u-3,v-32,3,20,'#e6d6ba'); oval(u,v-33,15,6,DARK); oval(u,v-34,14,5,'#d6c2a4'); oval(u,v-35,11,3,'#7fd0e4')
+    // 顶上一只小石像鲤鱼王，喷着水。
+    if(ids.magikarp) art.sprite(ids.magikarp,u,v-35,0,'Idle',.5,0,false,true)
+    for(let k=0;k<14;k++) { const r=mod(now*1.1+k/14,1), a=k*PI*2/7; rect(u+Math.cos(a)*r*24-1,v-52+r*r*44+Math.sin(a)*r*8-r*14,2,3,k%2?'#e8fbff':'#a7e4f2') }
+  },70)
+  // 摊位。
+  for(const [x,y,kind] of T.stalls) put(x,y+.35,(u,v)=>stall(art,g,kind,u,v,now,ids,night))
+  // 红叶老桥的栏杆：北边在人后面，南边在人前面。
+  for(const [y,front] of [[22.5,0],[25.75,1]]) put(15,y,(u,v)=>{
+    for(let k=-5;k<=5;k++) { const h=5*(1-(k/5.5)**2); rect(u+k*12-2,v-16-h,4,17,'#5a2222'); rect(u+k*12-1,v-16-h,2,16,'#d8493a') }
+    for(const dy of [-15,-7]) { g.strokeStyle='#5a2222'; g.lineWidth=5; g.beginPath(); g.moveTo(u-64,v+dy); g.quadraticCurveTo(u,v+dy-10,u+64,v+dy); g.stroke(); g.strokeStyle=front?'#ef6a4f':'#d8493a'; g.lineWidth=3; g.stroke() }
+    if(front) for(const k of [-60,0,60]) { oval(u+k,v-22-(k?0:5),5,6,'#5a2222'); oval(u+k,v-22-(k?0:5),4,5,night?'#ffd46a':'#f5a13c') }
+  },120)
+  // 环线站牌。
+  T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
+    rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
+    g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
+    const w=town.wait
+    if(w && w[0]===n) bubble(g,'还有 '+Math.max(1,Math.ceil(w[1]))+' 秒',u,v-52,'#b8322f',8)
+  }))
+  // 远途列车：每隔一阵停在北边的站台。
+  const far=mod(now,70), k=far<8?1-far/8:far<46?0:far<56?(far-46)/10:9
+  if(k<2) { const hx=36.4*TILE+(far<8?-1:1)*k*k*900
+    for(let n=0;n<4;n++) { const x=hx-n*62, y=8*TILE+12; if(near(view,x,y,80)) objects.push([y+10,()=>longCar(art,g,x,y,n,night)]) } }
+  // 街对面拉的彩旗：在人头顶上。
+  for(const [x0,x1,y] of [[27.4,37.2,18],[27.4,37.2,22.3],[22,33.6,33.4],[34.6,50,33.4]]) {
+    const a=x0*TILE+12, b=x1*TILE+12, v=y*TILE-22
+    if(b<view.x||a>view.x+view.w||v<view.y-30||v>view.y+view.h+30) continue
+    objects.push([y*TILE+40,()=>{
+      const at=q=>[a+(b-a)*q,v+Math.sin(q*PI)*13+Math.sin(now*1.3+q*8)*1.2], many=Math.round((b-a)/15)
+      g.strokeStyle='#5b4a4a'; g.lineWidth=1; g.beginPath(); for(let q=0;q<=1.001;q+=.05) g.lineTo(...at(q)); g.stroke()
+      for(let n=1;n<many;n++) { const [px,py]=at(n/many); poly(g,[[px-4,py],[px+4,py],[px+Math.sin(now*3+n),py+8]],['#e2563f','#f2c14e','#3f9a94','#fff2cf'][n%4]) }
+    }])
+  }
+}
+function longCar(art,g,x,y,n,night) {
+  const {rect,oval}=art, body=n?'#2f5f86':'#274b6d'
+  g.globalAlpha=.3; rect(x-29,y+7,60,6,'#132630'); g.globalAlpha=1
+  for(const u of [-20,-8,8,20]) { oval(x+u,y+6,4,4,DARK); oval(x+u,y+6,2,2,'#aeb8c2') }
+  rect(x-30,y-30,60,35,DARK); rect(x-29,y-29,58,33,body); rect(x-29,y-6,58,4,GOLD); rect(x-31,y-34,62,6,DARK); rect(x-30,y-33,60,4,'#dfe7ea')
+  for(let k=0;k<4;k++) { rect(x-25+k*13,y-24,10,12,DARK); rect(x-24+k*13,y-23,8,10,night?'#ffe08a':'#bfe8ef') }
+  if(!n) { rect(x+20,y-25,9,13,'#bfe8ef'); oval(x+28,y-2,3,3,'#fff0a0') }
+}
+function stall(art,g,kind,u,v,now,ids,night) {
+  const {rect,oval}=art
+  const look={koi:['#3b8fb0','#f4f7ef','捞鱼'],ring:['#d9534a','#fff2cf','套圈'],sugar:['#e59a3c','#fff2cf','糖饼'],fruit:['#5b9a55','#fff2cf','果子'],ice:['#e88fb0','#fffaf4','冰淇淋']}[kind]
+  rect(u-37,v-22,74,23,DARK); rect(u-36,v-21,72,21,'#a56a45'); rect(u-36,v-21,72,6,'#dba066'); for(let k=0;k<6;k++) rect(u-36+k*12,v-14,1,14,'#6b4131')
+  rect(u-35,v-58,3,38,'#6b4131'); rect(u+32,v-58,3,38,'#6b4131')
+  if(kind==='koi') { rect(u-30,v-28,60,10,DARK); rect(u-29,v-27,58,8,'#4fb0cf'); for(let k=0;k<4;k++) { const x=u-24+mod(now*9+k*15,48); oval(x,v-23+Math.sin(now*3+k)*1.4,3.4,1.9,k?'#ef6b3c':'#ffd24f') } }
+  if(kind==='ring') for(let k=0;k<6;k++) { rect(u-30+k*11,v-30-(k%2)*3,8,9+(k%2)*3,DARK); rect(u-29+k*11,v-29-(k%2)*3,6,7+(k%2)*3,['#f2c14e','#6bbf9a','#ef8f7a','#8aa9e0','#d79be0','#f7eee0'][k]) }
+  if(kind==='sugar') { for(let k=0;k<5;k++) { oval(u-26+k*13,v-26,5.4,4,'#8a4a22'); oval(u-26+k*13,v-27,4.6,3.2,'#f0b45a'); oval(u-27+k*13,v-28,1.6,1,'#fff0c0') }
+    for(let k=0;k<3;k++) { const r=mod(now*.5+k/3,1); g.globalAlpha=(1-r)*.5; oval(u-10+k*10+Math.sin(now+k)*2,v-32-r*14,3+r*3,2+r*3,'#fff') } g.globalAlpha=1 }
+  if(kind==='fruit') for(let k=0;k<4;k++) for(let m=0;m<3;m++) oval(u-27+k*16+m*4,v-25-(m%2)*3,3.2,3.2,['#d9433a','#f0a13c','#7ab857','#8a5bb0'][k])
+  if(kind==='ice') for(let k=0;k<4;k++) { poly(g,[[u-26+k*17,v-28],[u-18+k*17,v-28],[u-22+k*17,v-20]],'#d9a15c'); oval(u-22+k*17,v-31,5,4.6,['#ffb7cf','#fff3d8','#b7e6c8','#c8a07c'][k]) }
+  // 条纹棚子。
+  for(let k=0;k<8;k++) { rect(u-42+k*10.5,v-68,11,14,k%2?look[1]:look[0]); oval(u-36.7+k*10.5,v-54,5.3,4.4,k%2?look[1]:look[0]) }
+  rect(u-42,v-70,84,3,DARK); rect(u-42,v-68,84,2,'#ffffff55')
+  rect(u-17,v-83,34,14,DARK); rect(u-16,v-82,32,12,'#fff2cf'); g.fillStyle='#7a3328'; g.font='bold 9px system-ui'; g.textAlign='center'; g.fillText(look[2],u,v-73)
+  for(const k of [-38,38]) { oval(u+k,v-46,5,6,DARK); oval(u+k,v-46,4,5,night?'#ffd46a':'#f08a3c'); if(night) art.glow(u+k,v-46,20,'#ffce6a88') }
+}
+
+// ---- 地点：活动入口、落叶堆、送货机器人、小节目 ----
+function keeper(art,look,outfit,u,v,me) { art.hero(art.dressed(look,outfit),u,v,Math.hypot(me[0]-u,me[1]-v)<90?face8(me[0]-u,me[1]-v):0,null,.95) }
+// landmarks 遇到镇上的地点（s.town）就交给这里。
+export function spot(art,g,objects,s,trip,me,t,ids) {
+  const u=s.x*TILE+12, v=s.y*TILE+12, k=s.id, town=trip.town||{}, now=clock(trip,t)
+  const put=(fn,dy=0)=>objects.push([v+dy,fn])
+  if(k.startsWith('leaf')) return put(()=>leafPile(art,g,k,u,v,town,now))
+  if(k==='town_granny') return put(()=>{
+    keeper(art,s.trainer,s.outfit,u,v,me)
+    art.rect(u-4,v-11,8,8,'#fff6e4'); art.rect(u-3,v-8,6,4,'#e8c9a0')
+    // 口袋里的小家伙：没说破之前只露一对耳朵尖。
+    const f=(town.fx||[]).find(q=>q[1]==='pocket')
+    if(town.granny && ids.pichu) { const jump=f?Math.max(0,1-(now-f[4])/1.2)*14*Math.abs(Math.sin((now-f[4])*6)):0; art.sprite(ids.pichu,u+13,v+2-jump,0,'Idle',.55,t,false,true) }
+    else if(Math.sin(now*1.7)>.2) { art.rect(u-3,v-11,2,3,'#f4d65a'); art.rect(u+1,v-11,2,3,'#f4d65a'); art.rect(u-3,v-12,2,1,DARK); art.rect(u+1,v-12,2,1,DARK) }
+  })
+  if(k==='town_painter') return put(()=>{
+    keeper(art,s.trainer,s.outfit,u,v,me)
+    art.line(u+13,v+3,u+19,v-22,'#6b4131',2); art.line(u+27,v+3,u+21,v-22,'#6b4131',2)
+    art.rect(u+10,v-25,20,18,DARK); art.rect(u+11,v-24,18,16,'#fffaf0')
+    const d=town.drawings?.at(-1)
+    if(d) doodle(art,g,u+20,v-10,d,.34)
+    else { art.oval(u+17,v-15,2,2,'#e2563f'); art.oval(u+22,v-18,2,2,'#3f9a94'); art.line(u+15,v-12,u+25,v-13,'#f2b03c',1.4) }
+  })
+  if(k==='game_koi') return put(()=>keeper(art,1,'fisher',u-26,v-2,me))
+  if(k==='game_ring') return put(()=>keeper(art,2,'festival',u+26,v-2,me))
+  if(k==='game_contest') return put(()=>keeper(art,3,'gold_armor',u-22,v+2,me))
+  if(k==='game_ferris') return put(()=>keeper(art,4,'conductor',u+26,v-2,me))
+  if(k==='game_race') return put(()=>{ keeper(art,6,'trainer',u-20,v,me); art.line(u-10,v,u-10,v-30,DARK,2); for(let a=0;a<3;a++) for(let b=0;b<4;b++) art.rect(u-9+b*4,v-30+a*4+Math.sin(now*4+b*.6),4,4,(a+b)%2?'#fff':'#2c2233') })
+  if(k==='game_drums') return put(()=>keeper(art,5,'green_dress',u+24,v,me))
+  if(k==='game_photo') return put(()=>{ keeper(art,0,'explorer',u+24,v+2,me); for(const q of [-4,0,4]) art.line(u+42,v-16,u+42+q*1.4,v+3,DARK,2); art.rect(u+35,v-25,14,11,DARK); art.rect(u+36,v-24,12,9,'#55606c'); art.oval(u+38,v-19,3.4,3.4,'#9fd8ea') })
+  if(k==='game_delivery') return put(()=>{ keeper(art,2,'explorer',u-20,v-2,me); for(const [a,b,w] of [[16,0,15],[28,3,12],[20,-11,11]]) parcel(art,u+a,v+b,w) })
+  if(k==='event_lantern') return put(()=>{ for(let n=0;n<3;n++) lantern(art,g,u-14+n*14,v-2,.8,n,now) })
+  if(k==='event_fireworks') return put(()=>{ for(let n=0;n<3;n++) { art.rect(u-12+n*9,v-14+n%2*3,6,14,DARK); art.rect(u-11+n*9,v-13+n%2*3,4,12,['#e2563f','#f2c14e','#3f9a94'][n]) } })
+  if(k==='event_concert') return put(()=>band(art,g,u,v,now,ids))
+  if(k==='long_train'||k.startsWith('stop_')) return
+  if(k==='sprout_desk'||k.startsWith('sprout_lift')||k==='sprout_photo'||k==='town_drawings'||k==='town_shelf'||k==='sprout_exam'||k==='sprout_sort') return
+  if(s.trainer!=null) return put(()=>{
+    keeper(art,s.trainer,s.outfit,u,v,me)
+    if(k==='sprout_lin') {
+      const f=(town.fx||[]).filter(q=>q[1]==='crumbs').at(-1), age=f?now-f[4]:9
+      art.oval(u+9,v-13,3,2.4,'#d99a4e')
+      if(age<2.4) for(let n=0;n<9;n++) { const r=clamp(age*1.6-n*.12,0,1); if(r>0) art.rect(u+9+(me[0]-u-9)*r+Math.sin(n*7)*5,v-14+(me[1]-v+12)*r-Math.sin(r*PI)*12,2,2,'#e8b46a') }
+    }
+  })
+}
+function parcel(art,x,y,w=13) { art.rect(x-w/2-1,y-w*.8-1,w+2,w*.8+2,DARK); art.rect(x-w/2,y-w*.8,w,w*.8,'#d19a5e'); art.rect(x-1.5,y-w*.8,3,w*.8,'#e2563f'); art.rect(x-w/2,y-w*.8,w,2,'#eec28c') }
+function lantern(art,g,x,y,k,n,now) {
+  const color=['#ff9b4a','#ffc85a','#ff7f6b','#ffd98a','#f7a0b8','#9fe0c8'][n%6]
+  art.glow(x,y-8*k,20*k,'#ffcf7a88'); art.rect(x-6*k,y-16*k,12*k,15*k,'#7a3a2c'); art.rect(x-5*k,y-15*k,10*k,13*k,color); art.rect(x-3*k,y-13*k,4*k,9*k,'#fff3c2')
+}
+function band(art,g,u,v,now,ids) {
+  const beat=Math.abs(Math.sin(now*4))
+  art.oval(u,v+3,46,9,'#7a3a2c55')
+  art.hero(art.dressed(6,'festival'),u-20,v-beat*2,0,null,.95); art.hero(art.dressed(3,'purple_dress'),u+20,v-(1-beat)*2,0,null,.95)
+  art.line(u-28,v-10,u-10,v-16,'#8a4a22',3); art.oval(u-24,v-9,6,4.4,'#c8763a'); art.oval(u+24,v-4,8,5,DARK); art.oval(u+24,v-6,7,4,'#f2d9a8')
+  if(ids.jigglypuff) art.sprite(ids.jigglypuff,u,v+4-beat*4,0,'Idle',.7,now,false,true)
+  for(let n=0;n<3;n++) { const r=mod(now*.4+n/3,1); g.globalAlpha=1-r; g.fillStyle=['#e2563f','#2d7f86','#d8912c'][n]; g.font='bold 11px system-ui'; g.fillText(n%2?'♪':'♫',u-24+n*24+Math.sin(now*2+n)*4,v-34-r*20) } g.globalAlpha=1
+}
+function leafPile(art,g,k,u,v,town,now) {
+  const f=(town.fx||[]).filter(q=>q[1]===k).at(-1), age=f?now-f[4]:9, flat=clamp(age<1.5?.35:(age-1.5)/3+.35,0,1), big=f?.[6]===2
+  const color=n=>['#d9532f','#e88a35','#c23a34','#f0b445'][n%4]
+  art.oval(u,v+3,27,9,'#5a3b2b55')
+  for(let n=0;n<54;n++) { const a=n*2.4, r=Math.sqrt(n/54); g.fillStyle=color(n); g.beginPath(); g.ellipse(u+Math.cos(a)*r*25,v+Math.sin(a)*r*7-(1-r)*17*flat,4,2.6,a,0,7); g.fill() }
+  if(age<3) for(let n=0;n<(big?60:28);n++) {
+    const a=n*2.4, up=(big?88:52)*(.5+noise(n,1)*.7), q=age/(1.6+noise(n,2)*1.2)
+    if(q<1) { g.fillStyle=color(n); g.save(); g.translate(u+Math.cos(a)*(14+q*46*noise(n,4))+Math.sin(age*4+n)*5,v-6-up*4*q*(1-q)); g.rotate(age*5+n); g.fillRect(-3,-2,6,4); g.restore() }
+  }
+}
+// 小画家的画：每张都不像，但帽子和伙伴总画对了一点点。
+export function doodle(art,g,x,y,d,k=1) {
+  const r=n=>noise(d.seed+n,d.seed*.37), hue=n=>['#e2563f','#3f9a94','#f2b03c','#6b4f96','#4f8f56','#d977a0'][Math.floor(r(n)*6)]
+  g.save(); g.translate(x,y); g.scale(k,k); g.lineCap='round'; g.lineWidth=2.4
+  const blob=(cx,cy,w,h,color,fill)=>{ g.beginPath(); for(let n=0;n<=14;n++) { const a=n/14*PI*2, q=1+(r(n%14+cx)-.5)*.34; g.lineTo(cx+Math.cos(a)*w*q,cy+Math.sin(a)*h*q) } g.fillStyle=fill||color+'44'; g.fill(); g.strokeStyle=color; g.stroke() }
+  const stroke=(color,...p)=>{ g.strokeStyle=color; g.beginPath(); p.forEach(([a,b],n)=>n?g.lineTo(a,b):g.moveTo(a,b)); g.stroke() }
+  blob(-13,-28,9,10,hue(1),'#ffe2c4'); stroke(hue(2),[-22,-36],[-13,-44-r(3)*5],[-3,-35]); stroke(hue(4),[-13,-18],[-14,-4],[-20,6]); stroke(hue(4),[-14,-4],[-7,6]); stroke(hue(4),[-24,-10-r(5)*8],[-13,-13],[-3,-8-r(6)*9])
+  for(const a of [-17,-10]) { g.fillStyle=DARK; g.fillRect(a,-31+r(a)*3,2.6,2.6) } stroke('#c23a34',[-17,-24],[-13,-21-r(8)*3],[-9,-24])
+  blob(14,-9,11,10,hue(9)); blob(13,-23,8+r(10)*4,7,hue(9)); stroke(hue(9),[7,-28],[5,-37-r(11)*5],[11,-30]); stroke(hue(9),[17,-30],[22,-37-r(12)*5],[20,-27])
+  for(const a of [9,16]) { g.fillStyle=DARK; g.fillRect(a,-25+r(a)*4,2.8,2.8) } stroke(hue(9),[25,-8],[32,-14-r(13)*9],[29,-3]); for(const a of [8,20]) stroke(hue(9),[a,0],[a,7])
+  g.restore()
+}
+export function orangeTag(art,x,y,k=1) {
+  // 橘色的三角标签：货箱、渔网上都是同一个。只画，不加任何提示。
+  const {line,rect}=art, n=Math.max(4,Math.round(9*k))
+  line(x,y-3*k,x,y+1,'#54402f',1)
+  for(let j=0;j<n;j++) rect(x-j*.62*k-1,y+j,j*1.24*k+2,1,'#4a2a18')
+  for(let j=1;j<n-1;j++) rect(x-(j-1)*.62*k,y+j,(j-1)*1.24*k+1,1,'#f08a24')
+  rect(x-.5,y+n*.45,1.2*k,n*.3,'#fff0c8')
+}
+
+function robotAt(art,g,x,y,face,now,done) {
+  const {rect,oval}=art, dy=Math.sin(now*9)*.8
+  oval(x,y+1,9,3,'#14263455'); rect(x-8,y-6,16,5,DARK); for(const u of [-5,5]) oval(x+u,y-1,3,3,DARK)
+  parcel(art,x,y-15+dy,11)
+  oval(x,y-11+dy,10,8,DARK); oval(x,y-11.5+dy,9,7,'#f4f8f7'); const look=face===6?3:face===2?-3:0
+  if(face!==4) { rect(x-6+look,y-14+dy,12,6,'#25434f'); for(const u of [-3,3]) rect(x+u-1+look,y-12+dy,2,mod(now,3)<.12?1:3,'#7ff0d8') }
+  if(done) { const k=Math.sin(now*10)*4; art.line(x+8,y-12,x+13,y-20+k*.4,'#cfd8da',2); oval(x+13,y-21+k*.4,2,2,'#7ff0d8') }
+}
+// 晨芽生物夜里的货车：停在后门，箱子上挂着小标签。
+function truck(art,g,u,v) {
+  const {rect,oval}=art
+  g.globalAlpha=.3; oval(u,v+3,40,7,'#132630'); g.globalAlpha=1
+  rect(u-38,v-36,54,36,DARK); rect(u-37,v-35,52,34,'#e8eeec'); rect(u-37,v-35,52,4,'#fff'); rect(u-37,v-12,52,3,'#57b79c')
+  rect(u+16,v-26,20,26,DARK); rect(u+17,v-25,18,24,'#57b79c'); rect(u+22,v-22,12,9,'#bfe8ef')
+  for(const k of [-26,-8,24]) { oval(u+k,v+1,6,6,DARK); oval(u+k,v+1,3,3,'#aeb8c2') }
+}
+function crates(art,x,y) {
+  const {rect}=art, u=x, v=y
+  for(const [a,b,w] of [[-30,0,17],[-29,-13,13],[-11,2,15],[6,1,13]]) { rect(u+a-w/2-1,v+b-w-1,w+2,w+2,DARK); rect(u+a-w/2,v+b-w,w,w,'#7b8790'); rect(u+a-w/2,v+b-w,w,2,'#a7b2b9'); rect(u+a-w/2,v+b-w/2,w,1,'#59646c'); orangeTag(art,u+a+w/2-3,v+b-w+2,.75) }
+}
+
+function raceScene(art,g,objects,play,s,now,t,ids) {
+  const race=T.race, cx=race.x*TILE+12, cy=race.y*TILE+12, rx=race.rx*TILE, ry=race.ry*TILE
+  play.runners.forEach(([form,name,seat,shiny,d,fun,boost,done],n)=>{
+    // 服务端每 0.05 秒给一次进度，这里顺着跑一点，不会一顿一顿。
+    const key='race'+n, was=smoothRace.get(key), k=was&&was.id===play.id?was.d+(d-was.d)*.25:d
+    smoothRace.set(key,{id:play.id,d:k})
+    const a=-PI/2+k*PI*2, lane=(n-(play.runners.length-1)/2)*13
+    let x=cx+Math.cos(a)*(rx+lane), y=cy+Math.sin(a)*(ry+lane)
+    const id=ids[form], box=art.imgs[id+'Idle']?.bounds, size=box?clamp(27/Math.max(box.width,box.height),.45,.9):.7
+    const rest=fun||play.phase!=='play'||done!=null
+    objects.push([y,()=>{
+      let hop=rest?0:Math.abs(Math.sin(t*11+n))*3
+      let face=face8(-Math.sin(a)*rx,Math.cos(a)*ry)
+      if(fun==='dance') { face=Math.floor(t*6)%8; hop=Math.abs(Math.sin(t*8))*7 }
+      if(done!=null) { face=0; hop=Math.abs(Math.sin(t*7+n))*6 }
+      if(fun==='flower') { for(let m=0;m<4;m++) { art.line(x-14+m*3,y+3,x-14+m*3,y-5,'#4f8f56',1); art.oval(x-14+m*3,y-6,2,2,['#ff8f9c','#ffd66b'][m%2]) } face=2 }
+      if(fun==='butterfly' && ids.butterfree) art.sprite(ids.butterfree,x+Math.cos(t*2)*14,y-22+Math.sin(t*3)*5,0,'Idle',.4,t,false,true)
+      if(boost && !rest) for(let m=0;m<3;m++) art.oval(x+Math.sin(a)*(9+m*7),y-Math.cos(a)*(9+m*7)*.6,3-m*.6,2,'#fff2cf99')
+      if(box) art.sprite(id,x,y-hop,face,fun==='nap'&&art.imgs[id+'Sleep']?'Sleep':rest?'Idle':'Walk',size,t+n,!!shiny,true)
+      if(fun==='nap') { g.fillStyle='#fff8cc'; g.font='bold 9px system-ui'; g.textAlign='left'; g.fillText('Z z',x+13,y-12) }
+      if(seat>=0) { g.font='bold 8px system-ui'; g.textAlign='center'; g.lineWidth=2; g.strokeStyle='#132d37'; g.strokeText(name,x,y-28); g.fillStyle=seat?'#9beaff':'#ffe58a'; g.fillText(name,x,y-28)
+        if(fun) bubble(g,'！',x,y-38,'#c23a34',10) }
+    }])
+  })
+}
+const smoothRace=new Map()
+function stageScene(art,g,objects,play,s,now,t,ids) {
+  const u=37*TILE+12, v=27*TILE+4
+  Object.entries(play.acts||{}).forEach(([seat,a],n,all)=>{
+    if(a.step!=='show') return
+    const x=u+(all.length>1?(n?26:-26):0), p=s.players[+seat], id=ids[a.form]
+    objects.push([v+60,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
+  })
+}
+// 伙伴正在圆台、跑道、舞台、鼓台上：身后就不再跟着一只。
+export const performing=(trip,i)=>[trip?.town?.play,trip?.town?.other].some(q=>q && ['checkup','race','contest','drums'].includes(q.kind) && q.phase!=='end' && q.seats?.includes(i))
+export function heart(g,x,y,r,color) { g.fillStyle=color; g.beginPath(); g.moveTo(x,y+r*1.5); g.bezierCurveTo(x-r*2.2,y-r*.2,x-r,y-r*1.6,x,y-r*.4); g.bezierCurveTo(x+r,y-r*1.6,x+r*2.2,y-r*.2,x,y+r*1.5); g.fill() }
+// 戴着帽子摆姿势的伙伴（舞台上和比赛面板里都用）。
+export function poser(art,g,a,p,id,x,y,t,big=1) {
+  const box=art.imgs[id+'Idle']?.bounds
+  if(!box) return
+  const k=clamp(34/Math.max(box.width,box.height),.6,1.2)*big, s=t*4, pose=a.pose
+  const hop=pose==='jump'?Math.abs(Math.sin(s))*10*big:0, face=pose==='spin'?Math.floor(t*7)%8:pose==='sway'?[7,0,1,0][Math.floor(t*4)%4]:0
+  g.save(); g.translate(x,y-hop)
+  if(pose==='sway') g.rotate(Math.sin(s)*.14)
+  if(pose==='proud') g.scale(1.06,1.1+Math.sin(s)*.03)
+  art.sprite(id,0,0,face,pose==='nap'&&art.imgs[id+'Sleep']?'Sleep':'Idle',k,t,!!a.shiny,true)
+  hat(art,g,a.hat,0,-box.height*k*(pose==='nap'?.62:.9),big)
+  g.restore()
+}
+export function hat(art,g,kind,x,y,k=1) {
+  const r=(a,b,w,h,c)=>{ g.fillStyle=c; g.fillRect(x+a*k,y+b*k,w*k,h*k) }
+  if(kind==='leaf') { poly(g,[[-9,2],[-6,-5],[-2,-3],[0,-11],[2,-3],[6,-5],[9,2],[2,2],[0,5],[-2,2]].map(([a,b])=>[x+a*k,y+b*k]),'#e2563f','#7a2a22') }
+  else if(kind==='straw') { r(-11,0,22,3,'#7a5a2c'); r(-10,0,20,2,'#f0cf7a'); r(-6,-6,12,6,'#7a5a2c'); r(-5,-5,10,5,'#f5dc92'); r(-5,-2,10,2,'#d9534a') }
+  else if(kind==='party') { poly(g,[[-6,2],[6,2],[0,-14]].map(([a,b])=>[x+a*k,y+b*k]),'#3f9a94','#1f4a50'); r(-3,-3,3,2,'#ffd36b'); r(1,-7,2,2,'#ff8f9c'); r(-2,-16,4,4,'#fff2cf') }
+  else if(kind==='crown') { r(-7,-3,14,6,'#8c6236'); r(-6,-2,12,4,'#ffd84f'); for(const a of [-7,-1.5,4]) r(a,-8,3,6,'#ffd84f'); r(-1,-1,2,2,'#e2563f') }
+  else if(kind==='bow') { poly(g,[[0,-1],[-10,-7],[-10,5]].map(([a,b])=>[x+a*k,y+b*k]),'#ff7f94','#8a3046'); poly(g,[[0,-1],[10,-7],[10,5]].map(([a,b])=>[x+a*k,y+b*k]),'#ff7f94','#8a3046'); r(-2,-3,4,4,'#ffb7c6') }
+  else if(kind==='pot') { r(-9,-7,18,9,'#2f3a44'); r(-8,-6,16,7,'#7d8c98'); r(-8,-6,16,2,'#b9c6cf'); r(8,-5,7,2,'#2f3a44') }
+}
+function dancers(art,objects,play,s,now,t,ids) {
+  // 鼓台下跟着跳的伙伴：自己的在前，镇上的在后。
+  const x=28*TILE+12, y=40*TILE+16, forms=[...play.seats.map(i=>[s.players[i].lead,s.players[i].shiny]),['pichu'],['marill'],['sentret'],['igglybuff'],['psyduck']]
+  forms.forEach(([form,shiny],n)=>{
+    const id=ids[form], box=art.imgs[id+'Idle']?.bounds
+    if(!box) return
+    const u=x-60+n*20, b=play.t/play.beat, v=y+(n%2)*9, hop=play.phase==='play'?Math.abs(Math.sin((b+n*.5)*PI))*8:0
+    objects.push([v,()=>art.sprite(id,u,v-hop,play.phase==='play'?[7,0,1,0][Math.floor(b)%4]:0,'Idle',clamp(24/Math.max(box.width,box.height),.4,.8),t+n,!!shiny,true)])
+  })
+}
+
+// ---- 每个镜头：把镇上的东西放进 objects ----
+export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
+  const town=trip?.town
+  if(!town || !T) return
+  const now=clock(trip,t)
+  if(isWood(R.z)) return wood(art,c,objects,view,now,t)
+  if(!isTown(R.z)) return
+  prepare(art)
+  const minutes=s.scene.minutes??720, hour=minutes/60, night=hour<6||hour>=17.6
+  furniture(art,c,objects,view,now,night,town,ids,t)
+  const play=town.play, other=town.other, race=[play,other].find(q=>q?.kind==='race'), stage=[play,other].find(q=>q?.kind==='contest'), drum=[play,other].find(q=>q?.kind==='drums')
+  drawSitters(art,c,objects,view,now,ids,!!race)
+  drawCrowd(art,c,objects,view,now,t,pos,hour,ids,town.toot)
+  drawTrain(art,c,objects,s,trip,view,now,t,ids,night)
+  if(race) raceScene(art,c,objects,race,s,now,t,ids)
+  if(stage) stageScene(art,c,objects,stage,s,now,t,ids)
+  if(drum) dancers(art,objects,drum,s,now,t,ids)
+  if(town.job) {
+    const j=town.job, was=smoothRace.get('robot'), far=!was||Math.hypot(was.x-j.robot[0],was.y-j.robot[1])>60
+    const q={x:far?j.robot[0]:was.x+(j.robot[0]-was.x)*.2,y:far?j.robot[1]:was.y+(j.robot[1]-was.y)*.2}
+    smoothRace.set('robot',q)
+    if(near(view,q.x,q.y)) objects.push([q.y,()=>robotAt(art,c,q.x,q.y,j.face,now,j.arrived)])
+    const gx=j.x*TILE+12, gy=j.y*TILE+12
+    if(j.mine && !j.done && near(view,gx,gy)) objects.push([gy-9,()=>{ art.oval(gx,gy+2,15,7,'#ffd36b88'); parcel(art,gx,gy-34-Math.abs(Math.sin(t*3))*6,12) }])
+    if(!j.done) for(const i of j.seats) if(pos[i] && s.players[i].region===R.z && !town.rides?.[i]) { const [a,b]=pos[i]; objects.push([b+.5,()=>parcel(art,a,b-29+Math.sin(t*8)*(s.players[i].moving?1:0),11)]) }
+  }
+  // 白天后门停着送货小车；夜里换成货车。
+  const [dx,dy]=[54*TILE+12,20*TILE+16]
+  if(near(view,dx,dy,90)) {
+    const late=hour>=20||hour<5
+    objects.push([dy+4,()=>late?truck(art,c,dx+6,dy):[0,1].forEach(n=>robotAt(art,c,dx-8+n*20,dy+n*3,0,now+n*1.3,false))])
+    if(late) objects.push([dy+19,()=>crates(art,dx+2,dy+17)])
+  }
+}
+function wood(art,g,objects,view,now,t) {
+  const cars=woodCars(now)
+  cars.forEach(([x,y,a],n)=>{
+    if(!near(view,x,y,70)) return
+    objects.push([y+10,()=>n?carriage(art,g,n,x,y,a,now*20,[{u:n%2?-6:6,draw:(u,v)=>art.hero(art.dressed((n*3)%8,CLOTHES[n]),u,v,0,null,.82)}],null,false):engine(art,g,x,y,a,now*20,[{u:-13,draw:(u,v)=>art.hero(art.dressed(0,'conductor'),u,v,0,null,.86)}],false)])
+    // 车尾卷起来的落叶。
+    if(n===cars.length-1) objects.push([y+30,()=>{ for(let k=0;k<26;k++) { const r=mod(now*1.3+k/26,1), s=Math.cos(a); g.globalAlpha=1-r; g.fillStyle=['#d9532f','#e88a35','#c23a34','#f0b445'][k%4]; g.save(); g.translate(x-s*(26+r*90),y-6-Math.sin(r*PI)*(16+noise(k,2)*34)+noise(k,5)*18); g.rotate(now*6+k); g.fillRect(-3,-2,6,4); g.restore() } g.globalAlpha=1 }])
+  })
+  if(cars.length && near(view,cars[0][0],cars[0][1],70)) objects.push([cars[0][1]+60,()=>steam(art,g,now,q=>woodCars(q)[0]||cars[0],false)])
+}
+
+// ---- 夜色之后：气泡、烟花、放飞的灯 ----
+export function above(art,g,R,s,trip,view,pos,t) {
+  const town=trip?.town
+  if(!town || !T) return
+  const now=clock(trip,t)
+  for(const [id,kind,x,y,at,seat,n] of town.fx||[]) {
+    const age=now-at
+    if(kind==='lantern') { const k=age/9; if(k<1) { g.globalAlpha=Math.min(1,(1-k)*3); lantern(art,g,x+Math.sin(age*.9+id)*10,y-22-age*17,1.1,n,now); const id2=s.players[seat]?.lead; if(id2!=null) heart(g,x+Math.sin(age*.9+id)*10,y-30-age*17,2,'#c8553a'); g.globalAlpha=1 } }
+    if(kind==='fireworks') firework(art,g,x+((id*37)%80)-40,y,age,n,id)
+    if(kind==='concert' && age<2) for(let k=0;k<6;k++) { g.globalAlpha=1-age/2; g.fillStyle=['#ffd36b','#ff8f9c','#8fe6d0'][k%3]; g.font='bold 12px system-ui'; g.textAlign='center'; g.fillText(k%2?'♪':'♫',x+Math.cos(k*1.05)*(10+age*24),y-26-age*22-Math.sin(k*1.05)*8) }
+    if(kind==='stamp' && age<1.8) { const k=Math.min(1,age*5); g.save(); g.translate(x,y-50); g.scale(2-k,2-k); g.rotate(-.16); g.globalAlpha=Math.min(1,(1.8-age)*2); art.oval(0,0,15,15,'#c23a34'); art.oval(0,0,12.6,12.6,'#fff2cf'); art.oval(0,2,4.6,3.8,'#c23a34'); for(const q of [-5,0,5]) art.oval(q,-4+Math.abs(q)*.25,2,2.2,'#c23a34'); g.restore() }
+    if(kind==='parcel' && age<2) for(let k=0;k<14;k++) { const a=k*PI/7; g.globalAlpha=1-age/2; art.rect(x+Math.cos(a)*age*40,y-20+Math.sin(a)*age*26+age*age*16,3,3,['#ffd36b','#e2563f','#3f9a94','#fff'][k%4]) }
+    g.globalAlpha=1
+  }
+  // 开烟花的晚上，对岸自己也会放几朵；灯笼夜的河面上漂着灯。
+  if(town.eventOn && isTown(R.z)) {
+    if(town.event==='fireworks') for(let n=0;n<2;n++) { const every=5.2, k=Math.floor(now/every+n*.5), age=mod(now+n*every*.5,every); firework(art,g,(9+noise(k,n)*14)*TILE,(41+noise(n,k)*3)*TILE,age,k,k+n) }
+    if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
+  }
+  const where={grandpa:()=>{ const [x,y]=carAt(now,2); return [x,y-36] }}
+  for(const [k,text] of town.says||[]) {
+    const q=trip.spots.find(p=>p.id===k), at=where[k]?.()||(q&&[q.x*TILE+12,q.y*TILE+12-(k==='sprout_desk'?84:38)])
+    if(at && at[0]>view.x-60 && at[0]<view.x+view.w+60) bubble(g,wrap(text.replace(/^「|」$/g,'')),clamp(at[0],view.x+80,view.x+view.w-80),Math.max(view.y+48,at[1]))
+  }
+}
+function firework(art,g,x,y,age,n,id) {
+  if(age<.9) { const k=age/.9, v=y-20-k*78; g.globalAlpha=.9; art.line(x,v+14,x,v,'#ffe9a8',2); art.glow(x,v,8,'#fff2a4aa'); g.globalAlpha=1; return }
+  const q=(age-.9)/1.9
+  if(q>=1) return
+  const palette=[['#ff8f6b','#ffd36b'],['#8fe6d0','#fff2cf'],['#f7a0c8','#ffd9f0'],['#ffd36b','#fff6d8'],['#9fb8ff','#e4ecff'],['#ff6f5c','#ffc2a0']][n%6]
+  const cy=y-98, r=54*(1-(1-q)**3)
+  g.globalAlpha=(1-q)*.35; art.glow(x,cy,r+22,palette[0]+'aa')
+  for(let k=0;k<30;k++) {
+    const a=k*PI*2/15+(k>14?.2:0), m=k>14?.58:1
+    // 每三朵有一朵是枫叶形。
+    const leaf=id%3===0 ? .72+.28*Math.abs(Math.sin(a*2.5)) : 1
+    g.globalAlpha=(1-q)*(Math.sin(age*30+k)>-.4?1:.4)
+    art.rect(x+Math.cos(a)*r*m*leaf-1,cy+Math.sin(a)*r*m*leaf+q*q*26-1,2.6,2.6,palette[k%2])
+  }
+  g.globalAlpha=1
+}
+// 夜里的灯：交给 fx.lighting 挖亮。
+export function lights(R,trip,view,t) {
+  if(!T || !trip?.town) return []
+  const now=clock(trip,t), out=[]
+  if(isTown(R.z)) {
+    for(const [x,y] of LAMPS) out.push({x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
+    for(const [x,y] of T.stalls) out.push({x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
+    // 喷泉池底的灯、站牌灯；傍晚的小节目自己带着一圈暖光。
+    out.push({x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
+    for(const s of T.train.stops) out.push({x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
+    for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
+    for(const [i,j,k] of R.map.buildings) if(ours(k)) out.push(...buildingGlow(k,i*TILE+12,j*TILE+21))
+    for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
+  }
+  for(const [id,kind,x,y,at] of trip.town.fx||[]) {
+    const age=now-at
+    if(kind==='lantern' && age<8) out.push({x,y:y-30-age*17,r:36,color:'#ffcf7a'})
+    if(kind==='fireworks' && age>.9 && age<2.4) out.push({x,y:y-98,r:130*(1-(age-.9)/1.9),color:'#ffe0b0'})
+  }
+  return out
+}
+export {drawBuilding,wheelAt,carouselAt}

@@ -116,7 +116,7 @@ class Mounts:
 
     def mount_busy(self, i):
         return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or
-                    self.staff_approach[i] or self.players[i].get('battling') or self.lake_rides[i] or self.bay_held(i))
+                    self.staff_approach[i] or self.players[i].get('battling') or self.lake_rides[i] or self.bay_held(i) or self.town_busy(i))
 
     def water_spot(self, z, pos, wild=False):
         """站在这里，坐骑会停到哪：离得最近、身体放得下的水面。"""
@@ -465,7 +465,7 @@ class Mounts:
                          (math.dist(moor['at'], p['pos']) > MOOR_NEAR or moor['until']+14 < self.now)):
                 p.pop('moor')
             if self.mount_sync(i) and p['ride']['seat'] == 0:
-                self.tick_ride(i, dt)
+                self.tick_mount(i, dt)
         for i, p in enumerate(self.players):
             if p.get('ride') and p['ride']['seat'] == 1:
                 self.tick_passenger(i)
@@ -559,7 +559,7 @@ class Mounts:
         r.update(at=o['at'], a=o['a'], v=o['v'], z=o['z'], hit=o['hit'])
         p.update(pos=list(o['at']), face=facing(o['a']), moving=o['v'] > 6)
 
-    def tick_ride(self, i, dt):
+    def tick_mount(self, i, dt):
         p = self.players[i]
         r = p['ride']
         if self.ride_phase(i, r):

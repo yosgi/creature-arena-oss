@@ -50,11 +50,13 @@ class Journey(unittest.TestCase):
             self.assertTrue(start == center(s['x'],s['y']) or route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
+        # 旧第一章的树洞霸主和车站长椅的劲敌战撤掉了。
         # 第二章加了霸主、精英和道馆复赛；第三章加了碑王、4 只精英、千年心木和两座道馆；
         # 第四章加了钟楼停摆、伙伴自愿战（boss 类）、3 只精英和雾港道馆；
         # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。
         # 城外雾林的双弹瓦斯也算 boss。
-        for kind,n in [('boss',15),('elite',1),('legend',7),('gym',10)]:
+        # 北风山加了抢绳子的盔甲鸟（boss 类）。
+        for kind,n in [('boss',15),('elite',1),('legend',7),('gym',9)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_gym_staff_and_leader_loss(self):
@@ -183,18 +185,13 @@ class Journey(unittest.TestCase):
 
     def test_solutions(self):
         f=self.f
-        for key in ('stone','timber','bridge','flute','road','well','flowers'):
+        for key in ('flute','road'):
             self.do(key,'help')
-        self.assertNotIn('bridge',f.flags)
-        f.now+=13
-        f.tick_trip()
-        self.assertTrue(f.open_track('bridge'))
         self.assertTrue(f.open_track('road'))
-        self.do('village','keep')
-        self.do('village','reveal',1)
-        self.assertNotIn('village',f.flags)
-        self.do('village','reveal')
-        self.assertTrue(f.open_track('village'))
+        # 赤岩谷的两种选择都会开古道，过程见 test_valley_story.py。
+        for end in ('散去幻境','保留幻境'):
+            f.flags['village']=end
+            self.assertTrue(f.open_track('village'))
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f
@@ -418,7 +415,7 @@ class Journey(unittest.TestCase):
             for i in (0,1):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
             for i in (0,1):g.choose(i,[i])
             self.f=f=g.field
-            self.do('stone','help')
+            self.do('flute','help')
             self.do('tide','fight')
             f.finish(0,'A')
             f.life.bags[0]['balls']=3

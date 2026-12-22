@@ -5,6 +5,7 @@ import * as art from './art.js'
 import * as world from './world.js'
 import { sync as syncLine } from './fishing.js'
 import * as skills from './skills.js'
+import * as north from './north.js'
 
 let zones = 0, ready = false
 export async function init() {
@@ -64,6 +65,7 @@ function arrive(s, me) {
   for (const p of s.players) if (p) keys.add(p.lead)
   for (const k of world.storyForms(s.scene.trip)) keys.add(k)
   if (s.scene.trip) for (const k of ['dragonite', 'beedrill', 'pikachu', 'machop']) keys.add(k)
+  for (const k of north.forms(s.scene.trip)) keys.add(k)
   art.loadWild(keys).catch(() => {})
   const line = s.scene.lines?.[me]
   if (line) syncLine(line)

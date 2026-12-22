@@ -4,6 +4,7 @@
 // 贴图在 bay_art.js，每间屋子每种样子只画一次。世界坐标，一格 24。
 import * as A from './bay_art.js'
 import { drawEmote, EMOTES } from './emotes.js'
+import { orangeTag } from './town.js'
 
 const T = 24, px = v => v * T + 12
 const mix = (a, b, k) => a + (b - a) * k
@@ -414,6 +415,7 @@ function westNet(art, c, objects, site, now, t) {
     const shake = [0, 1, 2].map(k => captive(art, c, x + tug + [-20, 1, 21][k], y - [3, 9, 4][k], t, k, 1.2))
     const swell = shake.reduce((n, f) => n + f.hop, 0) / 21
     c.drawImage(A.net(), x - 42 + tug, y - 42 - swell * 5, 84, 46 + swell * 5)
+    orangeTag(art, x + 30 + tug, y - 16, .9) // 和星落湖的渔网、晨芽货箱上的是同一种标签
     // 拴在木桩上的绳子：剪一下断一根，断口往两边弹开。
     ends.forEach(([u, v], n) => {
       const [p, q] = [posts[n][0], posts[n][1] - 9], order = [0, 1, 2][n]

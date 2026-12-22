@@ -1,0 +1,451 @@
+"""北风山《断桥》：三种玩法、搭桥、盔甲鸟、过桥、去留、旧存档，单人和双人都能走完，不会卡住。"""
+import unittest
+from math import dist
+
+import north_map as nm
+import north_story as ns
+from north_story import (ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN, PETS,
+                         QIU, SHEEP, SNATCH, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND, wind_at)
+from journey import SPOTS
+from regions import GATES, MAPS, center, cell, clear, route
+from session import Adventure
+from spacing import battle_cells
+
+DT = 1/20
+
+
+def make(solo=True, at=(32, 20)):
+    game = Adventure()
+    game.solo = solo
+    game.open_picker()
+    game.choose(0, [0])
+    game.choose(1, [1])
+    f = game.field
+    for i, p in enumerate(f.players):
+        p.update(region=WIND, pos=center(at[0]+i, at[1]), name='甲乙'[i])
+        f.panel[i] = None
+        f.seen[i][MEET] = 1
+    f.flags['north_met'] = 1
+    f.tide_story['active'] = False
+    return f
+
+
+def run(f, seconds, each=None):
+    for _ in range(int(seconds/DT)):
+        if each:
+            each()
+        f.tick(DT)
+
+
+def put(f, i, x, y):
+    f.stop(i)
+    f.players[i]['pos'] = center(x, y)
+
+
+def tap(f, i, key=ACT):
+    f.trip_action(i, 'site', key)
+
+
+def verb(f, i):
+    return next((s['label'] for s in f.trip_view(i)['spots'] if s['id'] == ACT), '')
+
+
+def pick(f, i, cmd):
+    f.resolve(i, [f.panel[i][1], cmd])
+
+
+def finish_gather(f):
+    for k in MATERIALS:
+        f.flags[k] = '有了'
+    f.flags[HOME] = '012'
+
+
+def win(f, i, key=BIRD, outcome='A', team=False):
+    f.request(i, key, team)
+    trial = f.fights[i]
+    f.finish_trial(trial, outcome)
+    for n in trial.seats:
+        if f.results[n]:
+            f.close_result(n)
+
+
+class Map(unittest.TestCase):
+    def test_every_gate_is_reachable_while_the_bridge_is_broken(self):
+        f = make()
+        walls = f.walls(0, WIND)
+        self.assertTrue(nm.BRIDGE <= walls)
+        for g in GATES[WIND]:
+            self.assertTrue(route(center(32, 24), center(g['x'], g['y']), WIND, True, walls), g['name'])
+        for k, s in SPOTS.items():
+            if s['z'] == WIND and k != ACT:
+                self.assertTrue(route(center(32, 24), center(s['x'], s['y']), WIND, True, walls), k)
+
+    def test_the_gorge_cannot_be_entered_and_the_bridge_opens(self):
+        f = make()
+        rows = MAPS[WIND]['rows']
+        for y, row in enumerate(rows):
+            for x, kind in enumerate(row):
+                if kind == 'V':
+                    self.assertFalse(clear(center(x, y), WIND))
+        long = len(route(center(32, 16), center(32, 7), WIND, True, f.walls(0, WIND)))
+        f.flags[STEP] = 'soup'
+        short = len(route(center(32, 16), center(32, 7), WIND, True, f.walls(0, WIND)))
+        self.assertLess(short, long)
+        self.assertTrue(nm.BRIDGE <= f.wild_walls(WIND))
+
+    def test_quiet_zones_have_no_wild_spawns(self):
+        from regions import SITES
+        self.assertFalse([s for s in SITES[WIND] if nm.quiet(*cell(s))])
+        self.assertIn((30, 15), battle_cells(WIND))
+
+
+class Sheep(unittest.TestCase):
+    def herd(self, f, seats):
+        """像人一样赶：绕到最远那只羊的外侧，把它往圈门推；羊到门口就喊开门，进去了就关。"""
+        player = f.players[seats[0]]
+        for n in range(int(240/DT)):
+            if QIU in f.flags:
+                return n*DT
+            out = [s for s in f.n_sheep if not f.north_penned(s['pos'])]
+            if out:
+                s = min(out, key=lambda s: dist(s['pos'], ns.HATCH))
+                a = ns.toward(ns.HATCH, s['pos'])
+                goal = ns.step(s['pos'], a, 52)
+                p = player['pos']
+                if dist(p, goal) > 6:
+                    ahead = ns.step(p, ns.toward(p, goal), 90*DT)
+                    player['pos'] = ahead if clear(ahead, WIND, f.walls(0, WIND)) else p
+            want = any(dist(s['pos'], ns.HATCH) < 90 for s in out)
+            if want != f.n_gate and f.now-f.n_gate_at > .8:
+                if len(seats) > 1:
+                    tap(f, seats[1], GATE)
+                else:
+                    tap(f, 0, ACT if verb(f, 0) else GATE)
+            f.tick(DT)
+        return None
+
+    def test_one_player_can_herd_with_a_partner_at_the_gate(self):
+        f = make(at=(24, 18))
+        self.assertEqual('喊开门', verb(f, 0))
+        took = self.herd(f, [0])
+        self.assertIsNotNone(took, [s['pos'] for s in f.n_sheep])
+        self.assertEqual(QIU, f.panel[0][0])
+        self.assertTrue(f.visible_spot(SPOTS[SHEEP]))
+
+    def test_two_players_split_the_work(self):
+        f = make(False, at=(24, 18))
+        put(f, 1, 19, 16)
+        self.assertEqual('', verb(f, 0))
+        self.assertIsNotNone(self.herd(f, [0, 1]))
+
+    def test_an_open_gate_lets_a_sheep_out(self):
+        f = make(at=(30, 21))
+        f.n_sheep[0]['pos'] = center(15, 17)
+        f.north_gate()
+        run(f, 5)
+        self.assertTrue(f.north_penned(f.n_sheep[0]['pos']))
+        run(f, 12)
+        self.assertFalse(f.north_penned(f.n_sheep[0]['pos']))
+
+    def test_leaving_starts_the_household_again(self):
+        f = make(at=(24, 18))
+        f.n_sheep[0]['pos'] = center(15, 17)
+        for p in f.players:
+            p['region'] = 9
+            p['pos'] = center(32, 24)
+        run(f, 11)
+        self.assertEqual(center(*ns.SHEEP_START[0]), f.n_sheep[0]['pos'])
+
+
+class Trail(unittest.TestCase):
+    def test_follow_the_bites_then_lure_with_the_pot(self):
+        f = make()
+        put(f, 0, 55, 19)
+        tap(f, 0, TIE)
+        self.assertEqual(TIE, f.panel[0][0])
+        f.panel[0] = None
+        for n, key in enumerate(TRAIL):
+            s = SPOTS[key]
+            put(f, 0, s['x'], s['y'])
+            tap(f, 0, key)
+            self.assertEqual(5 if n == 3 else n+2, f.north_trail())
+        self.assertEqual('放下铁锅', verb(f, 0))
+        # 硬抓：它跑到下一处石缝。
+        put(f, 0, *ns.NOOKS[0])
+        tap(f, 0, DEN)
+        self.assertEqual('dash', f.n_aron['mode'])
+        run(f, 4)
+        put(f, 0, 49, 30)
+        tap(f, 0)
+        self.assertEqual('拿起铁锅', verb(f, 0))
+        run(f, 3)
+        self.assertEqual('hide', f.n_aron['mode'])     # 站得太近，它不出来
+        put(f, 0, 49, 25)
+        run(f, 14)
+        self.assertEqual('full', f.n_aron['mode'])
+        self.assertEqual(ns.NAILS, len(f.n_loot))
+        for nail in list(f.n_loot):
+            self.assertTrue(clear(nail[:2], WIND, f.walls(0, WIND)))
+            f.players[0]['pos'] = nail[:2]
+            run(f, .2)
+        self.assertEqual(6, f.north_trail())
+        self.assertIn(['aron', 0], f.trip_view(0)['escorts'])
+        put(f, 0, 55, 19)
+        tap(f, 0, TIE)
+        pick(f, 0, 'back')
+        self.assertIn(TIE, f.flags)
+        self.assertTrue(f.visible_spot(SPOTS[ARON]))
+
+
+class Tufts(unittest.TestCase):
+    def escort(self, f, shield):
+        """领着三只走回茶棚。shield：起风前绕到上风处站住。"""
+        blown = 0
+        for n, key in enumerate(TUFTS):
+            for _ in range(int(150/DT)):
+                if n in f.north_homed():
+                    break
+                t = f.n_tufts[n]
+                phase, dx, dy, *_ = f.north_wind()
+                p = f.players[0]
+                if t['mode'] == 'roam':
+                    p['pos'] = [t['pos'][0]+20, t['pos'][1]]
+                    tap(f, 0, key)
+                elif phase in ('warn', 'gust'):
+                    if shield and t['mode'] != 'blown':
+                        p['pos'] = [t['pos'][0]-dx*26, t['pos'][1]-dy*26]
+                else:
+                    way = f.north_route = route(p['pos'], center(*nm.TEA), WIND, True, f.walls(0, WIND))
+                    if way:
+                        p['pos'] = ns.step(p['pos'], ns.toward(p['pos'], way[-1]), min(dist(p['pos'], way[-1]), 80*DT))
+                before = t['mode']
+                f.tick(DT)
+                blown += before != 'blown' and t['mode'] == 'blown'
+            self.assertIn(n, f.north_homed())
+        return blown
+
+    def test_standing_upwind_keeps_them_in_place(self):
+        f = make(at=(16, 32))
+        self.assertEqual(0, self.escort(f, True))
+        run(f, 4)
+        self.assertIn(NUAN, f.flags)
+        self.assertEqual(NUAN, f.panel[0][0])
+        self.assertTrue(f.visible_spot(SPOTS[PETS]))
+
+    def test_without_shelter_they_are_blown_but_still_get_home(self):
+        self.assertGreater(self.escort(make(at=(16, 32)), False), 0)
+
+    def test_wind_warns_before_it_hits(self):
+        seen = [wind_at(n/10)[0] for n in range(0, 220)]
+        first = seen.index('gust')
+        self.assertEqual('warn', seen[first-1])
+        self.assertGreaterEqual(seen[:first].count('warn'), 24)
+        self.assertEqual({'calm'}, {wind_at(n/10, True)[0] for n in range(220)})
+
+
+class Bridge(unittest.TestCase):
+    def test_solo_from_materials_to_a_partner(self):
+        f = make(at=(31, 16))
+        finish_gather(f)
+        tap(f, 0, MACHAMP)
+        pick(f, 0, 'begin')
+        self.assertEqual('rope', f.north_step())
+        put(f, 0, 32, 15)
+        self.assertEqual('抛绳', verb(f, 0))
+        self.assertEqual('build', f.trip_view(0)['north']['helper'][4])
+        run(f, .75)
+        tap(f, 0)
+        run(f, 2.5)
+        self.assertEqual('bird', f.north_step())
+        self.assertEqual(SNATCH, f.panel[0][0])
+        f.panel[0] = None
+        put(f, 0, 32, 20)
+        tap(f, 0, BIRD)
+        self.assertIn('fight', [b[0] for b in f.actions(0)['buttons']])
+        win(f, 0, outcome='B')
+        self.assertEqual('bird', f.north_step())
+        self.assertLess(f.north_site(dict(SPOTS[BIRD]))['power'], ns.POWER)
+        win(f, 0)
+        self.assertEqual('beam', f.north_step())
+        self.assertEqual(ns.GIFT, f.panel[0][0])
+        f.panel[0] = None
+        put(f, 0, 32, 15)
+        run(f, 40)          # 什么都不按也会慢慢搭完
+        self.assertIn(f.north_step(), ('nail', 'walk', 'soup'))
+        for _ in range(80):
+            if f.north_step() != 'nail':
+                break
+            tap(f, 0)
+            run(f, .5)
+        self.assertEqual('walk', f.north_step())
+        self.assertTrue(nm.BRIDGE <= f.walls(0, WIND))
+        run(f, 6)
+        self.assertGreater(f.trip_view(0)['north']['walk'], 5)
+        run(f, 13)
+        self.assertEqual('soup', f.north_step())
+        self.assertIn('bridge', f.flags)
+        self.assertTrue(f.open_track('bridge'))
+        self.assertFalse(nm.BRIDGE & f.walls(0, WIND))
+        put(f, 0, 25, 35)
+        tap(f, 0, SOUP)
+        pick(f, 0, GO)
+        self.assertEqual(ENDING, f.panel[0][0])
+        self.assertEqual(1, sum(m.get('bond') == 'bridge' for m in f.books[0]))
+        f.north_join(0)
+        self.assertEqual(1, sum(m.get('bond') == 'bridge' for m in f.books[0]))
+        self.assertFalse(f.visible_spot(SPOTS[MACHAMP]))
+        self.assertTrue(f.keepsake(0, 'north_scarf'))
+
+    def test_two_players_catch_and_take_turns(self):
+        f = make(False)
+        finish_gather(f)
+        put(f, 0, 32, 15)
+        put(f, 1, 33, 16)
+        f.flags[STEP] = 'rope'
+        self.assertEqual('', verb(f, 0))
+        self.assertTrue(f.north_stuck())
+        put(f, 1, 32, 8)
+        run(f, .5)
+        f.n_rope['t'] = f.now-.75
+        tap(f, 0)
+        run(f, .6)
+        self.assertEqual('接住', verb(f, 1))
+        tap(f, 1)
+        self.assertEqual('bird', f.north_step())
+        f.panel[:] = [None, None]
+        f.flags[STEP] = 'nail'
+        f.north_reset()
+        run(f, .4)
+        tap(f, 1)
+        self.assertEqual(0, f.n_nail['done'])           # 抢锤只会敲到手指
+        tap(f, 0)
+        run(f, .4)
+        tap(f, 1)
+        self.assertEqual(2, f.n_nail['done'])
+
+    def test_a_missed_throw_never_blocks(self):
+        f = make()
+        finish_gather(f)
+        f.flags[STEP] = 'rope'
+        put(f, 0, 32, 15)
+        for _ in range(3):
+            f.n_rope['t'] = f.now
+            tap(f, 0)
+            run(f, 2.5)
+        self.assertEqual('bird', f.north_step())
+
+    def test_walk_waits_for_someone_to_watch(self):
+        f = make()
+        f.flags[STEP] = 'walk'
+        put(f, 0, 32, 16)
+        run(f, 8)
+        put(f, 0, 32, 40)
+        run(f, 2)
+        self.assertEqual(0, f.n_walk)
+        self.assertNotIn('bridge', f.flags)
+
+    def test_the_two_must_agree_and_may_change_their_minds(self):
+        f = make(False, at=(25, 35))
+        f.flags.update({STEP: 'soup', 'bridge': '通了'})
+        for i in (0, 1):
+            put(f, i, 25, 35)
+            tap(f, i, SOUP)
+        pick(f, 0, GO)
+        pick(f, 1, STAY)
+        self.assertEqual('soup', f.north_step())
+        tap(f, 0, SOUP)
+        pick(f, 0, STAY)
+        self.assertEqual((STAY, 'done'), (f.flags[CHOICE], f.north_step()))
+        self.assertFalse(f.shared_story_claimed('bridge'))
+        put(f, 1, 31, 16)
+        tap(f, 1, MACHAMP)
+        self.assertEqual({'pat', 'fight', 'coop', 'join'}, {b[0] for b in f.actions(1)['buttons']})
+        pick(f, 1, 'join')
+        self.assertTrue(f.story_claimed(1, 'bridge'))
+        self.assertEqual(GO, f.flags[CHOICE])
+
+
+class OldSaves(unittest.TestCase):
+    def load(self, **flags):
+        f = make()
+        f.flags.clear()
+        f.flags.update(flags)
+        return f
+
+    def test_finished_bridge(self):
+        f = self.load(bridge='山脊石桥已连通。', stone='', timber='')
+        f.north_load()
+        self.assertEqual(('done', STAY), (f.north_step(), f.flags[CHOICE]))
+        self.assertTrue(f.visible_spot(SPOTS[MACHAMP]))
+
+    def test_captured_partner(self):
+        f = self.load()
+        f.seen[1]['caught:bridge'] = True
+        f.north_load()
+        self.assertEqual(('done', GO), (f.north_step(), f.flags[CHOICE]))
+        self.assertTrue(f.open_track('bridge'))
+
+    def test_half_way(self):
+        f = self.load(stone='石料')
+        f.north_load()
+        self.assertEqual([QIU, NUAN], f.north_missing())
+        f = self.load(stone='石料', timber='木料')
+        f.build_at = 40
+        f.north_load()
+        self.assertEqual([], f.north_missing())
+        self.assertEqual(('gather', 0), (f.north_step(), f.build_at))
+        self.assertEqual(MACHAMP, f.goal(0)['id'])
+
+    def test_people_standing_on_new_ground_are_moved(self):
+        for x, y in ((32, 11), (14, 17), (20, 8)):
+            f = make()
+            f.players[0]['pos'] = center(x, y)
+            if MAPS[WIND]['rows'][y][x] == 'V':
+                from saves import town_walkable
+                f.players[0]['pos'] = town_walkable(f.players[0]['pos'], WIND)
+            f.north_load()
+            self.assertTrue(route(f.players[0]['pos'], center(32, 24), WIND, True, f.walls(0, WIND)))
+
+
+class Views(unittest.TestCase):
+    def test_every_stage_has_panels_and_goals(self):
+        for step in ns.ORDER:
+            f = make()
+            if step != 'gather':
+                finish_gather(f)
+            f.flags[STEP] = step
+            if step in ('soup', 'done'):
+                f.flags['bridge'] = '通了'
+            if step == 'done':
+                f.flags.update({CHOICE: STAY, ns.DAY: 0})
+            f.view(0)
+            for key in ns.SPOT_KEYS-{ACT, GATE, DEN, *TUFTS, *TRAIL}:
+                if not f.visible_spot(SPOTS[key]):
+                    continue
+                f.tide_open(0, key)
+                panel = f.actions(0)
+                self.assertTrue(panel['text'], (step, key))
+                self.assertLessEqual(len(panel['dialogue']), 3, (step, key))
+                f.panel[0] = None
+            goal = f.goal(0)
+            self.assertTrue(step == 'done' or goal['z'] == WIND, (step, goal))
+
+    def test_cards_use_real_flags(self):
+        for card in ns.CARDS.values():
+            for moment in card['moments']:
+                self.assertIn(moment[0], {'north_met', 'north_nest', 'bridge', CHOICE, *MATERIALS})
+
+    def test_calls_point_to_the_next_person(self):
+        f = make()
+        del f.flags['north_met']
+        called = lambda: {s['id'] for s in f.trip_view(0)['spots'] if s.get('call')}
+        self.assertIn(MUBO, called())
+        f.flags['north_met'] = 1
+        self.assertEqual({QIU, TIE, NUAN}, called())
+        finish_gather(f)
+        self.assertEqual({MACHAMP}, called())
+        self.assertTrue(f.visible_spot(SPOTS[TANG]))
+
+
+if __name__ == '__main__':
+    unittest.main()

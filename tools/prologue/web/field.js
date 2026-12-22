@@ -1,6 +1,8 @@
 import * as life from './life.js'
+import * as north from './north.js'
 // 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
 // 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
+import {skyName} from './weather.js'
 import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
   resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
 import {L as LAYER} from './terrain.js'
@@ -22,10 +24,13 @@ import * as shopUi from './shop.js'
 import * as fishing from './fishing.js'
 import {grannyPortrait} from './fog_art.js'
 import * as school from './school.js'
+// 枫桥镇的小活动面板、坐小火车的提示条（town_games.js）。
+import * as townUi from './town_games.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 import {createTitles} from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
+import {portrait as villager} from './valley.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -66,12 +71,14 @@ export function room(code) {
   lastGain=null
   titles.reset()
   fishing.forget()
+  townUi.hide()
 }
 export function reset() {
   roomCode=null
   lastGain=null
   titles.reset()
   fishing.forget()
+  townUi.hide()
   resetWorld()
   $('ui').classList.remove('indoors','story-talking')
   storyPoint=null
@@ -93,6 +100,7 @@ function ground(x,y) {
     case 'T': return p.swatch('forest')
     case 'R': return p.swatch('cliff')
     case '#': return '#884837'
+    case 'V': return '#2f4a63'
     default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
   }
 }
@@ -478,11 +486,11 @@ function promptNear(x,y) {
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=reach,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y)
-    if(d<limit) offers.push({d,id,kind,detail,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...extra})
+    if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...actions.offerText(detail,extra)})
   }
   if(state.scene.lines[seat] || state.players[seat].ride) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{})})
+    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
@@ -697,6 +705,7 @@ export function mount(ui, transmit, message, sound, icon) {
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
   $('reel').onclick=()=>send('reel')
   $('cutLine').onclick=()=>send('reel','cut')
+  townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
   // 合着的时候自己的框是透明的：鼠标或触屏真的点到它不算（代码里的 .click() 照常）。
@@ -711,7 +720,8 @@ export function mount(ui, transmit, message, sound, icon) {
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
-  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  // 中央站的远途站台：直接打开大地图，坐车去点亮过路牌的地方。
+  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -812,6 +822,7 @@ export function update(s,me) {
   if(lastWarp!==null && a.warped!==lastWarp) markArrival()
   lastWarp=a.warped
   updateLife(a)
+  townUi.update(s,me,index)
   skills.update(a,beep)
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
@@ -903,7 +914,7 @@ export function update(s,me) {
 }
 
 export function tap(e) {
-  if(!view || !state) return
+  if(!view || !state || townUi.active()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
   if(state.scene.lines[seat]) {
@@ -921,7 +932,7 @@ export function tap(e) {
     return send('move',[x,y])
   }
   for(const s of state.scene.trip?.spots||[]){
-    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return send('site',s.id)
+    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
   }
   const post=!indoor && index.signs?.[region]
   if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return interactSign(region)
@@ -1391,7 +1402,7 @@ function sheetAction(id,action,value){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
-  $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
+  $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+skyName(a.sky,look(region))+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
   for(const page of ['next','local','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
@@ -1466,12 +1477,14 @@ function guide(tab='next'){
       album.map(([id,label])=>'<div class="tripPhoto"><canvas id="'+id+'" width="320" height="174"></canvas><strong>'+label+'</strong></div>').join('')+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
-      (a.school?.page?school.PAGE:'')+(a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
+      (a.school?.page?school.PAGE:'')+(a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     // 出发那天还不认识电龙；和它的合照另有一张。
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))
+    const snaps=(a.keepsakes||[]).filter(k=>k.snap)
+    body.querySelectorAll('.townSnap').forEach((c,n)=>townUi.snapshot(c,snaps[n].snap,art))
   }
   school.paintPages(body)
 }
@@ -1593,11 +1606,13 @@ function paintStory(quiet=false) {
   const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'槐叔':8,
     '海生婶':art.dressed(3,'baker'),'阿满':art.dressed(0,'explorer'),'老船工':art.dressed(4,'fisher'),
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
-    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker]
-  if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
+    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker] ?? north.portraitLook(row.speaker,art)
+  // 赤岩谷的村民是 valley.js 自己画的。
+  if(!who && villager(cv,row.speaker))cv.hidden=false
+  else if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
   else if(row.speaker==='栖婆婆'){cv.hidden=false;grannyPortrait(art,cv)}
-  else if(['电龙','水君','拉普拉斯','双弹瓦斯','阿影'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing','阿影':'gengar'}[row.speaker]
+  else if(['电龙','水君','拉普拉斯','双弹瓦斯','阿影','九尾'].includes(row.speaker)){
+    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing','阿影':'gengar','九尾':'ninetales'}[row.speaker]
     if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
   }
   box.querySelector('strong').textContent=row.speaker||point.title
@@ -1731,6 +1746,8 @@ function tripUpdate(a){
 // 手柄和键盘的收线按键与触屏按钮共用同一入口。
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
+// 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x)
 
 // ---- 手柄按 A / 谁在说话 ----
 // A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。

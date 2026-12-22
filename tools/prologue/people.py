@@ -23,7 +23,7 @@ from regions import Z
 
 # 卡片按旅途的先后排：先是故事走过的地图，其余照区域下标。
 ROUTE = [Z(k) for k in ('tide_town', 'windmill_meadow', 'ranch', 'starfall_lake', 'fog_woods', 'shipwreck_bay',
-                         'red_rock_valley', 'mist_pines', 'north_wind')]
+                         'red_rock_valley', 'mist_pines', 'north_wind', 'maple_bridge')]
 
 
 def collect(modules):

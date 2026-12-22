@@ -1,6 +1,6 @@
-"""枫桥双人道馆：单人由 AI 接第二席、双人两人都出牌；徽章、回程票、站台长椅劲敌战和存档。
+"""枫桥双人道馆：单人由 AI 接第二席、双人两人都出牌；徽章和存档。
 
-地图分支还没把 room.maple_gym / maple_bridge 画出来时，用补丁把三处地点临时放进潮汐镇。
+地图分支还没把 room.maple_gym / maple_bridge 画出来时，用补丁把道馆临时放进潮汐镇。
 """
 import gzip
 import json
@@ -18,8 +18,7 @@ from test_saves import room, restored
 from test_chapter1_world import cleared_gym_staff
 
 # 临时地点：都放在潮汐镇出生点附近（测试夹具，不是正式布局）。
-FIXTURE_PLACES = {'maple': ('tide_town', 30, 26), 'ticket_booth': ('tide_town', 34, 26),
-                  'station_bench': ('tide_town', 36, 24)}
+FIXTURE_PLACES = {'maple': ('tide_town', 30, 26)}
 
 
 class MapleFixture(unittest.TestCase):
@@ -28,9 +27,8 @@ class MapleFixture(unittest.TestCase):
         self.spots.start()
         self.addCleanup(self.spots.stop)
         if 'room.maple_gym' not in REGION_INDEX or 'maple' not in SPOTS:
-            for key in ('maple', 'ticket_booth', 'station_bench'):
-                SPOTS.pop(key, None)
-            self.assertEqual(['maple', 'ticket_booth', 'station_bench'], install_maple(FIXTURE_PLACES))
+            SPOTS.pop('maple', None)
+            self.assertEqual(['maple'], install_maple(FIXTURE_PLACES))
 
     def field(self, solo=False):
         f = Field([dict(partner=0, name='小林'), dict(partner=1, name='小岚')], solo, seed=1)
@@ -77,8 +75,6 @@ class Challenge(MapleFixture):
         self.assertEqual(['nestkeeper', 'tapwren'], s['bench'])
         self.assertEqual(10, s['bench_level'])
         self.assertTrue(s['duo'])
-        for k in ('ticket_booth', 'station_bench'):
-            self.assertEqual('hook', SPOTS[k]['kind'])
         self.assertEqual(MAPLE_GYM['power'], s['power'])
 
     def test_solo_ai_takes_second_seat(self):
@@ -187,91 +183,6 @@ class Badge(MapleFixture):
         self.assertIsNone(f.keepsake(0, 'maple_badge'))
 
 
-class Ticket(MapleFixture):
-    def test_ticket_only_after_badge(self):
-        f = self.field(solo=True)
-        a = self.panel(f, 'ticket_booth')
-        self.assertNotIn('ticket', [c for c, _ in a['buttons']])
-        self.assertIn('回程票', a['text'])
-        f.claim_ticket(0)
-        self.assertIsNone(f.keepsake(0, 'return_ticket'))
-        self.win_gym(f, solo=True)
-        self.press(f, 'ticket_booth', 'ticket')
-        page = f.keepsake(0, 'return_ticket')
-        self.assertEqual('六点十分的回程票', page['title'])
-        self.assertTrue(f.want_save)
-        a = self.panel(f, 'ticket_booth')
-        self.assertNotIn('ticket', [c for c, _ in a['buttons']])
-        f.claim_ticket(0)
-        self.assertEqual(1, sum(p['id'] == 'return_ticket' for p in f.keepsakes[0]))
-        # 拿到回程票后，售票处在地图和指引里算完成（评审 R6）。
-        f.players[0]['region'] = SPOTS['ticket_booth']['z']
-        booth = next(x for x in f.trip_view(0)['spots'] if x['id'] == 'ticket_booth')
-        self.assertTrue(booth['done'])
-
-    def test_ticket_is_per_player(self):
-        f = self.field()
-        self.win_gym(f, solo=False)
-        self.press(f, 'ticket_booth', 'ticket', 1)
-        self.assertTrue(f.keepsake(1, 'return_ticket'))
-        self.assertIsNone(f.keepsake(0, 'return_ticket'))
-
-
-class Bench(MapleFixture):
-    def test_bench_waits_for_badge(self):
-        f = self.field(solo=True)
-        a = self.panel(f, 'station_bench')
-        self.assertNotIn('bench', [c for c, _ in a['buttons']])
-
-    def test_solo_bench_duel_recorded(self):
-        f = self.field(solo=True)
-        self.win_gym(f, solo=True)
-        a = self.press(f, 'station_bench', 'bench')
-        self.assertIn('小岚', a['text'])
-        trial = f.fights[0]
-        self.assertTrue(trial.duel)
-        self.assertEqual('bench_duel', trial.site['id'])
-        self.assertTrue(trial.game.spec['solo'])
-        f.finish(0, 'A')
-        page = f.keepsake(0, 'bench_duel')
-        self.assertEqual('站台长椅的劲敌战', page['title'])
-        self.assertEqual(('胜利', [1, 0, 0]), (page['first'], page['tally']))
-        self.assertEqual(1, f.stats[0]['duels'])
-        # AI 劲敌那一侧记的是它自己的胜负。
-        self.assertEqual([0, 1, 0], f.keepsake(1, 'bench_duel')['tally'])
-        # 再比一场输了：第一场仍是胜利，累计战绩如实更新。
-        self.press(f, 'station_bench', 'bench')
-        f.finish(0, 'B')
-        page = f.keepsake(0, 'bench_duel')
-        self.assertEqual(('胜利', '落败', [1, 1, 0]), (page['first'], page['last'], page['tally']))
-        self.assertIn('2 场：1 胜 1 负 0 平', page['text'])
-
-    def test_two_player_bench_duel_real_result(self):
-        f = self.field()
-        self.win_gym(f, solo=False)
-        self.press(f, 'station_bench', 'bench')
-        self.assertEqual('站台长椅的劲敌战', f.invite['name'])
-        f.act(1, 'reply', [f.invite['ticket'], True])
-        trial = f.fights[0]
-        self.assertEqual('bench_duel', trial.site['id'])
-        self.assertIn('bench_duel', f.busy_sites)
-        # 对战中长椅不再接受新的约战。
-        added = []
-        self.assertIn('热闹', f.hook_text(0, 'station_bench', lambda cmd, label: added.append(cmd)))
-        self.assertEqual([], added)
-        f.finish(0, 'B')
-        self.assertEqual('落败', f.keepsake(0, 'bench_duel')['first'])
-        self.assertEqual('胜利', f.keepsake(1, 'bench_duel')['first'])
-        self.assertEqual((0, 1), (f.stats[0]['wins'], f.stats[0]['losses']))
-
-    def test_errors_and_retreats_are_not_recorded(self):
-        f = self.field(solo=True)
-        self.win_gym(f, solo=True)
-        for outcome in ('error', 'retreat'):
-            self.press(f, 'station_bench', 'bench')
-            f.finish(0, outcome)
-        self.assertIsNone(f.keepsake(0, 'bench_duel'))
-
 
 class Saves(MapleFixture):
     def test_round_trip(self):
@@ -281,25 +192,15 @@ class Saves(MapleFixture):
             cleared_gym_staff(f,'maple')
             self.two_badges(f)
             self.win_gym(f, solo=False)
-            self.press(f, 'ticket_booth', 'ticket')
-            self.press(f, 'station_bench', 'bench')
-            f.act(1, 'reply', [f.invite['ticket'], True])
-            f.finish(0, 'A')
+            # 旧存档里站台长椅的纪念页原样留着。
+            f.keep(0, 'bench_duel', '站台长椅的劲敌战', '第一场：胜利。', first='胜利', last='胜利', tally=[1, 0, 0])
             r.save()
             back = restored(r.path).game.field
             self.assertEqual(f.keepsakes, back.keepsakes)
             self.assertEqual(3, back.badge_count(0))
             self.assertEqual(16, back.level_cap(0))
-            self.assertEqual(['maple_badge', 'return_ticket', 'bench_duel'],
+            self.assertEqual(['maple_badge', 'bench_duel'],
                              [p['id'] for p in back.keepsakes[0]])
-            # 读档后再比一场，累计接着算。
-            self.press(back, 'station_bench', 'bench')
-            back.act(1, 'reply', [back.invite['ticket'], True])
-            back.finish(0, 'draw')
-            self.assertEqual([1, 0, 1], back.keepsake(0, 'bench_duel')['tally'])
-            # 读档后售票处不会再发一张。
-            a = self.panel(back, 'ticket_booth')
-            self.assertNotIn('ticket', [c for c, _ in a['buttons']])
 
     def test_old_save_without_keepsakes(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -316,13 +217,6 @@ class Saves(MapleFixture):
             r.path.write_bytes(gzip.compress(json.dumps(v).encode()))
             back = restored(r.path).game.field
             self.assertEqual([[{'id': 'x', 'title': 't', 'text': 'ok'}], []], back.keepsakes)
-            # 坏的 tally 也能接着记。
-            back.keepsakes[0].append({'id': 'bench_duel', 'title': 't', 'text': 'x', 'tally': ['a', None]})
-            back.bench_result(0, 'victory')
-            self.assertEqual([1, 0, 0], back.keepsake(0, 'bench_duel')['tally'])
-            back.keepsake(0, 'bench_duel')['tally'] = 7
-            back.bench_result(0, 'draw')
-            self.assertEqual([0, 0, 1], back.keepsake(0, 'bench_duel')['tally'])
 
 
 if __name__ == '__main__':
