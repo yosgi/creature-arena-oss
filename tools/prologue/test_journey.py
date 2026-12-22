@@ -1,6 +1,7 @@
 import tempfile
 from pathlib import Path
 import unittest
+from random import Random
 from collections import Counter
 from unittest.mock import patch
 from rooms import Room,join,leave
@@ -9,7 +10,7 @@ from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
 from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START
 from trials import difficulty
-from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES
+from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
 from field_data import CATALOG,FORM_STATS
 import saves
 
@@ -323,6 +324,44 @@ class Journey(unittest.TestCase):
                     f.start_weather()
                     self.assertEqual(found,here())
         self.assertTrue(330<=came<=470,came)
+
+    def test_entei_waits_for_the_village_and_one_clear_spell_in_five(self):
+        """炎帝：九尾村子的事了结以后，晴天的白天才来，每段晴天 20%；同一段只掷一次，读档不重掷。"""
+        f=self.f
+        z=Z('red_rock_valley')
+        here=lambda:any(s['id']=='entei' for s in f.locations(z))
+        def sky(n,k):
+            f.now=n*sum(SKY_SPAN)+sum(SKY_SPAN[:k])+SKY_START-f.life.offset+1
+            while f.life.night(f.now):f.now+=20
+            f.start_weather()
+        f.storm_rng.random=lambda:0
+        sky(0,0)
+        self.assertEqual('晴',f.sky)
+        self.assertFalse(here())
+        self.assertNotIn('sun-roll',f.flags)
+        f.flags['village']='散去幻境'
+        sky(1,0)
+        self.assertTrue(here())
+        while not f.life.night(f.now):f.now+=20
+        self.assertFalse(here())
+        sky(1,1)
+        self.assertFalse(here())
+        f.storm_rng=Random(7)
+        came=0
+        for n in range(2,1002):
+            for k in (0,2,4):
+                sky(n,k)
+                self.assertEqual('晴',f.sky)
+                found=here()
+                came+=found
+                f.sky_step=-1
+                f.start_weather()
+                self.assertEqual(found,here())
+        self.assertTrue(500<=came<=700,came)
+
+    def test_entei_keeps_away_from_the_village(self):
+        a,b=SPOTS['entei'],SPOTS['village']
+        self.assertGreater(abs(a['x']-b['x'])+abs(a['y']-b['y']),20)
 
     def test_independent_invites(self):
         f=self.f

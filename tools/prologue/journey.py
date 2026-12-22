@@ -110,7 +110,7 @@ LEGENDS={
 # 传说的等级按徽章档位走（progression.json 的 legend_tiers，见 growth.legend_level）：
 # 雷公、炎帝、水君始终 10 级；2 枚徽章以后梦幻升到 14 级、凤王升到 13 级（凤王 14 级时探针单人胜率只有 33%）。
 # 2 枚以下全部和原来一样是 10 级。
-for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',30,28,'lava'),
+for key,zid,x,y,land in [('raikou','windmill_meadow',26,26,'electric'),('entei','red_rock_valley',52,19,'lava'),
                          ('suicune','starfall_lake',26,35,'water'),('mew','mist_pines',29,27,'grass'),
                          ('ho-oh','tide_town',26,29,'lava')]:
     spot(key,Z(zid),*( (42,29) if key==LAKE_LEGEND else (x,y) ),LEGENDS[key][0],'legend',key,10,terrain=land,ally='absol',
@@ -372,6 +372,8 @@ SKY_SPAN=[600,300,600,300,600,300]
 # 雷公只在雷雨天出现，而且每场雷雨只有 20% 的机会（一轮天气 45 分钟，雷雨占其中 5 分钟）。
 RAIKOU_CHANCE=.2
 STORM_ROLL='storm-roll'
+ENTEI_CHANCE=.2      # 炎帝：九尾村子的事了结以后，每段晴天掷一次
+SUN_ROLL='sun-roll'
 SKY_START=160  # 新存档 08:00 开局时正好在第一段「晴」的开头
 TEMPER=['好奇','谨慎','悠闲','活泼']
 def traits(m):
@@ -420,6 +422,7 @@ class Expedition(Release):
         self.next_ai=48
         self.sky_step=-1
         self.storm_rng=Random(seed)
+        self.entei_near=False
         self.sky='晴'
         self.tide=False
         self.visited=[[9],[9]]
@@ -687,13 +690,18 @@ class Expedition(Release):
         if self.sky=='雷雨' and self.raikou_comes(int(cycle)):
             self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1
+        # 九尾和村子的故事没了结之前，炎帝不来，免得它站在村边抢戏。
+        self.entei_near=self.sky=='晴' and 'village' in self.flags and self.legend_comes(SUN_ROLL,step[0],ENTEI_CHANCE)
 
     def raikou_comes(self,cycle):
-        """这一场雷雨雷公来不来。每场只掷一次，结果随存档保存，重开游戏不会重掷。"""
-        storm,_,came=str(self.flags.get(STORM_ROLL,'')).partition(':')
-        if storm!=str(cycle):
-            came='1' if self.storm_rng.random()<RAIKOU_CHANCE else '0'
-            self.flags[STORM_ROLL]=str(cycle)+':'+came
+        return self.legend_comes(STORM_ROLL,cycle,RAIKOU_CHANCE)
+
+    def legend_comes(self,roll,span,chance):
+        """这一段天气里传说来不来。每段只掷一次，结果随存档保存，重开游戏不会重掷。"""
+        last,_,came=str(self.flags.get(roll,'')).partition(':')
+        if last!=str(span):
+            came='1' if self.storm_rng.random()<chance else '0'
+            self.flags[roll]=str(span)+':'+came
             self.want_save=True
         return came=='1'
 
@@ -713,7 +721,7 @@ class Expedition(Release):
         if k=='lamplight' and self.lake_dragon_here():return False
         if k=='lamplight':return self.tide_story['active'] or 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
-            return {'raikou':self.sky=='雷雨','entei':self.sky=='晴' and not self.life.night(self.now),
+            return {'raikou':self.sky=='雷雨','entei':self.entei_near and not self.life.night(self.now),
                     'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨'),
                     'mew':self.life.night(self.now) and 'school' in self.flags,
                     'ho-oh':'bay' in self.flags and 'road' in self.flags and 6<=self.life.hour(self.now)<12,
@@ -1598,7 +1606,7 @@ class Expedition(Release):
                     roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
-                    dragonPhoto=self.dragon_photo(),people=people.met(self,i),**self.lake_view(z),
+                    dragonPhoto=self.dragon_photo(),people=people.met(self,i),
                     invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],title=self.title_view(i),
                     **self.lake_view(z),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
