@@ -10,7 +10,8 @@ export function interior(art,room,furniture,id,rows,gym) {
   // 第五章：峡谷道馆（雷云灰紫、石地）、研究所主楼（铁灰、石地）、研究所档案室（旧纸蓝灰）。
   const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a',
     'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a','room.fog_gym':'#646a82',
-    'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'}
+    'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74',
+    'room.wool_shed':'#7b5a86','room.dog_house':'#8c5a34','room.cheese_house':'#b98420'}
   const i=room, tint=byId[id]||colors[i]||'#6d5a4b', dark='#352536', wood='#914c34', light='#fcd585'
   const stone=[0,4,9].includes(i)||['room.sandstone_gym','room.fog_gym','room.gorge_gym','room.lab_main'].includes(id)
   if(gym) return gymInterior(art,furniture,rows,id,gym,GYM_INTERIORS[id])
@@ -301,6 +302,47 @@ function furnishing(art,[kind,col,row,cols,rows]) {
       box('#e9b970')
       r(x+3,y+3,13,14,'#fff3d1');r(x+17,y+2,23,15,'#619171')
       for(let j=0;j<4;j++) r(x+19+j*5,y+3,2,12,cream)
+      break
+    // 牧场的三间小屋。
+    case '毛线筐': case '奶桶':
+      for(let j=0;j<rows;j++){
+        const v=y+12+j*24
+        if(kind==='奶桶'){o(a,v+6,10,8,ink);r(a-9,v-6,18,12,ink);r(a-8,v-6,16,13,'#a9b7bd');r(a-8,v,16,2,'#7f9097');o(a,v-6,9,4,ink);o(a,v-7,8,3,'#f6f3e6')}
+        else {r(a-10,v-1,20,12,ink);r(a-9,v,18,10,'#b98a5a');for(const [d,c2] of [[-5,'#fffcf0'],[1,'#e6d3ea'],[6,'#f2dfb8']]){o(a+d,v-2,5,5,ink);o(a+d,v-2,4,4,c2)}}
+      }
+      break
+    case '织布机':
+      r(x+3,y,5,h,ink);r(x+w-8,y,5,h,ink);r(x+4,y,3,h-1,wood);r(x+w-7,y,3,h-1,wood)
+      r(x,y+2,w,5,ink);r(x+1,y+3,w-2,3,'#c07a48');r(x,y+h-9,w,6,ink);r(x+1,y+h-8,w-2,4,'#c07a48')
+      for(let j=0;j<12;j++)l(x+11+j*4,y+7,x+11+j*4,y+h-9,'#fff6e0',1)
+      for(let j=0;j<4;j++)r(x+10,y+h-13-j*5,w-20,4,['#fffcf0','#c59ad0','#fffcf0','#e6d3ea'][j])
+      break
+    case '晾毛架':
+      r(x,y+4,w,3,ink);r(x+1,y+4,w-2,2,wood);for(const u of [x+2,x+w-4])r(u,y+4,3,h-4,ink)
+      for(let k=0;k<5;k++){const u=x+10+k*(w-20)/4;o(u,y+11,6,6,'#e0d8c6');o(u,y+9,6,5,'#fffcf0')}
+      break
+    case '狗窝':
+      o(a,b+3,w*.46,h*.44,ink);o(a,b+2,w*.44,h*.4,'#b5734a');o(a,b+4,w*.34,h*.28,'#6f3f33');o(a,b+5,w*.3,h*.22,'#c9a27c')
+      for(let j=0;j<3;j++)l(a-14+j*9,b+2,a-8+j*9,b+9,'#a87c58',2)
+      o(a+2,b+5,4,4,'#d9a13b');r(a+1,b+7,2,2,ink)
+      break
+    case '牧杖架':
+      r(x+2,y+h-12,w-4,9,ink);r(x+3,y+h-11,w-6,7,wood)
+      for(const [d,top] of [[-6,0],[0,4],[6,14]]){l(a+d,y+h-8,a+d,y+top+5,'#c78a52',2.5);l(a+d,y+top+5,a+d+4,y+top,'#c78a52',2.5);l(a+d+4,y+top,a+d+5,y+top+5,'#c78a52',2)}
+      break
+    case '饭盆':
+      for(const [d,s] of [[-8,1],[11,.7]]){o(a+d,b+4,11*s,7*s,ink);o(a+d,b+3,10*s,6*s,'#5a92b8');o(a+d,b+1,8*s,4*s,'#8a5a3a');for(const e of [-3,1,4])o(a+d+e*s,b+s,1.8*s,1.5*s,'#c98a4a')}
+      break
+    case '奶酪架':
+      box(wood)
+      for(let j=0;j<rows;j++){
+        r(x+3,y+4+j*24,w-6,13,'#58333a');r(x+2,y+17+j*24,w-4,2,cream)
+        for(let k=0;k<cols;k++){const u=x+11+k*23,v=y+12+j*22;o(u,v,9,5,ink);o(u,v-1,8,4,'#d99a1e');o(u,v-3,8,4,'#ffd45e');l(u+3,v-4,u+3,v-10,ink,1);r(u+3,v-10,5,3,j%2?'#e88283':'#80c7c7')}
+      }
+      break
+    case '小饭桌':
+      box('#b5743f')
+      for(let k=0;k<cols;k++){const u=x+12+k*24;o(u,b-1,8,5,ink);o(u,b-2,7,4,k===2?'#c9d4d8':'#fffcf0');if(k!==2)o(u,b-2,4,2,'#e9b46a')}
       break
     case '花圃': case '草垛': case '谷仓':
       box('#693c2c')

@@ -172,6 +172,10 @@ ROOM_TABLE = [
      '登记本里最后几页被整齐地撕掉了，只剩订书钉。前面一页写着：「资料全部封存，钥匙交上去了。」'),
     ('room.wind_gym','ranch',30,27,'gym_wind','牧风道馆','风铃铭牌',
      '穿过练习区的两扇门，就能到主擂台。听见风铃时，记得稳住脚步。'),
+    # 牧场的三间小屋，故事在 ranch_life.py。
+    ('room.wool_shed','ranch',9,20,'blue','羊毛棚','织布机','织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
+    ('room.dog_house','ranch',54,20,'red','牧犬小屋','旧奖牌','「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
+    ('room.cheese_house','ranch',42,12,'blue','奶酪坊','身高刻度','门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -504,9 +508,9 @@ def landscape(z):
         canals(rows,pave)
     elif ZONES[z].get('layout')=='belfry':
         belfry(rows,pave)
-    if ZONES[z].get('layout') in ('canals','belfry'):
+    if ZONES[z].get('layout') in ('canals','belfry') or ZONES[z]['id']=='ranch':
         x,y=ZONES[z]['sign']
-        rows[y][x]='.'  # 广场上为石碑留一个草地基座。
+        rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
     for x,y,k in buildings:
         size=1 if k in ('mill','light','signal','clocktower') else 3 if k.startswith('gym_') or k in ('station','elder_tree','city_hall','city_gym','city_exchange','city_market') else 2
         for yy in range(y-2,y+1):
@@ -592,6 +596,13 @@ FURNITURE = [
      ('阅览桌',6,6,3,1,'桌上压着一张寻找伙伴的启事，照片上是一只翅膀受过伤的小鸟。')],
     [('风向仪',2,5,2,2,'铜制的风向仪总朝向北边。'),
      ('备用风铃',21,5,2,2,'铃身的刻线记录着历次比赛的风速。')],
+    # 牧场：羊毛棚、牧犬小屋、奶酪坊。
+    [('毛线筐',1,3,1,2,'十来个毛线球按颜色排好，白的、奶白的、更白的。'),('织布机',7,3,3,2,'踏板磨出两个浅浅的脚印。'),
+     ('晾毛架',7,6,3,1,'洗干净的羊毛晾成一排，一碰就噼里啪啦冒小火花。')],
+    [('狗窝',7,3,3,2,'毯子刨成一个圈，中间放着一只磨秃了的铃铛。'),('牧杖架',1,3,1,2,'三根牧杖，最短的那根握把上全是牙印。'),
+     ('饭盆',7,6,2,1,'盆底写着「大麦」。旁边的小碗写着「白糖，路过可以吃」。')],
+    [('奶酪架',7,3,3,2,'圆奶酪一排排摆着，每一块都插着小旗，写着能吃的日子。'),('奶桶',1,3,1,2,'木桶外面结着一层小水珠，凉丝丝的。'),
+     ('小饭桌',7,6,3,1,'三副碗筷，一副扣着。桌角压着一沓画满风筝的纸。')],
 ]
 
 

@@ -237,6 +237,18 @@ const architecture = {
   red:'bakery',blue:'herbalist',clocktower:'clock'
 }
 
+// 牧场的三间小屋都是茅草房，屋顶染上各自的颜色（Safari 旧版没有 canvas filter，所以用叠色）。
+const thatch={wool_shed:'#8a5fb8',dog_house:'#b8562e',cheese_house:'#e8b21e'}
+function dyed(sheet,bounds,w,h,color) {
+  return art.bake(w*2,h*2,g=>{
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
+    g.drawImage(sheet,...bounds,0,0,w*2,h*2)
+    const fade=g.createLinearGradient(0,h*.9,0,h*1.35)
+    fade.addColorStop(0,color+'70');fade.addColorStop(1,color+'00')
+    g.globalCompositeOperation='source-atop';g.fillStyle=fade;g.fillRect(0,0,w*2,h*2)
+  })
+}
+
 function scenery(c,kind,z,n) {
   const zone=look(z)
   const room=index.regionIds?.[n]?.split('.')[1]
@@ -255,7 +267,7 @@ function scenery(c,kind,z,n) {
     height=24
   }else if(kind==='red'||kind==='blue'){
     if(houses[room])name=room
-    if(room==='herder_hut')name='herbalist'
+    if(room==='herder_hut'||thatch[room])name='herbalist'
     if(room==='shipwright')name='tackle_shop'
     if(name==='bakery')offset=-10
   }else if(kind==='light'||kind==='mill'){
@@ -277,7 +289,7 @@ function scenery(c,kind,z,n) {
   art.oval(1,-1,width*.39,Math.min(6,width*.11),'#1a303949')
   if(kind==='gym_deepwood')c.filter='hue-rotate(-48deg)'
   if(kind==='gym_gorge')c.filter='hue-rotate(-65deg)'
-  c.drawImage(sheet,...bounds,offset-width/2,4-height,width,height)
+  c.drawImage(thatch[room]?dyed(sheet,bounds,width,height,thatch[room]):sheet,...(thatch[room]?[0,0,width*2,height*2]:bounds),offset-width/2,4-height,width,height)
   c.restore()
   return true
 }

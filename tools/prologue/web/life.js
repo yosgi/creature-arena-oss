@@ -153,6 +153,7 @@ export function facade(art,room,signOnly=false) {
   const tint=({'room.lab':'#227980','room.photo_studio':'#713650','room.tackle_shop':'#255f81','room.bakery':'#bc4831',
     'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a',
     'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a',
+    'room.wool_shed':'#7b5a86','room.dog_house':'#8c5a34','room.cheese_house':'#b98420',
     // 第五章：峡谷道馆、研究所主楼、研究所档案室。
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'})[room]
   if(!tint) return
@@ -197,6 +198,18 @@ export function facade(art,room,signOnly=false) {
     // 研究所档案室：门牌上一摞纸，门边贴着半张封条。
     for(const y of [-50,-47,-44]) r(-5,y,10,2,y===-47?'#d9d2b8':light)
     r(-38,-22,10,4,'#f1ead2');l(-38,-22,-28,-18,'#b8433a',1.5)
+  } else if(room==='room.wool_shed') {
+    // 羊毛棚：门牌上一个毛线球，门边挂着两绺羊毛。
+    o(0,-46,6,6,light);l(-5,-48,5,-44,tint,1);l(-5,-44,5,-48,tint,1);l(-2,-51,2,-41,tint,1);l(5,-42,10,-39,light,1.5)
+    for(const x of [-37,34]) {o(x,-14,4,5,'#fffcea');o(x+1,-10,3,4,'#e9e2d2')}
+  } else if(room==='room.dog_house') {
+    // 牧犬小屋：门牌上一个爪印。
+    o(0,-44,4,3.4,light);for(const [x,y] of [[-5,-48],[-2,-51],[2,-51],[5,-48]]) o(x,y,1.8,2.2,light)
+  } else if(room==='room.cheese_house') {
+    // 奶酪坊：门牌上一块三角奶酪，门边两只奶桶。
+    for(let j=0;j<8;j++) r(-7+j,-43-j*.6,14-j,1.6,'#ffd45e')
+    r(-7,-44,14,4,'#ffd45e');o(-2,-43,1.4,1.4,tint);o(3,-42,1.2,1.2,tint)
+    for(const x of [-41,33]) {r(x,-14,8,13,'#a9b7bd');r(x+1,-17,6,4,'#c9d4d8');r(x,-10,8,2,'#7f9097')}
   } else if(room==='room.herder_hut') {
     for(let j=-1;j<=1;j++) o(j*4,-47,4,4,'#fffcea')
     o(0,-44,4,4,dark);r(-2,-45,1,1,light);r(1,-45,1,1,light)
@@ -391,6 +404,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         }
         return
       }
+      if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_mailbox'){
@@ -512,6 +526,67 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       }
     }])
   }
+}
+// 牧场的日常（ranch_life.py）：羊毛、风筝、告示板这些小物件，和趴着数羊的大麦。返回 true 表示画完了。
+function farm(art,c,s,u,v,t,ids,face) {
+  const {rect,oval,line,sprite}=art
+  const k=s.id, dark='#352536', wood='#80503a'
+  if(k.startsWith('farm_wool')){
+    if(k!=='farm_wool2'){rect(u-2,v-15,5,16,dark);rect(u-1,v-14,3,14,wood)}
+    else for(let j=-3;j<4;j++)line(u+j*4,v+3,u+j*5,v-6,'#c9b05e',2)
+    const y=k==='farm_wool2'?v-1:v-11
+    oval(u-4,y,5,4,'#e6dfd0');oval(u+4,y,5,4,'#e6dfd0');oval(u,y-2,6,5,'#fffcf0')
+  }else if(k==='farm_kite')kite(art,u-14,v-46+Math.sin(t*2)*1.5,t)
+  else if(k==='farm_board'){
+    for(const x of [-13,10])rect(u+x,v-24,3,25,dark)
+    rect(u-18,v-33,36,20,dark);rect(u-17,v-32,34,18,wood);rect(u-20,v-36,40,4,'#985337')
+    rect(u-14,v-29,9,8,'#fff6dc');rect(u-3,v-30,8,10,'#f5dca1');rect(u+7,v-28,8,9,'#d8ecf6')
+    rect(u+8,v-22,4,2,'#3f7fc4')
+  }else if(k==='farm_well'){
+    rect(u-13,v-34,3,30,dark);rect(u+10,v-34,3,30,dark);rect(u-18,v-40,36,8,'#8a4a38');rect(u-15,v-43,30,4,'#a85c44')
+    line(u,v-32,u,v-14,'#d8c49a',1.5);oval(u,v-4,16,8,'#5d5557');oval(u,v-6,13,6,'#8d8480');oval(u,v-6,10,4,'#2f5f74')
+    for(const [x,z] of [[21,1],[30,.7]]){rect(u+x-4*z,v-8*z,8*z,9*z,dark);rect(u+x-3*z,v-7*z,6*z,7*z,'#b98a5a')}
+  }else if(k==='farm_hay'){
+    oval(u,v-2,24,8,'#8d7434');oval(u,v-13,22,16,'#d9b04c');oval(u-3,v-18,15,10,'#efcd6c')
+    for(let j=0;j<9;j++)line(u-17+j*4,v-8-(j*7)%14,u-14+j*4,v-13-(j*7)%14,'#b98d34',1)
+    oval(u+9,v-6,6,5,'#8d7434')
+  }else if(k==='farm_trough'){
+    rect(u-22,v-12,44,13,dark);rect(u-21,v-11,42,11,wood);rect(u-19,v-11,38,5,'#4f9cc0')
+    rect(u-12+Math.sin(t)*4,v-10,9,1,'#c8f0ff')
+  }else if(k==='farm_scarecrow'){
+    rect(u-1,v-30,3,31,wood);rect(u-15,v-25,31,3,wood);rect(u-8,v-26,17,17,'#e0b63c');rect(u-15,v-26,8,7,'#e0b63c');rect(u+8,v-26,8,7,'#e0b63c')
+    oval(u,v-34,6,6,'#ecd9a2');rect(u-3,v-35,2,2,dark);rect(u+2,v-35,2,2,dark)
+    rect(u-9,v-40,19,3,'#8d7434');rect(u-5,v-45,11,6,'#b98d34')
+    rect(u+4,v-22,1,5,'#4f8a3f');oval(u+4,v-23,2.5,2.5,'#f08aa0')
+  }else if(s.trainer!=null){
+    // 小豆把风筝放上了天：一根长线从手里牵上去。
+    if(s.kite){
+      const x=u+30+Math.sin(t*.8)*7,y=v-88+Math.sin(t*1.3)*4
+      c.save();c.globalAlpha=.75;line(u+5,v-14,x,y+9,'#f4f1e4',.9);c.restore()
+      kite(art,x,y,t)
+    }
+    art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,k==='farm_kid'?.82:.95)
+    if(s.call){
+      const y=v-44+Math.abs(Math.sin(t*4))*-5
+      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
+    }
+  }else{
+    const size=art.imgs[ids[s.form]+'Idle']?.bounds
+    const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
+    sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
+    if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
+    if(s.call){
+      const y=v-44+Math.abs(Math.sin(t*4))*-5
+      rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
+    }
+  }
+  return true
+}
+function kite({rect,line,oval},x,y,t) {
+  for(let j=-9;j<=9;j++){const w=9-Math.abs(j);if(w)rect(x-w*.8,y+j,w*1.6,1,j<0?'#5fb2ee':'#3f86cf')}
+  line(x,y-9,x,y+9,'#dcefff',1);line(x-7,y,x+7,y,'#dcefff',1)
+  for(let j=0;j<4;j++)oval(x+Math.sin(t*3+j)*2.5,y+13+j*5,1.8,1.3,j%2?'#ffda79':'#f28a7a')
+  rect(x+2,y+20,5,4,'#fff6dc')
 }
 // 快龙救援的计时按镜头分开记（opts.slot，缺省 0）：两个镜头看不同区域时不会互相把计时重置。
 const rescues=[]

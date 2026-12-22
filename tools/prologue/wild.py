@@ -49,6 +49,8 @@ from spacing import spread, open_spot, open_sites, roomy, battle_cells
 from tide_story import TideStory, STORY_SPOTS
 from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
+# 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
+from ranch_life import RanchLife
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -129,7 +131,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, LakeStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)

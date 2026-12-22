@@ -1457,7 +1457,7 @@ function paintStory(quiet=false) {
   box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14}[row.speaker]
+  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'棉婆婆':7,'老杜':0,'团嫂':3,'小豆':5}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
   else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
     const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]
