@@ -333,10 +333,11 @@ class StoryAudio(unittest.TestCase):
                  '天亮了。柿子巷口好像有谁在等你。', '鲤鱼王扑通一声跳回了水里。', '鲤鱼王扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5',
                  '衣柜 + 赶海雨衣', '六点十分的回程票收进了纪念册。', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
-        for t in texts[:5] + texts[7:10]:
+        for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
         self.assertIn("'天亮了。' if hour==8 else '镇上的灯亮了。'", (HERE / 'life.py').read_text())   # 只在 rest() 里发
         self.assertIn('扑通一声跳回了水里', (HERE / 'wild.py').read_text())
+        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'skills.py').read_text())   # 地点（角落、大石头底下）是拼进去的
         r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
         self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
                           'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
@@ -373,6 +374,40 @@ class StoryAudio(unittest.TestCase):
         """)
         self.assertEqual(['narrator', 'creature', 'person', 'creature'], r['voices'])
         self.assertEqual(['step:bridge', 'step:stone', 'bump', 'bump', 'step:wood', 'questComplete', 'questComplete'], r['log'])
+
+    def test_battle_page_goes_quiet_without_waiting_for_godot(self):
+        # 收起的战场停在屏幕外，WebKit 约 10 秒才跑一帧：战斗曲不能等 Godot 读到 stop 才停，否则和野外配乐叠着放。
+        page = (WEB / 'battle.html').read_text()
+        inline = '\n'.join(re.findall(r'<script>(.*?)</script>', page, re.S))
+        got = self.node("""
+          const run=query=>{
+            const node=extra=>Object.assign(new AudioNode(),extra)
+            class AudioNode{constructor(){this.to=[]} connect(d){this.to.push(d);return d} disconnect(){this.to=[]}}
+            const gains=[],pans=[],context={currentTime:0,destination:{}}
+            context.createGain=()=>{const n=node({context,gain:{value:1,cancelScheduledValues(){},setTargetAtTime(v){this.value=v}}});gains.push(n);return n}
+            context.createStereoPanner=()=>{const n=node({context,pan:{value:0}});pans.push(n);return n}
+            const w={AudioNode,requestAnimationFrame:()=>1,cancelAnimationFrame(){}}
+            const never=new Promise(()=>{})
+            class Engine{init(){return never} preloadFile(){return never}}
+            const canvas={getContext:()=>null,addEventListener(){}}
+            new Function('window','parent','AudioNode','Engine','document','addEventListener',%s)(
+              w,{location:{href:'http://game.test/'+query},prologueEngine:{}},AudioNode,Engine,{getElementById:()=>canvas},()=>{})
+            const src=node({context});src.connect(context.destination)
+            const out=gains[0],log=[out?.gain.value]
+            const last=pans[0]||out
+            log.push(src.to[0]===out&&last?.to[0]===context.destination,pans[0]?.pan.value??null)
+            w.arenaPush({state:{},id:'a'});w.arenaRead();log.push(out?.gain.value)
+            w.arenaPush({stop:true});log.push(out?.gain.value)          // Godot 还没读，已经静音
+            w.arenaPush({mute:false});w.arenaPush({state:{},id:'b'});log.push(out?.gain.value)
+            const read=[];for(let i=0;i<3;i++){read.push(Object.keys(JSON.parse(w.arenaRead()))[0]);log.push(out?.gain.value)}
+            return {log,read,empty:w.arenaRead()}
+          }
+          out([run(''),run('?couch=1')])
+        """ % json.dumps(inline))
+        for case, pan in zip(got, (None, -.65)):
+            self.assertEqual([1, True, pan, 1, 0, 0, 0, 0, 1], case['log'])
+            self.assertEqual(['stop', 'mute', 'state'], case['read'])
+            self.assertEqual('', case['empty'])
 
     def test_hooks_stay_small(self):
         game, field = (WEB / 'game.js').read_text(), (WEB / 'field.js').read_text()

@@ -6,27 +6,42 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 </style></head><body>
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
 <script>
-// Godot routes its streamed sounds and sampled buses straight to the destination.
-// Insert a seat-specific stereo output in this battle iframe only.
+// Godot 把声音直接接到 destination。这里在中间插一道总音量（战场收起时关掉），同屏座位再加一级左右声像。
 const seat = Number(new URL(parent.location.href).searchParams.get('couch')) || 0
-if (seat && window.AudioNode) {
+// 战场收起后停在屏幕外，WebKit 约 10 秒才给它跑一帧，Godot 迟迟读不到 stop，战斗曲会和野外配乐叠着放。
+// 所以收起时由本页立刻静音，不等 Godot；下一场的战况帧被读走时再放开。
+let arenaQuiet = () => {}
+if (window.AudioNode) {
   const connect = AudioNode.prototype.connect
   const disconnect = AudioNode.prototype.disconnect
-  const outputs = new WeakMap()
+  const outputs = new Map()
   const panners = new Set()
-  let shared = false
-  window.arenaSharedAudio = on => {
+  let shared = false, quiet = false
+  arenaQuiet = on => {
+    if (quiet === on) return
+    quiet = on
+    for (const [context, { gain }] of outputs) {
+      gain.cancelScheduledValues(context.currentTime)
+      gain.setTargetAtTime(on ? 0 : 1, context.currentTime, on ? .08 : .01)
+    }
+  }
+  if (seat) window.arenaSharedAudio = on => {
     shared = on
     for (const output of panners) output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
   }
   AudioNode.prototype.connect = function(destination, ...args) {
-    if (destination === this.context.destination && this.context.createStereoPanner) {
+    if (destination === this.context.destination) {
       let output = outputs.get(this.context)
       if (!output) {
-        output = this.context.createStereoPanner()
-        output.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
-        panners.add(output)
-        connect.call(output, destination)
+        output = this.context.createGain()
+        output.gain.value = quiet ? 0 : 1
+        if (seat && this.context.createStereoPanner) {
+          const panner = this.context.createStereoPanner()
+          panner.pan.value = shared ? 0 : seat === 1 ? -.65 : .65
+          panners.add(panner)
+          connect.call(output, panner)
+          connect.call(panner, destination)
+        } else connect.call(output, destination)
         outputs.set(this.context, output)
       }
       return connect.call(this, output, ...args)
@@ -71,7 +86,11 @@ let arenaIdle = false, arenaWake = () => {}
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{try{parent.parent.couchHost?.key(e,type==='keydown')}catch{}})
 const owner=parent.prologueEngine
 let queue=[]
-window.arenaRead=()=>queue.shift()||''
+window.arenaRead=()=>{
+ const next=queue.shift()
+ if(next?.state)arenaQuiet(false)
+ return next?.text||''
+}
 // 同屏双人的手柄输入单独排队，不和战况帧挤在一起。
 let pads=[]
 window.arenaPad=data=>{if(pads.length<16)pads.push(JSON.stringify(data))}
@@ -92,10 +111,10 @@ window.arenaCard=command=>owner.play(JSON.parse(command))
 window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{
- if(data.stop){queue=[];pads=[];arenaIdle=true}
+ if(data.stop){queue=[];pads=[];arenaIdle=true;arenaQuiet(true)}
  if(data.state&&arenaIdle)arenaWake()
  if(queue.length>=8)queue.splice(0,queue.length-1)
- queue.push(JSON.stringify(data))
+ queue.push({state:!!data.state,text:JSON.stringify(data)})
 }
 const canvas=document.getElementById('canvas')
 {
