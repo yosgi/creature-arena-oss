@@ -482,7 +482,8 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(f.capture(0,m))
         f.solo=True
         shy=f.wild[max(f.wild)]
-        shy.update(next=0)
+        # 固定物种：散步的快慢随物种走，不看随机刷到了谁。
+        shy.update(key='meowth',next=0)
         self.b['pos']=shy['pos'].copy()
         f.tick(.25)
         self.assertLess(math.hypot(*shy['velocity']),20)
