@@ -414,6 +414,11 @@ func _think(sim, u, dt: float) -> void:
 		sim.set_unit_state(u, "idle", String(t["id"]))
 		_face(u, t["pos"])
 		return
+	if sim.gym != null:
+		# 道馆的场地规则：浪来了上礁石、换风了去上风口、抢便当。
+		var spot: Variant = sim.gym.goal(sim, u, t)
+		if spot is Vector2:
+			intent["goal"] = spot
 	if intent.has("goal") and not _goal_in_telegraph(sim, u, Vector2(intent["goal"])):
 		_move_direct(sim, u, t, Vector2(intent["goal"]), dt)
 		return
@@ -2153,7 +2158,7 @@ func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: f
 		heading = desired
 	# Close the empty distance quickly, then return to readable footwork in range.
 	var travel_boost := lerpf(1.0, 1.45, smoothstep(75.0, 170.0, max_step))
-	var step: float = minf(sim.effective_speed(u) * dt * speed_scale * travel_boost, max_step)
+	var step: float = minf(sim.effective_speed(u) * dt * speed_scale * travel_boost * (sim.gym.pace(heading) if sim.gym != null else 1.0), max_step)
 	var delta: Vector2 = heading * step
 	var new_pos: Vector2 = _separated_position(sim, u, delta)
 	var moved: float = new_pos.distance_to(u.position)

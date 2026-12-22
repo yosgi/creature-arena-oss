@@ -9,6 +9,8 @@ var tile: int = 32
 var spawns: Dictionary = {}          # side -> Vector2（1v1 的 spawns 与 2v2 的 spawns_2v2 合并，席位 id 不重叠）
 var partner_spawn_offset: Vector2 = Vector2.ZERO
 # 画面上方（B 队 / opponent）的席位：伙伴偏移旋转 180°。由 sim 按队伍设置；缺省只有 opponent。
+# 涨潮时场地四边各缩进多少（gym_rules.gd）；平时恒为零。只收紧伙伴站的地方，子弹照样飞得过去。
+var inset: Vector2 = Vector2.ZERO
 var flipped_sides: Dictionary = {"opponent": true}
 
 
@@ -47,6 +49,9 @@ func set_side_flipped(side: String, flipped: bool) -> void:
 
 
 func clamp_to_bounds(p: Vector2, radius: float) -> Vector2:
+	if inset != Vector2.ZERO:
+		var low := inset + Vector2(radius, radius)
+		return p.clamp(low, (size - low).max(low))
 	return Vector2(clampf(p.x, radius, maxf(radius, size.x - radius)), clampf(p.y, radius, maxf(radius, size.y - radius)))
 
 
@@ -55,7 +60,7 @@ func clamp_unit(p: Vector2, radius: float, padding: float = 0.0) -> Vector2:
 
 
 func is_unit_blocked(p: Vector2, radius: float) -> bool:
-	return not is_inside(p, radius * 2.0)
+	return not is_inside(p, radius * 2.0) or (inset != Vector2.ZERO and clamp_unit(p, radius) != p)
 
 
 func is_inside(p: Vector2, margin: float = 0.0) -> bool:

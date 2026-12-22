@@ -62,6 +62,7 @@ const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
+const GymView := preload("res://scripts/view/gym_view.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
 const SILHOUETTE_TINT := 12.0  # 单位层材质用该红色通道值标记实色剪影。
@@ -365,6 +366,7 @@ var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}（施加�
 var _status_drawn: Dictionary = {}  # _draw_status_fx 每个单位复用的去重表（逐帧逐单位调用，不新建字典）
 var _status_rows: Array = []        # 最近一帧绘制的状态行（测试用）：[{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # 最近触发的 profile 阶段（测试用）：[{profile, phase, count}]
+var _gym = null                     # 道馆馆主战的场地画面（gym_view.gd）
 var _identity = null                # v7 个性表现（identity_fx.gd）：identity_proc / 区域 / 击退 / 瞬移
 var _counter_pips: Array = []       # 最近一帧画出的个性计数标记：[{unit_id, pips: [{id, n, shown}]}]
 
@@ -394,6 +396,7 @@ func _on_locale_changed(_code: String) -> void:
 func _ensure_nodes() -> void:
 	if _identity == null:
 		_identity = IdentityFx.new(self, TYPE_COLORS)
+		_gym = GymView.new(self)
 	if _world != null:
 		return
 	_world = Node2D.new()
@@ -858,6 +861,8 @@ func handle_event(ev: Dictionary) -> void:
 					_ball_enter_fx(v, ev)
 		"story_beat":
 			_on_story_beat(ev)
+		"gym_beat":
+			_gym.on_beat(ev)
 		"partner_summoned":
 			_on_partner_summoned(ev)
 		"partner_skill_used":
@@ -1971,6 +1976,7 @@ func _process(delta: float) -> void:
 			_speed_trails.remove_at(i)
 	_sync_units(delta)
 	_sync_story()
+	_gym.sync(delta)
 	_flush_periodic_totals()
 	if not _cue_pending.is_empty():
 		_flush_sfx_cues()
@@ -5215,6 +5221,12 @@ func _draw_story(font: Font, k: float) -> void:
 	var key := str(story.get("line", ""))
 	if key == "":
 		return
+	# 平时贴着战场上沿，不挡住打斗；退场时对手正往上沿退，改放到下半场。
+	draw_battle_line(font, k, key, STORY_LAMP if helper != null else Color("bfe8ff"), 0.66 if p >= 0.0 else 0.0)
+
+
+# 战场上沿（at = 0）或战场高度 at 处的一行提示：剧情战和道馆场地规则共用。
+func draw_battle_line(font: Font, k: float, key: String, col: Color, at: float) -> void:
 	var raw := BattleText.t(key)
 	var text := BattleText.shown(font, raw)
 	var px: int = maxi(_min_px(), roundi(30.0 * k))
@@ -5223,11 +5235,9 @@ func _draw_story(font: Font, k: float) -> void:
 	if w > room - px:
 		px = maxi(12, floori(float(px) * (room - px) / w))
 		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	# 平时贴着战场上沿，不挡住打斗；退场时对手正往上沿退，改放到下半场。
-	var line_y := field_rect.size.y * 0.66 if p >= 0.0 else float(px) * 1.35
+	var line_y := field_rect.size.y * at if at > 0.0 else float(px) * 1.35
 	var c := Vector2(field_rect.get_center().x, field_rect.position.y + line_y)
 	var plate := Rect2(c.x - w * 0.5 - px * 0.7, c.y - px * 0.95, w + px * 1.4, px * 1.9)
-	var col := STORY_LAMP if helper != null else Color("bfe8ff")
 	_overlay.draw_rect(plate, Color(0.03, 0.07, 0.12, 0.82))
 	_overlay.draw_rect(plate, Color(col, 0.85), false, maxf(1.5, 2.0 * k))
 	_note_text(px)
@@ -6188,6 +6198,7 @@ func _draw_units() -> void:
 	if sim == null:
 		return
 	var ci := _units_layer
+	_gym.ground(ci)
 	_draw_field_zones(ci)
 	_draw_ultimate_zones(ci)
 	_draw_recoiling_beams(ci)
@@ -7347,6 +7358,7 @@ func _draw_overlay() -> void:
 		BattleText.draw_text(_overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
 	_draw_ko_banner(font, k)
 	_draw_story(font, k)
+	_gym.overlay(_overlay, font, k)
 
 
 # 头顶状态行（每个在场单位一行，主战与伙伴各自一行）：类别图标 + 层数（×n，>1 时）+ 剩余整秒。
