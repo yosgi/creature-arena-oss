@@ -7,7 +7,7 @@ from pathlib import Path
 import saves
 from life import HOUR
 from journey import SPOTS
-from ranch_life import (BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER, RANCH,
+from ranch_life import (BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER, LOOKS, RANCH,
                         REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL)
 from regions import MAPS, center, clear
 from rooms import Room
@@ -138,6 +138,11 @@ class RanchLifeTests(unittest.TestCase):
         rows = MAPS[RANCH]['rows']
         for x, y in ((9, 21), (54, 21), (42, 13)):
             self.assertIn(rows[y][x], '=+')
+
+    def test_portraits_wear_the_same_clothes_as_the_people(self):
+        source=(Path(__file__).resolve().parent/'web/field.js').read_text(encoding='utf-8')
+        for key,(look,outfit) in LOOKS.items():
+            self.assertIn("'%s':art.dressed(%d,'%s')" % (SPOTS[key]['name'],look,outfit),source)
 
 
 if __name__ == '__main__':

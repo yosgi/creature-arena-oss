@@ -609,7 +609,7 @@ export function portrait(canvas, id, mon = false) {
     sprite(id, 24, 42, 0, 'Idle', Math.min(2, 40 / width, 38 / height), 0)
   } else {
     // Shoulder crop for dialogue. Reserve extra space above hats and the bun.
-    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26, 24, 26][id]
+    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26, 24, 26][id] ?? 26   // 换了衣服的（dressed）按最高的帽子留空
     trainerSprite(c, id, 24, height * 2.5 + 2, 0, null, 0, 2.5)
   }
   c = ctx
