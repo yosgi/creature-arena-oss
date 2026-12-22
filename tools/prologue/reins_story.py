@@ -30,6 +30,7 @@ def public():
 
 class Reins:
     def init_reins(self):
+        self.reins_reared = [False, False]   # 这一圈里它扬过蹄子没有，铃野会提起
         self.reins_stay = [False, False]     # 刚拿到缰绳，她还没回道馆里
 
     def reins_home(self):
@@ -84,7 +85,7 @@ class Reins:
             if not got:
                 buttons = []
         elif self.reins_stay[i] and got:
-            rows = (('铃野', '哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。'),
+            rows = (('铃野', '哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。' if self.reins_reared[i] else '停得真稳。它肯让你坐到现在，就是认你了。'),
                     ('铃野', '这副缰绳给你。绳子上的结是我爷爷打的，我学骑马那年，握的就是它。'),
                     ('铃野', '你那匹烈焰马，多陪它走走，它自己会蹲下来等你。' if own else '风车草原上有小火马。等它跟着你长大了，就给它套上。'),
                     ('铃野', '到时候回来，跟我赛一圈！'))
@@ -129,14 +130,15 @@ class Reins:
                 self.notice(i, '跳得漂亮！再去南边那面旗子。' if step == 1 and r.get('jumps') else '好，再去南边那面旗子。' if step == 1 else '往回跑！到铃野跟前一松手，让它自己停。')
             return
         if math.dist(r['at'], center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) < BACK_NEAR and r['v'] < 12 and self.now-self.steed_reared[i] > .7:
-            self.reins_give([i]+([self.rider_mate(i)] if self.rider_mate(i) is not None and not self.solo else []))
+            self.reins_give([i]+([self.rider_mate(i)] if self.rider_mate(i) is not None and not self.solo else []), r.get('rear', 0) > 0)
 
-    def reins_give(self, seats):
+    def reins_give(self, seats, reared=False):
         for seat in seats:
             if 'reins' in self.seen[seat]:
                 continue
             self.seen[seat]['reins'] = '收到了'
             self.reins_stay[seat] = True
+            self.reins_reared[seat] = reared
             self.record(seat, '铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。')
             self.keep(seat, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
             # 面板一开，它就让人下来（steeds.tick_steed）。

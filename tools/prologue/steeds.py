@@ -7,6 +7,7 @@ p['ride'] 里陆地多出来的：
   ball  1 是从球里出来的（四周太窄，跑不过来）；lent 铃野借的（1–3 是教到第几步，4 是随便骑），见 reins_story.py
 走路判定和人一样（同一个 clear / walls），所以骑着能去的地方走着也能去；跳过去的那一格也必须是走得到的。"""
 import math
+from collections import deque
 
 import map_detail
 from regions import FENCES, GATES, MAPS, OUTDOORS, SIGNS, TILE, TOWN, Z, center, cell, clear, route, visible
@@ -23,10 +24,28 @@ JUMPS.setdefault(TOWN, set()).update((_x+_n, _y) for _x, _y, _k in FENCES for _n
 ON_TIME, OFF_TIME = 1.35, .5
 GLIDE, GLIDE_MIN = 180, 64       # 从多远跑过来；连这么一段空地都没有就从球里出来
 STOP_NEAR = 100                  # 要做的事离得比这远，先骑过去再下来
+WALK_HOME = 104                  # 借来的那匹自己走回去的快慢（客户端 steeds.js 同一个数）
 REAR_TIME, REAR_REST = .5, 2.2   # 扬蹄时站着不走多久、隔多久才会再扬一次
 GROUND = {'=': 1, '+': 1, '.': .94, ',': .86}      # 路上最快，长草里慢一点
 # 骑着也照做、不用下来的操作。
 SEATED = {'team', 'use', 'buy', 'bye', 'resolve', 'dismiss', 'reply', 'mark', 'share', 'lead', 'ok', 'duel', 'gymReady'}
+
+
+def wide(a, b, z, walls, half=7):
+    """从 a 到 b 一路上，马身子的左右两边都过得去。"""
+    d = math.dist(a, b) or 1
+    u, v = (a[1]-b[1])/d*half, (b[0]-a[0])/d*half
+    return all(visible((a[0]+u*k, a[1]+v*k), (b[0]+u*k, b[1]+v*k), z, walls) for k in (-1, 0, 1))
+
+
+def smooth(way, z, walls):
+    """把一格一格的路拉直，只留拐弯的地方。"""
+    out, k = [way[0]], 0
+    while k < len(way)-1:
+        n = next((m for m in range(min(len(way)-1, k+40), k+1, -1) if wide(way[k], way[m], z, walls, 6)), k+1)
+        out.append([round(v, 1) for v in way[n]])
+        k = n
+    return out
 
 
 class Steeds:
@@ -38,6 +57,7 @@ class Steeds:
         self.steed_stuck = [0, 0]          # 自己找路时停着没动多久
         self.steed_hop_at = [0, 0]         # 起跳的时刻
         self.steed_retry = [None, None]    # 已经重新找过一次路的那个终点
+        self.steed_checked = [None, None]  # 已经看过走不走得直的那个终点
         self.steed_far = {}                # (座位, 编号) -> 还没记进伙伴册的路程（格）
 
     # ---- 哪里能骑 ----
@@ -109,6 +129,8 @@ class Steeds:
         a = math.atan2(spot[1]-start[1], spot[0]-start[0]) if start and math.dist(start, spot) > 8 else 0
         p['ride'] = self.seat(p, form, n, 0, spot, round(a, 2), mon)
         p['ride'].update(rear=0, jumps=0)
+        if lent or 'reins' in self.seen[i]:
+            p['ride']['rein'] = 1        # 套着铃野的缰绳
         if start:
             p['ride']['glide'] = [round(v, 1) for v in start]
         else:
@@ -169,8 +191,14 @@ class Steeds:
         from mounts import MOOR_TIME, facing
         out = dict(form=r['form'], shiny=r['shiny'], at=list(at), a=r['a'], z=r['z'], until=self.now+MOOR_TIME, pet=0,
                    look=facing(math.atan2(pos[1]-at[1], pos[0]-at[0])), **{'from': list(at)})
+        if r.get('rein'):
+            out['rein'] = 1
         if r.get('lent'):
-            out.update(lent=1, at=self.reins_home())
+            # 借来的自己沿着能走的路小跑回去；到了以后原地那匹再接上。
+            home = self.reins_home()
+            way = self.steed_way(at, home, r['z'], self.walls(0, r['z']))[::-1] or [home]
+            out.update(lent=1, at=home, way=smooth([list(at)]+way, r['z'], self.walls(0, r['z']))[1:])
+            out['until'] = self.now+1.5+sum(math.dist(u, v) for u, v in zip([at]+out['way'], out['way']))/WALK_HOME
         return out
 
     def steed_down(self, i):
@@ -319,7 +347,7 @@ class Steeds:
         a, v = r['a'], r['v']
         speed = spec['speed']*GROUND.get(MAPS[z]['rows'][cell(at)[1]][cell(at)[0]], 1)
         if want:
-            aim = math.atan2(want[1], want[0])
+            aim = self.steed_dodge(z, at, math.atan2(want[1], want[0]), a, v, walls)
             diff = wrap(aim-a)
             top = speed*min(1, math.hypot(*want))*max(.25, math.cos(min(abs(diff), 1.3)))
             self.steed_halt[i] = abs(diff) > TURN_BACK and v > speed*.5 or self.steed_halt[i] and v > 60 and abs(diff) > 1
@@ -362,7 +390,7 @@ class Steeds:
                 return None
         if len(path) > 1 and self.steed_over(i, z, at, path[0]):
             path[:] = [path[0]]          # 中间只隔着一道矮栅栏：不绕，直接跳过去
-        while len(path) > 1 and (math.dist(at, path[-1]) < 16 or visible(at, path[-2], z, walls)):
+        while len(path) > 1 and (math.dist(at, path[-1]) < 16 or wide(at, path[-2], z, walls)):
             path.pop()
         aim = self.walk_to[i]
         gate = aim and aim[1][0] == 'gate' and aim[1][1]['kind'] == 'gate'
@@ -374,6 +402,11 @@ class Steeds:
             elif aim:
                 self.steed_leave(i)
             return None
+        if len(path) == 1 and math.dist(at, path[0]) > 60 and self.steed_checked[i] != tuple(path[0]):
+            # 只剩一条直线了：看看马身子过不过得去，过不去就换成一格一格的路。
+            self.steed_checked[i] = tuple(path[0])
+            if not wide(at, path[0], z, walls) and not self.steed_over(i, z, at, path[0]):
+                path[:] = self.steed_way(at, path[0], z, walls) or path
         u, v = path[-1]
         d = math.dist(at, (u, v))
         last = len(path) == 1
@@ -387,7 +420,7 @@ class Steeds:
         self.steed_stuck[i] = self.steed_stuck[i]+dt if r['v'] < 12 else 0
         if self.steed_stuck[i] > 1.6:
             self.steed_stuck[i] = 0
-            again = route(at, path[0], z, True, walls)
+            again = self.steed_way(at, path[0], z, walls)
             if not again or self.steed_retry[i] == tuple(path[0]):
                 self.steed_retry[i] = None
                 self.stop(i)
@@ -454,18 +487,52 @@ class Steeds:
         low, d = JUMPS.get(z), math.dist(a, b)
         if not low or not 40 < d < 560 or max(abs(b[0]-a[0]), abs(b[1]-a[1])) < d*.9:
             return False
-        walls, crossed = self.walls(i, z), 0
-        inside = False
+        walls, crossed = self.walls(i, z), set()
         for k in range(1, int(d//5)+1):
             c = cell([u+(v-u)*k*5/d for u, v in zip(a, b)])
             if c in low:
-                crossed += not inside
-                inside = True
-            elif clear(center(*c), z, walls):
-                inside = False
-            else:
+                crossed.add(c)
+            elif not clear(center(*c), z, walls):
                 return False
-        return crossed == 1 and cell(b) in self.dry_land(i, z)
+        return len(crossed) == 1 and cell(b) in self.dry_land(i, z)
+
+    def steed_way(self, a, b, z, walls):
+        """一格一格找出来的路（route 会抄斜角，马身子宽，从两棵树的夹角里钻不过去）。终点在最前面，同 route。"""
+        first, goal = cell(a), cell(b)
+        back, todo = {first: None}, deque([first])
+        while todo:
+            c = todo.popleft()
+            if c == goal:
+                out = [list(b)]
+                while back[c]:
+                    c = back[c]
+                    out.append(center(*c))
+                return out[:-1] or out
+            for n in ((c[0]+1, c[1]), (c[0]-1, c[1]), (c[0], c[1]+1), (c[0], c[1]-1)):
+                if n not in back and clear(center(*n), z, walls):
+                    back[n] = c
+                    todo.append(n)
+        return []
+
+    def steed_dodge(self, z, at, aim, a, v, walls):
+        """跑着的马会自己绕开挡在正前方的一棵树、一个墙角：往旁边偏一点就过得去的，偏过去。
+        整面墙挡着的绕不开，照旧停在墙前；矮栅栏不绕，留着跳。"""
+        low, far = JUMPS.get(z, ()), 16+v*.17
+        def free(turn):
+            c, s = math.cos(aim+turn), math.sin(aim+turn)
+            for k in range(1, int(far//6)+1):
+                spot = [at[0]+c*k*6, at[1]+s*k*6]
+                if not clear(spot, z, walls) and cell(spot) not in low:
+                    return False
+            return True
+        if free(0):
+            return aim
+        near = 1 if math.sin(a-aim) >= 0 else -1
+        for turn in (.24, .48, .74):
+            for side in (near, -near):
+                if free(side*turn):
+                    return aim+side*(turn+.08)
+        return aim
 
     def steed_fly(self, i, r):
         """在半空中：沿直线过去，落地接着跑。"""
@@ -479,15 +546,15 @@ class Steeds:
         p.update(pos=list(r['at']), moving=True)
 
     def steed_walked(self, i, r, d):
-        """一起跑了多远，记在这只伙伴身上（手记的「坐骑」页用）。每 30 格记一次，免得伙伴册每帧都在变。"""
+        """一起跑了多远，记在这只伙伴身上（手记的「坐骑」页用）。每 10 格记一次，免得伙伴册每帧都在变。"""
         n = r.get('n')
         if type(n) is not int:
             return
         total = self.steed_far.get((i, n), 0)+d/TILE
-        if total >= 30:
+        if total >= 10:
             mon = self.books[i][n]
-            mon['ridden'] = mon.get('ridden', 0)+30
-            total -= 30
+            mon['ridden'] = mon.get('ridden', 0)+10
+            total -= 10
         self.steed_far[i, n] = total
 
     # ---- 读档 ----

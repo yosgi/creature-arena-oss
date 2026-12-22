@@ -1,5 +1,7 @@
 """陆地坐骑（烈焰马）：上下、手感、跳栅栏、过门、自己下来、两个人同坐、铃野教的那一圈、存档。"""
+import json
 import math
+import subprocess
 import tempfile
 import unittest
 from collections import deque
@@ -8,7 +10,7 @@ from pathlib import Path
 import reins_story
 import steeds
 from mounts import NEED, RIDES, facing, public
-from regions import GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
+from regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
 from reins_story import FLAGS, RANCH, STEED, TEACHER
 from steeds import JUMPS
 from test_mounts import field, put, restored, run, saved_room, write_save
@@ -221,6 +223,34 @@ class Jumping(unittest.TestCase):
         put_ride(f, 20, 34, math.pi/2)
         run(f, .4, axis=(0, 1))
         self.assertEqual(1, r['jumps'])
+
+    def test_a_fence_is_never_jumped_lengthwise(self):
+        f = horse(z=TOWN, at=(41, 25))
+        x, y, n = max(FENCES, key=lambda q: q[2])
+        self.assertGreater(n, 1)
+        self.assertFalse(f.steed_over(0, TOWN, center(x-1, y), center(x+n, y)))
+
+    def test_it_swerves_round_a_tree_but_stops_at_a_wall(self):
+        f = horse(at=(28, 37))
+        r = up(f)
+        put_ride(f, 28, 37)
+        plain = f.walls
+        f.walls = lambda i, z: plain(i, z) | {(24, 37)}
+        run(f, 1.5, axis=(-1, 0))
+        self.assertLess(cell(r['at'])[0], 23)
+        self.assertEqual(0, r['hit'])
+        put_ride(f, 28, 37)
+        f.walls = lambda i, z: plain(i, z) | {(24, y) for y in range(20, 48)}
+        run(f, 2, axis=(-1, 0))
+        self.assertGreaterEqual(cell(r['at'])[0], 25)
+
+    def test_the_audit_finds_nothing_on_two_maps(self):
+        """全部地图用 walk_audit.py 查；这里只跑两张小的，免得它坏了没人知道。"""
+        import walk_audit
+        for rid in ('orchard_slope', 'mist_pines'):
+            stuck, cut, jumps, bad = walk_audit.audit_land(Z(rid), walk_audit.land_field())
+            self.assertEqual(({}, [], []), (stuck, cut, bad), rid)
+            self.assertGreater(jumps, 0)
 
     def test_nobody_on_foot_gets_over(self):
         f = horse(at=(20, 34))
@@ -580,6 +610,78 @@ class Lesson(unittest.TestCase):
             self.assertEqual(reins_story.STORY, self.ids(back))
             back.seen[0]['reins'] = '收到了'
             self.assertTrue(back.reins_view(0)['reins'])
+
+
+class Client(unittest.TestCase):
+    """客户端的字和按键：不用浏览器，直接跑 mounts.js / steeds.js。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.index = dict(mounts=public(), forms=dict(rapidash='烈焰马', ponyta='小火马', lapras='拉普拉斯', gyarados='暴鲤龙', magikarp='鲤鱼王', pidgey='波波'))
+
+    def node(self, code):
+        web = Path(__file__).resolve().parent/'web'
+        head = "const M=await import(%s),S=await import(%s),index=%s;const out=v=>console.log(JSON.stringify(v));\n" % (
+            json.dumps((web/'mounts.js').as_uri()), json.dumps((web/'steeds.js').as_uri()), json.dumps(self.index))
+        r = subprocess.run(['node', '--input-type=module', '-e', head+code], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', r.stderr[-1500:])
+        return json.loads(r.stdout)
+
+    def test_partner_page_words(self):
+        r = self.node("""out(['rapidash','rapidash','ponyta','pidgey','lapras'].map((form,n)=>M.rideLine(index,{form,walked:n?0:999,bond:form==='lapras'})))""")
+        self.assertIn('可骑乘 · 陆地', r[0])
+        self.assertIn('rideMark land', r[0])
+        self.assertIn('可骑乘 · 陆地', r[1])
+        self.assertIn('再一起走一段路', r[1])
+        self.assertIn('进化成烈焰马以后可以骑', r[2])
+        self.assertEqual('', r[3])
+        self.assertIn('可骑乘 · 水面', r[4])
+
+    def test_marks_in_the_lists_and_the_album(self):
+        r = self.node("""out([M.rideBadge(index,{form:'rapidash',walked:999}),M.rideBadge(index,{form:'rapidash'}),M.rideBadge(index,{form:'ponyta'}),M.albumMark(index,'烈焰马'),M.albumMark(index,'小火马'),M.albumMark(null,'烈焰马')])""")
+        self.assertIn('land', r[0])
+        self.assertIn('wait', r[1])
+        self.assertEqual('', r[2])
+        self.assertIn('可骑乘 · 陆地', r[3])
+        self.assertEqual(['', ''], r[4:])
+
+    def test_the_notebook_page(self):
+        r = self.node("""const body={},pic=f=>'<'+f+'>'
+          const page=(book,trip={})=>{ M.ridesPage(body,index,book,trip,pic); return body.innerHTML }
+          out([page([]),page([{form:'rapidash',walked:999,ridden:320,level:30},{form:'lapras',level:20,walked:20}],{reins:true}),page([{form:'rapidash',ridden:50,released:1,level:9}]),
+            M.ridesKey(index,[{form:'rapidash',walked:3}],{}),M.ridesKey(index,[{form:'rapidash',walked:4}],{})])""")
+        self.assertNotIn('烈焰马', r[0])                                # 没骑过的不剧透
+        self.assertEqual(3, r[0].count('？？？'))
+        self.assertIn('一起跑过 320 步', r[1])
+        self.assertIn('铃野的缰绳', r[1])
+        self.assertIn('再一起走 %d 步' % (NEED-20), r[1])
+        self.assertIn('一起跑过 50 步', r[2])                          # 放生了，走过的路还记着
+        self.assertNotEqual(r[3], r[4])
+
+    def test_the_button_does_not_jump_out_or_push_others_away(self):
+        r = self.node("""const scene=d=>({trip:{mount:{do:d}}}), on=M.offers(index,scene([['on','land','rapidash']])), off=M.offers(index,scene([['off','','land'],['pet','','rapidash']]))
+          const go=(p,c,list,kind,busy,now)=>{ const r={primary:p,chip:c}, got=M.pickRide(r,list,kind,busy,now).map(([k,o])=>[k,o.label]); return [r.primary,r.chip,got] }
+          out([on[0].value,go(null,null,on,null,true,1000),go(null,null,on,null,false,1200),go(null,null,on,null,false,1500),go('interact',null,on,'fish',true,2000),go('interact','duel',on,'talk',true,2100),
+            go(null,null,off,null,false,3000),go('interact',null,off,'door',true,3100)])""")
+        self.assertEqual({'ride': 'on', 'id': 'land'}, r[0])
+        self.assertEqual([None, None, []], r[2])                      # 刚说完话，连按不会一脚踩上马
+        self.assertEqual(['ride', None, [['rideMain', '骑上烈焰马']]], r[3])
+        self.assertEqual(['interact', 'rideSide', [['rideSide', '骑上烈焰马']]], r[4])      # 不抢钓鱼
+        self.assertEqual(['interact', 'duel', []], r[5])               # 不抢邀请对战
+        self.assertEqual(['ride', 'rideSide', [['rideMain', '下马'], ['rideSide', '摸摸烈焰马']]], r[6])
+        self.assertEqual(['interact', 'rideSide', [['rideSide', '下马']]], r[7])
+
+    def test_seats_mirror_and_follow_the_body(self):
+        r = self.node("""const q=[];for(let row=0;row<8;row++)for(let k=0;k<8;k++)for(const n of [0,1])q.push([row,k,n,S.seatAt(row,k,n),S.seatAt((8-row)%8,k,n)]);out(q)""")
+        for row, k, n, (x, y), (u, v) in r:
+            if row in (1, 2, 3, 5, 6, 7):
+                self.assertAlmostEqual(-x, u)
+                self.assertEqual(y, v)
+            self.assertTrue(-24 < x < 24 and -75 < y < -10, (row, k, n, x, y))
+
+    def test_hooves_know_the_ground(self):
+        r = self.node("""const rows=['=.,+'], at=(x,look,sky)=>S.groundAt(rows,look,x*24+5,5,sky)
+          out([at(0,{}),at(1,{}),at(2,{}),at(3,{}),at(1,{detail:'snow'}),at(0,{detail:'snow'}),at(1,{detail:'shells'}),at(0,{soil:'#a00'}),at(1,{},'小雨'),at(3,{},'雷雨'),at(9,{})])""")
+        self.assertEqual(['dust', 'grass', 'tall', 'wood', 'snow', 'dust', 'sand', 'soil', 'wet', 'wood', 'grass'], r)
 
 
 class Saves(unittest.TestCase):

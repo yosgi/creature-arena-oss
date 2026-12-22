@@ -1,6 +1,7 @@
 // 骑乘的画面（mounts.js）：坐骑、背上的人、水花和水痕、急流漩涡、桥洞、漂流物、水里的影子。
 // 服务端的状态见 mounts.py（p.ride / p.moor / scene.trip.mount），静态数据在 index.mounts（seas.py）。
 // 每帧 step 推进一次（world.frame），各镜头只管画；所有动画按本地时钟走，不等服务端。
+import * as steeds from './steeds.js'
 const TILE=24
 const SCALE=1.5            // 坐骑按原图 1.5 倍画。先用 Scale3x 放大到 3 倍再半格贴，边缘是干净的像素，不糊
 const UP=3
@@ -22,7 +23,8 @@ const POSE={
     {seats:[[[46,30],[54,32],[43,30]],[[32,44],[34,42],[31,51]]],front:[]},
     {seats:[[[44.5,36],[44.5,37],[44.5,36]],[[44.5,48],[44.5,49],[44.5,48]]],front:[]}]},
 }
-export const isMount=form=>!!POSE[form]
+export const isMount=form=>!!POSE[form]||steeds.isLand(form)
+export const onLand=p=>!!p?.ride && steeds.isLand(p.ride.form)
 const frameOf=k=>k===3?2:k===1?1:0
 // 座位在原图里的坐标（含这一帧身体的起伏）。row 0–7，k 帧，n 座位，two 是不是坐了两个人。
 export function seatAt(form,row,k,n,two=false) {
@@ -53,6 +55,15 @@ export function scale3x(src,w,h) {
       (D===B&&E!==G)||(D===H&&E!==A)?D:E, E, (B===F&&E!==I)||(H===F&&E!==C)?F:E,
       D===H?D:E, (D===H&&E!==I)||(H===F&&E!==G)?H:E, H===F?F:E]
     for(let j=0;j<3;j++) for(let i=0;i<3;i++) out[(y*3+j)*w*3+x*3+i]=q[j*3+i]
+  }
+  return out
+}
+export function scale2x(src,w,h) {
+  const out=new Uint32Array(w*2*h*2)
+  const at=(x,y)=>x<0||y<0||x>=w||y>=h ? 0 : src[y*w+x]
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+    const E=at(x,y), B=at(x,y-1), D=at(x-1,y), F=at(x+1,y), H=at(x,y+1), n=y*2*w*2+x*2, cross=B!==H&&D!==F
+    out[n]=cross&&D===B?D:E; out[n+1]=cross&&B===F?F:E; out[n+w*2]=cross&&D===H?D:E; out[n+w*2+1]=cross&&H===F?F:E
   }
   return out
 }
@@ -156,7 +167,7 @@ export function rider(art,look,face,pose) {
 const state=[null,null], wakes=[[],[]], drops=[], moors=[null,null], hits=[0,0]
 const rowOf=face=>(8-face)%8
 export const riding=p=>!!(p?.ride)
-const ease=k=>k*k*(3-2*k)
+export const ease=k=>k*k*(3-2*k)
 function flowAt(index,z,x,y) {
   const u=x/TILE, v=y/TILE
   for(const [a,b,w,h,dx,dy] of index.mounts?.rapids[z]||[]) if(u>=a&&u<a+w&&v>=b&&v<b+h) return [dx,dy]
@@ -165,6 +176,8 @@ function flowAt(index,z,x,y) {
 // 骑上去以后：带头的伙伴收回球里；同行的人（小枫、栗子、阿牧）站在岸边等，下来再跟上。
 export function leftBehind(i,p,companions) {
   const e=companions.get('escort'+i)
+  // 陆地上同行的人一路跟着跑，只有带头的伙伴收回球里。
+  if(onLand(p)) { companions.delete('f'+i); return false }
   if(p.ride) {
     companions.delete('f'+i)
     if(e) { if(e.shore===undefined) { e.shore=p.region; e.moving=false } else if(e.shore!==p.region) companions.delete('escort'+i) }
@@ -187,6 +200,7 @@ function splash(z,x,y,n,power=1) {
 }
 // 每帧一次。who=[{p,s}] 按座位；placed 是插值后的位置；cue(name, options) 出声。
 export function step(t,dt,who,placed,index,rowsOf) {
+  steeds.tick(t,dt)
   who.forEach((q,i)=>{
     const p=q?.p, r=p?.ride
     const moor=p?.moor
@@ -198,7 +212,12 @@ export function step(t,dt,who,placed,index,rowsOf) {
       if(r || !p || p.region!==moors[i].z) moors[i]=null
       else moors[i].gone=t
     } else if(moors[i] && t-moors[i].gone>1.6) moors[i]=null
+    if(!r || !steeds.isLand(r.form) || p.region<0) steeds.dropSteed(i)
     if(!r || p.region<0) { state[i]=null; wakes[i].length=0; return }
+    if(steeds.isLand(r.form)) {
+      state[i]=null; wakes[i].length=0
+      return steeds.step(i,p,t,dt,placed[i],rowsOf(p.region),index.looks?.[p.region],q.s?.scene?.trip?.sky)
+    }
     let q0=state[i]
     if(!q0 || q0.form!==r.form || q0.z!==p.region) {
       const kept=q0 && q0.form===r.form
@@ -270,12 +289,13 @@ export function step(t,dt,who,placed,index,rowsOf) {
 }
 const rings=[]
 function wakesRing(d) { if(rings.length<60) rings.push({z:d.z,x:d.x,y:d.y,age:0}) }
-export function resetMounts() { state.fill(null); moors.fill(null); wakes.forEach(w=>w.length=0); drops.length=0; rings.length=0 }
+export function resetMounts() { state.fill(null); moors.fill(null); wakes.forEach(w=>w.length=0); drops.length=0; rings.length=0; steeds.resetSteeds() }
 
 // 名字、按键提示要抬高多少。
 export function lift(p,i) {
   const r=p.ride
   if(!r) return 0
+  if(steeds.isLand(r.form)) return steeds.lift(p,i)
   const [,h]=seatOffset(r.form,rowOf(p.face),0,r.seat,false)
   const k=r.ph==='ride'?1:r.ph==='on'?Math.max(0,((state[i]?.k||0)-.52)/.48):1-(state[i]?.k||0)
   return (Math.max(0,-h)+(r.seat?12:0))*k
@@ -358,6 +378,7 @@ const poseOf=(S,t)=>{
 }
 // 一只坐骑连同背上的人。driver 是前座的座位号。
 export function drawRide(art,c,ids,s,driver,pos,t,looks) {
+  if(onLand(s.players[driver])) return steeds.drawRide(art,c,ids,s,driver,pos,t,looks)
   const p=s.players[driver], r=p.ride, S=state[driver]
   if(!r || r.seat || !S) return
   const form=r.form, at=r.ph==='ride'?pos[driver]:r.at
@@ -419,7 +440,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   if(S.noteAt && t-S.noteAt<2.2) notes(c,x+Math.cos(r.a)*22,y-44,t-S.noteAt)
   for(const q of people) if(state[q.i]?.actKind==='pet' && t-state[q.i].actAt<1.6) hearts(c,x+Math.cos(r.a)*18,y-46,t-state[q.i].actAt)
 }
-const faceOf=a=>((Math.round(Math.atan2(-Math.cos(a),Math.sin(a))*4/Math.PI)%8)+8)%8
+export const faceOf=a=>((Math.round(Math.atan2(-Math.cos(a),Math.sin(a))*4/Math.PI)%8)+8)%8
 function hop(art,c,R,Q,q,face,x,y,dip,form,k,t) {
   const [u,v]=seatOffset(form,rowOf(face),k,q.seat,false)
   const seat=[x+u,y+v+Math.min(dip,14)]
@@ -444,7 +465,7 @@ function hop(art,c,R,Q,q,face,x,y,dip,form,k,t) {
     c.fillText('♪',a[0]+10,a[1]-26-Math.sin(t*9)*2); c.restore()
   }
 }
-function hearts(c,x,y,k) {
+export function hearts(c,x,y,k) {
   c.save(); c.textAlign='center'; c.fillStyle='#ff7f9d'
   for(let n=0;n<3;n++) {
     const q=k-n*.22
@@ -462,6 +483,7 @@ function notes(c,x,y,k) {
 
 // 停在岸边等着的坐骑：看着刚下去的人，轻轻上下；被拍会高兴；等够了沉下去游走。
 function drawMoor(art,c,ids,M,t,target) {
+  if(steeds.isLand(M.form)) return steeds.drawMoor(art,c,ids,M,t,target)
   // 往外退到等人的地方；暴鲤龙太高，趴低一些，只露出上半身。
   const back=ease(Math.min(1,(t-M.since)/1.5)), from=M.from||M.at
   let dip=Math.sin(t*1.8)*1.3+back*(M.form==='gyarados'?26:4), alpha=1
@@ -479,6 +501,7 @@ function drawMoor(art,c,ids,M,t,target) {
 
 // ---- 水面层：画在地面之后、所有站着的东西之前 ----
 export function drawWater(art,c,index,z,rows,view,t,s) {
+  steeds.drawGround(c,z,view,t)
   const M=index.mounts
   if(!M || !rows) return
   land=rows
@@ -573,7 +596,7 @@ function underArch(index,z,x,y) {
 export function deckCopies(c,index,z,rows,s,pos) {
   const out=[]
   s.players.forEach((p,i)=>{
-    if(!p.ride||p.ride.seat||p.region!==z) return
+    if(!p.ride||p.ride.seat||p.region!==z||onLand(p)) return
     const hit=underArch(index,z,...pos[i])
     if(!hit) return
     const m=c.getTransform(), [a,b,w,h]=hit.box
@@ -611,6 +634,7 @@ export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,
       objects.push([hit.box[1]*TILE,()=>drawDeck(c,rows,hit)])
     }else objects.push([y+3,()=>drawRide(art,c,ids,s,i,pos,t,looks)])
   })
+  objects.push(...steeds.lesson(art,c,index,s,z,me,pos,view,t))
   const left=s.scene.trip?.mount?.finds
   if(left) for(const id of left) {
     const [,i,j,look]=index.mounts.finds[id]||[]
@@ -620,7 +644,9 @@ export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,
     objects.push([y,()=>drawFind(art,c,look,x,y,rows[j][i]==='~',t)])
   }
 }
-export function drawDrops(c,z) {
+export const lights=(s,z,pos,t)=>steeds.lights(s,z,pos,moors,t)
+export function drawDrops(c,z,t) {
+  steeds.drawAir(c,z,t)
   c.save()
   for(const d of drops) if(d.z===z) {
     c.globalAlpha=Math.min(1,(1-d.age/d.life)*1.6); c.fillStyle=d.col
@@ -720,38 +746,72 @@ export function rideInfo(index,mon) {
   const next=M?.later[mon.form]
   return next ? {later:next} : null
 }
+const KIND={water:'水面',land:'陆地'}
+const badge=(kind,ready=true)=>'<i class="rideMark '+kind+(ready?'':' wait')+'" title="可骑乘 · '+KIND[kind]+'"></i>'
+// 图鉴（伙伴册）里的小记号：按形态的名字找，这一条进化线上有能骑的就标在那一格。
+export function albumMark(index,name) {
+  const M=index?.mounts
+  const form=M && Object.keys(M.rides).find(k=>index.forms[k]===name)
+  return form ? badge(M.rides[form].kind) : ''
+}
+// 手记「坐骑」页：骑过的亮着，写一起跑过多远；没骑过的只有剪影，不说是谁。
+const STATUS=(q,mon,need)=>q.ready ? '' : '再一起走 '+Math.max(1,need-(mon.walked||0))+' 步，它就肯让你骑了'
+export function ridesKey(index,book,trip) {
+  const M=index?.mounts
+  return M ? book.filter(m=>M.rides[m.form]).map(m=>m.form+(m.ridden||0)+(m.released?'r':'')+(rideInfo(index,m).ready?'':m.walked||0)).join()+!!trip.reins : ''
+}
+export function ridesPage(body,index,book,trip,picture) {
+  const M=index.mounts
+  const rows=Object.entries(M.rides).map(([form,ride])=>{
+    const all=book.filter(m=>m.form===form), mine=all.filter(m=>!m.released), far=all.reduce((n,m)=>n+(m.ridden||0),0)
+    const best=mine.find(m=>rideInfo(index,m).ready)||mine[0]
+    if(!best && !far) return '<article class="rideCard unknown"><span class="ridePic">'+picture(form)+'</span><div><strong>？？？</strong><small>'+badge(ride.kind,false)+KIND[ride.kind]+'</small><p>还没有骑过。</p></div></article>'
+    const ready=best && rideInfo(index,best).ready
+    return '<article class="rideCard'+(far||ready?'':' unridden')+'"><span class="ridePic">'+picture(form,!!best?.shiny)+'</span><div><strong>'+index.forms[form]+(best?'<em>Lv.'+best.level+'</em>':'')+'</strong><small>'+badge(ride.kind,!!ready)+'可骑乘 · '+KIND[ride.kind]+'</small>'+
+      '<p>'+(best&&!ready?STATUS(rideInfo(index,best),best,M.need):ride.text)+'</p><b>'+(far?'一起跑过 '+far+' 步':ready?'还没有骑过，去试试吧':'')+'</b></div></article>'
+  }).join('')
+  body.innerHTML='<div class="rideCards">'+rows+'</div>'+(trip.reins?'<p class="rideNote">铃野的缰绳挂在背包上，结是她爷爷打的。</p>':'')+
+    '<p class="rideNote">能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。</p>'
+}
 export function rideLine(index,mon) {
   const q=rideInfo(index,mon)
   if(!q) return ''
-  if(q.later) return '<p class="rideLine later"><i class="rideMark"></i><span>进化成'+index.forms[q.later]+'以后可以骑</span></p>'
-  return q.ready ? '<p class="rideLine"><i class="rideMark"></i><span><b>可骑乘 · 水面</b>'+q.text+'</span></p>'
-    : '<p class="rideLine later"><i class="rideMark"></i><span><b>可骑乘 · 水面</b>再一起走一段路，它就肯让你骑了</span></p>'
+  if(q.later) return '<p class="rideLine later"><i class="rideMark '+index.mounts.rides[q.later].kind+'"></i><span>进化成'+index.forms[q.later]+'以后可以骑</span></p>'
+  const tag='<i class="rideMark '+q.kind+'"></i><span><b>可骑乘 · '+KIND[q.kind]+'</b>'
+  return q.ready ? '<p class="rideLine '+q.kind+'">'+tag+q.text+'</span></p>'
+    : '<p class="rideLine later">'+tag+'再一起走一段路，它就肯让你骑了</span></p>'
 }
 // 缩略图角上的小记号：只有已经是能骑的形态才有。
-export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? '<i class="rideMark'+(rideInfo(index,mon).ready?'':' wait')+'" title="可骑乘"></i>' : ''
+export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? badge(index.mounts.rides[mon.form].kind,rideInfo(index,mon).ready) : ''
 export function offers(index,scene) {
   const names=index.forms
   return (scene.trip?.mount?.do||[]).map(([what,id,form])=>{
     const name=names[form]||''
-    const verb={on:'骑上'+name,off:'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
+    const verb={on:'骑上'+name,off:form==='land'?'下马':'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
     const label=what==='find' ? ({bottle:'捞起瓶子',drift:'翻翻浮木',crate:'打开箱子',chest:'打开箱子',shell:'看看贝壳',nest:'看看草窝'}[form]||verb) : verb
-    return {what,id,label,value:id?{ride:what,id}:{ride:what}}
+    // quiet：只在右下角的按钮上写，不在头顶飘字。陆地上随时能上马、下马，一直飘着太吵。
+    return {what,id,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land'}
   })
 }
 
 const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave'}
 // 骑乘的动作放进右下角的主键和副键（不加新键）。r 是 actions.decide 的结果，会就地改；返回 [[按钮 id, 动作], …]。
 //   身边有野生伙伴、剧情、人：那些照旧在主键；只有「钓鱼」让位给「骑上」。空着的位置补上骑乘的。
-export function pickRide(r,list,kind) {
+//   陆地的「骑上」哪里都能用，所以不抢：身边正有别的事、人还在走的时候先不冒出来，免得连按时一脚踩上去。
+let landAt=0
+export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
+  const land=o=>o.what==='on' && o.id==='land'
+  if(occupied || !list.some(land)) landAt=now
+  if(!r.primary && now-landAt<450) list=list.filter(o=>!land(o))
   const out=[], left=list.map(o=>({...o,icon:ICONS[o.what]}))
   if(!left.length) return out
-  if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet')) {
+  if((!r.primary || r.primary==='interact' && kind==='fish' && left[0].what!=='pet' && !land(left[0]))) {
     const had=r.primary
     r.primary='ride'
     out.push(['rideMain',left.shift()])
     if(had && !r.chip) r.chip=had
   }
-  if(left.length && (!r.chip || r.chip==='duel' || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
+  if(left.length && (!r.chip || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
     r.chip='rideSide'
     out.push(['rideSide',left[0]])
   }
@@ -763,6 +823,8 @@ const heard=[null,null]
 export function sounds(p,me,beep,now=performance.now()/1000) {
   const r=p.ride, H=heard[me]||(heard[me]={ph:'',hit:0,act:0,pet:0,swim:0,hum:now+6,surge:0,moor:false})
   const heavy=r?.form==='gyarados'
+  steeds.sounds(p,me,beep,now,document.documentElement.hasAttribute('data-couch'))
+  if(onLand(p) || p.moor&&steeds.isLand(p.moor.form)) { H.ph=''; H.moor=false; return }
   if(p.moor) { if(H.moor && p.moor.pet!==H.pet) beep('mountHum',{bright:true}); H.pet=p.moor.pet }
   else if(H.moor && !r) beep('swim',{volume:.7})
   H.moor=!!p.moor

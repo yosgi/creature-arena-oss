@@ -5,6 +5,8 @@
    一秒多没有前进就记下来。用的是游戏真正的走路代码（wild.round_corner / step_player）。
 3. 水上（骑乘）：每一处骑得到的水面都要游得到能下来的岸，拉普拉斯和暴鲤龙各查一遍；
    再从一处岸边像人一样推着摇杆骑到别处的岸，用的是游戏真正的骑乘代码（mounts.tick_mount）。
+4. 骑马：每张室外地图上，推摇杆、点地面各骑一遍，从每个出入口到最远的几处（steeds.tick_steed）；
+   每一道矮栅栏、倒木从四面跳一次，落脚的地方必须走得到路牌，两边走着也本来就通。
 只读地图，不碰存档。看不见的墙（画面上是空地、实际走不过去）查不出来，要靠截图。"""
 import math
 import sys
@@ -157,6 +159,8 @@ def audit_water(z, f):
     out = []
     f.players[0]['region'] = z
     for form, ride in RIDES.items():
+        if ride['kind'] != 'water':
+            continue
         nodes = {n for n in seas.nodes(z) if ride['wild'] or not seas.rough(z, seas.node_pos(n))}
         docks = {n for n in nodes if f.land_spot(0, seas.node_pos(n))}
         # 从隔壁的海游进来的地方也要查。
@@ -186,6 +190,104 @@ def audit_water(z, f):
     return out
 
 
+def land_field():
+    """剧情走完的一位训练家，带着烈焰马。"""
+    from encounter import member
+    from field_data import ROOT
+    from mounts import NEED
+    from session import Adventure
+    game = Adventure()
+    game.solo = True
+    game.open_picker()
+    game.choose(0, [0])
+    f = game.field
+    f.tide_story['active'] = False
+    f.panel[:] = [None, None]
+    f.add_mon(0, dict(member(ROOT['rapidash'], 20, 0), form='rapidash', walked=NEED))
+    f.gains[0] = None
+    f.grace[:] = [1e9, 1e9]
+    f.steed_country = lambda i, z: True      # 剧情没到的地方也查：以后都会骑过去
+    return f
+
+
+def gallop(f, z, start, goal, push):
+    """从 start 骑到 goal（像素）。push：推摇杆；否则是点了一下终点让它自己跑。返回同 steer。"""
+    from regions import route
+    from steeds import wide
+    p, walls = f.players[0], f.walls(0, z)
+    way = (f.steed_way(start, goal, z, walls) if push else route(start, goal, z, True, walls))
+    if not way:
+        return False
+    n = next(n for n in f.party[0] if f.books[0][n]['form'] == 'rapidash')
+    p.update(region=z, pos=list(start))
+    aim = math.atan2(way[-1][1]-start[1], way[-1][0]-start[0])
+    p['ride'] = f.seat(p, 'rapidash', n, 0, list(start), aim, f.books[0][n])
+    p['ride'].update(ph='ride', k=1, rear=0, jumps=0)
+    f.players[1].pop('ride', None)
+    f.stop(0)
+    f.axis[0] = None
+    if not push:
+        f.paths[0] = list(way)
+    r, t, mark, moved = p['ride'], 0, list(start), 0
+    limit = 6+4*sum(math.dist(a, b) for a, b in zip([start]+way[::-1], way[::-1]))/200
+    while math.dist(r['at'], goal) > 26:
+        if math.dist(r['at'], mark) > 10:
+            mark, moved = list(r['at']), t
+        if t-moved > 2:
+            return '推不动' if push else '自己跑停了', cell(r['at'])
+        if t > limit:
+            return '绕圈', cell(r['at'])
+        if push:
+            while len(way) > 1 and (math.dist(r['at'], way[-1]) < 12 or wide(r['at'], way[-2], z, walls)):
+                way.pop()
+            u, v = way[-1]
+            a = round(math.atan2(v-r['at'][1], u-r['at'][0])*8/math.pi)*math.pi/8
+            f.axis[0] = (math.cos(a), math.sin(a), f.now+1)
+        f.now += DT
+        f.tick_steed(0, DT)
+        t += DT
+    return None
+
+
+def audit_land(z, f):
+    """返回 (卡住的地方, 没有路的, 跳得过去的次数, 有问题的跳)。"""
+    from regions import clear, sign_landing
+    from steeds import JUMPS
+    f.players[0]['region'] = z
+    main, walls, gates = f.dry_land(0, z), f.walls(0, z), MAPS[z]['gates']
+    near = lambda x, y: min((c for c in main if abs(c[0]-x)+abs(c[1]-y) < 4), key=lambda c: math.dist(c, (x, y)), default=None)
+    doors = [c for c in (near(g['x'], g['y']) for g in gates) if c]
+    spots = [c for c in (near(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z) if c]
+    far = [sign_landing(z)]
+    pool = sorted(main)
+    while len(far) < 5:
+        far.append(max(pool, key=lambda n: min(math.dist(n, m) for m in far)))
+    goals = list(dict.fromkeys(doors+spots+far))
+    stuck, cut = Counter(), []
+    for n, a in enumerate(dict.fromkeys(doors+far)):
+        for m, b in enumerate(goals):
+            if a != b:
+                r = gallop(f, z, center(*a), center(*b), bool((n+m) % 2))
+                if r is False:
+                    cut.append((a, b))
+                elif r:
+                    stuck[r] += 1
+    jumps, bad = 0, []
+    for x, y in JUMPS.get(z, ()):
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            here = x-dx, y-dy
+            if not clear(center(*here), z, walls):
+                continue
+            r = dict(z=z, at=center(*here), v=150, form='rapidash')
+            if f.steed_jump(0, r, math.atan2(dy, dx), 150, 40):
+                jumps += 1
+                there = cell(r['hop'][3:5])
+                if there not in main or here not in main:
+                    bad.append((here, there))
+    f.players[0].pop('ride', None)
+    return dict(stuck), cut, jumps, bad
+
+
 if __name__ == '__main__':
     pick = sys.argv[1:] or REGION_IDS
     for z, rid in enumerate(REGION_IDS):
@@ -197,6 +299,10 @@ if __name__ == '__main__':
         else:
             print(f'{rid}：没有问题', flush=True)
         import seas
+        from regions import OUTDOORS
+        if z < OUTDOORS:
+            stuck, cut, jumps, bad = audit_land(z, land_field())
+            print('  骑马：'+(f'卡住 {stuck}　没有路 {cut[:4]}　跳进死路 {bad}' if stuck or cut or bad else f'没有问题（能跳 {jumps} 处方向）'), flush=True)
         if rid in seas.SEAS:
             for form, lost, stuck, cut in audit_water(z, sea_field()):
                 bad = lost or stuck or cut
