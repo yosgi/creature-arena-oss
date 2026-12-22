@@ -113,6 +113,34 @@ def ally_foe(m, team_size):
     return dict(unit(m,wild_health(team_size)*WILD_ALLY_HEALTH),strength=WILD_ALLY_STRENGTH)
 
 
+# 推着摇杆直走时撞上边角：旁边这么近（像素）有路，就顺着边滑过去（木栈道一阶一阶的，拐角很多）。
+CORNER = TILE
+
+def round_corner(x, y, dx, dy, z, walls):
+    """直着走被挡住时，这一步该往旁边挪多少（像素，带方向）；不用挪或挪不过去就是 0。
+
+    只管基本朝着一个方向走的时候；斜着推时照旧贴着墙走。两边一样近就不动，免得来回晃。"""
+    side = abs(dx) > abs(dy)          # 左右走：往上下挪
+    ahead, drift = (dx, dy) if side else (dy, dx)
+    if not ahead or abs(drift) > abs(ahead)*.4:
+        return 0
+    at = lambda k, go=0: [x+go, y+k] if side else [x+k, y+go]
+    if clear(at(0, ahead), z, walls):
+        return 0
+    def gap(sign):
+        for k in range(1, CORNER+1):
+            if not clear(at(sign*k), z, walls):
+                return None
+            if clear(at(sign*k, ahead), z, walls):
+                return k
+    left, right = gap(-1), gap(1)
+    if left == right:
+        return 0
+    sign = -1 if right is None or left is not None and left < right else 1
+    near = left if sign < 0 else right
+    return sign*min(near, math.hypot(dx, dy))
+
+
 def direction(dx, dy):
     return round(math.atan2(-dx,dy)*4/math.pi) % 8
 
@@ -1015,7 +1043,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                 partner=self.players[1-i]
                 if z==partner['region'] and math.dist(p['pos'],partner['pos'])>56:
                     self.paths[i]=path=route(p['pos'],partner['pos'].copy(),z,True,walls)
-            if self.axis[i] and self.axis[i][2] > self.now:
+            steering = bool(self.axis[i] and self.axis[i][2] > self.now)
+            if steering:
                 dx,dy,_ = self.axis[i]
                 dx,dy = dx*speed*dt,dy*speed*dt
             elif path:
@@ -1027,10 +1056,13 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             else:
                 p['moving'] = False
                 continue
+            slip = round_corner(x,y,dx,dy,z,walls) if steering else 0
             if clear([x+dx,y],z,walls):
                 x += dx
             if clear([x,y+dy],z,walls):
                 y += dy
+            if slip:
+                x,y = (x,y+slip) if abs(dx)>abs(dy) else (x+slip,y)
             p.update(pos=[x,y],face=direction(dx,dy),moving=True)
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not any(p['moving'] for p in self.players):
