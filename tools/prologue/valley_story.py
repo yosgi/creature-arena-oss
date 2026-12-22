@@ -264,8 +264,10 @@ class ValleyStory:
         end = self.flags.get(FOX)
         if self.shared_story_claimed(FOX) and end is None:
             self.flags[FOX] = STOP
-        elif end is not None and end not in (STOP, LEAVE):
+        elif end is not None and (end not in (STOP, LEAVE) or end == LEAVE and DAY not in self.flags):
+            # 没有记日子的「保留幻境」是旧版选的，那时以后还能邀请九尾。读成遗址里的早晨，不让它悄悄没了。
             self.flags[FOX] = STOP
+            self.flags.pop(REST, None)
         if self.flags.get(FOX) == LEAVE and self.valley_days() > 0:
             self.flags[REST] = '1'
         self.init_valley()

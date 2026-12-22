@@ -481,8 +481,24 @@ class Saves(Helpers):
 
     def test_old_save_with_the_flag_only(self):
         f = self.reload(lambda f: f.flags.update({DONE: '阿影从最后一张课桌下钻了出来。放学小路通了。'}))
-        self.assertEqual(f.school_stage(), STAY)
+        self.assertEqual(f.school_stage(), 'choice')
         self.assertTrue(f.open_track(DONE))
+
+    def test_old_win_can_still_take_the_ghost_along_or_leave_it(self):
+        """旧版打赢了、还没邀请的存档（试玩版曾把它读成「留下来看门」）：两种结局都还能选。"""
+        for flags in ({DONE: school.NOTE}, {DONE: school.NOTE, END: STAY, END_DAY: 1}):
+            for cmd in (TOGETHER, STAY):
+                f = self.reload(lambda f: f.flags.update(flags))
+                self.assertEqual('choice', f.school_stage())
+                for i in f.school_seats():
+                    f.school_choose(i, cmd)
+                self.assertEqual(cmd, f.school_stage())
+                self.assertEqual(cmd == TOGETHER, f.shared_story_claimed(GHOST))
+                self.assertEqual(int(cmd == TOGETHER), sum(m.get('bond') == GHOST for b in f.books for m in b))
+
+    def test_a_ghost_left_as_keeper_stays_the_keeper(self):
+        f = self.reload(lambda f: f.flags.update({DONE: school.NOTE, COUNTED: '1', END: STAY, END_DAY: 1}))
+        self.assertEqual(STAY, f.school_stage())
         self.assertTrue(f.school_visible(KEEPER))
 
     def test_old_save_with_the_ghost_caught(self):

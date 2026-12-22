@@ -30,7 +30,7 @@ import math
 from growth import PROGRESSION, SPECIES, scaled_xp
 from encounter import gain
 from field_data import LINES, FORMS
-from regions import NAMES, OUTDOORS
+from regions import NAMES, OUTDOORS, Z
 
 RULES = PROGRESSION['release']
 SHARE = RULES['share']
@@ -75,6 +75,8 @@ def farewell(mon):
 
 
 _HEADS = None
+# 已经撤掉、但旧存档里还有人在那里结缘的地点：枫叶林的树洞（岩爪獾）。
+RETIRED = {'hollow': dict(kind='boss', form='cragbadger', level=10, z=Z('maple_wood'))}
 
 
 def bond_spots():
@@ -86,6 +88,7 @@ def bond_spots():
         _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
                   if s.get('kind') in ('legend', 'boss', 'elite') and s.get('form')}
         _HEADS[LAPRAS] = ('boss','lapras')
+        _HEADS.update((k, (s['kind'], s['form'])) for k, s in RETIRED.items())
         _HEADS['bay_carp'] = ('boss','magikarp')   # 沉船湾最小的那只小鲤鱼王（bay_story.CARP）
     return _HEADS
 
@@ -139,7 +142,7 @@ class Release:
         for k, (kind, form) in bond_spots().items():
             if 'caught:'+k not in seen or k in taken:
                 continue
-            spot = SPOTS[SHORE] if k == LAPRAS else SPOTS[k]
+            spot = SPOTS[SHORE] if k == LAPRAS else RETIRED.get(k) or SPOTS[k]
             try:
                 level = 7 if k == LAPRAS else self.spot_level(i, spot)
             except Exception:

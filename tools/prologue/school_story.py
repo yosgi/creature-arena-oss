@@ -152,15 +152,20 @@ class SchoolStory:
         self.school_rng = Random()
 
     def load_school(self):
-        """旧存档：放学小路已经开通，或者耿鬼已经同行的，直接是结局之后的样子。"""
+        """旧存档：耿鬼已经同行的，直接是结局之后的样子；放学小路开通了、还没收服的，停在最后的选择上，
+        仍然可以带阿影一起走（旧版打赢以后随时能邀请）。"""
         flags = self.flags
         claimed = self.shared_story_claimed(GHOST)
+        if flags.get(END) == STAY and COUNTED not in flags and not claimed:
+            flags.pop(END)                # 试玩版曾把这种旧存档直接读成「留下来看门」
         if flags.get(END) not in CHOICES:
             flags.pop(END, None)
-            if claimed or DONE in flags and COUNTED not in flags:
+            if claimed:
                 flags.setdefault(DONE, NOTE)
-                flags[END] = TOGETHER if claimed else STAY
+                flags[END] = TOGETHER
                 flags[END_DAY] = self.life.day(self.now)-1
+            elif DONE in flags:
+                flags[COUNTED] = '1'
         if COUNTED in flags:
             flags.setdefault(DONE, NOTE)
         if flags.get(HAUNT) not in (None, '0', '1'):

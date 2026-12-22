@@ -417,7 +417,9 @@ class Saves(Village):
     def test_old_choices_load_into_the_matching_stage(self):
         f = self.f
         for flags, bond, phase in (({'village': '散去幻境', 'well': 'x', 'flowers': 'x'}, False, 'ruin'),
-                                   ({'village': '保留幻境'}, False, 'rest'), ({}, True, 'ruin'), ({'well': 'x'}, False, 'live')):
+                                   ({'village': '保留幻境'}, False, 'ruin'),
+                                   ({'village': '保留幻境', V.REST: '1'}, False, 'ruin'), ({'village': '保留幻境', V.DAY: '-9'}, False, 'rest'),
+                                   ({}, True, 'ruin'), ({'well': 'x'}, False, 'live')):
             self.setUp()
             self.f.flags.update(flags)
             if bond:
@@ -428,6 +430,21 @@ class Saves(Village):
             if bond:
                 self.assertFalse(self.f.valley_visible(V.FOX))
         self.assertIsNotNone(f)
+
+    def test_an_old_kept_village_can_still_invite_the_fox(self):
+        """旧版选「保留幻境」、打赢了还没邀请的存档：九尾还在，能带走，只有一只。"""
+        self.f.flags['village'] = '保留幻境'
+        self.f.seen[0][V.FOX] = '胜利'
+        self.reload()
+        self.reload()
+        f = self.f
+        self.open(0, V.FOX)
+        self.pick(0, 'join')
+        self.assertEqual(['ninetales'], [m['form'] for m in f.books[0] if m.get('bond') == V.FOX])
+        self.assertTrue(f.shared_story_claimed(V.FOX))
+        self.reload()
+        self.assertEqual('ruin', self.f.valley_phase())
+        self.assertFalse(self.f.valley_visible(V.FOX))
 
     def test_a_player_saved_inside_a_house_gets_out(self):
         self.put(0, *V.VILLAGE['houses'][1])

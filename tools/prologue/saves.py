@@ -196,10 +196,12 @@ def restore(r,key):
     old=v.get('version') if isinstance(v,dict) else None
     v=upgrade(v)
     if digest(key) not in v['keys']:return False
-    if old!=VERSION:
+    # 版本号没变、但剧情整个换过（没有 tries 这一项）的，读档时会改写进度，同样先留一份。
+    before_story=old==VERSION and 'tries' not in v['data']
+    if old!=VERSION or before_story:
         # 第一次读旧版存档：原文件另存一份（.v<版本>.bak），下次存档会写成新版本，出问题还能回滚。
         try:
-            backup=r.path.with_name(r.path.name+'.v%s.bak'%old)
+            backup=r.path.with_name(r.path.name+('.story.bak' if before_story else '.v%s.bak'%old))
             if not backup.exists():backup.write_bytes(raw)
         except OSError:
             logging.exception('Could not back up old save')

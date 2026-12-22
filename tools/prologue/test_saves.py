@@ -346,6 +346,42 @@ class Tries(unittest.TestCase):
             self.assertEqual({}, restored(r.path).game.field.tries)
 
 
+class BeforeTheNewStory(unittest.TestCase):
+    def test_the_old_file_is_kept_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            backup = r.path.with_name(r.path.name+'.story.bak')
+            restored(r.path)
+            self.assertFalse(backup.exists(), '新存档不用备份')
+            v = read(r.path)
+            del v['data']['tries']
+            write(r.path, v)
+            raw = r.path.read_bytes()
+            restored(r.path)
+            self.assertEqual(raw, backup.read_bytes())
+            v['data']['now'] += 5
+            write(r.path, v)
+            restored(r.path)
+            self.assertEqual(raw, backup.read_bytes(), '只留最早的那一份')
+
+    def test_the_badger_from_the_removed_hollow_keeps_its_bond(self):
+        from encounter import member
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            for bond in ('hollow', None):
+                m = dict(member('hollowbadger', 10, Z('maple_wood')), form='cragbadger')
+                if bond:
+                    m['bond'] = bond
+                f.books[0 if bond else 1].append(m)
+                f.seen[0 if bond else 1]['caught:hollow'] = True
+            r.save()
+            f = restored(r.path).game.field
+            for book in f.books:
+                self.assertEqual('hollow', book[-1].get('bond'))
+
+
 class RunRemoved(unittest.TestCase):
     def test_old_save_with_run_on_loads_walking(self):
         """「一直跑」去掉以后，旧存档里 run=True 的读档后一律关掉，服务端按正常步速走。"""
