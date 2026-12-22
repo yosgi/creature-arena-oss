@@ -1040,7 +1040,9 @@ export function drawViews(list, now = performance.now() / 1000) {
           g.imageSmoothingEnabled = false
           c = screen = g
           let poly = null
-          try { poly = world.drawView(g, v.s, v.me, vw, vh, t, v.cam && { ...v.cam, defer: true }) } finally { c = ctx; screen = null }
+          try { poly = world.drawView(g, v.s, v.me, vw, vh, t, v.cam && { ...v.cam, defer: true }) }
+          // 画到一半出错：没收回的裁切和透明度会留在这张画布上，清空重来，免得后面每一帧都带着。
+          catch (e) { off.width = off.width; throw e } finally { c = ctx; screen = null }
           if (poly) {
             ctx.setTransform(s, 0, 0, s, ox, oy)
             world.clipTo(ctx, poly)

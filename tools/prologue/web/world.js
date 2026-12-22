@@ -759,7 +759,15 @@ export function draw(c,s,me,w,h,t) {
 // list = [{s, me}, ...]：各座位最新的状态（服务端按座位裁剪，比如野生只发那个座位附近的）。
 // 同一个东西（玩家按座位、野生按 id）出现在几份状态里时，以 list 里排在后面的那份为准——调用方把最新收到的状态放最后。
 // 没有一个座位的区域进好（都在换区域等数据）就什么都不推进，和以前单座位时一样。
+// 电脑睡了一觉或应用被挂起：这段时间不算后台线程没回应，重新计时。
+let frameAt=0
+function wakeBakery() {
+  const now=performance.now()
+  if(now-frameAt>1000) for(const R of regions.values()) for(const key of R.asked?.keys()||[]) R.asked.set(key,now)
+  frameAt=now
+}
 export function frame(t,list) {
+  wakeBakery()
   const used=new Set()
   for(const {s,me} of list) {
     const R=regions.get(s.players[me].region)
