@@ -108,7 +108,7 @@ const ready=(R,me)=>!!R && (R===cur || seatRegion.get(me)===R)
 function show(R) {
   const {z,map,indoor,model}=R
   R.shown=true
-  R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Set()
+  R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
   R.roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
@@ -190,14 +190,21 @@ function bakery() {
       if(!R?.asked.delete(key) || R.chunks.has(key)) return
       finishChunk(R,x/side,y/side,art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0)))
     }
-    baker.onerror=e=>{ console.warn('Terrain worker unavailable',e.message); baker?.terminate(); baker=null; for(const R of regions.values()) R.asked?.clear() }
+    baker.onerror=e=>quitBakery(e.message)
   } catch { baker=null }
   return baker
 }
+function quitBakery(why) {
+  console.warn('Terrain worker unavailable',why)
+  baker?.terminate()
+  baker=null
+  for(const R of regions.values()) R.asked?.clear()
+}
 function askChunk(R,i,j) {
-  const key=i+','+j
-  if(R.asked.has(key)) return
-  R.asked.add(key)
+  const key=i+','+j, at=R.asked.get(key)
+  // 线程没报错但迟迟不回：不再等它，剩下的回主线程画，别让地面一直缺着。
+  if(at) { if(performance.now()-at>5000) quitBakery('no answer'); return }
+  R.asked.set(key,performance.now())
   baker.postMessage({id:R.bakeId??=++bakeId,rows:R.map.rows,look:look(R.z),seed:look(R.z).seed??R.z,x:i*side,y:j*side,side})
 }
 const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
