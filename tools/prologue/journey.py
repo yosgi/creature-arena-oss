@@ -1,7 +1,7 @@
 """Optional encounters and persistent decisions. Nothing here gates the starting routes."""
 from math import dist,atan2
 from tide_story import STORY_SPOTS
-from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES
+from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
 from random import Random
@@ -163,6 +163,8 @@ CH1_STORY={'lost_pup','lost_prints0','lost_prints1','xiaoman','xiaoman_tent','te
 # 第二章（chapter2.py）接管面板 / 可见性的地点。chapter2 在本文件末尾导入时自己登记进来。
 CH2_STORY=set()
 CH2_VISIBLE=set()
+# 牧场的三段小故事（ranch_life.py），同样由那边登记。
+FARM_STORY=set()
 
 
 def place_name(z):
@@ -668,10 +670,12 @@ class Expedition(Release):
         while left>=SKY_SPAN[k]:
             left-=SKY_SPAN[k]
             k+=1
-        step=int(cycle)*len(SKY)+k
+        # 湖心的水君只在雨里现身：救下拉普拉斯以后、打赢它之前，有人在湖区就一直下雨，不用干等天气（见 lake_waiting）。
+        wet=self.lake_waiting()
+        step=(int(cycle)*len(SKY)+k,wet)
         if step==self.sky_step:return
         self.sky_step=step
-        self.sky=SKY[k]
+        self.sky='小雨' if wet and SKY[k] not in LAKE_RAIN else SKY[k]
         if self.sky=='雷雨' and self.raikou_comes(int(cycle)):
             self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1
@@ -689,6 +693,7 @@ class Expedition(Release):
         k=s['id']
         if k in CH1_STORY:return self.ch1_visible(k)
         if k in CH2_VISIBLE:return self.ch2_visible(k)
+        if k in FARM_STORY:return self.farm_visible(k)
         if k in CH3_STORY:return self.ch3_visible(k)
         if k in CH4_STORY:return self.ch4_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
@@ -710,6 +715,9 @@ class Expedition(Release):
             k=s['id']
             if (self.storm_zone if k=='raikou' else s['z'])!=z or not self.visible_spot(s):continue
             point=dict(s)
+            if k in FARM_STORY:
+                out.append(self.farm_point(point))
+                continue
             if k == LAKE_NET:
                 point.update(kind='story',form='lapras',label='废网')
             if k == LAKE_FIRST:
@@ -835,6 +843,7 @@ class Expedition(Release):
             self.seen[i]['trail:'+key]=s['stage']+(s['stage']<3)
         self.ticket+=1
         self.panel[i]=(key,self.ticket)
+        if key in FARM_STORY:self.farm_met(i,key)
 
     def actions(self,i):
         key,ticket=self.panel[i]
@@ -842,6 +851,8 @@ class Expedition(Release):
             return self.lake_point(i,key,ticket)
         if key in RANCH_STORY:
             return self.ranch_point(i,key,ticket)
+        if key in FARM_STORY:
+            return self.farm_panel(i,key,ticket)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
             return self.tide_point(i,key,ticket)
         s=SPOTS[key]
@@ -993,6 +1004,8 @@ class Expedition(Release):
             return self.lake_resolve(i,key,cmd)
         if key in RANCH_STORY:
             return self.ranch_resolve(i,key,cmd)
+        if key in FARM_STORY:
+            return self.farm_resolve(i,key,cmd)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
             return self.tide_resolve(i,key,cmd)
         s=self.nearest(i,key)
@@ -1285,7 +1298,7 @@ class Expedition(Release):
                 before=before,after=after,gained=after['xp']-before['xp'],coins=prize,coinsLost=lost if result=='loss' and trial.locked_gym else None,teammates=teammates,badge=badge,
                 **self.growth_result(i,growth,rule))
             if captured:self.results[i]['eliteCapture']=captured
-        if k in (LAKE_FIRST, LAKE_NET):
+        if k in (LAKE_FIRST, LAKE_NET, LAKE_LEGEND):
             self.lake_trial_result(trial.host,k,outcome)
         if k == FRAUD and outcome == 'A':
             self.ranch_won(trial.host)

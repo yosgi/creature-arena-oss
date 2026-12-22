@@ -160,6 +160,43 @@ class Starfall(unittest.TestCase):
         f.sky='晴'
         self.assertIsNotNone(f.nearest(0,ISLAND))
 
+    def test_rain_waits_for_the_players_until_suicune_joins(self):
+        """救下拉普拉斯后湖区就下雨、路牌指着渡口；打赢后路开放，雨等水君加入才停。"""
+        f=self.f
+        north=Z('red_rock_valley')
+        for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
+        f.flags.update({'ranch_fraud':'done',FIRST:'met'})
+        f.tick(.05)
+        self.assertEqual('晴',f.sky)
+        self.assertEqual(NET,f.goal(0)['id'])
+        f.flags.update({NET:'free','spring':'clear',LAPRAS:'joined'})
+        f.tick(.05)
+        self.assertEqual('小雨',f.sky)
+        self.assertEqual(SHORE,f.goal(0)['id'])
+        self.assertIn('ride',dict(self.open(0,SHORE)['buttons']))
+        self.assertNotIn(north,f.story_regions())
+        # 都离开湖区就恢复平常的天气，回来又下。
+        for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
+        f.tick(.05)
+        self.assertEqual('晴',f.sky)
+        self.assertEqual(SHORE,f.goal(0)['id'])
+        f.players[1].update(region=LAKE,pos=center(*LAKE_SHORE))
+        f.tick(.05)
+        self.assertEqual('小雨',f.sky)
+        f.players[0].update(region=LAKE,pos=center(SPOTS[LEGEND]['x'],SPOTS[LEGEND]['y']))
+        self.open(0,LEGEND)
+        self.select(0,'fight')
+        f.finish_trial(f.fights[0],'A')
+        self.assertIn('都开放了',f.notices[0][1]+f.notices[1][1])
+        f.close_result(0)
+        f.tick(.05)
+        self.assertEqual('小雨',f.sky)
+        self.assertIn(north,f.story_regions())
+        self.open(0,LEGEND)
+        self.select(0,'befriend')
+        f.tick(.05)
+        self.assertEqual('晴',f.sky)
+
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory
         from test_saves import room, restored

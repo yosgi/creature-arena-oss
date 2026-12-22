@@ -69,6 +69,26 @@ class LakeStory:
             return LAPRAS in self.flags and self.sky in RAIN
         return LAPRAS in self.flags
 
+    def lake_cleared(self):
+        return any(row.get(LEGEND) == '胜利' for row in self.seen)
+
+    def lake_waiting(self):
+        """拉普拉斯已经同行、水君还没打赢，而且有人在湖区。
+        刚打赢时雨先不停：雨一停水君就走了，来不及邀请它。等它加入，或大家都离开湖区，再放晴。"""
+        # 开局排第一次天气时，故事状态还没建好。
+        if not getattr(self, 'tide_story', {}).get('active') or LAPRAS not in self.flags or not any(
+                p['region'] == LAKE for p in self.players[:1 if self.solo else 2]):
+            return False
+        raining = isinstance(self.sky_step, tuple) and self.sky_step[1]
+        return not self.lake_cleared() or raining and not self.shared_story_claimed(LEGEND)
+
+    def lake_goal(self, home):
+        """湖区的下一步：水君 → 废网 → 渡口 → 湖心。打赢水君之后才放行去别处的路，所以要一直指到它。"""
+        from ranch_story import FRAUD, RANCH
+        if home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags or self.lake_cleared():
+            return None
+        return FIRST if FIRST not in self.flags else NET if NET not in self.flags else SHORE
+
     def migrate_lake_claims(self):
         """Recover the recipient of the former one-per-room Lapras reward."""
         if LAPRAS not in self.flags:
@@ -108,7 +128,10 @@ class LakeStory:
         elif key == 'lake_welcome':
             title = '新的同行伙伴'
             rows = (('A', '拉普拉斯，欢迎你。'),
-                    ('B', '它在看湖心。等下雨了，我们到栈道那边看看。'))
+                    ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。') if not self.lake_cleared() else
+                    ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
+                    ('B', '水君就在那座小岛上。我们到栈道去，骑拉普拉斯过湖吧。') if not self.lake_cleared() else
+                    ('B', '以后要过湖，就到栈道来找它。'))
         elif key == 'spring':
             title = '星落湖的泉眼'
             rows = (('旁白', '废网已经拖上岸，清水从石缝里流了出来。' if NET in self.flags else
@@ -191,6 +214,8 @@ class LakeStory:
             self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'
             self.lake_record(self.flags[NET])
             self.results[i]['lakeStory'] = RESCUE
+        elif key == LEGEND and outcome == 'A' and self.tide_story['active']:
+            self.announce('水君认可了你们。湖边通往北边、南边和东边的路都开放了。')
 
     def start_lake_ride(self, i, returning):
         start,end = (LAKE_ISLAND,LAKE_SHORE) if returning else (LAKE_SHORE,LAKE_ISLAND)
