@@ -1096,7 +1096,7 @@ export function battleUI(ui,a,transmit) {
 export function updateBattle(a) {
   if($('battleMoney') && a.wallet!=null) $('battleMoney').textContent=a.wallet+' 金币'
   if(a.trial && $('trialPhase')){
-    $('trialPhase').textContent=a.phase?'第二阶段 · 护盾与绝招':a.duel?'劲敌对战':a.coop?'双人协作':'独自挑战'
+    $('trialPhase').textContent=a.phase?'第二阶段 · 护盾与绝招':a.duel?'':a.coop?'双人协作':'独自挑战'
     $('encounterBar').classList.toggle('opening',!!a.phase)
     return
   }

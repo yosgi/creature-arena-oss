@@ -6,7 +6,7 @@ import * as world from './world.js'
 import { overhead } from './actions.js'
 import * as north from './north.js'
 import * as pad from './pad.js'
-import { SharedHand } from './shared-hand.js'
+import { SharedHand, battleShape } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
 import { createIntro, introLine, nextExpected } from './battle_intro.js'
 import { createWarmup } from './warmup.js'
@@ -1586,8 +1586,19 @@ const sharedHand = new SharedHand((action, value) => {
   send(action, value)
 }, couchSeat, {
   load: key => art.loadWild([key]),
-  paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait)
+  paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait),
+  name: key => field.formName(key)
 })
+function shapeBattle() {
+  const shape = state?.fight && state.scene.kind === 'wildFight' && !engine.controlOnly && engine.lastFrame?.controls &&
+    document.body.dataset.sharedBattle !== '1' ? battleShape($('game').clientWidth, $('game').clientHeight) : ''
+  if ((document.body.dataset.battle || '') === shape) return shape
+  slotCache = null
+  if (shape) document.body.dataset.battle = shape
+  else delete document.body.dataset.battle
+  return shape
+}
+addEventListener('resize', () => { shapeBattle(); engine.update() })
 function localSharedFight() {
   return !!(couchSeat && state?.fight && !state.solo && (state.scene.coop || state.scene.duel || state.scene.joining))
 }
@@ -1802,6 +1813,7 @@ const engine = (window.prologueEngine = {
     this.controlOnly = false
     document.body.removeAttribute('data-control-only')
     delete document.body.dataset.sharedBattle
+    delete document.body.dataset.battle
     sharedHand.clear()
     $('game').classList.remove('combat')
   },
@@ -1884,7 +1896,7 @@ const engine = (window.prologueEngine = {
     this.showFrame(visible)
     if (visible) battleKeyHint()
     $('game').classList.toggle('combat', visible)
-    if (document.body.dataset.sharedBattle === '1') {
+    if (shapeBattle() || document.body.dataset.sharedBattle === '1') {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
     }
   },
@@ -1913,6 +1925,10 @@ function battleKeyDown(e, k) {
   if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
   e.preventDefault()
   if (e.repeat) return true
+  if (document.body.dataset.battle) {
+    sharedHand.input(key ? { [key]: true } : {}, nav)
+    return true
+  }
   battleKeyHint(true)
   engine.pad({ nav, press: key ? { [key]: true } : {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
   return true
@@ -2153,7 +2169,7 @@ function padInput(p) {
       !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) return
   if (!p.held?.lb) padSneakOff()
   if (state.fight && p.press.start && tapIf('retreat')) return
-  if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
+  if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1' || document.body.dataset.battle)) {
     watchPadMenu(null)
     padBadges(false)
     padHint('')
@@ -2302,14 +2318,15 @@ window.couchApi = {
     const slot = engine.slot
     if (!slot) return null
     // 量位置会强制重排，主机每帧都问：同一状态下对战中 100 ms、闲着 250 ms 才重新量一次（同 hud()，评审 N5）。
-    const at = performance.now(), key = slot.className + '|' + (document.body.dataset.sharedBattle || '')
+    const at = performance.now(), key = slot.className + '|' + (document.body.dataset.sharedBattle || '') + (document.body.dataset.battle || '')
     if (slotCache && slotCache.key === key && at - slotCache.at < (slotCache.active ? 100 : 250)) return slotCache.out
     const r = slot.getBoundingClientRect(), css = getComputedStyle(slot), active = slot.classList.contains('active')
     const holes = [], taken = []
     // 战场盖在本页上面，本页压在战场上的界面要挖洞露出来：#ui 下的卡片、提示、暂停、存档小标，以及不在卡片里的打开的对话框（评审 N4）。
     // 已经挖过的元素里面的子元素不再挖（evenodd 下重叠的洞会互相抵消）。
     if (active) for (const el of document.querySelectorAll('#ui > :not([hidden]), #toast:not([hidden]), #pause:not([hidden]), #saveFlash.show, dialog[open]')) {
-      if (taken.some(t => t.contains(el))) continue
+      // 手牌和对手一栏都在战场外面，不用挖。
+      if (el === sharedHand.root || el === sharedHand.info || taken.some(t => t.contains(el))) continue
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height || b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) continue
       const look = getComputedStyle(el)
@@ -2317,7 +2334,7 @@ window.couchApi = {
       taken.push(el)
       holes.push([b.left, b.top, b.width, b.height, parseFloat(look.borderTopLeftRadius) || 0])
     }
-    const out = { rect: [r.left, r.top, r.width, r.height], visible: css.visibility === 'visible', opacity: css.opacity, active, holes }
+    const out = { rect: [r.left, r.top, r.width, r.height], visible: css.visibility === 'visible', opacity: css.opacity, active, holes, crop: !!document.body.dataset.battle }
     slotCache = { key, at, active, out }
     return out
   },

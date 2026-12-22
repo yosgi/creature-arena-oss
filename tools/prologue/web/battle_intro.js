@@ -399,7 +399,9 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       // 两侧有虚化的野外垫着（game.js battleBackdrop）：精灵球一打开就露出来，不等过场拿掉再跳一下。
       if (root.querySelector(':scope > #battleBackdrop')) node.style.background = 'none'
       halves(false, 0, TIMES.reveal, 'cubic-bezier(.3,.6,.3,1)')
-      arena?.animate([{ clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0)' }], { duration: TIMES.reveal, easing: 'cubic-bezier(.3,.6,.3,1)' })
+      // 放大的战场本来就裁掉了上下两条（style.css 的 data-battle），揭幕也停在那个裁剪上。
+      const open = arena && getComputedStyle(arena).clipPath
+      arena?.animate([{ clipPath: 'inset(50% 0)' }, { clipPath: open && open !== 'none' ? open : 'inset(0)' }], { duration: TIMES.reveal, easing: 'cubic-bezier(.3,.6,.3,1)' })
       setTimeout(gone, TIMES.reveal + 40)
     },
     // 从开始到现在多久（毫秒），用来记住载入用时。

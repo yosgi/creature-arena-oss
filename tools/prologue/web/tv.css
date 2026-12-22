@@ -183,3 +183,11 @@ html.tv #padHint { font-size: 15px }
 html.tv #atlas span { font-size: 13px }
 html.tv #fieldSheet #wildList .monTypes .monType { font-size: 14px }
 html.tv :is(#ui, dialog) #crew .monRow span.monType { font-size: 14px }
+
+/* ---------- 放大的战场（style.css 的 data-battle） ----------
+   场地按整屏算，所以 #ui 不再缩进、放大；面板自己离边远一点，里面的内容单独放大。 */
+html.tv body[data-battle] #ui { inset:0; width:auto; height:auto; transform:none }
+html.tv body[data-battle] { --edge:2.5vw; --col:190px; --strip:205px }
+html.tv body[data-battle=side] { --fh:min(94dvh, calc((100vw - 440px)*1.2194)) }
+html.tv body[data-battle=side] :is(#encounterBar, #battleInfo, #sharedControls) > * { zoom:1.25 }
+html.tv body[data-battle=stack] #sharedControls > * { zoom:1.25 }

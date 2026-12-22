@@ -1349,6 +1349,58 @@ body[data-shared-battle="1"] #encounterBar {
 body[data-shared-battle="1"] #loading.countdown {
   top:30%;
 }
+/* ---- 放大的战场（game.js 的 battleShape） ----
+   画布 720×1280 里只露场地那一段（y 90～968，共 878），--fh 是场地在屏幕上的高。画布中心在场地中心下面 .1264 个 --fh。
+   --edge 面板离屏幕边、--col 半边屏幕时手牌那一列的宽、--strip 上下两条一共的高；电视上大一些（tv.css）。 */
+body[data-battle] { --edge:12px; --col:144px; --strip:158px; --fw:calc(var(--fh)*.82); --wing:calc(50% + var(--fw)/2 + 14px) }
+body[data-battle=side] { --fh:min(calc(100dvh - 16px), calc((100vw - 440px)*1.2194)) }
+body[data-battle=stack] { --fh:min(calc((100vw - var(--col) - 22px)*1.2194), calc(100dvh - var(--strip))) }
+body[data-battle] #game:has(#encounterBar) .engine {
+  height:calc(var(--fh)*1.4579); width:var(--fw); clip-path:inset(7.03% 0 24.375% round 8px);
+}
+body[data-battle=side] #game:has(#encounterBar) .engine { top:calc(50% + var(--fh)*.1264) }
+body[data-battle=stack] #game:has(#encounterBar) .engine { left:calc(8px + var(--fw)/2); top:calc(56px + var(--fh)*.6264) }
+#battleInfo { display:none }
+body[data-battle=side] #encounterBar {
+  left:var(--edge); right:var(--wing); top:var(--edge); width:auto; height:auto; transform:none; flex-wrap:wrap; padding:12px; border-radius:12px !important;
+}
+body[data-battle=side] #encounterBar div { flex:1 1 100% }
+body[data-battle=side] #encounterBar strong { display:block; font-size:17px }
+body[data-battle=side] #encounterBar button { flex:1; min-height:38px }
+body[data-battle=side] #battleInfo {
+  position:absolute; left:var(--edge); right:var(--wing); bottom:var(--edge); display:grid; gap:8px; padding:12px; border-radius:12px;
+  background:#132b33; border:1px solid #57717a; color:#fff2d1;
+}
+#battleInfo .battle-clock { margin:0; color:#a2e8cf; font-size:14px; text-align:left; font-variant-numeric:tabular-nums }
+#battleInfo .battle-side { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:10px; padding:6px 8px; border-radius:9px; background:#3a2327; border:1px solid #d98a7a }
+#battleInfo .battle-side[data-ally=true] { background:#193841; border-color:#8fb7e6 }
+#battleInfo .battle-side > div { display:grid; gap:2px; min-width:0; text-align:left }
+#battleInfo .battle-side strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-side small { font-size:12px; color:#d7e6df }
+body[data-battle=side] #sharedControls { inset:auto var(--edge) var(--edge) var(--wing); max-height:calc(100% - 2*var(--edge)); overflow:auto }
+/* 半边屏幕：上面一条对手和撤退，场地靠左，牌竖排在右，伙伴在底下一条。面板自己不占地方，只有里面的三块。 */
+body[data-battle=stack] #encounterBar { width:calc(100% - 16px); height:46px; top:5px; padding:3px 10px; border-radius:10px !important }
+body[data-battle=stack] #encounterBar div { display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden }
+body[data-battle=stack] #sharedControls {
+  inset:56px 8px 8px; padding:0; border:0; background:none; pointer-events:none;
+  display:grid; grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) var(--col); gap:6px;
+}
+body[data-battle=stack] #sharedControls > * { pointer-events:auto; margin:0 }
+body[data-battle=stack] #sharedControls > .shared-hand-header { grid-area:1/2; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 9px; border-radius:9px; background:#132b33 }
+body[data-battle=stack] #sharedControls > .shared-cards { grid-area:2/2; flex-flow:column; align-self:start; max-height:100%; overflow:auto }
+body[data-battle=stack] #sharedControls > .shared-cards > * { flex:none; width:100% }
+body[data-battle=stack] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
+body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
+@media(max-width:1180px) {
+  body[data-battle=side] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
+  body[data-battle=side] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
+}
+body[data-battle=stack] #sharedControls > .shared-hand-hint { grid-area:3/2; align-self:center; font-size:12px }
+body[data-battle=stack] #sharedControls > .shared-roster { grid-area:3/1/4/3; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(0,1fr) }
+body[data-battle=stack] #sharedControls .shared-mon { grid-template-columns:36px minmax(0,1fr); column-gap:8px; align-items:center }
+body[data-battle=stack] #sharedControls .shared-mon .shared-avatar { grid-row:1/4 }
+body[data-battle=stack] #sharedControls:has(> .shared-hand-hint) > .shared-roster { grid-column:1/2 }
+html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { display:none }
 #encounterBar {
   position:absolute; left:50%; top:env(safe-area-inset-top); transform:translateX(-50%);
   width:min(100%,480px); height:62px; padding:6px 12px;
@@ -2327,13 +2379,13 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #sharedControls .shared-mon strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 #sharedControls .shared-mon small { color:#a2e8cf }
 #sharedControls .shared-mon .shared-avatar { justify-self:center }
-#sharedControls .shared-avatar { display:block; width:36px; height:36px; image-rendering:pixelated; background:#10272c; border-radius:7px }
-#sharedControls .shared-health { width:100%; min-width:0; display:grid; gap:3px }
-#sharedControls .shared-hp-value { color:#d7efe7; font-size:11px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap }
-#sharedControls .shared-hp-track { height:6px; border-radius:4px; background:#0c2228; overflow:hidden }
-#sharedControls .shared-hp-track i { display:block; height:100%; border-radius:inherit; background:#92d895 }
-#sharedControls .shared-hp-track[data-health="medium"] i { background:#f2c75e }
-#sharedControls .shared-hp-track[data-health="low"] i { background:#ed786c }
+:is(#sharedControls,#battleInfo) .shared-avatar { display:block; width:36px; height:36px; image-rendering:pixelated; background:#10272c; border-radius:7px }
+:is(#sharedControls,#battleInfo) .shared-health { width:100%; min-width:0; display:grid; gap:3px }
+:is(#sharedControls,#battleInfo) .shared-hp-value { color:#d7efe7; font-size:11px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap }
+:is(#sharedControls,#battleInfo) .shared-hp-track { height:6px; border-radius:4px; background:#0c2228; overflow:hidden }
+:is(#sharedControls,#battleInfo) .shared-hp-track i { display:block; height:100%; border-radius:inherit; background:#92d895 }
+:is(#sharedControls,#battleInfo) .shared-hp-track[data-health="medium"] i { background:#f2c75e }
+:is(#sharedControls,#battleInfo) .shared-hp-track[data-health="low"] i { background:#ed786c }
 #sharedControls .shared-swap-target .shared-avatar { width:44px; height:44px }
 #sharedControls .shared-swap-target .shared-health { text-align:center; max-width:120px }
 #sharedControls .shared-hand-header strong { color:var(--seat-ink) }
@@ -2777,7 +2829,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet #releaseAsk { padding:8px 10px }
 #fieldSheet #releaseAsk p { margin:4px 0 }
 
-#ui:has(#loading.behind) #sharedControls { visibility:hidden }
+#ui:has(#loading.behind) :is(#sharedControls,#battleInfo) { visibility:hidden }
 /* 战斗过场（battle_intro.js）：盖在野外画布上、战场（.engine，z-index 1）和界面下面。动画全在脚本里用 Web Animations 排。 */
 #loading.behind { opacity:0 !important; animation:none !important; pointer-events:none }
 .battleIntro { position:absolute; inset:0; z-index:0; overflow:hidden; background:#132b33; pointer-events:none }

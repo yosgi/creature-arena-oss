@@ -175,7 +175,8 @@ func _initialize():
 			if active == null or active.is_final_stage() or active.evolution_lock() > 0:
 				state.hand = state.hand.filter(func(card): return card.kind != "evolve")
 			var packet := {"side":sides[i],"state":state,"events":stream}
-			if joined or not bool(spec.get("solo",false)):
+			# 手牌画在网页上（场地占满画面），真人那一边每场都要；单人时第二边是电脑，不用算。
+			if i == 0 or joined or not bool(spec.get("solo",false)):
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined}))

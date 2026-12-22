@@ -150,10 +150,17 @@ function splitHoles(holes) {
   }
   return out
 }
-// 战场上给座位页的界面挖洞：整块减去每个圆角矩形（evenodd），坐标相对外壳。
-function holesPath([l, t], w, h, holes) {
-  if (!holes.length) return 'none'
-  let d = 'M0 0H' + r1(w) + 'V' + r1(h) + 'H0Z'
+// 战场画布 1280 高里场地那一段（和 style.css 的 data-battle 一致）：上面是名牌条，下面是牌。
+const FIELD_TOP = 90, FIELD_END = 968, FIELD_H = FIELD_END - FIELD_TOP
+// 战场上给座位页的界面挖洞：整块减去每个圆角矩形（evenodd），坐标相对外壳。crop：放大的战场只露场地那一段。
+function holesPath([l, t], w, h, holes, crop) {
+  if (!holes.length && !crop) return 'none'
+  const top = crop ? h * FIELD_TOP / 1280 : 0, end = crop ? h * FIELD_END / 1280 : h
+  if (crop) holes = holes.map(([x, y, hw, hh, r]) => {
+    const a = Math.max(y, t + top), b = Math.min(y + hh, t + end)
+    return [x, a, hw, b - a, r]
+  }).filter(hole => hole[3] > 0)
+  let d = 'M0 ' + r1(top) + 'H' + r1(w) + 'V' + r1(end) + 'H0Z'
   for (const [x0, y0, hw, hh, r0] of splitHoles(holes)) {
     const x = r1(x0 - l), y = r1(y0 - t), x2 = r1(x + hw), y2 = r1(y + hh), r = r1(Math.min(r0, hw / 2, hh / 2))
     const a = 'A' + r + ' ' + r + ' 0 0 1 '
@@ -162,19 +169,20 @@ function holesPath([l, t], w, h, holes) {
   }
   return "path(evenodd,'" + d + "')"
 }
-// 每帧摆两个座位的战场外壳。shared：共享合屏正在显示（出画面的座位 rendererSeat 摆中间，只露上面 964/1280，牌在两边座位页）。
+// 每帧摆两个座位的战场外壳。shared：共享合屏正在显示（出画面的座位 rendererSeat 摆中间，只露场地那一段，牌在两边座位页）。
 function placeArenas(shared) {
   arenaShells.forEach((s, i) => {
     let st = null
     if (s.frame && shared && i === rendererSeat) {
-      const r = sharedSlot.getBoundingClientRect(), h = r.width * 1280 / 720
-      st = { box: [r.left, r.top, r.width, h], vis: 'visible', op: '1', pe: 'none', clip: 'inset(0 0 ' + r1(h - r.height) + 'px 0)' }
+      const r = sharedSlot.getBoundingClientRect(), h = r.width * 1280 / 720, above = h * FIELD_TOP / 1280
+      st = { box: [r.left, r.top - above, r.width, h], vis: 'visible', op: '1', pe: 'none',
+        clip: 'inset(' + r1(above) + 'px 0 ' + r1(h - above - r.height) + 'px)' }
     } else if (s.frame) {
       const x = api(i), slot = x && guard(() => x.arenaSlot?.())
       if (slot) {
         const f = frames[i].getBoundingClientRect(), [l, t, w, h] = slot.rect
         st = { box: [f.left + l, f.top + t, w, h], vis: slot.visible ? 'visible' : 'hidden', op: slot.opacity,
-          pe: slot.active ? 'auto' : 'none', clip: holesPath(slot.rect, w, h, slot.holes) }
+          pe: slot.active ? 'auto' : 'none', clip: holesPath(slot.rect, w, h, slot.holes, slot.crop) }
       }
     }
     const key = st && JSON.stringify(st)
@@ -386,8 +394,8 @@ function sharedLayout(a, b, one, two, now) {
       }
       // 主机自己摆战场时不再每 32 ms 拷一帧，换了画面来源才拷一次，看是不是全黑（画不出来就分屏）。
       if (source !== checkedSource || (!arenaShells && now - sharedDrawAt >= 32)) {
-        // The portrait HUD reserves its final 316 of 1280 logical pixels for cards.
-        sharedContext.drawImage(source, 0, 0, source.width, source.height * 964 / 1280, 0, 0, 720, 964)
+        // Only the battlefield band is shown; the names and cards around it are HTML panels.
+        sharedContext.drawImage(source, 0, source.height * FIELD_TOP / 1280, source.width, source.height * FIELD_H / 1280, 0, 0, 720, FIELD_H)
         sharedDrawAt = now
         if (source !== checkedSource) {
           const points = [[180,240],[360,480],[540,720]].map(([x,y])=>[...sharedContext.getImageData(x,y,1,1).data])

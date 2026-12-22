@@ -1,6 +1,6 @@
-import { keyName } from './pad.js'
+import { battleKey as keyName } from './pad.js'
 // Both local seats use the same authoritative card IDs and legal targets.
-// The renderer is used only for the central shared battlefield.
+// The renderer draws only the battlefield; hands, rosters and foes are HTML beside it.
 // 键位和战场里的手柄界面（scripts/ui/pad_battle_hud.gd）同一条规则：跟着牌的种类走，不随手牌位置变。
 // A 换人、B 护盾，其他牌从左到右用 X、Y，放不下时左右键换一组；没有换人或护盾时 A / B 空着。
 const fixed = {swap: 'a', shield: 'b'}
@@ -27,6 +27,29 @@ const reasonText = {
   partner_cooldown: '伙伴冷却', signature_cooldown: '绝招蓄力中',
   unit_busy: '伙伴正在行动', owner_not_active: '伙伴未上场',
 }
+// 战场画布是竖的 720×1280，场地只占中间一段（y 90～968），上面是名牌条、下面是牌。屏幕不够竖时只露场地、放到最大，
+// 牌和双方的情况改用网页上的面板：'side' 牌在右边、对手在左边；'stack' 给同屏时的半边：牌竖排在旁边、伙伴在底下一条。
+// 竖着拿的手机、共享合屏（couch.js 摆）返回 ''，照旧。
+export function battleShape(w, h) {
+  return w >= h * 1.2 ? 'side' : w >= h * .72 ? 'stack' : ''
+}
+// 每一方此刻在场上的那只：对手在前，自己不算（自己的在手牌上面）。
+export function battleSides(frame) {
+  const { units = {}, teams = {}, active = {}, side_teams: camps = {} } = frame.state || {}
+  const mine = frame.side, camp = side => camps[side] ?? side
+  return Object.keys(teams).filter(side => side !== mine).map(side => {
+    const all = teams[side].map(id => units[id]).filter(Boolean)
+    const unit = units[active[side]] || all[0]
+    return unit && { ally: camp(side) === camp(mine), total: all.length, alive: all.filter(u => u.hp > 0).length,
+      mon: { form: unit.form, hp: unit.hp, maxHp: unit.max_hp } }
+  }).filter(Boolean).sort((a, b) => a.ally - b.ally)
+}
+// 剩下的时间：一场最多 480 秒（data/battle_config.json 的 match_time_limit，test_shared_hand.py 核对）。
+export const MATCH_SECONDS = 480
+export function clock(state) {
+  const left = Math.max(0, Math.ceil(MATCH_SECONDS - (state?.elapsed || 0)))
+  return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+}
 export class SharedHand {
   constructor(send, seat, portraits) {
     this.send = send
@@ -41,13 +64,19 @@ export class SharedHand {
     this.root = document.createElement('section')
     this.root.id = 'sharedControls'
     this.root.hidden = true
+    // 单人放大战场时左边的一栏：对手、队友此刻场上的伙伴和剩下的时间（合屏、半边屏幕时样式里收起）。
+    this.info = document.createElement('section')
+    this.info.id = 'battleInfo'
+    this.infoKey = ''
   }
   clear() {
     this.match = ''
     this.selection = null
     this.key = ''
     this.data = null
+    this.infoKey = ''
     this.root.remove()
+    this.info.remove()
   }
   get cards() {
     return this.data?.cards || []
@@ -70,6 +99,32 @@ export class SharedHand {
     }
     this.root.hidden = false
     this.render()
+    if (this.info.parentNode !== parent) parent.appendChild(this.info)
+    this.renderInfo(frame)
+  }
+  renderInfo(frame) {
+    const sides = battleSides(frame), left = clock(frame.state)
+    const key = JSON.stringify([left, sides])
+    if (key === this.infoKey) return
+    this.infoKey = key
+    const el = (tag, cls, value) => {
+      const node = document.createElement(tag)
+      if (cls) node.className = cls
+      if (value !== undefined) node.textContent = value
+      return node
+    }
+    const out = [el('p', 'battle-clock', '剩余 ' + left)]
+    for (const side of sides) {
+      const row = el('div', 'battle-side')
+      row.dataset.ally = side.ally
+      const words = el('div')
+      const mon = { ...side.mon, name: this.portraits.name?.(side.mon.form) || '' }
+      words.append(el('small', '', (side.ally ? '队友' : '对手') + (side.total > 1 ? ' · 还剩 ' + side.alive + '/' + side.total : '')),
+        el('strong', '', mon.name), this.health(mon))
+      row.append(this.avatar(mon), words)
+      out.push(row)
+    }
+    this.info.replaceChildren(...out)
   }
   avatar(mon) {
     const canvas = document.createElement('canvas')
@@ -139,7 +194,7 @@ export class SharedHand {
     }
     const header = document.createElement('header')
     header.className = 'shared-hand-header'
-    header.append(text('strong', this.seat + 'P · 手牌'), text('span',
+    header.append(text('strong', this.seat ? this.seat + 'P · 手牌' : '手牌'), text('span',
       '◆ 能量 ' + this.data.energy + '/' + this.data.maxEnergy, 'shared-energy'))
     const roster = document.createElement('div')
     roster.className = 'shared-roster'

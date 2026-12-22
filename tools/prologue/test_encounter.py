@@ -135,6 +135,9 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         await f.advance(1)
         frame=match.frame(seat)
         self.assertIsNotNone(frame)
+        # 一个人打也带手牌：牌和体力画在放大的战场旁边（web/shared-hand.js）。
+        self.assertEqual('player_0',frame['controls']['active'])
+        self.assertTrue(frame['controls']['cards'])
         unit=frame['state']['units']['player_0']
         self.assertEqual(unit['evolution_stage'],3)
         self.play(1,'retreat')

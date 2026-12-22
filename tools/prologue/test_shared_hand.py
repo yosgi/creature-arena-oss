@@ -59,5 +59,42 @@ class SharedHandKeys(unittest.TestCase):
         self.assertEqual(['partner'], r['shrink'])
 
 
+
+class BigBattlefield(unittest.TestCase):
+    """放大的战场：什么形状的屏幕用哪种摆法、左边一栏写谁、裁剪的位置三处一致。"""
+    def run_node(self, body):
+        script = 'const m=await import(%s);console.log(JSON.stringify(%s))' % (json.dumps(MODULE.resolve().as_uri()), body)
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout)
+
+    def test_shape_follows_the_screen(self):
+        sizes = [(1280, 720), (1024, 768), (844, 390), (640, 720), (960, 1080), (390, 844), (768, 1100)]
+        self.assertEqual(['side', 'side', 'side', 'stack', 'stack', '', ''],
+                         self.run_node('%s.map(s=>m.battleShape(...s))' % json.dumps(sizes)))
+
+    def test_sides_put_foes_first_and_leave_me_out(self):
+        unit = lambda form, hp: dict(form=form, hp=hp, max_hp=10)
+        frame = dict(side='player', state=dict(
+            elapsed=61.2, active=dict(player='p0', a2='a1', opponent='o1'),
+            side_teams=dict(player='A', a2='A', opponent='B'),
+            teams=dict(player=['p0'], a2=['a0', 'a1'], opponent=['o0', 'o1']),
+            units=dict(p0=unit('x', 5), a0=unit('y', 0), a1=unit('z', 7), o0=unit('q', 0), o1=unit('w', 3))))
+        sides, clock = self.run_node('[m.battleSides(%s),m.clock({elapsed:61.2})]' % json.dumps(frame))
+        self.assertEqual([('w', False, 1, 2), ('z', True, 1, 2)],
+                         [(s['mon']['form'], s['ally'], s['alive'], s['total']) for s in sides])
+        self.assertEqual('6:59', clock)
+
+    def test_clock_matches_the_battle_rules(self):
+        config = json.loads((MODULE.parents[3]/'data/battle_config.json').read_text())
+        self.assertIn('"match_time_limit": %.1f' % self.run_node('m.MATCH_SECONDS'), json.dumps(config))
+
+    def test_the_visible_band_is_the_same_everywhere(self):
+        web = MODULE.parent
+        self.assertIn('FIELD_TOP = 90, FIELD_END = 968', (web/'couch.js').read_text())
+        self.assertIn('inset(%.2f%% 0 %.3f%% round 8px)' % (90/12.8, (1280-968)/12.8), (web/'style.css').read_text())
+        self.assertIn('aspect-ratio:720/878', (web/'couch.html').read_text())
+
+
 if __name__ == '__main__':
     unittest.main()
