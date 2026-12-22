@@ -7,9 +7,9 @@ from rooms import Room,join,leave
 from test_growth import Peer
 from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
-from journey import DUEL,GYM_STAFF
+from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START
 from trials import difficulty
-from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id
+from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES
 from field_data import CATALOG,FORM_STATS
 import saves
 
@@ -301,9 +301,28 @@ class Journey(unittest.TestCase):
         self.do('suicune','befriend')
         self.assertEqual(f.books[0][-1]['key'],'suicune')
         f.life.offset=135*20-f.now
+        f.storm_rng.random=lambda:0      # 这场雷雨雷公一定来
         f.tick_trip()
         self.do('raikou','fight')
         f.finish(0,'retreat')
+
+    def test_raikou_comes_with_one_storm_in_twenty(self):
+        """雷公只在雷雨天出现，每场 5%；同一场只掷一次，读档重算天气也不重掷。"""
+        f=self.f
+        here=lambda:[z for z in STORM_ZONES if any(s['id']=='raikou' for s in f.locations(z))]
+        came=0
+        for n in range(2000):
+            for k in range(6):
+                f.now=n*sum(SKY_SPAN)+sum(SKY_SPAN[:k])+SKY_START-f.life.offset+1
+                f.start_weather()
+                found=here()
+                if f.sky!='雷雨':self.assertEqual([],found)
+                else:
+                    came+=len(found)
+                    f.sky_step=-1
+                    f.start_weather()
+                    self.assertEqual(found,here())
+        self.assertTrue(60<=came<=140,came)
 
     def test_independent_invites(self):
         f=self.f

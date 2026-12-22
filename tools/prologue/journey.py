@@ -359,6 +359,9 @@ SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
 SKY_SPAN=[600,300,600,300,600,300]
+# 雷公只在雷雨天出现，而且每场雷雨只有 5% 的机会（一轮天气 45 分钟，雷雨占其中 5 分钟）。
+RAIKOU_CHANCE=.05
+STORM_ROLL='storm-roll'
 SKY_START=160  # 新存档 08:00 开局时正好在第一段「晴」的开头
 TEMPER=['好奇','谨慎','悠闲','活泼']
 def traits(m):
@@ -406,6 +409,7 @@ class Expedition(Release):
         self.markers=[None,None]
         self.next_ai=48
         self.sky_step=-1
+        self.storm_rng=Random(seed)
         self.sky='晴'
         self.tide=False
         self.visited=[[9],[9]]
@@ -668,9 +672,18 @@ class Expedition(Release):
         if step==self.sky_step:return
         self.sky_step=step
         self.sky=SKY[k]
-        if self.sky=='雷雨':
+        if self.sky=='雷雨' and self.raikou_comes(int(cycle)):
             self.storm_zone=STORM_ZONES[int(cycle)%len(STORM_ZONES)]
         else:self.storm_zone=-1
+
+    def raikou_comes(self,cycle):
+        """这一场雷雨雷公来不来。每场只掷一次，结果随存档保存，重开游戏不会重掷。"""
+        storm,_,came=str(self.flags.get(STORM_ROLL,'')).partition(':')
+        if storm!=str(cycle):
+            came='1' if self.storm_rng.random()<RAIKOU_CHANCE else '0'
+            self.flags[STORM_ROLL]=str(cycle)+':'+came
+            self.want_save=True
+        return came=='1'
 
     def visible_spot(self,s):
         k=s['id']
