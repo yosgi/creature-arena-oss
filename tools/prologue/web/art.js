@@ -1011,7 +1011,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild})
+  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

@@ -541,7 +541,7 @@ class Saves(unittest.TestCase):
             self.assertEqual([{}, {}], ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in range(OUTDOORS):
-                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)))
+                self.assertEqual(len(BY_ZONE[z]), len(ff.walls(0, z)-ff.bay_walls(z)))
             ff.tick(.075)
 
     def test_bad_skill_data_is_ignored(self):

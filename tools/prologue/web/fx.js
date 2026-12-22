@@ -54,7 +54,7 @@ export function buildingLights(buildings, tile = 24) {
       out.push({ x: u - 27, y: v - 20, r: 30, color: '#ffbd52' }, { x: u + 27, y: v - 20, r: 30, color: '#ffbd52' })
       out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // 门口路灯
     } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // 停摆的钟面在雾里泛白
-    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree') continue
+    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut') continue // 渔屋的光跟着火走，见 bay.js
     else out.push({ x: u, y: v - 18, r: 34, color: '#ffb24b' })
   }
   return out

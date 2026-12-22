@@ -15,7 +15,7 @@ import unittest
 from collections import deque
 
 import journey
-from journey import SPOTS, TRAILS, BAY_PATH, ROAD_AWAKE, STORM_SPOT
+from journey import SPOTS, TRAILS, ROAD_AWAKE, STORM_SPOT
 from life import PEOPLE, STROLLS, PIERS, PASSAGES, GOODS, Resident
 from regions import ROOMS, GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
 from skills import BY_ZONE
@@ -31,7 +31,7 @@ CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
 # CRAMPED 里的点对至少也要隔这么远。
 CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
-MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'net0', 'net1', 'mew', 'flowers', 'nest', 'flute',
+MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'mew', 'flowers', 'nest', 'flute',
                'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
                'hatch_nest', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']
@@ -66,7 +66,7 @@ def points():
             continue
         battle = s['kind'] in spacing.BATTLE_KINDS or k in spacing.DUEL_SPOTS
         out[z].append(('spot', k, (s['x'], s['y']), battle, k))
-        extra = {'bay': BAY_PATH, 'road': [ROAD_AWAKE], 'hollow': [(s['x']+2, s['y'])]}.get(k, [])
+        extra = {'road': [ROAD_AWAKE], 'hollow': [(s['x']+2, s['y'])]}.get(k, [])
         out[z] += [('spot', f'{k}@{q}', tuple(q), True, k) for q in extra]
         if k == 'raikou':
             out.update({w: out[w]+[('spot', 'raikou@storm', STORM_SPOT, True, k)] for w in STORM_ZONES if w != z})
@@ -193,7 +193,7 @@ class Separation(unittest.TestCase):
 
     def test_battle_cells_cover_every_fight(self):
         self.assertIn(STORM_SPOT, battle_cells(Z('ranch')))
-        self.assertTrue(set(BAY_PATH) <= battle_cells(Z('shipwreck_bay')))
+        self.assertIn((SPOTS['bay']['x'], SPOTS['bay']['y']), battle_cells(Z('shipwreck_bay')))
         self.assertIn(ROAD_AWAKE, battle_cells(Z('windmill_meadow')))
         self.assertIn(tuple(TRAILS['elite9'][2]), battle_cells(Z('tide_town')))
         self.assertIn((SPOTS['tide']['x'], SPOTS['tide']['y']), battle_cells(Z('tide_town')))

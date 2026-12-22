@@ -86,6 +86,7 @@ def bond_spots():
         _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
                   if s.get('kind') in ('legend', 'boss', 'elite') and s.get('form')}
         _HEADS[LAPRAS] = ('boss','lapras')
+        _HEADS['bay_carp'] = ('boss','magikarp')   # 沉船湾最小的那只小鲤鱼王（bay_story.CARP）
     return _HEADS
 
 

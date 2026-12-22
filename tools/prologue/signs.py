@@ -187,7 +187,7 @@ class Signposts:
         # 在别的章节区域里仍先指那一章的目标。
         fog = self.fog_goal(i)
         k = self.ranch_goal(home) or self.lake_goal(i, home) or (fog if home in (LAKE, WOODS) else None) \
-            or self.school_goal(home) or k or self.tide_goal(i) or fog
+            or self.school_goal(home) or self.bay_goal_here(home) or k or self.tide_goal(i) or fog
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -214,6 +214,10 @@ class Signposts:
             s = SPOTS[step]
         if k == 'hall_keeper' and s['id'] == k:
             s = dict(s, **self.ch4_host())
+        if k == 'bay':
+            # 沉船湾：先指村口的海生婶，再指没救的那一处（bay_story.bay_goal）。
+            step = self.bay_goal()
+            s = dict(SPOTS[step['id']], **step)
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:

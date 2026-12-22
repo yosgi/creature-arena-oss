@@ -56,7 +56,7 @@ def anchors(z):
         out.update(tuple(e[1:]) for e in (a, b) if e[0] == z)
     if z < OUTDOORS:
         out.update((o['x'], o['y']) for o in BY_ZONE[z])
-    # 对战地点会挪到的位置（暴鲤龙解网后、卡比兽醒后、雷雨时雷公的落点、精英藏身处）也不刷野生伙伴。
+    # 对战地点会挪到的位置（卡比兽醒后、雷雨时雷公的落点、精英藏身处）也不刷野生伙伴。
     out |= battle_cells(z)
     return frozenset(out)
 
@@ -154,7 +154,7 @@ def roomy(z, pos, dest, home, others, people=(), roam=ROAM):
 
 @lru_cache(None)
 def battle_cells(z):
-    """z 区里对战地点会出现的所有格子：原位、暴鲤龙解网后挪到的几处、卡比兽醒后的位置、
+    """z 区里对战地点会出现的所有格子：原位、卡比兽醒后的位置、
     霸主让开后的位置、雷雨时雷公的落点、精英的藏身处。和 journey.locations / spots_for 一致。"""
     out = set()
     for k, s in SPOTS.items():
@@ -168,9 +168,7 @@ def battle_cells(z):
             out.add(tuple(TRAILS[k][2]))
             continue
         out.add((s['x'], s['y']))
-        if k == 'bay':
-            out.update(journey.BAY_PATH)
-        elif k == 'road':
+        if k == 'road':
             out.add(journey.ROAD_AWAKE)
         elif k == 'hollow':
             out.add((s['x']+2, s['y']))

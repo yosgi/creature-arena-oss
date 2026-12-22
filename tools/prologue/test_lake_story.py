@@ -312,7 +312,7 @@ class Starfall(unittest.TestCase):
                 for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
                 continue
             if goal['z']==z:
-                key=next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
+                key='bay' if goal['id']=='bay_aunt' else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
                 order.append(key)
                 f.flags[key]='done'
                 if key=='school':f.flags['school_end']='stay'

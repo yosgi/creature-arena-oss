@@ -24,6 +24,7 @@ import {grannyPortrait} from './fog_art.js'
 import * as school from './school.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 import {createTitles} from './titles.js'
+import * as bay from './bay.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -478,7 +479,7 @@ function promptNear(x,y) {
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{})})
+    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{})})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
@@ -808,6 +809,9 @@ export function update(s,me) {
   updateLife(a)
   skills.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
+  // 沉船湾：死光、塌屋、长啸的声音按服务器的钟响（离渔村越远越轻）；过场时收起按钮。
+  bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
+  $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   school.sfx(a.trip?.school,beep)
   gymGreeting(a.gymGreeting)
@@ -1442,6 +1446,7 @@ function guide(tab='next'){
     // 路上得到的照片：[画布 id, 说明, 怎么画]，再多一张就在这里加一行。
     const album=[
       a.dragonPhoto&&['dragonPhoto','和电龙的合照 · 灯塔下',cv=>art.dragonPhoto(cv,a.dragonPhoto)],
+      a.bayPhoto&&['bayPhoto','毯子下的旧照 · 沉船底舱',cv=>art.oldPhoto(cv)],
     ].filter(Boolean)
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
       album.map(([id,label])=>'<div class="tripPhoto"><canvas id="'+id+'" width="320" height="174"></canvas><strong>'+label+'</strong></div>').join('')+
@@ -1457,7 +1462,7 @@ function guide(tab='next'){
   school.paintPages(body)
 }
 function guideKey(a){
-  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
+  return [JSON.stringify(state.scene.goal),a.sky,a.low,a.roads.length,a.bot,a.invited?.ticket,a.marks[1-seat],a.observer,(a.keepsakes||[]).length,!!a.dragonPhoto,!!a.bayPhoto,!!a.school?.stolen,!!a.school?.page,peopleKey(a),a.spots.map(s=>s.id+Number(s.done)+(s.stage??'')).join()].join('|')
 }
 export function storyActive() {
   return !!$('storyDialogue') && !$('storyDialogue').hidden
@@ -1572,6 +1577,7 @@ function paintStory(quiet=false) {
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const cv=box.querySelector('canvas')
   const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'槐叔':8,
+    '海生婶':art.dressed(3,'baker'),'阿满':art.dressed(0,'explorer'),'老船工':art.dressed(4,'fisher'),
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
     '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}

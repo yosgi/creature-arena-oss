@@ -56,7 +56,12 @@ export const STORY_TRIGGERS = [
   { id: 'school_ears', chapter: 0, when: { point: ['school_ears'] }, mood: 'playful' }, // 你的影子有耳朵
   { id: 'school_home', chapter: 0, when: { point: ['school_home'] }, mood: 'warm' }, // 找到你了，阿影
   { id: 'school_ghost', chapter: 0, when: { point: ['school', 'school_keeper'] }, mood: 'playful' }, // 陪阿影玩
-  { id: 'bay_shadow', chapter: 0, when: { point: ['bay'] }, mood: 'tense' }, // 断桅下的黑影
+  // 沉船湾：村子烧着的时候紧张，雨落下来以后暖回来（下面的 zone 行管没在说话的时候）。
+  { id: 'bay_after', chapter: 0, when: { point: ['bay', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_carp'], flag: ['bay.rained', true] }, mood: 'warm' },
+  { id: 'bay_farewell', chapter: 0, when: { point: ['bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp', 'bay_homecoming'] }, mood: 'warm' },
+  { id: 'bay_down', chapter: 0, when: { point: ['bay_down'] }, mood: 'sad' }, // 它回头看见了烧着的村子
+  { id: 'bay_hold', chapter: 0, when: { point: ['hold_box', 'hold_bell'] }, mood: 'mystery' }, // 底舱里躲过的人
+  { id: 'bay_fire', chapter: 0, when: { point: ['bay', 'bay_intro', 'bay_ask', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_west', 'bay_mast', 'bay_east'] }, mood: 'tense' },
   // ---- 第一章《第一次离开家》 ----
   { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'warm' }, // 原地绕圈的小伙伴、找伙伴的小满
   { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'playful' }, // 小小的脚印
@@ -113,6 +118,9 @@ export const STORY_TRIGGERS = [
   { id: 'school_eerie', chapter: 0, zone: true, when: { flag: ['school.mood', 'eerie'] }, mood: 'uncanny' }, // 雾里有人数到九：找到第一次之前
   { id: 'school_play', chapter: 0, zone: true, when: { flag: ['school.mood', 'play'] }, mood: 'playful' }, // 捉迷藏玩开了
   { id: 'school_warm', chapter: 0, zone: true, when: { flag: ['school.mood', 'warm'] }, mood: 'warm' }, // 数到十前后
+  { id: 'bay_burning', chapter: 0, zone: true, when: { flag: ['bay.phase', 'burn'] }, mood: 'tense' },
+  { id: 'bay_raging', chapter: 0, zone: true, when: { flag: ['bay.phase', 'ready'] }, mood: 'tense' },
+  { id: 'bay_rain', chapter: 0, zone: true, when: { flag: ['bay.phase', 'rain'] }, mood: 'warm' },
 ]
 
 // 首领 / 道馆开场短音：spot ID → 章节（决定调性和动机）。传说战另放 legendIntro。
@@ -209,6 +217,8 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   } else if (!point) memo.zone = ''
   const out = { ...scene }
   if (COAST_ZONES.includes(regionId)) out.coast = true
+  // 沉船湾还有屋子烧着：垫一层火声。
+  if (trip?.bay?.houses?.some(h => h === 'burning' || h === 'collapsed' || h === 'charred') && !(trip.bay.scene?.kind === 'rain' && trip.sky === '阵雨')) out.burning = true
   if (hit) { out.story = hit.mood; out.storyId = hit.id }
   return out
 }

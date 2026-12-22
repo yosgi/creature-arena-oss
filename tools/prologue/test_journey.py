@@ -8,7 +8,7 @@ from rooms import Room,join,leave
 from test_growth import Peer
 from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
-from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START
+from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START,STEPS
 from trials import difficulty
 from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
 from field_data import CATALOG,FORM_STATS
@@ -150,23 +150,19 @@ class Journey(unittest.TestCase):
         f.party[0]=[0,1,2]
         self.assertEqual('weak',difficulty(f,0,'blastoise',12))
 
-    def test_bay_both_orders_and_no_double_claim(self):
+    def test_bay_opens_the_tide_road_once(self):
         f=self.f
-        self.do('bay','fight')
-        self.assertIn('terrain',f.fights[0].game.spec)
-        f.finish(0,'A')
-        self.assertNotIn('bay',f.flags)
-        f.act(0,'ok',None)
-        for j in range(3):self.do('net'+str(j),'help',j%2)
-        self.do('bay','help')
-        self.assertIn(0,f.view(1)['trip']['roads'])
-        self.assertEqual(len(f.books[0]),1)
-        self.do('bay','befriend')
-        self.assertEqual(f.books[0][-1]['form'],'gyarados')
-        self.assertEqual(f.life.bags[0]['balls'],9)
+        for k in STEPS['bay']:f.flags[k]='已救出'
         self.do('bay','fight')
         self.assertNotIn('terrain',f.fights[0].game.spec)
-        f.finish(0,'retreat')
+        f.finish(0,'A')
+        self.assertIn('bay',f.flags)
+        self.assertIn(0,f.view(1)['trip']['roads'])
+        # 暴鲤龙留下守村子，不能收服。
+        self.assertFalse(f.bay_visible('bay_west'))
+        self.assertEqual(len(f.books[0]),1)
+        f.act(0,'ok',None)
+        f.players[0].update(region=11,pos=center(32,24))
         f.act(0,'shortcut',0)
         self.assertEqual(f.players[0]['region'],7)
         f.act(0,'shortcut',0)
@@ -184,11 +180,6 @@ class Journey(unittest.TestCase):
             f.life.offset=h*20-f.now
             f.tick_trip()
             self.assertEqual(f.sky,sky)
-        f.players[0]['region']=11
-        self.assertIsNotNone(f.nearest(0,'net1'))
-        f.life.offset=15*20-f.now
-        f.tick_trip()
-        self.assertIsNone(f.nearest(0,'net1'))
 
     def test_solutions(self):
         f=self.f
@@ -207,8 +198,7 @@ class Journey(unittest.TestCase):
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f
-        f.seen[0]['bay']='胜利'
-        self.do('bay','befriend')
+        f.add_mon(0,member('gyarados',12,0),source='gift')
         self.assertEqual(f.books[0][-1]['form'],'gyarados')
         mon=f.grow(0,len(f.books[0])-1,dict(key='pichu',rank=0,level=2))
         self.assertEqual(mon['form'],'gyarados')
@@ -428,7 +418,7 @@ class Journey(unittest.TestCase):
             for i in (0,1):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
             for i in (0,1):g.choose(i,[i])
             self.f=f=g.field
-            self.do('net0','help')
+            self.do('stone','help')
             self.do('tide','fight')
             f.finish(0,'A')
             f.life.bags[0]['balls']=3

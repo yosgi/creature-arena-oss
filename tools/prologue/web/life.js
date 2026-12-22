@@ -3,6 +3,7 @@ import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
 import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
+import {owns as ownsBay} from './bay.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -301,6 +302,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
   const {x,y,w,h}=view
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
+    if(trip.bay && ownsBay(s.id))continue
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -459,13 +461,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         rect(u-6,v-40,12,40,'#5b3b2a');for(let j=0;j<3;j++)oval(u-2+j*2,v-22+((t*6+j*7)%14),1.5,2.5,'#f2b34a')
       }else if(k==='fruit'){
         oval(u,v-3,11,6,'#985337');for(const [dx,dy] of [[-5,-7],[0,-9],[5,-7]])oval(u+dx,v+dy,3.5,3.5,'#d9433a')
-      }else if(k.startsWith('net')){
-        oval(u,v,18,6,'#538b9a')
-        sprite(ids.magikarp,u,v-1,2,'Walk',.85)
-        for(let j=-2;j<=2;j++){
-          line(u-12,v-9+j*3,u+11,v-5+j*3,'#f6d7a3',1)
-          line(u+j*5-1,v-16,u+j*5+2,v,'#95633b',1)
-        }
       }else if(s.kind==='elite' && !s.form){
         if(s.stage===0)footprints(art,c,s,u,v,1,false)
         const near=s.stage===3?Math.max(0,Math.min(1,(190-d)/70)):0
@@ -492,15 +487,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         const boss=s.kind==='boss'||s.kind==='legend'
         const size=art.imgs[ids[s.form]+'Idle']?.bounds
         const scale=size?Math.min(2,(boss?50:34)/Math.max(size.width,size.height)):1
-        const slide=k==='bay'?Math.sin(t*1.1)*(26-5*s.freed):s.kind==='elite'?Math.sin(t*1.5)*7:0
-        if(k==='bay'){
-          oval(u,v-2,37,10,'#27526888')
-          for(let n=0;n<s.freed;n++){
-            const fish=t*2+n*2.1
-            sprite(ids.magikarp,u+Math.sin(fish)*38,v+13+Math.cos(fish)*7,Math.cos(fish)>0?6:2,'Walk',.54)
-          }
-          for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
-        }
+        const slide=s.kind==='elite'?Math.sin(t*1.5)*7:0
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
         const px=u+slide-(tideGym?12:0), py=v+bob*2-(tideGym?6:0)
         const greeting=k==='lamplight'&&drawDragon(art,c,s.act,px,py,t,face(px,py),scale,s.photo)
