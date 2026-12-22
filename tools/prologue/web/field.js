@@ -579,7 +579,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     }
     el.hidden=!slot
   }
-  for(const [id,o] of rides) { setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
+  for(const [id,o] of rides) { $(id).dataset.quiet=o.what==='fish'||o.what==='pet'?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')

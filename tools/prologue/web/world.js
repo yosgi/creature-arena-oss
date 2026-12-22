@@ -1092,7 +1092,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 多镜头（主机）按座位取落点圈；单座位照旧只画本页当前那片的。
   const mk=cam ? marks.get(me) : R===cur && marker
   if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
-  const looks=s.players.map(p=>art.dressed(p.look,p.outfit,p.accessories))
+  const worn=s.players.map(p=>art.dressed(p.look,p.outfit,p.accessories))
   const decks=indoor?[]:mounts.deckCopies(c,index,region,map.rows,s,pos)
   if(!indoor)mounts.drawWater(art,c,index,region,map.rows,view,t,s)
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
@@ -1257,7 +1257,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
     }])
   })
-  if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,looks,view,t,decks)
+  if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   life.residents(art,objects,s.scene.people,pos[me],t,indoor?0:env.wet)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region)

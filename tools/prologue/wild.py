@@ -587,7 +587,7 @@ class Field(NorthStory, Expedition, Signposts, FieldSkills, ChapterOne, ChapterT
             if outcome!='retreat':
                 self.results[seat]=dict(kind='wildResult',result=outcome,key=m['key'],level=m['level'],
                     before=before,after=after,gained=after['xp']-before['xp'],coins=coins,refill=refill,
-                    teammates=teammates,down=DOWN_SECONDS if outcome=='victory' and seat in m['down_team'] else 0,
+                    teammates=teammates,down=DOWN_SECONDS if outcome=='victory' and seat in m['down_team'] else 0,afloat=bool(m.get('water')),
                     downId=m['id'],**self.growth_result(seat,growth,share_rule() if outcome=='victory' else NO_XP.get(outcome,'')))
 
     async def advance(self,i):
