@@ -21,6 +21,7 @@ const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   lift: 'same', give_photo: 'same',
   'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
+  'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // 城外雾林：走哪条路、找到脚印和雾面狐，都是两个人的事。
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
@@ -110,6 +111,8 @@ export function watchCast(art) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
+    // 自己画人的模块（valley.js）直接报名字。
+    cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y, ...rest) } },
     figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32 }) } }, // 不用精灵图、自己画的人（fog_art.js）
     sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
@@ -127,6 +130,8 @@ export function speakerAt({ who, spot }, { scene, seen, forms = {}, escort = () 
   // 居民头上本来就有个小气泡，标在它上面。
   const person = scene.people?.find(p => p[1] === who)
   if (person) return [person[3] * 24 + 12, person[4] * 24 - 29]
+  const own = seen.find(d => d.name && (d.name === who || who === '屋里的人' && d.spot === spot))
+  if (own) return [own.x, own.top]
   const trip = scene.trip, mate = trip?.escorts?.find(e => e[0] === HERDER[1])
   const beside = who === HERDER[0] && mate && escort(mate[1])
   if (beside) return [beside[0], beside[1] - 30]

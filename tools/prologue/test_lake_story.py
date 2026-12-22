@@ -294,6 +294,7 @@ class Starfall(unittest.TestCase):
     def test_signposts_lead_from_the_lake_to_chapter_one(self):
         """救下拉普拉斯以后手记一直有下一步，先是城外雾林，指的每个出入口都开着，一路能走到第一章。"""
         from journey import STEPS
+        from valley_story import STORY as VALLEY_STORY
         f=self.f
         f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'])
         f.flags.update({'ranch_fraud':'done','road':'clear',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
@@ -312,7 +313,7 @@ class Starfall(unittest.TestCase):
                 for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
                 continue
             if goal['z']==z:
-                key='bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
+                key='village' if goal['id'] in VALLEY_STORY else 'bay' if goal['id']=='bay_aunt' else 'bridge' if goal['id'].startswith('north_') else next(k for k,steps in STEPS.items() if goal['id'] in (k,*steps))
                 order.append(key)
                 f.flags[key]='done'
                 if key=='school':f.flags['school_end']='stay'

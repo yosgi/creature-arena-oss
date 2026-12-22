@@ -15,6 +15,7 @@ from life import Resident,PEOPLE
 from regions import REGION_IDS,Z,OUTDOORS,TOWN,HOME,GATES,GYM_ROOMS,MAPS,PASSABLE,center,clear,region_id,region_index
 from signs import migrate_signs
 import shop
+from valley_story import VALLEY,inside as in_village
 
 # 存档格式版本。旧版本读档时按 MIGRATIONS 一级一级升上来（1 → 2 → …），写档总是写最新版。
 VERSION=2
@@ -257,6 +258,8 @@ def restore(r,key):
     f.load_school()
     # 北风山：旧存档接到《断桥》对应的阶段，站在新山谷里的人挪到安全的地方。
     f.north_load()
+    # 赤岩谷：旧存档的两种选择、已经收服的九尾换成对应的段落（valley_story.py）。
+    f.load_valley()
     try:
         f.unstick()
     except Exception:
@@ -269,6 +272,8 @@ def restore(r,key):
         # 钓上岸的伙伴只属于钓它的人：owner 不是 0 / 1（缺失、None、布尔、别的类型、越界）就整只丢掉，
         # 否则视图（m['owner']）和 tick_hooked 的 notice(owner) 会在每次广播、每个 tick 里抛错（评审 E1）。
         if m.get('hooked') and not (type(m.get('owner')) is int and m['owner'] in (0,1)):continue
+        # 赤岩谷的旧村子里不再有野生伙伴，旧存档里正好在那儿的不放回去。
+        if m['region']==VALLEY and in_village(m['pos']):continue
         # 旧存档里还有树果字段（fed/bonus），也没有趴下字段：读档时迁移，免得主循环因缺键崩掉。
         for old in ('fed','bonus','food'):m.pop(old,None)
         m.setdefault('down',0)

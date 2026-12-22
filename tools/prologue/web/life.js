@@ -5,6 +5,7 @@ import {landmark as fogLandmark,callMark} from './fog_art.js'
 import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
+import * as valley from './valley.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -306,6 +307,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
     if(trip.bay && ownsBay(s.id))continue
     if(s.north)continue // 北风山的人和东西都由 north.js 画
+    if(valley.owns(s.id))continue  // 赤岩谷的旧村子由 valley.js 画
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -328,13 +330,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     if(tideGym){
       tideStage(art,u,v)
       gymSign(c,u,v-64)
-    }
-    if(k==='village'&&!trip.story.village?.includes('散去')){
-      for(const a of [-36,36]){
-        glow(u+a,v-14,36,'#fbadff80')
-        art.hero(10,u+a,v,0,null,.9)
-        for(let j=0;j<6;j++)oval(u+a+Math.sin(j*8)*8,v-24+((t*14+j*4)%24),2,1,'#ffabb6')
-      }
     }
     if(k==='hollow'){
       // 老枫树的树洞：獾挡在洞口，救出来之后洞里露出一窝软草。
@@ -499,7 +494,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         for(let j=-1;j<=1;j++)oval(u+j*7,v-4,7,6-j,'#746b64')
       }else if(k==='timber'||k==='flute'){
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
-      }else if(k==='well'||k==='spring'||k==='ford'){
+      }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
       }else if(k!=='honey'&&k!=='fruit'){
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
@@ -602,6 +597,9 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
     }
   }
+  // strength：天气有多浓（赤岩谷的旧村子里没有雨雾）。
+  c.save()
+  c.globalAlpha*=opts.strength??1
   if(trip.sky==='薄雾'){
     rect(x,y,w,h,'#ccdbe334')
     for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')
@@ -620,6 +618,7 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
     }
   }
+  c.restore()
   for(const mark of trip.marks){
     if(!mark||mark[0]!==z)continue
     const u=mark[1]*24+12,v=mark[2]*24+12

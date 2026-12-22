@@ -42,11 +42,12 @@ class StoryAudio(unittest.TestCase):
         import bay_story
         import north_story
         import ranch_story
+        import valley_story
         import fog_story
         import school_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | fog_story.STORY \
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | valley_story.STORY | fog_story.STORY \
             | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
@@ -102,10 +103,11 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
                           ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
-                          ('north.step', 'walk'), ('north.play', True)}, flags)
+                          ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
         north = (HERE / 'north_story.py').read_text()
         self.assertIn("out = dict(step=at", north)       # trip.north.step
         self.assertIn("self.north_go('walk')", north)
+        self.assertIn("out['mirror'] = 1", (HERE / 'valley_story.py').read_text())
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -125,6 +127,25 @@ class StoryAudio(unittest.TestCase):
             self.assertIn(need, ids)
         # 每种情绪至少被一个真实时刻用到
         self.assertEqual(set(self.data['moods']), {r['mood'] for r in moods} - {''})
+
+    def test_red_rock_village_goes_quiet_layer_by_layer(self):
+        warm, odd, slow, fade, dawn, ruin, away, off = self.node("""
+          const s=await import(SM), a=await import(AU)
+          const V=v=>{const q=s.villageSound({near:1,...v}); return q && {...q, key:a.normalize({mode:'field',region:3,...q}).beds}}
+          out([V({phase:'live',sound:'warm'}),V({phase:'odd',sound:'warm'}),V({phase:'choice',sound:'slow'}),V({phase:'fading',sound:'fade',fade:8}),
+               V({phase:'fading',sound:'fade',fade:22}),V({phase:'ruin',sound:''}),V({near:0,sound:'warm'}),s.villageSound(undefined)])""")
+        self.assertEqual((['chatter', 'kitchen'], ['kitchen', 'wind'], ['wind'], ['wind'], ['wind', 'birds'], ['wind', 'birds']),
+                         tuple(v['key'] for v in (warm, odd, slow, fade, dawn, ruin)))
+        self.assertEqual(['hearth', 'hearth', 'hearthSlow', 'hush'], [v['music']['variant'] for v in (warm, odd, slow, fade)])
+        self.assertEqual([None, None], [away, off])
+        # 放慢的那首和原来的是同一条旋律；散去时一个音都没有。
+        same, silent = self.node("""
+          const a=await import(AU)
+          const song=v=>a.makeSong(a.normalize({mode:'field',region:3,music:{family:'town',variant:v}}))
+          const x=song('hearth'), y=song('hearthSlow'), z=song('hush')
+          out([JSON.stringify(x.bars.map(b=>b.notes))===JSON.stringify(y.bars.map(b=>b.notes)) && x.bars.length>8 && x.st.bpm>y.st.bpm+15, a.barEvents(z,0).every(q=>!q.length) && a.barEvents(z,17).every(q=>!q.length)])""")
+        self.assertTrue(same)
+        self.assertTrue(silent)
 
     def test_stings_and_coast(self):
         for key, ch in self.data['stings'].items():
@@ -387,11 +408,11 @@ class StoryAudio(unittest.TestCase):
           const s=await import(SM)
           const ids=['mist_pines','fog_woods','red_rock_valley']
           const M=(region,minutes,trip={},t=0)=>s.storyScene({mode:'field',region},{scene:{kind:'field',minutes,trip:{spots:[],sky:'晴',...trip}},players:[{region}]},0,ids,t).story??null
-          out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720)],
+          out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720,{point:{id:'well'},valley:{mirror:true}}),M(2,720)],
                rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
         """)
-        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', None], r['seq'])
-        self.assertEqual({'old_mysteries', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
+        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', 'uncanny', None], r['seq'])
+        self.assertEqual({'valley_mirror', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- 音效 ----

@@ -50,7 +50,6 @@ export const STORY_TRIGGERS = [
   { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'warm' }, // 电龙赶来一起击退了水君，陪了一会儿才回灯塔
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
   { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'warm' }, // 解开渔网，拉普拉斯愿意同行
-  { id: 'old_mysteries', chapter: 0, when: { point: ['village', 'well', 'flowers'] }, mood: 'uncanny' }, // 没有影子的村庄
   // 雾松林《数到十》：对话前几行，校舍里的整段气氛在表末的 zone 行。
   { id: 'school_stolen', chapter: 0, when: { point: ['school_stolen'] }, mood: 'mystery' }, // 手记被叼走
   { id: 'school_ears', chapter: 0, when: { point: ['school_ears'] }, mood: 'playful' }, // 你的影子有耳朵
@@ -71,6 +70,13 @@ export const STORY_TRIGGERS = [
   { id: 'north_ending', chapter: 0, when: { point: ['north_ending'] }, mood: 'warm' }, // 茶棚里的热汤
   { id: 'north_walk', chapter: 0, zone: true, when: { flag: ['north.step', 'walk'] }, mood: 'warm' }, // 木伯自己走过桥
   { id: 'north_play', chapter: 0, zone: true, when: { flag: ['north.play', true] }, mood: 'playful' }, // 赶羊、逗可可多拉、领毽子草
+  // 赤岩谷《没有影子的村庄》：村里一直放暖的那首（villageSound），只有井里照出荒地那一刻换成诡异的。
+  { id: 'valley_mirror', chapter: 0, when: { point: ['well'], flag: ['valley.mirror', true] }, mood: 'uncanny' },
+  { id: 'valley_memory', chapter: 0, when: { point: ['valley_memory'] }, mood: 'sad' }, // 九尾的回忆
+  { id: 'valley_dawn', chapter: 0, when: { point: ['valley_dawn'] }, mood: 'warm' }, // 山谷的早晨
+  { id: 'valley_home', chapter: 0, when: { point: ['village', 'well', 'valley_enter', 'valley_granny', 'valley_alu', 'valley_kids', 'valley_gu', 'valley_guest', 'valley_note',
+    'valley_grave', 'valley_graveside', 'valley_farewell', 'valley_stay', 'valley_send', 'valley_track',
+    'valley_door0', 'valley_door1', 'valley_door2', 'valley_door3', 'valley_door4', 'valley_door5'] }, mood: '' }, // 明确保持村子的音乐
   // ---- 第一章《第一次离开家》 ----
   { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'warm' }, // 原地绕圈的小伙伴、找伙伴的小满
   { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'playful' }, // 小小的脚印
@@ -186,6 +192,19 @@ export function variantFor(music, ctx) {
   return music
 }
 
+// 赤岩谷的旧村子自己的声音：{ music, beds }，不在村里（或故事结束以后）返回 null。
+// 说话声、勺子声随着故事一层层安静下来，最后只剩风；曲子在选择时放慢，散去时停住。
+const HEARTH = variant => ({ family: 'town', variant })
+export function villageSound(v) {
+  if (!v || !v.near && v.sound !== 'fade') return null
+  switch (v.sound) {
+    case 'warm': return { music: HEARTH('hearth'), beds: v.phase === 'odd' ? ['kitchen', 'wind'] : ['chatter', 'kitchen'] }
+    case 'slow': return { music: HEARTH('hearthSlow'), beds: ['wind'] }
+    case 'fade': return { music: HEARTH('hush'), beds: v.fade > 20 ? ['wind', 'birds'] : ['wind'] }
+    default: return { beds: ['wind', 'birds'] }
+  }
+}
+
 const isNight = minutes => Math.abs((minutes ?? 720) / 60 - 12) > 5
 
 // 跨包记住上一次在野外看到的剧情点和地点，用来判断「刚从道馆面板进了战斗」。
@@ -276,7 +295,7 @@ export function noticeCue(text) {
 
 // 对话逐句的提示音按说话人分三种：旁白（轻）、伙伴（啾啾的滑音）、人（方波哔哔）。
 // names 是伙伴名（map.names / map.forms 的值）；剧情里会说话的伙伴名单另外列上，免得还没加载图鉴时认错。
-const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '小枫', '咩利羊', '小卷', '阿影']
+const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '小枫', '咩利羊', '小卷', '阿影', '九尾']
 export function talkVoice(speaker, names) {
   if (!speaker || speaker === '旁白') return 'narrator'
   if (CREATURE_SPEAKERS.includes(speaker)) return 'creature'
@@ -300,7 +319,8 @@ export function surfaceFor(ch, indoor, look) {
 const quests = { steps: -1, done: new Set(), region: -1, seen: null }
 export function questSfx(trip, region, beep) {
   if (!trip) return ''
-  const n = trip.story ? Object.keys(trip.story).length : 0
+  // 赤岩谷的结局不是「任务完成」：那一刻只该有风声。
+  const n = trip.story ? Object.keys(trip.story).filter(k => k !== 'village').length : 0
   let fire = quests.steps >= 0 && n > quests.steps
   quests.steps = n
   const fresh = region !== quests.region

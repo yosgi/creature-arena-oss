@@ -26,6 +26,7 @@ import * as school from './school.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 import {createTitles} from './titles.js'
 import * as bay from './bay.js'
+import {portrait as villager} from './valley.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -1583,10 +1584,12 @@ function paintStory(quiet=false) {
     '海生婶':art.dressed(3,'baker'),'阿满':art.dressed(0,'explorer'),'老船工':art.dressed(4,'fisher'),
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
     '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher'),'小穗':5,'豆包':3}[row.speaker] ?? north.portraitLook(row.speaker,art)
-  if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
+  // 赤岩谷的村民是 valley.js 自己画的。
+  if(!who && villager(cv,row.speaker))cv.hidden=false
+  else if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
   else if(row.speaker==='栖婆婆'){cv.hidden=false;grannyPortrait(art,cv)}
-  else if(['电龙','水君','拉普拉斯','双弹瓦斯','阿影'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing','阿影':'gengar'}[row.speaker]
+  else if(['电龙','水君','拉普拉斯','双弹瓦斯','阿影','九尾'].includes(row.speaker)){
+    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing','阿影':'gengar','九尾':'ninetales'}[row.speaker]
     if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
   }
   box.querySelector('strong').textContent=row.speaker||point.title

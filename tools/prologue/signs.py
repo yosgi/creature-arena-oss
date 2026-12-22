@@ -167,6 +167,8 @@ class Signposts:
             return self.seen[i].get(k) == 'done'
         if k == 'school':
             return self.school_over()
+        if k == 'village':
+            return k in self.flags  # 打赢不算完：两种结局都只看最后的决定。
         if SPOTS[k]['kind'] == 'gym':
             return self.seen[i].get(k) == '胜利'
         return k in self.flags or self.seen[i].get(k) == '胜利'
@@ -188,7 +190,7 @@ class Signposts:
         # 在别的章节区域里仍先指那一章的目标。
         fog = self.fog_goal(i)
         k = self.ranch_goal(home) or self.lake_goal(i, home) or (fog if home in (LAKE, WOODS) else None) \
-            or self.school_goal(home) or self.bay_goal_here(home) or self.north_goal(i, home) or k or self.tide_goal(i) or fog
+            or self.school_goal(home) or self.bay_goal_here(home) or self.valley_goal(home) or self.north_goal(i, home) or k or self.tide_goal(i) or fog
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -207,7 +209,7 @@ class Signposts:
             k = self.ch4_goal_spot(i, k)
         elif k in chapter5.GOALS:
             k = self.ch5_goal_spot(i, k)
-        s = self.fog_goal_location(k) or self.school_goal_location(i, k) or self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
+        s = self.fog_goal_location(k) or self.valley_goal_location(k) or self.school_goal_location(i, k) or self.ranch_goal_location(k) or self.tide_goal_location(k) or SPOTS[k]
         if s.get('id') in NORTH_SPOTS:
             s = self.north_point(dict(s))
         # 霸主还缺前置线索时，先指向第一处没解决的线索。

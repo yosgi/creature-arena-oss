@@ -160,6 +160,7 @@ class SignTest(unittest.TestCase):
             f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
         # 旧校舍不看胜负，看放学以后的结局（school_story.py）。
         f.flags['school_end'] = 'stay'
+        f.flags['village'] = '散去幻境'  # 赤岩谷只看最后的决定
         # 家乡的目标都做完了：接着指向第一章（枫树林里绕圈的小伙伴）。
         self.assertEqual(f.view(0)['goal']['id'], 'lost_pup')
         # 好友的进度不影响自己的目标
