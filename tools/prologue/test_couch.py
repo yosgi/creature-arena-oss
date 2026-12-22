@@ -64,6 +64,12 @@ class CouchFiles(unittest.TestCase):
         self.assertEqual(1, game.count('audio.unlock()'))
         self.assertIn('(h ? h.unlock() : audio.unlock())', game)
 
+    def test_split_screen_keys_reach_the_host_before_the_evolution_screen(self):
+        # 进化画面排在前面时，1P 的伙伴一进化，两个人的键盘就都没反应了。
+        game = (WEB / 'game.js').read_text()
+        keys = game[game.index('window.onkeydown = (e) => {'):]
+        self.assertLess(keys.index('couchHost().key(e, true)'), keys.index('ceremony.active()'))
+
     def test_arena_has_pad_channel(self):
         self.assertIn('arenaPadRead', (WEB / 'battle.html').read_text())
         self.assertIn('func pad_input', (Path(__file__).resolve().parents[2] / 'scripts/ui/pad_battle_hud.gd').read_text())

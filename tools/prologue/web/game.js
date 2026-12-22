@@ -1407,6 +1407,9 @@ function menuKey(e, k, root) {
   return true
 }
 window.onkeydown = (e) => {
+  // 分屏的键一律先交给主机分给两个人。进化画面的「继续」会把焦点抢进这一页，
+  // 先看进化的话，两个人的键都会被吞掉，永远关不掉。
+  if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (ceremony.active()) {
     // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
     const k = e.key.toLowerCase()
@@ -1416,7 +1419,6 @@ window.onkeydown = (e) => {
     }
     return
   }
-  if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
   if (battleKeyDown(e, k)) return
