@@ -4,6 +4,8 @@ from tide_story import STORY_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES, RAIN as LAKE_RAIN
 from regions import LAKE_SHORE, LAKE_ISLAND
 from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
+import fog_story
+from fog_story import STORY as FOG_STORY, SPOT_KEYS as FOG_SPOTS
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS,partner_rarity
@@ -357,6 +359,8 @@ chapter3.register(_sys.modules[__name__])
 chapter4.register(_sys.modules[__name__])
 # ---- 第五章（雷鸣峡谷、断崖风道、废弃研究所外院）：地点、精英足迹和文案登记在 chapter5.register。----
 chapter5.register(_sys.modules[__name__])
+# ---- 城外雾林《雾是谁的家》：地点登记在 fog_story.register。----
+fog_story.register(_sys.modules[__name__])
 SKY=['晴','薄雾','晴','小雨','晴','雷雨']
 # 每种天气持续的真实秒数：5–10 分钟换一次，不会玩几分钟就变好几回。一轮 45 分钟，
 # 大部分时间是晴天（三段共 30 分钟），薄雾、小雨、雷雨各 5 分钟，算偶尔的特别天气。
@@ -696,6 +700,7 @@ class Expedition(Release):
         if k in FARM_STORY:return self.farm_visible(k)
         if k in CH3_STORY:return self.ch3_visible(k)
         if k in CH4_STORY:return self.ch4_visible(k)
+        if k in FOG_SPOTS:return self.fog_visible(k)
         if k in CH5_STORY or k in CH5_VISIBLE:return self.ch5_visible(k)
         if k in LAKE_SITES or k == LAKE_LEGEND and self.tide_story['active']:
             return self.tide_story['active'] and self.lake_visible(k)
@@ -718,6 +723,10 @@ class Expedition(Release):
             if k in FARM_STORY:
                 out.append(self.farm_point(point))
                 continue
+            if k in FOG_SPOTS:
+                out.append(self.fog_spot(point))
+                continue
+            if k=='hall_keeper':point.update(self.ch4_host())
             if k == LAKE_NET:
                 point.update(kind='story',form='lapras',label='废网')
             if k == LAKE_FIRST:
@@ -786,6 +795,8 @@ class Expedition(Release):
                 continue
             # 第四章：自己的记号、自己还没看过的无名者，只有这一位训练家看得见。
             if s['id'] in CH4_SEAT_SPOTS and not self.ch4_seat_visible(i,s['id']):continue
+            # 城外雾林走散的时候，一人只碰得到一处会面。
+            if s['id'] in FOG_SPOTS and not self.fog_seat_visible(i,s['id']):continue
             if s['kind']=='elite':
                 k=s['id']
                 if self.elite_captured_this_week(k):continue
@@ -844,6 +855,7 @@ class Expedition(Release):
         self.ticket+=1
         self.panel[i]=(key,self.ticket)
         if key in FARM_STORY:self.farm_met(i,key)
+        if key in FOG_SPOTS:self.fog_inspected(i,key)
 
     def actions(self,i):
         key,ticket=self.panel[i]
@@ -851,6 +863,8 @@ class Expedition(Release):
             return self.lake_point(i,key,ticket)
         if key in RANCH_STORY:
             return self.ranch_point(i,key,ticket)
+        if key in FOG_STORY:
+            return self.fog_point(i,key,ticket)
         if key in FARM_STORY:
             return self.farm_panel(i,key,ticket)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight'):
@@ -1004,6 +1018,8 @@ class Expedition(Release):
             return self.lake_resolve(i,key,cmd)
         if key in RANCH_STORY:
             return self.ranch_resolve(i,key,cmd)
+        if key in FOG_STORY:
+            return self.fog_resolve(i,key,cmd)
         if key in FARM_STORY:
             return self.farm_resolve(i,key,cmd)
         if self.tide_story['active'] and (key in STORY_SPOTS or key=='lamplight' and cmd!='stay'):
@@ -1118,6 +1134,8 @@ class Expedition(Release):
         # 双人道馆只能两人一起打。
         if SPOTS.get(key,{}).get('duo'):team=True
         if self.fights[i] or self.results[i] or key in self.busy_sites:return
+        # 城外雾林走散的时候，约不到同伴。
+        if (team or duel) and self.fog_apart():return self.notice(i,fog_story.FAR)
         if self.gym_staff_remaining(i,key):return self.notice(i,self.gym_staff_notice(i,key))
         # 精英只能独自挑战（面板上也不给「邀请同伴」）：手改的请求同样拒绝，不悄悄改成单挑。
         if team and SPOTS.get(key,{}).get('kind')=='elite':return self.notice(i,'这只精英只能独自挑战。')
@@ -1317,6 +1335,8 @@ class Expedition(Release):
         self.ch3_after_trial(trial,outcome)
         # 第四章：从雾林深处发起的伙伴自愿战打完，还球、记结果。
         self.ch4_after_trial(trial,outcome)
+        # 城外雾林：和双弹瓦斯那一场。
+        self.fog_after_trial(trial,outcome)
         # 第五章：铁索桥上发起的劲敌对战记成第三次劲敌战；编号 07 打赢算结束。
         self.ch5_after_trial(trial,outcome)
 
@@ -1465,6 +1485,7 @@ class Expedition(Release):
             self.grow(1,self.players[1]['slot'],dict(key=POOLS[z][0],rank=1,level=4))
 
     def trip_action(self,i,action,value):
+        if action in ('mark','meet','share') and self.fog_apart():return self.notice(i,fog_story.FAR)
         if action=='team':self.manage(i,value)
         elif action=='site' and isinstance(value,str) and value in SPOTS:self.visit(i,value)
         elif action=='resolve':self.resolve(i,value)
@@ -1546,6 +1567,7 @@ class Expedition(Release):
         self.ch3_decorate(i,spots)
         self.ch4_decorate(i,spots)
         self.ch5_decorate(i,spots)
+        self.fog_decorate(i,spots)
         for s in spots:
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
                 s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
@@ -1565,7 +1587,7 @@ class Expedition(Release):
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.fog_view(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。
@@ -1573,9 +1595,11 @@ class Expedition(Release):
         escort 是旧字段（只有一个随行位：送小枫回帐篷时优先小枫，之后是同行的栗子）；
         escorts 按人给：每人身边最多一位，小枫跟着 0 号、栗子跟着 1 号时两只都画（评审 C6）。"""
         out={**self.ch1_view(i),**self.ch2_view(i)}
-        # 牧场的阿牧是人不是伙伴，写成 '@外观号'；跟着谁时先画他。
+        # 牧场的阿牧是人不是伙伴，写成 '@外观号'；跟着谁时先画他。城外雾林里找到的雾面狐同样排在前面。
         herder=self.ranch_follow()
+        fox=self.fog_follow()
         escorts=[e for e in (herder is not None and ['@'+str(RANCH_HERDER_LOOK),herder],
+                             fox is not None and ['hazefox',fox],
                              out.get('escort'),out.get('follower')) if e]
         out['escorts']=[e for n,e in enumerate(escorts) if all(e[1]!=x[1] for x in escorts[:n])]
         if not out.get('escort') and out.get('follower'):out['escort']=out['follower']

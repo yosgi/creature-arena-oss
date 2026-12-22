@@ -50,6 +50,8 @@ from spacing import spread, open_spot, open_sites, roomy, battle_cells
 from tide_story import TideStory, STORY_SPOTS
 from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
+# 城外雾林《雾是谁的家》：走散、两处会面、两条路（fog_story.py）。
+from fog_story import FogStory
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
 
@@ -176,7 +178,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -227,6 +229,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_signs()
         self.init_tide_story()
         self.init_lake()
+        self.init_fog()
         self.init_ranch()
         self.init_ch1()
         self.init_ch2()
@@ -417,7 +420,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def companion_joins(self,i):
         """单人模式：同行的 AI 同伴和玩家在同一片区域、手上没事时，野外对战一开场就一起上。"""
         j=1-i
-        return bool(self.solo and i==0 and self.books[j] and not self.fights[j] and not self.ch3_rival_away() and
+        return bool(self.solo and i==0 and self.books[j] and not self.fights[j] and not self.ch3_rival_away() and not self.fog_apart() and
                     self.players[j]['region']==self.players[i]['region'])
 
     def nearby_wild_fight(self,i):
@@ -428,7 +431,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if (self.solo or self.offline[i] or self.offline[j] or self.fights[i] or self.results[i] or
                 self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i] or self.invite or
                 not isinstance(f,Encounter) or len(f.seats)!=1 or f.retreating or f.outcome or f.game.winner or
-                p['region']!=other['region'] or math.dist(p['pos'],other['pos'])>110 or
+                p['region']!=other['region'] or self.fog_apart() or math.dist(p['pos'],other['pos'])>110 or
                 not visible(p['pos'],other['pos'],p['region'])):
             return None
         return f
@@ -481,6 +484,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
             self.tide_open(i,done['lakeStory'])
+        if done and done.get('fogStory'):
+            self.tide_open(i,done['fogStory'])
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
@@ -1029,6 +1034,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch4()
         self.tick_ch5()
         self.tick_lake()
+        self.tick_fog()
         for i,p in enumerate(self.players):
             if self.lake_rides[i]:
                 continue
@@ -1178,10 +1184,10 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                                difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
-        return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        return self.fog_mask(i, dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
                     finds=sorted(self.finds[i]),
                     notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
-                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i))
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i)))

@@ -45,6 +45,9 @@ class Adventure:
         players = [dict(p, owned=p['owned'].copy(), team=p['team'].copy(),
                         offline=bool(self.field and self.field.offline[k]))
                    for k, p in enumerate(self.players)]
+        # 城外雾林走散的时候，同伴的位置、名牌、箭头、小地图一概不给：在客户端看来他不在这片区域。
+        if self.field and self.field.fog_apart():
+            players[1-i].update(region=-1, pos=[0, 0], moving=False, battling=False, apart=True)
         partner = self.players[i]['partner']
         journal = {partner: describe(partner, 0)} if partner >= 0 else {}
         return dict(scene=scene, solo=self.solo, players=players, ready=self.ready.copy(),

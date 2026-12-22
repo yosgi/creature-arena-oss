@@ -405,7 +405,24 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
-      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
+      // 城外雾林的两串脚印，和家乡湿地的画法一样。
+      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);return}
+      // 双弹瓦斯护着的幼崽：挤在它身后，它不在了就只剩它们。
+      if(s.young){
+        for(const [n,[dx,dy]] of [[-20,-13],[18,-15],[-2,-22],[27,-3]].entries())sprite(ids.koffing,u+dx,v+dy+Math.sin(t*1.6+n*2)*2,n%2?6:2,'Idle',.5)
+        if(!s.form)return
+      }
+      if(s.pet&&s.trainer==null){
+        oval(u+15,v+1,5,2,'#6b4a2e');for(let n=-3;n<4;n+=2)rect(u+15+n,v+1,1,4,'#6b4a2e')
+        sprite(ids[s.pet],u,v,0,art.imgs[ids[s.pet]+'Sleep']?'Sleep':'Idle',.9)
+        return
+      }
+      if(s.trainer!=null&&!s.form){
+        if(s.seated)seated(art,c,s.trainer,u,v)
+        else art.hero(s.trainer,u,v,face(u,v),null,.95)
+        if(s.pet)sprite(ids[s.pet],u+(s.seated?13:22),v+(s.seated?5:3),6,art.imgs[ids[s.pet]+'Sleep']?'Sleep':'Idle',.85)
+        return
+      }
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_mailbox'){
         rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
@@ -426,12 +443,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         return
       }
       if(k==='lost_prints0'||k==='lost_prints1'){
-        // 小爪印：一串朝下一处线索的方向。
-        const a=s.angle??0, ca=Math.cos(a), sa=Math.sin(a)
-        for(let j=0;j<5;j++){
-          const f=j*8-16, side=j%2?3:-3
-          oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
-        }
+        pawPrints(art,u,v,s.angle)
         return
       }
       if(k==='xiaoman'||k==='xiaoman_tent'||k==='tent_keeper'){
@@ -527,6 +539,25 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     }])
   }
 }
+// 小爪印：一串朝下一处线索的方向。
+function pawPrints({oval},u,v,a=0) {
+  const ca=Math.cos(a), sa=Math.sin(a)
+  for(let j=0;j<5;j++){
+    const f=j*8-16, side=j%2?3:-3
+    oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
+  }
+}
+// 靠着桥栏坐着的人：矮木栏在身后，腿收在裙摆下面。
+function seated(art,c,look,u,v) {
+  const {rect,oval}=art
+  for(const x of [-17,14])rect(u+x,v-17,4,19,'#533f30')
+  rect(u-19,v-15,40,4,'#805b3f');rect(u-19,v-7,40,3,'#805b3f')
+  c.save()
+  c.beginPath();c.rect(u-20,v-60,40,55);c.clip()
+  art.hero(look,u,v+4,0,null,.95)
+  c.restore()
+  oval(u,v-2,9,4.5,'#352536');oval(u,v-2.5,8,3.8,'#4f8f8c')
+}
 // 牧场的日常（ranch_life.py）：羊毛、风筝、告示板这些小物件，和趴着数羊的大麦。返回 true 表示画完了。
 function farm(art,c,s,u,v,t,ids,face) {
   const {rect,oval,line,sprite}=art
@@ -599,6 +630,21 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
+  // 城外雾林的故事：走散时浓雾把画面四周都盖住，只看得清身边；之后只剩双弹瓦斯和幼崽身边那一团。
+  if(trip.fog===2){
+    const u=x+w/2,v=y+h/2,g=c.createRadialGradient(u,v,50,u,v,Math.max(w,h)*.55)
+    g.addColorStop(0,'#dbe6ea30');g.addColorStop(.45,'#d3e0e6a0');g.addColorStop(1,'#cbdae1ee')
+    c.fillStyle=g;c.fillRect(x,y,w,h)
+    for(let i=0;i<9;i++)oval(x+(i*73+t*10)%(w+120)-60,y+((i*127)%h),92,10,'#f4fbff2e')
+  }else if(trip.fog===1){
+    const s=trip.spots.find(s=>s.id==='fog_lead')
+    if(s){
+      const u=s.x*24+12,v=s.y*24,g=c.createRadialGradient(u,v,10,u,v,170)
+      g.addColorStop(0,'#dbe6ea78');g.addColorStop(.6,'#d3e0e64a');g.addColorStop(1,'#d3e0e600')
+      c.fillStyle=g;c.fillRect(u-170,v-170,340,340)
+      for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
+    }
+  }
   if(trip.sky==='薄雾'){
     rect(x,y,w,h,'#ccdbe334')
     for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')

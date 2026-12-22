@@ -5,7 +5,7 @@ import {map,art,tile,width,height,index,region,requested,indoor,view,model,effec
   resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
 import {L as LAYER} from './terrain.js'
 // 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
-export {fx,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
+export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
 let rewardTimer=0
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
@@ -33,7 +33,7 @@ const CHOICE_HOLD=450
 let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
-  return { region, indoor: !!indoor, pos: couchPos, act: couchAct, focus: ownFocus(), talk: talkNow() }
+  return { region, indoor: !!indoor, apart: !!state.scene.trip?.apart, pos: couchPos, act: couchAct, focus: ownFocus(), talk: talkNow() }
 }
 // 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
 export function drawInfo() {
@@ -1397,14 +1397,14 @@ function guide(tab='next'){
     sheetAction('searchPoint','search')
   }else if(tab==='friends'){
     const mark=a.marks[1-seat]
-    body.innerHTML='<div class="friendCard"><strong id="peerName"></strong><small>'+title(state.players[1-seat].region)+
+    body.innerHTML='<div class="friendCard"><strong id="peerName"></strong><small>'+(state.players[1-seat].apart?'在雾里走散了':title(state.players[1-seat].region))+
       (a.bot?' · AI 同行':' · 在线')+'</small></div><button class="gold" id="duel">发起劲敌对战</button>'+
       '<p>劲敌战 '+stats.duels+' 场　'+stats.wins+' 胜　'+stats.losses+' 负</p>'+
       (state.solo?'':'<div class="tripTabs"><button id="markHere">标记这里</button><button id="shareEvidence">分享线索</button></div>'+
         (mark?'<button id="goMark">好友标记 · '+title(mark[0])+' ('+mark[1]+', '+mark[2]+')</button>':''))+
       '<p>'+(a.clue||'')+'</p><p>'+(a.observer?'好友发现　'+a.observer:'')+'</p>'
     $('peerName').textContent=state.players[1-seat].name
-    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited
+    $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart
     sheetAction('duel','duel')
     sheetAction('markHere','mark')
     if($('shareEvidence'))$('shareEvidence').disabled=!a.clue

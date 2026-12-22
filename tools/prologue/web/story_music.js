@@ -69,6 +69,13 @@ export const STORY_TRIGGERS = [
   { id: 'ch4_chase_marks', chapter: 4, when: { point: ['chase_a0', 'chase_a1', 'chase_b0', 'chase_b1'] }, mood: 'tense' }, // 熟悉的小脚印
   { id: 'ch4_roster', chapter: 4, when: { point: ['roster'] }, mood: 'sad' }, // 认不出训练家的伙伴名册
   { id: 'ch4_fog', chapter: 4, when: { point: ['hall_keeper', 'ashore', 'faceless0', 'faceless1', 'faceless2', 'gear0', 'gear1'] }, mood: 'mystery' }, // 栖婆婆、阿岸、雾里的小小身影、旧齿轮
+  // 城外雾林《雾是谁的家》
+  { id: 'fog_enter', chapter: 4, when: { point: ['fog_enter', 'fog_thin'] }, mood: 'mystery' }, // 过桥走散、雾开始变薄
+  { id: 'fog_choice', chapter: 4, when: { point: ['fog_bridge', 'fog_lead'], button: 'straight' }, mood: 'tense' }, // 桥边的争论
+  { id: 'fog_challenge', chapter: 4, when: { point: ['fog_lead'], button: 'fight' }, mood: 'tense' }, // 双弹瓦斯挡在前面
+  { id: 'fog_track', chapter: 4, when: { point: ['fog_print0', 'fog_print1', 'fog_ditch', 'fog_hollow'] }, mood: 'mystery' }, // 沿脚印找雾面狐
+  { id: 'fog_found', chapter: 4, when: { point: ['fog_freed'] }, mood: 'rival' }, // 一起把它扶出来
+  { id: 'fog_home', chapter: 4, when: { point: ['fog_lead', 'fog_granny', 'fog_aside', 'fog_bridge', 'fog_fade', 'fog_ending'] }, mood: 'sad' }, // 两处会面、告别和结局
   { id: 'ch4_swarm', chapter: 4, when: { point: ['fog_swarm', 'wujian'] }, mood: 'heroic' }, // 初始伙伴主动出战 / 馆主雾见
   // ---- 第五章《分头行动》 ----
   { id: 'ch5_lab_incident', chapter: 5, when: { flag: ['chapter5.incident', true], region: ['lab_yard', 'room.lab_main', 'room.lab_archive'] }, music: { family: 'cave', variant: 'bare' } }, // 基地出事以后研究所一带的极简配乐（原 chapterMusic）
@@ -95,7 +102,7 @@ export const BOSS_STINGS = {
   maple: 1, hollow: 1,
   afeng: 2, tower_owl: 2, switchyard: 2, hound: 2,
   sandstone: 3, deepwood: 3, stele: 3,
-  fog_gym: 4, clocktower: 4, fog_swarm: 4,
+  fog_gym: 4, clocktower: 4, fog_swarm: 4, fog_lead: 4,
   canyon_gym: 5, no07: 5,
 }
 export const LEGEND_STINGS = ['lake_first', 'suicune', 'raikou', 'entei', 'mew', 'ho-oh', 'elderheart', 'thundrel']
@@ -259,7 +266,7 @@ export function questSfx(trip, region, beep) {
   const fresh = region !== quests.region
   quests.region = region
   for (const s of trip.spots || []) {
-    if (s.kind !== 'story') continue
+    if (s.kind !== 'story' || s.quiet) continue
     if (s.done) {
       if (!fresh && !quests.done.has(s.id) && quests.seen?.has(s.id)) fire = true
       quests.done.add(s.id)

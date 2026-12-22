@@ -509,6 +509,17 @@ export function markArrival(seat) {
   else { arrivalAt=performance.now()/1000; fwd?.('arrival') }
 }
 // 投球动画：seat 是投球的座位，event 是服务端的投球记录。给 z（投球那片区域）时只在看这片的镜头里画，不给就都画。
+// 剧情地点和跟着人的小家伙要用的伙伴精灵（座位页和同屏主机页载图时共用）。
+export function storyForms(trip) {
+  const out=[]
+  for(const s of trip?.spots||[]) {
+    if(s.form)out.push(s.form)
+    if(s.pet)out.push(s.pet)
+    if(s.young)out.push('koffing')
+  }
+  for(const e of trip?.escorts||[]) if(e && e[0][0]!=='@')out.push(e[0])
+  return out
+}
 export function addEffect(seat,event,z) {
   effects.push({seat,event,start:performance.now()/1000,z})
   fwd?.('effect',seat,event)
@@ -786,8 +797,9 @@ export function frame(t,list) {
   const blend=1-Math.exp(-Math.min(.2,t-(lastTime || t-.03))*19)
   lastTime=t
   // 玩家：每个座位取最后一份带它的状态；骑拉普拉斯过湖时按那份状态的进度算位置。
+  // 城外雾林走散时，每份状态里的同伴都是遮住的（apart，没有位置）：有他自己那份就用他自己的，遮住的不顶掉它。
   const who=[]
-  for(const {s} of list) s.players.forEach((p,i)=>{ if(p) who[i]={p,s} })
+  for(const {s} of list) s.players.forEach((p,i)=>{ if(p && !(p.apart && who[i] && !who[i].p.apart)) who[i]={p,s} })
   placed=who.map(({p,s},i)=>{
     const ride=s.scene.trip?.lakeRides?.[i]
     const at=ride?[ride[0]+(ride[2]-ride[0])*ride[4],ride[1]+(ride[3]-ride[1])*ride[4]]:p.pos
@@ -812,7 +824,8 @@ export function frame(t,list) {
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
     else companions.delete('escort'+i)
-    if(p.moving && !R.indoor && !p.sneak && t-stepAt[i]>.26){
+    // 走散时不扬尘土：两个镜头共用一批粒子，别让同伴的脚步露出来。
+    if(p.moving && !R.indoor && !p.sneak && !trip?.apart && t-stepAt[i]>.26){
       stepAt[i]=t
       fx.tag(R.z)
       fx.dust(a,b,{dir:Math.sin(p.face*Math.PI/4)<0?0:Math.PI})
@@ -1165,7 +1178,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   })
   life.residents(art,objects,s.scene.people,pos[me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
-  for (const f of effects) if(f.z==null || f.z===region) throwEffect(c,f,t)
+  for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // 多镜头时只画这片区域的粒子（单座位只有一片，全画）。
   fx.draw(c,view,cam?region:undefined)
   // 暮色、夜色和暖光（窗户、路灯、灯塔、主角提灯）由 fx.lighting 画；life.light 只留灯塔光束和萤火虫。

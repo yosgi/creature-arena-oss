@@ -19,6 +19,9 @@ export function sharedStage(a, b) {
 const TOGETHER = {
   dismiss: 'same', continue: 'same', coop: 'close',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
+  // 城外雾林：走哪条路、找到脚印和雾面狐，都是两个人的事。
+  'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
+  'fog_print0:follow': 'close', 'fog_print1:follow': 'close', 'fog_hollow:lead': 'close', 'fog_ditch:tap': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
@@ -93,7 +96,7 @@ export function createTalk(press) {
 // 名字和地点对不上的人：在哪个地点、用哪个外观画的（life.js 的 landmarks）。其他人按地点的名字找。
 const CAST = {
   阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
-  海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
+  栖婆婆: ['fog_granny', 9], 海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
 }
 const HERDER = ['阿牧', '@12'] // 跟在玩家身后的阿牧（trip.escorts）
 

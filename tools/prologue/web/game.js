@@ -744,7 +744,7 @@ function connect(id) {
       }
       const keys=new Set(state.scene.wild.map(m=>m[1]))
       for (const p of state.players) keys.add(p.lead)
-      for (const s of state.scene.trip?.spots||[])if(s.form)keys.add(s.form)
+      for (const k of field.storyForms(state.scene.trip)) keys.add(k)
       if(state.scene.trip){keys.add('dragonite');keys.add('beedrill');keys.add('pikachu');keys.add('machop')}
       if(old?.scene.book?.length!==state.scene.book.length) {
         for(const item of state.scene.book) keys.add(item.form)
