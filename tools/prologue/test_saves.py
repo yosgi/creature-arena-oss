@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import saves
 from regions import REGION_IDS, TOWN, HOME, OUTDOORS, ROOMS, ROOM_POS, Z, center, clear
@@ -364,6 +365,25 @@ class BeforeTheNewStory(unittest.TestCase):
             write(r.path, v)
             restored(r.path)
             self.assertEqual(raw, backup.read_bytes(), '只留最早的那一份')
+
+    def test_a_full_disk_does_not_leave_half_a_backup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            r.save()
+            backup = r.path.with_name(r.path.name+'.story.bak')
+            v = read(r.path)
+            del v['data']['tries']
+            write(r.path, v)
+            raw, whole = r.path.read_bytes(), Path.write_bytes
+
+            def full(path, data):
+                whole(path, data[:10])
+                raise OSError('No space left on device')
+            with mock.patch.object(Path, 'write_bytes', full), self.assertLogs(level='ERROR'):
+                self.assertIsNotNone(restored(r.path).game.field)
+            self.assertFalse(list(r.path.parent.glob('*.bak*')), '残缺的不留下')
+            restored(r.path)
+            self.assertEqual(raw, backup.read_bytes(), '下次读档补上')
 
     def test_the_badger_from_the_removed_hollow_keeps_its_bond(self):
         from encounter import member

@@ -202,7 +202,13 @@ def restore(r,key):
         # 第一次读旧版存档：原文件另存一份（.v<版本>.bak），下次存档会写成新版本，出问题还能回滚。
         try:
             backup=r.path.with_name(r.path.name+('.story.bak' if before_story else '.v%s.bak'%old))
-            if not backup.exists():backup.write_bytes(raw)
+            if not backup.exists():
+                # 先写临时文件再换名：磁盘写满时不会留下半份、让以后都以为已经备份过。
+                tmp=backup.with_name(backup.name+'.tmp')
+                try:
+                    tmp.write_bytes(raw)
+                    os.replace(tmp,backup)
+                finally:tmp.unlink(missing_ok=True)
         except OSError:
             logging.exception('Could not back up old save')
     v=decode(v)
