@@ -1043,10 +1043,10 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
-  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断'}
+  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断', repelled:'击退了'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
   // 胜负先用大横幅说清楚：没有徽章的首领（精英、传说、馆员、复赛）以前和落败长得一样，只有标题里两个小字不同。
-  const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝']}[result]
+  const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝'],repelled:['击退！','≈']}[result]
   const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
   const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':'',a.wallet!=null?'余额 '+a.wallet+' 金币':''].filter(Boolean).join('　')
   const rows=growthRows(a)
@@ -1067,7 +1067,7 @@ function wildResult(a) {
     (a.coinsLost!=null?'<p class="gymLoss">落败扣款 <strong>−'+a.coinsLost+' 金币</strong></p>':'')+
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
   // 横幅已经写了胜负，标题里的「 · 胜利」就不再重复；徽章单独有框。
-  ui.querySelector('.battle-result h3').textContent=(badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title).replace(/ · (胜利|落败|平手)(?= · |$)/,'')
+  ui.querySelector('.battle-result h3').textContent=(badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title).replace(/ · (胜利|落败|平手|击退)(?= · |$)/,'')
   if (badge) ui.querySelector('.badge-award strong').textContent=badge
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {

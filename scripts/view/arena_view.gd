@@ -856,6 +856,8 @@ func handle_event(ev: Dictionary) -> void:
 					_partner_enter_fx(v)
 				else:
 					_ball_enter_fx(v, ev)
+		"story_beat":
+			_on_story_beat(ev)
 		"partner_summoned":
 			_on_partner_summoned(ev)
 		"partner_skill_used":
@@ -1968,6 +1970,7 @@ func _process(delta: float) -> void:
 		if float(_speed_trails[i]["t"]) >= SPEED_TRAIL_LIFE:
 			_speed_trails.remove_at(i)
 	_sync_units(delta)
+	_sync_story()
 	_flush_periodic_totals()
 	if not _cue_pending.is_empty():
 		_flush_sfx_cues()
@@ -5106,7 +5109,8 @@ func _on_battle_ended(ev: Dictionary) -> void:
 	var outcome := _end_outcome(ev)
 	_end_beat = {"outcome": outcome, "t": 0.0, "winners": []}
 	_slowmo_t = 0.0
-	if outcome == "draw":
+	# driven_off：剧情战里对手自己退走，不是谁打赢了谁，不放胜利闪光和彩纸。
+	if outcome == "draw" or str(ev.get("reason", "")) == "driven_off":
 		return
 	var low := is_low_effects()
 	var victory := outcome == "victory"
@@ -5135,6 +5139,99 @@ func _on_battle_ended(ev: Dictionary) -> void:
 		for k in 2:
 			var off := Vector2(-26.0 if k == 0 else 26.0, 0.0)
 			_fx.spawn_prim("debris", _body(w, 1.8) + off, w.position, VICTORY_GOLD, {"style": "confetti", "n": 16, "life": 1.3, "delay": 0.08 * float(k)})
+
+
+# ---------------------------------------------------------------- 剧情战（story_stand.gd；普通对战 story_view 恒为空）
+
+const STORY_LEAVE := 4.2      # 与 story_stand.LEAVE_TIME 一致
+const STORY_MIST := Color("cfe3ec")
+const STORY_LAMP := Color("ffe27a")
+
+
+func _on_story_beat(ev: Dictionary) -> void:
+	var v = _views.get(str(ev.get("unit_id", "")))
+	if v == null:
+		return
+	var low := is_low_effects()
+	match str(ev.get("phase", "")):
+		"mend":
+			# 湖水从四周聚到它身上，伤口合上
+			for n in 3:
+				_fx.spawn_ring(v.position, 84.0 - 14.0 * n, 10.0, Color("7fd4ff"), 4.0, 0.55 + 0.16 * n, 0.45)
+			if not low:
+				_ground_assets.spawn_asset(v.position, 120.0, AssetVfx.frames("splash_water"), 0.7, false)
+				_fx.spawn_prim("converge", _body(v), v.position, Color("b8ecff"), {"n": 12, "r": 60.0, "life": 0.7})
+		"helper":
+			# 灯塔的光先到：全场一闪、一道落雷、脚下灯环，然后才看见它
+			_flash_t = FLASH_LIFE
+			_flash_color = STORY_LAMP
+			_shake_t = SHAKE_LIFE * 0.5
+			_shake_amp = SHAKE_AMP * 0.5
+			for n in 3:
+				_fx.spawn_ring(v.position, 10.0, 70.0 + 34.0 * n, STORY_LAMP, 5.0, 0.55 + 0.2 * n, 0.45)
+			_fx.spawn_prim("bolt", _body(v, 9.0), v.position, STORY_LAMP, {"life": 0.5, "w": 6.0})
+			if not low:
+				_ground_assets.spawn_asset(v.position, 130.0, AssetVfx.frames("circle_holy"), 1.4, false)
+
+
+func _story_leave_progress() -> float:
+	var story: Variant = sim.get("story_view")
+	if not (story is Dictionary) or str((story as Dictionary).get("phase", "")) != "leave":
+		return -1.0
+	return clampf(float(story.get("t", 0.0)) / STORY_LEAVE, 0.0, 1.0)
+
+
+# 退场时把对手一点点隐进雨雾里；援军脚边一直有一圈灯光。
+func _sync_story() -> void:
+	var story: Variant = sim.get("story_view")
+	if not (story is Dictionary) or (story as Dictionary).is_empty():
+		return
+	var foe = _views.get(str(story.get("foe", "")))
+	if foe != null:
+		var p := _story_leave_progress()
+		foe.veil = 1.0 if p < 0.0 else 1.0 - smoothstep(0.3, 0.9, p)
+
+
+func _draw_story(font: Font, k: float) -> void:
+	var story: Variant = sim.get("story_view")
+	if not (story is Dictionary) or (story as Dictionary).is_empty():
+		return
+	var helper = _views.get(str(story.get("helper", "")))
+	if helper != null and helper.is_drawable():
+		var glow := _disp_to_screen(helper.position + Vector2(0.0, -helper.head_height() * 0.5))
+		var beat := 0.5 + 0.5 * sin(_time * 3.2)
+		for n in 4:
+			_overlay.draw_circle(glow, (26.0 + 13.0 * n + 4.0 * beat) * view_scale, Color(STORY_LAMP, 0.05 + 0.015 * beat))
+	var p := _story_leave_progress()
+	if p >= 0.0:
+		# 雨雾从远端漫下来
+		var bands := 18
+		var reach: float = field_rect.size.y * (0.25 + 0.6 * smoothstep(0.0, 0.8, p))
+		for n in bands:
+			var part := float(n) / float(bands)
+			var y := field_rect.position.y + reach * part
+			_overlay.draw_rect(Rect2(field_rect.position.x, y, field_rect.size.x, reach / float(bands) + 1.0),
+				Color(STORY_MIST, 0.78 * smoothstep(0.0, 0.7, p) * (1.0 - part) * (1.0 - part * 0.5)))
+	var key := str(story.get("line", ""))
+	if key == "":
+		return
+	var raw := BattleText.t(key)
+	var text := BattleText.shown(font, raw)
+	var px: int = maxi(_min_px(), roundi(30.0 * k))
+	var room: float = field_rect.size.x * 0.92
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	if w > room - px:
+		px = maxi(12, floori(float(px) * (room - px) / w))
+		w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	# 平时贴着战场上沿，不挡住打斗；退场时对手正往上沿退，改放到下半场。
+	var line_y := field_rect.size.y * 0.66 if p >= 0.0 else float(px) * 1.35
+	var c := Vector2(field_rect.get_center().x, field_rect.position.y + line_y)
+	var plate := Rect2(c.x - w * 0.5 - px * 0.7, c.y - px * 0.95, w + px * 1.4, px * 1.9)
+	var col := STORY_LAMP if helper != null else Color("bfe8ff")
+	_overlay.draw_rect(plate, Color(0.03, 0.07, 0.12, 0.82))
+	_overlay.draw_rect(plate, Color(col, 0.85), false, maxf(1.5, 2.0 * k))
+	_note_text(px)
+	BattleText.draw_text(_overlay, font, Vector2(c.x - w * 0.5, c.y + float(px) * 0.36), text, px, col, text != raw, maxi(3, px / 7), Color(0.02, 0.04, 0.07))
 
 
 # 胜者跳两下（收尾开始 0.3 秒后，每下 0.34 秒）
@@ -7247,6 +7344,7 @@ func _draw_overlay() -> void:
 		_note_text(size_px)
 		BattleText.draw_text(_overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
 	_draw_ko_banner(font, k)
+	_draw_story(font, k)
 
 
 # 头顶状态行（每个在场单位一行，主战与伙伴各自一行）：类别图标 + 层数（×n，>1 时）+ 剩余整秒。

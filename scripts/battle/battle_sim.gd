@@ -116,6 +116,9 @@ var is_over: bool = false
 var winner: String = ""
 var winner_team: String = ""        # "A" | "B" | "draw"，未结束为 ""
 var end_reason: String = ""
+# 剧情战（story_stand.gd）：只由冒险裁判挂上；null = 普通对战。story_view 是给画面看的那份（镜像从快照读）。
+var story = null
+var story_view: Dictionary = {}
 
 var battle_report = BattleReport.new()
 var _events: Array = []
@@ -599,6 +602,11 @@ func step() -> void:
 		return
 	tick += 1
 	elapsed += tick_delta
+	if story != null and story.frozen():
+		# 对手正在退场：战场停住，只推进剧情。
+		story.tick(self)
+		_update_velocities()
+		return
 	_tick_terrain()
 	UltimatePatterns.tick(self)
 	_tick_shields()
@@ -627,6 +635,8 @@ func step() -> void:
 		_update_barrels()
 	_apply_terrain_heal()
 	_update_velocities()
+	if story != null:
+		story.tick(self)
 	_check_end()
 
 
@@ -1273,6 +1283,8 @@ func training_actions_disabled(u) -> bool:
 
 # Training preserves damage values for hit feedback, status effects and triggers.
 func take_damage_hp(u, amount: int) -> int:
+	if story != null:
+		amount = story.limit(self, u, amount)
 	var damage := clampi(amount, 0, u.hp)
 	if not training_mode:
 		u.hp -= damage
@@ -3824,7 +3836,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 	var order: Array = []
 	for side in sides:
 		order.append(side)
-	return {
+	var out := {
 		"mode": mode,
 		"side_order": order,
 		"side_teams": side_teams.duplicate(),
@@ -3860,6 +3872,10 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"viewer_side": viewer,
 		"partner_cards": partner_cards_enabled,
 	}
+	# 只有剧情战带这个字段，其余模式的快照逐位不变。
+	if story != null:
+		out["story"] = story.view(self)
+	return out
 
 
 # 客户端镜像：用快照覆盖状态，不推进；丢弃本地构造时产生的事件。
@@ -3876,6 +3892,7 @@ func load_snapshot(snap: Dictionary) -> void:
 	is_over = bool(snap.get("is_over", false))
 	winner = String(snap.get("winner", ""))
 	end_reason = String(snap.get("end_reason", ""))
+	story_view = snap["story"] if snap.get("story") is Dictionary else {}
 	winner_team = String(snap.get("winner_team", ""))
 	if winner_team == "" and winner != "":
 		winner_team = winner if winner == "draw" or TEAM_IDS.has(winner) else team_of(winner)

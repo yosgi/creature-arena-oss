@@ -112,6 +112,7 @@ var enter_timer := 0.0
 var enter_hold := 0.0            # >0：精灵球仍在飞，精灵隐藏，enter_timer 暂停
 var faint_time := -1.0           # >=0 表示正在播放倒地
 var hp_ratio := 1.0
+var veil := 1.0                 # 剧情战退场时整只渐渐隐进雨雾（1 = 正常；ArenaView 按 sim.story_view 设置）
 var hp_shown := 1.0              # 缓动显示的 HP
 var hp_lag := 1.0                # 受击后延迟下落的白色残影
 var visible := true
@@ -845,12 +846,12 @@ func posed_rect(tex: Texture2D, extra_scale: float = 1.0) -> Rect2:
 
 # 透明度：入场闪烁渐显、倒地淡出
 func current_alpha() -> float:
-	var a := 1.0
+	var a := veil
 	if enter_hold > 0.0:
 		return 0.0
 	if enter_timer > 0.0:
 		var p := 1.0 - enter_timer / ENTER_TIME
-		a = p
+		a *= p
 		if int(enter_timer * 20.0) % 2 == 0:
 			a *= 0.45
 	if faint_time >= 0.0:
