@@ -54,6 +54,8 @@ from ranch_story import RanchStory, FRAUD, HUT, RETURN
 from fog_story import FogStory
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
+# 进地图时的小标题（titles.py）。
+import titles
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -80,6 +82,7 @@ WORLD['looks'] = [zone_look(z) for z in range(OUTDOORS)]
 WORLD['bends'] = [link_bend(a,b) for a,b in WORLD['links']]
 # 稳定区域 ID，下标与 zones + rooms 的运行时下标一致（客户端仍按整数下标通信）。
 WORLD['regionIds'] = list(REGION_IDS)
+WORLD['titles'] = titles.public()
 
 
 # 两人各拿一半的证据：按房间 ID。
@@ -178,7 +181,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory, titles.MapTitles):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -227,6 +230,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.populate_wild_day(z)
 
         self.init_signs()
+        self.init_titles()
         self.init_tide_story()
         self.init_lake()
         self.init_fog()
@@ -790,6 +794,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
+        if action == 'title':
+            return self.title_report(i,value)
         if self.lake_rides[i]:
             return
         if action == 'run':
@@ -840,14 +846,14 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             if isinstance(value,list) and len(value) in (2,3) and all(type(n) in (int,float) and -1<=n<=1 for n in value):
                 dx,dy = value[:2]
                 if self.life.lines[i] and not (dx or dy): return
-                self.stop(i)
+                self.stroll(i)
                 length = max(1, math.hypot(dx,dy))
                 if dx or dy:
                     self.axis[i] = (dx/length,dy/length,self.now+.34)
                     self.dash[i] = len(value)==3 and value[2]>0
         elif action == 'move':
             if isinstance(value,list) and len(value)==2 and all(type(n) is int and 0<=n<WIDTH*TILE for n in value):
-                self.stop(i)
+                self.stroll(i)
                 self.paths[i] = route(p['pos'],value,z,blocked=self.walls(i,z))
         elif action == 'approach' and type(value) is int:
             m = self.local[z].get(value)
