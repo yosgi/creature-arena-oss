@@ -234,10 +234,10 @@ CARDS = {
 
 def register(spot):
     """登记地点。由 journey.py 在 SPOTS 建好以后调用。位置见 regions.village。"""
-    spot(GYARADOS, BAY, *VILLAGE_PIER[-1], '暴鲤龙', 'boss', 'gyarados', 12, terrain='water', ally='cloyster', no_catch=True)
+    spot(GYARADOS, BAY, *VILLAGE_PIER[-1], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water', ally='cloyster', no_catch=True)
     spot(WEST, BAY, 19, 34, '西滩的渔网', 'gym_staff', 'houndour', 9, bench=['koffing'], bench_level=8, prize=0)
     spot(MAST, BAY, 39, 39, '断桅下的铁笼', 'gym_staff', 'golbat', 9, bench=['ekans'], bench_level=8, prize=0)
-    spot(EAST, BAY, 59, 38, '东岸的木桶', 'gym_staff', 'houndoom', 11, bench=['weezing'], bench_level=10, prize=0)
+    spot(EAST, BAY, 59, 38, '东岸的木桶', 'gym_staff', 'houndoom', 10, bench=['weezing'], bench_level=9, prize=0)
     spot(AUNT, BAY, 42, 30, '海生婶', 'story')
     spot(MAN, BAY, 50, 33, '阿满', 'story')
     spot(ELDER, BAY, 54, 32, '老船工', 'story')

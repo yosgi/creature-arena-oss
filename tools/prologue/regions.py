@@ -120,7 +120,7 @@ ZONES = [
          landmarks=[(16,14,'clocktower'),(14,28,'city_row'),(24,15,'city_arcade'),
                     (38,15,'city_row'),(52,21,'city_exchange'),(51,37,'city_row')], nooks=[(55,38,2,2,55,37,'R')]),
     dict(id='fog_woods', name='城外雾林', seed=42, density=1.7, shape='river', river_x=40,
-         wild=(14,18), sign=(27,30), chapter=4, grid=(4,1),
+         wild=(7,10), sign=(27,30), chapter=4, grid=(4,1),
          nooks=[(55,40,2,2,55,39,'T')]),
     # ---- 第五章（M5）：雷鸣峡谷、断崖风道、废弃研究所外院。见 docs/content_expansion_plan.md「M5 · 第五章」。----
     # 挂在家乡东北：铁道旁荒地东坡进雷鸣峡谷（第二入口，现在就能走）；断崖风道南口的雷雨栈桥通钟楼区

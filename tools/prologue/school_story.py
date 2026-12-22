@@ -47,7 +47,7 @@ END_DAY = 'school_end_day'
 TOGETHER, STAY = 'together', 'stay'
 CHOICES = {TOGETHER: '一起放学', STAY: '留下来看门'}
 
-LEVEL = 9
+LEVEL = 11
 POWER = 2.3
 # 课桌面前站的格子（桌子在它上面一格）、五张画像的中线（像素）、窗户在第几列、最后一间教室的门。
 DESK_AT = tuple((x, y) for y in (11, 14) for x in (12, 15, 18))

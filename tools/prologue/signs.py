@@ -20,7 +20,8 @@ SIGN_REACH = 46
 # 传送落地后几秒内好斗的野生伙伴不会扑上来（和战后保护同一个机制）。
 WARP_GRACE = 3
 # 故事目标的先后顺序：先镇上的道馆，再沿着各区的霸主往外走，最后回灯塔陪小灯。
-GOALS = ['tide', 'road', 'wind', 'school', 'bay', 'bridge', 'village', 'lamplight']
+# 按故事顺序（STORY.md「开路之后」）；首领等级跟着这个顺序往上走。
+GOALS = ['tide', 'road', 'wind', 'bay', 'village', 'school', 'bridge', 'lamplight']
 
 
 def sign_center(z):
@@ -186,7 +187,7 @@ class Signposts:
         chapter = ZONES[home].get('chapter')
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
-            else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
+            else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and (chapter == 1 if self.roadworks else chapter) else None
         # 救下拉普拉斯以后，下一段主线是城外雾林：在雾林里排在第四章前面，在星落湖排在灯塔的委托前面，
         # 在别的章节区域里仍先指那一章的目标。
         fog = self.fog_goal(i)

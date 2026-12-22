@@ -168,6 +168,28 @@ class SignTest(unittest.TestCase):
         # 好友的进度不影响自己的目标
         self.assertEqual(f.view(1)['goal']['id'], 'tide')
 
+    def test_after_the_woods_the_story_goes_in_order(self):
+        """雾林之后按剧本一站一站指，不会因为雾林旧时算第四章就跳到枫桥；等级也不往回掉。"""
+        f = self.f
+        f.tide_story.update(active=True, accepted=True, met=True, heard=True, choice=['give','give'])
+        f.visited = [set(range(OUTDOORS))]*2
+        for p in f.players: p.update(region=Z('fog_woods'), pos=center(30, 25))
+        f.fog_goal = f.tide_goal = lambda i: None
+        f.flags.update(road='done')
+        f.seen[0]['tide'] = '胜利'
+        order = []
+        while (g := f.goal(0)) and len(order) < 9 and g['id'] != 'maple':
+            k = next(k for k in GOALS if not f.goal_done(0, k))
+            order.append(k)
+            f.seen[0][k] = '胜利'
+            f.flags[k] = 'done'
+            f.flags['school_end'] = 'stay' if k == 'school' else f.flags.get('school_end')
+            if f.flags['school_end'] is None: f.flags.pop('school_end')
+        self.assertEqual(['wind', 'bay', 'village', 'school', 'bridge'], order)
+        self.assertEqual('maple', f.goal(0)['id'])
+        levels = [SPOTS[k]['level'] for k in order+['maple']]
+        self.assertEqual(sorted(levels), levels)
+
     def test_next_gate_reaches(self):
         for z in range(len(MAPS)):
             for dest in range(OUTDOORS):

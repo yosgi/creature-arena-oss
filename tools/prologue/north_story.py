@@ -43,11 +43,11 @@ FOUND, HOME = 'north_trail', 'north_hop'
 ORDER = ('gather', 'rope', 'bird', 'beam', 'nail', 'walk', 'soup', 'done')
 GO, STAY = 'go', 'stay'
 
-LEVEL = 9                             # 盔甲鸟
+LEVEL = 11                            # 盔甲鸟
 POWER = 1.9                           # 雾松林过来的队伍（主力 8–10 级）单人约 67 秒、剩三成体力；合作见 trials.COOP_TUNING
 EASE = .85                            # 每输一次，盔甲鸟的体力倍率乘一次这个数
 FLOOR = 1.0
-MACHAMP_LEVEL = 9                     # 切磋：材料都找齐了，实际倍率是 2.6×.75；9 级队伍四场赢三场
+MACHAMP_LEVEL = 11                    # 切磋：材料都找齐了，实际倍率是 2.6×.75；9 级队伍四场赢三场
 
 # ---- 手感 ----
 SCARE = 84                            # 羊看见人就跑的距离（像素）
