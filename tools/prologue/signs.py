@@ -181,6 +181,8 @@ class Signposts:
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
         ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
         ch4, ch5 = self.ch4_goals(i), self.ch5_goals(i)
+        if self.roadworks:  # 第二到第五章的故事还没重新做，路封着：不往那边指。
+            ch2, ch3, ch4, ch5 = [], [], [], []
         chapter = ZONES[home].get('chapter')
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \

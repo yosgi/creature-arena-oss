@@ -637,6 +637,7 @@ class Host(Helpers):
                 self.detour()
                 self.assertIn('都是栖婆婆一笔一笔写的', self.assertHost('槐叔')['text'])
 
+    @mock.patch.object(Field, 'roadworks', frozenset())
     def test_story_waits_for_a_running_chase(self):
         f = self.f
         self.give()

@@ -1479,7 +1479,7 @@ function drawGuide(tab){
     const goal=state.scene.goal
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
-      '<p>暂时没有新的剧情线索，可以继续自由探索。</p>')+'</section>'
+      '<p>这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。</p>')+'</section>'
   }else if(tab==='local'){
     const p=state.players[seat].pos
     const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
