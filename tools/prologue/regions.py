@@ -9,6 +9,8 @@ from collections import deque
 from math import cos, sin, hypot, dist, ceil, atan2
 from random import Random
 
+from gym_plans import PLANS
+
 TILE = 24
 WIDTH, HEIGHT = 64, 48
 PASSABLE = '.=+,'
@@ -176,6 +178,9 @@ ROOM_TABLE = [
     ('room.wool_shed','ranch',9,20,'blue','羊毛棚','织布机','织了一半的毯子绷在架子上。边上用粉笔画了十二道杠，划掉了九道。'),
     ('room.dog_house','ranch',54,20,'red','牧犬小屋','旧奖牌','「牧场接力，第二名。」背面刻着一行小字：「第一名是风，不算数。」'),
     ('room.cheese_house','ranch',42,12,'blue','奶酪坊','身高刻度','门框上一道一道的刻痕，最高的那道旁边写着：「爸爸，出海前量的。」'),
+    # 潮汐道馆的水上场馆：灯塔东边，波浪形的屋顶（gym_plans.py）。
+    ('room.tide_gym','tide_town',39,29,'gym_tide','潮汐道馆','潮位表',
+     '表上每一格都圈着时间。最下面一行写着：「退潮走石头路，涨潮坐木筏。急的人等水，不急的人听水。」'),
 ]
 # 运行时下标表：REGION_IDS[z] 是第 z 个区域的稳定 ID，REGION_INDEX 反查。
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
@@ -203,8 +208,8 @@ ROOMS = [(Z(parent),*rest) for _,parent,*rest in ROOM_TABLE]
 # Arena geometry shared by walking, encounters and the room renderer.
 # Checkpoints are ordered from the entrance to the stage as (column, row).
 GYM_ROOMS = {
-    'room.wind_gym': dict(width=25, entry=17, checkpoints=((9,14),(17,10)), stage=(16,5)),
-    'room.maple_gym': dict(width=25, entry=17, checkpoints=((17,14),(9,10)), stage=(10,5)),
+    # 重做过的三座：平面图、机关和摆设都在 gym_plans.py。
+    **PLANS,
     'room.sandstone_gym': dict(width=27, entry=19, checkpoints=((8,16),(20,11)), stage=(19,5)),
     'room.deepwood_gym': dict(width=25, entry=18, checkpoints=((14,15),(6,10)), stage=(8,5)),
     'room.fog_gym': dict(width=27, entry=18, checkpoints=((21,15),(13,10)), stage=(13,5)),
@@ -256,7 +261,8 @@ LINKS = [(Z(a),Z(b),name,*ends) for a,b,name,*ends in [
 # 合并后这里自动生效（test_chapter5_world.Layout 里有一条在那之前跳过的测试）。
 if 'clock_district' in REGION_INDEX:
     LINKS.append((Z('cliff_wind'),Z('clock_district'),'雷雨栈桥',*SOUTH))
-FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(39,31,4)]
+# 潮汐道馆门前（39,31）空一格，篱笆从旁边接着排。
+FENCES = [(24,25,5),(36,25,5),(26,18,4),(35,18,4),(22,31,4),(41,31,3)]
 
 
 def cell(pos):
@@ -288,9 +294,10 @@ def gates():
         for source,dest,(x,y),landing in [(a,b,*ends),(b,a,*ends[::-1])]:
             result[source].append(dict(x=x,y=y,to=dest,landing=landing,name=name,kind='gate'))
     for i,(z,x,y,kind,name,*_) in enumerate(ROOMS):
-        entry_y=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i],{}).get('entry',7)
-        result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(5,entry_y),name=name,kind='door'))
-        result.append([dict(x=5,y=entry_y+1,to=z,landing=(x,y+1),name='出门',kind='exit')])
+        gym=GYM_ROOMS.get(REGION_IDS[OUTDOORS+i],{})
+        entry_y,door=gym.get('entry',7),gym.get('door',5)
+        result[z].append(dict(x=x,y=y+1,to=i+OUTDOORS,landing=(door,entry_y),name=name,kind='door'))
+        result.append([dict(x=door,y=entry_y+1,to=z,landing=(x,y+1),name='出门',kind='exit')])
     return result
 
 
@@ -494,8 +501,11 @@ def landscape(z):
                 pave(x,y+1)
         for y in range(13,15):
             pave(43,y)
-        for y in range(29,39):
+        for y in range(30,39):
             pave(35,y)
+        # 潮汐道馆门前的路，接到灯塔旁的主路和去渡口的小路。
+        for x in range(32,40):
+            pave(x,30)
         for x in range(28,33):
             pave(x,32)
     if ZONES[z].get('layout')=='station':
@@ -603,14 +613,16 @@ FURNITURE = [
      ('饭盆',7,6,2,1,'盆底写着「大麦」。旁边的小碗写着「白糖，路过可以吃」。')],
     [('奶酪架',7,3,3,2,'圆奶酪一排排摆着，每一块都插着小旗，写着能吃的日子。'),('奶桶',1,3,1,3,'木桶外面结着一层小水珠，凉丝丝的。'),
      ('小饭桌',7,6,3,1,'三副碗筷，一副扣着。桌角压着一沓画满风筝的纸。')],
+    [],  # 潮汐道馆：摆设在 gym_plans.py。
 ]
 
 
 # Keep the original inspectable props in the side bays and the lobby.
 for room,gym in GYM_ROOMS.items():
-    if room=='room.wind_gym':
-        continue
     i=ROOM_POS[room]
+    if 'plan' in gym:
+        FURNITURE[i]=gym['props']
+        continue
     left,right,lobby=FURNITURE[i]
     FURNITURE[i]=[
         (left[0],1,3,*left[3:]),
@@ -626,17 +638,23 @@ def interior(i):
     entry_y=GATES[OUTDOORS+i][0]['y']
     rows=[list(row) for row in ['#'*width]*3+['#'+'.'*(width-2)+'#']*(entry_y-3)+
           ['#####.'+'#'*(width-6),'#'*width]]
-    if gym:
+    if gym and 'plan' in gym:
+        rows=[list(row) for row in gym['plan']]
+    elif gym:
         for opening,row in gym['checkpoints']:
             rows[row]=['#']*width
             rows[row][opening]='.'
     for _,x,y,w,h,_ in FURNITURE[i]:
         for v in range(y,y+h):
             rows[v][x:x+w]=['#']*w
+    inspect=gym.get('inspect',(3,gym['entry']-1)) if gym else (5,2)
+    if gym and 'plan' in gym:
+        rows[inspect[1]][inspect[0]]='#'
+    # 平面图就是 rows，不用再发一份；摆设的说明走 FURNITURE。
+    shown={k:v for k,v in gym.items() if k not in ('plan','props','inspect')} if gym else {}
     return dict(rows=[''.join(row) for row in rows],furniture=[f[:5] for f in FURNITURE[i]],
                 buildings=[],gates=GATES[OUTDOORS+i],item=item,style=kind,home=z,
-                inspect=(3,gym['entry']-1) if gym else (5,2),
-                **({'gym':gym} if gym else {}))
+                inspect=inspect,**({'gym':shown} if gym else {}))
 
 
 MAPS, SITES=map(list,zip(*(landscape(z) for z in range(OUTDOORS))))

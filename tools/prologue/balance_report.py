@@ -15,7 +15,7 @@ from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, sc
 from encounter import curve, member
 from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
 from journey import SPOTS, MAPLE_GYM
-from trials import POWER, opposing_side
+from trials import GYM_RULES, POWER, opposing_side, opposing_teams
 from wild import wild_health, ally_foe
 from roster import PARTNERS, PROJECT
 
@@ -81,6 +81,11 @@ def opponents(s, coop=False):
     return opposing_side(s, s.get('power', POWER[s['kind']]), coop)
 
 
+def teams(s, coop=False):
+    """对手方的所有席位（枫桥双胞胎是两席），和 trials.Trial 一样。"""
+    return opposing_teams(s, s.get('power', POWER[s['kind']]), coop)
+
+
 def battle_cases(seeds):
     cases = []
     # 野外：随行伙伴 + 1~2 只本地伙伴，对当地常见种。
@@ -116,13 +121,13 @@ def battle_cases(seeds):
         for lead in STARTERS[:4]:
             p = team(lead, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}', seeds=seeds,
-                              parties=[p, opponents(s)], terrain=s.get('terrain', ''),
+                              parties=[p, opponents(s)], terrain=s.get('terrain', ''), gym=GYM_RULES.get(k, ''),
                               phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
         if s['kind'] in ('boss', 'legend', 'gym'):
             p = team('charmander', lv, mates, max(1, lv-1))
             q = team('squirtle', lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds, partner_cards=False,
-                              parties=[p, q, opponents(s, True)],
+                              parties=[p, q, opponents(s, True)], gym=GYM_RULES.get(k, ''),
                               terrain=s.get('terrain', ''),
                               phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
     cases += maple_cases(seeds)
@@ -158,9 +163,9 @@ RIVAL_LEVELS = (10, 9)
 def maple_cases(seeds, site=None):
     s = dict(MAPLE_GYM, id='maple', **(site or {}))
     lv = min(level_cap(2), s['level'])
-    # 双人道馆永远是合作（2v1，不发伙伴牌）。
-    foes = [opponents(s, True)]
-    common = dict(seeds=seeds, terrain=s.get('terrain', ''), phase='', partner_cards=False)
+    # 双人道馆永远是合作（对面双胞胎各一只，2v2，不发伙伴牌）。
+    foes = teams(s, True)
+    common = dict(seeds=seeds, gym=GYM_RULES['maple'], terrain=s.get('terrain', ''), phase='', partner_cards=False)
     cases = []
     for n, lead in enumerate(STARTERS[:4]):
         friend = STARTERS[(n+1) % 4]

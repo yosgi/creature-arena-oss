@@ -12,6 +12,7 @@ import {signCard,minimap,regionMap} from './signs.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
 // 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
+import * as gyms from './gyms.js'
 import * as actions from './actions.js'
 import * as pad from './pad.js'
 // 商店面板、背包（道具、选用的球、衣柜）、HUD 上的效果倒计时（shop.js）。
@@ -462,6 +463,7 @@ function promptNear(x,y) {
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
+  for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,reach,
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
@@ -683,7 +685,7 @@ export function mount(ui, transmit, message, sound, icon) {
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
-  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -784,6 +786,7 @@ export function update(s,me) {
   lastWarp=a.warped
   updateLife(a)
   skills.update(a,beep)
+  gyms.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   if(a.trip)tripUpdate(a.trip)
   gymGreeting(a.gymGreeting)
@@ -871,6 +874,9 @@ export function tap(e) {
   if(!view || !state) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
+  if(gyms.steering(state.scene)) return send('move',[x,y])
+  const device=gyms.tapped(state.scene,x,y)
+  if(device) return send('gym',device)
   if(state.scene.lines[seat]) {
     const {x:a,y:b}=state.scene.lines[seat]
     if(fishing.active()) return

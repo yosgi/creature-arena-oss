@@ -29,6 +29,13 @@ COOP_TUNING={
 }
 
 
+# 馆主战的场地规则（scripts/battle/gym_rules.gd）：涨潮、换风、抢便当。只有这几场有，别的对战一律没有。
+GYM_RULES={'tide':'tide','tide_rematch':'tide','wind':'wind','wind_rematch':'wind','maple':'bento'}
+# 对面也是两个人一起上的道馆：第二席的伙伴、等级，以及两只各分到多少生命预算和攻击倍率。
+# 枫桥的双胞胎一人一只（阿穗的炽枫鹿、阿麦的枫铃鼠），互相喂便当；数值由 balance_report.py --only=maple 校准。
+TWINS={'maple':dict(form='mapleling',level=12,health=(.42,.42),strength=(1.0,1.0))}
+
+
 def coop_budget(spot,power):
     """合作时首领的生命倍率预算（未乘 COOP_HEALTH）：首领自己 + 后备 + 原来的第二席帮手。"""
     return power+len(spot.get('bench',[]))+spot.get('ally_power',ALLY_POWER)
@@ -54,6 +61,16 @@ def opposing_side(spot,power,coop):
         for form in spot.get('bench',[]):
             out.append(unit(opponent(form,spot.get('bench_level',spot['level']))))
     return out
+
+
+def opposing_teams(spot,power,coop):
+    """对手方的所有席位：平时只有一席；双胞胎道馆合作时一人一席、各出一只。"""
+    twin=TWINS.get(spot.get('id')) if coop else None
+    if not twin:
+        return [opposing_side(spot,power,coop)]
+    budget=coop_budget(spot,power)
+    return [[dict(unit(opponent(form,level),budget*twin['health'][n]),strength=twin['strength'][n])]
+            for n,(form,level) in enumerate(((spot['form'],spot['level']),(twin['form'],twin['level'])))]
 
 
 def set_parties(game,parties):
@@ -91,6 +108,11 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
             health = coop_budget(site, power) * site.get('coop_health', COOP_TUNING.get(site['id'], COOP_HEALTH))
             strength = site.get('coop_strength', COOP_STRENGTH)
             foes = [(form, level, health)]
+            twin = TWINS.get(site['id'])
+            if twin:
+                budget = coop_budget(site, power)
+                strength = max(twin['strength'])
+                foes = [(form, level, budget*twin['health'][0]), (twin['form'], twin['level'], budget*twin['health'][1])]
         else:
             foes = [(form, level, power)] + [(m, site.get('bench_level', level), 1) for m in site.get('bench', [])]
     own = sum(rating(mon, form) * (1 if n == 0 else .55) for n, mon in enumerate(teams))
@@ -118,14 +140,16 @@ class Trial:
             self.foe=opponent(spot['form'],spot['level'])
             power=spot.get('power',POWER[spot['kind']])
             if field.helped(spot['id']):power*=.75
-            # 合作时对面只有这一只首领（2v1），不再加后备和第二席帮手。
-            parties.append(opposing_side(spot,power,self.coop))
+            # 合作时对面只有这一只首领（2v1），不再加后备和第二席帮手；双胞胎道馆例外，两人各出一只（2v2）。
+            parties.extend(opposing_teams(spot,power,self.coop))
         self.game=Match([],field.solo or not team,opponents=['coop'] if self.coop else [],
                         gates=[])
         set_parties(self.game,parties)
         if self.coop:
             # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。
             self.game.spec['partner_cards']=False
+        if spot['id'] in GYM_RULES:
+            self.game.spec['gym']=GYM_RULES[spot['id']]
         if spot.get('stand'):
             # 剧情战：打不倒对面，撑到援军来一起把它逼退（scripts/battle/story_stand.gd）。援军不进任何人的队伍。
             form,level=spot['stand']

@@ -1,4 +1,4 @@
-import {gymSign} from './places.js'
+import {drawsSpot} from './gyms.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
@@ -247,37 +247,6 @@ export function trackedFootprints(art,c,trip,me,actors) {
   }
 }
 
-function tideStage(art,u,v) {
-  const {rect,oval}=art
-  oval(u,v+13,54,22,'#203d3b70')
-  rect(u-49,v-22,98,38,'#5a665d')
-  rect(u-47,v-23,94,36,'#97a994')
-  rect(u-43,v-20,86,30,'#b9c4a4')
-  for(const dx of [-39,39]){
-    rect(u+dx-2,v-36,4,42,'#6c513a')
-    rect(u+dx-2,v-37,4,2,'#ffdb8c')
-    rect(u+dx-8,v-34,16,18,'#287a82')
-    rect(u+dx-8,v-17,16,2,'#f6d89a')
-  }
-  rect(u-30,v-12,60,24,'#544139')
-  rect(u-28,v-16,56,25,'#b37c4c')
-  rect(u-26,v-14,52,20,'#d8ac70')
-  for(let y=v-10;y<v+5;y+=5)rect(u-26,y,52,1,'#bc8a57')
-  rect(u-22,v-11,44,16,'#397276')
-  rect(u-21,v-10,42,14,'#4c9296')
-  rect(u-16,v-7,32,1,'#92c1b0')
-  rect(u-16,v+0,32,1,'#92c1b0')
-  for(const dx of [-27,27]){
-    rect(u+dx-1,v-22,3,15,'#654631')
-    rect(u+dx-2,v-23,5,2,'#ffe7a0')
-    rect(u+dx-1,v+1,3,9,'#654631')
-    rect(u+dx-2,v,5,2,'#ffe7a0')
-  }
-  rect(u-25,v-14,50,1,'#ead098')
-  rect(u-8,v+10,16,3,'#ab774c')
-  rect(u-10,v+13,20,2,'#815840')
-}
-
 // 牧场的阿响和小芒逃跑：沿路线匀速跑，进度按本地时钟算，不跟着快照一顿一顿。
 const flights=new Map()
 function flight(flee,t,late) {
@@ -315,6 +284,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     const u=s.x*24+12,v=s.y*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
+    // 重做过的道馆：馆主连同登场、输赢的动作都由 gyms.js 画。
+    if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
     if(k==='bridge'){
       const n=s.done?10:trip.building?Math.ceil(10-trip.building*.75):2
@@ -326,11 +297,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         }
       }
       if(s.done)sprite(ids.machop,u+42,v+20,2,'Walk',.78)
-    }
-    const tideGym=k==='tide'||k==='tide_rematch'
-    if(tideGym){
-      tideStage(art,u,v)
-      gymSign(c,u,v-64)
     }
     if(k==='school'||k==='desk'){
       for(const a of k==='school'?[-30,25]:[0]){
@@ -499,16 +465,14 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
           for(let j=0;j<7;j++)rect(u-30+j*9,v-2+6*Math.sin(j*9+t),6,1,'#c4faff')
         }
         if(boss)glow(u,v-12,32+3*bob,s.kind==='legend'?'#eebdff77':'#ffb05755')
-        const px=u+slide-(tideGym?12:0), py=v+bob*2-(tideGym?6:0)
+        const px=u+slide, py=v+bob*2
         sprite(ids[s.form],px,py,s.kind==='gym'||k==='lamplight'&&s.fed?face(px,py):slide>0?6:2,slide?'Walk':'Idle',scale)
         if(k==='ranch_sheep' && d<115)drawEmote(c,EMOTES.sleep,px,py,t,25)
         if(k==='lamplight' && s.fed && d<105)drawEmote(c,EMOTES.heart,px,py,t,36)
-        if(tideGym)art.hero(6,u+15,v-7,face(u+15,v-7),null,.9)
         for(const [i,look] of (s.trainers||[]).entries()){
           const x=u+29+i*29,y=v-6
           art.hero(look,x,y,face(x,y),null,.95)
         }
-        if(k==='wind'||k==='wind_rematch')art.hero(9,u+29,v-6,face(u+29,v-6),null,.95)
         if(k==='school') {
           c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText('…',u+12,v-37+bob*2)
         }

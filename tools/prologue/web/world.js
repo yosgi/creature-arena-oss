@@ -13,6 +13,8 @@ import * as actions from './actions.js'
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
 import {watchCast,speakerMarks} from './talk.js'
+// 重做过的道馆：外观、房间、机关和馆主（gyms.js）。
+import * as gyms from './gyms.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
@@ -111,10 +113,11 @@ function show(R) {
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
-  R.roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
+  R.roomImage=gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
   R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
-  if(map.gym) {
+  if(R.gym) R.lights=gyms.lights(map)
+  else if(map.gym) {
     const {entry,checkpoints,stage}=map.gym
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
@@ -272,7 +275,7 @@ const landscape = {
   light:[54,777,281,477], mill:[416,772,313,482], station:[755,775,499,479]
 }
 const architecture = {
-  gym_wind:'hall',gym_maple:'dojo',gym_deepwood:'hall',gym_sandstone:'temple',
+  gym_deepwood:'hall',gym_sandstone:'temple',
   city_gym:'clock',gym_gorge:'dojo',city_hall:'hall',city_exchange:'temple',
   city_market:'bakery',city_arcade:'photo_studio',city_row:'clock',
   red:'bakery',blue:'herbalist',clocktower:'clock'
@@ -342,6 +345,7 @@ function prop(R,kind,n) {
   const img = bake(288,280,c => {
     c.scale(2,2)
     c.translate(72,128)
+    if(gyms.facade(art,c,kind)) return
     const painted=scenery(c,kind,z,n)
     if(painted){
       if(kind==='red'||kind==='blue'){
@@ -414,8 +418,6 @@ function prop(R,kind,n) {
 const cache=new Map()
 let arrivalAt=0
 const GYM_SPECTATORS={
-  'room.wind_gym':['pidgey','spearow','butterfree','doduo','farfetchd'],
-  'room.maple_gym':['oddish','bellsprout','pidgey','kakuna','venonat'],
   'room.sandstone_gym':['sandshrew','diglett','geodude','graveler','onix'],
   'room.deepwood_gym':['gloom','venonat','zubat','ekans','bellsprout'],
   'room.fog_gym':['krabby','shellder','marill','seel','slowpoke'],
@@ -914,7 +916,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(indoor) rect(0,0,w,h,'#122631')
   c.translate(-x,-y)
   const budget=()=>built===0 || (built<6 && performance.now()-frameStart<6) ? (built++,true) : false
-  if(indoor) c.drawImage(R.roomImage,0,0)
+  if(indoor) { c.drawImage(R.roomImage,0,0); gyms.ground(art,c,R,s.scene,view,t) }
   else for (let j=Math.floor(y/pixels);j<Math.min(height,y+h)/pixels;j++)
     for (let i=Math.floor(x/pixels);i<Math.min(width,x+w)/pixels;i++) {
       // 每帧只现画预算内的几块，其余先铺底色、由空闲预取补上（离镜头近的先画）。进区域淡入的暗幕下
@@ -979,7 +981,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
       const key=kind+'-'+z+'-'+n
       if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
-      if(kind==='city_gym'||kind.startsWith('gym_')) gymSign(c,u-48,v-28)
+      if(kind==='city_gym'||kind.startsWith('gym_')) { gyms.breathe(art,c,kind,u,v,t); gymSign(c,u-48,v-28) }
       if(shake) for(let k=0;k<5;k++) oval(u+Math.sin(k*73+t*4)*17,v-32+((t*46+k*19)%32),2,1,'#fff095')
       if (kind==='mill') {
         c.save()
@@ -1035,6 +1037,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  const words=gyms.draw(art,cast?.art||art,c,objects,R,s,view,pos,me,t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1091,7 +1094,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
     // 随行伙伴的位置在 frame 里推进好了，这里只画。
     const follower=fresh[i] && companions.get('f'+i)
-    if(follower) {
+    if(follower && !(R.gym && gyms.helping(s.scene,i))) {
       const [px,py]=follower.pos
       const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
@@ -1181,6 +1184,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
+  words?.()
   // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t,R,co,target)
   const tv=document.documentElement.classList.contains('tv')

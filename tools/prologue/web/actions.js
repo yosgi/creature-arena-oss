@@ -90,6 +90,8 @@ export const OFFER_KINDS = {
   inspect: { verb: '查看', icon: 'look', shape: 'desk', color: 'item' },
   furniture: { verb: '查看', icon: 'look', shape: 'furniture', color: 'item' },
   door: { verb: '进门', icon: 'door', shape: 'tile', color: 'item' },
+  gym: { verb: '', icon: 'pick', shape: 'ring', color: 'item' },
+  apprentice: { verb: '对话', icon: 'talk', shape: 'ring', color: 'talk' },
   route: { verb: '前往', icon: 'door', shape: 'ring', color: 'item' },
   glint: { verb: '调查', icon: 'pick', shape: 'ring', color: 'item' },
   tree: { verb: '摇树', icon: 'tree', shape: 'prop', color: 'item' },

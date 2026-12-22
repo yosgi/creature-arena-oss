@@ -4,6 +4,7 @@ extends SceneTree
 # godot --headless --path . -s tools/prologue/balance_probe.gd -- <cases.json> <out.json>
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
+const GymRules = preload("res://scripts/battle/gym_rules.gd")
 
 const STEP := 0.075
 const LIMIT := 480.0
@@ -73,6 +74,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 	var enemy: String = "b1" if coop else "opponent"
 	if str(c.get("terrain", "")) != "":
 		runner.apply_opening_terrain(c.terrain, enemy)
+	if str(c.get("gym", "")) != "":
+		runner.sim.gym = GymRules.create(str(c.gym))
 	for side in sides:
 		# 野外对战（wild）的对手没有训练家，不开出牌 AI（和 referee.gd 一致）。
 		if side == enemy and bool(c.get("wild", false)):

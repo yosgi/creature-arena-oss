@@ -52,6 +52,8 @@ from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
+# 重做过的道馆：机关、学员、馆主登场（gyms.py）。放在 Expedition 前面。
+from gyms import Gyms
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
@@ -176,7 +178,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(Gyms, Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -233,6 +235,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
+        self.init_gyms()
     def populate_wild_day(self,z):
         """Generate one shared population for a game date, without guaranteed species."""
         spots = spread(z, POPULATION, self.rng)
@@ -477,6 +480,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.grace[i] = max(self.grace[i], self.now + 10)
         self.changes[i] += 1
         self.results[i] = None
+        self.gym_result(i)
         if done and done.get('tideStory'):
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
@@ -611,6 +615,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
+        walls.update(self.gym_walls(z))
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
@@ -697,6 +702,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if kind=='spot':return self.inspect(i,obj)
         if kind=='sign':return self.read_sign(i,obj)
         if kind=='skill':return self.use_skill(i,obj)
+        if kind=='gym':return self.gym_arrive(i,obj)
         if kind=='gate':
             return self.cross(i,obj)
         if kind in ('talk','counter'):
@@ -811,6 +817,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if line and line['phase']=='fight' and action not in ('fish','reel'):
             # 拉线时只收按住 / 松开和剪线，走路、对战、交谈都不打断它。
             return
+        if self.gym_act(i,action,value):return
         if action=='joinWild':return self.join_wild(i,value)
         if action=='fish':
             return self.life.fish(self,i,value)
@@ -1029,8 +1036,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch4()
         self.tick_ch5()
         self.tick_lake()
+        self.tick_gyms()
         for i,p in enumerate(self.players):
-            if self.lake_rides[i]:
+            if self.lake_rides[i] or self.gym_held(i):
                 continue
             x,y = p['pos']
             z=p['region']
@@ -1178,7 +1186,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                                difficulty(self,i,m['key'],m['level'],health=health,strength=strength,ally=with_ally)])
         gain=self.gains[i] if self.gains[i] and self.now-self.gains[i][1]<8 else None
         ally=self.nearby_wild_fight(i)
-        return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
+        return dict(kind='field', joinWild=dict(id=ally.game.id,name=FORMS[ally.target['key']]) if ally else None, wild=nearby, gymStaff=list(self.gym_staff(i)), gym=self.gym_scene(i), gymGreeting=self.gym_greeting(i), gain=gain, trip=self.trip_view(i),book=self.books[i].copy(),
                     events=[e if e and self.now-e[0]<1.6 and self.players[n]['region']==z
                             else None for n,e in enumerate(self.events)],
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],

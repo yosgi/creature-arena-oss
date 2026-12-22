@@ -735,15 +735,11 @@ function arenaFloor(art,x,y,w,h,tint) {
 }
 
 const GYM_FACADES={
-  gym_wind:['#c7bea1','#6b7d76','#456d70','#eed49b'],
-  gym_maple:['#c89e7c','#775247','#9c473f','#ffe19c'],
   gym_sandstone:['#c7aa80','#866749','#a47852','#f3d495'],
   gym_deepwood:['#a3b086','#566d52','#42664d','#dfd696'],
   gym_gorge:['#9a97ab','#535971','#494567','#e6d495'],
 }
 const GYM_INTERIORS={
-  'room.wind_gym':{wall:'#526a64',stone:'#819b8c',floor:'#437c7e',trim:'#e1c780',glass:'#93c5c6',motif:'chime'},
-  'room.maple_gym':{wall:'#665049',stone:'#a28976',floor:'#825048',trim:'#e6b67a',glass:'#dc9a78',motif:'leaf'},
   'room.sandstone_gym':{wall:'#695744',stone:'#ad9876',floor:'#8e694f',trim:'#edd4a0',glass:'#d7ae79',motif:'stone'},
   'room.deepwood_gym':{wall:'#425f54',stone:'#7e927a',floor:'#4b775e',trim:'#d4d79b',glass:'#98c092',motif:'vine'},
   'room.fog_gym':{wall:'#596779',stone:'#758391',floor:'#447180',trim:'#d2b68b',glass:'#7ab4c4',motif:'clock'},
@@ -832,8 +828,6 @@ function gymCourt(art, colors, x, y) {
 // Stand offsets are relative to the arena center. Practice offsets are in
 // tiles, relative to the entrance and then to each trainer checkpoint.
 const GYM_LAYOUTS={
-  'room.wind_gym':{stands:[[-89,-6,[4,4,3]],[87,7,[4,3,4]]],practice:[[[-3,'spar'],[5,'right']],[[5,'left']],[[-4,'spar'],[5,'right']]]},
-  'room.maple_gym':{stands:[[-88,9,[3,4,4]],[91,-12,[4,4,4]]],practice:[[[7,'left']],[[-5,'spar'],[5,'right']],[[-5,'left'],[5,'spar']]]},
   'room.sandstone_gym':{stands:[[-87,5,[4,4,4,3]],[84,-4,[3,3,4]]],practice:[[[-3,'left'],[7,'spar']],[[6,'right']],[[-5,'spar'],[4,'left']]]},
   'room.deepwood_gym':{stands:[[-82,-9,[3,4,3]],[91,12,[4,4,3,4]]],practice:[[[6,'spar']],[[-5,'left'],[5,'spar']],[[4,'right'],[10,'left']]]},
   'room.fog_gym':{stands:[[-92,10,[4,4,3,4]],[83,2,[3,4,3]]],practice:[[[-3,'spar'],[6,'right']],[[-6,'left']],[[-4,'right'],[6,'spar']]]},
