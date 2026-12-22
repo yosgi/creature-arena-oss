@@ -661,8 +661,8 @@ class Client(unittest.TestCase):
           const box=[1,2,3,4,5,6,7,8,9], rules={max:12,confirmLevel:15}
           console.log(JSON.stringify([f.duplicates(book,box,[0],{},rules),f.duplicates(book,box,[0],{4:'x'},rules),
             f.duplicates(book,box,[0],{},{max:2,confirmLevel:15}),f.duplicates(book,[6],[0],{},rules)]))""")
-        # 异色的 b 留下，所以 Lv.4、Lv.8 的都算重复。
-        self.assertEqual([[2, 3, 9, 4, 1], [2, 3, 9, 1], [2, 3], []], r)
+        # 队伍里的 a 是 Lv.5、留下的异色 b 是 Lv.2：箱里比它们等级高的不勾（放生收不回来）。
+        self.assertEqual([[2, 9], [2, 3, 9], [2, 9], []], r)
 
     def test_page_turn_in_bulk_mode_focuses_a_partner_not_the_release_button(self):
         """批量放生时翻页：手柄默认焦点给这一页第一只能选的，不给金色的「放生所选」。"""

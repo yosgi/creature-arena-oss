@@ -461,7 +461,8 @@ function halves(merged, one, two, f1) {
   const a = f1?.pos?.[one?.me], b = f1?.pos?.[two?.me]
   if (merged && a && b) {
     const dx = b[0] - a[0]
-    if (!wasMerged) swapped = dx < 0
+    // 刚合屏：开着菜单的留在原来那半边（分屏时 1P 左、2P 右），不跳走（评审 R5-28）。
+    if (!wasMerged) swapped = !one.menu && !two.menu && dx < 0
     else if (!one.menu && !two.menu && (swapped ? dx > SWAP_AT : dx < -SWAP_AT)) swapped = !swapped
   }
   wasMerged = merged
@@ -612,7 +613,7 @@ function coreFrame(apis, ss, merged, shared, tags) {
       prompts: merged ? both('act', '') : { [s.me]: s.act || '' },
       focus: merged ? both('focus', null) : { [s.me]: s.focus || null },
       talks: merged ? [ss[0].talk, ss[1].talk] : [s.talk] }
-    if (merged) return { ss: s, cam: { ...cam, split: true, clip: i === 1 } }
+    if (merged) return { ss: s, cam: { ...cam, split: true, clip: i === 1 }, shared: i === 1 && hostCore.indoorShared(s) }
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam }
   })

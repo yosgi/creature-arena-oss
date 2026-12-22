@@ -1148,11 +1148,20 @@ let bulk=null, ask=null, askNonce=Math.floor(Math.random()*2147483646)
 let crewHold=0
 function crewSync(){
   const a=state?.scene?.trip
+  if(a && freed && !($('fieldSheet')?.open && $('crew'))) lateFreed(a.released)
   if(!a || !$('fieldSheet')?.open || !$('crew') || $('crew').dataset.key===crewKey(a,state.scene.book))return
   if(performance.now()<crewHold)return
   crewBusy=0
   crewFreed(a.released)
   partyPage()
+}
+// 结果回来之前就把面板关了：说一声，有伙伴进化照样演一遍（评审 R5-27）。正忙着别的就先等着。
+function lateFreed(done){
+  if(!done || done.id===freed.was || done.ids.join()!==freed.ids.join())return
+  if(state.scene.kind!=='field' || document.querySelector('dialog[open]') || storyActive())return
+  freed=null
+  toast(freedLine(done,k=>map.forms[k]))
+  if(done.growth.some(r=>r.evolved))evolve(done)
 }
 // 放生的结果回来了：留在电脑箱，说一声谁长大了，可以接着放下一批。只认自己刚发的那一次。
 function crewFreed(done){
@@ -1195,7 +1204,8 @@ export function duplicates(book,box,team,locked,rules){
   const keep=new Map(), rank=n=>{const m=book[n];return [team.includes(n)||!!locked[n]?1:0,m.shiny?1:0,m.level,m.xp||0]}
   const better=(a,b)=>{const x=rank(a),y=rank(b);for(let k=0;k<x.length;k++)if(x[k]!==y[k])return x[k]>y[k];return false}
   for(const n of [...team,...box]){const f=book[n].form;if(!keep.has(f)||better(n,keep.get(f)))keep.set(f,n)}
-  return box.filter(n=>keep.get(book[n].form)!==n && !locked[n] && !precious(book[n],rules)).sort((a,b)=>book[a].level-book[b].level).slice(0,rules.max||12)
+  // 比留下的那只等级还高的不勾（队伍里的、异色的优先留下，等级可能更低）：放生收不回来（评审 R5-26）。
+  return box.filter(n=>keep.get(book[n].form)!==n && book[n].level<=book[keep.get(book[n].form)].level && !locked[n] && !precious(book[n],rules)).sort((a,b)=>book[a].level-book[b].level).slice(0,rules.max||12)
 }
 function crewPress(e){
   // 「换位 / 换下谁」点一行就会发操作，不拦重画；其余情况点一行只改本页的菜单或勾选。
@@ -1408,7 +1418,7 @@ function partyPage(){
         '<button id="bulkTwins" data-key="bulkTwins">选重复的</button>'+
         '<button id="bulkGo" data-key="bulkGo"'+(bulk.size?' class="gold"':'')+'>放生所选</button><button id="bulkCancel" data-key="bulkCancel">取消</button>'
       $('bulkTwins').disabled=busy||!twins.length
-      $('bulkTwins').onclick=()=>{bulk=new Set(twins);said='每种留下最强的一只；异色和高等级的没有选';partyPage()}
+      $('bulkTwins').onclick=()=>{bulk=new Set(twins);said='每种留一只；更强的、异色和高等级的没有选';partyPage()}
       $('bulkGo').disabled=busy||!bulk.size
       $('bulkGo').onclick=()=>askRelease([...bulk].sort((x,y)=>x-y))
       $('bulkCancel').onclick=()=>{bulk=null;said='';crewFocus='bulkRelease';partyPage()}
@@ -1550,7 +1560,8 @@ function showCrew(){
   crewShown=''
   menu=crewView=-1
   pick=null
-  bulk=ask=freed=null
+  bulk=ask=null
+  if(freed)freed.multi=false   // 重新打开时结果还没回来：回来照样说一声，不再接着多选
   said=''
   partyPage()
 }

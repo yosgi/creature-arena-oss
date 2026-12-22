@@ -798,10 +798,10 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
     out.push(['rideMain',left.shift()])
     if(had && !r.chip) r.chip=had
   }
-  // 骑着马的时候，副键一定留给「下马」：不然身边有两件事就下不来。
+  // 骑着马的时候，副键留给「下马」：不然身边有两件事就下不来。只有投球不让（骑着也能投，评审 R5-30）。
   const off=left.findIndex(o=>o.what==='off' && o.form==='land')
   if(off>0 && r.primary!=='ride') left.unshift(...left.splice(off,1))
-  if(left.length && (!r.chip || off>=0 && r.primary!=='ride' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
+  if(left.length && (!r.chip || off>=0 && r.primary!=='ride' && r.chip!=='throw' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
     r.chip='rideSide'
     out.push(['rideSide',left[0]])
   }

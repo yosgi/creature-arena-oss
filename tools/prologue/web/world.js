@@ -1281,7 +1281,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     }])
   })
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
-  life.residents(art,objects,s.scene.people,pos[me],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  const together=indoor && !!cam?.split && !!pos[1-me]
+  life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -1325,7 +1326,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv,room)
   })
   if(!indoor)asideMist(c,me,view,t)
-  const arrived=arrivals.get(me) ?? arrivalAt
+  // 两人共一张小屋子的画面：屋里已经有人看着，后进来的不再盖一次淡入。
+  const arrived=together ? Math.min(...[me,1-me].map(i=>arrivals.get(i) ?? Infinity)) : arrivals.get(me) ?? arrivalAt
   if(t-arrived<.32) {
     c.globalAlpha=clamp(1-(t-arrived)/.32,0,1)
     rect(x,y,w,h,'#132b33')

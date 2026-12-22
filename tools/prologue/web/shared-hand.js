@@ -64,6 +64,22 @@ export class SharedHand {
     this.root = document.createElement('section')
     this.root.id = 'sharedControls'
     this.root.hidden = true
+    // 按着牌的时候不重画：能量、血量一秒变好几次，按下和松开之间换掉按钮，浏览器就不算点击（评审 R5-23）。
+    this.held = false
+    this.root.onpointerdown = () => {
+      this.held = true
+      const end = () => {
+        removeEventListener('pointerup', end, true)
+        removeEventListener('pointercancel', end, true)
+        // 点击紧跟在松开之后，等它处理完再补上错过的重画。
+        setTimeout(() => {
+          this.held = false
+          if (this.data) this.render()
+        }, 0)
+      }
+      addEventListener('pointerup', end, true)
+      addEventListener('pointercancel', end, true)
+    }
     // 单人放大战场时左边的一栏：对手、队友此刻场上的伙伴和剩下的时间（合屏、半边屏幕时样式里收起）。
     this.info = document.createElement('section')
     this.info.id = 'battleInfo'
@@ -75,6 +91,7 @@ export class SharedHand {
     this.key = ''
     this.data = null
     this.infoKey = ''
+    this.held = false
     this.root.remove()
     this.info.remove()
   }
@@ -179,6 +196,7 @@ export class SharedHand {
     return box
   }
   render() {
+    if (this.held) return
     const chosen = this.cards.find(card => card.id === this.selection)
     const layout = faceKeys(this.cards, this.page)
     const key = JSON.stringify([keyName('A'), this.selection, layout.page, this.playable, this.data?.energy, this.data?.roster,

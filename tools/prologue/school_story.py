@@ -48,7 +48,7 @@ TOGETHER, STAY = 'together', 'stay'
 CHOICES = {TOGETHER: '一起放学', STAY: '留下来看门'}
 
 LEVEL = 11
-POWER = 2.3
+POWER = 1.4             # 陪它玩的一场：照普通首领（2.3）打，同级的队伍多半一路输
 # 课桌面前站的格子（桌子在它上面一格）、五张画像的中线（像素）、窗户在第几列、最后一间教室的门。
 DESK_AT = tuple((x, y) for y in (11, 14) for x in (12, 15, 18))
 FRAME_X = tuple(28*TILE+14+35*n for n in range(5))
@@ -126,7 +126,7 @@ def register(j):
     """登记地点。除了 'school' 都是 transient：不算进路牌上的调查进度。"""
     spot = j.spot
     # wild：旧存档里在雾松林收服的耿鬼，补 bond 时按这片区域认（release.stamp_bonds）。
-    spot(GHOST, SCHOOL, 40, 11, '阿影', 'boss', 'gengar', LEVEL, terrain='ice', power=POWER, no_catch=True, wild=FOREST)
+    spot(GHOST, SCHOOL, 40, 11, '阿影', 'boss', 'gengar', LEVEL, terrain='ice', power=POWER, coop_strength=1.1, no_catch=True, wild=FOREST)
     outdoors = ((KEEPER, 28, 17, '阿影'), (BELL, 36, 18, '旧铃'), (SWING, 25, 17, '歪掉的秋千'), (TREE, 25, 14, '刻着身高线的老树'))
     indoors = (*((k, x, y, '课桌') for k, (x, y) in zip(DESKS, DESK_AT)),
                (FRAMES, 31, 8, '五张画像'), (LIGHT, 25, 4, '窗边的光'), (SHUT, 37, 4, '最后一间教室的门'),

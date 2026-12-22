@@ -1595,7 +1595,11 @@ function shapeBattle() {
   if ((document.body.dataset.battle || '') === shape) return shape
   slotCache = null
   if (shape) document.body.dataset.battle = shape
-  else delete document.body.dataset.battle
+  else {
+    // 转成竖屏：牌改由战场画布自己画，网页这一份要收走，不然停在画面上挡着（评审 R5-24）。
+    delete document.body.dataset.battle
+    if (document.body.dataset.sharedBattle !== '1') sharedHand.clear()
+  }
   return shape
 }
 addEventListener('resize', () => { shapeBattle(); engine.update() })

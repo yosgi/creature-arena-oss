@@ -1395,6 +1395,27 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
   body[data-battle=side] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
 }
+/* 矮屏（横着的手机、小窗口）：收紧每一块，四张牌都要点得到，不用在面板里滚（评审 R5-25）。 */
+@media(max-height:620px) {
+  body[data-battle=side] #sharedControls { padding:7px }
+  body[data-battle=side] #sharedControls .shared-hand-header { margin-bottom:4px }
+  body[data-battle=side] #sharedControls .shared-roster { margin-bottom:5px; gap:4px }
+  body[data-battle=side] #sharedControls .shared-mon { padding:3px 4px; gap:1px }
+  body[data-battle] #sharedControls .shared-card { min-height:52px; padding:5px 6px; gap:2px }
+  body[data-battle] #sharedControls .shared-card[data-kind="signature"] { min-height:44px; gap:3px 6px }
+  body[data-battle=stack] { --strip:134px }
+  body[data-battle=stack] #sharedControls .shared-mon { padding:3px 6px; gap:1px }
+}
+@media(max-height:430px) {
+  body[data-battle=side] #sharedControls .shared-mon > small { display:none }
+  body[data-battle=side] #sharedControls .shared-mon .shared-avatar { width:26px; height:26px }
+  body[data-battle=side] #sharedControls .shared-mon strong { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  body[data-battle=side] #sharedControls .shared-card { min-height:44px; font-size:13px }
+  body[data-battle=side] { --edge:6px }
+  body[data-battle=side] #battleInfo { padding:7px; gap:5px }
+  body[data-battle=side] #battleInfo .battle-side { padding:3px 6px; grid-template-columns:32px minmax(0,1fr) }
+  body[data-battle=side] #battleInfo .shared-avatar { width:32px; height:32px }
+}
 body[data-battle=stack] #sharedControls > .shared-hand-hint { grid-area:3/2; align-self:center; font-size:12px }
 body[data-battle=stack] #sharedControls > .shared-roster { grid-area:3/1/4/3; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(0,1fr) }
 body[data-battle=stack] #sharedControls .shared-mon { grid-template-columns:36px minmax(0,1fr); column-gap:8px; align-items:center }

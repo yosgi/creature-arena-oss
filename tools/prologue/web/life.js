@@ -134,9 +134,10 @@ export function details(art,c,scene,z,positions,t) {
 }
 
 // wet：雨有多大，下大了街上的人会撑伞。hop(名字)：这个人刚开口时抬高几像素（speakers.js）。
-export function residents(art,objects,people,me,t,wet=0,hop=()=>0) {
+// near：看着这个画面的人在哪儿（两人共一张画面时两个都给），居民转向离得最近的那个。
+export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
   for(const [n,name,look,i,j,shop,direction,moving] of people) {
-    const u=i*24+12,v=j*24+12
+    const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
       art.hero(look,u,v-hop(name),face,moving?t*6:null,1)

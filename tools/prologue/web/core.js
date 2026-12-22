@@ -25,6 +25,7 @@ export function mergeable(a, b) {
   return z >= 0 && z === b.state.players[b.me].region && (!indoor(z) || world.wholeRoom(z)) &&
     a.state.players[b.me].region === z && b.state.players[a.me].region === z
 }
+export const indoorShared = s => indoor(s.state.players[s.me].region)
 // 主机插值后的位置（按座位），合屏换边用。
 export const positions = () => world.couchPos
 
@@ -88,9 +89,10 @@ export function render(seats, keep = []) {
     const { state: s, me, at } = v.ss
     arrive(s, me)
     track(me, s.players[me].region)
-    list.push({ s, me, at, rect: v.rect, cam: v.cam })
+    // 同一间小屋子合成一张：只画 1P 那份，2P 用同一个镜头（评审 R5-29）。
+    if (!v.shared) list.push({ s, me, at, rect: v.rect, cam: v.cam })
   }
-  for (const me of [...want.keys()]) if (!list.some(v => v.me === me) && !keep.includes(me)) release(me)
+  for (const me of [...want.keys()]) if (!seats.some(v => v?.ss.me === me) && !keep.includes(me)) release(me)
   if (!ready || !list.length) {
     if (!blank) {
       const g = board.getContext('2d')
@@ -105,7 +107,7 @@ export function render(seats, keep = []) {
   if (interval > 0 && interval < 250 && !document.hidden) world.fx.frame((performance.now() - now) / list.length)
   return seats.map(v => {
     if (!v) return null
-    const me = v.ss.me, view = world.viewOf(me)
+    const me = v.ss.me, view = world.viewOf(v.shared ? 1 - me : me)
     return { view: entered.has(me) ? view : null, pos: world.couchPos, z: entered.get(me) ?? -1 }
   })
 }
