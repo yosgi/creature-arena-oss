@@ -5413,7 +5413,9 @@ func _on_partner_support(ev: Dictionary) -> void:
 		_fx.spawn_plus(pos + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.7)
 	elif show_shield:
 		_fx.spawn_dome(pos + Vector2(0, -BODY_HEIGHT), 38.0, SHIELD_COLOR, 0.6)
-	_spawn_ref(BattleText.loc_ref("partner.%s" % profile_id), _body(v, 4.0), col, 27.0, 1.0)
+	# 城都家族的伙伴技能没有单独的 partner.* 名字，直接用招式名，免得把 key 原样飘出来（电龙来帮忙时就会看到）。
+	var support_key := "partner.%s" % profile_id
+	_spawn_ref(BattleText.loc_ref(support_key) if Loc.has_key(support_key) else BattleText.move_ref(profile_id, _cfg), _body(v, 4.0), col, 27.0, 1.0)
 
 
 func _on_partner_skill(ev: Dictionary) -> void:
