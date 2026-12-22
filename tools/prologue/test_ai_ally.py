@@ -116,6 +116,15 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             self.play('challenge', self.ident-1)
             self.assertEqual(f.fights[0].seats, [0, 1], outcome)
 
+    async def running(self, f, match):
+        # 战斗名额可能还被上一条测试正在收尾的对战占着，那一拍不会开新进程：等名额空出来。
+        for _ in range(200):
+            if match.process:
+                return match.process
+            await asyncio.sleep(.05)
+            await f.advance(0)
+        self.fail('战斗进程一直没有起来')
+
     async def test_real_battle_runs_to_the_end(self):
         f = self.open()
         self.play('challenge', self.ident)
@@ -123,7 +132,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         match.spec['parties'][1][0].update(health=3, strength=.2)  # 不痛，一定打得赢
         self.play('load')
         await f.advance(0)
-        proc = match.process
+        proc = await self.running(f, match)
         frame = match.frame(0)
         self.assertTrue(match.joined)
         self.assertEqual(frame['state']['mode'], '2v1')
@@ -158,7 +167,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
         match.join_party[0]['health'] = 3
         self.play('load')
         await f.advance(0)
-        proc = match.process
+        proc = await self.running(f, match)
         self.play('mount', match.id)
         played = False
         for _ in range(1500):
@@ -192,7 +201,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             if hits:
                 hit = max(hits)
                 break
-        proc = match.process
+        proc = await self.running(f, match)
         self.play('retreat')
         await f.advance(0)
         if proc:
