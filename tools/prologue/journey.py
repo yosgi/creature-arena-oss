@@ -1111,11 +1111,21 @@ class Expedition(Release):
         if not team or self.solo or self.offline[j]:
             if duel and self.offline[j] and not self.solo:return self.notice(i,'等好友回来再约战吧。')
             return self.begin_trial(i,key,team,rival2,rival3)
-        if self.invite and self.invite['until']>self.now:return self.notice(i,'还有邀请在等待回应。')
+        v=self.invite
+        if v and v['until']>self.now:
+            # 两个人都想一起打同一场：不用再等谁点接受。
+            if v['host']!=i and v['id']==key:return self.reply(i,[v['ticket'],True])
+            return self.notice(i,'还有邀请在等待回应。')
         self.ticket+=1
         self.invite=dict(host=i,id=key,ticket=self.ticket,until=self.now+35,rival2=rival2,rival3=rival3,
                          name=DUELS[key]['name'] if duel else '共同挑战 · '+SPOTS[key]['name'])
         self.notice(i,'邀请已送到。')
+        # 对话开着时邀请条是藏起来的。同伴正和同一个人说话就先收起来；在说别的，就提醒一句。
+        if self.panel[j]:
+            if self.panel[j][0]==key:
+                self.panel[j]=None
+                self.changes[j]+=1
+            else:self.notice(j,'同伴邀请你：'+self.invite['name']+'。说完话就能回应。')
 
     def reply(self,i,value):
         v=self.invite

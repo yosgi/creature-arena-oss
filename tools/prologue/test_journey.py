@@ -404,6 +404,28 @@ class Journey(unittest.TestCase):
         self.assertEqual(f.results[0]['coins'],40)
         self.assertIsNone(f.results[0]['badge'])
 
+    def test_invite_reaches_a_partner_who_is_talking(self):
+        """同伴正和同一位馆主说话：邀请一到就收起对话；说着别的只提醒，对话不断。"""
+        f=self.f
+        f.panel[0]=('tide',901)
+        self.do('tide','coop',1)
+        self.assertIsNone(f.panel[0])
+        f.act(1,'reply',[f.invite['ticket'],False])
+        f.panel[0]=('road',902)
+        self.do('tide','coop',1)
+        self.assertEqual(('road',902),f.panel[0])
+        self.assertIn('同伴邀请你',f.notices[0][1])
+
+    def test_both_asking_for_the_same_fight_starts_it(self):
+        f=self.f
+        self.do('tide','coop',1)
+        f.request(1,'tide',True)
+        self.assertFalse(any(f.fights),'自己再点一次不算接受')
+        f.request(0,'tide',True)
+        self.assertIsNotNone(f.fights[0])
+        self.assertIs(f.fights[0],f.fights[1])
+        self.assertIsNone(f.invite)
+
     def test_solo_and_ai(self):
         f=game(True)
         f.now=60
