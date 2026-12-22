@@ -7,6 +7,7 @@ import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
 import {umbrella} from './weather.js'
+import {spot as townSpot, orangeTag} from './town.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -336,13 +337,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       tideStage(art,u,v)
       gymSign(c,u,v-64)
     }
-    if(k==='hollow'){
-      // 老枫树的树洞：獾挡在洞口，救出来之后洞里露出一窝软草。
-      rect(u-30,v-70,22,74,'#5b3b2a');rect(u-28,v-70,6,74,'#8a5a3a')
-      oval(u-19,v-30,8,12,'#1d1410')
-      if(s.done)oval(u-19,v-24,6,4,'#d9b860')
-      for(let j=0;j<5;j++)oval(u-19+Math.sin(j*2)*22,v-84+Math.cos(j*3)*8,16,11,['#c9532a','#e39a35','#a8382a'][j%3])
-    }
     if(k==='lake_shore' && s.rainbow){
       c.save()
       c.globalAlpha=.64
@@ -356,6 +350,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       }
       c.restore()
     }
+    if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{
       // ---- 第二章 ----
@@ -378,6 +373,8 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
           line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
         }
+        // 网角上挂着一枚小标签。
+        orangeTag(art,u+21,v-12)
         art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
         art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
         return
@@ -409,51 +406,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         if(s.photo)frame(u+8,'#e8c069','#8fb7c4','#d8605a')
         return
       }
-      if(k==='old_mailbox'){
-        rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
-        rect(u-8,v-14,16,3,'#4a8a7a');oval(u+4,v-4,1.5,1.5,'#d9a13b');return
-      }
-      if(k==='ticket_window'){
-        rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
-        rect(u-16,v-34,32,6,'#b2462e');rect(u-4,v-12,8,3,'#f6e6c2');return
-      }
-      if(k==='platform_bench'){
-        rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
-        if(trip.evidence?.length)for(const [n,h] of trip.evidence.entries())rect(u-10+n*10,v-14,7,5,h==='mailbox'?'#f5dca1':'#e8742c')
-        return
-      }
       if(k==='letter_pile'){
         for(let j=0;j<6;j++)rect(u-14+(j%3)*9,v-6-Math.floor(j/3)*5,9,5,j%2?'#f5e6c8':'#e8d6b0')
         rect(u-3,v-14,8,5,'#fff6dc');oval(u+1,v-12,1.5,1.5,'#b2462e')
         return
       }
-      if(k==='lost_prints0'||k==='lost_prints1'){
-        pawPrints(art,u,v,s.angle)
-        return
-      }
-      if(k==='xiaoman'||k==='xiaoman_tent'||k==='tent_keeper'){
-        art.hero(k==='tent_keeper'?7:5,u,v,0,null,.95)
-        return
-      }
-      if(k==='hatch_nest'){
-        oval(u,v,16,7,'#6b4a2e');oval(u,v-2,13,5,'#d9b860')
-        if(trip.eggs?.shelter!=='hatched'){oval(u,v-7,6,8,'#ffffff');oval(u-2,v-10,2,2,'#f6c8a8')}
-        else sprite(ids.nestkeeper,u,v-4,2,'Idle',.55)
-        return
-      }
-      if(k==='ticket_booth'){
-        rect(u-14,v-30,28,30,'#352536');rect(u-12,v-28,24,26,'#2f6b5e');rect(u-9,v-24,18,9,'#bfe6e0')
-        rect(u-16,v-34,32,6,'#b2462e');return
-      }
-      if(k==='station_bench'){
-        rect(u-16,v-10,32,4,'#985337');rect(u-16,v-16,32,3,'#985337');rect(u-14,v-6,3,6,'#352536');rect(u+11,v-6,3,6,'#352536')
-        return
-      }
-      if(k==='honey'){
-        rect(u-6,v-40,12,40,'#5b3b2a');for(let j=0;j<3;j++)oval(u-2+j*2,v-22+((t*6+j*7)%14),1.5,2.5,'#f2b34a')
-      }else if(k==='fruit'){
-        oval(u,v-3,11,6,'#985337');for(const [dx,dy] of [[-5,-7],[0,-9],[5,-7]])oval(u+dx,v+dy,3.5,3.5,'#d9433a')
-      }else if(s.kind==='elite' && !s.form){
+      if(s.kind==='elite' && !s.form){
         if(s.stage===0)footprints(art,c,s,u,v,1,false)
         const near=s.stage===3?Math.max(0,Math.min(1,(190-d)/70)):0
         if(near>0){
@@ -501,7 +459,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
       }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
-      }else if(k!=='honey'&&k!=='fruit'){
+      }else{
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }
     }])

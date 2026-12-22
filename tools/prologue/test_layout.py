@@ -23,8 +23,7 @@ import spacing
 from spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
 
 # 只有这间屋子允许非对战的剧情点彼此靠近（屋子太小）。对战地点在这里照样要守规矩。
-CRAMPED = {(Z('room.maple_station'), frozenset(pair)) for pair in
-           [('chestnut', 'ticket_window'), ('old_mailbox', 'platform_bench'), ('old_mailbox', 'door0')]}
+CRAMPED = set()
 # 废网与泉眼相邻，渡口仍留在可以骑乘的栈道上。
 CRAMPED.update((Z('starfall_lake'),frozenset(pair)) for pair in
                [('lake_net','pier'),('lake_shore','spring'),('lake_shore','ford')])
@@ -34,8 +33,7 @@ NEVER_TOGETHER = {frozenset(pair) for pair in [('village', 'valley_granny'), ('v
 CRAMPED_FLOOR = 2
 # 这次挪过的点（地图分开那一轮）：除了间距，还要逐个确认落在能走、走得到的格子上。
 MOVED_SPOTS = ['ho-oh', 'tide_rematch', 'lamplight', 'mew', 'nest', 'flute',
-               'wind_rematch', 'spring', 'ford', 'ticket_booth', 'afeng', 'letter_pile', 'tent_keeper',
-               'hatch_nest', 'suyan', 'taiyi', 'wujian', 'lan']
+               'wind_rematch', 'spring', 'ford', 'letter_pile', 'suyan', 'taiyi', 'wujian', 'lan']
 MOVED_SIGNS = ['mist_pines', 'north_wind', 'ranch', 'starfall_lake', 'fog_woods']
 
 
@@ -68,7 +66,7 @@ def points():
             continue
         battle = s['kind'] in spacing.BATTLE_KINDS or k in spacing.DUEL_SPOTS
         out[z].append(('spot', k, (s['x'], s['y']), battle, k))
-        extra = {'road': [ROAD_AWAKE], 'hollow': [(s['x']+2, s['y'])]}.get(k, [])
+        extra = {'road': [ROAD_AWAKE]}.get(k, [])
         out[z] += [('spot', f'{k}@{q}', tuple(q), True, k) for q in extra]
         if k == 'raikou':
             out.update({w: out[w]+[('spot', 'raikou@storm', STORM_SPOT, True, k)] for w in STORM_ZONES if w != z})
@@ -201,7 +199,6 @@ class Separation(unittest.TestCase):
         self.assertIn(ROAD_AWAKE, battle_cells(Z('windmill_meadow')))
         self.assertIn(tuple(TRAILS['elite9'][2]), battle_cells(Z('tide_town')))
         self.assertIn((SPOTS['tide']['x'], SPOTS['tide']['y']), battle_cells(Z('tide_town')))
-        self.assertIn((SPOTS['afeng']['x'], SPOTS['afeng']['y']), battle_cells(SPOTS['afeng']['z']))
         self.assertIn((SPOTS['rival2']['x'], SPOTS['rival2']['y']), battle_cells(SPOTS['rival2']['z']))
 
 

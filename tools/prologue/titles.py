@@ -22,6 +22,7 @@ TITLES = {
     'shipwreck_bay': dict(title='烧起来的渔村', hint='暴鲤龙为什么这么生气？', art='fire', done=('bay',)),
     'red_rock_valley': dict(title='没有影子的村庄', hint='这里的傍晚，好像特别长。', art='village', done=('village',)),
     'mist_pines': dict(title='数到十', hint='旧校舍里，有谁还躲着没出来。', art='school', done=('school',)),
+    'maple_bridge': dict(title='红叶列车', hint='呜——下一站，想去哪儿玩？', art='train', done=()),
     'north_wind': dict(title='断桥', hint='对岸的雪人，一天比一天多。', art='bridge', done=('bridge',)),
 }
 # 刚到时先替客户端留住对话这么久（秒），等它报「标题卡在了」；它在期间每隔一会儿再报一次，断线了就自然过期。

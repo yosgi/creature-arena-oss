@@ -21,7 +21,7 @@ export const COAST_ZONES = ['rocky_shore', 'tide_town', 'white_sand', 'shipwreck
 //   flag    [trip 里的路径, 值]；值写 true 表示「为真即可」
 //   badge   结算里拿到了徽章
 //   button  当前剧情点的按钮里有这个命令（比如 'fight'：到了要动手的那一步）
-//   mine    trip 里这个路径的值等于自己的座位号（比如第一章 escort 的第二项：小枫跟着谁）
+//   mine    trip 里这个路径的值等于自己的座位号（比如 escort 的第二项：跟着谁）
 // 选情绪：这是个暖心的游戏，拿不准就用 warm，或者不写这一行（保持区域音乐）；查线索用 mystery；
 // 恶作剧、捉迷藏用 playful；真的不对劲才用 uncanny；离别和失去用 sad；反派、火场、首领之前用 tense。
 // zone: true 的行是任务状态（整段任务都成立），每次只放 ZONE_MS；mood 为空串表示明确保持区域音乐。
@@ -77,15 +77,8 @@ export const STORY_TRIGGERS = [
   { id: 'valley_home', chapter: 0, when: { point: ['village', 'well', 'valley_enter', 'valley_granny', 'valley_alu', 'valley_kids', 'valley_gu', 'valley_guest', 'valley_note',
     'valley_grave', 'valley_graveside', 'valley_farewell', 'valley_stay', 'valley_send', 'valley_track',
     'valley_door0', 'valley_door1', 'valley_door2', 'valley_door3', 'valley_door4', 'valley_door5'] }, mood: '' }, // 明确保持村子的音乐
-  // ---- 第一章《第一次离开家》 ----
-  { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'warm' }, // 原地绕圈的小伙伴、找伙伴的小满
-  { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'playful' }, // 小小的脚印
-  { id: 'ch1_hatch', chapter: 1, when: { point: ['hatch_nest'] }, mood: 'celebrate' }, // 第一次见证孵化
-  { id: 'ch1_bench', chapter: 1, when: { point: ['station_bench'] }, mood: 'rival' }, // 站台长椅约劲敌战
   // ---- 第二章《被遗弃的伙伴》 ----
-  { id: 'ch2_bench_night', chapter: 2, when: { point: ['platform_bench'], night: true }, mood: 'night' }, // 夜里陪栗子看末班车
-  { id: 'ch2_waiting', chapter: 2, when: { point: ['chestnut', 'platform_bench', 'ahe_mother', 'letter_pile'] }, mood: 'sad' }, // 等车的站台猫、阿禾的最后一封信
-  { id: 'ch2_letters', chapter: 2, when: { point: ['old_mailbox', 'ticket_window'] }, mood: 'mystery' }, // 旧报箱和售票窗口查地址
+  { id: 'ch2_waiting', chapter: 2, when: { point: ['ahe_mother', 'letter_pile'] }, mood: 'sad' }, // 等车的站台猫、阿禾的最后一封信
   { id: 'ch2_morning', chapter: 2, when: { point: ['chestnut_morning'] }, mood: 'warm' }, // 早晨跟上来的栗子
   { id: 'ch2_hound', chapter: 2, when: { point: ['hound'] }, mood: 'tense' }, // 末班车前的巷尾犬
   // ---- 第三章《我们开始不一样了》 ----
@@ -128,7 +121,6 @@ export const STORY_TRIGGERS = [
   { id: 'fog_apart', chapter: 4, when: { region: ['fog_woods'], flag: ['fog', 2] }, mood: 'uncanny' }, // 城外雾林：两人走散、还没重逢（fog_story.fog_level）
   // ---- 任务状态（zone）：整段任务期间都成立的条件。放在最后，剧情点和种类兜底都优先；
   //      每次进区域或刚结束一个剧情点后只放 ZONE_MS（约 90 秒），之后回到区域音乐，免得一首循环十几分钟。 ----
-  { id: 'ch1_escort', chapter: 1, zone: true, when: { flag: ['escort.0', 'mapleling'], mine: 'escort.1' }, mood: 'rival' }, // 带走失的小枫回帐篷（只给带着它的人）
   { id: 'ch4_chase', chapter: 4, zone: true, when: { flag: ['chapter4.hold', 'chasing'] }, mood: 'playful' }, // 托球日：追跑进雾林的初始伙伴（按人）
   { id: 'school_eerie', chapter: 0, zone: true, when: { flag: ['school.mood', 'eerie'] }, mood: 'uncanny' }, // 雾里有人数到九：找到第一次之前
   { id: 'school_play', chapter: 0, zone: true, when: { flag: ['school.mood', 'play'] }, mood: 'playful' }, // 捉迷藏玩开了
@@ -141,8 +133,8 @@ export const STORY_TRIGGERS = [
 // 首领 / 道馆开场短音：spot ID → 章节（决定调性和动机）。传说战另放 legendIntro。
 export const BOSS_STINGS = {
   tide: 0, wind: 0, tide_rematch: 0, wind_rematch: 0, road: 0, bay: 0, school: 0, bridge: 0, north_bird: 0, village: 0, ranch_fraud: 0, lake_net: 0,
-  maple: 1, hollow: 1,
-  afeng: 2, tower_owl: 2, switchyard: 2, hound: 2,
+  maple: 1,
+  tower_owl: 2, switchyard: 2, hound: 2,
   sandstone: 3, deepwood: 3, stele: 3,
   fog_gym: 4, clocktower: 4, fog_swarm: 4, fog_lead: 4,
   canyon_gym: 5, no07: 5,
@@ -276,9 +268,9 @@ export function _resetMemo() { memo.spots = null; memo.point = null; memo.at = 0
 // 服务端提示文字 → 音效。顺序即优先级；都没命中放原来的 notice。
 export const NOTICE_CUES = [
   [/委托已开启|接受.*委托/, 'questAccept'],
-  [/迷路的伙伴回家了|最后一封信读完了|拆穿了|退回 \d+ 金币|小羊回家/, 'questComplete'],
+  [/集章卡盖上了|最后一封信读完了|拆穿了|退回 \d+ 金币|小羊回家/, 'questComplete'],
   [/^(天亮了|镇上的灯亮了)。$/, 'heal'], // 只有睡到早上 / 等到夜里（life.rest）发这两句；第二章的「天亮了。柿子巷口…」是剧情，不算休息
-  [/衣柜 \+|获得时装|收进了纪念册|已加入队伍或寄放/, 'keyItem'],
+  [/衣柜 \+|获得时装|收进了(纪念册|手记)|已加入队伍或寄放/, 'keyItem'],
   [/找到了|精灵球 \+|地图上多了一条路|折给了你/, 'itemGet'],
   [/扑了过来|走了过来，准备挑战你/, 'encounter'],
   [/跑进了草丛/, 'getUp'],
@@ -295,7 +287,7 @@ export function noticeCue(text) {
 
 // 对话逐句的提示音按说话人分三种：旁白（轻）、伙伴（啾啾的滑音）、人（方波哔哔）。
 // names 是伙伴名（map.names / map.forms 的值）；剧情里会说话的伙伴名单另外列上，免得还没加载图鉴时认错。
-const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '小枫', '咩利羊', '小卷', '阿影', '九尾']
+const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '咩利羊', '小卷', '阿影', '九尾']
 export function talkVoice(speaker, names) {
   if (!speaker || speaker === '旁白') return 'narrator'
   if (CREATURE_SPEAKERS.includes(speaker)) return 'creature'

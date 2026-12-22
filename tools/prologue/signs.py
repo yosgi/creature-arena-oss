@@ -8,7 +8,6 @@ from journey import SPOTS, STEPS, heading
 from regions import ZONES
 from lake_story import LAKE
 from fog_story import WOODS
-import chapter1
 import chapter2
 import chapter3
 import chapter4
@@ -134,7 +133,7 @@ class Signposts:
         if flying:
             if not equipped(self,i,'fly'):
                 return self.notice(i, '需要佩戴白羽翅膀才能从地图飞行。')
-        elif origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH:
+        elif not self.town_platform(i) and (origin not in self.signs[i] or dist(p['pos'], sign_center(origin)) > SIGN_REACH):
             return self.notice(i, '靠近已解锁的石碑才能快速旅行。')
         x, y = sign_landing(z)
         # 单人模式的同伴跟着一起走，和过出入口一样。
@@ -176,13 +175,13 @@ class Signposts:
     def goal(self, i):
         """下一个故事目标：{id, name, z, x, y}，目标不在本区时带 via（本区该走的出入口下标）。
 
-        在第一章的区域（含帐篷、道馆）里时，先指第一章的目标；家乡的目标都做完了也接着指第一章。
-        第二章的区域和枫桥站里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标；第四章同理。"""
+        在第一章的区域（含道馆）里时，先指第一章的目标（枫桥道馆）；家乡的目标都做完了也接着指它。
+        第二章的区域里先指第二章的目标；第三章的区域（含两座道馆）里先指第三章的目标；第四章同理。"""
         z = self.players[i]['region']
         home = z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
         ch1, ch2, ch3 = self.ch1_goals(i), self.ch2_goals(i), self.ch3_goals(i)
         ch4, ch5 = self.ch4_goals(i), self.ch5_goals(i)
-        chapter = 2 if z == chapter2.STATION else ZONES[home].get('chapter')
+        chapter = ZONES[home].get('chapter')
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
@@ -199,9 +198,7 @@ class Signposts:
             or (ch5[0] if ch5 else None)
         if not k:
             return None
-        if k in chapter1.GOALS and k not in chapter3.GOALS:
-            k = self.ch1_goal_spot(i, k)
-        elif k in chapter2.GOALS:
+        if k in chapter2.GOALS:
             k = self.ch2_goal_spot(i, k)
         elif k in chapter3.GOALS:
             k = self.ch3_goal_spot(i, k)

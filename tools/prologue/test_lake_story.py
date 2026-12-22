@@ -305,7 +305,7 @@ class Starfall(unittest.TestCase):
             goal=f.view(0)['goal']
             self.assertIsNotNone(goal,order)
             z=f.players[0]['region']
-            if goal['id']=='lost_pup' and goal['z']==z:break
+            if goal['id']=='maple' and goal['z']==z:break
             if goal['id']=='fog_enter' and goal['z']==z:
                 # 城外雾林的故事（test_fog_story）有了结局，回到星落湖接着往下走。
                 order.append('fog')
@@ -441,7 +441,7 @@ class Starfall(unittest.TestCase):
             self.assertNotIn('join',dict(self.open(i,SHORE)['buttons']))
     def test_generic_story_boss_claim_is_shared(self):
         f=self.f
-        key='hollow'
+        key='stele'
         tickets=[]
         for i in (0,1):
             f.seen[i][key]='胜利'

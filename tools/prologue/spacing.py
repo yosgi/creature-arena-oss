@@ -31,7 +31,7 @@ REST = 2
 DETOUR = 1.5
 # 会开打的地点：霸主、道馆、精英（藏身处）、传说，以及约劲敌战的地方。
 BATTLE_KINDS = ('boss', 'gym', 'elite', 'legend')
-DUEL_SPOTS = ('rival2', 'rival3', 'station_bench')
+DUEL_SPOTS = ('rival2', 'rival3')
 
 
 @lru_cache(None)
@@ -170,8 +170,6 @@ def battle_cells(z):
         out.add((s['x'], s['y']))
         if k == 'road':
             out.add(journey.ROAD_AWAKE)
-        elif k == 'hollow':
-            out.add((s['x']+2, s['y']))
     return frozenset(out)
 
 

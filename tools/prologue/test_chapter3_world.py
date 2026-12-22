@@ -266,8 +266,8 @@ class HeartAndRival(Helpers, unittest.TestCase):
         f.finish(0, 'A')
         self.assertEqual('waiting', f.ch3['rival']['state'])
 
-    def test_declined_invite_then_bench_duel_does_not_count(self):
-        """评审 D1：拒绝根桥的邀请后，900 秒内没通关的好友发起长椅约战，不能被记成第二次劲敌战。"""
+    def test_declined_invite_then_plain_duel_does_not_count(self):
+        """评审 D1：拒绝根桥的邀请后，900 秒内没通关的好友发起普通约战，不能被记成第二次劲敌战。"""
         f = field(solo=False)
         win(f, 0, *GYMS)
         self.do(f, 'rival2', 'duel', 0)
@@ -276,7 +276,7 @@ class HeartAndRival(Helpers, unittest.TestCase):
         f.act(1, 'reply', [v['ticket'], False])
         self.assertIsNone(f.invite)
         f.now += 300
-        f.request(1, 'bench_duel')
+        f.act(1, 'duel', None)
         v = f.invite
         self.assertFalse(v['rival2'])
         f.act(0, 'reply', [v['ticket'], True])
