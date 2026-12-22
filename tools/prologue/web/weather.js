@@ -284,11 +284,16 @@ function rain(c, map, view, e, low) {
 function snowfall(c, view, e, low) {
   const { x, y, w, h } = view, { t } = e, n = Math.round(230 * clamp(w * h / 256000, .3, 1.1) * (low ? .5 : 1) * e.wet)
   c.fillStyle = '#fffef7'
-  for (let i = 0; i < n; i++) {
-    const big = i % 5 === 0, v = wrap(pick(i, 71) * 4096 + t * (big ? 46 : 30 + pick(i, 72) * 10), y, h)
-    const u = wrap(pick(i, 73) * 4096 - t * (12 + e.wet * 34) + Math.sin(t * 1.3 + i) * 5, x, w)
+  // 大片、小片各一笔画完。
+  for (const big of [true, false]) {
     c.globalAlpha = big ? .85 : .6
-    c.fillRect(Math.round(u), Math.round(v), big ? 2 : 1, big ? 2 : 1)
+    c.beginPath()
+    for (let i = big ? 0 : 1; i < n; i += big ? 5 : i % 5 === 4 ? 2 : 1) {
+      const v = wrap(pick(i, 71) * 4096 + t * (big ? 46 : 30 + pick(i, 72) * 10), y, h)
+      const u = wrap(pick(i, 73) * 4096 - t * (12 + e.wet * 34) + Math.sin(t * 1.3 + i) * 5, x, w)
+      c.rect(Math.round(u), Math.round(v), big ? 2 : 1, big ? 2 : 1)
+    }
+    c.fill()
   }
 }
 
