@@ -504,7 +504,7 @@ function guests(art, c, objects, north, players) {
     objects.push([y, () => {
       snowman(art, x, y, i + 1)
       // 雪人顶着这位训练家自己的头发和帽子。
-      c.save(); c.beginPath(); c.rect(x - 14, y - 36, 28, 17); c.clip()
+      c.save(); c.beginPath(); c.rect(x - 14, y - 36, 28, 15.5); c.clip()
       art.hero(art.dressed(p.look, p.outfit, p.accessories), x, y - 4, 0, null, .95)
       c.restore()
     }])
