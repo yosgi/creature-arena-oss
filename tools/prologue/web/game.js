@@ -1094,7 +1094,8 @@ function startIntro(a) {
   // 重连、重画界面时战场已经在放，或这一场的过场已经开始了：不再放。
   if (!id || intro.id === id || engine.frame?.classList.contains('active')) return
   const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
-  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel ? (couchSeat === 1 ? 'left' : 'right') : ''
+  // 另一半真的由另一个座位在放时才拼成一幅，否则会缺掉对手那半边。
+  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? (couchSeat === 1 ? 'left' : 'right') : ''
   const pals = side ? state.players : together && other ? [mine, other] : [mine]
   const foeKey = a.key
   const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),

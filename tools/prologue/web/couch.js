@@ -256,6 +256,11 @@ window.couchHost = {
   },
   sound,
   arenas,
+  // 两个座位是不是在同一个房间里、各玩各的角色（同伴是 AI、掉线或在另一台设备上时不是）。
+  paired() {
+    const [one, two] = [0, 1].map(i => guard(() => api(i)?.info()))
+    return !!(one?.joined && two?.joined && one.code === two.code && one.me !== two.me)
+  },
   // 两个座位的过场拼成一幅时对齐用：这一步（key）第一次有座位来问时记下时刻，返回到现在过了多少毫秒。
   introClock(key) {
     if (!introSteps.has(key)) {
