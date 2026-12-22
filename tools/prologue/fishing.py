@@ -7,6 +7,8 @@ TABLE = json.loads((Path(__file__).resolve().parent/'progression.json').read_tex
 TIERS = ('loot', 'common', 'rare', 'very-rare')
 RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}
 KEYS = ('a', 'b', 'x', 'y')
+# 浮漂旁边有看得见的鱼时，这一档有多大几率就是它。
+FAVOUR = .7
 
 
 class Reel:
@@ -67,8 +69,10 @@ def schedule(rng, bait):
     return nibbles, bite, TABLE['window_bait' if bait else 'window']
 
 
-def outcome(rng, bait, coast, night, region=None):
-    """咬钩时决定收获：('loot', 道具, 数量) 或 ('common' / 'rare' / 'very-rare', 物种键, 等级下限, 等级上限)。"""
+def outcome(rng, bait, coast, night, region=None, nearby=()):
+    """咬钩时决定收获：('loot', 道具, 数量) 或 ('common' / 'rare' / 'very-rare', 物种键, 等级下限, 等级上限)。
+
+    nearby：浮漂旁边看得见的鱼 [(稀有档, 物种键)]。各档几率不变，只是这一档更可能是看见的那种。"""
     pool = TABLE['regions'].get(region, {}).get('night' if night else 'day')
     if pool:
         weights = pool.get('weights', TABLE['regional_weights'])['bait' if bait else 'plain']
@@ -85,4 +89,7 @@ def outcome(rng, bait, coast, night, region=None):
         key = rng.choice(TABLE['common']['coast' if coast else 'inland'])
     else:
         key = TABLE['very-rare'][('coast' if coast else 'inland') + ('_night' if night else '_day')]
+    seen = [form for rank, form in nearby if rank == tier]
+    if seen and rng.random() < FAVOUR:
+        key = rng.choice(seen)
     return tier, key, *TABLE['levels']

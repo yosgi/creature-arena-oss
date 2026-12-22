@@ -8,6 +8,7 @@ from life import Life, PEOPLE, PIERS, PASSAGES, GOODS, ITEMS
 import shop
 # 钓上岸的伙伴在岸边等多少秒（progression.json 的 fishing.stay）。
 from fishing import TABLE as FISHING
+import swimmers
 HOOK_STAY = FISHING['stay']
 from regions import FURNITURE
 from roster import PARTNERS, TRAINER_NAMES
@@ -60,6 +61,7 @@ WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ab
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
 WORLD['trainerNames'] = TRAINER_NAMES
+WORLD['swimmers'] = swimmers.SCHOOLS
 WORLD['shopLabels'] = {n+OUTDOORS: label for n, label in shop.LABELS.items()}
 WORLD['signs'] = [list(s) for s in SIGNS]
 # 服装目录（名字、价格、说明）。外观由客户端 art.js 按键名画。

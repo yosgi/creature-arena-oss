@@ -3,6 +3,7 @@ from math import dist, atan2, pi
 from random import Random, SystemRandom
 
 import fishing
+import swimmers
 from field_data import FORMS, partner_rarity
 from regions import OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center, clear, neighbours
 # 商店货架、每日特价、新道具的效果和服装（shop.py）。
@@ -280,7 +281,8 @@ class Life:
             return f.notice(i,'它溜走了。')
         z = line['z']
         coast = z<OUTDOORS and ZONES[z].get('coast', False)
-        catch = fishing.outcome(self.rng,line['bait'],coast,line['night'],REGION_IDS[z])
+        catch = fishing.outcome(self.rng,line['bait'],coast,line['night'],REGION_IDS[z],
+                                swimmers.near(z,line['x'],line['y'],line['night']))
         line.update(phase='fight',catch=catch,sim=fishing.Reel(self.rng,catch[0],line['bait'],now))
 
     def fish(self,f,i,value):

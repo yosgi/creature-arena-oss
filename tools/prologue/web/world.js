@@ -11,6 +11,7 @@ import {createFx,buildingLights} from './fx.js'
 import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
+import * as swimmers from './swimmers.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
@@ -977,6 +978,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 多镜头（主机）按座位取落点圈；单座位照旧只画本页当前那片的。
   const mk=cam ? marks.get(me) : R===cur && marker
   if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
+  if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   if(s.scene.trip)life.landmarks(art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)

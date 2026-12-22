@@ -255,7 +255,9 @@ SPECIES_LEVELS.update(CHAPTER5_LEVELS)
 ROAMING_AGGRESSIVE |= CHAPTER5_AGGRESSIVE
 
 
-EXTRA = {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther','farfetchd'}
+# 星落湖里游着的鱼（swimmers.py）：主游戏的冒险名单里没有，只在湖里看得到、钓得到。
+LAKE_SPECIES = {'goldeen','poliwag','horsea','staryu'}
+EXTRA = LAKE_SPECIES | {'magikarp','raikou','entei','suicune','ho-oh','mew','scyther','farfetchd'}
 
 def species():
     wanted = EXTRA.union(*POOLS, CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, [CHAPTER3_LEGEND],
@@ -264,7 +266,7 @@ def species():
     # 第一～五章的物种（原创的和沿用的）不在主游戏的冒险名单里，只在自由探索里出现。
     active = (set(read('data/adventure_roster.json')) | set(CHAPTER1_SPECIES) | set(CHAPTER2_SPECIES)
               | set(CHAPTER3_SPECIES) | {CHAPTER3_LEGEND} | set(CHAPTER4_SPECIES) | {CHAPTER4_LEGEND}
-              | set(CHAPTER5_SPECIES) | {CHAPTER5_LEGEND} | CHAPTER5_FAMILIES)
+              | set(CHAPTER5_SPECIES) | {CHAPTER5_LEGEND} | CHAPTER5_FAMILIES | LAKE_SPECIES)
     groups, roots, names, first = {}, {}, {}, {}
     for path in ['data/roster_001_151.json', *read('data/roster_expansions.json')['packs']]:
         pack = read(path)

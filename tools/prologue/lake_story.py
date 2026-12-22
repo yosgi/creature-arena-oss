@@ -1,6 +1,7 @@
 """Shared Starfall Lake encounter and a two-way Lapras crossing."""
 from math import dist
 
+import swimmers
 from encounter import member
 from regions import Z, LAKE_SHORE, LAKE_ISLAND, center
 
@@ -247,7 +248,7 @@ class LakeStory:
     def lake_view(self, z):
         if z != LAKE:
             return {}
-        return dict(lakeRides=[
+        return dict(swim=swimmers.active(z, self.life.night(self.now)), lakeRides=[
             [*ride[1],*ride[2],min(1,(self.now-ride[0])/RIDE_TIME)] if ride else None
             for ride in self.lake_rides
         ])
