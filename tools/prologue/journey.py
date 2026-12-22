@@ -14,10 +14,10 @@ from valley_story import STORY as VALLEY_STORY, SPOT_KEYS as VALLEY_SPOTS
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS,partner_rarity
-from encounter import member,reward,capped
+from encounter import member,reward,capped,curve,gain
 from growth import level_cap,legend_level,BENCH_SHARE,CHAMPION_CAP
 import secrets
-from trials import Trial,difficulty,POWER
+from trials import Trial,difficulty,POWER,active_slots
 from formation import suggest,verdict,advice
 from release import Release
 # 第三章由 chapter3.py 接管面板的地点（chapter3 不在模块顶层导入 journey，这里可以直接导入）。
@@ -1151,6 +1151,8 @@ class Expedition(Release):
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
         site=self.north_site(self.eased(site))
+        # 只有初始伙伴出战的那场另有规矩（trials.Trial.member），不动她的伙伴册。
+        if team and not site.get('starter_only'):self.mate_keeps_pace()
         trial=Trial(self,i,site,team)
         trial.rival2=bool(rival2)
         trial.rival3=bool(rival3)
@@ -1333,6 +1335,18 @@ class Expedition(Release):
         cap=self.level_cap(i)
         return dict(id=result_id(),growth=growth,rule=rule,cap=cap,capHint=cap_hint(growth,cap))
 
+    def mate_keeps_pace(self):
+        """单人模式：同行的 AI 同伴跟着你一起长大。她出战的几只不低于你队伍平均等级减一，该进化就进化。
+        她自己每分钟只练一场低级野生，不这样的话越往后越拖后腿，两个人一起上反而更难。"""
+        if not self.solo or not self.books[0] or not self.books[1] or self.ch3_rival_away():return
+        mine=[self.books[0][n]['level'] for n in active_slots(self,0)]
+        level=min(self.level_cap(0),sum(mine)//len(mine)-1)
+        for n in active_slots(self,1):
+            before=self.books[1][n]
+            if before['level']>=level:continue
+            need=curve(before['key'])[level-1]-before['xp']
+            self.settle_growth(1,n,before,gain(before,need,LINES[before['key']],self.level_cap(0),one_level=False))
+
     def grow(self,i,n,target,share=1):
         if share<=0:return self.books[i][n]
         before=self.books[i][n]
@@ -1449,6 +1463,7 @@ class Expedition(Release):
                 self.add_mon(1,member(key,min(5,1+len(book)),z))
                 self.notice(0,'同行的劲敌收服了'+FORMS[key]+'。')
             self.grow(1,self.players[1]['slot'],dict(key=POOLS[z][0],rank=1,level=4))
+            self.mate_keeps_pace()
 
     def trip_action(self,i,action,value):
         if action in ('mark','meet','share') and self.fog_apart():return self.notice(i,fog_story.FAR)

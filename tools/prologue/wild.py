@@ -443,6 +443,7 @@ class Field(Gyms, NorthStory, Reins, Expedition, Signposts, FieldSkills, Chapter
         partner = self.books[i][p['slot']]
         slots=active_slots(self,i)
         ally=self.companion_joins(i)
+        if ally:self.mate_keeps_pace()
         lineup=[unit(partner),ally_foe(m,len(slots),partner['level']) if ally else unit(m,wild_health(len(slots),partner['level']))]
         fight=self.fights[i]=Encounter(partner,m,lineup)
         fight.host=i

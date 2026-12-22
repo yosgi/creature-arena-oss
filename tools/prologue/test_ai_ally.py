@@ -1,7 +1,7 @@
 """单人模式：AI 同伴加入野外对战。Run with python3 -m unittest -v test_ai_ally.py."""
 import unittest
 
-from encounter import Encounter
+from encounter import Encounter, member
 from rooms import Room
 from trials import active_slots
 from wild import HOME, WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
@@ -41,6 +41,21 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
     def play(self, action, value=None):
         g = self.room.game
         g.act(0, dict(rev=g.revision_for(0), action=action, value=value))
+
+    def test_the_companion_grows_with_you(self):
+        """你的队伍长大了，她出战的几只跟到平均等级减一，也会进化；她更强时不动。"""
+        f = self.open()
+        for key in ('pichu', 'marill'):
+            f.add_mon(0, member(key, 9, 9))
+        f.books[0][0] = member(f.books[0][0]['key'], 10, 9)
+        f.mate_keeps_pace()
+        mate = f.books[1][0]
+        self.assertEqual(8, mate['level'])
+        self.assertNotEqual(mate['key'], mate['form'])
+        self.assertEqual(mate['form'], f.players[1]['lead'])
+        f.books[1][0]['level'] = 12
+        f.mate_keeps_pace()
+        self.assertEqual(12, f.books[1][0]['level'])
 
     def test_companion_fights_from_the_start(self):
         f = self.open()
