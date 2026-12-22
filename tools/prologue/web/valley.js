@@ -631,7 +631,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     const nuzzle = pet && !lying ? Math.sin((t - pet.start) * 6) * .05 : 0
     fox(art, c, ids, fu, fv + 5, face, t, { moving, lying, lit, strength: weak, tilt: nuzzle, flower })
     if (v.phase === 'rest') wear(c, fu - 22, fv + 27, 0)
-    if (pet) hand(art, c, players[pet.seat], fu, fv, lying, t - pet.start, lit)
+    if (pet) hand(art, c, players[pet.seat], fu, fv, lying, t - pet.start, pet.seat)
   }])
   mark('九尾', fu, fv + 5, 38)
   lastFox = [fu, fv]
@@ -658,8 +658,13 @@ function drift(c, G, t, phase) {
   wear(c, G.x - 9 * side - 6 + Math.sin(k * 7) * 5, G.y + 16 + k * 14, 0)
 }
 // 摸头：一只手来回抚过，冒出几点暖光；墓边是替它拂掉灰。
-function hand(art, c, p, u, v, dust, q, lit) {
-  const x = u + (dust ? -9 : p && p[0] < u ? -5 : 5) + Math.sin(q * 5) * 4, y = v - (dust ? 11 : 20)
+function hand(art, c, p, u, v, dust, q, seat) {
+  const x = u + (dust ? -9 : p && p[0] < u ? -8 : 8) + Math.sin(q * 5) * 3, y = v - (dust ? 8 : 12)
+  // 站在旁边时，从肩膀伸过来一条胳膊，手才不像飘着的。
+  if (p && Math.abs(p[0] - u) < 40 && Math.abs(p[1] - v) < 20) {
+    const sx = p[0] + Math.sign(u - p[0]) * 6, sy = p[1] - 9, n = Math.max(1, Math.ceil(Math.abs(x - sx) / 2))
+    for (const [grow, color] of [[1, '#3a2430'], [0, seat ? '#3f9c93' : '#d9473f']]) for (let k = 0; k <= n; k++) art.rect(Math.round(mix(sx, x, k / n)) - 1 - grow, Math.round(mix(sy, y, k / n)) - 1 - grow, 3 + grow * 2, 3 + grow * 2, color)
+  }
   art.rect(x - 4, y - 2, 7, 5, '#3a2430'); art.rect(x - 3, y - 1, 5, 3, '#f6cba2')
   for (let k = 0; k < 6; k++) {
     const s = (q * .55 + k / 6) % 1
