@@ -293,18 +293,21 @@ class FieldSkills:
         self.notice(i, '在'+where+'找到了'+self.stow(i, item, qty)+'！')
 
     def stow(self, i, item, qty):
-        """把道具放进背包，装满了换成 10 金币。返回实际拿到的「名字 ×数量」。"""
+        """把道具放进背包，放不下的每件换成 5 金币（至少 10）。返回实际拿到的「名字 ×数量」。"""
         if item == 'coins':
             self.life.coins[i] += qty
         else:
             bag, limit = self.life.bags[i], ITEMS[item][1]
             have = bag.get(item, 0)     # 商店道具没拿过时背包里没有这一栏
-            if have >= limit:
-                item, qty = 'coins', 10
-                self.life.coins[i] += qty
-            else:
-                qty = min(qty, limit-have)
-                bag[item] = have+qty
+            fits = max(0, min(qty, limit-have))
+            if fits < qty:
+                coins = max(10, 5*(qty-fits))
+                self.life.coins[i] += coins
+                if not fits:
+                    return ITEM_NAMES['coins']+' ×'+str(coins)
+                bag[item] = have+fits
+                return f'{ITEM_NAMES[item]} ×{fits}（装不下的换成 {coins} 金币）'
+            bag[item] = have+qty
         return ITEM_NAMES[item]+' ×'+str(qty)
 
     # ---- 给客户端 ----

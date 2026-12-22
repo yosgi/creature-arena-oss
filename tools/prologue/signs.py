@@ -179,7 +179,7 @@ class Signposts:
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
-        k = self.ranch_goal(home) or self.lake_goal(home) or k or self.tide_goal(i)
+        k = self.ranch_goal(home) or self.lake_goal(i, home) or k or self.tide_goal(i)
         k = k or next((k for k in GOALS if not self.goal_done(i, k)), None) or (ch1[0] if ch1 else None) \
             or (ch2[0] if ch2 else None) or (ch3[0] if ch3 else None) or (ch4[0] if ch4 else None) \
             or (ch5[0] if ch5 else None)

@@ -358,6 +358,19 @@ class Codec(unittest.TestCase):
             self.assertTrue(all(type(p['region']) is int for p in f.players))
             self.assertTrue(all(type(b['area']) is int for book in f.books for b in book))
 
+    def test_wild_partner_under_a_new_cottage_steps_outside(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = room(folder)
+            f = r.game.field
+            ranch = Z('ranch')
+            m = next(m for m in f.wild.values() if m['region'] == ranch)
+            m.update(pos=center(10, 19), home=center(10, 19))   # 羊毛棚盖在这里
+            self.assertFalse(clear(m['pos'], ranch))
+            saves.checkpoint(r)
+            back = restored(r.path).game.field.wild[m['id']]
+            self.assertTrue(clear(back['pos'], ranch))
+            self.assertTrue(clear(back['home'], ranch))
+
 
 if __name__ == '__main__':
     unittest.main()

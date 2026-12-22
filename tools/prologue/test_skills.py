@@ -288,6 +288,15 @@ class Rules(unittest.TestCase):
             f.tick_skills()
             self.assertEqual(before+qty, f.life.bags[i][item])
 
+    def test_overflow_becomes_coins_instead_of_vanishing(self):
+        f = self.f
+        bag, coins = f.life.bags[0], f.life.coins
+        for have, qty, left, paid in ((8, 10, 15, 15), (15, 10, 15, 50), (15, 1, 15, 10), (5, 10, 15, 0)):
+            bag['ball_crown'], coins[0] = have, 0
+            text = f.stow(0, 'ball_crown', qty)
+            self.assertEqual((left, paid), (bag['ball_crown'], coins[0]), (have, qty))
+            self.assertEqual(paid > 0, '金币' in text)
+
     def test_town_corner_holds_ten_crown_balls(self):
         """潮汐镇右上角那圈树：砍开之前就看得见球，每人进去捡 10 个金冠球，只有一次。"""
         f = self.f

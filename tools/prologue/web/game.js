@@ -1958,7 +1958,7 @@ function padInput(p) {
     watchPadMenu(null)
     padBadges(false)
     padHint(null, '')
-    if (p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press)
+    if (p.nav || p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press, p.nav)
     return
   }
   if (state.fight && engine.frame?.classList.contains('active')) {

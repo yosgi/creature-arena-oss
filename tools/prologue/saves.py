@@ -268,9 +268,9 @@ def restore(r,key):
         m.setdefault('down_by',None)
         if not isinstance(m.get('down_team'),list):m.pop('down_team',None)
         m.setdefault('emote',0)
-        if m['region']==TOWN:
-            m['pos']=town_walkable(m['pos'])
-            m['home']=town_walkable(m['home'])
+        if m['region'] in REMODELED_REGIONS:
+            m['pos']=town_walkable(m['pos'],m['region'])
+            m['home']=town_walkable(m['home'],m['region'])
         f.wild[m['id']]=f.local[m['region']][m['id']]=m
     # 结算画面不存档：读档后趴着的伙伴直接进入 20 秒倒计时，不再等满 DOWN_HOLD。
     for m in f.wild.values():

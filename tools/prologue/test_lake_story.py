@@ -197,6 +197,29 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('晴',f.sky)
 
+    def test_suicune_waits_while_the_players_fetch_a_ball(self):
+        f=self.f
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
+        f.seen[0][LEGEND]='胜利'                      # 已经打赢，没球，还没加入
+        for p in f.players:p.update(region=Z('ranch'),pos=center(32,24))
+        f.tick(.05)
+        self.assertEqual('晴',f.sky)
+        f.players[0].update(region=LAKE,pos=center(*LAKE_SHORE))
+        f.tick(.05)
+        self.assertEqual('小雨',f.sky)
+        self.open(0,LEGEND)
+        self.select(0,'befriend')
+        f.tick(.05)
+        self.assertEqual('晴',f.sky)
+
+    def test_goal_points_at_suicune_once_on_the_island(self):
+        f=self.f
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
+        f.players[0].update(region=LAKE,pos=center(*LAKE_ISLAND))
+        f.players[1].update(region=LAKE,pos=center(*LAKE_SHORE))
+        self.assertEqual(LEGEND,f.goal(0)['id'])
+        self.assertEqual(SHORE,f.goal(1)['id'])
+
     def test_suicune_visibility_after_reload(self):
         from tempfile import TemporaryDirectory
         from test_saves import room, restored
@@ -217,6 +240,23 @@ class Starfall(unittest.TestCase):
             self.assertTrue(back.shared_story_claimed(LEGEND))
             back.sky='晴'
             self.assertFalse(any(s['id']==LEGEND for s in back.spots_for(1,LAKE)))
+
+    def test_rain_returns_after_reload_until_suicune_joins(self):
+        from tempfile import TemporaryDirectory
+        from test_saves import room, restored
+        with TemporaryDirectory() as folder:
+            r=room(folder)
+            f=r.game.field
+            f.tide_story['active']=True
+            f.flags.update({FIRST:'met',NET:'free',LAPRAS:'joined'})
+            f.seen[0][LEGEND]='胜利'                  # 打赢后没来得及邀请就退出
+            f.players[0].update(region=LAKE,pos=center(*LAKE_ISLAND))
+            f.tick(.05)
+            r.save()
+            back=restored(r.path).game.field
+            back.tick(.05)
+            self.assertEqual('小雨',back.sky)
+            self.assertIsNotNone(back.nearest(0,LEGEND))
 
     def test_legacy_lapras_ownership_survives_reload(self):
         from tempfile import TemporaryDirectory

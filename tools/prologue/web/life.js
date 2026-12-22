@@ -566,7 +566,7 @@ function farm(art,c,s,u,v,t,ids,face) {
       kite(art,x,y,t)
     }
     art.hero(art.dressed(s.trainer,s.outfit),u,v,face,null,k==='farm_kid'?.82:.95)
-    if(s.call){
+    if(s.call&&!art.talking){
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
     }
@@ -575,7 +575,7 @@ function farm(art,c,s,u,v,t,ids,face) {
     const scale=size?Math.min(2,30/Math.max(size.width,size.height)):1
     sprite(ids[s.form],u,v,k==='farm_dog'?6:2,'Idle',scale)
     if(s.blanket){oval(u+1,v-8,11,6,'#7b5a86');oval(u+1,v-9,10,5,'#c59ad0');for(const x of [-5,0,5])rect(u+x,v-13,2,8,'#fff1d0')}
-    if(s.call){
+    if(s.call&&!art.talking){
       const y=v-44+Math.abs(Math.sin(t*4))*-5
       rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a');rect(u-3,y+8,6,2,'#253342')
     }

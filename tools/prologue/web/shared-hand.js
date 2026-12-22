@@ -1,6 +1,25 @@
 // Both local seats use the same authoritative card IDs and legal targets.
 // The renderer is used only for the central shared battlefield.
-const face = ['a', 'b', 'x', 'y']
+// 键位和战场里的手柄界面（scripts/ui/pad_battle_hud.gd）同一条规则：跟着牌的种类走，不随手牌位置变。
+// A 换人、B 护盾，其他牌从左到右用 X、Y，放不下时左右键换一组；没有换人或护盾时 A / B 空着。
+const fixed = {swap: 'a', shield: 'b'}
+const free = ['x', 'y']
+export function faceKeys(cards, page = 0) {
+  const keys = {}, rest = []
+  for (const card of cards) {
+    const key = fixed[card.kind]
+    if (card.kind === 'signature') continue
+    if (key && !keys[key]) keys[key] = card
+    else rest.push(card)
+  }
+  const pages = Math.max(1, Math.ceil(rest.length / free.length))
+  page = Math.max(0, Math.min(page, pages - 1))
+  free.forEach((key, i) => {
+    const card = rest[page * free.length + i]
+    if (card) keys[key] = card
+  })
+  return {keys, pages, page}
+}
 const swapKeys = ['a', 'x', 'y']
 const reasonText = {
   insufficient_pokeballs: '能量不足', swap_cooldown: '换人冷却',
@@ -16,6 +35,7 @@ export class SharedHand {
     this.data = null
     this.match = ''
     this.selection = null
+    this.page = 0
     this.key = ''
     this.root = document.createElement('section')
     this.root.id = 'sharedControls'
@@ -35,6 +55,7 @@ export class SharedHand {
     if (!frame?.controls) return
     if (this.match !== frame.id || this.data?.active !== frame.controls.active) {
       this.selection = null
+      this.page = 0
       this.match = frame.id
     }
     this.data = frame.controls
@@ -101,8 +122,8 @@ export class SharedHand {
   }
   render() {
     const chosen = this.cards.find(card => card.id === this.selection)
-    const normal = this.cards.filter(card => card.kind !== 'signature')
-    const key = JSON.stringify([this.selection, this.playable, this.data?.energy, this.data?.roster,
+    const layout = faceKeys(this.cards, this.page)
+    const key = JSON.stringify([this.selection, layout.page, this.playable, this.data?.energy, this.data?.roster,
       this.cards.map(card => [card.id, card.title, card.cost, card.charge,
         card.targets.map(t => [t.target.unit_id, t.name, t.ok, t.reason])])])
     if (key === this.key) return
@@ -177,9 +198,12 @@ export class SharedHand {
       cancel.onclick = () => { this.selection = null; this.render() }
       list.append(cancel)
     } else {
-      normal.forEach((card, i) => {
-        if (i < face.length) list.append(button(card, face[i]))
-      })
+      for (const key of ['a', 'b', 'x', 'y']) if (layout.keys[key]) list.append(button(layout.keys[key], key))
+      if (layout.pages > 1) {
+        const more = text('button', '‹ › 换一组 ' + (layout.page + 1) + '/' + layout.pages, 'shared-cancel')
+        more.onclick = () => this.turn(1)
+        list.append(more)
+      }
       const signature = this.cards.find(card => card.kind === 'signature')
       if (signature) list.append(button(signature, 'LB'))
     }
@@ -202,8 +226,15 @@ export class SharedHand {
     this.send('card', {card_id: id, target: target.target})
     this.render()
   }
-  input(press) {
+  turn(step) {
+    const {page, pages} = faceKeys(this.cards, this.page)
+    if (pages < 2) return
+    this.page = (page + step + pages) % pages
+    this.render()
+  }
+  input(press, nav = null) {
     if (!this.playable) return
+    if (!this.selection && (nav === 'left' || nav === 'right')) this.turn(nav === 'right' ? 1 : -1)
     if (press.lb) {
       this.selection = null
       const signature = this.cards.find(card => card.kind === 'signature')
@@ -221,7 +252,8 @@ export class SharedHand {
       if (index >= 0) this.press(this.selection, index)
       return
     }
-    const card = this.cards.filter(c => c.kind !== 'signature')[face.findIndex(key => press[key])]
+    const {keys} = faceKeys(this.cards, this.page)
+    const card = keys[['a', 'b', 'x', 'y'].find(key => press[key] && keys[key])]
     if (card) this.press(card.id)
   }
 }

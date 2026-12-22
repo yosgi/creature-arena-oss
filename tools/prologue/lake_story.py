@@ -3,7 +3,7 @@ from math import dist
 
 import swimmers
 from encounter import member
-from regions import Z, LAKE_SHORE, LAKE_ISLAND, center
+from regions import Z, LAKE_SHORE, LAKE_ISLAND, cell, center
 
 LAKE = Z('starfall_lake')
 FIRST = 'lake_first'
@@ -74,20 +74,22 @@ class LakeStory:
         return any(row.get(LEGEND) == '胜利' for row in self.seen)
 
     def lake_waiting(self):
-        """拉普拉斯已经同行、水君还没打赢，而且有人在湖区。
-        刚打赢时雨先不停：雨一停水君就走了，来不及邀请它。等它加入，或大家都离开湖区，再放晴。"""
+        """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在湖区。
+        打赢以后雨也不停：雨一停水君就走了。去买球、读档回来都还能邀请它，等它加入才放晴。"""
         # 开局排第一次天气时，故事状态还没建好。
         if not getattr(self, 'tide_story', {}).get('active') or LAPRAS not in self.flags or not any(
                 p['region'] == LAKE for p in self.players[:1 if self.solo else 2]):
             return False
-        raining = isinstance(self.sky_step, tuple) and self.sky_step[1]
-        return not self.lake_cleared() or raining and not self.shared_story_claimed(LEGEND)
+        return not (self.lake_cleared() and self.shared_story_claimed(LEGEND))
 
-    def lake_goal(self, home):
+    def lake_goal(self, i, home):
         """湖区的下一步：水君 → 废网 → 渡口 → 湖心。打赢水君之后才放行去别处的路，所以要一直指到它。"""
         from ranch_story import FRAUD, RANCH
         if home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags or self.lake_cleared():
             return None
+        x, y = cell(self.players[i]['pos'])
+        if home == LAKE and x >= LAKE_ISLAND[0] and LAKE_ISLAND[1] <= y <= LAKE_ISLAND[1]+2 and x < LAKE_ISLAND[0]+6:
+            return LEGEND   # 已经上岛了，就指着水君，别指回岸边的渡口。
         return FIRST if FIRST not in self.flags else NET if NET not in self.flags else SHORE
 
     def migrate_lake_claims(self):
