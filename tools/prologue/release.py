@@ -43,7 +43,8 @@ CONFIRM_LEVEL = RULES['confirm_level']
 assert 0 < SHARE <= 1 and 0 < DECAY <= 1 and 0 <= FLOOR <= 1 and RECOVER > 0 and MAX_IDS >= 1
 # 没有经验表的野外物种：和 encounter.reward 里 rank 0 的野生伙伴一样。
 DEFAULT_BASE = 50
-RULE = '放生时，留在队伍里的伙伴各拿一点经验。一次放得越多、放得越勤，每只给的越少；歇一会儿就恢复。'
+# 一次放生不超过这么多只时，手记里一只写一行。
+LOG_EACH = 3
 # 读档时疲劳层数的上限：decay^64 早就到 floor 了，再大只是坏数据。
 MAX_FATIGUE = 64
 LOCKED = {'starter': '初始伙伴会一直陪着你，不能放生。', 'released': '已经放生了。',
@@ -101,6 +102,8 @@ class Release:
         self.release_fatigue = [[0, 0], [0, 0]]
         # 每人最近一次「先看看能拿多少经验」的报价，确认框用。
         self.quotes = [None, None]
+        # 每人最近一次放生的结果，电脑箱里就地显示（不切到结算画面，才能接着放下一批）。
+        self.releases = [None, None]
 
     def clean_release(self):
         """读档：疲劳坏数据归零、夹到合理范围；放生标记只认 True；初始伙伴不可能是放生了的；
@@ -115,6 +118,7 @@ class Release:
             out.append([min(row[0], MAX_FATIGUE), min(row[1], now)] if ok else [0, 0])
         self.release_fatigue = out + [[0, 0] for _ in range(2-len(out))]
         self.quotes = [None, None]
+        self.releases = [None, None]
         heads = bond_spots()
         for book in self.books:
             for n, m in enumerate(book):
@@ -191,7 +195,7 @@ class Release:
             return '对战中不能放生。'
         if self.results[i]:
             return '先看完结算。'
-        # 钓线还在（等咬钩或拉线中）：放生会弹结算卡，下一个 tick 就把线悄悄收掉、香饵白扔（评审 E6）。
+        # 钓线还在（等咬钩或拉线中）：先把鱼的事做完，免得随行的伙伴中途换了（评审 E6）。
         if self.life.lines[i]:
             return '先收线。'
         return ''
@@ -214,9 +218,7 @@ class Release:
 
     def release_rows(self, team, changes):
         from journey import growth_row
-        lead = team[0]
-        rows = [dict(growth_row(n, b, a, False, n == lead), release=True) for n, b, a in changes]
-        return rows
+        return [growth_row(n, b, a, False, n == team[0]) for n, b, a in changes]
 
     def release(self, i, v):
         """team 操作 ['release', [编号…], (发出时看到的队伍)]：放生。
@@ -275,10 +277,8 @@ class Release:
                                   fatigue=round(self.fatigue(i), 2))
             return
         # ---- 真的放生 ----
-        lines = []
         for n in ids:
             book[n] = dict(book[n], released=True)
-            lines.append(farewell(book[n]))
         self.party[i][:] = team
         self.sync_lead(i)
         for n, before, after_mon in changes:
@@ -286,18 +286,17 @@ class Release:
         self.life.coins[i] += coins
         self.release_fatigue[i] = [round(after, 4), self.now]
         self.stats[i]['released'] = self.stats[i].get('released', 0) + len(ids)
-        for line in lines:
-            self.record(i, line)
+        # 手记只留最近 100 行：一次放很多只时并成一句，不把路上的事挤掉。
+        if len(ids) <= LOG_EACH:
+            for n in ids:
+                self.record(i, farewell(book[n]))
+        else:
+            self.record(i, '%d 只伙伴回到了原野。' % len(ids))
         self.quotes[i] = None
+        # 不动 self.changes：那会让客户端把整个野外界面重建，开着的电脑箱就没了。
         self.want_save = True
-        self.changes[i] += 1
-        first = book[ids[0]]
-        self.results[i] = dict(kind='wildResult', result='release', key=first['form'],
-                               trial='放生 · ' + (FORMS[first['form']] if len(ids) == 1 else '%d 只伙伴' % len(ids)),
-                               farewell=lines, coins=coins,
-                               released=[dict(slot=n, form=book[n]['form'], level=book[n]['level'],
-                                              shiny=bool(book[n].get('shiny'))) for n in ids],
-                               **self.growth_result(i, rows, RULE))
+        # 结果跟着手记数据发回去，电脑箱就地显示；id 让客户端只认自己刚发的这一次。
+        self.releases[i] = dict(ids=list(ids), coins=coins, **self.growth_result(i, rows, None))
 
     def release_view(self, i):
         """手记数据里和放生有关的：每只不能放生的原因、最近一次报价、确认规则。"""
@@ -306,5 +305,5 @@ class Release:
             why = self.lock_reason(i, n)
             if why:
                 locked[str(n)] = why
-        return dict(locked=locked, quote=self.quotes[i],
+        return dict(locked=locked, quote=self.quotes[i], released=self.releases[i],
                     releaseRules=dict(max=MAX_IDS, confirmLevel=CONFIRM_LEVEL))

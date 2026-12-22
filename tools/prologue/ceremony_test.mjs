@@ -14,10 +14,8 @@ assert.deepEqual(rowLines({ old: 'charmander', form: 'charmeleon', gained: 30, f
 assert.deepEqual(rowLines({ old: 'squirtle', form: 'squirtle', gained: 9, fought: false, levelled: false, evolved: false }, name),
   ['杰尼龟 跟队获得了 9 点经验'])
 assert.deepEqual(rowLines({ old: 'squirtle', form: 'squirtle', gained: 0, capped: true }, name), ['杰尼龟 已到等级上限，没有获得经验'])
-// 放生：留在队伍里的直接获得经验，放生后照样可以升级、进化。
-assert.deepEqual(rowLines({ old: 'charmander', form: 'charmeleon', gained: 12, fought: false, release: true, levelled: true, level: 5, evolved: true }, name),
-  ['小火龙 获得了 12 点经验', '小火龙 升到了 Lv.5！', '咦？小火龙 的样子……'])
-assert.deepEqual(pendingEvolutions({ id: 'r1', growth: [{ evolved: true, release: true, form: 'charmeleon' }] }, seenStore(null)).map(r => r.form), ['charmeleon'])
+// 放生后留在队伍里的照样会进化：电脑箱用同一套待播清单。
+assert.deepEqual(pendingEvolutions({ id: 'r1', growth: [{ evolved: true, form: 'charmeleon' }] }, seenStore(null)).map(r => r.form), ['charmeleon'])
 
 // 每份结算只播一次；存储坏了也不出错。
 const box = new Map()

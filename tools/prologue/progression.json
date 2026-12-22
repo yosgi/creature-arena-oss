@@ -25,7 +25,7 @@
     "decay": 0.75,
     "floor": 0.1,
     "recover_seconds": 120,
-    "max_per_call": 12,
+    "max_per_call": 30,
     "coins": 0,
     "confirm_level": 15
   },

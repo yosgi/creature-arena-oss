@@ -132,7 +132,7 @@ export function mark(el) {
   el.classList.add('pad-focus')
   // 同屏模式不移动真实焦点：焦点在两个 iframe 之间跳会触发失焦，清掉另一人按住的键。
   if (!document.documentElement.dataset.couch) el.focus({ preventScroll: true })
-  if (el.closest('#wildList') || !el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (el.closest('#wildList, #guideBody') || !el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 export function marked() {
   return ring && ring.isConnected && visible(ring) ? ring : null

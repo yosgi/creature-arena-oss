@@ -293,7 +293,7 @@ class PartyPage(unittest.TestCase):
 
     def test_no_pages_and_no_key_line(self):
         # 队伍一屏放全，不翻页；面板底下不再写一行操作说明。
-        self.assertIn('if (!crew) paginate(body, fieldUnits(body))', self.read('popup.js'))
+        self.assertIn('if (!flow) paginate(body, fieldUnits(body))', self.read('popup.js'))
         for f in ('game.js', 'style.css', 'tv.css'):
             text = self.read(f)
             self.assertNotIn('data-pad-hint]', text, f)

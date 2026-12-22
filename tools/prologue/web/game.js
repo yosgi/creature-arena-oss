@@ -1060,6 +1060,14 @@ function picker() {
   $('grid').scrollTop = scroll
   on('ok', () => (mine ? send('cancel') : ok(choice)))
 }
+// 播这一次结算里还没看过的进化：结算画面、电脑箱放生以后都用它。
+function evolutions(result) {
+  const queue = ceremony.pendingEvolutions(result, ceremoniesSeen)
+  if (!queue.length) return Promise.resolve()
+  ceremoniesSeen.add(result.id)
+  return ceremony.playAll(queue, { name: field.formName, reduced: reducedMotion(), beep,
+    paint: (c, k) => field.showPortrait(c, k, art.portrait), load: keys => art.loadWild(keys) })
+}
 function growthRows(a) {
   // 旧服务端没有 growth：用 before/after 拼出领队一行。
   if (a.growth) return a.growth
@@ -1071,7 +1079,7 @@ function growthRows(a) {
 }
 function growthRow(r, i) {
   const name = field.formName(r.old)
-  const tag = r.release ? '<em class="role fought">同行</em>' : r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
   const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
   const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
   return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
@@ -1103,8 +1111,6 @@ function wildResult(a) {
     (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
     (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
       (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
-    // 放生：一只一句「○○ 回到了 XX 的原野。」
-    (a.farewell?.length?'<div class="farewell">'+a.farewell.map(line=>'<p>'+line+'</p>').join('')+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+(a.afloat?'没力气了，浮在水面上':'趴在地上了')+'。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
@@ -1183,9 +1189,7 @@ function wildResult(a) {
     if (resultRun?.key===key) return finishAll()
     const queue=pending()
     if (!queue.length) return ok()
-    ceremoniesSeen.add(key)
-    ceremony.playAll(queue,{ name:field.formName, reduced:reducedMotion(), beep,
-      paint:(c,k)=>field.showPortrait(c,k,art.portrait), load:keys=>art.loadWild(keys) }).then(()=>{
+    evolutions({id:key,growth:rows}).then(()=>{
       if (state?.scene.kind==='wildResult' && state.scene.id===a.id) ok()
     })
   })
@@ -1202,7 +1206,7 @@ function paint() {
   if (k === 'lobby') return lobby()
   if (k === 'pick') return picker()
   if (k === 'field') {
-    field.mount(ui, send, toast, beep, art.portrait)
+    field.mount(ui, send, toast, beep, art.portrait, evolutions)
     bindStick()
     return
   }
@@ -1394,6 +1398,7 @@ function menuKey(e, k, root) {
   const cur = root.contains(at) && list.includes(at) ? at : null
   if (ARROWS[k]) {
     const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
+    if (dialog && field.scrollGuide(ARROWS[k], next)) return true
     if (next) pad.mark(next)
     return true
   }
@@ -1496,7 +1501,11 @@ window.onkeydown = (e) => {
   }
   const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
   const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
-  if (turn && turnPopup(pageRoot, turn)) { e.preventDefault(); return }
+  if (turn && (pageRoot.id === 'fieldSheet' && field.turnTab(turn) || turnPopup(pageRoot, turn))) {
+    e.preventDefault()
+    beep(640, 0.04, 0, 0.04)
+    return
+  }
   if (menuKey(e, k, pageRoot)) { e.preventDefault(); return }
   if (directions.includes(k) && $('stick')) {
     e.preventDefault()
@@ -2085,7 +2094,8 @@ function padMenu(root, p) {
     beep(640, 0.04, 0, 0.04)
   } else if (p.nav && cur) {
     const next = pad.step(list, cur, p.nav)
-    if (next) {
+    if (root.id === 'fieldSheet' && field.scrollGuide(p.nav, next)) beep(640, 0.04, 0, 0.04)
+    else if (next) {
       pad.mark(next)
       beep(640, 0.04, 0, 0.04)
     }
@@ -2096,19 +2106,21 @@ function padMenu(root, p) {
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
   const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
-  if ((e.lt || e.rt) && turnPopup(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
+  // LT / RT：有小分页的（队伍和电脑箱、手记）换小分页，别的翻内容。
+  if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
   if (inFieldMenu && (e.lb || e.rb)) {
     field.turnMenu(e.rb ? 1 : -1)
     return beep(640, 0.04, 0, 0.04)
   }
+  if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
   const k = pad.keyName
   // 面板底下不写操作说明，位置留给内容：返回、换页、旋转的键都标在各自的按钮上。
-  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y']]) {
+  if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y']]) {
     const el = $(id)
     if (!el || el.dataset.pad === k(key)) continue
     el.dataset.pad = k(key)

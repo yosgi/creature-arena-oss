@@ -203,23 +203,33 @@ class Batch(unittest.TestCase):
         f = field(9)
         self.assertEqual([0, 1, 2, 3, 4, 5], f.party[0])
         coins = f.life.coins[0]
+        stage = f.changes[0]
         f.act(0, 'team', ['release', [6, 7, 9], f.party[0].copy()])
+        self.assertEqual(stage, f.changes[0])           # 场景不重建，开着的面板不会被关掉
         self.assertEqual([6, 7, 9], released(f))
         self.assertEqual(10, len(f.books[0]))           # 伙伴册不缩短，编号不动
         self.assertEqual([0, 1, 2, 3, 4, 5], f.party[0])
         self.assertEqual(coins+3*release.COINS, f.life.coins[0])
-        res = f.results[0]
-        self.assertEqual('wildResult', res['kind'])
-        self.assertEqual('release', res['result'])
-        self.assertEqual(3, len(res['farewell']))
-        self.assertIn('回到了 风车草原的原野', res['farewell'][0])
+        # 就地显示，不切到结算画面：电脑箱还开着，马上能放下一批。
+        self.assertIsNone(f.results[0])
+        self.assertEqual('field', f.view(0)['kind'])
+        res = f.trip_view(0)['released']
+        self.assertEqual([6, 7, 9], res['ids'])
         self.assertEqual([0, 1, 2, 3, 4, 5], [r['slot'] for r in res['growth']])
-        self.assertTrue(all(r['release'] and r['gained'] > 0 for r in res['growth']))
+        self.assertTrue(all(r['gained'] > 0 for r in res['growth']))
         self.assertTrue(res['id'])
         self.assertEqual(3, f.stats[0]['released'])
-        self.assertTrue(any('回到了' in line for line in f.log[0]))
-        f.act(0, 'ok', None)
-        self.assertIsNone(f.results[0])
+        self.assertEqual(3, sum('回到了 风车草原的原野' in line for line in f.log[0]))
+        f.act(0, 'team', ['release', [8], f.party[0].copy()])
+        self.assertEqual([6, 7, 8, 9], released(f))
+        self.assertNotEqual(res['id'], f.releases[0]['id'])
+
+    def test_a_big_batch_is_one_line_in_the_journal(self):
+        f = field(40)
+        lines = len(f.log[0])
+        f.act(0, 'team', ['release', list(range(6, 6+release.MAX_IDS)), f.party[0].copy()])
+        self.assertEqual(release.MAX_IDS, len(released(f)))
+        self.assertEqual(['%d 只伙伴回到了原野。' % release.MAX_IDS], [x for x in f.log[0][lines:] if '回到了' in x])
 
     def test_releasing_the_follower_moves_the_lead(self):
         f = field(3)
@@ -240,29 +250,29 @@ class Formula(unittest.TestCase):
         target = f.books[0][2]
         beat = reward(lead, dict(key=target['key'], level=target['level'], rank=0), LINES[lead['key']])['xp']-lead['xp']
         f.act(0, 'team', ['release', [2]])
-        got = f.results[0]['growth'][0]['gained']
+        got = f.releases[0]['growth'][0]['gained']
         cap = f.level_cap(0)
         expected = int(scaled_xp(SPECIES['pichu'][1], target['level'], cap)*release.SHARE)
         self.assertEqual(expected, got)
         self.assertLess(got, beat*BENCH_SHARE)
         # 参考等级是上限：每个队友拿的点数一样，和自己的等级无关。
-        self.assertEqual({got}, {r['gained'] for r in f.results[0]['growth'] if not r['capped']})
-        self.assertEqual(0, f.results[0]['coins'])
+        self.assertEqual({got}, {r['gained'] for r in f.releases[0]['growth'] if not r['capped']})
+        self.assertEqual(0, f.releases[0]['coins'])
 
     def test_batches_and_streaks_have_diminishing_returns(self):
         one = field(13)
         one.act(0, 'team', ['release', [7]])
-        single = one.results[0]['growth'][0]['gained']
+        single = one.releases[0]['growth'][0]['gained']
         many = field(13)
         many.act(0, 'team', ['release', list(range(7, 14))])
-        batch = many.results[0]['growth'][0]['gained']
+        batch = many.releases[0]['growth'][0]['gained']
         self.assertGreater(batch, single)
         self.assertLess(batch, 7*single*.75)
         # 紧接着再放一只：疲劳还在，比第一次放一只拿得少。
         many.act(0, 'ok', None)
         many.add_mon(0, member('pichu', 3, 9))
         many.act(0, 'team', ['release', [14]])
-        later = many.results[0]['growth'][0]['gained']
+        later = many.releases[0]['growth'][0]['gained']
         self.assertLess(later, single)
         self.assertGreaterEqual(later, max(1, int(single*release.FLOOR)-1))
         # 歇够了，疲劳清零，和第一次一样多。
@@ -270,7 +280,7 @@ class Formula(unittest.TestCase):
         many.now += release.RECOVER*20
         many.add_mon(0, member('pichu', 3, 9))
         many.act(0, 'team', ['release', [15]])
-        self.assertEqual(single, many.results[0]['growth'][0]['gained'])
+        self.assertEqual(single, many.releases[0]['growth'][0]['gained'])
 
     def test_bulk_is_never_worse_than_singles_at_the_same_moment(self):
         """评审 L1 / N2：一次放 12 只不少于同一时刻一只一只放 12 次（批量按经验从大到小吃衰减）。"""
@@ -317,7 +327,7 @@ class Formula(unittest.TestCase):
             quoted = tuple(r['gained'] for r in f.quotes[0]['growth'])
             self.assertEqual(list(order), f.quotes[0]['ids'])
             f.act(0, 'team', ['release', list(order), f.party[0].copy()])
-            got = tuple(r['gained'] for r in f.results[0]['growth'])
+            got = tuple(r['gained'] for r in f.releases[0]['growth'])
             self.assertEqual(quoted, got)
             seen.add(got)
         self.assertEqual(1, len(seen))
@@ -332,11 +342,11 @@ class Formula(unittest.TestCase):
         f.books[0][0] = lead
         f.books[0][1] = dict(member('squirtle', 8, 9), xp=curve('squirtle')[8]-1)
         f.act(0, 'team', ['release', list(range(7, 14))])
-        rows = {r['slot']: r for r in f.results[0]['growth']}
+        rows = {r['slot']: r for r in f.releases[0]['growth']}
         # 0 枚徽章上限 Lv.10：满级的不涨。
         self.assertEqual(0, rows[0]['gained'])
         self.assertTrue(rows[0]['capped'])
-        self.assertIn('Lv.10', f.results[0]['capHint'])
+        self.assertIn('Lv.10', f.releases[0]['capHint'])
         # 没有「一次最多一级」：8 → 10 一次升两级到上限，多出来的经验被上限截掉。
         self.assertEqual(10, rows[1]['level'])
         self.assertEqual(curve('squirtle')[9], f.books[0][1]['xp'])
@@ -347,7 +357,7 @@ class Formula(unittest.TestCase):
         lead['xp'] = curve('charmander')[4]-1
         f.books[0][0] = lead
         f.act(0, 'team', ['release', [7]])
-        row = f.results[0]['growth'][0]
+        row = f.releases[0]['growth'][0]
         self.assertTrue(row['evolved'])
         self.assertEqual('charmeleon', f.books[0][0]['form'])
         self.assertEqual('charmeleon', f.players[0]['lead'])
@@ -364,8 +374,8 @@ class Formula(unittest.TestCase):
         self.assertEqual(coins, f.life.coins[0])
         self.assertEqual(0, f.fatigue(0))
         f.act(0, 'team', ['release', [6, 8], f.party[0].copy()])
-        self.assertEqual([r['gained'] for r in q['growth']], [r['gained'] for r in f.results[0]['growth']])
-        self.assertEqual(q['coins'], f.results[0]['coins'])
+        self.assertEqual([r['gained'] for r in q['growth']], [r['gained'] for r in f.releases[0]['growth']])
+        self.assertEqual(q['coins'], f.releases[0]['coins'])
         self.assertIsNone(f.quotes[0])
         # 不能放生的报价写明原因。
         f.act(0, 'ok', None)
@@ -396,11 +406,11 @@ class Replay(unittest.TestCase):
         f.act(0, 'team', ['release', [7], seen])
         self.assertEqual([], released(f))
 
-    def test_while_result_is_open_nothing_happens(self):
+    def test_while_a_battle_result_is_open_nothing_happens(self):
         f = field(9)
+        f.results[0] = dict(kind='wildResult', result='victory')
         f.act(0, 'team', ['release', [7]])
-        f.act(0, 'team', ['release', [8]])
-        self.assertEqual([7], released(f))
+        self.assertEqual([], released(f))
 
 
 class Excluded(unittest.TestCase):
@@ -573,14 +583,14 @@ class QuoteNonce(unittest.TestCase):
         f.act(0, 'team', ['quote', [7], stale, 5])
         self.assertEqual(dict(ids=[7], nonce=5, error='队伍刚刚变了，请重新选择。'), f.quotes[0])
         for n, v in enumerate((['quote', [99], f.party[0].copy(), 6], ['quote', [7, 7], f.party[0].copy(), 7],
-                               ['quote', 'x', f.party[0].copy(), 8], ['quote', list(range(1, 15)), f.party[0].copy(), 9],
+                               ['quote', 'x', f.party[0].copy(), 8], ['quote', list(range(1, release.MAX_IDS+3)), f.party[0].copy(), 9],
                                ['quote', [0], f.party[0].copy(), 10])):
             f.act(0, 'team', v)
             self.assertEqual(v[3], f.quotes[0]['nonce'], v)
             self.assertTrue(f.quotes[0]['error'], v)
             self.assertNotIn('growth', f.quotes[0])
         # 评审 E2：没通过校验的编号不回显（NaN、超大整数、字符串、越界），视图能按严格 JSON 序列化。
-        for n, ids in enumerate(([float('nan')], [float('inf')], [2 ** 80], ['7'], [99], [7, None], list(range(1, 15)))):
+        for n, ids in enumerate(([float('nan')], [float('inf')], [2 ** 80], ['7'], [99], [7, None], list(range(1, release.MAX_IDS+3)))):
             f.act(0, 'team', ['quote', ids, f.party[0].copy(), 20 + n])
             self.assertEqual(dict(ids=None, nonce=20 + n), {k: f.quotes[0][k] for k in ('ids', 'nonce')}, ids)
             json.dumps(f.view(0), allow_nan=False)
@@ -642,6 +652,17 @@ class Client(unittest.TestCase):
             f.quoteMatches({ids:[3],nonce:7},ask), f.quoteMatches({ids:[3,5],nonce:8},ask),
             f.quoteMatches({ids:null,nonce:7,error:'x'},ask), f.quoteMatches(null,ask)]))""")
         self.assertEqual([True, False, False, False, False, False], r)
+
+    def test_pick_duplicates_keeps_the_best_and_spares_the_precious(self):
+        """多选的「选重复的」：每种留最强的一只；队伍里的、锁着的、异色、高等级的都不勾；数量不超过上限。"""
+        r = self.run_node("""
+          const m=(form,level,o={})=>({form,level,xp:0,...o})
+          const book=[m('a',5),m('a',9),m('a',3),m('b',4),m('b',8),m('b',2,{shiny:true}),m('c',7),m('d',20),m('d',16),m('d',6)]
+          const box=[1,2,3,4,5,6,7,8,9], rules={max:12,confirmLevel:15}
+          console.log(JSON.stringify([f.duplicates(book,box,[0],{},rules),f.duplicates(book,box,[0],{4:'x'},rules),
+            f.duplicates(book,box,[0],{},{max:2,confirmLevel:15}),f.duplicates(book,[6],[0],{},rules)]))""")
+        # 异色的 b 留下，所以 Lv.4、Lv.8 的都算重复。
+        self.assertEqual([[2, 3, 9, 4, 1], [2, 3, 9, 1], [2, 3], []], r)
 
     def test_page_turn_in_bulk_mode_focuses_a_partner_not_the_release_button(self):
         """批量放生时翻页：手柄默认焦点给这一页第一只能选的，不给金色的「放生所选」。"""

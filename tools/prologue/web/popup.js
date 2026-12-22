@@ -90,9 +90,6 @@ function fieldUnits(root) {
   if (root.querySelector('#wardrobe')) {
     return singles(list(root, '.wardrobeChoices > button'))
   }
-  if (root.querySelector('#releaseAsk')) {
-    return singles(list(root, '.askMons > *, .askGain > li'))
-  }
   if (root.querySelector('#inventory')) {
     const units = list(root, '#inventory > .itemRow').map(row => unit([row, row.nextElementSibling?.matches('.feedRow') ? row.nextElementSibling : null]))
     const stops = list(root, '#exits > button')
@@ -105,9 +102,6 @@ function fieldUnits(root) {
     return units
   }
   if (root.querySelector('#shop')) return singles(list(root, '#shop > .itemRow'))
-  if (root.querySelector('#guide')) {
-    return singles(list(root, '.paths > button, #discoveries > *, .personCard, .keepsake, .travelNotes > p, .tripPhoto, .medals, #guideBody > p:not(:empty)'))
-  }
   if (root.querySelector('#wildList')) return singles(list(root, '#wildList > button'))
   if (root.querySelector('#point')) return singles(list(root, '#point > p, .pointButtons > button'))
   if (root.querySelector('#conversation')) return singles(list(root, '#conversation > p, #conversation > .wares'))
@@ -280,11 +274,11 @@ function refresh() {
   const sheet = document.querySelector('#fieldSheet[open]')
   if (sheet) {
     const body = sheet.querySelector('#sheetBody')
-    // 队伍和电脑箱不分页：队伍一屏放得下，电脑箱自己往下滚（style.css 的 #crew）。放生的确认照旧分页。
-    const crew = !!body.querySelector('#crew:not(.asking)')
-    if (crew) unpaged(body)
+    // 队伍、电脑箱和手记不分页，自己往下滚（style.css 的 #crew、#guide）；LT / RT 在那里换小分页（field.js 的 turnTab）。
+    const flow = !!body.querySelector('#crew, #guide')
+    if (flow) unpaged(body)
     splitOverflowText(body, '#point:not(.storyDialogue) > p, #conversation:not(.storyDialogue):not(:has(#shop)) > p')
-    if (!crew) paginate(body, fieldUnits(body))
+    if (!flow) paginate(body, fieldUnits(body))
     fitMap(body)
   }
   for (const root of document.querySelectorAll('dialog[open] .book-list, .center.card #grid, .battle-result .gainList')) {

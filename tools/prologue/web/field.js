@@ -725,6 +725,7 @@ export function keysChanged() {
   pad.refreshKeycaps()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
   if(!$('fieldMenuTabs')) return
+  tabKeys()
   const at=[...$('fieldMenuTabs').children].filter(tab=>!tab.hidden), now=at.findIndex(tab=>tab.getAttribute('aria-current')==='true')
   if(now<0) return
   at[(now+at.length-1)%at.length].dataset.shoulder=pad.keyName('LB')
@@ -737,12 +738,13 @@ export function turnMenu(dir) {
   const at=pages.findIndex(([id])=>id===current)
   openMenu(pages[(at+dir+pages.length)%pages.length][0])
 }
-export function mount(ui, transmit, message, sound, icon) {
+export function mount(ui, transmit, message, sound, icon, evolving) {
   // 自己去和人、东西互动：标题卡让开，别挡着。
   send=(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) }
   toast=message
   beep=sound
   portrait=icon
+  evolve=evolving
   if(storyPoint)reading={point:storyPoint,line:storyLine}
   storyPoint=null
   storyLine=0
@@ -1120,6 +1122,10 @@ let group='team', menu=-1, crewView=-1, pick=null, crewBusy=0, crewFocus='', cre
 // 放生：bulk 是电脑箱「批量放生」时选中的编号（Set，不在批量模式时为 null）；
 // ask 是确认框 {ids, step}，step 2 是异色 / 高等级伙伴的第二次确认。经验由服务端报价（trip.quote），确认框只负责显示。
 // askNonce 从随机数起（评审 N3）：页面重载后不会又从 1 数，撞上服务端还留着的上一份报价。
+// freed 是刚发出去、还没等到结果的那一次；said 是放完以后写在列表上面的那句话。
+let freed=null, said=''
+// 播一次进化仪式（game.js 给的），播完才算数。
+let evolve=async()=>{}
 let bulk=null, ask=null, askNonce=Math.floor(Math.random()*2147483646)
 // 鼠标按住一行伙伴时，这个时刻之前不重画面板：按下和松开之间换掉按钮，浏览器就不算点击，这一下会白点。
 let crewHold=0
@@ -1128,7 +1134,51 @@ function crewSync(){
   if(!a || !$('fieldSheet')?.open || !$('crew') || $('crew').dataset.key===crewKey(a,state.scene.book))return
   if(performance.now()<crewHold)return
   crewBusy=0
+  crewFreed(a.released)
   partyPage()
+}
+// 放生的结果回来了：留在电脑箱，说一声谁长大了，可以接着放下一批。只认自己刚发的那一次。
+function crewFreed(done){
+  if(!freed || !done || done.id===freed.was || done.ids.join()!==freed.ids.join())return
+  const multi=freed.multi
+  freed=null
+  said=freedLine(done,k=>map.forms[k])
+  beep(done.growth.some(r=>r.levelled)?'levelUp':'confirm')
+  if(multi){
+    const {party,locked={}}=state.scene.trip, next=state.scene.book.findIndex((m,n)=>!m.released&&!party.includes(n)&&!locked[n])
+    bulk=next<0?null:new Set()
+    crewFocus=next<0?'':'mon'+next
+  }
+  if(!done.growth.some(r=>r.evolved))return
+  // 有伙伴进化：先把面板收起来看它进化，看完回到电脑箱原来的地方。
+  const back=group
+  setTimeout(()=>{
+    if(state.scene.kind!=='field')return
+    $('fieldSheet').close()
+    evolve(done).then(()=>{
+      if(state?.scene?.kind!=='field' || state.scene.trip===undefined || document.querySelector('dialog[open]') || storyActive())return
+      const line=said
+      openMenu('team')
+      group=back
+      said=line
+      if(multi&&back==='box'&&state.scene.book.some((m,n)=>!m.released&&!state.scene.trip.party.includes(n)&&!state.scene.trip.locked?.[n]))bulk=new Set()
+      partyPage()
+    })
+  },0)
+}
+// 放完以后的一句话。
+export function freedLine(done,name){
+  const up=done.growth.filter(r=>r.levelled).map(r=>name(r.form)+' 升到 Lv.'+r.level)
+  const gained=Math.max(0,...done.growth.map(r=>r.gained))
+  return done.ids.length+' 只伙伴回到了原野。'+(up.length?up.join('、')+'！':gained?'队伍各得 '+gained+' 点经验。':'队伍已到等级上限，没有获得经验。')
+}
+// 多选里的「选重复的」：同一种（含队伍里的）留下最强的一只，其余的勾上。
+// 异色、高等级和锁着的从不自动勾，它们也优先留下。
+export function duplicates(book,box,team,locked,rules){
+  const keep=new Map(), rank=n=>{const m=book[n];return [team.includes(n)||!!locked[n]?1:0,m.shiny?1:0,m.level,m.xp||0]}
+  const better=(a,b)=>{const x=rank(a),y=rank(b);for(let k=0;k<x.length;k++)if(x[k]!==y[k])return x[k]>y[k];return false}
+  for(const n of [...team,...box]){const f=book[n].form;if(!keep.has(f)||better(n,keep.get(f)))keep.set(f,n)}
+  return box.filter(n=>keep.get(book[n].form)!==n && !locked[n] && !precious(book[n],rules)).sort((a,b)=>book[a].level-book[b].level).slice(0,rules.max||12)
 }
 function crewPress(e){
   // 「换位 / 换下谁」点一行就会发操作，不拦重画；其余情况点一行只改本页的菜单或勾选。
@@ -1187,7 +1237,7 @@ function memberInfo(n){
 // 队伍面板的签名：队伍顺序和每只伙伴的样子（进化、升级、新收服进电脑箱）变了才重画。
 function crewKey(trip,book){
   return trip.party.join(',')+'|'+book.map(m=>m.form+':'+m.level+':'+m.xp+':'+(m.walked||0)+':'+(m.shiny?1:0)+(m.released?':r':'')).join(',')+
-    '|'+JSON.stringify(trip.quote||null)+'|'+Object.keys(trip.locked||{}).join(',')
+    '|'+JSON.stringify(trip.quote||null)+'|'+(trip.released?.id||'')+'|'+Object.keys(trip.locked||{}).join(',')
 }
 // 发一条整理操作。末尾带上发出时看到的队伍：服务端只在队伍没变时执行，连点、重发都只生效一次。
 // 回包之前按钮先锁住；1.5 秒没变化（被服务端拒绝）就解锁重画。
@@ -1214,10 +1264,10 @@ function releaseGo(){
   if(!ask||performance.now()<crewBusy)return
   send('team',['release',ask.ids,state.scene.trip.party.slice()])
   crewBusy=performance.now()+1500
+  freed={ids:ask.ids,multi:!!bulk,was:state.scene.trip.released?.id}
   ask=null
   bulk=null
   partyPage()
-  // 放生成功时画面会切到结算，野外的对话框已经不在了。
   setTimeout(()=>{ if($('fieldSheet')?.open && $('crew') && crewBusy && performance.now()>=crewBusy){crewBusy=0;partyPage()} },1550)
 }
 function precious(m,rules){
@@ -1254,9 +1304,15 @@ function releasePage(a,busy){
   }
 }
 const BULK_TIP='点一下勾选，再点一下取消'
+function bulkStart(first){
+  bulk=new Set(first===undefined?[]:[first])
+  said=''
+  menu=crewView=-1
+}
 // 批量放生勾选一只：只改这一行和上面的计数，不重画列表（分页、焦点、下一次点击都不受影响）。
 function bulkToggle(btn,n){
   const a=state.scene, why=a.trip.locked?.[n], max=a.trip.releaseRules?.max||12
+  said=''
   let note=BULK_TIP
   if(why)note=crewName(n)+'：'+why
   else if(bulk.has(n))bulk.delete(n)
@@ -1308,8 +1364,8 @@ function partyPage(){
     '<div class="tripTabs"><button id="teamTab" data-key="teamTab">队伍 '+team.length+'/6</button><button id="boxTab" data-key="boxTab">电脑箱 '+box.length+
     '</button></div><div id="pickHint"></div><div id="wildList"></div><div id="profile"></div></section>'
   $(shown==='team'?'teamTab':'boxTab').classList.add('gold')
-  $('teamTab').onclick=()=>{group='team';menu=-1;pick=null;bulk=ask=null;partyPage()}
-  $('boxTab').onclick=()=>{group='box';menu=-1;pick=null;bulk=ask=null;partyPage()}
+  for(const [id,to] of [['teamTab','team'],['boxTab','box']])$(id).onclick=()=>{group=to;menu=crewView=-1;pick=null;bulk=ask=null;said='';partyPage()}
+  tabKeys()
   if(pick){
     $('pickHint').innerHTML='<p>'+(pick.kind==='swap'?'和<b>'+crewName(pick.from)+'</b>换位：选另一只伙伴':
       '队伍满了，让<b>'+crewName(pick.from)+'</b>换下谁？被换下的会回到电脑箱')+'</p><button id="cancelPick" data-key="cancelPick">取消</button>'
@@ -1329,21 +1385,25 @@ function partyPage(){
   if(shown==='box'&&!pick&&box.length){
     const free=box.filter(n=>!locked[n])
     if(bulk){
-      $('pickHint').innerHTML='<p>选要放生的伙伴　已选 <b id="bulkCount">'+bulk.size+'</b> / '+Math.min(rules.max||12,free.length)+
-        '<small id="bulkNote" role="status">'+BULK_TIP+'</small></p>'+
+      const twins=duplicates(book,box,team,locked,rules)
+      $('pickHint').innerHTML='<p>已选 <b id="bulkCount">'+bulk.size+'</b> / '+Math.min(rules.max||12,free.length)+
+        '<small id="bulkNote" role="status">'+(said||BULK_TIP)+'</small></p>'+
+        '<button id="bulkTwins" data-key="bulkTwins">选重复的</button>'+
         '<button id="bulkGo" data-key="bulkGo"'+(bulk.size?' class="gold"':'')+'>放生所选</button><button id="bulkCancel" data-key="bulkCancel">取消</button>'
+      $('bulkTwins').disabled=busy||!twins.length
+      $('bulkTwins').onclick=()=>{bulk=new Set(twins);said='每种留下最强的一只；异色和高等级的没有选';partyPage()}
       $('bulkGo').disabled=busy||!bulk.size
       $('bulkGo').onclick=()=>askRelease([...bulk].sort((x,y)=>x-y))
-      $('bulkCancel').onclick=()=>{bulk=null;crewFocus='bulkRelease';partyPage()}
+      $('bulkCancel').onclick=()=>{bulk=null;said='';crewFocus='bulkRelease';partyPage()}
     }else{
-      $('pickHint').innerHTML=(free.length?'':'<p>电脑箱里的伙伴都不能放生：初始、结缘和传说的伙伴会一直留着。</p>')+
-        '<button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">批量放生</button>'
+      $('pickHint').innerHTML='<p role="status">'+(said||(free.length?'':'电脑箱里的伙伴都不能放生：初始、结缘和传说的伙伴会一直留着。'))+'</p>'+
+        '<button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">多选放生</button>'
       $('bulkRelease').disabled=busy||!free.length
       $('bulkRelease').onclick=()=>{
         // 列表停在正看着的地方，焦点给画面里第一只能放生的。
         const seen=$('wildList').getBoundingClientRect()
         const here=[...$('wildList').querySelectorAll('.monRow')].filter(b=>{ const r=b.getBoundingClientRect(); return pad.visible(b) && r.top>=seen.top-2 && r.bottom<=seen.bottom+2 }).map(b=>+b.dataset.mon).find(n=>!locked[n])
-        bulk=new Set();menu=-1;crewFocus='mon'+(here??free[0]??'');partyPage()
+        bulkStart();crewFocus='mon'+(here??free[0]??'');partyPage()
       }
     }
   }
@@ -1373,6 +1433,7 @@ function partyPage(){
         if(kind==='replace')group='team'
         return crewAct(kind,from,n)
       }
+      said=''
       menu=menu===n?-1:n
       crewFocus=menu===n?'menu0':'mon'+n
       partyPage()
@@ -1472,20 +1533,69 @@ function showCrew(){
   crewShown=''
   menu=crewView=-1
   pick=null
-  bulk=ask=null
+  bulk=ask=freed=null
+  said=''
   partyPage()
+}
+// ---- 同一页里的小分页（队伍 / 电脑箱、手记的六页）：LT / RT 切换 ----
+const subTabs=()=>[...($('sheetBody')?.querySelectorAll('#crew > .tripTabs > button, #guide > .tripTabs > button')||[])]
+// 标签上写键：前一页 LT、后一页 RT，和上面大分页的 LB / RB 一样；只有两页时左边 LT、右边 RT。
+function tabKeys(){
+  const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold')), n=tabs.length
+  if(at<0)return
+  for(const b of tabs)delete b.dataset.shoulder
+  tabs[(at+n-1)%n].dataset.shoulder=pad.keyName(n===2&&at===0?'RT':'LT')
+  if(n>2)tabs[(at+1)%n].dataset.shoulder=pad.keyName('RT')
+}
+export function turnTab(dir){
+  if(!$('fieldSheet')?.open || ask)return false
+  const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold'))
+  if(at<0)return false
+  const next=tabs[(at+dir+tabs.length)%tabs.length]
+  next.click()
+  return true
+}
+// 手柄在电脑箱里的快捷键：X 从光标这只开始多选，多选时 X 选重复的、Y 放生所选。
+export function crewShortcut(key){
+  if(!$('fieldSheet')?.open || !$('crew')?.classList.contains('box'))return false
+  if(bulk){const b=$(key==='x'?'bulkTwins':'bulkGo');if(b&&!b.disabled)b.click();return true}
+  if(key!=='x' || !$('bulkRelease') || $('bulkRelease').disabled)return false
+  const at=pad.marked()?.dataset.mon, n=at===undefined?-1:+at
+  if(n<0 || state.scene.trip.locked?.[n]){$('bulkRelease').click();return true}
+  bulkStart(n)
+  crewFocus='mon'+n
+  partyPage()
+  return true
+}
+// 手记一页放不下时自己往下滚：上下键先滚，滚到头再挪光标。next 是光标本来要去的控件。
+export function scrollGuide(dir,next){
+  const box=$('guideBody')
+  if(!box || dir!=='up'&&dir!=='down')return false
+  const down=dir==='down'
+  if(down?box.scrollTop+box.clientHeight>=box.scrollHeight-2:box.scrollTop<=1)return false
+  if(next&&box.contains(next)){
+    const r=next.getBoundingClientRect(), b=box.getBoundingClientRect(), reach=b.height*.5
+    if(down?r.top<b.bottom+reach:r.bottom>b.top-reach)return false
+  }
+  box.scrollBy({top:(down?1:-1)*Math.max(80,box.clientHeight*.45),behavior:'smooth'})
+  return true
 }
 function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-function guide(tab='next'){ keepFocus($('sheetBody'),()=>drawGuide(tab)) }
+function guide(tab='next'){
+  const at=$('guide')?.dataset.tab===tab?$('guideBody').scrollTop:0
+  keepFocus($('sheetBody'),()=>drawGuide(tab))
+  $('guideBody').scrollTop=at
+}
 function drawGuide(tab){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+skyName(a.sky,look(region))+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="ridesPage">坐骑</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
   for(const page of ['next','local','friends','people','rides','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
+  tabKeys()
   $('guide').dataset.tab=tab
   $('guide').dataset.signature=guideKey(a)
   const body=$('guideBody')
