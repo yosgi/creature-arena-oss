@@ -5,6 +5,7 @@ import gzip
 from pathlib import Path
 
 from wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
+from journey import SPOTS
 from regions import SIGNS, NAMES, sign_landing, next_gate, Z
 from signs import sign_center, migrate_signs, GOALS
 from encounter import member
@@ -143,8 +144,9 @@ class SignTest(unittest.TestCase):
         f = self.f
         g = f.view(0)['goal']
         self.assertEqual(g['id'], GOALS[0])
-        self.assertEqual(g['z'], TOWN)
-        self.assertNotIn('via', g)
+        # 海音搬进了灯塔边的道馆：箭头先指镇上的馆门。
+        self.assertEqual(g['z'], SPOTS['tide']['z'])
+        self.assertEqual(GATES[TOWN][g['via']]['to'], SPOTS['tide']['z'])
         f.seen[0]['tide'] = '胜利'
         g = f.view(0)['goal']
         # 山路上的鼾声还没拾起竹笛：先指向竹笛。

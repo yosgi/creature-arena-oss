@@ -1,7 +1,9 @@
-from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS
+from regions import MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
 import math
 import unittest
 from collections import deque
+from gym_plans import PLANS
+from gyms import OPEN
 from unittest.mock import patch
 
 from session import Adventure
@@ -32,7 +34,8 @@ class FieldTest(unittest.TestCase):
         while todo:
             z=todo.popleft()
             self.assertGreaterEqual(len(GATES[z]),2 if z<OUTDOORS else 1)
-            reached={cell(HOME) if z<OUTDOORS else (5,7)}
+            gym=PLANS.get(REGION_IDS[z])  # 有机关的道馆：从门口走，要走得到馆主跟前。
+            reached={cell(HOME) if z<OUTDOORS else (gym['door'],gym['entry']) if gym else (5,7)}
             cells=deque(reached)
             while cells:
                 for xy in neighbours(*cells.popleft()):
@@ -52,7 +55,7 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(all(cell(q) in reached for q in SITES[z]))
                 self.assertTrue(all(cell(m['pos']) in reached for m in self.field.local[z].values()))
             else:
-                self.assertIn((5,3),reached)
+                self.assertIn((gym['stage'][0],gym['stage'][1]+1) if gym else (5,3),reached)
         self.assertEqual(len(connected),len(MAPS))
 
     def test_opening_maps_use_approved_wild_pools(self):
@@ -121,9 +124,11 @@ class FieldTest(unittest.TestCase):
         from journey import GYM_STAFF
         f=self.field
         f.seen[0].update({key:'胜利' for key in GYM_STAFF})
+        f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关都打通了，从屋子中间也走得出去。
         for z,gates in enumerate(GATES):
             for n,gate in enumerate(gates):
-                self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(5,7))
+                gym=PLANS.get(REGION_IDS[z])
+                self.a.update(region=z,pos=HOME.copy() if z<OUTDOORS else center(gym['stage'][0],gym['stage'][1]+1) if gym else center(5,7))
                 self.use(0,n)
                 self.assertEqual(self.a['region'],gate['to'],gate)
                 self.assertEqual(self.a['pos'],center(*gate['landing']))

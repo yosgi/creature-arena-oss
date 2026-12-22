@@ -105,7 +105,7 @@ class Challenge(MapleFixture):
         self.assertEqual(4, len(spec['parties']))
         self.assertEqual('bento', spec['gym'])
         lead, partner = (spec['parties'][n][0] for n in (2, 3))
-        self.assertEqual((FAMILY['emberstag'], 12), (lead['family'], lead['level']))
+        self.assertEqual(('crimsonhart', 12), (lead['family'], lead['level']))
         self.assertEqual(FAMILY['mapleling'], partner['family'])
         self.assertAlmostEqual(coop_budget(MAPLE_GYM, MAPLE_GYM['power']) * TWINS['maple']['health'][0], lead['health'])
         self.assertIs(False, spec['partner_cards'])
