@@ -452,15 +452,15 @@ export function sit(rest, n, a, b, t) {
   if (Math.hypot(x - a, y - b) > 170) return null
   return { x: a + (x - a) * e, y: b + (y + (pose === 'recline' || pose === 'stomp' ? 0 : 9) - b) * e - Math.sin(e * Math.PI) * 9, pose: o.k > .8 ? pose : 'jump', face, sort: o.k > .5 ? sort : b, n }
 }
-export function seated(art, c, p, who, t) {
-  const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 2]) { art.rect(x + s, seat, 3, 5, '#3f4a66'); art.rect(x + s, seat + 5, 3, 2, '#4a3034') } }
+export function seated(art, c, p, who, t, pants = '#3f4a66') {
+  const { x, y, pose, face } = p, legs = seat => { for (const s of [-4, 1]) { art.rect(x + s - 1, seat, 5, 8, '#2a2338'); art.rect(x + s, seat, 3, 5, pants); art.rect(x + s, seat + 5, 3, 2, '#5b3b35') } }
   if (pose === 'jump' || pose === 'recline') return who(x, y, 0)
   if (pose === 'stomp') return who(x, y - Math.abs(Math.sin(t * 5 + p.n * 1.6)) * 6, 0)
   if (pose === 'lie') { c.save(); c.translate(x + 14, y - 5 + Math.sin(t * 1.4) * 1.2); c.rotate(-Math.PI / 2); who(0, 0, 0); return c.restore() }
   let u = x, v = y - 9
   if (pose === 'swing') { const a = swingAngle(t, true, x > 530 ? 1 : 0); u += Math.sin(a) * 46; v -= (1 - Math.cos(a)) * 46 }
   c.save()
-  // 坐着：身体只画到座面，膝盖以下另画两条小腿垂下来。
-  c.beginPath(); c.rect(u - 40, v - 70, 80, 71); c.clip(); who(u, v + 9, face); c.restore()
+  // 坐着：身体画到腰带（小人 32 行里的第 27 行），座面以下另画两条小腿垂下来。
+  c.beginPath(); c.rect(u - 40, v - 70, 80, 71); c.clip(); who(u, v + 6, face); c.restore()
   if (pose !== 'high') { c.save(); c.translate(u - x, 0); legs(v); c.restore() }
 }
