@@ -1,6 +1,7 @@
 """商店：货架、徽章解锁、每日特价、新道具的效果、服装（衣柜）和存档兼容。"""
 import gzip
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -880,6 +881,15 @@ T.PEOPLE.forEach((who,n)=>{
 })
 console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
         self.assertEqual([[n, 0, 0] for n in range(16)], out)
+
+    def test_the_map_gets_every_drawing_function_it_uses(self):
+        """地图只拿得到 initWorld 交过去的那些函数：少一个，骑上坐骑或坐下时画面就停住。"""
+        source = (self.WEB/'art.js').read_text(encoding='utf-8')
+        given = re.search(r'world\.initWorld\(data, \{(.*?)\}\)', source, re.S).group(1)
+        given = {part.split(':')[0].strip() for part in given.split(',')}
+        for name in ('world.js', 'mounts.js', 'steeds.js', 'map_detail.js', 'town.js', 'north.js'):
+            used = set(re.findall(r'(?<![\w.$])art\??\.(\w+)', (self.WEB/name).read_text(encoding='utf-8')))
+            self.assertEqual(set(), used-given, name)
 
     def test_the_page_can_load_it(self):
         from resources import FILES
