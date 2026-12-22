@@ -24,6 +24,10 @@ const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let terrain, send, beep, toast, portrait, state, seat, selected, target
 let storyPoint=null, storyLine=0
+// 同屏双人合并对话（talk.js）。sheetTalk：对话卡里正在看的那段；together：主机把两人的对话合成一个时的回调；
+// heldUntil：刚被对方翻页或收起，这之前不收确认键，免得两人差不多同时按时跳过一句。
+let sheetTalk=null, together=null, heldUntil=0
+const TURN_HOLD=350
 let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
@@ -186,7 +190,7 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     (form?imageTag(form):'')+'<h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
     '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
     '<div class="storyChoices" hidden></div></footer></section>'
-  const box=$(id), next=$('storyNext'), options=box.querySelector('.storyChoices')
+  const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
   if(choices.length===1||optional){
     const later=document.createElement('button')
@@ -196,19 +200,22 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
   }
   let at=0
   const paint=()=>{
+    if(sheetTalk?.box===box)sheetTalk.at=at
     box.querySelector('h3').textContent=pages[at][0]
     box.querySelector('.storyLine').textContent=pages[at][1]
     box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
     next.textContent=at<pages.length-1||choices.length?'继续　›':endLabel||'结束对话'
   }
-  next.onclick=()=>{
-    if(at<pages.length-1){at++;paint();return}
-    if(choices.length){
-      next.hidden=true
-      options.hidden=false
-      pad.clear()
-    }else sheet.close()
+  const advance=()=>{
+    if(at<pages.length-1){at++;paint();return true}
+    if(!choices.length||next.hidden)return false
+    next.hidden=true
+    options.hidden=false
+    pad.clear()
+    return true
   }
+  next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
+  sheetTalk={id,box,at,advance,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
   fillIcons()
   if(!sheet.open)sheet.showModal()
@@ -653,6 +660,10 @@ export function mount(ui, transmit, message, sound, icon) {
   $('cutLine').onclick=()=>send('reel','cut')
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
+  // 合着的时候自己的框是透明的：鼠标或触屏真的点到它不算（代码里的 .click() 照常）。
+  for(const el of [dialog,$('storyDialogue')])el.addEventListener('click',e=>{
+    if(e.isTrusted&&document.body.dataset.talk){e.stopPropagation();e.preventDefault()}
+  },true)
   dialog.onclose=()=>{
     if(dialog.querySelector('#gymGreeting')&&state?.scene?.gymGreeting)send('gymReady',state.scene.gymGreeting.id)
     if(dialog.dataset.talk)send('bye')
@@ -1359,19 +1370,85 @@ function closeStory() {
   storyPoint=null
   storyLine=0
   const box=$('storyDialogue')
-  if(box) box.hidden=true
+  // 清空：留着的旧按钮会和对话卡里的同名。
+  if(box){box.hidden=true;box.textContent=''}
   $('ui').classList.remove('story-talking')
 }
+// 刚答完的那段：服务器收到之前，晚一步到的旧状态里还有它，别又弹出来。真没办成（被拒绝）过一会儿会再出现。
+let answered=null, answeredUntil=0
 function chooseStory(point, command) {
+  answered=point.ticket
+  answeredUntil=performance.now()+1200
   closeStory()
   send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?undefined:[point.ticket,command])
 }
+// ---- 同屏双人：交给主机合并的对话 ----
+// 这边正在看的对话；没有、或上面盖着别的界面时为 null。
+export function talkInfo() {
+  const sheet=$('fieldSheet')
+  if(storyActive()&&storyPoint) {
+    const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
+    if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
+    return {id:storyPoint.id,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
+      ...talkButtons(storyLine===last?box:null),face:talkFace(box)}
+  }
+  const t=sheetTalk
+  if(!t||!sheet?.open||!t.box.isConnected)return null
+  const options=t.box.querySelector('.storyChoices'), open=!options.hidden
+  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box)}
+}
+const storyRows=new WeakMap()
+const talkFace=box=>box.querySelector('header canvas:not([hidden])')
+function talkButtons(root) {
+  const buttons=root?[...root.querySelectorAll('button')]:[]
+  return {choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(pad.marked())}
+}
+// 主机告诉这边合上了没有；合上时把自己的对话框藏起来。收起时晚一点再放出来，不让正在关的框闪一下。
+export function talkTogether(picked) {
+  together=picked
+  if(picked)document.body.dataset.talk='shared'
+  else if(document.body.dataset.talk&&(talkInfo()||performance.now()>heldUntil))delete document.body.dataset.talk
+}
+export const talkHeld=()=>performance.now()<heldUntil
+const talkHold=()=>{heldUntil=performance.now()+TURN_HOLD}
+// 对方翻到了第 stage 步，这边跟上（不再出一遍声）。
+export function talkGo(stage) {
+  talkHold()
+  if(storyActive()&&storyPoint) {
+    storyLine=Math.min(stage,storyPoint.dialogue.length-1)
+    return paintStory(true)
+  }
+  for(let i=talkInfo()?.stage??stage;i<stage&&sheetTalk.advance();i++);
+}
+// 这边选了 cmd（dismiss 是看完收起）：合着的时候告诉主机，由它决定对方要不要跟着。
+function talkDone(id,cmd) {
+  const tell=together
+  if(!tell)return
+  talkHold()
+  tell(id,cmd)
+}
+// 对方选了 cmd，这边照做；没有这个选项就收起。
+export function talkPartner(cmd) {
+  together=null
+  talkHold()
+  if(storyActive()&&storyPoint)return chooseStory(storyPoint,storyPoint.buttons.some(([c])=>c===cmd)?cmd:'dismiss')
+  const same=sheetTalk?.box.isConnected&&[...sheetTalk.box.querySelectorAll('[data-resolve]')].find(b=>b.dataset.resolve===cmd)
+  if(same)same.click()
+  else $('fieldSheet')?.close()
+}
+// 鼠标或触屏点了主机那个框：-1 是继续，其他是第几个选项。
+export function talkPress(i) {
+  const root=storyActive()?$('storyDialogue'):sheetTalk?.box
+  if(i<0)root?.querySelector('#storyNext')?.click()
+  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
+}
+
 function advanceStory() {
   if(!storyPoint || storyLine>=storyPoint.dialogue.length-1)return
   storyLine++
   paintStory()
 }
-function paintStory() {
+function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
@@ -1388,7 +1465,7 @@ function paintStory() {
   box.querySelector('strong').textContent=row.speaker||point.title
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text
-  beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
+  if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
   box.querySelector('p').onclick=last?null:advanceStory
   const choices=box.querySelector('.storyChoices')
   if(!last){
@@ -1400,12 +1477,12 @@ function paintStory() {
       const button=document.createElement('button')
       button.textContent=label;button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
-      button.onclick=()=>chooseStory(point,cmd)
+      button.onclick=()=>{chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
     }
     if(!choices.childElementCount){
       const button=document.createElement('button')
-      button.className='gold';button.textContent='继续';button.onclick=()=>chooseStory(point,'dismiss')
+      button.className='gold';button.textContent='继续';button.dataset.resolve='dismiss';button.onclick=()=>{chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}
       choices.append(button)
     }
   }
@@ -1416,7 +1493,7 @@ function paintStory() {
 function updateStory(point) {
   const box=$('storyDialogue')
   if(!box)return
-  if(!point?.dialogue?.length){if(storyPoint)closeStory();return}
+  if(!point?.dialogue?.length||point.ticket===answered&&performance.now()<answeredUntil){if(storyPoint)closeStory();return}
   if(storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket)storyLine=0
   storyPoint=point
@@ -1431,7 +1508,8 @@ export function storyKey(key) {
   if(key==='escape')$('storyBack').click()
   else if(key==='enter'||key===' '||key==='e'){
     const current=box.contains(document.activeElement)?document.activeElement:null
-    if($('storyNext'))$('storyNext').click()
+    const next=box.querySelector('#storyNext')
+    if(next)next.click()
     else if(current?.tagName==='BUTTON')current.click()
     else if(buttons.length===2)buttons[0].click()
     else buttons[0]?.focus()
@@ -1466,7 +1544,7 @@ function tripUpdate(a){
         if(grade)b.dataset.difficulty=grade
         b.dataset.resolve=cmd
         if(cmd==='help'||cmd==='fight')b.className='gold'
-        b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd])}
+        b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd]);talkDone('point',cmd)}
         return b
       })
       if(point.speech){

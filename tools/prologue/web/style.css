@@ -2627,3 +2627,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   background:radial-gradient(circle, #fffdf4 0 36%, #1d2b33 37% 46%, #fbf3df 47%); border:9px solid #1d2b33; transform:scale(0) }
 [data-side=left] .biDot { left:100% }
 [data-side=right] .biDot { left:0 }
+
+/* 同屏双人看同一段对话时由主机合成一个（couch.html 的 #sharedTalk），两边自己的框藏起来，操作照旧。
+   只能用透明：手柄选按钮时会跳过 visibility:hidden 和 pointer-events:none 的（pad.js 的 visible）。鼠标由 field.js 拦。 */
+body[data-talk=shared] :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }

@@ -1901,6 +1901,8 @@ function padMenu(root, p) {
 
 }
 function padInput(p) {
+  // 同屏双人：对话刚被对方翻页或收起，这边晚了一点的确认键不算，免得跳过一句或又搭上话。
+  if (couchSeat && p.press.a && field.talkHeld()) p = { ...p, press: { ...p.press, a: false } }
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
@@ -1942,7 +1944,9 @@ function padInput(p) {
   padArenaHint = ''
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;stick=null}
-    if(p.press.a && $('storyNext')){ $('storyNext').click();pad.clear();return }
+    // 只找剧情栏里的：和居民聊完，关掉的对话卡里还留着同名按钮，按到它选项就没反应。
+    const next=$('storyDialogue').querySelector('#storyNext')
+    if(p.press.a && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
@@ -2026,6 +2030,12 @@ window.couchApi = {
     }
     padInput(p)
   },
+  // 正在看的对话：两人看的是同一段时主机合成一个（talk.js）。暂停、升级等盖在上面时不合。
+  talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() ? field.talkInfo() : null),
+  talkTogether: picked => field.talkTogether(picked),
+  talkGo: stage => field.talkGo(stage),
+  talkPartner: cmd => field.talkPartner(cmd),
+  talkPress: i => field.talkPress(i),
   prewarmBattle: () => engine.preload(),
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
   arenaCanvas() {

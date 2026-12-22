@@ -1,5 +1,6 @@
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
+import { createTalk, partnerMove, sharedStage } from './talk.js'
 
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
@@ -406,6 +407,23 @@ function sharedLayout(a, b, one, two, now) {
   return active
 }
 
+// 两人在看同一段对话：合成一个（talk.js）。谁翻页另一边都跟上；谁选了，按 partnerMove 决定另一边要不要跟着。
+const talkBox = createTalk(i => api(0)?.talkPress(i))
+function shareTalk(a, b, one, two) {
+  if (!a || !b) return talkBox.hide()
+  const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
+  const stage = pair ? sharedStage(a.talk(), b.talk()) : -1
+  const picked = other => (id, cmd) => {
+    const move = partnerMove(id, cmd)
+    if (move) guard(() => other.talkPartner(move === 'close' ? 'dismiss' : cmd))
+  }
+  a.talkTogether(stage < 0 ? null : picked(b))
+  b.talkTogether(stage < 0 ? null : picked(a))
+  if (stage < 0) return talkBox.hide()
+  for (const seat of [a, b]) if (seat.talk().stage < stage) seat.talkGo(stage)
+  talkBox.show(a.talk(), b.talk())
+}
+
 let joinAt = 0, joinWait = 3000
 // 合屏时每人的 HUD 和弹窗放在自己此刻在屏幕上的那一侧：分割线沿两人连线的中垂线转，
 // 1P 走到 2P 右边后，1P 的弹窗也该跟到右半边，不能留在原先的左半边。
@@ -476,6 +494,7 @@ function step(now) {
   const p1 = input(0, raws[0], now), p2 = input(1, raws[1], now)
   if (a) guard(() => a.input(p1, onPad[0]))
   if (b) guard(() => b.input(p2, onPad[1]))
+  guard(() => shareTalk(a, b, one, two))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait

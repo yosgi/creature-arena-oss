@@ -25,6 +25,24 @@
       #sharedSlot { position:fixed; left:50%; top:62px; transform:translateX(-50%); width:var(--arenaWidth); aspect-ratio:720/964; max-height:calc(100dvh - 74px); visibility:hidden; pointer-events:none }
       #sharedBattleHeader { position:fixed; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; background:#122b41; color:#fff2d1; border:1px solid #57717a; border-radius:12px; padding:5px 10px; z-index:5; white-space:nowrap }
       #sharedBattleHeader button { border:1px solid #7a938f; border-radius:8px; background:#254752; color:#fff2d1; padding:5px 11px; font:inherit; cursor:pointer }
+      /* 两人合成一个的对话（talk.js）：横跨两边、放在底部正中，盖在两个座位页上面。 */
+      #sharedTalk { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9; box-sizing:border-box; width:min(92vw,820px); max-height:46dvh; overflow:auto; padding:14px 20px; color:#fff6dc; background:linear-gradient(140deg,#214446fa,#112a30fd 80%); border:1px solid #e5c784; border-radius:10px; box-shadow:inset 0 0 0 3px #142727,0 0 0 2px #142528,0 12px 34px #07151966 }
+      #sharedTalk header { display:flex; align-items:center; gap:10px; min-height:30px }
+      #sharedTalk canvas { width:44px; height:44px; image-rendering:pixelated }
+      #sharedTalk strong { color:#ffe08c; font-size:18px }
+      #sharedTalk small { margin-left:auto; color:#d3e4dc; font-size:13px }
+      #sharedTalk p { margin:8px 0 12px; min-height:2.8em; font-size:clamp(17px,1.6vw,21px); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere }
+      #sharedTalk footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px }
+      #sharedTalk footer span { margin-right:auto; color:#a6c5bb; font-size:13px }
+      #sharedTalk button { min-height:42px; padding:6px 16px; font:inherit; font-size:15px; color:#fff2d1; background:#254752; border:1px solid #e1c78b; border-radius:8px; cursor:pointer }
+      #sharedTalk button.gold { color:#2b2413; background:#e8c069 }
+      #sharedTalk i { margin-left:7px; padding:1px 6px; border-radius:6px; font-style:normal; font-size:12px; font-weight:700; color:#ffe08c; background:#10272c }
+      #sharedTalk i.seat2 { color:#8fe0ff }
+      html.tv #sharedTalk { width:min(80vw,1100px) }
+      html.tv #sharedTalk strong { font-size:24px }
+      html.tv #sharedTalk p { font-size:26px }
+      html.tv #sharedTalk :is(small,footer span,i) { font-size:18px }
+      html.tv #sharedTalk button { font-size:21px; min-height:52px }
       [hidden] { display:none !important }
     </style>
     <link rel="stylesheet" href="./tv.css" />
