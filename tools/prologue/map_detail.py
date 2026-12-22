@@ -67,7 +67,8 @@ GROUND = {
     ],
     'maple_wood': [
         *[('.', y, 36, 41) for y in range(5, 10)],
-        ('.', 31, 9, 13), ('.', 32, 9, 12),
+        # 伐木场：第 29–30 行是小火车的铁轨，往南放
+        ('.', 36, 22, 26), ('.', 37, 19, 26), ('.', 38, 21, 25),
     ],
     'windmill_meadow': [
         *[('.', y, 6, 21) for y in range(27, 31)],
@@ -114,8 +115,8 @@ PROPS = {
     'maple_wood': [
         ('bigmaple', 27, 25),
         *[('leafpile', x, y, n % 3) for n, (x, y) in enumerate(
-            [(25, 25), (33, 21), (24, 28), (20, 20), (11, 20), (38, 29), (8, 30), (16, 43), (34, 25), (22, 17), (41, 32), (57, 27)])],
-        ('logstack', 5, 30), ('logstack', 3, 32), ('chopping', 8, 32), ('campfire', 12, 30), ('logseat', 11, 31), ('logseat', 13, 31),
+            [(25, 25), (20, 20), (11, 20), (38, 32), (16, 43), (34, 25), (22, 17), (41, 32), (57, 27), (21, 41)])],
+        ('logstack', 18, 35), ('logstack', 17, 38), ('chopping', 20, 38), ('campfire', 24, 36), ('logseat', 23, 37), ('logseat', 25, 37),
         ('pavilion', 36, 8), ('lantern', 27, 18), ('lantern', 34, 15), ('lantern', 28, 10), ('lantern', 34, 10), ('lantern', 43, 12),
     ],
     'evergreen_wood': [
@@ -159,7 +160,7 @@ DECALS = {
     ],
     'maple_wood': [
         ('leafcarpet', 21, 19, 34, 30), ('leafcarpet', 4, 17, 16, 23), ('leafcarpet', 36, 19, 41, 24), ('leafcarpet', 14, 38, 24, 45),
-        ('straw', 4, 30, 14, 33), ('steps', 37, 9, 39, 12),
+        ('straw', 16, 35, 28, 40), ('steps', 37, 9, 39, 12),
     ],
     'evergreen_wood': [
         ('fairyring', 6, 6, 11, 10), ('ferns', 24, 14, 33, 21), ('ferns', 2, 38, 20, 45), ('ferns', 44, 37, 61, 45), ('ferns', 12, 27, 20, 33),
@@ -203,7 +204,7 @@ PLAY = {
         dict(id='rock_bench', at=(58, 37), do='seat', verb='坐下', name='看海长椅', seats=[(1, -26, 'sit', 0, -14), (23, -26, 'sit', 0, -14)]),
     ],
     'maple_wood': [
-        dict(id='maple_fire', at=(12, 31), do='seat', verb='烤一烤', name='火堆和红薯', seats=[(-24, 1, 'sit', 6, 10), (24, 1, 'sit', 2, 10)]),
+        dict(id='maple_fire', at=(24, 37), do='seat', verb='烤一烤', name='火堆和红薯', seats=[(-24, 1, 'sit', 6, 10), (24, 1, 'sit', 2, 10)]),
         dict(id='maple_ring', at=(27, 26), do='seat', verb='坐下', name='大枫树', seats=[(-1, -22, 'sit', 0, -1), (25, -22, 'sit', 0, -1)]),
         dict(id='maple_tea', at=(38, 8), do='seat', verb='坐下', name='茶亭', seats=[(-23, -10, 'sit', 6, -2), (23, -10, 'sit', 2, -2)]),
     ],

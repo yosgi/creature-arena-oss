@@ -86,6 +86,7 @@ def bond_spots():
         _HEADS = {k: (s['kind'], s['form']) for k, s in SPOTS.items()
                   if s.get('kind') in ('legend', 'boss', 'elite') and s.get('form')}
         _HEADS[LAPRAS] = ('boss','lapras')
+        _HEADS['bay_carp'] = ('boss','magikarp')   # 沉船湾最小的那只小鲤鱼王（bay_story.CARP）
     return _HEADS
 
 
@@ -153,7 +154,7 @@ class Release:
                 area = m.get('area')
                 lv = m.get('level')
                 gap = abs(lv-level) if type(lv) in (int, float) and math.isfinite(lv) else math.inf
-                ranked.append(((m.get('form') != form, not (type(area) is int and area == spot.get('z')), gap, n), n))
+                ranked.append(((m.get('form') != form, not (type(area) is int and area == spot.get('wild', spot.get('z'))), gap, n), n))
             if ranked:
                 book[min(ranked)[1]]['bond'] = k
                 taken.add(k)

@@ -7,7 +7,7 @@ from pathlib import Path
 import regions
 import saves
 from regions import (ZONES, ROOM_TABLE, REGION_IDS, REGION_INDEX, OUTDOORS, ROOMS, TOWN, STORM_ZONES,
-                     MAPS, GATES, SIGNS, region_id, region_index)
+                     MAPS, GATES, SIGNS, UPSTAIRS, region_id, region_index)
 from journey import LAMP_ROOMS, LAMP_KEY, SPOTS, TRACKS
 from life import PEOPLE, GOODS, PIERS
 
@@ -64,21 +64,27 @@ class Ids(unittest.TestCase):
         for n, person in enumerate(PEOPLE):
             self.assertEqual(OUTDOORS+n, person[2][0])
         self.assertEqual({'room.lab', 'room.photo_studio', 'room.tackle_shop', 'room.bakery', 'room.herbalist',
-                          'room.homing_hall', 'room.shipwright'},
+                          'room.homing_hall', 'room.shipwright', 'room.maple_bakery'},
                          {ROOM_TABLE[n][0] for n in GOODS})
         self.assertTrue(all(z < OUTDOORS for z in PIERS))
         # 家乡的地点都在野外；第一章的剧情地点和枫桥道馆可以在新加的屋子里。
-        ch1_rooms = {REGION_INDEX[k] for k in ('room.wind_gym', 'room.homing_tent', 'room.maple_gym', 'room.maple_station',
+        # 灯塔里的旧照片也在屋里。
+        ch1_rooms = {REGION_INDEX[k] for k in ('room.lighthouse', 'room.wind_gym', 'room.homing_tent', 'room.maple_gym', 'room.maple_station',
                                                'room.signal_tower', 'room.lane_seven',
                                                'room.sandstone_gym', 'room.deepwood_gym',
                                                'room.homing_hall', 'room.shipwright', 'room.fog_gym',
                                                'room.gorge_gym', 'room.lab_main', 'room.lab_archive',
-                                               'room.wool_shed', 'room.dog_house', 'room.cheese_house')}
+                                               'room.wool_shed', 'room.dog_house', 'room.cheese_house', 'room.old_school', 'room.wreck_hold',
+                                               'room.maple_bakery', 'room.sprout_lobby', 'room.sprout_checkup',
+                                               'room.sprout_lab', 'room.sprout_canteen')}
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
         # 每间屋子的门在所属野外里，出门回到那片野外。
         for n, (z, x, y, *_) in enumerate(ROOMS):
             self.assertEqual(REGION_INDEX[ROOM_TABLE[n][1]], z)
+            if ROOM_TABLE[n][0] in UPSTAIRS:        # 楼上没有临街的门，楼梯下到同一栋楼的大厅
+                self.assertEqual([REGION_INDEX[UPSTAIRS[ROOM_TABLE[n][0]][0]]], [g['to'] for g in GATES[OUTDOORS+n]])
+                continue
             self.assertIn(OUTDOORS+n, [g['to'] for g in GATES[z]])
             self.assertEqual([z], [g['to'] for g in GATES[OUTDOORS+n]])
         self.assertEqual(len(SIGNS), OUTDOORS)

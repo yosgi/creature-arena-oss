@@ -4,6 +4,7 @@ import unittest
 from collections import deque
 from unittest.mock import patch
 
+from regions import REGION_INDEX, UPSTAIRS, ZONES
 from session import Adventure
 from wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
                   TOWN, OUTDOORS, OUTDOOR_COMPANION_GAP, POPULATION, GATES, ROOMS,
@@ -48,15 +49,20 @@ class FieldTest(unittest.TestCase):
                     todo.append(g['to'])
             if z<OUTDOORS:
                 self.assertEqual((64,48),(len(MAPS[z]['rows'][0]),len(MAPS[z]['rows'])))
-                self.assertGreater(len(SITES[z]),POPULATION)
+                self.assertGreater(len(SITES[z]),ZONES[z].get('population',POPULATION))
                 self.assertTrue(all(cell(q) in reached for q in SITES[z]))
                 self.assertTrue(all(cell(m['pos']) in reached for m in self.field.local[z].values()))
             else:
                 self.assertIn((5,3),reached)
-        self.assertEqual(len(connected),len(MAPS))
+        # 晨芽生物楼上几层不走门，坐电梯上去（regions.UPSTAIRS）；它们的楼梯能下到大厅。
+        self.assertEqual(len(connected),len(MAPS)-len(UPSTAIRS))
+        for rid,(down,landing) in UPSTAIRS.items():
+            self.assertEqual([REGION_INDEX[down]],[g['to'] for g in GATES[REGION_INDEX[rid]]])
+            self.assertIn(REGION_INDEX[down],connected)
+            self.assertTrue(clear(center(*landing),REGION_INDEX[down]))
 
     def test_opening_maps_use_approved_wild_pools(self):
-        from regions import Z, ZONES
+        from regions import Z
         from field_data import partner_rarity, WEIGHTS
         expected = {
             'tide_town': 'meowth psyduck marill pichu seel eevee ditto',
@@ -134,7 +140,7 @@ class FieldTest(unittest.TestCase):
                     self.assertIn(gate['to'],f.view(0)['finds'])
                     self.use(0,0)
                     self.assertEqual(self.a['region'],z)
-        self.assertEqual(len(f.finds[0]),len(ROOMS))
+        self.assertEqual(len(f.finds[0]),len(ROOMS)-len(UPSTAIRS))
         self.assertFalse(f.finds[1])
 
     def test_cross_region_targets_and_harvest(self):
@@ -200,7 +206,7 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(self.b['partner'],1)
         for _ in range(480):
             f.tick(.075)
-        self.assertEqual(len(f.wild),POPULATION*OUTDOORS+2)
+        self.assertEqual(len(f.wild),sum(ZONES[z].get('population',POPULATION) for z in range(OUTDOORS))+2)
         self.assertNotIn(ident,f.wild)
         self.assertNotEqual(f.view(1)['book'],f.view(0)['book'])
 
@@ -462,13 +468,13 @@ class FieldTest(unittest.TestCase):
         f=self.field
         for z in range(OUTDOORS):
             homes=[m['home'] for m in f.local[z].values()]
-            self.assertGreaterEqual(len(homes),POPULATION)
+            self.assertGreaterEqual(len(homes),ZONES[z].get('population',POPULATION))
             gaps=[min(math.dist(a,b) for b in homes if b is not a) for a in homes]
             self.assertGreater(min(gaps),40,z)
         for seed in range(32):
             rng=Random(seed)
             for z in range(OUTDOORS):
-                homes=spread(z,POPULATION,rng)
+                homes=spread(z,ZONES[z].get('population',POPULATION),rng)
                 self.assertGreater(min(math.dist(a,b) for i,a in enumerate(homes) for b in homes[i+1:]),2*TILE,(seed,z))
 
     def test_range_and_solo_companion(self):
@@ -491,7 +497,7 @@ class FieldTest(unittest.TestCase):
     def test_approach_stops_at_throw_range(self):
         f=self.field
         m=f.wild[max(f.wild)]
-        m.update(pos=center(32,18),next=10)
+        m.update(pos=center(32,18),next=10,key='pidgey',rank=1)   # 固定物种，不看随机刷到了谁
         f.act(0,'approach',m['id'])
         for _ in range(25):
             f.tick(.075)

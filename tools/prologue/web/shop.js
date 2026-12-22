@@ -16,6 +16,7 @@ const ICONS = {
   charm: '<path d="M8 6q4 3 8 0l2 4q2 11-6 11T6 10Z" fill="#6aa86b"/><path d="M8 6q4-4 8 0" fill="none" stroke="#f1d27a"/><path d="M10 13l2 2 2-2" fill="none" stroke="#e8ffd9"/>',
   lure: '<path d="M11 22V10h2v12" fill="#9c6a3f"/><circle cx="12" cy="9" r="2" fill="#ffd36b"/><path d="M12 7q-3-2 0-4t0-3M13 6q3-2 1-4" fill="none" stroke="#e6d8ff" stroke-width="1.4"/><path d="M6 22h12" stroke="#5c4a3a"/>',
   compass: '<circle cx="12" cy="12" r="10" fill="#d9b56a"/><circle cx="12" cy="12" r="7" fill="#fff6dc"/><path d="M12 6l2 6-2 6-2-6Z" fill="#e04b3f" stroke-width="1.2"/><path d="M12 12l2 0-2 6-2-6Z" fill="#3a5f8a" stroke="none"/>',
+  salve: '<path d="M9 2h6v4l3 4v10q0 2-2 2H8q-2 0-2-2V10l3-4Z" fill="#e9f8f4"/><path d="M6 13h12v7q0 2-2 2H8q-2 0-2-2Z" fill="#57b79c"/><path d="M12 14v6m-3-3h6" stroke="#fff"/>',
   tonic: '<path d="M12 3q9 9 8 14q-1 4-8 4t-8-4q-1-5 8-14Z" fill="#fffaf0"/><path d="M5 15h14v3q-2 3-7 3t-7-3Z" fill="#253b3a"/><circle cx="12" cy="11" r="1.6" fill="#e8564a" stroke="none"/>',
 }
 // 服装图标：一件小衣服，颜色和 art.js 里的配色对应。
@@ -30,6 +31,7 @@ function outfitIcon(key) {
   if(key.endsWith('_shield'))return '<path d="M12 2L21 6v7q-2 6-9 9-7-3-9-9V6Z" fill="'+(key==='round_shield'?'#b48857':'#4c86b8')+'"/><path d="M12 6v12m-5-6h10" stroke="#f4d480"/>'
   if(key.endsWith('_wings'))return '<path d="M12 17Q2 19 2 3Q10 3 12 13Q14 3 22 3Q22 19 12 17Z" fill="'+(key==='bat_wings'?'#8e6da2':key==='angel_wings'?'#f5f1dd':'#eab6e9')+'"/>'
   if(key.endsWith('_dress'))return '<path d="M8 3h8l-1 7 6 12H3l6-12Z" fill="'+a+'"/><path d="M8 10h8M6 18h12" stroke="'+b+'"/>'
+  if(key==='maple_crown')return '<path d="M12 2l2 5 4-2-1 5 5 1-4 4 1 4-6-1-1 4-1-4-6 1 1-4-4-4 5-1-1-5 4 2Z" fill="#e2563f"/>'
   if(key.includes('crown'))return '<path d="M3 6l5 5 4-7 4 7 5-5-2 13H5Z" fill="#f5ce73"/>'
   if(key==='cat_ears')return '<path d="M3 17V4l8 8h2l8-8v13Z" fill="#d5a4c1"/>'
   if(key==='heart_glasses')return '<path d="M3 8q3-4 7 0l2 3 2-3q4-4 7 0-1 6-7 9l-2-3-2 3Q4 14 3 8Z" fill="#f3a1c1"/>'
@@ -43,9 +45,9 @@ export function itemIcon(key, index) {
 }
 
 const BALLS = ['balls', 'ball_feather', 'ball_night', 'ball_dream', 'ball_crown']
-const TIMED = ['charm', 'compass', 'tonic', 'lure']
-const LABEL = { charm: '挂上', compass: '打开', tonic: '吃一个', lure: '点燃' }
-const EFFECT = { sprint: ['bread', '面包'], charm: ['charm', '香囊'], compass: ['compass', '罗盘'], tonic: ['tonic', '斗志'], lure: ['lure', '月光香'] }
+const TIMED = ['charm', 'compass', 'tonic', 'salve', 'lure']
+const LABEL = { charm: '挂上', compass: '打开', tonic: '吃一个', salve: '抹一点', lure: '点燃' }
+const EFFECT = { sprint: ['bread', '面包'], charm: ['charm', '香囊'], compass: ['compass', '罗盘'], tonic: ['tonic', '斗志'], salve: ['salve', '伤药'], lure: ['lure', '月光香'] }
 const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 

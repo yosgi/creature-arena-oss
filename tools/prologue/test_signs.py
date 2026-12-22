@@ -5,7 +5,7 @@ import gzip
 from pathlib import Path
 
 from wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
-from regions import SIGNS, NAMES, sign_landing, next_gate, Z
+from regions import SIGNS, NAMES, ZONES, sign_landing, next_gate, Z
 from signs import sign_center, migrate_signs, GOALS
 from encounter import member
 from rooms import Room
@@ -31,7 +31,7 @@ class SignTest(unittest.TestCase):
         self.assertEqual(WORLD['signs'][TOWN][0], TOWN)
         for z, x, y, name in SIGNS:
             self.assertTrue(name.startswith(NAMES[z]))
-            self.assertIn(MAPS[z]['rows'][y][x], '.,')
+            self.assertIn(MAPS[z]['rows'][y][x], '.,=' if ZONES[z].get('town') else '.,')   # 大城镇的路牌立在广场的石板上
             # 站位格能从区域中心走到，且不在任何出入口上。
             landing = sign_landing(z)
             self.assertTrue(clear(center(*landing), z))
@@ -158,8 +158,11 @@ class SignTest(unittest.TestCase):
         self.assertEqual(f.view(0)['goal']['via'], 0)
         for k in GOALS:
             f.seen[0][k] = 'done' if k == 'lamplight' else '胜利'
-        # 家乡的目标都做完了：接着指向第一章（枫树林里绕圈的小伙伴）。
-        self.assertEqual(f.view(0)['goal']['id'], 'lost_pup')
+        # 旧校舍不看胜负，看放学以后的结局（school_story.py）。
+        f.flags['school_end'] = 'stay'
+        f.flags['village'] = '散去幻境'  # 赤岩谷只看最后的决定
+        # 家乡的目标都做完了：接着指向枫桥双人道馆。
+        self.assertEqual(f.view(0)['goal']['id'], 'maple')
         # 好友的进度不影响自己的目标
         self.assertEqual(f.view(1)['goal']['id'], 'tide')
 

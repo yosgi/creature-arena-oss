@@ -1,4 +1,6 @@
-"""第一章的世界：三片新野外与两间屋、通路、野生伙伴、碾压直投、精英与霸主、剧情事件、两颗蛋的存档、路牌。"""
+"""枫树林、果园坡、枫桥镇：地图与两间屋、通路、野生伙伴、碾压直投、旧存档里的第一章状态、路牌。
+
+镇子本身（小火车、小活动、晨芽生物）见 test_maple_town。"""
 import gzip
 import json
 import tempfile
@@ -8,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import saves
-from chapter1 import STORY, fresh_state
+from chapter1 import fresh_state
 from encounter import member, reward
 from field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
 from journey import GYM_STAFF, SPOTS
@@ -98,7 +100,7 @@ class Layout(unittest.TestCase):
         # 计划里的连接：北山垭口、松枫小径、果园石阶、枫果小道、车站坡道、枫桥。
         links = {(NAMES[a], NAMES[g['to']], g['name']) for a in range(OUTDOORS) for g in GATES[a] if g['kind'] == 'gate'}
         for row in [('北风山', '枫树林', '北山垭口'), ('雾松林', '枫树林', '松枫小径'), ('月见洞', '果园坡', '果园石阶'),
-                    ('枫树林', '果园坡', '枫果小道'), ('果园坡', '枫桥镇', '车站坡道'), ('枫树林', '枫桥镇', '枫桥')]:
+                    ('枫树林', '果园坡', '枫果小道'), ('果园坡', '枫桥镇', '车站坡道'), ('枫树林', '枫桥镇', '枫林小路')]:
             self.assertIn(row, links)
             self.assertIn((row[1], row[0], row[2]), links)
         # 北山垭口在北风山的北边，果园石阶在月见洞的北边，枫桥镇在果园坡的北边。
@@ -143,7 +145,7 @@ class Routes(unittest.TestCase):
         return z
 
     def test_north_wind_to_maple_bridge(self):
-        end = self.path_through([(Z('north_wind'), WOOD, '北山垭口'), (WOOD, TOWNLET, '枫桥')])
+        end = self.path_through([(Z('north_wind'), WOOD, '北山垭口'), (WOOD, TOWNLET, '枫林小路')])
         self.assertEqual(TOWNLET, end)
 
     def test_moonview_loop_through_the_orchard(self):
@@ -159,7 +161,7 @@ class Routes(unittest.TestCase):
         p = f.players[0]
         p.update(region=Z('north_wind'), pos=center(32, 24))
         walk(self, f, 0, Z('north_wind'), gate(Z('north_wind'), WOOD))
-        walk(self, f, 0, WOOD, gate(WOOD, TOWNLET, '枫桥'))
+        walk(self, f, 0, WOOD, gate(WOOD, TOWNLET, '枫林小路'))
         self.assertEqual(TOWNLET, p['region'])
         p.update(region=Z('moonview_cave'), pos=center(32, 24))
         f.paths[0].clear()
@@ -329,10 +331,6 @@ class Crush(unittest.TestCase):
 
 
 class Encounters(Helpers, unittest.TestCase):
-    def test_boss_blocks_the_hollow(self):
-        s = SPOTS['hollow']
-        self.assertEqual((WOOD, 'boss', 'cragbadger', 10), (s['z'], s['kind'], s['form'], s['level']))
-        self.assertEqual(['hollowbadger', 'cragbadger'], LINES['hollowbadger'])
 
     def test_gym_is_an_ordinary_badge_location(self):
         f = field(solo=False)
@@ -350,118 +348,10 @@ class Encounters(Helpers, unittest.TestCase):
         f.close_result(0)
         self.assertIn('枫叶徽章', f.view(0)['trip']['badges'])
 
-    def test_station_hooks(self):
-        for k in ('ticket_booth', 'station_bench'):
-            self.assertEqual(TOWNLET, SPOTS[k]['z'])
-        f = field()
-        for k in ('ticket_booth', 'station_bench'):
-            a = self.look(f, k)
-            # 拿到枫叶徽章之前只有台词（回程票、劲敌战见 test_maple_gym）。
-            self.assertEqual([], a['buttons'])
-            self.assertTrue(a['text'])
-        self.assertIn('回程票', self.look(f, 'ticket_booth')['text'])
-
-
-class Story(Helpers, unittest.TestCase):
-    def test_lost_partner_by_the_footprints(self):
-        f = field()
-        self.assertIn('lost_pup', self.ids(f, WOOD))
-        self.assertFalse({'lost_prints0', 'lost_prints1'} & self.ids(f, WOOD))
-        self.do(f, 'lost_pup', 'follow')
-        self.assertEqual(['mapleling', 0], f.view(0)['trip']['escort'])
-        here = self.ids(f, WOOD)
-        self.assertNotIn('lost_pup', here)
-        self.assertTrue({'lost_prints0', 'lost_prints1', 'xiaoman'} <= here)
-        self.assertIn('脚印往', self.look(f, 'lost_prints0')['text'])
-        a = self.do(f, 'xiaoman', 'meet')
-        self.assertIn('小枫', a['text'])
-        self.assertNotIn('xiaoman', self.ids(f, WOOD))
-        self.assertIn('xiaoman_tent', self.ids(f, TENT))
-        coins = f.life.coins[0]
-        self.do(f, 'xiaoman_tent', 'deliver')
-        self.assertTrue(f.ch1['lost']['done'])
-        self.assertEqual(coins+15, f.life.coins[0])
-        self.assertIsNone(f.view(0)['trip']['escort'])
-        self.assertTrue(any('小枫回到了归巢会帐篷' in line for line in f.log[0]))
-        # 之后小满只闲聊，会提到她自己的蛋，但不改动它。
-        self.assertEqual([], self.look(f, 'xiaoman_tent')['buttons'])
-        self.assertEqual('carried', f.ch1['eggs']['xiaoman']['state'])
-
-    def test_lost_partner_other_orders(self):
-        # 先把小枫交给苇姨，再去林子里告诉小满。
-        f = field()
-        self.do(f, 'lost_pup', 'follow')
-        self.do(f, 'tent_keeper', 'deliver')
-        self.assertEqual('home', f.ch1['lost']['pup'])
-        self.assertFalse(f.ch1['lost']['done'])
-        self.do(f, 'xiaoman', 'meet')
-        self.assertTrue(f.ch1['lost']['done'])
-        # 先遇到小满，再找到小枫。
-        f = field()
-        self.do(f, 'xiaoman', 'meet')
-        self.assertEqual([], self.look(f, 'xiaoman_tent')['buttons'])
-        self.do(f, 'lost_pup', 'follow')
-        self.assertFalse({'lost_prints0', 'lost_prints1'} & self.ids(f, WOOD))
-        self.do(f, 'xiaoman_tent', 'deliver')
-        self.assertTrue(f.ch1['lost']['done'])
-
-    def test_lure_the_badger_and_hatch_the_shelter_egg(self):
-        f = field()
-        a = self.look(f, 'hollow')
-        names = [c for c, _ in a['buttons']]
-        self.assertIn('fight', names)
-        self.assertNotIn('help', names)
-        self.assertEqual([], self.look(f, 'hatch_nest')['buttons'])
-        # 蜜果的线索在两片区域，先后都行。
-        self.do(f, 'fruit', 'help')
-        self.do(f, 'honey', 'help')
-        self.do(f, 'hollow', 'help')
-        self.assertIn('hollow', f.flags)
-        self.assertEqual(('rescued', 'lure'), (f.ch1['eggs']['shelter']['state'], f.ch1['eggs']['shelter']['how']))
-        self.do(f, 'hatch_nest', 'hatch')
-        self.assertEqual('hatched', f.ch1['eggs']['shelter']['state'])
-        self.assertEqual('carried', f.ch1['eggs']['xiaoman']['state'])
-        self.assertTrue(any('见证了孵化' in line for line in f.log[0]))
-        self.assertEqual(dict(shelter='hatched', xiaoman='carried'), f.view(0)['trip']['eggs'])
-
-    def test_fight_the_badger_instead(self):
-        f = field()
-        self.do(f, 'hollow', 'fight')
-        f.finish(0, 'A')
-        self.assertEqual(('rescued', 'fight'), (f.ch1['eggs']['shelter']['state'], f.ch1['eggs']['shelter']['how']))
-        f.close_result(0)
-        self.do(f, 'hollow', 'befriend')
-        self.assertEqual('cragbadger', f.books[0][-1]['form'])
-        self.assertEqual(10, f.books[0][-1]['level'])
-
-    def test_goals_follow_the_chapter(self):
-        f = field()
-        f.players[0].update(region=WOOD, pos=center(32, 24))
-        self.assertEqual('lost_pup', f.view(0)['goal']['id'])
-        self.do(f, 'lost_pup', 'follow')
-        f.players[0].update(region=WOOD, pos=center(32, 24))
-        self.assertEqual('xiaoman', f.view(0)['goal']['id'])
-        # 在家乡时仍然先指家乡的目标。
-        f.players[0].update(region=Z('tide_town'), pos=center(32, 24))
-        self.assertEqual('tide', f.view(0)['goal']['id'])
-
-    def test_nothing_escapes(self):
-        f = field()
-        for k in sorted(STORY):
-            for cmd in ('follow', 'meet', 'deliver', 'hatch', 'bogus', None, 3):
-                f.panel[0] = (k, 1)
-                f.act(0, 'resolve', [1, cmd])
-            f.act(0, 'site', k)
-        f.ch1['lost']['seat'] = 'x'
-        f.ch1['eggs'] = None
-        f.tick(.1)
-        f.view(0)
-        f.load_ch1({'lost': 5, 'eggs': {'shelter': [], 'xiaoman': {'state': 'hatched'}}})
-        self.assertEqual(fresh_state(), f.ch1)
 
 
 class Eggs(Helpers, unittest.TestCase):
-    """验收 3：救助站的蛋和小满的蛋在存档里分开存，读档、重连后不混淆。"""
+    """验收 3：旧存档里的两颗蛋分开存，读档后不混淆（第五章还在用）。"""
 
     def room(self, folder):
         r = Room()
@@ -493,7 +383,9 @@ class Eggs(Helpers, unittest.TestCase):
             self.assertEqual('hatched', eggs['shelter']['state'])
             self.assertEqual(dict(state='carried', holder='小满'), eggs['xiaoman'])
             back = self.restored(r)
-            self.assertEqual(f.ch1, back.ch1)
+            # 跟随已经撤掉：正带着的读回来就当送到家了。
+            self.assertEqual('home', back.ch1['lost']['pup'])
+            self.assertEqual(f.ch1['eggs'], back.ch1['eggs'])
             # 反过来：救助站的蛋还在树洞里，小满的蛋照样是她带着。
             f.ch1['eggs']['shelter'].update(state='lost', how=None, at=None)
             saves.checkpoint(r)
@@ -517,20 +409,6 @@ class Eggs(Helpers, unittest.TestCase):
             r.path.write_bytes(gzip.compress(json.dumps(raw).encode()))
             self.assertEqual(fresh_state(), self.restored(r).ch1)
 
-    def test_reconnect_keeps_the_eggs_apart(self):
-        f = field(solo=False)
-        self.do(f, 'lost_pup', 'follow', 1)
-        f.ch1['eggs']['shelter']['state'] = 'rescued'
-        before = json.loads(json.dumps(f.ch1['eggs']))
-        # 带着小枫的好友掉线：小枫跟到在线的人身边，两颗蛋都不动。
-        f.set_presence([False, True])
-        f.tick(.1)
-        self.assertEqual(0, f.ch1['lost']['seat'])
-        f.set_presence([False, False])
-        f.tick(.1)
-        self.assertEqual(before, f.ch1['eggs'])
-        self.do(f, 'hatch_nest', 'hatch', 0)
-        self.assertEqual(('hatched', 'carried'), (f.ch1['eggs']['shelter']['state'], f.ch1['eggs']['xiaoman']['state']))
 
 
 class Signposts(unittest.TestCase):
@@ -538,7 +416,7 @@ class Signposts(unittest.TestCase):
         for z in NEW:
             _, x, y, name = SIGNS[z]
             self.assertEqual(NAMES[z]+'路牌', name)
-            self.assertIn(MAPS[z]['rows'][y][x], '.,')
+            self.assertIn(MAPS[z]['rows'][y][x], '.,=' if ZONES[z].get('town') else '.,')   # 大城镇的路牌立在广场的石板上
             self.assertTrue(route(center(32, 24), center(*sign_landing(z)), z, travel=True, blocked=worst(z)))
         f = field()
         for z in NEW:

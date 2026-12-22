@@ -139,11 +139,11 @@ class MapPlay:
         if do == 'feed':
             return self.notice(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now) else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
         if do == 'treat':
-            name = self.partner_name(i)
+            name = self.treat_name(i)
             return self.notice(i, f'牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。')
         self.notice(i, self.play_line(LOOK_LINES[key]))
 
-    def partner_name(self, i):
+    def treat_name(self, i):
         from field_data import FORMS
         return FORMS.get(self.players[i].get('lead'), '伙伴')
 

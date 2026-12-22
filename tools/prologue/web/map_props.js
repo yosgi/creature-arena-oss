@@ -315,7 +315,20 @@ const MAKE = {
   lantern: [32, 50, 16, 44, p => { p.fill(-7, -4, 14, 4, GREY, 2); p.post(-3, -18, 6, 14, GREY, .3); p.fill(-8, -21, 16, 3, GREY, 4); p.fill(-6, -30, 12, 9, GREY, 2); p.fill(-4, -29, 8, 7, '#5a4a3a', 1); p.poly([[-12, -30], [-5, -37], [5, -37], [12, -30]], GREY, x => x < 0 ? 4 : 2); p.ball(0, -39, 2.4, 2.4, GREY); p.fill(-8, -31, 5, 1, LEAF, 4); p.edge().shadow(1, 0, 10, 3) }],
   // ---- 常青林 ----
   // 倒下的大树：里面（biglogin，垫在人脚下）和外壳（biglog，人进去时变淡）。原点在左下角那一格。
-  biglogin: [220, 110, 24, 100, p => { for (let y = -84; y <= 2; y++) for (let x = -12; x <= 180; x++) { const w = (y + 41) / 43; if (Math.abs(w) > 1) continue; const wall = y < -56; this_set(p, x, y, K(wall ? '#6b4a38' : '#8a6446'), (wall ? 2.2 + (y + 84) * .03 : 2.6) + (hash3(x >> 3, y >> (wall ? 1 : 2), 5) - .5) * 1.4 - (y > -8 ? 1 : 0)) } for (const x of [18, 70, 122, 160]) p.leaves([[x, -58, 5], [x + 5, -57, 4]], LEAF, x + 4) }],
+  // 里面也是圆的：两头各一圈年轮，中间是磨平的树心，上沿一道弧形的内壁。
+  biglogin: [228, 128, 28, 116, p => {
+    for (let y = -88; y <= 3; y++) {
+      const w = (y + 42) / 46, bulge = Math.sqrt(Math.max(0, 1 - w * w)), a = Math.round(-10 - 12 * bulge), b = Math.round(180 + 10 * bulge)
+      for (let x = a; x <= b; x++) {
+        const ring = Math.min(x - a, b - x), wall = y < -58 - 3 * Math.sin(x * .05), grain = hash3((x + Math.floor(y / 9) * 7) >> 4, y >> 2, 5) - .5
+        if (ring < 6) this_set(p, x, y, K(TAN), ring % 3 === 2 ? 2 : 3.6 - Math.abs(w))
+        else this_set(p, x, y, K(wall ? '#5d4032' : '#8d6748'), (wall ? 1.6 + (y + 88) * .04 : 2.9 - Math.max(0, w) * .7) + grain * (wall ? .9 : .7) + ((y + (x >> 5)) % 9 === 0 ? -.7 : 0))
+      }
+    }
+    for (const [x, v] of [[22, 3], [74, 5], [128, 4], [160, 3]]) { p.leaves([[x, -60, v], [x + 5, -58, v - 1]], LEAF, x + 4) }
+    for (const [x, y] of [[48, -56], [54, -54], [104, -57]]) { p.fill(x - 1, y - 2, 2, 4, CREAM, 4); p.ball(x, y - 3, 4, 2, RED) }
+    p.edge()
+  }],
   biglog: [228, 128, 28, 116, p => {
     for (let y = -98; y <= 3; y++) for (let x = -12; x <= 192; x++) {
       const w = (y + 48) / 51, bulge = Math.sqrt(Math.max(0, 1 - w * w)); if (Math.abs(w) > 1) continue

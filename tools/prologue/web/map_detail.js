@@ -268,12 +268,12 @@ function leafPile(E, u, v, k, n) {
   const { people, objects, c, t, region } = E, o = state(region, n), d = near(people, u, v - 4)
   if (o.burst && t - o.burst > 16 && d > 90) o.burst = 0
   if (!o.burst && d < 15) { o.burst = t; fling(u, v, 26, LEAFS, t) }
-  const p = pic('leafpile', o.burst ? 3 + k : k), shy = SENTRET.includes(n) && o.burst ? t - o.burst : 0
+  const p = pic('leafpile', o.burst ? 3 + k : k), shy = SENTRET.includes((u - 12) / T + ',' + (v - 21) / T) && o.burst ? t - o.burst : 0
   objects.push([o.burst ? -2 : v, () => put(c, p, u, v)])
   // 有两堆里藏着一只尾立：叶子一散，它站起来看你。
   if (shy > .25) objects.push([v + 1, () => { const s = Math.min(1, (shy - .25) * 5); c.save(); c.translate(u, v); c.scale(1, s); E.wild('sentret', 0, 0, 0, 'Idle', .72, t); c.restore(); if (shy < 3) drawEmote(c, EMOTES.alert, u, v, t, 26); else if (d < 60) drawEmote(c, EMOTES.heart, u, v, t, 26) }])
 }
-const SENTRET = [1, 7]
+const SENTRET = ['20,20', '41,32']
 // 纸风车：一直慢慢转，有人从旁边走过就转得飞快。
 function pinwheel({ people, objects, c, t }, u, v, k, o) {
   const dt = tick(o, t), d = near(people, u, v), gust = 1.6 + Math.sin(t * .5 + u * .01) * 1.1
@@ -430,7 +430,7 @@ const CRITTERS = {
   windmill_meadow: [drift(['skiploom', 'hoppip', 'hoppip', 'hoppip', 'jumpluff'], 15, 15), still('poliwag', 10, 38, { bob: 1, scale: .6 }), still('poliwag', 12, 39, { bob: 1.2, scale: .45 }), still('poliwag', 9.6, 39, { bob: 1.1, scale: .45 }), family('ledyba', [[8, 26], [19, 26]], [.6, .45, .45]), family('mareep', [[54, 40], [57, 37], [50, 41]], [.75, .52])],
   orchard_slope: [appleThief(40, 4), appleThief(43, 8), perch('strawcaw', 24, 10, 19, -33, .55), still('teddiursa', 40, 42.4, { scale: .7 }), family('ledyba', [[50, 9], [57, 9]], [.55, .42])],
   rocky_shore: [still('seel', 24.3, 41.6, { scale: .8, dy: -2 }), still('seel', 25.6, 42, { scale: .56, dy: -4 }), still('dewgong', 26.4, 41.6, { scale: .72, dy: 0 }), crab(8, 30), crab(45, 34), crab(40, 37), still('staryu', 43.4, 33.3, { scale: .42, nap: false, bob: .4 }), still('shellder', 4.6, 28.2, { scale: .45, bob: .4 }), still('wooper', 46.4, 35.2, { scale: .5, bob: .5 })],
-  maple_wood: [family('sentret', [[14, 21], [21, 23], [17, 18]], [.75, .5, .5]), still('pinecurl', 6, 29, { scale: .7 }), still('teddiursa', 9.6, 31.4, { scale: .7, face: 6 })],
+  maple_wood: [family('sentret', [[14, 21], [21, 23], [17, 18]], [.75, .5, .5]), still('pinecurl', 19.5, 33.6, { scale: .7 }), still('teddiursa', 21.6, 37.4, { scale: .7, face: 6 })],
   evergreen_wood: [flock('pidgey', 28, 19, 5), oddishRing(8, 8), family('caterpie', [[5, 43], [16, 44], [10, 41]], [.5, .5, .5, .5, .5], { speed: 8, gap: 13 }), family('butterfree', [[24, 15], [31, 19], [27, 21]], [.55, .5], { speed: 20, gap: 22 }), still('heracross', 45, 40, { when: 'night', scale: .7 })],
   moonview_cave: [pretend(23, 21), pretend(49, 35), pretend(40, 12), still('sableye', 29, 21, { scale: .65, when: 'night' }), still('teddiursa', 13, 9, { scale: .62 }), still('zubat', 45, 34.4, { scale: .55, when: 'night', nap: false })],
   tide_town: [family('butterfree', [[38, 6], [46, 8], [41, 13]], [.5, .45], { speed: 20, gap: 24 })],

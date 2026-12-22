@@ -25,6 +25,7 @@ SHOP_ITEMS = {
     'lure': ('月光香', 3, '在野外点燃：附近引来一只较少见的伙伴。用完要等 120 秒才能再点。'),
     'compass': ('寻踪罗盘', 3, '240 秒内本区的隐藏小路和足迹远远就会闪光。'),
     'tonic': ('斗志饭团', 5, '10 分钟内的下一场野外对战，出场伙伴生命、攻击、防御 +10%。'),
+    'salve': ('晨芽伤药', 5, '10 分钟内的下一场野外对战，出场伙伴生命 +20%。'),
 }
 # 投球时可选的球（精灵球在 life.ITEMS 里）。顺序 = 背包里的显示顺序。
 BALL_KINDS = ('balls', 'ball_feather', 'ball_night', 'ball_dream', 'ball_crown')
@@ -32,9 +33,10 @@ BALL_BONUS = {'ball_feather': 12, 'ball_crown': 25}
 NIGHT_BONUS = 20
 DREAM_BONUS = 20
 # 持续效果（秒）。lure 记的是冷却。
-DURATION = {'charm': 180, 'compass': 240, 'tonic': 600, 'lure': 120}
-EFFECT_NAMES = {'charm': '驱兽香囊', 'compass': '寻踪罗盘', 'tonic': '斗志饭团', 'lure': '月光香冷却'}
+DURATION = {'charm': 180, 'compass': 240, 'tonic': 600, 'salve': 600, 'lure': 120}
+EFFECT_NAMES = {'charm': '驱兽香囊', 'compass': '寻踪罗盘', 'tonic': '斗志饭团', 'salve': '晨芽伤药', 'lure': '月光香冷却'}
 TONIC_RATE = 1.1
+SALVE_RATE = 1.2
 # 月光香不会让一片野外挤得太满。
 LURE_CROWD = 42
 # 月光香最多抽几次（每次 spawn 抽到稀有档 2–4 的机会约 35%，8 次约 97%；抽不到就不耗香，评审 N2）。
@@ -59,6 +61,7 @@ ACCESSORY_SLOTS = {
     'round_shield': 'offhand', 'crest_shield': 'offhand',
     'fairy_wings': 'back', 'angel_wings': 'back', 'bat_wings': 'back', 'red_cape': 'back',
     'gold_crown': 'head', 'flower_crown': 'head', 'cat_ears': 'head', 'heart_glasses': 'head',
+    'maple_crown': 'head',
 }
 OUTFITS.update({
     'rose_dress': ('蔷薇蓬蓬裙', 45, '粉红裙摆与奶油色花边。'),
@@ -80,6 +83,7 @@ OUTFITS.update({
     'flower_crown': ('春日花环', 25, '粉色花朵与绿叶。'),
     'cat_ears': ('猫耳发箍', 25, '深色猫耳与粉色内耳。'),
     'heart_glasses': ('爱心眼镜', 25, '粉红爱心镜框。'),
+    'maple_crown': ('红叶头饰', 0, '枫桥镇集章卡盖满五个章的纪念。'),
 })
 assert not set(OUTFITS) & set(SHOP_ITEMS)
 
@@ -110,11 +114,13 @@ BALLS = [('balls', 1, 5), ('balls', 5, 22)]
 EXTRA = {
     # 潮汐镇的四家店各有分工。
     'room.lab': [('ball_feather', 1, 12, 1), ('ball_night', 1, 9, 0)],
-    'room.photo_studio': [(key, 1, price, 0) for key, (_, price, _) in OUTFITS.items() if key not in ('festival', 'wizard', 'explorer', 'knight')],
+    'room.photo_studio': [(key, 1, price, 0) for key, (_, price, _) in OUTFITS.items() if key not in ('festival', 'wizard', 'explorer', 'knight', 'maple_crown')],
     'room.tackle_shop': [('compass', 1, 20, 1)],
     'room.bakery': [('snack', 1, 24, 1), ('tonic', 1, 16, 2)],
     # 草药房：香囊、香料和安眠球。
     'room.herbalist': [('charm', 1, 14, 0), ('ball_dream', 1, 8, 0), ('lure', 1, 28, 2), ('wizard', 1, 120, 2)],
+    # 枫桥镇 · 枫糖面包店。
+    'room.maple_bakery': [('snack', 1, 23, 1)],
     # 雾港 · 归巢会会馆：各种球（托球日照样不卖球）。
     'room.homing_hall': [('ball_feather', 1, 11, 0), ('ball_night', 1, 8, 0), ('ball_dream', 1, 7, 0),
                          ('ball_crown', 1, 25, 6), ('charm', 1, 12, 0)],
@@ -124,7 +130,7 @@ EXTRA = {
                         ('explorer', 1, 90, 5), ('knight', 1, 160, 6)],
 }
 # 新开的自助柜台（这些屋子里没有住户）：基础几行。
-COUNTERS = {'room.homing_hall': BALLS, 'room.shipwright': []}
+COUNTERS = {'room.homing_hall': BALLS, 'room.shipwright': [], 'room.maple_bakery': [('bread', 1, 9)]}
 # 每日特价：每家店从自己的池子里按游戏日抽一样，打七五折，每人每天限买一次。
 SPECIALS = {
     'room.lab': [('balls', 10, 50), ('ball_feather', 3, 36), ('ball_night', 3, 27)],
@@ -132,6 +138,7 @@ SPECIALS = {
     'room.tackle_shop': [('bait', 3, 18), ('compass', 1, 20)],
     'room.bakery': [('bread', 2, 18), ('snack', 1, 24), ('tonic', 2, 32)],
     'room.herbalist': [('charm', 2, 28), ('ball_dream', 3, 24), ('lure', 1, 28), ('bread', 1, 9)],
+    'room.maple_bakery': [('bread', 2, 18), ('snack', 1, 24), ('tonic', 2, 32)],
     'room.homing_hall': [('balls', 10, 50), ('ball_feather', 3, 33), ('ball_crown', 1, 25), ('festival', 1, 100)],
     'room.shipwright': [('compass', 1, 18), ('tonic', 2, 30), ('snack', 2, 44), ('lure', 1, 26)],
 }
@@ -142,7 +149,7 @@ SPECIAL_NEED = {'ball_crown': 6, 'lure': 2, 'snack': 1, 'tonic': 2, 'compass': 1
 
 LABELS = {ROOM_POS[room]: name for room, name in {
     'room.lab': '精灵球补给', 'room.photo_studio': '服饰柜台',
-    'room.tackle_shop': '钓具与道具', 'room.bakery': '食品补给',
+    'room.tackle_shop': '钓具与道具', 'room.bakery': '食品补给', 'room.maple_bakery': '枫糖面包柜台',
 }.items()}
 COUNTER_POS = {ROOM_POS[k]: v for k, v in COUNTERS.items()}
 
@@ -278,15 +285,25 @@ def repelled(f, i):
 
 
 def boost_battle(f, i, fight):
-    """斗志饭团：这场野外对战里自己一方的属性倍率 ×1.1，用掉效果。"""
-    if not active(f.life, i, 'tonic', f.now):
+    """斗志饭团：这场野外对战里自己一方的属性倍率 ×1.1；晨芽伤药：生命 ×1.2。用掉效果。"""
+    tonic, salve = (active(f.life, i, k, f.now) for k in ('tonic', 'salve'))
+    if not tonic and not salve:
         return False
-    del f.life.effects[i]['tonic']
     spec = fight.game.spec
     for unit in list(spec.get('field', [])[:1])+list(spec.get('parties', [[]])[0]):
-        unit['mult'] = round(unit.get('mult', 1)*TONIC_RATE, 6)
-    fight.tonic = True
-    f.notice(i, '斗志饭团生效：这一场全队 +10%')
+        if tonic:
+            unit['mult'] = round(unit.get('mult', 1)*TONIC_RATE, 6)
+        if salve:
+            unit['health'] = round(unit.get('health', 1)*SALVE_RATE, 6)
+    lines = []
+    if tonic:
+        del f.life.effects[i]['tonic']
+        fight.tonic = True
+        lines.append('斗志饭团生效：这一场全队 +10%')
+    if salve:
+        del f.life.effects[i]['salve']
+        lines.append('晨芽伤药生效：这一场全队生命 +20%')
+    f.notice(i, '\n'.join(lines))
     return True
 
 
@@ -402,7 +419,8 @@ def use(life, f, i, value):
     else:
         f.notice(i, {'charm': '香囊的味道散开了。好斗的伙伴会躲着你。',
                      'compass': '罗盘的指针转了起来。隐藏的小路和足迹在闪光。',
-                     'tonic': '吃饱了！下一场野外对战全队 +10%。'}[key])
+                     'tonic': '吃饱了！下一场野外对战全队 +10%。',
+                     'salve': '凉丝丝的，伙伴舒服地抖了抖毛。下一场野外对战全队生命 +20%。'}[key])
     bag[key] -= 1
     life.effects[i][key] = f.now+DURATION[key]
     return True

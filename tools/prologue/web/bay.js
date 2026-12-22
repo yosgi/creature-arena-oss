@@ -1,0 +1,886 @@
+// 沉船湾《烧起来的渔村》的画面：渔屋和火、暴鲤龙和死光、三处被关着的小鲤鱼王、黑衣人、村民、下雨和镜头。
+// 数据全在 trip.bay 里（bay_story.py 的 bay_view），时刻都是服务器时间：先把本页的钟对到服务器的钟上，
+// 再按「过了几秒」画。两位玩家、两个镜头、刚重连的人看到的是同一道光、同一步动作。
+// 贴图在 bay_art.js，每间屋子每种样子只画一次。世界坐标，一格 24。
+import * as A from './bay_art.js'
+import { drawEmote, EMOTES } from './emotes.js'
+import { orangeTag } from './town.js'
+
+const T = 24, px = v => v * T + 12
+const mix = (a, b, k) => a + (b - a) * k
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }
+const hash = n => { const v = Math.sin(n * 91.7 + 13.1) * 43758.5453; return v - Math.floor(v) }
+export const heading = (dx, dy) => (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
+const WEST = 'bay_west', MAST = 'bay_mast', EAST = 'bay_east'
+// 黑衣人的样子（talk.js 找说话的人也用这张表）。
+export const GRUNTS = { [WEST]: 14, [MAST]: 14, [EAST]: 15 }
+// 这些地点由这里画，life.js 的通用画法跳过。
+export const owns = key => key === 'bay' || key.startsWith('bay_') || key.startsWith('hold_')
+export const HUTS = [[45, 28], [51, 28], [57, 28], [43, 35], [59, 34]]
+
+// ---- 时钟 ----
+let offset = null
+const known = new WeakSet()
+export function clock(b, t) {
+  if (b.now !== undefined && !known.has(b)) {
+    known.add(b)
+    const d = t - b.now
+    // 差得多（刚进来、切回页面）就直接对上；平时只慢慢靠，网络忽快忽慢时动作不会一跳一跳。
+    offset = offset === null || Math.abs(d - offset) > .6 ? d : offset + (d - offset) * (d < offset ? .35 : .06)
+  }
+  return t - (offset ?? t)
+}
+
+// ---- 会自己走动的东西 ----
+// 目标换了就走过去，不会瞬移。两个镜头同一刻各画一遍，只推进一次。
+const movers = new Map()
+function glide(key, x, y, speed, t, snap = 300) {
+  let m = movers.get(key)
+  if (!m || t < m.t || t - m.t > 2 || Math.hypot(m.x - x, m.y - y) > snap) movers.set(key, m = { x, y, t, face: 0, moving: false })
+  const dt = Math.min(.1, t - m.t), dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy), step = Math.min(d, speed * dt)
+  if (dt > 0) {
+    if (d > .01) { m.x += dx / d * step; m.y += dy / d * step }
+    m.moving = d > 1.5
+    if (m.moving) m.face = heading(dx, dy)
+    m.t = t
+  }
+  return m
+}
+// 沿一条折线（格）走了 far 像素以后在哪。
+function along(path, far) {
+  for (let n = 1; n < path.length; n++) {
+    const [x0, y0] = path[n - 1].map(px), [x1, y1] = path[n].map(px), d = Math.hypot(x1 - x0, y1 - y0)
+    if (far <= d) return { x: mix(x0, x1, far / d), y: mix(y0, y1, far / d), face: heading(x1 - x0, y1 - y0), done: false }
+    far -= d
+  }
+  const [x, y] = path.at(-1).map(px)
+  return { x, y, face: 0, done: true, over: far }
+}
+const length = path => path.slice(1).reduce((n, p, k) => n + Math.hypot(p[0] - path[k][0], p[1] - path[k][1]) * T, 0)
+
+// ---- 精灵：指定第几帧，水线以下不画 ----
+function body(art, c, key, anim, x, y, { face = 0, frame = 0, scale = 1, sink = 0, flip = 1 } = {}) {
+  let im = art.imgs[key + anim], size = art.sheets[key + anim]
+  if (!im?.bounds) { im = art.imgs[key + 'Idle']; size = art.sheets[key + 'Idle'] }
+  if (!im?.bounds) return
+  const [w, h, n] = size, rows = Math.floor(im.height / h), row = Math.min((8 - face) % 8, rows - 1)
+  const k = ((Math.floor(frame) % n) + n) % n
+  // 从格子顶画到水线为止：直接少取几行像素，不用裁切。
+  const { mid, bottom } = im.bounds, tall = Math.min(h, bottom - sink / scale)
+  if (tall <= 0) return
+  c.drawImage(im, k * w, row * h, w, tall, Math.round(x - mid * scale), Math.round(y - tall * scale * flip), w * scale, tall * scale * flip)
+}
+const put = (c, im, x, y, k = 1) => c.drawImage(im, x - im.width / 4 * k, y - im.height / 2 * k, im.width / 2 * k, im.height / 2 * k)
+function shine(c, color, x, y, r, alpha) {
+  if (alpha <= .01) return
+  c.globalAlpha *= alpha
+  c.drawImage(A.glow(color), x - r, y - r, r * 2, r * 2)
+  c.globalAlpha /= alpha
+}
+function ripple(c, x, y, r, alpha, w = 1) {
+  if (alpha <= .02) return
+  c.beginPath(); c.ellipse(x, y, r, r * .34, 0, 0, 7); c.lineWidth = w; c.strokeStyle = `rgba(226,248,255,${alpha.toFixed(2)})`; c.stroke()
+}
+// 入水、挣扎溅起的水花：age 秒，seed 决定往哪边溅。
+function splash(art, c, x, y, age, size = 1, seed = 1) {
+  if (age < 0 || age > .9) return
+  for (let k = 0; k < 9; k++) {
+    const a = (hash(k + seed) - .5) * 2.4, v = (34 + hash(k * 3 + seed) * 40) * size
+    const u = x + Math.sin(a) * v * age * .9, w = y - v * age * 1.5 + 92 * size * age * age
+    if (w < y + 2) art.rect(u, w, size > .8 && k % 3 ? 3 : 2, size > .8 ? 3 : 2, k % 2 ? '#e8f9ff' : '#8fd4ea')
+  }
+  ripple(c, x, y, 5 * size + age * 26 * size, .8 - age * .85, 1.5)
+}
+const TAIL = { magikarp: 'wild_magikarp', gyarados: 'wild_gyarados' }
+function swimmer(art, c, x, y, face, scale, t, hop = 0) {
+  if (hop <= 0) { art.oval(x, y, 9 * scale, 3.4 * scale, '#0d2f5a55'); body(art, c, TAIL.magikarp, 'Walk', x, y, { face, frame: t * 8, scale, sink: 7 * scale }); ripple(c, x, y, (6 + (t * 1.3 % 1) * 8) * scale, .5 * (1 - t * 1.3 % 1)) }
+  else { art.oval(x, y, 7 * scale, 2.6 * scale, '#0d2f5a66'); body(art, c, TAIL.magikarp, 'Walk', x, y - hop, { face, frame: t * 14, scale }) }
+}
+
+// ---- 渔屋 ----
+const FIRES = {
+  burning: [[-27, -58, 'm'], [6, -74, 'l'], [33, -52, 'm'], [-9, -36, 's'], [-40, -34, 's'], [44, -30, 's']],
+  collapsed: [[16, -30, 'l'], [37, -26, 'm'], [-4, -42, 'm'], [50, -4, 's'], [-32, -62, 's'], [26, 2, 's']],
+  charred: [[-22, -6, 's'], [25, -4, 's']],
+}
+const SMOKE = { burning: [9, 1], collapsed: [11, 1.25], charred: [5, .6] }
+// 雨把火一处处浇灭：第 n 间从什么时候开始小下去（下雨以后几秒）。
+export const DRENCH = [1.4, 2.6, 3.6, 4.6, 5.8]
+function flames(c, list, x, y, t, size, seed) {
+  if (size <= .02) return
+  list.forEach(([dx, dy, kind], k) => {
+    const im = A.flame(kind), [w, h] = A.FLAMES[kind]
+    const f = Math.floor(t * 11 + k * 5 + seed * 3) % A.FRAMES, s = size * (1 + Math.sin(t * 3 + k * 2) * .06)
+    c.drawImage(im, f * w, 0, w, h, Math.round(x + dx - w * s / 2), Math.round(y + dy - h * s + 2), w * s, h * s)
+  })
+}
+function smoke(c, kind, x, y, t, n, strength, seed, tall = 96) {
+  const im = A.puff(kind), before = c.globalAlpha
+  for (let k = 0; k < n; k++) {
+    const a = (t * (.16 + hash(seed) * .03) + k / n) % 1, r = 7 + a * 20
+    c.globalAlpha = before * clamp(Math.min(a * 5, (1 - a) * 1.3)) * strength
+    c.drawImage(im, x + Math.sin(a * 5 + k * 2 + seed) * 7 + a * a * 40 + (hash(k + seed) - .5) * 34 - r, y - a * tall - r, r * 2, r * 2)
+  }
+  c.globalAlpha = before
+}
+// 第 n 间屋子现在烧得多旺：1 全烧着，0 灭了。
+function heat(b, now, n) {
+  if (!FIRES[b.houses[n]]) return 0
+  const s = b.scene
+  return s?.kind === 'rain' ? 1 - clamp((now - s.at - 3.2 - DRENCH[n]) / 1.6) : 1
+}
+function house(art, c, b, now, t, n, x, y, dim) {
+  const sheet = art.imgs['world-houses']
+  if (!sheet) return
+  let state = b.houses[n]
+  const age = now - b.houseAt[n], hit = b.houseAt[n] > 0 && age >= 0 && age < 1.6 && FIRES[state]
+  const fire = heat(b, now, n)
+  // 火刚灭（镜头还没播完）就换成淋湿的样子，免得雨停的一刻整排一起变。
+  if (FIRES[state] && fire < .35) state = 'out'
+  if (!A.hasHut(n, state)) {
+    // 贴图平时在空闲时先画好；万一没赶上，先用手边有的样子，一帧最多补画一张。
+    const spare = ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
+    if (baked >= 1) { if (!spare) return; state = spare } else baked++
+  }
+  const im = A.hut(sheet, n, state), k = .5, shake = hit ? Math.sin(age * 60) * 2.4 * (1 - age / 1.6) : 0
+  const before = c.globalAlpha
+  if (dim) c.globalAlpha = .45
+  c.drawImage(im, x - A.HUT.x * k + shake, y + 4 - A.HUT.y * k, im.width * k, im.height * k)
+  if (fire > .02) {
+    const [puffs, dark] = SMOKE[b.houses[n]]
+    c.globalCompositeOperation = 'lighter'
+    shine(c, '#ff7a26', x, y - 34, 74 + Math.sin(t * 9 + n) * 4, .3 * fire)
+    c.globalCompositeOperation = 'source-over'
+    smoke(c, 'dark', x + 4, y - 62, t, puffs, Math.min(1, dark) * fire, n * 7 + 1, 104)
+    flames(c, FIRES[b.houses[n]], x, y, t, fire, n)
+    // 往上飘的火星。
+    for (let j = 0; j < 8; j++) {
+      const a = (t * (.45 + hash(j) * .3) + hash(j + n * 9)) % 1
+      if (hash(j + 3) < fire) art.rect(x + (hash(j * 5 + n) - .5) * 80 + Math.sin(a * 7 + j) * 6 + a * 16, y - 30 - a * 92, 2, 2, a < .5 ? '#ffd35a' : '#ff8a35')
+    }
+  }
+  if (state === 'out' && (b.rained ? b.day < 1 : true)) smoke(c, 'white', x, y - 46, t * .8, 6, .62, n * 5 + 2, 70)
+  if (state === 'mend') for (const [dx, d] of [[-10, 0], [22, .5]]) {
+    // 敲钉子掉下来的木屑。
+    const a = (t * 1.1 + d) % 1
+    art.rect(x + dx + a * 6, y - 52 + a * a * 44, 2, 1, '#ffe0ac')
+  }
+  if (hit) {
+    // 塌下来的那一下：火光一闪，灰尘往两边涌，碎木飞出去。
+    c.globalCompositeOperation = 'lighter'; shine(c, '#ffd27a', x, y - 40, 120, .8 * clamp(1 - age / .5)); c.globalCompositeOperation = 'source-over'
+    for (let j = 0; j < 8; j++) {
+      const r = 10 + age * 22, side = j % 2 ? 1 : -1
+      c.globalAlpha = before * clamp(1.2 - age) * .85
+      c.drawImage(A.puff('dust'), x + side * (14 + (j >> 1) * 13 + age * 34) - r, y - 8 - (j % 3) * 7 - age * 12 - r, r * 2, r * 2)
+    }
+    c.globalAlpha = before
+    for (let j = 0; j < 12; j++) {
+      const v = (hash(j + n) - .5) * 190, u = x + v * age, w = y - 60 - (70 + hash(j * 3) * 60) * age + 190 * age * age
+      if (w < y + 6) art.rect(u, w, 5, 2, j % 3 ? '#5b3a26' : '#ff9a3e')
+    }
+  }
+  c.globalAlpha = before
+}
+
+// ---- 暴鲤龙 ----
+// 贴图里嘴的位置（相对脚底中点，2 倍大小）：抬头蓄力和往前探着扫射各一处，朝左的，朝右反过来。
+const MOUTH = { up: [-28, -58], out: [-74, -40] }
+const HOME = [51.4, 38]
+export function pose(b, now, people, t) {
+  const p = { x: px(HOME[0]), y: px(HOME[1]), face: 0, anim: 'Idle', frame: t * 5, lift: 0, sink: 12, mood: 'calm' }
+  const s = b.scene, age = s ? now - s.at : 0
+  if (b.phase === 'before' || b.phase === 'burn') {
+    p.mood = 'rage'
+    const m = b.beam
+    if (!m) return p
+    const a = now - m.at, west = (m.a[0] + m.b[0]) / 2 < m.gx
+    p.x = px(mix(m.px, m.gx, ease(a / (m.charge * .55))))
+    p.lit = 0
+    if (a < 0 || a > m.charge + m.sweep + m.cool) return p
+    p.face = west ? 2 : 6
+    const side = west ? 1 : -1, from = m.charge * .3
+    if (a < from) { p.anim = 'Walk'; p.frame = t * 9; return p }
+    p.anim = 'Attack'
+    if (a < m.charge) {
+      // 抬头，嘴里聚光。
+      p.charge = clamp((a - from) / (m.charge - from))
+      p.frame = p.charge < .5 ? 1 : 0; p.lift = ease(p.charge * 1.6) * 13
+      p.mouth = [p.x + MOUTH.up[0] * side, p.y + MOUTH.up[1] - p.lift]
+      p.lit = p.charge * .7
+    } else if (a < m.charge + m.sweep) {
+      // 往前一探，扫射：身子被顶得往后抖。
+      const k = (a - m.charge) / m.sweep
+      p.fire = k; p.frame = 5 + Math.floor(t * 14) % 3; p.lift = 12 - k * 4
+      p.x += side * (2 + Math.sin(t * 46) * 1.3); p.lit = 1
+      p.mouth = [p.x + MOUTH.out[0] * side, p.y + MOUTH.out[1] - p.lift]
+      p.spot = [px(mix(m.a[0], m.b[0], k)), px(mix(m.a[1], m.b[1], k))]
+    } else {
+      const k = (a - m.charge - m.sweep) / m.cool
+      p.frame = 8 + k * 2; p.lift = 8 * (1 - k); p.lit = .5 * (1 - k); p.vent = k
+      p.mouth = [p.x + MOUTH.up[0] * side, p.y + MOUTH.up[1] - p.lift]
+    }
+    return p
+  }
+  if (b.phase === 'ready') {
+    // 低头挨个看回来的孩子，过一会儿又抬起头：眼睛还是红的。
+    const beat = t % 7
+    p.mood = 'ready'
+    if (beat < 4.6) { p.face = [1, 0, 7, 0][Math.floor(beat / 1.15) % 4]; p.lift = -5; p.count = Math.floor(beat / .75) } else p.lift = 7
+    return p
+  }
+  if (b.phase === 'rain') {
+    if (b.step === 0 && s?.kind !== 'rain') {
+      // 趴在浅滩上喘气。
+      return { ...p, y: px(36.7), anim: 'Sleep', frame: t * 1.6, sink: 15, lift: Math.sin(t * 2.4) * 2, mood: 'spent' }
+    }
+    if (s?.kind === 'rain') {
+      const up = ease((age - .5) / 1)
+      if (age < .5) return { ...p, y: px(36.7), anim: 'Sleep', frame: 0, sink: 15, mood: 'spent' }
+      p.y = px(mix(36.7, 37.4, up))
+      p.roar = age > 1 && age < 3.6
+      if (p.roar) { p.anim = 'Attack'; p.frame = 0; p.lift = 14 + Math.sin(t * 30) * .8 } else p.lift = age < 1 ? up * 14 : 6 * (1 - ease((age - 3.6) / 1.5))
+      return p
+    }
+    p.x = px(51.6); p.y = px(38.4); p.face = 2
+    if (b.step === 1) {
+      if (s?.kind !== 'plank') return { ...p, face: 1 }
+      p.x = px(mix(51.6, 50.1, ease((age - 1.4) / 2.4)))
+      if (age < 4) { p.anim = 'Walk'; p.frame = t * 7 }
+      if (age > 4.1 && age < 4.9) p.x -= Math.sin((age - 4.1) / .8 * Math.PI) * 6
+      p.plank = age
+      return p
+    }
+    p.x = px(50.1)
+    // 看了它很久，往后退了半步。
+    if (s?.kind === 'part') { const k = ease((age - .8) / 1.5); p.x = px(mix(50.1, 51.7, k)); p.lane = k; if (k > 0 && k < 1) { p.anim = 'Walk'; p.frame = -t * 6 } } else if (b.step >= 3) { p.x = px(51.7); p.lane = 1 }
+    return p
+  }
+  // 等在栈桥边，想跟你们走：游过来，把背一直低到和木板一样高。刚答应同行：化成一团光，跟过来。
+  if (b.wait || b.left !== undefined) {
+    const came = s?.kind === 'home' ? ease((age - .6) / 1.9) : 1, low = s?.kind === 'home' ? ease((age - 2.5) / 1) : 1
+    p.x = px(mix(53.6, 50.3, came)); p.y = px(mix(41.8, 40.6, came)); p.face = 2
+    if (came < 1) { p.anim = 'Walk'; p.frame = t * 6 }
+    p.lift = -26 * low; p.soft = came === 1; p.pet = 99
+    if (b.gone) p.leave = now - b.left
+    return p
+  }
+  // 平息以后：在栈桥外慢慢游；有人走到桥头，或者摸它，就靠过来低下头。
+  const nearest = people.reduce((d, [x, y]) => Math.min(d, Math.hypot(x - px(47), y - px(39.6))), 1e9)
+  const pet = b.pet !== undefined ? now - b.pet : 99, a = t * .17
+  const sendoff = s?.kind === 'sendoff'
+  const goal = sendoff ? [px(49.8), px(41.4)] : nearest < 105 || pet < 5 ? [px(50.2), px(40.9)] : [px(53) + Math.cos(a) * 52, px(41.7) + Math.sin(a) * 22]
+  const m = glide('dragon', ...goal, sendoff ? 90 : nearest < 105 ? 62 : 24, t)
+  p.x = m.x; p.y = m.y; p.face = 2
+  if (m.moving) { p.face = m.face; p.anim = 'Walk'; p.frame = t * 5 }
+  if (sendoff) { p.face = 2; if (age > 1.1 && age < 3.6) { p.anim = 'Attack'; p.frame = 1; p.lift = 15 * ease((age - 1.1) * 2); p.roar = age > 1.5 && age < 3 } }
+  else if (!m.moving && nearest < 105) { p.lift = -4; p.soft = true }
+  else if (b.back && nearest < 330 && t % 8 < 1.9) { p.face = 2; p.anim = 'Attack'; p.frame = 1; p.lift = 13; p.hail = true }   // 认出你们来了：抬起头
+  if (pet < 1.6) { p.x -= Math.sin(pet / 1.6 * Math.PI) * 10; p.lift = -7 }
+  p.pet = pet
+  return p
+}
+function dragon(art, c, p, t) {
+  if (p.leave !== undefined) {
+    const k = clamp(p.leave / 1.5), size = 2 * (1 - ease((k - .25) / .75)), x = mix(p.x, px(47), ease((k - .4) / .6)), y = p.y - Math.sin(k * Math.PI) * 26
+    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: 2, frame: t * 5, scale: size, sink: 12 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
+    c.globalCompositeOperation = 'lighter'; shine(c, '#bfeaff', x, y - 20 * size, 26 + 60 * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); c.globalCompositeOperation = 'source-over'
+    for (let n = 0; n < 3; n++) ripple(c, p.x, p.y, 20 + n * 16 + k * 40, .7 * (1 - k), 1.5)
+    return splash(art, c, p.x, p.y, p.leave, 1.6, 5)
+  }
+  const bob = Math.sin(t * 1.7) * 2, y = p.y, sink = Math.max(2, p.sink - p.lift + bob)
+  art.oval(p.x, y + 1, 46, 13, '#0b2a4e77'); art.oval(p.x, y + 2, 32, 9, '#08203c66')
+  if (p.lit > .02) { c.globalCompositeOperation = 'lighter'; shine(c, '#ff9a3e', p.x, y, 92, .55 * p.lit); c.globalCompositeOperation = 'source-over' }
+  body(art, c, TAIL.gyarados, p.anim, p.x, y, { face: p.face, frame: p.frame, scale: 2, sink })
+  for (let k = 0; k < 2; k++) { const a = (t * .55 + k / 2) % 1; ripple(c, p.x, y, 30 + a * 30, .62 * (1 - a), 1.5) }
+  for (let k = -4; k < 5; k++) art.rect(p.x + k * 8 + Math.sin(t * 2 + k) * 2, y + 1 + Math.abs(k) * -.6 + Math.sin(t * 3 + k * 2), 6, 1, '#dff6ff')
+  if (p.mood === 'rage' && p.anim === 'Idle' && t % 2.6 < 1) for (const dx of [-13, 13]) for (let k = 0; k < 3; k++) {
+    // 鼻子里喷出来的热气。
+    const a = clamp(t % 2.6 - k * .12)
+    c.globalAlpha *= .6 * (1 - a); c.drawImage(A.puff('white'), p.x + dx * (1 + a * 1.6) - 5 - a * 5, y - 58 - a * 12, 10 + a * 10, 10 + a * 10); c.globalAlpha /= .6 * (1 - a) || 1
+  }
+  if (p.vent !== undefined) smoke(c, 'white', p.mouth[0], p.mouth[1], t * 2, 3, .5 * (1 - p.vent), 3, 26)
+  if (p.mood === 'spent') { const a = t * .8 % 1; for (const d of [0, .5]) { const q = (a + d) % 1; ripple(c, p.x - 34 - q * 14, y - 8, 4 + q * 7, .5 * (1 - q)) } }
+  if (p.soft && p.pet > 1.4) drawEmote(c, EMOTES.note, p.x - 34, y - 66, t, 0)
+  if (p.pet < 3) drawEmote(c, EMOTES.heart, p.x - 40, y - 64 - p.pet * 5, t, 0)
+  if (p.hail) drawEmote(c, EMOTES.note, p.x - 28, y - 92, t, 0)
+}
+function roar(c, x, y, t) {
+  for (let k = 0; k < 4; k++) {
+    const a = (t * 1.3 + k / 4) % 1
+    c.beginPath(); c.arc(x, y, 14 + a * 88, 0, 7); c.lineWidth = 3 * (1 - a) + .5; c.strokeStyle = `rgba(226,246,255,${(.55 * (1 - a)).toFixed(2)})`; c.stroke()
+  }
+}
+
+// ---- 死光 ----
+const lanePoint = (m, k) => [px(mix(m.a[0], m.b[0], k)), px(mix(m.a[1], m.b[1], k))]
+// 地上的影子：蓄力时先亮出来，告诉你这一下要扫哪里；扫完留下焦痕。
+function telegraph(art, c, m, now) {
+  const a = now - m.at, end = m.charge + m.sweep
+  if (a > m.charge * .22 && a < end) {
+    const k = clamp((a - m.charge * .22) / (m.charge * .5)), [x0, y0] = lanePoint(m, 0), [x1, y1] = lanePoint(m, 1)
+    c.lineCap = 'round'
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(mix(x0, x1, ease(k)), mix(y0, y1, ease(k)))
+    c.lineWidth = 24; c.strokeStyle = `rgba(24,10,14,${(.2 + .2 * k).toFixed(2)})`; c.stroke()
+    c.lineWidth = 17; c.strokeStyle = `rgba(255,120,44,${(.16 + .14 * Math.abs(Math.sin(a * 7))).toFixed(2)})`; c.stroke()
+    c.lineCap = 'butt'
+    if (a < m.charge) {
+      const beat = a * 2.2 % 1
+      c.beginPath(); c.ellipse(x0, y0, 22 * (1.2 - beat * .7), 9 * (1.2 - beat * .7), 0, 0, 7); c.lineWidth = 2; c.strokeStyle = '#ffcf6a'; c.stroke()
+      // 一排箭头指出往哪边扫。
+      const d = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / d, uy = (y1 - y0) / d
+      for (let n = 1; n < 5; n++) {
+        const q = (n + a * 3 % 1) / 5, x = mix(x0, x1, q), y = mix(y0, y1, q)
+        if (q < k) { c.beginPath(); c.moveTo(x - ux * 4 - uy * 5, y - uy * 4 + ux * 5); c.lineTo(x + ux * 3, y + uy * 3); c.lineTo(x - ux * 4 + uy * 5, y - uy * 4 - ux * 5); c.lineWidth = 2; c.strokeStyle = '#ffe2a0cc'; c.stroke() }
+      }
+    }
+  }
+  const burnt = a - m.charge
+  if (burnt > 0) for (let n = 0; n < 7; n++) {
+    const q = n / 6, since = burnt - q * m.sweep
+    if (since < 0 || since > 5) continue
+    const [x, y] = lanePoint(m, q)
+    if (m.house === null) { ripple(c, x, y, 6 + since * 12, .7 - since * .6, 2); continue }
+    c.globalAlpha = clamp((5 - since) / 2); c.drawImage(A.scorch(), x - 11, y - 5, 22, 10); c.globalAlpha = 1
+    if (since < 1.6) flames(c, [[0, 2, 's']], x, y, now, .9 * (1 - since / 1.6), n)
+  }
+}
+function shot(art, c, m, p, now, t) {
+  if (p.charge !== undefined) {
+    // 光点往嘴里收，越聚越亮。
+    const [x, y] = p.mouth, k = p.charge
+    c.globalCompositeOperation = 'lighter'
+    shine(c, '#ffb347', x, y, 14 + k * 34, .4 + k * .6); shine(c, '#fff3c8', x, y, 5 + k * 13 + Math.sin(t * 40) * 1.5, 1)
+    c.globalCompositeOperation = 'source-over'
+    for (let n = 0; n < 12; n++) { const q = 1 - (t * 1.6 + hash(n)) % 1, a = n * 2.4 + t, r = 8 + q * 46; art.rect(x + Math.cos(a) * r, y + Math.sin(a) * r * .8, 2, 2, n % 3 ? '#ffd35a' : '#fff6d8') }
+    return
+  }
+  if (p.fire === undefined) return
+  const [x0, y0] = p.mouth, [x1, y1] = p.spot, k = p.fire, w = Math.min(1, k * 9) * Math.min(1, (1 - k) * 9) * (1 + Math.sin(t * 60) * .12)
+  c.lineCap = 'round'
+  for (const [wide, color] of [[24, '#ff6a2233'], [16, '#ff8a2e88'], [10, '#ffc04ae0'], [5, '#fffbe2']]) {
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineWidth = Math.max(.5, wide * w); c.strokeStyle = color; c.stroke()
+  }
+  c.lineCap = 'butt'
+  c.globalCompositeOperation = 'lighter'
+  shine(c, '#fff0b8', x0, y0, 26, w); shine(c, '#ff9a3e', x1, y1, 58, .9 * w); shine(c, '#fff3c8', x1, y1, 24, w)
+  c.globalCompositeOperation = 'source-over'
+  // 落点：火星和碎木；打在水里就是水柱。
+  for (let n = 0; n < 16; n++) {
+    const q = (t * 2.4 + hash(n * 7)) % 1, a = (hash(n) - .5) * 2.6, v = 26 + hash(n * 3) * 44
+    const x = x1 + Math.sin(a) * v * q * 1.3, y = y1 - Math.cos(a) * v * q * 1.4 + 46 * q * q
+    if (m.house === null) art.rect(x, y, 3, 3, n % 2 ? '#e8f9ff' : '#8fd4ea')
+    else if (n % 4) art.rect(x, y, 2, 2, n % 2 ? '#ffe27a' : '#ff8a35')
+    else art.rect(x, y, 5, 2, '#4a2f20')
+  }
+}
+
+// ---- 关着的小鲤鱼王 ----
+// 每条鱼自己的节奏：扑腾一阵，累了停一停。返回跳起来多高。
+function flop(t, k, hard = 1) {
+  const a = (t * .42 + k * .37) % 1
+  return a > .58 ? { hop: 0, tired: true, frame: 0 } : { hop: Math.abs(Math.sin(a / .58 * Math.PI * 4)) * 7 * hard * (1 - a * .8), tired: false, frame: t * 9 + k * 3 }
+}
+function captive(art, c, x, y, t, k, scale, hard = 1, sink = 0) {
+  const f = flop(t, k, hard)
+  body(art, c, TAIL.magikarp, f.tired ? 'Idle' : 'Hurt', x + (f.tired ? 0 : Math.sin(t * 26 + k) * 1.2), y - f.hop, { face: k % 2 ? 2 : 6, frame: f.tired ? t * 2 + k : f.frame, scale, sink })
+  return f
+}
+// 三处的水边入口和游回去的路（格）。
+const RELEASE = {
+  [WEST]: { from: [[18.3, 34.2], [19, 34.5], [19.8, 34.1]], into: [18.4, 36.7], path: [[18.4, 36.7], [19.5, 41.5], [36, 43.4], [46.5, 43], [50.6, 40]], first: 0 },
+  [MAST]: { from: [[41.5, 39.4], [42.1, 39.5]], into: [43.6, 40.3], path: [[43.6, 40.3], [44.2, 42.4], [47.6, 42.8], [50.6, 40]], first: 3 },
+  [EAST]: { from: [[59.9, 37]], into: [56.3, 38.2], path: [[56.3, 38.2], [54.6, 39.4], [52.6, 40.2]], first: 5 },
+}
+const HOP = .95, SWIM = 84, LOOK = 2.4
+const WAIT = [45.5, 38.45]      // 最小的那只等在栈桥边的水里
+
+const cuts = (site, now) => site.work ? [Math.min(3, site.work[0]), now - site.work[1]] : [0, 9]
+function westNet(art, c, objects, site, now, t) {
+  const x = px(19), y = px(34) + 8, [cut, since] = cuts(site, now), tug = since < .5 ? Math.sin(since * 40) * 2.5 * (1 - since * 2) : 0
+  const posts = [[x - 52, y - 2], [x + 50, y + 2], [x + 6, y - 34]], ends = [[x - 38, y - 1], [x + 38, y - 2], [x + 5, y - 32]]
+  if (site.state === 'gone') return
+  const tied = site.state === 'guard' || site.state === 'held'
+  objects.push([y - 36, () => stake(posts[2], tied && cut < 3)])
+  objects.push([y - 3, () => stake(posts[0], tied && cut < 1)])
+  objects.push([y + 1, () => stake(posts[1], tied && cut < 2)])
+  function stake([u, v], loop) { A.stake(art, u, v, true); if (!loop) { art.line(u, v - 9, u + 4, v - 1, '#e0bd83', 1.5); art.line(u + 4, v - 1, u + 11, v + 1, '#e0bd83', 1.5) } }
+  objects.push([y, () => {
+    art.oval(x, y + 1, 44, 9, '#6f4d2f55')
+    if (!tied) {
+      c.drawImage(A.flatNet(), x - 44, y - 13, 84, 24)
+      for (const [dx, dy] of [[-40, 4], [32, 6], [8, -14]]) { art.line(x + dx, y + dy, x + dx + 7, y + dy - 3, '#e0bd83', 1.5); art.line(x + dx + 7, y + dy - 3, x + dx + 13, y + dy + 1, '#e0bd83', 1.5) }
+      return
+    }
+    const shake = [0, 1, 2].map(k => captive(art, c, x + tug + [-20, 1, 21][k], y - [3, 9, 4][k], t, k, 1.2))
+    const swell = shake.reduce((n, f) => n + f.hop, 0) / 21
+    c.drawImage(A.net(), x - 42 + tug, y - 42 - swell * 5, 84, 46 + swell * 5)
+    orangeTag(art, x + 30 + tug, y - 16, .9) // 和星落湖的渔网、晨芽货箱上的是同一种标签
+    // 拴在木桩上的绳子：剪一下断一根，断口往两边弹开。
+    ends.forEach(([u, v], n) => {
+      const [p, q] = [posts[n][0], posts[n][1] - 9], order = [0, 1, 2][n]
+      if (cut <= order) {
+        const taut = Math.sin(t * 13 + n) * swell * 2
+        for (const [color, w] of [['#4b3526', 3.4], ['#e0bd83', 1.8]]) { c.beginPath(); c.moveTo(p, q); c.quadraticCurveTo((p + u) / 2, (q + v) / 2 + 3 + taut, u + tug, v); c.lineWidth = w; c.strokeStyle = color; c.stroke() }
+      } else if (order === cut - 1 && since < .45) for (let k = 0; k < 7; k++) art.rect((p + u) / 2 + (hash(k) - .5) * 60 * since, (q + v) / 2 - 40 * since * hash(k + 4) + 60 * since * since, 3, 1, '#f3dfb0')
+    })
+  }])
+}
+function mastCage(art, c, objects, site, now, t, bang) {
+  if (site.state === 'gone') return
+  const x = px(41.9), y = px(39.7), [cut, since] = cuts(site, now), tied = site.state !== 'free'
+  const jolt = since < .5 ? Math.sin(since * 44) * 3 * (1 - since * 2) : bang < .35 ? Math.sin(bang * 60) * 2.2 * (1 - bang / .35) : 0
+  const sway = Math.sin(t * .9) * 1.8 + jolt, top = [px(41.9), px(36.75)]
+  objects.push([px(37.4), () => c.drawImage(A.mast(), px(41.9) - 113, px(36.75) - 28, 134, 96)])
+  objects.push([y + 4, () => {
+    art.oval(x, y + 5, 27, 7, '#0b2a4e66')
+    A.chain(art, top[0], top[1], x + sway, y - 40)
+    const u = x + sway, v = y - 40
+    c.drawImage(A.cageBack(), u - 27, v, 54, 48)
+    if (tied) for (const k of [0, 1]) captive(art, c, u + [-10, 11][k], y + 1 - k * 5, t + (bang < .5 ? 3 : 0), k + 3, 1.08, .8)
+    // 笼门：撬一下开一点，第三下整扇荡开。
+    const open = tied ? cut * .16 : 1, w = 41 * (1 - open * .82)
+    c.drawImage(A.cageDoor(), u - 20 - open * 5, v + 8 + open * 2, w, 35)
+    c.drawImage(A.cageFront(), u - 27, v, 54, 48)
+    // 下半截泡在水里。
+    c.globalAlpha *= .5; art.rect(u - 28, y - 3, 56, 11, '#2a6c88'); c.globalAlpha /= .5
+    for (let k = -3; k < 4; k++) art.rect(u + k * 8 + Math.sin(t * 2 + k) * 2, y - 4 + Math.sin(t * 3 + k * 2) * .8, 5, 1, '#c8f0ff')
+    const r = t * .7 % 1; ripple(c, u, y, 22 + r * 14, .5 * (1 - r))
+    if (tied && since < .5) for (let k = 0; k < 6; k++) art.rect(u + 8 + (hash(k) - .5) * 70 * since, v + 20 - 40 * since * hash(k + 2) + 80 * since * since, 2, 2, '#ffe27a')
+  }])
+}
+function eastBarrel(art, c, objects, site, now, t) {
+  if (site.state === 'gone') return
+  const x = px(60), y = px(37.5) + 4, [cut, since] = cuts(site, now), tied = site.state !== 'free'
+  const f = flop(t, 5), jolt = since < .5 ? Math.sin(since * 40) * 2 * (1 - since * 2) : tied && !f.tired ? Math.sin(t * 24) * 1.1 : 0
+  objects.push([y, () => {
+    art.oval(x + 2, y, 21, 6, '#00000038')
+    if (!tied) {
+      // 倒空的木桶歪在一边，石头滚到沙上。
+      c.save(); c.translate(x + 4, y - 6); c.rotate(1.2); c.drawImage(A.barrel(), -19, -26, 38, 40); c.restore()
+      art.oval(x - 12, y + 4, 15, 4, '#5a8aa066'); c.drawImage(A.stone(), x - 42, y - 15, 34, 22)
+      return
+    }
+    c.drawImage(A.barrelBack(), x - 19 + jolt, y - 40, 38, 40)
+    // 最小的那只只露出半个身子，一下一下往上顶。
+    body(art, c, TAIL.magikarp, 'Hurt', x - 6 + jolt, y - 30 - f.hop * .9, { face: 2, frame: f.tired ? 0 : t * 9, scale: .95, sink: 9 })
+    c.drawImage(A.barrel(), x - 19 + jolt, y - 40, 38, 40)
+    const slide = [0, 7, 15][Math.min(2, cut)] + (since < .3 ? -Math.sin(since / .3 * Math.PI) * 3 : 0)
+    c.drawImage(A.stone(), x - 5 + slide * .7 + jolt, y - 49 - Math.max(0, f.hop - 2) * .5 + slide * .25, 29, 19)
+    if (!f.tired && f.hop > 4) for (let k = 0; k < 4; k++) art.rect(x + (hash(k + Math.floor(t * 6)) - .5) * 34, y - 40 - hash(k * 3 + Math.floor(t * 6)) * 12, 2, 2, '#bfeaff')
+    if (since < .4) for (let k = 0; k < 5; k++) art.rect(x + slide + (hash(k) - .5) * 60 * since, y - 30 + 60 * since, 3, 2, '#b9bfba')
+  }])
+}
+
+// ---- 六只小鲤鱼王（0–2 西滩，3–4 断桅，5 东岸最小的那只）----
+function carps(art, c, objects, b, now, t, D, people) {
+  const calm = b.phase === 'calm', fed = b.feed !== undefined ? now - b.feed : 99
+  const near = people.some(([x, y]) => Math.hypot(x - px(46.4), y - px(36.6)) < (b.gone ? 190 : 100)), group = b.carp || b.gone
+  for (const [key, site] of Object.entries(b.sites)) {
+    const r = RELEASE[key]
+    if (site.state === 'guard' || site.state === 'held') continue
+    r.from.forEach((start, n) => {
+      const k = r.first + n, small = k === 5, scale = small ? .72 : .95
+      if (small && b.carp) {
+        // 同行的那只看见它等在栈桥边，跳下水绕着它转圈。
+        if (D && D.leave === undefined && b.wait && b.child === 'magikarp' && (near || b.scene?.kind === 'home')) {
+          const a = t * 1.5, x = D.x + Math.cos(a) * 62, y = D.y + 6 + Math.sin(a) * 19
+          objects.push([y, () => swimmer(art, c, x, y, heading(-Math.sin(a), Math.cos(a) * .3), scale, t, Math.max(0, Math.sin(t * 2.3)) ** 3 * 16)])
+        }
+        return
+      }
+      const angle = t * .55 + k * 1.047
+      const home = D ? [D.x + (b.step >= 1 && !calm ? 26 : 0) + Math.cos(angle) * 56, D.y + 9 + Math.sin(angle) * 15] : [px(51.4) + Math.cos(angle) * 62, px(41) + Math.sin(angle) * 20]
+      const age = site.freed !== undefined ? now - site.freed - n * .45 : 1e9
+      // 刚解开：跳进水里，再游回去。最小的那只游到一半，停下来回头看一眼。
+      if (age < 60 && !calm) {
+        const [sx, sy] = start.map(px), [ex, ey] = r.into.map(px)
+        if (age < HOP) {
+          const q = clamp(age / HOP), x = mix(sx, ex, q), y = mix(sy, ey, q)
+          objects.push([Math.max(sy, y) + 2, () => { art.oval(x, y, 7, 2.5, '#0000002e'); body(art, c, TAIL.magikarp, 'Attack', x, y - Math.sin(q * Math.PI) * 30, { face: heading(ex - sx, ey - sy), frame: q * 14, scale }) }])
+          return
+        }
+        let far = (age - HOP) * SWIM, look = false
+        const all = length(r.path)
+        if (small) { const stop = all * .5; if (far > stop) { const wait = (far - stop) / SWIM; look = wait < LOOK; far = look ? stop : far - LOOK * SWIM } }
+        const p = along(r.path, far), wet = age - HOP
+        if (!p.done || p.over < 70) {
+          const q = p.done ? ease(p.over / 70) : 0, x = mix(p.x, home[0], q), y = mix(p.y, home[1], q)
+          objects.push([y, () => { splash(art, c, ex, ey, wet, small ? .7 : 1, k); swimmer(art, c, x, y, look ? 5 : p.done ? heading(home[0] - p.x, home[1] - p.y) : p.face, scale, t + k)
+            if (look) drawEmote(c, EMOTES.heart, x, y - 24, t, 0) }])
+          return
+        }
+      }
+      let goal = home, speed = 70, hop = 0, wave = 0, tag = 0
+      if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(49.9), px(37.3)]        // 贴着它的下巴
+      else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
+      else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
+      const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
+      if (calm && (small || group)) {
+        // 看见你走近就跳一下；喂了东西就一只接一只跳出水面。
+        const beat = small && near ? (t * .55 + .2) % 1 : fed < 4.6 ? ((fed - .5 - (k % 5) * .22) / 1.05) : b.gone && near && !at.moving ? (t * .4 + k * .23) % 1 : -1     // 大的跟你们走了：留下的几只一只接一只跳起来迎接
+        const q = beat < 0 ? -1 : fed < 4.6 ? beat % 1 : beat / .5
+        if (q >= 0 && q < .62 && (fed >= 4.6 || beat < 4)) { hop = Math.sin(q / .62 * Math.PI) * (fed < 4.6 ? 32 : 20); wave = q }
+        else if (q >= .62 && q < 1) wave = q
+        if (fed < 4.6 && fed > 1) tag = EMOTES.heart; else if ((small || b.gone) && near) tag = EMOTES.note
+      }
+      const face = at.moving ? at.face : hop ? (k % 2 ? 2 : 6) : small ? 4 : heading(-Math.sin(angle), Math.cos(angle) * .3)
+      objects.push([at.y, () => {
+        swimmer(art, c, at.x, at.y, face, scale, t + k * .7, hop)
+        if (wave > .6 && wave < 1) splash(art, c, at.x, at.y, (wave - .6) * 1.6, .8, k)
+        if (tag && (small || k % 2 === 0)) drawEmote(c, tag, at.x, at.y - 22 - hop, t, 0)
+      }])
+    })
+  }
+  if (fed < .8) {
+    // 撒出去的鱼食。
+    const from = people.reduce((a, p) => !a || Math.hypot(p[0] - px(46), p[1] - px(36)) < Math.hypot(a[0] - px(46), a[1] - px(36)) ? p : a, null) || [px(46), px(36)]
+    objects.push([1e5, () => { for (let k = 0; k < 9; k++) { const q = clamp(fed / .6 - k * .03); if (q < 1) art.rect(mix(from[0], px(43.8 + hash(k) * 2.2), q), mix(from[1] - 18, px(38.4 + hash(k + 5) * 1.2), q) - Math.sin(q * Math.PI) * 26, 2, 2, k % 2 ? '#f0c868' : '#b5793c') } }])
+  }
+}
+
+// ---- 黑衣人 ----
+const EXIT = {
+  [WEST]: [[19, 34], [20.6, 32.7], [23.2, 32.6], [25, 29.5], [27.4, 26.6], [27.6, 21], [27.6, 17]],
+  [MAST]: [[39, 39], [37.3, 37.4], [35.9, 36], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]],
+}
+const DOOR = [[38.5, 36.3], [37, 37.2], [35.7, 35.9], [33.6, 33.6], [32.6, 30.6], [30, 28.4], [27.6, 25], [27.6, 17]]
+const BOAT = [[56.6, 39.3], [56.5, 41], [54.4, 44.4], [54.2, 49]]
+const reach = (people, x, y, d) => people.reduce((a, p) => { const q = Math.hypot(p[0] - x, p[1] - y); return q < a[0] ? [q, p] : a }, [d, null])[1]
+const toward = (p, x, y) => heading(p[0] - x, p[1] - y)
+function grunt(art, c, objects, b, key, now, t, people) {
+  const site = b.sites[key], look = GRUNTS[key], [x, y] = { [WEST]: [px(19), px(33)], [MAST]: [px(39.6), px(39)], [EAST]: [px(58.8), px(38)] }[key]
+  const leaving = site.leave !== undefined ? now - site.leave : -1
+  if (site.state !== 'guard' && site.leave === undefined) return
+  if (site.leave !== undefined && site.leave !== -1) {
+    if (key === EAST) return      // 头目上船走，见 dinghy
+    const p = along(EXIT[key], Math.max(0, leaving - .25) * 74), a = clamp(p.done ? 1 - p.over / 60 : 1)
+    if (a > 0) objects.push([p.y, () => { c.globalAlpha *= a; art.hero(look, p.x, p.y, p.face, t * 9, .95); c.globalAlpha /= a; if (leaving < 2.2) drawEmote(c, EMOTES.alert, p.x, p.y - 30, t, 0) }])
+    return
+  }
+  const lost = site.leave === -1, who = reach(people, x, y, lost ? 400 : 78)
+  const face = who ? toward(who, x, y) : { [WEST]: 0, [MAST]: 6, [EAST]: 6 }[key]
+  objects.push([y, () => {
+    art.hero(look, x, y, face, null, key === EAST ? 1.04 : .95)
+    if (lost) { for (const d of [0, .5]) { const a = (t * .9 + d) % 1; art.rect(x + 9 + d * 5, y - 27 + a * 9, 2, 3, '#a8e4ff') } return }
+    if (key === WEST) {
+      // 手里转着绳圈。
+      const a = t * 7, u = x + 8 + Math.sin(a) * 1.5
+      art.line(x + 6, y - 12, u, y - 33, '#4b3526', 2.6); art.line(x + 6, y - 12, u, y - 33, '#e0bd83', 1.3)
+      for (const [w, color] of [[3, '#4b3526'], [1.6, '#e0bd83']]) { c.beginPath(); c.ellipse(u + Math.cos(a) * 3, y - 37, 13, 4.5, Math.sin(a) * .16, 0, 7); c.lineWidth = w; c.strokeStyle = color; c.stroke() }
+      art.oval(u + Math.cos(a) * 14, y - 37 + Math.sin(a) * 4.5, 2, 2, '#fff0c8')
+    } else if (key === MAST) {
+      // 拿棍子一下一下敲笼子。
+      const q = clubbing(t), a = q < .18 ? mix(-1.5, .25, q / .18) : mix(.25, -1.5, ease((q - .18) / .5))
+      const u = x + 7, v = y - 11, e = [u + Math.cos(a) * 21, v + Math.sin(a) * 21]
+      art.line(u, v, ...e, '#2f1c12', 4); art.line(u, v, ...e, '#a06c3e', 2.2)
+      if (q > .16 && q < .34) for (let k = 0; k < 5; k++) { const r = 5 + (q - .16) * 50, z = k * 1.25; art.line(e[0] + 3 + Math.cos(z) * r * .5, e[1] + Math.sin(z) * r * .5, e[0] + 3 + Math.cos(z) * r, e[1] + Math.sin(z) * r, '#fff0a8', 1.6) }
+    } else {
+      // 一枚硬币抛起来又接住。
+      const q = t * .85 % 1, h = Math.sin(Math.min(1, q / .8) * Math.PI) * 26, w = 1 + Math.abs(Math.cos(t * 17)) * 2.4
+      art.rect(x - 8 - w / 2 - .5, y - 17 - h, w + 1, 5, '#5b3d10'); art.rect(x - 8 - w / 2, y - 16.5 - h, w, 4, '#ffd95a')
+      if (h > 23) { art.rect(x - 11, y - 16 - h, 7, 1, '#fff8d0'); art.rect(x - 8, y - 19 - h, 1, 7, '#fff8d0') }
+    }
+  }])
+}
+const clubbing = t => t * .62 % 1
+// 东岸的小船：头目输了就跳上去，带着船上的人开出海湾。
+function dinghy(art, c, objects, b, now, t) {
+  const site = b.sites[EAST], gone = site.leave !== undefined && site.leave !== -1 ? now - site.leave : -1
+  if (site.state !== 'guard' && site.leave === undefined) return
+  const [sx, sy] = [px(58.8), px(38)], [bx, by] = BOAT[0].map(px), walk = 1.1, jump = .5
+  if (gone >= 0 && gone < walk + jump) {
+    const q = clamp(gone / walk), h = clamp((gone - walk) / jump), x = h ? mix(px(58), bx + 6, h) : mix(sx, px(58), q), y = h ? mix(px(38.9), by - 6, h) : mix(sy, px(38.9), q)
+    objects.push([y + 12, () => art.hero(GRUNTS[EAST], x, y - Math.sin(h * Math.PI) * 15, heading(bx - sx, by - sy), t * 9, 1.04)])
+  }
+  const sail = gone - walk - jump - .4, p = along(BOAT, sail > 0 ? Math.min(sail * 58, sail * sail * 34) : 0)
+  if (p.y > px(47.6)) return
+  const x = p.x, y = p.y + Math.sin(t * 1.9) * 1.2
+  objects.push([y + 6, () => {
+    art.oval(x, y + 8, 31, 8, '#0b2a4e66')
+    if (sail > 0) for (let k = 0; k < 5; k++) { const a = (t * .9 + k / 5) % 1; ripple(c, x + (k % 2 ? 5 : -5), y + 2 - a * 34, 8 + a * 16, .6 * (1 - a)) }
+    art.hero(14, x - 12, y + 6, sail > 0 ? 0 : 6, null, .9)
+    if (gone >= walk + jump) art.hero(GRUNTS[EAST], x + 11, y + 5, 0, null, .98)
+    c.drawImage(A.boat(), x - 30, y - 13, 60, 28)
+    if (sail > 0) { const a = Math.sin(t * 6) * .5; art.line(x + 26, y - 3, x + 38 + a * 8, y + 13, '#2b1b16', 3.4); art.line(x + 26, y - 3, x + 38 + a * 8, y + 13, '#8a5a34', 1.8) }
+    else { art.line(x + 27, y - 4, x + 34, y - 10, '#e0bd83', 1.4) }
+  }])
+}
+function doorman(art, c, objects, b, now, t, people) {
+  if (b.phase === 'before' || b.phase === 'burn') {
+    if (!b.hold) return
+    const [x, y] = DOOR[0].map(px), who = reach(people, x, y, 78)
+    objects.push([y, () => art.hero(14, x, y, who ? toward(who, x, y) : 0, null, .95)])
+    return
+  }
+  // 三处都救出来以后，看舱门的也跟着跑了。
+  const last = Math.max(...Object.values(b.sites).map(s => s.freed ?? -1e9)), age = now - last
+  if (last < 0 || age > 14) return
+  const p = along(DOOR, Math.max(0, age - .8) * 78)
+  if (!p.done) objects.push([p.y, () => art.hero(14, p.x, p.y, p.face, age > .8 ? t * 9 : null, .95)])
+}
+
+// ---- 村民 ----
+const calling = (art, x, y, t) => { const v = y - 46 - Math.abs(Math.sin(t * 4)) * 5; art.rect(x - 4, v - 2, 8, 17, '#253342'); art.rect(x - 3, v - 1, 6, 15, '#ffda4a'); art.rect(x - 3, v + 8, 6, 2, '#253342') }
+function cloth(art, c, x, y, t) {
+  // 举过头顶的白布巾。
+  const a = Math.sin(t * 6), u = x + 7 + a * 3, v = y - 32
+  art.line(x + 5, y - 13, u, v, '#f1c9a0', 2.6)
+  c.beginPath(); c.moveTo(u, v)
+  for (let k = 0; k <= 5; k++) c.lineTo(u + k * 3.6, v - 5 + Math.sin(t * 9 - k * .9) * (1 + k * .7))
+  for (let k = 5; k >= 0; k--) c.lineTo(u + k * 3.6, v + 7 + Math.sin(t * 9 - k * .9) * (1 + k * .7))
+  c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#8fa2ad'; c.stroke()
+}
+function pail(art, c, x, y, full, t) {
+  art.rect(x - 4, y - 7, 9, 8, '#35281f'); art.rect(x - 3, y - 6, 7, 6, '#9a683c'); art.rect(x - 3, y - 4, 7, 1, '#c8d0d2')
+  if (full) { art.rect(x - 3, y - 7, 7, 2, '#7cc9e8'); if (t * 5 % 1 < .4) art.rect(x + 5, y - 5 + (t * 5 % 1) * 12, 1, 2, '#a8e4ff') }
+}
+function villager(art, c, objects, b, s, now, t, people) {
+  const burning = b.phase === 'before' || b.phase === 'burn', wet = b.scene?.kind === 'rain' && now - b.scene.at > 5 || b.phase === 'rain' && b.rained
+  const base = [px(s.x), px(s.y)], look = art.dressed(s.trainer, s.outfit), near = reach(people, ...base, 66)
+  let goal = base, speed = 74, load = -1
+  if (s.id === 'bay_man' && burning && !near) {
+    // 井边打水，跑到火边泼掉，再跑回来。
+    const lap = t * .16 % 1, k = lap < .42 ? lap / .42 : lap < .52 ? 1 : lap < .92 ? 1 - (lap - .52) / .4 : 0
+    goal = [mix(px(50.1), px(48.6), k), mix(px(33.2), px(31), k)]; speed = 90; load = lap < .46 ? 1 : 0
+    s.pour = lap >= .42 && lap < .52
+  }
+  const m = glide(s.id, ...goal, speed, t), at = [m.x, m.y]
+  const face = m.moving ? m.face : near ? toward(near, ...at) : s.id === 'bay_elder' && b.phase !== 'burn' ? toward([px(51.4), px(39)], ...at) : burning ? toward([px(51.4), px(39)], ...at) : 0
+  const cheer = wet && !b.scene?.done && t % 1.1 < .45 ? Math.sin(t % 1.1 / .45 * Math.PI) * 6 : 0
+  objects.push([m.y, () => {
+    const [x, y] = at
+    art.hero(look, x, y - cheer, face, m.moving ? t * 10 : null, .95)
+    if (s.id === 'bay_aunt' && !m.moving && (burning || b.back || wet) && !near) cloth(art, c, x, y - cheer, t)
+    if (s.id === 'bay_man') {
+      if (load >= 0) pail(art, c, x + 9, y - 1, load, t)
+      if (s.pour) for (let k = 0; k < 8; k++) { const a = (t * 2.2 + k / 8) % 1; art.rect(x - 12 - a * 24, y - 12 - Math.sin(a * Math.PI) * 9 + a * 12, 3, 2, k % 2 ? '#bfeaff' : '#7cc9e8') }
+      if (b.phase === 'calm' && b.day < 5 && !near && !m.moving) {
+        // 抡锤子钉板子。
+        const q = t * 1.5 % 1, a = q < .25 ? mix(-2.3, -.2, q / .25) : mix(-.2, -2.3, ease((q - .25) / .6)), u = x + 6, v = y - 13
+        art.line(u, v, u + Math.cos(a) * 12, v + Math.sin(a) * 12, '#a06c3e', 2.4); art.rect(u + Math.cos(a) * 12 - 3, v + Math.sin(a) * 12 - 3, 7, 5, '#4b555b')
+        if (q > .22 && q < .4) for (const d of [-1, 0, 1]) art.line(u + 14, v - 2, u + 19, v - 2 + d * 5, '#ffe27a', 1.4)
+      }
+    }
+    if (s.id === 'bay_elder') {
+      // 叼着烟斗；鱼回来的时候一只一只数。
+      const side = face > 0 && face < 4 ? -1 : 1
+      if (face !== 4) { art.rect(x + (side > 0 ? 3 : -8), y - 15, 6, 2, '#4a2c1a'); art.rect(x + (side > 0 ? 8 : -9), y - 18, 3, 5, '#6d4426'); smoke(c, 'white', x + side * 9, y - 19, t * .7, 3, .5, 5, 20) }
+      if (b.phase === 'ready') {
+        const n = Math.min(6, 1 + Math.floor(t % 7 / .75))
+        art.rect(x - 25, y - 51, 51, 15, '#22324a'); art.rect(x - 24, y - 50, 49, 13, '#f6fbff'); art.rect(x - 1, y - 37, 3, 3, '#f6fbff')
+        for (let k = 0; k < 6; k++) { const u = x - 19 + k * 8, on = k < n; art.oval(u, y - 43.5, 2.8, 2, on ? '#ef6a3a' : '#c9d3da'); art.rect(u + 2, y - 45.5, 2, 4, on ? '#ffd35a' : '#c9d3da') }
+      }
+    }
+    if (cheer || b.back && b.phase === 'calm' && !near && t % 5 < 2.4) drawEmote(c, wet ? EMOTES.note : EMOTES.heart, x, y - 30 - cheer, t, 0)
+    if (s.call && !art.talking) calling(art, x, y, t)
+  }])
+}
+
+// ---- 路口的小火 ----
+function campfire(art, c, objects, b, now, t, people) {
+  const x = px(46), y = px(32), [n, at] = b.fireWork || [0, -9], since = now - at
+  if (!b.fire && b.phase === 'calm' && b.day > 0) return
+  objects.push([y, () => {
+    if (!b.fire && b.phase === 'before') return
+    const drown = b.scene?.kind === 'rain' ? 1 - clamp((now - b.scene.at - 4) / 1.6) : 1
+    const left = b.fire ? (3 - Math.min(3, n)) / 3 * drown : 0
+    c.drawImage(left ? A.hay() : A.ashes(), x - 26, y - 22, 52, 30)
+    if (left) {
+      c.globalCompositeOperation = 'lighter'; shine(c, '#ff7a26', x, y - 8, 46, .35 * left); c.globalCompositeOperation = 'source-over'
+      smoke(c, 'dark', x, y - 22, t, 4, .7, 4, 54)
+      flames(c, [[-10, -4, 's'], [2, -6, 'm'], [12, -3, 's']], x, y, t, .45 + left * .6, 2)
+    }
+    if (since < 1.4) smoke(c, 'white', x, y - 10, t * 1.6, 5, .8 * (1 - since / 1.4), 6, 46)
+    if (since < .7) {
+      // 伙伴喷出来的水。
+      const from = reach(people, x, y, 90) || [x - 40, y]
+      for (let k = 0; k < 16; k++) { const q = clamp(since * 3 - k * .09); if (q > 0 && q < 1) art.rect(mix(from[0], x, q), mix(from[1] - 12, y - 6, q) - Math.sin(q * Math.PI) * 17, 3, 3, k % 3 ? '#9fe0f5' : '#e8f9ff') }
+    }
+  }])
+}
+
+// ---- 每帧入口 ----
+// people：这片区域里玩家的位置。返回暴鲤龙这一刻的样子，overlay 和 lights 接着用。
+let baked = 0, wanted = false
+export function stage(art, c, objects, trip, view, people, t, minutes) {
+  const b = trip.bay
+  if (!b) return null
+  if (b.phase === undefined) { hold(art, c, objects, b, t); return null }
+  if (!wanted) { wanted = true; art.loadWild(['gyarados', 'magikarp'], ['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep']).catch(() => { wanted = false }) }
+  baked = 0
+  const now = clock(b, t), { x, y, w, h } = view, D = b.gone && !(b.left !== undefined && now - b.left < 1.5) ? null : pose(b, now, people, t)
+  prepare(art, b)
+  const seen = (u, v, r = 90) => u > x - r && u < x + w + r && v > y - 20 && v < y + h + 150
+  if (b.beam && !b.scene || b.scene?.kind === 'intro' && b.beam) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
+  HUTS.forEach(([i, j], n) => {
+    const u = i * T + 12, v = j * T + 21
+    if (seen(u, v)) objects.push([v, () => house(art, c, b, now, t, n, u, v, people.some(([a, q]) => Math.abs(a - u) < 60 && q < v && v - q < 100))])
+  })
+  if (seen(px(51), px(32))) { objects.push([px(32) + 4, () => c.drawImage(A.well(), px(51) - 24, px(32) - 42, 48, 54)]); objects.push([px(33) + 6, () => c.drawImage(A.rack(), px(54.5) - 28, px(33) - 34, 56, 46)]) }
+  campfire(art, c, objects, b, now, t, people)
+  if (seen(px(19), px(34), 120)) westNet(art, c, objects, b.sites[WEST], now, t)
+  const bang = b.sites[MAST].state === 'guard' ? (clubbing(t) - .16) / .62 : 9
+  if (seen(px(41), px(39), 120)) mastCage(art, c, objects, b.sites[MAST], now, t, bang < 0 ? 9 : bang)
+  if (seen(px(60), px(38), 120)) eastBarrel(art, c, objects, b.sites[EAST], now, t)
+  for (const key of [WEST, MAST, EAST]) grunt(art, c, objects, b, key, now, t, people)
+  dinghy(art, c, objects, b, now, t)
+  doorman(art, c, objects, b, now, t, people)
+  for (const s of trip.spots) if (s.id === 'bay_aunt' || s.id === 'bay_man' || s.id === 'bay_elder') villager(art, c, objects, b, s, now, t, people)
+  if (D) {
+    objects.push([D.y, () => dragon(art, c, D, t)])
+    if (D.plank !== undefined || b.phase === 'rain' && b.step >= 1) {
+      // 漂走的木板：先漂在外面，被它用头推到栈桥边。
+      const u = D.plank === undefined && b.step < 2 ? px(48.9) + Math.sin(t) * 3 : Math.min(px(48.9), D.x - 62), v = px(38.6)
+      objects.push([v, () => { art.oval(u, v + 3, 19, 5, '#0b2a4e55'); c.drawImage(A.plank(), u - 17, v - 5 + Math.sin(t * 2), 34, 10); ripple(c, u, v + 2, 20, .4) }])
+    }
+    if (D.lane) objects.push([-1e5, () => { for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const a = (t * .4 + k / 6) % 1; c.globalAlpha = D.lane * (1 - a) * .7; art.rect(px(48.6) + s * (5 + a * 10), px(38.4) + a * 90, 2, 9, '#dff6ff') } c.globalAlpha = 1 }])
+  }
+  carps(art, c, objects, b, now, t, D, people)
+  return { b, D, now }
+}
+function hold(art, c, objects, b, t) {
+  objects.push([px(6) + 6, () => {
+    c.drawImage(A.blanket(b.photo), px(1) + 9, px(6) - 9, 38, 18)
+    c.drawImage(A.crate(), px(1) - 17, px(6) - 22, 34, 32)
+    if (!b.photo) { const a = t * .5 % 1; if (a < .3) { const r = Math.sin(a / .3 * Math.PI) * 4; art.rect(px(1) + 36 - r, px(6) - 3, r * 2 + 1, 1, '#fff8d0'); art.rect(px(1) + 36, px(6) - 3 - r, 1, r * 2 + 1, '#fff8d0') } }
+  }])
+  objects.push([px(6) + 8, () => c.drawImage(A.bell(), px(9) - 20, px(6) - 36, 40, 48)])
+}
+
+// 画在夜色之上的：死光、长啸、乌云、被扫到的水花、过场的上下黑边。at[i] 是两位玩家的位置（不在这里的是 null）。
+export function overlay(art, c, stageNow, view, at, me, t) {
+  if (!stageNow) return
+  const { b, D, now } = stageNow, { x, y, w, h } = view, s = b.scene, age = s ? now - s.at : 0
+  if (D && b.beam) shot(art, c, b.beam, D, now, t)
+  if (D?.roar) roar(c, D.x - (D.face === 2 ? 26 : 0), D.y - 84, t)
+  ;(b.hits || []).forEach((hit, i) => {
+    if (hit === null || !at[i]) return
+    const q = now - hit, [u, v] = at[i]
+    splash(art, c, u, v, q, 1.1, i + 3)
+    if (q < .7) for (let k = 0; k < 8; k++) { const a = k * .785, r = 10 + q * 30; art.line(u + Math.cos(a) * r, v - 10 + Math.sin(a) * r * .7, u + Math.cos(a) * (r + 7), v - 10 + Math.sin(a) * (r + 7) * .7, '#fff3c8', 2 * (1 - q)) }
+  })
+  if (s?.kind === 'rain' && age > 1.5) {
+    // 乌云从海上压过来，越来越暗，然后才落雨。
+    const k = ease((age - 1.5) / 2) * (1 - ease((age - 9) / 3))
+    art.rect(x, y, w, h, `rgba(12,24,48,${(.34 * k).toFixed(3)})`)
+    for (let n = 0; n < 9; n++) {
+      const u = x + (n * .137 + .02) * w + Math.sin(t * .3 + n) * 10, r = 46 + hash(n) * 34, v = y - 22 + (n % 3) * 9 - (1 - k) * 70
+      c.globalAlpha = .9 * k; c.drawImage(A.puff('dark'), u - r, v - r * .5, r * 2, r)
+    }
+    c.globalAlpha = 1
+  }
+}
+// 过场的上下黑边，画在雨的上面。
+export function bars(art, stageNow, view, me) {
+  const s = stageNow?.b.scene
+  if (!s || !s.seats.includes(me)) return
+  const { x, y, w, h } = view, age = stageNow.now - s.at, k = ease(Math.min(age / .5, (s.span - age) / .5)), bar = Math.round(h * .07 * k)
+  if (bar > 0) { art.rect(x, y, w, bar, '#0b1418'); art.rect(x, y + h - bar, w, bar, '#0b1418') }
+}
+
+// 夜里的光：火光、嘴里和落点的光、修好的窗户。交给 fx.lighting。
+export function lights(stageNow) {
+  if (!stageNow) return []
+  const { b, D, now } = stageNow, out = []
+  HUTS.forEach(([i, j], n) => {
+    const x = i * T + 12, y = j * T + 21, k = heat(b, now, n), state = b.houses[n]
+    if (k > .1) out.push({ x, y: y - 30, r: state === 'charred' ? 50 * k : 92 * k, color: '#ff8436', flicker: true })
+    else if (state === 'whole' || state === 'fixed') out.push({ x: x - 27, y: y - 20, r: 30, color: '#ffbd52' }, { x: x + 27, y: y - 20, r: 30, color: '#ffbd52' })
+    else if (state === 'mend') out.push({ x, y: y - 20, r: 34, color: '#ffc768', flicker: true })
+  })
+  if (b.fire && !(b.scene?.kind === 'rain' && now - b.scene.at > 5)) out.push({ x: px(46), y: px(32) - 8, r: 46, color: '#ff8436', flicker: true })
+  if (D?.mouth && D.lit) out.push({ x: D.mouth[0], y: D.mouth[1], r: 40 + D.lit * 46, color: '#ffb347' })
+  if (D?.spot) out.push({ x: D.spot[0], y: D.spot[1], r: 84, color: '#ff9a3e' })
+  return out
+}
+
+// ---- 镜头 ----
+// 过场时镜头去哪：[秒, 多大程度离开自己, 格 x, 格 y]，中间平滑过去。
+const SHOTS = {
+  intro: [[0, 0, 51, 36.4], [1, 1, 51, 36.4], [3.3, 1, 50.6, 35.6], [4.3, 1, 47, 29.6], [6.5, 1, 46.4, 29.4], [7.6, 0, 46.4, 29.4]],
+  rain: [[0, 0, 51.4, 35.6], [.9, 1, 51.4, 35.6], [3.5, 1, 51.4, 35.2], [4.9, 1, 51, 30.4], [11, 1, 51, 30.6], [12, 0, 51, 31]],
+  plank: [[0, 0, 49.6, 37.4], [1, 1, 49.6, 37.4], [4.8, 1, 49.2, 37.4], [5.6, 0, 49.2, 37.4]],
+  part: [[0, 0, 49.4, 37.6], [.7, 1, 49.4, 37.6], [2.4, 1, 49.6, 38], [3, 0, 49.6, 38]],
+  home: [[0, 0, 49, 38.6], [1, 1, 49, 38.6], [4.2, 1, 48.8, 38.4], [5, 0, 48.8, 38.4]],
+  sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
+}
+// 合屏的两个人必须一起移镜头，不然画面中间会裂开：另一位没在这一幕里（together）就都不动。
+const lean = [null, null]
+export function camera(trip, me, cx, cy, t, together) {
+  const b = trip?.bay, s = b?.scene
+  // 打赢以后的那几段话说的都是海里的事：镜头往下让一让，别让对话框挡住暴鲤龙。
+  const want = (b?.phase === 'rain' && b.step !== 1 || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  if (b?.now !== undefined || l.k) {
+    const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
+    cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
+  }
+  if (!s || !s.seats.includes(me) || together && s.seats.length < 2) return [cx, cy]
+  const age = clock(b, t) - s.at, keys = SHOTS[s.kind], n = keys.findIndex(k => k[0] > age)
+  if (age < 0 || n < 1) return [cx, cy]
+  const p = keys[n - 1], q = keys[n], k = ease((age - p[0]) / (q[0] - p[0])), far = mix(p[1], q[1], k)
+  return [mix(cx, px(mix(p[2], q[2], k)), far), mix(cy, px(mix(p[3], q[3], k)), far)]
+}
+
+// ---- 提前画好屋子的贴图 ----
+// 现在的样子和接下来会变成的样子，空闲时一张一张画；进海湾后几秒就都备齐了。
+const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
+let baking = false
+const idle = fn => globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60)
+function prepare(art, b) {
+  if (baking || !art.imgs['world-houses']) return
+  const jobs = b.houses.map((s, n) => [n, s])
+  if (b.phase !== 'calm') b.houses.forEach((s, n) => NEXT[s].forEach(k => jobs.push([n, k])))
+  const job = jobs.find(([n, s]) => !A.hasHut(n, s))
+  if (!job) return
+  baking = true
+  idle(() => { baking = false; A.hut(art.imgs['world-houses'], ...job); for (const k of ['s', 'm', 'l']) A.flame(k) })
+}
+
+// ---- 潮汐镇：旧照交给电龙以后，夜里台阶上有一道光照着北边 ----
+export function northLight(art, c, buildings, minutes, t) {
+  const night = clamp((Math.abs(minutes / 60 - 12) - 5) / 2)
+  const tower = night > 0 && buildings.find(([, , kind]) => kind === 'light')
+  if (!tower) return
+  const x = tower[0] * T + 30, y = tower[1] * T + 24, sway = Math.sin(t * .4) * 3
+  const ramp = c.createLinearGradient(0, y, 0, y - 250)
+  ramp.addColorStop(0, '#fff3b0b8'); ramp.addColorStop(1, '#fff3b000')
+  c.globalAlpha = night; c.fillStyle = ramp
+  c.beginPath(); c.moveTo(x - 3, y); c.lineTo(x - 26 + sway, y - 250); c.lineTo(x + 26 + sway, y - 250); c.lineTo(x + 3, y); c.fill()
+  c.globalAlpha = 1; shine(c, '#ffe88a', x, y, 26, night)
+}
+
+// ---- 声音 ----
+// 每次收到状态、每帧都可以调：按服务器的钟，到点只响一次。play(cue, volume)。
+const heard = new Map()
+export function sounds(b, t, me, near, play) {
+  if (!b || b.phase === undefined) { heard.clear(); return }
+  const now = clock(b, t)
+  const once = (key, at, cue, volume = 1, late = .5) => {
+    if (at === undefined || at === null) return
+    const age = now - at
+    if (age < 0 || heard.get(key) === at) return
+    heard.set(key, at)
+    if (age < late) play(cue, volume)
+  }
+  const m = b.beam, far = .35 + .65 * near
+  if (m) {
+    once('charge', m.at + m.charge * .25, 'beamCharge', far)
+    once('beam', m.at + m.charge, 'beamFire', far)
+    if (m.house !== null) { const at = b.houseAt[m.house]; if (at > 0) once('fall' + m.house, at, 'houseFall', far) } else once('surge', m.at + m.charge + .1, 'splash', far)
+  }
+  const s = b.scene
+  if (s?.kind === 'rain') once('roar', s.at + 1, 'dragonRoar', 1)
+  if (s?.kind === 'sendoff') once('roar', s.at + 1.5, 'dragonRoar', .55)
+  if (s?.kind === 'home') once('home', s.at + 3, 'dragonPurr', .8)
+  if (b.left !== undefined) once('left', b.left + .1, 'splash', .9)
+  if (s?.kind === 'plank') once('plank', s.at + 4, 'splash', .6)
+  for (const [key, site] of Object.entries(b.sites)) {
+    if (site.work) once('work' + key, site.work[1], key === WEST ? 'ropeCut' : key === MAST ? 'cagePry' : 'stoneShift', .9)
+    if (site.freed !== undefined) RELEASE[key].from.forEach((_, n) => once('in' + key + n, site.freed + n * .45 + HOP, 'splash', .9))
+  }
+  if (b.fireWork) once('douse', b.fireWork[1], 'splash', .7)
+  if (b.pet !== undefined) once('pet', b.pet, 'dragonPurr', .8)
+  if (b.feed !== undefined) for (let n = 0; n < 4; n++) once('feed' + n, b.feed + 1.2 + n * .8, 'splash', .8)
+  if (b.hits) once('hit', b.hits[me], 'splash', 1)
+}

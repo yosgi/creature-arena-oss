@@ -29,7 +29,7 @@ class PeopleTests(unittest.TestCase):
             with self.subTest(card=key):
                 self.assertTrue(0 <= c['zone'] < OUTDOORS)
                 look = c['look']
-                self.assertTrue(look in FORMS if isinstance(look, str) else
+                self.assertTrue(look in FORMS or look[0] == '@' if isinstance(look, str) else
                                 0 <= (look if type(look) is int else look[0]) < 16)
                 self.assertLessEqual(len(c['line']), 20)
                 self.assertTrue(c['moments'])
