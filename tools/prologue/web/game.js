@@ -1252,12 +1252,16 @@ function startIntro(a) {
 }
 // 战场是竖的，宽屏两边会空出一大片：铺上开打那一刻的野外画面，缩得很小再放大就是虚的，不用每帧算模糊。
 function battleBackdrop() {
-  const game = $('game')
-  game.querySelector('#battleBackdrop')?.remove()
-  const shot = !localSharedFight() && fieldShot(true)
-  if (!shot) return
+  const game = $('game'), old = game.querySelector('#battleBackdrop'), id = String(state.fight?.id ?? '')
+  if (localSharedFight()) return old?.remove()
+  // 同一场里界面会重画（版本号变了、重连），那时野外画布已经清空：留着开打时的那张。
+  if (old && id && old.dataset.fight === id) return
+  const shot = fieldShot(true)
+  // 取到空画面也留着上一张，总比一片空白好。
+  if (!shot || !shot.getContext('2d').getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data[3]) return
+  old?.remove()
   const box = document.createElement('canvas'), small = document.createElement('canvas')
-  box.id = 'battleBackdrop'
+  box.id = 'battleBackdrop'; box.dataset.fight = id
   small.width = 40; small.height = Math.max(1, Math.round(40 * shot.height / shot.width))
   box.width = 320; box.height = small.height * 8
   const s = small.getContext('2d'), c = box.getContext('2d')
