@@ -54,6 +54,8 @@ from ranch_story import RanchStory, FRAUD, HUT, RETURN
 from fog_story import FogStory
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
+# 野外身边能做的小事：坐下、堆沙堡、踢皮球（map_play.py）。
+from map_play import MapPlay
 # 进地图时的小标题（titles.py）。
 import titles
 
@@ -181,7 +183,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory, titles.MapTitles):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, MapPlay, LakeStory, FogStory, titles.MapTitles):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -218,6 +220,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.brain = self.refresh = self.last_refresh = 0
         self.tracking = [None,None]
         self.init_skills()
+        self.init_play()
         for i,p in enumerate(players):
             starter = PARTNERS[p['partner']]['id']
             offset = OUTDOOR_COMPANION_GAP if solo else 30
@@ -638,6 +641,13 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             found=self.skill_target(i,value['skill'])
             if not found: return
             dest,target=found
+        elif isinstance(value,dict) and 'play' in value:
+            # 坐下、堆沙堡这些小事：够得着就原地做，远一点先走过去。
+            found=self.play_target(i,value['play'])
+            if not found: return
+            dest,target=found
+            if dest==p['pos']:
+                return self.play_use(i,target[1])
         elif type(value) is int and 0<=value<len(GATES[z]):
             gate=GATES[z][value]
             if gate['kind']=='gate' and self.road_blocked(z,gate['to']):
@@ -706,6 +716,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if kind=='spot':return self.inspect(i,obj)
         if kind=='sign':return self.read_sign(i,obj)
         if kind=='skill':return self.use_skill(i,obj)
+        if kind=='play':return self.play_use(i,obj)
         if kind=='gate':
             return self.cross(i,obj)
         if kind in ('talk','counter'):
@@ -943,7 +954,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
     def temperament(self,m,near,dt,i):
         z=m['region']
         a=decide(m,near,Ctx(now=self.now,rng=self.rng,sky=self.sky,zone_is_town=z==TOWN or (z<OUTDOORS and bool(ZONES[z].get('town'))),indoor=z>=OUTDOORS,
-                             player_busy=self.busy(i),grace_until=max(self.grace[i],self.cooldown[i]),
+                             player_busy=self.busy(i) or bool(self.rest[i]),grace_until=max(self.grace[i],self.cooldown[i]),
                              lead_level=self.books[i][near['slot']]['level'],
                              has_line_of_sight=visible(m['pos'],near['pos'],z)))
         m['emote']=EMOTE_CODES.get(a.emote,0)
@@ -960,7 +971,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def engage(self,i,m):
         """好斗的野生伙伴扑到身上：和点「对战」一样开一场。"""
-        if self.busy(i) or self.now<max(self.grace[i],self.cooldown[i]):return
+        if self.busy(i) or self.rest[i] or self.now<max(self.grace[i],self.cooldown[i]):return
         # 驱兽香囊起效时好斗的伙伴不扑人。
         if shop.repelled(self,i):return
         info=self.capture(i,m)
@@ -1041,6 +1052,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch5()
         self.tick_lake()
         self.tick_fog()
+        rolling=self.tick_play(dt)
         for i,p in enumerate(self.players):
             if self.lake_rides[i]:
                 continue
@@ -1096,7 +1108,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             x,y = step_player(x,y,dx,dy,z,walls,slip,steering)
             p.update(pos=[x,y],face=direction(dx,dy),moving=True)
         # At rest avoid streaming the whole landscape at LAN movement rates.
-        if self.now < self.refresh and not any(p['moving'] for p in self.players):
+        if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False
         step = self.now - self.last_refresh
         self.last_refresh = self.now
@@ -1196,4 +1208,4 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
                     shakes=[[a,b] for (r,a,b),t in self.shakes.items() if r==z and self.now-t<.55],
                     finds=sorted(self.finds[i]),
                     notice=self.notices[i] if self.notices[i] and self.now-self.notices[i][0]<4 else None,
-                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i)))
+                    busy=self.now<self.cooldown[i], **self.life.view(self,i), **self.travel_view(i), **self.skills_view(i), **self.play_view(i)))

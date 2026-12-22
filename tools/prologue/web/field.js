@@ -89,7 +89,8 @@ function ground(x,y) {
     case '=': return p.swatch(p.path)
     case 'T': return p.swatch('forest')
     case 'R': return p.swatch('cliff')
-    case '#': return '#884837'
+    // 房子是红屋顶的颜色；map_detail.py 摆的东西（椰树、长椅、水晶……）用深一点的绿，不和房子混在一起。
+    case '#': return map.buildings.some(([i,j])=>Math.abs(i-x)<4&&y<=j&&y>j-3) ? '#884837' : p.swatch('forest')
     default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
   }
 }
@@ -484,6 +485,8 @@ function promptNear(x,y) {
     {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
+  // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。
+  if(!indoor) for(const p of state.scene.play||[]) offer(p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,reach,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
@@ -912,6 +915,8 @@ export function tap(e) {
   }
   const [inspectX,inspectY]=map.inspect||[5,2]
   if (indoor && j>=Math.max(0,inspectY-2) && j<=inspectY && Math.abs(i-inspectX)<3) return send('interact','inspect')
+  const small=!indoor && (state.scene.play||[]).find(p=>Math.abs(x-p.x*24-12)<22 && y>p.y*24-20 && y<p.y*24+26)
+  if(small) return send('interact',{play:small.id})
   const obstacle=!indoor && skills.at(state.scene,i,j)
   if(obstacle) return send('interact',{skill:obstacle.id})
   const door=map.gates.findIndex(g=>{
