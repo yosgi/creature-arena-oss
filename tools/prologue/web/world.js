@@ -15,6 +15,7 @@ import * as swimmers from './swimmers.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
+import {scenery as fixtures,followFox,heel} from './fog_art.js'
 import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
 // 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
 import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
@@ -1036,6 +1037,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
   } else {
     decorations(art,look(region),t,x,y,w,h,map.fences)
+    fixtures(art,objects,look(region).scenery,view,t)
     // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
     for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
@@ -1119,7 +1121,11 @@ export function drawView(c,s,me,w,h,t,cam) {
     const trip=s.scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     const companion=fresh[i] && escortDrawn(escort) && companions.get('escort'+i)
-    if(companion){
+    if(companion && escort[0]==='hazefox'){
+      // 雾面狐有自己的跟法：人站住它就趴到脚边（fog_art.js）。
+      const fox=heel(i,companion.pos,pos[i],p.moving,t)
+      objects.push([fox.y,()=>followFox(art,c,ids.hazefox,fox,trip.fox,t)])
+    }else if(companion){
       const [ex,ey]=companion.pos
       const overlap=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-ex)<16 && Math.abs(v-ey)<20)
       objects.push([overlap ? -1 : ey,()=>{

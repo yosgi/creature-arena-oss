@@ -1,6 +1,7 @@
 import {gymSign} from './places.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
+import {landmark as fogLandmark,callMark} from './fog_art.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -406,23 +407,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
       // 城外雾林的两串脚印，和家乡湿地的画法一样。
-      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);return}
-      // 双弹瓦斯护着的幼崽：挤在它身后，它不在了就只剩它们。
-      if(s.young){
-        for(const [n,[dx,dy]] of [[-20,-13],[18,-15],[-2,-22],[27,-3]].entries())sprite(ids.koffing,u+dx,v+dy+Math.sin(t*1.6+n*2)*2,n%2?6:2,'Idle',.5)
-        if(!s.form)return
-      }
-      if(s.pet&&s.trainer==null){
-        oval(u+15,v+1,5,2,'#6b4a2e');for(let n=-3;n<4;n+=2)rect(u+15+n,v+1,1,4,'#6b4a2e')
-        sprite(ids[s.pet],u,v,0,art.imgs[ids[s.pet]+'Sleep']?'Sleep':'Idle',.9)
-        return
-      }
-      if(s.trainer!=null&&!s.form){
-        if(s.seated)seated(art,c,s.trainer,u,v)
-        else art.hero(s.trainer,u,v,face(u,v),null,.95)
-        if(s.pet)sprite(ids[s.pet],u+(s.seated?13:22),v+(s.seated?5:3),6,art.imgs[ids[s.pet]+'Sleep']?'Sleep':'Idle',.85)
-        return
-      }
+      if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
+      // 栖婆婆、雾面狐、双弹瓦斯和幼崽（fog_art.js）。
+      if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
+      if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_mailbox'){
         rect(u-9,v-14,18,14,'#352536');rect(u-8,v-13,16,12,'#2f6b5e');rect(u-5,v-10,10,2,'#1b2b2a')
@@ -546,17 +534,6 @@ function pawPrints({oval},u,v,a=0) {
     const f=j*8-16, side=j%2?3:-3
     oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
   }
-}
-// 靠着桥栏坐着的人：矮木栏在身后，腿收在裙摆下面。
-function seated(art,c,look,u,v) {
-  const {rect,oval}=art
-  for(const x of [-17,14])rect(u+x,v-17,4,19,'#533f30')
-  rect(u-19,v-15,40,4,'#805b3f');rect(u-19,v-7,40,3,'#805b3f')
-  c.save()
-  c.beginPath();c.rect(u-20,v-60,40,55);c.clip()
-  art.hero(look,u,v+4,0,null,.95)
-  c.restore()
-  oval(u,v-2,9,4.5,'#352536');oval(u,v-2.5,8,3.8,'#4f8f8c')
 }
 // 牧场的日常（ranch_life.py）：羊毛、风筝、告示板这些小物件，和趴着数羊的大麦。返回 true 表示画完了。
 function farm(art,c,s,u,v,t,ids,face) {

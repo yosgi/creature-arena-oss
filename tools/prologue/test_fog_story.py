@@ -8,7 +8,7 @@ from pathlib import Path
 
 import chapter4
 import fog_story as fog
-from fog_story import (ASIDE, BRIDGE, DETOUR, DITCH, END, ENDING, ENTER, FADE, FOX, FREED, GRANNY, HEARD, HOLLOW, LEAD,
+from fog_story import (ASIDE, BRIDGE, DETOUR, DITCH, END, ENDING, ENTER, COMBED, FADE, FOX, GRANNY, GROOM, HEARD, HOLLOW, LEAD,
                        PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS)
 from journey import SPOTS
 from lake_story import FIRST, LAKE, LAPRAS, NET
@@ -110,6 +110,15 @@ class Helpers(unittest.TestCase):
         self.f.finish_trial(self.f.fights[i], outcome)
         self.f.act(i, 'ok', None)
 
+    def comb(self, i):
+        for n in range(fog.TANGLES):
+            self.assertEqual(GROOM, self.panel(i))
+            self.assertEqual(fog.TANGLES-n, self.f.trip_view(i)['fox']['left'])
+            self.pick(i, 'comb')
+        self.assertEqual([], self.f.actions(i)['buttons'])
+        self.assertTrue(self.f.trip_view(i)['fox']['stroke'])
+        self.shut(i)
+
     def straight(self, i=0):
         self.part()
         self.choose(STRAIGHT, i)
@@ -117,7 +126,8 @@ class Helpers(unittest.TestCase):
         self.assertEqual(FADE, self.panel(i))
         self.shut(i)
         self.look(i, HOLLOW)
-        self.pick(i, 'lead')
+        self.pick(i, 'tap')
+        self.comb(i)
         self.look(i, BRIDGE)
         self.assertEqual(ENDING, self.panel(i))
 
@@ -129,8 +139,7 @@ class Helpers(unittest.TestCase):
             self.pick(i, 'follow')
         self.look(i, DITCH)
         self.pick(i, 'tap')
-        self.assertEqual(FREED, self.panel(i))
-        self.shut(i)
+        self.comb(i)
         self.look(i, BRIDGE)
         self.assertEqual(ENDING, self.panel(i))
 
@@ -203,7 +212,7 @@ class Apart(Helpers):
         self.assertEqual((BRIDGE, GRANNY), (f.goal(1)['id'], f.goal(0)['id']))
         self.assertNotIn(THIN, f.flags)
         self.assertTrue(self.hidden(0))
-        self.assertIn('小青：「您最后一次看见它', self.look(0, GRANNY)['text'])
+        self.assertIn('小青：「我去找它', self.look(0, GRANNY)['text'])
         self.tick()
         self.assertNotIn(THIN, f.flags)            # 还在听，雾先不散
         self.shut(0)
@@ -221,8 +230,8 @@ class Apart(Helpers):
         self.assertIsNone(self.panel(0))
         self.tick(9)
         self.assertEqual(ASIDE, self.panel(0))
-        self.assertIn('另一边，小岚走到了林子中央', f.actions(0)['text'])
-        self.assertIn('小岚：「我朋友走丢了', f.actions(0)['text'])
+        self.assertIn('另一边，小岚在林子中央遇见了双弹瓦斯', f.actions(0)['text'])
+        self.assertIn('桥边的雾我先让开', f.actions(0)['text'])
         self.shut(0)
         self.assertIn(THIN, f.flags)
         self.assertEqual((1, 0), f.fog_cast())
@@ -299,7 +308,7 @@ class Routes(Helpers):
         texts = [f.actions(i)['text'] for i in (0, 1)]
         self.assertEqual(texts[0], texts[1])
         self.assertIn('小岚：「她刚才连梳子都握不住了', texts[0])
-        self.assertIn('小青：「我问过它', texts[0])
+        self.assertIn('小青：「再往里就是幼崽待的地方', texts[0])
         self.pick(1, DETOUR)
         self.assertEqual(DETOUR, f.flags[ROUTE])
         self.assertEqual([None, None], f.panel)
@@ -373,10 +382,11 @@ class Routes(Helpers):
         self.assertNotIn('去世', text)
         self.assertEqual(STRAIGHT, f.flags[END])
         spot = f.nearest(0, BRIDGE)
-        self.assertEqual((fog.KEEPER_LOOK, 'hazefox'), (spot['trainer'], spot['pet']))
+        self.assertEqual((fog.KEEPER_LOOK, 'sleep', 'hazefox'), (spot['trainer'], spot['pose'], spot['pet']))
         self.shut(0)
         lead = f.nearest(0, LEAD)
         self.assertEqual(('', '年幼的瓦斯弹'), (lead['form'], lead['name']))
+        self.assertEqual('left', lead['mood'])
         self.assertIn('空着', self.look(0, LEAD)['text'])
         # 两个人都走开以后，婆婆带着雾面狐回会馆了。
         for i in (0, 1):
@@ -384,6 +394,9 @@ class Routes(Helpers):
         self.tick()
         self.put(0, ENTRY)
         self.assertIsNone(f.nearest(0, BRIDGE))
+        # 再来的时候，最小的那只挡到了前面。
+        self.assertEqual('brave', f.nearest(0, LEAD)['mood'])
+        self.assertIn('最小的那只', self.look(0, LEAD)['text'])
 
     def test_detour_ending(self):
         f = self.f
@@ -391,6 +404,8 @@ class Routes(Helpers):
         text = f.actions(0)['text']
         self.assertIn('已经去世了', text)
         self.assertIn('小青把梳子递了过去', text)
+        self.assertEqual('gone', f.nearest(0, BRIDGE)['pose'])
+        self.assertNotIn('tap', dict(f.actions(0)['buttons']))
         self.assertEqual(DETOUR, f.flags[END])
         self.assertNotIn(WON, f.flags)
         self.shut(0)
@@ -399,11 +414,14 @@ class Routes(Helpers):
         self.tick()
         self.at(0, BRIDGE)
         spot = f.nearest(0, BRIDGE)
-        self.assertEqual((None, 'hazefox'), (spot.get('trainer'), spot['pet']))
+        self.assertEqual((None, 'hazefox', True), (spot.get('trainer'), spot['pet'], spot['known']))
+        self.assertIn('下巴搁在你的鞋上', self.look(0, BRIDGE)['text'])
         self.look(0, BRIDGE)
         self.pick(0, 'tap')
         self.assertIn('抬起头', f.notices[0][1])
-        self.assertEqual('weezing', f.nearest(0, LEAD)['form'])
+        lead = f.nearest(0, LEAD)
+        self.assertEqual(('weezing', 'calm'), (lead['form'], lead['mood']))
+        self.assertIn('认出了你', self.look(0, LEAD)['text'])
 
     def test_time_spent_never_changes_the_ending(self):
         self.part()
@@ -415,7 +433,8 @@ class Routes(Helpers):
         self.shut(0)
         self.f.now += 100000
         self.look(0, HOLLOW)
-        self.pick(0, 'lead')
+        self.pick(0, 'tap')
+        self.shut(0)
         self.look(0, BRIDGE)
         self.assertEqual(STRAIGHT, self.f.flags[END])
 
@@ -426,7 +445,8 @@ class Routes(Helpers):
         self.fight('A')
         self.shut(0)
         self.look(0, HOLLOW)
-        self.pick(0, 'lead')
+        self.pick(0, 'tap')
+        self.shut(0)
         self.assertIn(['hazefox', 0], f.trip_story(1)['escorts'])
         # 带路的人离得远：桥头的人先等着，不结算。
         self.assertIn('等小青', self.look(1, BRIDGE)['text'])
@@ -450,13 +470,95 @@ class Routes(Helpers):
         for i in (0, 1):
             f.act(i, 'resolve', [tickets[i], 'tap'])
         self.assertEqual('0', f.flags[FOX])
+        # 两人一起蹲在旁边：谁梳都算，两边的面板一起往下走。
+        self.assertEqual([GROOM, GROOM], [self.panel(i) for i in (0, 1)])
+        self.pick(1, 'comb')
+        self.assertEqual('1', f.flags[COMBED])
+        self.assertEqual(f.actions(0)['text'], f.actions(1)['text'])
         self.shut(0)
+        self.shut(1)
         self.at(1, BRIDGE)
         self.look(0, BRIDGE)
         self.assertEqual([ENDING, ENDING], [self.panel(i) for i in (0, 1)])
         self.look(1, BRIDGE)
         self.tick()
         self.assertEqual([1, 1], [log.count(fog.END_LOGS[DETOUR]) for log in f.log])
+
+
+class Telling(Helpers):
+    """不看字也走得下去：每段不超过三句，多的收在「再聊聊」；手记目标、头上的记号指着下一步。"""
+    def test_no_beat_runs_longer_than_three_lines(self):
+        for name, rows in vars(fog).items():
+            if name.endswith(('_LINES', '_END')) or name == 'MORE':
+                for part in rows.values() if isinstance(rows, dict) else [rows]:
+                    self.assertLessEqual(len(part), 3, name)
+
+    def test_extra_lines_are_optional(self):
+        f = self.f
+        self.enter()
+        self.assertNotIn('砍开林子', self.look(0, LEAD)['text'])
+        self.pick(0, 'more')
+        a = f.actions(0)
+        self.assertIn('砍开林子', a['text'])
+        self.assertNotIn('more', dict(a['buttons']))
+        self.assertNotIn(THIN, f.flags)
+        self.look(1, GRANNY)
+        self.shut(0)
+        self.shut(1)
+        for i in (0, 1):
+            self.shut(i)
+        self.look(0, BRIDGE)
+        self.pick(0, 'more')
+        self.assertIn('陪我回去看看她', f.actions(0)['text'])
+        self.pick(0, DETOUR)          # 看完多的几句，照样能选
+        self.assertEqual(DETOUR, f.flags[ROUTE])
+
+    def test_marks_and_goals_say_what_to_do(self):
+        f = self.f
+        self.enter()
+        call = lambda i, k: next(s for s in f.trip_view(i)['spots'] if s['id'] == k)['call']
+        self.assertTrue(call(0, LEAD))
+        self.assertTrue(call(1, GRANNY))
+        self.assertIn('双弹瓦斯', f.goal(0)['name'])
+        self.look(0, LEAD)
+        self.shut(0)
+        self.assertIn('等同伴', f.goal(0)['name'])
+        self.look(1, GRANNY)
+        self.shut(1)
+        self.at(0, BRIDGE)
+        self.assertTrue(call(0, BRIDGE))
+        self.assertIn('走哪条路', f.goal(0)['name'])
+        self.choose(STRAIGHT)
+        self.assertIn('挑战', f.goal(0)['name'])
+
+    def test_combing_is_optional_and_saved_progress_is_bounded(self):
+        f = self.f
+        self.part()
+        self.choose(DETOUR)
+        for k in PRINTS:
+            self.look(0, k)
+            self.pick(0, 'follow')
+        self.look(0, DITCH)
+        self.pick(0, 'tap')
+        self.shut(0)                  # 一下也不梳
+        self.assertNotIn(COMBED, f.flags)
+        f.flags[COMBED] = 'many'
+        self.assertEqual(fog.TANGLES, f.trip_view(0)['fox']['left'])
+        self.look(0, BRIDGE)
+        self.assertEqual(DETOUR, f.flags[END])
+
+    def test_cards_come_from_flags_that_exist(self):
+        known = {v for k, v in vars(fog).items() if k.isupper() and isinstance(v, str)} | set(HEARD.values())
+        for key, card in fog.CARDS.items():
+            self.assertEqual({'name', 'look', 'zone', 'line', 'moments'}, set(card), key)
+            Z(card['zone'])
+            for row in card['moments']:
+                self.assertIn(len(row), (2, 3), key)
+                self.assertIn(row[0], known, key)
+        self.detour()
+        got = [r[-1] for r in fog.CARDS['fog_hazefox']['moments']
+               if (self.f.flags.get(r[0]) == r[1] if len(r) == 3 else r[0] in self.f.flags)]
+        self.assertEqual(3, len(got))
 
 
 class Host(Helpers):
@@ -725,9 +827,9 @@ class Client(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_shared_choices_close_the_other_dialog(self):
-        got = self.js("""console.log(JSON.stringify([['fog_bridge','straight'],['fog_bridge','detour'],['fog_ditch','tap'],
-          ['fog_lead','fight'],['fog_enter','dismiss']].map(a=>talk.partnerMove(...a))))""")
-        self.assertEqual(['close', 'close', 'close', '', 'same'], got)
+        got = self.js("""console.log(JSON.stringify([['fog_bridge','straight'],['fog_bridge','detour'],['fog_print0','follow'],
+          ['fog_ditch','tap'],['fog_bridge','more'],['fog_lead','fight'],['fog_enter','dismiss']].map(a=>talk.partnerMove(...a))))""")
+        self.assertEqual(['close', 'close', 'close', '', 'same', '', 'same'], got)
 
     def test_pictures_for_everyone_in_the_story(self):
         got = self.js("""console.log(JSON.stringify(world.storyForms({spots:[{id:'a',form:'weezing',young:true},{id:'b',trainer:9,pet:'hazefox'}],
@@ -741,14 +843,16 @@ class Client(unittest.TestCase):
           const out={}, log=[]
           const c=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:(o,k,v)=>(o[k]=v,true)})
           const ids=new Proxy({},{get:(o,k)=>'wild_'+String(k)})
-          const art={imgs:{},hero:(l)=>log.push('@'+l),sprite:k=>log.push(k),dressed:x=>x}
+          const art={imgs:{},hero:(l)=>log.push('@'+l),sprite:k=>log.push(k),dressed:x=>x,figure:l=>log.push('@'+l),bake:(w,h,f)=>{f(c);const n=w+'x'+h;return {n}}}
           for(const k of ['rect','oval','line','glow'])art[k]=()=>log.push(k)
           const view={x:0,y:0,w:1200,h:1200}
-          const spots={lead:{id:'fog_lead',kind:'boss',form:'weezing',young:true},young:{id:'fog_lead',kind:'story',form:'',young:true},
-            granny:{id:'fog_granny',kind:'story',form:'',trainer:9},rest:{id:'fog_bridge',kind:'story',form:'',trainer:9,seated:true},
-            end:{id:'fog_bridge',kind:'story',form:'',trainer:9,seated:true,pet:'hazefox'},fox:{id:'fog_bridge',kind:'story',form:'',pet:'hazefox'},
-            print:{id:'fog_print0',kind:'story',form:'',angle:1.2},ditch:{id:'fog_ditch',kind:'story',form:'hazefox'},
-            hall:{id:'hall_keeper',kind:'story',form:'',trainer:9,pet:'hazefox'},host:{id:'hall_keeper',kind:'story',form:'',trainer:8}}
+          const spots={lead:{id:'fog_lead',kind:'boss',form:'weezing',young:true,mood:'guard'},young:{id:'fog_lead',kind:'story',form:'',young:true,mood:'left'},
+            calm:{id:'fog_lead',kind:'story',form:'weezing',young:true,mood:'calm'},brave:{id:'fog_lead',kind:'story',form:'',young:true,mood:'brave'},
+            granny:{id:'fog_granny',kind:'story',form:'',trainer:9,pose:'stand',tool:true,call:true},rest:{id:'fog_bridge',kind:'story',form:'',trainer:9,pose:'rest'},
+            sleep:{id:'fog_bridge',kind:'story',form:'',trainer:9,pose:'sleep',pet:'hazefox'},gone:{id:'fog_bridge',kind:'story',form:'',trainer:9,pose:'gone',pet:'hazefox'},
+            fox:{id:'fog_bridge',kind:'story',form:'',pet:'hazefox',known:true},
+            print:{id:'fog_print0',kind:'story',form:'',angle:1.2,call:true},ditch:{id:'fog_ditch',kind:'story',form:'hazefox'},hollow:{id:'fog_hollow',kind:'story',form:'hazefox'},
+            hall:{id:'hall_keeper',kind:'story',form:'',trainer:9,pose:'stand',tool:true,pet:'hazefox'},host:{id:'hall_keeper',kind:'story',form:'',trainer:8}}
           for(const [name,s] of Object.entries(spots)){
             const objects=[];log.length=0
             life.landmarks(art,c,objects,{spots:[{...s,x:20,y:20}],marks:[],story:{}},view,[500,500],1,ids)
@@ -758,9 +862,15 @@ class Client(unittest.TestCase):
           life.configure({zones:[]})
           for(const fog of [0,1,2])life.weather(art,c,{fog,sky:'晴',marks:[],spots:[{id:'fog_lead',x:20,y:20}]},0,view,1,ids)
           console.log(JSON.stringify(out))""" % json.dumps((WEB / 'life.js').as_uri()))
-        self.assertEqual(dict(lead=['wild_koffing', 'wild_weezing'], young=['wild_koffing'], granny=['@9'], rest=['@9'],
-                              end=['@9', 'wild_hazefox'], fox=['wild_hazefox'], print=[], ditch=['wild_hazefox'],
-                              hall=['@9', 'wild_hazefox'], host=['@8']), got)
+        both, young = ['wild_koffing', 'wild_weezing'], ['wild_koffing']
+        self.assertEqual(dict(lead=both, young=young, calm=both, brave=young, granny=['@9'], rest=['@9'], sleep=['@9'], gone=['@9'],
+                              fox=[], print=[], ditch=[], hollow=[], hall=['@9'], host=['@8']), got)
+
+    def test_buttons_do_not_double_the_verb(self):
+        got = self.js("""const {spotPrompt}=await import(%s)
+          console.log(JSON.stringify(['和栖婆婆说话','看看脚印','查看足迹','去营地看看','废网','和阿禾的妈妈说话'].map(spotPrompt).map(p=>[p.verb||'',p.detail])))
+          """ % json.dumps((WEB / 'actions.js').as_uri()))
+        self.assertEqual([['对话', '栖婆婆'], ['查看', '脚印'], ['查看', '足迹'], ['查看', '营地'], ['', '废网'], ['对话', '阿禾的妈妈']], got)
 
     def test_no_cheerful_chime_when_a_step_ends(self):
         got = self.js("""const rang=[], beep=k=>rang.push(k), spot=(id,done,quiet)=>({id,kind:'story',done,quiet})

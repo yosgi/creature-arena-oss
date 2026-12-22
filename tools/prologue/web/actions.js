@@ -98,6 +98,15 @@ export const OFFER_KINDS = {
   lava: { verb: '查看', icon: 'look', shape: 'tile', color: 'item' },
   skill: { verb: '', icon: 'skill', shape: 'obstacle', color: 'item' },
 }
+// 剧情地点的按钮：label 里自带动词的（「和阿岸说话」「看看脚印」）拆成动词和对象，免得写成「查看看看脚印」。
+export function spotPrompt(label) {
+  const talk = /^和(.+)说话$/.exec(label), seen = /^(?:查看|看看)(.+)$/.exec(label), go = /^去(.+)看看$/.exec(label)
+  if (talk) return { verb: '对话', detail: talk[1], icon: 'talk' }
+  if (seen) return { verb: '查看', detail: seen[1] }
+  if (go) return { verb: '查看', detail: go[1] }
+  const own = /^(.+?) · (.+)$/.exec(label)   // 「梳毛 · 雾面狐」：动词自己写
+  return own ? { verb: own[1], detail: own[2] } : { detail: label }
+}
 // 野生宝可梦的轮廓颜色与其难度按钮一致。
 export const DIFFICULTY_COLORS = { weak: '#91d397', medium: '#f8ce76', strong: '#f39b8c' }
 // 其他颜色区分对话、物体、对战和投球。

@@ -74,7 +74,7 @@ export const STORY_TRIGGERS = [
   { id: 'fog_choice', chapter: 4, when: { point: ['fog_bridge', 'fog_lead'], button: 'straight' }, mood: 'tense' }, // 桥边的争论
   { id: 'fog_challenge', chapter: 4, when: { point: ['fog_lead'], button: 'fight' }, mood: 'tense' }, // 双弹瓦斯挡在前面
   { id: 'fog_track', chapter: 4, when: { point: ['fog_print0', 'fog_print1', 'fog_ditch', 'fog_hollow'] }, mood: 'mystery' }, // 沿脚印找雾面狐
-  { id: 'fog_found', chapter: 4, when: { point: ['fog_freed'] }, mood: 'rival' }, // 一起把它扶出来
+  { id: 'fog_found', chapter: 4, when: { point: ['fog_groom'] }, mood: 'rival' }, // 蹲下来给它梳毛
   { id: 'fog_home', chapter: 4, when: { point: ['fog_lead', 'fog_granny', 'fog_aside', 'fog_bridge', 'fog_fade', 'fog_ending'] }, mood: 'sad' }, // 两处会面、告别和结局
   { id: 'ch4_swarm', chapter: 4, when: { point: ['fog_swarm', 'wujian'] }, mood: 'heroic' }, // 初始伙伴主动出战 / 馆主雾见
   // ---- 第五章《分头行动》 ----

@@ -424,6 +424,21 @@ def canals(rows,pave):
         pave(50,y)
 
 
+def lakeside(rows,pave):
+    """城外雾林的西头：星落湖的水一直漫到这里，湖东雾桥（出入口那一格在桥面上）从水上伸进来，在第 6 列上岸。"""
+    for y,reach in zip(range(18,32),(2,3,4,5,6,6,6,6,6,6,5,4,3,2)):
+        for x in range(reach):
+            rows[y][x]='+' if 23<=y<=25 else '~'
+    # 桥头前面空出来：原来的松树会把站在桥头的人挡住。
+    for y in range(22,27):
+        for x in range(6,14):
+            if rows[y][x]=='T':
+                rows[y][x]=','
+    # 桥栏往外撇开的那一段立在这里，人从旁边走。
+    for x in (6,7,8):
+        rows[21][x]='#'
+
+
 def belfry(rows,pave):
     """钟楼区：中央一圈石板广场，四角立着石灯；西北是停摆的钟楼，东南是道馆。北边正中留空。"""
     for y in range(18,32):
@@ -508,6 +523,8 @@ def landscape(z):
         canals(rows,pave)
     elif ZONES[z].get('layout')=='belfry':
         belfry(rows,pave)
+    elif ZONES[z]['id']=='fog_woods':
+        lakeside(rows,pave)
     if ZONES[z].get('layout') in ('canals','belfry') or ZONES[z]['id']=='ranch':
         x,y=ZONES[z]['sign']
         rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
@@ -697,6 +714,7 @@ def route(a,b,z=TOWN,travel=False,blocked=()):
 #   fruit    树上挂果子；soil 地面不长小草（岩石区）；lava 水面是熔岩；coast 海面闪光、风暴里快龙出海
 #   tufts    路边草丛；decor 小镇装饰（tide 潮汐镇篱笆彩旗，station 枫桥镇铁轨站台）
 #   particles 飘的东西：fireflies 萤火、snow 雪、embers 火星、spray 海风、leaves 落叶、petals 花瓣
+#   scenery  一直都在的景物（web/fog_art.js）：bridge 桥栏（左、右、上、下，格）、ditch 浅沟、roots 老树根
 #   mist     地面雾气；detail 地面小物件；pond 水面小物件
 #   music    程序化配乐的家族与变体参数（audio.js 的 STYLES / VARIANTS）
 LOOKS = {
@@ -745,7 +763,8 @@ LOOKS = {
     'clock_district': dict(land='#a39e94', rock='#6e6a66', boulder='#7d7770', mist=True, fog=True, decor='belfry',
                            detail='cracks', music=dict(family='town', variant='belfry')),
     'fog_woods': dict(land='#5f8670', water='#35675f', boulder='#6a7064', pine=True, particles='fireflies',
-                      mist=True, fog=True, detail='mushroom-purple', music=dict(family='forest', variant='fogwood')),
+                      mist=True, fog=True, detail='mushroom-purple', music=dict(family='forest', variant='fogwood'),
+                      scenery=[('bridge', 0, 6, 23, 26), ('ditch', 43, 43), ('roots', 32, 27)]),
     # 第五章：雷雨里的山地（thunder：低沉鼓点，雷雨时更重）、高处的风道（gale：风声加长音）、
     # 研究所外院的工业洞穴变体（industrial：金属敲击节奏，仍是 cave 家族）。
     'thunder_gorge': dict(land='#8e8c7c', rock='#5c5866', boulder='#6c6676', particles='dust', detail='pebbles',

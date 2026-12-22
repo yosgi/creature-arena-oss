@@ -18,6 +18,7 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
+import {grannyPortrait} from './fog_art.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
@@ -458,7 +459,7 @@ function promptNear(x,y) {
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind})
+    {difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{})})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
@@ -552,7 +553,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||'对手',interactPick.difficulty,interactPick.detail)
     else {
       delete button.dataset.difficulty
-      setLabel(button,k.icon,interactPick.verb||k.verb,interactPick.detail||'')
+      setLabel(button,interactPick.icon||k.icon,interactPick.verb||k.verb,interactPick.detail||'')
     }
   }
   if(target) battleLabel($('challenge'),'野生宝可梦',target[18])
@@ -1520,12 +1521,13 @@ function paintStory(quiet=false) {
   box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,
+  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'槐叔':8,
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
     '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
-  else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
-    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]
+  else if(row.speaker==='栖婆婆'){cv.hidden=false;grannyPortrait(art,cv)}
+  else if(['电龙','水君','拉普拉斯','双弹瓦斯'].includes(row.speaker)){
+    const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras','双弹瓦斯':'weezing'}[row.speaker]
     if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
   }
   box.querySelector('strong').textContent=row.speaker||point.title

@@ -17,11 +17,11 @@ export function sharedStage(a, b) {
 // 一个人选了 cmd，另一个人这边怎么办：'same' 一起选，'close' 收起（事情已经替两人办了），'' 各选各的。
 // 只有影响两个人的才一起算；花自己的东西、开自己的对战、伙伴归自己的，都不能替对方选。
 const TOGETHER = {
-  dismiss: 'same', continue: 'same', coop: 'close',
+  dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // 城外雾林：走哪条路、找到脚印和雾面狐，都是两个人的事。
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
-  'fog_print0:follow': 'close', 'fog_print1:follow': 'close', 'fog_hollow:lead': 'close', 'fog_ditch:tap': 'close',
+  'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
@@ -106,6 +106,7 @@ export function watchCast(art) {
   const lens = Object.create(art, {
     talking: { value: true },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y, ...rest) } },
+    figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32 }) } }, // 不用精灵图、自己画的人（fog_art.js）
     sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
       const size = art.imgs[key + anim]?.bounds
       seen.push({ x, y, top: y - (size ? size.height * scale + 3 : 30) })
