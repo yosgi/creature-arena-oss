@@ -300,6 +300,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   for(const s of trip.spots){
+    if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -333,14 +334,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
     if(tideGym){
       tideStage(art,u,v)
       gymSign(c,u,v-64)
-    }
-    if(k==='school'||k==='desk'){
-      for(const a of k==='school'?[-30,25]:[0]){
-        let b=u+a+Math.floor(Math.sin(t+a)*2)
-        rect(b-8,v-7,3,9,'#724b32');rect(b+6,v-7,3,9,'#724b32')
-        rect(b-10,v-13,21,8,'#653e34');rect(b-9,v-13,19,5,'#e1aa65')
-        rect(b-5,v-13,7,4,'#f3e8c8')
-      }
     }
     if(k==='village'&&!trip.story.village?.includes('散去')){
       for(const a of [-36,36]){
@@ -520,9 +513,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
           art.hero(look,x,y,face(x,y),null,.95)
         }
         if(k==='wind'||k==='wind_rematch')art.hero(9,u+29,v-6,face(u+29,v-6),null,.95)
-        if(k==='school') {
-          c.fillStyle='#fff8cc';c.font='bold 11px system-ui';c.fillText('…',u+12,v-37+bob*2)
-        }
       }else if(k==='nest'){
         const chase=trip.swarm && d<210
         for(let j=0;j<3;j++)sprite(ids.beedrill,(chase?me[0]:u)+Math.sin(t*2+j*2)*18,(chase?me[1]:v)+Math.cos(t*2+j*2)*8,0,'Walk',.58)
@@ -532,7 +522,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
       }else if(k==='well'||k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
-      }else if(k!=='desk'&&k!=='honey'&&k!=='fruit'){
+      }else if(k!=='honey'&&k!=='fruit'){
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
       }
     }])

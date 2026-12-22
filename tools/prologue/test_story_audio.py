@@ -41,9 +41,11 @@ class StoryAudio(unittest.TestCase):
         import lake_story
         import ranch_story
         import fog_story
+        import school_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | fog_story.STORY | {'lamplight'}
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | fog_story.STORY \
+            | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
@@ -95,7 +97,8 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2)}, flags)
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2),
+                          ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm')}, flags)
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
@@ -104,6 +107,7 @@ class StoryAudio(unittest.TestCase):
         fog = (HERE / 'fog_story.py').read_text()
         self.assertIn('fog=self.fog_level(z)', fog)
         self.assertIn('return 1 if THIN in self.flags else 2', fog)   # 2 = 走散
+        self.assertIn("mood='eerie' if", (HERE / 'school_story.py').read_text())
 
     def test_coverage_per_chapter(self):
         moods = [r for r in self.data['triggers'] if 'mood' in r]
@@ -376,11 +380,11 @@ class StoryAudio(unittest.TestCase):
           const s=await import(SM)
           const ids=['mist_pines','fog_woods','red_rock_valley']
           const M=(region,minutes,trip={},t=0)=>s.storyScene({mode:'field',region},{scene:{kind:'field',minutes,trip:{spots:[],sky:'晴',...trip}},players:[{region}]},0,ids,t).story??null
-          out({seq:[M(0,1380),M(0,1380,{},200000),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720)],
+          out({seq:[M(0,1380,{school:{mood:'eerie'}}),M(0,1380,{school:{mood:'eerie'}},200000),M(0,1380,{school:{mood:''}}),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720)],
                rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
         """)
-        self.assertEqual(['uncanny', 'uncanny', None, 'uncanny', None, None, 'sad', None], r['seq'])
-        self.assertEqual({'old_mysteries', 'ch4_faceless', 'fog_enter', 'pines_night', 'fog_apart'}, set(r['rows']))
+        self.assertEqual(['uncanny', 'uncanny', None, None, 'uncanny', None, None, 'sad', None], r['seq'])
+        self.assertEqual({'old_mysteries', 'ch4_faceless', 'fog_enter', 'pines_night', 'school_eerie', 'fog_apart'}, set(r['rows']))
         self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- 音效 ----

@@ -12,6 +12,7 @@ import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+import * as school from './school.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
@@ -120,7 +121,7 @@ function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
+    R.lights=map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:buildingLights(map.buildings,tile)
   }
 }
 function warm(R) {
@@ -819,7 +820,9 @@ export function frame(t,list) {
     if(!used.has(R)) { companions.delete('f'+i); companions.delete('escort'+i); return }
     const scene=(list.findLast(q=>q.s.players[q.me].region===p.region)?.s || s).scene
     const [a,b]=placed[i]
-    trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
+    const lure=scene.trip?.school?.lure, led=lure?.[0]===i && school.lure(companions.get('f'+i),lure,placed[i],dt)
+    if(led) companions.set('f'+i,led)
+    else trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
     // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
@@ -1029,10 +1032,11 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
     }
-  for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
+  for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
+    else if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
   if (indoor) {
-    workshop(art,map.furniture,t)
-    if(!map.gym) {
+    if(!map.plan) workshop(art,map.furniture,t)
+    if(!map.gym && !map.plan) {
       art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
     }
   } else {
@@ -1049,6 +1053,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
+  school.draw(cast?.art||art,c,objects,s,me,view,pos,t,ids,indoor,!indoor && !!(cam?cam.split:couch?.pts))
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
@@ -1194,6 +1199,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     lights:[...R.lights,...lamps]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
+  school.overlay(art,c,s,me,view,pos,t,indoor,i=>fresh[i] && s.players[i].region===region && companions.get('f'+i)?.pos)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }

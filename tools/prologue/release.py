@@ -153,7 +153,7 @@ class Release:
                 area = m.get('area')
                 lv = m.get('level')
                 gap = abs(lv-level) if type(lv) in (int, float) and math.isfinite(lv) else math.inf
-                ranked.append(((m.get('form') != form, not (type(area) is int and area == spot.get('z')), gap, n), n))
+                ranked.append(((m.get('form') != form, not (type(area) is int and area == spot.get('wild', spot.get('z'))), gap, n), n))
             if ranked:
                 book[min(ranked)[1]]['bond'] = k
                 taken.add(k)

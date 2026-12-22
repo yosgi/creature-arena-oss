@@ -52,6 +52,8 @@ from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
 # 城外雾林《雾是谁的家》：走散、两处会面、两条路（fog_story.py）。
 from fog_story import FogStory
+# 雾松林《数到十》：旧校舍的捉迷藏（school_story.py）。
+from school_story import SchoolStory
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
 # 进地图时的小标题（titles.py）。
@@ -181,7 +183,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory, titles.MapTitles):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, FogStory, SchoolStory, titles.MapTitles):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -240,6 +242,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_ch3()
         self.init_ch4()
         self.init_ch5()
+        self.init_school()
     def populate_wild_day(self,z):
         """Generate one shared population for a game date, without guaranteed species."""
         spots = spread(z, POPULATION, self.rng)
@@ -490,6 +493,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_open(i,done['lakeStory'])
         if done and done.get('fogStory'):
             self.tide_open(i,done['fogStory'])
+        if done and done.get('schoolStory'):
+            self.school_result_closed(i)
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
@@ -620,6 +625,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
 
     def walls(self,i,z):
         walls=set(FieldSkills.walls(self,i,z))
+        walls.update(self.school_walls(z))
         if self.tide_story['active'] and z==Z('windmill_meadow') and not self.road_ready():
             road=SPOTS['road']
             walls.add((road['x'],road['y']))
@@ -774,6 +780,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if not self.gate_open(self.players[i]['region'],z):
             self.stop(i)
             return
+        if self.school_shut(i,z):
+            return self.stop(i)
         lake_entry = self.players[i]['region'] == Z('ranch') and z == LAKE
         leaving = self.players[i]['region'] == TOWN and z == Z('windmill_meadow')
         for seat in ([0,1] if self.solo else [i]):
@@ -1041,6 +1049,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch5()
         self.tick_lake()
         self.tick_fog()
+        self.tick_school()
         for i,p in enumerate(self.players):
             if self.lake_rides[i]:
                 continue

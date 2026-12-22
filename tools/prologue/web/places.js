@@ -1,6 +1,8 @@
+import * as school from './school.js'
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
 export function interior(art,room,furniture,id,rows,gym) {
+  if(id===school.ROOM) return school.room(art)
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
   // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。第二章：枫桥站（站台绿）、旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
