@@ -1,3 +1,4 @@
+import { CODE, couchReadyLine, saveLabel, saveMode, savesFor } from './modes.js'
 import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
@@ -64,6 +65,8 @@ let partners,
   // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
   clientBuild = '',
   stale = false
+// mode：标题页选的模式（只有单人要改准备页）；refused：2P 上次被房间拒绝的原因。
+let mode = '', refused = ''
 let ws,
   code = '',
   me = 0,
@@ -90,6 +93,14 @@ let enabled = false,
 const safeGet = (k) => {
   try {
     return localStorage.getItem(storePrefix + k)
+  } catch {
+    return ''
+  }
+}
+// 不带座位前缀：标题页要看 2P 座位有没有留过钥匙。
+const rawGet = (k) => {
+  try {
+    return localStorage.getItem(k)
   } catch {
     return ''
   }
@@ -466,6 +477,15 @@ function openPanel(contents) {
   dialog.showModal()
   return dialog
 }
+// 整个同屏页换成单人页，用网址里的房间号继续。
+function leaveCouch() {
+  const id = code
+  remember('wild.mode.' + id, 'solo')
+  const old = ws
+  ws = null
+  old?.close()
+  if (couchSeat === 1) parent.location.assign('./#' + id)
+}
 function networkMenu() {
   if (lanOrigin) {
     openPanel(
@@ -531,39 +551,78 @@ $('leave').onclick = () => {
 }
 function home() {
   if (couchSeat === 2) {
-    ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2><p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>'
+    ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2>' + (refused
+      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。请 1P 点「离开」，再开始新冒险。</small></section>'
+      : '<p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>')
     return
   }
-  const prior = /^[A-Z2-9]{8}$/.test(safeGet('summer.last'))?safeGet('summer.last'):''
-  const archive=(safeGet('wild.saves')||'').split(',').filter(s=>s!==prior && /^[A-Z2-9]{8}$/.test(s))
-  ui.innerHTML =
-    (roomUrl ? '' : '<button id="lan" class="network-button chip' +
-    (lanOrigin ? ' local' : '') +
-    '">' +
-    '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 7Q10 0 18 7M5 10Q10 5.5 15 10M8 13Q10 11 12 13M10 16h.1"/></svg>' +
-    (lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机') +
-    '</button>') +
-    '<div class="home"><h3>潮汐镇</h3>' +
-    btn('explore', lanOrigin ? '创建局域网房间' : '自由探索', 'gold') +
-    '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
-    btn('join', '加入房间') +
-    '</div>' +
-    (prior ? btn('resume', '继续探索 · ' + prior) : '') +
-    (archive.length?btn('archives','其他存档 · '+archive.length,'lite'):'')+
-    btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') +
+  mode = ''
+  const { prior, archive } = savesFor(couchSeat === 1, rawGet)
+  const saves = archive.length ? btn('archives', (prior ? '其他存档 · ' : '存档 · ') + archive.length, 'lite') : ''
+  const pick = (id, name, note, cls = '') =>
+    '<button id="' + id + '" class="mode ' + cls + '"><b>' + name + '</b><small>' + note + '</small></button>'
+  ui.innerHTML = '<div class="home">' + (couchSeat
+    ? '<h3>同屏双人</h3>' +
+      (prior ? btn('resume', '继续冒险 · ' + prior, 'gold') : '') +
+      btn('explore', '开始新冒险', prior ? '' : 'gold') +
+      saves + btn('modes', '返回选模式', 'lite')
+    : '<h3>潮汐镇</h3>' +
+      (prior ? pick('resume', '继续冒险', saveLabel(prior, rawGet), 'gold') : '') +
+      pick('modeSolo', '单人冒险', 'AI 同伴陪你一起', prior ? '' : 'gold') +
+      (canCouch() ? pick('modeCouch', '同屏双人', '一台电脑两个人') : '') +
+      pick('modeFriends', '好友联机', '各用各的设备') +
+      '<div class="row">' + saves + btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') + '</div>') +
     '</div><div class="foot">人物美术 · <a href="https://limezu.itch.io/moderninteriors" target="_blank" rel="noopener noreferrer">LimeZu</a></div>'
-  on('lan', networkMenu)
   on('journal', () => journal())
   on('archives',()=>{
-    const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,'继续 · '+k)).join(''))
-    for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);connect(k)})
+    const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,saveLabel(k,rawGet))).join(''))
+    for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);resume(k)})
   })
   on('explore', () => connect(''))
-  on('resume', () => connect(prior))
+  on('resume', () => resume(prior))
+  on('modes', () => parent.location.assign('./'))
+  on('modeSolo', () => {
+    mode = 'solo'
+    connect('')
+  })
+  on('modeCouch', () => location.assign('./couch.html'))
+  on('modeFriends', friendsMenu)
+}
+// 手机上两个人挤不下一块屏幕，不给同屏双人。
+function canCouch() {
+  return !(matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700)
+}
+// 同屏双人的存档要回到同屏页，2P 才能一起进来。
+function resume(id) {
+  if (!couchSeat && canCouch() && saveMode(id, rawGet) === 'couch') location.assign('./couch.html?resume=' + id)
+  else connect(id)
+}
+function friendsMenu() {
+  // Mac 应用里的本机冒险只有这台电脑连得上，和远处的好友玩要走线上。
+  const inApp = !!window.rumblefieldControllers && location.hostname === '127.0.0.1'
+  const dlg = openPanel(
+    '<h3>好友联机</h3>' +
+      (inApp ? '<small>和不在身边的好友玩：点屏幕顶部菜单「冒险 → 线上冒险」（⌘2），再选好友联机。</small>' : '') +
+      btn('explore', lanOrigin ? '创建局域网房间' : '创建房间', 'gold') +
+      '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
+      btn('join', '加入房间') + '</div>' +
+      (roomUrl ? '' : btn('lan', lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机', 'lite')),
+  )
+  const go = (id) => {
+    dlg.close()
+    retirePanel(dlg)
+    connect(id)
+  }
+  on('lan', () => {
+    dlg.close()
+    retirePanel(dlg)
+    networkMenu()
+  })
+  on('explore', () => go(''))
   on('join', () => {
     const s = $('invite').value.trim().toUpperCase()
-    if (!/^[A-Z2-9]{8}$/.test(s)) return toast('请填写 8 位邀请码')
-    connect(s)
+    if (!CODE.test(s)) return toast('请填写 8 位邀请码')
+    go(s)
   })
   $('invite').onkeydown = (e) => {
     if (e.key === 'Enter') $('join').click()
@@ -617,12 +676,14 @@ function connect(id) {
     if (socket !== ws || stale) return
     if (route && !route.accept(data)) return
     if (data.error) {
+      if (couchSeat === 2) refused = data.error
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
       reset()
       toast(data.error)
       return
     }
     if (data.code) {
+      refused = ''
       const verdict = build.decide(clientBuild, data.build, session())
       if (verdict.action !== 'ok') return outdated(verdict, socket)
       build.settle(data.build, session())
@@ -648,6 +709,8 @@ function connect(id) {
       }
       return
     }
+    // 单人存档的第二个位置是 AI 同伴，2P 永远进不来：直接换到单人页继续这份存档。
+    if (couchSeat && data.solo) return leaveCouch()
     let old = state
     state = data
     stateAt = performance.timeOrigin + performance.now()
@@ -659,6 +722,7 @@ function connect(id) {
       if(state.saved && (!old?.saved || old.scene.kind!=='field')){
         const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
         remember('wild.saves',[code,...records].slice(0,20).join(','))
+        if (couchSeat !== 2) remember('wild.mode.' + code, state.solo ? 'solo' : couchSeat ? 'couch' : 'friends')
       }
       const keys=new Set(state.scene.wild.map(m=>m[1]))
       for (const p of state.players) keys.add(p.lead)
@@ -774,9 +838,11 @@ function lobby() {
     look = p.look
     nick = p.name
   }
-  const inviting = lanOrigin && state.canSolo
+  // 从标题页选了单人冒险：不谈邀请和准备，选好训练家就出发。
+  const alone = mode === 'solo' && state.canSolo
+  const inviting = lanOrigin && state.canSolo && !alone
   panel(
-    '<div class="invite">' +
+    (alone || couchSeat ? '' : '<div class="invite">' +
       (lanOrigin ? '<small class="network-tag">局域网</small>' : '') +
       (roomRoute ? '<div class="room-line">' : '') +
       '<strong id="roomcode">' +
@@ -785,9 +851,9 @@ function lobby() {
       (roomRoute ? '<small id="route" role="status"></small></div>' : '') +
       (inviting ? btn('showqr', '扫码邀请') : '') +
       btn('copy', inviting ? '复制链接' : '复制邀请链接') +
-      '</div>' +
+      '</div>') +
       (inviting ? lanInvitation() : '') +
-      '<h2>自由探索 · 选择训练家</h2><div class="faces">' +
+      '<h2>' + (alone ? '单人冒险' : couchSeat ? couchSeat + 'P' : '好友联机') + ' · 选择训练家</h2><div class="faces">' +
       Array.from(
         { length: 8 },
         (_, i) =>
@@ -801,7 +867,11 @@ function lobby() {
       '<div class="trainer-name-row"><input id="name" maxlength="8" placeholder="你的名字" aria-label="你的名字" autocomplete="off">' +
       btn('randomName', '随机名字') + '</div>' +
       '<small id="friend">' +
-      (state.canSolo
+      (alone
+        ? 'AI 同伴会一路跟着你，一起打野外战斗和道馆'
+        : couchSeat
+        ? couchReadyLine(couchSeat, r[me], r[1 - me], state.online[1 - me])
+        : state.canSolo
         ? '等待好友加入…'
         : !state.online[1 - me]
           ? '等待对方重新连接'
@@ -810,12 +880,12 @@ function lobby() {
             : '好友正在选择角色') +
       '</small>' +
       '<div class="row">' +
-      btn(
+      (alone ? '' : btn(
         'ready',
         r[me] ? '取消准备' : state.canSolo && !couchSeat ? '双人准备' : '准备出发',
         r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
-      ) +
-      (state.canSolo && !couchSeat ? btn('solo', '开始单人', 'gold') : '') +
+      )) +
+      (state.canSolo && !couchSeat ? btn('solo', alone ? '出发' : '开始单人', 'gold') : '') +
       '</div>',
     inviting ? 'lan-lobby' : '',
   )
@@ -1902,6 +1972,7 @@ window.couchApi = {
       me,
       online: !!ws,
       joined: !!(ws && state),
+      refused: !!refused,
       kind: state?.scene.kind || '',
       fight: !!state?.fight,
       fightId: state?.fight?.id || '',
@@ -1926,7 +1997,9 @@ window.couchApi = {
     if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
   },
   leave() {
-    if (ws) reset()
+    if (!ws && !refused) return
+    refused = ''
+    reset()
   },
   input(p, usingController) {
     if (typeof usingController === 'boolean' &&
@@ -2065,7 +2138,17 @@ async function boot() {
   draw()
   const room = location.hash.slice(1).toUpperCase()
   if (/^[A-Z2-9]{8}$/.test(room)) connect(room)
-  else home()
+  else {
+    home()
+    // 标题页点了同屏双人的存档：同屏页打开后 1P 直接继续它。只用一次，之后刷新、离开都回到同屏标题。
+    const id = couchSeat === 1 && parent !== window ? new URL(parent.location.href).searchParams.get('resume') || '' : ''
+    if (CODE.test(id)) {
+      const url = new URL(parent.location.href)
+      url.searchParams.delete('resume')
+      parent.history.replaceState(null, '', url)
+      connect(id)
+    }
+  }
 }
 boot()
 window.addEventListener('hashchange', () => {

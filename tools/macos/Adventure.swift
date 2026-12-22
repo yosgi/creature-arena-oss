@@ -150,6 +150,12 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     @objc func reloadPage() { page.load(URLRequest(url: page.url ?? home, cachePolicy: .reloadIgnoringLocalCacheData)) }
     @objc func openBrowser() { NSWorkspace.shared.open(home) }
 
+    // 页面里也能换模式（标题页的「同屏双人」、同屏页的「返回选模式」）：窗口标题跟着网址走。
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard let url = webView.url, url.host == local.host, url.port == local.port else { return }
+        window.title = url.path == "/couch.html" ? "潮汐镇 · 本地双人" : "潮汐镇 · 本机冒险"
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }

@@ -172,10 +172,20 @@ strong,
 .home > button {
   font-size: 19px;
 }
+.home > .mode {
+  display: grid;
+  gap: 1px;
+  padding: 7px 12px;
+}
+.home .mode small { font-size: 13px; color: #cfe3e0 }
+.home .mode.gold small { color: #4d3614 }
+.home .row > button { flex: 1 }
 .home .gold {
   margin-top: 22px;
 }
-.home #journal {
+.home #journal,
+.home #archives,
+.home #modes {
   background: #122f39da;
   color: #fff0c2;
   border-color: #d6c38999;

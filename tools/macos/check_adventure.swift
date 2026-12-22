@@ -12,7 +12,7 @@ func verifyHome(_ app: Adventure) {
     func check() {
         attempts += 1
         guard attempts < 35 else { print("Adventure launch timed out"); exit(1) }
-        app.page.evaluateJavaScript("document.querySelector('#explore')?.textContent") { value, _ in
+        app.page.evaluateJavaScript("document.querySelector('#modeSolo')?.textContent") { value, _ in
             guard let label = value as? String, !label.isEmpty else {
                 DispatchQueue.main.asyncAfter(deadline: .now()+1, execute: check)
                 return
@@ -26,13 +26,13 @@ func verifyHome(_ app: Adventure) {
             }
             send(0); await wait()
             send(); await wait()
-            if(!document.querySelector('#explore.pad-focus')) return 'no initial focus: '+document.hasFocus()
+            if(!document.querySelector('#modeSolo.pad-focus')) return 'no initial focus: '+document.hasFocus()
             send(13); await wait()
             send(); await wait()
-            if(document.querySelector('#explore.pad-focus') || !document.querySelector('.pad-focus')) return 'no selection'
+            if(document.querySelector('#modeSolo.pad-focus') || !document.querySelector('.pad-focus')) return 'no selection'
             send(12); await wait()
             send(); await wait()
-            if(!document.querySelector('#explore.pad-focus')) return 'no return'
+            if(!document.querySelector('#modeSolo.pad-focus')) return 'no return'
             return 'ok'
             """
             app.page.callAsyncJavaScript(test,arguments:[:],in:nil,in:.page) { result in

@@ -457,7 +457,12 @@ function step(now) {
     b.join(one.code)
   }
   if (two?.joined) joinWait = 3000
-  if (one && !one.online && two?.online) b.leave()
+  if (one && !one.online) {
+    // 1P 回到标题：2P 跟着离开（或收起「进不来」的提示），下次 1P 进房间时马上跟进，不接着上次拉长的间隔等。
+    if (two?.online || two?.refused) b.leave()
+    joinAt = 0
+    joinWait = 3000
+  }
   const f1 = one?.field, f2 = two?.field
   // 主机画面：合不合屏看两个座位的状态（主机自己的区域和位置），不看各层的 field 信息。
   // 主机模块还没载到或载入失败（hostCore 为空）时整帧走原来的两层 iframe，照样能合屏（评审 N3）。
