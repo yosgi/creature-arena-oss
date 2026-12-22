@@ -798,11 +798,11 @@ export function above(art,g,R,s,trip,view,pos,t) {
   }
 }
 function firework(art,g,x,y,age,n,id) {
-  if(age<.9) { const k=age/.9, v=y-20-k*110; g.globalAlpha=.9; art.line(x,v+14,x,v,'#ffe9a8',2); art.glow(x,v,8,'#fff2a4aa'); g.globalAlpha=1; return }
+  if(age<.9) { const k=age/.9, v=y-20-k*78; g.globalAlpha=.9; art.line(x,v+14,x,v,'#ffe9a8',2); art.glow(x,v,8,'#fff2a4aa'); g.globalAlpha=1; return }
   const q=(age-.9)/1.9
   if(q>=1) return
   const palette=[['#ff8f6b','#ffd36b'],['#8fe6d0','#fff2cf'],['#f7a0c8','#ffd9f0'],['#ffd36b','#fff6d8'],['#9fb8ff','#e4ecff'],['#ff6f5c','#ffc2a0']][n%6]
-  const cy=y-130, r=54*(1-(1-q)**3)
+  const cy=y-98, r=54*(1-(1-q)**3)
   g.globalAlpha=(1-q)*.35; art.glow(x,cy,r+22,palette[0]+'aa')
   for(let k=0;k<30;k++) {
     const a=k*PI*2/15+(k>14?.2:0), m=k>14?.58:1
@@ -820,13 +820,17 @@ export function lights(R,trip,view,t) {
   if(isTown(R.z)) {
     for(const [x,y] of LAMPS) out.push({x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
     for(const [x,y] of T.stalls) out.push({x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
+    // 喷泉池底的灯、站牌灯；傍晚的小节目自己带着一圈暖光。
+    out.push({x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
+    for(const s of T.train.stops) out.push({x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
+    for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})
     for(const [i,j,k] of R.map.buildings) if(ours(k)) out.push(...buildingGlow(k,i*TILE+12,j*TILE+21))
     for(let n=0;n<trip.town.cars;n++) { const [x,y,a]=carAt(now,n); out.push({x:x+(n?0:Math.cos(a)*24),y:y+(n?0:Math.sin(a)*24)-10,r:n?34:54,color:'#ffe2a0'}) }
   }
   for(const [id,kind,x,y,at] of trip.town.fx||[]) {
     const age=now-at
     if(kind==='lantern' && age<8) out.push({x,y:y-30-age*17,r:36,color:'#ffcf7a'})
-    if(kind==='fireworks' && age>.9 && age<2.4) out.push({x,y:y-130,r:120*(1-(age-.9)/1.6),color:'#ffe0b0'})
+    if(kind==='fireworks' && age>.9 && age<2.4) out.push({x,y:y-98,r:130*(1-(age-.9)/1.9),color:'#ffe0b0'})
   }
   return out
 }

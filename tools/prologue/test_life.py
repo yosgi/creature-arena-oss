@@ -2,7 +2,7 @@ import unittest
 from fishing import TABLE as FISHING
 
 from life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
-from regions import FURNITURE, OUTDOORS, HOME, MAPS, ROOM_POS, center, clear, route
+from regions import FURNITURE, OUTDOORS, HOME, MAPS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center, clear, route
 from wild import Field
 from journey import GYM_STAFF
 
@@ -39,6 +39,9 @@ class TownTest(unittest.TestCase):
             x,y=MAPS[z]['inspect']
             self.assertEqual(self.a['pos'],center(x,y+1))
             self.use(0)
+            if REGION_IDS[z] in UPSTAIRS:       # 晨芽生物楼上：楼梯下到大厅
+                self.assertEqual(REGION_INDEX[UPSTAIRS[REGION_IDS[z]][0]],self.a['region'])
+                continue
             self.assertLess(self.a['region'],OUTDOORS)
         self.assertEqual(len(layouts),len(FURNITURE))
 

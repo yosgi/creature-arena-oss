@@ -63,7 +63,7 @@ function bakery(art,g,map) {
   rect(102,40,72,32,DARK); rect(104,42,68,28,'#fff6e0'); rect(104,42,68,5,'#e59a3c'); for(let k=0;k<5;k++) { oval(112+k*13,39,6,4.4,'#8a4a22'); oval(112+k*13,38,5,3.4,['#e7a24a','#f2c87a'][k%2]) }
   // 面包架。
   rect(188,34,54,110,DARK); rect(190,36,50,106,'#a56a45'); for(let j=0;j<4;j++) { rect(192,38+j*26,46,22,'#7a4a30'); rect(190,58+j*26,50,4,'#e0b27a'); for(let k=0;k<3;k++) { if(!j&&k===2) continue; const x=200+k*15, y=54+j*26; oval(x,y,7,5.6,'#8a4a22'); oval(x,y-1,6,4.6,'#e7a24a'); g.strokeStyle='#9a5a24'; g.lineWidth=1.3; g.beginPath(); for(let a=0;a<8;a+=.4) g.lineTo(x+Math.cos(a)*a*.6,y-1+Math.sin(a)*a*.45); g.stroke() } }
-  box(art,48,146,72,20,'#fffaf0','#e2563f'); for(let k=0;k<4;k++) { oval(58+k*17,152,6,3,'#c9d3d6'); oval(58+k*17,150,4,3,'#e7a24a') }
+  box(art,48,146,48,20,'#fffaf0','#e2563f'); for(let k=0;k<3;k++) { oval(57+k*15,152,6,3,'#c9d3d6'); oval(57+k*15,150,4,3,'#e7a24a') }
   rect(120,14,34,22,DARK); rect(122,16,30,18,'#2f4a42'); for(let k=0;k<3;k++) rect(125,19+k*5,k===1?18:24,1.6,'#e8f4ea')
   door(art,q.exit,q.bottom*T,'#e59a3c','出门',g)
 }
