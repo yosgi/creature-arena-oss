@@ -205,7 +205,7 @@ class Apart(Helpers):
         f = self.f
         self.enter()
         self.assertEqual([LEAD, GRANNY], [f.goal(i)['id'] for i in (0, 1)])
-        self.assertIn('小家伙们离开浓雾', self.look(1, LEAD)['text'])
+        self.assertIn('小家伙们一出浓雾', self.look(1, LEAD)['text'])
         self.assertIsNone(self.look(0, LEAD))      # 另一个人正谈着，这边走到同一格也碰不到
         self.shut(1)
         self.assertIsNone(self.look(1, GRANNY))    # 谈过一处，另一处留给同伴
@@ -231,7 +231,7 @@ class Apart(Helpers):
         self.tick(9)
         self.assertEqual(ASIDE, self.panel(0))
         self.assertIn('另一边，小岚在林子中央遇见了双弹瓦斯', f.actions(0)['text'])
-        self.assertIn('桥边的雾我先让开', f.actions(0)['text'])
+        self.assertIn('桥边的雾我们先收一收', f.actions(0)['text'])
         self.shut(0)
         self.assertIn(THIN, f.flags)
         self.assertEqual((1, 0), f.fog_cast())
@@ -273,7 +273,7 @@ class Apart(Helpers):
         self.assertIn(THIN, f.flags)
 
     def test_solo_hears_both_sides_in_turn(self):
-        for first, words in ((LEAD, '听见我拿指甲敲两下梳背'), (GRANNY, '连气都喘不匀')):
+        for first, words in ((LEAD, '听见我拿指甲敲两下梳背'), (GRANNY, '气都喘不匀')):
             with self.subTest(first):
                 self.g = self.game(solo=True)
                 f = self.f = self.g.field
@@ -496,10 +496,10 @@ class Telling(Helpers):
     def test_extra_lines_are_optional(self):
         f = self.f
         self.enter()
-        self.assertNotIn('砍开林子', self.look(0, LEAD)['text'])
+        self.assertNotIn('林子砍开', self.look(0, LEAD)['text'])
         self.pick(0, 'more')
         a = f.actions(0)
-        self.assertIn('砍开林子', a['text'])
+        self.assertIn('林子砍开', a['text'])
         self.assertNotIn('more', dict(a['buttons']))
         self.assertNotIn(THIN, f.flags)
         self.look(1, GRANNY)
@@ -509,7 +509,7 @@ class Telling(Helpers):
             self.shut(i)
         self.look(0, BRIDGE)
         self.pick(0, 'more')
-        self.assertIn('陪我回去看看她', f.actions(0)['text'])
+        self.assertIn('先回桥上看看她', f.actions(0)['text'])
         self.pick(0, DETOUR)          # 看完多的几句，照样能选
         self.assertEqual(DETOUR, f.flags[ROUTE])
 
