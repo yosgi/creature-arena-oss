@@ -1299,7 +1299,7 @@ function partyPage(){
   const scroll=crewShown===shown?$('wildList')?.scrollTop||0:0
   crewShown=shown
   const gone=book.filter(m=>m.released).length
-  $('sheetBody').innerHTML='<section id="crew"><header class="wallet"><h3>同行伙伴</h3><strong>收服 '+(book.length-1)+(gone?' · 放生 '+gone:'')+'</strong></header>'+
+  $('sheetBody').innerHTML='<section id="crew" class="'+(ask?'asking':shown+(crewView>=0?' viewing':menu>=0?' choosing':''))+'"><header class="wallet"><h3>同行伙伴</h3><strong>收服 '+(book.length-1)+(gone?' · 放生 '+gone:'')+'</strong></header>'+
     '<div class="tripTabs"><button id="teamTab" data-key="teamTab">队伍 '+team.length+'/6</button><button id="boxTab" data-key="boxTab">电脑箱 '+box.length+
     '</button></div><div id="pickHint"></div><div id="wildList"></div><div id="profile"></div></section>'
   $(shown==='team'?'teamTab':'boxTab').classList.add('gold')
@@ -1351,11 +1351,13 @@ function partyPage(){
     // 不能放生的那几只不设 disabled：手柄能走到，点了会说明原因。
     if(bulk&&locked[n])btn.setAttribute('aria-disabled','true')
     else if(bulk)btn.setAttribute('aria-pressed',chosen)
-    const marks=(bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':'')+
-      (at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
-    btn.innerHTML=imageTag(m.form,m.shiny)+'<span>'+mounts.rideBadge(index,m)+marks+(m.shiny?'✦ ':'')+map.forms[m.form]+'　Lv.'+m.level+typeBadges(m.form)+
-      '<small>'+(bulk&&locked[n]?locked[n]:(n===0?'初始伙伴':title(m.area))+' · '+index.skills[m.form])+'</small>'+
-      '<progress value="'+(m.next?m.xp-m.floor:1)+'" max="'+(m.next?m.next-m.floor:1)+'"></progress></span>'+statRow(m)
+    const tick=bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':''
+    const marks=(at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
+    // 卡片只放认得出、比得了的：名字、等级、属性、三项数值。在哪收服的、会什么写在「招式」里。
+    btn.innerHTML=imageTag(m.form,m.shiny)+'<span class="monBody"><span class="monName">'+tick+'<b>'+(m.shiny?'✦ ':'')+map.forms[m.form]+'</b><i>Lv.'+m.level+'</i>'+mounts.rideBadge(index,m)+'</span>'+
+      '<span class="monMarks">'+typeBadges(m.form)+marks+'</span>'+
+      (bulk&&locked[n]?'<small>'+locked[n]+'</small>':statRow(m))+
+      '<progress value="'+(m.next?m.xp-m.floor:1)+'" max="'+(m.next?m.next-m.floor:1)+'"></progress></span>'
     btn.disabled=busy||pick?.kind==='swap'&&pick.from===n
     btn.onclick=()=>{
       if(bulk)return bulkToggle(btn,n)
@@ -1414,7 +1416,6 @@ function partyPage(){
     })
     row.after(pop)
   })
-  if(shown==='team'&&team.length>3&&!pick)$('wildList').insertAdjacentHTML('beforeend','<p class="emptyBox">对战时前三只出场。点一只伙伴，用「换位」调整顺序。</p>')
   $('wildList').scrollTop=scroll
   if(crewView>=0 && !pick){
     const at=team.indexOf(crewView)

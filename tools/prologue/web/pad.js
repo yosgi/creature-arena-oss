@@ -104,6 +104,7 @@ export function preferred(list) {
 export function step(list, from, dir) {
   const [x, y, a] = centre(from)
   const [vx, vy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir]
+  const inList = from.closest('#crew #wildList')
   let best = null, score = Infinity
   for (const el of list) {
     if (el === from) continue
@@ -113,7 +114,8 @@ export function step(list, from, dir) {
     const centreAlong = (u - x) * vx + (v - y) * vy
     if (centreAlong <= 2 && along < -4) continue
     const across = vx ? Math.abs(v - y) : Math.abs(u - x)
-    const s = Math.max(0, along) + across * 2.2
+    // 伙伴列表自己会滚：先走完列表里的，再跳到外面的按钮（滚出去的那几行和外面的按钮位置会重叠）。
+    const s = Math.max(0, along) + across * 2.2 + (inList && !inList.contains(el) ? 400 : 0)
     if (s < score) { score = s, best = el }
   }
   // 「返回」在最底下，再按下就绕回这一页的第一项（商店默认停在返回，不绕就像按了没反应）。
@@ -130,7 +132,7 @@ export function mark(el) {
   el.classList.add('pad-focus')
   // 同屏模式不移动真实焦点：焦点在两个 iframe 之间跳会触发失焦，清掉另一人按住的键。
   if (!document.documentElement.dataset.couch) el.focus({ preventScroll: true })
-  if (!el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (el.closest('#wildList') || !el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 export function marked() {
   return ring && ring.isConnected && visible(ring) ? ring : null

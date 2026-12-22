@@ -116,11 +116,6 @@ html.tv [data-pad]::after {
   border-radius: 11px;
   box-shadow: 0 0 0 2px #000b;
 }
-html.tv:is([data-couch],[data-gamepad]) dialog[open][data-pad-hint]::after {
-  font-size: 16px;
-  padding: 6px 14px;
-  border: 2px solid #ffe27a88;
-}
 
 /* ---------- 弹窗（顶层，不受 #ui 变换影响，单独放大） ---------- */
 html.tv #fieldSheet {

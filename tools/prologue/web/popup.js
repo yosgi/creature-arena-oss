@@ -93,13 +93,6 @@ function fieldUnits(root) {
   if (root.querySelector('#releaseAsk')) {
     return singles(list(root, '.askMons > *, .askGain > li'))
   }
-  if (root.querySelector('#crew')) {
-    const lines = list(root, '#wildList > .partyLine')
-    const units = lines.map(line => unit([line, line.nextElementSibling?.matches('.monMenu') ? line.nextElementSibling : null]))
-    const profile = root.querySelector('#profile:has(.memberDetail)')
-    if (profile) units.push([profile])
-    return units
-  }
   if (root.querySelector('#inventory')) {
     const units = list(root, '#inventory > .itemRow').map(row => unit([row, row.nextElementSibling?.matches('.feedRow') ? row.nextElementSibling : null]))
     const stops = list(root, '#exits > button')
@@ -220,12 +213,19 @@ function paginate(root, units, anchor = root) {
   }
   const confirmation = root.querySelector('#prefLeaveAsk:not([hidden])')
   if (confirmation) state.index = Math.max(0, state.pages.findIndex(p => p.flat().some(el => el.contains(confirmation))))
-  const profile = root.querySelector('#profile:has(.memberDetail)')
-  const visibleProfile = profile ? state.pages.findIndex(p => p.flat().includes(profile)) : -1
-  const focusPage = confirmation ? state.index : visibleProfile >= 0 ? visibleProfile : state.pages.findIndex(p => p.flat().some(el => el === focused || el.contains(focused)))
+  const focusPage = confirmation ? state.index : state.pages.findIndex(p => p.flat().some(el => el === focused || el.contains(focused)))
   const keyPage = oldKey ? state.pages.findIndex(p => p.flat().some(el => (el.dataset.key || el.querySelector('[data-key]')?.dataset.key) === oldKey)) : -1
   state.index = focusPage >= 0 ? focusPage : keyPage >= 0 ? keyPage : Math.min(state.index, state.pages.length - 1)
   show(state)
+}
+
+// 这块内容不要翻页条了：清掉上一页留下的分页。
+function unpaged(root) {
+  const state = states.get(root)
+  if (!state) return
+  state.bar.hidden = true
+  state.pages = []
+  state.section = ''
 }
 
 function fitMap(root) {
@@ -280,8 +280,11 @@ function refresh() {
   const sheet = document.querySelector('#fieldSheet[open]')
   if (sheet) {
     const body = sheet.querySelector('#sheetBody')
+    // 队伍和电脑箱不分页：队伍一屏放得下，电脑箱自己往下滚（style.css 的 #crew）。放生的确认照旧分页。
+    const crew = !!body.querySelector('#crew:not(.asking)')
+    if (crew) unpaged(body)
     splitOverflowText(body, '#point:not(.storyDialogue) > p, #conversation:not(.storyDialogue):not(:has(#shop)) > p')
-    paginate(body, fieldUnits(body))
+    if (!crew) paginate(body, fieldUnits(body))
     fitMap(body)
   }
   for (const root of document.querySelectorAll('dialog[open] .book-list, .center.card #grid, .battle-result .gainList')) {

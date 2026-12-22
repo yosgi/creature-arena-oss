@@ -285,5 +285,39 @@ class OldSafari(unittest.TestCase):
             self.assertFalse([l for l in code if '(?<!' in l or '(?<=' in l], f.name)
 
 
+class PartyPage(unittest.TestCase):
+    WEB = Path(__file__).resolve().parent / 'web'
+
+    def read(self, name):
+        return (self.WEB / name).read_text(encoding='utf-8')
+
+    def test_no_pages_and_no_key_line(self):
+        # 队伍一屏放全，不翻页；面板底下不再写一行操作说明。
+        self.assertIn('if (!crew) paginate(body, fieldUnits(body))', self.read('popup.js'))
+        for f in ('game.js', 'style.css', 'tv.css'):
+            text = self.read(f)
+            self.assertNotIn('data-pad-hint]', text, f)
+            self.assertNotIn('L3 关闭', text, f)
+
+    def test_the_cursor_walks_the_whole_list_first(self):
+        # 电脑箱在列表里滚动：滚出去的卡片和下面的「返回」位置重叠，往下要先走完卡片。
+        import json
+        import subprocess
+        script = '''
+globalThis.matchMedia=()=>({matches:false,addEventListener(){}})
+globalThis.window=globalThis;globalThis.addEventListener=()=>{}
+globalThis.document={documentElement:{dataset:{},hasAttribute:()=>false},querySelector:()=>null,querySelectorAll:()=>[],addEventListener(){}}
+const P=await import(%s)
+const list={contains:e=>e.inside}
+const el=(name,y,inside)=>({name,inside,closest:s=>inside&&s.includes('#wildList')?list:null,matches:()=>false,getBoundingClientRect:()=>({left:0,right:100,width:100,top:y,bottom:y+80,height:80})})
+const cards=[0,1,2,3,4,5].map(n=>el('mon'+n,n*90,true)),back=el('back',270,false)
+const seen=[];let cur=cards[0]
+for(let n=0;n<6;n++){cur=P.step([...cards,back],cur,'down')||cur;seen.push(cur.name)}
+console.log(JSON.stringify(seen))''' % json.dumps((self.WEB / 'pad.js').as_uri())
+        res = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', res.stderr)
+        self.assertEqual(['mon1', 'mon2', 'mon3', 'mon4', 'mon5'], json.loads(res.stdout)[:5])
+
+
 if __name__ == '__main__':
     unittest.main()

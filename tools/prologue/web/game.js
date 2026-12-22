@@ -1949,7 +1949,7 @@ function releasePad() {
   padArenaHint = ''
   pad.clear()
   padBadges(false)
-  padHint(null, '')
+  padHint('')
 }
 if (!couchSeat) {
   addEventListener('keydown', releasePad, true)
@@ -2005,18 +2005,14 @@ function padBadges(on) {
   badged = [...next.keys()]
 }
 let hintBar = null
-function padHint(root, text) {
+function padHint(text) {
   if (!hintBar) {
     hintBar = document.createElement('div')
     hintBar.id = 'padHint'
     document.body.appendChild(hintBar)
   }
-  // 模态对话框在顶层，页面里的提示条会被盖住，所以对话框的提示写在它自己身上。
-  const inDialog = root?.tagName === 'DIALOG'
-  if (inDialog && root.dataset.padHint !== text) root.dataset.padHint = text
-  const bar = inDialog ? '' : text
-  if (hintBar.textContent !== bar) hintBar.textContent = bar
-  if (hintBar.hidden === !!bar) hintBar.hidden = !bar
+  if (hintBar.textContent !== text) hintBar.textContent = text
+  if (hintBar.hidden === !!text) hintBar.hidden = !text
 }
 function padField(p) {
   const e = p.press
@@ -2110,16 +2106,8 @@ function padMenu(root, p) {
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
-  // 同屏时只写在打开的面板里（半边屏幕窄，写短一点），键用各自真正要按的。
-  const k = pad.keyName
-  if (couchSeat && dlg && list.length && !talk)
-    padHint(root, k('A') + ' 确认 · ' + k('B') + ' 返回' + (inFieldMenu ? ' · ' + k('LB') + '/' + k('RB') + ' 换页' : '') + (inFieldMenu==='wardrobe' ? ' · ' + k('X') + '/' + k('Y') + ' 旋转' : ''))
-  else if (list.length && !couchSeat && !talk)
-    padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
-  else {
-    if (dlg) delete dlg.dataset.padHint
-    padHint(null, '')
-  }
+  // 面板底下不写操作说明，位置留给内容：返回、换页、旋转的键都标在各自的按钮上。
+  padHint(list.length && !couchSeat && !talk && !dlg ? '✛ 选择 · A 确认' + (back ? ' · B 返回' : '') : '')
   if (e.a && cur) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
@@ -2134,7 +2122,7 @@ function padInput(p) {
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
-    padHint(null, pad.keyName('A') + ' 继续')
+    padHint(pad.keyName('A') + ' 继续')
     if (p.press.a || p.press.b) ceremony.confirm()
     return
   }
@@ -2149,7 +2137,7 @@ function padInput(p) {
   if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
     watchPadMenu(null)
     padBadges(false)
-    padHint(null, '')
+    padHint('')
     if (p.nav || p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press, p.nav)
     return
   }
@@ -2157,7 +2145,7 @@ function padInput(p) {
     watchPadMenu(null)
     // 战斗中 Start 触发撤退；A/B/X/Y 出牌，LB 释放绝招。
     padBadges(false)
-    padHint(null, '')
+    padHint('')
     padSneakOff()
     const k = pad.keyName
     const hint = [['A', 'B', 'X', 'Y'].map(k).join('/') + ' 出牌', k('LB') + ' 绝招']
@@ -2204,7 +2192,7 @@ function padInput(p) {
     }
     pad.clear()
     padBadges(true)
-    padHint(null, '')
+    padHint('')
     return padField(p)
   }
   if (padWalking) {
@@ -2217,7 +2205,7 @@ function padInput(p) {
     watchPadMenu(null)
     pad.clear()
     padBadges(false)
-    padHint(null, '')
+    padHint('')
     return
   }
   padMenu(dlg || (pause.hidden ? ui : pause), p)
