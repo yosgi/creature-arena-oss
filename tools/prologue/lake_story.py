@@ -19,6 +19,7 @@ DRAGON_SPOT = (9, 22)
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, DRAGON, 'spring', 'lake_welcome'}
 SITES = {FIRST, NET, SHORE, ISLAND}
 RAIN = {'小雨', '阵雨', '雷雨'}
+CROSSED = 'lake_crossed'      # 骑拉普拉斯登过岛：路认得了，栈道边不再出彩虹
 RIDE_TIME = 2.4
 
 INTRO = (
@@ -99,6 +100,11 @@ class LakeStory:
         """救下拉普拉斯，黑衣人撤走，湖边去别处的路就开。水君是神兽，打不打随玩家，不挡主线。
         老存档里先打赢了水君的也算。"""
         return NET in self.flags or self.lake_cleared()
+
+    def lake_bow(self):
+        """栈道边的彩虹只是头一回登岛的指路：登过岛、打赢或收服了水君，就不再出现。"""
+        return (self.sky in RAIN and LAPRAS in self.flags and CROSSED not in self.flags
+                and not self.lake_cleared() and not self.shared_story_claimed(LEGEND))
 
     def lake_waiting(self):
         """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在湖区。
@@ -183,11 +189,12 @@ class LakeStory:
                 buttons = [['ride', '骑拉普拉斯回岸']]
             elif rainbow:
                 rows = (
-                    ('旁白', '雨点落在水面上，泉水上方浮起一道低低的彩虹，另一头正落在湖心的小岛上。'),
+                    ('旁白', '雨点落在水面上，泉水上方浮起一道低低的彩虹，另一头正落在湖心的小岛上。' if self.lake_bow() else
+                     '雨点落在水面上，湖心的小岛在雨里若隐若现。'),
                     ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND) else '拉普拉斯，我们再去岛上看看吧。'),
                     ('旁白', '拉普拉斯靠近栈道，把背贴到水边。'),
                 )
-                buttons = [['ride', '骑拉普拉斯沿彩虹登岛']]
+                buttons = [['ride', '骑拉普拉斯沿彩虹登岛' if self.lake_bow() else '骑拉普拉斯登岛']]
             else:
                 rows = (('B', '今天看不清去小岛的路。下雨的时候，再来看看吧。'),)
             if key == SHORE and NET in self.flags and not self.shared_story_claimed(LAPRAS):
@@ -267,6 +274,9 @@ class LakeStory:
             self.announce('水君认可了你们。带着精灵球，就能邀请它同行。')
 
     def start_lake_ride(self, i, returning):
+        if not returning and CROSSED not in self.flags:
+            self.flags[CROSSED] = '骑着拉普拉斯登上了湖心小岛。'
+            self.want_save = True
         start,end = (LAKE_ISLAND,LAKE_SHORE) if returning else (LAKE_SHORE,LAKE_ISLAND)
         for seat in ([0,1] if self.solo else [i]):
             self.stop(seat)

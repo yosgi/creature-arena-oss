@@ -56,9 +56,9 @@ const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-red
 
 // ---- 每个镜头的天气状态 ----
 const slots = new Map()
-export const BOW_TIME = 85, SHAKE_TIME = 1.1
-/** 这场雨停了出不出彩虹：十次里大约六七次。 */
-export const bowComes = wall => pick(Math.floor(wall / 60), 9) < .66
+export const BOW_TIME = 24, SHAKE_TIME = 1.1
+/** 这场雨停了出不出彩虹：十次里大约三次，出来二十秒左右就淡掉，看见了是个小惊喜。 */
+export const bowComes = wall => pick(Math.floor(wall / 60), 9) < .3
 const ease = (a, b, rate, dt) => b + (a - b) * Math.exp(-dt * rate)
 
 /**
@@ -94,7 +94,7 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
     // 晴得有多透：下雨、起雾都压下去。
     clear: open * clamp(1 - s.wet * 3) * s.clear * (look.fog ? .4 : 1),
     // 雨刚停：彩虹先慢慢出来，再慢慢淡掉；树叶上的水还要滴一会儿。
-    bow: open && s.bow && !snow && hour > 6.3 && hour < 17.7 ? clamp((after - 4) / 9) * clamp((BOW_TIME - after) / 18) : 0,
+    bow: open && s.bow && !snow && hour > 6.3 && hour < 17.7 ? clamp((after - 3) / 4) * clamp((BOW_TIME - after) / 7) : 0,
     drip: open && !snow ? clamp(after / 2) * clamp((45 - after) / 20) : 0,
     shake: open && !snow && t >= s.shook && t < s.shook + SHAKE_TIME ? 1 - (t - s.shook) / SHAKE_TIME : 0,
     outside: { wet: falling, night, snow },

@@ -699,7 +699,7 @@ class Expedition(Release):
             if k == LAKE_FIRST:
                 point.update(kind='story')
             if k == LAKE_BANK:
-                point['rainbow'] = self.sky in ('小雨','阵雨','雷雨') and self.lake_visible(LAKE_DOCK)
+                point['rainbow'] = self.lake_bow()
             if k in (FRAUD, SHEEP) and not self.ranch_visible(k) and not (k == FRAUD and self.ranch_run):
                 continue
             if k == FRAUD:

@@ -275,6 +275,17 @@ function flight(flee,t,late) {
   }
   return null
 }
+// 栈道边的彩虹：头一回走近时浮出来指一下路，十来秒就淡掉，不一直挂着；离开湖区两分钟以上再来才会再出一次。
+const DOCK_BOW={rise:1.5,hold:8,fade:3,near:190,again:120}
+let dockBow={at:null,seen:-1e9}
+export function dockBowAlpha(near,t) {
+  if(t<dockBow.seen || t-dockBow.seen>DOCK_BOW.again)dockBow={at:null,seen:t}
+  dockBow.seen=t
+  if(dockBow.at===null && near)dockBow.at=t
+  if(dockBow.at===null)return 0
+  const age=t-dockBow.at, {rise,hold,fade}=DOCK_BOW
+  return Math.max(0,Math.min(1,age/rise,(rise+hold+fade-age)/fade))
+}
 export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
@@ -304,9 +315,10 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     // 重做过的道馆：馆主连同登场、输赢的动作都由 gyms.js 画。
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
-    if(k==='lake_shore' && s.rainbow){
+    const bow=k==='lake_shore' && s.rainbow ? dockBowAlpha(d<DOCK_BOW.near,t) : 0
+    if(bow>0){
       c.save()
-      c.globalAlpha=.64
+      c.globalAlpha=.64*bow
       for(const [i,color] of ['#ed838d','#f1c476','#f3e78b','#9cdda4','#83d2ee','#ba9de6'].entries()){
         c.beginPath()
         c.moveTo(u+6,v+i*1.8)

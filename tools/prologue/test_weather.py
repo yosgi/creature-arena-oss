@@ -86,7 +86,7 @@ console.log(JSON.stringify({days,yes:Array.from({length:60},(_,k)=>W.bowComes(k*
  night:Array.from({length:12},(_,k)=>after(1380,k*60+5)[1]),brief:Array.from({length:12},(_,k)=>after(720,k*60+5,8)[1]),snow:Array.from({length:12},(_,k)=>after(720,k*60+5,60,{particles:'snow'})[1])}))''')
         seen = [d[1] > .9 for d in r['days']]
         self.assertEqual(r['yes'], seen)
-        self.assertTrue(20 < sum(seen) < 55, sum(seen))
+        self.assertTrue(8 < sum(seen) < 28, sum(seen))      # 少见一点才是惊喜
         self.assertEqual({0}, {d[0] for d in r['days']})   # 下着雨没有
         self.assertEqual({0}, {d[2] for d in r['days']})   # 过一会儿就淡了
         self.assertEqual({0}, set(r['night']+r['brief']+r['snow']))

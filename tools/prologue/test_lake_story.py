@@ -276,6 +276,40 @@ class Starfall(unittest.TestCase):
         f.tick(.05)
         self.assertEqual('晴',f.sky)
 
+    def test_rainbow_only_points_the_way_once(self):
+        """栈道边的彩虹是头一回登岛的指路：不下雨没有，登过岛就不再出现，按钮和旁白也不再提它。"""
+        f=self.f
+        shore=lambda:next(s for s in f.spots_for(0,LAKE) if s['id']==SHORE)
+        f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
+        for p in f.players:p.update(region=LAKE,pos=center(*LAKE_SHORE))
+        self.assertFalse(shore()['rainbow'])
+        f.tick(.05)
+        self.assertEqual('小雨',f.sky)
+        self.assertTrue(shore()['rainbow'])
+        self.assertIn('彩虹',str(self.open(0,SHORE)))
+        self.select(0,'ride')
+        self.assertFalse(shore()['rainbow'])
+        f.lake_rides=[None,None]
+        panel=self.open(1,SHORE)
+        self.assertIn('ride',dict(panel['buttons']))
+        self.assertNotIn('彩虹',str(panel))
+
+    def test_rainbow_fades_after_a_few_seconds(self):
+        import json,subprocess
+        from pathlib import Path
+        url=(Path(__file__).parent/'web/life.js').as_uri()
+        out=subprocess.run(['node','--input-type=module','-e','const {dockBowAlpha:a}=await import(%s);' % json.dumps(url)+'''
+          const r=[a(false,1)];for(let t=1;t<=60;t+=.5)r.push(a(true,t))
+          const again=[];for(let t=200;t<204;t+=.5)again.push(a(true,t))
+          console.log(JSON.stringify({r,again}))'''],capture_output=True,text=True,timeout=30)
+        self.assertEqual('',out.stderr)
+        r=json.loads(out.stdout)
+        self.assertEqual(0,r['r'][0])                                  # 没走近不出来
+        self.assertEqual(1,max(r['r']))
+        self.assertLess(sum(v>0 for v in r['r'])*.5,13)                # 一共十来秒
+        self.assertEqual({0},set(r['r'][30:]))                         # 站着不走也不再出
+        self.assertEqual(1,max(r['again']))                            # 隔很久再来，再指一次
+
     def test_suicune_waits_while_the_players_fetch_a_ball(self):
         f=self.f
         f.flags.update({'ranch_fraud':'done',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})
