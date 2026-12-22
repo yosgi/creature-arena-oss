@@ -34,7 +34,7 @@ FLOWER = 'valley_flower'               # seen[i] 里的键：这位训练家收�
 STOP, LEAVE = '散去幻境', '保留幻境'     # flags['village'] 的两个值，和旧存档一样
 STANDING = ('live', 'odd', 'choice', 'farewell', 'fading', 'kept')
 
-LEVEL, POWER = 11, 3.4
+LEVEL, POWER = 11, 2.4
 NEAR = 330                             # 告别、散去时，离村口这么近（像素）的人算在场
 MOUTH, FOX_MOUTH = (29, 34), (30, 34)
 FIELD, GRAVE_STAND, FOX_GRAVE = (28, 32), (21, 29), (18, 29)

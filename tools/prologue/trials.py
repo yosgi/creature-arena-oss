@@ -22,7 +22,7 @@ ALLY_POWER=1.4
 # 各地点的 coop_health（代替 COOP_HEALTH）。单只首领对两支队伍时胜负很陡：同一个倍率下有的地点全输、有的全赢，
 # 所以逐个地点按 balance_report.py --battles 的网格结果取到合作胜率约五到七成的位置（见提交说明里的数据）。
 COOP_TUNING={
-    'bay':1.15,'school':2.05,'bridge':1.45,'village':6.5,'road':0.9,'tide':1.55,'wind':1.95,'hollow':2.8,
+    'bay':1.15,'school':2.05,'bridge':1.45,'village':1.8,'road':0.9,'tide':1.55,'wind':1.95,'hollow':2.8,
     'raikou':1.9,'entei':1.5,'suicune':1.35,'mew':1.55,'ho-oh':1.6,'maple':0.55,'sandstone':2.2,'deepwood':3.7,
     'stele':2.2,'elderheart':1.85,'fog_gym':1.95,'clocktower':2.5,'fog_swarm':1.75,'canyon_gym':1.2,'no07':2.35,
     'thundrel':1.95,'afeng':4.0,'tower_owl':8.0,'switchyard':5.5,'hound':2.6,'tide_rematch':1.55,'wind_rematch':1.4,
