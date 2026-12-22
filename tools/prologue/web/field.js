@@ -57,7 +57,9 @@ const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), tal
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||titleGate.blocked(),
   drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
 // 确认键先收标题卡。
-export const titleSkip=()=>titles.skip()
+// 标题卡还在时按 A：收起标题。身边正好有能互动的东西就返回 false，这一下照样算数（按钮上写着「荡秋千」，按了就得荡）；
+// 只有野生伙伴时这一下只收标题，免得想跳过标题却开了一场对战。
+export const titleSkip=()=>titles.skip() && actionNow.primary!=='interact'
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
@@ -498,7 +500,7 @@ function promptNear(x,y) {
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
   // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。
-  if(!indoor) for(const p of state.scene.play||[]) offer(p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
+  if(!indoor) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,reach,{verb:p.verb})
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,reach,{verb:skills.label(o),obstacle:o})
   if(indoor) {
     map.furniture.forEach(([name,a,b,w,h],prop)=>{
@@ -511,7 +513,7 @@ function promptNear(x,y) {
   if(!indoor) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
     // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
-    const otherFront=offers.some(o=>o.front || o.id?.play && o.d<30)
+    const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
@@ -562,7 +564,7 @@ function layoutActions(s,me,x,y,dist,down,empty) {
     fishing,
     // 和野生伙伴比时只有人和路牌按「说话」档（近 24 像素）；剧情地点和门、道具一档（近 12 像素）——
     // 开场「芦苇中的小包」67 像素、身边的伙伴 48 像素，要让伙伴先上主键。
-    interact:interactPick && {act:'interact',d:interactPick.d,front:interactPick.front,tier:interactPick.kind==='talk'||interactPick.kind==='sign'?0:1},
+    interact:actions.interactCandidate(interactPick),
     // 好友钓上岸的伙伴（target[17]===2）只能看，服务端不收挑战：和好友打趴的一样当「做不了」的灰键。
     wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target)&&target[17]!==2,down,mine:target[12],rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,

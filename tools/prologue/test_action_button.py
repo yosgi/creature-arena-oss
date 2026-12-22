@@ -139,6 +139,16 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])      # 没球了：不给偷投
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[13])
 
+    def test_a_seat_you_stand_at_wins_over_a_passing_creature(self):
+        """站在秋千跟前，毽子草从身边飘过：主键还是荡秋千，挑战退成副键。离秋千远了照旧。"""
+        r = self.run_node("""
+          const wild={d:16,front:true,reach:true,down:0,mine:false,rate:0,reason:'先对战',empty:false}
+          const D=(d,id={play:'mead_swing'},kind='spot')=>a.decide({interact:a.interactCandidate({id,kind,d,front:false}),wild})
+          console.log(JSON.stringify([D(34),D(45),D(18,'tree','tree'),a.interactCandidate(null)]))
+        """)
+        self.assertEqual([{'primary': 'interact', 'chip': 'challenge'}, {'primary': 'challenge', 'chip': 'interact'},
+                          {'primary': 'challenge', 'chip': 'interact'}, None], r)
+
     def test_nearby_interaction_limits(self):
         r = self.run_node("""
           const near=f.withinInteraction

@@ -89,6 +89,13 @@ class Tables(unittest.TestCase):
         self.assertEqual(('ok', ''), (out.stdout.strip(), out.stderr[-1500:]))
 
 
+class Pressing(unittest.TestCase):
+    def test_the_title_card_does_not_eat_the_first_press(self):
+        web = Path(__file__).parent/'web'
+        self.assertIn("titles.skip() && actionNow.primary!=='interact'", (web/'field.js').read_text())
+        self.assertEqual(2, (web/'game.js').read_text().count('field.dismissReward() || field.titleSkip()'))
+
+
 class Playing(unittest.TestCase):
     solo = False
 
@@ -122,6 +129,12 @@ class Playing(unittest.TestCase):
     def use(self, key, i=0, dx=0):
         self.go(key, i, dx)
         self.f.interact(i, {'play': key})
+
+    def test_both_seats_offer_the_prompt(self):
+        """秋千有两块板，站到哪一块底下都该有按钮。"""
+        self.f.players[0].update(region=Z('windmill_meadow'))
+        row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'mead_swing')
+        self.assertEqual([-2, 1], row['wide'])
 
     def test_sitting_then_walking_away_from_every_seat(self):
         f = self.f

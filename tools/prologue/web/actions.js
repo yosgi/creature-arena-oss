@@ -62,6 +62,14 @@ export function peerAvailable({ couch, solo, trip, me, peer, region, busy, fishi
   return d < PEER_REACH
 }
 
+// 互动目标 → 候选。人和路牌按「说话」档；已经站到长椅、秋千跟前（相邻一格，含斜角）时，旁边路过的野生伙伴不抢这一下，退成副键。
+export const SEAT_STEP = 36
+export function interactCandidate(pick) {
+  if (!pick) return null
+  const here = !!pick.id?.play && pick.d < SEAT_STEP
+  return { act: 'interact', d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
+}
+
 // 野生伙伴目标 → 候选。t：{ d, reach, down, mine, rate, reason, empty }。
 export function wildCandidate(t) {
   if (!t) return null

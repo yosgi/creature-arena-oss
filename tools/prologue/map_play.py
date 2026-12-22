@@ -86,6 +86,11 @@ class MapPlay:
             key, up = s['id'], self.rest[i] and self.rest[i]['id'] == s['id']
             # 按钮指着东西本身，它总在站人那一格的北边一格。
             row = dict(id=key, x=s['at'][0], y=s['at'][1]-1, verb='起身' if up else s['verb'], name=s['name'])
+            # 秋千、长椅有两个座位：走到哪一个跟前都算（左右各跨几格）。
+            if s.get('seats'):
+                span = [int((12+q[0])//24) for q in s['seats']]
+                if min(span) < 0 or max(span) > 0:
+                    row['wide'] = [min(0, *span), max(0, *span)]
             if s['do'] == 'build':
                 row['n'] = self.play_built(key)
             if self.now - self.play_at.get(key, -99) < 40:
