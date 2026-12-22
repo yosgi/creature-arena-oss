@@ -518,6 +518,9 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
       for(let n=1;n<list.length;n++) {
         const a=list[n-1], b=list[n]
         if(b.v<=10||a.v<=10||Math.cos(b.a-a.a)<.55) continue
+        // 位置被校正（往回跳或跳远了）的那一段不连线，免得画出折线。
+        const jx=b.x-a.x, jy=b.y-a.y
+        if(jx*Math.cos(b.a)+jy*Math.sin(b.a)<0 || jx*jx+jy*jy>3600) continue
         const at=q=>{ const age=t-q.t, w=(11+26*(1-Math.exp(-age*1.5))*Math.min(1,q.v/110))*q.big; return [q.x-Math.sin(q.a)*side*w,q.y+Math.cos(q.a)*side*w*.62,age] }
         const [x1,y1,age]=at(a), [x2,y2]=at(b)
         if(!wet(rows,x1,y1)||!wet(rows,x2,y2)) continue
