@@ -22,6 +22,8 @@ export const COAST_ZONES = ['rocky_shore', 'tide_town', 'white_sand', 'shipwreck
 //   badge   结算里拿到了徽章
 //   button  当前剧情点的按钮里有这个命令（比如 'fight'：到了要动手的那一步）
 //   mine    trip 里这个路径的值等于自己的座位号（比如第一章 escort 的第二项：小枫跟着谁）
+// 选情绪：这是个暖心的游戏，拿不准就用 warm，或者不写这一行（保持区域音乐）；查线索用 mystery；
+// 恶作剧、捉迷藏用 playful；真的不对劲才用 uncanny；离别和失去用 sad；反派、火场、首领之前用 tense。
 // zone: true 的行是任务状态（整段任务都成立），每次只放 ZONE_MS；mood 为空串表示明确保持区域音乐。
 // chapter 只是给人看的分组：0 = 家乡（潮汐镇、风车草原、牧场、星落湖），1–5 = 第一至第五章。
 export const STORY_TRIGGERS = [
@@ -32,49 +34,54 @@ export const STORY_TRIGGERS = [
   // ---- 家乡：潮汐镇《等待归来的电龙》 ----
   { id: 'tide_reveal', chapter: 0, when: { point: ['tide_reveal'] }, mood: 'sad' }, // 海音：电龙的训练家出海未归
   { id: 'lamplight_night', chapter: 0, when: { point: ['lamplight'], night: true }, mood: 'night' }, // 夜里陪电龙坐一会儿
-  { id: 'lamplight', chapter: 0, when: { point: ['lamplight', 'old_photo'] }, mood: 'sad' }, // 灯塔下望海的电龙
-  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome', 'dragon_photo', 'dragon_print'] }, mood: 'rival' }, // 送不送面包之后两人的交流，和接着拍的合照
+  { id: 'lamplight', chapter: 0, when: { point: ['lamplight', 'old_photo'] }, mood: 'warm' }, // 灯塔下陪着望海的电龙，看它和主人的旧照
+  { id: 'tide_outcome', chapter: 0, when: { point: ['tide_outcome', 'dragon_photo', 'dragon_print'] }, mood: 'warm' }, // 送不送面包之后两人的交流，和接着拍的合照
   { id: 'tide_departure', chapter: 0, when: { point: ['tide_departure'] }, mood: 'heroic' }, // 离开潮汐镇，向风车草原出发
   // ---- 家乡：风车草原 / 牧场 / 星落湖 ----
-  { id: 'road_snorlax', chapter: 0, when: { point: ['road', 'flute'] }, mood: 'mystery' }, // 挡路的卡比兽和磨坊外的竹笛
+  { id: 'road_snorlax', chapter: 0, when: { point: ['road'] }, mood: 'playful' }, // 山路上打呼噜挡路的卡比兽
+  { id: 'road_flute', chapter: 0, when: { point: ['flute'] }, mood: 'warm' }, // 磨坊外的竹笛
   { id: 'meadow_result', chapter: 0, when: { point: ['meadow_result'] }, mood: 'celebrate' }, // 通往牧场的路开了
   // 牧场：第一次见阿响不换音乐（不提前暗示）；查到羊铃的纸条才是悬疑，回去对质（面板上有挑战按钮）是紧张。
   { id: 'ranch_evidence', chapter: 0, when: { point: ['ranch_evidence'] }, mood: 'mystery' },
   { id: 'ranch_confront', chapter: 0, when: { point: ['ranch_fraud'], button: 'fight' }, mood: 'tense' },
   { id: 'ranch_offer', chapter: 0, when: { point: ['ranch_fraud'] }, mood: '' }, // mood 为空：明确保持区域音乐（不落到 gym_staff 的兜底）
-  { id: 'ranch_return', chapter: 0, when: { point: ['ranch_return'] }, mood: 'celebrate' }, // 小羊回家
+  { id: 'ranch_return', chapter: 0, when: { point: ['ranch_return'] }, mood: 'warm' }, // 小羊回家
   { id: 'lake_first', chapter: 0, when: { point: ['lake_first', 'suicune'] }, mood: 'legend' }, // 水君踏着湖面出现 / 湖心再战
-  { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'rival' }, // 电龙赶来一起击退了水君，陪了一会儿才回灯塔
+  { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'warm' }, // 电龙赶来一起击退了水君，陪了一会儿才回灯塔
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
-  { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'rival' }, // 解开渔网，拉普拉斯愿意同行
-  { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄
+  { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'warm' }, // 解开渔网，拉普拉斯愿意同行
+  { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'uncanny' }, // 旧校舍的笑声、没有影子的村庄
   { id: 'bay_shadow', chapter: 0, when: { point: ['bay'] }, mood: 'tense' }, // 断桅下的黑影
   // ---- 第一章《第一次离开家》 ----
-  { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'sad' }, // 原地绕圈的小伙伴、找伙伴的小满
-  { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'mystery' }, // 小小的脚印
+  { id: 'ch1_lost', chapter: 1, when: { point: ['lost_pup', 'xiaoman'] }, mood: 'warm' }, // 原地绕圈的小伙伴、找伙伴的小满
+  { id: 'ch1_prints', chapter: 1, when: { point: ['lost_prints0', 'lost_prints1'] }, mood: 'playful' }, // 小小的脚印
   { id: 'ch1_hatch', chapter: 1, when: { point: ['hatch_nest'] }, mood: 'celebrate' }, // 第一次见证孵化
   { id: 'ch1_bench', chapter: 1, when: { point: ['station_bench'] }, mood: 'rival' }, // 站台长椅约劲敌战
   // ---- 第二章《被遗弃的伙伴》 ----
   { id: 'ch2_bench_night', chapter: 2, when: { point: ['platform_bench'], night: true }, mood: 'night' }, // 夜里陪栗子看末班车
   { id: 'ch2_waiting', chapter: 2, when: { point: ['chestnut', 'platform_bench', 'ahe_mother', 'letter_pile'] }, mood: 'sad' }, // 等车的站台猫、阿禾的最后一封信
   { id: 'ch2_letters', chapter: 2, when: { point: ['old_mailbox', 'ticket_window'] }, mood: 'mystery' }, // 旧报箱和售票窗口查地址
-  { id: 'ch2_morning', chapter: 2, when: { point: ['chestnut_morning'] }, mood: 'rival' }, // 早晨跟上来的栗子
+  { id: 'ch2_morning', chapter: 2, when: { point: ['chestnut_morning'] }, mood: 'warm' }, // 早晨跟上来的栗子
   { id: 'ch2_hound', chapter: 2, when: { point: ['hound'] }, mood: 'tense' }, // 末班车前的巷尾犬
   // ---- 第三章《我们开始不一样了》 ----
-  { id: 'ch3_reluctant', chapter: 3, when: { point: ['reluctant', 'heart_talk'] }, mood: 'sad' }, // 不肯比赛的陶俑兵、古树下的两张折凳
+  { id: 'ch3_reluctant', chapter: 3, when: { point: ['reluctant'] }, mood: 'sad' }, // 不肯比赛的陶俑兵
+  { id: 'ch3_heart', chapter: 3, when: { point: ['heart_talk'] }, mood: 'warm' }, // 古树下的两张折凳：两人说心里话
   { id: 'ch3_rival', chapter: 3, when: { point: ['rival2'] }, mood: 'rival' }, // 根桥上的第二次劲敌战
   { id: 'ch3_glyphs', chapter: 3, when: { point: ['buoy', 'glyph0', 'glyph1', 'glyph2'] }, mood: 'mystery' }, // 半埋的浮标、石环碑文
   { id: 'ch3_stele', chapter: 3, when: { point: ['stele'] }, mood: 'legend' }, // 沉睡的碑王
   // ---- 第四章《没有训练家的城市》 ----
-  { id: 'ch4_chase_marks', chapter: 4, when: { point: ['chase_a0', 'chase_a1', 'chase_b0', 'chase_b1'] }, mood: 'tense' }, // 熟悉的小脚印
+  { id: 'ch4_chase_marks', chapter: 4, when: { point: ['chase_a0', 'chase_a1', 'chase_b0', 'chase_b1'] }, mood: 'playful' }, // 熟悉的小脚印：初始伙伴跟着会馆的伙伴们跑出去玩
   { id: 'ch4_roster', chapter: 4, when: { point: ['roster'] }, mood: 'sad' }, // 认不出训练家的伙伴名册
-  { id: 'ch4_fog', chapter: 4, when: { point: ['hall_keeper', 'ashore', 'faceless0', 'faceless1', 'faceless2', 'gear0', 'gear1'] }, mood: 'mystery' }, // 栖婆婆、阿岸、雾里的小小身影、旧齿轮
+  { id: 'ch4_fog', chapter: 4, when: { point: ['gear0', 'gear1'] }, mood: 'mystery' }, // 钟楼的旧齿轮
+  { id: 'ch4_elders', chapter: 4, when: { point: ['hall_keeper', 'ashore'] }, mood: 'warm' }, // 栖婆婆、老船匠阿岸
+  { id: 'ch4_faceless', chapter: 4, when: { point: ['faceless0', 'faceless1', 'faceless2'] }, mood: 'uncanny' }, // 雾里的小小身影（无名者）
   // 城外雾林《雾是谁的家》
-  { id: 'fog_enter', chapter: 4, when: { point: ['fog_enter', 'fog_thin'] }, mood: 'mystery' }, // 过桥走散、雾开始变薄
+  { id: 'fog_enter', chapter: 4, when: { point: ['fog_enter'] }, mood: 'uncanny' }, // 过桥走散
+  { id: 'fog_thin', chapter: 4, when: { point: ['fog_thin'] }, mood: 'warm' }, // 雾变薄，两人又看见对方
   { id: 'fog_choice', chapter: 4, when: { point: ['fog_bridge', 'fog_lead'], button: 'straight' }, mood: 'tense' }, // 桥边的争论
   { id: 'fog_challenge', chapter: 4, when: { point: ['fog_lead'], button: 'fight' }, mood: 'tense' }, // 双弹瓦斯挡在前面
   { id: 'fog_track', chapter: 4, when: { point: ['fog_print0', 'fog_print1', 'fog_ditch', 'fog_hollow'] }, mood: 'mystery' }, // 沿脚印找雾面狐
-  { id: 'fog_found', chapter: 4, when: { point: ['fog_groom'] }, mood: 'rival' }, // 蹲下来给它梳毛
+  { id: 'fog_found', chapter: 4, when: { point: ['fog_groom'] }, mood: 'warm' }, // 蹲下来给它梳毛
   { id: 'fog_home', chapter: 4, when: { point: ['fog_lead', 'fog_granny', 'fog_aside', 'fog_bridge', 'fog_fade', 'fog_ending'] }, mood: 'sad' }, // 两处会面、告别和结局
   { id: 'ch4_swarm', chapter: 4, when: { point: ['fog_swarm', 'wujian'] }, mood: 'heroic' }, // 初始伙伴主动出战 / 馆主雾见
   // ---- 第五章《分头行动》 ----
@@ -90,10 +97,14 @@ export const STORY_TRIGGERS = [
   { id: 'kind_legend', chapter: 0, when: { kind: ['legend'] }, mood: 'legend' }, // 传说伙伴
   { id: 'kind_boss', chapter: 0, when: { kind: ['boss', 'gym_staff'] }, mood: 'tense' }, // 首领 / 拦路的对手
   { id: 'kind_elite', chapter: 0, when: { kind: ['elite'] }, mood: 'mystery' }, // 追踪隐秘足迹
+  // ---- 诡异的地方：条件成立就一直放（不是 zone），离开或条件变了就回到区域音乐。剧情点和种类兜底都优先。
+  //      只留给真的不对劲的时候，越少越吓人。 ----
+  { id: 'pines_night', chapter: 0, when: { region: ['mist_pines'], night: true }, mood: 'uncanny' }, // 雾松林的夜里（白天是暖的 pines）
+  { id: 'fog_apart', chapter: 4, when: { region: ['fog_woods'], flag: ['fog', 2] }, mood: 'uncanny' }, // 城外雾林：两人走散、还没重逢（fog_story.fog_level）
   // ---- 任务状态（zone）：整段任务期间都成立的条件。放在最后，剧情点和种类兜底都优先；
   //      每次进区域或刚结束一个剧情点后只放 ZONE_MS（约 90 秒），之后回到区域音乐，免得一首循环十几分钟。 ----
   { id: 'ch1_escort', chapter: 1, zone: true, when: { flag: ['escort.0', 'mapleling'], mine: 'escort.1' }, mood: 'rival' }, // 带走失的小枫回帐篷（只给带着它的人）
-  { id: 'ch4_chase', chapter: 4, zone: true, when: { flag: ['chapter4.hold', 'chasing'] }, mood: 'tense' }, // 托球日：追跑进雾林的初始伙伴（按人）
+  { id: 'ch4_chase', chapter: 4, zone: true, when: { flag: ['chapter4.hold', 'chasing'] }, mood: 'playful' }, // 托球日：追跑进雾林的初始伙伴（按人）
 ]
 
 // 首领 / 道馆开场短音：spot ID → 章节（决定调性和动机）。传说战另放 legendIntro。
