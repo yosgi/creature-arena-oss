@@ -18,7 +18,8 @@ export function pageUrl(page, search, extra = {}) {
   const from = new URLSearchParams(search), out = new URLSearchParams()
   for (const key of ['tv', 'core']) if (from.has(key)) out.set(key, from.get(key))
   for (const [key, value] of Object.entries(extra)) out.set(key, value)
-  return page + (out.size ? '?' + out : '')
+  const query = out.toString() // 不用 out.size：Safari 17 之前没有
+  return page + (query ? '?' + query : '')
 }
 
 // 标题页能继续的存档。同屏双人页只列双人能玩的：单人存档的第二个位置是 AI 同伴，联机存档的在好友手里，2P 都进不去。

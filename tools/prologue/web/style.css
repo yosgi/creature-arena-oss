@@ -142,7 +142,7 @@ strong,
   left: 10%;
   top: 48%;
   transform: translateY(-50%);
-  width: min(38%, 365px);
+  width: max(min(38%, 365px), 230px);
   display: grid;
   gap: 14px;
   text-align: center;
@@ -581,10 +581,17 @@ strong,
     width: 90%;
     transform: translateX(-50%);
     gap: 10px;
+    /* 标题和按钮之间的留白是一块能压缩的空隙：按钮多、窗口矮或字号大时先压它，按钮不会掉出屏幕，也不压到底下的署名。 */
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 32px);
+    display: flex;
+    flex-direction: column;
   }
-  .home .gold {
-    margin-top: min(49dvh, calc(100dvh - 300px));
-  }
+  .home > * { flex: none }
+  .home h3 { order: -2 }
+  .home::before { content: ''; order: -1; flex: 0 1 40dvh; min-height: 0 }
+  .home > button,
+  .home .row { margin: 0 auto }
+  .home .gold { margin-top: 0 }
   .foot {
     font-size: 12px;
   }
@@ -1054,10 +1061,8 @@ input::placeholder {
   .book-list { max-height: 42dvh }
   .home { gap: 6px }
 }
-
-@media (max-aspect-ratio: 4/5) {
-  .home:has(#resume) .gold { margin-top: min(48dvh, calc(100dvh - 405px)) }
-  .home:not(:has(#resume)) .gold { margin-top: min(49dvh, calc(100dvh - 346px)) }
+@media (max-aspect-ratio: 4/5) and (max-height: 700px) {
+  html.tv .home .mode small { display: none }
 }
 #toast { pointer-events: none }
 
@@ -1549,11 +1554,6 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #guideBody .tripPhoto strong { color:#694429 }
 #guideBody .wallet strong { color:#ffdf97 }
 #ui[data-kind=field] #wildList { touch-action:pan-y }
-@media(max-aspect-ratio:4/5) {
-  .home:has(#archives) .gold { margin-top:min(40dvh,calc(100dvh - 465px)) }
-  html.tv #ui .home .gold { margin-top:max(8px,min(40dvh,calc(100dvh - 640px))) }
-}
-
 .monRow em.fighter { font-style:normal; font-size:11px; color:#1d2b22; background:#ffd97a; border-radius:5px; padding:1px 5px; margin-right:5px }
 .monRow em.fighter.lead { background:#9fe3c4 }
 /* 队伍面板：点伙伴弹出的小菜单、选第二只时的提示条、详情下的上移/下移 */

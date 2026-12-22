@@ -300,6 +300,9 @@ function input(i, raw, now) {
 
 // 手柄按 gamepad.index 固定绑定座位：先按键的手柄先占 1P，拔掉后只空出自己的座位，不会串到另一人。
 const seats = [null, null], keyboardAt = [-Infinity, -Infinity]
+// onPad：这个座位此刻听手柄还是键盘；seen：两样东西上一帧各按着什么。
+const IDLE = { x: 0, y: 0, held: {} }
+const onPad = [false, false], seen = [{ keys: IDLE, pad: IDLE }, { keys: IDLE, pad: IDLE }]
 function bindPads(now) {
   const all = gamepads()
   const live = i => all[i] && all[i].connected
@@ -312,7 +315,10 @@ function bindPads(now) {
     const free = open.find(s => now - keyboardAt[s] > 10000) ?? open[0]
     if (woke && free != null) {
       seats[free] = g.index
-      controls[free] = inputState(readPad(g).held) // 唤醒手柄的那一下不算操作
+      const pad = readPad(g)
+      controls[free] = inputState(pad.held) // 唤醒手柄的那一下不算操作
+      seen[free] = { keys: seen[free].keys, pad }
+      onPad[free] = true
     }
   }
   return seats.map(index => (index == null ? null : all[index]))
@@ -434,23 +440,25 @@ function guard(fn) {
     return null
   }
 }
-const onPad = [false, false]
-const busy = raw => !!(raw.x || raw.y || Object.values(raw.held).some(Boolean))
+// 刚按下一个键，或刚把方向推过半（摇杆轻微漂移不算）。
+const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
+const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
 function step(now) {
   const pads = bindPads(now)
-  // 手柄和键盘都能操作自己的座位，谁在动就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应。
+  // 手柄和键盘都能操作自己的座位，谁刚按下就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应；
+  // 键盘有个键没收到松开（macOS 按着 Cmd 时会丢），也不能让手柄没反应。
   const raws = [0, 1].map(i => {
-    const keys = readKeys(KEYS[i])
-    if (!pads[i]) onPad[i] = false
-    if (busy(keys)) {
-      keyboardAt[i] = now
-      onPad[i] = false
-    } else if (pads[i]) {
-      const raw = readPad(pads[i])
-      if (busy(raw) || now - keyboardAt[i] > 10000) onPad[i] = true
-      if (onPad[i]) return raw
-    }
-    return keys
+    const keys = readKeys(KEYS[i]), stick = pads[i] ? readPad(pads[i]) : null
+    if (keys.x || keys.y || Object.values(keys.held).some(Boolean)) keyboardAt[i] = now
+    const before = onPad[i], old = seen[i]
+    if (!stick) onPad[i] = false
+    else if (fresh(stick, old.pad)) onPad[i] = true
+    else if (fresh(keys, old.keys)) onPad[i] = false
+    else if (now - keyboardAt[i] > 10000) onPad[i] = true
+    // 换过去的那一刻，本来就按着的键不算新按下。
+    if (before !== onPad[i]) controls[i].last = (onPad[i] ? old.pad : old.keys).held
+    seen[i] = { keys, pad: stick || IDLE }
+    return onPad[i] ? stick : keys
   })
   taps.clear()
   const a = api(0), b = api(1)

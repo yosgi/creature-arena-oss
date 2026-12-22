@@ -559,7 +559,7 @@ $('leave').onclick = () => {
 function home() {
   if (couchSeat === 2) {
     ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2>' + (refused
-      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。1P 点「离开」回到选模式，点「继续冒险」就能接着玩；想两个人同屏，请开始新冒险。</small></section>'
+      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。想接着玩：1P 点「离开」→「返回选模式」→「继续冒险」。想两个人同屏：点「离开」后开始新冒险。</small></section>'
       : '<p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>')
     return
   }
