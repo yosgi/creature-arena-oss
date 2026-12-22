@@ -105,9 +105,9 @@ for(const [k,look] of Object.entries(looks))for(const sky of ['晴','薄雾','�
 }
 console.log(JSON.stringify({bad,depth,cost,storm:W.drops(view,{wet:1}),drizzle:W.drops(view,{wet:W.RAIN['小雨']})}))''')
         self.assertEqual((0, 0), (r['bad'], r['depth']))
-        # 以前雷雨 240 滴、小雨 132 滴，不管画面多大。
-        self.assertLess(sum(r['storm']), 160)
-        self.assertLess(sum(r['drizzle']), 60)
+        # 以前雷雨 240 滴、小雨 132 滴，不管画面多大：现在雷雨不到四分之三，小雨不到六成。
+        self.assertLess(sum(r['storm']), 180)
+        self.assertLess(sum(r['drizzle']), 79)
 
     def test_snow_region_calls_it_snow(self):
         r = self.node("const s={particles:'snow'};console.log(JSON.stringify([W.skyName('小雨',s),W.skyName('雷雨',s),W.skyName('晴',s),W.skyName('小雨',{})]))")

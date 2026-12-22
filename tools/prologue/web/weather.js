@@ -144,7 +144,7 @@ const bowSprite = (w, h) => sprite('bow' + w + 'x' + h, w, h, g => {
 })
 const beamSprite = () => sprite('beam', 150, 210, g => {
   const q = g.createLinearGradient(0, 0, 0, 210)
-  q.addColorStop(0, '#fff3c4'); q.addColorStop(.6, '#fff0b888'); q.addColorStop(1, '#fff0b800')
+  q.addColorStop(0, '#fff3c400'); q.addColorStop(.3, '#fff3c4'); q.addColorStop(.62, '#fff0b888'); q.addColorStop(1, '#fff0b800')
   g.fillStyle = q
   for (const [a, b] of [[70, 46], [84, 26], [96, 12]]) {
     g.globalAlpha = .34
@@ -164,7 +164,7 @@ function places(map) {
     if (k === '~') { if (h < .11) s.stars.push([i * 24 + 3 + pick(i, j) * 18, j * 24 + 3 + pick(j, i) * 18, h * 60]) }
     else if (k === 'T') { if (h < .3) s.leaves.push([i * 24 + 12, j * 24 + 6, h * 40]) }
     // 只积在平地中间，不贴着水、树和墙，免得看成池塘。
-    else if ((k === '=' ? h < .05 : k === '.' && h < .022) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => '.=,'.includes(rows[j + b][i + a])))
+    else if ((k === '=' ? h < .032 : k === '.' && h < .022) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => '.=,'.includes(rows[j + b][i + a])))
       s.puddles.push([i * 24 + 7 + pick(i, 33) * 10, j * 24 + 9 + pick(j, 34) * 8, 8 + pick(i + j, 35) * 8, h * 100])
   }
   spots.set(map, s)
@@ -189,13 +189,18 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
       // 先湿的先积水，干的时候小的先没。
       const k = clamp((e.soak - .25 - pick(seed, 36) * .3) / .4)
       if (!k) continue
-      const a = r * (.55 + .45 * k), b = a * .42
-      c.globalAlpha = .3 * k; c.fillStyle = '#24425e'
-      c.beginPath(); c.ellipse(u, v, a, b, 0, 0, TAU); c.fill()
-      c.globalAlpha = .42 * k; c.fillStyle = e.night > .5 ? '#5b78a8' : '#a8cfe2'
-      c.beginPath(); c.ellipse(u + .5, v + .8, a - 1.6, b - 1.1, 0, 0, TAU); c.fill()
-      c.globalAlpha = .6 * k; c.fillStyle = '#eefaff'
-      c.fillRect(Math.round(u - a * .45), Math.round(v - b * .3), Math.round(a * .4), 1)
+      const a = r * (.55 + .45 * k), b = a * .4, side = pick(seed, 37) < .5 ? -1 : 1
+      // 一大一小两个圆叠成一滩，外面一圈是浸湿的土，没有硬边。
+      const pool = grow => {
+        c.beginPath(); c.ellipse(u, v, a + grow, b + grow * .6, 0, 0, TAU)
+        c.ellipse(u + side * a * .75, v + b * .5, a * .55 + grow, b * .6 + grow * .6, 0, 0, TAU); c.fill()
+      }
+      c.globalAlpha = .13 * k; c.fillStyle = '#1b2a33'; pool(2)
+      c.globalAlpha = .5 * k; c.fillStyle = e.night > .5 ? '#3d5a8c' : '#6fb0d6'; pool(0)
+      // 映着一小块天光
+      c.globalAlpha = .55 * k; c.fillStyle = e.night > .5 ? '#8fa9d8' : '#d6f0fb'
+      c.fillRect(Math.round(u - a * .5), Math.round(v - b * .4), Math.round(a * .55), 1)
+      c.fillRect(Math.round(u - a * .2), Math.round(v - b * .4) + 2, Math.round(a * .35), 1)
       if (!low && e.wet > .05) for (let n = 0; n < 2; n++) {
         const q = mod(t * (.9 + n * .2) + seed + n * .5, 1)
         c.globalAlpha = (1 - q) * .7 * k; c.strokeStyle = '#eefaff'; c.lineWidth = .8
@@ -220,10 +225,10 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
 
 // ---- 雨 ----
 // 每一滴都落在地上的一个点：前半段在空中，后半段在那个点溅起来（水面上是一圈波纹）。离得近的雨丝长、快、少，不溅水。
-const FAR = 120, NEAR = 22
+const FAR = 150, NEAR = 24
 export function drops(view, e, low = false) {
   const area = clamp(view.w * view.h / (640 * 400), .3, 1.7) * (low ? .5 : 1)
-  return [Math.round(FAR * area * e.wet), Math.round(NEAR * area * clamp(e.wet * 1.25 - .2))]
+  return [Math.round(FAR * area * Math.pow(e.wet, .75)), Math.round(NEAR * area * clamp(e.wet * 1.25 - .2))]
 }
 function rain(c, map, view, e, low) {
   const { x, y, w, h } = view, { t } = e, [far, near] = drops(view, e, low)
@@ -420,7 +425,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
   }
   if (e.bow > .01) {
     const bw = Math.round(w / 2 / 8) * 8, bh = Math.round(h * .3 / 8) * 8
-    c.globalAlpha = .4 * e.bow
+    c.globalAlpha = .6 * e.bow
     // 彩虹很远：镜头走一大段，它只挪一点点。
     c.drawImage(bowSprite(bw, bh), x - 10 - clamp(x / (map.rows[0].length * 24)) * 20, y + h * .1, w + 40, bh * 2)
   }
