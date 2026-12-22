@@ -5181,7 +5181,7 @@ func _on_story_beat(ev: Dictionary) -> void:
 
 
 func _story_leave_progress() -> float:
-	var story: Variant = sim.get("story_view")
+	var story: Variant = sim.get("story_view") if sim != null else null
 	if not (story is Dictionary) or str((story as Dictionary).get("phase", "")) != "leave":
 		return -1.0
 	return clampf(float(story.get("t", 0.0)) / STORY_LEAVE, 0.0, 1.0)
@@ -5189,7 +5189,7 @@ func _story_leave_progress() -> float:
 
 # 退场时把对手一点点隐进雨雾里；援军脚边一直有一圈灯光。
 func _sync_story() -> void:
-	var story: Variant = sim.get("story_view")
+	var story: Variant = sim.get("story_view") if sim != null else null
 	if not (story is Dictionary) or (story as Dictionary).is_empty():
 		return
 	var foe = _views.get(str(story.get("foe", "")))
@@ -5199,7 +5199,7 @@ func _sync_story() -> void:
 
 
 func _draw_story(font: Font, k: float) -> void:
-	var story: Variant = sim.get("story_view")
+	var story: Variant = sim.get("story_view") if sim != null else null
 	if not (story is Dictionary) or (story as Dictionary).is_empty():
 		return
 	var helper = _views.get(str(story.get("helper", "")))
