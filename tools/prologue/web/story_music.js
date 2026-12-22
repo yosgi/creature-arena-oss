@@ -197,6 +197,14 @@ export function villageSound(v) {
   }
 }
 
+// 枫桥镇：走到哪个街区，下一句就换那儿的乐器唱（audio.js 的 VOICES）；晨芽生物楼里另有一首。
+export function townSound(id, pos) {
+  if (id?.startsWith('room.sprout_')) return { music: { family: 'town', variant: 'sprout' }, beds: [] }
+  if (id !== 'maple_bridge' || !pos) return null
+  const x = pos[0] / 24, y = pos[1] / 24
+  return { voice: y >= 33 ? 'park' : x < 26 ? 'market' : x >= 44 ? 'modern' : '' }
+}
+
 const isNight = minutes => Math.abs((minutes ?? 720) / 60 - 12) > 5
 
 // 跨包记住上一次在野外看到的剧情点和地点，用来判断「刚从道馆面板进了战斗」。

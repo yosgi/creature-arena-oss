@@ -37,7 +37,10 @@ export const FAMILIES = ['town', 'forest', 'sea', 'cave', 'mountain', 'meadow']
 export const VARIANTS = {
   autumn: { tune: 'autumn', bpm: 68, lead: 'keys', arp: 'nylon', perc: 'none', bright: 3000, swing: 0.14 },
   bright: { tune: 'orchard', bpm: 84, lead: 'nylon', arp: 'kalimba', perc: 'gentle', bright: 4200, swing: 0.12 },
+  //           走到哪个街区就换哪儿的乐器唱（VOICES），曲子不断
+  //   sprout  晨芽生物楼里：轻快干净的电子小曲
   station: { tune: 'station', chime: [12, 16, 19, 24] },
+  sprout: { tune: 'sprout' },
   // 赤岩谷的旧村子（story_music.js 的 villageSound），都是这片区域自己的曲子 hearth：
   //   hearth      傍晚的村子：原样
   //   hearthSlow  真相和选择：同一条旋律放慢、放暗
@@ -250,6 +253,8 @@ const TUNES = {
   fishing: { a: "5---3---|5-----3-|6---4---|1------.", ac: '1add9 1add9 4add9 4add9', e: "3------.", ec: '1add9', b: "3---5---|4---2---|6-5-4-1-|2------.", bc: '6m7 2m7 4add9 5sus' },
   // ---- 后面几章的变体 ----
   station: { a: "1-3-5-3-|5---7---|6-4-6-5-|5---2--.", ac: '1add9 3m7 4add9 5', e: "1------.", ec: '1add9', b: "3-6-1'---|1'-6-4---|5-3-5-1'-|5------.", bc: '6m7 4add9 1 5sus' },
+  sprout: { a: "1.5.3.5.|6.5.3---|4.6.5.4.|5---2...", ac: '1add9 6m7 4add9 5sus', e: "1---....", ec: '1add9', b: "3.5.1'.5.|7.5.3---|2.4.6.4.|5---....", bc: '1add9 3m7 2m7 5',
+    st: { root: 67, bpm: 92, lead: 'pluck', lead2: 'musicBox', arp: 'keys', pad: 'airy', perc: 'tick', bright: 4200, send: 0.2, swing: 0, pat: '0...1...2...1...' } },
   dusk: { a: "6---5-4-|5---3---|4-2-4-6-|5-3-1--.", ac: '4add9 1add9 2m7 6m7', e: "1------.", ec: '1add9', b: "1'---6---|7-5-2---|3---5-3-|1------.", bc: '4add9 5 1add9 1', st: { root: 62 } },
   autumn: { a: "3-6-5-3-|4---1---|3-2-1-3-|2------.", ac: '6m7 4add9 1add9 5', e: "1------.", ec: '1add9', b: "6-5-4-6-|5---3---|4-3-1-4-|5------.", bc: '4add9 1 4add9 5sus', st: { root: 64, lead2: 'flute' } },
   orchard: { a: "5-3-1-3-|4-6-4---|3-5-1'-5-|5-4-2--.", ac: '1add9 4add9 1 5', e: "1------.", ec: '1add9', b: "6-1'-6-4-|5-3-5---|2-4-6-4-|5------.", bc: '4add9 1 2m7 5', st: { root: 65, lead2: 'flute' } },
@@ -301,6 +306,13 @@ function tuneBars(name) {
 }
 export const _tunes = { TUNES, tuneBars }
 
+// 同一首曲子换一件乐器唱：场景给 voice，从下一个乐句（四小节）开始换，不重头放，也不进场景键。
+export const VOICES = {
+  market: { lead: 'nylon', lead2: 'reed', arp: 'kalimba' },     // 红叶桥一带的小摊：拨弦和手风琴
+  park: { lead: 'marimba', lead2: 'musicBox', arp: 'pizz' },    // 游乐园：木琴和八音盒
+  modern: { lead: 'pluck', lead2: 'keys', arp: 'kalimba' },     // 新街区：干净的电子拨音
+}
+
 // ---------- 纯函数：场景归一化、作曲（不碰 AudioContext，node 里也能跑，测试直接调用） ----------
 // 环境声床：按地域族、昼夜、天气挑（海浪、山风、白天鸟叫、夜里虫鸣、洞穴滴水）。雨声另有雨声层。
 export function ambientFor(mode, family, night, rainLevel, coast) {
@@ -349,13 +361,13 @@ export function normalize(scene, mood) {
   // 写好的曲子：情绪 / 模式 / 变体自带的优先，其次按 12 个老区域的序号；都没有就随机生成
   const own = mode === 'field' && !story && !fieldVariant && typeof s.region === 'number' ? REGION_TUNE[s.region] : ''
   const tune = (fieldVariant && VARIANTS[fieldVariant].tune) || own || STYLES[styleName].tune || ''
-  return { tune, mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor' || !!s.muffled, near: !!s.near, fog, story, beds }
+  return { tune, mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor' || !!s.muffled, near: !!s.near, fog, story, beds, voice: !story && Object.hasOwn(VOICES, s.voice) ? s.voice : '' }
 }
 
 // 每首曲子的响度补偿：离线渲染量出来的，让暖的地方差不多响，诡异的明显更轻
 const GAIN = {
   tide: 0.82, windmill: 0.71, ranch: 0.91, starfall: 0.81, sand: 0.91, shore: 0.91, bay: 0.82, evergreen: 0.72, pines: 0.89, moon: 0.97, wind: 0.74, hearth: 0.86,
-  indoor: 0.83, title: 0.88, result: 0.95, autumn: 0.86, orchard: 0.81, station: 0.78, dusk: 0.76, harbor: 0.88, fogwood: 0.75,
+  indoor: 0.83, title: 0.88, result: 0.95, autumn: 0.86, orchard: 0.81, station: 0.78, sprout: 0.8, dusk: 0.76, harbor: 0.88, fogwood: 0.75,
   deep: 1.2, harp: 0.8, ruins: 0.85, belfry: 0.8, sandglass: 1.15, gale: 1.3, thunderstorm: 1.1,
   warm: 0.83, night: 0.7, sad: 0.85, mystery: 0.95, playful: 1.6, tense: 1.25, legend: 0.95, rival: 1.05, celebrate: 1.05, uncanny: 0.5, lab: 0.5,
 }
@@ -432,7 +444,9 @@ function tunePlace(cyc) {
   return { at: k % 16, lead: round === 1 ? 'lead2' : round === 2 && k % 16 < 8 ? '' : 'lead' }
 }
 function tuneEvents(song, barIndex, ev) {
-  const { st, bars, sc } = song
+  const { bars, sc } = song
+  if (barIndex % 4 === 2 || song.voice == null) song.voice = sc.voice || '' // 乐句从余 2 的小节开始
+  const st = song.voice ? { ...song.st, ...VOICES[song.voice] } : song.st
   const cyc = barIndex % CYCLE_BARS
   const { at, lead } = tunePlace(cyc)
   const { notes, chord } = bars[at]
@@ -1914,6 +1928,7 @@ export function createAudio(opts = {}) {
       startSong(sc, fadeIn)
       sceneKey = sc.key
     }
+    for (const s of songs) if (!s.stopAt) s.sc.voice = sc.voice
     rainWant = sc.rainLevel; rainIndoor = sc.indoor; stormNear = sc.near
     setRain(rainWant, rainIndoor)
     setBeds(sc.beds)
