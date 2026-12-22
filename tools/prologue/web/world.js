@@ -12,6 +12,8 @@ import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+// 赤岩谷的旧村子（房子、村民、傍晚和散去的过程）。
+import * as valley from './valley.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
@@ -32,7 +34,7 @@ export const viewOf = me => views[me] || null
 const frames = new Map(), companions = new Map()
 let lastTime
 // 本帧（frame 设好，drawView 只读）：帧号、dt、各座位插值后的位置和所在区域、现画地形 / 精灵的预算、雨是否已推进。
-let frameNo=0, dt=0, placed=[], placedIn=[], built=0, frameStart=0, rained=-1
+let frameNo=0, dt=0, placed=[], placedIn=[], eyes=[], built=0, frameStart=0, rained=-1
 // field.js 的钩子：target() 当前野生目标、focus() 自己座位的动作目标、gateShown(i) 门是否开放、edgeRoom(view) 队友箭头的留白。
 // field.js 绑定前（或单独引入本模块时）用的默认值：没有选中目标、没有动作轮廓、路牌都显示、不留边。
 let hooks={target:()=>null,focus:()=>({primary:null,pick:null,wild:null}),gateShown:()=>true,
@@ -708,7 +710,7 @@ function trailCompanion(R,key,x,y,face,side,dt,scene) {
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
     return '.,=+'.includes(map.rows[v]?.[u] || '#') &&
-      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v)
+      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) && !valley.blocked(map,scene.trip,u,v)
   }
   const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
   const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
@@ -794,7 +796,9 @@ export function frame(t,list) {
     return smooth('p'+i,...at,blend)
   })
   placedIn=who.map(({p})=>p.region)
-  couchPos=placed.map(p=>[...p])
+  // 镜头看着哪里：平时就是人的位置；赤岩谷的村子散去时，镜头自己走（valley.eye）。合屏、分屏都按它定中心。
+  eyes=who.map(({p,s},i)=>valley.eye(regions.get(p.region)?.map,(list.find(q=>q.me===i)?.s||s).scene.trip,placed[i],t))
+  couchPos=eyes.map(p=>[...p])
   // 野生：所有状态里的都插值（不只镜头里的），哪个镜头看见都在同一个位置。
   const wild=new Map()
   for(const {s} of list) for(const m of s.scene.wild) wild.set(m[0],m)
@@ -863,7 +867,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     let poly=null
     if(Array.isArray(cam?.clip)) poly=cam.clip
     else if(cam?.clip && placed[me] && placed[1-me]) {
-      const k=splitCamera((cam.pts||placed)[me],(cam.pts||placed)[1-me],w,h)
+      const k=splitCamera((cam.pts||eyes)[me],(cam.pts||eyes)[1-me],w,h)
       poly=halfPlane(w,h,-k.ux,-k.uy)
     }
     if(poly && !cam.defer) clipTo(c,poly)
@@ -880,11 +884,12 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 或者 frame 里没有这个人，就按这份状态原样画，不把另一片的坐标搬过来；随行伙伴也只在区域对得上时画。
   const fresh=s.players.map((p,i)=>!!placed[i] && placedIn[i]===p.region)
   const pos=s.players.map((p,i)=>fresh[i] ? placed[i] : rides[i]?[rides[i][0]+(rides[i][2]-rides[i][0])*rides[i][4],rides[i][1]+(rides[i][3]-rides[i][1])*rides[i][4]]:p.pos)
-  let cx=pos[me][0], cy=pos[me][1]+h*.02, cut=null, clip=null
+  const looks=pos.map((p,i)=>fresh[i] ? eyes[i] : p)
+  let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
     else if(cam.split && !indoor && pos[1-me]) {
-      const P=cam.pts||pos, k=splitCamera(P[me],P[1-me],w,h)
+      const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
       cx=k.cx; cy=k.cy
       if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
     }
@@ -1035,6 +1040,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  const here=pos.map((p,i)=>s.players[i].region===region ? p : [-1e4,-1e4])
+  if(map.village)valley.draw(cast?.art||art,c,objects,s.scene.trip,map,view,here,t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1127,6 +1134,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else hero(art.dressed(p.look,p.outfit,p.accessories),a,b,p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      if(s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // 手柄的 A 键提示浮在各自头顶，1P 金色、2P 蓝色。合屏时两层画面都画两人的提示，接缝处不会被切掉。
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
@@ -1170,12 +1178,16 @@ export function drawView(c,s,me,w,h,t,cam) {
   fx.draw(c,view,cam?region:undefined)
   // 暮色、夜色和暖光（窗户、路灯、灯塔、主角提灯）由 fx.lighting 画；life.light 只留灯塔光束和萤火虫。
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
-  fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
+  const sky=s.scene.trip?.sky
+  // 赤岩谷的旧村子里总是傍晚：镜头离它越近，天色越偏向傍晚，雨和雾越淡。
+  const dusk=valley.mood(map,s.scene.trip,[x+w/2,y+h/2],s.scene.minutes)
+  const wet=(sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0)*(1-dusk.k)
+  fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,sky:dusk.sky,
     lights:[...R.lights,...lamps]})
+  if(map.village)valley.glows(art,c,s.scene.trip,map,view,dusk.k,t)
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
-  if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
+  if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me,strength:1-dusk.k})
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
@@ -1183,6 +1195,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
   // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t,R,co,target)
+  // 井里的倒影、九尾的回忆盖在最上面。
+  if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
   const tv=document.documentElement.classList.contains('tv')
   const room=cam?null:hooks.edgeRoom(view)
   // 联机时同区域的队友跑出画面，在画面边缘画一个指向他的箭头、名字和距离。

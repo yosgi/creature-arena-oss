@@ -1,6 +1,7 @@
 import {gymSign} from './places.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
+import * as valley from './valley.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -298,6 +299,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   for(const s of trip.spots){
+    if(valley.owns(s.id))continue  // 赤岩谷的旧村子由 valley.js 画
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
@@ -338,13 +340,6 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         rect(b-8,v-7,3,9,'#724b32');rect(b+6,v-7,3,9,'#724b32')
         rect(b-10,v-13,21,8,'#653e34');rect(b-9,v-13,19,5,'#e1aa65')
         rect(b-5,v-13,7,4,'#f3e8c8')
-      }
-    }
-    if(k==='village'&&!trip.story.village?.includes('散去')){
-      for(const a of [-36,36]){
-        glow(u+a,v-14,36,'#fbadff80')
-        art.hero(10,u+a,v,0,null,.9)
-        for(let j=0;j<6;j++)oval(u+a+Math.sin(j*8)*8,v-24+((t*14+j*4)%24),2,1,'#ffabb6')
       }
     }
     if(k==='hollow'){
@@ -519,7 +514,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
         for(let j=-1;j<=1;j++)oval(u+j*7,v-4,7,6-j,'#746b64')
       }else if(k==='timber'||k==='flute'){
         rect(u-12,v-6,25,6,'#916440');rect(u-10,v-6,21,2,'#eec988')
-      }else if(k==='well'||k==='spring'||k==='ford'){
+      }else if(k==='spring'||k==='ford'){
         oval(u,v-3,15,8,'#5d5557');oval(u,v-4,12,6,s.lakeSpring==='dark'?'#30384c':'#82cbd7')
       }else if(k!=='desk'&&k!=='honey'&&k!=='fruit'){
         rect(u-6,v-8,12,9,'#80503a');rect(u-5,v-9,10,6,'#f5dca1')
@@ -599,6 +594,9 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
+  // strength：天气有多浓（赤岩谷的旧村子里没有雨雾）。
+  c.save()
+  c.globalAlpha*=opts.strength??1
   if(trip.sky==='薄雾'){
     rect(x,y,w,h,'#ccdbe334')
     for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')
@@ -617,6 +615,7 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
     }
   }
+  c.restore()
   for(const mark of trip.marks){
     if(!mark||mark[0]!==z)continue
     const u=mark[1]*24+12,v=mark[2]*24+12

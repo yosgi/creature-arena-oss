@@ -179,8 +179,9 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     // 昼夜光照。view = {x,y,w,h}（世界坐标），lights = [{x,y,r,color,flicker?}]。
     // 做法：小光照图先铺夜色，再用 destination-out 把光源处"挖亮"，最后一次性贴回主画布；
     // 高画质再用 'screen' 叠一层暖色光晕。整帧只有 1 次大图绘制 + 每个光源 1~2 次小图绘制，没有逐像素循环。
-    lighting(ctx, view, { minutes = 720, rain = 0, indoor = false, lights = [], t = performance.now() / 1000 } = {}) {
-      const { twilight, night } = skyAt(minutes)
+    lighting(ctx, view, { minutes = 720, rain = 0, indoor = false, lights = [], t = performance.now() / 1000, sky = null } = {}) {
+      // sky：指定天色 {twilight, night}，不按钟点算（赤岩谷的旧村子里总是傍晚）。
+      const { twilight, night } = sky || skyAt(minutes)
       const gloom = Math.min(1, rain) * 0.35
       const dark = indoor ? night * 0.25 : Math.min(0.8, night * 0.56 + gloom * 0.3)
       if (twilight > 0.01 && !indoor) {

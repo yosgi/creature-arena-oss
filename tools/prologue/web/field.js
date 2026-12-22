@@ -19,6 +19,7 @@ import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
+import {portrait as villager} from './valley.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -1523,7 +1524,9 @@ function paintStory(quiet=false) {
   const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
     '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
-  if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
+  // 赤岩谷的村民是 valley.js 自己画的；九尾用伙伴头像。
+  if(!who && villager(cv,row.speaker))cv.hidden=false
+  else if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
   else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
     const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]
     if(art.imgs[ids[form]+'Idle']){cv.hidden=false;portrait(cv,ids[form],true)}
