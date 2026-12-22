@@ -6,7 +6,8 @@ import {map,art,tile,width,height,index,region,requested,indoor,view,model,effec
 import {L as LAYER} from './terrain.js'
 // 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
-let rewardTimer=0
+let rewardTimer=0, rewardAt=0
+const REWARD_HOLD=700
 // 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
 // 手记里的人物卡片（people.js）。
@@ -741,9 +742,11 @@ export function mount(ui, transmit, message, sound, icon) {
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
 }
-export function dismissReward() {
+// force 为假是按确认键收的：刚弹出来的那一下多半是还在连按投球，不收，让人看清收服了谁。
+export function dismissReward(force=true) {
   const box=$('catchReward')
   if(!box?.classList.contains('show')) return false
+  if(!force && performance.now()-rewardAt<REWARD_HOLD) return true
   clearTimeout(rewardTimer)
   box.classList.remove('show')
   return true
@@ -795,6 +798,7 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
   if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
   else if(source) beep('caught')
   clearTimeout(rewardTimer)
+  rewardAt=performance.now()
   rewardTimer=setTimeout(dismissReward,tier==='legendary'||tier==='mythical'?7000:big?5600:3200)
 }
 export function update(s,me) {

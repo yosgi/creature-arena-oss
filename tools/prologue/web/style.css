@@ -475,6 +475,15 @@ strong,
   box-shadow: 0 3px 10px #0004;
   z-index: 9;
 }
+/* 面板开着时提示条放在顶层（game.js 的 toast），先清掉浏览器给 popover 的默认样式。 */
+#toast[popover] {
+  position: fixed;
+  inset: auto;
+  left: 50%;
+  top: max(12px, 2.5%);
+  margin: 0;
+  border: 1px solid #ffe58a88;
+}
 #pause:not([hidden]) {
   position: absolute;
   inset: 0;
@@ -1788,6 +1797,9 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
   background:#122c30e6; border:1px solid #90aaa266; color:#c6ffba; font-size:12px; opacity:0;
 }
 #saveFlash svg { width:14px; height:14px }
+/* 同屏时两角都是小地图和钱包，存档小标放在正上方；合屏只要一个，2P 的不画。 */
+html[data-couch] #saveFlash { left:0; right:0; width:max-content; margin:auto; top:max(10px,env(safe-area-inset-top)) }
+html[data-couch="2"] body[data-half] #saveFlash { display:none }
 #saveFlash.show { animation:saveFlash 1s ease-out }
 @keyframes saveFlash { 0% { opacity:0; transform:translateY(-4px) } 15%,70% { opacity:1; transform:none } 100% { opacity:0 } }
 #run { flex:0 0 46px; padding-inline:0 }

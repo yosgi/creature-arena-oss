@@ -409,10 +409,21 @@ function flashSave() {
   saveTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show') }, 1100)
 }
 function toast(str) {
-  $('toast').textContent = str
-  $('toast').hidden = false
+  hideToast()
+  const el = $('toast')
+  el.textContent = str
+  el.hidden = false
+  // 开着面板时，普通层会被对话框盖住，提示就白说了：临时放到顶层（popover），收起时撤掉。
+  if (el.showPopover && document.querySelector('dialog[open]')) {
+    el.popover = 'manual'
+    el.showPopover()
+  }
+  timer = setTimeout(hideToast, 2400)
+}
+function hideToast() {
   clearTimeout(timer)
-  timer = setTimeout(() => ($('toast').hidden = true), 2400)
+  $('toast').hidden = true
+  $('toast').removeAttribute('popover')
 }
 function btn(id, text, cls = '') {
   return '<button id="' + id + '" class="' + cls + '">' + text + '</button>'
@@ -536,8 +547,7 @@ function lanInvitation() {
 function reset() {
   field.reset()
   engine.stop()
-  clearTimeout(timer)
-  $('toast').hidden = true
+  hideToast()
   route?.close()
   route = null
   ui.removeAttribute('data-kind')
@@ -898,7 +908,8 @@ function lobby() {
         r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
       )) +
       (state.canSolo && !couchSeat ? btn('solo', alone ? '出发' : '开始单人', 'gold') : '') +
-      '</div>',
+      // 选错了模式能退回去；手柄按 B 也是它。同屏由 1P 退，2P 跟着走。
+      '</div>' + (couchSeat === 2 ? '' : btn('lobbyBack', '返回', 'lite')),
     inviting ? 'lan-lobby' : '',
   )
   function faces() {
@@ -933,6 +944,7 @@ function lobby() {
     nickEdited = false
     $('name').value = nick
   })
+  on('lobbyBack', reset)
   on('copy', share)
   on('showqr', () => openPanel(lanInvitation() + '<strong>房间码　' + code + '</strong>'))
   on('solo', () => {
@@ -1040,6 +1052,7 @@ const resultsAnimated = new Set()
 let resultRun = null
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
+const RESULT_HOLD = 500
 function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
@@ -1131,7 +1144,10 @@ function wildResult(a) {
     }
     raf=requestAnimationFrame(step)
   }
+  // 结算刚盖上来时，手上还在连按出牌的那一下不算，免得没看清就关掉。
+  const openedAt=performance.now()
   on('ok',()=>{
+    if (performance.now()-openedAt<RESULT_HOLD) return
     if (resultRun?.key===key) return finishAll()
     const queue=pending()
     if (!queue.length) return ok()
@@ -1159,8 +1175,7 @@ function paint() {
   }
   if (k === 'wildResult') return wildResult(a)
   if (k === 'wildFight') {
-    clearTimeout(timer)
-    $('toast').hidden = true
+    hideToast()
     ui.innerHTML = '<div class="center card stack behind" id="loading"><h2>' +
       (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
@@ -1339,7 +1354,7 @@ window.onkeydown = (e) => {
     e.preventDefault();if(!e.repeat)field.storyKey(k);return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
-      !ui.querySelector('dialog[open]') && field.dismissReward()) {
+      !ui.querySelector('dialog[open]') && field.dismissReward(false)) {
     e.preventDefault()
     return
   }
@@ -1953,7 +1968,7 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   // 对话里不挂操作说明：A、B 直接标在按钮上（style.css 的 .talkBack 和 .pad-focus）。
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
-  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()))
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   if ((e.lt || e.rt) && turnPopup(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
@@ -1994,7 +2009,7 @@ function padInput(p) {
     return padMenu(root, p)
   }
   if (p.press.a && state.scene.kind === 'field' && pause.hidden &&
-      !ui.querySelector('dialog[open]') && field.dismissReward()) return
+      !ui.querySelector('dialog[open]') && field.dismissReward(false)) return
   if (!p.held?.lb) padSneakOff()
   if (state.fight && p.press.start && tapIf('retreat')) return
   if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
