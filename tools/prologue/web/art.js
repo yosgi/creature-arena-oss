@@ -1,6 +1,7 @@
 // 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
 import * as world from './world.js'
 import { drawGear } from './gear_art.js'
+import { PEOPLE, lookOf, paintTrainer } from './trainer_art.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -128,111 +129,9 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     Math.round(h * scale),
   )
 }
-// LimeZu, Modern Interiors Free v2.2 (non-commercial). Each direction has six
-// frames. The second row of each base is its moving animation.
+// 人物是自己画的（trainer_art.js）：每个朝向 6 帧，第二行是走路。
 const framesPerDirection = 6
-const trainerSheets = []
-const travellerLooks = [
-  // The first four outfits add travel gear to the four stock characters.
-  // The remaining four player slots keep the artist's original palettes.
-  {
-    base: 0,
-    hat: 'cap',
-    palette: {
-      '959d58': 'a36958',
-      687253: '80504b',
-      '5f694a': '65414a',
-      '5d6043': '513848',
-      '805e8e': 'be4146',
-      '9f74a8': 'f56b57',
-    },
-  },
-  {
-    base: 1,
-    hat: 'beret',
-    palette: {
-      ba8d5e: '965364',
-      957350: '734556',
-      '8d7051': '624055',
-      '8a6552': '51374a',
-      a85377: '26888b',
-      b95d72: '56d0bb',
-      b35e3f: '526588',
-      c78c59: '7485ab',
-      ab4a36: 'af5a53',
-    },
-  },
-  {
-    base: 2,
-    hat: 'phones',
-    palette: {
-      '716b6e': '5776a8',
-      '5d585f': '3d5382',
-      555157: '354369',
-      c2b8d5: '4f83e2',
-      d8d0e0: '88bffc',
-    },
-  },
-  {
-    base: 3,
-    hat: 'bow',
-    palette: {
-      ba8d5e: 'ffbb6a',
-      957350: 'd57c48',
-      '8d7051': 'bd5b41',
-      '8a6552': '9e4842',
-      a2394b: 'ab4466',
-      ae4a52: 'e36d92',
-      '6f494d': '8b415b',
-      '5a444a': '694158',
-      '8b8bab': 'f4c785',
-      '9da3b7': 'fff7d2',
-    },
-  },
-  { base: 0 },
-  { base: 1 },
-  { base: 2 },
-  { base: 3 },
-  // IDs 8 and 9 are reserved for the professor and the shipwright.
-  {
-    base: 2,
-    hat: 'glasses',
-    palette: {
-      '716b6e': 'fff4d9',
-      '5d585f': 'd5c3b9',
-      555157: 'ab9294',
-      '6c6e85': 'a9babb',
-      c2b8d5: 'ecedd6',
-      d8d0e0: 'fff7de',
-    },
-  },
-  {
-    base: 1,
-    hat: 'bun',
-    palette: {
-      ba8d5e: 'f4e3d1',
-      957350: 'c9babb',
-      '8d7051': 'ab99aa',
-      '8a6552': '93859c',
-      a85377: '346067',
-      b95d72: '669692',
-      c78c59: '6b6688',
-      b35e3f: '5a5571',
-      ab4a36: '8b4b47',
-    },
-  },
-  // Stationmaster.
-  {
-    base: 3, hat: 'conductor',
-    palette: {ba8d5e:'a96040',957350:'763c37','8d7051':'643438',a2394b:'183e53',ae4a52:'255875',
-      '6f494d':'25334c','5a444a':'202836','8b8bab':'d29247','9da3b7':'ffe89d'},
-  },
-  {base:3,hat:'bow',palette:{a2394b:'437657',ae4a52:'54976e','6f494d':'315648'}},
-  {base:0,hat:'mail',palette:{'959d58':'418b97','687253':'296278'}},
-  {base:1,hat:'bun',palette:{a85377:'845369',b95d72:'bd798b'}},
-  {base:2,hat:'glasses',palette:{'6c6e85':'21222e',c2b8d5:'303141',d8d0e0:'45465b'}},
-  {base:3,hat:'conductor',palette:{a2394b:'242431',ae4a52:'373549','6f494d':'20212c','5a444a':'181921','8b8bab':'765f89'}},
-]
+const trainerSheets = [], trainerSpecs = []
 
 // Small accessories in local head coordinates. Side frames face right before mirroring.
 function gear(g, style, direction) {
@@ -252,7 +151,7 @@ function gear(g, style, direction) {
   if (style === 'conductor') {
     paint(-8, -2, ['..111111111111..','.13333333333331.','1333333443333331','1222222442222221',
       '1444444444444441','.11111111111111.'], ['#15354a','#356078','#ffca59'])
-    if (!back) paint(side ? 2 : -6, 4, ['122222222221','111111111111'], ['#1a384e'])
+    if (!back) paint(side ? 1 : -6, 4, side ? ['122222221','.11111111'] : ['122222222221','111111111111'], ['#1a384e'])
   } else if (style === 'cap' || style === 'mail') {
     const capColors = style === 'mail' ? ['#1d5262','#32868b','#6ac4b7','#ffe1a1'] : ['#ac3946', '#ed5548', '#ff8861', '#fff1c6']
     paint(
@@ -329,21 +228,15 @@ function gear(g, style, direction) {
     paint(-9, -2, ['....1111111111....', '...144433333331...', '...133333333331...', '..11222222222211..',
       '.1333333333333331.', '122222222222222221', '.1111111111111111.'], ['#a8770f', '#efbf2e', '#ffe680'])
   } else if (style === 'toque') {
-    paint(-7, -8, ['...11111111...', '..1444433331..', '.144333333331.', '.133333333331.', '..1333333331..',
-      '..1333333331..', '..1222222221..', '..1111111111..'], ['#c6bfb1', '#f6f3ea', '#ffffff'])
+    paint(-7, -5, ['...11111111...', '..1444433331..', '.144333333331.', '.133333333331.', '..1333333331..',
+      '.133333333331.', '.122222222221.', '.111111111111.'], ['#c6bfb1', '#f6f3ea', '#ffffff'])
   } else if (style === 'wizard') {
-    paint(-9, -13, ['.........11.......', '........1431......', '.......14331......', '.......13331......',
-      '......133331......', '......1333331.....', '.....13353331.....', '.....133333331....', '....1333333331....',
-      '....13333333331...', '...122222222221...', '.111111111111111..', '12222222222222221.', '.111111111111111..'],
+    paint(-9, -6, ['..........111.....', '........114431....', '.......1433331....', '......143331.1....', '.....1433331......', '....143355331.....',
+      '...14333553331....', '..1433333333321...', '..1555555555551...', '.111111111111111..', '14444333333322221.', '.111111111111111..'],
       ['#2a1c45', '#55388f', '#8a66cc', '#ffd75a'])
   } else if (style === 'pith') {
     paint(-8, -3, ['.....111111.....', '...1144433311...', '..144333333331..', '.13333333333331.', '.12222222222221.',
       '1111111111111111', '1555555555555551', '.11111111111111.'], ['#7d6a3e', '#cdb479', '#efe0a8', '#5f4b2e'])
-  } else if (style === 'helmet') {
-    paint(-8, -6, ['......1111......', '.....155551.....', '....15555551....', '...1111111111...', '..144433333331..',
-      '.14333333333321.', '.13333333333321.', '.13333333333221.', '.12222222222221.'],
-      ['#566070', '#a9b3c2', '#e6edf5', '#d8403a'])
-    if (!back) paint(-8, 3, ['.12..........21.', '.12..........21.', '..1..........1..'], ['#566070'])
   } else if (style === 'flower') {
     paint(back ? -3 : side ? -5 : 2, 0, ['.2.2.', '23432', '.242.', '23432', '.2.2.'], ['#e85a8a', '#ffc0d4', '#ffe680'])
   } else if (style === 'visor') {
@@ -360,79 +253,50 @@ function gear(g, style, direction) {
       ['.11...11.', '1431.1341', '143323341', '133323331', '122111221', '.11...11.'],
       ['#9a3f68', '#e96486', '#ffcc9b'],
     )
+  } else if (style === 'glasses' && side) {
+    paint(-2, 8, ['.....111.', '....1...1', '11111...1', '....1...1', '.....111.'], [])
   } else if (style === 'glasses' && direction === 3) {
     paint(-6, 8, ['.1111..1111.', '1....11....1', '1....11....1', '1....11....1', '.1111..1111.'], [])
   } else if (style === 'bun') {
     paint(
       -4,
-      -4,
+      -3,
       ['..1111..', '.144431.', '14333331', '13333331', '.122221.', '..3333..'],
       ['#805669', '#c9babb', '#f4e3d1'],
     )
   }
 }
 
-// 换色规则：[原色, 新色, 起始行, 结束行]。行号是一帧 32 行里的第几行（裤子和头发同色时按行分开）。
-function rulesOf(palette) {
-  return Object.entries(palette || {}).map(([src, dest]) => [parseInt(src, 16), parseInt(dest, 16), 0, 32])
-}
-let trainerAtlasImage = null
-function buildSheet({ base, hat, rules }) {
+function addSheet(spec) {
   const sheet = document.createElement('canvas')
   sheet.width = 24 * 24
   sheet.height = 64
   const g = sheet.getContext('2d')
-  for (let col = 0; col < 24; col++)
-    g.drawImage(trainerAtlasImage, col * 16, base * 64, 16, 64, col * 24 + 4, 0, 16, 64)
-  if (rules.length) {
-    // Apply the outfit once at load. A frame is a single drawImage during play.
-    const pixels = g.getImageData(0, 0, sheet.width, sheet.height)
-    const data = pixels.data
-    for (let i = 0; i < data.length; i += 4) {
-      if (!data[i + 3]) continue
-      const color = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
-      const row = floor(i / 4 / sheet.width) % 32
-      const rule = rules.find(([src, , from, to]) => src === color && row >= from && row < to)
-      if (!rule) continue
-      data[i] = rule[1] >> 16
-      data[i + 1] = (rule[1] >> 8) & 255
-      data[i + 2] = rule[1] & 255
-    }
-    g.putImageData(pixels, 0, 0)
-    // Align each accessory with the original bob, including the reverse phase on front steps.
-    if (hat)
-      for (let row = 0; row < 2; row++)
-        for (let col = 0; col < 24; col++) {
-          const x = col * 24 + 12,
-            y = row * 32
-          let top = y
-          while (top < y + 32 && !data[4 * (top * sheet.width + x) + 3]) top++
-          g.save()
-          g.translate(x, top)
-          gear(g, hat, floor(col / framesPerDirection))
-          g.restore()
-        }
-  }
-  return sheet
+  paintTrainer(g, spec)
+  // 帽子跟着头一起起伏，两行都是第 1、4（走路）或 2、3（站着）帧抬起一格。
+  if (spec.hat && !spec.armor)
+    for (let row = 0; row < 2; row++)
+      for (let col = 0; col < 24; col++) {
+        const n = col % framesPerDirection, up = row ? n % 3 === 1 : n === 2 || n === 3
+        g.save()
+        g.beginPath(); g.rect(col * 24, row * 32, 24, 32); g.clip()
+        g.translate(col * 24 + 12, row * 32 + 6 - up)
+        gear(g, spec.hat, floor(col / framesPerDirection))
+        g.restore()
+      }
+  trainerSpecs.push(spec)
+  return trainerSheets.push(sheet) - 1
 }
-async function loadTrainers() {
-  const atlas = new Image()
-  atlas.src = trainerAtlas
-  await atlas.decode()
-  trainerAtlasImage = atlas
-  for (const { base, hat, palette } of travellerLooks) trainerSheets.push(buildSheet({ base, hat, rules: rulesOf(palette) }))
+function loadTrainers() {
+  for (let n = 0; n < PEOPLE.length; n++) addSheet(lookOf(n))
+}
+/** 皮肤、上衣、裤子的颜色：骑在坐骑上时另画的胳膊和腿用（mounts.js）。 */
+export function wearColors(look) {
+  const s = trainerSpecs[typeof look === 'object' ? look.id : look] || trainerSpecs[0]
+  return { skin: s.armor ? s.top[2] : s.skin, shirt: s.top[1], pants: s.skirt ? s.skirt[1] : s.bottom[1] }
 }
 
 // ---- 服装（商店里买的衣服）----
-// 四个底图人物的衣服各用哪几种颜色：[原色, 角色, 起始行, 结束行]。角色 top0/1/2 = 上衣暗/中/亮，
-// bottom0/1 = 裤子暗/亮，accent0/1 = 领口、领带一类的点缀。底图 0 的裤子和头发同色，按行区分。
-const CLOTHES = [
-  [['805e8e', 'top0', 0, 30], ['9f74a8', 'top2', 0, 30], ['687253', 'bottom1', 27, 30], ['5f694a', 'bottom0', 27, 30], ['5d6043', 'bottom0', 27, 30]],
-  [['a85377', 'top0'], ['b95d72', 'top2'], ['c78c59', 'bottom1'], ['b35e3f', 'bottom0']],
-  [['6c6e85', 'top0', 0, 28], ['c2b8d5', 'top1'], ['d8d0e0', 'top2']],
-  [['a2394b', 'top0'], ['6f494d', 'top0'], ['5a444a', 'top0', 0, 28], ['ae4a52', 'top1'], ['8b8bab', 'accent0'], ['9da3b7', 'accent1'],
-    ['787d93', 'bottom0'], ['8091a5', 'bottom1']],
-]
 // 键名和服务端 shop.OUTFITS 一致。帽子在 gear() 里画。
 const OUTFIT_LOOKS = {
   trainer: { hat: 'visor', top0: 'a42c3a', top1: 'd8434a', top2: 'f2564c', bottom0: '2c3b62', bottom1: '3c5288', accent0: 'e9e3d4', accent1: 'ffffff' },
@@ -440,7 +304,7 @@ const OUTFIT_LOOKS = {
   baker: { hat: 'toque', top0: 'bdb6aa', top1: 'e6e1d6', top2: 'fbf8f0', bottom0: '664636', bottom1: '7d5d48', accent0: 'e0a249', accent1: 'f4c67c' },
   wizard: { hat: 'wizard', top0: '35225a', top1: '52358a', top2: '7550b4', bottom0: '2a1c45', bottom1: '3a2862', accent0: 'f5c94a', accent1: 'fff0a6' },
   explorer: { hat: 'pith', top0: '857042', top1: 'ad9459', top2: 'cbb27a', bottom0: '5a472c', bottom1: '725e3b', accent0: '5c874a', accent1: '7fac5f' },
-  knight: { hat: 'helmet', top0: '6f7888', top1: 'a6b0bf', top2: 'd8e0ea', bottom0: '474e5c', bottom1: '5f6878', accent0: 'c43f3a', accent1: 'e8665a' },
+  knight: { hat: null, top0: '6f7c93', top1: 'a9b6c8', top2: 'eef4fb', bottom0: '474e62', bottom1: '67708a', accent0: 'c43f3a', accent1: 'e8665a', armor: { trim: '#f2b63f', plume: '#e2423f' } },
   festival: { hat: 'flower', top0: '212d66', top1: '314597', top2: '4b66c2', bottom0: '212d66', bottom1: '314597', accent0: 'ee7aa0', accent1: 'ffc2d6' },
 }
 Object.assign(OUTFIT_LOOKS, {
@@ -448,7 +312,7 @@ Object.assign(OUTFIT_LOOKS, {
   blue_dress: {hat:'bow',top0:'364985',top1:'5884c8',top2:'a4d3ef',bottom0:'364985',bottom1:'5884c8',accent0:'cce6ff',accent1:'f5fbff',skirt:['#263d72','#70a1e0','#d9f1ff']},
   green_dress: {hat:'flower',top0:'36634c',top1:'6a9e65',top2:'bada8a',bottom0:'36634c',bottom1:'6a9e65',accent0:'e5ed9d',accent1:'f5f2b2',skirt:['#396449','#83ae6b','#dced9c']},
   purple_dress: {hat:'bow',top0:'55336b',top1:'8b61ac',top2:'c6a2de',bottom0:'55336b',bottom1:'8b61ac',accent0:'f0b7e2',accent1:'fff0f5',skirt:['#4e315e','#9e71bc','#efd1ed']},
-  gold_armor: {hat:'helmet',top0:'8a5b27',top1:'ce9c43',top2:'ffe2a0',bottom0:'795021',bottom1:'c19343',accent0:'9f4147',accent1:'ed7867'},
+  gold_armor: {hat:null,top0:'a8641f',top1:'e6a637',top2:'ffe39a',bottom0:'6e3b22',bottom1:'955630',accent0:'9f4147',accent1:'ed7867',armor:{trim:'#b8323f',plume:'#7a5bd0'}},
 })
 // 枫桥镇的人穿的（不在商店里卖）：晨芽生物的白大褂和正装、站长制服、糖饼婆婆的围裙、坐车的爷爷。
 Object.assign(OUTFIT_LOOKS, {
@@ -462,38 +326,40 @@ const dressedIds = new Map()
 // 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
 export function dressed(look, outfit, accessories = {}) {
   const style = OUTFIT_LOOKS[outfit]
-  if (!trainerAtlasImage || !Number.isInteger(look) || look < 0 || look > 7) return look
+  if (!trainerSheets.length || !Number.isInteger(look) || look < 0 || look > 7) return look
   // 戴了头饰就摘掉原来的帽子，不然皇冠会叠在头盔、贝雷帽上面。眼镜不影响帽子。
-  const own = travellerLooks[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
+  const own = PEOPLE[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
   if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
-  if (!dressedIds.has(key)) {
-    // 衣服的颜色排在前面先匹配；头发、皮肤沿用玩家自己的配色。
-    const rules = !style ? [] : CLOTHES[own.base].map(([src, role, from = 0, to = 32]) => [parseInt(src, 16), parseInt(style[role], 16), from, to])
-    trainerSheets.push(buildSheet({ base: own.base, hat: bare ? null : style.hat, rules: [...rules, ...rulesOf(own.palette)] }))
-    dressedIds.set(key, trainerSheets.length - 1)
-  }
+  if (!dressedIds.has(key)) dressedIds.set(key, addSheet(lookOf(look, style, bare)))
   const id=dressedIds.get(key)
-  return style?.skirt || Object.keys(accessories || {}).length ? {id,accessories,skirt:style?.skirt} : id
+  return Object.keys(accessories || {}).length ? {id,accessories} : id
 }
 
 // 坐下、骑乘时双手有别的事：剑和盾背到背上。
 export const stowed = costume => typeof costume === 'object' ? { ...costume, stow: true } : costume
 
-// 裙摆画在身前；手持、盾、背饰和头饰在 gear_art.js，跟着这一帧的手和头走。
+// 手持、盾、背饰和头饰在 gear_art.js，跟着这一帧的手和头走。
 function costumeLayer(g, costume, direction, layer, bob, pose) {
   if (!costume || typeof costume !== 'object') return
-  const {accessories:a={},skirt,stow}=costume
+  const {accessories:a={},stow}=costume
   g.save()
   if(direction===2)g.scale(-1,1)
-  if(layer==='front' && skirt){
-    ['...0000000...','..011111110..','.01111111110.','0112111211110','0112111211110','0222222222220','.00000000000.'].forEach((row,j)=>
-      [...row].forEach((n,i)=>{ if(n!=='.'){ g.fillStyle=skirt[Number(n)]; g.fillRect(i-7,j-11+bob,1,1) } }))
-  }
   drawGear(g,a||{},{...pose,direction,layer,bob,stow})
   g.restore()
 }
 const trainerHeadRows=new Map()
+// 正面站着那一格最高的一行（算上帽子）。
+const trainerTops=new Map()
+function trainerTop(id) {
+  if(!trainerTops.has(id)){
+    const data=trainerSheets[id].getContext('2d').getImageData(18*24,0,24,32).data
+    let n=0
+    while(n<24*31&&!data[n*4+3])n++
+    trainerTops.set(id,n/24|0)
+  }
+  return trainerTops.get(id)
+}
 function trainerHeadRow(id,col,walking) {
   if(!trainerHeadRows.has(id)){
     const sheet=trainerSheets[id], data=sheet.getContext('2d').getImageData(0,0,sheet.width,sheet.height).data
@@ -589,9 +455,11 @@ export function portrait(canvas, id, mon = false) {
     const { width, height } = imgs[id + 'Idle'].bounds
     sprite(id, 24, 42, 0, 'Idle', Math.min(2, 40 / width, 38 / height), 0)
   } else {
-    // Shoulder crop for dialogue. Reserve extra space above hats and the bun.
-    const height = [25, 24, 23, 23, 23, 22, 22, 22, 22, 26, 24, 23, 25, 26, 24, 26][id] ?? 26   // 换了衣服的（dressed）按最高的帽子留空
-    trainerSprite(c, id, 24, height * 2.5 + 2, 0, null, 0, 2.5)
+    // 对话头像：从帽顶到围巾。帽子越高缩得越小，脸总在框里。
+    const own = typeof id === 'object' ? id.id : id
+    const top = Math.max(0, Math.min(trainerTop(own), typeof id === 'object' && id.accessories?.head ? trainerHeadRow(own, 18, false) + 26 : 32))
+    const k = Math.min(2.5, 46 / (23 - top))
+    trainerSprite(c, id, 24, (32 - top) * k + 2, 0, null, 0, k)
   }
   c = ctx
 }
@@ -1100,6 +968,3 @@ export function drawViews(list, now = performance.now() / 1000) {
 const spare = []
 let screen = null
 
-// Modern Interiors Free v2.2 by LimeZu. Non-commercial use only. Generated by pack_trainers.cjs.
-const trainerAtlas =
-  'data:,'

@@ -619,7 +619,7 @@ function home() {
       (canCouch() ? pick('modeCouch', '同屏双人', '一台电脑两个人') : '') +
       pick('modeFriends', '好友联机', '各用各的设备') +
       '<div class="row">' + saves + btn('journal', '伙伴册　' + discoveries.size + ' / ' + partners.length, 'lite') + '</div>') +
-    '</div><div class="foot">人物美术 · <a href="https://limezu.itch.io/moderninteriors" target="_blank" rel="noopener noreferrer">LimeZu</a></div>'
+    '</div>'
   on('journal', () => journal())
   on('archives',()=>{
     const dlg=openPanel('<h3>冒险存档</h3>'+archive.map(k=>btn('save'+k,saveLabel(k,rawGet))).join(''))

@@ -1,9 +1,6 @@
 """商店：货架、徽章解锁、每日特价、新道具的效果、服装（衣柜）和存档兼容。"""
-import base64
 import gzip
-import io
 import json
-import re
 import subprocess
 import tempfile
 import unittest
@@ -691,15 +688,15 @@ class Outfits(unittest.TestCase):
         f = field()
         f.life.coins[0] = 500
         at_counter(f, 'room.photo_studio')
-        for key in ('rose_dress','star_wand','round_shield','fairy_wings','cat_ears'):
+        for key in ('rose_dress','star_wand','round_shield','fairy_wings','flower_crown'):
             self.assertIn('换上了', buy(f,key))
         p=f.players[0]
         self.assertEqual('rose_dress',p['outfit'])
-        self.assertEqual({'hand':'star_wand','offhand':'round_shield','back':'fairy_wings','head':'cat_ears'},p['accessories'])
+        self.assertEqual({'hand':'star_wand','offhand':'round_shield','back':'fairy_wings','head':'flower_crown'},p['accessories'])
         self.assertEqual(p['accessories'],f.view(0)['accessories'])
         coins=f.life.coins[0]
         for cmd in (['accessory','head','star_wand'],['accessory','hand','silver_sword'],
-                    ['outfit','star_wand'],['accessory',[], 'cat_ears']):
+                    ['outfit','star_wand'],['accessory',[], 'flower_crown']):
             f.act(0,'use',cmd)
         self.assertEqual('star_wand',p['accessories']['hand'])
         self.assertEqual('rose_dress',p['outfit'])
@@ -711,7 +708,20 @@ class Outfits(unittest.TestCase):
         self.assertEqual(coins,f.life.coins[0])
         shop.clean_save(f)
         self.assertEqual('fairy_wings',p['accessories']['back'])
-        self.assertEqual('cat_ears',p['accessories']['head'])
+        self.assertEqual('flower_crown',p['accessories']['head'])
+
+    def test_retired_gear_is_refunded_once(self):
+        f = field()
+        f.life.coins[:] = [10, 20]
+        f.life.wardrobe = [['wood_sword', 'wood_sword', 'cat_ears', 'red_cape'], ['moon_wand']]
+        f.players[0]['accessories'] = {'hand': 'wood_sword', 'head': 'cat_ears', 'back': 'red_cape'}
+        for _ in range(2):      # 再读一次档不会再退
+            shop.clean_save(f)
+            self.assertEqual([60, 65], f.life.coins)
+            self.assertEqual([['red_cape'], []], f.life.wardrobe)
+            self.assertEqual({'back': 'red_cape'}, f.players[0]['accessories'])
+        for key in shop.RETIRED:
+            self.assertNotIn(key, [row[0] for row in shop.EXTRA['room.photo_studio']])
 
     def test_wizard_needs_badges(self):
         f = field()
@@ -833,33 +843,48 @@ console.log(JSON.stringify(out))""" % json.dumps(shop.ACCESSORY_SLOTS))
             self.assertEqual([1] if key == 'heart_glasses' else [], got['empty'], key)
 
     def test_sword_and_shield_follow_the_hands(self):
-        """手位表和人物底图对得上：看得见的手那一格真的是皮肤的颜色。"""
-        try:
-            from PIL import Image
-        except ImportError:
-            self.skipTest('需要 Pillow')
-        source = (self.WEB/'art.js').read_text(encoding='utf-8')
-        data = re.search(r"const trainerAtlas\s*=\s*['\"`\s]*data:image/png;base64,([^'\"`]+)", source).group(1)
-        atlas = Image.open(io.BytesIO(base64.b64decode(data))).convert('RGBA')
-        hands = self.node("""
-const out=[];for(let d=0;d<4;d++)for(const w of [0,1])for(let f=0;f<6;f++)for(const h of ['right','left'])out.push([d,w,f,h,G.handAt(d,!!w,f,h)])
-console.log(JSON.stringify(out))""")
-        near = 0
-        for d, walk, f, hand, (x, y) in hands:
-            if d == 1 or (d == 0) != (hand == 'right') and d != 3:
-                continue    # 背面、身子另一侧的手会被挡住
-            if d == 2:
-                x = 14-x
-            for base in (0, 3):
-                block = [atlas.getpixel(((d*6+f)*16+x+u, base*64+walk*32+y+v)) for u in (0, 1) for v in (0, 1)]
-                skin = [p for p in block if p[3] and p[0] > 235 and 130 < p[1] < 200]
-                self.assertGreaterEqual(len(skin), 3, (d, walk, f, hand, base, block))
-                near += 1
-        self.assertEqual(2*(12+12+24), near)
+        """手位表和画出来的人物对得上：看得见的手那一格真的是皮肤的颜色。"""
+        near = self.node("""
+const T=await import(%s),out=[]
+for(const look of [0,3]){
+  const px=new Map(),g={fillRect(x,y){px.set(x+','+y,this.fillStyle)}},s=T.lookOf(look),skin=n=>parseInt(s.skin.slice(n,n+2),16)
+  T.paintTrainer(g,s)
+  for(let d=0;d<4;d++)for(const w of [0,1])for(let f=0;f<6;f++)for(const h of ['right','left']){
+    if(d===1||d!==3&&(d===0)!==(h==='right'))continue       // 背面、身子另一侧的手会被挡住
+    let [x,y]=G.handAt(d,!!w,f,h)
+    if(d===2)x=14-x
+    let n=0
+    for(const u of [0,1])for(const v of [0,1]){
+      const c=px.get(((d*6+f)*24+4+x+u)+','+(w*32+y+v))
+      if(c&&[1,3,5].every(k=>Math.abs(parseInt(c.slice(k,k+2),16)-skin(k))<45))n++
+    }
+    out.push([look,d,w,f,h,n])
+  }
+}
+console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
+        self.assertEqual(2*(12+12+24), len(near))
+        self.assertEqual([], [row for row in near if row[-1] < 3])
+
+    def test_every_trainer_fits_its_cell(self):
+        """每个人、每套衣服、每个朝向每一帧都有画，脚踩在同一行；盔甲把头发和耳朵包住。"""
+        out = self.node("""
+const T=await import(%s),out=[]
+const suit={hat:null,top0:'6f7c93',top1:'a9b6c8',top2:'eef4fb',bottom0:'474e62',bottom1:'67708a',accent0:'c43f3a',accent1:'e8665a',armor:{trim:'#f2b63f',plume:'#e2423f'}}
+const paint=s=>{const px=new Map();T.paintTrainer({fillRect(x,y){px.set(x+','+y,this.fillStyle)}},s);return px}
+T.PEOPLE.forEach((who,n)=>{
+  const px=paint(T.lookOf(n)); let bad=0
+  for(let c=0;c<24;c++)for(const r of [0,32]){let foot=0;for(let x=0;x<24;x++)if(px.has((c*24+x)+','+(r+31)))foot++;if(!foot)bad++}
+  if(px.has('undefined')||[...px.values()].some(c=>!/^#[0-9a-f]{6}$/.test(c)))bad+=100
+  const hair=n<8?[...paint(T.lookOf(n,suit)).values()].filter(c=>c===who.hair).length:0
+  out.push([n,bad,hair])
+})
+console.log(JSON.stringify(out))""" % json.dumps((self.WEB/'trainer_art.js').as_uri()))
+        self.assertEqual([[n, 0, 0] for n in range(16)], out)
 
     def test_the_page_can_load_it(self):
         from resources import FILES
-        self.assertTrue(FILES['/gear_art.js'].exists())
+        for name in ('/gear_art.js', '/trainer_art.js'):
+            self.assertTrue(FILES[name].exists())
         for name in ('mounts.js', 'world.js'):       # 骑乘、坐下时剑和盾背到背上
             self.assertIn('art.stowed', (self.WEB/name).read_text(encoding='utf-8'))
 

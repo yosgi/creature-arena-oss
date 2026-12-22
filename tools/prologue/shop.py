@@ -52,15 +52,15 @@ OUTFITS = {
     'baker': ('面包师围裙', 45, '雪白的高帽和围裙，口袋里总有面粉。'),
     'wizard': ('星纹法袍', 120, '深紫长袍和尖顶星星帽，走起来叮当响。'),
     'explorer': ('林野探险装', 90, '卡其色探险服和遮阳盔，适合钻林子。'),
-    'knight': ('铁卫铠甲', 160, '银色胸甲和带羽饰的头盔，看起来很能打。'),
+    'knight': ('铁卫铠甲', 160, '银色胸甲、护肩和红羽头盔，看起来很能打。'),
     'festival': ('灯会浴衣', 100, '靛蓝浴衣配一朵花簪。只在每日特价里偶尔出现。'),
 }
 # 饰品与服装共用拥有清单，但各自独立穿戴，可以混搭。
 ACCESSORY_SLOTS = {
-    'wood_sword': 'hand', 'silver_sword': 'hand', 'star_wand': 'hand', 'moon_wand': 'hand',
+    'silver_sword': 'hand', 'star_wand': 'hand',
     'round_shield': 'offhand', 'crest_shield': 'offhand',
     'fairy_wings': 'back', 'angel_wings': 'back', 'bat_wings': 'back', 'red_cape': 'back',
-    'gold_crown': 'head', 'flower_crown': 'head', 'cat_ears': 'head', 'heart_glasses': 'head',
+    'gold_crown': 'head', 'flower_crown': 'head', 'heart_glasses': 'head',
     'maple_crown': 'head',
 }
 OUTFITS.update({
@@ -68,11 +68,9 @@ OUTFITS.update({
     'blue_dress': ('星蓝礼服裙', 60, '蓝色长裙与银白腰带。'),
     'green_dress': ('林间精灵裙', 55, '嫩绿色叶片裙摆。'),
     'purple_dress': ('月影蕾丝裙', 65, '紫色裙摆与深色镶边。'),
-    'gold_armor': ('金辉盔甲', 100, '金色胸甲与深红披肩配色。'),
-    'wood_sword': ('木剑', 25, '轻巧的木制装饰剑。'),
-    'silver_sword': ('银辉剑', 55, '银色剑身与金色护手。'),
+    'gold_armor': ('金辉盔甲', 100, '金色胸甲和护肩，头盔插着紫色羽饰。'),
+    'silver_sword': ('银辉剑', 55, '宽宽的银色剑身，金色护手嵌着红宝石。'),
     'star_wand': ('星星仙女棒', 35, '顶端是一颗金色星星。'),
-    'moon_wand': ('月亮魔杖', 45, '蓝紫色杖身与银色弯月。'),
     'round_shield': ('橡木圆盾', 30, '木纹圆盾与铁质边缘。'),
     'crest_shield': ('纹章盾牌', 55, '蓝白纹章与金边。'),
     'fairy_wings': ('蝴蝶仙翼', 60, '粉紫渐变的蝴蝶翅膀。'),
@@ -81,11 +79,13 @@ OUTFITS.update({
     'red_cape': ('红绒披风', 40, '红色披风与金色扣饰。'),
     'gold_crown': ('金色皇冠', 40, '金冠与红宝石。'),
     'flower_crown': ('春日花环', 25, '粉色花朵与绿叶。'),
-    'cat_ears': ('猫耳发箍', 25, '深色猫耳与粉色内耳。'),
     'heart_glasses': ('爱心眼镜', 25, '粉红爱心镜框。'),
     'maple_crown': ('红叶头饰', 0, '枫桥镇集章卡盖满五个章的纪念。'),
 })
 assert not set(OUTFITS) & set(SHOP_ITEMS)
+# 不再卖的装备：读档时从衣柜里拿走，按原价退金币（clean_save）。
+RETIRED = {'wood_sword': 25, 'moon_wand': 45, 'cat_ears': 25}
+assert not set(OUTFITS) & set(RETIRED)
 
 GEAR_EFFECTS = {
     'explorer': ('speed', 1.10, '普通步行和跑步速度 +10%'),
@@ -472,6 +472,10 @@ def clean_save(f):
         k: float(t) for k, t in (e.items() if isinstance(e, dict) else ())
         # 先比大小再转 float：存档里的超大整数转 float 会溢出；NaN、无穷比较都是 False（评审 S6）。
         if k in DURATION and type(t) in (int, float) and abs(t) < 1e15})
+    # 退钱和从衣柜拿走在同一次读档里做完，再存一次就没有这件了，不会退第二遍。
+    for i, back in enumerate(rows(getattr(life, 'wardrobe', None), lambda w: sum(
+            RETIRED[k] for k in {k for k in (w if isinstance(w, list) else ()) if isinstance(k, str) and k in RETIRED}))):
+        life.coins[i] += back
     life.wardrobe = rows(getattr(life, 'wardrobe', None), lambda w: list(dict.fromkeys(
         k for k in (w if isinstance(w, list) else ()) if isinstance(k, str) and k in OUTFITS)))
     life.deals = rows(getattr(life, 'deals', None), lambda d: {

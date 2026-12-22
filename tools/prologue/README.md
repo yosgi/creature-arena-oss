@@ -142,12 +142,10 @@ NODE_PATH=../../build/prologue-check/node_modules node lan_smoke.cjs http://127.
 
 ## 人物素材
 
-仅限非商业试玩。人物取自 LimeZu 的 [Modern Interiors Free v2.2](https://limezu.itch.io/moderninteriors/devlog/244045/free-version-overview-18042021-update)，使用范围见[随包许可](LIMEZU-LICENSE.txt)。商业发布前需另行获得相应授权。此目录由 `.gdignore` 隔离，人物图集不会进入 Godot 正式版。
+人物是代码画的原创像素画，在 `web/trainer_art.js`，没有用外部图集。圆头、大眼睛、粗轮廓，八个可选主角都围一条会飘的围巾。
 
-作者的 Adam、Amelia、Bob、Alex 提供待机和跑步动画。0 至 3 是旅行装，4 至 7 为原装，8 和 9 留给林博士和船匠阿婆。八向移动保留，斜走时用对应侧身。角色外观在进入游戏时生成一次，选人、对话、地图和合照共用。
+- `PEOPLE` 是每个人的发型、肤色、衣服和围巾。0 至 7 是可选主角，8 以后是镇上的人。
+- 帽子在 `web/art.js` 的 `gear()`，手持、盾、翅膀和头饰在 `web/gear_art.js`。
+- 手的位置只有一张表（`gear_art.js` 的 `handAt`），画胳膊和握剑都用它。
 
-图集已内嵌在 `web/art.js` 中，日常开发无需重新打包。如需从原始文件重新打包，先按上文安装 Playwright，解压作者的免费包，在此目录执行以下命令。打包只读取 `Characters_free` 里的待机和移动图条。
-
-```sh
-NODE_PATH=../../build/prologue-check/node_modules node pack_trainers.cjs "/path/to/Modern tiles_Free/Characters_free"
-```
+每张表是 24 列乘 2 行，每格 24×32：朝向（右、上、左、下）各 6 帧，第一行站着，第二行走路。人物在进入游戏时画一次，选人、对话、地图和合照共用。

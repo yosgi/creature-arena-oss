@@ -271,7 +271,7 @@ function drawRider(art,c,look,face,pose,x,y,tilt) {
   if(tilt) c.rotate(tilt)
   const smooth=c.imageSmoothingEnabled
   c.imageSmoothingEnabled=false
-  c.drawImage(R.im,-16,-R.base/2,32,40)
+  c.drawImage(R.im,-24,-R.base/2,48,40)
   c.imageSmoothingEnabled=smooth
   c.restore()
 }

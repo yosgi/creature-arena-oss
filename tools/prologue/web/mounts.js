@@ -94,36 +94,17 @@ function mountSheet(art,ids,form,shiny) {
 // 走路的小人直接贴上去是站着的。这里把腿收掉，换成跨坐的腿，身子按快慢前倾后仰，手扶着前面；烘焙成小图反复用。
 const riders=new Map(), INK='#2a2537'
 const DIRECTION=[3,2,2,2,1,0,0,0]
-function common(data,w,x0,y0,x1,y1,skip=[]) {
-  const seen=new Map()
-  for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
-    const n=(y*w+x)*4
-    if(data[n+3]<200) continue
-    const v=data[n]+data[n+1]+data[n+2], key=data[n]+','+data[n+1]+','+data[n+2]
-    if(v<190 || skip.includes('rgb('+key+')')) continue
-    seen.set(key,(seen.get(key)||0)+1)
-  }
-  let best=null
-  for(const [k,v] of seen) if(!best || v>best[1]) best=[k,v]
-  return best ? 'rgb('+best[0]+')' : null
-}
 // pose：0 坐着、1 前倾、2 压低、-1 后仰、'wave0'/'wave1' 挥手、'pet0'/'pet1' 俯身拍拍
 export function rider(art,look,face,pose) {
   const dir=DIRECTION[face], key=JSON.stringify(look)+dir+'/'+pose
   const had=riders.get(key)
   if(had) return had
-  const W=64, H=80, base=66               // 画布一格半像素；base 是坐下的那条线
+  const W=96, H=80, base=66               // 画布一格半像素，两边各留出一整只翅膀；base 是坐下的那条线
   const raw=document.createElement('canvas'); raw.width=W; raw.height=H
   // 骑着的时候手要扶着坐骑：剑和盾背到背上。
   art.previewTrainer(raw,art.stowed(look),null,face,2)
-  // 皮肤、衣服、裤子的颜色从没戴装备的样子里取，不然会取到披风或法杖的颜色。
-  const plain=document.createElement('canvas'); plain.width=W; plain.height=H
-  art.previewTrainer(plain,typeof look==='object'?{...look,accessories:{}}:look,null,face,2)
-  const d=plain.getContext('2d').getImageData(0,0,W,H).data
   const feet=H-4, cut=feet-8              // 脚底；裤腰（小人 32 行里的第 28 行）
-  const skin=common(d,W,20,feet-28,44,feet-16) || '#ffd0a8'
-  const shirt=common(d,W,22,feet-18,42,feet-9,[skin]) || '#9f74a8'
-  const pants=common(d,W,22,feet-8,42,feet-2,[skin,shirt]) || '#5d6043'
+  const {skin,shirt,pants}=art.wearColors(look)
   const out=document.createElement('canvas'); out.width=W; out.height=H
   const g=out.getContext('2d')
   g.imageSmoothingEnabled=false
@@ -364,7 +345,7 @@ function drawRider(art,c,look,face,pose,x,y) {
   const R=rider(art,look,face,pose)
   const smooth=c.imageSmoothingEnabled
   c.imageSmoothingEnabled=false
-  c.drawImage(R.im,Math.round((x-16)*2)/2,Math.round((y-R.base/2)*2)/2,32,40)
+  c.drawImage(R.im,Math.round((x-24)*2)/2,Math.round((y-R.base/2)*2)/2,48,40)
   c.imageSmoothingEnabled=smooth
 }
 // 同一只背上的人：[{i,look,seat}]，前座在前。

@@ -1902,7 +1902,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
 .wardrobeGroups > small { font-size:12px; color:#b2d3cc }
 .wardrobePreview { position:sticky; top:0; align-self:start; display:grid; justify-items:center; gap:8px; padding:12px; border:1px solid #52777b; border-radius:10px; background:linear-gradient(160deg,#274950,#18343b 75%); z-index:1 }
 .wardrobePreview h4 { margin:0; font-size:14px; color:#f9db9e }
-#wardrobe #wardrobePreview { display:block; width:min(100%,224px); height:auto; aspect-ratio:1; background:radial-gradient(ellipse at 50% 80%,#4f77795c,transparent 70%); image-rendering:pixelated }
+#wardrobe #wardrobePreview { display:block; margin:0; width:min(100%,224px); height:auto; aspect-ratio:1; background:radial-gradient(ellipse at 50% 80%,#4f77795c,transparent 70%); image-rendering:pixelated }
 .wardrobeRotate { display:flex; align-items:center; justify-content:center; gap:10px; width:100% }
 .wardrobeRotate #wardrobeDirection { color:#dce8d9; font-size:13px; min-width:3em; text-align:center }
 #wardrobe .wardrobeRotate button { flex:none; width:42px; min-height:36px; font-size:22px; padding:3px }
@@ -1923,7 +1923,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
   display:flex; flex-direction:column; align-items:center; gap:2px; margin:0; padding:4px 2px;
   font-size:12px; min-height:0; border-radius:8px; line-height:1.2
 }
-#wardrobe canvas { width:54px; height:55px; image-rendering:pixelated }
+#wardrobe canvas { width:72px; height:55.5px; margin:0 -9px; image-rendering:pixelated }
 #wardrobe button[aria-pressed=true] { background:#235f50; color:#b3ffd1; border-color:#7bb9a1 }
 #effectChips {
   position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
@@ -2657,7 +2657,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   #fieldSheet #wardrobe .wardrobeRotate button { width:29px; min-height:28px }
   #fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:5px }
   #fieldSheet #wardrobe .wardrobeChoices button { font-size:12px; padding:3px 1px }
-  #fieldSheet #wardrobe .wardrobeChoices canvas { width:48px; height:49.3px; margin:-6px -4px -3px }
+  #fieldSheet #wardrobe .wardrobeChoices canvas { width:64px; height:49.3px; margin:-6px -12px -3px }
   #fieldSheet #wardrobe .wardrobeGroup h5 { font-size:14px; margin:0 0 3px }
 }
 /* 队伍、电脑箱：两列小卡片，不分页。队伍六只一屏放得下；电脑箱在列表里往下滚，光标到哪儿滚到哪儿。 */

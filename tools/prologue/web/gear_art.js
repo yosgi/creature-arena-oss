@@ -34,17 +34,27 @@ function outline(cells, ink) {
 }
 const paint = (cells, colors) => cells.map(([x, y, n]) => [x, y, colors[n] || n])
 
-// ---- 剑 ---- 握柄在 (0..1, 0..1)，剑尖朝右上，两格高走一格宽。
-function sword({ length, light, mid, dark, guard, gem, grip, ink }) {
-  const cells = []
+// ---- 剑 ---- 大剑身、大剑格、剑尾一颗宝石。握柄在 (0..1, 0..1)；steep 立着往外斜（正面、背面），否则 45 度指向前上方（侧面）。
+function sword({ length, white, light, mid, dark, guard, gem, grip, ink }, steep = true) {
+  const cells = [], lean = steep ? .5 : 1, at = n => Math.floor(n * lean)
   for (let n = 0; n < length; n++) {
-    const x = 1 + (n >> 1), y = -2 - n
-    if (n === length - 1) cells.push([x + (n & 1), y, light])
-    else cells.push([x, y, light], [x + 1, y, n < 2 ? dark : mid])
+    const x = at(n + 2), y = -3 - n, left = length - n, wide = Math.min(4, left)
+    const tones = [light, white, mid, dark]
+    for (let k = 4 - wide; k < 4; k++) cells.push([x - 1 + k, y, left <= 2 ? white : tones[k]])
   }
-  cells.push([-1, -2, guard[1]], [0, -2, guard[0]], [1, -1, gem], [0, -1, guard[1]], [2, -1, guard[0]], [3, -1, guard[2]])
-  cells.push([0, 0, grip[0]], [1, 0, grip[1]], [0, 1, grip[1]], [1, 1, grip[0]], [-1, 2, guard[1]], [0, 2, guard[0]])
-  return outline(cells, ink)
+  // 剑脊上一道浅槽。
+  for (let n = 1; n < length - 4; n++) cells.push([at(n + 2) + 1, -3 - n, dark])
+  if (steep) for (let t = -3; t <= 4; t++) cells.push([t, -2, t < 0 ? guard[1] : guard[0]], [t, -1, t === 0 || t === 1 ? gem : guard[2]])
+  else for (let t = -3; t <= 3; t++) cells.push([1 + t, -1 + t, t < 0 ? guard[1] : guard[0]], [2 + t, -1 + t, t === 0 ? gem : guard[2]])
+  if (steep) cells.push([-3, -3, guard[1]], [4, -3, guard[0]])
+  const d = steep ? 0 : 1
+  for (let n = 0; n < 3; n++) cells.push([-n * d, n, grip[n & 1]], [1 - n * d, n, grip[n & 1 ^ 1]])
+  cells.push([-2 * d, 3, gem], [1 - 2 * d, 3, guard[2]])
+  return outline([...new Map(cells.map(c => [c[0] + ',' + c[1], c])).values()], ink)
+}
+const SWORDS = {
+  __proto__: null,
+  silver_sword: { length: 14, white: '#ffffff', light: '#d5ecfa', mid: '#a5c9e6', dark: '#6f96c4', guard: ['#f0b13c', '#ffe48a', '#b9742a'], gem: '#e8405a', grip: ['#8a4b43', '#5c2f34'], ink: '#26283f' },
 }
 // ---- 法杖 ---- 杖头是一颗星或一弯月。
 function wand(head, colors, shaft, ink) {
@@ -54,14 +64,11 @@ function wand(head, colors, shaft, ink) {
   return outline([...cells, ...paint(grid(head, 1, -13), colors)], ink)
 }
 const STAR = ['...1...', '..121..', '1112333', '.12223.', '..223..', '.12.23.', '.3...3.']
-const MOON = ['..1112..', '.1122...', '1122....', '112..4..', '112.444.', '1122.4.3', '.1122233', '..12233.']
 
 const ART = {
   __proto__: null,
-  silver_sword: () => sword({ length: 11, light: '#ffffff', mid: '#b4d3e6', dark: '#7f9fc0', guard: ['#e2a83a', '#ffe08a', '#a86c22'], gem: '#e2505e', grip: ['#7a4b3c', '#56322e'], ink: '#2b2f45' }),
-  wood_sword: () => sword({ length: 9, light: '#e8bd82', mid: '#c18a51', dark: '#97633a', guard: ['#8d5a36', '#b67c49', '#6b4229'], gem: '#c98f55', grip: ['#d8c9a8', '#a08a66'], ink: '#40291f' }),
+  silver_sword: () => sword(SWORDS.silver_sword),
   star_wand: () => wand(STAR, ['', '#fff6bd', '#ffd84f', '#eda12c'], ['#ffd6ee', '#dd8cc4'], '#6b3a63'),
-  moon_wand: () => wand(MOON, ['', '#ffffff', '#cfe0ff', '#93acec', '#ffe27a'], ['#b9a2ee', '#7a62bd'], '#33305f'),
   round_shield: () => outline(paint(grid(['..111..', '.15251.', '1523251', '1234321', '1623261', '.16261.', '..111..'], -3, -3),
     ['', '#aab4bd', '#a9743f', '#737f8c', '#f1f5f6', '#d9a566', '#8b5a31']), '#37241d'),
   crest_shield: () => outline(paint(grid(['1111115', '1325441', '1225461', '1225441', '1555551', '1445221', '.14522.', '..155..'], -3, -4),
@@ -80,13 +87,21 @@ const inside = cells => {
 // ---- 翅膀 ---- 只画右边一只（往右展开），左边镜像。flap 0–2：翅尖抬起、放平、压下。
 const WINGS = {
   __proto__: null,
-  angel_wings: { ink: '#7389a6', colors: ['', '#ffffff', '#e9f1f7', '#bcd2e4'], rows: ['......1112.', '....1112222', '..111222223', '11112222232', '11122222322', '.1122232223', '..12232322.', '...2323223.', '....3.2323.', '......3.3..'] },
-  fairy_wings: { ink: '#7f559f', colors: ['', '#df8fe2', '#f6bff0', '#b4dcf8', '#fff7cf', '#86c6ee', '#d9f5ff'], rows: ['......1111.', '....1122221', '..112233221', '.1123344321', '1122334432.', '112233332..', '11222222...', '.1155555...', '..1566651..', '..15664651.', '...1566651.', '....11111..'] },
-  bat_wings: { ink: '#2a1b38', colors: ['', '#b08bcd', '#74508e', '#553769'], rows: ['.........1.', '.......113.', '.....11231.', '...1122331.', '.1122332231', '11223322331', '12233223322', '.2332233223', '..3.223.232', '.....3...3.'] },
+  angel_wings: { ink: '#5f7698', colors: ['', '#ffffff', '#e4eff8', '#a9c4dd', '#ffe6a8'], rows: [
+    '...........1111.', '........11111111', '.....11111111111', '...1111111111112', '.111111111111112', '1111113111311132',
+    '4111132113211322', '4411322132213222', '.443221322132223', '..33221322132223', '....321322132223', '......1322132223',
+    '.......332132223', '.........3322223', '...........32223', '............333.'] },
+  fairy_wings: { ink: '#6a4590', colors: ['', '#d778df', '#f7b8f1', '#a9dcfb', '#fff6c4', '#6fb7ec', '#dcf6ff'], rows: [
+    '........11111...', '......112222211.', '....11222332221.', '...1122334433221', '..11223344433221', '.112223344332221', '.11222233332221.', '1122222222221...',
+    '.115555511111...', '..15566655511...', '...1566446651...', '...1566446651...', '....156666551...', '.....1555551....', '......11111.....'] },
+  bat_wings: { ink: '#221433', colors: ['', '#c79be6', '#8253a6', '#5c3a7c'], rows: [
+    '............11..', '..........11221.', '........1122221.', '......112212221.', '....11222122221.', '..11222212222212',
+    '1122222122222212', '2222221222222213', '3222221222222213', '.332221222222213', '...3321322223213', '.....31.3223.313',
+    '......1..33...13', '...............3'] },
 }
 function wing(key, flap) {
   const { ink, colors, rows } = WINGS[key]
-  const cells = grid(rows).map(([x, y, n]) => [x, y + Math.round((flap - 1) * x * .22), n])
+  const cells = grid(rows).map(([x, y, n]) => [x, y + Math.round((flap - 1) * x * .16), n])
   return outline(paint(cells, colors), ink)
 }
 
@@ -120,7 +135,6 @@ const HEADS = {
   gold_crown: () => outline(paint(grid(['3..1..3', '1.121.1', '1121211', '2242422', '3333333'], -4, -4), ['', '#fff0a8', '#ffcf4e', '#d18f2b', '#ec4f69']), '#7a4a1f'),
   flower_crown: () => [...paint(grid(['..11..22..11..', '.1331.24.1331.', '51111522511115', '.5.55.55.55.5.'], -7, -1), ['', '#ff9cc0', '#ffd257', '#fff3a8', '#fff8d8', '#4f8f57'])],
   maple_crown: () => outline(paint(grid(['......1......', '..1..121..1..', '.121132311121', '..1231113321.', '...44444444..'], -7, -4), ['', '#f0683c', '#ffb14c', '#ffe08a', '#a5672f']), '#7a2a22'),
-  cat_ears: () => paint(grid(['..11.......11..', '.1441.....1441.', '144241...142441', '142241...142241', '.1111111111111.'], -8, -3), ['', '#2f2838', '#ff9fbc', '', '#6a5a78']),
   // 眼镜按眼睛那一行摆，(0,0) 是眼睛上面两行的中线。
   heart_glasses: () => paint(grid(['.11.11.11.11.', '1321221321221', '1222221222221', '.12221.12221.', '..121...121..'], -7), ['', '#a82f5c', '#ff8fb4', '#ffffff']),
 }
@@ -142,10 +156,11 @@ const put = (g, s, x, y) => g.drawImage(s.canvas, x + s.x, y + s.y)
 const turned = {
   up: cells => cells,
   left: cells => cells.map(([x, y, c]) => [1 - x, y, c]),        // 剑尖朝左上
-  ahead: cells => cells.map(([x, y, c]) => [1 - y, 1 - x, c]),   // 平举，剑尖朝前
   slung: cells => cells.map(([x, y, c]) => [1 - x, 1 - y, c]),   // 背在背上，剑柄朝右上
 }
-const held = (key, how) => stamp(key + ':' + how, () => turned[how](ART[key]()))
+// 法杖侧着拿：平举，杖头朝前。
+const tilted = cells => cells.map(([x, y, c]) => [1 - y, 1 - x, c])
+const held = (key, how) => stamp(key + ':' + how, () => how === 'ahead' ? SWORDS[key] ? sword(SWORDS[key], false) : tilted(ART[key]()) : turned[how](ART[key]()))
 
 /**
  * 画一层装备。g 的原点在脚底中点，朝左时由调用方镜像好（所以这里只管朝右）。
@@ -162,7 +177,7 @@ export function drawGear(g, a, { direction, layer, walking, frame, time = 0, hea
     if (behind) put(g, stamp('cape:' + (side ? 'side' : direction === UP ? 'back' : 'front') + beat, () => cape(side ? 'side' : direction === UP ? 'back' : 'front', beat)), 0, bob)
     if (front && direction === DOWN) put(g, stamp('clasp', clasp), 0, bob)
   } else if (WINGS[a.back] && behind) {
-    const s = stamp(a.back + beat, () => wing(a.back, beat)), y = (direction === UP ? -19 : side ? -20 : -23) + bob
+    const s = stamp(a.back + beat, () => wing(a.back, beat)), y = (direction === UP ? -21 : side ? -22 : -24) + bob
     for (const dir of side ? [-1] : [-1, 1]) { g.save(); g.scale(dir, 1); put(g, s, side ? 4 : direction === UP ? 2 : 5, y); g.restore() }
   }
   if (stow) {
@@ -187,22 +202,23 @@ export function drawGear(g, a, { direction, layer, walking, frame, time = 0, hea
   if (front && HEADS[a.head] && !(a.head === 'heart_glasses' && direction === UP)) {
     if (a.head === 'heart_glasses' && side) {
       // 侧面只看得到近的一片镜片，镜腿往后。
-      put(g, stamp('glasses:side', () => paint(grid(['.....11.11.', '....1321221', '11111222221', '.....12221.', '......121..'], -4), ['', '#a82f5c', '#ff8fb4', '#ffffff'])), 0, -15 + bob)
-    } else put(g, stamp(a.head, HEADS[a.head]), 0, a.head === 'heart_glasses' ? -15 + bob : headY)
+      put(g, stamp('glasses:side', () => paint(grid(['.....11.11.', '....1321221', '11111222221', '.....12221.', '......121..'], -4), ['', '#a82f5c', '#ff8fb4', '#ffffff'])), 0, -18 + bob)
+    } else put(g, stamp(a.head, HEADS[a.head]), 0, a.head === 'heart_glasses' ? -18 + bob : headY)
   }
 }
 // 银剑隔几秒有一道光从剑格滑到剑尖；法杖头上一闪一闪。
 function shine(g, key, how, x, y, time) {
   if (!time) return
-  const flip = ([u, v]) => turned[how]([[u, v]])[0]
+  const flip = ([u, v]) => how === 'ahead' ? [1 - v, 1 - u] : turned[how]([[u, v]])[0]
   const dot = (u, v, col) => { const [i, j] = flip([u, v]); g.fillStyle = col; g.fillRect(x + i, y + j, 1, 1) }
   if (key === 'silver_sword') {
-    const n = Math.floor((time % 3.2) * 16)
-    if (n < 10) { dot(1 + (n >> 1), -2 - n, '#ffffff'); dot(2 + (n >> 1), -2 - n, '#ffffff') }
-    else if (n < 13) for (const [u, v] of [[6, -14], [6, -12], [5, -13], [7, -13]]) dot(u, v, '#eaf8ff')
+    const n = Math.floor((time % 3.2) * 18), lean = how === 'ahead' ? 1 : .5, spot = (u, v, col) => { const i = how === 'left' ? 1 - u : u; g.fillStyle = col; g.fillRect(x + i, y + v, 1, 1) }
+    const at = k => Math.floor((k + 2) * lean)
+    if (n < 11) for (const k of [-1, 0, 1, 2]) spot(at(n) + k, -3 - n, '#ffffff')
+    else if (n < 15) { const u = at(13) + 2; for (const [i, j] of [[0, -2], [0, 2], [-2, 0], [2, 0], [0, -1], [0, 1], [-1, 0], [1, 0]]) spot(u + i, -16 + j, '#f2fbff') }
   } else if (key.endsWith('_wand')) {
     const n = Math.floor(time * 2) % 6, spot = [[0, -13], [8, -10], [7, -14], [1, -9]][n]
-    if (spot) { const [u, v] = spot, col = key === 'star_wand' ? '#fff3a6' : '#dfe9ff'; dot(u, v, '#ffffff'); if ((time * 4 | 0) & 1) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(u + i, v + j, col) }
+    if (spot) { const [u, v] = spot, col = '#fff3a6'; dot(u, v, '#ffffff'); if ((time * 4 | 0) & 1) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(u + i, v + j, col) }
   }
 }
 

@@ -154,14 +154,14 @@ export function wardrobe(a, {send,index,art,look}) {
   const faces=[0,2,4,6], directions=['正面','左侧','背面','右侧']
   let angle=Number(box.dataset.angle)||0
   box.innerHTML = '<aside class="wardrobePreview" aria-label="人物搭配预览">'+
-    '<h4>当前搭配</h4><canvas id="wardrobePreview" width="224" height="224" role="img" aria-label="当前装扮"></canvas>'+
+    '<h4>当前搭配</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="当前装扮"></canvas>'+
     '<div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="向左旋转">↶</button>'+
     '<span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="向右旋转">↷</button></div></aside>'+
     '<div class="wardrobeGroups">'+groups.map(([slot,label])=>{
     const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
     const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')
     return '<section class="wardrobeGroup"><h5>'+label+'</h5><div class="wardrobeChoices">'+choices.map(key=>
-      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="72" height="74"></canvas><span>'+
+      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
       esc(key?index.outfits[key][0]:slot==='outfit'?'原本的样子':'不佩戴')+'</span>'+
       (index.gearEffects?.[key]?'<small class="gearEffect">'+esc(index.gearEffects[key])+'</small>':'')+'</button>'
     ).join('')+'</div></section>'
