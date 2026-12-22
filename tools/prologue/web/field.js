@@ -40,6 +40,9 @@ const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let terrain, send, beep, toast, portrait, state, seat, selected, target
 let storyPoint=null, storyLine=0
+// 页面重搭之前正读着的那段（对话和第几句）：搭好以后接着读，不从头再来。
+let reading=null
+export const readOn=(was,point)=>was?.point.ticket===point.ticket?was:null
 // 同屏双人合并对话（talk.js）。sheetTalk：对话卡里正在看的那段；together：主机把两人的对话合成一个时的回调；
 // heldUntil：刚被对方翻页或收起，这之前不收确认键，免得两人差不多同时按时跳过一句。
 let sheetTalk=null, together=null, heldUntil=0
@@ -87,6 +90,7 @@ export function reset() {
   townUi.hide()
   resetWorld()
   $('ui').classList.remove('indoors','story-talking')
+  reading=null
   storyPoint=null
   storyLine=0
   state = selected = target = lastCode = null
@@ -734,6 +738,7 @@ export function mount(ui, transmit, message, sound, icon) {
   toast=message
   beep=sound
   portrait=icon
+  if(storyPoint)reading={point:storyPoint,line:storyLine}
   storyPoint=null
   storyLine=0
   ui.classList.remove('story-talking')
@@ -1739,8 +1744,11 @@ function paintStory(quiet=false) {
 function updateStory(point) {
   const box=$('storyDialogue')
   if(!box)return
-  if(!point?.dialogue?.length||point.ticket===answered&&performance.now()<answeredUntil){if(storyPoint)closeStory();return}
-  if(storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
+  if(!point?.dialogue?.length||point.ticket===answered&&performance.now()<answeredUntil){reading=null;if(storyPoint)closeStory();return}
+  const resumed=!storyPoint&&readOn(reading,point)
+  if(resumed){storyPoint=resumed.point;storyLine=resumed.line}
+  reading=null
+  if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket)storyLine=0
   // 同一段对话的内容变了（比如同伴刚替两人做了决定）：回到第一句变了的地方，别停在后面跳过新内容。
   if(storyPoint?.ticket===point.ticket){
@@ -1752,7 +1760,7 @@ function updateStory(point) {
   box.hidden=false
   showPhoto(point)
   $('ui').classList.add('story-talking')
-  paintStory()
+  paintStory(!!resumed)
 }
 export function storyKey(key) {
   if(!storyActive())return false

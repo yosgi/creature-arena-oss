@@ -95,6 +95,17 @@ class SplitCamera(unittest.TestCase):
         self.assertAlmostEqual(225 / 4, r['vertical'])
 
 
+    def test_a_rebuilt_page_reads_on_from_the_same_line(self):
+        """服务器一刷新，页面整个重搭：读到第三句的对话接着第三句，换了一段才从头。"""
+        r = self.run_node("""
+          const was={point:{ticket:7},line:2}
+          console.log(JSON.stringify([f.readOn(was,{ticket:7})?.line,f.readOn(was,{ticket:8}),f.readOn(null,{ticket:7})]))
+        """)
+        self.assertEqual([2, None, None], r)
+        page = (WEB / 'field.js').read_text()
+        mount = page[page.index('export function mount('):]
+        self.assertLess(mount.index('reading={point:storyPoint'), mount.index('storyPoint=null'))
+
     def test_companion_stops_and_does_not_snap_between_blocked_candidates(self):
         r = self.run_node("""
           const free=(x,y)=>!(x<90 && y<100)
