@@ -217,6 +217,11 @@ def share_rule():
     return '上场的伙伴拿全额经验，队伍里没上场的拿'+part+'「跟队经验」。'
 
 
+# 剧情路上的首领和馆主每输一次就松一点（只松首领自己的体力），多试几次总能过去；打赢就清零，不存档。
+# 盔甲鸟另有自己的写法（north_story.north_site）。
+EASE,EASE_FLOOR=.88,.55
+EASE_LINE='对方也累了，再来一次会容易一点。'
+
 NO_XP={'loss':'没有打赢，这场不加经验。','draw':'平手，这场不加经验。','error':'连接中断，这场不算。',
        'repelled':'水君自己退走了，没有分出胜负，这场不加经验。',
        'duel':'劲敌对战是切磋，不加经验。','rematch':'先赢下原道馆，这场复赛才算数，不加经验。'}
@@ -390,6 +395,7 @@ class Expedition(Release):
         self.tide=False
         self.visited=[[9],[9]]
         self.busy_sites=set()
+        self.tries={}   # 地点 → 连输了几次
         self.ticket=0
         self.ambush={}
         self.build_at=0   # 只为读旧存档留着：旧版铺桥时的完工时刻（north_story.north_load）
@@ -549,6 +555,14 @@ class Expedition(Release):
     def suggested(self,i,key):
         s=SPOTS[key]
         return suggest(self.books[i],[s['form']]+s.get('bench',[]),pool=self.kept(i))
+
+    def eases(self,site):
+        return site.get('kind') in ('boss','gym','gym_staff') and not site.get('stand') and site.get('id')!='north_bird'
+
+    def eased(self,site):
+        n=self.tries.get(site.get('id'),0)
+        if not n or not self.eases(site):return site
+        return dict(site,power=round(site.get('power',POWER[site['kind']])*max(EASE_FLOOR,EASE**n),3))
 
     def helped(self,key):
         return key in self.flags or (key=='bay' and any(n in self.flags for n in STEPS['bay']))
@@ -1136,7 +1150,7 @@ class Expedition(Release):
         if site.get('kind')=='legend':
             # 传说按发起人的徽章档位定等级。
             site=dict(site,level=self.spot_level(i,site))
-        site=self.north_site(site)
+        site=self.north_site(self.eased(site))
         trial=Trial(self,i,site,team)
         trial.rival2=bool(rival2)
         trial.rival3=bool(rival3)
@@ -1170,6 +1184,9 @@ class Expedition(Release):
         elite = site['kind']=='elite'
         first_road = k=='road' and 'road' not in self.flags and self.tide_story['active']
         self.busy_sites.discard(k)
+        if self.eases(site):
+            if outcome=='A':self.tries.pop(k,None)
+            elif outcome not in ('retreat','error'):self.tries[k]=self.tries.get(k,0)+1
         for i in trial.seats:
             self.players[i]['battling']=False
             self.changes[i]+=1
@@ -1198,6 +1215,7 @@ class Expedition(Release):
             teammates=[]
             growth=[]
             rule=NO_XP['duel'] if trial.duel else NO_XP.get(result,'')
+            if result=='loss' and not trial.duel and self.eases(site):rule+=EASE_LINE
             title=FORMS[site['form']] if site.get('kind') in ('elite','legend') else site['name']
             line=title+' · '+{'draw':'平手','error':'连接中断','victory':'胜利','loss':'落败','repelled':'击退'}[result]
             if result!='error':
@@ -1521,9 +1539,10 @@ class Expedition(Release):
         self.valley_decorate(i,spots)
         for s in spots:
             if s['kind'] in POWER and s.get('form') and s.get('level') and not s.get('hidden'):
-                s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=bool(s.get('duo') or s.get('coop_only')))
+                foe = self.eased(s)
+                s['difficulty'] = difficulty(self,i,s['form'],s['level'],site=foe,coop=bool(s.get('duo') or s.get('coop_only')))
                 if s['kind'] != 'elite':
-                    s['coopDifficulty'] = difficulty(self,i,s['form'],s['level'],site=s,coop=True)
+                    s['coopDifficulty'] = difficulty(self,i,s['form'],s['level'],site=foe,coop=True)
         invitation=self.invite
         if invitation:invitation=dict(invitation,left=max(0,round(invitation['until']-self.now)))
         point=self.actions(i) if self.panel[i] else None

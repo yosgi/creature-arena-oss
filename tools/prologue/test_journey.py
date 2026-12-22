@@ -59,6 +59,28 @@ class Journey(unittest.TestCase):
         for kind,n in [('boss',15),('elite',1),('legend',7),('gym',9)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
+    def test_story_opponents_ease_after_each_loss(self):
+        f=game()
+        def health(outcome):
+            f.results=[None,None]
+            f.begin_trial(0,'fog_lead',False)
+            trial=f.fights[0]
+            hp=trial.game.spec['parties'][1][0]['health']
+            f.finish_trial(trial,outcome)
+            return hp
+        full=SPOTS['fog_lead']['power']
+        self.assertEqual(full,health('B'))
+        self.assertIn('容易一点',f.results[0]['rule'])
+        self.assertAlmostEqual(full*.88,health('retreat'),2)    # 撤退不算
+        self.assertAlmostEqual(full*.88,health('B'),2)
+        for _ in range(8):low=health('B')
+        self.assertAlmostEqual(full*.55,low,2)                   # 有下限
+        health('A')
+        self.assertEqual(full,health('retreat'))                 # 赢了清零
+        # 传说和水君那一场不变。
+        self.assertFalse(f.eases(SPOTS['raikou']))
+        self.assertFalse(f.eases(SPOTS['lake_first']))
+
     def test_gym_staff_and_leader_loss(self):
         f=self.f
         guard=GYM_STAFF['gym_staff:fog_gym:0']
