@@ -1551,6 +1551,7 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #ui[data-kind=field] #wildList { touch-action:pan-y }
 @media(max-aspect-ratio:4/5) {
   .home:has(#archives) .gold { margin-top:min(40dvh,calc(100dvh - 465px)) }
+  html.tv #ui .home .gold { margin-top:max(8px,min(40dvh,calc(100dvh - 640px))) }
 }
 
 .monRow em.fighter { font-style:normal; font-size:11px; color:#1d2b22; background:#ffd97a; border-radius:5px; padding:1px 5px; margin-right:5px }

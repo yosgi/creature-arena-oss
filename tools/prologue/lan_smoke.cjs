@@ -39,12 +39,14 @@ async function readQR(locator) {
     if (regular) {
       assert.equal((await (await host.request.get(regular + '/info')).json()).lanOrigin, undefined)
       await host.goto(regular)
+      await host.click('#modeFriends')
       await host.click('#lan')
       if (await host.isVisible('summary')) await host.click('summary')
       await shot('entry')
       await host.click('#lanHost')
       await host.waitForURL(local + '/')
     } else await host.goto(local)
+    await host.click('#modeFriends')
     await host.waitForSelector('#lan.local')
     await host.click('#explore')
     const code = await host.innerText('#roomcode')
@@ -103,10 +105,12 @@ async function readQR(locator) {
     // Join by address and code in a separate room.
     await host.goto(local + '/')
     await host.reload()
+    await host.click('#modeFriends')
     await host.click('#explore')
     const second = await host.innerText('#roomcode')
     if (regular) {
       await peer.goto(regular)
+      await peer.tap('#modeFriends')
       await peer.tap('#lan')
       if (await peer.isVisible('summary')) await peer.tap('summary')
       await peer.fill('#lanAddress', 'https://example.org/')
@@ -119,6 +123,7 @@ async function readQR(locator) {
       await peer.goto(lanOrigin + '/')
       await peer.reload()
     }
+    await peer.tap('#modeFriends')
     await peer.fill('#invite', second)
     await peer.tap('#join')
     assert.equal(await peer.innerText('#roomcode'), second)

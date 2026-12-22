@@ -30,7 +30,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     legacy.searchParams.set('chapter','1')
     legacy.searchParams.set('lang','zh')
     await p.goto(legacy.href)
-    await p.waitForSelector('#explore')
+    await p.waitForSelector('#modeSolo')
     assert.equal(new URL(p.url()).search,'?lang=zh')
     assert.equal(await p.locator('#create').count(),0)
     assert.doesNotMatch(await p.innerText('.home'), /剧情冒险|第一章|第二章/)
@@ -38,9 +38,9 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
     await p.tap('#journal', { trial: true })
     await p.setViewportSize({ width: 667, height: 375 })
     await shot('home-wide')
-    await p.tap('#explore', { trial: true })
+    await p.tap('#modeSolo', { trial: true })
     await p.setViewportSize({ width: 320, height: 568 })
-    await p.tap('#explore')
+    await p.tap('#modeSolo')
     await p.waitForSelector('#solo')
     // Each slot has its own look. Verify that the full figure fits even at the
     // highest point of a step, and that the two story portraits are distinct.

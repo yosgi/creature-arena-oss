@@ -434,10 +434,24 @@ function guard(fn) {
     return null
   }
 }
+const onPad = [false, false]
+const busy = raw => !!(raw.x || raw.y || Object.values(raw.held).some(Boolean))
 function step(now) {
   const pads = bindPads(now)
-  const raws = [0, 1].map(i => (pads[i] ? readPad(pads[i]) : readKeys(KEYS[i])))
-  raws.forEach((r, i) => { if (!pads[i] && (r.x || r.y || Object.values(r.held).some(Boolean))) keyboardAt[i] = now })
+  // 手柄和键盘都能操作自己的座位，谁在动就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应。
+  const raws = [0, 1].map(i => {
+    const keys = readKeys(KEYS[i])
+    if (!pads[i]) onPad[i] = false
+    if (busy(keys)) {
+      keyboardAt[i] = now
+      onPad[i] = false
+    } else if (pads[i]) {
+      const raw = readPad(pads[i])
+      if (busy(raw) || now - keyboardAt[i] > 10000) onPad[i] = true
+      if (onPad[i]) return raw
+    }
+    return keys
+  })
   taps.clear()
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
@@ -448,8 +462,8 @@ function step(now) {
     a.sharedBattle(secondSound.battle)
   }
   const p1 = input(0, raws[0], now), p2 = input(1, raws[1], now)
-  if (a) guard(() => a.input(p1, !!pads[0]))
-  if (b) guard(() => b.input(p2, !!pads[1]))
+  if (a) guard(() => a.input(p1, onPad[0]))
+  if (b) guard(() => b.input(p2, onPad[1]))
   // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait

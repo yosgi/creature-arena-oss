@@ -1,4 +1,4 @@
-import { CODE, couchReadyLine, saveLabel, saveMode, savesFor } from './modes.js'
+import { CODE, couchReadyLine, pageUrl, saveLabel, saveMode, savesFor } from './modes.js'
 import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './popup.js'
 import * as field from './field.js'
 import * as art from './art.js'
@@ -477,6 +477,13 @@ function openPanel(contents) {
   dialog.showModal()
   return dialog
 }
+function resumed() {
+  if (couchSeat !== 1 || parent === window) return
+  const url = new URL(parent.location.href)
+  if (!url.searchParams.has('resume')) return
+  url.searchParams.delete('resume')
+  parent.history.replaceState(null, '', url)
+}
 // 整个同屏页换成单人页，用网址里的房间号继续。
 function leaveCouch() {
   const id = code
@@ -484,7 +491,7 @@ function leaveCouch() {
   const old = ws
   ws = null
   old?.close()
-  if (couchSeat === 1) parent.location.assign('./#' + id)
+  if (couchSeat === 1) parent.location.replace(pageUrl('./', parent.location.search) + '#' + id)
 }
 function networkMenu() {
   if (lanOrigin) {
@@ -552,7 +559,7 @@ $('leave').onclick = () => {
 function home() {
   if (couchSeat === 2) {
     ui.innerHTML = '<section class="center card stack couch-wait"><h2>2P</h2>' + (refused
-      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。请 1P 点「离开」，再开始新冒险。</small></section>'
+      ? '<p>' + refused + '</p><small>这份存档 2P 进不来。1P 点「离开」回到选模式，点「继续冒险」就能接着玩；想两个人同屏，请开始新冒险。</small></section>'
       : '<p>等 1P 选好存档或开新冒险，这边会自动加入。</p><small>插上第二个手柄后按任意键即可接管 2P。</small></section>')
     return
   }
@@ -580,12 +587,12 @@ function home() {
   })
   on('explore', () => connect(''))
   on('resume', () => resume(prior))
-  on('modes', () => parent.location.assign('./'))
+  on('modes', () => parent.location.assign(pageUrl('./', parent.location.search)))
   on('modeSolo', () => {
     mode = 'solo'
     connect('')
   })
-  on('modeCouch', () => location.assign('./couch.html'))
+  on('modeCouch', () => location.assign(pageUrl('./couch.html', location.search)))
   on('modeFriends', friendsMenu)
 }
 // 手机上两个人挤不下一块屏幕，不给同屏双人。
@@ -594,7 +601,7 @@ function canCouch() {
 }
 // 同屏双人的存档要回到同屏页，2P 才能一起进来。
 function resume(id) {
-  if (!couchSeat && canCouch() && saveMode(id, rawGet) === 'couch') location.assign('./couch.html?resume=' + id)
+  if (!couchSeat && canCouch() && saveMode(id, rawGet) === 'couch') location.assign(pageUrl('./couch.html', location.search, { resume: id }))
   else connect(id)
 }
 function friendsMenu() {
@@ -606,7 +613,7 @@ function friendsMenu() {
       btn('explore', lanOrigin ? '创建局域网房间' : '创建房间', 'gold') +
       '<div class="row"><input id="invite" maxlength="8" autocomplete="off" placeholder="好友邀请码" aria-label="邀请码">' +
       btn('join', '加入房间') + '</div>' +
-      (roomUrl ? '' : btn('lan', lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机', 'lite')),
+      (roomUrl ? '' : btn('lan', lanOrigin ? '局域网直连' : roomRoute ? '局域网优先' : '局域网联机', lanOrigin ? 'lite local' : 'lite')),
   )
   const go = (id) => {
     dlg.close()
@@ -676,7 +683,12 @@ function connect(id) {
     if (socket !== ws || stale) return
     if (route && !route.accept(data)) return
     if (data.error) {
-      if (couchSeat === 2) refused = data.error
+      resumed()
+      if (couchSeat === 2) {
+        refused = data.error
+        // 另一个位置在别人手里：是联机存档，选模式页的「继续冒险」会直接用联机页打开它。
+        if (data.error.includes('已满') && !saveMode(id, rawGet)) try { localStorage.setItem('wild.mode.' + id, 'friends') } catch {}
+      }
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
       reset()
       toast(data.error)
@@ -687,6 +699,9 @@ function connect(id) {
       const verdict = build.decide(clientBuild, data.build, session())
       if (verdict.action !== 'ok') return outdated(verdict, socket)
       build.settle(data.build, session())
+      resumed()
+      // 选了单人、还没出发就刷新或离开：回来仍是单人准备页。
+      if (!id && mode === 'solo') remember('wild.mode.' + data.code, 'solo')
       me = data.seat
       code = data.code
       if (nickRoom !== code) {
@@ -722,7 +737,8 @@ function connect(id) {
       if(state.saved && (!old?.saved || old.scene.kind!=='field')){
         const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
         remember('wild.saves',[code,...records].slice(0,20).join(','))
-        if (couchSeat !== 2) remember('wild.mode.' + code, state.solo ? 'solo' : couchSeat ? 'couch' : 'friends')
+        // 同屏不记：2P 进去过就有钥匙（saveMode）。只从同屏页打开过、2P 没进去的联机存档不能算同屏（评审 B1）。
+        if (state.solo || !couchSeat) remember('wild.mode.' + code, state.solo ? 'solo' : 'friends')
       }
       const keys=new Set(state.scene.wild.map(m=>m[1]))
       for (const p of state.players) keys.add(p.lead)
@@ -839,7 +855,7 @@ function lobby() {
     nick = p.name
   }
   // 从标题页选了单人冒险：不谈邀请和准备，选好训练家就出发。
-  const alone = mode === 'solo' && state.canSolo
+  const alone = !couchSeat && state.canSolo && (mode === 'solo' || saveMode(code, rawGet) === 'solo')
   const inviting = lanOrigin && state.canSolo && !alone
   panel(
     (alone || couchSeat ? '' : '<div class="invite">' +
@@ -2140,14 +2156,9 @@ async function boot() {
   if (/^[A-Z2-9]{8}$/.test(room)) connect(room)
   else {
     home()
-    // 标题页点了同屏双人的存档：同屏页打开后 1P 直接继续它。只用一次，之后刷新、离开都回到同屏标题。
+    // 标题页点了同屏双人的存档：同屏页打开后 1P 直接继续它。进了房间（或被拒绝）才去掉参数，旧版页面自己刷新时不会丢。
     const id = couchSeat === 1 && parent !== window ? new URL(parent.location.href).searchParams.get('resume') || '' : ''
-    if (CODE.test(id)) {
-      const url = new URL(parent.location.href)
-      url.searchParams.delete('resume')
-      parent.history.replaceState(null, '', url)
-      connect(id)
-    }
+    if (CODE.test(id)) connect(id)
   }
 }
 boot()
