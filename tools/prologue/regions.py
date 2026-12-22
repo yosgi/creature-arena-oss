@@ -50,7 +50,8 @@ ZONES = [
     dict(id='white_sand', name='白沙滩', seed=10, density=3.4, stone=True, coast=True,
          wild=(2,5), sign=(32,21)),
     dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True, shape='inlet',
-         wild=(2,5), sign=(32,21), night_rare=True),
+         wild=(2,5), sign=(32,21), night_rare=True, layout='village',
+         landmarks=[(45,28,'bay_hut'),(51,28,'bay_hut'),(57,28,'bay_hut'),(43,35,'bay_hut'),(59,34,'bay_hut')]),
     # ---- 第一章（M1）：枫树林、果园坡、枫桥镇。见 docs/content_expansion_plan.md「M1 · 第一章收尾」。----
     #   chapter    所属章节（大地图、手记、路牌说明会用到）
     #   grid       大地图上的格子（列, 行）。家乡 12 片按下标排在 0..3 × 0..2，新区域写在外面
@@ -393,6 +394,56 @@ def railyard(rows,pave):
         pave(x,22)
 
 
+# 沉船湾的渔村（bay_story.py）：这一片不刷野生伙伴；井、晾鱼架占的格子；栈桥从岸边伸进海里。
+VILLAGE = (40,25,61,37)
+VILLAGE_WELL = (51,32)
+VILLAGE_RACKS = ((54,33),(55,33))
+VILLAGE_PIER = [(47,y) for y in range(36,41)]
+
+
+def village(rows,pave):
+    """沉船湾东边的渔村：北面三间木屋朝着街，南面两间夹着一个小海湾，暴鲤龙就在海湾里。
+    海湾一直凹进村子中间，站在村口也能同时看到它和房子。"""
+    x0,y0,x1,y1=VILLAGE
+    for y in range(y0,y1+1):
+        for x in range(x0,x1+1):
+            if rows[y][x]!='=' and not (x<=42 and y<=26):
+                rows[y][x]='.'
+    # 从中央路口往东的村路，连着街和每间屋子的门口。
+    for x in range(36,60):
+        pave(x,30)
+    for x in range(44,50):
+        pave(x,31)
+    for x,y in ((45,29),(51,29),(57,29),(43,36),(44,36),(45,36),(46,36),(59,35),(47,32),(47,33),(47,34),(47,35),
+                (56,31),(56,32),(56,33),(56,34),(56,35),(57,35),(58,35)):
+        pave(x,y)
+    # 小海湾和村子南边的海。
+    for y in range(35,HEIGHT-2):
+        for x in range(46,57):
+            if y>=38 or x>=49+(y==35) and x<=55-(y==35):
+                rows[y][x]='~'
+    for x in range(41,46):
+        for y in range(39,42):
+            rows[y][x]='~'
+    for x,y in ((46,37),(48,37),(48,36),(56,37),(57,38),(57,39),(57,40),(58,40)):
+        rows[y][x]='~'
+    # 断桅斜插在沙嘴边上，笼子挂在它下面的水里。
+    for x,y in ((37,38),(38,38),(39,38),(40,38),(38,39),(39,39),(40,39)):
+        rows[y][x]='.'
+    # 东岸的沙地，木桶放在这儿。
+    for x in range(58,62):
+        for y in range(36,40):
+            rows[y][x]='.'
+    # 西滩：网铺在水边的沙地上。
+    for x in range(16,24):
+        for y in range(33,36):
+            rows[y][x]='.'
+    for x,y in VILLAGE_PIER:
+        rows[y][x]='+'
+    for x,y in (VILLAGE_WELL,*VILLAGE_RACKS):
+        rows[y][x]='#'
+
+
 def canals(rows,pave):
     """雾港古城：两条南北向的运河（第 18～19 列、第 44～45 列）通到南边的海，几座石桥连着两岸；
     中间是会馆前的石板广场。桥都在路面上，任何一岸都走得到。"""
@@ -508,6 +559,8 @@ def landscape(z):
         canals(rows,pave)
     elif ZONES[z].get('layout')=='belfry':
         belfry(rows,pave)
+    elif ZONES[z].get('layout')=='village':
+        village(rows,pave)
     if ZONES[z].get('layout') in ('canals','belfry') or ZONES[z]['id']=='ranch':
         x,y=ZONES[z]['sign']
         rows[y][x]='.'  # 广场上、牧场去奶酪坊的小路边，为石碑留一个草地基座。
@@ -540,6 +593,8 @@ def landscape(z):
                 row[x]='R'
             elif kind in '.,':
                 if z==TOWN and (hypot(x-32,y-24)<=5.5 or (x in MEADOW_COLUMNS and y in MEADOW_ROWS)):
+                    continue
+                if ZONES[z].get('layout')=='village' and VILLAGE[0]<=x<=VILLAGE[2] and VILLAGE[1]<=y<=VILLAGE[3]+3:
                     continue
                 sites.append(center(x,y))
     return dict(rows=[''.join(r) for r in rows],buildings=buildings,gates=GATES[z],fences=FENCES if z==TOWN else []),sites

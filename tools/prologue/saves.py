@@ -168,7 +168,7 @@ def checkpoint(r):
 
 
 EXPANDED_GYMS = {Z(r) for r in GYM_ROOMS if r!='room.wind_gym'}
-REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge'))}
+REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor','clock_district','maple_bridge','ranch','wind_stones','deepwood','thunder_gorge','shipwreck_bay'))}
 
 def town_walkable(pos,z=TOWN):
     """旧存档的位置落在新门面上时，换到最近的可走格。"""

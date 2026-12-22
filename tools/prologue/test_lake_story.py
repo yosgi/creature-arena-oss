@@ -226,7 +226,7 @@ class Starfall(unittest.TestCase):
             z=f.players[0]['region']
             if goal['id']=='lost_pup' and goal['z']==z:break
             if goal['z']==z:
-                key=next(k for k,steps in STEPS.items() if goal['id'] in steps)
+                key='bay' if goal['id']=='bay_aunt' else next(k for k,steps in STEPS.items() if goal['id'] in steps)
                 order.append(key)
                 f.flags[key]='done'
                 continue

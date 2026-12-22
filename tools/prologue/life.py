@@ -28,7 +28,7 @@ PEOPLE = [
      '小羊总往西边跑。风车底下那条小路，连它都知道。', '嘘。铃铛都裹好了，让它们睡会儿吧。'),
     ('青禾', 11, (Z('room.herbalist'),7,4), (Z('ranch'),40,28),
      '打赢了，它会趴一会儿。别发呆，赶紧投球。', '这些捣碎的叶子，闻着像不像下过雨的森林？'),
-    ('砾子', 13, (Z('room.wreck_hold'),3,4), (Z('shipwreck_bay'),35,28),
+    ('砾子', 13, (Z('room.wreck_hold'),3,3), (Z('shipwreck_bay'),35,28),
      '我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。', '船往下沉的时候，那只铜钟还响了一下。'),
     ('石伯', 12, (Z('room.miner_shelter'),7,4), (Z('moonview_cave'),38,27),
      '避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。', '从这儿出去闻到海腥味，别慌。那头就是沉船湾。'),
@@ -191,7 +191,7 @@ class Life:
             f.notice(j,'天亮了。' if hour==8 else '镇上的灯亮了。')
 
     def speak(self,f,i,n,counter):
-        if not counter and f.tide_talk(i,n):return
+        if not counter and (f.tide_talk(i,n) or f.bay_talk_to(i,n)):return
         if not counter and n == HERDER and FRAUD in f.flags:
             f.tide_open(i, SHEEP)
             return

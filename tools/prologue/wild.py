@@ -52,11 +52,14 @@ from lake_story import LakeStory, LAKE, FIRST as LAKE_FIRST
 from ranch_story import RanchStory, FRAUD, HUT, RETURN
 # 牧场的日常小故事：三间小屋、四位住户（ranch_life.py）。
 from ranch_life import RanchLife
+# 沉船湾：烧起来的渔村（bay_story.py）。
+from bay_story import BayStory, PANELS as BAY_PANELS, BAY
 
 assert NAMES == [name for name,_ in HABITATS]
 # Elites and legends stay secret until found, so the static index carries only what the client needs.
 PUBLIC_SPOTS={k:{f:v[f] for f in ('id','z','kind','name') if f in v} for k,v in SPOTS.items()}
 PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=TOWN) for k in STORY_SPOTS})
+PUBLIC_SPOTS.update({k:dict(id=k,kind='story',z=BAY) for k in BAY_PANELS})
 WORLD = dict(catalog=CATALOG,formStats=FORM_STATS,statGrowth=GROWTH,skills={k:ability(k) for k in FORMS},spots=PUBLIC_SPOTS,tracks=TRACKS,items=ITEMS, shops=[n+OUTDOORS for n in GOODS], zones=NAMES, parents=[r[0] for r in ROOMS], rooms=[r[4] for r in ROOMS], names={k:FORMS[k] for k in FAMILY},
              forms=FORMS, tile=TILE, links=[[z,g['to']] for z in range(OUTDOORS)
              for g in GATES[z] if z < g['to'] < OUTDOORS])
@@ -176,7 +179,7 @@ def calm_spot(z, spot):
     return not near_gate(z, x, y, GATE_CLEARANCE)
 
 
-class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory):
+class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterThree, ChapterFour, ChapterFive, TideStory, RanchStory, RanchLife, LakeStory, BayStory):
     def __init__(self, players, solo, seed=None):
         self.players, self.solo = players, solo
         self.rng = Random(seed)
@@ -228,6 +231,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_tide_story()
         self.init_lake()
         self.init_ranch()
+        self.init_bay()
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
@@ -481,6 +485,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_reveal(i)
         if done and done.get('lakeStory'):
             self.tide_open(i,done['lakeStory'])
+        if done and done.get('bayStory'):
+            self.bay_after_result(i,done['bayStory'])
         if done and done.get('ranchStory'):
             self.ranch_flee()
             self.tide_open(i, RETURN)
@@ -618,7 +624,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             revealed = self.story_regions()
             walls.update((g['x'],g['y']) for g in GATES[z]
                          if g['kind']=='gate' and not self.gate_open(z,g['to'],revealed))
-        return walls
+        return walls | self.bay_walls(z)
 
     def interact(self,i,value):
         p=self.players[i]
@@ -765,6 +771,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if not self.gate_open(self.players[i]['region'],z):
             self.stop(i)
             return
+        if self.bay_hold_shut(z):
+            self.stop(i)
+            return self.notice(i,'黑衣人守着舱口，不让人进去。')
         lake_entry = self.players[i]['region'] == Z('ranch') and z == LAKE
         leaving = self.players[i]['region'] == TOWN and z == Z('windmill_meadow')
         for seat in ([0,1] if self.solo else [i]):
@@ -785,7 +794,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.tide_open(i, 'tide_departure')
 
     def act(self,i,action,value):
-        if self.lake_rides[i]:
+        if self.lake_rides[i] or self.bay_held(i):
             return
         if action == 'run':
             # 「一直跑」是个人设置，对战中也能改。带布尔值时直接设定（客户端按本地记住的设置同步），否则切换。
@@ -1029,8 +1038,9 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.tick_ch4()
         self.tick_ch5()
         self.tick_lake()
+        self.tick_bay()
         for i,p in enumerate(self.players):
-            if self.lake_rides[i]:
+            if self.lake_rides[i] or self.bay_held(i):
                 continue
             x,y = p['pos']
             z=p['region']

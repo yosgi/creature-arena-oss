@@ -179,7 +179,7 @@ class Signposts:
         # 本章区域里先指本章的目标；都没有再按家乡 → 第一章 → 第二章 → 第三章 → 第四章 → 第五章。
         k = ch5[0] if ch5 and chapter == 5 else ch4[0] if ch4 and chapter == 4 else ch3[0] if ch3 and chapter == 3 \
             else ch2[0] if ch2 and chapter == 2 else ch1[0] if ch1 and chapter else None
-        k = self.ranch_goal(home) or self.lake_goal(i, home) or k or self.tide_goal(i)
+        k = self.ranch_goal(home) or self.lake_goal(i, home) or self.bay_goal_here(home) or k or self.tide_goal(i)
         revealed = self.story_regions()
         left = [k for k in GOALS if not self.goal_done(i, k)]
         # 先指地图上已经露出来的地方：指着还没露出来的，玩家只会看到「没有新线索」。
@@ -204,6 +204,10 @@ class Signposts:
         step = next((n for n in STEPS.get(k, []) if n not in self.flags and n in SPOTS), None)
         if step and k not in self.flags and self.seen[i].get(k) != '胜利' and not (k=='road' and self.tide_story['active'] and 'meadow_met' not in self.flags):
             s = SPOTS[step]
+        if k == 'bay':
+            # 沉船湾：先指村口的海生婶，再指没救的那一处（bay_story.bay_goal）。
+            step = self.bay_goal()
+            s = dict(SPOTS[step['id']], **step)
         out = dict(id=s['id'], name=s['name'], z=s['z'], x=s['x'], y=s['y'])
         z = self.players[i]['region']
         if z != s['z']:
