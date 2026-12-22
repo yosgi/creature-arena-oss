@@ -13,7 +13,9 @@ export function mount(transmit,sound,a,i) { send=transmit; beep=sound; art=a; id
 export const active=()=>!!(play||ride)
 export const playing=()=>!!play
 // 提示里写的 A / B / X / Y，换成这位玩家手上真正要按的。
-export const keyed=text=>sayKeys(text,k=>actionKey(k,couch(),onPad()))
+// 触屏没有按键，接受按钮又被面板盖着：告诉他先离开。
+const touchOnly=()=>!onPad()&&!couch()&&matchMedia('(pointer:coarse)').matches
+export const keyed=text=>touchOnly()?text.replace('按 Y 接受','离开小活动就能接受'):sayKeys(text,k=>actionKey(k,couch(),onPad()))
 export function steer(dx) { steerX=dx }
 const now=()=>performance.now()/1000
 // 面板自己的时钟：只往前走，最多比最近一次快照快 0.4 秒。
