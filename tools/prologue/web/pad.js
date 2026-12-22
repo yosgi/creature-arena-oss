@@ -18,6 +18,14 @@ export function keyName(key) {
   if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
   return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
 }
+// 单人用键盘打战斗：E 换人（A）、Q 护盾（B）、F / R 出另外两张牌，空格放绝招。
+export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
+const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: '空格', Start: '' }
+export function battleKey(key) {
+  const root = globalThis.document?.documentElement
+  if (!root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch) return keyName(key)
+  return SOLO_BATTLE[key] ?? key
+}
 // 不走焦点、直接按键的面板（枫桥镇的小活动）：手柄写 A / B / X / Y；同屏的座位（1、2）用键盘时写各自真正要按的；
 // 单人键盘写 E / Esc / F / Y（game.js 的 onkeydown）。左右不写。
 export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ? '' :

@@ -73,6 +73,21 @@ class ModeFunctions(unittest.TestCase):
                 self.assertIn({'Tab': "'Tab'", '回车': "'Enter'"}.get(shown, "'Key%s'" % shown), codes, (seat, name))
 
 
+@unittest.skipUnless(shutil.which('node'), 'node 不可用')
+class SoloBattleKeys(unittest.TestCase):
+    def test_cards_show_the_key_that_really_plays_them(self):
+        code = ("import * as p from '"+(WEB/'pad.js').as_uri()+"'\n"
+                "const root=(couch,pad)=>({dataset:couch?{couch}:{},hasAttribute:k=>k==='data-gamepad'&&pad})\n"
+                "const see=(couch,pad)=>{globalThis.document={documentElement:root(couch,pad)};return ['A','B','X','Y'].map(p.battleKey).join('')}\n"
+                "console.log(JSON.stringify([see('',false),see('',true),see('1',false),see('2',false),p.BATTLE_KEYS]))")
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        solo, onpad, one, two, keys = json.loads(done.stdout)
+        self.assertEqual([onpad, one, two], ['ABXY', 'FGRT', 'KLIO'])
+        # 牌面上写的键，按下去就是那张牌：A 换人、B 护盾不变。
+        self.assertEqual([keys[k.lower()] for k in solo], ['a', 'b', 'x', 'y'])
+
+
 class ModeWiring(unittest.TestCase):
     def test_title_offers_all_modes(self):
         self.assertIn('/modes.js', FILES)

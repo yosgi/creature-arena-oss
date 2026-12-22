@@ -1381,6 +1381,7 @@ window.onkeydown = (e) => {
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
+  if (battleKeyDown(e, k)) return
   if (field.storyActive()){
     e.preventDefault();if(!e.repeat)field.storyKey(k);return
   }
@@ -1669,6 +1670,12 @@ const engine = (window.prologueEngine = {
   ready(source) {
     if (source !== this.frame?.contentWindow) return
     this.loaded = true
+    // 点过战场之后焦点留在战场窗口里：按键照样转给这一页，不然打完回到地图也走不动。
+    if (!couchSeat && !source.keysShared) {
+      source.keysShared = true
+      source.addEventListener('keydown', e => { releasePad(); window.onkeydown?.(e) }, true)
+      source.addEventListener('keyup', e => window.onkeyup?.(e), true)
+    }
     this.completeLoad()
     this.push({ mute: !enabled })
     this.mixAudio()
@@ -1701,7 +1708,7 @@ const engine = (window.prologueEngine = {
     if (this.loaded)
       this.frame.contentWindow.arenaPad?.({
         nav: input.nav, ...input.press, hint: input.hint || '', color: couchSeat === 2 ? '8fe6ff' : 'ffe27a',
-        names: Object.fromEntries(['A', 'B', 'X', 'Y', 'LB'].filter(k => pad.keyName(k) !== k).map(k => [k.toLowerCase(), pad.keyName(k)])),
+        names: Object.fromEntries(['A', 'B', 'X', 'Y', 'LB'].filter(k => pad.battleKey(k) !== k).map(k => [k.toLowerCase(), pad.battleKey(k)])),
       })
   },
   sync({ fight, frame }) {
@@ -1813,6 +1820,7 @@ const engine = (window.prologueEngine = {
     $('loading').classList.toggle('countdown', visible)
     this.behind(msg)
     this.showFrame(visible)
+    if (visible) battleKeyHint()
     $('game').classList.toggle('combat', visible)
     if (document.body.dataset.sharedBattle === '1') {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
@@ -1829,6 +1837,24 @@ const warmEngine = {
   fighting: () => !!state?.fight,
 }
 const warm = createWarmup(warmEngine)
+// 单人用键盘出牌：和手柄走同一条路，牌面标出真正的键。触屏和手柄不受影响。
+let keyHintFor = null
+const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.frame?.classList.contains('active') &&
+  !document.documentElement.hasAttribute('data-gamepad') && !document.documentElement.hasAttribute('data-touch')
+function battleKeyHint(again) {
+  if (!keysPlay() || (!again && keyHintFor === state.fight.id)) return
+  keyHintFor = state.fight.id
+  engine.pad({ press: {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+}
+function battleKeyDown(e, k) {
+  const key = pad.BATTLE_KEYS[k], nav = { arrowleft: 'left', arrowright: 'right' }[k]
+  if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
+  e.preventDefault()
+  if (e.repeat) return true
+  battleKeyHint(true)
+  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+  return true
+}
 // 普通网页自己读手柄。同屏座位只收 couch.js 分配的输入，避免一只手柄控制两人。
 let activePad = null, controls = null
 function pollPad(now) {
@@ -1866,6 +1892,7 @@ function releasePad() {
   }
   padSneakOff()
   if (padArenaHint) engine.pad({ press: {} })
+  if (padArenaHint) keyHintFor = null
   padArenaHint = ''
   pad.clear()
   padBadges(false)
