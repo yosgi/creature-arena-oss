@@ -11,6 +11,8 @@ from math import dist
 from regions import OUTDOORS, TOWN, center
 
 PHOTO_FLAG = 'tide_photo'
+# 沉船底舱捡到的那张旧照（bay_story.PHOTO；这里不导入，免得绕圈）。
+BAY_PHOTO = 'bay_photo'
 LEAD, PRINT, OLD = 'dragon_photo', 'dragon_print', 'old_photo'
 # 只有面板、不占地图格子的两段；OLD 是灯塔里的真实地点（journey.SPOTS）。
 PHOTO_PANELS = {LEAD, PRINT}
@@ -129,6 +131,8 @@ class DragonPhoto:
                 fed='give' in self.tide_story['choice']))
             for seat in ([0] if self.solo else [0, 1]):
                 self.record(seat, NOTE)
+            if BAY_PHOTO in self.flags:
+                self.bay_keep_photo()       # 先捡到底舱的旧照、后拍合照：补上「夹在同一页」
             self.want_save = True
             j = 1-i
             if not self.solo:

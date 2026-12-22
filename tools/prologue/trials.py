@@ -22,10 +22,10 @@ ALLY_POWER=1.4
 # 各地点的 coop_health（代替 COOP_HEALTH）。单只首领对两支队伍时胜负很陡：同一个倍率下有的地点全输、有的全赢，
 # 所以逐个地点按 balance_report.py --battles 的网格结果取到合作胜率约五到七成的位置（见提交说明里的数据）。
 COOP_TUNING={
-    'bay':1.15,'school':2.05,'bridge':1.45,'village':6.5,'road':0.9,'tide':1.55,'wind':1.95,'hollow':2.8,
+    'bay':1.4,'school':2.05,'bridge':1.45,'north_bird':2.0,'village':1.8,'road':0.9,'tide':1.55,'wind':1.95,
     'raikou':1.9,'entei':1.5,'suicune':1.35,'mew':1.55,'ho-oh':1.6,'maple':0.55,'sandstone':2.2,'deepwood':3.7,
     'stele':2.2,'elderheart':1.85,'fog_gym':1.95,'clocktower':2.5,'fog_swarm':1.75,'canyon_gym':1.2,'no07':2.35,
-    'thundrel':1.95,'afeng':4.0,'tower_owl':8.0,'switchyard':5.5,'hound':2.6,'tide_rematch':1.55,'wind_rematch':1.4,
+    'thundrel':1.95,'tower_owl':8.0,'switchyard':5.5,'hound':2.6,'tide_rematch':1.55,'wind_rematch':1.4,
 }
 
 
@@ -102,7 +102,7 @@ def difficulty(field, i, form, level, *, health=1, strength=1, site=None, coop=F
 class Trial:
     def __init__(self,field,host,spot,team):
         self.site=spot
-        self.locked_gym = spot['kind']=='gym' and spot['id']!='afeng'
+        self.locked_gym = spot['kind']=='gym'
         self.host=host
         self.duel=spot['kind']=='duel'
         self.coop=not self.duel and team
@@ -126,12 +126,14 @@ class Trial:
         if self.coop:
             # 两名训练家已经互相支援：不发伙伴牌，场上每人只有一只主战（换人照常）。
             self.game.spec['partner_cards']=False
-        if spot.get('scripted_defeat'):
-            self.game.spec['scripted_defeat'] = True
+        if spot.get('stand'):
+            # 剧情战：打不倒对面，撑到援军来一起把它逼退（scripts/battle/story_stand.gd）。援军不进任何人的队伍。
+            form,level=spot['stand']
+            self.game.spec['stand']=unit(opponent(form,level))
         if not self.duel:
             if spot.get('terrain') and not field.helped(spot['id']):
                 self.game.spec['terrain']=spot['terrain']
-            if spot['kind'] in ('boss','legend'):
+            if spot['kind'] in ('boss','legend') and not spot.get('stand'):
                 self.game.spec['phase']=spot['terrain']
                 # 第三章碑王：念过碑文（helped）以后，半血阶段换成 calm 的场地（neutral = 晴天，不再起沙暴）。
                 if spot.get('calm') and field.helped(spot['id']):

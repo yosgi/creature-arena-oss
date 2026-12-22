@@ -161,9 +161,9 @@ FAR = '雾太浓，看不见同伴在哪儿。'
 # 手记的人物页用：moments 是 (flags 的键, 经历)，或者 (键, 值, 经历)，只看已有的 flags，不另存东西。
 # look 是数字时是人物外观，是文字时是伙伴的形态。栖婆婆的画像是单独画的（web/fog_art.js 的 grannyPortrait）。
 CARDS = {
-    'qi_popo': dict(name='栖婆婆', look=KEEPER_LOOK, zone='fog_harbor', line='听见我拿指甲敲两下梳背，它就知道是我来了。', moments=[
+    'qi_popo': dict(name='栖婆婆', look=KEEPER_LOOK, zone='fog_harbor', line='敲两下梳背，它就知道是我来了。', moments=[
         (HEARD[GRANNY], '在雾林边上喊了雾面狐半天，把旧梳子交给了你们。'),
-        (END, STRAIGHT, '靠着桥栏睡着了，雾面狐枕着她的膝盖。醒来以后，它跟她一起回了会馆。'),
+        (END, STRAIGHT, '靠着桥栏睡着了，雾面狐枕着她的膝盖。醒来后，它跟她一起回了会馆。'),
         (END, DETOUR, '没能等到雾面狐回来。会馆的名册上，都是她一笔一笔写的字。'),
     ]),
     'fog_weezing': dict(name='双弹瓦斯', look='weezing', zone='fog_woods', line='往里躲，跟紧前面的。', moments=[

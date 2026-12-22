@@ -2,6 +2,7 @@ import { COUCH_KEYS } from './pad.js'
 import { dress, hop } from './speakers.js'
 // 同屏双人的合并对话：两人在看同一段对话时，主机（couch.js）把两边的对话框合成屏幕底部正中的一个。
 // 两边的对话仍各自留着（只是藏起来），翻页、选择照旧走各自的代码；这里只决定能不能合、对方按了之后这边跟着做什么，再把内容画出来。
+import { GRUNTS } from './bay.js'
 
 // 两边的对话能不能合成一个。能合时返回现在该停在第几步（两边取靠后的那个），不能合返回 -1。
 // rows：每页「谁说的 + 内容」；stage：第几步（选项在最后一页之后另开一步的，会等于页数）；ends：最后的选项。
@@ -20,6 +21,9 @@ export function sharedStage(a, b) {
 // 只有影响两个人的才一起算；花自己的东西、开自己的对战、伙伴归自己的，都不能替对方选。
 const TOGETHER = {
   dismiss: 'same', continue: 'same', more: 'same', coop: 'close',
+  lift: 'same', give_photo: 'same',
+  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
+  'valley_memory:truth': 'same', 'valley_dawn:join': 'close', 'valley_dawn:later': 'same',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
   // 城外雾林：走哪条路、找到脚印和雾面狐，都是两个人的事。
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
@@ -103,6 +107,7 @@ export function createTalk(press) {
 // 名字和地点对不上的人：在哪个地点、用哪个外观画的（life.js 的 landmarks）。其他人按地点的名字找。
 const CAST = {
   阿响: ['ranch_fraud', 8], 小芒: ['ranch_fraud', 9], 路过的旅人: ['ranch_fraud', 9], 黑衣人: ['lake_net', 14],
+  木伯: ['north_soup', 6], 暖婆婆: ['north_soup', 13], // 热汤桌边的几位
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
 }
 const HERDER = ['阿牧', '@12'] // 跟在玩家身后的阿牧（trip.escorts）
@@ -121,6 +126,8 @@ export function watchCast(art, talks = []) {
   const seen = []
   const lens = Object.create(art, {
     talking: { value: true },
+    // 自己画人的模块（valley.js）直接报名字。
+    cast: { value: (name, x, y, top) => { seen.push({ name, x, y, top }) } },
     hero: { value: (look, x, y, ...rest) => { seen.push({ look, x, y, top: y - 30 }); return art.hero(look, x, y - lift(talks, x, y - 30), ...rest) } },
     figure: { value: (look, x, y) => { seen.push({ look, x, y, top: y - 32 }) } }, // 不用精灵图、自己画的人（fog_art.js）
     sprite: { value: (key, x, y, face, anim, scale = 1, ...rest) => {
@@ -141,6 +148,8 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   // 居民头上本来就有个小气泡，标在它上面。
   const person = scene.people?.find(p => p[1] === who)
   if (person) return [person[3] * 24 + 12, person[4] * 24 - 29]
+  const own = seen.find(d => d.name && (d.name === who || who === '屋里的人' && d.spot === spot))
+  if (own) return [own.x, own.top]
   const trip = scene.trip, mate = trip?.escorts?.find(e => e[0] === HERDER[1])
   const beside = who === HERDER[0] && mate && escort(mate[1])
   if (beside) return [beside[0], beside[1] - 30]
@@ -159,7 +168,8 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
     const at = near(s, s.kind === 'gym' ? seen.filter(d => d.look !== undefined) : seen, 40)
     if (at) return at
   }
-  const [id, look] = CAST[who] || []
+  // 沉船湾有好几处黑衣人：说话的是正在对话的那一处（bay.js 的 GRUNTS）。
+  const [id, look] = who.startsWith('黑衣人') && GRUNTS[spot] !== undefined ? [spot, GRUNTS[spot]] : CAST[who] || []
   const s = id && spots.find(s => s.id.replace('_rematch', '') === id)
   if (!s) return null
   const drawn = seen.filter(d => d.look === look)

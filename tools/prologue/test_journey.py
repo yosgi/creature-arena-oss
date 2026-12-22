@@ -1,15 +1,16 @@
 import tempfile
 from pathlib import Path
 import unittest
+from random import Random
 from collections import Counter
 from unittest.mock import patch
 from rooms import Room,join,leave
 from test_growth import Peer
 from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
 from encounter import member
-from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START
+from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START,STEPS
 from trials import difficulty
-from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES
+from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
 from field_data import CATALOG,FORM_STATS
 import saves
 
@@ -49,10 +50,13 @@ class Journey(unittest.TestCase):
             self.assertTrue(start == center(s['x'],s['y']) or route(start,center(s['x'],s['y']),s['z'],True),k)
             for form in [s['form'],s.get('ally')]+s.get('bench',[]):
                 if form:self.assertIn(form,FORMS)
+        # 旧第一章的树洞霸主和车站长椅的劲敌战撤掉了。
         # 第二章加了霸主、精英和道馆复赛；第三章加了碑王、4 只精英、千年心木和两座道馆；
         # 第四章加了钟楼停摆、伙伴自愿战（boss 类）、3 只精英和雾港道馆；
         # 第五章加了编号 07、3 只精英、鸣霆和峡谷道馆。
-        for kind,n in [('boss',14),('elite',1),('legend',7),('gym',10)]:
+        # 城外雾林的双弹瓦斯也算 boss。
+        # 北风山加了抢绳子的盔甲鸟（boss 类）。
+        for kind,n in [('boss',15),('elite',1),('legend',7),('gym',9)]:
             self.assertEqual(n,sum(s['kind']==kind for s in SPOTS.values()))
 
     def test_gym_staff_and_leader_loss(self):
@@ -148,23 +152,19 @@ class Journey(unittest.TestCase):
         f.party[0]=[0,1,2]
         self.assertEqual('weak',difficulty(f,0,'blastoise',12))
 
-    def test_bay_both_orders_and_no_double_claim(self):
+    def test_bay_opens_the_tide_road_once(self):
         f=self.f
-        self.do('bay','fight')
-        self.assertIn('terrain',f.fights[0].game.spec)
-        f.finish(0,'A')
-        self.assertNotIn('bay',f.flags)
-        f.act(0,'ok',None)
-        for j in range(3):self.do('net'+str(j),'help',j%2)
-        self.do('bay','help')
-        self.assertIn(0,f.view(1)['trip']['roads'])
-        self.assertEqual(len(f.books[0]),1)
-        self.do('bay','befriend')
-        self.assertEqual(f.books[0][-1]['form'],'gyarados')
-        self.assertEqual(f.life.bags[0]['balls'],9)
+        for k in STEPS['bay']:f.flags[k]='已救出'
         self.do('bay','fight')
         self.assertNotIn('terrain',f.fights[0].game.spec)
-        f.finish(0,'retreat')
+        f.finish(0,'A')
+        self.assertIn('bay',f.flags)
+        self.assertIn(0,f.view(1)['trip']['roads'])
+        # 暴鲤龙留下守村子，不能收服。
+        self.assertFalse(f.bay_visible('bay_west'))
+        self.assertEqual(len(f.books[0]),1)
+        f.act(0,'ok',None)
+        f.players[0].update(region=11,pos=center(32,24))
         f.act(0,'shortcut',0)
         self.assertEqual(f.players[0]['region'],7)
         f.act(0,'shortcut',0)
@@ -182,37 +182,23 @@ class Journey(unittest.TestCase):
             f.life.offset=h*20-f.now
             f.tick_trip()
             self.assertEqual(f.sky,sky)
-        f.players[0]['region']=11
-        self.assertIsNotNone(f.nearest(0,'net1'))
-        f.life.offset=15*20-f.now
-        f.tick_trip()
-        self.assertIsNone(f.nearest(0,'net1'))
 
     def test_solutions(self):
         f=self.f
-        for key in ('stone','timber','bridge','desk','photo','flute','road','well','flowers'):
+        for key in ('flute','road'):
             self.do(key,'help')
-        self.assertNotIn('bridge',f.flags)
-        f.now+=13
-        f.life.offset=20*20-f.now
-        f.tick_trip()
-        self.do('school','help')
-        self.assertTrue(f.open_track('school'))
-        self.assertTrue(f.open_track('bridge'))
         self.assertTrue(f.open_track('road'))
-        self.do('village','keep')
-        self.do('village','reveal',1)
-        self.assertNotIn('village',f.flags)
-        self.do('village','reveal')
-        self.assertTrue(f.open_track('village'))
+        # 赤岩谷的两种选择都会开古道，过程见 test_valley_story.py。
+        for end in ('散去幻境','保留幻境'):
+            f.flags['village']=end
+            self.assertTrue(f.open_track('village'))
 
     def test_boss_retains_form_when_level_is_below_gate(self):
         f=self.f
-        f.seen[0]['school']='胜利'
-        self.do('school','befriend')
-        self.assertEqual(f.books[0][-1]['form'],'gengar')
+        f.add_mon(0,dict(member('magikarp',12,0),form='gyarados'),source='gift')
+        self.assertEqual(f.books[0][-1]['form'],'gyarados')
         mon=f.grow(0,len(f.books[0])-1,dict(key='pichu',rank=0,level=2))
-        self.assertEqual(mon['form'],'gengar')
+        self.assertEqual(mon['form'],'gyarados')
 
     def test_ambush(self):
         f=self.f
@@ -324,6 +310,44 @@ class Journey(unittest.TestCase):
                     self.assertEqual(found,here())
         self.assertTrue(330<=came<=470,came)
 
+    def test_entei_waits_for_the_village_and_one_clear_spell_in_five(self):
+        """炎帝：九尾村子的事了结以后，晴天的白天才来，每段晴天 20%；同一段只掷一次，读档不重掷。"""
+        f=self.f
+        z=Z('red_rock_valley')
+        here=lambda:any(s['id']=='entei' for s in f.locations(z))
+        def sky(n,k):
+            f.now=n*sum(SKY_SPAN)+sum(SKY_SPAN[:k])+SKY_START-f.life.offset+1
+            while f.life.night(f.now):f.now+=20
+            f.start_weather()
+        f.storm_rng.random=lambda:0
+        sky(0,0)
+        self.assertEqual('晴',f.sky)
+        self.assertFalse(here())
+        self.assertNotIn('sun-roll',f.flags)
+        f.flags['village']='散去幻境'
+        sky(1,0)
+        self.assertTrue(here())
+        while not f.life.night(f.now):f.now+=20
+        self.assertFalse(here())
+        sky(1,1)
+        self.assertFalse(here())
+        f.storm_rng=Random(7)
+        came=0
+        for n in range(2,1002):
+            for k in (0,2,4):
+                sky(n,k)
+                self.assertEqual('晴',f.sky)
+                found=here()
+                came+=found
+                f.sky_step=-1
+                f.start_weather()
+                self.assertEqual(found,here())
+        self.assertTrue(500<=came<=700,came)
+
+    def test_entei_keeps_away_from_the_village(self):
+        a,b=SPOTS['entei'],SPOTS['village']
+        self.assertGreater(abs(a['x']-b['x'])+abs(a['y']-b['y']),20)
+
     def test_independent_invites(self):
         f=self.f
         self.do('tide','coop',1)
@@ -391,7 +415,7 @@ class Journey(unittest.TestCase):
             for i in (0,1):g.act(i,dict(rev=g.revision,action='ok',value=dict(name='小'+str(i),look=i)))
             for i in (0,1):g.choose(i,[i])
             self.f=f=g.field
-            self.do('net0','help')
+            self.do('flute','help')
             self.do('tide','fight')
             f.finish(0,'A')
             f.life.bags[0]['balls']=3

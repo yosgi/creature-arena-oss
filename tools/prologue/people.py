@@ -11,7 +11,7 @@
     }
 
 - look：人物外观号；换了衣服的写 (外观号, 衣服)；伙伴写形态名，比如 'ampharos'。
-- zone：regions.Z(...) 给的野外区域下标，决定卡片排在哪儿。
+- zone：野外区域，写区域 ID（'ranch'）或 regions.Z(...) 给的下标都行，决定卡片排在哪儿。
 - flag：flags 里的键，或 facts() 里另外推出来的几种（见下）。
 模块只要有一个类是 wild.Field 的父类，CARDS 就会被收进来，不用在这里登记。
 几个模块写同一个编号：卡片用先收到的那份，moments 接在一起。第一件事发生后卡片才出现。
@@ -21,8 +21,9 @@ from functools import lru_cache
 
 from regions import Z
 
-# 卡片按旅途的先后排：先是开头四段，其余照区域下标。
-ROUTE = [Z(k) for k in ('tide_town', 'windmill_meadow', 'ranch', 'starfall_lake')]
+# 卡片按旅途的先后排：先是故事走过的地图，其余照区域下标。
+ROUTE = [Z(k) for k in ('tide_town', 'windmill_meadow', 'ranch', 'starfall_lake', 'fog_woods', 'shipwreck_bay',
+                         'red_rock_valley', 'mist_pines', 'north_wind', 'maple_bridge')]
 
 
 def collect(modules):
@@ -32,7 +33,8 @@ def collect(modules):
             if key in cards:
                 cards[key]['moments'] += list(card['moments'])
             else:
-                cards[key] = dict(card, moments=list(card['moments']))
+                zone = card['zone']
+                cards[key] = dict(card, zone=Z(zone) if isinstance(zone, str) else zone, moments=list(card['moments']))
     def order(item):
         zone = item[1]['zone']
         return (0, ROUTE.index(zone)) if zone in ROUTE else (1, zone)

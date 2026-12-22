@@ -449,6 +449,14 @@ Object.assign(OUTFIT_LOOKS, {
   purple_dress: {hat:'bow',top0:'55336b',top1:'8b61ac',top2:'c6a2de',bottom0:'55336b',bottom1:'8b61ac',accent0:'f0b7e2',accent1:'fff0f5',skirt:['#4e315e','#9e71bc','#efd1ed']},
   gold_armor: {hat:'helmet',top0:'8a5b27',top1:'ce9c43',top2:'ffe2a0',bottom0:'795021',bottom1:'c19343',accent0:'9f4147',accent1:'ed7867'},
 })
+// 枫桥镇的人穿的（不在商店里卖）：晨芽生物的白大褂和正装、站长制服、糖饼婆婆的围裙、坐车的爷爷。
+Object.assign(OUTFIT_LOOKS, {
+  labcoat: {hat:'glasses',top0:'b7c9cd',top1:'e6f1f1',top2:'ffffff',bottom0:'4a6a72',bottom1:'5f838b',accent0:'57b79c',accent1:'8fe0c8'},
+  suit: {hat:'none',top0:'2f5a62',top1:'3f7680',top2:'5a98a0',bottom0:'2a3f48',bottom1:'38525c',accent0:'e8f4f2',accent1:'ffffff'},
+  conductor: {hat:'conductor',top0:'23344f',top1:'31507a',top2:'4a74a6',bottom0:'23344f',bottom1:'2c4266',accent0:'ffca59',accent1:'ffe89d'},
+  granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
+  grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
+})
 const dressedIds = new Map()
 // 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
 export function dressed(look, outfit, accessories = {}) {
@@ -509,6 +517,10 @@ function costumeLayer(g, costume, direction, layer, bob, headY= -25) {
     }
     if(a.head==='gold_crown')pixels(-4,headY-bob-4,['0...0...0','10.010.01','111111111','122212221','000000000'],['#8c6236','#ffe484','#e9717b'])
     if(a.head==='flower_crown')pixels(-6,headY-bob-1,['..020020020..','.021021021020','..000000000..'],['#47754f','#ffdb86','#f6a5c0'])
+    if(a.head==='maple_crown'){
+      pixels(-7,headY-bob-2,['.0..0.....0..0.','.01010...01010.','..01220002210..','...000000000...'],['#8a2f26','#e2563f','#ffc25a'])
+      pixels(-2,headY-bob-5,['..0..','0.1.0','01210','.010.'],['#8a2f26','#f0703f','#ffd98a'])
+    }
     if(a.head==='cat_ears')pixels(-7,headY-bob-4,['.0...........0.','010.........010','0110.......0110','00000.....00000'],['#403747','#f3a5bb'])
     if(a.head==='heart_glasses'&&direction!==1)pixels(-7,headY-bob+6,['.00.00...00.00.','011011000110110','.0110.....0110.','..00.......00..'],['#993c66','#f6aabe'])
   }
@@ -1011,7 +1023,7 @@ function bake(width, height, fn) {
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild})
+  world.initWorld(data, {sprite, hero, dressed, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])

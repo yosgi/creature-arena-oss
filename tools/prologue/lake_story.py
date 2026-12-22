@@ -14,48 +14,70 @@ LEGEND = 'suicune'
 LAPRAS = 'lake_lapras'
 AFTERMATH = 'lake_aftermath'
 RESCUE = 'lake_rescue'
-STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, 'spring', 'lake_welcome'}
+DRAGON = 'lake_dragon'      # 打完以后，还没走的电龙
+DRAGON_SPOT = (9, 22)
+STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, DRAGON, 'spring', 'lake_welcome'}
 SITES = {FIRST, NET, SHORE, ISLAND}
 RAIN = {'小雨', '阵雨', '雷雨'}
 RIDE_TIME = 2.4
 
 INTRO = (
     ('旁白', '栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。'),
-    ('水君', '（意念）人类在岸上留下废网，让污水流进湖里。大自然已经千疮百孔，你们还要拿走什么？'),
-    ('A', '我们什么也没拿。你愿意让我们看看这湖出了什么事吗？'),
-    ('水君', '（意念）你们总说自己与别人不同。来，让我看看你们会怎么出手。'),
+    ('水君', '（意念）网。污水。现在又是你们。这片湖，还剩什么可拿？'),
+    ('A', '我们什么都没拿！这湖到底怎么了？'),
+    ('水君', '（意念）每个人都这么说。出手吧。'),
 )
-DEFEAT = (
-    ('旁白', '水君只掀起一阵浪，两人的伙伴就被打倒了。它踏着水面退到湖心的小岛上。'),
-    ('A', '一招都接不住……现在追过去也没用。'),
-    ('B', '它刚才说了废网。看，南岸的泉眼旁边有东西在撞木桩。'),
-    ('A', '去看看。等知道发生了什么，再去找它。'),
+# 第一次交手打不赢：撑到电龙赶来，一起把水君逼退（对战里的过程见 scripts/battle/story_stand.gd）。
+DRIVEN_OFF = (
+    ('旁白', '水雾合上了。水君的影子退到湖心的小岛上，栈道边一下子静了下来。'),
+    ('A', '它的伤口一直在合上……要不是电龙，我们撑不到最后。'),
+    ('B', '电龙！你怎么会在这儿？'),
+    ('电龙', '（轻鸣）'),
+)
+# 电龙为什么会来：在灯塔下拍过合照的（flags['tide_photo']），它认得照片上的人。
+WHY_PHOTO = (
+    ('旁白', '电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。'),
+    ('B', '它还记得我们！这么远的路，它是跑过来的？'),
+)
+WHY_LIGHT = (
+    ('旁白', '电龙回头望了望潮汐镇的方向，尾巴上的灯一明一暗。'),
+    ('B', '从灯塔上能看见这边变天……这么远的路，它是跑过来的？'),
+)
+FAREWELL = (
+    ('旁白', '电龙挨着你们站了一会儿。等水雾散开，它才转过身，慢慢往灯塔走。'),
+    ('A', '谢啦，电龙。你主人的事，我们没忘。'),
+    ('B', '等一下，你听。南岸泉眼那边，有东西在撞木桩。'),
+    ('A', '走走走，过去看看！'),
 )
 NET_LINES = (
     ('旁白', '一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。'),
     ('B', '先别拉。它越挣扎，绳子就收得越紧。'),
-    ('黑衣人', '手拿开。这只拉普拉斯是我们先找到的。网也是我们的。'),
-    ('A', '你们把它绑成这样，还说它是你们的？'),
-    ('黑衣人', '我们找的是能横渡这片湖的宝可梦。你非要插手，就赢了再跟我谈。'),
+    ('黑衣人', '手拿开。我们先找到的，网也是我们的。'),
+    ('A', '绑成这样，还好意思说是你们的？'),
+    ('黑衣人', '上面交代的，要一只能过湖的。你们非要管，就先赢了我。'),
 )
 FREE = (
-    ('黑衣人', '把网扔了，路口的人也都撤。回去就说，渡湖的办法得另找。'),
+    ('黑衣人', '不干了不干了。网扔这儿，路口的人都撤。回去就说，过湖的办法得另找。'),
     ('旁白', '黑衣人退进芦苇，湖边几条路上也没人守着了。两人解开木桩上的绳结，把废网整张拖上了岸。'),
-    ('B', '好了，前鳍能动了。你可以回湖里去。'),
+    ('B', '好啦，前鳍能动了。去吧，回家去。'),
     ('旁白', '拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。'),
     ('拉普拉斯', '（轻鸣）谢谢。要过湖的话，我带你们去。'),
 )
 REMATCH = (
-    ('水君', '（意念）泉眼的水又流动了。拉普拉斯也自己选择了跟你们来。'),
-    ('B', '那张网已经拖上岸了。它再也困不住谁。'),
-    ('A', '我们想再跟你打一场。这次，能听完我们的话吗？'),
-    ('水君', '（意念）我听见了。来吧，这一次，让你们的伙伴自己回应。'),
+    ('水君', '（意念）泉水又流了。它是自己愿意跟着你们的。'),
+    ('B', '网我们拖上岸了，再也缠不到谁了。'),
+    ('A', '再打一场吧！这次我们可不会站不稳。'),
+    ('水君', '（意念）……好。让你们的伙伴自己回答我。'),
 )
 
 
 class LakeStory:
     def init_lake(self):
         self.lake_rides = [None, None]
+
+    def lake_dragon_here(self):
+        """战后的对话还没看完时，电龙站在栈道边；看完它就回灯塔了。"""
+        return any(p and p[0] == AFTERMATH and not self.offline[i] for i, p in enumerate(self.panel))
 
     def lake_visible(self, key):
         met = FIRST in self.flags
@@ -131,17 +153,20 @@ class LakeStory:
             if key not in self.busy_sites:
                 buttons = [['accept', '迎战水君']]
         elif key == AFTERMATH:
-            title, rows = '水君去了湖心', DEFEAT
+            title = '水君去了湖心'
+            rows = DRIVEN_OFF + (WHY_PHOTO if 'tide_photo' in self.flags else WHY_LIGHT) + FAREWELL
+        elif key == DRAGON:
+            title, rows = '电龙', (('电龙', '（轻鸣）'),)
         elif key == NET:
             title, rows = '泉眼旁的拉普拉斯', NET_LINES
             if key not in self.busy_sites:
                 buttons = [['fight', '挑战黑衣人']]
         elif key == 'lake_welcome':
             title = '新的同行伙伴'
-            rows = (('A', '拉普拉斯，欢迎你。'),
+            rows = (('A', '以后就是一家人啦，拉普拉斯！'),
                     ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。') if not self.lake_cleared() else
                     ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
-                    ('B', '水君就在那座小岛上。想去见它，就到栈道骑拉普拉斯过湖；急着赶路，以后再来也行。') if not self.lake_cleared() else
+                    ('B', '水君就在那座小岛上。想去的话，拉普拉斯在栈道等我们。今天不去也没事，它又不会跑。') if not self.lake_cleared() else
                     ('B', '以后要过湖，就到栈道来找它。'))
         elif key == 'spring':
             title = '星落湖的泉眼'
@@ -196,13 +221,23 @@ class LakeStory:
 
     def lake_resolve(self, i, key, cmd):
         from journey import SPOTS
+        if key == DRAGON:
+            return
         p = self.players[i]
         s = SPOTS[NET] if key == RESCUE else self.nearest(i,key)
         reach = 80 if key == FIRST else 46
         if p['region'] != LAKE or not s or dist(p['pos'],center(s['x'],s['y'])) > reach:
             return
         if cmd in ('accept','fight'):
-            self.request(i,key,team=False)
+            j = 1-i
+            # 水君找上的是两位训练家：同伴也在湖区、手上没有别的对战，就一起上。不在场就先一个人撑着。
+            if key == FIRST and key not in self.busy_sites and not self.solo and not self.offline[j] \
+                    and self.players[j]['region'] == LAKE \
+                    and not any(self.fights) and not any(self.results):
+                self.panel[j] = None
+                self.begin_trial(i,key,True)
+            else:
+                self.request(i,key,team=False)
         elif cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags and not self.shared_story_claimed(LAPRAS):
             self.seen[i]['caught:'+LAPRAS] = True
             self.add_mon(i,dict(member('lapras',7,LAKE),bond=LAPRAS),source='gift',rare=True)
@@ -216,10 +251,12 @@ class LakeStory:
             self.start_lake_ride(i,key == ISLAND)
 
     def lake_trial_result(self, i, key, outcome):
-        if key == FIRST and outcome == 'B' and FIRST not in self.flags:
-            self.flags[FIRST] = '水君击败了我们，退到湖心小岛。'
+        if key == FIRST and outcome == 'A' and FIRST not in self.flags:
+            self.flags[FIRST] = '灯塔下的电龙赶来帮忙，和我们一起击退了水君。它退到了湖心小岛。'
             self.lake_record(self.flags[FIRST])
-            self.results[i]['lakeStory'] = AFTERMATH
+            for result in self.results:
+                if result:
+                    result['lakeStory'] = AFTERMATH
         elif key == NET and outcome == 'A' and NET not in self.flags:
             self.flags[NET] = '打败了黑衣人，解开了拉普拉斯身上的废网。'
             self.flags['spring'] = '废网已经拖上岸，泉水重新流动了。'
