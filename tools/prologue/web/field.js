@@ -28,7 +28,7 @@ let storyPoint=null, storyLine=0
 // heldUntil：刚被对方翻页或收起，这之前不收确认键，免得两人差不多同时按时跳过一句。
 let sheetTalk=null, together=null, heldUntil=0
 const TURN_HOLD=350
-// 最后一页出现两个以上选项时，这么久以内的确认不算（毫秒）。
+// 最后一页出现两个以上选项时，这么久以内的确认不算，并重新计时（毫秒）。
 const CHOICE_HOLD=450
 let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
@@ -1539,13 +1539,13 @@ function paintStory(quiet=false) {
     next.id='storyNext';next.className='gold';next.textContent='继续 ›';next.onclick=advanceStory
     choices.append(next)
   }else{
-    // 有得选的时候先停半拍：连按 A 过对话的人不会替自己选了第一项。
-    const openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
+    // 有得选的时候先停半拍；一直连按就一直不算，松手停一下再按才选。
+    let openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
     for(const [cmd,label] of point.buttons){
       const button=document.createElement('button')
       button.textContent=label;button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
-      button.onclick=()=>{if(performance.now()<openAt)return;chooseStory(point,cmd);talkDone(point.id,cmd)}
+      button.onclick=()=>{if(performance.now()<openAt){openAt=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
     }
     if(!choices.childElementCount){

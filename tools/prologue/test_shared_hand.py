@@ -19,7 +19,14 @@ const play=(cards,...presses)=>{
   for(const [p,nav] of presses)hand.input(p,nav)
   return [sent,hand.selection]
 }
+const shrink=()=>{
+  const sent=[],hand=new SharedHand((a,v)=>sent.push(v.card_id),1,{paint:()=>true,load:async()=>{}})
+  const deal=cards=>hand.update({id:'f',controls:{active:'u',energy:9,maxEnergy:10,roster:[],cards}},true,{appendChild(){}})
+  deal([P,Q,E]);hand.input({},'right');deal([P,Q]);deal([P,Q,S2,S]);hand.input({x:true})
+  return sent
+}
 console.log(JSON.stringify({
+  shrink:shrink(),
   all:names([S,P,W,L],0), order:names([W,L,P,S],0), none:names([P,L],0), more:[names([S,P,W,Q,E,S2],0),names([S,P,W,Q,E,S2],1),names([S,P],5)],
   a:play([S,P,W,L],[{a:true}]), b:play([S,P,W,L],[{b:true}]), x:play([S,P,W,L],[{x:true}]), lb:play([S,P,W,L],[{lb:true}]),
   empty:play([P],[{a:true}],[{b:true}]), swap:play([S,P,W],[{a:true}],[{a:true}]), back:play([S,P,W],[{a:true}],[{b:true}]),
@@ -49,6 +56,7 @@ class SharedHandKeys(unittest.TestCase):
         self.assertEqual([[], None], r['back'])
         self.assertEqual([['evolve'], None], r['turned'])
         self.assertEqual([['partner'], None], r['around'])
+        self.assertEqual(['partner'], r['shrink'])
 
 
 if __name__ == '__main__':

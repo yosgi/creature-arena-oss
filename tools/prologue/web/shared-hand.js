@@ -60,6 +60,8 @@ export class SharedHand {
     }
     this.data = frame.controls
     this.playable = playable
+    // 牌变少、那一组没了就真的退回来，之后再摸到牌不会自己跳过去。
+    this.page = faceKeys(this.cards, this.page).page
     if (!this.cards.some(card => card.id === this.selection)) this.selection = null
     if (this.root.parentNode !== parent) {
       parent.appendChild(this.root)
