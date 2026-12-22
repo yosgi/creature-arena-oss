@@ -1021,11 +1021,13 @@ export function drawViews(list, now = performance.now() / 1000) {
         ctx.beginPath()
         ctx.rect(ox, oy, Math.round((v.x + v.vw) * k) - ox, Math.round((v.y + v.vh) * k) - oy)
         ctx.clip()
-        if (Math.abs(s - RESOLUTION) < 1e-6) {
+        const sharp = Math.abs(s - RESOLUTION) < 1e-6
+        if (sharp && !v.cam?.clip) {
           ctx.setTransform(s, 0, 0, s, ox, oy)
           world.drawView(ctx, v.s, v.me, vw, vh, t, v.cam)
         } else {
           // 缩放比别的镜头大（分屏时一边室内一边室外）：每世界像素不是整数个画布像素，直接画地形块之间会有缝。
+          // 要裁的镜头（合屏的 2P）也走这里：斜着的裁切边会让几百次贴图每次都过一遍遮罩，显卡时间翻两三倍；先不裁画好，贴的时候只裁一次。
           // 先按单座位的分辨率（RESOLUTION）画到这个镜头自己的离屏画布，再整张贴上来（和 iframe 画布被 CSS 放大一样）。
           const off = (spare[n] ||= document.createElement('canvas'))
           if (off.width !== vw * RESOLUTION || off.height !== vh * RESOLUTION) {
@@ -1037,8 +1039,15 @@ export function drawViews(list, now = performance.now() / 1000) {
           g.clearRect(0, 0, vw, vh)
           g.imageSmoothingEnabled = false
           c = screen = g
-          try { world.drawView(g, v.s, v.me, vw, vh, t, v.cam) } finally { c = ctx; screen = null }
-          ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
+          let poly = null
+          try { poly = world.drawView(g, v.s, v.me, vw, vh, t, v.cam && { ...v.cam, defer: true }) } finally { c = ctx; screen = null }
+          if (poly) {
+            ctx.setTransform(s, 0, 0, s, ox, oy)
+            world.clipTo(ctx, poly)
+            ctx.setTransform(1, 0, 0, 1, 0, 0)
+          }
+          if (sharp) ctx.drawImage(off, ox, oy)
+          else ctx.drawImage(off, ox, oy, vw * v.z * k, vh * v.z * k)
         }
       } finally { ctx.restore() }
     })

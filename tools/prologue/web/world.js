@@ -791,7 +791,7 @@ export function frame(t,list) {
   built=0
 }
 // 多镜头时裁出这个镜头的那一块：clip 是镜头里的多边形（世界像素，原点在镜头左上角）。
-function clipTo(c,poly) {
+export function clipTo(c,poly) {
   c.beginPath()
   poly.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
   c.closePath()
@@ -802,6 +802,7 @@ function clipTo(c,poly) {
 //   center [x,y]：镜头中心（世界像素），不给就跟着自己；
 //   split：合屏，按两人插值后的位置（或 cam.pts，按座位）用 splitCamera 定中心，室内不分；
 //   clip：true 只画自己那一半（合屏的半平面），或给一个多边形；
+//   defer：true 时不在这里裁，把裁切多边形（或 null）返回，由调用方整张贴图时裁一次；
 //   tags / prompts / focus：两人的 1P/2P 标签、头顶的按键提示、动作目标轮廓（按座位），和 couchCamera 的一样；
 //   target：这个座位选中的野生（不给用 field.js 的）。
 export function drawView(c,s,me,w,h,t,cam) {
@@ -812,13 +813,16 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!ready(R,me)) {
     if(!cam && couch?.top) return c.clearRect(0,0,w,h)
     c.save()
-    if(Array.isArray(cam?.clip)) clipTo(c,cam.clip)
+    let poly=null
+    if(Array.isArray(cam?.clip)) poly=cam.clip
     else if(cam?.clip && placed[me] && placed[1-me]) {
       const k=splitCamera((cam.pts||placed)[me],(cam.pts||placed)[1-me],w,h)
-      clipTo(c,halfPlane(w,h,-k.ux,-k.uy))
+      poly=halfPlane(w,h,-k.ux,-k.uy)
     }
+    if(poly && !cam.defer) clipTo(c,poly)
     rect(0,0,w,h,'#132b33')
-    return c.restore()
+    c.restore()
+    return poly
   }
   if(!R.shown) show(R)
   R.seen=Math.max(R.seen,frameNo)
@@ -855,7 +859,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // u 从自己指向对方，自己在屏幕上落在 -u 那一侧。
     clipTo(c,halfPlane(w,h,-cut.ux,-cut.uy))
   }
-  if(clip){
+  if(clip && !cam.defer){
     c.save()
     clipTo(c,clip)
   }
@@ -1149,11 +1153,12 @@ export function drawView(c,s,me,w,h,t,cam) {
     rect(x,y,w,h,'#132b33')
   }
   c.restore()
-  if(clip) c.restore()
+  if(clip && !cam.defer) c.restore()
   if(cut){
     c.restore()
     // 下层（1P）的按钮必须露出来，在自己的画面上挖掉那些位置。
     const ratio=w/innerWidth
     for(const [u,v,bw,bh] of couch.holes||[])c.clearRect(u*ratio-1,v*ratio-1,bw*ratio+2,bh*ratio+2)
   }
+  return clip
 }
