@@ -18,6 +18,8 @@ import * as pad from './pad.js'
 import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
+// 枫桥镇的小活动面板、坐小火车的提示条（town_games.js）。
+import * as townUi from './town_games.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
@@ -47,11 +49,13 @@ export function room(code) {
   roomCode=code
   lastGain=null
   fishing.forget()
+  townUi.hide()
 }
 export function reset() {
   roomCode=null
   lastGain=null
   fishing.forget()
+  townUi.hide()
   resetWorld()
   $('ui').classList.remove('indoors','story-talking')
   storyPoint=null
@@ -669,6 +673,7 @@ export function mount(ui, transmit, message, sound, icon) {
   for(const tab of $('fieldMenuTabs').children) tab.onclick=()=>openMenu(tab.dataset.menuPage)
   $('reel').onclick=()=>send('reel')
   $('cutLine').onclick=()=>send('reel','cut')
+  townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
   // 合着的时候自己的框是透明的：鼠标或触屏真的点到它不算（代码里的 .click() 照常）。
@@ -683,7 +688,8 @@ export function mount(ui, transmit, message, sound, icon) {
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
-  $('inspectPlace').onclick=()=>{if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
+  // 中央站的远途站台：直接打开大地图，坐车去点亮过路牌的地方。
+  $('inspectPlace').onclick=()=>{if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
   dialog.addEventListener('click',e=>{
@@ -783,6 +789,7 @@ export function update(s,me) {
   if(lastWarp!==null && a.warped!==lastWarp) markArrival()
   lastWarp=a.warped
   updateLife(a)
+  townUi.update(s,me,index)
   skills.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   if(a.trip)tripUpdate(a.trip)
@@ -868,7 +875,7 @@ export function update(s,me) {
 }
 
 export function tap(e) {
-  if(!view || !state) return
+  if(!view || !state || townUi.active()) return
   const x=Math.round(view.x+e.clientX*view.w/innerWidth), y=Math.round(view.y+e.clientY*view.h/innerHeight)
   const i=Math.floor(x/tile), j=Math.floor(y/tile)
   if(state.scene.lines[seat]) {
@@ -879,7 +886,7 @@ export function tap(e) {
     return
   }
   for(const s of state.scene.trip?.spots||[]){
-    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return send('site',s.id)
+    if(Math.hypot(x-s.x*24-12,y-s.y*24+2)<19)return s.id==='long_train'&&interact?.site===s.id?openSignTravel():send('site',s.id)
   }
   const post=!indoor && index.signs?.[region]
   if(post && Math.abs(x-post[1]*24-12)<13 && y>post[2]*24-16 && y<post[2]*24+22) return interactSign(region)
@@ -1414,10 +1421,12 @@ function guide(tab='next'){
     body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>出发那天 · 潮汐镇</strong></div>'+
       '<p>'+a.visited.filter(z=>z<index.zones.length).length+' / '+index.zones.length+' 区域　'+stats.battles+' 场战斗　'+stats.coops+' 次合作　'+stats.rescues+' 次救援</p>'+
       '<div class="medals">'+['浪花徽章','风铃徽章','枫叶徽章'].map(v=>'<span class="'+(a.badges.includes(v)?'won':'')+'">'+(a.badges.includes(v)?'◆ ':'◇ ')+v+'</span>').join('')+'</div>'+
-      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong><p>'+esc(k.text)+'</p></div>').join('')+
+      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
     art.photo($('pairPhoto'),state.players,[0,0],false)
+    const snaps=(a.keepsakes||[]).filter(k=>k.snap)
+    body.querySelectorAll('.townSnap').forEach((c,n)=>townUi.snapshot(c,snaps[n].snap,art))
   }
 }
 function guideKey(a){
@@ -1656,6 +1665,8 @@ function tripUpdate(a){
 // 手柄和键盘的收线按键与触屏按钮共用同一入口。
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
+// 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x)
 
 // ---- 手柄按 A / 谁在说话 ----
 // A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。

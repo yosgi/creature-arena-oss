@@ -2673,3 +2673,42 @@ html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before {
 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.pad-focus::after { content:'A'; content:'A' / ''; left:-5px; background:#2c8442 }
 html[data-gamepad] :is(#storyDialogue, .storyDialogue) button.talkBack::before { content:'B'; content:'B' / ''; right:-5px; background:#c03a34 }
+
+/* ---- 枫桥镇：小活动面板和坐车提示条（town_games.js） ---- */
+#ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
+#townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
+  border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
+#townPlay { top:50%; transform:translate(-50%,-50%); width:min(92vw,580px,calc((100vh - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
+#townPlay.show { display:block; animation:seatPopupIn .24s cubic-bezier(.16,.8,.3,1) both }
+#townPlay header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:6px; font-size:15px }
+#townPlay header span { font-size:13px; color:#ffdca6; font-variant-numeric:tabular-nums }
+#townPlay canvas { display:block; width:100%; height:auto; border-radius:9px; image-rendering:auto }
+#townPlay p { margin:8px 4px 0; font-size:15px; line-height:1.55; text-wrap:balance }
+#townPlay p:empty { display:none }
+#townPlay footer, #townBar footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
+#townPlay footer { margin-top:9px }
+#townPlay footer:empty, #townBar footer:empty { display:none }
+#townPlay footer button, #townBar footer button { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:4px 14px; border-radius:12px; background:#5a3542;
+  border:1px solid #ffd99a88; color:#fff6dc; font-size:14px; touch-action:manipulation }
+#townPlay footer .tp-a, #townBar footer .tp-a { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+#townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
+#townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
+#townPlay[data-shape=small] canvas { display:none }
+#townPlay[data-shape=small].show { animation:none }
+#townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
+#townBar { bottom:max(18px,env(safe-area-inset-bottom)); max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+#townBar.show { display:flex }
+#townBar canvas { width:26px; height:26px; flex:none }
+#townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
+@media (pointer:coarse) { #townPlay kbd, #townBar kbd { display:none } #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
+body[data-half=left] :is(#townPlay,#townBar) { left:25% }
+body[data-half=right] :is(#townPlay,#townBar) { left:75% }
+body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
+body[data-half] #townPlay[data-shape=small] { width:min(43vw,390px) }
+body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
+body[data-half] #townBar { max-width:46vw }
+.townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
+@media (prefers-reduced-motion:reduce) { #townPlay.show { animation:none } }
+
+/* 小活动的面板开着：提示条挪到面板上方，不被压住。 */
+:has(#townPlay.show) #toast { top:max(12px,calc(50vh - 340px)); z-index:59 }

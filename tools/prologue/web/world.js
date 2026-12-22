@@ -12,10 +12,14 @@ import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+// 枫桥镇和枫树林：小火车、街景、人群（town.js），镇上的屋子（town_rooms.js）。
+import * as town from './town.js'
+import {TALL,setMinutes} from './town_art.js'
+import {townRoom,drawTownRoom} from './town_rooms.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
-import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
+import {interior,workshop,decorations,sign,details,station,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
 // 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
 import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
 import {treeSprite,pineSprite,rockSprite} from './flora.js'
@@ -75,6 +79,7 @@ export function initWorld(data, tools) {
   art = tools
   index = map = data.field
   life.configure(index)
+  town.configure(index)
   tile = map.tile
   for (const key of Object.keys(map.forms)) ids[key] = 'wild_' + key
   data.partners.forEach((p,i) => ids[p.id] = i)
@@ -111,7 +116,7 @@ function show(R) {
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
-  R.roomImage=indoor?interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
+  R.roomImage=indoor?townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null
   // 树 / 石头精灵（各 4 种）也在空闲时一张张先做好，淡入结束后不会再一棵棵冒出来。
   R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
   if(map.gym) {
@@ -398,7 +403,6 @@ function prop(R,kind,n) {
       for(let j=-2;j<=2;j++) oval(j*12,-18,3,3,'#412a2d')
     } else if (kind==='station') station(art)
     else if (kind==='signal') signal(art,0)
-    else if (kind==='tent') tent(art)
     else if (kind==='elder_tree') { c.scale(.7,.7); elderTree(art) }
     else if (kind==='clocktower') { c.scale(.75,.75); clocktower(art,0) }
     else {
@@ -787,10 +791,14 @@ export function frame(t,list) {
   lastTime=t
   // 玩家：每个座位取最后一份带它的状态；骑拉普拉斯过湖时按那份状态的进度算位置。
   const who=[]
+  for(const {s} of list) town.sync(s.scene.trip,t)
   for(const {s} of list) s.players.forEach((p,i)=>{ if(p) who[i]={p,s} })
   placed=who.map(({p,s},i)=>{
     const ride=s.scene.trip?.lakeRides?.[i]
     const at=ride?[ride[0]+(ride[2]-ride[0])*ride[4],ride[1]+(ride[3]-ride[1])*ride[4]]:p.pos
+    // 坐在枫桥镇小火车上：位置按时刻表算，不等服务端一格一格地报。
+    const seat=town.rider(s.scene.trip,i,t)
+    if(seat) { const q=[seat[0],seat[1]]; frames.set('p'+i,q); return q }
     return smooth('p'+i,...at,blend)
   })
   placedIn=who.map(({p})=>p.region)
@@ -807,7 +815,7 @@ export function frame(t,list) {
     const scene=(list.findLast(q=>q.s.players[q.me].region===p.region)?.s || s).scene
     const [a,b]=placed[i]
     trailCompanion(R,'f'+i,a,b,p.face,i?18:-18,dt,scene)
-    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
+    // 同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
@@ -924,7 +932,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       else rect(i*pixels,j*pixels,pixels,pixels,landOf(region))
     }
   if(!indoor) prefetch(R)
-  const objects=[]
+  const objects=[], tour=s.scene.trip?.town
   for(const {x:u,y:v,face,look:trainer,form} of R.gymAudience){
     if(u<x-28||u>x+w+28||v<y-12||v>y+h+36)continue
     objects.push([v,()=>{
@@ -972,13 +980,15 @@ export function drawView(c,s,me,w,h,t,cam) {
   const add=(i,j,kind)=>{
     const u=i*tile+12,v=j*tile+21
     const z=region, n=kind.length>1 ? map.gates.find(g=>g.x===i && g.y===j+1)?.to : Math.floor(rnd(i*99+j)*4)
+    const [wide,high]=TALL[kind]||[kind.length>1?64:21,kind.length>1?123:55]
     objects.push([v,()=>{
-      const fade=pos.some(([a,b],k)=>s.players[k].region===region && Math.abs(a-u)<(kind.length>1?64:21) && b<v && v-b<(kind.length>1?123:55)) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
+      const fade=pos.some(([a,b],k)=>s.players[k].region===region && !tour?.rides?.[k] && Math.abs(a-u)<wide && b<v && v-b<high) || (target && Math.abs(target[2]-u)<22 && target[3]<v && v-target[3]<46)
       if(fade) c.globalAlpha=.45
       const shake=s.scene.shakes.some(([a,b])=>a===i&&b===j)
       // 新的树 / 石头精灵和地形块共用本帧预算，没轮到的这一帧先不画（多半还在淡入暗幕下）。
       const key=kind+'-'+z+'-'+n
-      if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
+      if(town.ours(kind)) town.drawBuilding(art,c,kind,u,v,town.clock(s.scene.trip,t),lateHour,ids)
+      else if(R.props.has(key) || budget()) c.drawImage(prop(R,kind,n),u-72+(shake?Math.sin(t*48)*3:0),v-128,144,140)
       if(kind==='city_gym'||kind.startsWith('gym_')) gymSign(c,u-48,v-28)
       if(shake) for(let k=0;k<5;k++) oval(u+Math.sin(k*73+t*4)*17,v-32+((t*46+k*19)%32),2,1,'#fff095')
       if (kind==='mill') {
@@ -996,7 +1006,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       c.globalAlpha=1
     }])
   }
-  const lava=!indoor && look(region).lava
+  const lava=!indoor && look(region).lava, clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
+  setMinutes(clockNow)
   if(!indoor) for (let j=Math.max(0,Math.floor(y/tile)-1);j<Math.min(map.rows.length,(y+h+56)/tile);j++)
     for (let i=Math.max(0,Math.floor(x/tile)-1);i<Math.min(map.rows[0].length,(x+w+24)/tile);i++) {
       const kind=map.rows[j][i]
@@ -1015,10 +1026,12 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
     }
-  for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
+  // 枫桥镇的铺装、铁轨、桥面：盖在地形和水面上。
+  if(!indoor) town.ground(art,c,R,view)
+  for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]?210:140)) add(i,j,k)
   if (indoor) {
-    workshop(art,map.furniture,t)
-    if(!map.gym) {
+    if(!drawTownRoom(art,c,objects,index.regionIds?.[region],s,pos,t,ids)) workshop(art,map.furniture,t)
+    if(!map.gym && !map.hall) {
       art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
     }
   } else {
@@ -1031,11 +1044,12 @@ export function drawView(c,s,me,w,h,t,cam) {
   const mk=cam ? marks.get(me) : R===cur && marker
   if(mk && (!cam || mk[3]===region) && t-mk[2]<.5) oval(mk[0],mk[1],6,3,'#fff1abbb')
   if(!indoor)swimmers.draw(art,c,index.swimmers,s.scene.trip?.swim,view,t,ids)
-  // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
+  // 屋里也有调查点，所以室内也画。
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
+  if(!indoor) town.draw(art,c,objects,R,s,s.scene.trip,view,pos,t,ids)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
     if(a<x-30||a>x+w+30||b<y-12||b>y+h+36) continue
@@ -1090,7 +1104,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     // 随行伙伴按正常体型画（最长边约 34 像素），和野外的伙伴差不多大，不再像挂件。
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
     // 随行伙伴的位置在 frame 里推进好了，这里只画。
-    const follower=fresh[i] && companions.get('f'+i)
+    // 坐在小火车上的人和伙伴跟着车厢一起画（town.js），这里只留名字和按键提示。
+    const aboard=!!tour?.rides?.[i]
+    const follower=fresh[i] && !aboard && !town.performing(s.scene.trip,i) && companions.get('f'+i)
     if(follower) {
       const [px,py]=follower.pos
       const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
@@ -1102,7 +1118,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.restore()
       }])
     }
-    // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
+    // 同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=s.scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
     const companion=fresh[i] && escortDrawn(escort) && companions.get('escort'+i)
@@ -1119,10 +1135,13 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.restore()
       }])
     }
-    objects.push([b,()=>{
+    objects.push([aboard?b+40:b,()=>{
+      const b=aboard?pos[i][1]-14:pos[i][1]
       const tag=co?.tags?.[i]
-      if (i===me || tag) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
-      if(rides[i]){
+      if (!aboard && (i===me || tag)) oval(a,b,9,3,p.sneak?'#8ffae4aa':tag==='2P'?'#8fe6ffbb':'#fff5a5bb')
+      if(aboard){
+        // 见上。
+      }else if(rides[i]){
         const [start,,end]=rides[i], facing=end>start?6:2
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
@@ -1172,13 +1191,14 @@ export function drawView(c,s,me,w,h,t,cam) {
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:[...R.lights,...lamps]})
+    lights:[...R.lights,...lamps,...town.lights(R,s.scene.trip,view,t)]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
+  town.above(art,c,R,s,s.scene.trip,view,pos,t)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
   // 动作目标画在夜色之后，晚上也一样清楚。

@@ -2,7 +2,7 @@
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
 export function interior(art,room,furniture,id,rows,gym) {
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
-  // 第一章追加：归巢会帐篷（帆布黄）、枫桥道馆（枫叶红）。第二章：枫桥站（站台绿）、旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
+  // 枫桥道馆（枫叶红）。第二章：旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
     '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
   // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
@@ -387,7 +387,6 @@ function furnishing(art,[kind,col,row,cols,rows]) {
 // 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
 export function decorations(art,look,t,x,y,w,h,fences) {
   const {rect,oval,line,rnd}=art
-  if(look.decor==='station') rails(art,x,y,w,h,7)
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
   if(look.decor==='lane') lanterns(art,x,y,w,h,t)
   if(look.decor==='canals') bridgeLamps(art,x,y,w,h,t)
@@ -554,15 +553,6 @@ export function elderTree(art) {
     oval(x,y,r,r*.72,c)
 }
 
-// 归巢会帐篷：帆布尖顶，门口挂着小旗。
-export function tent(art) {
-  const {rect,line}=art
-  for(let j=0;j<44;j++) rect(-j*1.1-6,-50+j,j*2.2+12,1,j%8<4?'#e7c27e':'#cf9f5c')
-  rect(-50,-6,100,6,'#8a5a3a')
-  for(let j=0;j<30;j++) rect(-j*.4-2,-30+j,j*.8+4,1,'#5a3a2a')
-  line(0,-50,0,-72,'#5a3a2a',2)
-  for(let j=0;j<8;j++) rect(1,-72+j,12-j*1.4,1,'#d9622b')
-}
 
 export function sign(art,gate,clock) {
   const {rect,oval,line}=art

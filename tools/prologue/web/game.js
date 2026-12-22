@@ -1278,6 +1278,7 @@ function steer() {
     down('d', 'arrowright') - down('a', 'arrowleft'),
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
+  field.townSteer(dx)
   if (dx || dy || walking) {
     send('axis', [dx, dy])
     walking = !!(dx || dy)
@@ -1304,6 +1305,15 @@ window.onkeydown = (e) => {
       !ui.querySelector('dialog[open]') && field.dismissReward()) {
     e.preventDefault()
     return
+  }
+  // 枫桥镇的小活动和小火车：E / 空格 = A，F = X，Y = Y，Esc / Q = B；方向键照常当摇杆。
+  if (field.townActive() && !ui.querySelector('dialog[open]')) {
+    const key = { e: 'a', ' ': 'a', enter: 'a', f: 'x', y: 'y', escape: 'b', q: 'b', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }[k]
+    if (key) {
+      e.preventDefault()
+      if (!e.repeat) field.townTap(key)
+    }
+    if (key && !directions.includes(k) || field.townPlaying() && !directions.includes(k)) return
   }
   if (field.reelActive()) {
     if (['a','b','x','y','escape'].includes(k)) {
@@ -1839,6 +1849,12 @@ function padHint(root, text) {
 }
 function padField(p) {
   const e = p.press
+  if (field.townActive()) {
+    if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
+    const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
+    if (key) field.townTap(key)
+    return
+  }
   if (field.reelActive()) {
     if (e.start) tapIf('cutLine')
     else {
@@ -2046,7 +2062,7 @@ window.couchApi = {
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
       // 合屏换边时用：这些界面开着（含钓鱼收线、进化、收服奖励等不在 dialog 里的弹层）就不换边。
       menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
-        !!document.querySelector('#reelGame.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
+        !!document.querySelector('#reelGame.show, #townPlay.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
     }
   },
   join(room) {
