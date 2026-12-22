@@ -882,5 +882,3 @@ export function sounds(b, t, me, near, play) {
   if (b.feed !== undefined) for (let n = 0; n < 4; n++) once('feed' + n, b.feed + 1.2 + n * .8, 'splash', .8)
   if (b.hits) once('hit', b.hits[me], 'splash', 1)
 }
-// 还在烧的屋子有多旺（0–1），给火声定大小。
-export const blaze = (b, t) => !b?.houses ? 0 : Math.min(1, b.houses.reduce((n, _, k) => n + heat(b, clock(b, t), k), 0) / 3)
