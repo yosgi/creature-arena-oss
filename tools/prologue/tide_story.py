@@ -4,7 +4,7 @@ from copy import deepcopy
 from math import dist
 
 from dragon_photo import DRAGON_SPOTS, OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
-from regions import TOWN, Z, center
+from regions import OUTDOORS, ROOMS, TOWN, Z, center
 
 
 OPENING = (
@@ -322,7 +322,9 @@ class TideStory(DragonPhoto):
         if story['choice'][i] or story['deferred'][i] and not story['accepted']:
             return None
         if not story['accepted']:
-            return 'tide_quest' if self.players[i]['region'] == TOWN else None
+            # 乔叔傍晚回码头的屋里：跟进屋里也照样指着他，不然目标会在门里门外来回跳。
+            z = self.players[i]['region']
+            return 'tide_quest' if (z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]) == TOWN else None
         if not story['met']:
             return 'tide_bakery' if self.life.bags[i].get('bread', 0) < AMOUNT else 'lamplight'
         if not story['heard']:

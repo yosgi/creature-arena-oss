@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import saves
 from rooms import Room
 
-from regions import TOWN, Z, center, GATES, clear
+from regions import TOWN, Z, center, GATES, clear, OUTDOORS, ROOMS
 from journey import SPOTS
 from session import Adventure
 
@@ -387,6 +387,15 @@ class TideStoryTest(unittest.TestCase):
         self.assertEqual(f.life.coins,[60,60])
         self.assertEqual(f.goal(0)['id'],'tide_bakery')
         self.assertEqual(f.goal(1)['id'],'tide_bakery')
+
+    def test_the_first_goal_stays_on_uncle_qiao_indoors(self):
+        """乔叔傍晚在屋里：跟着目标进门以后，目标还是他，不会跳成道馆又跳回来。"""
+        f=self.setup_game()
+        self.assertEqual('tide_quest',f.goal(0)['id'])
+        for z in range(OUTDOORS,OUTDOORS+len(ROOMS)):
+            if ROOMS[z-OUTDOORS][0]==TOWN:
+                f.players[0].update(region=z,pos=center(5,6))
+                self.assertEqual('tide_quest',f.goal(0)['id'],ROOMS[z-OUTDOORS][1])
 
     def test_snorlax_physically_blocks_gate_and_flute_opens_it(self):
         f=self.setup_game()
