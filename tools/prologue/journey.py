@@ -3,7 +3,7 @@ from math import dist,atan2
 from tide_story import STORY_SPOTS
 from lake_story import LAKE, FIRST as LAKE_FIRST, NET as LAKE_NET, LAPRAS as LAKE_LAPRAS, SHORE as LAKE_BANK, ISLAND as LAKE_DOCK, LEGEND as LAKE_LEGEND, STORY as LAKE_STORY, SITES as LAKE_SITES
 from regions import LAKE_SHORE, LAKE_ISLAND
-from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY
+from ranch_story import RANCH, FRAUD, SHEEP, SHEEP_HOME, STORY as RANCH_STORY, CHOICE as RANCH_CHOICE, EVIDENCE as RANCH_EVIDENCE, HERDER_LOOK as RANCH_HERDER_LOOK
 from random import Random
 from regions import MAPS,OUTDOORS,ROOMS,center,cell,clear,route,NAMES,neighbours,GYM_ROOMS,Z,STORM_ZONES,visible
 from field_data import LINES,FORMS,ROOT,CATALOG,ability,POOLS,partner_rarity
@@ -703,11 +703,16 @@ class Expedition(Release):
                 point.update(kind='story')
             if k == LAKE_BANK:
                 point['rainbow'] = self.sky in ('小雨','阵雨','雷雨') and self.lake_visible(LAKE_DOCK)
-            if k in (FRAUD, SHEEP) and not self.ranch_visible(k):
+            if k in (FRAUD, SHEEP) and not self.ranch_visible(k) and not (k == FRAUD and self.ranch_run):
                 continue
             if k == FRAUD:
-                point.update(kind='story', form='', trainer=8)
-            if k == SHEEP and FRAUD in self.flags:
+                # call：该找他说话的时候，头上冒一个感叹号（刚遇到，或查完小屋回来拆穿）。
+                point.update(kind='story', form='', trainer=8,
+                             call=FRAUD not in self.flags and
+                             (RANCH_CHOICE not in self.flags or RANCH_EVIDENCE in self.flags))
+                flee=self.ranch_running()
+                if flee:point['flee']=flee
+            if k == SHEEP and FRAUD in self.flags and not self.ranch_stay:
                 point.update(x=SHEEP_HOME[0], y=SHEEP_HOME[1])
             if k=='raikou' and z!=s['z']:point.update(x=STORM_SPOT[0],y=STORM_SPOT[1],z=z)
             if k=='bay':
@@ -784,6 +789,7 @@ class Expedition(Release):
         s=self.nearest(i,key)
         if not s:return self.notice(i,'刚才的动静消失了。')
         if s.get('roadMoving'):return self.notice(i,'卡比兽正在让开道路。')
+        if key==FRAUD and FRAUD in self.flags:return self.notice(i,'阿响和小芒头也不回地跑了。')
         p=self.players[i]
         dest=center(s['x'],s['y'])
         if s['kind']=='elite' and s['stage']<4 and dist(p['pos'],dest)>120:
@@ -1393,6 +1399,7 @@ class Expedition(Release):
     def tick_trip(self):
         self.start_weather()
         self.tick_road_move()
+        self.tick_ranch()
         if self.build_at and self.now>=self.build_at:
             self.build_at=0
             self.flags['bridge']='山脊石桥已连通。腕力从对岸跑了过来。'
@@ -1540,7 +1547,10 @@ class Expedition(Release):
         escort 是旧字段（只有一个随行位：送小枫回帐篷时优先小枫，之后是同行的栗子）；
         escorts 按人给：每人身边最多一位，小枫跟着 0 号、栗子跟着 1 号时两只都画（评审 C6）。"""
         out={**self.ch1_view(i),**self.ch2_view(i)}
-        escorts=[e for e in (out.get('escort'),out.get('follower')) if e]
+        # 牧场的阿牧是人不是伙伴，写成 '@外观号'；跟着谁时先画他。
+        herder=self.ranch_follow()
+        escorts=[e for e in (herder is not None and ['@'+str(RANCH_HERDER_LOOK),herder],
+                             out.get('escort'),out.get('follower')) if e]
         out['escorts']=[e for n,e in enumerate(escorts) if all(e[1]!=x[1] for x in escorts[:n])]
         if not out.get('escort') and out.get('follower'):out['escort']=out['follower']
         return out

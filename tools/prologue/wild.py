@@ -180,6 +180,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         self.init_signs()
         self.init_tide_story()
         self.init_lake()
+        self.init_ranch()
         self.init_ch1()
         self.init_ch2()
         self.init_ch3()
@@ -434,6 +435,7 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
         if done and done.get('lakeStory'):
             self.tide_open(i,done['lakeStory'])
         if done and done.get('ranchStory'):
+            self.ranch_flee()
             self.tide_open(i, RETURN)
         if done and done.get('meadowStory'):
             self.close_road_result(i)
@@ -718,6 +720,8 @@ class Field(Expedition, Signposts, FieldSkills, ChapterOne, ChapterTwo, ChapterT
             self.events[seat]=self.notices[seat]=None
             self.changes[seat]+=1
             if z not in self.visited[seat]:self.visited[seat].append(z)
+        if z == Z('ranch'):
+            self.ranch_enter(i)
         if lake_entry and self.tide_story['active'] and self.lake_visible(LAKE_FIRST):
             self.tide_open(i,LAKE_FIRST)
         if (leaving and self.tide_story['active'] and self.tide_seen_gym()

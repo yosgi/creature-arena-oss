@@ -290,6 +290,10 @@ class FieldSkills:
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from chapter4 import HELD_GAIN
             return self.notice(i, '在'+where+'找到了精灵球 ×'+str(qty)+'！'+HELD_GAIN.format(n=qty))
+        self.notice(i, '在'+where+'找到了'+self.stow(i, item, qty)+'！')
+
+    def stow(self, i, item, qty):
+        """把道具放进背包，装满了换成 10 金币。返回实际拿到的「名字 ×数量」。"""
         if item == 'coins':
             self.life.coins[i] += qty
         else:
@@ -301,7 +305,7 @@ class FieldSkills:
             else:
                 qty = min(qty, limit-have)
                 bag[item] = have+qty
-        self.notice(i, '在'+where+'找到了'+ITEM_NAMES[item]+' ×'+str(qty)+'！')
+        return ITEM_NAMES[item]+' ×'+str(qty)
 
     # ---- 给客户端 ----
     def skills_view(self, i):

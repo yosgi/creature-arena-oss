@@ -265,10 +265,40 @@ function tideStage(art,u,v) {
   rect(u-10,v+13,20,2,'#815840')
 }
 
+// 牧场的阿响和小芒逃跑：沿路线匀速跑，进度按本地时钟算，不跟着快照一顿一顿。
+const flights=new Map()
+function flight(flee,t,late) {
+  if(!flights.has(flee.at)){flights.clear();flights.set(flee.at,t-flee.age)}
+  let left=Math.max(0,t-flights.get(flee.at)-late)*flee.speed/24
+  const path=flee.path
+  for(let n=1;n<path.length;n++){
+    const [a,b]=path[n-1],[p,q]=path[n],step=Math.hypot(p-a,q-b)
+    if(left<=step){
+      const k=step?left/step:1
+      return {x:(a+(p-a)*k)*24+12,y:(b+(q-b)*k)*24+12,face:(8+Math.round(Math.atan2(a-p,q-b)*4/Math.PI))%8,moving:left>0}
+    }
+    left-=step
+  }
+  return null
+}
 export function landmarks(art,c,objects,trip,view,me,t,ids) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   for(const s of trip.spots){
+    if(s.flee){
+      for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
+        const f=flight(s.flee,t,late)
+        if(!f)continue
+        // 小芒从旁边起跑，半秒内并到路上。
+        const near=Math.max(0,1-Math.max(0,t-flights.get(s.flee.at)-late)*2)
+        const a=f.x+dx*near,b=f.y+dy*near
+        objects.push([b,()=>{
+          if(f.moving)for(let n=1;n<4;n++)oval(a-Math.sin(t*9+n)*4,b+1-n*(f.face===4?-4:4),3-n*.6,2-n*.3,'#e6d6aa88')
+          art.hero(look,a,b,f.face,f.moving?t*13:null,.95)
+        }])
+      }
+      continue
+    }
     const u=s.x*24+12,v=s.y*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
@@ -353,6 +383,12 @@ export function landmarks(art,c,objects,trip,view,me,t,ids) {
       if(k==='ranch_fraud'){
         art.hero(s.trainer,u,v,face(u,v),null,.95)
         art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
+        if(s.call){
+          // 该找他说话了：头上跳一个感叹号。
+          const y=v-44+Math.abs(Math.sin(t*4))*-5
+          rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
+          rect(u-3,y+8,6,2,'#253342')
+        }
         return
       }
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}

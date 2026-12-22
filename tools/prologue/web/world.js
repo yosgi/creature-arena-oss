@@ -647,6 +647,9 @@ export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
   if(!moving)idlePhase+=dt*.5
   return {pos,anchor,trail,length,face:direction,moving,motionTime,headingAt,walkPhase,idlePhase}
 }
+// 随行的多半是伙伴（形态名）；'@12' 这种写法是人，数字是外观号（牧场的阿牧）。
+const escortLook=key=>key[0]==='@'?Number(key.slice(1)):null
+const escortDrawn=e=>!!e && (escortLook(e[0])!==null || !!ids[e[0]])
 function trailCompanion(R,key,x,y,face,side,dt,scene) {
   const {map,indoor}=R
   const walkable=(a,b)=>{
@@ -746,7 +749,7 @@ export function frame(t,list) {
     // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
-    if(escort && ids[escort[0]]) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
+    if(escortDrawn(escort)) trailCompanion(R,'escort'+i,a,b,p.face,i?-25:25,dt,scene)
     else companions.delete('escort'+i)
     if(p.moving && !R.indoor && !p.sneak && t-stepAt[i]>.26){
       stepAt[i]=t
@@ -1034,7 +1037,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // 第一章走失的小枫、第二章同行的栗子：跟在带它的人身后另一侧（每人身边最多一位）。
     const trip=s.scene.trip
     const escort=(trip?.escorts || (trip?.escort ? [trip.escort] : [])).find(e=>e && e[1]===i)
-    const companion=fresh[i] && escort && ids[escort[0]] && companions.get('escort'+i)
+    const companion=fresh[i] && escortDrawn(escort) && companions.get('escort'+i)
     if(companion){
       const [ex,ey]=companion.pos
       const overlap=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-ex)<16 && Math.abs(v-ey)<20)
@@ -1042,7 +1045,9 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.save()
         if(overlap)c.globalAlpha*=.5
         actions.focusRing(c,ex,ey+2,12,4,'#929a9a',.82)
-        sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
+        const look=escortLook(escort[0])
+        if(look!==null)hero(look,ex,ey,companion.face,companion.moving?t*8:null,.95)
+        else sprite(ids[escort[0]],ex,ey,companion.face,companion.moving?'Walk':'Idle',.62,companion.moving?companion.walkPhase:companion.idlePhase,false,true)
         c.restore()
       }])
     }
