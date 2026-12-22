@@ -1428,7 +1428,8 @@ function talkDone(id,cmd) {
   tell(id,cmd)
 }
 // 对方选了 cmd，这边照做；没有这个选项就收起。
-export function talkPartner(cmd) {
+export function talkPartner(id,cmd) {
+  if(talkInfo()?.id!==id)return // 这边刚好换成了另一段，不能替它答
   together=null
   talkHold()
   if(storyActive()&&storyPoint)return chooseStory(storyPoint,storyPoint.buttons.some(([c])=>c===cmd)?cmd:'dismiss')
@@ -1496,6 +1497,11 @@ function updateStory(point) {
   if(!point?.dialogue?.length||point.ticket===answered&&performance.now()<answeredUntil){if(storyPoint)closeStory();return}
   if(storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket)storyLine=0
+  // 同一段对话的内容变了（比如同伴刚替两人做了决定）：回到第一句变了的地方，别停在后面跳过新内容。
+  if(storyPoint?.ticket===point.ticket){
+    const line=r=>r&&r.speaker+'\n'+r.text, changed=point.dialogue.findIndex((r,i)=>line(r)!==line(storyPoint.dialogue[i]))
+    if(changed>=0)storyLine=Math.min(storyLine,changed)
+  }
   storyPoint=point
   storyLine=Math.min(storyLine,point.dialogue.length-1)
   box.hidden=false

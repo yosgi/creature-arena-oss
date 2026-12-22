@@ -35,6 +35,10 @@ class SharedStage(unittest.TestCase):
     def test_needs_both_and_the_same_subject(self):
         self.check("[t.sharedStage(null,T('x',0)),t.sharedStage(T('x',0),null),t.sharedStage(T('x',0),T('x',0,'','b'))]", [-1, -1, -1])
 
+    def test_gym_challenge_is_never_shared(self):
+        # 看完就开打：合了的话一个人按确认会替两个人应战。
+        self.check("t.sharedStage(T('xy',0,'','gymGreeting'),T('xy',0,'','gymGreeting'))", -1)
+
     def test_splits_where_the_lines_differ(self):
         self.check("[0,1,2].map(n=>t.sharedStage(T('xyp',n),T('xyq',0)))", [0, 1, -1])
 

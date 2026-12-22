@@ -2034,7 +2034,7 @@ window.couchApi = {
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
   talkGo: stage => field.talkGo(stage),
-  talkPartner: cmd => field.talkPartner(cmd),
+  talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
   prewarmBattle: () => engine.preload(),
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),

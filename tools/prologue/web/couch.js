@@ -410,12 +410,16 @@ function sharedLayout(a, b, one, two, now) {
 // 两人在看同一段对话：合成一个（talk.js）。谁翻页另一边都跟上；谁选了，按 partnerMove 决定另一边要不要跟着。
 const talkBox = createTalk(i => api(0)?.talkPress(i))
 function shareTalk(a, b, one, two) {
-  if (!a || !b) return talkBox.hide()
+  if (!a || !b) {
+    // 另一边的页面没了（刷新、没载进来）：把这边自己的框放出来，别一直藏着。
+    (a || b)?.talkTogether(null)
+    return talkBox.hide()
+  }
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   const stage = pair ? sharedStage(a.talk(), b.talk()) : -1
   const picked = other => (id, cmd) => {
     const move = partnerMove(id, cmd)
-    if (move) guard(() => other.talkPartner(move === 'close' ? 'dismiss' : cmd))
+    if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
   b.talkTogether(stage < 0 ? null : picked(a))

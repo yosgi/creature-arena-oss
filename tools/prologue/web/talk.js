@@ -4,8 +4,9 @@
 // 两边的对话能不能合成一个。能合时返回现在该停在第几步（两边取靠后的那个），不能合返回 -1。
 // rows：每页「谁说的 + 内容」；stage：第几步（选项在最后一页之后另开一步的，会等于页数）；ends：最后的选项。
 // 前面相同、后面因人而异的（面包带够没有），相同的部分一起看，到了不同的地方就分开。
+// 道馆学徒的约战问候（gymGreeting）不合：看完就开打，一个人按了不能替另一个人应战（评审 B1）。
 export function sharedStage(a, b) {
-  if (!a || !b || a.id !== b.id) return -1
+  if (!a || !b || a.id !== b.id || a.id === 'gymGreeting') return -1
   const stage = Math.max(a.stage, b.stage), short = Math.min(a.rows.length, b.rows.length)
   let same = 0
   while (same < short && a.rows[same] === b.rows[same]) same++
