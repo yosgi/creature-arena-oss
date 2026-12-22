@@ -1738,7 +1738,7 @@ export function createAudio(opts = {}) {
       if (i % 5 === 0) swell = 0.35 + Math.random() * 0.65
       roll[i] = i === n - 1 ? 0 : rise * Math.exp(-k * 3.4) * ((roll[i - 1] || 0) > 0 ? 0.6 + 0.4 * swell : 1) * (i ? 1 : 0)
     }
-    const out = ctx.createGain(); out.gain.value = (0.95 - dist * 0.55) * (indoor ? 0.5 : 1)
+    const out = ctx.createGain(); out.gain.value = (1.05 - dist * 0.4) * (indoor ? 0.5 : 1)
     const srcs = [], all = [out]
     const layer = (buf, type, from, to, q, level, curve, len) => {
       const s = noiseSrc(buf, at), f = ctx.createBiquadFilter(), g = ctx.createGain()
@@ -1750,7 +1750,7 @@ export function createAudio(opts = {}) {
       srcs.push(s); all.push(s, f, g)
     }
     layer('pink', 'lowpass', 520 - dist * 300, 90, 0.5, 0.55, roll, dur)
-    layer('pink', 'bandpass', indoor ? 260 : 420 - dist * 130, 200, 0.7, indoor ? 0.35 : 0.6, roll, dur)
+    layer('pink', 'bandpass', indoor ? 260 : 440 - dist * 90, 210, 0.7, indoor ? 0.4 : 0.8, roll, dur)
     if (dist < 0.4 && !indoor) layer('white', 'bandpass', 2400, 700, 0.6, 0.16, Float32Array.from({ length: 16 }, (_, i) => i ? Math.exp(-i / 3) * (i === 15 ? 0 : 1) : 0), 0.35)
     out.connect(nodes.amb)
     voice('ambient', srcs, all, at + dur + 0.1)
