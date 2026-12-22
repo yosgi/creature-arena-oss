@@ -54,6 +54,12 @@ export const SPEAKERS = {
   岚: { color: '#79c2a1' },
   宿岩: { color: '#d0a08a' },
   苔衣: { color: '#9ed07a' },
+  豆丁: { color: '#8fd0d8', look: [2, 'labcoat'] },
+  小影: { color: '#c9a2ea', look: [5, 'purple_dress'] },
+  鱼丸: { color: '#f0cf5a', look: [1, 'fisher'] },
+  面团: { color: '#f3d3a2', look: [3, 'baker'] },
+  薄荷: { color: '#8ee0b0', look: [7, 'green_dress'] },
+  枫婆婆: { color: '#f0a070', look: [4, 'granny'] },
 }
 export const PALETTE = ['#ffb59a', '#9fe0a0', '#e6b3f2', '#d9a860', '#5fd0bd', '#ff9fb4', '#a9b4ff', '#c3d470', '#f29a5e', '#c9d2dc']
 

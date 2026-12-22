@@ -188,6 +188,11 @@ Object.assign(OUTFIT_LOOKS, {
   granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
   grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
 })
+// 换到热闹的地方，房子和衣服都是第一次见，全挤在一帧里现画会顿一下（枫桥镇 0.2 秒）。
+// 画野外时每帧最多现画一件，其余的排到后面几帧，正好在进场的淡入底下。菜单头像不走这里，一次就画对。
+let onStage = false, baking = 0
+export const mayBake = () => !onStage || !baking++
+const staged = fn => { onStage = true; baking = 0; try { fn() } finally { onStage = false } }
 const dressedIds = new Map()
 // 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
 export function dressed(look, outfit, accessories = {}) {
@@ -197,7 +202,10 @@ export function dressed(look, outfit, accessories = {}) {
   const own = PEOPLE[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
   if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
-  if (!dressedIds.has(key)) dressedIds.set(key, addSheet(lookOf(look, style, bare)))
+  if (!dressedIds.has(key)) {
+    if (!mayBake()) return look
+    dressedIds.set(key, addSheet(lookOf(look, style, bare)))
+  }
   const id=dressedIds.get(key)
   return Object.keys(accessories || {}).length ? {id,accessories} : id
 }
@@ -714,19 +722,19 @@ export function loadWild(keys, animations=['Walk','Idle','Sleep']) {
   }
   return Promise.all(sheets)
 }
-function bake(width, height, fn) {
+function bake(width, height, fn, options) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const previous = c
-  c = canvas.getContext('2d')
+  c = canvas.getContext('2d', options)
   c.imageSmoothingEnabled = false
   try { fn(c) } finally { c = previous }
   return canvas
 }
 export async function init(data) {
   meta = data
-  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
+  world.initWorld(data, {sprite, hero, dressed, stowed, wearColors, mayBake, previewTrainer, tree, house, tower, streetLight, rect, oval, line, glow, bake, drawOn, rnd, imgs, photo, dragonPhoto, oldPhoto, loadWild, sheets: data.sprites})
   await Promise.all([loadTrainers(), loadSheet('tiles'),
     ...['world-houses','world-landscape'].map(key=>loadSheet(key).catch(()=>console.warn('Using fallback scenery',key))),
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
@@ -752,7 +760,7 @@ export function draw(s, me) {
     ctx.imageSmoothingEnabled = false
   }
   c = ctx
-  if (s?.scene.kind === 'field') world.draw(ctx, s, me, W, H, t)
+  if (s?.scene.kind === 'field') staged(() => world.draw(ctx, s, me, W, H, t))
   else if (s?.fight) rect(0, 0, W, H, '#132b33')
   else bay(W, H)
 }
@@ -780,6 +788,8 @@ export function drawViews(list, now = performance.now() / 1000) {
     W = H = undefined
   }
   c = ctx
+  onStage = true
+  baking = 0
   // 中途出错也要配平 save/restore，不然裁剪区和状态栈一帧帧叠上去（评审 N5）。
   ctx.save()
   try {
@@ -829,7 +839,7 @@ export function drawViews(list, now = performance.now() / 1000) {
         }
       } finally { ctx.restore() }
     })
-  } finally { ctx.restore() }
+  } finally { onStage = false; ctx.restore() }
 }
 // drawViews 里缩放不同的镜头各用一块离屏画布（按 list 里的位置）。
 // screen：正在当作屏幕画的离屏画布，人物待机动画照常走（不是取轮廓用的临时画布，评审 N1）。

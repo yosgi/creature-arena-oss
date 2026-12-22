@@ -62,6 +62,17 @@ GOODS = {
 }
 # 雾港新开的两处自助柜台（归巢会会馆、修船坊）。每家店追加的货架和每日特价见 shop.EXTRA / shop.SPECIALS。
 GOODS.update(shop.COUNTER_POS)
+# 看店的帮手：店主白天在外面走动，柜台边就由帮手招呼；店主晚上回来，帮手就下班。枫糖面包房没有住户，一直有人。
+# (名字, 外观, 衣服, 进门时喊的一句, 买东西时说的话)
+KEEPERS = {ROOM_POS[k]:v for k,v in {
+    'room.lab': ('豆丁',2,'labcoat','欢迎！阿澄在外面呢，球找我拿。','每一颗我都擦过，丢出去可漂亮了。'),
+    'room.photo_studio': ('小影',5,'purple_dress','请进！看中哪件，随便试。','转一圈给我看看？好看，真好看。'),
+    'room.tackle_shop': ('鱼丸',1,'fisher','老汀去海边占位子啦！要香饵吗？','这桶是今早拌的，鱼闻见就走不动。'),
+    'room.bakery': ('面团',3,'baker','欢迎！小心烫，刚出炉的。','蜂蜜面包吃一个，能一口气跑到风车那边。'),
+    'room.herbalist': ('薄荷',7,'green_dress','闻到了吗？今天晒的是甜树果。','出远门的话，多带几颗球准没错。'),
+    'room.maple_bakery': ('枫婆婆',4,'granny','来得正好，枫糖卷还热着。','不着急，慢慢挑。试吃的那块不算钱。'),
+}.items()}
+KEEPER_SPOT = (4,3)
 HOUR = 20
 
 
@@ -190,15 +201,25 @@ class Life:
             self.talk[j] = None
             f.notice(j,'天亮了。' if hour==8 else '镇上的灯亮了。')
 
+    def keeper(self,n):
+        """这间店现在看店的帮手；店主自己在屋里时没有。"""
+        if n in KEEPERS and not any(r.z==n+OUTDOORS for r in self.residents):
+            return KEEPERS[n]
+
+    def keeper_view(self,n):
+        k = self.keeper(n)
+        return [*k[:3],*KEEPER_SPOT,k[3]] if k else None
+
     def speak(self,f,i,n,counter):
         if not counter and (f.tide_talk(i,n) or f.bay_talk_to(i,n)):return
         if not counter and n == HERDER and FRAUD in f.flags:
             f.tide_open(i, SHEEP)
             return
         self.ticket += 1
+        keeper = self.keeper(n) if counter else None
         self.talk[i] = dict(id=self.ticket,n=n,counter=counter,
-                            name="自助柜台" if counter else PEOPLE[n][0], shop_name=shop.LABELS.get(n),
-                            text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n==3 and f.tide_story['active'] and f.tide_story['accepted'] else "把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)]),
+                            name=keeper[0] if keeper else "自助柜台" if counter else PEOPLE[n][0], shop_name=shop.LABELS.get(n),
+                            text=("「欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？」" if n==3 and f.tide_story['active'] and f.tide_story['accepted'] else keeper[4] if keeper else "把零钱放进木盒里。" if counter else PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self,f,i,n,GOODS[n]) if n in GOODS else None,message='')
 
     def buy(self,f,i,request):
@@ -413,4 +434,4 @@ class Life:
         return shop.view_extra(self,f,i,dict(minutes=int(self.hour(f.now)*60),day=self.day(f.now)+1,coins=self.coins[i],bag=self.bags[i].copy(),
                     sprint=max(0,round(self.sprint[i]-f.now)),lines=lines,people=residents,
                     conversation=self.talk[i],haul=haul,routes=routes,glints=glints,pier=PIERS.get(z),
-                    counter=z-OUTDOORS in GOODS,shopName=shop.LABELS.get(z-OUTDOORS),invitation=other[0] if other and other[1]>f.now else None))
+                    counter=z-OUTDOORS in GOODS,keeper=self.keeper_view(z-OUTDOORS),shopName=shop.LABELS.get(z-OUTDOORS),invitation=other[0] if other and other[1]>f.now else None))

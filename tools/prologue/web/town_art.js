@@ -44,7 +44,7 @@ function recolor(art,name,w,h,rule) {
       d[n]=(R+m)*255; d[n+1]=(G+m)*255; d[n+2]=(B+m)*255
     }
     g.putImageData(img,0,0)
-  })
+  },{willReadFrequently:!!rule})
 }
 function board(art,g,x,y,text,back='#7a3328',ink=CREAM,size=9) {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
@@ -183,6 +183,7 @@ function sproutTower(art,g) {
 const cache=new Map()
 function baked(art,kind) {
   if(cache.has(kind)) return cache.get(kind)
+  if(art.mayBake && !art.mayBake()) return null   // 这一帧已经现画过一件，下一帧再画
   const p=PAINTED[kind], [w,h]=p?[150,150]:[BUILT[kind][0]+20,BUILT[kind][1]+24]
   const paint=p&&recolor(art,p[0],p[1],p[2],p[3])
   if(p && !paint) return null

@@ -148,6 +148,7 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   // 居民头上本来就有个小气泡，标在它上面。
   const person = scene.people?.find(p => p[1] === who)
   if (person) return [person[3] * 24 + 12, person[4] * 24 - 29]
+  if (scene.keeper?.[0] === who) return [scene.keeper[3] * 24 + 12, scene.keeper[4] * 24 - 27]
   const own = seen.find(d => d.name && (d.name === who || who === '屋里的人' && d.spot === spot))
   if (own) return [own.x, own.top]
   const trip = scene.trip, mate = trip?.escorts?.find(e => e[0] === HERDER[1])

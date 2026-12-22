@@ -1283,6 +1283,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(!indoor)mounts.addObjects(art,c,objects,ids,index,region,map.rows,s,me,pos,worn,view,t,decks)
   const together=indoor && !!cam?.split && !!pos[1-me]
   life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
+  const keeper=indoor && s.scene.keeper
+  if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -1310,6 +1312,8 @@ export function drawView(c,s,me,w,h,t,cam) {
     // 主角的标记浮在自己名字（1P / 2P）上面。
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
+  // 刚进门的几秒，看店的帮手招呼一声。
+  if(keeper && !s.scene.conversation && t-(arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // 动作目标画在夜色之后，晚上也一样清楚。
   drawFocus(c,s,me,pos,t,R,co,target)
   // 井里的倒影、九尾的回忆盖在最上面。

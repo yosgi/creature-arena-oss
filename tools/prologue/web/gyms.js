@@ -237,7 +237,7 @@ function lines(text, n = 13) {
   wrapped.set(text, out)
   return out
 }
-function bubble(c, x, y, text, view, tint = '#fffaf0') {
+export function bubble(c, x, y, text, view, tint = '#fffaf0') {
   const rows = lines(text), w = Math.max(...rows.map(r => r.length)) * 9 + 12, h = rows.length * 12 + 8
   const left = clamp(x - w / 2, view.x + 3, Math.max(view.x + 3, view.x + view.w - w - 3)), top = Math.max(view.y + 3, y - h - 6)
   c.save()

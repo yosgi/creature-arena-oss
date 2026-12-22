@@ -182,6 +182,29 @@ class Catalogue(unittest.TestCase):
             self.assertTrue(panel and panel['counter'] and panel['offers'])
 
 
+class Keepers(unittest.TestCase):
+    """店主白天在外面，柜台边有帮手；店主回来帮手就下班。"""
+    def test_someone_minds_the_shop_by_day(self):
+        from life import KEEPERS, KEEPER_SPOT
+        from regions import clear
+        for n, who in KEEPERS.items():
+            self.assertIn(n, GOODS)
+            self.assertTrue(clear(center(*KEEPER_SPOT), n+OUTDOORS), who[0])
+        panel = at_counter(field(), 'room.lab')
+        self.assertEqual('豆丁', panel['name'])
+        self.assertTrue(panel['counter'] and panel['offers'])
+
+    def test_the_helper_goes_home_when_the_owner_is_back(self):
+        from life import Resident
+        f = field()
+        n = ROOM_POS['room.lab']
+        f.players[0].update(region=n+OUTDOORS, pos=center(5, 7))
+        self.assertEqual('豆丁', f.life.view(f, 0)['keeper'][0])
+        f.life.residents = [Resident(k, f.now, True) for k in range(len(f.life.residents))]
+        self.assertIsNone(f.life.view(f, 0)['keeper'])
+        self.assertEqual('枫婆婆', f.life.keeper(ROOM_POS['room.maple_bakery'])[0])
+
+
 class Buying(unittest.TestCase):
     def test_coins_limits_and_unlocks(self):
         f = field()

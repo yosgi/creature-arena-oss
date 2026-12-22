@@ -160,7 +160,7 @@ function stopKey(a) {
 }
 function localStops(a) {
   $('exits').dataset.stops=stopKey(a)
-  if(a.counter) travelButton('自助柜台',a.shopName||'购物','counter')
+  if(a.counter) travelButton(a.keeper?.[0]||'自助柜台',a.shopName||'购物','counter')
   if($('inventory') && !a.counter && !a.people.some(p=>p[5])) {
     const door=map.gates.findIndex(g=>index.shops.includes(g.to))
     if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||'商店',map.gates[door].name,door)
@@ -546,6 +546,7 @@ function promptNear(x,y) {
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,near,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
+  if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:'买东西'})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,near,
@@ -1033,6 +1034,8 @@ export function tap(e) {
   for(const [n,,,u,v] of state.scene.people) {
     if(Math.abs(u*24+12-x)<14 && y>=v*24-27 && y<=v*24+16) return send('interact',{talk:n})
   }
+  const keeper=state.scene.keeper
+  if(keeper && Math.abs(keeper[3]*24+12-x)<14 && y>=keeper[4]*24-27 && y<=keeper[4]*24+16) return send('interact','counter')
   if(indoor) {
     const prop=map.furniture.findIndex(([,u,v,w,h])=>i>=u && i<u+w && j>=v && j<v+h)
     if(prop>=0) return send('interact',{prop})
