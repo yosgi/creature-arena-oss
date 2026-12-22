@@ -6,6 +6,7 @@
 // 多镜头：每帧先 frame(t, 各座位状态) 推进一次插值、随行、尘土落叶、特效和粒子，再对每个镜头 drawView 只读地画；
 // 单座位的 draw(c,s,me,w,h,t) 就是这两步各调一次。
 import * as life from './life.js'
+import * as north from './north.js'
 import {drawEmote} from './emotes.js'
 import {createFx,buildingLights} from './fx.js'
 import * as actions from './actions.js'
@@ -172,6 +173,7 @@ function finishChunk(R,cx,cy,ground) {
       const seed = y*170+x
       details(art,look(R.z),kind,i*tile,j*tile,n => rnd(seed*137+n))
     }
+    if(index.regionIds?.[R.z]==='north_wind')north.ground(art,c,cx*side*tile,cy*side*tile,side*tile)
   })
   R.chunks.set(cx+','+cy,canvas)
   return canvas
@@ -342,6 +344,7 @@ function prop(R,kind,n) {
   const img = bake(288,280,c => {
     c.scale(2,2)
     c.translate(72,128)
+    if(north.house(art,c,kind))return
     const painted=scenery(c,kind,z,n)
     if(painted){
       if(kind==='red'||kind==='blue'){
@@ -707,7 +710,7 @@ function trailCompanion(R,key,x,y,face,side,dt,scene) {
   const {map,indoor}=R
   const walkable=(a,b)=>{
     const u=Math.floor(a/tile), v=Math.floor(b/tile)
-    return '.,=+'.includes(map.rows[v]?.[u] || '#') &&
+    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !north.shut(scene.trip,u,v) &&
       !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v)
   }
   const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
@@ -894,6 +897,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=k.cx; cy=k.cy
     if(couch.top)cut=k
   }
+  if(!indoor)[cx,cy]=north.camera(s.scene.trip,me,co?[me,1-me].filter(i=>pos[i]&&s.players[i].region===region).map(i=>pos[i]):[pos[me]],cx,cy,w,h,t)
   // 画布是每个世界像素 2 个像素，镜头取整到半像素，滚动步长减半更顺。
   const snap=v=>Math.round(v*2)/2
   const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
@@ -1022,7 +1026,8 @@ export function drawView(c,s,me,w,h,t,cam) {
       art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
     }
   } else {
-    decorations(art,look(region),t,x,y,w,h,map.fences)
+    north.under(art,c,s.scene.trip,view,t,pos.filter((p,i)=>p&&s.players[i].region===region))
+    decorations(art,look(region),t,x,y,w,h,map.fences,north.blow(s.scene.trip))
     // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
     for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
@@ -1034,7 +1039,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 屋里也有调查点（第一章的帐篷和枫桥道馆），所以室内也画。
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
-  if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids,s.players)
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1091,7 +1096,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     const size=bounds ? clamp(34/Math.max(bounds.width,bounds.height),.72,.95) : .9
     // 随行伙伴的位置在 frame 里推进好了，这里只画。
     const follower=fresh[i] && companions.get('f'+i)
-    if(follower) {
+    if(follower && s.scene.trip?.north?.helper?.[0]!==i) { // 去帮忙扶门、接绳子的伙伴由 north.js 画
       const [px,py]=follower.pos
       const behind=pos.some(([u,v],k)=>s.players[k].region===region && Math.abs(u-px)<16 && Math.abs(v-py)<20)
       objects.push([behind ? -1 : py,()=>{
@@ -1099,6 +1104,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(behind)c.globalAlpha*=.5
         actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
         sprite(id,px,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
+        if(p.lead==='machamp' && s.scene.trip?.north_scarf)north.knot(art,px+9,py-17,t)
         c.restore()
       }])
     }
@@ -1172,13 +1178,14 @@ export function drawView(c,s,me,w,h,t,cam) {
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:[...R.lights,...lamps]})
+    lights:[...R.lights,...north.lights(s.scene.trip),...lamps]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
+  north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})
   // 动作目标画在夜色之后，晚上也一样清楚。

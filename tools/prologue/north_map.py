@@ -82,7 +82,9 @@ def shape(rows):
         rows[y][0] = rows[y][1] = 'R'
         for x in (2, 3):
             rows[y][x] = '.'
-        pave(3 if y % 5 else 2, y)
+        pave(3, y)
+        if y % 5 == 0:
+            pave(2, y)
     for x in range(3, 31):
         for y in (3, 4):
             if rows[y][x] == 'R':

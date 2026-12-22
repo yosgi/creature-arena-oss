@@ -253,6 +253,10 @@ class NorthStory:
         """怪力已经和谁一起上路了。"""
         return self.flags.get(CHOICE) == GO or self.shared_story_claimed(MACHAMP)
 
+    def north_scarf(self):
+        """怪力胳膊上系着木伯的旧头巾（走到哪张地图都画）。"""
+        return self.flags.get(CHOICE) == GO
+
     def north_days(self):
         since = self.flags.get(DAY)
         return max(0, self.life.day(self.now)-since) if type(since) is int else 0

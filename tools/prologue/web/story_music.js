@@ -47,6 +47,14 @@ export const STORY_TRIGGERS = [
   { id: 'lake_aftermath', chapter: 0, when: { point: ['lake_aftermath'] }, mood: 'sad' }, // 一招都接不住，水君退回湖心
   { id: 'lake_net', chapter: 0, when: { point: ['lake_net'] }, mood: 'tense' }, // 黑衣人和被网缠住的拉普拉斯
   { id: 'lake_rescue', chapter: 0, when: { point: ['lake_rescue', 'lake_welcome'] }, mood: 'rival' }, // 解开渔网，拉普拉斯愿意同行
+  // 北风山《断桥》：合并配乐改版时，meet / build / gift / ending 换成温馨的，households 换成俏皮的。
+  { id: 'north_snatch', chapter: 0, when: { point: ['north_snatch', 'north_bird'] }, mood: 'tense' }, // 盔甲鸟叼走绳头
+  { id: 'north_carve', chapter: 0, when: { point: ['north_carve'] }, mood: 'mystery' }, // 老桥柱上刻着的灯塔
+  { id: 'north_match', chapter: 0, when: { point: ['bridge'], button: 'fight' }, mood: 'heroic' }, // 桥修好以后和怪力比一场
+  { id: 'north_meet', chapter: 0, when: { point: ['north_meet'] }, mood: 'rival' }, // 一个人扛横梁的怪力和驼背的木伯
+  { id: 'north_gift', chapter: 0, when: { point: ['north_gift'] }, mood: 'rival' }, // 头巾系到怪力胳膊上
+  { id: 'north_ending', chapter: 0, when: { point: ['north_ending'] }, mood: 'celebrate' }, // 茶棚里的热汤
+  { id: 'north_walk', chapter: 0, zone: true, when: { flag: ['north.step', 'walk'] }, mood: 'rival' }, // 木伯自己走过桥
   { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄
   { id: 'bay_shadow', chapter: 0, when: { point: ['bay'] }, mood: 'tense' }, // 断桅下的黑影
   // ---- 第一章《第一次离开家》 ----
@@ -91,7 +99,7 @@ export const STORY_TRIGGERS = [
 
 // 首领 / 道馆开场短音：spot ID → 章节（决定调性和动机）。传说战另放 legendIntro。
 export const BOSS_STINGS = {
-  tide: 0, wind: 0, tide_rematch: 0, wind_rematch: 0, road: 0, bay: 0, school: 0, bridge: 0, village: 0, ranch_fraud: 0, lake_net: 0,
+  tide: 0, wind: 0, tide_rematch: 0, wind_rematch: 0, road: 0, bay: 0, school: 0, bridge: 0, north_bird: 0, village: 0, ranch_fraud: 0, lake_net: 0,
   maple: 1, hollow: 1,
   afeng: 2, tower_owl: 2, switchyard: 2, hound: 2,
   sandstone: 3, deepwood: 3, stele: 3,

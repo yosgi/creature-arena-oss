@@ -1581,7 +1581,7 @@ class Expedition(Release):
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),
-                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i), **self.north_view(i))
+                    bot=self.offline[1-i] or self.solo, keepsakes=[dict(p) for p in self.keepsakes[i]], **self.trip_story(i), **self.release_view(i), **self.ch3_view(i), **self.ch4_view(i), **self.ch5_view(i), north_scarf=self.north_scarf(), **self.north_view(i))
 
     def trip_story(self,i):
         """第一、二章给客户端的剧情字段。

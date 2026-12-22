@@ -39,10 +39,11 @@ class StoryAudio(unittest.TestCase):
         import regions
         import tide_story
         import lake_story
+        import north_story
         import ranch_story
         import chapter1
         cls.SPOTS = journey.SPOTS
-        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | {'lamplight'}
+        cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | ranch_story.STORY | set(north_story.STORY) | {'lamplight'}
         cls.kinds = {s['kind'] for s in journey.SPOTS.values()}
         cls.region_ids = set(regions.REGION_IDS)
         cls.coast = sorted(z['id'] for z in regions.ZONES if z.get('coast'))
@@ -94,7 +95,11 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True)}, flags)
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True),
+                          ('north.step', 'walk')}, flags)
+        north = (HERE / 'north_story.py').read_text()
+        self.assertIn("out = dict(step=at", north)       # trip.north.step
+        self.assertIn("self.north_go('walk')", north)
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)

@@ -1,4 +1,5 @@
 import * as life from './life.js'
+import * as north from './north.js'
 // 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
 // 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
 import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
@@ -73,6 +74,7 @@ function ground(x,y) {
     case 'T': return p.swatch('forest')
     case 'R': return p.swatch('cliff')
     case '#': return '#884837'
+    case 'V': return '#2f4a63'
     default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
   }
 }
@@ -458,7 +460,7 @@ function promptNear(x,y) {
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind})
+    {difficulty:s.difficulty,battleKind:s.kind,...s.offer})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)
@@ -1522,7 +1524,7 @@ function paintStory(quiet=false) {
   const cv=box.querySelector('canvas')
   const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
-    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
+    '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker] ?? north.portraitLook(row.speaker,art)
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}
   else if(['电龙','水君','拉普拉斯'].includes(row.speaker)){
     const form={'电龙':'ampharos','水君':'suicune','拉普拉斯':'lapras'}[row.speaker]

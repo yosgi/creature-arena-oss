@@ -3,6 +3,7 @@ import { advancePopupPage, exitCopy, revealPopupElement, turnPopup } from './pop
 import * as field from './field.js'
 import * as art from './art.js'
 import * as world from './world.js'
+import * as north from './north.js'
 import * as pad from './pad.js'
 import { SharedHand } from './shared-hand.js'
 import * as ceremony from './ceremony.js'
@@ -745,7 +746,7 @@ function connect(id) {
       const keys=new Set(state.scene.wild.map(m=>m[1]))
       for (const p of state.players) keys.add(p.lead)
       for (const s of state.scene.trip?.spots||[])if(s.form)keys.add(s.form)
-      if(state.scene.trip){keys.add('dragonite');keys.add('beedrill');keys.add('pikachu');keys.add('machop')}
+      if(state.scene.trip){keys.add('dragonite');keys.add('beedrill');keys.add('pikachu');keys.add('machop');for(const k of north.forms(state.scene.trip))keys.add(k)}
       if(old?.scene.book?.length!==state.scene.book.length) {
         for(const item of state.scene.book) keys.add(item.form)
       }
