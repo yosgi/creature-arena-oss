@@ -205,6 +205,7 @@ class ValleyStory:
         self.valley_votes = {}
         self.valley_give = None                         # (座位, 时刻)：绯婆婆踮脚别花
         self.valley_pet = None                          # (座位, 时刻)：摸九尾的头
+        self.valley_ask = None                          # 早晨摸过头的座位：摸完再问一次要不要同行
         self.valley_fading = None
         self.valley_told = set()                        # 这一次听过告别的座位
         self.valley_come = False                        # 有人先到墓前，绯婆婆正赶过来
@@ -584,7 +585,7 @@ class ValleyStory:
         if cmd in ('fight', 'coop') and self.valley_can_fight():
             return self.request(i, FOX, cmd == 'coop')
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
-            self.valley_pet = (i, self.now)
+            self.valley_pet, self.valley_ask = (i, self.now), i if key == DAWN else None
             return self.notice(i, PET_JOINED if phase == 'ruin' else PET_REST)
         if cmd == 'lay' and phase == 'rest' and LAID not in self.flags:
             self.flags[LAID] = '1'
@@ -675,6 +676,11 @@ class ValleyStory:
             self.valley_say_goodbye(here)
         elif phase == 'fading' and self.valley_time() >= FADE_END:
             self.valley_morning(here)
+        if self.valley_ask is not None and self.now-self.valley_pet[1] >= 3.5:
+            i, self.valley_ask = self.valley_ask, None
+            if i in here and self.valley_free(i) and not self.shared_story_claimed(FOX):
+                self.valley_tell(i, DAWN)
+                self.valley_extra[i] = (self.panel[i][1], (('旁白', '它抬起头，看着你们，没有走开。'),))
         self.valley_move(self.valley_phase(), dt)
 
     def valley_say_goodbye(self, here):
@@ -727,6 +733,8 @@ class ValleyStory:
         nearest = min(self.valley_here(), key=lambda i: dist(self.players[i]['pos'], granny.pos))
         face = self.players[nearest]['pos']
         if phase in ('ruin', 'rest'):
+            if phase == 'ruin' and self.valley_pet and self.now-self.valley_pet[1] < 4:
+                return fox.turn(*self.players[self.valley_pet[0]]['pos'])      # 正被摸着头，哪儿也不去
             seat = next((i for i in self.valley_here() if self.panel[i] and self.panel[i][0] == DAWN), None)
             if seat is not None:
                 # 走到你们身边坐下，等着被摸头。

@@ -232,6 +232,11 @@ class Story(Village):
         balls = f.life.bags[1]['balls']
         self.pick(0, 'pet')
         self.assertEqual(0, f.trip_view(1)['valley']['pet'][0])
+        self.run_for(3)
+        self.assertLess(dist(f.valley_fox.pos, f.players[0]['pos']), 60)   # 摸着头的时候不会走开
+        self.run_for(1)
+        self.assertEqual(V.DAWN, f.panel[0][0])                           # 摸完还能再邀请它
+        self.assertIn('没有走开', self.text(0))
         self.pick(1, 'join')
         self.assertEqual(balls, f.life.bags[1]['balls'])
         self.run_for(15)
