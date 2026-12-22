@@ -1,9 +1,10 @@
 extends "res://scripts/ui/battle_hud.gd"
 
 # Mac 和同屏双人共用。换人先打开候选栏，绝招自动瞄准对面主战。
-# 每张牌对应一个手柄键，按一下直接出牌：手牌从左到右 A、B、X、Y，绝招固定 LB；超过四张时左右键换一组。
-const PAD_FACE := ["a", "b", "x", "y"]
-const PAD_LABEL := ["A", "B", "X", "Y"]
+# 按一下直接出牌。键位跟着牌的种类走，不随手牌位置变：A 换人、B 护盾、LB 绝招；
+# 其他牌（伙伴、进化、多出来的护盾）从左到右用 X、Y，放不下时左右键换一组。手里没有换人或护盾时，A / B 空着不挪用。
+const PAD_FIXED := {"swap": "a", "shield": "b"}
+const PAD_FREE := ["x", "y"]
 var pad_page := 0
 var pad_color := Color("ffe27a")
 var pad_hint := ""
@@ -96,8 +97,23 @@ func _pad_play(slot: Dictionary) -> void:
 		_show_card_tip(card)
 		ui_sound.emit("card_reject")
 
-func _pad_pages(count: int) -> int:
-	return maxi(1, int(ceil(float(count) / PAD_FACE.size())))
+# 当前每个键对应哪张牌：{keys: {"a": slot, …}, pages: X / Y 那几张牌一共几组}
+func _pad_layout() -> Dictionary:
+	var keys := {}
+	var rest: Array = []
+	for slot in _pad_slots():
+		var key := str(PAD_FIXED.get(str(slot["card"].get("kind", "")), ""))
+		if key != "" and not keys.has(key):
+			keys[key] = slot
+		else:
+			rest.append(slot)
+	var pages := maxi(1, int(ceil(float(rest.size()) / PAD_FREE.size())))
+	pad_page = clampi(pad_page, 0, pages - 1)
+	for k in PAD_FREE.size():
+		var index: int = pad_page * PAD_FREE.size() + k
+		if index < rest.size():
+			keys[PAD_FREE[k]] = rest[index]
+	return {"keys": keys, "pages": pages}
 
 func _pad_target(card: Dictionary) -> Dictionary:
 	match str(card.get("kind", "")):
@@ -145,17 +161,15 @@ func pad_input(cmd: Dictionary) -> void:
 				var stage := _unit_stage(u)
 				_feed("battle.sig.evolve" if stage.x < stage.y else "reject.signature_cooldown", {}, GOLD, 1.5, 2)
 			ui_sound.emit("card_reject")
-	var slots := _pad_slots()
-	var pages := _pad_pages(slots.size())
-	pad_page = clampi(pad_page, 0, pages - 1)
+	var pages: int = _pad_layout()["pages"]
 	var nav := str(cmd.get("nav", ""))
 	if pages > 1 and (nav == "left" or nav == "right"):
 		pad_page = (pad_page + (1 if nav == "right" else pages - 1)) % pages
 		ui_sound.emit("ui_click")
-	for k in PAD_FACE.size():
-		var index: int = pad_page * PAD_FACE.size() + k
-		if bool(cmd.get(PAD_FACE[k], false)) and index < slots.size():
-			_pad_play(slots[index])
+	var keys: Dictionary = _pad_layout()["keys"]
+	for key in ["a", "b", "x", "y"]:
+		if bool(cmd.get(key, false)) and keys.has(key):
+			_pad_play(keys[key])
 			if _pad_swap_open():
 				return
 	queue_redraw()
@@ -177,14 +191,11 @@ func _draw() -> void:
 	if _pad_swap_open():
 		_draw_pad_swap(view, px)
 		return
-	var slots := _pad_slots()
+	var layout := _pad_layout()
+	var pages: int = layout["pages"]
 	var badges: Array = []
-	var pages := _pad_pages(slots.size())
-	var page := clampi(pad_page, 0, pages - 1)
-	for k in PAD_FACE.size():
-		var index: int = page * PAD_FACE.size() + k
-		if index < slots.size():
-			badges.append([slots[index]["rect"], PAD_LABEL[k]])
+	for key in layout["keys"]:
+		badges.append([layout["keys"][key]["rect"], str(key).to_upper()])
 	if signature_slot_unlocked():
 		badges.append([get_signature_slot_rect(), "LB"])
 	if badges.is_empty():
