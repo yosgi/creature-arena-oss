@@ -108,8 +108,9 @@ export function createWarmup(engine, { local = isLocal(location.hostname) } = {}
       phase = 'files'
       began = touched = performance.now()
       if (local && !engine.loaded() && !engine.fighting()) el = curtain(reduced)
-      engine.open()
+      // 先开计时再下载：open 万一抛错，幕布也会按时限撤掉，不会一直拦着按键。
       timer = setInterval(tick, 50)
+      engine.open()
     },
   }
 }

@@ -13,6 +13,7 @@ import itertools
 import math
 import unittest
 from collections import deque
+from pathlib import Path
 
 import journey
 from journey import SPOTS, TRAILS, ROAD_AWAKE, STORM_SPOT
@@ -272,6 +273,16 @@ class RestingResidents(unittest.TestCase):
                 r = Resident(n, 0, night)
                 z, x, y = PEOPLE[n][2] if night else PEOPLE[n][3]
                 self.assertEqual((r.z, r.pos), (z, center(x, y)))
+
+
+
+class OldSafari(unittest.TestCase):
+    def test_no_lookbehind(self):
+        # 旧 Safari（16.4 以前）解析到后行断言就报错，引用它的整个客户端都打不开。
+        web = Path(__file__).resolve().parent / 'web'
+        for f in sorted(web.glob('*.js')):
+            code = [l for l in f.read_text(encoding='utf-8').splitlines() if not l.lstrip().startswith('//')]
+            self.assertFalse([l for l in code if '(?<!' in l or '(?<=' in l], f.name)
 
 
 if __name__ == '__main__':

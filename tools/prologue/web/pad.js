@@ -31,7 +31,8 @@ export function battleKey(key) {
 export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ? '' :
   onPad ? k.toUpperCase() : couch ? COUCH_KEYS[couch][k.toUpperCase()] : { a: 'E', b: 'Esc', x: 'F', y: 'Y' }[k]
 // 服务端写的玩法说明里的 A / B / X / Y，换成这台设备上真正要按的键。
-export const sayKeys = (text, name) => text.replace(/(?<![A-Za-z])[ABXY](?![A-Za-z])/g, k => name(k.toLowerCase()))
+// 不用后行断言（?<!）：旧一点的 Safari 在解析时就报错，整个客户端都打不开。
+export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (_, before, k) => before + name(k.toLowerCase()))
 // 写死在界面里的键位小标：data-keycap 记手柄上的名字，换了设备时由 refreshKeycaps 改字。
 export const keycap = key => '<kbd data-keycap="' + key + '">' + keyName(key) + '</kbd>'
 export function refreshKeycaps(root = document) {

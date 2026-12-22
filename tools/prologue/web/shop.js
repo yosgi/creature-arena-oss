@@ -81,9 +81,17 @@ export function shopPanel(a, panel, { send, beep, index }) {
     if (buying) return
     buying = true
     // 按下的这个不禁用：不然光标会跳去「返回」，想再买一个时一按就把店关了。
-    $('shop').querySelectorAll('button').forEach(btn => { if (btn !== b) btn.disabled = true })
+    const paused = [...$('shop').querySelectorAll('button')].filter(btn => btn !== b && !btn.disabled)
+    paused.forEach(btn => { btn.disabled = true })
     b.setAttribute('aria-busy', 'true')
     send('buy', [panel.id, Number(b.dataset.buy)])
+    // 买成了服务端会让面板整个重画；这一下被服务端当成过期操作丢掉时不会重画，过一会儿放开让人再按。
+    setTimeout(() => {
+      if (!b.isConnected) return
+      buying = false
+      b.removeAttribute('aria-busy')
+      paused.forEach(btn => { btn.disabled = false })
+    }, 1500)
   })
   if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('purchase')
 }
