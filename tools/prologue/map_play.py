@@ -74,7 +74,13 @@ class MapPlay:
 
     def play_near(self, i, key):
         p, s = self.players[i], SPOTS.get(key)
-        return s if s and p['region'] == s['z'] and dist(p['pos'], center(*s['at'])) <= REACH else None
+        if not s or p['region'] != s['z']:
+            return None
+        # 有几个座位的，离哪个座位近都算到了：站在左边的秋千板前，就坐左边那块。
+        x, y = center(*s['at'])
+        side = [0, *(q[0] for q in s.get('seats', ()))]
+        near = min(max(p['pos'][0], x+min(side)), x+max(side))
+        return s if dist(p['pos'], [near, y]) <= REACH else None
 
     def play_view(self, i):
         """这片地图上的小事，和坐着的人、滚着的球。"""

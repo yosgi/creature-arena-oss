@@ -135,6 +135,10 @@ class Playing(unittest.TestCase):
         self.f.players[0].update(region=Z('windmill_meadow'))
         row = next(r for r in self.f.play_view(0)['play'] if r['id'] == 'mead_swing')
         self.assertEqual([-2, 1], row['wide'])
+        for dx, seat in ((-48, 0), (48, 1)):
+            self.use('mead_swing', dx=dx)
+            self.assertEqual(seat, self.f.rest[0]['seat'])
+            self.f.play_stand(0)
 
     def test_sitting_then_walking_away_from_every_seat(self):
         f = self.f
