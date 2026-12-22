@@ -1,5 +1,6 @@
 // 同屏双人的合并对话：两人在看同一段对话时，主机（couch.js）把两边的对话框合成屏幕底部正中的一个。
 // 两边的对话仍各自留着（只是藏起来），翻页、选择照旧走各自的代码；这里只决定能不能合、对方按了之后这边跟着做什么，再把内容画出来。
+import { GRUNTS } from './bay.js'
 
 // 两边的对话能不能合成一个。能合时返回现在该停在第几步（两边取靠后的那个），不能合返回 -1。
 // rows：每页「谁说的 + 内容」；stage：第几步（选项在最后一页之后另开一步的，会等于页数）；ends：最后的选项。
@@ -18,6 +19,8 @@ export function sharedStage(a, b) {
 // 只有影响两个人的才一起算；花自己的东西、开自己的对战、伙伴归自己的，都不能替对方选。
 const TOGETHER = {
   dismiss: 'same', continue: 'same', coop: 'close',
+  more: 'same', lift: 'same', give_photo: 'same',
+  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
@@ -136,7 +139,8 @@ export function speakerAt({ who, spot }, { scene, seen, forms = {}, escort = () 
     const at = near(s, s.kind === 'gym' ? seen.filter(d => d.look !== undefined) : seen, 40)
     if (at) return at
   }
-  const [id, look] = CAST[who] || []
+  // 沉船湾有好几处黑衣人：说话的是正在对话的那一处（bay.js 的 GRUNTS）。
+  const [id, look] = who.startsWith('黑衣人') && GRUNTS[spot] !== undefined ? [spot, GRUNTS[spot]] : CAST[who] || []
   const s = id && spots.find(s => s.id.replace('_rematch', '') === id)
   if (!s) return null
   const drawn = seen.filter(d => d.look === look)

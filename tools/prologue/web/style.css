@@ -1378,6 +1378,8 @@ body[data-shared-battle="1"] #loading.countdown {
 
 /* 屋里没有野生伙伴：动作区只留动作键，潜行和伙伴信息条收起。 */
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
+/* 过场镜头播放时收起地图上的按钮（沉船湾）。 */
+#ui.in-scene #fieldNav, #ui.in-scene #stick, #ui.in-scene #actionDock { visibility:hidden }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
 #exits small { font-weight:500; color:#b4d7c9 }

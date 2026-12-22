@@ -19,6 +19,7 @@ import * as shopUi from './shop.js'
 // 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
+import * as bay from './bay.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -785,6 +786,9 @@ export function update(s,me) {
   updateLife(a)
   skills.update(a,beep)
   fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
+  // 沉船湾：死光、塌屋、长啸的声音按服务器的钟响（离渔村越远越轻）；过场时收起按钮。
+  bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
+  $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
   gymGreeting(a.gymGreeting)
   const nearbyBattle=a.joinWild
@@ -1520,7 +1524,8 @@ function paintStory(quiet=false) {
   box.innerHTML='<header class="storySpeaker"><canvas width="56" height="56" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const cv=box.querySelector('canvas')
-  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,
+  const residentLook={'乔叔':10,'海音':6,'麦子':11,'阿牧':12,'阿响':8,'小芒':9,'路过的旅人':9,'黑衣人':14,'黑衣人头目':15,
+    '海生婶':art.dressed(3,'baker'),'阿满':art.dressed(0,'explorer'),'老船工':art.dressed(4,'fisher'),
     // 牧场的几位穿着自己的衣服（ranch_life.LOOKS），头像要和人对得上。
     '棉婆婆':art.dressed(7,'purple_dress'),'老杜':art.dressed(0,'explorer'),'团嫂':art.dressed(3,'baker'),'小豆':art.dressed(5,'fisher')}[row.speaker]
   if(who || residentLook!==undefined){cv.hidden=false;portrait(cv,who?who.look:residentLook,false)}

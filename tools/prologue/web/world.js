@@ -12,6 +12,7 @@ import * as actions from './actions.js'
 // 场景技能的障碍画在 skills.js。
 import * as skills from './skills.js'
 import * as swimmers from './swimmers.js'
+import * as bay from './bay.js'
 import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
@@ -894,6 +895,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     cx=k.cx; cy=k.cy
     if(couch.top)cut=k
   }
+  if(!indoor)[cx,cy]=bay.camera(s.scene.trip,me,cx,cy,t,!!(cut||clip))
   // 画布是每个世界像素 2 个像素，镜头取整到半像素，滚动步长减半更顺。
   const snap=v=>Math.round(v*2)/2
   const x=indoor && (width<=264 || width<=w)?snap((width-w)/2):snap(clamp(cx-w/2,0,width-w))
@@ -1015,7 +1017,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(lava && h<.12 && Math.sin(t*1.8+i*5+j*3)>.6) art.glow(u+12,v+12,14,'#ffac3d66')
       }
     }
-  for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
+  for (const [i,j,k] of map.buildings) if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
   if (indoor) {
     workshop(art,map.furniture,t)
     if(!map.gym) {
@@ -1035,6 +1037,9 @@ export function drawView(c,s,me,w,h,t,cam) {
   // 有人在说话时，记下剧情地点上的人画在哪里，最后给说话的那个标感叹号（talk.js）。
   const talks=(co?.talks||[hooks.talk?.()]).filter(Boolean), cast=talks.length?watchCast(art):null
   if(s.scene.trip)life.landmarks(cast?.art||art,c,objects,s.scene.trip,view,pos[me],t,ids)
+  // 沉船湾的渔村（bay.js）：屋子、火、暴鲤龙、小鲤鱼王和村民。
+  const people=pos.filter((_,i)=>s.players[i].region===region)
+  const bayNow=s.scene.trip?.bay ? bay.stage(cast?.art||art,c,objects,s.scene.trip,view,people,t) : null
   if(!indoor)fieldSigns(art,objects,index.signs,region,s.scene.signs,view,t)
   if(!indoor) skills.draw(art,c,objects,s.scene,view,t,ids,pos[me])
   for (const [id,key,a,b,face,walk,,rate,down,reason,,,mine,size,shiny,,emote,hooked] of s.scene.wild) {
@@ -1172,12 +1177,15 @@ export function drawView(c,s,me,w,h,t,cam) {
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
   const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
   fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
-    lights:[...R.lights,...lamps]})
+    lights:[...R.lights,...lamps,...bay.lights(bayNow)]})
   life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
   life.details(art,c,s.scene,region,pos,t)
   if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
+  if(bayNow)bay.overlay(art,c,bayNow,view,pos.map((p,i)=>s.players[i].region===region ? p : null),me,t)
+  if(s.scene.trip?.lampNorth)bay.northLight(art,c,map.buildings,s.scene.minutes,t)
   // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
   if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
+  bay.bars(art,bayNow,view,me)
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})

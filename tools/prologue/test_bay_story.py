@@ -305,6 +305,16 @@ class StoryTest(BayStoryTest):
         self.assertTrue(f.bay_view(0, BAY)['bay']['back'])
         self.assertIn('你们回来啦', self.open(0, AUNT)['text'])
 
+    def test_calm_gyarados_is_no_longer_offered_as_a_boss(self):
+        f = self.f
+        self.enter()
+        self.calm()
+        self.finish()
+        self.at(0, GYARADOS)
+        point = next(p for p in f.view(0)['trip']['spots'] if p['id'] == GYARADOS)
+        self.assertEqual(('story', '摸摸暴鲤龙'), (point['kind'], point['label']))
+        self.assertNotIn('difficulty', point)
+
     def test_sendoff_plays_once_when_leaving(self):
         f = self.f
         self.enter()
@@ -584,6 +594,16 @@ class MapTest(unittest.TestCase):
         rows = MAPS[BAY]['rows']
         for x, y in [*bay.HIDE.values(), *bay.AFTER.values(), *bay.MEND_AT.values()]:
             self.assertIn(rows[y][x], PASSABLE)
+
+
+class ServedFilesTest(unittest.TestCase):
+    """画面要用的模块和动作图都发得出去。"""
+    def test_modules_and_animations_are_served(self):
+        import resources
+        for path in ('/bay.js', '/bay_art.js'):
+            self.assertTrue(Path(resources.FILES[path]).is_file(), path)
+        for form in ('gyarados', 'magikarp'):
+            self.assertLessEqual({'Attack', 'Hurt', 'Sleep'}, set(resources.STORY_ANIMS[form]), form)
 
 
 if __name__ == '__main__':

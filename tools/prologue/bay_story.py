@@ -58,10 +58,10 @@ DAMAGE = (('collapsed', 'burning', 'charred', 'burning', 'whole'),
 # 路线都离村民和能调查的东西一格半以上（test_bay_story 按这个量）。
 LANES = {
     'house0': dict(a=(48.6, 30.6), b=(45.4, 27.4), house=0, gx=52.6),
-    'house1': dict(a=(47.8, 30.4), b=(51.2, 27.2), house=1, gx=49.8),
-    'house2': dict(a=(56.4, 30.4), b=(57.2, 27.2), house=2, gx=50.4),
+    'house1': dict(a=(47.8, 30.4), b=(51.2, 27.2), house=1, gx=50.8),
+    'house2': dict(a=(56.4, 30.4), b=(57.2, 27.2), house=2, gx=50.8),
     'house3': dict(a=(47.8, 34.4), b=(43.4, 33.4), house=3, gx=52.6),
-    'house4': dict(a=(56.6, 30.2), b=(59.2, 32.4), house=4, gx=50.4),
+    'house4': dict(a=(56.6, 30.2), b=(59.2, 32.4), house=4, gx=50.8),
     'pier': dict(a=(48.8, 37.7), b=(45.2, 37.7), house=None, gx=52.6),
 }
 CHARGE, SWEEP, COOL, REST = 2.2, 1.3, 1.0, 4.5
@@ -387,6 +387,8 @@ class BayStory:
                 point.update(kind='story', name=FREE[k][0])
                 for f in ('bench', 'bench_level', 'prize'):
                     point.pop(f, None)
+        elif k == GYARADOS and self.bay_calm():
+            point.update(kind='story', label='摸摸暴鲤龙')      # 平静以后不再是要打的首领
         elif k == CARP:
             point['label'] = '喂小鲤鱼王' if self.shared_story_claimed(CARP) else '小鲤鱼王'
         if k in QUIET:
@@ -608,8 +610,8 @@ class BayStory:
             self.bay_join(i)
         elif cmd == 'feed':
             self.bay_feed_carp(i)
-        elif cmd == 'lift' and PHOTO not in self.flags:
-            self.bay_find_photo(i)
+        elif cmd == 'lift' and key == BOX:
+            self.tide_open(i, BOX) if PHOTO in self.flags else self.bay_find_photo(i)
 
     def bay_join(self, i):
         """全队只有这一只，谁先邀请就跟谁走。"""
@@ -660,8 +662,10 @@ class BayStory:
         return point
 
     def bay_give_photo(self, i):
-        if PHOTO not in self.flags or GIVEN in self.flags:
+        if PHOTO not in self.flags:
             return
+        if GIVEN in self.flags:
+            return self.tide_open(i, LAMP)     # 两人一起看的时候，后按的那位也看到这一段
         self.flags[GIVEN] = '把旧照交给了电龙。天黑以后，灯塔台阶上有一道光照着北边。'
         self.bay_note(self.flags[GIVEN])
         self.bay_keep_photo()

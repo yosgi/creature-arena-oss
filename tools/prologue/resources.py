@@ -9,7 +9,7 @@ ASSETS=ROOT.parent.parent/'assets'
 FILES={'/':ROOT/'web/index.html','/build.js':ROOT/'web/build.js','/game.js':ROOT/'web/game.js','/popup.js':ROOT/'web/popup.js','/art.js':ROOT/'web/art.js',
        '/life.js':ROOT/'web/life.js','/places.js':ROOT/'web/places.js','/field.js':ROOT/'web/field.js','/world.js':ROOT/'web/world.js','/core.js':ROOT/'web/core.js','/signs.js':ROOT/'web/signs.js','/direct.js':ROOT/'web/direct.js',
        '/style.css':ROOT/'web/style.css','/couch.html':ROOT/'web/couch.html','/arena-seat.html':ROOT/'web/arena-seat.html','/couch.js':ROOT/'web/couch.js','/pad.js':ROOT/'web/pad.js','/shared-hand.js':ROOT/'web/shared-hand.js','/ceremony.js':ROOT/'web/ceremony.js',
-       '/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/story_music.js':ROOT/'web/story_music.js','/battle_intro.js':ROOT/'web/battle_intro.js','/modes.js':ROOT/'web/modes.js','/talk.js':ROOT/'web/talk.js','/warmup.js':ROOT/'web/warmup.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/shop.js':ROOT/'web/shop.js','/fishing.js':ROOT/'web/fishing.js','/swimmers.js':ROOT/'web/swimmers.js','/actions.js':ROOT/'web/actions.js','/palette.js':ROOT/'web/palette.js','/terrain.js':ROOT/'web/terrain.js','/terrain_worker.js':ROOT/'web/terrain_worker.js','/flora.js':ROOT/'web/flora.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
+       '/emotes.js':ROOT/'web/emotes.js','/audio.js':ROOT/'web/audio.js','/story_music.js':ROOT/'web/story_music.js','/battle_intro.js':ROOT/'web/battle_intro.js','/modes.js':ROOT/'web/modes.js','/talk.js':ROOT/'web/talk.js','/warmup.js':ROOT/'web/warmup.js','/fx.js':ROOT/'web/fx.js','/skills.js':ROOT/'web/skills.js','/shop.js':ROOT/'web/shop.js','/fishing.js':ROOT/'web/fishing.js','/swimmers.js':ROOT/'web/swimmers.js','/bay.js':ROOT/'web/bay.js','/bay_art.js':ROOT/'web/bay_art.js','/actions.js':ROOT/'web/actions.js','/palette.js':ROOT/'web/palette.js','/terrain.js':ROOT/'web/terrain.js','/terrain_worker.js':ROOT/'web/terrain_worker.js','/flora.js':ROOT/'web/flora.js','/tv.css':ROOT/'web/tv.css','/tiles.png':ASSETS/'terrain/punyworld-overworld-tileset.png'}
 for atlas in ('world-houses.png','world-landscape.png'):
     FILES['/'+atlas]=ROOT/'web'/atlas
 for track in ['menu','battle','battle_hard']:
@@ -18,6 +18,8 @@ BUNDLE=ROOT.parent.parent/'build/prologue-battle'
 for ext in ['html','js','wasm','pck','audio.worklet.js','audio.position.worklet.js']:
     FILES['/arena/index.'+ext]=BUNDLE/('index.'+ext)
 sprites={}
+# 剧情里要用到的其他动作；其余形态只带走路和待机，省下载。
+STORY_ANIMS={'snorlax':('Sleep',),'gyarados':('Attack','Hurt','Sleep'),'magikarp':('Attack','Hurt','Sleep')}
 species_by_id={i:p['id'] for i,p in enumerate(PARTNERS)}
 species_by_id.update(lamp='ampharos',marill='marill')
 # The story aliases above (lamp, marill) are separate keys. The open world always asks for
@@ -34,7 +36,7 @@ for ident,species in species_by_id.items():
         source=anim.findtext('CopyOf',name)
         anim=anims[source] if source in anims else anim
         file=base/(source+'-Anim.png')
-        if (name not in ('Walk','Idle') and not (species=='snorlax' and name=='Sleep')) or not file.exists():continue
+        if (name not in ('Walk','Idle') and name not in STORY_ANIMS.get(species,())) or not file.exists():continue
         key=str(ident)+name
         FILES['/'+key+'.png']=file
         sprites[key]=[int(anim.findtext(k)) for k in ('FrameWidth','FrameHeight')]
