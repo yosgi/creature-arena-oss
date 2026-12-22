@@ -1291,6 +1291,8 @@ input::placeholder {
   html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
   html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
   html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
+  /* 屋里只剩地名一行，键标排在名字后面，不压字。 */
+  html:not([data-couch],[data-gamepad],[data-touch]) .indoors #atlas { padding-right:30px }
   /* 剧情框只有一个能选的按钮时，E 就是它。 */
   html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
   html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
@@ -2314,6 +2316,8 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 @keyframes photoDevelop { from { opacity:1 } }
 @media (prefers-reduced-motion:reduce) { #storyPhoto.new, #storyPhoto.new::after { animation:none } }
 #ui.story-talking #stick,#ui.story-talking #actionDock,#ui.story-talking #requestBar {visibility:hidden;pointer-events:none}
+/* 弹框里的对话（馆主、路人）也一样：说话时按键只对着「继续」。 */
+#ui:has(dialog[open] .storyDialogue) :is(#stick,#actionDock,#requestBar) { visibility:hidden; pointer-events:none }
 #ui.story-talking #fieldNav {pointer-events:none}
 @media (max-width:520px){
   #storyDialogue{padding:10px 12px}

@@ -1372,7 +1372,7 @@ window.onkeydown = (e) => {
   if (ceremony.active()) {
     // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
     const k = e.key.toLowerCase()
-    if (k === ' ' || k === 'enter' || k === 'escape') {
+    if (k === ' ' || k === 'e' || k === 'enter' || k === 'escape') {
       e.preventDefault()
       if (!e.repeat) ceremony.confirm()
     }
