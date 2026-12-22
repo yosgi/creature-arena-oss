@@ -1570,10 +1570,19 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .crewKeys button { flex:1; padding:6px 9px; font-size:14px; border-radius:8px }
 /* 放生：电脑箱的批量放生、确认框（经验报价、异色 / 高等级的二次确认） */
 #pickHint:has(> .bulkRelease) { background:none; border:0; padding:0; justify-content:flex-end }
-#pickHint .bulkRelease { background:#2a2f3a; border-color:#cfb78077 }
+#pickHint .bulkRelease { min-width:116px; font-size:15px; color:#ffe3a0; border-color:#e9c379 }
+#pickHint .bulkRelease:disabled { color:#a9bcbb; border-color:#5d7478; background:#1d3238; box-shadow:none }
+#pickHint #bulkGo:disabled { color:#a9bcbb; border-color:#5d7478; background:#1d3238; box-shadow:none }
+#pickHint #bulkNote { display:block; font-size:12px; color:#cfe0d8 }
+#pickHint #bulkNote.warn { color:#ffb99a; font-weight:700 }
 #crew .monRow em.tick { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:6px; border-radius:4px; border:1px solid #cfe7e2aa; font-style:normal; font-size:12px; color:#1d2b22; vertical-align:-2px }
 #crew .monRow.chosen { border-color:#ffb38a; background:linear-gradient(115deg,#5a3b2b,#40291d) }
 #crew .monRow.chosen em.tick { background:#ffb38a; border-color:#ffb38a }
+/* 批量放生里不能选的：虚线框、整行变暗，只有原因是亮的。 */
+#wildList .monRow.locked { border:1px dashed #6d8388; background:#14272d; box-shadow:none; cursor:not-allowed; color:#93a8a8 }
+#crew .monRow.locked > canvas, #crew .monRow.locked .monStats, #crew .monRow.locked .monTypes, #crew .monRow.locked progress { opacity:.4 }
+#crew .monRow.locked em.tick { border-color:transparent; color:#93a8a8 }
+#crew #wildList .monRow.locked small { color:#ffc98f }
 #releaseAsk { text-align:left; padding:10px 12px; border-radius:10px; background:#0b2128; border:1px solid #ffb38a88 }
 #releaseAsk h4 { margin:0 0 8px; font-size:16px; color:#ffd2b5 }
 #releaseAsk p { margin:6px 0; font-size:13px; line-height:1.5 }
@@ -2186,7 +2195,7 @@ body[data-half] #fieldSheet #crew .monRow .monStats { grid-column:2 }
   background:radial-gradient(ellipse at 38% 42%,#31565a,#142e38 80%);
 }
 .regionMap {
-  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px); max-width:calc(var(--map-cols)*180px); margin-inline:auto;
+  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px); max-width:calc(var(--map-cols)*150px); margin-inline:auto;
   grid-template-columns:repeat(var(--map-cols),minmax(0,1fr));
   grid-template-rows:repeat(var(--map-rows),minmax(70px,auto));
   gap:0; padding:0;
@@ -2471,11 +2480,14 @@ dialog.lan-menu .stack[data-paged] { min-height:0; overflow:hidden }
   #fieldSheet .regionMap { grid-template-rows:repeat(var(--map-rows),minmax(34px,auto)) }
   #fieldSheet .regionIcon { width:17px; height:17px }
 }
-#fieldSheet[open]:has(#signTravel) { height:min(86dvh,700px) }
+/* 地点卡片最大 150×92：解锁得少也不会被拉长，面板跟着行列数缩小。 */
+#fieldSheet[open]:has(#signTravel) { height:min(86dvh,700px,var(--sign-rows,9)*92px + 104px); width:min(96vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
+body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
 #fieldSheet #fullMap .mapGoalHint { margin-bottom:4px }
 #fieldSheet #fullMap .mapGoalHint p { margin:3px 0; font-size:13px }
 #fieldSheet .mapHeading { margin:2px 0 5px; padding:5px 8px }
-#fieldSheet .regionMapFrame .regionMap { height:100%; grid-template-rows:repeat(var(--map-rows),minmax(0,1fr)) }
+#fieldSheet .regionMapFrame { display:grid; grid-template-rows:minmax(0,1fr); align-items:center }
+#fieldSheet .regionMapFrame .regionMap { height:100%; max-height:calc(var(--map-rows)*92px); grid-template-rows:repeat(var(--map-rows),minmax(0,1fr)) }
 #fieldSheet .map-compact .regionIcon { width:16px; height:16px }
 #fieldSheet .map-compact .regionTile small { display:none }
 #fieldSheet .map-compact .regionTile strong { font-size:11px }

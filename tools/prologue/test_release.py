@@ -642,3 +642,15 @@ class Client(unittest.TestCase):
             f.quoteMatches({ids:[3],nonce:7},ask), f.quoteMatches({ids:[3,5],nonce:8},ask),
             f.quoteMatches({ids:null,nonce:7,error:'x'},ask), f.quoteMatches(null,ask)]))""")
         self.assertEqual([True, False, False, False, False, False], r)
+
+    def test_page_turn_in_bulk_mode_focuses_a_partner_not_the_release_button(self):
+        """批量放生时翻页：手柄默认焦点给这一页第一只能选的，不给金色的「放生所选」。"""
+        pad = Path(__file__).parent / 'web' / 'pad.js'
+        script = "const p=await import(%s);" % json.dumps(pad.resolve().as_uri()) + """
+            const el=(id,gold,row)=>({id,textContent:id,classList:{contains:c=>c==='gold'&&gold},
+              closest:()=>null,matches:s=>s==='.monRow[aria-pressed]'&&!!row});
+            const go=el('go',true), locked=el('locked',false), mon=el('mon',false,true);
+            console.log(JSON.stringify([p.preferred([go,locked,mon]).id,p.preferred([go,locked]).id]))"""
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(0, out.returncode, out.stderr)
+        self.assertEqual(['mon', 'go'], json.loads(out.stdout))

@@ -59,6 +59,9 @@ function centre(el) {
 export function preferred(list) {
   // 购买按钮也不给默认焦点，免得连按 A 过对话时花掉金币。
   const minor = el => el.closest('.tripTabs') || el.matches('[data-buy], #purchase') || /^(复制|扫码)/.test(el.textContent.trim()) || (el.closest('#pause') && /^返回标题/.test(el.textContent.trim()))
+  // 批量放生勾选时翻了页：焦点给这一页的第一只，不给「放生所选」。
+  const row = list.find(el => el.matches('.monRow[aria-pressed]'))
+  if (row) return row
   return list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
 }
 
