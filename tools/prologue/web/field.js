@@ -2,6 +2,7 @@ import * as life from './life.js'
 import * as north from './north.js'
 // 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
 // 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
+import {skyName} from './weather.js'
 import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
   resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
 import {L as LAYER} from './terrain.js'
@@ -478,8 +479,7 @@ function promptNear(x,y) {
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=reach,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y)
-    // 动作本身就说清楚了的（抛绳、开门），下面不再重复写一遍。
-    if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),detail,...extra,...(extra.verb&&extra.verb===(extra.detail??detail)?{detail:''}:{})})
+    if(d<limit) offers.push({d,id,kind,talk,at:[a,b],front:facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y),...actions.offerText(detail,extra)})
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
@@ -1381,7 +1381,7 @@ function sheetAction(id,action,value){
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 function guide(tab='next'){
   const a=state.scene.trip,stats=a.stats
-  $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+a.sky+' · '+(a.low?'退潮':'涨潮')+
+  $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>'+title(region)+'</h3><strong>'+skyName(a.sky,look(region))+' · '+(a.low?'退潮':'涨潮')+
     '</strong></header><div class="tripTabs"><button id="nextPage">下一步</button><button id="localPage">附近</button><button id="friendsPage">同行</button><button id="peoplePage">人物</button><button id="memoryPage">纪念册</button></div><div id="guideBody"></div></section>'
   for(const page of ['next','local','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')

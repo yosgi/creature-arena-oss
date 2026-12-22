@@ -839,6 +839,7 @@ def route(a,b,z=TOWN,travel=False,blocked=()):
 # 家乡 12 片的数值照抄原来写死在 field.js / places.js / life.js / audio.js 里的值，画面逐像素不变。
 #   land / water / rock / boulder  草地、水面、地上的岩石格、立着的石块颜色
 #   crystal  石块上长晶簇（颜色）；frost 石块顶上积雪；pine 松树；maple 'some' 少数枫树、'all' 全是枫树
+#   roof     在地下，淋不到雨、看不见天（weather.js），雨雷声闷在外面
 #   fruit    树上挂果子；soil 地面不长小草（岩石区）；lava 水面是熔岩；coast 海面闪光、风暴里快龙出海
 #   tufts    路边草丛；decor 小镇装饰（tide 潮汐镇篱笆彩旗，station 枫桥镇铁轨站台）
 #   particles 飘的东西：fireflies 萤火、snow 雪、embers 火星、spray 海风、leaves 落叶、petals 花瓣
@@ -850,7 +851,7 @@ LOOKS = {
                        particles='fireflies', mist=True, detail='mushroom-purple', music=dict(family='forest')),
     'north_wind': dict(land='#a5bcba', rock='#82979f', boulder='#788d9a', frost=True,
                        particles='snow', detail='snow', music=dict(family='mountain')),
-    'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
+    'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0', roof=True,
                           particles='fireflies', mist=True, detail='crystal', music=dict(family='cave')),
     'red_rock_valley': dict(land='#c68050', water='#d64120', rock='#a44939', boulder='#864236', crystal='#f87547',
                             particles='embers', detail='cracks', pond='lava', music=dict(family='mountain')),
@@ -883,7 +884,7 @@ LOOKS = {
     'wind_stones': dict(land='#d8bf88', rock='#b08a5a', boulder='#b9915e', particles='dust', detail='pebbles',
                         music=dict(family='town', variant='ruins')),
     'sand_halls': dict(land='#a48a66', rock='#6e5843', boulder='#8a6a4a', crystal='#e7c873', particles='dust',
-                       mist=True, detail='cracks', music=dict(family='cave', variant='sandglass')),
+                       mist=True, roof=True, detail='cracks', music=dict(family='cave', variant='sandglass')),
     # 第四章：雾里的港口小镇（town 的运河变体，远处钟声）、钟楼区（town 的钟鸣变体）、城外雾林（forest 的雾林变体）。
     #   fog   淡淡的一层雾幕（客户端画一层半透明的矩形），比 mist 的地面雾更薄、整片都有
     'fog_harbor': dict(land='#8fa89a', water='#3d6f7f', rock='#6f7a7c', boulder='#7c8584', particles='spray', tufts=True,

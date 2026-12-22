@@ -6,6 +6,7 @@ import {drawDragon} from './dragon.js'
 import {owns as ownsBay} from './bay.js'
 import * as north from './north.js'
 import * as valley from './valley.js'
+import {umbrella} from './weather.js'
 // 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
 let world={zones:12,looks:[]}
 export function configure(field) {
@@ -64,10 +65,12 @@ export function light(art,c,a,z,map,view,me,t,opts={}) {
       }
       if(tint)glow(u,v,36,'#ffb24b55')
     }
-    for(let i=0;i<52;i++){
+    // 萤火虫：下雨、下雪时不出来。
+    const calm=opts.calm??1
+    if(calm>.05)for(let i=0;i<52;i++){
       const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
       if(u<x||u>x+w||v<y||v>y+h) continue
-      c.globalAlpha=night*(.6+.4*Math.sin(i+t*2))
+      c.globalAlpha=night*calm*(.6+.4*Math.sin(i+t*2))
       glow(u,v,8,'#eafa6999');oval(u,v,1,1,'#fffca0')
     }
   }
@@ -128,13 +131,15 @@ export function details(art,c,scene,z,positions,t) {
   })
 }
 
-export function residents(art,objects,people,me,t) {
+// wet：雨有多大，下大了街上的人会撑伞。
+export function residents(art,objects,people,me,t,wet=0) {
   for(const [n,,look,i,j,shop,direction,moving] of people) {
     const u=i*24+12,v=j*24+12
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
       art.hero(look,u,v,face,moving?t*6:null,1)
-      const y=v-33+Math.sin(t*2+n)
+      if(wet>.12)umbrella(art,u,v,n)
+      const y=v-(wet>.12?50:33)+Math.sin(t*2+n)
       art.oval(u,y,7,5,'#253342')
       art.oval(u,y-1,6,4,shop?'#ffda79':'#fff4d6')
       art.rect(u-3,y+2,2,3,shop?'#ffda79':'#fff4d6')
@@ -573,10 +578,10 @@ function kite({rect,line,oval},x,y,t) {
 }
 // 快龙救援的计时按镜头分开记（opts.slot，缺省 0）：两个镜头看不同区域时不会互相把计时重置。
 const rescues=[]
-// opts.rain=false：雨滴交给 fx.rain（带水花的粒子池），这里只画雨天的色调、薄雾和快龙。
+// 雨、雷、薄雾和晴天的光影在 weather.js；这里画跟剧情有关的：城外雾林的浓雾、风暴里的快龙和插的小旗。
 export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const {x,y,w,h}=view
-  const {rect,oval,line,sprite}=art
+  const {rect,oval,sprite}=art
   // 海边（look.coast）的雷雨里快龙出海救援。
   const key=trip.sky==='雷雨'&&look(z).coast?z:-1
   const slot=opts.slot??0
@@ -597,26 +602,15 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
     }
   }
-  // strength：天气有多浓（赤岩谷的旧村子里没有雨雾）。
+  // strength：天气有多浓（赤岩谷的旧村子里没有风暴）。
   c.save()
   c.globalAlpha*=opts.strength??1
-  if(trip.sky==='薄雾'){
-    rect(x,y,w,h,'#ccdbe334')
-    for(let i=0;i<8;i++)oval(x+(i*69+t*9)%(w+90)-45,y+((i*131)%h),87,9,'#f2ffff21')
-  }else if(trip.sky!=='晴'){
-    const storm=trip.sky==='雷雨'
-    rect(x,y,w,h,storm?'#0924494a':'#183d5625')
-    if(opts.rain!==false)for(let j=0;j<(storm?135:72);j++){
-      const u=x+((j*81.2+t*38)%w),v=y+((j*173.7+t*(170+j%3*20))%h)
-      line(u,v,u-2,v-6,'#d7f2ff66',.8)
-    }
-    // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
-    const k=(t-rescue.start)/6
-    if(key>=0&&k>=0&&k<=1){
-      const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4
-      oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
-      sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
-    }
+  // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
+  const k=(t-rescue.start)/6
+  if(key>=0&&k>=0&&k<=1){
+    const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4
+    oval(u+30,y+h*.55+k*h*.15,26*(1-k*.4),6,'#0000002a')
+    sprite(ids.dragonite,u,v,6,'Walk',.9-.25*k)
   }
   c.restore()
   for(const mark of trip.marks){

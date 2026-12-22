@@ -1,6 +1,10 @@
 import * as school from './school.js'
 // Drawings here share the collision grid in regions.py. The camera is in field.js.
 // room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
+// 屋里（旧校舍和道馆除外）窗户的玻璃格 [x, y, w, h]，下雨、入夜和闪电时 weather.panes 画在上面。和 interior() 里的窗户对着改。
+const SQUARE=[98,143].flatMap(x=>[[x+4,23,7,11],[x+13,23,7,11],[x+4,36,7,11],[x+13,36,7,11]])
+const ROUND=[[123,25,7,7],[134,25,7,7],[123,36,7,7],[134,36,7,7]]
+export const windowPanes=(room,id,gym)=>gym||id===school.ROOM?null:[1,4,8,9].includes(room)?ROUND:SQUARE
 export function interior(art,room,furniture,id,rows,gym) {
   if(id===school.ROOM) return school.room(art)
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
@@ -387,7 +391,8 @@ function furnishing(art,[kind,col,row,cols,rows]) {
 }
 
 // 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
-export function decorations(art,look,t,x,y,w,h,fences,blow) {
+// env：这个镜头现在的天气（weather.sense）：萤火虫只在不下雨的夜里亮，洞里一直亮；雨天不飘花瓣和沙。
+export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
   const {rect,oval,line,rnd}=art
   if(look.decor==='station') rails(art,x,y,w,h,7)
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
@@ -435,6 +440,8 @@ export function decorations(art,look,t,x,y,w,h,fences,blow) {
       oval(a,y+rnd(i+80)*h,w*.38,12+8*Math.sin(i+t*.3),'#ebfaff0c')
     }
   }
+  const wet=env?.wet||0, glow=look.roof?1:(env?.night??1)*(1-wet)
+  if(p==='fireflies'&&glow<.05 || wet>.3&&(petals||p==='dust')) return
   for(let i=0;i<Math.ceil(w*h/5100);i++) {
     const u=x+((rnd(i+63)*w+t*(leaves?14:6)+(snow&&blow?blow[0]%w+w:0))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+(snow&&blow?blow[1]%h+h:0)+h*100)%h)
     if(snow||fire) rect(u,v,2,2,snow?'#fffef7cc':'#ffdd84')
@@ -447,7 +454,7 @@ export function decorations(art,look,t,x,y,w,h,fences,blow) {
       if(i%3) continue
       oval(u+Math.sin(t+i)*4,v,2,1,i%2?'#ffe6ef':'#ffffffcc')
     } else if(p==='fireflies') {
-      if(Math.sin(t*1.8+i*8)>.28) {
+      if(Math.sin(t*1.8+i*8)>.28 && rnd(i+9)<glow) {
         oval(u,v,3,3,'#ffffbe40')
         rect(u,v,1,1,'#fffac4')
       }

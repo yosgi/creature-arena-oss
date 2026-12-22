@@ -1,4 +1,4 @@
-// fx.js —— 野外画面的轻量特效层：昼夜光照、雨、脚步扬尘、落叶、草摆动、精灵弹跳。
+// fx.js —— 野外画面的轻量特效层：昼夜光照、脚步扬尘、落叶、草摆动、精灵弹跳。
 // 纯 canvas 2D，无依赖。风格与 art.js 一致：硬边像素、分档的光圈，不用模糊。
 //
 // 约定：
@@ -9,7 +9,7 @@
 
 const TAU = Math.PI * 2
 
-// 可复现的随机数（mulberry32），同一个 seed 画出的雨和尘土一样，方便截图对比。
+// 可复现的随机数（mulberry32），同一个 seed 画出的尘土和落叶一样，方便截图对比。
 function rng(seed) {
   let a = seed >>> 0 || 1
   return () => {
@@ -69,9 +69,9 @@ function skyAt(minutes) {
 }
 
 // 粒子种类
-const DUST = 0, SPLASH = 1, LEAF = 2, SPARK = 3
+const DUST = 0, LEAF = 1, SPARK = 2
 const LEAF_COLORS = ['#7fb24a', '#a9cf5c', '#e0a43c', '#d8693b']
-const DUST_COLOR = '#efe2bd', SPLASH_COLOR = '#d7f2ff', SPARK_COLOR = '#fff2a4'
+const DUST_COLOR = '#efe2bd', SPARK_COLOR = '#fff2a4'
 
 export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuality = null } = {}) {
   const random = rng(seed)
@@ -103,11 +103,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     px[i] = px[j]; py[i] = py[j]; vx[i] = vx[j]; vy[i] = vy[j]
     life[i] = life[j]; span[i] = span[j]; size[i] = size[j]; kind[i] = kind[j]; tint[i] = tint[j]; zone[i] = zone[j]
   }
-
-  // ---- 雨滴池：独立于粒子池，按强度保留前 n 个 ----
-  const RN = 240
-  const rx = new Float32Array(RN), ry = new Float32Array(RN), rv = new Float32Array(RN), rEnd = new Float32Array(RN)
-  let rainSeeded = false, rainAmount = 0
 
   // ---- 光照：低分辨率光照图 + 预渲染光圈 ----
   const sprites = new Map() // key → canvas
@@ -237,45 +232,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       ctx.restore()
     },
 
-    // 雨：intensity 0..1。雨滴是独立的定长池，落地时在粒子池里生成水花。
-    rain(ctx, view, dt, intensity = 1) {
-      const target = Math.round(RN * Math.max(0, Math.min(1, intensity)) * (level === 'low' ? 0.4 : 1))
-      rainAmount = target
-      if (!target) return
-      dt = Math.min(0.05, Math.max(0, dt || 0))
-      if (!rainSeeded) {
-        for (let i = 0; i < RN; i++) {
-          rx[i] = random(); ry[i] = random() * 1.2 - 0.2; rv[i] = 0.85 + random() * 0.3; rEnd[i] = 0.35 + random() * 0.65
-        }
-        rainSeeded = true
-      }
-      // 雨滴位置用"相对视口的比例"存储，镜头移动不会把雨一起拖走太多，也不需要回收。
-      const fall = dt * 1.6, drift = dt * 0.18
-      const splash = level === 'high'
-      ctx.save()
-      ctx.fillStyle = intensity > 0.7 ? '#cfe9ffaa' : '#d7f2ff88'
-      ctx.beginPath()
-      for (let i = 0; i < target; i++) {
-        ry[i] += fall * rv[i]
-        rx[i] -= drift * rv[i]
-        if (ry[i] > rEnd[i]) {
-          const x = view.x + rx[i] * view.w, y = view.y + rEnd[i] * view.h
-          if (splash && random() < 0.6) {
-            spawn(SPLASH, x, y, -12 + random() * 24, -30 - random() * 25, 0.22, 1)
-            spawn(SPLASH, x, y, -12 + random() * 24, -25 - random() * 20, 0.2, 1)
-          }
-          rx[i] = random() * 1.1; ry[i] = -0.1 - random() * 0.2; rEnd[i] = 0.35 + random() * 0.65
-        }
-        if (rx[i] < 0) rx[i] += 1.1
-        const x = Math.round(view.x + rx[i] * view.w), y = Math.round(view.y + ry[i] * view.h)
-        // 像素斜线：两段 1px 宽的短竖条错开 1px
-        ctx.rect(x, y, 1, 3)
-        ctx.rect(x - 1, y + 3, 1, 3)
-      }
-      ctx.fill()
-      ctx.restore()
-    },
-
     // 脚步扬尘：在 (x,y) 脚下冒几团小土。
     dust(x, y, { dir = 0, strength = 1 } = {}) {
       const n = level === 'low' ? 2 : 4
@@ -345,7 +301,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
         if (life[i] >= span[i]) { kill(i); continue }
         const k = kind[i]
         if (k === DUST) { vx[i] *= 1 - dt * 4; vy[i] *= 1 - dt * 3 }
-        else if (k === SPLASH) vy[i] += 260 * dt
         else if (k === LEAF) { vx[i] = Math.sin((life[i] + i) * 3) * 14 + vx[i] * 0.2; vy[i] = Math.min(vy[i] + 10 * dt, 18) }
         else if (k === SPARK) { vx[i] *= 1 - dt * 5; vy[i] = vy[i] * (1 - dt * 5) + 30 * dt }
         px[i] += vx[i] * dt
@@ -364,7 +319,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       ctx.save()
       for (let k = 0; k <= SPARK; k++) {
         if (k === DUST) ctx.fillStyle = DUST_COLOR
-        else if (k === SPLASH) ctx.fillStyle = SPLASH_COLOR
         else if (k === SPARK) ctx.fillStyle = SPARK_COLOR
         for (let i = 0; i < alive; i++) {
           if (kind[i] !== k || (only != null && zone[i] !== only)) continue
@@ -376,9 +330,6 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
             ctx.globalAlpha = Math.ceil((1 - f) * 4) / 5
             const s = Math.round(size[i] + f * 3)
             ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s)
-          } else if (k === SPLASH) {
-            ctx.globalAlpha = 1 - f * 0.6
-            ctx.fillRect(Math.round(x), Math.round(y), 1, 1)
           } else if (k === LEAF) {
             ctx.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1
             ctx.fillStyle = LEAF_COLORS[tint[i]]
@@ -397,9 +348,9 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
 
     // 调试/验证用
     stats() {
-      return { particles: alive, capacity: level === 'low' ? N >> 1 : N, drops: rainAmount, quality: level, auto, frameAvgMs: +avg.toFixed(2), lightSprites: sprites.size }
+      return { particles: alive, capacity: level === 'low' ? N >> 1 : N, quality: level, auto, frameAvgMs: +avg.toFixed(2), lightSprites: sprites.size }
     },
-    clear() { alive = 0; rainSeeded = false },
+    clear() { alive = 0 },
   }
   return api
 }
