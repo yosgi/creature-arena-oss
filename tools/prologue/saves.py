@@ -140,7 +140,9 @@ def snapshot(r):
         chapter4=f.ch4_state(),
         # 第五章剧情（chapter5.py）：按人保存的 A / B 线证据、第三次劲敌战、编号 07 的结局、基地出事
         # （incident.egg='taken' 是第八章取回小满的蛋时校验的标记）。新加字段，旧存档读成初始状态，存档仍是 v2。
-        chapter5=f.ch5_state(), tideStory=f.tide_state()))
+        chapter5=f.ch5_state(), tideStory=f.tide_state(),
+        # 看过哪些地图的标题卡、走到的先后（titles.py）。新加字段，旧存档没有时按去过的区域补。
+        titles=f.title_state()))
 
 
 def clean_keepsakes(raw):
@@ -250,6 +252,7 @@ def restore(r,key):
     f.load_ch4(v.get('chapter4'))
     # 旧存档没有 chapter5：第五章从头开始。放在 load_ch1 之后：读完会把小满的蛋和基地事件对齐。
     f.load_ch5(v.get('chapter5'))
+    f.load_titles(v.get('titles'))
     try:
         f.unstick()
     except Exception:

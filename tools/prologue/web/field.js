@@ -22,6 +22,7 @@ import * as shopUi from './shop.js'
 import * as fishing from './fishing.js'
 import {grannyPortrait} from './fog_art.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
+import {createTitles} from './titles.js'
 // Shared pixel coordinates with wild.py. Only the camera and effects are local.
 const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -39,6 +40,17 @@ export function couchInfo() {
   return { region, indoor: !!indoor, apart: !!state.scene.trip?.apart, pos: couchPos, act: couchAct, focus: ownFocus(), talk: talkNow() }
 }
 // 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
+// 进地图的小标题（titles.js）。gate 由 game.js 给：暂停、进化仪式、加载画面这些野外之外的界面，还有同屏的主机页。
+let titleGate={blocked:()=>false,host:()=>null,seat:0}
+export const bindTitles=gate=>{titleGate=gate}
+const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show'
+const outdoorTitle=z=>title(z)
+outdoorTitle.outdoors=()=>index?.zones.length??0
+const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
+  blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||titleGate.blocked(),
+  drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
+// 确认键先收标题卡。
+export const titleSkip=()=>titles.skip()
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
@@ -49,11 +61,13 @@ export function room(code) {
   if(code===roomCode) return
   roomCode=code
   lastGain=null
+  titles.reset()
   fishing.forget()
 }
 export function reset() {
   roomCode=null
   lastGain=null
+  titles.reset()
   fishing.forget()
   resetWorld()
   $('ui').classList.remove('indoors','story-talking')
@@ -641,7 +655,8 @@ export function turnMenu(dir) {
   openMenu(pages[(at+dir+pages.length)%pages.length][0])
 }
 export function mount(ui, transmit, message, sound, icon) {
-  send=transmit
+  // 自己去和人、东西互动：标题卡让开，别挡着。
+  send=(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) }
   toast=message
   beep=sound
   portrait=icon
@@ -767,6 +782,7 @@ export function update(s,me) {
   seat=me
   const p=s.players[me], [x,y]=p.pos, a=s.scene
   if (p.region!==region) {
+    titles.arrive(p.region,a.trip?.title)
     if(requested!==p.region) changeRegion(p.region)
     return
   }
@@ -1625,6 +1641,8 @@ export function storyKey(key) {
 }
 
 function tripUpdate(a){
+  // 标题卡在时，开场对话等它收起再出来。
+  if(titles.update(region,a.title,a.point))a.point=null
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
   crewSync()
   if(sheet.open && $('guide') && $('guide').dataset.signature!==guideKey(a))guide($('guide').dataset.tab)

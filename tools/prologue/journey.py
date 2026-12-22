@@ -1484,6 +1484,7 @@ class Expedition(Release):
             if self.offline[i] and self.results[i]:
                 self.close_result(i)
             if p['region'] not in self.visited[i]:self.visited[i].append(p['region'])
+            self.tick_title(i)
             self.tick_gym_staff(i,p)
         # 第三章的劲敌暂时离队时，不在你身边收服、练级。
         if self.solo and self.now>=self.next_ai and not self.fights[1] and not self.ch3_rival_away():
@@ -1597,8 +1598,9 @@ class Expedition(Release):
                     roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],
-                    invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],
                     dragonPhoto=self.dragon_photo(),people=people.met(self,i),**self.lake_view(z),
+                    invited=invitation,duelWait=max(0,round(getattr(self,'duel_cool',0)-self.now)),clue=self.last_clue(i),visited=self.visited[i],title=self.title_view(i),
+                    **self.lake_view(z),
                     story={k:self.flags[k] for k in STEPS if k in self.flags},
                     building=max(0,round(self.build_at-self.now)), first=self.seen[i].get('firstDuel'),
                     evolution=self.seen[i].get('evolution'),observer=self.seen[i].get('shared'),

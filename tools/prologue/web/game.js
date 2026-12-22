@@ -1301,7 +1301,7 @@ window.onkeydown = (e) => {
     e.preventDefault();if(!e.repeat)field.storyKey(k);return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
-      !ui.querySelector('dialog[open]') && field.dismissReward()) {
+      !ui.querySelector('dialog[open]') && (field.dismissReward() || field.titleSkip())) {
     e.preventDefault()
     return
   }
@@ -1951,7 +1951,7 @@ function padInput(p) {
     return padMenu(root, p)
   }
   if (p.press.a && state.scene.kind === 'field' && pause.hidden &&
-      !ui.querySelector('dialog[open]') && field.dismissReward()) return
+      !ui.querySelector('dialog[open]') && (field.dismissReward() || field.titleSkip())) return
   if (!p.held?.lb) padSneakOff()
   if (state.fight && p.press.start && tapIf('retreat')) return
   if (state.fight && (engine.controlOnly || document.body.dataset.sharedBattle === '1')) {
@@ -2021,6 +2021,11 @@ function padInput(p) {
   }
   padMenu(dlg || (pause.hidden ? ui : pause), p)
 }
+field.bindTitles({
+  blocked: () => !ws || !pause.hidden || ceremony.active() || warm.covered || !!couchHost()?.covered?.(),
+  host: couchHost,
+  seat: couchSeat,
+})
 window.couchApi = {
   info() {
     return {
@@ -2127,7 +2132,7 @@ window.couchApi = {
     if (at - hudAt < 250) return hudCache
     hudAt = at
     const out = (hudCache = [])
-    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint')) {
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
       // 禁用的按钮也看得见，同样要露出来。
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue

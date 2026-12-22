@@ -387,7 +387,7 @@ class StoryAudio(unittest.TestCase):
     def test_new_cues_tables(self):
         t, fresh = self.data['tables'], self.data['fresh']
         need = {'itemGet', 'keyItem', 'questAccept', 'questComplete', 'badge', 'heal', 'shopBell', 'purchase', 'save',
-                'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro'}
+                'jump', 'bump', 'splash', 'treeShake', 'rockSearch', 'encounter', 'pageTurn', 'bossIntro', 'legendIntro', 'episode'}
         self.assertEqual(need, set(fresh))
         for cue in fresh:
             self.assertIn(cue, self.data['cues'])

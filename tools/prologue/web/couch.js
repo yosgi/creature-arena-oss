@@ -258,6 +258,7 @@ window.couchHost = {
   },
   sound,
   arenas,
+  covered: () => warm.covered,
   // 两个座位是不是在同一个房间里、各玩各的角色（同伴是 AI、掉线或在另一台设备上时不是）。
   paired() {
     const [one, two] = [0, 1].map(i => guard(() => api(i)?.info()))
