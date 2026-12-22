@@ -1,6 +1,7 @@
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
+import { createWarmup } from './warmup.js'
 
 // 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
 // 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
@@ -465,6 +466,7 @@ function guard(fn) {
 // 刚按下一个键，或刚把方向推过半（摇杆轻微漂移不算）。
 const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
 const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
+let warm = null
 function step(now) {
   const pads = bindPads(now)
   // 手柄和键盘都能操作自己的座位，谁刚按下就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应；
@@ -487,6 +489,9 @@ function step(now) {
     return onPad[i] ? stick : keys
   })
   taps.clear()
+  // 加载画面盖着时按键不给座位；没盖着时记下「刚动过」，免得正走着路时启动战场。
+  if (warm?.covered) raws.fill(IDLE)
+  else if (raws.some(r => pushed(r) || Object.values(r.held).some(Boolean))) warm?.touch()
   const a = api(0), b = api(1)
   const one = a && guard(() => a.info()), two = b && guard(() => b.info())
   const sharedSound = a?.soundState()
@@ -524,7 +529,12 @@ function step(now) {
   if (document.body.className !== layout) document.body.className = layout
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
-      !one.hasRenderer && !two.hasRenderer) a.prewarmBattle()
+      !one.hasRenderer && !two.hasRenderer) {
+    warm ||= createWarmup(a.warmEngine)
+    // 第一次盖着加载画面预热；以后战场出错重开过，就照旧直接载。
+    if (warm.done) a.prewarmBattle()
+    else warm.begin()
+  }
   const tags = one?.joined && two?.joined && one.code === two.code && one.me !== two.me ? { [one.me]: '1P', [two.me]: '2P' } : null
   if (useCore) {
     const side = halves(merged, one, two, { pos: hostCore.positions() })

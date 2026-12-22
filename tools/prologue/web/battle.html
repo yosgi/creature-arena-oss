@@ -114,6 +114,10 @@ const canvas=document.getElementById('canvas')
   }
 }
 canvas.addEventListener('webglcontextlost',()=>owner.contextLost(window))
-const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas})
-engine.startGame({onProgress:(n,m)=>owner.progress(n,window)}).catch(e=>{console.error(e);owner.error(window)})
+const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas,onProgress:(n,m)=>owner.progress(n,window)})
+// startGame 拆成两步：下载、编译不占主线程；start（callMain）会占住两三秒，等 owner.gate 放行再做（warmup.js）。
+Promise.all([engine.init('index'),engine.preloadFile('index.pck','index.pck')])
+ .then(()=>owner.gate?.(window))
+ .then(()=>engine.start({args:['--main-pack','index.pck']}))
+ .catch(e=>{console.error(e);owner.error(window)})
 </script></body></html>
