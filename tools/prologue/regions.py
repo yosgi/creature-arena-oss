@@ -707,7 +707,7 @@ LOOKS = {
     'moonview_cave': dict(land='#777186', rock='#4d4a66', boulder='#524765', crystal='#ad84e0',
                           particles='fireflies', mist=True, detail='crystal', music=dict(family='cave')),
     'red_rock_valley': dict(land='#c68050', water='#d64120', rock='#a44939', boulder='#864236', crystal='#f87547',
-                            particles='embers', detail='cracks', pond='lava', music=dict(family='cave')),
+                            particles='embers', detail='cracks', pond='lava', music=dict(family='mountain')),
     'evergreen_wood': dict(land='#75ae5c', particles='fireflies', detail='mushroom-red', music=dict(family='forest')),
     'windmill_meadow': dict(land='#acce65', particles='fireflies', detail='wheat', music=dict(family='meadow')),
     'ranch': dict(land='#93bc61', maple='some', detail='daisies', music=dict(family='meadow')),

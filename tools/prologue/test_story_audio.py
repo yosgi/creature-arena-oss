@@ -95,12 +95,15 @@ class StoryAudio(unittest.TestCase):
 
     def test_flags_match_server_views(self):
         flags = {tuple(r['when']['flag']) for r in self.data['triggers'] if 'flag' in r['when']}
-        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True)}, flags)
+        self.assertEqual({('escort.0', 'mapleling'), ('chapter4.hold', 'chasing'), ('chapter5.incident', True), ('fog', 2)}, flags)
         self.assertEqual('mapleling', self.pup)          # 第一章 escort = [PUP, seat]
         ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
         self.assertIn('chapter4=dict(hold=', ch4)
         self.assertIn('incident=ch', ch5)
+        fog = (HERE / 'fog_story.py').read_text()
+        self.assertIn('fog=self.fog_level(z)', fog)
+        self.assertIn('return 1 if THIN in self.flags else 2', fog)   # 2 = 走散
 
     def test_coverage_per_chapter(self):
         moods = [r for r in self.data['triggers'] if 'mood' in r]
@@ -137,7 +140,7 @@ class StoryAudio(unittest.TestCase):
                a.chapterMusic({family:'cave',variant:'industrial'},'lab_yard',{incident:false},'晴'),
                a.chapterMusic(undefined,'thunder_gorge',null,'雷雨')])
         """)
-        self.assertEqual(['sad', 'night', 'sad', 'heroic', 'legend', 'tense', 'tense', None, 'rival', None, None, None, None,
+        self.assertEqual(['sad', 'night', 'warm', 'heroic', 'legend', 'tense', 'playful', None, 'rival', None, None, None, None,
                           'rival', 'celebrate', None, dict(family='cave', variant='bare'),
                           dict(family='cave', variant='industrial'), dict(family='mountain', variant='thunderstorm')], r)
 
@@ -191,7 +194,7 @@ class StoryAudio(unittest.TestCase):
           out({seq,ranch,ms:s.ZONE_MS})
         """)
         self.assertEqual(90000, r['ms'])
-        self.assertEqual(['rival', 'rival', None, None, 'rival', None, 'rival', 'rival', None, None, 'tense', None, 'mystery'], r['seq'])
+        self.assertEqual(['rival', 'rival', None, None, 'rival', None, 'rival', 'rival', None, None, 'playful', None, 'playful'], r['seq'])
         self.assertEqual([None, 'tense', None, 'mystery'], r['ranch'])
         self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'ranch_story.py').read_text())
 
@@ -241,7 +244,7 @@ class StoryAudio(unittest.TestCase):
           au.destroy()
           out(keys)
         """)
-        region = 'field|cave|3|d||'
+        region = 'field|mountain|3|d||'
         self.assertEqual([region, region, 'story|mystery', 'story|mystery', 'story|mystery', region,
                           region, region, 'story|legend'], r)
 
@@ -278,10 +281,107 @@ class StoryAudio(unittest.TestCase):
           out([B({mode:'field',region:'sea'}),B({mode:'field',region:'forest'}),B({mode:'field',region:'forest',night:true}),
                B({mode:'field',region:'forest',rain:true}),B({mode:'field',region:'mountain'}),B({mode:'field',region:'cave'}),
                B({mode:'field',region:9,coast:true}),B({mode:'indoor',region:40}),B({mode:'result'}),B({mode:'field',region:'meadow',story:'tense'}),
-               a.normalize({mode:'field',region:3},'tense').beds])
+               a.normalize({mode:'field',region:3},'tense').beds, a.normalize({mode:'field',region:0,night:true},'uncanny').beds])
         """)
         self.assertEqual([['waves'], ['birds'], ['crickets'], [], ['wind'], ['drips'], ['waves', 'birds'], [], [], ['birds'],
-                          ['drips']], r)
+                          ['wind'], ['wind']], r)
+
+    # ---- 暖的游戏：曲子 ----
+    def test_every_home_region_has_its_own_tune(self):
+        r = self.node("""
+          const a=await import(AU)
+          const song=s=>a.makeSong(a.normalize(s,s.story))
+          const bars=x=>Array.from({length:64},(_,b)=>a.barEvents(x,b))
+          const lead=x=>JSON.stringify(x.bars.map(b=>b.notes))
+          const zones=a.REGION_TUNE.map((t,i)=>{const day=song({mode:'field',region:i}),night=song({mode:'field',region:i,night:true})
+            return {tune:day.sc.tune,want:t,lead:lead(day),same:lead(day)===lead(night),slower:night.st.bpm<day.st.bpm,quieter:night.st.gain<day.st.gain,
+              fewer:bars(night).flat(2).length<bars(day).flat(2).length}})
+          const bad=Object.keys(a._tunes.TUNES).filter(n=>{const b=a._tunes.tuneBars(n)
+            return b.length!==16||b.some(x=>x.notes.some(n=>!Number.isFinite(n.x)||n.s+n.len>16)||x.chord&&!Number.isFinite(x.chord[0]))})
+          out({zones,bad})
+        """)
+        self.assertEqual([], r['bad'])
+        self.assertEqual(12, len({z['lead'] for z in r['zones']}))
+        for z in r['zones']:
+            self.assertEqual(z['want'], z['tune'])
+            self.assertTrue(z['same'] and z['slower'] and z['quieter'] and z['fewer'], z['want'] + '：夜里是同一首的轻声版')
+
+    def test_moods_are_far_apart_by_the_score(self):
+        """听感用谱面上的数字守住：暖的曲子协和、有旋律；诡异的稀疏、不协和、没有低音和鼓；俏皮的短促、有半音。"""
+        r = self.node("""
+          const a=await import(AU)
+          const W=[0,1,.55,.1,.05,.02,.8], drums=['kick','snare','hat','shaker','rim','wood','brush','thump','handDrum','tom','drip']
+          const measure=s=>{const x=a.makeSong(a.normalize(s,s.story)); let on=0,dr=0,dis=0,pairs=0,long=0; const act=[]
+            for(let b=0;b<64;b++) a.barEvents(x,b).forEach((evs,i)=>{const t=b*16+i
+              for(let k=act.length-1;k>=0;k--) if(act[k][1]<=t) act.splice(k,1)
+              for(const e of evs){ if(drums.includes(e.inst)){dr++;continue} on++; if(e.len>=4) long++; for(const m of e.notes||[e.midi]) act.push([m,t+Math.max(1,e.len)]) }
+              for(let i=0;i<act.length;i++) for(let j=0;j<i;j++){const k=Math.abs(act[i][0]-act[j][0])%12; pairs++; dis+=W[k>6?12-k:k]} })
+            const T=64*16*60/x.st.bpm/4
+            return {bpm:x.st.bpm,on:on/T,drums:dr/T,dis:dis/pairs,long:long/on,insts:[...new Set(a.barEvents(x,4).flat().map(e=>e.inst))]}}
+          const o={}
+          a.REGION_TUNE.forEach((t,i)=>o[t]=measure({mode:'field',region:i}))
+          o.indoor=measure({mode:'indoor',region:40})
+          for(const m of a.MOODS) o['m_'+m]=measure({mode:'field',region:9,story:m})
+          o.lab=measure({mode:'field',region:30,music:{family:'cave',variant:'bare'}})
+          out(o)
+        """)
+        warm = [k for k in r if not k.startswith('m_') and k != 'lab'] + ['m_warm', 'm_night', 'm_sad']
+        for k in warm:
+            self.assertLess(r[k]['dis'], .2, k)
+            self.assertLessEqual(r[k]['bpm'], 90, k)
+            self.assertLess(r[k]['drums'], 2, k)
+        for k in ('m_uncanny', 'lab'):
+            self.assertGreater(r[k]['dis'], .5, k)
+            self.assertLess(r[k]['on'], 1, k)
+            self.assertEqual(0, r[k]['drums'], k)
+        self.assertGreater(r['m_playful']['on'], 3)
+        self.assertLess(r['m_playful']['long'], .1)      # 没有长音
+        self.assertGreater(r['m_warm']['long'], .6)
+        self.assertGreater(r['m_tense']['drums'], 3)
+
+    def test_only_one_tune_sounds_at_a_time(self):
+        """换曲：旧的几乎听不见了，新的才出第一个音；连着换几次也只有最后要的那一首；停音乐（进战斗）很快就没声；
+        打完回来是同一片区域的曲子，从上次那一句接着放。"""
+        r = self.node("""
+          const a=await import(AU)
+          let clock=0, timer=null; const starts=[]
+          globalThis.setInterval=f=>{timer=f;return 1}; globalThis.clearInterval=()=>{}
+          class C extends Ctx{createOscillator(){const n=new Node();n.start=t=>starts.push(t);return n}}
+          let ctx; globalThis.AudioContext=class extends C{constructor(){super();ctx=this}}
+          const au=a.createAudio({now:()=>clock,prefix:'one.'})
+          await au.unlock()
+          const run=secs=>{for(let i=0;i<secs*40;i++){clock+=25;ctx.currentTime+=.025;timer()}}
+          const town={mode:'field',region:9}, meadow={mode:'field',region:5}, house={mode:'indoor',region:40}
+          au.music(town); run(30)
+          const t1=ctx.currentTime; au.music(meadow); run(6)
+          const gap=starts.filter(t=>t>t1+.16&&t<t1+.65).length, after=starts.filter(t=>t>=t1+.65&&t<t1+3).length
+          const t2=ctx.currentTime; au.music(house); run(.1); au.music(town); run(.1); au.music(meadow); const queued=au.stats().songs; run(3)
+          const quick={queued,left:au.stats().songs,scene:au.stats().scene}
+          const t3=ctx.currentTime; au.music(null); run(1)                       // 进战斗
+          const silent=starts.filter(t=>t>t3+.16).length, songs=au.stats().songs
+          run(20); const t4=ctx.currentTime; au.music(meadow); run(2)            // 打完回来
+          const back={scene:au.stats().scene,first:Math.min(...starts.filter(t=>t>t4-.01))-t4}
+          au.destroy()
+          out({gap,after,quick,silent,songs,back})
+        """)
+        self.assertEqual(0, r['gap'])
+        self.assertGreater(r['after'], 3)
+        self.assertEqual({'queued': 2, 'left': 1, 'scene': 'field|meadow|5|d||'}, r['quick'])
+        self.assertEqual([0, 0], [r['silent'], r['songs']])
+        self.assertEqual('field|meadow|5|d||', r['back']['scene'])
+        self.assertLess(r['back']['first'], .3)
+
+    def test_uncanny_is_rare_and_ends(self):
+        r = self.node("""
+          const s=await import(SM)
+          const ids=['mist_pines','fog_woods','red_rock_valley']
+          const M=(region,minutes,trip={},t=0)=>s.storyScene({mode:'field',region},{scene:{kind:'field',minutes,trip:{spots:[],sky:'晴',...trip}},players:[{region}]},0,ids,t).story??null
+          out({seq:[M(0,1380),M(0,1380,{},200000),M(0,720),M(1,720,{fog:2,apart:true}),M(1,720,{fog:1}),M(1,720,{fog:0}),M(1,720,{fog:2,point:{id:'fog_granny'}}),M(2,720)],
+               rows:s.STORY_TRIGGERS.filter(r=>r.mood==='uncanny').map(r=>r.id), warm:s.STORY_TRIGGERS.filter(r=>r.mood==='warm').length})
+        """)
+        self.assertEqual(['uncanny', 'uncanny', None, 'uncanny', None, None, 'sad', None], r['seq'])
+        self.assertEqual({'old_mysteries', 'ch4_faceless', 'fog_enter', 'pines_night', 'fog_apart'}, set(r['rows']))
+        self.assertGreater(r['warm'], len(r['rows']))
 
     # ---- 音效 ----
     def test_new_cues_tables(self):
