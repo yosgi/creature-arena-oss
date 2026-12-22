@@ -63,9 +63,10 @@ const ease = (a, b, rate, dt) => b + (a - b) * Math.exp(-dt * rate)
 
 /**
  * sky 服务端的天气；look 区域外观；indoor 在屋里；minutes 几点；quiet 剧情自己管天色的地方（城外雾林走散时、赤岩谷的幻境）；
+ * brief 水君带来的雨：走近渡口就下、走开就停，停了不出彩虹，不然每去一次就出一次。
  * strength 0–1，幻境里外面的天气要淡掉几成；near 雷公就在这片区域。
  */
-export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, quiet = false, strength = 1, near = false }, t, wall = wallClock()) {
+export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, quiet = false, strength = 1, near = false, brief = false }, t, wall = wallClock()) {
   const rain = RAIN[sky] || 0, storm = sky === '雷雨' ? 1 : 0, mist = sky === '薄雾' ? 1 : 0
   let s = slots.get(slot)
   // 刚打开、或者很久没画（对战回来）：外面是什么样就是什么样，不从头下起。
@@ -78,10 +79,10 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
   s.clear = ease(s.clear, sky === '晴' ? 1 : 0, .4, dt)
   // 地面湿得慢，干得更慢。
   s.soak = rain ? Math.min(1, s.soak + dt * (.02 + rain * .05)) : Math.max(0, s.soak - dt / 95)
-  if (rain) { s.rained += dt; s.stop = -1e9 }
+  if (rain) { s.rained += dt; s.stop = -1e9; s.brief = brief }
   else if (s.rained) {
     // 路过湖区沾一下雨不算，正经下过一阵才有雨后的样子。
-    if (s.rained > 25) { s.stop = t; s.bow = bowComes(wall); s.shook = t + 1.6 }
+    if (s.rained > 25) { s.stop = t; s.bow = !s.brief && bowComes(wall); s.shook = t + 1.6 }
     s.rained = 0
   }
   const hour = minutes / 60, night = clamp((Math.abs(hour - 12) - 5) / 2)

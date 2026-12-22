@@ -668,7 +668,7 @@ class Expedition(Release):
         if k=='lamplight':return self.tide_story['active'] or 15<=self.life.hour(self.now)<21
         if s['kind']=='legend':
             return {'raikou':self.sky=='雷雨','entei':self.entei_near and not self.life.night(self.now),
-                    'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨'),
+                    'suicune':'spring' in self.flags and self.sky in ('小雨','阵雨','雷雨'),
                     'mew':self.life.night(self.now) and 'school' in self.flags,
                     'ho-oh':'bay' in self.flags and 'road' in self.flags and 6<=self.life.hour(self.now)<12,
                     'elderheart':self.ch3_legend_ready(),'thundrel':self.ch5_legend_ready()}[k]
@@ -1586,7 +1586,7 @@ class Expedition(Release):
         point=self.actions(i) if self.panel[i] else None
         if point and point['id'] in GYM_DIALOGUE and any(cmd in ('fight','coop') for cmd,_ in point['buttons']):
             point['speech']=GYM_DIALOGUE[point['id']]
-        return dict(party=self.party[i].copy(),sky=self.bay_sky(z) or self.sky,low=self.tide,spots=spots,point=point,
+        return dict(party=self.party[i].copy(),sky=self.bay_sky(z) or self.sky,lakeRain=self.lake_wet,low=self.tide,spots=spots,point=point,
                     roads=[n for n,(key,*_) in enumerate(TRACKS) if self.open_track(key)],
                     swarm=self.ambush.get(z,0)>self.now,stats=self.stats[i].copy(),log=self.log[i][-30:],marks=self.markers,
                     badges=[s['badge'] for k,s in SPOTS.items() if s.get('badge') and self.seen[i].get(k)=='胜利'],

@@ -1061,7 +1061,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   const trip=s.scene.trip
   // 赤岩谷的旧村子里总是傍晚：镜头离它越近，天色越偏向傍晚，雨和雾越淡。
   const dusk=valley.mood(map,trip,[x+w/2,y+h/2],s.scene.minutes)
-  const env=weather.sense(me,{sky:trip?.sky||'',look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
+  const env=weather.sense(me,{sky:trip?.sky||'',brief:!!trip?.lakeRain,look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,strength:1-dusk.k,
     near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   const clockNow=s.scene.minutes??720, lateHour=clockNow<360 || clockNow>=1056
   setMinutes(clockNow)
