@@ -102,13 +102,7 @@ const GROUND = {
   },
   glowmoss(r, x, y, q) { if (q.n(1) < .5 * q.k) { const m = 3 + q.n(2) * 5; for (let k = 0; k < m; k++) { const a = x + 3 + q.n(k + 3) * 16, b = y + 4 + q.n(k + 13) * 15; r(a - 1, b, 5, 2, '#3f8f8a'); r(a, b - 1, 3, 2, '#6fd8c0'); if (k % 3 === 0) r(a + 1, b - 1, 1, 1, '#e4fff2') } } },
   sunpatch(r, x, y, q) { const cx = (q.x0 + q.x1 + 1) * 12, cy = (q.y0 + q.y1 + 1) * 12; for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) { const e = Math.hypot((q.x * 24 + i - cx) / 74, (q.y * 24 + j - cy) / 58) + (hash(q.x * 24 + i, q.y * 24 + j) - .5) * .22; if (e < 1) r(x + i, y + j, 2, 2, css('#86b868', e < .5 ? 4 : e < .8 ? 3 : 2)) } if (q.n(1) < .7 * q.k) GROUND.daisies(r, x, y, { ...q, k: 3 }) },
-  // 水洼边上一圈小石头，盖住方方的岸。
-  poolrim(r, x, y, q) {
-    const wet = (i, j) => q.rows[q.y + j]?.[q.x + i] === '~', [dark, mid, light] = [['#5f5a52', '#8e877b', '#bdb5a5'], ['#3c3658', '#6a6290', '#a49cc8'], ['#a47a48', '#cfa565', '#f6dda6']][q.v || 0]
-    const stone = (a, b, n) => { const w = 5 + q.n(n) * 5 | 0, h = 3 + q.n(n + 20) * 3 | 0; a = clamp(a - w / 2, 0, 24 - w) | 0; b = clamp(b - h / 2, 0, 23 - h) | 0; r(x + a, y + b + 1, w, h, dark); r(x + a + 1, y + b, w - 2, h, mid); r(x + a + 1, y + b, w - 3, 1, light) }
-    for (let k = 0; k < 4; k++) { const s = k * 6 + 3, d = 3 + q.n(k + 40) * 3; if (wet(0, 1)) stone(s, 23 - d, k); if (wet(1, 0)) stone(23 - d, s, k + 4); if (wet(-1, 0)) stone(d, s, k + 8); if (wet(0, -1)) stone(s, d, k + 12) }
-    for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) if (wet(i, j) && !wet(i, 0) && !wet(0, j)) stone(i > 0 ? 20 : 3, j > 0 ? 20 : 3, 16 + i + j)
-  },
+  poolrim(r, x, y) {},   // 见 rims()：石头要压在水上面，不能烤进地里
   rails(r, x, y) { for (let k = 0; k < 3; k++) { r(x + 1 + k * 8, y + 3, 4, 19, '#5a4038'); r(x + 1 + k * 8, y + 3, 1, 19, '#8a6450') } for (const b of [7, 17]) { r(x, y + b, 24, 1, '#c8ccd6'); r(x, y + b + 1, 24, 1, '#7a7f8c'); r(x, y + b + 2, 24, 1, '#3a3644') } },
 }
 const OVER_ROAD = new Set(['planks', 'rails'])
@@ -210,10 +204,52 @@ export function things(E) {
     if (FRONT[kind] && E.rest.some(r => r && Math.abs(r[0] - u) < 70 && Math.abs(r[1] - v) < 110)) { const f = pic(FRONT[kind][0]); objects.push([v + FRONT[kind][1], () => put(c, f, u, v)]) }
     if (kind === 'pavilion') roof(E, u, v, state(region, n))
   })
+  rims(E)
   prints(E)
   if (E.ball) ball(E)
   for (const [n, q] of (CRITTERS[E.id] || []).entries()) q.draw({ ...E, o: state(region, 'c' + n) })
   if (bits.length) objects.push([1e6, () => { for (const b of bits) { const k = (t - b.t) / b.life; art.rect(b.u + b.a * k, b.v + b.b * k - Math.sin(Math.min(1, k * 1.1) * Math.PI) * b.h * .6 - 2, 3, 2, b.c) } }])
+}
+// 水洼边上一圈圆石头，压在岸线上，拐角的地方放大一点的，看不出方格。每个水洼只画一次，存成一张图。
+const STONES = [['#55504a', '#8e877b', '#c6bead'], ['#38335a', '#6a6290', '#b1a9d6'], ['#94683c', '#cba063', '#f8e2b0']]
+function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {
+  const wet = (i, j) => rows[j]?.[i] === '~', solid = (i, j) => !'.,=+'.includes(rows[j]?.[i] ?? 'R'), done = new Set(), list = []
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+    if (!wet(i, j) || done.has(i + ',' + j)) continue
+    const pool = [[i, j]]
+    done.add(i + ',' + j)
+    let open = false   // 连到外面的是海，不是水洼
+    for (const [a, b] of pool) for (const [m, n] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) if (wet(m, n) && !done.has(m + ',' + n)) { if (m < x0 || m > x1 || n < y0 || n > y1) open = true; else { done.add(m + ',' + n); pool.push([m, n]) } }
+    if (open) continue
+    for (const [a, b] of pool) {
+      const k = n => hash(a * 31 + b * 57 + n, 6), x = a * T, y = b * T
+      ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy], e) => {
+        if (wet(a + dx, b + dy) || solid(a + dx, b + dy)) return
+        for (let n = 0; n < 3; n++) if (k(e * 9 + n) > .22) { const s = 4 + n * 8 + k(e * 9 + n + 3) * 5 - 2, o = 1 + k(e * 9 + n + 5) * 3; list.push([dx ? x + (dx > 0 ? 24 + o : -o) : x + s, dy ? y + (dy > 0 ? 25 + o : -o) : y + s, 3.5 + k(e * 9 + n + 7) * 3]) }
+      })
+      for (const dx of [-1, 1]) for (const dy of [-1, 1]) if (!wet(a + dx, b) && !wet(a, b + dy)) for (const [m, n, r] of [[4, 4, 7.5], [11, 2, 5], [2, 11, 5]]) list.push([dx > 0 ? x + 24 - m : x + m, dy > 0 ? y + 24 - n : y + n, r + k(dx * 3 + dy) * 1.5])
+    }
+  }
+  const canvas = document.createElement('canvas'), u = x0 * T - 24, w = y0 * T - 24
+  canvas.width = (x1 - x0 + 3) * T; canvas.height = (y1 - y0 + 3) * T
+  const c = canvas.getContext('2d'), [dark, mid, light] = STONES[v]
+  for (const [a, b, r] of list.sort((p, q) => p[1] - q[1])) {
+    const h = Math.round(r * .72), row = (dy, ink, k, off = 0) => { const s = Math.round(Math.sqrt(Math.max(0, 1 - dy * dy / (h * h + 1))) * r * k); c.fillStyle = ink; c.fillRect(Math.round(a - u) - s + off, Math.round(b - w) + dy, s * 2 + 1, 1) }
+    for (let dy = -h; dy <= h + 1; dy++) row(Math.min(dy, h), dark, 1)
+    for (let dy = 1 - h; dy < h; dy++) row(dy, mid, .82)
+    for (let dy = 1 - h; dy < 0; dy++) row(dy, light, .5, -1)
+  }
+  return { canvas, u, v: w }
+}
+const rimPics = new Map()
+function rims({ look, region, rows, view: { x, y, w, h }, objects, c }) {
+  (look.decals || []).forEach((d, n) => {
+    if (d[0] !== 'poolrim' || d[1] * T - 24 > x + w || (d[3] + 2) * T < x || d[2] * T - 24 > y + h || (d[4] + 2) * T < y) return
+    const key = region + ':' + n
+    if (!rimPics.has(key)) rimPics.set(key, rimOf(rows, d))
+    const p = rimPics.get(key)
+    objects.push([-2.5, () => c.drawImage(p.canvas, p.u, p.v)])
+  })
 }
 // 茶亭的顶：有人走进去就变淡，看得见里面。
 function roof({ people, c, objects, t }, u, v, o) {

@@ -498,7 +498,8 @@ function promptNear(x,y) {
   // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
   if(!indoor) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface)
-    const otherFront=offers.some(o=>o.front)
+    // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
+    const otherFront=offers.some(o=>o.front || o.id?.play && o.d<30)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
         const kind=map.rows[j]?.[i]
