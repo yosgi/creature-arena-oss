@@ -255,6 +255,15 @@ export function pose(b, now, people, t) {
     if (s?.kind === 'part') { const k = ease((age - .8) / 1.5); p.x = px(mix(50.1, 51.7, k)); p.lane = k; if (k > 0 && k < 1) { p.anim = 'Walk'; p.frame = -t * 6 } } else if (b.step >= 3) { p.x = px(51.7); p.lane = 1 }
     return p
   }
+  // 等在栈桥边，想跟你们走：游过来，把背一直低到和木板一样高。刚答应同行：化成一团光，跟过来。
+  if (b.wait || b.left !== undefined) {
+    const came = s?.kind === 'home' ? ease((age - .6) / 1.9) : 1, low = s?.kind === 'home' ? ease((age - 2.5) / 1) : 1
+    p.x = px(mix(53.6, 50.3, came)); p.y = px(mix(41.8, 40.6, came)); p.face = 2
+    if (came < 1) { p.anim = 'Walk'; p.frame = t * 6 }
+    p.lift = -26 * low; p.soft = came === 1; p.pet = 99
+    if (b.gone) p.leave = now - b.left
+    return p
+  }
   // 平息以后：在栈桥外慢慢游；有人走到桥头，或者摸它，就靠过来低下头。
   const nearest = people.reduce((d, [x, y]) => Math.min(d, Math.hypot(x - px(47), y - px(39.6))), 1e9)
   const pet = b.pet !== undefined ? now - b.pet : 99, a = t * .17
@@ -271,6 +280,13 @@ export function pose(b, now, people, t) {
   return p
 }
 function dragon(art, c, p, t) {
+  if (p.leave !== undefined) {
+    const k = clamp(p.leave / 1.5), size = 2 * (1 - ease((k - .25) / .75)), x = mix(p.x, px(47), ease((k - .4) / .6)), y = p.y - Math.sin(k * Math.PI) * 26
+    if (size > .1) { c.globalAlpha = 1 - k * .5; body(art, c, TAIL.gyarados, 'Idle', x, y, { face: 2, frame: t * 5, scale: size, sink: 12 * (1 - k) * size / 2 }); c.globalAlpha = 1 }
+    c.globalCompositeOperation = 'lighter'; shine(c, '#bfeaff', x, y - 20 * size, 26 + 60 * Math.sin(k * Math.PI), Math.sin(k * Math.PI)); c.globalCompositeOperation = 'source-over'
+    for (let n = 0; n < 3; n++) ripple(c, p.x, p.y, 20 + n * 16 + k * 40, .7 * (1 - k), 1.5)
+    return splash(art, c, p.x, p.y, p.leave, 1.6, 5)
+  }
   const bob = Math.sin(t * 1.7) * 2, y = p.y, sink = Math.max(2, p.sink - p.lift + bob)
   art.oval(p.x, y + 1, 46, 13, '#0b2a4e77'); art.oval(p.x, y + 2, 32, 9, '#08203c66')
   if (p.lit > .02) { c.globalCompositeOperation = 'lighter'; shine(c, '#ff9a3e', p.x, y, 92, .55 * p.lit); c.globalCompositeOperation = 'source-over' }
@@ -457,13 +473,20 @@ function eastBarrel(art, c, objects, site, now, t) {
 // ---- 六只小鲤鱼王（0–2 西滩，3–4 断桅，5 东岸最小的那只）----
 function carps(art, c, objects, b, now, t, D, people) {
   const calm = b.phase === 'calm', fed = b.feed !== undefined ? now - b.feed : 99
-  const near = people.some(([x, y]) => Math.hypot(x - px(46.4), y - px(36.6)) < 100)
+  const near = people.some(([x, y]) => Math.hypot(x - px(46.4), y - px(36.6)) < (b.gone ? 190 : 100)), group = b.carp || b.gone
   for (const [key, site] of Object.entries(b.sites)) {
     const r = RELEASE[key]
     if (site.state === 'guard' || site.state === 'held') continue
     r.from.forEach((start, n) => {
       const k = r.first + n, small = k === 5, scale = small ? .72 : .95
-      if (small && b.carp) return
+      if (small && b.carp) {
+        // 同行的那只看见它等在栈桥边，跳下水绕着它转圈。
+        if (D && D.leave === undefined && b.wait && b.child === 'magikarp' && (near || b.scene?.kind === 'home')) {
+          const a = t * 1.5, x = D.x + Math.cos(a) * 62, y = D.y + 6 + Math.sin(a) * 19
+          objects.push([y, () => swimmer(art, c, x, y, heading(-Math.sin(a), Math.cos(a) * .3), scale, t, Math.max(0, Math.sin(t * 2.3)) ** 3 * 16)])
+        }
+        return
+      }
       const angle = t * .55 + k * 1.047
       const home = D ? [D.x + (b.step >= 1 && !calm ? 26 : 0) + Math.cos(angle) * 56, D.y + 9 + Math.sin(angle) * 15] : [px(51.4) + Math.cos(angle) * 62, px(41) + Math.sin(angle) * 20]
       const age = site.freed !== undefined ? now - site.freed - n * .45 : 1e9
@@ -489,15 +512,15 @@ function carps(art, c, objects, b, now, t, D, people) {
       let goal = home, speed = 70, hop = 0, wave = 0, tag = 0
       if (small && b.phase === 'rain' && b.step === 0 && b.scene?.kind !== 'rain') goal = [px(49.9), px(37.3)]        // 贴着它的下巴
       else if (small && (calm || b.phase === 'rain' && b.step >= 2)) goal = [px(WAIT[0]) + Math.cos(t * 1.3) * 15, px(WAIT[1]) + Math.sin(t * 1.3) * 5]
-      else if (calm && b.carp && (near && k < 4 || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
+      else if (calm && group && (near && (k < 4 || b.gone) || fed < 5)) goal = [px([45.3, 44.3, 45.9, 43.6, 44.8][k]), px([38.6, 39.1, 39.5, 38.6, 39.9][k])]
       const at = glide('carp' + k, ...goal, fed < 5 ? 130 : speed, t, 420)
-      if (calm && (small || b.carp)) {
+      if (calm && (small || group)) {
         // 看见你走近就跳一下；喂了东西就一只接一只跳出水面。
-        const beat = small && near ? (t * .55 + .2) % 1 : fed < 4.6 ? ((fed - .5 - (k % 5) * .22) / 1.05) : -1
+        const beat = small && near ? (t * .55 + .2) % 1 : fed < 4.6 ? ((fed - .5 - (k % 5) * .22) / 1.05) : b.gone && near && !at.moving ? (t * .4 + k * .23) % 1 : -1     // 大的跟你们走了：留下的几只一只接一只跳起来迎接
         const q = beat < 0 ? -1 : fed < 4.6 ? beat % 1 : beat / .5
         if (q >= 0 && q < .62 && (fed >= 4.6 || beat < 4)) { hop = Math.sin(q / .62 * Math.PI) * (fed < 4.6 ? 32 : 20); wave = q }
         else if (q >= .62 && q < 1) wave = q
-        if (fed < 4.6 && fed > 1) tag = EMOTES.heart; else if (small && near) tag = EMOTES.note
+        if (fed < 4.6 && fed > 1) tag = EMOTES.heart; else if ((small || b.gone) && near) tag = EMOTES.note
       }
       const face = at.moving ? at.face : hop ? (k % 2 ? 2 : 6) : small ? 4 : heading(-Math.sin(angle), Math.cos(angle) * .3)
       objects.push([at.y, () => {
@@ -684,7 +707,7 @@ export function stage(art, c, objects, trip, view, people, t, minutes) {
   if (b.phase === undefined) { hold(art, c, objects, b, t); return null }
   if (!wanted) { wanted = true; art.loadWild(['gyarados', 'magikarp'], ['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep']).catch(() => { wanted = false }) }
   baked = 0
-  const now = clock(b, t), { x, y, w, h } = view, D = b.gone ? null : pose(b, now, people, t)
+  const now = clock(b, t), { x, y, w, h } = view, D = b.gone && !(b.left !== undefined && now - b.left < 1.5) ? null : pose(b, now, people, t)
   prepare(art, b)
   const seen = (u, v, r = 90) => u > x - r && u < x + w + r && v > y - 20 && v < y + h + 150
   if (b.beam && !b.scene || b.scene?.kind === 'intro' && b.beam) objects.push([-1e6, () => telegraph(art, c, b.beam, now)])
@@ -777,6 +800,7 @@ const SHOTS = {
   rain: [[0, 0, 51.4, 35.6], [.9, 1, 51.4, 35.6], [3.5, 1, 51.4, 35.2], [4.9, 1, 51, 30.4], [11, 1, 51, 30.6], [12, 0, 51, 31]],
   plank: [[0, 0, 49.6, 37.4], [1, 1, 49.6, 37.4], [4.8, 1, 49.2, 37.4], [5.6, 0, 49.2, 37.4]],
   part: [[0, 0, 49.4, 37.6], [.7, 1, 49.4, 37.6], [2.4, 1, 49.6, 38], [3, 0, 49.6, 38]],
+  home: [[0, 0, 49, 38.6], [1, 1, 49, 38.6], [4.2, 1, 48.8, 38.4], [5, 0, 48.8, 38.4]],
   sendoff: [[0, 0, 48.4, 39], [1.1, 1, 48.4, 39], [3.5, 1, 48.4, 39], [4.4, 0, 48.4, 39]],
 }
 // 合屏的两个人必须一起移镜头，不然画面中间会裂开：另一位没在这一幕里（together）就都不动。
@@ -784,7 +808,7 @@ const lean = [null, null]
 export function camera(trip, me, cx, cy, t, together) {
   const b = trip?.bay, s = b?.scene
   // 打赢以后的那几段话说的都是海里的事：镜头往下让一让，别让对话框挡住暴鲤龙。
-  const want = b?.phase === 'rain' && b.step !== 1 && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
+  const want = (b?.phase === 'rain' && b.step !== 1 || b?.ask) && Math.hypot(cx - px(50), cy - px(37)) < 420 ? 1 : 0, l = lean[me] ||= { k: 0, t }
   if (b?.now !== undefined || l.k) {
     const dt = clamp(t - l.t, 0, .1); l.t = t; l.k = clamp(l.k + (want ? dt : -dt) * 1.2)
     cx = mix(cx, px(50), ease(l.k)); cy = mix(cy, px(37.2), ease(l.k))
@@ -846,6 +870,8 @@ export function sounds(b, t, me, near, play) {
   const s = b.scene
   if (s?.kind === 'rain') once('roar', s.at + 1, 'dragonRoar', 1)
   if (s?.kind === 'sendoff') once('roar', s.at + 1.5, 'dragonRoar', .55)
+  if (s?.kind === 'home') once('home', s.at + 3, 'dragonPurr', .8)
+  if (b.left !== undefined) once('left', b.left + .1, 'splash', .9)
   if (s?.kind === 'plank') once('plank', s.at + 4, 'splash', .6)
   for (const [key, site] of Object.entries(b.sites)) {
     if (site.work) once('work' + key, site.work[1], key === WEST ? 'ropeCut' : key === MAST ? 'cagePry' : 'stoneShift', .9)

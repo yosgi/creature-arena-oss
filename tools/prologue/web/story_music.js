@@ -50,7 +50,7 @@ export const STORY_TRIGGERS = [
   { id: 'old_mysteries', chapter: 0, when: { point: ['school', 'desk', 'photo', 'village', 'well', 'flowers'] }, mood: 'mystery' }, // 旧校舍的笑声、没有影子的村庄
   // 沉船湾：村子烧着的时候紧张，雨落下来以后暖回来（下面的 zone 行管没在说话的时候）。
   { id: 'bay_after', chapter: 0, when: { point: ['bay', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_carp'], flag: ['bay.rained', true] }, mood: 'rival' },
-  { id: 'bay_farewell', chapter: 0, when: { point: ['bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp'] }, mood: 'rival' },
+  { id: 'bay_farewell', chapter: 0, when: { point: ['bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp', 'bay_homecoming'] }, mood: 'rival' },
   { id: 'bay_down', chapter: 0, when: { point: ['bay_down'] }, mood: 'sad' }, // 它回头看见了烧着的村子
   { id: 'bay_hold', chapter: 0, when: { point: ['hold_box', 'hold_bell'] }, mood: 'mystery' }, // 底舱里躲过的人
   { id: 'bay_fire', chapter: 0, when: { point: ['bay', 'bay_intro', 'bay_ask', 'bay_aunt', 'bay_man', 'bay_elder', 'bay_west', 'bay_mast', 'bay_east'] }, mood: 'tense' },

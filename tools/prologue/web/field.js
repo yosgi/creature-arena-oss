@@ -459,7 +459,7 @@ function promptNear(x,y) {
   }
   if(state.scene.lines[seat]) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,reach,
-    {difficulty:s.difficulty,battleKind:s.kind})
+    {difficulty:s.difficulty,battleKind:s.kind,verb:s.verb})
   const post=!indoor && index.signs?.[region]
   if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,reach,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true)

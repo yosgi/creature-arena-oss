@@ -521,6 +521,7 @@ class Expedition(Release):
 
     def shared_story_claimed(self,key):
         if key==LAKE_LAPRAS and key in self.flags:return True
+        if key==bay_story.GYARADOS and bay_story.JOINED in self.flags:return True
         return any(self.story_claimed(i,key) for i in range(len(self.books)))
 
     def add_mon(self,i,m,source='gift',rare=False):

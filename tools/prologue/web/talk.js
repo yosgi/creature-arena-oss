@@ -20,7 +20,7 @@ export function sharedStage(a, b) {
 const TOGETHER = {
   dismiss: 'same', continue: 'same', coop: 'close',
   more: 'same', lift: 'same', give_photo: 'same',
-  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
+  'bay:later': 'same', 'bay_farewell:join': 'close', 'bay_farewell:later': 'same', 'bay:join': 'close', 'bay_homecoming:join': 'close', 'bay_homecoming:later': 'same', 'bay_carp:join': 'close', 'bay_carp:feed': 'close',
   'tide_quest:accept': 'close', 'tide_quest:later': 'same', 'lamplight:meet_dragon': 'close',
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''

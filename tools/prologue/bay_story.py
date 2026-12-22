@@ -22,8 +22,8 @@ FIRE, CARP = 'bay_fire', 'bay_carp'
 HOUSES = tuple('bay_house%d' % n for n in range(5))
 BOX, BELL = 'hold_box', 'hold_bell'
 # 不在地图上的面板（没有地点，随时能开）。
-PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI = (
-    'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp', 'bay_lizi')
+PANELS = INTRO, ASK, DOWN, RAINED, PARTING, FAREWELL, LAMP, LIZI, HOMECOMING = (
+    'bay_intro', 'bay_ask', 'bay_down', 'bay_rained', 'bay_parting', 'bay_farewell', 'bay_lamp', 'bay_lizi', 'bay_homecoming')
 STORY = {GYARADOS, *SITES, *VILLAGERS, FIRE, CARP, *HOUSES, BOX, BELL, *PANELS}
 # 只是看一眼的东西：不进手记，也不算「附近有动静」。
 QUIET = {FIRE, *HOUSES}
@@ -35,6 +35,8 @@ DAY = 'bay_day'          # 平息那天是第几天；旧剧情解决的存档�
 RAIN = 'bay_rain'        # 雨已经下过，火灭了
 BYE = 'bay_bye'          # 告别过了
 SENT = 'bay_sent'        # 暴鲤龙目送过了
+HOME = 'bay_home'        # 去过别的地图又回来了：屋顶补好了，暴鲤龙等在栈桥边
+JOINED = 'bay_gyarados'  # 暴鲤龙同行了（全队只有一只）；旧存档收服的那只没有这一项
 DOUSED = 'bay_doused'    # 路口的小火灭了
 FED = 'bay_fed'          # 喂过小鲤鱼王
 PHOTO = 'bay_photo'      # 底舱的旧照（两人共有一张）
@@ -73,8 +75,9 @@ PIER_HEAD = (47, 36)
 
 # ---- 镜头 ----
 # 时长（秒）。intro 里死光从 INTRO_BEAM 开始蓄力；rain 里雨从 RAIN_FALL 开始下。
-SCENES = {'intro': 7.6, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4}
+SCENES = {'intro': 7.6, 'rain': 12.0, 'plank': 5.6, 'part': 3.0, 'sendoff': 4.4, 'home': 5.0}
 INTRO_BEAM = 1.3
+LEAVE = 1.6           # 答应同行以后，它化成一团光游过来要多久
 RAIN_FALL = 3.2
 # 只要有人看完一段话，最多再等另一位这么久。
 WAIT = 25
@@ -167,6 +170,11 @@ FAREWELL_LINES = (
     ('旁白', '暴鲤龙看了它很久，往后退了半步，让出了一条水路。'),
     ('A', '放心吧，我们会照顾好它的。'),
 )
+HOME_LINES = (
+    ('海生婶', '你们可算来了！它天天往你们走的那边望，鱼都不好好吃。'),
+    ('老船工', '村子我们自己守得住。当爹的，也该出去看看孩子长多大了。'),
+    ('旁白', '暴鲤龙把头低下来，一直低到栈桥边，背正好和木板一样高。'),
+)
 BOX_LINES = (('旁白', '箱子后面铺着一条毯子，有人在这里躲了好几天。'),)
 PHOTO_LINES = (
     ('旁白', '一个人抱着一只咩利羊，站在灯塔下面。脸被海水泡花了。'),
@@ -204,7 +212,8 @@ CARDS = {
         (MET, '它在烧渔村，谁靠近海边就打谁。'),
         (GYARADOS, '陪它打了一场，它终于安静下来。'),
         (RAIN, '它仰头长啸，叫来一场大雨，把火都浇灭了。'),
-        (SENT, '你们离开的时候，它在栈桥外抬头看了很久。')]),
+        (SENT, '你们离开的时候，它在栈桥外抬头看了很久。'),
+        (JOINED, '它把背低到和栈桥一样高，跟你们出海去了。')]),
     CARP: dict(name='小鲤鱼王', look='magikarp', zone=BAY, line='六只里最小的一只，走到哪都要回头看看。', moments=[
         (EAST, '它被关在木桶里，你们搬开了桶口的石头。'),
         (FED, '在栈桥边喂它吃东西，它高兴得跳出水面。'),
@@ -261,6 +270,9 @@ class BayStory:
         self.bay_shower = 0                   # 雨下到什么时候
         self.bay_ask = 0                      # 第二道光打完以后再开 ASK 这一页
         self.bay_away = [False, False]        # 告别以后离开过海湾
+        self.bay_empty = False                # 告别以后大家都去过别的地图
+        self.bay_left = None                  # 暴鲤龙刚答应同行的时刻
+        self.bay_gain = None                  # 「得到了暴鲤龙」的弹窗：等它游过来以后再弹
 
     # ---- 进度 ----
     def bay_rescued(self):
@@ -299,13 +311,18 @@ class BayStory:
         self.want_save = True
 
     def bay_days(self):
-        """平息以后过了几天。旧剧情解决的算很多天。"""
+        """平息以后过了几天。旧剧情解决的算很多天；大家出过门再回来，屋子就都修好了。"""
         if self.bay_legacy():
             return 99
         try:
-            return max(0, self.life.day(self.now)-int(self.flags.get(DAY, 0)))
+            days = max(0, self.life.day(self.now)-int(self.flags.get(DAY, 0)))
+            return max(days, max(REPAIR)+1) if HOME in self.flags else days
         except (TypeError, ValueError):
             return 99
+
+    def bay_offer(self):
+        """暴鲤龙等在栈桥边，愿意同行：一直有效，直到有人答应。"""
+        return HOME in self.flags and self.bay_phase() == 'calm' and not self.shared_story_claimed(GYARADOS)
 
     def bay_child(self):
         """跟着队伍走的那只小鲤鱼王现在是什么形态；没有就是空。"""
@@ -374,7 +391,7 @@ class BayStory:
         k = point['id']
         if k in VILLAGERS:
             look, outfit = LOOKS[k]
-            point.update(trainer=look, outfit=outfit)
+            point.update(trainer=look, outfit=outfit, verb='对话')
             at = self.bay_stand(k)
             if at:
                 point.update(x=at[0], y=at[1])
@@ -382,15 +399,18 @@ class BayStory:
                     TALK not in self.flags if k == AUNT else not any(k in row for row in self.seen)):
                 point['call'] = True
         elif k in SITES:
-            point['label'] = FREE[k][0] if k+WON in self.flags else PLACE[k]
+            point['label'] = PLACE[k]
             if k+WON in self.flags:
-                point.update(kind='story', name=FREE[k][0])
+                point.update(kind='story', name=FREE[k][0], verb=FREE[k][0][:2], label=FREE[k][0][2:])
                 for f in ('bench', 'bench_level', 'prize'):
                     point.pop(f, None)
         elif k == GYARADOS and self.bay_calm():
-            point.update(kind='story', label='摸摸暴鲤龙')      # 平静以后不再是要打的首领
+            # 平静以后不再是要打的首领。
+            point.update(kind='story', label='暴鲤龙', verb='邀请' if self.bay_offer() else '摸摸')
         elif k == CARP:
-            point['label'] = '喂小鲤鱼王' if self.shared_story_claimed(CARP) else '小鲤鱼王'
+            point['label'] = '小鲤鱼王'
+            if self.shared_story_claimed(CARP):
+                point['verb'] = '喂'
         if k in QUIET:
             point.update(hidden=True, quiet=True)
         return point
@@ -484,7 +504,10 @@ class BayStory:
                 more = EAST_MORE if key == EAST else ()
                 buttons = [['fight', '挑战'+title]]
         elif key == GYARADOS:
-            if self.bay_calm():
+            if self.bay_offer():
+                rows = (('旁白', '暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。'),)
+                buttons = [['join', '一起走吧'], ['later', '再陪陪村子']]
+            elif self.bay_calm():
                 grown = self.bay_child() == 'gyarados'
                 rows = (('旁白', '暴鲤龙低下头，用鼻子碰了碰你。它看见你身边长大的孩子，轻轻叫了一声。' if grown else
                          '暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。'),)
@@ -496,6 +519,10 @@ class BayStory:
                 buttons = [['fight', '让它冷静下来'],
                            ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上'],
                            ['later', '再准备一下']]
+        elif key == HOMECOMING:
+            title, rows = '栈桥边', HOME_LINES
+            if self.bay_offer():
+                buttons = [['join', '一起走吧'], ['later', '再陪陪村子']]
         elif key == DOWN:
             title, rows = '暴鲤龙', DOWN_LINES
         elif key == RAINED:
@@ -557,6 +584,10 @@ class BayStory:
             return (('海生婶', '那道光停了，小鱼都回去了吧？它就在栈桥外头，你们去看看它。'),)
         if self.bay_burning():
             return (('海生婶', '它不动了……它没事吧？'),)
+        if self.shared_story_claimed(GYARADOS):
+            return (('海生婶', '回来啦！它在外头吃得惯吗？瘦了我可要说你们的。'),)
+        if self.bay_offer():
+            return (('海生婶', '汤一直温着，先喝一碗。它？还在栈桥那头等你们呢。'),)
         if self.bay_days() >= max(REPAIR):
             return (('海生婶', '你们回来啦！屋子都修好了，进来坐坐，汤一直温着。' if self.bay_back(i) else
                      '屋子都修好了。它天天在栈桥外头转，孩子们喂它小鱼干。'),)
@@ -570,6 +601,10 @@ class BayStory:
             return (('阿满', '井水快打光了，火还是压不下去。'),)
         if phase == 'ready' or self.bay_burning():
             return (('阿满', '它不往屋子上打了。你们是怎么做到的？'),)
+        if self.shared_story_claimed(GYARADOS):
+            return (('阿满', '它不在，漂走的船得我自己追。嗨，正好练练腿！'),)
+        if self.bay_offer():
+            return (('阿满', '屋顶全补好了！它驮木板，我钉钉子，没几天就干完了。'),)
         if self.bay_days() >= max(REPAIR):
             return (('阿满', '井水又满了。上回路口那堆火是你们浇灭的，我都记着呢。' if DOUSED in self.flags else
                      '井水又满了。下回真着了火，我可不怕。'),)
@@ -582,6 +617,10 @@ class BayStory:
             return (('老船工', '它每次都打在屋子上，没往人身上打。它心里还是清楚的。'),)
         if phase == 'ready' or self.bay_burning():
             return (('老船工', '它在数呢。一只，两只……六只，都回来了。'),)
+        if self.shared_story_claimed(GYARADOS):
+            return (('老船工', '湾里一下空了一块。小的们倒精神，一听见你们的脚步就往栈桥游。'),)
+        if self.bay_offer():
+            return (('老船工', '去吧，去跟它说一声。它脸皮薄，不会先开口。'),)
         if self.shared_story_claimed(CARP) and self.bay_back(i):
             return (('老船工', '最小的那只跟着你们，长高了没有？那只大的天天朝你们走的那条路看。'),)
         if self.bay_back(i):
@@ -598,6 +637,8 @@ class BayStory:
             if p['region'] == BAY:
                 self.bay_farewell(i, cmd)
             return
+        if key == HOMECOMING:
+            return self.bay_ride_along(i) if cmd == 'join' else None
         s = self.nearest(i, key)
         if not s or dist(p['pos'], center(s['x'], s['y'])) > 46 or cmd == 'later':
             return
@@ -607,7 +648,7 @@ class BayStory:
             self.seen[i]['bay_tried'] = 1
             self.request(i, key, cmd == 'coop')
         elif cmd == 'join':
-            self.bay_join(i)
+            self.bay_ride_along(i) if key == GYARADOS else self.bay_join(i)
         elif cmd == 'feed':
             self.bay_feed_carp(i)
         elif cmd == 'lift' and key == BOX:
@@ -622,6 +663,26 @@ class BayStory:
         self.add_mon(i, dict(member('magikarp', CARP_LEVEL, BAY), bond=CARP), source='gift', rare=True)
         self.bay_note(self.flags[CARP])
         self.notice(i, '小鲤鱼王已加入队伍或寄放到电脑箱。')
+
+    def bay_ride_along(self, i):
+        """暴鲤龙同行：不用再打、不用球，全队一只，谁先答应就跟谁走（和拉普拉斯一样）。
+        等级是对战时的等级，不超过这位玩家现在的等级上限。带 bond，不能放生。"""
+        from field_data import ROOT
+        from journey import SPOTS
+        if self.players[i]['region'] != BAY or not self.bay_offer():
+            return
+        shown = self.gains[i]
+        level = min(SPOTS[GYARADOS]['level'], self.level_cap(i))
+        self.seen[i]['caught:'+GYARADOS] = True
+        self.flags[JOINED] = '暴鲤龙离开沉船湾，跟着我们一起旅行了。'
+        self.add_mon(i, dict(member(ROOT['gyarados'], level, BAY), form='gyarados', bond=GYARADOS), source='gift', rare=True)
+        self.bay_left = self.now
+        self.bay_gain = (i, self.gains[i])
+        self.gains[i] = shown
+        self.bay_note(self.flags[JOINED])
+        self.notice(i, '暴鲤龙已加入队伍或寄放到电脑箱。')
+        for n in range(2):
+            self.changes[n] += 1
 
     def bay_farewell(self, i, cmd):
         if cmd == 'join':
@@ -748,6 +809,11 @@ class BayStory:
 
     def tick_bay(self):
         self.tick_bay_push()
+        if self.bay_gain and self.now >= self.bay_left+LEAVE:
+            i, gain = self.bay_gain
+            gain[1] = self.now
+            self.gains[i], self.bay_gain = gain, None
+            self.changes[i] += 1
         for key, at in self.bay_leave.items():
             # 黑衣人把话说完、玩家收起对话以后才走。
             if at is None and not any((self.panel[i] and self.panel[i][0] == key) or self.fights[i] or
@@ -755,10 +821,11 @@ class BayStory:
                 self.bay_leave[key] = self.now
         for i in self.bay_seats():
             if BYE in self.flags or self.bay_legacy():
-                if self.players[i]['region'] != BAY:
+                if self.players[i]['region'] not in (BAY, HOLD):      # 下到底舱不算出门
                     self.bay_away[i] = True
                 elif self.bay_away[i] and BACK not in self.seen[i]:
                     self.seen[i][BACK] = 1
+        self.tick_bay_home()
         if self.bay_scene:
             return self.tick_bay_scene()
         here = self.bay_here()
@@ -782,8 +849,30 @@ class BayStory:
             self.bay_set_house(n, state)
         if phase == 'rain':
             self.tick_bay_after(here)
-        elif phase == 'calm' and not self.bay_legacy() and SENT not in self.flags:
-            self.tick_bay_sendoff(here)
+        elif phase == 'calm':
+            if self.bay_offer():
+                self.tick_bay_wait(here)
+            elif not self.bay_legacy() and SENT not in self.flags and HOME not in self.flags:
+                self.tick_bay_sendoff(here)
+
+    def tick_bay_home(self):
+        """告别以后，在线的人都去过别的地图、再有人回来：屋顶补好了，暴鲤龙等在栈桥边。
+        有人一直留在湾里就先不变，免得屋子当着他的面一下子修好。旧剧情解决、没收服它的存档，进湾就算。"""
+        if HOME in self.flags or self.bay_phase() != 'calm' or self.shared_story_claimed(GYARADOS):
+            return
+        online = [i for i in self.bay_seats() if not self.offline[i]]
+        if online and all(self.players[i]['region'] not in (BAY, HOLD) for i in online):
+            self.bay_empty = True
+        elif self.bay_here() and (self.bay_empty or self.bay_legacy()):
+            self.flags[HOME] = '沉船湾的屋顶补好了。暴鲤龙早早等在栈桥边。'
+            self.bay_note(self.flags[HOME])
+            self.bay_houses = None
+
+    def tick_bay_wait(self, here):
+        """回来的人第一次走近渔村，看一眼栈桥边的暴鲤龙。两位不一起来就各看各的。"""
+        seats = [i for i in here if not self.bay_occupied(i) and HOMECOMING not in self.seen[i]]
+        if any(self.bay_in_village(i) for i in seats):
+            self.bay_start('home', seats)
 
     def bay_in_village(self, i):
         x, y = cell(self.players[i]['pos'])
@@ -816,6 +905,8 @@ class BayStory:
             self.bay_step = 2
         elif kind == 'part':
             self.bay_step = 3
+        elif kind == 'home':
+            self.bay_tell(HOMECOMING)
 
     def tick_bay_after(self, here):
         """打赢以后一步一步走：趴下喘气 → 大雨 → 村民出来 → 推木板 → 想跟你走 → 让开水路 → 告别。
@@ -972,7 +1063,8 @@ class BayStory:
                    houseAt=[round(t, 2) for t in self.bay_house_at], sites={k: self.bay_site(k) for k in SITES},
                    day=min(99, self.bay_days()) if self.bay_calm() else 0,
                    fire=self.bay_visible(FIRE), rained=RAIN in self.flags or self.bay_legacy(), step=self.bay_step or 0,
-                   gone=self.shared_story_claimed(GYARADOS), carp=self.shared_story_claimed(CARP),
+                   gone=self.shared_story_claimed(GYARADOS), wait=self.bay_offer(),
+                   ask=any(p and p[0] == HOMECOMING for p in self.panel), child=self.bay_child(), carp=self.shared_story_claimed(CARP),
                    hold=self.bay_hold_shut(HOLD), back=self.bay_back(i))
         if FIRE in self.bay_work:
             out['fireWork'] = [self.bay_work[FIRE][0], round(self.bay_work[FIRE][1], 2)]
@@ -983,7 +1075,7 @@ class BayStory:
             lane = LANES[beam['lane']]
             out['beam'] = dict(n=beam['n'], at=round(beam['at'], 2), charge=beam['charge'], sweep=beam['sweep'],
                                cool=COOL, a=lane['a'], b=lane['b'], gx=lane['gx'], px=beam['px'], house=lane['house'])
-        for name, at in (('feed', self.bay_feed), ('pet', self.bay_pet)):
+        for name, at in (('feed', self.bay_feed), ('pet', self.bay_pet), ('left', self.bay_left)):
             if at is not None and self.now-at < 6:
                 out[name] = round(at, 2)
         if any(t is not None and self.now-t < 2 for t in self.bay_hit):

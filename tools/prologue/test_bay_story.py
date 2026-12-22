@@ -7,7 +7,7 @@ from pathlib import Path
 import bay_story as bay
 import saves
 from bay_story import (AUNT, BAY, BELL, BOX, CARP, EAST, FIRE, GYARADOS, HOLD, HOUSES, LANES, MAST, SITES, TUGS, WEST, WON,
-                       FAREWELL, INTRO, ASK, DOWN, RAINED, PARTING, off_lane)
+                       FAREWELL, HOME, HOMECOMING, JOINED, INTRO, ASK, DOWN, RAINED, PARTING, off_lane)
 from journey import SPOTS
 from regions import MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, GATES, cell, center, clear, route
 from rooms import Room
@@ -298,6 +298,7 @@ class StoryTest(BayStoryTest):
         self.calm()
         self.finish()
         self.assertFalse(f.bay_back(0))
+        self.put(1, 30, 30)                     # 同伴留在湾里：屋子和暴鲤龙还是老样子，只是认得你
         self.put(0, 32, 30, z=TOWN)
         self.run_for(.1)
         self.put(0, 41, 31)
@@ -312,7 +313,7 @@ class StoryTest(BayStoryTest):
         self.finish()
         self.at(0, GYARADOS)
         point = next(p for p in f.view(0)['trip']['spots'] if p['id'] == GYARADOS)
-        self.assertEqual(('story', '摸摸暴鲤龙'), (point['kind'], point['label']))
+        self.assertEqual(('story', '摸摸', '暴鲤龙'), (point['kind'], point['verb'], point['label']))
         self.assertNotIn('difficulty', point)
 
     def test_sendoff_plays_once_when_leaving(self):
@@ -453,6 +454,132 @@ class BeamTest(BayStoryTest):
         self.assertEqual(self.f.bay_view(0, BAY)['bay']['beam'], self.f.bay_view(1, BAY)['bay']['beam'])
 
 
+class PartnerTest(BayStoryTest):
+    """《它也想出去看看》：回来以后，暴鲤龙等在栈桥边，愿意同行。"""
+    def settle(self, answer='later'):
+        self.enter(0, 1)
+        self.calm()
+        self.finish(answer=answer)
+        for i in range(2):
+            if self.f.panel[i]:
+                self.f.act(i, 'dismiss', None)
+        self.run_for(.2)
+
+    def travel(self, *seats, home=True):
+        for i in seats:
+            self.put(i, 32, 30, z=TOWN)
+        self.run_for(.1)
+        if home:
+            for i in seats:
+                self.put(i, 44, 31)
+            self.run_for(.1)
+
+    def back(self):
+        self.settle()
+        self.travel(0, 1)
+        self.run_for(bay.SCENES['home']+.2)
+
+    def mine(self, i):
+        return [m for m in self.f.books[i] if m.get('bond') == GYARADOS]
+
+    def test_it_waits_only_after_a_trip_to_another_map(self):
+        f = self.f
+        self.settle()
+        self.assertEqual([], self.open(0, GYARADOS)['buttons'])
+        f.act(0, 'dismiss', None)
+        for i in range(2):                      # 下到底舱不算出门
+            self.put(i, 5, 5, z=HOLD)
+        self.run_for(.1)
+        self.put(0, 44, 31)
+        self.run_for(.1)
+        self.assertNotIn(HOME, f.flags)
+        self.assertFalse(f.bay_back(0))
+        self.travel(0, 1)
+        self.assertIn(HOME, f.flags)
+        self.assertEqual({'fixed'}, {f.bay_state(n) for n in range(5)})
+        self.assertEqual(('home', [0, 1]), (f.bay_scene['kind'], f.bay_scene['seats']))
+        self.run_for(bay.SCENES['home']+.2)
+        for i in range(2):
+            self.assertEqual(HOMECOMING, f.panel[i][0])
+            self.assertEqual(['join', 'later'], [b[0] for b in f.actions(i)['buttons']])
+
+    def test_nothing_changes_while_someone_stays_in_the_bay(self):
+        self.settle()
+        self.travel(0)
+        self.assertNotIn(HOME, self.f.flags)
+
+    def test_joining_gives_one_partner_to_the_party(self):
+        f = self.f
+        self.back()
+        fights = f.fights[:]
+        self.choose(1, 'join')
+        self.assertEqual([], f.actions(0)['buttons'])      # 另一位还开着这一页：不能再答应一次
+        self.choose(0, 'join')
+        self.assertEqual((0, 1), (len(self.mine(0)), len(self.mine(1))))
+        self.assertEqual(fights, f.fights)
+        mon = self.mine(1)[0]
+        self.assertEqual(('gyarados', 'magikarp'), (mon['form'], mon['key']))
+        self.assertEqual(min(SPOTS[GYARADOS]['level'], f.level_cap(1)), mon['level'])
+        self.assertIn(JOINED, f.flags)
+        self.assertIsNone(f.gains[1])                  # 先看它游过来，再弹「得到了」
+        self.run_for(bay.LEAVE+.1)
+        self.assertEqual('gyarados', f.gains[1][2])
+        self.assertTrue(f.bay_view(0, BAY)['bay']['gone'])
+        self.assertIsNone(f.nearest(0, GYARADOS))
+        self.assertIsNotNone(f.nearest(0, CARP))        # 最小的那只还等着
+        self.assertEqual('bond', f.bonded(1, f.books[1].index(mon)))
+
+    def test_later_keeps_the_offer_open(self):
+        f = self.f
+        self.back()
+        for i in range(2):
+            self.choose(i, 'later')
+        f = self.restore()
+        self.travel(0)
+        self.assertIsNone(f.bay_scene)
+        self.assertEqual(['join', 'later'], [b[0] for b in self.open(0, GYARADOS)['buttons']])
+        self.choose(0, 'join')
+        self.assertEqual(1, len(self.mine(0)))
+
+    def test_joins_whether_or_not_the_carp_did(self):
+        self.settle('join')
+        self.travel(0, 1)
+        self.run_for(bay.SCENES['home']+.2)
+        self.choose(0, 'join')
+        self.assertEqual({GYARADOS, CARP}, {m['bond'] for m in self.f.books[0] if m.get('bond')})
+
+    def test_villagers_miss_it_and_it_stays_gone_after_reload(self):
+        self.back()
+        self.choose(0, 'join')
+        f = self.restore()
+        self.travel(0)
+        self.run_for(1)
+        self.assertIsNone(f.bay_scene)
+        self.assertIsNone(f.nearest(0, GYARADOS))
+        self.assertEqual(1, len(self.mine(0))+len(self.mine(1)))
+        self.assertIn('它在外头', self.open(0, AUNT)['text'])
+
+    def test_old_save_without_it_gets_the_offer(self):
+        f = self.f
+        f.flags[GYARADOS] = '旧剧情'
+        self.put(0, 44, 31)
+        self.run_for(bay.SCENES['home']+.4)
+        self.assertEqual(HOMECOMING, f.panel[0][0])
+        self.choose(0, 'join')
+        self.assertEqual(1, len(self.mine(0)))
+
+    def test_old_save_that_caught_it_gets_no_second_one(self):
+        f = self.f
+        f.flags[GYARADOS] = '旧剧情'
+        f.seen[1]['caught:'+GYARADOS] = True
+        self.travel(0, 1)
+        self.run_for(1)
+        self.assertNotIn(HOME, f.flags)
+        self.assertIsNone(f.bay_scene)
+        f.bay_ride_along(0)
+        self.assertEqual([], self.mine(0))
+
+
 class HoldTest(BayStoryTest):
     def test_guard_leaves_after_the_rescues(self):
         f = self.f
@@ -535,7 +662,7 @@ class SaveTest(BayStoryTest):
         self.assertEqual('calm', f.bay_phase())
         self.put(0, 41, 31)
         self.run_for(1)
-        self.assertIsNone(f.bay_scene)
+        self.assertEqual('home', f.bay_scene['kind'])       # 没补放旧镜头，直接是它等在栈桥边
         self.assertIsNotNone(f.nearest(0, GYARADOS))
 
     def test_old_bonded_gyarados_stays_with_its_owner(self):
