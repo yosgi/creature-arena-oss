@@ -81,7 +81,7 @@ let ws,
 // 野外区域数：运行时下标小于它的是野外，其余是室内（regions.py 按表生成）。
 let outdoorCount = 12
 // 每片野外的音乐属性（{family, variant}），由服务端的区域外观下发。
-let zoneMusic = []
+let zoneLooks = [], zoneMusic = []
 let regionIds = []
 let enabled = false,
   ctx,
@@ -258,12 +258,15 @@ function fieldScene() {
   const s = state.scene, region = state.players[me]?.region ?? 9
   const night = Math.abs((s.minutes ?? 720) / 60 - 12) > 5
   const sky = s.trip?.sky || '晴'
-  const rain = sky === '雷雨' ? 'storm' : !['晴', '薄雾'].includes(sky)
+  // 雪地里下的是雪，没有雨声；洞里和屋里听见的是闷在外面的雨和雷。
+  const land = zoneLooks[region] || {}, snow = land.particles === 'snow'
+  const rain = sky === '雷雨' ? snow ? false : 'storm' : !snow && !['晴', '薄雾'].includes(sky)
+  const near = !!s.trip?.spots?.some(p => p.id === 'raikou')
   if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
   // 第五章：基地出事后研究所一带换成极简配乐，峡谷下雷雨时加雷雨鼓（audio.chapterMusic）。
   const special = chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)
-  if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain: false, music: special } : { mode: 'indoor', region }
-  return { mode: 'field', region, night, rain, music: special, fog: sky === '薄雾' }
+  if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain, muffled: true, music: special } : { mode: 'indoor', region, rain }
+  return { mode: 'field', region, night, rain, near, muffled: !!land.roof, music: special, fog: sky === '薄雾' }
 }
 let otherBattleMusic = ''
 function battleMusic() {
@@ -2188,7 +2191,8 @@ async function boot() {
       }
     }
     outdoorCount = data.field?.zones?.length ?? outdoorCount
-    zoneMusic = (data.field?.looks || []).map(look => look.music)
+    zoneLooks = data.field?.looks || []
+    zoneMusic = zoneLooks.map(look => look.music)
     regionIds = data.field?.regionIds || []
     partners = data.partners
     trainerNames = data.field?.trainerNames || []

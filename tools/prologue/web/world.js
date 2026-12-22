@@ -16,7 +16,9 @@ import {watchCast,speakerMarks} from './talk.js'
 // 路牌和队友箭头（signs.js）。
 import {fieldSigns,edgeArrow} from './signs.js'
 import {scenery as fixtures,followFox,heel} from './fog_art.js'
-import {interior,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
+import {interior,windowPanes,workshop,decorations,sign,details,station,tent,signal,elderTree,clocktower,cityFacade,gymSign,gymStands,gymPracticeAreas} from './places.js'
+// 天气：雨雪、雷电、彩虹、云影、飞虫、窗外（weather.js）。
+import * as weather from './weather.js'
 // 地形像素管线（terrain.js：色阶底图 + 47 块自动拼接 + 水面动画图集）和树、石精灵（flora.js）。
 import {buildModel,renderChunk,shimmerAtlas,foamAtlas,drawsBoulder,hash3,L as LAYER,FULL,VARIANTS,SHIMMER_FRAMES,FOAM_FRAMES} from './terrain.js'
 import {treeSprite,pineSprite,rockSprite} from './flora.js'
@@ -32,8 +34,8 @@ export const viewOf = me => views[me] || null
 // frames：插值后的位置，玩家按 'p'+座位、野生按 id，各镜头共用；companions：随行伙伴 'f'+座位 / 'escort'+座位。
 const frames = new Map(), companions = new Map()
 let lastTime
-// 本帧（frame 设好，drawView 只读）：帧号、dt、各座位插值后的位置和所在区域、现画地形 / 精灵的预算、雨是否已推进。
-let frameNo=0, dt=0, placed=[], placedIn=[], built=0, frameStart=0, rained=-1
+// 本帧（frame 设好，drawView 只读）：帧号、dt、各座位插值后的位置和所在区域、现画地形 / 精灵的预算。
+let frameNo=0, dt=0, placed=[], placedIn=[], built=0, frameStart=0
 // field.js 的钩子：target() 当前野生目标、focus() 自己座位的动作目标、gateShown(i) 门是否开放、edgeRoom(view) 队友箭头的留白。
 // field.js 绑定前（或单独引入本模块时）用的默认值：没有选中目标、没有动作轮廓、路牌都显示、不留边。
 let hooks={target:()=>null,focus:()=>({primary:null,pick:null,wild:null}),gateShown:()=>true,
@@ -1011,6 +1013,10 @@ export function drawView(c,s,me,w,h,t,cam) {
     }])
   }
   const lava=!indoor && look(region).lava
+  // 这个镜头现在的天气（慢慢来、慢慢停）。走散时的雾、对战场地这些自己管天色的地方不加戏。
+  const trip=s.scene.trip
+  const env=weather.sense(me,{sky:trip?.sky||'',look:look(region),indoor,minutes:s.scene.minutes,quiet:trip?.fog===2,
+    near:!!trip?.spots?.some(q=>q.id==='raikou')},t)
   if(!indoor) for (let j=Math.max(0,Math.floor(y/tile)-1);j<Math.min(map.rows.length,(y+h+56)/tile);j++)
     for (let i=Math.max(0,Math.floor(x/tile)-1);i<Math.min(map.rows[0].length,(x+w+24)/tile);i++) {
       const kind=map.rows[j][i]
@@ -1031,12 +1037,14 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
   for (const [i,j,k] of map.buildings) if(Math.abs(i*tile-x-w/2)<w/2+90 && Math.abs(j*tile-y-h/2)<h/2+140) add(i,j,k)
   if (indoor) {
+    weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym),env)
     workshop(art,map.furniture,t)
     if(!map.gym) {
       art.glow(132,49,14+Math.sin(t*4)*4,'#ffe67c95')
     }
   } else {
-    decorations(art,look(region),t,x,y,w,h,map.fences)
+    weather.ground(c,map,look(region),view,env,{low:fx.quality==='low'})
+    decorations(art,look(region),t,x,y,w,h,map.fences,env)
     fixtures(art,objects,look(region).scenery,view,t)
     // 主机页没有 field.js：门开没开按这个座位的状态算（和 field.js 的 gateShown 同一条规则）。
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
@@ -1113,7 +1121,10 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.save()
         if(behind)c.globalAlpha*=.5
         actions.focusRing(c,px,py+2,13,4,'#929a9a',.82)
-        sprite(id,px,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
+        // 雨停了，抖一抖身上的水。
+        const dry=env.shake*Math.sin(t*46+i)*1.8
+        if(env.shake)for(let k=0;k<4;k++)rect(px+(k-1.5)*7*(2-env.shake),py-14-Math.sin((1-env.shake)*Math.PI)*9+k%2*5,1,2,'#dff3ff')
+        sprite(id,px+dry,py,follower.face,follower.moving?'Walk':'Idle',size*(p.scale||1),follower.moving?follower.walkPhase:follower.idlePhase,!!p.shiny,true)
         c.restore()
       }])
     }
@@ -1182,21 +1193,19 @@ export function drawView(c,s,me,w,h,t,cam) {
       }
     }])
   })
-  life.residents(art,objects,s.scene.people,pos[me],t)
+  life.residents(art,objects,s.scene.people,pos[me],t,indoor?0:env.wet)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   for (const f of effects) if((f.z==null || f.z===region) && !s.players[f.seat]?.apart) throwEffect(c,f,t)
   // 多镜头时只画这片区域的粒子（单座位只有一片，全画）。
   fx.draw(c,view,cam?region:undefined)
   // 暮色、夜色和暖光（窗户、路灯、灯塔、主角提灯）由 fx.lighting 画；life.light 只留灯塔光束和萤火虫。
   const lamps=(co?pos.filter((_,i)=>s.players[i].region===region):[pos[me]]).map(([a,b])=>({x:a,y:b-8,r:46,color:'#fff8a3'}))
-  const sky=s.scene.trip?.sky, wet=sky==='雷雨'?1:sky && sky!=='晴' && sky!=='薄雾'?.55:0
-  fx.lighting(c,view,{minutes:s.scene.minutes,rain:wet,indoor,t,
+  fx.lighting(c,view,{minutes:s.scene.minutes,rain:env.wet,indoor,t,
     lights:[...R.lights,...lamps]})
-  life.light(art,c,s.scene,region,map,view,[],t,{tint:false})
+  life.light(art,c,s.scene,region,map,view,[],t,{tint:false,calm:env.snow?0:1-env.wet})
   life.details(art,c,s.scene,region,pos,t)
-  if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{rain:false,slot:me})
-  // 雨滴每帧只往下落一次：本帧第一个画雨的镜头推进，其余镜头 dt 给 0 只画；水花记在这片区域上。
-  if(!indoor && wet){ fx.tag(region); fx.rain(c,view,rained===frameNo?0:(rained=frameNo,dt),wet) }
+  if(!indoor && s.scene.trip)life.weather(art,c,s.scene.trip,region,view,t,ids,{slot:me})
+  weather.air(c,map,look(region),view,env,{low:fx.quality==='low'})
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos})

@@ -8,6 +8,7 @@
 //  - 环境声床（海浪、山风、鸟叫、虫鸣、滴水、雨）走单独的环境总线，跟随音效音量和静音；全部用循环的噪声 / 预渲染缓冲，不在调度器里逐个造节点。
 
 import { variantFor } from './story_music.js'
+import { rumbles, wallClock } from './weather.js'
 
 const PREFIX_DEFAULT = 'summer.audio.'
 const LOOKAHEAD = 0.15 // 调度提前量（秒）
@@ -331,7 +332,7 @@ export function normalize(scene, mood) {
   // 写好的曲子：情绪 / 模式 / 变体自带的优先，其次按 12 个老区域的序号；都没有就随机生成
   const own = mode === 'field' && !story && !fieldVariant && typeof s.region === 'number' ? REGION_TUNE[s.region] : ''
   const tune = (fieldVariant && VARIANTS[fieldVariant].tune) || own || STYLES[styleName].tune || ''
-  return { tune, mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor', fog, story, beds }
+  return { tune, mode, family, styleName, variant: fieldVariant, seedPart, night: story ? false : night, rainLevel, key, indoor: mode === 'indoor' || !!s.muffled, near: !!s.near, fog, story, beds }
 }
 
 // 每首曲子的响度补偿：离线渲染量出来的，让暖的地方差不多响，诡异的明显更轻
@@ -781,6 +782,7 @@ export function createAudio(opts = {}) {
   let rain = null // 雨声层
   let rainWant = 0 // 0 无 1 小雨 2 雷雨
   let rainIndoor = false
+  let stormNear = false // 雷公就在这片区域：雷更近
   const groups = [] // 活跃的音效组
   const lastPlayed = Object.create(null)
   const live = { music: 0, sfx: 0, ambient: 0 }
@@ -1714,28 +1716,44 @@ export function createAudio(opts = {}) {
     const dg = ctx.createGain(); dg.gain.value = indoor ? 0.25 : 0.6
     drops.connect(dg).connect(g)
     src.start(t); drops.start(t)
-    rain = { srcs: [src, drops], g, level, indoor, nextThunder: t + 8 + Math.random() * 10 }
+    rain = { srcs: [src, drops], g, level, indoor, heard: wallClock() }
     live.ambient++
     src.onended = () => { live.ambient--; for (const n of [src, drops, dg, hp, lp, g]) { try { n.disconnect() } catch { /* 忽略 */ } } }
   }
 
-  // 雷声由调度器偶尔触发（十几秒一次，不是每拍）
+  // 雷声：什么时候响、多远，和画面上的闪电用同一张时间表（weather.js 的 strikes），先看见光，过一会儿才听见。
   function rainTick(t) {
-    if (!rain) return
-    const horizon = t + LOOKAHEAD
-    if (rain.level === 2 && rain.nextThunder < horizon) {
-      const at = rain.nextThunder
-      const s = noiseSrc('pink', at)
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'
-      lp.frequency.setValueAtTime(400, at); lp.frequency.exponentialRampToValueAtTime(80, at + 3)
-      const g = ctx.createGain()
-      g.gain.setValueAtTime(0.0001, at)
-      g.gain.linearRampToValueAtTime(0.35 * (rain.indoor ? 0.5 : 1), at + 0.15)
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 3.2)
-      s.connect(lp).connect(g).connect(nodes.amb)
-      voice('ambient', [s], [s, lp, g], at + 3.3)
-      rain.nextThunder = at + 14 + Math.random() * 20
+    if (!rain || rain.level !== 2) return
+    const wall = wallClock(), to = wall + LOOKAHEAD
+    // 切到后台回来，错过的就算了。
+    for (const s of rumbles(Math.max(rain.heard, wall - 0.3), to, stormNear)) thunder(t + Math.max(0, s.heard - wall), s.dist, rain.indoor)
+    rain.heard = Math.max(rain.heard, to)
+  }
+  // 一声雷：低沉的滚动加一层中低频（笔记本的喇叭放不出最低的那部分），近的前面多一声脆的。滚动的起伏每次都不一样。
+  function thunder(at, dist, indoor) {
+    const dur = 2.8 + dist * 2.4, n = 64, roll = new Float32Array(n)
+    let swell = 1
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), rise = Math.min(1, k * dur / (0.05 + dist * 0.5))
+      if (i % 5 === 0) swell = 0.35 + Math.random() * 0.65
+      roll[i] = i === n - 1 ? 0 : rise * Math.exp(-k * 3.4) * ((roll[i - 1] || 0) > 0 ? 0.6 + 0.4 * swell : 1) * (i ? 1 : 0)
     }
+    const out = ctx.createGain(); out.gain.value = (0.95 - dist * 0.55) * (indoor ? 0.5 : 1)
+    const srcs = [], all = [out]
+    const layer = (buf, type, from, to, q, level, curve, len) => {
+      const s = noiseSrc(buf, at), f = ctx.createBiquadFilter(), g = ctx.createGain()
+      f.type = type; f.Q.value = q
+      f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len)
+      g.gain.setValueAtTime(0, at)
+      g.gain.setValueCurveAtTime(curve.map(v => v * level), at, len)
+      s.connect(f).connect(g).connect(out)
+      srcs.push(s); all.push(s, f, g)
+    }
+    layer('pink', 'lowpass', 520 - dist * 300, 90, 0.5, 0.55, roll, dur)
+    layer('pink', 'bandpass', indoor ? 260 : 420 - dist * 130, 200, 0.7, indoor ? 0.35 : 0.6, roll, dur)
+    if (dist < 0.4 && !indoor) layer('white', 'bandpass', 2400, 700, 0.6, 0.16, Float32Array.from({ length: 16 }, (_, i) => i ? Math.exp(-i / 3) * (i === 15 ? 0 : 1) : 0), 0.35)
+    out.connect(nodes.amb)
+    voice('ambient', srcs, all, at + dur + 0.1)
   }
 
   // ---------- 前瞻调度器 ----------
@@ -1791,7 +1809,7 @@ export function createAudio(opts = {}) {
       startSong(sc, fadeIn)
       sceneKey = sc.key
     }
-    rainWant = sc.rainLevel; rainIndoor = sc.indoor
+    rainWant = sc.rainLevel; rainIndoor = sc.indoor; stormNear = sc.near
     setRain(rainWant, rainIndoor)
     setBeds(sc.beds)
   }
@@ -1914,6 +1932,8 @@ export function createAudio(opts = {}) {
     mood: () => director.active,
 
     // 离线渲染测试：把接下来 seconds 秒的音乐一次排好（OfflineAudioContext 在渲染前时间不走）。
+    // 离线渲染检查用：马上打一声雷。
+    _thunder(dist, indoor) { if (ctx) thunder(ctx.currentTime + 0.05, dist, !!indoor) },
     _pump(seconds) {
       if (!ctx) return
       if (wantScene) { director.update(now(), wantScene.story, true); applyScene(false) }
