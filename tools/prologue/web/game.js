@@ -1212,6 +1212,7 @@ function paint() {
       (a.trial || '野外对战 · ' + field.formName(a.key)) +
       '</h2><div id="progress"></div></div>'
     field.battleUI(ui, a, send)
+    battleBackdrop()
     startIntro(a)
     engine.update()
   }
@@ -1249,9 +1250,44 @@ function startIntro(a) {
       .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
   }
 }
+// 战场是竖的，宽屏两边会空出一大片：铺上开打那一刻的野外画面，缩得很小再放大就是虚的，不用每帧算模糊。
+function battleBackdrop() {
+  const game = $('game')
+  game.querySelector('#battleBackdrop')?.remove()
+  const shot = !localSharedFight() && fieldShot(true)
+  if (!shot) return
+  const box = document.createElement('canvas'), small = document.createElement('canvas')
+  box.id = 'battleBackdrop'
+  small.width = 40; small.height = Math.max(1, Math.round(40 * shot.height / shot.width))
+  box.width = 320; box.height = small.height * 8
+  const s = small.getContext('2d'), c = box.getContext('2d')
+  s.imageSmoothingQuality = c.imageSmoothingQuality = 'high'
+  // 一次缩到底会漏掉大半像素（闪点），分两步缩。
+  c.drawImage(shot, 0, 0, box.width, box.height)
+  s.drawImage(box, 0, 0, small.width, small.height)
+  // 一倍一倍地放大比一次放到底柔和，看不出方格。
+  c.drawImage(small, 0, 0, box.width, box.height)  // 模糊的边缘是半透明的，底下别留清楚的原图
+  let from = small
+  for (let n = 2; n <= 8; n *= 2) {
+    const step = n === 8 ? box : document.createElement('canvas')
+    if (n < 8) { step.width = small.width * n; step.height = small.height * n }
+    const g = step.getContext('2d')
+    g.imageSmoothingQuality = 'high'
+    g.filter = 'blur(' + n / 2 + 'px)'  // 老 WebKit 没有 filter，忽略也只是没那么虚
+    g.drawImage(from, 0, 0, step.width, step.height)
+    g.filter = 'none'
+    from = step
+  }
+  // 压暗，越靠中间越暗，眼睛留在战场上。
+  const shade = c.createRadialGradient(box.width / 2, box.height / 2, box.height * .3, box.width / 2, box.height / 2, box.width * .56)
+  shade.addColorStop(0, '#0e2229f2'); shade.addColorStop(1, '#0e222999')
+  c.fillStyle = shade
+  c.fillRect(0, 0, box.width, box.height)
+  game.insertBefore(box, $('world').nextSibling)
+}
 // 开场那一刻的野外画面：主机在画就取主机画布上自己那一半，否则取本页画布。
-function fieldShot() {
-  if (reducedMotion()) return null
+function fieldShot(still) {
+  if (!still && reducedMotion()) return null
   if (hosted) return couchHost()?.snapshot?.(couchSeat) || null
   const src = $('world')
   if (!src?.width) return null
@@ -1384,6 +1420,12 @@ window.onkeydown = (e) => {
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
   if (battleKeyDown(e, k)) return
+  // 得到伙伴的大卡片先看完，对话再接着（样式里卡片在的时候对话先藏着，和手柄的顺序一样）。
+  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && document.querySelector('#catchReward.show')) {
+    e.preventDefault()
+    if (!e.repeat) field.dismissReward(false)
+    return
+  }
   if (field.storyActive()){
     e.preventDefault();if(!e.repeat)field.storyKey(k);return
   }

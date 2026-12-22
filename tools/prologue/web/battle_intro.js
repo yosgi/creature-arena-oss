@@ -396,6 +396,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       if (!button) parts.dot.style.visibility = 'hidden'
       parts.stage.remove()
       opts.shot?.remove()
+      // 两侧有虚化的野外垫着（game.js battleBackdrop）：精灵球一打开就露出来，不等过场拿掉再跳一下。
+      if (root.querySelector(':scope > #battleBackdrop')) node.style.background = 'none'
       halves(false, 0, TIMES.reveal, 'cubic-bezier(.3,.6,.3,1)')
       arena?.animate([{ clipPath: 'inset(50% 0)' }, { clipPath: 'inset(0)' }], { duration: TIMES.reveal, easing: 'cubic-bezier(.3,.6,.3,1)' })
       setTimeout(gone, TIMES.reveal + 40)
