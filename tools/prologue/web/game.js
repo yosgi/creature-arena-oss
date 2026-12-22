@@ -567,7 +567,23 @@ function reset() {
   home()
 }
 $('leave').onclick = () => {
-  if (confirm('返回标题？')) reset()
+  // 用自己的小窗问：浏览器自带的确认框手柄按不到，有的应用窗口里也不会弹出来。
+  if (ui.querySelector('#leaveYes')) return
+  const dlg = openPanel('<h3>返回标题？</h3>' + btn('leaveYes', '确认离开'))
+  on('leaveYes', () => { dlg.close(); $('lobbyBack') ? leaveSetup() : reset() })
+  const stay = $('lanClose')
+  if (document.documentElement.hasAttribute('data-gamepad')) pad.mark(stay)
+  else stay.focus()
+}
+// 从准备页退回标题。这份冒险还没开始，不该占着「继续冒险」。
+let fresh = null
+function leaveSetup() {
+  if (fresh?.code === code) {
+    remember('summer.last', fresh.last)
+    try { localStorage.removeItem(storePrefix + 'wild.mode.' + code) } catch {}
+  }
+  fresh = null
+  reset()
 }
 function home() {
   if (couchSeat === 2) {
@@ -727,6 +743,9 @@ function connect(id) {
       look = me
       engine.started = ''
       remember('summer.' + code, data.key)
+      // 新开的房间先记下原来的「继续冒险」是哪份：还没出发就退回去时要换回来。
+      if (!id) fresh = { code, last: safeGet('summer.last') || '' }
+      else if (fresh?.code !== code) fresh = null // 准备页里断线重连的仍算新开的
       remember('summer.last', code)
       history.replaceState(null, '', location.pathname + location.search + '#' + code)
       $('leave').hidden = false
@@ -945,7 +964,7 @@ function lobby() {
     nickEdited = false
     $('name').value = nick
   })
-  on('lobbyBack', reset)
+  on('lobbyBack', leaveSetup)
   on('copy', share)
   on('showqr', () => openPanel(lanInvitation() + '<strong>房间码　' + code + '</strong>'))
   on('solo', () => {
@@ -1982,7 +2001,11 @@ function padMenu(root, p) {
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
-  if (list.length && !couchSeat && !talk)
+  // 同屏时只写在打开的面板里（半边屏幕窄，写短一点），键用各自真正要按的。
+  const k = pad.keyName
+  if (couchSeat && dlg && list.length && !talk)
+    padHint(root, k('A') + ' 确认 · ' + k('B') + ' 返回' + (inFieldMenu ? ' · ' + k('LB') + '/' + k('RB') + ' 换页' : '') + (inFieldMenu==='wardrobe' ? ' · ' + k('X') + '/' + k('Y') + ' 旋转' : ''))
+  else if (list.length && !couchSeat && !talk)
     padHint(root, '✛ 选择 · A 确认' + (back || dlg ? ' · B 返回' : '') + (inFieldMenu ? ' · LB/RB 换页 · L3 关闭' : '') + (inFieldMenu==='wardrobe'?' · X/Y 旋转':''))
   else {
     if (dlg) delete dlg.dataset.padHint
@@ -2079,6 +2102,14 @@ function padInput(p) {
     padWalking = false
     stick = null
     steer()
+  }
+  // 战场还在载入：屏幕上只有「撤退」。不给它光标，免得开战时还在连按 A 就直接撤退了；要撤退按 Start（上面已处理）。
+  if (state.fight && !dlg && pause.hidden && pad.candidates(ui).every(el => el.id === 'retreat')) {
+    watchPadMenu(null)
+    pad.clear()
+    padBadges(false)
+    padHint(null, '')
+    return
   }
   padMenu(dlg || (pause.hidden ? ui : pause), p)
 }
