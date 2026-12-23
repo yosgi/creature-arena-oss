@@ -574,23 +574,15 @@ export function elderTree(art) {
 }
 
 
-export function sign(art,gate,clock) {
+// The boat at a landing stage; the signboard beside it is drawn by world/boards.js.
+export function ferryBoat(art,gate,clock) {
   const {rect,oval,line}=art
-  const x=gate.x*24+12,y=gate.y*24+12
-  oval(x,y+2,10,3,'#14334244')
-  rect(x-2,y-19,4,21,'#683b2b')
-  rect(x-1,y-17,1,18,'#e4b36e')
-  for(let i=0;i<3;i++) {
-    const w=14-i,h=12-i*2
-    rect(x-w,y-23+i,2*w,h,['#532d25','#f7d995','#ab5b30'][i])
-  }
-  for(let i=0;i<3;i++) rect(x-8+i*6,y-18,3,2,'#fff2a1')
-  if(gate.ferry) {
-    const bob=Math.sin(clock*2)
-    for(let j=0;j<8;j++) rect(x+14+j,y-6+j+bob,28-2*j,1,j<2?'#ffe195':'#8c482d')
-    line(x+26,y-27+bob,x+26,y-7+bob,'#66341e',2)
-    for(let j=0;j<14;j++) rect(x+28,y-26+j+bob,1+j*.75,1,'#fff3d3')
-  }
+  const x=gate.x*24+12,y=gate.y*24+12,bob=Math.sin(clock*2)
+  oval(x+27,y+4,17,3,'#14334233')
+  for(let j=0;j<8;j++) rect(x+13+j,y-7+j+bob,30-2*j,2,'#532d25')
+  for(let j=0;j<8;j++) rect(x+14+j,y-6+j+bob,28-2*j,1,j<2?'#ffe195':'#8c482d')
+  line(x+26,y-27+bob,x+26,y-7+bob,'#66341e',2)
+  for(let j=0;j<14;j++) rect(x+28,y-26+j+bob,1+j*.75,1,'#fff3d3')
 }
 
 // Details are baked once into visible 8 × 8 chunks.

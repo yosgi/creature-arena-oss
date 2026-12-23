@@ -236,10 +236,6 @@ msgid "铲子只剩个柄。岩石堆里，有什么打了个嗝。"
 msgstr "Only the handle is left of the shovel. Somewhere in the rocks, something burps."
 
 #: server/stories/north_data.py
-msgid "绳子"
-msgstr "rope"
-
-#: server/stories/north_data.py
 msgid "铁钉"
 msgstr "nails"
 
@@ -751,12 +747,12 @@ msgid "怪力背着空椅子，正要去接木伯。看见你，四只手一起�
 msgstr "Machamp has an empty chair strapped to its back and is off to fetch Old Woody. It sees you and waves with all four arms at once."
 
 #: server/stories/north_talks.py
-msgid "比比力气"
-msgstr "Test your strength"
-
-#: server/stories/north_talks.py
 msgid "两个人一起上"
 msgstr "Take it on together"
+
+#: server/stories/north_talks.py
+msgid "比比力气"
+msgstr "Test your strength"
 
 #: server/stories/north_talks.py
 msgid "邀请它一起走"
@@ -775,10 +771,6 @@ msgstr "Skarmory has one foot on the end of the rope. It spreads its wings and w
 #: server/stories/north_talks.py
 msgid "它也喘着气，翅膀垂下来了一点。"
 msgstr "It's out of breath too. Its wings are drooping a little."
-
-#: server/stories/north_talks.py
-msgid "自己上"
-msgstr "Go in alone"
 
 #. said by 旁白
 #: server/stories/north_talks.py
@@ -809,10 +801,6 @@ msgstr "The biggest one is wearing Old Woody's scarf."
 #: server/stories/north_talks.py
 msgid "三只咩利羊挤到栅栏边，把脑袋往你手底下拱。"
 msgstr "The three Mareep crowd up to the fence and nudge their heads under your hand."
-
-#: server/stories/north_talks.py
-msgid "摸摸它"
-msgstr "Stroke them"
 
 #. said by 旁白
 #: server/stories/north_talks.py

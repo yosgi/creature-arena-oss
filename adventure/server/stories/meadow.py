@@ -1,6 +1,7 @@
 """Snorlax sleeps on the road from the windmill meadow to the ranch. It can be fought, lured away
 with honey bread or woken with the bamboo flute, and then it walks to the side of the road.
 """
+from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from world.places import CLUES, SPOTS
 from world.regions import Z
@@ -9,6 +10,9 @@ MEADOW, RANCH = Z('windmill_meadow'), Z('ranch')
 # Where Snorlax moves once awake, and how long it walks, in seconds.
 ROAD_AWAKE = (58, 27)
 ROAD_WALK_TIME = 2.4
+# Bread or flute, when the team has both, is for both to decide.
+JOINT['road'] = ('snack', 'help')
+ALONE.add('road')
 # Said before the first fight. The rows of a scene are (speaker, line).
 SLEEPING = (
     ('A', '穿过这片草原，应该就能到下一座道馆了。'),
@@ -82,7 +86,7 @@ class MeadowRoad:
         self.road_move = None
         self.flags['road'] = '卡比兽走到路边睡着了。'
         self.want_save = True
-        self.announce('卡比兽在路边睡着了，通往牧场的道路开放了。')
+        self.big_all('卡比兽在路边睡着了，通往牧场的道路开放了。')
         for i in move['seats']:
             if (self.players[i]['region'] == Z('windmill_meadow') and not self.fights[i]
                 and not self.results[i]):
@@ -113,30 +117,33 @@ class MeadowRoad:
             self.want_save = True
 
     def road_clues(self, i, text, buttons, found):
-        if self.life.bags[i]['bread'] >= 1:
+        if self.team_has(i, 'bread') >= 1:
             buttons.append(['snack', '引开它 · 蜂蜜面包 ×1'])
         if found:
             buttons.append(['help', '吹响竹笛'])
         return text
 
-    def road_dress(self, point):
+    def road_dress(self, i, point):
+        key = point['id']
         if not self.tide_story['active']:
             return point
-        if point['id'] == 'flute':
+        if key == 'flute':
             point['text'] = CLUES['flute']
-        elif 'road' in self.flags:
-            return point
-        else:
+        elif 'road' not in self.flags:
             point['text'] = self.tide_lines(SLEEPING)+'\n'+point['text']
-        return self.story_panel(point)
+        if key == 'road' and not self.solo and not self.offline[1-i]:
+            # A talk has four keys at most (web/choices.js): bread, flute and the shared battle.
+            shown = {cmd for cmd, _ in point['buttons']}
+            if shown.issuperset(JOINT['road']):
+                point['buttons'] = [b for b in point['buttons'] if b[0] in ('snack', 'help', 'coop')]
+        return point
 
     def road_solve(self, i, key, cmd):
         if key != 'road':
             return False
         if cmd == 'snack':
-            if self.life.bags[i]['bread'] < 1:
+            if not self.team_take(i, 'bread', 1):
                 return True
-            self.life.bags[i]['bread'] -= 1
         if not self.tide_story['active']:
             self.settle_clue(i, key, '它翻了个身，挪到路边睡着了。')
             return True
@@ -178,7 +185,7 @@ EPISODE = Episode(
     visit=lambda f, i, key, s: f.road_visit(i, s),
     touch=lambda f, i, key: f.road_touch(key),
     clues=lambda f, i, key, text, buttons, found: f.road_clues(i, text, buttons, found),
-    dress=lambda f, i, point: f.road_dress(point),
+    dress=lambda f, i, point: f.road_dress(i, point),
     solve=lambda f, i, key, cmd: f.road_solve(i, key, cmd),
     refuses=lambda f, i, key: key == 'road' and f.road_move is not None,
     after_battle=lambda f, trial, outcome: f.road_after_trial(trial, outcome),

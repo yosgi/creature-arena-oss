@@ -1,49 +1,4 @@
 /* Celebrations: reward card, save icon, growth after a battle and evolution. */
-/* Reward card: common white, rare blue, very rare purple, legendary gold, mythical rainbow. */
-#catchReward {
-  --rarity:#f4f7fa; --rarity-glow:#b8c3d0; --cr-width:270px; --cr-portrait:122px; --cr-mark:"●";
-  --cr-bg:radial-gradient(ellipse at 50% 36%,#4b5664,#23323c 65%,#131f27);
-  position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; z-index:120;
-  opacity:0; transition:opacity .25s; isolation:isolate;
-}
-#catchReward.show { opacity:1 }
-#catchReward.show .cr-card { pointer-events:auto; cursor:pointer }
-#catchReward .cr-burst { position:absolute; width:min(720px,110vw); aspect-ratio:1; border-radius:50%;
-  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 26%,transparent) 0 10deg,transparent 10deg 20deg);
-  mask:radial-gradient(circle,#000 25%,transparent 68%); -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);
-  transform:scale(.3); opacity:0 }
-#catchReward.big.show .cr-burst { animation:crSpin 6s linear infinite, crBurst .6s ease-out forwards }
-#catchReward .cr-card { position:relative; box-sizing:border-box; width:min(var(--cr-width),calc(100% - 30px));
-  padding:18px 18px 14px; text-align:center; color:#fff8ee; background:var(--cr-bg);
-  border:2px solid var(--rarity); border-radius:18px; box-shadow:0 10px 40px #0009;
-  transform:scale(.6) translateY(20px) }
-#catchReward.show .cr-card { animation:crPop .45s cubic-bezier(.2,1.6,.4,1) forwards }
-#catchReward .cr-kicker { position:relative; display:inline-flex; align-items:center; gap:7px; margin:0;
-  padding:5px 14px; border-radius:999px; border:1px solid var(--rarity); background:#07121b90;
-  font-size:13px; letter-spacing:.1em; color:var(--rarity); font-weight:800 }
-#catchReward .cr-kicker::before { content:var(--cr-mark); font-size:14px; line-height:1 }
-#catchReward .cr-portrait { position:relative; display:grid; place-items:center; width:var(--cr-portrait);
-  height:var(--cr-portrait); margin:12px auto 4px; isolation:isolate; border-radius:50%;
-  background:radial-gradient(circle,color-mix(in srgb,var(--rarity-glow) 32%,transparent),transparent 72%) }
-#catchReward .cr-portrait::before { content:""; position:absolute; inset:3px; border:2px solid var(--rarity);
-  opacity:.4; border-radius:50%; z-index:-1 }
-#catchReward canvas { width:90%; height:90%; image-rendering:pixelated; display:block;
-  filter:drop-shadow(0 6px 0 #0005) }
-#catchReward canvas.shiny { filter:hue-rotate(110deg) saturate(1.45) drop-shadow(0 0 12px #fff6) }
-#catchReward h2 { margin:6px 0 4px; font-size:24px; line-height:1.25 }
-#catchReward.big h2 { font-size:29px; text-shadow:0 0 14px color-mix(in srgb,var(--rarity-glow) 46%,transparent) }
-#catchReward .cr-line { margin:2px 0; font-size:14px; opacity:.94 }
-#catchReward .cr-tags { margin:7px 0 0; font-size:14px; color:#b8f6d5; min-height:1em }
-#catchReward small { display:block; margin-top:8px; font-size:11px; opacity:.75 }
-#catchReward .cr-gamepad, html:is([data-couch],[data-gamepad]) #catchReward .cr-pointer { display:none }
-html:is([data-couch],[data-gamepad]) #catchReward .cr-gamepad { display:block }
-body[data-half=left] #catchReward { right:50% }
-body[data-half=right] #catchReward { left:50% }
-html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
-@keyframes crPop { to { transform:none } }
-@keyframes crBurst { to { transform:scale(1); opacity:1 } }
-@keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
-
 /* Convenience: save icon, settings */
 #saveFlash {
   position:absolute; z-index:3; pointer-events:none;
@@ -91,6 +46,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
 .gainRow.evolving { border-color:#f2ca7180; background:#ffda7e14 }
 .shareRule { margin:0; font-size:12px; color:#a9c6bd }
 .capHint { margin:0; font-size:12px; color:#ffcf8a }
+.braved { margin:0; font-size:15px; font-weight:700; color:#ffe59a }
 @media (prefers-reduced-motion:no-preference) {
   .gainRow.levelled .lvUp { animation:lvPop .5s ease-out }
   .gainRow.evolving canvas { animation:evoHint 1.1s ease-in-out infinite }

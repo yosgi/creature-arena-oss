@@ -279,8 +279,7 @@ class Encounters(Helpers, unittest.TestCase):
         g.seen[0]['tide'] = '胜利'
         a = self.look(g, 'tide_rematch', 0)
         g.players[1].update(region=g.players[0]['region'], pos=list(g.players[0]['pos']))
-        g.act(0, 'resolve', [a['ticket'], 'coop'])
-        g.act(1, 'reply', [g.invite['ticket'], True])
+        g.act(0, 'resolve', [a['ticket'], 'coop'])  # the friend stands beside and joins at once
         self.assertIs(g.fights[0], g.fights[1])
         coins = list(g.life.coins)
         g.finish(0, 'A')

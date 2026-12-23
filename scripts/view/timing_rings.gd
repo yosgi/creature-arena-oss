@@ -1,0 +1,297 @@
+extends RefCounted
+
+# The timed press on the field (scripts/battle/timed_press.gd): a ring in the player's colour closes on the player's own
+# creature. When it meets the bright band around the creature the player presses the button shown beside it.
+# Drawn from the events alone, on the real clock, so slow motion and dropped snapshots do not disturb it. Texts are laid
+# out when an event arrives; nothing is created while drawing.
+
+const ArenaStage := preload("res://scripts/view/arena_stage.gd")
+const BattleText := preload("res://scripts/ui/battle_text.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+
+const SPREAD := 2.35           # size of the ring when a prompt opens, as a multiple of the band
+const LEAD := 0.9
+const RESULT_LIFE := 0.95
+const FADE := 0.16
+const LESSON := 3.2            # how long the first explanation stays
+const SPARKS := 7
+const INK := Color(0.03, 0.06, 0.1)
+const LIGHT := Color("fff6d2")
+const PERFECT := Color("ffe06a")
+
+class Prompt extends RefCounted:
+	var id := 0
+	var unit_id := ""
+	var guard := true
+	var moment := 0.0       # real seconds
+	var good := 0.17
+	var perfect := 0.07
+	var closed_at := -1.0   # taken back or missed: fades
+	var grade := ""
+	var done_at := -1.0
+	var press_r := 1.0      # size of the ring when it was stopped
+	var at := Vector2.ZERO  # last place of the creature on the screen
+	var r := 40.0
+	var word := TextLine.new()
+	var gain := TextLine.new()
+	var lesson_until := -1.0
+
+var _stage: ArenaStage
+var _prompts: Dictionary = {}   # side -> Prompt
+var _keys: Dictionary = {}      # side -> {label, x, y}: whose prompts to show, the button, and where the hand lies
+var _labels: Dictionary = {}    # side -> TextLine
+var _lessons: Dictionary = {}   # side -> TextLine
+var _px := 0
+
+
+func _init(p_stage: ArenaStage) -> void:
+	_stage = p_stage
+
+
+# Whose prompts this screen shows, from the page: {side: {key, x, y}}.
+func set_keys(data: Dictionary) -> void:
+	if data.hash() == _keys.hash():
+		return
+	_keys = data.duplicate(true)
+	_labels.clear()
+	_lessons.clear()
+
+
+static func _now() -> float:
+	return Time.get_ticks_usec() / 1000000.0
+
+
+func handle(ev: Dictionary) -> void:
+	var side := str(ev.get("side", ""))
+	if not _keys.has(side):
+		return
+	var type := str(ev["type"])
+	var p: Prompt = _prompts.get(side)
+	if type == "timing_open":
+		if p == null:
+			p = Prompt.new()
+			_prompts[side] = p
+		p.id = int(ev.get("prompt", 0))
+		p.unit_id = str(ev.get("unit_id", ""))
+		p.guard = str(ev.get("kind", "")) == "guard"
+		p.good = float(ev.get("good", 0.17))
+		p.perfect = float(ev.get("perfect", 0.07))
+		p.closed_at = -1.0
+		p.done_at = -1.0
+		p.grade = ""
+		p.moment = _moment(ev)
+		if bool(ev.get("first", false)):
+			p.lesson_until = _now() + LESSON
+		return
+	if p == null or p.id != int(ev.get("prompt", -1)):
+		return
+	match type:
+		"timing_moved":
+			p.moment = _moment(ev)
+		"timing_closed":
+			p.closed_at = _now()
+		"timing_result":
+			_finish(p, side, ev)
+
+
+# Real time of the moment. The event may be a few simulation steps older than the snapshot it came with.
+func _moment(ev: Dictionary) -> float:
+	return _now() + float(ev.get("left", 0.0)) - clampf(_stage.sim.elapsed - float(ev.get("time", _stage.sim.elapsed)), 0.0, 0.2)
+
+
+func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
+	p.grade = str(ev.get("grade", ""))
+	p.done_at = _now()
+	p.press_r = _size(p, p.done_at)
+	var font: Font = Loc.font()
+	var px := maxi(_stage._min_px(), roundi((36.0 if p.grade == "perfect" else 30.0) * _stage.view_scale / 1.5))
+	var key := "battle.timing." + p.grade
+	if p.grade == "good" or p.grade == "perfect":
+		key = "battle.timing.%s_%s" % ["guard" if p.guard else "follow", p.grade]
+	p.word.clear()
+	p.word.add_string(BattleText.shown(font, BattleText.t(key)), font, px)
+	p.gain.clear()
+	var reward := str(ev.get("reward", ""))
+	if reward != "":
+		var amount := roundi(float(ev.get("amount", 0.0)) * 100.0)
+		p.gain.add_string(BattleText.shown(font, BattleText.t("battle.timing.gain_ultimate" if reward == "ultimate" else "battle.timing.gain_energy", {"n": amount})), font, maxi(_stage._min_px(), roundi(px * 0.66)))
+	if not (p.grade == "good" or p.grade == "perfect"):
+		return
+	var v = _stage._views.get(p.unit_id)
+	if v == null:
+		return
+	var color := TeamView.side_color(_stage.sim, _stage.viewer_side, side)
+	if p.guard:
+		_stage._fx.spawn_ring(v.position, 20.0, 74.0, color, 5.0, 0.34, 0.5)
+	_stage._fx.spawn_ring(v.position, 12.0, 96.0, PERFECT if p.grade == "perfect" else LIGHT, 4.0, 0.42, 0.5)
+
+
+# Size of the closing ring as a multiple of the band.
+func _size(p: Prompt, now: float) -> float:
+	return clampf(1.0 + (SPREAD - 1.0) * (p.moment - now) / LEAD, 0.55, SPREAD)
+
+
+# True when a tap at this point answers the viewer's own prompt.
+func tapped(point: Vector2) -> bool:
+	var p: Prompt = _prompts.get(_stage.viewer_side)
+	return p != null and p.closed_at < 0.0 and p.done_at < 0.0 and point.distance_to(p.at) <= p.r * SPREAD * 1.15
+
+
+func draw(font: Font, k: float) -> void:
+	if _prompts.is_empty():
+		return
+	var now := _now()
+	var px := maxi(_stage._min_px(), roundi(23.0 * k))
+	if px != _px:
+		_px = px
+		_labels.clear()
+		_lessons.clear()
+	for side in _prompts:
+		var p: Prompt = _prompts[side]
+		var v = _stage._views.get(p.unit_id)
+		if v != null:
+			p.at = _stage._disp_to_screen(_stage._body(v))
+			p.r = maxf(30.0 * k, _stage._disp_to_screen(Vector2(v.radius * 1.55, 0.0)).x - _stage._disp_to_screen(Vector2.ZERO).x)
+		var color := TeamView.side_color(_stage.sim, _stage.viewer_side, str(side))
+		if p.lesson_until > now:
+			_draw_lesson(str(side), color, font, k, minf(1.0, (p.lesson_until - now) / 0.3))
+		if p.done_at >= 0.0:
+			if now - p.done_at < RESULT_LIFE:
+				_draw_result(p, str(side), color, k, (now - p.done_at) / RESULT_LIFE)
+			continue
+		var a := 1.0
+		if p.closed_at >= 0.0:
+			a = 1.0 - (now - p.closed_at) / FADE
+		elif now > p.moment + p.good:
+			a = 1.0 - (now - p.moment - p.good) / FADE
+		if a > 0.0 and v != null:
+			_draw_prompt(p, str(side), color, font, k, now, a)
+
+
+func _draw_prompt(p: Prompt, side: String, color: Color, font: Font, k: float, now: float, a: float) -> void:
+	var ci := _stage._overlay
+	var off := now - p.moment
+	var hot := absf(off) <= p.good
+	var w := maxf(3.0, 4.5 * k)
+	# The band is as wide as the ring travels within the time that counts.
+	var band := maxf(w * 2.0, p.r * (SPREAD - 1.0) * p.good / LEAD * 2.0)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(INK, 0.55 * a), band + w, true)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(LIGHT if hot else color, (0.85 if hot else 0.42) * a), band, true)
+	ci.draw_arc(p.at, p.r, 0.0, TAU, 48, Color(PERFECT, a), w * 0.7, true)
+	var r := p.r * _size(p, now)
+	ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(INK, 0.7 * a), w * 2.1, true)
+	ci.draw_arc(p.at, r, 0.0, TAU, 56, Color(color.lightened(0.25), a), w * 1.25, true)
+	# Four notches point inwards, so the movement reads even at a glance.
+	for n in 4:
+		var d := Vector2.from_angle(TAU * (n + 0.5) / 4.0)
+		ci.draw_line(p.at + d * r, p.at + d * (r - 11.0 * k), Color(color.lightened(0.5), a), w * 1.1, true)
+	_draw_button(p, side, color, font, k, hot, a)
+
+
+# The button of this player's device, above the creature and always inside the field.
+func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, hot: bool, a: float) -> void:
+	var line: TextLine = _labels.get(side)
+	if line == null:
+		line = TextLine.new()
+		line.add_string(BattleText.shown(font, str(_keys[side].get("key", ""))), font, _px + 4)
+		_labels[side] = line
+	var ci := _stage._overlay
+	var size := line.get_size()
+	var h := size.y + 10.0 * k
+	var wide := maxf(h, size.x + 20.0 * k)
+	var c := p.at - Vector2(0.0, p.r * 1.12 + h * 0.75)
+	var field := _stage.field_rect
+	if _keys.size() > 1:
+		# Two creatures often stand side by side: each button leans to its player's side, so neither covers the other.
+		c.x += p.r * (-0.75 if float(_keys[side].get("x", 0.5)) < 0.5 else 0.75)
+	# The page may show a title over the top of the field.
+	if c.y - h * 0.6 < field.position.y + field.size.y * 0.085:
+		c.y = p.at.y + p.r * 1.12 + h * 0.75
+	c.x = clampf(c.x, field.position.x + wide * 0.6, field.end.x - wide * 0.6)
+	var press := 3.0 * k if hot else 0.0
+	var box := Rect2(c.x - wide * 0.5, c.y - h * 0.5 + press, wide, h)
+	ci.draw_rect(Rect2(box.position + Vector2(0.0, 5.0 * k - press), box.size).grow(2.5 * k), Color(INK, 0.9 * a))
+	ci.draw_rect(box.grow(2.5 * k), Color(INK, 0.9 * a))
+	ci.draw_rect(box, Color(LIGHT if hot else color, a))
+	_stage._note_text(_px + 4)
+	line.draw(ci.get_canvas_item(), box.get_center() - size * 0.5, Color(INK, a))
+
+
+func _draw_result(p: Prompt, side: String, color: Color, k: float, t: float) -> void:
+	var ci := _stage._overlay
+	var won := p.grade == "good" or p.grade == "perfect"
+	var a := 1.0 - smoothstep(0.7, 1.0, t)
+	var w := maxf(3.0, 4.5 * k)
+	if not won:
+		# Too early or too late costs nothing, so it is only a grey ring that falls away.
+		ci.draw_arc(p.at, p.r * p.press_r, 0.0, TAU, 48, Color(0.75, 0.8, 0.85, 0.6 * (1.0 - t)), w, true)
+		_draw_line(p.word, p.at - Vector2(0.0, p.r * 1.5 + 16.0 * k * t), Color(0.86, 0.9, 0.94, a), k)
+		return
+	var gold := PERFECT if p.grade == "perfect" else LIGHT
+	var burst := 1.0 - pow(1.0 - minf(1.0, t * 2.4), 3.0)
+	if burst < 1.0:
+		ci.draw_circle(p.at, p.r * (0.9 + 0.3 * burst), Color(gold, 0.4 * (1.0 - burst)))
+		ci.draw_arc(p.at, p.r * (1.0 + 1.1 * burst), 0.0, TAU, 56, Color(gold, 1.0 - burst), w * (3.0 - 2.0 * burst), true)
+	if p.grade == "perfect" and burst < 1.0:
+		for n in 10:
+			var d := Vector2.from_angle(TAU * n / 10.0 + 0.2)
+			ci.draw_line(p.at + d * p.r * (1.1 + 0.7 * burst), p.at + d * p.r * (1.3 + 1.5 * burst), Color(PERFECT, 1.0 - burst), w, true)
+	if p.gain.get_size().x > 0.0:
+		_draw_sparks(p, side, color, k, t)
+	var pop := 1.0 + 0.5 * maxf(0.0, 1.0 - t * 9.0)
+	var top := p.at - Vector2(0.0, p.r * 1.75 + 22.0 * k * burst)
+	_draw_line(p.word, top - Vector2(0.0, 8.0 * k * (pop - 1.0)), Color(gold, a), k)
+	_draw_line(p.gain, top + Vector2(0.0, p.word.get_size().y * 0.9), Color(color.lightened(0.45), a), k)
+
+
+# The gain flies to the hand of this player, where the bar or the ball fills up.
+func _draw_sparks(p: Prompt, side: String, color: Color, k: float, t: float) -> void:
+	var ci := _stage._overlay
+	var field := _stage.field_rect
+	var to := field.position + field.size * Vector2(float(_keys[side].get("x", 0.5)), float(_keys[side].get("y", 1.0)))
+	for n in SPARKS:
+		var u := clampf((t - 0.03 * n) / 0.55, 0.0, 1.0)
+		if u <= 0.0 or u >= 1.0:
+			continue
+		u = u * u * (3.0 - 2.0 * u)
+		var bend := (to - p.at).orthogonal() * 0.22 * sin(PI * u) * (1.0 if n % 2 == 0 else -1.0)
+		var c := p.at.lerp(to, u) + bend
+		ci.draw_circle(c, 7.0 * k, Color(color, 0.45))
+		ci.draw_circle(c, 3.6 * k, Color(LIGHT, 0.95))
+
+
+func _draw_line(line: TextLine, at: Vector2, color: Color, k: float) -> void:
+	var size := line.get_size()
+	if size.x <= 0.0:
+		return
+	var field := _stage.field_rect
+	var x := clampf(at.x - size.x * 0.5, field.position.x + 4.0, maxf(field.position.x + 4.0, field.end.x - size.x - 4.0))
+	var where := Vector2(x, clampf(at.y - size.y * 0.5, field.position.y + 2.0, field.end.y - size.y))
+	line.draw_outline(_stage._overlay.get_canvas_item(), where, maxi(4, roundi(7.0 * k)), Color(INK, color.a))
+	line.draw(_stage._overlay.get_canvas_item(), where, color)
+
+
+# One line that explains the ring, the first time only. In couch play each player has a half of the field.
+func _draw_lesson(side: String, color: Color, font: Font, k: float, a: float) -> void:
+	var field := _stage.field_rect
+	var room := field.size.x * (0.47 if _keys.size() > 1 else 0.94)
+	var line: TextLine = _lessons.get(side)
+	if line == null:
+		line = TextLine.new()
+		var text := BattleText.shown(font, BattleText.t("battle.timing.lesson", {"key": str(_keys[side].get("key", ""))}))
+		var px := _px
+		line.add_string(text, font, px)
+		while line.get_size().x > room - 20.0 * k and px > 9:
+			px -= 1
+			line.clear()
+			line.add_string(text, font, px)
+		_lessons[side] = line
+	var size := line.get_size() + Vector2(20.0, 12.0) * k
+	var left := field.position.x + (field.size.x - size.x) * 0.5
+	if _keys.size() > 1:
+		left = field.position.x + field.size.x * (0.25 if float(_keys[side].get("x", 0.5)) < 0.5 else 0.75) - size.x * 0.5
+	var box := Rect2(Vector2(left, field.end.y - size.y - 8.0 * k), size)
+	_stage._overlay.draw_rect(box, Color(color.darkened(0.8), 0.92 * a))
+	_stage._overlay.draw_rect(box, Color(color, a), false, maxf(1.5, 2.0 * k))
+	line.draw(_stage._overlay.get_canvas_item(), box.get_center() - line.get_size() * 0.5, Color(LIGHT, a))

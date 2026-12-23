@@ -43,9 +43,10 @@ export function saveLabel(code, read) {
 }
 
 // One line in the couch lobby telling this seat what to do now and which key to press.
-export function couchReadyLine(seat, mine, theirs, present) {
+// onPad: this seat holds a controller, so the keyboard needs no mention.
+export function couchReadyLine(seat, mine, theirs, present, onPad = false) {
   const other = 3 - seat + 'P'
-  const how = n => tr('键盘 {key} 或手柄 A', { key: CONFIRM_KEYS[n] })
+  const how = n => onPad && n === seat ? 'A' : tr('键盘 {key} 或手柄 A', { key: CONFIRM_KEYS[n] })
   if (!present) return tr('正在等 {other} 加入…', { other })
   if (mine) return tr('等 {other} 按「准备出发」（{how}）', { other, how: how(3 - seat) })
   return joined(theirs && tr('{other} 准备好了，就等你。', { other }), tr('按{how} 准备', { how: how(seat) }))

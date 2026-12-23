@@ -155,14 +155,6 @@ msgid "月瑶"
 msgstr "Celeste"
 
 #: server/field/capture.py
-msgid "好友击倒的"
-msgstr "Beaten by your friend"
-
-#: server/field/capture.py
-msgid "好友钓上来的"
-msgstr "Your friend's catch"
-
-#: server/field/capture.py
 msgid "先对战"
 msgstr "Battle it first"
 
@@ -171,20 +163,16 @@ msgid "警觉"
 msgstr "Alert"
 
 #: server/field/capture.py
-msgid "这是好友钓上来的。"
-msgstr "Your friend reeled this one in."
-
-#: server/field/capture.py
 msgid "它已经趴下了。"
 msgstr "It's already down."
 
 #: server/field/capture.py
-msgid "这只是好友击倒的。"
-msgstr "Your friend beat this one."
-
-#: server/field/capture.py
 msgid "精灵球用完了。击败野生伙伴可补 1 个。"
 msgstr "You're out of Poké Balls. Beat a wild Pokémon to get 1."
+
+#: server/field/capture.py
+msgid "{name}收服了{mon}。"
+msgstr "{name} caught {mon}."
 
 #: server/field/challenges.py
 msgid "对方也累了，再来一次会容易一点。"
@@ -194,9 +182,13 @@ msgstr "They're tired too. The next try will be a little easier."
 msgid "劲敌对战"
 msgstr "Rival battle"
 
+#: server/field/challenges.py server/field/panels.py
+msgid "和好友一起上"
+msgstr "Go in with your friend"
+
 #: server/field/challenges.py
-msgid "这只精英只能独自挑战。"
-msgstr "You can only face this elite Pokémon alone."
+msgid "自己上"
+msgstr "Go in alone"
 
 #: server/field/challenges.py
 msgid "劲敌去峡谷练习了，过一阵才回来。"
@@ -231,6 +223,10 @@ msgid "同伴邀请你：{name}。按 Y 接受。"
 msgstr "Your friend invites you: {name}. Press Y to accept."
 
 #: server/field/challenges.py
+msgid "现在还去不了，等这边忙完再接受吧。"
+msgstr "You can't go just yet. Accept once things settle here."
+
+#: server/field/challenges.py
 msgid "邀请已取消。"
 msgstr "The invitation was cancelled."
 
@@ -243,6 +239,10 @@ msgid "发起人离开了挑战地点。"
 msgstr "The one who asked has walked away."
 
 #: server/field/challenges.py
+msgid "{name}开始对战了。"
+msgstr "{name} has started a battle."
+
+#: server/field/challenges.py
 msgid "对战已结束，双方回到原处。"
 msgstr "The battle is over, and you're both back where you were."
 
@@ -253,6 +253,10 @@ msgstr "Disconnected"
 #: server/field/challenges.py
 msgid "击退"
 msgstr "Driven off"
+
+#: server/field/challenges.py
+msgid "{name}赢了这一场！"
+msgstr "{name} won this battle!"
 
 #: server/field/challenges.py
 msgid "先赢下{name}，复赛才算数"
@@ -273,6 +277,34 @@ msgstr "Our first badge together"
 #: server/field/challenges.py
 msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
+
+#: server/field/dialogue.py
+msgid "{name}，一起来玩「{title}」吧！"
+msgstr "{name}, let's play {title}!"
+
+#: server/field/dialogue.py
+msgid "一个人玩"
+msgstr "Play alone"
+
+#: server/field/dialogue.py
+msgid "有点困了。一起睡到早上八点吗？"
+msgstr "Getting sleepy. Shall we sleep until eight in the morning?"
+
+#: server/field/dialogue.py
+msgid "一起歇到晚上八点吗？"
+msgstr "Shall we rest until eight in the evening?"
+
+#: server/field/dialogue.py
+msgid "休息"
+msgstr "Rest"
+
+#: server/field/dialogue.py
+msgid "一起休息"
+msgstr "Rest together"
+
+#: server/field/dialogue.py
+msgid "再逛一会儿"
+msgstr "Look around more"
 
 #: server/field/encounters.py
 msgid "战斗已结束。"
@@ -351,12 +383,24 @@ msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
 
 #: server/field/panels.py
+msgid "{name}正在这里对战，等这一场打完再来吧。"
+msgstr "{name} is battling here. Come back when it's over."
+
+#: server/field/panels.py
 msgid "先赢下{name}，再来复赛吧。"
 msgstr "Beat {name} first, then come back for a rematch."
 
 #: server/field/panels.py
 msgid "动静消失了。"
 msgstr "It has gone quiet."
+
+#: server/field/panels.py
+msgid "{foe} Lv.{level}。首发{mon}对它{verdict}：{advice}。"
+msgstr "{foe}, Lv.{level}. {mon} goes first and {verdict}: {advice}."
+
+#: server/field/panels.py
+msgid "馆主战无法撤退。落败会扣除一半金币。"
+msgstr "You can't retreat from a gym leader. If you lose, you pay half your coins."
 
 #: server/field/panels.py
 msgid "路已经通了。"
@@ -377,10 +421,6 @@ msgstr "Take a closer look"
 #: server/field/panels.py
 msgid "已找到 {found} / {count}"
 msgstr "Found {found} / {count}"
-
-#: server/field/panels.py
-msgid "首发{mon}对它{verdict}：{advice}。"
-msgstr "{mon} goes first and {verdict}: {advice}."
 
 #: server/field/panels.py
 msgid "已战胜"
@@ -481,6 +521,18 @@ msgstr "splashed back into the water."
 #: server/field/population.py
 msgid "爬起来跑进了草丛。"
 msgstr "got up and ran into the grass."
+
+#: server/field/records.py
+msgid "好友用了你背包里的{item} ×{qty}。"
+msgstr "Your friend used {item} ×{qty} from your Bag."
+
+#: server/field/records.py
+msgid "好友赢下了{name}，{badge}也有你一枚。"
+msgstr "Your friend won at {name}. You get the {badge}, too."
+
+#: server/field/records.py
+msgid "好友赢下了{name}。"
+msgstr "Your friend won at {name}."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"
@@ -598,6 +650,30 @@ msgstr "{mon} evolved into {mon2}!"
 msgid "卡比兽堵住了麦田小径，先想办法让它挪开吧。"
 msgstr "Snorlax is blocking the Wheatfield Path. Find a way to make it move first."
 
+#: server/field/settle.py
+msgid "一决胜负"
+msgstr "Settle it"
+
+#: server/field/settle.py
+msgid "咱俩又想不到一块儿去了。"
+msgstr "We can't agree again."
+
+#: server/field/settle.py
+msgid "那我们来决胜负吧，赢的人说了算！"
+msgstr "Then let's battle it out. The winner decides!"
+
+#: server/field/settle.py
+msgid "来，决胜负！"
+msgstr "Let's settle it!"
+
+#: server/field/settle.py
+msgid "听你的"
+msgstr "You decide"
+
+#: server/field/settle.py
+msgid "这次听{name}的。"
+msgstr "This time {name} decides."
+
 #: server/field/signs.py
 msgid "解锁了{sign}，可以在石碑处快速旅行。"
 msgstr "Unlocked {sign}. You can now travel fast from its stone."
@@ -657,6 +733,30 @@ msgstr "Stand by an unlocked stone to travel fast."
 #: server/field/signs.py
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
+
+#: server/field/together.py
+msgid "{name}还在忙，等等再一起走吧。"
+msgstr "{name} is still busy. Wait a moment and leave together."
+
+#: server/field/together.py
+msgid "{name}在出口等你，一起走吧。"
+msgstr "{name} is waiting for you at the exit. Leave together!"
+
+#: server/field/together.py
+msgid "{name}还在战斗呢，我去帮忙吧！"
+msgstr "{name} is still battling. I'll go and help!"
+
+#: server/field/together.py
+msgid "去帮忙"
+msgstr "Go and help"
+
+#: server/field/together.py
+msgid "{name}还在战斗呢，等打完再说吧。"
+msgstr "{name} is still battling. This can wait until it's over."
+
+#: server/field/together.py
+msgid "等{name}收拾好，再一起来吧。"
+msgstr "Let's wait until {name} is ready and come back together."
 
 #: server/field/trails.py
 msgid "痕迹往{direction}去了。"

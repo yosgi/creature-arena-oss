@@ -9,7 +9,7 @@ from math import dist
 
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, LEAVE, MET, PARTING, PIER_HEAD, PUSH_REST,
+                              INTRO, INTRO_BEAM, LANES, MET, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
                               WAIT)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
@@ -42,18 +42,13 @@ class BayScenes:
 
     def bay_tell(self, key):
         """Open this page for everyone here with free hands who has not read it."""
+        free = lambda j: not self.bay_occupied(j)
         for i in self.bay_here():
-            if not self.bay_occupied(i) and key not in self.seen[i]:
-                self.seen[i][key] = 1
-                self.tide_open(i, key)
+            if free(i) and key not in self.seen[i]:
+                self.tell_team(i, key, free, self.tide_open)
 
     def tick_bay(self):
         self.tick_bay_push()
-        if self.bay_gain and self.now >= self.bay_left+LEAVE:
-            i, gain = self.bay_gain
-            gain[1] = self.now
-            self.gains[i], self.bay_gain = gain, None
-            self.changes[i] += 1
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None
@@ -191,7 +186,7 @@ class BayScenes:
             if 30 < x < 39 and 24 < y < 41 and not self.bay_occupied(i):
                 self.flags[SENT] = '离开海湾时，暴鲤龙在栈桥外抬起头，一直看着你们。'
                 self.bay_note(self.flags[SENT])
-                return self.bay_start('sendoff', [i])
+                return self.bay_start('sendoff', [j for j in here if not self.bay_occupied(j)])
 
     def bay_beam_start(self, name, at=None, guard=False):
         last = self.bay_beam

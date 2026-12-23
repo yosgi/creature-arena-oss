@@ -1,6 +1,7 @@
 // Screen for choosing the first companion.
 import { tr } from '../i18n.js'
 import * as art from '../art.js'
+import * as pad from '../pad.js'
 import { $ } from './page.js'
 import { partners, state, me, send, ok } from './session.js'
 import { btn, on, panel } from './panels.js'
@@ -36,6 +37,8 @@ export function picker() {
   )
   function toggle(i) {
     if (mine) return
+    // With a controller, A on the creature already chosen goes on to the button below.
+    if (choice[0] === i && pad.marked()) return void pad.mark($('ok'))
     choice = [i]
     refresh()
   }

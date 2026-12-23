@@ -26,6 +26,11 @@ func handle_event(ev: Dictionary) -> void:
 	var rel: String = _hud._rel(side)
 	var mine := rel == "self"
 	var mate := rel == "mate"     # teammates get friendly wording, not the rival's
+	_hud._feed_side = side        # sentences about another side begin with its trainer
+	if type == "damage":
+		_hud._feed_side = _hud._side_of(str(ev.get("source_id", "")))
+	elif type == "terrain_changed":
+		_hud._feed_side = str(ev.get("by_side", side))
 	_result.track_battle_stats(ev, type)
 	match type:
 		"battle_started":
@@ -65,7 +70,7 @@ func handle_event(ev: Dictionary) -> void:
 			if mine:
 				_hud._feed("battle.feed.sig_charging", {"name": _hud._unit_ref(str(ev.get("unit_id", ""))), "move": mref}, HudLayout.GOLD, 2.0, 2)
 			elif mate:
-				_hud._feed("battle.feed.mate_sig_charging", {"move": mref}, TeamView.MATE, 2.0, 1)
+				_hud._feed("battle.feed.mate_sig_charging", {"move": mref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), 2.0, 1)
 			else:
 				_hud._feed("battle.feed.rival_sig_charging", {"move": mref}, HudLayout.ALERT, maxf(1.6, float(ev.get("windup", 1.0)) + 0.4), 3)
 		"signature_resolved":
@@ -90,7 +95,7 @@ func handle_event(ev: Dictionary) -> void:
 			if mine:
 				_hud._feed("battle.feed.fainted", {"name": _hud._unit_ref(unit_id)}, HudLayout.RED, HudLayout.FEEDBACK_SECONDS, 2, true)
 			elif mate:
-				_hud._feed("battle.feed.mate_fainted", {"name": _hud._unit_ref(unit_id)}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+				_hud._feed("battle.feed.mate_fainted", {"name": _hud._unit_ref(unit_id)}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 			else:
 				_hud._feed("battle.feed.rival_fainted", {"name": _hud._unit_ref(unit_id)}, HudLayout.GREEN, HudLayout.FEEDBACK_SECONDS, 2, true)
 		"unit_swapped":
@@ -171,7 +176,7 @@ func handle_event(ev: Dictionary) -> void:
 				_hud._feed(key, {"percent": pct}, HudLayout.GOLD, HudLayout.FEEDBACK_SECONDS, 1)
 				_hud._ball_flash_until = _hud._clock + 0.5
 			elif mate:
-				_hud._feed("battle.feed.mate_barrel", {}, TeamView.MATE, 1.8, 1)
+				_hud._feed("battle.feed.mate_barrel", {}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), 1.8, 1)
 		"protect_blocked":
 			_hud._feed("battle.feed.protected", {"name": _hud._unit_ref(str(ev.get("unit_id", "")))}, HudLayout.KIND_COLORS["shield"], 1.4, 0)
 		"damage":
@@ -195,6 +200,7 @@ func handle_event(ev: Dictionary) -> void:
 
 
 func _on_card_played(ev: Dictionary, rel: String) -> void:
+	var side: String = str(ev.get("side", ""))
 	var cid: String = str(ev.get("card_id", ""))
 	if rel == "self":
 		_hud._pending.erase(cid)
@@ -206,7 +212,7 @@ func _on_card_played(ev: Dictionary, rel: String) -> void:
 			if rel == "self":
 				_hud._feed("battle.feed.go", {"name": in_ref}, HudLayout.GREEN, HudLayout.FEEDBACK_SECONDS, 1)
 			elif rel == "mate":
-				_hud._feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+				_hud._feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 			else:
 				_hud._feed("battle.feed.rival_swapped", {"name": in_ref}, RIVAL_ACCENT, HudLayout.FEEDBACK_SECONDS, 1)
 		"shield":
@@ -218,7 +224,7 @@ func _on_card_played(ev: Dictionary, rel: String) -> void:
 				if rel == "self":
 					_hud._feed("battle.feed.auto_cast", {"move": mref}, HudLayout.GOLD, HudLayout.FEEDBACK_SECONDS, 2, true)
 				elif rel == "mate":
-					_hud._feed("battle.feed.mate_auto_cast", {"move": mref}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+					_hud._feed("battle.feed.mate_auto_cast", {"move": mref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 				else:
 					_hud._feed("battle.feed.rival_auto_cast", {"move": mref}, HudLayout.ALERT, HudLayout.FEEDBACK_SECONDS, 3, true)
 					_hud._alert_until[str(ev.get("side", ""))] = _hud._clock + 1.6
@@ -252,6 +258,7 @@ func _on_recycled(ev: Dictionary) -> void:
 
 
 func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
+	var side: String = str(ev.get("side", ""))
 	if bool(ev.get("deferred_impact", false)):
 		return
 	var mref := _hud._move_ref(str(ev.get("move_id", "")))
@@ -262,7 +269,7 @@ func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
 		_hud._feed("battle.feed.support_sig" if friendly else "battle.feed.rival_support_sig", {"move": mref}, HudLayout.GREEN if friendly else RIVAL_ACCENT, HudLayout.FEEDBACK_SECONDS, 2, true)
 		return
 	if rel == "mate":
-		_hud._feed("battle.feed.mate_sig_miss" if hits.is_empty() else "battle.feed.mate_sig_hit", {"move": mref}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+		_hud._feed("battle.feed.mate_sig_miss" if hits.is_empty() else "battle.feed.mate_sig_hit", {"move": mref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 		return
 	if rel == "self":
 		if hits.is_empty():
@@ -277,12 +284,13 @@ func _on_signature_resolved(ev: Dictionary, rel: String) -> void:
 
 
 func _on_unit_swapped(ev: Dictionary, rel: String) -> void:
+	var side: String = str(ev.get("side", ""))
 	var in_ref := _hud._unit_ref(str(ev.get("in_id", "")))
 	var out_ref := _hud._unit_ref(str(ev.get("out_id", "")))
 	var forced: bool = bool(ev.get("forced", false))
 	var mine := rel == "self"
 	if rel == "mate":
-		_hud._feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+		_hud._feed("battle.feed.mate_swapped", {"name": in_ref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 		return
 	if forced:
 		if mine:
@@ -296,6 +304,7 @@ func _on_unit_swapped(ev: Dictionary, rel: String) -> void:
 
 
 func _on_evolved(ev: Dictionary, rel: String) -> void:
+	var side: String = str(ev.get("side", ""))
 	var mine := rel == "self"
 	var uid: String = str(ev.get("unit_id", ""))
 	var u = _hud._units().get(uid)
@@ -306,7 +315,7 @@ func _on_evolved(ev: Dictionary, rel: String) -> void:
 	if mine:
 		_hud._feed("battle.feed.evolved", {"name": name_ref, "stage": stage}, HudLayout.GOLD, HudLayout.FEEDBACK_SECONDS, 2, true)
 	elif rel == "mate":
-		_hud._feed("battle.feed.mate_evolved", {"name": name_ref}, TeamView.MATE, HudLayout.FEEDBACK_SECONDS, 1)
+		_hud._feed("battle.feed.mate_evolved", {"name": name_ref}, TeamView.side_color(_hud.sim, _hud.viewer_side, side), HudLayout.FEEDBACK_SECONDS, 1)
 	else:
 		_hud._feed("battle.feed.rival_evolved", {"name": name_ref, "stage": stage}, HudLayout.ALERT, HudLayout.FEEDBACK_SECONDS + 0.4, 3)
 		_hud._alert_until[str(ev.get("side", ""))] = _hud._clock + 1.6

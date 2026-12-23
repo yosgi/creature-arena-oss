@@ -228,6 +228,7 @@ def land_field():
     game.open_picker()
     game.choose(0, [0])
     f = game.field
+    f.stepped_out = lambda *a: None  # the ground is tested here, not the way out
     f.tide_story['active'] = False
     f.panel[:] = [None, None]
     f.add_mon(0, dict(member(ROOT['rapidash'], 20, 0), form='rapidash', walked=NEED))

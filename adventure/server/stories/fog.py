@@ -9,8 +9,9 @@ and never stored, so nobody stays invisible after leaving, disconnecting or load
 first served. When the friend is not there (solo, disconnected, elsewhere), the friend has the
 other talk off screen and its content is shown to whoever is present, so one player can finish
 alone.
-- The choice is shared, and either trainer can make it. It can be changed until Weezing is beaten
-or the first footprint is found, also after a loss.
+- The choice is made by both together (JOINT), or by one alone while the friend is on another map.
+They can change it the same way until Weezing is beaten or the first footprint is found, also
+after a loss.
 - The ending depends only on the chosen way, not on the time spent. Straight: the leading Weezing
 dies, the old woman gets her mist fox back and goes on hosting held days. The long way: Weezing
 lives, the old woman has died, the fox stays at the bridge and Uncle Huai takes over (chapter four
@@ -19,7 +20,8 @@ asks fog_keeper_gone).
 """
 from math import dist
 
-from i18n import say
+from field.dialogue import ALONE, JOINT
+from i18n import Line, say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import Z, center
@@ -38,9 +40,9 @@ PRINTS = ('fog_print0', 'fog_print1')
 DITCH = 'fog_ditch'
 SPOT_KEYS = {LEAD, GRANNY, BRIDGE, HOLLOW, *PRINTS, DITCH}
 # Dialogue steps without a place on the map.
-ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING = (
-    'fog_enter', 'fog_aside', 'fog_thin', 'fog_fade', 'fog_groom', 'fog_ending')
-TALKS = {ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING}
+ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING, CHANGE = (
+    'fog_enter', 'fog_aside', 'fog_thin', 'fog_fade', 'fog_groom', 'fog_ending', 'fog_change')
+TALKS = {ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING, CHANGE}
 STORY = SPOT_KEYS | TALKS
 
 # Shared progress (keys of flags). HEARD holds which seat had the talk ('0' or '1').
@@ -197,6 +199,10 @@ CARDS = {
 }
 
 
+JOINT[BRIDGE] = JOINT[CHANGE] = (STRAIGHT, DETOUR)
+ALONE.update((BRIDGE, CHANGE))
+
+
 def register(places):
     """Register the places. All are transient, so they do not count as exploration on signposts."""
     spot = places.spot
@@ -267,7 +273,7 @@ class FogStory:
         name = self.players[lead].get('name') or '同伴'
         who = self.players[me].get('name') or '同伴'
         return self.tide_lines([(seat.get(s, s),
-                                 say(line, lead=name, who=who)) for s, line in rows])
+                                 line if type(line) is Line else say(line, lead=name, who=who)) for s, line in rows])
 
     def fog_record(self, text):
         for i in self.fog_seats():
@@ -480,9 +486,13 @@ class FogStory:
                    for i in self.fog_seats())
 
     def fog_switch(self, i):
-        """Button to take the other way; none once it is final or while a battle runs."""
+        """Button to take the other way; none once it is final or while a battle runs. With a
+        friend it opens the question for both.
+        """
         if self.fog_locked() or LEAD in self.busy_sites:
             return []
+        if self.company(i) is not None:
+            return [['change', '改主意，换一条路']]
         return [[DETOUR, '算了，沿脚印绕过去']] if self.fog_route() == STRAIGHT else [[STRAIGHT, '还是从中间过去']]
 
     def fog_point(self, i, key, ticket):
@@ -512,13 +522,9 @@ class FogStory:
             elif end:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
-                if LEAD in self.busy_sites:
-                    rows = (('旁白',
-                             say('{name}正在和双弹瓦斯对战。', name=self.players[1-i].get('name', '同伴'))),)
-                else:
-                    rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
-                            ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
-                    buttons = [['fight', '挑战双弹瓦斯'], *self.fog_switch(i)]
+                rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
+                        ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
+                buttons = [*self.fight_buttons(i), *self.fog_switch(i)]
             elif route == DETOUR:
                 rows = (('双弹瓦斯', '狐狸往上游的水边去了。——绕着走，嘘，刚睡着。'),)
                 buttons = self.fog_switch(i)
@@ -546,6 +552,12 @@ class FogStory:
             else:
                 rows = (('旁白', '栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。'),)
                 buttons = self.fog_switch(i)
+        elif key == CHANGE:
+            title = '换一条路'
+            rows = (('旁白', '你们说好从林子中间过去。现在要改主意吗？' if route == STRAIGHT
+                     else '你们说好沿脚印绕过去。现在要改主意吗？'),)
+            if route and self.fog_switch(i):
+                buttons = [[STRAIGHT, '从中间过去'], [DETOUR, '沿脚印绕过去']]
         elif key == FADE:
             title, rows = '双弹瓦斯', FADE_LINES
         elif key == HOLLOW:
@@ -586,16 +598,20 @@ class FogStory:
             return self.tide_open(i, key)
         if key == GROOM and cmd == 'comb':
             return self.fog_groom(i)
+        if key == CHANGE and cmd in (STRAIGHT, DETOUR):
+            return self.fog_choose(cmd)
         if key not in SPOT_KEYS:
             return
         s = SPOTS[key]
         reach = TOGETHER if key == BRIDGE else 46
         if not self.fog_visible(key) or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
+        if cmd == 'change':
+            return self.tide_open(i, CHANGE)
         if cmd in (STRAIGHT, DETOUR):
             return self.fog_choose(cmd)
-        if cmd == 'fight':
-            return self.request(i, LEAD, team=False)
+        if cmd in ('fight', 'coop'):
+            return self.story_fight(i, LEAD, cmd == 'coop')
         if key in PRINTS and cmd == 'follow':
             flag = FOUND[PRINTS.index(key)]
             self.flags[flag] = '1'
@@ -609,7 +625,8 @@ class FogStory:
                     and dist(self.players[j]['pos'], p['pos']) <= TOGETHER):
                     self.fog_tell(j, GROOM)
         elif key == BRIDGE and cmd == 'tap':
-            self.notice(i, '两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。')
+            for j in self.witnesses(i):
+                self.notice(j, '两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。')
 
     def fog_groom(self, i):
         """One stroke of the comb; panels of both trainers move on together."""
@@ -623,8 +640,8 @@ class FogStory:
                 self.tide_open(j, GROOM)
 
     def fog_choose(self, route):
-        """One decision for both: either trainer can make it, and the same step on the other
-        screen closes.
+        """One decision for both, held by both when they are together (JOINT), and the same step
+        on the other screen closes.
         """
         if (self.fog_locked() or LEAD in self.busy_sites or self.fog_route() == route
             or THIN not in self.flags):
@@ -633,25 +650,25 @@ class FogStory:
         self.fog_record(LOGS[route])
         self.announce(LOGS[route])
         for i in self.fog_seats():
-            if self.panel[i] and self.panel[i][0] in (BRIDGE, LEAD):
+            if self.panel[i] and self.panel[i][0] in (BRIDGE, LEAD, CHANGE):
                 self.panel[i] = None
                 self.changes[i] += 1
 
     def fog_after_trial(self, trial, outcome):
         if trial.site.get('id') != LEAD or outcome in ('retreat', 'error'):
             return
-        done = self.results[trial.host]
+        done = [self.results[seat] for seat in trial.seats if self.results[seat]]
         if outcome != 'A':
-            if done:
-                done['fogStory'] = LEAD
+            for result in done:
+                result['fogStory'] = LEAD
             return
         if WON not in self.flags:
             self.flags[WON] = '1'
             self.fog_record(LOGS[WON])
-            if not self.solo:
+            if not trial.coop and not self.solo:
                 self.notice(1-trial.host, LOGS[WON])
-        if done:
-            done['fogStory'] = FADE
+        for result in done:
+            result['fogStory'] = FADE
 
     def fog_finish(self):
         """Back at the bridge with the fox: the ending depends only on the chosen way and is

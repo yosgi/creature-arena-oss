@@ -28,6 +28,25 @@ const reasonText = {
   insufficient_pokeballs: tr('能量不足'), swap_cooldown: tr('换人冷却'),
   partner_cooldown: tr('伙伴冷却'), signature_cooldown: tr('绝招蓄力中'),
   unit_busy: tr('伙伴正在行动'), owner_not_active: tr('伙伴未上场'),
+  partner_active: tr('伙伴在场上'), no_bench: tr('没有后备'), fainted: tr('已倒下'), swap_in_progress: tr('正在换人'),
+}
+// How full each of `count` energy balls is. A ball that is almost charged stops visibly below the
+// rim, so that only a really full one looks full.
+export function orbLevels(energy, progress, count) {
+  return Array.from({ length: count }, (_, i) =>
+    (i < energy ? 1 : i === energy ? Math.round(Math.min(.9, Math.max(0, progress || 0) * .9) * 1000) / 1000 : 0))
+}
+// Whether a card can be played, only waits for energy, or is blocked by something else. The rules
+// check the energy last, so that reason means nothing else is in the way.
+export function cardState(targets, playable = true) {
+  if (targets.some(t => t.ok)) return playable ? 'ready' : 'wait'
+  return targets.some(t => t.reason === 'insufficient_pokeballs') ? 'charging' : 'blocked'
+}
+// {side: {name, mark}} for one page. A person keeps one mark on every screen of a couch: 1 for the
+// first seat, 2 for the second. On separate screens 1 is the viewer. 0 are people of the story.
+export function trainerMarks(trainers, me, seat) {
+  return Object.fromEntries(Object.entries(trainers || {}).map(([side, t]) => [side, {
+    name: t.name, mark: t.player == null ? 0 : t.player === me ? seat || 1 : seat ? 3 - seat : 2 }]))
 }
 // The arena canvas is a portrait 720x1280 with the field at y 90-968, name plates above and cards
 // below. On screens that are not tall enough only the field is shown, as large as possible, and
@@ -44,7 +63,7 @@ export function battleSides(frame) {
   return Object.keys(teams).filter(side => side !== mine).map(side => {
     const all = teams[side].map(id => units[id]).filter(Boolean)
     const unit = units[active[side]] || all[0]
-    return unit && { ally: camp(side) === camp(mine), total: all.length, alive: all.filter(u => u.hp > 0).length,
+    return unit && { side, ally: camp(side) === camp(mine), total: all.length, alive: all.filter(u => u.hp > 0).length,
       mon: { form: unit.form, hp: unit.hp, maxHp: unit.max_hp } }
   }).filter(Boolean).sort((a, b) => a.ally - b.ally)
 }
@@ -54,6 +73,25 @@ export const MATCH_SECONDS = 480
 export function clock(state) {
   const left = Math.max(0, Math.ceil(MATCH_SECONDS - (state?.elapsed || 0)))
   return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+}
+const make = (tag, cls = '', text = '') => {
+  const node = document.createElement(tag)
+  if (cls) node.className = cls
+  if (text !== '') node.textContent = text
+  return node
+}
+// Writes a text only when it changed; true if it did.
+const put = (node, text) => {
+  if (node.textContent === text) return false
+  node.textContent = text
+  return true
+}
+// Triangle, diamond or cross: the marks of the arena (scripts/view/name_tags.gd).
+const seatMark = mark => {
+  const node = make('i', 'seat-mark')
+  node.dataset.mark = mark
+  node.setAttribute('aria-hidden', 'true')
+  return node
 }
 export class SharedHand {
   constructor(send, seat, portraits) {
@@ -69,8 +107,8 @@ export class SharedHand {
     this.root = document.createElement('section')
     this.root.id = 'sharedControls'
     this.root.hidden = true
-    // Do not redraw while a card is pressed. Energy and health change several times a second, and
-    // replacing the button between press and release loses the click.
+    // Do not rebuild while a card is pressed: replacing the button between press and release loses
+    // the click. Energy and health are written into the existing elements.
     this.held = false
     this.root.onpointerdown = e => {
       if (e.button) return
@@ -97,6 +135,8 @@ export class SharedHand {
     this.info = document.createElement('section')
     this.info.id = 'battleInfo'
     this.infoKey = ''
+    this.trainer = null
+    this.live = []
   }
   clear() {
     this.match = ''
@@ -105,6 +145,7 @@ export class SharedHand {
     this.data = null
     this.infoKey = ''
     this.held = false
+    this.live = []
     this.root.remove()
     this.info.remove()
   }
@@ -119,6 +160,7 @@ export class SharedHand {
       this.match = frame.id
     }
     this.data = frame.controls
+    this.trainer = frame.trainers?.[frame.side] || null
     this.playable = playable
     // When cards run out and this group is gone, really go back, so that drawing cards later does
     // not jump ahead.
@@ -135,27 +177,31 @@ export class SharedHand {
   }
   renderInfo(frame) {
     const sides = battleSides(frame), left = clock(frame.state)
-    const key = JSON.stringify([left, sides])
-    if (key === this.infoKey) return
-    this.infoKey = key
-    const el = (tag, cls, value) => {
-      const node = document.createElement(tag)
-      if (cls) node.className = cls
-      if (value !== undefined) node.textContent = value
-      return node
+    const key = JSON.stringify(sides.map(s => [s.side, s.ally, s.total, s.mon.form, frame.trainers?.[s.side]]))
+    if (key !== this.infoKey) {
+      this.infoKey = key
+      this.infoRows = sides.map(side => {
+        const row = make('div', 'battle-side'), words = make('div'), count = make('small')
+        row.dataset.ally = side.ally
+        const trainer = frame.trainers?.[side.side]
+        const mon = { ...side.mon, name: this.portraits.name?.(side.mon.form) || '' }
+        row.dataset.mark = trainer?.mark ?? (side.ally ? 2 : 0)
+        const owner = make('span', 'battle-owner', trainer?.name || (side.ally ? tr('队友') : tr('对手')))
+        const who = make('div', 'battle-who')
+        who.append(seatMark(trainer?.mark ?? (side.ally ? 2 : 0)), owner, count)
+        const health = this.health(mon)
+        words.append(who, make('strong', '', mon.name), health.box)
+        row.append(this.avatar(mon), words)
+        return { row, count, health }
+      })
+      this.infoClock = make('p', 'battle-clock')
+      this.info.replaceChildren(this.infoClock, ...this.infoRows.map(r => r.row))
     }
-    const out = [el('p', 'battle-clock', tr('剩余 {left}', { left }))]
-    for (const side of sides) {
-      const row = el('div', 'battle-side')
-      row.dataset.ally = side.ally
-      const words = el('div')
-      const mon = { ...side.mon, name: this.portraits.name?.(side.mon.form) || '' }
-      words.append(el('small', '', (side.ally ? tr('队友') : tr('对手')) + (side.total > 1 ? tr(' · 还剩 {alive}/{total}', { alive: side.alive, total: side.total }) : '')),
-        el('strong', '', mon.name), this.health(mon))
-      row.append(this.avatar(mon), words)
-      out.push(row)
-    }
-    this.info.replaceChildren(...out)
+    put(this.infoClock, tr('剩余 {left}', { left }))
+    sides.forEach((side, i) => {
+      put(this.infoRows[i].count, side.total > 1 ? side.alive + '/' + side.total : '')
+      this.infoRows[i].health.set(side.mon)
+    })
   }
   avatar(mon) {
     const canvas = document.createElement('canvas')
@@ -187,110 +233,139 @@ export class SharedHand {
     }
     return canvas
   }
-  health(mon) {
-    const hp = Math.max(0, Math.round(mon.hp))
-    const max = Math.max(1, Math.round(mon.maxHp))
-    const ratio = Math.min(1, hp / max)
-    const box = document.createElement('div')
-    box.className = 'shared-health'
-    const label = document.createElement('small')
-    label.className = 'shared-hp-value'
-    label.textContent = hp + '/' + max
-    const bar = document.createElement('div')
-    bar.className = 'shared-hp-track'
+  health({ name }) {
+    const box = make('div', 'shared-health'), label = make('small', 'shared-hp-value')
+    const bar = make('div', 'shared-hp-track'), fill = make('i')
     bar.setAttribute('role', 'progressbar')
-    bar.setAttribute('aria-label', tr('{name} 体力', { name: mon.name }))
-    bar.setAttribute('aria-valuenow', String(Math.min(hp, max)))
-    bar.setAttribute('aria-valuemax', String(max))
-    bar.dataset.health = ratio <= .25 ? 'low' : ratio <= .5 ? 'medium' : 'high'
-    const fill = document.createElement('i')
-    fill.style.width = ratio * 100 + '%'
+    bar.setAttribute('aria-label', tr('{name} 体力', { name }))
     bar.append(fill)
     box.append(label, bar)
-    return box
+    let shown = ''
+    return { box, set: mon => {
+      const hp = Math.max(0, Math.round(mon.hp)), max = Math.max(1, Math.round(mon.maxHp))
+      if (shown === (shown = hp + '/' + max)) return
+      const ratio = Math.min(1, hp / max)
+      label.textContent = shown
+      bar.setAttribute('aria-valuenow', String(Math.min(hp, max)))
+      bar.setAttribute('aria-valuemax', String(max))
+      bar.dataset.health = ratio <= .25 ? 'low' : ratio <= .5 ? 'medium' : 'high'
+      fill.style.width = ratio * 100 + '%'
+    } }
   }
+  // Energy balls: grey while empty, slowly filling, bright with a small pop once full.
+  orbs(count) {
+    const box = make('span', 'energy-orbs'), shown = []
+    box.setAttribute('aria-hidden', 'true')
+    const balls = Array.from({ length: count }, () => {
+      const ball = make('i', 'energy-orb'), fill = make('b')
+      ball.append(fill)
+      box.append(ball)
+      return { ball, fill }
+    })
+    return { box, set: () => orbLevels(this.data.energy, this.data.progress, count).forEach((level, i) => {
+      if (shown[i] === level) return
+      const { ball, fill } = balls[i]
+      // The surface follows a little behind the real value. It drops at once when energy is spent.
+      fill.style.transition = level < shown[i] ? 'none' : ''
+      fill.style.transform = 'translateY(' + (100 - level * 100) + '%)'
+      ball.dataset.full = level === 1
+      // Only a ball that fills up while it is on screen pops.
+      if (level === 1 && shown[i] !== undefined) ball.dataset.pop = '1'
+      else if (level < 1) delete ball.dataset.pop
+      shown[i] = level
+    }) }
+  }
+  // Builds the hand when its cards or partners change. Numbers that change all the time (energy,
+  // health, charge) are written into the existing elements by the functions in this.live.
   render() {
-    if (this.held) return
-    const chosen = this.cards.find(card => card.id === this.selection)
     const layout = faceKeys(this.cards, this.page)
-    const key = JSON.stringify([keyName('A'), this.selection, layout.page, this.playable, this.data?.energy, this.data?.roster,
-      this.cards.map(card => [card.id, card.title, card.cost, card.charge,
-        card.targets.map(t => [t.target.unit_id, t.name, t.ok, t.reason])])])
-    if (key === this.key) return
-    this.key = key
-    const text = (tag, value, cls) => {
-      const el = document.createElement(tag)
-      el.textContent = value
-      if (cls) el.className = cls
-      return el
+    const key = JSON.stringify([keyName('A'), this.selection, layout.page, this.trainer, this.data.maxEnergy,
+      (this.data.roster || []).map(mon => [mon.id, mon.name, mon.form]),
+      this.cards.map(card => [card.id, card.title, card.cost, !!card.charge, card.targets.map(t => [t.target.unit_id, t.name])])])
+    if (key !== this.key && !this.held) {
+      this.key = key
+      this.build(layout)
     }
-    const header = document.createElement('header')
-    header.className = 'shared-hand-header'
-    header.append(text('strong', this.seat ? tr('{seat}P · 手牌', { seat: this.seat }) : tr('手牌')), text('span',
-      tr('◆ 能量 {energy}/{maxEnergy}', { energy: this.data.energy, maxEnergy: this.data.maxEnergy }), 'shared-energy'))
-    const roster = document.createElement('div')
-    roster.className = 'shared-roster'
-    for (const mon of this.data.roster || []) {
-      const item = document.createElement('div')
-      item.className = 'shared-mon'
-      item.dataset.active = mon.active
-      item.dataset.fainted = mon.hp <= 0
-      item.append(this.avatar(mon), text('strong', mon.name),
-        text('small', mon.active ? tr('出战中') : mon.hp <= 0 ? tr('已倒下') : tr('后备')), this.health(mon))
+    for (const write of this.live) write()
+  }
+  build(layout) {
+    const live = this.live = []
+    const chosen = this.cards.find(card => card.id === this.selection)
+    const header = make('header', 'shared-hand-header'), name = make('strong')
+    const mark = this.trainer?.mark ?? (this.seat || 1)
+    name.append(seatMark(mark), make('span', '', this.trainer?.name || (this.seat ? this.seat + 'P' : tr('手牌'))))
+    const energy = make('span', 'shared-energy'), amount = make('span'), pool = this.orbs(this.data.maxEnergy)
+    energy.append(pool.box, amount)
+    header.append(name, energy)
+    live.push(pool.set, () => {
+      const count = this.data.energy + '/' + this.data.maxEnergy
+      if (put(amount, count)) energy.setAttribute('aria-label', tr('能量 {count}', { count }))
+    })
+    const memberOf = id => this.data.roster?.find(member => member.id === id)
+    const roster = make('div', 'shared-roster')
+    for (const { id } of this.data.roster || []) {
+      const item = make('div', 'shared-mon'), role = make('small'), first = memberOf(id), health = this.health(first)
+      item.append(this.avatar(first), make('strong', '', first.name), role, health.box)
       roster.append(item)
+      live.push(() => {
+        const mon = memberOf(id)
+        if (!mon) return
+        health.set(mon)
+        if (put(role, mon.active ? tr('出战中') : mon.hp <= 0 ? tr('已倒下') : tr('后备'))) {
+          item.dataset.active = mon.active
+          item.dataset.fainted = mon.hp <= 0
+        }
+      })
     }
-    const list = document.createElement('div')
-    list.className = 'shared-cards'
-    const button = (card, label, target = null, index = -1) => {
-      const el = document.createElement('button')
-      el.className = 'shared-card'
-      el.dataset.kind = card.kind
-      const allowed = target ? target.ok : card.targets.some(t => t.ok)
-      el.disabled = !this.playable || !allowed
-      el.append(text('span', keyName(label.toUpperCase()), 'shared-key'))
-      const mon = target && this.data.roster?.find(member => member.id === target.target.unit_id)
+    const list = make('div', 'shared-cards')
+    const button = (first, label, index = -1) => {
+      const el = make('button', 'shared-card')
+      el.dataset.kind = first.kind
+      el.append(make('span', 'shared-key', keyName(label.toUpperCase())))
+      const cardNow = () => this.cards.find(card => card.id === first.id) || first
+      const targetsNow = () => (index < 0 ? cardNow().targets : cardNow().targets.slice(index, index + 1))
+      const mon = index >= 0 && memberOf(first.targets[index].target.unit_id)
       if (mon) {
-        el.classList.add('shared-swap-target')
-        el.append(this.avatar(mon), text('strong', mon.name), this.health(mon))
+        const health = this.health(mon)
+        el.className = 'shared-card shared-swap-target'
+        el.append(this.avatar(mon), make('strong', '', mon.name), health.box)
+        live.push(() => { const now = memberOf(mon.id); if (now) health.set(now) })
       } else {
-        el.append(text('strong', target?.name || card.title))
+        el.append(make('strong', '', first.targets[index]?.name || first.title))
       }
-      if (card.kind === 'signature' && card.charge) {
-        const percent = Math.max(0, Math.min(100, card.charge.percent))
-        const ready = this.playable && allowed
-        el.dataset.ready = ready
-        const status = ready ? tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
-          ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge.seconds })
-          : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动'))
-        el.append(text('small', status, 'shared-charge-status'))
-        const track = document.createElement('div')
-        track.className = 'shared-charge-track'
-        track.setAttribute('role', 'progressbar')
-        track.setAttribute('aria-label', tr('{title}蓄力', { title: card.title }))
-        track.setAttribute('aria-valuenow', String(percent))
-        track.setAttribute('aria-valuemax', '100')
-        const fill = document.createElement('i')
-        fill.style.width = percent + '%'
-        track.append(fill)
-        el.append(track)
-      } else {
-        el.append(text('small', allowed ? tr('{cost} 能量', { cost: card.cost }) : reasonText[(target || card.targets[0])?.reason] || tr('暂不可用')))
+      if (first.kind === 'signature' && first.charge) this.chargeRow(el, cardNow)
+      else {
+        const row = make('span', 'shared-cost'), orbs = this.orbs(first.cost), note = make('small')
+        if (first.cost) row.append(orbs.box)
+        row.append(note)
+        el.append(row)
+        live.push(orbs.set, () => {
+          const targets = targetsNow(), state = cardState(targets, this.playable)
+          el.dataset.state = state
+          // "1/2" while energy is all that is missing, otherwise what is in the way.
+          put(note, state === 'blocked' ? reasonText[targets[0]?.reason] || (targets.length ? tr('暂不可用') : tr('没有后备'))
+            : Math.min(first.cost, this.data.energy) + '/' + first.cost)
+        })
       }
-      el.onclick = () => this.press(card.id, index)
+      live.push(() => {
+        const off = !this.playable || !targetsNow().some(t => t.ok)
+        if (el.disabled !== off) el.disabled = off
+      })
+      el.onclick = () => this.press(first.id, index)
       return el
     }
-    const title = chosen ? text('div', tr('选择换上谁 · {key} 取消', { key: keyName('B') }), 'shared-hand-hint') : null
+    const title = chosen ? make('div', 'shared-hand-hint', tr('选择换上谁 · {key} 取消', { key: keyName('B') })) : null
     if (chosen) {
       chosen.targets.forEach((target, i) => {
-        if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], target, i))
+        if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], i))
       })
-      const cancel = text('button', tr('{key} 取消', { key: keyName('B') }), 'shared-cancel')
+      const cancel = make('button', 'shared-cancel', tr('{key} 取消', { key: keyName('B') }))
       cancel.onclick = () => { this.selection = null; this.render() }
       list.append(cancel)
     } else {
       for (const key of ['a', 'b', 'x', 'y']) if (layout.keys[key]) list.append(button(layout.keys[key], key))
       if (layout.pages > 1) {
-        const more = text('button', tr('‹ › 换一组 {page}/{pages}', { page: layout.page + 1, pages: layout.pages }), 'shared-cancel')
+        const more = make('button', 'shared-cancel', tr('‹ › 换一组 {page}/{pages}', { page: layout.page + 1, pages: layout.pages }))
         more.onclick = () => this.turn(1)
         list.append(more)
       }
@@ -298,6 +373,26 @@ export class SharedHand {
       if (signature) list.append(button(signature, 'LB'))
     }
     this.root.replaceChildren(header, roster, ...(title ? [title] : []), list)
+  }
+  // Charge of the ultimate: percentage, expected time and bar.
+  chargeRow(el, cardNow) {
+    const status = make('small', 'shared-charge-status'), track = make('div', 'shared-charge-track'), fill = make('i')
+    track.setAttribute('role', 'progressbar')
+    track.setAttribute('aria-label', tr('{title}蓄力', { title: cardNow().title }))
+    track.setAttribute('aria-valuemax', '100')
+    track.append(fill)
+    el.append(status, track)
+    this.live.push(() => {
+      const card = cardNow(), percent = Math.max(0, Math.min(100, card.charge?.percent || 0))
+      const ready = this.playable && card.targets.some(t => t.ok)
+      put(status, ready ? tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
+        ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge?.seconds || 0 })
+        : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动')))
+      if (el.dataset.ready !== String(ready)) el.dataset.ready = ready
+      if (fill.style.width === percent + '%') return
+      fill.style.width = percent + '%'
+      track.setAttribute('aria-valuenow', String(percent))
+    })
   }
   press(id, index = -1) {
     if (!this.playable) return

@@ -1,7 +1,18 @@
 """Which zones and roads are open, and what happens when a trainer crosses to another zone."""
 from field.movement import INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP
 from stories.registry import hooks
-from world.regions import GATES, OUTDOORS, ROOMS, TILE, TOWN, Z, center, clear, visible
+from world.regions import (GATES, HEIGHT, OUTDOORS, ROOMS, TILE, TOWN, WIDTH, Z, center, clear,
+                           visible)
+
+
+def inward(z, at):
+    """The step from an exit at the edge of an outdoor map into the map."""
+    if z >= OUTDOORS:
+        return 0, 0
+    x, y = at
+    edges = ((x, (1, 0)), (WIDTH-1-x, (-1, 0)), (y, (0, 1)), (HEIGHT-1-y, (0, -1)))
+    gap, step = min(edges)
+    return step if gap <= 8 else (0, 0)  # roads end 4 to 6 cells from the edge
 
 
 class Roads:
@@ -68,9 +79,17 @@ class Roads:
             walls.update(closed(self, z))
         return walls
 
-    def companion_landing(self, origin, z, seat):
-        """Find free ground beside the leader for the companion after a door or a warp."""
+    def companion_landing(self, origin, z, seat, inward=(0, 0)):
+        """Find free ground beside the leader for the companion after a door or a warp. inward: the
+        way into the map from an exit; beside the exit itself a sidestep would lead back out.
+        """
         blocked = self.walls(seat, z)
+        dx, dy = inward
+        for ahead in (2, 1) if dx or dy else ():
+            for side in (2, -2, 1, -1, 0):
+                point = [origin[0]+(dx*ahead+dy*side)*TILE, origin[1]+(dy*ahead+dx*side)*TILE]
+                if clear(point, z, blocked) and visible(origin, point, z, blocked):
+                    return point
         gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
         x, y = origin
         for step in range(gap, 0, -TILE):
@@ -81,6 +100,7 @@ class Roads:
         return origin.copy()
 
     def cross(self, i, obj):
+        """Go through a door or exit, together. False when the friend cannot come now."""
         z = obj['to']
         if self.road_blocked(self.players[i]['region'], z):
             self.stop(i)
@@ -90,16 +110,26 @@ class Roads:
             return
         if any(bars(self, i, obj) for bars in hooks('bars')):
             return
+        seats = self.leaving(i)
+        if seats is None:
+            self.stop(i)
+            return False
         origin = self.players[i]['region']
-        for seat in ([0, 1] if self.solo else [i]):
+        pillion = self.rider_mate(i)  # on the same mount, which goes on (steed_carry)
+        for seat in seats:
             self.stop(seat)
             a = self.players[seat]
+            follows = seat != i and pillion != seat
+            if follows:
+                self.get_off(seat)  # first, for it sets the place beside the mount on the old map
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
-            if seat != i:
-                a['pos'] = self.companion_landing(a['pos'], z, seat)
+            if follows:
+                a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
+            self.arrived[seat] = self.now if follows else -9
+            self.stood_clear[seat] = False
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
-            if z not in self.visited[seat]:
-                self.visited[seat].append(z)
-        for crossed in hooks('crossed'):
-            crossed(self, i, origin, z)
+            self.reach(seat, z)
+        for seat in seats[:1] if self.solo else seats:
+            for crossed in hooks('crossed'):
+                crossed(self, seat, origin, z)

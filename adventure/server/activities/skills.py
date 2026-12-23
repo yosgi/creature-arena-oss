@@ -1,9 +1,9 @@
 """Field skills: a party partner clears small trees, cracked rocks and boulders.
 - Obstacles only block side paths (shortcuts, corners with items, habitats of rare partners),
 never the main road; see field_skills.json and test_skills.py.
-- Cut and smashed obstacles are stored per player and grow back after a game day once the player
-has left the zone.
-- A pushed boulder stays in its new place for good and is shared by both players.
+- Obstacles belong to the map: what one player clears is cleared for both. Trees and rocks grow
+back after a game day once nobody is in the zone; a pushed boulder stays in its new place.
+- An item in a corner is found once, and both players receive one.
 - The server checks skill and distance; web/skills.js only shows the result.
 """
 import json
@@ -98,41 +98,33 @@ class FieldSkills:
     """
 
     def init_skills(self):
-        self.cleared = [{}, {}]  # per player: obstacle id -> time it was cleared (self.now)
+        self.cleared = {}  # obstacle id -> time it was cleared (self.now)
         self.pushed = {}  # shared: boulder id -> new position (x, y)
-        self.caches = [{}, {}]  # per player: obstacle id of a corner item -> time it was taken
+        self.caches = {}  # obstacle id of a corner item -> time it was taken
         self.habitats = {}  # habitat obstacle id -> last time it brought a rare partner
         self.skill_events = [None, None]
-
-    def skill_seat(self, i):
-        # The solo companion uses the player's record, so that she is not stopped by a tree the
-        # player cut.
-        return 0 if self.solo else i
 
     def boulder(self, o):
         return tuple(self.pushed.get(o['id'], (o['x'], o['y'])))
 
-    def under_boulder(self, i, o):
-        """Whether the cell the boulder used to cover has an item this player has not taken (one
-        each, once only).
-        """
-        return o['kind'] == 'strength' and 'reward' in o and o['id'] not in self.caches[i]
+    def under_boulder(self, o):
+        """Whether the cell the boulder used to cover still has its item."""
+        return o['kind'] == 'strength' and 'reward' in o and o['id'] not in self.caches
 
-    def is_open(self, i, o):
+    def is_open(self, o):
         if o['kind'] == 'strength':
             return o['id'] in self.pushed
-        return o['id'] in self.cleared[self.skill_seat(i)]
+        return o['id'] in self.cleared
 
     def walls(self, i, z):
-        """Obstacle cells that block player i in region z (for clear/visible/route)."""
+        """Obstacle cells that block players in region z (for clear/visible/route)."""
         if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
             return ()
-        done = self.cleared[self.skill_seat(i)]
         out = set()
         for o in BY_ZONE[z]:
             if o['kind'] == 'strength':
                 out.add(self.boulder(o))
-            elif o['id'] not in done:
+            elif o['id'] not in self.cleared:
                 out.add((o['x'], o['y']))
         return out
 
@@ -154,7 +146,7 @@ class FieldSkills:
         o = BY_ID[oid]
         p = self.players[i]
         z = p['region']
-        if o['z'] != z or self.is_open(i, o):
+        if o['z'] != z or self.is_open(o):
             return None
         from world.regions import clear, neighbours
         x, y = self.boulder(o)
@@ -187,7 +179,7 @@ class FieldSkills:
             return
         o = BY_ID[oid]
         p = self.players[i]
-        if p['region'] != o['z'] or p.get('battling') or self.is_open(i, o):
+        if p['region'] != o['z'] or p.get('battling') or self.is_open(o):
             return
         x, y = self.boulder(o)
         u, v = center(x, y)
@@ -223,11 +215,13 @@ class FieldSkills:
             self.record(i,
                         say('{name}用怪力推开了{place}的大石头。', name=name, place=self.zone_name(o['z'])))
         else:
-            self.cleared[self.skill_seat(i)][oid] = self.now
+            self.cleared[oid] = self.now
+            if not self.solo and self.players[1-i]['region'] == o['z']:
+                self.notice(1-i, '好友砍开了这里的一棵小树。' if kind == 'cut' else '好友打碎了这里的一块岩石。')
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
         self.notice(i, say('用{name}砍开了小树！', name=name) if form == 'silver_sword'
                     else say(DONE_TEXT[kind], name=name)
-                    + ('下面好像压着什么东西。' if self.under_boulder(i, o) else ''))
+                    + ('下面好像压着什么东西。' if self.under_boulder(o) else ''))
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
 
@@ -298,16 +292,11 @@ class FieldSkills:
 
     def _tick_skills(self):
         here = {p['region'] for p in self.players}
-        for seat in (0, 1):
-            done = self.cleared[seat]
-            if done:
-                # Grow back only after everyone has left the zone, so that nobody gets locked into
-                # a corner.
-                zones = here if self.solo else {self.players[seat]['region']}
-                for oid in [k for k, t in done.items() if self.now-t >= DAY
-                            and BY_ID[k]['z'] not in zones]:
-                    del done[oid]
-            # A corner item can be taken once per player and never comes back.
+        # Grow back only after everyone has left the zone, so that nobody gets locked into a corner.
+        for oid in [k for k, t in self.cleared.items() if self.now-t >= DAY
+                    and BY_ID[k]['z'] not in here]:
+            del self.cleared[oid]
+        # A corner item can be taken once and never comes back.
         for i, p in enumerate(self.players):
             if self.solo and i:
                 continue
@@ -315,19 +304,31 @@ class FieldSkills:
             if not 0 <= z < OUTDOORS or self.fights[i]:
                 continue
             for o in BY_ZONE[z]:
-                if 'reward' not in o or o['id'] in self.caches[i]:
+                if 'reward' not in o or o['id'] in self.caches:
                     continue
                 if cell(p['pos']) == tuple(o['inside']):
-                    self.caches[i][o['id']] = self.now
+                    self.caches[o['id']] = self.now
                     self.give_cache(i, o['reward'], '大石头下面' if o['kind'] == 'strength' else '角落里')
+                    for j in self.team(i)[1:]:
+                        self.share_cache(j, o['reward'])
 
     def give_cache(self, i, reward, where='角落里'):
         item, qty = reward
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from stories.chapter4 import HELD_GAIN
-            return self.notice(i, say('在{where}找到了精灵球 ×{qty}！', where=where, qty=qty)
+            return self.big(i, say('在{where}找到了精灵球 ×{qty}！', where=where, qty=qty)
                                + say(HELD_GAIN, n=qty))
-        self.notice(i, say('在{where}找到了{item}！', where=where, item=self.stow(i, item, qty)))
+        self.big(i, say('在{where}找到了{item}！', where=where, item=self.stow(i, item, qty)))
+
+    def share_cache(self, i, reward):
+        """The friend found something, and there was one for this player too."""
+        item, qty = reward
+        if item == 'balls' and self.ch4_gain_balls(i, qty):
+            from stories.chapter4 import HELD_GAIN
+            return self.big(i, say('好友找到了东西，也分给你：{item}。',
+                                      item=say('{item} ×{qty}', item=ITEM_NAMES[item], qty=qty))
+                               + say(HELD_GAIN, n=qty))
+        self.big(i, say('好友找到了东西，也分给你：{item}。', item=self.stow(i, item, qty)))
 
     def stow(self, i, item, qty):
         """Put items into the bag; each one that does not fit becomes 5 coins (at least 10 in
@@ -365,7 +366,7 @@ class FieldSkills:
         for o in BY_ZONE[z]:
             kind = o['kind']
             x, y = self.boulder(o)
-            opened = self.is_open(i, o)
+            opened = self.is_open(o)
             form = None if opened else self.skill_user(i, kind)
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
                             who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
@@ -376,16 +377,17 @@ class FieldSkills:
                             ball=next((r for r in o.get('reward', [])[:1] if r.startswith('ball')),
                                       None),
                             # An item under a boulder only shows once the boulder is moved.
-                            cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i]
+                            cache=o['inside'] if 'reward' in o and o['id'] not in self.caches
                             and (opened or kind != 'strength') else None))
         events = [e if e and self.now-e[0] < 1.4 and BY_ID[e[1]]['z'] == z else None
                   for e in self.skill_events]
         return dict(obstacles=out, skillEvents=events)
 
     def skill_state(self):
-        return dict(cleared=[sorted([k, t] for k, t in d.items()) for d in self.cleared],
+        # Two equal lists: the save format still has one per player.
+        return dict(cleared=[sorted([k, t] for k, t in self.cleared.items()) for _ in range(2)],
                     pushed=sorted([k, list(v)] for k, v in self.pushed.items()),
-                    caches=[sorted([k, t] for k, t in d.items()) for d in self.caches],
+                    caches=[sorted([k, t] for k, t in self.caches.items()) for _ in range(2)],
                     habitats=sorted([k, t] for k, t in self.habitats.items()))
 
     def load_skills(self, v):
@@ -403,14 +405,22 @@ class FieldSkills:
 
     def _load_skills(self, v):
         valid = _Ids()
-        self.cleared = [{k: t for k, t in d if k in valid}
-                        for d in (v.get('cleared') or [[], []])[:2]]
-        self.caches = [{k: t for k, t in d if k in valid}
-                       for d in (v.get('caches') or [[], []])[:2]]
-        while len(self.cleared) < 2:
-            self.cleared.append({})
-        while len(self.caches) < 2:
-            self.caches.append({})
+        def rows(name):
+            return ([{k: t for k, t in d if k in valid} for d in (v.get(name) or [])[:2]]
+                    + [{}, {}])[:2]
+        # Older saves differ between the two players; what either of them cleared is cleared. In
+        # solo play only the first list counts.
+        seats = [0] if self.solo else [0, 1]
+        cleared, caches = rows('cleared'), rows('caches')
+        for i in seats:
+            for k, t in cleared[i].items():
+                self.cleared[k] = max(t, self.cleared.get(k, t))
+            self.caches.update(caches[i])
+        # An item only one of them had taken is handed to the other, since it is gone now.
+        for i in seats:
+            for k in self.caches.keys()-caches[i].keys():
+                if 'reward' in BY_ID[k]:
+                    self.stow(i, *BY_ID[k]['reward'])
         self.pushed = {k: tuple(xy) for k, xy in v.get('pushed') or []
                        if k in valid and BY_ID[k]['kind'] == 'strength'}
         self.habitats = {k: t for k, t in v.get('habitats') or [] if k in valid}

@@ -65,7 +65,7 @@ export function shop(a,panel) {
   shopUi.shopPanel(a,panel,{send,beep,index})
 }
 export function updateFieldWallet(a) {
-  $('fieldMoney').lastElementChild.textContent=a.coins??0
+  walletPop(a.coins??0)
   const ball=shopUi.ballInfo(a,index), button=$('quickBall')
   const key=ball.kind+'|'+ball.count
   if(button.dataset.ball!==key) {
@@ -81,4 +81,19 @@ export function cycleBall() {
     send('use',['ball',kind])
     beep('notice')
   }
+}
+
+// Money that comes or goes jumps up beside the wallet, so that nobody misses it.
+let shownCoins=null
+function walletPop(coins) {
+  const box=$('fieldMoney')
+  box.lastElementChild.textContent=coins
+  const before=shownCoins
+  shownCoins=[seat,coins]
+  if(!before || before[0]!==seat || before[1]===coins) return
+  const pop=document.createElement('b')
+  pop.className='walletPop'+(coins<before[1]?' less':'')
+  pop.textContent=(coins<before[1]?'−':'+')+Math.abs(coins-before[1])
+  box.parentElement.append(pop)
+  setTimeout(()=>pop.remove(),1900)
 }

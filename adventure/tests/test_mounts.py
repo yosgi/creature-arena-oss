@@ -6,6 +6,7 @@ import json
 import math
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from activities import mount_rules, mounts
@@ -101,6 +102,8 @@ def afloat(f, z, x, y, i=0, a=0):
     p['ride'].update(ph='ride', k=1)
     p['ride'].pop('from')
     p['face'] = facing(a)
+    if not f.solo:
+        f.offline[1-i] = True  # alone at sea; friends wait for each other (test_together_talk)
     if f.solo:
         q = f.players[1]
         q.update(region=z, pos=center(x, y))
@@ -368,6 +371,19 @@ class Crossing(unittest.TestCase):
         self.assertGreater(r['v'], 60)
         self.assertTrue(run(f, 60, axis=(-1, 0), until=lambda: f.players[0]['region'] == ROCK))
 
+    def test_a_friend_ashore_is_waited_for_unless_nobody_is_there(self):
+        f = field()
+        afloat(f, TOWN, 58, 43)
+        put(f, 1, TOWN, 34, 36)
+        f.offline[:] = [False, False]
+        f.pressed_at[1] = f.now
+        run(f, 6, axis=(1, 0))
+        self.assertEqual([TOWN, TOWN], [p['region'] for p in f.players])
+        f.pressed_at[1] = f.now-61
+        self.assertTrue(run(f, 6, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
+        self.assertEqual(SAND, f.players[1]['region'])
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+
     def test_a_closed_story_stays_closed(self):
         f = field()
         f.tide_story['active'] = True
@@ -424,6 +440,27 @@ class Together(unittest.TestCase):
         self.assertEqual(1, f.players[1]['ride']['seat'])
         return f
 
+    def test_both_reach_the_island_side_by_side(self):
+        """The first crossing lands on the island even with the bank nearer, on two cells."""
+        f = self.pair()
+        f.flags[LAPRAS] = '1'
+        for x in range(34, 48):
+            for y in range(27, 37):
+                if any(f.on_island(center(*spot)) for spot in [f.land_spot(0, center(x, y))] if spot):
+                    break
+            else:
+                continue
+            break
+        else:
+            self.fail('no water beside the island')
+        for i in (0, 1):
+            f.players[i].update(region=LAKE, pos=center(x, y))
+            f.players[i]['ride']['at'] = center(x, y)
+        f.mount_off(0)
+        landed = [tuple(f.players[i]['ride']['to']) for i in (0, 1)]
+        self.assertNotEqual(*landed)
+        self.assertTrue(all(f.on_island(at) for at in landed), landed)
+
     def test_a_friend_sits_behind_and_rides_across(self):
         f = self.pair()
         self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))
@@ -460,12 +497,88 @@ class Together(unittest.TestCase):
         run(f, 3, i=1, axis=(1, 0))
         self.assertGreater(f.players[1]['pos'][0]-x, 60)
 
-    def test_the_dragon_carries_one_trainer(self):
+    def test_the_dragon_carries_both_trainers(self):
         f = field(form='gyarados')
         put(f, 0, TOWN, 26, 37)
         put(f, 1, TOWN, 25, 37)
         ride(f)
-        self.assertIsNone(f.join_offer(1))
+        self.assertIn(['join', '', 'gyarados'], f.mount_view(1)['mount']['do'])
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.3)
+        run(f, 1, axis=(1, 0))
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+
+    def swap(self, f, i):
+        f.act(i, 'interact', {'ride': 'swap'})
+
+    def test_riders_change_seats_while_it_stands_still(self):
+        f = self.pair()
+        run(f, 1, axis=(1, 0))
+        self.swap(f, 1)
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])  # still moving
+        run(f, 4)
+        self.assertIn(['swap', '', 'lapras'], f.mount_view(1)['mount']['do'])
+        self.assertNotIn(['swap', '', 'lapras'], f.mount_view(0)['mount']['do'])
+        self.swap(f, 0)  # only the rear rider can ask for it
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])
+        # Pressed twice, and by both in the same tick: they change once.
+        for i in (1, 1, 0):
+            self.swap(f, i)
+        self.assertEqual([1, 0], [p['ride']['seat'] for p in f.players])
+        x = f.players[0]['pos'][0]
+        run(f, 1.5, axis=(1, 0))
+        self.assertAlmostEqual(x, f.players[0]['pos'][0], delta=4)
+        run(f, 2, i=1, axis=(1, 0))
+        self.assertGreater(f.players[0]['pos'][0], x+40)
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+
+    def test_the_mount_stays_its_owners_after_a_change_of_seats(self):
+        f = self.pair()
+        self.swap(f, 1)
+        r = f.players[1]['ride']
+        self.assertEqual((0, 0), (r['seat'], r['of']))
+        run(f, 1)
+        self.assertIs(r, f.players[1]['ride'])  # it is not in the driver's team
+        f.act(1, 'interact', {'ride': 'off'})
+        run(f, 1)
+        self.assertEqual([None, None], [p.get('ride') for p in f.players])
+        self.assertEqual('lapras', f.players[0]['moor']['form'])
+        self.assertNotIn('moor', f.players[1])
+        # When the owner releases it, both are put ashore.
+        f = self.pair()
+        self.swap(f, 1)
+        f.books[0][f.players[1]['ride']['n']]['released'] = 1
+        run(f, .2)
+        self.assertEqual([None, None], [p.get('ride') for p in f.players])
+
+    def test_no_change_of_seats_while_the_front_rider_is_busy_or_gone(self):
+        f = self.pair()
+        f.offline[0] = True
+        self.swap(f, 1)
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+        f.offline[0] = False
+        f.panel[0] = ('meadow', 1)
+        self.swap(f, 1)
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+
+    def test_changed_seats_survive_a_reload(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(Path(folder))
+            f = r.game.field
+            f.tide_story['active'] = False
+            f.panel[:] = [None, None]
+            give(f, 0, 'lapras')
+            put(f, 0, TOWN, 26, 37)
+            put(f, 1, TOWN, 25, 37)
+            ride(f)
+            f.act(1, 'interact', {'ride': 'join'})
+            run(f, 1.3)
+            self.swap(f, 1)
+            self.assertEqual(0, f.players[1]['ride']['seat'])
+            r.save()
+            back = restored(r.path).game.field
+            self.assertEqual([1, 0], [p['ride']['seat'] for p in back.players])
+            self.assertEqual(0, back.players[1]['ride']['of'])
 
     def test_a_solo_companion_always_comes_along(self):
         for form in WATER:
@@ -491,6 +604,9 @@ class NeverStuck(unittest.TestCase):
         n = f.players[0]['ride']['n']
         f.act(0, 'team', ['box', n])
         run(f, .2)
+        self.assertIn('ride', f.players[0], 'a story partner comes from the box too')
+        f.books[0][n].pop('bond')
+        run(f, .2)
         self.assertNotIn(n, f.party[0])
         self.dry(f)
         self.assertIn('岸', f.notices[0][1])
@@ -500,6 +616,7 @@ class NeverStuck(unittest.TestCase):
         put(f, 0, SAND, 25, 42)
         run(f, .3)
         self.assertEqual((25, 42), cell(f.players[0]['pos']))
+        f.books[0][f.party[0][-1]].pop('bond')
         f.act(0, 'team', ['box', f.party[0][-1]])
         run(f, .3)
         self.dry(f)
@@ -618,7 +735,7 @@ class Encounters(unittest.TestCase):
                 if m.get('water'):
                     f.take(m)
 
-    def test_finds_are_once_per_player_and_kept(self):
+    def test_finds_are_once_for_both_and_kept(self):
         f = field()
         afloat(f, TOWN, 30, 43)
         run(f, .1)
@@ -629,8 +746,10 @@ class Encounters(unittest.TestCase):
         self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[0]['bait'])
         self.assertIsNotNone(f.keepsake(0, 'sea_tide_bottle'))
         self.assertNotIn('tide_bottle', f.mount_view(0)['mount']['finds'])
-        self.assertIn('tide_bottle', [q['id'] for q in f.sea_finds(1)]
-                      if f.players[1]['region'] == TOWN else ['tide_bottle'])
+        # Gone from the water for the friend too, who received the same.
+        self.assertIn('sea:tide_bottle', f.seen[1])
+        self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[1]['bait'])
+        self.assertIsNotNone(f.keepsake(1, 'sea_tide_bottle'))
 
     def test_fishing_from_its_back(self):
         f = field()

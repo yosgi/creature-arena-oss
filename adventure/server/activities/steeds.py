@@ -6,7 +6,7 @@ Extra fields of p['ride'] on land:
 rear  number of times it reared after a hard stop; hop [number, x0, y0, x1, y1, duration] while
 jumping; jumps on this ride
 ball  1 when it came out of a ball, because there was no room to run up; lent borrowed from Suzuno
-(1-3 step of the lesson, 4 free ride), see stories/reins.py
+(1-3 step of the lesson, 4 free ride), see stories/reins.py. Both trainers can have one each.
 It uses the same clear / walls as walking, so a rider reaches exactly what a walker can; the
 landing cell of a jump has to be reachable too.
 """
@@ -204,7 +204,7 @@ class Steeds:
             taken.append(q['pos'])
             self.steed_then[seat] = None
             if moor and gone['seat'] == 0:
-                q['moor'] = self.steed_wait(gone, at, q['pos'])
+                self.moor_owner(seat, gone)['moor'] = self.steed_wait(gone, at, q['pos'])
         self.want_save = True
 
     def steed_wait(self, r, at, pos):
@@ -258,7 +258,6 @@ class Steeds:
             if why is None:
                 # Getting off moves the rider a little, so do not measure the distance to the
                 # signpost again.
-                self.steed_end(i, False)
                 self.warp_go(i, value)
             elif why:
                 self.notice(i, why)
@@ -313,6 +312,7 @@ class Steeds:
         go(i)
         if p['region'] == old:
             r['v'] = 0
+            self.exit_used[i] = None
             return
         z = p['region']
         door = next((g for g in GATES[z] if g['to'] == old
@@ -323,7 +323,7 @@ class Steeds:
         r.pop('hop', None)
         if mate is not None:
             q = self.players[mate]
-            if not self.solo:
+            if not self.solo and q['region'] != z:  # an exit takes both along by itself
                 go(mate)
             if q['region'] == z:
                 q['ride'].update(z=z, at=list(r['at']), a=r['a'])
@@ -430,6 +430,13 @@ class Steeds:
             v = self.steed_step(i, r, a, v, walls, dt, want)
         r['v'] = round(v, 1)
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
+        door = v and self.stepped_out(i, z, p['pos'])
+        if door:
+            if r.get('lent'):
+                self.sea_say(i, 'lent', '它回头朝铃野那边看了看，不肯走远。', 5)
+            else:
+                self.steed_carry(i, lambda seat: self.cross(seat, door))
+            return
         self.reins_tick(i, r)
 
     def steed_follow(self, i, r, walls, dt):
@@ -615,12 +622,13 @@ class Steeds:
         n = r.get('n')
         if type(n) is not int:
             return
-        total = self.steed_far.get((i, n), 0)+d/TILE
+        of = r.get('of', i)
+        total = self.steed_far.get((of, n), 0)+d/TILE
         if total >= 10:
-            mon = self.books[i][n]
+            mon = self.books[of][n]
             mon['ridden'] = mon.get('ridden', 0)+10
             total -= 10
-        self.steed_far[i, n] = total
+        self.steed_far[of, n] = total
 
     def steed_load(self, i, r):
         """Loading a save made on horseback: stay mounted at the same place if it still fits; a
@@ -641,6 +649,8 @@ class Steeds:
         if r['ph'] != 'ride' or self.steed_then[i] or r.get('hop'):
             return []
         out = [['off', '', 'land']]
+        if self.swap_offer(i):
+            out.append(['swap', '', 'land'])
         if r['v'] <= 20:
             out.append(['pet', '', r['form']])
         elif r['seat']:

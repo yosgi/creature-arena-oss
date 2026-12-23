@@ -182,6 +182,8 @@ class ImmediateSave(unittest.TestCase):
     def test_door_triggers_save(self):
         f = self.f
         gate = next(g for g in GATES[TOWN] if g['kind'] == 'door')
+        f.panel[:] = [None, None]
+        f.players[1]['pos'] = list(f.players[0]['pos'])
         self.t += 2
         f.cross(0, gate)
         self.assertTrue(self.r.autosave())

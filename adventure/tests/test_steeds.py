@@ -89,6 +89,21 @@ class Riding(unittest.TestCase):
             self.assertTrue(clear(f.players[i]['pos'], RANCH, f.walls(i, RANCH)))
         self.assertEqual('rapidash', f.players[0]['moor']['form'])
 
+    def test_a_friend_on_a_horse_of_their_own_lands_beside_the_leader(self):
+        for to in {g['to'] for g in GATES[RANCH]}:
+            f = horse(solo=False)
+            steed(f, 1)
+            put(f, 1, RANCH, 28, 34)
+            up(f, 1)
+            door = next(g for g in GATES[RANCH] if g['to'] == to)
+            f.pressed_at[:] = [f.now]*2
+            f.gate_open = lambda *a: True
+            f.players[0]['pos'] = f.players[1]['pos'].copy()
+            f.cross(0, door)
+            self.assertEqual([to, to], [p['region'] for p in f.players])
+            self.assertLess(math.dist(f.players[0]['pos'], f.players[1]['pos']), 100)
+            self.assertTrue(clear(f.players[1]['pos'], to, f.walls(1, to)))
+
     def test_a_hard_stop_rears_and_a_soft_one_does_not(self):
         f = horse(at=(28, 37))
         r = up(f)
@@ -517,7 +532,7 @@ class Together(unittest.TestCase):
                 run(f, 1.5)
                 self.assertEqual(MEADOW if ok else RANCH, f.players[1]['region'])
                 self.assertEqual(ok, not f.players[1].get('ride'))
-                self.assertTrue(f.players[0].get('ride'))
+                self.assertEqual(ok, not f.players[0].get('ride'))  # both go
                 gone += ok
         self.assertGreater(gone, 3)
 
@@ -549,6 +564,24 @@ class Together(unittest.TestCase):
         off(f)
         self.assertIsNone(f.players[1].get('ride'))
         self.assertGreater(math.dist(f.players[0]['pos'], f.players[1]['pos']), 14)
+
+    def test_changing_seats_on_land(self):
+        f, r = self.pair()
+        self.assertIn(['swap', ''], does(f, 1))
+        self.assertNotIn(['swap', ''], does(f, 0))
+        f.act(1, 'interact', {'ride': 'swap'})
+        self.assertIs(r, f.players[1]['ride'])
+        self.assertEqual([1, 0], [p['ride']['seat'] for p in f.players])
+        x = r['at'][0]
+        n = r['n']
+        run(f, 3, i=1, axis=(-1, 0))
+        self.assertLess(r['at'][0], x-100)
+        run(f, 3, i=1, axis=(1, 0))
+        self.assertGreater(f.books[0][n].get('ridden', 0), 0)  # counted for its owner
+        run(f, 2)
+        off(f, 1)
+        self.assertIsNone(f.players[0].get('ride'))
+        self.assertEqual('rapidash', f.players[0]['moor']['form'])
 
     def test_the_friend_rides_through_the_road_too(self):
         f, r = self.pair()
@@ -651,11 +684,16 @@ class Lesson(unittest.TestCase):
             # ridden away, so no second one is drawn at its place
             self.assertNotIn(STEED, self.ids(f))
             if not solo:
-                f.act(1, 'interact', {'ride': 'join'})
-                run(f, 1.5)
-                self.assertEqual('ride', f.players[1]['ride']['ph'])
+                # The friend beside sets off at the same time, on a horse of their own.
+                self.assertEqual((0, 1), (f.players[1]['ride']['seat'], f.players[1]['ride']['lent']))
+                self.assertNotEqual(r['at'], f.players[1]['ride']['at'])
+                self.assertIsNone(f.join_offer(1))
             self.lap(f)
             self.assertGreaterEqual(r['jumps'], 1)
+            if not solo:
+                # Watching teaches nothing: the reins are for the one who rode.
+                self.assertNotIn('reins', f.seen[1])
+                self.lap(f, 1)
             for i in ((0,) if solo else (0, 1)):
                 self.assertIn('reins', f.seen[i])
                 self.assertIsNone(f.players[i].get('ride'))
@@ -664,6 +702,8 @@ class Lesson(unittest.TestCase):
                 self.assertIn('缰绳', point['text'])
                 self.assertTrue(f.keepsake(i, 'reins'))
             f.panel[:] = [None, None]
+            f.reins_give(0)
+            self.assertIsNone(f.panel[0])  # only once
             run(f, 24)
             self.assertIn(STEED, self.ids(f))
             self.assertIn(TEACHER, self.ids(f))  # she is still watching nearby
@@ -701,13 +741,32 @@ class Lesson(unittest.TestCase):
         self.assertEqual(RANCH, f.players[0]['region'])
         self.assertIn('不肯走远', f.notices[0][1])
 
-    def test_one_horse_one_lesson_at_a_time(self):
+    def test_a_friend_who_comes_later_gets_the_second_horse(self):
         f = self.start(False)
+        put(f, 1, RANCH, 40, 40)
         self.talk(f)
+        run(f, 1.6)
+        self.assertIsNone(f.players[1].get('ride'))
+        run(f, 1, axis=(-1, 0))
         put(f, 1, RANCH, 27, 32)
-        self.assertEqual([], self.talk(f, cmd=None, i=1)['buttons'])
+        self.assertIn('还有一匹', self.talk(f, i=1)['text'])
+        run(f, 1.6)
+        self.assertEqual([1, 1], [p['ride']['lent'] for p in f.players])
+
+    def test_a_friend_who_can_ride_already_sits_behind_the_pupil(self):
+        f = self.start(False)
+        f.seen[1]['reins'] = '收到了'
+        self.talk(f)
+        run(f, 1.6)
+        self.assertIsNone(f.players[1].get('ride'))
+        put(f, 1, RANCH, 24, 33)
+        self.assertEqual([], f.reins_panel(1, STEED, 1)['buttons'])
         f.reins_resolve(1, TEACHER, 'ride')
         self.assertIsNone(f.players[1].get('ride'))
+        self.assertEqual(0, f.join_offer(1))
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.5)
+        self.assertFalse(f.swap_offer(1))
 
     def test_the_friend_without_the_badge_sees_nobody(self):
         f = self.start(False, won=(0,))

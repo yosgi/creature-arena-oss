@@ -72,17 +72,17 @@ body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px,max(4
 }
 
 /* Ordinary notices use the same spring easing in both directions. */
-#catchReward .cr-card, #signCard, #haulCard, #evoCeremony {
+.catchCard .cr-card, #signCard, #haulCard, #evoCeremony {
   transition:translate .24s cubic-bezier(.4,0,.75,.35), scale .24s ease-in, opacity .24s ease-in;
 }
-#catchReward.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open {
+.catchCard.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open {
   animation:none;
   transition:translate .36s cubic-bezier(.2,1.12,.35,1), scale .36s cubic-bezier(.2,1.12,.35,1), opacity .22s ease-out;
 }
 #reelGame { display:block; visibility:hidden; opacity:0; translate:var(--popup-back) 0; scale:.98; pointer-events:none; transition:translate .24s ease-in, opacity .24s ease-in, visibility 0s .24s }
 #reelGame.show { visibility:visible; opacity:1; translate:0 0; scale:1; pointer-events:auto; animation:none; transition:translate .28s cubic-bezier(.2,1.12,.35,1), opacity .2s, visibility 0s }
 @starting-style {
-  #catchReward.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open, #reelGame.show { translate:var(--popup-from) 0; scale:.96; opacity:0 }
+  .catchCard.show .cr-card, #signCard.show, #haulCard.show, #evoCeremony.open, #reelGame.show { translate:var(--popup-from) 0; scale:.96; opacity:0 }
 }
 
 /* A fixed split gives each player a full half-screen viewport. Use its width,
@@ -99,11 +99,6 @@ body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,660px) }
 #fieldSheet #shop .itemRow small { font-size:13px; line-height:1.38 }
 #fieldSheet #shop .itemRow button { flex:none; width:84px; font-size:14px }
 #fieldSheet #receipt { margin-top:6px; min-height:18px; line-height:1.35 }
-#fieldSheet[open]:has(#point) { width:min(91vw,600px) }
-body[data-half] #fieldSheet[open]:has(#point) { width:min(45vw,600px) }
-#fieldSheet #point { padding:4px }
-#fieldSheet #point p { margin:6px 0; padding:10px 12px; line-height:1.72 }
-#fieldSheet #point .pointButtons button { min-height:42px }
 #ui > .dialog.card:has(.popup-pages:not([hidden])) { display:flex; flex-direction:column; gap:7px; overflow:hidden }
 #ui > .dialog.card:has(.popup-pages:not([hidden])) > button { align-self:flex-end }
 html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { display:none }
@@ -126,7 +121,6 @@ html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { displa
   #ui[data-kind=wildResult] .battle-result #ok { min-height:38px; padding:5px }
   #ui[data-kind=wildResult] .battle-result .wallet { margin:0 }
   #ui[data-kind=wildResult] .shareRule { margin:0; font-size:12px; line-height:1.4 }
-  #fieldSheet #point p { padding:6px 8px; line-height:1.6 }
   #fieldSheet #shop .itemRow { min-height:58px; padding:5px 0 }
 }
 @media(max-height:530px) {
@@ -150,7 +144,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet:has(.storyDialogue) #closeSheet,
 #fieldSheet:has(.storyDialogue) > .popup-pages { display:none!important }
 #fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
-#fieldSheet #point.storyDialogue, #fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
+#fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
 .storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
 #fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; line-height:1.35 }
 #fieldSheet .storyDialogue header canvas { width:48px; height:48px; margin:0 }

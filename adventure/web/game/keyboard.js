@@ -5,11 +5,12 @@ import * as field from '../field.js'
 import * as pad from '../pad.js'
 import * as ceremony from '../ceremony.js'
 import { couchHost, $, pause, ui } from './page.js'
-import { state } from './session.js'
+import { state, present } from './session.js'
 import { beep } from './sound.js'
 import { pressed, stepAt, steer } from './walking.js'
 import { battleKeyDown } from './arena.js'
 import { tapIf } from './controller.js'
+import { takePhoto } from './photo.js'
 
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
 const MENU_KEYS = { l: 'bag', b: 'bag', j: 'journal', m: 'map' }
@@ -50,11 +51,42 @@ function menuKey(e, k, root) {
   } else return false
   return true
 }
+// The rows of a talk are held (choices.js), so their keys are followed all the time.
+const talkHeld = { a: false, b: false, x: false, y: false }
+// The keys while a reward card covers a dialogue; no other key reaches the page behind it.
+export function cardKey(card, k) {
+  const confirm = ['e', ' ', 'enter'].includes(k)
+  if (k === 'escape' || confirm && !card.open) return void field.dismissReward(false)
+  if (!card.open) return
+  const buttons = [...card.querySelectorAll('button')], at = buttons.indexOf(document.activeElement)
+  const step = ['arrowright', 'arrowdown', 'd', 's'].includes(k) ? 1 : ['arrowleft', 'arrowup', 'a', 'w'].includes(k) ? -1 : 0
+  if (step) buttons[(Math.max(at, 0) + step + buttons.length) % buttons.length]?.focus()
+  else if (confirm) buttons[Math.max(at, 0)]?.click()
+}
+function talkHold(k, down, fresh = false) {
+  const key = { e: 'a', ' ': 'a', enter: 'a', q: 'b', y: 'y', f: 'x' }[k]
+  if (key) talkHeld[key] = down
+  if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
+}
+// In couch play a key may be the other player's; padInput knows whose it is.
+for (const kind of ['keydown', 'pointerdown']) {
+  addEventListener(kind, () => { if (kind !== 'keydown' || !couchHost()) present() }, true)
+}
+// Keys let go while another window has the focus are never reported.
+addEventListener('blur', () => {
+  for (const key in talkHeld) talkHeld[key] = false
+  if (!couchHost()) field.holdChoice(null)
+})
 window.onkeydown = (e) => {
   // In couch play the host distributes all keys to the two players first. "Continue" on the
   // evolution screen takes the focus into this page; handling evolution before this would swallow
   // both players' keys for good.
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
+  // The camera works everywhere in the game, also while reading or fighting.
+  if (e.code === 'KeyP' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (!e.repeat) takePhoto()
+    return
+  }
   if (ceremony.active()) {
     // Evolution: the confirm key reveals first, then continues; no other key reaches the field.
     const k = e.key.toLowerCase()
@@ -69,13 +101,18 @@ window.onkeydown = (e) => {
   if (battleKeyDown(e, k)) return
   // The reward card comes before the dialogue, which the styles hide while the card shows (same
   // order as controllers).
-  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && document.querySelector('#catchReward.show')) {
+  if (field.storyActive() && field.rewardOpen()) {
     e.preventDefault()
-    if (!e.repeat) field.dismissReward(false)
+    if (!e.repeat) cardKey($('catchReward'), k)
     return
   }
+  talkHold(k, true, !e.repeat)
+  if (field.choosing()) return e.preventDefault()
   if (field.storyActive()){
-    e.preventDefault();if(!e.repeat)field.storyKey(k);return
+    e.preventDefault()
+    // Holding the key reads on.
+    if (!e.repeat || ['e',' ','enter'].includes(k) && field.readsOn() && field.talkNext()) field.storyKey(k)
+    return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
       !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) {
@@ -100,8 +137,10 @@ window.onkeydown = (e) => {
         if (k === 'escape') tapIf('cutLine')
         else field.reelTap(k)
       }
+      return
     }
-    return
+    // Whoever helps a friend can still walk away.
+    if (!field.reelHelping()) return
   }
   if ((k === ' ' || k === 'e' || k === 'enter') && tapIf('reel', e.repeat)) {
     e.preventDefault()
@@ -125,9 +164,15 @@ window.onkeydown = (e) => {
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+    if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
+    else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
+    return
+  }
+  // A friend's minigame waits for an answer: no.
+  if ((k === 'q' || k === 'escape') && !e.repeat && !ui.querySelector('dialog[open]') && tapIf('passTown')) {
+    e.preventDefault()
     return
   }
   // Sneaking and changing balls have keys too.
@@ -159,6 +204,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
+  if (!couchHost()) talkHold(e.key.toLowerCase(), false)
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
   if (pressed[k]) {

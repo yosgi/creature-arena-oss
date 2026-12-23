@@ -4,12 +4,13 @@ import math
 from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
 from creatures.field_data import FORMS
 from field.movement import direction
+from field.together import WAITING_KINDS
 from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
                            ZONES, Z, center, clear, neighbours, route, visible)
 
-# Evidence of which each trainer finds one half, by room id.
+# Evidence in two halves, one for each trainer, by room id.
 CLUE_HALVES = {
     'room.lighthouse': ('合照里的救援船，船头有一道白漆。', '灯塔值班表上，最后一班没有签退。'),
     'room.wreck_hold': ('船头的白漆下刻着救援队的编号。', '航海钟停在六点十分，和灯塔的日志一致。'),
@@ -108,12 +109,38 @@ class Interactions:
         if self.paths[i]:
             self.walk_to[i] = (dest, target)
 
+    def find_clue(self, i, room, note, clue):
+        """Two trainers each hold half of the evidence, and one of them finds it for both. In the
+        same room they tell each other; a friend elsewhere gets their half on its own. Alone, you
+        read both halves.
+        """
+        # The key holds the stable room id; saves.py migrates older numeric keys such as
+        # evidence:16.
+        known = 'evidence:'+room
+        beside = self.witnesses(i)
+        new = [seat for seat in beside if seat == i or known not in self.seen[seat]]
+        for seat in self.team(i):
+            if seat != i and known in self.seen[seat]:
+                continue
+            half = '\n'.join(clue) if self.solo else clue[seat]
+            self.seen[seat][known] = half
+            self.record(seat, half)
+            if seat not in beside:
+                self.big(seat, half)
+        rows = (tuple(('旁白', half) for half in clue) if self.solo
+                else tuple(('AB'[seat], clue[seat]) for seat in beside))
+        for seat in new:
+            self.tell(seat, (('旁白', note), *rows), '旁白', both=False)
+        self.want_save = True
+
     def arrive(self, i):
         p = self.players[i]
         dest, (kind, obj) = self.walk_to[i]
         self.stop(i)
         if math.dist(p['pos'], dest) > 2:
             return
+        if kind in WAITING_KINDS and self.mate_fights(i):
+            return self.think_of_friend(i)
         if kind == 'spot':
             return self.inspect(i, obj)
         if kind == 'sign':
@@ -135,23 +162,17 @@ class Interactions:
             p['face'] = 4 if kind == 'counter' else direction(x*TILE+12-dest[0], y*TILE+12-dest[1])
             return self.life.speak(self, i, obj, kind == 'counter')
         if kind == 'prop':
-            return self.notice(i, obj)
+            return self.share(i, obj)
         if kind == 'inspect':
-            self.finds[i].add(obj)
+            self.find(i, obj)
             p['face'] = 4
             if any(search(self, i, obj) for search in hooks('search')):
                 return
             note = ROOMS[obj-OUTDOORS][6]
             clue = CLUE_HALVES.get(REGION_IDS[obj])
             if clue:
-                # Two players each hold half of the evidence. Alone, you read both halves.
-                extra = '\n'.join(clue) if self.solo else clue[i]
-                # The key holds the stable room id; saves.py migrates older numeric keys such as
-                # evidence:16.
-                self.seen[i]['evidence:'+REGION_IDS[obj]] = extra
-                self.record(i, extra)
-                note += '\n'+extra
-            return self.notice(i, note)
+                return self.find_clue(i, REGION_IDS[obj], note, clue)
+            return self.share(i, note)
         z, x, y = obj
         u, v = center(x, y)
         p['face'] = direction(u-dest[0], v-dest[1])
@@ -168,10 +189,10 @@ class Interactions:
         nearby = [m for m in self.local[z].values() if m['down'] <= self.now and
                   math.dist(m['pos'], dest) < 285 and visible(m['pos'], dest, z)]
         if not nearby:
-            return self.notice(i, {'T': '树叶沙沙响，什么也没掉下来。',
-                                   'R': '石头下有一道浅浅的爪印。'}.get(kind, '水下闪过一道银光。'))
+            return self.share(i, {'T': '树叶沙沙响，什么也没掉下来。',
+                                  'R': '石头下有一道浅浅的爪印。'}.get(kind, '水下闪过一道银光。'))
         m = min(nearby, key=lambda m: math.dist(m['pos'], dest))
         a, b = m['pos']
         self.run(m, dest[0]-a, dest[1]-b, 68)
         m.update(until=self.now+max(0, math.dist(m['pos'], dest)-28)/68, next=self.now+5)
-        self.notice(i, say('{mon}听到了动静！', mon=FORMS[m['key']]))
+        self.share(i, say('{mon}听到了动静！', mon=FORMS[m['key']]))

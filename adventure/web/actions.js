@@ -74,11 +74,11 @@ export function interactCandidate(pick) {
   return { act: 'interact', d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
 
-// Wild target { d, reach, down, mine, rate, reason, empty } to candidate.
+// Wild target { d, reach, down, rate, reason, empty } to candidate.
 export function wildCandidate(t) {
   if (!t) return null
   const throwable = !!t.rate && !t.empty
-  const live = !!t.reach && (t.down ? !!t.mine && throwable : true)
+  const live = !!t.reach && (!t.down || throwable)
   return { act: t.down ? 'throw' : 'challenge', d: t.d, front: t.front, tier: 2, closest: !!t.down && live,
     alt: !t.down && throwable && !t.reason ? 'throw' : null, alone: !live }
 }
@@ -136,6 +136,15 @@ export function spotPrompt(label) {
 const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
 const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
 export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
+// Width of that hint with its background.
+export function overheadWidth(c, text, size) {
+  const [main, detail = ''] = text.split('\n')
+  c.font = 'bold ' + size + 'px system-ui'
+  const w = c.measureText(main).width
+  if (!detail) return w + 12
+  c.font = Math.round(size * .86) + 'px system-ui'
+  return w + 18 + c.measureText(detail).width
+}
 export function drawOverhead(c, text, x, y, color, size) {
   const [main, detail = ''] = text.split('\n'), big = 'bold ' + size + 'px system-ui', small = Math.round(size * .86) + 'px system-ui'
   c.font = big

@@ -11,10 +11,6 @@ msgstr "Bellamy's Rapidash"
 msgid "骑上去"
 msgstr "Climb on"
 
-#: server/stories/reins.py
-msgid "先不了"
-msgstr "Not yet"
-
 #. said by 旁白
 #: server/stories/reins.py
 msgid "烈焰马把鼻子凑过来闻了闻，鬃毛上的火暖烘烘的，一点也不烫。"
@@ -61,6 +57,29 @@ msgstr "Watch the flag! Don't be scared once you're running. It's steadier than 
 
 #. said by 铃野
 #: server/stories/reins.py
+msgid "你那位好友已经跑出去啦！别急，我还有一匹。"
+msgstr "Your friend's already off! Don't worry, I've got another one."
+
+#. said by 旁白
+#: server/stories/reins.py
+msgid "她吹了声口哨。另一匹烈焰马从草坡那头跑过来，绕着你转了半圈。"
+msgstr "She whistles. A second Rapidash runs over from the far slope and trots half a circle around you."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "两面旗子，跑一圈回来，到我跟前一松手。追上去！"
+msgstr "Two flags, one lap, then let go right in front of me. After them!"
+
+#: server/stories/reins.py
+msgid "骑上去追"
+msgstr "Mount up and catch up"
+
+#: server/stories/reins.py
+msgid "等一下再来"
+msgstr "Come back later"
+
+#. said by 铃野
+#: server/stories/reins.py
 msgid "赢了我，就想这么走啦？来，它从刚才起就一直盯着你。"
 msgstr "You beat me, and you think you can just walk off? Come here. It's been staring at you all this time."
 
@@ -83,17 +102,23 @@ msgstr "Two flags, one lap, and back here. When you reach me, just let go. Off y
 msgid "骑上去试试"
 msgstr "Hop on and try"
 
+#. said by 旁白
 #: server/stories/reins.py
-msgid "等一下再来"
-msgstr "Come back later"
+msgid "她吹了声口哨。另一匹烈焰马从草坡那头跑了过来。"
+msgstr "She whistles. A second Rapidash comes running over from the far slope."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "两个人，两匹马，谁也别光看着。两面旗子，跑一圈回来，到我跟前一松手。去吧！"
+msgstr "Two of you, two horses, and nobody just watches. Two flags, one lap, then let go right in front of me. Off you go!"
+
+#: server/stories/reins.py
+msgid "一人一匹，出发"
+msgstr "One each. Let's go!"
 
 #: server/stories/reins.py
 msgid "朝西边的旗子跑！"
 msgstr "Ride to the west flag!"
-
-#: server/stories/reins.py
-msgid "朝西边的旗子跑！好友也可以坐到后面来。"
-msgstr "Ride to the west flag! Your friend can sit behind you too."
 
 #: server/stories/reins.py
 msgid "跳得漂亮！再去南边那面旗子。"

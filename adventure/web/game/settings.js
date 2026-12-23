@@ -2,9 +2,11 @@
 import { tr } from '../i18n.js'
 import * as pad from '../pad.js'
 import { couchSeat, couchHost, $ } from './page.js'
+import { state } from './session.js'
 import { TV_LABEL, tvPref, setTv } from './tv_mode.js'
 import { enabled, audio, beep, music, setMusic } from './sound.js'
 import { engine } from './arena.js'
+import * as timing from './timing.js'
 import { reset } from './connection.js'
 import { languageRow, fillLanguages } from './language_choice.js'
 
@@ -20,7 +22,8 @@ function fillPrefs(box) {
     '<div class="prefRow"><span>' + tr('音量') + ' <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="' + tr('音量减小') +
     '">－</button><button id="volUp" aria-label="' + tr('音量增大') + '">＋</button></div></section><section class="prefGroup"><h4>' + tr('显示') +
     '</h4><div class="prefRow"><span>' + tr('电视模式') + '</span><button id="prefTv">' + TV_LABEL[tvPref()] +
-    '</button></div>' + (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('语言') + '</span>' + languageRow() + '</div>') +
+    '</button></div>' + (state?.scene.kind === 'field' ? '<div class="prefRow"><span>' + tr('战斗按键时机') + '</span><button id="prefTiming">' + timing.MODES[timing.mode()] + '</button></div>' : '') +
+    (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('语言') + '</span>' + languageRow() + '</div>') +
     '</section><section class="prefGroup"><h4>' + tr('冒险') + '</h4><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
     '</span><button id="prefLeave">' + tr('返回标题') + '</button></div><section id="prefLeaveAsk" hidden><p>' +
     (couchSeat ? tr('结束本地双人冒险并返回标题？') : tr('结束冒险并返回标题？')) + '</p><div class="prefRow"><button id="prefLeaveCancel">' + tr('取消') +
@@ -48,6 +51,11 @@ function fillPrefs(box) {
     const order = ['auto', 'on', 'off']
     setTv(order[(order.indexOf(tvPref()) + 1) % 3])
     refreshPrefs()
+  }
+  if ($('prefTiming')) $('prefTiming').onclick = () => {
+    const order = Object.keys(timing.MODES), next = order[(order.indexOf(timing.mode()) + 1) % order.length]
+    timing.setMode(next)
+    $('prefTiming').textContent = timing.MODES[next]
   }
   $('prefLeave').onclick = () => {
     $('prefLeaveAsk').hidden = false

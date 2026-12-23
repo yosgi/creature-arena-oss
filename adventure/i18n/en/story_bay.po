@@ -232,6 +232,10 @@ msgid "剪断绳子"
 msgstr "Cut the ropes"
 
 #: server/stories/bay_data.py
+msgid "剪断"
+msgstr "Cut"
+
+#: server/stories/bay_data.py
 msgid "剪断了西滩的绳子，三只小鲤鱼王跳回了水里。"
 msgstr "We cut the ropes on West Beach, and three little Magikarp leapt back into the water."
 
@@ -240,12 +244,28 @@ msgid "撬开笼子"
 msgstr "Open the cage"
 
 #: server/stories/bay_data.py
+msgid "撬开"
+msgstr "Pry open"
+
+#: server/stories/bay_data.py
+msgid "笼子"
+msgstr "cage"
+
+#: server/stories/bay_data.py
 msgid "撬开了断桅下的铁笼，两只小鲤鱼王游了出来。"
 msgstr "We forced open the iron cage under the broken mast, and two little Magikarp swam out."
 
 #: server/stories/bay_data.py
 msgid "搬开石头"
 msgstr "Move the stones"
+
+#: server/stories/bay_data.py
+msgid "搬开"
+msgstr "Move"
+
+#: server/stories/bay_data.py
+msgid "石头"
+msgstr "stones"
 
 #: server/stories/bay_data.py
 msgid "搬开了桶口的石头。最小的那只游到一半，又回头看了看。"
@@ -375,26 +395,6 @@ msgstr "Ampharos sniffs the photo, tucks it under its paw, and doesn't move for 
 #: server/stories/bay_data.py
 msgid "天黑以后，灯塔台阶上亮起一道光，一直照着北边。"
 msgstr "After dark, a light comes on at the lighthouse steps. It shines to the north, all night long."
-
-#: server/stories/bay_data.py
-msgid "村口的木屋"
-msgstr "The cabin at the village entrance"
-
-#: server/stories/bay_data.py
-msgid "街边的木屋"
-msgstr "The cabin on the street"
-
-#: server/stories/bay_data.py
-msgid "东头的木屋"
-msgstr "The cabin at the east end"
-
-#: server/stories/bay_data.py
-msgid "湾边的木屋"
-msgstr "The cabin by the bay"
-
-#: server/stories/bay_data.py
-msgid "岸上的木屋"
-msgstr "The cabin on the shore"
 
 #: server/stories/bay_data.py
 msgid "门从里面顶住了。屋里的人喊：别管我们，快离海边远一点！"
@@ -554,15 +554,6 @@ msgstr "We fed the little Magikarp by the pier."
 
 #. said by 旁白
 #: server/stories/bay_talks.py
-msgid "同伴正在这里对战。"
-msgstr "Your friend is in a battle here."
-
-#: server/stories/bay_talks.py
-msgid "挑战{title}"
-msgstr "Battle: {title}"
-
-#. said by 旁白
-#: server/stories/bay_talks.py
 msgid "暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。"
 msgstr "Gyarados has been waiting by the pier all this time. It lowers its back and turns its head to look at you."
 
@@ -581,15 +572,6 @@ msgstr "Gyarados bends down and nudges you with its nose. Then it sees its child
 #: server/stories/bay_talks.py
 msgid "暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。"
 msgstr "Gyarados swims up to the pier, bends down and gently nudges your hand with its nose."
-
-#. said by 旁白
-#: server/stories/bay_talks.py
-msgid "同伴正在和暴鲤龙对战。"
-msgstr "Your friend is battling Gyarados."
-
-#: server/stories/bay_talks.py
-msgid "让它冷静下来"
-msgstr "Calm it down"
 
 #: server/stories/bay_talks.py
 msgid "再准备一下"

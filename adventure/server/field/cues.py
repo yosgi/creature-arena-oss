@@ -12,8 +12,8 @@ CUES = [(re.compile(pattern), cue) for pattern, cue in (  # i18n: skip
     (r'集章卡盖上了|最后一封信读完了|拆穿了|退回 \d+ 金币|小羊回家', 'questComplete'),  # i18n: skip
     # Only resting (life.rest) sends exactly these. The similar line in chapter 2 is story.
     (r'^(天亮了|镇上的灯亮了)。$', 'heal'),  # i18n: skip
-    (r'衣柜 \+|获得时装|收进了(纪念册|手记)|已加入队伍或寄放', 'keyItem'),  # i18n: skip
-    (r'找到了|精灵球 \+|地图上多了一条路|折给了你', 'itemGet'),  # i18n: skip
+    (r'挂进衣柜|获得时装|收进了(纪念册|手记)|已加入队伍或寄放', 'keyItem'),  # i18n: skip
+    (r'找到了|送来 \d+ 个精灵球|地图上多了一条路|折给了你', 'itemGet'),  # i18n: skip
     (r'扑了过来|走了过来，准备挑战你', 'encounter'),  # i18n: skip
     (r'跑进了草丛', 'getUp'),  # i18n: skip
     (r'树叶沙沙响', 'treeShake'),  # i18n: skip

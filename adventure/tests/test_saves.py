@@ -98,7 +98,9 @@ class Migration(unittest.TestCase):
             self.assertTrue(all(f.local[z] for z in range(12)))
             self.assertFalse(f.local[Z('fog_harbor')])
             self.assertEqual(v1['life']['coins'], f.life.coins)
-            self.assertEqual(v1['life']['bags'], f.life.bags)
+            # The friend's find under a boulder is gone from the map, so the first player gets theirs.
+            self.assertEqual([dict(v1['life']['bags'][0], balls=5), v1['life']['bags'][1]],
+                             f.life.bags)
             self.assertEqual(set(v1['found']), f.life.found)
             # Positions: number 16 in v1 is the old lighthouse, number 11 shipwreck bay.
             self.assertEqual('room.lighthouse', REGION_IDS[f.players[0]['region']])
@@ -106,9 +108,10 @@ class Migration(unittest.TestCase):
             for p, q in zip(v1['players'], f.players):
                 self.assertEqual(p['pos'], q['pos'])
             # Rooms, signposts and visited places come back by id.
-            self.assertEqual([{'room.photo_studio', 'room.lighthouse'}, {'room.wreck_hold'}],
+            # Two halves of an old save are one story now.
+            self.assertEqual([{'room.photo_studio', 'room.lighthouse', 'room.wreck_hold'}]*2,
                              [{REGION_IDS[z] for z in s} for s in f.finds])
-            self.assertEqual([{'red_rock_valley', 'starfall_lake', 'tide_town'}, {'tide_town'}],
+            self.assertEqual([{'red_rock_valley', 'starfall_lake', 'tide_town'}]*2,
                              [{REGION_IDS[z] for z in s} for s in f.signs])
             self.assertEqual(['tide_town', 'windmill_meadow', 'room.lighthouse',
                               'room.photo_studio'], [REGION_IDS[z] for z in f.visited[0]])
@@ -120,8 +123,8 @@ class Migration(unittest.TestCase):
             self.assertNotIn('evidence:16', f.seen[0])
             # Field skills are saved by obstacle id, without a region index, and come back
             # unchanged.
-            self.assertEqual({0: d['now']}, f.cleared[0])
-            self.assertEqual({6: d['now']}, f.caches[1])
+            self.assertEqual({0: d['now']}, f.cleared)
+            self.assertEqual({6: d['now']}, f.caches)
             # Wild partners stay, with the right region. A region that has any in the save is left
             # as it is; only one without any is filled.
             saved = {m['region'] for m in v1['monsters']}
@@ -163,11 +166,12 @@ class Migration(unittest.TestCase):
                 f.walk_to[0] = (center(5, 3), ('inspect', room_z))
                 f.arrive(0)
             f.add_mon(1, member('pichu', 5, Z('starfall_lake')))
-            f.signs[1].add(Z('ranch'))
-            f.visited[1] += [Z('ranch'), Z('room.herder_hut')]
+            for i in (0, 1):
+                f.signs[i].add(Z('ranch'))
+                f.visited[i] += [Z('ranch'), Z('room.herder_hut')]
             f.markers[1] = [Z('ranch'), 12, 13]
             f.harvest[(Z('evergreen_wood'), 3, 4)] = f.now+30
-            f.cleared[1][1] = f.now
+            f.cleared[1] = f.now
             f.players[1].update(region=Z('ranch'), pos=center(30, 30))
             before = saves.snapshot(r)
             # A v1 save can only hold wild partners of the 12 home zones, so those of chapter one
@@ -264,8 +268,8 @@ class Migration(unittest.TestCase):
             top = f.books[0][-1]
             self.assertEqual((10, top['xp']), (top['level'], v1['data']['books'][0][-1]['xp']))
             self.assertIsNotNone(top['next'])
-            # The friend has no badge and stays at the cap of 10.
-            self.assertEqual(10, f.level_cap(1))
+            # The badges belong to both, so the friend has the same cap.
+            self.assertEqual(13, f.level_cap(1))
 
 
 class NewZonesGetWild(unittest.TestCase):

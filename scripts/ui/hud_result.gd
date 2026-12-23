@@ -4,6 +4,7 @@ extends RefCounted
 # Numbers come from the battle report of the simulation, or from locally counted events without one.
 
 const HudLayout := preload("res://scripts/ui/hud_layout.gd")
+const TeamView := preload("res://scripts/ui/team_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleAwards := preload("res://scripts/ui/battle_awards.gd")
@@ -112,7 +113,9 @@ func _draw_report_data(panel: Rect2) -> void:
 		var relation := _hud._rel(str(side))
 		var key := "battle.result.seat_self" if relation == "self" else "battle.result.seat_mate" if relation == "mate" else "battle.result.seat_enemy"
 		var enemies := _hud._enemies()
-		var label := Loc.t(key, {"n": enemies.find(str(side)) + 1})
+		var label := TeamView.trainer_name(_hud.sim, str(side))
+		if label == "":
+			label = Loc.t(key, {"n": enemies.find(str(side)) + 1})
 		_hud._text_box(label, r.get_center().x, r.position.y + 12.0 * s, 46.0 * s, 24.0 * s, HudLayout.GOLD if selected else HudLayout.WHITE, r.size.x - 10.0 * s)
 	var left := panel.position.x
 	for col in [["damage", 330.0], ["healing", 450.0], ["received", 570.0]]:
@@ -176,7 +179,10 @@ func _draw_award_overview(panel: Rect2, intro: float) -> void:
 		_hud.draw_colored_polygon(crown, Color(HudLayout.GOLD, ease))
 	_hud._text(BattleText.resolve(_hud._unit_ref(uid)), Vector2(cx, panel.position.y + 453.0 * s), 35.0 * s, Color(HudLayout.WHITE, maxf(0.2, ease)), 1, panel.size.x - 46.0 * s)
 	var own := str(u.side) == _hud.viewer_side
-	_hud._text(Loc.t("battle.result.seat_self" if own else "battle.result.seat_mate"), Vector2(cx, panel.position.y + 484.0 * s), 22.0 * s, HudLayout.MUTED, 1, panel.size.x - 40.0 * s)
+	var owner := TeamView.trainer_name(_hud.sim, str(u.side))
+	if owner == "":
+		owner = Loc.t("battle.result.seat_self" if own else "battle.result.seat_mate")
+	_hud._text(owner, Vector2(cx, panel.position.y + 484.0 * s), 22.0 * s, HudLayout.MUTED, 1, panel.size.x - 40.0 * s)
 	var row: Dictionary = _hud._authoritative_report().get("units", {}).get(uid, {})
 	_hud._text(Loc.t("battle.result.mvp_stats", {"damage": int(row.get("damage", 0)), "healing": int(row.get("healing", 0)), "taken": int(row.get("received", 0))}), Vector2(cx, panel.position.y + 520.0 * s), 24.0 * s, HudLayout.WHITE, 1, panel.size.x - 40.0 * s)
 	var leaders: Dictionary = awards.get("leaders", {})

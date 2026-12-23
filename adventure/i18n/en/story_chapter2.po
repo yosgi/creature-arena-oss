@@ -235,8 +235,8 @@ msgid "读完了阿禾的最后一封信。「如果有一天它愿意跟别人�
 msgstr "We read all of Elsie's last letter. “If one day it's happy to go with someone else, please don't tell it that I'm still waiting for it.”"
 
 #: server/stories/chapter2.py
-msgid "最后一封信读完了。阿姨塞给你一袋柿饼"
-msgstr "You've read the whole of the last letter. Elsie's mum gives you a bag of dried persimmons"
+msgid "最后一封信读完了。阿姨塞给你一袋柿饼，还有 20 金币。"
+msgstr "You finished the last letter. The lady slips you a bag of dried persimmons and 20 coins."
 
 #: server/stories/chapter2.py
 msgid "护巷犬嗅了嗅面包，叼回纸箱里分给了小家伙们。它往旁边让了一步。"

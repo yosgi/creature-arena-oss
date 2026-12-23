@@ -3,13 +3,13 @@ import math
 
 from activities import shop
 from activities.fishing import HOOK_STAY
+from battle import comeback, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
 from field.rewards import NO_XP, share_rule
 from i18n import say
 from stories.registry import RESULTS
-from world.regions import visible
 from world.sky import RAIN
 
 # Wild health grows with the number of partners that can fight; a single starter keeps the
@@ -22,6 +22,7 @@ FIRST_STEPS_LEVEL, FIRST_STEPS_HEALTH = 2, .55
 # --battles --only=wild so that a battle lasts as long as fighting alone (about 25 s) and is never
 # harder, even when the companion is behind.
 WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH = 1.7, 1.2
+JOIN_NEAR = 210  # a friend this close can join a wild battle (pixels)
 
 
 def wild_health(team_size, level=99):
@@ -53,7 +54,9 @@ class Encounters:
         fight.seats = [i]
         fight.slots = slots
         fight.used = {p['slot']}
-        set_parties(fight.game, [[unit(self.books[i][n]) for n in fight.slots], [lineup[1]]])
+        party = [unit(self.books[i][n]) for n in slots]
+        comeback.prepare(self, fight, i, slots, party, m)
+        set_parties(fight.game, [party, [lineup[1]]])
         if self.sky in RAIN:
             fight.game.spec['terrain'] = 'electric' if self.sky == '雷雨' else 'water'
         if m.get('water'):
@@ -76,17 +79,23 @@ class Encounters:
                     and self.players[j]['region'] == self.players[i]['region'])
 
     def nearby_wild_fight(self, i):
-        """Only a free, nearby human can join the other trainer's live encounter."""
+        """The friend's wild battle, when this trainer is free and near enough to join at once."""
+        f = self.wild_fight(i)
+        if (not f or self.panel[i]
+            or math.dist(self.players[i]['pos'], self.players[1-i]['pos']) > JOIN_NEAR):
+            return None
+        return f
+
+    def wild_fight(self, i):
+        """The friend's wild battle, when a second trainer on the same map can still join it."""
         j = 1-i
         f = self.fights[j]
         p, other = self.players[i], self.players[j]
         if (self.solo or self.offline[i] or self.offline[j] or self.fights[i] or self.results[i]
-            or self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i]
+            or self.staff_approach[i] or self.life.talk[i] or self.life.lines[i]
             or self.invite or not isinstance(f, Encounter) or len(f.seats) != 1 or f.retreating
             or f.outcome or f.game.winner or p['region'] != other['region'] or self.fog_apart()
-            or math.dist(p['pos'], other['pos']) > 110
-            or not (p.get('ride') and other.get('ride')
-                    or visible(p['pos'], other['pos'], p['region']))):
+            or bool(p.get('ride')) != bool(other.get('ride'))):
             return None
         return f
 
@@ -108,29 +117,30 @@ class Encounters:
                 mon['mult'] = round(mon.get('mult', 1)*shop.TONIC_RATE, 6)
         self.stop(i)
         f.join(i, slots, party, ai)
+        comeback.prepare(self, f, i, slots, party, f.target)
         self.fights[i] = f
         self.players[i]['battling'] = True
         self.changes[i] += 1
 
-    def knock_down(self, i, m, team=None):
-        """The battle is won: the partner lies where it is and only the winner may throw. After a
+    def knock_down(self, i, m):
+        """The battle is won: the partner lies where it is and either trainer may throw. After a
         while it gets up and runs.
         """
         # Hold it longer while the result is still open (DOWN_HOLD); the 20 second countdown
         # starts when the player continues. It also gets up after DOWN_HOLD if nobody ever closes
         # the result.
-        m.update(down=self.now+DOWN_HOLD, down_by=i, down_team=list(team or [i]), velocity=(0, 0),
-                 until=0, next=self.now+DOWN_HOLD)
+        m.update(down=self.now+DOWN_HOLD, down_by=i, velocity=(0, 0), until=0,
+                  next=self.now+DOWN_HOLD)
         self.wild[m['id']] = self.local[m['region']][m['id']] = m
         self.downed.add(m['id'])
 
     def close_result(self, i):
-        """Close the result: partners this seat knocked down start their 20 second countdown now.
+        """Close the result: a partner knocked down in that battle starts its 20 second countdown now.
         Clearing a result after a disconnect goes through here too.
         """
         done = self.results[i]
         m = self.wild.get(done.get('downId')) if done and done.get('down') else None
-        if m and i in m.get('down_team', [m['down_by']]) and m['down'] > self.now:
+        if m and m['down'] > self.now:
             m['down'] = m['next'] = min(m['down'], self.now+DOWN_SECONDS)
         # The protection after a battle counts from closing the result, however long the player
         # looked at it.
@@ -138,6 +148,10 @@ class Encounters:
         self.changes[i] += 1
         self.results[i] = None
         self.gym_result(i)
+        if done and done.get('joinedCard'):
+            # The card for a partner won in this battle waits until the result is closed.
+            self.gains[i] = done['joinedCard']
+            self.gains[i][1] = self.now
         if done:
             for mark, closed in RESULTS.items():
                 if done.get(mark):
@@ -156,9 +170,7 @@ class Encounters:
         joined = fight.game.joined
         participants = fight.seats if joined else [host]
         if outcome == 'victory':
-            # The AI companion never throws; knocked-down partners are left for the player.
-            capture_seats = [host] if m.get('hooked') or self.solo else participants
-            self.knock_down(host, m, capture_seats)
+            self.knock_down(host, m)
         else:
             self.wild[m['id']] = self.local[m['region']][m['id']] = m
             if m.get('hooked'):
@@ -197,8 +209,8 @@ class Encounters:
                                           level=m['level'], before=before, after=after,
                                           gained=after['xp']-before['xp'], coins=coins,
                                           refill=refill, teammates=teammates,
-                                          down=DOWN_SECONDS if outcome == 'victory'
-                                          and seat in m['down_team'] else 0,
+                                          braved=fight.evolved.get(seat, []),
+                                          down=DOWN_SECONDS if outcome == 'victory' else 0,
                                           afloat=bool(m.get('water')), downId=m['id'],
                                           **self.growth_result(seat, growth,
                                                                share_rule() if outcome == 'victory'
@@ -208,7 +220,10 @@ class Encounters:
         fight = self.fights[i]
         if not fight or fight.host != i:
             return
+        timing.prepare(self, fight)
         outcome = await fight.tick(self.rng)
+        comeback.settle(self, fight)
+        timing.settle(self, fight)
         if isinstance(fight, Encounter):
             for n, slots, used in ((0, fight.slots, fight.used),
                                    (1, fight.ally_slots, fight.ally_used)):

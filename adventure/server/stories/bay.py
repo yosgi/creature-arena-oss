@@ -26,7 +26,7 @@ def register(places):
     places.STEPS['bay'] = list(SITES)
     places.HELP['bay'] = SITES
     spot(GYARADOS, BAY, *VILLAGE_PIER[-1], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water',
-         ally='cloyster', no_catch=True)
+         ally='cloyster', no_catch=True, join_capped=True)
     spot(WEST, BAY, 19, 34, '西滩的渔网', 'gym_staff', 'houndour', 9, bench=['koffing'], bench_level=8,
          prize=0)
     spot(MAST, BAY, 39, 39, '断桅下的铁笼', 'gym_staff', 'golbat', 9, bench=['ekans'], bench_level=8,
@@ -69,7 +69,6 @@ class BayStory(BayScenes, BayTalks):
         self.bay_away = [False, False]  # left the bay since the farewell
         self.bay_empty = False  # everyone has been on another map since the farewell
         self.bay_left = None  # when Gyarados agreed to come along
-        self.bay_gain = None  # the "you got Gyarados" dialog, shown after it swam over
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)
@@ -181,6 +180,9 @@ class BayStory(BayScenes, BayTalks):
             return self.bay_burning() and DOUSED not in self.flags
         if key == CARP:
             return phase == 'calm'
+        if key in HOUSES:
+            # A repaired hut can be entered; its door takes over (stories/homes.py).
+            return not (self.bay_calm() and self.bay_state(HOUSES.index(key)) == 'fixed')
         return True
 
     def bay_stand(self, key):
@@ -212,8 +214,8 @@ class BayStory(BayScenes, BayTalks):
         elif k in SITES:
             point['label'] = PLACE[k]
             if k+WON in self.flags:
-                point.update(kind='story', name=FREE[k][0], verb=FREE[k][0][:2],
-                             label=FREE[k][0][2:])
+                point.update(kind='story', name=FREE[k][0], verb=FREE[k][1],
+                             label=FREE[k][2])
                 for f in ('bench', 'bench_level', 'prize'):
                     point.pop(f, None)
         elif k == GYARADOS and self.bay_calm():
@@ -254,8 +256,9 @@ class BayStory(BayScenes, BayTalks):
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
             self.bay_leave[key] = None
             self.bay_note(self.flags[key+WON])
-            if self.results[trial.host]:
-                self.results[trial.host]['bayStory'] = key
+            for seat in trial.seats:
+                if self.results[seat]:
+                    self.results[seat]['bayStory'] = key
         elif key == GYARADOS and not self.bay_calm():
             self.flags[GYARADOS] = '暴鲤龙安静下来了，小鲤鱼王都回到了它身边。'
             self.flags[DAY] = str(self.life.day(self.now))

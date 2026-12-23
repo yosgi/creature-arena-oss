@@ -122,7 +122,7 @@ class DragonPhoto:
         if key == LEAD and cmd == 'shoot' and self.near_dragon(i, NEARBY):
             self.take_photo(i)
         elif key == OLD and self.dragon_photo():
-            self.seen[i][OLD] = 'done'
+            self.mark(i, OLD, 'done')
 
     def offer_photo(self, i):
         """Take the picture right after the bread scene. Do not interrupt someone who walked away
@@ -155,7 +155,7 @@ class DragonPhoto:
                     if waiting:
                         self.panel[j] = None
                         self.changes[j] += 1
-                    self.notice(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
+                    self.big(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
         self.tide_open(i, PRINT)
 
     # Greeting and petting. When someone approaches, it wags its tail and lights up (GREET); after
@@ -204,5 +204,5 @@ class DragonPhoto:
 
     def pet_dragon(self, i):
         self.dragon_play(PET)
-        self.notice(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
-                    '电龙眯起眼睛，把头往你手心里蹭了蹭。')
+        self.share(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
+                   '电龙眯起眼睛，把头往你手心里蹭了蹭。')

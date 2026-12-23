@@ -55,7 +55,7 @@ class SignTest(unittest.TestCase):
         self.run_until_idle(0)
         self.assertIn(5, f.signs[0])
         self.assertTrue(f.want_save)
-        self.assertNotIn(5, f.signs[1])
+        self.assertIn(5, f.signs[1])  # for the friend too, wherever they are
         self.assertIn('风车草原路牌', f.log[0][-1])
         self.assertEqual(f.view(0)['signs'], [5, TOWN])
         # The second look: progress of the zone and a hint for the next place.
@@ -85,7 +85,7 @@ class SignTest(unittest.TestCase):
         self.assertEqual(self.a['pos'], center(*sign_landing(7)))
         self.assertGreaterEqual(f.grace[0], f.now + 3 - 1e-9)
         self.assertEqual(f.warped[0], before + 1)
-        self.assertEqual(self.b['region'], TOWN)  # with two players the friend does not come along
+        self.assertEqual(self.b['region'], 7)  # friends travel together
         self.assertIn('星落湖', f.view(0)['notice'][1])
 
     def test_warp_rejections(self):
@@ -118,10 +118,13 @@ class SignTest(unittest.TestCase):
         f.act(0, 'warp', 3)
         self.assertEqual(self.a['region'], TOWN)
         f.results[0] = None
-        # A friend in battle does not affect oneself.
+        # A friend in battle is not left behind.
         self.b['battling'] = True
         f.act(0, 'warp', 3)
-        self.assertEqual(self.a['region'], 3)
+        self.assertEqual(self.a['region'], TOWN)
+        self.b['battling'] = False
+        f.act(0, 'warp', 3)
+        self.assertEqual([3, 3], [self.a['region'], self.b['region']])
 
     def test_warp_during_battle_is_ignored(self):
         f = self.f
@@ -244,7 +247,7 @@ class SaveTest(unittest.TestCase):
             back = Room()
             back.path = r.path
             self.assertTrue(saves.restore(back, 'Alice'))
-            self.assertEqual(back.game.field.signs, [{3, 7, TOWN}, {TOWN}])
+            self.assertEqual(back.game.field.signs, [{3, 7, TOWN}]*2)
             back.game.field.tick(.075)
 
     def test_old_save_grants_visited_signs(self):
@@ -261,8 +264,7 @@ class SaveTest(unittest.TestCase):
             back.path = r.path
             self.assertTrue(saves.restore(back, 'Bob'))
             ff = back.game.field
-            self.assertEqual(ff.signs[0], {TOWN, 5, 6})
-            self.assertEqual(ff.signs[1], {TOWN, 2})
+            self.assertEqual(ff.signs, [{TOWN, 2, 5, 6}]*2)
             self.assertIn('goal', back.game.view(0)['scene'])
 
 
@@ -272,17 +274,18 @@ if __name__ == '__main__':
 
 class NoGoalArrow(unittest.TestCase):
     """Quest hints are only in the journal; the arrow at the edge of the screen only points at a
-    human friend who is out of view.
+    human friend who is out of view, or at the finish of a race the two agreed on.
     """
 
     def test_field_draws_no_edge_arrow_to_the_goal(self):
         src = ''.join(p.read_text(encoding='utf-8') for p in [Path(__file__).resolve().parents[1] / 'web/field.js', *(Path(__file__).resolve().parents[1] / 'web/field').glob('*.js')])
         # The picture with the arrow to the friend is in world.js. Check both files: there is one
-        # arrow, and it only points at the friend.
+        # arrow to the friend, and one to the finish of a race.
         world = ''.join(p.read_text(encoding='utf-8') for p in [Path(__file__).resolve().parents[1] / 'web/world.js', *(Path(__file__).resolve().parents[1] / 'web/world').glob('*.js')])
         calls = [line for line in (src + world).splitlines() if 'edgeArrow(' in line and 'import' not in line]
-        self.assertEqual(1, len(calls), calls)
-        self.assertIn('队友', calls[0])
+        self.assertEqual(2, len(calls), calls)
+        for name in ('队友', '终点'):
+            self.assertEqual(1, sum(name in line for line in calls), name)
         for text in (src, world):
             self.assertNotIn('goalBadge(', text)
             self.assertNotIn('goalMarker', text)

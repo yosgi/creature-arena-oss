@@ -94,6 +94,20 @@ export function createRecipes({ tone, hiss }) {
       arp(G, [67, 63, 60, 55], 0.32, { type: 'triangle', dur: 0.6, vol: 0.09, a: 0.02 })
       arp(G, [48, 51, 55], 0, { type: 'sine', dur: 1.8, vol: 0.05, t: 0.9, a: 0.2 })
     },
+    // Timed press (game/timing.js): a wooden tick with a clear note, a fifth and a sparkle when it is
+    // perfect, a dull tap when it is off.
+    timingGood: G => {
+      hiss(G, { type: 'bandpass', f: 2400, dur: 0.04, vol: 0.14, q: 1.4 })
+      tone(G, { type: 'triangle', f: mtof(79), dur: 0.2, vol: 0.16 })
+    },
+    timingPerfect: G => {
+      hiss(G, { type: 'bandpass', f: 3200, dur: 0.05, vol: 0.16, q: 1.4 })
+      arp(G, [79, 86], 0.055, { type: 'triangle', dur: 0.32, vol: 0.17 })
+      tone(G, { type: 'sine', f: mtof(98), dur: 0.35, vol: 0.05, t: 0.11 })
+    },
+    timingMiss: G => {
+      tone(G, { type: 'sine', f: 190, f2: 130, dur: 0.09, vol: 0.09 })
+    },
     levelUp: G => {
       arp(G, [72, 76, 79, 84, 88], 0.06, { type: 'square', dur: 0.14, vol: 0.05, filter: { f: 3500 } })
       tone(G, { type: 'triangle', f: mtof(91), dur: 0.5, vol: 0.08, t: 0.3 })
@@ -282,6 +296,20 @@ export function createRecipes({ tone, hiss }) {
     whistle: G => {
       tone(G, { type: 'sine', f: 1250, f2: 1500, dur: 0.13, vol: 0.055, a: 0.02 })
       tone(G, { type: 'sine', f: 1400, f2: 2050, dur: 0.24, vol: 0.06, a: 0.02, t: 0.18 })
+    },
+    // High five: a bright smack and a small happy third
+    clap: G => {
+      hiss(G, { type: 'bandpass', f: 1900, f2: 1100, dur: 0.07, vol: 0.2, q: 0.8 })
+      hiss(G, { type: 'highpass', f: 3200, dur: 0.03, vol: 0.08, t: 0.004 })
+      tone(G, { type: 'triangle', f: mtof(79), dur: 0.1, vol: 0.07, t: 0.07 })
+      tone(G, { type: 'triangle', f: mtof(83), dur: 0.24, vol: 0.07, t: 0.14 })
+    },
+    // Camera: the mirror goes up, the shutter falls
+    shutter: G => {
+      hiss(G, { type: 'bandpass', f: 3400, f2: 2200, dur: 0.035, vol: 0.14, q: 1.4 })
+      tone(G, { type: 'triangle', f: 420, f2: 260, dur: 0.04, vol: 0.08 })
+      hiss(G, { type: 'bandpass', f: 2300, f2: 1300, dur: 0.05, vol: 0.12, q: 1.4, t: 0.085 })
+      tone(G, { type: 'sine', f: 200, f2: 130, dur: 0.05, vol: 0.08, t: 0.09 })
     },
     // Shaking a tree: a longer, lower rustle and a thud on the trunk
     treeShake: G => {

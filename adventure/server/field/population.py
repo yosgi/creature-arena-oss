@@ -163,8 +163,8 @@ class Population:
         del self.wild[m['id']]
 
     def hook(self, i, key, level, rank):
-        """A hooked partner lands beside the angler. Only the angler may fight it and throw after
-        winning; it jumps back after HOOK_STAY seconds.
+        """A hooked partner lands beside the angler. Either trainer may fight it, and throw after
+        the win; it jumps back after HOOK_STAY seconds.
         """
         p = self.players[i]
         z = p['region']
@@ -209,7 +209,8 @@ class Population:
                 continue
             self.hooked.discard(ident)
             self.take(m)
-            self.notice(m['owner'], say('{mon}等不及，扑通一声跳回了水里。', mon=FORMS[m['key']]))
+            for seat in self.witnesses(m['owner']):
+                self.notice(seat, say('{mon}等不及，扑通一声跳回了水里。', mon=FORMS[m['key']]))
 
     def get_up(self):
         for ident in [n for n in self.downed if n not in self.wild

@@ -240,9 +240,11 @@ class ChapterTwo:
         if self.ch2['done'] or not (pages['home'] and pages['tower']):
             return
         self.ch2['done'] = True
-        self.life.coins[i] += 20
+        for seat in self.team(i):
+            self.life.coins[seat] += 20
         self.ch2_tell('读完了阿禾的最后一封信。「如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。」')
-        self.notice(i, '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20')
+        for seat in self.team(i):
+            self.big(seat, '最后一封信读完了。阿姨塞给你一袋柿饼，还有 20 金币。')
 
     def ch2_won(self, i, k):
         """After a normal challenge was won."""
@@ -255,9 +257,8 @@ class ChapterTwo:
     def ch2_feed(self, i, key):
         """Offer honey bread so that the lane warden steps aside."""
         try:
-            if key != 'hound' or key in self.flags or self.life.bags[i]['bread'] < 1:
+            if key != 'hound' or key in self.flags or not self.team_take(i, 'bread', 1):
                 return
-            self.life.bags[i]['bread'] -= 1
             self.ch2['fed'] = True
             note = '护巷犬嗅了嗅面包，叼回纸箱里分给了小家伙们。它往旁边让了一步。'
             self.flags[key] = note

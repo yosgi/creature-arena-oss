@@ -91,6 +91,9 @@ class Encounter:
     """A wild battle only decides who wins. Nothing is thrown during it: the beaten partner lies
     in the field, and the throw happens there (field/encounters.py, knock_down).
     """
+    # Side of each entry in seats, and the people behind the other sides (battle/trainers.py).
+    sides = ('player', 'a2')
+    foes = {}
 
     def __init__(self, partner, target, lineup):
         self.partner = partner
@@ -110,6 +113,9 @@ class Encounter:
         self.ally_used = set()
         self.ally_tonic = None
         self.ai_ally = False
+        # See battle/comeback.py: chances by (side, party index), and what evolved, by seat.
+        self.comebacks = {}
+        self.evolved = {}
 
     def join(self, seat, slots, party, ai=False):
         """The second trainer joins. ai: the solo companion, who has no page to load and is played
@@ -152,7 +158,7 @@ class Encounter:
             return
         if name == 'retreat':
             self.retreating = True
-        elif name in ('load', 'mount', 'card'):
+        elif name in ('load', 'mount', 'card', 'timing'):
             self.game.action(seat, name, value)
 
     async def tick(self, rng):

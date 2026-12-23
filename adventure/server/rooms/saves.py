@@ -213,7 +213,7 @@ REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor', 'clock_district', 'map
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
                                             'maple_wood', 'room.homing_tent',
-                                            'room.maple_station'))}
+                                            'room.maple_station', 'room.sprout_lobby'))}
 
 
 def town_walkable(pos, z=TOWN):
@@ -323,6 +323,7 @@ def restore(r, key):
     else:
         f.signs = migrate_signs(f.visited, f.finds, f.seen)
     f.load_skills(v.get('skills'))
+    f.settle_records()
     registry.load(f, v)
     f.load_titles(v.get('titles'))
     for settle in registry.hooks('settle'):
@@ -352,12 +353,10 @@ def restore(r, key):
             continue
         # Even older saves have berry fields (fed, bonus) and no field for lying down; migrate
         # them so that no key is missing.
-        for old in ('fed', 'bonus', 'food'):
+        for old in ('fed', 'bonus', 'food', 'down_team'):
             m.pop(old, None)
         m.setdefault('down', 0)
         m.setdefault('down_by', None)
-        if not isinstance(m.get('down_team'), list):
-            m.pop('down_team', None)
         m.setdefault('emote', 0)
         # Maple town only has a few wild partners now; do not restore the surplus.
         if (len(f.local[m['region']]) >= ZONES[m['region']].get('population', 999)
@@ -392,6 +391,7 @@ def restore(r, key):
     shop.clean_save(f)
     f.respawn = []
     f.last_refresh = f.now
+    f.pressed_at = [f.now, f.now]
     f.sky_step = -1
     f.start_weather()
     f.life.residents = [Resident(n, f.now, f.life.night(f.now)) for n in range(len(PEOPLE))]

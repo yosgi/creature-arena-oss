@@ -6,6 +6,8 @@ from pathlib import Path
 import secrets
 import sys
 
+from battle import timing
+
 PROJECT = Path(__file__).resolve().parents[3]
 SLOTS = asyncio.Semaphore(4)
 
@@ -121,12 +123,20 @@ class Match:
         self.locales = ['zh_CN', 'zh_CN']
         self.meta = dict(id=self.id, loaded=[False, solo], mounted=[False, solo], count=3)
         self.inbox = []
+        # Timed presses (battle/timing.py): what the seats pressed, the settings of the seats, and
+        # the seats that have pressed in time once.
+        self.presses = []
+        self.timing = [None, None]
+        self.timed = []
         self.frames = None
         self.over = 0
         self.winner = ''
         self.lock = False
+        self.closed = False
         self.join_party = None
         self.joined = False
+        # [side index, party index] of every partner that evolved during the battle.
+        self.evolved = []
 
     def action(self, i, name, val):
         if name == 'load':
@@ -138,8 +148,17 @@ class Match:
             if (len(self.inbox) < 14 and isinstance(val.get('target'), dict)
                 and isinstance(val.get('card_id'), str)):
                 self.inbox.append(dict(seat=i, card=val))
+        elif name == 'timing' and self.meta['count'] == 0 and not self.winner:
+            press = timing.clean(val)
+            # One press per seat and step is enough: a prompt can only be answered once.
+            if press and all(p['seat'] != i for p in self.presses):
+                self.presses.append(dict(seat=i, **press))
 
     def close(self):
+        # A fight can end (retreat, lost connection) while its referee is still starting. advance()
+        # reads this once the process is there; otherwise it would run on and keep its slot, and
+        # after four of those no battle could start any more.
+        self.closed = True
         if self.process:
             if self.process.returncode is None:
                 try:
@@ -161,7 +180,7 @@ class Match:
     async def advance(self):
         proc = self.process
         if not proc:
-            if SLOTS.locked():
+            if self.closed or SLOTS.locked():
                 return
             await SLOTS.acquire()
             try:
@@ -174,6 +193,9 @@ class Match:
             except Exception:
                 SLOTS.release()
                 raise
+            if self.closed:
+                self.close()
+                return
             self.write(self.spec)
         adding = self.join_party is not None and not self.joined
         if self.frames and not all(self.meta['mounted']) and not adding:
@@ -183,8 +205,10 @@ class Match:
             return
         self.write(dict(cards=self.inbox, assist=self.assist,
                         delta=.075 if self.frames and not adding else 0,
-                        join=self.join_party if adding else None, locales=self.locales))
+                        join=self.join_party if adding else None, locales=self.locales,
+                        presses=self.presses, timing=self.timing))
         self.inbox = []
+        self.presses = []
         await proc.stdin.drain()
         while True:
             raw = await proc.stdout.readline()
@@ -195,6 +219,8 @@ class Match:
         reply = json.loads(raw[7:])
         self.phase = reply.get('phase', False)
         self.joined = reply.get('joined', False)
+        self.evolved = reply.get('evolved', [])
+        self.timed = reply.get('timed', [])
         self.frames = reply['packets']
         for frame in self.frames:
             frame['id'] = self.id

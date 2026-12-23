@@ -159,8 +159,8 @@ export function wardrobe(a, {send,index,art,look}) {
   box.innerHTML = '<aside class="wardrobePreview" aria-label="' + tr('人物搭配预览') + '"><h4>' + tr('当前搭配') +
     '</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="' + tr('当前装扮') +
     '"></canvas><div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="' + tr('向左旋转') +
-    '">↶</button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
-    '">↷</button></div></aside><div class="wardrobeGroups">' +
+    '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
+    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups">' +
     groups.map(([slot,label])=>{
     const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
     const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')

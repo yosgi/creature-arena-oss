@@ -13,6 +13,7 @@ from activities.map_play import MapPlay
 from activities.mounts import Mounts
 from activities.skills import FieldSkills
 from activities.steeds import Steeds
+from battle import timing
 from battle.encounter import member
 from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
@@ -25,8 +26,13 @@ from field.interact import Interactions
 from field.journey import Expedition
 from field.movement import OUTDOOR_COMPANION_GAP
 from field.population import Population
+from field.records import Records
 from field.roads import Roads
 from field.signs import Signposts
+from field.story_partners import StoryPartners
+from field.dialogue import Dialogue
+from field.settle import Settling
+from field.together import Together
 from field.walking import Walking
 from field.wild_moves import WildMoves
 from stories.registry import RULES, hooks
@@ -36,7 +42,8 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Walking,
+            MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
     roadworks = ROADWORKS
@@ -59,6 +66,15 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.walk_to = [None, None]
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
+        self.init_dialogue()
+        self.init_story_partners()
+        self.init_settle()
+        self.exit_used = [None, None]  # map whose exits this trainer can walk across
+        self.arrived = [-9, -9]  # when this trainer was last brought along to another map
+        self.stood_clear = [False, False]  # has been away from the exits since then
+        self.exit_from = [None, None]  # last place clear of an exit
+        self.pressed_at = [0, 0]  # last time this trainer did anything
+        self.back_until = [0, 0]  # turning back from an exit until then
         # Set at key moments such as unlocking a signpost; the room then saves within a second.
         # The room notices catches and doors by itself.
         self.want_save = False
@@ -109,6 +125,11 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        # The client sends its settings and an idle stick by itself.
+        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
+            self.pressed_at[i] = self.now
+        if action == 'here':
+            return  # reading or in a menu
         if self.held(i) or any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':
@@ -117,6 +138,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             p = self.players[i]
             p['run'] = value if type(value) is bool else not p.get('run', False)
             return
+        if action == 'timingMode':
+            return timing.choose(self.players[i], value)
         if self.fights[i]:
             fight = self.fights[i]
             if isinstance(fight, Trial):
@@ -142,6 +165,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if self.ride_act(i, action, value):
             return
+        if self.waits(i, action, value):
+            return
         if action == 'joinWild':
             return self.join_wild(i, value)
         if action == 'fish':
@@ -162,6 +187,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return self.interact(i, value)
         if action == 'skill':
             return self.use_skill(i, value)
+        if action in ('axis', 'move', 'approach') and self.now < self.back_until[i]:
+            return  # walking back from a refused exit; a held stick must not cut that short
         if action == 'axis':
             # Optional third number: 1 when a touch stick is pushed all the way, which makes this
             # movement a run.
@@ -214,7 +241,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     or self.fights[i] or self.results[i] or p.get('battling')
                     or (include_walk and self.walk_to[i]) or self.life.talk[i]
                     or self.life.lines[i] or self.offline[i] or self.panel[i] or self.lurk[i]
-                    or self.invite or any(busy(self, i) for busy in hooks('busy')))
+                    or self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
 
     def tick(self, dt):
         self.now += dt
@@ -223,6 +250,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.tick_skills()
         rolling = any([step(self, dt) for step in hooks('tick')])
         self.tick_players(dt)
+        self.tick_dialogue()
+        self.tick_cards()
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False
@@ -258,16 +287,16 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 info = self.capture(i, m)
                 if not info:
                     info = Capture(0, '', 0, 0, False)
-                # Index 8: seconds left lying down; index 12: whether this seat knocked it down.
+                # Index 8: seconds left lying down; index 12: whether it does (either may throw).
                 down = min(DOWN_SECONDS, max(0, math.ceil(m['down']-self.now)))
                 nearby.append([m['id'], m['key'], round(u), round(v), m['face'], any(m['velocity']),
                                m['level'], info.rate, down, info.reason,
                                info.quiet, info.behind,
-                               int(bool(down) and i in m.get('down_team', [m['down_by']])),
+                               int(bool(down)),
                                m['size'], m['shiny'], m['nature'],
                                0 if down else m.get('emote', 0),
-                               # 17 just pulled ashore (1 by you, 2 by your friend)
-                               (1 if m['owner'] == i else 2) if m.get('hooked') else 0,
+                               # 17 just pulled ashore
+                               int(bool(m.get('hooked'))),
                                difficulty(self, i, m['key'], m['level'], health=health,
                                           strength=strength, ally=with_ally),
                                # 19 in the water (only its shadow shows from afar)

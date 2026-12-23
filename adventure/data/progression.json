@@ -82,10 +82,10 @@
     "grace": 0.45,
     "stay": 60,
     "reel": {
-      "loot": {"beats": 3, "seconds": 2.8},
-      "common": {"beats": 3, "seconds": 2.6},
-      "rare": {"beats": 4, "seconds": 2.6},
-      "very-rare": {"beats": 4, "seconds": 2.35},
+      "loot": {"beats": 4, "seconds": 2.4},
+      "common": {"beats": 4, "seconds": 2.2},
+      "rare": {"beats": 5, "seconds": 2.1},
+      "very-rare": {"beats": 6, "seconds": 1.9},
       "bait_bonus": 0.5,
       "retries": 1
     }

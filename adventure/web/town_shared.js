@@ -4,7 +4,7 @@
 // text. Pressing B only takes that player out, and the other returns to the panel in their half at
 // once.
 import { tr } from './i18n.js'
-import { actionKey, sayKeys } from './pad.js'
+import { actionKey, buttonFace, sayKeys } from './pad.js'
 
 // Whether both play the same round: equal ids, neither paused nor gone.
 export const samePlay = (a, b) => !!(a && b && a.id === b.id && a.region === b.region)
@@ -26,12 +26,12 @@ export function createTownBox(press) {
     if (root.dataset.key === key) return
     root.dataset.key = key
     root.replaceChildren(...list.map(([k, label]) => {
-      const b = document.createElement('button'), hint = actionKey(k, seat, pad)
+      const b = document.createElement('button'), [hint, words] = buttonFace(k, label, seat, pad)
       b.type = 'button'
       b.tabIndex = -1
       b.className = 'tp-' + k
       if (hint) { const cap = document.createElement('kbd'); cap.textContent = hint; b.append(cap) }
-      b.append(label)
+      b.append(words)
       b.onpointerdown = () => press(seat, k)
       return b
     }))
@@ -44,9 +44,11 @@ export function createTownBox(press) {
       if (box.dataset.kind !== a.kind) box.dataset.kind = a.kind
       put(title, a.title)
       put(clock, a.clock)
-      put(how, sayKeys(a.how, k => [...new Set([actionKey(k, 1, a.pad), actionKey(k, 2, b.pad)])].join(' / ')))
+      // What both read is said once, in the middle.
+      const same = a.line && a.line === b.line ? a.line : ''
+      put(how, [same, a.together].filter(Boolean).join('　') || sayKeys(a.how, k => [...new Set([actionKey(k, 1, a.pad), actionKey(k, 2, b.pad)])].join(' / ')))
       ;[a, b].forEach((s, i) => {
-        put(foot.children[i].children[1], s.line)
+        put(foot.children[i].children[1], same ? '' : s.line)
         buttons(foot.children[i].children[2], i + 1, s.bar, s.pad)
       })
       canvas.hidden = a.shape !== 'full'

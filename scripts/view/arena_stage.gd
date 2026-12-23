@@ -193,6 +193,8 @@ var _profile_cache: Dictionary = {} # move_id -> profile id
 var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}, recorded when a status is applied
 var _status_rows: Array = []        # rows drawn in the last frame: [{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # recent effect phases: [{profile, phase, count}]
+var _comeback = null                # evolution in the middle of an adventure battle
+var _timing = null                  # rings of the timed press in an adventure battle
 var _gym = null                     # arena art for gym leader battles
 var _identity = null                # trait effects: triggers, zones, knockback, blink
 
@@ -301,19 +303,25 @@ func _ensure_view(unit_id: String):
 	if u == null:
 		return null
 	var v := UnitView.new()
+	v.sprite_library = sprites
+	v.status_defs = _status_defs
+	v.init_from_unit(u, _dress(v, u), _flip, arena_size, _team_of(str(u.side)))
+	v.remote = remote_mode
+	_views[unit_id] = v
+	return v
+
+
+# Gives the view the pictures of the unit's family and returns the base ones.
+func _dress(v, u):
 	var creature: Dictionary = _creatures.get(str(u.creature_id), {})
 	# Register evolution sources without decoding all future forms at spawn.
-	v.sprite_library = sprites
+	v.stage_sprite_dirs.clear()
 	v.placeholder_color = Color.from_string(str(creature.get("placeholder_color", "")), SpriteLibrary.DEFAULT_COLOR)
 	var stages: Array = (creature.get("evolution", {}) as Dictionary).get("stages", [])
 	for st in stages:
 		if st is Dictionary and str((st as Dictionary).get("sprite_dir", "")) != "":
 			v.stage_sprite_dirs[int((st as Dictionary).get("stage", 1))] = str((st as Dictionary)["sprite_dir"])
-	v.status_defs = _status_defs
-	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size, _team_of(str(u.side)))
-	v.remote = remote_mode
-	_views[unit_id] = v
-	return v
+	return sprites.get_for_creature(creature)
 
 
 func _move(move_id: String) -> Dictionary:
@@ -398,14 +406,21 @@ func _is_enemy(side: String) -> bool:
 
 
 func _side_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side)
 	return TeamView.relation_color(_rel(side))
 
 
 func _partner_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side).lightened(0.25)
 	return TeamView.partner_color(_rel(side))
 
 
 func _telegraph_colors(side: String) -> Array[Color]:
+	if TeamView.has_trainers(sim) and TeamView.mark(sim, viewer_side, side) != TeamView.MARK_ENEMY:
+		var own := _side_color(side)
+		return [own, own.lightened(0.6)]
 	match _rel(side):
 		"self":
 			return [ALLY_TELEGRAPH, ALLY_TELEGRAPH_EDGE]
@@ -878,7 +893,10 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 
 # One hint line at height `at` (0 = top edge, 1 = bottom). Shared by story battles and gym rules.
 func draw_battle_line(font: Font, k: float, key: String, col: Color, at: float) -> void:
-	var raw := BattleText.t(key)
+	draw_battle_text(font, k, BattleText.t(key), col, at)
+
+
+func draw_battle_text(font: Font, k: float, raw: String, col: Color, at: float) -> void:
 	var text := BattleText.shown(font, raw)
 	var px: int = maxi(_min_px(), roundi(30.0 * k))
 	var room: float = field_rect.size.x * 0.92

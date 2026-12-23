@@ -184,6 +184,7 @@ func pad_input(cmd: Dictionary) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	_cost_inset = 0.0 if pad_hint == "" else maxf(13.0, 17.0 * _scale) * 2.2 - 4.0 * _scale
 	super._draw()
 	if pad_hint == "":
 		return

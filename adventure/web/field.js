@@ -22,18 +22,17 @@ import { createTitles } from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import {
-  $, clamp, send, beep, toast, bindPage, state, seat, setState, title, DIFFICULTY_LABEL, tags,
-  esc
+  $, clamp, send, beep, toast, bindPage, state, seat, setState, title
 } from './field/context.js'
-import { imageTag, fillIcons } from './field/creature_card.js'
+import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
   catchLabel, facingTarget, pickWild, promptNear
 } from './field/nearby.js'
-import { dismissReward, reward } from './field/reward.js'
+import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
-  forgetStory, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
+  forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
   talkNow
 } from './field/dialogue.js'
 import {
@@ -46,7 +45,9 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, ownFocus } from './field/action_dock.js'
+import { actionNow, layoutActions, mateNow, ownFocus } from './field/action_dock.js'
+import * as mate from './field/mate.js'
+import * as bond from './world/bond.js'
 import { edgeRoom } from './field/hud_edges.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
@@ -56,10 +57,10 @@ export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
   facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
-export { dismissReward } from './field/reward.js'
+export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -78,11 +79,11 @@ export function couchInfo() {
 // pause, evolution and loading screens, and the couch host page.
 let titleGate={blocked:()=>false,host:()=>null,seat:0}
 export const bindTitles=gate=>{titleGate=gate}
-const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show'
+const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show:not(.helping)'
 const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
-  blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||titleGate.blocked(),
+  blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
   drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
@@ -159,14 +160,16 @@ function updateLife(a) {
   $('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast
   $('journalQuick').hidden=!a.trip
   $('ui').classList.toggle('fishing',!!cast)
-  // fishing.js handles nibbles and bites, the reeling game and the catch card.
-  fishing.update(cast,a.haul)
+  // fishing.js handles nibbles and bites, the reeling game and the catch card. Beside a friend who
+  // reels one in, their line comes with a prompt too.
+  fishing.update(cast||a.lines.find(l=>l?.game)||null,a.haul,!cast)
   const reel=$('reel'), fight=cast?.phase==='fight'
   reel.hidden=!cast || fight
   $('cutLine').hidden=!fight
   if(cast) {
     reel.classList.toggle('gold',fishing.biting() || fight)
     reel.textContent=fishing.label(cast)
+    reel.dataset.quiet=fight || fishing.biting() ? '' : '1' // nothing to press yet: no hint over the head
   } else { reel.classList.remove('gold'); delete reel.dataset.bob }
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
@@ -234,11 +237,11 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
-    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('Y 加入战斗') +
+    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('加入战斗') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
-    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="challenge" hidden><i></i><span>' +
+    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="challenge" hidden><i></i><span>' +
     tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
     '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
     '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
@@ -265,7 +268,6 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   dialog.onclose=()=>{
     if(dialog.querySelector('#gymGreeting')&&state?.scene?.gymGreeting)send('gymReady',state.scene.gymGreeting.id)
     if(dialog.dataset.talk)send('bye')
-    if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
   // Long-distance platform of the central station: opens the map to travel to any unlocked
@@ -289,6 +291,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   $('challenge').onclick=()=>attempt('challenge')
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
+  $('mateButton').onclick=()=>mate.press(mateNow)
 }
 export function update(s,me) {
   setState(s,me)
@@ -318,6 +321,7 @@ export function update(s,me) {
   townUi.update(s,me,index)
   skills.update(a,beep)
   gyms.update(a,beep)
+  bond.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
@@ -330,26 +334,30 @@ export function update(s,me) {
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
-    $('joinWild').textContent=tr('加入战斗 · {name}', { name: nearbyBattle.name })
+    // As on the action button, the span is the verb and the small text what it applies to; the hint
+    // above the head shows both.
+    const [verb,what]=[tr('一起打'),s.players[1-me].name+' · '+nearbyBattle.name], b=$('joinWild')
+    if(b.textContent!==verb+what){
+      b.innerHTML='<span></span><small></small>'
+      b.firstChild.textContent=verb
+      b.lastChild.textContent=what
+    }
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
-    const [,text,cue]=a.notice
-    toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
+    const [,text,cue,told]=a.notice
+    if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  // The friend's fainted targets come last: a controller cannot change target, and they must not
-  // hide one that can be battled.
-  const blocked=m=>!!(m[8] && !m[12] || m[17]===2)
   const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
-  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(blocked(a))-Number(blocked(b)) || Number(front(b))-Number(front(a)) || dist(a)-dist(b))
-  const preferred=near.filter(m=>blocked(m)===blocked(near[0]) && front(m)===front(near[0]))
+  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
+  const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist,blocked))
+  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
@@ -366,8 +374,9 @@ export function update(s,me) {
   $('sneak').textContent=p.sneak?tr('潜行中'):tr('潜行')
   $('sneak').hidden=!!p.ride && !mounts.onLand(p)
   $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
-    empty && down && target[12]?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
+    empty && down?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
+  mate.updateMate(storyActive()||$('fieldSheet').open)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)
   const mapContainer=$('mapRegions')||$('signposts')
@@ -396,7 +405,7 @@ export function update(s,me) {
     lastCode=code
     beep('throw')
     ;[1,2,3].forEach(n=>beep('wobble',0,.34+n*.18,{index:n}))
-    const stillDown=a.wild.some(m=>m[1]===key && m[8] && m[12])
+    const stillDown=a.wild.some(m=>m[1]===key && m[8])
     clearTimeout(notice)
     notice=setTimeout(()=>{
       if(result==='caught') {
@@ -477,8 +486,9 @@ export function turnTab(dir){
   if(!$('fieldSheet')?.open || ask)return false
   const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold'))
   if(at<0)return false
-  const next=tabs[(at+dir+tabs.length)%tabs.length]
-  next.click()
+  const to=(at+dir+tabs.length)%tabs.length, onTab=tabs.includes(pad.marked())
+  tabs[to].click()
+  if(onTab)pad.mark(subTabs()[to])
   return true
 }
 
@@ -488,48 +498,8 @@ function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
   crewSync()
   if(sheet.open && $('guide') && $('guide').dataset.signature!==guideKey(a))guide($('guide').dataset.tab)
+  updatePledges(a.pledges)
   updateStory(point)
-  if(point?.dialogue){
-    if(sheet.dataset.site){delete sheet.dataset.site;if(sheet.open)sheet.close()}
-  }else if(point){
-    const key=JSON.stringify(point)
-    if(sheet.dataset.site!==key){
-      sheet.dataset.site=key
-      const kind=index.spots[point.id].kind
-      const site=a.spots.find(s=>s.id===point.id)
-      const buttons=point.buttons.map(([cmd,label])=>{
-        const b=document.createElement('button')
-        const grade=cmd==='coop'?site?.coopDifficulty:cmd==='fight'?site?.difficulty:null
-        b.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
-        if(grade)b.dataset.difficulty=grade
-        b.dataset.resolve=cmd
-        if(cmd==='help'||cmd==='fight')b.className='gold'
-        b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd]);talkDone('point',cmd)}
-        return b
-      })
-      if(point.speech){
-        const terms=[point.advice,point.id==='afeng'?'':tr('馆主战无法撤退。落败会扣除一半金币。')].filter(Boolean).join('\n')
-        const speech=terms?[...point.speech,[tr('对战信息'),terms]]:point.speech
-        storyDialogue('point',point.title,speech,point.form,buttons,{optional:true,who:idOf(point,point.title)})
-      }else if(kind==='story'||kind==='hook'){
-        storyDialogue('point',point.title,point.text,point.form,buttons,{who:idOf(point,point.title)})
-      }else{
-        $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
-          (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
-          (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
-          '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
-          (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">' + tr('馆主战无法撤退。落败会扣除一半金币。') + '</p>':'')+
-          '<div class="pointButtons"></div></section>'
-        $('point').lastChild.append(...buttons)
-        fillIcons()
-        if(!sheet.open)sheet.showModal()
-      }
-      beep(570,.14)
-    }
-  }else if(sheet.dataset.site){
-    delete sheet.dataset.site
-    if(sheet.open && $('point'))sheet.close()
-  }
   const bar=$('requestBar')
   bar.hidden=!v
   if(v){
@@ -545,10 +515,11 @@ function tripUpdate(a){
 
 // Reeling with controller or keyboard uses the same entry as the touch button.
 export function reelActive() { return fishing.active() }
+export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
-export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
+export const townShared=()=>townUi.sharedInfo(), townShare=on=>townUi.share(on)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)

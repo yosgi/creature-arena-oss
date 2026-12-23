@@ -423,7 +423,8 @@ class Legend(unittest.TestCase):
             f.panel[i] = None
             f.act(i, 'site', 'elderheart')
         buttons = [[c for c, _ in f.view(i)['trip']['point']['buttons']] for i in (0, 1)]
-        self.assertIn('fight', buttons[0])
+        # With the friend at hand only the shared battle is offered (challenges.one_way).
+        self.assertEqual(['coop'], buttons[0])
         self.assertEqual([], buttons[1])
         self.assertEqual(chapter3.LEGEND_WAIT, f.view(1)['trip']['point']['text'])
         f.seen[1]['elderheart'] = '胜利'

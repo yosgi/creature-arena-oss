@@ -4,12 +4,16 @@ msgstr ""
 "Language: en\n"
 
 #: server/activities/town_games.py
-msgid "开始"
-msgstr "Start"
+msgid "再来一次"
+msgstr "Play again"
 
 #: server/activities/town_games.py
-msgid "好"
-msgstr "OK"
+msgid "先开始"
+msgstr "Start now"
+
+#: server/activities/town_games.py
+msgid "开始"
+msgstr "Start"
 
 #: server/activities/town_games.py
 msgid "不玩了"
@@ -96,6 +100,10 @@ msgid "圈圈滚进了草丛，老板的伙伴追着它跑了三圈。它玩得�
 msgstr "Your rings roll off into the grass, and the stallholder's partner chases them round and round. It's having a wonderful time."
 
 #: server/activities/town_games.py
+msgid "两个人一共套中 {n} 样！"
+msgstr "Together you ringed {n} {n|prize|prizes}!"
+
+#: server/activities/town_games.py
 msgid "定方向"
 msgstr "Aim"
 
@@ -104,8 +112,8 @@ msgid "扔！"
 msgstr "Throw!"
 
 #: server/activities/town_games.py
-msgid "跟着拍子踩：亮左边按左，亮右边按右。伙伴会跟着跳。"
-msgstr "Drum to the beat: left when the left side lights up, right when the right side does. Your partner dances along."
+msgid "豆子落到鼓面上就踩：左边的按左，右边的按右。伙伴会跟着跳。"
+msgstr "Stomp when a bean lands on its drum: left for the left one, right for the right one. Your partner dances along."
 
 #: server/activities/town_games.py
 msgid "踩中 {good} 下，全场跟着一起拍手！{mate}转了三个圈才停下来。"
@@ -118,6 +126,10 @@ msgstr "{good} {good|beat|beats}. {mate} keeps better time with its tail than th
 #: server/activities/town_games.py
 msgid "踩中 {good} 下。{mate}有自己的节奏，大家觉得更好听。"
 msgstr "{good} {good|beat|beats}. {mate} has a rhythm all its own, and everyone likes that one better."
+
+#: server/activities/town_games.py
+msgid "有 {n} 下，你们踩在了同一拍上！"
+msgstr "You both hit the same beat {n} {n|time|times}!"
 
 #: server/activities/town_games.py
 msgid "左鼓"
@@ -180,12 +192,24 @@ msgid "加油！"
 msgstr "Go, go!"
 
 #: server/activities/town_games.py
-msgid "左右转头看风景。到最高处的时候，能看见走过的地方。"
-msgstr "Look left and right to enjoy the view. From the very top, you can see the places you've been."
+msgid "左右移动望远镜。看见去过的地方，就按 A 指给大家看。"
+msgstr "Left and right move your telescope. When you see a place you have been to, press A to point it out."
+
+#: server/activities/town_games.py
+msgid "指一指"
+msgstr "Point"
+
+#: server/activities/town_games.py
+msgid "你指出了 {n} 个去过的地方，{name}趴在窗边看了又看。"
+msgstr "You pointed out {n} {n|place|places} you have been to. {name} could not stop looking."
 
 #: server/activities/town_games.py
 msgid "落地的时候，{name}还趴在窗边，舍不得下来。"
 msgstr "Back on the ground, {name} is still glued to the window and doesn't want to get off."
+
+#: server/activities/town_games.py
+msgid "你们一起找到了 {n} 个去过的地方！"
+msgstr "Together you found {n} {n|place|places} you have been to!"
 
 #: server/activities/town_games.py
 msgid "枫叶帽"
@@ -408,16 +432,12 @@ msgid "看河水"
 msgstr "Watch the river"
 
 #: server/activities/town_games.py
-msgid "左右换姿势，按 A 准备。数到三，看镜头！"
-msgstr "Go left or right to change your pose, and press A when you're ready. On three, look at the camera!"
+msgid "左右换姿势，按 A 就准备好了。数到三，看镜头！"
+msgstr "Left and right change the pose, A when you are ready. On three, look at the camera!"
 
 #: server/activities/town_games.py
 msgid "拍好了！相片夹进了手记里。"
 msgstr "Got it! The photo is tucked into your Journal."
-
-#: server/activities/town_games.py
-msgid "等好友摆好"
-msgstr "Waiting for your friend"
 
 #: server/activities/town_games.py
 msgid "拍！"
@@ -428,8 +448,8 @@ msgid "分拣树果"
 msgstr "Sort the Berries"
 
 #: server/activities/town_games.py
-msgid "红树果往左，蓝树果往右。两个人可以一起分。"
-msgstr "Red berries go left, blue berries go right. You can sort them together."
+msgid "红树果往左，蓝树果往右。两个人各分各的，双色圈的那颗要一起推。"
+msgstr "Red berries go left, blue berries go right. Each of you has your own; push the ones with a two-coloured ring together."
 
 #: server/activities/town_games.py
 msgid "{good} 颗全分对了！机械臂朝你们点了点头。"
@@ -438,6 +458,18 @@ msgstr "All {good} in the right basket! The robot arm gives you a nod."
 #: server/activities/town_games.py
 msgid "分对了 {good} 颗。滚错篮子的那几颗，进了{name}的肚子。"
 msgstr "{good} in the right basket. The ones that rolled the wrong way ended up in {name}'s tummy."
+
+#: server/activities/town_games.py
+msgid "红树果"
+msgstr "Red berry"
+
+#: server/activities/town_games.py
+msgid "蓝树果"
+msgstr "Blue berry"
+
+#: server/activities/town_games.py
+msgid "还一起推了 {n} 颗！"
+msgstr "And you pushed {n} {n|berry|berries} together!"
 
 #: server/activities/town_games.py
 msgid "优秀"
@@ -540,20 +572,32 @@ msgid "伙伴体检"
 msgstr "Partner Check-up"
 
 #: server/activities/town_games.py
-msgid "伙伴站上圆台，光圈从头扫到脚。有一点点痒。"
-msgstr "Your partner stands on the round platform, and a ring of light scans it from top to toe. It tickles a tiny bit."
+msgid "伙伴站上圆台，光圈从头扫到脚。它有一点点痒，按 A 摸摸它。"
+msgstr "Your partner stands on the platform and a ring of light scans it from head to toe. It tickles a little: press A to stroke it."
 
 #: server/activities/town_games.py
 msgid "身体好得很！体检卡收进了手记。"
 msgstr "Fit as a fiddle! The check-up card is in your Journal."
 
 #: server/activities/town_games.py
+msgid "身体好得很！被摸得太舒服，差点睡着了。体检卡收进了手记。"
+msgstr "In perfect health! All that stroking nearly sent it to sleep. The health card is in your journal."
+
+#: server/activities/town_games.py
+msgid "你们一共摸了它 {n} 下。"
+msgstr "You stroked it {n} {n|time|times} between you."
+
+#: server/activities/town_games.py
+msgid "换伙伴检查"
+msgstr "Other partner's turn"
+
+#: server/activities/town_games.py
 msgid "站好，别动"
 msgstr "Stand still"
 
 #: server/activities/town_games.py
-msgid "小画家要画你了。松开方向，站一会儿。"
-msgstr "The little painter wants to paint you. Let go of the stick and stand still for a moment."
+msgid "小画家要画你们了。松开方向，站一会儿。"
+msgstr "The young painter wants to draw you. Let go of the direction keys and stand still for a moment."
 
 #: server/activities/town_games.py
 msgid "画好了！一模一样！"

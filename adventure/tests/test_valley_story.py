@@ -5,6 +5,7 @@ from math import dist
 from pathlib import Path
 
 from battle.encounter import member
+from reading import hold
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
@@ -108,8 +109,9 @@ class Village(unittest.TestCase):
     def vote(self, cmd):
         for i in self.seats():
             self.look(i)
-        for i in self.seats():
-            self.pick(i, cmd)
+        if self.solo or any(self.f.offline):
+            return self.pick(0, cmd)
+        hold(self.f, cmd)
 
     def win(self):
         self.vote('stop')
@@ -177,17 +179,20 @@ class Story(Village):
         self.to_choice()
         f = self.f
         self.look(0)
-        self.pick(0, 'stop')
+        self.look(1)
+        for i in (0, 1):
+            self.pick(i, 'stop')  # a plain press decides nothing while both are there
         self.assertNotIn(V.CHOICE, f.flags)
-        self.look(1)
-        self.assertIn('让它停下来', self.text(1).splitlines()[0])
-        self.pick(1, 'stay')
+        hold(f, 'stop', 'stay')
+        self.assertNotIn(V.CHOICE, f.flags)
         self.assertNotIn('village', f.flags)
-        self.look(1)
-        self.pick(1, 'stop')
+        hold(f, 'stop')
         self.assertEqual('stop', f.flags[V.CHOICE])
         self.assertIn('fight', dict(f.actions(0)['buttons']))
         self.pick(0, 'undo')
+        self.assertIn(V.CHOICE, f.flags)
+        self.assertEqual(('coop', 'undo'), f.joint(0))
+        hold(f, 'undo')
         self.assertNotIn(V.CHOICE, f.flags)
         self.assertEqual({'stop', 'stay', 'more'}, set(dict(f.actions(0)['buttons'])))
 
@@ -244,7 +249,7 @@ class Story(Village):
         self.assertEqual(balls, f.life.bags[1]['balls'])
         self.run_for(15)
         self.assertFalse(f.valley_visible(V.FOX))
-        self.assertEqual([0, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
+        self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
 
     def test_the_fox_waits_at_the_grave(self):
         self.to_choice()
@@ -336,6 +341,8 @@ class Together(Village):
         f = self.f
         self.to_choice()
         self.vote('stop')
+        # The friend is on the way elsewhere, so this is an invitation and not a start at once.
+        f.players[1].update(region=0)
         self.pick(0, 'coop')
         ticket = f.invite['ticket']
         self.open(0, V.FOX)

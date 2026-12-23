@@ -69,6 +69,7 @@ export function wildResult(a) {
       (a.eliteCapture?tr('已收服')+' · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?tr('队伍已满，已自动送入电脑箱'):tr('加入队伍'))+'</div>':'')+
     (result==='victory' && a.down?'<p class="downHint">' + (a.afloat?tr('{name}没力气了，浮在水面上。点「继续探索」后 {down} 秒内投球，比平时好抓得多。', { name, down: a.down }):
       tr('{name}趴在地上了。点「继续探索」后 {down} 秒内投球，比平时好抓得多。', { name, down: a.down })) + '</p>':'')+
+    (a.braved||[]).map(([old,now])=>'<p class="braved">'+tr('{who}在战斗中进化成了{mon}！', { who: field.formName(old), mon: field.formName(now) })+'</p>').join('')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+

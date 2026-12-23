@@ -7,12 +7,12 @@ from battle.encounter import member
 from battle.trials import POWER, difficulty
 from creatures.field_data import FORMS, POOLS
 from field.challenges import DUEL_COOLDOWN, plain_duel
-from i18n import say, segments
+from i18n import say
 from stories import people
 from stories.fog import FAR
 from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
-from world.places import GYM_DIALOGUE, SPOTS, STEPS, TRACKS, heading
+from world.places import SPOTS, STEPS, TRACKS, heading
 from world.regions import OUTDOORS, cell, center, route
 
 # What a look around finds: right here, not far away, further away.
@@ -38,7 +38,7 @@ class Trip:
             if self.offline[i] and self.results[i]:
                 self.close_result(i)
             if p['region'] not in self.visited[i]:
-                self.visited[i].append(p['region'])
+                self.reach(i, p['region'])
             self.tick_title(i)
             self.tick_gym_staff(i, p)
         self.tick_companion()
@@ -63,6 +63,8 @@ class Trip:
     def trip_action(self, i, action, value):
         if action in ('mark', 'meet', 'share') and self.fog_apart():
             return self.notice(i, FAR)
+        if self.dialogue_act(i, action, value):
+            return
         if action == 'team':
             self.manage(i, value)
         elif (action == 'site' and isinstance(value, str)
@@ -172,20 +174,21 @@ class Trip:
                 foe = self.eased(s)
                 s['difficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                              coop=bool(s.get('duo') or s.get('coop_only')))
-                if s['kind'] != 'elite':
-                    s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
-                                                     coop=True)
+                s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
+                                                 coop=True)
         invitation = self.invite
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
-        point = self.actions(i) if self.panel[i] else None
-        if (point and point['id'] in GYM_DIALOGUE
-            and any(cmd in ('fight', 'coop') for cmd, _ in point['buttons'])):
-            point['speech'] = GYM_DIALOGUE[point['id']]
-            # The speech replaces the text; only the line about the leading partner stays.
-            point['advice'] = next((row for row in segments(point['text'])
-                                    if row.startswith('首发')), None)  # i18n: skip
+        point = self.point_of(i)
+        if point:
+            point = self.one_way(i, point)
+        joint = self.joint_view(i)
+        if point:
+            point = {k: v for k, v in point.items() if k != 'news'}
+        if point and joint:
+            point['joint'] = joint
         return dict(dict(
+            pledges=self.pledge_view() if joint else None,
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, *_) in enumerate(TRACKS) if self.open_track(key)],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),

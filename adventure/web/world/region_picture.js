@@ -4,6 +4,7 @@ import { buildingLights } from '../fx.js'
 import * as gyms from '../gyms.js'
 import * as detail from '../map_detail.js'
 import { interior, gymStands, gymPracticeAreas } from '../places.js'
+import { homeLights, homeRoom } from '../rooms/homes.js'
 import { townRoom } from '../town_rooms.js'
 import { index, art, tile, look } from './catalog.js'
 import { live } from './regions.js'
@@ -17,7 +18,7 @@ export function show(R) {
   R.chunks=new Map(); R.partial=new Map(); R.props=new Map(); R.asked=new Map()
   R.waterFx=null; R.foamAt=0; R.water=false; R.baking=false; R.idleQueued=false; R.view=null; R.shaken=new Set()
   loadGymScenery(R,index.regionIds?.[z],map.gym,map.rows)
-  R.roomImage=gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
+  R.roomImage=gyms.interior(art,index.regionIds?.[z],map,R) || (indoor?homeRoom(art,index.regionIds?.[z],map)||townRoom(art,index.regionIds?.[z],map)||interior(art,z-index.zones.length,map.furniture,index.regionIds?.[z],map.rows,map.gym):null)
   // The tree and rock sprites (4 of each) are baked one by one when idle, so that none pops in
   // after the fade.
   R.kinds=model?['T','R'].flatMap(k=>[0,1,2,3].map(n=>[k,n])):[]
@@ -27,7 +28,7 @@ export function show(R) {
     R.lights=[[[5,entry-1],90],[stage,116],...checkpoints.map(p=>[p,84])]
       .map(([[x,y],r])=>({x:x*tile+12,y:y*tile+4,r,color:'#fff1bb'}))
   } else {
-    R.lights=map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z))]
+    R.lights=homeLights(index.regionIds?.[z])||(map.plan?[]:indoor?[{x:132,y:49,r:60,color:'#ffe67c'}]:[...buildingLights(map.buildings,tile),...detail.lights(look(z))])
     if(!indoor) detail.prepare(look(z),bakery())
     const live=indoor?[]:detail.forms(index.regionIds?.[z])
     if(live.length) art.loadWild(live).catch(()=>{})

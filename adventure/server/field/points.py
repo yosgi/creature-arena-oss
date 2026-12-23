@@ -117,7 +117,7 @@ class Points:
         if touch and touch(self, i, key):
             return
         if key not in self.seen[i]:
-            self.seen[i][key] = s['name']
+            self.mark(i, key, s['name'])
             self.record(
                 i,
                 say('在{place}发现了{what}', place=place_name(self.players[i]['region']),
@@ -127,7 +127,8 @@ class Points:
             # The den (3) writes progress too. Progress is shared, so the friend may walk straight
             # to the den; with seen[key] but no trail key, trail_stage would read it as an old
             # save and skip the wait.
-            self.seen[i]['trail:'+key] = s['stage']+(s['stage'] < 3)
+            for seat in self.team(i):
+                self.seen[seat]['trail:'+key] = s['stage']+(s['stage'] < 3)
         open_panel = place_hook(key, 'open')
         if open_panel:
             return open_panel(self, i, key)

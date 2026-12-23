@@ -345,7 +345,7 @@ class ChapterFour:
         extra = max(0, n-room)
         if extra:
             self.life.coins[i] += extra*BALL_PRICE
-            self.notice(i,
+            self.big(i,
                         say('背包装不下的 {extra} 个精灵球，归巢会按 {price} 金币一个折给了你。', extra=extra,
                             price=BALL_PRICE))
         return n
@@ -602,7 +602,7 @@ class ChapterFour:
                 n = self.ch4_finish_hold(seat, 'done', result)
                 self.life.coins[seat] += THANKS
                 self.record(seat, SWARM_RESULT[result])
-                self.notice(seat, say(RETURN_NOTE, n=n)
+                self.big(seat, say(RETURN_NOTE, n=n)
                             + say('归巢会的谢礼：金币 +{coins}', coins=THANKS))
             self.want_save = True
         except Exception:

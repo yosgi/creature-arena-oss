@@ -8,6 +8,14 @@ msgid "海面上还翻着浪，它不敢下水。先把村子里的事弄明白�
 msgstr "The sea is still rough, and it doesn't dare go in. First find out what's going on in the village."
 
 #: server/activities/mounts.py
+msgid "你坐到了前面，现在由你来带路。"
+msgstr "You moved to the front. You lead the way now."
+
+#: server/activities/mounts.py
+msgid "{name}坐到了前面，你可以歇一会儿了。"
+msgstr "{name} moved to the front. You can rest for a while."
+
+#: server/activities/mounts.py
 msgid "等好友打完这一场再靠岸吧。"
 msgstr "Wait until your friend's battle is over before you land."
 

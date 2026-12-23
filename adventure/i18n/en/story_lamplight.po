@@ -48,5 +48,5 @@ msgid "灯塔的约定"
 msgstr "The lighthouse promise"
 
 #: server/stories/lamplight.py
-msgid "精灵球 +3"
-msgstr "+3 Poké Balls"
+msgid "乔叔送来 3 个精灵球和 20 金币。"
+msgstr "Uncle Joe brings 3 Poké Balls and 20 coins."

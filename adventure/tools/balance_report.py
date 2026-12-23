@@ -5,6 +5,10 @@ simulated with the real battle core.
     python3 balance_report.py --battles  also run balance_probe.gd in Godot (minutes)
     python3 balance_report.py --battles --only=maple --seeds=24  only the twin gym
     python3 balance_report.py --battles --only=fog_swarm         only the volunteer battle
+    python3 balance_report.py --comeback --seeds=12  the same battles with and without evolving
+                                                     at half health (battle/comeback.py)
+    python3 balance_report.py --timing --seeds=12    the same battles without timed presses, and with
+                                                     players who press 0%, 50% and 90% in time
 """
 import json
 from pathlib import Path
@@ -18,7 +22,7 @@ from creatures.growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, lev
 from battle.encounter import curve, member
 from creatures.field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, LINES, unit
 from stories.home_gyms import MAPLE_GYM
-from world.places import SPOTS
+from world.places import GYM_STAFF, SPOTS
 from battle.trials import GYM_RULES, POWER, opposing_side, opposing_teams
 from field.encounters import ally_foe, wild_health
 from creatures.roster import PROJECT
@@ -113,7 +117,7 @@ def battle_cases(seeds):
                                        [ally_foe(mon(wild, wl), len(p))]]))
     # Badge tiers of legends (legend_tiers in progression.json): run once more with the raised
     # level, and partners at the cap of that tier.
-    sites = list(SPOTS.items())
+    sites = list(SPOTS.items())+list(GYM_STAFF.items())
     for k, s in SPOTS.items():
         for need, level in LEGEND_TIERS.get(k, ()):
             sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
@@ -124,7 +128,7 @@ def battle_cases(seeds):
                           dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='',
                                phase=s['calm'])))
     for k, s in sites:
-        if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
+        if s['kind'] not in ('elite', 'boss', 'gym', 'legend', 'gym_staff') or s.get('stand'):
             continue
         # rec: the level recommended by the place itself (gyms, elites, bosses and legends of
         # chapter three are all above 10).
@@ -141,9 +145,9 @@ def battle_cases(seeds):
                               gym=GYM_RULES.get(k, ''),
                               phase=s.get('phase', s.get('terrain', ''))
                               if s['kind'] in ('boss', 'legend') else ''))
-        if s['kind'] in ('boss', 'legend', 'gym'):
-            p = team('charmander', lv, mates, max(1, lv-1))
-            q = team('squirtle', lv, mates, max(1, lv-1))
+        for a, b in (('charmander', 'squirtle'), ('bulbasaur', 'pichu')):
+            p = team(a, lv, mates, max(1, lv-1))
+            q = team(b, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
                               partner_cards=False, parties=[p, q, opponents(s, True)],
                               gym=GYM_RULES.get(k, ''), terrain=s.get('terrain', ''),
@@ -240,10 +244,109 @@ def variant_cases(seeds):
     return cases
 
 
-def run_battles(seeds=6, only='', variants=False):
+def comeback_cases(seeds):
+    """Every battle whose recommended lead is at most one level past an evolution, played with
+    leads that are one win short of it: once as they are, once allowed to evolve at half health.
+    """
+    out = []
+    for case in battle_cases(seeds):
+        human = 2 if 'coop' in case['name'] else 1
+        parties = [[dict(m) for m in p] for p in case['parties']]
+        for party in parties[:human]:
+            key, gate = lead_of(party[0]), None
+            for n, need in enumerate(REQUIREMENTS):
+                if key and need-1 <= party[0]['level'] <= need+1 and n+1 < len(LINES[key]):
+                    gate = n, need
+            if gate:
+                n, need = gate
+                health = party[0]['health']
+                party[0] = unit(dict(member(key, need-1, 0), form=LINES[key][n]), health)
+                new = unit(dict(member(key, need, 0), form=LINES[key][n+1]))
+                party[0]['comeback'] = dict(family=new['family'], stage=new['stage'])
+        if any('comeback' in m for p in parties for m in p):
+            plain = [[{k: v for k, v in m.items() if k != 'comeback'} for m in p]
+                     for p in parties]
+            out += [dict(case, name='without '+case['name'], parties=plain),
+                    dict(case, name='with '+case['name'], parties=parties)]
+    return out
+
+
+TIMING = (('none', None), ('0%', 0), ('50%', .5), ('90%', .9))
+
+
+def timing_cases(seeds):
+    """Every battle, answered by simulated players of different skill (battle/timing.py)."""
+    return [dict(case, name=f"{label} {case['name']}", people=2 if 'coop' in case['name'] else 1,
+                 **({} if skill is None else dict(press=skill)))
+            for case in battle_cases(seeds) for label, skill in TIMING]
+
+
+def timing_report(results):
+    groups = {}
+    # The first ultimate is compared only where every kind of player got one.
+    size = len(TIMING)
+    for n in range(0, len(results), size):
+        four = results[n:n+size]
+        if len({r['charges'] for r in four}) > 1:
+            for r in four:
+                r['charged'] = r['charges'] = 0
+    for r in results:
+        label, kind = r['name'].split(' ')[:2]
+        for name in (kind.split('+')[0]+(' coop' if 'coop' in r['name'] else ''), 'all'):
+            g = groups.setdefault(name, {}).setdefault(label, dict(
+                games=0, wins=0, asked=0, time=0, charged=0, charges=0))
+            g['time'] += r['mean_time']*r['games']
+            for k in ('games', 'wins', 'asked', 'charged', 'charges'):
+                g[k] += r[k]
+    groups['all'] = groups.pop('all')
+    print('| battles | games | '+' | '.join('win rate '+label for label, _ in TIMING)
+          + ' | prompts per battle | seconds | first ultimate ready 0% / 50% / 90% |')
+    print('|---|---|'+'---|'*len(TIMING)+'---|---|---|')
+    for name, g in groups.items():
+        n = g['0%']['games']
+        ready = ' / '.join(f"{g[k]['charged']/g[k]['charges']:.0f} s" if g[k]['charges'] else '-'
+                           for k in ('0%', '50%', '90%'))
+        print(f'| {name} | {n} | '+' | '.join(f"{g[k]['wins']/n:.0%}" for k, _ in TIMING)
+              + f" | {g['0%']['asked']/n:.1f} | {g['0%']['time']/n:.0f} | {ready} |")
+    # In the order of the cases: some have the same name.
+    plain, silent = ([(r['wins'], round(r['mean_time'], 6)) for r in results
+                      if r['name'].startswith(label)] for label in ('none ', '0% '))
+    same = plain == silent
+    print('0% is', 'exactly' if same else 'NOT', 'the battle without prompts')
+
+
+def lead_of(member_):
+    return next((k for k in STARTERS if unit(mon(k, 1))['family'] == member_['family']), None)
+
+
+def comeback_report(results):
+    groups = {}
+    for r in results:
+        which, kind = r['name'].split(' ')[:2]
+        g = groups.setdefault(kind+(' coop' if 'coop' in r['name'] else ''), {}).setdefault(
+            which, dict(games=0, wins=0, evolved=0, time=0))
+        g['games'] += r['games']
+        g['wins'] += r['wins']
+        g['evolved'] += r['evolved']
+        g['time'] += r['mean_time']*r['games']
+    print('| battles | games | win rate without | with | evolved in | seconds without | with |')
+    print('|---|---|---|---|---|---|---|')
+    total = {w: dict(games=0, wins=0, evolved=0, time=0) for w in ('without', 'with')}
+    for name, g in [*groups.items(), ('all', total)]:
+        a, b = g['without'], g['with']
+        if g is not total:
+            for w in g:
+                for k in g[w]:
+                    total[w][k] += g[w][k]
+        n = a['games']
+        print(f"| {name} | {n} | {a['wins']/n:.0%} | {b['wins']/n:.0%} | {b['evolved']/n:.0%} "
+              f"| {a['time']/n:.0f} | {b['time']/n:.0f} |")
+
+
+def run_battles(seeds=6, only='', variants=False, make=None):
     wanted = [w for w in only.split(',') if w] or ['']
-    cases = [c for c in (variant_cases(seeds) if variants else battle_cases(seeds))
-             if any(w in c['name'] for w in wanted)]
+    make = make or (variant_cases if variants else battle_cases)
+    cases = [c for c in make(seeds) if any(w in c['name'] for w in wanted)]
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp)/'cases.json', Path(tmp)/'out.json'
         src.write_text(json.dumps(cases))
@@ -254,6 +357,14 @@ def run_battles(seeds=6, only='', variants=False):
 
 
 def main():
+    if '--comeback' in sys.argv or '--timing' in sys.argv:
+        only = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')), '')
+        seeds = int(next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--seeds=')), 6))
+        if '--timing' in sys.argv:
+            timing_report(run_battles(seeds, only, make=timing_cases))
+        else:
+            comeback_report(run_battles(seeds, only, make=comeback_cases))
+        return
     print('## 升级节奏（只打当地野生，单场最多升一级）')
     for key, trail in xp_table():
         print(key, ' '.join(f'Lv{lv}@{w}胜' for lv, w in trail))
@@ -277,7 +388,7 @@ def main():
         spots = {}
         for r in results:
             parts = r['name'].split(' ')
-            if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival'):
+            if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival', 'gym_staff'):
                 g = spots.setdefault(parts[1], {'solo': [0, 0], 'coop': [0, 0]})[parts[3]]
                 g[0] += r['wins']
                 g[1] += r['games']

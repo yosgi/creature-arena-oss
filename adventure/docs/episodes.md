@@ -148,7 +148,8 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | `dress(f, i, panel)` | Last change to a common panel. |
 | `solve(f, i, key, command)` | A clue was used. `True`: done here, otherwise the common note is written. |
 | `commands` | `{button: (f, i, key)}` for extra buttons on common panels. |
-| `shares` | `{place: flag}` for a partner who joins only once in this world. |
+| `shares` | `{place: flag}` for a partner who joins the team once: `f.join_team(i, key, ...)` gives one to every trainer and sets the flag. |
+| `partners` | `{key: (form, level, zone)}` of a partner who joins this way and is not the one of its place. |
 | `search(f, i, room)`, `talk(f, i, resident)` | `True` when the story answered for this room or resident. |
 
 **Time and battles**
@@ -169,6 +170,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | --- | --- |
 | `walls(f, z)`, `wild_walls(f, z)` | Cells closed to trainers or to wild partners. |
 | `opens(f)` | Outdoor zones that this story has revealed. |
+| `shuts(f, gate)` | `True` while a door is closed: the browser shows neither its name nor a prompt. Use `bars` as well. |
 | `bars(f, i, gate)` | `True` keeps the trainer on this side. |
 | `crossed(f, i, origin, z)` | The trainer entered another zone. |
 | `act(f, i, action, value)` | `True` when the story used up an input. |
@@ -205,6 +207,10 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 - Draw random numbers from `field.rng` or `field.eco`, never from the module `random`.
 - The browser sends requests, not facts. Check in `resolve` and `act` that the step is allowed, that
   it was not done before, and that the bag holds what is spent.
+- Nobody should only watch. Give rewards to `f.team(i)`, tell news with `f.tell` or `f.big_all`, and
+  small finds with `f.share`, which reaches a friend standing beside. A decision for both goes into
+  `JOINT` (`field/dialogue.py`): both hold the same button. Add its key to `ALONE` when one trainer
+  may decide while the friend is on another map.
 - With two trainers, think of one who is offline or in another zone. In solo play seat 1 cannot
   press anything.
 - An exception in `tick` closes the whole room, and players return to the last autosave. An

@@ -66,14 +66,17 @@ class Lamplight:
             return self.tide_resolve(i, key, cmd)
         if cmd != 'stay' or not self.beside(i, key):
             return COMMON
-        self.seen[i]['lamplight'] = 'done'
-        bag = self.life.bags[i]
-        # Balls received on a held day go to the homing society first and come back together.
-        if not self.ch4_gain_balls(i, 3):
-            bag['balls'] = min(30, bag['balls']+3)
-        self.life.coins[i] += 20
-        self.record(i, say('灯塔的约定 · {story}', story=LAMP_END))
-        self.notice(i, LAMP_END+'\n精灵球 +3　金币 +20')
+        if self.seen[i].get('lamplight') == 'done':
+            return
+        self.mark(i, 'lamplight', 'done')
+        for seat in self.team(i):
+            bag = self.life.bags[seat]
+            # Balls received on a held day go to the homing society first and come back together.
+            if not self.ch4_gain_balls(seat, 3):
+                bag['balls'] = min(30, bag['balls']+3)
+            self.life.coins[seat] += 20
+            self.record(seat, say('灯塔的约定 · {story}', story=LAMP_END))
+            self.big(seat, LAMP_END+'\n乔叔送来 3 个精灵球和 20 金币。')
         self.inspect(i, key)
 
     def lamp_decorate(self, i, spots):

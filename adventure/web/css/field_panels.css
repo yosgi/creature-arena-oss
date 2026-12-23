@@ -65,7 +65,7 @@ header.wallet strong::before {
 #fieldSheet .areaTime { font-size:15px; margin:14px 0 9px }
 #bagTime { color:#f9d689 }
 #inventory ~ #exits button { border-radius:8px; font-size:13px }
-#inventory ~ #exits { grid-template-columns:repeat(3,1fr); gap:7px }
+#inventory ~ #exits { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:7px }
 #inventory ~ #camp button { font-size:14px; padding:5px 12px }
 #inventory ~ #invitation { font-size:12px; margin-top:8px }
 #fieldSheet:has(#shop,#inventory) #closeSheet { margin-top:10px; width:100%; border-radius:8px }
@@ -120,16 +120,16 @@ header.wallet strong::before {
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
 html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
-#fieldSheet:has(#crew,#guide,#point) {
+#fieldSheet:has(#crew,#guide) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780
 }
-#fieldSheet:has(#crew,#guide,#point) #sheetBody {
+#fieldSheet:has(#crew,#guide) #sheetBody {
   overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; touch-action:pan-y; padding:1px 1px 4px
 }
-#fieldSheet:has(#crew,#guide,#point) #closeSheet { flex:none; margin-top:10px; border-radius:9px }
-.tripTabs,.pointButtons,.paths { display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px }
-.tripTabs button,.pointButtons button,.paths button { flex:1; white-space:nowrap; padding:6px 9px; font-size:14px; border-radius:8px }
+#fieldSheet:has(#crew,#guide) #closeSheet { flex:none; margin-top:10px; border-radius:9px }
+.tripTabs,.paths { display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px }
+.tripTabs button,.paths button { flex:1; white-space:nowrap; padding:6px 9px; font-size:14px; border-radius:8px }
 #crew #wildList { gap:6px; max-height:min(40dvh,348px); padding:1px 0 5px; scrollbar-width:thin; margin-bottom:8px }
 .partyLine { display:flex; gap:6px; align-items:stretch }
 #crew .partyLine button { font-size:13px; padding:5px 7px; gap:6px; border-radius:8px }
@@ -141,8 +141,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .shiny { filter:hue-rotate(110deg) saturate(1.45) }
 .emptyBox { color:#b1cecb; padding:28px 0 }
 .memberDetail { text-align:left; font-size:14px; background:#0c22299c; padding:12px; line-height:1.8; border-radius:10px }
-.memberDetail small, #guideBody small, #point small { display:block }
-.memberDetail b,#point strong { color:#ffdb88; font-size:13px }
+.memberDetail small, #guideBody small { display:block }
+.memberDetail b { color:#ffdb88; font-size:13px }
 #guideBody { text-align:left; font-size:14px }
 #discoveries { display:grid; gap:7px; margin-bottom:10px }
 #discoveries button { display:flex; align-items:center; padding:9px; gap:12px; text-align:left; background:#102933; border-radius:9px; min-height:62px }
@@ -175,18 +175,12 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .personCard ul { margin:0; padding-left:16px; font-size:13px; line-height:1.45 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
-#point { padding:8px 4px; text-align:center }
-#point canvas { width:96px; display:block; margin:12px auto; filter:drop-shadow(0 4px 10px #f6df9244) }
-#fieldSheet #point:not(.storyDialogue) h3 { margin:12px 0 0; color:#ffdc91 }
-#point p { padding:14px; color:#d3e7d9; line-height:1.85; text-align:left; white-space:pre-line }
-#point .pointButtons { margin:2px 0 }
-#point .pointButtons button { min-width:40% }
 @media(max-height:500px) {
-  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide) { padding:10px }
   #crew #wildList { max-height:none }
 }
 @media(max-width:355px) {
-  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide) { padding:10px }
   .tripTabs button { padding-inline:4px; font-size:13px }
 }
 
@@ -238,3 +232,42 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #releaseAsk .askGain li em { font-style:normal; color:#a8ffc8; font-size:12px }
 #releaseAsk .askWarn { color:#ffb38a; font-weight:700 }
 #releaseAsk .askWait { color:#9fbcb8 }
+
+/* What the two trainers can do together (field/mate.js): a small panel in the player's own half. */
+.actIcon[data-icon=mate]::before { content:"♥" }
+.catchControls .actionGrid #mateButton[data-slot=chip].asked { background:#ffe79b; color:#3a2414; border-color:#fff3c4 }
+#mateBox { width:min(92vw,430px); max-height:92dvh; margin:auto; padding:16px; text-align:center; overflow:auto; color:#fff1ce }
+body[data-half] #mateBox { width:min(44vw,430px) }
+#mateBox::backdrop { background:#11212755 }
+body[data-half] #mateBox::backdrop { background:transparent }
+#mateBox h3 { margin:0 0 12px; font-size:20px; display:flex; justify-content:center; align-items:center; gap:8px }
+#mateBox > [data-back] { position:relative; display:block; margin:12px auto 0; min-width:120px }
+#mateBox .mateGrid { display:grid; grid-template-columns:repeat(6,1fr); gap:9px }
+#mateBox .mateGrid > * { grid-column:span 2 }
+#mateBox .mateGrid > :nth-child(4) { grid-column:2/span 2 }
+#mateBox .mateGrid button { position:relative; display:grid; justify-items:center; align-content:center; gap:3px; min-height:84px; padding:8px 4px; font-size:16px; line-height:1.2 }
+#mateBox .mateGrid svg { width:40px; height:40px }
+#mateBox .mateGrid small { font-size:12px; color:#ffd9a0 }
+#mateBox .mateGrid [data-none] { opacity:.72 }
+#mateBox .mateItems { display:grid; gap:7px }
+#mateBox .mateItems button { position:relative; display:flex; align-items:center; gap:10px; min-height:46px; padding:5px 12px; font-size:16px; text-align:left }
+#mateBox .itemIcon { width:26px; height:26px; flex:none }
+#mateBox .mateItems span { flex:1 }
+#mateBox .mateItems b { color:#ffdc83; font-variant-numeric:tabular-nums }
+#mateBox .mateItems small { font-size:12px }
+#mateBox .mateCount { display:flex; justify-content:center; align-items:center; gap:8px }
+#mateBox .mateCount button { position:relative; min-width:50px; padding:6px 4px; font-size:18px }
+#mateBox .mateCount strong { min-width:72px; font-size:28px; font-variant-numeric:tabular-nums }
+#mateBox .mateLeft { margin:8px 0 12px; font-size:14px; color:#c9e1ca }
+#mateBox #giveNow { position:relative; min-width:180px; min-height:50px; font-size:18px }
+html.tv #mateBox { font-size:20px; width:min(64vw,620px) }
+html.tv body[data-half] #mateBox { width:min(45vw,620px) }
+html.tv #mateBox :is(.mateGrid button,.mateItems button,[data-back],#giveNow) { font-size:22px }
+html.tv #mateBox :is(small,.mateLeft) { font-size:17px }
+@media (max-height:420px) {
+  #mateBox { padding:9px }
+  #mateBox h3 { font-size:17px; margin-bottom:6px }
+  #mateBox .mateGrid { grid-template-columns:repeat(5,1fr) }
+  #mateBox .mateGrid > *, #mateBox .mateGrid > :nth-child(4) { grid-column:auto }
+  #mateBox .mateGrid button { min-height:66px; font-size:14px }
+}

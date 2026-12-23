@@ -3,7 +3,8 @@ import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
-import { createWarmup } from './warmup.js'
+import { createWarmup, pairWarmup } from './warmup.js'
+import { createCouchCamera } from './photo/couch_camera.js'
 
 // TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
 // window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
@@ -85,7 +86,7 @@ const sound = coreMode ? (() => {
   return {
     gesture,
     play(seat, cue, o = {}, vol = { master: 1, sfx: 1 }) {
-      return audio.play(cue, { ...o, channel: seat, pan: seat === 2 ? .65 : -.65,
+      return audio.play(cue, { ...o, channel: seat, pan: o.pan ?? (seat === 2 ? .65 : -.65),
         volume: (o.volume ?? 1) * vol.master * vol.sfx, duck: seat === 2 ? false : o.duck })
     },
     music(m, vol) {
@@ -323,12 +324,16 @@ const down1 = k => held.has(k) || taps.has(k)
 const keyDown = v => (Array.isArray(v) ? v.some(down1) : down1(v))
 function readKeys(map) {
   const out = { x: keyDown(map.right) - keyDown(map.left), y: keyDown(map.down) - keyDown(map.up), held: {} }
-  for (const k of Object.keys(BUTTONS)) out.held[k] = keyDown(map[k])
+  for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
+// One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
+// keyboard (P is 2P's ball key).
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
+  if (p.press.back) camera.take()
   p.press.back = false
   return p
 }
@@ -396,7 +401,6 @@ function sharedLayout(a, b, one, two, now) {
     checkedSource = null
     pendingSource = null
   }
-  if (sharedHeader.hidden === same) sharedHeader.hidden = !same
   if (same && (one.controlsAvailable === false || two.controlsAvailable === false)) splitMatch = sharedId
   const combined = same && splitMatch !== sharedId
   if (same) {
@@ -437,6 +441,9 @@ function sharedLayout(a, b, one, two, now) {
       active = false
     }
   }
+  // While the battle loads there is nothing to split yet, and it would cover the seats' bars.
+  const titled = same && (active || splitMatch === sharedId)
+  if (sharedHeader.hidden === titled) sharedHeader.hidden = !titled
   const copy = active && !arenaShells
   if (sharedArena.hidden === copy) sharedArena.hidden = !copy
   a?.sharedBattleLayout(active)
@@ -446,7 +453,7 @@ function sharedLayout(a, b, one, two, now) {
 
 // Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
 // choice, partnerMove decides whether the other follows.
-const talkBox = createTalk(i => api(0)?.talkPress(i))
+const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
 function shareTalk(a, b, one, two) {
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
@@ -456,8 +463,10 @@ function shareTalk(a, b, one, two) {
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   const stage = pair ? sharedStage(a.talk(), b.talk()) : -1
   const picked = other => (id, cmd) => {
-    const move = partnerMove(id, cmd)
-    if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : cmd))
+    // A talk one started and the other listens to: a single answer counts for both.
+    const heard = a.talk()?.mirror || b.talk()?.mirror
+    const move = heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
+    if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
   b.talkTogether(stage < 0 ? null : picked(a))
@@ -472,8 +481,8 @@ const townBox = createTownBox((seat, k) => api(seat - 1)?.townPress(k))
 function shareTown(a, b, one, two) {
   const pair = a && b && one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   const ta = pair ? a.town() : null, tb = pair ? b.town() : null, on = samePlay(ta, tb)
-  a?.townShare(on, tb?.steer)
-  b?.townShare(on, ta?.steer)
+  a?.townShare(on)
+  b?.townShare(on)
   if (on) townBox.show(ta, tb)
   else townBox.hide()
 }
@@ -517,18 +526,12 @@ function guard(fn) {
 // A fresh key press, or a direction just pushed past half; ignores stick drift.
 const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
 const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
-// The warm-up loads 1P's arena, but both arenas share queueArena: a battle on either side must
-// release it at once or the other waits forever. Looked up every time, since 1P's page may have
+// The warm-up loads both arenas, one after the other through queueArena: starting one later, at
+// that seat's first own battle, would freeze both players for seconds. A battle on either side must
+// release the first at once or the other waits forever. Looked up every time, since a page may have
 // reloaded.
-const engine1 = () => api(0)?.warmEngine
-const warm = createWarmup({
-  open: () => engine1()?.open(),
-  held: () => !!engine1()?.held(),
-  go: () => engine1()?.go(),
-  loaded: () => !!engine1()?.loaded(),
-  failed: () => !!engine1()?.failed(),
-  fighting: () => [0, 1].some(i => guard(() => api(i)?.warmEngine.fighting())),
-})
+const engines = () => [0, 1].map(i => api(i)?.warmEngine)
+const warm = createWarmup(pairWarmup(engines), { longest: 45000 })
 let heldUnder = []
 function step(now) {
   const pads = bindPads(now)
@@ -604,7 +607,9 @@ function step(now) {
   const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.apart && !f2.apart && !f1.indoor && !f2.indoor && one.code === two.code)
   const shared = sharedLayout(a,b,one,two,now)
-  const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
+  // Before a save is chosen there is nothing to show twice: one picture, and a line for 2P.
+  const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
+  const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&

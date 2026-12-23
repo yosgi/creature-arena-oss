@@ -1,0 +1,173 @@
+// The camera: a small button at the left edge, one key, and what happens when it is pressed. The
+// page only puts the picture together (compose.js); encoding runs in a worker.
+import { tr } from '../i18n.js'
+import { compose } from './compose.js'
+import { store, reason } from './store.js'
+
+const AGAIN = 700 // ms between two pictures
+const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.6-2.6h6.8L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12.8" r="3.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let worker = null, asked = 0
+const waiting = new Map()
+function encode(bitmap, arena) {
+  if (!worker) {
+    worker = new Worker(new URL('./encode_worker.js', import.meta.url))
+    worker.onmessage = ({ data }) => { waiting.get(data.id)?.(data); waiting.delete(data.id) }
+    worker.onerror = () => { for (const done of waiting.values()) done({ error: 'worker' }); waiting.clear(); worker = null }
+  }
+  return new Promise(resolve => {
+    const id = ++asked
+    waiting.set(id, resolve)
+    worker.postMessage({ id, bitmap, arena }, [bitmap])
+  })
+}
+// Older WebKit without OffscreenCanvas: toBlob, which encodes in the background too.
+async function encodeHere(canvas) {
+  const small = document.createElement('canvas')
+  small.width = 320
+  small.height = Math.max(16, Math.round(320 * canvas.height / canvas.width))
+  small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height)
+  const blob = (from, quality) => new Promise((resolve, reject) => from.toBlob(b => (b ? resolve(b) : reject(Error('empty'))), 'image/jpeg', quality))
+  const [photo, thumb] = await Promise.all([blob(canvas, .92), blob(small, .8)])
+  return { photo, thumb, small }
+}
+const offscreen = () => typeof OffscreenCanvas === 'function' && typeof Worker === 'function' && !!OffscreenCanvas.prototype.transferToImageBitmap
+const plain = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
+
+// Runs right after the arena has drawn: its picture is gone once the frame is over. Without a
+// frame soon (window in the background) take what there is.
+function afterArena(win, run) {
+  if (!win) return run()
+  return new Promise((resolve, reject) => {
+    let done = false
+    const go = () => {
+      if (done) return
+      done = true
+      clearTimeout(late)
+      try { resolve(run()) } catch (e) { reject(e) }
+    }
+    const late = setTimeout(go, 400)
+    win.requestAnimationFrame(go)
+  })
+}
+
+// The two-window mark on the controller's own button (View, Share or Back).
+export const PAD_KEY = '⧉'
+
+// parent: element that gets the button. ready(): whether there is something to photograph.
+// look(): what is on screen now (see compose). sound(): the shutter. keys(): label of the key,
+// which changes when a controller is picked up.
+// covered(): whether a menu lies over the button; the key still takes pictures then.
+export function createCamera({ parent, ready, look, sound, keys, covered = () => false }) {
+  const button = document.createElement('button')
+  button.id = 'photoButton'
+  button.type = 'button'
+  button.tabIndex = -1
+  button.hidden = true
+  button.innerHTML = ICON + '<kbd></kbd>'
+  const cap = button.lastChild
+  button.setAttribute('aria-label', tr('拍照'))
+  // The focus stays where it is, or held keys of both players would be dropped.
+  button.addEventListener('pointerdown', e => e.preventDefault())
+  button.onclick = () => take()
+  const note = document.createElement('div')
+  note.id = 'photoNote'
+  note.setAttribute('role', 'status')
+  note.hidden = true
+  parent.append(button, note)
+  let last = -AGAIN, busy = false, told = false, noteTimer = 0, warmed = false
+  setInterval(() => {
+    const off = !ready()
+    if (button.hidden !== off) button.hidden = off
+    button.classList.toggle('covered', !off && covered())
+    const key = keys()
+    if (cap.textContent !== key) {
+      cap.textContent = key
+      button.title = tr('拍照') + ' · ' + key
+    }
+    if (!off && !warmed) { warmed = true; setTimeout(warm, 2500) }
+  }, 400)
+  // The first picture would pay for starting the worker, the canvas and the font: do that early.
+  async function warm() {
+    if (busy || !offscreen()) return
+    const talk = { x: 0, y: 0, w: innerWidth, h: innerHeight, speaker: 'A', text: 'A' }
+    const { canvas } = compose({ w: innerWidth, h: innerHeight, ratio: devicePixelRatio, layers: [], talks: [talk], place: 'A', names: ['A'], at: 0 }, (w, h) => new OffscreenCanvas(w, h))
+    ;(await encode(canvas.transferToImageBitmap(), null)).small?.close()
+  }
+
+  function say(text) {
+    clearTimeout(noteTimer)
+    note.textContent = text
+    note.hidden = false
+    noteTimer = setTimeout(() => { note.hidden = true }, 2600)
+  }
+  function flash() {
+    const el = document.createElement('div')
+    el.className = 'photoFlash'
+    parent.append(el)
+    el.animate([{ opacity: still() ? .25 : .8 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.finally(() => el.remove())
+  }
+  function fly(small) {
+    const el = plain(small.width, small.height), to = button.getBoundingClientRect()
+    el.getContext('2d').drawImage(small, 0, 0)
+    small.close?.()
+    el.className = 'photoFly'
+    parent.append(el)
+    const r = el.getBoundingClientRect(), x = to.left + to.width / 2 - r.left - r.width / 2, y = to.top + to.height / 2 - r.top - r.height / 2
+    const frames = still() ? [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }]
+      : [{ transform: 'scale(1.1) rotate(-2deg)', opacity: 0 }, { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .16 },
+        { transform: 'scale(1) rotate(-2deg)', opacity: 1, offset: .6, easing: 'cubic-bezier(.6,0,.8,.4)' }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(.12) rotate(8deg)', opacity: .3 }]
+    el.animate(frames, { duration: 1150 }).finished.finally(() => {
+      el.remove()
+      if (!still()) button.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 220 })
+    })
+  }
+  async function shoot() {
+    let shot = null
+    const began = performance.now(), first = look()
+    if (!first) return null
+    const live = first.layers.find(l => l.arena)?.win || null, looked = performance.now() - began
+    const picture = await afterArena(live, () => {
+      const from = performance.now(), fast = offscreen()
+      shot = first
+      const { canvas, arena } = compose(shot, fast ? (w, h) => new OffscreenCanvas(w, h) : plain)
+      const out = { arena, canvas: fast ? null : canvas, bitmap: fast ? canvas.transferToImageBitmap() : null }
+      performance.measure('photo', { start: from - looked, end: performance.now() })
+      return out
+    })
+    const done = picture.bitmap ? await encode(picture.bitmap, picture.arena) : await encodeHere(picture.canvas)
+    if (done.error) throw Error(done.error)
+    return { ...done, shot }
+  }
+  async function take() {
+    const now = performance.now()
+    if (busy || now - last < AGAIN || !ready()) return false
+    last = now
+    busy = true
+    try {
+      const job = shoot()
+      // The picture of a map is taken by now; with a battle it follows in this same frame.
+      requestAnimationFrame(() => { sound(); flash() })
+      let got = await job
+      if (got?.dark) {
+        // The arena had not drawn yet: once more.
+        got.small.close?.()
+        got = await shoot()
+      }
+      if (!got) return false
+      fly(got.small)
+      await (await store()).save({ place: got.shot.place, names: got.shot.names }, got.thumb, got.photo)
+      if (!told) say(tr('存进相册了，标题页可以看。'))
+      told = true
+      return true
+    } catch (e) {
+      console.error('photo', e)
+      say(reason(e))
+      return false
+    } finally {
+      busy = false
+    }
+  }
+  return { take, button }
+}

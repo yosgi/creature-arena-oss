@@ -62,7 +62,7 @@ export function lobby() {
       (alone
         ? tr('AI 同伴会一路跟着你，一起打野外战斗和道馆')
         : couchSeat
-        ? couchReadyLine(couchSeat, r[me], r[1 - me], state.online[1 - me])
+        ? couchReadyLine(couchSeat, r[me], r[1 - me], state.online[1 - me], document.documentElement.hasAttribute('data-gamepad'))
         : state.canSolo
         ? tr('等待好友加入…')
         : !state.online[1 - me]

@@ -105,7 +105,7 @@ export function signCard(name) {
   if(!box){
     box=document.createElement('div')
     box.id='signCard'
-    box.innerHTML='<small>' + tr('解锁了') + '</small><strong></strong><span>' + tr('靠近已解锁的石碑即可快速旅行') + '</span>'
+    box.innerHTML='<small>' + tr('解锁了') + '</small><strong></strong><span>' + tr('在任意已点亮的石碑前，都能快速旅行到这里') + '</span>'
     box.onclick=()=>box.classList.remove('show')
     document.body.appendChild(box)
   }
@@ -281,7 +281,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('可前往'):tr('未解锁')
+    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('石碑没点亮'):tr('未解锁')
     tile.append(icon,label,status)
     board.append(tile)
   }

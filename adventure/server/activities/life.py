@@ -186,14 +186,16 @@ class Life:
         person = self.residents[n]
         return person.z, *cell(person.pos)
 
-    def rest(self, f, i, hour):
+    def rest(self, f, i, hour, agreed=False):
         if type(hour) is not int or hour not in (8, 20):
             return
         if any(f.fights) or any(self.lines):
             return f.notice(i, '先结束对战或收竿吧。')
+        if not agreed and f.ask_rest(i, hour):
+            return
         self.votes[i] = (hour, f.now+20)
         other = self.votes[1-i]
-        if (not f.solo and not f.offline[1-i]
+        if (not agreed and not f.solo and not f.offline[1-i]
             and not (other and other[1] > f.now and other[0] == hour)):
             f.notice(i, '等好友也选同一时间。')
             return f.notice(1-i, say('好友想休息到{hour}点。点背包一起休息。', hour=hour))
@@ -232,6 +234,21 @@ class Life:
                                   else PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
+        # A friend beside hears it too, once for the same words. A shop opens for one of them, and
+        # the other only gets the greeting.
+        words = ('talk', n, self.talk[i]['text'])
+        if counter or words in f.heard:
+            return
+        for j in f.witnesses(i)[1:]:
+            if f.can_listen(j, i) and not f.busy(j, include_walk=False):
+                f.heard.add(words)
+                if n in GOODS:
+                    f.notice(j, self.talk[i]['text'])
+                    continue
+                f.stop(j)
+                self.ticket += 1
+                self.talk[j] = dict(self.talk[i], id=self.ticket)
+                f.changes[j] += 1
 
     def buy(self, f, i, request):
         panel = self.talk[i]
@@ -268,9 +285,13 @@ class Life:
         if shop.use(self, f, i, value):
             return
         bag = self.bags[i]
-        if value == 'bread' and bag['bread'] and self.sprint[i] <= f.now:
+        if value == 'bread' and bag['bread'] and any(self.sprint[seat] <= f.now
+                                                      for seat in shop.sharing(f, i)):
             bag['bread'] -= 1
-            self.sprint[i] = f.now+90
+            for seat in shop.sharing(f, i):
+                self.sprint[seat] = f.now+90
+                if seat != i:
+                    f.notice(seat, say('{name}分给你半个蜂蜜面包，脚步轻快了。', name=f.partner_name(seat)))
         elif (isinstance(value, list) and len(value) == 2 and
               value[0] == 'autoBait' and type(value[1]) is bool):
             bag[value[0]] = value[1]
@@ -328,30 +349,70 @@ class Life:
         line.update(phase='fight', catch=catch,
                     sim=fishing.Reel(self.rng, catch[0], line['bait'], now))
 
+    def reeling(self, f, i):
+        """Whose fish this trainer can reel in now: their own, or that of the friend beside whom
+        they stand still. None when there is none.
+        """
+        j = f.company(i)
+        for host in (i,) if j is None else (i, j):
+            line = self.lines[host]
+            if not line or line['phase'] != 'fight':
+                continue
+            if host == i:
+                return i
+            p, q = f.players[i], f.players[j]
+            if (not self.lines[i] and dist(p['pos'], q['pos']) <= fishing.HELP_NEAR
+                and (p.get('ride') or not p.get('moving')) and not f.mount_busy(i)
+                and not f.lurk[i]):
+                return j
+        return None
+
     def fish(self, f, i, value):
         """Accept only keys for the current line and prompt; the room clock decides the time
-        limit.
+        limit. A friend helps with the same prompts: whoever is first answers this one, and a
+        wrong key of the helper does not count.
         """
-        line = self.lines[i]
-        if (not line or line['phase'] != 'fight' or not fishing.tap_ok(value)
-            or value[0] != line['id']):
+        host = self.reeling(f, i)
+        line = self.lines[host] if host is not None else None
+        if not line or not fishing.tap_ok(value) or value[0] != line['id']:
             return
         sim = line['sim']
-        if value[1] != sim.turn:
+        if value[1] != sim.turn or host != i and value[2] != sim.key:
             return
+        done = sim.done
         sim.advance(f.now, value[2])
+        if host != i and sim.done > done:
+            line['helped'] = True
         if sim.result:
-            self.resolve(f, i)
+            self.resolve(f, host)
 
     def resolve(self, f, i):
         line = self.lines[i]
         self.lines[i] = None
         result = line['sim'].result
-        if result == 'lose':
-            return f.notice(i, '没跟上按键提示，它挣脱了。')
+        # A friend who helped gets the same as the angler.
+        seats = [i, 1-i] if line.get('helped') else [i]
         if result != 'win':
-            return f.notice(i, '收线时间到了，它游走了。')
-        tier, key, *rest = line['catch']
+            for seat in seats:
+                f.notice(seat, '没跟上按键提示，它挣脱了。' if result == 'lose'
+                         else '收线时间到了，它游走了。')
+            return
+        m = None
+        if line['catch'][0] != 'loot' and not f.ch4_holding(i):
+            m = self.land(f, i, line['catch'])
+        for seat in seats:
+            self.haul(f, seat, line['catch'], m)
+
+    def land(self, f, i, catch):
+        """The hooked partner lies on the shore, one for both. None when there is no room."""
+        tier, key, low, high = catch
+        # Fishing must not supply a creature above the lead's level to a new trainer.
+        level = min(self.rng.randint(low, high), f.books[i][f.players[i]['slot']]['level'])
+        return f.hook(i, key, level, fishing.RANKS[tier])
+
+    def haul(self, f, i, catch, m):
+        """What this trainer gets out of a catch. m is the partner on the shore, if any."""
+        tier, key, *rest = catch
         self.hauls_serial += 1
         if tier == 'loot':
             qty = rest[0]
@@ -368,22 +429,18 @@ class Life:
                 text = say('{item} +{qty}', item=ITEMS[key][0], qty=qty)
             self.hauls[i] = [self.hauls_serial, f.now, 'loot', key, qty, text]
             return
-        if f.ch4_holding(i):
+        if not m and f.ch4_holding(i):
             # On a held day it wriggles and falls back into the water.
             self.coins[i] += 5
             self.hauls[i] = [self.hauls_serial, f.now, 'gone', key, 0, '金币 +5']
             return f.notice(i, say('{mon}扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5', mon=FORMS[key]))
-        low, high = rest
-        # Fishing must not supply a creature above the lead's level to a new trainer.
-        level = min(self.rng.randint(low, high), f.books[i][f.players[i]['slot']]['level'])
-        m = f.hook(i, key, level, fishing.RANKS[tier])
         if not m:
             self.coins[i] += 5
             self.hauls[i] = [self.hauls_serial, f.now, 'gone', key, 0, '金币 +5']
             return
         # Whether there is a ball depends on the kind this throw would use (shop.ball_kind).
         armed = self.bags[i].get(shop.ball_kind(self, i), 0) > 0
-        self.hauls[i] = [self.hauls_serial, f.now, 'mon', key, level,
+        self.hauls[i] = [self.hauls_serial, f.now, 'mon', key, m['level'],
                          '打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球',
                          partner_rarity(key, m['rank'])]
         f.notice(i, say('{mon}被拉到了跟前！打倒它再投球。' if f.players[i].get('ride')
@@ -402,7 +459,7 @@ class Life:
                     return True
                 self.found.add(n)
                 for seat in range(2):
-                    f.notice(seat, say('发现了{name}！地图上多了一条路。', name=name))
+                    f.big(seat, say('发现了{name}！地图上多了一条路。', name=name))
                 return True
             landing = next(q for q in neighbours(x, y) if clear(center(*q), z))
             f.cross(i, dict(to=z, landing=landing))
@@ -432,16 +489,30 @@ class Life:
                 if line['sim'].result:
                     self.resolve(f, i)
 
-    def line_view(self, f, l, mine):
+    def game_view(self, f, i):
+        """The prompt for this trainer. When two reel it in, they take turns: `mine` says whose
+        beat it is, though either may answer.
+        """
+        host = self.reeling(f, i)
+        if host is None:
+            return None
+        sim = self.lines[host]['sim']
+        out = sim.view(f.now)
+        if i != host or f.company(i) is not None and self.reeling(f, 1-i) == host:
+            out.update(mate=f.partner_name(i), mine=(sim.done % 2 == 0) == (i == host))
+        return out
+
+    def line_view(self, f, l, i):
         """A fishing line with times relative to the cast. The client aligns t with its own clock
-        and draws the float.
+        and draws the float. The trainer reeling it in, or helping, gets the prompt as well.
         """
         c = l['cast']
         out = dict(id=l['id'], x=l['x'], y=l['y'], bait=l['bait'], phase=l['phase'],
                    t=round(f.now-c, 3), nib=[round(n-c, 3) for n in l['nibbles']],
                    bite=round(l['bite']-c, 3), win=l['window'])
-        if mine and l['phase'] == 'fight':
-            out['game'] = l['sim'].view(f.now)
+        host = self.reeling(f, i)
+        if host is not None and self.lines[host] is l:
+            out['game'] = self.game_view(f, i)
         return out
 
     def view(self, f, i):
@@ -459,8 +530,8 @@ class Life:
                 glints.append(src[1:])
         residents = [[r.n, *PEOPLE[r.n][:2], *(round(v/TILE-.5, 2) for v in r.pos),
                       r.n in GOODS, r.direction, r.moving] for r in self.residents if r.z == z]
-        lines = [None if not l or l['z'] != z else self.line_view(f, l, n == i)
-                 for n, l in enumerate(self.lines)]
+        lines = [None if not l or l['z'] != z else self.line_view(f, l, i)
+                 for l in self.lines]
         haul = self.hauls[i] if self.hauls[i] and f.now-self.hauls[i][1] < 6 else None
         other = self.votes[1-i]
         return shop.view_extra(self, f, i,

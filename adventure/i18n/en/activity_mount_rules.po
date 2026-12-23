@@ -8,8 +8,8 @@ msgid "背着两个人慢慢游，停下来还能在它背上钓鱼。"
 msgstr "Swims gently with two on its back. When it stops, you can even fish from there."
 
 #: server/activities/mount_rules.py
-msgid "游得很快，急流和漩涡也拦不住它。背上只坐得下一位训练家。"
-msgstr "Swims very fast. Rapids and whirlpools can't stop it. There's only room for one trainer."
+msgid "游得很快，急流和漩涡也拦不住它。背上坐得下两位训练家。"
+msgstr "Swims very fast. Rapids and whirlpools can't stop it. There's room for two trainers on its back."
 
 #: server/activities/mount_rules.py
 msgid "路上跑得最快，矮栅栏和倒木一跃就过。背上坐得下两位训练家。"

@@ -24,8 +24,8 @@ msgid "三楼"
 msgstr "Floor 3"
 
 #: server/stories/maple_town.py
-msgid "实验室"
-msgstr "Lab"
+msgid "研发室"
+msgstr "Laboratory"
 
 #: server/stories/maple_town.py
 msgid "四楼"
@@ -34,6 +34,30 @@ msgstr "Floor 4"
 #: server/stories/maple_town.py
 msgid "食堂"
 msgstr "Canteen"
+
+#: server/stories/maple_town.py
+msgid "五楼"
+msgstr "Floor 5"
+
+#: server/stories/maple_town.py
+msgid "展示厅"
+msgstr "Showroom"
+
+#: server/stories/maple_town.py
+msgid "六楼"
+msgstr "Floor 6"
+
+#: server/stories/maple_town.py
+msgid "档案室"
+msgstr "Archive"
+
+#: server/stories/maple_town.py
+msgid "七楼"
+msgstr "Floor 7"
+
+#: server/stories/maple_town.py
+msgid "屋顶花园"
+msgstr "Roof Garden"
 
 #: server/stories/maple_town.py
 msgid "送货挑战"
@@ -200,20 +224,12 @@ msgid "镇民"
 msgstr "Townsperson"
 
 #: server/stories/maple_town.py
-msgid "聊两句"
-msgstr "Have a chat"
-
-#: server/stories/maple_town.py
 msgid "落叶堆"
 msgstr "Leaf pile"
 
 #: server/stories/maple_town.py
 msgid "跳进去"
 msgstr "Jump in"
-
-#: server/stories/maple_town.py
-msgid "打个招呼"
-msgstr "Say hello"
 
 #: server/stories/maple_town.py
 msgid "电梯"
@@ -239,10 +255,13 @@ msgstr "Linnea"
 msgid "今天又要加班。"
 msgstr "Working late again tonight."
 
-#. said by 今天又要加班。
 #: server/stories/maple_town.py
 msgid "不过布丁也多给一个。"
 msgstr "But we do get an extra pudding."
+
+#: server/stories/maple_town.py
+msgid "有几位同事从来不上来吃饭。……说起来，我也没见过他们下班。"
+msgstr "Some of my colleagues never come up to eat. ...Come to think of it, I've never seen them go home either."
 
 #: server/stories/maple_town.py
 msgid "我家伙伴学会自己开冰箱了。"
@@ -261,12 +280,24 @@ msgid "……我是听别人说的。"
 msgstr "...Or so I've heard."
 
 #: server/stories/maple_town.py
+msgid "排队的伙伴都特别乖。今天也没有一只吵着要回家。"
+msgstr "The Pokémon in line are all so good. Not one has asked to go home today, either."
+
+#: server/stories/maple_town.py
 msgid "这一批是薄荷味的伤药。"
 msgstr "This batch of salve is mint."
 
 #: server/stories/maple_town.py
 msgid "上一批草莓味的，被当成果酱吃光了。"
 msgstr "The last batch was strawberry. Somebody took it for jam, and now there's none left."
+
+#: server/stories/maple_town.py
+msgid "营养膏的配方不归我们写，是从楼下送上来的。"
+msgstr "We don't write the recipe for the growth paste. It's sent up from downstairs."
+
+#: server/stories/maple_town.py
+msgid "楼下？楼下是停车场呀。……对哦。"
+msgstr "Downstairs? Downstairs is the car park. ...Oh. Right."
 
 #: server/stories/maple_town.py
 msgid "晨芽的员工"
@@ -425,10 +456,6 @@ msgid "今天谢谢你们来参观！这只健康手环送给你的伙伴，会�
 msgstr "Thank you for visiting us today! This health band is for your partner. It counts steps, and heartbeats too."
 
 #: server/stories/maple_town.py
-msgid "收下"
-msgstr "Accept it"
-
-#: server/stories/maple_town.py
 msgid "不用了，谢谢"
 msgstr "No, thank you"
 
@@ -449,12 +476,12 @@ msgid "叮！{floor}"
 msgstr "Ding! {floor}"
 
 #: server/stories/maple_town.py
-msgid "{name}来一起玩了！"
-msgstr "{name} has come to play too!"
-
-#: server/stories/maple_town.py
 msgid "好友正在玩，先给它加个油吧！"
 msgstr "Your friend is playing right now. Give them a cheer!"
+
+#: server/stories/maple_town.py
+msgid "{name}来一起玩了！"
+msgstr "{name} has come to play too!"
 
 #: server/stories/maple_town.py
 msgid "集章卡盖上了「{stamp}」 {n} / {count}"
@@ -501,8 +528,16 @@ msgid "贴到车站墙上去！"
 msgstr "Up on the station wall it goes!"
 
 #: server/stories/maple_town.py
-msgid "一起送！包裹是给{name}的。"
-msgstr "You're delivering together! The parcel is for: {name}."
+msgid "{name}来一起送了！每人一个包裹。"
+msgstr "{name} is delivering too! One parcel each."
+
+#: server/stories/maple_town.py
+msgid "一起送！你的包裹是给{name}的。"
+msgstr "Let's deliver together! Your parcel is for {name}."
+
+#: server/stories/maple_town.py
+msgid "你的已经送到了！等等好友吧。"
+msgstr "Yours has arrived! Wait for your friend."
 
 #: server/stories/maple_town.py
 msgid "包裹在你手上呢！去{name}吧。"
@@ -523,6 +558,10 @@ msgstr "The little robot got there first. It's waiting for you at the door."
 #: server/stories/maple_town.py
 msgid "小机器人把包裹捎过去了，还朝你挥了挥手。"
 msgstr "The little robot took the parcel along for you. It even waved."
+
+#: server/stories/maple_town.py
+msgid "两个包裹都送到了！"
+msgstr "Both parcels delivered!"
 
 #: server/stories/maple_town.py
 msgid "比小机器人先到！"

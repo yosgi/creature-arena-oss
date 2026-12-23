@@ -31,6 +31,7 @@ function drawFace(canvas,who,form) {
   canvas.hidden=look==null&&who.kind!=='person'
   if(canvas.hidden)return
   if(look==null)return speakers.initial(canvas,who)
+  if(look==='shadow')return speakers.shadow(canvas)
   if(look==='granny')return grannyPortrait(art,canvas)
   if(look[0]==='@'){if(!villager(canvas,look.slice(1))&&!villager(canvas,who.id))speakers.initial(canvas,who);return}
   if(typeof look==='string'){

@@ -51,11 +51,11 @@ export function reachableWild(m,x,y) {
 }
 export function catchLabel(m,p) {
   if (!m) return ''
-  const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear,mine]=m
+  const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear]=m
   const label=(m[14]?'✦ ':'')+map.names[key]+' Lv.'+level
-  // Fainted creatures: throw at your own, only look at the friend's. The chip has room for one
-  // line; the opening story explains the rules.
-  if(down) return [label,mine?(rate?tr('投球 {rate}%', { rate }):tr('靠近投球')):tr('好友的'),tr('{down}秒', { down })].join(' · ')
+  // Fainted creatures: either trainer may throw. The chip has room for one line; the opening story
+  // explains the rules.
+  if(down) return [label,rate?tr('投球 {rate}%', { rate }):tr('靠近投球'),tr('{down}秒', { down })].join(' · ')
   if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · '+tr('靠近')
   if(reason) return label+' · '+(m[17]===1?tr('钓上岸')+' · ':'')+reason
   const bonus=[quiet?tr('潜行'):'',rear?tr('背后'):''].filter(Boolean).join('·')
@@ -96,10 +96,10 @@ export function pickInteract(offers, prev=null) {
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
 export const KEEP_TARGET=12
-export function pickWild(near, prev, dist, blocked=()=>false) {
+export function pickWild(near, prev, dist) {
   if(!near.length) return null
   const held=prev==null ? null : near.find(m=>m[0]===prev)
-  return held && blocked(held)===blocked(near[0]) && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
+  return held && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
 }
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
@@ -113,7 +113,8 @@ export function promptNear(x,y) {
   interact=interactPick=null
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
-    const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y)
+    const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y) || !!extra?.home&&d<20
+    // (standing on the mark of a thing in a house counts as facing it, not the furniture behind)
     // a number is the spot's own range (large scenes with several people), regardless of facing
     let most=limit
     if(Array.isArray(limit)) {
@@ -128,15 +129,15 @@ export function promptNear(x,y) {
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
-    {live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
+    {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'sign',tr('快速旅行石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
+  if(post) offer(post[1],post[2],{sign:region},'sign',tr('石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
   if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:tr('买东西')})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
-  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,near,
-    {verb:g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:g.sign||'',false,near,
+    {verb:g.stairs?g.stairs==='up'?tr('上楼'):tr('下楼'):g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))

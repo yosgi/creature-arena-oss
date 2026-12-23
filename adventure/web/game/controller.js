@@ -2,23 +2,26 @@
 // screen. Reading the device is pad.js; in couch play the host decides which controller belongs to
 // which seat.
 import { tr } from '../i18n.js'
-import { advancePopupPage, turnPopup } from '../popup.js'
+import { turnPopup } from '../popup.js'
 import * as field from '../field.js'
 import { overhead } from '../actions.js'
 import * as pad from '../pad.js'
 import * as ceremony from '../ceremony.js'
 import { couchSeat, $, ui, pause } from './page.js'
-import { state, me, send } from './session.js'
+import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick } from './walking.js'
+import * as timing from './timing.js'
+import { takePhoto } from './photo.js'
+import { turnAlbum } from './album.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
 // The normal page reads controllers itself. Couch seats only take what couch.js assigns, or one
 // controller would move both players.
 // Buttons that B presses.
 const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
-let activePad = null, controls = null
+let activePad = null, controls = null, backAt = 0
 export function pollPad(now) {
   if (warm.covered) return releasePad()
   if (document.hidden || !document.hasFocus()) return releasePad()
@@ -31,22 +34,27 @@ export function pollPad(now) {
     activePad = g.index
     // Reeling and the reward card are timed or explicit, so the first press after switching device
     // must count.
-    const immediate = field.reelActive() || document.querySelector('#catchReward.show') ||
+    const immediate = field.reelActive() || field.rewardOpen() ||
       state?.fight
     controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
     document.documentElement.dataset.gamepad = 'on'
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  if (p.press.back) toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单'))
+  // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
+  if (p.press.back) backAt = now
+  if (backAt && !p.held.back) { backAt = 0; takePhoto() }
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
   padInput(p)
 }
 function releasePad() {
   if (activePad === null) return
   activePad = null
   controls = null
+  backAt = 0
   delete document.documentElement.dataset.gamepad
   field.keysChanged()
+  field.holdChoice(null)
   if (padWalking) {
     padWalking = false
     setStick(null)
@@ -82,20 +90,26 @@ export function tapIf(id, ignorePress = false) {
 // Only data attributes change, so a redraw is completed in the next frame. Same order as padField:
 // each key goes to the first visible button in the list, and a button already taken gets no second
 // badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
-// Only Y accepts a friend's invitation and B declines, never A.
+// Only Y accepts a friend's invitation to a duel, never A; A joins what the friend is doing.
 const PAD_KEYS = [
-  ['A', ['reel', 'primary', 'go', 'ok']],
-  ['B', ['declineTrip']],
+  ['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']],
+  ['B', ['declineTrip', 'passTown']],
   ['X', ['reel', 'chip']],
-  ['Y', ['joinWild', 'acceptTrip', 'journalQuick']],
+  ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
   ['RB', ['quickBall']],
   ['L3', ['fieldMenu']],
   ['Start', ['cutLine']],
 ]
-let badged = []
+let badged = [], badgedAt = 0
+const bare = el => [...el.childNodes].filter(n => n.nodeName !== 'KBD').map(n => n.textContent).join('')   // without its key cap
 function padBadges(on) {
   if (!on && !badged.length) return
+  // Asking which buttons are visible makes the page work out its layout, up to 40 ms now and then,
+  // so with nothing redrawn it is asked ten times a second instead of every frame.
+  const now = performance.now()
+  if (on && now - badgedAt < 100 && badged.length && badged.every(el => el.isConnected)) return
+  badgedAt = on ? now : 0
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
@@ -107,7 +121,7 @@ function padBadges(on) {
   const act = [...next].find(([, key]) => key === 'A')?.[0]
   // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)
@@ -133,8 +147,7 @@ function padField(p) {
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
     if (e.y && tapIf('acceptTrip')) return
-    const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
-    if (key) field.townTap(key)
+    for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
   if (field.reelActive()) {
@@ -145,11 +158,11 @@ function padField(p) {
     }
     return
   }
-  if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')
-  if (e.b) tapIf('declineTrip')
+  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
+  if (e.b) tapIf('declineTrip') || tapIf('passTown')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
@@ -218,6 +231,7 @@ function padMenu(root, p) {
   const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   // LT / RT turn sub-pages where there are any (team and box, journal), otherwise scroll.
+  if (dlg?.id === 'album' && (e.lt || e.lb ? turnAlbum(-1) : (e.rt || e.rb) && turnAlbum(1))) return
   if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
@@ -227,7 +241,6 @@ function padMenu(root, p) {
   }
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
-  if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.
@@ -248,6 +261,7 @@ function padMenu(root, p) {
 
 }
 export function padInput(p) {
+  if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
   if (couchSeat && p.press.a && field.talkHeld()) p = { ...p, press: { ...p.press, a: false } }
@@ -270,6 +284,7 @@ export function padInput(p) {
     watchPadMenu(null)
     padBadges(false)
     padHint('')
+    if (p.press.rb) timing.press()
     if (p.nav || p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press, p.nav)
     return
   }
@@ -284,6 +299,7 @@ export function padInput(p) {
     if (pad.visible($('retreat'))) hint.push(tr('{key} 撤退', { key: k('Start') }))
     const text = hint.join(' · ')
     const e = p.press
+    if (e.rb) timing.press()
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
       padArenaHint = text
       engine.pad({ nav: p.nav, press: { a: e.a, b: e.b, x: e.x, y: e.y, lb: e.lb }, hint: text })
@@ -291,11 +307,29 @@ export function padInput(p) {
     return
   }
   padArenaHint = ''
+  if (pause.hidden && field.rewardOpen() && field.storyActive()) {
+    // The card covers the dialogue, so no button may reach what nobody can see. A closed the plain
+    // card above; one with choices is a menu.
+    if (padWalking) { padWalking = false; setStick(null) }
+    if ($('catchReward').open) padMenu($('catchReward'), p)
+    return
+  }
+  if (pause.hidden && field.choosing()) {
+    // Rows to hold (choices.js), in the story box and in the card.
+    if (padWalking) { padWalking = false; setStick(null) }
+    watchPadMenu(null)
+    pad.clear()
+    padBadges(false)
+    padHint('')
+    const { a, b, x, y } = p.held || {}, e = p.press
+    field.choiceKeys({ a, b, x, y, fresh: e.a || e.b || e.x || e.y, start: e.start })
+    return
+  }
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;setStick(null)}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
-    if(p.press.a && next){ next.click();pad.clear();return }
+    if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()

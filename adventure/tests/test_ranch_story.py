@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from reading import answer, read_all
 from rooms import saves
 from rooms.room import Room
 from stories.ranch import (
@@ -40,6 +41,8 @@ class RanchStoryTest(unittest.TestCase):
         return self.field.actions(seat)
 
     def choose(self, seat, command, point=None):
+        if self.field.joint(seat):
+            return answer(self.field, seat, command)
         panel = point or self.field.actions(seat)
         self.field.act(seat, 'resolve', [panel['ticket'], command])
 
@@ -64,23 +67,23 @@ class RanchStoryTest(unittest.TestCase):
         self.field = new_room.game.field
         return self.field
 
-    def test_other_seat_can_investigate_and_win_refund_only_goes_to_payer(self):
+    def test_other_seat_can_investigate_and_win_and_each_gets_their_share_back(self):
         field = self.start()
         field.life.coins[:] = [80, 100]
         payer = self.talk(0)
         stale = self.talk(1)
         self.choose(0, 'pay', payer)
-        self.choose(1, 'pay', stale)
-        self.assertEqual(field.life.coins, [0, 100])
+        field.act(1, 'resolve', [stale['ticket'], 'pay'])
+        self.assertEqual(field.life.coins, [40, 60])
         field = self.restore()
-        self.assertEqual(field.life.coins, [0, 100])
+        self.assertEqual(field.life.coins, [40, 60])
 
         self.inspect_bell(1)
         self.assertEqual(field.goal(0)['id'], FRAUD)
         self.talk(1)
         self.choose(1, 'fight')
         field.finish_trial(field.fights[1], 'B')
-        self.assertEqual(field.life.coins, [0, 100])
+        self.assertEqual(field.life.coins, [40, 60])
         self.assertNotIn(FRAUD, field.flags)
         field.act(1, 'ok', None)
         self.talk(1)
@@ -156,23 +159,34 @@ class RanchStoryTest(unittest.TestCase):
                           field.life.coins[1]))
         field.act(0, 'ok', None)
         self.assertIn('小穗的面粉', field.actions(0)['text'])
-        field.ranch_won(0)
+        field.ranch_won([0])
         self.assertEqual(1, field.life.bags[0]['charm'])
 
-    def test_first_visit_calls_each_player_over_once(self):
+    def test_first_visit_calls_the_team_over_once(self):
         field = self.start()
         field.flags['road'] = '山路已经让开了。'
         gate = dict(to=RANCH, landing=(4, 24))
         for seat in (0, 1):
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
-            self.assertEqual(CALL, field.actions(seat)['id'])
-            field.act(seat, 'dismiss', None)
+            if seat == 0:
+                self.assertEqual(CALL, field.actions(seat)['id'])
+                field.act(seat, 'dismiss', None)
+            # Whoever follows later is not told the same again.
+            self.assertIsNone(field.panel[seat])
             self.assertEqual('叫不醒的小羊', field.goal(seat)['name'])
             self.assertTrue(field.nearest(seat, FRAUD)['call'])
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
             self.assertIsNone(field.panel[seat])
+
+    def test_first_visit_scene_opens_for_a_friend_on_the_same_map(self):
+        field = self.start()
+        field.flags['road'] = '山路已经让开了。'
+        field.players[1].update(region=RANCH, pos=center(30, 24))
+        field.players[0].update(region=Z('windmill_meadow'), pos=center(58, 24))
+        field.cross(0, dict(to=RANCH, landing=(4, 24)))
+        self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
 
     def test_herder_walks_along_and_the_pair_run_off(self):
         field = self.start()
@@ -200,6 +214,8 @@ class RanchStoryTest(unittest.TestCase):
         self.assertNotIn('flee', field.nearest(0, FRAUD))
         field.players[0].update(region=RANCH, pos=center(33, 30))
         field.act(0, 'site', FRAUD)
+        self.assertEqual('help_friend', field.panel[0][0])
+        field.act(0, 'dismiss', None)
         self.assertIsNone(field.panel[0])
         field.act(1, 'ok', None)
         self.assertEqual(RUN_PATH, field.nearest(0, FRAUD)['flee']['path'])

@@ -87,7 +87,7 @@ class Challenge(MapleFixture):
         cmds = [c for c, _ in a['buttons']]
         self.assertIn('coop', cmds)
         self.assertNotIn('fight', cmds)
-        self.assertIn('两个人吃饭才香', a['text'])
+        self.assertIn('两个挑战席', a['text'])
         # Asking for a battle alone without the panel is turned into one together.
         f.panel[0] = None
         f.request(0, 'maple', False)

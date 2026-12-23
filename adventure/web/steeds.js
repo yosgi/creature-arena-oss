@@ -2,7 +2,7 @@
 // hooves, rider and reins. The server side is steeds.py; mounts.js dispatches here by form. step
 // runs once per frame and cameras only draw. Strides follow the distance covered, not time, so
 // hooves do not slide.
-import { rider, faceOf, hearts, ease, scale2x } from './mounts.js'
+import { rider, faceOf, hearts, ease, passing, scale2x } from './mounts.js'
 
 const TILE=24, SCALE=2, UP=4, TOP=208
 const FORMS=new Set(['rapidash'])
@@ -138,6 +138,11 @@ export function step(i,p,t,dt,xy,rows,look,sky) {
     const old=S?.form===r.form?S:null
     S=state[i]={form:r.form,z,ph:r.ph,t0:t-(r.k||0)*(r.ph==='off'?.5:1.35),phase:old?.phase||0,v:r.v,rear:r.rear||0,rearAt:-9,hits:r.hit||0,hop:r.hop?.[0]||r.jumps||0,air:null,
       act:r.act?.[0]||0,actAt:-9,actKind:'',lean:old?.lean||0,want:0,wantAt:0,still:t,land:-9,leapt:-9,roll:0,a:r.a,foot:0,trick:'',trickAt:-9,trickNext:t+rand(4,8),x:xy[0],y:xy[1],fire:0,skid:false}
+  }
+  if(S.seat!==r.seat) {
+    // Changing places: the counters came over with the seat and are no news.
+    if(S.seat!==undefined) { S.swapAt=t; S.act=r.act?.[0]||0; S.hits=r.hit||0; S.rear=r.rear||0; S.hop=r.jumps||0; S.air=null; S.x=xy[0]; S.y=xy[1] }
+    S.seat=r.seat
   }
   const driver=!r.seat, on=r.ph==='on', kind=S.kindNow=groundAt(rows,look,xy[0],xy[1],sky)
   if(S.ph!==r.ph) {
@@ -356,7 +361,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
       for(const q of order) {
         const Q=state[q.i]
         if(!Q || s.players[q.i].ride?.ph!=='ride') continue
-        const [u,v]=seatAt(row,k,q.seat,two), turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
+        const [u,v]=passing(Q,t,two,n=>seatAt(row,k,n,two),q.seat), turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
         // The rider lags half a beat behind, still up while the horse comes down.
         const lag=S.v>TOP*.46&&!S.air ? Math.sin((S.phase-.42)*6.283)*1.8 : S.air ? -Math.sin(Math.PI*S.air.k)*3 : S.v>8 ? -(k%2)*1.2 : 0
         drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1,(k===REAR||k===REAR+1)?R.tilt*dir:0)
@@ -505,7 +510,9 @@ export function lights(s,region,pos,moors,t) {
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
   if(!L || L.z!==region) return []
-  const who=s.players.find(p=>p.region===region && p.ride?.lent)
+  // Each sees their own course; whoever is not riding sees the friend's.
+  const learns=p=>p.region===region && p.ride?.lent>0 && p.ride.lent<4
+  const who=learns(s.players[me]) ? s.players[me] : s.players.find(learns)
   const step=who?.ride.lent||0
   if(!step || step>3) return []
   return L.flags.map(([x,y],n)=>[y,()=>{

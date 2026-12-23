@@ -9,6 +9,8 @@ const Sfx = preload("res://scripts/audio/sfx_player.gd")
 const MusicPlayer = preload("res://scripts/audio/music_player.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const Serde = preload("res://scripts/net/serde.gd")
+const TeamView = preload("res://scripts/ui/team_view.gd")
+const DrawnGlyphs = preload("res://scripts/i18n/drawn_glyphs.gd")
 
 signal sim_changed
 signal banner_changed(text)
@@ -26,21 +28,33 @@ var match_id := ""
 # remaining cards, leaving the signature slot and all hit targets aligned.
 class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var evolution_locked := true
+	var ring_at: Callable    # (point) -> bool: whether a tap there answers this player's timed press
+	var ring_tap: Callable
 
-	# Reserve balls for actual catches. The card row spends renewable energy.
+	func _init() -> void:
+		super._init()
+		charge_color = Color("3fc4f2")
+
+	# A tap on the closing ring is only that: it never reaches the cards.
+	func _has_point(point: Vector2) -> bool:
+		return super._has_point(point) or (ring_at.is_valid() and ring_at.call(point))
+
+	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
+		if _press.is_empty() and ring_at.is_valid() and _accept_press(kind, pos) and ring_at.call(pos):
+			ring_tap.call()
+			_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
+			return
+		super._on_pointer_down(kind, index, pos)
+
+	# Reserve balls for actual catches. The card row spends renewable energy, drawn as round drops of light.
 	func _draw_ball(c: Vector2, r: float, fill: float, flash: bool) -> void:
-		if c.y < _bottom_top():
+		if c.y < _bottom_top() or fill <= 0.0:
 			super._draw_ball(c, r, fill, flash)
 			return
-		var edge := Color("bdf6ff") if fill > 0 else Color("55848f")
-		var radius := r * (1.12 if flash else 1.0)
-		var shape := PackedVector2Array([c + Vector2.UP * radius, c + Vector2.RIGHT * radius,
-				c + Vector2.DOWN * radius, c + Vector2.LEFT * radius])
-		draw_colored_polygon(shape, Color("3187ce") if fill > 0 else BAR_BG)
-		if fill > 0:
-			draw_colored_polygon(PackedVector2Array([shape[0], shape[1], c, shape[3]]), Color("74e1ff"))
-		shape.append(shape[0])
-		draw_polyline(shape, GOLD if flash else edge, maxf(1.0, r * 0.14), true)
+		var radius := r * (1.15 if flash else 1.0)
+		draw_circle(c, radius, Color(charge_color, fill))
+		draw_circle(c - Vector2(radius, radius) * 0.3, radius * 0.3, Color(1, 1, 1, 0.8 * fill))
+		draw_arc(c, radius, 0.0, TAU, 24, GOLD if flash else Color("d6f7ff", fill), maxf(1.0, r * 0.14), true)
 
 	func _hand() -> Array:
 		var cards := super._hand()
@@ -133,6 +147,9 @@ func _process(_delta):
 		sim = BattleSim.new(config)
 		sim.drain_events()
 	sim.load_snapshot(packet.state)
+	if packet.has("trainers"):
+		TeamView.set_trainers(sim, packet.trainers)
+		draw_missing_glyphs(packet.trainers)
 	events.append_array(packet.events)
 	if fresh:
 		if screen != null:
@@ -150,8 +167,19 @@ func _process(_delta):
 			else:
 				music.stop())
 		screen.setup(self, SpriteLibrary.new())
+		screen.hud.ring_at = func(point: Vector2) -> bool:
+			return screen != null and screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
+		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
+	screen.arena_view._timing.set_keys(packet.get("timing", {}))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))
+
+# The font of the game has the characters of its own texts. A player's name may need others, so the page draws those.
+func draw_missing_glyphs(trainers: Dictionary) -> void:
+	for side in trainers:
+		var missing := DrawnGlyphs.missing(TeamView.trainer_name(sim, str(side)))
+		if missing != "" and browser.arenaGlyphs != null:
+			DrawnGlyphs.add(Serde.from_json(str(browser.arenaGlyphs(missing, DrawnGlyphs.SIZE))))
 
 func is_remote() -> bool:
 	return true

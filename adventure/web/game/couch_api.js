@@ -9,9 +9,10 @@ import {
 import { enabled, setOtherBattle, battleMusic, setMusic } from './sound.js'
 import { acceptCamera } from './host_view.js'
 import { intro } from './battle_start.js'
-import { fieldWorld, sharedHand, shapeChanges, engine, warmEngine } from './arena.js'
+import { fieldWorld, pictured, sharedHand, shapeChanges, engine, warmEngine } from './arena.js'
 import { recheckMenu, padInput } from './controller.js'
 import { reset, connect } from './connection.js'
+import { photoPage } from './photo.js'
 
 let hudCache = [], hudAt = 0
 let slotCache = null
@@ -40,8 +41,8 @@ window.couchApi = {
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
       // For swapping halves in the merged view: not while any of these is open, including overlays
       // outside dialogs such as reeling, evolution and rewards.
-      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
-        !!document.querySelector('#reelGame.show, #townPlay.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
+      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() || field.rewardOpen() || state?.scene.kind === 'wildResult' ||
+        !!document.querySelector('#reelGame.show:not(.helping), #townPlay.show, #evoCeremony.open, #signCard.show, #haulCard.show'),
     }
   },
   join(room) {
@@ -69,11 +70,16 @@ window.couchApi = {
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
+  holds: () => ({ view: field.holdView(), hint: both => field.holdHint(field.holdView(), both), names: field.holdNames() }),
+  holdChoice: cmd => field.holdChoice(cmd),
+  leaveTalk: () => field.choosing()?.leave(),
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel
   // (town_shared.js). Not while pause, evolution or others cover it.
   town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
-  townShare: (on, steer) => field.townShare(on, steer),
+  townShare: on => field.townShare(on),
   townPress: k => field.townPress(k),
+  // What the couch page's camera needs from this seat; null outside the game.
+  photo: photoPage,
   prewarmBattle: () => engine.preload(),
   warmEngine,
   chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
@@ -147,7 +153,8 @@ window.couchApi = {
   // not in a battle or the battle not covering it yet); the host draws only such seats.
   seatState() {
     if (!state || !ws) return null
-    return { state, me, code, at: stateAt, world: fieldWorld(), ...field.drawInfo() }
+    const shown = pictured()
+    return { state: shown, me, code, at: stateAt, world: fieldWorld(), ...(shown === state ? field.drawInfo() : { act: '', focus: null, target: null, talk: null }) }
   },
   view: cam => acceptCamera(cam, fieldWorld()),
   half(side) {

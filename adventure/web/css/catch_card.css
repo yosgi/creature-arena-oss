@@ -1,0 +1,121 @@
+/* Reward card: common white, rare blue, very rare purple, legendary gold, mythical rainbow. */
+.catchCard {
+  --rarity:#f4f7fa; --rarity-glow:#b8c3d0; --cr-width:330px; --cr-portrait:150px; --cr-mark:"●";
+  --cr-bg:radial-gradient(ellipse at 50% 36%,#4b5664,#23323c 65%,#131f27);
+  position:fixed; inset:0; width:auto; height:auto; max-width:none; max-height:none; margin:0; padding:0;
+  border:0; background:none; color:inherit; display:grid; place-items:center; pointer-events:none; z-index:120;
+  opacity:0; transition:opacity .25s; isolation:isolate;
+}
+.catchCard.show { opacity:1 }
+.catchCard[open] { animation:none; translate:none; scale:none }
+/* In the shared view each player's card stays in their own half. */
+body[data-half=left] .catchCard { right:50% }
+body[data-half=right] .catchCard { left:50% }
+.catchCard.show .cr-card { pointer-events:auto }
+.catchCard .cr-burst { position:absolute; width:min(720px,110vw); aspect-ratio:1; border-radius:50%;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 26%,transparent) 0 10deg,transparent 10deg 20deg);
+  mask:radial-gradient(circle,#000 25%,transparent 68%); -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);
+  transform:scale(.3); opacity:0 }
+.catchCard.big.show .cr-burst { animation:crSpin 6s linear infinite, crBurst .6s ease-out forwards }
+.catchCard .cr-card { position:relative; box-sizing:border-box; width:min(var(--cr-width),calc(100% - 30px));
+  padding:18px 18px 14px; text-align:center; color:#fff8ee; background:var(--cr-bg);
+  border:2px solid var(--rarity); border-radius:18px; box-shadow:0 10px 40px #0009;
+  transform:scale(.6) translateY(20px) }
+.catchCard.show .cr-card { animation:crPop .45s cubic-bezier(.2,1.6,.4,1) forwards }
+.catchCard .cr-kicker { position:relative; display:inline-flex; align-items:center; gap:7px; margin:0;
+  padding:5px 14px; border-radius:999px; border:1px solid var(--rarity); background:#07121b90;
+  font-size:13px; letter-spacing:.1em; color:var(--rarity); font-weight:800 }
+.catchCard .cr-kicker::before { content:var(--cr-mark); font-size:14px; line-height:1 }
+.catchCard .cr-portrait { position:relative; display:grid; place-items:center; width:var(--cr-portrait);
+  height:var(--cr-portrait); margin:12px auto 4px; isolation:isolate; border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--rarity-glow) 32%,transparent),transparent 72%) }
+.catchCard .cr-portrait::before { content:""; position:absolute; inset:3px; border:2px solid var(--rarity);
+  opacity:.4; border-radius:50%; z-index:-1 }
+.catchCard canvas { width:90%; height:90%; image-rendering:pixelated; display:block;
+  filter:drop-shadow(0 6px 0 #0005) }
+.catchCard canvas.shiny { filter:hue-rotate(110deg) saturate(1.45) drop-shadow(0 0 12px #fff6) }
+.catchCard h2 { margin:6px 0 4px; font-size:24px; line-height:1.25 }
+.catchCard.big h2 { font-size:29px; text-shadow:0 0 14px color-mix(in srgb,var(--rarity-glow) 46%,transparent) }
+.catchCard .cr-line { margin:2px 0; font-size:14px; opacity:.94 }
+.catchCard .cr-tags { margin:7px 0 0; font-size:14px; color:#b8f6d5; min-height:1em }
+html.tv .catchCard .cr-card { transform-origin:center; zoom:1.5 }
+@keyframes crPop { to { transform:none } }
+@keyframes crBurst { to { transform:scale(1); opacity:1 } }
+@keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
+
+.catchCard .cr-rays { position:absolute; width:min(870px,125vw); aspect-ratio:1; border-radius:50%; opacity:0;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 24%,transparent) 0 4deg,transparent 4deg 15deg);
+  mask:radial-gradient(circle,#000 18%,transparent 66%); -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
+.catchCard.rare.show .cr-rays { animation:crSpin 9s linear infinite reverse, crBurst .8s ease-out forwards }
+.catchCard[data-rarity="rare"] {
+  --rarity:#76c8ff; --rarity-glow:#258dff; --cr-width:314px; --cr-portrait:140px; --cr-mark:"◆";
+  --cr-bg:radial-gradient(ellipse at 50% 36%,#205ab0,#142b54 60%,#0a192d);
+}
+.catchCard[data-rarity="rare"] .cr-card { border:3px solid var(--rarity); box-shadow:0 0 29px #278fff90, inset 0 0 25px #3e9aff45,0 10px 40px #0009 }
+.catchCard[data-rarity="rare"] .cr-kicker { background:#144d92; box-shadow:0 0 10px #63bdff65 }
+.catchCard[data-rarity="rare"] .cr-portrait::before { border:3px solid #7fcfff; box-shadow:0 0 15px #50b5ff; opacity:.75 }
+
+.catchCard[data-rarity="very-rare"] {
+  --rarity:#e1b4ff; --rarity-glow:#ba62ff; --cr-width:354px; --cr-portrait:158px; --cr-mark:"✦";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#733bb6,#35225f 60%,#1b1033);
+}
+.catchCard[data-rarity="very-rare"] .cr-card { border:3px double var(--rarity); box-shadow:0 0 45px #ab5cffb0,inset 0 0 35px #9f4cfa60,0 12px 40px #000b }
+.catchCard[data-rarity="very-rare"] .cr-kicker { background:#64369b; box-shadow:0 0 16px #c879ff70 }
+.catchCard[data-rarity="very-rare"] .cr-portrait::before { border:3px dashed #efc4ff; opacity:.85; box-shadow:0 0 22px #cc7cff }
+.catchCard[data-rarity="very-rare"] .cr-portrait { background:radial-gradient(circle,#dd9cff65,#b55eff30 52%,transparent 72%) }
+
+.catchCard[data-rarity="legendary"] {
+  --rarity:#ffe29a; --rarity-glow:#ffc34e; --cr-width:390px; --cr-portrait:174px; --cr-mark:"✷";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#97652a,#503616 59%,#22180e);
+}
+.catchCard[data-rarity="legendary"] .cr-card { border:6px double #ffe29a; border-radius:25px;
+  box-shadow:0 0 65px #ffbd52ad,inset 0 0 45px #e5a43285,0 12px 50px #000a }
+.catchCard[data-rarity="legendary"] .cr-kicker { background:linear-gradient(#ffeeb0,#e9af40); color:#42270d; padding-inline:20px; box-shadow:0 0 21px #ffe7a88a }
+.catchCard[data-rarity="legendary"] .cr-portrait { background:radial-gradient(circle,#ffdf8d80,#cb8c3350 53%,transparent 75%) }
+.catchCard[data-rarity="legendary"] .cr-portrait::before { border:5px double #ffeab0; opacity:.9; box-shadow:0 0 24px #ffcf62 }
+.catchCard[data-rarity="legendary"] .cr-portrait::after { content:""; position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,#ffeabb75 0deg 4deg,transparent 4deg 30deg);
+  mask:radial-gradient(circle,transparent 51%,#000 53% 68%,transparent 70%); z-index:-1 }
+
+.catchCard[data-rarity="mythical"] {
+  --rarity:#fff0ff; --rarity-glow:#e6a5ff; --cr-width:406px; --cr-portrait:180px; --cr-mark:"✧";
+  --rainbow:linear-gradient(115deg,#ff8f92,#ffe070,#8eefa5,#7ecbff,#d9a3ff,#ff8fca);
+}
+.catchCard[data-rarity="mythical"] .cr-card { border:5px solid transparent; border-radius:27px;
+  background:radial-gradient(ellipse at 50% 38%,#755d9d,#263750 51%,#191f39 78%) padding-box,var(--rainbow) border-box;
+  box-shadow:-16px 0 45px #ff9ea650,16px 0 45px #88d4ff65,0 0 62px #db9eff91,0 10px 50px #000b }
+.catchCard[data-rarity="mythical"] .cr-kicker { background:var(--rainbow); color:#292138; border-color:#fff5; padding-inline:20px; box-shadow:0 0 24px #e9d1ffaa }
+.catchCard[data-rarity="mythical"] .cr-portrait { background:conic-gradient(#ff9b9b99,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff9b9b99) }
+.catchCard[data-rarity="mythical"] .cr-portrait::before { inset:8px; background:radial-gradient(circle,#e9daffb0,#3c4969 72%); border:3px solid #fff7; opacity:1; box-shadow:0 0 28px #fff7 }
+.catchCard[data-rarity="mythical"] .cr-rays { background:conic-gradient(#ff8f9299,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff8f9299) }
+
+@media (max-height:540px), (max-width:420px) {
+  .catchCard .cr-card { padding:12px 12px 9px }
+  .catchCard .cr-portrait { width:min(var(--cr-portrait),130px); height:min(var(--cr-portrait),130px); margin:8px auto 2px }
+  .catchCard.big h2 { font-size:24px }
+  html.tv .catchCard .cr-card { zoom:1 }
+}
+@media (prefers-reduced-motion:reduce) {
+  .catchCard.show .cr-card { animation:none; transform:none }
+  .catchCard.big.show .cr-burst, .catchCard.rare.show .cr-rays { animation:none; transform:none; opacity:.7 }
+}
+
+.catchCard.boxed .cr-line { color:#ffe3a3; font-weight:700; max-width:250px; line-height:1.5; opacity:1 }
+
+/* Who caught it, in that player's colour. */
+.catchCard { --seat:#ffe58a; font-family:system-ui,'PingFang SC','Microsoft YaHei',sans-serif; line-height:1.4 }
+.catchCard[data-seat="1"] { --seat:#9beaff }
+.catchCard .cr-who { position:relative; margin:4px auto 2px; width:max-content; max-width:100%; box-sizing:border-box;
+  padding:3px 16px; border-radius:999px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:#10242b; background:var(--seat); font-size:18px; font-weight:800 }
+.catchCard .cr-who:empty { display:none }
+.catchCard:not(.show) { visibility:hidden }
+.catchCard .cr-actions { position:relative; display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:13px }
+.catchCard .cr-actions > button { position:relative; min-width:104px; min-height:42px; padding:6px 18px; font:inherit; font-size:16px; font-weight:700; pointer-events:auto }
+.catchCard.choosing .cr-portrait, .catchCard.choosing :is(.cr-line,.cr-tags,.cr-kicker) { display:none }
+.catchCard.choosing .cr-card { width:min(440px,calc(100% - 24px)) }
+.catchCard .cr-actions p { flex:1 0 100%; margin:0; font-size:17px }
+.catchCard .cr-actions > .cr-mon { flex:0 1 calc(33% - 8px); min-width:0; display:grid; justify-items:center; gap:0; padding:6px 4px }
+.catchCard .cr-mon canvas { width:56px; height:56px; filter:none }
+.catchCard .cr-mon b { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px }
+.catchCard .cr-mon small { margin:0; font-size:12px }

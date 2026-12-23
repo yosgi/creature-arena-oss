@@ -154,6 +154,10 @@ msgid "（意念）……好。让你们的伙伴自己回答我。"
 msgstr "(In your mind) ...Very well. Let your partners give me the answer."
 
 #: server/stories/lake.py
+msgid "骑着拉普拉斯登上了湖心小岛。"
+msgstr "We rode Lapras to the little island in the lake."
+
+#: server/stories/lake.py
 msgid "迎战水君"
 msgstr "Face Suicune"
 
@@ -164,10 +168,6 @@ msgstr "Suicune has gone to the island"
 #: server/stories/lake.py
 msgid "泉眼旁的拉普拉斯"
 msgstr "Lapras by the spring"
-
-#: server/stories/lake.py
-msgid "挑战黑衣人"
-msgstr "Battle the stranger"
 
 #: server/stories/lake.py
 msgid "新的同行伙伴"
@@ -190,13 +190,13 @@ msgstr "Lapras lifts its head and calls softly out over the water."
 
 #. said by B
 #: server/stories/lake.py
-msgid "水君就在那座小岛上。想去的话，拉普拉斯在栈道等我们。今天不去也没事，它又不会跑。"
-msgstr "Suicune's on that little island. If we want to go, Lapras will be at the boardwalk. It's fine if we don't go today. The island's not going anywhere."
+msgid "水君就在那座小岛上。想去的话，走到水边骑上拉普拉斯，两个人一起过去。今天不去也没事，它又不会跑。"
+msgstr "Suicune is on that little island. If you want to go, walk to the water and ride Lapras, both of you. It can wait for another day, too."
 
 #. said by B
 #: server/stories/lake.py
-msgid "以后要过湖，就到栈道来找它。"
-msgstr "Whenever we want to cross the lake, we'll find it at the boardwalk."
+msgid "以后要过湖，走到水边叫它一声就行。"
+msgstr "To cross the lake from now on, just call it from the water's edge."
 
 #: server/stories/lake.py
 msgid "星落湖的泉眼"
@@ -291,10 +291,6 @@ msgid "需要随身携带一颗精灵球才能邀请它。"
 msgstr "You need to have a Poké Ball with you to ask it."
 
 #: server/stories/lake.py
-msgid "再次挑战水君"
-msgstr "Battle Suicune again"
-
-#: server/stories/lake.py
 msgid "拉普拉斯愿意载两位训练家横渡星落湖。"
 msgstr "Lapras is happy to carry two trainers across Starfall Lake."
 
@@ -321,10 +317,6 @@ msgstr "The strangers in black have gone. The roads north, south and east of the
 #: server/stories/lake.py
 msgid "水君认可了你们。带着精灵球，就能邀请它同行。"
 msgstr "Suicune has accepted you. With a Poké Ball, you can ask it to come along."
-
-#: server/stories/lake.py
-msgid "骑着拉普拉斯登上了湖心小岛。"
-msgstr "We rode Lapras to the little island in the lake."
 
 #: server/stories/lake.py
 msgid "雨停了，水君离开了湖心。"

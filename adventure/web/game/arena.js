@@ -5,17 +5,32 @@ import { tr, battleLocale } from '../i18n.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as pad from '../pad.js'
-import { SharedHand, battleShape } from '../shared-hand.js'
+import { SharedHand, battleShape, trainerMarks } from '../shared-hand.js'
 import { createWarmup } from '../warmup.js'
 import { couchSeat, couchHost, $, ui } from './page.js'
-import { roomUrl, ws, state, me, onSend, send, localSharedFight } from './session.js'
+import { roomUrl, ws, state, me, code, onSend, send, localSharedFight } from './session.js'
 import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
 import { toast } from './panels.js'
+import * as timing from './timing.js'
 import { onReveal, intro, introDone } from './battle_start.js'
 
+// The state to draw. While a trainer reads the result of a battle, the map they stand on stays behind
+// the card, as it last was; the server sends no field then. Only the trainers go on moving.
+let lastField = null, lastRoom = '', drawn = { from: null, state: null }
+export function pictured() {
+  if (!state) return state
+  if (state.scene.kind === 'field') {
+    lastField = state.scene
+    lastRoom = code + ' ' + state.players[me]?.region
+    return state
+  }
+  if (state.scene.kind !== 'wildResult' || !lastField || lastRoom !== code + ' ' + state.players[me]?.region) return state
+  if (drawn.from !== state) drawn = { from: state, state: { ...state, scene: lastField } }
+  return drawn.state
+}
 // Whether this page shows the field in this frame (in the field, not in a battle or the battle not
 // covering it yet); the host draws only such seats.
-export const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
+export const fieldWorld = () => !!(state && ws && pictured().scene.kind === 'field' &&
   (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
 export const sharedHand = new SharedHand((action, value) => {
   beep('confirm')
@@ -87,10 +102,16 @@ export const engine = (window.prologueEngine = {
       }
     })
   },
+  // The sample battle for the arena to play while nobody sees it (battle.html), fetched with the
+  // engine. A real battle that is waiting goes first.
+  sample: null,
+  rehearsal() { return this.rehearsing() ? this.sample : null },
+  rehearsing: () => !state?.fight,
   preload(hold = false) {
     if (!hold) this.release()
     if (this.controlOnly || this.frame || this.loading) return
     this.holding = hold
+    if (hold) this.sample = fetch('./battle_rehearsal.json').then(r => (r.ok ? r.json() : null), () => null)
     const start = () => new Promise(resolve => {
       if (this.controlOnly || this.frame) { resolve(); return }
       this.finishLoad = resolve
@@ -142,8 +163,10 @@ export const engine = (window.prologueEngine = {
     this.controlOnly = control
     document.body.toggleAttribute('data-control-only', control)
     if (control) {
-      // A preloaded WASM instance is also released, including its WebGL context.
-      this.releaseRenderer()
+      // A running engine is only put to sleep: starting another for this seat's next own battle
+      // would freeze both seats for seconds. One still loading is given up.
+      if (this.loaded) this.park()
+      else this.releaseRenderer()
       this.sync({fight: state.fight})
     } else {
       sharedHand.clear()
@@ -159,6 +182,13 @@ export const engine = (window.prologueEngine = {
       }
     }
     this.update()
+  },
+  // Puts the loaded arena away between battles, or while the other seat's shows the shared one.
+  park() {
+    this.showFrame(false)
+    this.push({ stop: true })
+    this.started = ''
+    this.showing = ''
   },
   releaseRenderer() {
     this.completeLoad()
@@ -199,6 +229,7 @@ export const engine = (window.prologueEngine = {
       source.addEventListener('keydown', e => { arenaKey(); window.onkeydown?.(e) }, true)
       source.addEventListener('keyup', e => window.onkeyup?.(e), true)
     }
+    this.sample = null
     this.completeLoad()
     this.push({ mute: !enabled })
     this.mixAudio()
@@ -242,6 +273,9 @@ export const engine = (window.prologueEngine = {
     }
     if (frame) {
       frame.evolutionLocked = true
+      frame.trainers = trainerMarks(fight.trainers, me, couchSeat)
+      frame.timing = timing.keys(fight.trainers)
+      timing.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       this.lastFrame = frame
       if (!this.controlOnly) this.push(frame)
@@ -253,11 +287,9 @@ export const engine = (window.prologueEngine = {
   },
   stop() {
     intro.stop()
-    this.showFrame(false)
-    this.push({ stop: true })
-    this.started = ''
-    this.showing = ''
+    this.park()
     this.lastFrame = null
+    timing.forget()
     this.recoveries = 0
     this.roleId = ''
     this.controlOnly = false
@@ -269,6 +301,10 @@ export const engine = (window.prologueEngine = {
   },
   play(value) {
     send('card', value)
+  },
+  // A tap on the closing ring in the arena (battle.html).
+  tap() {
+    timing.press()
   },
   next() {
     toast(tr('结算中…'))
@@ -386,6 +422,10 @@ export function battleKeyDown(e, k) {
   if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
   e.preventDefault()
   if (e.repeat) return true
+  if (key === 'rb') {
+    timing.press()
+    return true
+  }
   if (document.body.dataset.battle) {
     sharedHand.input(key ? { [key]: true } : {}, nav)
     return true

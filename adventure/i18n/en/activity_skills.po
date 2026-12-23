@@ -40,6 +40,14 @@ msgid "{name}用怪力推开了{place}的大石头。"
 msgstr "{name} pushed a boulder away with Strength in {place}."
 
 #: server/activities/skills.py
+msgid "好友砍开了这里的一棵小树。"
+msgstr "Your friend cut down a small tree here."
+
+#: server/activities/skills.py
+msgid "好友打碎了这里的一块岩石。"
+msgstr "Your friend smashed a rock here."
+
+#: server/activities/skills.py
 msgid "用{name}砍开了小树！"
 msgstr "{name} cut the small tree out of the way!"
 
@@ -62,6 +70,10 @@ msgstr "You found {qty} {qty|Poké Ball|Poké Balls} {where}!"
 #: server/activities/skills.py
 msgid "在{where}找到了{item}！"
 msgstr "You found something {where}: {item}!"
+
+#: server/activities/skills.py
+msgid "好友找到了东西，也分给你：{item}。"
+msgstr "Your friend found something and shared it with you: {item}."
 
 #: server/activities/skills.py
 msgid "{item} ×{qty}（装不下的换成 {coins} 金币）"

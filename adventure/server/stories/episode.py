@@ -50,7 +50,9 @@ class Episode:
     dress: Hook = None  # (field, i, point) -> the finished common panel
     solve: Hook = None  # (field, i, key, command) -> True when the clue was dealt with here
     commands: dict = default(default_factory=dict)  # {button: (field, i, key)} on common panels
-    shares: dict = default(default_factory=dict)  # {place: flag} of a partner who joins only once
+    shares: dict = default(default_factory=dict)  # {place: flag} set once its partner came along
+    # {key: (form, level, zone)} of a partner who joins (join_team) and is not the one of its place
+    partners: dict = default(default_factory=dict)
     search: Hook = None  # (field, i, room) -> True when searching this room was handled here
     talk: Hook = None  # (field, i, resident) -> True when the story speaks for this resident
 
@@ -67,6 +69,7 @@ class Episode:
     walls: Hook = None  # (field, z) -> cells closed to trainers
     wild_walls: Hook = None  # (field, z) -> cells closed to wild partners
     opens: Hook = None  # (field) -> outdoor zones this story has revealed
+    shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered
     bars: Hook = None  # (field, i, gate) -> True to keep the trainer on this side
     crossed: Hook = None  # (field, i, origin, z): after a trainer changed zone
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input

@@ -8,16 +8,16 @@ msgid "具体怎么走？"
 msgstr "How do I do it?"
 
 #: server/activities/gyms.py
-msgid "和我打一场，赢了就放行"
-msgstr "Beat me in a battle and you can pass"
-
-#: server/activities/gyms.py
-msgid "切磋一场"
-msgstr "Have a practice battle"
+msgid "和我打一场，赢了也放行。"
+msgstr "Beat me in a battle and I'll let you through, too."
 
 #: server/activities/gyms.py
 msgid "路都开着，馆主就在里头。别让人家等急了。"
 msgstr "Every door is open, and the gym leader is inside. Don't keep them waiting."
+
+#: server/activities/gyms.py
+msgid "好友不在这间道馆里，或者正忙着。"
+msgstr "Your friend isn't in this Gym, or is busy right now."
 
 #: server/activities/gyms.py
 msgid "{name}让开了路，「你们已经用不着我教了。」"

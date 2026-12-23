@@ -137,9 +137,9 @@ msgid "芦苇里捡到 3 个精灵球。"
 msgstr "You found 3 Poké Balls in the reeds."
 
 #: server/stories/homeland.py
-msgid "背包已经装满了。"
-msgstr "Your bag is full."
-
-#: server/stories/homeland.py
 msgid "芦苇里捡到 {found} 个精灵球。"
 msgstr "You found {found} {found|Poké Ball|Poké Balls} in the reeds."
+
+#: server/stories/homeland.py
+msgid "背包已经装满了。"
+msgstr "Your bag is full."

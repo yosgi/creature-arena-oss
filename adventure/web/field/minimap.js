@@ -16,26 +16,30 @@ export function awaitSign(z) { waitingSign=z }
 let terrain
 export function forgetTerrain() { terrain=null }
 // Colour of each minimap tile: the middle step of the terrain's ramp.
-function ground(x,y) {
-  const z = region, p = model?.pal
-  if(!p) return landOf(z)
+function ground(x,y,swatch) {
+  const p = model?.pal
+  if(!p) return landOf(region)
   switch(map.rows[y]?.[x]) {
-    case '~': return p.swatch('shallow')
-    case '+': return p.swatch('wood')
-    case '=': return p.swatch(p.path)
-    case 'T': return p.swatch('forest')
-    case 'R': return p.swatch('cliff')
+    case '~': return swatch('shallow')
+    case '+': return swatch('wood')
+    case '=': return swatch(p.path)
+    case 'T': return swatch('forest')
+    case 'R': return swatch('cliff')
     // Buildings are roof red; things placed by map_detail.py (palms, benches, crystals) a darker
     // green, to tell them apart.
-    case '#': return map.buildings.some(([i,j])=>Math.abs(i-x)<4&&y<=j&&y>j-3) ? '#884837' : p.swatch('forest')
+    case '#': return map.buildings.some(([i,j])=>Math.abs(i-x)<4&&y<=j&&y>j-3) ? '#884837' : swatch('forest')
     case 'V': return '#2f4a63'
-    default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
+    default: return model.member[LAYER.SHORE][y*model.W+x] ? swatch('shore') : swatch('ground')
   }
 }
 export function drawMap(canvas) {
-  if(!terrain) terrain=art.bake(width/tile,height/tile,()=>{
-    map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y))})
-  })
+  if(!terrain) {
+    // A dozen colours for some 3000 tiles; working one out takes longer than drawing it.
+    const known=new Map(), swatch=name=>{ if(!known.has(name)) known.set(name,model.pal.swatch(name)); return known.get(name) }
+    terrain=art.bake(width/tile,height/tile,()=>{
+      map.rows.forEach((row,y)=>{for(let x=0;x<row.length;x++)art.rect(x,y,1,1,ground(x,y,swatch))})
+    })
+  }
   minimap(canvas,{terrain,rows:map.rows,gates:map.gates.filter((g,i)=>gateShown(i)),tile,region,indoor,players:state.players,seat,
     pos:couchPos,view,signs:index.signs,unlocked:state.scene.signs,solo:state.solo})
 }
@@ -66,7 +70,7 @@ function signposts() {
 }
 export function openSignTravel() {
   const sheet=$('fieldSheet')
-  if(!sheet || (sheet.open && !$('signUnlock'))) return
+  if(!sheet || sheet.open) return
   pad.clear()
   $('sheetBody').innerHTML='<section id="signTravel"><header class="mapHeading"><h3>' + tr('快速旅行') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) + '</small></header><div id="signposts"></div></section>'
   signposts()
@@ -78,9 +82,9 @@ export function openSignUnlock(z) {
   const sheet=$('fieldSheet')
   if(!sheet || sheet.open) return
   pad.clear()
-  $('sheetBody').innerHTML='<section id="signUnlock"><h3>' + tr('快速旅行已解锁') + '</h3><strong></strong><p>' + tr('此地点已加入快速旅行列表。') + '</p><button class="gold" id="confirmSignUnlock">' + tr('确认') + '</button></section>'
+  $('sheetBody').innerHTML='<section id="signUnlock"><i aria-hidden="true"></i><h3>' + tr('石碑点亮了！') + '</h3><strong></strong><p>' + tr('以后能从别的石碑回到这里。\n想去别处时，再来石碑前按一次就行。') + '</p><button class="gold" id="confirmSignUnlock">' + tr('确认') + '</button></section>'
   $('signUnlock').querySelector('strong').textContent=title(z)
-  $('confirmSignUnlock').onclick=openSignTravel
+  $('confirmSignUnlock').onclick=()=>sheet.close()
   sheet.showModal()
 }
 export function interactSign(z) {

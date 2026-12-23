@@ -21,21 +21,24 @@ import * as mounts from './mounts.js'
 import * as valley from './valley.js'
 import { watchCast, speakerMarks } from './talk.js'
 import * as gyms from './gyms.js'
+import * as bond from './world/bond.js'
 import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import {
   scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
 import * as detail from './map_detail.js'
-import { windowPanes, workshop, decorations, sign, gymSign } from './places.js'
+import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
 import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
+import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
 import {
   drawsBoulder, hash3, L as LAYER, FULL, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES
 } from './terrain.js'
 import { fx, index, tile, art, ids, setCatalog, look, landOf, clamp } from './world/catalog.js'
+import * as boards from './world/boards.js'
 import {
   seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready
 } from './world/regions.js'
@@ -303,7 +306,7 @@ export function frame(t,list) {
 // ignored.
 // - center [x,y]: centre in world pixels, default the player
 // - split: merged view; splitCamera centres it from both interpolated positions (or cam.pts by
-//   seat); not split in rooms
+//   seat)
 // - clip: true draws only this half of a merged view; or a polygon
 // - defer: true returns the clip polygon (or null) instead of clipping, so that the caller clips
 //   once when blitting
@@ -345,7 +348,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
-    else if(cam.split && !indoor && pos[1-me]) {
+    else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
       cx=k.cx; cy=k.cy
       if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)
@@ -501,7 +504,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]?210:140)) add(i,j,k)
   if (indoor) {
-    const townHouse=drawTownRoom(art,c,objects,index.regionIds?.[region],s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -521,9 +524,13 @@ export function drawView(c,s,me,w,h,t,cam) {
     // The host page has no field.js: decide from this seat's state whether a door is open (same
     // rule as gateShown there).
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
-    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
+    for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)) ferryBoat(art,g,t)
     for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
+  // The names over doors and at exits, and the marker on the way to the goal.
+  boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
+    people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('tv'),
+    shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
   // region.
   const mk=cam ? marks.get(me) : R===cur && marker
@@ -653,7 +660,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
     // People on benches and swings are drawn on the seat (map_play.py).
     const up=mounts.lift(p,i)
-    const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(s.scene.rest,i,a,b,t)
+    const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
     if(chair) [a,b]=[chair.x,chair.y]
     objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
@@ -666,25 +673,37 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
-        // When the two stand close, 2P's hint moves up a line.
-        const other=pos[1-i], close=tag==='2P' && co?.prompts?.[1-i] && other && Math.abs(other[0]-a)<80 && Math.abs(other[1]-b)<30
-        actions.drawOverhead(c,act,a,b-(tag?50:38)-(close?17:0)-up,tag==='2P'?'#9beaff':'#ffe58a',document.documentElement.classList.contains('tv')?12:9)
+        const big=document.documentElement.classList.contains('tv')?12:9
+        let y=b-(tag?50:38)-up
+        // Where the two hints would cover each other, 2P's goes above 1P's.
+        const theirs=tag==='2P' && co?.prompts?.[1-i], other=pos[1-i]
+        if(theirs && other) {
+          const q=s.players[1-i], line=other[1]-50-mounts.lift(q,1-i)
+          const wide=(actions.overheadWidth(c,act,big)+actions.overheadWidth(c,theirs,big))/2
+          if(Math.abs(other[0]-a)<wide+2 && Math.abs(line-y)<17) y=Math.min(y,line-17)
+        }
+        actions.drawOverhead(c,act,a,y,tag==='2P'?'#9beaff':'#ffe58a',big)
       }
       if (tag) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
-        const label=p.battling?tag + ' · '+tr('对战中'):tag
-        c.strokeText(label,a,b-28-up)
+        // Close together, the longer label of the one who is in a battle moves up a line.
+        const label=p.battling?tag + ' · '+tr('对战中'):tag, other=pos[1-i]
+        const over=p.battling && other && Math.abs(other[0]-a)<50 && Math.abs(other[1]-b)<16 ? 11:0
+        // Two on one mount share a spot, so their tags stand side by side.
+        const q=s.players[1-i], pair=p.ride && q.ride && other && Math.hypot(other[0]-a,other[1]-b)<3
+        const x=pair ? a+(tag==='2P'?10:-10):a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)
+        c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(label,a,b-28-up)
+        c.fillText(label,x,y)
       } else if (i!==me && !s.solo) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
         c.textAlign='center'
@@ -702,6 +721,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
   const keeper=indoor && s.scene.keeper
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
+  if(!indoor)bond.mealMat(art,objects,s)
+  bond.raceFlag(art,objects,s,t)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -730,6 +751,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
+  bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('tv'),
+    names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),prompts:co?.prompts||s.players.map((p,i)=>i===me&&co?couchAct:''),
+    lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // Action targets come after the night tint, to be just as clear at night.

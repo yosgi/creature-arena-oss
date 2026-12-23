@@ -1,14 +1,13 @@
 """What the people of shipwreck bay say and what their buttons do."""
 from math import dist
 
-from battle.encounter import member
 from creatures.field_data import FORMS, ability
 from i18n import listing, say
 from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
-                              BELL, BOX, BOX_LINES, BYE, CARP, CARP_LEVEL, DOUSED, DOWN,
+                              BELL, BOX, BOX_LINES, BYE, CARP, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
-                              HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP,
+                              HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
                               LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, PARTING, PARTING_LINES,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
                               READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
@@ -53,7 +52,7 @@ class BayTalks:
             self.stats[i]['rescues'] += 1
             self.bay_note(self.flags[DOUSED])
             return self.announce(say('{mon}把路口的小火浇灭了。', mon=FORMS[self.players[i]['lead']]))
-        _, text, n = FREE[key]
+        _, _, _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
         if key in self.bay_leave and self.bay_leave[key] is None:
@@ -87,12 +86,10 @@ class BayTalks:
             title = '黑衣人头目' if key == EAST else '黑衣人'
             if key+WON in self.flags:
                 rows = WON_LINES[key]
-            elif key in self.busy_sites:
-                rows = (('旁白', '同伴正在这里对战。'),)
             else:
                 rows = self.bay_guard(key)
                 more = EAST_MORE if key == EAST else ()
-                buttons = [['fight', say('挑战{title}', title=title)]]
+                buttons = self.fight_buttons(i)
         elif key == GYARADOS:
             if self.bay_offer():
                 rows = (('旁白', '暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。'),)
@@ -101,14 +98,10 @@ class BayTalks:
                 grown = self.bay_child() == 'gyarados'
                 rows = (('旁白', '暴鲤龙低下头，用鼻子碰了碰你。它看见你身边长大的孩子，轻轻叫了一声。' if grown else
                          '暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。'),)
-            elif key in self.busy_sites:
-                rows = (('旁白', '同伴正在和暴鲤龙对战。'),)
             else:
                 level = SPOTS[key]['level']
                 rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES
-                buttons = [['fight', '让它冷静下来'],
-                           ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上'],
-                           ['later', '再准备一下']]
+                buttons = [*self.fight_buttons(i), ['later', '再准备一下']]
         elif key == HOMECOMING:
             title, rows = '栈桥边', HOME_LINES
             if self.bay_offer():
@@ -231,11 +224,11 @@ class BayTalks:
         s = self.nearest(i, key)
         if not s or dist(p['pos'], center(s['x'], s['y'])) > s.get('reach', 46) or cmd == 'later':
             return
-        if cmd == 'fight' and key in SITES and key+WON not in self.flags:
-            self.request(i, key, team=False)
+        if cmd in ('fight', 'coop') and key in SITES and key+WON not in self.flags:
+            self.story_fight(i, key, cmd == 'coop')
         elif cmd in ('fight', 'coop') and key == GYARADOS and self.bay_phase() == 'ready':
-            self.seen[i]['bay_tried'] = 1
-            self.request(i, key, cmd == 'coop')
+            self.mark(i, 'bay_tried', 1)
+            self.story_fight(i, key, cmd == 'coop')
         elif cmd == 'join':
             self.bay_ride_along(i) if key == GYARADOS else self.bay_join(i)
         elif cmd == 'feed':
@@ -244,33 +237,23 @@ class BayTalks:
             self.tide_open(i, BOX) if PHOTO in self.flags else self.bay_find_photo(i)
 
     def bay_join(self, i):
-        """One for the whole team: it goes with whoever invites it first."""
+        """Whoever invites it, it goes with both."""
         if (self.players[i]['region'] != BAY or self.bay_phase() not in ('calm', 'rain')
             or self.shared_story_claimed(CARP)):
             return
-        self.seen[i]['caught:'+CARP] = True
         self.flags[CARP] = '最小的那只鲤鱼王跟着我们一起旅行了。'
-        self.add_mon(i, dict(member('magikarp', CARP_LEVEL, BAY), bond=CARP), source='gift',
-                     rare=True)
+        self.join_team(i, CARP)
         self.bay_note(self.flags[CARP])
 
     def bay_ride_along(self, i):
-        """Gyarados comes along without a battle or a ball, one per team, with whoever agrees
-        first (like Lapras). Its level is that of the battle, not above the player's current
-        cap. The bond means that it cannot be released.
+        """Gyarados comes along without a battle or a ball. Its level is that of the battle, not
+        above the trainer's current cap. Its cards wait until it swam over.
         """
-        from creatures.field_data import ROOT
         if self.players[i]['region'] != BAY or not self.bay_offer():
             return
-        shown = self.gains[i]
-        level = min(SPOTS[GYARADOS]['level'], self.level_cap(i))
-        self.seen[i]['caught:'+GYARADOS] = True
         self.flags[JOINED] = '暴鲤龙离开沉船湾，跟着我们一起旅行了。'
-        self.add_mon(i, dict(member(ROOT['gyarados'], level, BAY), form='gyarados', bond=GYARADOS),
-                     source='gift', rare=True)
         self.bay_left = self.now
-        self.bay_gain = (i, self.gains[i])
-        self.gains[i] = shown
+        self.join_team(i, GYARADOS, wait=LEAVE)
         self.bay_note(self.flags[JOINED])
         for n in range(2):
             self.changes[n] += 1
@@ -294,7 +277,7 @@ class BayTalks:
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
         self.bay_note(self.flags[PHOTO])
         self.bay_keep_photo()
-        self.notice(i, '旧照收进了纪念册。')
+        self.big(i, '旧照收进了纪念册。')
         self.bay_mode[i] = None
         self.tide_open(i, BOX)
 

@@ -48,11 +48,11 @@ class Encounters(unittest.IsolatedAsyncioTestCase):
         game.tick(.075)
         self.assertGreater(game.players[0]['pos'][0],x)
         self.play(0,'challenge',self.ident-1)
-        self.assertEqual(self.room.count_matches(),2)
-        self.assertNotEqual(game.view(0)['fight']['id'], game.view(1)['fight']['id'])
+        # One battle at a time: the second trainer is asked to help instead (test_friend_first).
+        self.assertEqual(self.room.count_matches(),1)
+        self.assertEqual(self.field.panel[0][0],'help_friend')
         self.play(1,'load')
         self.assertTrue(all(game.view(1)['fight']['loaded']))
-        self.assertFalse(game.view(0)['fight']['loaded'][0])
 
     def test_loss_draw_error_retreat_never_reward(self):
         f=self.field

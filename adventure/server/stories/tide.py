@@ -1,16 +1,22 @@
-"""Tide town: the shared meeting, the gym leader's clue and Ampharos's state, with each player's
-own errand and choice.
+"""Tide town: the errand for Uncle Qiao, the gym leader's clue and Ampharos under the lighthouse.
+
+One story for the team: the bread may lie in either bag, and what one trainer decides at the
+lighthouse is decided for both. Saves still hold one entry per trainer.
 """
 
 from copy import deepcopy
 from math import dist
 
+from field.dialogue import ALONE, JOINT
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
 
+DRAGON = 'lamplight'  # the place where Ampharos sits
+JOINT[DRAGON] = ('give_bread', 'keep_bread')
+ALONE.add(DRAGON)
 
 OPENING = (
     ('B', '等等我！鞋带，鞋带还没系好！'),
@@ -92,11 +98,33 @@ class TideStory(DragonPhoto):
             else:
                 self.tide_story[k] = [v is True for v in vals]
         self.load_dragon_photo(value)
+        self.tide_unify()
         # opening the game again after a while also counts as coming back to see it
         self.dragon_away = [True, True]
         # Restore a finished choice directly, without spending or paying again.
         if any(self.tide_story['choice']):
             self.tide_story['accepted'] = True
+
+    def tide_seats(self):
+        return [0] if self.solo else [0, 1]
+
+    def tide_unify(self):
+        """Older saves let each trainer choose alone, which left the other one asked again."""
+        story = self.tide_story
+        chosen = [story['choice'][i] for i in self.tide_seats() if story['choice'][i]]
+        if chosen:
+            self.tide_choose('give' if 'give' in chosen else 'keep')
+        for k in ('deferred', 'departure'):
+            if any(story[k][i] for i in self.tide_seats()):
+                for i in self.tide_seats():
+                    story[k][i] = True
+
+    def tide_choose(self, choice):
+        """The choice of the team. The raincoat is a present for both."""
+        for i in self.tide_seats():
+            self.tide_story['choice'][i] = choice
+            if choice == 'give' and REWARD not in self.life.wardrobe[i]:
+                self.life.wardrobe[i].append(REWARD)
 
     def tide_lines(self, rows):
         names = {'A': self.players[0].get('name') or '主角 A',
@@ -140,7 +168,7 @@ class TideStory(DragonPhoto):
     def tide_point(self, i, key, ticket):
         story = self.tide_story
         title, text, buttons, form, photo = '', '', [], '', None
-        count = self.life.bags[i].get('bread', 0)
+        count = self.team_has(i, 'bread')
         choice = story['choice'][i]
         fed = 'give' in story['choice']
         if key == 'tide_opening':
@@ -194,7 +222,7 @@ class TideStory(DragonPhoto):
             buttons = [['continue', '继续']]
         elif key in PHOTO_PANELS or key == OLD:
             title, text, buttons, photo = self.photo_panel(i, key)
-        elif key == 'lamplight':
+        elif key == DRAGON:
             title, form = '电龙', 'ampharos'
             if choice:
                 if self.dragon_photo():
@@ -219,9 +247,9 @@ class TideStory(DragonPhoto):
                 else:
                     text = '电龙一直望着海面。海音或许知道它在等谁。'
             else:
-                text = self.tide_lines(RETURN) + say('\n背包中的蜂蜜面包：{n} / 3', n=count)
-                if fed:
-                    text += '\n电龙已经肯吃东西了，抬头欢迎你。'
+                text = self.tide_lines(RETURN) + (
+                    say('\n背包中的蜂蜜面包：{n} / 3', n=count) if self.solo
+                    else say('\n两个人背包里的蜂蜜面包：{n} / 3', n=count))
                 if count >= AMOUNT:
                     buttons.extend([['give_bread', '给电龙三份蜂蜜面包'], ['keep_bread', '把面包留给自己']])
                 else:
@@ -264,7 +292,8 @@ class TideStory(DragonPhoto):
             story['opening'][i] = True
             self.record(i, '从潮汐镇出发。约好集齐八枚徽章，在冠军赛上见。')
         elif key == 'tide_departure':
-            story['departure'][i] = True
+            for seat in self.tide_seats():
+                story['departure'][seat] = True
         elif key == 'tide_outcome':
             self.offer_photo(i)
         elif key in PHOTO_PANELS or key == OLD:
@@ -275,13 +304,15 @@ class TideStory(DragonPhoto):
             if cmd == 'accept' and not story['accepted']:
                 story['accepted'] = True
                 story['deferred'] = [False, False]
-                for seat in ([0] if self.solo else [0, 1]):
+                for seat in self.tide_seats():
                     self.life.coins[seat] += 30
                     self.record(seat, '接受乔叔的委托：买三份蜂蜜面包。')
-                    self.notice(seat, '乔叔的委托已开启 · 金币 +30')
+                    self.tell(seat, (('乔叔', '那就拜托你们啦！买面包的钱我先垫上，可别饿着自己。'),
+                                     ('旁白', '乔叔塞给每人 30 金币。委托已写进手记。')), '乔叔', both=False, cue='questAccept')
             elif cmd == 'later' and not story['accepted']:
-                story['deferred'][i] = True
-        elif key == 'lamplight':
+                for seat in self.tide_seats():
+                    story['deferred'][seat] = True
+        elif key == DRAGON:
             if cmd == 'photo' and story['choice'][i]:
                 self.offer_photo(i)
             elif cmd == 'pet' and story['choice'][i]:
@@ -291,24 +322,27 @@ class TideStory(DragonPhoto):
                 story['met'] = True
                 self.record(i, '电龙一直望着大海，没有回应。')
                 # Even after winning the gym, the player still has to ask the leader.
-            elif (cmd in ('give_bread', 'keep_bread') and story['heard'] and story['accepted']
+            elif (cmd in JOINT[DRAGON] and story['heard'] and story['accepted']
                   and not story['choice'][i]):
-                bag = self.life.bags[i]
-                if bag.get('bread', 0) < AMOUNT:
+                if self.team_has(i, 'bread') < AMOUNT:
                     return
                 if cmd == 'give_bread':
-                    bag['bread'] -= AMOUNT
-                    story['choice'][i] = 'give'
-                    if REWARD not in self.life.wardrobe[i]:
-                        self.life.wardrobe[i].append(REWARD)
+                    self.tide_choose('give')
                     text = GIVE + '\n乔叔：「太好了！这件赶海雨衣送给你们。以后出去旅行，也能用得上。」\n获得时装：赶海雨衣'
                 else:
-                    story['choice'][i] = 'keep'
+                    self.tide_choose('keep')
                     text = KEEP
-                self.record(i, text)
-                if cmd == 'give_bread':
-                    self.notice(i, '衣柜 + 赶海雨衣')
-                self.tide_open(i, 'tide_outcome')
+                for seat in self.team(i):
+                    self.record(seat, text)
+                    waiting = self.panel[seat] and self.panel[seat][0] == key
+                    # A friend standing there sees it happen too.
+                    if seat == i or self.near_dragon(seat, 46) and (
+                            waiting or not self.busy(seat)):
+                        self.tide_open(seat, 'tide_outcome')
+                if cmd == 'give_bread':  # these are read after the scene
+                    self.team_take(i, 'bread', AMOUNT)
+                    for seat in self.team(i):
+                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
         self.want_save = True
 
     def tide_dismiss(self, i):
@@ -341,10 +375,10 @@ class TideStory(DragonPhoto):
             z = self.players[i]['region']
             return 'tide_quest' if (z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]) == TOWN else None
         if not story['met']:
-            return 'tide_bakery' if self.life.bags[i].get('bread', 0) < AMOUNT else 'lamplight'
+            return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else DRAGON
         if not story['heard']:
             return 'tide_rematch' if self.seen[i].get('tide') == '胜利' else 'tide'
-        return 'tide_bakery' if self.life.bags[i].get('bread', 0) < AMOUNT else 'lamplight'
+        return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else 'lamplight'
 
 
 # Character cards (format in people.py).

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from rooms.session import Adventure
+from reading import read_all
 from stories import school
 from stories.school import (
     BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND,
@@ -154,7 +155,9 @@ class Opening(Helpers):
         gate = next(g for g in GATES[FOREST] if g['to'] == SCHOOL)
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], FOREST)
-        self.assertIn('推不开', self.f.notices[0][1])
+        self.tick()
+        self.assertIn('推不开', self.f.actions(0)['text'])
+        read_all(self.f)
         self.steal()
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], SCHOOL)
@@ -377,13 +380,13 @@ class Endings(Helpers):
     def test_together_joins_once_without_a_ball(self):
         balls = [b['balls'] for b in self.f.life.bags]
         self.finish(TOGETHER)
-        (seat, mon), = self.ghosts()
-        self.assertEqual(seat, int(self.f.flags[HAUNT]))
-        self.assertEqual((mon['form'], mon['level']), ('gengar', school.LEVEL))
+        self.assertEqual([0, 1], [seat for seat, _ in self.ghosts()])
+        for _, mon in self.ghosts():
+            self.assertEqual((mon['form'], mon['level']), ('gengar', school.LEVEL))
         self.assertEqual(balls, [b['balls'] for b in self.f.life.bags])
         for i in (0, 1):
             self.f.school_join(i)
-        self.assertEqual(len(self.ghosts()), 1)
+        self.assertEqual(len(self.ghosts()), 2)
         self.assertFalse(self.f.school_visible(GHOST) or self.f.school_visible(KEEPER))
         self.assertIn('明天回来', self.touch(0, BOARD)['text'])
 
@@ -391,6 +394,7 @@ class Endings(Helpers):
         f = self.f
         for interrupt in (False, True):
             f.flags[END] = STAY
+            f.card_at = [0, 0]
             f.school_scene = f.gains[0] = f.gains[1] = None
             for i in (0, 1):
                 f.books[i] = [m for m in f.books[i] if m.get('bond') != GHOST]
@@ -401,8 +405,7 @@ class Endings(Helpers):
             self.assertIsNone(f.gains[0])
             if interrupt:
                 f.school_play('again', 1)
-            else:
-                self.tick(5)
+            self.tick(5)
             self.assertEqual(f.gains[0][2], 'gengar')
 
     def test_stay_then_play_again_and_invite_later(self):
@@ -422,7 +425,7 @@ class Endings(Helpers):
         self.assertEqual(f.flags[END], STAY)
         self.touch(1, KEEPER)
         self.pick(1, 'invite')
-        self.assertEqual([i for i, _ in self.ghosts()], [1])
+        self.assertEqual([i for i, _ in self.ghosts()], [0, 1])
         self.assertEqual(f.flags[END], TOGETHER)
         self.assertFalse(f.school_visible(KEEPER))
 
@@ -505,7 +508,7 @@ class Saves(Helpers):
                     f.school_choose(i, cmd)
                 self.assertEqual(cmd, f.school_stage())
                 self.assertEqual(cmd == TOGETHER, f.shared_story_claimed(GHOST))
-                self.assertEqual(int(cmd == TOGETHER),
+                self.assertEqual(2*(cmd == TOGETHER),
                                  sum(m.get('bond') == GHOST for b in f.books for m in b))
 
     def test_a_ghost_left_as_keeper_stays_the_keeper(self):

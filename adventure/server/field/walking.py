@@ -4,8 +4,16 @@ import math
 from activities import shop
 from field.movement import (INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP, direction, round_corner,
                             step_player, walk_speed)
+from field.roads import inward
 from stories.registry import hooks
-from world.regions import OUTDOORS, TILE, route, visible
+from world.regions import GATES, OUTDOORS, TILE, center, route, visible
+
+# Pixels from the middle of an exit: the road there is about two cells wide.
+EXIT_REACH = 27
+EXIT_CLEAR = 46
+EXIT_REST = 1.2  # seconds in which no exit counts for a friend who was brought along
+# Exits whose road runs along the edge of the map; elsewhere only a step outwards leaves.
+ALONGSIDE = {'雾林小火车', '旧电缆沟'}
 
 
 class Walking:
@@ -52,7 +60,9 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.solo and i:
+            if self.solo and i and self.bond_goal():
+                pass  # comes closer or races, activities/bond.py
+            elif self.solo and i:
                 leader = self.players[0]
                 gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
                 target = leader['pos']
@@ -70,7 +80,8 @@ class Walking:
                 partner = self.players[1-i]
                 if z == partner['region'] and math.dist(p['pos'], partner['pos']) > 56:
                     self.paths[i] = path = route(p['pos'], partner['pos'].copy(), z, True, walls)
-            steering = bool(self.axis[i] and self.axis[i][2] > self.now)
+            steering = bool(self.axis[i] and self.axis[i][2] > self.now
+                            and self.now >= self.back_until[i])
             if steering:
                 dx, dy, _ = self.axis[i]
                 dx, dy = dx*speed*dt, dy*speed*dt
@@ -86,3 +97,44 @@ class Walking:
             slip = round_corner(x, y, dx, dy, z, walls) if steering else 0
             x, y = step_player(x, y, dx, dy, z, walls, slip, steering)
             p.update(pos=[x, y], face=direction(dx, dy), moving=True)
+            exit_ = self.stepped_out(i, z, p['pos'])
+            if exit_ and self.cross(i, exit_) is False:
+                self.turn_back(i)
+
+    def stepped_out(self, i, z, pos):
+        """The map exit this trainer just walked across, or None. Walking past its signpost is
+        enough; boats still wait to be boarded. An exit counts once: people arrive on the exit
+        that leads back, so they have to step away from it first.
+        """
+        if z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]:
+            return None
+        near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
+                   key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)
+        if not near:
+            return None
+        spot = center(near['x'], near['y'])
+        gap = math.dist(spot, pos)
+        if self.exit_used[i] != z:
+            # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
+            # A friend is set down beside the exit, so a first sidestep must not lead back either.
+            if gap > EXIT_CLEAR:
+                self.stood_clear[i] = True
+            if self.stood_clear[i] and self.now-self.arrived[i] > EXIT_REST:
+                self.exit_used[i] = z
+                self.stood_clear[i] = False  # used up, or a refused exit would try again at once
+                return self.stepped_out(i, z, pos)
+            return None
+        if gap > EXIT_REACH:
+            if gap > EXIT_CLEAR:
+                self.exit_from[i] = list(pos)
+            return None
+        path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
+        if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
+            return None  # a clicked route that only passes by
+        out = (0, 0) if near['name'] in ALONGSIDE else inward(z, (near['x'], near['y']))
+        if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
+            return None  # walking along the edge or back into the map
+        if not (self.gate_open(z, near['to']) or self.road_blocked(z, near['to'])):
+            return None
+        self.exit_used[i] = None
+        return near

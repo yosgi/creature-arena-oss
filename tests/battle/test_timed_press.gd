@@ -1,0 +1,277 @@
+extends SceneTree
+
+# The timed press (scripts/battle/timed_press.gd): prompts only at real attacks and only for people, the windows, what a
+# press gives, everything that must give nothing, and the ring on the field.
+
+const BC := preload("res://scripts/battle/battle_config.gd")
+const BS := preload("res://scripts/battle/battle_sim.gd")
+const TimedPress := preload("res://scripts/battle/timed_press.gd")
+const Comeback := preload("res://scripts/battle/comeback.gd")
+const ArenaView := preload("res://scripts/view/arena_view.gd")
+const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
+const Loc := preload("res://scripts/i18n/loc.gd")
+
+var failures: Array[String] = []
+var checks := 0
+var config
+
+
+func _initialize() -> void:
+	Loc.set_locale("en")
+	config = BC.load_default().for_adventure()
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_test_windows()
+	_test_claims()
+	_test_rewards()
+	_test_guard()
+	_test_quiet_ends()
+	_test_who_is_asked()
+	_test_two_seats()
+	_test_whole_battles()
+	await _test_view()
+	for f in failures:
+		printerr("FAIL ", f)
+	if failures.is_empty():
+		print("PASS timed press: %d checks" % checks)
+	quit(1 if failures else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures.append(what)
+
+
+func _sim(sides := ["player"], mode := "on", known := true, seed := 41):
+	var sim = BS.new(config, seed, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "roster": ["charmander", "squirtle"]}, {"side": "opponent", "roster": ["squirtle", "bulbasaur"]}]})
+	sim.timed = TimedPress.new()
+	for side in sides:
+		sim.timed.seat(side, mode, known)
+	return sim
+
+
+# An open GUARD prompt whose moment is `left` seconds away: the opponent winds up its first attacking move.
+func _guard(left := 0.6, mode := "on", known := true):
+	var sim = _sim(["player"], mode, known)
+	while sim.elapsed < TimedPress.OPENING + 1.0:
+		sim.step()
+	sim.timed._open.clear()
+	sim.timed._last.clear()
+	sim.timed.known.clear()
+	sim.telegraphs.clear()
+	sim.projectiles.clear()
+	var foe = sim.units["opponent_0"]
+	var mine = sim.units["player_0"]
+	foe.position = mine.position + Vector2(0, 70)
+	foe.state = "attacking"
+	foe.target_id = mine.id
+	foe.current_move_id = foe.move_ids[0]
+	foe.action_time_left = left
+	sim.timed._start(sim, "player", mine, {"kind": "guard", "foe": foe.id, "move": foe.current_move_id, "left": left, "tele": ""})
+	sim.drain_events()
+	return sim
+
+
+func _grade_at(off: float, mode := "on", known := true) -> String:
+	var sim = _guard(0.6, mode, known)
+	sim.elapsed += 0.6 + off
+	return sim.timed.press(sim, "player", sim.timed._open["player"]["id"], off)
+
+
+func _test_windows() -> void:
+	for row in [[-0.2, "early"], [-0.165, "good"], [-0.08, "good"], [-0.06, "perfect"], [0.0, "perfect"], [0.06, "perfect"],
+			[0.08, "good"], [0.165, "good"], [0.18, "late"]]:
+		_check(_grade_at(row[0]) == row[1], "%s s is %s, got %s" % [row[0], row[1], _grade_at(row[0])])
+	_check(_grade_at(0.28, "wide") == "good" and _grade_at(-0.12, "wide") == "perfect", "the wider setting forgives more")
+	_check(_grade_at(0.28, "on", false) == "good", "a trainer who has not managed one yet gets the wide window")
+	_check(_grade_at(0.32, "wide") == "late", "the wide window ends too")
+
+
+func _test_claims() -> void:
+	var sim = _guard()
+	var id: int = sim.timed._open["player"]["id"]
+	_check(sim.timed.press(sim, "player", id + 1, 0.0) == "", "another number is ignored")
+	_check(sim.timed.press(sim, "opponent", id, 0.0) == "", "another seat cannot answer")
+	_check(sim.timed.press(sim, "player", "x", 0.0) == "" and sim.timed.press(sim, "player", null, null) == "", "nonsense is ignored")
+	_check(sim.timed._open["player"]["grade"] == "", "none of that uses the prompt up")
+	# 0.6 s before the moment nobody can claim to have hit it.
+	var charge: float = sim.rules.sides["player"]["pokeball_progress"]
+	_check(sim.timed.press(sim, "player", id, 0.0) == "early", "a claim far from its arrival is not believed")
+	_check(sim.timed.press(sim, "player", id, 0.0) == "", "an early press uses the prompt up")
+	_check(is_equal_approx(sim.rules.sides["player"]["pokeball_progress"], charge), "an early press gives nothing and costs nothing")
+	sim = _guard()
+	id = sim.timed._open["player"]["id"]
+	sim.elapsed += 0.6 + 0.1
+	_check(sim.timed.press(sim, "player", id, 0.0) == "perfect", "an honest press may arrive a little late")
+	charge = sim.rules.sides["player"]["pokeball_progress"]
+	_check(sim.timed.press(sim, "player", id, 0.0) == "" and sim.rules.sides["player"]["pokeball_progress"] == charge, "a repeated press gives nothing")
+	sim = _guard()
+	sim.elapsed += 0.6 + TimedPress.GOOD * TimedPress.WIDE + TimedPress.LATENCY + 0.1
+	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0) == "late", "a held-back press is late whatever it claims")
+	sim = _guard()
+	sim.elapsed += 0.6
+	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], NAN) == "perfect", "without a usable claim the arrival counts")
+
+
+func _test_rewards() -> void:
+	var sim = _guard()
+	var u = sim.units["player_0"]
+	_check(not u.is_final_stage(), "the starter has no ultimate yet")
+	sim.rules.sides["player"]["pokeballs"] = 2
+	sim.rules.sides["player"]["pokeball_progress"] = 0.95
+	var before: float = u.signature_charge
+	sim.elapsed += 0.6
+	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_check(sim.rules.sides["player"]["pokeballs"] == 3 and u.signature_charge == before, "without an ultimate the energy ball fills")
+	sim = _guard()
+	u = sim.units["player_0"]
+	u.evolution_stage = u.max_evolution_stage
+	u.signature_charge = 0.5
+	var progress: float = sim.rules.sides["player"]["pokeball_progress"]
+	sim.elapsed += 0.6
+	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.1)
+	_check(is_equal_approx(u.signature_charge, 0.5 + TimedPress.CHARGE["good"]), "with an ultimate its charge grows")
+	_check(is_equal_approx(sim.rules.sides["player"]["pokeball_progress"], progress), "and the ball does not")
+	sim = _guard()
+	sim.rules.sides["player"]["pokeballs"] = 5
+	sim.elapsed += 0.6
+	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	var result: Dictionary = sim.drain_events().filter(func(ev): return ev.type == "timing_result")[0]
+	_check(result["reward"] == "" and result["grade"] == "perfect", "full energy promises nothing")
+
+
+func _test_guard() -> void:
+	var sim = _guard()
+	var mine = sim.units["player_0"]
+	var foe = sim.units["opponent_0"]
+	var prompt: Dictionary = sim.timed._open["player"]
+	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 40, "an unanswered attack hits as usual")
+	sim.elapsed += 0.6
+	mine.hp = 50
+	sim.timed.press(sim, "player", prompt["id"], 0.0)
+	_check(mine.hp == 62, "a press just after the hit gives back what the guard keeps, got %d" % mine.hp)
+	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 28, "later hits of that attack are softer")
+	_check(sim.timed.soften(sim, foe, mine, "other", 40) == 40 and sim.timed.soften(sim, null, mine, prompt["move"], 40) == 40, "nothing else is")
+	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 1) == 1, "a hit never becomes nothing")
+	for n in 25:
+		sim.timed.tick(sim)
+		sim.elapsed += 1.0 / 30.0
+	_check(sim.timed.soften(sim, foe, mine, prompt["move"], 40) == 40, "the guard ends")
+	sim = _guard()
+	mine = sim.units["player_0"]
+	sim.timed.soften(sim, sim.units["opponent_0"], mine, sim.timed._open["player"]["move"], 40)
+	mine.hp = 0
+	sim.elapsed += 0.6
+	sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	_check(mine.hp == 0, "a fainted creature stays down")
+
+
+func _closed(sim) -> bool:
+	sim.timed.tick(sim)
+	return not sim.timed._open.has("player") and sim.drain_events().any(func(ev): return ev.type == "timing_closed")
+
+
+func _test_quiet_ends() -> void:
+	var sim = _guard()
+	_check(not _closed(sim), "the prompt stays while the attack comes")
+	sim.units["opponent_0"].state = "idle"
+	_check(_closed(sim), "a cancelled attack takes the prompt back")
+	sim = _guard()
+	sim.units["opponent_0"].hp = 0
+	_check(_closed(sim), "so does a fainted attacker")
+	sim = _guard()
+	sim.active["player"] = "player_1"
+	_check(_closed(sim), "and a switch")
+	sim = _guard()
+	sim.timed.leave("player")
+	_check(_closed(sim), "and a trainer who drops out")
+	sim = _guard()
+	sim.comeback = Comeback.new()
+	sim.comeback.unit_id = "player_0"
+	_check(_closed(sim), "and a field that stands still")
+	sim = _guard()
+	sim.elapsed += 0.6 + TimedPress.GOOD * TimedPress.WIDE + TimedPress.LATENCY + 0.1
+	_check(_closed(sim), "an unanswered prompt ends without a word")
+
+
+func _prompts(sim, seconds := 60.0) -> Array:
+	var out := []
+	while sim.elapsed < seconds and not sim.is_over:
+		sim.step()
+		out.append_array(sim.drain_events().filter(func(ev): return ev.type == "timing_open"))
+	return out
+
+
+func _test_who_is_asked() -> void:
+	_check(_prompts(_sim([])).is_empty(), "no prompts for the AI")
+	_check(_prompts(_sim(["player"], "off")).is_empty(), "none with the setting off")
+	var asked := _prompts(_sim())
+	_check(asked.size() >= 2, "a person is asked during a battle: %d" % asked.size())
+	var last := -INF
+	for ev in asked:
+		_check(ev["side"] == "player" and ev["left"] >= TimedPress.MIN_LEAD - 0.001 and ev["left"] <= TimedPress.LEAD + 0.001, "there is time to react")
+		_check(ev["time"] - last >= TimedPress.GAP - 0.04, "prompts keep their distance")
+		last = ev["time"]
+	_check(_prompts(_sim(["player", "opponent"])).any(func(ev): return ev["side"] == "opponent"), "in a duel both are asked")
+
+
+func _test_two_seats() -> void:
+	var sim = _guard()
+	sim.timed.seat("opponent", "on", true)
+	sim.timed._start(sim, "opponent", sim.units["opponent_0"], {"kind": "follow", "foe": "player_0", "move": sim.units["opponent_0"].current_move_id, "left": 0.6, "tele": ""})
+	sim.elapsed += 0.6
+	var one: int = sim.timed._open["player"]["id"]
+	var two: int = sim.timed._open["opponent"]["id"]
+	_check(one != two and sim.timed.press(sim, "opponent", one, 0.0) == "", "one trainer cannot answer for the other")
+	_check(sim.timed.press(sim, "player", one, 0.0) == "perfect" and sim.timed.press(sim, "opponent", two, 0.1) == "good", "both may press in the same step")
+
+
+func _hash(attached: bool, presses: bool) -> String:
+	var sim = _sim()
+	if not attached:
+		sim.timed = null
+	while sim.elapsed < 50.0 and not sim.is_over:
+		sim.step()
+		if presses and sim.timed._open.has("player") and sim.elapsed >= float(sim.timed._open["player"]["moment"]):
+			sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0)
+	return str(sim.state_hash())
+
+
+func _test_whole_battles() -> void:
+	var plain := _hash(false, false)
+	_check(plain == _hash(true, false), "without presses the battle is exactly the same")
+	var pressed := _hash(true, true)
+	_check(pressed != plain, "presses change it")
+	_check(pressed == _hash(true, true), "the same presses give the same battle again")
+
+
+func _test_view() -> void:
+	var view := ArenaView.new()
+	root.add_child(view)
+	var sim = _guard(0.5)
+	view.setup(sim, SpriteLibrary.new())
+	view.set_viewer_side("player")
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	await process_frame
+	var ring = view._timing
+	var open := {"type": "timing_open", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "left": 0.5, "good": 0.17,
+		"perfect": 0.07, "first": true, "time": sim.elapsed}
+	view.handle_event(open)
+	_check(ring._prompts.is_empty(), "rings of other screens are not drawn")
+	ring.set_keys({"player": {"key": "RB", "x": 0.5, "y": 1.0}})
+	view.handle_event(open)
+	view._process(0.016)
+	await process_frame
+	await process_frame
+	var p = ring._prompts["player"]
+	_check(p.at != Vector2.ZERO and ring.tapped(p.at) and not ring.tapped(p.at + Vector2(0, 500)), "the ring is on the creature and can be tapped there")
+	_check(ring._size(p, p.moment) == 1.0 and ring._size(p, p.moment - 0.5) > 1.5, "it closes at the moment")
+	view.handle_event({"type": "timing_result", "side": "player", "unit_id": "player_0", "prompt": 1, "kind": "guard", "grade": "perfect",
+		"reward": "energy", "amount": 0.2, "time": sim.elapsed})
+	await process_frame
+	_check(p.grade == "perfect" and p.word.get_size().x > 0.0 and p.gain.get_size().x > 0.0 and not ring.tapped(p.at), "the result is written once")
+	view.queue_free()

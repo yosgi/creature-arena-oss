@@ -24,7 +24,7 @@ SNEAK_RADIUS = 64
 SNEAK_DELAY = .6
 # The lead partner has to be this many levels above a wild one for a throw without a battle.
 CRUSH_GAP = 3
-# After a won battle the wild partner lies there for this many seconds. Only the winner may throw,
+# After a won battle the wild partner lies there for this many seconds. Either trainer may throw,
 # with this bonus in percentage points.
 DOWN_SECONDS = 20
 DOWN_HOLD = 120

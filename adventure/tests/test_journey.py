@@ -112,7 +112,8 @@ class Journey(unittest.TestCase):
         f.finish(0, 'A')
         f.close_result(0)
         self.assertEqual('胜利', f.seen[0][guard['id']])
-        self.assertNotIn(guard['id'], f.seen[1])
+        self.assertEqual('胜利', f.seen[1][guard['id']])  # beaten for both
+        self.assertIn('好友赢下了', f.notices[1][1])
         self.assertTrue(next(n for n in f.view(0)['gymStaff'] if n['id'] == guard['id'])['cleared'])
 
         f.ch4['code'][0] = True
@@ -174,7 +175,7 @@ class Journey(unittest.TestCase):
             r.save()
             after = restored(r.path).game.field
             self.assertEqual([], after.gym_staff_remaining(0, 'fog_gym'))
-            self.assertEqual(2, len(after.gym_staff_remaining(1, 'fog_gym')))
+            self.assertEqual([], after.gym_staff_remaining(1, 'fog_gym'))
             after.request(0, 'fog_gym', False)
             self.assertIsNotNone(after.fights[0])
             after.finish(0, 'error')
@@ -438,6 +439,8 @@ class Journey(unittest.TestCase):
             self.assertEqual(f.results[i]['coins'], 18)
             f.act(i, 'ok', None)
             self.assertEqual(f.view(i)['trip']['badges'], ['浪花徽章'])
+        # Alone, with the friend out of reach; together only the shared battle is offered.
+        f.players[1].update(region=Z('tide_town'), pos=center(20, 20))
         self.do('tide_rematch', 'fight')
         f.finish(0, 'A')
         self.assertEqual(f.results[0]['coins'], 40)

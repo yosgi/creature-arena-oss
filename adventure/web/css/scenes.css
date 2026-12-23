@@ -118,6 +118,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 .actIcon[data-icon=down]::before { content:"↧" }
 .actIcon[data-icon=heart]::before { content:"♥" }
 .actIcon[data-icon=wave]::before { content:"☼" }
+.actIcon[data-icon=swap]::before { content:"⇄"; font-weight:900 }
 .rideMark { display:inline-block; width:15px; height:15px; margin-right:4px; border-radius:50%; vertical-align:-2px; flex:none;
   background:#4fb4dc radial-gradient(circle at 50% 36%,#fff 0 3px,transparent 3.6px); box-shadow:inset 0 -5px #2c7fae,inset 0 0 0 1px #d9f5ff99 }
 .rideMark.land { background:#d9632f linear-gradient(#ffd98a,#ff9b45) no-repeat 50% 0/100% 45%; box-shadow:inset 0 -5px #9c3a22,inset 0 0 0 1px #ffe3b599;
@@ -145,6 +146,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 
 /* ---- Maple Bridge: minigame panel and train prompt (town_games.js) ---- */
 #ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
+#ui.town-invited #actionDock [data-slot=primary] { visibility:hidden }
 #townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
   border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
 #townPlay { top:50%; transform:translate(-50%,-50%); width:min(92vw,580px,calc((100vh - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
@@ -152,7 +154,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:6px; font-size:15px }
 #townPlay header span { font-size:13px; color:#ffdca6; font-variant-numeric:tabular-nums }
 #townPlay canvas { display:block; width:100%; height:auto; border-radius:9px; image-rendering:auto }
-#townPlay p { margin:8px 4px 0; font-size:15px; line-height:1.55; text-wrap:balance }
+#townPlay p { margin:8px 4px 0; white-space:pre-line; font-size:15px; line-height:1.55; text-wrap:balance }
 #townPlay p:empty { display:none }
 #townPlay footer, #townBar footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
 #townPlay footer { margin-top:9px }
@@ -160,6 +162,15 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay footer button, #townBar footer button { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:4px 14px; border-radius:12px; background:#5a3542;
   border:1px solid #ffd99a88; color:#fff6dc; font-size:14px; touch-action:manipulation }
 #townPlay footer .tp-a, #townBar footer .tp-a { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+/* Left and right of drums and sorting in the colours of their drum or basket. */
+#townPlay:is([data-kind=drums],[data-kind=sort]) footer :is(.tp-left,.tp-right) { min-width:112px; justify-content:center; font-weight:700; border-color:#fff0c4 }
+#townPlay[data-kind=drums] .tp-left { background:#ffb347; color:#43251f }
+#townPlay[data-kind=drums] .tp-right { background:#4fc0b4; color:#10302c }
+#townPlay[data-kind=sort] .tp-left { background:#d44a35 }
+#townPlay[data-kind=sort] .tp-right { background:#3b74bd }
+/* The strip that offers to join shows its key itself. */
+#townBar #joinTown { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+#townBar button::after { content:none !important }
 #townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
@@ -175,6 +186,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 body[data-town-shared] #townPlay { visibility:hidden }
 #townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
 #townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-width:46vw }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
@@ -202,4 +214,4 @@ body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }
 #game:has(#battleBackdrop) .engine.active { box-shadow:0 0 34px #081a20cc }
 #game:has(#battleBackdrop) #encounterBar { border-radius:0 0 14px 14px }
 /* When a reward card and a dialogue come together, the card is first. */
-body:has(#catchReward.show) #storyDialogue { visibility:hidden }
+body:has(.catchCard.show) #storyDialogue { visibility:hidden }

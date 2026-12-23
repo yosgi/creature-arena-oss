@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/bond.py
+msgid "今天已经一起吃过两顿了，肚子圆圆的。明天再吃吧。"
+msgstr "You've already shared two meals today and you're both full. Eat together again tomorrow."
+
+#: server/activities/bond.py
+msgid "背包里没有蜂蜜面包了。面包店的麦子那里有。"
+msgstr "There's no Honey Bread left in the bag. Ollie at the bakery sells it."
+
+#: server/activities/bond.py
+msgid "屋里可不能赛跑，会撞到桌子的。"
+msgstr "No racing indoors. You'd run into the table."
+
+#: server/activities/bond.py
+msgid "这附近没有地方跑，换个宽敞点的地方吧。"
+msgstr "There's no room to run here. Try somewhere more open."
+
+#: server/activities/bond.py
+msgid "{name}正忙着，等一下再说吧。"
+msgstr "{name} is busy. Try again in a moment."
+
+#: server/activities/bond.py
+msgid "{name}的蜂蜜面包，两个人分着吃完了。两个人都跑得更快了，还剩 {n} 秒。"
+msgstr "You shared {name}'s Honey Bread. You'll both run faster for {n} seconds."
+
+#: server/activities/bond.py
+msgid "{name}走开了，这次没有送出去。"
+msgstr "{name} walked off, so nothing was given."
+
+#: server/activities/bond.py
+msgid "{name}的背包装不下这么多。"
+msgstr "{name}'s bag can't hold that many."
+
+#: server/activities/bond.py
+msgid "{n} 金币"
+msgstr "{n} coins"
+
+#: server/activities/bond.py
+msgid "{me}把 {what} 送给了{you}。{me}还有 {left}，{you}现在有 {now}。"
+msgstr "{me} gave {you} {what}. {me} has {left} left, and {you} now has {now}."
+
+#: server/activities/bond.py
+msgid "{me}的礼物"
+msgstr "A gift from {me}"

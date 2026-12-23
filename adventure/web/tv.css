@@ -163,8 +163,6 @@ html.tv body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#
 html.tv #fieldSheet[open]:has(#signTravel) { height:58vh }
 html.tv #fieldSheet[open]:has(#shop) { width:min(60vw,660px); height:56vh; max-height:60vh }
 html.tv body[data-half] #fieldSheet[open]:has(#shop) { width:min(30vw,660px) }
-html.tv #fieldSheet[open]:has(#point) { width:min(60vw,600px) }
-html.tv body[data-half] #fieldSheet[open]:has(#point) { width:min(30vw,600px) }
 html.tv #fieldSheet[open]:has(.storyDialogue) { width:min(60vw,630px); max-height:48vh }
 html.tv body[data-half] #fieldSheet[open]:has(.storyDialogue) { width:min(30vw,630px) }
 

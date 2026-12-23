@@ -20,16 +20,11 @@ STATIONS = [
     dict(id='park', name='游乐园站', stop=(38, BOTTOM), wait=(40, 33), land=(40, 34)),
     dict(id='market', name='红叶桥站', stop=(LEFT, 26), wait=(9, 27), land=(10, 27)),
 ]
-# Large buildings without an interior: door column, bottom row, look (drawn in web/town_art.js).
-# They cover 2*SIZE+1 columns and 3 rows.
+# Large structures without an interior: door column, bottom row, look (drawn in web/town_art.js).
+# They cover 2*SIZE+1 columns and 3 rows. The houses one can enter are in zones.ROOM_TABLE.
 SIZE = dict(town_clock=1, sprout=3)
-LANDMARKS = [
-    (5, 13, 'town_tea'), (11, 13, 'town_candy'), (19, 13, 'town_post'), (40, 13, 'town_flower'),
-    (46, 13, 'town_star'), (58, 13, 'town_flats'), (5, 20, 'town_lantern'), (27, 30, 'town_clock'),
-    (45, 30, 'town_toy'), (51, 30, 'town_depot'), (59, 20, 'town_green'),
-    (37, 28, 'town_stage'), (23, 43, 'town_wheel'), (28, 38, 'town_drums'),
-    (57, 36, 'town_carousel'),
-]
+LANDMARKS = [(37, 28, 'town_stage'), (23, 43, 'town_wheel'), (28, 38, 'town_drums'),
+             (57, 36, 'town_carousel')]
 # Stalls: column and row of the middle cell, look. Each blocks three cells.
 STALLS = [(11, 20, 'koi'), (19, 20, 'ring'), (19, 28, 'sugar'), (11, 29, 'fruit'), (36, 34, 'ice')]
 FOUNTAIN = (32, 21)  # three cells wide, two high

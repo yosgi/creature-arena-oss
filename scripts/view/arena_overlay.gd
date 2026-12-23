@@ -9,6 +9,7 @@ const UnitView := preload("res://scripts/view/unit_view.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const NameTags := preload("res://scripts/view/name_tags.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 
 const TEXT_RISE := 46.0             # rise distance in base pixels
@@ -17,11 +18,13 @@ const STATUS_ROW_MAX := 4           # icons per status row; the rest become +n
 
 var _stage: ArenaStage
 var _ending: ArenaEnding
+var name_tags: NameTags
 
 
 func _init(p_stage: ArenaStage, ending: ArenaEnding) -> void:
 	_stage = p_stage
 	_ending = ending
+	name_tags = NameTags.new(p_stage)
 
 
 func text_of(tx: Dictionary) -> String:
@@ -85,6 +88,8 @@ func draw_overlay() -> void:
 			txt = BattleText.t("battle.fx.auto_ready")
 		var short := ("%.1f" % left) if left > 0.0 else BattleText.t("battle.fx.auto_short")
 		var col2: Color = ArenaStage.ENEMY_TELEGRAPH_EDGE if enemy2 else (TeamView.MATE_TELEGRAPH_EDGE if rel2 == "mate" else ArenaStage.GOLD)
+		if TeamView.has_trainers(_stage.sim):
+			col2 = _stage._side_color(str(side)).lightened(0.35)
 		var bg2 := Color(0.45, 0.08, 0.05, 0.9) if enemy2 else (Color(0.22, 0.1, 0.38, 0.9) if rel2 == "mate" else Color(0.25, 0.18, 0.02, 0.9))
 		specs.append({"kind": "auto", "prio": 3 if rel2 == "self" else 4, "anchor": _stage._disp_to_screen(_stage._head_pos(v2)),
 			"text": short if (_stage.quiet_combat_text or (team_mode and rel2 != "self")) else txt, "short": short,
@@ -98,8 +103,10 @@ func draw_overlay() -> void:
 		var bt := "%.1f" % maxf(0.0, float(b["time_left"]))
 		specs.append({"kind": "barrel", "prio": 5, "anchor": _stage._disp_to_screen(_stage.to_display(b["pos"]) + Vector2(0, -112.0)), "text": bt, "short": "",
 			"px": maxi(_stage._min_px(), roundi(22.0 * k)), "bg": Color(0.3, 0.22, 0.02, 0.9), "fg": ArenaStage.BARREL_WARN, "blink": true, "dirs": [0, -1, 1], "optional": true})
-	# 2v2 player tags under active units.
-	if team_mode:
+	# 2v2 player tags under active units. Known trainers have their own tags, below every other text.
+	_draw_status_rows(font, k)   # first, because the tags keep clear of them
+	name_tags.draw(font, k)
+	if team_mode and not TeamView.has_trainers(_stage.sim):
 		for side in TeamView.sides(_stage.sim):
 			var v3 = _stage._views.get(_stage._active_id(str(side)))
 			if v3 == null or not v3.visible or not v3.is_drawable() or v3.faint_time >= 0.0:
@@ -110,7 +117,6 @@ func draw_overlay() -> void:
 				"text": BattleText.resolve(TeamView.tag_ref(_stage.sim, _stage.viewer_side, str(side))), "short": "",
 				"px": maxi(_stage._min_px(), roundi(20.0 * k)), "bg": Color(rc.darkened(0.6), 0.85), "fg": rc.lightened(0.35), "blink": false,
 				"dirs": [0, 1, -1], "optional": true, "side": str(side)})
-	_draw_status_rows(font, k)
 	_stage._labels = _layout_labels(font, specs)
 	for lab in _stage._labels:
 		_draw_label(font, lab)
@@ -145,6 +151,8 @@ func draw_overlay() -> void:
 		BattleText.draw_text(_stage._overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
 	_ending.draw_ko_banner(font, k)
 	_ending.draw_story(font, k)
+	_stage._timing.draw(font, k)
+	_stage._comeback.draw_line(font, k)
 	_stage._gym.overlay(_stage._overlay, font, k)
 
 
@@ -219,7 +227,7 @@ func _draw_status_rows(font: Font, k: float) -> void:
 		if more_txt != "":
 			_stage._note_text(px)
 			BattleText.draw_text(_stage._overlay, font, Vector2(x, cy + float(px) * 0.36), more_txt, px, Color(ArenaStage.MUTED_TEXT, a), false, maxi(2, px / 6), Color(0.02, 0.03, 0.05, a))
-		_stage._status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner)})
+		_stage._status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner), "rect": placed_rows.back()})
 
 
 # In crowded 2v2 fights text avoids placed labels by moving up, at most three times.
