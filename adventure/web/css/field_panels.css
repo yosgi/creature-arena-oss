@@ -120,16 +120,16 @@ header.wallet strong::before {
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
 html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
-#fieldSheet:has(#crew,#guide,#point) {
+#fieldSheet:has(#crew,#guide) {
   width:min(94vw,427px); display:flex; flex-direction:column; overflow:hidden; padding:15px;
   background:linear-gradient(156deg,#24484c,#102932 70%); border-color:#cfb780
 }
-#fieldSheet:has(#crew,#guide,#point) #sheetBody {
+#fieldSheet:has(#crew,#guide) #sheetBody {
   overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; touch-action:pan-y; padding:1px 1px 4px
 }
-#fieldSheet:has(#crew,#guide,#point) #closeSheet { flex:none; margin-top:10px; border-radius:9px }
-.tripTabs,.pointButtons,.paths { display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px }
-.tripTabs button,.pointButtons button,.paths button { flex:1; white-space:nowrap; padding:6px 9px; font-size:14px; border-radius:8px }
+#fieldSheet:has(#crew,#guide) #closeSheet { flex:none; margin-top:10px; border-radius:9px }
+.tripTabs,.paths { display:flex; flex-wrap:wrap; gap:7px; margin:6px 0 12px }
+.tripTabs button,.paths button { flex:1; white-space:nowrap; padding:6px 9px; font-size:14px; border-radius:8px }
 #crew #wildList { gap:6px; max-height:min(40dvh,348px); padding:1px 0 5px; scrollbar-width:thin; margin-bottom:8px }
 .partyLine { display:flex; gap:6px; align-items:stretch }
 #crew .partyLine button { font-size:13px; padding:5px 7px; gap:6px; border-radius:8px }
@@ -141,8 +141,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .shiny { filter:hue-rotate(110deg) saturate(1.45) }
 .emptyBox { color:#b1cecb; padding:28px 0 }
 .memberDetail { text-align:left; font-size:14px; background:#0c22299c; padding:12px; line-height:1.8; border-radius:10px }
-.memberDetail small, #guideBody small, #point small { display:block }
-.memberDetail b,#point strong { color:#ffdb88; font-size:13px }
+.memberDetail small, #guideBody small { display:block }
+.memberDetail b { color:#ffdb88; font-size:13px }
 #guideBody { text-align:left; font-size:14px }
 #discoveries { display:grid; gap:7px; margin-bottom:10px }
 #discoveries button { display:flex; align-items:center; padding:9px; gap:12px; text-align:left; background:#102933; border-radius:9px; min-height:62px }
@@ -175,18 +175,12 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .personCard ul { margin:0; padding-left:16px; font-size:13px; line-height:1.45 }
 .travelNotes { margin:12px 0 }
 .travelNotes p { padding:7px 0; border-bottom:1px solid #a9d1bb24 }
-#point { padding:8px 4px; text-align:center }
-#point canvas { width:96px; display:block; margin:12px auto; filter:drop-shadow(0 4px 10px #f6df9244) }
-#fieldSheet #point:not(.storyDialogue) h3 { margin:12px 0 0; color:#ffdc91 }
-#point p { padding:14px; color:#d3e7d9; line-height:1.85; text-align:left; white-space:pre-line }
-#point .pointButtons { margin:2px 0 }
-#point .pointButtons button { min-width:40% }
 @media(max-height:500px) {
-  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide) { padding:10px }
   #crew #wildList { max-height:none }
 }
 @media(max-width:355px) {
-  #fieldSheet:has(#crew,#guide,#point) { padding:10px }
+  #fieldSheet:has(#crew,#guide) { padding:10px }
   .tripTabs button { padding-inline:4px; font-size:13px }
 }
 

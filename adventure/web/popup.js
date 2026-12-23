@@ -104,7 +104,6 @@ function fieldUnits(root) {
   }
   if (root.querySelector('#shop')) return singles(list(root, '#shop > .itemRow'))
   if (root.querySelector('#wildList')) return singles(list(root, '#wildList > button'))
-  if (root.querySelector('#point')) return singles(list(root, '#point > p, .pointButtons > button'))
   if (root.querySelector('#conversation')) return singles(list(root, '#conversation > p, #conversation > .wares'))
   return []
 }
@@ -132,11 +131,6 @@ function change(state, dir) {
 export function turnPopup(root, dir) {
   const state = [root, ...root.querySelectorAll('[data-paged]')].map(el => states.get(el)).find(s => s && s.pages.length > 1)
   return change(state, dir)
-}
-
-export function advancePopupPage(root) {
-  const state = [root, ...root.querySelectorAll('[data-paged]')].map(el => states.get(el)).find(s => s && s.pages.length > 1)
-  return !!state && state.index < state.pages.length - 1 && change(state, 1)
 }
 
 export function revealPopupElement(element) {
@@ -279,7 +273,7 @@ function refresh() {
     // (turnTab).
     const flow = !!body.querySelector('#crew, #guide')
     if (flow) unpaged(body)
-    splitOverflowText(body, '#point:not(.storyDialogue) > p, #conversation:not(.storyDialogue):not(:has(#shop)) > p')
+    splitOverflowText(body, '#conversation:not(.storyDialogue):not(:has(#shop)) > p')
     if (!flow) paginate(body, fieldUnits(body))
     fitMap(body)
   }

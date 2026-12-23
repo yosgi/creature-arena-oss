@@ -276,10 +276,6 @@ msgstr "Rare"
 msgid "和同伴一起上"
 msgstr "Go in with your friend"
 
-#: server/field/challenges.py server/stories/north_talks.py
-msgid "自己上"
-msgstr "Go in alone"
-
 #: server/field/challenges.py web/couch.html web/couch.js
 msgid "共同挑战"
 msgstr "Team challenge"

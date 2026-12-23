@@ -22,10 +22,9 @@ import { createTitles } from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
 import {
-  $, clamp, send, beep, toast, bindPage, state, seat, setState, title, DIFFICULTY_LABEL, tags,
-  esc
+  $, clamp, send, beep, toast, bindPage, state, seat, setState, title
 } from './field/context.js'
-import { imageTag, fillIcons } from './field/creature_card.js'
+import { fillIcons } from './field/creature_card.js'
 import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
   catchLabel, facingTarget, pickWild, promptNear
@@ -265,7 +264,6 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   dialog.onclose=()=>{
     if(dialog.querySelector('#gymGreeting')&&state?.scene?.gymGreeting)send('gymReady',state.scene.gymGreeting.id)
     if(dialog.dataset.talk)send('bye')
-    if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
   // Long-distance platform of the central station: opens the map to travel to any unlocked
@@ -490,47 +488,6 @@ function tripUpdate(a){
   if(sheet.open && $('guide') && $('guide').dataset.signature!==guideKey(a))guide($('guide').dataset.tab)
   updatePledges(a.pledges)
   updateStory(point)
-  if(point?.dialogue){
-    if(sheet.dataset.site){delete sheet.dataset.site;if(sheet.open)sheet.close()}
-  }else if(point){
-    const key=JSON.stringify(point)
-    if(sheet.dataset.site!==key){
-      sheet.dataset.site=key
-      const kind=index.spots[point.id].kind
-      const site=a.spots.find(s=>s.id===point.id)
-      const buttons=point.buttons.map(([cmd,label])=>{
-        const b=document.createElement('button')
-        const grade=cmd==='coop'?site?.coopDifficulty:cmd==='fight'?site?.difficulty:null
-        b.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
-        if(grade)b.dataset.difficulty=grade
-        b.dataset.resolve=cmd
-        if(cmd==='help'||cmd==='fight')b.className='gold'
-        b.onclick=()=>{delete sheet.dataset.site;sheet.close();send('resolve',[point.ticket,cmd]);talkDone('point',cmd)}
-        return b
-      })
-      if(point.speech){
-        const terms=[point.advice,point.id==='afeng'?'':tr('馆主战无法撤退。落败会扣除一半金币。')].filter(Boolean).join('\n')
-        const speech=terms?[...point.speech,[tr('对战信息'),terms]]:point.speech
-        storyDialogue('point',point.title,speech,point.form,buttons,{optional:true,who:idOf(point,point.title)})
-      }else if(kind==='story'||kind==='hook'){
-        storyDialogue('point',point.title,point.text,point.form,buttons,{who:idOf(point,point.title)})
-      }else{
-        $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
-          (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
-          (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
-          '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
-          (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">' + tr('馆主战无法撤退。落败会扣除一半金币。') + '</p>':'')+
-          '<div class="pointButtons"></div></section>'
-        $('point').lastChild.append(...buttons)
-        fillIcons()
-        if(!sheet.open)sheet.showModal()
-      }
-      beep(570,.14)
-    }
-  }else if(sheet.dataset.site){
-    delete sheet.dataset.site
-    if(sheet.open && $('point'))sheet.close()
-  }
   const bar=$('requestBar')
   bar.hidden=!v
   if(v){

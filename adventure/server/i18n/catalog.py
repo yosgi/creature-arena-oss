@@ -31,7 +31,7 @@ IDS = frozenset({'sky', 'badges', 'frame'})
 # whatever the language: in objects with one of these fields, and as an extra last item in the
 # rows of these lists. The number is the position of the name.
 NAMED = ('speaker', 'name', 'title')
-NAMED_ROWS = {'speech': 0, 'people': 1, 'furniture': 0}
+NAMED_ROWS = {'people': 1, 'furniture': 0}
 NAMED_LISTS = {'keeper': 0}
 
 MEMO = 20000  # translated strings remembered for each language before starting over

@@ -184,10 +184,10 @@ async function test() {
         assert.deepEqual(errors,[])
         if(await p.locator('#fieldSheet[open]').count())assert(await p.locator('#fieldSheet').evaluate(el=>el.scrollWidth<=el.clientWidth))
       }
-      // After choosing a place in the journal the server first walks the trainer there, and #point
+      // After choosing a place in the journal the server first walks the trainer there, and the talk
       // opens on arrival. Walking follows the server clock (75 ms per tick, about 80 px/s); the
       // longest way here takes 5-6 s, too close to the default timeout of 7 s on a busy machine.
-      const reach=p=>p.waitForSelector('#point',{timeout:25000})
+      const reach=p=>p.waitForSelector('#storyDialogue:not([hidden])',{timeout:25000})
       await b.waitForSelector('#fieldMenu')
       await click(b,'wildBook')
       await check(b,'team')

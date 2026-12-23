@@ -751,12 +751,12 @@ msgid "怪力背着空椅子，正要去接木伯。看见你，四只手一起�
 msgstr "Machamp has an empty chair strapped to its back and is off to fetch Old Woody. It sees you and waves with all four arms at once."
 
 #: server/stories/north_talks.py
-msgid "比比力气"
-msgstr "Test your strength"
-
-#: server/stories/north_talks.py
 msgid "两个人一起上"
 msgstr "Take it on together"
+
+#: server/stories/north_talks.py
+msgid "比比力气"
+msgstr "Test your strength"
 
 #: server/stories/north_talks.py
 msgid "邀请它一起走"
@@ -775,10 +775,6 @@ msgstr "Skarmory has one foot on the end of the rope. It spreads its wings and w
 #: server/stories/north_talks.py
 msgid "它也喘着气，翅膀垂下来了一点。"
 msgstr "It's out of breath too. Its wings are drooping a little."
-
-#: server/stories/north_talks.py
-msgid "邀请好友一起上"
-msgstr "Ask your friend to join in"
 
 #. said by 旁白
 #: server/stories/north_talks.py

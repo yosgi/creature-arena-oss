@@ -69,15 +69,14 @@ class Challenges:
         invited; in solo play the companion helps.
         """
         at_once = team and self.side_by_side(i, key)
-        if at_once:
-            self.come_over(i)
         self.request(i, key, team, at_once=at_once)
+        if at_once and self.fights[1-i]:
+            self.come_over(i)
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
         if dist(here['pos'], friend['pos']) > 72:
-            self.stop(1-i)
             friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i)
 
     def fight_buttons(self, i):

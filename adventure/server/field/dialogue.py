@@ -93,7 +93,7 @@ class Dialogue:
             if panel[0] == WORD:
                 continue  # told to each of them already
             point = self.actions(i)
-            words = (panel[0], str(point.get('text')))
+            words = (panel[0], str(point.get('news', point.get('text'))))
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
                 continue
             j = 1-i

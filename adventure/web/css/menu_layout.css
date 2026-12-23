@@ -99,11 +99,6 @@ body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,660px) }
 #fieldSheet #shop .itemRow small { font-size:13px; line-height:1.38 }
 #fieldSheet #shop .itemRow button { flex:none; width:84px; font-size:14px }
 #fieldSheet #receipt { margin-top:6px; min-height:18px; line-height:1.35 }
-#fieldSheet[open]:has(#point) { width:min(91vw,600px) }
-body[data-half] #fieldSheet[open]:has(#point) { width:min(45vw,600px) }
-#fieldSheet #point { padding:4px }
-#fieldSheet #point p { margin:6px 0; padding:10px 12px; line-height:1.72 }
-#fieldSheet #point .pointButtons button { min-height:42px }
 #ui > .dialog.card:has(.popup-pages:not([hidden])) { display:flex; flex-direction:column; gap:7px; overflow:hidden }
 #ui > .dialog.card:has(.popup-pages:not([hidden])) > button { align-self:flex-end }
 html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { display:none }
@@ -126,7 +121,6 @@ html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { displa
   #ui[data-kind=wildResult] .battle-result #ok { min-height:38px; padding:5px }
   #ui[data-kind=wildResult] .battle-result .wallet { margin:0 }
   #ui[data-kind=wildResult] .shareRule { margin:0; font-size:12px; line-height:1.4 }
-  #fieldSheet #point p { padding:6px 8px; line-height:1.6 }
   #fieldSheet #shop .itemRow { min-height:58px; padding:5px 0 }
 }
 @media(max-height:530px) {
@@ -150,7 +144,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet:has(.storyDialogue) #closeSheet,
 #fieldSheet:has(.storyDialogue) > .popup-pages { display:none!important }
 #fieldSheet:has(.storyDialogue) #sheetBody { padding:4px 6px; flex:none }
-#fieldSheet #point.storyDialogue, #fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
+#fieldSheet #conversation.storyDialogue { margin:0; padding:0; max-width:none; text-align:left }
 .storyDialogue header { display:flex; align-items:center; gap:10px; min-height:28px }
 #fieldSheet .storyDialogue header h3 { margin:0; font-size:17px; line-height:1.35 }
 #fieldSheet .storyDialogue header canvas { width:48px; height:48px; margin:0 }

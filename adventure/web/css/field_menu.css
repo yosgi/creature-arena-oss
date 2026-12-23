@@ -192,8 +192,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #fieldMoney { gap:5px }
 #fieldMoney svg,#fieldMenu svg,#journalQuick svg { width:16px; height:16px; flex:none }
 
-#encounterBar .gymMatchRule,#point .gymMatchRule { color:#ffe1a2; font-size:13px; font-weight:700 }
-#point .gymMatchRule { background:#69533345; border-radius:8px; margin:0 0 7px; padding:6px 10px }
+#encounterBar .gymMatchRule { color:#ffe1a2; font-size:13px; font-weight:700 }
 
 .gymLoss { padding:9px 14px; border:1px solid #cd816f; border-radius:8px; background:#563734; color:#ffe3db }
 .gymLoss strong { color:#ffb3a1; margin-inline-start:6px; font-variant-numeric:tabular-nums }

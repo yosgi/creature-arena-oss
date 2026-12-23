@@ -1,7 +1,8 @@
 """What a panel says and what its buttons do.
 
 A story writes the panels of its own talks. The common panels here belong to challenges, clues,
-elites and legends, and stories add to them through hooks (stories/episode.py).
+elites and legends, and stories add to them through hooks (stories/episode.py). All of them are read
+line by line as a talk, which a friend on the same map hears too (dialogue.py).
 """
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ability
@@ -10,7 +11,8 @@ from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import CLUES, DETAIL, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS, STEPS, VERBS
+from world.places import (CLUES, DETAIL, GYM_DIALOGUE, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS,
+                          STEPS, VERBS)
 
 
 class Panels:
@@ -27,7 +29,9 @@ class Panels:
             return self.watching_panel(i, key, ticket)
         owner = TALK_OWNERS.get(key)
         point = owner.panel(self, i, key, ticket) if owner else None
-        return self.common_panel(i, key, ticket) if point is None else point
+        if point is None:
+            point = self.common_panel(i, key, ticket)
+        return point if 'dialogue' in point else self.story_panel(point)
 
     def watching_panel(self, i, key, ticket):
         """While the friend fights here, nothing of the talk goes on."""
@@ -64,7 +68,23 @@ class Panels:
         point = dict(ticket=ticket, id=key, title=s['name'], text=text, buttons=buttons,
                      form=s['form'], level=self.spot_level(i, s))
         dress = place_hook(key, 'dress')
-        return dress(self, i, point) if dress else point
+        if dress:
+            point = dress(self, i, point)
+        # The advice about the lead partner changes with the team; it is no news to a friend who
+        # heard the rest (tick_dialogue).
+        point['news'] = point['text']
+        if s['form'] and kind != 'clue':
+            point['text'] += '\n'+self.battle_advice(i, s, buttons)
+        return point
+
+    def battle_advice(self, i, s, buttons):
+        lead = self.players[i]['lead']
+        text = say('{foe} Lv.{level}。首发{mon}对它{verdict}：{advice}。', foe=FORMS[s['form']],
+                   level=self.spot_level(i, s), mon=FORMS[lead], verdict=verdict(lead, s['form']),
+                   advice=advice(lead, s['form']))
+        if s['kind'] == 'gym' and any(cmd in ('fight', 'coop') for cmd, _ in buttons):
+            text += '\n馆主战无法撤退。落败会扣除一半金币。'
+        return text
 
     def clue_panel(self, i, key):
         if key in SKILLS:
@@ -96,10 +116,10 @@ class Panels:
             elif found:
                 text += say('\u3000已找到 {found} / {count}', found=found, count=len(STEPS[key]))
         if s['form']:
-            lead = self.players[i]['lead']
-            text += say('\n首发{mon}对它{verdict}：{advice}。', mon=FORMS[lead],
-                        verdict=verdict(lead, s['form']), advice=advice( lead, s['form']))
-            buttons += self.battle_buttons(i, s)
+            fights = self.battle_buttons(i, s)
+            buttons += fights
+            if key in GYM_DIALOGUE and fights:
+                text = self.tide_lines(GYM_DIALOGUE[key])
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
             text += '　已战胜'
@@ -115,18 +135,21 @@ class Panels:
         if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
             buttons.append(['recommend', '推荐编队'])
         alone = self.solo or self.offline[1-i]
+        beside = self.side_by_side(i, key)
         if s.get('duo'):
             # The twin gym has no solo option: the AI companion fills the second seat when the
             # friend is away.
-            buttons.append(['coop', '和 AI 同伴一起挑战' if alone else '邀请好友一起挑战'])
+            buttons.append(['coop', '和 AI 同伴一起挑战' if alone else '和好友一起上' if beside
+                            else '邀请好友一起挑战'])
         else:
-            # A cooperative-only battle can only invite; in solo play the AI companion fills the
-            # second seat.
+            # Together comes first when there is a friend. No invitation while the friend has not
+            # finished trail A for Thundrel.
+            ways = [['coop', '邀请同伴' if alone else '和好友一起上' if beside else '邀请好友']]
+            if self.ch5_partner_blocked(i, key):
+                ways = []
             if not s.get('coop_only'):
-                buttons.append(['fight', '独自挑战'])
-            # No invitation while the friend has not finished trail A for Thundrel.
-            if not self.ch5_partner_blocked(i, key):
-                buttons.append(['coop', '邀请同伴' if alone else '邀请好友'])
+                ways.insert(0 if self.solo else len(ways), ['fight', '独自挑战'])
+            buttons += ways
         if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
         return buttons
@@ -153,7 +176,7 @@ class Panels:
         if cmd == 'wait':
             return self.trail_wait(i, key)
         if cmd in ('fight', 'coop'):
-            return self.request(i, key, cmd == 'coop')
+            return self.story_fight(i, key, cmd == 'coop')
         if cmd == 'recommend':
             team = self.suggested(i, key)
             self.party[i][:] = team

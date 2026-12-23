@@ -15,7 +15,7 @@ msgstr "Go in"
 msgid "前往"
 msgstr "Go"
 
-#: web/actions.js web/field/context.js
+#: web/actions.js
 msgid "调查"
 msgstr "Search"
 
@@ -127,7 +127,7 @@ msgstr "Gym opponent"
 msgid "首领"
 msgstr "Boss"
 
-#: web/field/action_dock.js web/field/context.js
+#: web/field/action_dock.js
 msgid "精英"
 msgstr "Elite"
 
@@ -250,26 +250,6 @@ msgstr "Even"
 #: web/field/context.js
 msgid "强"
 msgstr "Hard"
-
-#: web/field/context.js
-msgid "道馆"
-msgstr "Gym"
-
-#: web/field/context.js
-msgid "霸主"
-msgstr "Boss"
-
-#: web/field/context.js
-msgid "传说"
-msgstr "Legend"
-
-#: web/field/context.js
-msgid "往事"
-msgstr "Memory"
-
-#: web/field/context.js
-msgid "车站"
-msgstr "Station"
 
 #: web/field/creature_card.js web/game/companions.js
 msgid "超能"
@@ -978,14 +958,6 @@ msgstr "{name} broke free! Throw again"
 #: web/field.js
 msgid "{name} 挣脱了！先对战"
 msgstr "{name} broke free! Battle it first"
-
-#: web/field.js
-msgid "馆主战无法撤退。落败会扣除一半金币。"
-msgstr "You can't retreat from a gym leader. If you lose, you pay half your coins."
-
-#: web/field.js
-msgid "对战信息"
-msgstr "About this battle"
 
 #: web/field.js
 msgid "等待回应"

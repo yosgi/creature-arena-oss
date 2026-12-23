@@ -192,7 +192,6 @@ class Lines(unittest.TestCase):
     def test_people_stay_recognisable(self):
         c = catalogue(海音='Marina')
         self.assertEqual(c.render({'speaker': '海音'}), {'speaker': 'Marina', 'who': '海音'})
-        self.assertEqual(c.render({'speech': [['海音', '?']]}), {'speech': [['Marina', '?', '海音']]})
 
     def test_names_of_the_battles_are_shared(self):
         names = battle_names('en')

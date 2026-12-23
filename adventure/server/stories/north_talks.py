@@ -133,9 +133,9 @@ class NorthTalks:
                 rows = (('旁白', '怪力背着空椅子，正要去接木伯。看见你，四只手一起挥了起来。'),)
                 buttons.append(['pat', '拍拍它的胳膊'])
                 if MACHAMP not in self.busy_sites:
-                    buttons.append(['fight', '比比力气'])
-                    buttons.append(['coop', '两个人一起上' if not (self.solo or self.offline[1-i])
-                                    else '和同伴一起上'])
+                    ways = [['coop', '两个人一起上' if not (self.solo or self.offline[1-i])
+                             else '和同伴一起上'], ['fight', '比比力气']]
+                    buttons += ways[::-1] if self.solo else ways
                     buttons.append(['join', '邀请它一起走'])
         elif key == BIRD:
             form = 'skarmory'
@@ -145,8 +145,9 @@ class NorthTalks:
                 rows = (('旁白', '盔甲鸟踩着绳头，张开翅膀，不让人靠近。'),)
                 if self.n_losses:
                     rows += (('旁白', '它也喘着气，翅膀垂下来了一点。'),)
-                buttons = [['fight', '自己上'],
-                           ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上']]
+                buttons = self.fight_buttons(i)
+                if self.solo:
+                    buttons.reverse()
                 if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
                     buttons.append(['recommend', '推荐编队'])
         elif key == NEST:

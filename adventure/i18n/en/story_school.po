@@ -434,12 +434,12 @@ msgid "{name}想让阿影{choice}。"
 msgstr "“{choice},” says {name}."
 
 #: server/stories/school.py
-msgid "陪它比一场"
-msgstr "Have a match with it"
-
-#: server/stories/school.py
 msgid "两个人一起比"
 msgstr "Take it on together"
+
+#: server/stories/school.py
+msgid "陪它比一场"
+msgstr "Have a match with it"
 
 #. said by 旁白
 #: server/stories/school.py

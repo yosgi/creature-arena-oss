@@ -194,9 +194,13 @@ msgstr "They're tired too. The next try will be a little easier."
 msgid "劲敌对战"
 msgstr "Rival battle"
 
-#: server/field/challenges.py
+#: server/field/challenges.py server/field/panels.py
 msgid "和好友一起上"
 msgstr "Go in with your friend"
+
+#: server/field/challenges.py
+msgid "自己上"
+msgstr "Go in alone"
 
 #: server/field/challenges.py
 msgid "劲敌去峡谷练习了，过一阵才回来。"
@@ -387,6 +391,14 @@ msgid "动静消失了。"
 msgstr "It has gone quiet."
 
 #: server/field/panels.py
+msgid "{foe} Lv.{level}。首发{mon}对它{verdict}：{advice}。"
+msgstr "{foe}, Lv.{level}. {mon} goes first and {verdict}: {advice}."
+
+#: server/field/panels.py
+msgid "馆主战无法撤退。落败会扣除一半金币。"
+msgstr "You can't retreat from a gym leader. If you lose, you pay half your coins."
+
+#: server/field/panels.py
 msgid "路已经通了。"
 msgstr "The way is clear."
 
@@ -405,10 +417,6 @@ msgstr "Take a closer look"
 #: server/field/panels.py
 msgid "已找到 {found} / {count}"
 msgstr "Found {found} / {count}"
-
-#: server/field/panels.py
-msgid "首发{mon}对它{verdict}：{advice}。"
-msgstr "{mon} goes first and {verdict}: {advice}."
 
 #: server/field/panels.py
 msgid "已战胜"

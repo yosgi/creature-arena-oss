@@ -106,13 +106,13 @@ body[data-half=right] #haulCard { left:75% }
 }
 
 /* Expected difficulty: primary, secondary and challenge choices share colours and words. */
-.catchControls .actionGrid button[data-difficulty="weak"], #point button[data-difficulty="weak"] {
+.catchControls .actionGrid button[data-difficulty="weak"], .storyChoices button[data-difficulty="weak"] {
   background:linear-gradient(#b5e7ab,#66b67b); color:#123d29; border-color:#d6ffca; box-shadow:0 3px #2d7350;
 }
-.catchControls .actionGrid button[data-difficulty="medium"], #point button[data-difficulty="medium"] {
+.catchControls .actionGrid button[data-difficulty="medium"], .storyChoices button[data-difficulty="medium"] {
   background:linear-gradient(#ffe4a2,#eeb75a); color:#58350e; border-color:#fff2c5; box-shadow:0 3px #9b6a23;
 }
-.catchControls .actionGrid button[data-difficulty="strong"], #point button[data-difficulty="strong"] {
+.catchControls .actionGrid button[data-difficulty="strong"], .storyChoices button[data-difficulty="strong"] {
   background:linear-gradient(#ffb3a0,#e87b6e); color:#60231f; border-color:#ffe4da; box-shadow:0 3px #a4433e;
 }
 .catchControls .actionGrid button[data-difficulty] > small { color:inherit }

@@ -2,7 +2,7 @@
 // screen. Reading the device is pad.js; in couch play the host decides which controller belongs to
 // which seat.
 import { tr } from '../i18n.js'
-import { advancePopupPage, turnPopup } from '../popup.js'
+import { turnPopup } from '../popup.js'
 import * as field from '../field.js'
 import { overhead } from '../actions.js'
 import * as pad from '../pad.js'
@@ -227,7 +227,6 @@ function padMenu(root, p) {
   }
   if (inFieldMenu==='team' && (e.x || e.y) && field.crewShortcut(e.x ? 'x' : 'y')) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu==='wardrobe' && (e.x || e.y)) return tapIf(e.x?'wardrobeLeft':'wardrobeRight')
-  if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
   const k = pad.keyName
   // No help line at the bottom of panels either: the keys are on their buttons.

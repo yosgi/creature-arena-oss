@@ -4,7 +4,7 @@ import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
-import { $, send, beep, state } from './context.js'
+import { $, send, beep, state, DIFFICULTY_LABEL } from './context.js'
 import { fillIcons } from './creature_card.js'
 import { reveal, dim } from '../reveal.js'
 import { pledgeChoices, paintPledges } from '../pledge.js'
@@ -95,7 +95,7 @@ function sayLine(box,el,text) {
 // Narrative interactions use the same bottom-of-screen reading rhythm as
 // chapter dialogue. All decisions appear after the last line has been read. who is the title in the
 // source language; a line is [speaker, text, speaker in the source language].
-export function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=false, who=name}={}) {
+export function storyDialogue(id, name, text, form, choices=[], {endLabel, who=name}={}) {
   const sheet=$('fieldSheet')
   const seatWidth=document.body.dataset.half ? innerWidth/2 : innerWidth
   // About four lines. Latin letters are half as wide as Chinese characters.
@@ -129,7 +129,7 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
     e.stopImmediatePropagation()
     e.preventDefault()
   },true)
-  if(choices.length===1||optional){
+  if(choices.length===1){
     const later=document.createElement('button')
     later.textContent=tr('稍后再说')
     later.className='talkBack'
@@ -334,7 +334,10 @@ function paintStory(quiet=false) {
     let openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
     for(const [cmd,label] of point.buttons){
       const button=document.createElement('button')
-      button.textContent=label;button.dataset.resolve=cmd
+      const place=state.scene.trip?.spots?.find(s=>s.id===point.id), grade=cmd==='coop'?place?.coopDifficulty:cmd==='fight'?place?.difficulty:null
+      button.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
+      if(grade)button.dataset.difficulty=grade
+      button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
       button.onclick=()=>{if(lineHeld())return;if(performance.now()<openAt){openAt=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
@@ -415,7 +418,6 @@ function speakingNow() {
     const t=sheetTalk
     if(!t||!$('fieldSheet')?.open||!t.box.isConnected)return null
     who=t.speakers[t.at]
-    if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
   const now=whoIs(who,title,null,shown||who), talking=now.kind==='player'||now.kind==='person'
   // since: when this person started speaking, for the small hop on the map (hop in speakers.js);

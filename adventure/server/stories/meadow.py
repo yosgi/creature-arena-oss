@@ -124,11 +124,9 @@ class MeadowRoad:
             return point
         if point['id'] == 'flute':
             point['text'] = CLUES['flute']
-        elif 'road' in self.flags:
-            return point
-        else:
+        elif 'road' not in self.flags:
             point['text'] = self.tide_lines(SLEEPING)+'\n'+point['text']
-        return self.story_panel(point)
+        return point
 
     def road_solve(self, i, key, cmd):
         if key != 'road':
