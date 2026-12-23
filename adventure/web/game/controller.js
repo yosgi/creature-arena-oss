@@ -12,6 +12,7 @@ import { state, me, send } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick } from './walking.js'
+import * as timing from './timing.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
 // The normal page reads controllers itself. Couch seats only take what couch.js assigns, or one
@@ -274,6 +275,7 @@ export function padInput(p) {
     watchPadMenu(null)
     padBadges(false)
     padHint('')
+    if (p.press.rb) timing.press()
     if (p.nav || p.press.a || p.press.b || p.press.x || p.press.y || p.press.lb) sharedHand.input(p.press, p.nav)
     return
   }
@@ -288,6 +290,7 @@ export function padInput(p) {
     if (pad.visible($('retreat'))) hint.push(tr('{key} 撤退', { key: k('Start') }))
     const text = hint.join(' · ')
     const e = p.press
+    if (e.rb) timing.press()
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {
       padArenaHint = text
       engine.pad({ nav: p.nav, press: { a: e.a, b: e.b, x: e.x, y: e.y, lb: e.lb }, hint: text })

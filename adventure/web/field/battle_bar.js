@@ -13,8 +13,8 @@ export function battleUI(ui,a,transmit) {
     return
   }
   ui.insertAdjacentHTML('beforeend',
-    '<section id="encounterBar"><div><strong>' + map.forms[a.key] + '　Lv.' + a.level +
-      '</strong><small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' +
+    '<section id="encounterBar"><div><strong>' + map.forms[a.key] + '</strong><span class="foeLevel">Lv.' + a.level +
+      '</span><small id="wildHp"></small><small id="battleMoney"></small></div><button id="retreat" data-pad="' + pad.keyName('Start') + '" aria-label="' +
       tr('撤退（{key}）', { key: pad.keyName('Start')==='Start'?tr('手柄 Start'):pad.keyName('Start') }) + '">' + tr('撤退') + '</button></section>')
   $('retreat').onclick=()=>{ $('retreat').disabled=true; transmit('retreat') }
 }
@@ -26,6 +26,7 @@ export function updateBattle(a) {
     return
   }
   if (!$('wildHp')) return
-  $('wildHp').textContent=tr('体力 {hp}%', { hp: a.hp })+(a.coop?' · '+tr('双人协作'):'')
+  // Full health says nothing, least of all while the battle is still loading.
+  $('wildHp').textContent=[a.hp<100?tr('体力 {hp}%', { hp: a.hp }):'', a.coop?tr('双人协作'):''].filter(Boolean).join(' · ')
   $('retreat').disabled=!!a.ending
 }

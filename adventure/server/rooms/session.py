@@ -1,3 +1,4 @@
+from battle.trainers import trainers
 from creatures.growth import describe
 from creatures.roster import PARTNERS, valid
 from field.wild import Field
@@ -52,8 +53,10 @@ class Adventure:
             players[1-i].update(region=-1, pos=[0, 0], moving=False, battling=False, apart=True)
         partner = self.players[i]['partner']
         journal = {partner: describe(partner, 0)} if partner >= 0 else {}
+        fight = dict(encounter.meta(i), trainers=trainers(encounter, self.players)
+                     ) if encounter else None
         return dict(scene=scene, solo=self.solo, players=players, ready=self.ready.copy(),
-                    rev=self.revision_for(i), fight=encounter.meta(i) if encounter else None,
+                    rev=self.revision_for(i), fight=fight,
                     journal=journal)
 
     def choose(self, i, picks):

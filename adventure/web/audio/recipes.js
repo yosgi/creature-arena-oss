@@ -94,6 +94,20 @@ export function createRecipes({ tone, hiss }) {
       arp(G, [67, 63, 60, 55], 0.32, { type: 'triangle', dur: 0.6, vol: 0.09, a: 0.02 })
       arp(G, [48, 51, 55], 0, { type: 'sine', dur: 1.8, vol: 0.05, t: 0.9, a: 0.2 })
     },
+    // Timed press (game/timing.js): a wooden tick with a clear note, a fifth and a sparkle when it is
+    // perfect, a dull tap when it is off.
+    timingGood: G => {
+      hiss(G, { type: 'bandpass', f: 2400, dur: 0.04, vol: 0.14, q: 1.4 })
+      tone(G, { type: 'triangle', f: mtof(79), dur: 0.2, vol: 0.16 })
+    },
+    timingPerfect: G => {
+      hiss(G, { type: 'bandpass', f: 3200, dur: 0.05, vol: 0.16, q: 1.4 })
+      arp(G, [79, 86], 0.055, { type: 'triangle', dur: 0.32, vol: 0.17 })
+      tone(G, { type: 'sine', f: mtof(98), dur: 0.35, vol: 0.05, t: 0.11 })
+    },
+    timingMiss: G => {
+      tone(G, { type: 'sine', f: 190, f2: 130, dur: 0.09, vol: 0.09 })
+    },
     levelUp: G => {
       arp(G, [72, 76, 79, 84, 88], 0.06, { type: 'square', dur: 0.14, vol: 0.05, filter: { f: 3500 } })
       tone(G, { type: 'triangle', f: mtof(91), dur: 0.5, vol: 0.08, t: 0.3 })

@@ -93,6 +93,8 @@ static func apply_hit(sim, attacker, target, move_id: String, defer: bool = fals
 		amount = maxi(0, int(round(float(dmg["amount"]) * damage_scale)))
 		# Guard redirection first moves part of the damage to a teammate that is guarding.
 		amount = sim.identity.redirect_damage(sim, attacker, target, move_id, amount, fp)
+		if sim.timed != null and not periodic:
+			amount = sim.timed.soften(sim, attacker, target, move_id, amount)
 		# Events, resource progress and damage numbers use the HP actually lost, without overkill.
 		amount = sim.take_damage_hp(target, amount)
 		var damage_event := {

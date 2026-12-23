@@ -174,11 +174,28 @@ static func evolve_unit(sim, u) -> void:
 	if u.is_final_stage() or not u.is_alive() or u.evolution_lock() > 0:
 		return
 	var lost: int = u.max_hp - u.hp
-	var creature: Dictionary = sim.config.creature(u.creature_id)
 	var prev_key: String = u.identity_key
 	sim._cancel_unit_telegraphs(u, "evolved", false)
-	u.apply_stage(creature, u.evolution_stage + 1)
+	u.apply_stage(sim.config.creature(u.creature_id), u.evolution_stage + 1)
 	u.hp = clampi(u.max_hp - lost, 1, u.max_hp)
+	_announce_evolution(sim, u, u.creature_id, prev_key)
+
+
+# Evolution decided outside the battle (comeback.gd): no card and no level gate, and the unit goes on with `share` of
+# its new HP. Some final forms have a battle setup of their own, so the family may change too.
+static func evolve_into(sim, u, family: String, stage: int, share: float) -> void:
+	var prev_family: String = u.creature_id
+	var prev_key: String = u.identity_key
+	sim._cancel_unit_telegraphs(u, "evolved", false)
+	if family != u.creature_id:
+		u.change_family(family, sim.config.creature(family))
+	u.apply_stage(sim.config.creature(family), stage)
+	u.hp = clampi(roundi(float(u.max_hp) * share), 1, u.max_hp)
+	_announce_evolution(sim, u, prev_family, prev_key)
+
+
+static func _announce_evolution(sim, u, prev_family: String, prev_key: String) -> void:
+	var creature: Dictionary = sim.config.creature(u.creature_id)
 	if u.is_on_field():
 		u.position = sim.arena.clamp_unit(u.position, u.radius)
 	sim.rules.unlock_signature_card(sim, u)
@@ -201,7 +218,7 @@ static func evolve_unit(sim, u) -> void:
 		"identity_key": u.identity_key,
 	})
 	# Stance and identity follow the new form while the role stays. Counters obey keep_on_evolve, then evolve rules fire.
-	sim.identity.on_evolve(sim, u, u.creature_id, prev_key)
+	sim.identity.on_evolve(sim, u, prev_family, prev_key)
 	process_faints(sim)
 
 

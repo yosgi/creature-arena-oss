@@ -1548,6 +1548,10 @@ msgid "{name}趴在地上了。点「继续探索」后 {down} 秒内投球，�
 msgstr "{name} is lying on the ground. Press “Keep exploring” and throw a ball within {down} seconds. It's much easier now."
 
 #: web/game/result_screen.js
+msgid "{who}在战斗中进化成了{mon}！"
+msgstr "{who} evolved into {mon} during the battle!"
+
+#: web/game/result_screen.js
 msgid "落败扣款"
 msgstr "Lost"
 
@@ -1579,11 +1583,11 @@ msgstr "Partner pictures didn't load"
 msgid "声音"
 msgstr "Sound"
 
-#: web/game/settings.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
 msgid "开"
 msgstr "On"
 
-#: web/game/settings.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
 msgid "关"
 msgstr "Off"
 
@@ -1608,6 +1612,10 @@ msgid "电视模式"
 msgstr "TV mode"
 
 #: web/game/settings.js
+msgid "战斗按键时机"
+msgstr "Timed press in battle"
+
+#: web/game/settings.js
 msgid "冒险"
 msgstr "Adventure"
 
@@ -1630,6 +1638,14 @@ msgstr "Music on"
 #: web/game/sound.js web/index.html
 msgid "音乐 关"
 msgstr "Music off"
+
+#: web/game/timing.js
+msgid "点这里"
+msgstr "Tap here"
+
+#: web/game/timing.js
+msgid "更宽松"
+msgstr "More relaxed"
 
 #: web/game/title.js
 msgid "局域网直连"
@@ -1964,16 +1980,28 @@ msgid "伙伴未上场"
 msgstr "Partner isn't out"
 
 #: web/shared-hand.js
-msgid "剩余 {left}"
-msgstr "{left} left"
+msgid "伙伴在场上"
+msgstr "Partner is out"
+
+#: web/shared-hand.js
+msgid "没有后备"
+msgstr "No reserve"
+
+#: web/shared-hand.js
+msgid "已倒下"
+msgstr "Fainted"
+
+#: web/shared-hand.js
+msgid "正在换人"
+msgstr "Switching"
 
 #: web/shared-hand.js web/world.js
 msgid "队友"
 msgstr "Ally"
 
 #: web/shared-hand.js
-msgid "还剩 {alive}/{total}"
-msgstr "{alive}/{total} left"
+msgid "剩余 {left}"
+msgstr "{left} left"
 
 #: web/shared-hand.js
 msgid "{name} 体力"
@@ -1984,40 +2012,16 @@ msgid "手牌"
 msgstr "Hand"
 
 #: web/shared-hand.js
-msgid "◆ 能量 {energy}/{maxEnergy}"
-msgstr "◆ Energy {energy}/{maxEnergy}"
+msgid "能量 {count}"
+msgstr "Energy {count}"
 
 #: web/shared-hand.js
 msgid "出战中"
 msgstr "In battle"
 
 #: web/shared-hand.js
-msgid "已倒下"
-msgstr "Fainted"
-
-#: web/shared-hand.js
 msgid "后备"
 msgstr "Reserve"
-
-#: web/shared-hand.js
-msgid "{key} 可释放"
-msgstr "{key} Ready"
-
-#: web/shared-hand.js
-msgid "预计 {seconds} 秒"
-msgstr "About {seconds}s"
-
-#: web/shared-hand.js
-msgid "等待行动"
-msgstr "Wait for your turn"
-
-#: web/shared-hand.js
-msgid "{title}蓄力"
-msgstr "{title} charging"
-
-#: web/shared-hand.js
-msgid "{cost} 能量"
-msgstr "{cost} energy"
 
 #: web/shared-hand.js
 msgid "暂不可用"
@@ -2034,6 +2038,22 @@ msgstr "{key} Cancel"
 #: web/shared-hand.js
 msgid "‹ › 换一组 {page}/{pages}"
 msgstr "‹ › More {page}/{pages}"
+
+#: web/shared-hand.js
+msgid "{title}蓄力"
+msgstr "{title} charging"
+
+#: web/shared-hand.js
+msgid "{key} 可释放"
+msgstr "{key} Ready"
+
+#: web/shared-hand.js
+msgid "预计 {seconds} 秒"
+msgstr "About {seconds}s"
+
+#: web/shared-hand.js
+msgid "等待行动"
+msgstr "Wait for your turn"
 
 #: web/shop.js
 msgid "挂上"

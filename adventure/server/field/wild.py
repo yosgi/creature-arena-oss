@@ -13,6 +13,7 @@ from activities.map_play import MapPlay
 from activities.mounts import Mounts
 from activities.skills import FieldSkills
 from activities.steeds import Steeds
+from battle import timing
 from battle.encounter import member
 from battle.trials import Trial, active_slots, difficulty
 from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
@@ -126,6 +127,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             p = self.players[i]
             p['run'] = value if type(value) is bool else not p.get('run', False)
             return
+        if action == 'timingMode':
+            return timing.choose(self.players[i], value)
         if self.fights[i]:
             fight = self.fights[i]
             if isinstance(fight, Trial):

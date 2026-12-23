@@ -9,7 +9,7 @@ body[data-shared-battle="1"] #game:has(#encounterBar) .engine.active {
   pointer-events:none;
 }
 body[data-shared-battle="1"] #encounterBar {
-  width:100%;
+  top:10px; width:calc(100% - 20px); height:auto; min-height:54px; border:1px solid #57717a; border-radius:12px !important;
 }
 body[data-shared-battle="1"] #loading.countdown {
   top:30%;
@@ -32,8 +32,8 @@ body[data-battle=side] #encounterBar {
   left:var(--edge); right:var(--wing); top:var(--edge); width:auto; height:auto; transform:none; flex-wrap:wrap; padding:12px; border-radius:12px !important;
 }
 body[data-battle=side] #encounterBar div { flex:1 1 100% }
-body[data-battle=side] #encounterBar strong { display:block; font-size:17px }
-body[data-battle=side] #encounterBar button { flex:1; min-height:38px }
+body[data-battle=side] #encounterBar strong { font-size:17px }
+body[data-battle=side] #encounterBar button { flex:1 }
 body[data-battle=side] #battleInfo {
   position:absolute; left:var(--edge); right:var(--wing); bottom:var(--edge); display:grid; gap:8px; padding:12px; border-radius:12px;
   background:#132b33; border:1px solid #57717a; color:#fff2d1;
@@ -43,12 +43,20 @@ body[data-battle=side] #battleInfo {
 #battleInfo .battle-side[data-ally=true] { background:#193841; border-color:#8fb7e6 }
 #battleInfo .battle-side > div { display:grid; gap:2px; min-width:0; text-align:left }
 #battleInfo .battle-side strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-side[data-mark="1"] { border-color:#ffe27a }
+#battleInfo .battle-side[data-mark="2"] { background:#193841; border-color:#8fe6ff }
 #battleInfo .battle-side small { font-size:12px; color:#d7e6df }
+#battleInfo .battle-who { display:flex; align-items:center; gap:6px; min-width:0; font-size:14px; font-weight:700; color:#ffb3a8 }
+#battleInfo .battle-side[data-mark="1"] .battle-who { color:#ffe27a }
+#battleInfo .battle-side[data-mark="2"] .battle-who { color:#9beaff }
+#battleInfo .battle-owner { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-who small { margin-left:auto; flex:none }
 body[data-battle=side] #sharedControls { inset:auto var(--edge) var(--edge) var(--wing); max-height:calc(100% - 2*var(--edge)); overflow:auto }
 /* Half a screen: opponents and retreat in a strip above, the field left, cards stacked right,
    partners below. The panel itself takes no space, only its three parts do. */
 body[data-battle=stack] #encounterBar { width:calc(100% - 16px); height:46px; top:5px; padding:3px 10px; border-radius:10px !important }
-body[data-battle=stack] #encounterBar div { display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden }
+body[data-battle=stack] #encounterBar div { flex-wrap:nowrap; overflow:hidden }
+body[data-battle=stack] #encounterBar button { height:34px }
 body[data-battle=stack] #sharedControls {
   inset:56px 8px 8px; padding:0; border:0; background:none; pointer-events:none;
   display:grid; grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) var(--col); gap:6px;
@@ -71,6 +79,7 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-roster { margin-bottom:5px; gap:4px }
   body[data-battle=side] #sharedControls .shared-mon { padding:3px 4px; gap:1px }
   body[data-battle] #sharedControls .shared-card { min-height:52px; padding:5px 6px; gap:2px }
+  body[data-battle] #sharedControls .shared-cost .energy-orb { width:16px; height:16px }
   body[data-battle] #sharedControls .shared-card[data-kind="signature"] { min-height:44px; gap:3px 6px }
   body[data-battle=stack] { --strip:134px }
   body[data-battle=stack] #sharedControls .shared-mon { padding:3px 6px; gap:1px }
@@ -99,12 +108,18 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
   width:min(100%,480px); height:62px; padding:6px 12px;
   display:flex; align-items:center; gap:8px; background:#132b33; color:#fff2ce;
 }
-#encounterBar div { flex:1; line-height:1.35; font-size:15px }
-#encounterBar small { display:block; color:#a2e8cf; font-variant-numeric:tabular-nums }
-#encounterBar #trialPhase,#encounterBar #wildHp,#encounterBar #battleMoney { display:inline-block }
-#battleMoney { margin-left:10px; color:#ffdf96 !important }
-#encounterBar button { font-size:14px; padding:5px 10px; border-radius:10px }
-#encounterBar #retreat { position:relative }
+#encounterBar div { flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; line-height:1.35; font-size:15px; white-space:nowrap }
+#encounterBar strong { max-width:100%; overflow:hidden; text-overflow:ellipsis }
+#encounterBar small { color:#a2e8cf; font-variant-numeric:tabular-nums }
+#encounterBar small:empty { display:none }
+#encounterBar .foeLevel { padding:0 7px; border-radius:9px; background:#2c4c55; color:#ffe9b0; font-size:12px; font-weight:700; line-height:18px }
+#encounterBar #battleMoney { color:#ffdf96 }
+/* Coins do not matter before the battle has begun. */
+#game:has(.battleIntro) #battleMoney { display:none }
+#encounterBar button { flex:none; box-sizing:border-box; height:38px; min-height:0; margin:0; font-size:14px; line-height:1; padding:0 12px; border-radius:10px; white-space:nowrap }
+#encounterBar #retreat { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:7px }
+/* The finger may miss the button by a little; what is drawn stays inside the bar. */
+#encounterBar #retreat::before { content:""; position:absolute; inset:-6px }
 #encounterBar.opening small { color:#ffdc83 }
 #encounterBar.opening #catchFight { box-shadow:0 0 12px #f5dd8b77 }
 #catchFx { position:absolute; inset:0; background:#11273280; display:grid; place-content:center; justify-items:center; gap:12px; text-shadow:0 1px 4px #102228 }
@@ -146,4 +161,10 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
     62% { opacity:1; filter:brightness(1.6); transform:scale(1.07) }
     100% { opacity:1; filter:none; transform:scale(1) }
   }
+}
+/* A timed press filled this bar or ball (game/timing.js). */
+.gained { animation:timing-gained .7s ease-out .4s }
+@keyframes timing-gained {
+  0%, 100% { box-shadow:none; filter:none }
+  25% { box-shadow:0 0 0 3px #fff6d2, 0 0 14px #ffe06a; filter:brightness(1.7) }
 }

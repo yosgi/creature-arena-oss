@@ -3,6 +3,7 @@ import math
 
 from activities import shop
 from activities.fishing import HOOK_STAY
+from battle import comeback, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
@@ -53,7 +54,9 @@ class Encounters:
         fight.seats = [i]
         fight.slots = slots
         fight.used = {p['slot']}
-        set_parties(fight.game, [[unit(self.books[i][n]) for n in fight.slots], [lineup[1]]])
+        party = [unit(self.books[i][n]) for n in slots]
+        comeback.prepare(self, fight, i, slots, party, m)
+        set_parties(fight.game, [party, [lineup[1]]])
         if self.sky in RAIN:
             fight.game.spec['terrain'] = 'electric' if self.sky == '雷雨' else 'water'
         if m.get('water'):
@@ -115,6 +118,7 @@ class Encounters:
                 mon['mult'] = round(mon.get('mult', 1)*shop.TONIC_RATE, 6)
         self.stop(i)
         f.join(i, slots, party, ai)
+        comeback.prepare(self, f, i, slots, party, f.target)
         self.fights[i] = f
         self.players[i]['battling'] = True
         self.changes[i] += 1
@@ -208,6 +212,7 @@ class Encounters:
                                           level=m['level'], before=before, after=after,
                                           gained=after['xp']-before['xp'], coins=coins,
                                           refill=refill, teammates=teammates,
+                                          braved=fight.evolved.get(seat, []),
                                           down=DOWN_SECONDS if outcome == 'victory'
                                           and seat in m['down_team'] else 0,
                                           afloat=bool(m.get('water')), downId=m['id'],
@@ -219,7 +224,10 @@ class Encounters:
         fight = self.fights[i]
         if not fight or fight.host != i:
             return
+        timing.prepare(self, fight)
         outcome = await fight.tick(self.rng)
+        comeback.settle(self, fight)
+        timing.settle(self, fight)
         if isinstance(fight, Encounter):
             for n, slots, used in ((0, fight.slots, fight.used),
                                    (1, fight.ally_slots, fight.ally_used)):
