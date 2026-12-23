@@ -1,0 +1,136 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/reins.py
+msgid "铃野的烈焰马"
+msgstr "Bellamy's Rapidash"
+
+#: server/stories/reins.py
+msgid "骑上去"
+msgstr "Climb on"
+
+#: server/stories/reins.py
+msgid "先不了"
+msgstr "Not yet"
+
+#. said by 旁白
+#: server/stories/reins.py
+msgid "烈焰马把鼻子凑过来闻了闻，鬃毛上的火暖烘烘的，一点也不烫。"
+msgstr "Rapidash leans in and sniffs you. The fire in its mane is cosy and warm, but it doesn't burn at all."
+
+#: server/stories/reins.py
+msgid "它认得你，侧过身子站好了。"
+msgstr "It knows you. It turns sideways and stands still."
+
+#: server/stories/reins.py
+msgid "它看看你，又看看铃野，前蹄刨了刨地。"
+msgstr "It looks at you, then at Bellamy, and scrapes the ground with a hoof."
+
+#: server/stories/reins.py
+msgid "哈！停下来那一下，它连蹄子都扬起来了。它可不是跟谁都这样。"
+msgstr "Ha! When you pulled up, it even kicked up its hooves. It doesn't do that for just anyone."
+
+#: server/stories/reins.py
+msgid "停得真稳。它肯让你坐到现在，就是认你了。"
+msgstr "What a smooth stop. If it let you stay on this long, it likes you."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "这副缰绳给你。绳子上的结是我爷爷打的，我学骑马那年，握的就是它。"
+msgstr "These reins are for you. My grandfather tied the knot. They're the ones I held when I learned to ride."
+
+#: server/stories/reins.py
+msgid "你那匹烈焰马，多陪它走走，它自己会蹲下来等你。"
+msgstr "That Rapidash of yours, take it for lots of walks. One day it'll crouch down and wait for you all by itself."
+
+#: server/stories/reins.py
+msgid "风车草原上有小火马。等它跟着你长大了，就给它套上。"
+msgstr "There are Ponyta on Windmill Meadow. When yours has grown up with you, put these on it."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "到时候回来，跟我赛一圈！"
+msgstr "Then come back and race me!"
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "看旗子！跑起来就别怕，它比你稳。"
+msgstr "Watch the flag! Don't be scared once you're running. It's steadier than you are."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "赢了我，就想这么走啦？来，它从刚才起就一直盯着你。"
+msgstr "You beat me, and you think you can just walk off? Come here. It's been staring at you all this time."
+
+#. said by 旁白
+#: server/stories/reins.py
+msgid "烈焰马甩了甩头，鬃毛上的火忽地亮了一下。"
+msgstr "Rapidash tosses its head, and the fire in its mane flares up."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "往哪边推，它就往哪边跑，越跑火越旺。前面那道矮栅栏别绕，冲过去，它会跳。"
+msgstr "Lean any way you like and it runs that way. The more it runs, the brighter it burns. Don't go around that low fence. Head straight for it, and it'll jump."
+
+#. said by 铃野
+#: server/stories/reins.py
+msgid "两面旗子，跑一圈回来，到我跟前一松手。去吧！"
+msgstr "Two flags, one lap, and back here. When you reach me, just let go. Off you go!"
+
+#: server/stories/reins.py
+msgid "骑上去试试"
+msgstr "Hop on and try"
+
+#: server/stories/reins.py
+msgid "等一下再来"
+msgstr "Come back later"
+
+#: server/stories/reins.py
+msgid "朝西边的旗子跑！"
+msgstr "Ride to the west flag!"
+
+#: server/stories/reins.py
+msgid "朝西边的旗子跑！好友也可以坐到后面来。"
+msgstr "Ride to the west flag! Your friend can sit behind you too."
+
+#: server/stories/reins.py
+msgid "跳得漂亮！再去南边那面旗子。"
+msgstr "Beautiful jump! Now the south flag."
+
+#: server/stories/reins.py
+msgid "好，再去南边那面旗子。"
+msgstr "Good. Now the south flag."
+
+#: server/stories/reins.py
+msgid "往回跑！到铃野跟前一松手，让它自己停。"
+msgstr "Head back! When you reach Bellamy, let go and it will stop by itself."
+
+#: server/stories/reins.py
+msgid "收到了"
+msgstr "Thank you"
+
+#: server/stories/reins.py
+msgid "铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。"
+msgstr "Bellamy taught me to ride my first lap and gave me the reins her grandfather made."
+
+#: server/stories/reins.py
+msgid "铃野的缰绳"
+msgstr "Bellamy's reins"
+
+#: server/stories/reins.py
+msgid "绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。"
+msgstr "The knot is tight, and the grip is worn shiny. She said these are the ones she held the first time she ever rode."
+
+#: server/stories/reins.py
+msgid "看见了"
+msgstr "I see her"
+
+#: server/stories/reins.py
+msgid "铃野牵着一匹烈焰马，正在道馆外面朝你招手。"
+msgstr "Bellamy is outside the gym with a Rapidash, waving at you."
+
+#: server/stories/reins.py
+msgid "铃野牵着烈焰马在道馆外面等，好像想教我骑。"
+msgstr "Bellamy is waiting outside the gym with Rapidash. It looks like she wants to teach me to ride."

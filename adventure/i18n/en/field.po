@@ -1,0 +1,862 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#. something said
+#: server/i18n/catalog.py
+msgid "「{words}」"
+msgstr "“{words}”"
+
+#. something said by someone
+#: server/i18n/catalog.py
+msgid "{speaker}：「{words}」"
+msgstr "{speaker}: “{words}”"
+
+#: server/battle/formation.py
+msgid "有利"
+msgstr "has the advantage"
+
+#: server/battle/formation.py
+msgid "不利"
+msgstr "is at a disadvantage"
+
+#: server/battle/formation.py
+msgid "招式克制{mon}"
+msgstr "your moves are strong against {mon}"
+
+#: server/battle/formation.py
+msgid "不怕它的属性招式"
+msgstr "its moves can't do much to you"
+
+#: server/battle/formation.py
+msgid "小心被克制"
+msgstr "watch out, its moves hit you hard"
+
+#: server/battle/formation.py
+msgid "属性上互不克制"
+msgstr "neither has the better type"
+
+#: server/creatures/field_data.py
+msgid "柿子巷（夜）"
+msgstr "Persimmon Lane (night)"
+
+#: server/creatures/field_data.py
+msgid "枫桥站外（夜）"
+msgstr "Outside the station (night)"
+
+#: server/creatures/field_data.py
+msgid "道岔附近"
+msgstr "By the railway switch"
+
+#: server/creatures/field_data.py
+msgid "旧信号塔顶（夜）"
+msgstr "Top of the old signal tower (night)"
+
+#: server/creatures/field_data.py
+msgid "柿子巷（黄昏）"
+msgstr "Persimmon Lane (dusk)"
+
+#: server/creatures/field_data.py
+msgid "钟楼区（夜）"
+msgstr "Clocktower Quarter (night)"
+
+#: server/creatures/field_data.py
+msgid "雾港古城（夜）"
+msgstr "Old Mist Harbour (night)"
+
+#: server/creatures/roster.py
+msgid "逸辰"
+msgstr "Theo"
+
+#: server/creatures/roster.py
+msgid "泽宇"
+msgstr "Miles"
+
+#: server/creatures/roster.py
+msgid "浩然"
+msgstr "Owen"
+
+#: server/creatures/roster.py
+msgid "明轩"
+msgstr "Felix"
+
+#: server/creatures/roster.py
+msgid "景然"
+msgstr "Jasper"
+
+#: server/creatures/roster.py
+msgid "子墨"
+msgstr "Hugo"
+
+#: server/creatures/roster.py
+msgid "星野"
+msgstr "Leo"
+
+#: server/creatures/roster.py
+msgid "远舟"
+msgstr "Noah"
+
+#: server/creatures/roster.py
+msgid "承泽"
+msgstr "Finn"
+
+#: server/creatures/roster.py
+msgid "林枫"
+msgstr "Forrest"
+
+#: server/creatures/roster.py server/rooms/session.py
+msgid "阿澈"
+msgstr "Reed"
+
+#: server/creatures/roster.py
+msgid "诗涵"
+msgstr "Ivy"
+
+#: server/creatures/roster.py
+msgid "雨桐"
+msgstr "Willow"
+
+#: server/creatures/roster.py
+msgid "沐瑶"
+msgstr "Luna"
+
+#: server/creatures/roster.py
+msgid "若曦"
+msgstr "Dawn"
+
+#: server/creatures/roster.py
+msgid "晓琳"
+msgstr "Lily"
+
+#: server/creatures/roster.py
+msgid "清妍"
+msgstr "Clara"
+
+#: server/creatures/roster.py
+msgid "雅宁"
+msgstr "Nina"
+
+#: server/creatures/roster.py
+msgid "星语"
+msgstr "Stella"
+
+#: server/creatures/roster.py
+msgid "晴儿"
+msgstr "Sunny"
+
+#: server/creatures/roster.py
+msgid "月瑶"
+msgstr "Celeste"
+
+#: server/field/capture.py
+msgid "好友击倒的"
+msgstr "Beaten by your friend"
+
+#: server/field/capture.py
+msgid "好友钓上来的"
+msgstr "Your friend's catch"
+
+#: server/field/capture.py
+msgid "先对战"
+msgstr "Battle it first"
+
+#: server/field/capture.py
+msgid "警觉"
+msgstr "Alert"
+
+#: server/field/capture.py
+msgid "这是好友钓上来的。"
+msgstr "Your friend reeled this one in."
+
+#: server/field/capture.py
+msgid "它已经趴下了。"
+msgstr "It's already down."
+
+#: server/field/capture.py
+msgid "这只是好友击倒的。"
+msgstr "Your friend beat this one."
+
+#: server/field/capture.py
+msgid "精灵球用完了。击败野生伙伴可补 1 个。"
+msgstr "You're out of Poké Balls. Beat a wild Pokémon to get 1."
+
+#: server/field/challenges.py
+msgid "对方也累了，再来一次会容易一点。"
+msgstr "They're tired too. The next try will be a little easier."
+
+#: server/field/challenges.py
+msgid "劲敌对战"
+msgstr "Rival battle"
+
+#: server/field/challenges.py
+msgid "这只精英只能独自挑战。"
+msgstr "You can only face this elite Pokémon alone."
+
+#: server/field/challenges.py
+msgid "劲敌去峡谷练习了，过一阵才回来。"
+msgstr "Your rival went to train in the gorge and will be back in a while."
+
+#: server/field/challenges.py
+msgid "同伴还没结束对战。"
+msgstr "Your friend is still in a battle."
+
+#: server/field/challenges.py
+msgid "等同伴看完上场战果吧。"
+msgstr "Give your friend a moment to see how the battle went."
+
+#: server/field/challenges.py
+msgid "等好友回来再约战吧。"
+msgstr "Wait until your friend is back to battle."
+
+#: server/field/challenges.py
+msgid "还有邀请在等待回应。"
+msgstr "An invitation is still waiting for an answer."
+
+#: server/field/challenges.py
+msgid "邀请已送到。"
+msgstr "Invitation sent."
+
+#: server/field/challenges.py
+msgid "同伴邀请你：{name}。说完话就能回应。"
+msgstr "Your friend invites you: {name}. You can answer when you've finished talking."
+
+#: server/field/challenges.py
+msgid "同伴邀请你：{name}。按 Y 接受。"
+msgstr "Your friend invites you: {name}. Press Y to accept."
+
+#: server/field/challenges.py
+msgid "邀请已取消。"
+msgstr "The invitation was cancelled."
+
+#: server/field/challenges.py
+msgid "这次共同挑战已经开不了了。"
+msgstr "This team challenge can't start any more."
+
+#: server/field/challenges.py
+msgid "发起人离开了挑战地点。"
+msgstr "The one who asked has walked away."
+
+#: server/field/challenges.py
+msgid "对战已结束，双方回到原处。"
+msgstr "The battle is over, and you're both back where you were."
+
+#: server/field/challenges.py
+msgid "连接中断"
+msgstr "Disconnected"
+
+#: server/field/challenges.py
+msgid "击退"
+msgstr "Driven off"
+
+#: server/field/challenges.py
+msgid "先赢下{name}，复赛才算数"
+msgstr "beat {name} first for the rematch to count"
+
+#: server/field/challenges.py
+msgid "获得{badge}"
+msgstr "{badge} earned"
+
+#: server/field/challenges.py
+msgid "AI 同伴"
+msgstr "AI friend"
+
+#: server/field/challenges.py
+msgid "第一枚双人徽章"
+msgstr "Our first badge together"
+
+#: server/field/challenges.py
+msgid "和{mate}一起在{name}拿到。"
+msgstr "Earned with {mate} at {name}."
+
+#: server/field/encounters.py
+msgid "战斗已结束。"
+msgstr "The battle is over."
+
+#: server/field/encounters.py
+msgid "击败了{mon}"
+msgstr "Beat {mon}"
+
+#: server/field/gym_staff.py
+msgid "挑战馆主前，请先战胜馆员：{names}。靠近馆员就能开始。"
+msgstr "Before you face the leader, beat the gym trainers: {names}. Walk up to one to start."
+
+#: server/field/interact.py
+msgid "合照里的救援船，船头有一道白漆。"
+msgstr "The rescue boat in the photo has a white stripe on its bow."
+
+#: server/field/interact.py
+msgid "灯塔值班表上，最后一班没有签退。"
+msgstr "On the lighthouse roster, the last shift never signed out."
+
+#: server/field/interact.py
+msgid "船头的白漆下刻着救援队的编号。"
+msgstr "The rescue team's number is carved under the white paint on the bow."
+
+#: server/field/interact.py
+msgid "航海钟停在六点十分，和灯塔的日志一致。"
+msgstr "The ship's clock stopped at ten past six, just as the lighthouse log says."
+
+#: server/field/interact.py
+msgid "底片上还有一只年迈的伙伴。"
+msgstr "There's an elderly Pokémon on the negative too."
+
+#: server/field/interact.py
+msgid "相机背面写着「电龙」。"
+msgstr "On the back of the camera it says “Ampharos”."
+
+#: server/field/interact.py
+msgid "麦田小径另一侧被卡比兽堵住了。"
+msgstr "Snorlax is blocking the other end of the Wheatfield Path."
+
+#: server/field/interact.py
+msgid "前面还在修路，过些日子再来吧。"
+msgstr "The road ahead is still being repaired. Come back another day."
+
+#: server/field/interact.py
+msgid "从边上靠近试试"
+msgstr "Try coming from the side"
+
+#: server/field/interact.py
+msgid "已经换地方了。"
+msgstr "It has moved somewhere else."
+
+#: server/field/interact.py
+msgid "刚刚找过了"
+msgstr "You've just looked here"
+
+#: server/field/interact.py
+msgid "树叶沙沙响，什么也没掉下来。"
+msgstr "The leaves rustle, but nothing falls out."
+
+#: server/field/interact.py
+msgid "石头下有一道浅浅的爪印。"
+msgstr "There's a faint claw print under the rock."
+
+#: server/field/interact.py
+msgid "水下闪过一道银光。"
+msgstr "Something silver flashes under the water."
+
+#: server/field/interact.py
+msgid "{mon}听到了动静！"
+msgstr "{mon} heard something!"
+
+#: server/field/journey.py
+msgid "在潮汐镇领到了{mon}。"
+msgstr "Received {mon} in Tide Town."
+
+#: server/field/panels.py
+msgid "先赢下{name}，再来复赛吧。"
+msgstr "Beat {name} first, then come back for a rematch."
+
+#: server/field/panels.py
+msgid "动静消失了。"
+msgstr "It has gone quiet."
+
+#: server/field/panels.py
+msgid "路已经通了。"
+msgstr "The way is clear."
+
+#: server/field/panels.py
+msgid "只剩几根芦苇。"
+msgstr "Only a few reeds are left."
+
+#: server/field/panels.py
+msgid "这里能用上「{tag}」。随行伙伴擅长{own}。"
+msgstr "“{tag}” would help here. The partner walking with you is good at {own}."
+
+#: server/field/panels.py
+msgid "仔细查看"
+msgstr "Take a closer look"
+
+#: server/field/panels.py
+msgid "已找到 {found} / {count}"
+msgstr "Found {found} / {count}"
+
+#: server/field/panels.py
+msgid "首发{mon}对它{verdict}：{advice}。"
+msgstr "{mon} goes first and {verdict}: {advice}."
+
+#: server/field/panels.py
+msgid "已战胜"
+msgstr "Beaten"
+
+#: server/field/panels.py
+msgid "已经加入了队伍。"
+msgstr "It has joined your team."
+
+#: server/field/panels.py
+msgid "邀请同行"
+msgstr "Ask it to come along"
+
+#: server/field/panels.py
+msgid "和 AI 同伴一起挑战"
+msgstr "Take it on with your AI friend"
+
+#: server/field/panels.py
+msgid "邀请好友一起挑战"
+msgstr "Take it on with your friend"
+
+#: server/field/panels.py
+msgid "邀请同伴"
+msgstr "Invite your AI friend"
+
+#: server/field/panels.py
+msgid "邀请好友"
+msgstr "Invite your friend"
+
+#: server/field/panels.py
+msgid "已调查"
+msgstr "Examined"
+
+#: server/field/panels.py
+msgid "还差一个精灵球。"
+msgstr "You need one more Poké Ball."
+
+#: server/field/panels.py
+msgid "{mon}愿意同行了。"
+msgstr "{mon} wants to come with you."
+
+#: server/field/party.py
+msgid "好奇"
+msgstr "Curious"
+
+#: server/field/party.py
+msgid "谨慎"
+msgstr "Careful"
+
+#: server/field/party.py
+msgid "悠闲"
+msgstr "Easygoing"
+
+#: server/field/party.py
+msgid "活泼"
+msgstr "Lively"
+
+#: server/field/party.py
+msgid "{mon}加入队伍"
+msgstr "{mon} joined the team"
+
+#: server/field/party.py
+msgid "{mon}传送到电脑箱"
+msgstr "{mon} went to the box"
+
+#: server/field/party.py server/field/release.py
+msgid "异色"
+msgstr "Shiny"
+
+#: server/field/party.py
+msgid "队伍已满，先选一只换下来。"
+msgstr "Your team is full. Choose someone to swap out first."
+
+#: server/field/points.py
+msgid "刚才的动静消失了。"
+msgstr "Whatever it was, it's gone."
+
+#: server/field/points.py
+msgid "痕迹在你的{bearing}边，走到附近后自己找。"
+msgstr "The tracks are to the {bearing}. Look around once you're close."
+
+#: server/field/points.py
+msgid "这里已经没有动静了。"
+msgstr "There's nothing here any more."
+
+#: server/field/points.py
+msgid "在{place}发现了{what}"
+msgstr "{place}: {what}"
+
+#: server/field/population.py
+msgid "{mon}等不及，扑通一声跳回了水里。"
+msgstr "{mon} got tired of waiting and splashed back into the water."
+
+#: server/field/population.py
+msgid "扑通一声跳回了水里。"
+msgstr "splashed back into the water."
+
+#: server/field/population.py
+msgid "爬起来跑进了草丛。"
+msgstr "got up and ran into the grass."
+
+#: server/field/release.py
+msgid "初始伙伴会一直陪着你，不能放生。"
+msgstr "Your first partner stays with you always and can't be released."
+
+#: server/field/release.py
+msgid "已经放生了。"
+msgstr "Already released."
+
+#: server/field/release.py
+msgid "传说的伙伴不能放生。"
+msgstr "A legendary partner can't be released."
+
+#: server/field/release.py
+msgid "结缘的伙伴不能放生。"
+msgstr "A bonded partner can't be released."
+
+#: server/field/release.py
+msgid "{place}的原野"
+msgstr "the wilds of {place}"
+
+#: server/field/release.py
+msgid "原野"
+msgstr "the wilds"
+
+#: server/field/release.py
+msgid "{mon} 回到了 {place}。"
+msgstr "{mon} went back to {place}."
+
+#: server/field/release.py
+msgid "对战中不能放生。"
+msgstr "You can't release partners during a battle."
+
+#: server/field/release.py
+msgid "先看完结算。"
+msgstr "Look at the battle result first."
+
+#: server/field/release.py
+msgid "先收线。"
+msgstr "Reel in your line first."
+
+#: server/field/release.py
+msgid "选择无效，请重新选择。"
+msgstr "That choice didn't work. Please choose again."
+
+#: server/field/release.py
+msgid "一次最多放生 {n} 只。"
+msgstr "You can release {n} at a time."
+
+#: server/field/release.py
+msgid "队伍刚刚变了，请重新选择。"
+msgstr "Your team has just changed. Please choose again."
+
+#: server/field/release.py
+msgid "{mon}：{why}"
+msgstr "{mon}: {why}"
+
+#: server/field/release.py
+msgid "队伍里至少要留一只伙伴。"
+msgstr "At least one partner must stay on your team."
+
+#: server/field/rewards.py
+msgid "一半"
+msgstr "half"
+
+#: server/field/rewards.py
+msgid "只有上场的伙伴拿经验，没上场的不加。"
+msgstr "Only partners who fought gain EXP."
+
+#: server/field/rewards.py
+msgid "上场的伙伴拿全额经验，队伍里没上场的拿{part}「跟队经验」。"
+msgstr "Partners who fought gain full EXP. The rest of the team gains {part} for coming along."
+
+#: server/field/rewards.py
+msgid "没有打赢，这场不加经验。"
+msgstr "No win, no EXP this time."
+
+#: server/field/rewards.py
+msgid "平手，这场不加经验。"
+msgstr "A draw. No EXP this time."
+
+#: server/field/rewards.py
+msgid "连接中断，这场不算。"
+msgstr "The connection was lost, so this one doesn't count."
+
+#: server/field/rewards.py
+msgid "水君自己退走了，没有分出胜负，这场不加经验。"
+msgstr "Suicune left by itself. Nobody won, so there's no EXP this time."
+
+#: server/field/rewards.py
+msgid "劲敌对战是切磋，不加经验。"
+msgstr "A rival battle is friendly practice and gives no EXP."
+
+#: server/field/rewards.py
+msgid "先赢下原道馆，这场复赛才算数，不加经验。"
+msgstr "The rematch only counts once you've beaten the original gym. No EXP this time."
+
+#: server/field/rewards.py
+msgid "这一战只有初始伙伴上场，经验只给它。"
+msgstr "Only your first partner fought, so it gets all the EXP."
+
+#: server/field/rewards.py
+msgid "已到最高等级 Lv.{cap}。"
+msgstr "At the highest level, Lv. {cap}."
+
+#: server/field/rewards.py
+msgid "已到等级上限 Lv.{cap}：再拿一枚徽章（或通过四天王）才能继续升级。"
+msgstr "At the level cap, Lv. {cap}. Earn another badge (or beat the Elite Four) to go higher."
+
+#: server/field/rewards.py
+msgid "{mon}进化成了{mon2}！"
+msgstr "{mon} evolved into {mon2}!"
+
+#: server/field/roads.py
+msgid "卡比兽堵住了麦田小径，先想办法让它挪开吧。"
+msgstr "Snorlax is blocking the Wheatfield Path. Find a way to make it move first."
+
+#: server/field/signs.py
+msgid "解锁了{sign}，可以在石碑处快速旅行。"
+msgstr "Unlocked {sign}. You can now travel fast from its stone."
+
+#: server/field/signs.py
+msgid "已调查 {done}/{places}"
+msgstr "{done}/{places} places examined"
+
+#: server/field/signs.py
+msgid "物种 {owned}/{species}"
+msgstr "{owned}/{species} kinds"
+
+#: server/field/signs.py
+msgid "下一处"
+msgstr "Next place"
+
+#: server/field/signs.py
+msgid "碾压直投"
+msgstr "Catch right away"
+
+#: server/field/signs.py
+msgid "随行 Lv{lead}，这里的野生伙伴（Lv{low}–{high}）都要先对战"
+msgstr "Your partner is Lv. {lead}. You have to battle the wild Pokémon here first (Lv. {low}–{high})"
+
+#: server/field/signs.py
+msgid "随行 Lv{lead}，Lv{high} 以下的都能直接投球（稀有的仍要先对战）"
+msgstr "Your partner is Lv. {lead}. You can throw right away at anything below Lv. {high} (battle rare ones first)"
+
+#: server/field/signs.py
+msgid "随行 Lv{lead}，只有 Lv{low}–{top} 的能直接投球，更高的要先对战"
+msgstr "Your partner is Lv. {lead}. You can throw right away at Lv. {low}–{top}. Battle anything higher first"
+
+#: server/field/signs.py
+msgid "{name}（{direction}边）"
+msgstr "{name} ({direction})"
+
+#: server/field/signs.py
+msgid "沿{name}去{place}"
+msgstr "Take {name} to {place}"
+
+#: server/field/signs.py
+msgid "这一带都走遍了"
+msgstr "You've been everywhere around here"
+
+#: server/field/signs.py
+msgid "现在走不开"
+msgstr "You can't leave right now"
+
+#: server/field/signs.py
+msgid "需要佩戴白羽翅膀才能从地图飞行。"
+msgstr "You need to wear the White Wings to fly from the map."
+
+#: server/field/signs.py
+msgid "靠近已解锁的石碑才能快速旅行。"
+msgstr "Stand by an unlocked stone to travel fast."
+
+#: server/field/signs.py
+msgid "来到了{sign}"
+msgstr "Arrived at {sign}"
+
+#: server/field/trails.py
+msgid "痕迹往{direction}去了。"
+msgstr "The tracks lead {direction}."
+
+#: server/field/trails.py
+msgid "你屏住呼吸，一动不动。"
+msgstr "You hold your breath and keep perfectly still."
+
+#: server/field/trails.py
+msgid "它就在附近。别出声，等它出来。"
+msgstr "It's close. Stay quiet and wait for it."
+
+#: server/field/trails.py
+msgid "屏息等待"
+msgstr "Hold your breath and wait"
+
+#: server/field/trails.py
+msgid "追踪足迹"
+msgstr "Follow the tracks"
+
+#: server/field/trails.py
+msgid "藏身处"
+msgstr "Hiding place"
+
+#: server/field/trails.py
+msgid "你屏住呼吸，等它出来……"
+msgstr "You hold your breath and wait for it to come out..."
+
+#: server/field/trails.py
+msgid "你压低身子，悄悄等着……"
+msgstr "You crouch low and wait quietly..."
+
+#: server/field/trails.py
+msgid "脚步声惊动了它。再回去等一等吧。"
+msgstr "Your footsteps scared it. Go back and wait a little longer."
+
+#: server/field/trails.py
+msgid "新的足迹"
+msgstr "Fresh tracks"
+
+#: server/field/trails.py
+msgid "可疑的动静"
+msgstr "A strange rustling"
+
+#: server/field/trails.py
+msgid "查看足迹"
+msgstr "Look at the tracks"
+
+#: server/field/trails.py
+msgid "查看动静"
+msgstr "See what it is"
+
+#: server/field/trails.py
+msgid "查看{name}"
+msgstr "Look at {name}"
+
+#: server/field/trails.py
+msgid "痕迹往{direction}去了"
+msgstr "The tracks lead {direction}"
+
+#: server/field/trip.py
+msgid "隐约有新的痕迹，就在附近。"
+msgstr "There seem to be fresh tracks close by."
+
+#: server/field/trip.py
+msgid "隐约有新的痕迹，在{direction}边不远处。"
+msgstr "There seem to be fresh tracks not far to the {direction}."
+
+#: server/field/trip.py
+msgid "隐约有新的痕迹，在{direction}边。"
+msgstr "There seem to be fresh tracks to the {direction}."
+
+#: server/field/trip.py
+msgid "有什么东西留下了足迹，就在附近。"
+msgstr "Something has left tracks close by."
+
+#: server/field/trip.py
+msgid "有什么东西留下了足迹，在{direction}边不远处。"
+msgstr "Something has left tracks not far to the {direction}."
+
+#: server/field/trip.py
+msgid "有什么东西留下了足迹，在{direction}边。"
+msgstr "Something has left tracks to the {direction}."
+
+#: server/field/trip.py
+msgid "同行的劲敌收服了{mon}。"
+msgstr "Your rival caught {mon}."
+
+#: server/field/trip.py
+msgid "刚约过劲敌战，过一会儿再邀请吧。"
+msgstr "You've only just had a rival battle. Ask again in a while."
+
+#: server/field/trip.py
+msgid "好友标记了一处位置。"
+msgstr "Your friend marked a spot."
+
+#: server/field/trip.py
+msgid "当前位置已标记。"
+msgstr "You marked this spot."
+
+#: server/field/trip.py
+msgid "好友传来线索"
+msgstr "Your friend found a clue"
+
+#: server/field/trip.py
+msgid "好友传来"
+msgstr "From your friend"
+
+#: server/field/trip.py
+msgid "线索已分享。"
+msgstr "Clue shared."
+
+#: server/field/trip.py
+msgid "附近有动静"
+msgstr "Something is near"
+
+#: server/field/trip.py
+msgid "这附近的足迹都看过了。"
+msgstr "You've seen all the tracks around here."
+
+#: server/field/walking.py
+msgid "钓线断了，它游走了。"
+msgstr "The line broke, and it swam away."
+
+#: server/field/wild_moves.py
+msgid "{mon}扑了过来！"
+msgstr "{mon} is charging at you!"
+
+#: server/rooms/room.py
+msgid "约战已取消，好友断线了。"
+msgstr "The battle was cancelled because your friend lost connection."
+
+#: server/rooms/room.py
+msgid "好友迟迟没有回来，约战取消了。"
+msgstr "Your friend didn't come back, so the battle was cancelled."
+
+#: server/rooms/room.py
+msgid "连接无效"
+msgstr "This connection isn't valid"
+
+#: server/rooms/room.py
+msgid "连接超时，请重试"
+msgstr "The connection timed out. Please try again"
+
+#: server/rooms/room.py
+msgid "服务正在更新，请稍后再试"
+msgstr "The game is being updated. Please try again in a moment"
+
+#: server/rooms/room.py
+msgid "房间繁忙，请稍后再开房"
+msgstr "All rooms are busy. Please try again in a moment"
+
+#: server/rooms/room.py
+msgid "房间不存在或已结束，请核对邀请码"
+msgstr "This room doesn't exist or has ended. Please check the invite code"
+
+#: server/rooms/room.py
+msgid "请用原来的设备继续这次冒险"
+msgstr "Please continue this adventure on the device you started it on"
+
+#: server/rooms/room.py
+msgid "存档暂时无法读取，请稍后再试"
+msgstr "This save can't be read right now. Please try again in a moment"
+
+#: server/rooms/room.py
+msgid "房主已开始单人冒险，请另建房间"
+msgstr "The host has started a solo adventure. Please create another room"
+
+#: server/rooms/room.py
+msgid "房间已满，请使用原设备和浏览器返回"
+msgstr "This room is full. Please come back with the device and browser you used before"
+
+#: server/rooms/session.py
+msgid "小岚"
+msgstr "Skye"
+
+#: data/field_skills.json
+msgid "好像需要能砍树的伙伴"
+msgstr "A partner that can cut trees might help"
+
+#: data/field_skills.json
+msgid "好像需要能砍树的伙伴：草或虫属性，或者带爪子、刀刃的伙伴都行。"
+msgstr "A partner that can cut trees might help: a Grass or Bug type, or one with claws or blades."
+
+#: data/field_skills.json
+msgid "裂开的岩石"
+msgstr "Cracked rock"
+
+#: data/field_skills.json
+msgid "好像需要能打碎岩石的伙伴"
+msgstr "A partner that can smash rocks might help"
+
+#: data/field_skills.json
+msgid "好像需要能打碎岩石的伙伴：格斗、岩石或地面属性的伙伴都行。"
+msgstr "A partner that can smash rocks might help: a Fighting, Rock or Ground type."
+
+#: data/field_skills.json
+msgid "大石头"
+msgstr "Boulder"
+
+#: data/field_skills.json
+msgid "好像需要力气很大的伙伴"
+msgstr "A very strong partner might help"
+
+#: data/field_skills.json
+msgid "好像需要力气很大的伙伴：格斗属性，或者身子很重的伙伴都行。"
+msgstr "A very strong partner might help: a Fighting type, or a really heavy one."

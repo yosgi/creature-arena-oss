@@ -1,0 +1,2516 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: web/actions.js web/field/guide.js
+msgid "查看"
+msgstr "Look"
+
+#: web/actions.js web/field/nearby.js
+msgid "进门"
+msgstr "Go in"
+
+#: web/actions.js web/field/nearby.js
+msgid "前往"
+msgstr "Go"
+
+#: web/actions.js web/field/context.js
+msgid "调查"
+msgstr "Search"
+
+#: web/actions.js
+msgid "摇树"
+msgstr "Shake"
+
+#: web/actions.js
+msgid "翻找"
+msgstr "Rummage"
+
+#: web/actions.js
+msgid "钓鱼"
+msgstr "Fish"
+
+#: web/battle_intro.js
+msgid "前面就是{trial}……"
+msgstr "{trial} awaits..."
+
+#: web/battle_intro.js
+msgid "{mine}深吸了一口气！"
+msgstr "{mine} takes a deep breath!"
+
+#: web/battle_intro.js
+msgid "{mine}摩拳擦掌……"
+msgstr "{mine} can't wait to start..."
+
+#: web/battle_intro.js
+msgid "草丛里好像有什么……"
+msgstr "Something's moving in the grass..."
+
+#: web/battle_intro.js
+msgid "{mine}竖起了耳朵！"
+msgstr "{mine} pricks up its ears!"
+
+#: web/battle_intro.js
+msgid "{foe}在偷偷看这边……"
+msgstr "{foe} is peeking this way..."
+
+#: web/build.js
+msgid "游戏已更新，正在刷新…"
+msgstr "The game was updated. Refreshing..."
+
+#: web/build.js
+msgid "更新中，请稍候"
+msgstr "Updating, one moment"
+
+#: web/ceremony.js
+msgid "{who} 获得了 {gained} 点经验"
+msgstr "{who} gained {gained} EXP"
+
+#: web/ceremony.js
+msgid "{who} 跟队获得了 {gained} 点经验"
+msgstr "{who} came along and gained {gained} EXP"
+
+#: web/ceremony.js
+msgid "{who} 已到等级上限，没有获得经验"
+msgstr "{who} is at the level cap and gained no EXP"
+
+#: web/ceremony.js
+msgid "{who} 升到了 Lv.{level}！"
+msgstr "{who} grew to Lv. {level}!"
+
+#: web/ceremony.js
+msgid "咦？{who} 的样子……"
+msgstr "Huh? {who} looks different..."
+
+#: web/ceremony.js
+msgid "咦？{oldName} 的样子……"
+msgstr "Huh? {oldName} looks different..."
+
+#: web/ceremony.js
+msgid "恭喜！{oldName} 进化成了 {newName}！"
+msgstr "Congratulations! {oldName} evolved into {newName}!"
+
+#: web/couch.html web/game/title.js web/modes.js
+msgid "同屏双人"
+msgstr "Shared Screen"
+
+#: web/couch.html web/couch.js
+msgid "分屏"
+msgstr "Split"
+
+#: web/couch.html
+msgid "共享战场"
+msgstr "Shared arena"
+
+#: web/couch.js
+msgid "{seat}P 对战场"
+msgstr "{seat}P arena"
+
+#: web/couch.js web/game/arena.js
+msgid "对战场"
+msgstr "Arena"
+
+#: web/couch.js
+msgid "双人对战"
+msgstr "Trainer battle"
+
+#: web/couch.js
+msgid "合屏"
+msgstr "Merge"
+
+#: web/field/action_dock.js
+msgid "道馆对手"
+msgstr "Gym opponent"
+
+#: web/field/action_dock.js
+msgid "首领"
+msgstr "Boss"
+
+#: web/field/action_dock.js web/field/context.js
+msgid "精英"
+msgstr "Elite"
+
+#: web/field/action_dock.js
+msgid "传说宝可梦"
+msgstr "Legendary Pokémon"
+
+#: web/field/action_dock.js web/game/battle_start.js web/shared-hand.js
+msgid "对手"
+msgstr "Opponent"
+
+#: web/field/action_dock.js
+msgid "野生宝可梦"
+msgstr "Wild Pokémon"
+
+#: web/field.js web/field/action_dock.js web/field/bag.js
+msgid "商店"
+msgstr "Shop"
+
+#: web/field/action_dock.js
+msgid "邀请对战"
+msgstr "Ask for a battle"
+
+#: web/field/bag.js
+msgid "购物"
+msgstr "Shop"
+
+#: web/field/bag.js
+msgid "去钓鱼"
+msgstr "Go fishing"
+
+#: web/field/bag.js
+msgid "水边抛竿"
+msgstr "Cast a line"
+
+#: web/field/bag.js
+msgid "聊聊"
+msgstr "Chat"
+
+#: web/field/bag.js
+msgid "道具背包"
+msgstr "Bag of items"
+
+#: web/field/bag.js web/shop.js
+msgid "{coins} 金币"
+msgstr "{coins} {coins|coin|coins}"
+
+#: web/field/bag.js
+msgid "金币 {coins}"
+msgstr "{coins} {coins|coin|coins}"
+
+#: web/field/bag.js
+msgid "香饵 {bait}"
+msgstr "Bait {bait}"
+
+#: web/field/bag.js
+msgid "睡到早上"
+msgstr "Sleep till morning"
+
+#: web/field/bag.js
+msgid "等到夜里"
+msgstr "Wait for night"
+
+#: web/field/bag.js
+msgid "{name}，剩余 {count} 个；切换球"
+msgstr "{name}, {count} left. Switch ball"
+
+#: web/field/battle_bar.js
+msgid "馆主战"
+msgstr "Gym battle"
+
+#: web/field/battle_bar.js
+msgid "无法撤退"
+msgstr "No retreat"
+
+#: web/field/battle_bar.js
+msgid "撤退（{key}）"
+msgstr "Retreat ({key})"
+
+#: web/field/battle_bar.js
+msgid "手柄 Start"
+msgstr "Start button"
+
+#: web/field/battle_bar.js
+msgid "撤退"
+msgstr "Retreat"
+
+#: web/field/battle_bar.js
+msgid "{wallet} 金币"
+msgstr "{wallet} {wallet|coin|coins}"
+
+#: web/field/battle_bar.js
+msgid "第二阶段"
+msgstr "Phase two"
+
+#: web/field/battle_bar.js
+msgid "护盾与绝招"
+msgstr "Shield and ultimate"
+
+#: web/field/battle_bar.js
+msgid "双人协作"
+msgstr "Team battle"
+
+#: web/field/battle_bar.js
+msgid "体力 {hp}%"
+msgstr "HP {hp}%"
+
+#: web/field/context.js
+msgid "远方"
+msgstr "Far away"
+
+#: web/field/context.js
+msgid "弱"
+msgstr "Easy"
+
+#: web/field/context.js
+msgid "中"
+msgstr "Even"
+
+#: web/field/context.js
+msgid "强"
+msgstr "Hard"
+
+#: web/field/context.js
+msgid "道馆"
+msgstr "Gym"
+
+#: web/field/context.js
+msgid "霸主"
+msgstr "Boss"
+
+#: web/field/context.js
+msgid "传说"
+msgstr "Legend"
+
+#: web/field/context.js
+msgid "往事"
+msgstr "Memory"
+
+#: web/field/context.js
+msgid "车站"
+msgstr "Station"
+
+#: web/field/creature_card.js web/game/companions.js
+msgid "超能"
+msgstr "Psychic"
+
+#: web/field/creature_card.js
+msgid "属性"
+msgstr "Type"
+
+#: web/field/creature_card.js
+msgid "体力"
+msgstr "HP"
+
+#: web/field/creature_card.js
+msgid "攻击"
+msgstr "Attack"
+
+#: web/field/creature_card.js
+msgid "防御"
+msgstr "Defense"
+
+#: web/field/crew.js
+msgid "同行伙伴"
+msgstr "Partners"
+
+#: web/field/crew.js web/game/companions.js
+msgid "满级"
+msgstr "Max level"
+
+#: web/field/crew.js
+msgid "随行中"
+msgstr "Following you"
+
+#: web/field/crew.js
+msgid "随行"
+msgstr "Following"
+
+#: web/field/crew.js
+msgid "{name} 升到 Lv.{level}"
+msgstr "{name} grew to Lv. {level}"
+
+#: web/field/crew.js
+msgid "{names}！"
+msgstr "{names}!"
+
+#: web/field/crew.js
+msgid "队伍各得 {gained} 点经验。"
+msgstr "Your team gained {gained} EXP each."
+
+#: web/field/crew.js
+msgid "队伍已到等级上限，没有获得经验。"
+msgstr "Your team is at the level cap and gained no EXP."
+
+#: web/field/crew.js
+msgid "最初的伙伴"
+msgstr "Your first partner"
+
+#: web/field/crew.js
+msgid "{count}% 体型"
+msgstr "{count}% size"
+
+#: web/field/crew.js
+msgid "最终进化后解锁绝招"
+msgstr "The ultimate unlocks at its final stage"
+
+#: web/field/crew.js
+msgid "异色伙伴"
+msgstr "shiny partners"
+
+#: web/field/crew.js
+msgid "Lv.{level} 以上的伙伴"
+msgstr "partners of Lv. {level} or higher"
+
+#: web/field/crew.js
+msgid "正在估算队伍能拿到的经验…"
+msgstr "Working out how much EXP your team will get..."
+
+#: web/field/crew.js
+msgid "留在队伍里的伙伴会获得经验："
+msgstr "The partners who stay on your team will gain EXP:"
+
+#: web/field/crew.js web/game/result_screen.js web/shop.js
+msgid "已到上限"
+msgstr "At the cap"
+
+#: web/field/crew.js
+msgid "要进化了！"
+msgstr "About to evolve!"
+
+#: web/field/crew.js web/field/reward.js web/game/result_screen.js
+msgid "金币 +{coins}"
+msgstr "+{coins} {coins|coin|coins}"
+
+#: web/field/crew.js
+msgid "放生 {count} 只伙伴？"
+msgstr "Release {count} {count|partner|partners}?"
+
+#: web/field/crew.js
+msgid "放生 {name}？"
+msgstr "Release {name}?"
+
+#: web/field/crew.js
+msgid "放生后它们会回到原野，不能再找回来。图鉴里的收服记录会留着。"
+msgstr "They will return to the wild, and you can't call them back. Your partner book will still remember them."
+
+#: web/field/crew.js
+msgid "其中有{names}。真的要放生吗？再按一次「确定放生」。"
+msgstr "This includes {names}. Really let them go? Press \"Yes, release\" once more."
+
+#: web/field/crew.js
+msgid "{one}和{two}"
+msgstr "{one} and {two}"
+
+#: web/field/crew.js
+msgid "确定放生"
+msgstr "Yes, release"
+
+#: web/field/crew.js
+msgid "放生"
+msgstr "Release"
+
+#: web/field.js web/field/crew.js web/game/settings.js
+msgid "取消"
+msgstr "Cancel"
+
+#: web/field/crew.js
+msgid "点一下勾选，再点一下取消"
+msgstr "Tap to select, tap again to deselect"
+
+#: web/field/crew.js
+msgid "一次最多放生 {max} 只，先取消一只再选"
+msgstr "You can release {max} at a time. Deselect one first"
+
+#: web/field/crew.js
+msgid "收服 {count}"
+msgstr "Caught {count}"
+
+#: web/field/crew.js
+msgid "放生 {gone}"
+msgstr "Released {gone}"
+
+#: web/field/crew.js
+msgid "队伍 {count}/6"
+msgstr "Team {count}/6"
+
+#: web/field/crew.js
+msgid "电脑箱 {count}"
+msgstr "Box {count}"
+
+#: web/field/crew.js
+msgid "和{name}换位：选另一只伙伴"
+msgstr "Swap {name} with whom?"
+
+#: web/field/crew.js
+msgid "队伍满了，让{name}换下谁？被换下的会回到电脑箱"
+msgstr "Your team is full. Who makes room for {name}? They will go to the box"
+
+#: web/field/crew.js
+msgid "已选"
+msgstr "Selected"
+
+#: web/field/crew.js
+msgid "选重复的"
+msgstr "Select doubles"
+
+#: web/field/crew.js
+msgid "放生所选"
+msgstr "Release selected"
+
+#: web/field/crew.js
+msgid "每种留一只；更强的、异色和高等级的没有选"
+msgstr "One of each kind stays. Stronger, shiny and high-level ones are not selected"
+
+#: web/field/crew.js
+msgid "电脑箱里的伙伴都不能放生：初始、结缘和传说的伙伴会一直留着。"
+msgstr "Nobody in the box can be released. First partners, bonded partners and legends always stay with you."
+
+#: web/field/crew.js
+msgid "多选放生"
+msgstr "Release several"
+
+#: web/field/crew.js
+msgid "队伍满员后，新伙伴会来到这里。"
+msgstr "When your team is full, new partners come here."
+
+#: web/field/crew.js
+msgid "出战"
+msgstr "In battle"
+
+#: web/field/crew.js
+msgid "招式"
+msgstr "Moves"
+
+#: web/field/crew.js
+msgid "换位"
+msgstr "Swap"
+
+#: web/field/crew.js
+msgid "设为随行"
+msgstr "Follow me"
+
+#: web/field/crew.js
+msgid "寄存"
+msgstr "To the box"
+
+#: web/field/crew.js
+msgid "入队"
+msgstr "Join team"
+
+#: web/field/crew.js
+msgid "换下谁"
+msgstr "choose who leaves"
+
+#: web/field/crew.js
+msgid "队伍里至少要留一只"
+msgstr "At least one partner must stay on the team"
+
+#: web/field/crew.js
+msgid "上移"
+msgstr "Move up"
+
+#: web/field/crew.js
+msgid "下移"
+msgstr "Move down"
+
+#: web/field/crew.js
+msgid "关闭"
+msgstr "Close"
+
+#: web/field.js web/field/dialogue.js web/game/lobby.js web/game/panels.js web/talk.js
+msgid "返回"
+msgstr "Back"
+
+#: web/field/dialogue.js
+msgid "稍后再说"
+msgstr "Maybe later"
+
+#: web/field/dialogue.js
+msgid "结束对话"
+msgstr "Goodbye"
+
+#: web/field/dialogue.js
+msgid "开始对战"
+msgstr "Start battle"
+
+#: web/field/dialogue.js web/game/result_screen.js
+msgid "继续 ›"
+msgstr "Continue ›"
+
+#: web/field/guide.js
+msgid "就在这一带。"
+msgstr "It's right around here."
+
+#: web/field/guide.js
+msgid "在{place}。"
+msgstr "It's in {place}."
+
+#: web/field/guide.js
+msgid "可以从「{name}」过去。"
+msgstr "You can get there by way of {name}."
+
+#: web/field/guide.js
+msgid "可以去挑战{name}。"
+msgstr "You could challenge {name}."
+
+#: web/field/guide.js
+msgid "可以去看看{name}。"
+msgstr "Next stop: {name}."
+
+#: web/field/guide.js
+msgid "退潮"
+msgstr "low tide"
+
+#: web/field/guide.js
+msgid "涨潮"
+msgstr "high tide"
+
+#: web/field/guide.js
+msgid "下一步"
+msgstr "Next"
+
+#: web/field/guide.js
+msgid "附近"
+msgstr "Nearby"
+
+#: web/field/guide.js
+msgid "同行"
+msgstr "Friends"
+
+#: web/field/guide.js
+msgid "人物"
+msgstr "People"
+
+#: web/field/guide.js
+msgid "坐骑"
+msgstr "Rides"
+
+#: web/field/guide.js
+msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"
+msgstr "This journey pauses here for now. The road ahead is still being built. Until it's done, take the little train, go fishing, ride a partner out to sea, or visit the people you've met."
+
+#: web/field/guide.js
+msgid "{d} 步"
+msgstr "{d} {d|step|steps}"
+
+#: web/field/guide.js
+msgid "追踪中"
+msgstr "Tracking"
+
+#: web/field/guide.js
+msgid "就在这附近"
+msgstr "Right around here"
+
+#: web/field/guide.js
+msgid "自己找 ›"
+msgstr "Look around ›"
+
+#: web/field/guide.js
+msgid "这一带没看到明显的动静。留意地上的足迹。"
+msgstr "Nothing obvious around here. Keep an eye out for footprints."
+
+#: web/field/guide.js
+msgid "看看屋内的陈设，或出门继续探索。"
+msgstr "Look around the room, or head outside and explore."
+
+#: web/field/guide.js
+msgid "四处找找有没有痕迹"
+msgstr "Search for tracks"
+
+#: web/field/guide.js
+msgid "在雾里走散了"
+msgstr "Lost in the mist"
+
+#: web/field/guide.js
+msgid "AI 同行"
+msgstr "AI friend"
+
+#: web/field/guide.js web/game/connection.js
+msgid "在线"
+msgstr "Online"
+
+#: web/field/guide.js
+msgid "发起劲敌对战"
+msgstr "Rival battle!"
+
+#: web/field/guide.js
+msgid "劲敌战 {duels} 场"
+msgstr "{duels} rival {duels|battle|battles}"
+
+#: web/field/guide.js
+msgid "{wins} 胜"
+msgstr "{wins} {wins|win|wins}"
+
+#: web/field/guide.js
+msgid "{losses} 负"
+msgstr "{losses} {losses|loss|losses}"
+
+#: web/field/guide.js
+msgid "标记这里"
+msgstr "Mark this spot"
+
+#: web/field/guide.js
+msgid "分享线索"
+msgstr "Share a clue"
+
+#: web/field/guide.js
+msgid "好友标记"
+msgstr "Friend's mark"
+
+#: web/field/guide.js
+msgid "好友发现"
+msgstr "Friend's find"
+
+#: web/field/guide.js
+msgid "纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。"
+msgstr "Your album was inside the journal, so it's gone too. Find Shade to get it back, or leave the area and it will fly home by itself."
+
+#: web/field/guide.js
+msgid "和电龙的合照"
+msgstr "A photo with Ampharos"
+
+#: web/field/guide.js
+msgid "灯塔下"
+msgstr "Below the lighthouse"
+
+#: web/field/guide.js
+msgid "出发那天"
+msgstr "The day we left"
+
+#: web/field/guide.js
+msgid "{seen} / {all} 区域"
+msgstr "{seen} / {all} areas"
+
+#: web/field/guide.js
+msgid "{battles} 场战斗"
+msgstr "{battles} {battles|battle|battles}"
+
+#: web/field/guide.js
+msgid "{coops} 次合作"
+msgstr "{coops} team {coops|battle|battles}"
+
+#: web/field/guide.js
+msgid "{rescues} 次救援"
+msgstr "{rescues} {rescues|rescue|rescues}"
+
+#: web/field/guide.js
+msgid "自动存档"
+msgstr "Saved automatically"
+
+#: web/field/guide.js
+msgid "原设备可继续"
+msgstr "You can continue on this device"
+
+#: web/field/guide.js
+msgid "存档暂不可用"
+msgstr "Saving is not available right now"
+
+#: web/field/minimap.js
+msgid "区域地图"
+msgstr "Area map"
+
+#: web/field/minimap.js web/signs.js
+msgid "当前位置"
+msgstr "You are here"
+
+#: web/field/minimap.js
+msgid "选择已解锁地点飞行"
+msgstr "Choose an unlocked place to fly to"
+
+#: web/field/minimap.js web/field/nearby.js
+msgid "快速旅行"
+msgstr "Fast travel"
+
+#: web/field/minimap.js
+msgid "快速旅行已解锁"
+msgstr "Fast travel unlocked"
+
+#: web/field/minimap.js
+msgid "此地点已加入快速旅行列表。"
+msgstr "This place is now on your fast travel list."
+
+#: web/field/minimap.js
+msgid "确认"
+msgstr "OK"
+
+#: web/field/nearby.js
+msgid "投球 {rate}%"
+msgstr "Throw {rate}%"
+
+#: web/field/nearby.js
+msgid "靠近投球"
+msgstr "Get closer to throw"
+
+#: web/field/nearby.js
+msgid "好友的"
+msgstr "Your friend's"
+
+#: web/field/nearby.js
+msgid "{down}秒"
+msgstr "{down}s"
+
+#: web/field/nearby.js
+msgid "靠近"
+msgstr "Get closer"
+
+#: web/field/nearby.js
+msgid "钓上岸"
+msgstr "Landed"
+
+#: web/field.js web/field/nearby.js
+msgid "潜行"
+msgstr "Sneak"
+
+#: web/field/nearby.js
+msgid "背后"
+msgstr "From behind"
+
+#: web/field/nearby.js
+msgid "快速旅行石碑"
+msgstr "Travel stone"
+
+#: web/field/nearby.js
+msgid "解锁"
+msgstr "Unlock"
+
+#: web/field/nearby.js
+msgid "买东西"
+msgstr "Buy something"
+
+#: web/field/nearby.js
+msgid "前面还在修路"
+msgstr "Road works ahead"
+
+#: web/field/nearby.js web/mounts.js
+msgid "看看"
+msgstr "Look"
+
+#: web/field/nearby.js
+msgid "亮光"
+msgstr "Glimmer"
+
+#: web/field/nearby.js
+msgid "石块"
+msgstr "Rock"
+
+#: web/field/nearby.js
+msgid "熔岩"
+msgstr "Lava"
+
+#: web/field/reward.js
+msgid "普通伙伴"
+msgstr "Common partner"
+
+#: web/field/reward.js
+msgid "稀有伙伴"
+msgstr "Rare partner"
+
+#: web/field/reward.js
+msgid "非常稀有伙伴"
+msgstr "Very rare partner"
+
+#: web/field/reward.js
+msgid "传说伙伴"
+msgstr "Legendary partner"
+
+#: web/field/reward.js
+msgid "梦幻伙伴"
+msgstr "Mythical partner"
+
+#: web/field/reward.js
+msgid "点击或回车继续"
+msgstr "Tap or press Enter"
+
+#: web/field/reward.js web/game/controller.js
+msgid "{key} 继续"
+msgstr "{key} Continue"
+
+#: web/field/reward.js
+msgid "得到了 {name}！"
+msgstr "You got {name}!"
+
+#: web/field/reward.js
+msgid "收服了 {name}！"
+msgstr "You caught {name}!"
+
+#: web/field/reward.js
+msgid "队伍已满"
+msgstr "Team full"
+
+#: web/field/reward.js
+msgid "已自动送入电脑箱"
+msgstr "Sent to the box"
+
+#: web/field/reward.js
+msgid "加入了队伍"
+msgstr "Joined your team"
+
+#: web/field/reward.js
+msgid "✦ 闪光伙伴 ✦"
+msgstr "✦ Shiny partner ✦"
+
+#: web/field/reward.js
+msgid "你的第一只伙伴！"
+msgstr "Your very first partner!"
+
+#: web/field/reward.js
+msgid "伙伴册 +1"
+msgstr "New in your partner book"
+
+#: web/field/speaker.js
+msgid "你"
+msgstr "You"
+
+#: web/field.js
+msgid "地图载入中断，正在重试"
+msgstr "The map stopped loading. Trying again"
+
+#: web/field.js
+msgid "好友想休息到 {invitation} 点"
+msgstr "Your friend wants to rest until {invitation}:00"
+
+#: web/field.js
+msgid "和好友选同一时间就能一起休息。"
+msgstr "Pick the same time as your friend to rest together."
+
+#: web/field.js
+msgid "剩余 {coins} 金币"
+msgstr "{coins} {coins|coin|coins} left"
+
+#: web/field.js
+msgid "零钱不足"
+msgstr "Not enough coins"
+
+#: web/field.js web/shop.js
+msgid "购买"
+msgstr "Buy"
+
+#: web/field.js
+msgid "{cost} 金币"
+msgstr "{cost} {cost|coin|coins}"
+
+#: web/field.js
+msgid "背包"
+msgstr "Bag"
+
+#: web/field.js
+msgid "衣柜"
+msgstr "Wardrobe"
+
+#: web/field.js
+msgid "队伍"
+msgstr "Team"
+
+#: web/field.js
+msgid "手记"
+msgstr "Journal"
+
+#: web/field.js
+msgid "地图"
+msgstr "Map"
+
+#: web/field.js web/game/settings.js
+msgid "设置"
+msgstr "Settings"
+
+#: web/field.js web/gyms.js
+msgid "菜单"
+msgstr "Menu"
+
+#: web/field.js
+msgid "手记（J）"
+msgstr "Journal (J)"
+
+#: web/field.js
+msgid "切换球"
+msgstr "Switch ball"
+
+#: web/field.js
+msgid "接受"
+msgstr "Accept"
+
+#: web/field.js
+msgid "婉拒"
+msgstr "No thanks"
+
+#: web/field.js
+msgid "Y 加入战斗"
+msgstr "Y Join battle"
+
+#: web/field.js
+msgid "剪线"
+msgstr "Cut line"
+
+#: web/field.js
+msgid "挑战"
+msgstr "Battle"
+
+#: web/field.js web/shop.js
+msgid "投球"
+msgstr "Throw"
+
+#: web/field.js
+msgid "照片"
+msgstr "Photo"
+
+#: web/field.js
+msgid "剧情对话"
+msgstr "Story dialogue"
+
+#: web/field.js
+msgid "菜单分页"
+msgstr "Menu pages"
+
+#: web/field.js
+msgid "加入战斗"
+msgstr "Join battle"
+
+#: web/field.js
+msgid "潜行中"
+msgstr "Sneaking"
+
+#: web/field.js
+msgid "没球了"
+msgstr "No balls left"
+
+#: web/field.js
+msgid "趴下了"
+msgstr "Down"
+
+#: web/field.js
+msgid "精灵球用完了"
+msgstr "You're out of Poké Balls"
+
+#: web/field.js
+msgid "{name} 挣脱了！再投一次"
+msgstr "{name} broke free! Throw again"
+
+#: web/field.js
+msgid "{name} 挣脱了！先对战"
+msgstr "{name} broke free! Battle it first"
+
+#: web/field.js
+msgid "馆主战无法撤退。落败会扣除一半金币。"
+msgstr "You can't retreat from a gym leader. If you lose, you pay half your coins."
+
+#: web/field.js
+msgid "对战信息"
+msgstr "About this battle"
+
+#: web/field.js
+msgid "等待回应"
+msgstr "Waiting for an answer"
+
+#: web/fishing.js
+msgid "拉住了！"
+msgstr "Got it!"
+
+#: web/fishing.js
+msgid "按错键了"
+msgstr "Wrong key"
+
+#: web/fishing.js
+msgid "咬钩了！提竿"
+msgstr "A bite! Reel in"
+
+#: web/fishing.js
+msgid "浮漂动了……别急"
+msgstr "The float moved... wait"
+
+#: web/fishing.js
+msgid "普通竿"
+msgstr "Plain rod"
+
+#: web/fishing.js
+msgid "等浮漂猛沉"
+msgstr "Wait for the float to sink"
+
+#: web/fishing.js
+msgid "收线"
+msgstr "Reel in"
+
+#: web/fishing.js
+msgid "按 {key}"
+msgstr "Press {key}"
+
+#: web/fishing.js
+msgid "可容错一次"
+msgstr "One slip allowed"
+
+#: web/fishing.js
+msgid "最后一次机会"
+msgstr "Last chance"
+
+#: web/fishing.js
+msgid "金"
+msgstr "C"
+
+#: web/fishing.js
+msgid "饵"
+msgstr "B"
+
+#: web/fishing.js
+msgid "包"
+msgstr "B"
+
+#: web/fishing.js
+msgid "球"
+msgstr "P"
+
+#: web/fishing.js
+msgid "普通"
+msgstr "Common"
+
+#: web/fishing.js
+msgid "非常稀有"
+msgstr "Very rare"
+
+#: web/fishing.js
+msgid "钓到了东西！"
+msgstr "You fished something up!"
+
+#: web/fishing.js
+msgid "上钩了！{name}被拽上了岸"
+msgstr "Hooked! {name} was pulled ashore"
+
+#: web/fishing.js
+msgid "{name}扑通一声跳回水里"
+msgstr "{name} splashed back into the water"
+
+#: web/game/arena.js
+msgid "结算中…"
+msgstr "Finishing up..."
+
+#: web/game/arena.js
+msgid "声音已开启"
+msgstr "Sound is on"
+
+#: web/game/arena.js
+msgid "声音已关闭"
+msgstr "Sound is off"
+
+#: web/game/arena.js
+msgid "准备"
+msgstr "Ready"
+
+#: web/game/arena.js
+msgid "正在同步双方阵容…"
+msgstr "Setting up both teams..."
+
+#: web/game/arena.js
+msgid "加载失败，刷新可重连"
+msgstr "Loading failed. Refresh to reconnect"
+
+#: web/game/arena.js
+msgid "正在载入战场…"
+msgstr "Loading the arena..."
+
+#: web/game/arena.js
+msgid "等好友载入战场…"
+msgstr "Waiting for your friend to load..."
+
+#: web/game/arena.js
+msgid "E / Q / F / R 出牌"
+msgstr "E / Q / F / R Play cards"
+
+#: web/game/arena.js
+msgid "空格 绝招"
+msgstr "Space Ultimate"
+
+#: web/game/companions.js
+msgid "冒险纪念册"
+msgstr "Adventure album"
+
+#: web/game/companions.js
+msgid "上一段旅程"
+msgstr "Earlier journey"
+
+#: web/game/companions.js
+msgid "下一段旅程"
+msgstr "Later journey"
+
+#: web/game/companions.js
+msgid "{one} 和 {two}"
+msgstr "{one} and {two}"
+
+#: web/game/companions.js
+msgid "第一场对战"
+msgstr "First battle"
+
+#: web/game/companions.js
+msgid "{name}胜出"
+msgstr "{name} won"
+
+#: web/game/companions.js
+msgid "一起完成了 {count} 场对战"
+msgstr "Finished {count} {count|battle|battles} together"
+
+#: web/game/companions.js
+msgid "栗子搬进了阿枫的小院。"
+msgstr "Chestnut moved into Rowan's little yard."
+
+#: web/game/companions.js
+msgid "栗子跟着{name}出发了。"
+msgstr "Chestnut set off with {name}."
+
+#: web/game/companions.js
+msgid "距 Lv.{level} 还差 {next} EXP"
+msgstr "{next} EXP to Lv. {level}"
+
+#: web/game/companions.js web/game/title.js
+msgid "伙伴册"
+msgstr "Partner book"
+
+#: web/game/companions.js
+msgid "还没有同行过的伙伴"
+msgstr "You haven't travelled together yet"
+
+#: web/game/companions.js
+msgid "{name}经验"
+msgstr "{name}'s EXP"
+
+#: web/game/connection.js
+msgid "返回标题？"
+msgstr "Back to the title?"
+
+#: web/game/connection.js web/game/settings.js
+msgid "确认离开"
+msgstr "Yes, leave"
+
+#: web/game/connection.js
+msgid "邀请码 {code}"
+msgstr "Invite code {code}"
+
+#: web/game/connection.js
+msgid "复制好友链接"
+msgstr "Copy link for a friend"
+
+#: web/game/connection.js web/game/settings.js
+msgid "返回标题"
+msgstr "Back to title"
+
+#: web/game/connection.js
+msgid "正在连接冒险房间…"
+msgstr "Connecting to your adventure..."
+
+#: web/game/connection.js
+msgid "部分伙伴图像加载失败"
+msgstr "Some partner pictures didn't load"
+
+#: web/game/connection.js
+msgid "好友暂时离线，冒险已暂停"
+msgstr "Your friend is offline for a moment. The adventure is paused"
+
+#: web/game/connection.js
+msgid "这个角色已在另一窗口打开"
+msgstr "This trainer is open in another window"
+
+#: web/game/connection.js
+msgid "没有连上服务器，请重试"
+msgstr "Couldn't reach the server. Please try again"
+
+#: web/game/connection.js
+msgid "网络中断，正在重连…"
+msgstr "Connection lost. Reconnecting..."
+
+#: web/game/connection.js
+msgid "正在尝试局域网直连…"
+msgstr "Trying a direct local connection..."
+
+#: web/game/connection.js
+msgid "双方已通过局域网直连"
+msgstr "You're both connected directly"
+
+#: web/game/connection.js
+msgid "已通过局域网直连"
+msgstr "Connected directly"
+
+#: web/game/connection.js
+msgid "在线连接"
+msgstr "Connected online"
+
+#: web/game/connection.js
+msgid "我方{mine}"
+msgstr "You: {mine}"
+
+#: web/game/connection.js
+msgid "好友{theirs}"
+msgstr "Friend: {theirs}"
+
+#: web/game/connection.js web/game/lobby.js
+msgid "局域网"
+msgstr "local network"
+
+#: web/game/controller.js
+msgid "左摇杆移动"
+msgstr "Left stick Move"
+
+#: web/game/controller.js
+msgid "A 动作"
+msgstr "A Act"
+
+#: web/game/controller.js
+msgid "B 返回"
+msgstr "B Back"
+
+#: web/game/controller.js
+msgid "X 副键"
+msgstr "X Second action"
+
+#: web/game/controller.js
+msgid "Y 手记/接受邀请"
+msgstr "Y Journal / accept invite"
+
+#: web/game/controller.js
+msgid "LB 潜行"
+msgstr "LB Sneak"
+
+#: web/game/controller.js
+msgid "RB 换球"
+msgstr "RB Switch ball"
+
+#: web/game/controller.js
+msgid "L3 菜单"
+msgstr "L3 Menu"
+
+#: web/game/controller.js
+msgid "✛ 选择"
+msgstr "✛ Choose"
+
+#: web/game/controller.js
+msgid "A 确认"
+msgstr "A OK"
+
+#: web/game/controller.js
+msgid "{names} 出牌"
+msgstr "{names} Play cards"
+
+#: web/game/controller.js
+msgid "{key} 绝招"
+msgstr "{key} Ultimate"
+
+#: web/game/controller.js
+msgid "{key} 撤退"
+msgstr "{key} Retreat"
+
+#: web/game/invite.js
+msgid "已复制邀请链接"
+msgstr "Invite link copied"
+
+#: web/game/invite.js web/game/lobby.js
+msgid "复制邀请链接"
+msgstr "Copy invite link"
+
+#: web/game/invite.js
+msgid "扫码加入本房间"
+msgstr "Scan to join this room"
+
+#: web/game/invite.js
+msgid "同一 Wi-Fi 扫码加入"
+msgstr "On the same Wi-Fi? Scan to join"
+
+#: web/game/language_choice.js web/game/settings.js
+msgid "语言"
+msgstr "Language"
+
+#: web/game/lobby.js
+msgid "扫码邀请"
+msgstr "Show QR code"
+
+#: web/game/lobby.js
+msgid "复制链接"
+msgstr "Copy link"
+
+#: web/game/lobby.js
+msgid "选择训练家"
+msgstr "Choose your trainer"
+
+#: web/game/lobby.js web/game/title.js
+msgid "单人冒险"
+msgstr "Solo Adventure"
+
+#: web/game/lobby.js web/game/title.js web/modes.js
+msgid "好友联机"
+msgstr "Play with a Friend"
+
+#: web/game/lobby.js
+msgid "女性形象"
+msgstr "Girl"
+
+#: web/game/lobby.js
+msgid "男性形象"
+msgstr "Boy"
+
+#: web/game/lobby.js
+msgid "你的名字"
+msgstr "Your name"
+
+#: web/game/lobby.js
+msgid "随机名字"
+msgstr "Random name"
+
+#: web/game/lobby.js
+msgid "AI 同伴会一路跟着你，一起打野外战斗和道馆"
+msgstr "An AI friend comes along and helps you in battle"
+
+#: web/game/lobby.js
+msgid "等待好友加入…"
+msgstr "Waiting for your friend to join..."
+
+#: web/game/lobby.js
+msgid "等待对方重新连接"
+msgstr "Waiting for your friend to reconnect"
+
+#: web/game/lobby.js
+msgid "{name} 已经准备好"
+msgstr "{name} is ready"
+
+#: web/game/lobby.js
+msgid "好友正在选择角色"
+msgstr "Your friend is choosing a trainer"
+
+#: web/game/lobby.js
+msgid "取消准备"
+msgstr "Not ready yet"
+
+#: web/game/lobby.js
+msgid "双人准备"
+msgstr "Ready together"
+
+#: web/game/lobby.js
+msgid "准备出发"
+msgstr "Ready to go"
+
+#: web/game/lobby.js
+msgid "出发"
+msgstr "Set off"
+
+#: web/game/lobby.js
+msgid "开始单人"
+msgstr "Start solo"
+
+#: web/game/lobby.js
+msgid "房间码"
+msgstr "Room code"
+
+#: web/game/lobby.js
+msgid "取一个 1 至 8 字的名字吧"
+msgstr "Pick a name of 1 to 8 letters"
+
+#: web/game/partner_picker.js
+msgid "选一只同行的伙伴"
+msgstr "Choose your first partner"
+
+#: web/game/partner_picker.js
+msgid "确定"
+msgstr "OK"
+
+#: web/game/partner_picker.js
+msgid "等待{name}…"
+msgstr "Waiting for {name}..."
+
+#: web/game/partner_picker.js
+msgid "重新选择"
+msgstr "Choose again"
+
+#: web/game/partner_picker.js
+msgid "就选{name}"
+msgstr "I choose {name}"
+
+#: web/game/result_screen.js
+msgid "上场"
+msgstr "Fought"
+
+#: web/game/result_screen.js
+msgid "跟队"
+msgstr "Came along"
+
+#: web/game/result_screen.js
+msgid "{name}的经验"
+msgstr "{name}'s EXP"
+
+#: web/game/result_screen.js
+msgid "击败了{name}"
+msgstr "You beat {name}"
+
+#: web/game/result_screen.js
+msgid "收服了{name}"
+msgstr "You caught {name}"
+
+#: web/game/result_screen.js
+msgid "败给了{name}"
+msgstr "You lost to {name}"
+
+#: web/game/result_screen.js
+msgid "对手是{name}"
+msgstr "You faced {name}"
+
+#: web/game/result_screen.js
+msgid "战斗连接中断"
+msgstr "The battle was disconnected"
+
+#: web/game/result_screen.js
+msgid "击退了{name}"
+msgstr "You drove off {name}"
+
+#: web/game/result_screen.js
+msgid "胜利！"
+msgstr "Victory!"
+
+#: web/game/result_screen.js
+msgid "收服成功！"
+msgstr "Caught!"
+
+#: web/game/result_screen.js
+msgid "击退！"
+msgstr "Driven off!"
+
+#: web/game/result_screen.js
+msgid "补给 +1 球"
+msgstr "+1 ball"
+
+#: web/game/result_screen.js
+msgid "余额 {wallet} 金币"
+msgstr "You have {wallet} {wallet|coin|coins}"
+
+#: web/game/result_screen.js
+msgid "获得徽章"
+msgstr "Badge earned"
+
+#: web/game/result_screen.js
+msgid "已收服"
+msgstr "Caught"
+
+#: web/game/result_screen.js
+msgid "队伍已满，已自动送入电脑箱"
+msgstr "Your team is full, so it went to the box"
+
+#: web/game/result_screen.js
+msgid "加入队伍"
+msgstr "Joined your team"
+
+#: web/game/result_screen.js
+msgid "{name}没力气了，浮在水面上。点「继续探索」后 {down} 秒内投球，比平时好抓得多。"
+msgstr "{name} is worn out and floating on the water. Press \"Keep exploring\" and throw a ball within {down} seconds. It's much easier now."
+
+#: web/game/result_screen.js
+msgid "{name}趴在地上了。点「继续探索」后 {down} 秒内投球，比平时好抓得多。"
+msgstr "{name} is lying on the ground. Press \"Keep exploring\" and throw a ball within {down} seconds. It's much easier now."
+
+#: web/game/result_screen.js
+msgid "落败扣款"
+msgstr "Lost"
+
+#: web/game/result_screen.js
+msgid "−{coinsLost} 金币"
+msgstr "−{coinsLost} {coinsLost|coin|coins}"
+
+#: web/game/result_screen.js
+msgid "继续探索"
+msgstr "Keep exploring"
+
+#: web/game/result_screen.js
+msgid "即将进化！"
+msgstr "About to evolve!"
+
+#: web/game/result_screen.js
+msgid "等级提升！"
+msgstr "Level up!"
+
+#: web/game/result_screen.js
+msgid "快进 ›"
+msgstr "Skip ›"
+
+#: web/game/result_screen.js
+msgid "伙伴图像加载失败"
+msgstr "Partner pictures didn't load"
+
+#: web/game/settings.js
+msgid "声音"
+msgstr "Sound"
+
+#: web/game/settings.js web/game/tv_mode.js
+msgid "开"
+msgstr "On"
+
+#: web/game/settings.js web/game/tv_mode.js
+msgid "关"
+msgstr "Off"
+
+#: web/game/settings.js
+msgid "音量"
+msgstr "Volume"
+
+#: web/game/settings.js
+msgid "音量减小"
+msgstr "Volume down"
+
+#: web/game/settings.js
+msgid "音量增大"
+msgstr "Volume up"
+
+#: web/game/settings.js
+msgid "显示"
+msgstr "Display"
+
+#: web/game/settings.js
+msgid "电视模式"
+msgstr "TV mode"
+
+#: web/game/settings.js
+msgid "冒险"
+msgstr "Adventure"
+
+#: web/game/settings.js
+msgid "返回标题画面"
+msgstr "Return to the title screen"
+
+#: web/game/settings.js
+msgid "结束本地双人冒险并返回标题？"
+msgstr "Leave this shared adventure and return to the title?"
+
+#: web/game/settings.js
+msgid "结束冒险并返回标题？"
+msgstr "Leave this adventure and return to the title?"
+
+#: web/game/sound.js
+msgid "音乐 开"
+msgstr "Music on"
+
+#: web/game/sound.js web/index.html
+msgid "音乐 关"
+msgstr "Music off"
+
+#: web/game/title.js
+msgid "局域网直连"
+msgstr "Direct local play"
+
+#: web/game/title.js
+msgid "同一 Wi-Fi 下可扫码或凭邀请码加入。请保持主机运行。"
+msgstr "Friends on the same Wi-Fi can scan the code or type the invite code. Keep this computer running."
+
+#: web/game/title.js
+msgid "局域网优先"
+msgstr "Local network first"
+
+#: web/game/title.js
+msgid "连上主机所在的 Wi-Fi，允许浏览器访问本地网络。无法直连时自动切回在线连接。"
+msgstr "Join the Wi-Fi of the hosting computer and allow the browser to use the local network. If that doesn't work, the game goes online by itself."
+
+#: web/game/title.js
+msgid "备用入口"
+msgstr "Another way"
+
+#: web/game/title.js
+msgid "独立局域网房间"
+msgstr "Separate local room"
+
+#: web/game/title.js
+msgid "独立房间的邀请码与本页不通用。"
+msgstr "Invite codes from a separate room don't work on this page."
+
+#: web/game/title.js
+msgid "局域网联机"
+msgstr "Local network play"
+
+#: web/game/title.js
+msgid "请连接主机所在的 Wi-Fi。"
+msgstr "Please join the Wi-Fi of the hosting computer."
+
+#: web/game/title.js
+msgid "在这台电脑上打开"
+msgstr "Open on this computer"
+
+#: web/game/title.js
+msgid "加入好友的局域网"
+msgstr "Join a friend's local network"
+
+#: web/game/title.js
+msgid "主机地址或邀请链接"
+msgstr "Host address or invite link"
+
+#: web/game/title.js
+msgid "连接主机"
+msgstr "Connect"
+
+#: web/game/title.js
+msgid "请填写房主显示的局域网地址或完整邀请链接"
+msgstr "Please enter the address or the full invite link shown by the host"
+
+#: web/game/title.js
+msgid "这份存档 2P 进不来。想接着玩：1P 点「离开」→「返回选模式」→「继续冒险」。想两个人同屏：点「离开」后开始新冒险。"
+msgstr "2P can't join this save. To keep playing it, 1P chooses \"Leave\", then \"Change mode\", then \"Continue\". To play on one screen, choose \"Leave\" and start a new adventure."
+
+#: web/game/title.js
+msgid "等 1P 选好存档或开新冒险，这边会自动加入。"
+msgstr "When 1P picks a save or starts a new adventure, this side joins by itself."
+
+#: web/game/title.js
+msgid "插上第二个手柄后按任意键即可接管 2P。"
+msgstr "Plug in a second controller and press any button to play as 2P."
+
+#: web/game/title.js
+msgid "其他存档"
+msgstr "Other saves"
+
+#: web/game/title.js
+msgid "存档"
+msgstr "Saves"
+
+#: web/game/title.js
+msgid "开始新冒险"
+msgstr "New adventure"
+
+#: web/game/title.js
+msgid "返回选模式"
+msgstr "Change mode"
+
+#: web/game/title.js
+msgid "AI 同伴陪你一起"
+msgstr "An AI friend comes along"
+
+#: web/game/title.js
+msgid "一台电脑两个人"
+msgstr "Two players, one computer"
+
+#: web/game/title.js
+msgid "各用各的设备"
+msgstr "Each on your own device"
+
+#: web/game/title.js
+msgid "冒险存档"
+msgstr "Saved adventures"
+
+#: web/game/title.js
+msgid "和不在身边的好友玩：点屏幕顶部菜单「冒险 → 线上冒险」（⌘2），再选好友联机。"
+msgstr "To play with someone far away, choose \"冒险 → 线上冒险\" (⌘2) in the menu at the top of the screen, then Play with a Friend."
+
+#: web/game/title.js
+msgid "创建局域网房间"
+msgstr "Create local room"
+
+#: web/game/title.js
+msgid "创建房间"
+msgstr "Create a room"
+
+#: web/game/title.js
+msgid "好友邀请码"
+msgstr "Friend's code"
+
+#: web/game/title.js
+msgid "邀请码"
+msgstr "Invite code"
+
+#: web/game/title.js
+msgid "加入房间"
+msgstr "Join room"
+
+#: web/game/title.js
+msgid "请填写 8 位邀请码"
+msgstr "Please enter the 8-character invite code"
+
+#: web/game/tv_mode.js
+msgid "自动"
+msgstr "Auto"
+
+#: web/game.js
+msgid "野外对战"
+msgstr "Wild battle"
+
+#: web/game.js
+msgid "素材加载中断"
+msgstr "The game stopped loading"
+
+#: web/game.js
+msgid "重新载入"
+msgstr "Load again"
+
+#: web/index.html
+msgid "自由探索"
+msgstr "Free exploration"
+
+#: web/index.html
+msgid "正在整理背包…"
+msgstr "Packing your bag..."
+
+#: web/index.html
+msgid "离开"
+msgstr "Leave"
+
+#: web/index.html
+msgid "已存档"
+msgstr "Saved"
+
+#: web/index.html
+msgid "冒险地图"
+msgstr "Adventure map"
+
+#: web/life.js
+msgid "第{day}天"
+msgstr "Day {day}"
+
+#: web/modes.js
+msgid "单人"
+msgstr "Solo"
+
+#: web/modes.js
+msgid "键盘 {key} 或手柄 A"
+msgstr "{key} on the keyboard or A on a controller"
+
+#: web/modes.js
+msgid "正在等 {other} 加入…"
+msgstr "Waiting for {other} to join..."
+
+#: web/modes.js
+msgid "等 {other} 按「准备出发」（{how}）"
+msgstr "Waiting for {other} to press \"Ready to go\" ({how})"
+
+#: web/modes.js
+msgid "{other} 准备好了，就等你。"
+msgstr "{other} is ready and waiting for you."
+
+#: web/modes.js
+msgid "按{how} 准备"
+msgstr "Press {how} when you're ready"
+
+#: web/mounts.js
+msgid "水面"
+msgstr "Water"
+
+#: web/mounts.js
+msgid "陆地"
+msgstr "Land"
+
+#: web/mounts.js
+msgid "可骑乘"
+msgstr "Can be ridden"
+
+#: web/mounts.js
+msgid "再一起走 {n} 步，它就肯让你骑了"
+msgstr "Walk {n} more {n|step|steps} together and it will let you ride"
+
+#: web/mounts.js
+msgid "还没有骑过。"
+msgstr "Not ridden yet."
+
+#: web/mounts.js
+msgid "一起跑过 {far} 步"
+msgstr "{far} steps ridden together"
+
+#: web/mounts.js
+msgid "还没有骑过，去试试吧"
+msgstr "Not ridden yet. Give it a try"
+
+#: web/mounts.js
+msgid "铃野的缰绳挂在背包上，结是她爷爷打的。"
+msgstr "Bellamy's reins hang from your bag. Her grandfather tied the knot."
+
+#: web/mounts.js
+msgid "能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。"
+msgstr "When a partner you can ride is on your team, the action button turns into \"Ride\" on open ground and by the water. Press it again to get off."
+
+#: web/mounts.js
+msgid "进化成{form}以后可以骑"
+msgstr "You can ride it once it evolves into {form}"
+
+#: web/mounts.js
+msgid "再一起走一段路，它就肯让你骑了"
+msgstr "Walk a little further together and it will let you ride"
+
+#: web/mounts.js
+msgid "骑上{name}"
+msgstr "Ride {name}"
+
+#: web/mounts.js
+msgid "下马"
+msgstr "Get off"
+
+#: web/mounts.js
+msgid "上岸"
+msgstr "Go ashore"
+
+#: web/mounts.js
+msgid "坐到后面"
+msgstr "Sit behind"
+
+#: web/mounts.js
+msgid "在这里钓鱼"
+msgstr "Fish here"
+
+#: web/mounts.js
+msgid "摸摸{name}"
+msgstr "Pet {name}"
+
+#: web/mounts.js
+msgid "挥挥手"
+msgstr "Wave"
+
+#: web/mounts.js
+msgid "捞起瓶子"
+msgstr "Pick up the bottle"
+
+#: web/mounts.js
+msgid "翻翻浮木"
+msgstr "Search the driftwood"
+
+#: web/mounts.js
+msgid "打开箱子"
+msgstr "Open the crate"
+
+#: web/mounts.js
+msgid "看看贝壳"
+msgstr "Look at the shells"
+
+#: web/mounts.js
+msgid "看看草窝"
+msgstr "Look at the nest"
+
+#: web/pad.js
+msgid "回车"
+msgstr "Enter"
+
+#: web/pad.js
+msgid "空格"
+msgstr "Space"
+
+#: web/popup.js
+msgid "内容分页"
+msgstr "Pages"
+
+#: web/popup.js
+msgid "上一页"
+msgstr "Previous page"
+
+#: web/popup.js
+msgid "下一页"
+msgstr "Next page"
+
+#: web/shared-hand.js
+msgid "能量不足"
+msgstr "Not enough energy"
+
+#: web/shared-hand.js
+msgid "换人冷却"
+msgstr "Swap recharging"
+
+#: web/shared-hand.js
+msgid "伙伴冷却"
+msgstr "Partner recharging"
+
+#: web/shared-hand.js
+msgid "绝招蓄力中"
+msgstr "Ultimate charging"
+
+#: web/shared-hand.js
+msgid "伙伴正在行动"
+msgstr "Partner is busy"
+
+#: web/shared-hand.js
+msgid "伙伴未上场"
+msgstr "Partner isn't out"
+
+#: web/shared-hand.js
+msgid "剩余 {left}"
+msgstr "{left} left"
+
+#: web/shared-hand.js web/world.js
+msgid "队友"
+msgstr "Ally"
+
+#: web/shared-hand.js
+msgid "还剩 {alive}/{total}"
+msgstr "{alive}/{total} left"
+
+#: web/shared-hand.js
+msgid "{name} 体力"
+msgstr "{name}'s HP"
+
+#: web/shared-hand.js
+msgid "手牌"
+msgstr "Hand"
+
+#: web/shared-hand.js
+msgid "◆ 能量 {energy}/{maxEnergy}"
+msgstr "◆ Energy {energy}/{maxEnergy}"
+
+#: web/shared-hand.js
+msgid "出战中"
+msgstr "In battle"
+
+#: web/shared-hand.js
+msgid "已倒下"
+msgstr "Fainted"
+
+#: web/shared-hand.js
+msgid "后备"
+msgstr "Reserve"
+
+#: web/shared-hand.js
+msgid "{key} 可释放"
+msgstr "{key} Ready"
+
+#: web/shared-hand.js
+msgid "预计 {seconds} 秒"
+msgstr "About {seconds}s"
+
+#: web/shared-hand.js
+msgid "等待行动"
+msgstr "Wait for your turn"
+
+#: web/shared-hand.js
+msgid "{title}蓄力"
+msgstr "{title} charging"
+
+#: web/shared-hand.js
+msgid "{cost} 能量"
+msgstr "{cost} energy"
+
+#: web/shared-hand.js
+msgid "暂不可用"
+msgstr "Not available"
+
+#: web/shared-hand.js
+msgid "选择换上谁"
+msgstr "Who goes in?"
+
+#: web/shared-hand.js
+msgid "{key} 取消"
+msgstr "{key} Cancel"
+
+#: web/shared-hand.js
+msgid "‹ › 换一组 {page}/{pages}"
+msgstr "‹ › More {page}/{pages}"
+
+#: web/shop.js
+msgid "挂上"
+msgstr "Wear"
+
+#: web/shop.js
+msgid "打开"
+msgstr "Open"
+
+#: web/shop.js
+msgid "吃一个"
+msgstr "Eat one"
+
+#: web/shop.js
+msgid "抹一点"
+msgstr "Dab on"
+
+#: web/shop.js
+msgid "点燃"
+msgstr "Light"
+
+#: web/shop.js
+msgid "面包"
+msgstr "Bread"
+
+#: web/shop.js
+msgid "香囊"
+msgstr "Sachet"
+
+#: web/shop.js
+msgid "罗盘"
+msgstr "Compass"
+
+#: web/shop.js
+msgid "斗志"
+msgstr "Spirit"
+
+#: web/shop.js
+msgid "伤药"
+msgstr "Salve"
+
+#: web/shop.js
+msgid "需 {need} 徽章"
+msgstr "{need} {need|badge|badges}"
+
+#: web/shop.js
+msgid "已拥有"
+msgstr "Owned"
+
+#: web/shop.js
+msgid "已满"
+msgstr "Full"
+
+#: web/shop.js
+msgid "装不下"
+msgstr "No room"
+
+#: web/shop.js
+msgid "余额不足"
+msgstr "Too costly"
+
+#: web/shop.js
+msgid "已在衣柜"
+msgstr "In your wardrobe"
+
+#: web/shop.js
+msgid "配饰"
+msgstr "Accessory"
+
+#: web/shop.js
+msgid "永久拥有"
+msgstr "yours to keep"
+
+#: web/shop.js
+msgid "服装"
+msgstr "Outfit"
+
+#: web/shop.js
+msgid "持有 {have} / {limit}"
+msgstr "{have} / {limit} owned"
+
+#: web/shop.js
+msgid "省 3 金"
+msgstr "3 coins off"
+
+#: web/shop.js
+msgid "{cost} 金"
+msgstr "{cost} {cost|coin|coins}"
+
+#: web/shop.js
+msgid "今日特价"
+msgstr "Today's deal"
+
+#: web/shop.js
+msgid "{label}{name} ×{qty}，{cost} 金币"
+msgstr "{label} {name} ×{qty}, {cost} {cost|coin|coins}"
+
+#: web/shop.js
+msgid "道具商店"
+msgstr "Item shop"
+
+#: web/shop.js
+msgid "自动用"
+msgstr "Auto"
+
+#: web/shop.js
+msgid "留着"
+msgstr "Keep"
+
+#: web/shop.js
+msgid "{sprint} 秒"
+msgstr "{sprint}s"
+
+#: web/shop.js
+msgid "使用中"
+msgstr "In use"
+
+#: web/shop.js
+msgid "选用"
+msgstr "Use"
+
+#: web/shop.js
+msgid "喂一只"
+msgstr "Feed one"
+
+#: web/shop.js
+msgid "用完了，击败野生伙伴补 1 个。"
+msgstr "All gone. Beat a wild Pokémon to get 1."
+
+#: web/shop.js
+msgid "头饰"
+msgstr "Head"
+
+#: web/shop.js
+msgid "手持"
+msgstr "Hand"
+
+#: web/shop.js
+msgid "盾牌"
+msgstr "Shield"
+
+#: web/shop.js
+msgid "背部"
+msgstr "Back"
+
+#: web/shop.js
+msgid "正面"
+msgstr "Front"
+
+#: web/shop.js
+msgid "左侧"
+msgstr "Left"
+
+#: web/shop.js
+msgid "背面"
+msgstr "Back"
+
+#: web/shop.js
+msgid "右侧"
+msgstr "Right"
+
+#: web/shop.js
+msgid "人物搭配预览"
+msgstr "Outfit preview"
+
+#: web/shop.js
+msgid "当前搭配"
+msgstr "Your outfit"
+
+#: web/shop.js
+msgid "当前装扮"
+msgstr "What you're wearing"
+
+#: web/shop.js
+msgid "向左旋转"
+msgstr "Turn left"
+
+#: web/shop.js
+msgid "向右旋转"
+msgstr "Turn right"
+
+#: web/shop.js
+msgid "原本的样子"
+msgstr "Your own look"
+
+#: web/shop.js
+msgid "不佩戴"
+msgstr "Nothing"
+
+#: web/shop.js
+msgid "旧照相馆出售服装和配饰。"
+msgstr "The Old Photo Studio sells outfits and accessories."
+
+#: web/shop.js web/town_games.js
+msgid "{left} 秒"
+msgstr "{left}s"
+
+#: web/shop.js
+msgid "起效中的道具"
+msgstr "Items in effect"
+
+#: web/shop.js
+msgid "用完"
+msgstr "None left"
+
+#: web/signs.js
+msgid "解锁了"
+msgstr "Unlocked"
+
+#: web/signs.js
+msgid "靠近已解锁的石碑即可快速旅行"
+msgstr "Stand by an unlocked stone to travel fast"
+
+#: web/signs.js
+msgid "石碑已解锁"
+msgstr "Stone unlocked"
+
+#: web/signs.js
+msgid "已探索，石碑未解锁"
+msgstr "Explored, stone still locked"
+
+#: web/signs.js
+msgid "可前往，石碑未解锁"
+msgstr "Within reach, stone still locked"
+
+#: web/signs.js
+msgid "石碑未解锁"
+msgstr "Stone still locked"
+
+#: web/signs.js
+msgid "◆ 当前位置"
+msgstr "◆ You are here"
+
+#: web/signs.js
+msgid "已探索"
+msgstr "Explored"
+
+#: web/signs.js
+msgid "可前往"
+msgstr "Within reach"
+
+#: web/signs.js
+msgid "未解锁"
+msgstr "Locked"
+
+#: web/skills.js
+msgid "让{who}用{move}"
+msgstr "{who}, use {move}"
+
+#: web/talk.js
+msgid "两人一起的对话"
+msgstr "A talk you share"
+
+#: web/talk.js
+msgid "各自选择"
+msgstr "Each of you chooses"
+
+#: web/talk.js
+msgid "谁选都算两个人的"
+msgstr "One choice counts for both"
+
+#: web/talk.js
+msgid "谁按确认都行"
+msgstr "Either of you can press OK"
+
+#: web/titles.js
+msgid "第 {n} 话"
+msgstr "Episode {n}"
+
+#: web/titles.js
+msgid "《{title}》"
+msgstr "“{title}”"
+
+#: web/town.js
+msgid "呜——"
+msgstr "Toot!"
+
+#: web/town.js
+msgid "还有 {n} 秒"
+msgstr "{n}s to go"
+
+#: web/town.js
+msgid "捞鱼"
+msgstr "Fish"
+
+#: web/town.js
+msgid "糖饼"
+msgstr "Sugar"
+
+#: web/town.js
+msgid "果子"
+msgstr "Fruit"
+
+#: web/town.js
+msgid "冰淇淋"
+msgstr "Ices"
+
+#: web/town_art.js
+msgid "茶"
+msgstr "Tea"
+
+#: web/town_art.js
+msgid "糖果屋"
+msgstr "SWEETS"
+
+#: web/town_art.js
+msgid "观星台"
+msgstr "STARS"
+
+#: web/town_art.js
+msgid "玩具店"
+msgstr "TOYS"
+
+#: web/town_art.js
+msgid "枫桥"
+msgstr "MAPLE"
+
+#: web/town_art.js
+msgid "玻璃温室"
+msgstr "GREENHOUSE"
+
+#: web/town_art.js
+msgid "晨 芽 生 物"
+msgstr "DAWNBUD"
+
+#: web/town_games.js
+msgid "同伴邀请你：{name}。离开小活动就能接受。"
+msgstr "Your friend invites you: {name}. Finish the game to accept."
+
+#: web/town_games.js
+msgid "枫桥镇的小活动"
+msgstr "Games of Maple Bridge"
+
+#: web/town_games.js
+msgid "哎呀，动了动了！再来——"
+msgstr "Oops, someone moved! Once more..."
+
+#: web/town_games.js
+msgid "两个人都到啦"
+msgstr "You're both here"
+
+#: web/town_games.js
+msgid "{left} 秒后开始"
+msgstr "Starts in {left}s"
+
+#: web/town_games.js
+msgid "跑完啦！"
+msgstr "You made it!"
+
+#: web/town_games.js
+msgid "{name}停下来闻花了——喊它！"
+msgstr "{name} stopped to smell the flowers. Call it!"
+
+#: web/town_games.js
+msgid "{name}追蝴蝶去了——喊它！"
+msgstr "{name} is chasing a butterfly. Call it!"
+
+#: web/town_games.js
+msgid "{name}趴下打盹了——喊它！"
+msgstr "{name} is taking a nap. Call it!"
+
+#: web/town_games.js
+msgid "{name}跳起舞来了——喊它！"
+msgstr "{name} started dancing. Call it!"
+
+#: web/town_games.js
+msgid "第 {lap} / {laps} 圈"
+msgstr "Lap {lap} / {laps}"
+
+#: web/town_games.js
+msgid "停站中"
+msgstr "at the station"
+
+#: web/town_games.js
+msgid "下一站 {name}"
+msgstr "Next stop {name}"
+
+#: web/town_games.js
+msgid "{n} 秒"
+msgstr "{n}s"
+
+#: web/town_games.js
+msgid "到站就下"
+msgstr "getting off there"
+
+#: web/town_games.js
+msgid "挥手"
+msgstr "Wave"
+
+#: web/town_games.js
+msgid "拉汽笛"
+msgstr "Whistle"
+
+#: web/town_games.js
+msgid "换车厢"
+msgstr "Change car"
+
+#: web/town_games.js
+msgid "叫醒爷爷"
+msgstr "Wake Grandpa"
+
+#: web/town_games.js
+msgid "下车"
+msgstr "Get off"
+
+#: web/town_games.js
+msgid "再坐会儿"
+msgstr "Stay on"
+
+#: web/town_games.js
+msgid "下站下车"
+msgstr "Next stop"
+
+#: web/town_games.js
+msgid "把包裹送到{name}"
+msgstr "Take the parcel to {name}"
+
+#: web/town_games.js
+msgid "小机器人已经到了"
+msgstr "The little robot is already there"
+
+#: web/town_games.js
+msgid "小火车还有 {n} 秒"
+msgstr "Train in {n}s"
+
+#: web/town_games.js
+msgid "好友也走过来，就能一起玩"
+msgstr "If your friend comes over, you can play together"
+
+#: web/town_games.js
+msgid "套中了！"
+msgstr "Got it!"
+
+#: web/town_games.js
+msgid "咚！"
+msgstr "Boom!"
+
+#: web/town_games.js
+msgid "哒"
+msgstr "Tap"
+
+#: web/town_games.js
+msgid "先听"
+msgstr "Listen"
+
+#: web/town_games.js
+msgid "二"
+msgstr "2"
+
+#: web/town_games.js
+msgid "一"
+msgstr "1"
+
+#: web/town_games.js
+msgid "最高处！"
+msgstr "The very top!"
+
+#: web/town_games.js
+msgid "准备好了！"
+msgstr "Ready!"
+
+#: web/town_games.js
+msgid "准备好了"
+msgstr "Ready"
+
+#: web/town_games.js
+msgid "吃掉了"
+msgstr "Eaten"
+
+#: web/town_games.js
+msgid "分好 {good} / {total}"
+msgstr "Sorted {good} / {total}"
+
+#: web/town_games.js
+msgid "伙伴体检卡"
+msgstr "Partner check-up card"
+
+#: web/town_games.js
+msgid "医嘱：{advice}"
+msgstr "Doctor's note: {advice}"
+
+#: web/town_games.js
+msgid "鱼"
+msgstr "F"
+
+#: web/town_games.js
+msgid "圈"
+msgstr "O"
+
+#: web/town_games.js
+msgid "鼓"
+msgstr "D"
+
+#: web/town_games.js
+msgid "跑"
+msgstr "R"
+
+#: web/town_games.js
+msgid "轮"
+msgstr "W"
+
+#: web/town_games.js
+msgid "星"
+msgstr "★"
+
+#: web/town_games.js
+msgid "照"
+msgstr "P"
+
+#: web/town_games.js
+msgid "送"
+msgstr "M"
+
+#: web/town_games.js
+msgid "枫桥镇集章卡"
+msgstr "Maple Bridge stamp card"
+
+#: web/town_games.js
+msgid "枫"
+msgstr "M"
+
+#: web/town_games.js
+msgid "五个章：红叶头饰"
+msgstr "Five stamps: a maple leaf headpiece"
+
+#: web/town_games.js
+msgid "八个章：一节写着你们名字的车厢"
+msgstr "Eight stamps: a train car with your names on it"
+
+#: web/town_games.js
+msgid "{done} 秒"
+msgstr "{done}s"
+
+#: web/town_shared.js
+msgid "两人一起的小活动"
+msgstr "A game for two"
+
+#: web/warmup.js
+msgid "正在收拾背包，准备出发"
+msgstr "Packing your bags for the road"
+
+#: web/weather.js
+msgid "大雪"
+msgstr "Heavy snow"
+
+#: web/world.js
+msgid "挑战！"
+msgstr "Battle!"
+
+#: web/world.js
+msgid "对战中"
+msgstr "in battle"

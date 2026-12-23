@@ -1,0 +1,160 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/dragon_photo.py
+msgid "乔叔在灯塔下给我们和电龙拍了一张合照。"
+msgstr "Uncle Joe took a photo of us with Ampharos under the lighthouse."
+
+#. said by 乔叔
+#: server/stories/dragon_photo.py
+msgid "它肯吃东西了！都别动，我上楼拿相机。"
+msgstr "It's eating! Nobody move, I'll run up and get my camera."
+
+#. said by A
+#: server/stories/dragon_photo.py
+msgid "要拍照吗？"
+msgstr "Want a picture?"
+
+#. said by B
+#: server/stories/dragon_photo.py
+msgid "一起拍吧。电龙也来！"
+msgstr "Let's all be in it. You too, Ampharos!"
+
+#. said by 旁白
+#: server/stories/dragon_photo.py
+msgid "电龙看了看你们，挪了两步，挤到中间坐下。"
+msgstr "Ampharos looks at you both, takes a couple of steps and sits down right in the middle."
+
+#. said by 乔叔
+#: server/stories/dragon_photo.py
+msgid "再靠近一点，灯塔也要拍进去。好，看这边！"
+msgstr "A little closer, I want the lighthouse in it too. Good, look this way!"
+
+#. said by 乔叔
+#: server/stories/dragon_photo.py
+msgid "它肯让你们陪着坐，可不容易。等着，我上楼拿相机。"
+msgstr "It doesn't let just anyone sit with it, you know. Wait here, I'll go up and get my camera."
+
+#. said by B
+#: server/stories/dragon_photo.py
+msgid "我们和电龙一起拍一张吧。"
+msgstr "Let's take a photo with Ampharos."
+
+#. said by 旁白
+#: server/stories/dragon_photo.py
+msgid "电龙还望着海面。过了一会儿，它往你们这边挪了挪，转过头来。"
+msgstr "Ampharos keeps watching the sea. After a while it shuffles a bit closer to you and turns its head."
+
+#. said by 乔叔
+#: server/stories/dragon_photo.py
+msgid "对，就这样。看这边！"
+msgstr "Yes, just like that. Look this way!"
+
+#. said by 旁白
+#: server/stories/dragon_photo.py
+msgid "咔嚓。"
+msgstr "Click."
+
+#. said by B
+#: server/stories/dragon_photo.py
+msgid "你怎么没看镜头呀？"
+msgstr "Why weren't you looking at the camera?"
+
+#. said by A
+#: server/stories/dragon_photo.py
+msgid "是它的尾巴太亮了。"
+msgstr "Its tail was too bright."
+
+#. said by 乔叔
+#: server/stories/dragon_photo.py
+msgid "这张你们带走。我再洗一张摆在灯塔里，跟那张旧照片放在一块儿。"
+msgstr "This one's for you. I'll print another and keep it in the lighthouse, next to that old photo."
+
+#. said by A
+#: server/stories/dragon_photo.py
+msgid "等找到它的主人，就拿这张给他看。"
+msgstr "When we find its trainer, we'll show him this."
+
+#. said by 旁白
+#: server/stories/dragon_photo.py
+msgid "小桌上立着一张旧照片，边角都磨白了。一个人站在灯塔下，背对着镜头，怀里抱着一只小小的咩利羊。"
+msgstr "There's an old photo on the little table, its corners worn white. Someone is standing under the lighthouse with their back to the camera and a tiny Mareep in their arms."
+
+#: server/stories/dragon_photo.py
+msgid "相框背面写着一行铅笔字"
+msgstr "On the back of the frame, a line in pencil"
+
+#. said by 相框背面写着一行铅笔字
+#: server/stories/dragon_photo.py
+msgid "今天它肯跟我回家了。"
+msgstr "Today it finally came home with me."
+
+#. said by 旁白
+#: server/stories/dragon_photo.py
+msgid "旁边摆着你们和电龙的合照，相框还是新的。"
+msgstr "Next to it, in a brand new frame, is your photo with Ampharos."
+
+#. said by B
+#: server/stories/dragon_photo.py
+msgid "你看这只咩利羊，尾巴尖上也亮着一点光。"
+msgstr "Look at this Mareep. There's a little light at the tip of its tail too."
+
+#. said by A
+#: server/stories/dragon_photo.py
+msgid "是电龙小时候。那这个人，就是它在等的人。"
+msgstr "It's Ampharos when it was small. Then that must be the person it's waiting for."
+
+#. said by B
+#: server/stories/dragon_photo.py
+msgid "只拍到了背影……没关系，电龙认得他。"
+msgstr "You can only see their back... Never mind. Ampharos would know."
+
+#: server/stories/dragon_photo.py
+msgid "电龙的尾巴亮了两下。它往你身后看了一会儿，没有别人，就把头靠了过来。"
+msgstr "The light on Ampharos's tail blinks twice. It looks past you for a while, but nobody else is there, so it leans its head against you."
+
+#: server/stories/dragon_photo.py
+msgid "电龙的尾巴亮了两下。它绕着你闻了一圈，好像在看有没有受伤。"
+msgstr "The light on Ampharos's tail blinks twice. It sniffs all around you, as if to check that you aren't hurt."
+
+#: server/stories/dragon_photo.py
+msgid "电龙的尾巴亮了两下。它闻到你身上的羊毛味，学咩利羊叫了一声。"
+msgstr "The light on Ampharos's tail blinks twice. It smells the wool on you and bleats like a Mareep."
+
+#: server/stories/dragon_photo.py
+msgid "电龙认出了你，尾巴上的灯亮了两下。"
+msgstr "Ampharos knows you. The light on its tail blinks twice."
+
+#: server/stories/dragon_photo.py
+msgid "灯塔下的合照"
+msgstr "Our photo under the lighthouse"
+
+#: server/stories/dragon_photo.py
+msgid "看镜头！"
+msgstr "Say cheese!"
+
+#: server/stories/dragon_photo.py
+msgid "收进手记"
+msgstr "Keep it in the journal"
+
+#: server/stories/dragon_photo.py
+msgid "灯塔里的旧照片"
+msgstr "The old photo in the lighthouse"
+
+#: server/stories/dragon_photo.py
+msgid "放回原处"
+msgstr "Put it back"
+
+#: server/stories/dragon_photo.py
+msgid "乔叔拍了一张灯塔下的合照"
+msgstr "Uncle Joe took a photo under the lighthouse"
+
+#: server/stories/dragon_photo.py
+msgid "电龙闭上眼睛，尾巴一下一下轻轻拍着地。"
+msgstr "Ampharos closes its eyes, and its tail softly taps the ground."
+
+#: server/stories/dragon_photo.py
+msgid "电龙眯起眼睛，把头往你手心里蹭了蹭。"
+msgstr "Ampharos half closes its eyes and nuzzles your hand."

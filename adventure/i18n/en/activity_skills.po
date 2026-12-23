@@ -1,0 +1,68 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/skills.py
+msgid "{name}用居合斩砍倒了小树！"
+msgstr "{name} cut down the small tree with Cut!"
+
+#: server/activities/skills.py
+msgid "{name}用碎岩打碎了岩石！"
+msgstr "{name} broke the rock with Rock Smash!"
+
+#: server/activities/skills.py
+msgid "{name}用怪力推开了大石头！"
+msgstr "{name} pushed the boulder away with Strength!"
+
+#: server/activities/skills.py
+msgid "再靠近一点。"
+msgstr "Get a little closer."
+
+#: server/activities/skills.py
+msgid "石头那边有人，先让一让。"
+msgstr "Someone is behind the boulder. Let them pass first."
+
+#: server/activities/skills.py
+msgid "石头那边有野生伙伴，等它走开。"
+msgstr "There's a wild Pokémon behind the boulder. Wait for it to leave."
+
+#: server/activities/skills.py
+msgid "好友推开了这里的一块大石头。"
+msgstr "Your friend pushed a boulder away here."
+
+#: server/activities/skills.py
+msgid "好友推开了一块大石头。"
+msgstr "Your friend pushed a boulder away."
+
+#: server/activities/skills.py
+msgid "{name}用怪力推开了{place}的大石头。"
+msgstr "{name} pushed a boulder away with Strength in {place}."
+
+#: server/activities/skills.py
+msgid "用{name}砍开了小树！"
+msgstr "{name} cut the small tree out of the way!"
+
+#: server/activities/skills.py
+msgid "下面好像压着什么东西。"
+msgstr "There seems to be something under it."
+
+#: server/activities/skills.py
+msgid "大石头下面"
+msgstr "under the boulder"
+
+#: server/activities/skills.py
+msgid "角落里"
+msgstr "in the corner"
+
+#: server/activities/skills.py
+msgid "在{where}找到了精灵球 ×{qty}！"
+msgstr "You found {qty} {qty|Poké Ball|Poké Balls} {where}!"
+
+#: server/activities/skills.py
+msgid "在{where}找到了{item}！"
+msgstr "You found something {where}: {item}!"
+
+#: server/activities/skills.py
+msgid "{item} ×{qty}（装不下的换成 {coins} 金币）"
+msgstr "{item} ×{qty} (and {coins} {coins|coin|coins} for what didn't fit)"

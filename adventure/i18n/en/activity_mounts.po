@@ -1,0 +1,72 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/mounts.py
+msgid "海面上还翻着浪，它不敢下水。先把村子里的事弄明白吧。"
+msgstr "The sea is still rough, and it doesn't dare go in. First find out what's going on in the village."
+
+#: server/activities/mounts.py
+msgid "等好友打完这一场再靠岸吧。"
+msgstr "Wait until your friend's battle is over before you land."
+
+#: server/activities/mounts.py
+msgid "再靠近岸边一点，才跳得上去。"
+msgstr "Get a little closer to the shore, then you can jump."
+
+#: server/activities/mounts.py
+msgid "坐骑先走了，你跳了下来。"
+msgstr "Your ride left first, so you jumped off."
+
+#: server/activities/mounts.py
+msgid "坐骑离开了，你先回到岸上。"
+msgstr "Your ride has left, so you're back on the shore."
+
+#: server/activities/mounts.py
+msgid "{name}停下来让你下了马，才去休息。"
+msgstr "{name} stopped to let you off, then went to rest."
+
+#: server/activities/mounts.py
+msgid "{name}先把你送回岸边，才去休息。"
+msgstr "{name} brought you back to the shore, then went to rest."
+
+#: server/activities/mounts.py
+msgid "它肯让你骑了。"
+msgstr "It will let you ride it now."
+
+#: server/activities/mounts.py
+msgid "到了水边，它肯让你骑了。"
+msgstr "By the water, it will let you ride it now."
+
+#: server/activities/mounts.py
+msgid "{name}伏低身子看着你。"
+msgstr "{name} crouches down and looks at you."
+
+#: server/activities/mounts.py
+msgid "{name}肯让我骑了"
+msgstr "{name} will let me ride it"
+
+#: server/activities/mounts.py
+msgid "让暴鲤龙来试试？"
+msgstr "How about asking Gyarados?"
+
+#: server/activities/mounts.py
+msgid "要是有不怕急流的伙伴就好了。"
+msgstr "If only we had a partner who isn't afraid of rapids."
+
+#: server/activities/mounts.py
+msgid "{name}停住了，朝急流摇摇头。"
+msgstr "{name} stopped and shook its head at the rapids."
+
+#: server/activities/mounts.py
+msgid "再往外就是看不到边的深海了。{name}回头看看你，没有往前。"
+msgstr "Beyond here there's only endless deep sea. {name} looks back at you and stays where it is."
+
+#: server/activities/mounts.py
+msgid "{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。"
+msgstr "{name} stopped and won't go any further. You haven't been over there yet. Go there on foot first."
+
+#: server/activities/mounts.py
+msgid "沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。"
+msgstr "There are big waves over by Shipwreck Bay, and {name} backed away a little. Take the Broken Mast Boardwalk and have a look first."

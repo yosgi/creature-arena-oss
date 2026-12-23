@@ -1,0 +1,387 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/chapter3.py
+msgid "回廊入口的沙地上坐着一只陶俑兵，半个身子还埋在沙里。有训练家想挑战它，它就把脑袋缩进陶甲，一动不动。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "旁边插着一块木牌"
+msgstr ""
+
+#. said by 旁边插着一块木牌
+#: server/stories/chapter3.py
+msgid "这孩子不肯比赛。请别勉强它。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你蹲下来，讲起自己第一次比赛时腿抖得站不稳。陶俑兵慢慢抬起头，伸出一根手指碰了碰你的手套。它还是没有站起来，但不再缩着了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你在它旁边坐了一会儿，什么也没说，然后起身离开。走出几步回头看，它在沙地上画了一个小小的圆。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你绕着它看了一圈。它背后的陶甲有一道旧裂纹，被细麻绳一圈一圈仔细缠好了。它脚边的沙里露出一角褪色的红白漆——它一直用身子挡着那样东西。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "在沙下回廊入口鼓励了那只不肯比赛的陶俑兵。它碰了碰你的手套。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "在沙下回廊入口陪那只不肯比赛的陶俑兵坐了一会儿，没有打扰它。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "仔细看了那只不肯比赛的陶俑兵：陶甲上缠着麻绳，脚边埋着一样红白相间的旧东西。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "鼓励它"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "尊重它，不打扰"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "看看它为什么不肯"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "沙里半埋着一只旧救援浮标，红白相间的漆掉了大半，绳扣已经锈住了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "它的样子，和照相馆那张灯塔合照里挂在船舷上的那只很像。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩用毛刷扫着一块陶片。「考古队教会我一件事：石头生来就是石头。天赋摆在那里，我只看它本来是什么。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩把陶片放回沙盘。「回廊口那只陶俑兵，我见过好几回。它天生就不是比赛的料。别勉强它，也别在它身上浪费时间——让它待在适合它的地方，对谁都好。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "苔衣给一排树苗浇水，水壶举得很稳。「我在这片林子里守了很多年。愿意长的树，才长得高。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "苔衣蹲在那盆只有土的花盆旁边。「回廊口那只陶俑兵啊，它不是不行，是还没想好。等它自己愿意了，它会比谁都站得稳。我们能做的，就是别把它赶走。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你说你鼓励过它。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你说你没有打扰它。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "你说起它缠着麻绳的陶甲。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "古树底下摆着两张折凳，一张落满沙，一张沾着苔藓。树根旁边的地上，有人用树枝写了一行字"
+msgstr ""
+
+#. said by 古树底下摆着两张折凳，一张落满沙，一张沾着苔藓。树根旁边的地上，有人用树枝写了一行字
+#: server/stories/chapter3.py
+msgid "等都来了再说。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩和苔衣各坐一张折凳，中间隔着一条盘起来的树根。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩"
+msgstr "Petros"
+
+#. said by 宿岩
+#: server/stories/chapter3.py
+msgid "它生来是陶俑，就该守着回廊。硬要它比赛，是害了它。"
+msgstr ""
+
+#. said by 苔衣
+#: server/stories/chapter3.py
+msgid "可它守在那里，也许正是它自己选的。你怎么知道它不想？"
+msgstr ""
+
+#. said by 苔衣
+#: server/stories/chapter3.py
+msgid "两个人同时看向你。古树的叶子沙沙地响了一阵，谁也没有再说话。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "两张折凳还在古树下。宿岩留下了一片陶片，苔衣留下了一颗种子，都放在你那天坐过的树根上。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "在古树之心听宿岩和苔衣争论那只不肯比赛的陶俑兵。一个说天赋，一个说意愿，谁也没说服谁。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "根桥的栏杆上刻着两个歪歪扭扭的名字。好友说过：等两座道馆都拿下了，就在这儿再比一场。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "好友靠在根桥的栏杆上，手里抛着一枚徽章。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "「两座道馆你都拿下了？我也是。……奇怪，我们走的路好像越来越不一样了。」好友把徽章收进口袋。「比一场吧。这次谁也别让着谁。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "根桥上空荡荡的。栏杆上多了一道新的刻痕，旁边写着"
+msgstr ""
+
+#. said by 根桥上空荡荡的。栏杆上多了一道新的刻痕，旁边写着
+#: server/stories/chapter3.py
+msgid "下一站见。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "好友说起北边那座总起雾的老城：听说那里的伙伴没有训练家，自己过日子。也许该去看看。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "好友说起东边的峡谷：打雷的时候，整座山都在响。好友说想一个人去那边练练。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "第二次劲敌战"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "好友赢了"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "劲敌说要去东边的峡谷练一阵，这段时间约不了对战。「要一起挑战道馆什么的，喊一声我就赶回来帮忙。下一站见。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "雨水还挂在叶尖上。古树下那棵会走路的树看了你一眼，又慢慢转开了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "它好像在等一个把两座道馆都走过一遍的人。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "劲敌从峡谷回来了，背包上多了几道划痕。「我回来了。下一站，一起走？」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "沙岩徽章"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "深林徽章"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩把沙岩徽章放进你手心。「回廊口那只不肯比赛的陶俑兵？它天生就不是那块料。别勉强它，也别在它身上浪费时间。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "苔衣摘下一枚深林徽章。「回廊口那只不肯上场的陶俑兵，不是不行，是还没想好。等它自己愿意，它会比谁都站得稳。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "碑王蛇缓缓盘回石台，鳞片上的文字换成了一行新的图案，像是记下了你的名字。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "千年心木的根轻轻动了动，一片带金属光泽的叶子落进你手心。它又慢慢地往林子深处挪了一步。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "馆主宿岩放下手里的毛刷。「石头生来就是石头，我只看它本来是什么。三只轮流上，让我看看你们的底子。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "馆主苔衣把一盆刚浇过水的树苗挪到窗台上。「你的伙伴想上场吗？想的话，我们就开始。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "回廊最深处的石台上，盘着一条巨大的石蛇。它每呼吸一次，回廊里就卷起一阵沙暴，鳞片上的文字跟着变换。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "沉睡的碑王"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "北边石环的碑文"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "东南石环的碑文"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "西南石环的碑文"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "「沙从北边来，」第一段碑文这样写，「它睡着的时候，回廊里起风。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "「念出它的名字，」第二段碑文这样写，「它就记得自己是谁。」"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "「风停的时候，太阳会照进回廊。」第三段碑文的最后一个字被沙磨平了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "雨后的古树"
+msgstr ""
+
+#. said by 雨后的古树
+#: server/stories/chapter3.py
+msgid "雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "不肯比赛的陶俑兵"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "半埋的旧浮标"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "馆主宿岩"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "馆主苔衣"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "古树下的两张折凳"
+msgstr ""
+
+#. said by 宿岩
+#: server/stories/chapter3.py
+msgid "年轻时我打碎过馆里最大的一块试石，得意了整整一年。后来才看懂，裂纹早就在那儿。"
+msgstr ""
+
+#. said by 宿岩
+#: server/stories/chapter3.py
+msgid "我现在教的是先看清，再出手。别急着证明你有多大力气。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "砾青"
+msgstr "Slater"
+
+#: server/stories/chapter3.py
+msgid "踩过石板的声音很诚实。你重心在哪儿，我一听就知道。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "岑石"
+msgstr "Cliff"
+
+#: server/stories/chapter3.py
+msgid "馆主说我太急。你数到三我再出手……一、二，三！"
+msgstr ""
+
+#. said by 苔衣
+#: server/stories/chapter3.py
+msgid "我把第一枚徽章挂在苗圃里了。刚来的伙伴听见金属响会害怕，后来倒常趴在它下面睡觉。"
+msgstr ""
+
+#. said by 苔衣
+#: server/stories/chapter3.py
+msgid "我希望来到这儿的伙伴，连说“今天不想打”也可以。你和伙伴都准备好了，再来吧。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "苔米"
+msgstr "Fern"
+
+#: server/stories/chapter3.py
+msgid "别踩我刚补好的小苗。对战输了可以再来，小苗可没有第二条命。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "柚枝"
+msgstr "Olivia"
+
+#: server/stories/chapter3.py
+msgid "我每天记下伙伴肯不肯上场。今天它在本子上盖了三个爪印。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "拓下了北边石环的碑文。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "拓下了东南石环的碑文。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "拓下了西南石环的碑文。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "三段碑文念完，回廊里的沙暴停了。阳光从顶上的裂缝照了进来，碑王蛇慢慢睁开了眼睛。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "拓下碑文"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "好友选了另一种做法：{choice}。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "听他们说完"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "第二次劲敌战已经结束了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "宿岩和苔衣起身告辞，往两个方向走了。"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "和宿岩说话"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "和苔衣说话"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "看看陶俑兵"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "念出三段碑文"
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "碑文 "
+msgstr ""
+
+#: server/stories/chapter3.py
+msgid "石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。"
+msgstr ""

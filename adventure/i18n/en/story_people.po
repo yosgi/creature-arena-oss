@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: web/people.js
+msgid "还没有认识谁。路上遇到的人，会记在这里。"
+msgstr "You haven't met anyone yet. The people you meet on the way will be remembered here."

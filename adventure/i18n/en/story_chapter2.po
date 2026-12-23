@@ -1,0 +1,255 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/chapter2.py
+msgid "柿子巷口，背后的脚步声停了。回头一看，是栗子。它头一回离开车站走这么远。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "阿枫追了上来，扶着膝盖喘气"
+msgstr ""
+
+#. said by 阿枫追了上来，扶着膝盖喘气
+#: server/stories/chapter2.py
+msgid "它愿意跟你走就带上吧。我家院子也还有地方，它想住多久都行。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "一位阿姨在门口晒柿饼。「来买柿子？自己家树上结的，不要钱，拿两个吧。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "她看了一眼你的伙伴，笑了笑，又低下头去翻柿饼。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "「栗子？」阿姨手里的柿饼停住了。「好久没人在家里叫这个名字了。……你们先坐，我去拿样东西。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "她捧来一个铁皮饼干盒，里面全是画着小栗子的信封。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "阿禾去城里看病。走的时候，医生说住两个礼拜就能回来。那年冬天，她病得太重，没能回来。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "她一直挂念栗子。最后这封信，她写了第一页就没力气了。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "「第二页是我替她写完的，寄去了车站。」阿姨把饼干盒盖好。「后来那条线停了，听说车站的信都堆到荒地里的旧信号塔去了。也不知道有没有人读过。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "阿姨接过你带来的第二页，手指在字上停了很久。「是我的字。我还以为……再也没人会读了。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "第一页在这儿，你也看看吧。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "阿姨往你手里塞了两个柿子。「替我摸摸栗子的头。告诉它，不用再等了，也不用着急忘。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "第一页，阿禾的字："
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "「站长先生，"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "天冷了，麻烦您把栗子的窝挪到售票窗底下。那里下午晒得到太阳。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "第二页，换了一种字迹："
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "「还有一件事。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "——阿禾口述，妈妈代笔。柿子巷七号」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "信件堆上蹲着一只钟表鸮，谁靠近就竖起指针眉毛。得先让它放心才行。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "旧信一封封码得整整齐齐，钟表鸮守着它们，好像在等谁来取。最上面一封的信封上画着一粒小栗子。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "钟表鸮把下巴埋进羽毛里。剩下的信，它还会替收信人好好看着。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "阿禾的妈妈"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "护着信件堆的钟表鸮"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "塔顶的信件堆"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "道岔台的铁皮甲虫群"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "末班车前的巷尾犬"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "喂它"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "早晨跟上来的栗子"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "复赛"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "一群铁皮甲虫挤在道岔上，背壳撞得铁轨叮当响。这条线早停了，可它们还是不肯让开。一个人挡不住，叫上同伴吧。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "钟表鸮蹲在一堆旧信上，脸盘上的指针眉毛竖了起来。它不是坏脾气，它是在替谁看着这些信。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "一只护巷犬横在铁轨边，身后的纸箱里挤着三只小巷尾犬。它的毛竖着，可眼睛一直往你的背包上瞟。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "馆主海音翻开新一页潮汐表。「这次不发徽章啦。就当我们俩比比，谁的潮水更高。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "馆主铃野把风铃挂高了一格。「复赛不发徽章，只发零花钱。风大，站稳了！」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "铁皮甲虫们叮叮当当地爬下道岔，排成一队钻回了草丛。铁轨安静下来了。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "钟表鸮扑扑翅膀，从信件堆上挪开了。它脸盘上的指针轻轻转了一格，像是点了点头。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "护巷犬喘着气退了一步，用鼻子把小家伙们拱回纸箱里。它没有再凶你。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "海音合上潮汐表"
+msgstr ""
+
+#. said by 海音合上潮汐表
+#: server/stories/chapter2.py
+msgid "潮水高了一点点，是你的。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "铃野拍拍草垛"
+msgstr ""
+
+#. said by 铃野拍拍草垛
+#: server/stories/chapter2.py
+msgid "风铃都替你响了。"
+msgstr ""
+
+#. said by 海音
+#: server/stories/chapter2.py
+msgid "你上回赢了以后，我把那天的潮位圈了起来。"
+msgstr ""
+
+#. said by 海音
+#: server/stories/chapter2.py
+msgid "今天是另一种潮。这回不发徽章，试试看你能听出多少不同。"
+msgstr ""
+
+#. said by 铃野
+#: server/stories/chapter2.py
+msgid "我把风铃挂高了一格，旧节拍已经不管用了。"
+msgstr ""
+
+#. said by 铃野
+#: server/stories/chapter2.py
+msgid "上次是你跟着风跑。这回来试试让风跟着你。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "拍拍背包，邀它一起走"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "陪它去看看阿枫家的院子"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "读第一页"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "拆开画着栗子的那封"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "在柿子巷七号见到了阿禾的妈妈。阿禾三年前去城里看病，那年冬天没能回来。读到了最后一封信的第一页。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "在旧信号塔的信件堆里找到了最后一封信的第二页，落款是柿子巷七号。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "栗子跟着你出发了。它不进精灵球，就走在队伍外面，一步一回头，看一眼车站的方向。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "栗子搬进了阿枫家的院子。早上它还会去站台转一圈，转完就回家吃饭。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "读完了阿禾的最后一封信。「如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。」"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "最后一封信读完了。阿姨塞给你一袋柿饼"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "护巷犬嗅了嗅面包，叼回纸箱里分给了小家伙们。它往旁边让了一步。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "天亮了。柿子巷口好像有谁在等你。"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "和阿禾的妈妈说话"
+msgstr ""
+
+#: server/stories/chapter2.py
+msgid "看看栗子"
+msgstr ""

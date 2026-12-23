@@ -1,0 +1,300 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/life.py
+msgid "阿澄"
+msgstr "Dot"
+
+#: server/activities/life.py
+msgid "我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。"
+msgstr "I tied a ribbon to the tree on the right of the photo studio. Go through there and you're on the south shore of Starfall Lake."
+
+#: server/activities/life.py
+msgid "湖边过来的？你鞋上还粘着芦苇呢。"
+msgstr "You came from the lake? You've still got reeds on your shoes."
+
+#: server/activities/life.py
+msgid "弥生"
+msgstr "Flora"
+
+#: server/activities/life.py
+msgid "这几件衣服都能试穿。要拍灯塔的话，等窗子亮起来再去。"
+msgstr "You can try on any of these. If you want to photograph the lighthouse, wait until its windows light up."
+
+#: server/activities/life.py
+msgid "底片还没干。你看，角上那两个人又没站好。"
+msgstr "The negatives aren't dry yet. Look, those two in the corner wouldn't stand still again."
+
+#: server/activities/life.py
+msgid "老汀"
+msgstr "Old Barney"
+
+#: server/activities/life.py
+msgid "小竿子也能钓。浮漂轻轻点两下别急，等它猛地一沉再提竿！白天有机会钓到杰尼龟，夜里这片海偶尔会出现化石盔。"
+msgstr "A little rod will do fine. If the float gives a few small bobs, don't rush. Pull when it really goes under! By day you might catch a Squirtle, and at night Kabuto sometimes turn up in these waters."
+
+#: server/activities/life.py
+msgid "夜钓啊？带几粒香饵吧。咬了钩能多等你一会儿，收线也稳当些。"
+msgstr "Fishing at night? Take some bait. The fish stay on the hook longer and it's easier to reel them in."
+
+#: server/activities/life.py
+msgid "麦子"
+msgstr "Ollie"
+
+#: server/activities/life.py
+msgid "刚出炉。别把两块都吃了，给同行的那位也留一块吧。"
+msgstr "Fresh from the oven. Don't eat both. Save one for your friend."
+
+#: server/activities/life.py
+msgid "明早的面团醒着呢，我倒是困了。"
+msgstr "Tomorrow's dough is wide awake. I'm the sleepy one."
+
+#: server/activities/life.py
+msgid "有条小路连着沉船湾和月见洞。天一黑，湾里断船北边的石头就会发亮。"
+msgstr "There's a little path between Shipwreck Bay and Moonview Cave. When it gets dark, the rocks north of the wreck begin to glow."
+
+#: server/activities/life.py
+msgid "看见海上那两个小点没？最后两条船也回来了。"
+msgstr "See those two little dots out at sea? The last two boats are coming home."
+
+#: server/activities/life.py
+msgid "磨坊正南，路边有棵树一直往外吹冷风。穿过去就是雾松林。"
+msgstr "Straight south of the mill there's a tree by the road with cold air blowing out of it. Go through there and you're in Misty Pines."
+
+#: server/activities/life.py
+msgid "听，磨盘还在转。明早镇上等着这袋面粉呢。"
+msgstr "Listen, the millstone's still turning. The town needs this sack of flour in the morning."
+
+#: server/activities/life.py
+msgid "小羊总往西边跑。风车底下那条小路，连它都知道。"
+msgstr "The lambs always run off to the west. Even they know the little path under the windmills."
+
+#: server/activities/life.py
+msgid "嘘。铃铛都裹好了，让它们睡会儿吧。"
+msgstr "Shh. I've wrapped up all their bells. Let them sleep."
+
+#: server/activities/life.py
+msgid "青禾"
+msgstr "Olive"
+
+#: server/activities/life.py
+msgid "打赢了，它会趴一会儿。别发呆，赶紧投球。"
+msgstr "When you win, it lies down for a moment. Don't just stand there, throw a ball!"
+
+#: server/activities/life.py
+msgid "这些捣碎的叶子，闻着像不像下过雨的森林？"
+msgstr "Smell these crushed leaves. Don't they smell like a forest after the rain?"
+
+#: server/activities/life.py
+msgid "我在这儿等天黑。右边那块石头后面有条矿道，白天可看不清。"
+msgstr "I'm waiting here for it to get dark. There's a mine tunnel behind that rock on the right, but you can hardly see it by day."
+
+#: server/activities/life.py
+msgid "船往下沉的时候，那只铜钟还响了一下。"
+msgstr "When the ship went down, that bronze bell rang one last time."
+
+#: server/activities/life.py
+msgid "石伯"
+msgstr "Grandpa Flint"
+
+#: server/activities/life.py
+msgid "避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。"
+msgstr "There's a big rock straight south of the shelter. When the ore glows at night, follow the crack and you'll come out by the sea."
+
+#: server/activities/life.py
+msgid "从这儿出去闻到海腥味，别慌。那头就是沉船湾。"
+msgstr "If you head out this way and smell the sea, don't worry. That's Shipwreck Bay on the other side."
+
+#: server/activities/life.py
+msgid "芦苇隧道"
+msgstr "Reed Tunnel"
+
+#: server/activities/life.py
+msgid "穿林风道"
+msgstr "Windy Wood Passage"
+
+#: server/activities/life.py
+msgid "夜光矿道"
+msgstr "Glowstone Mine"
+
+#: server/activities/life.py
+msgid "每次投球消耗 1 个，挣脱也会消耗。"
+msgstr "Each throw uses 1, even if the Pokémon breaks free."
+
+#: server/activities/life.py
+msgid "稀有收获更常见，咬钩多留一会儿，拉线时捕捉框更大。"
+msgstr "Rare catches show up more often, bites last longer, and the catch zone is bigger when you reel in."
+
+#: server/activities/life.py
+msgid "蜂蜜面包"
+msgstr "Honey Bread"
+
+#: server/activities/life.py
+msgid "步速 +50%，持续 90 秒。"
+msgstr "Walk 50% faster for 90 seconds."
+
+#: server/activities/life.py
+msgid "豆丁"
+msgstr "Bobby"
+
+#: server/activities/life.py
+msgid "欢迎！阿澄在外面呢，球找我拿。"
+msgstr "Welcome! Dot's outside. If you want Poké Balls, ask me."
+
+#: server/activities/life.py
+msgid "每一颗我都擦过，丢出去可漂亮了。"
+msgstr "I polish every single one. They look great in the air."
+
+#: server/activities/life.py
+msgid "小影"
+msgstr "Shelly"
+
+#: server/activities/life.py
+msgid "请进！看中哪件，随便试。"
+msgstr "Come in! Try on anything you like."
+
+#: server/activities/life.py
+msgid "转一圈给我看看？好看，真好看。"
+msgstr "Give us a twirl! Lovely, really lovely."
+
+#: server/activities/life.py
+msgid "鱼丸"
+msgstr "Finley"
+
+#: server/activities/life.py
+msgid "老汀去海边占位子啦！要香饵吗？"
+msgstr "Old Barney's off to save his spot by the sea! Want some bait?"
+
+#: server/activities/life.py
+msgid "这桶是今早拌的，鱼闻见就走不动。"
+msgstr "I mixed this bucket this morning. One sniff and the fish can't swim away."
+
+#: server/activities/life.py
+msgid "面团"
+msgstr "Biscuit"
+
+#: server/activities/life.py
+msgid "欢迎！小心烫，刚出炉的。"
+msgstr "Welcome! Careful, they're hot. Fresh from the oven."
+
+#: server/activities/life.py
+msgid "蜂蜜面包吃一个，能一口气跑到风车那边。"
+msgstr "One piece of Honey Bread and you can run all the way to the windmills."
+
+#: server/activities/life.py
+msgid "薄荷"
+msgstr "Minty"
+
+#: server/activities/life.py
+msgid "闻到了吗？今天晒的是甜树果。"
+msgstr "Can you smell that? I'm drying sweet berries today."
+
+#: server/activities/life.py
+msgid "出远门的话，多带几颗球准没错。"
+msgstr "If you're going far, you can't have too many Poké Balls."
+
+#: server/activities/life.py
+msgid "枫婆婆"
+msgstr "Granny Maple"
+
+#: server/activities/life.py
+msgid "来得正好，枫糖卷还热着。"
+msgstr "Just in time. The maple rolls are still warm."
+
+#: server/activities/life.py
+msgid "不着急，慢慢挑。试吃的那块不算钱。"
+msgstr "No hurry, take your time. The one you're nibbling is free."
+
+#: server/activities/life.py
+msgid "先结束对战或收竿吧。"
+msgstr "Finish your battle or reel in your line first."
+
+#: server/activities/life.py
+msgid "等好友也选同一时间。"
+msgstr "Waiting for your friend to choose the same time."
+
+#: server/activities/life.py
+msgid "好友想休息到{hour}点。点背包一起休息。"
+msgstr "Your friend wants to rest until {hour}:00. Open your bag to rest together."
+
+#: server/activities/life.py
+msgid "天亮了。"
+msgstr "It's morning."
+
+#: server/activities/life.py
+msgid "镇上的灯亮了。"
+msgstr "The lights in town have come on."
+
+#: server/activities/life.py
+msgid "欢迎！今天的蜂蜜面包刚出炉。是给灯塔下的电龙买的吗？"
+msgstr "Welcome! Today's Honey Bread is just out of the oven. Is it for the Ampharos under the lighthouse?"
+
+#: server/activities/life.py
+msgid "把零钱放进木盒里。"
+msgstr "Put your coins in the wooden box."
+
+#: server/activities/life.py
+msgid "你剪断了线。"
+msgstr "You cut the line."
+
+#: server/activities/life.py
+msgid "等浮漂猛沉再提竿。"
+msgstr "Wait until the float really sinks, then pull."
+
+#: server/activities/life.py
+msgid "它溜走了。"
+msgstr "It got away."
+
+#: server/activities/life.py
+msgid "没跟上按键提示，它挣脱了。"
+msgstr "You missed the key, and it broke free."
+
+#: server/activities/life.py
+msgid "收线时间到了，它游走了。"
+msgstr "You ran out of time, and it swam away."
+
+#: server/activities/life.py
+msgid "{item}装不下了"
+msgstr "No room for {item}"
+
+#: server/activities/life.py
+msgid "金币 +3"
+msgstr "+3 coins"
+
+#: server/activities/life.py
+msgid "金币 +5"
+msgstr "+5 coins"
+
+#: server/activities/life.py
+msgid "{mon}扑通一声跳回水里了。精灵球不在身边，收不了它"
+msgstr "{mon} splashed back into the water. You had no Poké Ball to catch it with"
+
+#: server/activities/life.py
+msgid "打倒它再投球"
+msgstr "Beat it, then throw a ball"
+
+#: server/activities/life.py
+msgid "没球也能先打倒它，赢了送 1 个球"
+msgstr "No balls? Beat it first. If you win, you get 1"
+
+#: server/activities/life.py
+msgid "{mon}被拉到了跟前！打倒它再投球。"
+msgstr "You reeled {mon} in! Beat it, then throw a ball."
+
+#: server/activities/life.py
+msgid "{mon}被拽上了岸！打倒它再投球。"
+msgstr "{mon} was pulled ashore! Beat it, then throw a ball."
+
+#: server/activities/life.py
+msgid "石缝里全是碎晶。等天黑再来看看吧。"
+msgstr "The crack is full of broken crystal. Come back when it's dark."
+
+#: server/activities/life.py
+msgid "发现了{name}！地图上多了一条路。"
+msgstr "You found the {name}! There's a new path on your map."
+
+#: server/activities/life.py
+msgid "浮漂又浮上来了。它溜走了。"
+msgstr "The float bobbed up again. It got away."

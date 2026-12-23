@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/lamplight.py
+msgid "年迈的电龙坐在灯塔台阶上，望着沉船湾的方向。尾巴尖的灯一下一下地亮着。"
+msgstr "The old Ampharos sits on the lighthouse steps, looking towards Shipwreck Bay. The light at the tip of its tail blinks slowly."
+
+#: server/stories/lamplight.py
+msgid "你说起灯塔里的救援日志。电龙转过头，用鼻子碰了碰你的口袋，又回去看海。"
+msgstr "You mention the rescue log in the lighthouse. Ampharos turns its head, nudges your pocket with its nose, and goes back to watching the sea."
+
+#: server/stories/lamplight.py
+msgid "它一直盯着太阳，好像在等天黑。"
+msgstr "It keeps looking at the sun, as if it's waiting for dark."
+
+#: server/stories/lamplight.py
+msgid "太阳沉进海里。电龙站起来，尾巴上的灯对准了沉船湾：三短，三长，再三短。"
+msgstr "The sun sinks into the sea. Ampharos stands up and points its tail light at Shipwreck Bay: three short, three long, three short."
+
+#: server/stories/lamplight.py
+msgid "电龙靠着你坐下，尾巴上的灯慢慢暗了。它好像没那么着急了。"
+msgstr "Ampharos sits down and leans against you. The light on its tail slowly dims. It doesn't seem so worried now."
+
+#: server/stories/lamplight.py
+msgid "远处的海面上，好像有一点光回应了一下。也许只是浪花。电龙把一枚褪色的救援队徽章放进你手心。背面刻着两个字：白川。"
+msgstr "Far out at sea, something seems to blink back. Maybe it's only the spray. Ampharos puts a faded rescue team badge in your hand. A name is engraved on the back: Rivers."
+
+#: server/stories/lamplight.py
+msgid "灯塔下的电龙"
+msgstr "Ampharos under the lighthouse"
+
+#: server/stories/lamplight.py
+msgid "小桌上的旧照片"
+msgstr "The old photo on the little table"
+
+#: server/stories/lamplight.py
+msgid "（灯塔、照相馆和沉船里的旧物，也许能说明它在等谁。）"
+msgstr "(The old things in the lighthouse, the photo studio and the wreck may tell you who it's waiting for.)"
+
+#: server/stories/lamplight.py
+msgid "陪它坐一会儿"
+msgstr "Sit with it for a while"
+
+#: server/stories/lamplight.py
+msgid "灯塔的约定"
+msgstr "The lighthouse promise"
+
+#: server/stories/lamplight.py
+msgid "精灵球 +3"
+msgstr "+3 Poké Balls"

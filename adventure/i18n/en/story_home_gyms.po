@@ -1,0 +1,102 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/home_gyms.py
+msgid "枫桥双人道馆"
+msgstr "Maple Bridge Twin Gym"
+
+#: server/stories/home_gyms.py
+msgid "馆主海音合上潮汐表。「先别急着出招。听，潮水在往回涨。」"
+msgstr "Marina, the gym leader, closes her tide table. “No need to rush your first move. Listen. The tide's coming back in.”"
+
+#: server/stories/home_gyms.py
+msgid "风铃一下子全响了。馆主铃野从草垛上跳下来。「牧场的风不会停。三只轮流上，你接得住吗？」"
+msgstr "All the wind chimes ring at once. Bellamy, the gym leader, jumps down from a haystack. “The wind at the Ranch never stops. I'll send out three, one after another. Can you keep up?”"
+
+#: server/stories/home_gyms.py
+msgid "便当的香味一直飘到道馆门口。双胞胎馆主一人捧着一只饭盒走出来。「两个人吃饭才香。」姐姐阿穗说。「所以我们只收两个人一起来的挑战者。」弟弟阿麦接上。"
+msgstr "The smell of lunch drifts all the way to the gym door. The twin gym leaders come out, each with a lunch box. “Food tastes better together,” says Maisie, the older one. “So we only take challengers who come as a pair,” adds her brother Rye."
+
+#. said by 海音
+#: server/stories/home_gyms.py
+msgid "我小时候在码头替船家看潮。有人听见浪大就慌，我反倒怕它突然安静。"
+msgstr "When I was little, I watched the tide for the boats in the harbour. Some people panic when the waves are loud. I'm more afraid when it suddenly goes quiet."
+
+#. said by 海音
+#: server/stories/home_gyms.py
+msgid "我想让镇上的孩子都学会看水，也学会等伙伴准备好。来，听听这场对战的潮声。"
+msgstr "I want every child in town to learn to read the water, and to wait until their partner is ready. Come, let's listen to the tide in this battle."
+
+#. said by 铃野
+#: server/stories/home_gyms.py
+msgid "我拿过一回牧场接力第一。奖杯呢？拿去垫歪草垛了，正合适。"
+msgstr "I won the Ranch Relay once. The trophy? It's propping up a crooked haystack. Fits perfectly."
+
+#. said by 铃野
+#: server/stories/home_gyms.py
+msgid "我更想看看，风都变了，你们还能不能接住彼此的步子。"
+msgstr "What I'd really like to see is whether you can keep in step with each other when the wind changes."
+
+#. said by 阿穗
+#: server/stories/home_gyms.py
+msgid "小时候店里再忙，阿麦也会把最好吃的那口留给我。我就想，打双打也该这样。"
+msgstr "When we were small, Rye always saved me the best bite, however busy the shop was. I thought: that's how a double battle should be."
+
+#. said by 阿麦
+#: server/stories/home_gyms.py
+msgid "她是说，我以前总抢先上场。今天我们带了两份便当，也留了两个挑战席。"
+msgstr "What she means is that I always used to jump in first. Today we brought two lunch boxes, and two places for challengers."
+
+#: server/stories/home_gyms.py
+msgid "海音把浪花徽章放进你手心。「下回涨潮的时候，再来听听。」"
+msgstr "Marina puts the Wave Badge in your hand. “When the tide comes in next time, come and listen again.”"
+
+#: server/stories/home_gyms.py
+msgid "铃野摘下一枚风铃徽章。「风会记住你的。下次换我去找你。」"
+msgstr "Bellamy unhooks a Wind Chime Badge. “The wind will remember you. Next time, I'll come and find you.”"
+
+#: server/stories/home_gyms.py
+msgid "阿穗和阿麦一人一边，把枫叶徽章放进你们手心。「第一枚双人徽章，要两个人一起收好。」「饭凉了就不香了，记得常回来。」"
+msgstr "Maisie and Rye step up on either side and put the Maple Badge in your hands. “It's your first badge as a pair, so look after it together.” “Food's no good cold, so come back soon.”"
+
+#: server/stories/home_gyms.py
+msgid "汐汐"
+msgstr "Brooke"
+
+#: server/stories/home_gyms.py
+msgid "别急着往水里冲。先看钟，再听铃，水会告诉你走哪边。"
+msgstr "Don't just charge into the water. Look at the clock, then listen to the bell. The water will tell you which way to go."
+
+#: server/stories/home_gyms.py
+msgid "禾声"
+msgstr "Harmony"
+
+#: server/stories/home_gyms.py
+msgid "我的羊听得出哪只风铃松了。你可别让它听出你在紧张。"
+msgstr "My sheep can hear which wind chime is loose. Don't let them hear that you're nervous."
+
+#: server/stories/home_gyms.py
+msgid "小蓬"
+msgstr "Tuft"
+
+#: server/stories/home_gyms.py
+msgid "我今天练的是先笑再出招。好了，现在少出一招也值了！"
+msgstr "Today I'm practising smiling before I make a move. There! Now it's worth it even if I'm one move short!"
+
+#: server/stories/home_gyms.py
+msgid "米栗"
+msgstr "Pip"
+
+#: server/stories/home_gyms.py
+msgid "便当剩最后一盒，别争。赢了我，你们一人一半。"
+msgstr "There's just one lunch box left, so no fighting over it. If you beat me, you get half each."
+
+#: server/stories/home_gyms.py
+msgid "栖舟"
+msgstr "Rowena"
+
+#: server/stories/home_gyms.py
+msgid "我有个坏习惯，搭档说等一等，我就想抢先。今天改给你看。"
+msgstr "I have a bad habit. When my partner says wait, I want to go first. Today you'll see me do better."

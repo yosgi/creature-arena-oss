@@ -1,0 +1,692 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/valley.py
+msgid "散去幻境"
+msgstr ""
+
+#. said by 散去幻境
+#: server/stories/valley.py
+msgid "保留幻境"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "哎，有客人！正好赶上晚饭，快进来坐！"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "这种地方居然有个村子？"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "好香，好像有人在烤饼。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "阿禄"
+msgstr "Lou"
+
+#: server/stories/valley.py
+msgid "绯婆婆"
+msgstr "Granny Fei"
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "路上累了吧？来，拿一枝。今天的花开得特别好。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾抬头看了你们一眼，又贴回她的脚边。它有九条尾巴，只有一条的尾尖还亮着火。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "孩子"
+msgstr ""
+
+#. said by 孩子
+#: server/stories/valley.py
+msgid "哎哟！又是这块石头！"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "阿谷"
+msgstr "Gus"
+
+#. said by 阿谷
+#: server/stories/valley.py
+msgid "趁太阳还没下山，把这一架草翻完。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "村尾人家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "石匠家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "染布的人家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "窗边亮灯的人家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "阿禄家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "绯婆婆家"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "门没锁，自己进来吧！哎，手上全是面，走不开。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "等一等，这块石头马上就敲好了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "别碰外面那几匹布，还没干呢。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "嘘，小的刚睡着。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "阿禄在街上烤饼呢，闻着味就能找到他。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "绯姨出门卖花了，天黑前准回来。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "阿禄举着饼，一动不动。九尾的火一晃，他也跟着闪了一下。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "两个孩子停在石头边上，一个还保持着要摔倒的样子。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "草叉停在半空，一根草也没有落下来。"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "他们踩过去的地方，一点土都没扬起来。"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "先别声张。我们到处看看。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "井里映着一片荒地。墙只剩下半截，井边的木桶早就散了架。"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "这里早就没有人了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "奇怪，我怎么走到这儿来了？每次走到这儿，它都不肯走。"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "这是谁的墓？"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾趴在墓前，把脸埋进爪子里。石头上刻着一个「绯」字。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "一块小石碑，上面刻着一个「绯」字。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾没有出声。可你们都看见了那一天。搬家的车走远了，绯婆婆坐在门口，把最后半块饼掰给它。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "后来她睡着了，没有再醒。九尾守了一夜，天快亮的时候，它的尾巴一条一条亮了起来。"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "整个村子，都是它拿自己的火撑着的……就剩这一条了。再烧下去，它会死的。"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "可火一停，它就再也见不到她了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "尾尖的火晃了一下，暗了一点。街尾的一间房子跟着闪了闪，又回来了。"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "我想让它活下去。"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "这种事……该我们替它决定吗？"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "是你啊。你陪我走了这么远。"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "我想起来了。我那天很暖和，一点也不怕。"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "别守着我了，去看看别的花。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "太阳升起来了。这座山谷很久没有过早晨了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾把花放在墓前，走回来，在你们身边坐下。"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "我们不打扰你们了。"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "这就走啦？路上当心。我送你们一程。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "绯婆婆把你们送到古道口。九尾跟在她旁边，走得很慢。"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "下次来，花还开着呢。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "山谷里只剩下墙基。九尾卧在墓边，下巴搁在一枝干了的花上，像是睡着了。"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "……它等到她了吗？"
+msgstr ""
+
+#. said by B
+#: server/stories/valley.py
+msgid "我想，等到了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你们见过一座灯塔吗？有只电龙在下面等我。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九尾眯起眼睛，把头往你手心里顶了顶。尾尖的火又亮了一点。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "毛还是软的，上面落了一层细细的灰。你一点一点替它拂干净。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "红石头的山谷里有个亮着灯的村子，路口的老婆婆送了每人一枝花。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "村里的人会把同一句话再说一遍，脚下也没有影子。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "村里的井照出了山谷真正的样子，这里早就没有人了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "房子后面有一座墓，石头上刻着「绯」。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "决定让九尾停下来。它挡在绯婆婆身前。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九尾的火停了。绯婆婆想起了那一天。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "决定不去打扰。绯婆婆把你们送到了古道口。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "再回山谷时，那里只剩下墙基。九尾卧在墓边。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "在绯婆婆的墓前放了一枝花。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "今天的花开得特别好。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "她踮起脚，把一枝花别在你头上。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "她总会走到屋后的那座墓前，却不记得那是谁。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "她想起了那一天，说自己很暖和，一点也不怕。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "她把你们送到古道口，说下次来花还开着。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "它总靠在绯婆婆的腿边。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九条尾巴，只有一条的尾尖还亮着火。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "整个村子都是它用自己的火撑着的。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "它把最后一枝花放在墓前，等到了山谷的早晨。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "它卧在墓边，像是睡着了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "它的下巴边上，多了一枝新的花。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "每次有人进村，他都举起一张刚出炉的饼。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "他挥饼的样子，每一次都分毫不差。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "借住的旅人"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "他问起一座灯塔，说有只电龙在下面等他。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "他留下一张纸条，说自己往北走了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "村里的水井"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "屋后的小石碑"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "跑来跑去的孩子"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "长凳底下的纸条"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "墓边的九尾"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "敲门"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "看看水井"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "看看石碑"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "看看古道"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "看看纸条"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "看看九尾"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "和孩子说话"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "卖花的婆婆"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "烤饼的阿禄"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "绯婆婆走去的地方"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "村口的九尾"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "红石头山谷里的村子"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "旅人"
+msgstr ""
+
+#. said by 旅人
+#: server/stories/valley.py
+msgid "等我办完事就回去。它不爱吃饭，得有人劝。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你就是它的主人！它一直在等你！"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "它一个人在等你？那你快回去吧。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "他也是幻境里的人。九尾见过他，把他一起记住了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "这句话，刚才是不是听过了？"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "红石头的村子"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "咦，篮子里的花怎么又满了？"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "一枝花从篮子边滑下去，还没落地，又回到了她手里。"
+msgstr ""
+
+#. said by 绯婆婆
+#: server/stories/valley.py
+msgid "戴着真好看。今天的花开得特别好。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "门里没有人应声。窗上的人影停在那里，一动不动。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "屋里的人"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "……他刚才是不是说过一遍了？"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "……这句话刚才是不是说过一遍了？"
+msgstr ""
+
+#. said by A
+#: server/stories/valley.py
+msgid "你看地上。只有我们两个有影子。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "水井"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "你打上来一桶水，凉凉的，映着傍晚的天。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "井早就干了。井沿上刻着一行字。「水干了，我们往南边去。绯姨不肯走，留了三袋米。」"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "山谷的早晨"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "摸摸它的头"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "邀请九尾同行"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "纸条上的字很工整。「在这里借住一晚，谢谢款待。往北走。」"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "路上的石板一块接一块露了出来，一直通到雾松林。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "沿古道走"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "先不走"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "石板路走到这里就看不清了。再往前，只有晃动的热气。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "小石碑"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "屋后立着一块小石碑，字被青苔盖住了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "绯婆婆的墓"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "墓边开了一片花，都是真的。昨天的那枝还压在最下面。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "墓前放着绯婆婆的那枝花。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你放的那枝花还在，旁边又冒出几棵小芽。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "石碑很干净，像是有谁一直替她擦着。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾在墓前坐了一会儿，用鼻尖碰了碰石碑，又走回你身边。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "放一枝花"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "石碑上刻着一个「绯」字，旁边的土被趴出了一个浅窝。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "风把一片花瓣吹到它鼻尖上。它还是睡得很沉。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "替它拂掉灰"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九尾守在墓前，看见你，尾巴轻轻摇了摇。亮着火的尾尖又多了几条。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九尾坐在墓前，望着山口的太阳。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "这里已经有人在和九尾对战了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "九尾挡在绯婆婆身前。它没有躲开，也没有先动手。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "两个人一起上前"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "一个人上前"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "再想想"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "让它停下来"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "让它留在这一天"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "{name}想{wish}。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你想{wish}。等同伴也选好，就这么定了。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "绯婆婆的花"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "她踮起脚，把花别在你头上，说今天的花开得特别好。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你把花放在石碑前。风吹过来，它没有倒。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "{name}想{wish}，去村口看看九尾吧。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "等同伴也做出相同的决定。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "九尾愿意跟着{name}，去看看别的花。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "你们"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/valley.py
+msgid "它抬起头，看着你们，没有走开。"
+msgstr ""
+
+#: server/stories/valley.py
+msgid "赤岩谷的太阳升起来了。"
+msgstr ""

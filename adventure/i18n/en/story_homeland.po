@@ -1,0 +1,145 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/homeland.py
+msgid "嗡嗡作响的蜂巢"
+msgstr "A humming beehive"
+
+#: server/stories/homeland.py
+msgid "发黑的泉眼"
+msgstr "A blackened spring"
+
+#: server/stories/homeland.py
+msgid "芦苇中的小包"
+msgstr "A small bag in the reeds"
+
+#: server/stories/homeland.py
+msgid "松动的岩壁"
+msgstr "A loose rock wall"
+
+#: server/stories/homeland.py
+msgid "熄灭的矿灯"
+msgstr "A miner's lamp that's gone out"
+
+#: server/stories/homeland.py
+msgid "漂浮的木桶"
+msgstr "A floating barrel"
+
+#: server/stories/homeland.py
+msgid "雷云下的影子"
+msgstr "A shadow under the thunderclouds"
+
+#. said by 雷云下的影子
+#: server/stories/homeland.py
+msgid "雷声刚落，它已经站在了高处。身上的电光把雨丝照得发白。"
+msgstr "The thunder has barely faded, and there it stands, high above. The sparks on its coat turn the rain white."
+
+#: server/stories/homeland.py
+msgid "热浪里的影子"
+msgstr "A shadow in the heat haze"
+
+#. said by 热浪里的影子
+#: server/stories/homeland.py
+msgid "地面烫得冒烟。炎帝低吼一声，火山灰从它脚边腾了起来。"
+msgstr "The ground is so hot it smokes. Entei gives a low growl, and ash rises around its feet."
+
+#: server/stories/homeland.py
+msgid "泉边的影子"
+msgstr "A shadow by the spring"
+
+#. said by 泉边的影子
+#: server/stories/homeland.py
+msgid "雨点落在清澈的泉面上。水君踏着水走过来，没有激起一点波纹。"
+msgstr "Raindrops fall on the clear spring. Suicune walks over the water without making a single ripple."
+
+#: server/stories/homeland.py
+msgid "林间的粉色光点"
+msgstr "A pink light among the trees"
+
+#. said by 林间的粉色光点
+#: server/stories/homeland.py
+msgid "一团粉色的光绕着你转了一圈。梦幻歪着头，好像在等你说点什么。"
+msgstr "A pink light circles around you. Mew tilts its head, as if it's waiting for you to say something."
+
+#: server/stories/homeland.py
+msgid "晨光里的彩虹"
+msgstr "A rainbow in the morning light"
+
+#. said by 晨光里的彩虹
+#: server/stories/homeland.py
+msgid "天边划过一道彩虹。凤王落在灯塔旁，羽毛把晨光染成了金色。"
+msgstr "A rainbow streaks across the sky. Ho-Oh lands by the lighthouse, and its feathers turn the morning to gold."
+
+#: server/stories/homeland.py
+msgid "我跟风车比谁先转晕。输了三次，还是没学会它那招。"
+msgstr "I raced the windmill to see who'd get dizzy first. I lost three times, and I still can't do its trick."
+
+#: server/stories/homeland.py
+msgid "阿砚"
+msgstr "Slate"
+
+#: server/stories/homeland.py
+msgid "我把石头排成一条路，回头一看，我的伙伴全给搬回去了。"
+msgstr "I lined up stones to make a path. When I looked back, my partner had carried them all home again."
+
+#: server/stories/homeland.py
+msgid "鹭汐"
+msgstr "Heron"
+
+#: server/stories/homeland.py
+msgid "朋友都在练第一招。我先练收招，省得一兴奋又打翻自己的水壶。"
+msgstr "My friends all practise their first move. I practise my last one, so I don't get excited and knock over my water bottle again."
+
+#: server/stories/homeland.py
+msgid "蜂巢里挤满了幼虫。树下的蜂群朝这边飞了过来。"
+msgstr "The hive is full of larvae. The swarm under the tree is flying this way."
+
+#: server/stories/homeland.py
+msgid "捞起泉眼里的废网。水底有一枚浅蓝色的脚印。"
+msgstr "You pull an old net out of the spring. At the bottom there's a pale blue footprint."
+
+#: server/stories/homeland.py
+msgid "蜂群追来了！快离开巢穴。"
+msgstr "The swarm is after you! Get away from the hive."
+
+#: server/stories/homeland.py
+msgid "泉水清了，雨天再来吧。"
+msgstr "The spring is clear. Come back when it rains."
+
+#: server/stories/homeland.py
+msgid "清理泉眼"
+msgstr "Clean the spring"
+
+#: server/stories/homeland.py
+msgid "雷公仰头长啸，雷光一闪，它已经站在了远处的山脊上。"
+msgstr "Raikou throws back its head and roars. A flash of lightning, and it's already standing on a far ridge."
+
+#: server/stories/homeland.py
+msgid "炎帝看了你很久，地面的热气渐渐散了。"
+msgstr "Entei looks at you for a long time. Slowly the heat leaves the ground."
+
+#: server/stories/homeland.py
+msgid "水君轻轻点了点泉面，泉水比刚才更清了。"
+msgstr "Suicune touches the spring lightly, and the water is even clearer than before."
+
+#: server/stories/homeland.py
+msgid "梦幻咯咯笑着绕你转了一圈，像是玩得很开心。"
+msgstr "Mew giggles and flies around you once. It looks like it had a lot of fun."
+
+#: server/stories/homeland.py
+msgid "凤王展开双翼，一根闪着虹光的羽毛飘落下来。"
+msgstr "Ho-Oh spreads its wings, and a feather with a rainbow shimmer drifts down."
+
+#: server/stories/homeland.py
+msgid "芦苇里捡到 3 个精灵球。"
+msgstr "You found 3 Poké Balls in the reeds."
+
+#: server/stories/homeland.py
+msgid "背包已经装满了。"
+msgstr "Your bag is full."
+
+#: server/stories/homeland.py
+msgid "芦苇里捡到 {found} 个精灵球。"
+msgstr "You found {found} {found|Poké Ball|Poké Balls} in the reeds."

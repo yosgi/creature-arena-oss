@@ -1,0 +1,95 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/gyms.py
+msgid "具体怎么走？"
+msgstr "How do I do it?"
+
+#: server/activities/gyms.py
+msgid "和我打一场，赢了就放行"
+msgstr "Beat me in a battle and you can pass"
+
+#: server/activities/gyms.py
+msgid "切磋一场"
+msgstr "Have a practice battle"
+
+#: server/activities/gyms.py
+msgid "路都开着，馆主就在里头。别让人家等急了。"
+msgstr "Every door is open, and the gym leader is inside. Don't keep them waiting."
+
+#: server/activities/gyms.py
+msgid "{name}让开了路，「你们已经用不着我教了。」"
+msgstr "{name} steps aside. “There's nothing left for me to teach you.”"
+
+#: server/activities/gyms.py
+msgid "听，水要变了。"
+msgstr "Listen, the water's about to turn."
+
+#: server/activities/gyms.py
+msgid "水车卡住的那一声，她在台上全听见了。"
+msgstr "She heard the wheel jam, all the way from her platform."
+
+#: server/activities/gyms.py
+msgid "把浪花徽章放进你手心"
+msgstr "Placed the Wave Badge in your hand"
+
+#. said by 把浪花徽章放进你手心
+#: server/activities/gyms.py
+msgid "下回涨潮的时候，再来听听。"
+msgstr "When the tide comes in next time, come and listen again."
+
+#: server/activities/gyms.py
+msgid "她把你赢的那天，在潮位表上又圈了一次。"
+msgstr "She drew another circle on the tide table around the day you won."
+
+#: server/activities/gyms.py
+msgid "别跟风犟，跟着它走！"
+msgstr "Don't fight the wind. Go with it!"
+
+#: server/activities/gyms.py
+msgid "你坐着草橇冲进草堆的时候，她笑得最大声。"
+msgstr "When your sled crashed into the haystack, she laughed the loudest."
+
+#: server/activities/gyms.py
+msgid "摘下一枚风铃给你"
+msgstr "Unhooked a wind chime for you"
+
+#. said by 摘下一枚风铃给你
+#: server/activities/gyms.py
+msgid "风会记住你的。"
+msgstr "The wind will remember you."
+
+#: server/activities/gyms.py
+msgid "风铃又挂高了一格。她说是给你下次留的。"
+msgstr "The wind chime hangs a little higher now. She says it's for your next visit."
+
+#: server/activities/gyms.py
+msgid "今天的菜单，听好啦！"
+msgstr "Here's today's menu, so listen closely!"
+
+#: server/activities/gyms.py
+msgid "吃过你们装的便当，说「明天可以来上班」。"
+msgstr "Tried the lunch you packed and said “You can start work tomorrow”."
+
+#: server/activities/gyms.py
+msgid "和弟弟一人一边，把枫叶徽章放进你们手心。"
+msgstr "Stood on one side with her brother on the other, and put the Maple Badge in your hands."
+
+#: server/activities/gyms.py
+msgid "最好吃的那口，给姐姐。"
+msgstr "The best bite is for my sister."
+
+#: server/activities/gyms.py
+msgid "偷偷往你的那盒里多放了一片胡萝卜。"
+msgstr "Secretly put an extra slice of carrot in your box."
+
+#: server/activities/gyms.py
+msgid "输了也要先问一句"
+msgstr "Even when we lose, we ask first"
+
+#. said by 输了也要先问一句
+#: server/activities/gyms.py
+msgid "饭凉了没有？"
+msgstr "Has your lunch gone cold?"

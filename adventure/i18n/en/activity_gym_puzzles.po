@@ -1,0 +1,256 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/gym_puzzles.py
+msgid "听见铃了吧？潮水把你们送来了。"
+msgstr "Did you hear the bell? The tide has brought you here."
+
+#: server/activities/gym_puzzles.py
+msgid "又是涨潮的日子。我就知道你会来。"
+msgstr "High tide again. I knew you'd come."
+
+#: server/activities/gym_puzzles.py
+msgid "好漂亮的一浪！你听见潮水往回走的声音了。"
+msgstr "What a beautiful wave! You heard the water turn back."
+
+#: server/activities/gym_puzzles.py
+msgid "别泄气。潮水退了，还会再涨回来的。"
+msgstr "Don't lose heart. The tide goes out, and it always comes in again."
+
+#: server/activities/gym_puzzles.py
+msgid "接住我——哈，站稳啦！风正好！"
+msgstr "Catch me! Ha, steady now! The wind's just right!"
+
+#: server/activities/gym_puzzles.py
+msgid "风铃挂高了一格，你听出来没有？"
+msgstr "I hung the wind chime a little higher. Could you hear the difference?"
+
+#: server/activities/gym_puzzles.py
+msgid "哎呀，风跟着你跑了！我服气。"
+msgstr "Oh no, the wind ran off with you! I give in."
+
+#: server/activities/gym_puzzles.py
+msgid "嘿嘿，这阵风是我的。歇一歇，换个方向再来！"
+msgstr "Hehe, this breeze is mine. Have a rest and try another direction!"
+
+#: server/activities/gym_puzzles.py
+msgid "便当好了！——两份！"
+msgstr "Lunch is ready! Two boxes!"
+
+#: server/activities/gym_puzzles.py
+msgid "今天多放了一片胡萝卜！"
+msgstr "There's an extra slice of carrot today!"
+
+#: server/activities/gym_puzzles.py
+msgid "阿麦，把那盒最好的端出来！——早就端好啦！"
+msgstr "Rye, bring out the best box! ...I already have!"
+
+#: server/activities/gym_puzzles.py
+msgid "肚子饿了可打不赢。来，先吃一口再说。"
+msgstr "You can't win on an empty stomach. Come and have a bite first."
+
+#: server/activities/gym_puzzles.py
+msgid "水车有人扶着，水就退；一松手，水又涨回来。退潮走石头路，涨潮坐木筏。"
+msgstr "While someone holds the water wheel, the water goes down. Let go, and it rises again. Take the stone path at low tide and the raft at high tide."
+
+#: server/activities/gym_puzzles.py
+msgid "坐上草橇，风往哪边吹就往哪边滑，撞到草垛才停。北边的风向舵一转，风就换方向。"
+msgstr "Sit on the straw sled and you slide wherever the wind blows, until you hit a haystack. Turn the wind vane in the north, and the wind changes too."
+
+#: server/activities/gym_puzzles.py
+msgid "双胞胎喊什么菜，就去台子上切什么，切好的会顺着传送带过去。落叶可别装进便当！"
+msgstr "Whatever the twins call out, chop it at the tables. The pieces ride along the belt. No fallen leaves in the lunch boxes, please!"
+
+#: server/activities/gym_puzzles.py
+msgid "扶住水车"
+msgstr "Hold the wheel"
+
+#: server/activities/gym_puzzles.py
+msgid "让伙伴来扶"
+msgstr "Ask your partner to hold it"
+
+#: server/activities/gym_puzzles.py
+msgid "让伙伴松手"
+msgstr "Tell your partner to let go"
+
+#: server/activities/gym_puzzles.py
+msgid "好友正扶着呢，趁水退了快过去！"
+msgstr "Your friend is holding it. Cross while the water's low!"
+
+#: server/activities/gym_puzzles.py
+msgid "伙伴松开了水车。水要涨回来了。"
+msgstr "Your partner let go of the wheel. The water is coming back."
+
+#: server/activities/gym_puzzles.py
+msgid "{mate}扶住了水车！趁水退了，快走石头路。"
+msgstr "{mate} is holding the wheel! The water's low, so hurry along the stone path."
+
+#: server/activities/gym_puzzles.py
+msgid "你扶住了水车，走开就会松手。再按一次，让伙伴替你扶。"
+msgstr "You're holding the wheel. If you walk away, you let go. Press again and your partner will hold it for you."
+
+#: server/activities/gym_puzzles.py
+msgid "石头路还在水下。扶住左边的水车，潮水就会退。"
+msgstr "The stone path is still under water. Hold the wheel on the left and the tide will go out."
+
+#: server/activities/gym_puzzles.py
+msgid "木筏还搁在沙地上。松开水车，水涨起来它就浮了。"
+msgstr "The raft is still sitting on the sand. Let go of the wheel, and it will float when the water rises."
+
+#: server/activities/gym_puzzles.py
+msgid "{mate}松开了水车，水要涨起来了。去右边坐木筏吧！"
+msgstr "{mate} let go of the wheel, and the water is rising. Take the raft on the right!"
+
+#: server/activities/gym_puzzles.py
+msgid "水车「咔」地卡住了，石头路和木筏都留在水面上。去见馆主吧！"
+msgstr "Clunk! The wheel jams, and both the stone path and the raft stay above the water. Go and see the gym leader!"
+
+#: server/activities/gym_puzzles.py
+msgid "哗——水涨上来，把你冲回了岸边。"
+msgstr "Whoosh! The water rises and washes you back to the shore."
+
+#: server/activities/gym_puzzles.py
+msgid "水退下去，木筏搁浅了，你跳回了岸边。"
+msgstr "The water goes down and the raft runs aground. You jump back to the shore."
+
+#: server/activities/gym_puzzles.py
+msgid "到小岛了就松开水车，等水涨起来，坐右边的木筏过去。"
+msgstr "When you reach the island, let go of the wheel. Wait for the water to rise, then take the raft on the right."
+
+#: server/activities/gym_puzzles.py
+msgid "一个扶住水车，水就退了；另一个走左边的石头路，到了小岛再换过来。"
+msgstr "One of you holds the wheel and the water goes down. The other takes the stone path on the left. Once you're on the island, swap over."
+
+#: server/activities/gym_puzzles.py
+msgid "上"
+msgstr "up"
+
+#: server/activities/gym_puzzles.py
+msgid "下"
+msgstr "down"
+
+#: server/activities/gym_puzzles.py
+msgid "坐上草橇"
+msgstr "Get on the sled"
+
+#: server/activities/gym_puzzles.py
+msgid "下草橇"
+msgstr "Get off the sled"
+
+#: server/activities/gym_puzzles.py
+msgid "转风向舵"
+msgstr "Turn the wind vane"
+
+#: server/activities/gym_puzzles.py
+msgid "松开风向舵"
+msgstr "Let go of the wind vane"
+
+#: server/activities/gym_puzzles.py
+msgid "坐稳了！推方向，{mate}会去转风向舵。"
+msgstr "Hold on tight! Push a direction, and {mate} will turn the wind vane."
+
+#: server/activities/gym_puzzles.py
+msgid "坐稳了！推方向，告诉好友你想往哪边滑。"
+msgstr "Hold on tight! Push a direction to show your friend where you want to go."
+
+#: server/activities/gym_puzzles.py
+msgid "推方向转动风向舵。再按一次松手。"
+msgstr "Push a direction to turn the wind vane. Press again to let go."
+
+#: server/activities/gym_puzzles.py
+msgid "风向舵能转。先让人坐上草橇吧。"
+msgstr "The wind vane turns. But first someone has to sit on the sled."
+
+#: server/activities/gym_puzzles.py
+msgid "{mate}跑去帮你转了风向舵。"
+msgstr "{mate} ran over and turned the wind vane for you."
+
+#: server/activities/gym_puzzles.py
+msgid "噗叽！草橇陷进泥里，被大家拉回了起点。"
+msgstr "Splat! The sled got stuck in the mud, and everyone pulled it back to the start."
+
+#: server/activities/gym_puzzles.py
+msgid "草橇一头扎进软草堆！旁边的木栈道也铺好了，大家都能过来。"
+msgstr "The sled dives into a soft haystack! The boardwalk beside it is ready too, so everyone can come across."
+
+#: server/activities/gym_puzzles.py
+msgid "从这儿先往{first}，再往{then}吹。草垛能帮你停下来，泥坑要绕开。"
+msgstr "From here, let the wind blow {first}, then {then}. Haystacks stop you. Keep away from the mud."
+
+#: server/activities/gym_puzzles.py
+msgid "从这儿先往{first}吹。草垛能帮你停下来，泥坑要绕开。"
+msgstr "From here, let the wind blow {first}. Haystacks stop you. Keep away from the mud."
+
+#: server/activities/gym_puzzles.py
+msgid "米饭"
+msgstr "Rice"
+
+#: server/activities/gym_puzzles.py
+msgid "鸡蛋"
+msgstr "Egg"
+
+#: server/activities/gym_puzzles.py
+msgid "香肠"
+msgstr "Sausage"
+
+#: server/activities/gym_puzzles.py
+msgid "胡萝卜"
+msgstr "Carrot"
+
+#: server/activities/gym_puzzles.py
+msgid "落叶"
+msgstr "Fallen leaf"
+
+#: server/activities/gym_puzzles.py
+msgid "橡果"
+msgstr "Acorn"
+
+#: server/activities/gym_puzzles.py
+msgid "切{item}"
+msgstr "Chop: {item}"
+
+#: server/activities/gym_puzzles.py
+msgid "装进便当盒"
+msgstr "Pack the lunch box"
+
+#: server/activities/gym_puzzles.py
+msgid "还没送到手边，再等等。"
+msgstr "It's not here yet. Wait a moment."
+
+#: server/activities/gym_puzzles.py
+msgid "便当里不能放{item}呀！"
+msgstr "That can't go in a lunch box! ({item})"
+
+#: server/activities/gym_puzzles.py
+msgid "菜单上没有{item}！"
+msgstr "That's not on the menu! ({item})"
+
+#: server/activities/gym_puzzles.py
+msgid "{item}已经放过啦！"
+msgstr "That's already in the box! ({item})"
+
+#: server/activities/gym_puzzles.py
+msgid "{why}双胞胎把这一盒倒掉了，重新装吧。"
+msgstr "{why} The twins emptied the box. Let's pack it again."
+
+#: server/activities/gym_puzzles.py
+msgid "「两份便当，齐活！」饭厅的门推开了，香味一下子涌出来。"
+msgstr "“Two lunch boxes, all done!” The dining room door opens, and a wonderful smell comes pouring out."
+
+#: server/activities/gym_puzzles.py
+msgid "第一份装好了！双胞胎又喊了一张新菜单。"
+msgstr "The first box is ready! The twins call out a new menu."
+
+#: server/activities/gym_puzzles.py
+msgid "{mate}看不下去了，跑来帮忙装盒。"
+msgstr "{mate} couldn't just watch any longer and ran over to help you pack."
+
+#: server/activities/gym_puzzles.py
+msgid "多切的{item}被伙伴一口吃掉了。看看菜单还缺什么？"
+msgstr "That was one too many, so your partner gobbled it up. ({item}) What's still missing from the menu?"
+
+#: server/activities/gym_puzzles.py
+msgid "菜单还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。"
+msgstr "Still missing: {names}. Chop them at the tables with their names on. Let the leaves and acorns go by."

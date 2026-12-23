@@ -1,0 +1,428 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/shop.py
+msgid "青羽球"
+msgstr "Azure Feather Ball"
+
+#: server/activities/shop.py
+msgid "投球成功率 +12%。和精灵球一样，挣脱也会消耗。"
+msgstr "+12% catch rate. Like a Poké Ball, it is used up even if the Pokémon breaks free."
+
+#: server/activities/shop.py
+msgid "萤夜球"
+msgstr "Firefly Ball"
+
+#: server/activities/shop.py
+msgid "夜里（18:00–6:00）投球成功率 +20%，白天和精灵球一样。"
+msgstr "+20% catch rate at night (18:00–6:00). By day it works like a Poké Ball."
+
+#: server/activities/shop.py
+msgid "安眠球"
+msgstr "Slumber Ball"
+
+#: server/activities/shop.py
+msgid "投向自己打趴下的伙伴时成功率 +20%。"
+msgstr "+20% catch rate on a Pokémon that you have just beaten yourself."
+
+#: server/activities/shop.py
+msgid "金冠球"
+msgstr "Gold Crown Ball"
+
+#: server/activities/shop.py
+msgid "投球成功率 +25%。"
+msgstr "+25% catch rate."
+
+#: server/activities/shop.py
+msgid "成长果干"
+msgstr "Dried Growth Fruit"
+
+#: server/activities/shop.py
+msgid "给队伍里一只伙伴吃：经验像打赢一场同级对战，最多升 1 级，不超过徽章等级上限。"
+msgstr "For one partner on your team. It gains EXP as if it had beaten a Pokémon of its own level: 1 level at most, and never past the level cap."
+
+#: server/activities/shop.py
+msgid "驱兽香囊"
+msgstr "Calming Sachet"
+
+#: server/activities/shop.py
+msgid "180 秒内好斗的野生伙伴不会扑过来。"
+msgstr "For 180 seconds, wild Pokémon that like to fight won't charge at you."
+
+#: server/activities/shop.py
+msgid "在野外点燃：附近引来一只较少见的伙伴。用完要等 120 秒才能再点。"
+msgstr "Light it in the wild to attract a less common Pokémon nearby. Then wait 120 seconds before you light another."
+
+#: server/activities/shop.py
+msgid "寻踪罗盘"
+msgstr "Trail Compass"
+
+#: server/activities/shop.py
+msgid "240 秒内本区的隐藏小路和足迹远远就会闪光。"
+msgstr "For 240 seconds, hidden paths and tracks in this area sparkle from far away."
+
+#: server/activities/shop.py
+msgid "斗志饭团"
+msgstr "Fighting Spirit Rice Ball"
+
+#: server/activities/shop.py
+msgid "10 分钟内的下一场野外对战，出场伙伴生命、攻击、防御 +10%。"
+msgstr "In your next wild battle within 10 minutes, partners have +10% HP, Attack and Defense."
+
+#: server/activities/shop.py
+msgid "晨芽伤药"
+msgstr "Dawnbud Salve"
+
+#: server/activities/shop.py
+msgid "10 分钟内的下一场野外对战，出场伙伴生命 +20%。"
+msgstr "In your next wild battle within 10 minutes, partners have +20% HP."
+
+#: server/activities/shop.py
+msgid "月光香冷却"
+msgstr "Moonlight Incense recharging"
+
+#: server/activities/shop.py
+msgid "远行训练装"
+msgstr "Long Road Outfit"
+
+#: server/activities/shop.py
+msgid "红白相间的训练家外套，配一顶硬檐帽。"
+msgstr "A red and white trainer's jacket with a stiff-brimmed cap."
+
+#: server/activities/shop.py
+msgid "赶海雨衣"
+msgstr "Beachcomber Raincoat"
+
+#: server/activities/shop.py
+msgid "黄色防水雨衣和圆边渔夫帽，下雨也不怕。"
+msgstr "A yellow raincoat and a round fisherman's hat. Let it rain!"
+
+#: server/activities/shop.py
+msgid "面包师围裙"
+msgstr "Baker's Apron"
+
+#: server/activities/shop.py
+msgid "雪白的高帽和围裙，口袋里总有面粉。"
+msgstr "A tall white hat and an apron with flour in the pockets, always."
+
+#: server/activities/shop.py
+msgid "星纹法袍"
+msgstr "Starry Robe"
+
+#: server/activities/shop.py
+msgid "深紫长袍和尖顶星星帽，走起来叮当响。"
+msgstr "A deep purple robe and a pointed hat with stars. It jingles as you walk."
+
+#: server/activities/shop.py
+msgid "林野探险装"
+msgstr "Woodland Explorer Outfit"
+
+#: server/activities/shop.py
+msgid "卡其色探险服和遮阳盔，适合钻林子。"
+msgstr "Khaki clothes and a sun helmet, just right for the deep woods."
+
+#: server/activities/shop.py
+msgid "铁卫铠甲"
+msgstr "Iron Guard Armour"
+
+#: server/activities/shop.py
+msgid "银色胸甲、护肩和红羽头盔，看起来很能打。"
+msgstr "A silver breastplate, shoulder guards and a helmet with a red plume. Looks ready for anything."
+
+#: server/activities/shop.py
+msgid "灯会浴衣"
+msgstr "Lantern Festival Yukata"
+
+#: server/activities/shop.py
+msgid "靛蓝浴衣配一朵花簪。只在每日特价里偶尔出现。"
+msgstr "An indigo yukata with a flower hairpin. Only now and then in Today's deal."
+
+#: server/activities/shop.py
+msgid "蔷薇蓬蓬裙"
+msgstr "Rose Puff Dress"
+
+#: server/activities/shop.py
+msgid "粉红裙摆与奶油色花边。"
+msgstr "A pink skirt with cream lace."
+
+#: server/activities/shop.py
+msgid "星蓝礼服裙"
+msgstr "Starlight Blue Gown"
+
+#: server/activities/shop.py
+msgid "蓝色长裙与银白腰带。"
+msgstr "A long blue dress with a silvery sash."
+
+#: server/activities/shop.py
+msgid "林间精灵裙"
+msgstr "Forest Fairy Dress"
+
+#: server/activities/shop.py
+msgid "嫩绿色叶片裙摆。"
+msgstr "A skirt of fresh green leaves."
+
+#: server/activities/shop.py
+msgid "月影蕾丝裙"
+msgstr "Moonshade Lace Dress"
+
+#: server/activities/shop.py
+msgid "紫色裙摆与深色镶边。"
+msgstr "A purple skirt with dark trimming."
+
+#: server/activities/shop.py
+msgid "金辉盔甲"
+msgstr "Golden Glow Armour"
+
+#: server/activities/shop.py
+msgid "金色胸甲和护肩，头盔插着紫色羽饰。"
+msgstr "A golden breastplate, shoulder guards and a helmet with a purple plume."
+
+#: server/activities/shop.py
+msgid "银辉剑"
+msgstr "Silver Gleam Sword"
+
+#: server/activities/shop.py
+msgid "宽宽的银色剑身，金色护手嵌着红宝石。"
+msgstr "A broad silver blade with a ruby in its golden guard."
+
+#: server/activities/shop.py
+msgid "星星仙女棒"
+msgstr "Star Sparkler"
+
+#: server/activities/shop.py
+msgid "顶端是一颗金色星星。"
+msgstr "With a golden star at the tip."
+
+#: server/activities/shop.py
+msgid "橡木圆盾"
+msgstr "Round Oak Shield"
+
+#: server/activities/shop.py
+msgid "木纹圆盾与铁质边缘。"
+msgstr "A round wooden shield with an iron rim."
+
+#: server/activities/shop.py
+msgid "纹章盾牌"
+msgstr "Crested Shield"
+
+#: server/activities/shop.py
+msgid "蓝白纹章与金边。"
+msgstr "A blue and white crest with a golden edge."
+
+#: server/activities/shop.py
+msgid "蝴蝶仙翼"
+msgstr "Butterfly Wings"
+
+#: server/activities/shop.py
+msgid "粉紫渐变的蝴蝶翅膀。"
+msgstr "Butterfly wings that fade from pink to purple."
+
+#: server/activities/shop.py
+msgid "奶白色羽翼。"
+msgstr "Creamy white feathered wings."
+
+#: server/activities/shop.py
+msgid "暗夜蝠翼"
+msgstr "Night Bat Wings"
+
+#: server/activities/shop.py
+msgid "深紫色蝙蝠翅膀。"
+msgstr "Deep purple bat wings."
+
+#: server/activities/shop.py
+msgid "红绒披风"
+msgstr "Red Velvet Cape"
+
+#: server/activities/shop.py
+msgid "红色披风与金色扣饰。"
+msgstr "A red cape with a golden clasp."
+
+#: server/activities/shop.py
+msgid "金色皇冠"
+msgstr "Golden Crown"
+
+#: server/activities/shop.py
+msgid "金冠与红宝石。"
+msgstr "A golden crown with rubies."
+
+#: server/activities/shop.py
+msgid "春日花环"
+msgstr "Spring Flower Wreath"
+
+#: server/activities/shop.py
+msgid "粉色花朵与绿叶。"
+msgstr "Pink flowers and green leaves."
+
+#: server/activities/shop.py
+msgid "爱心眼镜"
+msgstr "Heart Glasses"
+
+#: server/activities/shop.py
+msgid "粉红爱心镜框。"
+msgstr "Pink heart-shaped frames."
+
+#: server/activities/shop.py
+msgid "红叶头饰"
+msgstr "Maple Leaf Headpiece"
+
+#: server/activities/shop.py
+msgid "枫桥镇集章卡盖满五个章的纪念。"
+msgstr "A keepsake for collecting five stamps in Maple Bridge."
+
+#: server/activities/shop.py
+msgid "普通步行和跑步速度 +10%"
+msgstr "Walk and run 10% faster"
+
+#: server/activities/shop.py
+msgid "普通步行和跑步速度 +15%"
+msgstr "Walk and run 15% faster"
+
+#: server/activities/shop.py
+msgid "可以砍开挡路的小树"
+msgstr "Can cut down small trees in the way"
+
+#: server/activities/shop.py
+msgid "在户外打开地图，飞往已解锁的石碑"
+msgstr "Open the map outdoors and fly to an unlocked stone"
+
+#: server/activities/shop.py
+msgid "使用香饵钓鱼时保留香饵"
+msgstr "Your bait isn't used up when you fish"
+
+#: server/activities/shop.py
+msgid "投球成功率 +8 个百分点"
+msgstr "+8 points to catch rate"
+
+#: server/activities/shop.py
+msgid "投球成功率 +5 个百分点"
+msgstr "+5 points to catch rate"
+
+#: server/activities/shop.py
+msgid "{description} {effect}。"
+msgstr "{description} {effect}."
+
+#: server/activities/shop.py
+msgid "精灵球补给"
+msgstr "Poké Balls"
+
+#: server/activities/shop.py
+msgid "服饰柜台"
+msgstr "Clothes counter"
+
+#: server/activities/shop.py
+msgid "钓具与道具"
+msgstr "Fishing gear and items"
+
+#: server/activities/shop.py
+msgid "食品补给"
+msgstr "Food"
+
+#: server/activities/shop.py
+msgid "枫糖面包柜台"
+msgstr "Maple syrup bread counter"
+
+#: server/activities/shop.py
+msgid "特价换了，重新看看货架吧。"
+msgstr "The deal has changed. Take another look at the shelf."
+
+#: server/activities/shop.py
+msgid "要 {need} 枚徽章才卖给你。"
+msgstr "You need {need} {need|badge|badges} to buy this."
+
+#: server/activities/shop.py
+msgid "今天的特价已经买过了，明天再来。"
+msgstr "You've already bought today's deal. Come back tomorrow."
+
+#: server/activities/shop.py
+msgid "这套衣服已经在衣柜里了。"
+msgstr "This outfit is already in your wardrobe."
+
+#: server/activities/shop.py
+msgid "零钱不够了。"
+msgstr "You don't have enough coins."
+
+#: server/activities/shop.py
+msgid "换上了{outfit}"
+msgstr "You're now wearing: {outfit}"
+
+#: server/activities/shop.py
+msgid "金币 −{cost}"
+msgstr "−{cost} {cost|coin|coins}"
+
+#: server/activities/shop.py
+msgid "{name}最多带 {limit} 个。"
+msgstr "You can carry {limit} at most: {name}."
+
+#: server/activities/shop.py
+msgid "斗志饭团生效：这一场全队 +10%"
+msgstr "The Fighting Spirit Rice Ball is working: +10% for the whole team"
+
+#: server/activities/shop.py
+msgid "晨芽伤药生效：这一场全队生命 +20%"
+msgstr "The Dawnbud Salve is working: +20% HP for the whole team"
+
+#: server/activities/shop.py
+msgid "月光香要在野外点。"
+msgstr "You need to light Moonlight Incense out in the wild."
+
+#: server/activities/shop.py
+msgid "这里的伙伴已经够多了。"
+msgstr "There are already enough Pokémon here."
+
+#: server/activities/shop.py
+msgid "这里太窄了，香味散不开。"
+msgstr "It's too cramped here for the scent to spread."
+
+#: server/activities/shop.py
+msgid "等了一会儿，什么也没来。月光香还留着。"
+msgstr "You waited, but nobody came. You still have the Moonlight Incense."
+
+#: server/activities/shop.py
+msgid "{mon}循着香味过来了。"
+msgstr "{mon} followed the scent here."
+
+#: server/activities/shop.py
+msgid "{mon}已经到等级上限了，拿到新徽章再喂吧。"
+msgstr "{mon} is at the level cap. Feed it again when you have a new badge."
+
+#: server/activities/shop.py
+msgid "{mon}吃不下了。"
+msgstr "{mon} is full."
+
+#: server/activities/shop.py
+msgid "{mon}吃了成长果干"
+msgstr "{mon} ate a Dried Growth Fruit"
+
+#: server/activities/shop.py
+msgid "经验 +{gained}"
+msgstr "+{gained} EXP"
+
+#: server/activities/shop.py
+msgid "升到 Lv.{level}"
+msgstr "grew to Lv. {level}"
+
+#: server/activities/shop.py
+msgid "月光香的味道还没散。"
+msgstr "The scent of the Moonlight Incense is still in the air."
+
+#: server/activities/shop.py
+msgid "{item}还在起效。"
+msgstr "{item} is still working."
+
+#: server/activities/shop.py
+msgid "香囊的味道散开了。好斗的伙伴会躲着你。"
+msgstr "The sachet's scent spreads. Pokémon that like to fight will keep away from you."
+
+#: server/activities/shop.py
+msgid "罗盘的指针转了起来。隐藏的小路和足迹在闪光。"
+msgstr "The compass needle starts to spin. Hidden paths and tracks are sparkling."
+
+#: server/activities/shop.py
+msgid "吃饱了！下一场野外对战全队 +10%。"
+msgstr "That hit the spot! +10% for the whole team in your next wild battle."
+
+#: server/activities/shop.py
+msgid "凉丝丝的，伙伴舒服地抖了抖毛。下一场野外对战全队生命 +20%。"
+msgstr "It's nice and cool. Your partners give a happy shake. +20% HP for the whole team in your next wild battle."

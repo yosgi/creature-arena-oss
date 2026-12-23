@@ -1,0 +1,414 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/chapter5.py
+msgid "峡谷的岩架上有一个空鸟巢，巢底压着一只褪色的脚环，上面刻着归巢会的编号。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "编号后面写着一个名字：「小翎」。归巢会的名册上，它被记成了失踪。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "风道的岩缝里卡着一页被雨泡皱的纸，是归巢会名册的一页。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "这一页上的名字，后面都画着同一个记号"
+msgstr ""
+
+#. said by 这一页上的名字，后面都画着同一个记号
+#: server/stories/chapter5.py
+msgid "送去复查，未归。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "研究所外院的草里埋着一块小小的笼牌，铁丝都锈了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "笼牌上的编号，和峡谷鸟巢里那只脚环上的一模一样。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "研究所的铁门上贴着一张封条，盖着联盟的章。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "封条底下还压着一张更旧的，被人撕掉了一半，只剩「……实验，暂停」几个字。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "主楼的抽屉里有一张拨款单，抬头印着联盟的徽记。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "用途一栏写着「伙伴进化观察实验」，经手人的名字被涂黑了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "档案室的柜子最底下卡着一页实验日志，前后都被撕掉了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "这一页上只有日期、编号和一行字"
+msgstr ""
+
+#. said by 这一页上只有日期、编号和一行字
+#. said by 档案室里的一页实验日志
+#: server/stories/chapter5.py
+msgid "07 号状态稳定，继续观察。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "收好脚环"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "收好名册残页"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "收好笼牌"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "拍下封条"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "抄下拨款单"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "收好日志残页"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "A 线"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "在雷鸣峡谷的空鸟巢里找到归巢会的脚环，名字叫小翎，名册上记着失踪。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "在断崖风道捡到归巢会名册的一页：好几个名字后面写着「送去复查，未归」。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "在研究所外院找到一块笼牌，编号和小翎的脚环一样。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "B 线"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "研究所铁门上有联盟的封条，底下压着一张写着「实验，暂停」的旧封条。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "主楼抽屉里有一张联盟的拨款单：伙伴进化观察实验，经手人被涂黑了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "档案室里的一页实验日志"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "这样东西已经收在你的笔记里了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "A 线查完了：归巢会名册上走失的伙伴，最后都被送到了这座研究所。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "B 线查完了：联盟在这里做过伙伴的实验，后来把这件事封了起来。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "劲敌从研究所那边绕回来，看了一眼你手里的笼牌和脚环，把一个皱巴巴的本子塞给你。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "失踪的事你查完了？我这边也是：我在主楼和档案室转了一圈，联盟拨过钱，做过伙伴的实验，后来贴了封条，细节都被撕掉了。两边对上了——去营地告诉小满吧。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "（这一章的线索只记在自己的笔记里，没法通过手记分享给好友。）"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "峡谷背风处搭着归巢会的临时营地。小满抱着布包坐在火边，布包里是那颗一直没孵出来的蛋。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "「名册上有好几个孩子，送去复查以后就再也没回来。」她说，「我们一路找到了这里。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "A 线（查失踪）：{a} / 3"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "B 线（查实验）：{b} / 3"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "A 线（查失踪）：你 {a} / 3，好友 {fa} / 3"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "B 线（查实验）：你 {b} / 3，好友 {fb} / 3"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "两条线都查完了。小满看着你，等你开口。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "把查到的事告诉小满"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "你刚说到研究所，营地外面突然乱成一团。你把研究所的资料塞进背包，先跑了出去——"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "等你回到火边，小满的布包空了。那颗蛋不见了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "你刚说到研究所，营地外面突然乱成一团。{who}一把抱起研究所的资料，头也不回地跑了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "等你回过神来，小满的布包空了。那颗蛋不见了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "基地出事：你带走了研究所的资料，混乱里小满的蛋被人带走了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "基地出事：{who}带走了研究所的资料，混乱里小满的蛋被人带走了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "营地的火已经灭了。小满抱着空布包坐在原地，一句话也没说。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "地上留着几个陌生的脚印，往峡谷外面去了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "总闸柜里一排大闸刀，最上面那把贴着「档案室」。闸刀还是热的。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "档案室里那个东西靠这条线供电。拉下来，它就再也撑不住那副样子了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "档案室里正在对战。等这一场结束再说。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "总闸已经拉下了。主楼里一片安静，只有雨打在窗户上。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "总闸还开着。档案室里的那只伙伴已经不用再靠它撑着了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "你拉下了总闸。档案室里的电光一下子灭了，一只灰白的电纹鼠从门缝里钻出来，回头看了你一眼，顺着电缆沟跑远了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "编号 07"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "拉下总闸，它变回普通的电纹鼠逃走了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "对战结束，它不再发狂了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "{friend}站在铁索桥中间，桥在风里晃。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "我在峡谷练了一阵。你那边查到什么了？……算了，先比一场。输赢都不要紧，我只想看看你现在的样子。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "{friend}站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "……先比一场吧。有些话，打完再说。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "铁索桥上空荡荡的，风把桥吹得一晃一晃。劲敌还没从别处回来。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "第三次劲敌战"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "{friend}赢了"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "{friend}把一枚在峡谷捡到的雷纹石放在桥栏上。「不管谁赢，接下来的路都得往前走。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "馆主岚趴在观测窗前记雷声的间隔。「我是避雷站的观测员。雷从哪儿来、到哪儿去，我比谁都清楚。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岚把记录本合上。「峡谷顶上那只伙伴，雷雨天总会来。它不怕人，只是不喜欢被打扰。你要是查完了那些走失的孩子的事，它大概会愿意见你。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "同伴还没把走失的伙伴查过一遍，鸣霆不肯让两个人一起上。可以一个人挑战。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "雨帘里有一道影子站在峡谷最高的石头上，角上挂着一圈雷光。它看了你一眼，又转开了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "它好像在等一个把走失的伙伴都找过一遍的人。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "峡谷徽章"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岚把峡谷徽章放进你手心。「雷声停了，可雷还会再来。峡谷顶上那只伙伴，下次打雷的时候去看看吧。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "涌雷鼠身上的电光暗了下去。它缩在档案柜旁边喘气，颈上那圈旧金属环磕在地上叮的一响。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "鸣霆仰头一声长鸣，雷光从角上散开。等你睁开眼，它已经站在了远处的山脊上。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "馆主岚放下望远镜。「雷雨天的峡谷，什么都听不清。三只轮流上，让我看看你们在雷声里能不能站稳。」"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "档案室深处，一只浑身电光的涌雷鼠缩在柜子中间，颈上套着一圈写着「07」的旧金属环。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "它一见人就炸起电来。墙上的电线一直通到主楼的总闸。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "雷雨中的峡谷顶"
+msgstr ""
+
+#. said by 雷雨中的峡谷顶
+#: server/stories/chapter5.py
+msgid "雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "归巢会的峡谷营地"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岩架上的空鸟巢"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岩缝里的旧纸"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "草里的笼牌"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "铁门上的封条"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "主楼的抽屉"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "卡住的档案柜"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "馆主岚"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岚"
+msgstr "Gale"
+
+#. said by 岚
+#: server/stories/chapter5.py
+msgid "我曾经为了追一道闪电，把观测本落在崖顶。回来一看，搭档还在原地替我压着纸。"
+msgstr ""
+
+#. said by 岚
+#: server/stories/chapter5.py
+msgid "我要把峡谷里每条安全的路都记下来。今天先看看雷声响起来时，你会不会留心身边的伙伴。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "岳听"
+msgstr "Monty"
+
+#: server/stories/chapter5.py
+msgid "雷到之前会先起风。对战也一样，总有人先露出一点破绽。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "飞砾"
+msgstr "Rocky"
+
+#: server/stories/chapter5.py
+msgid "我的嘟嘟利有三个主意。要不你来看看，今天是谁说了算？"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "劲敌"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "拉下总闸"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "第三次劲敌战已经结束了。"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "和岚说话"
+msgstr ""
+
+#: server/stories/chapter5.py
+msgid "去营地看看"
+msgstr ""

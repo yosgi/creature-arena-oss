@@ -1,0 +1,540 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/fog.py
+msgid "槐叔"
+msgstr "Uncle Ash"
+
+#. said by A
+#: server/stories/fog.py
+msgid "跟紧我。过了这座桥，应该就能看见路了。"
+msgstr ""
+
+#. said by B
+#: server/stories/fog.py
+msgid "等等，你的声音——"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾从桥底涌上来。等两人再开口时，谁也没有听见回答。"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "这儿是我们的家。——对，我们的。小家伙们一出浓雾，气都喘不匀。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "我朋友走丢了。你们熟悉这里，能不能帮我找找？"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "有人在桥那边叫。——叫得可急了。桥边的雾我们先收一收，你快去。"
+msgstr ""
+
+#. said by 栖婆婆
+#: server/stories/fog.py
+msgid "雾面狐跟了我好多年。这次我喊了半天，连脚步声都听不见。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "我去找它。您别一直站着，先到桥边歇一会儿。"
+msgstr ""
+
+#. said by 栖婆婆
+#: server/stories/fog.py
+msgid "你带上这把梳子。它眼睛不好了，听见我拿指甲敲两下梳背，就知道是我来了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "另一边，{who}在林子中央遇见了双弹瓦斯，请它帮忙找你。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "另一边，{who}在林边遇见了栖婆婆，答应替她找雾面狐。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥边的雾开始变薄。树与树之间，慢慢露出了一条路。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "再往里就是幼崽待的地方。那些孩子刚换了窝，今晚经不起再搬一次。"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "我们守到这儿了。——往里躲，一个跟一个，别落下。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "它把最小的一只瓦斯弹推到同伴身边，和最后一团雾一起不见了。往南的路露了出来。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐缩在背风的树根下，竖着耳朵，一动不动。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "是婆婆让我们来的。你听。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "水边的软泥上有一串小脚印，走到水里就断了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "它下水了，多半在下游上的岸。得从桥的另一头绕过去。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "下游的岸边又有了脚印，三深一浅，往南边去了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "有一条腿使不上劲。它走不远了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐的一条后腿陷在浅沟里。有人走近，它就往后缩。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "它看不清我们。给，用指甲敲两下梳背。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "两声轻响，它不躲了。它身上缠着泥和枯叶。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "一团湿泥掉了下来。它抖了抖耳朵，往你这边挪了半步。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "枯叶也梳掉了。它眯起眼睛，把下巴搁在你的鞋上。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "毛都梳顺了。它站起来，等着你带路。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "走吧。婆婆在桥边等你。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "婆婆，它回来了。梳子也还给您。"
+msgstr ""
+
+#. said by 栖婆婆
+#: server/stories/fog.py
+msgid "你今天走了好远吧。来，靠一会儿。这回不用赶路了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐把头搁在她的膝上。没过多久，栖婆婆也靠着桥栏睡着了，轻轻打着呼噜。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "回到桥边时，栖婆婆已经去世了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐走到她脚边，低下头，像每次回来那样，等她敲两下梳背。桥上一直很安静。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "{lead}把梳子递了过去。两下轻响以后，它趴到婆婆脚边，把下巴搁在她的鞋上。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "那雾为什么一直漫到桥上？"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "林子砍开了。——水也放干了。以前的雾能睡一整天，现在天一亮就没了。"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "回来的孩子，一年比一年少。——我们每天数，数得可快了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "您最后一次看见它，是在哪儿？"
+msgstr ""
+
+#. said by 栖婆婆
+#: server/stories/fog.py
+msgid "就在水边。它年轻的时候，一进林子就跑得没影。这几年走到桥上，就要停下来喘一阵。"
+msgstr ""
+
+#. said by 栖婆婆
+#: server/stories/fog.py
+msgid "昨晚它头一回没跟我回家。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "那你先回桥上看看她。看完了，再跟我说绕远路来得及。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "那你也跟我进去看看。它老挡在最前头，后面那几只小的，还不会飞呢。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "我问过它。桥上的雾已经是它让开的了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "让她睡吧。等她醒了，会带它回会馆的。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "……我想再去看看那几只小的。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "她说，它现在看不清了。每次隔得远，她就敲给它听。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "两个人在桥上陪它待了一会儿。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "过了湖东雾桥，两个人在雾里走散了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "决定从雾林中间过去，挑战双弹瓦斯。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "决定让双弹瓦斯守着幼崽，沿脚印绕过去找雾面狐。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "双弹瓦斯把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "找到了雾面狐，带它回湖东雾桥。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "雾面狐回到了栖婆婆身边。她靠着桥栏睡着了，手搭在它背上。林子中央，领头的双弹瓦斯不在了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "带雾面狐回到桥边时，栖婆婆已经去世了。雾面狐趴在她脚边，等着那两下梳子声。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "雾太浓，看不见同伴在哪儿。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "敲两下梳背，它就知道是我来了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "在雾林边上喊了雾面狐半天，把旧梳子交给了你们。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "靠着桥栏睡着了，雾面狐枕着她的膝盖。醒来后，它跟她一起回了会馆。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "没能等到雾面狐回来。会馆的名册上，都是她一笔一笔写的字。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "往里躲，跟紧前面的。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "总有小的往外飘，它每次都绕过去，把它们拢回身后。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "还守在林子中央。它认得你们了，不再往前挡。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "眼睛不好，喜欢把下巴搁在熟人的鞋上。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "听见两下梳背声，跟着你们走了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "你们蹲下来，把它身上的泥和枯叶都梳掉了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "回到了栖婆婆身边，在会馆里趴在她脚边打盹。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "守在湖东雾桥的桥头。听见你的脚步，会过来把下巴搁在你的鞋上。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "往后托球日由我来办。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "替栖婆婆接着办托球日，木柜上的名字一个也没有换。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "林边的老婆婆"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "湖东雾桥的桥头"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "树根下的雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "水边的脚印"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "下游的脚印"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "陷在浅沟里的雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "年幼的瓦斯弹"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥头的雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "看看幼崽"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "和双弹瓦斯说话"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "和老婆婆说话"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "看看雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "和栖婆婆说话"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "湖东雾桥那头的雾林"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "守在林子中央的双弹瓦斯"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "在林边喊伙伴的老婆婆"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "树根下的雾面狐，敲两下梳背"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "水边的脚印，沿着它找雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "下游的脚印，沿着它找雾面狐"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "陷在浅沟里的雾面狐，把它救出来"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "，向它挑战"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥边，等同伴过来"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥边，把雾面狐带给栖婆婆"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥边，和同伴商量走哪条路"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "算了，沿脚印绕过去"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "还是从中间过去"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "最小的那只瓦斯弹飘到了最前面，学着它的样子鼓起身子，把别的几只挡在后面。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "几只年幼的瓦斯弹挤在一起。最前面的那个位置空着。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "{name}正在和双弹瓦斯对战。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "双弹瓦斯把年幼的瓦斯弹护到身后。"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "冲我们来。——后面的，不许碰。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "挑战双弹瓦斯"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "狐狸往上游的水边去了。——绕着走，嘘，刚睡着。"
+msgstr ""
+
+#. said by 双弹瓦斯
+#: server/stories/fog.py
+msgid "桥边的雾让给你们了。——再往里不行，里头是孩子。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "敲两下梳背"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐趴在婆婆脚边，下巴搁在她的鞋上。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "雾面狐听出了你的脚步，走过来，把下巴搁在你的鞋上。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "栖婆婆靠着桥栏睡得正香，雾面狐枕着她的膝盖，耳朵动了动。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "桥边"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "从中间过去。双弹瓦斯，我要挑战你。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "让它守着幼崽。我们沿脚印绕过去。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "雾面狐还没到。等{name}把它带过来吧。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/fog.py
+msgid "栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "绕到下游去找"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "顺着脚印往南找"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "梳一下毛"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "再梳一下"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "再待一会儿"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "脚印在水边断了，得去下游接上。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "脚印往南边的浅沟去了。"
+msgstr ""
+
+#: server/stories/fog.py
+msgid "两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。"
+msgstr ""

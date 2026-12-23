@@ -1,0 +1,28 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/elites.py
+msgid "脚印在鱼篓旁边转了一圈，篓里少了一条小鱼。"
+msgstr "The tracks go once around the fish basket. One little fish is missing."
+
+#: server/stories/elites.py
+msgid "屋檐上传来轻轻的铃铛声，一闪就不见了。"
+msgstr "A bell tinkles softly on the roof. Something flashes past and is gone."
+
+#: server/stories/elites.py
+msgid "两个木箱之间的缝隙里，有一条尾巴在慢慢地摇。"
+msgstr "In the gap between two crates, a tail is slowly swaying."
+
+#: server/stories/elites.py
+msgid "猫老大从箱子后面踱出来，叼着的小鱼掉在了地上。"
+msgstr "Persian strolls out from behind the crates. The little fish it was carrying drops to the ground."
+
+#: server/stories/elites.py
+msgid "隐秘足迹"
+msgstr "Secret tracks"
+
+#: server/stories/elites.py
+msgid "一串湿脚印绕到了灯塔后面。"
+msgstr "A trail of wet footprints leads behind the lighthouse."

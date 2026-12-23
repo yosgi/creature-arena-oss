@@ -1,0 +1,324 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/map_play.py
+msgid "太阳晒得肚皮暖洋洋的。远处有一只呆呆兽，尾巴还泡在海里。"
+msgstr "The sun feels lovely and warm on your tummy. In the distance a Slowpoke is dipping its tail in the sea."
+
+#: server/activities/map_play.py
+msgid "椅子还留着白天的一点热气。海星一闪一闪的，像在回应天上。"
+msgstr "The chair still holds a little of the day's warmth. Staryu are twinkling, as if they were answering the sky."
+
+#: server/activities/map_play.py
+msgid "雨点打在伞面上，噼里啪啦的。伞底下刚刚好。"
+msgstr "Raindrops patter on the parasol. It's just right underneath."
+
+#: server/activities/map_play.py
+msgid "吊床晃一下，椰子叶也跟着晃一下。"
+msgstr "The hammock sways a little, and the palm leaves sway with it."
+
+#: server/activities/map_play.py
+msgid "躺着看，星星全都在慢慢地摇。"
+msgstr "When you lie here and look up, all the stars rock slowly."
+
+#: server/activities/map_play.py
+msgid "椰子叶真大，雨一滴也没漏下来。"
+msgstr "Palm leaves are really big. Not one drop gets through."
+
+#: server/activities/map_play.py
+msgid "坐得高，看得远。海和天中间有一条细细的白线。"
+msgstr "High up, you can see far. There's a thin white line between the sea and the sky."
+
+#: server/activities/map_play.py
+msgid "灯塔的光扫过来，又扫过去。"
+msgstr "The lighthouse beam sweeps over, and sweeps away again."
+
+#: server/activities/map_play.py
+msgid "木头被海水磨得滑滑的。不知道它在海上漂了多久。"
+msgstr "The sea has worn this log smooth. Who knows how long it was drifting?"
+
+#: server/activities/map_play.py
+msgid "脚边的沙子凉凉的，海浪在说悄悄话。"
+msgstr "The sand is cool at your feet, and the waves are whispering."
+
+#: server/activities/map_play.py
+msgid "风从麦田那头吹过来，正好推了你一把。"
+msgstr "The wind blows in from the wheat and gives you a gentle push."
+
+#: server/activities/map_play.py
+msgid "荡到最高的地方，好像能碰到月亮。"
+msgstr "At the very top of the swing, it feels as if you could touch the moon."
+
+#: server/activities/map_play.py
+msgid "绳子湿漉漉的，树冠底下倒是干的。"
+msgstr "The ropes are wet, but it's dry under the tree."
+
+#: server/activities/map_play.py
+msgid "干草暖烘烘的，有太阳的味道。那朵云像不像一只毽子草？"
+msgstr "The hay is warm and smells of sunshine. Doesn't that cloud look like a Hoppip?"
+
+#: server/activities/map_play.py
+msgid "躺在草垛上，整片天都是你的。"
+msgstr "Lie on the haystack and the whole sky is yours."
+
+#: server/activities/map_play.py
+msgid "雨不大。草垛里面还是干的，再躺一会儿吧。"
+msgstr "It's only light rain, and it's still dry in the hay. Stay a little longer."
+
+#: server/activities/map_play.py
+msgid "篮子里有三明治，还有一张纸条，「路过的人也请吃一块」。"
+msgstr "There are sandwiches in the basket, and a note: “If you're passing by, please have one too.”"
+
+#: server/activities/map_play.py
+msgid "有人把灯留在了垫子上。"
+msgstr "Someone left a lamp on the blanket."
+
+#: server/activities/map_play.py
+msgid "篮子盖得好好的，三明治没有淋湿。"
+msgstr "The basket is closed up tight. The sandwiches are nice and dry."
+
+#: server/activities/map_play.py
+msgid "咕叽，咕叽。脚底凉凉的，果子的香味全冒出来了！"
+msgstr "Squish, squish. It's cool under your feet, and it smells of fruit all over!"
+
+#: server/activities/map_play.py
+msgid "踩呀踩，月亮也掉进了桶里。"
+msgstr "Stomp, stomp. The moon has fallen into the barrel too."
+
+#: server/activities/map_play.py
+msgid "整片果园都在脚下。风一吹，哪棵树熟了闻得出来。"
+msgstr "The whole orchard lies at your feet. When the wind blows, you can smell which tree is ripe."
+
+#: server/activities/map_play.py
+msgid "山下枫桥镇的灯，一盏一盏亮着。"
+msgstr "Down below, the lights of Maple Bridge come on one by one."
+
+#: server/activities/map_play.py
+msgid "浪拍在礁石上，碎成一把一把的盐。"
+msgstr "The waves break on the rocks and scatter like handfuls of salt."
+
+#: server/activities/map_play.py
+msgid "海面黑黑的，海豹们在石头上挤成一团睡着了。"
+msgstr "The sea is dark. The Seel are huddled together on the rocks, fast asleep."
+
+#: server/activities/map_play.py
+msgid "海和天都是灰的，浪声比平时近。"
+msgstr "The sea and the sky are both grey, and the waves sound closer than usual."
+
+#: server/activities/map_play.py
+msgid "红薯在灰里埋着，已经能闻到甜味了。"
+msgstr "The sweet potatoes are buried in the ashes. You can smell them already."
+
+#: server/activities/map_play.py
+msgid "火光照得脸热热的。红薯掰开，冒出一大团白气。"
+msgstr "The fire warms your face. Break open a sweet potato, and out comes a big puff of steam."
+
+#: server/activities/map_play.py
+msgid "树叶挡住了雨，火苗矮了一点，还在烧。"
+msgstr "The leaves keep off the rain. The fire is a bit smaller, but it's still burning."
+
+#: server/activities/map_play.py
+msgid "一片叶子落在膝盖上。抬头看，还有好多片在排队。"
+msgstr "A leaf lands on your knee. Look up, and many more are waiting their turn."
+
+#: server/activities/map_play.py
+msgid "风停了，还能听见叶子落地的声音。"
+msgstr "The wind has stopped, but you can still hear the leaves landing."
+
+#: server/activities/map_play.py
+msgid "壶里的茶还是温的。谁走之前，给下一位倒好了。"
+msgstr "The tea in the pot is still warm. Whoever was here last poured a cup for the next guest."
+
+#: server/activities/map_play.py
+msgid "亭子里点着灯，茶杯里也有一盏。"
+msgstr "There's a lamp in the pavilion, and another one in your teacup."
+
+#: server/activities/map_play.py
+msgid "雨顺着檐角滴下来，一滴，又一滴。"
+msgstr "Rain drips from the edge of the roof. One drop, then one more."
+
+#: server/activities/map_play.py
+msgid "一圈一圈地数，数到一百多就数乱了。你坐的地方，它小时候也是一棵苗。"
+msgstr "You count the rings and lose track somewhere past a hundred. What you're sitting on was once a seedling too."
+
+#: server/activities/map_play.py
+msgid "猫头鹰没有来，倒是走路草从旁边排着队过去了。"
+msgstr "No Hoothoot today, but a line of Oddish is marching by."
+
+#: server/activities/map_play.py
+msgid "从这儿看下去，森林像一片绿色的海。"
+msgstr "From up here, the forest looks like a green sea."
+
+#: server/activities/map_play.py
+msgid "树叶底下全是萤火虫，比星星还多。"
+msgstr "There are fireflies under all the leaves, more than there are stars."
+
+#: server/activities/map_play.py
+msgid "雨打在树屋的顶上，屋里一点也不湿。"
+msgstr "Rain drums on the roof, but the treehouse is perfectly dry."
+
+#: server/activities/map_play.py
+msgid "洞顶开了一个口子，太阳正好照在这一小块草地上。"
+msgstr "There's an opening in the roof of the cave, and the sun shines right onto this little patch of grass."
+
+#: server/activities/map_play.py
+msgid "月光从洞顶漏下来。难怪这里叫月见洞。"
+msgstr "Moonlight trickles in through the roof. So that's why it's called Moonview Cave."
+
+#: server/activities/map_play.py
+msgid "雨从洞口细细地落下来，亮晶晶的。"
+msgstr "Fine rain falls through the opening, all sparkly."
+
+#: server/activities/map_play.py
+msgid "花坛里的花是麦子种的，每一朵都朝着镇子。"
+msgstr "Ollie planted the flowers in this bed. Every one of them faces the town."
+
+#: server/activities/map_play.py
+msgid "镇上的窗子亮着，能闻到明天的面包。"
+msgstr "The windows in town are lit, and you can smell tomorrow's bread."
+
+#: server/activities/map_play.py
+msgid "湖面平平的，偶尔有一条鱼跳起来。"
+msgstr "The lake is calm. Now and then a fish jumps."
+
+#: server/activities/map_play.py
+msgid "星星落在湖里，难怪叫星落湖。"
+msgstr "The stars have fallen into the lake. No wonder it's called Starfall Lake."
+
+#: server/activities/map_play.py
+msgid "耳朵贴上去，里面有一整片海。"
+msgstr "Put your ear to it, and there's a whole sea inside."
+
+#: server/activities/map_play.py
+msgid "贝壳缝里漏出一点点光，它在做梦吧。"
+msgstr "A little light slips out of the shell. Maybe it's dreaming."
+
+#: server/activities/map_play.py
+msgid "你把草帽扶正了。肩膀上的稻草鸦歪头看了看，又把它弄歪了。"
+msgstr "You straighten its straw hat. The Murkrow on its shoulder tilts its head, then knocks it crooked again."
+
+#: server/activities/map_play.py
+msgid "稻草人睡不睡觉呢？肩膀上的稻草鸦倒是睡着了。"
+msgstr "Do scarecrows sleep? The Murkrow on its shoulder certainly does."
+
+#: server/activities/map_play.py
+msgid "石灯里积着一层旧蜡油。天黑以后，总有人来把它点上。"
+msgstr "There's a layer of old wax in the stone lantern. Someone always comes to light it after dark."
+
+#: server/activities/map_play.py
+msgid "灯亮着。海上的船看见它，就知道该往哪边转弯。"
+msgstr "The lamp is lit. Ships out at sea can tell from it which way to turn."
+
+#: server/activities/map_play.py
+msgid "水面一动不动。你眨眼，水里的你也眨眼。"
+msgstr "The water is perfectly still. You blink, and the you in the water blinks too."
+
+#: server/activities/map_play.py
+msgid "月亮掉在池子正中间。你忍住了，没有伸手去捞。"
+msgstr "The moon has fallen right into the middle of the pool. You manage not to reach in and scoop it out."
+
+#: server/activities/map_play.py
+msgid "能看清对岸的芦苇，还有一只正在打瞌睡的可达鸭。"
+msgstr "You can see the reeds on the far shore, and a Psyduck nodding off."
+
+#: server/activities/map_play.py
+msgid "星星一下子变得好近。有三颗连起来，像一只在跑的小马。"
+msgstr "All at once the stars are so close. Three of them make a line, like a running pony."
+
+#: server/activities/map_play.py
+msgid "镜头上都是水珠，每一颗里都有一个湖。"
+msgstr "There are raindrops all over the lens, and a lake in every one of them."
+
+#: server/activities/map_play.py
+msgid "先堆一个圆圆的沙台子。"
+msgstr "First, a round base of sand."
+
+#: server/activities/map_play.py
+msgid "墙有了！再拍一拍，拍结实一点。"
+msgstr "Now there are walls! Pat them down until they're nice and firm."
+
+#: server/activities/map_play.py
+msgid "加了一座小塔。"
+msgstr "You added a little tower."
+
+#: server/activities/map_play.py
+msgid "又一座塔，顶上插了一根海草当旗子。"
+msgstr "Another tower, with a bit of seaweed on top for a flag."
+
+#: server/activities/map_play.py
+msgid "沙堡建好啦！门口还摆了两只贝壳当守卫。"
+msgstr "The sandcastle is finished! Two seashells stand guard at the gate."
+
+#: server/activities/map_play.py
+msgid "放下最大的一块，稳稳的。"
+msgstr "You put down the biggest stone. Nice and steady."
+
+#: server/activities/map_play.py
+msgid "第二块也站住了。"
+msgstr "The second one stays up too."
+
+#: server/activities/map_play.py
+msgid "第三块，歪了一点，没关系。"
+msgstr "The third one is a little crooked. Never mind."
+
+#: server/activities/map_play.py
+msgid "第四块。屏住呼吸……好了！"
+msgstr "Number four. Hold your breath... there!"
+
+#: server/activities/map_play.py
+msgid "第五块！风都不敢吹了。"
+msgstr "Number five! Even the wind doesn't dare to blow."
+
+#: server/activities/map_play.py
+msgid "最上面放了一颗小小的白石头。走远了也能看见它。"
+msgstr "A tiny white stone goes on the very top. You can see it even from far away."
+
+#: server/activities/map_play.py
+msgid "已经是一座很神气的沙堡了。明早涨潮之前，它都在。"
+msgstr "It's already a very grand sandcastle. It will be here until the tide comes in tomorrow morning."
+
+#: server/activities/map_play.py
+msgid "再放就要倒了。让它就这样站着吧。"
+msgstr "One more and it'll fall. Let it stand just as it is."
+
+#: server/activities/map_play.py
+msgid "起身"
+msgstr "Get up"
+
+#: server/activities/map_play.py
+msgid "叮。"
+msgstr "Ting."
+
+#: server/activities/map_play.py
+msgid "咚。"
+msgstr "Dong."
+
+#: server/activities/map_play.py
+msgid "叮咚。"
+msgstr "Ting-dong."
+
+#: server/activities/map_play.py
+msgid "嗡……"
+msgstr "Hummm..."
+
+#: server/activities/map_play.py
+msgid "叮！整个山洞都跟着唱了一声。"
+msgstr "Ting! The whole cave sang along."
+
+#: server/activities/map_play.py
+msgid "一把谷子撒下去，扑棱棱，都来了。"
+msgstr "You scatter a handful of grain. Flutter, flutter, here they all come!"
+
+#: server/activities/map_play.py
+msgid "鸟儿们都睡了。谷子留在台子上，明早它们会看见的。"
+msgstr "The birds are asleep. You leave some grain on the table for them to find in the morning."
+
+#: server/activities/map_play.py
+msgid "牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。"
+msgstr "The sign says “One each. No need to pay”. {name} takes a big bite, and juice runs down to the chin."
+
+#: server/activities/map_play.py
+msgid "这里坐满了，等一会儿吧。"
+msgstr "All the seats are taken. Come back in a while."

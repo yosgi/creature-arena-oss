@@ -1,0 +1,24 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/activities/sea_life.py
+msgid "找到了"
+msgstr "You found"
+
+#: server/activities/sea_life.py
+msgid "{item} +{qty}，装不下的换成金币 +{coins}"
+msgstr "{item} +{qty}, and {coins} {coins|coin|coins} for what didn't fit"
+
+#: server/activities/sea_life.py
+msgid "装不下的换成金币 +{coins}"
+msgstr "{coins} {coins|coin|coins} for what didn't fit"
+
+#: server/activities/sea_life.py
+msgid "在水上找到了{name}"
+msgstr "Found {name} out on the water"
+
+#: server/activities/sea_life.py
+msgid "能下水的伙伴不在队伍里。路过的渔船把你捎回了岸边。"
+msgstr "The partner who can swim isn't on your team. A passing fishing boat brought you back to the shore."

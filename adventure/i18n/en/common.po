@@ -1,0 +1,601 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#. between the items of a list
+#: server/i18n/catalog.py web/i18n.js
+msgid "、"
+msgstr ", "
+
+#: server/activities/gym_puzzles.py server/activities/town_games.py web/town_games.js
+msgid "左"
+msgstr "Left"
+
+#: server/activities/gym_puzzles.py server/activities/town_games.py web/town_games.js
+msgid "右"
+msgstr "Right"
+
+#: server/activities/gyms.py server/stories/chapter2.py server/stories/home_gyms.py server/stories/tide.py
+msgid "海音"
+msgstr "Marina"
+
+#: server/activities/gyms.py server/field/challenges.py server/stories/lake.py server/stories/tide.py
+msgid "胜利"
+msgstr "Won"
+
+#: server/activities/gyms.py server/stories/chapter2.py server/stories/home_gyms.py server/stories/reins.py
+msgid "铃野"
+msgstr "Bellamy"
+
+#: server/activities/gyms.py server/stories/home_gyms.py
+msgid "阿穗"
+msgstr "Maisie"
+
+#: server/activities/gyms.py server/stories/home_gyms.py
+msgid "阿麦"
+msgstr "Rye"
+
+#: server/activities/life.py server/stories/dragon_photo.py server/stories/tide.py
+msgid "乔叔"
+msgstr "Uncle Joe"
+
+#: server/activities/life.py server/stories/school.py server/stories/tide.py
+msgid "小穗"
+msgstr "Millie"
+
+#: server/activities/life.py server/stories/ranch.py
+msgid "阿牧"
+msgstr "Shep"
+
+#: server/activities/life.py server/stories/bay_talks.py
+msgid "砾子"
+msgstr "Pebble"
+
+#: server/activities/life.py web/shop.js
+msgid "精灵球"
+msgstr "Poké Ball"
+
+#: server/activities/life.py web/fishing.js
+msgid "香饵"
+msgstr "Bait"
+
+#: server/activities/life.py web/field/bag.js
+msgid "自助柜台"
+msgstr "Self-service counter"
+
+#: server/activities/life.py server/stories/maple_town.py
+msgid "金币 +{qty}"
+msgstr "+{qty} {qty|coin|coins}"
+
+#: server/activities/map_play.py server/field/release.py
+msgid "伙伴"
+msgstr "Partner"
+
+#: server/activities/shop.py web/shop.js
+msgid "月光香"
+msgstr "Moonlight Incense"
+
+#: server/activities/shop.py web/field/minimap.js
+msgid "白羽翅膀"
+msgstr "White Wings"
+
+#: data/field_skills.json server/activities/skills.py
+msgid "居合斩"
+msgstr "Cut"
+
+#: data/field_skills.json server/activities/skills.py server/creatures/field_data.py server/world/places.py
+msgid "碎岩"
+msgstr "Rock Smash"
+
+#: server/activities/skills.py web/field.js
+msgid "金币"
+msgstr "Coins"
+
+#: server/activities/town_games.py server/stories/maple_town.py
+msgid "捞鲤鱼王"
+msgstr "Scoop a Magikarp"
+
+#: server/activities/town_games.py server/stories/maple_town.py web/town.js
+msgid "套圈"
+msgstr "Ring Toss"
+
+#: server/activities/town_games.py server/stories/maple_town.py
+msgid "踩鼓"
+msgstr "Drum Dance"
+
+#: server/activities/town_games.py server/stories/maple_town.py
+msgid "伙伴赛跑"
+msgstr "Partner Race"
+
+#: server/activities/town_games.py server/stories/maple_town.py
+msgid "摩天轮"
+msgstr "Ferris Wheel"
+
+#: server/activities/town_games.py server/stories/maple_town.py web/town_art.js
+msgid "最可爱伙伴大赛"
+msgstr "Cutest Partner Contest"
+
+#: server/activities/town_games.py server/stories/maple_town.py
+msgid "红叶桥合影"
+msgstr "Photo on Red Leaf Bridge"
+
+#: server/activities/town_games.py web/town_games.js
+msgid "红"
+msgstr "Red"
+
+#: server/activities/town_games.py web/town_games.js
+msgid "蓝"
+msgstr "Blue"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "雾松林"
+msgstr "Misty Pines"
+
+#: server/creatures/field_data.py server/stories/north_talks.py server/world/zones.py web/town_games.js
+msgid "北风山"
+msgstr "North Wind Mountain"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "月见洞"
+msgstr "Moonview Cave"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "赤岩谷"
+msgstr "Red Rock Valley"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "常青林"
+msgstr "Evergreen Wood"
+
+#: server/creatures/field_data.py server/stories/tide.py server/world/zones.py web/town_games.js
+msgid "风车草原"
+msgstr "Windmill Meadow"
+
+#: server/creatures/field_data.py server/stories/ranch.py server/world/zones.py
+msgid "牧场"
+msgstr "The Ranch"
+
+#: server/creatures/field_data.py server/world/zones.py web/town_games.js
+msgid "星落湖"
+msgstr "Starfall Lake"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "岩岸"
+msgstr "Rocky Shore"
+
+#: server/creatures/field_data.py server/world/zones.py web/couch.html web/field/guide.js web/game/companions.js web/game/title.js web/index.html web/town_games.js
+msgid "潮汐镇"
+msgstr "Tide Town"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "白沙滩"
+msgstr "White Sand Beach"
+
+#: server/creatures/field_data.py server/stories/bay_talks.py server/world/zones.py web/town_games.js
+msgid "沉船湾"
+msgstr "Shipwreck Bay"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "枫树林"
+msgstr "Maple Wood"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "果园坡"
+msgstr "Orchard Slope"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "枫桥镇"
+msgstr "Maple Bridge"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "柿子巷"
+msgstr "Persimmon Lane"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "铁道旁荒地"
+msgstr "Railside Wilds"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "常青深林"
+msgstr "Evergreen Deepwood"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "古树之心"
+msgstr "Heart of the Elder Tree"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "风蚀石阵"
+msgstr "Windworn Stones"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "沙下回廊"
+msgstr "Halls Below the Sand"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "雾港古城"
+msgstr "Old Mist Harbour"
+
+#: server/creatures/field_data.py server/stories/fog.py server/world/zones.py
+msgid "城外雾林"
+msgstr "Outer Mistwood"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "钟楼区"
+msgstr "Clocktower Quarter"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "雷鸣峡谷"
+msgstr "Thunder Gorge"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "断崖风道"
+msgstr "Cliffwind Pass"
+
+#: server/creatures/field_data.py server/world/zones.py
+msgid "废弃研究所外院"
+msgstr "Abandoned Lab Yard"
+
+#: server/creatures/field_data.py server/world/places.py
+msgid "渡水"
+msgstr "Surf"
+
+#: server/creatures/field_data.py server/world/places.py
+msgid "照明"
+msgstr "Light"
+
+#: server/creatures/field_data.py server/world/places.py
+msgid "寻物"
+msgstr "Search"
+
+#: server/creatures/roster.py web/game/lobby.js
+msgid "阿曜"
+msgstr "Ray"
+
+#: server/creatures/roster.py web/game/lobby.js
+msgid "小薇"
+msgstr "Rose"
+
+#: server/creatures/roster.py web/weather.js
+msgid "小雪"
+msgstr "Snow"
+
+#: server/field/capture.py web/fishing.js
+msgid "稀有"
+msgstr "Rare"
+
+#: server/field/challenges.py web/couch.html web/couch.js
+msgid "共同挑战"
+msgstr "Team challenge"
+
+#: server/field/challenges.py server/stories/chapter3.py server/stories/chapter4.py server/stories/chapter5.py web/game/companions.js web/game/result_screen.js
+msgid "平手"
+msgstr "Draw"
+
+#: server/field/challenges.py web/game/result_screen.js
+msgid "落败"
+msgstr "Lost"
+
+#: server/field/panels.py server/stories/chapter4.py
+msgid "这里已经有人在挑战了。"
+msgstr "Someone is already battling here."
+
+#: server/field/panels.py server/stories/lake.py
+msgid "1 球"
+msgstr "1 ball"
+
+#: server/field/panels.py server/stories/north_talks.py
+msgid "推荐编队"
+msgstr "Suggest a team"
+
+#: server/field/panels.py web/field/battle_bar.js
+msgid "独自挑战"
+msgstr "Battle alone"
+
+#: server/field/panels.py server/stories/north_talks.py
+msgid "已调整编队，首发{mon}。"
+msgstr "Team changed. {mon} goes first."
+
+#: server/field/party.py server/stories/fog.py server/stories/school.py server/stories/valley.py
+msgid "同伴"
+msgstr "your friend"
+
+#: server/field/party.py server/stories/chapter5.py server/stories/maple_town.py
+msgid "好友"
+msgstr "Friend"
+
+#: server/field/release.py web/field/crew.js
+msgid "{count} 只伙伴回到了原野。"
+msgstr "{count} {count|partner|partners} returned to the wild."
+
+#: server/field/weather.py server/world/sky.py web/weather.js
+msgid "晴"
+msgstr "Clear"
+
+#: server/field/weather.py server/world/sky.py web/weather.js
+msgid "小雨"
+msgstr "Light rain"
+
+#: server/stories/bay.py server/world/furniture.py
+msgid "木箱"
+msgstr "Wooden crate"
+
+#: server/stories/bay.py server/world/furniture.py
+msgid "铜钟"
+msgstr "Bronze bell"
+
+#: server/stories/bay.py web/actions.js web/gyms.js
+msgid "对话"
+msgstr "Talk"
+
+#: server/stories/bay.py web/field.js
+msgid "邀请"
+msgstr "Invite"
+
+#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
+msgid "旁白"
+msgstr "Narrator"
+
+#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py
+msgid "黑衣人"
+msgstr "Stranger in black"
+
+#: server/stories/bay_scenes.py server/world/sky.py web/weather.js
+msgid "阵雨"
+msgstr "Showers"
+
+#: server/stories/bay_talks.py server/world/titles.py
+msgid "烧起来的渔村"
+msgstr "The burning fishing village"
+
+#: server/stories/bay_talks.py server/stories/north_talks.py
+msgid "和同伴一起上"
+msgstr "Go in with your friend"
+
+#: server/stories/bay_talks.py server/stories/north_talks.py
+msgid "邀请好友一起上"
+msgstr "Ask your friend to join in"
+
+#: server/stories/bay_talks.py server/stories/valley.py
+msgid "以后再说"
+msgstr "Not now"
+
+#: server/stories/bay_talks.py server/stories/fog.py server/stories/north_talks.py server/stories/school.py server/stories/valley.py
+msgid "再聊聊"
+msgstr "Talk some more"
+
+#: server/stories/bay_talks.py web/field/guide.js
+msgid "毯子下的旧照"
+msgstr "The old photo under the blanket"
+
+#: server/stories/chapter1.py server/stories/chapter5.py
+msgid "小满"
+msgstr "Poppy"
+
+#: server/stories/chapter2.py server/stories/meadow.py
+msgid "蜂蜜面包 ×1"
+msgstr "Honey Bread ×1"
+
+#: server/stories/chapter2.py server/stories/home_gyms.py server/world/zones.py
+msgid "潮汐道馆"
+msgstr "Tide Gym"
+
+#: server/stories/chapter2.py server/stories/home_gyms.py server/world/zones.py
+msgid "牧风道馆"
+msgstr "Pasture Wind Gym"
+
+#: server/stories/chapter2.py web/field/guide.js
+msgid "纪念册"
+msgstr "Album"
+
+#: server/stories/chapter2.py server/stories/lamplight.py
+msgid "金币 +20"
+msgstr "+20 coins"
+
+#: server/stories/chapter3.py server/stories/chapter5.py
+msgid "你赢了"
+msgstr "You won"
+
+#: server/stories/chapter3.py server/world/zones.py
+msgid "沙岩道馆"
+msgstr "Sandstone Gym"
+
+#: server/stories/chapter3.py server/world/zones.py
+msgid "深林道馆"
+msgstr "Deepwood Gym"
+
+#: server/stories/chapter3.py server/world/zones.py
+msgid "根桥"
+msgstr "Root Bridge"
+
+#: server/stories/chapter3.py server/stories/chapter5.py
+msgid "接受约战"
+msgstr "Accept the battle"
+
+#: server/stories/chapter4.py server/world/zones.py
+msgid "雾港道馆"
+msgstr "Mist Harbour Gym"
+
+#: server/stories/chapter4.py server/stories/fog.py
+msgid "栖婆婆"
+msgstr "Granny Roost"
+
+#: server/stories/chapter4.py web/field/crew.js
+msgid "初始伙伴"
+msgstr "First partner"
+
+#: server/stories/chapter4.py server/stories/valley.py
+msgid "和{name}说话"
+msgstr "Talk to {name}"
+
+#: server/stories/chapter4.py server/stories/fog.py server/stories/north.py
+msgid "看看脚印"
+msgstr "Look at the footprints"
+
+#: server/stories/chapter5.py server/world/zones.py
+msgid "峡谷道馆"
+msgstr "Gorge Gym"
+
+#: server/stories/chapter5.py server/world/furniture.py
+msgid "总闸柜"
+msgstr "Main switch"
+
+#: server/stories/chapter5.py server/world/zones.py
+msgid "断崖铁索桥"
+msgstr "Cliff Chain Bridge"
+
+#: server/stories/fog.py server/world/zones.py
+msgid "湖东雾桥"
+msgstr "Lake East Mist Bridge"
+
+#: server/stories/home_gyms.py web/field/guide.js
+msgid "枫叶徽章"
+msgstr "Maple Badge"
+
+#: server/stories/home_gyms.py web/field/guide.js
+msgid "浪花徽章"
+msgstr "Wave Badge"
+
+#: server/stories/home_gyms.py web/field/guide.js
+msgid "风铃徽章"
+msgstr "Wind Chime Badge"
+
+#: data/field_skills.json server/stories/homeland.py
+msgid "小树"
+msgstr "Small tree"
+
+#: server/stories/maple_town.py web/town_art.js
+msgid "送货站"
+msgstr "Parcel office"
+
+#: server/stories/maple_town.py server/world/furniture.py
+msgid "前台"
+msgstr "Front desk"
+
+#: server/stories/maple_town.py web/town_games.js
+msgid "墙上的相框"
+msgstr "Picture frame"
+
+#: server/stories/maple_town.py server/stories/school.py
+msgid "看看照片"
+msgstr "Look at the photo"
+
+#: server/stories/maple_town.py server/world/furniture.py
+msgid "体检台"
+msgstr "Check-up table"
+
+#: server/stories/maple_town.py server/world/furniture.py
+msgid "分拣台"
+msgstr "Sorting table"
+
+#: server/stories/maple_town.py web/town_games.js
+msgid "墙上的画"
+msgstr "Painting"
+
+#: server/stories/maple_town.py server/world/furniture.py
+msgid "奖品架"
+msgstr "Prize shelf"
+
+#: server/stories/maple_town.py web/town_art.js
+msgid "老茶屋"
+msgstr "The Old Teahouse"
+
+#: server/stories/maple_town.py web/town_art.js
+msgid "灯笼铺"
+msgstr "Lantern shop"
+
+#: server/stories/maple_town.py web/town_art.js
+msgid "邮局"
+msgstr "Post office"
+
+#: server/stories/maple_town.py web/town_art.js
+msgid "花店"
+msgstr "Flower shop"
+
+#: server/stories/north_talks.py server/world/titles.py
+msgid "断桥"
+msgstr "Broken bridge"
+
+#: server/stories/ranch.py server/world/zones.py
+msgid "羊铃"
+msgstr "Sheep bell"
+
+#: server/stories/ranch.py server/world/titles.py
+msgid "叫不醒的小羊"
+msgstr "The lamb that won't wake up"
+
+#: server/stories/ranch_life.py server/world/map_detail.py
+msgid "稻草人"
+msgstr "Scarecrow"
+
+#: server/stories/school.py server/world/zones.py
+msgid "旧校舍"
+msgstr "Old Schoolhouse"
+
+#: server/stories/school.py server/world/titles.py
+msgid "数到十"
+msgstr "Count to ten"
+
+#: server/stories/school.py server/stories/tide.py
+msgid "摸摸头"
+msgstr "Pat its head"
+
+#: server/stories/tide.py server/stories/valley.py web/ceremony.js web/field/dialogue.js web/talk.js
+msgid "继续"
+msgstr "Continue"
+
+#: server/stories/tide.py web/game/title.js
+msgid "继续冒险"
+msgstr "Continue"
+
+#: server/stories/valley.py server/world/titles.py
+msgid "没有影子的村庄"
+msgstr "The village without shadows"
+
+#: server/stories/valley.py server/world/places.py
+msgid "褪色的古道"
+msgstr "The faded old road"
+
+#: server/world/furniture.py server/world/zones.py web/town_rooms.js
+msgid "楼梯"
+msgstr "Stairs"
+
+#: server/world/sky.py web/weather.js
+msgid "薄雾"
+msgstr "Mist"
+
+#: server/world/sky.py web/weather.js
+msgid "雷雨"
+msgstr "Thunderstorm"
+
+#: server/world/zones.py web/game/partner_picker.js
+msgid "海风研究所"
+msgstr "Sea Breeze Lab"
+
+#: server/world/zones.py web/field/guide.js
+msgid "沉船底舱"
+msgstr "Hold of the sunken ship"
+
+#: server/world/zones.py web/town_art.js
+msgid "红叶旅馆"
+msgstr "Red Leaf Inn"
+
+#: server/world/zones.py web/town_art.js
+msgid "枫糖面包店"
+msgstr "Maple Syrup Bakery"
+
+#: server/world/zones.py web/town_rooms.js
+msgid "晨芽生物"
+msgstr "Dawnbud Labs"
+
+#: server/world/zones.py web/field/nearby.js web/town_rooms.js
+msgid "出门"
+msgstr "Way out"
+
+#: web/game/settings.js web/index.html web/school.js
+msgid "音乐"
+msgstr "Music"
+
+#: web/school.js web/town_games.js
+msgid "三"
+msgstr "3"

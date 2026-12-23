@@ -1,0 +1,85 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#. said by A
+#: server/stories/meadow.py
+msgid "穿过这片草原，应该就能到下一座道馆了。"
+msgstr "Once we're across this meadow, we should be at the next gym."
+
+#. said by B
+#: server/stories/meadow.py
+msgid "等等，前面好像有什么东西。"
+msgstr "Wait, there's something up ahead."
+
+#. said by 旁白
+#: server/stories/meadow.py
+msgid "一只卡比兽躺在麦田小径的入口，呼呼大睡。"
+msgstr "A Snorlax is lying at the start of the Wheatfield Path, fast asleep."
+
+#. said by A
+#: server/stories/meadow.py
+msgid "这么大一只宝可梦？正好检验一下我们最近的训练成果！"
+msgstr "Such a big Pokémon? Just what we need to see how much we've learned!"
+
+#. said by B
+#: server/stories/meadow.py
+msgid "可它又没有攻击我们。能不能想办法叫醒它？"
+msgstr "But it hasn't attacked us. Isn't there some way to wake it up?"
+
+#: server/stories/meadow.py
+msgid "山路上的鼾声"
+msgstr "Snoring on the hill path"
+
+#: server/stories/meadow.py
+msgid "磨坊外的竹笛"
+msgstr "The bamboo flute outside the mill"
+
+#: server/stories/meadow.py
+msgid "它在山口睡熟了。磨坊方向传来一声短笛。"
+msgstr "It's sound asleep at the pass. A short note from a flute drifts over from the mill."
+
+#: server/stories/meadow.py
+msgid "吹一下，山路那边的鼾声就停一阵。"
+msgstr "Blow it once, and the snoring on the hill path stops for a moment."
+
+#: server/stories/meadow.py
+msgid "拾起竹笛"
+msgstr "Pick up the flute"
+
+#: server/stories/meadow.py
+msgid "卡比兽走到路边睡着了。"
+msgstr "Snorlax walked to the side of the road and fell asleep."
+
+#: server/stories/meadow.py
+msgid "卡比兽在路边睡着了，通往牧场的道路开放了。"
+msgstr "Snorlax is asleep by the side of the road. The way to the Ranch is open."
+
+#: server/stories/meadow.py
+msgid "卡比兽正在让开道路。"
+msgstr "Snorlax is making way."
+
+#: server/stories/meadow.py
+msgid "发现卡比兽挡住去牧场的路。"
+msgstr "Snorlax is blocking the way to the Ranch."
+
+#: server/stories/meadow.py
+msgid "引开它"
+msgstr "Lure it away"
+
+#: server/stories/meadow.py
+msgid "吹响竹笛"
+msgstr "Play the bamboo flute"
+
+#: server/stories/meadow.py
+msgid "它翻了个身，挪到路边睡着了。"
+msgstr "It rolled over, shuffled to the side of the road and fell asleep."
+
+#: server/stories/meadow.py
+msgid "卡比兽慢慢站起身，开始往路边走。"
+msgstr "Snorlax slowly gets up and starts walking to the side of the road."
+
+#: server/stories/meadow.py
+msgid "山路已经让开了。"
+msgstr "The hill path is clear now."

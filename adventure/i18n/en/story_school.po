@@ -1,0 +1,636 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/school.py
+msgid "一起放学"
+msgstr ""
+
+#: server/stories/school.py
+msgid "留下来看门"
+msgstr ""
+
+#: server/stories/school.py
+msgid "数到了十。阿影被找到了，放学小路也通了。"
+msgstr ""
+
+#. said by A
+#: server/stories/school.py
+msgid "我的手记！"
+msgstr ""
+
+#. said by B
+#: server/stories/school.py
+msgid "它刚才是不是冲我们吐舌头了？"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "黑板上有一行褪色的粉笔字，「阿影，我们毕业啦。你藏得最好，我们认输。」"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "字的下面，画满了一道一道的线。它数了很多年。"
+msgstr ""
+
+#. said by A
+#: server/stories/school.py
+msgid "它一直以为，还没有人找到它。"
+msgstr ""
+
+#. said by A
+#: server/stories/school.py
+msgid "找到你了，阿影。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "手记还回来了，里面多了一页它画的画，三个歪歪扭扭的小人手拉着手。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "桌底刻着一行字，数到十，别忘了喊我的名字。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "桌面中间画了一条线，写着「过线的是小狗」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "抽屉里有一张纸条，写着「放学后老地方，带上阿影」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "桌角画着一只耳朵尖尖的小怪物，正在打瞌睡。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "刻着一道算术题，八加二等于？答案那里画了个笑脸。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "桌上刻着「我坐这里」，下面有人补了一句「我飘这里」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板上画着一排小人在赛跑，最前面那个没有脚。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板上画着你们两个，一个头太大，一个腿太长。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板上写满了「十」，每一个都比上一个大。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板上画着一只睡着的耿鬼，旁边写着「别擦，它在装睡」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板上写着「今天赢了三局」，数字三描了好几遍。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "旧校舍的影子叼走了手记，还吐了吐舌头。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "找到一次。它躲在课桌底下，憋笑憋得桌子直抖。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "又找到一次。它躲在画像里，不知道该看谁，把自己转晕了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "第三次，它躲在了影子里。走进窗边的光，耳朵就露馅了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影跟着大家一起放学了。它在黑板上留了话，「出去玩了，明天回来」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影留下来看门。它说还要躲得更好一点。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "精灵球都寄放在归巢会，取回来以后再一起放学吧。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影"
+msgstr "Shade"
+
+#: server/stories/school.py
+msgid "旧校舍里最会躲的那个。憋不住笑。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "叼走了手记，还冲你们吐舌头。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "躲在课桌底下，笑得桌子直抖。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "被你们一左一右盯着，自己转晕了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "躲进影子里，忘了藏耳朵。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "等了很多年，终于有人数到了十。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "和你们一起放学了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "留在校舍看门，等人来玩。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "风车草原的孩子，沿放学小路来找阿影玩，负责数数。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "每次都数到十，一个数也不跳。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "豆包"
+msgstr "Bun"
+
+#: server/stories/school.py
+msgid "小穗的弟弟，荡秋千从来不用人推。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "说秋千上总有个凉凉的人和他一起坐。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "旧铃"
+msgstr ""
+
+#: server/stories/school.py
+msgid "歪掉的秋千"
+msgstr ""
+
+#: server/stories/school.py
+msgid "刻着身高线的老树"
+msgstr ""
+
+#: server/stories/school.py
+msgid "课桌"
+msgstr ""
+
+#: server/stories/school.py
+msgid "五张画像"
+msgstr ""
+
+#: server/stories/school.py
+msgid "窗边的光"
+msgstr ""
+
+#: server/stories/school.py
+msgid "最后一间教室的门"
+msgstr ""
+
+#: server/stories/school.py
+msgid "黑板"
+msgstr ""
+
+#: server/stories/school.py
+msgid "撕掉一角的照片"
+msgstr ""
+
+#: server/stories/school.py
+msgid "林子里有小孩在数数。「七……八……九……」数到九，又从头数起。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "影子嗖地掠过来，又把手记叼走了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "手记啪地飞回了包里，封面有点湿。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "又陪阿影玩了一局捉迷藏，这次也找到了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "它笑得在地上打滚，又跑回门口等着了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "走廊亮了一盏灯。笑声穿过墙，往音乐室去了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "又亮了一盏灯。这回，哪里都没有笑声。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "三盏灯都亮了。最后一间教室的门，自己开了一条缝。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "只拍起一团灰。旁边有谁在憋笑。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{name}的影子还长着耳朵。让{name}站到窗边的光里。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{mon}冲着你的影子叫个不停，又看了看窗边的光。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{name}开始数了，八……九……快去一起按「数到十」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "远处的旧铃响了一声。手记回来了，放学小路也通了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{name}想让阿影{choice}。去最后一间教室一起决定吧。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影钻进了{name}的影子里，一起放学了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "陪阿影比了一场。它输了，笑得直打滚。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "陪阿影比了一场。它赢了，得意地吐出舌头。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "和阿影说话"
+msgstr ""
+
+#: server/stories/school.py
+msgid "摇一摇旧铃"
+msgstr ""
+
+#: server/stories/school.py
+msgid "和豆包说话"
+msgstr ""
+
+#: server/stories/school.py
+msgid "推一把秋千"
+msgstr ""
+
+#: server/stories/school.py
+msgid "和小穗说话"
+msgstr ""
+
+#: server/stories/school.py
+msgid "看看身高线"
+msgstr ""
+
+#: server/stories/school.py
+msgid "看看画像"
+msgstr ""
+
+#: server/stories/school.py
+msgid "听听门后"
+msgstr ""
+
+#: server/stories/school.py
+msgid "看看黑板"
+msgstr ""
+
+#: server/stories/school.py
+msgid "拍一下课桌"
+msgstr ""
+
+#: server/stories/school.py
+msgid "看看课桌"
+msgstr ""
+
+#: server/stories/school.py
+msgid "推不开。门后有人捂着嘴在笑。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "旧校舍里数数的声音"
+msgstr ""
+
+#: server/stories/school.py
+msgid "最后一间教室"
+msgstr ""
+
+#: server/stories/school.py
+msgid "和阿影一起数到十"
+msgstr ""
+
+#: server/stories/school.py
+msgid "放学以后去哪儿"
+msgstr ""
+
+#: server/stories/school.py
+msgid "教室里有张课桌在憋笑"
+msgstr ""
+
+#: server/stories/school.py
+msgid "画像的眼睛会转，一左一右盯住它"
+msgstr ""
+
+#: server/stories/school.py
+msgid "哪里都找不到，问问同伴"
+msgstr ""
+
+#: server/stories/school.py
+msgid "站到窗边的光里"
+msgstr ""
+
+#: server/stories/school.py
+msgid "让{name}站到窗边的光里"
+msgstr ""
+
+#: server/stories/school.py
+msgid "有一张画像在偷看你。两个人一左一右站到它两边试试。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "有一张画像在偷看你。站到它旁边，盯住它试试。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "窗外的光斜斜地落在地板上，影子拉得老长。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "门关着。门后有人在小声数数，数到九就停了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影抢先坐了上去，荡得比谁都高。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "秋千荡了出去。明明没人推，它又自己多荡了几下。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "绳子拉得动，铃却没有声音。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{name}的影子头顶上，冒出了一对尖耳朵。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "别动……你的影子，有耳朵。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "让{name}走到窗边的光里，它就藏不住了。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "你想让阿影{choice}。等{name}也选一样的，就定下来了。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "阿影抱着膝盖，看看你们，又看看窗外的放学小路。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "{name}想让阿影{choice}。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "陪它比一场"
+msgstr ""
+
+#: server/stories/school.py
+msgid "两个人一起比"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "阿影正比得起劲，一边比一边笑。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "阿影抱紧手记，摇摇头。它不认输，要再比一场。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "八……九……等{name}一起。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影笑得直打滚。笑完了，它捂住眼睛，好像在等你们数数。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影得意地吐出长舌头，又捂住眼睛，好像在等你们数数。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "替两个人一起数"
+msgstr ""
+
+#: server/stories/school.py
+msgid "再比一场"
+msgstr ""
+
+#: server/stories/school.py
+msgid "两个人再比一场"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影缩在草丛后面，冲你竖起一根手指，别说出去。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影倒挂在门框上，一看见你就咧开嘴。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "再玩一局捉迷藏"
+msgstr ""
+
+#. said by 小穗
+#: server/stories/school.py
+msgid "八、九、十！我来找你啦，阿影！"
+msgstr ""
+
+#: server/stories/school.py
+msgid "老树"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "树干上刻着一道道身高线，写着名字。最上面一道写着「阿影」，旁边注着「踮脚了」。"
+msgstr ""
+
+#. said by 豆包
+#: server/stories/school.py
+msgid "不用推我。后面有个凉凉的人在推呢。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "画像"
+msgstr ""
+
+#: server/stories/school.py
+msgid "门边多了一张新画像。阿影打着领结，努力不笑，还是露出了一颗牙。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "五张画像都板着脸，一动不动。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "黑板上歪歪扭扭地写着「出去玩了，明天回来」，旁边画着一个吐舌头的笑脸。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "一群孩子站成一排。最右边那个影子，有一双尖耳朵。"
+msgstr ""
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "背面写着「阿影和我，放学后」。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "「它以前总赢，因为没人数到十。」小穗小声告诉你。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "手心一凉。阿影眯起眼睛，把头又凑过来一点。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影捂着嘴溜进了校舍。去找它吧。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影等不及，自己跑出来了。它说这局算它赢。"
+msgstr ""
+
+#: server/stories/school.py
+msgid "阿影先跑了过去，跳起来敲了一下铃。"
+msgstr ""
+
+#: web/school.js
+msgid "嘻"
+msgstr ""
+
+#: web/school.js
+msgid "松针小学"
+msgstr ""
+
+#: web/school.js
+msgid "一年级"
+msgstr ""
+
+#: web/school.js
+msgid "储物"
+msgstr ""
+
+#: web/school.js
+msgid "最后"
+msgstr ""
+
+#: web/school.js
+msgid "出去玩了，明天回来"
+msgstr ""
+
+#: web/school.js
+msgid "十"
+msgstr ""
+
+#: web/school.js
+msgid "别擦，它在装睡"
+msgstr ""
+
+#: web/school.js
+msgid "今天赢了"
+msgstr ""
+
+#: web/school.js
+msgid "局"
+msgstr ""
+
+#: web/school.js
+msgid "阿影，我们毕业啦。"
+msgstr ""
+
+#: web/school.js
+msgid "你藏得最好，我们认输。"
+msgstr ""
+
+#: web/school.js
+msgid "砰！"
+msgstr ""
+
+#: web/school.js
+msgid "七"
+msgstr ""
+
+#: web/school.js
+msgid "八"
+msgstr ""
+
+#: web/school.js
+msgid "九"
+msgstr ""
+
+#: web/school.js
+msgid "八……"
+msgstr ""
+
+#: web/school.js
+msgid "九……"
+msgstr ""
+
+#: web/school.js
+msgid "十！"
+msgstr ""
+
+#: web/school.js
+msgid "当……"
+msgstr ""
+
+#: web/school.js
+msgid "阿影画的一页"
+msgstr ""
+
+#: web/school.js
+msgid "三个歪歪扭扭的小人，手拉着手。"
+msgstr ""
+
+#: web/school.js
+msgid "来找我呀"
+msgstr ""
