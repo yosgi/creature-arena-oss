@@ -77,7 +77,7 @@ export function couchInfo() {
 // pause, evolution and loading screens, and the couch host page.
 let titleGate={blocked:()=>false,host:()=>null,seat:0}
 export const bindTitles=gate=>{titleGate=gate}
-const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show'
+const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show:not(.helping)'
 const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
@@ -158,8 +158,9 @@ function updateLife(a) {
   $('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast
   $('journalQuick').hidden=!a.trip
   $('ui').classList.toggle('fishing',!!cast)
-  // fishing.js handles nibbles and bites, the reeling game and the catch card.
-  fishing.update(cast,a.haul)
+  // fishing.js handles nibbles and bites, the reeling game and the catch card. Beside a friend who
+  // reels one in, their line comes with a prompt too.
+  fishing.update(cast||a.lines.find(l=>l?.game)||null,a.haul,!cast)
   const reel=$('reel'), fight=cast?.phase==='fight'
   reel.hidden=!cast || fight
   $('cutLine').hidden=!fight
@@ -339,15 +340,12 @@ export function update(s,me) {
     beep(cue==='invitation'?'notice':cue||'notice')
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  // The friend's fainted targets come last: a controller cannot change target, and they must not
-  // hide one that can be battled.
-  const blocked=m=>!!(m[8] && !m[12] || m[17]===2)
   const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
-  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(blocked(a))-Number(blocked(b)) || Number(front(b))-Number(front(a)) || dist(a)-dist(b))
-  const preferred=near.filter(m=>blocked(m)===blocked(near[0]) && front(m)===front(near[0]))
+  const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(front(b))-Number(front(a)) || dist(a)-dist(b))
+  const preferred=near.filter(m=>front(m)===front(near[0]))
   const locked=near.find(m=>m[0]===selected)
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))select(null)
-  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist,blocked))
+  aim(preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist))
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
   // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
@@ -364,7 +362,7 @@ export function update(s,me) {
   $('sneak').textContent=p.sneak?tr('潜行中'):tr('潜行')
   $('sneak').hidden=!!p.ride && !mounts.onLand(p)
   $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
-    empty && down && target[12]?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
+    empty && down?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)
@@ -394,7 +392,7 @@ export function update(s,me) {
     lastCode=code
     beep('throw')
     ;[1,2,3].forEach(n=>beep('wobble',0,.34+n*.18,{index:n}))
-    const stillDown=a.wild.some(m=>m[1]===key && m[8] && m[12])
+    const stillDown=a.wild.some(m=>m[1]===key && m[8])
     clearTimeout(notice)
     notice=setTimeout(()=>{
       if(result==='caught') {
@@ -503,6 +501,7 @@ function tripUpdate(a){
 
 // Reeling with controller or keyboard uses the same entry as the touch button.
 export function reelActive() { return fishing.active() }
+export function reelHelping() { return fishing.helping() }
 export function reelTap(key) { fishing.tap(key) }
 // In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;

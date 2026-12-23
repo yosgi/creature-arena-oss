@@ -16,4 +16,5 @@ export function title(z) {
   return index.zones[z] || index.rooms[z-index.zones.length] || tr('远方')
 }
 export const DIFFICULTY_LABEL={weak:tr('弱'),medium:tr('中'),strong:tr('强')}
+export const tags={gym:tr('道馆'),boss:tr('霸主'),elite:tr('精英'),legend:tr('传说'),clue:tr('调查'),story:tr('往事'),hook:tr('车站')}
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))

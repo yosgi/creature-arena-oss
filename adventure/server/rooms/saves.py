@@ -353,12 +353,10 @@ def restore(r, key):
             continue
         # Even older saves have berry fields (fed, bonus) and no field for lying down; migrate
         # them so that no key is missing.
-        for old in ('fed', 'bonus', 'food'):
+        for old in ('fed', 'bonus', 'food', 'down_team'):
             m.pop(old, None)
         m.setdefault('down', 0)
         m.setdefault('down_by', None)
-        if not isinstance(m.get('down_team'), list):
-            m.pop('down_team', None)
         m.setdefault('emote', 0)
         # Maple town only has a few wild partners now; do not restore the surplus.
         if (len(f.local[m['region']]) >= ZONES[m['region']].get('population', 999)

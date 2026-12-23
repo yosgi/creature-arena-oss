@@ -7,11 +7,20 @@ from i18n import say
 from world.regions import OUTDOORS, TILE
 
 NEAR = 10*TILE  # close enough to leave together
+WITNESS = 7*TILE  # close enough to see and hear the same thing
 BACK_TIME = .9  # how long a trainer walks back on their own from an exit
 
 
 class Together:
     """Mixed into Field."""
+
+    def witnesses(self, i, far=WITNESS):
+        """i and the friend standing close enough to see the same thing, unless in a battle."""
+        j = self.company(i)
+        if (j is None or self.fights[j] or self.results[j] or self.players[j].get('battling')
+            or dist(self.players[i]['pos'], self.players[j]['pos']) > far):
+            return [i]
+        return [i, j]
 
     def company(self, i):
         """The friend who has to come along, or None: solo play moves the companion itself, and an

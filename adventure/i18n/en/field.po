@@ -155,14 +155,6 @@ msgid "月瑶"
 msgstr "Celeste"
 
 #: server/field/capture.py
-msgid "好友击倒的"
-msgstr "Beaten by your friend"
-
-#: server/field/capture.py
-msgid "好友钓上来的"
-msgstr "Your friend's catch"
-
-#: server/field/capture.py
 msgid "先对战"
 msgstr "Battle it first"
 
@@ -171,20 +163,16 @@ msgid "警觉"
 msgstr "Alert"
 
 #: server/field/capture.py
-msgid "这是好友钓上来的。"
-msgstr "Your friend reeled this one in."
-
-#: server/field/capture.py
 msgid "它已经趴下了。"
 msgstr "It's already down."
 
 #: server/field/capture.py
-msgid "这只是好友击倒的。"
-msgstr "Your friend beat this one."
-
-#: server/field/capture.py
 msgid "精灵球用完了。击败野生伙伴可补 1 个。"
 msgstr "You're out of Poké Balls. Beat a wild Pokémon to get 1."
+
+#: server/field/capture.py
+msgid "{name}收服了{mon}。"
+msgstr "{name} caught {mon}."
 
 #: server/field/challenges.py
 msgid "对方也累了，再来一次会容易一点。"

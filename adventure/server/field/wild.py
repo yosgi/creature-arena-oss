@@ -270,16 +270,16 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 info = self.capture(i, m)
                 if not info:
                     info = Capture(0, '', 0, 0, False)
-                # Index 8: seconds left lying down; index 12: whether this seat knocked it down.
+                # Index 8: seconds left lying down; index 12: whether it does (either may throw).
                 down = min(DOWN_SECONDS, max(0, math.ceil(m['down']-self.now)))
                 nearby.append([m['id'], m['key'], round(u), round(v), m['face'], any(m['velocity']),
                                m['level'], info.rate, down, info.reason,
                                info.quiet, info.behind,
-                               int(bool(down) and i in m.get('down_team', [m['down_by']])),
+                               int(bool(down)),
                                m['size'], m['shiny'], m['nature'],
                                0 if down else m.get('emote', 0),
-                               # 17 just pulled ashore (1 by you, 2 by your friend)
-                               (1 if m['owner'] == i else 2) if m.get('hooked') else 0,
+                               # 17 just pulled ashore
+                               int(bool(m.get('hooked'))),
                                difficulty(self, i, m['key'], m['level'], health=health,
                                           strength=strength, ally=with_ally),
                                # 19 in the water (only its shadow shows from afar)

@@ -15,7 +15,7 @@ msgstr "Go in"
 msgid "前往"
 msgstr "Go"
 
-#: web/actions.js
+#: web/actions.js web/field/context.js
 msgid "调查"
 msgstr "Search"
 
@@ -127,7 +127,7 @@ msgstr "Gym opponent"
 msgid "首领"
 msgstr "Boss"
 
-#: web/field/action_dock.js
+#: web/field/action_dock.js web/field/context.js
 msgid "精英"
 msgstr "Elite"
 
@@ -250,6 +250,26 @@ msgstr "Even"
 #: web/field/context.js
 msgid "强"
 msgstr "Hard"
+
+#: web/field/context.js
+msgid "道馆"
+msgstr "Gym"
+
+#: web/field/context.js
+msgid "霸主"
+msgstr "Boss"
+
+#: web/field/context.js
+msgid "传说"
+msgstr "Legend"
+
+#: web/field/context.js
+msgid "往事"
+msgstr "Memory"
+
+#: web/field/context.js
+msgid "车站"
+msgstr "Station"
 
 #: web/field/creature_card.js web/game/companions.js
 msgid "超能"
@@ -708,10 +728,6 @@ msgid "靠近投球"
 msgstr "Get closer to throw"
 
 #: web/field/nearby.js
-msgid "好友的"
-msgstr "Your friend's"
-
-#: web/field/nearby.js
 msgid "{down}秒"
 msgstr "{down}s"
 
@@ -992,8 +1008,24 @@ msgid "收线"
 msgstr "Reel in"
 
 #: web/fishing.js
+msgid "和{name}一起收线"
+msgstr "Reeling in with {name}"
+
+#: web/fishing.js
 msgid "按 {key}"
 msgstr "Press {key}"
+
+#: web/fishing.js
+msgid "轮到你：按 {key}"
+msgstr "Your turn: press {key}"
+
+#: web/fishing.js
+msgid "轮到{name}：{key}"
+msgstr "{name}'s turn: {key}"
+
+#: web/fishing.js
+msgid "你也可以帮忙按"
+msgstr "You can press it too"
 
 #: web/fishing.js
 msgid "可容错一次"
@@ -1794,6 +1826,10 @@ msgstr "Go ashore"
 #: web/mounts.js
 msgid "坐到后面"
 msgstr "Sit behind"
+
+#: web/mounts.js
+msgid "换位置"
+msgstr "Swap seats"
 
 #: web/mounts.js
 msgid "在这里钓鱼"

@@ -112,8 +112,10 @@ window.onkeydown = (e) => {
         if (k === 'escape') tapIf('cutLine')
         else field.reelTap(k)
       }
+      return
     }
-    return
+    // Whoever helps a friend can still walk away.
+    if (!field.reelHelping()) return
   }
   if ((k === ' ' || k === 'e' || k === 'enter') && tapIf('reel', e.repeat)) {
     e.preventDefault()

@@ -50,11 +50,11 @@ export function reachableWild(m,x,y) {
 }
 export function catchLabel(m,p) {
   if (!m) return ''
-  const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear,mine]=m
+  const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear]=m
   const label=(m[14]?'✦ ':'')+map.names[key]+' Lv.'+level
-  // Fainted creatures: throw at your own, only look at the friend's. The chip has room for one
-  // line; the opening story explains the rules.
-  if(down) return [label,mine?(rate?tr('投球 {rate}%', { rate }):tr('靠近投球')):tr('好友的'),tr('{down}秒', { down })].join(' · ')
+  // Fainted creatures: either trainer may throw. The chip has room for one line; the opening story
+  // explains the rules.
+  if(down) return [label,rate?tr('投球 {rate}%', { rate }):tr('靠近投球'),tr('{down}秒', { down })].join(' · ')
   if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · '+tr('靠近')
   if(reason) return label+' · '+(m[17]===1?tr('钓上岸')+' · ':'')+reason
   const bonus=[quiet?tr('潜行'):'',rear?tr('背后'):''].filter(Boolean).join('·')
@@ -95,10 +95,10 @@ export function pickInteract(offers, prev=null) {
 // KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
 // already sorted (the friend's fainted ones last, then by distance).
 export const KEEP_TARGET=12
-export function pickWild(near, prev, dist, blocked=()=>false) {
+export function pickWild(near, prev, dist) {
   if(!near.length) return null
   const held=prev==null ? null : near.find(m=>m[0]===prev)
-  return held && blocked(held)===blocked(near[0]) && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
+  return held && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
 }
 // Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
 // the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in

@@ -79,7 +79,22 @@ class Helpers(unittest.TestCase):
     def pick(self, i, cmd):
         a = self.f.actions(i)
         self.assertIn(cmd, dict(a['buttons']), a['text'])
+        if cmd in (STRAIGHT, DETOUR) and self.f.joint(i):
+            return self.hold(cmd)
         self.f.act(i, 'resolve', [a['ticket'], cmd])
+
+    def hold(self, *cmds):
+        """Both hold a choice until it counts."""
+        f = self.f
+        f.tick_dialogue()
+        for j in (0, 1):
+            if not f.joint(j):  # still reading something else
+                f.act(j, 'dismiss', None)
+        for _ in range(15):
+            for j in (0, 1):
+                if f.panel[j]:
+                    f.act(j, 'pledge', [f.panel[j][1], cmds[j % len(cmds)]])
+            self.tick(.1)
 
     def enter(self, seats=(0, 1)):
         for i in seats:
@@ -319,14 +334,45 @@ class Routes(Helpers):
         self.assertEqual([None, None], f.panel)
         self.assertEqual(PRINTS[0], f.goal(0)['id'])
 
+    def test_one_alone_cannot_choose_for_both(self):
+        f = self.f
+        self.part()
+        self.look(0, BRIDGE)
+        f.act(0, 'resolve', [f.panel[0][1], STRAIGHT])
+        self.assertNotIn(ROUTE, f.flags)
+        self.look(0, BRIDGE)
+        self.hold(STRAIGHT, DETOUR)
+        self.assertNotIn(ROUTE, f.flags)
+        self.assertEqual([BRIDGE, BRIDGE], [self.panel(i) for i in (0, 1)])
+        self.hold(STRAIGHT)
+        self.assertEqual(STRAIGHT, f.flags[ROUTE])
+        # Keeping the way after all changes nothing.
+        logs = [len(log) for log in f.log]
+        self.look(0, BRIDGE)
+        self.pick(0, 'change')
+        self.hold(STRAIGHT)
+        self.assertEqual((STRAIGHT, [None, None]), (f.flags[ROUTE], f.panel))
+        self.assertEqual(logs, [len(log) for log in f.log])
+
+    def test_one_decides_while_the_friend_is_elsewhere(self):
+        f = self.f
+        self.part()
+        self.put(1, (10, 10), Z('fog_harbor'))
+        self.choose(DETOUR)
+        self.look(0, BRIDGE)
+        self.pick(0, STRAIGHT)
+        self.assertEqual(STRAIGHT, f.flags[ROUTE])
+
     def test_route_can_change_until_it_is_locked(self):
         f = self.f
         self.part()
         self.choose(DETOUR)
         self.look(1, BRIDGE)
+        self.pick(1, 'change')
         self.pick(1, STRAIGHT)
         self.assertEqual(STRAIGHT, f.flags[ROUTE])
         self.look(0, LEAD)
+        self.pick(0, 'change')
         self.pick(0, DETOUR)
         self.look(0, PRINTS[0])
         self.pick(0, 'follow')
@@ -341,7 +387,7 @@ class Routes(Helpers):
         self.choose(STRAIGHT)
         self.fight('B')
         self.assertEqual(LEAD, self.panel(0))
-        self.assertEqual(['coop', 'fight', DETOUR], [c for c, _ in f.actions(0)['buttons']])
+        self.assertEqual(['coop', 'fight', 'change'], [c for c, _ in f.actions(0)['buttons']])
         self.pick(0, 'fight')
         self.assertIsNotNone(f.fights[0])
         # The friend cannot change the way during the battle.
@@ -349,6 +395,7 @@ class Routes(Helpers):
         self.assertEqual([], f.actions(1)['buttons'])
         f.finish_trial(f.fights[0], 'B')
         f.act(0, 'ok', None)
+        self.pick(0, 'change')
         self.pick(0, DETOUR)
         self.assertNotIn(WON, f.flags)
         self.assertEqual(PRINTS[0], f.goal(0)['id'])

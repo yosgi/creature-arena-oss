@@ -138,7 +138,7 @@ class ActionButton(unittest.TestCase):
         r = self.run_node("""
           const peer={couch:false,solo:false,trip:{bot:false,invited:null,duelWait:0},me:{},peer:{region:3},region:3,busy:false,fishing:false,d:30}
           const invited={...peer,trip:{...peer.trip,invited:{host:1,ticket:3}}}
-          const wildT={d:15,reach:true,down:0,mine:false,rate:40,reason:'',empty:false}
+          const wildT={d:15,reach:true,down:0,rate:40,reason:'',empty:false}
           const door={act:'interact',d:60,tier:1}
           const D=o=>a.decide(o)
           console.log(JSON.stringify([
@@ -147,7 +147,7 @@ class ActionButton(unittest.TestCase):
             D({interact:door,peer:{...peer,trip:{...peer.trip,duelWait:20}}}),
             D({interact:door,wild:wildT,peer,fishing:true}), D({interact:{act:'interact',d:30,tier:1},counter:'near'}),
             D({interact:{act:'interact',d:30,tier:1},counter:'far'}), D({counter:'far'}),
-            D({wild:{...wildT,down:17,mine:true,rate:64}}), D({wild:{...wildT,down:17,mine:false,rate:64}}),
+            D({wild:{...wildT,down:17,rate:64}}), D({wild:{...wildT,down:17,rate:64,empty:true}}),
             D({wild:{...wildT,rate:40,empty:true}}), D({wild:{...wildT,rate:0,reason:'先对战'}})]))
         """)
         self.assertEqual({'primary': 'challenge', 'chip': 'throw'}, r[0])   # A1 + A2
@@ -163,7 +163,7 @@ class ActionButton(unittest.TestCase):
         self.assertEqual({'primary': 'interact', 'chip': None}, r[8])
         self.assertEqual({'primary': None, 'chip': None}, r[9])
         self.assertEqual({'primary': 'throw', 'chip': None}, r[10])
-        # one the friend knocked down is grey and only shown when nothing else is there
+        # without a ball it is grey and only shown when nothing else is there
         self.assertEqual({'primary': 'throw', 'chip': None}, r[11])
         # no balls left: no sneak throw
         self.assertEqual({'primary': 'challenge', 'chip': None}, r[12])
@@ -174,7 +174,7 @@ class ActionButton(unittest.TestCase):
         battle goes to the second one. Away from the swing it is as usual.
         """
         r = self.run_node("""
-          const wild={d:16,front:true,reach:true,down:0,mine:false,rate:0,reason:'先对战',empty:false}
+          const wild={d:16,front:true,reach:true,down:0,rate:0,reason:'先对战',empty:false}
           const D=(d,id={play:'mead_swing'},kind='spot')=>a.decide({interact:a.interactCandidate({id,kind,d,front:false}),wild})
           console.log(JSON.stringify([D(34),D(45),D(18,'tree','tree'),a.interactCandidate(null)]))
         """)

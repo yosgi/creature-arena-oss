@@ -34,7 +34,7 @@ export function bobber(line) {
 }
 
 const $ = id => document.getElementById(id)
-let send, beep, names, line = null, game = null, cues = new Set(), raf = 0, haulSeen = null
+let send, beep, names, line = null, helper = false, game = null, cues = new Set(), raf = 0, haulSeen = null
 export function mount(transmit, sound, formNames) {
   send = transmit
   beep = sound
@@ -42,6 +42,10 @@ export function mount(transmit, sound, formNames) {
 }
 export function active() {
   return !!game
+}
+// Reeling in the friend's fish.
+export function helping() {
+  return !!game && helper
 }
 export function tap(key) {
   if (!game || game.pending || !KEYS.includes(key)) return
@@ -51,6 +55,8 @@ export function tap(key) {
   $('reelGame').dataset.feedback = correct ? 'hit' : 'miss'
   if (correct) beep?.('reel')
   send('fish', [line.id, game.turn, key])
+  // A wrong key of the helper changes nothing on the server, so the same prompt can be tried again.
+  if (!correct && helper) { const beat = game; setTimeout(() => { if (game === beat) { beat.pending = false; showCue($('reelGame')) } }, 500) }
 }
 export function biting() {
   return !!(line && line.phase === 'wait' && elapsed(line) >= line.bite)
@@ -84,8 +90,12 @@ function showCue(box) {
   delete box.dataset.feedback
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
   refreshKeycaps(box)
-  box.querySelector('.rg-prompt').textContent = tr('按 {key}', { key: keyName(game.key.toUpperCase()) })
-  box.querySelector('.rg-feedback').textContent = game.retries ? tr('可容错一次') : tr('最后一次机会')
+  const key = keyName(game.key.toUpperCase())
+  box.classList.toggle('helping', helper)
+  box.classList.toggle('mates', !!game.mate && !game.mine)
+  box.querySelector('strong').textContent = game.mate ? tr('和{name}一起收线', { name: game.mate }) : tr('收线')
+  box.querySelector('.rg-prompt').textContent = !game.mate ? tr('按 {key}', { key }) : game.mine ? tr('轮到你：按 {key}', { key }) : tr('轮到{name}：{key}', { name: game.mate, key })
+  box.querySelector('.rg-feedback').textContent = game.mate && !game.mine ? tr('你也可以帮忙按') : game.retries ? tr('可容错一次') : tr('最后一次机会')
   for (const key of box.querySelectorAll('[data-fish-key]')) key.classList.toggle('gold',key.dataset.fishKey===game.key)
 }
 
@@ -130,10 +140,11 @@ export function forget() {
   cues.clear()
   $('reelGame')?.classList.remove('show')
 }
-export function update(mine, haul) {
+export function update(mine, haul, assist = false) {
   if (mine) sync(mine)
   const was = line
   line = mine
+  helper = !!mine && assist
   if (mine?.phase === 'fight' && KEYS.includes(mine.game?.key)) {
     const cue=mine.game, id=lineKey(mine)
     const deadline=now()+cue.left
@@ -147,6 +158,8 @@ export function update(mine, haul) {
       navigator.vibrate?.(first?60:20)
     } else if (game.id===id && cue.turn===game.turn) {
       game.deadline=Math.min(game.deadline,deadline)
+      // The friend came over or walked away during this beat.
+      if ((game.mate||'')!==(cue.mate||'')) { Object.assign(game,{mate:cue.mate,mine:cue.mine}); if(!game.pending) showCue($('reelGame')) }
     }
   } else if (game) {
     game=null

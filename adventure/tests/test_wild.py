@@ -146,6 +146,7 @@ class FieldTest(unittest.TestCase):
         f.flags.update({OPEN+plan['leader']: 'x' for plan in PLANS.values()})
         # the story is over: the old school, the village and the hold of the wreck can be entered
         f.flags.update(school='1', school_end='stay', village='散去幻境', bay='已救出')
+        f.offline[1] = True  # otherwise the far friend would have to come along
         for z, gates in enumerate(GATES):
             if outside(z) in f.roadworks:
                 continue
@@ -183,6 +184,7 @@ class FieldTest(unittest.TestCase):
         self.use(1, [29, 28])
         self.assertEqual(f.notices[1][1], '刚刚找过了')
         self.a['pos'] = HOME.copy()
+        f.offline[1] = True  # nobody to wait for
         ident = max(f.wild)
         f.wild[ident].update(pos=center(32, 23))
         self.use(0, 2)
@@ -394,9 +396,8 @@ class FieldTest(unittest.TestCase):
         self.assertTrue(info.down)
         self.assertEqual(info.reason, '')
         self.assertEqual(info.rate, 79)  # Sentret 34 + lying down 45
-        # The friend can neither throw nor fight, and the winner cannot fight it again.
-        self.assertEqual(f.capture(1, m).reason, '好友击倒的')
-        f.act(1, 'throw', ident)
+        # The friend may throw as well, and nobody can fight it again.
+        self.assertEqual(('', True), (f.capture(1, m).reason, f.capture(1, m).down))
         f.act(1, 'challenge', ident)
         f.act(0, 'challenge', ident)
         self.assertEqual([None, None], f.fights)

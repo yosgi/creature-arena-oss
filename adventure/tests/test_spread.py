@@ -229,7 +229,7 @@ class Targeting(unittest.TestCase):
           const blocked=m=>m===c
           console.log(JSON.stringify([
             f.pickWild([a,b],2,dist)[0], f.pickWild([a,b],null,dist)[0], f.pickWild([a,c],3,dist)[0],
-            f.pickWild([a,b],9,dist)[0], f.pickWild([],1,dist), f.pickWild([a,[3,'zubat',105,0]],3,dist,m=>m[0]===3)[0]]))
+            f.pickWild([a,b],9,dist)[0], f.pickWild([],1,dist), f.pickWild([a,[3,'zubat',105,0]],3,dist)[0]]))
         """)
         # the last target is only a little farther than the nearest: stay on it instead of
         # switching back and forth

@@ -41,7 +41,7 @@ window.couchApi = {
       // For swapping halves in the merged view: not while any of these is open, including overlays
       // outside dialogs such as reeling, evolution and rewards.
       menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() || field.rewardOpen() ||
-        !!document.querySelector('#reelGame.show, #townPlay.show, #evoCeremony.open, #signCard.show, #haulCard.show'),
+        !!document.querySelector('#reelGame.show:not(.helping), #townPlay.show, #evoCeremony.open, #signCard.show, #haulCard.show'),
     }
   },
   join(room) {

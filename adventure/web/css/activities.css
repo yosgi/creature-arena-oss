@@ -70,6 +70,8 @@
 #reelGame .rg-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
 #reelGame .rg-keys button { min-height:38px; padding:3px 0 }
 #reelGame .rg-feedback { color:#c8dcd2; font-size:13px; min-height:1.4em; margin:6px 0 0 }
+#reelGame.mates { opacity:.86; border-color:#8fc7e8 }
+#reelGame.mates .rg-prompt { color:#bfe2f5 }
 #reelGame[data-feedback="hit"] .rg-feedback { color:#a9f4c3 }
 #reelGame[data-feedback="miss"] .rg-feedback { color:#ffb89e }
 body[data-half=left] #reelGame { left:25%; width:min(44vw,280px) }
