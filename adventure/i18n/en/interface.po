@@ -499,7 +499,7 @@ msgstr "Move down"
 msgid "关闭"
 msgstr "Close"
 
-#: web/field.js web/field/dialogue.js web/field/mate.js web/game/lobby.js web/game/panels.js web/talk.js
+#: web/field.js web/field/dialogue.js web/field/mate.js web/game/album.js web/game/lobby.js web/game/panels.js web/talk.js
 msgid "返回"
 msgstr "Back"
 
@@ -1011,7 +1011,7 @@ msgstr "Battle"
 msgid "投球"
 msgstr "Throw"
 
-#: web/field.js
+#: web/field.js web/game/album.js
 msgid "照片"
 msgstr "Photo"
 
@@ -1138,6 +1138,58 @@ msgstr "Hooked! {name} was pulled ashore"
 #: web/fishing.js
 msgid "{name}扑通一声跳回水里"
 msgstr "{name} splashed back into the water"
+
+#: web/game/album.js
+msgid "正在翻开相册…"
+msgstr "Opening the album..."
+
+#: web/game/album.js
+msgid "相册打不开，稍后再试。"
+msgstr "The album won't open. Try again later."
+
+#: web/game/album.js web/game/title.js
+msgid "相册"
+msgstr "Album"
+
+#: web/game/album.js
+msgid "{n} 张"
+msgstr "{n} photos"
+
+#: web/game/album.js
+msgid "还没有照片"
+msgstr "No photos yet"
+
+#: web/game/album.js
+msgid "冒险时点左边的相机，或按相机上标的键、手柄中间靠左的小键，就能拍一张。"
+msgstr "While playing, click the camera on the left, press the key shown on it, or press the small button left of centre on your controller."
+
+#: web/game/album.js
+msgid "打开照片文件夹"
+msgstr "Open photo folder"
+
+#: web/game/album.js
+msgid "文件夹打不开。"
+msgstr "The folder won't open."
+
+#: web/game/album.js
+msgid "删掉这张照片吗？删了就找不回来了。"
+msgstr "Delete this photo? You can't get it back."
+
+#: web/game/album.js
+msgid "删掉"
+msgstr "Delete"
+
+#: web/game/album.js
+msgid "‹ 上一张"
+msgstr "‹ Previous"
+
+#: web/game/album.js
+msgid "下一张 ›"
+msgstr "Next ›"
+
+#: web/game/album.js
+msgid "删除"
+msgstr "Delete"
 
 #: web/game/arena.js
 msgid "结算中…"
@@ -1334,6 +1386,10 @@ msgstr "RB Switch ball"
 #: web/game/controller.js
 msgid "L3 菜单"
 msgstr "L3 Menu"
+
+#: web/game/controller.js
+msgid "中间左边小键 拍照"
+msgstr "Small button left of centre: Photo"
 
 #: web/game/controller.js
 msgid "✛ 选择"
@@ -1934,6 +1990,30 @@ msgstr "Enter"
 #: web/pad.js
 msgid "空格"
 msgstr "Space"
+
+#: web/photo/camera.js
+msgid "拍照"
+msgstr "Take a photo"
+
+#: web/photo/camera.js
+msgid "存进相册了，标题页可以看。"
+msgstr "Saved to the album. You can see it on the title page."
+
+#: web/photo/store.js
+msgid "相册满了，先删掉几张再拍吧。"
+msgstr "The album is full. Delete a few photos first."
+
+#: web/photo/store.js
+msgid "电脑的空间不够了，照片没有存下来。"
+msgstr "This computer is out of space, so the photo wasn't saved."
+
+#: web/photo/store.js
+msgid "这张照片太大，没有存下来。"
+msgstr "The photo is too large and wasn't saved."
+
+#: web/photo/store.js
+msgid "照片没有存下来，再拍一次试试。"
+msgstr "The photo wasn't saved. Try taking it again."
 
 #: web/pledge.js
 msgid "先商量一下"
