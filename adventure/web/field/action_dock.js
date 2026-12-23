@@ -5,6 +5,7 @@ import { index, region } from '../world.js'
 import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
 import { pickMate } from './mate.js'
+import { storyActive } from './dialogue.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
 
@@ -56,7 +57,7 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
-  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild})
+  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild||storyActive()})
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''

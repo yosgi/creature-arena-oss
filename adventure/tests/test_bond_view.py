@@ -26,8 +26,8 @@ class BondView(unittest.TestCase):
         self.assertEqual([
             ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['challenge', '', None], ['', '', None], ['', '', None],
         ], self.run_node(self.PICK + """
-          out([go({},{moving:true},1000), go({},{},1200), go({},{},1700), go({primary:'challenge'},{},1800),
-            go({},{busy:true},1900), go({},{b:{near:false}},9000)])"""))
+          out([go({},{moving:true},1000), go({},{},1700), go({},{},2000), go({primary:'challenge'},{},2100),
+            go({},{busy:true},2200), go({},{b:{near:false}},9000)])"""))
 
     def test_an_invitation_never_pushes_another_action_away(self):
         self.assertEqual([

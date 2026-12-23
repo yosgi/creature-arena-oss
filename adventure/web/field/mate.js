@@ -9,7 +9,7 @@ import { $, send, beep, toast, state, seat, esc } from './context.js'
 const now = () => performance.now()
 const bond = () => state?.scene?.trip?.bond || null
 const friend = () => state.players[1 - seat].name || tr('好友')
-const STAND = 550 // ms without walking before the friend is offered
+const STAND = 900 // ms without walking or talking before the friend is offered, so skipping lines never opens it
 const ANSWER = { five: tr('击掌！'), eat: tr('一起吃'), race: tr('比就比！'), gift: tr('收下') }
 const ICONS = {
   five: '<path d="M7 12V6a1.4 1.4 0 0 1 2.8 0v4-6a1.4 1.4 0 0 1 2.8 0v6-5a1.4 1.4 0 0 1 2.8 0v6-3a1.4 1.4 0 0 1 2.8 0v7c0 4-2.3 6-5.6 6-3 0-4.5-1.3-6-4l-2.2-4c-.8-1.5 1.2-2.5 2.2-1.2Z" fill="#ffd9a8"/>',
@@ -58,7 +58,7 @@ function shell() {
   box = document.createElement('dialog')
   box.id = 'mateBox'
   box.className = 'card'
-  box.onclose = () => { if (giving) send('bond', ['choose', false]); giving = false; box.remove(); box = null }
+  box.onclose = () => { stoodAt = now(); if (giving) send('bond', ['choose', false]); giving = false; box.remove(); box = null }
   box.addEventListener('cancel', e => { if (back()) e.preventDefault() })
   box.addEventListener('click', e => {
     if (e.target !== box) return
