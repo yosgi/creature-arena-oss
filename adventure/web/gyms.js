@@ -4,6 +4,7 @@
 // Drawing only: puzzle state comes from scene.gym and is merely eased here. Static parts are baked
 // once (facade, interior); each frame draws only moving parts inside the camera. To add a gym, add
 // an entry to EXTERIORS and to ROOMS ({ paint, live, leader }); world.js needs no change.
+import { tr } from './i18n.js'
 
 const T = 24
 const INK = '#352536', WOOD = '#985337', CREAM = '#ffe9b8'
@@ -719,7 +720,7 @@ const maple = {
     const { rect: r, line: l } = art, w = g.menu.length * 25 + 38, x = view.x + view.w / 2 - w / 2, y = view.y + 5
     c.save()
     r(x - 1.5, y - 1.5, w + 3, 27, '#253342'); r(x, y, w, 24, '#fffaf0'); r(x, y, w, 3, '#e8622c')
-    c.fillStyle = '#7a3a1c'; c.font = 'bold 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('菜单', x + 7, y + 14)
+    c.fillStyle = '#7a3a1c'; c.font = 'bold 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(tr('菜单'), x + 7, y + 14)
     g.menu.forEach((kind, i) => {
       const u = x + 46 + i * 25, v = y + 13, done = g.box.includes(kind)
       c.globalAlpha = done ? .45 : 1
@@ -835,7 +836,7 @@ export function offers(scene, pos) {
   if (!g) return []
   const cell = pos.map(n => Math.floor(n / T)), away = g.held === 'sled' || g.held === 'vane'
   const out = g.devices.map(([n, x, y, verb]) => [...(away ? cell : [x, y]), { gym: { use: n } }, 'gym', '', false, 34, verb])
-  if (!away) for (const npc of scene.gymStaff || []) out.push([...npc.pos.map(n => Math.floor(n / T)), { gym: { talk: npc.id } }, 'apprentice', npc.name, true, undefined, '对话'])
+  if (!away) for (const npc of scene.gymStaff || []) out.push([...npc.pos.map(n => Math.floor(n / T)), { gym: { talk: npc.id } }, 'apprentice', npc.name, true, undefined, tr('对话')])
   return out
 }
 // On the sled or at the vane, a tap anywhere sets the direction.

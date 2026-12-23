@@ -1,5 +1,6 @@
 // The team page: team and box, swapping, details, and releasing creatures after a quote from the
 // server.
+import { tr, joined, listing } from '../i18n.js'
 import { map, art, index, ids } from '../world.js'
 import * as pad from '../pad.js'
 import * as mounts from '../mounts.js'
@@ -11,15 +12,15 @@ import { storyActive } from './dialogue.js'
 export function openBook() {
   if(state.scene.trip)return showCrew()
   const dialog=$('fieldSheet'), book=state.scene.book, slot=state.players[seat].slot
-  $('sheetBody').innerHTML='<h3>同行伙伴　'+book.filter(m=>!m.released).length+'</h3><section id="wildList"></section>'
+  $('sheetBody').innerHTML='<h3>' + tr('同行伙伴　{count}', { count: book.filter(m=>!m.released).length }) + '</h3><section id="wildList"></section>'
   const list=$('wildList')
   book.forEach(({form:key,level,area:z,xp,floor,next,released},i)=>{
     if(released)return
-    const exp=next ? (xp-floor)+' / '+(next-floor)+' EXP' : '满级'
+    const exp=next ? (xp-floor)+' / '+(next-floor)+' EXP' : tr('满级')
     const b = document.createElement('button')
     b.innerHTML='<canvas width="48" height="48"></canvas><span>'+map.forms[key]+'　Lv.'+level+typeBadges(key)+
-      '<small>'+(i ? map.zones[z] : '初始伙伴')+' · '+exp+'</small>'+statRow({form:key,level})+
-      '<progress max="'+(next ? next-floor : 1)+'" value="'+(next ? xp-floor : 1)+'"></progress></span><b>'+(slot===i?'随行中':'随行')+'</b>'
+      '<small>'+(i ? map.zones[z] : tr('初始伙伴'))+' · '+exp+'</small>'+statRow({form:key,level})+
+      '<progress max="'+(next ? next-floor : 1)+'" value="'+(next ? xp-floor : 1)+'"></progress></span><b>'+(slot===i?tr('随行中'):tr('随行'))+'</b>'
     if (art.imgs[ids[key]+'Idle']) portrait(b.firstChild,ids[key],true)
     b.disabled=slot===i
     b.onclick=()=>{send('lead',i); dialog.close()}
@@ -91,9 +92,10 @@ function crewFreed(done){
 }
 // The sentence shown after a release.
 export function freedLine(done,name){
-  const up=done.growth.filter(r=>r.levelled).map(r=>name(r.form)+' 升到 Lv.'+r.level)
+  const up=done.growth.filter(r=>r.levelled).map(r=>tr('{name} 升到 Lv.{level}', { name: name(r.form), level: r.level }))
   const gained=Math.max(0,...done.growth.map(r=>r.gained))
-  return done.ids.length+' 只伙伴回到了原野。'+(up.length?up.join('、')+'！':gained?'队伍各得 '+gained+' 点经验。':'队伍已到等级上限，没有获得经验。')
+  return joined(tr('{count} 只伙伴回到了原野。', { count: done.ids.length }),
+    up.length?tr('{names}！', { names: listing(up) }):gained?tr('队伍各得 {gained} 点经验。', { gained }):tr('队伍已到等级上限，没有获得经验。'))
 }
 // "Select duplicates": of each species (team included) keep the strongest and select the rest.
 // Shiny, high-level and locked ones are never selected automatically and are kept first.
@@ -134,8 +136,8 @@ function memberInfo(n){
   const status=[type,secondary].filter(Boolean).map(v=>elements[v]||v).join(' / ')
   const list=moves.join('　·　')
   return '<section class="memberDetail"><strong>'+map.forms[k]+'</strong><small>'+
-    [status,n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
-    '</small>'+mounts.rideLine(index,m)+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
+    [status,n===0?tr('最初的伙伴'):title(m.area),m.nature,m.size?tr('{count}% 体型', { count: Math.round(m.size*100) }):'',index.skills[k]].filter(Boolean).join(' · ')+
+    '</small>'+mounts.rideLine(index,m)+statRow(m)+'<p>'+list+'</p><b>'+(ult?tr('绝招　{ult}', { ult }):tr('最终进化后解锁绝招'))+'</b></section>'
 }
 // Signature of the team panel: redraw only when the team's order or a creature (evolution, level,
 // new catch) changed.
@@ -184,19 +186,25 @@ function releasePage(a,busy){
   const ready=quoteMatches(q,ask)
   const mons=ask.ids.map(n=>book[n])
   const rare=mons.filter(m=>precious(m,rules))
-  let gain='<p class="askWait">正在估算队伍能拿到的经验…</p>'
+  const shiny=rare.some(m=>m.shiny)&&tr('异色伙伴')
+  const strong=rare.some(m=>m.level>=(rules.confirmLevel||15))&&tr('Lv.{level} 以上的伙伴', { level: rules.confirmLevel||15 })
+  let gain='<p class="askWait">' + tr('正在估算队伍能拿到的经验…') + '</p>'
   if(ready&&q.error)gain='<p class="askWarn">'+esc(q.error)+'</p>'
-  else if(ready)gain='<p>留在队伍里的伙伴会获得经验：</p><ul class="askGain">'+q.growth.map(r=>'<li>'+map.forms[r.old]+
-      '<span>'+(r.levelled?'Lv.'+r.prior+' → <b>Lv.'+r.level+'</b>':'Lv.'+r.level)+'</span><b>'+(r.gained>0?'+'+r.gained+' EXP':r.capped?'已到上限':'+0 EXP')+
-      '</b>'+(r.evolved?'<em>要进化了！</em>':'')+'</li>').join('')+'</ul>'+
-      (q.coins?'<small class="wallet">金币 +'+q.coins+'</small>':'')+(q.capHint?'<p class="capHint">'+q.capHint+'</p>':'')
-  $('wildList').innerHTML='<section id="releaseAsk"><h4>放生'+(mons.length>1?' '+mons.length+' 只伙伴':' '+map.forms[mons[0].form])+'？</h4>'+
-    '<div class="askMons">'+mons.map(m=>'<span>'+imageTag(m.form,m.shiny)+'<small>'+(m.shiny?'✦ ':'')+map.forms[m.form]+' Lv.'+m.level+'</small>'+mounts.rideBadge(index,m)+'</span>').join('')+'</div>'+
-    '<p>放生后它们会回到原野，不能再找回来。图鉴里的收服记录会留着。</p>'+gain+
-    (ask.step===2?'<p class="askWarn">其中有'+[rare.some(m=>m.shiny)?'异色伙伴':'',rare.some(m=>m.level>=(rules.confirmLevel||15))?'Lv.'+(rules.confirmLevel||15)+' 以上的伙伴':''].filter(Boolean).join('和')+
-      '。真的要放生吗？再按一次「确定放生」。</p>':'')+
-    '<div class="crewKeys"><button id="askGo" data-key="askGo" class="gold">'+(ask.step===2?'确定放生':'放生')+'</button>'+
-    '<button id="askCancel" data-key="askCancel">取消</button></div></section>'
+  else if(ready)gain='<p>' + tr('留在队伍里的伙伴会获得经验：') + '</p><ul class="askGain">' +
+    q.growth.map(r=>'<li>'+map.forms[r.old]+
+      '<span>'+(r.levelled?'Lv.'+r.prior+' → <b>Lv.'+r.level+'</b>':'Lv.'+r.level)+'</span><b>'+(r.gained>0?'+'+r.gained+' EXP':r.capped?tr('已到上限'):'+0 EXP')+
+      '</b>'+(r.evolved?'<em>' + tr('要进化了！') + '</em>':'')+'</li>').join('') +
+    '</ul>' + (q.coins?'<small class="wallet">' + tr('金币 +{coins}', { coins: q.coins }) + '</small>':'') +
+    (q.capHint?'<p class="capHint">'+q.capHint+'</p>':'')
+  $('wildList').innerHTML='<section id="releaseAsk"><h4>' + (mons.length>1?tr('放生 {count} 只伙伴？', { count: mons.length }):tr('放生 {name}？', { name: map.forms[mons[0].form] })) +
+    '</h4><div class="askMons">' +
+    mons.map(m=>'<span>'+imageTag(m.form,m.shiny)+'<small>'+(m.shiny?'✦ ':'')+map.forms[m.form]+' Lv.'+m.level+'</small>'+mounts.rideBadge(index,m)+'</span>').join('') +
+    '</div><p>' + tr('放生后它们会回到原野，不能再找回来。图鉴里的收服记录会留着。') + '</p>' + gain +
+    (ask.step===2?'<p class="askWarn">' +
+      tr('其中有{names}。真的要放生吗？再按一次「确定放生」。', { names: shiny&&strong?tr('{one}和{two}', { one: shiny, two: strong }):shiny||strong }) +
+      '</p>':'') +
+    '<div class="crewKeys"><button id="askGo" data-key="askGo" class="gold">' + (ask.step===2?tr('确定放生'):tr('放生')) +
+    '</button><button id="askCancel" data-key="askCancel">' + tr('取消') + '</button></div></section>'
   $('askGo').disabled=busy||!ready||!!q.error
   $('askGo').onclick=()=>{
     if(ask.step===1&&rare.length){ask.step=2;crewFocus='askCancel';return partyPage()}
@@ -209,7 +217,7 @@ function releasePage(a,busy){
     partyPage()
   }
 }
-const BULK_TIP='点一下勾选，再点一下取消'
+const BULK_TIP=tr('点一下勾选，再点一下取消')
 function bulkStart(first){
   bulk=new Set(first===undefined?[]:[first])
   said=''
@@ -224,7 +232,7 @@ function bulkToggle(btn,n){
   if(why)note=crewName(n)+'：'+why
   else if(bulk.has(n))bulk.delete(n)
   else if(bulk.size<max)bulk.add(n)
-  else note='一次最多放生 '+max+' 只，先取消一只再选'
+  else note=tr('一次最多放生 {max} 只，先取消一只再选', { max })
   const on=bulk.has(n)
   btn.classList.toggle('chosen',on)
   if(!why){
@@ -269,15 +277,19 @@ function partyPage(){
   const scroll=crewShown===shown?$('wildList')?.scrollTop||0:0
   crewShown=shown
   const gone=book.filter(m=>m.released).length
-  $('sheetBody').innerHTML='<section id="crew" class="'+(ask?'asking':shown+(crewView>=0?' viewing':menu>=0?' choosing':''))+'"><header class="wallet"><h3>同行伙伴</h3><strong>收服 '+(book.length-1)+(gone?' · 放生 '+gone:'')+'</strong></header>'+
-    '<div class="tripTabs"><button id="teamTab" data-key="teamTab">队伍 '+team.length+'/6</button><button id="boxTab" data-key="boxTab">电脑箱 '+box.length+
+  $('sheetBody').innerHTML='<section id="crew" class="' + (ask?'asking':shown+(crewView>=0?' viewing':menu>=0?' choosing':'')) + '"><header class="wallet"><h3>' + tr('同行伙伴') +
+    '</h3><strong>' + tr('收服 {count}', { count: book.length-1 }) + (gone?' · '+tr('放生 {gone}', { gone }):'') +
+    '</strong></header><div class="tripTabs"><button id="teamTab" data-key="teamTab">' + tr('队伍 {count}/6', { count: team.length }) +
+    '</button><button id="boxTab" data-key="boxTab">' + tr('电脑箱 {count}', { count: box.length }) +
     '</button></div><div id="pickHint"></div><div id="wildList"></div><div id="profile"></div></section>'
   $(shown==='team'?'teamTab':'boxTab').classList.add('gold')
   for(const [id,to] of [['teamTab','team'],['boxTab','box']])$(id).onclick=()=>{group=to;menu=crewView=-1;pick=null;bulk=ask=null;said='';partyPage()}
   tabKeys()
   if(pick){
-    $('pickHint').innerHTML='<p>'+(pick.kind==='swap'?'和<b>'+crewName(pick.from)+'</b>换位：选另一只伙伴':
-      '队伍满了，让<b>'+crewName(pick.from)+'</b>换下谁？被换下的会回到电脑箱')+'</p><button id="cancelPick" data-key="cancelPick">取消</button>'
+    $('pickHint').innerHTML='<p>' +
+      (pick.kind==='swap'?tr('和{name}换位：选另一只伙伴', { name: '<b>' + crewName(pick.from) + '</b>' }):
+      tr('队伍满了，让{name}换下谁？被换下的会回到电脑箱', { name: '<b>' + crewName(pick.from) + '</b>' })) +
+      '</p><button id="cancelPick" data-key="cancelPick">' + tr('取消') + '</button>'
     $('cancelPick').onclick=()=>{
       crewFocus='mon'+pick.from
       if(pick.kind==='replace')group='box'
@@ -295,18 +307,17 @@ function partyPage(){
     const free=box.filter(n=>!locked[n])
     if(bulk){
       const twins=duplicates(book,box,team,locked,rules)
-      $('pickHint').innerHTML='<p>已选 <b id="bulkCount">'+bulk.size+'</b> / '+Math.min(rules.max||12,free.length)+
-        '<small id="bulkNote" role="status">'+(said||BULK_TIP)+'</small></p>'+
-        '<button id="bulkTwins" data-key="bulkTwins">选重复的</button>'+
-        '<button id="bulkGo" data-key="bulkGo"'+(bulk.size?' class="gold"':'')+'>放生所选</button><button id="bulkCancel" data-key="bulkCancel">取消</button>'
+      $('pickHint').innerHTML='<p>' + tr('已选') + ' <b id="bulkCount">' + bulk.size + '</b> / ' + Math.min(rules.max||12,free.length) + '<small id="bulkNote" role="status">' +
+        (said||BULK_TIP) + '</small></p><button id="bulkTwins" data-key="bulkTwins">' + tr('选重复的') + '</button><button id="bulkGo" data-key="bulkGo"' +
+        (bulk.size?' class="gold"':'') + '>' + tr('放生所选') + '</button><button id="bulkCancel" data-key="bulkCancel">' + tr('取消') + '</button>'
       $('bulkTwins').disabled=busy||!twins.length
-      $('bulkTwins').onclick=()=>{bulk=new Set(twins);said='每种留一只；更强的、异色和高等级的没有选';partyPage()}
+      $('bulkTwins').onclick=()=>{bulk=new Set(twins);said=tr('每种留一只；更强的、异色和高等级的没有选');partyPage()}
       $('bulkGo').disabled=busy||!bulk.size
       $('bulkGo').onclick=()=>askRelease([...bulk].sort((x,y)=>x-y))
       $('bulkCancel').onclick=()=>{bulk=null;said='';crewFocus='bulkRelease';partyPage()}
     }else{
-      $('pickHint').innerHTML='<p role="status">'+(said||(free.length?'':'电脑箱里的伙伴都不能放生：初始、结缘和传说的伙伴会一直留着。'))+'</p>'+
-        '<button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">多选放生</button>'
+      $('pickHint').innerHTML='<p role="status">' + (said||(free.length?'':tr('电脑箱里的伙伴都不能放生：初始、结缘和传说的伙伴会一直留着。'))) +
+        '</p><button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">' + tr('多选放生') + '</button>'
       $('bulkRelease').disabled=busy||!free.length
       $('bulkRelease').onclick=()=>{
         // The list stays where it is and the focus goes to the first visible creature that can be
@@ -317,7 +328,7 @@ function partyPage(){
       }
     }
   }
-  if(!list.length)$('wildList').innerHTML='<p class="emptyBox">队伍满员后，新伙伴会来到这里。</p>'
+  if(!list.length)$('wildList').innerHTML='<p class="emptyBox">' + tr('队伍满员后，新伙伴会来到这里。') + '</p>'
   list.forEach(n=>{
     const m=book[n], at=team.indexOf(n), btn=document.createElement('button')
     const chosen=!!bulk?.has(n)
@@ -328,7 +339,7 @@ function partyPage(){
     if(bulk&&locked[n])btn.setAttribute('aria-disabled','true')
     else if(bulk)btn.setAttribute('aria-pressed',chosen)
     const tick=bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':''
-    const marks=(at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
+    const marks=(at===0?'<em class="fighter lead">' + tr('随行') + '</em>':'')+(at>=0&&at<3?'<em class="fighter">' + tr('出战') + '</em>':'')
     // Cards show only what helps to recognise and compare: name, level, types, three stats. Where
     // it was caught and its moves are under "moves".
     btn.innerHTML=imageTag(m.form,m.shiny)+'<span class="monBody"><span class="monName">'+tick+'<b>'+(m.shiny?'✦ ':'')+map.forms[m.form]+'</b><i>Lv.'+m.level+'</i>'+mounts.rideBadge(index,m)+'</span>'+
@@ -356,17 +367,17 @@ function partyPage(){
     if(menu!==n)return
     // The small menu is right below the row, so pressing down enters it.
     const items=at>=0?[
-      ['view','招式'],
-      ['swap','换位',team.length<2],
-      ['lead',at===0?'随行中':'设为随行',at===0],
-      ['box','寄存',team.length<=1],
-      ['release','放生',team.length<=1||!!locked[n]],
+      ['view',tr('招式')],
+      ['swap',tr('换位'),team.length<2],
+      ['lead',at===0?tr('随行中'):tr('设为随行'),at===0],
+      ['box',tr('寄存'),team.length<=1],
+      ['release',tr('放生'),team.length<=1||!!locked[n]],
     ]:[
-      ['view','招式'],
-      ['in',team.length>=6?'入队 · 换下谁':'入队'],
-      ['release','放生',!!locked[n]],
+      ['view',tr('招式')],
+      ['in',team.length>=6?tr('入队 · 换下谁'):tr('入队')],
+      ['release',tr('放生'),!!locked[n]],
     ]
-    items.push(['close','取消'])
+    items.push(['close',tr('取消')])
     const pop=document.createElement('div')
     pop.className='monMenu'
     items.forEach(([act,label,off],k)=>{
@@ -375,8 +386,8 @@ function partyPage(){
       b.dataset.act=act
       b.dataset.key=k?'act-'+act:'menu0'
       b.disabled=busy||!!off
-      if(act==='box'&&off)b.title='队伍里至少要留一只'
-      if(act==='release'&&off)b.title=locked[n]||'队伍里至少要留一只'
+      if(act==='box'&&off)b.title=tr('队伍里至少要留一只')
+      if(act==='release'&&off)b.title=locked[n]||tr('队伍里至少要留一只')
       b.onclick=()=>{
         if(act==='close'){menu=-1;crewFocus='mon'+n;return partyPage()}
         if(act==='view'){crewView=crewView===n?-1:n;menu=-1;crewFocus='mon'+n;return partyPage()}
@@ -398,8 +409,9 @@ function partyPage(){
   $('wildList').scrollTop=scroll
   if(crewView>=0 && !pick){
     const at=team.indexOf(crewView)
-    $('profile').innerHTML=memberInfo(crewView)+'<div class="crewKeys">'+(at>=0?'<button id="earlier" data-key="earlier">上移</button><button id="later" data-key="later">下移</button>':'')+
-      '<button id="hideInfo" data-key="hideInfo">关闭</button></div>'
+    $('profile').innerHTML=memberInfo(crewView) + '<div class="crewKeys">' +
+      (at>=0?'<button id="earlier" data-key="earlier">' + tr('上移') + '</button><button id="later" data-key="later">' + tr('下移') + '</button>':'') +
+      '<button id="hideInfo" data-key="hideInfo">' + tr('关闭') + '</button></div>'
     if(at>=0){
       $('earlier').disabled=busy||at===0
       $('later').disabled=busy||at===team.length-1

@@ -3,6 +3,7 @@
 // every frame from the server time, so both halves of a screen agree. A few things at Sprout Bio
 // are not quite right (the lift indicator, the queue of creatures, the innermost locker, a
 // researcher who leaves on seeing Lapras). They are only drawn, never hinted at in text.
+import { tr } from './i18n.js'
 import {clock,doodle,heart} from './town.js'
 const T=24, PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf', TEAL='#57b79c', LINE='#4f7f86'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -43,7 +44,7 @@ function inn(art,g,map) {
   // Round table with two cups of cocoa.
   oval(204,162,36,14,DARK); oval(204,159,35,13,'#c98a55'); oval(204,157,31,10,'#e0a868'); for(const x of [192,216]) { rect(x-5,146,10,10,DARK); rect(x-4,147,8,8,'#fffaf0'); oval(x,148,4,1.8,'#7a4a2c'); oval(x+7,151,3,2.6,'#e2563f') }
   rect(122,22,16,22,DARK); rect(123,23,14,20,CREAM); for(let k=0;k<5;k++) rect(125,26+k*3.4,k%2?8:10,1.4,'#8a7a70')
-  door(art,q.exit,q.bottom*T,'#c8553a','出门',g)
+  door(art,q.exit,q.bottom*T,'#c8553a',tr('出门'),g)
 }
 function station(art,g,map) {
   const {rect,oval}=art, q=shell(art,g,map,{wall:'#e9d8b6',low:'#7a3a32',trim:GOLD,floor:(x,y,u,v)=>{ rect(u,v,T,T,'#c9b089'); rect(u,v,23,23,(x+y)%2?'#efe0c0':'#d99a78') }})
@@ -55,7 +56,7 @@ function station(art,g,map) {
   // Frames on the wall, by the young painter.
   for(let k=0;k<4;k++) { const x=86+k*25, y=k%2?22:17; rect(x-1,y-1,22,26,DARK); rect(x,y,20,24,'#fffaf0') }
   // Departure board.
-  door(art,q.exit,q.bottom*T,'#7a3a32','出门',g)
+  door(art,q.exit,q.bottom*T,'#7a3a32',tr('出门'),g)
 }
 function bakery(art,g,map) {
   const {rect,oval}=art, q=shell(art,g,map,{wall:'#ffe9c4',low:'#e0a058',trim:'#fff6e0',floor:(x,y,u,v)=>{ rect(u,v,T,T,'#c98a5a'); rect(u,v,23,23,(x+y)%2?'#ffe3b4':'#f0b878') }})
@@ -67,7 +68,7 @@ function bakery(art,g,map) {
   rect(188,34,54,110,DARK); rect(190,36,50,106,'#a56a45'); for(let j=0;j<4;j++) { rect(192,38+j*26,46,22,'#7a4a30'); rect(190,58+j*26,50,4,'#e0b27a'); for(let k=0;k<3;k++) { if(!j&&k===2) continue; const x=200+k*15, y=54+j*26; oval(x,y,7,5.6,'#8a4a22'); oval(x,y-1,6,4.6,'#e7a24a'); g.strokeStyle='#9a5a24'; g.lineWidth=1.3; g.beginPath(); for(let a=0;a<8;a+=.4) g.lineTo(x+Math.cos(a)*a*.6,y-1+Math.sin(a)*a*.45); g.stroke() } }
   box(art,48,146,48,20,'#fffaf0','#e2563f'); for(let k=0;k<3;k++) { oval(57+k*15,152,6,3,'#c9d3d6'); oval(57+k*15,150,4,3,'#e7a24a') }
   rect(120,14,34,22,DARK); rect(122,16,30,18,'#2f4a42'); for(let k=0;k<3;k++) rect(125,19+k*5,k===1?18:24,1.6,'#e8f4ea')
-  door(art,q.exit,q.bottom*T,'#e59a3c','出门',g)
+  door(art,q.exit,q.bottom*T,'#e59a3c',tr('出门'),g)
 }
 
 const tiles=art=>(x,y,u,v)=>{ art.rect(u,v,T,T,'#b9ccd0'); art.rect(u,v,23,23,(x+y)%2?'#e6f0f0':'#dbe8e9'); art.rect(u,v,23,1,'#ffffff'); if(noise(x,y)>.8) art.rect(u+4,v+5,9,1,'#ffffffaa') }
@@ -84,7 +85,7 @@ function company(art,g,map,floor) {
     // A faint guide line on the floor from the door to the desk and the lift.
     for(const [x,y,w,h] of [[5*T+8,7.5*T,8,5.5*T],[5*T+8,7.5*T,5*T,8],[3.5*T-4,3.2*T,8,4.4*T],[3.5*T-4,7.5*T,2*T,8]]) rect(x,y,w,h,'#a6e4d2aa')
     // Front desk.
-    rect(8*T-4,6*T-14,5*T+8,42,LINE); rect(8*T-2,6*T-12,5*T+4,38,'#ffffff'); rect(8*T-2,6*T-12,5*T+4,8,'#cfe6e2'); rect(8*T-2,6*T+12,5*T+4,4,TEAL); g.fillStyle='#3f8a7a'; g.font='bold 10px system-ui'; g.textAlign='center'; g.fillText('晨芽生物',10.5*T,6*T+9)
+    rect(8*T-4,6*T-14,5*T+8,42,LINE); rect(8*T-2,6*T-12,5*T+4,38,'#ffffff'); rect(8*T-2,6*T-12,5*T+4,8,'#cfe6e2'); rect(8*T-2,6*T+12,5*T+4,4,TEAL); g.fillStyle='#3f8a7a'; g.font='bold 10px system-ui'; g.textAlign='center'; g.fillText(tr('晨芽生物'),10.5*T,6*T+9)
     rect(8*T+6,6*T-22,12,10,'#7a5a3a'); oval(8*T+12,6*T-26,8,6,'#5fae7c'); rect(11.6*T,6*T-26,22,15,LINE); rect(11.6*T+2,6*T-24,18,11,'#bfeee6')
     // Photo frame: the young founder with a Chikorita wearing a ribbon.
     picture(art,g,7*T+12,38,1)
@@ -122,7 +123,7 @@ function company(art,g,map,floor) {
     for(const x0 of [4,11]) { rect(x0*T-4,6*T-8,4*T+8,34,LINE); rect(x0*T-2,6*T-6,4*T+4,22,'#fffaf0'); rect(x0*T-2,6*T+14,4*T+4,8,'#e0b27a'); for(let k=0;k<3;k++) { const x=x0*T+14+k*32; oval(x,6*T+3,9,5.6,'#a9c4c6'); oval(x,6*T+2,8,4.8,'#fff'); oval(x,6*T+1,5,3,['#e8743c','#d9b06a','#f6d77f'][k]) } }
     rect(4*T+76,6*T-2,16,11,'#fffdf4'); for(let k=0;k<3;k++) rect(4*T+78,6*T+1+k*2.6,11,1,'#8aa0a8')
   }
-  door(art,q.exit,q.bottom*T,floor?LINE:TEAL,floor?'楼梯':'出门',g)
+  door(art,q.exit,q.bottom*T,floor?LINE:TEAL,floor?tr('楼梯'):tr('出门'),g)
 }
 // The photo in the lobby. k is the scale: 1 on the wall, larger in the panel.
 export function picture(art,g,x,y,k=1) {

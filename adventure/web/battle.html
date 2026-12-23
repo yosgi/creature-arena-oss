@@ -90,6 +90,8 @@ let arenaIdle = false, arenaWake = () => {}
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{try{parent.parent.couchHost?.key(e,type==='keydown')}catch{}})
 const owner=parent.prologueEngine
 let queue=[]
+// Locale of the battle texts (scripts/i18n/loc.gd): the language of the page around this one.
+window.arenaLocale=()=>owner.locale
 window.arenaRead=()=>{
  const next=queue.shift()
  if(next?.state)arenaQuiet(false)

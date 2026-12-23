@@ -2,6 +2,7 @@
 // and helpers, gusts, the strength gauge. All state comes from trip.north (north_story.north_view);
 // coordinates match north_map.py. world.js calls ground / under / house / overlay, life.js calls
 // landmarks, and places.js uses blow to slant the snow.
+import { tr } from './i18n.js'
 const TILE = 24, DEPTH = 5, WIDTH = 64 * TILE
 const DECK = 780, DECK_TOP = 9 * TILE, DECK_BOTTOM = 14 * TILE
 const PEN = [11, 15, 18, 20]
@@ -917,12 +918,12 @@ export function overlay(art, c, trip, view, me, t, ids) {
       c.beginPath(); c.moveTo(a + 60, y); c.lineTo(a + 110, y); c.lineTo(a + 20, y + h); c.lineTo(a - 70, y + h); c.closePath(); c.fillStyle = '#fff0b8'; c.fill()
     }
     c.restore()
-    for (const [who, from, to, text] of [['mubo', .3, 2.8, '我自己走。'], ['tang', 8.3, 11, '爷爷！你看，十个了！'], ['mubo', 11.2, 14.2, '走，爷爷陪你堆第十一个。']])
+    for (const [who, from, to, text] of [['mubo', .3, 2.8, tr('我自己走。')], ['tang', 8.3, 11, tr('爷爷！你看，十个了！')], ['mubo', 11.2, 14.2, tr('走，爷爷陪你堆第十一个。')]])
       if (k > from && k < to) { const [u, v] = track(WALK[who], k); bubble(c, clamp(u, x + 70, x + w - 70), Math.max(y + 24, v - (who === 'tang' ? 32 : 34)), text, Math.min(span(k, from, from + .25), 1 - span(k, to - .25, to))) }
     if (k > 9.2 && k < 12) for (let n = 0; n < 4; n++) heart(art, 760 + n * 13 + Math.sin(t * 3 + n) * 3, 226 - (k - 9.2) * 8 - n % 2 * 7, .9)
   } else if (north.step === 'gather' && t % TANG_CALL < 2.2) {
     const [u, v] = at(36, 8)
-    if (u > x && u < x + w && v > y - 30 && v < y + h) bubble(c, clamp(u, x + 50, x + w - 50), Math.max(y + 22, v - 32), '爷爷——！', Math.min(1, (2.2 - t % TANG_CALL) * 4))
+    if (u > x && u < x + w && v > y - 30 && v < y + h) bubble(c, clamp(u, x + 50, x + w - 50), Math.max(y + 22, v - 32), tr('爷爷——！'), Math.min(1, (2.2 - t % TANG_CALL) * 4))
   }
   for (const [n, kind, u, v, age] of north.fx) {
     const k = clock('fx' + n, age, t)

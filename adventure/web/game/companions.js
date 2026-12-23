@@ -1,4 +1,5 @@
 // The companion book of the title page and the page's memory of creatures met and befriended.
+import { tr } from '../i18n.js'
 import * as art from '../art.js'
 import * as world from '../world.js'
 import { albumMark } from '../mounts.js'
@@ -45,19 +46,19 @@ function memories() {
 function album() {
   const pages = memories()
   if (!pages.length) return
-  const book = openPanel('<h3>冒险纪念册</h3><canvas class="album-image" width="320" height="174"></canvas>' +
-    '<strong></strong><div class="entries"></div><div class="row">' +
-    btn('older','上一段旅程') + btn('newer','下一段旅程') + '</div>')
+  const book = openPanel('<h3>' + tr('冒险纪念册') +
+    '</h3><canvas class="album-image" width="320" height="174"></canvas><strong></strong><div class="entries"></div><div class="row">' +
+    btn('older',tr('上一段旅程')) + btn('newer',tr('下一段旅程')) + '</div>')
   let i = 0
   const show = () => {
     const m = pages[i]
     art.photo(book.querySelector('canvas'),m.players,m.votes,false)
-    book.querySelector('strong').textContent = m.players.map(p => p.name).join(' 和 ') + ' · 潮汐镇'
-    const entries = ['第一场对战　' + (m.win < 0 ? '平手' : m.players[m.win].name + '胜出'),
-      '一起完成了 ' + Object.keys(m.results || m.victories || {}).length + ' 场对战']
+    book.querySelector('strong').textContent = tr('{names} · 潮汐镇', { names: tr('{one} 和 {two}', { one: m.players[0].name, two: m.players[1].name }) })
+    const entries = [tr('第一场对战') + '　' + (m.win < 0 ? tr('平手') : tr('{name}胜出', { name: m.players[m.win].name })),
+      tr('一起完成了 {count} 场对战', { count: Object.keys(m.results || m.victories || {}).length })]
     m.tickets.forEach((note,seat) => entries.push(m.players[seat].name + '　「' + note + '」'))
     if (m.decisions.length) {
-      entries.push(m.keeper == null ? '栗子搬进了阿枫的小院。' : '栗子跟着' + m.players[m.keeper].name + '出发了。')
+      entries.push(m.keeper == null ? tr('栗子搬进了阿枫的小院。') : tr('栗子跟着{name}出发了。', { name: m.players[m.keeper].name }))
     }
     book.querySelector('.entries').textContent = entries.join('\n')
     $('older').disabled = i === pages.length - 1
@@ -70,8 +71,8 @@ function album() {
 }
 
 function levelProgress({ level, xp, floor, next }) {
-  if (next == null) return { value: 1, max: 1, label: '满级' }
-  return { value: xp - floor, max: next - floor, label: '距 Lv.' + (level + 1) + ' 还差 ' + (next - xp) + ' EXP' }
+  if (next == null) return { value: 1, max: 1, label: tr('满级') }
+  return { value: xp - floor, max: next - floor, label: tr('距 Lv.{level} 还差 {next} EXP', { level: level + 1, next: next - xp }) }
 }
 
 export function journal(lead) {
@@ -79,16 +80,15 @@ export function journal(lead) {
   const ids = partners.map((_, i) => i).filter(i => discoveries.has(partners[i].id))
   if (ids.includes(lead)) ids.unshift(...ids.splice(ids.indexOf(lead), 1))
   const dialog = openPanel(
-    '<div class="book-title"><h2>伙伴册</h2><b>' + ids.length + ' / ' + partners.length +
-    '</b></div><div class="book-list"></div>',
+    '<div class="book-title"><h2>' + tr('伙伴册') + '</h2><b>' + ids.length + ' / ' + partners.length + '</b></div><div class="book-list"></div>',
   )
   if (memories().length) {
-    dialog.querySelector('.book-list').insertAdjacentHTML('beforebegin',btn('album','冒险纪念册','lite'))
+    dialog.querySelector('.book-list').insertAdjacentHTML('beforebegin',btn('album',tr('冒险纪念册'),'lite'))
     on('album', () => { dialog.close(); retirePanel(dialog); album() })
   }
   dialog.classList.add('journal')
   const list = dialog.querySelector('.book-list')
-  if (!ids.length) list.textContent = '还没有同行过的伙伴'
+  if (!ids.length) list.textContent = tr('还没有同行过的伙伴')
   for (const i of ids) {
     const growth = state?.journal?.[i], mon = partners[i]
     const entry = document.createElement('article')
@@ -109,7 +109,7 @@ export function journal(lead) {
     const bar = entry.querySelector('progress')
     bar.max = max
     bar.value = value
-    bar.setAttribute('aria-label', mon.name + '经验')
+    bar.setAttribute('aria-label', tr('{name}经验', { name: mon.name }))
     entry.querySelector('small').textContent = label
     mon.stages.slice(1).forEach((name, j) => {
       const stage = document.createElement('span')
@@ -122,13 +122,13 @@ export function journal(lead) {
   }
 }
 export const types = {
-  fire: ['火', '#ffa17e'],
-  water: ['水', '#7bdafa'],
-  grass: ['草', '#90df96'],
-  electric: ['电', '#fee281'],
-  normal: ['一般', '#ddc7ac'],
-  dragon: ['龙', '#a7adff'],
-  psychic: ['超能', '#ffabc8'],
-  ghost: ['幽灵', '#cfaff6'],
-  rock: ['岩石', '#ecc383'],
+  fire: [tr('火'), '#ffa17e'],
+  water: [tr('水'), '#7bdafa'],
+  grass: [tr('草'), '#90df96'],
+  electric: [tr('电'), '#fee281'],
+  normal: [tr('一般'), '#ddc7ac'],
+  dragon: [tr('龙'), '#a7adff'],
+  psychic: [tr('超能'), '#ffabc8'],
+  ghost: [tr('幽灵'), '#cfaff6'],
+  rock: [tr('岩石'), '#ecc383'],
 }

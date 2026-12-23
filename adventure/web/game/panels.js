@@ -1,4 +1,5 @@
 // Building blocks of the HTML interface: buttons, cards, dialogs, the toast and the save icon.
+import { tr } from '../i18n.js'
 import { $, ui } from './page.js'
 import { beep } from './sound.js'
 
@@ -63,7 +64,7 @@ export function retirePanel(dialog) {
 export function openPanel(contents) {
   const dialog = document.createElement('dialog')
   dialog.className = 'card lan-menu'
-  dialog.innerHTML = '<div class="stack">' + contents + btn('lanClose', '返回', 'lite') + '</div>'
+  dialog.innerHTML = '<div class="stack">' + contents + btn('lanClose', tr('返回'), 'lite') + '</div>'
   ui.appendChild(dialog)
   dialog.onclose = () => retirePanel(dialog)
   on('lanClose', () => dialog.close())

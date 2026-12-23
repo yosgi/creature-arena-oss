@@ -1,6 +1,7 @@
 // Sound of this page: the music switch, effects and which music fits the current state. In couch
 // play the host page plays everything and this module passes it on. The sounds themselves are in
 // audio.js and story_music.js.
+import { tr } from '../i18n.js'
 import { createAudio, chapterMusic, musicPlayer } from '../audio.js'
 import { storyScene, fightSting, townSound, villageSound } from '../story_music.js'
 import { couchSeat, couchHost, storePrefix, $, remember } from './page.js'
@@ -49,10 +50,10 @@ function fieldScene() {
   if (k === 'wildResult') return { mode: 'result' }
   const s = state.scene, region = state.players[me]?.region ?? 9
   const night = Math.abs((s.minutes ?? 720) / 60 - 12) > 5
-  const sky = s.trip?.sky || '晴'
+  const sky = s.trip?.sky || '晴' // i18n: skip
   // In snow regions it snows silently; caves and rooms hear muffled rain and thunder from outside.
   const land = zoneLooks[region] || {}, snow = land.particles === 'snow'
-  const rain = sky === '雷雨' ? snow ? false : 'storm' : !snow && !['晴', '薄雾'].includes(sky)
+  const rain = sky === '雷雨' ? snow ? false : 'storm' : !snow && !['晴', '薄雾'].includes(sky) // i18n: skip
   const near = !!s.trip?.spots?.some(p => p.id === 'raikou')
   if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
   // Chapter 5: sparse music around the lab after the incident, storm drums in the canyon
@@ -118,7 +119,7 @@ export function setMusic(on, shared = false) {
   if (enabled) unlockSound()
   arena.mixAudio()
   arena.push({ mute: !enabled })
-  $('sound').textContent = enabled ? '音乐 开' : '音乐 关'
+  $('sound').textContent = enabled ? tr('音乐 开') : tr('音乐 关')
   music()
   switched()
 }

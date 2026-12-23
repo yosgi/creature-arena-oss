@@ -1,5 +1,6 @@
 // Dialogue: the story box, conversations in the sheet, and reading together in couch play, where
 // the host shows one box for both seats (talk.js).
+import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
@@ -21,6 +22,12 @@ export function keepReading() {
   storyPoint=null
   storyLine=0
 }
+// Where a page may end: after a sentence, also when a quotation mark or space follows.
+function pageEnd(text) {
+  let end=0
+  for(const m of text.matchAll(/[。！？；]|[.!?;][”"’)]*(?= |$)/g))end=m.index+m[0].length
+  return end
+}
 export const readOn=(was,point)=>was?.point.ticket===point.ticket?was:null
 // Merging couch dialogues (talk.js). sheetTalk: the dialogue open in the card; together: callback
 // while the host shows both as one; heldUntil: the partner has just paged or closed it, so ignore
@@ -32,32 +39,31 @@ const TURN_HOLD=350
 const CHOICE_HOLD=450
 
 // Narrative interactions use the same bottom-of-screen reading rhythm as
-// chapter dialogue. All decisions appear after the last line has been read.
-export function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=false}={}) {
+// chapter dialogue. All decisions appear after the last line has been read. who is the title in the
+// source language; a line is [speaker, text, speaker in the source language].
+export function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=false, who=name}={}) {
   const sheet=$('fieldSheet')
   const seatWidth=document.body.dataset.half ? innerWidth/2 : innerWidth
-  const limit=Math.max(32,Math.min(108,Math.floor((seatWidth-64)/17)*4))
+  // About four lines. Latin letters are half as wide as Chinese characters.
+  const limit=Math.max(32,Math.min(108,Math.floor((seatWidth-64)/17)*4))*(language===SOURCE?1:2)
   const pages=[]
-  const speech=Array.isArray(text)?text:[[name,text]]
-  for(const [speaker,line] of speech)for(const paragraph of String(line||'').split(/\n+/).filter(Boolean)){
+  const speech=Array.isArray(text)?text:[[name,text,who]]
+  for(const [speaker,line,source=speaker] of speech)for(const paragraph of String(line||'').split(/\n+/).filter(Boolean)){
     let rest=paragraph.trim()
     while(rest.length>limit){
       const head=rest.slice(0,limit)
-      const cut=Math.max(head.lastIndexOf('。'),head.lastIndexOf('！'),head.lastIndexOf('？'),head.lastIndexOf('；'))+1
-      const end=cut>=limit*.55?cut:limit
-      pages.push([speaker,rest.slice(0,end)])
-      rest=rest.slice(end)
+      const cut=pageEnd(head)
+      const end=cut>=limit*.55?cut:Math.max(head.lastIndexOf(' ')+1,0)||limit
+      pages.push([speaker,rest.slice(0,end).trim(),source])
+      rest=rest.slice(end).trim()
     }
-    if(rest)pages.push([speaker,rest])
+    if(rest)pages.push([speaker,rest,source])
   }
-  if(!pages.length)pages.push([name,''])
-  $('sheetBody').innerHTML='<section id="'+id+'" class="storyDialogue"><header>'+
-    '<canvas width="48" height="48" hidden></canvas><h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
-    '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
-    '<div class="storyChoices" hidden></div>'+
-    // shown only with a controller, to tell that B goes back; the trainee's challenge starts a
-    // battle and has no way back
-    (id==='gymGreeting'?'':'<button class="talkBack padOnly">返回</button>')+'</footer></section>'
+  if(!pages.length)pages.push([name,'',who])
+  $('sheetBody').innerHTML='<section id="' + id +
+    '" class="storyDialogue"><header><canvas width="48" height="48" hidden></canvas><h3></h3></header><p class="storyLine" aria-live="polite"></p><footer><small class="storyCount"></small><button id="storyNext" class="gold">' +
+    tr('继续　›') + '</button><div class="storyChoices" hidden></div>' + (id==='gymGreeting'?'':'<button class="talkBack padOnly">' + tr('返回') + '</button>') +
+    '</footer></section>'
   const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
   // Pause briefly when repeated confirms reach the choices, so none is picked by accident (as
@@ -71,7 +77,7 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
   },true)
   if(choices.length===1||optional){
     const later=document.createElement('button')
-    later.textContent='稍后再说'
+    later.textContent=tr('稍后再说')
     later.className='talkBack'
     later.onclick=()=>sheet.close()
     options.append(later)
@@ -79,10 +85,10 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
   let at=0
   const paint=()=>{
     if(sheetTalk?.box===box)sheetTalk.at=at
-    showSpeaker(box,'h3',pages[at][0],name,form)
+    showSpeaker(box,'h3',pages[at][2],who,form,pages[at][0])
     box.querySelector('.storyLine').textContent=pages[at][1]
     box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
-    next.textContent=at<pages.length-1||choices.length?'继续　›':endLabel||'结束对话'
+    next.textContent=at<pages.length-1||choices.length?tr('继续　›'):endLabel||tr('结束对话')
   }
   const advance=()=>{
     if(at<pages.length-1){at++;paint();return true}
@@ -103,7 +109,7 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
   const back=box.querySelector('.padOnly')
   if(back)back.onclick=()=>sheet.close()
   forgetSpeaker()
-  sheetTalk={id,box,at,advance,title:name,rows:pages.map(([who,line])=>who+'\n'+line),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
+  sheetTalk={id,box,at,advance,title:who,rows:pages.map(([who,line])=>who+'\n'+line),speakers:pages.map(row=>row[2]),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
   fillIcons()
   if(!sheet.open)sheet.showModal()
@@ -120,7 +126,8 @@ export function gymGreeting(greeting) {
   if(sheet.dataset.greeting===key)return
   sheet.dataset.greeting=key
   storyDialogue('gymGreeting',greeting.name,greeting.text,'',[],{
-    endLabel:'开始对战',
+    who:idOf(greeting),
+    endLabel:tr('开始对战'),
   })
 }
 export function storyActive() {
@@ -152,12 +159,12 @@ export function talkInfo() {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
     return {id:storyPoint.id,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
-      ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(storyPoint.dialogue[storyLine]?.speaker||storyPoint.title,storyPoint.title)}
+      ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
   if(!t||!sheet?.open||!t.box.isConnected)return null
   const options=t.box.querySelector('.storyChoices'), open=!options.hidden
-  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box),speaker:speakerNow(t.rows[t.at].split('\n')[0],t.title)}
+  return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box),speaker:speakerNow(t.speakers[t.at],t.title,t.rows[t.at].split('\n')[0])}
 }
 const storyRows=new WeakMap()
 function talkButtons(root) {
@@ -230,21 +237,27 @@ function advanceStory() {
   storyLine++
   paintStory()
 }
+// [speaker, title, name shown] of the line on screen, the first two in the source language.
+function lineSpeaker(point) {
+  const row=point.dialogue[storyLine], title=idOf(point,point.title)
+  return row?.speaker?[idOf(row,row.speaker),title,row.speaker]:[title,title,point.title]
+}
 function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
-  showSpeaker(box,'strong',row.speaker||point.title,point.title)
+  const [speaker,title,shown]=lineSpeaker(point)
+  showSpeaker(box,'strong',speaker,title,null,shown)
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
   box.querySelector('p').textContent=row.text
-  if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker,map.names)})
+  if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker&&speaker,map.formNames||map.names)})
   box.querySelector('p').onclick=last?null:advanceStory
   const choices=box.querySelector('.storyChoices')
   if(!last){
     const next=document.createElement('button')
-    next.id='storyNext';next.className='gold';next.textContent='继续 ›';next.onclick=advanceStory
+    next.id='storyNext';next.className='gold';next.textContent=tr('继续 ›');next.onclick=advanceStory
     choices.append(next)
   }else{
     // Pause briefly when there is a choice; repeated presses restart it, so only a deliberate press
@@ -259,12 +272,12 @@ function paintStory(quiet=false) {
     }
     if(!choices.childElementCount){
       const button=document.createElement('button')
-      button.className='gold';button.textContent='继续';button.dataset.resolve='dismiss';button.onclick=()=>{chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}
+      button.className='gold';button.textContent=tr('继续');button.dataset.resolve='dismiss';button.onclick=()=>{chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}
       choices.append(button)
     }
   }
   const back=document.createElement('button')
-  back.id='storyBack';back.className='storyBack talkBack';back.textContent='返回';back.onclick=()=>chooseStory(point,'dismiss')
+  back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>chooseStory(point,'dismiss')
   choices.append(back)
 }
 export function updateStory(point) {
@@ -324,18 +337,17 @@ export function talkNow() {
   return now
 }
 function speakingNow() {
-  let who='', spot='', title=''
+  let who='', spot='', title='', shown=''
   if(storyActive()&&storyPoint){
-    title=storyPoint.title
-    who=storyPoint.dialogue[storyLine]?.speaker||title
+    [who,title,shown]=lineSpeaker(storyPoint)
     spot=storyPoint.id
   }else{
     const t=sheetTalk
     if(!t||!$('fieldSheet')?.open||!t.box.isConnected)return null
-    who=t.rows[t.at].split('\n')[0]
+    who=t.speakers[t.at]
     if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
-  const now=whoIs(who,title), talking=now.kind==='player'||now.kind==='person'
+  const now=whoIs(who,title,null,shown||who), talking=now.kind==='player'||now.kind==='person'
   // since: when this person started speaking, for the small hop on the map (hop in speakers.js);
   // comparable across pages.
   if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}

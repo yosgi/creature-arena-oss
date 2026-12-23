@@ -1,6 +1,7 @@
 // Entry point of the game page: loads the server's facts and pictures, chooses the screen for each
 // room state and connects the modules in game/ to each other. Everything a screen does itself
 // lives in those modules.
+import { tr, localized, translatePage } from './i18n.js'
 import { CODE } from './modes.js'
 import { exitCopy } from './popup.js'
 import * as field from './field.js'
@@ -48,7 +49,7 @@ function paint() {
   if (k === 'wildFight') {
     hideToast()
     ui.innerHTML = '<div class="center card stack behind" id="loading"><h2>' +
-      (a.trial || '野外对战 · ' + field.formName(a.key)) +
+      (a.trial || tr('野外对战 · {mon}', { mon: field.formName(a.key) })) +
       '</h2><div id="progress"></div></div>'
     field.battleUI(ui, a, send)
     battleBackdrop()
@@ -70,9 +71,10 @@ field.bindTitles({
   host: couchHost,
   seat: couchSeat,
 })
+translatePage()
 async function boot() {
   try {
-    const data = await (await fetch('./info.json')).json()
+    const data = await (await fetch(localized('./info.json'))).json()
     let direct
     if (data.direct && !data.lanOrigin) {
       try {
@@ -90,7 +92,7 @@ async function boot() {
     // twice.
     if (couchSeat !== 2 && safeGet('prologue.music') === '1') setMusic(true)
   } catch {
-    panel('<p>素材加载中断</p>' + btn('reload', '重新载入'))
+    panel('<p>' + tr('素材加载中断') + '</p>' + btn('reload', tr('重新载入')))
     on('reload', () => location.reload())
     return
   }

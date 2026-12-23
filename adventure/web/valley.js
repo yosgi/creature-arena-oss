@@ -589,7 +589,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   if (standing) {
     // A-Lu raises the flatbread every four seconds and waves twice, exactly the same each time.
     const au = 23 * T + 12, av = 34 * T + 12, beat = T2 % 4, wave = beat < 1.6 ? 'wave' + (Math.floor(beat / .2) % 2) : 'wave0', p = near(au, av)
-    layer(av + 3, folkA(1), () => person(c, 'alu', au, av + 3, p && p[0] < au - 14 ? 1 : 0, wave)); mark('阿禄', au, av)
+    layer(av + 3, folkA(1), () => person(c, 'alu', au, av + 3, p && p[0] < au - 14 ? 1 : 0, wave)); mark('阿禄', au, av) // i18n: skip
     // Children: two run around the well, the third trips over the same stone every six seconds.
     const ring = [wu, wv + 2]
     for (const n of [0, 1]) {
@@ -597,11 +597,11 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       layer(q, folkA(2 + n), () => person(c, n ? 'kid2' : 'kid1', u, q, -Math.sin(a) > .35 ? 6 : -Math.sin(a) < -.35 ? 2 : Math.cos(a) > 0 ? 0 : 4, 'arms', still ? 1 : Math.floor(T2 * 8) % 4, .92))
     }
     const run = T2 % 6, from = su + 58, u = run < 2 ? mix(from, su + 9, run / 2) : run < 3.6 ? su - 4 : run < 5.6 ? mix(su - 4, from, (run - 3.6) / 2) : from, down = run > 2 && run < 3.4
-    layer(sv + 5, folkA(5), () => person(c, 'kid3', u, sv + 5, run < 3.4 ? 2 : run < 5.6 ? 6 : 0, down ? 'fall' : 'arms', down || run > 5.6 ? 0 : Math.floor(T2 * 8) % 4, .92)); mark('孩子', u, sv + 5, 28)
+    layer(sv + 5, folkA(5), () => person(c, 'kid3', u, sv + 5, run < 3.4 ? 2 : run < 5.6 ? 6 : 0, down ? 'fall' : 'arms', down || run > 5.6 ? 0 : Math.floor(T2 * 8) % 4, .92)); mark('孩子', u, sv + 5, 28) // i18n: skip
     // A-Gu turns the hay
     const hu = 23 * T + 22, hv = 39 * T + 8
-    layer(hv + 4, folkA(6), () => person(c, 'gu', hu, hv + 4, 1, 'fork' + (T2 % 2.4 < 1.2 ? 0 : 1))); mark('阿谷', hu, hv)
-    layer(bv + 5, folkA(7), () => person(c, 'guest', bu, bv + 1, 0, 'sit')); mark('旅人', bu, bv + 1)
+    layer(hv + 4, folkA(6), () => person(c, 'gu', hu, hv + 4, 1, 'fork' + (T2 % 2.4 < 1.2 ? 0 : 1))); mark('阿谷', hu, hv) // i18n: skip
+    layer(bv + 5, folkA(7), () => person(c, 'guest', bu, bv + 1, 0, 'sit')); mark('旅人', bu, bv + 1) // i18n: skip
   }
   // ---- Granny Fei and Ninetales ----
   const G = walkers.granny, F = walkers.fox, give = events.give && t - events.give.start < 3.2 ? events.give : null, pet = events.pet && t - events.pet.start < 4 ? events.pet : null
@@ -613,7 +613,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       person(c, 'granny', G.x, G.y + 5, pose && Math.abs((target?.[0] ?? G.x) - G.x) < 9 ? 0 : face, pose, G.moving ? Math.floor(t * 6) % 4 : 0)
       drift(c, G, t, v.phase)
     })
-    mark('绯婆婆', G.x, G.y + 5, 34)
+    mark('绯婆婆', G.x, G.y + 5, 34) // i18n: skip
     // the flower flies from her hand to the player's hair
     if (target && q > 1 && q < 1.8) objects.push([Math.max(G.y, target[1]) + 9, () => { const k = ease((q - 1) / .8); wear(c, mix(G.x, target[0], k) - 6, mix(G.y - 6, target[1], k) - Math.sin(k * 3.1) * 8, 0) }])
   }
@@ -646,7 +646,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     if (v.phase === 'rest') wear(c, fu - 22, fv + 27, 0)
     if (pet) hand(art, c, players[pet.seat], fu, fv, lying, t - pet.start, pet.seat)
   }])
-  mark('九尾', fu, fv + 5, 38)
+  mark('九尾', fu, fv + 5, 38) // i18n: skip
   lastFox = [fu, fv]
 }
 let lastFox = null

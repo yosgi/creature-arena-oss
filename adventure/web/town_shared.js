@@ -3,6 +3,7 @@
 // town_games.js), copied here every frame; below, each player has a column with their own keys and
 // text. Pressing B only takes that player out, and the other returns to the panel in their half at
 // once.
+import { tr } from './i18n.js'
 import { actionKey, sayKeys } from './pad.js'
 
 // Whether both play the same round: equal ids, neither paused nor gone.
@@ -12,7 +13,7 @@ export function createTownBox(press) {
   const box = document.createElement('section')
   box.id = 'sharedTown'
   box.hidden = true
-  box.setAttribute('aria-label', '两人一起的小活动')
+  box.setAttribute('aria-label', tr('两人一起的小活动'))
   const side = n => '<div class="seat' + n + '"><b>' + n + 'P</b><p aria-live="polite"></p><span></span></div>'
   box.innerHTML = '<header><strong></strong><small></small></header><canvas hidden></canvas><p class="how"></p><footer>' + side(1) + side(2) + '</footer>'
   // Keep the focus where it is: taking it blurs the seat page, which drops both players' held keys.

@@ -1,4 +1,5 @@
 // The bag and wardrobe pages, local places to go, and the wallet and ball shown in the field.
+import { tr } from '../i18n.js'
 import * as life from '../life.js'
 import { map, art, index, region } from '../world.js'
 import * as pad from '../pad.js'
@@ -17,13 +18,13 @@ export function stopKey(a) {
 }
 export function localStops(a) {
   $('exits').dataset.stops=stopKey(a)
-  if(a.counter) travelButton(a.keeper?.[0]||'自助柜台',a.shopName||'购物','counter')
+  if(a.counter) travelButton(a.keeper?.[0]||tr('自助柜台'),a.shopName||tr('购物'),'counter')
   if($('inventory') && !a.counter && !a.people.some(p=>p[5])) {
     const door=map.gates.findIndex(g=>index.shops.includes(g.to))
-    if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||'商店',map.gates[door].name,door)
+    if(door>=0) travelButton(index.shopLabels?.[map.gates[door].to]||tr('商店'),map.gates[door].name,door)
   }
-  if(a.pier) travelButton('去钓鱼','水边抛竿','pier')
-  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?'商店':'聊聊',{talk:n})
+  if(a.pier) travelButton(tr('去钓鱼'),tr('水边抛竿'),'pier')
+  for(const [n,name,,,,shop] of a.people) travelButton(name,shop?tr('商店'):tr('聊聊'),{talk:n})
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
 export function inventory(a) {
@@ -48,11 +49,11 @@ export function openWardrobe() {
 export function backpack() {
   const a=state.scene
   $('sheetBody').innerHTML=(a.bag?
-    '<header class="wallet"><h3>道具背包</h3><strong>'+a.coins+' 金币</strong></header><section id="inventory"></section>':
-    '<p class="wallet">金币 '+a.coins+'　香饵 '+a.bait+'</p>')+
-    '<h3 class="areaTime">'+title(region)+'　<span id="bagTime">'+life.clockLabel(a.minutes,a.day)+'</span></h3>'+
-    '<div id="exits"></div><section id="camp"><button id="morning">睡到早上</button><button id="evening">等到夜里</button></section>'+
-    '<p id="invitation"></p>'
+    '<header class="wallet"><h3>' + tr('道具背包') + '</h3><strong>' + tr('{coins} 金币', { coins: a.coins }) + '</strong></header><section id="inventory"></section>':
+    '<p class="wallet">' + tr('金币 {coins}　香饵 {bait}', { coins: a.coins, bait: a.bait }) + '</p>') +
+    '<h3 class="areaTime">' + title(region) + '　<span id="bagTime">' + life.clockLabel(a.minutes,a.day) +
+    '</span></h3><div id="exits"></div><section id="camp"><button id="morning">' + tr('睡到早上') + '</button><button id="evening">' + tr('等到夜里') +
+    '</button></section><p id="invitation"></p>'
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{
@@ -70,7 +71,7 @@ export function updateFieldWallet(a) {
   if(button.dataset.ball!==key) {
     button.dataset.ball=key
     button.innerHTML=shopUi.itemIcon(ball.kind,index)+'<span>'+ball.name+' ×'+ball.count+'</span>'
-    button.setAttribute('aria-label',ball.name+'，剩余 '+ball.count+' 个；切换球')
+    button.setAttribute('aria-label',tr('{name}，剩余 {count} 个；切换球', { name: ball.name, count: ball.count }))
   }
   button.disabled=!!a.lines[seat]
 }

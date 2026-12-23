@@ -1,5 +1,6 @@
 // Signposts (fast travel), the minimap in the upper left and the partner arrow. The server sends
 // signs (regions with an unlocked signpost) and warped (number of trips).
+import { tr } from './i18n.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const GOLD='#ffd76a', CYAN='#8fe6ff', ME='#ffe576'
 
@@ -104,7 +105,7 @@ export function signCard(name) {
   if(!box){
     box=document.createElement('div')
     box.id='signCard'
-    box.innerHTML='<small>解锁了</small><strong></strong><span>靠近已解锁的石碑即可快速旅行</span>'
+    box.innerHTML='<small>' + tr('解锁了') + '</small><strong></strong><span>' + tr('靠近已解锁的石碑即可快速旅行') + '</span>'
     box.onclick=()=>box.classList.remove('show')
     document.body.appendChild(box)
   }
@@ -267,7 +268,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     tile.dataset.terrain=p.kind
     tile.style.gridColumn=p.x+1
     tile.style.gridRow=p.y+1
-    tile.setAttribute('aria-label',p.name+'，'+(here?'当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索，石碑未解锁':revealed?'可前往，石碑未解锁':'石碑未解锁'))
+    tile.setAttribute('aria-label',p.name+'，'+(here?tr('当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索，石碑未解锁'):revealed?tr('可前往，石碑未解锁'):tr('石碑未解锁')))
     if(selectable) {
       tile.type='button'
       tile.onclick=()=>onSelect(p.z)
@@ -280,7 +281,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?'◆ 当前位置':open?'石碑已解锁':explored.has(p.z)?'已探索':revealed?'可前往':'未解锁'
+    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('可前往'):tr('未解锁')
     tile.append(icon,label,status)
     board.append(tile)
   }

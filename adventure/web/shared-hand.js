@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { battleKey as keyName } from './pad.js'
 // Both local seats use the same authoritative card ids and legal targets. The renderer draws only
 // the battlefield; hands, rosters and foes are HTML beside it. Keys follow the same rule as the
@@ -24,9 +25,9 @@ export function faceKeys(cards, page = 0) {
 }
 const swapKeys = ['a', 'x', 'y']
 const reasonText = {
-  insufficient_pokeballs: '能量不足', swap_cooldown: '换人冷却',
-  partner_cooldown: '伙伴冷却', signature_cooldown: '绝招蓄力中',
-  unit_busy: '伙伴正在行动', owner_not_active: '伙伴未上场',
+  insufficient_pokeballs: tr('能量不足'), swap_cooldown: tr('换人冷却'),
+  partner_cooldown: tr('伙伴冷却'), signature_cooldown: tr('绝招蓄力中'),
+  unit_busy: tr('伙伴正在行动'), owner_not_active: tr('伙伴未上场'),
 }
 // The arena canvas is a portrait 720x1280 with the field at y 90-968, name plates above and cards
 // below. On screens that are not tall enough only the field is shown, as large as possible, and
@@ -143,13 +144,13 @@ export class SharedHand {
       if (value !== undefined) node.textContent = value
       return node
     }
-    const out = [el('p', 'battle-clock', '剩余 ' + left)]
+    const out = [el('p', 'battle-clock', tr('剩余 {left}', { left }))]
     for (const side of sides) {
       const row = el('div', 'battle-side')
       row.dataset.ally = side.ally
       const words = el('div')
       const mon = { ...side.mon, name: this.portraits.name?.(side.mon.form) || '' }
-      words.append(el('small', '', (side.ally ? '队友' : '对手') + (side.total > 1 ? ' · 还剩 ' + side.alive + '/' + side.total : '')),
+      words.append(el('small', '', (side.ally ? tr('队友') : tr('对手')) + (side.total > 1 ? tr(' · 还剩 {alive}/{total}', { alive: side.alive, total: side.total }) : '')),
         el('strong', '', mon.name), this.health(mon))
       row.append(this.avatar(mon), words)
       out.push(row)
@@ -198,7 +199,7 @@ export class SharedHand {
     const bar = document.createElement('div')
     bar.className = 'shared-hp-track'
     bar.setAttribute('role', 'progressbar')
-    bar.setAttribute('aria-label', mon.name + ' 体力')
+    bar.setAttribute('aria-label', tr('{name} 体力', { name: mon.name }))
     bar.setAttribute('aria-valuenow', String(Math.min(hp, max)))
     bar.setAttribute('aria-valuemax', String(max))
     bar.dataset.health = ratio <= .25 ? 'low' : ratio <= .5 ? 'medium' : 'high'
@@ -225,8 +226,8 @@ export class SharedHand {
     }
     const header = document.createElement('header')
     header.className = 'shared-hand-header'
-    header.append(text('strong', this.seat ? this.seat + 'P · 手牌' : '手牌'), text('span',
-      '◆ 能量 ' + this.data.energy + '/' + this.data.maxEnergy, 'shared-energy'))
+    header.append(text('strong', this.seat ? tr('{seat}P · 手牌', { seat: this.seat }) : tr('手牌')), text('span',
+      tr('◆ 能量 {energy}/{maxEnergy}', { energy: this.data.energy, maxEnergy: this.data.maxEnergy }), 'shared-energy'))
     const roster = document.createElement('div')
     roster.className = 'shared-roster'
     for (const mon of this.data.roster || []) {
@@ -235,7 +236,7 @@ export class SharedHand {
       item.dataset.active = mon.active
       item.dataset.fainted = mon.hp <= 0
       item.append(this.avatar(mon), text('strong', mon.name),
-        text('small', mon.active ? '出战中' : mon.hp <= 0 ? '已倒下' : '后备'), this.health(mon))
+        text('small', mon.active ? tr('出战中') : mon.hp <= 0 ? tr('已倒下') : tr('后备')), this.health(mon))
       roster.append(item)
     }
     const list = document.createElement('div')
@@ -258,14 +259,14 @@ export class SharedHand {
         const percent = Math.max(0, Math.min(100, card.charge.percent))
         const ready = this.playable && allowed
         el.dataset.ready = ready
-        const status = ready ? keyName('LB') + ' 可释放' : percent < 100
-          ? percent + '% · 预计 ' + card.charge.seconds + ' 秒'
-          : '100% · ' + (reasonText[card.targets[0]?.reason] || '等待行动')
+        const status = ready ? tr('{key} 可释放', { key: keyName('LB') }) : percent < 100
+          ? tr('{percent}% · 预计 {seconds} 秒', { percent, seconds: card.charge.seconds })
+          : '100% · ' + (reasonText[card.targets[0]?.reason] || tr('等待行动'))
         el.append(text('small', status, 'shared-charge-status'))
         const track = document.createElement('div')
         track.className = 'shared-charge-track'
         track.setAttribute('role', 'progressbar')
-        track.setAttribute('aria-label', card.title + '蓄力')
+        track.setAttribute('aria-label', tr('{title}蓄力', { title: card.title }))
         track.setAttribute('aria-valuenow', String(percent))
         track.setAttribute('aria-valuemax', '100')
         const fill = document.createElement('i')
@@ -273,23 +274,23 @@ export class SharedHand {
         track.append(fill)
         el.append(track)
       } else {
-        el.append(text('small', allowed ? card.cost + ' 能量' : reasonText[(target || card.targets[0])?.reason] || '暂不可用'))
+        el.append(text('small', allowed ? tr('{cost} 能量', { cost: card.cost }) : reasonText[(target || card.targets[0])?.reason] || tr('暂不可用')))
       }
       el.onclick = () => this.press(card.id, index)
       return el
     }
-    const title = chosen ? text('div', '选择换上谁 · ' + keyName('B') + ' 取消', 'shared-hand-hint') : null
+    const title = chosen ? text('div', tr('选择换上谁 · {key} 取消', { key: keyName('B') }), 'shared-hand-hint') : null
     if (chosen) {
       chosen.targets.forEach((target, i) => {
         if (i < swapKeys.length) list.append(button(chosen, swapKeys[i], target, i))
       })
-      const cancel = text('button', keyName('B') + ' 取消', 'shared-cancel')
+      const cancel = text('button', tr('{key} 取消', { key: keyName('B') }), 'shared-cancel')
       cancel.onclick = () => { this.selection = null; this.render() }
       list.append(cancel)
     } else {
       for (const key of ['a', 'b', 'x', 'y']) if (layout.keys[key]) list.append(button(layout.keys[key], key))
       if (layout.pages > 1) {
-        const more = text('button', '‹ › 换一组 ' + (layout.page + 1) + '/' + layout.pages, 'shared-cancel')
+        const more = text('button', tr('‹ › 换一组 {page}/{pages}', { page: layout.page + 1, pages: layout.pages }), 'shared-cancel')
         more.onclick = () => this.turn(1)
         list.append(more)
       }

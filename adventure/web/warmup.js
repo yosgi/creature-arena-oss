@@ -8,6 +8,7 @@
 //
 // The loading animation uses only transform / opacity, which the compositor runs while the main
 // thread is blocked (as in battle_intro.js).
+import { tr } from './i18n.js'
 
 export const TIMING = { paint: 350, giveUp: 4000, longest: 10000, idle: 1500, patience: 20000 }
 
@@ -50,7 +51,7 @@ function curtain(reduced) {
     'background:radial-gradient(circle at 50% 42%,#2b5a63,#10272c 70%);color:#fff2cf;font:600 20px/1.4 system-ui,"PingFang SC",sans-serif;letter-spacing:.08em;cursor:progress'
   const c = ball(), text = document.createElement('div'), dots = document.createElement('div')
   c.style.cssText = 'width:112px;height:112px;image-rendering:pixelated;transform-origin:50% 92%'
-  text.textContent = '正在收拾背包，准备出发'
+  text.textContent = tr('正在收拾背包，准备出发')
   dots.style.cssText = 'display:flex;gap:10px'
   dots.setAttribute('aria-hidden', 'true')
   for (let i = 0; i < 3; i++) dots.appendChild(document.createElement('i')).style.cssText = 'width:9px;height:9px;border-radius:2px;background:#f4c95d'

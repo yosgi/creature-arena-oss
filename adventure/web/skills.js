@@ -1,6 +1,7 @@
 // Field skills: saplings to cut, cracked rocks to smash, boulders to push, and the partner that
 // does it. skills.py checks who may and from where; this module only draws scene.obstacles and
 // scene.skillEvents.
+import { tr } from './i18n.js'
 const started = new Map()   // event key -> local start time in seconds
 const LENGTH = 1.1
 let ctx = null              // current canvas, set by draw()
@@ -13,7 +14,7 @@ export function offers(scene) {
 }
 // "Let Charmander use Cut", or a hint when nobody in the team can.
 export function label(o) {
-  return o.who ? '让' + o.who + '用' + o.move : o.hint
+  return o.who ? tr('让{who}用{move}', { who: o.who, move: o.move }) : o.hint
 }
 // The obstacle under a tap, including the taller part of boulders and saplings.
 export function at(scene, i, j) {

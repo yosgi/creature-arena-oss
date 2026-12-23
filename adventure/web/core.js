@@ -4,6 +4,7 @@
 // it per seat. Region data, sprites, effect quality and canvas transforms belong to this page.
 // field.js (interface) must not be imported. couch.js calls render every frame; with ?core=0 this
 // module is not loaded.
+import { localized } from './i18n.js'
 import * as art from './art.js'
 import * as world from './world.js'
 import { sync as syncLine } from './fishing.js'
@@ -12,7 +13,7 @@ import * as north from './north.js'
 
 let zones = 0, ready = false
 export async function init() {
-  const data = await (await fetch('./info.json')).json()
+  const data = await (await fetch(localized('./info.json'))).json()
   zones = data.field?.zones?.length ?? 0
   await art.init(data)
   ready = true

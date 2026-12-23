@@ -1,5 +1,6 @@
 // What is near enough to interact with: distances, the choice among people, things and wild
 // creatures, and the target of the action keys. The buttons themselves are in action_dock.js.
+import { tr } from '../i18n.js'
 import { map, tile, index, region, indoor, look } from '../world.js'
 import * as skills from '../skills.js'
 import * as gyms from '../gyms.js'
@@ -53,11 +54,11 @@ export function catchLabel(m,p) {
   const label=(m[14]?'✦ ':'')+map.names[key]+' Lv.'+level
   // Fainted creatures: throw at your own, only look at the friend's. The chip has room for one
   // line; the opening story explains the rules.
-  if(down) return label+' · '+(mine?(rate?'投球 '+rate+'%':'靠近投球'):'好友的')+' · '+down+'秒'
-  if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · 靠近'
-  if(reason) return label+' · '+(m[17]===1?'钓上岸 · ':'')+reason
-  const bonus=[quiet?'潜行':'',rear?'背后':''].filter(Boolean).join('·')
-  return label+' · 投球 '+rate+'%'+(bonus?' ('+bonus+')':'')
+  if(down) return [label,mine?(rate?tr('投球 {rate}%', { rate }):tr('靠近投球')):tr('好友的'),tr('{down}秒', { down })].join(' · ')
+  if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · '+tr('靠近')
+  if(reason) return label+' · '+(m[17]===1?tr('钓上岸')+' · ':'')+reason
+  const bonus=[quiet?tr('潜行'):'',rear?tr('背后'):''].filter(Boolean).join('·')
+  return label+' · '+tr('投球 {rate}%', { rate })+(bonus?' ('+bonus+')':'')
 }
 // Choosing what the interact key does: people, story spots and signs count as TALK_BONUS pixels
 // nearer, so doors, paths, glints, trees and rocks behind do not take over while standing beside a
@@ -128,24 +129,25 @@ export function promptNear(x,y) {
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'sign','快速旅行石碑',true,near,{verb:state.scene.signs?.includes(region)?'快速旅行':'解锁'})
+  if(post) offer(post[1],post[2],{sign:region},'sign',tr('快速旅行石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
-  if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:'买东西'})
+  if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:tr('买东西')})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})
   if(indoor) offer(...(map.inspect||[5,2]),'inspect','inspect',map.item)
   map.gates.forEach((g,i)=>gateShown(i)&&offer(g.x,g.y,i,'door',g.kind==='gate'?title(g.to):g.kind==='door'?g.name:'',false,near,
-    {verb:g.kind==='gate'?'前往':g.kind==='door'?'进门':'出门'}))
-  for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign','前面还在修路',false,58,{verb:'看看'})
+    {verb:g.kind==='gate'?tr('前往'):g.kind==='door'?tr('进门'):tr('出门')}))
+  for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign',tr('前面还在修路'),false,58,{verb:tr('看看')})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
-  for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
+  for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint',tr('亮光'))
   // Small things such as sitting, swinging and sand castles (map_play.py).
   if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,near,{verb:p.verb})
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
-    map.furniture.forEach(([name,a,b,w,h],prop)=>{
+    map.furniture.forEach((f,prop)=>{
+      const [,a,b,w,h]=f
       const col=clamp(Math.floor(x/tile),a,a+w-1)
       const row=clamp(Math.floor(y/tile),b,b+h-1)
-      offer(col,row,{prop},'furniture',name,false,INTERACTION_REACH.furniture,{box:[a,b,w,h]})
+      offer(col,row,{prop},'furniture',f.title,false,INTERACTION_REACH.furniture,{box:[a,b,w,h]})
     })
   }
   // Trees, rocks and fishing are offered only when nothing else is within about a tile. People and
@@ -162,7 +164,7 @@ export function promptNear(x,y) {
         const kind=map.rows[j]?.[i]
         if(kind==='~' && living.length) continue
         if((kind==='T'||kind==='R'||kind==='~') && (!otherNear || (!otherFront && facingTarget(face,i*tile+tile/2-x,j*tile+tile/2-y)))) offer(i,j,[i,j],kind==='T'?'tree':kind==='R'?'rock':look(region).lava?'lava':'fish',
-          kind==='R'?'石块':kind==='~'&&look(region).lava?'熔岩':'',false,INTERACTION_REACH.surface)
+          kind==='R'?tr('石块'):kind==='~'&&look(region).lava?tr('熔岩'):'',false,INTERACTION_REACH.surface)
       }
   }
   interactPick=pickInteract(offers,prevKey)

@@ -1,5 +1,6 @@
 // Connection to the room: joining, reconnecting, leaving, and what each packet from the server
 // sets off. Which screen follows is decided by game.js (bindScreens).
+import { tr, language } from '../i18n.js'
 import { pageUrl, saveMode } from '../modes.js'
 import { exitCopy } from '../popup.js'
 import * as field from '../field.js'
@@ -78,7 +79,7 @@ $('leave').onclick = () => {
   // Ask in a panel of our own: controllers cannot reach the browser's confirm, and some app windows
   // do not show it.
   if (ui.querySelector('#leaveYes')) return
-  const dlg = openPanel('<h3>返回标题？</h3>' + btn('leaveYes', '确认离开'))
+  const dlg = openPanel('<h3>' + tr('返回标题？') + '</h3>' + btn('leaveYes', tr('确认离开')))
   on('leaveYes', () => { dlg.close(); $('lobbyBack') ? leaveSetup() : reset() })
   const stay = $('lanClose')
   if (document.documentElement.hasAttribute('data-gamepad')) pad.mark(stay)
@@ -101,8 +102,8 @@ function overlay(text, invite = false) {
     '<div class="card stack"><h3>' +
     text +
     '</h3>' +
-    (invite ? '<strong>邀请码 ' + code + '</strong>' + btn('copy2', '复制好友链接', 'gold') : '') +
-    btn('back', '返回标题', 'lite') +
+    (invite ? '<strong>' + tr('邀请码 {code}', { code }) + '</strong>' + btn('copy2', tr('复制好友链接'), 'gold') : '') +
+    btn('back', tr('返回标题'), 'lite') +
     '</div>'
   on('copy2', share)
   on('back', reset)
@@ -128,14 +129,14 @@ export function connect(id) {
   if (stale) return
   route?.close()
   updateSession({ route: null, code: id })
-  overlay('正在连接冒险房间…')
+  overlay(tr('正在连接冒险房间…'))
   const socket = new WebSocket(
     roomUrl || (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/room',
   )
   updateSession({ ws: socket })
   let heartbeat
   socket.onopen = () => {
-    socket.send(wire({ t: 'prologue', chapter: 'wild', code: id, key: safeGet('summer.' + id) }))
+    socket.send(wire({ t: 'prologue', chapter: 'wild', code: id, key: safeGet('summer.' + id), lang: language }))
     if (roomUrl) heartbeat = setInterval(() => {
       if (socket.readyState === WebSocket.OPEN) socket.send('{"action":"ping"}')
     }, 8000)
@@ -150,9 +151,9 @@ export function connect(id) {
         updateSession({ refused: data.error })
         // Someone else has the other seat, so this is an online save; "continue" will open it with
         // the online page.
-        if (data.error.includes('已满') && !saveMode(id, rawGet)) try { localStorage.setItem('wild.mode.' + id, 'friends') } catch {}
+        if (data.reason === 'full' && !saveMode(id, rawGet)) try { localStorage.setItem('wild.mode.' + id, 'friends') } catch {}
       }
-      if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
+      if (safeGet('summer.last') === id && data.reason === 'missing') remember('summer.last', '')
       reset()
       toast(data.error)
       return
@@ -214,12 +215,12 @@ export function connect(id) {
       if(old?.scene.book?.length!==state.scene.book.length) {
         for(const item of state.scene.book) keys.add(item.form)
       }
-      art.loadWild(keys).catch(()=>toast('部分伙伴图像加载失败'))
+      art.loadWild(keys).catch(()=>toast(tr('部分伙伴图像加载失败')))
       for(const [cue,o] of north.sounds(state,me))beep(cue,0,0,o)
     }
     if (!state.solo && state.scene.kind !== 'lobby' && !state.online.every(Boolean) &&
         (state.scene.duel || state.scene.kind === 'pick'))
-      overlay('好友暂时离线，冒险已暂停', true)
+      overlay(tr('好友暂时离线，冒险已暂停'), true)
     else if (!pause.hidden) {
       const card = pause.querySelector('.card')
       if (card) exitCopy(card)
@@ -267,15 +268,15 @@ export function connect(id) {
     updateSession({ route: null })
     if (e.code === 4000) {
       reset()
-      toast('这个角色已在另一窗口打开')
+      toast(tr('这个角色已在另一窗口打开'))
       return
     }
     if (!code) {
       reset()
-      toast('没有连上服务器，请重试')
+      toast(tr('没有连上服务器，请重试'))
       return
     }
-    overlay('网络中断，正在重连…')
+    overlay(tr('网络中断，正在重连…'))
     setTimeout(() => {
       if (ws === socket) connect(code)
     }, 1900)
@@ -288,8 +289,8 @@ export function routeLabel() {
   const paired = state?.online[1 - me]
   const peerLocal = paired && state.localSeats?.[1 - me]
   label.dataset.route = route.status
-  label.textContent = route.status === 'checking' ? '正在尝试局域网直连…'
-    : local && peerLocal ? '双方已通过局域网直连'
-    : !paired ? (local ? '已通过局域网直连' : '在线连接')
-    : '我方' + (local ? '局域网' : '在线') + ' · 好友' + (peerLocal ? '局域网' : '在线')
+  label.textContent = route.status === 'checking' ? tr('正在尝试局域网直连…')
+    : local && peerLocal ? tr('双方已通过局域网直连')
+    : !paired ? (local ? tr('已通过局域网直连') : tr('在线连接'))
+    : tr('我方{mine} · 好友{theirs}', { mine: local ? tr('局域网') : tr('在线'), theirs: peerLocal ? tr('局域网') : tr('在线') })
 }

@@ -1,5 +1,6 @@
 // The action keys at the lower right: which actions they carry now and how they are labelled.
 // Which action wins is decided in actions.js.
+import { tr } from '../i18n.js'
 import { index, region } from '../world.js'
 import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
@@ -10,7 +11,7 @@ import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
 // #counter, #peerDuel, #challenge, #throwBall) are used by keyboard, controller and tests.
 const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide'}
-const BATTLE_LABEL={gym:'道馆对手',boss:'首领',elite:'精英',legend:'传说宝可梦'}
+const BATTLE_LABEL={gym:tr('道馆对手'),boss:tr('首领'),elite:tr('精英'),legend:tr('传说宝可梦')}
 function battleLabel(button,kind,difficulty,detail='') {
   const label=DIFFICULTY_LABEL[difficulty]
   if(label) button.dataset.difficulty=difficulty
@@ -67,15 +68,15 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
-    if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||'对手',interactPick.difficulty,interactPick.detail)
+    if(interactPick.difficulty) battleLabel(button,BATTLE_LABEL[interactPick.battleKind]||tr('对手'),interactPick.difficulty,interactPick.detail)
     else {
       delete button.dataset.difficulty
       setLabel(button,interactPick.icon||k.icon,interactPick.verb||k.verb,interactPick.detail||'')
     }
   }
-  if(target) battleLabel($('challenge'),'野生宝可梦',target[18])
-  if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||'商店'):'商店','')
-  if(r.chip==='duel') setLabel($('peerDuel'),'duel','邀请对战',peer.name||'')
+  if(target) battleLabel($('challenge'),tr('野生宝可梦'),target[18])
+  if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||tr('商店')):tr('商店'),'')
+  if(r.chip==='duel') setLabel($('peerDuel'),'duel',tr('邀请对战'),peer.name||'')
   // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
   // above them.
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''

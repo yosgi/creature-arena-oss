@@ -1,4 +1,5 @@
 // TV mode: larger interface for a screen across the room, switched by URL, setting or device.
+import { tr } from '../i18n.js'
 import * as pad from '../pad.js'
 import { couchSeat } from './page.js'
 
@@ -23,7 +24,7 @@ function followTvMode() {
 followTvMode()
 // The setting concerns the whole screen, so both couch seats share one key.
 const tvKey = couchSeat ? 'couch.prologue.tv' : 'prologue.tv'
-export const TV_LABEL = { auto: '自动', on: '开', off: '关' }
+export const TV_LABEL = { auto: tr('自动'), on: tr('开'), off: tr('关') }
 export function tvPref() {
   try { return TV_LABEL[localStorage.getItem(tvKey)] ? localStorage.getItem(tvKey) : 'auto' } catch { return 'auto' }
 }

@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <meta name="theme-color" content="#102b3c" />
-    <title>潮汐镇 · 自由探索</title>
+    <title data-t>潮汐镇 · 自由探索</title>
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./css/field_hud.css" />
     <link rel="stylesheet" href="./css/battle.css" />
@@ -25,12 +25,12 @@
   </head>
   <body>
     <main id="game">
-      <canvas id="world" aria-label="冒险地图"></canvas>
-      <div id="ui"><div class="center">正在整理背包…</div></div>
+      <canvas id="world" data-t-label aria-label="冒险地图"></canvas>
+      <div id="ui"><div class="center" data-t>正在整理背包…</div></div>
       <div id="nav">
-        <button id="sound" aria-label="音乐">音乐 关</button><button id="leave" hidden>离开</button>
+        <button id="sound" data-t data-t-label aria-label="音乐">音乐 关</button><button id="leave" data-t hidden>离开</button>
       </div>
-      <div id="saveFlash" hidden aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 2h9l3 3v9H2z M5 2v4h5V2 M4 14v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>已存档</div>
+      <div id="saveFlash" hidden aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 2h9l3 3v9H2z M5 2v4h5V2 M4 14v-5h8v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-t>已存档</span></div>
       <div id="pause" hidden></div>
       <div id="toast" role="status" hidden></div>
     </main>

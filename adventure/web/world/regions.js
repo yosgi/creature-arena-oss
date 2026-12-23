@@ -1,5 +1,6 @@
 // Region data: loading maps, and the cache of regions in use with the region each seat has
 // entered. What the picture builds for a region is in region_picture.js.
+import { localized } from '../i18n.js'
 import { buildModel } from '../terrain.js'
 import { index, tile, look } from './catalog.js'
 
@@ -38,6 +39,15 @@ export const regionStats=()=>[...regions.values()].map(R=>({z:R.z,shown:R.shown,
 export const ready=(R,me)=>!!R && (R===cur || seatRegion.get(me)===R)
 
 const cache=new Map()
+// Furniture is drawn by its name in the source language, which a translated map has as last item.
+// title is the name to show.
+function byKind(map) {
+  for(const f of map.furniture||[]) {
+    f.title=f[0]
+    if(f.length>5)f[0]=f.pop()
+  }
+  return map
+}
 // Region maps (region-z.json), at most 4 cached.
 export function loadArea(z) {
   // Move hits to the end for least-recently-used eviction, so that large regions visited often
@@ -46,10 +56,10 @@ export function loadArea(z) {
   if (hit) { cache.delete(z); cache.set(z,hit) }
   if (!cache.has(z)) {
     if (cache.size>=4) cache.delete(cache.keys().next().value)
-    const promise=fetch('./region-'+z+'.json').then(r=>{
+    const promise=fetch(localized('./region-'+z+'.json')).then(r=>{
       if(!r.ok) throw Error('Map unavailable')
       return r.json()
-    })
+    }).then(byKind)
     cache.set(z,promise)
     promise.catch(()=>cache.delete(z))
   }

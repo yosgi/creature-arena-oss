@@ -1,6 +1,7 @@
 // The battle arena: loading its iframe (or the host's), passing frames, sound and input to it, and
 // showing it together with the HTML hand. The arena calls back through window.prologueEngine, so
 // the names on engine are a fixed interface.
+import { tr, battleLocale } from '../i18n.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as pad from '../pad.js'
@@ -117,7 +118,7 @@ export const engine = (window.prologueEngine = {
         return
       }
       const el = document.createElement('iframe')
-      el.title = '对战场'
+      el.title = tr('对战场')
       el.className = 'engine'
       el.src = src
       el.allow = 'autoplay'
@@ -130,6 +131,7 @@ export const engine = (window.prologueEngine = {
     })
   },
   roleId: '',
+  locale: battleLocale, // read by battle.html
   controlOnly: false,
   chooseRenderer(id, render) {
     if (state?.fight?.id !== id) return
@@ -269,11 +271,11 @@ export const engine = (window.prologueEngine = {
     send('card', value)
   },
   next() {
-    toast('结算中…')
+    toast(tr('结算中…'))
   },
   options() {
     $('sound').click()
-    toast(enabled ? '声音已开启' : '声音已关闭')
+    toast(enabled ? tr('声音已开启') : tr('声音已关闭'))
   },
   progress(n, source) {
     if (source !== this.frame?.contentWindow) return
@@ -305,10 +307,10 @@ export const engine = (window.prologueEngine = {
   },
   // During the intro the text card stays behind it: screen readers still find it, and it keeps the
   // arena visible and rendering. If loading fails it shows as usual.
-  behind(msg = '') {
+  behind(msg = '', waiting = false) {
     $('loading').classList.toggle('behind', intro.busy && !this.failed)
     // no "waiting for your friend" in couch play, where they sit side by side
-    if (intro.busy && !couchSeat && /^等好友/.test(msg)) intro.say(msg)
+    if (intro.busy && !couchSeat && waiting) intro.say(msg)
   },
   update() {
     if (!state?.fight || !$('progress')) return
@@ -316,7 +318,7 @@ export const engine = (window.prologueEngine = {
     if (this.controlOnly) {
       const visible = this.showing === f.id && f.mounted.every(Boolean) && introDone(f.id, null)
       this.behind()
-      $('progress').textContent = visible ? (f.count ? '准备　' + Math.ceil(f.count) : '') : '正在同步双方阵容…'
+      $('progress').textContent = visible ? (f.count ? tr('准备　{count}', { count: Math.ceil(f.count) }) : '') : tr('正在同步双方阵容…')
       $('loading').hidden = visible && !f.count
       $('loading').classList.toggle('countdown', visible)
       $('game').classList.toggle('combat', visible)
@@ -329,21 +331,22 @@ export const engine = (window.prologueEngine = {
     // With ?core=0 a merged battle leaves only 1 px of the arena for the main page to copy; the
     // reveal animation would override that clipping and show behind the cards.
     const visible = up && introDone(f.id, localSharedFight() && !arenaHost() ? null : this.frame)
+    let waiting = false
     const msg = this.failed
-      ? '加载失败，刷新可重连'
+      ? tr('加载失败，刷新可重连')
       : !this.loaded
-        ? '正在载入战场…'
+        ? tr('正在载入战场…')
         : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
-          ? '等好友载入战场…'
+          ? (waiting = true, tr('等好友载入战场…'))
           : !visible
-            ? '正在同步双方阵容…'
+            ? tr('正在同步双方阵容…')
             : f.count > 0
-              ? '准备　' + Math.ceil(f.count)
+              ? tr('准备　{count}', { count: Math.ceil(f.count) })
               : ''
     $('progress').textContent = msg
     $('loading').hidden = visible && !msg
     $('loading').classList.toggle('countdown', visible)
-    this.behind(msg)
+    this.behind(msg, waiting)
     this.showFrame(visible)
     if (visible) battleKeyHint()
     $('game').classList.toggle('combat', visible)
@@ -372,7 +375,7 @@ const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.
 function battleKeyHint(again) {
   if (!keysPlay() || (!again && keyHintFor === state.fight.id)) return
   keyHintFor = state.fight.id
-  engine.pad({ press: {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+  engine.pad({ press: {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招') })
 }
 // Shows the hint again when the arena next opens.
 export function forgetKeyHint() {
@@ -388,6 +391,6 @@ export function battleKeyDown(e, k) {
     return true
   }
   battleKeyHint(true)
-  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: tr('E / Q / F / R 出牌 · 空格 绝招') })
   return true
 }

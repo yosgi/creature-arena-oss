@@ -1,6 +1,7 @@
 // Growth list after a battle, and the evolution ceremony. The logic (bar segments, lines, pending
 // evolutions) does not touch the DOM and is tested by ceremony_test.mjs. The ceremony is purely
 // local: the server has already stored the result, so nothing is sent and nobody else has to wait.
+import { tr } from './i18n.js'
 
 // Segments of the experience bar. bar = [xp, level start, level end] before, then the same after
 // (see journey.growth_row). Without a level-up: one segment. With one: fill up, then start from 0.
@@ -17,10 +18,12 @@ export function barSegments(bar, levelled) {
 export function rowLines(row, name) {
   const who = name(row.old)
   const lines = []
-  if (row.gained > 0) lines.push(who + (row.fought ? ' 获得了 ' : ' 跟队获得了 ') + row.gained + ' 点经验')
-  else if (row.capped) lines.push(who + ' 已到等级上限，没有获得经验')
-  if (row.levelled) lines.push(who + ' 升到了 Lv.' + row.level + '！')
-  if (row.evolved) lines.push('咦？' + who + ' 的样子……')
+  if (row.gained > 0) lines.push(row.fought
+    ? tr('{who} 获得了 {gained} 点经验', { who, gained: row.gained })
+    : tr('{who} 跟队获得了 {gained} 点经验', { who, gained: row.gained }))
+  else if (row.capped) lines.push(tr('{who} 已到等级上限，没有获得经验', { who }))
+  if (row.levelled) lines.push(tr('{who} 升到了 Lv.{level}！', { who, level: row.level }))
+  if (row.evolved) lines.push(tr('咦？{who} 的样子……', { who }))
   return lines
 }
 
@@ -75,13 +78,10 @@ export function play(row, { name, paint, load, beep, reduced }) {
     root.className = reduced ? 'gentle' : ''
     root.setAttribute('role', 'dialog')
     root.setAttribute('aria-modal', 'true')
-    root.setAttribute('aria-label', '进化')
+    root.setAttribute('aria-label', tr('进化'))
     root.innerHTML =
-      '<div class="evoStage"><div class="evoGlow"></div><div class="evoSprites">' +
-      '<canvas class="evoOld" width="48" height="48"></canvas><canvas class="evoNew" width="48" height="48"></canvas></div>' +
-      '<div class="evoBurst" aria-hidden="true"></div></div>' +
-      '<p class="evoText" aria-live="polite"></p>' +
-      '<button class="gold evoOk" hidden>继续</button>'
+      '<div class="evoStage"><div class="evoGlow"></div><div class="evoSprites"><canvas class="evoOld" width="48" height="48"></canvas><canvas class="evoNew" width="48" height="48"></canvas></div><div class="evoBurst" aria-hidden="true"></div></div><p class="evoText" aria-live="polite"></p><button class="gold evoOk" hidden>' +
+        tr('继续') + '</button>'
     document.body.appendChild(root)
     const $ = s => root.querySelector(s)
     const text = $('.evoText'), button = $('.evoOk')
@@ -92,7 +92,7 @@ export function play(row, { name, paint, load, beep, reduced }) {
     const draw = () => { paint(oldCanvas, row.old); paint(newCanvas, row.form) }
     draw()
     Promise.resolve(load?.([row.old, row.form])).then(draw, () => {})
-    text.textContent = '咦？' + oldName + ' 的样子……'
+    text.textContent = tr('咦？{oldName} 的样子……', { oldName })
     requestAnimationFrame(() => root.classList.add('open'))
     beep('notice')
 
@@ -120,7 +120,7 @@ export function play(row, { name, paint, load, beep, reduced }) {
           '<i style="--a:' + (i * 20) + 'deg;--d:' + (70 + (i % 3) * 26) + 'px"></i>').join('')
       }
       beep('evolveFanfare')
-      text.textContent = '恭喜！' + oldName + ' 进化成了 ' + newName + '！'
+      text.textContent = tr('恭喜！{oldName} 进化成了 {newName}！', { oldName, newName })
       button.hidden = false
       // Accept "continue" only a moment after the reveal, against double presses.
       button.disabled = true

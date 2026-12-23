@@ -1,4 +1,5 @@
 // If the browser or an embedding page blocks gamepads, keyboard, mouse and touch keep working.
+import { tr } from './i18n.js'
 export function gamepads() {
   try { return navigator.getGamepads?.() || [] } catch { return [] }
 }
@@ -10,7 +11,7 @@ export const BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, bac
 // test_couch.py). The menu uses the Start key.
 export const COUCH_KEYS = {
   1: { A: 'F', B: 'G', X: 'R', Y: 'T', LB: 'Q', RB: 'E', LT: 'Z', RT: 'C', L3: 'Tab', Start: 'Tab' },
-  2: { A: 'K', B: 'L', X: 'I', Y: 'O', LB: 'U', RB: 'P', LT: 'J', RT: 'M', L3: '回车', Start: '回车' },
+  2: { A: 'K', B: 'L', X: 'I', Y: 'O', LB: 'U', RB: 'P', LT: 'J', RT: 'M', L3: tr('回车'), Start: tr('回车') },
 }
 // Page keys in menus when playing solo on a keyboard. Keys on field buttons are labelled in CSS.
 const SOLO_KEYS = { LB: 'Q', RB: 'E', LT: 'Z', RT: 'C' }
@@ -23,7 +24,7 @@ export function keyName(key) {
 }
 // Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate.
 export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
-const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: '空格', Start: '' }
+const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), Start: '' }
 export function battleKey(key) {
   const root = globalThis.document?.documentElement
   if (!root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch) return keyName(key)
@@ -73,6 +74,8 @@ export function sample(s, raw, now) {
 
 // Focus navigation in menus with a controller: the nearest visible, enabled control in the
 // direction. Text inputs are left out, since a controller cannot type.
+// Buttons that share the room rather than play.
+const MINOR = '#copy, #copy2, #showqr'
 const PICK = 'button, input[type=checkbox], input[type=radio], input[type=range], select, summary, a[href]:not([target=_blank]), [tabindex]:not([tabindex="-1"])'
 
 export function visible(el) {
@@ -96,7 +99,7 @@ function centre(el) {
 // "copy link" come last.
 export function preferred(list) {
   // Buy buttons get no default focus, or tapping A through a dialogue would spend coins.
-  const minor = el => el.closest('.tripTabs') || el.matches('[data-buy], #purchase') || /^(复制|扫码)/.test(el.textContent.trim()) || (el.closest('#pause') && /^返回标题/.test(el.textContent.trim()))
+  const minor = el => el.closest('.tripTabs') || el.matches('[data-buy], #purchase') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
   // After turning a page while selecting for release, focus the first creature, never the release
   // button. The same if none can be released; A then only explains why.
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))

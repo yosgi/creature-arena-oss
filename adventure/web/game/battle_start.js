@@ -1,5 +1,6 @@
 // The intro between field and arena: whom it shows and when the arena may appear. The animation is
 // battle_intro.js.
+import { tr } from '../i18n.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as world from '../world.js'
@@ -47,7 +48,7 @@ export function startIntro(a, arena) {
   intro.start({
     id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
     look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
-    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.duel ? '' : a.trial }),
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : tr('对手'), trial: a.duel ? '' : a.trial }),
   })
   if (team.some(m => !m.sheet) || !foe.sheet) {
     art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])

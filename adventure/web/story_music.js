@@ -10,7 +10,7 @@
 //   reports what is wanted now; audio/story_director.js adds hysteresis, so dialogues
 //   opening and closing do not flicker.
 // - fightSting(): the opening sting when the field turns into a boss, gym or legend battle.
-// - noticeCue() / talkVoice() / fieldSfx(): map notices, speakers and walking to sounds.
+// - talkVoice() / fieldSfx(): speakers and walking to sounds.
 //
 // test_story_audio.py checks every id in the table against journey.SPOTS, regions and the chapter
 // code, so a misspelt id fails.
@@ -120,7 +120,7 @@ export const STORY_TRIGGERS = [
   { id: 'ch4_swarm', chapter: 4, when: { point: ['fog_swarm', 'wujian'] }, mood: 'heroic' }, // the starter steps forward by itself; gym leader Wujian
   // ---- Chapter 5: separate ways ----
   { id: 'ch5_lab_incident', chapter: 5, when: { flag: ['chapter5.incident', true], region: ['lab_yard', 'room.lab_main', 'room.lab_archive'] }, music: { family: 'cave', variant: 'bare' } }, // sparse music around the lab after the incident at the base
-  { id: 'ch5_gorge_storm', chapter: 5, when: { region: ['thunder_gorge'], sky: '雷雨' }, music: { family: 'mountain', variant: 'thunderstorm' } }, // a thunderstorm in Thunder Canyon
+  { id: 'ch5_gorge_storm', chapter: 5, when: { region: ['thunder_gorge'], sky: '雷雨' }, music: { family: 'mountain', variant: 'thunderstorm' } }, // i18n: skip, a thunderstorm in Thunder Canyon
   { id: 'ch5_camp', chapter: 5, when: { point: ['xm_camp'] }, mood: 'rival' }, // the homing society's canyon camp
   { id: 'ch5_a_line', chapter: 5, when: { point: ['a_nest', 'a_ring', 'a_tag'] }, mood: 'mystery' }, // route A: nest on the ledge, old paper, cage tag
   { id: 'ch5_b_line', chapter: 5, when: { point: ['b_seal', 'b_memo', 'b_log', 'fusebox'] }, mood: 'tense' }, // route B: seals, drawer, filing cabinet, main switch
@@ -280,16 +280,16 @@ export function storyScene(scene, state, me, regionIds = [], now = clock()) {
 
 /* fightSting(state, now) returns { cue, chapter, kind } or null. Called with the packet that enters
    a battle. Only when a story point was seen in the field within the last 10 s and the battle's
-   trial name matches a boss, gym or legend spot of that region, and only once per battle, so
+   trial is a boss, gym or legend spot of that region, and only once per battle, so
    reconnecting does not repeat it. */
 export function fightSting(state, now = clock()) {
   const s = state?.scene
   if (!s || s.kind !== 'wildFight') { memo.fight = ''; return null }
-  const key = (s.trial || '') + '|' + (s.key || '')
+  const key = (s.site || s.trial || '') + '|' + (s.key || '')
   if (memo.fight === key) return null
   memo.fight = key
   if (!s.trial || !memo.spots || now - memo.at > 10000) return null
-  const spot = memo.spots.find(x => x.name === s.trial) || memo.spots.find(x => x.id === memo.point && x.form === s.key)
+  const spot = memo.spots.find(x => x.id === s.site) || memo.spots.find(x => x.id === memo.point && x.form === s.key)
   if (!spot) return null
   if (LEGEND_STINGS.includes(spot.id)) return { cue: 'legendIntro', chapter: 0, kind: 'legend' }
   if (Object.hasOwn(BOSS_STINGS, spot.id)) return { cue: 'bossIntro', chapter: BOSS_STINGS[spot.id], kind: spot.kind === 'gym' ? 'gym' : 'boss' }
@@ -297,30 +297,10 @@ export function fightSting(state, now = clock()) {
 }
 export function _resetMemo() { memo.spots = null; memo.point = null; memo.at = 0; memo.fight = ''; memo.zone = ''; memo.zoneSince = 0 }
 
-// Server notices to sounds, in order of priority; without a match the plain notice sound plays.
-export const NOTICE_CUES = [
-  [/委托已开启|接受.*委托/, 'questAccept'],
-  [/集章卡盖上了|最后一封信读完了|拆穿了|退回 \d+ 金币|小羊回家/, 'questComplete'],
-  [/^(天亮了|镇上的灯亮了)。$/, 'heal'], // only resting (life.rest) sends exactly these; the similar line in chapter 2 is story
-  [/衣柜 \+|获得时装|收进了(纪念册|手记)|已加入队伍或寄放/, 'keyItem'],
-  [/找到了|精灵球 \+|地图上多了一条路|折给了你/, 'itemGet'],
-  [/扑了过来|走了过来，准备挑战你/, 'encounter'],
-  [/跑进了草丛/, 'getUp'],
-  [/树叶沙沙响/, 'treeShake'],
-  [/石头下有|石缝里/, 'rockSearch'],
-  [/水下闪过|跳回了?水里/, 'splash'],
-  [/沙沙|什么也没/, 'rustle'],
-]
-export function noticeCue(text) {
-  const t = String(text || '')
-  for (const [re, cue] of NOTICE_CUES) if (re.test(t)) return cue
-  return 'notice'
-}
-
 // The blip per line of dialogue has three voices: narrator (soft), creature (chirping glide),
 // person (square wave). names are creature names (values of map.names / map.forms); speaking
 // creatures of the story are listed too, for the time before the index has loaded.
-const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '咩利羊', '小卷', '阿影', '九尾']
+const CREATURE_SPEAKERS = ['电龙', '水君', '拉普拉斯', '卡比兽', '栗子', '咩利羊', '小卷', '阿影', '九尾'] // i18n: skip
 export function talkVoice(speaker, names) {
   if (!speaker || speaker === '旁白') return 'narrator'
   if (CREATURE_SPEAKERS.includes(speaker)) return 'creature'

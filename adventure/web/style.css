@@ -185,6 +185,12 @@ strong,
 .home .gold {
   margin-top: 22px;
 }
+.languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px }
+.languages[hidden] { display: none }
+.home .languages > button { min-height: 40px; padding: 4px 14px; font-size: 14px; background: #122f39b8 }
+.languages > button[aria-pressed='true'] { color: #ffe9ac; border-color: #ffe9ac }
+/* Wide spacing suits a few large characters; words in other scripts fall apart with it. */
+html:not([lang^='zh']) :is(.home h3, .hero h1, .hero p) { letter-spacing: normal }
 .home #journal,
 .home #archives,
 .home #modes {

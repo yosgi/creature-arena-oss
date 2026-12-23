@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { keyName, refreshKeycaps } from './pad.js'
 // Fishing: the float and timed prompts are drawn locally; the server judges the input.
 const KEYS = ['a','b','x','y']
@@ -46,7 +47,7 @@ export function tap(key) {
   if (!game || game.pending || !KEYS.includes(key)) return
   game.pending = true
   const correct = key === game.key
-  $('reelGame').querySelector('.rg-feedback').textContent = correct ? '拉住了！' : '按错键了'
+  $('reelGame').querySelector('.rg-feedback').textContent = correct ? tr('拉住了！') : tr('按错键了')
   $('reelGame').dataset.feedback = correct ? 'hit' : 'miss'
   if (correct) beep?.('reel')
   send('fish', [line.id, game.turn, key])
@@ -58,8 +59,8 @@ export function biting() {
 // Text on the rod button: waiting, nibble (do not hurry), bite (pull).
 export function label(l) {
   const mode = bobber(l).mode
-  return mode === 'bite' ? '咬钩了！提竿' : mode === 'nibble' ? '浮漂动了……别急' :
-    (l.bait ? '香饵' : '普通竿') + ' · 等浮漂猛沉'
+  return mode === 'bite' ? tr('咬钩了！提竿') : mode === 'nibble' ? tr('浮漂动了……别急') :
+    (l.bait ? tr('香饵') : tr('普通竿')) + ' · ' + tr('等浮漂猛沉')
 }
 
 function buildUi() {
@@ -67,10 +68,10 @@ function buildUi() {
   if (box) return box
   box = document.createElement('section')
   box.id = 'reelGame'
-  box.setAttribute('aria-label','收线')
-  box.innerHTML = '<header><strong>收线</strong><span class="rg-progress"></span></header>'+
-    '<p class="rg-prompt" aria-live="polite"></p><div class="rg-timer" aria-hidden="true"><i></i></div>'+
-    '<div class="rg-keys">'+KEYS.map(key=>'<button type="button" data-fish-key="'+key+'" data-keycap="'+key.toUpperCase()+'"></button>').join('')+
+  box.setAttribute('aria-label',tr('收线'))
+  box.innerHTML = '<header><strong>' + tr('收线') +
+    '</strong><span class="rg-progress"></span></header><p class="rg-prompt" aria-live="polite"></p><div class="rg-timer" aria-hidden="true"><i></i></div><div class="rg-keys">' +
+    KEYS.map(key=>'<button type="button" data-fish-key="'+key+'" data-keycap="'+key.toUpperCase()+'"></button>').join('') +
     '</div><p class="rg-feedback" role="status"></p>'
   box.querySelectorAll('button').forEach(b=>{b.onclick=()=>tap(b.dataset.fishKey)})
   document.body.appendChild(box)
@@ -83,8 +84,8 @@ function showCue(box) {
   delete box.dataset.feedback
   box.querySelector('.rg-progress').textContent = (game.done + 1) + ' / ' + game.total
   refreshKeycaps(box)
-  box.querySelector('.rg-prompt').textContent = '按 ' + keyName(game.key.toUpperCase())
-  box.querySelector('.rg-feedback').textContent = game.retries ? '可容错一次' : '最后一次机会'
+  box.querySelector('.rg-prompt').textContent = tr('按 {key}', { key: keyName(game.key.toUpperCase()) })
+  box.querySelector('.rg-feedback').textContent = game.retries ? tr('可容错一次') : tr('最后一次机会')
   for (const key of box.querySelectorAll('[data-fish-key]')) key.classList.toggle('gold',key.dataset.fishKey===game.key)
 }
 
@@ -156,8 +157,8 @@ export function update(mine, haul) {
   showHaul(haul)
 }
 
-const LOOT_ICON = { coins: '金', bait: '饵', bread: '包', balls: '球' }
-const RARITY_LABELS = {normal:'普通', rare:'稀有', 'very-rare':'非常稀有'}
+const LOOT_ICON = { coins: tr('金'), bait: tr('饵'), bread: tr('包'), balls: tr('球') }
+const RARITY_LABELS = {normal:tr('普通'), rare:tr('稀有'), 'very-rare':tr('非常稀有')}
 function showHaul(haul) {
   // A catch already there on connecting does not pop up.
   if (haulSeen === null) { haulSeen = haul ? haul[0] : 0; return }
@@ -175,8 +176,8 @@ function showHaul(haul) {
   card.dataset.kind = kind
   card.dataset.rarity = kind === 'mon' && RARITY_LABELS[rarity] ? rarity : ''
   card.querySelector('b').textContent = kind === 'loot' ? LOOT_ICON[key] || '?' : kind === 'mon' ? '!' : '~'
-  card.querySelector('strong').textContent = kind === 'loot' ? '钓到了东西！' :
-    kind === 'mon' ? '上钩了！' + (names?.[key] || '') + '被拽上了岸' : (names?.[key] || '') + '扑通一声跳回水里'
+  card.querySelector('strong').textContent = kind === 'loot' ? tr('钓到了东西！') :
+    kind === 'mon' ? tr('上钩了！{name}被拽上了岸', { name: names?.[key] || '' }) : tr('{name}扑通一声跳回水里', { name: names?.[key] || '' })
   card.querySelector('small').textContent = kind === 'mon' && RARITY_LABELS[rarity] ? RARITY_LABELS[rarity] + ' · ' + text : text
   card.classList.remove('show')
   void card.offsetWidth

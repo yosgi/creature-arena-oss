@@ -4,6 +4,7 @@
 // reload. Each server build causes one immediate reload, remembered in sessionStorage; if it still
 // differs, the web files are not deployed yet, so retry after 15, 30, 60, 120 and 240 seconds. See
 // build_id.py for where the ids come from.
+import { tr } from './i18n.js'
 export const KEY = 'prologue.reload.'
 export const BACKOFF = [15, 30, 60, 120, 240]
 
@@ -22,8 +23,8 @@ export function decide(client, server, store) {
     // never loop.
     tries = 1
   }
-  if (tries === 0) return { action: 'reload', text: '游戏已更新，正在刷新…', delay: 0 }
-  return { action: 'wait', text: '更新中，请稍候', delay: BACKOFF[Math.min(tries - 1, BACKOFF.length - 1)] * 1000 }
+  if (tries === 0) return { action: 'reload', text: tr('游戏已更新，正在刷新…'), delay: 0 }
+  return { action: 'wait', text: tr('更新中，请稍候'), delay: BACKOFF[Math.min(tries - 1, BACKOFF.length - 1)] * 1000 }
 }
 
 // A match clears the counter, so the next deployment can reload at once again.

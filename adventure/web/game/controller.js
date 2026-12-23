@@ -1,6 +1,7 @@
 // Game controller: what its buttons do in the field, menus and battle, and the key badges on
 // screen. Reading the device is pad.js; in couch play the host decides which controller belongs to
 // which seat.
+import { tr } from '../i18n.js'
 import { advancePopupPage, turnPopup } from '../popup.js'
 import * as field from '../field.js'
 import { overhead } from '../actions.js'
@@ -15,6 +16,8 @@ import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
 // The normal page reads controllers itself. Couch seats only take what couch.js assigns, or one
 // controller would move both players.
+// Buttons that B presses.
+const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
 let activePad = null, controls = null
 export function pollPad(now) {
   if (warm.covered) return releasePad()
@@ -35,7 +38,7 @@ export function pollPad(now) {
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  if (p.press.back) toast('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单')
+  if (p.press.back) toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单'))
   padInput(p)
 }
 function releasePad() {
@@ -212,7 +215,7 @@ function padMenu(root, p) {
   const dlg = root.tagName === 'DIALOG' ? root : null
   // No help line in dialogues: A and B are on the buttons (.talkBack and .pad-focus in style.css).
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
-  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()) || el.id === 'modes')
+  const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   // LT / RT turn sub-pages where there are any (team and box, journal), otherwise scroll.
   if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
@@ -234,7 +237,7 @@ function padMenu(root, p) {
     el.dataset.pad = k(key)
     el.style.position = 'relative'
   }
-  padHint(list.length && !couchSeat && !talk && !dlg ? '✛ 选择 · A 确认' + (back ? ' · B 返回' : '') : '')
+  padHint(list.length && !couchSeat && !talk && !dlg ? back ? tr('✛ 选择 · A 确认 · B 返回') : tr('✛ 选择 · A 确认') : '')
   if (e.a && cur) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
@@ -251,7 +254,7 @@ export function padInput(p) {
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
     padBadges(false)
-    padHint(pad.keyName('A') + ' 继续')
+    padHint(tr('{key} 继续', { key: pad.keyName('A') }))
     if (p.press.a || p.press.b) ceremony.confirm()
     return
   }
@@ -277,8 +280,8 @@ export function padInput(p) {
     padHint('')
     padSneakOff()
     const k = pad.keyName
-    const hint = [['A', 'B', 'X', 'Y'].map(k).join('/') + ' 出牌', k('LB') + ' 绝招']
-    if (pad.visible($('retreat'))) hint.push(k('Start') + ' 撤退')
+    const hint = [tr('{names} 出牌', { names: ['A', 'B', 'X', 'Y'].map(k).join('/') }), tr('{key} 绝招', { key: k('LB') })]
+    if (pad.visible($('retreat'))) hint.push(tr('{key} 撤退', { key: k('Start') }))
     const text = hint.join(' · ')
     const e = p.press
     if (p.nav || e.a || e.b || e.x || e.y || e.lb || text !== padArenaHint) {

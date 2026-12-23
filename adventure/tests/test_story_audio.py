@@ -177,13 +177,13 @@ class StoryAudio(unittest.TestCase):
           const a=s.storyScene({mode:'field',region:1},field({id:'maple'},[gym]),0,ids,1000)
           const pick=s.storyScene(null,{scene:{kind:'pick'}},0,ids)
           const coast=s.storyScene({mode:'field',region:0},{scene:{kind:'field',trip:{spots:[]}},players:[{region:0}]},0,ids)
-          const st1=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2000)
-          const st2=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2100)   // same battle: not again
+          const st1=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',site:'maple',key:'emberstag'}},2000)
+          const st2=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',site:'maple',key:'emberstag'}},2100)   // same battle: not again
           s.storyScene({mode:'field',region:1},field(null,[gym]),0,ids,30000)
-          const st3=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},45000)  // the panel was seen too long ago
+          const st3=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',site:'maple',key:'emberstag'}},45000)  // the panel was seen too long ago
           s._resetMemo()
           s.storyScene({mode:'field',region:1},field({id:'raikou'},[{id:'raikou',kind:'legend',name:'雷云下的影子',form:'raikou'}]),0,ids,50000)
-          const st4=s.fightSting({scene:{kind:'wildFight',trial:'雷云下的影子',key:'raikou'}},52000)
+          const st4=s.fightSting({scene:{kind:'wildFight',trial:'雷云下的影子',site:'raikou',key:'raikou'}},52000)
           const st5=s.fightSting({scene:{kind:'wildFight',key:'pidgey'}},52000)
           out([a.story,a.storyId,pick,coast.coast,st1,st2,st3,st4,st5])
         """)
@@ -498,8 +498,9 @@ class StoryAudio(unittest.TestCase):
         self.assertIn("'天亮了。' if hour == 8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())
         self.assertIn('扑通一声跳回了水里', ''.join(p.read_text() for p in (HERE / 'field').glob('*.py')))
         # places in corners and below boulders are added when the table is built
-        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'activities/skills.py').read_text())
-        r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
+        self.assertIn('在{where}找到了精灵球 ×', (HERE / 'activities/skills.py').read_text())
+        from field import cues
+        r = [cues.cue_for(t) for t in texts]
         self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
                           'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
 
@@ -578,7 +579,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn('storyScene(fieldScene(), state, me, regionIds)', game)
         self.assertIn("beep('badge')", game)
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
-        self.assertIn('beep(noticeCue(a.notice[1]))', field)
+        self.assertIn("beep(cue==='invitation'?'notice':cue||'notice')", field)
         self.assertEqual(1, len(re.findall(r"'story_music\.js'", (HERE / 'transport/resources.py').read_text())))
         # musicPlayer (menu, battle music) plays mp3 on purpose; only the generator and the story
         # table are checked.

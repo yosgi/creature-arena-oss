@@ -7,6 +7,7 @@
 // - An opening dialogue that has just begun is held back (update returns true) until the card is
 //   gone.
 // - In couch play a merged view shares one card; split views show their own.
+import { tr } from './i18n.js'
 
 export const CARD_MS = 3400, TAG_MS = 2200, SETTLE_MS = 300
 const OUT_MS = 320, JOIN_MS = 1900, AGAIN_MS = 60000, STUCK_MS = 15000
@@ -133,7 +134,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
         '<div class="epText"><small></small><strong></strong><p></p></div></div>'
       if (draw) picture(el.querySelector('canvas'), draw)
       else el.querySelector('.epPic').remove()
-      el.querySelector('small').textContent = '第 ' + cur.n + ' 话　' + name
+      el.querySelector('small').textContent = tr('第 {n} 话　{name}', { n: cur.n, name })
       const title = el.querySelector('strong')
       title.setAttribute('aria-label', info.title)
       title.style.setProperty('--n', info.title.length)

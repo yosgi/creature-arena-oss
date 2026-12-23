@@ -10,6 +10,7 @@
 // Drops and insects have no state: their position follows from the time and is fixed to the ground,
 // not the camera, so two cameras do not disturb each other. Lightning follows the wall clock
 // (strikes), so picture, sound (audio.js) and both halves of the screen compute the same bolt.
+import { tr } from './i18n.js'
 const TAU = Math.PI * 2
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const mod = (a, n) => ((a % n) + n) % n
@@ -28,7 +29,8 @@ const pick = (a, b = 0) => TABLE[(Math.imul(a | 0, 73) + Math.imul(b | 0, 1181))
 // ---- Strength of the weather ----
 export const RAIN = { 小雨: .34, 阵雨: .62, 雷雨: 1 }
 // In snow regions it snows, and no rain reaches caves; the text follows the picture.
-export const skyName = (sky, look) => look?.particles === 'snow' && RAIN[sky] ? (sky === '小雨' ? '小雪' : '大雪') : sky
+const SKY_NAMES = { 晴: tr('晴'), 薄雾: tr('薄雾'), 小雨: tr('小雨'), 阵雨: tr('阵雨'), 雷雨: tr('雷雨') }
+export const skyName = (sky, look) => look?.particles === 'snow' && RAIN[sky] ? (sky === '小雨' ? tr('小雪') : tr('大雪')) : SKY_NAMES[sky] ?? sky
 
 // ---- Lightning: slots of 11 s with at most one bolt each, at least 6 s apart ----
 export const STRIKE_EVERY = 11

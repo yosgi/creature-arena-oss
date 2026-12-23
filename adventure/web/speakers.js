@@ -4,7 +4,9 @@
 // fix a colour for a regular, add a line to SPEAKERS; look is optional. Colours are light, with
 // dark text (INK) on the tag; test_speakers.py checks contrast and separation for colour-blind
 // players. look is a character look, [look, outfit], a form name for creatures, granny (fog_art.js)
-// or @name for villagers drawn by portrait in valley.js.
+// or @name for villagers drawn by portrait in valley.js. People are found by their name in the source
+// language in every language (idOf in i18n.js).
+import { tr, idOf } from './i18n.js'
 export const INK = '#10242b'
 // The two heroes keep the game's 1P gold and 2P blue, as on name tags, cursors and key labels.
 export const PLAYER_COLORS = ['#ffe58a', '#9beaff']
@@ -43,12 +45,12 @@ export const SPEAKERS = {
   小棠: { color: '#fe9dcb', look: [3, 'rose_dress'] },
   秋嫂: { color: '#b7d68b', look: [7, 'green_dress'] },
   暖婆婆: { color: '#bcb6ee', look: 13 },
-  绯婆婆: { color: '#e9bfb2', look: '@绯婆婆' },
-  阿禄: { color: '#d3a748', look: '@阿禄' },
-  阿谷: { color: '#9cce88', look: '@阿谷' },
-  孩子: { color: '#b9f7d7', look: '@孩子' },
-  旅人: { color: '#a5aab5', look: '@旅人' },
-  借住的旅人: { color: '#a5aab5', look: '@旅人' },
+  绯婆婆: { color: '#e9bfb2', look: '@绯婆婆' }, // i18n: skip
+  阿禄: { color: '#d3a748', look: '@阿禄' }, // i18n: skip
+  阿谷: { color: '#9cce88', look: '@阿谷' }, // i18n: skip
+  孩子: { color: '#b9f7d7', look: '@孩子' }, // i18n: skip
+  旅人: { color: '#a5aab5', look: '@旅人' }, // i18n: skip
+  借住的旅人: { color: '#a5aab5', look: '@旅人' }, // i18n: skip
   九尾: { color: '#fcaf07', look: 'ninetales' },
   林知夏: { color: '#a1cebb' },
   糖饼婆婆: { color: '#ed809a' },
@@ -87,13 +89,13 @@ const sameName = (long, name) => long === name || !!long?.endsWith(name) || !!na
 export function faceOf(name, { scene, cards, forms, form } = {}) {
   const known = entry(name)
   if (known?.look != null) return known.look
-  const person = scene?.people?.find(p => p[1] === name)
+  const person = scene?.people?.find(p => (p[8] ?? p[1]) === name)
   if (person) return person[2]
-  const card = Object.values(cards || {}).find(c => c.name === name)
+  const card = Object.values(cards || {}).find(c => idOf(c) === name)
   if (card) return card.look
-  const staff = scene?.gymStaff?.find(p => p.name === name)
+  const staff = scene?.gymStaff?.find(p => idOf(p) === name)
   if (staff) return staff.look
-  const spot = scene?.trip?.spots?.find(s => s.trainer != null && sameName(s.name, name))
+  const spot = scene?.trip?.spots?.find(s => s.trainer != null && sameName(idOf(s), name))
   if (spot) return spot.outfit ? [spot.trainer, spot.outfit] : spot.trainer
   const kind = Object.keys(forms || {}).find(k => forms[k] === name)
   return kind || form || null
@@ -101,14 +103,15 @@ export function faceOf(name, { scene, cards, forms, form } = {}) {
 
 // Who says this line. kind: player; person, for others and creatures; narrator; scene, for
 // descriptions nobody speaks (signs, photos). title is the dialogue's title: a name equal to it
-// without a portrait is a thing.
+// without a portrait is a thing. ctx.shown is the name in the player's language.
 export function describe(name, title, ctx = {}) {
-  if (!name || name === '旁白') return { kind: 'narrator', name: '旁白', color: '', look: null }
+  if (!name || name === '旁白') return { kind: 'narrator', id: '旁白', name: tr('旁白'), color: '', look: null } // i18n: skip
+  const id = name, shown = ctx.shown || name
   const seat = ctx.players ? ctx.players.findIndex(p => p?.name === name) : -1
-  if (seat >= 0) return { kind: 'player', name, seat, color: PLAYER_COLORS[seat], look: ctx.players[seat] }
+  if (seat >= 0) return { kind: 'player', id, name, seat, color: PLAYER_COLORS[seat], look: ctx.players[seat] }
   const look = faceOf(name, ctx)
-  if (look == null && name === title) return { kind: 'scene', name, color: '', look: null }
-  return { kind: 'person', name, color: speakerColor(name), look }
+  if (look == null && name === title) return { kind: 'scene', id, name: shown, color: '', look: null }
+  return { kind: 'person', id, name: shown, color: speakerColor(name), look }
 }
 
 // Style tag, border and text for the speaker, with a small motion when the speaker changes. marker

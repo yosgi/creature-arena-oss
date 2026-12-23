@@ -2,6 +2,7 @@
 // shadows in the water. Server state is described in mounts.py (p.ride, p.moor, scene.trip.mount),
 // static data in index.mounts (seas.py). step runs once per frame (world.frame) and cameras only
 // draw; all animation uses the local clock.
+import { tr } from './i18n.js'
 import * as steeds from './steeds.js'
 const TILE=24
 const SCALE=1.5            // mounts are drawn at 1.5x: Scale3x first, then halved, which keeps pixel edges clean
@@ -743,8 +744,8 @@ export function rideInfo(index,mon) {
   const next=M?.later[mon.form]
   return next ? {later:next} : null
 }
-const KIND={water:'水面',land:'陆地'}
-const badge=(kind,ready=true)=>'<i class="rideMark '+kind+(ready?'':' wait')+'" title="可骑乘 · '+KIND[kind]+'"></i>'
+const KIND={water:tr('水面'),land:tr('陆地')}
+const badge=(kind,ready=true)=>'<i class="rideMark ' + kind + (ready?'':' wait') + '" title="' + tr('可骑乘 · {kind}', { kind: KIND[kind] }) + '"></i>'
 // A small mark in the dex on the form that can be ridden, looked up by form name.
 export function albumMark(index,name) {
   const M=index?.mounts
@@ -753,7 +754,7 @@ export function albumMark(index,name) {
 }
 // The journal's mounts page: those you have ridden, with the distance covered; the others only as
 // silhouettes, without a name.
-const STATUS=(q,mon,need)=>q.ready ? '' : '再一起走 '+Math.max(1,need-(mon.walked||0))+' 步，它就肯让你骑了'
+const STATUS=(q,mon,need)=>q.ready ? '' : tr('再一起走 {n} 步，它就肯让你骑了', { n: Math.max(1,need-(mon.walked||0)) })
 export function ridesKey(index,book,trip) {
   const M=index?.mounts
   return M ? book.filter(m=>M.rides[m.form]).map(m=>m.form+(m.ridden||0)+(m.released?'r':'')+(rideInfo(index,m).ready?'':m.walked||0)).join()+!!trip.reins : ''
@@ -763,21 +764,23 @@ export function ridesPage(body,index,book,trip,picture) {
   const rows=Object.entries(M.rides).map(([form,ride])=>{
     const all=book.filter(m=>m.form===form), mine=all.filter(m=>!m.released), far=all.reduce((n,m)=>n+(m.ridden||0),0)
     const best=mine.find(m=>rideInfo(index,m).ready)||mine[0]
-    if(!best && !far) return '<article class="rideCard unknown"><span class="ridePic">'+picture(form)+'</span><div><strong>？？？</strong><small>'+badge(ride.kind,false)+KIND[ride.kind]+'</small><p>还没有骑过。</p></div></article>'
+    if(!best && !far) return '<article class="rideCard unknown"><span class="ridePic">' + picture(form) + '</span><div><strong>？？？</strong><small>' + badge(ride.kind,false) + KIND[ride.kind] + '</small><p>' + tr('还没有骑过。') + '</p></div></article>'
     const ready=best && rideInfo(index,best).ready
-    return '<article class="rideCard'+(far||ready?'':' unridden')+'"><span class="ridePic">'+picture(form,!!best?.shiny)+'</span><div><strong>'+index.forms[form]+(best?'<em>Lv.'+best.level+'</em>':'')+'</strong><small>'+badge(ride.kind,!!ready)+'可骑乘 · '+KIND[ride.kind]+'</small>'+
-      '<p>'+(best&&!ready?STATUS(rideInfo(index,best),best,M.need):ride.text)+'</p><b>'+(far?'一起跑过 '+far+' 步':ready?'还没有骑过，去试试吧':'')+'</b></div></article>'
+    return '<article class="rideCard' + (far||ready?'':' unridden') + '"><span class="ridePic">' + picture(form,!!best?.shiny) + '</span><div><strong>' +
+      index.forms[form] + (best?'<em>Lv.'+best.level+'</em>':'') + '</strong><small>' + badge(ride.kind,!!ready) +
+      tr('可骑乘 · {kind}', { kind: KIND[ride.kind] }) + '</small><p>' + (best&&!ready?STATUS(rideInfo(index,best),best,M.need):ride.text) + '</p><b>' +
+      (far?tr('一起跑过 {far} 步', { far }):ready?tr('还没有骑过，去试试吧'):'') + '</b></div></article>'
   }).join('')
-  body.innerHTML='<div class="rideCards">'+rows+'</div>'+(trip.reins?'<p class="rideNote">铃野的缰绳挂在背包上，结是她爷爷打的。</p>':'')+
-    '<p class="rideNote">能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。</p>'
+  body.innerHTML='<div class="rideCards">' + rows + '</div>' + (trip.reins?'<p class="rideNote">' + tr('铃野的缰绳挂在背包上，结是她爷爷打的。') + '</p>':'') + '<p class="rideNote">' +
+    tr('能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。') + '</p>'
 }
 export function rideLine(index,mon) {
   const q=rideInfo(index,mon)
   if(!q) return ''
-  if(q.later) return '<p class="rideLine later"><i class="rideMark '+index.mounts.rides[q.later].kind+'"></i><span>进化成'+index.forms[q.later]+'以后可以骑</span></p>'
-  const tag='<i class="rideMark '+q.kind+'"></i><span><b>可骑乘 · '+KIND[q.kind]+'</b>'
+  if(q.later) return '<p class="rideLine later"><i class="rideMark ' + index.mounts.rides[q.later].kind + '"></i><span>' + tr('进化成{form}以后可以骑', { form: index.forms[q.later] }) + '</span></p>'
+  const tag='<i class="rideMark ' + q.kind + '"></i><span><b>' + tr('可骑乘 · {kind}', { kind: KIND[q.kind] }) + '</b>'
   return q.ready ? '<p class="rideLine '+q.kind+'">'+tag+q.text+'</span></p>'
-    : '<p class="rideLine later">'+tag+'再一起走一段路，它就肯让你骑了</span></p>'
+    : '<p class="rideLine later">' + tag + tr('再一起走一段路，它就肯让你骑了') + '</span></p>'
 }
 // Thumbnail badge, only for creatures already in a rideable form.
 export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? badge(index.mounts.rides[mon.form].kind,rideInfo(index,mon).ready) : ''
@@ -785,8 +788,8 @@ export function offers(index,scene) {
   const names=index.forms
   return (scene.trip?.mount?.do||[]).map(([what,id,form])=>{
     const name=names[form]||''
-    const verb={on:'骑上'+name,off:form==='land'?'下马':'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
-    const label=what==='find' ? ({bottle:'捞起瓶子',drift:'翻翻浮木',crate:'打开箱子',chest:'打开箱子',shell:'看看贝壳',nest:'看看草窝'}[form]||verb) : verb
+    const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('挥挥手')}[what]
+    const label=what==='find' ? ({bottle:tr('捞起瓶子'),drift:tr('翻翻浮木'),crate:tr('打开箱子'),chest:tr('打开箱子'),shell:tr('看看贝壳'),nest:tr('看看草窝')}[form]||verb) : verb
     // quiet: shown on the button only, not above the head. On land you can always mount or
     // dismount, and a permanent prompt would be a nuisance.
     return {what,id,form,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}

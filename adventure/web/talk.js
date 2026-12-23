@@ -4,6 +4,7 @@ import { dress, hop } from './speakers.js'
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
 // choices still run through their own code. This module decides whether to merge and what the other
 // side does, and draws the box. It also finds who is speaking on the map.
+import { tr, idOf } from './i18n.js'
 import { GRUNTS } from './bay.js'
 
 // Whether two dialogues can merge: the step to show (the later one), or -1. rows holds speaker and
@@ -42,7 +43,7 @@ export function createTalk(press) {
   box.id = 'sharedTalk'
   box.hidden = true
   box.setAttribute('role', 'region')
-  box.setAttribute('aria-label', '两人一起的对话')
+  box.setAttribute('aria-label', tr('两人一起的对话'))
   box.innerHTML = '<header><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>' +
     '<p aria-live="polite"></p><footer></footer>'
   // Keep the focus where it is: taking it blurs the seat page, which drops both players' held keys.
@@ -94,15 +95,15 @@ export function createTalk(press) {
       const hint = document.createElement('span')
       // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
-      hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? '各自选择' : real.length > 1 ? '谁选都算两个人的' : '谁按确认都行'
+      hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? tr('各自选择') : real.length > 1 ? tr('谁选都算两个人的') : tr('谁按确认都行')
       foot.append(hint)
       // The confirm key is shown at each player's cursor, or on the button when there is only
       // "continue"; the back key on "back". Seats using the keyboard get their keyboard key.
       const both = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])].join(' / ')
       const on = test => [[1, a.pad], [2, b.pad]].filter(([s]) => test(s === 1 ? a : b))
       if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? on(x => x.focus === i) : [], i === a.back ? both('B') : '', i === a.back))
-      else button('继续　›', -1, true, [], both('A'))
-      if (a.back < 0) button('返回', -2, false, a.choices.length ? on(x => x.onBack) : [], both('B'))
+      else button(tr('继续　›'), -1, true, [], both('A'))
+      if (a.back < 0) button(tr('返回'), -2, false, a.choices.length ? on(x => x.onBack) : [], both('B'))
       box.hidden = false
     },
   }
@@ -116,7 +117,7 @@ const CAST = {
   木伯: ['north_soup', 6], 暖婆婆: ['north_soup', 13], // those around the soup table
   栖婆婆: ['fog_granny', 9], 海音: ['tide', 6], 铃野: ['wind', 9], 阿穗: ['maple', 7], 阿麦: ['maple', 11],
 }
-const HERDER = ['阿牧', '@12'] // the herder following a player (trip.escorts)
+const HERDER = ['阿牧', '@12'] // i18n: skip, the herder following a player (trip.escorts)
 
 // Draw people at story spots as usual while noting where, so new or moved people need no change
 // here. Whoever starts speaking hops twice: last frame's position (lastAt) tells who it is, and the
@@ -153,15 +154,15 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   if (!who && seat >= 0) return player(seat)
   if (!who) return null
   // Residents already have a bubble; mark above it.
-  const person = scene.people?.find(p => p[1] === who)
+  const person = scene.people?.find(p => (p[8] ?? p[1]) === who)
   if (person) return [person[3] * 24 + 12, person[4] * 24 - 29]
-  if (scene.keeper?.[0] === who) return [scene.keeper[3] * 24 + 12, scene.keeper[4] * 24 - 27]
+  if ((scene.keeper?.[6] ?? scene.keeper?.[0]) === who) return [scene.keeper[3] * 24 + 12, scene.keeper[4] * 24 - 27]
   const own = seen.find(d => d.name && (d.name === who || who === '屋里的人' && d.spot === spot))
   if (own) return [own.x, own.top]
   const trip = scene.trip, mate = trip?.escorts?.find(e => e[0] === HERDER[1])
   const beside = who === HERDER[0] && mate && escort(mate[1])
   if (beside) return [beside[0], beside[1] - 30]
-  const staff = scene.gymStaff?.find(p => p.name === who)
+  const staff = scene.gymStaff?.find(p => idOf(p) === who)
   if (staff) return [staff.pos[0], staff.pos[1] - (staff.approach ? 46 : 30)]
   const spots = [...trip?.spots || []].sort((a, b) => (b.id === spot) - (a.id === spot))
   const near = (s, list, reach) => {
@@ -172,7 +173,7 @@ export function speakerAt({ who, spot, seat }, { scene, seen, forms = {}, escort
   for (const s of spots) {
     // A name after a title is the same person. Sparring creatures in gyms do not speak, so match
     // people only.
-    if (!s.name?.endsWith(who) && forms[s.form] !== who) continue
+    if (!idOf(s)?.endsWith(who) && forms[s.form] !== who) continue
     // They stand on the spot itself, so search a small circle to avoid whoever is next to them.
     const at = near(s, s.kind === 'gym' ? seen.filter(d => d.look !== undefined) : seen, 40)
     if (at) return at

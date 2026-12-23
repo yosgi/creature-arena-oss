@@ -1,3 +1,4 @@
+import { tr, translatePage } from './i18n.js'
 import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
@@ -26,6 +27,7 @@ import { createWarmup } from './warmup.js'
 // hands input and cameras to both every frame. In the same outdoor region the views merge,
 // splitting along the perpendicular bisector between the players when they part; interiors,
 // different regions and battles use left and right halves.
+translatePage()
 const frames = [document.getElementById('p1'), document.getElementById('p2')]
 const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
@@ -108,7 +110,7 @@ const sound = coreMode ? (() => {
 const arenaShells = coreMode ? [1, 2].map(seat => {
   const el = document.createElement('iframe')
   el.className = 'arena'
-  el.title = seat + 'P 对战场'
+  el.title = tr('{seat}P 对战场', { seat })
   el.allow = 'autoplay; gamepad'
   const ready = new Promise(resolve => { el.onload = resolve })
   el.src = './arena-seat.html?couch=' + seat
@@ -128,7 +130,7 @@ const arenas = arenaShells && {
     s.frame?.remove()
     s.el.contentWindow.prologueEngine = owner
     const f = (s.frame = s.el.contentDocument.createElement('iframe'))
-    f.title = '对战场'
+    f.title = tr('对战场')
     f.className = 'engine'
     f.allow = 'autoplay'
     f.src = src
@@ -398,8 +400,8 @@ function sharedLayout(a, b, one, two, now) {
   if (same && (one.controlsAvailable === false || two.controlsAvailable === false)) splitMatch = sharedId
   const combined = same && splitMatch !== sharedId
   if (same) {
-    const title = match.duel ? '双人对战' : '共同挑战'
-    const toggle = combined ? '分屏' : '合屏'
+    const title = match.duel ? tr('双人对战') : tr('共同挑战')
+    const toggle = combined ? tr('分屏') : tr('合屏')
     if (sharedTitle.textContent !== title) sharedTitle.textContent = title
     if (sharedToggle.textContent !== toggle) sharedToggle.textContent = toggle
     // Choose roles before either engine waits for the other seat to mount.

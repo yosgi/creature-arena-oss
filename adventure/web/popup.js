@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { keycap } from './pad.js'
 // Modal transitions and screen-sized pages. The game state closes a modal
 // immediately; on older WebKit a temporary visual copy supplies the exit.
@@ -151,8 +152,8 @@ export function revealPopupElement(element) {
 function makeState(root, anchor) {
   const bar = document.createElement('nav')
   bar.className = 'popup-pages'
-  bar.setAttribute('aria-label', '内容分页')
-  bar.innerHTML = '<button type="button" aria-label="上一页">' + keycap('LT') + ' ‹</button><span aria-live="polite"></span><button type="button" aria-label="下一页">› ' + keycap('RT') + '</button>'
+  bar.setAttribute('aria-label', tr('内容分页'))
+  bar.innerHTML = '<button type="button" aria-label="' + tr('上一页') + '">' + keycap('LT') + ' ‹</button><span aria-live="polite"></span><button type="button" aria-label="' + tr('下一页') + '">› ' + keycap('RT') + '</button>'
   anchor.after(bar)
   const state = { root, bar, label: bar.querySelector('span'), pages: [], index: root.id === 'grid' ? pickerPage : 0 }
   bar.firstElementChild.onclick = () => change(state, -1)

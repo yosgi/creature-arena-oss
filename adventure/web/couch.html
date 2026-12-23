@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
     <meta name="theme-color" content="#102b3c" />
-    <title>潮汐镇 · 同屏双人</title>
+    <title data-t>潮汐镇 · 同屏双人</title>
     <link rel="icon" href="data:," />
     <style>
       html, body { margin:0; height:100%; overflow:hidden; background:#10272c; font:14px/1.5 system-ui,'PingFang SC',sans-serif; color:#fff6d5 }
@@ -100,9 +100,9 @@
   <body class="fixed">
     <iframe id="p1" title="1P" src="./?couch=1" allow="autoplay; gamepad"></iframe>
     <iframe id="p2" title="2P" src="./?couch=2" allow="autoplay; gamepad"></iframe>
-    <canvas id="sharedArena" width="720" height="878" hidden aria-label="共享战场"></canvas>
+    <canvas id="sharedArena" width="720" height="878" hidden data-t-label aria-label="共享战场"></canvas>
     <div id="sharedSlot" aria-hidden="true"></div>
-    <div id="sharedBattleHeader" hidden><strong id="sharedBattleTitle">共同挑战</strong><button id="sharedBattleToggle" type="button">分屏</button></div>
+    <div id="sharedBattleHeader" hidden><strong id="sharedBattleTitle" data-t>共同挑战</strong><button id="sharedBattleToggle" type="button" data-t>分屏</button></div>
     <script type="module" src="./couch.js"></script>
   </body>
 </html>

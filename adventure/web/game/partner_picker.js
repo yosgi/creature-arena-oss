@@ -1,4 +1,5 @@
 // Screen for choosing the first companion.
+import { tr } from '../i18n.js'
 import * as art from '../art.js'
 import { $ } from './page.js'
 import { partners, state, me, send, ok } from './session.js'
@@ -15,9 +16,7 @@ export function picker() {
   const scroll = $('grid')?.scrollTop || 0
   if (mine && Array.isArray(state.scene.pending)) choice = [...state.scene.pending]
   panel(
-    '<div class="picker-top"><div class="badge">海风研究所' +
-    '</div><h2>选一只同行的伙伴</h2></div>' +
-      '<div class="picks" id="grid">' +
+    '<div class="picker-top"><div class="badge">' + tr('海风研究所') + '</div><h2>' + tr('选一只同行的伙伴') + '</h2></div><div class="picks" id="grid">' +
       partners
         .map(
           (p, i) =>
@@ -32,10 +31,7 @@ export function picker() {
             '</b></button>',
         )
         .join('') +
-      '</div><div class="pick-actions">' +
-      '<div id="detail" role="status"></div>' +
-      btn('ok', '确定', 'gold') +
-      '</div>',
+      '</div><div class="pick-actions"><div id="detail" role="status"></div>' + btn('ok', tr('确定'), 'gold') + '</div>',
     'selection',
   )
   function toggle(i) {
@@ -52,13 +48,13 @@ export function picker() {
       b.disabled = mine
       b.querySelector('b').textContent = (active ? '✓ ' : '') + types[item.type][0]
     })
-    $('detail').textContent = mine ? '等待' + state.players[1 - me].name + '…' : ''
+    $('detail').textContent = mine ? tr('等待{name}…', { name: state.players[1 - me].name }) : ''
     $('ok').disabled = !choice.length
     $('ok').textContent = mine
-      ? '重新选择'
+      ? tr('重新选择')
       : choice.length
-        ? '就选' + partners[choice[0]].name
-        : '确定'
+        ? tr('就选{name}', { name: partners[choice[0]].name })
+        : tr('确定')
   }
   partners.forEach((p, i) => {
     art.portrait($('pick' + i).firstChild, i, true)

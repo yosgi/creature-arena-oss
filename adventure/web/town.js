@@ -4,6 +4,7 @@
 // Trains, people and fountains depend only on the server time (trip.town.t), so both halves of a
 // screen and both computers see the same. Timetable and loop geometry come from index.town.train
 // (public in town_train.py); trainAt / carAt are its translation.
+import { tr } from './i18n.js'
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -267,7 +268,7 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
   const [ex,ey]=at(0)
   if(on(ex,ey)) objects.push([ey+60,()=>{
     steam(art,g,now,q=>carAt(q,0),toot||leaving)
-    if(toot||leaving) bubble(g,'呜——',ex,ey-66-Math.abs(Math.sin(t*8))*2,'#b8322f',10)
+    if(toot||leaving) bubble(g,tr('呜——'),ex,ey-66-Math.abs(Math.sin(t*8))*2,'#b8322f',10)
   }])
 }
 
@@ -509,7 +510,7 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
     rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
     g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
     const w=town.wait
-    if(w && w[0]===n) bubble(g,'还有 '+Math.max(1,Math.ceil(w[1]))+' 秒',u,v-52,'#b8322f',8)
+    if(w && w[0]===n) bubble(g,tr('还有 {n} 秒', { n: Math.max(1,Math.ceil(w[1])) }),u,v-52,'#b8322f',8)
   }))
   // The long-distance train stops at the northern platform now and then.
   const far=mod(now,70), k=far<8?1-far/8:far<46?0:far<56?(far-46)/10:9
@@ -536,7 +537,7 @@ function longCar(art,g,x,y,n,night) {
 }
 function stall(art,g,kind,u,v,now,ids,night) {
   const {rect,oval}=art
-  const look={koi:['#3b8fb0','#f4f7ef','捞鱼'],ring:['#d9534a','#fff2cf','套圈'],sugar:['#e59a3c','#fff2cf','糖饼'],fruit:['#5b9a55','#fff2cf','果子'],ice:['#e88fb0','#fffaf4','冰淇淋']}[kind]
+  const look={koi:['#3b8fb0','#f4f7ef',tr('捞鱼')],ring:['#d9534a','#fff2cf',tr('套圈')],sugar:['#e59a3c','#fff2cf',tr('糖饼')],fruit:['#5b9a55','#fff2cf',tr('果子')],ice:['#e88fb0','#fffaf4',tr('冰淇淋')]}[kind]
   rect(u-37,v-22,74,23,DARK); rect(u-36,v-21,72,21,'#a56a45'); rect(u-36,v-21,72,6,'#dba066'); for(let k=0;k<6;k++) rect(u-36+k*12,v-14,1,14,'#6b4131')
   rect(u-35,v-58,3,38,'#6b4131'); rect(u+32,v-58,3,38,'#6b4131')
   if(kind==='koi') { rect(u-30,v-28,60,10,DARK); rect(u-29,v-27,58,8,'#4fb0cf'); for(let k=0;k<4;k++) { const x=u-24+mod(now*9+k*15,48); oval(x,v-23+Math.sin(now*3+k)*1.4,3.4,1.9,k?'#ef6b3c':'#ffd24f') } }

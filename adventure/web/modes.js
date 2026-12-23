@@ -1,7 +1,8 @@
 // Play modes on the title page: solo, couch, online. Pure functions only, tested by test_modes.py
 // in node.
+import { tr, joined } from './i18n.js'
 export const CODE = /^[A-Z2-9]{8}$/
-export const MODE_NAMES = { solo: '单人', couch: '同屏双人', friends: '好友联机' }
+export const MODE_NAMES = { solo: tr('单人'), couch: tr('同屏双人'), friends: tr('好友联机') }
 // The confirm key of each couch seat, matching KEYS in couch.js.
 export const CONFIRM_KEYS = { 1: 'F', 2: 'K' }
 
@@ -42,10 +43,10 @@ export function saveLabel(code, read) {
 }
 
 // One line in the couch lobby telling this seat what to do now and which key to press.
-export function couchReadyLine(seat, mine, theirs, joined) {
+export function couchReadyLine(seat, mine, theirs, present) {
   const other = 3 - seat + 'P'
-  const how = n => '键盘 ' + CONFIRM_KEYS[n] + ' 或手柄 A'
-  if (!joined) return '正在等 ' + other + ' 加入…'
-  if (mine) return '等 ' + other + ' 按「准备出发」（' + how(3 - seat) + '）'
-  return (theirs ? other + ' 准备好了，就等你。' : '') + '按' + how(seat) + ' 准备'
+  const how = n => tr('键盘 {key} 或手柄 A', { key: CONFIRM_KEYS[n] })
+  if (!present) return tr('正在等 {other} 加入…', { other })
+  if (mine) return tr('等 {other} 按「准备出发」（{how}）', { other, how: how(3 - seat) })
+  return joined(theirs && tr('{other} 准备好了，就等你。', { other }), tr('按{how} 准备', { how: how(seat) }))
 }

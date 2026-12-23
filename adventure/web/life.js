@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import {drawsSpot} from './gyms.js'
 import {bobber} from './fishing.js'
 import {drawEmote, EMOTES} from './emotes.js'
@@ -141,7 +142,7 @@ export function details(art,c,scene,z,positions,t) {
 // who just started speaking (speakers.js). near lists the viewers' positions, both when two share
 // the picture, and residents face the closest.
 export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
-  for(const [n,name,look,i,j,shop,direction,moving] of people) {
+  for(const [n,shown,look,i,j,shop,direction,moving,name=shown] of people) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
     const face=moving ? direction : Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
     objects.push([v,()=>{
@@ -169,7 +170,7 @@ export function keeper(art,objects,who,near,t) {
 }
 
 export function clockLabel(minutes, day) {
-  return (Number.isInteger(day) ? '第'+day+'天　' : '')+(minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+  return (Number.isInteger(day) ? tr('第{day}天　', { day }) : '')+(minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 
 // Keep each street recognisable even before the player sees a shopkeeper. room is the stable room

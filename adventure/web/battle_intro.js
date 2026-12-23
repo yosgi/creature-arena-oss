@@ -6,6 +6,7 @@
 // - everything is a Web Animation on transform / opacity, scheduled up front for the compositor;
 // - walk cycles use held keyframes, because WebKit runs steps() on the main thread;
 // - footprints light up on the timing of the last load, and the last one waits for the arena.
+import { tr } from './i18n.js'
 import { ramp as rgbRamp, toHex } from './palette.js'
 
 export const TIMES = { close: 300, hold: 140, open: 320, hop: 180, shut: 220, reveal: 340 }
@@ -45,8 +46,8 @@ export function sceneryFor(look = {}, indoor = false) {
 // The line shown while waiting, picked by fight id so that both seats show the same one.
 export function introLine(id, { mine, foe, trial }) {
   const lines = trial
-    ? ['前面就是' + trial + '……', mine + '深吸了一口气！', mine + '摩拳擦掌……']
-    : ['草丛里好像有什么……', mine + '摩拳擦掌……', mine + '竖起了耳朵！', foe + '在偷偷看这边……']
+    ? [tr('前面就是{trial}……', { trial }), tr('{mine}深吸了一口气！', { mine }), tr('{mine}摩拳擦掌……', { mine })]
+    : [tr('草丛里好像有什么……'), tr('{mine}摩拳擦掌……', { mine }), tr('{mine}竖起了耳朵！', { mine }), tr('{foe}在偷偷看这边……', { foe })]
   let h = 0
   for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return lines[h % lines.length]

@@ -1,4 +1,5 @@
 // Maps and travel: the minimap, the region map and signposts. Drawing the maps is in signs.js.
+import { tr } from '../i18n.js'
 import {
   map, art, tile, width, height, index, region, indoor, view, model, couchPos, landOf
 } from '../world.js'
@@ -51,8 +52,8 @@ export function drawRegionMap(container,travel=false,flying=false) {
 }
 export function openMap() {
   const flying=state.scene.canFly&&!indoor
-  $('sheetBody').innerHTML='<section id="fullMap"><header class="mapHeading"><h3>区域地图</h3><small>当前位置 · '+title(region)+'</small></header>'+
-    (flying?'<p class="mapFlyHint">白羽翅膀 · 选择已解锁地点飞行</p>':'')+'<div id="mapRegions"></div></section>'
+  $('sheetBody').innerHTML='<section id="fullMap"><header class="mapHeading"><h3>' + tr('区域地图') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) +
+    '</small></header>' + (flying?'<p class="mapFlyHint">' + tr('白羽翅膀 · 选择已解锁地点飞行') + '</p>':'') + '<div id="mapRegions"></div></section>'
   drawRegionMap($('mapRegions'),flying,flying)
 }
 // Fast travel opens only from a signpost the player really touched.
@@ -67,7 +68,7 @@ export function openSignTravel() {
   const sheet=$('fieldSheet')
   if(!sheet || (sheet.open && !$('signUnlock'))) return
   pad.clear()
-  $('sheetBody').innerHTML='<section id="signTravel"><header class="mapHeading"><h3>快速旅行</h3><small>当前位置 · '+title(region)+'</small></header><div id="signposts"></div></section>'
+  $('sheetBody').innerHTML='<section id="signTravel"><header class="mapHeading"><h3>' + tr('快速旅行') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) + '</small></header><div id="signposts"></div></section>'
   signposts()
   $('sheetBody').scrollTop=0
   if(!sheet.open) sheet.showModal()
@@ -77,7 +78,7 @@ export function openSignUnlock(z) {
   const sheet=$('fieldSheet')
   if(!sheet || sheet.open) return
   pad.clear()
-  $('sheetBody').innerHTML='<section id="signUnlock"><h3>快速旅行已解锁</h3><strong></strong><p>此地点已加入快速旅行列表。</p><button class="gold" id="confirmSignUnlock">确认</button></section>'
+  $('sheetBody').innerHTML='<section id="signUnlock"><h3>' + tr('快速旅行已解锁') + '</h3><strong></strong><p>' + tr('此地点已加入快速旅行列表。') + '</p><button class="gold" id="confirmSignUnlock">' + tr('确认') + '</button></section>'
   $('signUnlock').querySelector('strong').textContent=title(z)
   $('confirmSignUnlock').onclick=openSignTravel
   sheet.showModal()

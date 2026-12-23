@@ -1,4 +1,5 @@
 // Result of a battle: verdict, rewards, experience bars and evolutions.
+import { tr } from '../i18n.js'
 import { revealPopupElement } from '../popup.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
@@ -28,13 +29,13 @@ function growthRows(a) {
 }
 function growthRow(r, i) {
   const name = field.formName(r.old)
-  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const tag = r.fought ? '<em class="role fought">' + tr('上场') + '</em>' : '<em class="role bench">' + tr('跟队') + '</em>'
   const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
-  const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
-  return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
-    '<div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level + '<b class="gainXp">' + gain + '</b></div>' +
-    '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
-    '<small class="gainLine" aria-live="polite"></small><span class="gainAnnouncement" aria-live="polite"></span></div></li>'
+  const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? tr('已到上限') : '+0 EXP'
+  return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i +
+    '"><canvas width="48" height="48"></canvas><div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level +
+    '<b class="gainXp">' + gain + '</b></div><div class="xpBar" role="progressbar" aria-label="' + tr('{name}的经验', { name }) +
+    '" aria-valuemin="0" aria-valuemax="100"><i></i></div><small class="gainLine" aria-live="polite"></small><span class="gainAnnouncement" aria-live="polite"></span></div></li>'
 }
 const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
 const resultsAnimated = new Set()
@@ -44,13 +45,15 @@ const RESULT_HOLD = 500
 export function wildResult(a) {
   const {result}=a
   const caught=a.eliteCapture||(result==='caught'?a:null)
-  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断', repelled:'击退了'}
-  const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
+  const name=field.formName(a.key)
+  const titles={victory:tr('击败了{name}', { name }), caught:tr('收服了{name}', { name }), loss:tr('败给了{name}', { name }), draw:tr('对手是{name}', { name }),
+    error:tr('战斗连接中断'), repelled:tr('击退了{name}', { name })}
+  const title=a.heading||titles[result]
   // A large banner tells the result first, since bosses without a badge (elites, legends, staff,
   // rematches) otherwise look the same whether won or lost.
-  const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝'],repelled:['击退！','≈']}[result]
-  const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
-  const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':'',a.wallet!=null?'余额 '+a.wallet+' 金币':''].filter(Boolean).join('　')
+  const verdict={victory:[tr('胜利！'),'★'],caught:[tr('收服成功！'),'★'],loss:[tr('落败'),'✕'],draw:[tr('平手'),'＝'],repelled:[tr('击退！'),'≈']}[result]
+  const badge=a.badge
+  const loot=[a.coins?tr('金币 +{coins}', { coins: a.coins }):'',a.refill?tr('补给 +1 球'):'',a.wallet!=null?tr('余额 {wallet} 金币', { wallet: a.wallet }):''].filter(Boolean).join('　')
   const rows=growthRows(a)
   const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
   const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
@@ -58,17 +61,17 @@ export function wildResult(a) {
   // bars.
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+'" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
-    (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
+    (badge?'<section class="badge-award" aria-label="' + tr('获得徽章') + '"><i aria-hidden="true">◆</i><span>' + tr('获得徽章') + '</span><strong></strong></section>':'')+
     (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
-      (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
-    (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+(a.afloat?'没力气了，浮在水面上':'趴在地上了')+'。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
+      (a.eliteCapture?tr('已收服')+' · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?tr('队伍已满，已自动送入电脑箱'):tr('加入队伍'))+'</div>':'')+
+    (result==='victory' && a.down?'<p class="downHint">' + (a.afloat?tr('{name}没力气了，浮在水面上。点「继续探索」后 {down} 秒内投球，比平时好抓得多。', { name, down: a.down }):
+      tr('{name}趴在地上了。点「继续探索」后 {down} 秒内投球，比平时好抓得多。', { name, down: a.down })) + '</p>':'')+
     (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
     (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
-    (a.coinsLost!=null?'<p class="gymLoss">落败扣款 <strong>−'+a.coinsLost+' 金币</strong></p>':'')+
-    (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
-  // The banner already tells the result, so remove it from the title; the badge has its own frame.
-  ui.querySelector('.battle-result h3').textContent=(badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title).replace(/ · (胜利|落败|平手|击退)(?= · |$)/,'')
+    (a.coinsLost!=null?'<p class="gymLoss">' + tr('落败扣款') + ' <strong>' + tr('−{coinsLost} 金币', { coinsLost: a.coinsLost }) + '</strong></p>':'')+
+    (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok',tr('继续探索'),'gold'),'battle-result')
+  ui.querySelector('.battle-result h3').textContent=title
   if (badge) ui.querySelector('.badge-award strong').textContent=badge
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
@@ -84,7 +87,7 @@ export function wildResult(a) {
     const segs=ceremony.barSegments(r.bar,r.levelled)
     li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
     li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
-    li.querySelector('.gainLine').textContent=r.evolved?'即将进化！':r.levelled?'等级提升！':''
+    li.querySelector('.gainLine').textContent=r.evolved?tr('即将进化！'):r.levelled?tr('等级提升！'):''
     li.querySelector('.gainAnnouncement').textContent=lines[i].join('。')
     li.classList.add('done')
     if (r.levelled) li.classList.add('levelled')
@@ -100,10 +103,10 @@ export function wildResult(a) {
   function label() {
     if (!$('ok')) return
     const animating=resultRun?.key===key
-    $('ok').textContent=animating?'快进 ›':pending().length?'继续 ›':'继续探索'
+    $('ok').textContent=animating?tr('快进 ›'):pending().length?tr('继续 ›'):tr('继续探索')
   }
   icons()
-  art.loadWild([a.key,...rows.flatMap(r=>[r.old,r.form])]).then(icons).catch(()=>toast('伙伴图像加载失败'))
+  art.loadWild([a.key,...rows.flatMap(r=>[r.old,r.form])]).then(icons).catch(()=>toast(tr('伙伴图像加载失败')))
   if (resultsAnimated.has(key) || reducedMotion() || !rows.length) finishAll()
   else animateRows()
   function animateRows() {

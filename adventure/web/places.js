@@ -585,7 +585,7 @@ export function sign(art,gate,clock) {
     rect(x-w,y-23+i,2*w,h,['#532d25','#f7d995','#ab5b30'][i])
   }
   for(let i=0;i<3;i++) rect(x-8+i*6,y-18,3,2,'#fff2a1')
-  if(gate.name.includes('渡')) {
+  if(gate.ferry) {
     const bob=Math.sin(clock*2)
     for(let j=0;j<8;j++) rect(x+14+j,y-6+j+bob,28-2*j,1,j<2?'#ffe195':'#8c482d')
     line(x+26,y-27+bob,x+26,y-7+bob,'#66341e',2)

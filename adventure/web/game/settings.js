@@ -1,10 +1,12 @@
 // Settings page of the field menu: sound, TV mode and leaving.
+import { tr } from '../i18n.js'
 import * as pad from '../pad.js'
 import { couchSeat, couchHost, $ } from './page.js'
 import { TV_LABEL, tvPref, setTv } from './tv_mode.js'
 import { enabled, audio, beep, music, setMusic } from './sound.js'
 import { engine } from './arena.js'
 import { reset } from './connection.js'
+import { languageRow, fillLanguages } from './language_choice.js'
 
 let prefsBox = null
 export function refreshPrefs() {
@@ -13,15 +15,19 @@ export function refreshPrefs() {
 function fillPrefs(box) {
   prefsBox = box
   const vol = Math.round(audio.getVolumes().master * 100)
-  if (!box.hasChildNodes()) box.innerHTML = '<h3>设置</h3><section class="prefGroup"><h4>声音</h4>' +
-    (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
-    '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
-    '</section><section class="prefGroup"><h4>显示</h4><div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>' +
-    '</section><section class="prefGroup"><h4>冒险</h4><div class="prefRow pref-exit"><span>返回标题画面</span><button id="prefLeave">返回标题</button></div>' +
-    '<section id="prefLeaveAsk" hidden><p>' + (couchSeat ? '结束本地双人冒险并返回标题？' : '结束冒险并返回标题？') +
-    '</p><div class="prefRow"><button id="prefLeaveCancel">取消</button><button id="prefLeaveConfirm">确认离开</button></div></section></section>'
+  if (!box.hasChildNodes()) box.innerHTML = '<h3>' + tr('设置') + '</h3><section class="prefGroup"><h4>' + tr('声音') + '</h4>' +
+    (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('音乐') + '</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? tr('开') : tr('关')) + '</button></div>') +
+    '<div class="prefRow"><span>' + tr('音量') + ' <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="' + tr('音量减小') +
+    '">－</button><button id="volUp" aria-label="' + tr('音量增大') + '">＋</button></div></section><section class="prefGroup"><h4>' + tr('显示') +
+    '</h4><div class="prefRow"><span>' + tr('电视模式') + '</span><button id="prefTv">' + TV_LABEL[tvPref()] +
+    '</button></div>' + (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('语言') + '</span>' + languageRow() + '</div>') +
+    '</section><section class="prefGroup"><h4>' + tr('冒险') + '</h4><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
+    '</span><button id="prefLeave">' + tr('返回标题') + '</button></div><section id="prefLeaveAsk" hidden><p>' +
+    (couchSeat ? tr('结束本地双人冒险并返回标题？') : tr('结束冒险并返回标题？')) + '</p><div class="prefRow"><button id="prefLeaveCancel">' + tr('取消') +
+    '</button><button id="prefLeaveConfirm">' + tr('确认离开') + '</button></div></section></section>'
+  fillLanguages(box)
   if ($('prefMusic')) {
-    $('prefMusic').textContent = enabled ? '开' : '关'
+    $('prefMusic').textContent = enabled ? tr('开') : tr('关')
     $('prefMusic').setAttribute('aria-pressed', enabled)
   }
   $('prefVolume').textContent = vol + '%'

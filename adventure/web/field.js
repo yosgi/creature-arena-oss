@@ -3,6 +3,7 @@
 // picture is world.js, which also owns region, map and camera; the modules here read those and
 // change them only through its functions.
 // game.js, couch.js and the tests import from this file only.
+import { tr, idOf } from './i18n.js'
 import * as life from './life.js'
 import {
   map, art, tile, index, region, requested, indoor, view, effects, ids, couchPos, couchAct, look,
@@ -16,7 +17,7 @@ import * as shopUi from './shop.js'
 import * as fishing from './fishing.js'
 import * as school from './school.js'
 import * as townUi from './town_games.js'
-import { noticeCue, fieldSfx } from './story_music.js'
+import { fieldSfx } from './story_music.js'
 import { createTitles } from './titles.js'
 import * as bay from './bay.js'
 import * as mounts from './mounts.js'
@@ -143,7 +144,7 @@ function changeRegion(z) {
     update(state,seat)
   }).catch(()=>{
     if(requested!==z || !$('atlas')) return
-    toast('地图载入中断，正在重试')
+    toast(tr('地图载入中断，正在重试'))
     setTimeout(()=>{if(requested===z && $('atlas')) changeRegion(z)},1800)
   })
 }
@@ -154,7 +155,7 @@ function updateLife(a) {
     updateFieldWallet(a)
   }
   $('counter').hidden=!a.counter
-  if(a.counter) $('counter').textContent=a.shopName||'商店'
+  if(a.counter) $('counter').textContent=a.shopName||tr('商店')
   $('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast
   $('journalQuick').hidden=!a.trip
   $('ui').classList.toggle('fishing',!!cast)
@@ -175,7 +176,7 @@ function updateLife(a) {
     }
   }
   if(sheet.open && $('wardrobe') && $('wardrobe').dataset.items!==shopUi.wardrobeKey(a)) updateWardrobe(a)
-  if($('invitation')) $('invitation').textContent=state.solo?'':a.invitation?'好友想休息到 '+a.invitation+' 点':'和好友选同一时间就能一起休息。'
+  if($('invitation')) $('invitation').textContent=state.solo?'':a.invitation?tr('好友想休息到 {invitation} 点', { invitation: a.invitation }):tr('和好友选同一时间就能一起休息。')
   if(!panel) {
     if(sheet.dataset.talk) {
       delete sheet.dataset.talk
@@ -189,7 +190,7 @@ function updateLife(a) {
   sheet.dataset.talk=panel.id
   if(!panel.message) beep(panel.offers||panel.goods?'shopBell':'talk',0,0,{voice:'person'})
   if(!panel.offers && !panel.goods){
-    storyDialogue('conversation',panel.name,panel.text,'')
+    storyDialogue('conversation',panel.name,panel.text,'',[],{who:idOf(panel)})
     return
   }
   $('sheetBody').innerHTML='<section id="conversation"><h3>'+panel.name+'</h3><p>'+panel.text+'</p></section>'
@@ -201,8 +202,9 @@ function updateLife(a) {
   }
   else if(panel.goods) {
     const [name,cost,description]=panel.goods
-    $('conversation').insertAdjacentHTML('beforeend','<div class="wares"><strong>'+name+'</strong><p>'+description+'</p>'+
-      '<small>剩余 '+a.coins+' 金币　'+panel.message+'</small><button class="gold" id="purchase">'+(a.coins<cost?'零钱不足':'购买 · '+cost+' 金币')+'</button></div>')
+    $('conversation').insertAdjacentHTML('beforeend','<div class="wares"><strong>' + name + '</strong><p>' + description + '</p><small>' +
+      tr('剩余 {coins} 金币　{message}', { coins: a.coins, message: panel.message }) + '</small><button class="gold" id="purchase">' +
+      (a.coins<cost?tr('零钱不足'):tr('购买 · {cost} 金币', { cost })) + '</button></div>')
     $('purchase').disabled=a.coins<cost
     $('purchase').onclick=()=>{ $('purchase').disabled=true; send('buy',panel.id) }
   }
@@ -216,8 +218,8 @@ function updateLife(a) {
 // Interaction state the picture needs (bindField in world.js).
 bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom, talk:()=>talkNow()})
 bindMenu([
-  ['bag','背包',backpack], ['wardrobe','衣柜',openWardrobe], ['team','队伍',openBook], ['journal','手记',guide],
-  ['map','地图',openMap], ['settings','设置',settings],
+  ['bag',tr('背包'),backpack], ['wardrobe',tr('衣柜'),openWardrobe], ['team',tr('队伍'),openBook], ['journal',tr('手记'),guide],
+  ['map',tr('地图'),openMap], ['settings',tr('设置'),settings],
 ])
 export function mount(ui, transmit, message, sound, icon, evolving) {
   // Interacting with someone or something dismisses the title card.
@@ -225,25 +227,24 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     toast:message,beep:sound,portrait:icon,evolve:evolving})
   keepReading()
   ui.classList.remove('story-talking')
-  ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button>'+
-    '<button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>菜单</button><button id="journalQuick" aria-haspopup="dialog" title="手记（J）" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>手记</button><div id="fieldWallet"><div id="fieldMoney"><span>金币</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="切换球"></button></div></div><section id="requestBar" hidden><span id="requestText"></span>'+
-    '<button class="gold" id="acceptTrip">接受<small class="keyHint">Y</small></button><button id="declineTrip">婉拒</button></section>'+
-    '<section id="wildJoinBar" hidden><button class="gold" id="joinWild">Y 加入战斗</button></section>'+
-    '<button id="reel" hidden></button>'+
-    '<button id="cutLine" hidden>剪线</button>'+
-    '<div class="stick" id="stick"><div></div></div>'+
-    // Action area at the lower right: one primary key (data-slot=primary) and at most one small
-    // secondary (data-slot=chip), placed by layoutActions.
-    '<section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid">'+
-    '<button id="sneak">潜行</button>'+
-    '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button>'+
-    '<button id="challenge" hidden><i></i><span>挑战</span></button>'+
-    '<button id="throwBall" hidden><i></i><span>投球</span></button></div></section>'+
-    '<figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="照片"></canvas></figure>'+
-    '<section id="storyDialogue" role="region" aria-label="剧情对话" hidden></section>'+
-    '<dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="菜单分页">'+
-    MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('')+
-    '</nav><div id="sheetBody"></div><button id="closeSheet">返回</button></dialog>'
+  ui.innerHTML='<div id="fieldNav"><button id="atlas"><canvas width="150" height="90"></canvas><span></span></button><button id="fieldMenu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>' +
+    tr('菜单') + '</button><button id="journalQuick" aria-haspopup="dialog" title="' + tr('手记（J）') +
+    '" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 3 5 3 2 4v14c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>' +
+    tr('手记') + '</button><div id="fieldWallet"><div id="fieldMoney"><span>' + tr('金币') +
+    '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
+    tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
+    '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
+    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('Y 加入战斗') +
+    '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
+    '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
+    tr('潜行') +
+    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="challenge" hidden><i></i><span>' +
+    tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
+    '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
+    '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
+    '" hidden></section><dialog id="fieldSheet"><nav id="fieldMenuTabs" aria-label="' + tr('菜单分页') + '">' +
+    MENU_PAGES.map(([id,label])=>'<button data-menu-page="'+id+'">'+label+'</button>').join('') +
+    '</nav><div id="sheetBody"></div><button id="closeSheet">' + tr('返回') + '</button></dialog>'
   $('counter').onclick=()=>send('interact','counter')
   $('fieldMenu').onclick=()=>openMenu()
   $('journalQuick').onclick=()=>openMenu('journal')
@@ -329,14 +330,15 @@ export function update(s,me) {
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
-    $('joinWild').textContent='加入战斗 · '+nearbyBattle.name
+    $('joinWild').textContent=tr('加入战斗 · {name}', { name: nearbyBattle.name })
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
-    toast(a.notice[1].startsWith('同伴邀请你')?townUi.keyed(a.notice[1]):a.notice[1])
-    beep(noticeCue(a.notice[1]))
+    const [,text,cue]=a.notice
+    toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
+    beep(cue==='invitation'?'notice':cue||'notice')
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
   // The friend's fainted targets come last: a controller cannot change target, and they must not
@@ -361,10 +363,10 @@ export function update(s,me) {
     throwIcon.innerHTML=shopUi.itemIcon(balls.kind,index)
   }
   $('sneak').setAttribute('aria-pressed',p.sneak)
-  $('sneak').textContent=p.sneak?'潜行中':'潜行'
+  $('sneak').textContent=p.sneak?tr('潜行中'):tr('潜行')
   $('sneak').hidden=!!p.ride && !mounts.onLand(p)
-  $('wildFocus').textContent=empty && target && !down?map.names[target[1]]+' Lv.'+target[6]+' · 没球了':
-    empty && down && target[12]?map.names[target[1]]+' · 趴下了\n精灵球用完了':catchLabel(target,p)
+  $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
+    empty && down && target[12]?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)
@@ -402,7 +404,7 @@ export function update(s,me) {
         reward({key,coins,boxed,fresh,level,shiny,count,rare,rarity})
         beep('caught')
       } else {
-        toast(map.names[key]+(stillDown?' 挣脱了！再投一次':' 挣脱了！先对战'))
+        toast(stillDown?tr('{name} 挣脱了！再投一次', { name: map.names[key] }):tr('{name} 挣脱了！先对战', { name: map.names[key] }))
         beep('escaped')
       }
     },915)
@@ -506,18 +508,17 @@ function tripUpdate(a){
         return b
       })
       if(point.speech){
-        const advice=point.text.split('\n').find(line=>line.startsWith('首发'))
-        const terms=[advice,point.id==='afeng'?'':'馆主战无法撤退。落败会扣除一半金币。'].filter(Boolean).join('\n')
-        const speech=terms?[...point.speech,['对战信息',terms]]:point.speech
-        storyDialogue('point',point.title,speech,point.form,buttons,{optional:true})
+        const terms=[point.advice,point.id==='afeng'?'':tr('馆主战无法撤退。落败会扣除一半金币。')].filter(Boolean).join('\n')
+        const speech=terms?[...point.speech,[tr('对战信息'),terms]]:point.speech
+        storyDialogue('point',point.title,speech,point.form,buttons,{optional:true,who:idOf(point,point.title)})
       }else if(kind==='story'||kind==='hook'){
-        storyDialogue('point',point.title,point.text,point.form,buttons)
+        storyDialogue('point',point.title,point.text,point.form,buttons,{who:idOf(point,point.title)})
       }else{
         $('sheetBody').innerHTML='<section id="point"><small>'+tags[index.spots[point.id].kind]+'　·　'+title(region)+'</small>'+
           (point.form?imageTag(point.form):'')+'<h3>'+point.title+'</h3>'+
           (point.level?'<strong>'+map.forms[point.form]+'　Lv.'+point.level+'</strong>':'')+
           '<p style="white-space:pre-line">'+esc(point.text)+'</p>'+
-          (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">馆主战无法撤退。落败会扣除一半金币。</p>':'')+
+          (index.spots[point.id].kind==='gym' && point.id!=='afeng' && point.buttons.some(([cmd])=>cmd==='fight'||cmd==='coop')?'<p class="gymMatchRule">' + tr('馆主战无法撤退。落败会扣除一半金币。') + '</p>':'')+
           '<div class="pointButtons"></div></section>'
         $('point').lastChild.append(...buttons)
         fillIcons()
@@ -534,8 +535,9 @@ function tripUpdate(a){
   if(v){
     const incoming=v.host!==seat
     $('acceptTrip').hidden=!incoming
-    $('declineTrip').textContent=incoming?'婉拒':'取消'
-    $('requestText').textContent=(incoming?'邀请 · ':'等待回应 · ')+v.name+' '+v.left+'s'
+    $('declineTrip').classList.toggle('cancel',!incoming)
+    $('declineTrip').textContent=incoming?tr('婉拒'):tr('取消')
+    $('requestText').textContent=(incoming?tr('邀请'):tr('等待回应'))+' · '+v.name+' '+v.left+'s'
     $('acceptTrip').onclick=()=>send('reply',[v.ticket,true])
     $('declineTrip').onclick=()=>send('reply',[v.ticket,false])
   }

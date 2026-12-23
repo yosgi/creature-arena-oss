@@ -2,6 +2,7 @@
 // screens) are drawn every frame. The origin is the ground in the middle of the door (u =
 // col*24+12, v = row*24+21), like prop in world/props.js. Homes and shops reuse the painted houses with
 // new colours and signs; the clock tower, glass tower, greenhouse, stages and rides are drawn here.
+import { tr } from './i18n.js'
 const PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf'
 const mod=(a,b)=>((a%b)+b)%b
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
@@ -60,22 +61,22 @@ function awning(art,x,y,w,a,b) {
   art.rect(x-w/2,y-2,w,2,DARK)
 }
 const pot=(art,x,y,colors)=>{ art.rect(x-5,y-7,10,8,DARK); art.rect(x-4,y-6,8,7,'#c07a55'); for(let k=0;k<5;k++) { art.oval(x-5+k*2.6,y-9-(k%2)*3,2.8,2.6,'#4f8f56'); art.oval(x-5+k*2.6,y-11-(k%2)*3,1.8,1.8,colors[k%colors.length]) } }
-function innSign(art,g) { board(art,g,0,-46,'红叶旅馆'); awning(art,0,-31,40,'#c8553a',CREAM); pot(art,-30,3,['#ff8f9c','#fff']); pot(art,30,3,['#ffd66b','#fff']) }
-function breadSign(art,g) { board(art,g,0,-47,'枫糖面包店','#8a4a22'); awning(art,0,-32,60,'#e59a3c',CREAM)
+function innSign(art,g) { board(art,g,0,-46,tr('红叶旅馆')); awning(art,0,-31,40,'#c8553a',CREAM); pot(art,-30,3,['#ff8f9c','#fff']); pot(art,30,3,['#ffd66b','#fff']) }
+function breadSign(art,g) { board(art,g,0,-47,tr('枫糖面包店'),'#8a4a22'); awning(art,0,-32,60,'#e59a3c',CREAM)
   art.oval(38,-72,13,9,DARK); art.oval(38,-73,12,8,'#e7a24a'); for(const k of [-6,0,6]) art.line(38+k-2,-78,38+k+2,-69,'#9a5a24',1.6) }
-function teaSign(art,g) { board(art,g,0,-45,'老茶屋','#3f6b4a'); for(let k=0;k<5;k++) art.rect(-20+k*8,-30,7,12,k%2?'#4f8f6a':'#3f7a58'); g.fillStyle=CREAM; g.font='bold 8px system-ui'; g.fillText('茶',0,-20)
+function teaSign(art,g) { board(art,g,0,-45,tr('老茶屋'),'#3f6b4a'); for(let k=0;k<5;k++) art.rect(-20+k*8,-30,7,12,k%2?'#4f8f6a':'#3f7a58'); g.fillStyle=CREAM; g.font='bold 8px system-ui'; g.fillText(tr('茶'),0,-20)
   art.oval(-36,-4,9,7,DARK); art.oval(-36,-5,8,6,'#6b8f7a'); art.line(-28,-7,-23,-11,'#6b8f7a',3); art.rect(-38,-13,4,3,DARK) }
-function candySign(art,g) { board(art,g,0,-46,'糖果屋','#d94f7c'); awning(art,0,-31,54,'#ff9fbd','#fffaf4')
+function candySign(art,g) { board(art,g,0,-46,tr('糖果屋'),'#d94f7c'); awning(art,0,-31,54,'#ff9fbd','#fffaf4')
   for(const s of [-1,1]) { for(let k=0;k<9;k++) art.rect(s*33-2.5,-k*4-3,5,4,k%2?'#fff':'#e2467a'); art.oval(s*33,-41,8,8,DARK); art.oval(s*33,-41,7,7,s>0?'#8fd9e8':'#ffd36b'); g.strokeStyle='#fff'; g.lineWidth=1.6; g.beginPath(); for(let a=0;a<9;a+=.3) g.lineTo(s*33+Math.cos(a)*a*.7,-41+Math.sin(a)*a*.7); g.stroke() } }
-function postSign(art,g) { board(art,g,0,-45,'邮局','#8a2a2a'); art.rect(26,-22,16,24,DARK); art.rect(27,-21,14,22,'#d9493c'); art.oval(34,-21,7,4,'#ef6a55'); art.rect(29,-14,10,2,DARK); art.rect(30,-9,8,5,CREAM)
+function postSign(art,g) { board(art,g,0,-45,tr('邮局'),'#8a2a2a'); art.rect(26,-22,16,24,DARK); art.rect(27,-21,14,22,'#d9493c'); art.oval(34,-21,7,4,'#ef6a55'); art.rect(29,-14,10,2,DARK); art.rect(30,-9,8,5,CREAM)
   art.rect(-44,-66,20,14,DARK); art.rect(-43,-65,18,12,CREAM); art.line(-43,-65,-34,-58,'#c23a34',1.4); art.line(-25,-65,-34,-58,'#c23a34',1.4) }
-function flowerSign(art,g) { board(art,g,0,-45,'花店','#b5517a'); awning(art,0,-31,50,'#f29ab8',CREAM); for(let k=0;k<26;k++) { const x=-46+noise(k,1)*92, y=-88+noise(k,2)*34+Math.abs(x)*.32; art.oval(x,y+1,3.6,3,'#4f8f56'); art.oval(x,y-1,2.3,2.3,['#ff8f9c','#ffd66b','#fff4e4','#c79be8'][k%4]) } for(const x of [-38,-27,27,38]) pot(art,x,3,['#ff8f9c','#fff','#ffd66b','#c79be8']) }
-function starSign(art,g) { board(art,g,0,-44,'观星台','#2f3a72','#fff6c0'); art.line(24,-100,46,-116,DARK,8); art.line(24,-100,46,-116,'#c9d4ea',5); art.oval(47,-117,4,5,'#8fd0f0') }
-function lanternSign(art,g) { board(art,g,0,-46,'灯笼铺','#7a2a22'); for(let k=-2;k<=2;k++) { const x=k*20, y=-36+Math.abs(k)*3; if(!k) continue; art.line(x,y-6,x,y,DARK,1); art.oval(x,y+6,6.4,7.4,DARK); art.oval(x,y+6,5.4,6.4,['#ff9b4a','#ffc85a','#ff7f6b','#ffd98a'][k+2]||'#ff9b4a'); art.rect(x-3,y-1,6,2,GOLD); art.rect(x-2,y+13,1,4,'#e2563f') } }
-function toySign(art,g) { board(art,g,0,-46,'玩具店','#2f6f9a'); awning(art,0,-31,54,'#4fa3cf','#ffd36b')
+function flowerSign(art,g) { board(art,g,0,-45,tr('花店'),'#b5517a'); awning(art,0,-31,50,'#f29ab8',CREAM); for(let k=0;k<26;k++) { const x=-46+noise(k,1)*92, y=-88+noise(k,2)*34+Math.abs(x)*.32; art.oval(x,y+1,3.6,3,'#4f8f56'); art.oval(x,y-1,2.3,2.3,['#ff8f9c','#ffd66b','#fff4e4','#c79be8'][k%4]) } for(const x of [-38,-27,27,38]) pot(art,x,3,['#ff8f9c','#fff','#ffd66b','#c79be8']) }
+function starSign(art,g) { board(art,g,0,-44,tr('观星台'),'#2f3a72','#fff6c0'); art.line(24,-100,46,-116,DARK,8); art.line(24,-100,46,-116,'#c9d4ea',5); art.oval(47,-117,4,5,'#8fd0f0') }
+function lanternSign(art,g) { board(art,g,0,-46,tr('灯笼铺'),'#7a2a22'); for(let k=-2;k<=2;k++) { const x=k*20, y=-36+Math.abs(k)*3; if(!k) continue; art.line(x,y-6,x,y,DARK,1); art.oval(x,y+6,6.4,7.4,DARK); art.oval(x,y+6,5.4,6.4,['#ff9b4a','#ffc85a','#ff7f6b','#ffd98a'][k+2]||'#ff9b4a'); art.rect(x-3,y-1,6,2,GOLD); art.rect(x-2,y+13,1,4,'#e2563f') } }
+function toySign(art,g) { board(art,g,0,-46,tr('玩具店'),'#2f6f9a'); awning(art,0,-31,54,'#4fa3cf','#ffd36b')
   for(const [x,y,c] of [[-40,2,'#e2563f'],[-30,2,'#f2c14e'],[-35,-7,'#3f9a94']]) { art.rect(x-5,y-10,10,10,DARK); art.rect(x-4,y-9,8,8,c); art.rect(x-4,y-9,8,2,'#ffffff66') }
   art.oval(34,-10,9,6,'#8a5a3a'); art.oval(41,-17,5,5,'#8a5a3a'); art.oval(34,-11,8,5,'#d9a06a'); art.oval(41,-18,4,4,'#d9a06a'); g.strokeStyle='#e2563f'; g.lineWidth=2.4; g.beginPath(); g.arc(35,-18,20,.6,2.4); g.stroke() }
-function depotSign(art,g) { board(art,g,0,-45,'送货站','#31507a'); for(const [x,y,w] of [[34,3,15],[46,3,12],[37,-10,12],[-36,3,14]]) { art.rect(x-w/2-1,y-w*.8-1,w+2,w*.8+2,DARK); art.rect(x-w/2,y-w*.8,w,w*.8,'#d19a5e'); art.rect(x-1.5,y-w*.8,3,w*.8,'#4fa3cf') } }
+function depotSign(art,g) { board(art,g,0,-45,tr('送货站'),'#31507a'); for(const [x,y,w] of [[34,3,15],[46,3,12],[37,-10,12],[-36,3,14]]) { art.rect(x-w/2-1,y-w*.8-1,w+2,w*.8+2,DARK); art.rect(x-w/2,y-w*.8,w,w*.8,'#d19a5e'); art.rect(x-1.5,y-w*.8,3,w*.8,'#4fa3cf') } }
 
 function flats(art,g) {
   const {rect,oval}=art
@@ -102,7 +103,7 @@ function clockTower(art,g) {
   g.fillStyle=DARK; g.beginPath(); g.moveTo(-34,-148); g.lineTo(0,-178); g.lineTo(34,-148); g.fill(); g.fillStyle='#3f7a86'; g.beginPath(); g.moveTo(-30,-149); g.lineTo(0,-175); g.lineTo(30,-149); g.fill()
   g.fillStyle='#5fa3ad'; g.beginPath(); g.moveTo(-30,-149); g.lineTo(0,-175); g.lineTo(-6,-149); g.fill()
   rect(-10,-15,20,16,DARK); rect(-8,-13,16,14,'#6b4131'); oval(5,-5,1,1,GOLD)
-  board(art,g,0,-76,'枫桥','#7a2a22'); oval(0,-131,15,15,DARK); oval(0,-131,13.4,13.4,'#fffaf0'); for(let k=0;k<12;k++) { const a=k*PI/6; rect(Math.cos(a)*11-.7,-131+Math.sin(a)*11-.7,1.6,1.6,'#b0523c') }
+  board(art,g,0,-76,tr('枫桥'),'#7a2a22'); oval(0,-131,15,15,DARK); oval(0,-131,13.4,13.4,'#fffaf0'); for(let k=0;k<12;k++) { const a=k*PI/6; rect(Math.cos(a)*11-.7,-131+Math.sin(a)*11-.7,1.6,1.6,'#b0523c') }
   line(0,-178,0,-188,DARK,2); rect(0,-188,10,6,'#e2563f')
 }
 function greenhouse(art,g) {
@@ -113,7 +114,7 @@ function greenhouse(art,g) {
   g.fillStyle=DARK; g.beginPath(); g.moveTo(-62,-59); g.quadraticCurveTo(0,-122,62,-59); g.fill(); g.fillStyle='#bfeee2'; g.beginPath(); g.moveTo(-58,-61); g.quadraticCurveTo(0,-117,58,-61); g.fill()
   for(let k=-3;k<=3;k++) { g.strokeStyle='#f4fbf8'; g.lineWidth=2; g.beginPath(); g.moveTo(k*16,-61); g.quadraticCurveTo(k*11,-82,k*2,-89); g.stroke() }
   g.fillStyle='#ffffff66'; g.beginPath(); g.moveTo(-40,-64); g.lineTo(-20,-82); g.lineTo(-10,-84); g.lineTo(-28,-64); g.fill()
-  rect(-13,-32,26,33,DARK); rect(-11,-30,22,31,'#f4fbf8'); rect(-9,-28,8,27,'#a9ddd2'); rect(1,-28,8,27,'#a9ddd2'); board(art,g,0,-52,'玻璃温室','#3f8a6a')
+  rect(-13,-32,26,33,DARK); rect(-11,-30,22,31,'#f4fbf8'); rect(-9,-28,8,27,'#a9ddd2'); rect(1,-28,8,27,'#a9ddd2'); board(art,g,0,-52,tr('玻璃温室'),'#3f8a6a')
 }
 function stage(art,g) {
   const {rect,oval}=art
@@ -121,7 +122,7 @@ function stage(art,g) {
   for(const s of [-1,1]) { g.fillStyle='#c94a68'; g.beginPath(); g.moveTo(s*60,-92); g.quadraticCurveTo(s*30,-70,s*48,-14); g.lineTo(s*60,-14); g.fill(); rect(s*49-3,-52,6,3,GOLD) }
   for(let k=0;k<7;k++) { oval(-51+k*17,-88,9.5,9,DARK); oval(-51+k*17,-89,8.5,8,k%2?'#f2c14e':'#e2563f') }
   rect(-66,-18,132,20,DARK); rect(-64,-16,128,8,'#e0b27a'); rect(-64,-8,128,9,'#a56a45'); for(let k=0;k<11;k++) { oval(-58+k*11.6,-4,2.4,2.4,DARK); oval(-58+k*11.6,-4,1.7,1.7,'#fff3b0') }
-  rect(-52,-114,104,20,DARK); rect(-50,-112,100,16,'#ffd36b'); g.fillStyle='#9b2f28'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText('最可爱伙伴大赛',0,-100)
+  rect(-52,-114,104,20,DARK); rect(-50,-112,100,16,'#ffd36b'); g.fillStyle='#9b2f28'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText(tr('最可爱伙伴大赛'),0,-100)
   for(const s of [-1,1]) { g.fillStyle='#ff7f94'; g.beginPath(); g.arc(s*58,-106,6,0,7); g.fill() }
 }
 function wheelBase(art) {
@@ -179,7 +180,7 @@ function sproutTower(art,g) {
   // Logo: two sprouting leaves.
   const leaf=(s)=>{ g.fillStyle=s>0?'#57b79c':'#7fd0a4'; g.beginPath(); g.moveTo(0,-128); g.quadraticCurveTo(s*4,-150,s*21,-148); g.quadraticCurveTo(s*20,-131,0,-128); g.fill() }
   oval(0,-136,28,25,'#4f7f86'); oval(0,-136,26.4,23.4,'#ffffff'); leaf(-1); leaf(1); line(0,-129,0,-120,'#57b79c',3)
-  slab(-46,-72,92,17,5,'#4f7f86'); slab(-45,-71,90,15,4,'#57b79c'); g.fillStyle='#fff'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText('晨 芽 生 物',0,-59.5)
+  slab(-46,-72,92,17,5,'#4f7f86'); slab(-45,-71,90,15,4,'#57b79c'); g.fillStyle='#fff'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText(tr('晨 芽 生 物'),0,-59.5)
   for(const s of [-1,1]) { rect(s*70-7,-9,14,11,'#4f7f86'); rect(s*70-6,-8,12,9,'#f3faf8'); rect(s*70-1,-16,2,8,'#7a5a3a'); oval(s*70,-23,11,11,'#3f8a66'); oval(s*70-2,-26,7.6,7,'#6fc08a') }
 }
 

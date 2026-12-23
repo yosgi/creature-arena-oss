@@ -21,6 +21,7 @@
 // self-service counter is primary only right in front of it. Invitations from a friend never use
 // this area: they are answered on their own bar, or with Y.
 
+import { tr } from './i18n.js'
 export const KEEP_ACTION = 12
 export const TIER_BONUS = [24, 12, 0]
 
@@ -101,36 +102,40 @@ export function offerText(detail, extra = {}) {
 // Verb, icon, outline shape and colour by offer kind (see promptNear in field/nearby.js). People and creatures
 // are outlined along their sprite; objects get a thin ring at their base.
 export const OFFER_KINDS = {
-  talk: { verb: '对话', icon: 'talk', shape: 'person', color: 'talk' },
-  spot: { verb: '查看', icon: 'look', shape: 'ring', color: 'talk' },
-  sign: { verb: '查看', icon: 'look', shape: 'tile', color: 'talk' },
-  inspect: { verb: '查看', icon: 'look', shape: 'desk', color: 'item' },
-  furniture: { verb: '查看', icon: 'look', shape: 'furniture', color: 'item' },
-  door: { verb: '进门', icon: 'door', shape: 'tile', color: 'item' },
+  talk: { verb: tr('对话'), icon: 'talk', shape: 'person', color: 'talk' },
+  spot: { verb: tr('查看'), icon: 'look', shape: 'ring', color: 'talk' },
+  sign: { verb: tr('查看'), icon: 'look', shape: 'tile', color: 'talk' },
+  inspect: { verb: tr('查看'), icon: 'look', shape: 'desk', color: 'item' },
+  furniture: { verb: tr('查看'), icon: 'look', shape: 'furniture', color: 'item' },
+  door: { verb: tr('进门'), icon: 'door', shape: 'tile', color: 'item' },
   gym: { verb: '', icon: 'pick', shape: 'ring', color: 'item' },
-  apprentice: { verb: '对话', icon: 'talk', shape: 'ring', color: 'talk' },
-  route: { verb: '前往', icon: 'door', shape: 'ring', color: 'item' },
-  glint: { verb: '调查', icon: 'pick', shape: 'ring', color: 'item' },
-  tree: { verb: '摇树', icon: 'tree', shape: 'prop', color: 'item' },
-  rock: { verb: '翻找', icon: 'pick', shape: 'prop', color: 'item' },
-  fish: { verb: '钓鱼', icon: 'fish', shape: 'tile', color: 'item' },
-  lava: { verb: '查看', icon: 'look', shape: 'tile', color: 'item' },
+  apprentice: { verb: tr('对话'), icon: 'talk', shape: 'ring', color: 'talk' },
+  route: { verb: tr('前往'), icon: 'door', shape: 'ring', color: 'item' },
+  glint: { verb: tr('调查'), icon: 'pick', shape: 'ring', color: 'item' },
+  tree: { verb: tr('摇树'), icon: 'tree', shape: 'prop', color: 'item' },
+  rock: { verb: tr('翻找'), icon: 'pick', shape: 'prop', color: 'item' },
+  fish: { verb: tr('钓鱼'), icon: 'fish', shape: 'tile', color: 'item' },
+  lava: { verb: tr('查看'), icon: 'look', shape: 'tile', color: 'item' },
   skill: { verb: '', icon: 'skill', shape: 'obstacle', color: 'item' },
 }
 // Story spot button. A label that already contains a verb is split into verb and object, so the
 // button never reads "inspect look at footprints".
+const HAN = /[\u3400-\u9fff]/
 export function spotPrompt(label) {
   const talk = /^和(.+)说话$/.exec(label), seen = /^(?:查看|看看)(.+)$/.exec(label), go = /^去(.+)看看$/.exec(label)
-  if (talk) return { verb: '对话', detail: talk[1], icon: 'talk' }
-  if (seen) return { verb: '查看', detail: seen[1] }
-  if (go) return { verb: '查看', detail: go[1] }
+  if (talk) return { verb: tr('对话'), detail: talk[1], icon: 'talk' }
+  if (seen) return { verb: tr('查看'), detail: seen[1] }
+  if (go) return { verb: tr('查看'), detail: go[1] }
   const own = /^(.+?) · (.+)$/.exec(label)   // "Brush · Hazefox": the label brings its own verb
-  return own ? { verb: own[1], detail: own[2] } : { detail: label }
+  if (own) return { verb: own[1], detail: own[2] }
+  // A translated label is a whole phrase, such as "Talk to Mia".
+  return HAN.test(label) || !label ? { detail: label } : { verb: label, detail: '' }
 }
 // Overhead key prompt: verb and object, separated by a newline; the second part is drawn smaller
 // and dimmer. Anything longer would cover the character, so it is ellipsized.
 const clip = (text, n) => { const s = [...text.replace(/\s+/g, ' ').trim()]; return s.length > n ? s.slice(0, n - 1).join('') + '…' : s.join('') }
-export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, 10) + (detail.trim() ? '\n' + clip(detail, 8) : '')
+const wide = text => (HAN.test(text) ? 1 : 2.4) // Latin letters are narrower than Chinese characters
+export const overhead = (key, verb, detail = '') => key + ' ' + clip(verb, Math.round(10 * wide(verb))) + (detail.trim() ? '\n' + clip(detail, Math.round(8 * wide(detail))) : '')
 export function drawOverhead(c, text, x, y, color, size) {
   const [main, detail = ''] = text.split('\n'), big = 'bold ' + size + 'px system-ui', small = Math.round(size * .86) + 'px system-ui'
   c.font = big

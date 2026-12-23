@@ -3,6 +3,7 @@
 // a few sounds only; progress is in trip.school. world.js calls draw before characters and overlay
 // after lighting; static parts are baked once. Scenes start on the local clock when their server id
 // first appears, so they do not stutter, and both halves of a merged view read the same instant.
+import { tr } from './i18n.js'
 import {drawEmote,EMOTES} from './emotes.js'
 export const ROOM='room.old_school'
 const T=24, INK='#2b2033'
@@ -74,7 +75,7 @@ function label(c,text,x,y,size,color,alpha=1) {
   c.strokeStyle='#221736';c.lineWidth=Math.max(1.3,size/6);c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y)
   c.restore()
 }
-const giggle=(c,x,y,s,n=3)=>{ for(let k=0;k<n;k++) { const a=(s*1.3+k/n)%1; label(c,'嘻',x+Math.sin(k*4+a*3)*15,y-a*24,10,'#f0d8ff',Math.sin(a*Math.PI)) } }
+const giggle=(c,x,y,s,n=3)=>{ for(let k=0;k<n;k++) { const a=(s*1.3+k/n)%1; label(c,tr('嘻'),x+Math.sin(k*4+a*3)*15,y-a*24,10,'#f0d8ff',Math.sin(a*Math.PI)) } }
 function hearts(c,x,y,s,t) { for(let k=0;k<3;k++) { const a=(s*.55+k/3)%1;c.save();c.globalAlpha=Math.sin(a*Math.PI);c.translate(x+Math.sin(k*2.4+a*2)*17,y-a*20);c.scale(.8,.8);drawEmote(c,EMOTES.heart,0,0,t,0);c.restore() } }
 function stars({rect},x,y,t) { for(let k=0;k<4;k++) { const a=t*4+k*1.57;rect(x+Math.cos(a)*13-1,y+Math.sin(a)*4-1,3,3,k%2?'#ffe27a':'#fff8d0') } }
 function puff({oval},x,y,k,color='#d9cdbb') { for(let n=0;n<8;n++) { const a=n*.785+.3;oval(x+Math.cos(a)*(4+22*k),y-6+Math.sin(a)*(3+10*k)-k*8,(1-k)*6+.5,(1-k)*5+.5,color) } }
@@ -127,7 +128,7 @@ function facade(A) {
     o(-3.5,-11,1.4,1.4,'#f0cf77');o(3.5,-11,1.4,1.4,'#f0cf77')
     for(const x of [-26,22]) { r(x,-38,5,44,INK);r(x+1,-37,3,42,'#8c6d5a') }
     for(let j=0;j<9;j++) { r(-32-j*.6,-46+j,64+j*1.2,1,j>7?INK:j%3?'#48657a':'#7f9cae') }
-    c.save();c.translate(0,-51);c.rotate(-.05);r(-27,-6,54,12,INK);r(-26,-5,52,10,'#d9bf8f');c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.fillText('松针小学',0,3);c.restore()
+    c.save();c.translate(0,-51);c.rotate(-.05);r(-27,-6,54,12,INK);r(-26,-5,52,10,'#d9bf8f');c.fillStyle='#4a3340';c.font='bold 8px "PingFang SC",system-ui';c.textAlign='center';c.fillText(tr('松针小学'),0,3);c.restore()
     r(-22,4,44,5,'#8d8794');r(-22,4,44,1,'#c3bdc6')
     // Ivy and grass along the wall.
     for(let k=0;k<46;k++) { const y=2-rnd(k)*76, x=-105+rnd(k+90)*22*(1-(-y)/110);o(x,y,3.4,2.8,['#4d7a45','#639452','#3f6a42'][k%3]) }
@@ -276,7 +277,7 @@ export function room(A) {
     }
     for(let k=0;k<6;k++) { r(36*T+k*8,34,2,5,'#7a5b45');if(k===3) { o(36*T+k*8+1,39,6,3,'#d9b24c');r(36*T+k*8-2,34,7,5,'#e7c766') } }
     // Door frames and class signs.
-    for(const [x,name] of [[10,'一年级'],[22,'储物'],[27,'音乐'],[37,'最后']]) {
+    for(const [x,name] of [[10,tr('一年级')],[22,tr('储物')],[27,tr('音乐')],[37,tr('最后')]]) {
       r(x*T-3,6*T,4,48,INK);r(x*T+23,6*T,4,48,INK);r(x*T-2,6*T,2,48,'#a77f55');r(x*T+24,6*T,2,48,'#a77f55')
       r(x*T-6,6*T-9,36,10,INK);r(x*T-5,6*T-8,34,8,'#e9d9ae');c.fillStyle='#4a3340';c.font='bold 7px "PingFang SC",system-ui';c.textAlign='center';c.fillText(name,x*T+12,6*T-1.5)
     }
@@ -320,7 +321,7 @@ function chalk(A,c,S,t,leaving) {
   const text=(s,u,v,size=7,align='left',color='#eef5e8')=>{ c.fillStyle=color;c.font=size+'px "PingFang SC","Microsoft YaHei",system-ui';c.textAlign=align;c.fillText(s,u,v) }
   c.save();c.beginPath();c.rect(x,y,101,26);c.clip()
   if(S.stage==='together') {
-    const full='出去玩了，明天回来', n=leaving==null?full.length:Math.floor(clamp((leaving-.5)/1.9)*full.length)
+    const full=tr('出去玩了，明天回来'), n=leaving==null?full.length:Math.floor(clamp((leaving-.5)/1.9)*full.length)
     text(full.slice(0,n),x+5,y+16,8)
     if(n===full.length) { c.strokeStyle='#d6a4ff';c.lineWidth=1.2;c.beginPath();c.arc(x+88,y+13,7,0,7);c.stroke();A.rect(x+85,y+10,1.5,2,'#d6a4ff');A.rect(x+90,y+10,1.5,2,'#d6a4ff');A.rect(x+86,y+15,5,1,'#d6a4ff');A.rect(x+89,y+15,2,4,'#ff8fa0') }
   } else if(S.stage==='stay') {
@@ -328,12 +329,12 @@ function chalk(A,c,S,t,leaving) {
     const kid=(u,k,color,legs=true)=>{ c.strokeStyle=color;c.lineWidth=1.1;c.beginPath();c.arc(u,y+9,3*k,0,7);c.moveTo(u,y+9+3*k);c.lineTo(u,y+17);if(legs) { c.moveTo(u-3,y+22);c.lineTo(u,y+17);c.lineTo(u+3,y+22) } c.moveTo(u-4,y+14);c.lineTo(u+4,y+13);c.stroke() }
     if(n===0) for(let k=0;k<6;k++) kid(x+12+k*15,1,['#f3e7a8','#a8dcf0','#f4b8c4','#c4eab0','#ffd0a0','#d6a4ff'][k],k!==5)
     else if(n===1) { kid(x+32,1.9,'#a8dcf0');kid(x+66,.9,'#f3e7a8') }
-    else if(n===2) for(let k=0;k<6;k++) text('十',x+4+k*14,y+20-k*.6,7+k*1.6,'left',k%2?'#f3e7a8':'#eef5e8')
-    else if(n===3) { c.strokeStyle='#d6a4ff';c.lineWidth=1.3;c.beginPath();c.ellipse(x+24,y+17,13,7,0,0,7);c.moveTo(x+14,y+12);c.lineTo(x+13,y+5);c.lineTo(x+19,y+10);c.stroke();text('Zz',x+38,y+10,7,'left','#a8dcf0');text('别擦，它在装睡',x+48,y+21,7) }
-    else { text('今天赢了',x+8,y+17,8);text('三',x+48,y+20,15,'left','#f3e7a8');text('局',x+70,y+17,8) }
+    else if(n===2) for(let k=0;k<6;k++) text(tr('十'),x+4+k*14,y+20-k*.6,7+k*1.6,'left',k%2?'#f3e7a8':'#eef5e8')
+    else if(n===3) { c.strokeStyle='#d6a4ff';c.lineWidth=1.3;c.beginPath();c.ellipse(x+24,y+17,13,7,0,0,7);c.moveTo(x+14,y+12);c.lineTo(x+13,y+5);c.lineTo(x+19,y+10);c.stroke();text('Zz',x+38,y+10,7,'left','#a8dcf0');text(tr('别擦，它在装睡'),x+48,y+21,7) }
+    else { text(tr('今天赢了'),x+8,y+17,8);text(tr('三'),x+48,y+20,15,'left','#f3e7a8');text(tr('局'),x+70,y+17,8) }
   } else {
     // The words left on graduation day, and the line it added itself.
-    text('阿影，我们毕业啦。',x+4,y+8,6.4,'left','#eef5e8b0');text('你藏得最好，我们认输。',x+4,y+15,6.4,'left','#eef5e8b0')
+    text(tr('阿影，我们毕业啦。'),x+4,y+8,6.4,'left','#eef5e8b0');text(tr('你藏得最好，我们认输。'),x+4,y+15,6.4,'left','#eef5e8b0')
     c.strokeStyle='#d6a4ffcc';c.lineWidth=.8;c.beginPath();for(let k=0;k<16;k++) { const u=x+4+(k%16)*6;for(let q=0;q<4;q++) { c.moveTo(u+q*1.1,y+18);c.lineTo(u+q*1.1,y+24) } c.moveTo(u-1,y+23);c.lineTo(u+4.4,y+19) } c.stroke()
   }
   c.restore()
@@ -423,7 +424,7 @@ function theft(A,c,objects,S,q,s,pos,t,ids) {
   else if(s<2.4) { const k=between(s,1.7,2.3);objects.push([p[1]+3,()=>{ blob(A,c,p[0]+20,p[1]+4,t,1.1-k*.8);ghost(A,c,ids,p[0]+20,p[1]+4,'grin',t,{sy:.1+k*.9,sx:1.5-k*.5,book:k>.6}) }]) }
   else if(s<4.4) objects.push([p[1]+3,()=>ghost(A,c,ids,p[0]+20,p[1]+4,s<3.6?'tongue':'laugh',t,{book:true,lift:Math.abs(Math.sin(s*7))*5,scale:1.12})])
   else if(s<5.6) { const k=ease(between(s,4.4,5.5)),x=mix(p[0]+20,dx,k),y=mix(p[1]+4,dy,k);objects.push([y+1,()=>{ for(let n=1;n<4;n++) A.oval(x+(p[0]+20-dx)*n*.05,y+(p[1]+4-dy)*n*.05,8-n*2,4-n*.8,'#5b3d8a44');ghost(A,c,ids,x,y,'walk',t,{face:4,book:true,alpha:1-between(s,5.2,5.6)}) }]) }
-  objects.push([1e6,()=>{ if(s>2&&s<4.6) giggle(c,p[0]+20,p[1]-28,s);if(s>2.3&&s<3.6) for(const a of pos) label(c,'！',a[0],a[1]-36,13,'#ffda4a',3.6-s);if(s>5.4) label(c,'砰！',dx,dy-30,12,'#ffe9b8',(6.2-s)*2) }])
+  objects.push([1e6,()=>{ if(s>2&&s<4.6) giggle(c,p[0]+20,p[1]-28,s);if(s>2.3&&s<3.6) for(const a of pos) label(c,'！',a[0],a[1]-36,13,'#ffda4a',3.6-s);if(s>5.4) label(c,tr('砰！'),dx,dy-30,12,'#ffe9b8',(6.2-s)*2) }])
 }
 function scenes(A,c,objects,S,pos,t,ids) {
   const q=S.scene
@@ -524,7 +525,7 @@ function gloom(A,lamps) {
   glooms.set(lamps,img)
   return img
 }
-const COUNT=['七','八','九']
+const COUNT=[tr('七'),tr('八'),tr('九')]
 export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
   const S=s.scene.trip?.school
   if(!S?.stage) return
@@ -547,8 +548,8 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
   if(q?.kind==='hug') {
     const a=sceneAge(q,t), [u,v]=CHAIR
     // Three words, each larger, the last one shouted together.
-    if(a<1.4) for(const [n,w] of ['八……','九……','十！'].entries()) if(a>n*.35) label(c,w,u-46+n*42,v-46-(n===2?10:0),n===2?26:13+n*3,n===2?'#ffe27a':'#fff',(1.7-a)*3)
-    if(a>1.2&&a<3.4) { rings(c,u,v-40,a-1.2,'#ffe08a');label(c,'当……',u+34,v-58,13,'#ffe9b8',(3.4-a)) }
+    if(a<1.4) for(const [n,w] of [tr('八……'),tr('九……'),tr('十！')].entries()) if(a>n*.35) label(c,w,u-46+n*42,v-46-(n===2?10:0),n===2?26:13+n*3,n===2?'#ffe27a':'#fff',(1.7-a)*3)
+    if(a>1.2&&a<3.4) { rings(c,u,v-40,a-1.2,'#ffe08a');label(c,tr('当……'),u+34,v-58,13,'#ffe9b8',(3.4-a)) }
     if(a>1.3&&a<2.6) label(c,'！',u,v-46,17,'#ffda4a',2.6-a)
     return
   }
@@ -556,7 +557,7 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
   // The counting voice restarts at nine until it has been found, a little closer after each find;
   // with the children there it reaches ten.
   const beat=t%6.4, n=Math.floor(beat/1.15), ten=S.count===10
-  const word=n<3?COUNT[n]:n===3&&ten?'十！':''
+  const word=n<3?COUNT[n]:n===3&&ten?tr('十！'):''
   if(!word) return
   const fade=Math.sin(clamp((beat-n*1.15)/1.15)*Math.PI)*(n===3?1.6:1)
   const [x,y]=indoors?S.open?[CHAIR[0],CHAIR[1]-44]:[37.5*T,5*T]:ten?[TREE[0]*T+12,TREE[1]*T-26]:[DOOR[0]*T+12+(n-1)*22,DOOR[1]*T-96]
@@ -598,14 +599,14 @@ export function sfx(S,beep) {
 // The cover once the journal has been stolen: a face and "come and find me". Goal and surroundings
 // stay visible.
 export const COVER='<div class="schoolCover"><canvas width="220" height="120"></canvas></div>'
-export const PAGE='<div class="keepsake schoolPage"><canvas width="220" height="120"></canvas><strong>阿影画的一页</strong><p>三个歪歪扭扭的小人，手拉着手。</p></div>'
+export const PAGE='<div class="keepsake schoolPage"><canvas width="220" height="120"></canvas><strong>' + tr('阿影画的一页') + '</strong><p>' + tr('三个歪歪扭扭的小人，手拉着手。') + '</p></div>'
 export function paintPages(root) {
   for(const cv of root.querySelectorAll('.schoolCover canvas')) crayon(cv,g=>{
     g.fillStyle='#d9573f';g.fillRect(0,0,220,120);g.fillStyle='#8f2f34';g.fillRect(0,0,14,120)
     g.strokeStyle='#2b1a4a';g.beginPath();g.moveTo(66,48);g.lineTo(56,18);g.lineTo(86,34);g.quadraticCurveTo(108,26,130,34);g.lineTo(160,18);g.lineTo(150,48);g.quadraticCurveTo(162,92,108,96);g.quadraticCurveTo(54,92,66,48);g.fillStyle='#8a63c9';g.fill();g.stroke()
     g.fillStyle='#fff3c9';for(const x of [88,128]) { g.beginPath();g.ellipse(x,54,9,6,x<100?.3:-.3,0,7);g.fill();g.stroke() }
     g.beginPath();g.moveTo(80,72);g.quadraticCurveTo(108,88,138,70);g.stroke();g.fillStyle='#ff7f96';g.beginPath();g.ellipse(116,88,8,13,.2,0,7);g.fill();g.stroke()
-    g.fillStyle='#fff3c9';g.font='bold 17px "Kaiti SC",KaiTi,"PingFang SC",cursive';g.save();g.translate(150,108);g.rotate(-.06);g.fillText('来找我呀',0,0);g.restore()
+    g.fillStyle='#fff3c9';g.font='bold 17px "Kaiti SC",KaiTi,"PingFang SC",cursive';g.save();g.translate(150,108);g.rotate(-.06);g.fillText(tr('来找我呀'),0,0);g.restore()
   })
   for(const cv of root.querySelectorAll('.schoolPage canvas')) crayon(cv,g=>{
     g.fillStyle='#fff6df';g.fillRect(0,0,220,120)

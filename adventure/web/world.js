@@ -7,6 +7,7 @@
 // frame(t, states) advances interpolation, followers, dust, leaves, effects and particles once per
 // frame; drawView then draws each camera without changing any of that. draw(c,s,me,w,h,t) does
 // both for a single seat.
+import { tr } from './i18n.js'
 import * as life from './life.js'
 import * as north from './north.js'
 import { drawEmote } from './emotes.js'
@@ -430,7 +431,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.fillStyle='#ffe99c'
         c.font='bold 12px system-ui'
         c.textAlign='center'
-        c.fillText('挑战！',u,v-33)
+        c.fillText(tr('挑战！'),u,v-33)
         c.restore()
       }
     }])
@@ -680,7 +681,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
-        const label=p.battling?tag+' · 对战中':tag
+        const label=p.battling?tag + ' · '+tr('对战中'):tag
         c.strokeText(label,a,b-28-up)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,a,b-28-up)
@@ -689,7 +690,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
-        const label=p.battling?p.name+' · 对战中':p.name
+        const label=p.battling?tr('{name} · 对战中', { name: p.name }):p.name
         c.strokeText(label,a,b-28-up)
         c.fillStyle='#c3fff2'
         c.fillText(label,a,b-28-up)
@@ -724,7 +725,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   if(s.scene.trip)life.trackedFootprints(art,c,s.scene.trip,pos[me],pos.filter((_,i)=>s.players[i].region===region))
   town.above(art,c,R,s,s.scene.trip,view,pos,t)
   north.overlay(art,c,s.scene.trip,view,pos[me],t,ids)
-  if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.forms,
+  if(cast)speakerMarks(art,t,talks,{scene:s.scene,seen:cast.seen,forms:map.formNames||map.forms,
     escort:i=>fresh[i] && s.players[i].region===region && companions.get('escort'+i)?.pos,
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
@@ -745,7 +746,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(co || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
     const [a,b]=pos[k]
     const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
-    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||'队友')+' '+meters+'m',t,tv,room)
+    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,tv,room)
   })
   if(!indoor)asideMist(c,me,view,t)
   // Both players share the view of a small room: whoever enters second causes no second fade.
