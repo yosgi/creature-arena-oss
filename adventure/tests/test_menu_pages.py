@@ -96,5 +96,21 @@ const r=[tap('touch'),tap('touch'),tap('mouse')];tile.off=true;r.push(tap('mouse
         self.assertEqual([[1, 1], [1, 1], [1, 1], [1, 2]], json.loads(done.stdout))
 
 
+class Story(unittest.TestCase):
+    def test_a_long_story_is_shown_in_parts(self):
+        script = DOM + """
+const F=await import(%s)
+class Row{constructor(h){this.h=h;this.hidden=false}}
+const story=(room,heights)=>{const rows=heights.map(h=>new Row(h)),more={h:10,hidden:true}
+  const info={clientHeight:room,get scrollHeight(){return 20+[...rows,more].reduce((n,r)=>n+(r.hidden?0:r.h),0)},querySelectorAll:()=>rows,querySelector:()=>more}
+  F.fitStory(info);return [rows.map(r=>!r.hidden),more.hidden]}
+out([story(100,[20,20,20]),story(100,[40,40,40])])
+""" % json.dumps((WEB / 'people.js').as_uri())
+        done = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=60)
+        self.assertEqual('', done.stderr)
+        whole, parts = json.loads(done.stdout)
+        self.assertEqual([[True, True, True], True], whole)
+        self.assertEqual([[True, False, False], False], parts)
+
 if __name__ == '__main__':
     unittest.main()

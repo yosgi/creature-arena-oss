@@ -54,6 +54,7 @@ export function backpack() {
     '<section id="camp"><h3 class="areaTime">' + title(region) + '　<span id="bagTime">' + life.clockLabel(a.minutes,a.day) +
     '</span></h3><button id="morning">' + tr('睡到早上') + '</button><button id="evening">' + tr('等到夜里') +
     '</button></section><p id="invitation"></p><div id="exits"></div>'
+  shopUi.stopFeeding()
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{

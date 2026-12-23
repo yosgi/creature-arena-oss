@@ -10,7 +10,7 @@
 }
 #fieldSheet .itemTile {
   position:relative; display:grid; grid-template-columns:30px minmax(0,1fr); grid-template-rows:auto auto auto; align-items:center; gap:0 6px;
-  min-height:70px; margin:0; padding:6px 8px; text-align:left; background:#173a41; border-radius:9px; line-height:1.25;
+  min-height:64px; margin:0; padding:4px 8px; text-align:left; background:#173a41; border-radius:9px; line-height:1.25;
 }
 .itemTile .itemIcon { grid-row:1/3; width:30px; height:30px }
 .itemTile strong { grid-column:1/3; grid-row:3; font-size:14px; color:#fff1ce; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -21,7 +21,10 @@
 .itemTile[aria-pressed=true] em { color:#b3ffd1 }
 .itemTile[aria-disabled=true] { opacity:.62 }
 #itemInfo, #outfitInfo { margin:0; font-size:14px; line-height:1.45; color:#d6e6d9 }
-#itemInfo { grid-column:1/-1; min-height:3em; padding:7px 10px; border-radius:8px; background:#0c2229 }
+#itemInfo, #outfitInfo { display:grid; grid-column:1/-1; text-align:left }
+.about > p { grid-area:1/1; visibility:hidden; margin:0; color:inherit; font-size:inherit }
+.about > p.on { visibility:visible }
+#itemInfo { padding:7px 10px; border-radius:8px; background:#0c2229 }
 #itemInfo strong, #outfitInfo strong { color:#ffdf96; margin-right:8px }
 .feedRow { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
 #fieldSheet .feedRow button { min-height:36px; padding:4px; font-size:13px }
@@ -36,7 +39,7 @@
 
 /* Wardrobe */
 #fieldSheet[open] #wardrobe {
-  display:grid; grid-template-columns:minmax(150px,32%) minmax(0,1fr); grid-template-rows:auto auto; gap:8px 12px; padding:0; border:0; background:none;
+  display:grid; grid-template-columns:minmax(150px,32%) minmax(0,1fr); gap:8px 12px; padding:0; border:0; background:none;
 }
 #fieldSheet #wardrobe > .tripTabs { grid-column:1/-1; margin:12px 0 0 }
 #fieldSheet #wardrobe > .tripTabs button { flex-direction:row; justify-content:center; min-height:42px }
@@ -48,8 +51,13 @@
 #fieldSheet #wardrobe .wardrobeChoices button { position:relative; min-height:86px; font-size:13px; line-height:1.25 }
 #fieldSheet #wardrobe .wardrobeChoices span { overflow-wrap:anywhere }
 .gearMark { position:absolute; right:5px; top:3px; font-style:normal; font-size:12px; color:#ffe08f }
-#outfitInfo { margin-top:8px; min-height:5.8em; text-align:left; font-size:13px }
-#outfitInfo strong { display:block; margin:0 }
+#outfitInfo { padding:7px 10px; border-radius:8px; background:#0c2229 }
+/* Under the figure, beside the clothes */
+#fieldSheet:not([data-narrow],[data-room=low]) #wardrobe #outfitInfo { grid-column:1; grid-row:3; align-self:start; font-size:13px }
+#fieldSheet:not([data-narrow],[data-room=low]) #wardrobe #outfitInfo strong { display:block; margin:0 }
+#fieldSheet:not([data-narrow],[data-room=low]) #wardrobe .wardrobeGroups { grid-column:2; grid-row:2/4 }
+#fieldSheet:not([data-narrow],[data-room=low])[open] #wardrobe { grid-template-rows:auto auto 1fr }
+#fieldSheet[data-room=mid] #wardrobe #wardrobePreview { width:min(100%,160px) }
 
 /* Team: six large cards; box: as many as fit */
 #fieldSheet[open] #crew.team:not(.asking) > #wildList { grid-auto-rows:minmax(min-content,128px) }
@@ -85,11 +93,13 @@
 .personTile span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 /* The story with the chosen person keeps its height, or the portraits would move with every one. */
 #fieldSheet #guide:has(.peopleGrid) > #guideBody { display:flex; flex-direction:column; justify-content:space-between }
-#personInfo { flex:none; box-sizing:border-box; height:196px; overflow:hidden; margin-top:8px; padding:9px 13px; border-radius:8px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+#personInfo { flex:none; box-sizing:border-box; height:176px; overflow:hidden; margin-top:8px; padding:9px 13px; border-radius:8px; background:#f6e2b9; color:#5d3f2b; text-align:left }
 #guideBody #personInfo h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; font-size:16px }
 #guideBody #personInfo small { color:#8b6a4c; font-size:12px; font-weight:400 }
 #guideBody #personInfo .personLine { margin:4px 0; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
 #personInfo ul { margin:0; padding-left:18px; font-size:14px; line-height:1.5 }
+#guideBody #personInfo .storyMore { margin:4px 0 0; padding:0; font-size:12px; font-weight:700; color:#8b6a4c; text-align:right }
+#guideBody #personInfo .storyMore[hidden] { display:none }
 
 /* Settings */
 #fieldSheet[open] #prefs { gap:10px }
@@ -116,7 +126,6 @@
 }
 
 /* Album: whole rows of pictures, page by page */
-#album .albumGrid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)) }
 #album .albumGrid[data-paged] { overflow:hidden }
 
 /* Choosing who to feed takes the place of the time and exits */
@@ -129,15 +138,17 @@
 #fieldSheet[data-room=low] .itemTile { grid-template-columns:24px minmax(0,1fr); min-height:56px; padding:3px 6px }
 #fieldSheet[data-room=low] .itemTile .itemIcon { width:24px; height:24px }
 #fieldSheet[data-room=low] .itemTile strong { font-size:13px }
-#fieldSheet[data-room=low] #itemInfo { min-height:2.9em; padding:4px 8px; font-size:13px }
+#fieldSheet[data-room=low] #itemInfo { padding:4px 8px; font-size:13px }
 #fieldSheet[data-room=low]:has(#camp) #sheetBody header.wallet { margin-bottom:5px }
 #fieldSheet[data-room=low][open] #inventory ~ #camp { margin-top:6px }
 #fieldSheet[data-room=low]:has(#camp) #camp button { min-height:32px }
 #fieldSheet[data-room=low] #inventory ~ #invitation { display:none }
-#fieldSheet[data-room=low] #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); grid-auto-rows:minmax(68px,auto); gap:5px }
+#fieldSheet[data-room=low] #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(78px,1fr)); grid-auto-rows:minmax(66px,auto); gap:5px }
 #fieldSheet[data-room=low] #wardrobe .wardrobeChoices button { min-height:68px }
 #fieldSheet[data-room=low] #wardrobe > .tripTabs button { min-height:34px }
-#fieldSheet[data-room=low] #outfitInfo { min-height:0 }
+#fieldSheet[data-room=low] #outfitInfo { padding:4px 8px; font-size:13px }
+#fieldSheet[data-room=low] #wardrobe .wardrobePreview h4 { display:none }
+#fieldSheet[data-room=low] #wardrobe #wardrobePreview { width:min(100%,96px) }
 #fieldSheet[data-room=low] #guide > header.wallet { display:none }
 #fieldSheet[data-room=low] #guide > .tripTabs { margin-top:8px }
 #fieldSheet[data-room=low] #guide > .tripTabs button { min-height:36px }
@@ -145,7 +156,7 @@
 #fieldSheet[data-room=low] #guide:has(.peopleGrid) > #guideBody { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:10px }
 #fieldSheet[data-room=low] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:5px; align-content:start }
 #fieldSheet[data-room=low] .personTile canvas { width:42px; height:49px }
-#fieldSheet[data-room=low] #personInfo { height:auto; margin:0; padding:7px 11px }
+#fieldSheet[data-room=low] #personInfo { contain:size; height:auto; margin:0; padding:7px 11px }
 #fieldSheet[data-room=low] #personInfo ul { font-size:13px; padding-left:16px }
 #fieldSheet[data-room=low][open] #prefs { gap:6px }
 #fieldSheet[data-room=low] #prefs .prefGroup { padding:5px 12px }
@@ -179,3 +190,41 @@
 #fieldSheet[data-room=tall] #prefs .prefRow button { min-height:46px; min-width:76px }
 #fieldSheet[data-room=tall] #prefs .prefRow small { font-size:14px }
 body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,940px) }
+
+/* Narrow sheets (phones, halves in TV mode): one above the other */
+#fieldSheet[data-narrow][open] #wardrobe { grid-template-columns:minmax(0,1fr); gap:6px }
+#fieldSheet[data-narrow][data-room] #wardrobe .wardrobePreview { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:14px; padding:4px 10px }
+#fieldSheet[data-narrow][data-room] #wardrobe .wardrobePreview h4 { display:none }
+#fieldSheet[data-narrow][data-room] #wardrobe #wardrobePreview { flex:none; width:72px }
+#fieldSheet[data-narrow][data-room] #wardrobe .wardrobeRotate { width:auto }
+#fieldSheet[data-narrow][data-room] #guide:has(.peopleGrid) > #guideBody { display:flex; flex-direction:column; gap:6px }
+#fieldSheet[data-narrow][data-room] #personInfo { contain:none; height:190px }
+#fieldSheet[data-narrow][data-room] #prefs .prefRow:has(.volBar) { flex-wrap:wrap }
+#fieldSheet[data-narrow][data-room] #prefs .prefRow:has(.volBar) > span { flex:1 0 100% }
+#fieldSheet[data-narrow][data-room] #prefs .volBar { flex:1; width:auto; min-width:40px }
+#fieldSheet[data-narrow] #fieldMenuTabs button { min-width:0; padding-inline:1px; font-size:clamp(10px,3.4vw,14px); letter-spacing:0 }
+#fieldSheet[data-narrow] #sheetBody .tripTabs { flex-wrap:nowrap; gap:4px }
+#fieldSheet[data-narrow] #sheetBody .tripTabs button { flex:1 1 0; min-width:0; padding-inline:2px; font-size:13px }
+/* Narrow and low: the smallest windows and couch halves on a small TV. The clothes themselves show
+   the figure, and the story names the portrait. */
+#fieldSheet[data-narrow][data-room=low] :is(#wardrobe .wardrobePreview, header.wallet) { display:none }
+#fieldSheet[data-narrow][data-room=low] .about { padding:4px 8px; font-size:12px; line-height:1.3 }
+#fieldSheet[data-narrow][data-room=low] .itemTile { min-height:46px; padding:2px 6px }
+#fieldSheet[data-narrow][data-room=low] .itemTile strong { font-size:12px }
+#fieldSheet[data-narrow][data-room=low] #guideBody { gap:4px }
+#fieldSheet[data-narrow][data-room=low] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); gap:4px }
+#fieldSheet[data-narrow][data-room=low] .personTile { padding:2px }
+#fieldSheet[data-narrow][data-room=low] .personTile canvas { width:26px; height:30px }
+#fieldSheet[data-narrow][data-room=low] .personTile span { position:absolute; width:1px; height:1px; clip-path:inset(50%) }
+#fieldSheet[data-narrow][data-room=low] #personInfo { height:114px; padding:4px 9px }
+#fieldSheet[data-narrow][data-room=low] #personInfo h4 { font-size:13px }
+#fieldSheet[data-narrow][data-room=low] #personInfo ul { font-size:12px; line-height:1.3 }
+#fieldSheet[data-narrow][data-room=low] #personInfo .personLine { margin:2px 0; font-size:12px; line-height:1.3 }
+#fieldSheet[data-narrow][data-room=low] #personInfo .storyMore { margin:1px 0 0; font-size:11px; line-height:1.2 }
+#fieldSheet[data-narrow][data-room=low] #prefs .prefRow:has(.volBar) { flex-wrap:nowrap; gap:6px }
+#fieldSheet[data-narrow][data-room=low] #prefs .prefRow:has(.volBar) > span { flex:1 1 56px; min-width:0; font-size:12px; line-height:1.1 }
+#fieldSheet[data-narrow][data-room=low] #prefs .prefRow:has(.volBar) button { min-width:40px; padding-inline:0 }
+#guideBody #personInfo .personLine[hidden] { display:none }
+#fieldSheet[data-narrow][data-room=low] #fieldMenuTabs button { font-size:11px }
+#fieldSheet[data-room=low] #wardrobe .wardrobeChoices button { padding:2px 1px; font-size:12px; line-height:1.15 }
+#fieldSheet[data-room=low] #wardrobe .wardrobeChoices canvas { width:58px; height:44.7px; margin:-5px 0 -2px }

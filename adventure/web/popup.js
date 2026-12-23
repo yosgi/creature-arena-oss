@@ -313,7 +313,10 @@ function refresh() {
     // The window's height in the sheet's own pixels (TV mode scales the sheet up).
     const height = innerHeight / (parseFloat(getComputedStyle(sheet).zoom) || 1)
     const room = height <= 720 ? 'low' : height >= 920 ? 'tall' : 'mid'
-    if (sheet.dataset.room !== room) sheet.dataset.room = room
+    // Phones and TV halves: side by side becomes one above the other.
+    const narrow = sheet.offsetWidth < 480
+    sheet.dataset.room = narrow && room === 'tall' ? 'mid' : room
+    sheet.toggleAttribute('data-narrow', narrow)
     // Team, box and journal keep their title and tabs and turn the list below them.
     const inner = body.querySelector('#crew:not(.asking) > #wildList, #guide > #guideBody')
     if (inner || body.querySelector('#crew')) unpaged(body)
@@ -344,7 +347,7 @@ function schedule() {
   }
 }
 const observer = new MutationObserver(records => {
-  if (records.some(r => (r.type === 'attributes' ? r.attributeName === 'open' || r.attributeName === 'data-half' || r.attributeName === 'data-pad-hint' || (r.target.id === 'prefLeaveAsk') : [...r.addedNodes, ...r.removedNodes].some(node => node.nodeType === 1 && !node.matches('.popup-pages, .popup-exit')) && !!r.target.closest?.('dialog, .center.card')))) schedule()
+  if (records.some(r => r.target.id !== 'personInfo' && (r.type === 'attributes' ? r.attributeName === 'open' || r.attributeName === 'data-half' || r.attributeName === 'data-pad-hint' || (r.target.id === 'prefLeaveAsk') : [...r.addedNodes, ...r.removedNodes].some(node => node.nodeType === 1 && !node.matches('.popup-pages, .popup-exit')) && !!r.target.closest?.('dialog, .center.card')))) schedule()
 })
 observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden', 'data-half', 'data-pad-hint'] })
 addEventListener('resize', schedule)

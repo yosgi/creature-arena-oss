@@ -102,6 +102,7 @@ export function inventoryKey(a) {
   return JSON.stringify([a.bag, !!a.sprint, Object.keys(fx), a.ball, party])
 }
 let feeding = false
+export function stopFeeding() { feeding = false }
 // A grid of tiles with one description beside it (bag, wardrobe, people): the description follows
 // the cursor, the mouse and the focus. A finger has no cursor: its first tap only shows the
 // description, the second one acts.
@@ -114,22 +115,29 @@ export function described(box, tile, show) {
     el.classList.add('told')
     show(el)
   }
-  const over = e => pick(e.target.closest?.(tile))
+  const over = e => { finger = false; pick(e.target.closest?.(tile)) }
   box.onpointerdown = e => { finger = e.pointerType === 'touch' && e.target.closest(tile) !== shown }
   box.onpointerover = e => { if (e.pointerType !== 'touch') over(e) }
-  box.onfocusin = e => { if (!finger) over(e) }
-  if (box.told) box.removeEventListener('padmark', box.told)
+  box.onpointercancel = () => { finger = false }
+  if (box.told) { box.removeEventListener('padmark', box.told); box.removeEventListener('focusin', box.focused) }
+  box.addEventListener('focusin', box.focused = e => { if (!finger) over(e) })
   box.addEventListener('padmark', box.told = over)
   if (box.tapped) box.removeEventListener('click', box.tapped, true)
   box.addEventListener('click', box.tapped = e => {
-    const el = e.target.closest(tile)
-    if (!el) return
-    const first = finger
+    const el = e.target.closest(tile), first = finger
     finger = false
+    if (!el) return
     pick(el)
     if (first || el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); e.stopPropagation() }
   }, true)
   return pick
+}
+// All descriptions lie on one another and one is visible: the box keeps the height of the longest,
+// so nothing moves with the cursor.
+const descriptions = (id, entries) => '<div id="' + id + '" class="about">' + entries.map(([key, name, text]) =>
+  '<p data-about="' + esc(key) + '"><strong>' + esc(name) + '</strong>' + esc(text) + '</p>').join('') + '</div>'
+const describe = (id, key) => {
+  for (const p of $(id).children) p.classList.toggle('on', p.dataset.about === key)
 }
 let toldItem = ''
 // Moves the controller's cursor when it is in use, otherwise the keyboard focus.
@@ -159,11 +167,11 @@ export function inventory(a, { send, index, art, look, names }) {
     const m = a.book[n], top = m.next == null
     return '<button data-feed="' + n + '" ' + (top ? 'disabled' : '') + '>' + esc(names[m.form] || m.form) + ' Lv.' + m.level + (top ? tr(' · 已到上限') : '') + '</button>'
   }).join('') + '</div>'
-  $('inventory').innerHTML = rows.join('') + '<p id="itemInfo" role="status"></p>' + feed
+  $('inventory').innerHTML = rows.join('') + descriptions('itemInfo', keys.map(key => [key, index.items[key][0], about[key]])) + feed
   const box = $('inventory')
   const tell = described(box, '.itemTile', el => {
     toldItem = el.dataset.item
-    $('itemInfo').innerHTML = '<strong>' + esc(index.items[toldItem][0]) + '</strong>' + esc(about[toldItem])
+    describe('itemInfo', toldItem)
   })
   tell(box.querySelector('[data-item="' + toldItem + '"]') || box.querySelector('.itemTile'))
   box.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => send('use', [b.dataset.toggle, !bag[b.dataset.toggle]]))
@@ -201,20 +209,22 @@ export function wardrobe(a, {send,index,art,look}) {
     '</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="' + tr('当前装扮') +
     '"></canvas><div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="' + tr('向左旋转') +
     '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
-    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><p id="outfitInfo" role="status"></p></aside><div class="wardrobeGroups"><div class="wardrobeChoices">' +
+    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups"><div class="wardrobeChoices">' +
     choices.map(key=>
       '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
       esc(nameOf(key))+'</span>'+(index.gearEffects?.[key]?'<i class="gearMark" title="'+esc(index.gearEffects[key])+'">✦</i>':'')+'</button>'
     ).join('') + '</div>' +
-    (owned.length===0?'<small>' + tr('旧照相馆出售服装和配饰。') + '</small>':'') + '</div>'
+    (owned.length===0?'<small>' + tr('旧照相馆出售服装和配饰。') + '</small>':'') + '</div>' +
+    descriptions('outfitInfo',choices.map(key=>[key,nameOf(key),key?index.outfits[key][2]:'']))
   tabKeys()
   for(const tab of box.querySelectorAll('[data-wear]'))tab.onclick=()=>{
+    const by=pad.marked(), here=by===tab||document.activeElement===tab
     box.dataset.slot=tab.dataset.wear
     wardrobe(a,{send,index,art,look})
+    if(here)moveTo(box.querySelector('[data-wear="'+box.dataset.slot+'"]'),by===tab)
   }
   described(box,'[data-outfit]',el=>{
-    const key=el.dataset.outfit
-    $('outfitInfo').innerHTML='<strong>'+esc(nameOf(key))+'</strong>'+(key?esc(index.outfits[key][2]):'')
+    describe('outfitInfo',el.dataset.outfit)
   })(box.querySelector('[data-outfit][aria-pressed=true]')||box.querySelector('[data-outfit]'))
   const drawPreview=()=>{
     box.dataset.angle=angle
