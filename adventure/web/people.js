@@ -39,11 +39,12 @@ export function peoplePage(body,index,trip,{art,ids,portrait,title}) {
     '<p>' + tr('还没有认识谁。路上遇到的人，会记在这里。') + '</p>'
   const info=body.querySelector('#personInfo')
   if(met.length)described(body,'.personTile',el=>{
-    const key=toldPerson=el.dataset.key.slice(7), p=index.people[key]
+    const key=el.dataset.key.slice(7), p=index.people[key]
+    if(key!==toldPerson)part=0
+    toldPerson=key
     info.innerHTML='<h4><span class="speakerTag" style="--speaker:'+speakerColor(idOf(p))+'">'+esc(p.name)+'</span>'+
       '<small>'+esc(title(p.zone))+'</small></h4><p class="personLine">'+esc(p.line)+'</p><ul>'+
       trip.people[key].map(n=>'<li>'+esc(p.moments[n])+'</li>').join('')+'</ul><p class="storyMore" hidden></p>'
-    part=0
     fitStory(info)
   })(body.querySelector('[data-key="person-'+toldPerson+'"]')||body.querySelector('.personTile'))
   // Choosing the shown person again, or the story itself, turns to its next part.

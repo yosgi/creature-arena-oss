@@ -317,6 +317,8 @@ function refresh() {
     const narrow = sheet.offsetWidth < 480
     sheet.dataset.room = narrow && room === 'tall' ? 'mid' : room
     sheet.toggleAttribute('data-narrow', narrow)
+    sheet.toggleAttribute('data-short', !narrow && height <= 560)
+    sheet.toggleAttribute('data-flat', height <= 430)
     // Team, box and journal keep their title and tabs and turn the list below them.
     const inner = body.querySelector('#crew:not(.asking) > #wildList, #guide > #guideBody')
     if (inner || body.querySelector('#crew')) unpaged(body)

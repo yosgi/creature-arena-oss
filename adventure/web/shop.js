@@ -135,7 +135,7 @@ export function described(box, tile, show) {
 // All descriptions lie on one another and one is visible: the box keeps the height of the longest,
 // so nothing moves with the cursor.
 const descriptions = (id, entries) => '<div id="' + id + '" class="about">' + entries.map(([key, name, text]) =>
-  '<p data-about="' + esc(key) + '"><strong>' + esc(name) + '</strong>' + esc(text) + '</p>').join('') + '</div>'
+  '<p id="' + id + '-' + esc(key) + '" data-about="' + esc(key) + '"><strong>' + esc(name) + '</strong>' + esc(text) + '</p>').join('') + '</div>'
 const describe = (id, key) => {
   for (const p of $(id).children) p.classList.toggle('on', p.dataset.about === key)
 }
@@ -158,7 +158,7 @@ export function inventory(a, { send, index, art, look, names }) {
     if (BALLS.includes(key)) { on = a.ball === key; off = !bag[key] && key !== 'balls'; use = 'data-ball="' + key + '"'; label = on ? tr('使用中') : tr('选用') }
     if (TIMED.includes(key)) { off = !!fx[key]; use = 'data-use="' + key + '"'; left = key; label = fx[key] ? clock(fx[key]) : LABEL[key] }
     if (key === 'snack') { on = feeding; use = 'data-snack aria-expanded="' + feeding + '"'; label = tr('喂一只') }
-    return '<button class="itemTile" data-item="' + key + '" ' + use + (on ? ' aria-pressed="true"' : '') + (off ? ' aria-disabled="true"' : '') + '>' + itemIcon(key, index) +
+    return '<button class="itemTile" data-item="' + key + '" aria-describedby="itemInfo-' + key + '" ' + use + (on ? ' aria-pressed="true"' : '') + (off ? ' aria-disabled="true"' : '') + '>' + itemIcon(key, index) +
       '<b>' + (bag[key] || 0) + '<i>/' + limit + '</i></b><strong>' + esc(name) + '</strong><em' + (left ? ' data-left="' + left + '"' : '') + '>' + label + '</em></button>'
   })
   if (!bag.snack) feeding = false
@@ -211,7 +211,7 @@ export function wardrobe(a, {send,index,art,look}) {
     '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
     '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups"><div class="wardrobeChoices">' +
     choices.map(key=>
-      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
+      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-describedby="outfitInfo-'+esc(key)+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
       esc(nameOf(key))+'</span>'+(index.gearEffects?.[key]?'<i class="gearMark" title="'+esc(index.gearEffects[key])+'">✦</i>':'')+'</button>'
     ).join('') + '</div>' +
     (owned.length===0?'<small>' + tr('旧照相馆出售服装和配饰。') + '</small>':'') + '</div>' +

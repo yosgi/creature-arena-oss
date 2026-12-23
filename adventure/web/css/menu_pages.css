@@ -93,7 +93,7 @@
 .personTile span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 /* The story with the chosen person keeps its height, or the portraits would move with every one. */
 #fieldSheet #guide:has(.peopleGrid) > #guideBody { display:flex; flex-direction:column; justify-content:space-between }
-#personInfo { flex:none; box-sizing:border-box; height:176px; overflow:hidden; margin-top:8px; padding:9px 13px; border-radius:8px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+#personInfo { flex:none; box-sizing:border-box; height:176px; overflow:hidden auto; margin-top:8px; padding:9px 13px; border-radius:8px; background:#f6e2b9; color:#5d3f2b; text-align:left }
 #guideBody #personInfo h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; font-size:16px }
 #guideBody #personInfo small { color:#8b6a4c; font-size:12px; font-weight:400 }
 #guideBody #personInfo .personLine { margin:4px 0; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
@@ -207,9 +207,12 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-narrow] #sheetBody .tripTabs button { flex:1 1 0; min-width:0; padding-inline:2px; font-size:13px }
 /* Narrow and low: the smallest windows and couch halves on a small TV. The clothes themselves show
    the figure, and the story names the portrait. */
-#fieldSheet[data-narrow][data-room=low] :is(#wardrobe .wardrobePreview, header.wallet) { display:none }
+#fieldSheet[data-narrow][data-room=low] :is(#wardrobe .wardrobePreview, #crew > header.wallet) { display:none }
+#fieldSheet[data-narrow][data-room=low]:has(#camp) #sheetBody header.wallet { margin:0 0 3px }
+#fieldSheet[data-narrow][data-room=low]:has(#camp) #sheetBody header.wallet :is(h3, strong) { padding-block:0; font-size:13px; line-height:1.3 }
 #fieldSheet[data-narrow][data-room=low] .about { padding:4px 8px; font-size:12px; line-height:1.3 }
-#fieldSheet[data-narrow][data-room=low] .itemTile { min-height:46px; padding:2px 6px }
+#fieldSheet[data-narrow][data-room=low] .itemTile { min-height:42px; padding:1px 6px; line-height:1.15 }
+#fieldSheet[data-narrow][data-room=low][open] #sheetBody > #inventory { gap:3px; padding:3px }
 #fieldSheet[data-narrow][data-room=low] .itemTile strong { font-size:12px }
 #fieldSheet[data-narrow][data-room=low] #guideBody { gap:4px }
 #fieldSheet[data-narrow][data-room=low] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); gap:4px }
@@ -228,3 +231,42 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-narrow][data-room=low] #fieldMenuTabs button { font-size:11px }
 #fieldSheet[data-room=low] #wardrobe .wardrobeChoices button { padding:2px 1px; font-size:12px; line-height:1.15 }
 #fieldSheet[data-room=low] #wardrobe .wardrobeChoices canvas { width:58px; height:44.7px; margin:-5px 0 -2px }
+
+/* Wide but very low (a small TV, a phone on its side): the figure and the description share the
+   column beside the clothes */
+#fieldSheet[data-short][open] #wardrobe { grid-template-rows:auto auto 1fr; gap:5px 10px; padding:0 }
+#fieldSheet[data-short][data-room] #wardrobe > .tripTabs { margin-top:9px }
+#fieldSheet[data-short][data-room] #wardrobe .wardrobePreview { grid-column:1; grid-row:2; display:flex; flex-direction:row; align-items:center; justify-content:center; gap:8px; padding:2px 6px }
+#fieldSheet[data-short][data-room] #wardrobe #wardrobePreview { flex:none; width:48px }
+#fieldSheet[data-short][data-room] #wardrobe .wardrobeRotate { width:auto }
+#fieldSheet[data-short][data-room] #wardrobe #outfitInfo { grid-column:1; grid-row:3; align-self:start; padding:4px 8px }
+#fieldSheet[data-short][data-room] #wardrobe #outfitInfo p { font-size:12px; line-height:1.25 }
+#fieldSheet[data-short][data-room] #wardrobe .wardrobeGroups { grid-column:2; grid-row:2/4 }
+
+/* A phone on its side */
+#fieldSheet[data-flat][open] { height:97dvh; max-height:97dvh; padding:4px 8px }
+#fieldSheet[data-flat][data-room] #fieldMenuTabs { margin:0; padding-block:7px 3px }
+#fieldSheet[data-flat][data-room] #fieldMenuTabs button { min-height:28px; padding-block:2px; font-size:13px }
+#fieldSheet[data-flat][data-room]:has(#sheetBody) #closeSheet { min-height:28px; margin-top:3px; padding-block:2px; font-size:13px }
+#fieldSheet[data-flat] .popup-pages { min-height:24px; margin:1px 0 0 }
+#fieldSheet[data-flat] .popup-pages button { min-height:24px; padding-block:0 }
+#fieldSheet[data-flat][data-room] #sheetBody .tripTabs button { min-height:26px; padding-block:1px; font-size:13px }
+#fieldSheet[data-flat][data-room] #wardrobe .wardrobePreview { display:none }
+#fieldSheet[data-flat][data-room] #wardrobe #outfitInfo { grid-row:2/4 }
+#fieldSheet[data-flat][data-room] #wardrobe .wardrobeChoices button { min-height:54px }
+#fieldSheet[data-flat][data-room] #wardrobe .wardrobeChoices { grid-auto-rows:minmax(54px,auto); gap:4px }
+#fieldSheet[data-flat][data-room]:has(#camp) #sheetBody header.wallet { display:none }
+#fieldSheet[data-flat][data-room] .itemTile { min-height:44px; padding:1px 6px; line-height:1.15 }
+#fieldSheet[data-flat][data-room] .about { padding:3px 8px; font-size:12px; line-height:1.25 }
+#fieldSheet[data-flat][data-room] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(36px,1fr)); gap:4px }
+#fieldSheet[data-flat][data-room] .personTile { padding:2px }
+#fieldSheet[data-flat][data-room] .personTile canvas { width:26px; height:30px }
+#fieldSheet[data-flat][data-room] .personTile span { position:absolute; width:1px; height:1px; clip-path:inset(50%) }
+#fieldSheet[data-flat][data-room] #personInfo { padding:3px 9px }
+#fieldSheet[data-flat][data-room] #personInfo h4 { font-size:13px }
+#fieldSheet[data-flat][data-room] #personInfo :is(ul, .personLine) { margin:1px 0; font-size:12px; line-height:1.25 }
+#fieldSheet[data-flat][data-room] #personInfo .storyMore { margin:0; font-size:11px; line-height:1.2 }
+#fieldSheet[data-flat][data-room] #prefs .prefGroup { padding:2px 10px }
+#fieldSheet[data-flat][data-room] #prefs .prefRow { min-height:25px; margin:0 }
+#fieldSheet[data-flat][data-room] #prefs .prefRow :is(span, button) { font-size:13px }
+#fieldSheet[data-flat][data-room] #prefs .prefRow button { min-height:24px; padding-block:0 }
