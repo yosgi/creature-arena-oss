@@ -21,6 +21,7 @@ import * as mounts from './mounts.js'
 import * as valley from './valley.js'
 import { watchCast, speakerMarks } from './talk.js'
 import * as gyms from './gyms.js'
+import * as bond from './world/bond.js'
 import { hop as speakerHop } from './speakers.js'
 import { fieldSigns, edgeArrow } from './signs.js'
 import {
@@ -659,7 +660,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     }
     // People on benches and swings are drawn on the seat (map_play.py).
     const up=mounts.lift(p,i)
-    const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(s.scene.rest,i,a,b,t)
+    const chair=!indoor && !aboard && !p.ride && fresh[i] && detail.sit(bond.bondOf(s)?.eat?{[i]:bond.mealSeat(s,i)}:s.scene.rest,i,a,b,t)
     if(chair) [a,b]=[chair.x,chair.y]
     objects.push([aboard?b+40:chair?chair.sort:p.ride?b+4:b,()=>{
       const b=aboard?pos[i][1]-14:chair?chair.y:pos[i][1]
@@ -672,7 +673,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         if(i===me || !s.solo)sprite(ids.lapras,a,b+8,facing,'Walk',1.05,t)
         hero(art.dressed(p.look,p.outfit,p.accessories),a,b-14-(s.solo&&i!==me?11:0),facing,null,.88)
       }else if(chair) detail.seated(art,c,chair,(u,v,face)=>hero((['jump','stomp'].includes(chair.pose)?q=>q:art.stowed)(art.dressed(p.look,p.outfit,p.accessories)),u,v,face,null,1),t,art.wearColors(art.dressed(p.look,p.outfit,p.accessories)).pants)
-      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
+      else hero(art.dressed(p.look,p.outfit,p.accessories),a,b-talkHop(o=>o.seat===i)-bond.bondHop(s,i,t),p.face,p.moving?t*(p.sneak?6:10):null,p.sneak?.92:1)
       if(!chair && !p.ride && s.scene.trip?.valley?.wear?.[i])valley.wear(c,a,b,p.face,p.sneak?.92:1)
       // The hint for A floats above each head, gold for 1P and blue for 2P. In a merged view both
       // layers draw both hints, so none is cut at the seam.
@@ -720,6 +721,8 @@ export function drawView(c,s,me,w,h,t,cam) {
   life.residents(art,objects,s.scene.people,together?[pos[me],pos[1-me]]:[pos[me]],t,indoor?0:env.wet,name=>talkHop(o=>o.who===name))
   const keeper=indoor && s.scene.keeper
   if(keeper)life.keeper(art,objects,keeper,together?[pos[me],pos[1-me]]:[pos[me]],t)
+  if(!indoor)bond.mealMat(art,objects,s)
+  bond.raceFlag(art,objects,s,t)
   if(!indoor)asidePartner(art,objects,me,worn[1-me],t)
   objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
   mounts.drawDrops(c,region,t)
@@ -748,6 +751,9 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
+  bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('tv'),
+    names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),prompts:co?.prompts||s.players.map((p,i)=>i===me&&co?couchAct:''),
+    lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   // For a few seconds after entering, the shop's helper greets.
   if(keeper && !s.scene.conversation && t-(together ? Math.max(...[0,1].map(i=>arrivals.get(i) ?? 0)) : arrivals.get(me) ?? arrivalAt)<4)gyms.bubble(c,keeper[3]*24+12,keeper[4]*24-22,keeper[5],view)
   // Action targets come after the night tint, to be just as clear at night.

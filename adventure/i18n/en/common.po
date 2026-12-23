@@ -8,6 +8,20 @@ msgstr ""
 msgid "、"
 msgstr ", "
 
+#: server/activities/bond.py server/field/dialogue.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
+msgid "旁白"
+msgstr "Narrator"
+
+#. said by B
+#: server/activities/bond_lines.py web/town.js
+msgid "呜——"
+msgstr "Toot!"
+
+#. said by A
+#: server/activities/bond_lines.py server/stories/tide.py
+msgid "慢点吃，没人跟你抢。"
+msgstr "Slow down. Nobody's going to take it from you."
+
 #: server/activities/gym_puzzles.py web/town_games.js
 msgid "左"
 msgstr "Left"
@@ -92,7 +106,7 @@ msgstr "Cut"
 msgid "碎岩"
 msgstr "Rock Smash"
 
-#: server/activities/skills.py web/field.js
+#: server/activities/skills.py web/field.js web/field/mate.js
 msgid "金币"
 msgstr "Coins"
 
@@ -288,10 +302,6 @@ msgstr "Draw"
 msgid "落败"
 msgstr "Lost"
 
-#: server/field/dialogue.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
-msgid "旁白"
-msgstr "Narrator"
-
 #: server/field/dialogue.py web/town_games.js
 msgid "一起玩"
 msgstr "Play together"
@@ -316,7 +326,7 @@ msgstr "Team changed. {mon} goes first."
 msgid "同伴"
 msgstr "your friend"
 
-#: server/field/party.py server/stories/maple_town.py web/town_games.js
+#: server/field/party.py server/stories/maple_town.py web/field/action_dock.js web/field/mate.js web/town_games.js
 msgid "好友"
 msgstr "Friend"
 
@@ -575,6 +585,10 @@ msgstr "Post office"
 #: server/stories/maple_town.py server/world/zones.py web/town_art.js
 msgid "花店"
 msgstr "Flower shop"
+
+#: server/stories/maple_town.py web/field/mate.js
+msgid "收下"
+msgstr "Accept it"
 
 #: server/stories/north_talks.py server/world/titles.py
 msgid "断桥"

@@ -456,10 +456,6 @@ msgid "今天谢谢你们来参观！这只健康手环送给你的伙伴，会�
 msgstr "Thank you for visiting us today! This health band is for your partner. It counts steps, and heartbeats too."
 
 #: server/stories/maple_town.py
-msgid "收下"
-msgstr "Accept it"
-
-#: server/stories/maple_town.py
 msgid "不用了，谢谢"
 msgstr "No, thank you"
 

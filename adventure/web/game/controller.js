@@ -13,13 +13,15 @@ import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick } from './walking.js'
 import * as timing from './timing.js'
+import { takePhoto } from './photo.js'
+import { turnAlbum } from './album.js'
 import { sharedHand, onArenaKey, engine, warm, forgetKeyHint } from './arena.js'
 
 // The normal page reads controllers itself. Couch seats only take what couch.js assigns, or one
 // controller would move both players.
 // Buttons that B presses.
 const BACK = '[data-back], .talkBack, #closeSheet, #lanClose, #lobbyBack, #declineTrip.cancel, #prefLeaveCancel, #askCancel, #cancelPick, #bulkCancel, #hideInfo, [data-act=close]'
-let activePad = null, controls = null
+let activePad = null, controls = null, backAt = 0
 export function pollPad(now) {
   if (warm.covered) return releasePad()
   if (document.hidden || !document.hasFocus()) return releasePad()
@@ -39,13 +41,17 @@ export function pollPad(now) {
     field.keysChanged()
   }
   const p = pad.sample(controls, pad.readPad(all[activePad]), now)
-  if (p.press.back) toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单'))
+  // The Back / Share button: a tap takes a picture, holding it shows what the buttons do.
+  if (p.press.back) backAt = now
+  if (backAt && !p.held.back) { backAt = 0; takePhoto() }
+  if (backAt && now - backAt > 600) backAt = 0, toast(tr('左摇杆移动 · A 动作 · B 返回 · X 副键 · Y 手记/接受邀请 · LB 潜行 · RB 换球 · L3 菜单 · 中间左边小键 拍照'))
   padInput(p)
 }
 function releasePad() {
   if (activePad === null) return
   activePad = null
   controls = null
+  backAt = 0
   delete document.documentElement.dataset.gamepad
   field.keysChanged()
   if (padWalking) {
@@ -223,6 +229,7 @@ function padMenu(root, p) {
   const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
   // LT / RT turn sub-pages where there are any (team and box, journal), otherwise scroll.
+  if (dlg?.id === 'album' && (e.lt || e.lb ? turnAlbum(-1) : (e.rt || e.rb) && turnAlbum(1))) return
   if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()

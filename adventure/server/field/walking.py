@@ -56,7 +56,9 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.solo and i:
+            if self.solo and i and self.bond_goal():
+                pass  # comes closer or races, activities/bond.py
+            elif self.solo and i:
                 leader = self.players[0]
                 gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
                 target = leader['pos']
