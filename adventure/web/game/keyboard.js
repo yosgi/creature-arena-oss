@@ -58,7 +58,10 @@ function talkHold(k, down, fresh = false) {
   if (key) talkHeld[key] = down
   if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
 }
-for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, present, true)
+// In couch play a key may be the other player's; padInput knows whose it is.
+for (const kind of ['keydown', 'pointerdown']) {
+  addEventListener(kind, () => { if (kind !== 'keydown' || !couchHost()) present() }, true)
+}
 // Keys let go while another window has the focus are never reported.
 addEventListener('blur', () => {
   for (const key in talkHeld) talkHeld[key] = false

@@ -76,8 +76,8 @@ class Sprout:
         if not errand:
             return
         leader = self.players[0]
-        wanted = BOX not in self.flags and (any(self.sprout_on(0, pad) for pad in PADS) if errand['key'] in PADS
-                  else self.sprout_at_box(0))
+        wanted = (any(self.sprout_on(0, pad) for pad in PADS) if errand['key'] in PADS
+                  else BOX not in self.flags and self.sprout_at_box(0))
         if not wanted or mate['region'] != errand['z'] or leader['region'] != errand['z']:
             self.sprout_errand = None
             return

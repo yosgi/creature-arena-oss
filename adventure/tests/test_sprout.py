@@ -108,6 +108,13 @@ class Tower(Town):
 class Alone(Town):
     solo = True
 
+    def test_mirror_still_works_after_the_cabinet(self):
+        f = self.f
+        f.flags[sprout.BOX] = '1'
+        f.players[0].update(region=sprout.SHOWROOM, pos=center(9, 6), moving=False)
+        f.players[1].update(region=sprout.SHOWROOM, pos=center(10, 7), moving=False)
+        self.until(lambda: f.sprout_show, 12)
+
     def test_companion_takes_the_other_part(self):
         f = self.f
         f.players[0].update(region=sprout.SHOWROOM, pos=center(9, 6), moving=False)
