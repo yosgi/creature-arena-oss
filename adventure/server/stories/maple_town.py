@@ -29,7 +29,7 @@ TOWN, WOOD = Z('maple_bridge'), Z('maple_wood')
 STATION, INN, BAKERY = Z('room.maple_station'), Z('room.homing_tent'), Z('room.maple_bakery')
 FLOORS = [Z(k) for k in TOWER]
 LOBBY, CLINIC, LAB, CANTEEN = FLOORS[:4]
-FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 实验室', '四楼 · 食堂', '五楼 · 展示厅',
+FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 研发室', '四楼 · 食堂', '五楼 · 展示厅',
                '六楼 · 档案室', '七楼 · 屋顶花园']
 PLACES = {TOWN, WOOD, STATION, INN, BAKERY, *FLOORS}
 

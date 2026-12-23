@@ -305,7 +305,7 @@ export function frame(t,list) {
 // ignored.
 // - center [x,y]: centre in world pixels, default the player
 // - split: merged view; splitCamera centres it from both interpolated positions (or cam.pts by
-//   seat); not split in rooms
+//   seat)
 // - clip: true draws only this half of a merged view; or a polygon
 // - defer: true returns the clip polygon (or null) instead of clipping, so that the caller clips
 //   once when blitting
@@ -347,7 +347,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   let cx=looks[me][0], cy=looks[me][1]+h*.02, cut=null, clip=null
   if(cam) {
     if(cam.center) [cx,cy]=cam.center
-    else if(cam.split && !indoor && pos[1-me]) {
+    else if(cam.split && pos[1-me]) {
       const P=cam.pts||looks, k=splitCamera(P[me],P[1-me],w,h)
       cx=k.cx; cy=k.cy
       if(cam.clip===true) clip=halfPlane(w,h,-k.ux,-k.uy)

@@ -24,8 +24,8 @@ msgid "三楼"
 msgstr "Floor 3"
 
 #: server/stories/maple_town.py
-msgid "实验室"
-msgstr "Lab"
+msgid "研发室"
+msgstr "Laboratory"
 
 #: server/stories/maple_town.py
 msgid "四楼"
