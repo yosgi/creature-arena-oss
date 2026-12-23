@@ -351,7 +351,8 @@ class Wiring(unittest.TestCase):
     def test_buttons_live_in_the_dock(self):
         src = (WEB / 'field.js').read_text(encoding='utf-8')
         dock = src[src.index('id="actionDock"'):src.index('</section>', src.index('id="actionDock"'))]
-        self.assertNotIn('acceptAct', src)
+        for path in [WEB / 'field.js', *(WEB / 'field').glob('*.js')]:
+            self.assertNotIn('acceptAct', path.read_text(encoding='utf-8'), path.name)
         for name in ('inspectPlace', 'counter', 'peerDuel', 'challenge', 'throwBall', 'sneak'):
             self.assertIn('id="%s"' % name, dock)
         css = ''.join(p.read_text(encoding='utf-8') for p in [WEB / 'style.css', *(WEB / 'css').glob('*.css')])

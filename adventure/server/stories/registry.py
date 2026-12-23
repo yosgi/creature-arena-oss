@@ -30,27 +30,43 @@ for _episode in EPISODES:
 
 
 def _owners(field):
+    """Key -> the one episode that lists it in this field. Two owners are an error."""
     owners = {}
     for episode in EPISODES:
-        for key in getattr(episode, field):
+        for key in getattr(episode, field) or ():
             if key in owners:
-                raise ValueError('%s and %s both claim %s' % (owners[key].name, episode.name, key))
+                raise ValueError('%s and %s both claim %s %r'
+                                 % (owners[key].name, episode.name, field, key))
             owners[key] = episode
     return owners
+
+
+def _merged(field):
+    """The tables all episodes give for this field, as one."""
+    return {key: getattr(episode, field)[key] for key, episode in _owners(field).items()}
+
+
+def _check_unique(field):
+    values = [getattr(e, field) for e in EPISODES if getattr(e, field)]
+    for value in values:
+        if values.count(value) > 1:
+            raise ValueError('Two episodes use the %s %r' % (field, value))
 
 
 # Key of a place or a talk -> the episode that handles it.
 PLACE_OWNERS = _owners('places')
 TALK_OWNERS = _owners('talks')
-COMMANDS = {name: act for e in EPISODES for name, act in e.commands.items()}
-LEGENDS = {key: ready for e in EPISODES for key, ready in e.legends.items()}
-FOES = {key: change for e in EPISODES for key, change in e.foes.items()}
-SHARES = {key: flag for e in EPISODES for key, flag in e.shares.items()}
-RESULTS = {mark: closed for e in EPISODES for mark, closed in e.results.items()}
-GOALS_OVER = {key: over for e in EPISODES for key, over in e.goals_over.items()}
+COMMANDS = _merged('commands')
+LEGENDS = _merged('legends')
+FOES = _merged('foes')
+SHARES = _merged('shares')
+RESULTS = _merged('results')
+GOALS_OVER = _merged('goals_over')
 CHAPTERS = {e.chapter: e for e in sorted(EPISODES, key=lambda e: e.chapter) if e.chapter}
 RULES = tuple(e.rules for e in EPISODES if e.rules)
-PANELS = {key: zone for e in EPISODES for key, zone in (e.panels or {}).items()}
+PANELS = _merged('panels')
+for _field in ('name', 'save_key', 'chapter'):
+    _check_unique(_field)
 
 
 @lru_cache(None)

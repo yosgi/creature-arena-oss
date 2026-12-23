@@ -8,8 +8,9 @@ from stories import people
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT.parent/'assets'
-# Files served from adventure/web under their own name. A new script or style sheet must be listed
-# here, or neither the local server nor the Pages build will ship it.
+# Files directly in adventure/web, served under their own name. A new one must be listed here, or
+# neither the local server nor the Pages build will ship it. Scripts and style sheets in the
+# subfolders of web/ are found below.
 WEB_FILES = (
     'build.js', 'game.js', 'popup.js', 'art.js', 'life.js', 'school.js', 'north.js', 'valley.js',
     'places.js', 'field.js', 'world.js', 'core.js', 'signs.js', 'direct.js', 'style.css',

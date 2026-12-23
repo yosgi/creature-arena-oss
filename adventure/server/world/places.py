@@ -18,8 +18,6 @@ LEGENDS = {}
 STEPS = {}
 # Challenge -> flags of which any one makes its battle calmer.
 HELP = {}
-# Challenge -> flags of which any one makes its battle calmer.
-HELP = {}
 # Gym -> [(speaker, line)] spoken before the battle.
 GYM_DIALOGUE = {}
 # Students of the gyms, by key. Their battles use the same diary as the leaders, without goals.

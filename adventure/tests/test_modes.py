@@ -106,7 +106,8 @@ class ModeWiring(unittest.TestCase):
         # on again, with no way out.
         self.assertTrue("parent.location.replace(pageUrl('./', parent.location.search) + '#' + id)" in game)
         # Only the key of 2P tells whether it is a couch world, not the page that opened it.
-        self.assertNotRegex(game, r"remember\('wild\.mode\.[^\n]*'couch'")
+        client = ''.join(p.read_text() for p in [WEB/'game.js', *(WEB/'game').glob('*.js')])
+        self.assertNotRegex(client, r"remember\('wild\.mode\.[^\n]*'couch'")
 
 
 if __name__ == '__main__':

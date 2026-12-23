@@ -115,7 +115,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 
 | Field | Purpose |
 | --- | --- |
-| `register(places)` | Add places with `places.spot(...)` and texts to the tables of `world/places.py`: `DETAIL` (text of a battle), `CLUES`, `SETTLED` and `VERBS` (clues), `AFTER` (line after a win), `STEPS` (clues that help with a boss), `GYM_DIALOGUE`, `gym_staff(...)`. |
+| `register(places)` | Add places with `places.spot(...)` and texts to the tables of `world/places.py`: `DETAIL` (text of a battle), `CLUES`, `SETTLED` and `VERBS` (clues), `AFTER` (line after a win), `STEPS` (clues to find before a challenge opens), `HELP` (flags that make a battle calmer), `GYM_DIALOGUE`, `gym_staff(...)`. |
 | `places` | Keys of `SPOTS` whose place hooks below belong to this story. |
 | `talks` | Keys whose whole panel this story writes. A talk may have no place on the map. |
 | `panels` | `{talk without a place: zone}`, sent to the browser with the static data. |
@@ -149,7 +149,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | Field | Purpose |
 | --- | --- |
 | `start(f)` | State of a new game. Also runs before a save is loaded. |
-| `tick(f, dt)` | Every step, about ten times a second. Return true only while something moves that the browser must see at full rate. |
+| `tick(f, dt)` | Every step. A step is 75 ms, or 25 ms on a LAN or direct connection, so measure time with `dt` and never count steps. Return true only while something moves that the browser must see at full rate. |
 | `tick_first(f)` | Runs earlier in the step, before invitations and gym staff. |
 | `refuses(f, i, key)` | `True` when this battle must not begin now. |
 | `foes` | `{key: (f, site) -> site}` to change the opponents at the start of a battle. |
@@ -200,7 +200,9 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
   it was not done before, and that the bag holds what is spent.
 - With two trainers, think of one who is offline or in another zone. In solo play seat 1 cannot
   press anything.
-- An exception in `tick` or `view` stops the whole room. Do not index with keys from a save.
+- An exception in `tick` closes the whole room, and players return to the last autosave. An
+  exception in `view` is logged and freezes the screen of that seat only. Do not index with keys
+  from a save.
 
 ## What the interface does not cover
 
