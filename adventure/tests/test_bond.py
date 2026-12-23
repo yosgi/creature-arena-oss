@@ -343,6 +343,32 @@ class Meals(unittest.TestCase):
         self.assertIsNotNone(look(f)['eat'][1])
 
 
+class OneBox(unittest.TestCase):
+    def test_nobody_is_asked_to_play_while_choosing_a_gift(self):
+        f = field()
+        act(f, 1, 'choose', True)
+        self.assertTrue(f.bond_choosing(1))
+        self.assertFalse(f.ask_together(0, '投圈', lambda joined: None))
+        self.assertEqual([None, None], f.panel)
+        act(f, 1, 'choose', False)
+        self.assertTrue(f.ask_together(0, '投圈', lambda joined: None))
+        # And with that question open nothing of the road starts.
+        self.assertFalse(f.bond_idle())
+
+    def test_nothing_while_the_friend_fights(self):
+        f = field()
+        f.life.bags[1]['potion'] = 3
+        f.fights[0] = object()
+        self.assertTrue(f.mate_fights(1))
+        before = total(f)
+        act(f, 1, 'choose', True)
+        for word in ('five', 'poke', 'eat', 'race'):
+            act(f, 1, word)
+        give(f, 1, 'potion', 1)
+        self.assertEqual(before, total(f))
+        self.assertFalse(f.bond_choosing(1) or f.five or f.race or f.meal)
+
+
 class Playful(unittest.TestCase):
     def test_high_five(self):
         f = field()

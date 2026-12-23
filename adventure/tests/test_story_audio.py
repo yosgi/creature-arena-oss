@@ -572,6 +572,47 @@ class StoryAudio(unittest.TestCase):
             self.assertEqual(['stop', 'mute', 'state'], case['read'])
             self.assertEqual('', case['empty'])
 
+    def test_battle_page_sleeps_between_battles(self):
+        # A parked arena that keeps its main loop or its sound graph costs every frame of the field
+        # after the first battle.
+        page = (WEB / 'battle.html').read_text()
+        inline = '\n'.join(re.findall(r'<script>(.*?)</script>', page, re.S))
+        got = self.node("""
+          class AudioNode{constructor(){this.to=[]} connect(d){return d} disconnect(){}}
+          const sound=[],context={state:'running',currentTime:0,destination:{},addEventListener(){},
+            resume(){sound.push('on');return Promise.resolve()},suspend(){sound.push('off');return Promise.resolve()}}
+          context.createGain=()=>Object.assign(new AudioNode(),{context,gain:{value:1,cancelScheduledValues(){},setTargetAtTime(v){this.value=v}}})
+          let timers=[],frames=[]
+          const w={AudioNode,requestAnimationFrame:f=>frames.push(f),cancelAnimationFrame(){}}
+          const never=new Promise(()=>{})
+          class Engine{init(){return never} preloadFile(){return never}}
+          const calls=[],count=n=>(...a)=>{calls.push(n);return n.startsWith('create')?{n:calls.length}:null}
+          const gl=new Proxy({ELEMENT_ARRAY_BUFFER:1,ARRAY_BUFFER:2,SCISSOR_TEST:3,getExtension:()=>null},{get:(o,k)=>o[k]??(o[k]=count(k))})
+          const canvas={getContext:()=>gl,addEventListener(){}}
+          new Function('window','parent','AudioNode','Engine','document','addEventListener','setTimeout','clearTimeout',%s)(
+            w,{location:{href:'http://game.test/'},prologueEngine:{}},AudioNode,Engine,{getElementById:()=>canvas},()=>{},f=>timers.push(f),()=>{})
+          Object.assign(new AudioNode(),{context}).connect(context.destination)
+          let runs=0;const loop=()=>{runs++;w.requestAnimationFrame(loop)}
+          const turn=()=>{const t=timers,f=frames;timers=[];frames=[];[...t,...f].forEach(g=>g())}
+          w.requestAnimationFrame(loop);w.arenaPush({state:{}});turn();const awake=runs
+          w.arenaPush({stop:true});for(let i=0;i<30;i++)turn()
+          const asleep=runs-awake,left=timers.length+frames.length,quiet=[...sound]
+          w.arenaPush({state:{}});for(let i=0;i<3;i++)turn()
+          // Deleted buffers and vertex arrays are handed out again, those for indices apart.
+          const g=canvas.getContext('webgl2',{});calls.length=0
+          for(let i=0;i<50;i++){const v=g.createVertexArray(),b=g.createBuffer(),e=g.createBuffer();g.bindVertexArray(v);g.bindBuffer(2,b);g.bindBuffer(1,e);g.enableVertexAttribArray(0);g.deleteBuffer(b);g.deleteBuffer(e);g.deleteVertexArray(v)}
+          const n=k=>calls.filter(c=>c===k).length
+          out({awake,asleep,left,quiet,again:runs-awake-asleep,sound:sound.at(-1),made:[n('createBuffer'),n('createVertexArray')],reset:n('disableVertexAttribArray')})
+        """ % json.dumps(inline))
+        self.assertEqual(1, got['awake'])
+        self.assertLessEqual(got['asleep'], 6)
+        self.assertEqual(0, got['left'])
+        self.assertEqual('off', got['quiet'][-1])
+        self.assertGreaterEqual(got['again'], 2)
+        self.assertEqual('on', got['sound'])
+        self.assertEqual([2, 1], got['made'])
+        self.assertEqual(49, got['reset'])
+
     def test_hooks_stay_small(self):
         game, field = ''.join((WEB / 'game' / f).read_text() for f in ('sound.js', 'connection.js')), (WEB / 'field.js').read_text()
         self.assertIn("from '../story_music.js'", game)

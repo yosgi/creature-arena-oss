@@ -50,6 +50,9 @@ const CATEGORY_ORDER: Array[String] = ["freeze", "sleep", "stun", "paralysis", "
 	"action_down", "attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "guard", "defense_up", "heal", "other"]
 
 static var _cache: Dictionary = {}       # path -> data
+# Profiles of the base file with every roster pack merged in. Merging reads and copies all packs, too slow for the
+# start of each battle.
+static var _roster_profiles: Dictionary = {}
 
 var data: Dictionary = {}
 var profiles: Dictionary = {}
@@ -62,9 +65,12 @@ var family_profiles: Dictionary = {}     # family -> {vfx id: profile}, read fro
 
 func _init(path: String = PATH) -> void:
 	data = load_data(path)
-	profiles = _dict(data.get("profiles", {})).duplicate()   # shallow copy, so that registering trait profiles does not change the shared cache
+	var shared := _dict(data.get("profiles", {}))
 	if path == PATH:
-		profiles = RosterCatalog.extend_section(profiles, "vfx_profiles")
+		if _roster_profiles.is_empty():
+			_roster_profiles = RosterCatalog.extend_section(shared, "vfx_profiles")
+		shared = _roster_profiles
+	profiles = shared.duplicate()   # shallow copy, so that registering trait profiles does not change the shared cache
 	type_defaults = _dict(data.get("type_defaults", {}))
 	kind_defaults = _dict(data.get("kind_defaults", {}))
 	status_auras = _dict(data.get("status_auras", {}))

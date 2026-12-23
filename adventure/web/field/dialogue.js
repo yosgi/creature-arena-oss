@@ -4,10 +4,10 @@ import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
-import { $, send, beep, state } from './context.js'
+import { $, send, beep, state, seat as mySeat } from './context.js'
 import { fillIcons } from './creature_card.js'
 import { reveal, dim } from '../reveal.js'
-import { pledgeChoices, paintPledges } from '../pledge.js'
+import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint } from '../choices.js'
 import { forgetSpeaker, whoIs, speakerNow, showSpeaker, talkFace } from './speaker.js'
 
 let storyPoint=null, storyLine=0
@@ -44,46 +44,83 @@ let lineUntil=0
 export const lineHeld=()=>performance.now()<lineUntil
 // Holding A reads on by itself, a moment after each line may be left.
 export const readsOn=()=>performance.now()>lineUntil+600
-// Deciding together (pledge.js): what this trainer holds, and the state of both from the server.
-let holding=null, sentHold=0, pledges=null, pledgesAt=0, armed=false
-export const jointNow=()=>storyActive()&&storyPoint?.joint&&storyLine===storyPoint.dialogue.length-1?storyPoint.joint:null
-export function holdChoice(cmd) {
-  const joint=jointNow()
-  if(!joint||lineHeld()&&cmd)return
-  const now=performance.now()
-  if(cmd===holding&&(!cmd||now-sentHold<450))return
-  if(cmd&&cmd!==holding)beep('click')
-  holding=cmd
-  sentHold=now
-  send('pledge',[storyPoint.ticket,cmd])
+// Choosing (choices.js): the rows on screen, what this trainer holds, and for a decision of both
+// the state of the two trainers from the server.
+let picks=null, holding=null, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
+const later=/^(later|dismiss|awake|leave)$/
+// The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
+export const choosing=()=>{
+  if(!picks)return null
+  if(!picks.box.isConnected||picks.box.hidden||picks.inSheet&&!$('fieldSheet')?.open)picks=holding=null
+  return picks
 }
-// Buttons of a controller or keyboard: a and b held, x and y just pressed. A press still held from
-// turning the page does not count.
-export function jointKeys({a,b,x,y}) {
-  const joint=jointNow()
-  if(!joint)return false
-  if(!a&&!b)armed=true
-  if(x&&!lineHeld()){leaveJoint();return true}
-  const more=storyPoint.buttons.find(([cmd])=>!joint.cmds.includes(cmd))
-  if(y&&more&&!lineHeld()){const point=storyPoint;chooseStory(point,more[0]);talkDone(point.id,more[0]);return true}
-  holdChoice(armed&&a!==b?joint.cmds[a?0:1]:null)
+// buttons: the plain buttons of these choices, clicked once a row is full; they stay in the page,
+// out of sight. inSheet: in the card instead of the story box.
+function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
+  picks=holding=null
+  armed=false
+  if(buttons.length<2||buttons.length>SLOTS.length)return
+  if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
+  const out=buttons.length<SLOTS.length?'x':'start'
+  picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty]),
+    // An answer such as "later" already leaves; a second way out would only be one more key to read.
+    way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
+  box.classList.add('picking')
+  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdRow,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
+}
+function holdRow(n) {
+  const now=performance.now()
+  if(!choosing()||n!=null&&(lineHeld()||picks.joint&&picks.joint.chief===1-mySeat&&n<2))n=null
+  if((holding?.at??null)===(n??null)){
+    // A held decision of both is reported again and again, so the server notices a lost page.
+    if(holding&&shared(n)&&now-sentHold>=450){sentHold=now;send('pledge',[storyPoint.ticket,picks.joint.cmds[n]])}
+    return
+  }
+  const was=holding
+  if(was&&!was.done)shortAt=now
+  holding=n==null?null:{at:n,since:now}
+  if(n!=null)beep('click')
+  if(picks?.joint&&(shared(n)||was&&shared(was.at))){sentHold=now;send('pledge',[storyPoint.ticket,shared(n)?picks.joint.cmds[n]:null])}
+}
+const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
+export const holdChoice=holdRow
+// Keys of a controller or keyboard: held a, b, x, y; fresh: one of them went down just now; leave:
+// the key to go was just pressed. A key still down from turning the page does not count.
+export function choiceKeys({fresh,leave,start,...held}) {
+  const now=choosing()
+  if(!now)return false
+  const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
+  if(fresh||!SLOTS.some(slot=>held[slot]))armed=true
+  if(leave||(now.out==='start'?start:fresh&&held.x)){if(!lineHeld())now.leave();return true}
+  holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
   return true
 }
-function leaveJoint() {
-  const point=storyPoint
-  holding=null
-  chooseStory(point,'dismiss')
-  talkDone(point.id,'dismiss')
+// Who holds what on this page: both trainers in a decision of both, else only this one.
+export function holdView() {
+  const now=performance.now(), own=mySeat, joint=choosing()?.joint
+  const rows=holding&&!shared(holding.at)?[{seat:own,at:holding.at,full:Math.min(1,(now-holding.since)/1000/HOLD)}]:[]
+  if(joint)(pledges||[]).forEach((p,seat)=>p&&rows.push({seat,at:joint.cmds.indexOf(p[0]),full:Math.min(1,(p[1]+(now-pledgesAt)/1000)/BOTH)}))
+  return rows
 }
-const trainers=()=>[0,1].map(n=>state.scene.players?.[n]?.name||(n+1)+'P')
+export const holdHint=(holds,both='')=>picks?.joint?jointHint(picks.joint,holds,trainers())
+  :!holds.length&&performance.now()-shortAt<1600?tr('按住不放，等圆圈转满'):both||tr('长按按键来选')
+export const holdNames=()=>state?.solo?null:trainers()
+const trainers=()=>[0,1].map(n=>state.players?.[n]?.name||(n+1)+'P')
 export function updatePledges(next) {
   pledges=next||[null,null]
   pledgesAt=performance.now()
 }
-export const pledgeState=()=>({pledges:pledges||[null,null],age:(performance.now()-pledgesAt)/1000,names:trainers()})
 globalThis.requestAnimationFrame?.(function draw(){
-  const joint=jointNow()
-  if(joint){const p=pledgeState();paintPledges($('storyDialogue'),joint,p.pledges,p.age,p.names)}
+  if(choosing()){
+    const {box,buttons}=picks, holds=holdView()
+    paintChoices(box,holds,holdNames(),holdHint(holds))
+    if(holding&&!shared(holding.at)&&performance.now()-holding.since>=HOLD*1000){
+      const chosen=buttons[holding.at]
+      holding=null
+      beep('confirm')
+      chosen.click()
+    }
+  }
   requestAnimationFrame(draw)
 })
 function sayLine(box,el,text) {
@@ -149,6 +186,7 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
     if(!choices.length||next.hidden)return false
     next.hidden=true
     options.hidden=false
+    offerChoices(box,choices.slice(),{leave:()=>sheet.close(),inSheet:true})
     if(back&&options.querySelector('.talkBack'))back.hidden=true
     pad.clear()
     openAt=performance.now()+CHOICE_HOLD
@@ -212,7 +250,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,joint:storyLine===last?storyPoint.joint:null,buttons:storyPoint.buttons,keys:{a:pad.pledgeKey('A'),b:pad.pledgeKey('B'),x:pad.pledgeKey('X'),y:pad.pledgeKey('Y')},mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -222,10 +260,10 @@ export function talkInfo() {
 }
 const storyRows=new WeakMap()
 function talkButtons(root) {
-  const buttons=root?[...root.querySelectorAll('button')]:[]
-  const at=pad.marked()
+  const buttons=root?[...root.querySelectorAll('button:not(.picks button)')]:[]
+  const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
-  return {choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
+  return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
 // The host says whether the dialogues are merged; while they are, hide this page's box. It
@@ -274,7 +312,7 @@ export function talkPartner(id,cmd) {
 export function talkPress(i) {
   const root=storyActive()?$('storyDialogue'):sheetTalk?.box
   if(i<0)root?.querySelector(i===-2?'.talkBack':'#storyNext')?.click()
-  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
+  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button:not(.picks button)')[i]?.click()
 }
 
 // A dialogue with a photo (dragon_photo.py): shown above the box until the dialogue closes, with a
@@ -306,6 +344,8 @@ function paintStory(quiet=false) {
   const box=$('storyDialogue'), point=storyPoint
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
+  if(picks?.box===box)picks=holding=null
+  box.classList.remove('picking')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const [speaker,title,shown]=lineSpeaker(point)
@@ -319,15 +359,6 @@ function paintStory(quiet=false) {
     const next=document.createElement('button')
     next.id='storyNext';next.className='gold';next.textContent=tr('继续 ›');next.onclick=advanceStory
     choices.append(next)
-  }else if(point.joint){
-    armed=false
-    holding=null
-    const labels=Object.fromEntries(point.buttons), key=k=>pad.pledgeKey(k)
-    pledgeChoices(choices,point.joint,labels,trainers(),{a:key('A'),b:key('B'),x:key('X'),y:key('Y')},{
-      press:holdChoice,leave:()=>{if(!lineHeld())leaveJoint()},
-      rest:point.buttons.filter(([cmd])=>!point.joint.cmds.includes(cmd)).slice(0,1),
-      pick:cmd=>{if(!lineHeld()){chooseStory(point,cmd);talkDone(point.id,cmd)}}})
-    return
   }else{
     // Pause briefly when there is a choice; repeated presses restart it, so only a deliberate press
     // chooses.
@@ -348,6 +379,10 @@ function paintStory(quiet=false) {
   const back=document.createElement('button')
   back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!lineHeld())chooseStory(point,'dismiss')}
   choices.append(back)
+  if(last)offerChoices(box,[...choices.querySelectorAll('[data-resolve]')],{joint:point.joint,leave:()=>{
+    chooseStory(point,'dismiss')
+    if(point.joint)talkDone(point.id,'dismiss')
+  }})
 }
 export function updateStory(point) {
   const box=$('storyDialogue')
@@ -373,7 +408,6 @@ export function updateStory(point) {
 }
 export function storyKey(key) {
   if(!storyActive())return false
-  if(jointNow()){if(key==='escape'&&!lineHeld())leaveJoint();return true}
   const box=$('storyDialogue'), buttons=[...box.querySelectorAll('button')]
   if(key==='escape')$('storyBack').click()
   else if(key==='enter'||key===' '||key==='e'){

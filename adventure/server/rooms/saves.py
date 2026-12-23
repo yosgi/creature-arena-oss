@@ -213,7 +213,7 @@ REMODELED_REGIONS = {TOWN, *(Z(r) for r in ('fog_harbor', 'clock_district', 'map
                                             'wind_stones', 'deepwood', 'thunder_gorge',
                                             'mist_pines', 'shipwreck_bay', 'north_wind',
                                             'maple_wood', 'room.homing_tent',
-                                            'room.maple_station'))}
+                                            'room.maple_station', 'room.sprout_lobby'))}
 
 
 def town_walkable(pos, z=TOWN):

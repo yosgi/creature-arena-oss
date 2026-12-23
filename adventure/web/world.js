@@ -28,15 +28,17 @@ import {
   scenery as fixtures, followFox, heel, asideCamera, asidePartner, asideMist
 } from './fog_art.js'
 import * as detail from './map_detail.js'
-import { windowPanes, workshop, decorations, sign, gymSign } from './places.js'
+import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places.js'
 import * as weather from './weather.js'
 import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
+import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
 import {
   drawsBoulder, hash3, L as LAYER, FULL, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES
 } from './terrain.js'
 import { fx, index, tile, art, ids, setCatalog, look, landOf, clamp } from './world/catalog.js'
+import * as boards from './world/boards.js'
 import {
   seatRegion, regions, arrivals, cur, setCurrent, frameNo, countFrame, makeRegion, trim, ready
 } from './world/regions.js'
@@ -502,7 +504,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]?210:140)) add(i,j,k)
   if (indoor) {
-    const townHouse=drawTownRoom(art,c,objects,index.regionIds?.[region],s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {
@@ -522,9 +524,13 @@ export function drawView(c,s,me,w,h,t,cam) {
     // The host page has no field.js: decide from this seat's state whether a door is open (same
     // rule as gateShown there).
     const shown=cam ? i=>!s.scene.openGates || s.scene.openGates.includes(i) : hooks.gateShown
-    for(const [i,g] of map.gates.entries()) if(g.kind==='gate'&&shown(i)) sign(art,g,t)
+    for(const [i,g] of map.gates.entries()) if(g.ferry&&shown(i)) ferryBoat(art,g,t)
     for(const i of s.scene.roadworks||[]) roadworks(c,objects,map.gates[i],t)
   }
+  // The names over doors and at exits, and the marker on the way to the goal.
+  boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
+    people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('tv'),
+    shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
   // region.
   const mk=cam ? marks.get(me) : R===cur && marker

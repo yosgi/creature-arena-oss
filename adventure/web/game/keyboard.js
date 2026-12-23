@@ -51,13 +51,12 @@ function menuKey(e, k, root) {
   } else return false
   return true
 }
-// Deciding together: E and Q are held; a repeat keeps the hold alive.
-const jointHeld = { a: false, b: false }
-function jointKey(k, down) {
-  const key = { e: 'a', ' ': 'a', enter: 'a', q: 'b' }[k]
-  if (key) jointHeld[key] = down
-  if (down && k === 'escape') return field.storyKey(k)
-  field.jointKeys({ ...jointHeld, x: false, y: down && k === 'y' })
+// The rows of a talk are held (choices.js), so their keys are followed all the time.
+const talkHeld = { a: false, b: false, x: false, y: false }
+function talkHold(k, down, fresh = false) {
+  const key = { e: 'a', ' ': 'a', enter: 'a', q: 'b', y: 'y', f: 'x' }[k]
+  if (key) talkHeld[key] = down
+  if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
 }
 window.onkeydown = (e) => {
   // In couch play the host distributes all keys to the two players first. "Continue" on the
@@ -88,9 +87,10 @@ window.onkeydown = (e) => {
     if (!e.repeat) field.dismissReward(false)
     return
   }
+  talkHold(k, true, !e.repeat)
+  if (field.choosing()) return e.preventDefault()
   if (field.storyActive()){
     e.preventDefault()
-    if (field.jointNow()) return jointKey(k, true)
     // Holding the key reads on.
     if (!e.repeat || ['e',' ','enter'].includes(k) && field.readsOn() && field.talkNext()) field.storyKey(k)
     return
@@ -145,7 +145,7 @@ window.onkeydown = (e) => {
     if (e.repeat) return
     if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
-    else if (k !== 'f' && tapIf('joinWild')) return
+    else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
@@ -178,7 +178,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
-  if (!couchHost()) jointKey(e.key.toLowerCase(), false)
+  if (!couchHost()) talkHold(e.key.toLowerCase(), false)
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
   if (pressed[k]) {

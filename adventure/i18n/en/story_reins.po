@@ -11,10 +11,6 @@ msgstr "Bellamy's Rapidash"
 msgid "骑上去"
 msgstr "Climb on"
 
-#: server/stories/reins.py
-msgid "先不了"
-msgstr "Not yet"
-
 #. said by 旁白
 #: server/stories/reins.py
 msgid "烈焰马把鼻子凑过来闻了闻，鬃毛上的火暖烘烘的，一点也不烫。"

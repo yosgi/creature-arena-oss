@@ -41,7 +41,11 @@ var ambient := true     # moving details; arena_view turns them off in low-effec
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
 
-var _textures: Dictionary = {}   # terrain -> Texture2D
+# The surfaces baked last, shared by all battles. Baking every pixel of the seven terrains takes
+# hundreds of milliseconds in the browser, during which the whole page stands still.
+static var _baked: Dictionary = {}
+
+var _textures: Dictionary = {}   # terrain -> Texture2D, shared: replace it, never change it
 var _atlas_img: Image = null
 var _using_atlas := false
 var _wanted_atlas := true
@@ -66,16 +70,13 @@ func setup(p_arena_size: Vector2, p_tile_size: float) -> void:
 	arena_size = p_arena_size
 	tile_size = step
 	if rebuild:
-		_textures.clear()
-		_atlas_img = _load_atlas_image() if use_atlas else null
-		_using_atlas = _atlas_img != null
 		_wanted_atlas = use_atlas
-		var size := _grid_size() * SRC_TILE
-		var lighting := _bake_lighting(size)
-		_rim = _bake_rim()
-		for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
-			_textures[t] = _bake(t, size, lighting)
-		_atlas_img = null
+		var key := [arena_size, tile_size, use_atlas]
+		if _baked.get("key") != key:
+			_baked = _bake_all(key)
+		_textures = _baked.textures
+		_rim = _baked.rim
+		_using_atlas = _baked.using_atlas
 	_current = "neutral"
 	_previous = ""
 	_blend = 1.0
@@ -366,6 +367,18 @@ func _load_atlas_image() -> Image:
 
 func _grid_size() -> Vector2i:
 	return Vector2i(ceili(arena_size.x / tile_size), ceili(arena_size.y / tile_size))
+
+
+func _bake_all(key: Array) -> Dictionary:
+	_atlas_img = _load_atlas_image() if use_atlas else null
+	var size := _grid_size() * SRC_TILE
+	var lighting := _bake_lighting(size)
+	var textures := {}
+	for t: String in ["neutral", "grass", "water", "electric", "sand", "ice", "lava"]:
+		textures[t] = _bake(t, size, lighting)
+	var result := {"key": key, "textures": textures, "rim": _bake_rim(), "using_atlas": _atlas_img != null}
+	_atlas_img = null
+	return result
 
 
 func _bake(terrain: String, size: Vector2i, lighting: PackedVector4Array) -> Texture2D:

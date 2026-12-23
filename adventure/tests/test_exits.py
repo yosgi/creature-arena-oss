@@ -126,6 +126,13 @@ class Island(unittest.TestCase):
         run(f, 2)
         self.assertEqual('ride', f.players[1]['ride']['ph'])
 
+    def test_lapras_comes_from_the_box_when_the_team_is_full(self):
+        f = self.lake()
+        lapras = next(n for n, m in enumerate(f.books[0]) if m['form'] == 'lapras')
+        f.party[0].remove(lapras)
+        self.cross(f, True)
+        self.assertIn(cell(f.players[0]['pos']), SHORE[LAKE]['story'])
+
     def test_solo_reaches_it_too(self):
         f = self.lake(solo=True)
         self.cross(f, True)

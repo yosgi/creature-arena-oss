@@ -77,13 +77,13 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   rewardAt=performance.now()
   // The team is full: the new partner can take somebody's place right here. Not over another
   // dialogue, where the team page has to do.
-  const n=count-1, choice=boxed && !!state.scene.trip?.party && !document.querySelector('#ui dialog[open]:not(#catchReward)') && !document.getElementById('storyDialogue')
+  const n=count-1, choice=boxed && !!state.scene.trip?.party && !document.querySelector('#ui dialog[open]:not(#catchReward)') && (document.getElementById('storyDialogue')?.hidden ?? true)
   actions(box,n,name,choice)
   clearTimeout(rewardTimer)
   if(box.open) box.close()
   box.classList.add('show')
   if(choice) return box.showModal()
-  rewardTimer=setTimeout(()=>dismissReward(),tier==='legendary'||tier==='mythical'?7000:big?5600:3200)
+  rewardTimer=setTimeout(()=>dismissReward(),tier==='legendary'||tier==='mythical'?7000:big?5600:4400)
 }
 
 const button=(text,click,gold)=>{

@@ -4,6 +4,7 @@ import math
 from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
 from creatures.field_data import FORMS
 from field.movement import direction
+from field.together import WAITING_KINDS
 from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
@@ -114,6 +115,8 @@ class Interactions:
         self.stop(i)
         if math.dist(p['pos'], dest) > 2:
             return
+        if kind in WAITING_KINDS and self.mate_fights(i):
+            return self.think_of_friend(i)
         if kind == 'spot':
             return self.inspect(i, obj)
         if kind == 'sign':

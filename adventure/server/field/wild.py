@@ -29,6 +29,7 @@ from field.records import Records
 from field.roads import Roads
 from field.signs import Signposts
 from field.dialogue import Dialogue
+from field.settle import Settling
 from field.together import Together
 from field.walking import Walking
 from field.wild_moves import WildMoves
@@ -39,7 +40,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, Dialogue, Together, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
+            Encounters, Interactions, Records, Dialogue, Settling, Together, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
     roadworks = ROADWORKS
@@ -63,6 +64,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()
+        self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.exit_from = [None, None]  # last place clear of an exit
         self.back_until = [0, 0]  # turning back from an exit until then
@@ -149,6 +151,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if self.ride_act(i, action, value):
             return
+        if self.waits(i, action, value):
+            return
         if action == 'joinWild':
             return self.join_wild(i, value)
         if action == 'fish':
@@ -221,7 +225,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                     or self.fights[i] or self.results[i] or p.get('battling')
                     or (include_walk and self.walk_to[i]) or self.life.talk[i]
                     or self.life.lines[i] or self.offline[i] or self.panel[i] or self.lurk[i]
-                    or self.invite or any(busy(self, i) for busy in hooks('busy')))
+                    or self.invite or self.mate_fights(i) or any(busy(self, i) for busy in hooks('busy')))
 
     def tick(self, dt):
         self.now += dt

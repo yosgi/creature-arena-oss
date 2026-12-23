@@ -34,6 +34,11 @@ export function createCouchCamera({ frames, api, shells, sound }) {
     }).filter(Boolean)
     layers.push(...arenas)
     const one = seen[0] || seen[1], places = [...new Set(seen.filter(Boolean).map(s => s.place))]
+    if (!merged && !shared && !(seen[0] && seen[1])) {
+      // The other half shows a card without a picture: take only the half with something to see.
+      const r = frames[seen[0] ? 0 : 1].getBoundingClientRect(), move = l => ({ ...l, x: l.x - r.left })
+      return { w: r.width, h, ratio: devicePixelRatio, layers: layers.map(move), talks: talks.map(move), split: false, place: one.place, names: one.names, at: Date.now() }
+    }
     return { w, h, ratio: devicePixelRatio, layers, talks, split: !merged && !shared, place: places.join(' / '), names: one.names, at: Date.now() }
   }
   return createCamera({ parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: '1 · 0' })

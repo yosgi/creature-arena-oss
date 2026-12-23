@@ -8,28 +8,29 @@ shelf at the inn, the pictures in the station, and the lift, check-up and wristb
 Biotech.
 - It has no main story and never becomes a goal. Shared progress is in flags; keys with a seat
 number (maple_xxx:0, maple_xxx:1) are per player.
-- What seems wrong at Sprout Biotech is only drawn by the client; write no hints, journal lines or
-goals for it here. Later chapters may use two things: whether the wristband was accepted
+- What seems wrong at Sprout Biotech is only drawn by the client, or slips out in what its people say
+(stories/sprout.py for the upper floors); write no journal lines, cards or goals about it. Later chapters may use two things: whether the wristband was accepted
 (band_flag(i), 'yes' or 'no', missing if never asked) and the lift (LIFT).
 """
 from math import dist, hypot
 
-from activities.town_games import GAMES, checkup
+from activities.town_games import GAMES
 from creatures.field_data import FORMS
 from i18n import listing, say
 from stories.episode import Episode
 from world import town_map
 from world import town_train
 from world.places import SPOTS
-from world.regions import GATES, Z, center, clear, route
+from world.regions import GATES, Z, center, clear, neighbours, route
 from world.town_map import STATIONS
+from world.zones import TOWER
 
 TOWN, WOOD = Z('maple_bridge'), Z('maple_wood')
 STATION, INN, BAKERY = Z('room.maple_station'), Z('room.homing_tent'), Z('room.maple_bakery')
-FLOORS = [Z(k) for k in ('room.sprout_lobby', 'room.sprout_checkup', 'room.sprout_lab',
-                         'room.sprout_canteen')]
-LOBBY, CLINIC, LAB, CANTEEN = FLOORS
-FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 实验室', '四楼 · 食堂']
+FLOORS = [Z(k) for k in TOWER]
+LOBBY, CLINIC, LAB, CANTEEN = FLOORS[:4]
+FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 实验室', '四楼 · 食堂', '五楼 · 展示厅',
+               '六楼 · 档案室', '七楼 · 屋顶花园']
 PLACES = {TOWN, WOOD, STATION, INN, BAKERY, *FLOORS}
 
 # The stamp card: eight games, in the order of their places on the card.
@@ -41,7 +42,7 @@ CARRIAGE = 'maple_carriage'
 DAILY = 8  # coins for the first round of each game per day
 
 LIFT = 'sprout_lift'
-LIFTS = (LIFT, 'sprout_lift_2', 'sprout_lift_3', 'sprout_lift_4')
+LIFTS = (LIFT, *('sprout_lift_%d' % (n+1) for n in range(1, len(FLOORS))))
 PHOTO = 'sprout_photo'
 GRANNY, GRANDPA, LIN = 'maple_granny', 'maple_grandpa', 'maple_lin'
 
@@ -53,6 +54,10 @@ def band_flag(i):
 
 # Places: (arguments, properties) for places.spot, in order.
 ROWS = []
+# Games whose place is not called game_ plus their name.
+INDOORS = {'sitting': 'town_painter', 'checkup': 'sprout_exam', 'sort': 'sprout_sort'}
+# Pixels at which a game can be entered: two players fit side by side.
+GAME_REACH = 50
 
 
 def place(key, z, x, y, name, label, form='', **extra):
@@ -69,15 +74,17 @@ for n, s in enumerate(STATIONS):
 place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='conductor')
 place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='baker')
 place('long_train', TOWN, 33, 10, '远途列车', '去别的地方')
-place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp')
-place('game_ring', TOWN, 19, 21, '套圈', '玩套圈')
+place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp', reach=GAME_REACH)
+place('game_ring', TOWN, 19, 21, '套圈', '玩套圈', reach=GAME_REACH)
 place('town_granny', TOWN, 19, 29, '糖饼婆婆', '看看糖饼', trainer=7, outfit='granny')
-place('game_photo', TOWN, 17, 25, '红叶桥拍照点', '合影')
-place('game_contest', TOWN, 37, 29, '最可爱伙伴大赛', '报名参加')
-place('game_drums', TOWN, 28, 39, '鼓台', '踩鼓')
-place('game_ferris', TOWN, 23, 44, '摩天轮', '坐摩天轮')
-place('game_race', TOWN, 46, 34, '伙伴赛跑', '去赛跑')
-place('game_delivery', TOWN, 51, 31, '送货站', '帮忙送货')
+# The photographer stands beside the bridge: both ends of the planks and the camera count.
+place('game_photo', TOWN, 17, 25, '红叶桥拍照点', '合影', reach=66)
+place('game_contest', TOWN, 37, 29, '最可爱伙伴大赛', '报名参加', reach=GAME_REACH)
+place('game_drums', TOWN, 28, 39, '鼓台', '踩鼓', reach=GAME_REACH)
+place('game_ferris', TOWN, 23, 44, '摩天轮', '坐摩天轮', reach=GAME_REACH)
+place('game_race', TOWN, 46, 34, '伙伴赛跑', '去赛跑', reach=GAME_REACH)
+# Beside the depot's door, so that the door can be used.
+place('game_delivery', TOWN, 54, 31, '送货站', '帮忙送货')
 place('event_lantern', TOWN, 18, 35, '灯笼夜', '放一盏灯')
 place('event_fireworks', TOWN, 20, 38, '烟花', '放烟花')
 place('event_concert', TOWN, 28, 21, '街头音乐会', '跟着拍手')
@@ -108,15 +115,18 @@ for key, x, y in LEAVES:
 place('sprout_desk', LOBBY, 10, 7, '前台', '打个招呼')
 for n, (key, z) in enumerate(zip(LIFTS, FLOORS)):
     place(key, z, 3, 3, '电梯', '坐电梯', floor=n)
-place(PHOTO, LOBBY, 7, 3, '墙上的相框', '看看照片')
+place(PHOTO, LOBBY, 10, 3, '墙上的相框', '看看照片')
 place('sprout_exam', CLINIC, 9, 6, '体检台', '给伙伴体检')
 place('sprout_sort', LAB, 16, 9, '分拣台', '帮忙分拣')
 place('sprout_lin', CANTEEN, 8, 8, '林知夏', '打个招呼', trainer=3, outfit='labcoat')
 STAFF = {
-    'sprout_s1': (CANTEEN, 14, 8, 2, ['今天又要加班。', '不过布丁也多给一个。']),
+    'sprout_s1': (CANTEEN, 14, 8, 2, ['今天又要加班。', '不过布丁也多给一个。',
+                                      '有几位同事从来不上来吃饭。……说起来，我也没见过他们下班。']),
     'sprout_s2': (CANTEEN, 4, 8, 6, ['我家伙伴学会自己开冰箱了。', '现在轮到我学怎么锁冰箱。']),
-    'sprout_s3': (CLINIC, 15, 4, 4, ['二楼的地板最滑，跑起来要小心。', '……我是听别人说的。']),
-    'sprout_s4': (LAB, 4, 8, 1, ['这一批是薄荷味的伤药。', '上一批草莓味的，被当成果酱吃光了。']),
+    'sprout_s3': (CLINIC, 15, 4, 4, ['二楼的地板最滑，跑起来要小心。', '……我是听别人说的。',
+                                     '排队的伙伴都特别乖。今天也没有一只吵着要回家。']),
+    'sprout_s4': (LAB, 4, 8, 1, ['这一批是薄荷味的伤药。', '上一批草莓味的，被当成果酱吃光了。',
+                                 '营养膏的配方不归我们写，是从楼下送上来的。', '楼下？楼下是停车场呀。……对哦。']),
 }
 for key, (z, x, y, look, lines) in STAFF.items():
     place(key, z, x, y, '晨芽的员工', '聊两句', trainer=look, outfit='labcoat')
@@ -305,7 +315,7 @@ class MapleTown:
         if key in LIFTS:
             here = LIFTS.index(key)
             text = '去几楼？'
-            buttons = [['floor%d' % n, FLOOR_NAMES[n]] for n in range(3, -1, -1)
+            buttons = [['floor%d' % n, FLOOR_NAMES[n]] for n in range(len(FLOORS)-1, -1, -1)
                        if n != here]+[['b1', '地下一层 · 停车场']]
         elif key == PHOTO:
             text = '年轻的创始人抱着一只菊草叶，两个都笑得很开心。相框擦得很干净。'
@@ -370,25 +380,92 @@ class MapleTown:
         finally:
             self.town_exit = None
 
-    def town_begin(self, i, kind):
-        friend = self.town_friend(i)
-        other = self.town_play[friend] if friend is not None else None
-        if other and other.kind == kind:
-            # stop before joining: join lets this player walk to the field, and stopping
-            # afterwards would cancel that
-            self.stop(i)
-            if other.join(i):
-                self.town_play[i] = other
-                self.notice(friend, say('{name}来一起玩了！', name=self.players[i].get('name') or '好友'))
+    def town_begin(self, i, kind, asked=False):
+        other = self.town_play[1-i] if not self.solo else None
+        game = GAMES[kind]
+        if not asked and not other and not game.solo_only:
+            def start(joined):
+                self.town_begin(i, kind, asked=True)
+                play = self.town_play[i]
+                if joined and play:
+                    self.town_invited(1-i, play.id)
+                elif play:
+                    play.wait = play.ready_time  # they said so: nobody to wait for
+            if self.ask_together(i, game.title, start):
                 return
-            if kind in ('race', 'contest', 'checkup', 'sitting'):
+        if other and other.kind == kind and self.town_together():
+            if self.town_join(i, other):
+                return
+            if kind in ('race', 'contest', 'checkup', 'sitting') and other.phase != 'end':
                 # These take place on a field in the town, one round at a time; watch the friend
                 # first.
                 return self.notice(i, '好友正在玩，先给它加个油吧！')
         self.stop(i)
-        self.town_serial += 1
         self.town_wait[i] = None
-        self.town_play[i] = GAMES[kind](self, i, self.rng.randrange(1 << 30))
+        self.town_play[i] = game(self, i, self.rng.randrange(1 << 30))
+
+    def town_together(self):
+        return self.players[0]['region'] == self.players[1]['region']
+
+    def town_open(self, i):
+        """The friend's round that this player could join right now, or None."""
+        play = self.town_play[1-i]
+        if (not play or self.solo or self.town_play[i] or self.town_ride[i]
+                or not self.town_together() or not play.open() or self.busy(i, include_walk=False)):
+            return None
+        return play
+
+    def town_join(self, i, play, told=True):
+        # stop before joining: join lets this player walk to the field, and stopping afterwards
+        # would cancel that
+        if not play.open():
+            return False
+        self.stop(i)
+        play.join(i)
+        self.town_wait[i] = None
+        self.town_play[i] = play
+        if told:
+            self.notice(1-i, say('{name}来一起玩了！', name=self.players[i].get('name') or '好友'))
+        return True
+
+    def town_invited(self, i, number):
+        """Join the friend's round from anywhere in the same place, and walk over to it."""
+        job = self.town_parcel(i)
+        if job and job['id'] == number:
+            return self.town_deliver(i)
+        play = self.town_open(i)
+        if not play or play.id != number:
+            return
+        self.town_join(i, play)
+        spot = SPOTS.get(INDOORS.get(play.kind, 'game_'+play.kind))
+        if not spot or self.paths[i]:
+            return
+        z, pos, goal = self.players[i]['region'], self.players[i]['pos'], (spot['x'], spot['y'])
+        if spot['z'] == z and dist(pos, center(*goal)) > GAME_REACH:
+            walls = self.walls(i, z)
+            beside = [center(*q) for q in neighbours(*goal) if clear(center(*q), z, walls)]
+            if beside:
+                self.paths[i] = route(pos, min(beside, key=lambda q: dist(q, pos)), z, travel=True,
+                                      blocked=walls)
+
+    def town_parcel(self, i):
+        """The friend's delivery that this player could help with from where they are, or None."""
+        job = self.town_job
+        if (not job or job['end'] or i in job['goals'] or self.solo or self.town_play[i]
+                or self.town_ride[i] or self.now-job['start'] > PARCEL_TIME/2
+                or not all(p['region'] == TOWN for p in self.players)
+                or self.busy(i, include_walk=False)):
+            return None
+        return job
+
+    def town_again(self, play):
+        """Another round of the same game for everybody still on the closing page."""
+        seats = play.next_seats([i for i in play.seats if self.town_play[i] is play])
+        for i in seats:
+            self.town_play[i] = None
+        self.town_begin(seats[0], play.kind, asked=True)
+        for i in seats[1:]:
+            self.town_join(i, self.town_play[seats[0]], told=False)
 
     def town_leave(self, i):
         play = self.town_play[i]
@@ -451,8 +528,8 @@ class MapleTown:
                      for n in ([0, 1] if self.solo else play.seats)]
             self.keep(i, 'maple_photo', '红叶桥合影',
                       say('{names}，还有伙伴们，在红叶老桥上。', names=listing(names)), snap=play.snap)
-        elif play.kind == 'checkup':
-            card = checkup(self.players[i]['lead'])
+        elif play.kind == 'checkup' and i == play.patient:
+            card = play.card
             name = FORMS[self.players[i]['lead']]
             self.keep(i, 'maple_checkup', say('{name}的体检卡', name=name),
                       say('{names}。医嘱：{advice}。',
@@ -495,15 +572,23 @@ class MapleTown:
     def town_deliver(self, i):
         job = self.town_job
         if job and not job.get('end'):
-            if i not in job['seats']:
-                job['seats'].append(i)
-                return self.notice(i, say('一起送！包裹是给{name}的。', name=PARCELS[job['to']][0]))
-            return self.notice(i, say('包裹在你手上呢！去{name}吧。', name=PARCELS[job['to']][0]))
+            if i not in job['goals']:
+                # The friend takes a parcel of their own to another address.
+                job['goals'][i] = self.rng.choice([n for n in range(len(PARCELS)) if n != job['to']])
+                job['until'] = self.now+PARCEL_TIME
+                self.notice(1-i, say('{name}来一起送了！每人一个包裹。',
+                                     name=self.players[i].get('name') or '好友'))
+                return self.notice(i, say('一起送！你的包裹是给{name}的。',
+                                          name=PARCELS[job['goals'][i]][0]))
+            if i in job['done']:
+                return self.notice(i, '你的已经送到了！等等好友吧。')
+            return self.notice(i, say('包裹在你手上呢！去{name}吧。', name=PARCELS[job['goals'][i]][0]))
         last = job['to'] if job else -1
         to = self.rng.choice([n for n in range(len(PARCELS)) if n != last])
         name, x, y, _ = PARCELS[to]
         start = center(DEPOT[0]+1, DEPOT[1])
-        self.town_job = dict(to=to, seats=[i], start=self.now, robot=list(start), face=0,
+        self.town_job = dict(id=self.rng.randrange(1 << 30), to=to, goals={i: to}, done=set(),
+                             start=self.now, until=self.now+PARCEL_TIME, robot=list(start), face=0,
                              robotDone=0, end=0, won=None,
                              path=route(start, center(x, y), TOWN, travel=True, blocked=set()))
         self.notice(i, say('把包裹送到{name}！\n小机器人也领了一个，看看谁先到。', name=name))
@@ -512,8 +597,6 @@ class MapleTown:
         job = self.town_job
         if not job:
             return
-        name, x, y, thanks = PARCELS[job['to']]
-        goal = center(x, y)
         if job['path'] and self.now-job['start'] > 1.2:
             cars = [town_train.car(self.now, n) for n in range(self.town_cars())]
             u, v = job['path'][-1]
@@ -533,30 +616,43 @@ class MapleTown:
             if not job['path']:
                 job['robotDone'] = self.now
                 if not job['end']:
-                    for i in job['seats']:
+                    for i in job['goals'].keys()-job['done']:
                         self.notice(i, '小机器人先到了，它在门口等着你。')
         if job['end']:
             if self.now-job['end'] > (6 if job['robotDone'] else 45):
                 self.town_job = None
             return
-        carriers = [i for i in job['seats'] if not self.offline[i]
+        waiting = [i for i in job['goals'] if i not in job['done']]
+        carriers = [i for i in waiting if not self.offline[i]
                     and self.players[i]['region'] in PLACES]
-        if not carriers or self.now-job['start'] > PARCEL_TIME:
-            for i in job['seats']:
+        if not carriers or self.now > job['until']:
+            for i in waiting:
                 self.notice(i, '小机器人把包裹捎过去了，还朝你挥了挥手。')
-            self.town_job = None
+            if job['done']:
+                job['end'] = self.now
+            else:
+                self.town_job = None
             return
-        if any(self.players[i]['region'] == TOWN and not self.town_ride[i]
-               and dist(self.players[i]['pos'], goal) < 34 for i in carriers):
-            job['end'] = self.now
-            job['won'] = not job['robotDone']
-            line = '比小机器人先到！' if job['won'] else '也送到了！小机器人和你碰了碰拳。'
-            for i in job['seats']:
-                self.town_stamp(i, 'delivery')
-                old = (self.notices[i][1] if self.notices[i] and self.notices[i][0] == self.now
-                       else '')
-                self.notice(i, line+'\n'+thanks+('\n'+old if old else ''))
-            self.town_effect('parcel', *goal, job['seats'][0])
+        for i in carriers:
+            _, x, y, thanks = PARCELS[job['goals'][i]]
+            goal = center(x, y)
+            if (self.players[i]['region'] != TOWN or self.town_ride[i]
+                    or dist(self.players[i]['pos'], goal) >= 34):
+                continue
+            job['done'].add(i)
+            if job['won'] is None:
+                job['won'] = not job['robotDone']
+            if len(job['done']) == len(job['goals']):
+                job['end'] = self.now
+            line = ('两个包裹都送到了！' if job['end'] and len(job['goals']) > 1 else
+                    '比小机器人先到！' if not job['robotDone'] else '也送到了！小机器人和你碰了碰拳。')
+            self.town_stamp(i, 'delivery')
+            old = self.notices[i][1] if self.notices[i] and self.notices[i][0] == self.now else ''
+            self.notice(i, line+'\n'+thanks+('\n'+old if old else ''))
+            if job['end']:
+                for n in job['done']-{i}:
+                    self.notice(n, line)
+            self.town_effect('parcel', *goal, i)
 
     # The train.
     def town_platform(self, i):
@@ -748,15 +844,19 @@ class MapleTown:
                 return True
             k = (value[0] if isinstance(value, list) and value and isinstance(value[0], str)
                  else value if isinstance(value, str) else None)
-            if k == 'hit' and play and play.kind == 'drums' and len(value) == 2:
+            if k == 'hit' and play and len(value) in (2, 3):
+                # One press of a direction, sent by games where every press counts.
                 if value[1] in ('left', 'right'):
-                    play.key(i, value[1])
+                    play.key(i, value[1], value[2] if len(value) == 3 else None)
+            elif k == 'join' and len(value) == 2:
+                self.town_invited(i, value[1])
             elif k in ('a', 'b', 'x', 'y', 'left', 'right'):
                 if play:
                     if k == 'b' and play.kind != 'card':
                         self.town_leave(i)
                     else:
-                        play.key(i, k)
+                        play.key(i, k, value[1] if isinstance(value, list) and len(value) == 2
+                                 else None)
                 elif ride:
                     self.town_ride_key(i, k)
                 elif k == 'b':
@@ -798,16 +898,24 @@ class MapleTown:
             out['granny'] = True
         if play:
             out['play'] = play.view(i)
+        invite = self.town_open(i)
+        if invite:
+            out['invite'] = dict(id=invite.id, kind=invite.kind, title=invite.title,
+                                 name=self.players[1-i].get('name') or '好友')
+        elif self.town_parcel(i):
+            out['invite'] = dict(id=self.town_job['id'], kind='delivery', title='送货挑战',
+                                 name=self.players[1-i].get('name') or '好友')
         if (other and other is not play and self.players[1-i]['region'] == z
             and other.kind != 'card'):
             out['other'] = dict(kind=other.kind, phase=other.phase, seats=list(other.seats),
                                 t=round(other.t, 2), **other.state())
         job = self.town_job
         if job and z == TOWN:
-            name, x, y, _ = PARCELS[job['to']]
+            name, x, y, _ = PARCELS[job['goals'].get(i, job['to'])]
+            seats = [n for n in job['goals'] if n not in job['done']]
             out['job'] = dict(name=name, x=x, y=y, robot=[round(v) for v in job['robot']],
                               face=job['face'], arrived=bool(job['robotDone']),
-                              mine=i in job['seats'], done=bool(job['end']), seats=job['seats'])
+                              mine=i in seats, done=bool(job['end']), seats=seats)
         if z == LOBBY and self.town_shy[i] is not None:
             out['shy'] = self.town_shy[i]
         if z in (STATION, TOWN):

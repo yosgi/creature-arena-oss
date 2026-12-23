@@ -152,7 +152,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:6px; font-size:15px }
 #townPlay header span { font-size:13px; color:#ffdca6; font-variant-numeric:tabular-nums }
 #townPlay canvas { display:block; width:100%; height:auto; border-radius:9px; image-rendering:auto }
-#townPlay p { margin:8px 4px 0; font-size:15px; line-height:1.55; text-wrap:balance }
+#townPlay p { margin:8px 4px 0; white-space:pre-line; font-size:15px; line-height:1.55; text-wrap:balance }
 #townPlay p:empty { display:none }
 #townPlay footer, #townBar footer { display:flex; flex-wrap:wrap; justify-content:center; gap:8px }
 #townPlay footer { margin-top:9px }
@@ -160,6 +160,15 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay footer button, #townBar footer button { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:4px 14px; border-radius:12px; background:#5a3542;
   border:1px solid #ffd99a88; color:#fff6dc; font-size:14px; touch-action:manipulation }
 #townPlay footer .tp-a, #townBar footer .tp-a { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+/* Left and right of drums and sorting in the colours of their drum or basket. */
+#townPlay:is([data-kind=drums],[data-kind=sort]) footer :is(.tp-left,.tp-right) { min-width:112px; justify-content:center; font-weight:700; border-color:#fff0c4 }
+#townPlay[data-kind=drums] .tp-left { background:#ffb347; color:#43251f }
+#townPlay[data-kind=drums] .tp-right { background:#4fc0b4; color:#10302c }
+#townPlay[data-kind=sort] .tp-left { background:#d44a35 }
+#townPlay[data-kind=sort] .tp-right { background:#3b74bd }
+/* The strip that offers to join shows its key itself. */
+#townBar #joinTown { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
+#townBar #joinTown::after { content:none }
 #townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }

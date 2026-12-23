@@ -287,6 +287,7 @@ class Bond:
         if do == 'choose' and len(rest) == 1:
             self.choosing[i] = (
                 self.now+CHOOSING if rest[0] is True and self.bond_near() and self.bond_free(i)
+                and not self.mate_fights(i)
                 else 0)
         elif do == 'give' and len(rest) == 3:
             self.give(i, *rest)
