@@ -24,7 +24,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_ho_oh.gd",
+        "auto_verified": "tests/creatures/test_johto_ho_oh.gd",
         "phone_verified": false
       },
       "source_url": "https://unite.pokemon.com/en-us/pokemon/ho-oh/"

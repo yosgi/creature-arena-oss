@@ -37,7 +37,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_a.gd",
+        "auto_verified": "tests/creatures/test_identity_a.gd",
         "phone_verified": false
       },
       "moves": [
@@ -80,7 +80,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_a.gd",
+        "auto_verified": "tests/creatures/test_identity_a.gd",
         "phone_verified": false
       },
       "moves": [
@@ -123,7 +123,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_a.gd",
+        "auto_verified": "tests/creatures/test_identity_a.gd",
         "phone_verified": false
       },
       "moves": [

@@ -280,7 +280,7 @@ func load_snapshot(snap: Dictionary) -> void     # 客户端镜像：用快照�
 
 | 负责方 | 文件 |
 | --- | --- |
-| 战斗核心 | `scripts/battle/*`、`tests/test_battle_core.gd`、`tests/test_battle_cards.gd`、`data/battle_config.json` 数值（不改键名） |
+| 战斗核心 | `scripts/battle/*`、`tests/battle/test_battle_core.gd`、`tests/battle/test_battle_cards.gd`、`data/battle_config.json` 数值（不改键名） |
 | 战斗表现（画面 + HUD） | `scripts/view/*`、`scripts/ui/*`、`tests/test_view_*.gd`、`tests/test_ui_*.gd`、`tests/view_*`、`tests/ui_*` |
 | 服务端 | `server/*`、`tests/test_server_*.gd`、`data/server_config.json` 数值 |
 | 应用壳与联网客户端 | `scripts/app/*`、`scenes/*`、`export_presets.cfg`、`web/*`、`tests/test_app_*.gd`、`.gitignore` |

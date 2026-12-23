@@ -24,7 +24,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_slugma.gd",
+        "auto_verified": "tests/creatures/test_johto_slugma.gd",
         "phone_verified": false
       }
     },
@@ -49,7 +49,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_slugma.gd",
+        "auto_verified": "tests/creatures/test_johto_slugma.gd",
         "phone_verified": false
       }
     }

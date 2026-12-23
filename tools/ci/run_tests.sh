@@ -29,12 +29,12 @@ if [[ $# -gt 0 ]]; then
       echo "test script not found: $t" >&2
       exit 2
     fi
-    if [[ $(basename "$t") == test_server_* ]]; then server+=("$t"); else nonserver+=("$t"); fi
+    if [[ $t == *tests/server/* ]]; then server+=("$t"); else nonserver+=("$t"); fi
   done
 else
   nonserver=(); server=()
-  for t in tests/test_*.gd; do
-    if [[ $(basename "$t") == test_server_* ]]; then server+=("$t"); else nonserver+=("$t"); fi
+  for t in tests/*/test_*.gd; do
+    if [[ $t == *tests/server/* ]]; then server+=("$t"); else nonserver+=("$t"); fi
   done
   [[ $group == server ]] && nonserver=()
   [[ $group == nonserver ]] && server=()

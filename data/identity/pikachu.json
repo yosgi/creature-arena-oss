@@ -49,7 +49,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_a_ref.gd",
+        "auto_verified": "tests/creatures/test_identity_a_ref.gd",
         "phone_verified": false
       }
     },
@@ -96,7 +96,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_a_ref.gd",
+        "auto_verified": "tests/creatures/test_identity_a_ref.gd",
         "phone_verified": false
       }
     },
@@ -119,7 +119,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_pichu.gd",
+        "auto_verified": "tests/creatures/test_johto_pichu.gd",
         "phone_verified": false
       }
     }

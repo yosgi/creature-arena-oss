@@ -24,7 +24,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_sentret.gd",
+        "auto_verified": "tests/creatures/test_johto_sentret.gd",
         "phone_verified": false
       }
     },
@@ -50,7 +50,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_sentret.gd",
+        "auto_verified": "tests/creatures/test_johto_sentret.gd",
         "phone_verified": false
       }
     }

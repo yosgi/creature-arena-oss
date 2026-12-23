@@ -51,4 +51,4 @@
 
 运行时只加载两个图集，各自约 2.0 MB 和 1.5 MB 的 RGBA 纹理上限。图集原始 PNG 合计约 135 KB。状态图集另占 1.5 MB RGBA 纹理（PNG 约 7 KB），开场预热时随其他图集一起加载。起手和命中每阶段最多新增一个贴图动画；地面残留有 0.35 秒同位置节流。所有一次性动画继续受 `EffectLayer` 的数量和同屏密度限制；低特效模式仅保留一个命中贴图，不播额外蓄力、光束或残留。大招预警始终保留。比赛开始时分帧预热当场宝可梦会用到的图集区域，减少首招加载停顿。
 
-映射规则在 `scripts/view/asset_vfx.gd`，图集索引在 `assets/effects/layered/catalog.json`。新增素材时给 `catalog.json` 加一行图集区域，再在 `AssetVfx.pick` 加语义规则；不要按宝可梦逐只硬编码。`tests/test_asset_vfx.gd` 验证全部现有 profile 引用到的图集区域都可加载，且 Foozle 10 组动画都已有招式入口。
+映射规则在 `scripts/view/asset_vfx.gd`，图集索引在 `assets/effects/layered/catalog.json`。新增素材时给 `catalog.json` 加一行图集区域，再在 `AssetVfx.pick` 加语义规则；不要按宝可梦逐只硬编码。`tests/view/test_asset_vfx.gd` 验证全部现有 profile 引用到的图集区域都可加载，且 Foozle 10 组动画都已有招式入口。

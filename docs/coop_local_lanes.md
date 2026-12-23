@@ -10,7 +10,7 @@
 
 ## 做法
 
-1. **同一局**：开战时，服务端把本局的种子和构造参数放进 `start.lane` 发给本人。参数包括双方阵容、AI 席位加成、AI 画像和开局地形。客户端用 `scripts/battle/coop_lane.gd` 建出同一局。服务端 `room._prepare_coop_runner` 用同一份参数建局。`tests/test_coop_local_lanes.gd` 断言两条构造路径在同一输入下逐秒指纹相同，直到对局结束。
+1. **同一局**：开战时，服务端把本局的种子和构造参数放进 `start.lane` 发给本人。参数包括双方阵容、AI 席位加成、AI 画像和开局地形。客户端用 `scripts/battle/coop_lane.gd` 建出同一局。服务端 `room._prepare_coop_runner` 用同一份参数建局。`tests/battle/test_coop_local_lanes.gd` 断言两条构造路径在同一输入下逐秒指纹相同，直到对局结束。
 2. **本机推进**：开场 VS 结束后，客户端按帧时间逐 tick 推进本局，画面和音效直接用本机事件，与单人相同。出牌在本机立即生效，同时把卡牌、目标和生效 tick 发给服务端。
 3. **服务端重放**：服务端不再按真实时间推进这一局，而是推进到客户端报告的进度为止。每到一个 tick，先比对指纹，再应用该 tick 的输入，然后推进下一 tick。本线还有两个上限：不能超过服务端时钟（开场与暂停不计）加 15 tick，所以客户端加速不会让对局提前结束；每个服务端帧最多重放 30 tick，所以客户端憋住进度后一次追赶不会卡住整个进程。
 4. **指纹**：`BattleSim.state_hash()` 对 tick、胜负、地形、随机数流状态（公共流与双方抽牌流）、双方手牌和资源、每个单位的数值、位置、状态、冷却与个性状态、投射物、预警和木桶，做逐位编码后取 SHA-256。客户端每 30 tick（1 秒）算一次，对局结束时再算一次，随下一条进度上报。
@@ -51,6 +51,6 @@
 
 ## 验收
 
-- `tests/test_coop_local_lanes.gd`：两条构造路径逐秒指纹一致；1 tick 的输入偏移能被检出；房间重放一整局（含多次出牌）结果和结束 tick 与客户端相同；各退回原因；开场 VS 期间不推进；线格式拒绝畸形参数。
-- `tests/test_app_coop.gd`：hello 带能力；`start.lane` 建本机对局；开场后按帧推进；进度带指纹；出牌带 tick；本地期间忽略快照；`lane_mode` 后停止本机推进；重连不重启本地对局；配置不同时拒绝。
-- `tests/test_server_real_core.gd`：真实 WebSocket 上的端到端。不退回服务端模式，重放跟上，出牌 ack 成功；不带能力的队友照常收快照。
+- `tests/battle/test_coop_local_lanes.gd`：两条构造路径逐秒指纹一致；1 tick 的输入偏移能被检出；房间重放一整局（含多次出牌）结果和结束 tick 与客户端相同；各退回原因；开场 VS 期间不推进；线格式拒绝畸形参数。
+- `tests/app/test_app_coop.gd`：hello 带能力；`start.lane` 建本机对局；开场后按帧推进；进度带指纹；出牌带 tick；本地期间忽略快照；`lane_mode` 后停止本机推进；重连不重启本地对局；配置不同时拒绝。
+- `tests/server/test_server_real_core.gd`：真实 WebSocket 上的端到端。不退回服务端模式，重放跟上，出牌 ack 成功；不带能力的队友照常收快照。

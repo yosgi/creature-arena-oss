@@ -84,11 +84,11 @@
 | 负责方 | 文件 |
 | --- | --- |
 | 战斗核心 | `scripts/battle/*`、`data/battle_config.json`、`tests/test_battle_*.gd` |
-| 招式内容 | `data/moves_canon.json`（新）、`data/roster_001_100.json`、`data/i18n/moves.json`（新：`move.<id>`、`move.<id>.desc`、`move.<id>.canon`）、`data/i18n/content.json`（形态名）、`tests/test_moves_canon.gd`（新）、`tests/test_roster_100.gd`、`docs/pokemon_roles_and_skill_identity.md`、`docs/moves_sources.md`（新） |
+| 招式内容 | `data/moves_canon.json`（新）、`data/roster_001_100.json`、`data/i18n/moves.json`（新：`move.<id>`、`move.<id>.desc`、`move.<id>.canon`）、`data/i18n/content.json`（形态名）、`tests/creatures/test_moves_canon.gd`（新）、`tests/creatures/test_roster_100.gd`、`docs/pokemon_roles_and_skill_identity.md`、`docs/moves_sources.md`（新） |
 | 战斗表现 | `scripts/view/*`、`scripts/ui/*`、`data/vfx_profiles.json`（新）、`data/i18n/battle.json`、`data/sfx_config.json`、`scripts/audio/*`、`tests/test_view_*`、`tests/test_ui_*`、`tests/test_audio*`、`tests/view_*`、`tests/ui_*`、`docs/mobile_battle_ui.md` |
 | 进度与孵蛋 | `scripts/progress/*`、`scripts/app/{solo_hub_screen,egg_screens*,save_dialogs}.gd`、`scripts/app/solo_session.gd`、`data/npc_stages.json`、`data/egg_pools.json`（新）、`data/i18n/progress.json`、`tests/test_progress_*.gd`、`tests/test_eggs*.gd` |
-| 触摸与图鉴 | `scripts/ui_kit/*`（新）、`scripts/app/{pokedex_screen,team_picker_screen,stage_select_screen}.gd`、`data/i18n/pokedex.json`、`tests/test_touch_*.gd`、`tests/test_pokedex*.gd`、`tests/test_team_picker.gd` |
-| 服务端 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/server_stub_sim.gd`、`docs/server_runbook.md` |
+| 触摸与图鉴 | `scripts/ui_kit/*`（新）、`scripts/app/{pokedex_screen,team_picker_screen,stage_select_screen}.gd`、`data/i18n/pokedex.json`、`tests/test_touch_*.gd`、`tests/test_pokedex*.gd`、`tests/app/test_team_picker.gd` |
+| 服务端 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/support/server_stub_sim.gd`、`docs/server_runbook.md` |
 | 房间客户端 | `scripts/app/{app_main,menu_screen,room_screen,remote_session,battle_socket,room_api,web_bridge,app_settings,app_errors,battle_screen,settings_*}.gd`、`data/i18n/{app,common}.json`、`tests/test_app_*.gd` |
 | 主 Agent | 本文件、其他 docs、`scripts/net/*`、`scripts/i18n/*`、`tools/*`、`tests/run_all.gd`、`tests/test_integration*`、`README.md` |
 

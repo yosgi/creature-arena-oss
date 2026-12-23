@@ -69,8 +69,8 @@ profile = 可组合基元：`cast`（起手 / 蓄力形状）、`travel`（投�
 
 ### mock、演示与测试
 
-- `tests/view_mock_sim.gd` 升级到 v5：常驻换人牌（首位、不移除、不回收、`swap_cooldown`）、`random_hand_count` / `swap_cooldown`、状态 `{time_left, stacks}` 与叠层事件、控制与守住（`protect_blocked`）、`damage.critical`（独立 RNG，`force_crit_next`）、进化保留已损 HP、`visual_scale` / `radius`、伙伴 5 秒 / 18 秒 / ×0.8 / ×0.5；配置缺 v5 字段时补样例招式与状态。`ui_mock_sim` 关闭自然暴击。
-- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/view_demo.tscn -- --scenario=v5 --locale=zh_CN`（时间轴见脚本头注释：高速移动、剑舞 ×2、聚气、暴击、电磁波、十万伏特、守住、自我再生、进化体型、睡眠 / 眩晕、低特效）；`res://tests/ui_demo.tscn -- --scenario=v5`（常驻换人两次、冷却原因、进化 / 伙伴详情、状态条、暴击、守住、无后备）。
+- `tests/support/view_mock_sim.gd` 升级到 v5：常驻换人牌（首位、不移除、不回收、`swap_cooldown`）、`random_hand_count` / `swap_cooldown`、状态 `{time_left, stacks}` 与叠层事件、控制与守住（`protect_blocked`）、`damage.critical`（独立 RNG，`force_crit_next`）、进化保留已损 HP、`visual_scale` / `radius`、伙伴 5 秒 / 18 秒 / ×0.8 / ×0.5；配置缺 v5 字段时补样例招式与状态。`ui_mock_sim` 关闭自然暴击。
+- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/demos/view_demo.tscn -- --scenario=v5 --locale=zh_CN`（时间轴见脚本头注释：高速移动、剑舞 ×2、聚气、暴击、电磁波、十万伏特、守住、自我再生、进化体型、睡眠 / 眩晕、低特效）；`res://tests/demos/ui_demo.tscn -- --scenario=v5`（常驻换人两次、冷却原因、进化 / 伙伴详情、状态条、暴击、守住、无后备）。
 - 测试：`test_view_arena` 增加 profile 全量实例化（全阶段 × 全 / 低特效）、基元全部实现、同属性轮廓互异、解析与回退、moves_canon 引用齐全、事件驱动表现、状态行层数 / 秒数（主战与伙伴分行）、控制与守住、快照恢复、低特效、暴击、体型；`test_ui_hud` 增加常驻换人（连续两次仍在第 1 槽、ID 不变、扣两次球、冷却 / 无后备原因、不回收）、手牌 x/3、进化 / 伙伴说明、状态条、360×640 两种语言字号；`test_audio_sfx` 增加 v5 映射与节流。
 
 
@@ -118,7 +118,7 @@ profile = 可组合基元：`cast`（起手 / 蓄力形状）、`travel`（投�
 - **玩家标签**：2v2 每名玩家的在场主战脚下有与状态卡一致的小标签（我方 / 队友 / 对手 n），拥挤时省略。
 - **特效密度**：2v2 或同屏 ≥ 5 个单位时 `EffectLayer.density = 0.6`（火花 / 碎片 / 十字粒子数量与同时存在的特效上限按比例减少，飘字上限约减半）；`ArenaView.set_effect_density(d)` 可固定（低端机），`d <= 0` 恢复自动。
 - **结算**：按 `battle_ended.winner_team`（2v2 的 `winner` 本身就是队伍）与观察者队伍判断胜 / 负 / 平；2v2 多一行"我方队伍获胜（剩余 a : b）"（双方存活宝可梦数，`get_result_team_text()`）；双人模式投票后按钮显示"等待其他玩家"。1v1 没有 winner_team 时仍按席位判断。
-- **mock**：`tests/view_mock_sim.gd`（及 `ui_mock_sim.gd`）构造第 4 个参数 `match`（空 = 1v1；`default_match_2v2()` = a1 / a2 在下方、b1 / b2 在上方），提供 `mode / sides / team_of / teammates / enemy_sides / team_sides / partner_of_team / card_targets / winner_team`，同队技能 / 投射物 / 绝招不伤队友，2v2 演示脚本两队各召唤伙伴并同时出现敌我预警。
+- **mock**：`tests/support/view_mock_sim.gd`（及 `ui_mock_sim.gd`）构造第 4 个参数 `match`（空 = 1v1；`default_match_2v2()` = a1 / a2 在下方、b1 / b2 在上方），提供 `mode / sides / team_of / teammates / enemy_sides / team_sides / partner_of_team / card_targets / winner_team`，同队技能 / 投射物 / 绝招不伤队友，2v2 演示脚本两队各召唤伙伴并同时出现敌我预警。
 
 ## 布局（基准画布 720×1280 竖屏，随窗口等比缩放）
 
@@ -230,8 +230,8 @@ HUD 与画面都接收 `viewer_side`。`opponent`（双人房间 guest 席位）
 
 ## 测试与截图
 
-- `godot --headless --path . -s res://tests/test_view_arena.gd`、`test_view_sprites.gd`、`test_ui_hud.gd`：均用 `OS.add_logger` 断言零 error / warning（测试中 `Loc.warn_missing = false`，另由 `test_ui_hud` 校验代码里用到的全部 `battle.*` key 在两种语言中存在、占位符一致、字体有字形）。HUD 输入经 `SubViewport.push_input` 走真实 GUI 路由。
-- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/view_demo.tscn -- --locale=zh_CN`（可加 `--viewer=opponent`、`--remote`、`--placeholders`、`--no-terrain-atlas`、`--mode=2v2`（配 `--viewer=b1` 等看 B 队翻转）），`res://tests/ui_demo.tscn` 同理（`--viewer=…`、`--locale=en|zh_CN`、`--mode=2v2`、`--scenario=cards`：卡牌详情气泡与拖动时的目标名字，时间轴见脚本头注释）。两个 demo 都用 mock sim（`tests/view_mock_sim.gd`、`tests/ui_mock_sim.gd`），不依赖开发中的战斗核心。ui_demo 录屏时屏蔽桌面真实鼠标（只放行脚本注入的触摸及其模拟鼠标），避免手势被打断。
+- `godot --headless --path . -s res://tests/view/test_view_arena.gd`、`test_view_sprites.gd`、`test_ui_hud.gd`：均用 `OS.add_logger` 断言零 error / warning（测试中 `Loc.warn_missing = false`，另由 `test_ui_hud` 校验代码里用到的全部 `battle.*` key 在两种语言中存在、占位符一致、字体有字形）。HUD 输入经 `SubViewport.push_input` 走真实 GUI 路由。
+- 截图：`godot --path . --write-movie <dir>/f.png --fixed-fps 10 --quit-after 150 res://tests/demos/view_demo.tscn -- --locale=zh_CN`（可加 `--viewer=opponent`、`--remote`、`--placeholders`、`--no-terrain-atlas`、`--mode=2v2`（配 `--viewer=b1` 等看 B 队翻转）），`res://tests/demos/ui_demo.tscn` 同理（`--viewer=…`、`--locale=en|zh_CN`、`--mode=2v2`、`--scenario=cards`：卡牌详情气泡与拖动时的目标名字，时间轴见脚本头注释）。两个 demo 都用 mock sim（`tests/support/view_mock_sim.gd`、`tests/support/ui_mock_sim.gd`），不依赖开发中的战斗核心。ui_demo 录屏时屏蔽桌面真实鼠标（只放行脚本注入的触摸及其模拟鼠标），避免手势被打断。
 - v4 测试：`test_ui_hud` 增加每种牌两种语言的卡面元素（短名称 / 效果 / 费用 / 目标头像 / 原因）与 360×640 字号、换人两个后备 / 只剩一个 / 没有后备的目标条与名字、进化下一形态名字、伙伴与绝招所属、2v2 四张状态卡布局（A / B 队观察者、两种语言）、视角翻转、拖牌不能落在队友、队友文案与队伍结算；`test_view_arena` 增加 A / B 队视角翻转、关系配色分组、伙伴入场点、特效密度、6 单位拥挤时标签互不重叠、2v2 mock 自动对战。
 
 ## 下一步需要验证

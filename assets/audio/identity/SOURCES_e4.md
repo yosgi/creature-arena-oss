@@ -1,6 +1,6 @@
 # 批次 e4 战斗个性音效来源
 
-全部用 `unzip -p <zip> '<member>' > assets/audio/identity/<family>.ogg` 从 `asset_library/packs/` 内已收集的 Kenney 包原样取出，未从网络下载、未重新编码。三个包的 `License.txt` 均为 Creative Commons Zero（CC0 1.0）。每条进化线一份，彼此不重复，也不与其他批次的 `assets/audio/identity/*.ogg` 及 `assets/audio/*.ogg` 的现有素材重复（`tests/test_identity_e4.gd` 按 MD5 检查）。
+全部用 `unzip -p <zip> '<member>' > assets/audio/identity/<family>.ogg` 从 `asset_library/packs/` 内已收集的 Kenney 包原样取出，未从网络下载、未重新编码。三个包的 `License.txt` 均为 Creative Commons Zero（CC0 1.0）。每条进化线一份，彼此不重复，也不与其他批次的 `assets/audio/identity/*.ogg` 及 `assets/audio/*.ogg` 的现有素材重复（`tests/creatures/test_identity_e4.gd` 按 MD5 检查）。
 
 | 文件 | 来源包 | 包内文件 | 许可 | 用途 |
 | --- | --- | --- | --- | --- |

@@ -10,7 +10,7 @@
   - `form_games`：每个形态采用的版本组。
 - `data/i18n/moves.json`：每招 `move.<id>`（原作中 / 英文名）、`move.<id>.desc`（**本作**效果，按实时字段生成，不写具体数字）、`move.<id>.canon`（原作效果摘要）。
 - 合并：`battle_config.gd` 按 `moves_canon.json → roster_001_100.json → battle_config.json` 合并招式，learnsets 覆盖 roster 进化线同阶段配招。**妙蛙种子、小火龙、杰尼龟、皮卡丘四条手工配置线不被覆盖**，其 learnset 只作为图鉴资料与日后迁移依据。
-- 校验：`tests/test_moves_canon.gd`（内容）与 `tests/test_roster_100.gd`（合并后的运行时配招）。
+- 校验：`tests/creatures/test_moves_canon.gd`（内容）与 `tests/creatures/test_roster_100.gd`（合并后的运行时配招）。
 
 ## 2. 数据来源
 
@@ -205,4 +205,4 @@
 - 同一招式在全部进化线上使用同一组实时参数；部分线受原作可学招式所限（如绿毛虫 / 独角虫只有 3 招），绝招和伙伴技较朴素。
 - 多段攻击、条件威力、反伤、自身降能力、换人、树果 / 金钱等原作机制没有实现，只在 `notes` 中注明。
 - `crit_stage`、投射物 `spread_deg` 是否被核心逐项读取，以核心实现为准；四条手工配置线的原作配招要等后续把它们迁入 roster 后才会生效。
-- 招式特效 profile 由表现方补齐；`tests/test_moves_canon.gd` 在 `data/vfx_profiles.json` 存在时会逐个检查。
+- 招式特效 profile 由表现方补齐；`tests/creatures/test_moves_canon.gd` 在 `data/vfx_profiles.json` 存在时会逐个检查。

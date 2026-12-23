@@ -44,7 +44,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_b.gd",
+        "auto_verified": "tests/creatures/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -88,7 +88,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_b.gd",
+        "auto_verified": "tests/creatures/test_identity_b.gd",
         "phone_verified": false
       }
     },
@@ -115,7 +115,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_igglybuff.gd",
+        "auto_verified": "tests/creatures/test_johto_igglybuff.gd",
         "phone_verified": false
       }
     }

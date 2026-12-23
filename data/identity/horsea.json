@@ -24,7 +24,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_e2.gd",
+        "auto_verified": "tests/creatures/test_identity_e2.gd",
         "phone_verified": false
       },
       "moves": [
@@ -60,7 +60,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_e2.gd",
+        "auto_verified": "tests/creatures/test_identity_e2.gd",
         "phone_verified": false
       },
       "move_tuning": {
@@ -95,7 +95,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_kingdra.gd",
+        "auto_verified": "tests/creatures/test_johto_kingdra.gd",
         "phone_verified": false
       }
     }

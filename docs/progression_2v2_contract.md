@@ -79,8 +79,8 @@
 | 负责方 | 文件 |
 | --- | --- |
 | 战斗核心 | `scripts/battle/*`、`tests/test_battle_*.gd`、`data/battle_config.json`（新增 `arena.spawns_2v2`、`tactics_profiles`、`room_rosters`） |
-| 服务端与部署 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/server_stub_sim.gd`、`tools/ci/*`（含 `drain_server.sh`）、`docs/server_runbook.md` |
-| 单人进度 | `scripts/progress/*`、`scripts/app/{solo_hub_screen,stage_select_screen,pokedex_screen,team_picker_screen,save_dialogs}*.gd`、`scripts/app/solo_session.gd`、`data/npc_stages.json`、`data/i18n/progress.json`、`tests/test_progress_*.gd`、`tests/test_roster_100.gd`、`tests/test_team_picker.gd` |
+| 服务端与部署 | `server/*`、`data/server_config.json`、`tests/server/*`、`tests/support/server_stub_sim.gd`、`tools/ci/*`（含 `drain_server.sh`）、`docs/server_runbook.md` |
+| 单人进度 | `scripts/progress/*`、`scripts/app/{solo_hub_screen,stage_select_screen,pokedex_screen,team_picker_screen,save_dialogs}*.gd`、`scripts/app/solo_session.gd`、`data/npc_stages.json`、`data/i18n/progress.json`、`tests/test_progress_*.gd`、`tests/creatures/test_roster_100.gd`、`tests/app/test_team_picker.gd` |
 | 房间客户端 | `scripts/app/{app_main,menu_screen,room_screen,remote_session,battle_socket,room_api,web_bridge,app_settings,app_errors,battle_screen}.gd`、`data/i18n/{app,common}.json`、`tests/test_app_*.gd` |
 | 战斗表现 | `scripts/view/*`、`scripts/ui/*`、`data/i18n/battle.json`、`tests/test_view_*`、`tests/test_ui_*`、`tests/view_*`、`tests/ui_*`、`docs/mobile_battle_ui.md` |
 | 主 Agent | 本文件与其他 docs、`scripts/net/*`、`scripts/i18n/*`、`tools/subset_cjk_font.py`、`tests/run_all.gd`、`tests/test_integration*`、`README.md` |

@@ -21,7 +21,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_e1.gd",
+        "auto_verified": "tests/creatures/test_identity_e1.gd",
         "phone_verified": false
       },
       "moves": [
@@ -56,7 +56,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_blissey.gd",
+        "auto_verified": "tests/creatures/test_johto_blissey.gd",
         "phone_verified": false
       },
       "source_url": "https://unite.pokemon.com/en-us/pokemon/blissey/",

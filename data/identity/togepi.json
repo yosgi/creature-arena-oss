@@ -21,7 +21,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_togepi.gd",
+        "auto_verified": "tests/creatures/test_johto_togepi.gd",
         "phone_verified": false
       }
     },
@@ -43,7 +43,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_togepi.gd",
+        "auto_verified": "tests/creatures/test_johto_togepi.gd",
         "phone_verified": false
       }
     }

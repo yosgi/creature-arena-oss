@@ -4,7 +4,7 @@ extends SceneTree
 #   godot --headless --path . -s res://tools/balance/probe.gd -- --mode=room1v1 --seeds=60 [--start=1] [--swap]
 #   --mode=room1v1 | room2v2：默认 room_rosters；--swap 交换 A / B 阵容（区分阵容强弱与席位偏差）
 #   --rosters=a.json：覆盖 room_rosters（{"1v1": {...}, "2v2": {...}}，用于比较候选阵容）
-# 输出一行 "RESULT <label> A=<n> B=<n> draw=<n> mean_time=<s>"。随机 PvE 的平衡见 tests/test_pve_balance.gd。
+# 输出一行 "RESULT <label> A=<n> B=<n> draw=<n> mean_time=<s>"。随机 PvE 的平衡见 tests/battle/test_pve_balance.gd。
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 

@@ -25,7 +25,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_e4.gd",
+        "auto_verified": "tests/creatures/test_identity_e4.gd",
         "phone_verified": false
       },
       "moves": [
@@ -62,7 +62,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_e4.gd",
+        "auto_verified": "tests/creatures/test_identity_e4.gd",
         "phone_verified": false
       },
       "move_tuning": {

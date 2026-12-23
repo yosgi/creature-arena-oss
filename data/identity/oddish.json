@@ -26,7 +26,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_b.gd",
+        "auto_verified": "tests/creatures/test_identity_b.gd",
         "phone_verified": false
       },
       "move_tuning": {
@@ -59,7 +59,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_b.gd",
+        "auto_verified": "tests/creatures/test_identity_b.gd",
         "phone_verified": false
       },
       "move_tuning": {
@@ -95,7 +95,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_identity_b.gd",
+        "auto_verified": "tests/creatures/test_identity_b.gd",
         "phone_verified": false
       },
       "move_tuning": {

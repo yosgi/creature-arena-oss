@@ -120,11 +120,11 @@
 
 | 实现方 | 文件 |
 | --- | --- |
-| A 对手内容与核心加成 | `data/pve_encounters.json`、`scripts/progress/pve_rules.gd`、`scripts/battle/{battle_sim,battle_unit}.gd`（仅席位加成）、`data/battle_config.json`（仅 `tactics_profiles`）、`data/i18n/content.json`（仅 `pve.*`）、`tests/test_pve_rules.gd`、`tests/test_pve_balance.gd`（统计工具，不进总控）、`tests/test_battle_v5.gd`（仅追加加成用例）、`docs/pve_encounters.md` |
-| B 进度与存档 v3 | `scripts/progress/{save_store,progress_service,egg_rules,content_index,writer_lock}.gd`、删除 `scripts/progress/daily_rules.gd`、`data/egg_pools.json`、`tests/test_eggs.gd`、`tests/test_progress_{save,service,content,interleave}.gd` |
-| C 单人界面 | `scripts/app/{solo_hub_screen,solo_session,save_dialogs,egg_screens,egg_ui,egg_reveal,pokedex_screen,team_picker_screen,battle_screen}.gd`、新 `scripts/app/pve_preview_screen.gd`、删除 `scripts/app/stage_select_screen.gd`、`data/i18n/progress.json`、`tests/test_progress_ui.gd`、`tests/test_eggs_ui.gd`、`tests/test_touch_screens.gd`、`tests/test_pokedex.gd`、`tests/test_team_picker.gd` |
-| D 服务端 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/server_stub_sim.gd`、`docs/server_runbook.md`、`docs/net_protocol.md` |
-| E 房间客户端 | `scripts/app/{room_screen,remote_session,room_api,battle_socket,app_settings,app_main,menu_screen,app_errors}.gd`、`data/i18n/{app,common}.json`、`tests/test_app_{coop,net,sessions,settings}.gd`、`tests/test_integration.gd` |
+| A 对手内容与核心加成 | `data/pve_encounters.json`、`scripts/progress/pve_rules.gd`、`scripts/battle/{battle_sim,battle_unit}.gd`（仅席位加成）、`data/battle_config.json`（仅 `tactics_profiles`）、`data/i18n/content.json`（仅 `pve.*`）、`tests/progress/test_pve_rules.gd`、`tests/battle/test_pve_balance.gd`（统计工具，不进总控）、`tests/battle/test_battle_v5.gd`（仅追加加成用例）、`docs/pve_encounters.md` |
+| B 进度与存档 v3 | `scripts/progress/{save_store,progress_service,egg_rules,content_index,writer_lock}.gd`、删除 `scripts/progress/daily_rules.gd`、`data/egg_pools.json`、`tests/progress/test_eggs.gd`、`tests/test_progress_{save,service,content,interleave}.gd` |
+| C 单人界面 | `scripts/app/{solo_hub_screen,solo_session,save_dialogs,egg_screens,egg_ui,egg_reveal,pokedex_screen,team_picker_screen,battle_screen}.gd`、新 `scripts/app/pve_preview_screen.gd`、删除 `scripts/app/stage_select_screen.gd`、`data/i18n/progress.json`、`tests/app/test_progress_ui.gd`、`tests/app/test_eggs_ui.gd`、`tests/app/test_touch_screens.gd`、`tests/app/test_pokedex.gd`、`tests/app/test_team_picker.gd` |
+| D 服务端 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/support/server_stub_sim.gd`、`docs/server_runbook.md`、`docs/net_protocol.md` |
+| E 房间客户端 | `scripts/app/{room_screen,remote_session,room_api,battle_socket,app_settings,app_main,menu_screen,app_errors}.gd`、`data/i18n/{app,common}.json`、`tests/app/test_app_{coop,net,sessions,settings}.gd`、`tests/app/test_integration.gd` |
 | 主 Agent | 本文件、`tests/run_all.gd`、`README.md`、`data/npc_stages.json`（全部引用移除后删除）、字体子集、`data/i18n/{battle,pokedex,moves}.json` |
 
 跨方需要的改动：先在自己的文件里按本约定实现，若必须动他方文件，在汇报中写明由主 Agent 协调，不直接改。

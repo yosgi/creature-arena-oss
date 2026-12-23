@@ -13,4 +13,4 @@ bash tools/moves/fetch.sh move $C/move <招式 api id...>   # spec_moves.py 中�
 python3 -I tools/moves/build_moves.py $C /tmp/learnsets_derived.json tools/moves .
 ```
 
-`spec_moves.py`（招式的本作数值与状态映射）和 `spec_families.py`（每条进化线逐阶段配招）是手工维护的规格；改动后重跑 `build_moves.py`，再跑 `tests/test_moves_canon.gd` 与 `tests/test_roster_100.gd`。
+`spec_moves.py`（招式的本作数值与状态映射）和 `spec_families.py`（每条进化线逐阶段配招）是手工维护的规格；改动后重跑 `build_moves.py`，再跑 `tests/creatures/test_moves_canon.gd` 与 `tests/creatures/test_roster_100.gd`。

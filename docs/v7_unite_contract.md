@@ -38,7 +38,7 @@
       "signature": "canon_thunderbolt", "partner_skill": "canon_spark",
       "move_tuning": {"canon_thunder_shock": {"power": 6, "cooldown": 0.9, "windup": 0.25}},
       "vfx": "identity_pikachu", "sfx": "identity_pikachu",
-      "audit": {"design": true, "implemented": true, "auto_verified": "tests/test_identity_a.gd", "phone_verified": false}
+      "audit": {"design": true, "implemented": true, "auto_verified": "tests/creatures/test_identity_a.gd", "phone_verified": false}
     }
   },
   "identities": {"electric_strafe_pressure": {"counters": {}, "rules": []}},
@@ -188,7 +188,7 @@ canon → roster → battle_config → **identity**。identity 只覆盖它写�
 
 不得改动引擎、UI 和其他批次的文件。
 
-## 8. 校验器（`tests/test_identity_data.gd`，引擎 Agent 写）
+## 8. 校验器（`tests/creatures/test_identity_data.gd`，引擎 Agent 写）
 
 - 44 条线、100 个形态全部有 `identity_key`，且指向的个性至少含一条规则。
 - 每条线至少一条规则的签名唯一。签名 = `trigger.on` + 排序后的 `require` 键 + 排序后的 `effects.do`。
@@ -214,7 +214,7 @@ canon → roster → battle_config → **identity**。identity 只覆盖它写�
 
 ## 10. 引擎实现说明
 
-本节由引擎 Agent 编写，是第 1.2、2、3、4、8 节的**实际语义**。内容 Agent 只改数据；需要新原语时回报主 Agent。参考实现：`data/identity/pikachu.json`、`data/identity/squirtle.json`，测试 `tests/test_identity_core.gd`（原语）、`tests/test_identity_a_ref.gd`（参考线）、`tests/test_identity_data.gd`（校验器）。
+本节由引擎 Agent 编写，是第 1.2、2、3、4、8 节的**实际语义**。内容 Agent 只改数据；需要新原语时回报主 Agent。参考实现：`data/identity/pikachu.json`、`data/identity/squirtle.json`，测试 `tests/creatures/test_identity_core.gd`（原语）、`tests/creatures/test_identity_a_ref.gd`（参考线）、`tests/creatures/test_identity_data.gd`（校验器）。
 
 ### 10.1 文件与 API
 
@@ -363,7 +363,7 @@ canon → roster → battle_config → **identity**。identity 只覆盖它写�
 | defender | 有同队在场单位时 `guard_intercept`：离队友最近、在 intercept_radius 内或正瞄准队友的敌人视为威胁，经反应延迟后站到队友与威胁之间。没有队友时为 `hold_line`（稳步压近，不撤退） |
 | supporter | 有队友时 `support_assist`：离队友过远（> 半径 + 2 × escort_px）时回到队友身后（相对威胁）；治疗 / 增益仍由共享层判断。独自在场时 `self_sustain`：敌人进入 preferred_range × 0.7 时拉开距离，伤害技与自疗照常 |
 
-### 10.9 校验器（`tests/test_identity_data.gd`）
+### 10.9 校验器（`tests/creatures/test_identity_data.gd`）
 
 `STRICT := false`：结构性检查（定位固定、来源、姿态、数值限幅、引用存在、规则 / 效果字段、合并无问题）对所有形态生效；完整性检查（identity_key 与规则、`auto_verified` 指向的测试存在、vfx / sfx、两小技能规则、文案键）只对 `audit.implemented = true` 的形态生效；骨架形态只计数。规则签名唯一性只在有已实现形态的进化线之间比较。`STRICT := true` 时 100 个形态都必须实现。
 

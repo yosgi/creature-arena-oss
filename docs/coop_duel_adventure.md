@@ -37,11 +37,11 @@
   - 幸存者在服务端模式时，支援立即生效。
   - 到达生效 tick 时如果已不能生效（例如球被别的支援花掉了），两边都发 `support_failed` 事件，状态不变。
 - **界面**：失败方的战斗画面在手牌区显示支援面板，有支援球、护盾按钮和自己 3 只宝可梦的按钮（显示场上、冷却、已倒下）；幸存者看到"队友给你上了护盾 / 队友派出 X 助战"的提示。
-- **平衡**：`tests/coop_duel_proxy.gd` 的代理失败方按"能派助战就派，否则队友残血时上护盾"支援，同样排在 30 tick 之后生效。代理每 0.5 秒按实时状态决策、没有反应时间；真人看到的是落后一些的快照，所以模拟的决胜战胜率应视为上限。
+- **平衡**：`tests/support/coop_duel_proxy.gd` 的代理失败方按"能派助战就派，否则队友残血时上护盾"支援，同样排在 30 tick 之后生效。代理每 0.5 秒按实时状态决策、没有反应时间；真人看到的是落后一些的快照，所以模拟的决胜战胜率应视为上限。
 - **约束**：换人牌只能换上本席位队员（`pick_swap_target` 检查 `teams`），客串单位只能经支援以伙伴身份上场；已在场的客串单位不能再被召。暂停与开场期间不接受支援（`not_playing`）。本线在排期的生效 tick 之前结束时，这次支援作废、不再提示。
 
 `RoomState` 新增 `planning_left`、`coop_round`、`coop_outcomes` 和 `coop_survivor`。`start` 新增 `battle_mode=1v1`、`battle_side=player`、`spectating`。重连时服务端补发当前轮的 `start` 和本席位可见的快照。客户端应以 `match_seq` 区分第一轮与补赛；只有整个房间进入 `finished` 才显示共同结算。
 
 ## 验收
 
-`tests/test_coop_duels.gd` 覆盖 60 秒准备、两场独立模拟、三种胜负分支与观战出牌限制。`tests/test_server_coop.gd` 覆盖房间协议、继续时的对手选择（`select_opponent`）、重连、奖励和排空。`tests/test_server_real_core.gd` 用真实战斗核心验证两场 1v1 的阵容与 AI 战术。`tests/test_coop_balance.gd` 用服务端的对手抽取与同样的胜负推进，让 AI 代打两名玩家，按难度统计冒险胜率，并检查每条线都能结束、补赛只在一胜一败时出现。`tests/test_app_coop.gd` 覆盖两种语言、两个席位的“继续”界面：不列候选、房主继续发送第一位候选并进入准备、队友等待后准备继续、队友离开后不提供继续。
+`tests/server/test_coop_duels.gd` 覆盖 60 秒准备、两场独立模拟、三种胜负分支与观战出牌限制。`tests/server/test_server_coop.gd` 覆盖房间协议、继续时的对手选择（`select_opponent`）、重连、奖励和排空。`tests/server/test_server_real_core.gd` 用真实战斗核心验证两场 1v1 的阵容与 AI 战术。`tests/battle/test_coop_balance.gd` 用服务端的对手抽取与同样的胜负推进，让 AI 代打两名玩家，按难度统计冒险胜率，并检查每条线都能结束、补赛只在一胜一败时出现。`tests/app/test_app_coop.gd` 覆盖两种语言、两个席位的“继续”界面：不列候选、房主继续发送第一位候选并进入准备、队友等待后准备继续、队友离开后不提供继续。

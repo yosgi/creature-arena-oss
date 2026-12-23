@@ -24,7 +24,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_larvitar.gd",
+        "auto_verified": "tests/creatures/test_johto_larvitar.gd",
         "phone_verified": false
       },
       "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"
@@ -50,7 +50,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_larvitar.gd",
+        "auto_verified": "tests/creatures/test_johto_larvitar.gd",
         "phone_verified": false
       },
       "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"
@@ -76,7 +76,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_larvitar.gd",
+        "auto_verified": "tests/creatures/test_johto_larvitar.gd",
         "phone_verified": false
       },
       "source_url": "https://unite.pokemon.com/en-au/pokemon/tyranitar/"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# 用法：python3 -I tools/vfx/gen_vfx.py data/vfx_profiles.json（输出可再手改；改脚本后重跑 tests/test_view_arena.gd）
+# 用法：python3 -I tools/vfx/gen_vfx.py data/vfx_profiles.json（输出可再手改；改脚本后重跑 tests/view/test_view_arena.gd）
 # 生成 data/vfx_profiles.json：按属性的视觉语法 + 招式原型组合基元；具名招式逐条给出识别点。
 import json
 import sys

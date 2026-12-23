@@ -25,7 +25,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_houndour.gd",
+        "auto_verified": "tests/creatures/test_johto_houndour.gd",
         "phone_verified": false
       }
     },
@@ -51,7 +51,7 @@
       "audit": {
         "design": true,
         "implemented": true,
-        "auto_verified": "tests/test_johto_houndour.gd",
+        "auto_verified": "tests/creatures/test_johto_houndour.gd",
         "phone_verified": false
       }
     }
