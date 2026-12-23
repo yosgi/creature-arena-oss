@@ -244,7 +244,7 @@ class Story(Village):
         self.assertEqual(balls, f.life.bags[1]['balls'])
         self.run_for(15)
         self.assertFalse(f.valley_visible(V.FOX))
-        self.assertEqual([0, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
+        self.assertEqual([1, 1], [sum(m.get('bond') == 'village' for m in b) for b in f.books])
 
     def test_the_fox_waits_at_the_grave(self):
         self.to_choice()

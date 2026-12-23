@@ -675,12 +675,8 @@ msgid "等同伴也做出相同的决定。"
 msgstr "Waiting for your friend to decide the same."
 
 #: server/stories/valley.py
-msgid "九尾愿意跟着{name}，去看看别的花。"
-msgstr "Ninetales wants to go with {name} and see some other flowers."
-
-#: server/stories/valley.py
-msgid "你们"
-msgstr "you"
+msgid "九尾愿意跟着你们，去看看别的花。"
+msgstr "Ninetales wants to go with you both and see some other flowers."
 
 #. said by 旁白
 #: server/stories/valley.py

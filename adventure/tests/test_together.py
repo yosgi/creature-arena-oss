@@ -81,7 +81,7 @@ class Together(unittest.TestCase):
         self.press(f, 0, 'coop')
         self.assertEqual([0, 1], f.fights[0].seats)
 
-    def test_elites_can_be_fought_together_and_the_host_catches(self):
+    def test_an_elite_beaten_together_joins_both_once_a_week(self):
         f = self.f
         key = 'elite9'
         s = SPOTS[key]
@@ -90,6 +90,23 @@ class Together(unittest.TestCase):
         self.assertIn('coop', [c for c, _ in f.battle_buttons(0, s)])
         f.begin_trial(0, key, True)
         self.assertEqual([0, 1], f.fights[0].seats)
+        before = [len(book) for book in f.books]
+        f.finish(0, 'A')
+        self.assertEqual([n+1 for n in before], [len(book) for book in f.books])
+        self.assertEqual([s['form']]*2, [r['joinedCard'][2] for r in f.results])
+        for i in (0, 1):
+            f.close_result(i)
+            self.assertEqual(s['form'], f.gains[i][2])
+        self.assertTrue(f.elite_captured_this_week(key))
+        f.begin_trial(1, key, True)
+        self.assertEqual([None, None], f.fights)
+
+    def test_a_stand_in_for_an_absent_friend_catches_no_elite(self):
+        f = self.f
+        f.offline[1] = True
+        s = SPOTS['elite9']
+        f.players[0].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.begin_trial(0, 'elite9', True)
         before = [len(book) for book in f.books]
         f.finish(0, 'A')
         self.assertEqual([before[0]+1, before[1]], [len(book) for book in f.books])

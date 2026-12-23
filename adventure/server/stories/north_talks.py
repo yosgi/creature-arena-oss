@@ -1,12 +1,11 @@
 """What the people at the broken bridge say, their buttons, and the vote about Machamp."""
 from math import dist
 
-from battle.encounter import member
-from creatures.field_data import FORMS, ROOT
+from creatures.field_data import FORMS
 from field.dialogue import JOINT
 from i18n import listing, say
 from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, ENDINGS, GIFT,
-                                GIFT_LINES, GO, LOGS, MACHAMP, MACHAMP_LEVEL, MEET, MEET_LINES,
+                                GIFT_LINES, GO, LOGS, MACHAMP, MEET, MEET_LINES,
                                 MEET_MORE, MUBO, NEARBY, NEED, NEST, NUAN, PETS, QIU, SHEEP,
                                 SNATCH, SNATCH_LINES, SNOW, SOUP, SOUP_LINES, SOUTH, SPOT_KEYS,
                                 STAY, TANG, TEA, TIE, WIND)
@@ -51,9 +50,8 @@ class NorthTalks:
                 if left:
                     ask()
             elif done:
-                rows = ((('木伯', '老伙计，胳膊上的头巾还系着呢。路上没淘气吧？'),) if gone and self.north_owner() == i else
-                        (('木伯', say('怪力跟着你们，我放心。今天是第{n}个雪人。', n=self.north_snowmen())),) if gone
-                        else
+                rows = ((('木伯', '老伙计，胳膊上的头巾还系着呢。路上没淘气吧？'),
+                         ('木伯', say('怪力跟着你们，我放心。今天是第{n}个雪人。', n=self.north_snowmen()))) if gone else
                         (('木伯', '每天一早，怪力就在桥那头等我。你们来得正好，雪人缺个鼻子。'),))
                 if said:
                     rows = (('木伯', '大风之前过来过一个人，背着个旅行包。'),
@@ -183,9 +181,6 @@ class NorthTalks:
         """With both online, they decide together whether Machamp comes along."""
         return not self.solo and not any(self.offline)
 
-    def north_owner(self):
-        return next((i for i in range(2) if self.story_claimed(i, MACHAMP)), None)
-
     def north_resolve(self, i, key, cmd):
         p = self.players[i]
         if key not in SPOT_KEYS or p['region'] != WIND or not self.north_visible(key):
@@ -242,7 +237,6 @@ class NorthTalks:
             self.north_vote(i, cmd)
 
     def north_vote(self, i, cmd):
-        first = next(iter(self.n_votes), i)
         self.n_votes[i] = cmd
         if self.north_pair() and self.n_votes.get(1-i) != cmd and not self.agreed:
             self.notice(1-i, say('{name}想带怪力一起走，去茶棚商量一下吧。' if cmd == GO else
@@ -253,7 +247,7 @@ class NorthTalks:
         self.flags[DAY] = self.life.day(self.now)
         self.north_go('done')
         if cmd == GO:
-            self.north_join(first if self.north_pair() else i, False)
+            self.north_join(i, False)
         self.north_record(LOGS[cmd])
         for j in self.north_seats():
             if self.north_free(j) and j in self.north_crew(TEA, 420):
@@ -262,14 +256,13 @@ class NorthTalks:
                 self.notice(j, LOGS[cmd])
 
     def north_join(self, i, tell=True):
-        """Machamp joins, only one for the whole room."""
+        """Machamp joins both, and each keeps a page about the scarf."""
         if self.shared_story_claimed(MACHAMP):
             return
         self.flags[CHOICE] = GO
-        self.seen[i]['caught:'+MACHAMP] = True
-        self.add_mon(i, dict(member(ROOT['machamp'], MACHAMP_LEVEL, WIND), form='machamp',
-                             bond=MACHAMP), source='gift', rare=True)
-        self.keep(i, 'north_scarf', '木伯的旧头巾', '系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。')
+        self.join_team(i, MACHAMP)
+        for seat in self.team(i):
+            self.keep(seat, 'north_scarf', '木伯的旧头巾', '系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。')
         self.want_save = True
         if tell:
             self.north_record(LOGS[GO])

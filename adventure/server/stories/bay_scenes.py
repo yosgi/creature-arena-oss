@@ -9,7 +9,7 @@ from math import dist
 
 from stories.bay_data import (ASK, BACK, BAY, BYE, CHARGE, COOL, DAMAGE, DOWN, FAREWELL,
                               GUARD_CHARGE, GUARD_SWEEP, GYARADOS, HIT, HOLD, HOME, HOMECOMING,
-                              INTRO, INTRO_BEAM, LANES, LEAVE, MET, PARTING, PIER_HEAD, PUSH_REST,
+                              INTRO, INTRO_BEAM, LANES, MET, PARTING, PIER_HEAD, PUSH_REST,
                               PUSH_TIME, RAIN, RAINED, RAIN_FALL, REST, SAFE, SCENES, SENT, SWEEP,
                               WAIT)
 from world.regions import TILE, cell, center, clear, near_gate, neighbours, visible
@@ -49,11 +49,6 @@ class BayScenes:
 
     def tick_bay(self):
         self.tick_bay_push()
-        if self.bay_gain and self.now >= self.bay_left+LEAVE:
-            i, gain = self.bay_gain
-            gain[1] = self.now
-            self.gains[i], self.bay_gain = gain, None
-            self.changes[i] += 1
         for key, at in self.bay_leave.items():
             # He only walks off once he has finished and the player closed the dialogue.
             if (at is None

@@ -200,6 +200,9 @@ class Challenges:
         if team and not site.get('starter_only'):
             self.mate_keeps_pace()
         trial = Trial(self, i, site, team)
+        # Seats played by a trainer: the AI companion, or the one standing in for an absent
+        # friend, catches nothing.
+        trial.humans = [n for n in trial.seats if not (self.solo and n == 1 or self.offline[n])]
         trial.rival2 = bool(rival2)
         trial.rival3 = bool(rival3)
         # In the third solo rival duel she brings the team she trained in the canyon
@@ -238,12 +241,27 @@ class Challenges:
                     f.game.meta[k][side] = ai
             f.game.assist[side] = ai
 
+    def elite_gone(self, key):
+        """This week's elite was beaten: its trail and the talks about it are over."""
+        self.flags['elite-week:'+key] = self.elite_week()
+        self.want_save = True
+        for seat in range(len(self.players)):
+            self.seen[seat]['trail:'+key] = 0
+            if self.panel[seat] and self.panel[seat][0] == key:
+                self.panel[seat] = None
+            if self.lurk[seat] and self.lurk[seat][0] == key:
+                self.lurk[seat] = None
+
     def finish_trial(self, trial, outcome):
         trial.game.close()
         site = trial.site
         k = site['id']
         elite = site['kind'] == 'elite'
         self.busy_sites.discard(k)
+        # An elite joins everyone who fought it, once a week.
+        caught = elite and outcome == 'A' and not self.elite_captured_this_week(k)
+        if caught:
+            self.elite_gone(k)
         if self.eases(site):
             if outcome == 'A':
                 self.tries.pop(k, None)
@@ -335,21 +353,13 @@ class Challenges:
                 alone = bool(trial.site.get('starter_only'))
                 teammates, growth = self.grow_team(i, trial.used[i], trial.foe, n, bench=not alone)
                 rule = STARTER_ONLY_RULE if alone else share_rule()
-                if elite and i == trial.host and not self.elite_captured_this_week(k):
+                if caught and i in trial.humans:
                     form = site['form']
-                    self.flags['elite-week:'+k] = self.elite_week()
                     self.add_mon(i, dict(member(ROOT[form], trial.foe['level'], site['z']),
                                          form=form, bond=k), source='elite')
                     joined, self.gains[i] = self.gains[i], None
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
-                    self.want_save = True
-                    for seat in range(len(self.players)):
-                        self.seen[seat]['trail:'+k] = 0
-                        if self.panel[seat] and self.panel[seat][0] == k:
-                            self.panel[seat] = None
-                        if self.lurk[seat] and self.lurk[seat][0] == k:
-                            self.lurk[seat] = None
             self.record(i, line)
             after = book[n]
             if self.solo and i == 1:

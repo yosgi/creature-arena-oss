@@ -3,9 +3,8 @@
 A story writes the panels of its own talks. The common panels here belong to challenges, clues,
 elites and legends, and stories add to them through hooks (stories/episode.py).
 """
-from battle.encounter import member
 from battle.formation import advice, verdict
-from creatures.field_data import FORMS, ROOT, ability
+from creatures.field_data import FORMS, ability
 from field.dialogue import REST, WORD
 from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
@@ -175,7 +174,9 @@ class Panels:
         self.announce(note)
 
     def befriend(self, i, key, s):
-        """A beaten boss or legend is asked to come along."""
+        """A beaten boss or legend is asked to come along with the team. The ball is spent once, by
+        the trainer who asks.
+        """
         if self.shared_story_claimed(key):
             return
         # The ball-free gym and the starter's own battle cannot be answered with a befriend
@@ -188,10 +189,6 @@ class Panels:
         if not bag['balls']:
             return self.notice(i, '还差一个精灵球。')
         bag['balls'] -= 1
-        self.seen[i]['caught:'+key] = True
-        self.want_save = True
-        # Join at the level that was fought. bond: a boss or legend that chose to come along
-        # cannot be released.
-        self.add_mon(i, dict(member(ROOT[s['form']], self.spot_level(i, s), s['z']),
-                             form=s['form'], bond=key), source='befriend', rare=True)
-        return self.notice(i, say('{mon}愿意同行了。', mon=FORMS[s['form']]))
+        self.join_team(i, key, 'befriend')
+        for seat in self.team(i):
+            self.notice(seat, say('{mon}愿意同行了。', mon=FORMS[s['form']]))

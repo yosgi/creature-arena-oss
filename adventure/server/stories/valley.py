@@ -687,14 +687,9 @@ class ValleyStory:
             self.valley_tell(j, STAY)
 
     def valley_join(self, i):
-        from battle.encounter import member
-        from creatures.field_data import ROOT
-        s = SPOTS[FOX]
-        self.seen[i]['caught:'+FOX] = True
-        self.add_mon(i, dict(member(ROOT[s['form']], s['level'], VALLEY), form=s['form'], bond=FOX),
-                     source='befriend', rare=True)
+        self.join_team(i, FOX, 'befriend')
         for j in self.valley_seats():
-            self.record(j, say('九尾愿意跟着{name}，去看看别的花。', name=self.players[i].get('name') or '你们'))
+            self.record(j, '九尾愿意跟着你们，去看看别的花。')
             if self.panel[j] and self.panel[j][0] in (DAWN, FOX):
                 self.panel[j] = None
                 self.changes[j] += 1

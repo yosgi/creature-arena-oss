@@ -60,6 +60,7 @@ COMMANDS = _merged('commands')
 LEGENDS = _merged('legends')
 FOES = _merged('foes')
 SHARES = _merged('shares')
+PARTNERS = _merged('partners')
 RESULTS = _merged('results')
 GOALS_OVER = _merged('goals_over')
 CHAPTERS = {e.chapter: e for e in sorted(EPISODES, key=lambda e: e.chapter) if e.chapter}

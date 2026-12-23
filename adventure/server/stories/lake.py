@@ -1,7 +1,6 @@
 """Shared Starfall Lake encounter and a two-way Lapras crossing."""
 from math import dist
 
-from battle.encounter import member
 from stories.episode import COMMON, Episode
 from stories.ranch import FRAUD, RANCH
 from world import swimmers
@@ -297,13 +296,14 @@ class LakeStory:
             self.story_fight(i, key, cmd == 'coop')
         elif (cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags
               and not self.shared_story_claimed(LAPRAS)):
-            self.seen[i]['caught:'+LAPRAS] = True
-            self.add_mon(i, dict(member('lapras', 7, LAKE), bond=LAPRAS), source='gift', rare=True)
+            self.join_team(i, LAPRAS)
             if LAPRAS not in self.flags:
                 self.flags[LAPRAS] = '拉普拉斯愿意载两位训练家横渡星落湖。'
                 self.lake_record(self.flags[LAPRAS])
             self.want_save = True
-            self.tide_open(i, 'lake_welcome')
+            for seat in self.team(i):
+                if seat == i or self.panel[seat] and self.panel[seat][0] in (RESCUE, SHORE):
+                    self.tide_open(seat, 'lake_welcome')
         elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
             self.start_lake_ride(i, key == ISLAND)
 
@@ -458,6 +458,7 @@ EPISODE = Episode(
     start=lambda f: f.init_lake(),
     tick=lambda f, dt: f.tick_lake(),
     shares={LAPRAS: LAPRAS},
+    partners={LAPRAS: ('lapras', 7, LAKE)},
     refuses=lambda f, i, key: f.lake_refuses(key),
     after_battle=lambda f, trial, outcome: f.lake_trial_result(trial.seats, trial.site['id'],
                                                                outcome),
