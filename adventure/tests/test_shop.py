@@ -976,7 +976,7 @@ console.log(JSON.stringify(out))""" % json.dumps(hats))
         source = (self.WEB/'art.js').read_text(encoding='utf-8')
         given = re.search(r'world\.initWorld\(data, \{(.*?)\}\)', source, re.S).group(1)
         given = {part.split(':')[0].strip() for part in given.split(',')}
-        for name in ('world.js', 'mounts.js', 'steeds.js', 'map_detail.js', 'town.js', 'north.js'):
+        for name in ('world.js', *('world/' + p.name for p in (self.WEB/'world').glob('*.js')), 'mounts.js', 'steeds.js', 'map_detail.js', 'town.js', 'north.js'):
             used = set(re.findall(r'(?<![\w.$])art\??\.(\w+)', (self.WEB/name).read_text(encoding='utf-8')))
             # only talk.js sets `talking`, in the close-up of a talk
             self.assertEqual(set(), used-given-{'talking'}, name)

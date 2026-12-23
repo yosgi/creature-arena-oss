@@ -1,0 +1,111 @@
+// Movement between two states from the server: interpolated positions, and followers walking their
+// player's route.
+import * as north from '../north.js'
+import * as valley from '../valley.js'
+import { tile, ids } from './catalog.js'
+
+// frames: interpolated positions, players as 'p'+seat and wild creatures by id, shared by all
+// cameras. companions: followers, 'f'+seat / 'escort'+seat.
+export const frames = new Map(), companions = new Map()
+export function smooth(key,x,y,blend,snapDistance=50) {
+  const old = frames.get(key)
+  const point = !old || Math.hypot(old[0]-x,old[1]-y)>snapDistance ? [x,y] :
+    [old[0]+blend*(x-old[0]),old[1]+blend*(y-old[1])]
+  frames.set(key,point)
+  return point
+}
+// Followers walk the route their player really took at a fixed distance along it, instead of
+// chasing a direction that changes every frame.
+export function companionStep(previous,x,y,face,side,spacing,dt,walkable) {
+  const owner=[x,y], distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  const canReach=(a,b)=>{
+    const n=Math.max(1,Math.ceil(distance(a,b)/4))
+    for(let i=1;i<=n;i++)if(!walkable(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false
+    return true
+  }
+  dt=Math.max(0,Math.min(dt,.1))
+  if(!previous || distance(previous.anchor,owner)>140 || distance(previous.pos,owner)>155){
+    const sin=Math.sin(face*Math.PI/4),cos=Math.cos(face*Math.PI/4)
+    const offset=Math.min(Math.abs(side),spacing*.6)*Math.sign(side)
+    const behind=Math.sqrt(spacing*spacing-offset*offset)
+    const candidates=[[behind,offset],[behind,-offset],[spacing,0],[spacing/2,0],[0,offset],[0,-offset]]
+    const points=candidates.map(([trail,lateral])=>[x+sin*trail+cos*lateral,y-cos*trail+sin*lateral])
+    const pos=points.find(p=>walkable(...p)&&canReach(p,owner))||owner
+    return {pos,anchor:owner,trail:[owner],length:distance(pos,owner),face,moving:false,
+      motionTime:0,headingAt:pos,walkPhase:0,idlePhase:0}
+  }
+
+  let {pos,anchor,trail,length,headingAt,walkPhase,idlePhase,motionTime}=previous
+  trail=trail.slice()
+  // Record only real movement; corners are turned along the two walkable segments.
+  if(distance(anchor,owner)>=.8 && walkable(...owner)){
+    // When the player turns back, remove the overlapping part not walked yet, so that the follower
+    // need not go around.
+    let shortened=false
+    for(let i=trail.length-2;i>=0;i--){
+      if(distance(trail[i],owner)>1 || !canReach(trail[i],owner))continue
+      trail=trail.slice(0,i+1)
+      anchor=trail[i]
+      length=distance(pos,trail[0])
+      for(let n=1;n<trail.length;n++)length+=distance(trail[n-1],trail[n])
+      shortened=true
+      break
+    }
+    if(!shortened && distance(pos,owner)<=1){
+      trail=[]
+      anchor=pos
+      length=0
+    }
+    const cornerX=[owner[0],anchor[1]],cornerY=[anchor[0],owner[1]]
+    const route=canReach(anchor,owner)?[owner]:
+      canReach(anchor,cornerX)&&canReach(cornerX,owner)?[cornerX,owner]:
+      canReach(anchor,cornerY)&&canReach(cornerY,owner)?[cornerY,owner]:[]
+    for(const point of route){
+      const gap=distance(anchor,point)
+      if(gap>.001){trail.push(point);length+=gap;anchor=point}
+    }
+  }
+  // Catch up by the remaining length; spacing stays free after the player stops.
+  let remaining=Math.min(150*dt,Math.max(0,length-spacing))
+  let moved=0
+  while(remaining>.001 && trail.length){
+    const target=trail[0],gap=distance(pos,target)
+    if(gap<.001){trail.shift();continue}
+    const step=Math.min(gap,remaining)
+    const next=[pos[0]+(target[0]-pos[0])*step/gap,pos[1]+(target[1]-pos[1])*step/gap]
+    if(!canReach(pos,next))break
+    pos=next
+    moved+=step
+    length=Math.max(0,length-step)
+    remaining-=step
+    if(step>=gap-.001)trail.shift()
+  }
+  let direction=previous.face
+  if(distance(headingAt,pos)>=3){
+    direction=(Math.round(Math.atan2(headingAt[0]-pos[0],pos[1]-headingAt[1])*4/Math.PI)+8)%8
+    headingAt=pos
+  }
+  // Short gaps between snapshots do not change the animation. Walking follows the distance moved,
+  // then a slow idle.
+  motionTime=moved>.08?.22:Math.max(0,motionTime-dt)
+  const moving=motionTime>0
+  walkPhase+=moved/90
+  if(!moving)idlePhase+=dt*.5
+  return {pos,anchor,trail,length,face:direction,moving,motionTime,headingAt,walkPhase,idlePhase}
+}
+// Followers are mostly creatures (form names); '@12' is a person with that look (Amu from the
+// ranch).
+export const escortLook=key=>key[0]==='@'?Number(key.slice(1)):null
+export const escortDrawn=e=>!!e && (escortLook(e[0])!==null || !!ids[e[0]])
+export function trailCompanion(R,key,x,y,face,side,dt,scene) {
+  const {map,indoor}=R
+  const walkable=(a,b)=>{
+    const u=Math.floor(a/tile), v=Math.floor(b/tile)
+    return '.,=+'.includes(map.rows[v]?.[u] || '#') && !north.shut(scene.trip,u,v) &&
+      !(scene.obstacles||[]).some(o=>!o.open && o.x===u && o.y===v) && !valley.blocked(map,scene.trip,u,v)
+  }
+  const spacing=key.startsWith('escort')?(indoor?44:62):(indoor?30:44)
+  const next=companionStep(companions.get(key),x,y,face,side,spacing,dt,walkable)
+  companions.set(key,next)
+  return next
+}

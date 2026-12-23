@@ -98,7 +98,7 @@ export function offerText(detail, extra = {}) {
   const small = extra.detail ?? detail
   return { ...extra, detail: extra.verb && extra.verb === small ? '' : small }
 }
-// Verb, icon, outline shape and colour by offer kind (see offer in field.js). People and creatures
+// Verb, icon, outline shape and colour by offer kind (see promptNear in field/nearby.js). People and creatures
 // are outlined along their sprite; objects get a thin ring at their base.
 export const OFFER_KINDS = {
   talk: { verb: '对话', icon: 'talk', shape: 'person', color: 'talk' },

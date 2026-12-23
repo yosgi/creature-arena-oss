@@ -1,4 +1,4 @@
-// Terrain chunks are computed in this worker (requested by world.js), so the main thread only blits
+// Terrain chunks are computed in this worker (requested by world/terrain_chunks.js), so the main thread only blits
 // and walking stays smooth. Request { id, rows, look, seed, x, y, side }: id is the region, x and y
 // the chunk's top left tile; reply { id, x, y, data, w, h }. Sprites for field details
 // (map_props.js) are baked here too: request { prop, v }, reply { prop, data, w, h, ax, ay }.

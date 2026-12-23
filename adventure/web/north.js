@@ -165,7 +165,7 @@ const scaleOf = (art, id, size) => {
 function mon(art, ids, form, u, v, face, size, t, anim = 'Idle') {
   art.sprite(ids[form], u, v, face, anim, scaleOf(art, ids[form], size), t, false, true)
 }
-// Helpers are the same size as followers in world.js.
+// Helpers are the same size as followers in world/motion.js.
 const mateSize = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? clamp(34 / Math.max(b.width, b.height), .72, .95) : .9 }
 // Machamp's four arms come from its sprite. Worried: swaying from side to side. Happy: flexing.
 // Supporting someone: a step, then a pause.
@@ -350,7 +350,7 @@ export function under(art, c, trip, view, t, feet) {
   if (north.rope) rope(art, north, t)
 }
 
-// ---- Houses: baked by prop in world.js, origin on the ground at the door ----
+// Houses: baked by prop in world/props.js, origin on the ground at the door.
 function roof(art, c, w, h, top, color, dark, ridge = .42) {
   const { rect, rnd } = art, half = w / 2
   c.beginPath(); c.moveTo(-half, top + h); c.lineTo(-half * ridge, top); c.lineTo(half * ridge, top); c.lineTo(half, top + h); c.closePath()

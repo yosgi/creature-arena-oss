@@ -155,7 +155,7 @@ function leaf(l, o, x, y, n, col) {
   l(x, y, x, y + n, col, 1)
 }
 const EXTERIORS = { gym_tide: tideHall, gym_wind: windBarn, gym_maple: bentoShop }
-// Returns true if drawn; prop() in world.js caches the result.
+// Returns true if drawn; prop() in world/props.js caches the result.
 export function facade(art, c, kind) {
   const paint = EXTERIORS[kind]
   if (paint) paint(art, c)

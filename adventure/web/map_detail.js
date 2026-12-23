@@ -24,7 +24,7 @@ function keep(key, p) {
   pics.set(key, out)
   return out
 }
-// Large trees take tens of ms, so the terrain worker bakes them (see world.js) and they appear when
+// Large trees take tens of ms, so the terrain worker bakes them (see world/terrain_chunks.js) and they appear when
 // done. Without a worker, a little is baked per frame.
 export const baked = (key, p) => { asked.delete(key); keep(key, p) }
 export function forget() { baker = null; asked.clear() }

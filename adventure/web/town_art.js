@@ -1,6 +1,6 @@
 // Buildings of Maple Bridge, one baked picture each; moving parts (Ferris wheel, carousel, clock,
 // screens) are drawn every frame. The origin is the ground in the middle of the door (u =
-// col*24+12, v = row*24+21), like prop in world.js. Homes and shops reuse the painted houses with
+// col*24+12, v = row*24+21), like prop in world/props.js. Homes and shops reuse the painted houses with
 // new colours and signs; the clock tower, glass tower, greenhouse, stages and rides are drawn here.
 const PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf'
 const mod=(a,b)=>((a%b)+b)%b
