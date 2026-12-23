@@ -137,16 +137,26 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       el.querySelector('small').textContent = tr('第 {n} 话　{name}', { n: cur.n, name })
       const title = el.querySelector('strong')
       title.setAttribute('aria-label', info.title)
-      title.style.setProperty('--n', info.title.length)
+      // Letters are about half as wide as Chinese characters.
+      const latin = !/[\u3400-\u9fff]/.test(info.title)
+      title.style.setProperty('--n', latin ? Math.ceil(info.title.length / 2) : info.title.length)
       // Written character by character, with slightly varying size and angle, like handwriting.
+      // Letters of one word stay on one line.
+      let word = title
       ;[...info.title].forEach((ch, i) => {
+        if (ch === ' ') return title.append(ch)
+        if (latin && (!i || info.title[i - 1] === ' ')) {
+          word = document.createElement('span')
+          word.className = 'epWord'
+          title.append(word)
+        }
         const s = document.createElement('span')
         s.textContent = ch
         s.setAttribute('aria-hidden', 'true')
         s.style.setProperty('--tilt', [-5, 3, -2, 6, -4, 2, 5, -3][(i + z) % 8] + 'deg')
         s.style.setProperty('--lift', [0, -4, 2, -2, 3, -3, 1, -1][(i * 3 + z) % 8] / 60 + 'em')
-        s.style.animationDelay = 160 + i * 45 + 'ms'
-        title.append(s)
+        s.style.animationDelay = 160 + i * (latin ? 25 : 45) + 'ms'
+        word.append(s)
       })
       el.querySelector('p').textContent = info.hint
       document.body.dataset.episode = '1'
@@ -154,7 +164,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       el.append(name)
       if (info) {
         const s = document.createElement('small')
-        s.textContent = '《' + info.title + '》'
+        s.textContent = tr('《{title}》', { title: info.title })
         el.append(s)
       }
     }
