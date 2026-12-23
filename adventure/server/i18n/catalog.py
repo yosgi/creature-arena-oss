@@ -185,7 +185,9 @@ class Catalog:
         """A copy of a message with every text translated."""
         kind = type(value)
         if kind is str:
-            return value if value.isascii() and not self.foreign else self.memo.get(value) or self.text(value)
+            if value.isascii() and not self.foreign:
+                return value
+            return self.memo.get(value) or self.text(value)
         if kind is dict:
             return self.record(value)
         if kind is list or kind is tuple:
