@@ -131,7 +131,7 @@ func _t_data() -> void:
 	_check(en_t.keys().size() == zh_t.keys().size(), "identity_c en / zh_CN key sets have the same size")
 	for k in en_t:
 		_check(zh_t.has(k), "zh_CN has %s" % k)
-	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES_c.md")
+	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES.md")
 	var seen_paths := {}
 	var seen_md5 := {}
 	for fam_id in FAMILIES:
@@ -180,10 +180,10 @@ func _t_data() -> void:
 			var sfx := String(e.get("sfx", ""))
 			var snd: Dictionary = (fam.get("sfx_sounds", {}) as Dictionary).get(sfx, {})
 			_check(not snd.is_empty() and FileAccess.file_exists(String(snd.get("path", ""))), "%s sfx %s file exists" % [form_id, sfx])
-		# Each family has its own sound file, shared with no other family and listed in SOURCES_c.md
+		# Each family has its own sound file, shared with no other family and listed in SOURCES.md
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg present" % fam_id)
-		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_c.md" % fam_id)
+		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES.md" % fam_id)
 		var md5 := FileAccess.get_md5(path)
 		_check(not seen_md5.has(md5), "%s.ogg is a distinct sound (not %s)" % [fam_id, seen_md5.get(md5, "")])
 		seen_md5[md5] = fam_id

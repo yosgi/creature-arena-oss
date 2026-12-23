@@ -1,7 +1,11 @@
-# 字体
+# Fonts
 
-| 文件 | 内容 | 来源 | 许可 |
+<!-- not in the repository: Sans/SubsetOTF/SC/NotoSansSC-Regular.otf -->
+
+| File | Content | Source | Licence |
 | --- | --- | --- | --- |
-| `NotoSansSC-Subset.otf` | Noto Sans SC Regular 子集：ASCII、常用标点、GB2312 一级汉字及 `data/i18n/*.json` 中出现的全部字符 | [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk) `Sans/SubsetOTF/SC/NotoSansSC-Regular.otf`（2026-10-19 下载，SHA-256 `faa6c9df…d5ea9`） | SIL Open Font License 1.1，见 `OFL.txt` |
+| `NotoSansSC-Subset.otf` | Subset of Noto Sans SC Regular: ASCII, common punctuation, the most common Chinese characters (GB2312 level 1) and every character used in `data/i18n/*.json` | [notofonts/noto-cjk](https://github.com/notofonts/noto-cjk), `Sans/SubsetOTF/SC/NotoSansSC-Regular.otf`, downloaded 2026-10-19, SHA-256 `faa6c9df…d5ea9` | SIL Open Font License 1.1, see `OFL.txt` |
 
-翻译表增加新汉字后，把原始字体放到 `.asset-cache/fonts/NotoSansSC-Regular.otf`（已忽略，不提交）并运行 `python3 tools/subset_cjk_font.py` 重新生成子集。
+After adding new Chinese characters to a translation table, put the original font at
+`.asset-cache/fonts/NotoSansSC-Regular.otf` (ignored by Git) and run
+`python3 tools/subset_cjk_font.py`.

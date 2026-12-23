@@ -89,7 +89,7 @@ func _t_data() -> void:
 			var snd: Dictionary = (fam.get("sfx_sounds", {}) as Dictionary).get(sfx, {})
 			_check(not snd.is_empty() and FileAccess.file_exists(String(snd.get("path", ""))), "%s sfx %s file exists" % [form_id, sfx])
 	_check(FileAccess.file_exists("res://assets/audio/identity/pikachu.ogg") and FileAccess.file_exists("res://assets/audio/identity/squirtle.ogg"), "identity audio copied from asset_library packs")
-	_check(FileAccess.get_file_as_string("res://assets/audio/README.md").contains("identity/pikachu.ogg"), "audio source recorded in README")
+	_check(FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES.md").contains("`pikachu.ogg`"), "audio source recorded in SOURCES.md")
 	_check(Loc.AREAS.has("identity_a") and Loc.AREAS.has("identity_d"), "Loc areas identity_a..d")
 
 

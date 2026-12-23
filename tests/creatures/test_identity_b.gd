@@ -155,7 +155,7 @@ func _t_data() -> void:
 	_check(en_t.keys().size() == zh_t.keys().size(), "identity_b en / zh_CN key counts match")
 	for k in en_t:
 		_check(zh_t.has(k), "zh_CN has %s" % k)
-	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES_b.md")
+	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES.md")
 	var sounds := {}
 	for fam_id in FAMILIES:
 		var fam: Dictionary = IdentityData.family(fam_id)
@@ -218,7 +218,7 @@ func _t_data() -> void:
 			_check(u.form_id == form_id and u.role == String(fam["role"]) and u.stance == String(e["stance"]) and u.identity_key == key, "%s merged (role %s, stance %s)" % [form_id, u.role, u.stance])
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s identity audio present" % fam_id)
-		_check(sources.contains("identity/%s.ogg" % fam_id), "%s audio source recorded in SOURCES_b.md" % fam_id)
+		_check(sources.contains("`%s.ogg`" % fam_id), "%s audio source recorded in SOURCES.md" % fam_id)
 	_check(sounds.size() == FAMILIES.size(), "one distinct identity sound per line (%d)" % sounds.size())
 	_check(Loc.AREAS.has("identity_b"), "Loc area identity_b")
 

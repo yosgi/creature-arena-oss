@@ -126,7 +126,7 @@ func _t_data() -> void:
 		if not zh_t.has(k):
 			_check(false, "zh_CN missing %s" % k)
 	var sounds := {}
-	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES_a.md")
+	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES.md")
 	for fam_id in FAMILIES:
 		var fam: Dictionary = IdentityData.family(fam_id)
 		var forms: Dictionary = fam.get("forms", {})
@@ -187,7 +187,7 @@ func _t_data() -> void:
 					st = s
 			_check(String(st.get("form_id", "")) == form_id and String(st.get("identity_key", "")) == key and String(st.get("stance", "")) == String(e["stance"]), "%s merged into stage entry" % form_id)
 		_check(keys_seen.size() == forms.size(), "%s: each form has its own identity (evolution changes the rules)" % fam_id)
-		_check(sources.contains("identity/%s.ogg" % fam_id), "%s audio source recorded in SOURCES_a.md" % fam_id)
+		_check(sources.contains("`%s.ogg`" % fam_id), "%s audio source recorded in SOURCES.md" % fam_id)
 	_check(sounds.size() == FAMILIES.size(), "one distinct identity sound per line (%d)" % sounds.size())
 	for p in ["pikachu", "squirtle"]:
 		_check(not sounds.has("res://assets/audio/identity/%s.ogg" % p), "does not reuse the %s sound" % p)

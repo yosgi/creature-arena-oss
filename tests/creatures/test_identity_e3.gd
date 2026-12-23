@@ -39,7 +39,7 @@ func _t_data() -> void:
 	_check(en_t.keys().size() == zh_t.keys().size(), "en / zh_CN key sets have the same size")
 	for k in en_t:
 		_check(zh_t.has(k), "zh_CN has %s" % k)
-	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES_e3.md")
+	var sources := FileAccess.get_file_as_string("res://assets/audio/identity/SOURCES.md")
 	var sound_bytes := {}
 	for f in DirAccess.get_files_at("res://assets/audio/identity/"):
 		if String(f).ends_with(".ogg") and not FAMILIES.has(String(f).get_basename()):
@@ -110,7 +110,7 @@ func _t_data() -> void:
 			_check(keys.size() == order.size(), "%s: every stage has its own identity (evolution changes the rules)" % fam_id)
 		var path := "res://assets/audio/identity/%s.ogg" % fam_id
 		_check(FileAccess.file_exists(path), "%s.ogg extracted" % fam_id)
-		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES_e3.md" % fam_id)
+		_check(sources.contains("`%s.ogg`" % fam_id), "%s.ogg source recorded in SOURCES.md" % fam_id)
 		var md5 := FileAccess.get_md5(path)
 		_check(not sound_bytes.has(md5), "%s.ogg is distinct from %s" % [fam_id, sound_bytes.get(md5, "")])
 		sound_bytes[md5] = fam_id + ".ogg"
