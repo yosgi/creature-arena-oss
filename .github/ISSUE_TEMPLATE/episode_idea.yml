@@ -1,0 +1,52 @@
+name: Episode idea · 剧情投稿
+description: Suggest a story for the adventure. No coding needed. 提一集剧情的点子，不用写代码。
+title: "[Episode] "
+labels: [episode-idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Chinese, whichever you like. Leave a field short if you are not sure yet.
+        可以用中文或英文填写，没想好的地方可以先简单写。
+  - type: textarea
+    id: story
+    attributes:
+      label: The story · 故事
+      description: Who is it about, what goes wrong, and how does it end? 主角是谁，出了什么事，怎么收尾？
+    validations:
+      required: true
+  - type: input
+    id: place
+    attributes:
+      label: Place · 地点
+      description: An existing place, or a new one. 已有的地方，或新的地方。
+      placeholder: Windmill meadow, at dusk · 风车草原，傍晚
+  - type: textarea
+    id: hands_on
+    attributes:
+      label: What does the player do? · 玩家动手做什么？
+      description: Search, follow, build, catch, battle, choose… 寻找、跟随、搭建、捕捉、战斗、选择……
+    validations:
+      required: true
+  - type: textarea
+    id: remember
+    attributes:
+      label: The moment to remember · 让人记住的一刻
+      description: One scene, gesture or line that players will still know a week later. 一个星期后玩家还记得的画面、动作或一句话。
+  - type: dropdown
+    id: build
+    attributes:
+      label: Who builds it? · 谁来制作？
+      options:
+        - I only have the idea · 我只提供点子
+        - I would like to help · 我想一起做
+        - I will build it · 我来制作
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights · 版权
+      options:
+        - label: This is my own idea, and the project may use and change it with credit. 这是我自己的点子，项目可以署名使用和修改。
+          required: true

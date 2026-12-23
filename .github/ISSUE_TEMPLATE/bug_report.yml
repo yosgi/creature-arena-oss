@@ -1,0 +1,38 @@
+name: Something is broken · 问题反馈
+description: Report a problem in the game. 反馈游戏里的问题。
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · 发生了什么？
+      description: And what did you expect? A screenshot helps. 你原本以为会怎样？有截图更好。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it too? · 怎样重现？
+      placeholder: |
+        1. Go to the harbour · 走到码头
+        2. Talk to … · 和……说话
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where? · 在哪个部分？
+      options:
+        - Story, alone · 剧情，单人
+        - Story, two players on one screen · 剧情，同屏双人
+        - Story, with a friend online · 剧情，好友联机
+        - Auto-battler · 自动对战
+        - Website or something else · 网站或其他
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser · 设备和浏览器
+      placeholder: iPhone 15, Safari

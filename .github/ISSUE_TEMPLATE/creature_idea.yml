@@ -1,0 +1,47 @@
+name: Creature or move idea · 宝可梦或技能投稿
+description: Design a creature or a move. No coding needed. 设计一只宝可梦或一个技能，不用写代码。
+title: "[Creature] "
+labels: [creature-idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Chinese. Drawings are welcome: drop your own picture into any field.
+        可以用中文或英文填写。欢迎附上自己画的图。
+  - type: input
+    id: name
+    attributes:
+      label: Name · 名字
+    validations:
+      required: true
+  - type: input
+    id: type
+    attributes:
+      label: Type · 属性
+      placeholder: Grass, or Grass and Fairy · 草，或草和妖精
+    validations:
+      required: true
+  - type: textarea
+    id: look
+    attributes:
+      label: Look and character · 外形和性格
+      description: What does it look like, where does it live, what does it like? 长什么样，住在哪里，喜欢什么？
+    validations:
+      required: true
+  - type: textarea
+    id: moves
+    attributes:
+      label: Moves · 技能
+      description: Two ordinary moves and one big one. What happens on the field? 两个普通技能和一个绝招，场上会发生什么？
+  - type: textarea
+    id: evolution
+    attributes:
+      label: Evolution · 进化
+      description: Up to three stages, or none. 最多三个阶段，也可以不进化。
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights · 版权
+      options:
+        - label: The idea and any pictures are my own, and the project may use and change them with credit (pictures under CC BY-NC 4.0). 点子和图片都是我自己的，项目可以署名使用和修改（图片按 CC BY-NC 4.0）。
+          required: true
