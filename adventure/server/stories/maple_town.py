@@ -21,7 +21,7 @@ from stories.episode import Episode
 from world import town_map
 from world import town_train
 from world.places import SPOTS
-from world.regions import GATES, Z, center, clear, route
+from world.regions import GATES, Z, center, clear, neighbours, route
 from world.town_map import STATIONS
 
 TOWN, WOOD = Z('maple_bridge'), Z('maple_wood')
@@ -53,6 +53,8 @@ def band_flag(i):
 
 # Places: (arguments, properties) for places.spot, in order.
 ROWS = []
+# Pixels at which a game can be entered: two players fit side by side.
+GAME_REACH = 50
 
 
 def place(key, z, x, y, name, label, form='', **extra):
@@ -69,14 +71,15 @@ for n, s in enumerate(STATIONS):
 place('stamp_desk', TOWN, 35, 15, '站长', '看集章卡', trainer=0, outfit='conductor')
 place('town_painter', TOWN, 39, 17, '小画家', '让小画家画一张', trainer=5, outfit='baker')
 place('long_train', TOWN, 33, 10, '远途列车', '去别的地方')
-place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp')
-place('game_ring', TOWN, 19, 21, '套圈', '玩套圈')
+place('game_koi', TOWN, 11, 21, '捞鲤鱼王', '捞鲤鱼王', 'magikarp', reach=GAME_REACH)
+place('game_ring', TOWN, 19, 21, '套圈', '玩套圈', reach=GAME_REACH)
 place('town_granny', TOWN, 19, 29, '糖饼婆婆', '看看糖饼', trainer=7, outfit='granny')
-place('game_photo', TOWN, 17, 25, '红叶桥拍照点', '合影')
-place('game_contest', TOWN, 37, 29, '最可爱伙伴大赛', '报名参加')
-place('game_drums', TOWN, 28, 39, '鼓台', '踩鼓')
-place('game_ferris', TOWN, 23, 44, '摩天轮', '坐摩天轮')
-place('game_race', TOWN, 46, 34, '伙伴赛跑', '去赛跑')
+# The photographer stands beside the bridge: both ends of the planks and the camera count.
+place('game_photo', TOWN, 17, 25, '红叶桥拍照点', '合影', reach=66)
+place('game_contest', TOWN, 37, 29, '最可爱伙伴大赛', '报名参加', reach=GAME_REACH)
+place('game_drums', TOWN, 28, 39, '鼓台', '踩鼓', reach=GAME_REACH)
+place('game_ferris', TOWN, 23, 44, '摩天轮', '坐摩天轮', reach=GAME_REACH)
+place('game_race', TOWN, 46, 34, '伙伴赛跑', '去赛跑', reach=GAME_REACH)
 place('game_delivery', TOWN, 51, 31, '送货站', '帮忙送货')
 place('event_lantern', TOWN, 18, 35, '灯笼夜', '放一盏灯')
 place('event_fireworks', TOWN, 20, 38, '烟花', '放烟花')
@@ -369,24 +372,67 @@ class MapleTown:
             self.town_exit = None
 
     def town_begin(self, i, kind):
-        friend = self.town_friend(i)
-        other = self.town_play[friend] if friend is not None else None
-        if other and other.kind == kind:
-            # stop before joining: join lets this player walk to the field, and stopping
-            # afterwards would cancel that
-            self.stop(i)
-            if other.join(i):
-                self.town_play[i] = other
-                self.notice(friend, say('{name}来一起玩了！', name=self.players[i].get('name') or '好友'))
+        other = self.town_play[1-i] if not self.solo else None
+        if other and other.kind == kind and self.town_together():
+            if self.town_join(i, other):
                 return
-            if kind in ('race', 'contest', 'checkup', 'sitting'):
+            if kind in ('race', 'contest', 'checkup', 'sitting') and other.phase != 'end':
                 # These take place on a field in the town, one round at a time; watch the friend
                 # first.
                 return self.notice(i, '好友正在玩，先给它加个油吧！')
         self.stop(i)
-        self.town_serial += 1
         self.town_wait[i] = None
         self.town_play[i] = GAMES[kind](self, i, self.rng.randrange(1 << 30))
+
+    def town_together(self):
+        return self.players[0]['region'] == self.players[1]['region']
+
+    def town_open(self, i):
+        """The friend's round that this player could join right now, or None."""
+        play = self.town_play[1-i]
+        if (not play or self.solo or self.town_play[i] or self.town_ride[i]
+                or not self.town_together() or not play.open() or self.busy(i, include_walk=False)):
+            return None
+        return play
+
+    def town_join(self, i, play, told=True):
+        # stop before joining: join lets this player walk to the field, and stopping afterwards
+        # would cancel that
+        if not play.open():
+            return False
+        self.stop(i)
+        play.join(i)
+        self.town_wait[i] = None
+        self.town_play[i] = play
+        if told:
+            self.notice(1-i, say('{name}来一起玩了！', name=self.players[i].get('name') or '好友'))
+        return True
+
+    def town_invited(self, i, number):
+        """Join the friend's round from anywhere in the same place, and walk over to it."""
+        play = self.town_open(i)
+        if not play or play.id != number:
+            return
+        self.town_join(i, play)
+        spot = SPOTS.get('game_'+play.kind)
+        if not spot or self.paths[i]:
+            return
+        z, pos, goal = self.players[i]['region'], self.players[i]['pos'], (spot['x'], spot['y'])
+        if spot['z'] == z and dist(pos, center(*goal)) > GAME_REACH:
+            walls = self.walls(i, z)
+            beside = [center(*q) for q in neighbours(*goal) if clear(center(*q), z, walls)]
+            if beside:
+                self.paths[i] = route(pos, min(beside, key=lambda q: dist(q, pos)), z, travel=True,
+                                      blocked=walls)
+
+    def town_again(self, play):
+        """Another round of the same game for everybody still on the closing page."""
+        seats = [i for i in play.seats if self.town_play[i] is play]
+        for i in seats:
+            self.town_play[i] = None
+        self.town_begin(seats[0], play.kind)
+        for i in seats[1:]:
+            self.town_join(i, self.town_play[seats[0]], told=False)
 
     def town_leave(self, i):
         play = self.town_play[i]
@@ -746,15 +792,19 @@ class MapleTown:
                 return True
             k = (value[0] if isinstance(value, list) and value and isinstance(value[0], str)
                  else value if isinstance(value, str) else None)
-            if k == 'hit' and play and play.kind == 'drums' and len(value) == 2:
+            if k == 'hit' and play and len(value) in (2, 3):
+                # One press of a direction, sent by games where every press counts.
                 if value[1] in ('left', 'right'):
-                    play.key(i, value[1])
+                    play.key(i, value[1], value[2] if len(value) == 3 else None)
+            elif k == 'join' and len(value) == 2:
+                self.town_invited(i, value[1])
             elif k in ('a', 'b', 'x', 'y', 'left', 'right'):
                 if play:
                     if k == 'b' and play.kind != 'card':
                         self.town_leave(i)
                     else:
-                        play.key(i, k)
+                        play.key(i, k, value[1] if isinstance(value, list) and len(value) == 2
+                                 else None)
                 elif ride:
                     self.town_ride_key(i, k)
                 elif k == 'b':
@@ -796,6 +846,10 @@ class MapleTown:
             out['granny'] = True
         if play:
             out['play'] = play.view(i)
+        invite = self.town_open(i)
+        if invite:
+            out['invite'] = dict(id=invite.id, kind=invite.kind, title=invite.title,
+                                 name=self.players[1-i].get('name') or '好友')
         if (other and other is not play and self.players[1-i]['region'] == z
             and other.kind != 'card'):
             out['other'] = dict(kind=other.kind, phase=other.phase, seats=list(other.seats),

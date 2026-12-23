@@ -3,9 +3,12 @@ cutest partner contest and photos, plus the check-up and fruit sorting at Sprout
 portrait and the stamp card.
 Every round runs on the server, so both players and both halves of a shared screen see the same
 one.
-- A round first waits a few seconds (gather) for the friend to join with A; solo starts at once.
+- A round first shows its rules for a few seconds (gather). It starts when everybody in it pressed
+A or the time is up. The friend can also join a round in progress (late), so starting early never
+locks anyone out.
 - Input is only A / B / X / Y and directions (maple_town forwards 'axis' and 'town'). B leaves at
-any time.
+any time. A key may carry the time its player saw on screen, so a slow connection does not spoil
+the timing (moment).
 - Nobody can fail: when the time is up, the closing page (end) says something kind, and A closes
 it.
 The texts are here, the drawing is in web/town_games.js and web/town.js.
@@ -17,8 +20,10 @@ from creatures.field_data import FORMS
 from i18n import listing, say
 from world import town_map
 
-GATHER = 6  # seconds to wait for the friend
-READY = 2.2  # time to read the rules before a solo round
+GATHER = 9  # seconds to wait for a friend who is on the map
+READY = 5  # time to read the rules once everybody is here
+LAG = .35  # how far back a key press may lie, in seconds
+AGAIN = .95  # a press this soon after the end still belongs to the game
 DIRS = ('left', 'right', 'up', 'down')
 
 
@@ -30,6 +35,8 @@ class Play:
     limit = 40
     solo_only = False  # one person at a time (check-up, portrait)
     skip_gather = False
+    ready_time = READY
+    late_time = 0  # a friend who joins late gets at least this many seconds
 
     def __init__(self, f, i, seed):
         self.f, self.seats, self.rng = f, [i], Random(seed)
@@ -37,7 +44,9 @@ class Play:
         self.phase, self.t0 = 'gather', f.now
         friend = f.town_friend(i)
         self.wait = (0 if self.skip_gather else GATHER if friend is not None and not self.solo_only
-                     else READY)
+                     else self.ready_time)
+        self.agreed = set()  # seats that pressed A during gather
+        self.at = 0  # the moment of the current key press
         self.start = self.end = 0
         self.lines = {}
         self.dir = {i: ''}
@@ -69,6 +78,14 @@ class Play:
     def bar(self, i):
         return []
 
+    def late(self):
+        """Whether a friend can still join the round in progress."""
+        return False
+
+    def together(self):
+        """A line about what both did, for the closing page."""
+        return ''
+
     # Common flow.
     @property
     def t(self):
@@ -79,29 +96,58 @@ class Play:
         return (max(0, self.wait-self_t) if self.phase == 'gather' else max(0, self.limit-self.t)
                 if self.phase == 'play' else 0)
 
+    def open(self):
+        """Whether the friend can join now."""
+        return (not self.solo_only and len(self.seats) == 1
+                and (self.phase == 'gather' or self.phase == 'play' and self.late()))
+
     def join(self, i):
-        if i in self.seats or self.phase != 'gather' or self.solo_only:
+        if i in self.seats or not self.open():
             return False
         self.seats.append(i)
         self.seats.sort()
         self.dir[i], self.stick[i] = '', (0, 0)
+        self.at = self.t
         self.joined(i)
-        # No need to wait longer once everyone is here.
-        self.wait = min(self.wait, self.f.now-self.t0+READY)
+        if self.phase == 'gather':
+            # No need to wait longer once everyone is here.
+            self.wait = self.f.now-self.t0+self.ready_time
+            self.check_ready()
+        elif self.late_time:
+            self.limit = max(self.limit, self.t+self.late_time)
         return True
+
+    def check_ready(self):
+        if self.seats and self.agreed >= set(self.seats):
+            self.wait = 0
 
     def quit(self, i):
         if i in self.seats:
             self.seats.remove(i)
-
-    def key(self, i, k):
+        self.agreed.discard(i)
         if self.phase == 'gather':
-            if k == 'a' and self.f.now-self.t0 > .4:
-                self.wait = 0
+            self.check_ready()
+
+    def moment(self, seen):
+        """The time of a key press: what the player's screen showed, but at most LAG ago."""
+        if type(seen) not in (int, float) or not self.t-LAG <= seen <= self.t:
+            return self.t
+        return max(0, seen)
+
+    def key(self, i, k, seen=None):
+        if self.phase == 'gather':
+            # The press that opened the panel, or that skipped a text just before, does not count.
+            if k == 'a' and self.f.now-self.t0 > .6:
+                self.agreed.add(i)
+                self.check_ready()
         elif self.phase == 'play':
+            self.at = self.moment(seen)
             self.press(i, k)
-        elif k == 'a' and self.f.now-self.end > .8:
-            self.f.town_leave(i)
+        elif self.f.now-self.end > AGAIN:
+            if k == 'a':
+                self.f.town_leave(i)
+            elif k == 'x' and self.stamp:
+                self.f.town_again(self)
 
     def axis(self, i, x, y):
         self.stick[i] = (x, y)
@@ -130,6 +176,7 @@ class Play:
 
     def finish(self):
         self.phase, self.end = 'end', self.f.now
+        self.both = self.together() if len(self.seats) > 1 else ''
         for i in self.seats:
             self.lines[i] = self.summary(i)
             self.f.town_finished(i, self)
@@ -141,8 +188,14 @@ class Play:
         if self.phase == 'end':
             base['line'] = self.lines.get(i, '')
             base['since'] = round(self.f.now-self.end, 1)
-        bar = ([['a', '开始']] if self.phase == 'gather' else self.bar(i) if self.phase == 'play'
-               else [['a', '好']])
+            base['together'] = self.both
+        if self.phase == 'gather':
+            base['agreed'] = sorted(self.agreed)
+            # Alone on the page while the friend is around: "start" means nobody is locked out.
+            base['waiting'] = self.open() and self.f.town_friend(i) is not None
+        bar = ([] if i in self.agreed else [['a', '先开始' if base['waiting'] else '开始']]
+               ) if self.phase == 'gather' else self.bar(i) if self.phase == 'play' else (
+                   [['a', '好']]+([['x', '再来一次']] if self.stamp else []))
         base['bar'] = bar+([['b', '不玩了']] if self.phase != 'end' and self.kind != 'card' else [])
         return base
 
@@ -161,6 +214,11 @@ class Koi(Play):
     kind, title = 'koi', '捞鲤鱼王'
     how = '方向移动，A 下网。纸网沾水太多次会破。X 换成木勺，拍水能把鱼赶过去。'
     W, H, limit, LIFE = 300, 150, 40, 5
+    REACH = 22  # how close to the middle of the net a fish has to be
+    late_time = 20
+
+    def late(self):
+        return any(q['by'] is None for q in self.fish)
 
     def setup(self):
         r = self.rng
@@ -200,7 +258,7 @@ class Koi(Play):
                     q['rush'] = self.t+.8
             return
         got = min(near, key=lambda q: dist((q['x'], q['y']), (h['x'], h['y'])), default=None)
-        if got and dist((got['x'], got['y']), (h['x'], h['y'])) < 19:
+        if got and dist((got['x'], got['y']), (h['x'], h['y'])) < self.REACH:
             got['by'] = i
             got['at'] = round(self.t, 2)
         h['life'] -= 1
@@ -289,6 +347,10 @@ class Ring(Play):
     kind, title = 'ring', '套圈'
     how = '第一下 A 定方向，第二下 A 定远近。每人五个圈。'
     limit, RINGS = 60, 5
+    late_time = 45
+
+    def late(self):
+        return self.t < self.limit-8 and any(q['by'] is None for q in self.items)
 
     def setup(self):
         order = self.rng.sample(PRIZES, len(PRIZES))
@@ -298,14 +360,14 @@ class Ring(Play):
         self.joined(self.seats[0])
 
     def joined(self, i):
-        self.hands[i] = dict(left=self.RINGS, step='aim', since=0, aim=0, power=0, land=None,
+        self.hands[i] = dict(left=self.RINGS, step='aim', since=self.t, aim=0, power=0, land=None,
                              hit=None)
 
-    def aim(self, h):
-        return sin((self.t-h['since'])*2.3)
+    def aim(self, h, at=None):
+        return sin(max(0, (self.t if at is None else at)-h['since'])*2.1)
 
-    def power(self, h):
-        k = (self.t-h['since'])*.85 % 2
+    def power(self, h, at=None):
+        k = max(0, (self.t if at is None else at)-h['since'])*.75 % 2
         return k if k < 1 else 2-k
 
     def press(self, i, k):
@@ -313,12 +375,12 @@ class Ring(Play):
         if k != 'a' or not h['left']:
             return
         if h['step'] == 'aim':
-            h.update(aim=self.aim(h), step='power', since=self.t)
-        elif h['step'] == 'power' and self.t-h['since'] > .15:
-            h.update(power=self.power(h), step='fly', since=self.t)
+            h.update(aim=self.aim(h, self.at), step='power', since=self.at)
+        elif h['step'] == 'power' and self.at-h['since'] > .15:
+            h.update(power=self.power(h, self.at), step='fly', since=self.t)
             h['left'] -= 1
-            want = [q for q in self.items if q['by'] is None and abs(q['x']-h['aim']) < .24
-                    and abs(q['d']-h['power']) < .13]
+            want = [q for q in self.items if q['by'] is None and abs(q['x']-h['aim']) < .26
+                    and abs(q['d']-h['power']) < .15]
             q = min(want, key=lambda q: abs(q['x']-h['aim'])+abs(q['d']-h['power']), default=None)
             h['hit'] = q['id'] if q else None
             if q:
@@ -338,6 +400,10 @@ class Ring(Play):
         if won:
             return say('套中了{names}！老板说会送到红叶旅馆的架子上。', names=listing(won))
         return '圈圈滚进了草丛，老板的伙伴追着它跑了三圈。它玩得很开心。'
+
+    def together(self):
+        n = sum(q['by'] is not None for q in self.items)
+        return say('两个人一共套中 {n} 样！', n=n) if n else ''
 
     def bar(self, i):
         return [['a', {'aim': '定方向', 'power': '扔！'}.get(self.hands[i]['step'], '……')]]
@@ -360,7 +426,11 @@ PHRASES = ('L.R.L.R.', 'L.R.LLR.', 'R.L.RRL.', 'LRL.RLR.', 'L.L.R.R.', 'LRLRL.R.
 
 class Drums(Play):
     kind, title = 'drums', '踩鼓'
-    how = '跟着拍子踩：亮左边按左，亮右边按右。伙伴会跟着跳。'
+    how = '豆子落到鼓面上就踩：左边的按左，右边的按右。伙伴会跟着跳。'
+    GREAT, GOOD = .16, .27  # seconds off the beat; less than half a beat, so notes never mix
+
+    def late(self):
+        return self.t < self.limit*.6
 
     def setup(self):
         text = PHRASES[0]+''.join(self.rng.choice(PHRASES) for _ in range(4))+PHRASES[-1]
@@ -368,10 +438,12 @@ class Drums(Play):
                       for n, k in enumerate(text) if k != '.']
         self.limit = (LEAD_IN+len(text)+2)*BEAT
         self.hits = {self.seats[0]: {}}
+        self.since = {self.seats[0]: 0}  # when each player came in
         self.last = {}
 
     def joined(self, i):
         self.hits[i] = {}
+        self.since[i] = self.t
 
     def press(self, i, k):
         lane = {'left': 'left', 'x': 'left', 'right': 'right', 'a': 'right'}.get(k)
@@ -379,12 +451,12 @@ class Drums(Play):
             return
         mine = self.hits[i]
         n = min((n for n, (t, side) in enumerate(self.notes) if side == lane and n not in mine),
-                key=lambda n: abs(self.notes[n][0]-self.t), default=None)
-        off = abs(self.notes[n][0]-self.t) if n is not None else 9
-        grade = 2 if off < .13 else 1 if off < .26 else 0
+                key=lambda n: abs(self.notes[n][0]-self.at), default=None)
+        off = abs(self.notes[n][0]-self.at) if n is not None else 9
+        grade = 2 if off < self.GREAT else 1 if off < self.GOOD else 0
         if grade:
             mine[n] = grade
-        self.last[i] = [round(self.t, 2), lane, grade]
+        self.last[i] = [round(self.at, 2), lane, grade]
 
     def axis(self, i, x, y):
         # The client sends drum hits as ['hit', side]; the stick must not count a second time.
@@ -392,7 +464,8 @@ class Drums(Play):
 
     def summary(self, i):
         good = len(self.hits[i])
-        rate = good/len(self.notes)
+        # Somebody who came in late is only measured by the beats they could hear.
+        rate = good/max(1, sum(t > self.since[i]+.5 for t, _ in self.notes))
         mate = lead(self.f, i)['name']
         if rate > .85:
             return say('踩中 {good} 下，全场跟着一起拍手！{mate}转了三个圈才停下来。', good=good, mate=mate)
@@ -400,8 +473,13 @@ class Drums(Play):
             return say('踩中 {good} 下。{mate}的尾巴比鼓点还准。', good=good, mate=mate)
         return say('踩中 {good} 下。{mate}有自己的节奏，大家觉得更好听。', good=good, mate=mate)
 
+    def together(self):
+        both = [set(self.hits[i]) for i in self.seats]
+        n = len(set.intersection(*both))
+        return say('有 {n} 下，你们踩在了同一拍上！', n=n) if n else ''
+
     def bar(self, i):
-        return [['x', '左鼓'], ['a', '右鼓']]
+        return [['left', '左鼓'], ['right', '右鼓']]
 
     def state(self):
         return dict(notes=[[t, int(side == 'right')] for t, side in self.notes], beat=BEAT,
@@ -420,6 +498,10 @@ class Race(Play):
     kind, title = 'race', '伙伴赛跑'
     how = '伙伴自己会跑两圈。它停下来玩的时候按 A 喊名字，跑着的时候按 A 是加油。'
     limit = 60
+    late_time = 45
+
+    def late(self):
+        return all(q['d'] < 1 for q in self.runners)
 
     def setup(self):
         self.runners = []
@@ -439,7 +521,11 @@ class Race(Play):
 
     def joined(self, i):
         a = lead(self.f, i)
+        # A late runner sets off beside the last one.
+        behind = min((q['d'] for q in self.runners), default=0)
         self.add(a['form'], a['name'], i, a['shiny'])
+        mine = self.runners[-1]
+        mine.update(d=behind, stops=[q for q in mine['stops'] if q[0] > behind+.1])
         self.runners.sort(key=lambda q: 9 if q['seat'] is None else q['seat'])
         r = town_map.RACE
         self.f.town_stand(i, (r['x']+(1 if i else 0), r['y']))
@@ -501,14 +587,21 @@ class Race(Play):
     def state(self):
         return dict(runners=[[q['form'], q['name'], -1 if q['seat'] is None else q['seat'],
                               int(q['shiny']), round(q['d'], 4), q['fun'], int(self.t < q['boost']),
-                              q['done']] for q in self.runners], laps=LAPS)
+                              q['done']] for q in self.runners], laps=LAPS,
+                    order=[self.runners.index(q) for q in self.order if q in self.runners])
 
 
 # Ferris wheel.
 class Ferris(Play):
     kind, title = 'ferris', '摩天轮'
     how = '左右转头看风景。到最高处的时候，能看见走过的地方。'
-    limit = 34
+    limit, ready_time = 34, 3
+
+    def late(self):
+        return self.t < self.limit-8
+
+    def bar(self, i):
+        return [['left', '◀'], ['right', '▶']]
 
     def summary(self, i):
         return say('落地的时候，{name}还趴在窗边，舍不得下来。', name=lead(self.f, i)['name'])
@@ -541,14 +634,18 @@ assert len(AWARD_WHERE)*len(AWARD_WHAT) >= len(FORMS)
 class Contest(Play):
     kind, title = 'contest', '最可爱伙伴大赛'
     how = '左右挑一顶帽子，再挑一个姿势，然后上台！'
-    limit, SHOW = 60, 8
+    limit, SHOW, HURRY = 60, 8, 15
+    late_time = 40
+
+    def late(self):
+        return all(a['step'] != 'show' for a in self.acts.values())
 
     def setup(self):
         self.acts = {}
         self.joined(self.seats[0])
 
     def joined(self, i):
-        self.acts[i] = dict(step='hat', hat=i, pose=i, since=0, votes=0,
+        self.acts[i] = dict(step='hat', hat=i, pose=i, since=self.t, votes=0,
                             **{k: v for k, v in lead(self.f, i).items() if k != 'name'})
 
     def quit(self, i):
@@ -570,7 +667,9 @@ class Contest(Play):
         if all(a['step'] == 'wait' for a in self.acts.values()):
             for a in self.acts.values():
                 a.update(step='show', since=self.t)
-        elif self.t > self.limit-self.SHOW-4:
+        elif (self.t > self.limit-self.SHOW-4
+              or any(a['step'] == 'wait' and self.t-a['since'] > self.HURRY
+                     for a in self.acts.values())):
             for a in self.acts.values():
                 if a['step'] in ('hat', 'pose'):
                     a.update(step='wait', since=self.t)
@@ -610,16 +709,23 @@ SNAPS = [('stand', '站直'), ('peace', '比个耶'), ('hug', '抱抱伙伴'), (
 
 class Photo(Play):
     kind, title = 'photo', '红叶桥合影'
-    how = '左右换姿势，按 A 准备。数到三，看镜头！'
-    limit = 45
+    how = '左右换姿势，按 A 就准备好了。数到三，看镜头！'
+    limit, ready_time, HURRY = 45, 3, 15
+    late_time = 35
 
     def setup(self):
         self.pose = {self.seats[0]: 0}
-        self.ready, self.count = set(), None
+        self.ready, self.ready_at, self.count = set(), 0, None
         self.snap = None
+
+    def late(self):
+        return self.snap is None
 
     def joined(self, i):
         self.pose[i] = 1
+        # The friend ran into the picture: count again once they are ready too.
+        self.count = None
+        self.ready_at = self.t
 
     def quit(self, i):
         super().quit(i)
@@ -627,15 +733,16 @@ class Photo(Play):
         self.ready.discard(i)
 
     def press(self, i, k):
-        if self.count is not None:
-            return
-        if k in ('left', 'right'):
+        # Changing the pose stays possible until the shutter clicks.
+        if self.snap is None and k in ('left', 'right'):
             self.pose[i] = (self.pose[i]+(1 if k == 'right' else -1)) % len(SNAPS)
-        elif k == 'a':
+        elif k == 'a' and self.count is None and i not in self.ready:
             self.ready.add(i)
+            self.ready_at = self.t
 
     def step(self, dt):
-        if self.count is None and (self.ready >= set(self.seats) or self.t > self.limit-6):
+        if self.count is None and (self.ready >= set(self.seats) or self.t > self.limit-6
+                                   or self.ready and self.t-self.ready_at > self.HURRY):
             self.count = self.t
         if self.count is not None and self.snap is None and self.t-self.count > 3:
             f = self.f
@@ -653,10 +760,8 @@ class Photo(Play):
         return '拍好了！相片夹进了手记里。'
 
     def bar(self, i):
-        if self.count is not None:
-            return []
-        if i in self.ready:
-            return [['a', '等好友摆好']]
+        if self.count is not None or i in self.ready:
+            return [['left', '◀'], ['right', '▶']]
         return [['left', '◀'], ['a', '拍！'], ['right', '▶']]
 
     def state(self):
@@ -671,6 +776,10 @@ class Sort(Play):
     how = '红树果往左，蓝树果往右。两个人可以一起分。'
     stamp = False
     COUNT, FALL = 18, 1.9
+    CLAP = .35  # both reaching for the same fruit within this time is a high five
+
+    def late(self):
+        return any(q['t'] > self.t+3 for q in self.items)
 
     def setup(self):
         t, self.items = 1, []
@@ -679,11 +788,23 @@ class Sort(Play):
                                    at=0))
             t += 1.25-.03*n
         self.limit = t+2
+        self.claps, self.clap = 0, None
 
     def press(self, i, k):
         side = {'left': 0, 'x': 0, 'right': 1, 'a': 1}.get(k)
-        live = [q for q in self.items if q['to'] is None and 0 <= self.t-q['t'] < self.FALL]
-        if side is not None and live:
+        if side is None:
+            return
+        # The friend was a moment faster: this press meant the same fruit, not the next one.
+        last = max((q for q in self.items if q['to'] is not None), key=lambda q: q['at'],
+                   default=None)
+        if last and last['by'] != i and self.t-last['at'] < self.CLAP and not last.get('clap'):
+            last['clap'] = True
+            if last['to'] == side:
+                self.claps, self.clap = self.claps+1, round(self.t, 2)
+            return
+        # A fruit that has only just appeared cannot have been meant either.
+        live = [q for q in self.items if q['to'] is None and .1 <= self.t-q['t'] < self.FALL]
+        if live:
             live[0].update(to=side, by=i, at=round(self.t, 2))
 
     def summary(self, i):
@@ -693,13 +814,16 @@ class Sort(Play):
                          name=lead(self.f, i)['name']))
 
     def bar(self, i):
-        return [['x', '红 · 左'], ['a', '蓝 · 右']]
+        return [['left', '红树果'], ['right', '蓝树果']]
+
+    def together(self):
+        return say('还击了 {n} 次掌！', n=self.claps) if self.claps else ''
 
     def state(self):
         return dict(items=[[q['t'], int(q['blue']), q['to'], q['at']] for q in self.items
                            if -1 < self.t-q['t'] < 4], fall=self.FALL,
                     good=sum(q['to'] == int(q['blue']) for q in self.items if q['to'] is not None),
-                    total=self.COUNT)
+                    total=self.COUNT, clap=self.clap)
 
 
 CHECKS = [('睡眠', ['优秀', '优秀，有点太优秀了', '在检查的时候睡着了']), ('毛发', ['蓬松', '粘着饼干渣', '摸起来像刚晒过的被子']),
@@ -717,7 +841,7 @@ def checkup(form):
 class Checkup(Play):
     kind, title = 'checkup', '伙伴体检'
     how = '伙伴站上圆台，光圈从头扫到脚。有一点点痒。'
-    stamp, solo_only, limit = False, True, 6
+    stamp, solo_only, limit, ready_time = False, True, 6, 3
 
     def summary(self, i):
         return '身体好得很！体检卡收进了手记。'
@@ -733,7 +857,7 @@ class Checkup(Play):
 class Sitting(Play):
     kind, title = 'sitting', '站好，别动'
     how = '小画家要画你了。松开方向，站一会儿。'
-    stamp, solo_only, limit, HOLD = False, True, 60, 6
+    stamp, solo_only, limit, HOLD, ready_time = False, True, 60, 6, 3
 
     def setup(self):
         self.still = 0
