@@ -34,7 +34,9 @@ func forward(c, payload: PackedByteArray, draining: bool) -> void:
 		_serial += 1
 		c.story_id = _serial
 		_peers[_serial] = c
-		_enqueue({"id": _serial, "hello": payload.get_string_from_ascii(), "ip": c.ip, "draining": draining})
+		# A proxy that does not name the player is no address of a player: the limits per address are off then.
+		var ip: String = "" if c.ip_exempt else c.ip
+		_enqueue({"id": _serial, "hello": payload.get_string_from_ascii(), "ip": ip, "draining": draining})
 	elif c.authed:
 		_enqueue({"id": c.story_id, "message": payload.get_string_from_ascii()})
 	else:

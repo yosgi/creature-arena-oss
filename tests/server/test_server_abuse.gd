@@ -29,6 +29,14 @@ var track_poll: bool = false
 var max_poll_ms: float = 0.0
 
 
+# The adventure hub without its worker process.
+class IdleHub:
+	extends "res://server/prologue_hub.gd"
+
+	func _start() -> bool:
+		return true
+
+
 class FakeConn:
 	extends RefCounted
 	var sent: Array = []
@@ -160,6 +168,15 @@ func _unit_abuse() -> void:
 	_check(ClientIp.effective("10.0.0.5", h, "CF-Connecting-IP", proxies) == "4.4.4.4", "configured trusted proxy honoured")
 	_check(ClientIp.effective("127.0.0.1", {"cf-connecting-ip": "<script>", "x-forwarded-for": "evil\nx"}, "CF-Connecting-IP", none) == "127.0.0.1", "malformed header values ignored")
 	_check(ClientIp.effective("127.0.0.1", {"x-real-ip": "::1"}, "", none) == "::1", "X-Real-IP fallback")
+	# The adventure limits rooms per address: a proxy that names no player must not count as one address.
+	for exempt: bool in [false, true]:
+		var hub := IdleHub.new()
+		var visitor = load("res://server/ws_server.gd").WsConn.new()
+		visitor.ip = "10.0.0.5"
+		visitor.ip_exempt = exempt
+		hub.forward(visitor, "{}".to_ascii_buffer(), false)
+		var hello: Dictionary = JSON.parse_string(hub._pending[0].get_string_from_ascii())
+		_check(str(hello["ip"]) == ("" if exempt else "10.0.0.5"), "adventure hub passes the player address (exempt %s)" % exempt)
 
 	# Default configuration
 	var cfg := ServerConfig.load_file(ServerConfig.DEFAULT_PATH)

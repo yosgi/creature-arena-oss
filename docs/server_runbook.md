@@ -115,11 +115,15 @@ proxy. Anyone who can bypass it could otherwise invent an address.
 
 The log event `ws_no_client_ip_header` means that the proxy does not pass the address on.
 
-**Adventure rooms** have fixed limits in `adventure/server/rooms/room.py`: 100 rooms at once, 5 per
-address (an IPv6 /64 network counts as one) and 12 created or loaded per address and minute. At its limit, an address
-gives up the empty room it left longest ago. A room nobody is in leaves memory after 10 minutes before the
-departure and after 15 minutes later on; the adventure is saved and continues from disk. If the proxy does
-not pass the address on, the limit per address is off, so check for the event above.
+**Adventure rooms** have fixed limits in `adventure/server/rooms/room.py`: 100 rooms at once. One address
+holds at most 5, opens 12 per minute and creates 100 per day. An IPv6 /64 network counts as one address, and
+its /48 network has limits of its own (20, 40 and 400). At a limit, the room that has been empty longest makes
+space, but not within a minute after its players left. A room nobody is in leaves memory after 10 minutes
+before the departure and after 15 minutes later on; the adventure is saved and continues from disk. If the
+proxy does not pass the address on, the limits per address are off, so check for the event above.
+
+`adventure/server/server.py`, the local server, listens only on this computer. If you put a proxy in front of
+it, the proxy must set or remove `CF-Connecting-IP` itself, because the server believes it.
 
 **Proxy logs.** Invite links contain a secret. Turn off or shorten access logs for `/join/`, and do not log
 request bodies of `/api/`.

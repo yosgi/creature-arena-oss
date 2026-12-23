@@ -17,12 +17,19 @@ alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 SAVE_EVERY = 8
 SAVE_GAP = 1
 
-# Rooms in memory at once, and how many of them one address may hold.
+# Rooms in memory at once.
 MAX_ROOMS = 100
-ROOMS_PER_ADDRESS = 5
-# Rooms an address may create or load from disk per minute. Loading holds up all other rooms for
-# about a tenth of a second.
-OPENS_PER_MINUTE = 12
+# Limits for one address, and for the whole /48 network of an IPv6 address: a home or a rented
+# server often has many /64 networks, so the first limit alone would not hold anyone back.
+HELD = (5, 20)
+# Rooms created or loaded from disk per minute. Loading holds up all other rooms for about a tenth
+# of a second.
+OPENS_PER_MINUTE = (12, 40)
+# Rooms created per day, because every adventure that starts leaves a save on the disk.
+CREATES_PER_DAY = (100, 400)
+# A room may have to make space for others after this many seconds without anyone in it. Until then
+# its players may just be reconnecting.
+RECONNECT = 60
 # How long a room without anyone in it stays in memory, in seconds. Before the departure nothing is
 # saved, so the room only waits for a friend or a reconnect. Afterwards it is on disk and comes back
 # from there. A room that cannot be saved stays longer, because it only exists in memory.
@@ -44,8 +51,8 @@ class Room:
         self.encounters = [None, None]
         self.absent = None
         self.path = None
-        # Who opened the room (holder()), '' for this computer and the local network.
-        self.holder = ''
+        # Who opened the room, see holder().
+        self.holder = ()
         self.saved_keys = None
         self.saved_at = 0
         self.save_error = False
@@ -136,7 +143,13 @@ class Room:
             return False
         if self.save_error and self.clock()-self.saved_at < SAVE_RETRY:
             return False
-        self.save()
+        try:
+            self.save()
+        except Exception:
+            # Other rooms and players wait for this answer, so an error here must not reach them.
+            logging.exception('Room cannot be saved')
+            self.save_error = True
+            self.saved_at = self.clock()
         return not self.save_error
 
     def expendable(self):
@@ -293,7 +306,7 @@ async def loop(app):
         due = max(due, now-2*dt)+dt
         counter += 1
         if counter%(800*substeps) == 0:
-            app['creates'].clear()
+            forget(app['creates'], day=counter%(800*60*24*substeps) == 0)
         sends = []
         for code, r in list(rooms.items()):
             try:
@@ -360,40 +373,63 @@ async def refuse(ws, reason, language=None):
 
 
 def holder(ip):
-    """The address that the room limits count: one IPv4 address, or the whole /64 network that an
-    IPv6 connection usually gets. '' means this computer, which has no limit of its own.
+    """The groups that the limits count for this address: an IPv4 address, or the /64 and the /48
+    network of an IPv6 address. Empty for this computer and for an unknown address: no limits.
     """
+    if not ip:
+        return ()
     try:
         address = ipaddress.ip_address(ip)
     except ValueError:
-        return str(ip or '')
+        # Nonsense from a header. All of it counts as one visitor.
+        return ('invalid',)
     address = getattr(address, 'ipv4_mapped', None) or address
     if address.is_loopback:
-        return ''
+        return ()
     if address.version == 6:
-        return str(ipaddress.IPv6Network((int(address), 64), strict=False))
-    return str(address)
+        return tuple(str(ipaddress.IPv6Network((int(address), size), strict=False))
+                     for size in (64, 48))
+    return (str(address),)
+
+
+def spend(creates, who, create):
+    """Count one more room for the address. Return False at a limit, without counting."""
+    keys = [(group, 'minute', limit) for group, limit in zip(who, OPENS_PER_MINUTE)]
+    if create:
+        keys += [(group, 'day', limit) for group, limit in zip(who, CREATES_PER_DAY)]
+    if any(creates[group, period] >= limit for group, period, limit in keys):
+        return False
+    for group, period, _ in keys:
+        creates[group, period] += 1
+    return True
+
+
+def forget(creates, day):
+    """Start a new minute, and a new day as well if asked."""
+    for key in [k for k in creates if day or k[1] == 'minute']:
+        del creates[key]
 
 
 def admit(rooms, who):
-    """Whether this address may hold one more room. At its limit, the room it left longest ago makes
-    space, so that only rooms in use can refuse a player.
+    """Whether there is space for one more room of this address. At a limit, the room that has been
+    empty longest makes space, so that only rooms in use can refuse a player.
     """
-    if who:
-        held = [(code, r) for code, r in rooms.items() if r.holder == who]
-        if len(held) >= ROOMS_PER_ADDRESS:
-            for code, r in sorted(held, key=lambda pair: pair[1].last):
-                if r.expendable():
-                    del rooms[code]
-                    break
-            else:
-                return False
-    return len(rooms) < MAX_ROOMS
+    for group, limit in (*zip(who, HELD), (None, MAX_ROOMS)):
+        held = [(code, r) for code, r in rooms.items() if group is None or group in r.holder]
+        if len(held) < limit:
+            continue
+        for code, r in sorted(held, key=lambda pair: pair[1].last):
+            if time.monotonic()-r.last >= RECONNECT and r.expendable():
+                del rooms[code]
+                break
+        else:
+            return False
+    return True
 
 
 async def join(app, ws, data, ip):
     rooms = app['rooms']
-    who = '' if app.get('lan') else holder(ip)
+    who = () if app.get('lan') else holder(ip)
     creates = app['creates']
     language = pick(data.get('lang') if isinstance(data, dict) else None)
     async def error(reason):
@@ -404,9 +440,8 @@ async def join(app, ws, data, ip):
     if code == '':
         if app.get('draining'):
             return await error('updating')
-        if creates[who] >= OPENS_PER_MINUTE or not admit(rooms, who):
+        if not spend(creates, who, True) or not admit(rooms, who):
             return await error('busy')
-        creates[who] += 1
         while True:
             code = ''.join(secrets.choice(alphabet) for _ in range(8))
             if (code not in rooms
@@ -424,10 +459,8 @@ async def join(app, ws, data, ip):
         room.holder = who
         if not room.path.exists():
             return await error('missing')
-        if who:
-            if creates[who] >= OPENS_PER_MINUTE:
-                return await error('busy')
-            creates[who] += 1
+        if not spend(creates, who, False):
+            return await error('busy')
         try:
             if not saves.restore(room, data.get('key')):
                 return await error('other_device')
@@ -486,8 +519,8 @@ def leave(seat):
         if match:
             match.meta['loaded'][side] = False
             match.meta['mounted'][side] = False
+        r.last = time.monotonic()
+        r.change = True
         r.presence()
         if r.game.field:
             r.save()
-        r.last = time.monotonic()
-        r.change = True

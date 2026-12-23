@@ -10,8 +10,9 @@ from unittest.mock import patch
 
 import server
 from rooms import room as rooms_module
-from rooms.room import (LOBBY_KEPT, MAX_ROOMS, OPENS_PER_MINUTE, ROOMS_PER_ADDRESS, SAVE_RETRY,
-                        STARTED_KEPT, UNSAVED_KEPT, Room, holder, join, leave, loop)
+from rooms.room import (CREATES_PER_DAY, HELD, LOBBY_KEPT, MAX_ROOMS, OPENS_PER_MINUTE, RECONNECT,
+                        SAVE_RETRY, STARTED_KEPT, UNSAVED_KEPT, Room, forget, holder, join, leave,
+                        loop)
 
 
 class Socket:
@@ -24,6 +25,12 @@ class Socket:
 
     async def close(self, code=1000):
         self.closed = True
+
+
+def away(seat, seconds=RECONNECT+1):
+    """The player left this long ago."""
+    leave(seat)
+    seat.room.last -= seconds
 
 
 class Limits(unittest.IsolatedAsyncioTestCase):
@@ -117,41 +124,92 @@ class Limits(unittest.IsolatedAsyncioTestCase):
 
     async def test_one_address_cannot_fill_the_server(self):
         for _ in range(MAX_ROOMS+20):
-            seat, _ = await self.open()
-            leave(seat)
-        self.assertEqual(len(self.rooms), ROOMS_PER_ADDRESS)
-        other, _ = await self.open('203.0.113.9')
-        self.assertIsNotNone(other)
+            away((await self.open())[0])
+        self.assertEqual(len(self.rooms), HELD[0])
 
-    async def test_at_the_limit_the_oldest_empty_room_makes_space(self):
-        seats = [await self.open() for _ in range(ROOMS_PER_ADDRESS)]
-        refused, answer = await self.open()
+    async def test_many_networks_of_one_line_cannot_fill_the_server(self):
+        for n in range(MAX_ROOMS):
+            await self.open('2001:db8:0:%x::1' % n)
+        self.assertEqual(len(self.rooms), HELD[1])
+        self.assertIsNotNone((await self.open('203.0.113.9'))[0])
+
+    async def test_abandoned_rooms_never_block_a_full_server(self):
+        for n in range(MAX_ROOMS):
+            seat, _ = await self.open('198.51.100.%d' % n)
+            if n < 2:
+                away(seat, RECONNECT+1+n)
+        self.assertEqual(len(self.rooms), MAX_ROOMS)
+        self.assertIsNotNone((await self.open('203.0.113.9'))[0])
+        self.assertIsNotNone((await self.open('203.0.113.9'))[0])
+        refused, answer = await self.open('203.0.113.9')
         self.assertIsNone(refused)
         self.assertEqual(answer['reason'], 'busy')
-        leave(seats[3][0])
-        leave(seats[1][0])
+
+    async def test_at_the_limit_the_longest_empty_room_makes_space(self):
+        seats = [await self.open() for _ in range(HELD[0])]
+        self.assertIsNone((await self.open())[0])
+        # A short interruption costs nobody the room.
+        leave(seats[0][0])
+        self.assertIsNone((await self.open())[0])
+        away(seats[1][0])
+        away(seats[3][0], RECONNECT*2)
         self.assertIsNotNone((await self.open())[0])
         self.assertNotIn(seats[3][1]['code'], self.rooms)
         self.assertIn(seats[1][1]['code'], self.rooms)
 
+    async def test_a_room_with_a_broken_state_harms_nobody(self):
+        broken, hello = await self.start()
+        broken.room.game.field.flags = [object(), {}]
+        with self.assertLogs(level='ERROR'):
+            with self.assertRaises(TypeError):
+                leave(broken)
+            self.assertLess(time.monotonic()-broken.room.last, 1)
+            broken.room.last -= STARTED_KEPT+1
+            for _ in range(HELD[0]-1):
+                await self.open()
+            refused, answer = await self.open()
+            self.assertIsNone(refused)
+            self.assertEqual(answer['reason'], 'busy')
+            await self.ticks()
+        self.assertIn(hello['code'], self.rooms)
+
+    async def test_both_players_return_to_an_unloaded_adventure(self):
+        host, first = await self.open()
+        guest, second = await self.open('203.0.113.9', first['code'])
+        r = host.room
+        for action, values in (('ok', (dict(name='John', look=1), dict(name='Jane', look=2))),
+                               ('ok', ([0], [1]))):
+            for seat, value in enumerate(values):
+                r.act(seat, dict(action=action, value=value, rev=r.game.revision))
+        self.assertIsNotNone(r.game.field)
+        away(host)
+        away(guest, STARTED_KEPT+1)
+        await self.ticks()
+        self.assertEqual(self.rooms, {})
+        for hello, seat in ((second, 1), (first, 0)):
+            back, _ = await self.open(code=first['code'], key=hello['key'])
+            self.assertEqual(back.index, seat)
+        self.assertEqual([p['name'] for p in back.room.game.players], ['John', 'Jane'])
+
     async def test_continuing_saves_never_runs_into_the_limit(self):
         saved = []
-        for _ in range(ROOMS_PER_ADDRESS+2):
+        for _ in range(HELD[0]+2):
             seat, hello = await self.start()
-            leave(seat)
+            away(seat)
             saved.append(hello)
         for hello in saved:
             seat, _ = await self.open(code=hello['code'], key=hello['key'])
             self.assertIsNotNone(seat)
-            leave(seat)
-        self.assertEqual(len(self.rooms), ROOMS_PER_ADDRESS)
+            away(seat)
+        self.assertEqual(len(self.rooms), HELD[0])
 
     async def test_full_server_says_busy_for_a_save(self):
         seat, hello = await self.start()
         leave(seat)
         self.rooms.clear()
-        seated = SimpleNamespace(clients=[object(), None], holder='x')
-        self.rooms.update({str(n): seated for n in range(MAX_ROOMS)})
+        for n in range(MAX_ROOMS):
+            r = self.rooms[str(n)] = Room()
+            r.clients[0] = object()
         refused, answer = await self.open(code=hello['code'], key=hello['key'])
         self.assertIsNone(refused)
         self.assertEqual(answer['reason'], 'busy')
@@ -159,14 +217,26 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.open(code='22222222'))[1]['reason'], 'missing')
 
     async def test_this_computer_and_the_local_network_have_no_limit(self):
-        for _ in range(ROOMS_PER_ADDRESS+1):
+        for _ in range(HELD[0]+1):
             self.assertIsNotNone((await self.open('127.0.0.1'))[0])
         self.app['lan'] = object()
-        for _ in range(ROOMS_PER_ADDRESS+1):
+        for _ in range(HELD[0]+1):
             self.assertIsNotNone((await self.open('192.168.1.5'))[0])
 
+    async def test_new_rooms_per_day(self):
+        creates = self.app['creates']
+        for _ in range(CREATES_PER_DAY[0]):
+            forget(creates, day=False)
+            self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), True))
+        forget(creates, day=False)
+        self.assertFalse(rooms_module.spend(creates, holder('198.51.100.1'), True))
+        # Saves still open, and the next day starts fresh.
+        self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), False))
+        forget(creates, day=True)
+        self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), True))
+
     async def test_new_rooms_per_minute(self):
-        for n in range(OPENS_PER_MINUTE+1):
+        for n in range(OPENS_PER_MINUTE[0]+1):
             ws = Socket()
             seat = await join(self.app, ws, dict(code=''), '2001:db8::%x' % n)
             if seat:
@@ -176,7 +246,7 @@ class Limits(unittest.IsolatedAsyncioTestCase):
     async def test_loading_counts_as_opening(self):
         seat, hello = await self.start()
         leave(seat)
-        for n in range(OPENS_PER_MINUTE+2):
+        for n in range(OPENS_PER_MINUTE[0]+2):
             self.rooms.clear()
             ws = Socket()
             # Wrong keys cost the same work.
@@ -186,12 +256,15 @@ class Limits(unittest.IsolatedAsyncioTestCase):
 
 class Addresses(unittest.TestCase):
     def test_holder(self):
-        self.assertEqual(holder('198.51.100.1'), '198.51.100.1')
-        self.assertEqual(holder('::ffff:198.51.100.1'), '198.51.100.1')
+        self.assertEqual(holder('198.51.100.1'), ('198.51.100.1',))
+        self.assertEqual(holder('::ffff:198.51.100.1'), ('198.51.100.1',))
         self.assertEqual(holder('2001:db8::1'), holder('2001:db8::ffff:2'))
-        self.assertNotEqual(holder('2001:db8::1'), holder('2001:db8:0:1::1'))
+        near, far = holder('2001:db8::1'), holder('2001:db8:0:1::1')
+        self.assertNotEqual(near[0], far[0])
+        self.assertEqual(near[1], far[1])
+        self.assertEqual(holder('junk'), holder('other junk'))
         for local in ('127.0.0.1', '::1', '::ffff:127.0.0.1', '', None):
-            self.assertEqual(holder(local), '')
+            self.assertEqual(holder(local), ())
 
     def test_only_a_proxy_on_this_computer_names_the_visitor(self):
         def visitor(remote, **headers):
