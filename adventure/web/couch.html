@@ -38,7 +38,7 @@
       #sharedTalk canvas { width:64px; height:64px; image-rendering:pixelated }
       #sharedTalk strong { font-size:22px }
       #sharedTalk small { margin-left:auto; color:#d3e4dc; font-size:13px }
-      #sharedTalk p { margin:8px 0 12px; min-height:2.8em; font-size:clamp(20px,1.9vw,27px); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere }
+      #sharedTalk p { margin:8px 0 12px; min-height:2.8em; font-size:clamp(20px,1.9*var(--vw),27px); line-height:1.6; white-space:pre-line; overflow-wrap:anywhere }
       #sharedTalk footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px }
       #sharedTalk footer>span { margin-right:auto; color:#a6c5bb; font-size:13px }
       #sharedTalk button { min-height:42px; padding:6px 16px; font:inherit; font-size:15px; color:#fff2d1; background:#254752; border:1px solid #e1c78b; border-radius:8px; cursor:pointer }
@@ -72,17 +72,19 @@
       #sharedTown kbd { min-width:18px; padding:1px 4px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
       /* Activities with their picture on the map (race, show) shrink to a strip; the race's goes to
          the top, clear of the creatures on the near side of the track. */
-      #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100*var(--vw) - 390px); padding:5px 10px; border-radius:14px }
+      #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px 12px; width:max-content; max-width:calc(100*var(--vw) - 390px); padding:5px 10px; border-radius:14px }
       #sharedTown[data-shape=small][hidden] { display:none }
       #sharedTown[data-shape=small][data-kind=race] { top:max(8px,env(safe-area-inset-top)); bottom:auto; transform-origin:50% 0 }
       #sharedTown[data-shape=small] header { order:1; flex-direction:column; align-items:center; gap:0; margin:0; white-space:nowrap }
       #sharedTown[data-shape=small] strong { font-size:15px; line-height:1.25 }
       #sharedTown[data-shape=small] small { font-size:13px; line-height:1.2 }
       #sharedTown[data-shape=small] footer { display:contents }
-      #sharedTown[data-shape=small] footer > div { flex-wrap:nowrap; padding:4px 8px }
+      /* Without room for one row, the sentence takes its own above and each seat keeps its half. */
+      #sharedTown[data-shape=small] footer > div { box-sizing:border-box; max-width:calc(50% - 62px); padding:4px 8px }
       #sharedTown[data-shape=small] footer > .seat2 { order:2 }
-      #sharedTown[data-shape=small] footer p { flex:0 1 auto; font-size:14px; line-height:1.3 }
-      #sharedTown[data-shape=small] footer span { flex-wrap:nowrap }
+      html.sized #sharedTown[data-shape=small] .how { flex:0 0 100%; margin:0 }
+      @media (max-width:1500px) { #sharedTown[data-shape=small] .how { flex:0 0 100%; margin:0 } }
+      #sharedTown[data-shape=small] footer p { flex:0 1 auto; max-width:calc(100% - 40px); font-size:14px; line-height:1.3 }
       #sharedTown[data-shape=small] button { min-height:32px; white-space:nowrap }
       [hidden] { display:none !important }
     </style>

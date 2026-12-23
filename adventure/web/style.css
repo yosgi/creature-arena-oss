@@ -1081,8 +1081,6 @@ input::placeholder {
   .book-list { max-height: calc(42*var(--vh)) }
   .home { gap: 6px }
 }
-@media (max-aspect-ratio: 4/5) and (max-height: 700px) {
-}
 #toast { pointer-events: none }
 
 .battle-result { width: min(90%, 372px); gap: 12px }

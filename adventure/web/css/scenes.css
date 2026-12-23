@@ -85,8 +85,8 @@ body[data-episode] #toast { top:56% }
 @keyframes epOut { to { opacity:0; transform:translateY(-22px) scale(.96) } }
 @keyframes epChar { from { opacity:0; transform:translateY(-.5em) rotate(calc(var(--tilt)*-3)) scale(.6) } }
 @keyframes epFade { from { opacity:0 } }
-@keyframes epTag { from { opacity:0; transform:translateY(-12px) } }
-@keyframes epTagOut { to { opacity:0; transform:translateY(-10px) } }
+@keyframes epTag { from { opacity:0; translate:0 -12px } }
+@keyframes epTagOut { to { opacity:0; translate:0 -10px } }
 @media(max-width:700px), (max-height:560px) { #episodeCard { --e0:.72 } }
 @media(max-width:460px) {
   /* Portrait phones: picture above, text below, clear of minimap and buttons in the upper left. */
@@ -178,7 +178,7 @@ html[data-couch] body:not([data-half]) #episodeCard { --ep:calc(var(--e0)*min(va
 #townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92*var(--vw),640px); padding:6px 12px }
 #townPlay[data-shape=small] :is(header,p,footer) { margin:0 }
 #townPlay[data-shape=small] footer button { min-height:32px }
-#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto }
+#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto; transform-origin:50% 0 }
 /* Both play the same round: the host draws the large panel, and this one is hidden
    (town_shared.js). */
 body[data-town-shared] #townPlay { visibility:hidden }
@@ -194,8 +194,8 @@ body[data-half=right] :is(#townPlay,#townBar) { left:75% }
 body[data-half] #townPlay { width:min(45*var(--vw),560px,calc((100*var(--vh) - 170px)*1.74)) }
 body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43*var(--vw),460px) }
 /* On half a screen the minimap is in the upper corner: the strip moves towards the middle. */
-body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:none }
-body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:none }
+body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:scale(var(--ui)); transform-origin:100% 0 }
+body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:scale(var(--ui)); transform-origin:0 0 }
 body[data-half] #townPlay[data-shape=look] { width:min(38*var(--vw),360px) }
 body[data-half] #townBar { max-width:calc(46*var(--vw)) }
 .townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }

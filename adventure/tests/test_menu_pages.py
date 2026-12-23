@@ -137,7 +137,7 @@ const top=[STORE['prologue.ui'],VARS['--ui'],VARS['--ui-page'],VARS['--ui-battle
 for(let i=0;i<12;i++)m.setUiSize(m.uiSize()-m.STEP)
 return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
         self.assertEqual(got[0], [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.6, 1.6, 1.6])
-        self.assertEqual(got[1], ['1.6', 1.6, 1.3, 1.3, True, True, 'resize'])
+        self.assertEqual(got[1], ['1.6', 1.6, 1.3, 1.25, True, True, 'resize'])
         self.assertEqual(got[2:], [.8, 1])
 
     def test_a_small_window_limits_the_size_but_keeps_the_choice(self):
@@ -160,12 +160,28 @@ return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
         rule = re.search(r'\n\.catchCard, [^{]*\{([^}]*)\}', (WEB / 'css/catch_card.css').read_text())
         self.assertIn('translate:none', rule[1])
 
+    def test_the_large_minigame_panel_keeps_its_picture(self):
+        """couch.html: width min(94vw, 800px, (100vh - 290px)*1.74), all in the panel's own pixels."""
+        for width, height in ((1024, 640), (1280, 720), (1440, 810), (1920, 1080)):
+            shown = []
+            for size in (1, 1.6):
+                k = self.run_size("return VARS['--ui-play']", width, height, '/couch.html', "{'couch.prologue.ui':'%s'}" % size)
+                shown.append(min(.94 * width, 800 * k, (height - 290 * k) * 1.74))
+            self.assertGreaterEqual(shown[1], shown[0] * .85, (width, height))
+
     def test_scaled_things_do_not_use_viewport_units(self):
         """vw and vh would keep their size while the text grows (css/ui_size.css)."""
-        for name in ('style.css', *('css/' + p.name for p in sorted((WEB / 'css').glob('*.css')))):
-            for rule in re.findall(r'[^{}]*\{[^{}]*\}', (WEB / name).read_text()):
-                if re.search(r'#fieldSheet|dialog#album|#mateBox|#townPlay\b', rule.split('{')[0]) and '#toast' not in rule:
-                    self.assertNotRegex(rule, r'\d[sld]?v[hw]\b', name)
+        inside = r'#fieldSheet|#storyDialogue|dialog#album|#mateBox|#town(Play|Bar)\b|#shared(Talk|Town)\b|#reelGame|\.card\b|\.dialog\b'
+        files = ['style.css', 'speakers.css', 'couch.html', *('css/' + p.name for p in sorted((WEB / 'css').glob('*.css')))]
+        for name in files:
+            text = re.sub(r'/\*.*?\*/', '', (WEB / name).read_text(), flags=re.S)
+            for rule in re.findall(r'[^{}]*\{[^{}]*\}', text):
+                chosen, body = rule.split('{', 1)
+                if not re.search(inside, chosen) or '#toast' in chosen or name == 'css/ui_size.css':
+                    continue
+                # Where something stands is counted in the window, not in its own pixels.
+                body = re.sub(r'(top|bottom|left|right|inset):[^;}]*', '', body)
+                self.assertNotRegex(body, r'\d[sld]?v[hw]\b', name)
 
 
 if __name__ == '__main__':

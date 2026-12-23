@@ -313,7 +313,7 @@ function refresh() {
     // The window's height in the sheet's own pixels (the interface size scales the sheet).
     const height = innerHeight / (parseFloat(getComputedStyle(sheet).getPropertyValue('--ui')) || 1)
     const room = height <= 720 ? 'low' : height >= 920 ? 'tall' : 'mid'
-    // Phones and TV halves: side by side becomes one above the other.
+    // Phones and couch halves with a large interface: side by side becomes one above the other.
     const narrow = sheet.offsetWidth < 480
     sheet.dataset.room = narrow && room === 'tall' ? 'mid' : room
     sheet.toggleAttribute('data-narrow', narrow)

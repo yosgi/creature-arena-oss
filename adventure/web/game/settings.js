@@ -42,7 +42,11 @@ function fillPrefs(box) {
   for (const [id, d] of [['sizeDown', -STEP], ['sizeUp', STEP]]) {
     $(id).setAttribute('aria-disabled', d < 0 ? size <= min : size >= max)
     $(id).onclick = () => {
-      setUiSize(size + d)
+      // Another page of this screen may have changed it since. At the end a press changes nothing, or
+      // it would replace a larger choice that only this window is too small for.
+      const now = uiSize(), range = sizeRange()
+      if (d < 0 ? now <= range.min : now >= range.max) return
+      setUiSize(now + d)
       refreshPrefs()
       beep()
     }
@@ -85,3 +89,5 @@ function fillPrefs(box) {
   }
 }
 addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
+// The size changes with the window, and when the other player sets it.
+addEventListener('resize', refreshPrefs)

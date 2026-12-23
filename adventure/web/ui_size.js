@@ -32,10 +32,13 @@ export function setUiSize(n) {
 export function applySize() {
   const root = document.documentElement, size = uiSize()
   root.style.setProperty('--ui', size)
-  // Title and result pages hold more, and the battle panels stand beside the field: both grow less.
+  // Title and result pages hold more, the battle panels stand beside the field,
+  // and the pictures of the town's minigames nearly fill a low window: they grow less.
   root.style.setProperty('--ui-page', Math.min(size, 1.3))
-  root.style.setProperty('--ui-battle', Math.max(1, tenth(Math.min(size, 1.25, innerHeight / 570))))
-  root.classList.toggle('big-battle', parseFloat(root.style.getPropertyValue('--ui-battle')) > 1)
+  const battle = Math.max(1, Math.floor(Math.min(size, 1.25, innerHeight / 570) * 100) / 100)
+  root.style.setProperty('--ui-battle', battle)
+  root.style.setProperty('--ui-play', size < 1 ? size : Math.max(1, Math.floor(Math.min(size, innerWidth / 860, innerHeight / 700) * 100) / 100))
+  root.classList.toggle('big-battle', battle > 1)
   root.classList.toggle('sized', size !== 1)
   root.classList.toggle('big-text', size >= 1.25) // names and hints drawn on the map
 }
