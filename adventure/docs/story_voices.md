@@ -1,6 +1,8 @@
 # 每个人怎么说话
 
-2026-12-23 用户要求：对话自然一点、有特点，一眼知道是谁在说话。写新对话、改旧对话都照这份来。
+> **Summary.** A style guide for dialogue: how each character speaks. Use it for new lines and for changes to old ones.
+
+目标：对话自然、有特点，一眼知道是谁在说话。写新对话、改旧对话都照这份来。
 
 ## 共同的规矩
 

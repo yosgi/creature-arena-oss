@@ -1,6 +1,8 @@
 # 赤岩谷《没有影子的村庄》
 
-状态：已实装。前半是剧本，和游戏里一致；和最初剧本不同的地方、代码位置写在最后的「实装记录」。这一站没有黑衣人，也没有反派。
+> **Summary.** The village without shadows in Red Rock Valley. It is in the game. A Ninetales keeps an illusion alive; players decide whether it should end. The script comes first, then notes on how it was built.
+
+状态：已经在游戏里。前半是剧本，和游戏里一致；和最初剧本不同的地方、代码位置写在最后的「实装记录」。这一站没有黑衣人，也没有反派。
 
 ## 一句话
 
@@ -193,31 +195,17 @@
 
 ### 等级
 
-九尾 11 级，强度 2.4，双人一起打时 1.8（`trials.COOP_TUNING`）。
-
-从星落湖、城外雾林、沉船湾过来的队伍一般在 8 到 10 级。用真实战斗核心模拟，首发是初始伙伴，带咩利羊和尾立：
-
-| 队伍等级 | 一个人打 | 两个人一起打 |
-| --- | --- | --- |
-| 8 | 11/16 | 12/12 |
-| 9 | 11/16 | 11/12 |
-| 10 | 15/16 | 12/12 |
-
-妙蛙种子和皮丘首发、单人打最吃力（8、9 级时各约四分之一到一半）。合作倍率再往上提很快就打不过：生命预算从 6.8 提到 8.8，妙蛙种子加皮丘那一对就一场也赢不了。
+九尾的等级和强度在 `server/stories/valley.py` 的 `LEVEL`、`POWER`，合作系数在 `server/battle/trials.py` 的 `COOP_TUNING`。合作系数再往上提一点，很快就从常赢变成打不过，要小步改。
 
 ### 代码在哪儿
 
 | 内容 | 位置 |
 | --- | --- |
-| 进度、对话、村民走动、碰撞、旧存档 | `stories/valley.py`（`ValleyStory`） |
-| 六间房、墓、井、灯的位置 | `world/regions.py` 的 `VILLAGE` |
+| 进度、对话、村民走动、碰撞、旧存档 | `server/stories/valley.py` |
+| 六间房、墓、井、灯的位置 | `server/world/regions.py` 的 `VILLAGE` |
 | 房子、人物、倒影、回忆、散去的画面 | `web/valley.js` |
 | 村里的音乐和环境声 | `web/story_music.js` 的 `villageSound`、`web/audio.js` 的 `hearth` / `hearthSlow` / `hush` |
-| 手记人物页的内容 | `valley_story.CARDS`（只读，由已有进度推出来） |
-| 测试 | `test_valley_story.py`、`test_story_audio.py` |
+| 手记人物页的内容 | `server/stories/valley.py` 的 `CARDS`（只读，由已有进度推出来） |
+| 测试 | `tests/test_valley_story.py`、`tests/test_story_audio.py` |
 
-散去的时间表在 `stories/valley.py` 和 `web/valley.js` 里各有一份，改一处要一起改。
-
-## 完成的标准
-
-两种结局，单人和双人分屏各从头玩到尾；上面表格每一格都试过；幻境和真实两套画面、白天和夜里都截图看过；都通过了才放进试玩版。
+散去的时间表在 `server/stories/valley.py` 和 `web/valley.js` 里各有一份，改一处要一起改。

@@ -1,8 +1,10 @@
 # 雾松林《数到十》
 
-状态：已实装，等合并后统一测试。调子是有点吓人，又有点好笑，最后是暖的。
+> **Summary.** The old school in the Mist Pines. It is in the game. A Gengar steals the travel journal and wants one last game of hide-and-seek.
 
-代码在 `stories/school.py`（进度、规则、对话）、`web/school.js`（全部画面和音效）、`world/zones.py`（校舍和操场的位置、校舍里的平面图）、`test_school_story.py`（测试）。
+状态：已经在游戏里。调子是有点吓人，又有点好笑，最后是暖的。
+
+代码在 `server/stories/school.py`（进度、规则、对话）、`web/school.js`（全部画面和音效）、`server/world/zones.py`（校舍和操场的位置、校舍里的平面图）、`tests/test_school_story.py`（测试）。
 
 ## 一句话
 
@@ -71,7 +73,7 @@
 - **亲手做的事**：拍桌子，站到画像两边，走进光里，一起数到十。
 - **话很少**：每一段最多三句，多的放在「再聊聊」里。目标那一行会直接说该做什么。
 - **记得你们**：手记里的画，黑板上的话，门边的新画像，再来时的反应。
-- **手记人物页**：`school_story.CARDS` 里有阿影、小穗、豆包三张，内容按进度现算。
+- **手记人物页**：`server/stories/school.py` 的 `CARDS` 里有阿影、小穗、豆包三张，内容按进度现算。
 
 ## 规则
 

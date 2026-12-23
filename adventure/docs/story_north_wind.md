@@ -1,14 +1,14 @@
 # 北风山《断桥》剧本
 
-状态：已实装（分支 `feat/north-bridge`），等合并后统一测试。前半是定稿剧本，最后「实装记录」写清楚做成了什么样、哪里和剧本不同。
+> **Summary.** The broken bridge on North Wind Mountain. It is in the game. Players collect rope, nails and a beam from three families and rebuild the bridge with Machamp. The script comes first, then notes on how it was built.
+
+状态：已经在游戏里。前半是剧本，最后「实装记录」写做成了什么样、哪里和剧本不同。
 
 ## 一句话
 
 大风把桥吹断了，老木匠见不到对岸的孙女。你们和怪力一起，向山上的人家一样一样借来材料，把桥重新搭起来。
 
 ## 地图
-
-现在这里是一片空雪地，没有人家，没有悬崖，断桥只是路口一小条蓝色的水。要改成：
 
 - **山谷**：十字路口往北，一道深谷横在路上，谷底有雾和细细的河。两边各剩半截断桥，绳子在风里晃。
 - **小路**：西边贴着岩壁有一条窄窄的小路，能绕到对岸。又陡又长，老人走不了，你们可以。所以往枫树林的路一直走得通，不会卡住。
@@ -146,25 +146,21 @@
 - 小任务里的咩利羊、可可多拉、毽子草和盔甲鸟不能对战收服，野外的照旧。
 - 去枫树林的路始终走得通。
 
-## 完成的标准
-
-单人和双人分屏各从头玩到尾；三户人家换着顺序做过；上面表格每一格都试过；白天、夜里和大风天都截图看过；都通过了才放进试玩版。
-
 ## 实装记录
 
 ### 文件
 
 | 文件 | 管什么 |
 | --- | --- |
-| `north_map.py` | 地形：深谷、桥、西边小路、五座房子、羊圈和雪坡的位置 |
-| `stories/north.py` | 剧情阶段、地点、存档、下发给画面的 `trip.north` |
-| `stories/north_games.py` | 三个小游戏、搭桥、风 |
-| `stories/north_talks.py` | 对话和按钮 |
-| `stories/north_data.py` | 台词、数值、人物卡片 `CARDS` |
-| `web/north.js` | 全部画面和短音；坐标和 `north_map.py` 一致 |
-| `test_north_story.py` | 规则测试 |
+| `server/world/north_map.py` | 地形：深谷、桥、西边小路、五座房子、羊圈和雪坡的位置 |
+| `server/stories/north.py` | 剧情阶段、地点、存档、下发给画面的 `trip.north` |
+| `server/stories/north_games.py` | 三个小游戏、搭桥、风 |
+| `server/stories/north_talks.py` | 对话和按钮 |
+| `server/stories/north_data.py` | 台词、数值、人物卡片 `CARDS` |
+| `web/north.js` | 全部画面和短音；坐标和 `server/world/north_map.py` 一致 |
+| `tests/test_north_story.py` | 规则测试 |
 
-服务端通过 `stories/north.py` 末尾的 `EPISODE` 接入（见 [episodes.md](episodes.md)），画面在 `web/` 的 `world.js`、`life.js`、`field.js`、`core.js`、`game.js`、`places.js`、`talk.js`、`story_music.js`。
+服务端通过 `server/stories/north.py` 末尾的 `EPISODE` 接入（见 [episodes.md](episodes.md)），画面在 `web/` 的 `world.js`、`life.js`、`field.js`、`core.js`、`game.js`、`places.js`、`talk.js`、`story_music.js`。
 
 ### 进度
 
@@ -194,12 +190,7 @@
 
 ### 对战
 
-| 对手 | 等级和倍率 | 单人 | 双人 |
-| --- | --- | --- | --- |
-| 盔甲鸟 | 11 级 ×1.9，合作系数 2.0 | 11、12、13 级队伍各 18 场全胜，约 64 秒 | 各 12 场全胜，约 96 秒 |
-| 怪力（切磋） | 11 级 ×1.95（2.6×.75），合作系数 1.45 | 11、12、13 级队伍各 18 场全胜，约 70 秒 | 各 12 场全胜，约 86 秒 |
-
-数字来自 `balance_probe.gd`，由电脑操作，三只初始伙伴各带队四场；真人手感还没试。盔甲鸟不能收服，每输一次就弱一些。怪力的切磋在桥搭好以后才有，不打也不影响任何事。
+等级和倍率在 `server/stories/north_data.py`，合作系数在 `server/battle/trials.py` 的 `COOP_TUNING`。盔甲鸟不能收服，每输一次就弱一些。怪力的切磋在桥搭好以后才有，不打也不影响任何事。
 
 ### 和剧本不同的地方
 
@@ -210,8 +201,6 @@
 - 小棠的雪球收成一页纪念，不能丢着玩。
 - 双人时怪力跟着先选「一起走」的那位。
 
-### 合并时要接的
+### 还没做的
 
-- 音乐：`story_music.js` 里 `north_` 开头的几行先用了现成的情绪，新的温馨和俏皮情绪好了再换。
-- 桥搭好以后整座山风声变小：需要在 `audio.js` 的环境声里加一档，那边正在改，这里没有动。
-- 手记人物页：`CARDS` 的 `look` 是 `north_mubo` 这样的名字，用 `north.js` 的 `portraitLook(look, art)` 取头像。
+- 桥搭好以后整座山的风声变小。

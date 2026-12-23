@@ -14,6 +14,8 @@ and one line in the registry.
 
 ## A small complete example
 
+<!-- not in the repository: server/stories/kite_seller.py, tests/test_kite_seller.py -->
+
 `server/stories/kite_seller.py`:
 
 ```python
