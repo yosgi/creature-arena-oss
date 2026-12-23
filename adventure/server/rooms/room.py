@@ -1,5 +1,6 @@
 """Common room and session lifecycle for the local and hosted transports."""
 import asyncio
+import ipaddress
 import logging
 import secrets
 import time
@@ -16,6 +17,28 @@ alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 SAVE_EVERY = 8
 SAVE_GAP = 1
 
+# Rooms in memory at once.
+MAX_ROOMS = 100
+# Limits for one address, and for the whole /48 network of an IPv6 address: a home or a rented
+# server often has many /64 networks, so the first limit alone would not hold anyone back.
+HELD = (5, 20)
+# Rooms created or loaded from disk per minute. Loading holds up all other rooms for about a tenth
+# of a second.
+OPENS_PER_MINUTE = (12, 40)
+# Rooms created per day, because every adventure that starts leaves a save on the disk.
+CREATES_PER_DAY = (100, 400)
+# A room may have to make space for others after this many seconds without anyone in it. Until then
+# its players may just be reconnecting.
+RECONNECT = 60
+# How long a room without anyone in it stays in memory, in seconds. Before the departure nothing is
+# saved, so the room only waits for a friend or a reconnect. Afterwards it is on disk and comes back
+# from there. A room that cannot be saved stays longer, because it only exists in memory.
+LOBBY_KEPT = 10*60
+STARTED_KEPT = 15*60
+UNSAVED_KEPT = 6*3600
+# Seconds between two attempts to save such a room.
+SAVE_RETRY = 60
+
 
 class Room:
     def __init__(self):
@@ -28,6 +51,8 @@ class Room:
         self.encounters = [None, None]
         self.absent = None
         self.path = None
+        # Who opened the room, see holder().
+        self.holder = ()
         self.saved_keys = None
         self.saved_at = 0
         self.save_error = False
@@ -42,7 +67,9 @@ class Room:
             self.save_error = False
             if noted and self.path:
                 self.save_tick += 1
-        except OSError:
+        except Exception:
+            # A full disk, or a state that cannot be written. The other rooms and the player who is
+            # just joining or leaving must not notice.
             logging.exception('Checkpoint failed')
             self.save_error = True
         self.saved_at = self.clock()
@@ -111,6 +138,28 @@ class Room:
             for f in self.game.field.fights:
                 if f:
                     f.game.close()
+
+    def stored(self):
+        """Save and return whether the room can leave memory without losing anything."""
+        if not self.path or self.count_matches():
+            return False
+        if self.save_error and self.clock()-self.saved_at < SAVE_RETRY:
+            return False
+        self.save()
+        return not self.save_error
+
+    def expendable(self):
+        """Nobody is here, and everything worth keeping is on disk."""
+        return (all(c is None for c in self.clients)
+                and (self.game.field is None or self.stored()))
+
+    def expired(self, now):
+        if any(c is not None for c in self.clients):
+            return False
+        away = now-self.last
+        if away > UNSAVED_KEPT:
+            return True
+        return away > (STARTED_KEPT if self.game.field else LOBBY_KEPT) and self.expendable()
 
     def step_field(self, active):
         field = self.game.field
@@ -253,14 +302,14 @@ async def loop(app):
         due = max(due, now-2*dt)+dt
         counter += 1
         if counter%(800*substeps) == 0:
-            app['creates'].clear()
+            forget(app['creates'], day=counter%(800*60*24*substeps) == 0)
         sends = []
         for code, r in list(rooms.items()):
             try:
                 fast = app['lan'] or any(c and c.channel for c in r.clients)
                 if not fast and counter%substeps:
                     continue
-                if not any(c is not None for c in r.clients) and now-r.last > 6*3600:
+                if r.expired(now):
                     r.close_matches()
                     del rooms[code]
                     continue
@@ -319,8 +368,61 @@ async def refuse(ws, reason, language=None):
     await ws.close()
 
 
+def holder(ip):
+    """The groups that the limits count for this address: an IPv4 address, or the /64 and the /48
+    network of an IPv6 address. Empty for this computer and for an unknown address: no limits.
+    """
+    if not ip:
+        return ()
+    try:
+        address = ipaddress.ip_address(ip)
+    except ValueError:
+        # Nonsense from a header. All of it counts as one visitor.
+        return ('invalid',)
+    address = getattr(address, 'ipv4_mapped', None) or address
+    if address.is_loopback:
+        return ()
+    if address.version == 6:
+        return tuple(str(ipaddress.IPv6Network((int(address), size), strict=False))
+                     for size in (64, 48))
+    return (str(address),)
+
+
+def allowed(creates, who, period, limits):
+    return all(creates[group, period] < limit for group, limit in zip(who, limits))
+
+
+def count(creates, who, period):
+    for group in who:
+        creates[group, period] += 1
+
+
+def forget(creates, day):
+    """Start a new minute, and a new day as well if asked."""
+    for key in [k for k in creates if day or k[1] == 'minute']:
+        del creates[key]
+
+
+def admit(rooms, who):
+    """Whether there is space for one more room of this address. At a limit, the room that has been
+    empty longest makes space, so that only rooms in use can refuse a player.
+    """
+    for group, limit in (*zip(who, HELD), (None, MAX_ROOMS)):
+        held = [(code, r) for code, r in rooms.items() if group is None or group in r.holder]
+        if len(held) < limit:
+            continue
+        for code, r in sorted(held, key=lambda pair: pair[1].last):
+            if time.monotonic()-r.last >= RECONNECT and r.expendable():
+                del rooms[code]
+                break
+        else:
+            return False
+    return True
+
+
 async def join(app, ws, data, ip):
     rooms = app['rooms']
+    who = () if app.get('lan') else holder(ip)
     creates = app['creates']
     language = pick(data.get('lang') if isinstance(data, dict) else None)
     async def error(reason):
@@ -331,15 +433,21 @@ async def join(app, ws, data, ip):
     if code == '':
         if app.get('draining'):
             return await error('updating')
-        if len(rooms) >= 100 or creates[ip] >= 12:
+        if (not allowed(creates, who, 'minute', OPENS_PER_MINUTE)
+            or not allowed(creates, who, 'day', CREATES_PER_DAY)):
             return await error('busy')
-        creates[ip] += 1
+        # A refused attempt counts for the minute, but not for the day.
+        count(creates, who, 'minute')
+        if not admit(rooms, who):
+            return await error('busy')
+        count(creates, who, 'day')
         while True:
             code = ''.join(secrets.choice(alphabet) for _ in range(8))
             if (code not in rooms
                 and not (saves.directory(bool(app.get('lan')))/(code+'.gz')).exists()):
                 break
         rooms[code] = Room()
+        rooms[code].holder = who
         rooms[code].path = saves.directory(bool(app.get('lan')))/(code+'.gz')
     if (type(code) != str
         or (code not in rooms and (len(code) != 8 or any(c not in alphabet for c in code)))):
@@ -347,8 +455,12 @@ async def join(app, ws, data, ip):
     if code not in rooms:
         room = Room()
         room.path = saves.directory(bool(app.get('lan')))/(code+'.gz')
-        if not room.path.exists() or len(rooms) >= 100:
+        room.holder = who
+        if not room.path.exists():
             return await error('missing')
+        if not allowed(creates, who, 'minute', OPENS_PER_MINUTE):
+            return await error('busy')
+        count(creates, who, 'minute')
         try:
             if not saves.restore(room, data.get('key')):
                 return await error('other_device')
@@ -357,6 +469,10 @@ async def join(app, ws, data, ip):
             # this room; the exception must not reach the main loop.
             logging.exception('Restore failed')
             return await error('unreadable')
+        # Only the owner of the save gets here. 'busy' and not 'missing': the browser forgets a
+        # missing save.
+        if not admit(rooms, who):
+            return await error('busy')
         rooms[code] = room
     r = rooms[code]
     key = data.get('key')
@@ -403,8 +519,8 @@ def leave(seat):
         if match:
             match.meta['loaded'][side] = False
             match.meta['mounted'][side] = False
+        r.last = time.monotonic()
+        r.change = True
         r.presence()
         if r.game.field:
             r.save()
-        r.last = time.monotonic()
-        r.change = True

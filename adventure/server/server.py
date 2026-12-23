@@ -36,6 +36,15 @@ async def run(app):
         await app['direct'].close()
 
 
+def visitor(request):
+    """The address of the player. Anyone can send CF-Connecting-IP, so it only counts when the
+    connection comes from a proxy on this computer, such as cloudflared.
+    """
+    if request.remote in ('127.0.0.1', '::1'):
+        return request.headers.get('CF-Connecting-IP', request.remote)
+    return request.remote
+
+
 async def socket(request):
     origin = urlsplit(request.headers.get('Origin', ''))
     if origin.netloc != request.host or origin.scheme not in ('https', 'http'):
@@ -47,8 +56,7 @@ async def socket(request):
     except (ValueError, TypeError, asyncio.TimeoutError):
         await refuse(ws, 'timeout')
         return ws
-    seat = await join(request.app, ws, data,
-                      request.headers.get('CF-Connecting-IP', request.remote))
+    seat = await join(request.app, ws, data, visitor(request))
     if seat is None:
         return ws
     try:
