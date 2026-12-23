@@ -8,7 +8,8 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     var server = Process()
     var ready = false
     var couchRequested = false
-    let home = URL(string: "https://creature-arena.pages.dev/prologue/")!
+    // Set at build time from ADVENTURE_SITE (see tools/macos/build.sh).
+    let home = URL(string: Bundle.main.object(forInfoDictionaryKey: "AdventureSite") as? String ?? "http://127.0.0.1:8080/prologue/")!
     var window: NSWindow!
     var page: WKWebView!
     var showingError = false
@@ -38,7 +39,9 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         cfg.websiteDataStore = .default()
         cfg.mediaTypesRequiringUserActionForPlayback = []
         let url = Bundle.main.url(forResource:"controller", withExtension:"js")!
-        let script = try! String(contentsOf:url,encoding:.utf8)
+        let origin = "\(home.scheme!)://\(home.host!)" + (home.port.map { ":\($0)" } ?? "")
+        let script = try! String(contentsOf:url,encoding:.utf8).replacingOccurrences(of: "ADVENTURE_ORIGIN", with: origin)
+        controllers.site = origin
         cfg.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let bounds = NSScreen.main?.visibleFrame ?? NSRect(x: 0,y: 0,width: 960,height: 720)
         let frame = NSRect(x: 0,y: 0,width: min(1100,bounds.width-48),height: min(790,bounds.height-72))
@@ -161,7 +164,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.targetFrame?.isMainFrame == false ||
             (ready && server.isRunning && url.scheme == local.scheme && url.host == local.host && url.port == local.port) ||
-            (url.scheme == "https" && url.host == home.host && url.path.hasPrefix(home.path)) {
+            (url.scheme == home.scheme && url.host == home.host && url.port == home.port && url.path.hasPrefix(home.path)) {
             decisionHandler(.allow)
         } else {
             if action.navigationType == .linkActivated && url.scheme == "https" { NSWorkspace.shared.open(url) }

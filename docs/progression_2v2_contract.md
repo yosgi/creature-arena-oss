@@ -2,9 +2,9 @@
 
 **养成规则更新（2026-10-21）**：本文件中 NPC 关卡、`first_clear_reward.unlock`、首通直接解锁及对应存档／测试规则，已由 [随机 AI 挑战与孵蛋交接](egg_hatching_progression.md) 取代。实现时以该文件为准；本文件的 2v2 战斗与房间协议背景仍可参考。
 
-**待实现的下一轮合同**：双人合作剧情是“两名真人 + 两名服务器 AI”的独立模式，不能按下文四人 PvP 的席位映射解释；见 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 第 8 节。协议升级与奖励结算以该节为目标，下文仍描述当前线上 v3 协议。
+**待实现的下一轮合同**：双人合作剧情是“两名真人 + 两名服务器 AI”的独立模式，不能按下文四人 PvP 的席位映射解释；见 下一轮战斗与手机体验交接 第 8 节。协议升级与奖励结算以该节为目标，下文仍描述当前线上 v3 协议。
 
-更新：2026-10-20。实现 [单人进度与 2v2 交接](progression_2v2_handoff.md) 前固定的数据模型与协议。与 [战斗系统接口约定](battle_contract.md)（v3 节）、[联网协议](net_protocol.md) 冲突时以本文为准；未提及的约定继续有效。改名字或字段须同步所有使用方。总体约束不变：不用 `class_name`、preload 单向依赖、核心不依赖 Node、所有数值在 `data/*.json`、玩家可见文字走 `Loc.t`。
+更新：2026-10-20。实现 单人进度与 2v2 交接 前固定的数据模型与协议。与 [战斗系统接口约定](battle_contract.md)（v3 节）、[联网协议](net_protocol.md) 冲突时以本文为准；未提及的约定继续有效。改名字或字段须同步所有使用方。总体约束不变：不用 `class_name`、preload 单向依赖、核心不依赖 Node、所有数值在 `data/*.json`、玩家可见文字走 `Loc.t`。
 
 ## 1. 战斗核心：席位（side）与队伍（team）
 
@@ -72,14 +72,14 @@
 
 - `POST /api/admin/drain`：`{action: "drain" | "undrain", ts: Unix 秒, nonce: 32 hex, signature: SSH 签名（armored）}`。签名消息 = `"creature-arena-drain\n" + action + "\n" + ts + "\n" + nonce + "\n"`，命名空间 `creature-arena-drain`。服务端把消息与签名写入临时文件，执行 `ssh-keygen -Y verify -f <仓库根>/tools/ci/deploy_signers -I creature-arena-ci -n creature-arena-drain -s <sig>`（消息经 stdin），返回 0 才接受；`|now − ts| ≤ 300`；nonce 在 10 分钟内不可重用；文件不存在或验签失败 → 401，不泄露原因细节。每 IP 限频。
 - 排空中：创建 / 加入 → 503 `server_draining`（客户端提示"服务器即将更新，请稍后再开房"）；恢复到已因排空关闭的未开战房间 → 404 `room_not_found`（正文带 `reason: "server_update"`）；尚未进入 `playing` 的房间关闭（客户端收到 `room_closed`，reason `server_update`）；`playing` 中的比赛继续到结束，结束后不允许重赛（`finished` 房间结果展示后关闭）。`/healthz` 增加 `draining`、`active_matches`（playing + countdown 数）。
-- CI：`tools/ci/drain_server.sh` 用 `EC2_DEPLOY_SSH_KEY` 经 `ssh-keygen -Y sign -n creature-arena-drain` 签名并调用 drain，然后每 15 秒轮询 `/healthz`，`active_matches == 0` 后返回 0；超过 `DRAIN_TIMEOUT`（默认 30 分钟）→ 调用 undrain 并失败退出（不中断比赛）。`deploy.yml` 在"Deploy room server to EC2"之前调用它。新版本进程启动时总是非排空状态。`tools/ci/deploy_signers` 格式：`creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA…`；缺失时 drain 脚本立即失败并说明原因。
+- CI：`tools/ci/drain_server.sh` 用 `DRAIN_SSH_KEY` 经 `ssh-keygen -Y sign -n creature-arena-drain` 签名并调用 drain，然后每 15 秒轮询 `/healthz`，`active_matches == 0` 后返回 0；超过 `DRAIN_TIMEOUT`（默认 30 分钟）→ 调用 undrain 并失败退出（不中断比赛）。部署流程应在替换服务端之前调用它。新版本进程启动时总是非排空状态。`tools/ci/deploy_signers` 格式：`creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA…`；缺失时 drain 脚本立即失败并说明原因。
 
 ## 5. 文件归属（并行开发期间）
 
 | 负责方 | 文件 |
 | --- | --- |
 | 战斗核心 | `scripts/battle/*`、`tests/test_battle_*.gd`、`data/battle_config.json`（新增 `arena.spawns_2v2`、`tactics_profiles`、`room_rosters`） |
-| 服务端与部署 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/server_stub_sim.gd`、`tools/ci/*`（含新 `drain_server.sh`；**不改 `receive_server_deploy.sh`，它已安装在 EC2 上**）、`.github/workflows/deploy.yml`、`docs/server_runbook.md`、`docs/continuous_deployment.md` |
+| 服务端与部署 | `server/*`、`data/server_config.json`、`tests/test_server_*.gd`、`tests/server_stub_sim.gd`、`tools/ci/*`（含 `drain_server.sh`）、`docs/server_runbook.md` |
 | 单人进度 | `scripts/progress/*`、`scripts/app/{solo_hub_screen,stage_select_screen,pokedex_screen,team_picker_screen,save_dialogs}*.gd`、`scripts/app/solo_session.gd`、`data/npc_stages.json`、`data/i18n/progress.json`、`tests/test_progress_*.gd`、`tests/test_roster_100.gd`、`tests/test_team_picker.gd` |
 | 房间客户端 | `scripts/app/{app_main,menu_screen,room_screen,remote_session,battle_socket,room_api,web_bridge,app_settings,app_errors,battle_screen}.gd`、`data/i18n/{app,common}.json`、`tests/test_app_*.gd` |
 | 战斗表现 | `scripts/view/*`、`scripts/ui/*`、`data/i18n/battle.json`、`tests/test_view_*`、`tests/test_ui_*`、`tests/view_*`、`tests/ui_*`、`docs/mobile_battle_ui.md` |

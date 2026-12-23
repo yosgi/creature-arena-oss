@@ -1,6 +1,6 @@
 # 原作招式库：数据来源与映射说明
 
-更新：2026-10-20。对应 [v5 接口约定](v5_contract.md) 第 1.5–1.7 节与 [下一轮交接](next_combat_mobile_handoff.md) 第 4 节。本文说明 `data/moves_canon.json`（招式库 + 配招）与 `data/i18n/moves.json`（双语文案）的来源、版本选择、实时映射原则和覆盖清单。
+更新：2026-10-20。对应 [v5 接口约定](v5_contract.md) 第 1.5–1.7 节与 下一轮交接 第 4 节。本文说明 `data/moves_canon.json`（招式库 + 配招）与 `data/i18n/moves.json`（双语文案）的来源、版本选择、实时映射原则和覆盖清单。
 
 ## 1. 规模与文件
 

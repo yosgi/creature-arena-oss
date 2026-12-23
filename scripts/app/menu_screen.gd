@@ -8,6 +8,7 @@ extends Control
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
+const AppSettings := preload("res://scripts/app/app_settings.gd")
 const EggUi := preload("res://scripts/app/egg_ui.gd")
 const DEX_ICON := preload("res://assets/ui/expedition/encyclopedia.png")
 const SETTINGS_ICON := preload("res://assets/ui/expedition/settings.png")
@@ -117,7 +118,7 @@ func _ready() -> void:
 				var contents := OS.get_executable_path().get_base_dir().get_base_dir()
 				var helper := contents.path_join("Helpers/Adventure.app")
 				if not FileAccess.file_exists(helper.path_join("Contents/MacOS/Adventure")) or OS.create_process("/usr/bin/open", [helper]) < 0:
-					OS.shell_open("https://creature-arena.pages.dev/prologue/")
+					OS.shell_open(AppSettings.configured_site_url() + "/prologue/")
 				return
 			JavaScriptBridge.eval(story_url_script(WebBridge.new().get_origin()), true))
 	if OS.has_feature("rumblefield_mac"):
@@ -180,7 +181,7 @@ func _ready() -> void:
 		move_gallery_button.pressed.connect(func() -> void:
 			var url := "move-gallery/?lang=en" if Loc.get_locale() == "en" else "move-gallery/"
 			if OS.has_feature("rumblefield_mac"):
-				OS.shell_open("https://creature-arena.pages.dev/" + url)
+				OS.shell_open(AppSettings.configured_site_url() + "/" + url)
 				return
 			JavaScriptBridge.eval("window.location.assign(%s)" % JSON.stringify(url), true))
 		save_row.add_child(move_gallery_button)

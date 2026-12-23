@@ -3,7 +3,7 @@
 > **2026-12-22：这里写的第一章到终章的剧情已经作废，不要再当依据。** 现在的剧情只看 `tools/prologue/STORY.md` 和同目录的 `story_*.md`。宝可梦名单、地图和道馆数据仍可参考。
 
 - **状态**　草案，2026-12-17。只做规划，不改代码。
-- **依据**　[剧情提纲](../tools/prologue/STORY.md)（含剧透）、[开放世界冒险设计](open_world_adventure.md)（第一至十三轮）、[数值复核](open_world_balance_2026_12_17.md)、[双人冒险说明](../tools/prologue/README.md)，以及 `tools/prologue/` 下的 `journey.py`、`story.py`、`regions.py`、`field_data.py`、`wild.py`、`trials.py`、`growth.py`。
+- **依据**　[剧情提纲](../tools/prologue/STORY.md)（含剧透）、[开放世界冒险设计](open_world_adventure.md)（第一至十三轮）、数值复核、[双人冒险说明](../tools/prologue/README.md)，以及 `tools/prologue/` 下的 `journey.py`、`story.py`、`regions.py`、`field_data.py`、`wild.py`、`trials.py`、`growth.py`。
 - **口径**　本文所有新物种都是原创设计。名字是暂定名，英文名是内部代号。现有数据里沿用的系列作品物种名，处理办法见第 6 节。
 
 ## 0. 一页结论

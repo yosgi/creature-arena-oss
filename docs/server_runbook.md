@@ -90,10 +90,10 @@ godot --headless --path . -s res://tests/test_coop_duels.gd        # 双胜、�
 容量估算（`max_rooms` = 30 个负载单位）：
 
 - 1v1（实测，Apple M1）：v3 战斗每次 step 约 175 µs（双方常驻伙伴约 195 µs），每份快照编码约 0.52 ms / 4.8 KB；每个对战中的 1v1 房间约 5.3 ms（30 Hz sim）+ 15.6 ms（15 Hz × 2 席位快照）≈ 21 ms CPU/秒，出站约 144 KB/s。
-- 2v2（Apple M1 单线程实测，2026-10-20，含 serde 编码优化后）：每 step 约 360 µs（1v1 约 185 µs），每份快照编码约 0.45 ms / 8.7 KB（1v1 约 0.28 ms）。每房 ≈ 30 × 0.36 + 15 × 4 × 0.45 ≈ 38 ms CPU/秒（1v1 ≈ 14 ms），出站约 520 KB/s/房。因此 2v2 计 3 个负载单位（`room_weight_2v2` = 3）。未计入事件编码、WebSocket I/O 与 GC；EC2 单核可能比 M1 慢 1.5–2 倍，上线后按实际负载调整。
+- 2v2（Apple M1 单线程实测，2026-10-20，含 serde 编码优化后）：每 step 约 360 µs（1v1 约 185 µs），每份快照编码约 0.45 ms / 8.7 KB（1v1 约 0.28 ms）。每房 ≈ 30 × 0.36 + 15 × 4 × 0.45 ≈ 38 ms CPU/秒（1v1 ≈ 14 ms），出站约 520 KB/s/房。因此 2v2 计 3 个负载单位（`room_weight_2v2` = 3）。未计入事件编码、WebSocket I/O 与 GC；云服务器单核可能更慢，请按实际负载调整。
 - 上限：30 单位 = 30 个 1v1 房（≈ 0.42 核，按上面 1v1 约 14 ms/房）、或 10 个 2v2 房（≈ 0.38 核、出站 ≈ 5.2 MB/s）、或混合（如 4 个 2v2 + 18 个 1v1）。v2 的 12 ms/房估算已不适用。
 - coop_pve（估算，未单独压测）：sim 与 2v2 相同为四席位（每 step 约 360 µs，另有 b1 / b2 两个战术 AI 按 `decision_interval` 决策，相对单位 AI 与碰撞可忽略），快照只发给 2 个真人（15 × 2 × 0.45 ms）。每房 ≈ 30 × 0.36 + 15 × 2 × 0.45 ≈ 24 ms CPU/秒（约 1v1 的 1.7 倍），出站约 260 KB/s/房。按契约计入 `room_weight_2v2`（= 3，保守）：30 单位 = 10 个合作房间。另有每局结束一次结算文件原子重写：记录约 430 B/条，2000 条上限时约 0.86 MB、重写约 35 ms（M1 实测 5000 条 85 ms，按比例），通常待领取记录只有几十条，重写 < 1 ms。上线后若实测合作房 CPU 明显低于 2v2，可单独调低权重（需改代码中的 `Room.weight_for`）。
-- 假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：后期单位 / 投射物峰值、目标机器（Graviton / 当前 EC2 实例）的单核性能、GC 抖动。权重按“2v2 每房 CPU ÷ 1v1 每房 CPU”（38 ÷ 14 ≈ 2.7 → 3）取整；代码兜底默认值与配置一致为 3。上线前在目标实例上压测再调 `max_rooms`。
+- 假设：单进程单核、对局全部处于 playing（等待中的房间几乎不耗 CPU）、主循环 120 FPS 上限。未知项：后期单位 / 投射物峰值、目标机器的单核性能、GC 抖动。权重按“2v2 每房 CPU ÷ 1v1 每房 CPU”（38 ÷ 14 ≈ 2.7 → 3）取整；代码兜底默认值与配置一致为 3。上线前在目标实例上压测再调 `max_rooms`。
 
 ## 房间协议要点（v3 起，v5 仍有效；服务端行为）
 
@@ -164,7 +164,7 @@ v4 的 `set_stage` 已删除，发送会得到 `error bad_message`（未知消�
 
 ## 合作结算凭据持久化
 
-- 文件：`coop_results_path`，默认 `user://coop_results.json`。headless 服务端的 `user://` 在 Linux 上是服务进程用户的 `$HOME/.local/share/godot/app_userdata/Creature Arena/`（EC2 上以 ubuntu 运行时即 `/home/ubuntu/.local/share/godot/app_userdata/Creature Arena/coop_results.json`），在发布目录之外，**部署 / 回滚不会覆盖它**。实际绝对路径见启动日志 `server_started.coop_results_path`。
+- 文件：`coop_results_path`，默认 `user://coop_results.json`。headless 服务端的 `user://` 在 Linux 上是服务进程用户的 `$HOME/.local/share/godot/app_userdata/Creature Arena/`，在发布目录之外，**部署 / 回滚不会覆盖它**。实际绝对路径见启动日志 `server_started.coop_results_path`。
 - 格式：`{"format":"creature-arena-coop-results","schema_version":1,"records":{<sha256(claim_token) hex>: {result, created_unix, expires_unix}}}`。只存令牌的 SHA-256，从不存明文；`claim_token` 明文只在其房间存续期间留在内存中（用于给本席位重连补发），房间关闭即清除。
 - 原子写：每局结束（两个席位一次）、每次 ack、过期清理时整文件重写：先写 `<path>.tmp`，flush / close 成功后 `rename` 覆盖（POSIX 原子；未做 fsync，掉电可能丢最后一次写入）。写失败记 `coop_results_save_failed`，旧文件保持不变，该结果仍可经 WS 与本进程内存取回，重启后丢失。
 - 加载只读：启动时加载，过期记录只在内存中剔除；文件损坏时记 `coop_results_corrupt` 并从空集合开始，**第一次写盘前**把原文件改名为 `<path>.corrupt-<unix>` 保留现场（不静默覆盖）。因此部署脚本在 18090 / 18091 上试启动的候选进程只读这个文件，不会与在线进程争写。
@@ -194,36 +194,17 @@ v4 的 `set_stage` 已删除，发送会得到 `error bad_message`（未知消�
 - 验签异步：请求通过格式 / ts / nonce 检查后入队，HTTP 响应延后到验签完成；同时最多 2 个 `ssh-keygen` 子进程（单个超过 2 秒杀掉判失败），排队 + 运行总数上限 16，满时只对**新来的**请求回 429（已在排队的不受影响），排队超过 8 秒回 429。主循环不阻塞（测试：16 个慢验签 + 8 个溢出的洪泛中 poll 最长约 6 ms，合法签名请求重试后成功）。`drain_server.sh` 对 429 / 5xx / 网络错误退避重试。验签通过即生效（即使发起请求的连接已断开）。
 - 已知限制：nonce 只在内存中，签名请求被截获后可在 ts 窗口（±300 秒）内对**新启动的进程**重放一次 drain；影响被 `drain_max_seconds` 限定（期间不能开房）。签名消息格式由契约固定，未加入进程实例 id。
 
-### 配置 deploy_signers（一次性，用户操作）
+### 使用排空脚本
 
-1. 取 CI 私钥（GitHub secret `EC2_DEPLOY_SSH_KEY` 对应的那把）的公钥：`ssh-keygen -y -f <CI 私钥文件>`。
-2. 写入仓库文件 `tools/ci/deploy_signers`（单行，可提交，公钥不是机密）：
-   ```text
-   creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA…（上一步输出的公钥） creature-arena-ci
-   ```
-3. 提交并合并（与 v3 服务端同一次或更早）。服务端读取**正在运行的**发布目录内的这份文件（`deploy_signers_path` 默认 `tools/ci/deploy_signers`，每次请求重新读取），所以新公钥要先随一次部署上线，下一次部署的排空才能用它验签；文件缺失时排空端点一律 401，`tools/ci/drain_server.sh` 会在本地缺文件时调用前直接失败并说明原因。线上缺文件时可直接写入 `/home/ubuntu/creature-arena/tools/ci/deploy_signers`（无需重启）。
-4. 轮换密钥：先把新公钥加一行（两行并存）并部署，再更换 secret，最后删掉旧行。
+`tools/ci/drain_server.sh [drain|undrain]` 用 `DRAIN_SSH_KEY`（Ed25519 私钥）签名并调用排空接口。对应公钥写入 `deploy_signers_path` 指向的 allowed_signers 文件（默认 `tools/ci/deploy_signers`，已被 Git 忽略；缺失时所有排空请求回 401）：
 
-### 手动排空 / 恢复
-
-```sh
-EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥文件>)" tools/ci/drain_server.sh            # 排空并等待对局结束（默认最多 30 分钟）
-EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥文件>)" tools/ci/drain_server.sh undrain    # 恢复开房
-curl -s https://<api 域名>/healthz                                              # 看 draining / active_matches
+```text
+creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA… creature-arena-ci
 ```
 
-环境变量：`DRAIN_BASE_URL`（默认 `https://arena-api.example.com`）、`DRAIN_TIMEOUT`（秒，默认 1800）、`DRAIN_POLL_INTERVAL`（秒，默认 15）、`DRAIN_SEND_ATTEMPTS`（默认 6，429 / 5xx / 网络错误时退避 5、10、20、30、30 秒重试；400 / 401 不重试并给出原因）、`DEPLOY_SIGNERS`（本地预检用的 signers 路径，默认 `tools/ci/deploy_signers`）。脚本需要 `ssh-keygen`（OpenSSH ≥ 8.2，`-Y sign`）、`curl`、`python3`。
+其他环境变量：`DRAIN_BASE_URL`（默认 `http://localhost:8080`）、`DRAIN_TIMEOUT`、`DRAIN_POLL_INTERVAL`、`DRAIN_SEND_ATTEMPTS`、`DEPLOY_SIGNERS`，含义见脚本开头。
 
-### 上线后端到端验证（手动，一次）
-
-v3 首次部署后、下一次自动部署之前做一次，确认签名链路通，不影响玩家：
-
-1. EC2 上确认验签工具：`ssh -V`（需 OpenSSH ≥ 8.2）且 `ssh-keygen -Y verify 2>&1 | head -1` 输出用法而不是 “unknown option”；确认 `/home/ubuntu/creature-arena/tools/ci/deploy_signers` 存在且是 CI 公钥。
-2. 在持有 CI 私钥的机器上执行 `undrain`（服务器本就未排空，无副作用）：`EC2_DEPLOY_SSH_KEY="$(cat <CI 私钥>)" tools/ci/drain_server.sh undrain`，应输出 `{"ok":true,"draining":false,...}` 与 `drain: server undrained`。若得到 HTTP 401，按脚本提示检查线上 `deploy_signers` 与本机时钟。
-3. 可选完整演练（选没人对战的时候，`curl -s https://arena-api.example.com/healthz` 看 `active_matches` 为 0）：`DRAIN_TIMEOUT=60 EC2_DEPLOY_SSH_KEY=… tools/ci/drain_server.sh` 应很快输出 `safe to deploy`；随后**立即**执行第 2 步的 `undrain`，并确认 `/healthz` 的 `draining` 回到 `false`（忘记的话 `drain_max_seconds` 45 分钟后也会自动解除）。
-4. 服务端日志中应看到对应的 `admin_drain_accepted` / `server_draining` / `server_undrained`。
-
-## 生产部署（反向代理终止 TLS）
+## 反向代理终止 TLS
 
 服务端只讲明文 HTTP / WS，TLS 由反向代理终止。两个端口只监听 `127.0.0.1`：
 
@@ -282,7 +263,6 @@ server {
 - 反向代理天然挡住“裸 TCP 不握手”的占槽：nginx / Caddy 收齐请求头后才连上游，所以经代理时服务端看到的每条 WS 连接都带客户端 IP。直接暴露 WS 端口（不推荐）时在 accept 时即按对端 IP 计数。
 - 经 Cloudflare 代理：Cloudflare → 源站代理 → 本服务时，`X-Forwarded-For` 最右项是 Cloudflare 边缘节点而不是玩家。设置 `--trusted-client-ip-header=CF-Connecting-IP`。**前提**：源站只接受来自 Cloudflare 的流量（防火墙只放行 Cloudflare 公布的 IP 段，或用 Cloudflare Tunnel），否则绕过 Cloudflare 直连源站的人可以伪造 `CF-Connecting-IP`；也可在 nginx 用 `set_real_ip_from <Cloudflare 网段>` + `real_ip_header CF-Connecting-IP` 后改为传 `$remote_addr`。若代理与本服务不在同机，把代理地址写进 `--trusted-proxies=`。
 - 代理与服务端之间的访问日志：服务端访问日志已把 `/join/<token>` 记为 `/join/[redacted]`；**代理自己的访问日志也会记录完整 URL**，需在代理侧对 `/join/` 路径关闭或脱敏访问日志（nginx 可为 `location /join/` 单独设 `access_log off;`，Caddy 默认不开访问日志）。恢复票据与排空签名只在 POST 正文中，代理默认不记正文；不要为 `/api/*` 打开正文日志。
-- `/api/admin/drain` 需要经代理可达（CI 从 GitHub runner 调用）；它不带 CORS 头。若前面有 Cloudflare 的 WAF / Bot 防护，需放行该路径的 POST，否则排空脚本会失败（部署随之停止，不会中断对局）。
 - 静态文件响应带 `Referrer-Policy: no-referrer`，避免邀请链接经 Referer 泄漏。
 
 ## 日志

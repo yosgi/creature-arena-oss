@@ -1,3 +1,4 @@
 {
-  "api_base_url": "https://arena-api.example.com"
+  "api_base_url": "",
+  "site_url": "http://localhost:8080"
 }

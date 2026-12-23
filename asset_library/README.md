@@ -26,7 +26,7 @@ PMD SpriteCollab 全量快照只存放在本地 `.asset-cache/SpriteCollab-maste
 python3 tools/extract_pmd_snapshot.py .asset-cache/SpriteCollab-master.zip 0133 assets/pokemon/eevee
 ```
 
-这些图会留在被 Git 忽略的 `assets/pokemon/`。如需更新本地快照，重新下载后运行：
+除项目原创形态外，`assets/pokemon/` 下的目录都被 Git 忽略。如需更新本地快照，重新下载后运行：
 
 ```bash
 python3 tools/index_pmd_snapshot.py .asset-cache/SpriteCollab-master.zip asset_library/catalog/pmd_snapshot.csv

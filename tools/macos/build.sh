@@ -54,7 +54,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$stage/arm64" "$stage/x86_64" -output "$helper/Contents/MacOS/Adventure"
 cp "$app/Contents/Resources/icon.icns" "$helper/Contents/Resources/"
-python3 - "$app" "$helper" "$rev" "$app_version" <<'PY'
+python3 - "$app" "$helper" "$rev" "$app_version" "${ADVENTURE_SITE:-http://127.0.0.1:8080/prologue/}" <<'PY'
 from pathlib import Path
 import sys,plistlib
 app,helper=(Path(p)/'Contents/Info.plist' for p in sys.argv[1:3])
@@ -73,7 +73,7 @@ helper.write_bytes(plistlib.dumps(dict(
     CFBundleURLTypes=[dict(CFBundleURLName=info['CFBundleIdentifier']+'.adventure',
                            CFBundleURLSchemes=['rumblefield-adventure'])],
     CFBundleShortVersionString=info['CFBundleShortVersionString'],CFBundleVersion=info['CFBundleVersion'],
-    LSMinimumSystemVersion='12.0',NSHighResolutionCapable=True)))
+    LSMinimumSystemVersion='12.0',AdventureSite=sys.argv[5],NSHighResolutionCapable=True)))
 PY
 codesign --force --sign - --timestamp=none "$helper"
 codesign --force --sign - --timestamp=none "$app"

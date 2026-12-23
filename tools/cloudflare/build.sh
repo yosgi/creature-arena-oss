@@ -9,6 +9,8 @@ trap 'rm -rf "$work_dir"' EXIT
 mkdir -p "$work_dir/source" "$work_dir/source/build/web"
 # Export only the committed tree. Local official reference sprites and in-progress edits cannot enter the web package.
 git -C "$repo_root" archive "$source_commit" | tar -xf - -C "$work_dir/source"
+# The optional art package is git-ignored, so copy the installed species into the staged tree.
+cp -R "$repo_root/assets/pokemon/." "$work_dir/source/assets/pokemon/"
 godot --headless --editor --quit --path "$work_dir/source" > "$work_dir/import.log" 2>&1 || {
   cat "$work_dir/import.log" >&2
   exit 1
@@ -26,6 +28,6 @@ ARENA_SOURCE_COMMIT="$source_commit" ARENA_RELEASE_NOTES_COMMIT="$notes_commit" 
   (cd tools/prologue && python3 -m unittest test_growth test_prologue test_talk test_warmup test_tide_story test_ranch_story test_lake_story test_solo test_direct test_wild test_life test_fishing test_encounter test_journey test_temperament test_trail test_couch test_signs test_comfort test_skills test_zones test_saves test_progression test_chapter1_species test_chapter1_world test_chapter2_species test_chapter2_world test_maple_gym test_chapter3_species test_chapter3_world test_chapter4_species test_chapter4_world test_chapter5_species test_chapter5_world test_party test_spread test_deploy_deps test_result_growth test_release test_shop test_layout test_action_button test_coop_boss test_build_id test_terrain_art test_story_audio test_battle_intro test_spare test_wild_join test_ai_ally test_modes test_people test_shared_hand test_speakers test_titles test_town_shared test_weather test_walk_corner test_map_detail test_mounts test_steeds test_swimmers test_ranch_life test_fog_story test_bay_story test_valley_story test_school_story test_north_story test_maple_town test_gyms)
   node tools/prologue/ceremony_test.mjs
   bash tools/prologue/build_battle.sh
-  # 客户端的构建号（info.json 的 build）用同一个提交号，和 EC2 上的 .deploy_commit 对得上（build_id.py）。
+  # 客户端的构建号（info.json 的 build）用同一个提交号，和服务器上的 .deploy_commit 对得上（build_id.py）。
   ARENA_SOURCE_COMMIT="$source_commit" python3 tools/prologue/package_web.py "$repo_root/build/cloudflare"
 )

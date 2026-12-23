@@ -8,6 +8,12 @@ const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 
 
 func _initialize() -> void:
+	# Atlases with non-redistributable licences are not in the public repository (assets/ASSETS.md).
+	for path in AssetVfx.SHEETS.values():
+		if not ResourceLoader.exists(path):
+			print("test_asset_vfx: PASS (skipped, optional atlas not installed: %s)" % path)
+			quit(0)
+			return
 	var lib = VfxLibrary.new()
 	var used: Dictionary = {}
 	for id in lib.profile_ids():

@@ -9,11 +9,82 @@ build/
 .DS_Store
 *.tmp
 
-# Character sprites are included for the personal prototype; Godot import files stay local.
+# Godot import files for character sprites stay local.
 assets/pokemon/**/*.import
+
+# Restricted sprites installed by tools/install_art.py. Only the original creatures are tracked.
+/assets/pokemon/*/
+!/assets/pokemon/alleyhound/
+!/assets/pokemon/barkling/
+!/assets/pokemon/cablesnake/
+!/assets/pokemon/capfrog/
+!/assets/pokemon/clockowl/
+!/assets/pokemon/cragbadger/
+!/assets/pokemon/crimsonhart/
+!/assets/pokemon/dunedelver/
+!/assets/pokemon/dunemole/
+!/assets/pokemon/elderheart/
+!/assets/pokemon/emberstag/
+!/assets/pokemon/faceless/
+!/assets/pokemon/glitchling/
+!/assets/pokemon/glyphsnake/
+!/assets/pokemon/groveward/
+!/assets/pokemon/hazefox/
+!/assets/pokemon/heartsprout/
+!/assets/pokemon/hollowbadger/
+!/assets/pokemon/horolynx/
+!/assets/pokemon/kaleidomoth/
+!/assets/pokemon/labmouse/
+!/assets/pokemon/lanewarden/
+!/assets/pokemon/lanternshade/
+!/assets/pokemon/lanternwisp/
+!/assets/pokemon/locoshell/
+!/assets/pokemon/mapleling/
+!/assets/pokemon/mirrormoth/
+!/assets/pokemon/mistmoth/
+!/assets/pokemon/mossback/
+!/assets/pokemon/mossmound/
+!/assets/pokemon/nestkeeper/
+!/assets/pokemon/nimbray/
+!/assets/pokemon/orchardgrub/
+!/assets/pokemon/origrane/
+!/assets/pokemon/paperkoi/
+!/assets/pokemon/pendulyn/
+!/assets/pokemon/pinecurl/
+!/assets/pokemon/platcat/
+!/assets/pokemon/russetail/
+!/assets/pokemon/steamsnail/
+!/assets/pokemon/stelewyrm/
+!/assets/pokemon/stormcrest/
+!/assets/pokemon/stormfang/
+!/assets/pokemon/stormray/
+!/assets/pokemon/stormwolf/
+!/assets/pokemon/strawcaw/
+!/assets/pokemon/surgemouse/
+!/assets/pokemon/tapwren/
+!/assets/pokemon/terracot/
+!/assets/pokemon/terrarch/
+!/assets/pokemon/thornbeetle/
+!/assets/pokemon/thundrel/
+!/assets/pokemon/tinbeetle/
+!/assets/pokemon/umbrellow/
+!/assets/pokemon/voltfinch/
+/assets/pokemon/SPRITECOLLAB_LICENSE.md
+
+# Effect atlases whose licences do not allow redistribution (see assets/ASSETS.md).
+/assets/effects/layered/spell_atlas.png*
+/assets/effects/layered/hit_atlas.png*
+/assets/effects/layered/status_atlas.png*
+
+# Locally recorded move gallery clips; they show the restricted sprites.
+/tools/cloudflare/move-gallery/clips/
+/tools/cloudflare/move-gallery/examples/
+
+# Local allowed_signers file for the drain endpoint.
+/tools/ci/deploy_signers
 
 # Local research cache; includes third-party sprites and portraits.
 .asset-cache/
 
-# Wrangler local account and deployment cache
-.wrangler/
+__pycache__/
+node_modules/

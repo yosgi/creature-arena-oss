@@ -1,5 +1,6 @@
 """Add the standalone adventure page to an already packaged production site."""
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -26,7 +27,7 @@ def package(site, ws_url):
         shutil.copy2(source, target)
     for i,region in enumerate(MAPS):
         (out/f'region-{i}.json').write_text(json.dumps(region,ensure_ascii=False))
-    # build：这份客户端的构建号（ARENA_SOURCE_COMMIT，和 EC2 上的 .deploy_commit 是同一个提交），见 build_id.py。
+    # build：这份客户端的构建号（ARENA_SOURCE_COMMIT，和服务器上的 .deploy_commit 是同一个提交），见 build_id.py。
     info = dict(roomUrl=ws_url, partners=PARTNERS, field=WORLD, sprites=sprites,
                 build=client_build(FILES))
     (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
@@ -42,4 +43,4 @@ def package(site, ws_url):
 
 
 if __name__ == '__main__':
-    package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv)>2 else 'wss://arena-api.example.com/ws')
+    package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv)>2 else os.environ.get('PROLOGUE_WS_URL') or 'ws://localhost:8081/ws')

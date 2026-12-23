@@ -2,7 +2,7 @@
 
 > 2026-10-23：现行版本由 `data/pve_encounters.json.procedural` 按对局种子生成敌队、战术画像和开局场地。下文的模板阵容与旧胜率表是此前固定模板的基线，不再代表玩家实际遇到的阵容。模板现在只提供 NPC 身份、抽取权重与席位加成。完整现行规则见 [随机遭遇生成](procedural_pve.md)。
 >
-> 2026-10-29：合作困难模板 `psychic_ward` 的 `coop_seat_bonus` 降为 HP×1.05 攻×1.05，`dojo_rush`、`toxic_alley` 与普通档 `mind_games` 的合作加成降为 1.0。合作另有专用的画像和稀有度权重（`procedural.mode_overrides.coop`），见 [合作难度调整](balance_coop_difficulty_2026_10_29.md)。下文第 2 节表格里的合作加成是调整前的值。
+> 2026-10-29：合作困难模板 `psychic_ward` 的 `coop_seat_bonus` 降为 HP×1.05 攻×1.05，`dojo_rush`、`toxic_alley` 与普通档 `mind_games` 的合作加成降为 1.0。合作另有专用的画像和稀有度权重（`procedural.mode_overrides.coop`），见 合作难度调整。下文第 2 节表格里的合作加成是调整前的值。
 
 更新：2026-10-21。接口以 [v6 契约](v6_contract.md) 第 2、3 节为准，产品规则见 [随机 AI 挑战与孵蛋交接](egg_hatching_progression.md) 第 1、4 节。本文记录 `data/pve_encounters.json` 的模板、校验规则、平衡方法与实测结果。
 

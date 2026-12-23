@@ -4411,8 +4411,11 @@ func _draw_ultimate_clones(ci: CanvasItem) -> void:
 				var at := pouch.lerp(focus - Vector2(0.0, 13.0), launch * 0.82)
 				at += axis.orthogonal() * sin(PI * launch) * 25.0 - Vector2(0.0, sin(PI * launch) * 16.0)
 				var alpha := smoothstep(0.04, 0.27, phase) * (1.0 - smoothstep(1.02, 1.28, phase))
-				var tex := preload("res://assets/pokemon/kangaskhan/Attack-Anim.png")
-				ci.draw_texture_rect_region(tex, Rect2(at - Vector2(9, 7.5), Vector2(18, 15)), Rect2(33, 41, 6, 5), Color(1.0, 1.0, 1.0, alpha))
+				# Loaded at run time: the sprite is part of the optional art package.
+				var tex_path := "res://assets/pokemon/kangaskhan/Attack-Anim.png"
+				var tex: Texture2D = load(tex_path) if ResourceLoader.exists(tex_path) else null
+				if tex != null:
+					ci.draw_texture_rect_region(tex, Rect2(at - Vector2(9, 7.5), Vector2(18, 15)), Rect2(33, 41, 6, 5), Color(1.0, 1.0, 1.0, alpha))
 				if launch > 0.24:
 					ci.draw_line(at, at - axis * 15.0, Color("c9efff", alpha * 0.7), 2.0, true)
 			continue

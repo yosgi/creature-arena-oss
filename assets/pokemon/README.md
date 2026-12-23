@@ -1,5 +1,11 @@
-# 本地角色参考图
+# Creature sprites
 
-此目录含第一世代全国图鉴 001–151 个形态的八方向动画，供个人原型使用。新增形态来自本地 SpriteCollab 快照 `f31f25893fe2358e73bc9582f2de9a445ddaa9ad` 的默认形态目录，各形态的 `credits.txt` 保留原始作者记录。网页导出会包含这些角色动画。完整来源与使用限制见 [素材清单](../ASSETS.md)。
+This directory tracks only the 55 original creatures of the project. Each has a `credits.txt` that names the generator script, and an `AnimData.xml` in the SpriteCollab format.
 
-动画动作并非每只都有 `Pain` / `HitGround`。读取器会优先用原动作，再用 `Hurt` / `Faint`，没有倒地动作时用 `Sleep` 定格后淡出；大针蜂没有独立 `Idle` 时使用 `Walk`。各目录只收录运行需要的 PNG，`AnimData.xml` 仍保留原始元数据。
+The Pokémon species are part of a separate art package and are ignored by Git. Install them from the repository root:
+
+```sh
+python3 tools/install_art.py <path-or-repository-url>
+```
+
+Sprite sheets have eight rows, one per direction. Frame sizes and counts differ between species, so always read them from `AnimData.xml`. Not every species has `Pain` or `HitGround`; the loader falls back to `Hurt`, `Faint` and finally `Sleep`. See [the asset inventory](../ASSETS.md) for sources.

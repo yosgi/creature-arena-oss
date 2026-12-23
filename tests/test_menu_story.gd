@@ -17,8 +17,8 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _init() -> void:
-	var pages: String = MenuScreen.story_url_script("https://creature-arena.pages.dev")
-	_check(pages.contains("\"https://creature-arena.pages.dev/prologue/\""), "absolute prologue url from origin")
+	var pages: String = MenuScreen.story_url_script("https://game.example.com")
+	_check(pages.contains("\"https://game.example.com/prologue/\""), "absolute prologue url from origin")
 	_check(pages.contains("window.location.assign(u)") and pages.contains("window.open(u,'_blank'"), "same origin assigns, other origin opens a tab")
 	_check(MenuScreen.story_url_script("https://x.test/").contains("\"https://x.test/prologue/\""), "trailing slash trimmed")
 	_check(MenuScreen.story_url_script("") == "window.location.assign('prologue/')", "empty origin falls back to relative")

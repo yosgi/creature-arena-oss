@@ -92,6 +92,7 @@ final class Controllers {
     let hid = GenericPads()
     private var slots: [GCController?] = []
     private var last: [[Double]?] = []
+    var site = ""
     private var timer: Timer?
     private weak var page: WKWebView?
     func attach(_ view: WKWebView) {
@@ -103,7 +104,7 @@ final class Controllers {
     func reset() { last = [] }
     private func poll() {
         guard let view = page else {return}
-        guard NSApp.isActive, view.window?.isKeyWindow == true, (view.url?.host == "creature-arena.pages.dev" || view.url?.absoluteString.hasPrefix("http://127.0.0.1:18774/") == true) else {
+        guard NSApp.isActive, view.window?.isKeyWindow == true, ((!site.isEmpty && view.url?.absoluteString.hasPrefix(site + "/") == true) || view.url?.absoluteString.hasPrefix("http://127.0.0.1:18774/") == true) else {
             if hid.active { hid.active = false; hid.states = hid.states.map { _ in PadState() } }
             send([],to:view)
             return

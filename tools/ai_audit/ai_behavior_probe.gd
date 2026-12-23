@@ -2,7 +2,7 @@ extends SceneTree
 
 # AI 行为审计探针（只读，不改战斗逻辑）：用固定种子的 BattleSim 跑一批对局，逐 tick 采样单位状态，
 # 统计"该出手却不出手 / 技能后长时间不攻击 / 抖动 / 卡住 / 无效技能 / 残血不换人不开盾 / 伙伴抢位"等指标，
-# 按宝可梦形态与招式分组写成 JSON，交给 summarize.py 出表。报告见 docs/ai_behavior_audit_2026_10_29.md。
+# 按宝可梦形态与招式分组写成 JSON，交给 summarize.py 出表。
 #
 # 用法（带超时）：
 #   perl -e 'alarm 900; exec @ARGV' godot --headless --path . -s res://tools/ai_audit/ai_behavior_probe.gd \

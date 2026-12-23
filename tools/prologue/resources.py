@@ -16,6 +16,8 @@ for atlas in ('world-houses.png','world-landscape.png'):
     FILES['/'+atlas]=ROOT/'web'/atlas
 for track in ['menu','battle','battle_hard']:
     FILES['/'+track+'.mp3']=ASSETS/'audio/music'/(track+'.mp3')
+if not (ASSETS/'pokemon/pikachu/AnimData.xml').is_file():
+    raise RuntimeError('The story adventure needs the optional art package. Run: python3 tools/install_art.py <path-or-url>')
 BUNDLE=ROOT.parent.parent/'build/prologue-battle'
 for ext in ['html','js','wasm','pck','audio.worklet.js','audio.position.worklet.js']:
     FILES['/arena/index.'+ext]=BUNDLE/('index.'+ext)

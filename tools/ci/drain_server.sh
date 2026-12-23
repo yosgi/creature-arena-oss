@@ -4,8 +4,8 @@
 #                                       active_matches == 0 后返回 0；超过 DRAIN_TIMEOUT 秒则 undrain 并失败退出（不中断比赛）。
 #   tools/ci/drain_server.sh undrain    签名调用 undrain（部署失败、旧进程仍在排空时恢复开房）。
 # 环境变量：
-#   EC2_DEPLOY_SSH_KEY   必填，CI 的 Ed25519 私钥（与 EC2 部署共用同一 Actions secret）
-#   DRAIN_BASE_URL       默认 https://arena-api.example.com
+#   DRAIN_SSH_KEY   必填，CI 的 Ed25519 私钥（公钥须在 deploy_signers 中）
+#   DRAIN_BASE_URL       默认 http://localhost:8080
 #   DRAIN_TIMEOUT        默认 1800（秒）：等待对局结束（或旧版服务端房间清空）的上限
 #   DRAIN_POLL_INTERVAL  默认 15（秒）
 #   DRAIN_SEND_ATTEMPTS  默认 6：单次 drain / undrain 请求遇 429 / 5xx / 网络错误时的最多尝试次数
@@ -23,7 +23,7 @@ if [[ "$action" != drain && "$action" != undrain ]]; then
 fi
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 signers=${DEPLOY_SIGNERS:-$here/deploy_signers}
-base=${DRAIN_BASE_URL:-https://arena-api.example.com}
+base=${DRAIN_BASE_URL:-http://localhost:8080}
 base=${base%/}
 timeout=${DRAIN_TIMEOUT:-1800}
 interval=${DRAIN_POLL_INTERVAL:-15}
@@ -33,10 +33,10 @@ if [[ ! -s "$signers" ]]; then
   echo "drain: $signers is missing or empty." >&2
   echo "drain: add the CI public key as one line:" >&2
   echo '  creature-arena-ci namespaces="creature-arena-drain" ssh-ed25519 AAAA... creature-arena-ci' >&2
-  echo "drain: see docs/continuous_deployment.md (deploy_signers). Deployment stopped before touching the server." >&2
+  echo "drain: see docs/server_runbook.md (deploy_signers). Deployment stopped before touching the server." >&2
   exit 1
 fi
-: "${EC2_DEPLOY_SSH_KEY:?Set the EC2_DEPLOY_SSH_KEY Actions secret}"
+: "${DRAIN_SSH_KEY:?Set the DRAIN_SSH_KEY}"
 
 scratch=$(mktemp -d)
 drained=false
@@ -54,13 +54,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-printf '%s\n' "$EC2_DEPLOY_SSH_KEY" > "$scratch/key"
+printf '%s\n' "$DRAIN_SSH_KEY" > "$scratch/key"
 chmod 600 "$scratch/key"
 
 # 预检：私钥对应的公钥必须在 deploy_signers 中（否则服务端只会回 401，原因不透明）
 pub=$(ssh-keygen -y -f "$scratch/key" | awk '{print $2}')
 if ! awk '{for (i = 1; i <= NF; i++) print $i}' "$signers" | grep -qxF "$pub"; then
-  echo "drain: the EC2_DEPLOY_SSH_KEY public key is not listed in $signers" >&2
+  echo "drain: the DRAIN_SSH_KEY public key is not listed in $signers" >&2
   exit 1
 fi
 

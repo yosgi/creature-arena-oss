@@ -20,6 +20,8 @@
 - 自我强化在身上出属性色法阵；削弱对手按状态区分：睡眠为暗色漩涡，麻痹为金色火花，中毒为紫色毒云，灼伤为小火爆，其余能力下降为暗色法阵；地面与岩石系削弱用碎石。
 - 治疗命中为金色光柱；守住与防守类只在命中时出属性色护盾。
 
+**公开仓库只包含 `foozle_atlas.png`（CC0）。** `spell_atlas.png`、`hit_atlas.png`、`status_atlas.png` 的授权不允许或未明确允许再分发，因此不在仓库里；缺失时自动使用矢量绘制。自行取得素材后放进 `assets/effects/layered/` 即可启用。
+
 素材来源：
 
 - [Foozle Pixel Magic Effects](https://foozlecc.itch.io/pixel-magic-sprite-effects)，CC0。10 组 64×64 动画已合为一个游戏图集。
@@ -27,7 +29,7 @@
 - 第三套 WsT 付费素材尚未购买，因此本次未纳入。
 - 中性命中图集 `hit_atlas.png`（一般、格斗、钢系接触攻击，绘制时按属性染色）由下面两套素材转为灰度后合成，64×64 一格：
   - [SpritePilot 免费素材](https://spritepilot.com/free-game-assets)，CC0 1.0；包内 README 声明由程序逐像素绘制、非 AI 生成。用于命中火花 `hit_spark`、暴击 `hit_crit`。
-  - [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx)，The Cooked Works 授权：可在游戏中修改、组合并随游戏发布；禁止单独转售、再分发或上传到素材站、仓库；作者声明制作时借助生成式 AI 编写绘制代码。用于斩击 `hit_slash`、重击地裂 `hit_heavy`、落地扬尘 `dust_land`。仓库为私有，只包含合成后的灰度图集；不得从本项目抽取图集作为独立素材再分发。
+  - [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx)，The Cooked Works 授权：可在游戏中修改、组合并随游戏发布；禁止单独转售、再分发或上传到素材站、仓库；作者声明制作时借助生成式 AI 编写绘制代码。用于斩击 `hit_slash`、重击地裂 `hit_heavy`、落地扬尘 `dust_land`。不得从本项目抽取图集作为独立素材再分发。
 
 - 状态图集 `status_atlas.png`（灼伤、中毒、睡眠、眩晕、能力提升、能力下降各一行，64×64 一格，共 1024×384）来自同一套 [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx) 的 status 动画，授权同上。由 `tools/vfx/build_status_atlas.py <解压后的 Pixel 目录> --catalog assets/effects/layered/catalog.json` 把 128 格最近邻缩成 64 格（源图为 4 像素一块，缩小无损、颜色不变）并写回 `status_*` 目录行；脚本不内嵌素材，原始 PNG 与 ZIP 不进仓库。
 

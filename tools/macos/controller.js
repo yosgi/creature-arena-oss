@@ -1,6 +1,6 @@
 // Top document only. The couch host forwards input to each seat itself.
 (() => {
-  if (location.origin !== 'http://127.0.0.1:18774' && (location.origin !== 'https://creature-arena.pages.dev' || !location.pathname.startsWith('/prologue/'))) return
+  if (location.origin !== 'http://127.0.0.1:18774' && (location.origin !== 'ADVENTURE_ORIGIN' || !location.pathname.startsWith('/prologue/'))) return
   const webPads = navigator.getGamepads?.bind(navigator)
   let native = []
   const devices = () => {

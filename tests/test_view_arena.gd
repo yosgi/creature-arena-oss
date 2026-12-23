@@ -120,6 +120,14 @@ func _check(cond: bool, msg: String) -> void:
 		failures.append(msg)
 
 
+# For sprites from the optional effect atlases (assets/ASSETS.md); skipped when an atlas is not installed.
+func _check_atlas(cond: bool, msg: String) -> void:
+	for path in AssetVfx.SHEETS.values():
+		if not ResourceLoader.exists(path):
+			return
+	_check(cond, msg)
+
+
 func _test_large_sprite_sizing() -> void:
 	var lib := SpriteLibrary.new()
 	var v := UnitView.new()
@@ -335,21 +343,21 @@ func _test_ultimate_layers() -> void:
 			var r := _ult_round(view, str(pattern))
 			var fam := str(r["family"])
 			if low:
-				_check(int(r["tele"]) == 1, "%s %s: telegraph keeps only the floor circle (%d)" % [tag, pattern, r["tele"]])
-				_check(int(r["resolve"]) == 1, "%s %s: resolve plays one impact sprite (%d)" % [tag, pattern, r["resolve"]])
+				_check_atlas(int(r["tele"]) == 1, "%s %s: telegraph keeps only the floor circle (%d)" % [tag, pattern, r["tele"]])
+				_check_atlas(int(r["resolve"]) == 1, "%s %s: resolve plays one impact sprite (%d)" % [tag, pattern, r["resolve"]])
 				_check(float(r["shake"]) == 0.0 and float(r["flash"]) == 0.0, "%s %s: no shake / flash" % [tag, pattern])
 				_check(float(r["stop"]) == 0.0, "%s %s: no hit-stop" % [tag, pattern])
 				_check(int(r["pulse"]) <= 1, "%s %s: pulse plays at most one sprite (%d)" % [tag, pattern, r["pulse"]])
 				_check(float(r["pulse_shake"]) == 0.0, "%s %s: pulse does not shake" % [tag, pattern])
 				continue
-			_check(int(r["tele"]) >= 1, "%s %s: telegraph charge sprite (%d)" % [tag, pattern, r["tele"]])
+			_check_atlas(int(r["tele"]) >= 1, "%s %s: telegraph charge sprite (%d)" % [tag, pattern, r["tele"]])
 			if pattern == "quake":
-				_check(int(r["resolve"]) >= 1, "full quake: take-off dust")
+				_check_atlas(int(r["resolve"]) >= 1, "full quake: take-off dust")
 			else:
-				_check(int(r["resolve"]) >= 2, "%s %s: resolve layers >= 2 sprites (%d)" % [tag, pattern, r["resolve"]])
+				_check_atlas(int(r["resolve"]) >= 2, "%s %s: resolve layers >= 2 sprites (%d)" % [tag, pattern, r["resolve"]])
 				_check(float(r["flash"]) > 0.0, "%s %s: resolve flashes" % [tag, pattern])
 			if pattern != "orbit":
-				_check(int(r["pulse"]) >= 2, "%s %s: pulse layers >= 2 sprites (%d)" % [tag, pattern, r["pulse"]])
+				_check_atlas(int(r["pulse"]) >= 2, "%s %s: pulse layers >= 2 sprites (%d)" % [tag, pattern, r["pulse"]])
 			if fam in ["heal", "guard"]:
 				_check(float(r["shake"]) == 0.0, "%s %s: defensive ultimate does not shake" % [tag, pattern])
 				var fc: Color = r["flash_color"]
@@ -1560,7 +1568,7 @@ func _test_status_sprites() -> void:
 			assets += 1
 			if str(cases[sid]) != "" and (e["frames"] as Dictionary)["regions"] == AssetVfx.frames(str(cases[sid]))["regions"]:
 				hit = true
-		if str(cases[sid]) == "":
+		if str(cases[sid]) == "" or AssetVfx.frames(str(cases[sid])).is_empty():
 			_check(assets == 0, "%s keeps its vector apply burst (assets %d)" % [sid, assets])
 		else:
 			_check(hit and assets == 1, "%s apply plays one %s sprite (assets %d)" % [sid, cases[sid], assets])
@@ -1590,7 +1598,7 @@ func _test_status_sprites() -> void:
 	for e in view.get_pixel_effect_layer()._effects:
 		if int(e["kind"]) == EffectLayer.Kind.ASSET:
 			low_assets.append(e)
-	_check(low_assets.size() == 1 and float(low_assets[0]["life"]) <= 1.1, "low effects: apply sprite is a single finite one-shot")
+	_check_atlas(low_assets.size() == 1 and float(low_assets[0]["life"]) <= 1.1, "low effects: apply sprite is a single finite one-shot")
 	for i in 3:
 		_tick_view(view, DT)
 		await process_frame
@@ -1872,7 +1880,7 @@ func _test_combat_circle_cues() -> void:
 	floor.clear()
 	view.handle_event({"type": "signature_telegraph", "unit_id": "player_0", "move_id": "thunderbolt",
 		"telegraph_id": "ritual_test", "side": "player", "windup": 0.7, "center": Vector2(240, 240)})
-	_check(floor._effects.any(func(e): return e["kind"] == EffectLayer.Kind.ASSET and e["pos"] == feet),
+	_check_atlas(floor._effects.any(func(e): return e["kind"] == EffectLayer.Kind.ASSET and e["pos"] == feet),
 		"an ultimate still lays a spell circle under the caster")
 	view.free()
 	await process_frame
@@ -2112,7 +2120,7 @@ func _test_scene_moments() -> void:
 		_check(view.get_terrain_renderer().get_terrain() == "lava" and view.get_terrain_renderer().is_transitioning(), tag + " terrain: lava wipe")
 		_check(fx.has_kind(EffectLayer.Kind.RING), tag + " terrain: burst ring at the caster")
 		_check(not fx.has_kind(EffectLayer.Kind.FIELD_WAVE), tag + " terrain: no second, out-of-sync field wave")
-		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " terrain: summoning circle only in full effects")
+		_check_atlas(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " terrain: summoning circle only in full effects")
 		total += _effect_total(view)
 		_tick_view(view, DT)
 		_check(bool(view.get_terrain_renderer().ambient) != low, tag + " terrain: ambient sparks follow effect density")
@@ -2123,19 +2131,19 @@ func _test_scene_moments() -> void:
 		var bid: String = str(b["id"])
 		_pump(sim, view, 45)
 		_check(str(view.get_barrel_state(bid).get("state", "")) == "landed", tag + " barrel: landed")
-		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel: landing dust ring only in full effects")
+		_check_atlas(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel: landing dust ring only in full effects")
 		total += _effect_total(view)
 		_clear_layers(view)
 		sim.damage_barrel(bid, 12, "player", "player_0")
 		_drain(sim, view)
 		_check(fx.has_kind(EffectLayer.Kind.SPARKS), tag + " barrel hit: sparks")
-		_check(pfx.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel hit: hit star only in full effects")
+		_check_atlas(pfx.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel hit: hit star only in full effects")
 		total += _effect_total(view)
 		_clear_layers(view)
 		sim.damage_barrel(bid, 999, "player", "player_0")
 		_drain(sim, view)
 		_check(fx.has_kind(EffectLayer.Kind.DEBRIS), tag + " barrel break: planks")
-		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel break: flattened shockwave only in full effects")
+		_check_atlas(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " barrel break: flattened shockwave only in full effects")
 		total += _effect_total(view)
 		# 伙伴：伙伴色精灵球 + 召唤法阵（全特效，精灵等开球）；回收走伙伴色回收剪影
 		_clear_layers(view)
@@ -2143,7 +2151,7 @@ func _test_scene_moments() -> void:
 		_drain(sim, view)
 		var pv = view.get_unit_view("player_2")
 		_check(fx.has_kind(EffectLayer.Kind.BALL_ENTER) != low, tag + " partner: ball arc only in full effects")
-		_check(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " partner: landing dust only in full effects")
+		_check_atlas(ga.has_kind(EffectLayer.Kind.ASSET) != low, tag + " partner: landing dust only in full effects")
 		_check((pv.enter_hold > 0.0) != low, tag + " partner: hidden until the ball opens (full only)")
 		var balls: Array = []
 		for e in (fx.get("_effects") as Array):

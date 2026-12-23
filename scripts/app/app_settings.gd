@@ -129,6 +129,16 @@ static func cmdline_value(args: PackedStringArray, arg_name: String) -> String:
 
 # 读取 data/client_config.json 的 api_base_url；缺失或解析失败为 ""。
 static func configured_api_base_url() -> String:
+	return _client_config_value("api_base_url")
+
+
+# Site that hosts /prologue/ and /move-gallery/, used when the desktop app opens a browser.
+static func configured_site_url() -> String:
+	var url := _client_config_value("site_url").trim_suffix("/")
+	return url if url != "" else DESKTOP_DEFAULT_SERVER
+
+
+static func _client_config_value(key: String) -> String:
 	var text := FileAccess.get_file_as_string(CLIENT_CONFIG_PATH)
 	if text.is_empty():
 		return ""
@@ -136,7 +146,7 @@ static func configured_api_base_url() -> String:
 	if not parsed is Dictionary:
 		return ""
 	var d: Dictionary = parsed
-	return str(d.get("api_base_url", "")).strip_edges()
+	return str(d.get(key, "")).strip_edges()
 
 
 # 服务器地址：--server 覆盖 > client_config.api_base_url > Web 版 location.origin > 桌面默认 localhost:8080；去掉末尾斜杠。

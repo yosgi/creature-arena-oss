@@ -1,12 +1,12 @@
 """服务端和客户端共用的「构建号」：两边不一样时客户端自己刷新（评审 C1）。
 
 为什么要有：协议跟着代码改（比如钓线从列表改成字典），已经开着的旧页面在服务端重启后会自动重连，
-继续跑旧的 JS，碰到新格式就卡死。部署顺序又是先 EC2 再 Pages，那段时间里新打开的页面也是旧 JS。
+继续跑旧的 JS，碰到新格式就卡死。部署顺序又是先服务端再网页，那段时间里新打开的页面也是旧 JS。
 所以服务端在入房回包里带上自己的构建号，客户端拿自己的比，不一样就刷新（见 web/build.js）。
 
 来源（两边按同样的规则取，结果才对得上）：
 - 服务端（server_build）：环境变量 PROLOGUE_BUILD_ID → 部署时写下的 <仓库>/.deploy_commit
-  （tools/ci/receive_server_deploy.sh 写的提交号）→ 本地开发的兜底。
+  （部署脚本写的提交号）→ 本地开发的兜底。
 - Pages 上的客户端（client_build，package_web.py 写进 info.json）：环境变量 ARENA_SOURCE_COMMIT
   （tools/cloudflare/build.sh 给的提交号）→ 兜底。
 - 本地开发（server.py 直接发文件和 info.json）：客户端的构建号就是服务端的，永远一致，不会刷新循环。

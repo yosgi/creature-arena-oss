@@ -63,10 +63,11 @@
 
 成长组与基础经验取自 [PokéAPI 物种数据](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon_species.csv) 和 [基础经验表](https://github.com/PokeAPI/pokeapi/blob/master/data/v2/csv/pokemon.csv)。
 
-## 发布与运行方式
+## 线上房间服务
 
-推送 main 后原工作流会运行测试，构建主游戏和自由探索，排空现有战斗，再发布服务端和 Pages。探索房间使用 `wss://arena-api.example.com/ws`。服务端首次收到兼容旧版的 `prologue` 握手时用系统 Python 3 启动 `worker.py`，通过管道传递房间消息。线上只用 Python 标准库和服务器已有的 Godot，无需开新端口。开发机的 aiohttp 服务和局域网功能可选。
+房间服务端（`server/server_main.gd`）收到 `prologue` 握手时用系统 Python 3 启动 `worker.py`，通过管道传递房间消息，只用 Python 标准库和 Godot，无需开新端口。静态网页包由 `package_web.py` 生成，房间地址用环境变量 `PROLOGUE_WS_URL` 指定，默认 `ws://localhost:8081/ws`。开发机的 aiohttp 服务和局域网功能可选。
 
+本部分依赖可选美术包，先在仓库根目录运行 `python3 tools/install_art.py <路径或地址>`。
 
 ## 本机运行
 

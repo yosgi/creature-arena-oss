@@ -40,6 +40,20 @@ else
   [[ $group == nonserver ]] && server=()
 fi
 
+# These suites check real sprites from the optional art package (tools/install_art.py).
+# Skip them when it is not installed, so a plain checkout can still be tested.
+needs_art=" test_combat_expression test_johto_chikorita test_johto_chinchou test_johto_cleffa test_johto_crobat \
+  test_johto_cyndaquil test_johto_hoothoot test_johto_igglybuff test_johto_ledyba test_johto_pichu \
+  test_johto_roster_audit test_johto_sentret test_johto_spinarak test_johto_togepi test_johto_totodile \
+  test_progress_ui test_roster_100 test_roster_151 test_view_arena "
+if [[ ! -f assets/pokemon/pikachu/AnimData.xml && ${#nonserver[@]} -gt 0 ]]; then
+  kept=()
+  for t in "${nonserver[@]}"; do
+    if [[ "$needs_art" == *" $(basename "$t" .gd) "* ]]; then echo "SKIP $t (art package not installed)"; else kept+=("$t"); fi
+  done
+  nonserver=(${kept[@]+"${kept[@]}"})
+fi
+
 if [[ ${SKIP_IMPORT:-0} != 1 ]]; then
   # 全新检出没有 .godot 缓存：先导入一次，否则 class_name / 资源加载会报错
   echo "Importing project..."

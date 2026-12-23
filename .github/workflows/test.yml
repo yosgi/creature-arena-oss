@@ -1,10 +1,12 @@
 name: Tests
 
-# PR 到 main 时运行；推送 main 时由 deploy.yml 以 workflow_call 调用，测试通过才部署（见 docs/continuous_deployment.md）
+# Set the repository variable ART_REPO_URL to run the tests with the optional art package.
 on:
   pull_request:
     branches: [main]
-  workflow_call:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,6 +36,12 @@ jobs:
 
       - name: Install official Godot 4.7.2 (editor only)
         run: bash tools/ci/install_godot_linux.sh --editor-only
+
+      - name: Install optional art package
+        if: vars.ART_REPO_URL != ''
+        env:
+          ART_REPO_URL: ${{ vars.ART_REPO_URL }}
+        run: python3 tools/install_art.py "$ART_REPO_URL"
 
       - name: Run tests
         env:

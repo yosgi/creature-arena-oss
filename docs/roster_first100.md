@@ -1,6 +1,6 @@
 # 全国图鉴前 100 个编号：内容接入说明
 
-更新：2026-10-20。本地内容基线，尚未部署。后续产品工作见 [单人进度与 2v2 交接](progression_2v2_handoff.md)。
+更新：2026-10-20。本地内容基线，尚未部署。后续产品工作见 单人进度与 2v2 交接。
 
 ## 已接入
 
@@ -12,7 +12,7 @@
 
 ## 数据来源与更新
 
-编号、进化关系、双语名称、基础属性取自 [PokéAPI 数据仓库](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) 的 `pokemon_species.csv`、`pokemon_species_names.csv`、`pokemon.csv`、`pokemon_types.csv` 和 `pokemon_stats.csv`；角色参考图取自 [PMD SpriteCollab 快照](https://github.com/PMDCollab/SpriteCollab/tree/f31f25893fe2358e73bc9582f2de9a445ddaa9ad) 默认形态目录。各形态作者与许可见本地 `credits.txt` 和 [素材清单](../assets/ASSETS.md)。此项目按所有者要求作为个人原型使用，不代表取得官方宝可梦形象的授权。
+编号、进化关系、双语名称、基础属性取自 [PokéAPI 数据仓库](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv) 的 `pokemon_species.csv`、`pokemon_species_names.csv`、`pokemon.csv`、`pokemon_types.csv` 和 `pokemon_stats.csv`；角色参考图取自 [PMD SpriteCollab 快照](https://github.com/PMDCollab/SpriteCollab/tree/f31f25893fe2358e73bc9582f2de9a445ddaa9ad) 默认形态目录。各形态作者与许可见本地 `credits.txt` 和 [素材清单](../assets/ASSETS.md)。本项目不代表取得官方宝可梦形象的授权。
 
 ## Claude 接手时的边界
 

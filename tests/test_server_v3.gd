@@ -941,7 +941,7 @@ func _run_drain_script(action: String, key_file: String, signers: String, timeou
 	var dir := ProjectSettings.globalize_path(KEY_DIR)
 	var log_file := dir.path_join("drain_%d.log" % Time.get_ticks_usec())
 	var script := ProjectSettings.globalize_path("res://tools/ci/drain_server.sh")
-	var cmd := "export EC2_DEPLOY_SSH_KEY=\"$(cat \"$1\")\" DRAIN_BASE_URL=\"$2\" DEPLOY_SIGNERS=\"$3\" DRAIN_TIMEOUT=\"$4\" DRAIN_POLL_INTERVAL=1 DRAIN_SEND_ATTEMPTS=\"$8\"; exec bash \"$5\" \"$6\" > \"$7\" 2>&1"
+	var cmd := "export DRAIN_SSH_KEY=\"$(cat \"$1\")\" DRAIN_BASE_URL=\"$2\" DEPLOY_SIGNERS=\"$3\" DRAIN_TIMEOUT=\"$4\" DRAIN_POLL_INTERVAL=1 DRAIN_SEND_ATTEMPTS=\"$8\"; exec bash \"$5\" \"$6\" > \"$7\" 2>&1"
 	var pid := OS.create_process("/bin/sh", ["-c", cmd, "sh", key_file, base_url if not base_url.is_empty() else "http://127.0.0.1:%d" % HTTP_S, signers, str(timeout_s), script, action, log_file, str(attempts)])
 	if pid <= 0:
 		return {"code": -1, "output": "spawn failed"}

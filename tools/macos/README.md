@@ -12,6 +12,8 @@
 bash tools/macos/build.sh
 ```
 
+线上冒险的地址用环境变量 `ADVENTURE_SITE` 指定（须以 `/prologue/` 结尾），默认 `http://127.0.0.1:8080/prologue/`。非本机地址请使用 https。主菜单打开浏览器时使用 `data/client_config.json` 的 `site_url`。
+
 默认读取 Godot 用户模板目录中的 `macos.zip`。可设 `MACOS_TEMPLATE` 指向已下载的同版本模板。脚本只在临时项目中开启 Apple 芯片所需的 ETC2/ASTC 选项，保留 Web 导出设置。构建使用当前工作目录里的游戏代码。文件名中的提交号表示基线，默认使用 HEAD。
 
 输出在 `build/macos/<提交号>-<构建时间>/`。可直接运行 .app 或解压 ZIP 后使用。构建采用本机临时签名，没有 Developer ID 签名或公证。通过互联网传到其他 Mac 时系统可能阻止打开。

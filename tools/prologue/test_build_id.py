@@ -50,8 +50,6 @@ class Sources(unittest.TestCase):
     def test_build_script_stamps_the_commit(self):
         script = (Path(__file__).resolve().parents[1] / 'cloudflare' / 'build.sh').read_text()
         self.assertIn('ARENA_SOURCE_COMMIT="$source_commit" python3 tools/prologue/package_web.py', script)
-        deploy = (Path(__file__).resolve().parents[1] / 'ci' / 'receive_server_deploy.sh').read_text()
-        self.assertIn('.deploy_commit', deploy)
 
 
 class JoinPacket(unittest.IsolatedAsyncioTestCase):

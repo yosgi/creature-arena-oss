@@ -1,48 +1,62 @@
-# 素材清单
+# Asset inventory
 
-本次收集日期：2026-10-20。项目内包含 CC0 场景与特效，以及供个人原型使用的《宝可梦不可思议迷宫》角色参考素材。角色动画也会进入公开网页导出。
+This file records where every asset comes from. Licence terms are summarised in [ASSET_LICENSES.md](../ASSET_LICENSES.md). The MIT licence does not cover assets.
 
-| 位置 | 内容 | 作者 / 来源 | 使用条件 |
+## Images
+
+| Location | Content | Author / source | Licence |
 | --- | --- | --- | --- |
-| `terrain/*.png`、`../asset_library/catalog/terrain.csv` | 8 张俯视地图图集：草地、森林、城镇、农田、沙地、雪地、冰、水、熔岩等；16、20、32 像素规格 | Shade、Kenney、marionline、Spring Spring、Ogrebane；逐图来源见索引 | CC0；仓库内收录 |
-| `effects/spells/`、`effects/particles/`、`../asset_library/catalog/effects.csv` | 22 张像素技能动画图条、71 张粒子贴图，按属性和用途建立索引 | DevWizard、Kenney；逐图来源见索引 | CC0；仓库内收录 |
-| `effects/pixelated_lightning.png` | 像素电光效果 | 13rice，[Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0；仓库内收录 |
-| `props/barrel.png` | 场上补给木桶像素图条（21×27 一格 × 4：完好 / 裂纹 / 重裂 / 受击白剪影） | 项目原创，`tools/vfx/gen_barrel_sprite.py` 逐像素生成；曾比对 Kenney Roguelike RPG 的木桶格，9×11 像素过小、与土色地面同色，未采用 | 项目自有；仓库内收录 |
-| `audio/*.ogg` | 11 个初版界面、卡牌、命中与木桶音效；映射见 [音效清单](audio/README.md) | Kenney `interface-sounds.zip`、`impact-sounds.zip` | CC0；仓库内收录，尚未接入运行代码 |
-| `pokemon/{mapleling,pinecurl,tapwren,orchardgrub,strawcaw,nestkeeper,capfrog,hollowbadger,cragbadger,russetail,thornbeetle,mistmoth,crimsonhart,emberstag}/` | 第一章 14 个原创伙伴形态的八方向动画（待机、行走、攻击、受击、倒地） | 项目原创，`tools/prologue/art_gen/creatures.py` 用椭球部件程序化渲染生成；只沿用现有角色 `AnimData.xml` 的帧数与时长，不读取、不描摹任何现有角色图。对照表见 `docs/art/chapter1_creatures.png` | 项目自有；仓库内收录 |
-| `pokemon/` | 第一世代全国图鉴 001–151 个形态的八方向动画；每只按需收录运行所需动作 | CHUNSOFT 与 SpriteCollab 投稿者；每只见 `credits.txt`，经 [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) 整理 | 个人原型使用；已收录进仓库与公开网页，见下方来源说明 |
+| `terrain/*.png` | 8 top-down tile atlases, 16, 20 and 32 px | Shade, Kenney, marionline, Spring Spring, Ogrebane. Per-file links: [terrain index](../asset_library/catalog/terrain.csv) | CC0 |
+| `effects/spells/` and the copies in `effects/*.png` | 22 pixel spell strips | DevWizard. Per-file links: [effects index](../asset_library/catalog/effects.csv) | CC0 |
+| `effects/particles/` | 71 particle textures | Kenney, same index | CC0 |
+| `effects/pixelated_lightning.png` | Electric effect | 13rice, [Radial lightning effect](https://opengameart.org/content/radial-lightning-effect) | CC0 |
+| `effects/layered/foozle_atlas.png` | 10 magic animations | [Foozle Pixel Magic Effects](https://foozlecc.itch.io/pixel-magic-sprite-effects) | CC0 |
+| `props/barrel.png` | Supply barrel strip | Project original, `tools/vfx/gen_barrel_sprite.py` | Project |
+| `ui/kenney_fantasy/` | Panel borders | [Kenney Fantasy UI Borders](https://kenney.nl/assets/fantasy-ui-borders) | CC0 |
+| `ui/expedition/` | Two menu badges | Project owner's earlier game, with Kenney CC0 glyphs | Project / CC0 |
+| `pokemon/<original creature>/` | 55 original creatures, listed below | Project original | Project |
+| `../docs/art/*.png` | Contact sheets of the original creatures | Written by the same generators | Project |
+| `../tools/prologue/web/world-houses.png`, `world-landscape.png` | Buildings and landscape for the story adventure | Generated with OpenAI Codex by the project owner, added 2026-12-19 | Project, AI-generated |
 
-## 宝可梦角色素材
+Trainers, buildings, props and creatures' accessories in the story adventure that are not listed here are drawn by code in `tools/prologue/web/*.js`.
 
-丰缘首批公开 22 条进化线，共 42 个形态。动作取自同一 PMD SpriteCollab 本地快照，每个角色目录附带原始 `AnimData.xml` 和 `credits.txt`，按运行所需导入动画。
+## Original creatures
 
-第二世代全国图鉴编号 152–251 共 100 个形态均已接入。每个目录均保留原始 `credits.txt` 与 `AnimData.xml`，只导入实际使用的动作。具体动作回退与来源见 [第二世代接入记录](../docs/johto_roster_rollout.md)。
+Each species is rendered from ellipsoid parts by a script in `tools/prologue/art_gen`. The scripts read frame counts and durations from the `AnimData.xml` of an existing species, and do not read any existing sprite image. Running all five generators reproduces the committed files exactly.
 
-四个初始测试角色均有 `Walk`、`Idle`、`Attack`、`Pain`、`HitGround` 五组动画。第一世代 151 个编号形态已接入；部分没有 `Pain` / `HitGround`，运行时依次使用 `Hurt` / `Faint`，仍无倒地帧时以 `Sleep` 姿态配合淡出。PNG 的 8 行对应 8 个朝向，每行动画帧数可从同目录的 `AnimData.xml` 读取，不能假设所有角色都是同一帧数。另保留 `*-Offsets.png` 和 `*-Shadow.png`，方便后续对齐身体和阴影。实际 `credits.txt` 表明这四组是 **CHUNSOFT 官方原作图**。
+| Generator | Count | Species |
+| --- | --- | --- |
+| `creatures.py` | 14 | capfrog, cragbadger, crimsonhart, emberstag, hollowbadger, mapleling, mistmoth, nestkeeper, orchardgrub, pinecurl, russetail, strawcaw, tapwren, thornbeetle |
+| `chapter2.py` | 8 | alleyhound, clockowl, lanewarden, locoshell, origrane, platcat, steamsnail, tinbeetle |
+| `chapter3.py` | 12 | barkling, dunedelver, dunemole, elderheart, glyphsnake, groveward, heartsprout, mossback, mossmound, stelewyrm, terracot, terrarch |
+| `chapter4.py` | 10 | faceless, hazefox, horolynx, kaleidomoth, lanternshade, lanternwisp, mirrormoth, paperkoi, pendulyn, umbrellow |
+| `chapter5.py` | 11 | cablesnake, glitchling, labmouse, nimbray, stormcrest, stormfang, stormray, stormwolf, surgemouse, thundrel, voltfinch |
 
-SpriteCollab 的 [使用政策](https://github.com/PMDCollab/SpriteCollab#submission-and-use-policy)和 [CC BY-NC 4.0 文本](https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md)说明了社区投稿的非商业与署名条件；它不能替原作权利人授权官方角色图、宝可梦形象或商标。当前根据项目所有者要求，将这些角色用于公开可访问的个人原型；这不表示已取得原作权利人的授权。
+The reference `AnimData.xml` files are in the optional art package, so install it before you run a generator. The scripts also update `data/battle_sprite_silhouettes.json` and the contact sheets.
 
-四个初始角色参考版本：SpriteCollab `d7bec2755646d0ea6ee6027630635b2be62e4788`；其余形态取自 `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`。151 个形态的运行图片已收录在仓库；`tools/fetch_pokemon_reference.sh` 可重取最初 11 个形态。若将来使用社区补绘角色，还应按对应目录的 `credits.txt` 标注作者，并重新核查每项素材的权利。
+## Audio and fonts
 
-## 第一章原创伙伴
+| Location | Source tables | Licence |
+| --- | --- | --- |
+| `audio/` | [audio/README.md](audio/README.md) | CC0, except the leohpaz sounds (**CC BY 4.0**) and the project's own cues |
+| `audio/identity/` | `SOURCES_*.md` in the same directory | CC0 (Kenney) |
+| `audio/moves/` | [audio/moves/README.md](audio/moves/README.md) | CC0 |
+| `audio/music/` | [audio/music/SOURCES.md](audio/music/SOURCES.md) | Three AI-generated tracks from the project owner; two CC0 result cues |
+| `fonts/` | [fonts/README.md](fonts/README.md) | SIL OFL 1.1 |
 
-枫树林、果园坡的 12 个原创物种和 2 个进化形（岩爪獾、炽枫鹿）是本仓库自己生成的原创作品，不属于 SpriteCollab 或任何系列作品素材。
-每个目录的 `credits.txt` 注明生成脚本和借用帧时长的参考角色。改造型、配色或动画后重新运行 `python3 tools/prologue/art_gen/creatures.py`，
-会同时更新图集、`AnimData.xml`、`data/battle_sprite_silhouettes.json` 中对应条目和对照表。
+The leohpaz sounds need credit. The game shows it under Settings, Credits.
 
-## 使用建议
+## Original packs
 
-- 地图图集以 16×16 为主，季节图集为 20×20，独立雪地图集为 32×32。不同套图不要直接混用同一 TileSet 格子大小；可在 Godot 中按整数倍放大，保持像素边缘清晰。
-- 角色原始格子大小不同。导入前按各角色 `AnimData.xml` 的 `FrameWidth`、`FrameHeight` 和帧数切图。
-- `Pain` 可作为命中反馈，`HitGround` 用于倒地；技能效果可以与 `Attack` 同时播放。
+`../asset_library/packs/` keeps the unmodified CC0 source archives. Checksums are in `../asset_library/manifest.json`. See [the library notes](../asset_library/README.md).
 
-## 扩展包
+## Assets that are not included
 
-`assets/effects/spells/` 包含 DevWizard 全部 22 张技能 PNG；`assets/effects/particles/` 有 Kenney 的 71 张 512×512 静态粒子贴图。地图、UI、特效和音效的原始 CC0 包及校验信息见 [扩展素材库](../asset_library/README.md)。
+| Asset | Why | Without it |
+| --- | --- | --- |
+| 293 Pokémon species, national dex 001 to 251 and 42 forms from Hoenn | From [PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab), snapshots `d7bec2755646d0ea6ee6027630635b2be62e4788` and `f31f25893fe2358e73bc9582f2de9a445ddaa9ad`. Every `credits.txt` starts with CHUNSOFT. Community licences do not cover Pokémon characters or official artwork. | The auto-battler shows placeholder figures. The story adventure needs the package. |
+| `effects/layered/hit_atlas.png`, `status_atlas.png` | Contain [Cooked FX Pixel](https://the-cooked-works.itch.io/cooked-fx) frames, whose terms forbid redistribution and repository uploads | Vector effects |
+| `effects/layered/spell_atlas.png` | [reodesuxz Pixel Spell and Magic FX](https://reodesuxz.itch.io/free-pixel-spell-and-magic-fx-sprites-animated-32x32) may be used in games but not redistributed as assets | Vector effects |
+| Move Gallery clips | Recordings of the Pokémon sprites | The gallery shows text only |
 
-## 地形与技能特效索引
-
-- [地形索引](../asset_library/catalog/terrain.csv)：记录每张图的像素尺寸、格子大小、地形类别、来源和裁切注意事项。Kenney Roguelike 图集的格子之间有 1 像素间距，具体见 `terrain/kenney_roguelike_sheet_info.txt`；Ogrebane 图集有边距，应手工裁切。
-- [特效索引](../asset_library/catalog/effects.csv)：记录逐张图片尺寸、技能建议属性、帧尺寸、帧数和来源。`spells/` 是横向动画图条；`particles/` 是单张静态图，应用作 Godot 粒子纹理，不能当作动画帧。
-- 属性分类是本项目的使用建议，并非素材原作者给出的宝可梦技能名称。电系已有电光和火花；毒系、虫系等仍需通过现有可着色特效或后续专用素材补齐。
-- 这些 CC0 图集的画风不完全统一。正式地图应先选定一套主图集，其他套按需要重绘或调色。
+`tools/fetch_pokemon_reference.sh` and `tools/extract_pmd_snapshot.py` can fetch individual species straight from SpriteCollab. Keep each `credits.txt` with its sprites.

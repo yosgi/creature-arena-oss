@@ -1,6 +1,6 @@
 # 手机战斗界面（v5：常驻换人、状态与按招式区分的特效、体型；v4：看得懂的卡牌、2v2 战场可读性；v3：伙伴、进化、木桶、中英文与音效信号）
 
-v5 增量见下方"v5"一节（对应 [接口约定 v5](v5_contract.md) 第 2 节与 [下一轮战斗与手机体验交接](next_combat_mobile_handoff.md) 第 1、2、4.1、5 节）。与 v4 / v3 描述冲突处以 v5 为准；下文 v4"四个普通卡槽"改为"第 1 槽常驻换人 + 3 个随机槽"。图鉴／编队／关卡触摸滑动不属于本层。
+v5 增量见下方"v5"一节（对应 [接口约定 v5](v5_contract.md) 第 2 节与 下一轮战斗与手机体验交接 第 1、2、4.1、5 节）。与 v4 / v3 描述冲突处以 v5 为准；下文 v4"四个普通卡槽"改为"第 1 槽常驻换人 + 3 个随机槽"。图鉴／编队／关卡触摸滑动不属于本层。
 
 ## v5：常驻换人、状态、招式特效、体型
 
@@ -74,7 +74,7 @@ profile = 可组合基元：`cast`（起手 / 蓄力形状）、`travel`（投�
 - 测试：`test_view_arena` 增加 profile 全量实例化（全阶段 × 全 / 低特效）、基元全部实现、同属性轮廓互异、解析与回退、moves_canon 引用齐全、事件驱动表现、状态行层数 / 秒数（主战与伙伴分行）、控制与守住、快照恢复、低特效、暴击、体型；`test_ui_hud` 增加常驻换人（连续两次仍在第 1 槽、ID 不变、扣两次球、冷却 / 无后备原因、不回收）、手牌 x/3、进化 / 伙伴说明、状态条、360×640 两种语言字号；`test_audio_sfx` 增加 v5 映射与节流。
 
 
-更新：2026-10-20。本文记录战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD + 共用的 `scripts/ui/battle_text.gd`、`scripts/ui/team_view.gd`），对应 [单人进度与 2v2 交接](progression_2v2_handoff.md) 的"P0：玩家必须看懂牌"与"P1：四人手机战场可读性"、[接口约定 v4](progression_2v2_contract.md) 第 1 节、[战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[本地化与音效设计](localization_audio_design.md)。v4 增量见下方"v4：卡牌 P0"与"v4：2v2"两节，与 v3 描述冲突处以 v4 为准；1v1 的布局、颜色与交互保持 v3 不变（卡面内容按 P0 重排）。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
+更新：2026-10-20。本文记录战斗表现层（`scripts/view/*` 画面 + `scripts/ui/battle_hud.gd` HUD + 共用的 `scripts/ui/battle_text.gd`、`scripts/ui/team_view.gd`），对应 单人进度与 2v2 交接 的"P0：玩家必须看懂牌"与"P1：四人手机战场可读性"、[接口约定 v4](progression_2v2_contract.md) 第 1 节、[战斗系统接口约定](battle_contract.md) 顶部 v3 节与仍有效的 v2 约定、[本地化与音效设计](localization_audio_design.md)。v4 增量见下方"v4：卡牌 P0"与"v4：2v2"两节，与 v3 描述冲突处以 v4 为准；1v1 的布局、颜色与交互保持 v3 不变（卡面内容按 P0 重排）。宝可梦仍由 AI 自主移动与攻击，玩家只通过手牌干预。
 
 ## v4：卡牌 P0（不查文档也能看懂）
 
