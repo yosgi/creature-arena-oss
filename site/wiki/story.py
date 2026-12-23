@@ -6,9 +6,9 @@ from wiki import ROOT
 
 sys.path.insert(0, str(ROOT/'adventure/server'))
 from activities import shop, skills  # noqa: E402
-from creatures.field_data import HABITATS  # noqa: E402
+from creatures.field_data import CATALOG, HABITATS  # noqa: E402
 from field.wild import WORLD  # noqa: E402
-from i18n.catalog import SOURCE, translate  # noqa: E402
+from i18n.catalog import SOURCE, battle_names, translate  # noqa: E402
 from stories import people  # noqa: E402
 from world.regions import OUTDOORS, REGION_IDS, Z  # noqa: E402
 from world.titles import TITLES  # noqa: E402
@@ -39,6 +39,7 @@ class Episode:
 
 @dataclass
 class TravelSkill:
+    id: str
     name: str
     obstacle: str
     types: list
@@ -65,7 +66,8 @@ class Story:
         for key, card in cards.items():
             look = card['look']
             form = look if isinstance(look, str) and look[0] != '@' else ''
-            person = Person(key, card['name'], card['line'], look, form, card['moments'])
+            person = Person(key, card['name'], card['line'], look, form,
+                            list(dict.fromkeys(card['moments'])))
             self.cast.setdefault(card['zone'], []).append(person)
         zones = [z for z in people.ROUTE if REGION_IDS[z] in TITLES]
         zones += [Z(key) for key in TITLES if Z(key) not in zones]
@@ -77,11 +79,11 @@ class Story:
             for n, z in enumerate(zones, 1)]
         self.elsewhere = [(places[z], group) for z, group in self.cast.items() if z not in zones]
         self.places = dict(enumerate(places))
-        rows = words({key: dict(name=row['move'], obstacle=row['thing'])
-                      for key, row in skills.SKILLS.items()})
-        self.skills = [TravelSkill(rows[key]['name'], rows[key]['obstacle'], row['types'],
-                                   row['species']) for key, row in skills.SKILLS.items()]
-        self.finders = words({name: name for name in dict.fromkeys(WORLD['skills'].values())})
+        # 怪力 is also the Chinese name of Machamp, so look among the moves first.
+        moves = {} if language == SOURCE else battle_names(language)['move']
+        self.skills = [TravelSkill(key, moves.get(row['move']) or words(row['move']),
+                                   words(row['thing']), row['types'], row['species'])
+                       for key, row in skills.SKILLS.items()]
         self.gear = [Gear(*row) for row in words([list(row) for row in shop.OUTFITS.values()])]
 
     @staticmethod
@@ -96,9 +98,11 @@ class Story:
                     homes.setdefault(form, []).append(z)
         return homes
 
-    def finder_of(self, form):
-        name = WORLD['skills'].get(form)
-        return self.finders[name] if name else ''
+    def skills_of(self, form):
+        """Names of the travel skills this form can use."""
+        if form not in CATALOG:
+            return []
+        return [skill.name for skill in self.skills if skills.able(form, skill.id)]
 
     def places_of(self, form):
         return [self.places[z] for z in dict.fromkeys(self.homes.get(form, []))]

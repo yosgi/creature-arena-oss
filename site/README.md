@@ -20,7 +20,7 @@ Without the [art package](../README.md#play) the site shows placeholders instead
 
 Make a folder `site/content/updates/<date>-<short-name>/` with `zh.md` and `en.md`. The first line is the
 title (`# Title`), the first paragraph is the summary in the list. Write for players: what is new, and
-what they can do with it.
+what they can do with it. Raw HTML is shown as text.
 
 ## Changing words, pages and pictures
 

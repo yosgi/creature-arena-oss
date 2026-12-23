@@ -15,10 +15,10 @@
     <ul class="users">
       {% for creature, use in move.uses %}
       <li>
-        <a class="ground type-{{ creature.types[0] }}" href="{{ link('dex/' ~ creature.id ~ '/') }}">{{ sprite(creature.id, 64, 2) }}</a>
+        <a class="ground type-{{ creature.types[0] }}" href="{{ link('dex/' ~ creature.id ~ '/') }}" aria-label="{{ creature.name(texts) }}">{{ sprite(creature.id, 64, 2) }}</a>
         <div>
           <h3><a href="{{ link('dex/' ~ creature.id ~ '/') }}">{{ creature.name(texts) }}</a> <span class="slot">{{ ui('creature.slot.' ~ use.slot) }}</span></h3>
-          <p>{{ use.description(texts) }}</p>
+          {% if use.description(texts) %}<p>{{ use.description(texts) }}</p>{% endif %}
           <p class="facts">{% for fact in use.facts(texts) %}<span>{{ fact }}</span>{% endfor %}</p>
         </div>
       </li>

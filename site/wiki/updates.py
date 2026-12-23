@@ -3,6 +3,7 @@ file for each language. The first line of a file is its title: `# Title`.
 """
 from dataclasses import dataclass
 from datetime import date
+import html
 import re
 
 import markdown
@@ -10,6 +11,7 @@ import markdown
 from wiki import SITE
 
 FOLDER = SITE/'content/updates'
+SAFE_ADDRESS = re.compile(r'https?://|mailto:|[^:]*$')
 NAME = re.compile(r'(\d{4}-\d{2}-\d{2})-([a-z0-9-]+)')
 
 
@@ -20,6 +22,18 @@ class Post:
     title: str
     summary: str  # its first paragraph, as plain text
     html: str
+
+
+def to_html(text, source):
+    """Markdown without raw HTML: tags are shown as text, and links cannot run scripts."""
+    converter = markdown.Markdown(extensions=['tables', 'sane_lists'])
+    converter.preprocessors.deregister('html_block')
+    converter.inlinePatterns.deregister('html')
+    result = converter.convert(text)
+    for address in re.findall(r'(?:href|src)="([^"]*)"', result):
+        if not SAFE_ADDRESS.match(html.unescape(address)):
+            raise ValueError(f'{source}: the link {address} is not allowed')
+    return result
 
 
 def load(language, folder=FOLDER):
@@ -37,8 +51,8 @@ def load(language, folder=FOLDER):
         title, _, body = source.read_text(encoding='utf-8').partition('\n')
         if not title.startswith('# '):
             raise ValueError(f'{source}: the first line must be "# Title"')
-        first = markdown.markdown(body.strip().split('\n\n')[0])
-        summary = re.sub(r'<[^>]+>', '', first).replace('\n', '' if language == 'zh' else ' ')
+        first = to_html(body.strip().split('\n\n')[0], source)
+        summary = html.unescape(re.sub(r'<[^>]+>', '', first)).replace('\n', '' if language == 'zh' else ' ')
         posts.append(Post(path.name, date.fromisoformat(name[1]), title[2:].strip(), summary,
-                          markdown.markdown(body, extensions=['tables', 'sane_lists'])))
+                          to_html(body, source)))
     return posts

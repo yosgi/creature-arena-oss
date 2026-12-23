@@ -2,7 +2,7 @@
 
 for (const link of document.querySelectorAll('[data-language]')) {
   link.addEventListener('click', () => {
-    try { localStorage.setItem('language', link.dataset.language) } catch {}
+    try { localStorage.setItem('creature-arena-language', link.dataset.language) } catch {}
   })
 }
 
@@ -13,7 +13,7 @@ function filterList(form) {
   const entries = [...document.querySelector(form.dataset.filter).children]
   const none = form.parentElement.querySelector('.none'), output = form.querySelector('output')
   const wanted = new URLSearchParams(location.search)
-  for (const [name, value] of wanted) if (form.elements[name]) form.elements[name].value = value
+  for (const field of form.querySelectorAll('[name]')) field.value = wanted.get(field.name) || ''
 
   function apply() {
     const choice = [...new FormData(form)].map(([name, value]) => [name, value.trim().toLowerCase()])

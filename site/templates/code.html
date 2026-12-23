@@ -5,12 +5,14 @@
 <div class="wrap">
   <h1>{{ ui('code.title') }}</h1>
   <p class="lead">{{ ui('code.lead') }}</p>
+  {% if facts %}
   <dl class="numbers">
     {% for key, value in [('commits', facts.commits), ('lines', facts.lines), ('modules', facts.modules), ('tests', facts.test_files)] %}
     <div><dd>{{ value|thousands }}</dd><dt>{{ ui('code.number.' ~ key) }}</dt></div>
     {% endfor %}
   </dl>
   <p class="hint">{% for name, lines in facts.by_language %}{{ name }} {{ (lines / facts.lines * 100)|round|int }}%{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
   <section>
     <h2>{{ ui('code.parts') }}</h2>
     <dl class="parts">

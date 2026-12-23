@@ -25,7 +25,7 @@
       <article class="move type-{{ move.type }}">
         <p class="slot">{{ ui('creature.slot.' ~ move.slot) }}</p>
         <h3><a href="{{ link('moves/' ~ dex.page_of[creature.id, move.slot, move.id].slug ~ '/') }}">{{ move.name(texts) }}</a> {{ parts.type(move.type) }}</h3>
-        <p>{{ move.description(texts) }}</p>
+        {% if move.description(texts) %}<p>{{ move.description(texts) }}</p>{% endif %}
         <p class="facts"><span>{{ move.kind_name(texts) }}</span>{% for fact in move.facts(texts) %}<span>{{ fact }}</span>{% endfor %}</p>
       </article>
       {% endfor %}
@@ -44,12 +44,13 @@
   <div>
     <section>
       <h2>{{ ui('creature.stats') }}</h2>
-      <dl class="stats" title="{{ ui('creature.stats.note') }}">
+      <dl class="stats">
         {% for stat in stats %}
         <dt>{{ game('pokedex.stat.' ~ stat) }}</dt>
         <dd><span class="meter" style="--v:{{ (creature.stats[stat] / dex.stat_max[stat] * 100)|round(1) }}%"></span>{{ creature.stats[stat] }}</dd>
         {% endfor %}
       </dl>
+      <p class="hint">{{ ui('creature.stats.note') }}</p>
     </section>
     <section>
       <h2>{{ ui('creature.line') }}</h2>
@@ -69,7 +70,8 @@
       {% set homes = world.places_of(creature.id) %}
       {% if homes %}<h3>{{ ui('creature.home.wild') }}</h3><p>{{ homes|join(' · ') }}</p>
       {% else %}<p>{{ ui('creature.home.none') }}</p>{% endif %}
-      {% if world.finder_of(creature.id) %}<h3>{{ ui('creature.home.skill') }}</h3><p>{{ world.finder_of(creature.id) }}</p>{% endif %}
+      {% set skills = world.skills_of(creature.id) %}
+      {% if skills %}<h3>{{ ui('creature.home.skill') }}</h3><p><a href="{{ link('travel/') }}">{{ skills|join(' · ') }}</a></p>{% endif %}
     </section>
     {% if artists.get(creature.id) and not creature.original %}
     <p class="hint">{{ ui('creature.art') }}: <a href="{{ link('credits/') }}">PMD SpriteCollab</a></p>

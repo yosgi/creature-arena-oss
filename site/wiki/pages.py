@@ -90,7 +90,7 @@ class Site:
 
     def _write_root(self):
         self._write('index.html', self.env.get_template('language.html').render(
-            languages=LANGUAGES, html_language=HTML_LANGUAGE))
+            languages=LANGUAGES))
 
     def _write_language(self, language):
         page = partial(self._page, language)
@@ -135,8 +135,8 @@ class Site:
         file = partial(self._relative, here)
         self._write(here+'index.html', self.env.get_template(template).render(
             language=language, html_language=HTML_LANGUAGE, languages=LANGUAGES, path=path,
-            menu=MENU, texts=texts, all_texts=list(self.texts.values()), ui=texts.ui, game=texts.game, link=link, file=file,
-            sprite=sprite, settings=self.settings, preview=self.options.preview,
+            menu=MENU, texts=texts, all_texts=list(self.texts.values()), ui=texts.ui,
+            game=texts.game, link=link, file=file, sprite=sprite, settings=self.settings, preview=self.options.preview,
             has_game=bool(self.options.game), dex=self.dex, world=self.stories[language],
             facts=self.facts, sprites=self.sprites, artists=self.artists,
             generations=dex.GENERATIONS, stats=dex.STATS, repo=self._repo, **values))

@@ -11,8 +11,9 @@ import unittest
 SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SITE))
 import build  # noqa: E402
-from wiki import updates  # noqa: E402
+from wiki import ROOT, updates  # noqa: E402
 from wiki.pages import LANGUAGES, Options, Site, read_settings  # noqa: E402
+from wiki.texts import community_texts  # noqa: E402
 
 CHINESE = re.compile(r'[\u4e00-\u9fff]+')
 # The link to the other language, and the shape that Fire Blast draws.
@@ -87,6 +88,16 @@ class BuiltSite(unittest.TestCase):
                     broken.add((name, link))
         self.assertEqual(sorted(broken)[:10], [])
 
+    def test_travel_skills_agree_on_all_pages(self):
+        story = self.site.stories['en']
+        self.assertEqual([skill.name for skill in story.skills], ['Cut', 'Rock Smash', 'Strength'])
+        self.assertEqual(story.skills_of('charizard'), ['Cut', 'Strength'])
+        self.assertEqual(story.skills_of('skarmory'), [])
+
+    def test_no_paragraph_is_empty(self):
+        for path in self.out.rglob('*.html'):
+            self.assertNotIn('<p></p>', path.read_text(encoding='utf-8'), path)
+
     def test_the_game_runs_from_its_folder(self):
         self.assertNotIn('<base', (self.out/'play/battle/index.html').read_text())
         self.assertIn('../../play/battle/', self.pages['en/play/index.html'].links)
@@ -120,13 +131,30 @@ class Sources(unittest.TestCase):
     def test_settings_have_the_expected_names(self):
         self.assertEqual(read_settings().keys(), PUBLISHED.keys())
 
+    def test_community_packs_bring_their_own_words(self):
+        with tempfile.TemporaryDirectory() as folder:
+            index = Path(folder)/'index.json'
+            index.write_text(json.dumps({'packs': [
+                'res://data/johto/0152_chikorita.json',
+                'res://docs/examples/community/mossling.json']}))
+            texts, = community_texts(index)
+        self.assertEqual(texts['en']['pokemon.mossling.stage1'], 'Mossling')
+
+    def test_updates_cannot_carry_scripts(self):
+        text = updates.to_html('<script>x</script> **a** <img onerror=x>', ROOT)
+        self.assertNotRegex(text, '<script|<img')
+        self.assertIn('<strong>a</strong>', text)
+        for link in ('[a](javascript:x)', '[a](JavaScript&#58;x)', '![a](data:x)'):
+            with self.subTest(link), self.assertRaises(ValueError):
+                updates.to_html(link, ROOT)
+
     def test_an_update_needs_both_languages(self):
         with tempfile.TemporaryDirectory() as folder:
             post = Path(folder)/'2026-01-02-news'
             post.mkdir()
-            (post/'en.md').write_text('# News\n\nFirst *words*.\n\nMore.\n')
+            (post/'en.md').write_text('# News\n\nFirst *words* & 5 < 6.\n\nMore.\n')
             loaded, = updates.load('en', Path(folder))
-            self.assertEqual((loaded.title, loaded.summary), ('News', 'First words.'))
+            self.assertEqual((loaded.title, loaded.summary), ('News', 'First words & 5 < 6.'))
             with self.assertRaisesRegex(ValueError, 'zh.md is missing'):
                 updates.load('zh', Path(folder))
 
