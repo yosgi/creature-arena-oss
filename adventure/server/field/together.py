@@ -8,6 +8,11 @@ from world.regions import OUTDOORS, TILE
 
 NEAR = 10*TILE  # close enough to leave together
 WITNESS = 7*TILE  # close enough to see and hear the same thing
+HELP = 'help_friend'  # panel: what a trainer thinks while the friend fights
+# Talks and battles wait while the friend fights: the story is for both, and one battle at a time
+# is enough for the computer. Walking, gathering and fishing go on.
+WAITS = ('site', 'challenge', 'duel', 'buy', 'rest', 'search')
+WAITING_KINDS = ('spot', 'talk', 'counter', 'inspect', 'gym', 'sign')
 BACK_TIME = .9  # how long a trainer walks back on their own from an exit
 
 
@@ -43,8 +48,10 @@ class Together:
         if self.solo:
             return [0, 1]
         j = self.company(i)
-        if j is None or not far and self.rider_mate(i) == j:
-            return [i]  # a shared mount carries its second rider itself
+        if j is None:
+            return [i]
+        if not far and self.rider_mate(i) == j:
+            return [i, j]  # both on one mount
         if self.listen[j] == i:
             self.hush(j)  # it was listening to the very talk that leads away
         p, q = self.players[i], self.players[j]
@@ -56,6 +63,59 @@ class Together:
             self.notice(j, say('{name}在出口等你，一起走吧。', name=self.partner_name(j)))
             return None
         return [i, j]
+
+    # ---- The friend is fighting ----
+    def mate_fights(self, i):
+        """Whether the friend is in a battle this trainer has no part in."""
+        j = 1-i
+        return bool(not self.solo and not self.offline[i] and not self.offline[j]
+                    and not self.fights[i] and not self.results[i]
+                    and (self.fights[j] or self.results[j]))
+
+    def waits(self, i, action, value):
+        """Whether this action has to wait for the friend's battle; the trainer says so then."""
+        if (not self.mate_fights(i)
+            or not (action in WAITS or action == 'interact'
+                    and (value in ('inspect', 'counter')
+                         or isinstance(value, dict) and 'talk' in value))):
+            return False
+        self.think_of_friend(i)
+        return True
+
+    def think_of_friend(self, i):
+        if self.panel[i]:
+            return
+        self.stop(i)
+        self.ticket += 1
+        self.panel[i] = (HELP, self.ticket)
+        self.changes[i] += 1
+
+    def help_panel(self, i, ticket):
+        name, me = self.partner_name(i), self.partner_name(1-i)
+        if self.wild_fight(i):
+            line, buttons = say('{name}还在战斗呢，我去帮忙吧！', name=name), [['help', '去帮忙']]
+        elif self.fights[1-i]:
+            line, buttons = say('{name}还在战斗呢，等打完再说吧。', name=name), []
+        else:
+            line, buttons = say('等{name}收拾好，再一起来吧。', name=name), []
+        return self.story_panel(dict(
+            ticket=ticket, id=HELP, title=me, form='', level=0,
+            buttons=buttons, text=self.tide_lines(((me, line),))))
+
+    def help_act(self, i, action, value):
+        ticket, self.panel[i] = self.panel[i][1], None
+        self.changes[i] += 1
+        fight = self.wild_fight(i)
+        if action == 'resolve' and fight and value == [ticket, 'help']:
+            if not self.players[i].get('ride'):
+                self.come_over(1-i)
+            self.enter_wild(i, fight)
+
+    def tick_help(self):
+        for i, panel in enumerate(self.panel):
+            if panel and panel[0] == HELP and not self.mate_fights(i):
+                self.panel[i] = None
+                self.changes[i] += 1
 
     def get_off(self, i):
         """Off any mount at once, before the trainer appears somewhere else."""

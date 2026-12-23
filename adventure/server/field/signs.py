@@ -253,8 +253,9 @@ class Signposts:
     def travel_view(self, i):
         z = self.players[i]['region']
         revealed = self.story_regions()
-        gates = [n for n, g in enumerate(GATES[z]) if g['kind'] != 'gate'
-                 or self.gate_open(z, g['to'], revealed)]
+        gates = [n for n, g in enumerate(GATES[z])
+                 if (g['kind'] != 'gate' or self.gate_open(z, g['to'], revealed))
+                 and not any(shuts(self, g) for shuts in hooks('shuts'))]
         goal = self.goal(i)
         if goal:
             dest = goal['z']

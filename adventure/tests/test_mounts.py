@@ -570,6 +570,9 @@ class NeverStuck(unittest.TestCase):
         n = f.players[0]['ride']['n']
         f.act(0, 'team', ['box', n])
         run(f, .2)
+        self.assertIn('ride', f.players[0], 'a story partner comes from the box too')
+        f.books[0][n].pop('bond')
+        run(f, .2)
         self.assertNotIn(n, f.party[0])
         self.dry(f)
         self.assertIn('岸', f.notices[0][1])
@@ -579,6 +582,7 @@ class NeverStuck(unittest.TestCase):
         put(f, 0, SAND, 25, 42)
         run(f, .3)
         self.assertEqual((25, 42), cell(f.players[0]['pos']))
+        f.books[0][f.party[0][-1]].pop('bond')
         f.act(0, 'team', ['box', f.party[0][-1]])
         run(f, .3)
         self.dry(f)

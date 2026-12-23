@@ -323,7 +323,7 @@ class Steeds:
         r.pop('hop', None)
         if mate is not None:
             q = self.players[mate]
-            if not self.solo:
+            if not self.solo and q['region'] != z:  # an exit takes both along by itself
                 go(mate)
             if q['region'] == z:
                 q['ride'].update(z=z, at=list(r['at']), a=r['a'])

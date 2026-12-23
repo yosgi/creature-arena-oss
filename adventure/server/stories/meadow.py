@@ -132,7 +132,7 @@ class MeadowRoad:
         elif 'road' not in self.flags:
             point['text'] = self.tide_lines(SLEEPING)+'\n'+point['text']
         if key == 'road' and not self.solo and not self.offline[1-i]:
-            # Beside a choice for both there is room for one more button: the shared battle.
+            # A talk has four keys at most (web/choices.js): bread, flute and the shared battle.
             shown = {cmd for cmd, _ in point['buttons']}
             if shown.issuperset(JOINT['road']):
                 point['buttons'] = [b for b in point['buttons'] if b[0] in ('snack', 'help', 'coop')]

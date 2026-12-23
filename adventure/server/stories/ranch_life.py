@@ -297,8 +297,8 @@ class RanchLife:
             self.flags[BLANKET] = cmd
             self.farm_note('棉婆婆织好了毯子，我们把它送给了小卷。' if cmd == 'lamb'
                            else '棉婆婆织好了毯子，我们把它送给了白糖。')
-            self.farm_gift('棉婆婆', ('snack', 2))
             self.tide_open(i, key)
+            self.farm_gift('棉婆婆', ('snack', 2))
         elif key == EWE and cmd == 'take' and HEARD in self.flags and ROPE not in self.flags:
             self.flags[ROPE] = '1'
             self.farm_note('白糖把旧铃绳给了我们，带去给路口的大麦。')
@@ -317,8 +317,8 @@ class RanchLife:
               and LETTER not in self.flags):
             self.flags[LETTER] = f'{cmd}:{self.life.day(self.now)}'
             self.farm_note('我们接上长线，把小豆的信放上了天。' if cmd == 'fly' else '我们托乔叔把小豆的信捎上了船。')
-            self.farm_gift('小豆', ('bait', 3))
             self.tide_open(i, key)
+            self.farm_gift('小豆', ('bait', 3))
 
     def farm_met(self, i, key):
         """Progress recorded when a panel opens."""

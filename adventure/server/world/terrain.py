@@ -263,8 +263,12 @@ def landscape(z):
     def pave(x, y):
         rows[y][x] = '+' if rows[y][x] in '~+' else '='
 
+    # The fishing huts stand on the village's own street, laid out further down.
+    huts = {(x, y+1) for x, y, k in buildings if k == 'bay_hut'}
     for gate in GATES[z]:
         gx, gy = gate['x'], gate['y']
+        if (gx, gy) in huts:
+            continue
         length = max(abs(gx-32), abs(gy-24), 1)
         for i in range(length+1):
             t = i/length

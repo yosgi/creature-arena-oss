@@ -383,18 +383,21 @@ class StoryTest(BayStoryTest):
 
 
 class CoopTest(BayStoryTest):
-    def test_two_grunts_can_be_fought_at_once(self):
+    def test_grunts_are_fought_one_battle_at_a_time(self):
         f = self.f
         self.enter(0, 1)
         self.open(0, WEST)
         self.choose(0, 'fight')
+        f.act(1, 'site', MAST)
+        self.assertEqual('help_friend', f.panel[1][0])
+        f.finish_trial(f.fights[0], 'A')
+        f.close_result(0)
+        f.tick(.05)
         self.open(1, MAST)
         self.choose(1, 'fight')
-        self.assertIsNot(f.fights[0], f.fights[1])
         f.finish_trial(f.fights[1], 'A')
-        f.finish_trial(f.fights[0], 'A')
+        f.close_result(1)
         for i, key in ((0, WEST), (1, MAST)):
-            f.close_result(i)
             self.assertEqual(key, f.panel[i][0])
 
     def test_one_site_only_holds_one_fight(self):

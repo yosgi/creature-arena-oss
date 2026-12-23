@@ -6,7 +6,9 @@ line by line as a talk, which a friend on the same map hears too (dialogue.py).
 """
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ability
-from field.dialogue import ALONE, REST, WORD
+from field.dialogue import ALONE, PLAY, REST, WORD
+from field.settle import SETTLE
+from field.together import HELP
 from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
@@ -23,8 +25,14 @@ class Panels:
         key, ticket = self.panel[i]
         if key == WORD:
             return self.word_panel(i, ticket)
+        if key == PLAY:
+            return self.asking_panel(ticket)
         if key == REST:
             return self.rest_panel(ticket)
+        if key == SETTLE:
+            return self.settle_panel(i, ticket)
+        if key == HELP:
+            return self.help_panel(i, ticket)
         if key in self.busy_sites and not self.fights[i]:
             return self.watching_panel(i, key, ticket)
         owner = TALK_OWNERS.get(key)

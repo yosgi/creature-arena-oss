@@ -192,7 +192,7 @@ class Starfall(unittest.TestCase):
         f.seen[1][LEGEND]='胜利'
         for i in (0,1):
             self.assertNotIn('befriend',dict(self.open(i,LEGEND)['buttons']))
-            self.assertEqual(int(i==0),sum(m['form']=='suicune' for m in f.books[i]))
+            self.assertEqual(1,sum(m['form']=='suicune' for m in f.books[i]))
 
     def test_suicune_appears_in_rain_and_remains_visible_after_shared_capture(self):
         f=self.f

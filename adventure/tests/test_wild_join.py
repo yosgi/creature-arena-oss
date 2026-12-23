@@ -65,6 +65,7 @@ class WildJoin(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(all(field.results[i]['result'] == 'victory' for i in range(2)))
                     for i in range(2):
                         field.close_result(i)
+                    field.players[ally]['pos'] = list(target['pos'])
                     self.assertFalse(field.capture(ally, target).reason)
                 finally:
                     fight.game.close()

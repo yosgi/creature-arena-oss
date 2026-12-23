@@ -84,6 +84,17 @@ class Challenges:
         return [['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
                 ['fight', '自己上']]
 
+    def one_way(self, i, point):
+        """With a friend at hand a story battle shows only the shared way: nobody is left outside,
+        waiting for it to end.
+        """
+        cmds = [cmd for cmd, _ in point['buttons']]
+        host = i if self.listen[i] is None else self.listen[i]
+        if ('fight' not in cmds or 'coop' not in cmds or not self.panel[host]
+            or not self.side_by_side(host, self.panel[host][0])):
+            return point
+        return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
+
     def request(self, i, key, team=True, rival2=False, rival3=False, at_once=False):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
@@ -95,6 +106,8 @@ class Challenges:
             team = True
         if self.fights[i] or self.results[i] or key in self.busy_sites:
             return
+        if self.mate_fights(i):
+            return self.think_of_friend(i)
         # Nobody can invite a partner while the pair is separated in the misty woods.
         if (team or duel) and self.fog_apart():
             return self.notice(i, FAR)
@@ -374,5 +387,6 @@ class Challenges:
                 self.results[i].update(eliteCapture=captured, joinedCard=joined)
         if outcome == 'A' and not trial.duel and not site.get('stand'):
             self.share_win(trial)
+        self.duel_settled(trial, outcome)
         for after in hooks('after_battle'):
             after(self, trial, outcome)

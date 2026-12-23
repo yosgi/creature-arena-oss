@@ -40,6 +40,26 @@ class WarmupTest(unittest.TestCase):
         self.assertEqual([(True,True,True),(True,False,True),(False,False,True)],steps(
             dict(covered=True,fighting=True),dict(fighting=True),dict(phase='boot',fighting=True)))
 
+    def test_a_couch_loads_both_arenas_one_after_the_other(self):
+        # Starting the second engine at that seat's first own battle froze both players for seconds.
+        code='''
+          import {pairWarmup} from './warmup.js'
+          const make=()=>({log:[],h:false,l:false,f:false,b:false,open(){this.log.push('open')},go(){this.log.push('go')},held(){return this.h},loaded(){return this.l},failed(){return this.f},fighting(){return this.b}})
+          const a=make(),b=make(),pages=[a,null],p=pairWarmup(()=>pages),out=[]
+          p.open();out.push(p.loaded());pages[1]=b;a.h=true;out.push(p.held());p.go();a.l=true;out.push(p.loaded());b.l=true;out.push(p.loaded())
+          const c=make(),d=make(),q=pairWarmup(()=>[c,d]);c.b=true;q.go();out.push([c.log,d.log]);d.b=true;q.go();out.push(d.log)
+          c.f=true;out.push(q.failed());d.l=true;out.push(q.loaded())
+          console.log(JSON.stringify([a.log,b.log,out]))'''
+        out=json.loads(subprocess.run(['node','--input-type=module','-e',code],cwd=WEB,capture_output=True,text=True,check=True).stdout)
+        self.assertEqual([['open','go'],['go'],[False,True,False,True,[['go','go'],['go']],['go'],False,True]],out)
+
+    def test_the_rehearsal_is_a_short_battle_the_server_hands_out(self):
+        from transport.resources import WEB_FILES
+        self.assertIn('battle_rehearsal.json',WEB_FILES)
+        packets=json.loads((WEB/'battle_rehearsal.json').read_text())
+        self.assertIn('state',packets[0])
+        self.assertLess(len(packets),60)
+
     def run_warmup(self, body):
         stub='''
           const on={};let ticks=[];globalThis.addEventListener=(t,f)=>on[t]=f;globalThis.matchMedia=()=>({matches:true});

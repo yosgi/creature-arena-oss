@@ -249,7 +249,7 @@ export function gearIcon(key) {
 }
 
 // ---- Hats ----
-// Drawn into the character sheet by addSheet in art.js, origin at the middle of row 6. Side views
+// Drawn into the character sheet by paintSheet in trainer_art.js, origin at the middle of row 6. Side views
 // face right.
 export function drawHat(g, style, direction) {
   const side = direction === 0 || direction === 2,

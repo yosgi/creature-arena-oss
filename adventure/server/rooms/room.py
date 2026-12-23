@@ -244,9 +244,13 @@ async def loop(app):
     substeps = 3 if app['lan'] or (app['direct'] and app['direct'].enabled) else 1
     dt = .075/substeps
     counter = 0
+    due = time.monotonic()+dt
     while True:
-        await asyncio.sleep(dt)
+        # Steps follow the clock: sleeping a full step after the work of the last one made the
+        # whole game run slow on a busy computer. After a long stall it goes on from now.
+        await asyncio.sleep(max(0, due-time.monotonic()))
         now = time.monotonic()
+        due = max(due, now-2*dt)+dt
         counter += 1
         if counter%(800*substeps) == 0:
             app['creates'].clear()

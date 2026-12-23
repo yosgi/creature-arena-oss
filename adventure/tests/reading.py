@@ -19,6 +19,8 @@ def hold(f, *cmds, seconds=1.5):
             if f.panel[j] and not f.joint(j):  # still reading something else
                 f.act(j, 'dismiss', None)
                 f.tick_dialogue()
+        if f.panel[j]:
+            f.act(j, 'pledge', [f.panel[j][1], None])  # let go of the last one
     for _ in range(round(seconds/.1)):
         for j in (0, 1):
             if f.panel[j] and f.joint(j):

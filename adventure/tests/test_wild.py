@@ -66,11 +66,10 @@ class FieldTest(unittest.TestCase):
                                     for m in self.field.local[z].values()))
             else:
                 self.assertIn((gym['stage'][0], gym['stage'][1]+1) if gym else (5, 3), reached)
-        # The upper floors of Sprout Biotech are reached by lift, not by a door
-        # (regions.UPSTAIRS); their stairs lead to the lobby.
-        self.assertEqual(len(connected), len(MAPS)-len(UPSTAIRS))
+        # The upper floors of Sprout Biotech have no street door, but stairs from floor to floor.
+        self.assertEqual(len(connected), len(MAPS))
         for rid, (down, landing) in UPSTAIRS.items():
-            self.assertEqual([REGION_INDEX[down]], [g['to'] for g in GATES[REGION_INDEX[rid]]])
+            self.assertEqual(REGION_INDEX[down], GATES[REGION_INDEX[rid]][0]['to'])
             self.assertIn(REGION_INDEX[down], connected)
             self.assertTrue(clear(center(*landing), REGION_INDEX[down]))
 
@@ -139,14 +138,18 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(self.field.walk_to[seat])
 
     def test_roundtrip_and_independent_rooms(self):
+        from stories.bay_data import HOMECOMING
         from world.places import GYM_STAFF
         f = self.field
         f.seen[0].update({key: '胜利' for key in GYM_STAFF})
+        f.offline[1] = True  # leaving together is tested in test_exits.py
         # with the puzzles solved, the way out from the middle of the room is free as well
         f.flags.update({OPEN+plan['leader']: 'x' for plan in PLANS.values()})
         # the story is over: the old school, the village and the hold of the wreck can be entered
         f.flags.update(school='1', school_end='stay', village='散去幻境', bay='已救出')
         f.offline[1] = True  # otherwise the far friend would have to come along
+        f.bay_houses = None  # look at the progress again: the huts are repaired
+        f.seen[0][HOMECOMING] = '1'  # and the first look at Gyarados by the pier is over
         for z, gates in enumerate(GATES):
             if outside(z) in f.roadworks:
                 continue
@@ -187,6 +190,7 @@ class FieldTest(unittest.TestCase):
         f.offline[1] = True  # nobody to wait for
         ident = max(f.wild)
         f.wild[ident].update(pos=center(32, 23))
+        f.offline[1] = True  # the friend stays here; leaving together is tested in test_exits.py
         self.use(0, 2)
         self.assertEqual(self.a['region'], 5)
         self.assertEqual(f.view(0)['events'], [None, None])

@@ -96,11 +96,12 @@ class Roads:
             self.stop(i)
             return False
         origin = self.players[i]['region']
+        pillion = self.rider_mate(i)  # on the same mount, which goes on (steed_carry)
         for seat in seats:
             self.stop(seat)
             a = self.players[seat]
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
-            if seat != i and seat != self.rider_mate(i):  # steed_carry brings a rear rider
+            if seat != i and pillion != seat:
                 self.get_off(seat)
                 a['pos'] = self.companion_landing(a['pos'], z, seat)
             self.events[seat] = self.notices[seat] = None

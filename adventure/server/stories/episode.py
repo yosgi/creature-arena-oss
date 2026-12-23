@@ -69,6 +69,7 @@ class Episode:
     walls: Hook = None  # (field, z) -> cells closed to trainers
     wild_walls: Hook = None  # (field, z) -> cells closed to wild partners
     opens: Hook = None  # (field) -> outdoor zones this story has revealed
+    shuts: Hook = None  # (field, gate) -> True while this door is closed and not offered
     bars: Hook = None  # (field, i, gate) -> True to keep the trainer on this side
     crossed: Hook = None  # (field, i, origin, z): after a trainer changed zone
     act: Hook = None  # (field, i, action, value) -> True when the story used up this input

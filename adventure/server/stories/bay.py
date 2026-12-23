@@ -180,6 +180,9 @@ class BayStory(BayScenes, BayTalks):
             return self.bay_burning() and DOUSED not in self.flags
         if key == CARP:
             return phase == 'calm'
+        if key in HOUSES:
+            # A repaired hut can be entered; its door takes over (stories/homes.py).
+            return not (self.bay_calm() and self.bay_state(HOUSES.index(key)) == 'fixed')
         return True
 
     def bay_stand(self, key):

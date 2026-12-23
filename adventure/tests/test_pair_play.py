@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from activities.life import GOODS, PEOPLE
 from field.wild import Field
 from reading import answer, hold, read_all
 from stories import maple_town as town
@@ -91,23 +92,28 @@ class Finds(unittest.TestCase):
             f.share(0, '沙沙')
             self.assertEqual(heard, f.notices[1] is not None)
 
-    def test_a_resident_is_heard_by_both_and_sells_to_one(self):
+    def meet(self, n):
         f = self.f
-        n = 3
         z, x, y = f.life.post(n)
         for i in (0, 1):
             put(f, i, z, x+i, y+1)
         f.life.speak(f, 0, n, False)
-        mine, other = f.life.talk
+        return f.life.talk
+
+    def test_a_resident_is_heard_by_both_once(self):
+        f = self.f
+        f.tide_story['active'] = False  # some residents then belong to the story
+        n = next(n for n in range(len(PEOPLE)) if n not in GOODS)
+        mine, other = self.meet(n)
         self.assertEqual(mine['text'], other['text'])
-        self.assertTrue(mine['offers'])
-        self.assertIsNone(other['offers'])
-        coins = f.life.coins[:]
-        f.act(1, 'buy', [other['id'], 0])
-        self.assertEqual(coins, f.life.coins)
         f.act(1, 'bye', None)
-        f.life.speak(f, 0, n, False)
-        self.assertIsNone(f.life.talk[1])  # the same words do not stop the friend twice
+        self.assertIsNone(self.meet(n)[1])  # the same words do not stop the friend twice
+
+    def test_a_shop_opens_for_one_and_greets_the_other(self):
+        mine, other = self.meet(3)
+        self.assertTrue(mine['offers'])
+        self.assertIsNone(other)
+        self.assertEqual(mine['text'], self.f.notices[1][1])
 
 
 class Treats(unittest.TestCase):
@@ -271,6 +277,23 @@ class Choices(unittest.TestCase):
         self.assertIsNone(f.joint(0))
         f.act(0, 'resolve', [f.panel[0][1], 'ewe'])
         self.assertEqual('ewe', f.flags[BLANKET])
+
+
+class OneBox(unittest.TestCase):
+    def test_a_gift_waits_until_both_have_heard_the_talk(self):
+        f = game()
+        f.flags.update({k: '1' for k in WOOL})
+        stand(f, WEAVER, gap=0)
+        f.act(0, 'site', WEAVER)
+        f.tick(.05)
+        hold(f, 'ewe')
+        self.assertEqual([WEAVER]*2, [p and p[0] for p in f.panel])
+        self.assertEqual(f.point_of(0)['text'], f.point_of(1)['text'])
+        f.act(0, 'dismiss', None)
+        f.act(1, 'dismiss', None)
+        f.tick(.05)
+        self.assertEqual(f.point_of(0)['text'], f.point_of(1)['text'])
+        self.assertIn('谢礼', f.point_of(1)['text'])
 
 
 class Lobby(unittest.TestCase):

@@ -90,6 +90,8 @@ class Helpers(unittest.TestCase):
         for j in (0, 1):
             if not f.joint(j):  # still reading something else
                 f.act(j, 'dismiss', None)
+            if f.panel[j]:
+                f.act(j, 'pledge', [f.panel[j][1], None])  # let go of the last one
         for _ in range(15):
             for j in (0, 1):
                 if f.panel[j]:

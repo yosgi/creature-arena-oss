@@ -85,6 +85,10 @@ EXPOSE = (
 )
 
 
+PAID_ROWS = (('旁白', '阿响收下金币，嘴上说着要去买药，脚却朝路口走。'),
+             ('A', '药房在另一边。他这是要去哪儿？'), ('B', '趁他还在附近，我们先去牧人小屋。'))
+
+
 class RanchStory:
     def init_ranch(self):
         # after the win: {'start': time they ran, or None while a result is still open}
@@ -191,18 +195,19 @@ class RanchStory:
             if alone:
                 self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
                                         name=self.players[i].get('name') or '你', price=total,
-                                        left=self.life.coins[i])), thanks), '阿响')
+                                        left=self.life.coins[i])), thanks, *PAID_ROWS), '阿响')
             else:
-                for seat in (0, 1):
-                    self.tell(seat, (('旁白', say('你们凑了 {total} 金币，放进阿响手里。你出了 {price} 金币，'
-                                                '钱袋里还剩 {left} 金币。', total=total,
-                                                price=shares[seat], left=self.life.coins[seat])),
-                                     thanks), '阿响', both=False)
+                self.tell(i, (('旁白', say('你们凑了 {total} 金币，放进阿响手里。', total=total)),
+                              *(('旁白', say('{name}出了 {price} 金币，还剩 {left} 金币。',
+                                            name=self.partner_name(1-seat), price=shares[seat],
+                                            left=self.life.coins[seat])) for seat in (0, 1)),
+                              thanks, *PAID_ROWS), '阿响')
         else:
             self.flags[CHOICE] = 'refused'
         self.ranch_herder_post(self.life.residents[HERDER])
         self.ranch_record('去牧人小屋查查阿响的话。')
-        self.tide_open(i, FRAUD)
+        if self.flags[CHOICE] == 'refused':
+            self.tide_open(i, FRAUD)
 
     def ranch_evidence(self, i):
         if not self.tide_story['active'] or CHOICE not in self.flags or FRAUD in self.flags:
@@ -237,10 +242,7 @@ class RanchStory:
                 if FRAUD not in self.busy_sites and FRAUD not in self.flags:
                     buttons = self.fight_buttons(i)
             elif CHOICE in self.flags:
-                rows = ((('旁白', '阿响收下金币，嘴上说着要去买药，脚却朝路口走。'),
-                         ('A', '药房在另一边。他这是要去哪儿？'),
-                         ('B', '趁他还在附近，我们先去牧人小屋。'))
-                        if self.flags[CHOICE] != 'refused' else
+                rows = (PAID_ROWS if self.flags[CHOICE] != 'refused' else
                         (('阿响', '行行行，去吧去吧，快去快回啊。门真锁着，白跑一趟可别怨我。'),
                          ('B', '我去看看那扇门是不是真的锁了。')))
             else:

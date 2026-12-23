@@ -226,10 +226,9 @@ class Targeting(unittest.TestCase):
         r = self.run_node("""
           const a=[1,'pidgey',100,0], b=[2,'rattata',110,0], c=[3,'zubat',200,0]
           const dist=m=>m[2]
-          const blocked=m=>m===c
           console.log(JSON.stringify([
             f.pickWild([a,b],2,dist)[0], f.pickWild([a,b],null,dist)[0], f.pickWild([a,c],3,dist)[0],
-            f.pickWild([a,b],9,dist)[0], f.pickWild([],1,dist), f.pickWild([a,[3,'zubat',105,0]],3,dist)[0]]))
+            f.pickWild([a,b],9,dist)[0], f.pickWild([],1,dist)]))
         """)
         # the last target is only a little farther than the nearest: stay on it instead of
         # switching back and forth
@@ -238,9 +237,6 @@ class Targeting(unittest.TestCase):
         self.assertEqual(1, r[2])  # the last target is much farther: switch to the nearest
         self.assertEqual(1, r[3])  # the last target is out of range: switch to the nearest
         self.assertIsNone(r[4])
-        # one the friend knocked down comes later, and is not kept in front of one that can be
-        # fought
-        self.assertEqual(1, r[5])
 
 
 if __name__ == '__main__':

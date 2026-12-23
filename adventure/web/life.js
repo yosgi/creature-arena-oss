@@ -353,6 +353,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     // Leaders of gyms in gyms.js are drawn there, with entrance and reactions.
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
+    if(s.home)continue // people and things in houses are drawn by rooms/homes.js and rooms/sprout.js
     if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{

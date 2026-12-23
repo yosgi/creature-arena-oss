@@ -327,7 +327,6 @@ class TideStory(DragonPhoto):
                 if self.team_has(i, 'bread') < AMOUNT:
                     return
                 if cmd == 'give_bread':
-                    self.team_take(i, 'bread', AMOUNT)
                     self.tide_choose('give')
                     text = GIVE + '\n乔叔：「太好了！这件赶海雨衣送给你们。以后出去旅行，也能用得上。」\n获得时装：赶海雨衣'
                 else:
@@ -335,13 +334,15 @@ class TideStory(DragonPhoto):
                     text = KEEP
                 for seat in self.team(i):
                     self.record(seat, text)
-                    if cmd == 'give_bread':
-                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
                     waiting = self.panel[seat] and self.panel[seat][0] == key
                     # A friend standing there sees it happen too.
                     if seat == i or self.near_dragon(seat, 46) and (
                             waiting or not self.busy(seat)):
                         self.tide_open(seat, 'tide_outcome')
+                if cmd == 'give_bread':  # these are read after the scene
+                    self.team_take(i, 'bread', AMOUNT)
+                    for seat in self.team(i):
+                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
         self.want_save = True
 
     def tide_dismiss(self, i):

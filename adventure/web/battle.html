@@ -13,12 +13,27 @@ const seat = Number(new URL(parent.location.href).searchParams.get('couch')) || 
 // stop late and the battle music would overlap the field music. This page therefore mutes at once
 // without waiting for Godot, and opens again when the next battle's first frame is read.
 let arenaQuiet = () => {}
+// Once Godot has put a battle away, its sound graph stops as well: the worklet would otherwise ask
+// this thread for silence hundreds of times a second for the rest of the session.
+let arenaSound = () => {}, soundParked = () => false
 if (window.AudioNode) {
   const connect = AudioNode.prototype.connect
   const disconnect = AudioNode.prototype.disconnect
   const outputs = new Map()
   const panners = new Set()
-  let shared = false, quiet = false
+  // Contexts the player has unlocked: only these may be suspended, since they resume without a new
+  // click. One still locked keeps getting the resume calls made inside a gesture.
+  const unlocked = new Set()
+  let shared = false, quiet = false, parked = false
+  soundParked = () => parked && [...outputs.keys()].every(context => unlocked.has(context))
+  arenaSound = on => {
+    parked = !on
+    for (const context of outputs.keys()) {
+      if (context.state === 'running') unlocked.add(context)
+      // Resume even when it still reads "running": a suspend may be on its way.
+      if (unlocked.has(context)) (on ? context.resume() : context.suspend()).catch(() => {})
+    }
+  }
   arenaQuiet = on => {
     if (quiet === on) return
     quiet = on
@@ -45,6 +60,12 @@ if (window.AudioNode) {
           connect.call(panner, destination)
         } else connect.call(output, destination)
         outputs.set(this.context, output)
+        const context = this.context
+        context.addEventListener?.('statechange', () => {
+          if (context.state !== 'running') return
+          unlocked.add(context)
+          if (parked) context.suspend().catch(() => {})
+        })
       }
       return connect.call(this, output, ...args)
     }
@@ -60,26 +81,46 @@ if (window.AudioNode) {
 <script>
 // The arena iframe stays after the first battle for reuse, but Godot would keep running and drawing
 // every frame while hidden, twice in couch play, and slow the field down. Between battles the main
-// loop drops to 4 runs a second: enough to read the first frame of the next battle (at most 250 ms
-// late), which restores full speed.
-let arenaIdle = false, arenaWake = () => {}
+// loop drops to 4 runs a second until Godot has read everything (stop, sound settings) and cleaned
+// up, then it stops altogether, with its sound. The first frame of the next battle wakes both.
+// These slow runs come from a timer alone: off screen WebKit answers requestAnimationFrame only
+// every 10 s.
+const SETTLE = 4 // runs after the last message before the loop stops
+let arenaIdle = false, arenaWake = () => {}, arenaNap = () => {}, arenaStep = () => false
 {
   const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window)
   const later = new Map()
-  let next = 0
+  let next = 0, runs = 0, byHand = false
+  const slowly = (id, cb) => setTimeout(() => { later.delete(id); cb(performance.now()) }, 250)
   window.requestAnimationFrame = cb => {
     if (!arenaIdle) return raf(cb)
-    const id = --next
-    later.set(id, { cb, timer: setTimeout(() => { later.delete(id); raf(cb) }, 250) })
+    const id = --next, asleep = !byHand && ++runs > SETTLE
+    later.set(id, { cb, timer: asleep || byHand ? 0 : slowly(id, cb) })
+    if (asleep) arenaSound(false)
     return id
   }
   window.cancelAnimationFrame = id => {
     if (id < 0) { clearTimeout(later.get(id)?.timer); later.delete(id) } else cancel(id)
   }
+  // Runs a few more rounds, so that Godot reads what was just sent, then sleeps.
+  arenaNap = () => {
+    arenaIdle = true
+    runs = 0
+    for (const [id, wait] of later) wait.timer ||= slowly(id, wait.cb)
+  }
+  // Runs the main loop once, now, for the rehearsal below. false when nothing is waiting to run.
+  arenaStep = () => {
+    byHand = true
+    const waiting = [...later]
+    for (const [id, { cb, timer }] of waiting) { clearTimeout(timer); later.delete(id); cb(performance.now()) }
+    byHand = false
+    return waiting.length > 0
+  }
   // Do not wait those 250 ms once a battle frame has arrived: at 40 Hz the queue (at most 8 frames)
   // would fill up and drop the opening events.
   arenaWake = () => {
     arenaIdle = false
+    arenaSound(true)
     for (const [id, { cb, timer }] of later) { clearTimeout(timer); later.delete(id); raf(cb) }
   }
 }
@@ -106,25 +147,137 @@ window.arenaPadRead=()=>pads.shift()||''
 let audioSettings=''
 window.arenaAudioSettings=data=>{
  audioSettings=JSON.stringify(data)
- if(data.enabled)window.arenaResumeSound?.()
+ if(data.enabled&&!soundParked())window.arenaResumeSound?.()
 }
 window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
 window.arenaSfx=priority=>owner.battleSfx(priority)
 // Idle right after loading (warm-up). If a battle is already on, owner.ready pushes a frame at
 // once, which wakes the main loop.
-window.arenaBooted=()=>{arenaIdle=true;owner.ready(window)}
+// Before that, a short sample battle runs unseen and silent: the first battle would otherwise stop
+// both players for half a second or more to build its scene and compile its shaders.
+window.arenaBooted=async()=>{
+ arenaNap()
+ try{await rehearse(await owner.rehearsal?.())}catch(e){console.error(e)}
+ owner.ready(window)
+}
+async function rehearse(packets){
+ if(!packets?.length)return
+ arenaQuiet(true)
+ const turn=new MessageChannel()
+ for(const packet of [...packets,...Array(12).fill(null),{stop:true},null,null]){
+  // state stays false: this must neither open the sound nor wake the loop.
+  if(packet)queue.push({state:false,text:JSON.stringify(packet)})
+  // Let the page breathe between rounds. A message, since WebKit slows the timers of a frame that is
+  // off screen to one a second.
+  await new Promise(resolve=>{turn.port1.onmessage=resolve;turn.port2.postMessage(0)})
+  arenaStep()
+  if(!owner.rehearsing())break
+ }
+ queue=[{state:false,text:'{"stop":true}'}]
+ arenaNap()
+}
 // The seat page keeps ticking while its preloaded arena is outside the visible area.
 window.arenaMounted=id=>parent.requestAnimationFrame(()=>parent.requestAnimationFrame(()=>owner.mount(id,window)))
 window.arenaCard=command=>owner.play(JSON.parse(command))
 window.arenaContinue=()=>owner.next()
 window.arenaOptions=()=>owner.options()
 window.arenaPush=data=>{
- if(data.stop){queue=[];pads=[];arenaIdle=true;arenaQuiet(true)}
+ if(data.stop){queue=[];pads=[];arenaNap();arenaQuiet(true)}
  if(data.state&&arenaIdle)arenaWake()
  if(queue.length>=8)queue.splice(0,queue.length-1)
  queue.push({state:!!data.state,text:JSON.stringify(data)})
 }
 const canvas=document.getElementById('canvas')
+// Godot makes and deletes some 170 buffers and 120 vertex arrays per frame for the polygons of the
+// HUD and the effects. In WebKit each creation waits for an answer from the GPU process, several ms
+// a frame together. So deleted objects are kept and handed out again, and the scissor switch, asked
+// for every frame, is answered from memory. What is drawn does not change.
+const POOL = 512 // spare objects of one kind; more than a frame uses, so few are really deleted
+function spareRoundTrips(gl) {
+  const base = Object.fromEntries(['createBuffer', 'deleteBuffer', 'bindBuffer', 'bindBufferBase', 'bindBufferRange',
+    'isBuffer', 'createVertexArray', 'deleteVertexArray', 'bindVertexArray', 'isVertexArray', 'enableVertexAttribArray',
+    'disableVertexAttribArray', 'vertexAttribDivisor', 'enable', 'disable', 'getParameter', 'isEnabled'].map(k => [k, gl[k].bind(gl)]))
+  // A buffer once used for indices can never serve anything else, so what creation returns is a
+  // stand-in that gets its real buffer from the matching pool when first bound.
+  const INDEX = gl.ELEMENT_ARRAY_BUFFER, pools = { index: [], data: [] }
+  const real = (target, b) => {
+    if (!b?.standIn) return b
+    if (!b.buffer) {
+      b.pool = target === INDEX ? pools.index : pools.data
+      b.buffer = b.pool.pop() || base.createBuffer()
+    }
+    return b.buffer
+  }
+  gl.createBuffer = () => ({ standIn: true, buffer: null, pool: null })
+  gl.bindBuffer = (target, b) => base.bindBuffer(target, real(target, b))
+  gl.bindBufferBase = (target, i, b) => base.bindBufferBase(target, i, real(target, b))
+  gl.bindBufferRange = (target, i, b, offset, size) => base.bindBufferRange(target, i, real(target, b), offset, size)
+  gl.isBuffer = b => (b?.standIn ? !!b.buffer : base.isBuffer(b))
+  gl.deleteBuffer = b => {
+    if (!b?.standIn) return base.deleteBuffer(b)
+    if (!b.buffer) return
+    if (b.pool.length < POOL) b.pool.push(b.buffer)
+    else base.deleteBuffer(b.buffer)
+    b.buffer = null
+  }
+  // A vertex array keeps its settings, so note which attributes were touched and put them back
+  // before it is used again.
+  const arrays = [], touched = new Map()
+  const fresh = () => ({ on: 0, divided: 0 })
+  let now = fresh()
+  touched.set(null, now)
+  gl.createVertexArray = () => {
+    const array = arrays.pop() || base.createVertexArray()
+    if (!touched.has(array)) touched.set(array, fresh())
+    return array
+  }
+  gl.bindVertexArray = array => {
+    base.bindVertexArray(array)
+    now = touched.get(array || null) || fresh()
+    if (now.clean === false) {
+      for (let i = 0; i < 32; i++) {
+        if (now.on >> i & 1) base.disableVertexAttribArray(i)
+        if (now.divided >> i & 1) base.vertexAttribDivisor(i, 0)
+      }
+      now.on = now.divided = 0
+      now.clean = true
+      base.bindBuffer(INDEX, null)
+    }
+  }
+  gl.deleteVertexArray = array => {
+    if (!array) return
+    const used = touched.get(array)
+    // Deleting the bound one unbinds it.
+    if (used === now) gl.bindVertexArray(null)
+    if (used && arrays.length < POOL) {
+      used.clean = false
+      arrays.push(array)
+    } else {
+      touched.delete(array)
+      base.deleteVertexArray(array)
+    }
+  }
+  gl.enableVertexAttribArray = i => {
+    if (now.on >> i & 1) return
+    now.on |= 1 << i
+    base.enableVertexAttribArray(i)
+  }
+  gl.disableVertexAttribArray = i => {
+    if (!(now.on >> i & 1)) return
+    now.on &= ~(1 << i)
+    base.disableVertexAttribArray(i)
+  }
+  gl.vertexAttribDivisor = (i, n) => {
+    if (n) now.divided |= 1 << i
+    base.vertexAttribDivisor(i, n)
+  }
+  let scissor = false
+  const SCISSOR = gl.SCISSOR_TEST
+  gl.enable = cap => { if (cap === SCISSOR) scissor = true; base.enable(cap) }
+  gl.disable = cap => { if (cap === SCISSOR) scissor = false; base.disable(cap) }
+  gl.getParameter = name => (name === SCISSOR ? scissor : base.getParameter(name))
+  gl.isEnabled = cap => (cap === SCISSOR ? scissor : base.isEnabled(cap))
+}
 {
   const getContext = canvas.getContext.bind(canvas)
   canvas.getContext = (type, options) => {
@@ -138,6 +291,7 @@ const canvas=document.getElementById('canvas')
     // picture does not change. Browsers without the extension are unaffected.
     const provoking = webgl && gl?.getExtension('WEBGL_provoking_vertex')
     if (provoking) provoking.provokingVertexWEBGL(provoking.FIRST_VERTEX_CONVENTION_WEBGL)
+    if (webgl && gl?.createVertexArray) spareRoundTrips(gl)
     return gl
   }
 }

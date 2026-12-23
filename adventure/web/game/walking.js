@@ -45,11 +45,12 @@ $('world').onpointerdown = (e) => {
 export function steer() {
   if (field.storyActive() || ui.querySelector('dialog[open]') || !$('stick') || !pause.hidden || state.ready[me]) return
   const down = (a, b) => Number(!!(pressed[a] || pressed[b]))
-  const [dx, dy] = stick || [
+  let [dx, dy] = stick || [
     down('d', 'arrowright') - down('a', 'arrowleft'),
     down('s', 'arrowdown') - down('w', 'arrowup'),
   ]
-  field.townSteer(dx)
+  // Some minigames take every push of a direction as one key press instead (town_games.js).
+  if (field.townSteer(dx, dy)) dx = dy = 0
   if (dx || dy || walking) {
     send('axis', [dx, dy])
     walking = !!(dx || dy)

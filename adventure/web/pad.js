@@ -22,10 +22,10 @@ export function keyName(key) {
   if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
   return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
 }
-// Keys of a decision both hold (pledge.js).
-export function pledgeKey(key) {
+// Keys of the rows in a talk (choices.js); leave is the way out.
+export function choiceKey(slot) {
   const root = globalThis.document?.documentElement
-  return !root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch ? keyName(key) : { A: 'E', B: 'Q', X: 'Esc', Y: 'Y' }[key]
+  return !root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch ? keyName(slot === 'leave' ? 'X' : slot === 'start' ? 'Start' : slot.toUpperCase()) : { a: 'E', b: 'Q', x: 'F', y: 'Y', leave: 'Esc', start: 'Esc' }[slot]
 }
 // Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate.
 export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
@@ -36,9 +36,16 @@ export function battleKey(key) {
   return SOLO_BATTLE[key] ?? key
 }
 // Panels that take keys directly instead of focus (Maple Bridge minigames): controller names, the
-// couch seat's own keys, or E / Esc / F / Y in solo play. Left and right are not labelled.
-export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ? '' :
-  onPad ? k.toUpperCase() : couch ? COUCH_KEYS[couch][k.toUpperCase()] : { a: 'E', b: 'Esc', x: 'F', y: 'Y' }[k]
+// couch seat's own keys, or E / Esc / F / Y in solo play. Left and right are the stick or d-pad, or
+// the keys this player walks with.
+const SIDE_KEYS = { 0: { left: 'A', right: 'D' }, 1: { left: 'A', right: 'D' }, 2: { left: '←', right: '→' } }
+export const actionKey = (k, couch, onPad) => k === 'left' || k === 'right' ?
+  (onPad ? { left: '◀', right: '▶' } : SIDE_KEYS[couch || 0])[k] : onPad ? k.toUpperCase() : couch ? COUCH_KEYS[couch][k.toUpperCase()] : { a: 'E', b: 'Esc', x: 'F', y: 'Y' }[k]
+// [key, words] of a button in these panels. An arrow is not shown twice when the key is one too.
+export function buttonFace(k, label, couch, onPad) {
+  const key = actionKey(k, couch, onPad)
+  return /^[◀▶]$/.test(label) && /^[◀▶←→]$/.test(key) ? [key, ''] : [key, label]
+}
 // Replace A / B / X / Y in instructions from the server by this device's keys. No lookbehind: older
 // Safari fails to parse it, which breaks the whole client.
 export const sayKeys = (text, name) => text.replace(/(^|[^A-Za-z])([ABXY])(?![A-Za-z])/g, (_, before, k) => before + name(k.toLowerCase()))
@@ -56,6 +63,9 @@ export function readPad(g) {
   if (dx || dy) { x = dx; y = dy }
   const out = { x, y, held: {} }
   for (const [k, n] of Object.entries(BUTTONS)) out.held[k] = b(n)
+  out.stick = true
+  out.held.left = x < -0.55 && -x >= Math.abs(y)
+  out.held.right = x > 0.55 && x >= Math.abs(y)
   return out
 }
 
@@ -66,10 +76,15 @@ function direction(x, y) {
   if (Math.max(Math.abs(x), Math.abs(y)) < 0.55) return ''
   return Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up')
 }
+// press.left and press.right fire once per push, unlike nav, which repeats while held for menus.
+// Each side counts on its own: with quick alternation on a keyboard the second key goes down before
+// the first is up, and x stays 0.
 export function sample(s, raw, now) {
-  const press = {}
-  for (const k of Object.keys(BUTTONS)) press[k] = raw.held[k] && !s.last[k]
-  s.last = raw.held
+  const press = {}, held = { ...raw.held }
+  // A stick trembling around the threshold is still the same push.
+  if (raw.stick) for (const [k, x] of [['left', -raw.x], ['right', raw.x]]) held[k] ||= !!s.last[k] && x > 0.3
+  for (const k of [...Object.keys(BUTTONS), 'left', 'right']) press[k] = !!held[k] && !s.last[k]
+  s.last = held
   const dir = direction(raw.x, raw.y)
   let nav = ''
   if (dir !== s.dir) { s.dir = dir; nav = dir; s.next = now + 380 }

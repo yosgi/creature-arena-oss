@@ -170,6 +170,7 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 | --- | --- |
 | `walls(f, z)`, `wild_walls(f, z)` | Cells closed to trainers or to wild partners. |
 | `opens(f)` | Outdoor zones that this story has revealed. |
+| `shuts(f, gate)` | `True` while a door is closed: the browser shows neither its name nor a prompt. Use `bars` as well. |
 | `bars(f, i, gate)` | `True` keeps the trainer on this side. |
 | `crossed(f, i, origin, z)` | The trainer entered another zone. |
 | `act(f, i, action, value)` | `True` when the story used up an input. |

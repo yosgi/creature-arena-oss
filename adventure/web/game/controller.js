@@ -82,10 +82,10 @@ export function tapIf(id, ignorePress = false) {
 // Only data attributes change, so a redraw is completed in the next frame. Same order as padField:
 // each key goes to the first visible button in the list, and a button already taken gets no second
 // badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
-// Only Y accepts a friend's invitation and B declines, never A.
+// Only Y accepts a friend's invitation to a duel, never A; A joins what the friend is doing.
 const PAD_KEYS = [
-  ['A', ['reel', 'joinWild', 'primary', 'go', 'ok']],
-  ['B', ['declineTrip']],
+  ['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']],
+  ['B', ['declineTrip', 'passTown']],
   ['X', ['reel', 'chip']],
   ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
@@ -93,9 +93,14 @@ const PAD_KEYS = [
   ['L3', ['fieldMenu']],
   ['Start', ['cutLine']],
 ]
-let badged = []
+let badged = [], badgedAt = 0
 function padBadges(on) {
   if (!on && !badged.length) return
+  // Asking which buttons are visible makes the page work out its layout, up to 40 ms now and then,
+  // so with nothing redrawn it is asked ten times a second instead of every frame.
+  const now = performance.now()
+  if (on && now - badgedAt < 100 && badged.length && badged.every(el => el.isConnected)) return
+  badgedAt = on ? now : 0
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {
@@ -133,8 +138,7 @@ function padField(p) {
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
     if (e.y && tapIf('acceptTrip')) return
-    const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
-    if (key) field.townTap(key)
+    for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
   if (field.reelActive()) {
@@ -145,8 +149,8 @@ function padField(p) {
     }
     return
   }
-  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('primary') || tapIf('go') || tapIf('ok')
-  if (e.b) tapIf('declineTrip')
+  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
+  if (e.b) tapIf('declineTrip') || tapIf('passTown')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
   if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
@@ -290,9 +294,19 @@ export function padInput(p) {
     return
   }
   padArenaHint = ''
+  if (pause.hidden && field.choosing()) {
+    // Rows to hold (choices.js), in the story box and in the card.
+    if (padWalking) { padWalking = false; setStick(null) }
+    watchPadMenu(null)
+    pad.clear()
+    padBadges(false)
+    padHint('')
+    const { a, b, x, y } = p.held || {}, e = p.press
+    field.choiceKeys({ a, b, x, y, fresh: e.a || e.b || e.x || e.y, start: e.start })
+    return
+  }
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;setStick(null)}
-    if(field.jointKeys({a:!!p.held?.a,b:!!p.held?.b,x:p.press.x,y:p.press.y})){pad.clear();return}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
     if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
