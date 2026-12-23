@@ -18,7 +18,7 @@ func _initialize() -> void:
 	_test_retreat_goal_is_fixed()
 	_test_team_battle_motion()
 	if failures.is_empty():
-		print("test_movement_regression: OK")
+		print("PASS test_movement_regression")
 		quit(0)
 	else:
 		for f in failures:

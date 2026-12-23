@@ -71,7 +71,7 @@ python3 adventure/server/server.py
 
 ## 测试
 
-先安装美术包并导入项目。未安装时，`tools/ci/run_tests.sh` 会跳过检查真实角色图的测试，`run_all.gd` 则会报失败。
+先安装美术包并导入项目。未安装时，两种运行方式都会跳过检查真实角色图的测试。它们读取相同的 `# suite:` 注释，说明见 `tools/ci/run_tests.sh`。
 
 ```sh
 godot --headless --path . -s res://tests/run_all.gd    # 依次运行

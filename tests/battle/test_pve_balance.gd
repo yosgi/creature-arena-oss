@@ -1,4 +1,6 @@
 extends SceneTree
+# suite: slow
+# suite: quick-args --seeds=3 --mode=solo
 
 # Win-rate statistics of the random AI challenges: a starter team under the default tactics AI plays
 # every template of data/pve_encounters.json with its team, profile, bonuses and terrain.

@@ -1,4 +1,5 @@
 extends "res://tests/support/battle_suite.gd"
+# suite: slow
 # Battle engine basics: time stepping, arena geometry, damage, fainting and victory for teams of three,
 # terrain, untracked projectiles including barrels, AI dodging, smooth movement and determinism.
 

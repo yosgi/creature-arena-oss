@@ -43,7 +43,7 @@ func _run() -> void:
 	_check(not plain.snapshot("player").has("gym"), "plain battle carries no gym field")
 	_check(logger.lines.is_empty(), "no errors: %s" % [logger.lines.slice(0, 4)])
 	if failures.is_empty():
-		print("OK gym rules: %d checks" % checks)
+		print("PASS gym rules: %d checks" % checks)
 		quit(0)
 		return
 	for f in failures:

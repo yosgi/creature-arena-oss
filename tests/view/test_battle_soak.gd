@@ -61,5 +61,5 @@ func _run() -> void:
 		printerr("battle soak: 8-minute time limit did not end the match")
 		quit(1)
 		return
-	print("battle soak %s: OK, memory MiB at each minute: %s" % [mode, samples.map(func(x: int) -> int: return x / 1048576)])
+	print("PASS battle soak %s: memory MiB at each minute: %s" % [mode, samples.map(func(x: int) -> int: return x / 1048576)])
 	quit(0)

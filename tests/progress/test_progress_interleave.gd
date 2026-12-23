@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: slow
 
 # Interleaved writes of two tabs that both believe to be the writer, as in browsers without Web
 # Locks. Each tab's store runs in its own thread and stops at a gate before every storage operation;

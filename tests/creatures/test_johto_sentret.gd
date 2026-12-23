@@ -1,4 +1,5 @@
 extends "res://tests/support/creature_suite.gd"
+# suite: needs-art
 
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")

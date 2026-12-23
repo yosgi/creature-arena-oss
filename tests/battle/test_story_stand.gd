@@ -44,7 +44,7 @@ func _run() -> void:
 	await _test_screen()
 	_check(logger.lines.is_empty(), "no errors: %s" % [logger.lines.slice(0, 4)])
 	if failures.is_empty():
-		print("OK story stand: %d checks" % checks)
+		print("PASS story stand: %d checks" % checks)
 		quit(0)
 		return
 	for f in failures:

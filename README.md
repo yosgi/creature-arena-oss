@@ -73,10 +73,10 @@ Nothing points at a hosted service. To use your own:
 
 ## Test
 
-Install the art package and import the project first. Without it, `tools/ci/run_tests.sh` skips the suites that check real sprites; `run_all.gd` reports them as failed.
+Install the art package and import the project first. Without it, both runners skip the suites that check real sprites. They read the same `# suite:` comments, described in `tools/ci/run_tests.sh`.
 
 ```sh
-godot --headless --path . -s res://tests/run_all.gd    # one after another
+godot --headless --path . -s res://tests/run_all.gd    # one after another, needs only Godot
 tools/ci/run_tests.sh                                  # what CI runs, in parallel
 tools/ci/test_adventure.sh             # story adventure
 node adventure/tests/ceremony_test.mjs

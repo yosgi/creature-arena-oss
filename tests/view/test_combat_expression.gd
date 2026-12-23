@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: needs-art
 const BC := preload("res://scripts/battle/battle_config.gd")
 const BS := preload("res://scripts/battle/battle_sim.gd")
 const UV := preload("res://scripts/view/unit_view.gd")

@@ -1,4 +1,5 @@
 extends "res://tests/support/creature_suite.gd"
+# suite: needs-art
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")

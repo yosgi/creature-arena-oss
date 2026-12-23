@@ -16,7 +16,7 @@ func _run() -> void:
 		_check_layout(dimensions, "1v1")
 		_check_layout(dimensions, "2v2")
 	if not failed:
-		print("battle header layout: OK")
+		print("PASS test_battle_header_layout")
 	quit(1 if failed else 0)
 
 

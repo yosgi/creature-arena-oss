@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: needs-art
 
 # The arena view, driven by mocks. Covers layout and the mapping between world and screen for both
 # perspectives; whole battles with sprites or placeholders, locally or remotely; evolution,

@@ -1,4 +1,5 @@
 extends "res://tests/support/battle_suite.gd"
+# suite: slow
 # Match flow with fixed actions: evolution, manual and automatic signatures, partners, event order
 # within a tick, statuses, support skills, barrels, snapshots, seeded replays and default team balance.
 # `-- --balance-seeds=100` prints balance statistics only.

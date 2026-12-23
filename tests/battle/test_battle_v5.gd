@@ -1,4 +1,5 @@
 extends "res://tests/support/battle_suite.gd"
+# suite: slow
 # Swap card rules, HP across evolution, partner limits, criticals, projectile collision, the status
 # framework and effect moves, the canon move merge, body sizes, and co-op matches with seat bonuses.
 

@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: slow
 
 # Balance and performance statistics over fixed seeds: solo (player bot against tactics AI) and 2v2
 # (tactics AI on every seat). Reports match length, swaps, evolutions, partners, signatures and

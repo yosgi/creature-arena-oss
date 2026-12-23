@@ -1,4 +1,5 @@
 extends "res://tests/support/identity_suite.gd"
+# suite: slow
 # Identities of the Charmander to Sandshrew families (Pikachu and Squirtle are in test_identity_a_ref).
 # Scripted duels show that each rule triggers, that its counterplay prevents it and that evolution
 # changes play. Seeded matches show the role's decisions; sounds, effects and texts are checked too.

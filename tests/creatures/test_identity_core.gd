@@ -1,4 +1,5 @@
 extends "res://tests/support/identity_suite.gd"
+# suite: slow
 # Identity engine primitives (triggers, conditions, counters, effects, zones, stances) on fixture data
 # from IdentityData.override_for_tests, plus invariants, snapshot round trips and the five roles' AI.
 

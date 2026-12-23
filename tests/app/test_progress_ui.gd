@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: needs-art
 
 # The solo hub in both languages (docs/v6_contract.md, section 6): layout, egg progress and odds,
 # difficulty choice, preview, starting, resuming and abandoning a challenge, SoloSession.setup_pve

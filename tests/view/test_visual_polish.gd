@@ -64,5 +64,5 @@ func _run_checks() -> void:
 			assert(is_zero_approx(egg.rotation), "hatch does not rotate its layout or ground shadow")
 			if angle != 0.0:
 				assert(absf((motion * top).x - top.x) > 20.0, "hatch still visibly rocks its upper shell")
-	print("test_visual_polish: OK")
+	print("PASS test_visual_polish")
 	quit(0)

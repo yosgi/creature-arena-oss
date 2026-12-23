@@ -1,4 +1,5 @@
 extends "res://tests/support/battle_suite.gd"
+# suite: slow
 # 2v2 matches: seats and teams, no friendly fire, targeting, one partner per team, plays limited to own
 # units, elimination, timeout, private snapshots and mirrors, tactics profiles, determinism and every
 # family in play. `-- --balance-seeds=50` raises the number of balance matches.

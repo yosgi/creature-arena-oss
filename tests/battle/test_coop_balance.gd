@@ -1,4 +1,5 @@
 extends SceneTree
+# suite: quick-args --seeds=4
 
 # Balance regression of the co-op adventure (docs/coop_duel_adventure.md). For each difficulty it
 # draws opponents from fixed seeds as the server does and plays both lanes and any deciding duel
