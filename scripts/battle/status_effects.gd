@@ -15,7 +15,7 @@ extends RefCounted
 # damage_pct_per_second still work.
 const UnitRotation := preload("res://scripts/battle/unit_rotation.gd")
 const SignatureMoves := preload("res://scripts/battle/signature_moves.gd")
-const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
 
 const TIME_EPSILON := 0.000001
 
@@ -90,7 +90,7 @@ static func effective_defense(sim, u) -> float:
 
 # Movement speed: base x status x terrain.
 static func effective_speed(sim, u) -> float:
-	return u.speed * sim.config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(sim, u, "speed") * sim.terrain_speed_multiplier() * UltimatePatterns.speed_mult(sim, u)
+	return u.speed * sim.config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(sim, u, "speed") * sim.terrain_speed_multiplier() * MoveFields.speed_mult(sim, u)
 
 
 static func is_taunting(sim, u) -> bool:
@@ -199,7 +199,7 @@ static func apply_status(sim, u, status_id: String, duration: float, source_id: 
 			sim._emit("status_no_effect", {"unit_id": u.id, "side": u.side, "status": status_id, "source_id": source_id, "move_id": move_id})
 		return false
 	var dur := duration if duration > TIME_EPSILON else float(def.get("duration", 0.0))
-	dur *= UltimatePatterns.status_duration_mult(sim, u, status_id)
+	dur *= MoveFields.status_duration_mult(sim, u, status_id)
 	if dur <= TIME_EPSILON:
 		return false
 	var control := String(def.get("control", ""))

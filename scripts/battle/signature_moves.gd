@@ -5,6 +5,8 @@ const UnitRotation := preload("res://scripts/battle/unit_rotation.gd")
 const TelegraphResolution := preload("res://scripts/battle/telegraph_resolution.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
+const EffectGeometry := preload("res://scripts/battle/effect_geometry.gd")
 
 
 # Plays a signature. The warned area is fixed now from the target point, and the caster starts channelling, which
@@ -216,7 +218,7 @@ static func _best_time_room_aim(sim, caster, move: Dictionary) -> Dictionary:
 				targets += int(enemy)
 				score += 2 if enemy else 1
 			else:
-				var fast: bool = unit.speed > UltimatePatterns.TIME_ROOM_SPEED
+				var fast: bool = unit.speed > MoveFields.TIME_ROOM_SPEED
 				score += 1 if enemy == fast else -1
 		if score > best_score and (not cooldown_field or targets > 0):
 			best_score = score
@@ -241,15 +243,15 @@ static func resolve_signature(sim, t: Dictionary) -> void:
 	if sweeps:
 		var lane := t.duplicate()
 		lane["guarded"] = lane.has("clash_point")
-		paths = UltimatePatterns.beam_paths(lane, move, sim.arena.size)
+		paths = EffectGeometry.beam_paths(lane, move, sim.arena.size)
 	var hits: Array = []
 	for target in sim.enemy_on_field_units(String(t["side"])):
-		var hit := UltimatePatterns.beams_reach(sim, paths, target.position, target.radius) if sweeps else telegraph_depth(t, target.position, target.radius) > 0.0
+		var hit := EffectGeometry.beams_reach(sim, paths, target.position, target.radius) if sweeps else telegraph_depth(t, target.position, target.radius) > 0.0
 		if target.is_targetable() and hit:
 			hits.append(target)
 	var hit_barrels: Array = []
 	for b in sim.barrels:
-		var hit := UltimatePatterns.beams_reach(sim, paths, b["position"], sim.barrel_radius()) if sweeps else telegraph_depth(t, b["position"], sim.barrel_radius()) > 0.0
+		var hit := EffectGeometry.beams_reach(sim, paths, b["position"], sim.barrel_radius()) if sweeps else telegraph_depth(t, b["position"], sim.barrel_radius()) > 0.0
 		if String(b["state"]) == "landed" and hit:
 			hit_barrels.append(b)
 	var base_scale: float = UltimatePatterns.base_damage_scale(move)

@@ -2,6 +2,8 @@ extends RefCounted
 ## Form-specific basic attack geometry. All positions and timers are in simulation space.
 
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
+const ReactionObjects := preload("res://scripts/battle/reaction_objects.gd")
 const CONTACT := ["thrust", "cleave", "spin", "combo"]
 const SHOTS := ["dart", "burst", "stagger", "fan", "wave", "homing", "curve", "return", "ricochet", "fork"]
 const BEAM_CLASH_WINDOW := 0.20
@@ -128,7 +130,7 @@ static func _ward(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 		return
 	sim.apply_shield(ally, maxf(duration, ally.shield_time_left), reduction, move_id)
 	if profile.has("reprisal_window"):
-		UltimatePatterns.place_reaction(sim, u, move_id, UltimatePatterns.REPRISAL, duration, u.position, u.radius)
+		ReactionObjects.place_reaction(sim, u, move_id, ReactionObjects.REPRISAL, duration, u.position, u.radius)
 
 
 static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary, aim: Vector2, target) -> void:
@@ -196,7 +198,7 @@ static func _fire(sim, u, move_id: String, move: Dictionary, profile: Dictionary
 			shot_profile = profile.merged({"shape": "wish_star_core"}, true)
 		sim._launch_projectile(u, aim, velocity, u.target_id, move_id, move, angle,
 			float(profile.get("scale", 1.0)), float(profile.get("hit_radius", 0.0)), "", shot_profile)
-	if profile.get("time_echo", false) and UltimatePatterns.in_own_time_room(sim, u):
+	if profile.get("time_echo", false) and MoveFields.in_own_time_room(sim, u):
 		var shot: Dictionary = sim.projectiles.back()
 		var lane := beam_lane(sim, u, Vector2(shot["velocity"]).normalized(), move, profile)
 		lane["origin"] = shot["position"]
@@ -263,7 +265,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		return 0
 	var cut := int(profile.get("clear", 0))
 	if profile.has("reflect_window"):
-		UltimatePatterns.start_reflect_stance(sim, u, move_id, profile, shape["direction"])
+		ReactionObjects.start_reflect_stance(sim, u, move_id, profile, shape["direction"])
 		cut = 0
 	if kind == "ribbon" and shape.get("finisher", false) and profile.has("return_deflect_deg"):
 		_bend_ribbon_light_shot(sim, u, move_id, profile, shape)
@@ -271,11 +273,11 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		_bend_pressure_shots(sim, u, move_id, shape)
 	var hit_count := 0
 	if kind in CONTACT:
-		hit_count += UltimatePatterns.cut_tethers(sim, u, shape)
-		hit_count += UltimatePatterns.strike_reaction_objects(sim, u, shape, shape["direction"])
+		hit_count += ReactionObjects.cut_tethers(sim, u, shape)
+		hit_count += ReactionObjects.strike_reaction_objects(sim, u, shape, shape["direction"])
 	if profile.has("spore_duration"):
 		if not shape.get("spore_pop", false):
-			UltimatePatterns.plant_spore_patch(sim, u, move_id, shape["center"], shape["direction"], profile)
+			ReactionObjects.plant_spore_patch(sim, u, move_id, shape["center"], shape["direction"], profile)
 			return hit_count
 		scale *= float(profile["spore_scale"])
 	if cut > 0:
@@ -337,7 +339,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 				if distance < closest:
 					closest = distance
 					follow_id = target.id
-		UltimatePatterns.add_field(sim, field_kind, u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id, follow_id)
+		MoveFields.add_field(sim, field_kind, u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id, follow_id)
 		return 0
 	for target in sim.enemy_on_field_units(u.side):
 		if not target.is_targetable() or sim.telegraph_depth(shape, target.position, target.radius) <= 0.0:
@@ -345,7 +347,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 		var short_throw := bool(profile.get("throw", false))
 		var tether_seconds := float(profile.get("tether_seconds", 0.0))
 		var tag := "short_throw" if short_throw else ""
-		var contact_scale := 0.52 if short_throw else (UltimatePatterns.TETHER_HIT_SCALE if tether_seconds > 0.0 else 1.0)
+		var contact_scale := 0.52 if short_throw else (ReactionObjects.TETHER_HIT_SCALE if tether_seconds > 0.0 else 1.0)
 		if sim.apply_hit(u, target, move_id, true, partner_hit, scale * contact_scale, true, "",
 				shape.get("direction", u.facing), false, tag) > 0:
 			hit_count += 1
@@ -366,7 +368,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 				continue
 			var pull := float(profile.get("pull", 0.0))
 			if tether_seconds > 0.0:
-				UltimatePatterns.start_tether(sim, u, target, move_id, tether_seconds)
+				ReactionObjects.start_tether(sim, u, target, move_id, tether_seconds)
 			elif pull > 0.0:
 				var bend := float(profile.get("bend_dash_deg", 0.0))
 				if bend <= 0.0 or not sim.bend_active_dash(target, u, move_id, bend):
@@ -384,7 +386,7 @@ static func strike(sim, u, move_id: String, profile: Dictionary, shape: Dictiona
 			hit_count += 1
 			sim.damage_barrel(barrel, maxi(1, roundi(float(sim.barrel_damage(u, move_id, partner_hit)) * scale)), u)
 	if kind == "bomb" and profile.has("field"):
-		UltimatePatterns.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id)
+		MoveFields.add_field(sim, String(profile["field"]), u, shape["center"], float(shape["radius"]), float(profile["field_duration"]), move_id)
 		if profile.has("ridge_seconds"):
 			var front: Vector2 = Vector2(shape["center"]).lerp(u.position, 0.26)
 			var field: Dictionary = sim.field_zones.back()

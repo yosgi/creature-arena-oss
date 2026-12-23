@@ -17,6 +17,8 @@ extends RefCounted
 # - A partner's healing, shielding and redirection are scaled by support_mult and capped per use.
 # - Rules never change terrain or create colliders.
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
+const IdentityZones := preload("res://scripts/battle/identity_zones.gd")
+const IdentityMovement := preload("res://scripts/battle/identity_movement.gd")
 
 const TIME_EPSILON := 0.000001
 const TRIGGERS: Array[String] = ["hit", "cast", "damaged", "dash_end", "status_applied", "ally_low", "periodic", "moved",
@@ -120,7 +122,7 @@ func tick(sim, dt: float) -> void:
 		if sim.is_over:
 			return
 		_tick_unit(sim, u, dt)
-	_tick_zones(sim, dt)
+	IdentityZones.tick_zones(self, sim, dt)
 	sim._process_faints()
 
 
@@ -225,130 +227,25 @@ func _check_ally_low(sim, u, rules: Array) -> void:
 
 
 func _tick_motion(sim, u, dt: float) -> void:
-	var m := _st(u, "motion")
-	if m.is_empty():
-		return
-	if (u.state == "channeling" and m.get("kind") != "beam_recoil") or not u.is_on_field() or sim.is_held_by_toss(u.id):
-		u.identity_state["motion"] = {}
-		return
-	if String(m.get("kind", "")) == "self_dash" and u.has_status("rooted"):
-		u.identity_state["motion"] = {}
-		return
-	var remaining := float(m.get("t", 0.0))
-	var velocity := Vector2(float(m.get("vx", 0.0)), float(m.get("vy", 0.0)))
-	var delay := float(m.get("delay", 0.0))
-	if delay > 0.0:
-		if delay - dt > TIME_EPSILON:
-			m["delay"] = delay - dt
-			return
-		m.erase("delay")
-		dt = maxf(0.0, dt - delay)
-		_emit_knockback(sim, u, str(m["source_id"]), velocity * remaining, remaining, str(m["kind"]), str(m.get("move_id", "")))
-	u.position = sim.arena.clamp_unit(u.position + velocity * minf(dt, remaining), u.radius)
-	m["t"] = remaining - dt
-	if float(m["t"]) <= TIME_EPSILON:
-		u.identity_state["motion"] = {}
+	IdentityMovement.tick_motion(self, sim, u, dt)
 
 
 # ---------------------------------------------------------------- areas (sim.zones)
 
-func _tick_zones(sim, dt: float) -> void:
-	if sim.zones.is_empty():
-		return
-	var keep: Array = []
-	for z in sim.zones:
-		var owner = sim.units.get(String(z["owner"]))
-		if owner == null or not owner.is_alive() or not owner.is_on_field():
-			_emit_zone_expired(sim, z, "owner_left")
-			continue
-		if bool(z.get("follow", false)):
-			z["position"] = owner.position
-		z["tick_left"] = float(z["tick_left"]) - dt
-		if float(z["tick_left"]) <= TIME_EPSILON:
-			z["tick_left"] = float(z["tick_left"]) + maxf(lim(sim, "zone_interval_min"), float(z["interval"]))
-			_pulse(sim, z, owner)
-		z["time_left"] = float(z["time_left"]) - dt
-		if float(z["time_left"]) <= TIME_EPSILON:
-			z["time_left"] = 0.0
-			_emit_zone_expired(sim, z, "expired")
-			continue
-		keep.append(z)
-	sim.zones = keep
-
-
 func _pulse(sim, z: Dictionary, owner) -> void:
-	var pos: Vector2 = z["position"]
-	var r := float(z["radius"])
-	var pid := String(z["move_id"])
-	var fp := bool(z.get("partner", false))
-	_depth += 1
-	if String(z["affects"]) == "ally":
-		for a in sim.allied_on_field_units(owner.side):
-			if not a.is_alive() or a.state == "entering" or a.position.distance_to(pos) > r + a.radius:
-				continue
-			if float(z.get("heal_pct", 0.0)) > 0.0:
-				_heal(sim, owner, a, float(z["heal_pct"]), pid, fp, true)
-			if String(z.get("status", "")) != "":
-				sim.apply_status(a, String(z["status"]), float(z.get("status_duration", 0.0)), owner.id, pid)
-	else:
-		for e in sim.targetable_enemies(owner.side):
-			if e.position.distance_to(pos) > r + e.radius:
-				continue
-			if float(z.get("power", 0.0)) > 0.0:
-				deal_damage(sim, owner, e, pid, float(z["power"]), String(z.get("type", "")), fp, true)
-			if float(z.get("dot_pct", 0.0)) > 0.0 and e.is_targetable():
-				deal_fixed(sim, owner, e, pid, maxi(1, int(round(float(e.max_hp) * float(z["dot_pct"])))), fp, true)
-			if String(z.get("status", "")) != "" and e.is_alive():
-				sim.apply_status(e, String(z["status"]), float(z.get("status_duration", 0.0)), owner.id, pid)
-	_depth -= 1
-
-
-func _emit_zone_expired(sim, z: Dictionary, reason: String) -> void:
-	sim.emit_event("zone_expired", {"zone_id": String(z["id"]), "def_id": String(z["def_id"]), "unit_id": String(z["owner"]),
-		"side": String(z["side"]), "position": z["position"], "reason": reason})
+	IdentityZones.pulse(self, sim, z, owner)
 
 
 func expire_zones_of(sim, unit_id: String, reason: String) -> void:
-	if sim.zones.is_empty():
-		return
-	var keep: Array = []
-	for z in sim.zones:
-		if String(z["owner"]) == unit_id:
-			_emit_zone_expired(sim, z, reason)
-		else:
-			keep.append(z)
-	sim.zones = keep
+	IdentityZones.expire_zones_of(sim, unit_id, reason)
 
 
-# Areas for snapshots, using only JSON types and Vector2.
 func zones_view(sim) -> Array:
-	var out: Array = []
-	for z in sim.zones:
-		out.append((z as Dictionary).duplicate(true))
-	return out
+	return IdentityZones.zones_view(sim)
 
 
 func load_zones(sim, arr: Variant, next_id: int) -> void:
-	sim.zones = []
-	if arr is Array:
-		for item in arr:
-			if not item is Dictionary:
-				continue
-			var d: Dictionary = item
-			sim.zones.append({
-				"id": String(d.get("id", "")), "def_id": String(d.get("def_id", "")), "owner": String(d.get("owner", "")),
-				"side": String(d.get("side", "")), "position": sim._vec(d.get("position")), "radius": float(d.get("radius", 0.0)),
-				"time_left": float(d.get("time_left", 0.0)), "interval": float(d.get("interval", 0.5)), "tick_left": float(d.get("tick_left", 0.0)),
-				"affects": String(d.get("affects", "enemy")), "vfx": String(d.get("vfx", "")), "follow": bool(d.get("follow", false)),
-				"power": float(d.get("power", 0.0)), "type": String(d.get("type", "")), "dot_pct": float(d.get("dot_pct", 0.0)),
-				"status": String(d.get("status", "")), "status_duration": float(d.get("status_duration", 0.0)),
-				"heal_pct": float(d.get("heal_pct", 0.0)), "move_id": String(d.get("move_id", "")), "rule_id": String(d.get("rule_id", "")),
-				"partner": bool(d.get("partner", false)),
-			})
-	next_zone_id = maxi(1, next_id)
-	for z in sim.zones:
-		var n := int(String(z["id"]).trim_prefix("zone_"))
-		next_zone_id = maxi(next_zone_id, n + 1)
+	IdentityZones.load_zones(self, sim, arr, next_id)
 
 
 # After loading a snapshot, `moved` measures from the current positions.
@@ -730,11 +627,11 @@ func _run_effect(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 				push(sim, t2, u, dir, minf(float(ef.get("distance", 0.0)), lim(sim, "knockback_max")), float(ef.get("duration", 0.2)), "knockback")
 				out["target_id"] = t2.id
 		"self_dash":
-			_self_dash(sim, u, ef, ctx, out)
+			IdentityMovement.self_dash(self, sim, u, ef, ctx, out)
 		"blink":
-			_blink(sim, u, ef, ctx, out)
+			IdentityMovement.blink(self, sim, u, ef, ctx, out)
 		"zone":
-			_spawn_zone(sim, u, rule, ef, ctx, pid, fp, out)
+			IdentityZones.spawn_zone(self, sim, u, rule, ef, ctx, pid, fp, out)
 		"shield":
 			var tgt = _friendly_target(sim, u, String(ef.get("to", "self")), ctx)
 			if tgt != null:
@@ -922,213 +819,20 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 			break
 
 
-# Forced movement (knockback or own burst): `distance` pixels along dir at constant speed over `duration` seconds, at most
-# motion_duration_max; 0 = instant. Clamped to the border every tick. Channelling units are not knocked back, and a
-# dashing target loses its dash unresolved. Emits knockback.
 func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0, move_id := "") -> void:
-	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
-		return
-	if target.state == "channeling" and kind != "beam_recoil":
-		return
-	var dur := clampf(duration, 0.0, lim(sim, "motion_duration_max"))
-	var offset := dir * distance
-	var source_id: String = source.id if source != null else ""
-	sim.cancel_dash(target)
-	if dur > TIME_EPSILON:
-		var velocity := offset / dur
-		var motion := {"vx": velocity.x, "vy": velocity.y, "t": dur, "kind": kind}
-		if delay > 0.0:
-			motion["delay"] = delay
-			motion["source_id"] = source_id
-			if not move_id.is_empty():
-				motion["move_id"] = move_id
-		target.identity_state["motion"] = motion
-		if delay > 0.0:
-			return
-	var destination := _emit_knockback(sim, target, source_id, offset, dur, kind, move_id)
-	if dur <= TIME_EPSILON:
-		target.position = destination
-		target.identity_state["motion"] = {}
+	IdentityMovement.push(self, sim, target, source, dir, distance, duration, kind, delay, move_id)
 
 
-func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: float, kind: String, move_id := "") -> Vector2:
-	var from: Vector2 = target.position
-	var to: Vector2 = sim.arena.clamp_unit(from + offset, target.radius)
-	var event := {"unit_id": target.id, "side": target.side, "source_id": source_id,
-		"from": from, "to": to, "distance": from.distance_to(to), "duration": duration, "kind": kind}
-	if not move_id.is_empty():
-		event["move_id"] = move_id
-	sim.emit_event("knockback", event)
-	return to
-
-
-# Self movement (self_dash / blink) cannot bypass control: no effect while asleep, stunned, in a paralysis stop or rooted
-# (effective speed 0).
 func can_self_move(sim, u) -> bool:
-	return not sim.is_incapacitated(u) and sim.effective_speed(u) > 0.01 and u.state != "channeling"
-
-
-func _self_dash(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> void:
-	if not can_self_move(sim, u):
-		return
-	var t = _ctx_target(sim, u, ctx)
-	var dist := minf(float(ef.get("distance", 0.0)), lim(sim, "self_dash_max"))
-	var to_t: Vector2 = (t.position - u.position) if t != null else u.facing
-	var fwd: Vector2 = to_t.normalized() if to_t.length_squared() > 0.0001 else u.facing
-	var dir := fwd
-	match String(ef.get("dir", "toward")):
-		"away":
-			dir = -fwd
-		"strafe":
-			dir = _side_dir(sim, u, fwd, dist)
-		"behind_target":
-			if t == null:
-				return
-			var dest: Vector2 = t.position + fwd * (t.radius + u.radius + CONTACT_GAP)
-			dist = minf(u.position.distance_to(dest), lim(sim, "self_dash_max"))
-			var dv: Vector2 = dest - u.position
-			dir = dv.normalized() if dv.length_squared() > 0.0001 else fwd
-		_:
-			if t != null:
-				dist = minf(dist, maxf(0.0, u.position.distance_to(t.position) - u.radius - t.radius - CONTACT_GAP))
-	push(sim, u, u, dir, dist, float(ef.get("duration", 0.25)), "self_dash")
-	out["to"] = sim.arena.clamp_unit(u.position + dir * dist, u.radius)
-
-
-# Sidestep direction, perpendicular to fwd: the side that ends farther from a wall, alternating on a tie (strafe_sign in
-# identity_state).
-func _side_dir(sim, u, fwd: Vector2, dist: float) -> Vector2:
-	var perp := Vector2(-fwd.y, fwd.x)
-	var sign := float(_st(u, "timers").get("@strafe_sign", 1.0))
-	var a: Vector2 = u.position + perp * sign * dist
-	var b: Vector2 = u.position - perp * sign * dist
-	var ca: Vector2 = sim.arena.clamp_unit(a, u.radius)
-	var cb: Vector2 = sim.arena.clamp_unit(b, u.radius)
-	var la: float = ca.distance_to(u.position)
-	var lb: float = cb.distance_to(u.position)
-	var pick := sign
-	if lb > la + 1.0:
-		pick = -sign
-	_st(u, "timers")["@strafe_sign"] = -pick
-	return perp * pick
-
-
-func _blink(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> void:
-	if not can_self_move(sim, u):
-		return
-	var t = _ctx_target(sim, u, ctx)
-	var dist := minf(float(ef.get("distance", 0.0)), lim(sim, "blink_max"))
-	var mode := String(ef.get("to", "away"))
-	var from: Vector2 = u.position
-	var dest: Vector2 = from
-	var fwd: Vector2 = (t.position - from).normalized() if t != null and t.position.distance_squared_to(from) > 0.0001 else u.facing
-	match mode:
-		"away":
-			dest = from - fwd * dist
-		"flank":
-			if t == null:
-				return
-			var perp: Vector2 = _side_dir(sim, u, fwd, dist)
-			dest = t.position + perp * maxf(dist, t.radius + u.radius + CONTACT_GAP)
-		"behind_target":
-			if t == null:
-				return
-			dest = t.position + fwd * (t.radius + u.radius + CONTACT_GAP)
-			if from.distance_to(dest) > lim(sim, "blink_max"):
-				return
-		"line_of_fire":
-			if t == null:
-				return
-			dest = _line_of_fire_point(sim, u, t, dist)
-		_:
-			return
-	out["to"] = blink_to(sim, u, dest, mode)
+	return IdentityMovement.can_self_move(sim, u)
 
 
 func blink_to(sim, u, point: Vector2, mode: String) -> Vector2:
-	var from: Vector2 = u.position
-	var dest: Vector2 = sim.arena.clamp_unit(point, u.radius)
-	if from.distance_to(dest) > lim(sim, "blink_max") + 0.5:
-		dest = from + (dest - from).normalized() * lim(sim, "blink_max")
-	sim.cancel_dash(u)
-	u.position = dest
-	u.identity_state["motion"] = {}
-	_last_pos[u.id] = dest
-	sim.emit_event("blink", {"unit_id": u.id, "side": u.side, "from": from, "to": dest, "mode": mode})
-	return dest
+	return IdentityMovement.blink_to(self, sim, u, point, mode)
 
 
-# Best of 12 points on a circle of radius dist around the unit: no other enemy body between it and the target, and an edge
-# distance closest to preferred_range.
-func _line_of_fire_point(sim, u, t, dist: float) -> Vector2:
-	var best: Vector2 = u.position
-	var best_cost := INF
-	for i in 12:
-		var p: Vector2 = sim.arena.clamp_unit(u.position + Vector2.RIGHT.rotated(TAU * float(i) / 12.0) * dist, u.radius)
-		var cost: float = absf(p.distance_to(t.position) - t.radius - u.radius - u.preferred_range)
-		if line_blocked(sim, u, p, t):
-			cost += 1000.0
-		if cost < best_cost:
-			best_cost = cost
-			best = p
-	return best
-
-
-# Whether the segment from -> target crosses another enemy's body. Also used by role_tactics.
 static func line_blocked(sim, u, from: Vector2, target) -> bool:
-	var seg: Vector2 = target.position - from
-	var len2 := seg.length_squared()
-	if len2 < 0.0001:
-		return false
-	for e in sim.enemy_on_field_units(u.side):
-		if e == target or not e.is_alive():
-			continue
-		var s := clampf((e.position - from).dot(seg) / len2, 0.0, 1.0)
-		if (from + seg * s).distance_to(e.position) < e.radius + 4.0:
-			return true
-	return false
-
-
-func _spawn_zone(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out: Dictionary) -> void:
-	var at := String(ef.get("at", "target"))
-	var pos: Vector2 = u.position
-	var follow := false
-	match at:
-		"target":
-			var t = _ctx_target(sim, u, ctx)
-			if t != null:
-				pos = t.position
-		"self":
-			follow = true
-		_:
-			pass  # trail: stays where the unit is now, does not follow
-	var affects := "ally" if String(ef.get("affects", "enemy")) == "ally" else "enemy"
-	var cap := maxi(1, int(lim(sim, "max_zones_per_unit")))
-	var mine: Array = []
-	for z in sim.zones:
-		if String(z["owner"]) == u.id:
-			mine.append(z)
-	while mine.size() >= cap:
-		var old: Dictionary = mine.pop_front()
-		sim.zones.erase(old)
-		_emit_zone_expired(sim, old, "replaced")
-	var zid := "zone_%d" % next_zone_id
-	next_zone_id += 1
-	var z := {
-		"id": zid, "def_id": String(ef.get("id", rule.get("id", ""))), "owner": u.id, "side": u.side, "position": pos,
-		"radius": clampf(float(ef.get("radius", 60.0)), 8.0, lim(sim, "zone_radius_max")),
-		"time_left": clampf(float(ef.get("duration", 2.0)), 0.1, lim(sim, "zone_duration_max")),
-		"interval": maxf(lim(sim, "zone_interval_min"), float(ef.get("interval", 0.5))), "tick_left": 0.0,
-		"affects": affects, "vfx": String(ef.get("vfx", rule.get("vfx", u.identity_vfx))), "follow": follow,
-		"power": minf(float(ef.get("power", 0.0)), lim(sim, "bonus_power_max")), "type": String(ef.get("type", "")),
-		"dot_pct": clampf(float(ef.get("dot_pct", 0.0)), 0.0, 0.1), "status": String(ef.get("status", "")),
-		"status_duration": float(ef.get("status_duration", 0.0)), "heal_pct": clampf(float(ef.get("heal_pct", 0.0)), 0.0, lim(sim, "heal_pct_max")),
-		"move_id": pid, "rule_id": String(rule.get("id", "")), "partner": fp,
-	}
-	sim.zones.append(z)
-	out["to"] = pos
-	sim.emit_event("zone_spawned", {"zone_id": zid, "def_id": String(z["def_id"]), "unit_id": u.id, "side": u.side, "position": pos,
-		"radius": float(z["radius"]), "duration": float(z["time_left"]), "affects": affects, "vfx": String(z["vfx"]), "follow": follow})
+	return IdentityMovement.line_blocked(sim, u, from, target)
 
 
 func _cooldown(sim, u, ef: Dictionary) -> float:

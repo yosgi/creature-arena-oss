@@ -7,6 +7,7 @@ const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
 
 
 # Read-only fingerprint used to verify local co-op matches: public and hidden state that affects the result, encoded
@@ -431,7 +432,7 @@ static func load_snapshot(sim, snap: Dictionary) -> void:
 	sim.ultimate_effects = UltimatePatterns.restore_effects(snap.get("ultimate_effects", []))
 	var pending_clashes: Variant = snap.get("battle_clashes", [])
 	sim.battle_clashes = pending_clashes.duplicate(true) if pending_clashes is Array else []
-	sim.field_zones = UltimatePatterns.restore_fields(snap.get("field_zones", []))
+	sim.field_zones = MoveFields.restore_fields(snap.get("field_zones", []))
 	sim.identity.reset_positions(sim)
 	var hand_snap: Array = snap.get("hand", []) if snap.get("hand", []) is Array else []
 	var viewer := String(snap.get("viewer_side", ""))

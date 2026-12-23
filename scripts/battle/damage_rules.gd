@@ -4,6 +4,8 @@ extends RefCounted
 const UnitRotation := preload("res://scripts/battle/unit_rotation.gd")
 const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
+const ReactionObjects := preload("res://scripts/battle/reaction_objects.gd")
 
 
 # Extra weight for ordinary damaging moves. Signatures, partner skills and damage over time are unchanged.
@@ -23,7 +25,7 @@ static func compute_damage(sim, attacker, target, move_id: String, from_partner:
 	var effectiveness: float = sim.config.type_damage_multiplier(mtype, target.type, target.secondary_type)
 	var terrain_mult: float = sim._terrain_attack_multiplier(attacker, mtype)
 	var shield_mult: float = 1.0 - target.shield_reduction if target.has_shield() else 1.0
-	var taken_mult: float = damage_taken_mult(sim, target, attacker) * UltimatePatterns.defense_mult(sim, target)
+	var taken_mult: float = damage_taken_mult(sim, target, attacker) * MoveFields.defense_mult(sim, target)
 	var pmult: float = sim.partner_mult("attack_mult") if from_partner else 1.0
 	var variance: float = sim.config.get_float("damage", "variance", 0.0)
 	var roll: float = sim.rng.randf_range(1.0 - variance, 1.0 + variance)
@@ -115,7 +117,7 @@ static func apply_hit(sim, attacker, target, move_id: String, defer: bool = fals
 		sim._emit("damage", damage_event)
 		sim.rules.on_damage(sim, attacker, target, amount, move_id, fp)
 		if attacker != null and amount > 0 and not periodic and float(dmg["shield_multiplier"]) < 1.0:
-			UltimatePatterns.charge_reprisal(sim, target, mv, incoming, attacker)
+			ReactionObjects.charge_reprisal(sim, target, mv, incoming, attacker)
 		if amount > 0 and not periodic and allow_field_chain and followup_style.is_empty():
 			UltimatePatterns.try_rescue_toss(sim, attacker, target)
 		if amount > 0 and target.hp > 0 and sim.control_kind(target) == "sleep":

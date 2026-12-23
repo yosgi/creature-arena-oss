@@ -4,7 +4,7 @@ extends RefCounted
 # walls and other projectiles. Also handles splitting, bouncing, deflecting and the end of a shot.
 const MoveResolution := preload("res://scripts/battle/move_resolution.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
-const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const ReactionObjects := preload("res://scripts/battle/reaction_objects.gd")
 
 const TIME_EPSILON := 0.000001
 
@@ -62,7 +62,7 @@ static func update_projectiles(sim) -> void:
 		if reason != "":
 			if reason == "reaction_object":
 				end_projectile(sim, p, point, "field_obstacle", "")
-				UltimatePatterns.hit_reaction_with_shot(sim, impact["object"])
+				ReactionObjects.hit_reaction_with_shot(sim, impact["object"])
 				targets_changed = true
 				continue
 			if reason == "reflect_stance":
@@ -334,7 +334,7 @@ static func _trace_reaction_objects(sim, p: Dictionary, from: Vector2, to: Vecto
 		if effect.get("spent", false):
 			continue
 		var kind: String = effect.get("pattern", "")
-		if kind != UltimatePatterns.SPORE and (kind != UltimatePatterns.RIDGE or int(p.get("weight", 1)) != 1 or sim.same_team(effect["side"], p["side"])):
+		if kind != ReactionObjects.SPORE and (kind != ReactionObjects.RIDGE or int(p.get("weight", 1)) != 1 or sim.same_team(effect["side"], p["side"])):
 			continue
 		var t := segment_circle_t(from, to, effect["center"], float(effect["radius"]))
 		if t >= 0.0 and t < limit:
@@ -348,7 +348,7 @@ static func _trace_reflect_stance(sim, p: Dictionary, from: Vector2, to: Vector2
 		return {}
 	var hit := {}
 	for stance: Dictionary in sim.ultimate_effects:
-		if stance.get("pattern") != UltimatePatterns.REFLECT_STANCE or int(stance["charges"]) < 1 \
+		if stance.get("pattern") != ReactionObjects.REFLECT_STANCE or int(stance["charges"]) < 1 \
 				or float(stance["age"]) + TIME_EPSILON < float(stance["ready_at"]) or sim.same_team(stance["side"], p["side"]):
 			continue
 		var owner = sim.units.get(stance["owner_id"])

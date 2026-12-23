@@ -5,7 +5,7 @@ const ProjectileLaunch := preload("res://scripts/battle/projectile_launch.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
-const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const ReactionObjects := preload("res://scripts/battle/reaction_objects.gd")
 const MeleeClash := preload("res://scripts/battle/melee_clash.gd")
 
 
@@ -60,8 +60,8 @@ static func resolve_attack(sim, u) -> void:
 	if kind == "melee":
 		var cut := {"arc": 110.0, "reach": sim.melee_reach(mv)}
 		var shape := AttackPatterns.area(u.position, u.facing, u.radius, mv, cut)
-		UltimatePatterns.cut_tethers(sim, u, shape)
-		UltimatePatterns.strike_reaction_objects(sim, u, shape, u.facing)
+		ReactionObjects.cut_tethers(sim, u, shape)
+		ReactionObjects.strike_reaction_objects(sim, u, shape, u.facing)
 	var barrel: Dictionary = sim.find_barrel(u.target_id)
 	var target = sim.units.get(u.target_id) if barrel.is_empty() else null
 	var aim := Vector2.ZERO

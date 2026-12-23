@@ -3,7 +3,7 @@ extends RefCounted
 # Counts down warned areas and resolves them, including delayed areas of regular moves and beams that clash or are guarded.
 const MoveResolution := preload("res://scripts/battle/move_resolution.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
-const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const EffectGeometry := preload("res://scripts/battle/effect_geometry.gd")
 const MeleeClash := preload("res://scripts/battle/melee_clash.gd")
 
 const TIME_EPSILON := 0.000001
@@ -142,9 +142,9 @@ static func _try_guard_active_beam(sim, beam: Dictionary, caster) -> void:
 		var rival = sim.units.get(String(effect["owner_id"]))
 		if rival == null or not rival.is_on_field() or rival.state != "channeling" or sim.is_incapacitated(rival):
 			continue
-		if UltimatePatterns.beam_guarded(effect) or sim.is_clashing(rival.id):
+		if EffectGeometry.beam_guarded(effect) or sim.is_clashing(rival.id):
 			continue
-		var geometry: Dictionary = UltimatePatterns.beam_geometry(effect) if effect.has("track_angle") else effect
+		var geometry: Dictionary = EffectGeometry.beam_geometry(effect) if effect.has("track_angle") else effect
 		var contact := AttackPatterns.beam_contact(beam, geometry)
 		if contact.x < 0.0 or contact.y < 0.0:
 			continue

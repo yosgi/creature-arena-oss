@@ -18,6 +18,7 @@ const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
 const StatusEffects := preload("res://scripts/battle/status_effects.gd")
 const ProjectileLaunch := preload("res://scripts/battle/projectile_launch.gd")
 const ProjectileFlight := preload("res://scripts/battle/projectile_flight.gd")
@@ -521,7 +522,7 @@ func other_side(side: String) -> String:
 func _terrain_attack_multiplier(attacker, move_type: String) -> float:
 	if attacker == null or not attacker.has_type(move_type):
 		return 1.0
-	return config.terrain_type_multiplier(terrain, move_type) * UltimatePatterns.attack_mult(self, attacker, move_type)
+	return config.terrain_type_multiplier(terrain, move_type) * MoveFields.attack_mult(self, attacker, move_type)
 
 
 func terrain_speed_multiplier() -> float:
@@ -608,7 +609,7 @@ func effective_speed(u) -> float:
 
 
 func field_target_penalty(u, reacquiring: bool) -> float:
-	return UltimatePatterns.target_penalty(self, u, reacquiring)
+	return MoveFields.target_penalty(self, u, reacquiring)
 
 
 func is_taunting(u) -> bool:
@@ -973,11 +974,11 @@ func damage_taken_mult(target, attacker = null) -> float:
 
 # Action pace: the form's action_interval_mult x status action_interval_mult (e.g. haste).
 func move_cooldown_time_multiplier(u) -> float:
-	return UltimatePatterns.cooldown_time_multiplier(self, u)
+	return MoveFields.cooldown_time_multiplier(self, u)
 
 
 func action_interval_multiplier(u) -> float:
-	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * UltimatePatterns.action_interval_mult(self, u))
+	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * MoveFields.action_interval_mult(self, u))
 
 
 # Cancels a dash without resolving it; used by identity knockbacks and blinks.

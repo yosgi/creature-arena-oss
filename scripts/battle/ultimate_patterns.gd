@@ -2,38 +2,22 @@ extends RefCounted
 
 # Reusable ultimate mechanics, advanced on fixed ticks with state that is part of room snapshots. The move defines the shape
 # and `pattern` the phases that follow the hit. Projectiles keep their launch direction and never home.
+const ReactionObjects := preload("res://scripts/battle/reaction_objects.gd")
+const MoveFields := preload("res://scripts/battle/move_fields.gd")
+const EffectGeometry := preload("res://scripts/battle/effect_geometry.gd")
+
+const DAMAGE_FIELDS := MoveFields.DAMAGE_FIELDS
+
+const TETHER := ReactionObjects.TETHER
+const REFLECT_STANCE := ReactionObjects.REFLECT_STANCE
+const REPRISAL := ReactionObjects.REPRISAL
+const SPORE := ReactionObjects.SPORE
+const RIDGE := ReactionObjects.RIDGE
+const TETHER_HIT_SCALE := ReactionObjects.TETHER_HIT_SCALE
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring", "toss", "sky_flight"]
 const ONE_SHOT_PATTERNS := ["cannon", "strike"]
-const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
-const FIELD_COLORS := {"grass": "8fe36a", "water": "7fd6ff", "electric": "ffe14d", "ice": "9ee8ff", "lava": "ff7040", "rock": "b5aa8a", "mist": "d3a6ff", "time_room": "88d6ba", "sand_trap": "caa276", "mudflat": "9c8a70", "fire_vortex": "ff8839", "ember_pool": "ffb05f"}
-const DAMAGE_FIELDS := {
-	"sand_trap": {"interval": 0.70, "scale": 0.18},
-	"fire_vortex": {"interval": 0.40, "scale": 0.30},
-	"ember_pool": {"interval": 0.43, "scale": 0.28},
-}
-const TIME_ROOM_SPEED := 100.0
-const TETHER := "shadow_tether"
-const REFLECT_STANCE := "reflect_stance"
-const REPRISAL := "plate_reprisal"
-const SPORE := "spore_pod"
-const RIDGE := "magma_ridge"
-const REACTION_EFFECTS := [TETHER, REFLECT_STANCE, REPRISAL, SPORE, RIDGE]
-const TETHER_HIT_SCALE := 0.52
 const REGULAR_EFFECTS := ["breath", "shell_spin", "orbiting_blades", "body_drop", "rebound_combo", "copy_echo", "tail_wave"]
 
-static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
-	if band > 0.0:
-		return 66.0 + float(pulse_index) * 32.0
-	return 42.0 + float(pulse_index) * 24.0
-
-static func lane_strike_count(move: Dictionary) -> int:
-	return clampi(int(move.get("pulse_count", 3)), 1, 5)
-
-static func lane_strike_center(origin: Vector2, direction: Vector2, length: float, index: int, count: int) -> Vector2:
-	return origin + direction * length * ((float(index) + 0.5) / float(count))
-
-static func lane_strike_radius(width: float) -> float:
-	return clampf(width * 0.5, 30.0, 54.0)
 
 static func base_damage_scale(move: Dictionary) -> float:
 	var pattern: String = String(move.get("ultimate_pattern", ""))
@@ -42,6 +26,7 @@ static func base_damage_scale(move: Dictionary) -> float:
 	if pattern == "counter": return 0.35
 	if ["channel", "laser", "storm", "aura", "ring", "spikes", "clones", "ricochet", "slam", "dash"].has(pattern): return 0.45
 	return 1.0
+
 
 static func activate(sim, caster, tele: Dictionary) -> void:
 	var move_id: String = String(tele["move_id"])
@@ -232,49 +217,15 @@ static func activate(sim, caster, tele: Dictionary) -> void:
 		sim.ultimate_effects.append(effect)
 		if _channels(effect):
 			sim.set_unit_state(caster, "channeling", "")
-	var field: String = FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
+	var field: String = MoveFields.FIELD_BY_TYPE.get(String(mv.get("type", "")), "")
 	if field != "" and healing_pulses == 0 and bool(mv.get("leave_field", true)):
 		add_field(sim, field, caster, center, 108.0, 7.0, move_id)
 	sim.emit_event("ultimate_pattern_started", {"pattern": pattern, "unit_id": caster.id, "side": caster.side,
 		"move_id": move_id, "center": center, "duration": effect["duration"]})
 
+
 static func tick(sim) -> void:
-	for i in range(sim.field_zones.size() - 1, -1, -1):
-		var field: Dictionary = sim.field_zones[i]
-		field["time_left"] = float(field["time_left"]) - sim.tick_delta
-		if float(field["time_left"]) <= 0.0:
-			sim.field_zones.remove_at(i)
-			continue
-		if field.get("follow_id", "") == field["owner_id"]:
-			var owner = sim.units.get(field["owner_id"])
-			if owner == null or not owner.is_on_field() or not owner.is_alive():
-				sim.field_zones.remove_at(i)
-				continue
-		if field.has("ridge_point") and not field.get("raised", false) and float(field["time_left"]) <= float(field["ridge_seconds"]):
-			field["raised"] = true
-			var owner = sim.units.get(field["owner_id"])
-			if owner != null and owner.is_targetable():
-				place_reaction(sim, owner, field["move_id"], RIDGE, float(field["ridge_seconds"]), field["ridge_point"], 19.0)
-		var damage: Dictionary = DAMAGE_FIELDS.get(field["kind"], {})
-		if not damage.is_empty():
-			_tick_damage_field(sim, field, float(damage["interval"]), float(damage["scale"]))
-		if field["kind"] == "time_room":
-			var move: Dictionary = sim.config.move(String(field["move_id"]))
-			var interval := float(move.get("field_tick_interval", 0.0))
-			if interval > 0.0:
-				_tick_damage_field(sim, field, interval, 1.0)
-		if String(field["kind"]) == "grass":
-			for unit in sim.all_on_field_units():
-				if unit.is_alive() and unit.position.distance_to(field["center"]) <= float(field["radius"]):
-					unit.heal_carry += float(unit.max_hp) * 0.008 * sim.tick_delta
-					var n := int(floor(unit.heal_carry))
-					if n > 0:
-						unit.heal_carry -= float(n)
-						sim.heal_unit(unit, n, String(field["owner_id"]), "", true)
-		if String(field["kind"]) == "lava" and sim.tick % sim.tick_rate == 0:
-			for unit in sim.all_on_field_units():
-				if unit.is_alive() and not sim.same_team(unit.side, String(field["side"])) and unit.position.distance_to(field["center"]) <= float(field["radius"]):
-					sim.apply_status(unit, "burn", 1.5, String(field["owner_id"]), "")
+	MoveFields.tick_fields(sim)
 	for i in range(sim.ultimate_effects.size() - 1, -1, -1):
 		var e: Dictionary = sim.ultimate_effects[i]
 		var caster = sim.units.get(String(e["owner_id"]))
@@ -288,7 +239,7 @@ static func tick(sim) -> void:
 			if e.get("spent", false) or float(e["age"]) + 0.000001 >= float(e["duration"]):
 				sim.ultimate_effects.remove_at(i)
 			elif e["pattern"] == SPORE:
-				_check_spore_step(sim, caster, e)
+				ReactionObjects.check_spore_step(sim, caster, e)
 			continue
 		if e["pattern"] == REFLECT_STANCE:
 			e["age"] = float(e["age"]) + sim.tick_delta
@@ -297,7 +248,7 @@ static func tick(sim) -> void:
 				sim.ultimate_effects.remove_at(i)
 			continue
 		if e["pattern"] == TETHER:
-			if _tick_tether(sim, caster, e):
+			if ReactionObjects.tick_tether(sim, caster, e):
 				sim.ultimate_effects.remove_at(i)
 			continue
 		if e.get("rescued", false):
@@ -410,7 +361,7 @@ static func _fire_sky_flight(sim, caster, effect: Dictionary, move: Dictionary) 
 	var axis := start.direction_to(aim)
 	if axis.is_zero_approx():
 		axis = heading
-	var segment := _beam_segment(start, axis, float(move["flight_ray_range"]), float(move["flight_ray_width"]), sim.arena.size)
+	var segment := EffectGeometry.beam_segment(start, axis, float(move["flight_ray_range"]), float(move["flight_ray_width"]), sim.arena.size)
 	var tip: Vector2 = start + axis * float(segment["length"])
 	var half := float(move["flight_ray_width"]) * 0.5
 	var hits: Array = []
@@ -492,7 +443,7 @@ static func _advance_wave(sim, caster, effect: Dictionary) -> void:
 		if target.id in hits or distance - target.radius > front or distance + target.radius < inner:
 			continue
 		hits.append(target.id)
-		if wave_shadowed(center, target.position, effect.get("wave_covers", [])):
+		if EffectGeometry.wave_shadowed(center, target.position, effect.get("wave_covers", [])):
 			sim.emit_event("wave_cover_saved", {"unit_id": target.id, "move_id": move_id, "position": target.position})
 			continue
 		if sim.apply_hit(caster, target, move_id, true, -1, 1.0, true, str(effect["cast_id"])) > 0:
@@ -552,22 +503,8 @@ static func _rebound_point(sim, caster, effect: Dictionary, beat: int) -> Vector
 	return sim.arena.clamp_unit(Vector2(effect["center"]) + axis * sign_side * 24.0 + axis.orthogonal() * sign_side * 16.0, caster.radius)
 
 
-static func breath_geometry(effect: Dictionary, bounds: Vector2) -> Dictionary:
-	var axis := Vector2(effect["direction"])
-	var mouth := (Vector2(effect["origin"]) + axis * float(effect["mouth_offset"])).clamp(Vector2.ZERO, bounds)
-	var growth := smoothstep(0.0, float(effect["interval"]), float(effect["age"]))
-	var length := float(effect["length"]) * lerpf(0.17, 1.0, growth)
-	var segment := _beam_segment(mouth, axis, length, 0.0, bounds)
-	return {"shape": "cone", "origin": mouth, "center": mouth, "direction": axis,
-		"length": segment["length"], "half_angle": effect["half_angle"]}
-
-
 static func _channels(effect: Dictionary) -> bool:
 	return ["channel", "laser", "quake", "toss"].has(String(effect["pattern"])) or effect.has("dash_destination") or bool(effect.get("surround", false))
-
-
-static func beam_guarded(effect: Dictionary) -> bool:
-	return float(effect.get("guard_until", 0.0)) > float(effect.get("age", 0.0))
 
 
 static func toss_for_unit(sim, uid: String) -> Dictionary:
@@ -593,204 +530,6 @@ static func try_rescue_toss(sim, attacker, caster) -> void:
 		"move_id": effect["move_id"], "position": freed.position, "direction": caster.facing})
 
 
-static func wave_shadowed(origin: Vector2, point: Vector2, covers: Array) -> bool:
-	var axis := origin.direction_to(point)
-	for cover: Dictionary in covers:
-		var offset: Vector2 = Vector2(cover["center"]) - origin
-		var along := offset.dot(axis)
-		if along > 0.0 and along < origin.distance_to(point) and absf(offset.cross(axis)) < float(cover["radius"]) * 0.8:
-			return true
-	return false
-
-
-static func spore_sites(center: Vector2, direction: Vector2, bounds: Vector2) -> PackedVector2Array:
-	var margin := Vector2.ONE * 59.0
-	var inner := center.clamp(margin, bounds - margin)
-	var axis := direction.normalized() if not direction.is_zero_approx() else Vector2.UP
-	var across := axis.orthogonal()
-	return PackedVector2Array([inner, inner + axis * 34.0 + across * 32.0, inner + axis * 34.0 - across * 32.0,
-		inner - axis * 30.0 + across * 34.0, inner - axis * 30.0 - across * 34.0])
-
-
-static func plant_spore_patch(sim, caster, move_id: String, center: Vector2, direction: Vector2, profile: Dictionary) -> void:
-	for old: Dictionary in sim.ultimate_effects:
-		if old["pattern"] == SPORE and old["owner_id"] == caster.id:
-			old["spent"] = true
-	var sites := spore_sites(center, direction, sim.arena.size)
-	for index in sites.size():
-		sim.ultimate_effects.append({"pattern": SPORE, "owner_id": caster.id, "form": caster.form_id, "side": caster.side,
-			"move_id": move_id, "center": sites[index], "radius": profile["spore_radius"], "age": 0.0,
-			"duration": profile["spore_duration"], "seed": index})
-	sim.emit_event("spore_planted", {"unit_id": caster.id, "move_id": move_id, "position": center, "sites": sites})
-
-
-static func _check_spore_step(sim, caster, effect: Dictionary) -> void:
-	if effect.get("spent", false) or float(effect["age"]) < 0.21 or caster.form_id != effect["form"]:
-		return
-	for enemy in sim.targetable_enemies(caster.side):
-		if not sim.is_protected(enemy) and Vector2(effect["center"]).distance_to(enemy.position) <= float(effect["radius"]) + enemy.radius * 0.55:
-			_break_reaction(sim, effect, "spore_stepped")
-			var profile: Dictionary = sim.config.attack_pattern(effect["form"], effect["move_id"])
-			sim.apply_hit(caster, enemy, effect["move_id"], false, -1, float(profile.get("spore_scale", 0.45)))
-			return
-
-
-static func place_reaction(sim, caster, move_id: String, kind: String, duration: float, point: Vector2, radius: float) -> void:
-	for old: Dictionary in sim.ultimate_effects:
-		if old.get("pattern") == kind and old["owner_id"] == caster.id:
-			old["spent"] = true
-	sim.ultimate_effects.append({"pattern": kind, "owner_id": caster.id, "form": caster.form_id, "side": caster.side,
-		"move_id": move_id, "center": point, "radius": radius, "age": 0.0, "duration": duration})
-	if kind == RIDGE:
-		sim.emit_event("ridge_raised", {"unit_id": caster.id, "move_id": move_id, "position": point})
-
-
-static func strike_reaction_objects(sim, attacker, shape: Dictionary, direction: Vector2) -> int:
-	var hits := 0
-	for effect: Dictionary in sim.ultimate_effects:
-		var kind: String = effect.get("pattern", "")
-		if kind not in [SPORE, RIDGE] or effect.get("spent", false) or sim.telegraph_depth(shape, effect["center"], effect["radius"]) <= 0.0:
-			continue
-		if kind == RIDGE:
-			if not sim.same_team(attacker.side, effect["side"]):
-				_break_reaction(sim, effect, "ridge_broken")
-				hits += 1
-		elif not effect.get("rolled", false):
-			var profile: Dictionary = sim.config.attack_pattern(effect["form"], effect["move_id"])
-			var from: Vector2 = effect["center"]
-			effect["center"] = sim.arena.clamp_to_bounds(from + direction.normalized() * float(profile["spore_roll"]), float(effect["radius"]))
-			effect["rolled"] = true
-			effect["duration"] = maxf(float(effect["duration"]), float(effect["age"]) + 0.46)
-			sim.emit_event("spore_rolled", {"move_id": effect["move_id"], "origin": from,
-				"position": effect["center"], "direction": direction})
-			hits += 1
-	return hits
-
-
-static func hit_reaction_with_shot(sim, effect: Dictionary) -> void:
-	var kind: String = effect["pattern"]
-	_break_reaction(sim, effect, "ridge_broken" if kind == RIDGE else "spore_shot")
-	if kind == SPORE:
-		var owner = sim.units.get(effect["owner_id"])
-		if owner != null and owner.is_on_field() and owner.is_alive():
-			_schedule_spore_pop(sim, owner, effect)
-
-
-static func _break_reaction(sim, effect: Dictionary, event: String) -> void:
-	effect["spent"] = true
-	sim.emit_event(event, {"unit_id": effect["owner_id"], "move_id": effect["move_id"], "position": effect["center"]})
-
-
-static func _schedule_spore_pop(sim, caster, effect: Dictionary) -> void:
-	var profile: Dictionary = sim.config.attack_pattern(effect["form"], effect["move_id"])
-	if not profile.has("spore_duration") or caster.form_id != effect["form"]:
-		return
-	var shape := {"shape": "circle", "center": effect["center"], "origin": effect["center"],
-		"direction": caster.facing, "radius": float(effect["radius"]), "spore_pop": true}
-	sim.queue_attack_pattern(caster, effect["move_id"], shape, profile, sim.tick_delta)
-
-
-static func charge_reprisal(sim, target, move: Dictionary, incoming: Vector2, attacker) -> void:
-	if not target.has_shield() or (float(move.get("power", 0.0)) < 20.0 and move.get("kind") != "signature"):
-		return
-	var approach: Vector2 = -incoming.normalized()
-	if approach.is_zero_approx():
-		approach = target.position.direction_to(attacker.position)
-	if target.facing.dot(approach) < 0.55:
-		return
-	for effect: Dictionary in sim.ultimate_effects:
-		if effect.get("pattern") == REPRISAL and effect["owner_id"] == target.id and not effect.get("charged", false):
-			var profile: Dictionary = sim.config.attack_pattern(effect["form"], effect["move_id"])
-			effect["charged"] = true
-			effect["duration"] = float(effect["age"]) + float(profile["reprisal_window"])
-			sim.emit_event("plate_charged", {"unit_id": target.id, "side": target.side,
-				"move_id": effect["move_id"], "position": target.position, "direction": approach})
-			return
-
-
-static func spend_reprisal(sim, caster, target, move_id: String) -> float:
-	if not sim.config.move(move_id).get("plate_counter", false):
-		return 0.0
-	for effect: Dictionary in sim.ultimate_effects:
-		if effect.get("pattern") == REPRISAL and effect["owner_id"] == caster.id and effect.get("charged", false) and not effect.get("spent", false):
-			effect["spent"] = true
-			var profile: Dictionary = sim.config.attack_pattern(effect["form"], effect["move_id"])
-			sim.emit_event("plate_counter_hit", {"unit_id": caster.id, "side": caster.side, "move_id": move_id,
-				"position": target.position, "direction": caster.position.direction_to(target.position)})
-			return float(profile.get("reprisal_push", 0.0))
-	return 0.0
-
-
-static func start_reflect_stance(sim, caster, move_id: String, profile: Dictionary, direction: Vector2) -> void:
-	sim.ultimate_effects.append({"pattern": REFLECT_STANCE, "owner_id": caster.id, "form": caster.form_id,
-		"side": caster.side, "move_id": move_id, "direction": direction, "age": 0.0,
-		"duration": profile["reflect_window"], "ready_at": 0.0, "charges": profile["clear"]})
-
-
-static func start_tether(sim, caster, target, move_id: String, duration: float) -> void:
-	if sim.ultimate_effects.any(func(e: Dictionary) -> bool:
-		return e.get("pattern") == TETHER and e["owner_id"] == caster.id and not e.get("cut", false)):
-		return
-	sim.ultimate_effects.append({"pattern": TETHER, "owner_id": caster.id, "side": caster.side, "form": caster.form_id,
-		"target_id": target.id, "target_form": target.form_id, "move_id": move_id, "age": 0.0, "duration": duration})
-
-
-static func tether_point(from: Vector2, to: Vector2, effect: Dictionary, t: float) -> Vector2:
-	var tension := smoothstep(0.05, 0.88, float(effect["age"]) / float(effect["duration"]))
-	return from.lerp(to, t) + from.direction_to(to).orthogonal() * sin(t * PI) * lerpf(19.0, 1.0, tension)
-
-
-static func cut_tethers(sim, cutter, shape: Dictionary) -> int:
-	var count := 0
-	for e in sim.ultimate_effects:
-		if e.get("pattern") != TETHER or e.get("cut", false) or sim.same_team(cutter.side, e["side"]):
-			continue
-		var caster = sim.units.get(e["owner_id"])
-		var target = sim.units.get(e["target_id"])
-		if caster == null or target == null or not caster.is_targetable() or not target.is_targetable():
-			continue
-		# Sample with overlapping 3px hit probes so a narrow slice can cut either end or the middle.
-		var steps := clampi(ceili((caster.position.distance_to(target.position) + 30.0) / 5.0), 1, 32)
-		for i in range(steps + 1):
-			var point := tether_point(caster.position, target.position, e, float(i) / steps)
-			if sim.telegraph_depth(shape, point, 3.0) > 0.0:
-				_snap_tether(sim, e, caster.position, target.position, point)
-				count += 1
-				break
-	return count
-
-
-static func _snap_tether(sim, effect: Dictionary, from: Vector2, to: Vector2, point: Vector2) -> void:
-	effect["cut"] = true
-	sim.emit_event("tether_snapped", {"move_id": effect["move_id"], "origin": from, "target": to, "position": point})
-
-
-static func _tick_tether(sim, caster, effect: Dictionary) -> bool:
-	if effect.get("cut", false):
-		return true
-	var target = sim.units.get(effect["target_id"])
-	if target == null or not target.is_targetable() or caster.form_id != effect["form"] or target.form_id != effect["target_form"]:
-		return true
-	var profile: Dictionary = sim.config.attack_pattern(caster.form_id, effect["move_id"])
-	var distance: float = caster.position.distance_to(target.position)
-	var gap: float = distance - caster.radius - target.radius
-	if gap > float(profile["tether_limit"]) or sim.is_incapacitated(caster):
-		_snap_tether(sim, effect, caster.position, target.position, caster.position.lerp(target.position, 0.5))
-		return true
-	effect["age"] = float(effect["age"]) + sim.tick_delta
-	if float(effect["age"]) + 0.000001 < float(effect["duration"]):
-		return false
-	var direction: Vector2 = target.position.direction_to(caster.position)
-	var amount: int = sim.apply_hit(caster, target, effect["move_id"], true, -1, 1.0 - TETHER_HIT_SCALE, false, "", direction, false, "tether_pull")
-	if amount > 0 and target.is_alive():
-		var seconds := float(profile.get("pull_seconds", 0.19))
-		sim.identity.push(sim, target, caster, direction, minf(gap, float(profile["pull"])), seconds, "pull")
-		sim.emit_event("tether_retracted", {"move_id": effect["move_id"], "origin": caster.position,
-			"position": target.position, "direction": direction})
-	sim._process_faints()
-	return true
-
-
 static func _turn_beam(sim, caster, effect: Dictionary, tuning: Dictionary) -> void:
 	effect["origin"] = caster.position
 	if beam_guarded(effect):
@@ -809,97 +548,6 @@ static func _turn_beam(sim, caster, effect: Dictionary, tuning: Dictionary) -> v
 	var aim := Vector2.from_angle(previous + clampf(angle_difference(previous, wanted), -step, step))
 	effect["direction"] = aim
 	caster.facing = aim
-
-
-static func beam_geometry(effect: Dictionary) -> Dictionary:
-	var origin := Vector2(effect["origin"])
-	var direction := Vector2(effect["direction"])
-	var length := float(effect["length"])
-	if beam_guarded(effect):
-		var contact := Vector2(effect["clash_point"]) - origin
-		if contact.length_squared() > 0.001:
-			direction = contact.normalized()
-		length = contact.length()
-	return {"shape": "line", "origin": origin, "direction": direction,
-		"length": length, "width": float(effect["width"]), "guarded": beam_guarded(effect)}
-
-
-static func beam_visible(effect: Dictionary, move: Dictionary) -> bool:
-	var burst := float(move.get("beam_burst_seconds", 0.0))
-	if burst <= 0.0 or beam_guarded(effect):
-		return true
-	return effect.has("last_beam_pulse") and float(effect["age"]) - float(effect["last_beam_pulse"]) <= burst
-
-
-static func beam_paths(lane: Dictionary, move: Dictionary, arena_size: Vector2) -> Array[Dictionary]:
-	# All rays are returned in simulation space, so the renderer and hits follow the same route.
-	var origin := Vector2(lane["origin"])
-	var dir := Vector2(lane["direction"])
-	var length := float(lane["length"])
-	var width := float(lane["width"])
-	if bool(lane.get("guarded", false)):
-		return [lane]
-	var paths: Array[Dictionary] = []
-	match String(move.get("beam_layout", "")):
-		"twin":
-			var offset := dir.orthogonal() * width * 0.25
-			for start in [origin - offset, origin + offset]:
-				paths.append(_beam_segment(start, dir, length, width * 0.43, arena_size))
-		"fan":
-			for degrees in [-12.0, 0.0, 12.0]:
-				paths.append(_beam_segment(origin, dir.rotated(deg_to_rad(degrees)), length, width * 0.39, arena_size))
-		"segmented":
-			var length_in_arena := float(_beam_segment(origin, dir, length, width, arena_size)["length"])
-			for i in 3:
-				var start := origin + dir * (length_in_arena * 0.36 * float(i))
-				var ray := _beam_segment(start, dir, length_in_arena * (0.28 if i == 2 else 0.25), width, arena_size)
-				ray["hard_ends"] = true
-				paths.append(ray)
-		"bounce":
-			var first := _beam_segment(origin, dir, length, width, arena_size)
-			paths.append(first)
-			if float(first["length"]) < length - 1.0:
-				var edge := origin + dir * float(first["length"])
-				var reflected := dir
-				if edge.x < 0.25 or edge.x > arena_size.x - 0.25:
-					reflected.x = -reflected.x
-				if edge.y < 0.25 or edge.y > arena_size.y - 0.25:
-					reflected.y = -reflected.y
-				var remaining := length - float(first["length"]) + float(move.get("beam_bounce_reach", 0.0))
-				paths.append(_beam_segment(edge, reflected, remaining, width, arena_size))
-		_:
-			paths.append(_beam_segment(origin, dir, length, width, arena_size))
-	return paths
-
-
-static func _beam_segment(origin: Vector2, direction: Vector2, length: float, width: float, bounds: Vector2) -> Dictionary:
-	var x := INF if absf(direction.x) < 0.0001 else ((bounds.x if direction.x > 0.0 else 0.0) - origin.x) / direction.x
-	var y := INF if absf(direction.y) < 0.0001 else ((bounds.y if direction.y > 0.0 else 0.0) - origin.y) / direction.y
-	return {"shape": "line", "origin": origin, "direction": direction, "length": maxf(0.0, minf(length, minf(x, y))), "width": width}
-
-
-static func beams_reach(sim, paths: Array[Dictionary], target_pos: Vector2, radius: float) -> bool:
-	for path in paths:
-		if bool(path.get("hard_ends", false)):
-			var along := (target_pos - Vector2(path["origin"])).dot(Vector2(path["direction"]))
-			if along < -radius or along > float(path["length"]) + radius:
-				continue
-		if float(path["length"]) > 0.01 and sim.telegraph_depth(path, target_pos, radius) > 0.0:
-			return true
-	return false
-
-
-
-static func eruption_radius(index: int) -> float:
-	return 38.0 if index == 0 else 32.0
-
-
-static func eruption_site(effect: Dictionary, index: int, bounds: Vector2) -> Vector2:
-	var center: Vector2 = effect["center"]
-	if index == 0:
-		return center
-	var axis: Vector2 = Vector2(effect["direction"]).rotated(PI * 0.25 + float(index - 1) * PI * 0.5)
-	return (center + axis * (float(effect["radius"]) * 0.52)).clamp(Vector2.ZERO, bounds)
 
 
 static func pulse_damage_scale(move: Dictionary, effect: Dictionary, pulse_index: int, aura_damage_scale: float) -> float:
@@ -1044,7 +692,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 					if ally.state == "entering":
 						continue
 					var inside: bool = ally.position.distance_to(center) <= radius if stars.is_empty() \
-						else _inside_sites(stars, ally.position, star_radius)
+						else EffectGeometry.inside_sites(stars, ally.position, star_radius)
 					if inside:
 						sim.heal_unit(ally, roundi(float(ally.max_hp) * ally_heal), caster.id, String(e["move_id"]))
 		"aura":
@@ -1101,9 +749,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			var distance: float = target.position.distance_to(center)
 			var hit: bool = distance <= radius + target.radius
 			if not funnels.is_empty():
-				hit = _inside_sites(funnels, target.position, funnel_radius + target.radius)
+				hit = EffectGeometry.inside_sites(funnels, target.position, funnel_radius + target.radius)
 			if not stars.is_empty():
-				hit = _inside_sites(stars, target.position, star_radius + target.radius)
+				hit = EffectGeometry.inside_sites(stars, target.position, star_radius + target.radius)
 			if band > 0.0 and distance + target.radius < radius - band:
 				hit = false
 			if line:
@@ -1142,9 +790,9 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			var distance: float = barrel["position"].distance_to(center)
 			var inside: bool = distance <= radius + sim.barrel_radius()
 			if not funnels.is_empty():
-				inside = _inside_sites(funnels, barrel["position"], funnel_radius + sim.barrel_radius())
+				inside = EffectGeometry.inside_sites(funnels, barrel["position"], funnel_radius + sim.barrel_radius())
 			if not stars.is_empty():
-				inside = _inside_sites(stars, barrel["position"], star_radius + sim.barrel_radius())
+				inside = EffectGeometry.inside_sites(stars, barrel["position"], star_radius + sim.barrel_radius())
 			if not sweep.is_empty():
 				inside = beams_reach(sim, paths, barrel["position"], sim.barrel_radius())
 			elif guarded:
@@ -1167,30 +815,6 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 	sim.emit_event("ultimate_pulse", event)
 
 
-static func wish_star_sites(center: Vector2, radius: float, star_radius: float) -> PackedVector2Array:
-	var sites := PackedVector2Array([center])
-	for i in 4:
-		sites.append(center + Vector2.from_angle(float(i) * PI * 0.5) * (radius - star_radius))
-	return sites
-
-
-static func wind_funnel_sites(center: Vector2, radius: float, move: Dictionary, age: float) -> PackedVector2Array:
-	var sites := PackedVector2Array()
-	var count := int(move["wind_funnels"])
-	for i in count:
-		var angle := TAU * float(i) / float(count) + age * 1.10
-		var offset := (radius - float(move["funnel_radius"])) * (0.85 + 0.13 * sin(age * 5.4 + float(i) * 1.7))
-		sites.append(center + Vector2.from_angle(angle) * offset)
-	return sites
-
-
-static func _inside_sites(sites: PackedVector2Array, point: Vector2, radius: float) -> bool:
-	for site in sites:
-		if site.distance_squared_to(point) <= radius * radius:
-			return true
-	return false
-
-
 static func _nearest(sim, caster):
 	var best = null
 	var dist := INF
@@ -1202,139 +826,6 @@ static func _nearest(sim, caster):
 				best = target
 	return best
 
-static func delayed_pulse_radius(move: Dictionary, radius: float, index: int) -> float:
-	return maxf(20.0, radius + float(move.get("pulse_radius_growth", 0.0)) * index)
-
-
-static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "", cast_id: String = "") -> void:
-	if kind in ["fire_vortex", "ember_pool"] or follow_id == caster.id:
-		for i in range(sim.field_zones.size() - 1, -1, -1):
-			if sim.field_zones[i]["kind"] == kind and sim.field_zones[i]["owner_id"] == caster.id:
-				sim.field_zones.remove_at(i)
-	if sim.field_zones.size() >= 2:
-		sim.field_zones.pop_front()
-	var tracked = sim.units.get(follow_id)
-	var field_center := center
-	if tracked != null:
-		field_center = tracked.position
-	elif DAMAGE_FIELDS.has(kind):
-		field_center = sim.arena.clamp_to_bounds(center, 0.0)
-	elif kind != "time_room":
-		field_center = sim.arena.clamp_to_bounds(center, radius)
-	var field := {"kind": kind, "owner_id": caster.id, "side": caster.side, "center": field_center,
-		"radius": radius, "time_left": duration, "duration": duration, "move_id": move_id}
-	var wind := float(sim.config.move(move_id).get("crosswind_deg", 0.0))
-	if wind > 0.0:
-		var axis: Vector2 = caster.position.direction_to(field_center)
-		field["crosswind_axis"] = (caster.facing if axis.is_zero_approx() else axis).orthogonal()
-		field["crosswind_deg"] = wind
-		field["crosswind_id"] = "%s:%d" % [caster.id, sim.tick]
-	if tracked != null:
-		field["follow_id"] = follow_id
-	if not cast_id.is_empty() and not move_id.is_empty():
-		field["cast_id"] = cast_id
-	sim.field_zones.append(field)
-	sim.emit_event("field_zone_started", field.duplicate())
-
-
-static func _tick_damage_field(sim, field: Dictionary, interval: float, scale: float) -> void:
-	var follows_owner: bool = field.get("follow_id", "") == field["owner_id"]
-	if field.has("follow_id"):
-		var tracked = sim.units.get(field["follow_id"])
-		if tracked != null and (follows_owner or tracked.is_targetable()):
-			field["center"] = tracked.position
-		else:
-			field.erase("follow_id")
-	var cooldown: float = float(field.get("pulse_left", interval)) - sim.tick_delta
-	field["pulse_left"] = cooldown
-	if cooldown > 0.00001:
-		return
-	field["pulse_left"] = cooldown + interval
-	var owner = sim.units.get(field["owner_id"])
-	if owner == null:
-		return
-	var room: bool = field["kind"] == "time_room"
-	var center: Vector2 = field["center"]
-	if room:
-		field["pulse_index"] = int(field.get("pulse_index", 0)) + 1
-	for enemy in sim.enemy_on_field_units(field["side"]):
-		var reach: float = float(field["radius"]) + (0.0 if room else enemy.radius)
-		if enemy.is_targetable() and enemy.position.distance_to(center) <= reach:
-			sim.apply_hit(owner, enemy, field["move_id"], true, -1, scale, false, String(field.get("cast_id", "")), Vector2.ZERO,
-				follows_owner or field["kind"] in ["fire_vortex", "ember_pool", "time_room"])
-	sim._process_faints()
-
-
-static func in_own_time_room(sim, caster) -> bool:
-	for field in sim.field_zones:
-		if field["kind"] == "time_room" and field["owner_id"] == caster.id and caster.position.distance_to(field["center"]) <= float(field["radius"]):
-			return true
-	return false
-
-
-static func _field_zone_at(sim, unit) -> Dictionary:
-	if unit == null:
-		return {}
-	for i in range(sim.field_zones.size() - 1, -1, -1):
-		var z: Dictionary = sim.field_zones[i]
-		if z["kind"] not in ["fire_vortex", "ember_pool"] and unit.position.distance_to(z["center"]) <= float(z["radius"]):
-			return z
-	return {}
-
-
-static func _field_at(sim, unit) -> String:
-	return String(_field_zone_at(sim, unit).get("kind", ""))
-
-
-static func speed_mult(sim, unit) -> float:
-	for field in sim.field_zones:
-		if field["kind"] in ["sand_trap", "mudflat"] and not sim.same_team(unit.side, field["side"]) \
-				and unit.position.distance_to(field["center"]) <= float(field["radius"]) + unit.radius:
-			return 0.70 if field["kind"] == "mudflat" else 0.63
-	return 1.15 if _field_at(sim, unit) == "water" and unit.has_type("water") else 1.0
-
-static func _room_shift(sim, field: Dictionary) -> float:
-	if field.get("kind") != "time_room":
-		return 0.0
-	return clampf(float(sim.config.move(String(field.get("move_id", ""))).get("field_cooldown_shift", 0.0)), 0.0, 0.8)
-
-
-static func cooldown_time_multiplier(sim, unit) -> float:
-	for i in range(sim.field_zones.size() - 1, -1, -1):
-		var field: Dictionary = sim.field_zones[i]
-		var shift := _room_shift(sim, field)
-		if shift > 0.0 and unit.position.distance_to(field["center"]) <= float(field["radius"]):
-			return 1.0 - shift if sim.same_team(field["side"], unit.side) else 1.0 + shift
-	return 1.0
-
-static func action_interval_mult(sim, unit) -> float:
-	var field := _field_zone_at(sim, unit)
-	if field.get("kind") != "time_room" or _room_shift(sim, field) > 0.0:
-		return 1.0
-	return 0.78 if unit.speed <= TIME_ROOM_SPEED else 1.22
-
-static func attack_mult(sim, attacker, move_type: String) -> float:
-	var kind := _field_at(sim, attacker)
-	if kind == "electric" and move_type == "electric": return 1.2
-	if kind == "lava" and move_type == "fire": return 1.18
-	if kind == "mist" and move_type == "psychic": return 1.18
-	return 1.0
-
-static func defense_mult(sim, target) -> float:
-	return 0.85 if _field_at(sim, target) == "rock" and target.has_type("rock") else 1.0
-
-static func status_duration_mult(sim, target, status_id: String) -> float:
-	var kind := _field_at(sim, target)
-	if kind == "water" and target.has_type("water") and status_id == "burn": return 0.5
-	if kind == "rock" and target.has_type("rock") and ["stun", "freeze", "sleep", "paralysis"].has(status_id): return 0.7
-	return 1.0
-
-static func target_penalty(sim, target, reacquiring: bool) -> float:
-	var penalty := 0.5 if reacquiring and _field_at(sim, target) == "mist" else 0.0
-	for e in sim.ultimate_effects:
-		if String(e["pattern"]) == "clones" and String(e["owner_id"]) == target.id:
-			penalty += 0.65
-	return penalty
 
 static func intercept_clone(sim, target, move_id: String, move: Dictionary) -> bool:
 	if String(move.get("kind", "")) == "signature":
@@ -1347,8 +838,9 @@ static func intercept_clone(sim, target, move_id: String, move: Dictionary) -> b
 				return true
 	return false
 
+
 static func chain_hit(sim, attacker, first_target, move_id: String) -> void:
-	if not attacker.has_type("electric") or _field_at(sim, attacker) != "electric" or String(sim.config.move(move_id).get("type", "")) != "electric":
+	if not attacker.has_type("electric") or MoveFields.field_at(sim, attacker) != "electric" or String(sim.config.move(move_id).get("type", "")) != "electric":
 		return
 	var other = null
 	var dist := 110.0 * 110.0
@@ -1363,49 +855,110 @@ static func chain_hit(sim, attacker, first_target, move_id: String) -> void:
 		sim.apply_hit(attacker, other, move_id, true, -1, 0.22, false)
 		sim.emit_event("field_chain", {"from": first_target.position, "to": other.position, "move_id": move_id})
 
+
 static func record_damage(sim, target, amount: int) -> void:
 	for e in sim.ultimate_effects:
 		if String(e["pattern"]) == "counter" and String(e["owner_id"]) == target.id:
 			e["stored_damage"] = mini(200, int(e.get("stored_damage", 0)) + amount)
 
+
 static func restore_effects(raw: Variant) -> Array:
 	var out: Array = []
 	if raw is Array:
 		for item in raw:
-			if item is Dictionary and (item.get("pattern") in REGULAR_EFFECTS or item.get("pattern") in REACTION_EFFECTS or PATTERNS.has(String(item.get("pattern", "")))):
+			if item is Dictionary and (item.get("pattern") in REGULAR_EFFECTS or item.get("pattern") in ReactionObjects.REACTION_EFFECTS or PATTERNS.has(String(item.get("pattern", "")))):
 				var e: Dictionary = item.duplicate()
 				for key in ["center", "direction", "origin", "flight_aim"]:
 					if e.has(key):
-						e[key] = _vec(e[key])
+						e[key] = EffectGeometry.vec(e[key])
 				if e.has("charge_front"):
-					e["charge_front"] = _vec(e["charge_front"])
+					e["charge_front"] = EffectGeometry.vec(e["charge_front"])
 				if e.has("dash_destination"):
-					e["dash_destination"] = _vec(e["dash_destination"])
+					e["dash_destination"] = EffectGeometry.vec(e["dash_destination"])
 				if e.has("clash_point"):
-					e["clash_point"] = _vec(e["clash_point"])
+					e["clash_point"] = EffectGeometry.vec(e["clash_point"])
 				if e.has("wave_covers"):
 					var covers: Array = e["wave_covers"].duplicate(true)
 					for cover: Dictionary in covers:
-						cover["center"] = _vec(cover["center"])
+						cover["center"] = EffectGeometry.vec(cover["center"])
 					e["wave_covers"] = covers
 				out.append(e)
 	return out
 
-static func restore_fields(raw: Variant) -> Array:
-	var out: Array = []
-	if raw is Array:
-		for item in raw:
-			if item is Dictionary and FIELD_COLORS.has(String(item.get("kind", ""))):
-				var e: Dictionary = item.duplicate()
-				e["center"] = _vec(e.get("center"))
-				for key in ["crosswind_axis", "ridge_point"]:
-					if e.has(key):
-						e[key] = _vec(e[key])
-				out.append(e)
-	return out
 
-static func _vec(v: Variant) -> Vector2:
-	if v is Vector2: return v
-	if v is Array and v.size() >= 2: return Vector2(float(v[0]), float(v[1]))
-	if v is Dictionary: return Vector2(float(v.get("x", 0.0)), float(v.get("y", 0.0)))
-	return Vector2.ZERO
+# ---------------------------------------------------------------- shapes and fields, for the views, tools and tests
+
+static func ring_pulse_radius(pulse_index: int, band: float = 0.0) -> float:
+	return EffectGeometry.ring_pulse_radius(pulse_index, band)
+
+
+static func lane_strike_count(move: Dictionary) -> int:
+	return EffectGeometry.lane_strike_count(move)
+
+
+static func lane_strike_center(origin: Vector2, direction: Vector2, length: float, index: int, count: int) -> Vector2:
+	return EffectGeometry.lane_strike_center(origin, direction, length, index, count)
+
+
+static func lane_strike_radius(width: float) -> float:
+	return EffectGeometry.lane_strike_radius(width)
+
+
+static func breath_geometry(effect: Dictionary, bounds: Vector2) -> Dictionary:
+	return EffectGeometry.breath_geometry(effect, bounds)
+
+
+static func beam_guarded(effect: Dictionary) -> bool:
+	return EffectGeometry.beam_guarded(effect)
+
+
+static func spore_sites(center: Vector2, direction: Vector2, bounds: Vector2) -> PackedVector2Array:
+	return EffectGeometry.spore_sites(center, direction, bounds)
+
+
+static func tether_point(from: Vector2, to: Vector2, effect: Dictionary, t: float) -> Vector2:
+	return EffectGeometry.tether_point(from, to, effect, t)
+
+
+static func beam_geometry(effect: Dictionary) -> Dictionary:
+	return EffectGeometry.beam_geometry(effect)
+
+
+static func beam_visible(effect: Dictionary, move: Dictionary) -> bool:
+	return EffectGeometry.beam_visible(effect, move)
+
+
+static func beam_paths(lane: Dictionary, move: Dictionary, arena_size: Vector2) -> Array[Dictionary]:
+	return EffectGeometry.beam_paths(lane, move, arena_size)
+
+
+static func beams_reach(sim, paths: Array[Dictionary], target_pos: Vector2, radius: float) -> bool:
+	return EffectGeometry.beams_reach(sim, paths, target_pos, radius)
+
+
+static func eruption_radius(index: int) -> float:
+	return EffectGeometry.eruption_radius(index)
+
+
+static func eruption_site(effect: Dictionary, index: int, bounds: Vector2) -> Vector2:
+	return EffectGeometry.eruption_site(effect, index, bounds)
+
+
+static func wish_star_sites(center: Vector2, radius: float, star_radius: float) -> PackedVector2Array:
+	return EffectGeometry.wish_star_sites(center, radius, star_radius)
+
+
+static func wind_funnel_sites(center: Vector2, radius: float, move: Dictionary, age: float) -> PackedVector2Array:
+	return EffectGeometry.wind_funnel_sites(center, radius, move, age)
+
+
+static func delayed_pulse_radius(move: Dictionary, radius: float, index: int) -> float:
+	return EffectGeometry.delayed_pulse_radius(move, radius, index)
+
+
+static func add_field(sim, kind: String, caster, center: Vector2, radius: float, duration: float, move_id: String = "", follow_id: String = "", cast_id: String = "") -> void:
+	MoveFields.add_field(sim, kind, caster, center, radius, duration, move_id, follow_id, cast_id)
+
+
+static func speed_mult(sim, unit) -> float:
+	return MoveFields.speed_mult(sim, unit)
