@@ -355,7 +355,7 @@ function paintStory(quiet=false) {
   if(!box || !point)return
   const row=point.dialogue[storyLine], last=storyLine===point.dialogue.length-1
   if(picks?.box===box)picks=holding=null
-  box.classList.remove('picking')
+  box.classList.remove('picking','many')
   box.innerHTML='<header class="storySpeaker"><canvas width="48" height="48" hidden></canvas><strong></strong><small></small></header>'+
     '<p class="storyText" aria-live="polite"></p><div class="storyChoices"></div>'
   const [speaker,title,shown]=lineSpeaker(point)

@@ -147,12 +147,16 @@ export function createTalk(press, seats = () => []) {
       const keys = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])]
       const go = a.choices.findIndex((label, n) => n !== a.back)
       // More answers than keys: all of them, with the cursor of each player.
-      const many = real.filter((cmd, n) => n !== a.back).length > SLOTS.length
+      const many = a.cmds.filter((cmd, n) => cmd && n !== a.back).length > SLOTS.length
       box.classList.toggle('many', many)
       if (many) foot.before(grid(a, b, press))
       if (many) button(tr('确认'), a.focus, true, 'a', keys('A'))
       else button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
       button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
+      if (many) {
+        foot.lastChild.classList.toggle('at1', a.onBack)
+        foot.lastChild.classList.toggle('at2', b.onBack)
+      }
       box.hidden = false
     },
   }
