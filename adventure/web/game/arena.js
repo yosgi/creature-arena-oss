@@ -8,15 +8,29 @@ import * as pad from '../pad.js'
 import { SharedHand, battleShape, trainerMarks } from '../shared-hand.js'
 import { createWarmup } from '../warmup.js'
 import { couchSeat, couchHost, $, ui } from './page.js'
-import { roomUrl, ws, state, me, onSend, send, localSharedFight } from './session.js'
+import { roomUrl, ws, state, me, code, onSend, send, localSharedFight } from './session.js'
 import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import * as timing from './timing.js'
 import { onReveal, intro, introDone } from './battle_start.js'
 
+// The state to draw. While a trainer reads the result of a battle, the map they stand on stays behind
+// the card, as it last was; the server sends no field then. Only the trainers go on moving.
+let lastField = null, lastRoom = '', drawn = { from: null, state: null }
+export function pictured() {
+  if (!state) return state
+  if (state.scene.kind === 'field') {
+    lastField = state.scene
+    lastRoom = code + ' ' + state.players[me]?.region
+    return state
+  }
+  if (state.scene.kind !== 'wildResult' || !lastField || lastRoom !== code + ' ' + state.players[me]?.region) return state
+  if (drawn.from !== state) drawn = { from: state, state: { ...state, scene: lastField } }
+  return drawn.state
+}
 // Whether this page shows the field in this frame (in the field, not in a battle or the battle not
 // covering it yet); the host draws only such seats.
-export const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
+export const fieldWorld = () => !!(state && ws && pictured().scene.kind === 'field' &&
   (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
 export const sharedHand = new SharedHand((action, value) => {
   beep('confirm')

@@ -489,8 +489,9 @@ export function turnTab(dir){
   if(!$('fieldSheet')?.open || ask)return false
   const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold'))
   if(at<0)return false
-  const next=tabs[(at+dir+tabs.length)%tabs.length]
-  next.click()
+  const to=(at+dir+tabs.length)%tabs.length, onTab=tabs.includes(pad.marked())
+  tabs[to].click()
+  if(onTab)pad.mark(subTabs()[to])
   return true
 }
 

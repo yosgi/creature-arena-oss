@@ -58,7 +58,8 @@ export const PAD_KEY = '⧉'
 // parent: element that gets the button. ready(): whether there is something to photograph.
 // look(): what is on screen now (see compose). sound(): the shutter. keys(): label of the key,
 // which changes when a controller is picked up.
-export function createCamera({ parent, ready, look, sound, keys }) {
+// covered(): whether a menu lies over the button; the key still takes pictures then.
+export function createCamera({ parent, ready, look, sound, keys, covered = () => false }) {
   const button = document.createElement('button')
   button.id = 'photoButton'
   button.type = 'button'
@@ -79,6 +80,7 @@ export function createCamera({ parent, ready, look, sound, keys }) {
   setInterval(() => {
     const off = !ready()
     if (button.hidden !== off) button.hidden = off
+    button.classList.toggle('covered', !off && covered())
     const key = keys()
     if (cap.textContent !== key) {
       cap.textContent = key

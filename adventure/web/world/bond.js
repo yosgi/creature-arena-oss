@@ -19,7 +19,7 @@ export function rowsOf(c, text, size, most) {
   const old = cut.get(key)
   if (old) return old
   c.font = '600 ' + size + 'px system-ui'
-  const parts = WIDE.test(text) ? [...text] : text.split(/(?<= )/)
+  const parts = WIDE.test(text) ? [...text] : text.match(/[^ ]* |[^ ]+$/g) || []
   const whole = c.measureText(text).width, want = Math.max(size * 4, whole / Math.ceil(whole / most))
   const rows = ['']
   let width = 0
