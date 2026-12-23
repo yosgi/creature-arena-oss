@@ -4,9 +4,10 @@ from collections import Counter
 from urllib.parse import urlsplit
 
 from aiohttp import web, WSMsgType
-from transport import lan
+from transport import lan, photos
 from transport.direct import DirectHost
 from rooms.room import join, leave, loop, refuse
+from rooms.saves import directory
 from battle import bridge
 from transport.resources import FILES
 from transport.static_data import DATA, INFO
@@ -77,6 +78,8 @@ async def static(request):
             info['lanOrigin'] = request.app['lan'].origin
         if request.app['direct'] and request.app['direct'].enabled:
             info['direct'] = True
+        if photos.is_local(request):
+            info['photos'] = 'folder' if photos.can_open() else 'files'
         return web.json_response(info, headers={"Cache-Control": "no-store"})
     if request.path not in FILES:
         raise web.HTTPNotFound()
@@ -108,6 +111,7 @@ def make_app(network=None, *, direct=False):
     instance.router.add_get('/room', socket)
     if network:
         instance.router.add_get('/invite/{code}.png', lan.invitation)
+    photos.add_album(instance, directory().parent/'photos')
     instance.router.add_get('/{name:.*}', static)
     return instance
 
