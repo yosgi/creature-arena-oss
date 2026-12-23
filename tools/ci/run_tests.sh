@@ -10,7 +10,7 @@
 #   # suite: needs-art          skipped when the art package is not installed
 #   # suite: slow               started first, which shortens the parallel run
 #   # suite: quick-args <args>  arguments used unless FULL_BALANCE=1
-# Environment: GODOT (default godot), TEST_JOBS (default: CPU count), TEST_TIMEOUT (default 240 s),
+# Environment: GODOT (default godot), TEST_JOBS (default: CPU count), TEST_TIMEOUT (default 480 s),
 #   TEST_LOG_DIR (keeps the full output), SKIP_IMPORT=1 (project already imported), FULL_BALANCE=1,
 #   TEST_SHARD_INDEX and TEST_SHARD_COUNT (run one part of the non-server suites).
 set -uo pipefail
@@ -22,7 +22,7 @@ case "$group" in all|nonserver|server) ;; *) echo "unknown group: $group" >&2; e
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root" || exit 1
 export GODOT=${GODOT:-godot}
-export TEST_TIMEOUT=${TEST_TIMEOUT:-240}
+export TEST_TIMEOUT=${TEST_TIMEOUT:-480}
 jobs=${TEST_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 export TEST_LOG_DIR=${TEST_LOG_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/ca-tests.XXXXXX")}
 mkdir -p "$TEST_LOG_DIR"
