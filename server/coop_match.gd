@@ -258,7 +258,8 @@ static func check_coop_round(room, now: float, forfeit_seat: String = "", forfei
 		return
 	room.coop_survivor = "s0" if a == "win" else "s1"
 	room.coop_round = 2
-	room.coop_active = [room.coop_survivor]
+	var active: Array[String] = [room.coop_survivor]
+	room.coop_active = active
 	CoopLanes.retire_lanes(room)
 	# The other trainer takes the defeated partner's lane as a fresh 1v1.
 	var loser := "s1" if room.coop_survivor == "s0" else "s0"
