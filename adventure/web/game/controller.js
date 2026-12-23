@@ -102,6 +102,7 @@ const PAD_KEYS = [
   ['Start', ['cutLine']],
 ]
 let badged = [], badgedAt = 0
+const bare = el => [...el.childNodes].filter(n => n.nodeName !== 'KBD').map(n => n.textContent).join('')   // without its key cap
 function padBadges(on) {
   if (!on && !badged.length) return
   // Asking which buttons are visible makes the page work out its layout, up to 40 ms now and then,
@@ -120,7 +121,7 @@ function padBadges(on) {
   const act = [...next].find(([, key]) => key === 'A')?.[0]
   // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
-  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
+  field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), bare(label || act), label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
   for (const [el, button] of next) {
     const key = pad.keyName(button)

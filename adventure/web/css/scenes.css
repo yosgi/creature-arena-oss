@@ -146,6 +146,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 
 /* ---- Maple Bridge: minigame panel and train prompt (town_games.js) ---- */
 #ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
+#ui.town-invited #actionDock [data-slot=primary] { visibility:hidden }
 #townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
   border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
 #townPlay { top:50%; transform:translate(-50%,-50%); width:min(92vw,580px,calc((100vh - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
@@ -169,7 +170,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay[data-kind=sort] .tp-right { background:#3b74bd }
 /* The strip that offers to join shows its key itself. */
 #townBar #joinTown { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
-#townBar #joinTown::after { content:none }
+#townBar button::after { content:none !important }
 #townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
@@ -185,6 +186,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 body[data-town-shared] #townPlay { visibility:hidden }
 #townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
 #townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-width:46vw }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }

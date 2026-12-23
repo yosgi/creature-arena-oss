@@ -132,12 +132,14 @@ export function update(s,me,data) {
   const bar=!play&&(ride||invite||town?.wait||town?.job?.mine&&!town.job.done)
   const box=$('townPlay')||(play||look||bar?ui():null)
   $('ui')?.classList.toggle('town-busy',active())
+  // The invitation takes the A key, so the button that had it steps aside.
+  $('ui')?.classList.toggle('town-invited',!!invite)
   if(!box) return
   box.classList.toggle('show',!!play||!!look); $('townBar').classList.toggle('show',!!bar)
   if(play||look) { layout(box); if(!raf) raf=requestAnimationFrame(frame) }
   if(bar) strip(town)
 }
-export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show'); $('ui')?.classList.remove('town-busy') }
+export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show'); $('ui')?.classList.remove('town-busy','town-invited') }
 // Whistle: the train is near and about to leave, or somebody pulled it.
 let blew=0, stood=null
 function whistle(town,s) {
