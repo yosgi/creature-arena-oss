@@ -163,6 +163,18 @@ export const lab = () => scene('lab', p => {
   p.rect(W / 2 - 31, 114, 62, 11, OUTLINE); p.bar(W / 2 - 26, 119, W / 2 + 26, 119, 4, STEEL)
 })
 export const belt = () => sprite('belt', 44, 130, 22, 0, p => { const r = tones('#4a6670'); p.fill(0, 0, 44, 130, (x, y) => { const v = y % 13; return r[v < 1 ? 0 : v < 2.2 ? 5 : v > 11 ? 2 : Math.abs(x - 22) > 19 ? 2 : (Math.floor(x) + Math.floor(y)) % 6 === 0 ? 2 : 3] }) })
+// The examination room with the round platform.
+export const ward = () => scene('ward', p => {
+  const wall = tones('#cfe6e2', { at: 4 }); p.fill(0, 0, W, 128, (x, y) => wall[x % 28 < 1 || y % 28 < 1 ? 2 : 4]); p.rect(0, 98, W, 4, TEAL[3]); p.rect(0, 102, W, 1, TEAL[1])
+  p.rect(0, 128, W, 1, OUTLINE); p.fill(0, 129, W, H, (x, y) => { const u = (x - W / 2) / (1 + (y - 129) * .012); return tones('#b9cdd2')[(u + 640) % 40 < 1 || Math.floor(y) === 146 || Math.floor(y) === 167 ? 2 : 4] })
+  // A height chart, a cabinet and a pulse screen.
+  p.rect(23, 16, 20, 92, OUTLINE); p.block(24, 17, 18, 90, CREAM, { tone: 4 }); for (let k = 0; k < 9; k++) p.rect(24, 24 + k * 9, k % 2 ? 6 : 10, 1, DARKWOOD[2]); p.ball(35, 22, 3, 3, GOLD)
+  p.rect(238, 60, 62, 70, OUTLINE); p.block(239, 61, 60, 68, WHITE, { tone: 4 }); for (const y of [64, 86, 108]) { p.block(242, y, 54, 19, STEEL, { tone: 5 }); p.rect(265, y + 8, 9, 2, STEEL[1]) } p.rect(248, 46, 14, 14, OUTLINE); p.block(249, 49, 12, 11, TEAL); p.block(270, 51, 18, 9, RED); p.rect(277, 52, 4, 7, '#ffffff'); p.rect(275, 54, 8, 3, '#ffffff'); p.fill(269, 50, 289, 60, (x, y) => x < 270 || x > 288 || y < 51 ? OUTLINE : null)
+  p.rect(62, 22, 60, 38, OUTLINE); p.block(63, 23, 58, 36, STEEL); p.rect(66, 26, 52, 30, '#17363c'); let y0 = 44; for (let x = 67; x < 117; x++) { const q = x % 25, y = q > 9 && q < 13 ? 44 - (q - 9) * 4 : q > 12 && q < 16 ? 30 + (q - 12) * 6 : 44; p.line(x - 1, y0, x, y, '#7ff0d8'); y0 = y }
+  // The platform.
+  p.disc(W / 2, 158, 76, 20, OUTLINE); p.ball(W / 2, 156, 74, 18, STEEL, { shift: -.6 }); p.disc(W / 2, 149, 68, 15, OUTLINE); p.ball(W / 2, 148, 66, 13.5, WHITE, { shift: .3 }); p.hoop(W / 2, 148, 52, 10, 1.4, TEAL)
+})
+export const scanner = half => sprite('scanner' + half, 120, 36, 60, 18, p => { p.hoop(60, 18, 52, 13, 2.6, tones('#7ff0d8', { at: 4 }), { half }) })
 export const clinic = () => scene('clinic', p => {
   const wall = tones('#cfe6e2', { at: 4 }); p.fill(0, 0, W, H, (x, y) => wall[x % 28 < 1 || y % 28 < 1 ? 3 : 4])
   p.rect(41, 13, 244, 168, '#234a50', .28); p.rect(36, 6, 248, 172, OUTLINE); p.block(37, 7, 246, 170, WOOD, { edge: 2 }); p.fill(43, 12, 277, 172, (x, y) => noise(Math.floor(x / 2), Math.floor(y / 2)) > .95 ? '#f1eee2' : '#fdfcf6'); p.block(43, 12, 234, 21, TEAL)

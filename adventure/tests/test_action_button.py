@@ -365,9 +365,9 @@ class Wiring(unittest.TestCase):
         # A never accepts an invitation
         self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)
         self.assertIn("['X', ['reel', 'chip']]", pad)
-        self.assertIn("['Y', ['joinWild', 'acceptTrip', 'journalQuick']]", pad)
+        self.assertIn("['Y', ['joinWild', 'acceptTrip', 'joinTown', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
-        y_actions = "tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')"
+        y_actions = "tapIf('joinWild') || tapIf('acceptTrip') || tapIf('joinTown') || tapIf('journalQuick')"
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)

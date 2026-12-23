@@ -14,7 +14,7 @@ goals for it here. Later chapters may use two things: whether the wristband was 
 """
 from math import dist, hypot
 
-from activities.town_games import GAMES, checkup
+from activities.town_games import GAMES
 from creatures.field_data import FORMS
 from i18n import listing, say
 from stories.episode import Episode
@@ -53,6 +53,8 @@ def band_flag(i):
 
 # Places: (arguments, properties) for places.spot, in order.
 ROWS = []
+# Games whose place is not called game_ plus their name.
+INDOORS = {'sitting': 'town_painter', 'checkup': 'sprout_exam', 'sort': 'sprout_sort'}
 # Pixels at which a game can be entered: two players fit side by side.
 GAME_REACH = 50
 
@@ -410,11 +412,14 @@ class MapleTown:
 
     def town_invited(self, i, number):
         """Join the friend's round from anywhere in the same place, and walk over to it."""
+        job = self.town_parcel(i)
+        if job and job['id'] == number:
+            return self.town_deliver(i)
         play = self.town_open(i)
         if not play or play.id != number:
             return
         self.town_join(i, play)
-        spot = SPOTS.get('game_'+play.kind)
+        spot = SPOTS.get(INDOORS.get(play.kind, 'game_'+play.kind))
         if not spot or self.paths[i]:
             return
         z, pos, goal = self.players[i]['region'], self.players[i]['pos'], (spot['x'], spot['y'])
@@ -425,9 +430,19 @@ class MapleTown:
                 self.paths[i] = route(pos, min(beside, key=lambda q: dist(q, pos)), z, travel=True,
                                       blocked=walls)
 
+    def town_parcel(self, i):
+        """The friend's delivery that this player could help with from where they are, or None."""
+        job = self.town_job
+        if (not job or job['end'] or i in job['goals'] or self.solo or self.town_play[i]
+                or self.town_ride[i] or self.now-job['start'] > PARCEL_TIME/2
+                or not all(p['region'] == TOWN for p in self.players)
+                or self.busy(i, include_walk=False)):
+            return None
+        return job
+
     def town_again(self, play):
         """Another round of the same game for everybody still on the closing page."""
-        seats = [i for i in play.seats if self.town_play[i] is play]
+        seats = play.next_seats([i for i in play.seats if self.town_play[i] is play])
         for i in seats:
             self.town_play[i] = None
         self.town_begin(seats[0], play.kind)
@@ -495,8 +510,8 @@ class MapleTown:
                      for n in ([0, 1] if self.solo else play.seats)]
             self.keep(i, 'maple_photo', '红叶桥合影',
                       say('{names}，还有伙伴们，在红叶老桥上。', names=listing(names)), snap=play.snap)
-        elif play.kind == 'checkup':
-            card = checkup(self.players[i]['lead'])
+        elif play.kind == 'checkup' and i == play.patient:
+            card = play.card
             name = FORMS[self.players[i]['lead']]
             self.keep(i, 'maple_checkup', say('{name}的体检卡', name=name),
                       say('{names}。医嘱：{advice}。',
@@ -539,15 +554,23 @@ class MapleTown:
     def town_deliver(self, i):
         job = self.town_job
         if job and not job.get('end'):
-            if i not in job['seats']:
-                job['seats'].append(i)
-                return self.notice(i, say('一起送！包裹是给{name}的。', name=PARCELS[job['to']][0]))
-            return self.notice(i, say('包裹在你手上呢！去{name}吧。', name=PARCELS[job['to']][0]))
+            if i not in job['goals']:
+                # The friend takes a parcel of their own to another address.
+                job['goals'][i] = self.rng.choice([n for n in range(len(PARCELS)) if n != job['to']])
+                job['until'] = self.now+PARCEL_TIME
+                self.notice(1-i, say('{name}来一起送了！每人一个包裹。',
+                                     name=self.players[i].get('name') or '好友'))
+                return self.notice(i, say('一起送！你的包裹是给{name}的。',
+                                          name=PARCELS[job['goals'][i]][0]))
+            if i in job['done']:
+                return self.notice(i, '你的已经送到了！等等好友吧。')
+            return self.notice(i, say('包裹在你手上呢！去{name}吧。', name=PARCELS[job['goals'][i]][0]))
         last = job['to'] if job else -1
         to = self.rng.choice([n for n in range(len(PARCELS)) if n != last])
         name, x, y, _ = PARCELS[to]
         start = center(DEPOT[0]+1, DEPOT[1])
-        self.town_job = dict(to=to, seats=[i], start=self.now, robot=list(start), face=0,
+        self.town_job = dict(id=self.rng.randrange(1 << 30), to=to, goals={i: to}, done=set(),
+                             start=self.now, until=self.now+PARCEL_TIME, robot=list(start), face=0,
                              robotDone=0, end=0, won=None,
                              path=route(start, center(x, y), TOWN, travel=True, blocked=set()))
         self.notice(i, say('把包裹送到{name}！\n小机器人也领了一个，看看谁先到。', name=name))
@@ -556,8 +579,6 @@ class MapleTown:
         job = self.town_job
         if not job:
             return
-        name, x, y, thanks = PARCELS[job['to']]
-        goal = center(x, y)
         if job['path'] and self.now-job['start'] > 1.2:
             cars = [town_train.car(self.now, n) for n in range(self.town_cars())]
             u, v = job['path'][-1]
@@ -577,30 +598,43 @@ class MapleTown:
             if not job['path']:
                 job['robotDone'] = self.now
                 if not job['end']:
-                    for i in job['seats']:
+                    for i in job['goals'].keys()-job['done']:
                         self.notice(i, '小机器人先到了，它在门口等着你。')
         if job['end']:
             if self.now-job['end'] > (6 if job['robotDone'] else 45):
                 self.town_job = None
             return
-        carriers = [i for i in job['seats'] if not self.offline[i]
+        waiting = [i for i in job['goals'] if i not in job['done']]
+        carriers = [i for i in waiting if not self.offline[i]
                     and self.players[i]['region'] in PLACES]
-        if not carriers or self.now-job['start'] > PARCEL_TIME:
-            for i in job['seats']:
+        if not carriers or self.now > job['until']:
+            for i in waiting:
                 self.notice(i, '小机器人把包裹捎过去了，还朝你挥了挥手。')
-            self.town_job = None
+            if job['done']:
+                job['end'] = self.now
+            else:
+                self.town_job = None
             return
-        if any(self.players[i]['region'] == TOWN and not self.town_ride[i]
-               and dist(self.players[i]['pos'], goal) < 34 for i in carriers):
-            job['end'] = self.now
-            job['won'] = not job['robotDone']
-            line = '比小机器人先到！' if job['won'] else '也送到了！小机器人和你碰了碰拳。'
-            for i in job['seats']:
-                self.town_stamp(i, 'delivery')
-                old = (self.notices[i][1] if self.notices[i] and self.notices[i][0] == self.now
-                       else '')
-                self.notice(i, line+'\n'+thanks+('\n'+old if old else ''))
-            self.town_effect('parcel', *goal, job['seats'][0])
+        for i in carriers:
+            _, x, y, thanks = PARCELS[job['goals'][i]]
+            goal = center(x, y)
+            if (self.players[i]['region'] != TOWN or self.town_ride[i]
+                    or dist(self.players[i]['pos'], goal) >= 34):
+                continue
+            job['done'].add(i)
+            if job['won'] is None:
+                job['won'] = not job['robotDone']
+            if len(job['done']) == len(job['goals']):
+                job['end'] = self.now
+            line = ('两个包裹都送到了！' if job['end'] and len(job['goals']) > 1 else
+                    '比小机器人先到！' if not job['robotDone'] else '也送到了！小机器人和你碰了碰拳。')
+            self.town_stamp(i, 'delivery')
+            old = self.notices[i][1] if self.notices[i] and self.notices[i][0] == self.now else ''
+            self.notice(i, line+'\n'+thanks+('\n'+old if old else ''))
+            if job['end']:
+                for n in job['done']-{i}:
+                    self.notice(n, line)
+            self.town_effect('parcel', *goal, i)
 
     # The train.
     def town_platform(self, i):
@@ -850,16 +884,20 @@ class MapleTown:
         if invite:
             out['invite'] = dict(id=invite.id, kind=invite.kind, title=invite.title,
                                  name=self.players[1-i].get('name') or '好友')
+        elif self.town_parcel(i):
+            out['invite'] = dict(id=self.town_job['id'], kind='delivery', title='送货挑战',
+                                 name=self.players[1-i].get('name') or '好友')
         if (other and other is not play and self.players[1-i]['region'] == z
             and other.kind != 'card'):
             out['other'] = dict(kind=other.kind, phase=other.phase, seats=list(other.seats),
                                 t=round(other.t, 2), **other.state())
         job = self.town_job
         if job and z == TOWN:
-            name, x, y, _ = PARCELS[job['to']]
+            name, x, y, _ = PARCELS[job['goals'].get(i, job['to'])]
+            seats = [n for n in job['goals'] if n not in job['done']]
             out['job'] = dict(name=name, x=x, y=y, robot=[round(v) for v in job['robot']],
                               face=job['face'], arrived=bool(job['robotDone']),
-                              mine=i in job['seats'], done=bool(job['end']), seats=job['seats'])
+                              mine=i in seats, done=bool(job['end']), seats=seats)
         if z == LOBBY and self.town_shy[i] is not None:
             out['shy'] = self.town_shy[i]
         if z in (STATION, TOWN):

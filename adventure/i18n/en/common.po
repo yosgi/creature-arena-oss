@@ -120,6 +120,10 @@ msgstr "Cutest Partner Contest"
 msgid "红叶桥合影"
 msgstr "Photo on Red Leaf Bridge"
 
+#: server/activities/town_games.py server/stories/north_talks.py
+msgid "摸摸它"
+msgstr "Stroke them"
+
 #: server/creatures/field_data.py server/world/zones.py
 msgid "雾松林"
 msgstr "Misty Pines"

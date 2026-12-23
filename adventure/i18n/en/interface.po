@@ -2300,6 +2300,10 @@ msgid "枫桥镇的小活动"
 msgstr "Games of Maple Bridge"
 
 #: web/town_games.js
+msgid "哎呀，{name}动了！再来——"
+msgstr "Oops, {name} moved! Once more..."
+
+#: web/town_games.js
 msgid "哎呀，动了动了！再来——"
 msgstr "Oops, someone moved! Once more..."
 
@@ -2448,6 +2452,14 @@ msgid "一"
 msgstr "1"
 
 #: web/town_games.js
+msgid "再高一点……"
+msgstr "A bit higher..."
+
+#: web/town_games.js
+msgid "咦？"
+msgstr "Hm?"
+
+#: web/town_games.js
 msgid "最高处！"
 msgstr "The very top!"
 
@@ -2472,8 +2484,12 @@ msgid "分好 {good} / {total}"
 msgstr "Sorted {good} / {total}"
 
 #: web/town_games.js
-msgid "击掌！"
-msgstr "High five!"
+msgid "一起！"
+msgstr "Together!"
+
+#: web/town_games.js
+msgid "摸了 {n} 下"
+msgstr "Stroked {n} {n|time|times}"
 
 #: web/town_games.js
 msgid "伙伴体检卡"

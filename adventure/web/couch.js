@@ -472,8 +472,8 @@ const townBox = createTownBox((seat, k) => api(seat - 1)?.townPress(k))
 function shareTown(a, b, one, two) {
   const pair = a && b && one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   const ta = pair ? a.town() : null, tb = pair ? b.town() : null, on = samePlay(ta, tb)
-  a?.townShare(on, tb?.steer)
-  b?.townShare(on, ta?.steer)
+  a?.townShare(on)
+  b?.townShare(on)
   if (on) townBox.show(ta, tb)
   else townBox.hide()
 }

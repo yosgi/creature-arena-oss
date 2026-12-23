@@ -67,7 +67,7 @@ class SharedPanel(unittest.TestCase):
         script = f"""
           import * as props from {json.dumps((WEB/'town_props.js').as_uri())}
           import * as scenes from {json.dumps((WEB/'town_scenes.js').as_uri())}
-          const modules = {{props, scenes}}, args = {{bowl: ['back'], prize: ['cup'], hat: ['bow'], place: ['mill'], paper: [112, 140], parlour: ['art', '#e6cf9f'], skyView: ['day']}}
+          const modules = {{props, scenes}}, args = {{bowl: ['back'], scanner: ['back'], prize: ['cup'], hat: ['bow'], place: ['mill'], paper: [112, 140], parlour: ['art', '#e6cf9f'], skyView: ['day']}}
           console.log(JSON.stringify({json.dumps(sorted(asked))}.filter(([from, name]) => {{
             const {{image, ox, oy}} = modules[from][name](...(args[name] || [0, 1, 1]))
             return !(image.data.length === image.width * image.height * 4 && image.data.some(v => v) && Number.isFinite(ox + oy))

@@ -72,7 +72,7 @@ window.couchApi = {
   // The current Maple Bridge minigame; if both play the same round, the host shows one panel
   // (town_shared.js). Not while pause, evolution or others cover it.
   town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
-  townShare: (on, steer) => field.townShare(on, steer),
+  townShare: on => field.townShare(on),
   townPress: k => field.townPress(k),
   prewarmBattle: () => engine.preload(),
   warmEngine,

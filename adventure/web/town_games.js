@@ -14,7 +14,7 @@ const $=id=>document.getElementById(id), PI=Math.PI, W=320, H=184
 const DARK='#2c2233', CREAM='#fff2cf', GOLD='#ffd36b'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 const SEAT=['#ffcf4d','#6fd0ff']
-let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, raf=0, got=0, shown=0, serverT=0, look=null, turn=0, steerX=0, steerY=0, glance=0, struck=null, armed=0, invited=0, heard='', shape='', arrow=null, both=false, mateSteer=0
+let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, raf=0, got=0, shown=0, serverT=0, look=null, steerX=0, steerY=0, struck=null, armed=0, invited=0, heard='', shape='', arrow=null, both=false
 export function mount(transmit,sound,a,i) { send=transmit; beep=sound; art=a; ids=i }
 export const active=()=>!!(play||ride)
 export const playing=()=>!!play
@@ -26,7 +26,7 @@ export const keyed=(text,invitation=null)=>invitation&&touchOnly()?tr('同伴邀
 const TAPS=new Set(['drums','sort','contest','photo'])
 const taps=()=>play?.phase==='play'&&TAPS.has(play.kind)
 // Returns true when the game takes single presses, so that the stick is not sent as well.
-export function steer(dx,dy=0) { steerX=dx; steerY=dy; if(dx) glance=0; return taps() }
+export function steer(dx,dy=0) { steerX=dx; steerY=dy; return taps() }
 const now=()=>performance.now()/1000
 // The panel's clock. The server's game time runs a little slower than real time when it is busy, so
 // the rate is measured from the snapshots; without it the beat would rush ahead and be pulled back
@@ -67,10 +67,7 @@ export function tap(k) {
   send('town',play?.phase==='play'?[k,stamp]:[k])
 }
 // Buttons on the panel, clicked or touched.
-export const press=k=>{
-  if(k!=='left'&&k!=='right'||taps()) return tap(k)
-  if(play?.kind==='ferris') glance=k==='left'?-1:1
-}
+export const press=k=>tap(k)
 // Shows the result of a beat at once, before the server confirms it. Windows as in Drums.
 let guess=null
 function judge(lane,t) {
@@ -112,7 +109,7 @@ function ui() {
   return box
 }
 const IN_WORLD=new Set(['race','sitting'])
-const compact=()=>play && play.phase!=='end' && (IN_WORLD.has(play.kind) || play.kind==='checkup' && play.phase==='play' || play.kind==='contest' && play.acts?.[seat]?.step==='show')
+const compact=()=>play && play.phase!=='end' && (IN_WORLD.has(play.kind) || play.kind==='contest' && play.acts?.[seat]?.step==='show')
 
 // field.js calls this with every snapshot.
 export function update(s,me,data) {
@@ -123,7 +120,7 @@ export function update(s,me,data) {
   if(town) whistle(town,s)
   look=!play && (point?.id==='sprout_photo'||point?.id==='town_drawings'&&town?.drawings?.length) ? point.id : null
   if(play) {
-    if(!was||was.id!==play.id) { shown=0; turn=0; struck=null; heard=''; armed=0; glance=0; smooth.clear(); warm(play.kind); beep?.('notice'); art.loadWild(['magikarp','butterfree','pichu',...s.players.map(p=>p.lead),...(play.runners||[]).map(r=>r[0])].filter(k=>index?.forms?.[k]),['Walk','Idle','Sleep']).catch(()=>{}) }
+    if(!was||was.id!==play.id) { shown=0; struck=null; heard=''; armed=0; smooth.clear(); warm(play.kind); beep?.('notice'); art.loadWild(['magikarp','butterfree','pichu',...s.players.map(p=>p.lead),...(play.runners||[]).map(r=>r[0])].filter(k=>index?.forms?.[k]),['Walk','Idle','Sleep']).catch(()=>{}) }
     if(play.phase!==was?.phase||was.id!==play.id) { serverT=play.t; got=now() } else if(play.t!==serverT) clockIn(play.t)
     cues(was)
   }
@@ -153,7 +150,7 @@ function whistle(town,s) {
 // the rules (the same for both), line is for this player only.
 function words() {
   const shape=look?'look':compact()?'small':'full'
-  const text=look?'':play.phase==='gather'?play.how:play.phase==='end'?[play.line,both?'':play.together].filter(Boolean).join('\n'):waitLine()||(play.kind==='sitting'&&play.oops!=null&&play.oops<1.6?tr('「哎呀，动了动了！再来——」'):play.kind==='ferris'||play.kind==='card'||play.kind==='koi'||play.kind==='ring'||play.kind==='drums'||play.kind==='sort'?'':play.kind==='race'?raceLine():'')
+  const text=look?'':play.phase==='gather'?play.how:play.phase==='end'?[play.line,both?'':play.together].filter(Boolean).join('\n'):waitLine()||(play.kind==='sitting'&&play.oops!=null&&play.oops<1.6?play.seats.length>1&&play.mover!=null?tr('「哎呀，{name}动了！再来——」',{name:state.players[play.mover].name||tr('好友')}):tr('「哎呀，动了动了！再来——」'):play.kind==='ferris'||play.kind==='card'||play.kind==='koi'||play.kind==='ring'||play.kind==='drums'||play.kind==='sort'?'':play.kind==='race'?raceLine():'')
   const name=look?(look==='sprout_photo'?tr('墙上的相框'):tr('墙上的画')):play.title
   const clockText=look||play.kind==='card'||play.phase==='end'||play.kind==='sitting'?'':play.phase==='gather'?tr('{left} 秒后开始', { left: Math.ceil(play.left) }):tr('{left} 秒', { left: Math.ceil(play.left) })
   return {shape,title:name,clock:clockText,text}
@@ -179,12 +176,10 @@ export function sharedInfo() {
   const box=$('townPlay')
   if(!play||!box) return null
   const {shape,title,clock,text}=words(), gather=play.phase==='gather'
-  return {id:play.id,kind:play.kind,region:state.players[seat].region,shape,title,clock,how:gather?text:'',line:gather?'':text,together:play.phase==='end'&&play.together||'',bar:keys(),pad:onPad(),steer:steerX,canvas:box.children[1]}
+  return {id:play.id,kind:play.kind,region:state.players[seat].region,shape,title,clock,how:gather?text:'',line:gather?'':text,together:play.phase==='end'&&play.together||'',bar:keys(),pad:onPad(),canvas:box.children[1]}
 }
-// The host merged both panels (on): hide this one and mark both players in the picture. Both can
-// turn the Ferris wheel's window.
-export function share(on,steer=0) {
-  mateSteer=steer
+// The host merged both panels (on): hide this one and mark both players in the picture.
+export function share(on) {
   if(both===on) return
   both=on; document.body.toggleAttribute('data-town-shared',on)
 }
@@ -216,7 +211,7 @@ function cues(was) {
   const quiet=both&&seat!==Math.min(...play.seats)
   if(!quiet&&play.phase==='play'&&was.phase==='gather') beep?.(880,.16,0,.08)
   if(!quiet&&play.phase==='end'&&was.phase!=='end') { ;[660,880,1100].forEach((f,n)=>beep?.(f,.16,n*.1,.07)) }
-  const count=play.kind==='koi'?play.fish?.filter(f=>f[4]>=0).length:play.kind==='ring'?play.items?.filter(q=>q[3]>=0).length:play.kind==='sort'?play.good:play.kind==='contest'?play.acts?.[seat]?.votes:play.kind==='photo'?Math.floor(play.count??-1):0
+  const count=play.kind==='koi'?play.fish?.filter(f=>f[4]>=0).length:play.kind==='ring'?play.items?.filter(q=>q[3]>=0).length:play.kind==='sort'?play.good:play.kind==='checkup'?play.pats:play.kind==='ferris'?Object.keys(play.found||{}).length:play.kind==='contest'?play.acts?.[seat]?.votes:play.kind==='photo'?Math.floor(play.count??-1):0
   const mark=play.id+':'+count
   if(!quiet&&heard&&heard!==mark&&count>0) beep?.(play.kind==='photo'?(count>=3?1320:760):990,.09,0,.07)
   heard=mark
@@ -251,12 +246,12 @@ const PAINT={
   ring:()=>[['scenes','stall'],['scenes','awning'],['scenes','shade'],['props','gauge'],...(play.items||[]).map(q=>['props','prize',q[0]]),
     ...seats.flatMap(i=>[...TILTS.map(r=>['props','rope',i,r]),['props','rope',i,5,'back'],['props','rope',i,5,'front'],['props','coil',i],['props','arrow',i],['props','pointer',i,!i]])],
   drums:()=>[['scenes','drumStage'],['scenes','showStage'],['props','lantern',true],['props','lantern',false],...[false,true].flatMap(r=>[...range(3).map(k=>['props','drum',r,k]),...range(4).map(k=>['props','shock',r,k]),['props','bean',r,true],['props','bean',r,false]])],
-  ferris:()=>{ const night=isNight(); return [...['day','dusk','night'].map(k=>['scenes','skyView',k]),['scenes','cabin'],['scenes','sea',night],['scenes','hills',night],['scenes','cloud',0],['scenes','cloud',1],...['lighthouse','lake','mill','wreck','peak'].map(k=>['scenes','place',k,night]),...range(8).map(n=>['scenes','blades',n]),...range(5).flatMap(n=>[['scenes','house',n,night],['scenes','tree',n,night],['scenes','wagon',n]])] },
+  ferris:()=>{ const night=isNight(); return [...['day','dusk','night'].map(k=>['scenes','skyView',k]),['scenes','cabin'],['scenes','sea',night],['scenes','hills',night],['scenes','cloud',0],['scenes','cloud',1],...seats.flatMap(i=>[['props','lens',i,true],['props','lens',i,false],['props','heart',i]]),...['lighthouse','lake','mill','wreck','peak'].map(k=>['scenes','place',k,night]),...range(8).map(n=>['scenes','blades',n]),...range(5).flatMap(n=>[['scenes','house',n,night],['scenes','tree',n,night],['scenes','wagon',n]])] },
   contest:()=>[['scenes','showStage'],['props','heart',undefined],...['leaf','straw','party','crown','bow','pot'].map(k=>['props','hat',k])],
   photo:()=>[['scenes','bridge',isNight()],['scenes','parlour','art','#e6cf9f']],
-  sort:()=>[['scenes','lab'],['scenes','belt'],...[false,true].flatMap(b=>[['props','fruit',b],['props','basket',b]]),...range(5).map(k=>['props','arm',k-2])],
+  sort:()=>[['scenes','lab'],['scenes','belt'],...[false,true].flatMap(b=>[['props','fruit',b],['props','basket',b]]),...range(3).map(n=>['props','tag',n]),...range(5).map(k=>['props','arm',k-2])],
   race:()=>[['scenes','meadow'],...range(3).map(n=>['props','medal',n])],
-  checkup:()=>[['scenes','clinic']], sitting:()=>[['scenes','parlour','art','#e6cf9f'],['props','paper',112,140]],
+  checkup:()=>[['scenes','ward'],['scenes','scanner','back'],['scenes','scanner','front'],['scenes','clinic'],['props','heart',0],['props','heart',1]], sitting:()=>[['scenes','parlour','art','#e6cf9f'],['props','paper',112,140]],
   card:()=>[['scenes','board'],['scenes','slot'],...range(8).map(n=>['scenes','ink',n])],
 }
 let painted=0
@@ -389,11 +384,17 @@ function drums(g,t,wall) {
 }
 // Without rounding, for what drifts or shrinks smoothly.
 const float=(g,s,x,y,k=1)=>g.drawImage(s.image,x-s.ox*k,y-s.oy*k,s.image.width*k,s.image.height*k)
+const VIEW=138, HIGH={lighthouse:58,lake:20,mill:50,wreck:46,peak:50}
+const PLACE={lighthouse:tr('潮汐镇'),lake:tr('星落湖'),mill:tr('风车草原'),wreck:tr('沉船湾'),peak:tr('北风山')}
 const TOWN=Array.from({length:34},(_,n)=>[(noise(n,4)-.5)*560,noise(n,5)*56,n])
 function ferris(g,t) {
   const k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
-  const pull=clamp((steerX||glance)+(both?mateSteer:0),-1,1); turn=clamp(turn+pull*.02,-1,1); if(!pull) turn*=.996
-  const px=-turn*110, h=112+up*24-24
+  // Each telescope glides to its latest place; the view leans a little towards the middle of both.
+  const eyes=Object.entries(play.eye||{}).map(([i,x])=>{
+    const was=smooth.get(i), at=now(), k=was?1-Math.exp(-(at-was.at)*18):1, goal=clamp(x+(+i===seat?steerX*.85*Math.min(.12,ahead()):0),-1,1), eye=was?was.x+(goal-was.x)*k:goal
+    smooth.set(i,{at,x:eye}); return [+i,eye]
+  })
+  const turn=eyes.reduce((sum,q)=>sum+q[1],0)/Math.max(1,eyes.length), px=-turn*14, h=112+up*24-24
   back(g,scenes.skyView(night?'night':dusk?'dusk':'day'))
   if(night) for(let n=0;n<40;n++) { g.fillStyle=noise(n,Math.floor(now()*2))>.2?'#fff6cf':'#8fa0cf'; g.fillRect(Math.round(mod(noise(n,1)*W*1.6+px*.2,W*1.2)-20),Math.round(noise(n,2)*80),1,1) }
   else for(let n=0;n<4;n++) float(g,scenes.cloud(n%2),mod(noise(n,14)*420+now()*3+px*.35,420)-50,26+n*13+up*10,n%2?.9:.7)
@@ -401,12 +402,11 @@ function ferris(g,t) {
   // Places already visited line up on the horizon.
   const far=clamp((up-.35)*2.6,0,1), names=[]
   if(far) { g.globalAlpha=far
-    for(const [kind,at,name,high] of [['lighthouse',-190,tr('潮汐镇'),58],['lake',-92,tr('星落湖'),20],['mill',0,tr('风车草原'),50],['wreck',96,tr('沉船湾'),46],['peak',196,tr('北风山'),50]]) {
-      const x=W/2+at+px
-      if(x<-40||x>W+40) continue
+    for(const [kind,at] of Object.entries(play.places||{})) {
+      const x=W/2+at*VIEW+px*.4, by=play.found?.[kind]
       float(g,scenes.place(kind,night),x,h+4)
       if(kind==='mill') { const n=Math.floor(now()*8)%8; float(g,scenes.blades(n),x-15,h-31); float(g,scenes.blades(n),x+15,h-25) }
-      names.push([name,x,h-high])
+      if(by!=null) names.push([PLACE[kind],x,h-HIGH[kind],by])
     }
     g.globalAlpha=1 }
   // The town below: smaller with height, the train going round.
@@ -416,8 +416,14 @@ function ferris(g,t) {
   below.sort((a,b)=>a[0]-b[0]).forEach(([y,s,x])=>{ if(x>-24&&x<W+24) float(g,s,x,base+y,z) })
   // The window frame of the car, and everyone leaning at it.
   const sway=Math.sin(now()*.9)*2; back(g,scenes.cabin())
-  g.globalAlpha=far; for(const [name,x,y] of names) text(g,name,x,y,9,'#fffaf0','center','#2a4a5a'); g.globalAlpha=1
-  const who=state.players.filter((p,i)=>play.seats.includes(i)||state.solo); who.forEach((p,n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,turn<-.25?3:turn>.25?5:4,null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,turn<-.25?3:turn>.25?5:4,'Idle',p.shiny) })
+  for(const [name,x,y,by] of names) { text(g,name,x,y,10,SEAT[by],'center',DARK); love(g,x,y-15,by) }
+  if(play.phase==='play') for(const [i,x] of eyes) {
+    const age=play.point?.[i]!=null?t-play.point[i]:9, lx=W/2+x*VIEW+px*.4
+    stamp(g,props.lens(i,age<.18),lx,h-14)
+    // Pointed at nothing in particular, or still too low to see.
+    if(age<.9&&!Object.entries(play.found||{}).some(([k,by])=>Math.abs(play.places[k]-play.eye[i])<.16)) text(g,far<.5?tr('再高一点……'):tr('咦？'),lx,h-46-age*8,11,SEAT[i],'center',DARK)
+  }
+  const who=state.players.map((p,i)=>[p,i]).filter(([,i])=>play.seats.includes(i)||state.solo), gaze=i=>{ const x=eyes.find(q=>q[0]===i)?.[1]||0; return x<-.35?3:x>.35?5:4 }; who.forEach(([p,i],n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,gaze(i),null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,gaze(i),'Idle',p.shiny) })
   if(up>.965) text(g,tr('最高处！'),W/2,34,15,CREAM,'center',DARK)
 }
 const isNight=()=>{ const m=state?.scene.minutes??720; return m<330||m>=1140 }
@@ -468,26 +474,39 @@ function sort(g,t,wall) {
   // Two creatures peek over their baskets.
   if(play.seats.length>1) for(const i of play.seats) mon(g,state.players[i].lead,W/2+(i?98:-98),146-Math.abs(Math.sin(wall*3+i))*3,36,0,'Idle',state.players[i].shiny)
   for(const [x,blue,w] of [[62,false,tr('红')],[W-62,true,tr('蓝')]]) { stamp(g,props.basket(blue),x,152); text(g,blue?w+' ▶':'◀ '+w,x,171,12,'#fff','center',DARK,52) }
-  for(const [at,blue,to,when] of play.items||[]) {
+  for(const [at,blue,to,when,who=-1,hands=[]] of play.items||[]) {
     const age=t-at; if(age<0) continue
-    let x=W/2, y=-8+age/(play.fall||1.9)*122
-    if(to!=null) { const q=clamp((t-when)/.45,0,1), sy=-8+(when-at)/(play.fall||1.9)*122; x=W/2+(to?W/2-62:62-W/2)*q; y=sy+(142-sy)*q-Math.sin(q*PI)*30; if(q>=1) { if(t-when<1) text(g,to===blue?'✓':tr('吃掉了'),x,130-(t-when)*16,to===blue?16:11,to===blue?'#3f8a5a':'#8a5a3a','center','#fff'); if(t-when>.5) continue } } else if(age>(play.fall||1.9)) { y=114+Math.min(40,(age-1.9)*70); g.globalAlpha=clamp(1-(age-1.9),0,1) }
-    stamp(g,props.fruit(!!blue),x,y); g.globalAlpha=1
+    // Two players' fruit lie side by side; one for both is in the middle.
+    const x0=W/2+(who===0?-11:who===1?11:0)
+    let x=x0, y=-8+age/(play.fall||1.9)*122
+    if(to!=null) { const q=clamp((t-when)/.45,0,1), sy=-8+(when-at)/(play.fall||1.9)*122; x=x0+((to?W-62:62)-x0)*q; y=sy+(142-sy)*q-Math.sin(q*PI)*30; if(q>=1) { if(t-when<1) text(g,to===blue?'✓':tr('吃掉了'),x,130-(t-when)*16,to===blue?16:11,to===blue?'#3f8a5a':'#8a5a3a','center','#fff'); if(t-when>.5) continue } } else if(age>(play.fall||1.9)) { y=114+Math.min(40,(age-1.9)*70); g.globalAlpha=clamp(1-(age-1.9),0,1) }
+    if(who>=0&&to==null) stamp(g,props.tag(who),x,y)
+    stamp(g,props.fruit(!!blue),x,y); if(who===2&&to==null) hands.forEach(i=>love(g,x+(i?20:-20),y,i)); g.globalAlpha=1
   }
   // the number goes to the upper right: the claw's rod is in the middle at the bottom
   text(g,tr('分好 {good} / {total}', { good: play.good||0, total: play.total||18 }),W-10,20,12,'#2f5a62','right','#fff')
-  if(play.clap!=null&&t-play.clap<.8) { const q=t-play.clap; text(g,tr('击掌！'),W/2,74-q*18,17,GOLD,'center',DARK); love(g,W/2-36,68-q*22,0); love(g,W/2+36,68-q*22,1) }
+  if(play.clap!=null&&t-play.clap<.8) { const q=t-play.clap; text(g,tr('一起！'),W/2,74-q*18,17,GOLD,'center',DARK); love(g,W/2-36,68-q*22,0); love(g,W/2+36,68-q*22,1) }
   if(play.seats.length<2) mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)
 }
+// On the platform: the ring of light, and both players' strokes.
+function ward(g,t,wall) {
+  back(g,scenes.ward())
+  const busy=play.phase==='play', ages=Object.entries(play.last||{}).map(([i,at])=>[+i,t-at]), stroked=ages.some(q=>q[1]<.25), scan=108-58*Math.abs(Math.sin(t*1.2))
+  const ring=half=>{ if(busy) stamp(g,scenes.scanner(half),W/2,scan+34) }
+  ring('back'); mon(g,play.form,W/2+(busy&&!stroked?Math.sin(wall*22)*.8:0),148+(stroked?2:0),stroked?74:72,0,'Idle',play.shiny); ring('front')
+  for(const [i,age] of ages) if(age<1) { g.globalAlpha=clamp(1.4-age*1.4,0,1); for(let k=0;k<3;k++) love(g,W/2+(i?1:-1)*(34+k*11)+Math.sin(age*6+k)*3,104-age*34-k*9,i); g.globalAlpha=1 }
+  if(busy) text(g,tr('摸了 {n} 下',{n:play.pats}),W/2,24,13,'#2f5a62','center','#fff')
+}
 function checkupCard(g,t,wall) {
-  const {rect,oval}=art, c=play.card; back(g,scenes.clinic()); text(g,tr('伙伴体检卡'),W/2,26,13,'#fff')
-  if(!c) { mon(g,play.form,W/2,130,72,0,'Idle',play.shiny); return }
+  const {rect,oval}=art, c=play.card
+  if(!c) return ward(g,t,wall)
+  back(g,scenes.clinic()); text(g,tr('伙伴体检卡'),W/2,26,13,'#fff')
   oval(88,112,34,9,'#cdeee6'); mon(g,play.form,88,116-Math.abs(Math.sin(wall*3))*3,62,0,'Idle',play.shiny); text(g,play.name,88,140,12,'#2f5a62')
   g.font='bold 10px system-ui'; const values=Math.max(166,146+Math.max(...c.rows.map(([a])=>g.measureText(a).width)))
   c.rows.forEach(([a,b],n)=>{ text(g,a,140,58+n*28,10,'#57a08c','left'); g.fillStyle='#2f4a52'; text(g,b,values,58+n*28,CJK.test(b)&&b.length>9?9:11,'#2f4a52','left',null,268-values); rect(140,64+n*28,128,1,'#d4e8e4') }); text(g,tr('医嘱：{advice}', { advice: c.advice }),W/2,166,11,'#c8553a','center',null,228)
 }
 function sheet(g,x,y,d) { stamp(g,props.paper(112,140),x,y); doodle(art,g,x-1,y+32,d,1.7) }
-function sitting(g) { back(g,scenes.parlour('art','#e6cf9f')); if(play.drawing) sheet(g,W/2,H/2,play.drawing) }
+function sitting(g) { back(g,scenes.parlour('art','#e6cf9f')); const list=play.drawings||[]; list.forEach((d,n)=>sheet(g,W/2+(list.length>1?(n?74:-74):0),H/2,d)) }
 const MARK={koi:tr('鱼'),ring:tr('圈'),drums:tr('鼓'),race:tr('跑'),ferris:tr('轮'),contest:tr('星'),photo:tr('照'),delivery:tr('送')}
 function card(g,t,wall) {
   const own=new Set(state.scene.trip.town?.stamps||[]), all=index?.town?.stamps||[]

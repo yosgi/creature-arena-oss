@@ -215,6 +215,10 @@ export const fruit = blue => sprite('fruit' + +blue, 30, 34, 15, 21, p => {
   p.polygon([[17, 7], [22, 2], [28, 3], [25, 8], [19, 9]], (x, y) => GREEN[y < 5 ? 5 : 3]); p.outline(); p.line(19, 7, 25, 4, GREEN[1])
   p.disc(10, 16.5, 2.4, 1.6, '#ffffff', .9); p.put(8, 20, '#ffffff', .7)
 })
+// The rope around a fruit that belongs to one player, or (who 2) to both.
+export const tag = who => sprite('tag' + who, 36, 34, 18, 17, p => {
+  p.hoop(18, 17, 14.5, 13.5, 2, SEATS[who === 2 ? 0 : who], { paint: (c, a, off, x) => who === 2 && x > 18 ? SEATS[1][Math.max(1, SEATS[0].indexOf(c))] : c }); p.outline()
+})
 export const basket = blue => sprite('basket' + +blue, 108, 56, 54, 26, p => {
   const paint = blue ? BLUE : tones('#d44a35')
   p.ball(54, 16, 48, 13, DARKWOOD, { shift: -1.4 })
@@ -241,6 +245,15 @@ export const arm = lean => sprite('arm' + lean, 110, 104, 55, 100, p => {
   p.ball(...hand, 5, 5, TEAL); p.outline()
   for (const [x, y] of [[55, 82], elbow, hand]) { p.disc(x, y, 1.8, 1.8, INK[2]); p.put(x - 1, y - 1, STEEL[5]) }
   p.rect(48, 93, 3, 3, '#7dff9f'); p.rect(53, 93, 3, 3, GOLD[4])
+})
+
+// ---- Ferris wheel ----
+// The round view of a telescope, in the player's colour.
+export const lens = (seat, wide) => sprite('lens' + [seat, +wide], 58, 58, 29, 29, p => {
+  const r = wide ? 26 : 23
+  p.hoop(29, 29, r, r, 2.6, SEATS[seat]); p.outline()
+  for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) p.line(29 + x * (r - 7), 29 + y * (r - 7), 29 + x * (r - 3), 29 + y * (r - 3), '#ffffff')
+  p.line(29 - r * .55, 29 - r * .45, 29 - r * .25, 29 - r * .7, '#ffffff', .8)
 })
 
 // ---- Stage, race and album ----
