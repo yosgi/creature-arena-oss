@@ -1,0 +1,82 @@
+// Walking: held keys and the stick become direction messages, sent every 88 ms while moving.
+// Keyboard, controller and touch all end here.
+import * as field from '../field.js'
+import { couchHost, $, pause, ui } from './page.js'
+import { state, me, send } from './session.js'
+
+export let pressed = {}
+let stick = null
+export let stepAt = 0
+let walking = false
+export function bindStick() {
+  const pad = $('stick')
+  function drag(e) {
+    const b = pad.getBoundingClientRect(),
+      radius = b.width * 0.29
+    const x = e.clientX - b.left - b.width / 2,
+      y = e.clientY - b.top - b.height / 2,
+      dist = Math.hypot(x, y)
+    const r = Math.max(radius, dist)
+    stick = dist < radius * 0.16 ? [0, 0] : [x / r, y / r]
+    pad.firstChild.style.transform = 'translate(' + stick[0] * 31 + 'px,' + stick[1] * 31 + 'px)'
+  }
+  pad.onpointerdown = (e) => {
+    if (state.ready[me] || !e.isPrimary) return
+    pad.setPointerCapture(e.pointerId)
+    drag(e)
+    steer()
+  }
+  pad.onpointermove = (e) => {
+    if (pad.hasPointerCapture(e.pointerId)) drag(e)
+  }
+  pad.onlostpointercapture = () => {
+    stick = null
+    pad.firstChild.style.transform = ''
+    steer()
+  }
+}
+// The on-screen stick is only for people who use touch; computers hide it (data-touch in
+// style.css).
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.documentElement.dataset.touch = '' }, true)
+$('world').onpointerdown = (e) => {
+  if(field.storyActive())return
+  if ($('throwBall') && pause.hidden) return field.tap(e)
+}
+export function steer() {
+  if (field.storyActive() || ui.querySelector('dialog[open]') || !$('stick') || !pause.hidden || state.ready[me]) return
+  const down = (a, b) => Number(!!(pressed[a] || pressed[b]))
+  const [dx, dy] = stick || [
+    down('d', 'arrowright') - down('a', 'arrowleft'),
+    down('s', 'arrowdown') - down('w', 'arrowup'),
+  ]
+  field.townSteer(dx)
+  if (dx || dy || walking) {
+    send('axis', [dx, dy])
+    walking = !!(dx || dy)
+  }
+}
+// Forgets held keys and stick without sending a stop.
+export function releaseKeys() {
+  pressed = {}
+  stick = null
+}
+export function setStick(next) {
+  stick = next
+}
+// A new screen was drawn: the touch stick is replaced and must be pressed again. walkOn: the player
+// is still in the field, so held keys keep walking and the next tick sends the stop if none is held.
+export function resetSteps(walkOn) {
+  if (!walkOn) {
+    pressed = {}
+    walking = false
+  }
+  stick = null
+  stepAt = Date.now()
+}
+window.onblur = () => {
+  if (couchHost()) return couchHost().blur()
+  releaseKeys()
+  if ($('stick')) $('stick').firstChild.style.transform = ''
+  steer()
+}
+setInterval(steer, 88)

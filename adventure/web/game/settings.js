@@ -1,0 +1,61 @@
+// Settings page of the field menu: sound, TV mode and leaving.
+import * as pad from '../pad.js'
+import { couchSeat, couchHost, $ } from './page.js'
+import { TV_LABEL, tvPref, setTv } from './tv_mode.js'
+import { enabled, audio, beep, music, setMusic } from './sound.js'
+import { engine } from './arena.js'
+import { reset } from './connection.js'
+
+let prefsBox = null
+export function refreshPrefs() {
+  if (prefsBox?.isConnected) fillPrefs(prefsBox)
+}
+function fillPrefs(box) {
+  prefsBox = box
+  const vol = Math.round(audio.getVolumes().master * 100)
+  if (!box.hasChildNodes()) box.innerHTML = '<h3>设置</h3><section class="prefGroup"><h4>声音</h4>' +
+    (couchSeat === 2 ? '' : '<div class="prefRow"><span>音乐</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? '开' : '关') + '</button></div>') +
+    '<div class="prefRow"><span>音量 <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="音量减小">－</button><button id="volUp" aria-label="音量增大">＋</button></div>' +
+    '</section><section class="prefGroup"><h4>显示</h4><div class="prefRow"><span>电视模式</span><button id="prefTv">' + TV_LABEL[tvPref()] + '</button></div>' +
+    '</section><section class="prefGroup"><h4>冒险</h4><div class="prefRow pref-exit"><span>返回标题画面</span><button id="prefLeave">返回标题</button></div>' +
+    '<section id="prefLeaveAsk" hidden><p>' + (couchSeat ? '结束本地双人冒险并返回标题？' : '结束冒险并返回标题？') +
+    '</p><div class="prefRow"><button id="prefLeaveCancel">取消</button><button id="prefLeaveConfirm">确认离开</button></div></section></section>'
+  if ($('prefMusic')) {
+    $('prefMusic').textContent = enabled ? '开' : '关'
+    $('prefMusic').setAttribute('aria-pressed', enabled)
+  }
+  $('prefVolume').textContent = vol + '%'
+  $('prefTv').textContent = TV_LABEL[tvPref()]
+  if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
+  const step = (d) => {
+    audio.setVolumes({ master: Math.round(Math.min(1, Math.max(0, audio.getVolumes().master + d)) * 10) / 10 })
+    engine.mixAudio()
+    music()
+    refreshPrefs()
+    beep()
+  }
+  $('volDown').onclick = () => step(-0.1)
+  $('volUp').onclick = () => step(0.1)
+  $('volDown').disabled = vol <= 0
+  $('volUp').disabled = vol >= 100
+  $('prefTv').onclick = () => {
+    const order = ['auto', 'on', 'off']
+    setTv(order[(order.indexOf(tvPref()) + 1) % 3])
+    refreshPrefs()
+  }
+  $('prefLeave').onclick = () => {
+    $('prefLeaveAsk').hidden = false
+    $('prefLeave').disabled = true
+    pad.mark($('prefLeaveCancel'))
+  }
+  $('prefLeaveCancel').onclick = () => {
+    $('prefLeaveAsk').hidden = true
+    $('prefLeave').disabled = false
+    pad.mark($('prefLeave'))
+  }
+  $('prefLeaveConfirm').onclick = () => {
+    if (couchSeat && couchHost()) couchHost().leave()
+    else reset()
+  }
+}
+addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))

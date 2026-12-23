@@ -1,0 +1,72 @@
+// Building blocks of the HTML interface: buttons, cards, dialogs, the toast and the save icon.
+import { $, ui } from './page.js'
+import { beep } from './sound.js'
+
+let toastTimer
+let saveTimer = 0
+export function flashSave() {
+  beep('save')
+  const el = $('saveFlash')
+  if (!el) return
+  el.hidden = false
+  // To the left of the button row at the upper right, clear of the action buttons below.
+  const nav = $('nav').getBoundingClientRect()
+  if (nav.width) {
+    el.style.right = Math.round(innerWidth - nav.left + 6) + 'px'
+    el.style.top = Math.round(nav.top + nav.height / 2 - el.offsetHeight / 2) + 'px'
+  }
+  el.classList.remove('show')
+  void el.offsetWidth
+  el.classList.add('show')
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => { el.hidden = true; el.classList.remove('show') }, 1100)
+}
+export function toast(str) {
+  hideToast()
+  const el = $('toast')
+  el.textContent = str
+  el.hidden = false
+  // An open dialog covers normal layers, so the toast moves to the top layer (popover) while it
+  // shows.
+  if (el.showPopover && document.querySelector('dialog[open]')) {
+    el.popover = 'manual'
+    el.showPopover()
+  }
+  toastTimer = setTimeout(hideToast, 2400)
+}
+export function hideToast() {
+  clearTimeout(toastTimer)
+  $('toast').hidden = true
+  $('toast').removeAttribute('popover')
+}
+export function btn(id, text, cls = '') {
+  return '<button id="' + id + '" class="' + cls + '">' + text + '</button>'
+}
+export function on(id, fn) {
+  if ($(id))
+    $(id).onclick = () => {
+      beep('confirm')
+      fn()
+    }
+}
+export function panel(html, cls = '') {
+  ui.innerHTML = '<section class="center card stack ' + cls + '">' + html + '</section>'
+}
+export function retirePanel(dialog) {
+  if (dialog.dataset.retiring) return
+  dialog.dataset.retiring = '1'
+  // Release IDs immediately so a new panel can open before the exit completes.
+  for (const child of dialog.querySelectorAll('[id]')) child.removeAttribute('id')
+  const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200
+  setTimeout(() => { if (!dialog.open) dialog.remove() }, delay)
+}
+export function openPanel(contents) {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'card lan-menu'
+  dialog.innerHTML = '<div class="stack">' + contents + btn('lanClose', '返回', 'lite') + '</div>'
+  ui.appendChild(dialog)
+  dialog.onclose = () => retirePanel(dialog)
+  on('lanClose', () => dialog.close())
+  dialog.showModal()
+  return dialog
+}

@@ -19,9 +19,9 @@ async function screen(browser,mobile) {
   p.on('pageerror',e=>{errors.push(e.message); if(errors.length<4) console.log(e.stack)})
   p.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
   // Observe accepted snapshots even when the browser changes to the local data channel.
-  await p.route('**/game.js',async route=>{
+  await p.route('**/game/session.js',async route=>{
     const response=await route.fetch()
-    const body=(await response.text()).replace('state = data', 'state = window.testRoom = data')
+    const body=(await response.text()).replace('state = next.state', 'state = window.testRoom = next.state')
     await route.fulfill({response,body})
   })
   return p

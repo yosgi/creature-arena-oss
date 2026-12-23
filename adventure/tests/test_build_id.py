@@ -126,8 +126,8 @@ class ClientHandshake(unittest.TestCase):
 
 class Wiring(unittest.TestCase):
     def test_game_checks_the_build_before_acting(self):
-        src = (WEB / 'game.js').read_text(encoding='utf-8')
+        src = ''.join((WEB / 'game' / f).read_text(encoding='utf-8') for f in ('session.js', 'connection.js'))
         self.assertIn("if (socket !== ws || stale) return", src)
-        self.assertIn("build.decide(clientBuild, data.build, session())", src)
+        self.assertIn("build.decide(clientBuild, data.build, tabStorage())", src)
         self.assertIn("clientBuild = data.build || ''", src)
         self.assertIn('/build.js', FILES)

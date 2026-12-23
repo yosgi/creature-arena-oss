@@ -33,7 +33,7 @@ def files_hash(files):
     h = hashlib.sha256()
     for url in sorted(files):
         path = Path(files[url])
-        if path.parent != ROOT/'web' or path.suffix not in ('.js', '.css', '.html'):
+        if ROOT/'web' not in path.parents or path.suffix not in ('.js', '.css', '.html'):
             continue
         h.update(url.encode()+b'\0')
         h.update(path.read_bytes()+b'\0')

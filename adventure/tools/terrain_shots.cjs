@@ -2,7 +2,7 @@
 // NODE_PATH=build/prologue-check/node_modules node adventure/tools/terrain_shots.cjs
 // http://127.0.0.1:8906/ <label> [--zones=9,10] [--perf] [--phone]
 //
-// Enters the field alone and patches game.js so that received snapshots place the player on a
+// Enters the field alone and patches game/connection.js so that received snapshots place the player on a
 // chosen tile of region z; the server is not affected. Camera positions are chosen per map: the
 // walkable spot whose 15x10 tile window has the most kinds of terrain and shoreline.
 const { chromium } = require('playwright-core')
@@ -44,19 +44,19 @@ async function main() {
   p.setDefaultTimeout(9000)
   await p.addInitScript(() => { for (const k of ['keyboard', 'touch', 'pad']) try { localStorage.setItem('summer.tutorial.story.' + k, '1') } catch {} })
   p.on('pageerror', e => console.log('PAGEERROR', e.message))
-  await p.route('**/game.js', async route => {
-    const r = await route.fetch()
-    // Fail if the draw call is not found, instead of measuring empty data.
-    const text = await r.text(), call = /(\w+)\.draw\(ctx, s, me, W, H, t\)/
-    if (!call.test(text)) throw Error('terrain_shots: art.js 里找不到世界绘制调用')
-    const body = text.replace(call, "{ const t0=performance.now(); $1.draw(ctx, s, me, W, H, t); (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
-    await route.fulfill({ response: r, body })
+  // window.__force (set per region below) edits every snapshot before the page uses it.
+  await p.route('**/game/connection.js', async route => {
+    const r = await route.fetch(), text = await r.text(), call = 'updateSession({ state: data,'
+    if (!text.includes(call)) throw Error('terrain_shots: connection.js no longer contains ' + call)
+    await route.fulfill({ response: r, body: text.replace(call, 'updateSession({ state: window.__force ? window.__force(data) : data,') })
   })
   // Time spent in world.draw (ms), one number per frame.
   await p.route('**/art.js', async route => {
     const r = await route.fetch()
-    const body = (await r.text()).replace("else if (s.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)",
-      "else if (s.scene.kind === 'field') { const t0=performance.now(); field.draw(ctx, s, me, W, H, t); (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
+    // Fail if the draw call is not found, instead of measuring empty data.
+    const text = await r.text(), call = 'world.draw(ctx, s, me, W, H, t)'
+    if (!text.includes(call)) throw Error('terrain_shots: art.js no longer contains ' + call)
+    const body = text.replace(call, "{ const t0=performance.now(); " + call + "; (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
     await route.fulfill({ response: r, body })
   })
   await p.goto(url)

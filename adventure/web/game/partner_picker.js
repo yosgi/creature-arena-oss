@@ -1,0 +1,70 @@
+// Screen for choosing the first companion.
+import * as art from '../art.js'
+import { $ } from './page.js'
+import { partners, state, me, send, ok } from './session.js'
+import { btn, on, panel } from './panels.js'
+import { types } from './companions.js'
+
+let choice = []
+// A new choice begins with the creature already picked, if any.
+export function startChoice() {
+  choice = [...(state.scene.pending || state.players[me].team)]
+}
+export function picker() {
+  const mine = state.ready[me]
+  const scroll = $('grid')?.scrollTop || 0
+  if (mine && Array.isArray(state.scene.pending)) choice = [...state.scene.pending]
+  panel(
+    '<div class="picker-top"><div class="badge">海风研究所' +
+    '</div><h2>选一只同行的伙伴</h2></div>' +
+      '<div class="picks" id="grid">' +
+      partners
+        .map(
+          (p, i) =>
+            '<button id="pick' +
+            i +
+            '" style="--tone:' +
+            types[p.type][1] +
+            '"><canvas width="48" height="48"></canvas><span>' +
+            p.name +
+            '</span><b>' +
+            types[p.type][0] +
+            '</b></button>',
+        )
+        .join('') +
+      '</div><div class="pick-actions">' +
+      '<div id="detail" role="status"></div>' +
+      btn('ok', '确定', 'gold') +
+      '</div>',
+    'selection',
+  )
+  function toggle(i) {
+    if (mine) return
+    choice = [i]
+    refresh()
+  }
+  function refresh() {
+    partners.forEach((item, i) => {
+      const b = $('pick' + i),
+        active = choice.includes(i)
+      b.classList.toggle('selected', active)
+      b.setAttribute('aria-pressed', active)
+      b.disabled = mine
+      b.querySelector('b').textContent = (active ? '✓ ' : '') + types[item.type][0]
+    })
+    $('detail').textContent = mine ? '等待' + state.players[1 - me].name + '…' : ''
+    $('ok').disabled = !choice.length
+    $('ok').textContent = mine
+      ? '重新选择'
+      : choice.length
+        ? '就选' + partners[choice[0]].name
+        : '确定'
+  }
+  partners.forEach((p, i) => {
+    art.portrait($('pick' + i).firstChild, i, true)
+    on('pick' + i, () => toggle(i))
+  })
+  refresh()
+  $('grid').scrollTop = scroll
+  on('ok', () => (mine ? send('cancel') : ok(choice)))
+}

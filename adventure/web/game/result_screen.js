@@ -1,0 +1,147 @@
+// Result of a battle: verdict, rewards, experience bars and evolutions.
+import { revealPopupElement } from '../popup.js'
+import * as field from '../field.js'
+import * as art from '../art.js'
+import * as ceremony from '../ceremony.js'
+import { storePrefix, ui, $, reducedMotion } from './page.js'
+import { state, ok } from './session.js'
+import { beep } from './sound.js'
+import { toast, btn, on, panel } from './panels.js'
+
+// Plays the evolutions of this result not seen yet, on the result screen and after a release from
+// the box.
+export function evolutions(result) {
+  const queue = ceremony.pendingEvolutions(result, ceremoniesSeen)
+  if (!queue.length) return Promise.resolve()
+  ceremoniesSeen.add(result.id)
+  return ceremony.playAll(queue, { name: field.formName, reduced: reducedMotion(), beep,
+    paint: (c, k) => field.showPortrait(c, k, art.portrait), load: keys => art.loadWild(keys) })
+}
+function growthRows(a) {
+  // Older servers send no growth: build the leader's row from before / after.
+  if (a.growth) return a.growth
+  if (!a.before || a.result === 'loss') return []
+  const b = a.before, f = a.after
+  return [{ slot: 0, old: b.form, form: f.form, prior: b.level, level: f.level, gained: a.gained, fought: true, lead: true,
+    levelled: f.level > b.level, evolved: f.form !== b.form, capped: f.next == null,
+    bar: [b.xp, b.floor ?? b.xp, b.next, f.xp, f.floor ?? f.xp, f.next] }]
+}
+function growthRow(r, i) {
+  const name = field.formName(r.old)
+  const tag = r.fought ? '<em class="role fought">上场</em>' : '<em class="role bench">跟队</em>'
+  const level = r.levelled ? '<span class="lvUp">Lv.' + r.prior + ' → <b>' + r.level + '</b></span>' : '<span>Lv.' + r.level + '</span>'
+  const gain = r.gained > 0 ? '+' + r.gained + ' EXP' : r.capped ? '已到上限' : '+0 EXP'
+  return '<li class="gainRow' + (r.lead ? ' lead' : '') + '" id="gain' + i + '"><canvas width="48" height="48"></canvas>' +
+    '<div class="gainBody"><div class="gainHead"><strong>' + name + '</strong>' + tag + level + '<b class="gainXp">' + gain + '</b></div>' +
+    '<div class="xpBar" role="progressbar" aria-label="' + name + '的经验" aria-valuemin="0" aria-valuemax="100"><i></i></div>' +
+    '<small class="gainLine" aria-live="polite"></small><span class="gainAnnouncement" aria-live="polite"></span></div></li>'
+}
+const ceremoniesSeen = ceremony.seenStore((() => { try { return sessionStorage } catch { return null } })(), storePrefix + 'prologue.ceremonies')
+const resultsAnimated = new Set()
+let resultRun = null
+// Milliseconds before "continue" reacts.
+const RESULT_HOLD = 500
+export function wildResult(a) {
+  const {result}=a
+  const caught=a.eliteCapture||(result==='caught'?a:null)
+  const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断', repelled:'击退了'}
+  const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
+  // A large banner tells the result first, since bosses without a badge (elites, legends, staff,
+  // rematches) otherwise look the same whether won or lost.
+  const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝'],repelled:['击退！','≈']}[result]
+  const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
+  const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':'',a.wallet!=null?'余额 '+a.wallet+' 金币':''].filter(Boolean).join('　')
+  const rows=growthRows(a)
+  const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
+  const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
+  // The same result drawn again (reconnect, new rev): show it without replaying the experience
+  // bars.
+  if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
+  panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+'" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
+    (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
+    (caught?'<div class="newCatch"><canvas width="48" height="48" id="caughtIcon"></canvas>'+
+      (a.eliteCapture?'已收服 · ':'')+'Lv.'+caught.level+'　'+(caught.boxed?'队伍已满，已自动送入电脑箱':'加入队伍')+'</div>':'')+
+    (result==='victory' && a.down?'<p class="downHint">'+field.formName(a.key)+(a.afloat?'没力气了，浮在水面上':'趴在地上了')+'。点「继续探索」后 '+a.down+' 秒内投球，比平时好抓得多。</p>':'')+
+    (rows.length?'<ol class="gainList">'+rows.map(growthRow).join('')+'</ol>':'')+
+    (a.rule?'<p class="shareRule">'+a.rule+'</p>':'')+
+    (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
+    (a.coinsLost!=null?'<p class="gymLoss">落败扣款 <strong>−'+a.coinsLost+' 金币</strong></p>':'')+
+    (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
+  // The banner already tells the result, so remove it from the title; the badge has its own frame.
+  ui.querySelector('.battle-result h3').textContent=(badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title).replace(/ · (胜利|落败|平手|击退)(?= · |$)/,'')
+  if (badge) ui.querySelector('.badge-award strong').textContent=badge
+  const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
+  function icons() {
+    if (state?.scene.kind!=='wildResult') return
+    // Show the old form until the evolution has played, for suspense.
+    const waiting=pending().length>0
+    rows.forEach((r,i)=>{ const c=$('gain'+i)?.querySelector('canvas'); if (c) field.showPortrait(c,r.evolved && waiting?r.old:r.form,art.portrait) })
+    if ($('caughtIcon')) field.showPortrait($('caughtIcon'),a.key,art.portrait)
+  }
+  function settle(i) {
+    const li=$('gain'+i), r=rows[i]
+    if (!li) return
+    const segs=ceremony.barSegments(r.bar,r.levelled)
+    li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
+    li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
+    li.querySelector('.gainLine').textContent=r.evolved?'即将进化！':r.levelled?'等级提升！':''
+    li.querySelector('.gainAnnouncement').textContent=lines[i].join('。')
+    li.classList.add('done')
+    if (r.levelled) li.classList.add('levelled')
+    if (r.evolved) li.classList.add('evolving')
+  }
+  function finishAll() {
+    if (resultRun?.key===key) resultRun.cancel()
+    rows.forEach((_,i)=>settle(i))
+    resultsAnimated.add(key)
+    label()
+    icons()
+  }
+  function label() {
+    if (!$('ok')) return
+    const animating=resultRun?.key===key
+    $('ok').textContent=animating?'快进 ›':pending().length?'继续 ›':'继续探索'
+  }
+  icons()
+  art.loadWild([a.key,...rows.flatMap(r=>[r.old,r.form])]).then(icons).catch(()=>toast('伙伴图像加载失败'))
+  if (resultsAnimated.has(key) || reducedMotion() || !rows.length) finishAll()
+  else animateRows()
+  function animateRows() {
+    // One at a time: the bar runs from before to after, filling up and restarting at each level
+    // with a sound.
+    let cancelled=false, raf=0
+    resultRun={key,cancel(){ cancelled=true; cancelAnimationFrame(raf); resultRun=null }}
+    label()
+    const segTime=480
+    let i=0, seg=0, began=performance.now()+260
+    const step=now=>{
+      if (cancelled || !$('gain'+i)) return
+      const r=rows[i], segs=ceremony.barSegments(r.bar,r.levelled), li=$('gain'+i)
+      if (!li.classList.contains('active')) revealPopupElement(li)
+      const t=Math.max(0,Math.min(1,(now-began)/segTime))
+      const s=segs[seg]
+      li.classList.add('active')
+      li.querySelector('.xpBar i').style.width=((s.from+(s.to-s.from)*t)*100)+'%'
+      li.querySelector('.gainAnnouncement').textContent=lines[i].slice(0,seg+1).join('。')
+      if (t>=1) {
+        if (seg===0 && r.levelled) beep('levelUp')
+        if (seg+1<segs.length) { seg++; began=now+120 }
+        else { li.classList.remove('active'); settle(i); i++; seg=0; began=now+200
+          if (i>=rows.length) { resultsAnimated.add(key); resultRun=null; label(); return } }
+      }
+      raf=requestAnimationFrame(step)
+    }
+    raf=requestAnimationFrame(step)
+  }
+  // A press that was still meant for a card when the result appeared does not close it.
+  const openedAt=performance.now()
+  on('ok',()=>{
+    if (performance.now()-openedAt<RESULT_HOLD) return
+    if (resultRun?.key===key) return finishAll()
+    const queue=pending()
+    if (!queue.length) return ok()
+    evolutions({id:key,growth:rows}).then(()=>{
+      if (state?.scene.kind==='wildResult' && state.scene.id===a.id) ok()
+    })
+  })
+}

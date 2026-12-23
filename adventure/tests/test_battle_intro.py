@@ -143,7 +143,7 @@ class DuelOpponent(unittest.TestCase):
 class Wiring(unittest.TestCase):
     def setUp(self):
         self.intro = (WEB / 'battle_intro.js').read_text()
-        self.game = (WEB / 'game.js').read_text()
+        self.game = (WEB / 'game/arena.js').read_text()
 
     def test_module_is_served(self):
         self.assertEqual(FILES['/battle_intro.js'], WEB / 'battle_intro.js')

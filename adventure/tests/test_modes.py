@@ -95,12 +95,12 @@ class SoloBattleKeys(unittest.TestCase):
 class ModeWiring(unittest.TestCase):
     def test_title_offers_all_modes(self):
         self.assertIn('/modes.js', FILES)
-        game = (WEB/'game.js').read_text()
+        game = (WEB/'game/title.js').read_text()
         for ident in ('modeSolo', 'modeCouch', 'modeFriends', 'modes'):
             self.assertIn("on('" + ident + "'", game)
 
     def test_solo_save_opened_in_couch_moves_to_the_single_page(self):
-        game = (WEB/'game.js').read_text()
+        game = (WEB/'game/connection.js').read_text()
         self.assertIn('if (couchSeat && data.solo) return leaveCouch()', game)
         # replace: if it stayed in the history, "back" would return to the couch page and be sent
         # on again, with no way out.

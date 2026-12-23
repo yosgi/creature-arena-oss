@@ -1,0 +1,165 @@
+// What the couch host page may ask of this seat (window.couchApi, used by couch.js and core.js):
+// state, input, sound and where interface elements are.
+import * as field from '../field.js'
+import * as ceremony from '../ceremony.js'
+import { ui, pause } from './page.js'
+import {
+  ws, code, me, state, stateAt, refused, updateSession, localSharedFight
+} from './session.js'
+import { enabled, setOtherBattle, battleMusic, setMusic } from './sound.js'
+import { acceptCamera } from './host_view.js'
+import { intro } from './battle_start.js'
+import { fieldWorld, sharedHand, shapeChanges, engine, warmEngine } from './arena.js'
+import { recheckMenu, padInput } from './controller.js'
+import { reset, connect } from './connection.js'
+
+let hudCache = [], hudAt = 0
+let slotCache = null
+window.couchApi = {
+  info() {
+    return {
+      code,
+      me,
+      online: !!ws,
+      joined: !!(ws && state),
+      refused: !!refused,
+      kind: state?.scene.kind || '',
+      fight: !!state?.fight,
+      fightId: state?.fight?.id || '',
+      rendererActive: !!engine.frame?.classList.contains('active'),
+      rendererLoaded: engine.loaded,
+      controlsOnly: engine.controlOnly,
+      controlsAvailable: state?.fight && engine.lastFrame?.id === state.fight.id &&
+        (!state.scene.joining || state.scene.coop && engine.lastFrame.state.mode !== '1v1')
+        ? !!engine.lastFrame.controls : null,
+      hasRenderer: !!engine.frame || !!engine.loading,
+      sharedReady: !!(state?.fight && engine.showing === state.fight.id && state.fight.mounted.every(Boolean) && !(intro.id === state.fight.id && intro.busy)),
+      sharedMatch: localSharedFight() ? {
+        id: state.fight.id, duel: !!state.scene.duel,
+      } : null,
+      field: state?.scene.kind === 'field' ? field.couchInfo() : null,
+      // For swapping halves in the merged view: not while any of these is open, including overlays
+      // outside dialogs such as reeling, evolution and rewards.
+      menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
+        !!document.querySelector('#reelGame.show, #townPlay.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
+    }
+  },
+  join(room) {
+    if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
+  },
+  leave() {
+    if (!ws && !refused) return
+    updateSession({ refused: '' })
+    reset()
+  },
+  input(p, usingController) {
+    if (typeof usingController === 'boolean' &&
+        document.documentElement.hasAttribute('data-gamepad') !== usingController) {
+      document.documentElement.toggleAttribute('data-gamepad', usingController)
+      hudAt = 0
+      recheckMenu()
+      field.keysChanged()
+    }
+    padInput(p)
+  },
+  // The dialogue being read; if both read the same, the host shows one (talk.js). Not while pause,
+  // evolution or others cover it.
+  talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() ? field.talkInfo() : null),
+  talkTogether: picked => field.talkTogether(picked),
+  talkGo: stage => field.talkGo(stage),
+  talkPartner: (id, cmd) => field.talkPartner(id, cmd),
+  talkPress: i => field.talkPress(i),
+  // The current Maple Bridge minigame; if both play the same round, the host shows one panel
+  // (town_shared.js). Not while pause, evolution or others cover it.
+  town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
+  townShare: (on, steer) => field.townShare(on, steer),
+  townPress: k => field.townPress(k),
+  prewarmBattle: () => engine.preload(),
+  warmEngine,
+  chooseBattleRenderer: (id, render) => engine.chooseRenderer(id, render),
+  arenaCanvas() {
+    return engine.frame?.contentDocument?.getElementById('canvas') || null
+  },
+  // Host mode: where the arena belongs in this page (rectangle and visibility of the placeholder,
+  // in viewport coordinates) and what lies above it (countdown, toast, dialogs). The host cuts
+  // holes for those, so they stay visible and clickable. null without an arena.
+  arenaSlot() {
+    const slot = engine.slot
+    if (!slot) return null
+    // Measuring forces a reflow and the host asks every frame: measure again only on a change, or
+    // every 100 ms in battle and 250 ms otherwise (like hud()).
+    const at = performance.now(), key = slot.className + '|' + (document.body.dataset.sharedBattle || '') + (document.body.dataset.battle || '') + '|' + shapeChanges
+    if (slotCache && slotCache.key === key && at - slotCache.at < (slotCache.active ? 100 : 250)) return slotCache.out
+    const r = slot.getBoundingClientRect(), css = getComputedStyle(slot), active = slot.classList.contains('active')
+    const holes = [], taken = []
+    // The arena covers this page, so everything above it needs a hole: cards, toast, pause and save
+    // icon under #ui, and open dialogs outside the cards. Children of an element already cut are
+    // skipped, since overlapping holes cancel out under evenodd.
+    if (active) for (const el of document.querySelectorAll('#ui > :not([hidden]), #toast:not([hidden]), #pause:not([hidden]), #saveFlash.show, dialog[open]')) {
+      // the hand and the opponents' column are outside the arena
+      if (el === sharedHand.root || el === sharedHand.info || taken.some(t => t.contains(el))) continue
+      const b = el.getBoundingClientRect()
+      if (!b.width || !b.height || b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) continue
+      const look = getComputedStyle(el)
+      if (look.display === 'none' || look.visibility === 'hidden') continue
+      taken.push(el)
+      holes.push([b.left, b.top, b.width, b.height, parseFloat(look.borderTopLeftRadius) || 0])
+    }
+    const out = { rect: [r.left, r.top, r.width, r.height], visible: css.visibility === 'visible', opacity: css.opacity, active, holes, crop: !!document.body.dataset.battle }
+    slotCache = { key, at, active, out }
+    return out
+  },
+  mixAudio: () => engine.mixAudio(),
+  sharedBattleLayout(on) {
+    const value = on ? '1' : ''
+    if (document.body.dataset.sharedBattle !== value) {
+      document.body.dataset.sharedBattle = value
+      engine.frame?.contentWindow?.arenaSharedAudio?.(on)
+      if (!on && !engine.controlOnly) sharedHand.clear()
+      engine.update()
+    }
+  },
+  soundState: () => ({ enabled, battle: battleMusic() }),
+  setSound: (on) => setMusic(on, true),
+  sharedBattle: track => setOtherBattle(track),
+  // In a merged view the upper layer leaves holes for the buttons of the lower one; these are the
+  // visible buttons here (CSS pixels).
+  hud() {
+    // Measured at most every 250 ms: getBoundingClientRect / getComputedStyle force a reflow.
+    const at = performance.now()
+    if (at - hudAt < 250) return hudCache
+    hudAt = at
+    const out = (hudCache = [])
+    for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag, #townPlay.show, #townBar.show')) {
+      if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
+      // disabled buttons are visible too
+      if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
+      const r = el.getBoundingClientRect()
+      if (r.width && r.height) out.push([r.left, r.top, r.width, r.height])
+    }
+    return out
+  },
+  camera(c) {
+    field.couchCamera(c)
+  },
+  // For the host picture: this seat's latest state (at is when it arrived, comparable across pages)
+  // and what only this page knows. world: this page shows the field in this frame (in the field,
+  // not in a battle or the battle not covering it yet); the host draws only such seats.
+  seatState() {
+    if (!state || !ws) return null
+    return { state, me, code, at: stateAt, world: fieldWorld(), ...field.drawInfo() }
+  },
+  view: cam => acceptCamera(cam, fieldWorld()),
+  half(side) {
+    if (side) {
+      if (document.body.dataset.half !== side) {
+        document.body.dataset.half = side
+        // after swapping halves the holes must follow at once, without waiting for the 250 ms cache
+        // of hud()
+        hudAt = 0
+      }
+    } else if (document.body.hasAttribute('data-half')) {
+      delete document.body.dataset.half
+    }
+  },
+}

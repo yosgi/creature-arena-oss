@@ -23,6 +23,9 @@ WEB_FILES = (
     'steeds.js',
 )
 FILES = {'/': ROOT/'web/index.html', **{'/'+name: ROOT/'web'/name for name in WEB_FILES}}
+# Modules and style sheets in the subfolders of web/ keep their path as their URL.
+FILES.update({'/'+path.relative_to(ROOT/'web').as_posix(): path
+              for path in sorted((ROOT/'web').glob('*/*')) if path.suffix in ('.js', '.css')})
 FILES['/tiles.png'] = ASSETS/'terrain/punyworld-overworld-tileset.png'
 WORLD['people'] = people.catalog()
 for atlas in ('world-houses.png', 'world-landscape.png'):

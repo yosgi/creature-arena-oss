@@ -1,0 +1,168 @@
+// Keyboard: walking, field actions, shortcuts and menus. In couch play the host page distributes
+// the keys instead.
+import { turnPopup } from '../popup.js'
+import * as field from '../field.js'
+import * as pad from '../pad.js'
+import * as ceremony from '../ceremony.js'
+import { couchHost, $, pause, ui } from './page.js'
+import { state } from './session.js'
+import { beep } from './sound.js'
+import { pressed, stepAt, steer } from './walking.js'
+import { battleKeyDown } from './arena.js'
+import { tapIf } from './controller.js'
+
+const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
+const MENU_KEYS = { l: 'bag', b: 'bag', j: 'journal', m: 'map' }
+const ARROWS = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' }
+// In menus, panels and the title page the keyboard works like a controller: arrows or WASD move the
+// cursor, E, Enter or space confirm, Q / E change menu pages, Esc goes back. Returns true if the
+// key was used. Not in the field without a panel, where the arrows walk.
+function menuKey(e, k, root) {
+  const dialog = root.tagName === 'DIALOG'
+  if (!dialog && ($('stick') || state?.fight)) return false
+  if (dialog && field.menuPage() && (k === 'q' || k === 'e')) {
+    if (!e.repeat) {
+      field.turnMenu(k === 'e' ? 1 : -1)
+      beep(640, 0.04, 0, 0.04)
+    }
+    return true
+  }
+  const list = pad.candidates(root).filter(el => !el.matches('[data-menu-page]'))
+  const at = pad.marked() || document.activeElement
+  const cur = root.contains(at) && list.includes(at) ? at : null
+  if (ARROWS[k]) {
+    const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
+    if (dialog && field.scrollGuide(ARROWS[k], next)) return true
+    if (next) pad.mark(next)
+    return true
+  }
+  if (k !== 'e' && k !== 'enter' && k !== ' ') return false
+  // The cursor is on a button: let the browser click it for Enter and space.
+  if (k !== 'e' && cur) return false
+  if (e.repeat) return true
+  const next = field.talkNext()
+  if (next) next.click()
+  else if (cur) cur.click()
+  else if (dialog || !$('ok')) {
+    // No cursor yet: show it first, the next press confirms.
+    const first = pad.preferred(list)
+    if (first) pad.mark(first)
+  } else return false
+  return true
+}
+window.onkeydown = (e) => {
+  // In couch play the host distributes all keys to the two players first. "Continue" on the
+  // evolution screen takes the focus into this page; handling evolution before this would swallow
+  // both players' keys for good.
+  if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
+  if (ceremony.active()) {
+    // Evolution: the confirm key reveals first, then continues; no other key reaches the field.
+    const k = e.key.toLowerCase()
+    if (k === ' ' || k === 'e' || k === 'enter' || k === 'escape') {
+      e.preventDefault()
+      if (!e.repeat) ceremony.confirm()
+    }
+    return
+  }
+  if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
+  const k = e.key.toLowerCase()
+  if (battleKeyDown(e, k)) return
+  // The reward card comes before the dialogue, which the styles hide while the card shows (same
+  // order as controllers).
+  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && document.querySelector('#catchReward.show')) {
+    e.preventDefault()
+    if (!e.repeat) field.dismissReward(false)
+    return
+  }
+  if (field.storyActive()){
+    e.preventDefault();if(!e.repeat)field.storyKey(k);return
+  }
+  if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
+      !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) {
+    e.preventDefault()
+    return
+  }
+  // Maple Bridge minigames and train: E / space = A, F = X, Y = Y, Esc / Q = B; arrows act as the
+  // stick. A friend's invitation lasts only some thirty seconds, so Y accepts it first.
+  if (field.townActive() && !ui.querySelector('dialog[open]')) {
+    if (k === 'y' && !e.repeat && tapIf('acceptTrip')) return e.preventDefault()
+    const key = { e: 'a', ' ': 'a', enter: 'a', f: 'x', y: 'y', escape: 'b', q: 'b', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }[k]
+    if (key) {
+      e.preventDefault()
+      if (!e.repeat) field.townTap(key)
+    }
+    if (key && !directions.includes(k) || field.townPlaying() && !directions.includes(k)) return
+  }
+  if (field.reelActive()) {
+    if (['a','b','x','y','escape'].includes(k)) {
+      e.preventDefault()
+      if (!e.repeat) {
+        if (k === 'escape') tapIf('cutLine')
+        else field.reelTap(k)
+      }
+    }
+    return
+  }
+  if ((k === ' ' || k === 'e' || k === 'enter') && tapIf('reel', e.repeat)) {
+    e.preventDefault()
+    return
+  }
+  if (MENU_KEYS[k] && $('fieldMenu') && !e.repeat) {
+    const page = field.menuPage()
+    // The same key (or L) again closes the menu; another menu key turns to its page.
+    if (page && (k === 'l' || page === MENU_KEYS[k])) {
+      $('fieldSheet').close()
+      return
+    }
+    if ((page || !ui.querySelector('dialog[open]')) && !$('fieldMenu').disabled) {
+      field.openMenu(MENU_KEYS[k])
+      return
+    }
+  }
+  // Action keys in the field: E or space does the primary action, F the secondary; while fishing E
+  // / space strikes. Only Y (or a tap) accepts an invitation, so that throwing with space never
+  // does.
+  if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (e.repeat) return
+    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+    else if (k !== 'f' && !$('reel').hidden) $('reel').click()
+    else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
+    return
+  }
+  // Sneaking and changing balls have keys too.
+  if ((k === 'q' || k === 'r') && $('actionDock') && !ui.querySelector('dialog[open]')) {
+    e.preventDefault()
+    if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
+    return
+  }
+  const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
+  const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
+  if (turn && (pageRoot.id === 'fieldSheet' && field.turnTab(turn) || turnPopup(pageRoot, turn))) {
+    e.preventDefault()
+    beep(640, 0.04, 0, 0.04)
+    return
+  }
+  if (menuKey(e, k, pageRoot)) { e.preventDefault(); return }
+  if (directions.includes(k) && $('stick')) {
+    e.preventDefault()
+    if (!pressed[k]) {
+      pressed[k] = true
+      steer()
+    }
+    return
+  }
+  if ((k === ' ' || k === 'enter' || k === 'e') && $('ok')) {
+    if (e.target.matches('button:focus-visible') && e.target !== $('ok')) return
+    e.preventDefault()
+    if (!e.repeat && Date.now() - stepAt > 160) $('ok').click()
+  }
+}
+window.onkeyup = (e) => {
+  if (couchHost()) return couchHost().key(e, false)
+  const k = e.key.toLowerCase()
+  if (pressed[k]) {
+    delete pressed[k]
+    steer()
+  }
+}

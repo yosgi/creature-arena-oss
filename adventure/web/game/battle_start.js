@@ -1,0 +1,72 @@
+// The intro between field and arena: whom it shows and when the arena may appear. The animation is
+// battle_intro.js.
+import * as field from '../field.js'
+import * as art from '../art.js'
+import * as world from '../world.js'
+import { createIntro, introLine, nextExpected } from '../battle_intro.js'
+import { couchSeat, couchHost, storePrefix, $, remember, reducedMotion } from './page.js'
+import { outdoorCount, state, me, localSharedFight } from './session.js'
+import { fieldShot } from './battle_backdrop.js'
+
+// Battle intro (battle_intro.js). In couch play each seat shows its own; entering a co-op challenge
+// together they form one picture, creatures on the left and the opponent on the right.
+let reveal = () => {}
+export function onReveal(fn) {
+  reveal = fn
+}
+export const intro = createIntro({ root: $('game'), onReveal: () => reveal(), reduced: () => reducedMotion(),
+  since: step => couchHost()?.introClock?.(step) || 0 })
+// Time of day in the field, for the night tint of the intro.
+let fieldMinutes = 720
+export function noteTime(minutes) {
+  fieldMinutes = minutes
+}
+let introKey = ''
+addEventListener('resize', () => intro.resize($('game').clientWidth, $('game').clientHeight))
+export function startIntro(a, arena) {
+  const id = state.fight?.id
+  // Reconnected or redrawn while the arena is already showing or this battle's intro has started:
+  // do not play it.
+  if (!id || intro.id === id || arena.frame?.classList.contains('active')) return
+  const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
+  // Only one picture when the other seat really shows the other half, or the opponent would be
+  // missing.
+  const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? (couchSeat === 1 ? 'left' : 'right') : ''
+  const pals = side ? state.players : together && other ? [mine, other] : [mine]
+  const foeKey = a.key
+  const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
+    { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
+  const [team, foe] = cast()
+  // The switch from merged to split view happens in the next frame, so compute for half a screen
+  // already.
+  const w = couchSeat ? Math.floor(parent.innerWidth / 2) : $('game').clientWidth
+  introKey = 'intro.ms.' + (arena.loaded ? 'warm' : 'cold')
+  let expected = NaN
+  try { expected = +localStorage.getItem(storePrefix + introKey) } catch {}
+  const region = mine.region ?? 9
+  intro.start({
+    id, side, team, foe, width: w, height: $('game').clientHeight, expected, shot: fieldShot(),
+    look: world.look(region), indoor: region >= outdoorCount, night: Math.abs(fieldMinutes / 60 - 12) > 5,
+    line: introLine(id, { mine: field.formName((side ? state.players[0] : mine).lead), foe: foeKey ? field.formName(foeKey) : '对手', trial: a.duel ? '' : a.trial }),
+  })
+  if (team.some(m => !m.sheet) || !foe.sheet) {
+    art.loadWild([...pals.map(p => p.lead), foeKey].filter(Boolean), ['Walk', 'Idle'])
+      .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
+  }
+}
+// Whether the arena may show: only after the end of the intro (the opponent jumps out, the ball
+// closes), or at once without an intro.
+export function introDone(id, arena) {
+  if (intro.id !== id) return true
+  if (introKey) {
+    const key = introKey
+    introKey = ''
+    let before = NaN
+    try { before = +localStorage.getItem(storePrefix + key) } catch {}
+    remember(key, nextExpected(before, intro.elapsed()))
+  }
+  if (!intro.ready(state.fight.count)) return false
+  // while merged halves turn into three columns, the round button would hang over nothing
+  intro.open(arena, !localSharedFight())
+  return true
+}

@@ -639,7 +639,7 @@ class HaulCardPerRoom(unittest.TestCase):
         body = field[field.index('export function room('):field.index('export function reset(')]
         self.assertIn('fishing.forget()', body)
         self.assertIn('lastGain=null', body)
-        self.assertIn('field.room(code)', (web / 'game.js').read_text(encoding='utf-8'))
+        self.assertIn('field.room(code)', (web / 'game/connection.js').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
@@ -654,7 +654,7 @@ class JournalWhileReeling(unittest.TestCase):
     def test_journal_is_locked_while_fishing(self):
         web = Path(__file__).resolve().parents[1] / 'web'
         field = (web / 'field.js').read_text(encoding='utf-8')
-        game = (web / 'game.js').read_text(encoding='utf-8')
+        game = (web / 'game/keyboard.js').read_text(encoding='utf-8')
         self.assertIn("$('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast", field)
         keyboard = game.index('if (field.reelActive())')
         self.assertLess(keyboard, game.index("MENU_KEYS[k] && $('fieldMenu')", keyboard))

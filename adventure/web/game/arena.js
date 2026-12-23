@@ -1,0 +1,393 @@
+// The battle arena: loading its iframe (or the host's), passing frames, sound and input to it, and
+// showing it together with the HTML hand. The arena calls back through window.prologueEngine, so
+// the names on engine are a fixed interface.
+import * as field from '../field.js'
+import * as art from '../art.js'
+import * as pad from '../pad.js'
+import { SharedHand, battleShape } from '../shared-hand.js'
+import { createWarmup } from '../warmup.js'
+import { couchSeat, couchHost, $, ui } from './page.js'
+import { roomUrl, ws, state, me, onSend, send, localSharedFight } from './session.js'
+import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
+import { toast } from './panels.js'
+import { onReveal, intro, introDone } from './battle_start.js'
+
+// Whether this page shows the field in this frame (in the field, not in a battle or the battle not
+// covering it yet); the host draws only such seats.
+export const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
+  (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
+export const sharedHand = new SharedHand((action, value) => {
+  beep('confirm')
+  send(action, value)
+}, couchSeat, {
+  load: key => art.loadWild([key]),
+  paint: (canvas, key) => field.showPortrait(canvas, key, art.portrait),
+  name: key => field.formName(key)
+})
+// Counts changes of the battle's shape, which invalidate measured positions (arenaSlot).
+export let shapeChanges = 0
+function shapeBattle() {
+  const shape = state?.fight && state.scene.kind === 'wildFight' && !engine.controlOnly && engine.lastFrame?.controls &&
+    document.body.dataset.sharedBattle !== '1' ? battleShape($('game').clientWidth, $('game').clientHeight) : ''
+  if ((document.body.dataset.battle || '') === shape) return shape
+  shapeChanges++
+  if (shape) document.body.dataset.battle = shape
+  else {
+    // Turned to portrait: the arena canvas draws the cards itself, so remove the HTML ones.
+    delete document.body.dataset.battle
+    if (document.body.dataset.sharedBattle !== '1') sharedHand.clear()
+  }
+  return shape
+}
+addEventListener('resize', () => { shapeBattle(); engine.update() })
+// Runs when a key was pressed inside the arena (the controller lets go).
+let arenaKey = () => {}
+export function onArenaKey(fn) {
+  arenaKey = fn
+}
+// In host mode the arena is in the main page and survives a reload of this one: give it back on
+// leaving, or it would run on without an owner.
+addEventListener('pagehide', () => {
+  if (engine.slot || engine.frame) try { arenaHost()?.close(couchSeat, engine.frame) } catch {}
+})
+// Couch host mode: the host page opens the arena iframe and places it over this page's placeholder
+// (.engine.slot, with the arena's CSS). This page still pushes frames, reads controllers and sets
+// volume through frame.contentWindow, and the arena still calls back to this engine. Absent with
+// ?core=0.
+const arenaHost = () => couchHost()?.arenas || null
+export const engine = (window.prologueEngine = {
+  frame: null,
+  slot: null,
+  loaded: false,
+  failed: false,
+  started: '',
+  showing: '',
+  lastFrame: null,
+  loading: null,
+  recoveries: 0,
+  bytes: 0,
+  // hold: download and compile, but stop before the last step (warmup.js) until release; calling
+  // again without hold for a real battle also lets it continue.
+  holding: false,
+  held: false,
+  release() {
+    this.holding = this.held = false
+    this.go?.()
+    this.go = null
+  },
+  gate(source) {
+    if (!this.holding || source !== this.frame?.contentWindow) return
+    this.held = true
+    clearTimeout(this.deadline) // waiting on hold does not count towards the loading timeout, which restarts afterwards
+    return new Promise(resolve => {
+      this.go = () => {
+        this.deadline = setTimeout(() => this.error(source), 35000)
+        resolve()
+      }
+    })
+  },
+  preload(hold = false) {
+    if (!hold) this.release()
+    if (this.controlOnly || this.frame || this.loading) return
+    this.holding = hold
+    const start = () => new Promise(resolve => {
+      if (this.controlOnly || this.frame) { resolve(); return }
+      this.finishLoad = resolve
+      const src = roomUrl ? './arena/' : './arena/index.html'
+      const mount = el => {
+        this.frame = el
+        this.deadline = setTimeout(() => this.error(el.contentWindow), 35000)
+      }
+      const arenas = arenaHost()
+      if (arenas) {
+        // Wait until the host's shell for this seat is loaded; drop it if it was given up meanwhile
+        // (controls only, retry).
+        arenas.open(couchSeat, src, this).then(el => {
+          if (this.finishLoad !== resolve) return arenas.close(couchSeat, el)
+          this.slot = $('game').appendChild(document.createElement('div'))
+          this.slot.className = 'engine slot'
+          mount(el)
+        }, error => {
+          console.error(error)
+          if (this.finishLoad !== resolve) return
+          this.completeLoad()
+          this.failed = true
+          this.update()
+        })
+        return
+      }
+      const el = document.createElement('iframe')
+      el.title = '对战场'
+      el.className = 'engine'
+      el.src = src
+      el.allow = 'autoplay'
+      $('game').appendChild(el)
+      mount(el)
+    })
+    const host = couchHost()
+    this.loading = (host ? host.queueArena(start, couchSeat) : start()).finally(() => {
+      this.loading = null
+    })
+  },
+  roleId: '',
+  controlOnly: false,
+  chooseRenderer(id, render) {
+    if (state?.fight?.id !== id) return
+    const control = !render
+    if (this.roleId === id && this.controlOnly === control) return
+    const wasControl = this.controlOnly
+    this.roleId = id
+    this.controlOnly = control
+    document.body.toggleAttribute('data-control-only', control)
+    if (control) {
+      // A preloaded WASM instance is also released, including its WebGL context.
+      this.releaseRenderer()
+      this.sync({fight: state.fight})
+    } else {
+      sharedHand.clear()
+      if (wasControl) {
+        this.started = ''
+        this.showing = ''
+      }
+      this.failed = false
+      this.preload()
+      if (this.loaded) {
+        this.sync({fight: state.fight})
+        if (this.lastFrame?.id === id && this.showing !== id) this.push(this.lastFrame)
+      }
+    }
+    this.update()
+  },
+  releaseRenderer() {
+    this.completeLoad()
+    this.dropFrame()
+    this.loaded = false
+    this.failed = false
+    this.bytes = 0
+    this.started = ''
+    this.showing = ''
+  },
+  // Removes arena iframe and placeholder (the host closes the one it opened).
+  dropFrame() {
+    if (this.slot) arenaHost()?.close(couchSeat, this.frame)
+    else this.frame?.remove()
+    this.slot?.remove()
+    this.slot = null
+    this.frame = null
+  },
+  // Shows or hides the arena; the placeholder changes with it and the host follows.
+  showFrame(on) {
+    this.frame?.classList.toggle('active', !!on)
+    this.slot?.classList.toggle('active', !!on)
+  },
+  completeLoad() {
+    this.holding = this.held = false
+    this.go = null
+    clearTimeout(this.deadline)
+    this.finishLoad?.()
+    this.finishLoad = null
+  },
+  ready(source) {
+    if (source !== this.frame?.contentWindow) return
+    this.loaded = true
+    // After a click the focus stays in the arena window: forward its keys, or the player could not
+    // walk after the battle.
+    if (!couchSeat && !source.keysShared) {
+      source.keysShared = true
+      source.addEventListener('keydown', e => { arenaKey(); window.onkeydown?.(e) }, true)
+      source.addEventListener('keyup', e => window.onkeyup?.(e), true)
+    }
+    this.completeLoad()
+    this.push({ mute: !enabled })
+    this.mixAudio()
+    if (state?.fight) {
+      send('load')
+      this.started = state.fight.id
+      if (this.lastFrame?.id === state.fight.id) this.push(this.lastFrame)
+    }
+    this.update()
+  },
+  mount(id, source) {
+    if (source !== this.frame?.contentWindow || state?.fight?.id !== id) return
+    this.showing = id
+    send('mount', id)
+    this.update()
+  },
+  push(msg) {
+    if (this.loaded) this.frame.contentWindow.arenaPush(msg)
+  },
+  mixAudio() {
+    const volume=audio.getVolumes()
+    this.frame?.contentWindow?.arenaAudioSettings?.({
+      enabled, unlocked:soundRunning(), volume:volume.master*volume.sfx, musicVolume:couchSeat ? 0 : volume.master*volume.music
+    })
+  },
+  battleSfx(priority) {
+    if(window.__audio)window.__battleSound={priority,count:(window.__battleSound?.count||0)+1}
+  },
+  pad(input) {
+    if (this.loaded)
+      this.frame.contentWindow.arenaPad?.({
+        nav: input.nav, ...input.press, hint: input.hint || '', color: couchSeat === 2 ? '8fe6ff' : 'ffe27a',
+        names: Object.fromEntries(['A', 'B', 'X', 'Y', 'LB'].filter(k => pad.battleKey(k) !== k).map(k => [k.toLowerCase(), pad.battleKey(k)])),
+      })
+  },
+  sync({ fight, frame }) {
+    if ((this.loaded || this.controlOnly) && this.started !== fight.id) {
+      send('load')
+      this.started = fight.id
+      if (this.showing === fight.id) send('mount', fight.id)
+    }
+    if (frame) {
+      frame.evolutionLocked = true
+      frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
+      this.lastFrame = frame
+      if (!this.controlOnly) this.push(frame)
+    }
+    if (this.controlOnly && this.lastFrame?.id === fight.id && this.lastFrame.controls && this.showing !== fight.id) {
+      this.showing = fight.id
+      send('mount', fight.id)
+    }
+  },
+  stop() {
+    intro.stop()
+    this.showFrame(false)
+    this.push({ stop: true })
+    this.started = ''
+    this.showing = ''
+    this.lastFrame = null
+    this.recoveries = 0
+    this.roleId = ''
+    this.controlOnly = false
+    document.body.removeAttribute('data-control-only')
+    delete document.body.dataset.sharedBattle
+    delete document.body.dataset.battle
+    sharedHand.clear()
+    $('game').classList.remove('combat')
+  },
+  play(value) {
+    send('card', value)
+  },
+  next() {
+    toast('结算中…')
+  },
+  options() {
+    $('sound').click()
+    toast(enabled ? '声音已开启' : '声音已关闭')
+  },
+  progress(n, source) {
+    if (source !== this.frame?.contentWindow) return
+    this.bytes = n
+    this.update()
+  },
+  error(source) {
+    if (source !== this.frame?.contentWindow) return
+    this.completeLoad()
+    this.loaded = false
+    this.showing = ''
+    this.showFrame(false)
+    this.failed = true
+    this.update()
+  },
+  contextLost(source) {
+    if (!couchSeat || source !== this.frame?.contentWindow) return
+    this.error(source)
+    if (this.recoveries++ > 0) return
+    if (this.lastFrame) this.lastFrame = { ...this.lastFrame, events: [] }
+    this.dropFrame()
+    this.started = ''
+    this.bytes = 0
+    this.failed = false
+    const retry = () => this.preload()
+    if (this.loading) this.loading.finally(retry)
+    else retry()
+    this.update()
+  },
+  // During the intro the text card stays behind it: screen readers still find it, and it keeps the
+  // arena visible and rendering. If loading fails it shows as usual.
+  behind(msg = '') {
+    $('loading').classList.toggle('behind', intro.busy && !this.failed)
+    // no "waiting for your friend" in couch play, where they sit side by side
+    if (intro.busy && !couchSeat && /^等好友/.test(msg)) intro.say(msg)
+  },
+  update() {
+    if (!state?.fight || !$('progress')) return
+    const f = state.fight
+    if (this.controlOnly) {
+      const visible = this.showing === f.id && f.mounted.every(Boolean) && introDone(f.id, null)
+      this.behind()
+      $('progress').textContent = visible ? (f.count ? '准备　' + Math.ceil(f.count) : '') : '正在同步双方阵容…'
+      $('loading').hidden = visible && !f.count
+      $('loading').classList.toggle('countdown', visible)
+      $('game').classList.toggle('combat', visible)
+      sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
+      return
+    }
+    // Must be a boolean: co-op scenes have no joining, and with undefined classList.toggle would
+    // flip the arena on and off.
+    const up = !!(f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))))
+    // With ?core=0 a merged battle leaves only 1 px of the arena for the main page to copy; the
+    // reveal animation would override that clipping and show behind the cards.
+    const visible = up && introDone(f.id, localSharedFight() && !arenaHost() ? null : this.frame)
+    const msg = this.failed
+      ? '加载失败，刷新可重连'
+      : !this.loaded
+        ? '正在载入战场…'
+        : (state.scene.joining && !f.mounted.every(Boolean)) || !f.loaded[1 - me]
+          ? '等好友载入战场…'
+          : !visible
+            ? '正在同步双方阵容…'
+            : f.count > 0
+              ? '准备　' + Math.ceil(f.count)
+              : ''
+    $('progress').textContent = msg
+    $('loading').hidden = visible && !msg
+    $('loading').classList.toggle('countdown', visible)
+    this.behind(msg)
+    this.showFrame(visible)
+    if (visible) battleKeyHint()
+    $('game').classList.toggle('combat', visible)
+    if (shapeBattle() || document.body.dataset.sharedBattle === '1') {
+      sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
+    }
+  },
+})
+// Controls for the warm-up (warmup.js): used by this page alone, and by couch.js through 1P's page.
+export const warmEngine = {
+  open: () => engine.preload(true),
+  held: () => engine.held,
+  go: () => engine.release(),
+  loaded: () => engine.loaded,
+  failed: () => engine.failed,
+  fighting: () => !!state?.fight,
+}
+export const warm = createWarmup(warmEngine)
+onSend(() => warm.touch())
+bindArenaSound(engine)
+onReveal(() => engine.update())
+// Solo keyboard play of cards: same path as the controller, with the real keys on the cards.
+let keyHintFor = null
+const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.frame?.classList.contains('active') &&
+  !document.documentElement.hasAttribute('data-gamepad') && !document.documentElement.hasAttribute('data-touch')
+function battleKeyHint(again) {
+  if (!keysPlay() || (!again && keyHintFor === state.fight.id)) return
+  keyHintFor = state.fight.id
+  engine.pad({ press: {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+}
+// Shows the hint again when the arena next opens.
+export function forgetKeyHint() {
+  keyHintFor = null
+}
+export function battleKeyDown(e, k) {
+  const key = pad.BATTLE_KEYS[k], nav = { arrowleft: 'left', arrowright: 'right' }[k]
+  if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
+  e.preventDefault()
+  if (e.repeat) return true
+  if (document.body.dataset.battle) {
+    sharedHand.input(key ? { [key]: true } : {}, nav)
+    return true
+  }
+  battleKeyHint(true)
+  engine.pad({ nav, press: key ? { [key]: true } : {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
+  return true
+}
