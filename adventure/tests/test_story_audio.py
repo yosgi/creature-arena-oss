@@ -579,7 +579,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn("beep('badge')", game)
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
-        self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'resources.py').read_text())))
+        self.assertEqual(1, len(re.findall(r"'story_music\.js'", (HERE / 'transport/resources.py').read_text())))
         # musicPlayer (menu, battle music) plays mp3 on purpose; only the generator and the story
         # table are checked.
         engine = [WEB / 'audio.js', *(p for p in (WEB / 'audio').glob('*.js') if p.name != 'music_player.js')]

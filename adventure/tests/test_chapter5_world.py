@@ -923,9 +923,10 @@ class Text(unittest.TestCase):
         # Lines of the shared field modules that mention chapter five, rival3 or one of its
         # places.
         marks = ('ch5', 'chapter5', 'rival3', *CH5_KEYS)
-        for line in (Path(__file__).parents[1] / 'server/journey.py').read_text().splitlines():
-            if any(m in line for m in marks):
-                out.append(line)
+        for path in sorted((Path(__file__).parents[1] / 'server/field').glob('*.py')):
+            for line in path.read_text().splitlines():
+                if any(m in line for m in marks):
+                    out.append(line)
         # The client: every script of the page, which holds the scenery, music and drawings of
         # chapter five.
         for path in sorted((Path(__file__).parents[1] / 'web').rglob('*.js')):
