@@ -3,7 +3,7 @@
    Everything is scaled with transform, not zoom: browsers disagree on whether zoom scales vw and
    vh, and getBoundingClientRect (hud() in couch.js) follows a transform.
    The keyframes of motion.css use the separate translate and scale properties, so they add up. */
-:root { --ui:1; --ui-page:1; --ui-battle:1; --ui-play:1; --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
+:root { --ui:1; --ui-page:1; --ui-battle:1; --ui-play:1; --ui-size:var(--ui); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
 
 /* ---------- Buttons on the field, and whole pages ---------- */
 html.sized body:not([data-battle]) #ui:not([data-kind=field]), html.sized #pause { --ui:var(--ui-page); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
@@ -38,7 +38,7 @@ html.sized .catchCard:modal .cr-card { transform:scale(var(--ui)); max-width:cal
 html.sized body[data-half]:not([data-battle]) .catchCard:not(:modal) { inset:0 }
 
 /* The panels of the town's minigames are mostly picture and nearly fill a low window already. */
-#sharedTown, #townPlay { --ui:var(--ui-play); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
+#sharedTown, #townPlay { --ui-all:var(--ui-size); --ui:var(--ui-play); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
 
 /* ---------- Notices outside #ui ---------- */
 html.sized :is(#toast, #signCard, #haulCard, #reelGame, .couchNote, #padHint) { transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 0 }

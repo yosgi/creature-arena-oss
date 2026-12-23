@@ -72,7 +72,7 @@
       #sharedTown kbd { min-width:18px; padding:1px 4px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
       /* Activities with their picture on the map (race, show) shrink to a strip; the race's goes to
          the top, clear of the creatures on the near side of the track. */
-      #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px 12px; width:max-content; max-width:calc(100*var(--vw) - 390px); padding:5px 10px; border-radius:14px }
+      #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:5px 12px; width:max-content; max-width:calc(100*var(--vw) - 390px*var(--ui-all)/var(--ui)); padding:5px 10px; border-radius:14px }
       #sharedTown[data-shape=small][hidden] { display:none }
       #sharedTown[data-shape=small][data-kind=race] { top:max(8px,env(safe-area-inset-top)); bottom:auto; transform-origin:50% 0 }
       #sharedTown[data-shape=small] header { order:1; flex-direction:column; align-items:center; gap:0; margin:0; white-space:nowrap }

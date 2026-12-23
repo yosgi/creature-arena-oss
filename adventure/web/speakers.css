@@ -72,6 +72,11 @@
 .unread .answers { animation:lightUp .2s ease-out var(--hold) both }
 #storyDialogue:is(.picking,.many) { max-height:min(66*var(--vh),460px) }
 #fieldSheet[open]:has(.picking) { max-height:calc(72*var(--vh)) }
+/* A larger interface leaves fewer pixels: with choices to read, a talk may take the whole height. */
+html.sized #storyDialogue:is(.picking,.many) { max-height:min(100*var(--vh) - 36px,460px) }
+html.sized #fieldSheet[open]:has(.picking), html.sized #sharedTalk { max-height:calc(100*var(--vh) - 36px) }
+html.sized #sharedTalk.picking { padding:12px 22px }
+html.sized #sharedTalk.picking p { min-height:0; margin:6px 0 10px }
 @media (max-width:560px),(max-height:540px) {
   :is(#storyDialogue,.storyDialogue,#sharedTalk).many .storyChoices { gap:6px }
   .many .storyChoices button { min-height:40px; padding:4px 6px; font-size:14px; overflow-wrap:anywhere }

@@ -161,13 +161,22 @@ return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
         self.assertIn('translate:none', rule[1])
 
     def test_the_large_minigame_panel_keeps_its_picture(self):
-        """couch.html: width min(94vw, 800px, (100vh - 290px)*1.74), all in the panel's own pixels."""
+        """The width comes from couch.html, in the panel's own pixels, and its factor from ui_size.css."""
+        self.assertRegex((WEB / 'css/ui_size.css').read_text(), r'\n#sharedTown, #townPlay \{[^}]*--ui:var\(--ui-play\)')
+        rule = re.search(r'#sharedTown \{[^}]*width:min\((\d+)\*var\(--vw\),(\d+)px,\(100\*var\(--vh\) - (\d+)px\)\*([\d.]+)\)', (WEB / 'couch.html').read_text())
+        share, most, reserve, ratio = map(float, rule.groups())
         for width, height in ((1024, 640), (1280, 720), (1440, 810), (1920, 1080)):
             shown = []
             for size in (1, 1.6):
                 k = self.run_size("return VARS['--ui-play']", width, height, '/couch.html', "{'couch.prologue.ui':'%s'}" % size)
-                shown.append(min(.94 * width, 800 * k, (height - 290 * k) * 1.74))
+                shown.append(min(share / 100 * width, most * k, (height - reserve * k) * ratio))
             self.assertGreaterEqual(shown[1], shown[0] * .85, (width, height))
+
+    def test_talks_with_choices_may_use_the_whole_height(self):
+        """At the largest size a window allows, a share of the height would cut off the last choices."""
+        text = (WEB / 'speakers.css').read_text()
+        for box in ('#storyDialogue:is(.picking,.many)', '#fieldSheet[open]:has(.picking)', '#sharedTalk'):
+            self.assertRegex(text, r'html\.sized ' + re.escape(box) + r'[^{}]*\{ max-height:(min|calc)\(100\*var\(--vh\) - 36px')
 
     def test_scaled_things_do_not_use_viewport_units(self):
         """vw and vh would keep their size while the text grows (css/ui_size.css)."""
