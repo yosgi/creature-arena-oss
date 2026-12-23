@@ -81,8 +81,9 @@ A battle that was running during a restart of the server is not saved. You are b
 
 ## Running it
 
-You need Python 3.11, Godot 4.7.2 with its web export templates, and the optional art package. The
-[main README](../README.md) explains how to install them. Then, from the repository root:
+You need Python 3.11 and Godot 4.7.2 with its web export templates. The [main README](../README.md)
+explains how to install them, and the optional art package with the Pokémon sprites. Without it most
+creatures are stand-ins, drawn by `adventure/tools/stand_ins.py`. Then, from the repository root:
 
 ```sh
 python3 -m pip install -r adventure/requirements.txt

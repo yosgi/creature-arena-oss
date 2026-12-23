@@ -113,6 +113,10 @@ var story = null
 var story_view: Dictionary = {}
 # Field rules of gym leader battles (gym_rules.gd), null elsewhere. A mirror only receives gym_view.
 var gym = null
+# Evolution under pressure (comeback.gd), attached only by the adventure referee; null in ordinary battles.
+var comeback = null
+# Timed presses (timed_press.gd), attached only by the adventure referee; null in ordinary battles.
+var timed = null
 var gym_view: Dictionary = {}
 
 var battle_report = BattleReport.new()
@@ -294,6 +298,10 @@ func advance(delta: float) -> void:
 func step() -> void:
 	if is_over:
 		return
+	if comeback != null and comeback.frozen():
+		# A partner evolves: everything else stands still. Neither clock advances, because rules count in ticks as well.
+		comeback.tick(self, tick_delta)
+		return
 	tick += 1
 	elapsed += tick_delta
 	if story != null and story.frozen():
@@ -334,6 +342,10 @@ func step() -> void:
 	if story != null:
 		story.tick(self)
 	_check_end()
+	if comeback != null:
+		comeback.watch(self)
+	if timed != null:
+		timed.tick(self)
 
 
 func drain_events() -> Array:

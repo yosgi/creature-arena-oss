@@ -429,6 +429,7 @@
     },
     "evolved": {"side_from": "unit_id", "sfx": "", "note": "sound comes from the view evolution cue"},
     "view_evolution_burst": {"side_from": "unit_id", "sfx": "evolution"},
+    "view_comeback": {"side_from": "unit_id", "sfx": "signature_ready"},
     "view_ball_open": {"side_from": "unit_id", "sfx": "ball_open"},
     "view_ball_recall": {"side_from": "unit_id", "sfx": "ball_recall"},
     "partner_summoned": "partner_summon",

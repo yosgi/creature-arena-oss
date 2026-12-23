@@ -23,6 +23,8 @@ bash tools/macos/build.sh
 - `ADVENTURE_SITE` is the address of the online adventure. It must end in `/prologue/` and defaults to
   `http://127.0.0.1:8080/prologue/`; use https for any other host. The browser link uses `site_url`
   in `data/client_config.json`.
+- `ALLOW_STAND_INS=1` builds without the [art package](../../README.md#play). Otherwise a missing sprite
+  stops the build.
 - `MACOS_TEMPLATE` may point to a downloaded `macos.zip` of the same Godot version.
 
 The build uses the files of the working tree; the commit in the file name is only the baseline. The

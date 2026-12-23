@@ -764,7 +764,7 @@ T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify(
         s = SPOTS['game_koi']
         f.players[1].update(region=s['z'], pos=center(s['x'], s['y']), moving=False)
         f.stop(1)
-        f.act(1, 'site', 'game_koi')
+        f.town_begin(1, 'koi', asked=True)
         for _ in range(300):
             f.tick(1/30)
         self.assertTrue(f.town_play[1])

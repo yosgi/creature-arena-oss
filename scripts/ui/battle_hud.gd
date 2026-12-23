@@ -162,7 +162,7 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 		_shown_hp[side] = 1.0
 		_shown_hp_unit[side] = ""
 		_hit_flash_until[side] = -1.0
-	_shown_balls = float(_side_state(viewer_side).get("pokeballs", 0))
+	_shown_energy = _energy()
 	if sim != null and bool(sim.is_over):
 		# Joined a finished battle after a reconnect: no arena ending, the panel is simply there.
 		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed), str(_sim_get("winner_team", "")), false)
@@ -170,6 +170,12 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	if is_inside_tree():
 		layout_changed.emit(_field_rect)
 	queue_redraw()
+
+
+# Balls and the progress of the next one.
+func _energy() -> float:
+	var st := _side_state(viewer_side)
+	return float(st.get("pokeballs", 0)) + clampf(float(st.get("pokeball_progress", 0.0)), 0.0, 0.999)
 
 
 # Used for coordinate conversion, unit positions and aim previews. HUD and ArenaView need the same parent and origin.
@@ -648,8 +654,7 @@ func _process_frame(delta: float) -> void:
 	if not _tip.is_empty() and _clock >= float(_tip["until"]):
 		_tip = {}
 	if sim != null:
-		var target: float = float(_side_state(viewer_side).get("pokeballs", 0))
-		_shown_balls = move_toward(_shown_balls, target, (6.0 if target >= _shown_balls else 20.0) * delta)
+		_shown_energy = minf(_energy(), _shown_energy + 1.6 * delta)
 		for side in _all_sides():
 			_update_shown_hp(str(side), delta)
 		_expire_card_anims()
@@ -791,24 +796,16 @@ func _draw_bottom(w: float, h: float) -> void:
 	draw_rect(Rect2(0.0, y0, w, h - y0), PANEL)
 	draw_line(Vector2(0.0, y0), Vector2(w, y0), PANEL_EDGE, 3.0 * s)
 
-	# Resource row: balls (the next one fills as a sector), draw progress, hand count and settings.
+	# Resource row: balls (the next one fills from the bottom), draw progress, hand count and settings.
 	var st := _side_state(viewer_side)
 	var balls: int = int(st.get("pokeballs", 0))
 	var bmax: int = maxi(1, int((_cfg_section("resources").get("pokeballs", {}) as Dictionary).get("max", 5)))
-	var bprog: float = clampf(float(st.get("pokeball_progress", 0.0)), 0.0, 1.0)
 	var cy: float = y0 + RES_ROW_Y * s
 	var r: float = 17.0 * s
 	var flash: bool = _clock < _ball_flash_until
 	for i in bmax:
 		var c := Vector2(pad + r + float(i) * 40.0 * s, cy)
-		if i < balls:
-			_draw_ball(c, r, 1.0, flash and i == balls - 1)
-		elif i == balls:
-			_draw_ball(c, r, 0.0, false)
-			if bprog > 0.0:
-				draw_arc(c, r * 0.62, -PI * 0.5, -PI * 0.5 + TAU * bprog, 24, Color(GOLD, 0.9), r * 0.55, false)
-		else:
-			_draw_ball(c, r, 0.0, false)
+		_draw_ball_charge(c, r, clampf(_shown_energy - float(i), 0.0, 1.0), 1.0, flash and i == balls - 1)
 	var bx: float = pad + float(bmax) * 40.0 * s
 	_text("%d/%d" % [balls, bmax], Vector2(bx, cy + 9.0 * s), 24.0 * s, GOLD, 0, 60.0 * s)
 	var gear := get_settings_button_rect()

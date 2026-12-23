@@ -1,0 +1,1510 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "刚才那是风太大。"
+msgstr "It was just too windy back there."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "嗯，风把你的伙伴吹倒了。"
+msgstr "Sure. The wind knocked your partner over."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……你也看见了吧！"
+msgstr "...So you saw it too!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "没事吧？"
+msgstr "Are you all right?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "没事，我在摸清对手的底细。"
+msgstr "I'm fine. I was studying the opponent."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "摸得可真仔细，摸到最后一滴血。"
+msgstr "Very thorough. Right down to the last hit point."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "输了……"
+msgstr "We lost..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "走，下一场我站你旁边。"
+msgstr "Come on. I'll stand next to you for the next one."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那你得站近一点。"
+msgstr "Then stand a bit closer."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你知道厉害的人都输过多少次吗？"
+msgstr "Do you know how often strong trainers have lost?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "多少次？"
+msgstr "How often?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "比你多。所以还早呢，继续。"
+msgstr "More than you. So keep going, it's early days."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "看见没？我刚才那个姿势！"
+msgstr "Did you see that? My pose just now!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "看见了，你差点把帽子甩出去。"
+msgstr "I did. You nearly threw your cap away."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那也是姿势的一部分。"
+msgstr "That was part of the pose."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "赢得漂亮！"
+msgstr "Beautiful win!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "是伙伴厉害，我就在旁边喊了两声。"
+msgstr "My partner did it. I just shouted a bit."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "喊得我耳朵都痒了。"
+msgstr "You shouted my ears itchy."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我现在走路是不是都带风？"
+msgstr "Do I walk like a champion now?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "是你鞋带松了。"
+msgstr "You walk like your lace is undone."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……还真是。"
+msgstr "...It really is."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "徽章真亮！"
+msgstr "That badge is so shiny!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你已经擦了八遍了。"
+msgstr "You've polished it eight times."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "第九遍会更亮。"
+msgstr "Nine will make it shinier."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "还记得我们刚出发的时候吗？"
+msgstr "Remember when we first set out?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "记得，你把地图拿反了。"
+msgstr "I do. You held the map upside down."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那是在考验你！"
+msgstr "I was testing you!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "新来的伙伴一直看着你。"
+msgstr "The new partner keeps staring at you."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "是不是喜欢我？"
+msgstr "Because it likes me?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "它在看你口袋里的面包。"
+msgstr "Because there's bread in your pocket."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "新伙伴有点害羞呢。"
+msgstr "The new partner is a little shy."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "跟你第一天一样。"
+msgstr "Just like you on day one."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我那叫沉稳。"
+msgstr "I was being calm."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "队伍越来越热闹了。"
+msgstr "Our team is getting lively."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "晚上睡觉谁打呼噜？"
+msgstr "So who snores at night?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "目前还是你排第一。"
+msgstr "You're still in first place."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你去哪儿了？"
+msgstr "Where did you go?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "有朵云长得像呆呆兽，我多看了一会儿。"
+msgstr "I saw a cloud shaped like a Slowpoke. I had to look twice."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "下次叫上我，我也要看。"
+msgstr "Call me next time. I want to see it too."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "等等我——"
+msgstr "Wait for me!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "等着呢，一步都没多走。"
+msgstr "I am waiting. I haven't moved a step."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那你脚边怎么一圈脚印？"
+msgstr "Then why is there a ring of footprints around you?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "……我绕着等的。"
+msgstr "...I was waiting in circles."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我没有迷路。"
+msgstr "I'm not lost."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我也没说你迷路。"
+msgstr "I never said you were."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我就是提前说一声。"
+msgstr "Just letting you know in advance."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "上面的风景真好！"
+msgstr "The view is great up here!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "上面的人能不能慢一点！"
+msgstr "Could whoever's up there slow down?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你说什么？风太大！"
+msgstr "What was that? It's windy!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它好像比你认路。"
+msgstr "It knows the way better than you do."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我们是在商量着走。"
+msgstr "We talk it over as we go."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那它商量赢了。"
+msgstr "Then it won the talk."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "比比谁的坐骑更帅？"
+msgstr "Whose mount looks cooler?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "坐骑一样帅，就看骑的人了。"
+msgstr "Same mount, so it's down to the rider."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那我赢了。"
+msgstr "Then I win."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你照过镜子吗？"
+msgstr "Have you seen a mirror lately?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "今天的鱼都放假了。"
+msgstr "The fish all have the day off."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它们在水底下笑呢。"
+msgstr "They're laughing down there."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我听见了，笑得可大声。"
+msgstr "I heard them. Very loudly."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "钓到什么了？"
+msgstr "Catch anything?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "钓到了耐心。"
+msgstr "I caught some patience."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那个能烤着吃吗？"
+msgstr "Can you grill that?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "是不是你说话把鱼吓跑了？"
+msgstr "Did your talking scare the fish away?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我一句都没说！"
+msgstr "I didn't say a word!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你看，你现在说了。"
+msgstr "See? You're talking now."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "刚才那条有这——么大！"
+msgstr "That last one was THIS big!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你的手再张开就要抱到我了。"
+msgstr "Open your arms any wider and you'll be hugging me."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "真的有这么大。"
+msgstr "It really was this big."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你身上一股鱼味。"
+msgstr "You smell of fish."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这是丰收的味道。"
+msgstr "That's the smell of a good catch."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "丰收往那边站一点。"
+msgstr "The good catch can stand over there."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "精灵球快没了。"
+msgstr "I'm almost out of Poké Balls."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你是拿去打水漂了吗？"
+msgstr "Were you skipping them across the water?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "只有一颗！那颗是手滑！"
+msgstr "Just one! And it slipped!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你的包怎么这么轻？"
+msgstr "Why is your bag so light?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "球快用完了……"
+msgstr "I'm nearly out of balls..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "不够就说一声，我分你几个。"
+msgstr "Just say so. I'll give you some of mine."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我口袋里能听见回声。"
+msgstr "I can hear an echo in my pocket."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "有多空？"
+msgstr "How empty is it?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "喂——喂——喂——"
+msgstr "Hello... hello... hello..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "……确实很空。"
+msgstr "...That is empty."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你走路怎么叮当响？"
+msgstr "Why do you jingle when you walk?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "嘘，是金币。"
+msgstr "Shh. It's my coins."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那今天的面包你请！"
+msgstr "Then the bread is on you today!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你说卡比兽现在睡醒了吗？"
+msgstr "Do you think Snorlax is awake by now?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "醒了也是翻个身接着睡。"
+msgstr "If it is, it'll roll over and go back to sleep."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "真羡慕啊。"
+msgstr "I'm so jealous."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "小卷现在应该在草地上跑吧。"
+msgstr "Curly must be running in the meadow now."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "跑累了就趴在阿牧脚边睡。"
+msgstr "And napping at Shep's feet afterwards."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这回是真的睡觉，真好。"
+msgstr "A real nap this time. I'm glad."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "数到十的时候，你真的没偷看？"
+msgstr "When you counted to ten, did you really not peek?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "没有！……就开了一条缝。"
+msgstr "I didn't! ...Just through a tiny gap."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我就知道！"
+msgstr "I knew it!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "桥修好的那天，我差点哭了。"
+msgstr "I almost cried the day the bridge was fixed."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "差点？你鼻涕都冻住了。"
+msgstr "Almost? Your nose had icicles."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那是雪花！"
+msgstr "Those were snowflakes!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "有时候我会低头看看自己的影子。"
+msgstr "Sometimes I look down to check on my shadow."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "在呢，两个都在。"
+msgstr "Still there. Both of them."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "嗯，靠在一起呢。"
+msgstr "Yes. Side by side."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "湖水又变清了。"
+msgstr "The lake is clear again."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "清得能看见你头上那根草。"
+msgstr "So clear I can see the grass on your head."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "哪儿？哪儿？"
+msgstr "Where? Where?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "暴鲤龙生气的样子真吓人。"
+msgstr "Gyarados is scary when it's angry."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "可是它一看见小鲤鱼王，眼神就软了。"
+msgstr "But its eyes went soft when it saw the little Magikarp."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "跟你看见面包一个样。"
+msgstr "Like yours when you see bread."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "在雾里的时候，我一直在喊你。"
+msgstr "I kept calling you in the fog."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我听见了。"
+msgstr "I heard you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "真的？"
+msgstr "Really?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "嗯，所以才没有害怕。"
+msgstr "Yes. That's why I wasn't scared."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你闻，面包出炉了。"
+msgstr "Smell that? Fresh bread."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我们不是来办正事的吗？"
+msgstr "Aren't we here on business?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "买面包就是正事。"
+msgstr "Buying bread is business."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "灯塔转一圈要多久？"
+msgstr "How long does the lighthouse take to turn once?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "数过，二十下。"
+msgstr "I counted. Twenty beats."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你怎么知道的？"
+msgstr "How do you know?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "昨晚睡不着，陪它转了一会儿。"
+msgstr "I couldn't sleep last night, so I kept it company."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "捡到一个贝壳，送你。"
+msgstr "I found a shell. It's for you."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "……它有腿，它在走。"
+msgstr "...It has legs. It's walking."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那就还给它自己吧。"
+msgstr "Then let's give it back to itself."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "回头看，两排脚印。"
+msgstr "Look back. Two rows of footprints."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你那排怎么歪歪扭扭的？"
+msgstr "Why is yours so wobbly?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我在躲螃蟹！"
+msgstr "I was dodging crabs!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "喂——大海——！"
+msgstr "Hello, sea!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它说什么？"
+msgstr "What did it say?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "它说哗——"
+msgstr "It said whoosh."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "海风吹得嘴唇都咸了。"
+msgstr "The sea wind makes my lips salty."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那我们算不算腌过的？"
+msgstr "So are we pickled now?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "别说了，我开始饿了。"
+msgstr "Stop it. I'm getting hungry."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这里的风好大！"
+msgstr "It's so windy here!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "抓紧帽子！"
+msgstr "Hold on to your cap!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那谁来抓紧我？"
+msgstr "And who holds on to me?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我啊。"
+msgstr "I do."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "盯着风车看，会越看越晕。"
+msgstr "Watching the windmill makes me dizzy."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那你为什么还在看？"
+msgstr "Then why are you still watching?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "停不下来……"
+msgstr "I can't stop..."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "一只羊，两只羊，三只羊……"
+msgstr "One sheep, two sheep, three sheep..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "别数了，你眼睛都快闭上了。"
+msgstr "Stop counting. Your eyes are closing."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "呼……"
+msgstr "Zzz..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那朵云下来吃草了。"
+msgstr "That cloud came down to graze."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那是咩利羊。"
+msgstr "That's a Mareep."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我知道，我就是想这么说一次。"
+msgstr "I know. I just wanted to say it once."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那颗果子最红。"
+msgstr "That fruit is the reddest one."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "在最高的地方。"
+msgstr "It's right at the top."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "所以它最红，因为谁也够不着。"
+msgstr "That's why it's so red. Nobody can reach it."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "别动，你头上有片枫叶。"
+msgstr "Hold still. There's a maple leaf on your head."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "拿掉了吗？"
+msgstr "Did you get it off?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "没有，挺好看的，留着吧。"
+msgstr "No, it suits you. Keep it."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你听，火车来了。"
+msgstr "Listen, a train is coming."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那是我的肚子。"
+msgstr "That's my stomach."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……这趟车还挺长。"
+msgstr "...It's a pretty long train."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "听说星星掉进这个湖里过。"
+msgstr "They say stars once fell into this lake."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那它们现在会游泳了吗？"
+msgstr "So can they swim now?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "亮晶晶的那几条就是吧。"
+msgstr "Maybe they're those shiny ones."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你好——"
+msgstr "Hello!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你好——你好——"
+msgstr "Hello! Hello!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "咦，回声怎么有两遍？"
+msgstr "Huh? Why did it echo twice?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "第二遍是我。"
+msgstr "The second one was me."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "好黑……你在吗？"
+msgstr "It's so dark... Are you there?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "在。"
+msgstr "I'm here."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "再说一遍。"
+msgstr "Say it again."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "在，一直都在。"
+msgstr "I'm here. The whole time."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你的鼻子红了。"
+msgstr "Your nose is red."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你的也是。"
+msgstr "So is yours."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那我们扯平了，走快点。"
+msgstr "Then we're even. Walk faster."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "看，我会喷白气！"
+msgstr "Look, I can puff steam!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "像一只小火车。"
+msgstr "Like a little train."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这片林子里，每棵树都长得一样。"
+msgstr "Every tree in this forest looks the same."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "不会啊，这棵我们见过三次了。"
+msgstr "No, we've met this one three times."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……我们是不是在绕圈？"
+msgstr "...Are we going in circles?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "有只走路草一直跟着我们。"
+msgstr "An Oddish keeps following us."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "它是不是觉得你也是一棵草？"
+msgstr "Maybe it thinks you're a plant too."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那我是比较高的那棵。"
+msgstr "Then I'm the taller plant."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "石头都是烫的。"
+msgstr "Even the rocks are hot."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "能煎蛋吗？"
+msgstr "Could we fry an egg?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你带蛋了？"
+msgstr "Did you bring one?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "……下次带。"
+msgstr "...Next time."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "石头上那团圆圆的是什么？"
+msgstr "What's that round thing on the rock?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "小海狮。它在看你。"
+msgstr "A Seel. It's looking at you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那我也看它。看谁先眨眼。"
+msgstr "Then I'll look back. First to blink loses."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "进门之前鞋擦了吗？"
+msgstr "Did you wipe your shoes at the door?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "擦了……一只。"
+msgstr "I did... one of them."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "另一只呢？"
+msgstr "And the other?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "现在擦。"
+msgstr "Wiping it now."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "还是屋里暖和。"
+msgstr "It's nice and warm inside."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你在滴水。"
+msgstr "You're dripping."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我们俩都在滴水。"
+msgstr "We're both dripping."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "下雨了！"
+msgstr "It's raining!"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "快，躲到我旁边来。"
+msgstr "Quick, get under here with me."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "可是你也没有伞啊。"
+msgstr "But you don't have an umbrella either."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "两个人淋，一人就只淋一半。"
+msgstr "With two of us, each only gets half wet."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你踩水坑是故意的吧？"
+msgstr "You stepped in that puddle on purpose, didn't you?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "不是。"
+msgstr "No."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……这一脚是故意的。"
+msgstr "...That one was on purpose."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "闪电以后数数，就知道雷有多远。"
+msgstr "Count after the flash to know how far the thunder is."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "一、二——"
+msgstr "One, two..."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "好近！快走快走！"
+msgstr "That's close! Go, go!"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "起雾了，跟紧我。"
+msgstr "It's getting foggy. Stay close to me."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我在你前面。"
+msgstr "I'm in front of you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……那我跟紧你。"
+msgstr "...Then I'll stay close to you."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "最亮的那颗是我的。"
+msgstr "The brightest star is mine."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那旁边那颗是我的。"
+msgstr "Then the one beside it is mine."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "好，它们挨得很近。"
+msgstr "Good. They're very close together."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "哈——欠——"
+msgstr "Yaaawn..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "别打了，会传……哈——"
+msgstr "Stop, it's catching... yaaw..."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "传到了。"
+msgstr "Caught it."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你怕黑吗？"
+msgstr "Are you afraid of the dark?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "不怕。"
+msgstr "No."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那你为什么拉着我的袖子？"
+msgstr "Then why are you holding my sleeve?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "怕你怕。"
+msgstr "In case you are."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "早啊，你头发翘起来了。"
+msgstr "Morning! Your hair is sticking up."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这叫清晨的造型。"
+msgstr "It's my morning style."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "昨天也是这个造型。"
+msgstr "It was yesterday's style too."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我梦见我们走到了世界尽头。"
+msgstr "I dreamed we walked to the end of the world."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "尽头有什么？"
+msgstr "What was there?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "一家面包店。还没开门。"
+msgstr "A bakery. Not open yet."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "是什么在咕咕叫？波波？"
+msgstr "What's that cooing? A Pidgey?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "是我的肚子。"
+msgstr "It's my stomach."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它叫得还挺好听。"
+msgstr "It has a nice voice."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "看，影子变得好长。"
+msgstr "Look how long our shadows are."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你的影子踩着我的影子了。"
+msgstr "Your shadow is stepping on mine."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那你踩回来嘛。"
+msgstr "Then step back on it."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那朵云像不像胖丁？"
+msgstr "Doesn't that cloud look like Jigglypuff?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "像睡着的胖丁。"
+msgstr "Like a sleeping Jigglypuff."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "那它是不是把自己唱睡着了？"
+msgstr "Did it sing itself to sleep?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你确定是这边？"
+msgstr "Are you sure it's this way?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我确定不是那边。"
+msgstr "I'm sure it isn't that way."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这也算确定……"
+msgstr "I suppose that's a kind of sure..."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "你刚才哼的是什么歌？"
+msgstr "What were you humming just now?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我自己编的。"
+msgstr "I made it up."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "难怪没有结尾。"
+msgstr "No wonder it has no ending."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你包里都装了些什么？"
+msgstr "What do you keep in that bag?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "有用的，和以后会有用的。"
+msgstr "Useful things, and things that will be useful."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这块石头呢？"
+msgstr "And this stone?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它好看。"
+msgstr "It's pretty."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你最想先去哪儿？"
+msgstr "Where do you want to go most?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "哪儿都行。"
+msgstr "Anywhere."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "这可不算答案。"
+msgstr "That's not an answer."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "跟你一起，就哪儿都行。"
+msgstr "Anywhere, if it's with you."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我们今天走了多少步？"
+msgstr "How many steps have we walked today?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "一千零……你一说话我就忘了。"
+msgstr "One thousand and... you talked, now I've lost count."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那从头数吧。一。"
+msgstr "Then start over. One."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "给呆呆兽讲个笑话，它什么时候会笑？"
+msgstr "If you tell a Slowpoke a joke, when does it laugh?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "不知道。"
+msgstr "No idea."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "明天下午。"
+msgstr "Tomorrow afternoon."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "我们两个谁是队长？"
+msgstr "Which of us is the leader?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "走在前面的那个。"
+msgstr "Whoever walks in front."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你怎么突然跑起来了！"
+msgstr "Why are you running all of a sudden?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "等我们老了，还会这样走路吗？"
+msgstr "Will we still walk like this when we're old?"
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "会，走得慢一点。"
+msgstr "Yes. Just slower."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "那现在先练习慢一点吧。"
+msgstr "Then let's practise being slow."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你的伙伴刚才冲我做鬼脸。"
+msgstr "Your partner just made a face at me."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "它平时就长这样。"
+msgstr "That's its normal face."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "……对不起。"
+msgstr "...Sorry."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "有你一起走，路好像变短了。"
+msgstr "The road feels shorter with you along."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "是你走得快了。"
+msgstr "You're just walking faster."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "哎，我在说好听的话呢。"
+msgstr "Hey, I'm trying to be nice here."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "我听见啦。"
+msgstr "I heard you."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "猜猜我在想什么？"
+msgstr "Guess what I'm thinking about."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "吃的。"
+msgstr "Food."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "……再给你一次机会。"
+msgstr "...I'll give you one more try."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "甜的。"
+msgstr "Something sweet."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "猜对了。"
+msgstr "Correct."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "你怎么不说话？"
+msgstr "Why are you so quiet?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "在听呢。"
+msgstr "I'm listening."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "听什么？"
+msgstr "To what?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "听你什么时候忍不住。"
+msgstr "For the moment you can't hold it in."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "回去以后，这些事你要讲给谁听？"
+msgstr "Who will you tell all this to when we get back?"
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "讲给你听。"
+msgstr "You."
+
+#. said by A
+#: server/activities/bond_lines.py
+msgid "可是我都在场啊。"
+msgstr "But I was there for all of it."
+
+#. said by B
+#: server/activities/bond_lines.py
+msgid "所以你不会说我吹牛。"
+msgstr "So you can't say I'm showing off."
+
+#: server/activities/bond_lines.py
+msgid "嘿！"
+msgstr "Hey!"
+
+#: server/activities/bond_lines.py
+msgid "干嘛呀～"
+msgstr "What is it?"
+
+#: server/activities/bond_lines.py
+msgid "哎哟，痒！"
+msgstr "Ow, that tickles!"
+
+#: server/activities/bond_lines.py
+msgid "我在呢。"
+msgstr "I'm right here."
+
+#: server/activities/bond_lines.py
+msgid "戳哪儿呢！"
+msgstr "Watch where you poke!"
+
+#: server/activities/bond_lines.py
+msgid "是你吧？肯定是你。"
+msgstr "That was you, wasn't it? I know it was."
+
+#: server/activities/bond_lines.py
+msgid "再戳我就戳回去了。"
+msgstr "Poke me again and I'll poke back."
+
+#: server/activities/bond_lines.py
+msgid "呀！吓我一跳。"
+msgstr "Eek! You startled me."
+
+#: server/activities/bond_lines.py
+msgid "好啦好啦，手指头不累吗？"
+msgstr "All right, all right. Isn't your finger tired?"
+
+#: server/activities/bond_lines.py
+msgid "已经戳出一个坑了。"
+msgstr "You've made a dent by now."
+
+#: server/activities/bond_lines.py
+msgid "第几下了？我都给你数着呢。"
+msgstr "How many is that? I'm keeping count."
+
+#: server/activities/bond_lines.py
+msgid "来，击个掌！"
+msgstr "Come on, high five!"
+
+#: server/activities/bond_lines.py
+msgid "面包分你一半，坐下吃吧？"
+msgstr "Want half my bread? Sit down and eat with me."
+
+#: server/activities/bond_lines.py
+msgid "跟我比赛跑一段？"
+msgstr "Want to race me?"
+
+#: server/activities/bond_lines.py
+msgid "这个给你，拿着吧。"
+msgstr "This is for you. Take it."
+
+#: server/activities/bond_lines.py
+msgid "啪！"
+msgstr "Clap!"
+
+#: server/activities/bond_lines.py
+msgid "耶！"
+msgstr "Yeah!"
+
+#: server/activities/bond_lines.py
+msgid "好响！"
+msgstr "So loud!"
+
+#: server/activities/bond_lines.py
+msgid "配合得真好！"
+msgstr "Perfect timing!"
+
+#: server/activities/bond_lines.py
+msgid "真好吃。"
+msgstr "So good."
+
+#: server/activities/bond_lines.py
+msgid "你那块是不是大一点？"
+msgstr "Isn't your half a bit bigger?"
+
+#: server/activities/bond_lines.py
+msgid "嘴角沾到蜂蜜了。"
+msgstr "You've got honey on your chin."
+
+#: server/activities/bond_lines.py
+msgid "分着吃就是比较香。"
+msgstr "It tastes better when you share."
+
+#: server/activities/bond_lines.py
+msgid "下次换我带。"
+msgstr "I'll bring it next time."
+
+#: server/activities/bond_lines.py
+msgid "我赢啦！"
+msgstr "I win!"
+
+#: server/activities/bond_lines.py
+msgid "到啦！我先到的！"
+msgstr "Made it! I got here first!"
+
+#: server/activities/bond_lines.py
+msgid "嘿嘿，承让。"
+msgstr "Heh heh. Good race."
+
+#: server/activities/bond_lines.py
+msgid "再来一次！"
+msgstr "One more time!"
+
+#: server/activities/bond_lines.py
+msgid "你偷跑了吧？"
+msgstr "Did you start early?"
+
+#: server/activities/bond_lines.py
+msgid "呼……呼……跑得真快。"
+msgstr "Phew... phew... you're fast."
+
+#: server/activities/bond_lines.py
+msgid "咦？人呢？我们跑到哪儿去了？"
+msgstr "Huh? Where did you go? Where did we run to?"
+
+#: server/activities/bond_lines.py
+msgid "算平手吧，先喘口气。"
+msgstr "Let's call it a draw. I need to breathe."
+
+#: server/activities/bond_lines.py
+msgid "谢谢！正好用得上。"
+msgstr "Thank you! Just what I needed."
+
+#: server/activities/bond_lines.py
+msgid "哇，真的给我？谢谢！"
+msgstr "Wow, for me? Thank you!"
+
+#: server/activities/bond_lines.py
+msgid "谢啦，我会好好用的。"
+msgstr "Thanks! I'll use it well."
+
+#: server/activities/bond_lines.py
+msgid "你自己够用吗？……那我收下了，谢谢。"
+msgstr "Do you have enough yourself? ...Then I'll take it. Thank you."
+
+#: server/activities/bond_lines.py
+msgid "给，拿着。"
+msgstr "Here, take it."
+
+#: server/activities/bond_lines.py
+msgid "这个你拿去用吧。"
+msgstr "You can have this. Put it to use."
+
+#: server/activities/bond_lines.py
+msgid "来，分你一些。"
+msgstr "Here, some of mine for you."

@@ -8,7 +8,7 @@ const T=24, LINE='#4f7f86', TEAL='#57b79c', DEEP='#24485a', SHARP=4
 export const TOWER=['room.sprout_lobby','room.sprout_checkup','room.sprout_lab','room.sprout_canteen','room.sprout_showroom','room.sprout_archive','room.sprout_roof']
 export const TOP=TOWER.length-1
 // Called with the language already chosen, so not at load time.
-const names=()=>[tr('1F 大厅'),tr('2F 体检中心'),tr('3F 实验室'),tr('4F 食堂'),tr('5F 展示厅'),tr('6F 档案室'),tr('7F 屋顶花园')]
+const names=()=>[tr('1F 大厅'),tr('2F 体检中心'),tr('3F 研发室'),tr('4F 食堂'),tr('5F 展示厅'),tr('6F 档案室'),tr('7F 屋顶花园')]
 // Lift from the doors to the wall lamp: buttons of the panel, top floor first.
 export const PANEL=['7','6','5','4','3','2','1','B1']
 

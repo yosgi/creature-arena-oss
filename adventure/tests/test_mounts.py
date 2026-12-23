@@ -427,6 +427,27 @@ class Together(unittest.TestCase):
         self.assertEqual(1, f.players[1]['ride']['seat'])
         return f
 
+    def test_both_reach_the_island_side_by_side(self):
+        """The first crossing lands on the island even with the bank nearer, on two cells."""
+        f = self.pair()
+        f.flags[LAPRAS] = '1'
+        for x in range(34, 48):
+            for y in range(27, 37):
+                if any(f.on_island(center(*spot)) for spot in [f.land_spot(0, center(x, y))] if spot):
+                    break
+            else:
+                continue
+            break
+        else:
+            self.fail('no water beside the island')
+        for i in (0, 1):
+            f.players[i].update(region=LAKE, pos=center(x, y))
+            f.players[i]['ride']['at'] = center(x, y)
+        f.mount_off(0)
+        landed = [tuple(f.players[i]['ride']['to']) for i in (0, 1)]
+        self.assertNotEqual(*landed)
+        self.assertTrue(all(f.on_island(at) for at in landed), landed)
+
     def test_a_friend_sits_behind_and_rides_across(self):
         f = self.pair()
         self.assertTrue(run(f, 30, axis=(1, 0), until=lambda: f.players[0]['region'] == SAND))

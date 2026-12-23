@@ -2,6 +2,7 @@
 from math import dist
 
 from battle.encounter import member
+from battle.trainers import player_names
 from battle.trials import POWER, Trial
 from creatures.field_data import FORMS, ROOT
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
@@ -315,6 +316,9 @@ class Challenges:
                                'repelled': '击退'}[result])
             # What the result screen shows below its banner, which already tells the result.
             heading = line if result == 'error' else title
+            if trial.duel and result in ('victory', 'loss'):
+                # Two people may look at the same screen, so it names the winner.
+                heading = say('{name}赢了这一场！', name=player_names(self.players)[i if won else 1-i])
             if result != 'error':
                 self.stats[i]['battles'] += 1
                 if trial.duel:
@@ -382,6 +386,7 @@ class Challenges:
                                    gained=after['xp']-before['xp'], coins=prize,
                                    coinsLost=lost if result == 'loss' and trial.locked_gym
                                    else None, teammates=teammates, badge=badge,
+                                   braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))
             if captured:
                 self.results[i].update(eliteCapture=captured, joinedCard=joined)

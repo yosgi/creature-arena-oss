@@ -121,6 +121,8 @@ class Mounts(SeaLife):
             return None
         x, y = cell(at)
         main = self.dry_land(i, z)
+        # On the first crossing the island is where they want to go, even if the bank is nearer.
+        first = self.lake_first_crossing()
         best = None
         for a in range(x-2, x+3):
             for b in range(y-2, y+3):
@@ -128,8 +130,9 @@ class Mounts(SeaLife):
                                           (a, b) in shore['story'] and self.lake_island_open()):
                     continue
                 d = math.dist(center(a, b), at)
-                if d <= LAND_REACH and (best is None or d < best[0]):
-                    best = d, (a, b)
+                rank = (not (first and (a, b) in shore['story']), d)
+                if d <= LAND_REACH and (best is None or rank < best[0]):
+                    best = rank, (a, b)
         return best and best[1]
 
     def shore_home(self, i, at=None):
@@ -266,7 +269,8 @@ class Mounts(SeaLife):
         for seat in leaving:
             spot = self.land_spot(seat, r['at'], taken)
             if spot is None and taken:
-                spot = taken[0]
+                # Out of reach of any other ground: jump past the first one instead of into them.
+                spot = self.land_spot(seat, center(*taken[0]), taken) or taken[0]
             if spot is None:
                 return self.sea_say(i, 'far', '再靠近岸边一点，才跳得上去。', 2)
             taken.append(spot)

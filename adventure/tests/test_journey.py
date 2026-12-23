@@ -439,6 +439,8 @@ class Journey(unittest.TestCase):
             self.assertEqual(f.results[i]['coins'], 18)
             f.act(i, 'ok', None)
             self.assertEqual(f.view(i)['trip']['badges'], ['浪花徽章'])
+        # Alone, with the friend out of reach; together only the shared battle is offered.
+        f.players[1].update(region=Z('tide_town'), pos=center(20, 20))
         self.do('tide_rematch', 'fight')
         f.finish(0, 'A')
         self.assertEqual(f.results[0]['coins'], 40)

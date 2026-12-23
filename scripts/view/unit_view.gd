@@ -11,6 +11,7 @@ extends RefCounted
 # the simulation. One hit holds for at most HIT_STOP_MAX and a chain for at most HIT_STOP_CHAIN; a new chain starts only
 # after HIT_STOP_RECOVER, so rapid hits never add up to a long freeze.
 
+const TeamView := preload("res://scripts/ui/team_view.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const GlyphShapes := preload("res://scripts/view/glyph_shapes.gd")
@@ -168,6 +169,7 @@ var signature_cooldown := 0.0
 var sig_ready_t := 0.0           # seconds since the ultimate became ready; advances locally between snapshots
 var _sig_ready_sim := -1.0
 var evolution_cue := 0.0
+var radiance := 0.0             # 0..1, how far the sprite is lost in light (comeback_fx.gd)
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet
 var stage_sprite_dirs: Dictionary = {} # stage -> sprite_dir; decoded only when the stage is reached
 var sprite_library = null
@@ -877,8 +879,9 @@ func shake_offset(now: float) -> Vector2:
 
 # --- Drawing ---
 
-# Shadow and team ring, flattened by the transform.
-func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2")) -> void:
+# Shadow and team ring, flattened by the transform. With a mark of team_view.gd the ring also shows by its shape whose
+# creature this is; -1 draws the plain ring.
+func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color("7cf2c2"), mark: int = -1) -> void:
 	var a := current_alpha()
 	if a <= 0.01:
 		return
@@ -895,6 +898,8 @@ func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 				var a0 := spin + TAU * float(k) / float(segs)
 				ci.draw_arc(Vector2.ZERO, r + 3.0, a0, a0 + TAU / float(segs) * 0.55, 6, Color(partner_color, 0.95 * a), 3.5, true)
 			ci.draw_arc(Vector2.ZERO, r + 8.0, 0.0, TAU, 32, Color(side_color, 0.45 * a), 2.0, true)
+		elif mark >= 0:
+			_draw_owner_ring(ci, r + 4.0, side_color, mark, a)
 		else:
 			ci.draw_arc(Vector2.ZERO, r + 2.0, 0.0, TAU, 32, Color(side_color, 0.9 * a), 3.0, true)
 			ci.draw_arc(Vector2.ZERO, r + 5.0, 0.0, TAU, 32, Color(side_color, 0.28 * a), 2.0, true)
@@ -905,6 +910,25 @@ func draw_ground(ci: CanvasItem, side_color: Color, partner_color: Color = Color
 			var fade := evolution_cue / EVOLUTION_CUE_TIME
 			ci.draw_arc(Vector2.ZERO, r + lerpf(14.0, 6.0, fade), 0.0, TAU, 32, Color(GOLD, 0.55 * fade * a), 2.0, true)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+# A player's creature stands in a solid ring with the player's mark in front of it, an opponent in a broken ring with
+# spikes pointing outwards.
+func _draw_owner_ring(ci: CanvasItem, r: float, color: Color, mark: int, a: float) -> void:
+	var dark := Color(0.03, 0.05, 0.07, 0.6 * a)
+	if mark == TeamView.MARK_ENEMY:
+		for k in 4:
+			var mid := PI * 0.25 + PI * 0.5 * float(k)
+			ci.draw_arc(Vector2.ZERO, r, mid - 0.6, mid + 0.6, 10, dark, 7.0, true)
+			ci.draw_arc(Vector2.ZERO, r, mid - 0.6, mid + 0.6, 10, Color(color, 0.95 * a), 4.0, true)
+			var out := Vector2.RIGHT.rotated(mid)
+			var side := out.orthogonal() * 7.0
+			ci.draw_line(out * r - side, out * (r + 13.0), Color(color, 0.95 * a), 4.0, true)
+			ci.draw_line(out * r + side, out * (r + 13.0), Color(color, 0.95 * a), 4.0, true)
+		return
+	ci.draw_circle(Vector2.ZERO, r, Color(color, 0.16 * a))
+	ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, dark, 8.0, true)
+	ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 36, Color(color, a), 5.0, true)
 
 
 func draw_sprite(ci: CanvasItem, now: float) -> void:
@@ -931,6 +955,9 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	if (flash_timer > 0.0 and not _soft_hit_flash) or enter_timer > ENTER_TIME * 0.5:
 		# The compatibility renderer clamps modulation above 1, which turns the sprite almost white.
 		mod = Color(4.0, 4.0, 4.0, a)
+	elif radiance > 0.0 and faint_time < 0.0:
+		var light := 1.0 + 3.0 * radiance
+		mod = Color(light, light, light, a)
 	elif flash_timer > 0.0:
 		var brightness := 1.0 + 0.3 * flash_timer / BASIC_FLASH_TIME
 		mod *= Color(brightness, brightness, brightness, 1.0)

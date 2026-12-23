@@ -4,6 +4,7 @@ import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
+import { createCouchCamera } from './photo/couch_camera.js'
 
 // TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
 // window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
@@ -85,7 +86,7 @@ const sound = coreMode ? (() => {
   return {
     gesture,
     play(seat, cue, o = {}, vol = { master: 1, sfx: 1 }) {
-      return audio.play(cue, { ...o, channel: seat, pan: seat === 2 ? .65 : -.65,
+      return audio.play(cue, { ...o, channel: seat, pan: o.pan ?? (seat === 2 ? .65 : -.65),
         volume: (o.volume ?? 1) * vol.master * vol.sfx, duck: seat === 2 ? false : o.duck })
     },
     music(m, vol) {
@@ -326,9 +327,13 @@ function readKeys(map) {
   for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
+// One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
+// keyboard (P is 2P's ball key).
+const camera = createCouchCamera({ frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
+  if (p.press.back) camera.take()
   p.press.back = false
   return p
 }
@@ -524,7 +529,7 @@ const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.hel
 // release the first at once or the other waits forever. Looked up every time, since a page may have
 // reloaded.
 const engines = () => [0, 1].map(i => api(i)?.warmEngine)
-const warm = createWarmup(pairWarmup(engines), { longest: 20000 })
+const warm = createWarmup(pairWarmup(engines), { longest: 45000 })
 let heldUnder = []
 function step(now) {
   const pads = bindPads(now)

@@ -193,6 +193,7 @@ strong,
 html:not([lang^='zh']) :is(.home h3, .hero h1, .hero p) { letter-spacing: normal }
 .home #journal,
 .home #archives,
+.home #openAlbum,
 .home #modes {
   background: #122f39da;
   color: #fff0c2;

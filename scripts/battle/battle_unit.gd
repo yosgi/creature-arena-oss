@@ -121,16 +121,33 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	side = p_side
 	slot = p_slot
 	creature_id = p_creature_id
-	display_name = String(creature.get("display_name", p_creature_id.to_upper()))
+	identity_state = empty_identity_state()
+	_read_base(creature)
+	if not p_scale_defaults.is_empty():
+		scale_defaults = p_scale_defaults
+	move_cooldowns.clear()
+	action_cooldown = 0.0
+	last_direct_hit_tick = -1
+	apply_stage(creature, 1)
+	hp = max_hp
+	facing = Vector2.UP if side == "player" else Vector2.DOWN
+
+
+# Continue the battle as a creature of another family. The caller applies the stage and sets the HP.
+func change_family(p_creature_id: String, creature: Dictionary) -> void:
+	creature_id = p_creature_id
+	_read_base(creature)
+
+
+# The values of a creature that every stage is computed from.
+func _read_base(creature: Dictionary) -> void:
+	display_name = String(creature.get("display_name", creature_id.to_upper()))
 	type = String(creature.get("type", "normal"))
 	role = String(creature.get("role", ""))
-	identity_state = empty_identity_state()
 	base_max_hp = maxi(1, int(creature.get("max_hp", 1)))
 	base_attack = maxi(1, int(creature.get("attack", 1)))
 	base_defense = maxi(1, int(creature.get("defense", 1)))
 	base_speed = float(creature.get("speed", 0.0))
-	if not p_scale_defaults.is_empty():
-		scale_defaults = p_scale_defaults
 	base_radius = float(creature.get("radius", 16.0))
 	radius = base_radius
 	preferred_range = float(creature.get("preferred_range", 100.0))
@@ -142,12 +159,6 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 			base_move_ids.append(String(m))
 	base_signature = String(creature.get("signature", ""))
 	base_partner_skill = String(creature.get("partner_skill", ""))
-	move_cooldowns.clear()
-	action_cooldown = 0.0
-	last_direct_hit_tick = -1
-	apply_stage(creature, 1)
-	hp = max_hp
-	facing = Vector2.UP if side == "player" else Vector2.DOWN
 
 
 # Evolution entry of a stage, or an empty dictionary.

@@ -243,7 +243,7 @@ func _test_view_hud_sound() -> void:
 	# The caster's HUD says the move does nothing to the opponent
 	hud.handle_event(ev)
 	var victim = sim.get_active_unit("opponent")
-	var expect := BattleText.t("battle.feed.rival_status_no_effect", {
+	var expect := BattleText.t("battle.feed.rival_status_no_effect", {"who": Loc.t("battle.who.rival"),
 		"move": BattleText.move_ref(MOVE, sim.config.data), "name": BattleText.unit_ref(victim, sim.config.data)})
 	_check(hud.get_feedback_text() == expect, "hud: rival target line (got %s, expect %s)" % [hud.get_feedback_text(), expect])
 	_check(hud.get_feedback_text().contains("doesn't affect"), "hud: readable text (%s)" % hud.get_feedback_text())

@@ -56,7 +56,9 @@ class Walking:
                 elif not self.paths[i]:
                     self.tracking[i] = None
             path = self.paths[i]
-            if self.solo and i:
+            if self.solo and i and self.bond_goal():
+                pass  # comes closer or races, activities/bond.py
+            elif self.solo and i:
                 leader = self.players[0]
                 gap = INDOOR_COMPANION_GAP if z >= OUTDOORS else OUTDOOR_COMPANION_GAP
                 target = leader['pos']
@@ -100,7 +102,7 @@ class Walking:
         enough; boats still wait to be boarded. An exit counts once: people arrive on the exit
         that leads back, so they have to step away from it first.
         """
-        if z >= OUTDOORS or self.solo and i or self.offline[i]:
+        if z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]:
             return None
         near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)

@@ -45,7 +45,9 @@ import {
 } from './field/bag.js'
 import { openBook, ask, dropCrewHold, crewSync, crewPress, crewBack } from './field/crew.js'
 import { guide, guideKey } from './field/guide.js'
-import { actionNow, layoutActions, ownFocus } from './field/action_dock.js'
+import { actionNow, layoutActions, mateNow, ownFocus } from './field/action_dock.js'
+import * as mate from './field/mate.js'
+import * as bond from './world/bond.js'
 import { edgeRoom } from './field/hud_edges.js'
 // The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
 // / draw from world.js directly).
@@ -238,7 +240,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
-    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="challenge" hidden><i></i><span>' +
+    '</button><button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button><button id="mateButton" hidden></button><button id="challenge" hidden><i></i><span>' +
     tr('挑战') + '</span></button><button id="throwBall" hidden><i></i><span>' + tr('投球') +
     '</span></button></div></section><figure id="storyPhoto" hidden><canvas width="320" height="174" role="img" aria-label="' + tr('照片') +
     '"></canvas></figure><section id="storyDialogue" role="region" aria-label="' + tr('剧情对话') +
@@ -288,6 +290,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   $('challenge').onclick=()=>attempt('challenge')
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
+  $('mateButton').onclick=()=>mate.press(mateNow)
 }
 export function update(s,me) {
   setState(s,me)
@@ -317,6 +320,7 @@ export function update(s,me) {
   townUi.update(s,me,index)
   skills.update(a,beep)
   gyms.update(a,beep)
+  bond.sounds(s,me,beep,document.documentElement.hasAttribute('data-couch'))
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
   // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
@@ -329,7 +333,14 @@ export function update(s,me) {
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
-    $('joinWild').textContent=tr('和{friend}一起打 · {name}', { friend: s.players[1-me].name, name: nearbyBattle.name })
+    // As on the action button, the span is the verb and the small text what it applies to; the hint
+    // above the head shows both.
+    const [verb,what]=[tr('一起打'),s.players[1-me].name+' · '+nearbyBattle.name], b=$('joinWild')
+    if(b.textContent!==verb+what){
+      b.innerHTML='<span></span><small></small>'
+      b.firstChild.textContent=verb
+      b.lastChild.textContent=what
+    }
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
@@ -364,6 +375,7 @@ export function update(s,me) {
   $('wildFocus').textContent=empty && target && !down?tr('{name} Lv.{level} · 没球了', { name: map.names[target[1]], level: target[6] }):
     empty && down?tr('{name} · 趴下了\n精灵球用完了', { name: map.names[target[1]] }):catchLabel(target,p)
   layoutActions(s,me,x,y,dist,down,empty)
+  mate.updateMate(storyActive()||$('fieldSheet').open)
   $('atlas').lastChild.textContent=title(region)
   drawMap($('atlas').firstChild)
   const mapContainer=$('mapRegions')||$('signposts')

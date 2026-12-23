@@ -193,6 +193,8 @@ var _profile_cache: Dictionary = {} # move_id -> profile id
 var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}, recorded when a status is applied
 var _status_rows: Array = []        # rows drawn in the last frame: [{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # recent effect phases: [{profile, phase, count}]
+var _comeback = null                # evolution in the middle of an adventure battle
+var _timing = null                  # rings of the timed press in an adventure battle
 var _gym = null                     # arena art for gym leader battles
 var _identity = null                # trait effects: triggers, zones, knockback, blink
 
@@ -398,14 +400,21 @@ func _is_enemy(side: String) -> bool:
 
 
 func _side_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side)
 	return TeamView.relation_color(_rel(side))
 
 
 func _partner_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side).lightened(0.25)
 	return TeamView.partner_color(_rel(side))
 
 
 func _telegraph_colors(side: String) -> Array[Color]:
+	if TeamView.has_trainers(sim) and TeamView.mark(sim, viewer_side, side) != TeamView.MARK_ENEMY:
+		var own := _side_color(side)
+		return [own, own.lightened(0.6)]
 	match _rel(side):
 		"self":
 			return [ALLY_TELEGRAPH, ALLY_TELEGRAPH_EDGE]
@@ -878,7 +887,10 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 
 # One hint line at height `at` (0 = top edge, 1 = bottom). Shared by story battles and gym rules.
 func draw_battle_line(font: Font, k: float, key: String, col: Color, at: float) -> void:
-	var raw := BattleText.t(key)
+	draw_battle_text(font, k, BattleText.t(key), col, at)
+
+
+func draw_battle_text(font: Font, k: float, raw: String, col: Color, at: float) -> void:
 	var text := BattleText.shown(font, raw)
 	var px: int = maxi(_min_px(), roundi(30.0 * k))
 	var room: float = field_rect.size.x * 0.92

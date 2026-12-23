@@ -9,8 +9,8 @@ EPISODE = Episode('name', ...)
 ```
 
 `server/stories/registry.py` lists the records. The shared code (places, panels, battles, signposts,
-saves, the main loop) asks the registry and never names a story, so a new story needs its own module
-and one line in the registry.
+saves, the main loop) asks the registry, so a new story needs its own module and one line in the
+registry. A few rules of the first stories are [called directly](#what-the-interface-does-not-cover).
 
 ## A small complete example
 
@@ -216,6 +216,12 @@ talk. Two stories may not claim the same key in `places` or `talks`: the server 
 - An exception in `tick` closes the whole room, and players return to the last autosave. An
   exception in `view` is logged and freezes the screen of that seat only. Do not index with keys
   from a save.
+
+## On the website
+
+The [website](../../site/README.md) reads places, people and titles from the server, so it shows a new
+story without extra work. A new place gets a drawn landscape at first. If you want a real picture, add
+its camera position to `VIEWS` in `site/export/places.cjs` and run that script; this is optional.
 
 ## What the interface does not cover
 

@@ -2249,7 +2249,7 @@ msgid "尺子最下面画着一只绿毛虫，最上面画着一只大岩蛇，�
 msgstr "There's a Caterpie at the very bottom and an Onix at the very top, with an arrow pointing out through the ceiling."
 
 #: server/world/zones.py
-msgid "三楼实验室"
+msgid "三楼研发室"
 msgstr "Third Floor: Lab"
 
 #: server/world/zones.py

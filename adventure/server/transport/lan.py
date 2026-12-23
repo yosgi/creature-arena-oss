@@ -29,10 +29,10 @@ def select_interface(address='auto'):
     if address != 'auto':
         interfaces = [item for item in interfaces if str(item.ip) == address]
     if not interfaces:
-        raise ValueError('未找到指定的局域网 IPv4 地址，请检查 Wi-Fi 或有线连接。')
+        raise ValueError('No such private IPv4 address found. Check the Wi-Fi or cable connection.')
     if len(interfaces) > 1:
         choices = ', '.join(str(item.ip) for item in interfaces)
-        raise ValueError(f'有多个局域网地址，请用 --lan 指定一个地址。可选地址为 {choices}')
+        raise ValueError(f'This computer has several addresses. Choose one with --lan: {choices}')
     return interfaces[0]
 
 

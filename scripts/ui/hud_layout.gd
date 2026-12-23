@@ -57,10 +57,12 @@ var _field_rect := Rect2()
 var _clock := 0.0                       # animation clock in real time, independent of the simulation
 var _feedback: Dictionary = {}          # translatable reference {"loc", "params"}; empty shows the default hint
 var _feedback_until := -1.0
+var _feed_side := ""                    # side a message about somebody else speaks of
 var _feedback_priority := 0
 var _feedback_last_ref: Dictionary = {}
 var _feedback_last_at := -100.0
 var _ball_flash_until := -1.0
+var _shown_energy := 0.0                 # balls and progress as drawn: rises smoothly, never above the real value
 # Per side; setup rebuilds these for every side in the simulation.
 var _shown_hp: Dictionary = {"player": 1.0, "opponent": 1.0}
 var _hit_flash_until: Dictionary = {"player": -1.0, "opponent": -1.0}
@@ -510,6 +512,8 @@ func _clear_preview() -> void:
 # --- Feedback line ---
 
 func _feed(key: String, params: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
+	if key.contains(".rival_") or key.contains(".mate_"):
+		params["who"] = TeamView.who_ref(sim, viewer_side, _feed_side)
 	_set_feedback(BattleText.loc_ref(key, params), color, seconds, priority, force)
 
 

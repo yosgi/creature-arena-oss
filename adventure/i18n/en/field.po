@@ -251,6 +251,10 @@ msgid "击退"
 msgstr "Driven off"
 
 #: server/field/challenges.py
+msgid "{name}赢了这一场！"
+msgstr "{name} won this battle!"
+
+#: server/field/challenges.py
 msgid "先赢下{name}，复赛才算数"
 msgstr "beat {name} first for the rematch to count"
 

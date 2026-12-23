@@ -133,12 +133,17 @@ class Site:
                 self.dex.by_id[form], self.sprites.get(form),
                 file(f'sprites/{form}.png'), box, most, self.dex.by_id[form].name(texts))
 
+        def place(zone):
+            return file(place_picture(zone))
+
         file = partial(self._relative, here)
         self._write(here+'index.html', self.env.get_template(template).render(
             language=language, html_language=HTML_LANGUAGE, languages=LANGUAGES, path=path,
             menu=MENU, texts=texts, all_texts=list(self.texts.values()), ui=texts.ui,
-            game=texts.game, link=link, file=file, sprite=sprite, settings=self.settings,
-            preview=self.options.preview, has_game=bool(self.options.game), dex=self.dex, world=self.stories[language],
+            game=texts.game, link=link, file=file, sprite=sprite, place=place,
+            settings=self.settings,
+            preview=self.options.preview, has_game=bool(self.options.game), dex=self.dex,
+            world=self.stories[language],
             facts=self.facts, sprites=self.sprites, artists=self.artists,
             generations=dex.GENERATIONS, stats=dex.STATS, repo=self._repo, **values))
 
@@ -170,6 +175,12 @@ class Site:
         rows = ''.join(f'<url><loc>{html.escape(base)}/{path}</loc></url>' for path in self.paths)
         self._write('sitemap.xml', '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns='
                     f'"http://www.sitemaps.org/schemas/sitemap/0.9">{rows}</urlset>\n')
+
+
+def place_picture(zone):
+    """The picture of a place, or a drawn landscape until export/places.cjs has taken one."""
+    picture = f'static/places/{zone}.webp'
+    return picture if (SITE/picture).is_file() else 'static/place.svg'
 
 
 def read_settings():

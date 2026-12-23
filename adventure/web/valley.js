@@ -419,7 +419,8 @@ function fox(art, c, ids, x, y, face, t, { moving = false, lying = false, lit = 
   const scale = .92, id = ids.ninetales, sheet = art.imgs[id + 'HitGround']
   c.save()
   c.translate(x, y)
-  if (lying && sheet) {
+  // Without sprites the stand-in has other frames; it stays on its feet.
+  if (lying && sheet && art.sheets[id + 'HitGround'][0] === 40) {
     // Lying down: borrows the low frame of the faint animation and breathes gently.
     const breath = 1 + Math.sin(t * 1.5) * .03
     art.oval(0, 0, 15, 3.4, '#14263455')

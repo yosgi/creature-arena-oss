@@ -12,7 +12,7 @@ SITE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SITE))
 import build  # noqa: E402
 from wiki import ROOT, updates  # noqa: E402
-from wiki.pages import LANGUAGES, Options, Site, read_settings  # noqa: E402
+from wiki.pages import LANGUAGES, Options, Site, place_picture, read_settings  # noqa: E402
 from wiki.texts import community_texts  # noqa: E402
 
 CHINESE = re.compile(r'[\u4e00-\u9fff]+')
@@ -130,6 +130,10 @@ class Sources(unittest.TestCase):
 
     def test_settings_have_the_expected_names(self):
         self.assertEqual(read_settings().keys(), PUBLISHED.keys())
+
+    def test_a_new_place_needs_no_picture(self):
+        self.assertEqual(place_picture('tide_town'), 'static/places/tide_town.webp')
+        self.assertTrue((SITE/place_picture('not_drawn_yet')).is_file())
 
     def test_community_packs_bring_their_own_words(self):
         with tempfile.TemporaryDirectory() as folder:

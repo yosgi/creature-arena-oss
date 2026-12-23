@@ -4,13 +4,14 @@ import { tr } from '../i18n.js'
 import { index, region } from '../world.js'
 import * as actions from '../actions.js'
 import * as mounts from '../mounts.js'
+import { pickMate } from './mate.js'
 import { $, send, DIFFICULTY_LABEL } from './context.js'
 import { target, inReach, facingTarget, interactPick, deskNear } from './nearby.js'
 
 // actions.decide chooses primary and secondary action among interaction target, wild creature,
 // friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
 // #counter, #peerDuel, #challenge, #throwBall) are used by keyboard, controller and tests.
-const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide'}
+const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide',mate:'mateButton'}
 const BATTLE_LABEL={gym:tr('道馆对手'),boss:tr('首领'),elite:tr('精英'),legend:tr('传说宝可梦')}
 function battleLabel(button,kind,difficulty,detail='') {
   const label=DIFFICULTY_LABEL[difficulty]
@@ -18,6 +19,8 @@ function battleLabel(button,kind,difficulty,detail='') {
   else delete button.dataset.difficulty
   setLabel(button,'duel',kind+(label?' · '+label:''),detail)
 }
+// What the friend's button does now (mate.js), or null.
+export let mateNow=null
 export let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
@@ -53,6 +56,7 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
   },actionPrev)
   actionPrev=r.primary
   const rides=fishing?[]:mounts.pickRide(r,mounts.offers(index,a),interactPick?.kind,!!(r.primary||target))
+  mateNow=fishing?null:pickMate(r,{b:a.trip?.bond,me,name:peer?.name||tr('好友'),moving:s.players[me].moving||peer?.moving,busy:!!target||!!a.joinWild})
   actionNow=r
   for(const [act,id] of Object.entries(ACTION_IDS)) {
     const el=$(id), slot=r.primary===act?'primary':r.chip===act?'chip':''
@@ -63,6 +67,11 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
     el.hidden=!slot
   }
   for(const [id,o] of rides) { $(id).dataset.quiet=o.quiet?'1':''; setLabel($(id),o.icon,o.label,''); $(id).onclick=()=>send('interact',o.value) }
+  if(mateNow) {
+    $('mateButton').dataset.quiet=mateNow.quiet?'1':''
+    $('mateButton').classList.toggle('asked',!!mateNow.offer)
+    setLabel($('mateButton'),'mate',mateNow.label,'')
+  }
   if(interactPick) {
     const k=actions.OFFER_KINDS[interactPick.kind]
     const button=$('inspectPlace')
@@ -82,7 +91,7 @@ export function layoutActions(s,me,x,y,dist,down,empty) {
 // Target of the primary key: people and creatures get an outline, objects a ring at their feet.
 // couch.js takes it every frame for the other layer (drawFocusFor in world/overlays.js).
 export function ownFocus() {
-  return { primary: actionNow.primary?.startsWith('ride') ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
+  return { primary: actionNow.primary?.startsWith('ride') || actionNow.primary==='mate' ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
 // Finds the button for controller and keyboard: 'primary' or 'chip', only if visible.
 export function actionButton(slot) {

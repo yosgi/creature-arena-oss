@@ -77,6 +77,7 @@ class Dialogue:
             if (self.words[i] and not self.talk_coming(i) and not self.panel[i] and not self.fights[i] and not self.results[i]
                 and not self.players[i].get('battling') and not self.held(i)
                 and not self.offline[i] and not self.town_busy(i) and not self.mate_fights(i)
+                and not self.bond_choosing(i)
                 and not self.players[i].get('ride') and not self.players[i].get('moving')):
                 self.stop(i)
                 self.ticket += 1
@@ -96,7 +97,8 @@ class Dialogue:
         return bool(self.company(i) == j and not self.panel[j] and not self.fights[j]
                     and not self.results[j] and not p.get('battling') and not self.invite
                     and (p.get('ride') or {}).get('ph') not in ('on', 'off')
-                    and not self.held(j) and not self.town_busy(j) and not self.fog_apart())
+                    and not self.held(j) and not self.town_busy(j) and not self.fog_apart()
+                    and not self.bond_choosing(j))
 
     def tick_dialogue(self):
         self.tick_words()

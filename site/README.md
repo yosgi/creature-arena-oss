@@ -28,7 +28,7 @@ what they can do with it. Raw HTML is shown as text.
 | --- | --- |
 | `text/` | Every word of the pages that the game does not have already. Both files hold the same keys |
 | `templates/` | One template per page. `base.html` is the frame, `parts.html` holds shared pieces |
-| `static/` | Style, scripts, icon, and pictures of the places |
+| `static/` | Style, scripts, icon, and pictures of the places. A place without one gets `place.svg` |
 | `wiki/` | Reads the game and puts the pages together. `pages.py` lists all pages |
 | `export/dex.gd` | Asks the battle core for the numbers |
 | `export/places.cjs` | Takes the pictures of the places from the running story. Its first lines explain how |
@@ -60,6 +60,7 @@ The story adventure always needs its Python server.
 
 ## Publishing
 
-`.github/workflows/site.yml` builds the site for GitHub Pages after every change on `main`. It stays off
+`.github/workflows/site.yml` builds the site for GitHub Pages after every change on `main`, once the
+tests of the site pass. It stays off
 until the repository variable `PUBLISH_SITE` is `true`. In the repository settings, choose "GitHub
 Actions" as the source of Pages.

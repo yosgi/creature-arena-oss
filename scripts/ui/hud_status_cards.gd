@@ -40,7 +40,7 @@ func draw_top(w: float) -> void:
 		for side in cards:
 			var r: Rect2 = cards[side]
 			var rel := _hud._rel(str(side))
-			var accent: Color = TeamView.relation_color(rel)
+			var accent: Color = TeamView.side_color(_hud.sim, _hud.viewer_side, str(side))
 			var tag := BattleText.resolve(TeamView.tag_ref(_hud.sim, _hud.viewer_side, str(side)))
 			_hud._text(tag, Vector2(r.position.x + 6.0 * k, r.position.y + 25.0 * k), 20.0 * k, accent, 0, r.size.x * 0.45)
 			for e in _hud._team_dot_centers(str(side), r):
@@ -158,7 +158,7 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 func _draw_compact_card(rect: Rect2, side: String) -> void:
 	var s: float = _hud._scale
 	var rel := _hud._rel(side)
-	var accent := TeamView.relation_color(rel)
+	var accent := TeamView.side_color(_hud.sim, _hud.viewer_side, side)
 	_hud.draw_rect(rect, HudLayout.CARD)
 	var edge := HudLayout.PANEL_EDGE
 	if _hud._clock < float(_hud._hit_flash_until.get(side, -1.0)):
@@ -181,14 +181,17 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		_hud._draw_avatar(av_c, av_r, str(unit.creature_id), st.x, accent, not alive)
 	else:
 		_hud.draw_circle(av_c, av_r, HudLayout.BAR_BG)
-	# The player tag overlaps the bottom of the portrait.
-	var tag := BattleText.resolve(TeamView.tag_ref(_hud.sim, _hud.viewer_side, side))
-	var tag_h: float = 22.0 * s
-	var tag_w: float = 58.0 * s
-	var tag_r := Rect2(av_c.x - tag_w * 0.5, rect.end.y - tag_h - 2.0 * s, tag_w, tag_h)
-	_hud.draw_rect(tag_r, Color(accent.darkened(0.55), 0.95))
-	_hud.draw_rect(tag_r, accent, false, 1.5 * s)
-	_hud._text(tag, Vector2(tag_r.get_center().x, tag_r.end.y - 5.0 * s), 20.0 * s, accent.lightened(0.4), 1, tag_w - 4.0 * s)
+	# The player tag overlaps the bottom of the portrait. A trainer's name is too long for it and stands before the
+	# creature's name instead.
+	var trainer := TeamView.trainer_name(_hud.sim, side)
+	if not TeamView.has_trainers(_hud.sim):
+		var tag := BattleText.resolve(TeamView.tag_ref(_hud.sim, _hud.viewer_side, side))
+		var tag_h: float = 22.0 * s
+		var tag_w: float = 58.0 * s
+		var tag_r := Rect2(av_c.x - tag_w * 0.5, rect.end.y - tag_h - 2.0 * s, tag_w, tag_h)
+		_hud.draw_rect(tag_r, Color(accent.darkened(0.55), 0.95))
+		_hud.draw_rect(tag_r, accent, false, 1.5 * s)
+		_hud._text(tag, Vector2(tag_r.get_center().x, tag_r.end.y - 5.0 * s), 20.0 * s, accent.lightened(0.4), 1, tag_w - 4.0 * s)
 	var dots := _hud._team_dot_centers(side, rect)
 	var dots_left: float = rect.end.x - 12.0 * s
 	if not dots.is_empty():
@@ -197,6 +200,8 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		_draw_team_dot(e, side, accent)
 	var x: float = rect.position.x + 62.0 * s
 	var name_text := BattleText.resolve(_hud._unit_ref(str(unit.id))) if unit != null else "---"
+	if trainer != "":
+		name_text = "%s · %s" % [trainer, name_text]
 	_hud._text(name_text, Vector2(x, rect.position.y + 24.0 * s), 22.0 * s, HudLayout.WHITE if alive else HudLayout.MUTED, 0, maxf(10.0, dots_left - x - 6.0 * s))
 	# Other players' ball counts are public.
 	var res_w: float = 0.0
