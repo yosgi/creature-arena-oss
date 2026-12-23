@@ -8,7 +8,7 @@ const tenth = (n) => Math.round(n * 10) / 10
 export const clampSize = (n, most = MAX) => tenth(Math.min(most, Math.max(MIN, n)))
 
 // The largest size at which menus still fit a window (or a couch seat's half of it).
-export const largest = (width, height) => clampSize(Math.floor(Math.min(width / 320, height / 340) * 10 + 1e-6) / 10 || 1)
+export const largest = (width, height) => clampSize(Math.floor(Math.min(width / 320, height / 480) * 10 + 1e-6) / 10 || 1)
 function room() {
   let width = innerWidth
   try { if (couch) width = parent.innerWidth / 2 } catch {}

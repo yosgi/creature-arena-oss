@@ -144,6 +144,7 @@ return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
         store = "{'prologue.ui':'1.6'}"
         self.assertEqual(self.run_size("return [m.uiSize(),m.sizeRange().max,STORE['prologue.ui']]", 390, 844, store=store), [1.2, 1.2, '1.6'])
         self.assertEqual(self.run_size('return m.uiSize()', 320, 300, store=store), 1)
+        self.assertEqual(self.run_size('return m.uiSize()', 1280, 720, store=store), 1.5)
 
     def test_couch_shares_one_size_and_counts_half_the_window(self):
         store = "{'couch.prologue.ui':'1.6','prologue.ui':'0.8'}"
