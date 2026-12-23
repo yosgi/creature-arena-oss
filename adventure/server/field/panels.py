@@ -6,7 +6,7 @@ line by line as a talk, which a friend on the same map hears too (dialogue.py).
 """
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ability
-from field.dialogue import REST, WORD
+from field.dialogue import ALONE, REST, WORD
 from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
@@ -162,6 +162,8 @@ class Panels:
         if value[0] != ticket or not any(a == value[1] for a, b in self.actions(i)['buttons']):
             return
         cmd = value[1]
+        if key in ALONE and not self.agreed and cmd in (self.joint(i) or ()):
+            return  # for both to hold (dialogue.py)
         self.panel[i] = None
         owner = TALK_OWNERS.get(key)
         if owner and not owner.beside and owner.resolve(self, i, key, cmd) is not COMMON:

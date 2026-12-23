@@ -412,6 +412,10 @@ msgid "{item}还在起效。"
 msgstr "{item} is still working."
 
 #: server/activities/shop.py
+msgid "{name}用了{item}，你也沾到了光。"
+msgstr "{name} used {item}, and it works for you too."
+
+#: server/activities/shop.py
 msgid "香囊的味道散开了。好斗的伙伴会躲着你。"
 msgstr "The sachet's scent spreads. Pokémon that like to fight will keep away from you."
 

@@ -1,6 +1,7 @@
 """The fraud on the ranch: shared progress, and coins settled per seat."""
 from math import dist
 
+from field.dialogue import ALONE, JOINT
 from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
@@ -14,14 +15,17 @@ FRAUD = 'ranch_fraud'
 SHEEP = 'ranch_sheep'
 EVIDENCE = 'ranch_evidence'
 RETURN = 'ranch_return'
-CHOICE = 'ranch_choice'
+CHOICE = 'ranch_choice'  # 'refused', the seat that paid, or TOGETHER
+TOGETHER = 'both'
+JOINT[FRAUD] = ('pay', 'refuse')
+ALONE.add(FRAUD)
 # On the first visit A'Xiang waves from afar.
 CALL = 'ranch_call'
 STORY = {FRAUD, SHEEP, EVIDENCE, RETURN, CALL}
-# The price A'Xiang asks. With less money he takes all there is; PAID records the amount, which is
-# returned in full after he is exposed.
+# The price A'Xiang asks, half from each trainer when both are there. With less money he takes all
+# there is; PAID records who gave how much, which is returned in full after he is exposed.
 FEE = 80
-PAID = 'ranch_paid'
+PAID = 'ranch_paid'  # the amount, or "a,b" by seat when they paid together
 # Amu's thanks to each player once Xiaojuan is home.
 GIFT = (('bread', 2), ('charm', 1))
 HERDER = 6
@@ -150,26 +154,50 @@ class RanchStory:
         self.ranch_record('牧场中间有人招手，脚边趴着一只叫不醒的小羊。')
         self.tell_team(i, CALL, lambda j: not self.busy(j, include_walk=False), self.tide_open)
 
-    def ranch_price(self, i):
-        """How much A'Xiang can take from this player: everything below 80."""
-        return max(0, min(FEE, self.life.coins[i]))
+    def ranch_shares(self, i):
+        """What A'Xiang can take, by seat: 80 in all, or everything below that. Two trainers who
+        decide together pay half each, and one makes up for the other's short purse.
+        """
+        coins = [max(0, n) for n in self.life.coins]
+        shares = [0, 0]
+        j = self.company(i)
+        if j is None:
+            shares[i] = min(FEE, coins[i])
+            return shares
+        total = min(FEE, sum(coins))
+        shares[j] = max(min(total//2, coins[j]), total-coins[i])
+        shares[i] = total-shares[j]
+        return shares
 
     def ranch_paid(self):
-        """Coins already handed over. Old saves without this entry always paid the full 80."""
-        return int(self.flags.get(PAID, FEE))
+        """Coins handed over, by seat. Old saves without this entry always paid the full 80."""
+        payer, paid = self.flags.get(CHOICE), self.flags.get(PAID, str(FEE))
+        if payer == TOGETHER:
+            return [int(n) for n in paid.split(',')]
+        return [int(paid) if payer == str(seat) else 0 for seat in range(2)]
 
     def ranch_choose(self, i, cmd):
         if cmd == 'pay':
-            price = self.ranch_price(i)
-            if not price:
+            shares = self.ranch_shares(i)
+            total = sum(shares)
+            if not total:
                 return
-            self.life.coins[i] -= price
-            self.flags[CHOICE] = str(i)
-            self.flags[PAID] = str(price)
-            self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
-                                    name=self.players[i].get('name') or '你', price=price,
-                                    left=self.life.coins[i])),
-                          ('阿响', '够了够了！两位真是大好人，我这就去买药。')), '阿响')
+            alone = self.company(i) is None
+            self.flags[CHOICE] = str(i) if alone else TOGETHER
+            self.flags[PAID] = str(total) if alone else ','.join(map(str, shares))
+            for seat in self.team(i):
+                self.life.coins[seat] -= shares[seat]
+            thanks = ('阿响', '够了够了！两位真是大好人，我这就去买药。')
+            if alone:
+                self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
+                                        name=self.players[i].get('name') or '你', price=total,
+                                        left=self.life.coins[i])), thanks), '阿响')
+            else:
+                for seat in (0, 1):
+                    self.tell(seat, (('旁白', say('你们凑了 {total} 金币，放进阿响手里。你出了 {price} 金币，'
+                                                '钱袋里还剩 {left} 金币。', total=total,
+                                                price=shares[seat], left=self.life.coins[seat])),
+                                     thanks), '阿响', both=False)
         else:
             self.flags[CHOICE] = 'refused'
         self.ranch_herder_post(self.life.residents[HERDER])
@@ -198,7 +226,8 @@ class RanchStory:
             if EVIDENCE in self.flags:
                 paid = self.flags[CHOICE] != 'refused'
                 dispute = (
-                    (('A', say('等等。羊回去了，买药的 {paid} 金币也该还了。', paid=self.ranch_paid())),
+                    (('A', say('等等。羊回去了，买药的 {paid} 金币也该还了。',
+                             paid=sum(self.ranch_paid()))),
                      ('阿响', '话不能这么说！我在太阳底下守了半天，辛苦费总得有吧？'))
                     if paid else
                     (('A', '把路让开，让阿牧带它回家。'),
@@ -216,8 +245,13 @@ class RanchStory:
                          ('B', '我去看看那扇门是不是真的锁了。')))
             else:
                 rows = OFFER
-                price = self.ranch_price(i)
-                if price:
+                shares = self.ranch_shares(i)
+                price = sum(shares)
+                if price and self.company(i) is not None:
+                    buttons.append(['pay', say('每人出 {price} 金币', price=shares[0])
+                                    if shares[0] == shares[1]
+                                    else say('一起凑 {price} 金币给他', price=price)])
+                elif price:
                     buttons.append(['pay', say('给他 {price} 金币', price=price) if price == FEE
                                     else say('把身上的 {price} 金币全给他', price=price)])
                 buttons.append(['refuse', '先去牧人小屋看看'])
@@ -265,10 +299,10 @@ class RanchStory:
             return
         self.flags[FRAUD] = '拆穿了假牧羊人，小卷回到阿牧身边。'
         self.ranch_run, self.ranch_stay = dict(start=None), True
-        payer, paid = self.flags[CHOICE], self.ranch_paid()
+        back = self.ranch_paid()
         for seat in ([0] if self.solo else [0, 1]):
-            note = ''
-            if payer == str(seat):
+            note, paid = '', back[seat]
+            if paid:
                 self.life.coins[seat] += paid
                 self.record(seat, say('阿响退回了你付的 {paid} 金币。', paid=paid))
                 note = say('退回 {paid} 金币。', paid=paid)

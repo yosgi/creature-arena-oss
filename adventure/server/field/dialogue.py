@@ -12,9 +12,11 @@ REST = 'rest_together'  # both go to sleep until the same hour
 HOLD = 1.1  # seconds both hold a choice that concerns both (web/pledge.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
-# Choices the two trainers make together, by panel: the stories add theirs.
+# Choices the two trainers make together, by panel: the stories add theirs. A panel that asks
+# different questions in turn has a tuple of pairs.
 JOINT = {REST: ('sleep', 'awake')}
-# Those that one trainer settles alone while the friend is on another map; the others wait.
+# Those that one trainer settles alone while the friend is on another map; the others wait. On the
+# same map a plain press by one trainer does not decide them (Panels.resolve).
 ALONE = set()
 
 
@@ -191,8 +193,8 @@ class Dialogue:
     # ---- Deciding together ----
     def joint(self, i):
         """The two commands both have to hold in this trainer's panel, or None."""
-        pair = JOINT.get(self.panel[i][0]) if self.panel[i] else None
-        if not pair or self.solo or any(self.offline):
+        pairs = JOINT.get(self.panel[i][0]) if self.panel[i] else None
+        if not pairs or self.solo or any(self.offline):
             return None
         if self.panel[i][0] in ALONE and self.company(i) is None:
             return None
@@ -200,11 +202,8 @@ class Dialogue:
         if not self.panel[host] or self.leftover[i]:
             return None
         open_ = {cmd for cmd, _ in self.actions(host)['buttons']}
-        return pair if open_.issuperset(pair) else None
-
-    def decided(self, i):
-        """Whether a choice of ALONE may be carried out: both held it, or there is nobody to ask."""
-        return self.agreed or self.company(i) is None
+        return next((pair for pair in (pairs if isinstance(pairs[0], tuple) else (pairs,))
+                     if open_.issuperset(pair)), None)
 
     def joint_view(self, i):
         pair = self.joint(i)

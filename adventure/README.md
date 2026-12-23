@@ -55,8 +55,8 @@ A, B, X and Y play the cards, LB uses the signature move and Start retreats.
 
 ### Good to know
 
-- **Catching.** Usually you battle first. A beaten partner stays down for a short time, and only the winner
-  can throw. When your lead partner is several levels higher, you may throw without a battle; sneaking and
+- **Catching.** Usually you battle first. A beaten partner stays down for a short time, and either
+  trainer can throw. When your lead partner is several levels higher, you may throw without a battle; sneaking and
   coming from behind help then.
 - **Growing.** Partners that fought get full experience, the others in the team a share. Badges raise the
   level limit. Partners evolve on their own when they reach the level. Friendly duels give no experience.
@@ -66,8 +66,10 @@ A, B, X and Y play the cards, LB uses the signature move and Start retreats.
 - **Temperament.** Partners show how they feel above their heads: friendly ones come closer, shy ones run,
   and an exclamation mark means that one is about to charge.
 - **Weather and time.** Some partners and events appear only at night, in rain or at low tide.
-- **Playing together.** Story progress, open roads and events are shared. Bag, partners, badges and journal
-  belong to each player.
+- **Playing together.** Story progress, open roads and events are shared, and partners who join in the story
+  join both players. Bag, partners, badges and journal belong to each player. Decisions of the story are made
+  by holding the same button together. Food and tonics work for both on one map, a friend beside you can help
+  to reel in a fish, and two fit on one mount.
 
 ### Saves
 

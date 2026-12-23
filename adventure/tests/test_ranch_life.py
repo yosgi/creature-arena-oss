@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from activities.life import HOUR
+from reading import answer
 from rooms import saves
 from rooms.room import Room
 from stories.ranch_life import (
@@ -40,7 +41,7 @@ class RanchLifeTests(unittest.TestCase):
         point = self.f.actions(i)
         if cmd:
             self.assertIn(cmd, [b[0] for b in point['buttons']], key)
-            self.f.resolve(i, [point['ticket'], cmd])
+            answer(self.f, i, cmd)
         return point
 
     def spot(self, key):
@@ -110,7 +111,7 @@ class RanchLifeTests(unittest.TestCase):
     def test_far_or_stale_choices_do_nothing(self):
         self.talk(KITE, 'take')
         point = self.talk(KITE_KID)
-        self.f.resolve(0, [point['ticket'], 'mail'])
+        answer(self.f, 0, 'mail')
         flags = dict(self.f.flags)
         coins, bags = list(self.f.life.coins), json.dumps(self.f.life.bags)
         self.f.resolve(0, [point['ticket'], 'mail'])  # send the same panel again

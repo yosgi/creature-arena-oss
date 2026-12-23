@@ -234,6 +234,17 @@ class Life:
                                   else PEOPLE[n][4+self.night(f.now)]),
                             offers=shop.offers(self, f, i, n, GOODS[n]) if n in GOODS else None,
                             message='')
+        # A friend beside hears it too, once for the same words, and buys nothing by it.
+        words = ('talk', n, self.talk[i]['text'])
+        if counter or words in f.heard:
+            return
+        for j in f.witnesses(i)[1:]:
+            if f.can_listen(j, i) and not f.busy(j, include_walk=False):
+                f.stop(j)
+                f.heard.add(words)
+                self.ticket += 1
+                self.talk[j] = dict(self.talk[i], id=self.ticket, offers=None)
+                f.changes[j] += 1
 
     def buy(self, f, i, request):
         panel = self.talk[i]
@@ -270,9 +281,13 @@ class Life:
         if shop.use(self, f, i, value):
             return
         bag = self.bags[i]
-        if value == 'bread' and bag['bread'] and self.sprint[i] <= f.now:
+        if value == 'bread' and bag['bread'] and any(self.sprint[seat] <= f.now
+                                                      for seat in shop.sharing(f, i)):
             bag['bread'] -= 1
-            self.sprint[i] = f.now+90
+            for seat in shop.sharing(f, i):
+                self.sprint[seat] = f.now+90
+                if seat != i:
+                    f.notice(seat, say('{name}分给你半个蜂蜜面包，脚步轻快了。', name=f.partner_name(seat)))
         elif (isinstance(value, list) and len(value) == 2 and
               value[0] == 'autoBait' and type(value[1]) is bool):
             bag[value[0]] = value[1]

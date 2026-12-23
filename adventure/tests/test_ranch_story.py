@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reading import read_all
+from reading import answer, read_all
 from rooms import saves
 from rooms.room import Room
 from stories.ranch import (
@@ -41,6 +41,8 @@ class RanchStoryTest(unittest.TestCase):
         return self.field.actions(seat)
 
     def choose(self, seat, command, point=None):
+        if self.field.joint(seat):
+            return answer(self.field, seat, command)
         panel = point or self.field.actions(seat)
         self.field.act(seat, 'resolve', [panel['ticket'], command])
 
@@ -65,23 +67,23 @@ class RanchStoryTest(unittest.TestCase):
         self.field = new_room.game.field
         return self.field
 
-    def test_other_seat_can_investigate_and_win_refund_only_goes_to_payer(self):
+    def test_other_seat_can_investigate_and_win_and_each_gets_their_share_back(self):
         field = self.start()
         field.life.coins[:] = [80, 100]
         payer = self.talk(0)
         stale = self.talk(1)
         self.choose(0, 'pay', payer)
-        self.choose(1, 'pay', stale)
-        self.assertEqual(field.life.coins, [0, 100])
+        field.act(1, 'resolve', [stale['ticket'], 'pay'])
+        self.assertEqual(field.life.coins, [40, 60])
         field = self.restore()
-        self.assertEqual(field.life.coins, [0, 100])
+        self.assertEqual(field.life.coins, [40, 60])
 
         self.inspect_bell(1)
         self.assertEqual(field.goal(0)['id'], FRAUD)
         self.talk(1)
         self.choose(1, 'fight')
         field.finish_trial(field.fights[1], 'B')
-        self.assertEqual(field.life.coins, [0, 100])
+        self.assertEqual(field.life.coins, [40, 60])
         self.assertNotIn(FRAUD, field.flags)
         field.act(1, 'ok', None)
         self.talk(1)

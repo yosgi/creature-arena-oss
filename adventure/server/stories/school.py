@@ -812,9 +812,9 @@ class SchoolStory:
         if cmd in ('count', 'alone'):
             return self.school_count(i, cmd == 'alone')
         if cmd == 'more':
-            return self.notice(i, '「它以前总赢，因为没人数到十。」小穗小声告诉你。')
+            return self.share(i, '「它以前总赢，因为没人数到十。」小穗小声告诉你。')
         if cmd == 'pat':
-            self.notice(i, '手心一凉。阿影眯起眼睛，把头又凑过来一点。')
+            self.share(i, '手心一凉。阿影眯起眼睛，把头又凑过来一点。')
             return self.school_play('pat', i)
         if cmd == 'again' and not self.school_round:
             hide = self.school_rng.randrange(3)

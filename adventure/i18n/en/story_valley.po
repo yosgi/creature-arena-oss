@@ -582,6 +582,10 @@ msgid "你放的那枝花还在，旁边又冒出几棵小芽。"
 msgstr "The flower you laid here is still there, and a few little shoots have come up beside it."
 
 #: server/stories/valley.py
+msgid "同伴放的那枝花还在，旁边又冒出几棵小芽。"
+msgstr "The flower your friend laid is still here, with a few new sprouts beside it."
+
+#: server/stories/valley.py
 msgid "石碑很干净，像是有谁一直替她擦着。"
 msgstr "The stone is very clean, as if someone had been wiping it for her all this time."
 
@@ -661,6 +665,10 @@ msgstr "Granny Fei's flower"
 #: server/stories/valley.py
 msgid "她踮起脚，把花别在你头上，说今天的花开得特别好。"
 msgstr "She stood on tiptoe, tucked the flower into your hair and said that the flowers were so lovely today."
+
+#: server/stories/valley.py
+msgid "你们各放了一枝花。风吹过来，两枝靠在一起，都没有倒。"
+msgstr "You each lay a flower. A breeze passes, and the two lean together without falling."
 
 #: server/stories/valley.py
 msgid "你把花放在石碑前。风吹过来，它没有倒。"

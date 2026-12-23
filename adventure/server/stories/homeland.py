@@ -79,18 +79,27 @@ def solve(field, i, key, command):
     if key == 'nest':
         field.ambush[Z('evergreen_wood')] = field.now+SWARM
         return False
-    bag = field.life.bags[i]
-    # Balls found on a held day go to the homing society first and come back together.
-    if field.ch4_gain_balls(i, 3):
-        note = '芦苇里捡到 3 个精灵球。'+say(HELD_GAIN, n=3)
-    else:
-        found = min(30-bag['balls'], 3)
-        if not found:
-            field.notice(i, '背包已经装满了。')
-            return True
-        bag['balls'] += found
-        note = say('芦苇里捡到 {found} 个精灵球。', found=found)
-    field.settle_clue(i, key, note)
+    if key in field.flags:
+        return True
+    # Three balls for each trainer.
+    notes = {}
+    for seat in field.team(i):
+        bag = field.life.bags[seat]
+        # Balls found on a held day go to the homing society first and come back together.
+        if field.ch4_gain_balls(seat, 3):
+            notes[seat] = '芦苇里捡到 3 个精灵球。'+say(HELD_GAIN, n=3)
+        elif bag['balls'] < 30:
+            found = min(30-bag['balls'], 3)
+            bag['balls'] += found
+            notes[seat] = say('芦苇里捡到 {found} 个精灵球。', found=found)
+    if not notes:
+        field.notice(i, '背包已经装满了。')
+        return True
+    field.flags[key] = notes.get(i) or next(iter(notes.values()))
+    for seat, note in notes.items():
+        field.record(seat, note)
+        field.notice(seat, note)
+    field.want_save = True
     return True
 
 

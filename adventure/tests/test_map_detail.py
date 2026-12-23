@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from activities import map_play as P
 from activities.life import HOUR, PEOPLE, PIERS
@@ -168,12 +169,27 @@ class Playing(unittest.TestCase):
         self.use('mead_swing', 0, -8)
         self.use('mead_swing', 1, -8)
         self.assertEqual({0, 1}, {r['seat'] for r in f.rest})
-        self.use('sand_lookout', 0)
-        self.use('sand_lookout', 1)
-        self.assertIsNone(f.rest[1])
-        self.assertIn('坐满', f.notices[1][1])
-        self.use('sand_lookout', 0)
+        # A third one would find no seat.
+        one = P.SPOTS['mead_swing']['seats'][:1]
+        f.rest[1]['seat'] = 0
+        with patch.dict(P.SPOTS['mead_swing'], seats=one):
+            f.play_stand(0)
+            self.use('mead_swing', 0, -8)
         self.assertIsNone(f.rest[0])
+        self.assertIn('坐满', f.notices[0][1])
+
+    def test_the_hammock_and_the_lookout_hold_both(self):
+        f = self.f
+        for key in ('sand_lookout', 'sand_hammock'):
+            self.use(key, 0)
+            alone = f.view(0)['rest'][0]
+            self.use(key, 1)
+            a, b = f.view(0)['rest']
+            self.assertGreaterEqual(abs(a[0]-b[0]), 24)
+            self.assertEqual(['sit', 'sit'], [a[2], b[2]])
+            self.use(key, 1)
+            self.assertIsNone(f.rest[1])
+            self.assertEqual(alone, f.view(0)['rest'][0])
 
     def test_from_a_few_steps_away_you_walk_there_first(self):
         f = self.f

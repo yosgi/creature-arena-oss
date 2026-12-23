@@ -113,14 +113,18 @@ msgstr "It knows him. It doesn't know you. Give it back."
 msgid "牧场中间有人招手，脚边趴着一只叫不醒的小羊。"
 msgstr "Someone in the middle of the Ranch is waving. A little sheep lies at their feet and won't wake up."
 
-#: server/stories/ranch.py
-msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
-msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
-
 #. said by 阿响
 #: server/stories/ranch.py
 msgid "够了够了！两位真是大好人，我这就去买药。"
 msgstr "That will do! You two are so kind. I'm off to buy the medicine."
+
+#: server/stories/ranch.py
+msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
+msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
+
+#: server/stories/ranch.py
+msgid "你们凑了 {total} 金币，放进阿响手里。你出了 {price} 金币，钱袋里还剩 {left} 金币。"
+msgstr "Together you put {total} coins into Axiang's hand. You paid {price} coins and have {left} left."
 
 #: server/stories/ranch.py
 msgid "去牧人小屋查查阿响的话。"
@@ -182,6 +186,14 @@ msgstr "Fine, fine, off you go, and be quick about it. It really is locked, so d
 #: server/stories/ranch.py
 msgid "我去看看那扇门是不是真的锁了。"
 msgstr "I'm going to see if that door's really locked."
+
+#: server/stories/ranch.py
+msgid "每人出 {price} 金币"
+msgstr "Pay {price} coins each"
+
+#: server/stories/ranch.py
+msgid "一起凑 {price} 金币给他"
+msgstr "Give him {price} coins together"
 
 #: server/stories/ranch.py
 msgid "给他 {price} 金币"

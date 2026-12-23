@@ -22,6 +22,11 @@ class Together:
             return [i]
         return [i, j]
 
+    def share(self, i, text, cue=None):
+        """A small find or remark for i and a friend beside them."""
+        for seat in self.witnesses(i):
+            self.notice(seat, text, cue)
+
     def company(self, i):
         """The friend who has to come along, or None: solo play moves the companion itself, and an
         absent friend, or one who is on another map already, holds nobody up.

@@ -108,6 +108,30 @@ class Interactions:
         if self.paths[i]:
             self.walk_to[i] = (dest, target)
 
+    def find_clue(self, i, room, note, clue):
+        """Two trainers each hold half of the evidence, and one of them finds it for both. In the
+        same room they tell each other; a friend elsewhere gets their half on its own. Alone, you
+        read both halves.
+        """
+        # The key holds the stable room id; saves.py migrates older numeric keys such as
+        # evidence:16.
+        known = 'evidence:'+room
+        beside = self.witnesses(i)
+        new = [seat for seat in beside if seat == i or known not in self.seen[seat]]
+        for seat in self.team(i):
+            if seat != i and known in self.seen[seat]:
+                continue
+            half = '\n'.join(clue) if self.solo else clue[seat]
+            self.seen[seat][known] = half
+            self.record(seat, half)
+            if seat not in beside:
+                self.big(seat, half)
+        rows = (tuple(('旁白', half) for half in clue) if self.solo
+                else tuple(('AB'[seat], clue[seat]) for seat in beside))
+        for seat in new:
+            self.tell(seat, (('旁白', note), *rows), '旁白', both=False)
+        self.want_save = True
+
     def arrive(self, i):
         p = self.players[i]
         dest, (kind, obj) = self.walk_to[i]
@@ -135,7 +159,7 @@ class Interactions:
             p['face'] = 4 if kind == 'counter' else direction(x*TILE+12-dest[0], y*TILE+12-dest[1])
             return self.life.speak(self, i, obj, kind == 'counter')
         if kind == 'prop':
-            return self.notice(i, obj)
+            return self.share(i, obj)
         if kind == 'inspect':
             self.find(i, obj)
             p['face'] = 4
@@ -144,19 +168,8 @@ class Interactions:
             note = ROOMS[obj-OUTDOORS][6]
             clue = CLUE_HALVES.get(REGION_IDS[obj])
             if clue:
-                # Two players each hold half of the evidence, and one of them finds it for both.
-                # Alone, you read both halves.
-                extra = '\n'.join(clue) if self.solo else clue[i]
-                # The key holds the stable room id; saves.py migrates older numeric keys such as
-                # evidence:16.
-                known = 'evidence:'+REGION_IDS[obj]
-                for seat in self.team(i):
-                    if seat == i or known not in self.seen[seat]:
-                        half = extra if seat == i else clue[seat]
-                        self.seen[seat][known] = half
-                        self.record(seat, half)
-                note += '\n'+extra
-            return self.notice(i, note)
+                return self.find_clue(i, REGION_IDS[obj], note, clue)
+            return self.share(i, note)
         z, x, y = obj
         u, v = center(x, y)
         p['face'] = direction(u-dest[0], v-dest[1])
@@ -173,10 +186,10 @@ class Interactions:
         nearby = [m for m in self.local[z].values() if m['down'] <= self.now and
                   math.dist(m['pos'], dest) < 285 and visible(m['pos'], dest, z)]
         if not nearby:
-            return self.notice(i, {'T': '树叶沙沙响，什么也没掉下来。',
-                                   'R': '石头下有一道浅浅的爪印。'}.get(kind, '水下闪过一道银光。'))
+            return self.share(i, {'T': '树叶沙沙响，什么也没掉下来。',
+                                  'R': '石头下有一道浅浅的爪印。'}.get(kind, '水下闪过一道银光。'))
         m = min(nearby, key=lambda m: math.dist(m['pos'], dest))
         a, b = m['pos']
         self.run(m, dest[0]-a, dest[1]-b, 68)
         m.update(until=self.now+max(0, math.dist(m['pos'], dest)-28)/68, next=self.now+5)
-        self.notice(i, say('{mon}听到了动静！', mon=FORMS[m['key']]))
+        self.share(i, say('{mon}听到了动静！', mon=FORMS[m['key']]))

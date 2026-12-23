@@ -196,19 +196,20 @@ class NorthTalks:
             self.tide_open(i, key)
         elif cmd == 'warm':
             self.north_pop('heart', here)
-            self.notice(i, '木伯的手暖和了一点。他朝对岸看了看，把背挺直了。')
+            self.share(i, '木伯的手暖和了一点。他朝对岸看了看，把背挺直了。')
         elif cmd == 'pat':
             self.north_pop('flex', here)
         elif cmd == 'ball':
             self.north_pop('snow', here)
-            if 'north_ball' not in self.seen[i]:
-                self.seen[i]['north_ball'] = 1
-                self.keep(i, 'north_ball', '小棠的雪球', '捏得圆圆的，一直没舍得扔。她说，等桥好了再打雪仗。')
-                self.big(i, '收下了小棠的雪球，夹进了纪念册。')
+            for seat in self.witnesses(i):
+                if 'north_ball' not in self.seen[seat]:
+                    self.seen[seat]['north_ball'] = 1
+                    self.keep(seat, 'north_ball', '小棠的雪球', '捏得圆圆的，一直没舍得扔。她说，等桥好了再打雪仗。')
+                    self.big(seat, '收下了小棠的雪球，夹进了纪念册。')
         elif cmd in ('pet', 'twirl', 'spoon'):
             self.north_pop({'pet': 'baa', 'twirl': 'spin', 'spoon': 'burp2'}[cmd], here)
             if cmd == 'spoon':
-                self.notice(i, '咔嚓，咔嚓。嗝——掉出来一颗钉子。铁叔捡起来，放回了盒子里。')
+                self.share(i, '咔嚓，咔嚓。嗝——掉出来一颗钉子。铁叔捡起来，放回了盒子里。')
         elif cmd == 'back' and key == TIE and self.north_trail() == 6:
             self.north_give(TIE, here, 420)
         elif cmd in ('begin', 'send') and key == MACHAMP:

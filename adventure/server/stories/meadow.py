@@ -1,6 +1,7 @@
 """Snorlax sleeps on the road from the windmill meadow to the ranch. It can be fought, lured away
 with honey bread or woken with the bamboo flute, and then it walks to the side of the road.
 """
+from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from world.places import CLUES, SPOTS
 from world.regions import Z
@@ -9,6 +10,9 @@ MEADOW, RANCH = Z('windmill_meadow'), Z('ranch')
 # Where Snorlax moves once awake, and how long it walks, in seconds.
 ROAD_AWAKE = (58, 27)
 ROAD_WALK_TIME = 2.4
+# Bread or flute, when the team has both, is for both to decide.
+JOINT['road'] = ('snack', 'help')
+ALONE.add('road')
 # Said before the first fight. The rows of a scene are (speaker, line).
 SLEEPING = (
     ('A', '穿过这片草原，应该就能到下一座道馆了。'),
@@ -119,13 +123,19 @@ class MeadowRoad:
             buttons.append(['help', '吹响竹笛'])
         return text
 
-    def road_dress(self, point):
+    def road_dress(self, i, point):
+        key = point['id']
         if not self.tide_story['active']:
             return point
-        if point['id'] == 'flute':
+        if key == 'flute':
             point['text'] = CLUES['flute']
         elif 'road' not in self.flags:
             point['text'] = self.tide_lines(SLEEPING)+'\n'+point['text']
+        if key == 'road' and not self.solo and not self.offline[1-i]:
+            # Beside a choice for both there is room for one more button: the shared battle.
+            shown = {cmd for cmd, _ in point['buttons']}
+            if shown.issuperset(JOINT['road']):
+                point['buttons'] = [b for b in point['buttons'] if b[0] in ('snack', 'help', 'coop')]
         return point
 
     def road_solve(self, i, key, cmd):
@@ -175,7 +185,7 @@ EPISODE = Episode(
     visit=lambda f, i, key, s: f.road_visit(i, s),
     touch=lambda f, i, key: f.road_touch(key),
     clues=lambda f, i, key, text, buttons, found: f.road_clues(i, text, buttons, found),
-    dress=lambda f, i, point: f.road_dress(point),
+    dress=lambda f, i, point: f.road_dress(i, point),
     solve=lambda f, i, key, cmd: f.road_solve(i, key, cmd),
     refuses=lambda f, i, key: key == 'road' and f.road_move is not None,
     after_battle=lambda f, trial, outcome: f.road_after_trial(trial, outcome),

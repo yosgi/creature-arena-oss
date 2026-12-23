@@ -5,6 +5,7 @@ from math import dist
 from pathlib import Path
 
 from battle.encounter import member
+from reading import hold
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
@@ -108,8 +109,9 @@ class Village(unittest.TestCase):
     def vote(self, cmd):
         for i in self.seats():
             self.look(i)
-        for i in self.seats():
-            self.pick(i, cmd)
+        if self.solo or any(self.f.offline):
+            return self.pick(0, cmd)
+        hold(self.f, cmd)
 
     def win(self):
         self.vote('stop')
@@ -177,17 +179,20 @@ class Story(Village):
         self.to_choice()
         f = self.f
         self.look(0)
-        self.pick(0, 'stop')
+        self.look(1)
+        for i in (0, 1):
+            self.pick(i, 'stop')  # a plain press decides nothing while both are there
         self.assertNotIn(V.CHOICE, f.flags)
-        self.look(1)
-        self.assertIn('让它停下来', self.text(1).splitlines()[0])
-        self.pick(1, 'stay')
+        hold(f, 'stop', 'stay')
+        self.assertNotIn(V.CHOICE, f.flags)
         self.assertNotIn('village', f.flags)
-        self.look(1)
-        self.pick(1, 'stop')
+        hold(f, 'stop')
         self.assertEqual('stop', f.flags[V.CHOICE])
         self.assertIn('fight', dict(f.actions(0)['buttons']))
         self.pick(0, 'undo')
+        self.assertIn(V.CHOICE, f.flags)
+        self.assertEqual(('coop', 'undo'), f.joint(0))
+        hold(f, 'undo')
         self.assertNotIn(V.CHOICE, f.flags)
         self.assertEqual({'stop', 'stay', 'more'}, set(dict(f.actions(0)['buttons'])))
 

@@ -186,7 +186,7 @@ class BayScenes:
             if 30 < x < 39 and 24 < y < 41 and not self.bay_occupied(i):
                 self.flags[SENT] = '离开海湾时，暴鲤龙在栈桥外抬起头，一直看着你们。'
                 self.bay_note(self.flags[SENT])
-                return self.bay_start('sendoff', [i])
+                return self.bay_start('sendoff', [j for j in here if not self.bay_occupied(j)])
 
     def bay_beam_start(self, name, at=None, guard=False):
         last = self.bay_beam

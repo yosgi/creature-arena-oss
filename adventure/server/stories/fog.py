@@ -599,7 +599,7 @@ class FogStory:
         if key == GROOM and cmd == 'comb':
             return self.fog_groom(i)
         if key == CHANGE and cmd in (STRAIGHT, DETOUR):
-            return self.fog_choose(cmd) if self.decided(i) else None
+            return self.fog_choose(cmd)
         if key not in SPOT_KEYS:
             return
         s = SPOTS[key]
@@ -609,7 +609,7 @@ class FogStory:
         if cmd == 'change':
             return self.tide_open(i, CHANGE)
         if cmd in (STRAIGHT, DETOUR):
-            return self.fog_choose(cmd) if self.decided(i) else None
+            return self.fog_choose(cmd)
         if cmd in ('fight', 'coop'):
             return self.story_fight(i, LEAD, cmd == 'coop')
         if key in PRINTS and cmd == 'follow':
