@@ -7,7 +7,9 @@
   opacity:0; transition:opacity .25s; isolation:isolate;
 }
 .catchCard.show { opacity:1 }
-.catchCard[open] { animation:none; translate:none; scale:none }
+/* The card inside moves, not the dialog: without a choice it shows while the dialog stays closed
+   (field/reward.js), and motion.css keeps closed dialogs off the screen. */
+.catchCard, .catchCard[open] { animation:none; translate:none; scale:none }
 /* In the shared view each player's card stays in their own half. */
 body[data-half=left] .catchCard { right:50% }
 body[data-half=right] .catchCard { left:50% }

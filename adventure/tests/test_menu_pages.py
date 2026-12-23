@@ -154,6 +154,11 @@ return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
         self.assertEqual(self.run_size('return m.uiSize()', store="{'prologue.tv':'auto'}"), 1)
         self.assertEqual(self.run_size('return m.uiSize()', store="{'prologue.tv':'on','prologue.ui':'x'}"), 1.5)
 
+    def test_a_catch_without_a_choice_is_on_the_screen(self):
+        # Its dialog stays closed, and closed dialogs wait off the screen (motion.css).
+        rule = re.search(r'\n\.catchCard, [^{]*\{([^}]*)\}', (WEB / 'css/catch_card.css').read_text())
+        self.assertIn('translate:none', rule[1])
+
     def test_scaled_things_do_not_use_viewport_units(self):
         """vw and vh would keep their size while the text grows (css/ui_size.css)."""
         for name in ('style.css', *('css/' + p.name for p in sorted((WEB / 'css').glob('*.css')))):
