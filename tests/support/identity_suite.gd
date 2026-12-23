@@ -2,7 +2,6 @@ extends SceneTree
 
 # Shared base of the identity suites: check bookkeeping and scripted, noise-free battles.
 
-#   godot --headless --path . -s res://tests/creatures/test_identity_a_ref.gd
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")

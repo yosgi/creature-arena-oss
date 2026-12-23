@@ -7,7 +7,8 @@ extends RefCounted
 # - Loaded at startup, so results survive a restart, and removed after coop_result_ttl. Loading never writes: expired entries are
 # only dropped in memory and a corrupt file is renamed just before the first write. A candidate process started on a private
 # port during deployment therefore never competes with the live one.
-# - Above coop_result_max_records the earliest to expire are removed first, which bounds disk use and rewrite time.
+# - Above coop_result_max_records, records without a reward are removed first, then the earliest to expire. This bounds disk
+# use and rewrite time.
 # - Lookups compare digests in constant time. Plain tokens never reach the disk or the logs.
 # expires_unix and created_unix are Unix seconds (UTC) from an injectable wall clock.
 
@@ -178,7 +179,7 @@ func _purge_expired(now: float) -> int:
 	return n
 
 
-# Above the limit: remove records by expires_unix, earliest first.
+# Above the limit: remove records without a reward first, then by expires_unix, earliest first.
 func _enforce_cap() -> void:
 	if records.size() <= max_records:
 		return

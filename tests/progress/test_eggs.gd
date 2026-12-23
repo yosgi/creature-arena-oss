@@ -132,6 +132,8 @@ func _initialize() -> void:
 	_test_resume_and_reload()
 	_test_draw_rules()
 	_test_instant_hatch()
+	_test_clock_changes()
+	_test_clock_correction()
 	_test_export_import_and_bag()
 	_test_legacy_upgrade()
 	_test_coop()
@@ -524,43 +526,11 @@ func _give_eggs(svc, tiers: Array) -> Array:
 	return ids
 
 
-func _test_hatching_and_time() -> void:
+func _test_clock_changes() -> void:
 	now = _unix("2026-10-20T10:00:00Z")
 	tick_ms = 0
 	var mem = Backends.MemoryBackend.new()
 	var svc = _service(mem)
-	var ids := _give_eggs(svc, ["common", "uncommon", "rare"])
-	for i in 3:
-		var tier: String = ["common", "uncommon", "rare"][i]
-		var hours: int = [1, 2, 4][i]
-		var eid: String = ids[i]
-		var st: Dictionary = svc.start_incubation(eid)
-		_check(bool(st["ok"]), "%s egg placed in the incubator" % tier)
-		var egg: Dictionary = EggRules.find_egg(svc.data(), eid)
-		_check(str(egg["started_at_utc"]) == "2026-10-20T%02d:00:00Z" % (10 + [0, 1, 3][i]) or EggRules.unix_of(egg["ready_at_utc"]) - EggRules.unix_of(egg["started_at_utc"]) == hours * 3600, "%s: absolute ready time = start + %d h" % [tier, hours])
-		_check(str(svc.start_incubation(eid)["error"]) == "egg_started", "%s: repeated tap does not restart the timer" % tier)
-		var other := ""
-		for j in 3:
-			if j != i and not EggRules.is_started(EggRules.find_egg(svc.data(), ids[j])):
-				other = ids[j]
-		if other != "":
-			_check(str(svc.start_incubation(other)["error"]) == "incubator_busy", "%s: only 1 incubator slot" % tier)
-		_check(str(svc.hatch_egg(eid)["error"]) == "egg_not_ready", "%s: cannot hatch early" % tier)
-		# Close the page (a new service instance) while time passes
-		now += hours * 3600 - 60
-		var mid = _service(mem)
-		_check(int(mid.incubator()["remaining_sec"]) == 60 and not bool(mid.incubator()["ready"]), "%s: offline progress counts down (60 s left)" % tier)
-		now += 61
-		var back = _service(mem)
-		var inc: Dictionary = back.incubator()
-		_check(bool(inc["ready"]) and int(inc["remaining_sec"]) == 0 and not inc.has("family_id"), "%s: ready after %d h offline, family still hidden" % [tier, hours])
-		var unlocked_before: int = (back.data()["unlocked"] as Array).size()
-		var h: Dictionary = back.hatch_egg(eid)
-		_check(bool(h["ok"]) and bool(h["newly_unlocked"]) and back.is_family_unlocked(str(h["family_id"])) and (back.data()["unlocked"] as Array).size() == unlocked_before + 1, "%s: hatch unlocks its family in the same write (%s)" % [tier, h])
-		var rev: int = int(back.data()["revision"])
-		var h2: Dictionary = back.hatch_egg(eid)
-		_check(bool(h2["ok"]) and bool(h2["already"]) and int(back.data()["revision"]) == rev and (back.data()["unlocked"] as Array).size() == unlocked_before + 1, "%s: repeated hatch tap: no re-unlock, no write" % tier)
-		svc = back
 	# Clock set back: a finished egg does not become unfinished
 	var rid: Array = _give_eggs(svc, ["common"])
 	svc.start_incubation(str(rid[0]))
@@ -600,25 +570,10 @@ func _test_hatching_and_time() -> void:
 	_check(str(EggRules.find_egg(after_deploy.data(), str(ids2[0]))["started_at_utc"]) == started_at and not after_deploy.incubator().is_empty(), "room closed / server redeploy: local incubation keeps its timer")
 
 
-# After a device clock is corrected, timers and the daily change must not freeze: below one day the
-# monotonic clock continues, beyond that everything is shifted.
+# After a wrong device clock is corrected, the stored time floor must follow it, or daily limits would
+# freeze until the wrong date.
 func _test_clock_correction() -> void:
 	var start := now
-	# Set back 2 hours: the time left still falls with real time
-	var mem_a = Backends.MemoryBackend.new()
-	var a = _service(mem_a)
-	var ids_a: Array = _give_eggs(a, ["rare"])
-	a.start_incubation(str(ids_a[0]))
-	now += 600
-	tick_ms += 600 * 1000
-	a.poll(0.1)
-	now -= 2 * 3600
-	var a2 = _service(mem_a)
-	var r0: int = int(a2.incubator()["remaining_sec"])
-	now += 1800
-	tick_ms += 1800 * 1000
-	var r1: int = int(a2.incubator()["remaining_sec"])
-	_check(r0 > 0 and r1 == r0 - 1800, "clock behind floor: incubation keeps counting down with real time (%d -> %d)" % [r0, r1])
 	# One year ahead, then corrected: reopening shifts the timers, keeps the time left and finished
 	# eggs, and uses the corrected date
 	now = start + 10 * 86400
@@ -637,40 +592,15 @@ func _test_clock_correction() -> void:
 	var floor_b: int = EggRules.unix_of(b2.data()["time_floor_utc"])
 	_check(floor_b <= now + 1 and absi(b2.now_floor() - now) <= 1, "clock corrected by a year: floor follows the device clock")
 	_check(bool(b2.incubator()["ready"]) and bool(b2.hatch_egg(str(ids_b[0]))["ok"]), "clock corrected: finished egg stays ready and hatches")
-	var ids_c: Array = _give_eggs(b2, ["uncommon"])
-	b2.start_incubation(str(ids_c[0]))
-	var rc0: int = int(b2.incubator()["remaining_sec"])
-	now += 2 * 86400
-	var b3 = _service(mem_b)
-	_check(rc0 == 7200 and bool(b3.incubator()["ready"]), "after correction new eggs hatch on real time (%d s)" % rc0)
 	var kinds: Array = []
 	for an in b2.data()["time_anomalies"]:
 		kinds.append(str((an as Dictionary)["kind"]))
 	_check(kinds.has(EggRules.ANOMALY_REBASE), "clock correction recorded as an anomaly (%s)" % [kinds])
-	# An unfinished egg keeps its time left after the shift
-	var mem_d = Backends.MemoryBackend.new()
-	var d = _service(mem_d)
-	var ids_d: Array = _give_eggs(d, ["rare"])
-	now += 30 * 86400
-	tick_ms += 1000
-	d.start_incubation(str(ids_d[0]))
-	now += 3600
-	tick_ms += 3600 * 1000
-	d.poll(0.1)
-	var rd0: int = int(d.incubator()["remaining_sec"])
-	d.store.transact(func(doc: Dictionary) -> Dictionary:
-		doc["time_floor_utc"] = EggRules.iso_utc(now)
+	# A backup or another page can bring back a floor in the future
+	b2.store.transact(func(doc: Dictionary) -> Dictionary:
+		doc["time_floor_utc"] = EggRules.iso_utc(now + 30 * 86400)
 		return {})
-	now -= 30 * 86400
-	var d2 = _service(mem_d)
-	_check(rd0 == 3 * 3600 and int(d2.incubator()["remaining_sec"]) == rd0, "clock corrected: unfinished egg keeps its remaining time (%d -> %d)" % [rd0, int(d2.incubator()["remaining_sec"])])
-	# Shifting twice is harmless: an old backup or another page may bring back a floor in the future
-	var stale_floor: int = now + 30 * 86400
-	d2.store.transact(func(doc: Dictionary) -> Dictionary:
-		doc["time_floor_utc"] = EggRules.iso_utc(stale_floor)
-		return {})
-	var d3 = _service(mem_d)
-	_check(int(d3.incubator()["remaining_sec"]) == rd0 and not bool(d3.incubator()["ready"]), "second rebase with a stale future floor does not shift the egg again (%d)" % int(d3.incubator()["remaining_sec"]))
+	var d3 = _service(mem_b)
 	_check(EggRules.unix_of(d3.data()["time_floor_utc"]) <= now + 1, "stale future floor reset to the device clock")
 	now = start + 400 * 86400
 

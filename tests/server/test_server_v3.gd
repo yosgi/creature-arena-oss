@@ -871,6 +871,8 @@ func _test_drain_endpoint(w) -> void:
 	var max_poll_ms := 0.0
 	# Durations of the polls that started a verification and returned while it was still active.
 	var start_poll_ms: Array[float] = []
+	# Durations of all polls during which a verification was active.
+	var busy_poll_ms: Array[float] = []
 	var socks: Array = []
 	for i in bogus.size():
 		var b: Dictionary = bogus[i]
@@ -891,6 +893,8 @@ func _test_drain_endpoint(w) -> void:
 		_pump()
 		var poll_ms := float(Time.get_ticks_usec() - p0) / 1000.0
 		max_poll_ms = maxf(max_poll_ms, poll_ms)
+		if not running.is_empty() or not w.router.drain_auth._active.is_empty():
+			busy_poll_ms.append(poll_ms)
 		if w.router.drain_auth._active.any(func(job): return not running.has(job)):
 			start_poll_ms.append(poll_ms)
 		_raw_progress(socks)
@@ -920,10 +924,14 @@ func _test_drain_endpoint(w) -> void:
 	print("metric drain_flood: 401=%d 429=%d legit_tries=%d max_poll_ms=%.1f start_poll_ms=%.1f (%d polls)" % [n401, n429, legit_tries, max_poll_ms, start_cost_ms, start_poll_ms.size()])
 	_check(n401 + n429 == 24 and n401 >= 1 and n429 >= 1, "flood: invalid signatures rejected (401) and queue overflow gets 429 for new arrivals (%d / %d)" % [n401, n429])
 	_check(legit_status == 200 and legit_tries <= 10, "legit signed request succeeds during the flood (tries %d)" % legit_tries)
-	# A poll that waits for ssh-keygen is slow every time it starts one, so even the fastest of them shows it. The slowest
-	# also contains the pauses in which the OS ran other processes, which made this check depend on the load of the machine.
+	# The slowest poll also contains the pauses in which the OS ran other processes, so it depends on the load of the machine
+	# and is only printed. Waiting for ssh-keygen shows up elsewhere: when a job starts, in the fastest starting poll; while a
+	# job runs, in the median, and in the number of polls that return with their job still active.
 	_check(start_poll_ms.size() >= 5, "polls return while the verification they started is active (%d)" % start_poll_ms.size())
 	_check(start_cost_ms < 30.0, "verification is async: starting one keeps the server poll short (%.1f ms)" % start_cost_ms)
+	busy_poll_ms.sort()
+	var median_ms: float = busy_poll_ms[busy_poll_ms.size() / 2] if not busy_poll_ms.is_empty() else INF
+	_check(median_ms < 30.0, "server polls stay short while verifications run (median %.1f ms of %d)" % [median_ms, busy_poll_ms.size()])
 	_check(w.router.drain_auth.pending_count() == 0, "verification queue drained")
 	w.router.drain_auth.keygen = saved_keygen
 	DirAccess.remove_absolute(slow)
