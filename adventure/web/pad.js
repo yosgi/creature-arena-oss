@@ -120,7 +120,7 @@ function centre(el) {
 // "copy link" come last.
 export function preferred(list) {
   // Buy buttons get no default focus, or tapping A through a dialogue would spend coins.
-  const minor = el => el.closest('.tripTabs') || el.matches('[data-buy], #purchase, [data-rotate], #bulkRelease') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
+  const minor = el => el.closest('.tripTabs, .popup-pages') || el.matches('[data-buy], #purchase, [data-rotate], #bulkRelease') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
   // After turning a page while selecting for release, focus the first creature, never the release
   // button. The same if none can be released; A then only explains why.
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))
