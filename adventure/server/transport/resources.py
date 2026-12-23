@@ -21,7 +21,8 @@ WEB_FILES = (
     'terrain_worker.js', 'flora.js', 'dragon.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
     'tv.css', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',
     'speakers.js', 'town_shared.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js',
-    'steeds.js', 'i18n.js', 'battle_rehearsal.json',
+    'steeds.js', 'i18n.js', 'battle_rehearsal.json', 'sprite_worker.js', 'sprite_bakery.js',
+    'sprite_measure.js', 'town_houses.js',
 )
 
 

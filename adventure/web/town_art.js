@@ -3,11 +3,11 @@
 // col*24+12, v = row*24+21), like prop in world/props.js. Homes and shops reuse the painted houses with
 // new colours and signs; the clock tower, glass tower, greenhouse, stages and rides are drawn here.
 import { tr } from './i18n.js'
+import { recolour } from './town_houses.js'
+import { bakedHouse } from './sprite_bakery.js'
 const PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf'
 const mod=(a,b)=>((a%b)+b)%b
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
-const SHEETS={lab:[8,0,402,397],tackle_shop:[413,23,414,374],bakery:[831,0,419,386],photo_studio:[0,404,415,405],herbalist:[416,413,420,397],
-  hall:[837,386,417,423],dojo:[0,817,424,432],temple:[425,810,410,441],clock:[836,809,418,443]}
 // [painted house, width, height, recolour [hue from, hue to, rotation, saturation factor],
 // decoration]
 const PAINTED={
@@ -27,28 +27,6 @@ const BUILT={town_flats:[150,150,flats],town_clock:[110,180,clockTower],town_gre
 export const TOWN_KINDS=new Set([...Object.keys(PAINTED),...Object.keys(BUILT)])
 export const TALL={town_clock:[40,150],sprout:[88,205],town_wheel:[82,170],town_flats:[64,132]}
 
-function recolor(art,name,w,h,rule) {
-  const sheet=art.imgs['world-houses']
-  if(!sheet) return null
-  return art.bake(w*2,h*2,g=>{
-    g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'
-    g.drawImage(sheet,...SHEETS[name],0,0,w*2,h*2)
-    if(!rule) return
-    const [from,to,turn,rich]=rule, img=g.getImageData(0,0,w*2,h*2), d=img.data
-    for(let n=0;n<d.length;n+=4) {
-      if(d[n+3]<8) continue
-      const r=d[n]/255, q=d[n+1]/255, b=d[n+2]/255, hi=Math.max(r,q,b), lo=Math.min(r,q,b), c=hi-lo
-      if(c<.09) continue
-      let hue=hi===r?mod((q-b)/c,6):hi===q?(b-r)/c+2:(r-q)/c+4
-      hue*=60
-      if(!(hue>=from&&hue<=to || hue+360>=from&&hue+360<=to)) continue
-      const l=(hi+lo)/2, s=Math.min(1,c/(1-Math.abs(2*l-1)+1e-6)*rich), H=mod(hue+turn,360)/60, C=(1-Math.abs(2*l-1))*s, X=C*(1-Math.abs(H%2-1)), m=l-C/2
-      const [R,G,B]=H<1?[C,X,0]:H<2?[X,C,0]:H<3?[0,C,X]:H<4?[0,X,C]:H<5?[X,0,C]:[C,0,X]
-      d[n]=(R+m)*255; d[n+1]=(G+m)*255; d[n+2]=(B+m)*255
-    }
-    g.putImageData(img,0,0)
-  },{willReadFrequently:!!rule})
-}
 function board(art,g,x,y,text,back='#7a3328',ink=CREAM,size=9) {
   g.font='bold '+size+'px system-ui'; g.textAlign='center'
   const w=g.measureText(text).width+12
@@ -185,14 +163,26 @@ function sproutTower(art,g) {
 }
 
 const cache=new Map()
+// Houses in their new colours, asked for from the worker at the first look at the town. false: it
+// could not, so paint here.
+const recoloured=new Map()
+function recolor(art,kind,[name,w,h,rule]) {
+  if(!recoloured.has(kind)) {
+    recoloured.set(kind,null)
+    bakedHouse(name,w,h,rule).then(im=>recoloured.set(kind,im||false))
+  }
+  const im=recoloured.get(kind)
+  if(im!==false) return im
+  return art.bake(w*2,h*2,g=>recolour(g,art.imgs['world-houses'],name,w,h,rule),{willReadFrequently:!!rule})
+}
 function baked(art,kind) {
   if(cache.has(kind)) return cache.get(kind)
   const p=PAINTED[kind]
   if(p && !art.imgs['world-houses']) return null   // the house sheet has not loaded: nothing to draw, and do not use up this frame's bake
+  const paint=p&&recolor(art,kind,p)
+  if(p && !paint) return null                      // still being recoloured
   if(art.mayBake && !art.mayBake()) return null    // one was already baked this frame; wait for the next
   const [w,h]=p?[150,150]:[BUILT[kind][0]+20,BUILT[kind][1]+24]
-  const paint=p&&recolor(art,p[0],p[1],p[2],p[3])
-  if(p && !paint) return null
   const img=art.bake(w*2,h*2,g=>{
     g.scale(2,2); g.translate(w/2,h-14)
     if(p) {
@@ -203,10 +193,12 @@ function baked(art,kind) {
   })
   const out={img,w,h}
   cache.set(kind,out)
+  recoloured.delete(kind)
   return out
 }
 // Draw one building; u, v is the ground at the door. ids provide the creatures on the carousel.
 export function drawBuilding(art,g,kind,u,v,now,night,ids) {
+  if(!cache.has(kind)) for(const [k,p] of Object.entries(PAINTED)) if(!cache.has(k)) recolor(art,k,p)
   const b=baked(art,kind)
   if(!b) return
   g.drawImage(b.img,u-b.w/2,v-b.h+14,b.w,b.h)

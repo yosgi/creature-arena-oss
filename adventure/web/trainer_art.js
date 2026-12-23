@@ -3,7 +3,7 @@
 // (right, up, left, down) x 6 frames; the first row breathes, the second walks. x is 0 at the
 // centre line (-12..11), y the row in the cell (0..31) with the feet at 31. Hands use the same
 // table as gear_art.js, so sword and shield are always held. Left is the mirror image of right.
-import { handAt } from './gear_art.js'
+import { drawHat, handAt } from './gear_art.js'
 
 export const INK = '#2a2338'
 const RIGHT = 0, UP = 1, LEFT = 2, DOWN = 3
@@ -240,16 +240,46 @@ function frame(spec, direction, walking, n) {
   return p
 }
 
-/* Paints a whole sheet. s: { skin, hair, style, eye, top:[dark,middle,light], bottom:[dark,light],
-   boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }. */
-export function paintTrainer(g, s) {
+/* Every pixel of a sheet as dot(x, y, colour). s: { skin, hair, style, eye, top:[dark,middle,light],
+   bottom:[dark,light], boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }. */
+function eachPixel(s, dot) {
   for (const walking of [false, true]) for (const direction of [RIGHT, UP, DOWN]) for (let n = 0; n < 6; n++) {
     const { dots } = frame(s, direction, walking, n), y0 = walking ? 32 : 0, x0 = (direction * 6 + n) * 24 + 12, left = (LEFT * 6 + n) * 24 + 11
     for (let y = 0; y < 32; y++) for (let x = -12; x < 12; x++) {
       const c = dots[at(x, y)]
       if (!c) continue
-      g.fillStyle = c; g.fillRect(x0 + x, y0 + y, 1, 1)
-      if (direction === RIGHT) g.fillRect(left - x, y0 + y, 1, 1)
+      dot(x0 + x, y0 + y, c)
+      if (direction === RIGHT) dot(left - x, y0 + y, c)
     }
   }
+}
+export function paintTrainer(g, s) {
+  eachPixel(s, (x, y, c) => { g.fillStyle = c; g.fillRect(x, y, 1, 1) })
+}
+// The same as RGBA bytes of 576 x 64: a sheet has some 13,000 pixels, and as many fillRect calls
+// take 10-20 ms.
+export function trainerPixels(s) {
+  const bytes = new Uint8ClampedArray(576 * 64 * 4), known = new Map()
+  eachPixel(s, (x, y, c) => {
+    let rgb = known.get(c)
+    if (!rgb) known.set(c, rgb = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)))
+    const o = (y * 576 + x) * 4
+    bytes[o] = rgb[0]; bytes[o + 1] = rgb[1]; bytes[o + 2] = rgb[2]; bytes[o + 3] = 255
+  })
+  return bytes
+}
+// A finished sheet, hat included.
+export function paintSheet(g, spec) {
+  g.putImageData(new ImageData(trainerPixels(spec), 576, 64), 0, 0)
+  if (!spec.hat || spec.armor) return
+  // Hats bob with the head: frames 1 and 4 (walking) or 2 and 3 (standing) are one pixel up.
+  for (let row = 0; row < 2; row++)
+    for (let col = 0; col < 24; col++) {
+      const n = col % 6, up = row ? n % 3 === 1 : n === 2 || n === 3
+      g.save()
+      g.beginPath(); g.rect(col * 24, row * 32, 24, 32); g.clip()
+      g.translate(col * 24 + 12, row * 32 + 6 - up)
+      drawHat(g, spec.hat, Math.floor(col / 6))
+      g.restore()
+    }
 }
