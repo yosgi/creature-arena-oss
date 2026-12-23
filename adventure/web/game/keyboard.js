@@ -1,6 +1,5 @@
 // Keyboard: walking, field actions, shortcuts and menus. In couch play the host page distributes
 // the keys instead.
-import { turnPopup } from '../popup.js'
 import * as field from '../field.js'
 import * as pad from '../pad.js'
 import * as ceremony from '../ceremony.js'
@@ -9,7 +8,7 @@ import { state, present } from './session.js'
 import { beep } from './sound.js'
 import { pressed, stepAt, steer } from './walking.js'
 import { battleKeyDown } from './arena.js'
-import { tapIf } from './controller.js'
+import { tapIf, turnPage, sideways } from './controller.js'
 import { takePhoto } from './photo.js'
 
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
@@ -35,6 +34,7 @@ function menuKey(e, k, root) {
     const next = cur ? pad.step(list, cur, ARROWS[k]) : pad.preferred(list) || list[0]
     if (dialog && field.scrollGuide(ARROWS[k], next)) return true
     if (next) pad.mark(next)
+    else if (cur && sideways(root, ARROWS[k])) beep(640, 0.04, 0, 0.04)
     return true
   }
   if (k !== 'e' && k !== 'enter' && k !== ' ') return false
@@ -183,7 +183,7 @@ window.onkeydown = (e) => {
   }
   const pageRoot = [...ui.querySelectorAll('dialog[open]')].pop() || ui
   const turn = { pageup: -1, z: -1, pagedown: 1, c: 1 }[k]
-  if (turn && (pageRoot.id === 'fieldSheet' && field.turnTab(turn) || turnPopup(pageRoot, turn))) {
+  if (turn && turnPage(pageRoot, turn)) {
     e.preventDefault()
     beep(640, 0.04, 0, 0.04)
     return

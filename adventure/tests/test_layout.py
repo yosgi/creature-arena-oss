@@ -335,10 +335,8 @@ class PartyPage(unittest.TestCase):
     def read(self, name):
         return (self.WEB / name).read_text(encoding='utf-8')
 
-    def test_no_pages_and_no_key_line(self):
-        # The team fits on one screen without pages, and there is no line of instructions below
-        # it.
-        self.assertIn('if (!flow) paginate(body, fieldUnits(body))', self.read('popup.js'))
+    def test_no_key_line(self):
+        # There is no line of instructions below the team.
         for f in ('game.js', 'style.css', 'tv.css',
                   *(d + '/' + p.name for d in ('game', 'css') for p in sorted((self.WEB / d).iterdir()))):
             text = self.read(f)

@@ -797,8 +797,8 @@ export function ridesPage(body,index,book,trip,picture) {
       tr('可骑乘 · {kind}', { kind: KIND[ride.kind] }) + '</small><p>' + (best&&!ready?STATUS(rideInfo(index,best),best,M.need):ride.text) + '</p><b>' +
       (far?tr('一起跑过 {far} 步', { far }):ready?tr('还没有骑过，去试试吧'):'') + '</b></div></article>'
   }).join('')
-  body.innerHTML='<div class="rideCards">' + rows + '</div>' + (trip.reins?'<p class="rideNote">' + tr('铃野的缰绳挂在背包上，结是她爷爷打的。') + '</p>':'') + '<p class="rideNote">' +
-    tr('能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。') + '</p>'
+  body.innerHTML='<div class="rideCards">' + rows + (trip.reins?'<p class="rideNote">' + tr('铃野的缰绳挂在背包上，结是她爷爷打的。') + '</p>':'') + '<p class="rideNote">' +
+    tr('能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。') + '</p></div>'
 }
 export function rideLine(index,mon) {
   const q=rideInfo(index,mon)

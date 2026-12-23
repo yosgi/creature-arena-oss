@@ -130,6 +130,7 @@ html.tv #fieldSheet {
 }
 html.tv body[data-half] #fieldSheet { width: min(30vw, 630px) }
 html.tv #fieldSheet::backdrop { background: #050d10b3 }
+html.tv body[data-half] #fieldSheet::backdrop { background:transparent }
 
 /* ---------- Couch shell couch.html ---------- */
 /* Divider of the fixed split screen: thicker and brighter */

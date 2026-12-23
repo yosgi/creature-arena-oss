@@ -608,10 +608,6 @@ msgid "下一步"
 msgstr "Next"
 
 #: web/field/guide.js
-msgid "附近"
-msgstr "Nearby"
-
-#: web/field/guide.js
 msgid "同行"
 msgstr "Friends"
 
@@ -620,12 +616,12 @@ msgid "人物"
 msgstr "People"
 
 #: web/field/guide.js
-msgid "坐骑"
-msgstr "Rides"
-
-#: web/field/guide.js
 msgid "这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。"
 msgstr "This journey pauses here for now. The road ahead is still being built. Until it's done, take the little train, go fishing, ride a partner out to sea, or visit the people you've met."
+
+#: web/field/guide.js
+msgid "附近"
+msgstr "Nearby"
 
 #: web/field/guide.js
 msgid "{d} 步"
@@ -668,10 +664,6 @@ msgid "在线"
 msgstr "Online"
 
 #: web/field/guide.js
-msgid "发起劲敌对战"
-msgstr "Rival battle!"
-
-#: web/field/guide.js
 msgid "劲敌战 {duels} 场"
 msgstr "{duels} rival {duels|battle|battles}"
 
@@ -682,6 +674,10 @@ msgstr "{wins} {wins|win|wins}"
 #: web/field/guide.js
 msgid "{losses} 负"
 msgstr "{losses} {losses|loss|losses}"
+
+#: web/field/guide.js
+msgid "发起劲敌对战"
+msgstr "Rival battle!"
 
 #: web/field/guide.js
 msgid "标记这里"
@@ -698,6 +694,10 @@ msgstr "Friend's mark"
 #: web/field/guide.js
 msgid "好友发现"
 msgstr "Friend's find"
+
+#: web/field/guide.js
+msgid "坐骑"
+msgstr "Rides"
 
 #: web/field/guide.js
 msgid "纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。"
@@ -1031,7 +1031,7 @@ msgstr "Journal"
 msgid "地图"
 msgstr "Map"
 
-#: web/field.js web/game/settings.js
+#: web/field.js
 msgid "设置"
 msgstr "Settings"
 
@@ -1716,44 +1716,40 @@ msgid "伙伴图像加载失败"
 msgstr "Partner pictures didn't load"
 
 #: web/game/settings.js
+msgid "总音量"
+msgstr "Overall volume"
+
+#: web/game/settings.js
+msgid "音乐音量"
+msgstr "Music volume"
+
+#: web/game/settings.js
+msgid "音效音量"
+msgstr "Sound effects volume"
+
+#: web/game/settings.js
 msgid "声音"
 msgstr "Sound"
 
-#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
-msgid "开"
-msgstr "On"
-
-#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
-msgid "关"
-msgstr "Off"
-
 #: web/game/settings.js
-msgid "音量"
-msgstr "Volume"
-
-#: web/game/settings.js
-msgid "音量减小"
-msgstr "Volume down"
-
-#: web/game/settings.js
-msgid "音量增大"
-msgstr "Volume up"
-
-#: web/game/settings.js
-msgid "显示"
-msgstr "Display"
+msgid "显示和操作"
+msgstr "Display and controls"
 
 #: web/game/settings.js
 msgid "电视模式"
 msgstr "TV mode"
 
 #: web/game/settings.js
+msgid "离屏幕远时，把字和按钮放大。"
+msgstr "Larger text and buttons for sitting far from the screen."
+
+#: web/game/settings.js
 msgid "战斗按键时机"
 msgstr "Timed press in battle"
 
 #: web/game/settings.js
-msgid "冒险"
-msgstr "Adventure"
+msgid "光圈合拢时按一下，出招更强。"
+msgstr "Press as the ring closes for a stronger move."
 
 #: web/game/settings.js
 msgid "返回标题画面"
@@ -1766,6 +1762,14 @@ msgstr "Leave this shared adventure and return to the title?"
 #: web/game/settings.js
 msgid "结束冒险并返回标题？"
 msgstr "Leave this adventure and return to the title?"
+
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
+msgid "开"
+msgstr "On"
+
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
+msgid "关"
+msgstr "Off"
 
 #: web/game/sound.js
 msgid "音乐 开"
@@ -2288,10 +2292,6 @@ msgid "余额不足"
 msgstr "Too costly"
 
 #: web/shop.js
-msgid "已在衣柜"
-msgstr "In your wardrobe"
-
-#: web/shop.js
 msgid "配饰"
 msgstr "Accessory"
 
@@ -2328,6 +2328,10 @@ msgid "道具商店"
 msgstr "Item shop"
 
 #: web/shop.js
+msgid "用完了，击败野生伙伴补 1 个。"
+msgstr "All gone. Beat a wild Pokémon to get 1."
+
+#: web/shop.js
 msgid "自动用"
 msgstr "Auto"
 
@@ -2350,10 +2354,6 @@ msgstr "Use"
 #: web/shop.js
 msgid "喂一只"
 msgstr "Feed one"
-
-#: web/shop.js
-msgid "用完了，击败野生伙伴补 1 个。"
-msgstr "All gone. Beat a wild Pokémon to get 1."
 
 #: web/shop.js
 msgid "头饰"
@@ -2388,6 +2388,14 @@ msgid "右侧"
 msgstr "Right"
 
 #: web/shop.js
+msgid "原本的样子"
+msgstr "Your own look"
+
+#: web/shop.js
+msgid "不佩戴"
+msgstr "Nothing"
+
+#: web/shop.js
 msgid "人物搭配预览"
 msgstr "Outfit preview"
 
@@ -2406,14 +2414,6 @@ msgstr "Turn left"
 #: web/shop.js
 msgid "向右旋转"
 msgstr "Turn right"
-
-#: web/shop.js
-msgid "原本的样子"
-msgstr "Your own look"
-
-#: web/shop.js
-msgid "不佩戴"
-msgstr "Nothing"
 
 #: web/shop.js
 msgid "旧照相馆出售服装和配饰。"

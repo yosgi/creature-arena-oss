@@ -102,7 +102,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867/'
     await press(4)
     await p.waitForSelector('#inventory')
     await press(4)
-    await p.waitForSelector('#prefVolume')
+    await p.waitForSelector('#masterBar')
     await press(4)
     await p.waitForSelector('#fullMap')
     await press(4)

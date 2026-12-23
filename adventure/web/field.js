@@ -488,7 +488,8 @@ export function turnTab(dir){
   if(at<0)return false
   const to=(at+dir+tabs.length)%tabs.length, onTab=tabs.includes(pad.marked())
   tabs[to].click()
-  if(onTab)pad.mark(subTabs()[to])
+  // The cursor goes to what the new page is about, or the first thing in it.
+  if(onTab)pad.clear()
   return true
 }
 

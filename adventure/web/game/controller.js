@@ -2,7 +2,7 @@
 // screen. Reading the device is pad.js; in couch play the host decides which controller belongs to
 // which seat.
 import { tr } from '../i18n.js'
-import { turnPopup } from '../popup.js'
+import { openAtEnd, turnPopup } from '../popup.js'
 import * as field from '../field.js'
 import { overhead } from '../actions.js'
 import * as pad from '../pad.js'
@@ -196,6 +196,19 @@ function watchPadMenu(root) {
     attributeFilter: ['disabled', 'hidden', 'open', 'data-page-hidden'],
   })
 }
+// LT / RT: the pages of the open list one after the other, then the sub-page beside it (team and
+// box, kinds of clothes, journal); lists without sub-pages go round.
+export function turnPage(root, dir) {
+  if (turnPopup(root, dir, true)) return true
+  openAtEnd(dir < 0)
+  if (root.id === 'fieldSheet' && field.menuPage() && field.turnTab(dir)) return true
+  openAtEnd(false)
+  return turnPopup(root, dir)
+}
+// The cursor pushed over the left or right edge of a list turns its page.
+export function sideways(root, dir) {
+  return (dir === 'left' || dir === 'right') && turnPopup(root, dir === 'right' ? 1 : -1, true)
+}
 export function recheckMenu() {
   menuDirty = true
 }
@@ -222,7 +235,7 @@ function padMenu(root, p) {
     else if (next) {
       pad.mark(next)
       beep(640, 0.04, 0, 0.04)
-    }
+    } else if (sideways(root, p.nav)) beep(640, 0.04, 0, 0.04)
   }
   const e = p.press
   const dlg = root.tagName === 'DIALOG' ? root : null
@@ -230,9 +243,8 @@ function padMenu(root, p) {
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
   const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => el.matches(BACK) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
-  // LT / RT turn sub-pages where there are any (team and box, journal), otherwise scroll.
   if (dlg?.id === 'album' && (e.lt || e.lb ? turnAlbum(-1) : (e.rt || e.rb) && turnAlbum(1))) return
-  if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
+  if ((e.lt || e.rt) && turnPage(root, e.rt ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
   if (inFieldMenu && (e.lb || e.rb)) {

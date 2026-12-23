@@ -23,7 +23,7 @@ function journalHint(goal) {
   if(goal.id==='school')return joined(destination,way)
   return joined(gym?tr('可以去挑战{name}。', { name: goal.name }):tr('可以去看看{name}。', { name: goal.name }),destination,way)
 }
-// Journal pages longer than the screen: up and down scroll first and move the cursor at the end.
+// A single entry longer than the screen: up and down scroll it first and move the cursor at the end.
 // next is the control the cursor would move to.
 export function scrollGuide(dir,next){
   const box=$('guideBody')
@@ -41,17 +41,14 @@ function sheetAction(id,action,value){
   if($(id))$(id).onclick=()=>{ $('fieldSheet').close();send(action,value) }
 }
 export function guide(tab='next'){
-  const at=$('guide')?.dataset.tab===tab?$('guideBody').scrollTop:0
   keepFocus($('sheetBody'),()=>drawGuide(tab))
-  $('guideBody').scrollTop=at
 }
 function drawGuide(tab){
   const a=state.scene.trip,stats=a.stats
   $('sheetBody').innerHTML='<section id="guide"><header class="wallet"><h3>' + title(region) + '</h3><strong>' + skyName(a.sky,look(region)) + ' · ' + (a.low?tr('退潮'):tr('涨潮')) +
-    '</strong></header><div class="tripTabs"><button id="nextPage">' + tr('下一步') + '</button><button id="localPage">' + tr('附近') +
-    '</button><button id="friendsPage">' + tr('同行') + '</button><button id="peoplePage">' + tr('人物') + '</button><button id="ridesPage">' + tr('坐骑') +
+    '</strong></header><div class="tripTabs"><button id="nextPage">' + tr('下一步') + '</button><button id="friendsPage">' + tr('同行') + '</button><button id="peoplePage">' + tr('人物') +
     '</button><button id="memoryPage">' + tr('纪念册') + '</button></div><div id="guideBody"></div></section>'
-  for(const page of ['next','local','friends','people','rides','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
+  for(const page of ['next','friends','people','memory'])$(page+'Page').onclick=()=>{beep('pageTurn');guide(page)}
   $(tab+'Page').classList.add('gold')
   tabKeys()
   $('guide').dataset.tab=tab
@@ -62,11 +59,11 @@ function drawGuide(tab){
     body.innerHTML=(a.school?.stolen?school.COVER:'')+'<section class="journalHint">'+(goal?
       '<h4>'+esc(goal.name)+'</h4><p>'+esc(journalHint(goal))+'</p>':
       '<p>' + tr('这段旅程先走到这里。前面的路还在修，修好以前，可以坐小火车、钓鱼、骑伙伴出海，或者去看看认识的人。') + '</p>')+'</section>'
-  }else if(tab==='local'){
+    // What there is around here follows on the same page.
     const p=state.players[seat].pos
     const entries=a.spots.filter(s=>!s.hidden).sort((l,r)=>Number(l.done)-Number(r.done))
     const trails=a.spots.filter(s=>s.hidden && s.stage>0)
-    body.innerHTML='<div class="paths"></div><div id="discoveries"></div>'
+    body.insertAdjacentHTML('beforeend','<h4 class="guideHead">' + tr('附近') + '</h4><div class="paths"></div><div id="discoveries"></div>')
     for(const n of a.roads){
       const [,name,z,to]=index.tracks[n]
       if(z!==region&&to!==region)continue
@@ -98,12 +95,17 @@ function drawGuide(tab){
     sheetAction('searchPoint','search')
   }else if(tab==='friends'){
     const mark=a.marks[1-seat]
-    body.innerHTML='<div class="friendCard"><strong id="peerName"></strong><small>' + (state.players[1-seat].apart?tr('在雾里走散了'):title(state.players[1-seat].region)) +
-      (a.bot?tr(' · AI 同行'):tr(' · 在线')) + '</small></div><button class="gold" id="duel">' + tr('发起劲敌对战') + '</button><p>' +
-      tr('劲敌战 {duels} 场　{wins} 胜　{losses} 负', { duels: stats.duels, wins: stats.wins, losses: stats.losses }) + '</p>' +
-      (state.solo?'':'<div class="tripTabs"><button id="markHere">' + tr('标记这里') + '</button><button id="shareEvidence">' + tr('分享线索') + '</button></div>' +
+    mounts.ridesPage(body,index,state.scene.book,a,imageTag)
+    body.insertAdjacentHTML('afterbegin','<div class="friendCard"><strong id="peerName"></strong><small>' + (state.players[1-seat].apart?tr('在雾里走散了'):title(state.players[1-seat].region)) +
+      (a.bot?tr(' · AI 同行'):tr(' · 在线')) + '</small><p>' +
+      tr('劲敌战 {duels} 场　{wins} 胜　{losses} 负', { duels: stats.duels, wins: stats.wins, losses: stats.losses }) + '</p><button class="gold" id="duel">' + tr('发起劲敌对战') + '</button>' +
+      (state.solo?'':'<button id="markHere">' + tr('标记这里') + '</button><button id="shareEvidence">' + tr('分享线索') + '</button>' +
         (mark?'<button id="goMark">' + tr('好友标记 · {place} ({x}, {y})', { place: title(mark[0]), x: mark[1], y: mark[2] }) + '</button>':'')) +
-      '<p>' + (a.clue||'') + '</p><p>' + (a.observer?tr('好友发现　{observer}', { observer: a.observer }):'') + '</p>'
+      (a.clue?'<p>' + a.clue + '</p>':'') + (a.observer?'<p>' + tr('好友发现　{observer}', { observer: a.observer }) + '</p>':'') +
+      '</div><h4 class="guideHead">' + tr('坐骑') + '</h4>')
+    fillIcons()
+    // pictures of those never met are not loaded yet
+    art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('peerName')?.isConnected&&fillIcons()).catch(()=>{})
     $('peerName').textContent=state.players[1-seat].name
     $('duel').disabled=(!state.solo&&a.bot)||!!a.invited||!!a.apart
     sheetAction('duel','duel')
@@ -113,11 +115,6 @@ function drawGuide(tab){
     if($('goMark'))$('goMark').disabled=mark[0]!==region
   }else if(tab==='people'){
     peoplePage(body,index,a,{art,ids,portrait,title})
-  }else if(tab==='rides'){
-    mounts.ridesPage(body,index,state.scene.book,a,imageTag)
-    fillIcons()
-    // pictures of those never met are not loaded yet
-    art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('ridesPage')?.isConnected&&fillIcons()).catch(()=>{})
   }else if(a.school?.stolen){
     body.innerHTML=school.COVER + '<p class="journalHint">' + tr('纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。') + '</p>'
   }else{
@@ -126,14 +123,14 @@ function drawGuide(tab){
       a.dragonPhoto&&['dragonPhoto',tr('和电龙的合照 · 灯塔下'),cv=>art.dragonPhoto(cv,a.dragonPhoto)],
       a.bayPhoto&&['bayPhoto',tr('毯子下的旧照 · 沉船底舱'),cv=>art.oldPhoto(cv)],
     ].filter(Boolean)
-    body.innerHTML='<div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>' + tr('出发那天 · 潮汐镇') + '</strong></div>' +
+    body.innerHTML='<div class="photoWall"><div class="tripPhoto"><canvas id="pairPhoto" width="320" height="174"></canvas><strong>' + tr('出发那天 · 潮汐镇') + '</strong></div>' +
       album.map(([id,label])=>'<div class="tripPhoto"><canvas id="'+id+'" width="320" height="174"></canvas><strong>'+label+'</strong></div>').join('') +
-      '<p>' +
+      '</div><p>' +
       tr('{seen} / {all} 区域　{battles} 场战斗　{coops} 次合作　{rescues} 次救援', { seen: a.visited.filter(z=>z<index.zones.length).length, all: index.zones.length, battles: stats.battles, coops: stats.coops, rescues: stats.rescues }) +
       '</p><div class="medals">' +
       BADGES.map(([id,name])=>'<span class="'+(a.badges.includes(id)?'won':'')+'">'+(a.badges.includes(id)?'◆ ':'◇ ')+name+'</span>').join('') +
       '</div>' + (a.school?.page?school.PAGE:'') +
-      (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') +
+      '<div class="keepsakes">' + (a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('') + '</div>' +
       '<div class="travelNotes">' +
       [a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('') + '</div><small>' +
       (state.saved?tr('自动存档 · 原设备可继续'):tr('存档暂不可用')) + '</small>'

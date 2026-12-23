@@ -1,0 +1,181 @@
+/* The pages of the menu: tiles with one description beside them, so that a page fits one screen. What
+   does not fit is turned (popup.js), never scrolled. */
+#fieldSheet[open] .popup-pages { margin:4px 0 0; min-height:30px }
+.popup-pages button.spent { visibility:hidden }
+.told { border-color:#ffe3a0 }
+
+/* Bag */
+#fieldSheet[open] #sheetBody > #inventory {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); gap:7px; padding:8px; margin:0;
+}
+#fieldSheet .itemTile {
+  position:relative; display:grid; grid-template-columns:30px minmax(0,1fr); grid-template-rows:auto auto auto; align-items:center; gap:0 6px;
+  min-height:70px; margin:0; padding:6px 8px; text-align:left; background:#173a41; border-radius:9px; line-height:1.25;
+}
+.itemTile .itemIcon { grid-row:1/3; width:30px; height:30px }
+.itemTile strong { grid-column:1/3; grid-row:3; font-size:14px; color:#fff1ce; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.itemTile b { grid-column:2; grid-row:1; justify-self:end; color:#ffdc8c; font-size:15px; font-variant-numeric:tabular-nums }
+.itemTile b i { font-style:normal; font-size:11px; color:#a9c6bf }
+.itemTile em { grid-column:2; grid-row:2; justify-self:end; font-style:normal; font-size:12px; font-weight:600; color:#a9d8cb; white-space:nowrap }
+#fieldSheet .itemTile[aria-pressed=true] { background:#235f50; border-color:#7bb9a1 }
+.itemTile[aria-pressed=true] em { color:#b3ffd1 }
+.itemTile[aria-disabled=true] { opacity:.62 }
+#itemInfo, #outfitInfo { margin:0; font-size:14px; line-height:1.45; color:#d6e6d9 }
+#itemInfo { grid-column:1/-1; min-height:3em; padding:7px 10px; border-radius:8px; background:#0c2229 }
+#itemInfo strong, #outfitInfo strong { color:#ffdf96; margin-right:8px }
+.feedRow { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px }
+#fieldSheet .feedRow button { min-height:36px; padding:4px; font-size:13px }
+#fieldSheet[open] #inventory ~ #camp { display:flex; align-items:center; gap:8px; margin:10px 2px 0 }
+#fieldSheet #camp .areaTime { flex:1; margin:0; text-align:left }
+#fieldSheet:has(#camp) #camp button { min-height:36px; font-size:14px; padding:4px 12px }
+#fieldSheet #inventory ~ #invitation { margin:5px 2px 0; font-size:12px; text-align:left }
+#fieldSheet #inventory ~ #invitation:empty, #fieldSheet #inventory ~ #exits:empty { display:none }
+#fieldSheet #inventory ~ #exits { margin:7px 0 0; gap:6px; grid-template-columns:repeat(auto-fill,minmax(118px,1fr)) }
+#fieldSheet:has(#camp) #inventory ~ #exits button { padding:3px 6px; font-size:14px; line-height:1.25 }
+#fieldSheet #inventory ~ #exits small { font-size:11px }
+
+/* Wardrobe */
+#fieldSheet[open] #wardrobe {
+  display:grid; grid-template-columns:minmax(150px,32%) minmax(0,1fr); grid-template-rows:auto auto; gap:8px 12px; padding:0; border:0; background:none;
+}
+#fieldSheet #wardrobe > .tripTabs { grid-column:1/-1; margin:12px 0 0 }
+#fieldSheet #wardrobe > .tripTabs button { flex-direction:row; justify-content:center; min-height:42px }
+#fieldSheet #wardrobe > .tripTabs button[data-shoulder]::before { top:-12px }
+#fieldSheet #wardrobe > .tripTabs button[data-shoulder]::before, #fieldSheet #crew > .tripTabs button[data-shoulder]::before { left:50%; top:-9px; transform:translateX(-50%) }
+#fieldSheet #wardrobe .wardrobePreview { align-self:start; margin:0 }
+#fieldSheet #wardrobe .wardrobeGroups { min-width:0 }
+#fieldSheet #wardrobe .wardrobeChoices { display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); grid-auto-rows:minmax(92px,auto); gap:7px }
+#fieldSheet #wardrobe .wardrobeChoices button { position:relative; min-height:86px; font-size:13px; line-height:1.25 }
+#fieldSheet #wardrobe .wardrobeChoices span { overflow-wrap:anywhere }
+.gearMark { position:absolute; right:5px; top:3px; font-style:normal; font-size:12px; color:#ffe08f }
+#outfitInfo { margin-top:8px; min-height:5.8em; text-align:left; font-size:13px }
+#outfitInfo strong { display:block; margin:0 }
+
+/* Team: six large cards; box: as many as fit */
+#fieldSheet[open] #crew.team:not(.asking) > #wildList { grid-auto-rows:minmax(min-content,128px) }
+#fieldSheet[open] #crew.box:not(.asking) > #wildList { grid-auto-rows:minmax(min-content,92px) }
+#fieldSheet[open] #crew.team > #wildList > .monMenu { align-self:start }
+#fieldSheet[open] #crew.team > #wildList .monRow > canvas { width:64px; height:64px }
+#fieldSheet[open] #crew > #wildList:has(+ .popup-pages:not([hidden])) { overflow:hidden }
+
+/* Journal */
+.guideHead { margin:12px 2px 6px; font-size:15px; color:#f5d48e; letter-spacing:.03em }
+#fieldSheet #guideBody #discoveries { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); margin:0 0 8px }
+#fieldSheet #guideBody .paths:empty, #fieldSheet #guideBody :is(#discoveries,.rideCards,.photoWall,.keepsakes,.travelNotes,.peopleGrid):not(:has(> :not([data-page-hidden]))) { display:none }
+#fieldSheet #guideBody .paths { margin:0 0 8px }
+#fieldSheet #guideBody .friendCard { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:12px 14px; text-align:left; border:1px solid #688583; border-radius:10px; background:#102b32 }
+#fieldSheet #guideBody .friendCard strong { font-size:19px; color:#ffdf96 }
+#fieldSheet #guideBody .friendCard small { flex:1; margin:0 }
+#fieldSheet #guideBody .friendCard p { flex:1 0 100%; margin:0; font-size:14px; color:#c2dfdd }
+#fieldSheet #guideBody .friendCard button { flex:1 1 30%; min-height:42px; font-size:15px }
+#fieldSheet #guideBody .rideCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:7px }
+#fieldSheet #guideBody .rideCards > article { margin:0 }
+/* The notes take a free place beside the cards when there is one */
+#fieldSheet #guideBody .rideCards > .rideNote { align-self:center; margin:0 6px }
+#fieldSheet #guideBody .rideNote { margin:8px 0 0; font-size:13px }
+.photoWall { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+#fieldSheet #guideBody .photoWall .tripPhoto strong { font-size:14px }
+.keepsakes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px }
+#fieldSheet #guideBody .keepsake { margin:0 }
+#fieldSheet #guideBody .travelNotes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; margin:8px 0 }
+#fieldSheet #guideBody .travelNotes p { margin:0; padding:6px 0; font-size:14px; line-height:1.4 }
+.peopleGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:6px }
+#fieldSheet .personTile { display:grid; justify-items:center; gap:2px; margin:0; padding:5px 2px; min-height:0; background:#173a41; border-radius:8px; font-size:13px; line-height:1.2 }
+.personTile canvas { width:48px; height:56px; border-radius:5px; background:#8fb7a4; image-rendering:pixelated }
+.personTile span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+/* The story with the chosen person keeps its height, or the portraits would move with every one. */
+#fieldSheet #guide:has(.peopleGrid) > #guideBody { display:flex; flex-direction:column; justify-content:space-between }
+#personInfo { flex:none; box-sizing:border-box; height:196px; overflow:hidden; margin-top:8px; padding:9px 13px; border-radius:8px; background:#f6e2b9; color:#5d3f2b; text-align:left }
+#guideBody #personInfo h4 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:0; font-size:16px }
+#guideBody #personInfo small { color:#8b6a4c; font-size:12px; font-weight:400 }
+#guideBody #personInfo .personLine { margin:4px 0; padding:0; color:#a8482f; font-size:14px; line-height:1.4 }
+#personInfo ul { margin:0; padding-left:18px; font-size:14px; line-height:1.5 }
+
+/* Settings */
+#fieldSheet[open] #prefs { gap:10px }
+#fieldSheet #prefs .prefGroup { padding:10px 14px }
+#fieldSheet #prefs .prefRow { min-height:42px; margin:3px 0; gap:8px }
+#fieldSheet #prefs .prefRow[hidden] { display:none }
+#fieldSheet #prefs .prefRow small { display:block; margin-top:1px; font-size:12.5px; color:#a9c6bf }
+#fieldSheet #prefs .prefRow button { min-width:64px; min-height:38px }
+#fieldSheet #prefs .prefRow button[aria-disabled=true] { opacity:.45 }
+.volBar { position:relative; flex:none; width:clamp(90px,34%,190px); height:12px; margin-right:42px; border-radius:6px; background:#0b2128; border:1px solid #64827d }
+.volBar b { display:block; height:100%; border-radius:5px; background:linear-gradient(#ffe08f,#e9b24a) }
+.volBar::after { content:attr(data-value); position:absolute; left:calc(100% + 6px); top:50%; transform:translateY(-50%); font:700 13px/1 system-ui,sans-serif; color:#ffe6ad; font-variant-numeric:tabular-nums }
+
+/* Shop: two columns of goods */
+@media(min-width:0) {
+  #fieldSheet[open]:has(#shop) { width:min(94vw,800px); container-type:inline-size }
+  body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,800px) }
+}
+@container (min-width:560px) {
+  #fieldSheet[open] #shop { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px }
+  #fieldSheet[open] #shop .itemRow + .itemRow { border-top:0 }
+  #fieldSheet[open] #shop .itemRow { border-bottom:1px solid #a4c7b929 }
+  #fieldSheet[open] #shop .itemRow button { width:72px }
+}
+
+/* Album: whole rows of pictures, page by page */
+#album .albumGrid { grid-template-columns:repeat(auto-fill,minmax(170px,1fr)) }
+#album .albumGrid[data-paged] { overflow:hidden }
+
+/* Choosing who to feed takes the place of the time and exits */
+#fieldSheet #inventory:has(.feedRow) ~ :is(.areaTime,#camp,#exits,#invitation) { display:none }
+#fieldSheet #inventory .feedRow { grid-column:1/-1; margin:0; padding:0 }
+
+/* popup.js sets data-room from the height the sheet really has: TV mode draws everything larger,
+   so a big screen can be low as well. Low: denser tiles, and the people beside their story instead of above it */
+#fieldSheet[data-room=low][open] #sheetBody > #inventory { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:5px; padding:5px }
+#fieldSheet[data-room=low] .itemTile { grid-template-columns:24px minmax(0,1fr); min-height:56px; padding:3px 6px }
+#fieldSheet[data-room=low] .itemTile .itemIcon { width:24px; height:24px }
+#fieldSheet[data-room=low] .itemTile strong { font-size:13px }
+#fieldSheet[data-room=low] #itemInfo { min-height:2.9em; padding:4px 8px; font-size:13px }
+#fieldSheet[data-room=low]:has(#camp) #sheetBody header.wallet { margin-bottom:5px }
+#fieldSheet[data-room=low][open] #inventory ~ #camp { margin-top:6px }
+#fieldSheet[data-room=low]:has(#camp) #camp button { min-height:32px }
+#fieldSheet[data-room=low] #inventory ~ #invitation { display:none }
+#fieldSheet[data-room=low] #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(70px,1fr)); grid-auto-rows:minmax(68px,auto); gap:5px }
+#fieldSheet[data-room=low] #wardrobe .wardrobeChoices button { min-height:68px }
+#fieldSheet[data-room=low] #wardrobe > .tripTabs button { min-height:34px }
+#fieldSheet[data-room=low] #outfitInfo { min-height:0 }
+#fieldSheet[data-room=low] #guide > header.wallet { display:none }
+#fieldSheet[data-room=low] #guide > .tripTabs { margin-top:8px }
+#fieldSheet[data-room=low] #guide > .tripTabs button { min-height:36px }
+#fieldSheet[data-room=low] .guideHead { margin-top:7px }
+#fieldSheet[data-room=low] #guide:has(.peopleGrid) > #guideBody { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:10px }
+#fieldSheet[data-room=low] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(66px,1fr)); gap:5px; align-content:start }
+#fieldSheet[data-room=low] .personTile canvas { width:42px; height:49px }
+#fieldSheet[data-room=low] #personInfo { height:auto; margin:0; padding:7px 11px }
+#fieldSheet[data-room=low] #personInfo ul { font-size:13px; padding-left:16px }
+#fieldSheet[data-room=low][open] #prefs { gap:6px }
+#fieldSheet[data-room=low] #prefs .prefGroup { padding:5px 12px }
+#fieldSheet[data-room=low] #prefs .prefGroup h4 { margin:0; font-size:12px }
+#fieldSheet[data-room=low] #prefs .prefRow { min-height:32px; margin:1px 0 }
+#fieldSheet[data-room=low] #prefs .prefRow button { min-height:30px; padding-block:2px }
+#fieldSheet[data-room=low] #prefs .prefRow small { display:inline; margin-left:8px; font-size:12px }
+/* Tall: the room goes to larger tiles and text */
+#fieldSheet[data-room=tall][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:min(88dvh,940px); max-height:92dvh; width:min(94vw,940px) }
+#fieldSheet[data-room=tall] .itemTile { min-height:98px; grid-template-columns:42px minmax(0,1fr) }
+#fieldSheet[data-room=tall][open] #sheetBody > #inventory { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:9px }
+#fieldSheet[data-room=tall] .itemTile .itemIcon { width:42px; height:42px }
+#fieldSheet[data-room=tall] .itemTile strong { font-size:16px }
+#fieldSheet[data-room=tall] .itemTile em { font-size:14px }
+#fieldSheet[data-room=tall] .itemTile b { font-size:18px }
+#fieldSheet[data-room=tall] #itemInfo, #fieldSheet[data-room=tall] #outfitInfo { font-size:16px }
+#fieldSheet[data-room=tall] #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); grid-auto-rows:minmax(124px,auto); gap:9px }
+#fieldSheet[data-room=tall] #wardrobe .wardrobeChoices canvas { width:96px; height:74px }
+#fieldSheet[data-room=tall] #wardrobe .wardrobeChoices button { font-size:15px }
+#fieldSheet[data-room=tall] #wardrobe #wardrobePreview { width:min(100%,260px) }
+#fieldSheet[data-room=tall][open] #crew.team:not(.asking) > #wildList { grid-auto-rows:minmax(min-content,176px) }
+#fieldSheet[data-room=tall][open] #crew.team:not(.viewing) > #wildList .monRow { grid-template-columns:88px minmax(0,1fr); gap:14px }
+#fieldSheet[data-room=tall][open] #crew.team:not(.viewing) > #wildList .monRow > canvas { width:88px; height:88px }
+#fieldSheet[data-room=tall] .peopleGrid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)) }
+#fieldSheet[data-room=tall] .personTile canvas { width:60px; height:70px }
+#fieldSheet[data-room=tall] #personInfo { height:222px }
+#fieldSheet[data-room=tall] #guideBody #personInfo .personLine, #fieldSheet[data-room=tall] #personInfo ul { font-size:16px }
+#fieldSheet[data-room=tall] #prefs .prefGroup { padding:14px 18px }
+#fieldSheet[data-room=tall] #prefs .prefRow { min-height:54px }
+#fieldSheet[data-room=tall] #prefs .prefRow span, #fieldSheet[data-room=tall] #prefs .prefRow button { font-size:18px }
+#fieldSheet[data-room=tall] #prefs .prefRow button { min-height:46px; min-width:76px }
+#fieldSheet[data-room=tall] #prefs .prefRow small { font-size:14px }
+body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,940px) }

@@ -88,21 +88,31 @@ const singles = elements => elements.map(el => [el])
 function fieldUnits(root) {
   if (root.querySelector('.storyDialogue')) return []
   if (root.querySelector('#prefs')) return singles(list(root, '.prefGroup'))
+  if (root.id === 'guideBody') {
+    // Lists inside the journal break between their entries; the description below the portraits
+    // stays on every page.
+    const parts = [...root.children].flatMap(el => el.matches('#personInfo') ? [] : el.matches('.peopleGrid, #discoveries, .rideCards, .photoWall, .keepsakes, .travelNotes') ? [...el.children] : [el])
+    // A heading goes with what follows it.
+    return parts.reduce((units, el, n) => {
+      if (n && parts[n - 1].matches('.guideHead')) units.at(-1).push(el)
+      else units.push([el])
+      return units
+    }, [])
+  }
   if (root.querySelector('#wardrobe')) {
     return singles(list(root, '.wardrobeChoices > button'))
   }
   if (root.querySelector('#inventory')) {
-    const units = list(root, '#inventory > .itemRow').map(row => unit([row, row.nextElementSibling?.matches('.feedRow') ? row.nextElementSibling : null]))
-    const stops = list(root, '#exits > button')
-    const heading = root.querySelector('.areaTime')
-    if (stops.length) {
-      units.push(unit([heading, stops[0]]), ...singles(stops.slice(1)))
-    } else if (heading) units.push([heading])
-    const rest = list(root, '#camp, #invitation')
-    if (rest.length) units.push(rest)
+    const units = singles(list(root, '#inventory > .itemTile, #inventory > .feedRow'))
+    // Time, places and rest belong together at the bottom.
+    units.push(list(root, '.areaTime, #exits, #camp, #invitation'))
     return units
   }
   if (root.querySelector('#shop')) return singles(list(root, '#shop > .itemRow'))
+  if (root.id === 'wildList') {
+    // An open menu stays with its creature.
+    return list(root, ':scope > .partyLine').map(row => unit([row, row.nextElementSibling?.matches('.monMenu') ? row.nextElementSibling : null]))
+  }
   if (root.querySelector('#wildList')) return singles(list(root, '#wildList > button'))
   if (root.querySelector('#conversation')) return singles(list(root, '#conversation > p, #conversation > .wares'))
   return []
@@ -110,6 +120,9 @@ function fieldUnits(root) {
 
 const states = new WeakMap()
 let pickerPage = 0
+// The page of the menu last shown. Lists there are rebuilt whenever something changes and return to
+// it. enterLast: the next list was reached by turning back and opens at its end.
+let menuPlace = { name: '', index: 0 }, enterLast = false
 const hidden = (el, yes) => el.toggleAttribute('data-page-hidden', yes)
 function show(state) {
   state.pages.forEach((page, n) => page.flat().forEach(el => hidden(el, n !== state.index)))
@@ -117,9 +130,18 @@ function show(state) {
   state.bar.hidden = state.pages.length <= 1
   state.root.scrollTop = 0
   state.root.scrollLeft = 0
+  if (!state.name) return
+  menuPlace = { name: state.name, index: state.index }
+  // Between sub-pages LT and RT go on to the next one at either end: each key is shown only where
+  // it leads.
+  const tabbed = !!state.root.closest('#fieldSheet')?.querySelector('#sheetBody .tripTabs > .gold')
+  state.bar.firstElementChild.classList.toggle('spent', tabbed && state.index === 0)
+  state.bar.lastElementChild.classList.toggle('spent', tabbed && state.index === state.pages.length - 1)
+  dispatchEvent(new CustomEvent('prologue:page', { detail: { index: state.index, count: state.pages.length } }))
 }
-function change(state, dir) {
+function change(state, dir, stop) {
   if (!state || state.pages.length < 2) return false
+  if (stop && !state.pages[state.index + dir]) return false
   state.manual = true
   state.index = (state.index + dir + state.pages.length) % state.pages.length
   if (state.root.id === 'grid') pickerPage = state.index
@@ -128,10 +150,12 @@ function change(state, dir) {
   host.querySelector('.pad-focus[data-page-hidden], [data-page-hidden] .pad-focus')?.classList.remove('pad-focus')
   return true
 }
-export function turnPopup(root, dir) {
+// stop: do not go round from the last page to the first.
+export function turnPopup(root, dir, stop = false) {
   const state = [root, ...root.querySelectorAll('[data-paged]')].map(el => states.get(el)).find(s => s && s.pages.length > 1)
-  return change(state, dir)
+  return change(state, dir, stop)
 }
+export function openAtEnd(yes) { enterLast = yes }
 
 export function revealPopupElement(element) {
   const state = states.get(element.closest('[data-paged]'))
@@ -157,15 +181,32 @@ function makeState(root, anchor) {
   return state
 }
 
-function paginate(root, units, anchor = root) {
+// What a list shows: another section starts at its first page.
+function sectionOf(root) {
+  if (root.id === 'guideBody') return 'guide ' + root.closest('#guide').dataset.tab
+  if (root.id === 'wildList') return 'crew ' + (root.closest('.team') ? 'team' : 'box')
+  if (root.id !== 'sheetBody') return root.className
+  return (root.querySelector('#inventory,#wardrobe,#crew,#wildList,#guide,#fullMap,#prefs,#shop')?.id || '') + ' ' + (root.querySelector('#wardrobe')?.dataset.slot || '')
+}
+
+export function paginate(root, units, anchor = root) {
   if (!root.clientHeight) return
   let state = states.get(root)
   if (!state) {
-    if (units.length < 2) return
+    if (units.length < 2) { enterLast = false; return }
     state = makeState(root, anchor)
   }
-  const section = root.id === 'sheetBody' ? (root.querySelector('#inventory,#wardrobe,#crew,#wildList,#guide,#fullMap,#prefs,#shop')?.id || '') : root.className
-  if (state.section !== section) { state.section = section; state.pages = []; state.manual = false; state.index = root.id === 'grid' ? pickerPage : 0 }
+  const section = sectionOf(root)
+  let last = false
+  if (state.section !== section) {
+    state.section = section
+    state.name = root.closest('#fieldSheet') ? section : ''
+    state.pages = []
+    state.manual = false
+    state.index = root.id === 'grid' ? pickerPage : state.name && menuPlace.name === state.name ? menuPlace.index : 0
+    last = enterLast
+  }
+  enterLast = false
   const focused = root.querySelector('.pad-focus') || (root.contains(document.activeElement) ? document.activeElement : null)
   // Preserve the current page on inventory updates; prefer the focused unit.
   const oldFirst = state.pages[state.index]?.[0]?.[0]
@@ -204,7 +245,7 @@ function paginate(root, units, anchor = root) {
   if (confirmation) state.index = Math.max(0, state.pages.findIndex(p => p.flat().some(el => el.contains(confirmation))))
   const focusPage = confirmation ? state.index : state.pages.findIndex(p => p.flat().some(el => el === focused || el.contains(focused)))
   const keyPage = oldKey ? state.pages.findIndex(p => p.flat().some(el => (el.dataset.key || el.querySelector('[data-key]')?.dataset.key) === oldKey)) : -1
-  state.index = focusPage >= 0 ? focusPage : keyPage >= 0 ? keyPage : Math.min(state.index, state.pages.length - 1)
+  state.index = last ? state.pages.length - 1 : focusPage >= 0 ? focusPage : keyPage >= 0 ? keyPage : Math.min(state.index, state.pages.length - 1)
   show(state)
 }
 
@@ -269,15 +310,19 @@ function refresh() {
   const sheet = document.querySelector('#fieldSheet[open]')
   if (sheet) {
     const body = sheet.querySelector('#sheetBody')
-    // Team, box and journal scroll instead (#crew and #guide in the CSS); there LT / RT switch tabs
-    // (turnTab).
-    const flow = !!body.querySelector('#crew, #guide')
-    if (flow) unpaged(body)
+    // The window's height in the sheet's own pixels (TV mode scales the sheet up).
+    const height = innerHeight / (parseFloat(getComputedStyle(sheet).zoom) || 1)
+    const room = height <= 720 ? 'low' : height >= 920 ? 'tall' : 'mid'
+    if (sheet.dataset.room !== room) sheet.dataset.room = room
+    // Team, box and journal keep their title and tabs and turn the list below them.
+    const inner = body.querySelector('#crew:not(.asking) > #wildList, #guide > #guideBody')
+    if (inner || body.querySelector('#crew')) unpaged(body)
     splitOverflowText(body, '#conversation:not(.storyDialogue):not(:has(#shop)) > p')
-    if (!flow) paginate(body, fieldUnits(body))
+    if (inner) paginate(inner, fieldUnits(inner))
+    else if (!body.querySelector('#crew')) paginate(body, fieldUnits(body))
     fitMap(body)
-  }
-  for (const root of document.querySelectorAll('dialog[open] .book-list, .center.card #grid, .battle-result .gainList')) {
+  } else menuPlace = { name: '', index: 0 }
+  for (const root of document.querySelectorAll('dialog[open] .book-list, dialog[open] .albumGrid, .center.card #grid, .battle-result .gainList')) {
     paginate(root, singles([...root.children]))
   }
   for (const card of document.querySelectorAll('#ui:not([data-kind=lobby],[data-kind=pick]) > .center.card:not(#loading,.home,.couch-wait), #ui > .dialog.card, #pause:not([hidden]) > .card')) {
