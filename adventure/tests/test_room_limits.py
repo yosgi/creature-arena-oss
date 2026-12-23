@@ -42,10 +42,11 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(env.stop)
         self.app = dict(rooms={}, creates=Counter(), direct=None, lan=None)
         self.rooms = self.app['rooms']
+        self.new_day = True
 
     async def open(self, ip='198.51.100.1', code='', key=None):
         """Return the seat (None when refused) and the first message."""
-        self.app['creates'].clear()
+        forget(self.app['creates'], day=self.new_day)
         ws = Socket()
         seat = await join(self.app, ws, dict(code=code, key=key), ip)
         return seat, ws.sent[0]
@@ -161,8 +162,8 @@ class Limits(unittest.IsolatedAsyncioTestCase):
         broken, hello = await self.start()
         broken.room.game.field.flags = [object(), {}]
         with self.assertLogs(level='ERROR'):
-            with self.assertRaises(TypeError):
-                leave(broken)
+            broken.room.last -= UNSAVED_KEPT
+            leave(broken)
             self.assertLess(time.monotonic()-broken.room.last, 1)
             broken.room.last -= STARTED_KEPT+1
             for _ in range(HELD[0]-1):
@@ -224,16 +225,33 @@ class Limits(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone((await self.open('192.168.1.5'))[0])
 
     async def test_new_rooms_per_day(self):
-        creates = self.app['creates']
+        seat, saved = await self.start()
+        away(seat)
+        held = [(await self.open())[0] for _ in range(HELD[0]-1)]
+        held.append((await self.open())[0])
+        self.new_day = False
+        self.app['creates'].clear()
+        # Refusals cost nothing.
+        self.assertIsNone((await self.open())[0])
+        self.assertEqual(self.app['creates']['198.51.100.1', 'day'], 0)
+        away(held.pop())
         for _ in range(CREATES_PER_DAY[0]):
-            forget(creates, day=False)
-            self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), True))
-        forget(creates, day=False)
-        self.assertFalse(rooms_module.spend(creates, holder('198.51.100.1'), True))
+            seat, _ = await self.open()
+            self.assertIsNotNone(seat)
+            away(seat)
+        self.assertIsNone((await self.open())[0])
+        # The main loop starts a new minute long before a new day.
+        with patch.object(rooms_module, 'forget', wraps=forget) as cleared, \
+                patch.object(rooms_module.asyncio, 'sleep', side_effect=[None]*800+[EOFError]):
+            with self.assertRaises(EOFError):
+                await loop(self.app)
+        cleared.assert_called_once_with(self.app['creates'], day=False)
+        self.assertIsNone((await self.open())[0])
         # Saves still open, and the next day starts fresh.
-        self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), False))
-        forget(creates, day=True)
-        self.assertTrue(rooms_module.spend(creates, holder('198.51.100.1'), True))
+        self.assertIsNotNone((await self.open(code=saved['code'], key=saved['key']))[0])
+        away(held.pop())
+        self.new_day = True
+        self.assertIsNotNone((await self.open())[0])
 
     async def test_new_rooms_per_minute(self):
         for n in range(OPENS_PER_MINUTE[0]+1):

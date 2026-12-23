@@ -67,7 +67,9 @@ class Room:
             self.save_error = False
             if noted and self.path:
                 self.save_tick += 1
-        except OSError:
+        except Exception:
+            # A full disk, or a state that cannot be written. The other rooms and the player who is
+            # just joining or leaving must not notice.
             logging.exception('Checkpoint failed')
             self.save_error = True
         self.saved_at = self.clock()
@@ -143,13 +145,7 @@ class Room:
             return False
         if self.save_error and self.clock()-self.saved_at < SAVE_RETRY:
             return False
-        try:
-            self.save()
-        except Exception:
-            # Other rooms and players wait for this answer, so an error here must not reach them.
-            logging.exception('Room cannot be saved')
-            self.save_error = True
-            self.saved_at = self.clock()
+        self.save()
         return not self.save_error
 
     def expendable(self):
@@ -392,16 +388,13 @@ def holder(ip):
     return (str(address),)
 
 
-def spend(creates, who, create):
-    """Count one more room for the address. Return False at a limit, without counting."""
-    keys = [(group, 'minute', limit) for group, limit in zip(who, OPENS_PER_MINUTE)]
-    if create:
-        keys += [(group, 'day', limit) for group, limit in zip(who, CREATES_PER_DAY)]
-    if any(creates[group, period] >= limit for group, period, limit in keys):
-        return False
-    for group, period, _ in keys:
+def allowed(creates, who, period, limits):
+    return all(creates[group, period] < limit for group, limit in zip(who, limits))
+
+
+def count(creates, who, period):
+    for group in who:
         creates[group, period] += 1
-    return True
 
 
 def forget(creates, day):
@@ -440,8 +433,14 @@ async def join(app, ws, data, ip):
     if code == '':
         if app.get('draining'):
             return await error('updating')
-        if not spend(creates, who, True) or not admit(rooms, who):
+        if (not allowed(creates, who, 'minute', OPENS_PER_MINUTE)
+            or not allowed(creates, who, 'day', CREATES_PER_DAY)):
             return await error('busy')
+        # A refused attempt counts for the minute, but not for the day.
+        count(creates, who, 'minute')
+        if not admit(rooms, who):
+            return await error('busy')
+        count(creates, who, 'day')
         while True:
             code = ''.join(secrets.choice(alphabet) for _ in range(8))
             if (code not in rooms
@@ -459,8 +458,9 @@ async def join(app, ws, data, ip):
         room.holder = who
         if not room.path.exists():
             return await error('missing')
-        if not spend(creates, who, False):
+        if not allowed(creates, who, 'minute', OPENS_PER_MINUTE):
             return await error('busy')
+        count(creates, who, 'minute')
         try:
             if not saves.restore(room, data.get('key')):
                 return await error('other_device')
