@@ -286,7 +286,7 @@ class Release:
                 break
             why = self.lock_reason(i, n)
             if why:
-                reason = FORMS[book[n]['form']] + '：' + why
+                reason = say('{mon}：{why}', mon=FORMS[book[n]['form']], why=why)
         if not reason and not [n for n in self.party[i] if n not in ids]:
             reason = '队伍里至少要留一只伙伴。'
         if reason:
