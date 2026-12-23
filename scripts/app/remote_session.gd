@@ -3,7 +3,7 @@ extends "res://scripts/app/room_info.gd"
 # Session for a room on the server: create, join, reconnect or resume, then lobby, battle and result.
 #
 # The server decides everything. `sim` is a mirror that is never stepped here: it only loads snapshots, and the view and HUD
-# get their events from the server, never from the mirror. The exception is a co-op lane (docs/coop_local_lanes.md): the
+# get their events from the server, never from the mirror. The exception is a co-op lane (docs/coop.md): the
 # player's own battle is stepped locally for smoothness while the server replays and checks it.
 #
 # Seats are s0 to s3 with s0 as host (host and guest on older servers). Side and team come from the server and fall back to
@@ -14,7 +14,7 @@ extends "res://scripts/app/room_info.gd"
 #   localStorage holds a single-use resume ticket, for coming back after closing the tab. It is deleted when the player leaves
 #   or the room has ended.
 #
-# Co-op (mode "coop_pve", docs/coop_duel_adventure.md)
+# Co-op (mode "coop_pve", docs/coop.md)
 #   Two players each fight one AI trainer; if only one of them wins, that player fights a deciding battle while the other
 #   supports. Every further battle raises match_seq.
 #   get_seat_ids() lists human seats only; get_display_seat_ids() adds the AI seats.
@@ -30,7 +30,7 @@ const BattleSocket := preload("res://scripts/app/battle_socket.gd")
 const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 const CoopClaims := preload("res://scripts/app/coop_claims.gd")
 
-# Co-op lane (docs/coop_local_lanes.md).
+# Co-op lane (docs/coop.md).
 const LANE_CAP := "coop_local_v1"
 const LANE_PROGRESS_INTERVAL := 0.2   # seconds between progress reports
 const LANE_OVER_RESEND := 1.0         # seconds between repeated "over" reports once the lane has ended
@@ -751,7 +751,7 @@ func get_coop_reward_text() -> String:
 	return CoopClaims.state_text(coop_claims)
 
 
-# --- Co-op lane (docs/coop_local_lanes.md) ---
+# --- Co-op lane (docs/coop.md) ---
 
 func is_lane_local() -> bool:
 	return _lane_local

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Offline stand-in for a co-op adventure (docs/coop_duel_adventure.md), shared by the balance
+# Offline stand-in for a co-op adventure (docs/coop.md), shared by the balance
 # suites. It uses the server's own opponent source (coop_catalog.gd), runner and battle factory, but
 # plays the player seats with the tactics AI, derives seeds from rng_seed and steps without real
 # time. The round rules in play() copy _check_battle_over and _check_coop_round of server/room.gd,

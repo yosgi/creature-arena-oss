@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Rule engine of combat identities. Field semantics are described in docs/v7_unite_contract.md, section 3.
+# Rule engine of combat identities. Field semantics are described in docs/identities.md.
 # Rules come from config.identity.families[<family>].identities[<identity_key>]:
 # {counters: {id: {max, decay_seconds, decay_step, keep_on_evolve, keep_on_swap}}, rules: [...]}, where a rule is
 # {id, trigger: {on, moves?, require?, interval? / distance? / radius? / min_power?}, chance?, icd?, icd_scope?,

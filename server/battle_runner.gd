@@ -2,7 +2,7 @@ extends RefCounted
 
 # Battle driver of one room. Holds the sim (duck-typed: BattleSim in production, a stub in tests), advances it in real time,
 # filters events per seat, creates snapshots, and validates and plays cards. Uses only the public interface described in
-# docs/battle_contract.md and docs/progression_2v2_contract.md.
+# docs/battle_rules.md.
 # Private events: only the owner sees the card field.
 const PRIVATE_CARD_EVENTS: Array[String] = ["card_drawn", "signature_ready"]
 # Events sent only to the side that played.

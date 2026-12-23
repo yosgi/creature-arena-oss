@@ -931,7 +931,7 @@
     "ch2_thousand_cranes": "storm"
   },
   "sources": {
-    "species": "docs/content_expansion_plan.md §3 M2",
+    "species": "original designs of this project",
     "sprites": "adventure/tools/art_gen/chapter2.py"
   }
 }

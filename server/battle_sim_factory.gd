@@ -5,11 +5,11 @@ extends RefCounted
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 
-# Interface the server needs (docs/battle_contract.md).
+# Interface the server needs (docs/battle_rules.md).
 const REQUIRED_METHODS: Array[String] = [
 	"advance", "drain_events", "set_tactics_enabled", "can_play_card", "play_card", "snapshot",
 ]
-# Interface needed for 2v2 (docs/progression_2v2_contract.md, section 1).
+# Interface needed for 2v2 (docs/battle_rules.md).
 const MATCH_METHODS: Array[String] = ["team_of", "teammates", "enemy_sides", "team_sides"]
 # Team -> roster key in config.teams, used when room_rosters is not configured.
 const TEAM_FALLBACK := {"A": "player", "B": "opponent"}

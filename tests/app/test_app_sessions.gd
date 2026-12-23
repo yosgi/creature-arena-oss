@@ -1691,7 +1691,7 @@ class StubProgress extends RefCounted:
 		loaded += 1
 		return {"ok": true, "notices": []}
 
-	# Same shape as progress_service.begin_pve (docs/v6_contract.md, section 5).
+	# Same shape as progress_service.begin_pve (docs/progression.md).
 	func begin_pve(d: String) -> Dictionary:
 		begin_calls.append(d)
 		if fail_code != "":

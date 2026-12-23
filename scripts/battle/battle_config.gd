@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Read access to the battle configuration; all balance numbers live in data.
-# load_default() merges moves_canon.json -> roster_001_100.json -> battle_config.json (later files win for the same
+# load_default() merges moves_canon.json -> the roster catalog -> battle_config.json (later files win for the same
 # move), applies the canon learnsets to roster evolution lines, then adds the combat identity layer (data/identity),
 # the curated loadouts and the ultimate patterns. Identity only overrides the fields it writes.
 # Missing or invalid optional data falls back to the earlier layer and is noted in merge_issues.

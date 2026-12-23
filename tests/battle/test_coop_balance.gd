@@ -1,7 +1,7 @@
 extends SceneTree
 # suite: quick-args --seeds=4
 
-# Balance regression of the co-op adventure (docs/coop_duel_adventure.md). For each difficulty it
+# Balance regression of the co-op adventure (docs/coop.md). For each difficulty it
 # draws opponents from fixed seeds as the server does and plays both lanes and any deciding duel
 # through tests/support/coop_duel_proxy.gd, with starter teams and the default tactics AI as
 # players.
@@ -23,7 +23,7 @@ const DEFAULT_SEEDS := 12
 const SEED_BASE := 7000
 const PLAYER_TEAM := ["bulbasaur", "charmander", "squirtle"]
 const LIMIT_PAD := 5.0
-# Win-rate targets [low, high] from docs/pve_encounters.md
+# Win-rate targets [low, high] per difficulty
 const COOP_TARGETS := {"easy": [0.80, 1.0], "normal": [0.50, 0.70], "hard": [0.20, 0.45]}
 # Lowest share of duels ending by knockout. 12 seeds had no timeout at all, so less than 75% means a
 # stuck AI or broken damage.

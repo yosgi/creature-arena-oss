@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The co-op adventure in the client (docs/v6_contract.md, section 7), with fake transport, API and
+# The co-op adventure in the client (docs/coop.md), with fake transport, API and
 # progress service. Covers the mode entry and its protocol requirement, difficulty page, lobby,
 # local lane, battle, results and repeated adventures. Rewards go through the progress service: the
 # claim token is stored, settled, acknowledged and only then removed. It never appears in a URL,
@@ -190,7 +190,7 @@ class FakeBridge extends RefCounted:
 		share_finished.emit(false)
 
 
-# Progress service stand-in (docs/v6_contract.md, section 5): stores claims, and settle_coop rewards
+# Progress service stand-in (docs/coop.md): stores claims, and settle_coop rewards
 # only a rewardable win of team A by knockout or time_limit at a valid difficulty.
 class FakeProgress extends RefCounted:
 	var team: Array = ["bulbasaur", "charmander", "squirtle"]
@@ -1213,7 +1213,7 @@ func _test_vs_intro() -> void:
 	hud.free()
 
 
-# A locally run lane (docs/coop_local_lanes.md): start.lane builds the same match here and steps it
+# A locally run lane (docs/coop.md): start.lane builds the same match here and steps it
 # after the intro, with regular progress and fingerprint reports. Plays apply at once and carry
 # their tick. Server snapshots are ignored until lane_mode returns the lane to the server.
 func _test_local_lane() -> void:

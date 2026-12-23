@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Turns error codes into localised titles and messages. Codes come from the room service (docs/net_protocol.md) or from the
+# Turns error codes into localised titles and messages. Codes come from the room service (docs/rooms_and_protocol.md) or from the
 # client itself: network_error, connection_lost, bad_response, http_error, service_unavailable, session_replaced (the seat was
 # opened in another tab), server_update and host_left (why a room was closed).
 # Texts are error.<code>.title and error.<code>, with error.unknown for anything else. Program logic must compare codes only.

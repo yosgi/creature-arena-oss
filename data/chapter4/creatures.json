@@ -1098,7 +1098,7 @@
     "ch4_unwritten": "orb"
   },
   "sources": {
-    "species": "docs/content_expansion_plan.md §3 M4",
+    "species": "original designs of this project",
     "sprites": "adventure/tools/art_gen/chapter4.py"
   }
 }

@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The solo progress service (docs/v6_contract.md, section 5): starting, resuming, abandoning and
+# The solo progress service (docs/progression.md): starting, resuming, abandoning and
 # settling random challenges, odds, statistics, rewards waiting to be shown, dex states, teams and
 # settings. A match is saved before it starts, only a run issued here and bound to its battle can be
 # settled, and only once. Also covers the single writer by Web Locks or storage lease. StubRules and

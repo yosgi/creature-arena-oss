@@ -4,7 +4,7 @@ extends RefCounted
 # Owns the state machine, seats and teams, session credentials and resume tickets, seq / ack idempotency, rate limits, pausing and
 # reconnecting, draining and the battles. Co-op rules live in coop_match.gd and coop_lanes.gd, which act on this room's state.
 # States: waiting_for_guest (a seat is free) -> both_joined (all seats taken; co-op: planning) -> countdown -> playing ->
-# finished. See docs/net_protocol.md and docs/progression_2v2_contract.md.
+# finished. See docs/rooms_and_protocol.md.
 # Every `now` is the server's monotonic clock in seconds and can be injected.
 
 const Seat := preload("res://server/room_seat.gd")

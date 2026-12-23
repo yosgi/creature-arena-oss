@@ -168,7 +168,7 @@ def build():
     for n, f in enumerate(pack['forms']):
         f['dex'] = 9501 + n
     pack['content_version'] = '2026-12-17-chapter5-creatures'
-    pack['sources'] = dict(species='docs/content_expansion_plan.md §3 M5',
+    pack['sources'] = dict(species='original designs of this project',
                            sprites='adventure/tools/art_gen/chapter5.py')
     return pack
 

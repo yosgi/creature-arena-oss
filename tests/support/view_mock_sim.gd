@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Mock of the public BattleSim interface (docs/battle_contract.md) for view and HUD work.
+# Mock of the public BattleSim interface (docs/battle_rules.md) for view and HUD work.
 # It is not a rule implementation: units follow waypoints and trade untracked projectiles, while
 # partners, evolution, statuses, barrels and signatures advance roughly by the config. Plays use the
 # contract's validation order, rejection reasons and events. Switches:

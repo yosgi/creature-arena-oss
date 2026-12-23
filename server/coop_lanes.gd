@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Local co-op lanes (docs/coop_local_lanes.md): with LANE_CAP in hello.caps, a client runs its own duel and the server replays the
+# Local co-op lanes (docs/coop.md): with LANE_CAP in hello.caps, a client runs its own duel and the server replays the
 # inputs up to the reported tick and compares hashes. A mismatch, too much lag or a reconnect returns the lane to server
 # snapshots (lane_mode server). Also queues the support that the eliminated player sends in the decider.
 const Seat := preload("res://server/room_seat.gd")
@@ -36,7 +36,7 @@ class LaneSync:
 	var client_over_tick := -1
 
 
-# guests: in the decider, the loser's roster as guest units on the survivor's side (docs/coop_duel_adventure.md).
+# guests: in the decider, the loser's roster as guest units on the survivor's side (docs/coop.md).
 static func prepare_coop_runner(room, seat_name: String, bot_index: int, guests: Array = []) -> void:
 	var b: Dictionary = room.encounter["bots"][bot_index]
 	var human: Seat = room.seats[seat_name]

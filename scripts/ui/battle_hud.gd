@@ -3,7 +3,7 @@ extends "res://scripts/ui/hud_layout.gd"
 # Portrait battle HUD, drawn by one Control. It reads the simulation and never changes it; plays leave as
 # card_play_requested. The arena area lets input through to the view below.
 #
-# Dragging a card (reachable with one thumb; see docs/mobile_battle_ui.md):
+# Dragging a card (reachable with one thumb; see docs/ui_and_effects.md):
 #   swap, partner   a bench creature in the target strip, or its dot on the YOU card
 #   shield, evolve  the active creature in the target strip, the active unit itself, or the YOU card
 #   signature       any point in the arena; the release point is the aim point

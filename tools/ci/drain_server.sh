@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drains the room server before a deployment (docs/progression_2v2_contract.md, section 4).
+# Drains the room server before a deployment (docs/server_runbook.md).
 #   tools/ci/drain_server.sh          signs a drain request and waits until no match is active;
 #                                     after DRAIN_TIMEOUT it undrains and fails, ending no match
 #   tools/ci/drain_server.sh undrain  opens the server again after a failed deployment.

@@ -1,6 +1,6 @@
 extends SceneTree
 
-# The egg screens in both languages (docs/egg_hatching_progression.md, section 6): hub entry, egg
+# The egg screens in both languages (docs/progression.md): hub entry, egg
 # page, reveal, reward dialog and one-time notices. At 720x1280 nothing overflows and text is at
 # least 20. Swiping over an egg does not select it, hatching never shows the creature's name before
 # the reveal, and repeated taps never unlock twice. No engine error or warning may appear.

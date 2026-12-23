@@ -20,7 +20,7 @@ const CLIENT_REJECT_REASONS: Array[String] = [
 	"timeout", "disconnected", "rate_limited", "not_playing", "paused", "stale_seq", "bad_message",
 	"invalid_state", "opponent_left",
 ]
-# Every error code of net_protocol.md (HTTP, WebSocket, ack) plus the client's own
+# Every error code of docs/rooms_and_protocol.md (HTTP, WebSocket, ack) plus the client's own
 const PROTOCOL_ERROR_CODES: Array[String] = [
 	"version_mismatch", "rate_limited", "server_full", "invite_not_found", "room_full", "room_closed",
 	"unauthorized", "room_not_found", "bad_message", "hello_timeout", "invalid_state", "opponent_left",

@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Egg hatching rules (docs/egg_hatching_progression.md, section 6; test_eggs_ui covers the screens):
+# Egg hatching rules (docs/progression.md; test_eggs_ui covers the screens):
 # three wins at any difficulty give one egg whose rarity depends on their quality; no win is
 # rewarded twice, whatever is repeated, reloaded or retried; pools, pity and memorial eggs; hatching
 # timers that survive clock changes, reloads and exports; upgrades of old saves; co-op settlement.

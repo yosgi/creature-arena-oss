@@ -31,7 +31,7 @@ static func validate(msg: Dictionary) -> String:
 			if msg.has("caps") and not _is_short_string_array(msg["caps"], MAX_CAPS, MAX_TYPE_LEN):
 				return "hello.caps must be an array of short strings."
 		"lane":
-			# Progress of a local co-op lane (docs/coop_local_lanes.md): {match_seq, tick, hash_tick?, hash?, over?, decline?}; hash and
+			# Progress of a local co-op lane (docs/coop.md): {match_seq, tick, hash_tick?, hash?, over?, decline?}; hash and
 			# hash_tick come together.
 			if not _is_tick(msg.get("tick", null)):
 				return "lane.tick must be a non-negative integer."

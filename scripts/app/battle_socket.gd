@@ -1,6 +1,6 @@
 extends RefCounted
 
-# WebSocket client for battles (see docs/net_protocol.md). Independent of the scene tree: the owner calls update(delta),
+# WebSocket client for battles (see docs/rooms_and_protocol.md). Independent of the scene tree: the owner calls update(delta),
 # which also drives the clock, and the transport can be replaced.
 #
 # Intents and acks
@@ -39,7 +39,7 @@ signal reconnecting(attempt: int, delay: float)
 signal connection_lost()
 signal coop_result_received(result: Dictionary, claim_token: String)
 signal team_ping_received(seat: String, kind: String)
-# The server took a co-op lane back; it now follows snapshots (docs/coop_local_lanes.md).
+# The server took a co-op lane back; it now follows snapshots (docs/coop.md).
 signal lane_mode_changed(mode: String, reason: String, match_seq: int)
 # Deciding battle: support from the eliminated teammate, to be applied at this lane tick.
 signal lane_support_received(tick: int, kind: String, unit_id: String, match_seq: int)

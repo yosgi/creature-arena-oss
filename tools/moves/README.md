@@ -1,8 +1,8 @@
 # Canon move library
 
 Generates `data/moves_canon.json` and `data/i18n/moves.json`, and writes learnsets back to
-`data/roster_001_100.json`. [docs/moves_sources.md](../../docs/moves_sources.md) describes sources
-and mapping rules.
+`data/roster_001_100.json`. [Creatures and moves](../../docs/creatures_and_moves.md#moves) describes
+sources and mapping rules.
 
 PokéAPI responses are not committed. Cache them outside the repository or in the ignored
 `.asset-cache/pokeapi/`:

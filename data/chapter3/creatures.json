@@ -1218,7 +1218,7 @@
     "ch3_millennium_grove": "delayed"
   },
   "sources": {
-    "species": "docs/content_expansion_plan.md §3 M3",
+    "species": "original designs of this project",
     "sprites": "adventure/tools/art_gen/chapter3.py"
   }
 }

@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Determinism contract of locally simulated co-op lanes (docs/coop_local_lanes.md):
+# Determinism contract of locally simulated co-op lanes (docs/coop.md):
 # - the server path (BattleRunner and battle_sim_factory) and the client path (CoopLane built from
 #   the spec after a JSON round trip) have the same state fingerprint every second until the end;
 # - an input takes effect after tick T and before T+1, whether steps come one by one or per frame;

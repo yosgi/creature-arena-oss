@@ -1,6 +1,6 @@
 extends "res://tests/server/test_server_v3.gd"
 
-# Co-op adventure rooms (docs/v6_contract.md, section 7) on the stub battle core; the real core runs
+# Co-op adventure rooms (docs/coop.md) on the stub battle core; the real core runs
 # in test_server_real_core.gd. The test writes its own opponents to user:// and passes them through
 # pve_encounters_path, while PveRules draws them. Covers the opponent catalogue and its failures,
 # the claim store, creating and joining, set_difficulty and set_team, start, disconnects, results

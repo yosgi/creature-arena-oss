@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Rules of the random challenges (docs/v6_contract.md, section 2): content of pve_encounters.json,
+# Rules of the random challenges (docs/progression.md): content of pve_encounters.json,
 # run_seed, pick (deterministic, avoids repeats, weighted), quality sums and seat bonuses. Every
 # encounter must build a battle without match_issues.
 #   godot --headless --path . -s res://tests/progress/test_pve_rules.gd

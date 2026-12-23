@@ -1,7 +1,7 @@
 extends SceneTree
 # suite: needs-art
 
-# The solo hub in both languages (docs/v6_contract.md, section 6): layout, egg progress and odds,
+# The solo hub in both languages (docs/progression.md): layout, egg progress and odds,
 # difficulty choice, preview, starting, resuming and abandoning a challenge, SoloSession.setup_pve
 # and its result banner, dex, team page, save export and import, save failures and read-only tabs.
 # At 720x1280 the difficulty controls stay visible, nothing overflows and text is at least 20.

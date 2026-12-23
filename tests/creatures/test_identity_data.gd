@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Validates data/identity (docs/v7_unite_contract.md, section 8). Structural checks (role, sources,
+# Validates data/identity (docs/identities.md). Structural checks (role, sources,
 # stance, limits, references, merge issues) cover every form. With STRICT every expected form must
 # also have audit.implemented; without it unfinished forms are only counted.
 #   godot --headless --path . -s res://tests/creatures/test_identity_data.gd

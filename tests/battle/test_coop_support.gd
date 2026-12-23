@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Support in the deciding co-op duel (docs/coop_duel_adventure.md):
+# Support in the deciding co-op duel (docs/coop.md):
 # - core: guests are not members of the seat, support costs the supporter's own balls, is refused
 #   when a partner is out, cooling down, fainted or too expensive, and a guest is never promoted;
 # - determinism: client and server fingerprints agree when support lands on the same tick;

@@ -187,7 +187,7 @@ func _test_real_coop(srv) -> void:
 	await _wait(func() -> bool: return h.closed, 2.0)
 
 
-# A locally run lane end to end (docs/coop_local_lanes.md): the capable client steps it, reports
+# A locally run lane end to end (docs/coop.md): the capable client steps it, reports
 # progress and plays with ticks; the server replays every tick, stays in sync and acknowledges the
 # plays. The teammate without the capability receives snapshots as usual.
 func _test_real_coop_local(srv) -> void:

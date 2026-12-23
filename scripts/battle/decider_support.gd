@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Support in a co-op decider duel: the eliminated trainer sends shields or guest partners to the survivor, paid from their
-# own pokeballs (docs/coop_duel_adventure.md). State lives in sim.guests and sim.support.
+# own pokeballs (docs/coop.md). State lives in sim.guests and sim.support.
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 const TIME_EPSILON := 0.000001

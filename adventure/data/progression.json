@@ -1,5 +1,5 @@
 {
-  "_comment": "冒险的成长节奏（growth.py 读取）。level_cap：按已获徽章数的等级上限，下标 = 徽章数，超出表尾按最后一档；champion 是四天王通关后的上限。evolution：已有家族沿用 default，新家族在 families 里按基础形态的物种键单独配置。stat_growth：属性倍率 = 1 + step×(min(等级,until)-1) + late_step×max(0,等级-until)，加成不超过 max_bonus。legend_tiers：传说按徽章档位换等级，[最少徽章数, 等级]，取满足条件的最后一档；没列出的传说用地点本身的等级。见 docs/content_expansion_plan.md 第 4.1、4.3 节。",
+  "_comment": "冒险的成长节奏（growth.py 读取）。level_cap：按已获徽章数的等级上限，下标 = 徽章数，超出表尾按最后一档；champion 是四天王通关后的上限。evolution：已有家族沿用 default，新家族在 families 里按基础形态的物种键单独配置。stat_growth：属性倍率 = 1 + step×(min(等级,until)-1) + late_step×max(0,等级-until)，加成不超过 max_bonus。legend_tiers：传说按徽章档位换等级，[最少徽章数, 等级]，取满足条件的最后一档；没列出的传说用地点本身的等级。",
   "level_cap": {
     "by_badges": [10, 10, 13, 16, 18, 20, 23, 26, 29],
     "champion": 30

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Egg and hatching rules as pure logic (docs/egg_hatching_progression.md). Functions only change the save dictionary they are
+# Egg and hatching rules as pure logic (docs/progression.md). Functions only change the save dictionary they are
 # given, normally the copy inside save_store.transact, and never touch storage.
 # - Reward source ids are unique per battle: solo pve:<run_id>, co-op coop:<battle_id>. The older stage:<id>:first_clear and
 # daily:<date>:<slot> remain as history only and give no new rewards.

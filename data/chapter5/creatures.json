@@ -1192,7 +1192,7 @@
     "ch5_roaring_thunder": "spikes"
   },
   "sources": {
-    "species": "docs/content_expansion_plan.md §3 M5",
+    "species": "original designs of this project",
     "sprites": "adventure/tools/art_gen/chapter5.py"
   }
 }

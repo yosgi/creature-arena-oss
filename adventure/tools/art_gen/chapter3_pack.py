@@ -246,7 +246,7 @@ def build():
     pack = dict(content_version='2026-12-17-chapter3-creatures', default_unlocks=[], forms=forms,
                 creatures=creatures, moves=moves, loadouts=loadouts, partner_forms=partner_forms,
                 egg_tiers=EGG_TIERS, pve_pools=EGG_TIERS, ultimate_profiles=ultimate,
-                sources=dict(species='docs/content_expansion_plan.md §3 M3',
+                sources=dict(species='original designs of this project',
                              sprites='adventure/tools/art_gen/chapter3.py'))
     return pack
 

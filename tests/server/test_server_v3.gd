@@ -1,6 +1,6 @@
 extends "res://tests/server/test_server_rooms.gd"
 
-# Room protocol end to end (docs/progression_2v2_contract.md, sections 3 and 4): 2v2 with four
+# Room protocol end to end (docs/rooms_and_protocol.md): 2v2 with four
 # clients, private hands and events, disconnects and forfeits, resume tickets (rotation, expiry,
 # revocation), unknown rooms after a restart, and draining before a deployment. Drain requests are
 # signed with a temporary ed25519 key; tools/ci/drain_server.sh runs against a local instance on

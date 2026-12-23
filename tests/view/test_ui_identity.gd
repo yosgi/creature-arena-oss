@@ -1,6 +1,6 @@
 extends SceneTree
 
-# How identities look and sound (docs/v7_unite_contract.md, sections 5 and 6): role badges in HUD,
+# How identities look and sound (docs/identities.md): role badges in HUD,
 # team picker and dex; the dex shows the role name but no design text or raw key; derived moves
 # (<move>@<form>) use their base move's name and effects; every effect type of identity_proc has a
 # fallback visual with full and reduced effects; zones, counters, knockback and blink; sounds from

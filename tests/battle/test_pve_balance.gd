@@ -10,7 +10,7 @@ extends SceneTree
 #   Options: -- --seeds=N  --seed-base=N (default 7000)  --file=<json path>  --mode=solo|coop|both
 #   --only=<id,id,...>  --difficulty=<id>  --generated (random opponents instead of each template)
 # Assertions are sanity checks: PveRules.validate accepts the data and every match ends. Missing a
-# target from docs/pve_encounters.md only prints WARN, because tuning moves the numbers.
+# target only prints WARN, because tuning moves the numbers.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const PveRules := preload("res://scripts/progress/pve_rules.gd")
