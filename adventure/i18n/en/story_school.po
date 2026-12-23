@@ -564,6 +564,10 @@ msgid "最后"
 msgstr "Last"
 
 #: web/school.js
+msgid "8 + 2 = ？"
+msgstr "8 + 2 = ?"
+
+#: web/school.js
 msgid "出去玩了，明天回来"
 msgstr "Out! Back tomorrow"
 

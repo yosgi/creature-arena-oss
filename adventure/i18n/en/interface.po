@@ -1129,7 +1129,7 @@ msgstr "Finished {count} {count|battle|battles} together"
 
 #: web/game/companions.js
 msgid "栗子搬进了阿枫的小院。"
-msgstr "Chestnut moved into Rowan's little yard."
+msgstr "Chestnut moved into Rufus's little yard."
 
 #: web/game/companions.js
 msgid "栗子跟着{name}出发了。"

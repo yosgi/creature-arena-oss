@@ -3,6 +3,7 @@
 Rules, saves and stories work with the text as it was written. Only the last step before sending
 passes through render(), so nothing in the game can depend on a translation.
 """
+import csv
 from functools import lru_cache
 import json
 from pathlib import Path
@@ -79,6 +80,15 @@ def read(language):
             for path in sorted((FOLDER/language).glob('*.po'))}
 
 
+def glossary(language):
+    """Rows of the agreed names: [{source, translation, note}]."""
+    path = FOLDER/language/'glossary.csv'
+    if not path.is_file():
+        return []
+    with path.open(encoding='utf-8', newline='') as rows:
+        return list(csv.DictReader(rows))
+
+
 # The end of a sentence, with the quotation mark that closes it.
 SENTENCE = re.compile('(?<=[。！？…])(?![。！？…」])|(?<=」)')
 
@@ -146,13 +156,19 @@ class Catalog:
         out, at = [], 0
         while at < len(rows):
             for end in range(len(rows), at, -1):
-                found = self.find(''.join(rows[at:end])) if (at, end) != (0, len(rows)) else None
+                run = ''.join(rows[at:end])
+                found = (self.find(run) or self.quoted(run)) if (at, end) != (0, len(rows)) else None
                 if found or end == at+1:
                     line = None if found or len(rows) == 1 else recognise(rows[at])
                     out.append(found or (self.line(line) if line else rows[at]))
                     at = end
                     break
         return joined(out)
+
+    def quoted(self, text):
+        """'On the back it says: 「…」' when both parts are known, otherwise None."""
+        said = speech(text)
+        return self.piece(text) if said and all(self.find(part) for part in said) else None
 
     def pieces(self, text, values=None, context=''):
         return ''.join(part if at % 2 else self.piece(part, values, context) if part else ''
@@ -227,7 +243,10 @@ PLAIN = frozenset({int, float, bool})
 def catalog(language):
     settings = languages()[language]
     entries = [e for rows in read(language).values() for e in rows]
-    names = battle_names(settings['battle']) if language != SOURCE else {}
+    # The people and places of the story come before a creature or move that shares their name.
+    names = {'glossary': {row['source']: row['translation'] for row in glossary(language)}}
+    if language != SOURCE:
+        names.update(battle_names(settings['battle']))
     return Catalog(language, entries, names, settings.get('plural', 'other'))
 
 

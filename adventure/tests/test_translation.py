@@ -145,6 +145,15 @@ class Lines(unittest.TestCase):
         self.assertEqual(c.render(say('{n}只', n=3)), '3只')
         self.assertEqual(c.render(say('{lost}只')), '{lost}只')
 
+    def test_a_name_of_the_story_wins_over_a_battle_name(self):
+        c = Catalog('en', [], {'glossary': {'苔衣': 'Mossie'}, 'move': {'苔衣': 'Moss Mantle'}}, 'one')
+        self.assertEqual(c.render('苔衣'), 'Mossie')
+
+    def test_a_quotation_followed_by_another_sentence(self):
+        c = catalogue(**{'信上写着': 'It says', '早。': 'Morning.', '原件不在。': 'The original is gone.',
+                         '{speaker}：「{words}」': '{speaker}: “{words}”'})
+        self.assertEqual(c.render('信上写着：「早。」原件不在。'), 'It says: “Morning.” The original is gone.')
+
     def test_dialogue_and_joined_texts(self):
         c = catalogue(**{'{speaker}：「{words}」': '{speaker}: “{words}”', '「{words}」': '“{words}”',
                          '海音': 'Marina', '早。': 'Morning.', '来。': 'Come.'})

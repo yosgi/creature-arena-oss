@@ -395,7 +395,7 @@ class LakeStory:
 # Character cards (format in people.py).
 CARDS = {
     'suicune': dict(name='水君', look='suicune', zone=LAKE, line='（意念）湖会记得你们今天做的事。', moments=[
-        (FIRST, '一招就把我们打退，踏着湖面回了湖心。'),
+        (FIRST, '电龙赶来帮忙，我们一起击退了它。它踏着湖面回了湖心。'),
         ('seen:'+LEGEND, '胜利', '在湖心小岛上，听完了我们的回答。'),
         ('seen:caught:'+LEGEND, '愿意和我们一起走了。'),
     ]),

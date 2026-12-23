@@ -195,7 +195,7 @@ function yard(A,c,objects,S,view,pos,t,ids) {
     const a=markAge(S.marks,'bell',t), own=scene?.kind==='ring'&&s>1.7?s-1.7:99, k=Math.min(a,own)
     bell(A,c,bx,by,k<4?Math.sin(k*8)*.42*Math.exp(-k*.7):0)
     if(k<3&&(own<99||S.marks?.bell?.[1])) rings(c,bx,by-36,k,'#ffe08a')
-    else if(a<1.6) label(c,'……',bx,by-58,9,'#dfe6ee',1.6-a)
+    else if(a<1.6) label(c,tr('……'),bx,by-58,9,'#dfe6ee',1.6-a)
   }])
   if(near(sx,sy)) objects.push([sy,()=>{
     const a=markAge(S.marks,'swing',t)
@@ -283,7 +283,7 @@ export function room(A) {
     }
     const board=(x,y,w,h)=>{ r(x-3,y-3,w+6,h+6,INK);r(x-2,y-2,w+4,h+4,'#a77f55');r(x,y,w,h,'#2f5a4c');for(let k=0;k<7;k++) r(x+rnd(k+x)*w*.8,y+rnd(k+x+3)*h*.8,w*.18,3,'#ffffff0c');r(x-2,y+h+2,w+4,2,'#dcc291') }
     board(13*T,6*T+8,4.6*T,24);board(BOARD[0],BOARD[1],101,26)
-    c.fillStyle='#e9f1e4cc';c.font='7px "PingFang SC",system-ui';c.textAlign='left';c.fillText('8 + 2 = ？',13*T+7,6*T+19);o(13*T+88,6*T+18,5,5,'#e9f1e455');r(13*T+86,6*T+16,1,1,'#2f5a4c');r(13*T+90,6*T+16,1,1,'#2f5a4c')
+    c.fillStyle='#e9f1e4cc';c.font='7px "PingFang SC",system-ui';c.textAlign='left';c.fillText(tr('8 + 2 = ？'),13*T+7,6*T+19);o(13*T+88,6*T+18,5,5,'#e9f1e455');r(13*T+86,6*T+16,1,1,'#2f5a4c');r(13*T+90,6*T+16,1,1,'#2f5a4c')
     // Hall: shoe lockers, collapsed stairs, a fallen beam.
     r(T,8*T-6,T+4,5*T+8,INK);for(let j=0;j<7;j++) { r(T+2,8*T-4+j*18,T,16,'#9c7450');r(T+4,8*T-1+j*18,9,11,'#3b2a34');r(T+15,8*T-1+j*18,9,11,'#3b2a34') } r(T+15,12*T+10,9,4,'#d6a4ff')
     for(let j=0;j<8;j++) { r(7*T,8*T+j*9,2*T,8,INK);if(j>2) r(7*T+2,8*T+j*9,2*T-4,6,j%2?'#a77f55':'#b98d60') } l(7*T+1,8*T-4,7*T+1,11*T,'#e0b57c',3);l(7*T,8*T+18,9*T-2,8*T+6,'#7a5a42',5);l(7*T+6,8*T+22,8*T+16,8*T+27,'#8c6a4d',4)
@@ -561,8 +561,8 @@ export function overlay(A,c,s,me,view,pos,t,indoors,mate) {
   if(!word) return
   const fade=Math.sin(clamp((beat-n*1.15)/1.15)*Math.PI)*(n===3?1.6:1)
   const [x,y]=indoors?S.open?[CHAIR[0],CHAIR[1]-44]:[37.5*T,5*T]:ten?[TREE[0]*T+12,TREE[1]*T-26]:[DOOR[0]*T+12+(n-1)*22,DOOR[1]*T-96]
-  if(!indoors||S.open||x<view.x+view.w-8) label(c,word+(n===3?'':'……'),x+(indoors?(n-1)*16:0),Math.max(y,view.y+30)-(beat%1.15)*5,n===3?18:10+lamps*1.4,n===3?'#ffe27a':'#efe6ff',fade)
-  else label(c,word+'……',view.x+view.w-22,clamp(y,view.y+30,view.y+view.h-30),8+lamps*1.6,'#efe6ff',fade*.8)
+  if(!indoors||S.open||x<view.x+view.w-8) label(c,word+(n===3?'':tr('……')),x+(indoors?(n-1)*16:0),Math.max(y,view.y+30)-(beat%1.15)*5,n===3?18:10+lamps*1.4,n===3?'#ffe27a':'#efe6ff',fade)
+  else label(c,word+tr('……'),view.x+view.w-22,clamp(y,view.y+30,view.y+view.h-30),8+lamps*1.6,'#efe6ff',fade*.8)
 }
 // While someone stares at the portrait, the lead partner helps from the other side; afterwards it
 // walks back.

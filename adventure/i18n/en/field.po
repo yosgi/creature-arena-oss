@@ -3,6 +3,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
+#. between the parts of a list
+#: server/i18n/catalog.py
+msgid "，"
+msgstr ", "
+
 #. something said
 #: server/i18n/catalog.py
 msgid "「{words}」"
@@ -111,7 +116,7 @@ msgstr "Reed"
 
 #: server/creatures/roster.py
 msgid "诗涵"
-msgstr "Ivy"
+msgstr "Hattie"
 
 #: server/creatures/roster.py
 msgid "雨桐"

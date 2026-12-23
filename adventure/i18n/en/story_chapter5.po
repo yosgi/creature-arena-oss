@@ -136,7 +136,7 @@ msgstr "Your rival comes back from the lab, glances at the cage tag and the leg 
 
 #: server/stories/chapter5.py
 msgid "失踪的事你查完了？我这边也是：我在主楼和档案室转了一圈，联盟拨过钱，做过伙伴的实验，后来贴了封条，细节都被撕掉了。两边对上了——去营地告诉小满吧。"
-msgstr "Finished with the missing ones? I'm done with my side too. I had a look round the main building and the archive. The League paid for it. They experimented on Pokémon, then sealed the place up and tore out the details. It all fits together. Let's go to the camp and tell Poppy."
+msgstr "Finished with the missing ones? I'm done with my side too. I had a look round the main building and the archive. The League paid for it. They experimented on Pokémon, then sealed the place up and tore out the details. It all fits together. Let's go to the camp and tell Dilly."
 
 #: server/stories/chapter5.py
 msgid "（这一章的线索只记在自己的笔记里，没法通过手记分享给好友。）"
@@ -144,7 +144,7 @@ msgstr "(The clues in this chapter are only in your own notes. You can't share t
 
 #: server/stories/chapter5.py
 msgid "峡谷背风处搭着归巢会的临时营地。小满抱着布包坐在火边，布包里是那颗一直没孵出来的蛋。"
-msgstr "The Homing Club has set up camp in a corner of the gorge, out of the wind. Poppy sits by the fire with a cloth bundle in her arms. Inside is the egg that still hasn't hatched."
+msgstr "The Homing Club has set up camp in a corner of the gorge, out of the wind. Dilly sits by the fire with a cloth bundle in her arms. Inside is the egg that still hasn't hatched."
 
 #: server/stories/chapter5.py
 msgid "「名册上有好几个孩子，送去复查以后就再也没回来。」她说，「我们一路找到了这里。」"
@@ -168,11 +168,11 @@ msgstr "Trail B (the experiment): you {b} / 3, your friend {fb} / 3"
 
 #: server/stories/chapter5.py
 msgid "两条线都查完了。小满看着你，等你开口。"
-msgstr "Both trails are complete. Poppy looks at you and waits for you to speak."
+msgstr "Both trails are complete. Dilly looks at you and waits for you to speak."
 
 #: server/stories/chapter5.py
 msgid "把查到的事告诉小满"
-msgstr "Tell Poppy what we found"
+msgstr "Tell Dilly what we found"
 
 #: server/stories/chapter5.py
 msgid "你刚说到研究所，营地外面突然乱成一团。你把研究所的资料塞进背包，先跑了出去——"
@@ -180,7 +180,7 @@ msgstr "You've only just mentioned the lab when everything outside the camp turn
 
 #: server/stories/chapter5.py
 msgid "等你回到火边，小满的布包空了。那颗蛋不见了。"
-msgstr "When you get back to the fire, Poppy's bundle is empty. The egg is gone."
+msgstr "When you get back to the fire, Dilly's bundle is empty. The egg is gone."
 
 #: server/stories/chapter5.py
 msgid "你刚说到研究所，营地外面突然乱成一团。{who}一把抱起研究所的资料，头也不回地跑了。"
@@ -188,19 +188,19 @@ msgstr "You've only just mentioned the lab when everything outside the camp turn
 
 #: server/stories/chapter5.py
 msgid "等你回过神来，小满的布包空了。那颗蛋不见了。"
-msgstr "By the time you've gathered your wits, Poppy's bundle is empty. The egg is gone."
+msgstr "By the time you've gathered your wits, Dilly's bundle is empty. The egg is gone."
 
 #: server/stories/chapter5.py
 msgid "基地出事：你带走了研究所的资料，混乱里小满的蛋被人带走了。"
-msgstr "Trouble at the camp: you got away with the papers from the lab, but in the confusion someone took Poppy's egg."
+msgstr "Trouble at the camp: you got away with the papers from the lab, but in the confusion someone took Dilly's egg."
 
 #: server/stories/chapter5.py
 msgid "基地出事：{who}带走了研究所的资料，混乱里小满的蛋被人带走了。"
-msgstr "Trouble at the camp: your {who} got away with the papers from the lab, but in the confusion someone took Poppy's egg."
+msgstr "Trouble at the camp: your {who} got away with the papers from the lab, but in the confusion someone took Dilly's egg."
 
 #: server/stories/chapter5.py
 msgid "营地的火已经灭了。小满抱着空布包坐在原地，一句话也没说。"
-msgstr "The campfire has gone out. Poppy is still sitting there with the empty bundle in her arms. She doesn't say a word."
+msgstr "The campfire has gone out. Dilly is still sitting there with the empty bundle in her arms. She doesn't say a word."
 
 #: server/stories/chapter5.py
 msgid "地上留着几个陌生的脚印，往峡谷外面去了。"
@@ -396,6 +396,11 @@ msgstr "My Dodrio has three opinions. Want to come and see who's in charge today
 #: server/stories/chapter5.py
 msgid "劲敌"
 msgstr "rival"
+
+#: server/stories/chapter5.py
+msgctxt "inside a sentence"
+msgid "好友"
+msgstr "friend"
 
 #: server/stories/chapter5.py
 msgid "拉下总闸"

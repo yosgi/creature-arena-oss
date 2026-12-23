@@ -331,8 +331,8 @@ msgid "雨停了，水君离开了湖心。"
 msgstr "The rain stopped, and Suicune left the lake."
 
 #: server/stories/lake.py
-msgid "一招就把我们打退，踏着湖面回了湖心。"
-msgstr "Drove us back with a single move, then walked off over the water to the middle of the lake."
+msgid "电龙赶来帮忙，我们一起击退了它。它踏着湖面回了湖心。"
+msgstr "Ampharos came to help, and together we drove it back. It walked off over the water to the middle of the lake."
 
 #: server/stories/lake.py
 msgid "在湖心小岛上，听完了我们的回答。"

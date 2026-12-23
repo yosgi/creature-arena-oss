@@ -71,7 +71,7 @@ msgstr "Wait, look. Not even its ears moved."
 #. said by A
 #: server/stories/tide.py
 msgid "馆主海音天天在水边，她肯定知道怎么回事。"
-msgstr "Marina, the gym leader, is by the water every day. She must know what's going on."
+msgstr "Coraline, the gym leader, is by the water every day. She must know what's going on."
 
 #. said by B
 #: server/stories/tide.py
@@ -91,7 +91,7 @@ msgstr "Our first one! I told you we'd get it today!"
 #. said by B
 #: server/stories/tide.py
 msgid "海音馆主，灯塔下面那只电龙……它在等谁呀？"
-msgstr "Marina, that Ampharos under the lighthouse... who is it waiting for?"
+msgstr "Coraline, that Ampharos under the lighthouse... who is it waiting for?"
 
 #. said by 海音
 #: server/stories/tide.py
@@ -176,7 +176,7 @@ msgstr "Hero B"
 
 #: server/stories/tide.py
 msgid "海音说：电龙的训练家一周前出海，至今没有回来。"
-msgstr "Marina says Ampharos's trainer put out to sea a week ago and still hasn't come back."
+msgstr "Coraline says Ampharos's trainer put out to sea a week ago and still hasn't come back."
 
 #: server/stories/tide.py
 msgid "小穗说，卡比兽挡住了去牧场送面粉的道路。"
@@ -340,15 +340,15 @@ msgstr "Ampharos is eating bread by the lighthouse. Uncle Joe is still nearby."
 
 #: server/stories/tide.py
 msgid "去问海音"
-msgstr "Ask Marina"
+msgstr "Ask Coraline"
 
 #: server/stories/tide.py
 msgid "海音已经与你们交过手。去道馆问问电龙的事情吧。"
-msgstr "You've battled Marina already. Go to the gym and ask her about Ampharos."
+msgstr "You've battled Coraline already. Go to the gym and ask her about Ampharos."
 
 #: server/stories/tide.py
 msgid "电龙一直望着海面。海音或许知道它在等谁。"
-msgstr "Ampharos keeps watching the sea. Marina may know who it's waiting for."
+msgstr "Ampharos keeps watching the sea. Coraline may know who it's waiting for."
 
 #: server/stories/tide.py
 msgid "背包中的蜂蜜面包：{n} / 3"
@@ -489,7 +489,7 @@ msgstr "Heard the bamboo flute, had a good stretch and moved aside by itself."
 
 #: server/stories/tide.py
 msgid "馆主海音"
-msgstr "Marina, the gym leader"
+msgstr "Coraline, the gym leader"
 
 #: server/stories/tide.py
 msgid "你们想问灯塔下的电龙吧？"

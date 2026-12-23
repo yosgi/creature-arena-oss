@@ -5,7 +5,7 @@ msgstr ""
 
 #: server/stories/fog.py
 msgid "槐叔"
-msgstr "Uncle Ash"
+msgstr "Uncle Linden"
 
 #. said by A
 #: server/stories/fog.py
@@ -401,8 +401,8 @@ msgid "陷在浅沟里的雾面狐，把它救出来"
 msgstr "Hazefox, stuck in the ditch: get it out"
 
 #: server/stories/fog.py
-msgid "，向它挑战"
-msgstr ": challenge it"
+msgid "守在林子中央的双弹瓦斯，向它挑战"
+msgstr "Weezing, on guard in the middle of the wood: challenge it"
 
 #: server/stories/fog.py
 msgid "桥边，等同伴过来"

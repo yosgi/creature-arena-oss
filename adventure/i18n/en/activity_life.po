@@ -5,7 +5,7 @@ msgstr ""
 
 #: server/activities/life.py
 msgid "阿澄"
-msgstr "Dot"
+msgstr "Pippa"
 
 #: server/activities/life.py
 msgid "我在照相馆右边那棵树上系了条丝带。穿过去就到星落湖南岸了。"
@@ -97,7 +97,7 @@ msgstr "When the ship went down, that bronze bell rang one last time."
 
 #: server/activities/life.py
 msgid "石伯"
-msgstr "Grandpa Flint"
+msgstr "Grandpa Granite"
 
 #: server/activities/life.py
 msgid "避难所正南有块大石头。等夜里矿石发光，顺着石缝能走到海边。"
@@ -141,7 +141,7 @@ msgstr "Bobby"
 
 #: server/activities/life.py
 msgid "欢迎！阿澄在外面呢，球找我拿。"
-msgstr "Welcome! Dot's outside. If you want Poké Balls, ask me."
+msgstr "Welcome! Pippa's outside. If you want Poké Balls, ask me."
 
 #: server/activities/life.py
 msgid "每一颗我都擦过，丢出去可漂亮了。"
@@ -149,7 +149,7 @@ msgstr "I polish every single one. They look great in the air."
 
 #: server/activities/life.py
 msgid "小影"
-msgstr "Shelly"
+msgstr "Posy"
 
 #: server/activities/life.py
 msgid "请进！看中哪件，随便试。"

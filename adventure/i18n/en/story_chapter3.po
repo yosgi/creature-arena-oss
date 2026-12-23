@@ -294,7 +294,7 @@ msgstr "Footsteps on stone are honest. I can hear exactly where your weight is."
 
 #: server/stories/chapter3.py
 msgid "岑石"
-msgstr "Cliff"
+msgstr "Craig"
 
 #: server/stories/chapter3.py
 msgid "馆主说我太急。你数到三我再出手……一、二，三！"
@@ -320,7 +320,7 @@ msgstr "Mind the seedlings, I've only just replanted them! If you lose a battle 
 
 #: server/stories/chapter3.py
 msgid "柚枝"
-msgstr "Olivia"
+msgstr "Clemmie"
 
 #: server/stories/chapter3.py
 msgid "我每天记下伙伴肯不肯上场。今天它在本子上盖了三个爪印。"
@@ -379,8 +379,8 @@ msgid "念出三段碑文"
 msgstr "Read out the inscriptions"
 
 #: server/stories/chapter3.py
-msgid "碑文 "
-msgstr "Inscriptions "
+msgid "碑文 {found} / {all}"
+msgstr "Inscriptions {found} / {all}"
 
 #: server/stories/chapter3.py
 msgid "石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。"

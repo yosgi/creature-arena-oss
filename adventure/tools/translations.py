@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT/'server'))
 
 from js_text import strings  # noqa: E402
 from i18n import po  # noqa: E402
-from i18n.catalog import FOLDER, PAGE_KINDS, SOURCE, battle_names, languages, read  # noqa: E402
+from i18n.catalog import FOLDER, PAGE_KINDS, SOURCE, battle_names, glossary, languages, read  # noqa: E402
 from i18n.lines import BREAK, CJK, FIELD, speech  # noqa: E402
 
 HAN = re.compile('[\u3400-\u9fff]')
@@ -30,7 +30,7 @@ WORD = re.compile('[^\\W\\d_]{2}')
 # Marks a line whose Chinese is an id or never reaches a player.
 SKIP = 'i18n: skip'
 # Written by the catalogue itself, not found in any source file.
-FIXED = {'、': 'between the items of a list', '「{words}」': 'something said',
+FIXED = {'、': 'between the items of a list', '，': 'between the parts of a list', '「{words}」': 'something said',
          '{speaker}：「{words}」': 'something said by someone'}
 DATA_FILES = ('data/field_skills.json', 'data/progression.json')
 # Where a text may be continued with +: after a line or a sentence.
@@ -403,14 +403,6 @@ def mistakes(entry):
         yield 'has a placeholder that cannot be read: '+entry.translation
     if re.search('[\n\u3000]', entry.translation):
         yield 'must be translated as one line'
-
-
-def glossary(language):
-    path = FOLDER/language/'glossary.csv'
-    if not path.is_file():
-        return []
-    with path.open(encoding='utf-8', newline='') as rows:
-        return list(csv.DictReader(rows))
 
 
 def glossary_mistakes(language, files):

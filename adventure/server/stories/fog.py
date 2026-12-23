@@ -458,7 +458,7 @@ class FogStory:
                 PRINTS[0]: '水边的脚印，沿着它找雾面狐', PRINTS[1]: '下游的脚印，沿着它找雾面狐',
                 DITCH: '陷在浅沟里的雾面狐，把它救出来'}.get(key, s['name'])
         if key == LEAD and self.fog_route() == STRAIGHT:
-            name += '，向它挑战'
+            name = '守在林子中央的双弹瓦斯，向它挑战'
         if key == BRIDGE:
             name = ('桥边，等同伴过来' if THIN not in self.flags else '桥边，把雾面狐带给栖婆婆' if FOX in self.flags
                     else '桥边，和同伴商量走哪条路')

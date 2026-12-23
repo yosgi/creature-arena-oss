@@ -18,7 +18,7 @@ msgstr "Right"
 
 #: server/activities/gyms.py server/stories/chapter2.py server/stories/home_gyms.py server/stories/tide.py
 msgid "海音"
-msgstr "Marina"
+msgstr "Coraline"
 
 #: server/activities/gyms.py server/field/challenges.py server/stories/lake.py server/stories/tide.py
 msgid "胜利"
@@ -300,7 +300,7 @@ msgstr "Team changed. {mon} goes first."
 msgid "同伴"
 msgstr "your friend"
 
-#: server/field/party.py server/stories/chapter5.py server/stories/maple_town.py
+#: server/field/party.py server/stories/maple_town.py
 msgid "好友"
 msgstr "Friend"
 
@@ -370,7 +370,7 @@ msgstr "The old photo under the blanket"
 
 #: server/stories/chapter1.py server/stories/chapter5.py
 msgid "小满"
-msgstr "Poppy"
+msgstr "Dilly"
 
 #: server/stories/chapter2.py server/stories/meadow.py
 msgid "蜂蜜面包 ×1"

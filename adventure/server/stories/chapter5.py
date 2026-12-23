@@ -362,7 +362,7 @@ class ChapterFive:
                     form=form, level=0)
 
     def ch5_rival_word(self):
-        return '劲敌' if self.solo else '好友'
+        return '劲敌' if self.solo else say('好友', 'inside a sentence')
 
     def ch5_word(self, text):
         """The word "friend" in dialogues; in solo play it is the AI rival."""

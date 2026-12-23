@@ -486,8 +486,11 @@ class Race(Play):
         if q not in self.order:
             return say('{name}还在跟蝴蝶说话呢。大家等它聊完，给了它最长的一次掌声。', name=q['name'])
         n = self.order.index(q)
-        return q['name']+('第一个冲过终点！它绕回来，先来找你。' if n == 0 else
-                          '第二个到，头上还顶着一朵小花。' if n == 1 else '不着急，一路看够了风景，领到了「跑得最开心」的彩带。')
+        if n == 0:
+            return say('{name}第一个冲过终点！它绕回来，先来找你。', name=q['name'])
+        if n == 1:
+            return say('{name}第二个到，头上还顶着一朵小花。', name=q['name'])
+        return say('{name}不着急，一路看够了风景，领到了「跑得最开心」的彩带。', name=q['name'])
 
     def bar(self, i):
         q = next((q for q in self.runners if q['seat'] == i), None)

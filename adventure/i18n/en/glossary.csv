@@ -1,15 +1,15 @@
 source,translation,note
 乔叔,Uncle Joe,"Keeper of the lighthouse in Tide Town. Old, kind, talks a lot."
-海音,Marina,"Leader of the Tide Gym. Calm, reads the water."
+海音,Coraline,"Leader of the Tide Gym. Calm, reads the water."
 小穗,Millie,"Young flour carrier from the windmill. Excited, repeats herself."
-阿澄,Dot,Helpful child outside the shops in Tide Town.
+阿澄,Pippa,Helpful child outside the shops in Tide Town.
 弥生,Flora,Runs the Old Photo Studio.
 老汀,Old Barney,Old angler.
 麦子,Ollie,Bakery and mill.
 青禾,Olive,Herbalist.
-石伯,Grandpa Flint,Old miner.
+石伯,Grandpa Granite,Old miner.
 豆丁,Bobby,"Shop assistant, sells Poké Balls."
-小影,Shelly,"Shop assistant, sells clothes."
+小影,Posy,"Shop assistant, sells clothes."
 鱼丸,Finley,"Shop assistant, tackle shop."
 面团,Biscuit,"Shop assistant, bakery."
 薄荷,Minty,"Shop assistant, herbalist."
@@ -21,7 +21,7 @@ source,translation,note
 砾子,Pebble,Trainer.
 小岚,Skye,Trainer.
 汐汐,Brooke,Trainer at the Tide Gym.
-禾声,Harmony,Trainer at the Pasture Wind Gym.
+禾声,Cadence,Trainer at the Pasture Wind Gym.
 小蓬,Tuft,Trainer at the Pasture Wind Gym.
 米栗,Pip,Trainer at the Maple Bridge gym.
 栖舟,Rowena,Trainer at the Maple Bridge gym.
@@ -33,10 +33,10 @@ source,translation,note
 小芒,Mango,"Jingle's partner, kinder than he is."
 小卷,Curly,The lamb (Mareep) that won't wake up.
 大麦,Barley,The sheepdog at the Ranch.
-白糖,Sugar,The smallest sheep at the Ranch.
+白糖,Sugar,An old ewe with bad legs at the Ranch.
 小豆,Bean,Little girl whose father is at sea.
-小满,Poppy,Little girl of the village in the mist.
-槐叔,Uncle Ash,Old man with glasses at the Homing Club in Mist Harbour.
+小满,Dilly,Little girl of the village in the mist.
+槐叔,Uncle Linden,Old man with glasses at the Homing Club in Mist Harbour.
 阿满,Manny,Shipwreck Bay.
 海生婶,Auntie Pearl,Shipwreck Bay.
 老船工,Old boatman,Shipwreck Bay.
@@ -48,16 +48,16 @@ source,translation,note
 绯婆婆,Granny Fei,Gives flowers in the village without shadows.
 阿禄,Lou,The village without shadows.
 阿谷,Gus,The village without shadows.
-阿枫,Rowan,Boy in Maple Bridge.
+阿枫,Rufus,Boy in Maple Bridge.
 栗子,Chestnut,A small partner in Maple Bridge.
 阿影,Shade,The Gengar that hides in the Old Schoolhouse.
 豆包,Bun,Millie's little brother.
 宿岩,Petros,Digs in the Halls Below the Sand. Leader of the Sandstone Gym.
 苔衣,Mossie,Forest keeper. Leader of the Deepwood Gym.
 砾青,Slater,"Trainer, Sandstone Gym."
-岑石,Cliff,"Trainer, Sandstone Gym."
+岑石,Craig,"Trainer, Sandstone Gym."
 苔米,Fern,"Trainer, Deepwood Gym."
-柚枝,Olivia,"Trainer, Deepwood Gym."
+柚枝,Clemmie,"Trainer, Deepwood Gym."
 栖婆婆,Granny Roost,Keeps the Poké Balls at the Homing Club in Mist Harbour.
 雾见,Vesper,Leader of the Mist Harbour Gym.
 乌白,Raven,"Trainer, Mist Harbour Gym."
@@ -70,7 +70,7 @@ source,translation,note
 旁白,Narrator,Shown without a name in dialogue.
 主角 A,Hero A,One of the two players in the opening.
 主角 B,Hero B,The other player in the opening.
-诗涵,Ivy,Default trainer name. At most 8 letters.
+诗涵,Hattie,Default trainer name. At most 8 letters.
 逸辰,Theo,Default trainer name. At most 8 letters.
 潮汐镇,Tide Town,
 风车草原,Windmill Meadow,
@@ -140,3 +140,30 @@ source,translation,note
 碎岩,Rock Smash,Official move name.
 怪力,,Strength (move) or Machamp (Pokémon). The context in the entry says which.
 渡水,Surf,Official move name.
+阿禾,Elsie,Girl who loved Chestnut and died three winters ago.
+阿岸,Keel,Old boatbuilder in Mist Harbour. Says little.
+小翎,Quill,Missing partner. The name on the leg ring at the Homing Club.
+林知夏,Linnea,Researcher at Dawnbud Labs. A woman.
+糖饼婆婆,Granny Sugarcake,Sells sugar cakes in Maple Bridge.
+绯姨,Auntie Fei,What the villagers call Granny Fei.
+绯,Fei,The name on the gravestone.
+黑衣人头目,Boss in black,
+小鲤鱼王,Little Magikarp,The smallest of the six.
+路过的旅人,Passing traveller,
+借住的旅人,Overnight traveller,The village without shadows.
+旅人,Traveller,
+屋里的人,Voice inside,Speaker behind a door.
+拉普拉斯渡口,Lapras Landing,Boardwalk where Lapras waits at Starfall Lake.
+西滩,West Beach,Shipwreck Bay.
+东岸,East Shore,Shipwreck Bay.
+断桅下,Broken Mast,Shipwreck Bay.
+松针小学,Pine School,Short to fit the painted sign.
+托球日,Ball Keeping Day,Custom of the Homing Club.
+归巢会,Homing Club,
+健康手环,health band,From Dawnbud Labs.
+脚环,leg ring,
+联盟,the League,
+沙岩徽章,Sandstone Badge,
+深林徽章,Deepwood Badge,
+雾港徽章,Mist Harbour Badge,
+峡谷徽章,Gorge Badge,

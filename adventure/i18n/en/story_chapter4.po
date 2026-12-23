@@ -33,7 +33,7 @@ msgstr "Granny Roost puts the Poké Balls back in your hand, one by one. “Nobo
 
 #: server/stories/chapter4.py
 msgid "会馆里坐着一位戴眼镜的老人，大家叫他槐叔。墙边的木柜里一格一格放着精灵球，每格都贴着名字，都是栖婆婆的字。"
-msgstr "An old man with glasses sits in the hall. Everyone calls him Uncle Ash. The wooden cabinet by the wall is full of Poké Balls, each in its own little compartment. The names on them are all in Granny Roost's handwriting."
+msgstr "An old man with glasses sits in the hall. Everyone calls him Uncle Linden. The wooden cabinet by the wall is full of Poké Balls, each in its own little compartment. The names on them are all in Granny Roost's handwriting."
 
 #: server/stories/chapter4.py
 msgid "「往后托球日由我来办。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」他往窗外看了一眼，「雾林南边的洼地来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」"
@@ -41,19 +41,19 @@ msgstr "“I'll look after Ball Keeping Day from now on. Leave your Poké Balls 
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，指给你看写着你名字的那一格，精灵球都在里面。"
-msgstr "Uncle Ash opens the ball keeper's register and shows you the compartment with your name on it. All your Poké Balls are inside."
+msgstr "Uncle Linden opens the ball keeper's register and shows you the compartment with your name on it. All your Poké Balls are inside."
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「雾林的小路通了。{starter}是自己要去的，你要好好夸夸它。」"
-msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “The path through the Mistwood is clear. {starter} went of its own accord, so give it plenty of praise.”"
+msgstr "Uncle Linden opens the ball keeper's register at the page with your name. “The path through the Mistwood is clear. {starter} went of its own accord, so give it plenty of praise.”"
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「剩下的瓦斯弹，会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」"
-msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “The club's partners will coax the rest of the Koffing away in time. {starter} was very brave.”"
+msgstr "Uncle Linden opens the ball keeper's register at the page with your name. “The club's partners will coax the rest of the Koffing away in time. {starter} was very brave.”"
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「不分胜负也好，大家都平平安安回来了。」"
-msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “Nobody won, and that's just fine. Everyone came home safe and sound.”"
+msgstr "Uncle Linden opens the ball keeper's register at the page with your name. “Nobody won, and that's just fine. Everyone came home safe and sound.”"
 
 #: server/stories/chapter4.py
 msgid "名册前面那些字，都是栖婆婆一笔一笔写的。"
@@ -489,8 +489,8 @@ msgid "两枚旧齿轮都找到了。修船坊的阿岸也许修得好。"
 msgstr "You've found both old gears. Maybe Keel at the boat workshop can mend them."
 
 #: server/stories/chapter4.py
-msgid "齿轮 "
-msgstr "Gears "
+msgid "齿轮 {found} / 2"
+msgstr "Gears {found} / 2"
 
 #: server/stories/chapter4.py
 msgid "钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。"

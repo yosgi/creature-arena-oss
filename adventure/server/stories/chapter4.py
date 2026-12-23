@@ -758,7 +758,7 @@ def clues(field, i, key, text, buttons, found):
     if all(gear in field.flags for gear in GEARS):
         return text+'\n两枚旧齿轮都找到了。修船坊的阿岸也许修得好。'
     if found:
-        return text+'　齿轮 '+str(found)+' / 2'
+        return text+say('　齿轮 {found} / 2', found=found)
     return text+'\n钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。'
 
 

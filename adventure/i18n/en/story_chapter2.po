@@ -9,7 +9,7 @@ msgstr "At the entrance to Persimmon Lane, the footsteps behind you stop. You lo
 
 #: server/stories/chapter2.py
 msgid "阿枫追了上来，扶着膝盖喘气"
-msgstr "Rowan catches up with you, hands on his knees, puffing"
+msgstr "Rufus catches up with you, hands on his knees, puffing"
 
 #. said by 阿枫追了上来，扶着膝盖喘气
 #: server/stories/chapter2.py
@@ -142,7 +142,7 @@ msgstr "A Lanewarden stands across the track. Behind it, three Alleyhound pups a
 
 #: server/stories/chapter2.py
 msgid "馆主海音翻开新一页潮汐表。「这次不发徽章啦。就当我们俩比比，谁的潮水更高。」"
-msgstr "Marina, the gym leader, turns to a new page of her tide tables. “No badge this time. Let's just see whose tide runs higher.”"
+msgstr "Coraline, the gym leader, turns to a new page of her tide tables. “No badge this time. Let's just see whose tide runs higher.”"
 
 #: server/stories/chapter2.py
 msgid "馆主铃野把风铃挂高了一格。「复赛不发徽章，只发零花钱。风大，站稳了！」"
@@ -162,7 +162,7 @@ msgstr "Lanewarden backs off, panting, and nudges its little ones back into the 
 
 #: server/stories/chapter2.py
 msgid "海音合上潮汐表"
-msgstr "Marina closes her tide tables"
+msgstr "Coraline closes her tide tables"
 
 #. said by 海音合上潮汐表
 #: server/stories/chapter2.py
@@ -204,7 +204,7 @@ msgstr "Pat your bag and ask it along"
 
 #: server/stories/chapter2.py
 msgid "陪它去看看阿枫家的院子"
-msgstr "Take it to see Rowan's yard"
+msgstr "Take it to see Rufus's yard"
 
 #: server/stories/chapter2.py
 msgid "读第一页"
@@ -228,7 +228,7 @@ msgstr "Chestnut set off with you. It won't go into a Poké Ball. It walks along
 
 #: server/stories/chapter2.py
 msgid "栗子搬进了阿枫家的院子。早上它还会去站台转一圈，转完就回家吃饭。"
-msgstr "Chestnut moved into Rowan's yard. In the mornings it still goes for a stroll round the platform, and then it comes home to eat."
+msgstr "Chestnut moved into Rufus's yard. In the mornings it still goes for a stroll round the platform, and then it comes home to eat."
 
 #: server/stories/chapter2.py
 msgid "读完了阿禾的最后一封信。「如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。」"

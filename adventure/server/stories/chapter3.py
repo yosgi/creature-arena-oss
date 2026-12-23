@@ -492,7 +492,7 @@ def clues(field, i, key, text, buttons, found):
         buttons.append(['help', '念出三段碑文'])
         return text
     if found:
-        return text+'　碑文 '+str(found)+' / '+str(len(GLYPHS))
+        return text+say('　碑文 {found} / {all}', found=found, all=len(GLYPHS))
     return text+'\n石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。'
 
 

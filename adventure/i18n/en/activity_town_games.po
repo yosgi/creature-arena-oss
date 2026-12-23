@@ -160,16 +160,16 @@ msgid "{name}还在跟蝴蝶说话呢。大家等它聊完，给了它最长的�
 msgstr "{name} is still chatting with a butterfly. Everyone waits for it to finish, then gives it the longest applause of the day."
 
 #: server/activities/town_games.py
-msgid "第一个冲过终点！它绕回来，先来找你。"
-msgstr " is first across the line! It turns round and comes straight back to you."
+msgid "{name}第一个冲过终点！它绕回来，先来找你。"
+msgstr "{name} is first across the line! It turns round and comes straight back to you."
 
 #: server/activities/town_games.py
-msgid "第二个到，头上还顶着一朵小花。"
-msgstr " comes in second, with a little flower on its head."
+msgid "{name}第二个到，头上还顶着一朵小花。"
+msgstr "{name} comes in second, with a little flower on its head."
 
 #: server/activities/town_games.py
-msgid "不着急，一路看够了风景，领到了「跑得最开心」的彩带。"
-msgstr " was in no hurry. It enjoyed the view all the way round and won the ribbon for “Happiest Runner”."
+msgid "{name}不着急，一路看够了风景，领到了「跑得最开心」的彩带。"
+msgstr "{name} was in no hurry. It enjoyed the view all the way round and won the ribbon for “Happiest Runner”."
 
 #: server/activities/town_games.py
 msgid "喊「{name}！」"
