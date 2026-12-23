@@ -100,7 +100,7 @@ class Walking:
         enough; boats still wait to be boarded. An exit counts once: people arrive on the exit
         that leads back, so they have to step away from it first.
         """
-        if z >= OUTDOORS or self.solo and i or self.offline[i]:
+        if z >= OUTDOORS or self.solo and i or self.offline[i] or self.now < self.back_until[i]:
             return None
         near = min((g for g in GATES[z] if g['kind'] == 'gate' and not g['ferry']),
                    key=lambda g: math.dist(center(g['x'], g['y']), pos), default=None)

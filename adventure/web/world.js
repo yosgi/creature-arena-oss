@@ -678,19 +678,31 @@ export function drawView(c,s,me,w,h,t,cam) {
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
-        // When the two stand close, 2P's hint moves up a line.
-        const other=pos[1-i], close=tag==='2P' && co?.prompts?.[1-i] && other && Math.abs(other[0]-a)<80 && Math.abs(other[1]-b)<30
-        actions.drawOverhead(c,act,a,b-(tag?50:38)-(close?17:0)-up,tag==='2P'?'#9beaff':'#ffe58a',document.documentElement.classList.contains('tv')?12:9)
+        const big=document.documentElement.classList.contains('tv')?12:9
+        let y=b-(tag?50:38)-up
+        // Where the two hints would cover each other, 2P's goes above 1P's.
+        const theirs=tag==='2P' && co?.prompts?.[1-i], other=pos[1-i]
+        if(theirs && other) {
+          const q=s.players[1-i], line=other[1]-50-mounts.lift(q,1-i)
+          const wide=(actions.overheadWidth(c,act,big)+actions.overheadWidth(c,theirs,big))/2
+          if(Math.abs(other[0]-a)<wide+2 && Math.abs(line-y)<17) y=Math.min(y,line-17)
+        }
+        actions.drawOverhead(c,act,a,y,tag==='2P'?'#9beaff':'#ffe58a',big)
       }
       if (tag) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
-        const label=p.battling?tag + ' · '+tr('对战中'):tag
-        c.strokeText(label,a,b-28-up)
+        // Close together, the longer label of the one who is in a battle moves up a line.
+        const label=p.battling?tag + ' · '+tr('对战中'):tag, other=pos[1-i]
+        const over=p.battling && other && Math.abs(other[0]-a)<50 && Math.abs(other[1]-b)<16 ? 11:0
+        // Two on one mount share a spot, so their tags stand side by side.
+        const q=s.players[1-i], pair=p.ride && q.ride && other && Math.hypot(other[0]-a,other[1]-b)<3
+        const x=pair ? a+(tag==='2P'?10:-10):a, y=b-28-over-(pair ? Math.max(up,mounts.lift(q,1-i)):up)
+        c.strokeText(label,x,y)
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
-        c.fillText(label,a,b-28-up)
+        c.fillText(label,x,y)
       } else if (i!==me && !s.solo) {
         c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
         c.textAlign='center'

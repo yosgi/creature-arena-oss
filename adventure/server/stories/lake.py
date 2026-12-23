@@ -113,6 +113,10 @@ class LakeStory:
         """Whether riders can land on Suicune's island."""
         return LAPRAS in self.flags or self.lake_cleared()
 
+    def lake_first_crossing(self):
+        """Lapras is with them and nobody has set foot on the island yet."""
+        return LAPRAS in self.flags and CROSSED not in self.flags
+
     def lake_landed(self):
         """The first visit to the island ends the rainbow that shows the way."""
         if LAPRAS not in self.flags or CROSSED in self.flags:

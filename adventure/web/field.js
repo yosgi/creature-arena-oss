@@ -330,7 +330,14 @@ export function update(s,me) {
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
-    $('joinWild').textContent=tr('和{friend}一起打 · {name}', { friend: s.players[1-me].name, name: nearbyBattle.name })
+    // As on the action button, the span is the verb and the small text what it applies to; the hint
+    // above the head shows both.
+    const [verb,what]=[tr('一起打'),s.players[1-me].name+' · '+nearbyBattle.name], b=$('joinWild')
+    if(b.textContent!==verb+what){
+      b.innerHTML='<span></span><small></small>'
+      b.firstChild.textContent=verb
+      b.lastChild.textContent=what
+    }
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
