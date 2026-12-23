@@ -369,7 +369,9 @@ function paintStory(quiet=false) {
     // Pause briefly when there is a choice; repeated presses restart it, so only a deliberate press
     // chooses.
     let openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
-    for(const [cmd,label] of point.buttons){
+    // A chat that could go on for ever ends with A; pressing on would never leave it.
+    const only=point.buttons.length===1&&point.buttons[0][0]==='more'
+    for(const [cmd,label] of only?[['dismiss',tr('就聊到这儿')],...point.buttons]:point.buttons){
       const button=document.createElement('button')
       const place=state.scene.trip?.spots?.find(s=>s.id===point.id), grade=cmd==='coop'?place?.coopDifficulty:cmd==='fight'?place?.difficulty:null
       button.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')

@@ -21,7 +21,7 @@ from stories.episode import Episode
 from world import town_map
 from world import town_train
 from world.places import SPOTS
-from world.regions import GATES, Z, center, clear, neighbours, route
+from world.regions import GATES, OUTDOORS, Z, center, clear, neighbours, route
 from world.town_map import STATIONS
 from world.zones import TOWER
 
@@ -32,6 +32,7 @@ LOBBY, CLINIC, LAB, CANTEEN = FLOORS[:4]
 FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 研发室', '四楼 · 食堂', '五楼 · 展示厅',
                '六楼 · 档案室', '七楼 · 屋顶花园']
 PLACES = {TOWN, WOOD, STATION, INN, BAKERY, *FLOORS}
+TOWN_HOUSES = {gate['to'] for gate in GATES[TOWN] if gate['to'] >= OUTDOORS}  # every house of the town
 
 # The stamp card: eight games, in the order of their places on the card.
 STAMPS = [('koi', '捞鲤鱼王'), ('ring', '套圈'), ('drums', '踩鼓'), ('race', '伙伴赛跑'), ('ferris', '摩天轮'),
@@ -303,10 +304,8 @@ class MapleTown:
         self.town_effect('pocket', x, y, i)
         self.town_say('town_granny', '「原来是你呀！那以后，我多做一块。」')
         for seat in ([0] if self.solo else [0, 1]):
-            if self.players[seat]['region'] == TOWN:
-                self.big(seat,
-                            say('围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你{item}',
-                                item=self.stow(seat, 'bread', 1)))
+            self.big(seat, say('围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你{item}',
+                               item=self.stow(seat, 'bread', 1)))
 
     # Panels: lift, picture frames, wall pictures, prize shelf, wristband.
     def town_panel(self, i, key, ticket):
@@ -359,9 +358,12 @@ class MapleTown:
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
-        if floor and not self.town_flag('maple_tour', i):
-            self.town_set('maple_tour', i)
+        self.town_upstairs(i, z)
         self.notice(i, say('叮！{floor}', floor=FLOOR_NAMES[floor]))
+
+    def town_upstairs(self, i, z):
+        if z in FLOORS[1:] and not self.town_flag('maple_tour', i):
+            self.town_set('maple_tour', i)
 
     def town_leaving(self, i, obj):
         """The first time someone who visited the upper floors leaves, the front desk offers the
@@ -627,7 +629,7 @@ class MapleTown:
             return
         waiting = [i for i in job['goals'] if i not in job['done']]
         carriers = [i for i in waiting if not self.offline[i]
-                    and self.players[i]['region'] in PLACES]
+                    and self.players[i]['region'] in PLACES | TOWN_HOUSES]
         if not carriers or self.now > job['until']:
             for i in waiting:
                 self.notice(i, '小机器人把包裹捎过去了，还朝你挥了挥手。')
@@ -949,5 +951,6 @@ EPISODE = Episode(
     seated=lambda f, i: f.town_hold(i),
     busy=lambda f, i: f.town_busy(i),
     bars=lambda f, i, gate: f.town_leaving(i, gate),
+    crossed=lambda f, i, origin, z: f.town_upstairs(i, z),
     view=lambda f, i, z: dict(town=f.town_view(i)),
     cards=CARDS)

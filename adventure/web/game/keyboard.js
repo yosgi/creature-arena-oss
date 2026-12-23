@@ -5,7 +5,7 @@ import * as field from '../field.js'
 import * as pad from '../pad.js'
 import * as ceremony from '../ceremony.js'
 import { couchHost, $, pause, ui } from './page.js'
-import { state } from './session.js'
+import { state, present } from './session.js'
 import { beep } from './sound.js'
 import { pressed, stepAt, steer } from './walking.js'
 import { battleKeyDown } from './arena.js'
@@ -58,6 +58,7 @@ function talkHold(k, down, fresh = false) {
   if (key) talkHeld[key] = down
   if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
 }
+for (const kind of ['keydown', 'pointerdown']) addEventListener(kind, present, true)
 // Keys let go while another window has the focus are never reported.
 addEventListener('blur', () => {
   for (const key in talkHeld) talkHeld[key] = false

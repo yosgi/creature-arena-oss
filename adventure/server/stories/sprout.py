@@ -76,7 +76,7 @@ class Sprout:
         if not errand:
             return
         leader = self.players[0]
-        wanted = (any(self.sprout_on(0, pad) for pad in PADS) if errand['key'] in PADS
+        wanted = BOX not in self.flags and (any(self.sprout_on(0, pad) for pad in PADS) if errand['key'] in PADS
                   else self.sprout_at_box(0))
         if not wanted or mate['region'] != errand['z'] or leader['region'] != errand['z']:
             self.sprout_errand = None
@@ -219,8 +219,8 @@ class Sprout:
         for seat in self.team(i):
             if self.players[seat]['region'] == ARCHIVE and not (self.solo and seat != i):
                 self.sprout_panel_open(seat, LETTER)
-            self.notice(seat, say('信底下压着{item}和一张字条：「给加班到最晚的人。」',
-                                  item=self.stow(seat, 'tonic', 1)))
+            self.big(seat, say('信底下压着{item}和一张字条：「给加班到最晚的人。」',
+                               item=self.stow(seat, 'tonic', 1)))
 
     def tick_sprout(self, dt):
         if any(p['region'] == SHOWROOM for p in self.players):

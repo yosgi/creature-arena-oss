@@ -89,6 +89,21 @@ class Riding(unittest.TestCase):
             self.assertTrue(clear(f.players[i]['pos'], RANCH, f.walls(i, RANCH)))
         self.assertEqual('rapidash', f.players[0]['moor']['form'])
 
+    def test_a_friend_on_a_horse_of_their_own_lands_beside_the_leader(self):
+        for to in {g['to'] for g in GATES[RANCH]}:
+            f = horse(solo=False)
+            steed(f, 1)
+            put(f, 1, RANCH, 28, 34)
+            up(f, 1)
+            door = next(g for g in GATES[RANCH] if g['to'] == to)
+            f.pressed_at[:] = [f.now]*2
+            f.gate_open = lambda *a: True
+            f.players[0]['pos'] = f.players[1]['pos'].copy()
+            f.cross(0, door)
+            self.assertEqual([to, to], [p['region'] for p in f.players])
+            self.assertLess(math.dist(f.players[0]['pos'], f.players[1]['pos']), 100)
+            self.assertTrue(clear(f.players[1]['pos'], to, f.walls(1, to)))
+
     def test_a_hard_stop_rears_and_a_soft_one_does_not(self):
         f = horse(at=(28, 37))
         r = up(f)

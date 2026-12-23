@@ -167,9 +167,10 @@ export function updateMate(talking) {
     if (box.dataset.page === 'items') pickItem()
     else if (box.dataset.page === 'count') {
       // The cursor stays: a press meant for "+1" must not give.
-      const at = (pad.marked() || document.activeElement)?.dataset?.step
+      const at = (pad.marked() || document.activeElement)?.dataset || {}
       pickCount()
-      const same = at && box.querySelector('[data-step="' + at + '"]')
+      const same = 'back' in at ? box.querySelector('[data-back]')
+        : at.step && (box.querySelector('[data-step="' + at.step + '"]') || box.querySelector('[data-step="1"]'))
       if (same) { same.focus({ preventScroll: true }); pad.mark(same) }
     }
   }

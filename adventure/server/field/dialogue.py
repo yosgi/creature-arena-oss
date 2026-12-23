@@ -4,13 +4,12 @@ When one trainer opens a talk whose words are new, a friend on the same map who 
 stops and listens. The listener sees the speaker's own panel, follows it from page to page, and may
 answer too: an answer counts for the speaker, who started the talk.
 """
-from field.settle import SETTLE
+from field.settle import REST, SETTLE
 from field.together import HELP
 from i18n import say
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
-REST = 'rest_together'  # both go to sleep until the same hour
 HOLD = 1.1  # seconds both hold a choice that concerns both (web/choices.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
@@ -45,8 +44,8 @@ class Dialogue:
         """A short scene as a dialogue: rows of (speaker, line). Use it for results that matter,
         such as money or items changing hands. A trainer in a battle gets it afterwards.
         """
-        seats = self.team(i) if both else [i]
-        for seat in seats:
+        # Playing alone, what happens to the companion is told to the player.
+        for seat in [0] if self.solo else self.team(i) if both else [i]:
             self.words[seat].append((title or rows[0][0], tuple(rows)))
             if cue:
                 self.notices[seat] = [self.now, '', cue, True]
@@ -56,6 +55,8 @@ class Dialogue:
         """News that must not be missed (money, gifts, a road opening): said in a dialogue rather
         than at the edge of the screen. who may be UNKNOWN for a voice nobody can place.
         """
+        if self.solo and i == 1:
+            return  # the player hears the same news
         self.notice(i, text, cue)
         self.notices[i].append(True)  # told: the client only plays its sound
         self.tell(i, ((who, text),), who, both=False)
@@ -103,6 +104,7 @@ class Dialogue:
     def tick_dialogue(self):
         self.tick_words()
         self.tick_settle()
+        self.drop_questions()
         self.tick_help()
         self.tick_pledges()
         for j in range(2):
@@ -132,6 +134,14 @@ class Dialogue:
             if self.panel[j] and self.panel[j][0] == panel[0]:
                 self.heard.add(words)
         self.answered = [False, False]
+
+    def drop_questions(self):
+        """Forget the hour asked for, and who may decide, once that question is closed."""
+        open_ = {panel[0] for panel in self.panel if panel}
+        if REST not in open_ and not self.settling:
+            self.resting = None
+        if self.decider and self.decider[0] not in open_:
+            self.decider = None
 
     def follow(self, j, i):
         """Keep the listener on the speaker's page."""

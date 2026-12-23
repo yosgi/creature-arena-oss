@@ -49,8 +49,15 @@ export function drawChoices(root, rows, keys, press, leave) {
       who.append(one)
     }
     b.append(caps(keys(SLOTS[n]), SLOTS[n]), text, who)
-    b.addEventListener('pointerdown', e => { e.preventDefault(); press(n) })
-    for (const kind of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(kind, () => press(null))
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault()
+      press(n)
+      // On the window: this row may be drawn anew before the finger is lifted.
+      const ends = ['pointerup', 'pointercancel']
+      const end = () => { for (const kind of ends) removeEventListener(kind, end); press(null) }
+      for (const kind of ends) addEventListener(kind, end)
+    })
+    b.addEventListener('pointerleave', () => press(null))
     b.addEventListener('contextmenu', e => e.preventDefault())
     box.append(b)
   })

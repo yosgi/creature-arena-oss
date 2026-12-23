@@ -3,6 +3,7 @@ The joint decisions themselves are in dialogue.py.
 """
 from i18n import say
 
+REST = 'rest_together'  # both go to sleep until the same hour
 SETTLE = 'settle'  # both read it: let a duel decide
 QUARRELS = 2  # disagreements before that
 
@@ -14,7 +15,7 @@ class Settling:
         self.split = [None, 0]  # the decision they disagree about, and how often so far
         self.let_go = [True, True]  # each disagreement needs a fresh press
         self.pressed = [-99, -99]  # last report of a held choice
-        self.settling = None  # dict(key, hour, duel): the decision a duel is about
+        self.settling = None  # dict(key, host, hour, duel): the decision a duel is about
         self.decider = None  # (panel key, seat): the winner chooses alone
 
     def disagree(self):
@@ -25,7 +26,7 @@ class Settling:
         self.pledges, self.let_go = [None, None], [False, False]
         if self.split[1] < QUARRELS or self.players[0].get('ride') or self.players[1].get('ride'):
             return
-        self.settling = dict(key=key, hour=self.resting, duel=None)
+        self.settling = dict(key=key, host=host, hour=self.resting if key == REST else None, duel=None)
         self.listen, self.mirror = [None, None], [None, None]
         self.ticket += 1
         for i in range(2):
@@ -85,7 +86,9 @@ class Settling:
         self.settling, self.split = None, [None, 0]
 
     def choose_alone(self, seat):
-        """Open the decision again; only this trainer's hold counts now."""
+        """Open the decision again; only this trainer's hold counts now. Whoever stands at the place
+        asks again, for the story measures from there; a winner who only listened listens again.
+        """
         what, self.settling = self.settling, None
         self.split, self.let_go = [None, 0], [True, True]
         self.panel[0] = self.panel[1] = None
@@ -96,5 +99,5 @@ class Settling:
                 self.decider = None
             return
         self.ticket += 1
-        self.panel[seat] = (what['key'], self.ticket)
-        self.changes[seat] += 1
+        self.panel[what['host']] = (what['key'], self.ticket)
+        self.changes[what['host']] += 1
