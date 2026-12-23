@@ -1,7 +1,7 @@
 /* The camera (photo/camera.js): button at the left edge, shutter flash, the picture that flies to
    the button. Only opacity and transform move. */
 #photoButton {
-  position:fixed; z-index:12; left:max(8px,env(safe-area-inset-left)); top:max(46%,296px); width:42px; height:42px; padding:0;
+  position:fixed; z-index:12; left:max(8px,env(safe-area-inset-left)); top:max(46%,calc(296px*var(--ui))); width:42px; height:42px; padding:0;
   display:grid; place-items:center; color:#fff1ce; background:#142f34eb; border:1px solid #ffe5a591; border-radius:12px;
   box-shadow:0 2px 0 #10212566; cursor:pointer; touch-action:manipulation;
 }
@@ -15,7 +15,7 @@
 @media (hover:none), (pointer:coarse) { #photoButton kbd { display:none } #photoButton { width:46px; height:46px } }
 html[data-touch] #photoButton kbd { display:none }
 #photoNote {
-  position:fixed; z-index:12; left:calc(max(8px,env(safe-area-inset-left)) + 54px); top:max(46%,296px); max-width:min(60vw,360px); padding:10px 14px;
+  position:fixed; z-index:12; left:calc(max(8px,env(safe-area-inset-left)) + 54px*var(--ui)); top:max(46%,calc(296px*var(--ui))); max-width:min(60*var(--vw),360px); padding:10px 14px;
   font-size:14px; line-height:1.4; color:#fff1ce; background:#142f34; border:1px solid #ffe5a591; border-radius:12px; pointer-events:none;
 }
 .photoFlash { position:fixed; inset:0; z-index:40; background:#fff; opacity:0; pointer-events:none; will-change:opacity }
@@ -24,13 +24,9 @@ html[data-touch] #photoButton kbd { display:none }
   opacity:0; border-radius:3px; outline:1px solid #1427284d; pointer-events:none; will-change:transform,opacity;
 }
 @media (max-height:500px) { #photoButton, #photoNote { top:46% } }
-html.tv #photoButton { left:var(--tv-safe-x); width:62px; height:62px; border-width:2px; background:#0b1d23 }
-html.tv #photoButton svg { width:36px; height:36px }
-html.tv #photoButton kbd { font-size:15px; line-height:21px }
-html.tv #photoNote { left:calc(var(--tv-safe-x) + 78px); font-size:22px; max-width:520px }
 
 /* The album on the title page (game/album.js). */
-dialog#album { color:#fff6dc; width:min(96vw,1040px); height:min(94dvh,760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }
+dialog#album { color:#fff6dc; width:min(96*var(--vw),1040px); height:min(94*var(--vh),760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }
 dialog#album[open] { display:flex }
 dialog#album::backdrop { background:#0d1f26cc }
 dialog#album header { display:flex; align-items:baseline; justify-content:center; gap:12px }
@@ -53,10 +49,3 @@ dialog#album footer button:not(.gold) { color:#fff1ce }
   .albumGrid { grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:8px }
   dialog#album footer button { min-width:72px; min-height:40px; font-size:14px }
 }
-html.tv dialog#album { width:min(88vw,1500px); height:88dvh }
-html.tv dialog#album h3 { font-size:32px }
-html.tv dialog#album header small { font-size:22px }
-html.tv dialog#album footer button { min-height:60px; font-size:24px; padding:8px 24px }
-html.tv .albumGrid { grid-template-columns:repeat(auto-fill,minmax(270px,1fr)) }
-html.tv .albumGrid b { font-size:21px }
-html.tv .albumGrid small { font-size:18px }

@@ -5,25 +5,8 @@ import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
 import { createCouchCamera } from './photo/couch_camera.js'
+import './ui_size.js'
 
-// TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
-// window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
-// only half as wide. A computer on a TV often reports a fine pointer; use ?tv=1 there.
-;(function tvMode() {
-  const q = new URLSearchParams(location.search), root = document.documentElement
-  const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
-  const padOn = () => [...gamepads()].some(g => g && g.connected)
-  // The on/off choice remembered in settings, shared by both seats. ?tv= still wins.
-  const pref = () => { try { return localStorage.getItem('couch.prologue.tv') } catch { return null } }
-  const want = () => q.get('tv') === '1' || parentTv() ||
-    (q.get('tv') !== '0' && window.parent === window && (pref() === 'on' || (pref() !== 'off' && innerWidth >= 1600 &&
-     matchMedia('(pointer: coarse), (pointer: none)').matches && padOn())))
-  const apply = () => root.classList.toggle('tv', want())
-  apply()
-  window.prologueTv = apply
-  for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize', 'storage']) addEventListener(e, apply)
-  if (window.parent !== window) setInterval(apply, 2000)
-})()
 // Couch play: two same-origin iframes, one per seat. This page reads controllers and keyboard and
 // hands input and cameras to both every frame. In the same outdoor region the views merge,
 // splitting along the perpendicular bisector between the players when they part; interiors,

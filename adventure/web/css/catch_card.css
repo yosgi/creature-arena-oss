@@ -38,7 +38,6 @@ body[data-half=right] .catchCard { left:50% }
 .catchCard.big h2 { font-size:29px; text-shadow:0 0 14px color-mix(in srgb,var(--rarity-glow) 46%,transparent) }
 .catchCard .cr-line { margin:2px 0; font-size:14px; opacity:.94 }
 .catchCard .cr-tags { margin:7px 0 0; font-size:14px; color:#b8f6d5; min-height:1em }
-html.tv .catchCard .cr-card { transform-origin:center; zoom:1.5 }
 @keyframes crPop { to { transform:none } }
 @keyframes crBurst { to { transform:scale(1); opacity:1 } }
 @keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
@@ -93,7 +92,6 @@ html.tv .catchCard .cr-card { transform-origin:center; zoom:1.5 }
   .catchCard .cr-card { padding:12px 12px 9px }
   .catchCard .cr-portrait { width:min(var(--cr-portrait),130px); height:min(var(--cr-portrait),130px); margin:8px auto 2px }
   .catchCard.big h2 { font-size:24px }
-  html.tv .catchCard .cr-card { zoom:1 }
 }
 @media (prefers-reduced-motion:reduce) {
   .catchCard.show .cr-card { animation:none; transform:none }

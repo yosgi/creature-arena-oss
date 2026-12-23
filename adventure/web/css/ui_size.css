@@ -1,0 +1,48 @@
+/* Interface size (ui_size.js). --ui is the factor, --vw and --vh are 1% of the window in the pixels
+   of something scaled by it: sizes inside #ui and dialogs use them instead of vw and dvh.
+   Everything is scaled with transform, not zoom: browsers disagree on whether zoom scales vw and
+   vh, and getBoundingClientRect (hud() in couch.js) follows a transform.
+   The keyframes of motion.css use the separate translate and scale properties, so they add up. */
+:root { --ui:1; --ui-page:1; --ui-battle:1; --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
+
+/* ---------- Buttons on the field, and whole pages ---------- */
+html.sized body:not([data-battle]) #ui:not([data-kind=field]), html.sized #pause { --ui:var(--ui-page); --vw:calc(1vw/var(--ui)); --vh:calc(1dvh/var(--ui)) }
+html.sized body:not([data-battle]) #ui, html.sized #pause:not([hidden]) {
+  inset:0 auto auto 0; width:calc(100%/var(--ui)); height:calc(100%/var(--ui)); transform:scale(var(--ui)); transform-origin:0 0;
+}
+html.sized body[data-half]:not([data-battle]) #ui, html.sized body[data-half] #pause:not([hidden]) { width:calc(50%/var(--ui)) }
+html.sized body[data-half=right]:not([data-battle]) #ui, html.sized body[data-half=right] #pause:not([hidden]) { left:50% }
+html.sized #nav { transform:scale(var(--ui)); transform-origin:100% 0 }
+/* The battlefield is computed for the whole window, so #ui stays as it is and the panels beside the
+   field scale their contents. */
+html.sized body[data-battle] #ui > :not(dialog) { --ui:1; --vw:1vw; --vh:1dvh }
+html.big-battle body[data-battle=side] :is(#encounterBar, #battleInfo, #sharedControls) > *,
+html.big-battle body[data-battle=stack] #sharedControls > * { zoom:var(--ui-battle) }
+html.big-battle body[data-battle] { --col:calc(144px + (var(--ui-battle) - 1)*184px); --strip:calc(158px + (var(--ui-battle) - 1)*188px) }
+/* Over the opening picture the bar has its own size and stays one line. */
+#game:has(.battleIntro) #encounterBar { flex-wrap:nowrap }
+#game:has(.battleIntro) #encounterBar > * { zoom:1 }
+#game:has(.battleIntro) #encounterBar > div { flex:1 1 0 }
+/* On half a screen the four cards are stacked, and must shrink a little to fit. */
+html.big-battle body[data-battle=stack] #sharedControls .shared-card:not(.shared-swap-target,[data-kind="signature"]) {
+  display:grid; grid-template-columns:auto minmax(0,1fr); min-height:62px; padding:6px 8px; gap:2px 6px;
+}
+html.big-battle body[data-battle=stack] #sharedControls .shared-card:not(.shared-swap-target,[data-kind="signature"]) .shared-key { grid-row:1/3; align-self:center }
+
+/* ---------- Dialogs: in the top layer, out of reach of the transform of #ui ---------- */
+dialog:modal:not(.catchCard) { transform:scale(var(--ui)) }
+#fieldSheet:modal:has(.storyDialogue) { transform-origin:50% 100% }
+html.sized .catchCard:modal .cr-card { transform:scale(var(--ui)) }
+/* The card that needs no answer is no modal dialog and is scaled with #ui, which is already one half. */
+html.sized body[data-half]:not([data-battle]) .catchCard:not(:modal) { inset:0 }
+
+/* ---------- Notices outside #ui ---------- */
+html.sized :is(#toast, #signCard, #haulCard, #reelGame, .couchNote, #padHint) { transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 0 }
+html.sized :is(#reelGame, .couchNote, #padHint) { transform-origin:50% 100% }
+html.sized #saveFlash { scale:var(--ui); transform-origin:100% 50% }
+html.sized[data-couch] #saveFlash { transform-origin:50% 0 }
+#mapTag { transform:scale(var(--ui)); transform-origin:50% 0 }
+#photoButton { transform:scale(var(--ui)); transform-origin:0 50% }
+/* In a battle it stays clear of the panels below it. */
+body:is([data-battle],.shared-battle) #photoButton { top:46%; transform:none }
+#photoNote { transform:scale(var(--ui)); transform-origin:0 50% }

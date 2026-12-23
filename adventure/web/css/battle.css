@@ -18,7 +18,7 @@ body[data-shared-battle="1"] #loading.countdown {
    Only the field of the 720x1280 canvas shows (y 90-968, 878 high); --fh is its height on screen.
    The canvas centre is .1264 of --fh below the field's centre. --edge is the panels' distance from
    the screen edge, --col the width of the card column on half a screen, --strip the height of the
-   upper and lower strip together; larger on TV (tv.css). */
+   upper and lower strip together; larger with the interface (ui_size.css). */
 body[data-battle] { --edge:12px; --col:144px; --strip:158px; --fw:calc(var(--fh)*.82); --wing:calc(50% + var(--fw)/2 + 14px) }
 body[data-battle=side] { --fh:min(calc(100dvh - 16px), calc((100vw - 440px)*1.2194)) }
 body[data-battle=stack] { --fh:min(calc((100vw - var(--col) - 22px)*1.2194), calc(100dvh - var(--strip))) }
@@ -150,7 +150,7 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
 
 .formChange { position:relative; display:flex }
 #previousForm { position:absolute; inset:0; opacity:0 }
-#ui[data-kind=wildResult] .battle-result { overflow-y:auto; max-height:calc(100dvh - 80px) }
+#ui[data-kind=wildResult] .battle-result { overflow-y:auto; max-height:calc(100*var(--vh) - 80px) }
 @media (prefers-reduced-motion:no-preference) {
   #previousForm { animation:previousForm 1.25s both }
   #previousForm + #partner { animation:evolvedForm 1.25s both }

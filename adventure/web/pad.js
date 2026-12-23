@@ -138,8 +138,9 @@ export function step(list, from, dir) {
   const [x, y, a] = centre(from)
   const [vx, vy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir]
   const inList = from.closest('#crew #wildList')
-  // Sideways out of a grid only to what is beside it: at the edge the page turns instead.
-  const grid = vx && from.closest('#crew #wildList, .peopleGrid, .wardrobeChoices, #inventory, .albumGrid')
+  // Sideways out of a grid or a row of settings only to what is beside it: at the edge the page
+  // turns instead.
+  const grid = vx && from.closest('#crew #wildList, .peopleGrid, .wardrobeChoices, #inventory, .albumGrid, .prefRow')
   let best = null, score = Infinity
   for (const el of list) {
     if (el === from) continue

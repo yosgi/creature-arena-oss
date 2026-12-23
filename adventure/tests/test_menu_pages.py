@@ -1,5 +1,6 @@
 """Field menu: one screen when it fits, otherwise whole pages; LT / RT and the described tiles."""
 import json
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -111,6 +112,55 @@ out([story(100,[20,20,20]),story(100,[40,40,40])])
         whole, parts = json.loads(done.stdout)
         self.assertEqual([[True, True, True], True], whole)
         self.assertEqual([[True, False, False], False], parts)
+
+class InterfaceSize(unittest.TestCase):
+    def run_size(self, body, width=1440, height=810, path='/', store='{}'):
+        code = f"""
+globalThis.STORE={store}
+globalThis.localStorage={{getItem:k=>STORE[k]??null,setItem:(k,v)=>{{STORE[k]=String(v)}}}}
+globalThis.window=globalThis; globalThis.parent=globalThis
+globalThis.location={{pathname:'{path}'}}; globalThis.innerWidth={width}; globalThis.innerHeight={height}
+globalThis.VARS={{}}; globalThis.CLASS={{}}; globalThis.HEARD=[]
+globalThis.document={{documentElement:{{style:{{setProperty:(k,v)=>VARS[k]=v,getPropertyValue:k=>String(VARS[k])}},
+  classList:{{toggle:(k,v)=>CLASS[k]=v}}}}}}
+globalThis.addEventListener=()=>{{}}; globalThis.dispatchEvent=e=>HEARD.push(e.type)
+const m=await import({json.dumps((WEB / 'ui_size.js').as_uri())})
+console.log(JSON.stringify((()=>{{{body}}})()))"""
+        done = subprocess.run(['node', '--input-type=module', '-e', code], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
+
+    def test_steps_are_kept_and_stay_in_range(self):
+        got = self.run_size("""const seen=[]
+for(let i=0;i<9;i++){m.setUiSize(m.uiSize()+m.STEP);seen.push(m.uiSize())}
+const top=[STORE['prologue.ui'],VARS['--ui'],VARS['--ui-page'],VARS['--ui-battle'],CLASS.sized,CLASS['big-text'],HEARD[0]]
+for(let i=0;i<12;i++)m.setUiSize(m.uiSize()-m.STEP)
+return [seen,top,m.uiSize(),VARS['--ui-battle']]""")
+        self.assertEqual(got[0], [1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.6, 1.6, 1.6])
+        self.assertEqual(got[1], ['1.6', 1.6, 1.3, 1.3, True, True, 'resize'])
+        self.assertEqual(got[2:], [.8, 1])
+
+    def test_a_small_window_limits_the_size_but_keeps_the_choice(self):
+        store = "{'prologue.ui':'1.6'}"
+        self.assertEqual(self.run_size("return [m.uiSize(),m.sizeRange().max,STORE['prologue.ui']]", 390, 844, store=store), [1.2, 1.2, '1.6'])
+        self.assertEqual(self.run_size('return m.uiSize()', 320, 300, store=store), 1)
+
+    def test_couch_shares_one_size_and_counts_half_the_window(self):
+        store = "{'couch.prologue.ui':'1.6','prologue.ui':'0.8'}"
+        self.assertEqual(self.run_size('return m.uiSize()', 844, 900, '/couch.html', store), 1.3)
+
+    def test_old_tv_mode_becomes_a_size(self):
+        self.assertEqual(self.run_size('return m.uiSize()', store="{'prologue.tv':'on'}"), 1.5)
+        self.assertEqual(self.run_size('return m.uiSize()', store="{'prologue.tv':'auto'}"), 1)
+        self.assertEqual(self.run_size('return m.uiSize()', store="{'prologue.tv':'on','prologue.ui':'x'}"), 1.5)
+
+    def test_scaled_things_do_not_use_viewport_units(self):
+        """vw and vh would keep their size while the text grows (css/ui_size.css)."""
+        for name in ('style.css', *('css/' + p.name for p in sorted((WEB / 'css').glob('*.css')))):
+            for rule in re.findall(r'[^{}]*\{[^{}]*\}', (WEB / name).read_text()):
+                if re.search(r'#fieldSheet|dialog#album|#mateBox|#townPlay\b', rule.split('{')[0]) and '#toast' not in rule:
+                    self.assertNotRegex(rule, r'\d[sld]?v[hw]\b', name)
+
 
 if __name__ == '__main__':
     unittest.main()

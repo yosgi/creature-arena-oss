@@ -45,7 +45,7 @@
   bottom:max(28px, env(safe-area-inset-bottom));
   display:grid;
   gap:9px;
-  width:max-content; min-width:170px; max-width:min(58vw,270px);
+  width:max-content; min-width:170px; max-width:min(58*var(--vw),270px);
 }
 .catchControls [data-slot=primary] > span { overflow:hidden; text-overflow:ellipsis; max-width:10em }
 .catchControls .row { gap:6px }
@@ -130,10 +130,10 @@
 .catchControls button { pointer-events:auto; touch-action:manipulation }
 #wildFocus { text-align:center; font-size:13px; font-weight:700; padding:6px 2px; white-space:pre-line; line-height:1.5; font-variant-numeric:tabular-nums }
 #wildFocus:empty { visibility:hidden }
-#fieldSheet { width:min(93vw,630px); max-height:92dvh; padding:16px; text-align:center; overscroll-behavior:contain }
+#fieldSheet { width:min(93*var(--vw),630px); max-height:calc(92*var(--vh)); padding:16px; text-align:center; overscroll-behavior:contain }
 #fieldSheet::backdrop { background:#11212777 }
 #fieldSheet h3 { margin:0 0 12px }
-#wildList { display:grid; gap:8px; overflow-y:auto; max-height:57dvh; margin-bottom:14px }
+#wildList { display:grid; gap:8px; overflow-y:auto; max-height:calc(57*var(--vh)); margin-bottom:14px }
 #wildList button { display:flex; gap:14px; align-items:center; text-align:left; padding:5px 10px }
 #wildList button:disabled { opacity:1; border-color:#edc880 }
 #wildList small { display:block; color:#c9e1ca }

@@ -41,8 +41,8 @@ class ModeFunctions(unittest.TestCase):
         self.assertEqual(self.run_js("return m.savesFor(false,()=>null)"), dict(prior='', archive=[]))
 
     def test_page_switch_keeps_display_switches_only(self):
-        got = self.run_js("return [m.pageUrl('./','?tv=1&core=0&resume=X&t=9'),m.pageUrl('./couch.html','?a',{resume:'CCCCCCCC'}),m.pageUrl('./','')]")
-        self.assertEqual(got, ['./?tv=1&core=0', './couch.html?resume=CCCCCCCC', './'])
+        got = self.run_js("return [m.pageUrl('./','?core=0&resume=X&t=9'),m.pageUrl('./couch.html','?a',{resume:'CCCCCCCC'}),m.pageUrl('./','')]")
+        self.assertEqual(got, ['./?core=0', './couch.html?resume=CCCCCCCC', './'])
 
     def test_labels_and_ready_lines(self):
         got = self.run_js(self.STORE + """return [m.saveLabel('SSSSSSSS',read),m.saveLabel('QQQQQQQQ',read),

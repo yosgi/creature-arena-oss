@@ -337,7 +337,7 @@ class PartyPage(unittest.TestCase):
 
     def test_no_key_line(self):
         # There is no line of instructions below the team.
-        for f in ('game.js', 'style.css', 'tv.css',
+        for f in ('game.js', 'style.css', 'ui_size.js',
                   *(d + '/' + p.name for d in ('game', 'css') for p in sorted((self.WEB / d).iterdir()))):
             text = self.read(f)
             self.assertNotIn('data-pad-hint]', text, f)
