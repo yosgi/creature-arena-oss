@@ -24,7 +24,7 @@ class Tag extends RefCounted:
 	var above := false
 	var px := 0
 	var name := ""
-	var stage := 0
+	var form := ""   # family and stage
 	var line := TextLine.new()
 	var width := 0.0
 	var rect := Rect2()
@@ -69,7 +69,7 @@ func draw(font: Font, k: float) -> void:
 			tag.born = _stage._time
 			tag.above = _stage._is_enemy(tag.side)
 			_tags[uid] = tag
-		_fit(tag, font, px, _stage._time - tag.born < INTRO_SECONDS, int(v.evolution_stage))
+		_fit(tag, font, px, _stage._time - tag.born < INTRO_SECONDS, "%s/%d" % [v.creature_id, v.evolution_stage])
 		# Opponents come from above and wear their tag over the health bar, so that tags do not cover the creatures
 		# when both sides meet.
 		if tag.above:
@@ -81,13 +81,13 @@ func draw(font: Font, k: float) -> void:
 		_draw(tag)
 
 
-func _fit(tag: Tag, font: Font, px: int, long: bool, stage: int) -> void:
+func _fit(tag: Tag, font: Font, px: int, long: bool, form: String) -> void:
 	var name := TeamView.trainer_name(_sim, tag.side)
-	if tag.px == px and tag.long == long and tag.stage == stage and tag.name == name:
+	if tag.px == px and tag.long == long and tag.form == form and tag.name == name:
 		return
 	tag.px = px
 	tag.long = long
-	tag.stage = stage
+	tag.form = form
 	tag.name = name
 	tag.mark = TeamView.mark(_sim, _stage.viewer_side, tag.side)
 	tag.color = TeamView.side_color(_sim, _stage.viewer_side, tag.side)

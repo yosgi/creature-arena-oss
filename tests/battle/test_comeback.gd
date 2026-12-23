@@ -197,6 +197,7 @@ func _test_family_view(form: String) -> void:
 			want = str(st["sprite_dir"])
 	var v = view._views["player_0"]
 	_check(v.creature_id == str(u.creature_id) and v.evolution_stage == int(u.evolution_stage), "%s: the view follows the new family" % form)
+	_check(form == "jolteon" or str(v.stage_sprite_dirs.get(stage, "")) == want, "%s: the pictures of this family are registered" % form)
 	_check(v.sprites == library.get_sprite_set(want, v.placeholder_color) or v.sprites.is_placeholder, "%s: its own pictures, %s" % [form, want])
 	view.queue_free()
 	await process_frame
