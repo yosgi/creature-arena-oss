@@ -10,531 +10,531 @@ msgstr "Uncle Ash"
 #. said by A
 #: server/stories/fog.py
 msgid "跟紧我。过了这座桥，应该就能看见路了。"
-msgstr ""
+msgstr "Stay close. Once we're over this bridge, we should be able to see the path."
 
 #. said by B
 #: server/stories/fog.py
 msgid "等等，你的声音——"
-msgstr ""
+msgstr "Wait, your voice..."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾从桥底涌上来。等两人再开口时，谁也没有听见回答。"
-msgstr ""
+msgstr "Mist wells up from under the bridge. When you speak again, neither of you hears an answer."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "这儿是我们的家。——对，我们的。小家伙们一出浓雾，气都喘不匀。"
-msgstr ""
+msgstr "This is our home. ...Yes, ours. The little ones can hardly breathe outside the thick mist."
 
 #: server/stories/fog.py
 msgid "我朋友走丢了。你们熟悉这里，能不能帮我找找？"
-msgstr ""
+msgstr "I've lost my friend. You know this place. Could you help me look?"
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "有人在桥那边叫。——叫得可急了。桥边的雾我们先收一收，你快去。"
-msgstr ""
+msgstr "Someone's calling, over by the bridge. ...Calling and calling. We'll pull the mist back from the bridge a bit. Off you go, quick."
 
 #. said by 栖婆婆
 #: server/stories/fog.py
 msgid "雾面狐跟了我好多年。这次我喊了半天，连脚步声都听不见。"
-msgstr ""
+msgstr "Hazefox has been with me for so many years. But I've called and called today, and I can't even hear its footsteps."
 
 #: server/stories/fog.py
 msgid "我去找它。您别一直站着，先到桥边歇一会儿。"
-msgstr ""
+msgstr "I'll go and find it. Please don't stay on your feet. Have a rest by the bridge."
 
 #. said by 栖婆婆
 #: server/stories/fog.py
 msgid "你带上这把梳子。它眼睛不好了，听见我拿指甲敲两下梳背，就知道是我来了。"
-msgstr ""
+msgstr "Take this comb with you. Its eyes aren't good any more. But when it hears my nail tap twice on the back of the comb, it knows it's me."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "另一边，{who}在林子中央遇见了双弹瓦斯，请它帮忙找你。"
-msgstr ""
+msgstr "Meanwhile, in the middle of the wood, {who} meets Weezing and asks it to help find you."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "另一边，{who}在林边遇见了栖婆婆，答应替她找雾面狐。"
-msgstr ""
+msgstr "Meanwhile, at the edge of the wood, {who} meets Granny Roost and promises to find Hazefox for her."
 
 #: server/stories/fog.py
 msgid "桥边的雾开始变薄。树与树之间，慢慢露出了一条路。"
-msgstr ""
+msgstr "The mist by the bridge grows thinner. Little by little, a path appears between the trees."
 
 #: server/stories/fog.py
 msgid "她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。"
-msgstr ""
+msgstr "She couldn't even hold the comb any more. If Weezing would only let us through, we could go straight to Hazefox from here."
 
 #: server/stories/fog.py
 msgid "再往里就是幼崽待的地方。那些孩子刚换了窝，今晚经不起再搬一次。"
-msgstr ""
+msgstr "But that's where the little ones are. They've only just moved to a new nest. They can't be moved again tonight."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "我们守到这儿了。——往里躲，一个跟一个，别落下。"
-msgstr ""
+msgstr "This is as far as we can guard you. ...Further in, one behind the other. Nobody gets left behind."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "它把最小的一只瓦斯弹推到同伴身边，和最后一团雾一起不见了。往南的路露了出来。"
-msgstr ""
+msgstr "It nudges the smallest Koffing over to the others and is gone, together with the last of the mist. The way south lies open."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐缩在背风的树根下，竖着耳朵，一动不动。"
-msgstr ""
+msgstr "Hazefox is curled up under the roots, out of the wind. Its ears are pricked. It doesn't move at all."
 
 #: server/stories/fog.py
 msgid "是婆婆让我们来的。你听。"
-msgstr ""
+msgstr "Granny sent us. Listen."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "水边的软泥上有一串小脚印，走到水里就断了。"
-msgstr ""
+msgstr "There's a line of little footprints in the soft mud by the water. It goes into the water and stops."
 
 #: server/stories/fog.py
 msgid "它下水了，多半在下游上的岸。得从桥的另一头绕过去。"
-msgstr ""
+msgstr "It went in. It must have come out further downstream. We'll have to go round by the other side of the bridge."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "下游的岸边又有了脚印，三深一浅，往南边去了。"
-msgstr ""
+msgstr "The footprints start again on the bank downstream. Three deep, one shallow, heading south."
 
 #: server/stories/fog.py
 msgid "有一条腿使不上劲。它走不远了。"
-msgstr ""
+msgstr "It can't put its weight on one leg. It won't have got far."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐的一条后腿陷在浅沟里。有人走近，它就往后缩。"
-msgstr ""
+msgstr "One of Hazefox's hind legs is stuck in a shallow ditch. It shrinks back when anyone comes near."
 
 #: server/stories/fog.py
 msgid "它看不清我们。给，用指甲敲两下梳背。"
-msgstr ""
+msgstr "It can't see who we are. Here, tap the back of the comb twice with your nail."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "两声轻响，它不躲了。它身上缠着泥和枯叶。"
-msgstr ""
+msgstr "Two soft taps, and it stops shrinking away. Its fur is matted with mud and dead leaves."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "一团湿泥掉了下来。它抖了抖耳朵，往你这边挪了半步。"
-msgstr ""
+msgstr "A clump of wet mud comes off. It twitches its ears and shuffles half a step towards you."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "枯叶也梳掉了。它眯起眼睛，把下巴搁在你的鞋上。"
-msgstr ""
+msgstr "The dead leaves are out too. It half closes its eyes and rests its chin on your shoe."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "毛都梳顺了。它站起来，等着你带路。"
-msgstr ""
+msgstr "Its fur is all smooth again. It stands up and waits for you to lead the way."
 
 #: server/stories/fog.py
 msgid "走吧。婆婆在桥边等你。"
-msgstr ""
+msgstr "Come on. Granny's waiting for you at the bridge."
 
 #: server/stories/fog.py
 msgid "婆婆，它回来了。梳子也还给您。"
-msgstr ""
+msgstr "Granny, it's back. And here's your comb."
 
 #. said by 栖婆婆
 #: server/stories/fog.py
 msgid "你今天走了好远吧。来，靠一会儿。这回不用赶路了。"
-msgstr ""
+msgstr "You've come such a long way today, haven't you? Here, lean on me a while. There's no need to hurry now."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐把头搁在她的膝上。没过多久，栖婆婆也靠着桥栏睡着了，轻轻打着呼噜。"
-msgstr ""
+msgstr "Hazefox lays its head in her lap. Before long Granny Roost is asleep too, leaning on the railing and snoring softly."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "回到桥边时，栖婆婆已经去世了。"
-msgstr ""
+msgstr "By the time you get back to the bridge, Granny Roost has died."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐走到她脚边，低下头，像每次回来那样，等她敲两下梳背。桥上一直很安静。"
-msgstr ""
+msgstr "Hazefox walks up to her feet and lowers its head. It waits for two taps on the comb, as it does every time it comes home. The bridge stays quiet."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "{lead}把梳子递了过去。两下轻响以后，它趴到婆婆脚边，把下巴搁在她的鞋上。"
-msgstr ""
+msgstr "Gently, {lead} holds out the comb. Two soft taps. Hazefox lies down at Granny's feet and rests its chin on her shoe."
 
 #: server/stories/fog.py
 msgid "那雾为什么一直漫到桥上？"
-msgstr ""
+msgstr "Then why has the mist come all the way to the bridge?"
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "林子砍开了。——水也放干了。以前的雾能睡一整天，现在天一亮就没了。"
-msgstr ""
+msgstr "They cut the trees. ...And drained the water. The mist used to sleep in all day. Now it's gone as soon as it gets light."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "回来的孩子，一年比一年少。——我们每天数，数得可快了。"
-msgstr ""
+msgstr "Fewer little ones come back every year. ...We count them every day. It doesn't take long."
 
 #: server/stories/fog.py
 msgid "您最后一次看见它，是在哪儿？"
-msgstr ""
+msgstr "Where did you last see it?"
 
 #. said by 栖婆婆
 #: server/stories/fog.py
 msgid "就在水边。它年轻的时候，一进林子就跑得没影。这几年走到桥上，就要停下来喘一阵。"
-msgstr ""
+msgstr "Right here by the water. When it was young, it would shoot off into the wood and be gone. These last few years, it's had to stop on the bridge to catch its breath."
 
 #. said by 栖婆婆
 #: server/stories/fog.py
 msgid "昨晚它头一回没跟我回家。"
-msgstr ""
+msgstr "Last night, for the first time, it didn't come home with me."
 
 #: server/stories/fog.py
 msgid "那你先回桥上看看她。看完了，再跟我说绕远路来得及。"
-msgstr ""
+msgstr "Then go back to the bridge and look at her first. After that, tell me there's time for the long way round."
 
 #: server/stories/fog.py
 msgid "那你也跟我进去看看。它老挡在最前头，后面那几只小的，还不会飞呢。"
-msgstr ""
+msgstr "Then come in there with me and look. It always puts itself in front, because the little ones behind it can't even fly yet."
 
 #: server/stories/fog.py
 msgid "我问过它。桥上的雾已经是它让开的了。"
-msgstr ""
+msgstr "I asked it. It's already cleared the mist from the bridge for us."
 
 #: server/stories/fog.py
 msgid "让她睡吧。等她醒了，会带它回会馆的。"
-msgstr ""
+msgstr "Let her sleep. When she wakes up, she'll take it back to the club."
 
 #: server/stories/fog.py
 msgid "……我想再去看看那几只小的。"
-msgstr ""
+msgstr "...I want to go and see those little ones again."
 
 #: server/stories/fog.py
 msgid "她说，它现在看不清了。每次隔得远，她就敲给它听。"
-msgstr ""
+msgstr "She said it can't see well now. So whenever it was far away, she'd tap for it to hear."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "两个人在桥上陪它待了一会儿。"
-msgstr ""
+msgstr "You both stay on the bridge for a while and keep it company."
 
 #: server/stories/fog.py
 msgid "过了湖东雾桥，两个人在雾里走散了。"
-msgstr ""
+msgstr "We crossed the Lake East Mist Bridge and lost each other in the mist."
 
 #: server/stories/fog.py
 msgid "决定从雾林中间过去，挑战双弹瓦斯。"
-msgstr ""
+msgstr "We decided to go straight through the middle of the Mistwood and challenge Weezing."
 
 #: server/stories/fog.py
 msgid "决定让双弹瓦斯守着幼崽，沿脚印绕过去找雾面狐。"
-msgstr ""
+msgstr "We decided to let Weezing guard its little ones, and to follow the footprints the long way round to Hazefox."
 
 #: server/stories/fog.py
 msgid "双弹瓦斯把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。"
-msgstr ""
+msgstr "Weezing nudged the smallest Koffing over to the others and was gone, together with the last of the mist."
 
 #: server/stories/fog.py
 msgid "找到了雾面狐，带它回湖东雾桥。"
-msgstr ""
+msgstr "We found Hazefox. Now to take it back to the Lake East Mist Bridge."
 
 #: server/stories/fog.py
 msgid "雾面狐回到了栖婆婆身边。她靠着桥栏睡着了，手搭在它背上。林子中央，领头的双弹瓦斯不在了。"
-msgstr ""
+msgstr "Hazefox is back with Granny Roost. She fell asleep against the railing with her hand on its back. In the middle of the wood, the Weezing that led the others is gone."
 
 #: server/stories/fog.py
 msgid "带雾面狐回到桥边时，栖婆婆已经去世了。雾面狐趴在她脚边，等着那两下梳子声。"
-msgstr ""
+msgstr "When we brought Hazefox back to the bridge, Granny Roost had died. Hazefox lay down at her feet, waiting for those two taps on the comb."
 
 #: server/stories/fog.py
 msgid "雾太浓，看不见同伴在哪儿。"
-msgstr ""
+msgstr "The mist is too thick. You can't see where your friend is."
 
 #: server/stories/fog.py
 msgid "敲两下梳背，它就知道是我来了。"
-msgstr ""
+msgstr "Two taps on the comb, and it knows it's me."
 
 #: server/stories/fog.py
 msgid "在雾林边上喊了雾面狐半天，把旧梳子交给了你们。"
-msgstr ""
+msgstr "Stood calling for Hazefox at the edge of the Mistwood, then gave us her old comb."
 
 #: server/stories/fog.py
 msgid "靠着桥栏睡着了，雾面狐枕着她的膝盖。醒来后，它跟她一起回了会馆。"
-msgstr ""
+msgstr "Fell asleep against the railing with Hazefox's head in her lap. When she woke up, they went back to the club together."
 
 #: server/stories/fog.py
 msgid "没能等到雾面狐回来。会馆的名册上，都是她一笔一笔写的字。"
-msgstr ""
+msgstr "Didn't live to see Hazefox come back. Every word in the club's register is in her handwriting."
 
 #: server/stories/fog.py
 msgid "往里躲，跟紧前面的。"
-msgstr ""
+msgstr "Further in. Stay close to the one in front."
 
 #: server/stories/fog.py
 msgid "总有小的往外飘，它每次都绕过去，把它们拢回身后。"
-msgstr ""
+msgstr "There's always a little one drifting off. Every time, it goes round and gathers them up behind it again."
 
 #: server/stories/fog.py
 msgid "把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。"
-msgstr ""
+msgstr "Nudged the smallest Koffing over to the others and was gone, together with the last of the mist."
 
 #: server/stories/fog.py
 msgid "还守在林子中央。它认得你们了，不再往前挡。"
-msgstr ""
+msgstr "Still keeps watch in the middle of the wood. It knows us now and doesn't block our way any more."
 
 #: server/stories/fog.py
 msgid "眼睛不好，喜欢把下巴搁在熟人的鞋上。"
-msgstr ""
+msgstr "Its eyes aren't good. It likes to rest its chin on the shoes of people it knows."
 
 #: server/stories/fog.py
 msgid "听见两下梳背声，跟着你们走了。"
-msgstr ""
+msgstr "Heard two taps on the comb and came along with us."
 
 #: server/stories/fog.py
 msgid "你们蹲下来，把它身上的泥和枯叶都梳掉了。"
-msgstr ""
+msgstr "We knelt down and combed all the mud and dead leaves out of its fur."
 
 #: server/stories/fog.py
 msgid "回到了栖婆婆身边，在会馆里趴在她脚边打盹。"
-msgstr ""
+msgstr "Back with Granny Roost, dozing at her feet in the club hall."
 
 #: server/stories/fog.py
 msgid "守在湖东雾桥的桥头。听见你的脚步，会过来把下巴搁在你的鞋上。"
-msgstr ""
+msgstr "Keeps watch at the end of the Lake East Mist Bridge. When it hears our footsteps, it comes and rests its chin on our shoes."
 
 #: server/stories/fog.py
 msgid "往后托球日由我来办。"
-msgstr ""
+msgstr "I'll look after Ball Keeping Day from now on."
 
 #: server/stories/fog.py
 msgid "替栖婆婆接着办托球日，木柜上的名字一个也没有换。"
-msgstr ""
+msgstr "Carries on Ball Keeping Day for Granny Roost. He hasn't changed a single name on the cabinet."
 
 #: server/stories/fog.py
 msgid "林边的老婆婆"
-msgstr ""
+msgstr "The old woman at the edge of the wood"
 
 #: server/stories/fog.py
 msgid "湖东雾桥的桥头"
-msgstr ""
+msgstr "End of the Lake East Mist Bridge"
 
 #: server/stories/fog.py
 msgid "树根下的雾面狐"
-msgstr ""
+msgstr "Hazefox under the roots"
 
 #: server/stories/fog.py
 msgid "水边的脚印"
-msgstr ""
+msgstr "Footprints by the water"
 
 #: server/stories/fog.py
 msgid "下游的脚印"
-msgstr ""
+msgstr "Footprints downstream"
 
 #: server/stories/fog.py
 msgid "陷在浅沟里的雾面狐"
-msgstr ""
+msgstr "Hazefox stuck in the ditch"
 
 #: server/stories/fog.py
 msgid "年幼的瓦斯弹"
-msgstr ""
+msgstr "The young Koffing"
 
 #: server/stories/fog.py
 msgid "桥头的雾面狐"
-msgstr ""
+msgstr "Hazefox by the bridge"
 
 #: server/stories/fog.py
 msgid "看看幼崽"
-msgstr ""
+msgstr "Look at the little ones"
 
 #: server/stories/fog.py
 msgid "和双弹瓦斯说话"
-msgstr ""
+msgstr "Talk to Weezing"
 
 #: server/stories/fog.py
 msgid "和老婆婆说话"
-msgstr ""
+msgstr "Talk to the old woman"
 
 #: server/stories/fog.py
 msgid "看看雾面狐"
-msgstr ""
+msgstr "Look at Hazefox"
 
 #: server/stories/fog.py
 msgid "和栖婆婆说话"
-msgstr ""
+msgstr "Talk to Granny Roost"
 
 #: server/stories/fog.py
 msgid "湖东雾桥那头的雾林"
-msgstr ""
+msgstr "The misty wood beyond the Lake East Mist Bridge"
 
 #: server/stories/fog.py
 msgid "守在林子中央的双弹瓦斯"
-msgstr ""
+msgstr "Weezing, on guard in the middle of the wood"
 
 #: server/stories/fog.py
 msgid "在林边喊伙伴的老婆婆"
-msgstr ""
+msgstr "The old woman calling for her partner at the edge of the wood"
 
 #: server/stories/fog.py
 msgid "树根下的雾面狐，敲两下梳背"
-msgstr ""
+msgstr "Hazefox under the roots: tap twice on the comb"
 
 #: server/stories/fog.py
 msgid "水边的脚印，沿着它找雾面狐"
-msgstr ""
+msgstr "Footprints by the water: follow them to find Hazefox"
 
 #: server/stories/fog.py
 msgid "下游的脚印，沿着它找雾面狐"
-msgstr ""
+msgstr "Footprints downstream: follow them to find Hazefox"
 
 #: server/stories/fog.py
 msgid "陷在浅沟里的雾面狐，把它救出来"
-msgstr ""
+msgstr "Hazefox, stuck in the ditch: get it out"
 
 #: server/stories/fog.py
 msgid "，向它挑战"
-msgstr ""
+msgstr ": challenge it"
 
 #: server/stories/fog.py
 msgid "桥边，等同伴过来"
-msgstr ""
+msgstr "By the bridge: wait for your friend"
 
 #: server/stories/fog.py
 msgid "桥边，把雾面狐带给栖婆婆"
-msgstr ""
+msgstr "By the bridge: bring Hazefox to Granny Roost"
 
 #: server/stories/fog.py
 msgid "桥边，和同伴商量走哪条路"
-msgstr ""
+msgstr "By the bridge: decide together which way to go"
 
 #: server/stories/fog.py
 msgid "算了，沿脚印绕过去"
-msgstr ""
+msgstr "No, let's follow the footprints instead"
 
 #: server/stories/fog.py
 msgid "还是从中间过去"
-msgstr ""
+msgstr "Let's go through the middle after all"
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "最小的那只瓦斯弹飘到了最前面，学着它的样子鼓起身子，把别的几只挡在后面。"
-msgstr ""
+msgstr "The smallest Koffing has drifted to the very front. It puffs itself up just like Weezing did and keeps the others safe behind it."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "几只年幼的瓦斯弹挤在一起。最前面的那个位置空着。"
-msgstr ""
+msgstr "A few young Koffing huddle together. The place at the front is empty."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。"
-msgstr ""
+msgstr "Weezing knows you now. It doesn't gather the little ones behind it any more. A few of them float over and drift once around you."
 
 #: server/stories/fog.py
 msgid "{name}正在和双弹瓦斯对战。"
-msgstr ""
+msgstr "{name} is battling Weezing."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "双弹瓦斯把年幼的瓦斯弹护到身后。"
-msgstr ""
+msgstr "Weezing moves in front of the young Koffing."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "冲我们来。——后面的，不许碰。"
-msgstr ""
+msgstr "You want a fight? Fight us. ...But don't touch the ones behind."
 
 #: server/stories/fog.py
 msgid "挑战双弹瓦斯"
-msgstr ""
+msgstr "Challenge Weezing"
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "狐狸往上游的水边去了。——绕着走，嘘，刚睡着。"
-msgstr ""
+msgstr "The fox went upstream, to the water. ...Go round. Shh, they've only just fallen asleep."
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py
 msgid "桥边的雾让给你们了。——再往里不行，里头是孩子。"
-msgstr ""
+msgstr "You can have the mist by the bridge. ...But no further in. There are children in there."
 
 #: server/stories/fog.py
 msgid "敲两下梳背"
-msgstr ""
+msgstr "Tap twice on the comb"
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐趴在婆婆脚边，下巴搁在她的鞋上。"
-msgstr ""
+msgstr "Hazefox is lying at Granny's feet, its chin on her shoe."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "雾面狐听出了你的脚步，走过来，把下巴搁在你的鞋上。"
-msgstr ""
+msgstr "Hazefox knows your footsteps. It comes over and rests its chin on your shoe."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "栖婆婆靠着桥栏睡得正香，雾面狐枕着她的膝盖，耳朵动了动。"
-msgstr ""
+msgstr "Granny Roost is fast asleep against the railing. Hazefox twitches an ear, its head in her lap."
 
 #: server/stories/fog.py
 msgid "桥边"
-msgstr ""
+msgstr "By the bridge"
 
 #: server/stories/fog.py
 msgid "从中间过去。双弹瓦斯，我要挑战你。"
-msgstr ""
+msgstr "Through the middle. Weezing, I challenge you."
 
 #: server/stories/fog.py
 msgid "让它守着幼崽。我们沿脚印绕过去。"
-msgstr ""
+msgstr "Let it guard the little ones. We'll follow the footprints round."
 
 #: server/stories/fog.py
 msgid "雾面狐还没到。等{name}把它带过来吧。"
-msgstr ""
+msgstr "Hazefox isn't here yet. Let's wait for {name} to bring it."
 
 #. said by 旁白
 #: server/stories/fog.py
 msgid "栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。"
-msgstr ""
+msgstr "Granny Roost is leaning on the railing, resting with her eyes closed. You don't wake her."
 
 #: server/stories/fog.py
 msgid "绕到下游去找"
-msgstr ""
+msgstr "Search downstream"
 
 #: server/stories/fog.py
 msgid "顺着脚印往南找"
-msgstr ""
+msgstr "Follow them south"
 
 #: server/stories/fog.py
 msgid "梳一下毛"
-msgstr ""
+msgstr "Comb its fur"
 
 #: server/stories/fog.py
 msgid "再梳一下"
-msgstr ""
+msgstr "Comb again"
 
 #: server/stories/fog.py
 msgid "再待一会儿"
-msgstr ""
+msgstr "Stay a little longer"
 
 #: server/stories/fog.py
 msgid "脚印在水边断了，得去下游接上。"
-msgstr ""
+msgstr "The footprints stop at the water. We have to pick them up again downstream."
 
 #: server/stories/fog.py
 msgid "脚印往南边的浅沟去了。"
-msgstr ""
+msgstr "The footprints lead south, to the shallow ditch."
 
 #: server/stories/fog.py
 msgid "两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。"
-msgstr ""
+msgstr "Two soft taps. Hazefox lifts its head, shuffles a little closer to the sound and lies down again."

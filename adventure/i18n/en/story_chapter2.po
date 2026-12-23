@@ -5,251 +5,251 @@ msgstr ""
 
 #: server/stories/chapter2.py
 msgid "柿子巷口，背后的脚步声停了。回头一看，是栗子。它头一回离开车站走这么远。"
-msgstr ""
+msgstr "At the entrance to Persimmon Lane, the footsteps behind you stop. You look round, and it's Chestnut. It has never been this far from the station before."
 
 #: server/stories/chapter2.py
 msgid "阿枫追了上来，扶着膝盖喘气"
-msgstr ""
+msgstr "Rowan catches up with you, hands on his knees, puffing"
 
 #. said by 阿枫追了上来，扶着膝盖喘气
 #: server/stories/chapter2.py
 msgid "它愿意跟你走就带上吧。我家院子也还有地方，它想住多久都行。"
-msgstr ""
+msgstr "If it wants to go with you, take it along. There's room in our yard as well. It can stay as long as it likes."
 
 #: server/stories/chapter2.py
 msgid "一位阿姨在门口晒柿饼。「来买柿子？自己家树上结的，不要钱，拿两个吧。」"
-msgstr ""
+msgstr "A woman is drying persimmons outside her door. “Come for persimmons? They're from our own tree. No charge, take a couple.”"
 
 #: server/stories/chapter2.py
 msgid "她看了一眼你的伙伴，笑了笑，又低下头去翻柿饼。"
-msgstr ""
+msgstr "She glances at your partner, smiles, and goes back to turning her persimmons."
 
 #: server/stories/chapter2.py
 msgid "「栗子？」阿姨手里的柿饼停住了。「好久没人在家里叫这个名字了。……你们先坐，我去拿样东西。」"
-msgstr ""
+msgstr "“Chestnut?” The persimmon in her hand stops moving. “It's been a long time since anyone said that name in this house. ...Do sit down. There's something I want to fetch.”"
 
 #: server/stories/chapter2.py
 msgid "她捧来一个铁皮饼干盒，里面全是画着小栗子的信封。"
-msgstr ""
+msgstr "She comes back with a biscuit tin. It's full of envelopes, and every one has a little chestnut drawn on it."
 
 #: server/stories/chapter2.py
 msgid "阿禾去城里看病。走的时候，医生说住两个礼拜就能回来。那年冬天，她病得太重，没能回来。"
-msgstr ""
+msgstr "Elsie went to the city to see the doctors. When she left, they said she'd be home in two weeks. But that winter she was too ill, and she never came back."
 
 #: server/stories/chapter2.py
 msgid "她一直挂念栗子。最后这封信，她写了第一页就没力气了。"
-msgstr ""
+msgstr "She was always thinking of Chestnut. This was her last letter. After the first page, she had no strength left to write."
 
 #: server/stories/chapter2.py
 msgid "「第二页是我替她写完的，寄去了车站。」阿姨把饼干盒盖好。「后来那条线停了，听说车站的信都堆到荒地里的旧信号塔去了。也不知道有没有人读过。」"
-msgstr ""
+msgstr "“I wrote the second page for her and posted it to the station.” The woman puts the lid back on the tin. “Then they closed the line. I heard the station's letters all ended up in the old signal tower, out in the wilds. I don't know if anyone ever read it.”"
 
 #: server/stories/chapter2.py
 msgid "阿姨接过你带来的第二页，手指在字上停了很久。「是我的字。我还以为……再也没人会读了。」"
-msgstr ""
+msgstr "She takes the second page from you, and her fingers rest on the words for a long time. “That's my writing. I thought... nobody would ever read it.”"
 
 #: server/stories/chapter2.py
 msgid "第一页在这儿，你也看看吧。"
-msgstr ""
+msgstr "The first page is here. You should read it too."
 
 #: server/stories/chapter2.py
 msgid "阿姨往你手里塞了两个柿子。「替我摸摸栗子的头。告诉它，不用再等了，也不用着急忘。」"
-msgstr ""
+msgstr "She presses two persimmons into your hand. “Stroke Chestnut's head for me. Tell it that it doesn't have to wait any more. And there's no hurry to forget.”"
 
 #: server/stories/chapter2.py
 msgid "第一页，阿禾的字："
-msgstr ""
+msgstr "The first page, in Elsie's writing:"
 
 #: server/stories/chapter2.py
 msgid "「站长先生，"
-msgstr ""
+msgstr "“Dear Stationmaster,"
 
 #: server/stories/chapter2.py
 msgid "天冷了，麻烦您把栗子的窝挪到售票窗底下。那里下午晒得到太阳。」"
-msgstr ""
+msgstr "It's getting cold. Please could you move Chestnut's bed under the ticket window? It gets the sun there in the afternoon.”"
 
 #: server/stories/chapter2.py
 msgid "第二页，换了一种字迹："
-msgstr ""
+msgstr "The second page, in different handwriting:"
 
 #: server/stories/chapter2.py
 msgid "「还有一件事。"
-msgstr ""
+msgstr "“There's one more thing."
 
 #: server/stories/chapter2.py
 msgid "如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。"
-msgstr ""
+msgstr "If one day it's happy to go with someone else, please don't tell it that I'm still waiting for it."
 
 #: server/stories/chapter2.py
 msgid "——阿禾口述，妈妈代笔。柿子巷七号」"
-msgstr ""
+msgstr "Elsie's words, written down by her mum. 7 Persimmon Lane”"
 
 #: server/stories/chapter2.py
 msgid "信件堆上蹲着一只钟表鸮，谁靠近就竖起指针眉毛。得先让它放心才行。"
-msgstr ""
+msgstr "A Clockowl is perched on the pile of letters. Whenever someone comes near, its clock-hand eyebrows shoot up. You'll have to win its trust first."
 
 #: server/stories/chapter2.py
 msgid "旧信一封封码得整整齐齐，钟表鸮守着它们，好像在等谁来取。最上面一封的信封上画着一粒小栗子。"
-msgstr ""
+msgstr "The old letters are stacked in neat piles. Clockowl watches over them, as if someone might still come to collect them. There's a little chestnut drawn on the top envelope."
 
 #: server/stories/chapter2.py
 msgid "钟表鸮把下巴埋进羽毛里。剩下的信，它还会替收信人好好看着。"
-msgstr ""
+msgstr "Clockowl tucks its chin into its feathers. It will go on looking after the other letters for the people they belong to."
 
 #: server/stories/chapter2.py
 msgid "阿禾的妈妈"
-msgstr ""
+msgstr "Elsie's mum"
 
 #: server/stories/chapter2.py
 msgid "护着信件堆的钟表鸮"
-msgstr ""
+msgstr "The Clockowl guarding the letters"
 
 #: server/stories/chapter2.py
 msgid "塔顶的信件堆"
-msgstr ""
+msgstr "The pile of letters in the tower"
 
 #: server/stories/chapter2.py
 msgid "道岔台的铁皮甲虫群"
-msgstr ""
+msgstr "Tinbeetles on the railway switch"
 
 #: server/stories/chapter2.py
 msgid "末班车前的巷尾犬"
-msgstr ""
+msgstr "The hound before the last train"
 
 #: server/stories/chapter2.py
 msgid "喂它"
-msgstr ""
+msgstr "Feed it"
 
 #: server/stories/chapter2.py
 msgid "早晨跟上来的栗子"
-msgstr ""
+msgstr "Chestnut, who followed you this morning"
 
 #: server/stories/chapter2.py
 msgid "复赛"
-msgstr ""
+msgstr "Rematch"
 
 #: server/stories/chapter2.py
 msgid "一群铁皮甲虫挤在道岔上，背壳撞得铁轨叮当响。这条线早停了，可它们还是不肯让开。一个人挡不住，叫上同伴吧。"
-msgstr ""
+msgstr "A swarm of Tinbeetles is packed onto the railway switch, their shells clanging against the rails. No train has run here for years, but they still won't budge. This is too much for one person. Bring your friend."
 
 #: server/stories/chapter2.py
 msgid "钟表鸮蹲在一堆旧信上，脸盘上的指针眉毛竖了起来。它不是坏脾气，它是在替谁看着这些信。"
-msgstr ""
+msgstr "Clockowl sits on a pile of old letters, the clock-hand eyebrows on its face raised high. It isn't bad-tempered. It's looking after these letters for someone."
 
 #: server/stories/chapter2.py
 msgid "一只护巷犬横在铁轨边，身后的纸箱里挤着三只小巷尾犬。它的毛竖着，可眼睛一直往你的背包上瞟。"
-msgstr ""
+msgstr "A Lanewarden stands across the track. Behind it, three Alleyhound pups are squeezed into a cardboard box. Its fur is bristling, but its eyes keep wandering to your bag."
 
 #: server/stories/chapter2.py
 msgid "馆主海音翻开新一页潮汐表。「这次不发徽章啦。就当我们俩比比，谁的潮水更高。」"
-msgstr ""
+msgstr "Marina, the gym leader, turns to a new page of her tide tables. “No badge this time. Let's just see whose tide runs higher.”"
 
 #: server/stories/chapter2.py
 msgid "馆主铃野把风铃挂高了一格。「复赛不发徽章，只发零花钱。风大，站稳了！」"
-msgstr ""
+msgstr "Bellamy, the gym leader, hangs her wind chime a little higher. “No badges in a rematch, just pocket money. It's windy, so hold on tight!”"
 
 #: server/stories/chapter2.py
 msgid "铁皮甲虫们叮叮当当地爬下道岔，排成一队钻回了草丛。铁轨安静下来了。"
-msgstr ""
+msgstr "The Tinbeetles clatter down from the switch, form a line and march back into the grass. The rails are quiet again."
 
 #: server/stories/chapter2.py
 msgid "钟表鸮扑扑翅膀，从信件堆上挪开了。它脸盘上的指针轻轻转了一格，像是点了点头。"
-msgstr ""
+msgstr "Clockowl flaps its wings and hops off the letters. The hands on its face move on by one tick, as if it were nodding."
 
 #: server/stories/chapter2.py
 msgid "护巷犬喘着气退了一步，用鼻子把小家伙们拱回纸箱里。它没有再凶你。"
-msgstr ""
+msgstr "Lanewarden backs off, panting, and nudges its little ones back into the box with its nose. It isn't growling at you any more."
 
 #: server/stories/chapter2.py
 msgid "海音合上潮汐表"
-msgstr ""
+msgstr "Marina closes her tide tables"
 
 #. said by 海音合上潮汐表
 #: server/stories/chapter2.py
 msgid "潮水高了一点点，是你的。"
-msgstr ""
+msgstr "The tide was just a little higher. It was yours."
 
 #: server/stories/chapter2.py
 msgid "铃野拍拍草垛"
-msgstr ""
+msgstr "Bellamy pats the haystack"
 
 #. said by 铃野拍拍草垛
 #: server/stories/chapter2.py
 msgid "风铃都替你响了。"
-msgstr ""
+msgstr "Even the wind chimes are ringing for you."
 
 #. said by 海音
 #: server/stories/chapter2.py
 msgid "你上回赢了以后，我把那天的潮位圈了起来。"
-msgstr ""
+msgstr "After you won last time, I drew a circle around that day's tide."
 
 #. said by 海音
 #: server/stories/chapter2.py
 msgid "今天是另一种潮。这回不发徽章，试试看你能听出多少不同。"
-msgstr ""
+msgstr "Today's tide is a different one. No badge this time. See how much of the difference you can hear."
 
 #. said by 铃野
 #: server/stories/chapter2.py
 msgid "我把风铃挂高了一格，旧节拍已经不管用了。"
-msgstr ""
+msgstr "I've hung the wind chime a little higher. Your old rhythm won't help you now."
 
 #. said by 铃野
 #: server/stories/chapter2.py
 msgid "上次是你跟着风跑。这回来试试让风跟着你。"
-msgstr ""
+msgstr "Last time you ran with the wind. This time, see if you can make it run with you."
 
 #: server/stories/chapter2.py
 msgid "拍拍背包，邀它一起走"
-msgstr ""
+msgstr "Pat your bag and ask it along"
 
 #: server/stories/chapter2.py
 msgid "陪它去看看阿枫家的院子"
-msgstr ""
+msgstr "Take it to see Rowan's yard"
 
 #: server/stories/chapter2.py
 msgid "读第一页"
-msgstr ""
+msgstr "Read the first page"
 
 #: server/stories/chapter2.py
 msgid "拆开画着栗子的那封"
-msgstr ""
+msgstr "Open the one with the chestnut"
 
 #: server/stories/chapter2.py
 msgid "在柿子巷七号见到了阿禾的妈妈。阿禾三年前去城里看病，那年冬天没能回来。读到了最后一封信的第一页。"
-msgstr ""
+msgstr "We met Elsie's mum at 7 Persimmon Lane. Three years ago Elsie went to the city to see the doctors, and that winter she never came home. We read the first page of her last letter."
 
 #: server/stories/chapter2.py
 msgid "在旧信号塔的信件堆里找到了最后一封信的第二页，落款是柿子巷七号。"
-msgstr ""
+msgstr "Among the letters in the old signal tower, we found the second page of the last letter. The address on it is 7 Persimmon Lane."
 
 #: server/stories/chapter2.py
 msgid "栗子跟着你出发了。它不进精灵球，就走在队伍外面，一步一回头，看一眼车站的方向。"
-msgstr ""
+msgstr "Chestnut set off with you. It won't go into a Poké Ball. It walks along beside the team, and every few steps it looks back towards the station."
 
 #: server/stories/chapter2.py
 msgid "栗子搬进了阿枫家的院子。早上它还会去站台转一圈，转完就回家吃饭。"
-msgstr ""
+msgstr "Chestnut moved into Rowan's yard. In the mornings it still goes for a stroll round the platform, and then it comes home to eat."
 
 #: server/stories/chapter2.py
 msgid "读完了阿禾的最后一封信。「如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。」"
-msgstr ""
+msgstr "We read all of Elsie's last letter. “If one day it's happy to go with someone else, please don't tell it that I'm still waiting for it.”"
 
 #: server/stories/chapter2.py
 msgid "最后一封信读完了。阿姨塞给你一袋柿饼"
-msgstr ""
+msgstr "You've read the whole of the last letter. Elsie's mum gives you a bag of dried persimmons"
 
 #: server/stories/chapter2.py
 msgid "护巷犬嗅了嗅面包，叼回纸箱里分给了小家伙们。它往旁边让了一步。"
-msgstr ""
+msgstr "Lanewarden sniffs the bread, carries it back to the box and shares it out among the little ones. Then it takes a step aside."
 
 #: server/stories/chapter2.py
 msgid "天亮了。柿子巷口好像有谁在等你。"
-msgstr ""
+msgstr "It's morning. Someone seems to be waiting for you at the entrance to Persimmon Lane."
 
 #: server/stories/chapter2.py
 msgid "和阿禾的妈妈说话"
-msgstr ""
+msgstr "Talk to Elsie's mum"
 
 #: server/stories/chapter2.py
 msgid "看看栗子"
-msgstr ""
+msgstr "Check on Chestnut"

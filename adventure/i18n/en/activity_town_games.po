@@ -5,564 +5,564 @@ msgstr ""
 
 #: server/activities/town_games.py
 msgid "开始"
-msgstr ""
+msgstr "Start"
 
 #: server/activities/town_games.py
 msgid "好"
-msgstr ""
+msgstr "OK"
 
 #: server/activities/town_games.py
 msgid "不玩了"
-msgstr ""
+msgstr "Leave"
 
 #: server/activities/town_games.py
 msgid "方向移动，A 下网。纸网沾水太多次会破。X 换成木勺，拍水能把鱼赶过去。"
-msgstr ""
+msgstr "Move with the stick, scoop with A. A paper net tears if it gets too wet. X switches to a wooden spoon: splash the water to drive the fish along."
 
 #: server/activities/town_games.py
 msgid "一共捞起 {n} 条，看够了又一条条放回水里。"
-msgstr ""
+msgstr "You scooped up {n} Magikarp, had a good look at {n|it|them}, and put {n|it|every one} back in the water."
 
 #: server/activities/town_games.py
 msgid "一条也没捞着，鲤鱼王倒是跳起来给你们鼓了鼓掌。"
-msgstr ""
+msgstr "You didn't catch a single one, but a Magikarp jumps up and gives you a round of applause."
 
 #: server/activities/town_games.py
 msgid "破了 {torn} 张网，老板笑得直拍腿。"
-msgstr ""
+msgstr "{torn} {torn|net|nets} tore, and the stallholder is still laughing."
 
 #: server/activities/town_games.py
 msgid "下网"
-msgstr ""
+msgstr "Scoop"
 
 #: server/activities/town_games.py
 msgid "拍水"
-msgstr ""
+msgstr "Splash"
 
 #: server/activities/town_games.py
 msgid "换木勺"
-msgstr ""
+msgstr "Wooden spoon"
 
 #: server/activities/town_games.py
 msgid "换纸网"
-msgstr ""
+msgstr "Paper net"
 
 #: server/activities/town_games.py
 msgid "皮丘布偶"
-msgstr ""
+msgstr "Pichu Plush"
 
 #: server/activities/town_games.py
 msgid "狐狸面具"
-msgstr ""
+msgstr "Fox Mask"
 
 #: server/activities/town_games.py
 msgid "枫叶马克杯"
-msgstr ""
+msgstr "Maple Leaf Mug"
 
 #: server/activities/town_games.py
 msgid "小镇雪球"
-msgstr ""
+msgstr "Town Snow Globe"
 
 #: server/activities/town_games.py
 msgid "小木船"
-msgstr ""
+msgstr "Little Wooden Boat"
 
 #: server/activities/town_games.py
 msgid "玻璃风铃"
-msgstr ""
+msgstr "Glass Wind Chime"
 
 #: server/activities/town_games.py
 msgid "小风筝"
-msgstr ""
+msgstr "Little Kite"
 
 #: server/activities/town_games.py
 msgid "铁皮小火车"
-msgstr ""
+msgstr "Tin Train"
 
 #: server/activities/town_games.py
 msgid "拨浪鼓"
-msgstr ""
+msgstr "Rattle Drum"
 
 #: server/activities/town_games.py
 msgid "第一下 A 定方向，第二下 A 定远近。每人五个圈。"
-msgstr ""
+msgstr "First press A to aim, then press A again to set the distance. Five rings each."
 
 #: server/activities/town_games.py
 msgid "套中了{names}！老板说会送到红叶旅馆的架子上。"
-msgstr ""
+msgstr "You won: {names}! The stallholder will send your prizes to the shelf at the Red Leaf Inn."
 
 #: server/activities/town_games.py
 msgid "圈圈滚进了草丛，老板的伙伴追着它跑了三圈。它玩得很开心。"
-msgstr ""
+msgstr "Your rings roll off into the grass, and the stallholder's partner chases them round and round. It's having a wonderful time."
 
 #: server/activities/town_games.py
 msgid "定方向"
-msgstr ""
+msgstr "Aim"
 
 #: server/activities/town_games.py
 msgid "扔！"
-msgstr ""
+msgstr "Throw!"
 
 #: server/activities/town_games.py
 msgid "跟着拍子踩：亮左边按左，亮右边按右。伙伴会跟着跳。"
-msgstr ""
+msgstr "Drum to the beat: left when the left side lights up, right when the right side does. Your partner dances along."
 
 #: server/activities/town_games.py
 msgid "踩中 {good} 下，全场跟着一起拍手！{mate}转了三个圈才停下来。"
-msgstr ""
+msgstr "{good} {good|beat|beats}, and the whole crowd claps along! {mate} spins round three times before it can stop."
 
 #: server/activities/town_games.py
 msgid "踩中 {good} 下。{mate}的尾巴比鼓点还准。"
-msgstr ""
+msgstr "{good} {good|beat|beats}. {mate} keeps better time with its tail than the drums do."
 
 #: server/activities/town_games.py
 msgid "踩中 {good} 下。{mate}有自己的节奏，大家觉得更好听。"
-msgstr ""
+msgstr "{good} {good|beat|beats}. {mate} has a rhythm all its own, and everyone likes that one better."
 
 #: server/activities/town_games.py
 msgid "左鼓"
-msgstr ""
+msgstr "Left drum"
 
 #: server/activities/town_games.py
 msgid "右鼓"
-msgstr ""
+msgstr "Right drum"
 
 #: server/activities/town_games.py
 msgid "停下来闻花"
-msgstr ""
+msgstr "Stopping to smell the flowers"
 
 #: server/activities/town_games.py
 msgid "追蝴蝶去了"
-msgstr ""
+msgstr "Chasing a butterfly"
 
 #: server/activities/town_games.py
 msgid "趴下打了个盹"
-msgstr ""
+msgstr "Having a little nap"
 
 #: server/activities/town_games.py
 msgid "跳起舞来了"
-msgstr ""
+msgstr "Breaking into a dance"
 
 #: server/activities/town_games.py
 msgid "站台的尾立"
-msgstr ""
+msgstr "Sentret from the station"
 
 #: server/activities/town_games.py
 msgid "面包店的枫铃鼠"
-msgstr ""
+msgstr "Mapleling from the bakery"
 
 #: server/activities/town_games.py
 msgid "伙伴自己会跑两圈。它停下来玩的时候按 A 喊名字，跑着的时候按 A 是加油。"
-msgstr ""
+msgstr "Your partner runs two laps by itself. If it stops to play, press A to call its name. While it's running, press A to cheer."
 
 #: server/activities/town_games.py
 msgid "{name}还在跟蝴蝶说话呢。大家等它聊完，给了它最长的一次掌声。"
-msgstr ""
+msgstr "{name} is still chatting with a butterfly. Everyone waits for it to finish, then gives it the longest applause of the day."
 
 #: server/activities/town_games.py
 msgid "第一个冲过终点！它绕回来，先来找你。"
-msgstr ""
+msgstr " is first across the line! It turns round and comes straight back to you."
 
 #: server/activities/town_games.py
 msgid "第二个到，头上还顶着一朵小花。"
-msgstr ""
+msgstr " comes in second, with a little flower on its head."
 
 #: server/activities/town_games.py
 msgid "不着急，一路看够了风景，领到了「跑得最开心」的彩带。"
-msgstr ""
+msgstr " was in no hurry. It enjoyed the view all the way round and won the ribbon for “Happiest Runner”."
 
 #: server/activities/town_games.py
 msgid "喊「{name}！」"
-msgstr ""
+msgstr "Call “{name}!”"
 
 #: server/activities/town_games.py
 msgid "加油！"
-msgstr ""
+msgstr "Go, go!"
 
 #: server/activities/town_games.py
 msgid "左右转头看风景。到最高处的时候，能看见走过的地方。"
-msgstr ""
+msgstr "Look left and right to enjoy the view. From the very top, you can see the places you've been."
 
 #: server/activities/town_games.py
 msgid "落地的时候，{name}还趴在窗边，舍不得下来。"
-msgstr ""
+msgstr "Back on the ground, {name} is still glued to the window and doesn't want to get off."
 
 #: server/activities/town_games.py
 msgid "枫叶帽"
-msgstr ""
+msgstr "Maple Leaf Hat"
 
 #: server/activities/town_games.py
 msgid "小草帽"
-msgstr ""
+msgstr "Little Straw Hat"
 
 #: server/activities/town_games.py
 msgid "尖尖帽"
-msgstr ""
+msgstr "Pointy Hat"
 
 #: server/activities/town_games.py
 msgid "纸皇冠"
-msgstr ""
+msgstr "Paper Crown"
 
 #: server/activities/town_games.py
 msgid "大蝴蝶结"
-msgstr ""
+msgstr "Big Bow"
 
 #: server/activities/town_games.py
 msgid "小汤锅"
-msgstr ""
+msgstr "Little Soup Pot"
 
 #: server/activities/town_games.py
 msgid "蹦蹦跳"
-msgstr ""
+msgstr "Boing, boing"
 
 #: server/activities/town_games.py
 msgid "转圈圈"
-msgstr ""
+msgstr "Twirl"
 
 #: server/activities/town_games.py
 msgid "假装睡着"
-msgstr ""
+msgstr "Pretend to sleep"
 
 #: server/activities/town_games.py
 msgid "挺起胸"
-msgstr ""
+msgstr "Chest out"
 
 #: server/activities/town_games.py
 msgid "摇摇摆摆"
-msgstr ""
+msgstr "Wiggle"
 
 #: server/activities/town_games.py
 msgid "全镇"
-msgstr ""
+msgstr " in Town"
 
 #: server/activities/town_games.py
 msgid "河边"
-msgstr ""
+msgstr " by the River"
 
 #: server/activities/town_games.py
 msgid "早饭前"
-msgstr ""
+msgstr " before Breakfast"
 
 #: server/activities/town_games.py
 msgid "下雨天"
-msgstr ""
+msgstr " in the Rain"
 
 #: server/activities/town_games.py
 msgid "站台上"
-msgstr ""
+msgstr " at the Station"
 
 #: server/activities/town_games.py
 msgid "午睡时"
-msgstr ""
+msgstr " at Nap Time"
 
 #: server/activities/town_games.py
 msgid "月亮下"
-msgstr ""
+msgstr " by Moonlight"
 
 #: server/activities/town_games.py
 msgid "回头时"
-msgstr ""
+msgstr " Looking Back"
 
 #: server/activities/town_games.py
 msgid "排队时"
-msgstr ""
+msgstr " in a Queue"
 
 #: server/activities/town_games.py
 msgid "落叶里"
-msgstr ""
+msgstr " in the Leaves"
 
 #: server/activities/town_games.py
 msgid "吃饱后"
-msgstr ""
+msgstr " after Lunch"
 
 #: server/activities/town_games.py
 msgid "最会打哈欠"
-msgstr ""
+msgstr "Best Yawner"
 
 #: server/activities/town_games.py
 msgid "最像小面包"
-msgstr ""
+msgstr "Most Like a Bun"
 
 #: server/activities/town_games.py
 msgid "鼻子最忙"
-msgstr ""
+msgstr "Busiest Nose"
 
 #: server/activities/town_games.py
 msgid "最会歪头"
-msgstr ""
+msgstr "Best Head Tilt"
 
 #: server/activities/town_games.py
 msgid "屁股最圆"
-msgstr ""
+msgstr "Roundest Bottom"
 
 #: server/activities/town_games.py
 msgid "最会装没听见"
-msgstr ""
+msgstr "Best Not-Listener"
 
 #: server/activities/town_games.py
 msgid "眨眼最慢"
-msgstr ""
+msgstr "Slowest Blinker"
 
 #: server/activities/town_games.py
 msgid "最想回家吃饭"
-msgstr ""
+msgstr "Readiest for Dinner"
 
 #: server/activities/town_games.py
 msgid "脚步最轻"
-msgstr ""
+msgstr "Softest Steps"
 
 #: server/activities/town_games.py
 msgid "最会挡路"
-msgstr ""
+msgstr "Best Path Blocker"
 
 #: server/activities/town_games.py
 msgid "影子最可爱"
-msgstr ""
+msgstr "Cutest Shadow"
 
 #: server/activities/town_games.py
 msgid "最会认真发呆"
-msgstr ""
+msgstr "Most Serious Daydreamer"
 
 #: server/activities/town_games.py
 msgid "打喷嚏最响"
-msgstr ""
+msgstr "Loudest Sneezer"
 
 #: server/activities/town_games.py
 msgid "最会撒娇"
-msgstr ""
+msgstr "Best Puppy Eyes"
 
 #: server/activities/town_games.py
 msgid "最不怕痒"
-msgstr ""
+msgstr "Least Ticklish"
 
 #: server/activities/town_games.py
 msgid "最会偷看"
-msgstr ""
+msgstr "Best Peeker"
 
 #: server/activities/town_games.py
 msgid "耳朵最有主意"
-msgstr ""
+msgstr "Bossiest Ears"
 
 #: server/activities/town_games.py
 msgid "最会抱大腿"
-msgstr ""
+msgstr "Best Leg Hugger"
 
 #: server/activities/town_games.py
 msgid "最像一朵云"
-msgstr ""
+msgstr "Most Like a Cloud"
 
 #: server/activities/town_games.py
 msgid "笑得最晚"
-msgstr ""
+msgstr "Last to Laugh"
 
 #: server/activities/town_games.py
 msgid "最会晒太阳"
-msgstr ""
+msgstr "Best Sunbather"
 
 #: server/activities/town_games.py
 msgid "最懂音乐"
-msgstr ""
+msgstr "Most Musical"
 
 #: server/activities/town_games.py
 msgid "肚皮最软"
-msgstr ""
+msgstr "Softest Tummy"
 
 #: server/activities/town_games.py
 msgid "「{where}{what}」奖"
-msgstr ""
+msgstr "“{what}{where}” Award"
 
 #: server/activities/town_games.py
 msgid "左右挑一顶帽子，再挑一个姿势，然后上台！"
-msgstr ""
+msgstr "Go left or right to choose a hat, then a pose, and step on stage!"
 
 #: server/activities/town_games.py
 msgid "{name}得了{award}！全场十二颗爱心，一颗不少。"
-msgstr ""
+msgstr "{name} wins the {award}! Twelve hearts from the crowd, every last one."
 
 #: server/activities/town_games.py
 msgid "戴这顶"
-msgstr ""
+msgstr "This hat"
 
 #: server/activities/town_games.py
 msgid "就这个"
-msgstr ""
+msgstr "This one"
 
 #: server/activities/town_games.py
 msgid "站直"
-msgstr ""
+msgstr "Stand tall"
 
 #: server/activities/town_games.py
 msgid "比个耶"
-msgstr ""
+msgstr "Peace sign"
 
 #: server/activities/town_games.py
 msgid "抱抱伙伴"
-msgstr ""
+msgstr "Hug your partner"
 
 #: server/activities/town_games.py
 msgid "跳起来"
-msgstr ""
+msgstr "Jump"
 
 #: server/activities/town_games.py
 msgid "看河水"
-msgstr ""
+msgstr "Watch the river"
 
 #: server/activities/town_games.py
 msgid "左右换姿势，按 A 准备。数到三，看镜头！"
-msgstr ""
+msgstr "Go left or right to change your pose, and press A when you're ready. On three, look at the camera!"
 
 #: server/activities/town_games.py
 msgid "拍好了！相片夹进了手记里。"
-msgstr ""
+msgstr "Got it! The photo is tucked into your Journal."
 
 #: server/activities/town_games.py
 msgid "等好友摆好"
-msgstr ""
+msgstr "Waiting for your friend"
 
 #: server/activities/town_games.py
 msgid "拍！"
-msgstr ""
+msgstr "Snap!"
 
 #: server/activities/town_games.py
 msgid "分拣树果"
-msgstr ""
+msgstr "Sort the Berries"
 
 #: server/activities/town_games.py
 msgid "红树果往左，蓝树果往右。两个人可以一起分。"
-msgstr ""
+msgstr "Red berries go left, blue berries go right. You can sort them together."
 
 #: server/activities/town_games.py
 msgid "{good} 颗全分对了！机械臂朝你们点了点头。"
-msgstr ""
+msgstr "All {good} in the right basket! The robot arm gives you a nod."
 
 #: server/activities/town_games.py
 msgid "分对了 {good} 颗。滚错篮子的那几颗，进了{name}的肚子。"
-msgstr ""
+msgstr "{good} in the right basket. The ones that rolled the wrong way ended up in {name}'s tummy."
 
 #: server/activities/town_games.py
 msgid "优秀"
-msgstr ""
+msgstr "excellent"
 
 #: server/activities/town_games.py
 msgid "优秀，有点太优秀了"
-msgstr ""
+msgstr "a bit too excellent"
 
 #: server/activities/town_games.py
 msgid "在检查的时候睡着了"
-msgstr ""
+msgstr "fell asleep on the table"
 
 #: server/activities/town_games.py
 msgid "毛发"
-msgstr ""
+msgstr "Fur"
 
 #: server/activities/town_games.py
 msgid "蓬松"
-msgstr ""
+msgstr "fluffy"
 
 #: server/activities/town_games.py
 msgid "粘着饼干渣"
-msgstr ""
+msgstr "full of biscuit crumbs"
 
 #: server/activities/town_games.py
 msgid "摸起来像刚晒过的被子"
-msgstr ""
+msgstr "like a sun-dried quilt"
 
 #: server/activities/town_games.py
 msgid "胃口"
-msgstr ""
+msgstr "Food"
 
 #: server/activities/town_games.py
 msgid "很好"
-msgstr ""
+msgstr "good"
 
 #: server/activities/town_games.py
 msgid "非常好"
-msgstr ""
+msgstr "very good"
 
 #: server/activities/town_games.py
 msgid "把压舌板也吃了"
-msgstr ""
+msgstr "ate the tongue stick too"
 
 #: server/activities/town_games.py
 msgid "心情"
-msgstr ""
+msgstr "Mood"
 
 #: server/activities/town_games.py
 msgid "开心"
-msgstr ""
+msgstr "happy"
 
 #: server/activities/town_games.py
 msgid "开心，尾巴停不下来"
-msgstr ""
+msgstr "happy, tail won't stop"
 
 #: server/activities/town_games.py
 msgid "看见你以后更开心了"
-msgstr ""
+msgstr "happier now you're here"
 
 #: server/activities/town_games.py
 msgid "胆量"
-msgstr ""
+msgstr "Nerve"
 
 #: server/activities/town_games.py
 msgid "被自己的影子吓了一跳"
-msgstr ""
+msgstr "scared of its own shadow"
 
 #: server/activities/town_games.py
 msgid "敢看镜子"
-msgstr ""
+msgstr "dares to look in mirrors"
 
 #: server/activities/town_games.py
 msgid "勇敢地打了个喷嚏"
-msgstr ""
+msgstr "sneezed bravely"
 
 #: server/activities/town_games.py
 msgid "多晒太阳"
-msgstr ""
+msgstr "plenty of sunshine"
 
 #: server/activities/town_games.py
 msgid "每天夸三次"
-msgstr ""
+msgstr "three compliments a day"
 
 #: server/activities/town_games.py
 msgid "饼干减半（它不同意）"
-msgstr ""
+msgstr "half the biscuits (it disagrees)"
 
 #: server/activities/town_games.py
 msgid "继续这样长大"
-msgstr ""
+msgstr "keep growing just like this"
 
 #: server/activities/town_games.py
 msgid "睡前摸摸头"
-msgstr ""
+msgstr "a pat on the head at bedtime"
 
 #: server/activities/town_games.py
 msgid "伙伴体检"
-msgstr ""
+msgstr "Partner Check-up"
 
 #: server/activities/town_games.py
 msgid "伙伴站上圆台，光圈从头扫到脚。有一点点痒。"
-msgstr ""
+msgstr "Your partner stands on the round platform, and a ring of light scans it from top to toe. It tickles a tiny bit."
 
 #: server/activities/town_games.py
 msgid "身体好得很！体检卡收进了手记。"
-msgstr ""
+msgstr "Fit as a fiddle! The check-up card is in your Journal."
 
 #: server/activities/town_games.py
 msgid "站好，别动"
-msgstr ""
+msgstr "Stand still"
 
 #: server/activities/town_games.py
 msgid "小画家要画你了。松开方向，站一会儿。"
-msgstr ""
+msgstr "The little painter wants to paint you. Let go of the stick and stand still for a moment."
 
 #: server/activities/town_games.py
 msgid "画好了！一模一样！"
-msgstr ""
+msgstr "All done! It looks exactly like you!"
 
 #: server/activities/town_games.py
 msgid "集章卡"
-msgstr ""
+msgstr "Stamp card"
 
 #: server/activities/town_games.py
 msgid "收好"
-msgstr ""
+msgstr "Put away"

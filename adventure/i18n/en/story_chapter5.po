@@ -5,363 +5,363 @@ msgstr ""
 
 #: server/stories/chapter5.py
 msgid "峡谷的岩架上有一个空鸟巢，巢底压着一只褪色的脚环，上面刻着归巢会的编号。"
-msgstr ""
+msgstr "There's an empty nest on a ledge in the gorge. At the bottom lies a faded leg ring with a Homing Club number on it."
 
 #: server/stories/chapter5.py
 msgid "编号后面写着一个名字：「小翎」。归巢会的名册上，它被记成了失踪。"
-msgstr ""
+msgstr "After the number there's a name: “Quill”. In the Homing Club's register, Quill is listed as missing."
 
 #: server/stories/chapter5.py
 msgid "风道的岩缝里卡着一页被雨泡皱的纸，是归巢会名册的一页。"
-msgstr ""
+msgstr "A crumpled, rain-soaked piece of paper is stuck in a crack in the rock. It's a page from the Homing Club's register."
 
 #: server/stories/chapter5.py
 msgid "这一页上的名字，后面都画着同一个记号"
-msgstr ""
+msgstr "Every name on this page has the same note after it"
 
 #. said by 这一页上的名字，后面都画着同一个记号
 #: server/stories/chapter5.py
 msgid "送去复查，未归。"
-msgstr ""
+msgstr "Sent for re-examination. Never came back."
 
 #: server/stories/chapter5.py
 msgid "研究所外院的草里埋着一块小小的笼牌，铁丝都锈了。"
-msgstr ""
+msgstr "A small cage tag is buried in the grass of the lab yard. Its wire is all rusty."
 
 #: server/stories/chapter5.py
 msgid "笼牌上的编号，和峡谷鸟巢里那只脚环上的一模一样。"
-msgstr ""
+msgstr "The number on it is exactly the same as the one on the leg ring from the nest in the gorge."
 
 #: server/stories/chapter5.py
 msgid "研究所的铁门上贴着一张封条，盖着联盟的章。"
-msgstr ""
+msgstr "A paper seal with the League's stamp is stuck across the iron door of the lab."
 
 #: server/stories/chapter5.py
 msgid "封条底下还压着一张更旧的，被人撕掉了一半，只剩「……实验，暂停」几个字。"
-msgstr ""
+msgstr "There's an older one underneath. Someone has torn half of it off, and all that's left is “...experiment, suspended”."
 
 #: server/stories/chapter5.py
 msgid "主楼的抽屉里有一张拨款单，抬头印着联盟的徽记。"
-msgstr ""
+msgstr "In a drawer in the main building there's a payment slip with the League's crest at the top."
 
 #: server/stories/chapter5.py
 msgid "用途一栏写着「伙伴进化观察实验」，经手人的名字被涂黑了。"
-msgstr ""
+msgstr "Under “Purpose” it says “Pokémon evolution study”. The name of the person in charge has been blacked out."
 
 #: server/stories/chapter5.py
 msgid "档案室的柜子最底下卡着一页实验日志，前后都被撕掉了。"
-msgstr ""
+msgstr "A page from an experiment log is stuck at the very bottom of the archive cabinet. The pages before and after it have been torn out."
 
 #: server/stories/chapter5.py
 msgid "这一页上只有日期、编号和一行字"
-msgstr ""
+msgstr "There's only a date, a number and one line on it"
 
 #. said by 这一页上只有日期、编号和一行字
 #. said by 档案室里的一页实验日志
 #: server/stories/chapter5.py
 msgid "07 号状态稳定，继续观察。"
-msgstr ""
+msgstr "Number 07 is stable. Continue observation."
 
 #: server/stories/chapter5.py
 msgid "收好脚环"
-msgstr ""
+msgstr "Keep the leg ring"
 
 #: server/stories/chapter5.py
 msgid "收好名册残页"
-msgstr ""
+msgstr "Keep the page"
 
 #: server/stories/chapter5.py
 msgid "收好笼牌"
-msgstr ""
+msgstr "Keep the cage tag"
 
 #: server/stories/chapter5.py
 msgid "拍下封条"
-msgstr ""
+msgstr "Photograph the seal"
 
 #: server/stories/chapter5.py
 msgid "抄下拨款单"
-msgstr ""
+msgstr "Copy the payment slip"
 
 #: server/stories/chapter5.py
 msgid "收好日志残页"
-msgstr ""
+msgstr "Keep the log page"
 
 #: server/stories/chapter5.py
 msgid "A 线"
-msgstr ""
+msgstr "Trail A"
 
 #: server/stories/chapter5.py
 msgid "在雷鸣峡谷的空鸟巢里找到归巢会的脚环，名字叫小翎，名册上记着失踪。"
-msgstr ""
+msgstr "Found a Homing Club leg ring in an empty nest in Thunder Gorge. It belonged to Quill, who is listed as missing."
 
 #: server/stories/chapter5.py
 msgid "在断崖风道捡到归巢会名册的一页：好几个名字后面写着「送去复查，未归」。"
-msgstr ""
+msgstr "Found a page of the Homing Club's register in Cliffwind Pass. Several names have the note “Sent for re-examination. Never came back.”"
 
 #: server/stories/chapter5.py
 msgid "在研究所外院找到一块笼牌，编号和小翎的脚环一样。"
-msgstr ""
+msgstr "Found a cage tag in the lab yard. The number is the same as on Quill's leg ring."
 
 #: server/stories/chapter5.py
 msgid "B 线"
-msgstr ""
+msgstr "Trail B"
 
 #: server/stories/chapter5.py
 msgid "研究所铁门上有联盟的封条，底下压着一张写着「实验，暂停」的旧封条。"
-msgstr ""
+msgstr "The League has sealed the iron door of the lab. Under the seal is an older one that says “experiment, suspended”."
 
 #: server/stories/chapter5.py
 msgid "主楼抽屉里有一张联盟的拨款单：伙伴进化观察实验，经手人被涂黑了。"
-msgstr ""
+msgstr "Found a League payment slip in a drawer in the main building: a Pokémon evolution study. The name of the person in charge is blacked out."
 
 #: server/stories/chapter5.py
 msgid "档案室里的一页实验日志"
-msgstr ""
+msgstr "A page from an experiment log in the archive"
 
 #: server/stories/chapter5.py
 msgid "这样东西已经收在你的笔记里了。"
-msgstr ""
+msgstr "You've already got this in your notes."
 
 #: server/stories/chapter5.py
 msgid "A 线查完了：归巢会名册上走失的伙伴，最后都被送到了这座研究所。"
-msgstr ""
+msgstr "Trail A is complete: the missing partners in the Homing Club's register were all taken to this lab in the end."
 
 #: server/stories/chapter5.py
 msgid "B 线查完了：联盟在这里做过伙伴的实验，后来把这件事封了起来。"
-msgstr ""
+msgstr "Trail B is complete: the League experimented on Pokémon here, and later sealed the whole thing away."
 
 #: server/stories/chapter5.py
 msgid "劲敌从研究所那边绕回来，看了一眼你手里的笼牌和脚环，把一个皱巴巴的本子塞给你。"
-msgstr ""
+msgstr "Your rival comes back from the lab, glances at the cage tag and the leg ring in your hand, and pushes a crumpled notebook at you."
 
 #: server/stories/chapter5.py
 msgid "失踪的事你查完了？我这边也是：我在主楼和档案室转了一圈，联盟拨过钱，做过伙伴的实验，后来贴了封条，细节都被撕掉了。两边对上了——去营地告诉小满吧。"
-msgstr ""
+msgstr "Finished with the missing ones? I'm done with my side too. I had a look round the main building and the archive. The League paid for it. They experimented on Pokémon, then sealed the place up and tore out the details. It all fits together. Let's go to the camp and tell Poppy."
 
 #: server/stories/chapter5.py
 msgid "（这一章的线索只记在自己的笔记里，没法通过手记分享给好友。）"
-msgstr ""
+msgstr "(The clues in this chapter are only in your own notes. You can't share them with your friend through the Journal.)"
 
 #: server/stories/chapter5.py
 msgid "峡谷背风处搭着归巢会的临时营地。小满抱着布包坐在火边，布包里是那颗一直没孵出来的蛋。"
-msgstr ""
+msgstr "The Homing Club has set up camp in a corner of the gorge, out of the wind. Poppy sits by the fire with a cloth bundle in her arms. Inside is the egg that still hasn't hatched."
 
 #: server/stories/chapter5.py
 msgid "「名册上有好几个孩子，送去复查以后就再也没回来。」她说，「我们一路找到了这里。」"
-msgstr ""
+msgstr "“There are lots of little ones in the register who were sent for re-examination and never came back,” she says. “We've followed them all the way here.”"
 
 #: server/stories/chapter5.py
 msgid "A 线（查失踪）：{a} / 3"
-msgstr ""
+msgstr "Trail A (the missing): {a} / 3"
 
 #: server/stories/chapter5.py
 msgid "B 线（查实验）：{b} / 3"
-msgstr ""
+msgstr "Trail B (the experiment): {b} / 3"
 
 #: server/stories/chapter5.py
 msgid "A 线（查失踪）：你 {a} / 3，好友 {fa} / 3"
-msgstr ""
+msgstr "Trail A (the missing): you {a} / 3, your friend {fa} / 3"
 
 #: server/stories/chapter5.py
 msgid "B 线（查实验）：你 {b} / 3，好友 {fb} / 3"
-msgstr ""
+msgstr "Trail B (the experiment): you {b} / 3, your friend {fb} / 3"
 
 #: server/stories/chapter5.py
 msgid "两条线都查完了。小满看着你，等你开口。"
-msgstr ""
+msgstr "Both trails are complete. Poppy looks at you and waits for you to speak."
 
 #: server/stories/chapter5.py
 msgid "把查到的事告诉小满"
-msgstr ""
+msgstr "Tell Poppy what we found"
 
 #: server/stories/chapter5.py
 msgid "你刚说到研究所，营地外面突然乱成一团。你把研究所的资料塞进背包，先跑了出去——"
-msgstr ""
+msgstr "You've only just mentioned the lab when everything outside the camp turns to chaos. You stuff the papers from the lab into your bag and run out ahead..."
 
 #: server/stories/chapter5.py
 msgid "等你回到火边，小满的布包空了。那颗蛋不见了。"
-msgstr ""
+msgstr "When you get back to the fire, Poppy's bundle is empty. The egg is gone."
 
 #: server/stories/chapter5.py
 msgid "你刚说到研究所，营地外面突然乱成一团。{who}一把抱起研究所的资料，头也不回地跑了。"
-msgstr ""
+msgstr "You've only just mentioned the lab when everything outside the camp turns to chaos. Your {who} grabs the papers from the lab and runs off without looking back."
 
 #: server/stories/chapter5.py
 msgid "等你回过神来，小满的布包空了。那颗蛋不见了。"
-msgstr ""
+msgstr "By the time you've gathered your wits, Poppy's bundle is empty. The egg is gone."
 
 #: server/stories/chapter5.py
 msgid "基地出事：你带走了研究所的资料，混乱里小满的蛋被人带走了。"
-msgstr ""
+msgstr "Trouble at the camp: you got away with the papers from the lab, but in the confusion someone took Poppy's egg."
 
 #: server/stories/chapter5.py
 msgid "基地出事：{who}带走了研究所的资料，混乱里小满的蛋被人带走了。"
-msgstr ""
+msgstr "Trouble at the camp: your {who} got away with the papers from the lab, but in the confusion someone took Poppy's egg."
 
 #: server/stories/chapter5.py
 msgid "营地的火已经灭了。小满抱着空布包坐在原地，一句话也没说。"
-msgstr ""
+msgstr "The campfire has gone out. Poppy is still sitting there with the empty bundle in her arms. She doesn't say a word."
 
 #: server/stories/chapter5.py
 msgid "地上留着几个陌生的脚印，往峡谷外面去了。"
-msgstr ""
+msgstr "There are a few strange footprints on the ground, leading out of the gorge."
 
 #: server/stories/chapter5.py
 msgid "总闸柜里一排大闸刀，最上面那把贴着「档案室」。闸刀还是热的。"
-msgstr ""
+msgstr "There's a row of big levers in the switch box. The one at the top is labelled “Archive”. It's still warm."
 
 #: server/stories/chapter5.py
 msgid "档案室里那个东西靠这条线供电。拉下来，它就再也撑不住那副样子了。"
-msgstr ""
+msgstr "The thing in the archive gets its power from this line. Pull the lever, and it won't be able to keep up that shape any longer."
 
 #: server/stories/chapter5.py
 msgid "档案室里正在对战。等这一场结束再说。"
-msgstr ""
+msgstr "There's a battle going on in the archive. Wait until it's over."
 
 #: server/stories/chapter5.py
 msgid "总闸已经拉下了。主楼里一片安静，只有雨打在窗户上。"
-msgstr ""
+msgstr "The main switch is off. The main building is silent, except for the rain against the windows."
 
 #: server/stories/chapter5.py
 msgid "总闸还开着。档案室里的那只伙伴已经不用再靠它撑着了。"
-msgstr ""
+msgstr "The main switch is still on. The Pokémon in the archive doesn't need it to keep going any more."
 
 #: server/stories/chapter5.py
 msgid "你拉下了总闸。档案室里的电光一下子灭了，一只灰白的电纹鼠从门缝里钻出来，回头看了你一眼，顺着电缆沟跑远了。"
-msgstr ""
+msgstr "You pull the main switch. All at once the sparks in the archive go out. A pale grey Labmouse squeezes through the gap in the door, looks back at you once and scampers away along the cable duct."
 
 #: server/stories/chapter5.py
 msgid "编号 07"
-msgstr ""
+msgstr "Number 07"
 
 #: server/stories/chapter5.py
 msgid "拉下总闸，它变回普通的电纹鼠逃走了。"
-msgstr ""
+msgstr "We pulled the main switch. It turned back into an ordinary Labmouse and ran away."
 
 #: server/stories/chapter5.py
 msgid "对战结束，它不再发狂了。"
-msgstr ""
+msgstr "The battle is over. It isn't raging any more."
 
 #: server/stories/chapter5.py
 msgid "{friend}站在铁索桥中间，桥在风里晃。"
-msgstr ""
+msgstr "Your {friend} is standing in the middle of the chain bridge. It sways in the wind."
 
 #: server/stories/chapter5.py
 msgid "我在峡谷练了一阵。你那边查到什么了？……算了，先比一场。输赢都不要紧，我只想看看你现在的样子。"
-msgstr ""
+msgstr "I've been training in the gorge for a while. What did you find out? ...Never mind, let's battle first. I don't care who wins. I just want to see what you're like now."
 
 #: server/stories/chapter5.py
 msgid "{friend}站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。"
-msgstr ""
+msgstr "Your {friend} is standing in the middle of the chain bridge, bag straps pulled tight. Neither of you wants to be the first to mention that day at the camp."
 
 #: server/stories/chapter5.py
 msgid "……先比一场吧。有些话，打完再说。"
-msgstr ""
+msgstr "...Let's battle first. Some things are easier to say afterwards."
 
 #: server/stories/chapter5.py
 msgid "铁索桥上空荡荡的，风把桥吹得一晃一晃。劲敌还没从别处回来。"
-msgstr ""
+msgstr "The chain bridge is empty, swinging to and fro in the wind. Your rival isn't back yet."
 
 #: server/stories/chapter5.py
 msgid "第三次劲敌战"
-msgstr ""
+msgstr "Third rival battle"
 
 #: server/stories/chapter5.py
 msgid "{friend}赢了"
-msgstr ""
+msgstr "Your {friend} won"
 
 #: server/stories/chapter5.py
 msgid "{friend}把一枚在峡谷捡到的雷纹石放在桥栏上。「不管谁赢，接下来的路都得往前走。」"
-msgstr ""
+msgstr "Your {friend} puts a stone from the gorge on the railing. It has a pattern like lightning. “Whoever wins, we've both got to keep going from here.”"
 
 #: server/stories/chapter5.py
 msgid "馆主岚趴在观测窗前记雷声的间隔。「我是避雷站的观测员。雷从哪儿来、到哪儿去，我比谁都清楚。」"
-msgstr ""
+msgstr "Gale, the gym leader, is leaning at the lookout window and timing the thunder. “I'm the observer at this lightning station. Where the lightning comes from, where it's going: nobody knows that better than me.”"
 
 #: server/stories/chapter5.py
 msgid "岚把记录本合上。「峡谷顶上那只伙伴，雷雨天总会来。它不怕人，只是不喜欢被打扰。你要是查完了那些走失的孩子的事，它大概会愿意见你。」"
-msgstr ""
+msgstr "Gale closes the logbook. “That Pokémon at the top of the gorge always comes when there's a thunderstorm. It isn't afraid of people. It just doesn't like being disturbed. But if you've found out what happened to those missing little ones, I think it would like to meet you.”"
 
 #: server/stories/chapter5.py
 msgid "同伴还没把走失的伙伴查过一遍，鸣霆不肯让两个人一起上。可以一个人挑战。"
-msgstr ""
+msgstr "Your friend hasn't followed the trail of the missing partners yet, and Thundrel won't let you both fight. You can challenge it alone."
 
 #: server/stories/chapter5.py
 msgid "雨帘里有一道影子站在峡谷最高的石头上，角上挂着一圈雷光。它看了你一眼，又转开了。"
-msgstr ""
+msgstr "Through the curtain of rain you see a shape on the highest rock in the gorge, with a ring of lightning around its horns. It looks at you once, then turns away."
 
 #: server/stories/chapter5.py
 msgid "它好像在等一个把走失的伙伴都找过一遍的人。"
-msgstr ""
+msgstr "It seems to be waiting for someone who has searched for all the missing partners."
 
 #: server/stories/chapter5.py
 msgid "峡谷徽章"
-msgstr ""
+msgstr "Gorge Badge"
 
 #: server/stories/chapter5.py
 msgid "岚把峡谷徽章放进你手心。「雷声停了，可雷还会再来。峡谷顶上那只伙伴，下次打雷的时候去看看吧。」"
-msgstr ""
+msgstr "Gale puts the Gorge Badge in your hand. “The thunder's stopped, but it'll be back. Next time there's a storm, go and see that Pokémon at the top of the gorge.”"
 
 #: server/stories/chapter5.py
 msgid "涌雷鼠身上的电光暗了下去。它缩在档案柜旁边喘气，颈上那圈旧金属环磕在地上叮的一响。"
-msgstr ""
+msgstr "The sparks on Surgemouse's fur fade. It huddles against the filing cabinet, panting, and the old metal ring around its neck clinks on the floor."
 
 #: server/stories/chapter5.py
 msgid "鸣霆仰头一声长鸣，雷光从角上散开。等你睁开眼，它已经站在了远处的山脊上。"
-msgstr ""
+msgstr "Thundrel throws back its head and gives a long cry, and lightning bursts from its horns. When you open your eyes, it's already standing on a ridge far away."
 
 #: server/stories/chapter5.py
 msgid "馆主岚放下望远镜。「雷雨天的峡谷，什么都听不清。三只轮流上，让我看看你们在雷声里能不能站稳。」"
-msgstr ""
+msgstr "Gale, the gym leader, lowers the binoculars. “You can't hear a thing in this gorge in a thunderstorm. I'll send out three, one after another. Show me you can stand firm when the thunder rolls!”"
 
 #: server/stories/chapter5.py
 msgid "档案室深处，一只浑身电光的涌雷鼠缩在柜子中间，颈上套着一圈写着「07」的旧金属环。"
-msgstr ""
+msgstr "Deep in the archive, a Surgemouse crackling with electricity cowers between the cabinets. Around its neck is an old metal ring marked “07”."
 
 #: server/stories/chapter5.py
 msgid "它一见人就炸起电来。墙上的电线一直通到主楼的总闸。"
-msgstr ""
+msgstr "It bristles with sparks as soon as it sees anyone. The cables on the wall run all the way to the main switch in the main building."
 
 #: server/stories/chapter5.py
 msgid "雷雨中的峡谷顶"
-msgstr ""
+msgstr "Top of the gorge in a thunderstorm"
 
 #. said by 雷雨中的峡谷顶
 #: server/stories/chapter5.py
 msgid "雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。"
-msgstr ""
+msgstr "A Pokémon like a mountain antelope stands in the curtain of rain. Rings of lightning circle its horns, and its wings are like two thunderclouds."
 
 #: server/stories/chapter5.py
 msgid "归巢会的峡谷营地"
-msgstr ""
+msgstr "The Homing Club's camp in the gorge"
 
 #: server/stories/chapter5.py
 msgid "岩架上的空鸟巢"
-msgstr ""
+msgstr "Empty nest on the ledge"
 
 #: server/stories/chapter5.py
 msgid "岩缝里的旧纸"
-msgstr ""
+msgstr "Old paper in the crack"
 
 #: server/stories/chapter5.py
 msgid "草里的笼牌"
-msgstr ""
+msgstr "Cage tag in the grass"
 
 #: server/stories/chapter5.py
 msgid "铁门上的封条"
-msgstr ""
+msgstr "Seal on the iron door"
 
 #: server/stories/chapter5.py
 msgid "主楼的抽屉"
-msgstr ""
+msgstr "Drawer in the main building"
 
 #: server/stories/chapter5.py
 msgid "卡住的档案柜"
-msgstr ""
+msgstr "Jammed filing cabinet"
 
 #: server/stories/chapter5.py
 msgid "馆主岚"
-msgstr ""
+msgstr "Gale, the gym leader"
 
 #: server/stories/chapter5.py
 msgid "岚"
@@ -370,12 +370,12 @@ msgstr "Gale"
 #. said by 岚
 #: server/stories/chapter5.py
 msgid "我曾经为了追一道闪电，把观测本落在崖顶。回来一看，搭档还在原地替我压着纸。"
-msgstr ""
+msgstr "I once ran after a bolt of lightning and left my logbook on the clifftop. When I came back, my partner was still sitting there, holding down the pages for me."
 
 #. said by 岚
 #: server/stories/chapter5.py
 msgid "我要把峡谷里每条安全的路都记下来。今天先看看雷声响起来时，你会不会留心身边的伙伴。"
-msgstr ""
+msgstr "I'm going to map every safe path in this gorge. But today I want to see whether you look out for your partner when the thunder starts."
 
 #: server/stories/chapter5.py
 msgid "岳听"
@@ -383,7 +383,7 @@ msgstr "Monty"
 
 #: server/stories/chapter5.py
 msgid "雷到之前会先起风。对战也一样，总有人先露出一点破绽。"
-msgstr ""
+msgstr "Before the thunder there's always a wind. It's the same in a battle: someone always gives a little something away first."
 
 #: server/stories/chapter5.py
 msgid "飞砾"
@@ -391,24 +391,24 @@ msgstr "Rocky"
 
 #: server/stories/chapter5.py
 msgid "我的嘟嘟利有三个主意。要不你来看看，今天是谁说了算？"
-msgstr ""
+msgstr "My Dodrio has three opinions. Want to come and see who's in charge today?"
 
 #: server/stories/chapter5.py
 msgid "劲敌"
-msgstr ""
+msgstr "rival"
 
 #: server/stories/chapter5.py
 msgid "拉下总闸"
-msgstr ""
+msgstr "Pull the main switch"
 
 #: server/stories/chapter5.py
 msgid "第三次劲敌战已经结束了。"
-msgstr ""
+msgstr "The third rival battle is over."
 
 #: server/stories/chapter5.py
 msgid "和岚说话"
-msgstr ""
+msgstr "Talk to Gale"
 
 #: server/stories/chapter5.py
 msgid "去营地看看"
-msgstr ""
+msgstr "Visit the camp"

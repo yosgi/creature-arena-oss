@@ -6,362 +6,362 @@ msgstr ""
 #. said by 旁白
 #: server/stories/lake.py
 msgid "栈道上的水珠逆着风滚了回去。一只水君踏着湖面，停在你们面前。"
-msgstr ""
+msgstr "The drops of water on the boardwalk roll backwards, against the wind. A Suicune comes walking over the lake and stops in front of you."
 
 #. said by 水君
 #: server/stories/lake.py
 msgid "（意念）网。污水。现在又是你们。这片湖，还剩什么可拿？"
-msgstr ""
+msgstr "(In your mind) Nets. Foul water. And now you. What is left in this lake for you to take?"
 
 #. said by A
 #: server/stories/lake.py
 msgid "我们什么都没拿！这湖到底怎么了？"
-msgstr ""
+msgstr "We haven't taken anything! What's happened to this lake?"
 
 #. said by 水君
 #: server/stories/lake.py
 msgid "（意念）每个人都这么说。出手吧。"
-msgstr ""
+msgstr "(In your mind) They all say that. Fight."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "水雾合上了。水君的影子退到湖心的小岛上，栈道边一下子静了下来。"
-msgstr ""
+msgstr "The mist closes in. Suicune's shadow draws back to the little island in the middle of the lake, and all at once the boardwalk is quiet."
 
 #. said by A
 #: server/stories/lake.py
 msgid "它的伤口一直在合上……要不是电龙，我们撑不到最后。"
-msgstr ""
+msgstr "Its wounds just kept closing... Without Ampharos, we'd never have held out."
 
 #. said by B
 #: server/stories/lake.py
 msgid "电龙！你怎么会在这儿？"
-msgstr ""
+msgstr "Ampharos! What are you doing here?"
 
 #. said by 电龙
 #: server/stories/lake.py
 msgid "（轻鸣）"
-msgstr ""
+msgstr "(A soft cry)"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。"
-msgstr ""
+msgstr "Ampharos touches your pocket with its nose. That's where you keep the photo you took together under the lighthouse."
 
 #. said by B
 #: server/stories/lake.py
 msgid "它还记得我们！这么远的路，它是跑过来的？"
-msgstr ""
+msgstr "It remembers us! Did it run here, all that way?"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "电龙回头望了望潮汐镇的方向，尾巴上的灯一明一暗。"
-msgstr ""
+msgstr "Ampharos looks back towards Tide Town. The light on its tail glows and fades, glows and fades."
 
 #. said by B
 #: server/stories/lake.py
 msgid "从灯塔上能看见这边变天……这么远的路，它是跑过来的？"
-msgstr ""
+msgstr "You can see the weather turn from the lighthouse... Did it run here, all that way?"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "电龙挨着你们站了一会儿。等水雾散开，它才转过身，慢慢往灯塔走。"
-msgstr ""
+msgstr "Ampharos stands close beside you for a while. Only when the mist has cleared does it turn and slowly set off for the lighthouse."
 
 #. said by A
 #: server/stories/lake.py
 msgid "谢啦，电龙。你主人的事，我们没忘。"
-msgstr ""
+msgstr "Thanks, Ampharos. We haven't forgotten about your trainer."
 
 #. said by B
 #: server/stories/lake.py
 msgid "等一下，你听。南岸泉眼那边，有东西在撞木桩。"
-msgstr ""
+msgstr "Wait, listen. Over by the spring on the south shore. Something's banging against a post."
 
 #. said by A
 #: server/stories/lake.py
 msgid "走走走，过去看看！"
-msgstr ""
+msgstr "Come on, come on, let's go and see!"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "一张粗网绕住了拉普拉斯的背和前鳍，网绳还拴在泉眼旁的木桩上。"
-msgstr ""
+msgstr "A heavy net is wrapped around Lapras's back and front flippers. The rope is still tied to a post by the spring."
 
 #. said by B
 #: server/stories/lake.py
 msgid "先别拉。它越挣扎，绳子就收得越紧。"
-msgstr ""
+msgstr "Don't pull. The more it struggles, the tighter the rope gets."
 
 #. said by 黑衣人
 #: server/stories/lake.py
 msgid "手拿开。我们先找到的，网也是我们的。"
-msgstr ""
+msgstr "Hands off. We found it first, and that's our net."
 
 #. said by A
 #: server/stories/lake.py
 msgid "绑成这样，还好意思说是你们的？"
-msgstr ""
+msgstr "You tie it up like that and then say it's yours?"
 
 #. said by 黑衣人
 #: server/stories/lake.py
 msgid "上面交代的，要一只能过湖的。你们非要管，就先赢了我。"
-msgstr ""
+msgstr "Orders from above. They want one that can cross the lake. If you're going to meddle, you'll have to beat me first."
 
 #. said by 黑衣人
 #: server/stories/lake.py
 msgid "不干了不干了。网扔这儿，路口的人都撤。回去就说，过湖的办法得另找。"
-msgstr ""
+msgstr "That's it, I'm done. Leave the net, and get everyone off the roads. We'll just tell them they need another way across the lake."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "黑衣人退进芦苇，湖边几条路上也没人守着了。两人解开木桩上的绳结，把废网整张拖上了岸。"
-msgstr ""
+msgstr "The stranger in black backs off into the reeds, and nobody is guarding the roads around the lake any more. You both undo the knots on the post and drag the whole net ashore."
 
 #. said by B
 #: server/stories/lake.py
 msgid "好啦，前鳍能动了。去吧，回家去。"
-msgstr ""
+msgstr "There you go, you can move your flippers. Off you swim. Go home."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "拉普拉斯游出去两步，又掉头靠岸，把背压低了一点。"
-msgstr ""
+msgstr "Lapras swims a little way out. Then it turns, comes back to the shore and lowers its back."
 
 #. said by 拉普拉斯
 #: server/stories/lake.py
 msgid "（轻鸣）谢谢。要过湖的话，我带你们去。"
-msgstr ""
+msgstr "(A soft cry) Thank you. If you want to cross the lake, I will take you."
 
 #. said by 水君
 #: server/stories/lake.py
 msgid "（意念）泉水又流了。它是自己愿意跟着你们的。"
-msgstr ""
+msgstr "(In your mind) The spring is flowing again. And that one follows you by its own choice."
 
 #. said by B
 #: server/stories/lake.py
 msgid "网我们拖上岸了，再也缠不到谁了。"
-msgstr ""
+msgstr "We pulled the net ashore. It won't catch anyone else."
 
 #. said by A
 #: server/stories/lake.py
 msgid "再打一场吧！这次我们可不会站不稳。"
-msgstr ""
+msgstr "Let's battle again! You won't knock us off our feet this time."
 
 #. said by 水君
 #: server/stories/lake.py
 msgid "（意念）……好。让你们的伙伴自己回答我。"
-msgstr ""
+msgstr "(In your mind) ...Very well. Let your partners give me the answer."
 
 #: server/stories/lake.py
 msgid "迎战水君"
-msgstr ""
+msgstr "Face Suicune"
 
 #: server/stories/lake.py
 msgid "水君去了湖心"
-msgstr ""
+msgstr "Suicune has gone to the island"
 
 #: server/stories/lake.py
 msgid "泉眼旁的拉普拉斯"
-msgstr ""
+msgstr "Lapras by the spring"
 
 #: server/stories/lake.py
 msgid "挑战黑衣人"
-msgstr ""
+msgstr "Battle the stranger"
 
 #: server/stories/lake.py
 msgid "新的同行伙伴"
-msgstr ""
+msgstr "A new travelling companion"
 
 #. said by A
 #: server/stories/lake.py
 msgid "以后就是一家人啦，拉普拉斯！"
-msgstr ""
+msgstr "You're one of the family now, Lapras!"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。"
-msgstr ""
+msgstr "The sky grows dark, and fine drops of rain fall on the lake. Lapras lifts its head and calls out over the water."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "拉普拉斯抬起头，朝湖心轻轻叫了一声。"
-msgstr ""
+msgstr "Lapras lifts its head and calls softly out over the water."
 
 #. said by B
 #: server/stories/lake.py
 msgid "水君就在那座小岛上。想去的话，拉普拉斯在栈道等我们。今天不去也没事，它又不会跑。"
-msgstr ""
+msgstr "Suicune's on that little island. If we want to go, Lapras will be at the boardwalk. It's fine if we don't go today. The island's not going anywhere."
 
 #. said by B
 #: server/stories/lake.py
 msgid "以后要过湖，就到栈道来找它。"
-msgstr ""
+msgstr "Whenever we want to cross the lake, we'll find it at the boardwalk."
 
 #: server/stories/lake.py
 msgid "星落湖的泉眼"
-msgstr ""
+msgstr "The spring at Starfall Lake"
 
 #: server/stories/lake.py
 msgid "废网已经拖上岸，清水从石缝里流了出来。"
-msgstr ""
+msgstr "The old net is on the shore, and clear water is running out between the stones."
 
 #: server/stories/lake.py
 msgid "积水发黑。绳结从泉边的木桩一直拖到拉普拉斯的鳍上。"
-msgstr ""
+msgstr "The water has gone black. A knotted rope runs from the post by the spring all the way to Lapras's flippers."
 
 #: server/stories/lake.py
 msgid "邀请拉普拉斯加入队伍"
-msgstr ""
+msgstr "Ask Lapras to join your team"
 
 #: server/stories/lake.py
 msgid "湖心航线"
-msgstr ""
+msgstr "Across the lake"
 
 #. said by B
 #: server/stories/lake.py
 msgid "拉普拉斯在等我们。想回岸边，随时都能走。"
-msgstr ""
+msgstr "Lapras is waiting for us. We can go back to the shore whenever we like."
 
 #: server/stories/lake.py
 msgid "骑拉普拉斯回岸"
-msgstr ""
+msgstr "Ride Lapras back"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "雨点落在水面上，湖心的小岛在雨里若隐若现。"
-msgstr ""
+msgstr "Raindrops patter on the water. The little island in the middle of the lake comes and goes in the rain."
 
 #: server/stories/lake.py
 msgid "水君在那里。拉普拉斯，你愿意带我们过去吗？"
-msgstr ""
+msgstr "Suicune's over there. Lapras, will you take us across?"
 
 #: server/stories/lake.py
 msgid "拉普拉斯，我们再去岛上看看吧。"
-msgstr ""
+msgstr "Lapras, let's go and see the island again."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "拉普拉斯靠近栈道，把背贴到水边。"
-msgstr ""
+msgstr "Lapras comes up to the boardwalk and lays its back level with the water."
 
 #: server/stories/lake.py
 msgid "骑拉普拉斯登岛"
-msgstr ""
+msgstr "Ride Lapras to the island"
 
 #. said by B
 #: server/stories/lake.py
 msgid "今天看不清去小岛的路。下雨的时候，再来看看吧。"
-msgstr ""
+msgstr "You can't make out the way to the island today. Let's come back when it's raining."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "拉普拉斯靠近你，愿意和你一起冒险。"
-msgstr ""
+msgstr "Lapras comes close. It would like to share your adventure."
 
 #: server/stories/lake.py
 msgid "湖心小岛"
-msgstr ""
+msgstr "The island in the lake"
 
 #: server/stories/lake.py
 msgid "水君已经加入了队伍。"
-msgstr ""
+msgstr "Suicune has already joined the team."
 
 #: server/stories/lake.py
 msgid "水君离开了湖心。等下一场雨再来吧。"
-msgstr ""
+msgstr "Suicune has left the lake. Come back the next time it rains."
 
 #. said by 水君
 #: server/stories/lake.py
 msgid "（意念）湖会记得你们今天做的事。"
-msgstr ""
+msgstr "(In your mind) The lake will remember what you did today."
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "水君停在你面前，等着你的决定。"
-msgstr ""
+msgstr "Suicune stops in front of you and waits for you to decide."
 
 #: server/stories/lake.py
 msgid "邀请水君同行"
-msgstr ""
+msgstr "Ask Suicune to come along"
 
 #. said by 旁白
 #: server/stories/lake.py
 msgid "需要随身携带一颗精灵球才能邀请它。"
-msgstr ""
+msgstr "You need to have a Poké Ball with you to ask it."
 
 #: server/stories/lake.py
 msgid "再次挑战水君"
-msgstr ""
+msgstr "Battle Suicune again"
 
 #: server/stories/lake.py
 msgid "拉普拉斯愿意载两位训练家横渡星落湖。"
-msgstr ""
+msgstr "Lapras is happy to carry two trainers across Starfall Lake."
 
 #: server/stories/lake.py
 msgid "废网"
-msgstr ""
+msgstr "Old net"
 
 #: server/stories/lake.py
 msgid "灯塔下的电龙赶来帮忙，和我们一起击退了水君。它退到了湖心小岛。"
-msgstr ""
+msgstr "Ampharos came running from the lighthouse to help, and together we drove Suicune back. It went off to the little island in the lake."
 
 #: server/stories/lake.py
 msgid "打败了黑衣人，解开了拉普拉斯身上的废网。"
-msgstr ""
+msgstr "We beat the stranger in black and freed Lapras from the old net."
 
 #: server/stories/lake.py
 msgid "废网已经拖上岸，泉水重新流动了。"
-msgstr ""
+msgstr "The old net is on the shore, and the spring is flowing again."
 
 #: server/stories/lake.py
 msgid "黑衣人撤走了。湖边通往北边、南边和东边的路都开放了。"
-msgstr ""
+msgstr "The strangers in black have gone. The roads north, south and east of the lake are open."
 
 #: server/stories/lake.py
 msgid "水君认可了你们。带着精灵球，就能邀请它同行。"
-msgstr ""
+msgstr "Suicune has accepted you. With a Poké Ball, you can ask it to come along."
 
 #: server/stories/lake.py
 msgid "骑着拉普拉斯登上了湖心小岛。"
-msgstr ""
+msgstr "We rode Lapras to the little island in the lake."
 
 #: server/stories/lake.py
 msgid "雨停了，水君离开了湖心。"
-msgstr ""
+msgstr "The rain stopped, and Suicune left the lake."
 
 #: server/stories/lake.py
 msgid "一招就把我们打退，踏着湖面回了湖心。"
-msgstr ""
+msgstr "Drove us back with a single move, then walked off over the water to the middle of the lake."
 
 #: server/stories/lake.py
 msgid "在湖心小岛上，听完了我们的回答。"
-msgstr ""
+msgstr "Heard our answer on the little island in the lake."
 
 #: server/stories/lake.py
 msgid "愿意和我们一起走了。"
-msgstr ""
+msgstr "Is willing to travel with us."
 
 #: server/stories/lake.py
 msgid "（轻鸣）要过湖的话，我带你们去。"
-msgstr ""
+msgstr "(A soft cry) If you want to cross the lake, I will take you."
 
 #: server/stories/lake.py
 msgid "我们解开它身上的废网，它游出两步，又掉头回来。"
-msgstr ""
+msgstr "We freed it from the old net. It swam a little way out, then turned and came back."
 
 #: server/stories/lake.py
 msgid "把背贴到水边，载我们横渡星落湖。"
-msgstr ""
+msgstr "Laid its back level with the water and carried us across Starfall Lake."
 
 #: server/stories/lake.py
 msgid "被网缠住的拉普拉斯"
-msgstr ""
+msgstr "Lapras, caught in a net"
 
 #: server/stories/lake.py
 msgid "拉普拉斯渡口"
-msgstr ""
+msgstr "Lapras Landing"
 
 #: server/stories/lake.py
 msgid "返回湖岸"
-msgstr ""
+msgstr "Back to the shore"

@@ -5,101 +5,101 @@ msgstr ""
 
 #: server/stories/chapter3.py
 msgid "回廊入口的沙地上坐着一只陶俑兵，半个身子还埋在沙里。有训练家想挑战它，它就把脑袋缩进陶甲，一动不动。"
-msgstr ""
+msgstr "A Terracot is sitting on the sand at the entrance to the halls, still half buried. Whenever a trainer wants to battle it, it pulls its head into its clay armour and doesn't move."
 
 #: server/stories/chapter3.py
 msgid "旁边插着一块木牌"
-msgstr ""
+msgstr "Next to it is a wooden sign"
 
 #. said by 旁边插着一块木牌
 #: server/stories/chapter3.py
 msgid "这孩子不肯比赛。请别勉强它。"
-msgstr ""
+msgstr "This little one doesn't want to battle. Please don't force it."
 
 #: server/stories/chapter3.py
 msgid "你蹲下来，讲起自己第一次比赛时腿抖得站不稳。陶俑兵慢慢抬起头，伸出一根手指碰了碰你的手套。它还是没有站起来，但不再缩着了。"
-msgstr ""
+msgstr "You crouch down and tell it about your very first battle, when your legs shook so much you could hardly stand. Slowly, Terracot raises its head, reaches out a finger and touches your glove. It still doesn't get up, but it isn't hiding any more."
 
 #: server/stories/chapter3.py
 msgid "你在它旁边坐了一会儿，什么也没说，然后起身离开。走出几步回头看，它在沙地上画了一个小小的圆。"
-msgstr ""
+msgstr "You sit beside it for a while without saying a word, then get up and leave. A few steps on, you look back. It has drawn a small circle in the sand."
 
 #: server/stories/chapter3.py
 msgid "你绕着它看了一圈。它背后的陶甲有一道旧裂纹，被细麻绳一圈一圈仔细缠好了。它脚边的沙里露出一角褪色的红白漆——它一直用身子挡着那样东西。"
-msgstr ""
+msgstr "You walk all the way around it. There's an old crack in the back of its armour, carefully bound with fine cord, round after round. By its feet, a bit of faded red and white paint sticks out of the sand. All this time, it has been shielding something with its body."
 
 #: server/stories/chapter3.py
 msgid "在沙下回廊入口鼓励了那只不肯比赛的陶俑兵。它碰了碰你的手套。"
-msgstr ""
+msgstr "Encouraged the Terracot that won't battle, at the entrance to the Halls Below the Sand. It touched my glove."
 
 #: server/stories/chapter3.py
 msgid "在沙下回廊入口陪那只不肯比赛的陶俑兵坐了一会儿，没有打扰它。"
-msgstr ""
+msgstr "Sat for a while with the Terracot that won't battle, at the entrance to the Halls Below the Sand, and let it be."
 
 #: server/stories/chapter3.py
 msgid "仔细看了那只不肯比赛的陶俑兵：陶甲上缠着麻绳，脚边埋着一样红白相间的旧东西。"
-msgstr ""
+msgstr "Took a close look at the Terracot that won't battle. Its armour is bound with cord, and something old, red and white, is buried by its feet."
 
 #: server/stories/chapter3.py
 msgid "鼓励它"
-msgstr ""
+msgstr "Encourage it"
 
 #: server/stories/chapter3.py
 msgid "尊重它，不打扰"
-msgstr ""
+msgstr "Let it be"
 
 #: server/stories/chapter3.py
 msgid "看看它为什么不肯"
-msgstr ""
+msgstr "Find out why it won't"
 
 #: server/stories/chapter3.py
 msgid "沙里半埋着一只旧救援浮标，红白相间的漆掉了大半，绳扣已经锈住了。"
-msgstr ""
+msgstr "An old rescue buoy is half buried in the sand. Most of its red and white paint has flaked off, and the clasp on its rope has rusted solid."
 
 #: server/stories/chapter3.py
 msgid "它的样子，和照相馆那张灯塔合照里挂在船舷上的那只很像。"
-msgstr ""
+msgstr "It looks a lot like the one hanging from the side of the boat, in the lighthouse picture at the photo studio."
 
 #: server/stories/chapter3.py
 msgid "宿岩用毛刷扫着一块陶片。「考古队教会我一件事：石头生来就是石头。天赋摆在那里，我只看它本来是什么。」"
-msgstr ""
+msgstr "Petros is brushing sand off a piece of pottery. “The dig taught me one thing. A stone is born a stone. We all have our nature, and I only look at what a thing really is.”"
 
 #: server/stories/chapter3.py
 msgid "宿岩把陶片放回沙盘。「回廊口那只陶俑兵，我见过好几回。它天生就不是比赛的料。别勉强它，也别在它身上浪费时间——让它待在适合它的地方，对谁都好。」"
-msgstr ""
+msgstr "Petros puts the piece back in the sand tray. “That Terracot at the entrance to the halls? I've seen it many times. It was never made for battle. Don't force it, and don't waste your time on it. Leave it where it belongs. That's best for everyone.”"
 
 #: server/stories/chapter3.py
 msgid "苔衣给一排树苗浇水，水壶举得很稳。「我在这片林子里守了很多年。愿意长的树，才长得高。」"
-msgstr ""
+msgstr "Mossie is watering a row of saplings with a steady hand. “I've looked after this forest for many years. The trees that grow tall are the ones that want to.”"
 
 #: server/stories/chapter3.py
 msgid "苔衣蹲在那盆只有土的花盆旁边。「回廊口那只陶俑兵啊，它不是不行，是还没想好。等它自己愿意了，它会比谁都站得稳。我们能做的，就是别把它赶走。」"
-msgstr ""
+msgstr "Mossie crouches beside a flowerpot with nothing in it but soil. “Ah, that Terracot at the entrance to the halls. It's not that it can't. It just hasn't made up its mind. Once it wants to, it'll stand firmer than any of us. What we can do is let it stay.”"
 
 #: server/stories/chapter3.py
 msgid "你说你鼓励过它。"
-msgstr ""
+msgstr "You say that you encouraged it."
 
 #: server/stories/chapter3.py
 msgid "你说你没有打扰它。"
-msgstr ""
+msgstr "You say that you let it be."
 
 #: server/stories/chapter3.py
 msgid "你说起它缠着麻绳的陶甲。"
-msgstr ""
+msgstr "You mention the cord around its armour."
 
 #: server/stories/chapter3.py
 msgid "古树底下摆着两张折凳，一张落满沙，一张沾着苔藓。树根旁边的地上，有人用树枝写了一行字"
-msgstr ""
+msgstr "Two folding stools stand under the old tree. One is covered in sand, the other is spotted with moss. By the roots, someone has written in the earth with a stick"
 
 #. said by 古树底下摆着两张折凳，一张落满沙，一张沾着苔藓。树根旁边的地上，有人用树枝写了一行字
 #: server/stories/chapter3.py
 msgid "等都来了再说。"
-msgstr ""
+msgstr "Let's talk when we're all here."
 
 #: server/stories/chapter3.py
 msgid "宿岩和苔衣各坐一张折凳，中间隔着一条盘起来的树根。"
-msgstr ""
+msgstr "Petros and Mossie sit on their folding stools, with a coiled root between them."
 
 #: server/stories/chapter3.py
 msgid "宿岩"
@@ -108,181 +108,181 @@ msgstr "Petros"
 #. said by 宿岩
 #: server/stories/chapter3.py
 msgid "它生来是陶俑，就该守着回廊。硬要它比赛，是害了它。"
-msgstr ""
+msgstr "It was born a clay soldier, and its place is guarding the halls. Making it battle would only do it harm."
 
 #. said by 苔衣
 #: server/stories/chapter3.py
 msgid "可它守在那里，也许正是它自己选的。你怎么知道它不想？"
-msgstr ""
+msgstr "But perhaps it chose to stand guard there. How do you know it doesn't want to?"
 
 #. said by 苔衣
 #: server/stories/chapter3.py
 msgid "两个人同时看向你。古树的叶子沙沙地响了一阵，谁也没有再说话。"
-msgstr ""
+msgstr "Both of them turn to look at you. The leaves of the old tree rustle for a while, and nobody says another word."
 
 #: server/stories/chapter3.py
 msgid "两张折凳还在古树下。宿岩留下了一片陶片，苔衣留下了一颗种子，都放在你那天坐过的树根上。"
-msgstr ""
+msgstr "The two folding stools are still under the old tree. Petros has left a piece of pottery and Mossie a seed, both on the root where you sat that day."
 
 #: server/stories/chapter3.py
 msgid "在古树之心听宿岩和苔衣争论那只不肯比赛的陶俑兵。一个说天赋，一个说意愿，谁也没说服谁。"
-msgstr ""
+msgstr "Listened to Petros and Mossie argue about the Terracot that won't battle, at the Heart of the Elder Tree. One spoke of what we're born as, the other of what we want. Neither changed the other's mind."
 
 #: server/stories/chapter3.py
 msgid "根桥的栏杆上刻着两个歪歪扭扭的名字。好友说过：等两座道馆都拿下了，就在这儿再比一场。"
-msgstr ""
+msgstr "Two names are carved into the railing of the Root Bridge in wobbly letters. Your friend once said: when we've both won both gyms, let's battle again, right here."
 
 #: server/stories/chapter3.py
 msgid "好友靠在根桥的栏杆上，手里抛着一枚徽章。"
-msgstr ""
+msgstr "Your friend is leaning on the railing of the Root Bridge, tossing a badge in the air."
 
 #: server/stories/chapter3.py
 msgid "「两座道馆你都拿下了？我也是。……奇怪，我们走的路好像越来越不一样了。」好友把徽章收进口袋。「比一场吧。这次谁也别让着谁。」"
-msgstr ""
+msgstr "“You've won both gyms? Me too. ...Funny, it feels like our paths are getting more and more different.” Your friend puts the badge away. “Let's battle. And this time, nobody goes easy on anybody.”"
 
 #: server/stories/chapter3.py
 msgid "根桥上空荡荡的。栏杆上多了一道新的刻痕，旁边写着"
-msgstr ""
+msgstr "There's nobody on the Root Bridge. The railing has a new mark carved into it, and beside it are the words"
 
 #. said by 根桥上空荡荡的。栏杆上多了一道新的刻痕，旁边写着
 #: server/stories/chapter3.py
 msgid "下一站见。"
-msgstr ""
+msgstr "See you at the next stop."
 
 #: server/stories/chapter3.py
 msgid "好友说起北边那座总起雾的老城：听说那里的伙伴没有训练家，自己过日子。也许该去看看。"
-msgstr ""
+msgstr "Your friend told you about the old city up north that's always in fog. They say the Pokémon there live on their own, without any trainers. Maybe it's worth a visit."
 
 #: server/stories/chapter3.py
 msgid "好友说起东边的峡谷：打雷的时候，整座山都在响。好友说想一个人去那边练练。"
-msgstr ""
+msgstr "Your friend told you about the gorge out east. When it thunders, the whole mountain rumbles. Your friend wants to go and train there alone for a bit."
 
 #: server/stories/chapter3.py
 msgid "第二次劲敌战"
-msgstr ""
+msgstr "Second rival battle"
 
 #: server/stories/chapter3.py
 msgid "好友赢了"
-msgstr ""
+msgstr "Your friend won"
 
 #: server/stories/chapter3.py
 msgid "劲敌说要去东边的峡谷练一阵，这段时间约不了对战。「要一起挑战道馆什么的，喊一声我就赶回来帮忙。下一站见。」"
-msgstr ""
+msgstr "Your rival is off to train in the gorge out east, so there'll be no rival battles for a while. “If you want to take on a gym together or something, just shout and I'll come running. See you at the next stop.”"
 
 #: server/stories/chapter3.py
 msgid "雨水还挂在叶尖上。古树下那棵会走路的树看了你一眼，又慢慢转开了。"
-msgstr ""
+msgstr "Raindrops still hang from the tips of the leaves. The walking tree beneath the old one glances at you, then slowly turns away again."
 
 #: server/stories/chapter3.py
 msgid "它好像在等一个把两座道馆都走过一遍的人。"
-msgstr ""
+msgstr "It seems to be waiting for someone who has been through both gyms."
 
 #: server/stories/chapter3.py
 msgid "劲敌从峡谷回来了，背包上多了几道划痕。「我回来了。下一站，一起走？」"
-msgstr ""
+msgstr "Your rival is back from the gorge, with a few new scratches on their backpack. “I'm back. Shall we go to the next stop together?”"
 
 #: server/stories/chapter3.py
 msgid "沙岩徽章"
-msgstr ""
+msgstr "Sandstone Badge"
 
 #: server/stories/chapter3.py
 msgid "深林徽章"
-msgstr ""
+msgstr "Deepwood Badge"
 
 #: server/stories/chapter3.py
 msgid "宿岩把沙岩徽章放进你手心。「回廊口那只不肯比赛的陶俑兵？它天生就不是那块料。别勉强它，也别在它身上浪费时间。」"
-msgstr ""
+msgstr "Petros puts the Sandstone Badge in your hand. “That Terracot at the entrance to the halls, the one that won't battle? It was never made for it. Don't force it, and don't waste your time on it.”"
 
 #: server/stories/chapter3.py
 msgid "苔衣摘下一枚深林徽章。「回廊口那只不肯上场的陶俑兵，不是不行，是还没想好。等它自己愿意，它会比谁都站得稳。」"
-msgstr ""
+msgstr "Mossie picks a Deepwood Badge for you. “That Terracot at the entrance to the halls, the one that won't battle? It's not that it can't. It just hasn't made up its mind. Once it wants to, it'll stand firmer than any of us.”"
 
 #: server/stories/chapter3.py
 msgid "碑王蛇缓缓盘回石台，鳞片上的文字换成了一行新的图案，像是记下了你的名字。"
-msgstr ""
+msgstr "Slowly, Stelewyrm coils up on its stone platform again. The writing on its scales changes into a new line, as if it had noted down your name."
 
 #: server/stories/chapter3.py
 msgid "千年心木的根轻轻动了动，一片带金属光泽的叶子落进你手心。它又慢慢地往林子深处挪了一步。"
-msgstr ""
+msgstr "Elderheart's roots stir, and a leaf with a metallic shine drops into your hand. Then it slowly takes another step, deeper into the forest."
 
 #: server/stories/chapter3.py
 msgid "馆主宿岩放下手里的毛刷。「石头生来就是石头，我只看它本来是什么。三只轮流上，让我看看你们的底子。」"
-msgstr ""
+msgstr "Petros, the gym leader, puts down the brush. “A stone is born a stone, and I only look at what it really is. I'll send out three, one after another. Show me what you're made of.”"
 
 #: server/stories/chapter3.py
 msgid "馆主苔衣把一盆刚浇过水的树苗挪到窗台上。「你的伙伴想上场吗？想的话，我们就开始。」"
-msgstr ""
+msgstr "Mossie, the gym leader, moves a freshly watered sapling onto the windowsill. “Do your partners feel like battling? If they do, let's begin.”"
 
 #: server/stories/chapter3.py
 msgid "回廊最深处的石台上，盘着一条巨大的石蛇。它每呼吸一次，回廊里就卷起一阵沙暴，鳞片上的文字跟着变换。"
-msgstr ""
+msgstr "On a stone platform in the deepest part of the halls, a gigantic stone serpent lies coiled. With every breath it takes, a sandstorm whirls through the halls, and the writing on its scales changes."
 
 #: server/stories/chapter3.py
 msgid "沉睡的碑王"
-msgstr ""
+msgstr "The sleeping stone king"
 
 #: server/stories/chapter3.py
 msgid "北边石环的碑文"
-msgstr ""
+msgstr "Inscription in the north stone circle"
 
 #: server/stories/chapter3.py
 msgid "东南石环的碑文"
-msgstr ""
+msgstr "Inscription in the south-east stone circle"
 
 #: server/stories/chapter3.py
 msgid "西南石环的碑文"
-msgstr ""
+msgstr "Inscription in the south-west stone circle"
 
 #: server/stories/chapter3.py
 msgid "「沙从北边来，」第一段碑文这样写，「它睡着的时候，回廊里起风。」"
-msgstr ""
+msgstr "“The sand comes from the north,” says the first inscription. “When it sleeps, a wind rises in the halls.”"
 
 #: server/stories/chapter3.py
 msgid "「念出它的名字，」第二段碑文这样写，「它就记得自己是谁。」"
-msgstr ""
+msgstr "“Speak its name,” says the second inscription, “and it will remember who it is.”"
 
 #: server/stories/chapter3.py
 msgid "「风停的时候，太阳会照进回廊。」第三段碑文的最后一个字被沙磨平了。"
-msgstr ""
+msgstr "“When the wind dies down, the sun will shine into the halls.” The last word of the third inscription has been worn away by the sand."
 
 #: server/stories/chapter3.py
 msgid "雨后的古树"
-msgstr ""
+msgstr "The old tree after the rain"
 
 #. said by 雨后的古树
 #: server/stories/chapter3.py
 msgid "雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。"
-msgstr ""
+msgstr "Raindrops still hang from the tips of the leaves. Beneath the old tree stands another, and this one can walk. Its roots are the colour of metal, and a ring of glowing grain runs around the middle of its trunk."
 
 #: server/stories/chapter3.py
 msgid "不肯比赛的陶俑兵"
-msgstr ""
+msgstr "The Terracot that won't battle"
 
 #: server/stories/chapter3.py
 msgid "半埋的旧浮标"
-msgstr ""
+msgstr "Half-buried old buoy"
 
 #: server/stories/chapter3.py
 msgid "馆主宿岩"
-msgstr ""
+msgstr "Petros, the gym leader"
 
 #: server/stories/chapter3.py
 msgid "馆主苔衣"
-msgstr ""
+msgstr "Mossie, the gym leader"
 
 #: server/stories/chapter3.py
 msgid "古树下的两张折凳"
-msgstr ""
+msgstr "The two stools under the old tree"
 
 #. said by 宿岩
 #: server/stories/chapter3.py
 msgid "年轻时我打碎过馆里最大的一块试石，得意了整整一年。后来才看懂，裂纹早就在那儿。"
-msgstr ""
+msgstr "When I was young, I smashed the biggest test stone in this gym, and I was proud of it for a whole year. Only later did I see that the crack had been there all along."
 
 #. said by 宿岩
 #: server/stories/chapter3.py
 msgid "我现在教的是先看清，再出手。别急着证明你有多大力气。"
-msgstr ""
+msgstr "What I teach now is: look first, then strike. Don't be in such a hurry to prove how strong you are."
 
 #: server/stories/chapter3.py
 msgid "砾青"
@@ -290,7 +290,7 @@ msgstr "Slater"
 
 #: server/stories/chapter3.py
 msgid "踩过石板的声音很诚实。你重心在哪儿，我一听就知道。"
-msgstr ""
+msgstr "Footsteps on stone are honest. I can hear exactly where your weight is."
 
 #: server/stories/chapter3.py
 msgid "岑石"
@@ -298,17 +298,17 @@ msgstr "Cliff"
 
 #: server/stories/chapter3.py
 msgid "馆主说我太急。你数到三我再出手……一、二，三！"
-msgstr ""
+msgstr "The leader says I rush things. Count to three before I start... One, two, three!"
 
 #. said by 苔衣
 #: server/stories/chapter3.py
 msgid "我把第一枚徽章挂在苗圃里了。刚来的伙伴听见金属响会害怕，后来倒常趴在它下面睡觉。"
-msgstr ""
+msgstr "I hung my first badge up in the nursery. New partners get frightened by the clink of metal at first. Later on, they like to nap right underneath it."
 
 #. said by 苔衣
 #: server/stories/chapter3.py
 msgid "我希望来到这儿的伙伴，连说“今天不想打”也可以。你和伙伴都准备好了，再来吧。"
-msgstr ""
+msgstr "I want every partner who comes here to feel free to say ‘not today’. Come back when you and your partners are ready."
 
 #: server/stories/chapter3.py
 msgid "苔米"
@@ -316,7 +316,7 @@ msgstr "Fern"
 
 #: server/stories/chapter3.py
 msgid "别踩我刚补好的小苗。对战输了可以再来，小苗可没有第二条命。"
-msgstr ""
+msgstr "Mind the seedlings, I've only just replanted them! If you lose a battle you can try again. A seedling only gets one life."
 
 #: server/stories/chapter3.py
 msgid "柚枝"
@@ -324,64 +324,64 @@ msgstr "Olivia"
 
 #: server/stories/chapter3.py
 msgid "我每天记下伙伴肯不肯上场。今天它在本子上盖了三个爪印。"
-msgstr ""
+msgstr "Every day I write down whether my partner feels like battling. Today it stamped three paw prints in my notebook."
 
 #: server/stories/chapter3.py
 msgid "拓下了北边石环的碑文。"
-msgstr ""
+msgstr "We took a rubbing of the inscription in the north stone circle."
 
 #: server/stories/chapter3.py
 msgid "拓下了东南石环的碑文。"
-msgstr ""
+msgstr "We took a rubbing of the inscription in the south-east stone circle."
 
 #: server/stories/chapter3.py
 msgid "拓下了西南石环的碑文。"
-msgstr ""
+msgstr "We took a rubbing of the inscription in the south-west stone circle."
 
 #: server/stories/chapter3.py
 msgid "三段碑文念完，回廊里的沙暴停了。阳光从顶上的裂缝照了进来，碑王蛇慢慢睁开了眼睛。"
-msgstr ""
+msgstr "As the last of the three inscriptions is read out, the sandstorm in the halls dies down. Sunlight falls through a crack in the ceiling, and Stelewyrm slowly opens its eyes."
 
 #: server/stories/chapter3.py
 msgid "拓下碑文"
-msgstr ""
+msgstr "Take a rubbing"
 
 #: server/stories/chapter3.py
 msgid "好友选了另一种做法：{choice}。"
-msgstr ""
+msgstr "Your friend made another choice: “{choice}”."
 
 #: server/stories/chapter3.py
 msgid "听他们说完"
-msgstr ""
+msgstr "Hear them out"
 
 #: server/stories/chapter3.py
 msgid "第二次劲敌战已经结束了。"
-msgstr ""
+msgstr "The second rival battle is over."
 
 #: server/stories/chapter3.py
 msgid "宿岩和苔衣起身告辞，往两个方向走了。"
-msgstr ""
+msgstr "Petros and Mossie get up, say goodbye and walk off in two different directions."
 
 #: server/stories/chapter3.py
 msgid "和宿岩说话"
-msgstr ""
+msgstr "Talk to Petros"
 
 #: server/stories/chapter3.py
 msgid "和苔衣说话"
-msgstr ""
+msgstr "Talk to Mossie"
 
 #: server/stories/chapter3.py
 msgid "看看陶俑兵"
-msgstr ""
+msgstr "Look at Terracot"
 
 #: server/stories/chapter3.py
 msgid "念出三段碑文"
-msgstr ""
+msgstr "Read out the inscriptions"
 
 #: server/stories/chapter3.py
 msgid "碑文 "
-msgstr ""
+msgstr "Inscriptions "
 
 #: server/stories/chapter3.py
 msgid "石台边缘刻着一行小字：「碑文在风里。」也许和地面上的石阵有关。"
-msgstr ""
+msgstr "Small letters are carved along the edge of the platform: “The writing is in the wind.” Perhaps it has to do with the stone circles above ground."

@@ -5,354 +5,354 @@ msgstr ""
 
 #: server/stories/chapter4.py
 msgid "会馆里坐着一位系围裙的老婆婆，大家叫她栖婆婆。墙边的木柜里一格一格放着精灵球，每格都贴着名字。"
-msgstr ""
+msgstr "An old woman in an apron sits in the hall. Everyone calls her Granny Roost. The wooden cabinet by the wall is full of Poké Balls, each in its own little compartment with a name on it."
 
 #: server/stories/chapter4.py
 msgid "「今天是托球日。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」她往窗外看了一眼，「雾林里来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」"
-msgstr ""
+msgstr "“Today is Ball Keeping Day. Leave your Poké Balls with the club for two days. Without them, your partners can go wherever they like.” She glances out of the window. “A swarm of Koffing has blocked the path in the Mistwood. The club's partners are just setting off, and they could do with some help.”"
 
 #: server/stories/chapter4.py
 msgid "栖婆婆把你的精灵球放进写着你名字的那一格。"
-msgstr ""
+msgstr "Granny Roost puts your Poké Balls in the compartment with your name on it."
 
 #: server/stories/chapter4.py
 msgid "{starter}跟着会馆的伙伴们跑进雾林去了。顺着它留下的记号找吧，它不会走远的。"
-msgstr ""
+msgstr "{starter} has run off into the Mistwood with the club's partners. Follow the signs it left. It won't have gone far."
 
 #: server/stories/chapter4.py
 msgid "栖婆婆把精灵球一个一个放回你手里。「雾林的小路通了。{starter}是自己要去的，你要好好夸夸它。」"
-msgstr ""
+msgstr "Granny Roost puts the Poké Balls back in your hand, one by one. “The path through the Mistwood is clear. {starter} went of its own accord, so give it plenty of praise.”"
 
 #: server/stories/chapter4.py
 msgid "栖婆婆把精灵球一个一个放回你手里。「瓦斯弹散了一些，剩下的会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」"
-msgstr ""
+msgstr "Granny Roost puts the Poké Balls back in your hand, one by one. “Some of the Koffing have moved on. The club's partners will coax the rest away in time. {starter} was very brave.”"
 
 #: server/stories/chapter4.py
 msgid "栖婆婆把精灵球一个一个放回你手里。「不分胜负也好，大家都平平安安回来了。」"
-msgstr ""
+msgstr "Granny Roost puts the Poké Balls back in your hand, one by one. “Nobody won, and that's just fine. Everyone came home safe and sound.”"
 
 #: server/stories/chapter4.py
 msgid "会馆里坐着一位戴眼镜的老人，大家叫他槐叔。墙边的木柜里一格一格放着精灵球，每格都贴着名字，都是栖婆婆的字。"
-msgstr ""
+msgstr "An old man with glasses sits in the hall. Everyone calls him Uncle Ash. The wooden cabinet by the wall is full of Poké Balls, each in its own little compartment. The names on them are all in Granny Roost's handwriting."
 
 #: server/stories/chapter4.py
 msgid "「往后托球日由我来办。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」他往窗外看了一眼，「雾林南边的洼地来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」"
-msgstr ""
+msgstr "“I'll look after Ball Keeping Day from now on. Leave your Poké Balls with the club for two days. Without them, your partners can go wherever they like.” He glances out of the window. “A swarm of Koffing has settled in the hollow in the south of the Mistwood and blocked the path. The club's partners are just setting off, and they could do with some help.”"
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，指给你看写着你名字的那一格，精灵球都在里面。"
-msgstr ""
+msgstr "Uncle Ash opens the ball keeper's register and shows you the compartment with your name on it. All your Poké Balls are inside."
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「雾林的小路通了。{starter}是自己要去的，你要好好夸夸它。」"
-msgstr ""
+msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “The path through the Mistwood is clear. {starter} went of its own accord, so give it plenty of praise.”"
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「剩下的瓦斯弹，会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」"
-msgstr ""
+msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “The club's partners will coax the rest of the Koffing away in time. {starter} was very brave.”"
 
 #: server/stories/chapter4.py
 msgid "槐叔翻开托球名册，找到写着你名字的那一页。「不分胜负也好，大家都平平安安回来了。」"
-msgstr ""
+msgstr "Uncle Ash opens the ball keeper's register at the page with your name. “Nobody won, and that's just fine. Everyone came home safe and sound.”"
 
 #: server/stories/chapter4.py
 msgid "名册前面那些字，都是栖婆婆一笔一笔写的。"
-msgstr ""
+msgstr "All the writing in the front of the register is Granny Roost's, stroke by careful stroke."
 
 #: server/stories/chapter4.py
 msgid "雾面狐趴在她脚边打盹，听见你的脚步声，耳朵动了动。"
-msgstr ""
+msgstr "Hazefox is dozing at her feet. It hears your footsteps and twitches an ear."
 
 #: server/stories/chapter4.py
 msgid "领头的双弹瓦斯不在了，这几只跑散了，挤在这片洼地里不肯走。"
-msgstr ""
+msgstr "The Weezing that led them is gone. These few got lost, and now they huddle in this hollow and won't leave."
 
 #: server/stories/chapter4.py
 msgid "它们是新来的，还没找到林子中央的双弹瓦斯。"
-msgstr ""
+msgstr "They're new here and haven't found the Weezing in the middle of the wood yet."
 
 #: server/stories/chapter4.py
 msgid "洼地里的瓦斯弹还在。不着急，{starter}缓过来了还能再去。"
-msgstr ""
+msgstr "The Koffing are still in the hollow. There's no hurry. Once {starter} has got its breath back, it can try again."
 
 #: server/stories/chapter4.py
 msgid "托球日：把精灵球交给归巢会会馆保管。初始伙伴跟着会馆的伙伴们跑进了城外雾林。"
-msgstr ""
+msgstr "Ball Keeping Day: we left our Poké Balls at the Homing Club Hall. Our first partner ran off into the Outer Mistwood with the club's partners."
 
 #: server/stories/chapter4.py
 msgid "{host}把精灵球还给你。「不急，什么时候想好了再来。」"
-msgstr ""
+msgstr "{host} gives you back your Poké Balls. “No hurry. Come back when you've made up your mind.”"
 
 #: server/stories/chapter4.py
 msgid "托球日过去了。归巢会把精灵球送了回来，初始伙伴也自己跑回了你身边。"
-msgstr ""
+msgstr "Ball Keeping Day is over. The Homing Club has sent back your Poké Balls, and your first partner has come running back to you all by itself."
 
 #: server/stories/chapter4.py
 msgid "归巢会把保管的精灵球还给了你（{n} 个）。"
-msgstr ""
+msgstr "The Homing Club has given back your Poké Balls ({n})."
 
 #: server/stories/chapter4.py
 msgid "精灵球在归巢会会馆保管着，托球日不能收服伙伴。"
-msgstr ""
+msgstr "Your Poké Balls are at the Homing Club Hall. You can't catch any Pokémon on Ball Keeping Day."
 
 #: server/stories/chapter4.py
 msgid "你的精灵球在归巢会那里保管着，等取回来再买吧。"
-msgstr ""
+msgstr "The Homing Club is looking after your Poké Balls. Buy more once you have them back."
 
 #: server/stories/chapter4.py
 msgid "捡到的 {n} 个精灵球先寄到归巢会，和你的那份放在一起。"
-msgstr ""
+msgstr "You found {n} {n|Poké Ball|Poké Balls}. {n|It goes|They go} to the Homing Club, to be kept with your others."
 
 #: server/stories/chapter4.py
 msgid "瓦斯弹还没散。{starter}喘了口气，又站回洼地边上。休息一下，可以再试一次。"
-msgstr ""
+msgstr "The Koffing haven't left. {starter} catches its breath and goes back to its place at the edge of the hollow. Have a rest, then you can try again."
 
 #: server/stories/chapter4.py
 msgid "泥地上有一串熟悉的小脚印，旁边落着一片会馆伙伴的羽毛。脚印往雾更浓的地方去了。"
-msgstr ""
+msgstr "A line of little footprints you know well runs through the mud. Beside it lies a feather from one of the club's partners. The trail leads to where the mist is thicker."
 
 #: server/stories/chapter4.py
 msgid "一截树枝被咬断了，断口还是新的。地上的脚印和几只别的伙伴的脚印混在一起，往雾林深处去了。"
-msgstr ""
+msgstr "A twig has been bitten off, and the break is still fresh. The footprints mingle with those of other partners and go deeper into the Mistwood."
 
 #: server/stories/chapter4.py
 msgid "水边的软泥上有一串熟悉的小脚印，绕过一块石头，往南边去了。"
-msgstr ""
+msgstr "A line of little footprints you know well crosses the soft mud by the water. It goes round a stone and heads south."
 
 #: server/stories/chapter4.py
 msgid "一丛灌木上挂着一小撮毛。再往前，雾里传来一阵咳嗽似的怪声。"
-msgstr ""
+msgstr "A tuft of fur has caught on a bush. From the mist ahead comes a strange noise, like somebody coughing."
 
 #: server/stories/chapter4.py
 msgid "在城外雾林找到了初始伙伴留下的记号。"
-msgstr ""
+msgstr "Found a sign our first partner left in the Outer Mistwood."
 
 #: server/stories/chapter4.py
 msgid "记号都找到了：它们都往雾林深处的那片洼地去了。"
-msgstr ""
+msgstr "That's all the signs. They all lead to the hollow deep in the Mistwood."
 
 #: server/stories/chapter4.py
 msgid "雾林深处的洼地里飘着一股怪味。路边插着一块会馆的木牌"
-msgstr ""
+msgstr "There's a funny smell in the hollow deep in the Mistwood. A sign from the club stands by the path"
 
 #. said by 雾林深处的洼地里飘着一股怪味。路边插着一块会馆的木牌
 #: server/stories/chapter4.py
 msgid "托球日清理，请勿靠近。"
-msgstr ""
+msgstr "Clearing up for Ball Keeping Day. Please keep away."
 
 #: server/stories/chapter4.py
 msgid "洼地里的雾太浓了，看不清里面有什么。先顺着记号找到你的伙伴吧。"
-msgstr ""
+msgstr "The mist in the hollow is too thick to see what's inside. Follow the signs and find your partner first."
 
 #: server/stories/chapter4.py
 msgid "雾里蹲着一群瓦斯弹，鼓着身子往外喷气。{starter}站在洼地边上，回头看了你一眼，又转过去，挡在会馆的小伙伴们前面。"
-msgstr ""
+msgstr "A swarm of Koffing sits in the mist, puffed up and blowing out gas. {starter} is standing at the edge of the hollow. It looks back at you once, then turns round again and plants itself in front of its little friends from the club."
 
 #: server/stories/chapter4.py
 msgid "你的精灵球不在身边。这一场，是它自己要上的。"
-msgstr ""
+msgstr "You don't have your Poké Balls with you. It's fighting this one because it wants to."
 
 #: server/stories/chapter4.py
 msgid "洼地里的雾散了一半，瓦斯弹都不见了。地上留着几串小小的脚印，往古城的方向去了。"
-msgstr ""
+msgstr "Half the mist in the hollow has cleared, and the Koffing are gone. A few trails of tiny footprints lead off towards the old city."
 
 #: server/stories/chapter4.py
 msgid "托球日"
-msgstr ""
+msgstr "Ball Keeping Day"
 
 #: server/stories/chapter4.py
 msgid "伙伴自愿出战"
-msgstr ""
+msgstr "Your partner chose to fight"
 
 #: server/stories/chapter4.py
 msgid "赢了"
-msgstr ""
+msgstr "Won"
 
 #: server/stories/chapter4.py
 msgid "没能赶走它们"
-msgstr ""
+msgstr "They wouldn't leave"
 
 #: server/stories/chapter4.py
 msgid "会馆角落的架子上放着一本厚厚的名册，封面写着「认不出训练家的伙伴」。"
-msgstr ""
+msgstr "On a shelf in the corner of the hall lies a thick register. The cover says “Partners who don't know their trainer”."
 
 #: server/stories/chapter4.py
 msgid "每一页都画着一只伙伴：提灯魂、旧伞妖、钟摆猫……旁边记着它们在城里的什么地方被看见，「认人」那一栏全是空的。有几页写着同一句话：「它好像在等人，又好像忘了在等谁。」"
-msgstr ""
+msgstr "There's a drawing of a Pokémon on every page: Lanternwisp, Umbrellow, Pendulyn... Beside each one is a note of where in the city it was seen. The box for “Trainer” is always empty. A few pages say the same thing: “It seems to be waiting for someone. But it seems to have forgotten who.”"
 
 #: server/stories/chapter4.py
 msgid "在归巢会会馆读了「认不出训练家的伙伴」名册。"
-msgstr ""
+msgstr "Read the register of “Partners who don't know their trainer” at the Homing Club Hall."
 
 #: server/stories/chapter4.py
 msgid "修船坊里很暖和。一位头发花白的老师傅站在工具墙下磨刨刃，大家都叫他阿岸。"
-msgstr ""
+msgstr "It's warm in the boat workshop. An old craftsman with grey hair stands by the tool wall, sharpening a plane. Everyone calls him Keel."
 
 #: server/stories/chapter4.py
 msgid "屋子另一头的船台上架着他刚补好船底的小渔船。"
-msgstr ""
+msgstr "Across the room, a small fishing boat rests on the slipway. He has just mended its hull."
 
 #: server/stories/chapter4.py
 msgid "「城里的伙伴？它们不归谁，也不躲谁。」他用刨子推了一下木板，「你对它们好，它们记得。」"
-msgstr ""
+msgstr "“The Pokémon in the city? They don't belong to anyone, and they don't hide from anyone.” He runs the plane along a board. “Be good to them, and they'll remember it.”"
 
 #: server/stories/chapter4.py
 msgid "你把两枚旧齿轮摆在工作台上。阿岸拿起来看了看"
-msgstr ""
+msgstr "You put the two old gears on the workbench. Keel picks them up and has a look"
 
 #. said by 你把两枚旧齿轮摆在工作台上。阿岸拿起来看了看
 #: server/stories/chapter4.py
 msgid "钟楼里的。锈住了，磨一磨还能用。"
-msgstr ""
+msgstr "From the clock tower. Rusted stiff. A bit of filing, and they'll do."
 
 #: server/stories/chapter4.py
 msgid "阿岸修好的两枚齿轮擦得发亮。「装回去的时候，指针要往回拨一格。」"
-msgstr ""
+msgstr "The two gears are shiny again, thanks to Keel. “When you put them back, turn the hand back one notch.”"
 
 #: server/stories/chapter4.py
 msgid "阿岸的目光在你背包上那枚旧徽章上停了一下，手里的刨子也停了。"
-msgstr ""
+msgstr "Keel's eyes rest for a moment on the old badge on your bag. The plane in his hand has stopped too."
 
 #: server/stories/chapter4.py
 msgid "阿岸看了那枚徽章一眼，没有伸手去接。过了一会儿，他低头接着刨木板。「……今天雾大，回去的路上看着点脚下。」他说起了明天的潮水，没再提徽章。"
-msgstr ""
+msgstr "Keel looks at the badge, but he doesn't reach for it. After a while he bends down and goes on planing. “...Thick mist today. Watch your step on the way back.” Then he talks about tomorrow's tide and doesn't mention the badge again."
 
 #: server/stories/chapter4.py
 msgid "修船坊的阿岸看见了那枚旧徽章，沉默了一会儿，说起了别的事。"
-msgstr ""
+msgstr "Keel at the boat workshop saw the old badge. He was silent for a while, then talked about something else."
 
 #: server/stories/chapter4.py
 msgid "阿岸修好了钟楼的两枚旧齿轮。"
-msgstr ""
+msgstr "Keel mended the two old gears from the clock tower."
 
 #: server/stories/chapter4.py
 msgid "馆主雾见坐在一排钟下面，每一只钟走的时间都不一样。「这里的伙伴都是自己来的，没有谁的球。想比赛，先记住雾港的规矩。」"
-msgstr ""
+msgstr "Vesper, the gym leader, is sitting under a row of clocks. Every one of them tells a different time. “The Pokémon here all came by themselves. None of them has a ball. If you want to battle, learn the rules of Mist Harbour first.”"
 
 #: server/stories/chapter4.py
 msgid "雾见替每一只出过场的伙伴梳了梳毛。「它们回去以后，会跟别的伙伴讲起你。在这座城里，这比徽章还难得。」"
-msgstr ""
+msgstr "Vesper brushes every Pokémon that took part. “When they go home, they'll tell the others about you. In this city, that's harder to earn than a badge.”"
 
 #: server/stories/chapter4.py
 msgid "墙上的木牌写着雾港规矩："
-msgstr ""
+msgstr "The rules of Mist Harbour are written on a wooden sign on the wall:"
 
 #: server/stories/chapter4.py
 msgid "一、这里的伙伴不归任何人。二、赢了也不带走谁。三、输赢都要好好道别。"
-msgstr ""
+msgstr "1. The Pokémon here belong to nobody. 2. Even if you win, you take no one with you. 3. Win or lose, say a proper goodbye."
 
 #: server/stories/chapter4.py
 msgid "雾见看着你"
-msgstr ""
+msgstr "Vesper looks at you"
 
 #. said by 雾见看着你
 #: server/stories/chapter4.py
 msgid "答应了，我们就开始。"
-msgstr ""
+msgstr "Promise, and we can begin."
 
 #: server/stories/chapter4.py
 msgid "在雾港道馆立下了雾港规矩：伙伴不归任何人，赢了也不带走谁。"
-msgstr ""
+msgstr "Promised to keep the rules of Mist Harbour at the gym: the Pokémon there belong to nobody, and even if we win, we take no one with us."
 
 #: server/stories/chapter4.py
 msgid "这里的伙伴不跟任何人走。"
-msgstr ""
+msgstr "The Pokémon here don't go away with anyone."
 
 #: server/stories/chapter4.py
 msgid "雾里站着一个小小的身影，披着雾色的斗篷。它好像在看你，可兜帽下面什么也没有——没有眼睛，没有嘴。"
-msgstr ""
+msgstr "A tiny figure in a mist-coloured cloak is standing in the mist. It seems to be looking at you, but there's nothing under its hood. No eyes. No mouth."
 
 #: server/stories/chapter4.py
 msgid "又是那个没有脸的小小身影。它歪了歪头，像是认出了你。"
-msgstr ""
+msgstr "It's that tiny figure without a face again. It tilts its head, as if it knows you."
 
 #: server/stories/chapter4.py
 msgid "它离你比上次近了一点。雾一动，它就不见了，原地只剩一圈慢慢散开的雾。"
-msgstr ""
+msgstr "It's a little closer than last time. The mist stirs, and it's gone. Only a ring of mist is left, slowly drifting apart."
 
 #: server/stories/chapter4.py
 msgid "在雾里远远看见了一个没有脸的小小身影。"
-msgstr ""
+msgstr "Saw a tiny figure without a face, far off in the mist."
 
 #: server/stories/chapter4.py
 msgid "从运河边捞起一枚生锈的旧齿轮。"
-msgstr ""
+msgstr "You fish a rusty old gear out of the canal."
 
 #: server/stories/chapter4.py
 msgid "在雾林的树根下找到一枚旧齿轮，齿上缠着青苔。"
-msgstr ""
+msgstr "You find an old gear under the roots of a tree in the Mistwood. Its teeth are wrapped in moss."
 
 #: server/stories/chapter4.py
 msgid "指针往回拨了一格，停了很久的钟楼「当」地响了一声。雾散开一些，钟里的灯火晃得没那么急了。"
-msgstr ""
+msgstr "The hand goes back one notch, and the clock tower, silent for so long, strikes: dong! The mist lifts a little, and the flame inside the clock flickers more calmly."
 
 #: server/stories/chapter4.py
 msgid "雾港徽章"
-msgstr ""
+msgstr "Mist Harbour Badge"
 
 #: server/stories/chapter4.py
 msgid "雾见把雾港徽章放进你手心。「它们是自己来的，也会自己回去。谢谢你好好跟它们道别。」"
-msgstr ""
+msgstr "Vesper puts the Mist Harbour Badge in your hand. “They came by themselves, and they'll go home by themselves. Thank you for saying goodbye to them properly.”"
 
 #: server/stories/chapter4.py
 msgid "宫灯魂的火慢慢暗下来，飘回钟楼顶上，天然鸟跟在后面。过了一会儿，整座城的钟都「当」地响了一声。"
-msgstr ""
+msgstr "Lanternshade's flame slowly dims, and it floats back up to the top of the clock tower with Xatu behind it. A little later, every clock in the city strikes: dong!"
 
 #: server/stories/chapter4.py
 msgid "瓦斯弹们散开了，雾林的小路又能走了。会馆的伙伴们围着你的初始伙伴转圈。"
-msgstr ""
+msgstr "The Koffing drift apart, and the path through the Mistwood is open again. The club's partners dance in circles around your first partner."
 
 #: server/stories/chapter4.py
 msgid "馆主雾见站在一排钟下面。「这里的伙伴都是自愿来的。三只轮流上，赢了也不带走谁。」"
-msgstr ""
+msgstr "Vesper, the gym leader, is standing under a row of clocks. “The Pokémon here chose to come. I'll send out three, one after another. And even if you win, you take no one with you.”"
 
 #: server/stories/chapter4.py
 msgid "钟楼的大钟停在一个奇怪的时刻。钟面后面亮着一盏宫灯似的火，一闪一闪，像在等指针再走起来；旁边蹲着一只天然鸟，一只眼睛看着过去，一只看着以后。"
-msgstr ""
+msgstr "The great clock has stopped at a strange hour. Behind its face burns a flame like a palace lantern. It flickers on and off, as if it's waiting for the hands to move again. Beside it sits a Xatu, with one eye on the past and one on the future."
 
 #: server/stories/chapter4.py
 msgid "钟楼停摆"
-msgstr ""
+msgstr "The clock tower has stopped"
 
 #: server/stories/chapter4.py
 msgid "运河边的旧齿轮"
-msgstr ""
+msgstr "Old gear by the canal"
 
 #: server/stories/chapter4.py
 msgid "树根下的旧齿轮"
-msgstr ""
+msgstr "Old gear under the roots"
 
 #: server/stories/chapter4.py
 msgid "运河边的石缝里卡着一样东西，锈得发红，边上一圈细细的齿。"
-msgstr ""
+msgstr "Something is stuck between the stones by the canal. It's red with rust and has a ring of fine teeth round the edge."
 
 #: server/stories/chapter4.py
 msgid "一棵老树的树根缠着一样圆圆的铁东西，青苔下面露出几个齿。"
-msgstr ""
+msgstr "Something round and made of iron is tangled in the roots of an old tree. A few teeth show under the moss."
 
 #: server/stories/chapter4.py
 msgid "雾林深处的瓦斯弹群"
-msgstr ""
+msgstr "The Koffing swarm deep in the Mistwood"
 
 #: server/stories/chapter4.py
 msgid "认不出训练家的伙伴名册"
-msgstr ""
+msgstr "Register of partners who don't know their trainer"
 
 #: server/stories/chapter4.py
 msgid "老船匠阿岸"
-msgstr ""
+msgstr "Keel, the old boatbuilder"
 
 #: server/stories/chapter4.py
 msgid "馆主雾见"
-msgstr ""
+msgstr "Vesper, the gym leader"
 
 #: server/stories/chapter4.py
 msgid "熟悉的小脚印"
-msgstr ""
+msgstr "Little footprints you know well"
 
 #: server/stories/chapter4.py
 msgid "雾里的小小身影"
-msgstr ""
+msgstr "The tiny figure in the mist"
 
 #: server/stories/chapter4.py
 msgid "雾见"
@@ -361,12 +361,12 @@ msgstr "Vesper"
 #. said by 雾见
 #: server/stories/chapter4.py
 msgid "小时候我以为钟走得准，就能让该回来的人都赶上最后一班船。后来修了半辈子钟，才知道有些等待没法催。"
-msgstr ""
+msgstr "When I was little, I thought that if the clocks were right, everyone who ought to come home would catch the last boat. I've mended clocks for half my life since then. Now I know that some waiting can't be hurried."
 
 #. said by 雾见
 #: server/stories/chapter4.py
 msgid "这里的伙伴都是自己走进来的。我想让它们随时也能自己走出去。对战时，你会替谁做决定？"
-msgstr ""
+msgstr "Every Pokémon here walked in by itself. I want them to be able to walk out again whenever they like. When you battle, who do you decide for?"
 
 #: server/stories/chapter4.py
 msgid "乌白"
@@ -374,7 +374,7 @@ msgstr "Raven"
 
 #: server/stories/chapter4.py
 msgid "我守门也修钟。今天钟慢两分，但我出手可没跟着慢。"
-msgstr ""
+msgstr "I guard the door and mend the clocks. The clock's two minutes slow today, but I'm not."
 
 #: server/stories/chapter4.py
 msgid "阿檐"
@@ -382,116 +382,116 @@ msgstr "Eaves"
 
 #: server/stories/chapter4.py
 msgid "钟台陪练阿檐。要是听见铃响了，就当是我给你加油。"
-msgstr ""
+msgstr "I'm Eaves, sparring partner at the clock stage. If you hear a bell, think of it as me cheering you on."
 
 #: server/stories/chapter4.py
 msgid "捡起齿轮"
-msgstr ""
+msgstr "Pick up the gear"
 
 #: server/stories/chapter4.py
 msgid "背包装不下的 {extra} 个精灵球，归巢会按 {price} 金币一个折给了你。"
-msgstr ""
+msgstr "{extra} {extra|Poké Ball doesn't|Poké Balls don't} fit in your bag. The Homing Club pays you {price} {price|coin|coins} for each."
 
 #: server/stories/chapter4.py
 msgid "记号 {found} / {count}"
-msgstr ""
+msgstr "Signs {found} / {count}"
 
 #: server/stories/chapter4.py
 msgid "先取回精灵球"
-msgstr ""
+msgstr "Take the Poké Balls back"
 
 #: server/stories/chapter4.py
 msgid "背包里的精灵球：{n} 个"
-msgstr ""
+msgstr "Poké Balls in your bag: {n}"
 
 #: server/stories/chapter4.py
 msgid "把精灵球交给会馆"
-msgstr ""
+msgstr "Leave your Poké Balls with the club"
 
 #: server/stories/chapter4.py
 msgid "请阿岸修好齿轮"
-msgstr ""
+msgstr "Ask Keel to mend the gears"
 
 #: server/stories/chapter4.py
 msgid "问他怎么了"
-msgstr ""
+msgstr "Ask him what's wrong"
 
 #: server/stories/chapter4.py
 msgid "（已经找过这里了。）"
-msgstr ""
+msgstr "(You've already searched here.)"
 
 #: server/stories/chapter4.py
 msgid "顺着记号追"
-msgstr ""
+msgstr "Follow the signs"
 
 #: server/stories/chapter4.py
 msgid "让{starter}上场"
-msgstr ""
+msgstr "Let {starter} fight"
 
 #: server/stories/chapter4.py
 msgid "静静地看着它"
-msgstr ""
+msgstr "Watch it quietly"
 
 #: server/stories/chapter4.py
 msgid "答应雾港规矩"
-msgstr ""
+msgstr "Promise to keep the rules"
 
 #: server/stories/chapter4.py
 msgid "雾见点点头。「那我们开始吧。」"
-msgstr ""
+msgstr "Vesper nods. “Then let's begin.”"
 
 #: server/stories/chapter4.py
 msgid "交出了 {n} 个精灵球。{starter}跑出会馆，往城外雾林去了。"
-msgstr ""
+msgstr "You hand over {n} {n|Poké Ball|Poké Balls}. {starter} runs out of the hall, off towards the Outer Mistwood."
 
 #: server/stories/chapter4.py
 msgid "装回去的时候，指针要往回拨一格。"
-msgstr ""
+msgstr "When you put them back, turn the hand back one notch."
 
 #: server/stories/chapter4.py
 msgid "目击"
-msgstr ""
+msgstr "Seen"
 
 #: server/stories/chapter4.py
 msgid "它转过身，走进雾里不见了。"
-msgstr ""
+msgstr "It turns round, walks into the mist and is gone."
 
 #: server/stories/chapter4.py
 msgid "先答应雾港的规矩吧。"
-msgstr ""
+msgstr "First promise to keep the rules of Mist Harbour."
 
 #: server/stories/chapter4.py
 msgid "同伴还没答应雾港的规矩。"
-msgstr ""
+msgstr "Your friend hasn't promised to keep the rules of Mist Harbour yet."
 
 #: server/stories/chapter4.py
 msgid "归巢会的谢礼：金币 +{coins}"
-msgstr ""
+msgstr "A thank-you from the Homing Club: +{coins} {coins|coin|coins}"
 
 #: server/stories/chapter4.py
 msgid "和阿岸说话"
-msgstr ""
+msgstr "Talk to Keel"
 
 #: server/stories/chapter4.py
 msgid "和雾见说话"
-msgstr ""
+msgstr "Talk to Vesper"
 
 #: server/stories/chapter4.py
 msgid "看看雾里"
-msgstr ""
+msgstr "Look into the mist"
 
 #: server/stories/chapter4.py
 msgid "把指针往回拨一格"
-msgstr ""
+msgstr "Turn the hand back one notch"
 
 #: server/stories/chapter4.py
 msgid "两枚旧齿轮都找到了。修船坊的阿岸也许修得好。"
-msgstr ""
+msgstr "You've found both old gears. Maybe Keel at the boat workshop can mend them."
 
 #: server/stories/chapter4.py
 msgid "齿轮 "
-msgstr ""
+msgstr "Gears "
 
 #: server/stories/chapter4.py
 msgid "钟面后面少了两枚齿轮。听说一枚掉进了运河，一枚被雾林里的伙伴叼走了。"
-msgstr ""
+msgstr "Two gears are missing behind the clock face. They say one fell into the canal, and a Pokémon from the Mistwood carried off the other."

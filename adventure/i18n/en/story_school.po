@@ -5,122 +5,122 @@ msgstr ""
 
 #: server/stories/school.py
 msgid "一起放学"
-msgstr ""
+msgstr "Walk home together"
 
 #: server/stories/school.py
 msgid "留下来看门"
-msgstr ""
+msgstr "Stay and mind the school"
 
 #: server/stories/school.py
 msgid "数到了十。阿影被找到了，放学小路也通了。"
-msgstr ""
+msgstr "We counted to ten. Shade has been found, and the After-School Path is open."
 
 #. said by A
 #: server/stories/school.py
 msgid "我的手记！"
-msgstr ""
+msgstr "My journal!"
 
 #. said by B
 #: server/stories/school.py
 msgid "它刚才是不是冲我们吐舌头了？"
-msgstr ""
+msgstr "Did it just stick its tongue out at us?"
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "黑板上有一行褪色的粉笔字，「阿影，我们毕业啦。你藏得最好，我们认输。」"
-msgstr ""
+msgstr "There's a line of faded chalk on the blackboard. “Shade, we've graduated! You hide best. We give up!”"
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "字的下面，画满了一道一道的线。它数了很多年。"
-msgstr ""
+msgstr "Below the words, the board is full of little strokes. It has been counting for years and years."
 
 #. said by A
 #: server/stories/school.py
 msgid "它一直以为，还没有人找到它。"
-msgstr ""
+msgstr "All this time, it thought nobody had found it yet."
 
 #. said by A
 #: server/stories/school.py
 msgid "找到你了，阿影。"
-msgstr ""
+msgstr "Found you, Shade."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "手记还回来了，里面多了一页它画的画，三个歪歪扭扭的小人手拉着手。"
-msgstr ""
+msgstr "The journal is back, with one new page in it. It's a drawing of three wobbly little people holding hands."
 
 #: server/stories/school.py
 msgid "桌底刻着一行字，数到十，别忘了喊我的名字。"
-msgstr ""
+msgstr "Words are scratched under the desk. Count to ten, and don't forget to call my name."
 
 #: server/stories/school.py
 msgid "桌面中间画了一条线，写着「过线的是小狗」。"
-msgstr ""
+msgstr "There's a line down the middle of the desk, and the words “Whoever crosses it is a puppy”."
 
 #: server/stories/school.py
 msgid "抽屉里有一张纸条，写着「放学后老地方，带上阿影」。"
-msgstr ""
+msgstr "There's a note in the drawer. “Usual place after school. Bring Shade.”"
 
 #: server/stories/school.py
 msgid "桌角画着一只耳朵尖尖的小怪物，正在打瞌睡。"
-msgstr ""
+msgstr "In the corner of the desk someone drew a little monster with pointy ears, taking a nap."
 
 #: server/stories/school.py
 msgid "刻着一道算术题，八加二等于？答案那里画了个笑脸。"
-msgstr ""
+msgstr "A sum is scratched into the desk. What's eight plus two? For an answer, there's a smiley face."
 
 #: server/stories/school.py
 msgid "桌上刻着「我坐这里」，下面有人补了一句「我飘这里」。"
-msgstr ""
+msgstr "“I sit here” is carved into the desk. Below it, someone has added “I float here”."
 
 #: server/stories/school.py
 msgid "黑板上画着一排小人在赛跑，最前面那个没有脚。"
-msgstr ""
+msgstr "A row of little people is racing across the blackboard. The one in front has no feet."
 
 #: server/stories/school.py
 msgid "黑板上画着你们两个，一个头太大，一个腿太长。"
-msgstr ""
+msgstr "Someone has drawn the two of you on the blackboard. One has a giant head, the other has far too much leg."
 
 #: server/stories/school.py
 msgid "黑板上写满了「十」，每一个都比上一个大。"
-msgstr ""
+msgstr "The blackboard is full of tens, each one bigger than the last."
 
 #: server/stories/school.py
 msgid "黑板上画着一只睡着的耿鬼，旁边写着「别擦，它在装睡」。"
-msgstr ""
+msgstr "There's a sleeping Gengar on the blackboard. Next to it are the words “Shh, it's faking”."
 
 #: server/stories/school.py
 msgid "黑板上写着「今天赢了三局」，数字三描了好几遍。"
-msgstr ""
+msgstr "The blackboard says “Today: 3 wins”. Somebody has gone over the 3 again and again."
 
 #: server/stories/school.py
 msgid "旧校舍的影子叼走了手记，还吐了吐舌头。"
-msgstr ""
+msgstr "A shadow in the Old Schoolhouse snatched the journal and stuck its tongue out at us."
 
 #: server/stories/school.py
 msgid "找到一次。它躲在课桌底下，憋笑憋得桌子直抖。"
-msgstr ""
+msgstr "Found it once. It was under a desk, trying so hard not to laugh that the whole desk shook."
 
 #: server/stories/school.py
 msgid "又找到一次。它躲在画像里，不知道该看谁，把自己转晕了。"
-msgstr ""
+msgstr "Found it again. It was hiding in a portrait, didn't know which of us to look at, and made itself dizzy."
 
 #: server/stories/school.py
 msgid "第三次，它躲在了影子里。走进窗边的光，耳朵就露馅了。"
-msgstr ""
+msgstr "The third time, it hid in a shadow. One step into the light by the window, and its ears gave it away."
 
 #: server/stories/school.py
 msgid "阿影跟着大家一起放学了。它在黑板上留了话，「出去玩了，明天回来」。"
-msgstr ""
+msgstr "Shade walked home from school with us. It left a message on the blackboard: “Out! Back tomorrow”."
 
 #: server/stories/school.py
 msgid "阿影留下来看门。它说还要躲得更好一点。"
-msgstr ""
+msgstr "Shade stayed to mind the school. It wants to get even better at hiding."
 
 #: server/stories/school.py
 msgid "精灵球都寄放在归巢会，取回来以后再一起放学吧。"
-msgstr ""
+msgstr "Your Poké Balls are being kept at the Homing Club. Get them back first, then walk home together."
 
 #: server/stories/school.py
 msgid "阿影"
@@ -128,43 +128,43 @@ msgstr "Shade"
 
 #: server/stories/school.py
 msgid "旧校舍里最会躲的那个。憋不住笑。"
-msgstr ""
+msgstr "The best hider in the Old Schoolhouse. Can't hold back a giggle."
 
 #: server/stories/school.py
 msgid "叼走了手记，还冲你们吐舌头。"
-msgstr ""
+msgstr "Snatched the journal and stuck its tongue out at you."
 
 #: server/stories/school.py
 msgid "躲在课桌底下，笑得桌子直抖。"
-msgstr ""
+msgstr "Hid under a desk and laughed until the desk shook."
 
 #: server/stories/school.py
 msgid "被你们一左一右盯着，自己转晕了。"
-msgstr ""
+msgstr "Got stared at from both sides and made itself dizzy."
 
 #: server/stories/school.py
 msgid "躲进影子里，忘了藏耳朵。"
-msgstr ""
+msgstr "Hid in a shadow and forgot about its ears."
 
 #: server/stories/school.py
 msgid "等了很多年，终于有人数到了十。"
-msgstr ""
+msgstr "Waited for years, until at last someone counted to ten."
 
 #: server/stories/school.py
 msgid "和你们一起放学了。"
-msgstr ""
+msgstr "Walked home from school with you."
 
 #: server/stories/school.py
 msgid "留在校舍看门，等人来玩。"
-msgstr ""
+msgstr "Stayed to mind the school and waits for someone to play with."
 
 #: server/stories/school.py
 msgid "风车草原的孩子，沿放学小路来找阿影玩，负责数数。"
-msgstr ""
+msgstr "A child from Windmill Meadow. Comes up the After-School Path to play with Shade, and does the counting."
 
 #: server/stories/school.py
 msgid "每次都数到十，一个数也不跳。"
-msgstr ""
+msgstr "Counts all the way to ten, every time, and never skips a number."
 
 #: server/stories/school.py
 msgid "豆包"
@@ -172,465 +172,465 @@ msgstr "Bun"
 
 #: server/stories/school.py
 msgid "小穗的弟弟，荡秋千从来不用人推。"
-msgstr ""
+msgstr "Millie's little brother. Never needs a push on the swing."
 
 #: server/stories/school.py
 msgid "说秋千上总有个凉凉的人和他一起坐。"
-msgstr ""
+msgstr "Says that someone chilly always sits on the swing with him."
 
 #: server/stories/school.py
 msgid "旧铃"
-msgstr ""
+msgstr "The old bell"
 
 #: server/stories/school.py
 msgid "歪掉的秋千"
-msgstr ""
+msgstr "The crooked swing"
 
 #: server/stories/school.py
 msgid "刻着身高线的老树"
-msgstr ""
+msgstr "The old tree with the height marks"
 
 #: server/stories/school.py
 msgid "课桌"
-msgstr ""
+msgstr "Desk"
 
 #: server/stories/school.py
 msgid "五张画像"
-msgstr ""
+msgstr "Five portraits"
 
 #: server/stories/school.py
 msgid "窗边的光"
-msgstr ""
+msgstr "The light by the window"
 
 #: server/stories/school.py
 msgid "最后一间教室的门"
-msgstr ""
+msgstr "The door of the last classroom"
 
 #: server/stories/school.py
 msgid "黑板"
-msgstr ""
+msgstr "Blackboard"
 
 #: server/stories/school.py
 msgid "撕掉一角的照片"
-msgstr ""
+msgstr "A photo with a torn corner"
 
 #: server/stories/school.py
 msgid "林子里有小孩在数数。「七……八……九……」数到九，又从头数起。"
-msgstr ""
+msgstr "A child is counting somewhere in the trees. “Seven... eight... nine...” At nine, it starts all over again."
 
 #: server/stories/school.py
 msgid "影子嗖地掠过来，又把手记叼走了。"
-msgstr ""
+msgstr "A shadow whooshes past and snatches the journal again."
 
 #: server/stories/school.py
 msgid "手记啪地飞回了包里，封面有点湿。"
-msgstr ""
+msgstr "Flap! The journal flies back into your bag. The cover is a little damp."
 
 #: server/stories/school.py
 msgid "又陪阿影玩了一局捉迷藏，这次也找到了。"
-msgstr ""
+msgstr "We played another round of hide-and-seek with Shade, and found it again."
 
 #: server/stories/school.py
 msgid "它笑得在地上打滚，又跑回门口等着了。"
-msgstr ""
+msgstr "It rolls about on the floor laughing, then runs back to the door to wait for you."
 
 #: server/stories/school.py
 msgid "走廊亮了一盏灯。笑声穿过墙，往音乐室去了。"
-msgstr ""
+msgstr "A lamp lights up in the corridor. The laughter goes right through the wall, towards the music room."
 
 #: server/stories/school.py
 msgid "又亮了一盏灯。这回，哪里都没有笑声。"
-msgstr ""
+msgstr "Another lamp lights up. This time, there's no laughter anywhere."
 
 #: server/stories/school.py
 msgid "三盏灯都亮了。最后一间教室的门，自己开了一条缝。"
-msgstr ""
+msgstr "All three lamps are lit. The door of the last classroom opens a crack, all by itself."
 
 #: server/stories/school.py
 msgid "只拍起一团灰。旁边有谁在憋笑。"
-msgstr ""
+msgstr "Nothing but a puff of dust. Somewhere close by, someone is trying not to laugh."
 
 #: server/stories/school.py
 msgid "{name}的影子还长着耳朵。让{name}站到窗边的光里。"
-msgstr ""
+msgstr "There are still ears on {name}'s shadow. Get {name} to stand in the light by the window."
 
 #: server/stories/school.py
 msgid "{mon}冲着你的影子叫个不停，又看了看窗边的光。"
-msgstr ""
+msgstr "{mon} keeps calling out at your shadow, then looks over at the light by the window."
 
 #: server/stories/school.py
 msgid "{name}开始数了，八……九……快去一起按「数到十」。"
-msgstr ""
+msgstr "Eight... nine... {name} has started counting! Quick, press “Count to ten” together."
 
 #: server/stories/school.py
 msgid "远处的旧铃响了一声。手记回来了，放学小路也通了。"
-msgstr ""
+msgstr "Far away, the old bell rings once. The journal is back, and the After-School Path is open."
 
 #: server/stories/school.py
 msgid "{name}想让阿影{choice}。去最后一间教室一起决定吧。"
-msgstr ""
+msgstr "“{choice},” says {name}. Go to the last classroom and decide about Shade together."
 
 #: server/stories/school.py
 msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。"
-msgstr ""
+msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 
 #: server/stories/school.py
 msgid "阿影钻进了{name}的影子里，一起放学了。"
-msgstr ""
+msgstr "Shade slips into {name}'s shadow, and you all walk home together."
 
 #: server/stories/school.py
 msgid "陪阿影比了一场。它输了，笑得直打滚。"
-msgstr ""
+msgstr "We had a match with Shade. It lost, and rolled about laughing."
 
 #: server/stories/school.py
 msgid "陪阿影比了一场。它赢了，得意地吐出舌头。"
-msgstr ""
+msgstr "We had a match with Shade. It won, and proudly stuck out its tongue."
 
 #: server/stories/school.py
 msgid "和阿影说话"
-msgstr ""
+msgstr "Talk to Shade"
 
 #: server/stories/school.py
 msgid "摇一摇旧铃"
-msgstr ""
+msgstr "Ring the old bell"
 
 #: server/stories/school.py
 msgid "和豆包说话"
-msgstr ""
+msgstr "Talk to Bun"
 
 #: server/stories/school.py
 msgid "推一把秋千"
-msgstr ""
+msgstr "Push the swing"
 
 #: server/stories/school.py
 msgid "和小穗说话"
-msgstr ""
+msgstr "Talk to Millie"
 
 #: server/stories/school.py
 msgid "看看身高线"
-msgstr ""
+msgstr "Look at the height marks"
 
 #: server/stories/school.py
 msgid "看看画像"
-msgstr ""
+msgstr "Look at the portraits"
 
 #: server/stories/school.py
 msgid "听听门后"
-msgstr ""
+msgstr "Listen at the door"
 
 #: server/stories/school.py
 msgid "看看黑板"
-msgstr ""
+msgstr "Look at the blackboard"
 
 #: server/stories/school.py
 msgid "拍一下课桌"
-msgstr ""
+msgstr "Slap the desk"
 
 #: server/stories/school.py
 msgid "看看课桌"
-msgstr ""
+msgstr "Look at the desk"
 
 #: server/stories/school.py
 msgid "推不开。门后有人捂着嘴在笑。"
-msgstr ""
+msgstr "It won't open. Behind the door, someone is giggling into their hands."
 
 #: server/stories/school.py
 msgid "旧校舍里数数的声音"
-msgstr ""
+msgstr "Someone counting in the Old Schoolhouse"
 
 #: server/stories/school.py
 msgid "最后一间教室"
-msgstr ""
+msgstr "The last classroom"
 
 #: server/stories/school.py
 msgid "和阿影一起数到十"
-msgstr ""
+msgstr "Count to ten with Shade"
 
 #: server/stories/school.py
 msgid "放学以后去哪儿"
-msgstr ""
+msgstr "Where to go after school"
 
 #: server/stories/school.py
 msgid "教室里有张课桌在憋笑"
-msgstr ""
+msgstr "One of the desks is trying not to laugh"
 
 #: server/stories/school.py
 msgid "画像的眼睛会转，一左一右盯住它"
-msgstr ""
+msgstr "One portrait moves its eyes. Stare at it from both sides"
 
 #: server/stories/school.py
 msgid "哪里都找不到，问问同伴"
-msgstr ""
+msgstr "Nowhere to be found. Ask your friend"
 
 #: server/stories/school.py
 msgid "站到窗边的光里"
-msgstr ""
+msgstr "Stand in the light by the window"
 
 #: server/stories/school.py
 msgid "让{name}站到窗边的光里"
-msgstr ""
+msgstr "Get {name} to stand in the light by the window"
 
 #: server/stories/school.py
 msgid "有一张画像在偷看你。两个人一左一右站到它两边试试。"
-msgstr ""
+msgstr "One of the portraits is peeking at you. Try standing on either side of it, one of you left and one right."
 
 #: server/stories/school.py
 msgid "有一张画像在偷看你。站到它旁边，盯住它试试。"
-msgstr ""
+msgstr "One of the portraits is peeking at you. Stand next to it and stare right back."
 
 #: server/stories/school.py
 msgid "窗外的光斜斜地落在地板上，影子拉得老长。"
-msgstr ""
+msgstr "Light slants in through the window onto the floorboards and makes all the shadows long."
 
 #: server/stories/school.py
 msgid "门关着。门后有人在小声数数，数到九就停了。"
-msgstr ""
+msgstr "The door is shut. Behind it, someone is counting in a whisper. At nine, they stop."
 
 #: server/stories/school.py
 msgid "阿影抢先坐了上去，荡得比谁都高。"
-msgstr ""
+msgstr "Shade gets there first, and swings higher than anyone."
 
 #: server/stories/school.py
 msgid "秋千荡了出去。明明没人推，它又自己多荡了几下。"
-msgstr ""
+msgstr "Off goes the swing. Nobody is pushing, but it keeps on swinging a little longer all by itself."
 
 #: server/stories/school.py
 msgid "绳子拉得动，铃却没有声音。"
-msgstr ""
+msgstr "The rope moves, but the bell doesn't make a sound."
 
 #: server/stories/school.py
 msgid "{name}的影子头顶上，冒出了一对尖耳朵。"
-msgstr ""
+msgstr "Two pointy ears have popped up on {name}'s shadow."
 
 #: server/stories/school.py
 msgid "别动……你的影子，有耳朵。"
-msgstr ""
+msgstr "Don't move... Your shadow. It's got ears."
 
 #: server/stories/school.py
 msgid "让{name}走到窗边的光里，它就藏不住了。"
-msgstr ""
+msgstr "Get {name} to step into the light by the window, and it'll have nowhere to hide."
 
 #: server/stories/school.py
 msgid "你想让阿影{choice}。等{name}也选一样的，就定下来了。"
-msgstr ""
+msgstr "You chose “{choice}” for Shade. Once {name} chooses the same, it's settled."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "阿影抱着膝盖，看看你们，又看看窗外的放学小路。"
-msgstr ""
+msgstr "Shade hugs its knees. It looks at you, then out of the window at the After-School Path."
 
 #: server/stories/school.py
 msgid "{name}想让阿影{choice}。"
-msgstr ""
+msgstr "“{choice},” says {name}."
 
 #: server/stories/school.py
 msgid "陪它比一场"
-msgstr ""
+msgstr "Have a match with it"
 
 #: server/stories/school.py
 msgid "两个人一起比"
-msgstr ""
+msgstr "Take it on together"
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "阿影正比得起劲，一边比一边笑。"
-msgstr ""
+msgstr "Shade is having the time of its life, laughing all through the match."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "阿影抱紧手记，摇摇头。它不认输，要再比一场。"
-msgstr ""
+msgstr "Shade hugs the journal tight and shakes its head. It's not giving up. It wants one more match."
 
 #: server/stories/school.py
 msgid "八……九……等{name}一起。"
-msgstr ""
+msgstr "Eight... nine... Wait for {name}."
 
 #: server/stories/school.py
 msgid "阿影笑得直打滚。笑完了，它捂住眼睛，好像在等你们数数。"
-msgstr ""
+msgstr "Shade rolls about laughing. When it's done, it covers its eyes, as if it's waiting for you to count."
 
 #: server/stories/school.py
 msgid "阿影得意地吐出长舌头，又捂住眼睛，好像在等你们数数。"
-msgstr ""
+msgstr "Shade proudly sticks out its long tongue. Then it covers its eyes, as if it's waiting for you to count."
 
 #: server/stories/school.py
 msgid "替两个人一起数"
-msgstr ""
+msgstr "Count for both of you"
 
 #: server/stories/school.py
 msgid "再比一场"
-msgstr ""
+msgstr "Another match"
 
 #: server/stories/school.py
 msgid "两个人再比一场"
-msgstr ""
+msgstr "Another match together"
 
 #: server/stories/school.py
 msgid "阿影缩在草丛后面，冲你竖起一根手指，别说出去。"
-msgstr ""
+msgstr "Shade is crouching in the long grass. It holds up a finger to you. Don't tell!"
 
 #: server/stories/school.py
 msgid "阿影倒挂在门框上，一看见你就咧开嘴。"
-msgstr ""
+msgstr "Shade is hanging upside down from the door frame. It grins the moment it sees you."
 
 #: server/stories/school.py
 msgid "再玩一局捉迷藏"
-msgstr ""
+msgstr "Play hide-and-seek again"
 
 #. said by 小穗
 #: server/stories/school.py
 msgid "八、九、十！我来找你啦，阿影！"
-msgstr ""
+msgstr "Eight, nine, ten! Ready or not, Shade, here I come!"
 
 #: server/stories/school.py
 msgid "老树"
-msgstr ""
+msgstr "Old tree"
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "树干上刻着一道道身高线，写着名字。最上面一道写着「阿影」，旁边注着「踮脚了」。"
-msgstr ""
+msgstr "The trunk is covered in height marks, each with a name. The highest one says “Shade”, and beside it, “on tiptoe”."
 
 #. said by 豆包
 #: server/stories/school.py
 msgid "不用推我。后面有个凉凉的人在推呢。"
-msgstr ""
+msgstr "You don't have to push me. There's someone chilly behind me doing that."
 
 #: server/stories/school.py
 msgid "画像"
-msgstr ""
+msgstr "Portraits"
 
 #: server/stories/school.py
 msgid "门边多了一张新画像。阿影打着领结，努力不笑，还是露出了一颗牙。"
-msgstr ""
+msgstr "There's a new portrait by the door. It's Shade in a bow tie, trying hard not to smile. One tooth is showing."
 
 #: server/stories/school.py
 msgid "五张画像都板着脸，一动不动。"
-msgstr ""
+msgstr "Five portraits, all with stern faces. Not one of them moves."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "黑板上歪歪扭扭地写着「出去玩了，明天回来」，旁边画着一个吐舌头的笑脸。"
-msgstr ""
+msgstr "The blackboard says “Out! Back tomorrow” in wobbly letters. Next to it is a smiley face with its tongue out."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "一群孩子站成一排。最右边那个影子，有一双尖耳朵。"
-msgstr ""
+msgstr "A group of children, all in a row. The shadow on the far right has two pointy ears."
 
 #. said by 旁白
 #: server/stories/school.py
 msgid "背面写着「阿影和我，放学后」。"
-msgstr ""
+msgstr "On the back it says “Shade and me, after school”."
 
 #: server/stories/school.py
 msgid "「它以前总赢，因为没人数到十。」小穗小声告诉你。"
-msgstr ""
+msgstr "“It always used to win, because nobody ever counted to ten,” Millie whispers to you."
 
 #: server/stories/school.py
 msgid "手心一凉。阿影眯起眼睛，把头又凑过来一点。"
-msgstr ""
+msgstr "Your palm goes cold. Shade half closes its eyes and leans in for more."
 
 #: server/stories/school.py
 msgid "阿影捂着嘴溜进了校舍。去找它吧。"
-msgstr ""
+msgstr "Shade slips into the school with its hand over its mouth. Go and find it!"
 
 #: server/stories/school.py
 msgid "阿影等不及，自己跑出来了。它说这局算它赢。"
-msgstr ""
+msgstr "Shade got tired of waiting and came out by itself. It says this round goes to Shade."
 
 #: server/stories/school.py
 msgid "阿影先跑了过去，跳起来敲了一下铃。"
-msgstr ""
+msgstr "Shade runs ahead, jumps up and gives the bell a ring."
 
 #: web/school.js
 msgid "嘻"
-msgstr ""
+msgstr "hee"
 
 #: web/school.js
 msgid "松针小学"
-msgstr ""
+msgstr "Pine School"
 
 #: web/school.js
 msgid "一年级"
-msgstr ""
+msgstr "Year 1"
 
 #: web/school.js
 msgid "储物"
-msgstr ""
+msgstr "Stores"
 
 #: web/school.js
 msgid "最后"
-msgstr ""
+msgstr "Last"
 
 #: web/school.js
 msgid "出去玩了，明天回来"
-msgstr ""
+msgstr "Out! Back tomorrow"
 
 #: web/school.js
 msgid "十"
-msgstr ""
+msgstr "10"
 
 #: web/school.js
 msgid "别擦，它在装睡"
-msgstr ""
+msgstr "Shh, it's faking"
 
 #: web/school.js
 msgid "今天赢了"
-msgstr ""
+msgstr "Today:"
 
 #: web/school.js
 msgid "局"
-msgstr ""
+msgstr "wins"
 
 #: web/school.js
 msgid "阿影，我们毕业啦。"
-msgstr ""
+msgstr "Shade, we've graduated!"
 
 #: web/school.js
 msgid "你藏得最好，我们认输。"
-msgstr ""
+msgstr "You hide best. We give up!"
 
 #: web/school.js
 msgid "砰！"
-msgstr ""
+msgstr "Slam!"
 
 #: web/school.js
 msgid "七"
-msgstr ""
+msgstr "Seven"
 
 #: web/school.js
 msgid "八"
-msgstr ""
+msgstr "Eight"
 
 #: web/school.js
 msgid "九"
-msgstr ""
+msgstr "Nine"
 
 #: web/school.js
 msgid "八……"
-msgstr ""
+msgstr "Eight..."
 
 #: web/school.js
 msgid "九……"
-msgstr ""
+msgstr "Nine..."
 
 #: web/school.js
 msgid "十！"
-msgstr ""
+msgstr "Ten!"
 
 #: web/school.js
 msgid "当……"
-msgstr ""
+msgstr "Dong..."
 
 #: web/school.js
 msgid "阿影画的一页"
-msgstr ""
+msgstr "A page by Shade"
 
 #: web/school.js
 msgid "三个歪歪扭扭的小人，手拉着手。"
-msgstr ""
+msgstr "Three wobbly little people, holding hands."
 
 #: web/school.js
 msgid "来找我呀"
-msgstr ""
+msgstr "Find me!"

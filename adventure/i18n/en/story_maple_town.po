@@ -5,557 +5,557 @@ msgstr ""
 
 #: server/stories/maple_town.py
 msgid "一楼"
-msgstr ""
+msgstr "Floor 1"
 
 #: server/stories/maple_town.py
 msgid "大厅"
-msgstr ""
+msgstr "Lobby"
 
 #: server/stories/maple_town.py
 msgid "二楼"
-msgstr ""
+msgstr "Floor 2"
 
 #: server/stories/maple_town.py
 msgid "体检中心"
-msgstr ""
+msgstr "Check-up Centre"
 
 #: server/stories/maple_town.py
 msgid "三楼"
-msgstr ""
+msgstr "Floor 3"
 
 #: server/stories/maple_town.py
 msgid "实验室"
-msgstr ""
+msgstr "Lab"
 
 #: server/stories/maple_town.py
 msgid "四楼"
-msgstr ""
+msgstr "Floor 4"
 
 #: server/stories/maple_town.py
 msgid "食堂"
-msgstr ""
+msgstr "Canteen"
 
 #: server/stories/maple_town.py
 msgid "送货挑战"
-msgstr ""
+msgstr "Delivery Dash"
 
 #: server/stories/maple_town.py
 msgid "坐小火车"
-msgstr ""
+msgstr "Ride the little train"
 
 #: server/stories/maple_town.py
 msgid "站长"
-msgstr ""
+msgstr "Stationmaster"
 
 #: server/stories/maple_town.py
 msgid "看集章卡"
-msgstr ""
+msgstr "Look at the stamp card"
 
 #: server/stories/maple_town.py
 msgid "小画家"
-msgstr ""
+msgstr "Little painter"
 
 #: server/stories/maple_town.py
 msgid "让小画家画一张"
-msgstr ""
+msgstr "Have your picture painted"
 
 #: server/stories/maple_town.py
 msgid "远途列车"
-msgstr ""
+msgstr "Long-distance train"
 
 #: server/stories/maple_town.py
 msgid "去别的地方"
-msgstr ""
+msgstr "Go somewhere else"
 
 #: server/stories/maple_town.py
 msgid "玩套圈"
-msgstr ""
+msgstr "Play Ring Toss"
 
 #: server/stories/maple_town.py
 msgid "糖饼婆婆"
-msgstr ""
+msgstr "Granny Sugarcake"
 
 #: server/stories/maple_town.py
 msgid "看看糖饼"
-msgstr ""
+msgstr "Look at the sugar cakes"
 
 #: server/stories/maple_town.py
 msgid "红叶桥拍照点"
-msgstr ""
+msgstr "Photo spot on Red Leaf Bridge"
 
 #: server/stories/maple_town.py
 msgid "合影"
-msgstr ""
+msgstr "Take a photo"
 
 #: server/stories/maple_town.py
 msgid "报名参加"
-msgstr ""
+msgstr "Sign up"
 
 #: server/stories/maple_town.py
 msgid "鼓台"
-msgstr ""
+msgstr "Drum stage"
 
 #: server/stories/maple_town.py
 msgid "坐摩天轮"
-msgstr ""
+msgstr "Ride the Ferris Wheel"
 
 #: server/stories/maple_town.py
 msgid "去赛跑"
-msgstr ""
+msgstr "Join the race"
 
 #: server/stories/maple_town.py
 msgid "帮忙送货"
-msgstr ""
+msgstr "Help deliver"
 
 #: server/stories/maple_town.py
 msgid "灯笼夜"
-msgstr ""
+msgstr "Lantern Night"
 
 #: server/stories/maple_town.py
 msgid "放一盏灯"
-msgstr ""
+msgstr "Float a lantern"
 
 #: server/stories/maple_town.py
 msgid "烟花"
-msgstr ""
+msgstr "Fireworks"
 
 #: server/stories/maple_town.py
 msgid "放烟花"
-msgstr ""
+msgstr "Set off fireworks"
 
 #: server/stories/maple_town.py
 msgid "街头音乐会"
-msgstr ""
+msgstr "Street concert"
 
 #: server/stories/maple_town.py
 msgid "跟着拍手"
-msgstr ""
+msgstr "Clap along"
 
 #: server/stories/maple_town.py
 msgid "我数过了，镇上一共有九十九只猫。"
-msgstr ""
+msgstr "I've counted them. There are ninety-nine cats in this town."
 
 #: server/stories/maple_town.py
 msgid "不对，刚才那只数过两遍。"
-msgstr ""
+msgstr "Wait, no. I counted that last one twice."
 
 #: server/stories/maple_town.py
 msgid "我约了三个朋友，来了五个。"
-msgstr ""
+msgstr "I invited three friends, and five turned up."
 
 #: server/stories/maple_town.py
 msgid "多出来的两位正在吃我的冰淇淋。"
-msgstr ""
+msgstr "The other two are eating my ice cream."
 
 #: server/stories/maple_town.py
 msgid "刚钓上来的靴子，左脚的。"
-msgstr ""
+msgstr "I've just fished up a boot. A left one."
 
 #: server/stories/maple_town.py
 msgid "右脚那只昨天钓到的，正好一双！"
-msgstr ""
+msgstr "And I caught the right one yesterday. That makes a pair!"
 
 #: server/stories/maple_town.py
 msgid "我家伙伴坐摩天轮，会一直喊「哇」。"
-msgstr ""
+msgstr "My partner shouts “Wow!” the whole way round on the Ferris Wheel."
 
 #: server/stories/maple_town.py
 msgid "其实喊的是我。"
-msgstr ""
+msgstr "All right, it's me who shouts."
 
 #: server/stories/maple_town.py
 msgid "送货机器人见人就点头。"
-msgstr ""
+msgstr "The delivery robot nods at everyone it meets."
 
 #: server/stories/maple_town.py
 msgid "所以我也见它就点头，已经点了一早上了。"
-msgstr ""
+msgstr "So I nod back every time. I've been nodding all morning."
 
 #: server/stories/maple_town.py
 msgid "新路灯晚上特别亮，我家窗台上天天有蛾子开会。"
-msgstr ""
+msgstr "The new street lamps are so bright that the moths hold a meeting on my windowsill every night."
 
 #: server/stories/maple_town.py
 msgid "它们比我们睡得还晚。"
-msgstr ""
+msgstr "They stay up later than we do."
 
 #: server/stories/maple_town.py
 msgid "赛跑那天，我的伙伴拿了第三。"
-msgstr ""
+msgstr "On race day, my partner came third."
 
 #: server/stories/maple_town.py
 msgid "一共三只。我们庆祝了一整晚！"
-msgstr ""
+msgstr "Out of three. We celebrated all night!"
 
 #: server/stories/maple_town.py
 msgid "在这儿晾被子，会多出一股红叶味。"
-msgstr ""
+msgstr "Hang your quilt out here, and it comes in smelling of autumn leaves."
 
 #: server/stories/maple_town.py
 msgid "小火车一过，被子还会朝你招手。"
-msgstr ""
+msgstr "And when the little train goes by, the quilt waves at you."
 
 #: server/stories/maple_town.py
 msgid "镇民"
-msgstr ""
+msgstr "Townsperson"
 
 #: server/stories/maple_town.py
 msgid "聊两句"
-msgstr ""
+msgstr "Have a chat"
 
 #: server/stories/maple_town.py
 msgid "落叶堆"
-msgstr ""
+msgstr "Leaf pile"
 
 #: server/stories/maple_town.py
 msgid "跳进去"
-msgstr ""
+msgstr "Jump in"
 
 #: server/stories/maple_town.py
 msgid "打个招呼"
-msgstr ""
+msgstr "Say hello"
 
 #: server/stories/maple_town.py
 msgid "电梯"
-msgstr ""
+msgstr "Lift"
 
 #: server/stories/maple_town.py
 msgid "坐电梯"
-msgstr ""
+msgstr "Take the lift"
 
 #: server/stories/maple_town.py
 msgid "给伙伴体检"
-msgstr ""
+msgstr "Give your partner a check-up"
 
 #: server/stories/maple_town.py
 msgid "帮忙分拣"
-msgstr ""
+msgstr "Help sort"
 
 #: server/stories/maple_town.py
 msgid "林知夏"
-msgstr ""
+msgstr "Linnea"
 
 #: server/stories/maple_town.py
 msgid "今天又要加班。"
-msgstr ""
+msgstr "Working late again tonight."
 
 #. said by 今天又要加班。
 #: server/stories/maple_town.py
 msgid "不过布丁也多给一个。"
-msgstr ""
+msgstr "But we do get an extra pudding."
 
 #: server/stories/maple_town.py
 msgid "我家伙伴学会自己开冰箱了。"
-msgstr ""
+msgstr "My partner has learned to open the fridge."
 
 #: server/stories/maple_town.py
 msgid "现在轮到我学怎么锁冰箱。"
-msgstr ""
+msgstr "Now it's my turn to learn how to lock it."
 
 #: server/stories/maple_town.py
 msgid "二楼的地板最滑，跑起来要小心。"
-msgstr ""
+msgstr "The floor up here on Floor 2 is the slipperiest. Careful if you run."
 
 #: server/stories/maple_town.py
 msgid "……我是听别人说的。"
-msgstr ""
+msgstr "...Or so I've heard."
 
 #: server/stories/maple_town.py
 msgid "这一批是薄荷味的伤药。"
-msgstr ""
+msgstr "This batch of salve is mint."
 
 #: server/stories/maple_town.py
 msgid "上一批草莓味的，被当成果酱吃光了。"
-msgstr ""
+msgstr "The last batch was strawberry. Somebody took it for jam, and now there's none left."
 
 #: server/stories/maple_town.py
 msgid "晨芽的员工"
-msgstr ""
+msgstr "Dawnbud employee"
 
 #: server/stories/maple_town.py
 msgid "看看墙上的画"
-msgstr ""
+msgstr "Look at the pictures on the wall"
 
 #: server/stories/maple_town.py
 msgid "看看奖品"
-msgstr ""
+msgstr "Look at the prizes"
 
 #: server/stories/maple_town.py
 msgid "是新茶壶！旧的那只，伙伴拿去当帽子了。"
-msgstr ""
+msgstr "My new teapot! My partner wears the old one as a hat."
 
 #: server/stories/maple_town.py
 msgid "红纸到了！今晚能多糊十盏灯。"
-msgstr ""
+msgstr "The red paper's here! That's ten more lanterns tonight."
 
 #: server/stories/maple_town.py
 msgid "给邮局寄包裹？……寄件人是我自己！"
-msgstr ""
+msgstr "A parcel for the post office? ...Hang on, I sent this one myself!"
 
 #: server/stories/maple_town.py
 msgid "是新坐垫！难怪最近大家都站着下来。"
-msgstr ""
+msgstr "The new cushions! So that's why everyone's been riding standing up."
 
 #: server/stories/maple_town.py
 msgid "哎呀，这盆在路上开花了。"
-msgstr ""
+msgstr "Oh my, this one came into flower on the way."
 
 #: server/stories/maple_town.py
 msgid "饼干要掰碎了才好分。"
-msgstr ""
+msgstr "A biscuit has to be broken up before you can share it."
 
 #: server/stories/maple_town.py
 msgid "她把最后一块饼干掰碎，全喂给了我们的伙伴。"
-msgstr ""
+msgstr "Broke her last biscuit into pieces and fed it all to our partner."
 
 #: server/stories/maple_town.py
 msgid "糖饼怎么又少了一块？"
-msgstr ""
+msgstr "Now why is there one sugar cake missing again?"
 
 #: server/stories/maple_town.py
 msgid "围裙口袋里住着一只皮丘。婆婆说，那以后就多做一块。"
-msgstr ""
+msgstr "A Pichu lives in her apron pocket. She says she'll just make one more from now on."
 
 #: server/stories/maple_town.py
 msgid "站好，别动！"
-msgstr ""
+msgstr "Stand still! Don't move!"
 
 #: server/stories/maple_town.py
 msgid "画了我们一张，贴在中央站的墙上。"
-msgstr ""
+msgstr "Painted a picture of us and stuck it on the wall at Central Station."
 
 #: server/stories/maple_town.py
 msgid "又画了一张，和上一张一样不像。"
-msgstr ""
+msgstr "Painted another one. It looks as little like us as the first."
 
 #: server/stories/maple_town.py
 msgid "坐过站的爷爷"
-msgstr ""
+msgstr "The grandpa who missed his stop"
 
 #: server/stories/maple_town.py
 msgid "我知道啊，我就是喜欢坐。"
-msgstr ""
+msgstr "Oh, I know. I just like the ride."
 
 #: server/stories/maple_town.py
 msgid "在小火车上叫醒了他。他没坐过站，他就是喜欢坐。"
-msgstr ""
+msgstr "We woke him up on the little train. He hadn't missed his stop at all. He just likes the ride."
 
 #: server/stories/maple_town.py
 msgid "这张集章卡送你！玩一样，盖一个章。"
-msgstr ""
+msgstr "This stamp card is for you! Play a game, get a stamp."
 
 #: server/stories/maple_town.py
 msgid "八个章都齐了！看见最后那节车厢了吗？"
-msgstr ""
+msgstr "All eight stamps! Have you seen the last carriage on the train?"
 
 #: server/stories/maple_town.py
 msgid "{n} 个章了，盖得真漂亮。"
-msgstr ""
+msgstr "{n} {n|stamp|stamps} already, and such neat ones too."
 
 #: server/stories/maple_town.py
 msgid "不着急，慢慢玩。"
-msgstr ""
+msgstr "No hurry. Take your time and have fun."
 
 #: server/stories/maple_town.py
 msgid "你的伙伴一直看着我的饼干……来，掰碎了吃，别噎着。"
-msgstr ""
+msgstr "Your partner can't take its eyes off my biscuit... Here, little one, I'll break it up so you don't choke."
 
 #: server/stories/maple_town.py
 msgid "又来啦？饼干给你留着呢。"
-msgstr ""
+msgstr "Back again? I saved you a biscuit."
 
 #: server/stories/maple_town.py
 msgid "欢迎来到晨芽生物！让每一位伙伴，都长成最好的样子。"
-msgstr ""
+msgstr "Welcome to Dawnbud Labs! We help every partner grow into its very best self."
 
 #: server/stories/maple_town.py
 msgid "一块给你，一块给它。这回数目对了。"
-msgstr ""
+msgstr "One for you, and one for it. Now the numbers come out right."
 
 #: server/stories/maple_town.py
 msgid "一、二、三……咦，糖饼怎么又少了一块？"
-msgstr ""
+msgstr "One, two, three... Hm? Why is there a sugar cake missing again?"
 
 #: server/stories/maple_town.py
 msgid "原来是你呀！那以后，我多做一块。"
-msgstr ""
+msgstr "So it was you! Well then, I'll make one more from now on."
 
 #: server/stories/maple_town.py
 msgid "围裙口袋里钻出一只皮丘，嘴边全是糖渣。"
-msgstr ""
+msgstr "A Pichu pops out of her apron pocket with sugar all round its mouth."
 
 #: server/stories/maple_town.py
 msgid "糖饼婆婆送了你{item}"
-msgstr ""
+msgstr "From Granny Sugarcake: {item}"
 
 #: server/stories/maple_town.py
 msgid "去几楼？"
-msgstr ""
+msgstr "Which floor?"
 
 #: server/stories/maple_town.py
 msgid "地下一层"
-msgstr ""
+msgstr "Basement 1"
 
 #: server/stories/maple_town.py
 msgid "停车场"
-msgstr ""
+msgstr "Car park"
 
 #: server/stories/maple_town.py
 msgid "年轻的创始人抱着一只菊草叶，两个都笑得很开心。相框擦得很干净。"
-msgstr ""
+msgstr "The young founder is hugging a Chikorita, and they're both beaming. Somebody keeps the frame spotless."
 
 #: server/stories/maple_town.py
 msgid "小画家的画，一张都不像，一张都没舍得摘。"
-msgstr ""
+msgstr "The little painter's pictures. Not one looks like anybody, and nobody has had the heart to take one down."
 
 #: server/stories/maple_town.py
 msgid "贴着好多张画。最下面留了两个空位，铅笔写着「给下两位」。"
-msgstr ""
+msgstr "The wall is covered in pictures. Two spaces are left at the bottom, with a note in pencil: “For the next two.”"
 
 #: server/stories/maple_town.py
 msgid "套圈赢来的 {n} 样东西，一样一样摆好了。"
-msgstr ""
+msgstr "{n} {n|prize|prizes} from the ring toss, all neatly lined up."
 
 #: server/stories/maple_town.py
 msgid "架子空着。套圈摊赢来的东西，老板会送到这儿来。"
-msgstr ""
+msgstr "The shelf is empty. Whatever you win at the ring toss will be sent here."
 
 #: server/stories/maple_town.py
 msgid "今天谢谢你们来参观！这只健康手环送给你的伙伴，会数步子，也会数心跳。"
-msgstr ""
+msgstr "Thank you for visiting us today! This health band is for your partner. It counts steps, and heartbeats too."
 
 #: server/stories/maple_town.py
 msgid "收下"
-msgstr ""
+msgstr "Accept it"
 
 #: server/stories/maple_town.py
 msgid "不用了，谢谢"
-msgstr ""
+msgstr "No, thank you"
 
 #: server/stories/maple_town.py
 msgid "戴上真好看！路上小心。"
-msgstr ""
+msgstr "Oh, that looks lovely! Safe journey."
 
 #: server/stories/maple_town.py
 msgid "好的，下次再来玩！"
-msgstr ""
+msgstr "Of course. Come and see us again!"
 
 #: server/stories/maple_town.py
 msgid "滴——地下一层要刷员工卡。"
-msgstr ""
+msgstr "Beep! You need a staff card for Basement 1."
 
 #: server/stories/maple_town.py
 msgid "叮！{floor}"
-msgstr ""
+msgstr "Ding! {floor}"
 
 #: server/stories/maple_town.py
 msgid "{name}来一起玩了！"
-msgstr ""
+msgstr "{name} has come to play too!"
 
 #: server/stories/maple_town.py
 msgid "好友正在玩，先给它加个油吧！"
-msgstr ""
+msgstr "Your friend is playing right now. Give them a cheer!"
 
 #: server/stories/maple_town.py
 msgid "集章卡盖上了「{stamp}」 {n} / {count}"
-msgstr ""
+msgstr "New stamp: “{stamp}” {n} / {count}"
 
 #: server/stories/maple_town.py
 msgid "五个章！红叶头饰戴上了"
-msgstr ""
+msgstr "Five stamps! You're wearing the Maple Leaf Headpiece"
 
 #: server/stories/maple_town.py
 msgid "小火车多挂了一节新车厢，上面写着我们俩的名字。"
-msgstr ""
+msgstr "The little train has a new carriage, and it has both our names on it."
 
 #: server/stories/maple_town.py
 msgid "我们的车厢"
-msgstr ""
+msgstr "Our carriage"
 
 #: server/stories/maple_town.py
 msgid "{names}，还有伙伴们，在红叶老桥上。"
-msgstr ""
+msgstr "{names} and their partners on the old Red Leaf Bridge."
 
 #: server/stories/maple_town.py
 msgid "{name}的体检卡"
-msgstr ""
+msgstr "{name}'s check-up card"
 
 #: server/stories/maple_town.py
 msgid "{names}。医嘱：{advice}。"
-msgstr ""
+msgstr "{names}. Doctor's orders: {advice}."
 
 #: server/stories/maple_town.py
 msgid "{what}：{result}"
-msgstr ""
+msgstr "{what}: {result}"
 
 #: server/stories/maple_town.py
 msgid "体检卡收进了手记"
-msgstr ""
+msgstr "The check-up card is in your Journal"
 
 #: server/stories/maple_town.py
 msgid "送你{item}"
-msgstr ""
+msgstr "For you: {item}"
 
 #: server/stories/maple_town.py
 msgid "贴到车站墙上去！"
-msgstr ""
+msgstr "Up on the station wall it goes!"
 
 #: server/stories/maple_town.py
 msgid "一起送！包裹是给{name}的。"
-msgstr ""
+msgstr "You're delivering together! The parcel is for: {name}."
 
 #: server/stories/maple_town.py
 msgid "包裹在你手上呢！去{name}吧。"
-msgstr ""
+msgstr "You're already carrying the parcel! Take it here: {name}."
 
 #: server/stories/maple_town.py
 msgid "把包裹送到{name}！"
-msgstr ""
+msgstr "Deliver the parcel! It's for: {name}."
 
 #: server/stories/maple_town.py
 msgid "小机器人也领了一个，看看谁先到。"
-msgstr ""
+msgstr "The little robot has one too. Let's see who gets there first."
 
 #: server/stories/maple_town.py
 msgid "小机器人先到了，它在门口等着你。"
-msgstr ""
+msgstr "The little robot got there first. It's waiting for you at the door."
 
 #: server/stories/maple_town.py
 msgid "小机器人把包裹捎过去了，还朝你挥了挥手。"
-msgstr ""
+msgstr "The little robot took the parcel along for you. It even waved."
 
 #: server/stories/maple_town.py
 msgid "比小机器人先到！"
-msgstr ""
+msgstr "You beat the little robot!"
 
 #: server/stories/maple_town.py
 msgid "也送到了！小机器人和你碰了碰拳。"
-msgstr ""
+msgstr "You made it too! The little robot gives you a fist bump."
 
 #: server/stories/maple_town.py
 msgid "小火车还有 {eta} 秒到{name}，在这儿等一等。"
-msgstr ""
+msgstr "The little train will be at {name} in {eta} {eta|second|seconds}. Wait here for it."
 
 #: server/stories/maple_town.py
 msgid "{name}坐到你旁边了。"
-msgstr ""
+msgstr "{name} sits down next to you."
 
 #: server/stories/maple_town.py
 msgid "{name}到了。"
-msgstr ""
+msgstr "This is {name}."
 
 #: server/stories/maple_town.py
 msgid "嗯……到哪儿了？"
-msgstr ""
+msgstr "Mm... where are we?"
 
 #: server/stories/maple_town.py
 msgid "下一站{name}下车。"
-msgstr ""
+msgstr "Getting off at the next stop: {name}."
 
 #: server/stories/maple_town.py
 msgid "不下了，再坐一会儿。"
-msgstr ""
+msgstr "On second thoughts, let's ride a bit longer."
 
 #: server/stories/maple_town.py
 msgid "呜——车头轻轻把你让到了一边。"
-msgstr ""
+msgstr "Toot! The engine gently nudges you to one side."
