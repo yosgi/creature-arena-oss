@@ -11,6 +11,7 @@ import json
 import math
 import re
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +24,8 @@ SECTIONS = ('content_version', 'sources', 'default_unlocks', 'forms', 'creatures
 OPTIONAL = ('egg_tiers', 'pve_pools', 'partner_profiles', 'vfx_profiles')
 ID = re.compile(r'[a-z][a-z0-9_]*')
 FIRST_ORIGINAL_DEX = 9000
+# Files with moves every creature may use, besides those defined in packs.
+SHARED_MOVES = ('battle_config.json', 'moves_canon.json', 'curated_moves.json')
 LISTS = ('default_unlocks', 'forms')  # every other section is an object
 # What a kind of move cannot work without, besides power and times.
 NEEDS = {'dash': ['dash_speed'], 'heal': ['heal_pct'], 'guard': ['shield_reduction', 'duration'],
@@ -35,8 +38,18 @@ LANGUAGES = {'en': 'English', 'zh_CN': 'Chinese'}
 LIMITS = {'max_hp': (100, 280), 'attack': (8, 20), 'defense': (8, 21), 'speed': (40, 135)}
 
 
+@lru_cache(maxsize=None)
 def read(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def read_pack(path):
+    """A pack without mistakes in its JSON, or None: its own check reports them."""
+    try:
+        pack = read(path)
+    except (OSError, ValueError):
+        return None
+    return None if shape(pack) else pack
 
 
 def number(value):
@@ -50,28 +63,30 @@ def local(resource):
 class Game:
     """What the game already has: used names, and the values a pack may choose from."""
 
-    def __init__(self, skip=()):
-        skip = {Path(p).resolve() for p in skip}
+    def __init__(self, skip=None, also=()):
+        """skip is the pack to be checked, also more packs it must not collide with."""
+        paths = dict.fromkeys(p.resolve() for p in [*map(local, read(INDEX)['packs']), EXAMPLE, *also])
         packs = [read(ROOT / 'data/roster_001_151.json')]
-        packs += [read(p) for p in [*map(local, read(INDEX)['packs']), EXAMPLE]
-                  if p.resolve() not in skip and p.is_file()]
-        # A broken pack is reported by its own check and must not stop the others.
-        packs = [p for p in packs if not shape(p)]
+        packs += [pack for path in paths if path != skip and (pack := read_pack(path))]
+        shared = [read(ROOT / 'data' / name)['moves'] for name in SHARED_MOVES]
         self.forms = {f['id'] for p in packs for f in p.get('forms', [])}
         self.dex = {f['dex']: f['id'] for p in packs for f in p.get('forms', [])}
-        self.moves = {m for p in packs for m in p.get('moves', {})}
-        moves = [m for p in packs for m in p.get('moves', {}).values()]
-        self.move_kinds = {name: m.get('kind') for p in packs for name, m in p.get('moves', {}).items()}
+        tables = [*shared, *(p.get('moves', {}) for p in packs)]
+        self.moves = {name for table in tables for name in table}
+        moves = [move for table in tables for move in table.values()]
+        self.move_kinds = {name: move.get('kind') for table in tables for name, move in table.items()}
         self.power = max(m.get('power', 0) for m in moves)
-        self.statuses = set(read(ROOT / 'data/battle_config.json')['statuses'])
+        config = read(ROOT / 'data/battle_config.json')
+        self.statuses, self.types = set(config['statuses']), set(config['type_chart'])
         self.tiers = {'egg_tiers': set(read(ROOT / 'data/egg_pools.json')['tiers']),
                       'pve_pools': {tier for p in packs for tier in p.get('pve_pools', {})}}
         self.kinds = {m['kind'] for m in moves if 'kind' in m}
-        self.sounds = {m['sfx'] for m in moves if m.get('sfx')}
-        self.effects = {m['vfx_profile'] for m in moves if m.get('vfx_profile')}
+        self.sounds = set(read(ROOT / 'data/sfx_config.json')['sounds'])
+        self.sounds |= {m['sfx'] for m in moves if m.get('sfx')}
+        self.effects = set(read(ROOT / 'data/vfx_profiles.json')['profiles'])
         self.effects |= {name for p in packs for name in p.get('vfx_profiles', {})}
-        self.types = {f['type'] for p in packs for f in p.get('forms', [])}
-        self.patterns = {v for p in packs for v in p.get('ultimate_profiles', {}).values()}
+        self.patterns = set(read(ROOT / 'data/ultimate_profiles.json')['moves'].values())
+        self.patterns |= {v for p in packs for v in p.get('ultimate_profiles', {}).values()}
         self.partner = set(read(ROOT / 'data/partner_support.json')['profiles'])
         roles = read(ROOT / 'data/identity/roles.json')
         self.roles, self.stances = set(roles['role_profiles']), set(roles['stances'])
@@ -137,7 +152,37 @@ def shape(pack):
                     if expect(rule.get('effects'), list, f'{name}: "effects"'):
                         for effect in rule['effects']:
                             expect(effect, dict, f'{name}: each effect')
-    return problems
+    return problems or [f'{what} must be text in quotes.' for what, value in names(pack)
+                        if value is not None and not isinstance(value, str)]
+
+
+def names(pack):
+    """(where, value) of everything that names something else: an id, a type, a sound."""
+    for place, form in enumerate(pack.get('forms', []), 1):
+        for key in ('id', 'type', 'secondary_type', 'family_id', 'sprite_dir'):
+            yield f'{key} of form {place}', form.get(key)
+    for name, loadout in pack.get('loadouts', {}).items():
+        for move in [*loadout.get('moves', []), loadout.get('signature'), loadout.get('partner_skill')]:
+            yield f'Each move of {name}', move
+    for name, move in pack.get('moves', {}).items():
+        for key in ('kind', 'type', 'vfx_profile', 'sfx', 'status'):
+            yield f'{name}: {key}', move.get(key)
+    for section in ('ultimate_profiles', 'partner_forms', 'sources'):
+        for name, value in pack.get(section, {}).items():
+            yield f'{section}.{name}', value
+    for section in ('egg_tiers', 'pve_pools'):
+        for tier, families in pack.get(section, {}).items():
+            for family in families:
+                yield f'Each entry of {section}.{tier}', family
+    identity = pack.get('identity', {})
+    for key in ('family_id', 'role'):
+        yield f'identity.{key}', identity.get(key)
+    for name, entry in identity.get('forms', {}).items():
+        yield f'{name}: stance', entry.get('stance')
+    for name, rule in identity_rules(identity):
+        yield f'identity rule {name}: trigger "on"', rule['trigger'].get('on')
+        for effect in rule['effects']:
+            yield f'identity rule {name}: effect "do"', effect.get('do')
 
 
 def check(pack, game):
@@ -186,7 +231,11 @@ def check(pack, game):
             say(f'{name}: family_id "{form.get("family_id")}" has no entry in "creatures".')
 
     for family, creature in creatures.items():
-        line = sorted((f for f in forms if f.get('family_id') == family), key=lambda f: f.get('stage', 0))
+        line = [f for f in forms if f.get('family_id') == family]
+        if not all(isinstance(f.get('stage'), int) for f in line):
+            say(f'{family}: stage must be a whole number in every form.')
+            continue
+        line.sort(key=lambda f: f['stage'])
         wanted = [(f.get('stage'), f.get('id')) for f in line]
         given = [(s.get('stage'), s.get('form_id'))
                  for s in creature.get('evolution', {}).get('stages', [])]
@@ -309,13 +358,12 @@ def check_art(pack):
 
 def main(paths):
     paths = [Path(p).resolve() for p in paths] or sorted(COMMUNITY.glob('*.json'))
-    game = Game(skip=paths)
     listed = {local(p).resolve() for p in read(INDEX)['packs']}
     failed = False
     for path in paths:
         try:
             pack = read(path)
-            problems = check(pack, game)
+            problems = check(pack, Game(skip=path, also=paths))
         except json.JSONDecodeError as error:
             pack, problems = {}, [f'Not valid JSON, line {error.lineno}: {error.msg}.']
         if path.parent == COMMUNITY and path not in listed:

@@ -27,6 +27,9 @@ from i18n.lines import BREAK, CJK, FIELD, speech  # noqa: E402
 
 HAN = re.compile('[\u3400-\u9fff]')
 WORD = re.compile('[^\\W\\d_]{2}')
+# Translations are put into the pages as they are.
+MARKUP = re.compile('[<>&"]')
+NO_MARKUP = 'may not contain < > & or a straight ": '
 # Marks a line whose Chinese is an id or never reaches a player.
 SKIP = 'i18n: skip'
 # Written by the catalogue itself, not found in any source file.
@@ -401,8 +404,8 @@ def mistakes(entry):
                f'{sorted(fields(entry.translation))}')
     if '{' in FIELD.sub('', entry.translation) or '}' in FIELD.sub('', entry.translation):
         yield 'has a placeholder that cannot be read: '+entry.translation
-    if re.search('[<>&"]', entry.translation):
-        yield 'may not contain < > & or a straight ": '+entry.translation
+    if MARKUP.search(entry.translation):
+        yield NO_MARKUP+entry.translation
     if re.search('[\n\u3000]', entry.translation):
         yield 'must be translated as one line'
 
@@ -410,6 +413,9 @@ def mistakes(entry):
 def glossary_mistakes(language, files):
     """The entry of a name must be what the glossary says."""
     names = {row['source']: row['translation'] for row in glossary(language)}
+    for source, name in names.items():
+        if MARKUP.search(name or ''):
+            yield f'i18n/{language}/glossary.csv: {source!r} {NO_MARKUP}{name}'
     for name, rows in files.items():
         for e in rows:
             if (e.translation and not e.context and e.text in names

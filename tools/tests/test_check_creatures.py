@@ -1,7 +1,10 @@
 """Tests of tools/check_creatures.py: python3 -m unittest discover -s tools/tests"""
 import copy
+import contextlib
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,7 +13,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 import check_creatures as checker  # noqa: E402
 
 EXAMPLE = checker.read(checker.EXAMPLE)
-GAME = checker.Game(skip=[checker.EXAMPLE])
+GAME = checker.Game(skip=checker.EXAMPLE)
 
 
 class Messages(unittest.TestCase):
@@ -28,6 +31,50 @@ class Messages(unittest.TestCase):
         found = checker.check(pack, checker.Game())
         self.assertEqual(1, len(found), found)
         self.assertIn('number 9601 belongs to mossling', found[0])
+
+    def test_all_the_game_offers_may_be_used(self):
+        def change(pack):
+            pack['forms'][0]['secondary_type'] = 'flying'
+            pack['moves']['mossling_nudge'].update(type='flying', vfx_profile='acid', sfx='hit_light')
+            pack['loadouts']['mossling']['moves'][0] = 'canon_acid'
+        self.assertEqual('', self.problems(change))
+
+    def test_two_new_packs_are_compared(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for name in ('fernpuff', 'budpuff'):
+                text = json.dumps(EXAMPLE).replace('mossling', name).replace('9601', '9602')
+                paths.append(Path(folder) / f'{name}.json')
+                paths[-1].write_text(text)
+            broken = Path(folder) / 'broken.json'
+            broken.write_text('{')
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(1, checker.main([*paths, broken]))
+        self.assertIn('number 9602 belongs to fernpuff', out.getvalue())
+        self.assertIn('number 9602 belongs to budpuff', out.getvalue())
+        self.assertIn('Not valid JSON', out.getvalue())
+
+    def test_no_value_of_a_wrong_type_stops_the_check(self):
+        def places(value, path=()):
+            yield path
+            for key in value if isinstance(value, dict) else range(len(value) if isinstance(value, list) else 0):
+                yield from places(value[key], (*path, key))
+
+        for path in places(EXAMPLE):
+            for value in ([], {}, None, 7, 'x', [[]], {'a': []}):
+                pack = copy.deepcopy(EXAMPLE)
+                if path:
+                    target = pack
+                    for key in path[:-1]:
+                        target = target[key]
+                    target[path[-1]] = value
+                else:
+                    pack = value
+                with self.subTest(path=path, value=value):
+                    checker.check(pack, GAME)
+                    if not checker.shape(pack):
+                        checker.check_art(pack)
 
     def test_a_wrong_json_type_is_explained(self):
         def nested(pack):
