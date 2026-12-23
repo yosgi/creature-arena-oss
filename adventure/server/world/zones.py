@@ -52,9 +52,7 @@ ZONES = [
          wild=(2, 5), sign=(32, 21)),
     dict(id='shipwreck_bay', name='沉船湾', seed=11, density=2.77, stone=True, coast=True,
          shape='inlet',
-         wild=(2, 5), sign=(32, 21), night_rare=True, layout='village',
-         landmarks=[(45, 28, 'bay_hut'), (51, 28, 'bay_hut'), (57, 28, 'bay_hut'),
-                    (43, 35, 'bay_hut'), (59, 34, 'bay_hut')]),
+         wild=(2, 5), sign=(32, 21), night_rare=True, layout='village'),
     # Chapter one.
     # chapter     chapter shown on the world map, in the journal and on signposts
     # grid        cell on the world map (column, row); the twelve home zones fill 0..3 x 0..2 by
@@ -213,6 +211,41 @@ ROOM_TABLE = [
      '一排小苗，每一盆都插着名牌：大壮、二壮、还是大壮。'),
     ('room.sprout_canteen', 'maple_bridge', 50, 20, 'sprout_floor', '四楼食堂', '今日菜单',
      '「番茄炖饭、蘑菇浓汤、布丁（每人限一个，伙伴也算人）。」'),
+    # The other houses of Maple town (stories/town_homes.py).
+    ('room.maple_tea', 'maple_bridge', 5, 13, 'town_tea', '老茶屋', '挂画',
+     '画上是两只杯子。旁边写着：「一只会凉得很快。」'),
+    ('room.maple_candy', 'maple_bridge', 11, 13, 'town_candy', '糖果屋', '糖果时刻表',
+     '「三点：熬糖。四点：拉糖。五点：谁也别进来，我在试吃。」'),
+    ('room.maple_post', 'maple_bridge', 19, 13, 'town_post', '邮局', '邮票墙',
+     '每一张都是手画的。最贵的那张画着一片云，面值写着「看心情」。'),
+    ('room.maple_florist', 'maple_bridge', 40, 13, 'town_flower', '花店', '花语小黑板',
+     '「向日葵：你好呀。铃兰：回来啦。仙人掌：抱是可以抱，轻一点。」'),
+    ('room.maple_stars', 'maple_bridge', 46, 13, 'town_star', '观星台', '星图',
+     '有几颗星星是用铅笔添上去的，旁边写着：「今晚应该会来。」'),
+    ('room.maple_flats', 'maple_bridge', 58, 13, 'town_flats', '枫桥公寓', '信箱',
+     '一格一户。203 的信箱里没有信，只有一只袜子和一张纸条：「楼下捡的。」'),
+    ('room.maple_lanterns', 'maple_bridge', 5, 20, 'town_lantern', '灯笼铺', '灯笼图样',
+     '一百种花样画了九十九种。最后一格写着：「留给你们画。」'),
+    ('room.maple_clock', 'maple_bridge', 27, 30, 'town_clock', '钟楼', '上弦记录',
+     '每天早上一个勾，画了整整三本。只有一天写着：「睡过了。全镇也睡过了。」'),
+    ('room.maple_toys', 'maple_bridge', 45, 30, 'town_toy', '玩具店', '修理单',
+     '「小鼓手，敲不响。已修好。附注：只是想让人再抱抱它。」'),
+    ('room.maple_depot', 'maple_bridge', 51, 30, 'town_depot', '送货站', '送货地图',
+     '图钉扎满了整个镇子，每一条线都绕过了糖饼摊。旁边写着：「顺路，不算偷懒。」'),
+    ('room.maple_greenhouse', 'maple_bridge', 59, 20, 'town_green', '玻璃温室', '植物名牌',
+     '「请勿触摸。」下面被人添了一行：「请多说话，它们爱听。」'),
+    # The fishing village in Shipwreck Bay: each hut opens once it is repaired
+    # (stories/bay_homes.py).
+    ('room.bay_gate', 'shipwreck_bay', 45, 28, 'bay_hut', '村口的木屋', '菜谱',
+     '「鱼汤：水要多，姜要多，碗也要多。来的人总比说好的多。」'),
+    ('room.bay_street', 'shipwreck_bay', 51, 28, 'bay_hut', '街边的木屋', '渔网样子',
+     '每一种结都打了一个小样，最后一个打成了蝴蝶结。'),
+    ('room.bay_east', 'shipwreck_bay', 57, 28, 'bay_hut', '东头的木屋', '新房梁',
+     '房梁上刻着全村人的名字。最下面还空着一块，是留给你们的。'),
+    ('room.bay_inlet', 'shipwreck_bay', 43, 35, 'bay_hut', '湾边的木屋', '贝壳收藏',
+     '按声音排的：叮、咚、呼噜噜。'),
+    ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '岸上的木屋', '老照片',
+     '一条小船，船边探出一个很大的脑袋。背面写着：「又帮我们推船，谢谢你。」'),
 ]
 # Rooms upstairs: the room below and the cell you land on going down. They have no door or cell in
 # the town.
@@ -225,6 +258,23 @@ HALLS = {
     'room.sprout_checkup': dict(width=19, entry=11, inspect=(6, 2)),
     'room.sprout_lab': dict(width=21, entry=11, inspect=(6, 2)),
     'room.sprout_canteen': dict(width=19, entry=11, inspect=(6, 2)),
+    # Small enough to be shown whole, one row deeper than a hut.
+    'room.maple_tea': dict(width=11, entry=8),
+    'room.maple_candy': dict(width=11, entry=8),
+    'room.maple_post': dict(width=11, entry=8),
+    'room.maple_florist': dict(width=11, entry=8),
+    'room.maple_stars': dict(width=11, entry=8),
+    'room.maple_flats': dict(width=11, entry=8),
+    'room.maple_lanterns': dict(width=11, entry=8),
+    'room.maple_clock': dict(width=9, entry=8),
+    'room.maple_toys': dict(width=11, entry=8),
+    'room.maple_depot': dict(width=11, entry=8),
+    'room.maple_greenhouse': dict(width=11, entry=8),
+    'room.bay_gate': dict(width=11, entry=8),
+    'room.bay_street': dict(width=10, entry=8),
+    'room.bay_east': dict(width=11, entry=8),
+    'room.bay_inlet': dict(width=10, entry=8),
+    'room.bay_shore': dict(width=9, entry=8),
 }
 # Runtime index tables: REGION_IDS[z] is the stable id of region z, REGION_INDEX the reverse.
 REGION_IDS = [a['id'] for a in ZONES]+[r[0] for r in ROOM_TABLE]
