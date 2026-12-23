@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates docs/unite_combat_audit.md, an audit table (in Chinese) of data/identity/*.json.
+"""Generates build/identity_audit.md, an audit table (in Chinese) of data/identity/*.json.
 
 Usage: python3 tools/identity_audit.py [--check]
 --check compares the file with the data and exits with 1 when they differ.
@@ -10,7 +10,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ID_DIR = os.path.join(ROOT, "data", "identity")
-OUT = os.path.join(ROOT, "docs", "unite_combat_audit.md")
+OUT = os.path.join(ROOT, "build", "identity_audit.md")
 
 ROLE_ZH = {"attacker": "攻击型", "speedster": "敏捷型", "all_rounder": "平衡型", "defender": "防御型", "supporter": "辅助型"}
 SRC_ZH = {"unite": "官方", "unite_extended": "官方起点·项目延伸", "project": "项目"}
@@ -69,5 +69,6 @@ if __name__ == "__main__":
     if "--check" in sys.argv:
         cur = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
         sys.exit(0 if cur == text else 1)
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w", encoding="utf-8").write(text)
     print("wrote", OUT)
