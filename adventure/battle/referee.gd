@@ -29,15 +29,19 @@ func _initialize():
 			quit(1)
 			return
 		var entry := {"side":sides[i],"roster":team}
-		# 旧的野外房间只有 spec.field（每席一只）：整席按这一只的阶段开局。
-		# 带 parties 时每只按自己的阶段，见下面的席位加成；不能把首发的阶段套到后备身上（玩家反馈：换人牌上出现没收服过的进化形态）。
+		# An old wild room only has spec.field, one partner for each seat: the whole seat uses its
+		# stage.
+		# With parties every partner has its own stage (see the seat bonus below). Reserves must not
+		# take the stage of the lead, or the switch cards would show forms the player never had.
 		if spec.has("field") and not spec.has("parties"):
 			var member: Dictionary = spec.field[i]
 			entry.start_stage = int(member.stage)
-			# 属性倍率不走席位校验（席位加成上限 1.25，而 15 级以上会超过），开局后和 parties 一样直接套用。
+			# Attribute factors skip the seat check, whose cap of 1.25 is exceeded from level 15 on. They
+			# are applied after the start, as with parties.
 		seats.append(entry)
 		seeds[sides[i]] = randi()
-	# 合作挑战：对手一方只有一席（一只强化过的首领）时开 2v1；旧房间两席照旧 2v2。
+	# Shared challenge: with a single opposing seat (one stronger boss) start 2v1; old rooms with
+	# two seats stay 2v2.
 	var foes := ["b1"]
 	if coop:
 		var rivals: Array = spec.opponents
@@ -50,7 +54,8 @@ func _initialize():
 			seeds[side] = randi()
 			seats.append({"side":side,"roster":rivals[i] if rivals[i] is Array else [rivals[i]]})
 	var setup := {"mode":("2v2" if foes.size() == 2 else "2v1") if coop else "1v1", "seats":seats}
-	# 合作挑战不发伙伴牌（spec.partner_cards = false）：场上每位训练家只有一只主战。
+	# Shared challenges deal no partner cards (spec.partner_cards = false), so every trainer has one
+	# main partner on the field.
 	if spec.has("partner_cards"):
 		setup.partner_cards = bool(spec.partner_cards)
 	var runner = Runner.new(Factory.create)
@@ -75,39 +80,46 @@ func _initialize():
 				quit(1)
 				return
 			if spec.has("field") and i < spec.field.size():
-				# 野外对战：每只队员用 parties 里自己的阶段和等级倍率（后备不再借首发的数值）；
-				# 野生体力按出战数量调整；旧房间没有 parties 时退回 field[i]。
+				# Wild battle: every partner uses the stage and factor of its own entry in parties.
+				# Wild health depends on how many partners fight. Old rooms without parties fall back to
+				# field[i].
 				var member: Dictionary = spec.field[i]
 				if spec.has("parties") and i < spec.parties.size() and j < spec.parties[i].size():
 					member = spec.parties[i][j]
-				# mult 由 growth.stat_multiplier 算好（10 级后每级 +1.5%，封顶 1.48）；旧房间没有这个字段时按每级 +2%。
+				# mult comes from growth.stat_multiplier (+1.5% per level past 10, at most 1.48). Old rooms
+				# without it use +2% per level.
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id),
 					{"start_stage":int(member.stage), "stat_mult":{"hp":boost * float(member.get("health",1)),
-						# strength：攻击额外倍率（AI 同伴一起打时的野生伙伴用），缺省 1。
+						# strength: extra attack factor, used by wild partners when the AI companion joins; 1 by
+						# default.
 						"attack":boost * float(member.get("strength",1)), "defense":boost}})
 			elif spec.has("parties"):
 				var member: Dictionary = spec.parties[i][j]
 				var boost := float(member.get("mult", 1.0 + (int(member.level) - 1) * 0.02))
-				# strength：攻击额外倍率（合作挑战里的首领用，trials.COOP_STRENGTH），缺省 1。
+				# strength: extra attack factor, used by the boss of a shared challenge
+				# (trials.COOP_STRENGTH); 1 by default.
 				var bonus := {"start_stage":int(member.stage), "stat_mult":{
 					"hp":boost * float(member.get("health",1)), "attack":boost * float(member.get("strength",1)), "defense":boost}}
 				runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), bonus)
 			unit.evolution_gates = gates
-	# 冒险按每只伙伴的存档形态重设阶段，发生在初始发牌之后；重建最终形态的专属绝招牌。
+	# The adventure sets each partner's stage from its save after the first cards are dealt, so the
+	# ultimate card of a final form is built again.
 	for side in runner.sim.sides:
 		runner.sim.rules.ensure_signature_cards(runner.sim, side)
 	var enemy: String = "b1" if coop else "opponent"
 	var phase := false
 	if spec.has("terrain"):
 		runner.apply_opening_terrain(spec.terrain, enemy)
-	# 野外对战（spec.field）的第二席是野生伙伴，没有训练家：不开出牌 AI，也不收它的出牌指令。
-	# 护盾、进化、伙伴、换人都是训练家的牌；它自己的招式（含满级后自动放的绝招）仍由单位 AI 照常驱动。
+	# The second seat of a wild battle (spec.field) is a wild partner without a trainer: no AI for
+	# cards, and its card commands are ignored.
+	# Shield, evolution, partner and switch are cards of a trainer. Its own moves, including the
+	# automatic ultimate, are still driven by the unit AI.
 	var wild: bool = spec.has("field")
-	# 剧情战：对面打不倒，援军到了才一起把它逼退（见 story_stand.gd）。
+	# Story battle: the opponent cannot be beaten until help arrives (see story_stand.gd).
 	if spec.get("stand") is Dictionary:
 		runner.sim.story = StoryStand.new(sides[0], enemy, spec.stand)
-	# 馆主战的场地规则：涨潮、换风、抢便当（见 gym_rules.gd）。
+	# Arena rules of gym leaders: rising tide, changing wind, the lunch box (see gym_rules.gd).
 	if spec.has("gym"):
 		runner.sim.gym = GymRules.create(String(spec.gym))
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
@@ -175,7 +187,8 @@ func _initialize():
 			if active == null or active.is_final_stage() or active.evolution_lock() > 0:
 				state.hand = state.hand.filter(func(card): return card.kind != "evolve")
 			var packet := {"side":sides[i],"state":state,"events":stream}
-			# 手牌画在网页上（场地占满画面），真人那一边每场都要；单人时第二边是电脑，不用算。
+			# The page draws the hand, because the arena fills the picture. Only seats with a human need
+			# it.
 			if i == 0 or joined or not bool(spec.get("solo",false)):
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 			packets.append(packet)

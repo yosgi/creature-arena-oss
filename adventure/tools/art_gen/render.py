@@ -1,9 +1,11 @@
-"""原创伙伴像素图的小型渲染器。
+"""Small renderer for the pixel art of original creatures.
 
-每只伙伴由若干椭球（部件）拼成，部件坐标以像素为单位：x 横向、y 向上、z 朝前，原点在脚底。
-渲染时按 PMD SpriteCollab 的八方向约定转身，用正交相机俯视约 30° 求交，
-再把法线光照量化成 4 档色阶，最后描深色外轮廓和前后遮挡处的内轮廓。
-只依赖 numpy 和 Pillow，结果完全确定（同样的输入总是得到同样的像素）。
+A creature is a set of ellipsoids (parts) with coordinates in pixels: x sideways, y up, z forward,
+origin at the feet. They are turned to the eight directions of PMD SpriteCollab, seen by an
+orthographic camera about 30 degrees from above, shaded in 4 steps from the surface normal, and
+outlined in a dark colour, also where one part covers another.
+
+Only needs numpy and Pillow, and the same input always gives the same pixels.
 """
 import colorsys
 import math
@@ -12,10 +14,10 @@ import numpy as np
 from PIL import Image
 
 PITCH = math.radians(30)
-# 光从左上前方来。
+# Light comes from the front, above and left.
 LIGHT = np.array([-0.55, 0.85, 0.5])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
-# 渲染用的大画布，脚底在 (CANVAS_W/2, FOOT_Y)。
+# Large canvas for rendering, with the feet at (CANVAS_W/2, FOOT_Y).
 CANVAS_W, CANVAS_H, FOOT_Y = 128, 128, 84
 OUTLINE = (24, 18, 28)
 
@@ -26,7 +28,9 @@ def _hex(c):
 
 
 def ramp(base):
-    """由一个基色派生 4 档色阶（暗、阴影、基色、高光）和描边色；阴影偏冷，高光偏暖。"""
+    """Four shades (dark, shadow, base, highlight) and an outline colour from one base colour;
+    shadows are cooler and highlights warmer.
+    """
     r, g, b = (v / 255 for v in _hex(base))
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
 
@@ -59,7 +63,7 @@ class Part:
 
 
 def euler(rx=0, ry=0, rz=0):
-    """先绕 z（翻滚）、再绕 x（俯仰）、最后绕 y（偏航）。角度用度。"""
+    """Turns around z (roll), then x (pitch), then y (yaw), in degrees."""
     ax, ay, az = (math.radians(v) for v in (rx, ry, rz))
     cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(
         az), math.sin(az)
@@ -70,7 +74,9 @@ def euler(rx=0, ry=0, rz=0):
 
 
 def transform(parts, R=None, pivot=(0, 0, 0), t=(0, 0, 0), scale=(1, 1, 1), only=None):
-    """就地变换一组部件：先缩放（以原点为基准），再绕 pivot 旋转，最后平移。only 限定部件组。"""
+    """Transforms parts in place: scale around the origin, rotate around pivot, then move. only
+    limits it to some groups.
+    """
     R = np.eye(3) if R is None else R
     pivot, t, scale = np.array(pivot, float), np.array(t, float), np.array(scale, float)
     for p in parts:
@@ -84,7 +90,7 @@ def transform(parts, R=None, pivot=(0, 0, 0), t=(0, 0, 0), scale=(1, 1, 1), only
 
 
 def lowest(parts):
-    """部件整体的最低点（y）。椭球在 y 方向的半高 = |R 第 2 行 * r|。"""
+    """The lowest y of all parts. Half the height of an ellipsoid is |row 2 of R * r|."""
     return min(p.c[1] - np.linalg.norm(p.R[1] * p.r) for p in parts)
 
 
@@ -110,7 +116,7 @@ RAY_O, RAY_D = _rays()
 
 
 def render(parts, direction, palettes):
-    """把部件按朝向渲染到 RGBA 大画布上（numpy uint8 数组 H×W×4）。"""
+    """Renders the parts for one direction to the large RGBA canvas (numpy uint8, HxWx4)."""
     W = _yaw(direction)
     n = RAY_O.shape[0]
     best_t = np.full(n, np.inf)
@@ -141,7 +147,8 @@ def render(parts, direction, palettes):
         if not closer.any():
             continue
         local = o[closer] + t[closer, None] * d
-        normal = (local / p.r) @ inv  # 椭球法线：局部梯度 / r，再转回世界
+        # normal of the ellipsoid: local gradient / r, turned back to world space
+        normal = (local / p.r) @ inv
         normal /= np.linalg.norm(normal, axis=1, keepdims=True)
         tt[closer] = t[closer]
         ii[closer] = i
@@ -150,7 +157,7 @@ def render(parts, direction, palettes):
     depth = best_t.copy()
     owner = best_i.copy()
     _shade(img, best_i, best_n, parts, palettes)
-    # 半透明部件（如雾翅蛾的翅膀）叠在它后面的不透明像素上。
+    # Translucent parts, such as moth wings, are blended over the opaque pixel behind them.
     front = (glass_i >= 0) & (glass_t < best_t)
     if front.any():
         layer = np.zeros((n, 4), np.uint8)
@@ -194,7 +201,9 @@ def _shade(img, idx, normals, parts, palettes):
 
 
 def _eye_glints(img, owner, parts):
-    """眼睛：每个连通块够大时，在左上角点一个白色高光。"""
+    """Eyes: a white highlight in the top left corner of every connected patch that is large
+    enough.
+    """
     eyes = {i for i, p in enumerate(parts) if p.mat == 'eye'}
     for i in eyes:
         ys, xs = np.nonzero(owner == i)
@@ -204,7 +213,9 @@ def _eye_glints(img, owner, parts):
 
 
 def _inner_lines(img, depth, owner, parts, palettes):
-    """不同部件组相邻且前后差距明显时，在靠后的那个像素上画深色线，前景部件就有了轮廓。"""
+    """Where parts of different groups meet with a clear difference in depth, darken the pixel
+    behind, which outlines the part in front.
+    """
     H, W = owner.shape
     groups = np.array([hash(p.group) % 1000003 for p in parts] + [0])
     g = groups[owner]
@@ -233,7 +244,9 @@ def _outline(img, owner, parts, palettes):
 
 
 def crop_frames(frames, foot=(CANVAS_W // 2, FOOT_Y), step=8):
-    """按所有帧的不透明包围盒，选一个对齐 step 的帧尺寸，使脚底落在 (fw/2, fh/2+4)。"""
+    """Picks a frame size that is a multiple of step from the opaque area of all frames, with the
+    feet at (fw/2, fh/2+4).
+    """
     xs, ys = [], []
     for f in frames:
         a = f[..., 3] > 0
@@ -252,7 +265,7 @@ def crop_frames(frames, foot=(CANVAS_W // 2, FOOT_Y), step=8):
 
 
 def sheet(rows, fw, fh):
-    """rows[dir][frame] → 一张 PNG 图集（8 行朝向，帧横排）。"""
+    """rows[dir][frame] -> one PNG sheet with 8 rows of directions."""
     cols = len(rows[0])
     out = Image.new('RGBA', (fw * cols, fh * len(rows)), (0, 0, 0, 0))
     for r, frames in enumerate(rows):

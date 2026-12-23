@@ -1,13 +1,18 @@
-"""第四章原创伙伴（雾港古城、钟楼区、城外雾林）的像素图生成器。
+"""Pixel art of chapter four's original creatures (old harbour, clock district, misty woods).
 
-用法（仓库根目录）：
-    python3 adventure/tools/art_gen/chapter4.py              # 生成全部 10 个形态 + 对照表 + 剪影
-    python3 adventure/tools/art_gen/chapter4.py lanternwisp  # 只生成一个
+From the repository root:
 
-部件、渲染、动画姿势和输出格式全部沿用 creatures.py / render.py：这里只描述 10 个新形态，
-运行时并入 creatures.SPECIES，再交给 build_species / write_species（做法和 chapter3.py 一样）。
-对照表写到 docs/art/chapter4_creatures.png；剪影尺寸并入 data/battle_sprite_silhouettes.json。
-帧数和每帧时长沿用一只体型相近的现有角色（rig），画面全部程序化生成，不读取也不描摹任何现有角色图。
+    python3 adventure/tools/art_gen/chapter4.py              # all 10 forms, overview and
+silhouettes
+    python3 adventure/tools/art_gen/chapter4.py lanternwisp  # a single one
+
+Parts, rendering, poses and output come from creatures.py and render.py. This file only describes
+10 new forms, which are added to creatures.SPECIES and passed to build_species and write_species,
+as in chapter3.py.
+
+The overview goes to docs/art/chapter4_creatures.png and silhouette sizes into
+data/battle_sprite_silhouettes.json. Frame counts and durations follow an existing creature of
+similar build (rig); every picture is generated and never reads or traces existing art.
 """
 import math
 import sys
@@ -23,7 +28,7 @@ CREDITS = '本形态为项目原创，由 adventure/tools/art_gen/chapter4.py �
 
 
 def ring(c, r, n, size, pal, group, y_off=0.0, phase=0.0, mat='shade'):
-    """绕竖轴摆一圈小部件（灯笼的竹骨、齿轮的齿）。"""
+    """Places small parts in a ring around the vertical axis (ribs of a lantern, teeth of a gear)."""
     out = []
     for k in range(n):
         a = 2 * math.pi * k / n + phase
@@ -33,7 +38,9 @@ def ring(c, r, n, size, pal, group, y_off=0.0, phase=0.0, mat='shade'):
 
 
 def flame(c, s, p, pal_out='flame', pal_in='flamecore', group='flame'):
-    """一朵小火苗：外焰 + 内芯，随 sway 轻轻晃（发光材质，不吃光照）。"""
+    """A small flame with an outer part and a core, swaying slightly; its material glows and
+    ignores the light.
+    """
     lean = 8 * p.sway
     f = [E((c[0], c[1] + s * 0.6, c[2]), (s * 0.55, s * 1.05, s * 0.5), pal_out, group, mat='glow'),
          E((c[0], c[1] + s * 0.45, c[2] + 0.1), (s * 0.3, s * 0.6, s * 0.3), pal_in, group,
@@ -42,11 +49,13 @@ def flame(c, s, p, pal_out='flame', pal_in='flamecore', group='flame'):
     return f
 
 
-# ---------------------------------------------------------------- 提灯魂 / 宫灯魂
+# ---------------------------------------------------------------- lantern spirit and evolution
 
 
 def _paper_lantern(h, rx, ry, ribs, p, cap=2.2):
-    """竖着的椭圆纸灯笼：鼓肚纸身 + 一道道横向竹骨 + 上下两块深色木盖。"""
+    """Upright oval paper lantern: a round body with bamboo ribs and dark wooden caps above and
+    below.
+    """
     parts = [E((0, h, 0), (rx, ry, rx), 'paper', 'body'),
              E((0, h + ry + 0.1, 0), (cap, 0.5, cap), 'cap', 'cap'),
              E((0, h - ry - 0.1, 0), (cap * 0.92, 0.55, cap * 0.92), 'cap', 'cap')]
@@ -58,11 +67,14 @@ def _paper_lantern(h, rx, ry, ribs, p, cap=2.2):
 
 
 def _glow_face(h, z, w, hgt, eye_dx, eye_s, p):
-    """纸里透出来的一团暖光就是脸，两朵小火苗是眼睛（眨眼时火苗缩小）。"""
+    """The warm glow through the paper is the face, and two small flames are the eyes, which
+    shrink when blinking.
+    """
     parts = [E((0, h + 0.8, z), (w, hgt, 0.9), 'glowface', 'face', mat='glow')]
     k = max(0.3, p.blink)
     for sx in (1, -1):
-        # 火苗形的眼睛：深橙红的外焰压在亮黄的光上，才看得出是一双眼。
+        # Flame-shaped eyes: a deep orange outer flame on the bright yellow glow, or they would
+        # not read as eyes.
         eye = [E((sx * eye_dx, h + 0.9, z + 0.75), (eye_s * 0.5, eye_s * 0.9 * k, 0.3), 'flame',
                  'eye', mat='flat'),
                E((sx * eye_dx, h + 0.9 + eye_s * 0.7 * k, z + 0.75),
@@ -73,20 +85,21 @@ def _glow_face(h, z, w, hgt, eye_dx, eye_s, p):
 
 
 def lanternwisp(p):
-    """提灯魂：一盏自己飘着的竖椭圆纸灯笼。一道道竹骨勒出鼓肚，上下两块深色木盖，顶上一个提环，
-    底下垂着红穗子；纸里透出的暖光就是脸，两朵小火苗是眼睛。"""
+    """A floating oval paper lantern with bamboo ribs, dark wooden caps, a handle on top and a red
+    tassel below. The glow through the paper is its face, and two small flames are its eyes.
+    """
     h = 9.0 + p.bob
     parts = _paper_lantern(h, 3.6, 4.8, 3, p, cap=1.8)
-    # 顶上的提环：一道细细的竹弓
+    # handle: a thin bow of bamboo
     for k in range(9):
         a = math.pi * k / 8
         parts.append(E((1.5 * math.cos(a), h + 5.1 + 1.9 * math.sin(a), 0), (0.36, 0.36, 0.36),
                        'handle', 'handle', mat='flat'))
-    # 正面一块旧补丁
+    # an old patch on the front
     parts.append(E((2.0, h - 2.8, 2.9), (0.8, 0.7, 0.3), 'patch', 'patch', mat='flat',
                    rot=(0, 30, 12)))
     parts += _glow_face(h, 3.1, 2.7, 2.3, 1.25, 1.5, p)
-    # 穗子：一根绳 + 一簇流苏，跟着摆
+    # tassel: a string and a tuft that swing along
     tassel = [E((0, h - 6.2, 0), (0.25, 1.2, 0.25), 'tassel', 'tassel'),
               E((0, h - 8.0, 0), (0.85, 1.3, 0.85), 'tassel', 'tassel'),
               E((0, h - 7.0, 0), (0.55, 0.35, 0.55), 'cap', 'tassel')]
@@ -97,18 +110,20 @@ def lanternwisp(p):
 
 
 def lanternshade(p):
-    """宫灯魂：提灯魂进化成一盏六角宫灯。同样的红纸竹骨和透光的脸，外面多了金色木框、翘角小屋顶和四角挂穗，
-    纸袖一样的两只小手提着自己的灯火。"""
+    """Evolved into a six-sided palace lantern: the same red paper and glowing face in a golden
+    frame, with a small curved roof, tassels at the corners, and two paper-sleeve hands holding
+    its own light.
+    """
     h = 12.0 + p.bob
     parts = _paper_lantern(h, 4.6, 5.0, 3, p, cap=4.4)
     parts += [
-        # 小屋顶 + 宝珠
+        # small roof with a bead
         E((0, h + 6.6, 0), (4.6, 1.3, 4.6), 'roof', 'roof'),
         E((0, h + 8.3, 0), (0.9, 0.9, 0.9), 'gold', 'roof', mat='glow'),
     ]
-    # 六根金色立柱（框）
+    # six golden posts
     parts += ring((0, h, 0), 4.9, 6, (0.42, 5.0, 0.42), 'gold', 'post', phase=math.pi / 6)
-    # 屋檐四角翘起的小钩，挂着穗子
+    # raised hooks at the corners of the roof, with tassels
     for k in range(4):
         a = 2 * math.pi * k / 4 + math.pi / 4
         x, z = 5.4 * math.sin(a), 5.4 * math.cos(a)
@@ -119,7 +134,7 @@ def lanternshade(p):
         parts += tassel
     parts += _glow_face(h, 4.2, 3.0, 2.7, 1.45, 1.7, p)
     parts.append(E((0, h - 1.9, 4.7), (0.7, 0.4, 0.3), 'gold', 'mouth', mat='glow'))
-    # 纸袖小手：从框边伸出来，跟着飘
+    # paper-sleeve hands beside the frame
     for sx in (1, -1):
         sleeve = [E((sx * 6.0, h - 1.0, 1.0), (1.8, 0.9, 1.0), 'paper2', 'sleeve',
                     rot=(0, 0, -sx * 25)),
@@ -130,15 +145,17 @@ def lanternshade(p):
     return parts
 
 
-# ---------------------------------------------------------------- 旧伞妖
+# ---------------------------------------------------------------- old umbrella
 
 
 def umbrellow(p):
-    """旧伞妖：一把单脚跳的旧油纸伞。伞面补过好几块，一根伞骨断了翘在外面；伞面正中一只大眼，伞沿下吐着舌头。"""
+    """An old oil-paper umbrella hopping on one leg: patched, with a broken rib sticking out, one
+    large eye in the middle and a tongue below the rim.
+    """
     up = p.bob * 0.8 + max(0, p.swing) * p.lift * 0.6
     top = 13.0 + up
     parts = [
-        # 伞面：一个压扁的穹顶 + 一圈伞褶，颜色交替
+        # canopy: a flattened dome with a ring of pleats in alternating colours
         E((0, top, 0), (7.6, 3.0, 7.6), 'canopy', 'canopy'),
         E((0, top + 2.6, 0), (1.0, 1.2, 1.0), 'wood', 'tip'),
     ]
@@ -149,14 +166,14 @@ def umbrellow(p):
                        'pleat%d' % k, rot=(0, math.degrees(a), 0)))
         parts.append(E((7.8 * math.sin(a), top - 2.2, 7.8 * math.cos(a)), (0.35, 0.35, 0.35),
                        'wood', 'ribtip'))
-    # 断掉的伞骨
+    # broken rib
     parts.append(E((-7.0, top - 0.4, -3.4), (0.3, 0.3, 2.6), 'wood', 'broken', rot=(-30, -60, 25)))
-    # 补丁
+    # patches
     parts.append(E((4.0, top + 1.2, -3.6), (1.6, 0.4, 1.3), 'patch', 'patch', rot=(0, 35, -15),
                    mat='flat'))
     parts.append(E((-3.4, top + 1.6, 3.0), (1.2, 0.4, 1.0), 'patch2', 'patch', rot=(0, -20, 15),
                    mat='flat'))
-    # 正中的大眼（伞面前侧）和舌头
+    # the large eye in front, and the tongue
     parts += [E((0, top + 0.2, 7.0), (1.9, 1.7 * max(0.18, p.blink), 0.6), 'eyewhite', 'eye',
                 mat='flat' if p.blink < 0.5 else 'shade'),
               E((0, top + 0.1, 7.5), (0.9, 1.0 * max(0.18, p.blink), 0.3), 'eye', 'pupil',
@@ -164,18 +181,18 @@ def umbrellow(p):
     tongue = [E((0, top - 3.6, 7.0), (1.0, 1.6, 0.4), 'tongue', 'tongue', rot=(20, 0, 0))]
     transform(tongue, R=euler(0, 0, 10 * p.sway), pivot=(0, top - 2.4, 7.0))
     parts += tongue
-    # 伞柄就是腿：一根竹柄，底下是木屐似的脚
+    # the handle is the leg: a bamboo stick with a foot like a wooden sandal
     parts += [E((0, (top - 2.6) / 2 + 1.4, 0), (0.6, (top - 2.6) / 2, 0.6), 'wood', 'leg'),
               E((0, 1.0 + max(0, p.swing) * p.lift * 0.6, 0.6), (1.5, 0.7, 2.2), 'geta', 'foot'),
               E((0, 3.6, 0), (0.8, 0.5, 0.8), 'cord', 'leg')]
     return parts
 
 
-# ---------------------------------------------------------------- 钟摆猫 / 钟楼猫
+# ---------------------------------------------------------------- pendulum cat and evolution
 
 
 def _pendulum(base, length, bob_r, p, pal_rod='brass', pal_bob='brass2', gear=False):
-    """钟摆尾巴：一根细杆 + 末端的摆锤，按 phase 左右摆（走路时摆得更快）。"""
+    """Pendulum tail: a thin rod with a weight, swinging with phase, faster while walking."""
     swing = 32 * math.sin(2 * math.pi * p.phase) + 10 * p.sway
     x, y, z = base
     rod = [E((x, y - length / 2, z), (0.35, length / 2, 0.35), pal_rod, 'rod'),
@@ -189,7 +206,7 @@ def _pendulum(base, length, bob_r, p, pal_rod='brass', pal_bob='brass2', gear=Fa
 
 
 def _dial(c, r, pal='dial', hands='hand'):
-    """额头 / 胸前的小钟面：表盘 + 两根指针。"""
+    """Small clock face for forehead or chest: dial and two hands."""
     x, y, z = c
     return [E(c, (r, r, 0.3), pal, 'dial', mat='flat'),
             E((x, y + r * 0.35, z + 0.15), (0.18, r * 0.42, 0.15), hands, 'hands', mat='flat'),
@@ -198,7 +215,9 @@ def _dial(c, r, pal='dial', hands='hand'):
 
 
 def pendulyn(p):
-    """钟摆猫：灰蓝色的小猫，额头一枚小钟面，尾巴是一根黄铜摆杆，末端吊着摆锤，走路时一下一下地晃。"""
+    """Grey-blue kitten with a small clock face on its forehead and a brass pendulum as a tail
+    that swings with every step.
+    """
     body_c, body_r = (0, 5.6, -0.6), (3.2, 3.0, 4.8)
     head_c, head_r = (0, 9.0, 4.0), (3.3, 3.0, 2.9)
     parts = [
@@ -211,16 +230,17 @@ def pendulyn(p):
         *mirror_pair(2.1, (11.8, 3.6), (1.0, 1.6, 0.6), 'fur', 'ear', rot=(0, 0, -18)),
         *mirror_pair(2.1, (11.6, 3.85), (0.55, 1.0, 0.3), 'pink', 'ear', rot=(0, 0, -18),
                      mat='flat'),
-        # 胡须
+        # whiskers
         *mirror_pair(2.2, (8.0, 6.6), (1.4, 0.1, 0.1), 'cream', 'whisker', mat='flat',
                      rot=(0, 0, 8)),
-        # 铃铛项圈
+        # collar with a bell
         E((0, 7.2, 3.0), (2.6, 0.55, 2.2), 'collar', 'collar'),
         E((0, 6.5, 4.9), (0.7, 0.7, 0.7), 'brass', 'bell'),
         *_dial((0, 10.6, 6.6), 0.9),
         *quad_legs(1.8, 2.4, -3.4, 1.6, (1.0, 1.6, 1.0), 'fur', p, stride=1.0),
     ]
-    # 尾巴先翘起来，钟摆从尾尖垂下（侧面看得见在背后来回晃）
+    # the tail rises first and the pendulum hangs from its tip, so a side view shows it swinging
+    # behind the back
     parts += [E((0, 8.4, -5.0), (0.8, 2.2, 0.8), 'fur', 'tail', rot=(-25, 0, 0)),
               E((0, 11.0, -6.0), (0.9, 0.9, 0.9), 'brass2', 'tail')]
     parts += _pendulum((0, 11.4, -6.6), 4.6, 1.5, p)
@@ -229,7 +249,9 @@ def pendulyn(p):
 
 
 def horolynx(p):
-    """钟楼猫：钟摆猫进化成的大山猫。耳尖一撮长毛，颈上一圈齿轮似的鬃毛，胸前一面钟，摆尾末端是一枚齿轮摆锤。"""
+    """Evolved into a large lynx: tufted ears, a mane like a gear, a clock on its chest, and a
+    gear at the end of the pendulum.
+    """
     body_c, body_r = (0, 8.6, -1.0), (4.4, 4.2, 7.0)
     head_c, head_r = (0, 13.2, 6.2), (4.0, 3.6, 3.4)
     parts = [
@@ -245,13 +267,13 @@ def horolynx(p):
         *_dial((0, 9.8, 5.6), 1.6),
         *quad_legs(2.8, 4.2, -5.6, 2.6, (1.5, 2.6, 1.5), 'fur', p, stride=1.4),
     ]
-    # 齿轮鬃毛：颈后一圈黄铜齿
+    # gear mane: a ring of brass teeth behind the neck
     for k in range(9):
         a = math.radians(-120 + 30 * k)
         parts.append(E((3.6 * math.sin(a), 12.0 + 2.6 * math.cos(a) * 0.4,
                         3.0 - 1.2 * abs(math.cos(a))), (0.9, 0.9, 0.9), ('brass', 'brass2')[k % 2],
                        'mane'))
-    # 背上两道深色条纹
+    # two dark stripes on the back
     for z in (0.0, -3.0):
         parts.append(E((0, 12.6, z), (2.6, 0.35, 0.6), 'furdark', 'stripe', mat='flat'))
     parts += [E((0, 12.0, -8.0), (1.1, 3.0, 1.1), 'fur', 'tail', rot=(-25, 0, 0)),
@@ -261,11 +283,11 @@ def horolynx(p):
     return parts
 
 
-# ---------------------------------------------------------------- 碎镜蛾 / 万镜蛾
+# ---------------------------------------------------------------- mirror moth and evolution
 
 
 def _shard_wing(sx, base, shards, p, pals, group, crack='crack'):
-    """一片由碎镜面拼成的翅膀：每块是一片扁平的小椭圆，块与块之间留一道深色裂缝。"""
+    """A wing made of broken mirrors: flat ellipses with a dark crack between them."""
     wing = []
     for k, (dx, dy, dz, w, hgt, ang) in enumerate(shards):
         wing.append(E((base[0] + sx * dx, base[1] + dy, base[2] + dz), (w, hgt, 0.25),
@@ -277,7 +299,9 @@ def _shard_wing(sx, base, shards, p, pals, group, crack='crack'):
 
 
 def mirrormoth(p):
-    """碎镜蛾：毛茸茸的灰白蛾子，翅膀是一块块碎掉的镜子，裂缝之间映着天光；羽状触角。"""
+    """Fluffy grey-white moth with feathered antennae and wings of broken mirror pieces that
+    reflect the sky.
+    """
     h = 9.0 + p.bob
     parts = [
         E((0, h, -1.0), (1.8, 1.8, 3.6), 'fuzz', 'body'),
@@ -301,7 +325,9 @@ def mirrormoth(p):
 
 
 def kaleidomoth(p):
-    """万镜蛾：碎镜蛾进化，翅膀上的碎镜换成三种颜色的棱镜片，层层叠叠，转身时一片片闪光。"""
+    """Evolved mirror moth: the pieces are now prisms in three colours, overlapping and flashing
+    when it turns.
+    """
     h = 12.0 + p.bob
     parts = [
         E((0, h, -1.4), (2.4, 2.4, 4.6), 'fuzz', 'body'),
@@ -309,7 +335,7 @@ def kaleidomoth(p):
         E((0, h + 0.2, 1.4), (3.2, 2.0, 1.6), 'fuzz2', 'collar'),
         *eyes(1.2, h + 0.9, 4.9, (0.85, 1.0, 0.45), p),
         E((0, h - 1.0, -5.6), (1.6, 1.3, 1.8), 'fuzz2', 'body'),
-        # 额前一颗棱镜
+        # a prism on the forehead
         E((0, h + 2.6, 4.2), (0.8, 0.8, 0.5), 'gold', 'gem', mat='glow'),
     ]
     for sx in (1, -1):
@@ -326,11 +352,13 @@ def kaleidomoth(p):
     return parts
 
 
-# ---------------------------------------------------------------- 雾面狐
+# ---------------------------------------------------------------- mist fox
 
 
 def hazefox(p):
-    """雾面狐：浅紫色的瘦狐狸，脸被一层团着不散的雾遮住，只透出两点微光；尾巴尖化成几团雾。"""
+    """Slender pale violet fox whose face is covered by lasting mist with two faint lights; the
+    tip of its tail dissolves into mist.
+    """
     body_c, body_r = (0, 6.0, -0.8), (2.8, 2.8, 5.2)
     head_c, head_r = (0, 9.4, 4.4), (2.6, 2.4, 2.6)
     parts = [
@@ -341,12 +369,12 @@ def hazefox(p):
         *mirror_pair(1.7, (12.4, 3.6), (0.9, 2.0, 0.6), 'fur', 'ear', rot=(0, 0, -14)),
         *mirror_pair(1.7, (12.2, 3.85), (0.5, 1.3, 0.3), 'inner', 'ear', rot=(0, 0, -14),
                      mat='flat'),
-        # 雾面具：一层半透明的雾盖住整张脸，雾里两点光
+        # mist mask: a translucent layer over the whole face with two lights in it
         E((0, 9.2, 6.0), (2.6, 2.3, 1.5), 'mist', 'mask', alpha=200),
         *eyes(0.95, 9.6, 7.3, (0.4, 0.45, 0.2), p, pal='glint'),
         *quad_legs(1.5, 2.6, -3.6, 1.6, (0.8, 1.6, 0.8), 'paw', p, stride=1.2),
     ]
-    # 蓬松的尾巴，尾尖化成三团雾
+    # bushy tail ending in three puffs of mist
     sway = 12 * p.sway
     tail = [E((0, 8.0, -6.6), (1.6, 1.8, 2.8), 'fur', 'tail', rot=(40, 0, 0)),
             E((0, 10.4, -8.4), (1.8, 1.8, 2.0), 'chest', 'tail', rot=(40, 0, 0))]
@@ -359,11 +387,13 @@ def hazefox(p):
     return parts
 
 
-# ---------------------------------------------------------------- 纸灯鲤
+# ---------------------------------------------------------------- lantern carp
 
 
 def paperkoi(p):
-    """纸灯鲤：纸扎的鲤鱼灯，红白相间的纸鳞被竹骨撑开，肚子里点着一盏小灯，夜里在运河上发光。"""
+    """A paper carp lantern: red and white scales on bamboo ribs with a small light inside,
+    glowing on the canal at night.
+    """
     h = 7.0 + p.bob
     wag = 14 * math.sin(2 * math.pi * p.phase) + 6 * p.sway
     parts = [
@@ -371,26 +401,26 @@ def paperkoi(p):
         E((0, h - 0.3, 4.6), (2.2, 2.2, 2.0), 'paper', 'head', mat='glow'),
         E((0, h - 0.8, 6.4), (1.0, 0.7, 0.5), 'red', 'mouth'),
         *eyes(1.5, h + 0.6, 5.6, (0.6, 0.7, 0.4), p),
-        # 红色纸鳞斑
+        # red paper scales
         E((0, h + 2.2, 1.0), (1.8, 0.8, 2.6), 'red', 'spot', mat='flat'),
         E((1.6, h + 0.8, -2.2), (1.2, 1.0, 1.6), 'red', 'spot', rot=(0, 20, 0), mat='flat'),
         E((-1.8, h + 0.2, 1.8), (1.0, 1.0, 1.4), 'red', 'spot', rot=(0, -20, 0), mat='flat'),
-        # 背鳍
+        # back fin
         E((0, h + 3.4, -0.8), (0.3, 1.4, 2.6), 'fin', 'fin', mat='flat'),
-        # 腹下垂着的一小截灯穗
+        # short tassel below the belly
         E((0, h - 3.6, 0.6), (0.3, 0.9, 0.3), 'red', 'tassel'),
     ]
-    # 竹骨：沿着身体的几道环
+    # bamboo ribs around the body
     for z, rr in ((2.6, 2.6), (0.0, 2.95), (-2.6, 2.5)):
         parts.append(E((0, h, z), (rr + 0.05, rr + 0.05, 0.25), 'rib', 'rib', mat='flat'))
-    # 胸鳍
+    # side fins
     for sx in (1, -1):
         fin = [E((sx * 2.8, h - 1.2, 2.0), (1.6, 0.25, 1.1), 'fin', 'pfin', mat='flat',
                  rot=(0, sx * 20, sx * 20))]
         transform(fin, R=euler(0, 0, sx * 12 * math.sin(2 * math.pi * p.phase)),
                   pivot=(sx * 2.2, h - 1.0, 2.0))
         parts += fin
-    # 尾巴：大尾扇，绕尾柄左右摆
+    # tail: a large fan swinging around its base
     tail = [E((0, h, -6.0), (1.0, 1.4, 1.2), 'paper', 'stalk', mat='glow'),
             E((0, h + 1.4, -8.2), (0.3, 2.2, 1.8), 'fin', 'tail', rot=(-25, 0, 0), mat='flat'),
             E((0, h - 1.4, -8.2), (0.3, 2.0, 1.8), 'red', 'tail', rot=(25, 0, 0), mat='flat')]
@@ -400,31 +430,33 @@ def paperkoi(p):
     return parts
 
 
-# ---------------------------------------------------------------- 无名者
+# ---------------------------------------------------------------- the faceless one
 
 
 def faceless(p):
-    """无名者：一个小小的身影，披着雾色的斗篷，兜帽里是一张光滑的、什么也没有的脸；脚下总有一团雾。"""
+    """A small figure in a cloak of mist, with a smooth and empty face in the hood and mist around
+    its feet.
+    """
     h = 7.0 + p.bob
     parts = [
-        # 斗篷：下摆宽、上身窄
+        # cloak: wide below, narrow above
         E((0, h - 1.2, 0), (3.6, 3.4, 3.2), 'cloak', 'cloak'),
         E((0, h + 2.4, 0), (2.6, 2.6, 2.4), 'cloak', 'cloak'),
-        # 兜帽和兜帽里的脸
+        # hood and the face inside
         E((0, h + 5.6, -0.2), (2.9, 2.9, 2.8), 'cloak2', 'hood'),
         E((0, h + 5.4, 1.4), (2.0, 2.2, 1.6), 'face', 'face'),
         E((0, h + 8.0, -1.4), (0.8, 1.2, 0.8), 'cloak2', 'hood', rot=(-35, 0, 0)),
-        # 胸前一枚暗淡的圆扣
+        # a dull round clasp on the chest
         E((0, h + 1.8, 2.3), (0.6, 0.6, 0.3), 'clasp', 'clasp', mat='glow'),
     ]
-    # 小手从袖口伸出来
+    # small hands out of the sleeves
     for sx in (1, -1):
         arm = [E((sx * 2.8, h + 1.4, 0.6), (0.9, 1.6, 0.9), 'cloak2', 'sleeve',
                  rot=(0, 0, sx * 25)),
                E((sx * 3.4, h - 0.2, 1.2), (0.55, 0.55, 0.55), 'face', 'hand')]
         transform(arm, R=euler(10 * p.sway * sx, 0, 0), pivot=(sx * 2.4, h + 2.4, 0.4))
         parts += arm
-    # 脚下的雾
+    # mist at the feet
     for k, (x, z, s) in enumerate(((0, 0, 2.6), (2.2, 1.0, 1.6), (-2.2, -0.6, 1.7),
                                    (0.8, -2.2, 1.4))):
         parts.append(E((x, 1.4, z), (s, s * 0.55, s), 'mist', 'mist%d' % k, alpha=180))
@@ -432,7 +464,7 @@ def faceless(p):
     return parts
 
 
-# ---------------------------------------------------------------- 物种表
+# ---------------------------------------------------------------- species table
 
 CH4_SPECIES = {
     'lanternwisp': dict(build=lanternwisp, rig='misdreavus', pivot=9, length=10, kind='fly',

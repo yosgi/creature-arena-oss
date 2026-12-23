@@ -1,7 +1,9 @@
-"""生成第二章原创伙伴的战斗数据包 data/chapter2/creatures.json 和译文 data/i18n/chapter2.json。
+"""Builds the battle data of chapter two's original creatures (data/chapter2/creatures.json) and
+their texts (data/i18n/chapter2.json).
 
-做法和 chapter1_pack.py 完全一样：招式全部是新 id（ch2_*），数值和机制从现有招式复制（TEMPLATE），
-只改名字、属性和少量倍率，战斗核心不需要任何新机制。改完这里重新运行：
+Works like chapter1_pack.py: every move has a new id (ch2_*) and copies numbers and mechanics from
+an existing one (TEMPLATE), so the battle core needs nothing new. Run again after editing:
+
     python3 adventure/tools/art_gen/chapter2_pack.py
 """
 import copy
@@ -13,9 +15,9 @@ OUT = ROOT / 'data/chapter2/creatures.json'
 I18N = ROOT / 'data/i18n/chapter2.json'
 IDENTITY = ROOT / 'data/identity'
 
-# 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
+# New moves: id -> (template, type, power factor, Chinese name, English name, Chinese description)
 MOVES = {
-    # 站台猫
+    # platform cat
     'ch2_whisker_swipe': ('johto_sentret_quick_attack', 'normal', 1.0, '胡须轻扫', 'Whisker Swipe',
                           '一溜小跑过去，用胡须和爪子轻轻一扫。'),
     'ch2_platform_dash': ('johto_aipom_u_turn', 'normal', 1.0, '月台小跑', 'Platform Dash',
@@ -24,7 +26,7 @@ MOVES = {
                             '学着末班车的铃声喵一嗓子，四周都听得见。'),
     'ch2_on_time': ('johto_sentret_baton_pass', 'normal', 1.0, '准点出发', 'Right on Time',
                     '催着在场队友准点出发，短暂提高它们的速度。'),
-    # 巷尾犬 / 护巷犬
+    # alley hound and its evolution
     'ch2_alley_bite': ('johto_houndour_bite', 'dark', 1.0, '巷口咬', 'Alley Bite', '从巷口窜出来咬上一口。'),
     'ch2_can_kick': ('johto_smeargle_sketch', 'normal', 0.8, '踢罐头', 'Can Kick', '把路边的空罐头踢向对手。'),
     'ch2_guard_rush': ('johto_heracross_arm_thrust', 'fighting', 0.75, '护巷猛扑', 'Guard Rush',
@@ -33,7 +35,7 @@ MOVES = {
                          '巡夜时的低吠压住四周对手的气势。'),
     'ch2_stand_guard': ('johto_ledyba_reflect', 'dark', 1.0, '守巷', 'Stand Guard',
                         '守在巷口，短暂提高附近队友的防御。'),
-    # 蒸汽蜗 / 机车螺
+    # steam snail and its evolution
     'ch2_steam_puff': ('johto_slugma_flame_burst', 'fire', 1.0, '喷汽', 'Steam Puff',
                        '从小烟囱里喷出一团滚烫的蒸汽。'),
     'ch2_shell_tuck': ('johto_pineco_iron_defense', 'steel', 1.0, '缩壳', 'Shell Tuck',
@@ -44,7 +46,7 @@ MOVES = {
                        '拉响汽笛，用整副铁壳压向落点。'),
     'ch2_warm_boiler': ('johto_chinchou_aqua_ring', 'fire', 1.0, '暖炉', 'Warm Boiler',
                         '壳里的炉火暖暖的，让附近队友慢慢恢复。'),
-    # 铁皮甲虫
+    # tin beetle
     'ch2_tin_ram': ('johto_dunsparce_headbutt', 'steel', 0.8, '铁皮顶', 'Tin Ram', '低头用铁皮角顶撞对手。'),
     'ch2_rivet_volley': ('johto_pineco_pin_missile', 'steel', 1.0, '铆钉连射', 'Rivet Volley',
                          '一颗接一颗弹出背甲上的铆钉。'),
@@ -52,7 +54,7 @@ MOVES = {
                              '像拐过道岔的车厢一样猛冲过去。'),
     'ch2_clang_call': ('johto_houndour_howl', 'bug', 1.0, '敲铁皮', 'Clang Call',
                        '咚咚敲响铁皮背甲，提高附近队友的攻击。'),
-    # 钟表鸮
+    # clock owl
     'ch2_hand_beam': ('johto_girafarig_psybeam', 'psychic', 0.8, '指针光', 'Clock Hand Beam',
                       '钟面上的指针一转，射出一道光。'),
     'ch2_hourly_chime': ('johto_hoothoot_hypnosis', 'psychic', 1.0, '整点钟声', 'Hourly Chime',
@@ -61,7 +63,7 @@ MOVES = {
                             '钟声在预告的位置准时落下。'),
     'ch2_stop_the_clock': ('johto_murkrow_quash', 'psychic', 1.0, '停摆', 'Stop the Clock',
                            '让对手的时间慢半拍，打乱它的节奏。'),
-    # 纸鹤灵
+    # paper crane
     'ch2_paper_edge': ('johto_hoothoot_air_cutter', 'flying', 1.0, '纸翼', 'Paper Edge',
                        '扇动折痕分明的翅膀，送出一道风刃。'),
     'ch2_fold_glide': ('johto_delibird_drill_peck', 'flying', 0.8, '折翼滑翔', 'Fold Glide',
@@ -72,8 +74,9 @@ MOVES = {
                       '折一只许愿的纸鹤，护住附近队友的要害。'),
 }
 
-# 物种：形态列表（同一家族按进化顺序）。dex 用 9101 起的原创编号，接在第一章 9001–9014 之后。
-# stats: max_hp, attack, defense, speed；和第一章同一档（第二章野生等级 8–12）。
+# Species: a list of forms in order of evolution. Original dex numbers start at 9101, after
+# 9001-9014 of chapter one. / stats: max_hp, attack, defense, speed; the same class as chapter one
+# (wild levels 8 to 12).
 SPECIES = [
     dict(family='platcat', type='normal', second='', hp=182, atk=13, df=9, spd=90, role='melee',
          unite='speedster',
@@ -119,8 +122,9 @@ SPECIES = [
 ]
 
 
-# 主游戏要求每条进化线都能获得（初始伙伴或蛋池）。按 field_data.CHAPTER2_SPECIES 的稀有档放进蛋池和 NPC 关卡池：
-# 0～1 档 → common，2～3 档 → uncommon，4 档以上 → rare。
+# The main game needs every line to be obtainable, as a first partner or from an egg. Ranks of
+# field_data.CHAPTER2_SPECIES go into the egg and NPC pools: 0-1 common, 2-3 uncommon, 4 and up
+# rare.
 EGG_TIERS = {
     'common': ['platcat'],
     'uncommon': ['alleyhound', 'steamsnail'],
@@ -129,7 +133,7 @@ EGG_TIERS = {
 
 
 def template_profiles():
-    """模板绝招的大招机制（ultimate_profiles），新绝招照搬。"""
+    """Mechanics of the template's ultimate (ultimate_profiles), reused by the new one."""
     out = {}
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter' not in path:

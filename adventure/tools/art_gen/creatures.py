@@ -1,13 +1,14 @@
-"""第一章原创伙伴（枫树林、果园坡）的像素图生成器。
+"""Pixel art of chapter one's original creatures (maple wood and orchard slope).
 
-用法（仓库根目录）：
-    python3 adventure/tools/art_gen/creatures.py            # 生成全部 14 个形态 + 对照表
-    python3 adventure/tools/art_gen/creatures.py mapleling  # 只生成一个
+From the repository root:
 
-输出 SpriteCollab 兼容的目录：assets/pokemon/<key>/{Idle,Walk,Attack,Pain,HitGround}-Anim.png、
-AnimData.xml、credits.txt；对照表在 docs/art/chapter1_creatures.png（每只 3 倍）。
-帧数和每帧时长沿用一只体型相近的现有角色（RIG），画面全部由下面的部件描述程序化生成，
-不读取也不描摹任何现有角色图。
+    python3 adventure/tools/art_gen/creatures.py            # all 14 forms and the overview
+    python3 adventure/tools/art_gen/creatures.py mapleling  # a single one
+
+Writes SpriteCollab folders assets/pokemon/<key>/ ({Idle,Walk,Attack,Pain,HitGround}-Anim.png,
+AnimData.xml, credits.txt) and the overview docs/art/chapter1_creatures.png at 3x. Frame counts
+and durations follow an existing creature of similar build (RIG); every picture is generated from
+the parts below and never reads or traces existing art.
 """
 import math
 import sys
@@ -25,23 +26,23 @@ ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / 'assets/pokemon'
 SHEET = ROOT / 'docs/art/chapter1_creatures.png'
 ANIMS = ('Walk', 'Attack', 'Idle', 'Pain', 'HitGround')
-# 渲染 0–4 号朝向（下、右下、右、右上、上），5–7 号由 3、2、1 号水平镜像。
+# Directions 0-4 (down, down-right, right, up-right, up) are rendered; 5-7 mirror 3, 2 and 1.
 MIRROR = {5: 3, 6: 2, 7: 1}
 
 
 @dataclass(frozen=True)
 class Pose:
-    phase: float = 0.0  # 循环动画进度 0..1
-    swing: float = 0.0  # 腿前后摆 -1..1（对角腿相反）
-    lift: float = 0.0  # 抬腿高度系数
-    bob: float = 0.0  # 整体上下
-    flap: float = 0.0  # 翅膀张合角（度）
-    lunge: float = 0.0  # 前冲（占体长比例）
-    pitch: float = 0.0  # 前倾（度，正 = 低头前扑）
-    roll: float = 0.0  # 侧倒（度）
-    blink: float = 1.0  # 眼睛睁开程度
-    squash: float = 1.0  # 纵向压缩
-    sway: float = 0.0  # 尾巴、耳朵摆动 -1..1
+    phase: float = 0.0  # progress of a looping animation, 0..1
+    swing: float = 0.0  # legs forward and back, -1..1 (diagonal legs are opposite)
+    lift: float = 0.0  # how high the legs are lifted
+    bob: float = 0.0  # whole body up and down
+    flap: float = 0.0  # opening of the wings in degrees
+    lunge: float = 0.0  # lunge as a share of the body length
+    pitch: float = 0.0  # lean in degrees (positive: head down, pouncing)
+    roll: float = 0.0  # fallen to the side, in degrees
+    blink: float = 1.0  # how far the eyes are open
+    squash: float = 1.0  # vertical squash
+    sway: float = 0.0  # swing of tail and ears, -1..1
 
 
 def E(c, r, pal, group, rot=(0, 0, 0), mat='shade', alpha=255):
@@ -49,7 +50,9 @@ def E(c, r, pal, group, rot=(0, 0, 0), mat='shade', alpha=255):
 
 
 def mirror_pair(x, *args, **kw):
-    """左右对称的一对部件：x 为正侧坐标，rot 的 y、z 分量在另一侧取反。"""
+    """A mirrored pair of parts: x is given for the positive side, and the y and z parts of rot
+    are negated on the other one.
+    """
     c, r, pal, group = args[0], args[1], args[2], args[3]
     rot = kw.pop('rot', (0, 0, 0))
     out = []
@@ -65,7 +68,9 @@ def eyes(x, y, z, r, p, pal='eye'):
 
 
 def eyes_on(head_c, head_r, yaw, rise, size, p, pal='eye', sink=0.35):
-    """把一对眼睛贴在头部椭球表面：yaw 为偏离正前方的角度，rise 为上抬角度（度）。"""
+    """Puts a pair of eyes on the surface of the head. yaw: angle from straight ahead; rise: angle
+    upwards, in degrees.
+    """
     a, b = math.radians(yaw), math.radians(rise)
     d = (math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b))
     k = 1 / math.sqrt(sum((d[i] / head_r[i]) ** 2 for i in range(3)))
@@ -74,7 +79,7 @@ def eyes_on(head_c, head_r, yaw, rise, size, p, pal='eye', sink=0.35):
 
 
 def quad_legs(x, zf, zb, y, r, pal, p, stride=1.6, group='leg'):
-    """四足：左前和右后同相，右前和左后同相。"""
+    """Four legs: front left moves with back right, front right with back left."""
     out = []
     for sx, z, phase in ((1, zf, 1), (-1, zf, -1), (1, zb, -1), (-1, zb, 1)):
         s = p.swing * phase
@@ -93,12 +98,13 @@ def biped_legs(x, y, z, r, pal, p, stride=0.9, foot=None):
     return out
 
 
-# ---------------------------------------------------------------- 物种
-# 每个函数返回部件列表。meta 里：pivot（俯仰、压缩的中心高度）、length（前冲按体长比例）、rig（沿用帧数的现有角色）。
+# ---------------------------------------------------------------- species / Every function
+# returns a list of parts. meta: pivot (centre height of pitch and squash), length (the lunge is a
+# share of it) and rig (the existing creature whose frame counts are used).
 
 
 def mapleling(p):
-    """枫铃鼠：圆耳小鼠，尾巴是一对枫翅果，跑起来打旋。"""
+    """Round-eared mouse whose tail is a pair of maple seeds that spin when it runs."""
     spin = p.phase * 360 * (2 if p.swing else 0.5) + p.sway * 20
     tail = [E((0, 7.5, -6.4), (0.8, 0.8, 2.4), 'fur', 'tail', rot=(-30, 0, 0)),
             E((0, 9.6, -8.6), (1.2, 1.2, 1.2), 'seed', 'seed')]
@@ -129,7 +135,7 @@ def mapleling(p):
 
 
 def pinecurl(p):
-    """松壳刺猬：背上是松塔鳞片，受惊会团成松果。"""
+    """Hedgehog with pine-cone scales on its back that rolls into a cone when startled."""
     parts = [
         E((0, 5.6, -1.0), (6.2, 5.2, 7.0), 'skin', 'body'),
         E((0, 5.6, 4.8), (4.0, 3.8, 3.2), 'face', 'head'),
@@ -138,13 +144,13 @@ def pinecurl(p):
         *eyes_on((0, 5.6, 4.8), (4.0, 3.8, 3.2), 34, 18, (0.8, 1.2, 0.6), p),
         *quad_legs(3.4, 3.2, -4.6, 1.2, (1.4, 1.3, 1.6), 'face', p, stride=1.0),
     ]
-    # 松塔鳞片：沿背部按行排开，奇数行错开半格，鳞尖朝后翘。
+    # Scales in rows along the back, odd rows offset by half a scale, with raised tips.
     k = 0
     for row, (phi, ring) in enumerate(((78, 1), (56, 5), (34, 7), (14, 7))):
         for j in range(ring):
             theta = (j - (ring - 1) / 2) * (150 / max(ring, 2)) if ring > 1 else 0
             th, ph = math.radians(theta), math.radians(phi)
-            # 背部椭球表面上的点（theta 绕 z 轴、phi 自上向后）。
+            # a point on the back (theta around the z axis, phi from the top towards the rear)
             x = 6.2 * math.sin(th) * math.cos(ph) * 1.05
             y = 5.6 + 5.2 * math.cos(th) * math.cos(ph) * 1.02 + 0.3
             z = -1.0 - 7.0 * math.sin(ph) * 0.98 + 2.6
@@ -156,7 +162,7 @@ def pinecurl(p):
 
 
 def tapwren(p):
-    """啄木小鹟：尖喙小鸟，红顶冠，硬尾羽撑在身后。"""
+    """Small bird with a pointed beak, a red crown and stiff tail feathers to lean on."""
     flap = p.flap
     parts = [
         E((0, 8.2, -0.6), (4.0, 4.6, 5.0), 'brown', 'body', rot=(-18, 0, 0)),
@@ -181,7 +187,7 @@ def tapwren(p):
 
 
 def orchardgrub(p):
-    """蜜果虫：胖乎乎的果蛆，背着半个苹果当壳。"""
+    """Chubby fruit grub with half an apple as a shell."""
     wave = [math.sin(2 * math.pi * (p.phase - k * 0.2)) * (0.7 if p.swing or p.lift else 0.2)
             for k in range(5)]
     segs = [((0, 5.0, 7.0), (3.8, 3.6, 3.2)), ((0, 4.6, 3.6), (4.4, 4.2, 3.0)),
@@ -209,19 +215,19 @@ def orchardgrub(p):
 
 
 def strawcaw(p):
-    """稻草鸦：披着稻草人披肩的乌鸦，头上戴着偷来的帽子。"""
+    """Crow in a scarecrow's straw cape, wearing a stolen hat."""
     parts = [
         E((0, 9.0, -0.6), (4.4, 5.2, 5.2), 'black', 'body', rot=(-15, 0, 0)),
         E((0, 15.6, 2.0), (3.6, 3.4, 3.8), 'black', 'head'),
         E((0, 15.2, 6.0), (1.1, 1.0, 2.2), 'beak', 'beak'),
         E((0, 14.8, 7.9), (0.6, 0.6, 1.0), 'beak', 'beak'),
-        # 稻草人式的浅色面罩，衬出眼睛（黑头配深色眼会糊成一片）
+        # a light mask like a scarecrow's, because dark eyes on a black head would blur together
         *mirror_pair(1.7, (16.0, 4.6), (1.5, 1.6, 0.6), 'mask', 'mask', mat='flat'),
         *eyes_on((0, 15.6, 2.0), (3.6, 3.4, 3.8), 30, 14, (1.0, 1.3, 0.8), p, pal='gold', sink=0.1),
-        # 披肩和下摆的稻草须
+        # straw of the cape and its hem
         E((0, 10.6, -0.6), (6.0, 2.6, 6.0), 'straw', 'cape'),
         E((1.6, 11.8, 5.2), (1.6, 1.4, 0.7), 'patch', 'cape', mat='flat'),
-        # 偷来的帽子
+        # the stolen hat
         E((0, 20.2, -0.4), (3.0, 0.55, 3.0), 'hat', 'hat', rot=(-18, 0, 0)),
         E((0, 21.4, -0.7), (1.9, 1.5, 1.9), 'hat', 'hat', rot=(-18, 0, 0)),
         E((0, 20.7, -0.6), (2.0, 0.45, 2.0), 'band', 'band', rot=(-18, 0, 0), mat='flat'),
@@ -241,7 +247,7 @@ def strawcaw(p):
 
 
 def nestkeeper(p):
-    """孵巢鸟：圆滚滚的鸟，头顶永远顶着一个空巢。"""
+    """Round bird that always carries an empty nest on its head."""
     parts = [
         E((0, 8.0, 0.0), (5.8, 5.8, 5.8), 'plume', 'body'),
         E((0, 7.0, 2.8), (4.5, 4.5, 3.6), 'cream', 'body'),
@@ -252,15 +258,15 @@ def nestkeeper(p):
         E((-2.9, 12.5, 3.8), (0.9, 0.6, 0.5), 'blush', 'head', mat='flat'),
         E((0, 6.0, -5.8), (2.2, 0.8, 2.6), 'plumedark', 'tail', rot=(25, 0, 0)),
         *biped_legs(2.0, 1.4, 0.6, (0.7, 1.6, 0.7), 'orange', p),
-        # 空巢：底盘 + 一圈枝条 + 深色的巢心
+        # empty nest: a base, a ring of twigs and a dark hollow
         E((0, 16.2, 0.8), (3.6, 0.5, 3.6), 'twigdark', 'nest'),
         E((0, 16.9, 0.8), (3.2, 0.3, 3.2), 'nestin', 'nestin', mat='flat'),
-        # 几根支棱出来的枝条
+        # a few twigs sticking out
         E((4.4, 17.4, 2.6), (2.2, 0.35, 0.35), 'twig', 'stick', rot=(0, -30, 20)),
         E((-4.2, 17.2, -1.2), (2.0, 0.35, 0.35), 'twig2', 'stick', rot=(0, -40, -15)),
         E((1.0, 17.6, -4.4), (0.35, 0.35, 1.8), 'twig', 'stick', rot=(-20, 20, 0)),
     ]
-    # 两圈交错、长短不一的枝条：边缘参差，读起来是鸟巢而不是罐子
+    # two offset rings of twigs of different length: the ragged edge reads as a nest and not a pot
     for k in range(18):
         a = 2 * math.pi * k / 18 + 0.3
         rr = 4.1 + 0.5 * ((k * 7) % 3 - 1)
@@ -277,7 +283,7 @@ def nestkeeper(p):
 
 
 def capfrog(p):
-    """蘑伞蛙：头顶一朵蘑菇伞，下雨天才出来。"""
+    """Frog with a mushroom as an umbrella that only comes out in the rain."""
     parts = [
         E((0, 5.2, -0.6), (5.2, 4.4, 5.2), 'frog', 'body'),
         E((0, 4.4, 2.4), (3.9, 3.3, 3.1), 'cream', 'body'),
@@ -312,7 +318,7 @@ def _badger(p, big=False):
         *mirror_pair(3.0, (12.4, 4.4), (1.3, 1.3, 0.7), 'grey', 'ear'),
         E((0, 7.2, -9.8), (1.6, 1.4, 2.2), 'grey', 'tail', rot=(-20, 0, 0)),
     ]
-    # 宽大的前爪 + 三根爪尖；后腿短。
+    # wide front paws with three claws, short hind legs
     for sx, phase in ((1, 1), (-1, -1)):
         sw = p.swing * phase
         y = 1.7 + max(0, sw) * p.lift
@@ -324,7 +330,7 @@ def _badger(p, big=False):
         parts.append(E((-sx * 3.4, 1.8 + max(0, -sw) * p.lift, -6.0 - sw * 1.4), (1.8, 1.8, 2.0),
                        'black', 'leg'))
     if big:
-        # 岩爪獾：背上的岩板、肩甲和石质护腕。
+        # the evolution has stone plates on its back, shoulders and wrists
         for x, y, z, r, rot in ((0, 12.4, -1.0, (3.4, 1.8, 3.8), (-8, 0, 0)),
                                 (0, 11.4, -5.6, (2.8, 1.6, 2.8), (-25, 0, 0)),
                                 (3.8, 11.0, 2.4, (2.4, 1.8, 2.6), (0, 0, -30)),
@@ -341,17 +347,17 @@ def _badger(p, big=False):
 
 
 def hollowbadger(p):
-    """树洞獾：前爪特别宽的獾，守着自己挖的树洞。"""
+    """Badger with very wide front paws, guarding the hollow it dug itself."""
     return _badger(p)
 
 
 def cragbadger(p):
-    """岩爪獾：树洞獾进化，背生岩板、爪套石甲。"""
+    """Evolved hollow badger with stone plates on its back and stone claws."""
     return _badger(p, big=True)
 
 
 def russetail(p):
-    """落叶狐：披着落叶斗篷的狐，静止时像一堆叶子。"""
+    """Fox in a cloak of fallen leaves; standing still it looks like a pile of leaves."""
     parts = [
         E((0, 7.6, -0.6), (3.7, 3.9, 6.2), 'fox', 'body'),
         E((0, 7.4, 3.8), (2.8, 3.3, 2.4), 'cream', 'body'),
@@ -370,7 +376,7 @@ def russetail(p):
             E((0, 12.0, -11.6), (2.1, 2.1, 2.1), 'cream', 'tail')]
     transform(tail, R=euler(0, 12 * p.sway, 0), pivot=(0, 8, -5))
     parts += tail
-    # 落叶斗篷：几片压扁的叶子沿脊背和两肩交叠。
+    # Leaf cloak: flat leaves overlapping along back and shoulders.
     leaves = ((0, 11.6, 1.6, (2.4, 0.6, 3.2), (10, 0, 0), 'leafA'),
               (2.6, 10.8, -0.6, (2.2, 0.6, 3.0), (0, 20, -40), 'leafB'),
               (-2.6, 10.8, -0.6, (2.2, 0.6, 3.0), (0, -20, 40), 'leafC'),
@@ -384,7 +390,7 @@ def russetail(p):
 
 
 def thornbeetle(p):
-    """刺棘甲虫：背甲长着荆棘的甲虫，领地意识强。"""
+    """Beetle with thorns on its back that defends its territory."""
     parts = [
         E((0, 6.0, -1.6), (6.0, 4.6, 7.4), 'shell', 'shell'),
         E((0, 5.0, 6.8), (3.4, 3.0, 3.0), 'black', 'head'),
@@ -412,7 +418,7 @@ def thornbeetle(p):
 
 
 def mistmoth(p):
-    """雾翅蛾：翅膀半透明，只在夜里的林间出现。"""
+    """Moth with translucent wings that is only out in the woods at night."""
     h = 6.0 + p.bob
     parts = [
         E((0, h + 6.0, 0.0), (3.1, 3.3, 3.1), 'fuzz', 'body'),
@@ -431,7 +437,7 @@ def mistmoth(p):
                 E((s * 9.0, h + 9.6, -1.0), (1.5, 0.6, 1.5), 'spot', 'wingspot', mat='flat'),
                 E((s * 4.8, h + 6.8, -4.6), (4.2, 0.5, 3.4), 'wingedge', 'wing', alpha=210),
                 E((s * 4.7, h + 7.1, -4.5), (3.4, 0.5, 2.6), 'wing2', 'wing', alpha=190)]
-        # 翅膀上扬并向后掠：侧面看是一对竖起的翅，而不是压在身上的一团
+        # Wings raised and swept back: from the side they stand up instead of covering the body.
         transform(wing, R=euler(-22, 0, s * (48 + p.flap)), pivot=(s * 1.8, h + 7.0, -1))
         parts += wing
     return parts
@@ -450,14 +456,14 @@ def _deer(p, big=False):
         E((0, 14.2, -8.2), (1.4, 1.6, 1.4), 'cream', 'tail'),
         *quad_legs(2.2, 4.4, -5.0, 4.6, (1.0, 4.5, 1.0), 'deerdark', p, stride=2.0),
     ]
-    # 蹄子跟着腿走。
+    # hooves follow the legs
     for leg in [q for q in parts if q.group == 'leg']:
         parts.append(E((leg.c[0], leg.c[1] - 3.9, leg.c[2] + 0.2), (1.05, 0.8, 1.15), 'hoof',
                        'hoof'))
-    # 背上的斑点
+    # spots on the back
     for x, z in ((1.8, 2.0), (-1.6, 0.0), (2.0, -2.6), (-1.8, -4.0), (0.2, -1.4)):
         parts.append(E((x, 16.0, z), (0.7, 0.4, 0.8), 'spot', 'body', mat='flat'))
-    # 枫枝鹿角：两根主枝，分叉处各点着燃烧的枫叶。
+    # Maple antlers: two main branches with burning maple leaves at the forks.
     antler = [(1.4, 23.2, 6.4, (0.6, 1.9, 0.6), (0, 0, -18), 'antler'),
               (2.6, 25.6, 6.0, (0.5, 1.6, 0.5), (-10, 0, -40), 'antler'),
               (1.6, 26.6, 6.6, (0.5, 1.5, 0.5), (15, 0, 5), 'antler'),
@@ -474,7 +480,7 @@ def _deer(p, big=False):
         parts += mirror_pair(x, (y, z), r, pal, 'antler' if mat == 'shade' else 'flame', rot=rot,
                              mat=mat)
     if big:
-        # 炽枫鹿：颈后一圈枫叶鬃毛，尾巴是一团余烬。
+        # the evolution has a mane of maple leaves and an ember for a tail
         for k, (y, z) in enumerate(((19.0, 3.4), (17.0, 2.4), (15.2, 1.2), (18.0, 4.6))):
             parts += mirror_pair(1.4, (y, z), (1.6, 1.2, 0.6), 'mane' if k % 2 else 'mane2',
                                  'mane%d' % k, rot=(0, 30, -20))
@@ -484,16 +490,16 @@ def _deer(p, big=False):
 
 
 def crimsonhart(p):
-    """红枫鹿：鹿角像燃烧的枫枝，走过的地方落叶变红。"""
+    """Deer with antlers like burning maple branches; leaves turn red where it walks."""
     return _deer(p)
 
 
 def emberstag(p):
-    """炽枫鹿：红枫鹿进化，角枝更多、颈后长出枫叶鬃毛。"""
+    """Evolved maple deer: more branches, and a mane of maple leaves."""
     return _deer(p, big=True)
 
 
-# ---------------------------------------------------------------- 物种表
+# ---------------------------------------------------------------- species table
 
 SPECIES = {
     'mapleling': dict(build=mapleling, rig='sentret', pivot=7, length=14, kind='quad',
@@ -561,11 +567,13 @@ SPECIES = {
 }
 
 
-# ---------------------------------------------------------------- 动画
+# ---------------------------------------------------------------- animation
 
 
 def read_rig(name):
-    """读现有角色的帧数、时长和命中帧；Pain 缺省用 Hurt，HitGround 缺省用 Faint。"""
+    """Reads frame counts, durations and the hit frame of an existing creature. Pain falls back to
+    Hurt and HitGround to Faint.
+    """
     root = ET.parse(ASSETS / name / 'AnimData.xml').getroot()
     anims = {a.findtext('Name'): a for a in root.findall('./Anims/Anim')}
 
@@ -587,7 +595,8 @@ def read_rig(name):
     if out['HitGround'] is None:
         out['HitGround'] = dict(durations=[4, 4, 4, 4, 4, 6, 4, 4], hit=None, ret=None, rush=None)
     if len(out['Pain']['durations']) < 4:
-        # Hurt 只有两帧时，展开成和 Pain 一样的 12 帧节奏，受击后仰才看得出来。
+        # A Hurt of only two frames is stretched to the 12 frames of Pain, or the recoil would not
+        # be visible.
         out['Pain'] = dict(durations=[4, 1, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2], hit=None, ret=None,
                            rush=None)
     return out
@@ -643,7 +652,7 @@ def pose_for(anim, i, info, kind):
 def posed(spec, pose):
     parts = spec['build'](pose)
     if spec['kind'] == 'fly':
-        bob = 0.0  # 飞行的上下浮动在造型函数里处理
+        bob = 0.0  # the shape functions move flying creatures up and down themselves
     else:
         bob = pose.bob
     pv = spec['pivot']
@@ -715,7 +724,9 @@ CREDITS = '本形态为项目原创，由 adventure/tools/art_gen/creatures.py �
 
 
 def silhouette(anims):
-    """[最大不透明宽, 高, 脚底以上高度]，取 Idle 和 Walk 的所有帧（同 battle_sprite_silhouettes.json）。"""
+    """[largest opaque width, height, height above the feet] over all frames of Idle and Walk, as
+    in battle_sprite_silhouettes.json.
+    """
     w = h = up = 0
     for name in ('Idle', 'Walk'):
         a = anims[name]
@@ -739,7 +750,9 @@ def write_species(key, anims):
 
 
 def contact_sheet(all_anims, scale=3):
-    """每只一行：下、右下、右、右上、上 五个朝向的待机帧，加上右向攻击命中帧和倒地末帧。"""
+    """One row for each creature: the idle frame in five directions (down, down-right, right,
+    up-right, up), the hit frame of the attack to the right, and the last frame on the ground.
+    """
     cell = 64
     cols = 7
     label_w = 120
@@ -769,7 +782,9 @@ SILHOUETTES = ROOT / 'data/battle_sprite_silhouettes.json'
 
 
 def record_silhouettes(found):
-    """把新形态的剪影尺寸并入 battle_sprite_silhouettes.json（保持原有的按键排序、每行一项）。"""
+    """Adds the silhouettes of the new forms to battle_sprite_silhouettes.json, sorted by key with
+    one entry on each line as before.
+    """
     import json
     data = json.loads(SILHOUETTES.read_text())
     data.update(found)

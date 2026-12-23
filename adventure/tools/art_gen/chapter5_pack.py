@@ -1,7 +1,9 @@
-"""生成第五章原创伙伴的战斗数据包 data/chapter5/creatures.json 和译文 data/i18n/chapter5.json。
+"""Builds the battle data of chapter five's original creatures (data/chapter5/creatures.json) and
+their texts (data/i18n/chapter5.json).
 
-结构照搬 chapter3_pack.py：招式全部是新 id（ch5_*），数值和机制从现有招式复制（TEMPLATE），
-只改名字、属性和少量倍率，战斗核心不需要任何新机制。改完这里重新运行：
+Works like chapter3_pack.py: every move has a new id (ch5_*) and copies numbers and mechanics from
+an existing one (TEMPLATE), so the battle core needs nothing new. Run again after editing:
+
     python3 adventure/tools/art_gen/chapter5_pack.py
 """
 import json
@@ -15,12 +17,13 @@ ROOT = base.ROOT
 OUT = ROOT / 'data/chapter5/creatures.json'
 I18N = ROOT / 'data/i18n/chapter5.json'
 IDENTITY = ROOT / 'data/identity'
-# 模板只从系列作品招式里取，不从任何原创章节包里取（避免模板链）。
+# Templates only come from moves of the series, never from any original pack, which would chain
+# templates.
 base.ORIGINAL_PACKS = ('/chapter1/', '/chapter2/', '/chapter3/', '/chapter5/')
 
-# 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
+# New moves: id -> (template, type, power factor, Chinese name, English name, Chinese description)
 MOVES = {
-    # 电纹鼠 / 涌雷鼠（编号07）
+    # circuit mouse and evolution (number 07)
     'ch5_spark_pellet': ('johto_pichu_thunder_shock', 'electric', 1.0, '电珠', 'Spark Pellet',
                          '从尾尖弹出一颗小电珠。'),
     'ch5_scurry': ('johto_elekid_quick_attack', 'electric', 0.95, '窜跑', 'Scurry', '贴着地面窜到对手身边撞一下。'),
@@ -30,7 +33,7 @@ MOVES = {
                        '身上的电纹全部亮起，向四周放电。'),
     'ch5_ground_wire': ('johto_elekid_charge', 'electric', 1.0, '接地', 'Ground Wire',
                         '尾巴扎进地里蓄电，下一招更有力。'),
-    # 电羽雀 / 雷冠雀
+    # spark bird and evolution
     'ch5_volt_feather': ('johto_hoothoot_air_cutter', 'electric', 1.0, '电羽', 'Volt Feather',
                          '甩出一根带电的羽毛。'),
     'ch5_wing_flick': ('johto_natu_peck', 'flying', 1.0, '振翅啄', 'Wing Flick', '扑着翅膀啄向对手。'),
@@ -40,7 +43,7 @@ MOVES = {
                          '飞进云里蓄电，带着雷光落到落点。'),
     'ch5_tailwind_chirp': ('johto_natu_tailwind', 'flying', 1.0, '顺风啼', 'Tailwind Chirp',
                            '一声长啼唤来顺风，队友跑得更快。'),
-    # 云鳐 / 雷云鳐
+    # cloud ray and evolution
     'ch5_cloud_pulse': ('johto_mantine_air_slash', 'flying', 0.8, '云波', 'Cloud Pulse',
                         '扇动鳍翼，送出一团压缩的云气。'),
     'ch5_static_mist': ('johto_hoothoot_feather_dance', 'electric', 1.0, '静电雾', 'Static Mist',
@@ -51,14 +54,14 @@ MOVES = {
                          '在落点压下一片雷云，持续落电。'),
     'ch5_cloud_cover': ('johto_ledian_light_screen', 'flying', 1.0, '云幕', 'Cloud Cover',
                         '用云遮住附近队友，减轻受到的伤害。'),
-    # 缆线蛇
+    # cable snake
     'ch5_cable_bite': ('johto_houndour_bite', 'electric', 0.95, '缆线咬', 'Cable Bite', '带电的毒牙咬住对手。'),
     'ch5_coil_lash': ('johto_flaaffy_thunder_punch', 'steel', 1.0, '盘缆抽', 'Coil Lash',
                       '盘紧的身体弹开，像钢缆一样抽过去。'),
     'ch5_live_wire': ('johto_steelix_heavy_slam', 'electric', 0.95, '火线', 'Live Wire',
                       '整条身体通上电，横扫一条直线。'),
     'ch5_insulate': ('johto_pineco_iron_defense', 'steel', 1.0, '绝缘层', 'Insulate', '收紧外皮，短暂提高防御。'),
-    # 雷鬃狼 / 雷暴狼
+    # thunder wolf and evolution
     'ch5_spark_fang': ('johto_houndour_bite', 'electric', 1.0, '电牙', 'Spark Fang', '带着电光咬向对手。'),
     'ch5_storm_rush': ('johto_raikou_extreme_speed', 'electric', 0.95, '暴雨冲', 'Storm Rush',
                        '像一道闪电一样冲过去。'),
@@ -67,7 +70,7 @@ MOVES = {
     'ch5_thunder_howl': ('johto_raikou_thunder', 'electric', 0.8, '雷嚎', 'Thunder Howl',
                          '仰天长嚎，在落点招来落雷。'),
     'ch5_pack_howl': ('johto_houndour_howl', 'normal', 1.0, '集群嚎', 'Pack Howl', '一声嚎叫，鼓舞自己和队友。'),
-    # 噪点灵
+    # noise spirit
     'ch5_glitch_bolt': ('johto_porygon2_tri_attack', 'electric', 1.0, '噪点弹', 'Glitch Bolt',
                         '射出一团闪烁的噪点。'),
     'ch5_blink_step': ('johto_murkrow_sucker_punch', 'normal', 0.95, '闪跳', 'Blink Step',
@@ -76,7 +79,7 @@ MOVES = {
                          '落点满是雪花噪点，打中的对手会麻痹。'),
     'ch5_error_screen': ('johto_cyndaquil_smokescreen', 'normal', 1.0, '错误画面', 'Error Screen',
                          '闪出一片错误画面，挡住对手的视线。'),
-    # 鸣霆（传说）
+    # Thundrel (legend)
     'ch5_thunder_lance': ('johto_raikou_volt_switch', 'electric', 1.0, '雷枪', 'Thunder Lance',
                           '把雷光收成一支长枪掷出去。'),
     'ch5_gale_strike': ('johto_delibird_drill_peck', 'flying', 0.85, '疾风击', 'Gale Strike',
@@ -87,8 +90,9 @@ MOVES = {
                          '卷起风暴披在队友身上，让大家跑得更快。'),
 }
 
-# 物种：形态列表（同一家族按进化顺序）。dex 用 9501 起的原创编号（第五章），避开系列作品和其他章节编号。
-# stats: max_hp, attack, defense, speed；和第三章同一档（第五章野生等级 17–21 靠等级倍率拉开，不靠底子）。
+# Species: a list of forms in order of evolution. Original dex numbers of chapter five start at
+# 9501. / stats: max_hp, attack, defense, speed; the same class as chapter three. The higher wild
+# levels (17 to 21) come from the level factor and not from the base.
 SPECIES = [
     dict(family='labmouse', type='electric', second='', hp=178, atk=13, df=10, spd=88,
          role='ranged', unite='attacker',
@@ -115,7 +119,8 @@ SPECIES = [
          skill='ch5_cloud_cover',
          forms=[('nimbray', '云鳐', 'Nimbray'), ('stormray', '雷云鳐', 'Stormray')],
          stage2=dict(second='flying', hp=1.32, atk=1.26, df=1.26, spd=1.04, scale=1.08,
-                     # 精英和道馆要靠它打伤害：最终形态两招都带伤害（只带控制招单挑几乎不掉血）。
+                     # Elites and the gym rely on its damage, so both moves of the final form deal
+                     # some: with only control moves the opponent hardly loses health in a duel.
                      moves=['ch5_storm_bolt', 'ch5_cloud_pulse'])),
     dict(family='cablesnake', type='electric', second='steel', hp=192, atk=14, df=12, spd=74,
          role='melee', unite='all_rounder',
@@ -135,7 +140,8 @@ SPECIES = [
          moves=['ch5_glitch_bolt', 'ch5_blink_step'], sig='ch5_static_storm',
          skill='ch5_error_screen',
          forms=[('glitchling', '噪点灵', 'Glitchling')]),
-    # 传说级：和千年心木同一档（hp 240 / atk 15），偏快偏脆，攻击仍明显低于最强传说。
+    # Legend: the same class as Elderheart (hp 240, atk 15), faster and more fragile, with attack
+    # still well below the strongest legends.
     dict(family='thundrel', type='electric', second='flying', hp=232, atk=16, df=12, spd=96,
          role='ranged', unite='attacker',
          stance='mobile_poke', range=140, radius=18, scale=1.18, color='f0e070',
@@ -145,7 +151,8 @@ SPECIES = [
          forms=[('thundrel', '鸣霆', 'Thundrel')]),
 ]
 
-# 主游戏要求每条进化线都能获得（初始伙伴或蛋池）。传说级放 legendary 档；原创物种也进 NPC 对战池（pve_pools）。
+# The main game needs every line to be obtainable, as a first partner or from an egg. The legend
+# goes into the legendary pool, and original species also join the NPC pools (pve_pools).
 EGG_TIERS = {
     'common': ['labmouse', 'voltfinch'],
     'uncommon': ['cablesnake', 'stormwolf'],
@@ -157,7 +164,7 @@ EGG_TIERS = {
 def build():
     base.MOVES, base.SPECIES, base.EGG_TIERS = MOVES, SPECIES, EGG_TIERS
     pack = base.build()
-    # 编号从 9501 起（chapter3_pack 写死了 9301）。
+    # Numbers start at 9501 (chapter3_pack fixes 9301).
     for n, f in enumerate(pack['forms']):
         f['dex'] = 9501 + n
     pack['content_version'] = '2026-12-17-chapter5-creatures'

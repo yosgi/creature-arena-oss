@@ -1,7 +1,10 @@
-// 野外地形的截图和帧时间测量（开发用，不进 smoke 列表）。
-// 用法：NODE_PATH=build/prologue-check/node_modules node adventure/tools/terrain_shots.cjs http://127.0.0.1:8906/ <标签> [--zones=9,10] [--perf] [--phone]
-// 做法：单人进野外后，拦截 game.js 把收到的快照改成「玩家站在第 z 片的某一格」，只为看画面；服务端不受影响。
-// 机位按每片地图自动挑：15×10 格窗口里地形种类最多、水陆交界最多的那块可走空地。
+// Screenshots and frame times of the outdoor terrain, for development. Not part of the smoke
+// tests.
+// Usage: NODE_PATH=build/prologue-check/node_modules node adventure/tools/terrain_shots.cjs http://127.0.0.1:8906/ <label> [--zones=9,10] [--perf] [--phone]
+// Enters the field alone and changes the snapshots received by game.js, so that the player
+// stands on a cell of zone z. The server is not affected.
+// The camera is chosen for each map: the free cell whose 15x10 window has the most kinds of
+// terrain and shoreline.
 const { chromium } = require('playwright-core')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -43,13 +46,13 @@ async function main() {
   p.on('pageerror', e => console.log('PAGEERROR', e.message))
   await p.route('**/game.js', async route => {
     const r = await route.fetch()
-    // 找不到绘制调用就直接报错，免得量出一堆空数据还当真（art.js 改过写法以后这里曾经静默失效）。
+    // Fail when the draw call is not found instead of measuring nothing without notice.
     const text = await r.text(), call = /(\w+)\.draw\(ctx, s, me, W, H, t\)/
-    if (!call.test(text)) throw Error('terrain_shots: art.js 里找不到世界绘制调用')
+    if (!call.test(text)) throw Error('terrain_shots: no world draw call in art.js')
     const body = text.replace(call, "{ const t0=performance.now(); $1.draw(ctx, s, me, W, H, t); (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
     await route.fulfill({ response: r, body })
   })
-  // 世界绘制（world.draw）的耗时（毫秒），一帧一个数。
+  // Time of world.draw in milliseconds, one number for each frame.
   await p.route('**/art.js', async route => {
     const r = await route.fetch()
     const body = (await r.text()).replace("else if (s.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)",
@@ -69,7 +72,9 @@ async function main() {
   for (const z of zones) {
     const region = await (await fetch(url + 'region-' + z + '.json')).json()
     const at = arg('at') ? arg('at').split(',').map(Number) : spot(region.rows)
-    // 进区域的卡顿：切区域前开始记帧（CPU 降速 4 倍），看切过去 1.5 秒内（截图之前）最长的一帧、超过 50ms 的帧数，以及其间 field.draw 最长一次。
+    // Stutter on entering a zone: record frames from before the change (CPU slowed down 4 times)
+    // and report the longest frame within 1.5 seconds, the number of frames above 50 ms, and the
+    // longest field.draw.
     if (perf) {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
       await p.evaluate(() => { window.__entry = []; window.__draws = []; let last = performance.now(), end = last + 1500
@@ -99,7 +104,7 @@ async function main() {
         await p.waitForTimeout(400)
         await p.evaluate(() => { window.__draws = []; window.__frames = []; let last = performance.now()
           const tick = now => { window.__frames.push(now - last); last = now; if (window.__frames.length < 400) requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
-        // 镜头左右来回走，覆盖换块和动画层。
+        // Moves the camera left and right, which covers new blocks and animated layers.
         for (let k = 0; k < 12; k++) {
           await p.evaluate(([z, at, k]) => {
             const old = window.__force

@@ -1,7 +1,9 @@
-"""生成第四章原创伙伴的战斗数据包 data/chapter4/creatures.json 和译文 data/i18n/chapter4.json。
+"""Builds the battle data of chapter four's original creatures (data/chapter4/creatures.json) and
+their texts (data/i18n/chapter4.json).
 
-结构照搬 chapter3_pack.py：招式全部是新 id（ch4_*），数值和机制从现有招式复制（TEMPLATE），
-只改名字、属性和少量倍率，所以战斗核心不需要任何新机制。改完这里重新运行：
+Works like chapter3_pack.py: every move has a new id (ch4_*) and copies numbers and mechanics from
+an existing one (TEMPLATE), so the battle core needs nothing new. Run again after editing:
+
     python3 adventure/tools/art_gen/chapter4_pack.py
 """
 import copy
@@ -12,12 +14,13 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'data/chapter4/creatures.json'
 I18N = ROOT / 'data/i18n/chapter4.json'
 IDENTITY = ROOT / 'data/identity'
-# 模板只从系列作品招式里取，不从原创章节包里取（避免模板链）。
+# Templates only come from moves of the series, never from another original pack, which would
+# chain templates.
 ORIGINAL_PACKS = ('/chapter1/', '/chapter2/', '/chapter3/', '/chapter4/')
 
-# 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
+# New moves: id -> (template, type, power factor, Chinese name, English name, Chinese description)
 MOVES = {
-    # 提灯魂 / 宫灯魂
+    # lantern spirit and evolution
     'ch4_lantern_ember': ('johto_houndour_ember', 'fire', 1.0, '灯芯火', 'Lantern Ember',
                           '从灯笼里弹出一点灯芯火。'),
     'ch4_flicker': ('johto_misdreavus_hex', 'ghost', 0.95, '忽明忽暗', 'Flicker', '灯火一明一暗，晃得对手发虚。'),
@@ -27,7 +30,7 @@ MOVES = {
                            '一串灯火绕着落点转圈，困住里面的对手。'),
     'ch4_guiding_light': ('johto_ledian_light_screen', 'fire', 1.0, '引路灯', 'Guiding Light',
                           '把灯举高，为附近队友挡下一部分伤害。'),
-    # 旧伞妖
+    # old umbrella
     'ch4_rain_flick': ('johto_murkrow_air_cutter', 'flying', 0.78, '甩雨', 'Rain Flick',
                        '转一下伞，把积水甩向对手。'),
     'ch4_umbrella_spin': ('johto_crobat_acrobatics', 'flying', 1.0, '旋伞', 'Umbrella Spin',
@@ -35,7 +38,7 @@ MOVES = {
     'ch4_downpour': ('johto_noctowl_hurricane', 'flying', 1.0, '倾盆', 'Downpour',
                      '伞一收一放，在落点卷起一阵带雨的风。'),
     'ch4_shelter': ('johto_hoppip_tailwind', 'flying', 1.0, '避雨', 'Shelter', '把队友让到伞下，大家一起跑得更快。'),
-    # 钟摆猫 / 钟楼猫
+    # pendulum cat and evolution
     'ch4_pendulum_swipe': ('johto_girafarig_stomp', 'psychic', 0.9, '钟摆扫', 'Pendulum Swipe',
                            '用摆锤似的尾巴扫向对手。'),
     'ch4_tick_tock': ('johto_hoothoot_hypnosis', 'psychic', 1.0, '滴答', 'Tick Tock',
@@ -44,7 +47,7 @@ MOVES = {
     'ch4_hour_strike': ('johto_stantler_extrasensory', 'psychic', 1.0, '整点钟鸣', 'Hour Strike',
                         '钟声在落点敲响，震开附近的对手。'),
     'ch4_rewind': ('johto_quagsire_amnesia', 'psychic', 1.0, '回拨', 'Rewind', '把自己的指针往回拨一点，稳住心神。'),
-    # 碎镜蛾 / 万镜蛾
+    # mirror moth and evolution
     'ch4_shard_dust': ('johto_ledyba_silver_wind', 'bug', 0.62, '碎镜粉', 'Shard Dust',
                        '扇下一阵闪着光的碎镜粉。'),
     'ch4_dazzle': ('johto_smoochum_confusion', 'psychic', 0.85, '镜光', 'Dazzle',
@@ -55,7 +58,7 @@ MOVES = {
                           '翅膀上的碎镜同时一闪，晃到附近的对手。'),
     'ch4_mirror_veil': ('johto_ledian_light_screen', 'psychic', 1.0, '镜幕', 'Mirror Veil',
                         '张开镜面翅膀，替附近队友挡下一部分伤害。'),
-    # 雾面狐
+    # mist fox
     'ch4_haze_bolt': ('johto_togetic_fairy_wind', 'fairy', 0.88, '雾弹', 'Haze Bolt',
                       '把一小团雾凝成弹丸射出去。'),
     'ch4_fade_step': ('johto_murkrow_sucker_punch', 'ghost', 0.9, '隐步', 'Fade Step',
@@ -64,7 +67,7 @@ MOVES = {
                        '雾里冒出好几只狐影，一起扑向落点。'),
     'ch4_fog_veil': ('johto_cyndaquil_smokescreen', 'ghost', 1.0, '雾帘', 'Fog Veil',
                      '放下一道雾帘，让对手看不清。'),
-    # 纸灯鲤
+    # lantern carp
     'ch4_paper_bubble': ('johto_marill_bubble_beam', 'water', 1.2, '纸泡', 'Paper Bubble',
                          '吐出一串被灯光照亮的水泡。'),
     'ch4_lamp_glow': ('johto_misdreavus_hex', 'ghost', 0.95, '鲤灯', 'Lamp Glow', '肚里的灯忽地一亮，烫到对手。'),
@@ -72,7 +75,7 @@ MOVES = {
                           '一圈河灯顺着漩涡在落点打转。'),
     'ch4_float_lamp': ('johto_chinchou_aqua_ring', 'water', 1.0, '浮灯', 'Float Lamp',
                        '让一盏小灯浮在身边，慢慢恢复体力。'),
-    # 无名者
+    # the faceless one
     'ch4_blank_gaze': ('johto_porygon2_shadow_ball', 'ghost', 1.15, '空白凝视', 'Blank Gaze',
                        '那张什么也没有的脸转向对手。'),
     'ch4_nameless_pulse': ('johto_xatu_psyshock', 'psychic', 1.0, '无名波', 'Nameless Pulse',
@@ -82,10 +85,12 @@ MOVES = {
     'ch4_forget': ('johto_stantler_imprison', 'psychic', 1.0, '遗忘', 'Forget', '让对手一时想不起自己刚才要出的招。'),
 }
 
-# 物种：形态列表（同一家族按进化顺序）。dex 用 9401 起的原创编号（第四章），避开系列作品和前三章编号。
-# stats: max_hp, attack, defense, speed；按同定位的现有物种（梦妖、毽子草、六尾、芭瓢虫、角金鱼等）调。
-# stance 必须配得上招式：远程 / 辅助类姿态（mobile_poke、skirmisher、artillery、controller）都带一招有伤害的
-# 飞行道具招（projectile / volley），近身的钟摆猫用 flanker（见 test_identity_e2 和 battle_config 的回退）。
+# Species: a list of forms in order of evolution. Original dex numbers of chapter four start at
+# 9401. / stats: max_hp, attack, defense, speed, tuned after existing species in the same role
+# (Misdreavus, Hoppip, Vulpix, Ledyba, Goldeen). The stance has to fit the moves: ranged and
+# support stances (mobile_poke, skirmisher, artillery, controller) all have a damaging projectile
+# or volley, and the close-range pendulum cat is a flanker (see test_identity_e2 and the fallback
+# in battle_config).
 SPECIES = [
     dict(family='lanternwisp', type='ghost', second='fire', hp=176, atk=13, df=10, spd=74,
          role='ranged', unite='attacker',
@@ -130,7 +135,8 @@ SPECIES = [
          moves=['ch4_paper_bubble', 'ch4_lamp_glow'], sig='ch4_lantern_flood',
          skill='ch4_float_lamp',
          forms=[('paperkoi', '纸灯鲤', 'Paperkoi')]),
-    # 幻之级：只在雾里远远看见，不在野外出现；蛋池放 legendary 档，和雪拉比、千年心木一样。
+    # Mythical: only seen from afar in the mist and never in the wild; in the legendary egg pool,
+    # like Celebi and Elderheart.
     dict(family='faceless', type='ghost', second='psychic', hp=236, atk=15, df=13, spd=84,
          role='support', unite='supporter',
          stance='controller', range=150, radius=14, scale=0.9, color='8a90a0', partner='mind_bind',
@@ -139,7 +145,8 @@ SPECIES = [
 ]
 
 
-# 主游戏要求每条进化线都能获得（初始伙伴或蛋池）。幻之级无名者放 legendary 档。
+# The main game needs every line to be obtainable, as a first partner or from an egg. The faceless
+# one goes into the legendary pool.
 EGG_TIERS = {
     'common': ['lanternwisp', 'umbrellow'],
     'uncommon': ['pendulyn', 'mirrormoth'],
@@ -153,7 +160,7 @@ def original(path):
 
 
 def template_profiles():
-    """模板绝招的大招机制（ultimate_profiles），新绝招照搬。"""
+    """Mechanics of the template's ultimate (ultimate_profiles), reused by the new one."""
     out = {}
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if not original(path):

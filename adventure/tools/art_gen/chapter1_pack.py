@@ -1,7 +1,10 @@
-"""生成第一章原创伙伴的战斗数据包 data/chapter1/creatures.json 和译文 data/i18n/chapter1.json。
+"""Builds the battle data of chapter one's original creatures (data/chapter1/creatures.json) and
+their texts (data/i18n/chapter1.json).
 
-招式全部是新 id（ch1_*），数值和机制从现有招式复制（TEMPLATE），只改名字、属性和少量倍率，
-所以战斗核心不需要任何新机制。改完这里重新运行：
+Every move has a new id (ch1_*) and copies numbers and mechanics from an existing one (TEMPLATE);
+only name, type and a few factors change, so the battle core needs nothing new. Run again after
+editing:
+
     python3 adventure/tools/art_gen/chapter1_pack.py
 """
 import copy
@@ -13,7 +16,7 @@ OUT = ROOT / 'data/chapter1/creatures.json'
 I18N = ROOT / 'data/i18n/chapter1.json'
 IDENTITY = ROOT / 'data/identity'
 
-# 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
+# New moves: id -> (template, type, power factor, Chinese name, English name, Chinese description)
 MOVES = {
     'ch1_samara_spin': ('johto_sentret_quick_attack', 'grass', 1.0, '翅果旋击', 'Samara Spin',
                         '尾巴的翅果打着旋扫向对手。'),
@@ -101,8 +104,9 @@ MOVES = {
                          '角枝的红光让在场队友更容易打中要害。'),
 }
 
-# 物种：形态列表（同一家族按进化顺序）。dex 用 9001 起的原创编号，避开系列作品编号。
-# stats: max_hp, attack, defense, speed；按同等级相近的现有物种（尾立、咩利羊、圆丝蛛等）调。
+# Species: a list of forms in order of evolution. Original dex numbers start at 9001, outside the
+# numbers of the series. / stats: max_hp, attack, defense, speed, tuned after existing species of
+# a similar level (Sentret, Mareep, Spinarak).
 SPECIES = [
     dict(family='mapleling', type='grass', second='', hp=184, atk=13, df=9, spd=84, role='melee',
          unite='speedster',
@@ -182,8 +186,8 @@ SPECIES = [
 ]
 
 
-# 主游戏要求每条进化线都能获得（初始伙伴或蛋池）。按计划表的稀有档放进蛋池和 NPC 关卡池：
-# 0～1 档 → common，2～3 档 → uncommon，4～5 档 → rare。
+# The main game needs every line to be obtainable, as a first partner or from an egg. Ranks go
+# into the egg and NPC pools: 0-1 common, 2-3 uncommon, 4-5 rare.
 EGG_TIERS = {
     'common': ['mapleling', 'pinecurl', 'tapwren', 'orchardgrub', 'strawcaw'],
     'uncommon': ['nestkeeper', 'capfrog', 'hollowbadger', 'russetail', 'thornbeetle'],
@@ -192,7 +196,7 @@ EGG_TIERS = {
 
 
 def template_profiles():
-    """模板绝招的大招机制（ultimate_profiles），新绝招照搬。"""
+    """Mechanics of the template's ultimate (ultimate_profiles), reused by the new one."""
     out = {}
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if '/chapter1/' not in path:

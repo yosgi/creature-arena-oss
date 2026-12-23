@@ -98,7 +98,7 @@ func _process(_delta):
 				music.unlock_from_parent()
 			music.set_volume(float(mix.get("musicVolume", 0.25)))
 			music.set_muted(not bool(mix.get("enabled", false)))
-	# 旧的 battle.html 没有手柄通道时返回 null，不能当成有输入一直读下去。
+	# An old battle.html without a pad channel returns null, which must not be read as input.
 	for _i in 16:
 		var got = browser.arenaPadRead()
 		if got == null or str(got) == "":

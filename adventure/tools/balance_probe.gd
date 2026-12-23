@@ -1,6 +1,7 @@
 extends SceneTree
-# 冒险数值探针：按 referee.gd 的同一套席位加成、场地与半血阶段规则，双方都交给战术 AI，
-# 批量结算胜率与对局时长。输入由 balance_report.py 生成。
+# Simulates many battles and reports win rate and length. Uses the seat bonus, arena and
+# half-health rules of referee.gd with the tactics AI on both sides. Input comes from
+# balance_report.py.
 # godot --headless --path . -s adventure/tools/balance_probe.gd -- <cases.json> <out.json>
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
@@ -41,10 +42,11 @@ func _initialize() -> void:
 
 func _run(c: Dictionary, seed: int) -> Dictionary:
 	var coop: bool = c.parties.size() > 2
-	# 合作挑战现在是两名训练家对一只首领（parties 只有 3 组，2v1）；旧口径带第四组帮手时仍按 2v2 跑。
+	# A shared challenge is two trainers against one boss (3 parties, 2v1). Input with a fourth
+	# party still runs as 2v2.
 	var duo_foes: bool = c.parties.size() > 3
 	var sides := (["a1", "b1", "a2", "b2"] if duo_foes else ["a1", "b1", "a2"]) if coop else ["player", "opponent"]
-	# parties 顺序与 trials.py 相同：玩家方在前，对手在第三位，合作时的帮手在第四位。
+	# Same order as in trials.py: players first, the opponent third, and its helper fourth.
 	var order := ([0, 2, 1, 3] if duo_foes else [0, 2, 1]) if coop else [0, 1]
 	var seats := []
 	var seeds := {}
@@ -65,7 +67,8 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		for j in team.size():
 			var unit = runner.sim.units[team[j]]
 			var m: Dictionary = party[j]
-			# 候选规则（level_step）优先；否则用 growth.stat_multiplier 算好的 mult，与 referee.gd 一致。
+			# A candidate rule (level_step) comes first, otherwise mult from growth.stat_multiplier, as in
+			# referee.gd.
 			var boost := 1.0 + (int(m.level) - 1) * float(c.level_step) if c.has("level_step") \
 				else float(m.get("mult", 1.0 + (int(m.level) - 1) * 0.02))
 			runner.sim._apply_seat_bonus(unit, runner.sim.config.creature(unit.creature_id), {
@@ -77,7 +80,7 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 	if str(c.get("gym", "")) != "":
 		runner.sim.gym = GymRules.create(str(c.gym))
 	for side in sides:
-		# 野外对战（wild）的对手没有训练家，不开出牌 AI（和 referee.gd 一致）。
+		# The opponent of a wild battle has no trainer, so no AI plays cards (as in referee.gd).
 		if side == enemy and bool(c.get("wild", false)):
 			continue
 		runner.enable_tactics(side, "default")

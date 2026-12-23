@@ -1,6 +1,8 @@
-// 程序化音频的离线渲染检查（web/audio.js）：每种剧情情绪、每张环境声床、每个新音效都用 OfflineAudioContext
-// 渲染几秒，断言不是静音、没有 NaN、峰值不超过 1。node 没有 Web Audio，所以借 Chromium 跑。
-// 用法：先在 web/ 目录起一个静态服务器，再 node adventure/tools/audio_render_check.cjs http://127.0.0.1:8908
+// Renders the generated audio of web/audio.js offline: every story mood, ambience and new sound
+// for a few seconds.
+// Checks that nothing is silent, no sample is NaN and no peak exceeds 1. node has no Web Audio,
+// so this runs in Chromium.
+// Usage: serve web/ with a static server, then node adventure/tools/audio_render_check.cjs http://127.0.0.1:8908
 const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
 const url = process.argv[2] || 'http://127.0.0.1:8908'
@@ -31,7 +33,8 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
           }
         }
         a.destroy()
-        // tail：后半段的 RMS（淡入结束后的稳定电平），用来比较声床和音乐
+        // tail: RMS of the second half (the steady level after fading in), to compare ambience
+        // with music
         return { peak, rms: Math.sqrt(sum / Math.max(1, n)), tail: Math.sqrt(tail / Math.max(1, tn)), nan }
       }
       const rows = {}
@@ -41,7 +44,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
       for (const [name, scene] of [['waves', { mode: 'field', region: 'sea' }], ['wind', { mode: 'field', region: 'mountain' }],
         ['birds', { mode: 'field', region: 'forest' }], ['crickets', { mode: 'field', region: 'meadow', night: true }],
         ['drips', { mode: 'field', region: 'cave' }], ['storm', { mode: 'field', region: 'town', rain: 'storm' }]]) {
-        // 只听环境层：音乐音量调到 0
+        // only the ambience: music volume 0
         rows['bed:' + name] = await render(4, a => { a.setVolumes({ music: 0 }); a.music(scene); a._pump(4) })
       }
       for (const cue of m.NEW_CUES.concat(['talk', 'step'])) {
@@ -57,14 +60,16 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
       console.log(k.padEnd(18), 'peak', r.peak.toFixed(3), 'rms', r.rms.toFixed(4), 'tail rms', r.tail.toFixed(4))
       assert.equal(r.nan, 0, k + ' has NaN')
       assert.ok(r.peak <= 1, k + ' clips')
-      // 很短的提示音（对话哔声、存档）本来就轻：峰值门槛放低，但绝不能是全零
+      // Very short sounds (dialogue blip, save) are quiet by design: a lower limit, but never
+      // all zero.
       assert.ok(r.rms > 0.0002 && r.peak > 0.003, k + ' is silent')
     }
-    // 声床的稳定电平要明显低于最轻的区域音乐；首领开场不比进化号角（峰值约 0.5）更响
+    // Steady ambience has to stay well below the quietest zone music, and the boss entrance may
+    // not be louder than the evolution horn (peak about 0.5).
     const quietest = Math.min(...Object.keys(out).filter(k => k.startsWith('music:')).map(k => out[k].tail))
     for (const k of Object.keys(out).filter(k => k.startsWith('bed:') && k !== 'bed:storm'))
       assert.ok(out[k].tail < quietest * 0.8, k + ' is not below the music: ' + out[k].tail + ' vs ' + quietest)
-    // 雷雨（含雷声）可以比最轻的音乐响，但不能盖过一般的区域音乐
+    // A thunderstorm may be louder than the quietest music, but not than ordinary zone music.
     const musics = Object.keys(out).filter(k => k.startsWith('music:')).map(k => out[k].tail).sort((x, y) => x - y)
     assert.ok(out['bed:storm'].tail < musics[Math.floor(musics.length / 2)], 'bed:storm is louder than typical music: ' + out['bed:storm'].tail)
     for (const k of Object.keys(out).filter(k => k.startsWith('sting:') || k === 'cue:bossIntro'))

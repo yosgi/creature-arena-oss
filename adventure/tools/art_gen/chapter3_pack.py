@@ -1,7 +1,9 @@
-"""生成第三章原创伙伴的战斗数据包 data/chapter3/creatures.json 和译文 data/i18n/chapter3.json。
+"""Builds the battle data of chapter three's original creatures (data/chapter3/creatures.json) and
+their texts (data/i18n/chapter3.json).
 
-结构照搬 chapter1_pack.py：招式全部是新 id（ch3_*），数值和机制从现有招式复制（TEMPLATE），
-只改名字、属性和少量倍率，所以战斗核心不需要任何新机制。改完这里重新运行：
+Works like chapter1_pack.py: every move has a new id (ch3_*) and copies numbers and mechanics from
+an existing one (TEMPLATE), so the battle core needs nothing new. Run again after editing:
+
     python3 adventure/tools/art_gen/chapter3_pack.py
 """
 import copy
@@ -12,12 +14,13 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'data/chapter3/creatures.json'
 I18N = ROOT / 'data/i18n/chapter3.json'
 IDENTITY = ROOT / 'data/identity'
-# 模板只从系列作品招式里取，不从原创章节包里取（避免模板链）。
+# Templates only come from moves of the series, never from another original pack, which would
+# chain templates.
 ORIGINAL_PACKS = ('/chapter1/', '/chapter3/')
 
-# 新招式：id → (模板招式, 属性, 威力倍率, 中文名, 英文名, 中文说明)
+# New moves: id -> (template, type, power factor, Chinese name, English name, Chinese description)
 MOVES = {
-    # 苔背龟 / 苔丘龟
+    # moss turtle and evolution
     'ch3_shell_bash': ('johto_piloswine_bulldoze', 'ground', 0.95, '背壳撞', 'Shell Bash',
                        '用长满苔藓的背壳撞向对手。'),
     'ch3_moss_spore': ('johto_hoppip_cotton_spore', 'grass', 1.0, '苔孢', 'Moss Spore',
@@ -28,7 +31,7 @@ MOVES = {
                           '背上的小丘一沉，震动四周的地面。'),
     'ch3_moss_mantle': ('johto_ledyba_reflect', 'grass', 1.0, '苔衣', 'Moss Mantle',
                         '苔藓覆盖附近队友，短暂提高防御。'),
-    # 沙铲鼹 / 掘砂鼹
+    # shovel mole and evolution
     'ch3_shovel_claw': ('hoenn_crust_claw', 'ground', 0.85, '铲爪', 'Shovel Claw', '用铲子般的前爪挖向对手。'),
     'ch3_sand_toss': ('hoenn_silt_pellet', 'ground', 1.0, '扬沙', 'Sand Toss', '扬起一把沙子，打中的对手会变慢。'),
     'ch3_burrow_strike': ('johto_dunsparce_drill_run', 'ground', 1.0, '掘地突袭', 'Burrow Strike',
@@ -37,7 +40,7 @@ MOVES = {
                             '挖空落点下方，让沙土塌下来困住对手。'),
     'ch3_loosen_ground': ('johto_gligar_screech', 'ground', 1.0, '刨松地面', 'Loosen Ground',
                           '刨松对手脚下的地面，让它防御下降。'),
-    # 陶俑兵 / 陶俑将
+    # terracotta soldier and general
     'ch3_clay_fist': ('hoenn_plate_backhand', 'rock', 0.95, '陶拳', 'Clay Fist', '挥出沉重的陶土拳头。'),
     'ch3_clay_armor': ('johto_pineco_iron_defense', 'rock', 1.0, '陶甲', 'Clay Armor',
                        '绷紧身上的陶甲，短暂提高防御。'),
@@ -46,7 +49,7 @@ MOVES = {
     'ch3_phalanx_stomp': ('johto_steelix_heavy_slam', 'steel', 1.0, '列阵踏', 'Phalanx Stomp',
                           '陶俑列阵向前重踏，震动一条直线上的对手。'),
     'ch3_shield_wall': ('johto_steelix_block', 'rock', 1.0, '盾墙', 'Shield Wall', '举起陶盾护住在场队友。'),
-    # 碑文蛇 / 碑王蛇
+    # stele snake and king
     'ch3_glyph_beam': ('johto_misdreavus_psybeam', 'psychic', 1.0, '碑文光', 'Glyph Beam',
                        '鳞上的碑文亮起，射出一道光。'),
     'ch3_sand_script': ('johto_stantler_imprison', 'psychic', 1.0, '沙书咒', 'Sand Script',
@@ -55,7 +58,7 @@ MOVES = {
     'ch3_glyph_storm': ('johto_espeon_psychic', 'psychic', 1.0, '碑文风暴', 'Glyph Storm',
                         '碑文化作沙暴，在落点卷起一圈。'),
     'ch3_stone_gaze': ('johto_umbreon_mean_look', 'rock', 1.0, '石瞳', 'Stone Gaze', '石碑般的目光锁住对手。'),
-    # 古木偶 / 林守偶
+    # wooden puppet and guardian
     'ch3_vine_strings': ('hoenn_loose_thread', 'grass', 1.0, '藤丝', 'Vine Strings', '甩出几根藤丝抽向对手。'),
     'ch3_bark_curse': ('johto_spinarak_string_shot', 'ghost', 1.0, '树皮咒', 'Bark Curse',
                        '被诅咒的树皮缠住对手，让它变慢。'),
@@ -65,7 +68,7 @@ MOVES = {
                         '幻化出几个假木偶，扰乱落点附近的对手。'),
     'ch3_tangle_roots': ('johto_spinarak_sticky_web', 'grass', 1.0, '盘根', 'Tangle Roots',
                          '地下盘根缠住附近的对手。'),
-    # 心木幼株
+    # heartwood sprout
     'ch3_sap_pellet': ('johto_sunkern_absorb', 'grass', 0.95, '树汁弹', 'Sap Pellet', '弹出一滴凝固的树汁。'),
     'ch3_heartwood_pulse': ('johto_cleffa_heal_pulse', 'grass', 1.0, '心木脉动', 'Heartwood Pulse',
                             '心木的脉动为队友恢复体力。'),
@@ -73,7 +76,7 @@ MOVES = {
                          '头顶的新芽绽开，让附近队友恢复体力。'),
     'ch3_ironbark_ward': ('hoenn_wish_pocket', 'steel', 1.0, '铁木护', 'Ironbark Ward',
                           '铁质树皮护住附近队友，提高防御。'),
-    # 千年心木
+    # Elderheart
     'ch3_elderwood_ram': ('hoenn_rampart_ram', 'grass', 1.0, '古木冲撞', 'Elderwood Ram', '千年的树干向前冲撞。'),
     'ch3_heartwood_lance': ('johto_bellossom_giga_drain', 'steel', 0.8, '心木枝矛', 'Heartwood Lance',
                             '铁质的枝条像长矛一样刺出。'),
@@ -83,9 +86,10 @@ MOVES = {
                             '千年心木护住在场队友。'),
 }
 
-# 物种：形态列表（同一家族按进化顺序）。dex 用 9301 起的原创编号（第三章），避开系列作品和第一章编号。
-# stats: max_hp, attack, defense, speed；按同定位的现有物种（松壳刺猬、树洞獾、可可多拉、天然雀、
-# 梦妖、菊草叶、洛奇亚等）调。stage2 倍率参照第一章与城都/丰缘二阶（1.2～1.36）。
+# Species: a list of forms in order of evolution. Original dex numbers of chapter three start at
+# 9301. / stats: max_hp, attack, defense, speed, tuned after existing species in the same role
+# (Aron, Natu, Misdreavus, Chikorita, Lugia); stage2 factors follow chapter one and second stages
+# of Johto and Hoenn (1.2 to 1.36).
 SPECIES = [
     dict(family='mossback', type='grass', second='ground', hp=212, atk=12, df=14, spd=50,
          role='tank', unite='defender',
@@ -117,7 +121,8 @@ SPECIES = [
          moves=['ch3_glyph_beam', 'ch3_sand_script'], sig='ch3_glyph_storm', skill='ch3_stone_gaze',
          forms=[('glyphsnake', '碑文蛇', 'Glyphsnake'), ('stelewyrm', '碑王蛇', 'Stelewyrm')],
          stage2=dict(second='rock', hp=1.3, atk=1.3, df=1.2, spd=1.08, scale=1.06,
-                     # 最终形态当霸主：两招都打伤害（只有控制招的话单挑几乎不掉血，见 balance_report.py）。
+                     # The final form is a boss, so both moves deal damage: with only control
+                     # moves the opponent hardly loses health in a duel (see balance_report.py).
                      moves=['ch3_stele_ray', 'ch3_glyph_beam'])),
     dict(family='barkling', type='grass', second='ghost', hp=186, atk=12, df=11, spd=70,
          role='support', unite='supporter',
@@ -134,7 +139,8 @@ SPECIES = [
          moves=['ch3_sap_pellet', 'ch3_heartwood_pulse'], sig='ch3_sprout_bloom',
          skill='ch3_ironbark_ward',
          forms=[('heartsprout', '心木幼株', 'Heartsprout')]),
-    # 传说级：耐久高于洛奇亚、凤王，攻击和速度明显低于固拉多、烈空坐这类最强传说（hp 257 / atk 18）。
+    # Legend: tougher than Lugia and Ho-Oh, with attack and speed well below the strongest ones
+    # such as Groudon and Rayquaza (hp 257, atk 18).
     dict(family='elderheart', type='grass', second='steel', hp=240, atk=15, df=14, spd=78,
          role='tank', unite='all_rounder',
          stance='bruiser', range=70, radius=18, scale=1.2, color='5a7a3a', partner='verdant_mend',
@@ -144,7 +150,8 @@ SPECIES = [
 ]
 
 
-# 主游戏要求每条进化线都能获得（初始伙伴或蛋池）。传说级和雪拉比、丰缘传说一样放 legendary 档。
+# The main game needs every line to be obtainable, as a first partner or from an egg. Legends go
+# into the legendary pool, like Celebi and those of Hoenn.
 EGG_TIERS = {
     'common': ['mossback', 'dunemole'],
     'uncommon': ['barkling', 'terracot'],
@@ -158,7 +165,7 @@ def original(path):
 
 
 def template_profiles():
-    """模板绝招的大招机制（ultimate_profiles），新绝招照搬。"""
+    """Mechanics of the template's ultimate (ultimate_profiles), reused by the new one."""
     out = {}
     for path in json.loads((ROOT / 'data/roster_expansions.json').read_text())['packs']:
         if not original(path):
