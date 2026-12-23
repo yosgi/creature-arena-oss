@@ -1,4 +1,6 @@
-"""战场预热（web/warmup.js）：什么时候启动，以及按键拦截和开打放行。"""
+"""Warming up the battlefield (web/warmup.js): when it starts, and how keys are held back and
+released.
+"""
 import json
 import subprocess
 import unittest

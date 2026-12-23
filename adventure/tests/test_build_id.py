@@ -97,9 +97,9 @@ class ClientHandshake(unittest.TestCase):
         r = self.run_node(self.STORE + """
           const out=[]
           for(let k=0;k<7;k++) out.push(b.decide('old','new',s))
-          // 换了一个服务端构建号：又能直接刷新一次。
+          // Another server build id: may reload at once again.
           out.push(b.decide('old','newer',s))
-          // 对上以后清掉记数。
+          // A match clears the counter.
           b.settle('new',s); out.push(b.decide('old','new',s))
           console.log(JSON.stringify(out.map(v=>[v.action,v.delay,v.text])))""")
         self.assertEqual(['reload', 0, '游戏已更新，正在刷新…'], r[0])

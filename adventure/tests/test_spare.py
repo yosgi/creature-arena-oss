@@ -1,4 +1,6 @@
-"""bridge.Spare：预先启动的裁判进程。用一个假的子进程代替 Godot（读两行 stdin，回一帧 @battle）。"""
+"""bridge.Spare: a referee process started ahead of time. A fake process stands in for Godot; it
+reads two lines from stdin and answers with one @battle frame.
+"""
 import asyncio
 import sys
 import unittest

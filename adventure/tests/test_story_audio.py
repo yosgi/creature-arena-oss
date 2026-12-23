@@ -178,9 +178,9 @@ class StoryAudio(unittest.TestCase):
           const pick=s.storyScene(null,{scene:{kind:'pick'}},0,ids)
           const coast=s.storyScene({mode:'field',region:0},{scene:{kind:'field',trip:{spots:[]}},players:[{region:0}]},0,ids)
           const st1=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2000)
-          const st2=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2100)   // 同一场：不再响
+          const st2=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},2100)   // same battle: not again
           s.storyScene({mode:'field',region:1},field(null,[gym]),0,ids,30000)
-          const st3=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},45000)  // 太久以前看的面板
+          const st3=s.fightSting({scene:{kind:'wildFight',trial:'枫桥双人道馆',key:'emberstag'}},45000)  // the panel was seen too long ago
           s._resetMemo()
           s.storyScene({mode:'field',region:1},field({id:'raikou'},[{id:'raikou',kind:'legend',name:'雷云下的影子',form:'raikou'}]),0,ids,50000)
           const st4=s.fightSting({scene:{kind:'wildFight',trial:'雷云下的影子',key:'raikou'}},52000)
@@ -208,11 +208,11 @@ class StoryAudio(unittest.TestCase):
           const M=(region,trip,t,me=0)=>s.storyScene({mode:'field',region},st(region,trip),me,ids,t).story??null
           const esc={chapter4:{hold:'chasing'}}
           const seq=[M(0,esc,0), M(0,esc,60000), M(0,esc,91000), M(0,esc,200000),
-                     M(1,esc,201000), M(1,esc,292000),                                  // 换区域：重新计时，90 秒后又停
-                     M(1,{...esc,point:{id:'honey',buttons:[]}},293000),                // 剧情点打开（没有情绪的线索）
-                     M(1,esc,294000), M(1,esc,385000),                                  // 关掉后重新计时
+                     M(1,esc,201000), M(1,esc,292000),                                  // other zone: time starts again and ends after 90 seconds
+                     M(1,{...esc,point:{id:'honey',buttons:[]}},293000),                // a story place opens (a clue without a mood)
+                     M(1,esc,294000), M(1,esc,385000),                                  // time starts again after closing it
                      M(0,{chapter4:{hold:'chasing'}},500000), M(0,{chapter4:{hold:'chasing'}},591000),
-                     M(0,{...esc,point:{id:'glyph0'}},600000)]                    // 剧情点的情绪优先于任务状态
+                     M(0,{...esc,point:{id:'glyph0'}},600000)]                    // the mood of a story place comes before a task state
           const R=c=>s.resolveStory({scene:'field',...c})?.mood??null
           const ranch=[R({point:'ranch_fraud',kind:'gym_staff',buttons:['pay','refuse']}), R({point:'ranch_fraud',kind:'gym_staff',buttons:['fight']}),
                        R({point:'ranch_fraud',kind:'gym_staff',buttons:[]}), R({point:'ranch_evidence'})]
@@ -240,14 +240,14 @@ class StoryAudio(unittest.TestCase):
           const d=a.createStoryDirector({enter:450,hold:4000,minPlay:2500})
           const seq=[]
           const at=(t,w,imm)=>seq.push(d.update(t,w,imm))
-          at(0,null); at(100,'sad'); at(300,'sad'); at(400,null); at(600,null)         // 不到 450 ms 就关掉：不换
-          at(1000,'sad'); at(1500,'sad')                                                  // 持续 500 ms：换
-          for(let t=1600;t<5000;t+=200) at(t, t%400<200?null:'sad')                       // 对话逐句翻页，请求忽有忽无：一直保持
-          at(5000,null); at(8700,null); at(8900,null)                                     // 最后一次请求在 4800：4 秒后才淡回
-          at(9200,'tense'); at(9700,'tense')                                              // 连续请求 500 ms：换
-          at(10000,'mystery'); at(10500,'mystery')                                        // 刚换不到 minPlay：先不换
-          at(12300,'mystery')                                                            // 放够 2.5 秒且一直在请求：换
-          at(12400,null,true)                                                            // 换区域：立刻
+          at(0,null); at(100,'sad'); at(300,'sad'); at(400,null); at(600,null)         // closed within 450 ms: no change
+          at(1000,'sad'); at(1500,'sad')                                                  // for 500 ms: change
+          for(let t=1600;t<5000;t+=200) at(t, t%400<200?null:'sad')                       // paging through a talk, requests come and go: keep it
+          at(5000,null); at(8700,null); at(8900,null)                                     // last request at 4800: fades back after 4 seconds
+          at(9200,'tense'); at(9700,'tense')                                              // requested for 500 ms: change
+          at(10000,'mystery'); at(10500,'mystery')                                        // changed less than minPlay ago: wait
+          at(12300,'mystery')                                                            // played for 2.5 seconds and still requested: change
+          at(12400,null,true)                                                            // other zone: at once
           out(seq)
         """)
         self.assertEqual([None, None, None, None, None, None, 'sad'], r[:7])
@@ -380,7 +380,7 @@ class StoryAudio(unittest.TestCase):
           const songs=N.map(n=>lead(a.makeSong(n),2)[0])
           const moving=a.makeSong({...N[0]}); const seq=[2,3,4,5,6].map(b=>{if(b===4)moving.sc.voice='park';return lead(moving,b)[0]})
           const lab=a.normalize({mode:'field',region:60,...at(5,5,'room.sprout_lab')},null)
-          const chordOnly=['soft','warm','airy','glass','dark','glassy'], bad=[]            // 只能弹和弦的音色不能当主奏、琶音
+          const chordOnly=['soft','warm','airy','glass','dark','glassy'], bad=[]            // timbres for chords only, not for lead or arpeggio
           for(const n of [...N,lab]){const song=a.makeSong(n);for(let b=0;b<64;b++)for(const e of a.barEvents(song,b).flat())if(chordOnly.includes(e.inst)!==Array.isArray(e.notes))bad.push(e.inst)}
           out({bad,keys:new Set(N.map(n=>n.key)).size,songs,seq,lab:[lab.tune,lab.beds],else:at(1,1,'ranch'),voices:N.map(n=>n.voice)})
         """)
@@ -412,9 +412,9 @@ class StoryAudio(unittest.TestCase):
           const gap=starts.filter(t=>t>t1+.16&&t<t1+.65).length, after=starts.filter(t=>t>=t1+.65&&t<t1+3).length
           const t2=ctx.currentTime; au.music(house); run(.1); au.music(town); run(.1); au.music(meadow); const queued=au.stats().songs; run(3)
           const quick={queued,left:au.stats().songs,scene:au.stats().scene}
-          const t3=ctx.currentTime; au.music(null); run(1)                       // 进战斗
+          const t3=ctx.currentTime; au.music(null); run(1)                       // into a battle
           const silent=starts.filter(t=>t>t3+.16).length, songs=au.stats().songs
-          run(20); const t4=ctx.currentTime; au.music(meadow); run(2)            // 打完回来
+          run(20); const t4=ctx.currentTime; au.music(meadow); run(2)            // back from the battle
           const back={scene:au.stats().scene,first:Math.min(...starts.filter(t=>t>t4-.01))-t4}
           au.destroy()
           out({gap,after,quick,silent,songs,back})
@@ -516,16 +516,16 @@ class StoryAudio(unittest.TestCase):
           const P=(x,y,moving,o={})=>({pos:[x,y],moving,region:1,...o})
           s._resetSfx()
           s.fieldSfx(P(8,8,false),null,rows,16,false,beep,null,0)
-          s.fieldSfx(P(20,24,true),null,rows,16,false,beep,null,100)        // 走上木桥
-          s.fieldSfx(P(26,24,true),null,rows,16,false,beep,null,250)        // 太快：不重复
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,500)        // 石板路
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,600)        // 顶墙
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,900)        // 超过 250 ms：撞墙
-          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,1200)       // 限频
+          s.fieldSfx(P(20,24,true),null,rows,16,false,beep,null,100)        // onto the wooden bridge
+          s.fieldSfx(P(26,24,true),null,rows,16,false,beep,null,250)        // too soon: not repeated
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,500)        // paved road
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,600)        // against a wall
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,900)        // after 250 ms: the bump
+          s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,1200)       // rate limit
           s.fieldSfx(P(40,40,true),null,rows,16,false,beep,null,1700)
-          s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,null,2500)  // 潜行没有脚步声
-          s.fieldSfx(P(48,40,true),null,rows,16,true,beep,null,3000)        // 室内木地板
-          // 任务完成：剧情步骤多了一条
+          s.fieldSfx(P(44,40,true,{sneak:true}),null,rows,16,false,beep,null,2500)  // sneaking is silent
+          s.fieldSfx(P(48,40,true),null,rows,16,true,beep,null,3000)        // wooden floor indoors
+          // task finished: one more story step
           const trip=(story,done)=>({story,spots:[{id:'letter_pile',kind:'story',done}]})
           s.fieldSfx(P(48,40,false),{trip:trip({},false)},rows,16,true,beep,null,4000)
           s.fieldSfx(P(48,40,false),{trip:trip({},true)},rows,16,true,beep,null,4100)
@@ -560,7 +560,7 @@ class StoryAudio(unittest.TestCase):
             const last=pans[0]||out
             log.push(src.to[0]===out&&last?.to[0]===context.destination,pans[0]?.pan.value??null)
             w.arenaPush({state:{},id:'a'});w.arenaRead();log.push(out?.gain.value)
-            w.arenaPush({stop:true});log.push(out?.gain.value)          // Godot 还没读，已经静音
+            w.arenaPush({stop:true});log.push(out?.gain.value)          // silent before Godot has read it
             w.arenaPush({mute:false});w.arenaPush({state:{},id:'b'});log.push(out?.gain.value)
             const read=[];for(let i=0;i<3;i++){read.push(Object.keys(JSON.parse(w.arenaRead()))[0]);log.push(out?.gain.value)}
             return {log,read,empty:w.arenaRead()}

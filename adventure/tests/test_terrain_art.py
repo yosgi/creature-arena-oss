@@ -81,7 +81,7 @@ class TerrainArt(unittest.TestCase):
           const res={}
           for(const [margin,amp,seed] of [[6,2,9],[2.5,1.6,4],[1,1.2,77]]){
             const full=sign(T.blobShape(T.FULL,margin,amp,seed)), lone=sign(T.blobShape(0,margin,amp,seed))
-            // 竖直走廊（N、S 连着，E、W 断开）上下叠起来接缝一致；水平走廊左右接缝一致。
+            // Vertical corridors (N and S connected, E and W not) fit when stacked, horizontal ones side by side.
             const v=sign(T.blobShape(T.blobIndex(1|16),margin,amp,seed)), h=sign(T.blobShape(T.blobIndex(4|64),margin,amp,seed))
             res[seed]={full:full.every(x=>x), loneEdges:[0,23].every(i=>lone.slice(i*24,i*24+24).every(x=>!x)) && lone.filter((_,k)=>k%24===0||k%24===23).every(x=>!x),
               loneCenter:lone[12*24+12], vertical:v.slice(0,24).join()===v.slice(23*24).join(), horizontal:h.filter((_,k)=>k%24===0).join()===h.filter((_,k)=>k%24===23).join(),
@@ -136,7 +136,7 @@ class TerrainArt(unittest.TestCase):
             res.zones.push({id:zone.id,bad,ground:pal.ground,path:pal.path,beach:pal.beach,
               pathMid:P.toHex(pal.ramps[pal.path][3]),groundMid:P.toHex(pal.ramps.ground[3]),land:zone.look.land})
           }
-          // 色相偏移：草绿色阶的暗部更靠近冷色（225°），亮部更靠近暖色（52°）。
+          // Hue shift: dark greens lean towards cold (225 degrees), light ones towards warm (52 degrees).
           const g=P.ramp('#5a9a4a'), hue=c=>P.rgbToHsl(c)[0], gap=(a,b)=>Math.abs(((a-b+540)%360)-180), base=hue(P.parseHex('#5a9a4a'))
           res.hue=[gap(hue(g[0]),P.COOL)<gap(base,P.COOL), gap(hue(g[5]),P.WARM)<gap(base,P.WARM), P.toHex(g[3])]
           out(res)""")
@@ -182,7 +182,7 @@ class TerrainArt(unittest.TestCase):
               const k=F.rockSprite(pal,{seed:L.seed,n,frost:!!L.frost,moss:!L.soil,crystal:!!L.crystal||n===0})
               if(!t.data.some(v=>v) || !k.data.some(v=>v)) throw Error('empty sprite')
             }
-            // 每个岩块格怎么画：立石（boulder），或者格心像素真的是岩崖色阶里的颜色（cliff）。
+            // How each rock cell is drawn: a standing stone (boulder), or a centre pixel from the cliff colours (cliff).
             const cliff=new Set(), r=m.pal.ramps.cliff
             for(let i=0;i<r.length;i++) for(const o of [r[Math.max(0,i-1)],r[Math.min(r.length-1,i+1)],r[i]])
               cliff.add(r[i].map((v,n)=>o===r[i]?v:(v+o[n])>>1).join())
@@ -234,7 +234,7 @@ class TerrainArt(unittest.TestCase):
             const m=models[z]||(models[z]=T.buildModel(zones[z].rows,zones[z].look,zones[z].look.seed))
             const big=T.renderChunk(m,cx,cy,16,16).data
             let diff=0
-            // 8×8 是缓存块，4×4 是前端分片画一块时的小片（field.js chunkStep），两种拼起来都要和整张一样。
+            // 8x8 is a cached block and 4x4 a piece of one (chunkStep in field.js); both have to add up to the whole.
             for(const q of [8,4]) for(let oy=0;oy<16;oy+=q) for(let ox=0;ox<16;ox+=q){
               const s=T.renderChunk(m,cx+ox,cy+oy,q,q).data, w=q*24
               for(let y=0;y<w;y++) for(let x=0;x<w;x++) for(let n=0;n<4;n++)

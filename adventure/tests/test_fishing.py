@@ -625,11 +625,11 @@ class HaulCardPerRoom(unittest.TestCase):
           const f=await import(%s)
           const h=n=>[n,0,'loot','coins',1,'x']
           const out=[]
-          f.update(null,h(5)); out.push(shown)      // 刚连上：当基准
-          f.update(null,h(6)); out.push(shown)      // 新收获：弹
-          f.forget()                                 // 换到另一个存档
-          f.update(null,h(2)); out.push(shown)      // 那边的旧收获：不弹
-          f.update(null,h(3)); out.push(shown)      // 那边的第一张新收获：弹
+          f.update(null,h(5)); out.push(shown)      // just connected: the baseline
+          f.update(null,h(6)); out.push(shown)      // new catch: shown
+          f.forget()                                 // switch to another save
+          f.update(null,h(2)); out.push(shown)      // an old catch there: not shown
+          f.update(null,h(3)); out.push(shown)      // the first new catch there: shown
           console.log(JSON.stringify(out))
         """ % json.dumps((web / 'fishing.js').as_uri())
         out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)

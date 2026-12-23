@@ -1,4 +1,6 @@
-"""同屏双人玩枫桥镇的同一局小活动：什么时候合成一个大面板、每人写自己的键（web/town_shared.js、web/pad.js）。"""
+"""Two players on one screen in the same activity of Maple Bridge: when both share one large
+panel, each with their own keys (web/town_shared.js, web/pad.js).
+"""
 import json
 import re
 import shutil

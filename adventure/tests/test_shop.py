@@ -910,7 +910,7 @@ for(const look of [0,3]){
   const px=new Map(),g={fillRect(x,y){px.set(x+','+y,this.fillStyle)}},s=T.lookOf(look),skin=n=>parseInt(s.skin.slice(n,n+2),16)
   T.paintTrainer(g,s)
   for(let d=0;d<4;d++)for(const w of [0,1])for(let f=0;f<6;f++)for(const h of ['right','left']){
-    if(d===1||d!==3&&(d===0)!==(h==='right'))continue       // 背面、身子另一侧的手会被挡住
+    if(d===1||d!==3&&(d===0)!==(h==='right'))continue       // a hand behind the body is hidden
     let [x,y]=G.handAt(d,!!w,f,h)
     if(d===2)x=14-x
     let n=0
@@ -938,7 +938,7 @@ T.PEOPLE.forEach((who,n)=>{
   for(let c=0;c<24;c++)for(const r of [0,32]){
     let foot=0,top=32
     for(let x=0;x<24;x++){if(px.has((c*24+x)+','+(r+31)))foot++;for(let y=0;y<top;y++)if(px.has((c*24+x)+','+(r+y)))top=y}
-    if(!foot||top<5||top>9)bad++                // 头顶在第 5 到 9 行，上面留给帽子
+    if(!foot||top<5||top>9)bad++                // the head starts in rows 5 to 9, with room for hats above
   }
   if(px.has('undefined')||[...px.values()].some(c=>!/^#[0-9a-f]{6}$/.test(c)))bad+=100
   const hair=n<8?[...paint(T.lookOf(n,suit)).values()].filter(c=>c===who.hair).length:0
