@@ -169,6 +169,7 @@ function updateLife(a) {
   if(cast) {
     reel.classList.toggle('gold',fishing.biting() || fight)
     reel.textContent=fishing.label(cast)
+    reel.dataset.quiet=fight || fishing.biting() ? '' : '1' // nothing to press yet: no hint over the head
   } else { reel.classList.remove('gold'); delete reel.dataset.bob }
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
