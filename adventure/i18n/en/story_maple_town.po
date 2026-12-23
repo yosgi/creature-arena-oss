@@ -449,12 +449,12 @@ msgid "叮！{floor}"
 msgstr "Ding! {floor}"
 
 #: server/stories/maple_town.py
-msgid "{name}来一起玩了！"
-msgstr "{name} has come to play too!"
-
-#: server/stories/maple_town.py
 msgid "好友正在玩，先给它加个油吧！"
 msgstr "Your friend is playing right now. Give them a cheer!"
+
+#: server/stories/maple_town.py
+msgid "{name}来一起玩了！"
+msgstr "{name} has come to play too!"
 
 #: server/stories/maple_town.py
 msgid "集章卡盖上了「{stamp}」 {n} / {count}"
@@ -501,8 +501,16 @@ msgid "贴到车站墙上去！"
 msgstr "Up on the station wall it goes!"
 
 #: server/stories/maple_town.py
-msgid "一起送！包裹是给{name}的。"
-msgstr "You're delivering together! The parcel is for: {name}."
+msgid "{name}来一起送了！每人一个包裹。"
+msgstr "{name} is delivering too! One parcel each."
+
+#: server/stories/maple_town.py
+msgid "一起送！你的包裹是给{name}的。"
+msgstr "Let's deliver together! Your parcel is for {name}."
+
+#: server/stories/maple_town.py
+msgid "你的已经送到了！等等好友吧。"
+msgstr "Yours has arrived! Wait for your friend."
 
 #: server/stories/maple_town.py
 msgid "包裹在你手上呢！去{name}吧。"
@@ -523,6 +531,10 @@ msgstr "The little robot got there first. It's waiting for you at the door."
 #: server/stories/maple_town.py
 msgid "小机器人把包裹捎过去了，还朝你挥了挥手。"
 msgstr "The little robot took the parcel along for you. It even waved."
+
+#: server/stories/maple_town.py
+msgid "两个包裹都送到了！"
+msgstr "Both parcels delivered!"
 
 #: server/stories/maple_town.py
 msgid "比小机器人先到！"

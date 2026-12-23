@@ -82,10 +82,10 @@ export function tapIf(id, ignorePress = false) {
 // Only data attributes change, so a redraw is completed in the next frame. Same order as padField:
 // each key goes to the first visible button in the list, and a button already taken gets no second
 // badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
-// Only Y accepts a friend's invitation and B declines, never A.
+// Only Y accepts a friend's invitation to a duel, never A; A joins what the friend is doing.
 const PAD_KEYS = [
-  ['A', ['reel', 'joinWild', 'primary', 'go', 'ok']],
-  ['B', ['declineTrip']],
+  ['A', ['reel', 'joinWild', 'joinTown', 'primary', 'go', 'ok']],
+  ['B', ['declineTrip', 'passTown']],
   ['X', ['reel', 'chip']],
   ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
@@ -133,8 +133,7 @@ function padField(p) {
   if (field.townActive()) {
     if (e.start && !field.townPlaying()) return void tapIf('fieldMenu')
     if (e.y && tapIf('acceptTrip')) return
-    const key = ['a','b','x','y'].find(key => e[key]) || (['left','right'].includes(p.nav) ? p.nav : '')
-    if (key) field.townTap(key)
+    for (const key of ['a','b','x','y','left','right']) if (e[key]) field.townTap(key)
     return
   }
   if (field.reelActive()) {
@@ -145,8 +144,8 @@ function padField(p) {
     }
     return
   }
-  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('primary') || tapIf('go') || tapIf('ok')
-  if (e.b) tapIf('declineTrip')
+  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('joinTown') || tapIf('primary') || tapIf('go') || tapIf('ok')
+  if (e.b) tapIf('declineTrip') || tapIf('passTown')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
   if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')

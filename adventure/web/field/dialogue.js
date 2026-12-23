@@ -64,7 +64,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
   const out=buttons.length<SLOTS.length?'x':'start'
   picks={box,buttons,joint,leave,out,inSheet,rows:buttons.map(b=>[b.textContent,b.dataset.difficulty]),
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
-    way:joint?tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
+    way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
   drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdRow,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
 }

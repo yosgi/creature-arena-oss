@@ -810,10 +810,6 @@ msgstr "The biggest one is wearing Old Woody's scarf."
 msgid "三只咩利羊挤到栅栏边，把脑袋往你手底下拱。"
 msgstr "The three Mareep crowd up to the fence and nudge their heads under your hand."
 
-#: server/stories/north_talks.py
-msgid "摸摸它"
-msgstr "Stroke them"
-
 #. said by 旁白
 #: server/stories/north_talks.py
 msgid "可可多拉趴在铁砧旁边，盯着你的口袋。"

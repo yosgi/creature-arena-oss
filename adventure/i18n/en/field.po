@@ -279,6 +279,14 @@ msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
 
 #: server/field/dialogue.py
+msgid "{name}，一起来玩「{title}」吧！"
+msgstr "{name}, let's play {title}!"
+
+#: server/field/dialogue.py
+msgid "一个人玩"
+msgstr "Play alone"
+
+#: server/field/dialogue.py
 msgid "有点困了。一起睡到早上八点吗？"
 msgstr "Getting sleepy. Shall we sleep until eight in the morning?"
 

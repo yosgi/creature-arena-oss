@@ -91,6 +91,10 @@ export function paintChoices(root, holds, names, hint) {
 // What to say under a decision of both.
 export function jointHint(joint, holds, names) {
   const [a, b] = [0, 1].map(seat => holds.find(h => h.seat === seat))
+  if (joint.host != null) {
+    const alone = holds.find(h => h.at === 1)
+    return alone ? tr('{name}想一个人玩', { name: names[joint.host] }) : tr('{name}在等{mate}，长按加入', { name: names[joint.host], mate: names[1 - joint.host] })
+  }
   return joint.chief != null ? tr('{name}赢了，这次{name}说了算', { name: names[joint.chief] })
     : joint.split && !a && !b ? tr('刚才没谈拢。再选得不一样，就比一场决定！')
     : !joint.here ? tr('等{name}过来，两个人一起决定', { name: joint.mate })

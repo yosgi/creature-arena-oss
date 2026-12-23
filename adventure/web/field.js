@@ -551,5 +551,5 @@ export function reelTap(key) { fishing.tap(key) }
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
-export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
+export const townShared=()=>townUi.sharedInfo(), townShare=on=>townUi.share(on)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)

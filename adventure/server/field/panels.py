@@ -6,7 +6,7 @@ elites and legends, and stories add to them through hooks (stories/episode.py).
 from battle.encounter import member
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ROOT, ability
-from field.dialogue import REST, WORD
+from field.dialogue import PLAY, REST, WORD
 from field.settle import SETTLE
 from field.together import HELP
 from i18n import say
@@ -24,6 +24,8 @@ class Panels:
         key, ticket = self.panel[i]
         if key == WORD:
             return self.word_panel(i, ticket)
+        if key == PLAY:
+            return self.asking_panel(ticket)
         if key == REST:
             return self.rest_panel(ticket)
         if key == SETTLE:

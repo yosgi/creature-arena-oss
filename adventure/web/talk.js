@@ -1,4 +1,4 @@
-import { COUCH_KEYS } from './pad.js'
+import { COUCH_KEYS, gamepads } from './pad.js'
 import { dress, hop } from './speakers.js'
 import { reveal, dim } from './reveal.js'
 import { caps, drawChoices, paintChoices } from './choices.js'
@@ -81,6 +81,11 @@ export function createTalk(press, seats = () => []) {
       drawn = spoke = told = ''
     },
     show(a, b) {
+      // With two controllers both seats read A / B, also before the second one was first pressed.
+      if (gamepads().filter(pad => pad?.connected).length > 1) {
+        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', leave: 'X', start: 'Start' }
+        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
+      }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
       const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, !!a.face, a.speaker])
       if (key === drawn) return

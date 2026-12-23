@@ -139,7 +139,7 @@ window.onkeydown = (e) => {
     if (e.repeat) return
     if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
-    else if (k !== 'f' && tapIf('joinWild')) return
+    else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }

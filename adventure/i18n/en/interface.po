@@ -92,6 +92,14 @@ msgid "恭喜！{oldName} 进化成了 {newName}！"
 msgstr "Congratulations! {oldName} evolved into {newName}!"
 
 #: web/choices.js
+msgid "{name}想一个人玩"
+msgstr "{name} wants to play alone"
+
+#: web/choices.js
+msgid "{name}在等{mate}，长按加入"
+msgstr "{name} is waiting for {mate}: hold to join"
+
+#: web/choices.js
 msgid "{name}赢了，这次{name}说了算"
 msgstr "{name} won, so {name} decides"
 
@@ -526,6 +534,10 @@ msgstr "Move down"
 #: web/field/crew.js
 msgid "关闭"
 msgstr "Close"
+
+#: web/field/dialogue.js
+msgid "先不玩了"
+msgstr "Not now"
 
 #: web/field/dialogue.js
 msgid "先商量一下"
@@ -2348,20 +2360,32 @@ msgid "同伴邀请你：{name}。离开小活动就能接受。"
 msgstr "Your friend invites you: {name}. Finish the game to accept."
 
 #: web/town_games.js
+msgid "离开？"
+msgstr "Leave?"
+
+#: web/town_games.js
 msgid "枫桥镇的小活动"
 msgstr "Games of Maple Bridge"
+
+#: web/town_games.js
+msgid "哎呀，{name}动了！再来——"
+msgstr "Oops, {name} moved! Once more..."
 
 #: web/town_games.js
 msgid "哎呀，动了动了！再来——"
 msgstr "Oops, someone moved! Once more..."
 
 #: web/town_games.js
-msgid "两个人都到啦"
-msgstr "You're both here"
-
-#: web/town_games.js
 msgid "{left} 秒后开始"
 msgstr "Starts in {left}s"
+
+#: web/town_games.js
+msgid "等好友摆好"
+msgstr "Waiting for your friend"
+
+#: web/town_games.js
+msgid "等好友打扮好"
+msgstr "Waiting for your friend to dress up"
 
 #: web/town_games.js
 msgid "跑完啦！"
@@ -2386,6 +2410,10 @@ msgstr "{name} started dancing. Call it!"
 #: web/town_games.js
 msgid "第 {lap} / {laps} 圈"
 msgstr "Lap {lap} / {laps}"
+
+#: web/town_games.js
+msgid "{name}在玩「{title}」"
+msgstr "{name} is playing {title}"
 
 #: web/town_games.js
 msgid "停站中"
@@ -2444,12 +2472,20 @@ msgid "小火车还有 {n} 秒"
 msgstr "Train in {n}s"
 
 #: web/town_games.js
-msgid "好友也走过来，就能一起玩"
-msgstr "If your friend comes over, you can play together"
+msgid "准备好了"
+msgstr "Ready"
+
+#: web/town_games.js
+msgid "已经喊{name}了，开始以后也能加入"
+msgstr "{name} has been called and can also join later"
 
 #: web/town_games.js
 msgid "套中了！"
 msgstr "Got it!"
+
+#: web/town_games.js
+msgid "踩中 {n} 下"
+msgstr "{n} {n|hit|hits}"
 
 #: web/town_games.js
 msgid "咚！"
@@ -2458,6 +2494,14 @@ msgstr "Boom!"
 #: web/town_games.js
 msgid "哒"
 msgstr "Tap"
+
+#: web/town_games.js
+msgid "早了一点"
+msgstr "A bit early"
+
+#: web/town_games.js
+msgid "晚了一点"
+msgstr "A bit late"
 
 #: web/town_games.js
 msgid "先听"
@@ -2472,6 +2516,14 @@ msgid "一"
 msgstr "1"
 
 #: web/town_games.js
+msgid "再高一点……"
+msgstr "A bit higher..."
+
+#: web/town_games.js
+msgid "咦？"
+msgstr "Hm?"
+
+#: web/town_games.js
 msgid "最高处！"
 msgstr "The very top!"
 
@@ -2480,8 +2532,12 @@ msgid "准备好了！"
 msgstr "Ready!"
 
 #: web/town_games.js
-msgid "准备好了"
-msgstr "Ready"
+msgid "红"
+msgstr "Red"
+
+#: web/town_games.js
+msgid "蓝"
+msgstr "Blue"
 
 #: web/town_games.js
 msgid "吃掉了"
@@ -2490,6 +2546,14 @@ msgstr "Eaten"
 #: web/town_games.js
 msgid "分好 {good} / {total}"
 msgstr "Sorted {good} / {total}"
+
+#: web/town_games.js
+msgid "一起！"
+msgstr "Together!"
+
+#: web/town_games.js
+msgid "摸了 {n} 下"
+msgstr "Stroked {n} {n|time|times}"
 
 #: web/town_games.js
 msgid "伙伴体检卡"

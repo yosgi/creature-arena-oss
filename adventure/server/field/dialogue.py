@@ -15,7 +15,8 @@ HOLD = 1.1  # seconds both hold a choice that concerns both (web/choices.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
 # Choices the two trainers make together, by panel: the stories add theirs.
-JOINT = {REST: ('sleep', 'awake')}
+PLAY = 'play_together'  # one wants to play a small game: together, or alone?
+JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 
 
 class Dialogue:
@@ -31,6 +32,7 @@ class Dialogue:
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
         self.agreed = False  # while a decision of both is carried out
         self.resting = None  # the hour asked for
+        self.asking = None  # a small game offered: (seat, title, start)
         self.words = [[], []]  # scenes that wait until the trainer is free
 
     # ---- Scenes without a place ----
@@ -172,6 +174,10 @@ class Dialogue:
             if action == 'dismiss':
                 self.hush(i)
             return True
+        if self.panel[i][0] == PLAY:
+            if action == 'dismiss':
+                self.drop_asking()
+            return True
         host = self.listen[i]
         if host is not None and self.panel[i] == self.mirror[i]:
             if action == 'dismiss':
@@ -210,6 +216,7 @@ class Dialogue:
         there = self.panel[1-i]
         chief = self.chief(self.panel[i][0])
         return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief,
+                    host=self.asking[0] if self.asking and self.panel[i][0] == PLAY else None,
                     split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
                     here=bool(there and there[0] == self.panel[i][0]))
 
@@ -218,7 +225,10 @@ class Dialogue:
         return self.decider[1] if self.decider and self.decider[0] == key else None
 
     def pledge_view(self):
-        return [p and [p[1], round(self.now-p[2], 2)] for p in self.pledges]
+        rows = [p and [p[1], round(self.now-p[2], 2)] for p in self.pledges]
+        if self.asking and rows[self.asking[0]] is None:
+            rows[self.asking[0]] = ['join', HOLD]  # who asked is waiting for the friend
+        return rows
 
     def pledge(self, i, value):
         """This trainer holds a choice ([ticket, cmd]) or lets go ([ticket, None])."""
@@ -241,6 +251,8 @@ class Dialogue:
             if p and (not self.panel[i] or self.panel[i][1] != p[0] or self.now-p[3] > FRESH
                       or not self.joint(i)):
                 self.pledges[i] = None
+        if self.asking:
+            return self.tick_asking()
         for i, p in enumerate(self.pledges):
             if p and self.chief(self.panel[i][0]) == i and self.now-p[2] >= HOLD:
                 return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
@@ -282,6 +294,53 @@ class Dialogue:
             self.changes[seat] += 1
         self.offered[i] = self.offered[j] = self.ticket
         return True
+
+    # ---- A small game: together or alone? ----
+    def ask_together(self, i, title, start):
+        """Ask the friend to play along. Who asks waits for them; either can say that it will be
+        played alone. start(joined) begins the game. False when the friend cannot answer now.
+        """
+        j = self.company(i)
+        if j is None or self.panel[i] or not self.can_listen(j, i):
+            return False
+        self.asking = (i, title, start)
+        self.ticket += 1
+        for seat in (i, j):
+            self.stop(seat)
+            self.panel[seat] = (PLAY, self.ticket)
+            self.offered[seat] = self.ticket
+            self.changes[seat] += 1
+        return True
+
+    def asking_panel(self, ticket):
+        i, title, _ = self.asking
+        me = self.partner_name(1-i)
+        return self.story_panel(dict(
+            ticket=ticket, id=PLAY, title=me, form='', level=0,
+            text=self.tide_lines(((me, say('{name}，一起来玩「{title}」吧！', name=self.partner_name(i), title=title)),)),
+            buttons=[['join', '一起玩'], ['alone', '一个人玩']]))
+
+    def tick_asking(self):
+        host = self.asking[0]
+        if any(not p or p[0] != PLAY for p in self.panel) or any(self.offline):
+            start = self.asking[2]
+            alone = self.panel[host] and self.panel[host][0] == PLAY
+            self.drop_asking()
+            if alone and not self.offline[host]:
+                start(False)
+            return
+        for i, p in enumerate(self.pledges):
+            if p and self.now-p[2] >= HOLD and (p[1] == 'alone' or i != host):
+                start = self.asking[2]
+                self.drop_asking()
+                return start(p[1] == 'join')
+
+    def drop_asking(self):
+        self.asking, self.pledges = None, [None, None]
+        for i, panel in enumerate(self.panel):
+            if panel and panel[0] == PLAY:
+                self.panel[i] = None
+                self.changes[i] += 1
 
     def rest_panel(self, ticket):
         text = '有点困了。一起睡到早上八点吗？' if self.resting == 8 else '一起歇到晚上八点吗？'
