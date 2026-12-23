@@ -16,13 +16,13 @@ This file records where every asset comes from. Licence terms are summarised in 
 | `ui/expedition/` | Two menu badges | Project owner's earlier game, with Kenney CC0 glyphs | Project / CC0 |
 | `pokemon/<original creature>/` | 55 original creatures, listed below | Project original | Project |
 | `../docs/art/*.png` | Contact sheets of the original creatures | Written by the same generators | Project |
-| `../tools/prologue/web/world-houses.png`, `world-landscape.png` | Buildings and landscape for the story adventure | Generated with OpenAI Codex by the project owner, added 2026-12-19 | Project, AI-generated |
+| `../adventure/web/world-houses.png`, `world-landscape.png` | Buildings and landscape for the story adventure | Generated with OpenAI Codex by the project owner, added 2026-12-19 | Project, AI-generated |
 
-Trainers, buildings, props and creatures' accessories in the story adventure that are not listed here are drawn by code in `tools/prologue/web/*.js`.
+Trainers, buildings, props and creatures' accessories in the story adventure that are not listed here are drawn by code in `adventure/web/*.js`.
 
 ## Original creatures
 
-Each species is rendered from ellipsoid parts by a script in `tools/prologue/art_gen`. The scripts read frame counts and durations from the `AnimData.xml` of an existing species, and do not read any existing sprite image. Running all five generators reproduces the committed files exactly.
+Each species is rendered from ellipsoid parts by a script in `adventure/tools/art_gen`. The scripts read frame counts and durations from the `AnimData.xml` of an existing species, and do not read any existing sprite image. Running all five generators reproduces the committed files exactly.
 
 | Generator | Count | Species |
 | --- | --- | --- |

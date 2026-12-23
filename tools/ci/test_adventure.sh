@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run the story adventure's Python and browser-module tests.
+#
+# Usage: tools/ci/test_adventure.sh [test_module ...]
+# Each module runs in its own process, TEST_JOBS at a time (default: half the CPUs).
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../adventure" || exit 1
+
+cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+jobs=${TEST_JOBS:-$(( cpus > 1 ? cpus / 2 : 1 ))}
+export PYTHONPATH="$PWD/server:$PWD/tests:$PWD/tools${PYTHONPATH:+:$PYTHONPATH}"
+logs=$(mktemp -d "${TMPDIR:-/tmp}/adventure-tests.XXXXXX")
+export logs
+
+run_module() {
+  if python3 -m unittest "$1" > "$logs/$1.log" 2>&1; then
+    echo "PASS $1 ($(sed -n 's/^Ran \([0-9]*\) test.*/\1/p' "$logs/$1.log"))"
+  else
+    echo "FAIL $1"
+    tail -n 40 "$logs/$1.log" >&2
+    touch "$logs/failed"
+  fi
+}
+export -f run_module
+
+if [[ $# -gt 0 ]]; then
+  modules=("$@")
+else
+  modules=()
+  for file in tests/test_*.py; do modules+=("$(basename "$file" .py)"); done
+fi
+printf '%s\n' "${modules[@]}" | xargs -P "$jobs" -I{} bash -c 'run_module "$1"' _ {}
+
+node tests/ceremony_test.mjs > "$logs/ceremony.log" 2>&1 && echo "PASS ceremony_test" || {
+  echo "FAIL ceremony_test"; tail -n 20 "$logs/ceremony.log" >&2; touch "$logs/failed"
+}
+echo "Ran $(cat "$logs"/*.log | awk '/^Ran /{n+=$2} END{print n+0}') Python tests. Logs: $logs"
+[[ ! -e "$logs/failed" ]]

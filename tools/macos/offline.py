@@ -56,16 +56,15 @@ subprocess.run(['codesign', '--force', '--sign', '-', runtime / 'bin/Godot'], ch
 for folder in ('data', 'server', 'scripts'):
     shutil.copytree(root / folder, game / folder, ignore=shutil.ignore_patterns('__pycache__'))
 copy(root / 'project.godot', game / 'project.godot')
-source = root / 'tools/prologue'
-sys.path.insert(0, str(source))
+source = root / 'adventure'
+sys.path.insert(0, str(source / 'server'))
 from resources import FILES
 for path in set(FILES.values()):
     copy(path, game / path.relative_to(root))
-for glob in ('*.py', '*.json', 'referee.gd'):
+for glob in ('server/*.py', 'data/*.json', 'battle/referee.gd'):
     for path in source.glob(glob):
-        if not path.name.startswith('test_'):
-            copy(path, game / path.relative_to(root))
+        copy(path, game / path.relative_to(root))
 for path in (root / 'assets/pokemon').glob('*/AnimData.xml'):
     copy(path, game / path.relative_to(root))
-copy(root / 'tools/macos/local_server.py', game / 'tools/prologue/local_server.py')
+copy(root / 'tools/macos/local_server.py', game / 'adventure/server/local_server.py')
 (game / '.deploy_commit').write_text(subprocess.check_output(['git','rev-parse','HEAD'], text=True))

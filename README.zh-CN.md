@@ -47,12 +47,12 @@ godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
 **剧情冒险**
 
 ```sh
-python3 -m pip install -r tools/prologue/requirements.txt
-bash tools/prologue/build_battle.sh
-python3 tools/prologue/server.py
+python3 -m pip install -r adventure/requirements.txt
+bash adventure/build_battle.sh
+python3 adventure/server/server.py
 ```
 
-打开 `http://127.0.0.1:8867/`。操作方式和局域网联机见[冒险说明](tools/prologue/README.md)。
+打开 `http://127.0.0.1:8867/`。操作方式和局域网联机见[冒险说明](adventure/README.md)。
 
 **macOS 应用。** `bash tools/macos/build.sh` 把两部分打包成一个本地应用，见[说明](tools/macos/README.md)。
 
@@ -76,8 +76,8 @@ python3 tools/prologue/server.py
 ```sh
 godot --headless --path . -s res://tests/run_all.gd    # 依次运行
 tools/ci/run_tests.sh                                  # CI 使用的并行方式
-(cd tools/prologue && python3 -m unittest)             # 剧情冒险
-node tools/prologue/ceremony_test.mjs
+tools/ci/test_adventure.sh             # 剧情冒险
+node adventure/tests/ceremony_test.mjs
 python3 tools/cloudflare/test_package.py               # 网页打包
 ```
 
@@ -91,7 +91,7 @@ python3 tools/cloudflare/test_package.py               # 网页打包
 | `server/` | 无界面房间服务端 |
 | `data/` | 数值、图鉴、招式、翻译 |
 | `tests/` | Godot 无界面测试 |
-| `tools/prologue/` | 剧情冒险：Python 服务端、`web/` 客户端、`art_gen/` 原创伙伴生成脚本 |
+| `adventure/` | 剧情冒险：Python 服务端、`web/` 客户端、`art_gen/` 原创伙伴生成脚本 |
 | `tools/cloudflare/` | 静态网页打包和招式图鉴页面 |
 | `tools/macos/` | macOS 应用 |
 | `assets/`、`asset_library/` | 游戏素材和 CC0 原始素材包 |

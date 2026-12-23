@@ -1193,6 +1193,6 @@
   },
   "sources": {
     "species": "docs/content_expansion_plan.md §3 M5",
-    "sprites": "tools/prologue/art_gen/chapter5.py"
+    "sprites": "adventure/tools/art_gen/chapter5.py"
   }
 }

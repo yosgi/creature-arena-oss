@@ -27,7 +27,7 @@ URL = re.compile(r"(https|ssh|file)://\S+|git@[^\s:]+:\S+")
 def is_original(folder):
     """Original creatures are tracked in this repository and must not be replaced."""
     credits = folder / "credits.txt"
-    return credits.is_file() and "tools/prologue/art_gen/" in credits.read_text(encoding="utf-8")
+    return credits.is_file() and "adventure/tools/art_gen/" in credits.read_text(encoding="utf-8")
 
 
 def install(source, target=TARGET):

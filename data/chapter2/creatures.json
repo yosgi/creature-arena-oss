@@ -932,6 +932,6 @@
   },
   "sources": {
     "species": "docs/content_expansion_plan.md §3 M2",
-    "sprites": "tools/prologue/art_gen/chapter2.py"
+    "sprites": "adventure/tools/art_gen/chapter2.py"
   }
 }

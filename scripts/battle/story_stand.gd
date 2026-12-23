@@ -1,7 +1,7 @@
 extends RefCounted
 
 # 剧情战「撑住，等援军」：对面打不倒，我方越打越吃力，援军赶到后一起把它逼退。
-# 只有冒险的裁判（tools/prologue/referee.gd）在 spec.stand 存在时才挂到 sim.story；其余模式 sim.story 恒为 null，
+# 只有冒险的裁判（adventure/battle/referee.gd）在 spec.stand 存在时才挂到 sim.story；其余模式 sim.story 恒为 null，
 # 所有挂钩都先判 null，行为逐位不变。时间只用 sim.elapsed（由调用方的 delta 推进），不读系统时钟。
 #
 # 四个阶段（phase）：

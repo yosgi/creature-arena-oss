@@ -74,7 +74,7 @@ final class Adventure: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
             .appendingPathComponent("Rumblefield/Adventure")
         window.title = "潮汐镇 · 正在启动本机冒险"
         server.executableURL = root.appendingPathComponent("runtime/bin/python3.11")
-        server.arguments = ["-E", "-s", "-B", root.appendingPathComponent("game/tools/prologue/local_server.py").path, String(local.port!)]
+        server.arguments = ["-E", "-s", "-B", root.appendingPathComponent("game/adventure/server/local_server.py").path, String(local.port!)]
         server.environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin",
                               "PROLOGUE_GODOT": root.appendingPathComponent("runtime/bin/Godot").path,
                               "PROLOGUE_DATA": data.path, "LANG":"en_US.UTF-8"]

@@ -1,1 +1,1 @@
-本形态为项目原创，由 tools/prologue/art_gen/chapter4.py 程序化生成（帧数与时长参照 vulpix 的 AnimData）。
+本形态为项目原创，由 adventure/tools/art_gen/chapter4.py 程序化生成（帧数与时长参照 vulpix 的 AnimData）。

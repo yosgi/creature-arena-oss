@@ -6,7 +6,7 @@
 
 ## 构建
 
-在 Mac 上准备项目所用的 Godot 4.7.2、同版本的 macOS 和 Web 导出模板、Apple Command Line Tools、Python.org 的 macOS 通用 Python 3.11（OpenSSL 1.1）。构建解释器需要安装 tools/prologue/requirements.txt 中的 aiohttp。用仓库根目录下的命令生成包。
+在 Mac 上准备项目所用的 Godot 4.7.2、同版本的 macOS 和 Web 导出模板、Apple Command Line Tools、Python.org 的 macOS 通用 Python 3.11（OpenSSL 1.1）。构建解释器需要安装 adventure/requirements.txt 中的 aiohttp。用仓库根目录下的命令生成包。
 
 ```sh
 bash tools/macos/build.sh

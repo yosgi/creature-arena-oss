@@ -1,0 +1,416 @@
+"""重做过的道馆：房间走得通、机关一个人和两个人都解得开、提示、学员放行、馆主登场、存档。"""
+import gzip
+import json
+import subprocess
+import tempfile
+import unittest
+from collections import deque
+from pathlib import Path
+
+import gyms
+import saves
+from gym_plans import PLANS, cells
+from journey import GYM_STAFF, SPOTS
+from regions import FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route
+from wild import Field
+
+ROOMS = {'tide':'room.tide_gym','wind':'room.wind_gym','maple':'room.maple_gym'}
+DT = .05
+
+
+def field(leader, solo=True):
+    f = Field([dict(partner=0,name='甲'),dict(partner=1,name='乙')],solo,seed=5)
+    f.grace = [1e9,1e9]
+    plan = PLANS[ROOMS[leader]]
+    for i,p in enumerate(f.players):
+        p.update(region=Z(ROOMS[leader]),pos=center(plan['door']+(0 if solo else i),plan['entry']))
+    f.tick(DT)
+    return f, f.gym_room(0)
+
+
+def run(f, seconds, until=None):
+    for _ in range(int(seconds/DT)):
+        f.tick(DT)
+        if until and until():
+            return True
+    return not until
+
+
+def use(test, f, i, n):
+    """走过去、动手。"""
+    f.act(i,'gym',dict(use=n))
+    run(f,20,lambda: not f.walk_to[i] and not f.paths[i])
+
+
+def go(f, i, x, y, seconds=20):
+    f.act(i,'move',center(x,y))
+    return run(f,seconds,lambda: cell(f.players[i]['pos']) == (x,y))
+
+
+class Rooms(unittest.TestCase):
+    def test_every_part_of_the_room_connects_once_open(self):
+        for leader,rid in ROOMS.items():
+            with self.subTest(gym=leader):
+                z, plan = Z(rid), PLANS[rid]
+                start = (plan['door'],plan['entry'])
+                seen, todo = {start}, deque([start])
+                while todo:
+                    for p in neighbours(*todo.popleft()):
+                        if p not in seen and clear(center(*p),z):
+                            seen.add(p); todo.append(p)
+                floor = {(x,y) for y,row in enumerate(MAPS[z]['rows']) for x,k in enumerate(row)
+                         if k in '.=+,'}-{(GATES[z][0]['x'],GATES[z][0]['y'])}
+                self.assertEqual(set(),floor-seen)
+                for name,x,y,w,h,_ in FURNITURE[z-OUTDOORS]:
+                    self.assertTrue(any(p in seen for a in range(x,x+w) for b in range(y,y+h) for p in neighbours(a,b)),name)
+                x,y = MAPS[z]['inspect']
+                self.assertIn((x,y+1),seen)
+                for key,s in GYM_STAFF.items():
+                    if s['leader'] == leader: self.assertIn((s['x'],s['y']),seen,key)
+
+    def test_locked_room_keeps_the_leader_out_of_reach(self):
+        for leader in ROOMS:
+            with self.subTest(gym=leader):
+                f, room = field(leader)
+                s = SPOTS[leader]
+                self.assertFalse(route(f.players[0]['pos'],center(s['x'],s['y']+1),room.z,travel=True,blocked=f.walls(0,room.z)))
+                f.seen[0][leader] = '胜利'
+                self.assertTrue(route(f.players[0]['pos'],center(s['x'],s['y']+1),room.z,travel=True,blocked=f.walls(0,room.z)))
+
+    def test_tide_gym_has_its_own_building(self):
+        door = next(g for g in GATES[TOWN] if g['to'] == Z('room.tide_gym'))
+        self.assertTrue(route(center(32,24),center(door['x'],door['y']),TOWN,travel=True))
+        for key in ('tide','tide_rematch'):
+            self.assertEqual((Z('room.tide_gym'),11,4),tuple(SPOTS[key][k] for k in 'zxy'))
+
+    def test_views_are_plain_json(self):
+        for leader in ROOMS:
+            f, _ = field(leader)
+            view = json.loads(json.dumps(f.view(0),ensure_ascii=False))
+            self.assertEqual(leader,view['gym']['id'])
+        f.players[0]['region'] = TOWN
+        self.assertIsNone(f.gym_scene(0))
+
+
+class TideGym(unittest.TestCase):
+    def test_solo_crosses_with_the_partner_on_the_wheel(self):
+        f, room = field('tide')
+        use(self,f,0,0)
+        self.assertEqual('mate',room.wheels[0][0])
+        self.assertTrue(run(f,3,lambda: room.low))
+        self.assertTrue(go(f,0,8,12))
+        self.assertTrue(run(f,30,lambda: not room.low))
+        self.assertFalse(room.open)
+        self.assertTrue(go(f,0,13,6))
+        run(f,.2)
+        self.assertTrue(room.open)
+        # 先看清「路开了」，馆主再登场。
+        self.assertEqual('away',room.stage['state'])
+        run(f,2)
+        self.assertEqual('enter',room.stage['state'])
+        self.assertEqual(0,room.fails)
+        # 同伴自己跟得上来。
+        self.assertTrue(run(f,20,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
+
+    def test_nobody_waits_on_the_island_for_the_water(self):
+        """都到了小岛，岸边的水车立刻松手；还有人没过来就继续扶着。"""
+        f, room = field('tide')
+        use(self,f,0,0)
+        self.assertTrue(run(f,3,lambda: room.low))
+        f.players[0]['pos'], f.players[1]['pos'] = center(9,12), center(8,16)
+        run(f,.3)
+        self.assertEqual('mate',room.wheels[0][0])
+        f.players[1]['pos'] = center(8,12)
+        run(f,.3)
+        self.assertIsNone(room.wheels[0])
+        self.assertTrue(run(f,2,lambda: not room.low))
+        self.assertEqual(0,room.fails)
+
+    def test_a_closed_way_says_why(self):
+        f, room = field('tide')
+        f.players[0]['pos'] = center(8,18)
+        run(f,.6)
+        self.assertNotIn('石头路还在水下',str(f.notices[0]))
+        run(f,1)
+        self.assertIn('石头路还在水下',str(f.notices[0]))
+        use(self,f,0,0)
+        self.assertTrue(run(f,3,lambda: room.low))
+        room.wheels[1] = ('mate',f.now,0)
+        f.players[0]['pos'] = center(12,11)     # 木筏在 13、14 列，旁边一格不算
+        run(f,1.6)
+        self.assertNotIn('木筏还搁在沙地上',str(f.notices[0]))
+        f.players[0]['pos'] = center(14,11)
+        run(f,1.6)
+        self.assertIn('木筏还搁在沙地上',str(f.notices[0]))
+
+    def test_two_players_take_turns(self):
+        f, room = field('tide',solo=False)
+        use(self,f,0,0)
+        self.assertEqual(('seat',0),room.wheels[0])
+        run(f,2)
+        self.assertTrue(go(f,1,8,12))
+        use(self,f,1,1)
+        self.assertEqual(('seat',1),room.wheels[1])
+        self.assertTrue(go(f,0,8,12))       # 甲松手走开，乙扶着小岛上的水车
+        self.assertEqual(0,room.fails)
+        self.assertTrue(go(f,1,13,11))
+        self.assertTrue(run(f,5,lambda: not room.low))
+        self.assertTrue(go(f,1,13,6))
+        run(f,.2)
+        self.assertTrue(room.open)
+
+    def test_second_press_hands_the_wheel_to_the_partner(self):
+        f, room = field('tide',solo=False)
+        use(self,f,0,0)
+        use(self,f,0,0)
+        self.assertEqual('mate',room.wheels[0][0])
+
+    def test_rising_water_washes_you_back_and_the_third_time_brings_a_hint(self):
+        f, room = field('tide')
+        for n in range(3):
+            room.low, room.wheels, room.turning = True, [None,None], None
+            f.players[0]['pos'] = center(8,15)
+            f.players[1]['pos'] = center(11,20)
+            run(f,2)
+            self.assertIn(cell(f.players[0]['pos']),((8,18),(8,13)))
+        self.assertEqual(3,room.fails)
+        self.assertEqual('gym_staff:tide:0',room.said['key'])
+
+    def test_a_disconnected_friend_lets_go(self):
+        f, room = field('tide',solo=False)
+        use(self,f,0,0)
+        f.offline[0] = True
+        run(f,.2)
+        self.assertEqual([None,None],room.wheels)
+
+
+class WindGym(unittest.TestCase):
+    def test_field_is_fair(self):
+        f, room = field('wind')
+        seen, todo, muds = {room.start}, deque([room.start]), set()
+        while todo:
+            p = todo.popleft()
+            self.assertTrue(p == room.goal or room.path(p),p)
+            for way in room.DIRS:
+                q,end = room.slide(p,way)
+                if end == 'mud': muds.add(q)
+                elif q not in seen:
+                    seen.add(q)
+                    if end != 'goal': todo.append(q)
+        self.assertEqual(5,len(room.path(room.start)))
+        self.assertEqual(set(cells(room.rows,'m')),muds)
+
+    def ride(self, f, room, seat):
+        for way in room.path(room.at):
+            f.act(seat,'axis',list(room.DIRS[way]))
+            self.assertTrue(run(f,1,lambda: room.run is not None),way)
+            run(f,4,lambda: room.run is None)
+        self.assertTrue(room.open)
+
+    def test_solo_rides_while_the_partner_turns_the_vane(self):
+        f, room = field('wind')
+        use(self,f,0,0)
+        self.assertEqual('sled',room.held(0))
+        self.ride(f,room,0)
+        self.assertEqual((14,7),cell(f.players[0]['pos']))
+        self.assertTrue(go(f,0,12,6))
+        self.assertTrue(run(f,30,lambda: f.players[1]['pos'][1] < center(0,8)[1]))
+
+    def test_friend_turns_the_vane(self):
+        f, room = field('wind',solo=False)
+        use(self,f,0,0)
+        use(self,f,1,1)
+        self.assertEqual(['sled','vane'],[room.held(0),room.held(1)])
+        f.act(0,'axis',[1,0])
+        run(f,1)
+        self.assertEqual('right',room.wish[0])
+        self.assertIsNone(room.run)
+        self.ride(f,room,1)
+        self.assertEqual('',room.held(1))
+
+    def test_partner_steps_in_when_nobody_turns(self):
+        f, room = field('wind',solo=False)
+        use(self,f,0,0)
+        f.act(0,'axis',[0,-1])
+        self.assertTrue(run(f,6,lambda: room.run is not None))
+
+    def test_mud_pulls_the_sled_back(self):
+        f, room = field('wind')
+        use(self,f,0,0)
+        room.at = next(p for p in ((x,y) for y in range(8,16) for x in range(4,19)) if room.rows[p[1]][p[0]] == 'h'
+                       and any(room.slide(p,w)[1] == 'mud' for w in room.DIRS))
+        way = next(w for w in room.DIRS if room.slide(room.at,w)[1] == 'mud')
+        f.act(0,'axis',list(room.DIRS[way]))
+        run(f,5,lambda: room.fails)
+        self.assertEqual((1,room.start,0),(room.fails,room.at,room.rider))
+
+    def test_leaving_or_disconnecting_resets_the_sled(self):
+        f, room = field('wind',solo=False)
+        use(self,f,0,0)
+        f.act(0,'gym','leave')
+        self.assertEqual((6,16),cell(f.players[0]['pos']))
+        use(self,f,0,0)
+        f.offline[0] = True
+        run(f,.2)
+        self.assertIsNone(room.rider)
+        self.assertEqual(room.start,room.at)
+
+
+class MapleGym(unittest.TestCase):
+    def test_solo_cuts_and_the_partner_packs(self):
+        f, room = field('maple')
+        for _ in range(8):
+            if room.open: break
+            run(f,2.2)
+            if room.wanted(): use(self,f,0,room.FOODS.index(room.wanted()[0]))
+            before = len(room.box),room.round
+            run(f,14,lambda: (len(room.box),room.round) != before)
+        self.assertTrue(room.open)
+        self.assertEqual(0,room.fails)
+        self.assertTrue(go(f,0,12,7,30))
+
+    def test_solo_can_pack_while_the_partner_cuts(self):
+        f, room = field('maple')
+        go(f,0,19,14)
+        for _ in range(3000):
+            f.tick(DT)
+            if room.open: break
+            if any(m['kind'] in room.wanted() and abs(room.x(m)-19) < .6 for m in room.belt):
+                f.act(0,'gym',dict(use=4))
+        self.assertTrue(room.open)
+
+    def test_two_players_and_a_wrong_item(self):
+        f, room = field('maple',solo=False)
+        go(f,1,19,14)
+        room.menu = ['rice','egg']
+        room.box = ['rice']
+        room.put('leaf',19)
+        f.act(1,'gym',dict(use=4))
+        self.assertEqual(([],1,'spill'),(room.box,room.fails,room.last[1]))
+        self.assertEqual('',room.helper())
+        room.missed = 2
+        go(f,1,16,16)
+        self.assertEqual('pack',room.helper())
+
+    def test_idle_players_get_a_hint(self):
+        f, room = field('maple')
+        room.progress = f.now-gyms.IDLE_HINT
+        run(f,.2)
+        self.assertEqual(1,room.hints)
+
+
+class Staff(unittest.TestCase):
+    def test_apprentice_waits_to_be_spoken_to(self):
+        for leader in ROOMS:
+            with self.subTest(gym=leader):
+                f, room = field(leader)
+                key = f'gym_staff:{leader}:0'
+                run(f,2)
+                f.players[0]['pos'] = center(GYM_STAFF[key]['x'],GYM_STAFF[key]['y']+1)
+                run(f,2)
+                self.assertIsNone(f.staff_approach[0])
+                f.act(0,'gym',dict(talk=key))
+                point = f.view(0)['trip']['point']
+                self.assertEqual(['hint','fight'],[b[0] for b in point['buttons']])
+                f.act(0,'resolve',[point['ticket'],'hint'])
+                self.assertEqual(room.hint(),room.said['text'])
+                self.assertEqual([],f.gym_staff_remaining(0,leader))
+
+    def test_beating_the_apprentice_opens_the_way(self):
+        f, room = field('wind')
+        f.begin_trial(0,'gym_staff:wind:0',False)
+        f.finish(0,'A')
+        f.close_result(0)
+        self.assertTrue(room.open)
+
+    def test_leader_reacts_after_the_result_is_closed(self):
+        for outcome,state in (('A','lost'),('B','won')):
+            f, room = field('tide')
+            f.gym_after[0] = ('tide','lost' if outcome == 'A' else 'won')
+            f.results[0] = dict(kind='wildResult')
+            f.act(0,'ok',None)
+            self.assertEqual(state,room.stage['state'])
+            self.assertTrue(room.stage['line'])
+
+
+class Saving(unittest.TestCase):
+    def test_old_saves_and_half_done_puzzles_start_at_the_door(self):
+        from test_saves import room as open_room, restored
+        for leader,rid in ROOMS.items():
+            plan = PLANS[rid]
+            door = center(plan['door'],plan['entry'])
+            for old in (True,False):
+                with self.subTest(gym=leader,old=old), tempfile.TemporaryDirectory() as folder:
+                    r = open_room(folder)
+                    r.game.field.players[0].update(region=Z(rid),pos=center(12,5))
+                    v = saves.snapshot(r)
+                    if old:
+                        v['gymLayout'] = 1
+                    r.path.write_bytes(gzip.compress(json.dumps(v,ensure_ascii=False).encode()))
+                    g = restored(r.path).game.field
+                    self.assertEqual(door,list(g.players[0]['pos']))
+                    # 打通过的馆记得住，站在台前存的档还在台前。
+                    g.flags[gyms.OPEN+leader] = '开着'
+                    g.players[0]['pos'] = center(12,4)
+                    r.game.field = g
+                    r.path.write_bytes(gzip.compress(json.dumps(saves.snapshot(r),ensure_ascii=False).encode()))
+                    again = restored(r.path).game.field
+                    self.assertTrue(again.gym_opened(leader))
+                    self.assertEqual(center(12,4),list(again.players[0]['pos']))
+
+
+class Drawing(unittest.TestCase):
+    """web/gyms.js 用假画布把每座馆的外观、房间、机关和馆主的各种状态都画一遍：不报错，不画出 NaN。"""
+
+    def test_every_state_draws(self):
+        scenes = []
+        for leader,rid in ROOMS.items():
+            for opened in (False,True):
+                f, room = field(leader)
+                f.act(0,'gym',dict(use=0))
+                run(f,4)
+                if opened: room.unlock('开了')
+                room.tip()
+                for state in ('away','enter','idle','won','lost'):
+                    room.act_out(state,'你好呀，今天也要一起加油哦！')
+                    for _ in range(3):
+                        f.tick(DT)
+                        scenes.append(dict(room=rid,s=dict(players=f.players,scene=f.view(0))))
+        maps = {rid:MAPS[Z(rid)] for rid in ROOMS.values()}
+        code = """
+import * as g from '%s'
+import fs from 'fs'
+const {maps, scenes} = JSON.parse(fs.readFileSync(0, 'utf8'))
+let calls = 0
+const check = a => { calls++; for (const n of a) if (typeof n === 'number' && !Number.isFinite(n)) throw Error('NaN') }
+const c = new Proxy({measureText: () => ({width: 9})}, {get: (o, k) => o[k] ?? ((...a) => check(a)), set: (o, k, v) => { if (typeof v === 'number') check([v]); return true }})
+const art = {rnd: n => Math.abs(Math.sin(n)) %% 1, imgs: new Proxy({}, {get: () => ({bounds: {width: 20, height: 24}})}), bake: (w, h, f) => { f(c); return {} }}
+for (const k of ['rect', 'oval', 'line', 'glow', 'hero', 'sprite']) art[k] = (...a) => check(a)
+const ids = new Proxy({}, {get: (o, k) => k}), view = {x: 0, y: 0, w: 700, h: 700}, beeps = []
+for (const k of ['gym_tide', 'gym_wind', 'gym_maple']) { if (!g.facade(art, c, k)) throw Error(k); g.breathe(art, c, k, 100, 100, 1.5) }
+if (g.facade(art, c, 'gym_fog')) throw Error('not ours')
+let t = 1, words = 0
+const R = {}
+for (const [id, map] of Object.entries(maps)) { R[id] = {map, z: id}; R[id].roomImage = g.interior(art, id, map, R[id]); g.lights(map).forEach(l => check([l.x, l.y, l.r])) }
+for (const {room, s} of scenes) {
+  const objects = [], pos = s.players.map(p => p.pos); t += .2
+  g.ground(art, c, R[room], s.scene, view, t)
+  const talk = g.draw(art, art, c, objects, R[room], s, view, pos, 0, t, ids)
+  objects.forEach(([y, draw]) => { check([y]); draw() })
+  if (talk) { words++; talk() }
+  g.offers(s.scene, pos[0]).forEach(o => check(o)); g.tapped(s.scene, 100, 100); g.update(s.scene, (...a) => beeps.push(a[0]))
+}
+if (!words) throw Error('nobody speaks')
+console.log(JSON.stringify([calls, beeps.every(b => typeof b === 'string'), new Set(beeps).size]))
+""" % (Path(__file__).parents[1]/'web/gyms.js').as_uri()
+        out = subprocess.run(['node','--input-type=module','-e',code],input=json.dumps(dict(maps=maps,scenes=scenes),default=str),
+                             capture_output=True,text=True)
+        self.assertEqual(0,out.returncode,out.stderr[-1500:])
+        calls, named, kinds = json.loads(out.stdout)
+        self.assertGreater(calls,5000)
+        self.assertTrue(named)
+        self.assertGreater(kinds,3)
+
+
+if __name__ == '__main__':
+    unittest.main()

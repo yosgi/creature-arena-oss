@@ -1,9 +1,9 @@
 # 内容扩展计划 · 第一部《约好了，在顶峰见》
 
-> **2026-12-22：这里写的第一章到终章的剧情已经作废，不要再当依据。** 现在的剧情只看 `tools/prologue/STORY.md` 和同目录的 `story_*.md`。宝可梦名单、地图和道馆数据仍可参考。
+> **2026-12-22：这里写的第一章到终章的剧情已经作废，不要再当依据。** 现在的剧情只看 `adventure/docs/STORY.md` 和同目录的 `story_*.md`。宝可梦名单、地图和道馆数据仍可参考。
 
 - **状态**　草案，2026-12-17。只做规划，不改代码。
-- **依据**　[剧情提纲](../tools/prologue/STORY.md)（含剧透）、[开放世界冒险设计](open_world_adventure.md)（第一至十三轮）、数值复核、[双人冒险说明](../tools/prologue/README.md)，以及 `tools/prologue/` 下的 `journey.py`、`story.py`、`regions.py`、`field_data.py`、`wild.py`、`trials.py`、`growth.py`。
+- **依据**　[剧情提纲](../adventure/docs/STORY.md)（含剧透）、[开放世界冒险设计](open_world_adventure.md)（第一至十三轮）、数值复核、[双人冒险说明](../adventure/README.md)，以及 `adventure/` 下的 `journey.py`、`story.py`、`regions.py`、`field_data.py`、`wild.py`、`trials.py`、`growth.py`。
 - **口径**　本文所有新物种都是原创设计。名字是暂定名，英文名是内部代号。现有数据里沿用的系列作品物种名，处理办法见第 6 节。
 
 ## 0. 一页结论
@@ -58,7 +58,7 @@
 | 传说等级 | 全部 10 级，放宽上限后会变成白给 | 按出现条件绑定徽章档位，见第 4.3 节 | 2 枚徽章以下遇到的传说表现不变 |
 | 显示名层 | 物种键与显示名混在一起 | 加 `display_name` 映射，为第 6 节替换原创名做准备 | 改一个显示名，存档和战斗都不受影响 |
 
-估算 8～12 人日。前提：一名熟悉 `tools/prologue` 的开发者。存档和成长相关的测试已覆盖主路径。未知项：属性成长改动对 Godot 主战斗数据（`battle_config`）的牵连有多大。
+估算 8～12 人日。前提：一名熟悉 `adventure` 的开发者。存档和成长相关的测试已覆盖主路径。未知项：属性成长改动对 Godot 主战斗数据（`battle_config`）的牵连有多大。
 
 ## 3. 分阶段路线图
 

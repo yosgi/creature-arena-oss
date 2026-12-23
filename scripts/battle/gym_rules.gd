@@ -1,6 +1,6 @@
 extends RefCounted
 
-# 道馆馆主战的场地规则。只有冒险的裁判（tools/prologue/referee.gd）在 spec.gym 存在时才挂到 sim.gym；
+# 道馆馆主战的场地规则。只有冒险的裁判（adventure/battle/referee.gd）在 spec.gym 存在时才挂到 sim.gym；
 # 其余模式 sim.gym 恒为 null，所有挂钩都先判 null，行为逐位不变。
 #
 #   tide  —— 潮汐道馆：铃响、涨潮、场地四边退进水里；涨潮时一道一道的浪横着扫过来，

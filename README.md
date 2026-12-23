@@ -49,12 +49,12 @@ godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
 **Story adventure**
 
 ```sh
-python3 -m pip install -r tools/prologue/requirements.txt
-bash tools/prologue/build_battle.sh
-python3 tools/prologue/server.py
+python3 -m pip install -r adventure/requirements.txt
+bash adventure/build_battle.sh
+python3 adventure/server/server.py
 ```
 
-Then open `http://127.0.0.1:8867/`. See the [adventure guide](tools/prologue/README.md) for controls and LAN play.
+Then open `http://127.0.0.1:8867/`. See the [adventure guide](adventure/README.md) for controls and LAN play.
 
 **macOS app.** `bash tools/macos/build.sh` wraps both parts into one local app. See [its notes](tools/macos/README.md).
 
@@ -78,8 +78,8 @@ Install the art package and import the project first. Without it, `tools/ci/run_
 ```sh
 godot --headless --path . -s res://tests/run_all.gd    # one after another
 tools/ci/run_tests.sh                                  # what CI runs, in parallel
-(cd tools/prologue && python3 -m unittest)             # story adventure
-node tools/prologue/ceremony_test.mjs
+tools/ci/test_adventure.sh             # story adventure
+node adventure/tests/ceremony_test.mjs
 python3 tools/cloudflare/test_package.py               # web packaging
 ```
 
@@ -93,7 +93,7 @@ python3 tools/cloudflare/test_package.py               # web packaging
 | `server/` | Headless room server |
 | `data/` | Balance values, rosters, moves, translations |
 | `tests/` | Headless Godot tests |
-| `tools/prologue/` | Story adventure: Python server, `web/` client, `art_gen/` creature generators |
+| `adventure/` | Story adventure: Python server, `web/` client, `art_gen/` creature generators |
 | `tools/cloudflare/` | Static web packaging and the Move Gallery page |
 | `tools/macos/` | macOS wrapper |
 | `assets/`, `asset_library/` | Game assets and the original CC0 packs |

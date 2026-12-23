@@ -45,7 +45,7 @@ run_engine export --export-release macOS "$app"
 test -d "$app/Contents/MacOS"
 helper="$app/Contents/Helpers/Adventure.app"
 mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
-bash tools/prologue/build_battle.sh
+bash adventure/build_battle.sh
 python3 tools/macos/offline.py "$helper/Contents/Resources/embedded"
 cp tools/macos/controller.js "$helper/Contents/Resources/"
 cp tools/macos/Adventure.swift "$stage/main.swift"

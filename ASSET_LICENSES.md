@@ -4,11 +4,11 @@ The [MIT licence](LICENSE) covers the source code only: scripts, shaders, scene 
 
 | Files | Terms |
 | --- | --- |
-| `assets/pokemon/<original creature>/`, `docs/art/*.png` | Original project art made by `tools/prologue/art_gen`. Copyright of the contributors. No reuse licence has been granted yet. |
+| `assets/pokemon/<original creature>/`, `docs/art/*.png` | Original project art made by `adventure/tools/art_gen`. Copyright of the contributors. No reuse licence has been granted yet. |
 | `assets/props/`, `assets/audio/combat/` and the other cues marked "project" in `assets/audio/README.md` | Original project assets, same terms as above. |
 | `assets/ui/expedition/` | Project badges combined with Kenney CC0 glyphs. The project-made part has the same terms as above. |
 | `assets/audio/music/menu.mp3`, `battle.mp3`, `battle_hard.mp3` | AI-generated music supplied by the project owner (made with Suno). No reuse licence has been granted yet. |
-| `tools/prologue/web/world-houses.png`, `world-landscape.png` | Generated with OpenAI Codex by the project owner, added 2026-12-19. No reuse licence has been granted yet. |
+| `adventure/web/world-houses.png`, `world-landscape.png` | Generated with OpenAI Codex by the project owner, added 2026-12-19. No reuse licence has been granted yet. |
 | `assets/terrain/`, `assets/effects/` (except the atlases named below), `assets/ui/kenney_fantasy/`, `asset_library/packs/` | CC0 1.0, by the authors listed in the asset inventory. |
 | `assets/audio/` sounds by leohpaz | **CC BY 4.0, attribution required.** See `assets/audio/README.md` for the list. |
 | All other `assets/audio/` files | CC0 1.0, see the source tables next to the files. |

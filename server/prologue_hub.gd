@@ -17,7 +17,7 @@ func _start() -> bool:
 	if Time.get_ticks_msec() < _retry_after:
 		return false
 	_retry_after = Time.get_ticks_msec() + 3000
-	var path := ProjectSettings.globalize_path("res://tools/prologue/worker.py")
+	var path := ProjectSettings.globalize_path("res://adventure/server/worker.py")
 	var args := PackedStringArray(["-u", "-B", path, OS.get_executable_path(), OS.get_user_data_dir().path_join("prologue")])
 	_worker = OS.execute_with_pipe("python3", args, false)
 	return _worker.has("stdio")
