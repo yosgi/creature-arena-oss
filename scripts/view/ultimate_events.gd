@@ -6,7 +6,7 @@ extends RefCounted
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
 const UltimateFx := preload("res://scripts/view/ultimate_fx.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const NatureShapes := preload("res://scripts/view/nature_shapes.gd")
 
 const ULTIMATE_PULSE_ACCENTS := {
 	"canon_overheat": ["fox_sparks", 76.0, 0.67],
@@ -224,7 +224,7 @@ func _pulse_signature_scene(style: String, move_id: String, ev: Dictionary, focu
 		"whiteout":
 			var beat := int(ev.get("pulse", 0))
 			for i in 6:
-				var landing := focus + EffectLayer.whiteout_site(radius, beat, i)
+				var landing := focus + NatureShapes.whiteout_site(radius, beat, i)
 				_stage._fx.spawn_signature_scene("whiteout_icefall", landing, landing + Vector2.UP * 20.0, 16.0 + 2.0 * float(i % 3), 0.33, true)
 			_stage._fx.spawn_ring(focus, radius * 0.91, radius, Color("e0f6ff"), 2.3, 0.28)
 			if beat == int(_stage._move(move_id).get("pulse_count", 4)) - 1 and not hits.is_empty():

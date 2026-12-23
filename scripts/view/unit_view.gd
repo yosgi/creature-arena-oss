@@ -13,7 +13,7 @@ extends RefCounted
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const GlyphShapes := preload("res://scripts/view/glyph_shapes.gd")
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
 const CombatMotion := preload("res://scripts/view/combat_motion.gd")
 
@@ -1044,7 +1044,7 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 	var lw := maxf(1.2, r * 0.28)
 	match cat:
 		"attack_up":
-			EffectLayer.draw_glyph(ci, "sword", c, r * 0.72, w)
+			GlyphShapes.draw_glyph(ci, "sword", c, r * 0.72, w)
 		"defense_up", "guard":
 			var sh := PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(r * 0.5, -r * 0.5), c + Vector2(r * 0.5, 0.0), c + Vector2(0, r * 0.6), c + Vector2(-r * 0.5, 0.0), c + Vector2(-r * 0.5, -r * 0.5)])
 			ci.draw_polyline(sh, w, lw)
@@ -1052,15 +1052,15 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 			ci.draw_arc(c, r * 0.48, -PI, PI, 12, w, lw, true)
 			ci.draw_line(c, c + Vector2(r * 0.26, -r * 0.23), w, lw, true)
 		"crit_up":
-			EffectLayer.draw_glyph(ci, "crit", c, r * 0.72, ink)
+			GlyphShapes.draw_glyph(ci, "crit", c, r * 0.72, ink)
 		"attack_down", "defense_down", "action_down":
 			ci.draw_line(c - Vector2(r * 0.48, 0), c + Vector2(r * 0.48, 0), w, lw, true)
 		"paralysis":
-			EffectLayer.draw_glyph(ci, "bolt", c, r * 0.65, ink)
+			GlyphShapes.draw_glyph(ci, "bolt", c, r * 0.65, ink)
 		"sleep":
-			EffectLayer.draw_glyph(ci, "zzz", c, r * 0.6, w)
+			GlyphShapes.draw_glyph(ci, "zzz", c, r * 0.6, w)
 		"stun":
-			EffectLayer._draw_starburst_static(ci, c, r * 0.7, 5, ink, 0.45)
+			GlyphShapes.draw_starburst(ci, c, r * 0.7, 5, ink, 0.45)
 		"freeze":
 			for i in 3:
 				var axis := Vector2.RIGHT.rotated(float(i) * PI / 3.0) * r * 0.65
@@ -1069,7 +1069,7 @@ static func draw_status_icon(ci: CanvasItem, c: Vector2, cat: String, r: float, 
 			ci.draw_arc(c, r * 0.52, 0.0, TAU, 12, w, lw, true)
 			ci.draw_line(c + Vector2(-r * 0.7, r * 0.5), c + Vector2(r * 0.7, -r * 0.5), ink, lw)
 		"protect":
-			EffectLayer.draw_lattice_shape(ci, c, r * 0.6, Color(0.05, 0.2, 0.3, a), maxf(1.0, lw * 0.7))
+			GlyphShapes.draw_lattice_shape(ci, c, r * 0.6, Color(0.05, 0.2, 0.3, a), maxf(1.0, lw * 0.7))
 		"phasing":
 			ci.draw_arc(c, r * 0.55, 0.3, 2.7, 8, ink, lw, true)
 			ci.draw_arc(c, r * 0.55, 3.4, 5.8, 8, ink, lw, true)

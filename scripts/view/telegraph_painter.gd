@@ -5,7 +5,9 @@ extends RefCounted
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const BodyShapes := preload("res://scripts/view/body_shapes.gd")
+const NatureShapes := preload("res://scripts/view/nature_shapes.gd")
+const EnergyShapes := preload("res://scripts/view/energy_shapes.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
@@ -82,19 +84,19 @@ func draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 		"rescue_wings":
 			var actor = _stage._views.get(str(d.get("unit_id", "")))
 			var feet: Vector2 = actor.position if actor != null else _stage.to_display(ArenaStage._vec(d["center"]))
-			EffectLayer.draw_rescue_wings(ci, feet, float(d["radius"]), lerpf(0.3, 0.85, progress), 0.43 + progress * 0.29)
+			BodyShapes.draw_rescue_wings(ci, feet, float(d["radius"]), lerpf(0.3, 0.85, progress), 0.43 + progress * 0.29)
 			return
 		"ground_whiteout":
-			EffectLayer.draw_ground_whiteout(ci, _stage.to_display(ArenaStage._vec(d["center"])), float(d["radius"]), _stage._time, 0.28 + progress * 0.42)
+			NatureShapes.draw_ground_whiteout(ci, _stage.to_display(ArenaStage._vec(d["center"])), float(d["radius"]), _stage._time, 0.28 + progress * 0.42)
 			return
 		"whiteout":
-			EffectLayer.draw_whiteout_shower(ci, _stage.to_display(ArenaStage._vec(d["center"])), float(d["radius"]), 0, progress * 0.21)
+			NatureShapes.draw_whiteout_shower(ci, _stage.to_display(ArenaStage._vec(d["center"])), float(d["radius"]), 0, progress * 0.21)
 			return
 	if move.get("beam_style") == "wind":
 		var from := _stage.to_display(ArenaStage._vec(d.get("origin", Vector2.ZERO)))
 		var axis := _stage.dir_to_display(ArenaStage._vec(d.get("direction", Vector2.UP)))
 		var actor = _stage._views.get(str(d.get("unit_id", "")))
-		EffectLayer.draw_wind_intake(ci, _stage._beam_muzzle(actor, from, axis), axis, progress, _stage._time)
+		NatureShapes.draw_wind_intake(ci, _stage._beam_muzzle(actor, from, axis), axis, progress, _stage._time)
 	if move.get("pulse_fx") == "wishfall":
 		draw_wishfall_warning(ci, ArenaStage._vec(d["center"]), float(d["radius"]), move, 0, progress * 0.45)
 		return
@@ -172,10 +174,10 @@ func draw_wishfall_warning(ci: CanvasItem, center: Vector2, radius: float, move:
 		for i in sites.size():
 			var delay := float(i % 3) * 0.13
 			var progress := clampf((phase - delay) / (1.0 - delay), 0.0, 1.0)
-			EffectLayer.draw_wishfall_site(ci, _stage.to_display(sites[i]), size, progress, false)
+			EnergyShapes.draw_wishfall_site(ci, _stage.to_display(sites[i]), size, progress, false)
 	else:
 		var size := UltimatePatterns.delayed_pulse_radius(move, radius, beat)
-		EffectLayer.draw_wishfall_site(ci, _stage.to_display(center), size, phase, true)
+		EnergyShapes.draw_wishfall_site(ci, _stage.to_display(center), size, phase, true)
 
 
 static func draw_lane_outline(ci: CanvasItem, origin: Vector2, axis: Vector2, length: float, width: float, color: Color) -> void:
@@ -188,16 +190,16 @@ func _draw_pattern_warning(ci: CanvasItem, data: Dictionary, col: Color, progres
 	var origin := _stage.to_display(ArenaStage._vec(data["origin"]))
 	var facing := _stage.dir_to_display(ArenaStage._vec(data.get("direction", Vector2.RIGHT)))
 	if data.get("move_id") == "adventure_hoenn_shear_step" and data.get("dash_trail", false):
-		EffectLayer.draw_shear_warning(ci, origin, facing, float(data["length"]), float(data["width"]), progress)
+		BodyShapes.draw_shear_warning(ci, origin, facing, float(data["length"]), float(data["width"]), progress)
 		return
 	if data.get("move_id") == "adventure_dread_seal":
-		EffectLayer.draw_dread_warning(ci, _stage.to_display(ArenaStage._vec(data["center"])), float(data["radius"]), progress)
+		EnergyShapes.draw_dread_warning(ci, _stage.to_display(ArenaStage._vec(data["center"])), float(data["radius"]), progress)
 		return
 	if data.get("move_id") == "adventure_time_seed":
-		EffectLayer.draw_time_seed(ci, origin, _stage.to_display(ArenaStage._vec(data["center"])), float(data["radius"]), progress)
+		EnergyShapes.draw_time_seed(ci, origin, _stage.to_display(ArenaStage._vec(data["center"])), float(data["radius"]), progress)
 		return
 	if data.get("move_id") == "johto_celebi_ancient_power" and data.get("pattern") == "dart":
-		EffectLayer.draw_time_echo_lane(ci, origin, facing, float(data["length"]), progress)
+		EnergyShapes.draw_time_echo_lane(ci, origin, facing, float(data["length"]), progress)
 		return
 	if data.get("move_id") == "hoenn_pressure_rain":
 		var length := float(data["length"])
@@ -211,7 +213,7 @@ func _draw_pattern_warning(ci: CanvasItem, data: Dictionary, col: Color, progres
 		var points := AttackPatterns.rock_lob_points(data)
 		for i in points.size():
 			var landing := _stage.to_display(points[i])
-			EffectLayer.draw_lob_stone(ci, origin, landing, radius, progress, i)
+			NatureShapes.draw_lob_stone(ci, origin, landing, radius, progress, i)
 		return
 	if data.get("move_id") == "hoenn_spore_patch" and not data.get("spore_pop", false):
 		var sites := UltimatePatterns.spore_sites(ArenaStage._vec(data["center"]), ArenaStage._vec(data.get("direction")), _stage.arena_size)
@@ -278,7 +280,7 @@ func _draw_pattern_shape(ci: CanvasItem, data: Dictionary, col: Color, progress:
 				var angle := TAU * float(segment) / 8.0
 				ci.draw_arc(center, radius, angle, angle + 0.43, 6, Color(col, 0.5 + 0.32 * progress), 2.0, true)
 			if data.get("field") == "fire_vortex":
-				EffectLayer.draw_fire_vortex(ci, center, radius * lerpf(1.16, 0.96, progress), _stage._time, 0.46 * progress, false)
+				EnergyShapes.draw_fire_vortex(ci, center, radius * lerpf(1.16, 0.96, progress), _stage._time, 0.46 * progress, false)
 				return
 			if data.get("pattern", "") == "bomb":
 				var falling := center + Vector2(0.0, -75.0 * (1.0 - progress))
@@ -488,23 +490,23 @@ func draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 		else:
 			_draw_pattern_shape(ci, shape, col, progress)
 			if v.windup_move_id == "adventure_gravity_crush":
-				EffectLayer.draw_gravity_charge(ci, _stage._body(v), float(shape["length"]), progress)
+				EnergyShapes.draw_gravity_charge(ci, _stage._body(v), float(shape["length"]), progress)
 			if v.windup_move_id == "johto_ursaring_hammer_arm":
 				var shoulder: Vector2 = _stage._body(v) + facing * 10.0
-				EffectLayer.draw_hammer_fist(ci, shoulder - Vector2(0.0, 21.0 * smoothstep(0.15, 0.65, progress)),
+				BodyShapes.draw_hammer_fist(ci, shoulder - Vector2(0.0, 21.0 * smoothstep(0.15, 0.65, progress)),
 					facing, 18.0, 0.68 * smoothstep(0.05, 0.32, progress))
 			if v.windup_move_id == "johto_entei_stomping_tantrum":
 				var paw: Vector2 = v.position + facing * 14.0
-				EffectLayer.draw_stomp_paw(ci, paw - Vector2(0.0, 26.0 * smoothstep(0.12, 0.76, progress)), facing,
+				BodyShapes.draw_stomp_paw(ci, paw - Vector2(0.0, 26.0 * smoothstep(0.12, 0.76, progress)), facing,
 					14.0, 0.65 * smoothstep(0.12, 0.60, progress))
 			if v.windup_move_id == "adventure_pincer_clamp":
 				var jaw: Vector2 = _stage._body(v) + facing * float(shape["length"]) * 0.58
-				EffectLayer.draw_pinsir_pincers(ci, jaw, facing, 35.0, 0.2 * progress, 0.75 * progress)
+				BodyShapes.draw_pinsir_pincers(ci, jaw, facing, 35.0, 0.2 * progress, 0.75 * progress)
 			if v.windup_move_id == "hoenn_jaw_sweep":
 				var body := _stage._body(v)
 				var jaw_axis := facing.rotated(lerpf(-1.12, 0.0, smoothstep(0.06, 1.0, progress)))
 				var jaw: Vector2 = body + jaw_axis * float(shape["length"]) * 0.69
-				EffectLayer.draw_mawile_jaw(ci, jaw, jaw_axis, 35.0, smoothstep(0.71, 1.0, progress),
+				BodyShapes.draw_mawile_jaw(ci, jaw, jaw_axis, 35.0, smoothstep(0.71, 1.0, progress),
 					smoothstep(0.16, 0.62, progress) * 0.86, -0.42 * (1.0 - progress))
 		return
 	if profile.has("parallel_spacing"):

@@ -5,7 +5,7 @@ extends RefCounted
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
 const RecoveryFx := preload("res://scripts/view/recovery_fx.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const GlyphShapes := preload("res://scripts/view/glyph_shapes.gd")
 
 const SILHOUETTE_TINT := 12.0  # Red channel value that makes the unit shader draw a solid silhouette.
 const RECALL_RED := Color("ff4136")
@@ -108,7 +108,7 @@ func draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 	var red := 0.0 if partner else minf(1.0, p * 5.0)
 	var tint := Color(SILHOUETTE_TINT, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
 	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
-	EffectLayer.draw_ball(ci, to, 8.0, 0.0, ball_a, rc if partner else EffectLayer.BALL_RED)
+	GlyphShapes.draw_ball(ci, to, 8.0, 0.0, ball_a, rc if partner else GlyphShapes.BALL_RED)
 	if p > 0.75:
 		var k := (p - 0.75) / 0.25
 		ci.draw_circle(to, 5.0 + 9.0 * k, Color(1, 0.9, 0.88, 0.8 * (1.0 - k)))

@@ -3,7 +3,10 @@ extends RefCounted
 # Projectiles: extrapolation between remote snapshots, sampled paths for trails, and drawing.
 
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const EnergyShapes := preload("res://scripts/view/energy_shapes.gd")
+const NatureShapes := preload("res://scripts/view/nature_shapes.gd")
+const BodyShapes := preload("res://scripts/view/body_shapes.gd")
+const GlyphShapes := preload("res://scripts/view/glyph_shapes.gd")
 
 const PROJECTILE_PATH_POINTS := 6
 const PROJECTILE_PATH_MAX_STEP := 48.0
@@ -156,33 +159,33 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			size_k *= 1.12
 		var dir := vel.normalized() if vel.length_squared() > 1.0 else Vector2.RIGHT
 		if recipe in ["wish_star", "wish_star_core"]:
-			EffectLayer.draw_wish_star(ci, pos, dir, float(pd["age"]), recipe == "wish_star_core", edge if reflected else Color("ffd587"))
+			EnergyShapes.draw_wish_star(ci, pos, dir, float(pd["age"]), recipe == "wish_star_core", edge if reflected else Color("ffd587"))
 			continue
 		if mid == "adventure_wing_conductor":
 			var tint := edge if reflected else (Color("bce8ff") if branch else Color("ffd479"))
-			EffectLayer.draw_thunderbank(ci, pos, dir, 0.76 if branch else 1.02, tint, branch)
+			EnergyShapes.draw_thunderbank(ci, pos, dir, 0.76 if branch else 1.02, tint, branch)
 			continue
 		if mid == "adventure_thunderbank":
 			var returning := int(pd.get("bounces", 0)) == 0
 			var tint := edge if reflected else (Color("95dcff") if returning else Color("ffd169"))
-			EffectLayer.draw_thunderbank(ci, pos, dir, minf(size_k, 1.65), tint, returning)
+			EnergyShapes.draw_thunderbank(ci, pos, dir, minf(size_k, 1.65), tint, returning)
 			continue
 		if mid == "canon_psyshock" and pd.get("form") == "mew":
-			EffectLayer.draw_mew_psychic_shot(ci, pos, dir, branch, float(pd["age"]),
+			EnergyShapes.draw_mew_psychic_shot(ci, pos, dir, branch, float(pd["age"]),
 				edge if reflected else Color("f2a9e8"))
 			continue
 		if recipe.begins_with("rolling_rock_"):
-			EffectLayer.draw_scatter_stone(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir,
+			NatureShapes.draw_scatter_stone(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir,
 				recipe == "rolling_rock_core", float(pd["age"]), edge if reflected else Color("e4cda7"))
 			continue
 		if recipe.begins_with("jolteon_volt_"):
 			var beat := int(recipe.trim_prefix("jolteon_volt_"))
 			var alt := Color("ffe898") if beat % 2 == 0 else Color("f9f4d2")
-			EffectLayer.draw_volt_thread(ci, pos + Vector2(0, (float(beat % 2) - 0.5) * 5.0), dir,
+			EnergyShapes.draw_volt_thread(ci, pos + Vector2(0, (float(beat % 2) - 0.5) * 5.0), dir,
 				float(pd["age"]) + beat * 0.12, edge if reflected else alt)
 			continue
 		if recipe == "cinder_wisp":
-			EffectLayer.draw_cinder_wisp(ci, pos, dir, float(pd["age"]), edge if reflected else Color("aa71e9"))
+			EnergyShapes.draw_cinder_wisp(ci, pos, dir, float(pd["age"]), edge if reflected else Color("aa71e9"))
 			continue
 		if pd.get("followup_style") == "time_echo":
 			ci.draw_line(pos - dir * 28.0, pos, Color("9ae0cb", 0.54), 4.0, true)
@@ -198,17 +201,17 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			ci.draw_line(head + Vector2(3.0, -12.0) * size_k, head + Vector2(8.0, -9.0) * size_k, tint, 2.0, true)
 			continue
 		if mid == "adventure_volt_net":
-			EffectLayer.draw_volt_thread(ci, pos, dir, float(pd["age"]), edge if reflected else Color("ffdb77"))
+			EnergyShapes.draw_volt_thread(ci, pos, dir, float(pd["age"]), edge if reflected else Color("ffdb77"))
 			continue
 		if recipe.begins_with("hex_"):
 			var cast_side := -1.0 if recipe == "hex_flank_l" else (1.0 if recipe == "hex_flank_r" else 0.0)
-			EffectLayer.draw_hex_wisp(ci, pos, dir, float(pd["age"]), cast_side, edge if reflected else Color("bd85ec"))
+			EnergyShapes.draw_hex_wisp(ci, pos, dir, float(pd["age"]), cast_side, edge if reflected else Color("bd85ec"))
 			continue
 		if mid == "canon_water_pulse@blastoise":
-			EffectLayer.draw_compressed_pulse(ci, pos, dir, float(pd["age"]), edge if reflected else Color("79dafa"))
+			EnergyShapes.draw_compressed_pulse(ci, pos, dir, float(pd["age"]), edge if reflected else Color("79dafa"))
 			continue
 		if mid == "adventure_magnetic_marker":
-			EffectLayer.draw_magnetic_shot(ci, pos, dir, _stage._projectile_paths.get(str(pd["id"]), []), ArenaStage.BODY_HEIGHT * body_k,
+			EnergyShapes.draw_magnetic_shot(ci, pos, dir, _stage._projectile_paths.get(str(pd["id"]), []), ArenaStage.BODY_HEIGHT * body_k,
 				edge if reflected else Color("93ded8"))
 			continue
 		if mid == "hoenn_wing_return":
@@ -219,13 +222,13 @@ func draw_projectiles(ci: CanvasItem) -> void:
 				var alpha := float(j) / float(trace.size() - 1)
 				var altitude := Vector2(0, -ArenaStage.BODY_HEIGHT * body_k)
 				ci.draw_line(Vector2(trace[j - 1]) + altitude, Vector2(trace[j]) + altitude, Color(tint, 0.16 + 0.45 * alpha), 2.4 + alpha * 1.6, true)
-			EffectLayer.draw_redwing_blade(ci, pos, dir, returning, tint)
+			BodyShapes.draw_redwing_blade(ci, pos, dir, returning, tint)
 			continue
 		if recipe == "cinder_quill":
-			EffectLayer.draw_cinder_quill(ci, pos, dir, float(pd["age"]), edge if reflected else Color("f2813a"))
+			BodyShapes.draw_cinder_quill(ci, pos, dir, float(pd["age"]), edge if reflected else Color("f2813a"))
 			continue
 		if mid == "hoenn_wake_front":
-			EffectLayer.draw_deep_tide(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd["hit_radius"]), float(pd["age"]))
+			NatureShapes.draw_deep_tide(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd["hit_radius"]), float(pd["age"]))
 			continue
 		if mid == "hoenn_tide_arc":
 			var returning := bool(pd.get("return_pass", false))
@@ -247,18 +250,18 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			continue
 		var seed_offset := float(str(pd.get("id", "")).hash() % 7) * 0.05
 		if recipe == "steel_wall_feather":
-			EffectLayer.draw_wall_feather(ci, pos, dir, _stage._time + float(str(pd["id"]).hash() % 7) * 0.05)
+			BodyShapes.draw_wall_feather(ci, pos, dir, _stage._time + float(str(pd["id"]).hash() % 7) * 0.05)
 			continue
 		if recipe == "wind_wall":
 			var hit: Dictionary = _stage._wind_wall_dents.get(str(pd["id"]), {})
 			var dent := clampf((float(hit.get("until", _stage._time)) - _stage._time) / 0.22, 0.0, 1.0)
-			EffectLayer.draw_wind_wall(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd["hit_radius"]), _stage._time,
+			NatureShapes.draw_wind_wall(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd["hit_radius"]), _stage._time,
 				edge if reflected else Color("b5e7e6"), float(hit.get("flank", 0.0)), dent)
 			continue
 		if recipe == "coin":
 			var coin_radius := 14.5 if mid == "canon_pay_day@persian" else 7.4
 			ci.draw_line(pos - dir * coin_radius * 1.55, pos, Color(edge if reflected else Color("f4c660"), 0.48), 3.0, true)
-			EffectLayer.draw_coin(ci, pos, coin_radius, float(pd.get("age", 0.0)) * 22.0 + 0.2, 1.0)
+			GlyphShapes.draw_coin(ci, pos, coin_radius, float(pd.get("age", 0.0)) * 22.0 + 0.2, 1.0)
 			if reflected:
 				ci.draw_arc(pos, coin_radius + 1.7, 0.0, TAU, 16, Color(edge, 0.81), 1.7, true)
 			continue
@@ -266,7 +269,7 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			ci.draw_line(pos - dir * 25.0, pos, Color("72ad50", 0.85), 4.5, true)
 			for j in 3:
 				var leaf := pos - dir * (float(j) * 7.3) + dir.orthogonal() * sin(_stage._time * 21.0 + j * 2.0) * 5.2
-				EffectLayer.draw_orbit_item(ci, "leaf", leaf, dir.angle() + j * 0.59, 9.3 - j * 1.0, Color("b4ea73"))
+				GlyphShapes.draw_orbit_item(ci, "leaf", leaf, dir.angle() + j * 0.59, 9.3 - j * 1.0, Color("b4ea73"))
 			continue
 		# Keep the projectile's silhouette readable. A universal glow and atlas orb
 		# made unrelated moves look like the same coloured ball.
@@ -291,7 +294,7 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			var tail := pos - dir * 15.0 * size_k
 			ci.draw_polyline(PackedVector2Array([tail + side, pos, tail - side]), edge, 4.0 * size_k, true)
 		if recipe == "leaf" and mid == "razor_leaf@venusaur":
-			EffectLayer.draw_orbit_item(ci, "leaf", pos, dir.angle() + float(pd.get("age", 0.0)) * 21.0, 11.0 * size_k, Color("b9ea63"))
+			GlyphShapes.draw_orbit_item(ci, "leaf", pos, dir.angle() + float(pd.get("age", 0.0)) * 21.0, 11.0 * size_k, Color("b9ea63"))
 			continue
 		if recipe == "cannon_orb":
 			var r := 13.0 * size_k
@@ -306,7 +309,7 @@ func draw_projectiles(ci: CanvasItem) -> void:
 		if shape == "water_wall":
 			var rise := smoothstep(0.0, 0.25, float(pd.get("age", 0.0)))
 			var lift := lerpf(0.53, 1.22, rise) if not branch else lerpf(0.38, 0.81, rise)
-			EffectLayer.draw_water_wall(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd.get("hit_radius", 42.0)),
+			NatureShapes.draw_water_wall(ci, pos + Vector2(0, ArenaStage.BODY_HEIGHT * body_k), dir, float(pd.get("hit_radius", 42.0)),
 				_stage._time, 0.84 if branch else 0.97, lift)
 		elif shape == "fox_flame":
 			var staged := float(pd.get("hold_seconds", 0.0)) > 0.14
@@ -314,7 +317,7 @@ func draw_projectiles(ci: CanvasItem) -> void:
 			var tint := (Color("ffc7ff") if staged else Color("ef83ff")) if not reflected else edge
 			var glow := 0.21 + 0.20 * smoothstep(0.14, float(pd["hold_seconds"]), float(pd["age"])) if waiting else 0.30
 			ci.draw_circle(pos, 12.0, Color(tint, glow))
-			EffectLayer.ci_flame(ci, pos + Vector2(0, 6), Vector2(0.22 * sin(_stage._time * 11.0 + seed_offset), -1).normalized(),
+			EnergyShapes.ci_flame(ci, pos + Vector2(0, 6), Vector2(0.22 * sin(_stage._time * 11.0 + seed_offset), -1).normalized(),
 				17.0 if waiting else 21.0, 0.94)
 		else:
 			_draw_travel_shape(ci, shape, pos, dir, col.lerp(edge, 0.78), size_k, _stage._time + seed_offset)
@@ -362,7 +365,7 @@ func _draw_travel_shape(ci: CanvasItem, shape: String, pos: Vector2, dir: Vector
 			ci.draw_arc(pos, rr, 0.0, TAU, 20, col.lightened(0.3), 3.5 * k, true)
 			ci.draw_arc(pos, rr * 0.55, 0.0, TAU, 16, Color(1, 1, 1, 0.8), 2.0 * k, true)
 		"star":
-			EffectLayer._draw_starburst_static(ci, pos, s * 1.2, 5, col.lightened(0.3), 0.45)
+			GlyphShapes.draw_starburst(ci, pos, s * 1.2, 5, col.lightened(0.3), 0.45)
 			ci.draw_circle(pos, s * 0.3, Color.WHITE)
 		"needle":
 			ci.draw_line(pos - dir * s * 1.4, pos + dir * s * 1.4, col.lightened(0.3), 3.0 * k)
@@ -405,7 +408,7 @@ func _draw_travel_shape(ci: CanvasItem, shape: String, pos: Vector2, dir: Vector
 		"leaf":
 			var spin := t * 14.0
 			var d2 := Vector2(cos(spin), sin(spin))
-			EffectLayer.draw_orbit_item(ci, "leaf", pos, spin, s * 1.1, col)
+			GlyphShapes.draw_orbit_item(ci, "leaf", pos, spin, s * 1.1, col)
 			ci.draw_line(pos - d2 * s, pos + d2 * s, col.darkened(0.3), 1.0)
 		_:
 			ci.draw_circle(pos, 7.0 * k, col)
@@ -435,14 +438,14 @@ func _draw_trail(ci: CanvasItem, trail: String, pos: Vector2, dir: Vector2, col:
 		"leaves":
 			for j in 2:
 				var q4 := pos + back * (14.0 + 12.0 * float(j)) * k
-				EffectLayer.draw_orbit_item(ci, "leaf", q4, t * 10.0 + float(j), 4.0 * k, Color(col, 0.6 - 0.2 * float(j)))
+				GlyphShapes.draw_orbit_item(ci, "leaf", q4, t * 10.0 + float(j), 4.0 * k, Color(col, 0.6 - 0.2 * float(j)))
 		"ghost":
 			for j in 3:
 				ci.draw_circle(pos + back * (10.0 + 9.0 * float(j)) * k, (8.0 - 2.0 * float(j)) * k, Color(col, 0.25 - 0.06 * float(j)))
 		"sparkle":
 			for j in 3:
 				var q5 := pos + back * (12.0 + 10.0 * float(j)) * k + n * (4.0 if j % 2 == 0 else -4.0) * k
-				EffectLayer._draw_starburst_static(ci, q5, 3.5 * k, 4, Color(1, 1, 1, 0.8 - 0.2 * float(j)), 0.4)
+				GlyphShapes.draw_starburst(ci, q5, 3.5 * k, 4, Color(1, 1, 1, 0.8 - 0.2 * float(j)), 0.4)
 		"wind":
 			for j in 2:
 				var q6 := pos + back * (10.0 + 12.0 * float(j)) * k

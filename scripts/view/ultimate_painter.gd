@@ -7,7 +7,9 @@ const ArenaStage := preload("res://scripts/view/arena_stage.gd")
 const UltimateFx := preload("res://scripts/view/ultimate_fx.gd")
 const TelegraphPainter := preload("res://scripts/view/telegraph_painter.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const EnergyShapes := preload("res://scripts/view/energy_shapes.gd")
+const NatureShapes := preload("res://scripts/view/nature_shapes.gd")
+const BodyShapes := preload("res://scripts/view/body_shapes.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 var _stage: ArenaStage
@@ -52,7 +54,7 @@ func draw_field_zones(ci: CanvasItem) -> void:
 		var fraction := clampf(float(field.get("time_left", 0.0)) / duration, 0.0, 1.0)
 		var col: Color = ArenaStage.TERRAIN_COLORS.get(kind, Color.WHITE)
 		if kind == "ember_pool":
-			EffectLayer.draw_ember_pool(ci, center, radius, duration * (1.0 - fraction), minf(1.0, fraction * 5.0))
+			EnergyShapes.draw_ember_pool(ci, center, radius, duration * (1.0 - fraction), minf(1.0, fraction * 5.0))
 			continue
 		if kind == "fire_vortex":
 			draw_fire_vortex(ci, field, false)
@@ -129,7 +131,7 @@ func draw_fire_vortex(ci: CanvasItem, field: Dictionary, front: bool) -> void:
 	var left := float(field["time_left"])
 	var age := float(field["duration"]) - left
 	var alpha := smoothstep(0.0, 0.13, age) * minf(1.0, left / 0.22)
-	EffectLayer.draw_fire_vortex(ci, center, float(field["radius"]), age, alpha, front)
+	EnergyShapes.draw_fire_vortex(ci, center, float(field["radius"]), age, alpha, front)
 
 
 func draw_healing_auras(ci: CanvasItem) -> void:
@@ -272,7 +274,7 @@ func _draw_sweeping_beam(ci: CanvasItem, effect: Dictionary, move_id: String, co
 		var beam_color := color
 		if reflected and move_id == "johto_lugia_aeroblast":
 			beam_color = Color("a0efd6")
-		EffectLayer.draw_tracking_stream(ci, muzzle, tip, width * (0.50 if forehead else 1.0),
+		NatureShapes.draw_tracking_stream(ci, muzzle, tip, width * (0.50 if forehead else 1.0),
 			-_stage._time if reflected else _stage._time, beam_color, String(move["beam_style"]))
 		if reflected:
 			ci.draw_arc(muzzle, 14.0 + 4.0 * sin(_stage._time * 14.0), axis.angle() - 1.61, axis.angle() + 1.61,
@@ -305,12 +307,12 @@ func draw_recoiling_beams(ci: CanvasItem) -> void:
 			var color := _stage._move_color(mid)
 			if move.get("beam_layout") == "twin":
 				var gap := axis.orthogonal() * 13.0
-				EffectLayer.draw_tracking_stream(ci, muzzle + gap, contact, 26.0, _stage._time, color, style)
-				EffectLayer.draw_tracking_stream(ci, muzzle - gap, contact, 26.0, _stage._time, color, style)
+				NatureShapes.draw_tracking_stream(ci, muzzle + gap, contact, 26.0, _stage._time, color, style)
+				NatureShapes.draw_tracking_stream(ci, muzzle - gap, contact, 26.0, _stage._time, color, style)
 			else:
-				EffectLayer.draw_tracking_stream(ci, muzzle, contact, 36.0, _stage._time, color, style)
+				NatureShapes.draw_tracking_stream(ci, muzzle, contact, 36.0, _stage._time, color, style)
 		if ev.has("clash_id"):
-			EffectLayer.draw_beam_struggle(ci, contact, a.position.direction_to(b.position), drift, _stage._time)
+			EnergyShapes.draw_beam_struggle(ci, contact, a.position.direction_to(b.position), drift, _stage._time)
 
 
 func toss_height(effect: Dictionary, uid: String) -> float:
@@ -349,7 +351,7 @@ func _draw_toss_motion(ci: CanvasItem, effect: Dictionary) -> void:
 	if _stage._move(str(effect["move_id"])).get("pulse_fx") == "pincer_toss":
 		var held: Vector2 = _stage._body(grabbed) - Vector2(0, grabbed.hop_height)
 		var grip: Vector2 = _stage.dir_to_display(ArenaStage._vec(effect["direction"]))
-		EffectLayer.draw_pinsir_hold(ci, held, grip, 54.0, p)
+		BodyShapes.draw_pinsir_hold(ci, held, grip, 54.0, p)
 		return
 	var arc_start := 0.56 if has_rescue else 0.22
 	if p < arc_start or p > 0.94:
@@ -363,7 +365,7 @@ func _draw_toss_motion(ci: CanvasItem, effect: Dictionary) -> void:
 
 func _draw_grab_jaw(ci: CanvasItem, grabbed, heading: Vector2, progress: float) -> void:
 	var body: Vector2 = _stage._body(grabbed) - Vector2(0, grabbed.hop_height)
-	EffectLayer.draw_mawile_jaw(ci, body, heading, 45.0, smoothstep(0.0, 0.18, progress), 1.0 - smoothstep(0.66, 0.80, progress))
+	BodyShapes.draw_mawile_jaw(ci, body, heading, 45.0, smoothstep(0.0, 0.18, progress), 1.0 - smoothstep(0.66, 0.80, progress))
 
 
 func _draw_shadow_tether(ci: CanvasItem, effect: Dictionary) -> void:
@@ -401,11 +403,11 @@ func _draw_flame_breath(ci: CanvasItem, effect: Dictionary) -> void:
 	_telegraphs.fill_cone(ci, feet, axis.angle(), half, length, Color("ff9b4a", fade * 0.17))
 	match str(effect.get("move_id", "")):
 		"adventure_ember_breath":
-			EffectLayer.draw_ground_flame_fan(ci, feet + axis * 8.0, axis, length, half, _stage._time, fade)
+			EnergyShapes.draw_ground_flame_fan(ci, feet + axis * 8.0, axis, length, half, _stage._time, fade)
 		"adventure_kiln_breath":
-			EffectLayer.draw_flame_breath(ci, muzzle + axis * caster.radius * 0.39, axis, length, half, _stage._time, fade, true)
+			EnergyShapes.draw_flame_breath(ci, muzzle + axis * caster.radius * 0.39, axis, length, half, _stage._time, fade, true)
 		_:
-			EffectLayer.draw_flame_breath(ci, muzzle, axis, length, half, _stage._time, fade)
+			EnergyShapes.draw_flame_breath(ci, muzzle, axis, length, half, _stage._time, fade)
 
 
 func _draw_reaction_object(ci: CanvasItem, effect: Dictionary) -> void:
@@ -526,19 +528,19 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 				var style := str(_stage._move(str(effect["move_id"])).get("pulse_fx", ""))
 				var heading := start.direction_to(end)
 				if style == "boulder_roll":
-					EffectLayer.draw_boulder_roll(ci, actor.position, heading, float(effect["width"]), float(effect["age"]))
+					NatureShapes.draw_boulder_roll(ci, actor.position, heading, float(effect["width"]), float(effect["age"]))
 				elif style in ["leek_dive", "horn_charge"]:
-					EffectLayer.draw_charge_edge(ci, actor.position - Vector2(0, 12), heading, float(effect["width"]),
+					EnergyShapes.draw_charge_edge(ci, actor.position - Vector2(0, 12), heading, float(effect["width"]),
 						Color("a7ec78") if style == "leek_dive" else Color("e2a556"), style == "horn_charge")
 				elif effect.has("flight_offset"):
 					var offset := _stage.dir_to_display(ArenaStage._vec(effect["flight_offset"]))
 					var travel := clampf(float(effect["age"]) / maxf(float(effect["duration"]), 0.01), 0.0, 1.0)
 					var tangent := (end - start + offset * PI * cos(travel * PI)).normalized()
-					EffectLayer.draw_crescent_dive(ci, actor.position, tangent, end, float(effect["width"]) * 0.5, travel)
+					BodyShapes.draw_crescent_dive(ci, actor.position, tangent, end, float(effect["width"]) * 0.5, travel)
 				elif style == "flare_charge":
-					EffectLayer.draw_flare_charge(ci, start, actor.position, end, float(effect["width"]), _stage._time)
+					EnergyShapes.draw_flare_charge(ci, start, actor.position, end, float(effect["width"]), _stage._time)
 				else:
-					EffectLayer.draw_committed_charge(ci, start, actor.position, end, float(effect["width"]), style == "steel_dive")
+					EnergyShapes.draw_committed_charge(ci, start, actor.position, end, float(effect["width"]), style == "steel_dive")
 			continue
 		if bool(effect.get("eruption", false)):
 			var first := int(effect["pulse"])
@@ -577,13 +579,13 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 			if owner != null and owner.visible:
 				if _stage._attack_profile(str(effect["owner_id"]), str(effect["move_id"])).get("wind_coil", false):
 					var axis := SpriteLibrary.dir_vector(owner.dir)
-					EffectLayer.draw_wind_coil(ci, owner.position, axis, float(effect["length"]), float(effect["age"]), float(effect["duration"]))
+					NatureShapes.draw_wind_coil(ci, owner.position, axis, float(effect["length"]), float(effect["age"]), float(effect["duration"]))
 				else:
-					EffectLayer.draw_combat_orbit(ci, owner.position, float(effect["length"]), float(effect["age"]), pattern == "shell_spin")
+					BodyShapes.draw_combat_orbit(ci, owner.position, float(effect["length"]), float(effect["age"]), pattern == "shell_spin")
 			continue
 		if pattern == "tail_wave":
 			if int(effect["pulse"]) == 0:
-				EffectLayer.draw_tail_windup(ci, _stage.to_display(ArenaStage._vec(effect["origin"])), _stage.dir_to_display(ArenaStage._vec(effect["direction"])),
+				BodyShapes.draw_tail_windup(ci, _stage.to_display(ArenaStage._vec(effect["origin"])), _stage.dir_to_display(ArenaStage._vec(effect["direction"])),
 					float(effect["length"]), float(effect["half_angle"]), float(effect["age"]) / float(effect["interval"]))
 			continue
 		if pattern == "toss":
@@ -598,7 +600,7 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 			if ape != null and ape.visible:
 				var force := clampf(float(effect["stored_damage"]) / 90.0, 0.12, 1.0)
 				var direction := SpriteLibrary.dir_vector(ape.dir)
-				EffectLayer.draw_rage_knuckle(ci, _stage._body(ape, 0.64) + direction * 12.0, direction, force, _stage._time)
+				BodyShapes.draw_rage_knuckle(ci, _stage._body(ape, 0.64) + direction * 12.0, direction, force, _stage._time)
 		var band := clampf(float(move.get("pulse_band_width", 0.0)), 0.0, 54.0)
 		var c := _stage.to_display(ArenaStage._vec(effect.get("center", Vector2.ZERO)))
 		if not effect.has("wave_front") and band <= 0.0 and ["aura", "ring", "counter", "healing"].has(pattern) and _stage._views.has(str(effect.get("owner_id", ""))):
@@ -613,10 +615,10 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 		if style == "rescue_wings":
 			var approach := 1.0 - clampf((float(effect["next_pulse"]) - age) / float(effect["interval"]), 0.0, 1.0)
 			var spread := lerpf(0.69, 0.84, approach) if pulse_index == 0 else lerpf(0.11, 0.94, approach)
-			EffectLayer.draw_rescue_wings(ci, c, effect_radius, spread, 0.53 + approach * 0.19)
+			BodyShapes.draw_rescue_wings(ci, c, effect_radius, spread, 0.53 + approach * 0.19)
 			continue
 		if style == "ground_whiteout":
-			EffectLayer.draw_ground_whiteout(ci, c, effect_radius, age, 0.74)
+			NatureShapes.draw_ground_whiteout(ci, c, effect_radius, age, 0.74)
 			continue
 		if style == "whiteout":
 			if pulse_index < int(move["pulse_count"]):
@@ -624,7 +626,7 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 				var phase := 1.0 - clampf((float(effect["next_pulse"]) - age) / float(effect["interval"]), 0.0, 1.0)
 				if pulse_index > 0:
 					ci.draw_arc(c, next_radius, 0.0, TAU, 48, Color("d5f4ff", 0.37 + 0.41 * phase), 2.5, true)
-				EffectLayer.draw_whiteout_shower(ci, c, next_radius, pulse_index, lerpf(0.21, 1.0, phase) if pulse_index == 0 else phase)
+				NatureShapes.draw_whiteout_shower(ci, c, next_radius, pulse_index, lerpf(0.21, 1.0, phase) if pulse_index == 0 else phase)
 			continue
 		if pattern == "healing":
 			if move.has("wind_funnels"):
@@ -633,7 +635,7 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 				var shift: Vector2 = flyer.position - _stage.to_display(ArenaStage._vec(effect["center"])) if flyer != null else Vector2.ZERO
 				var glow := 0.5 + 0.5 * cos((float(effect["next_pulse"]) - age) * TAU / float(effect["interval"]))
 				for i in sites.size():
-					EffectLayer.draw_cloud_funnel(ci, _stage.to_display(sites[i]) + shift, float(move["funnel_radius"]), age + float(i) * 0.19, glow)
+					NatureShapes.draw_cloud_funnel(ci, _stage.to_display(sites[i]) + shift, float(move["funnel_radius"]), age + float(i) * 0.19, glow)
 				continue
 			if style != "sunlight":
 				continue
@@ -645,24 +647,24 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 				lerpf(0.45, 1.0, phase) if pulse_index == 0 else phase)
 			continue
 		if style == "precipice_blade":
-			EffectLayer.draw_precipice_blade(ci, c, float(effect["radius"]), clampf(age / duration, 0.0, 1.0))
+			NatureShapes.draw_precipice_blade(ci, c, float(effect["radius"]), clampf(age / duration, 0.0, 1.0))
 			continue
 		if effect.has("wave_front") and style == "tidal_crest":
 			var covers: Array = []
 			for cover: Dictionary in effect.get("wave_covers", []):
 				covers.append({"center": _stage.to_display(ArenaStage._vec(cover["center"])), "radius": cover["radius"]})
-			EffectLayer.draw_tidal_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, covers)
+			NatureShapes.draw_tidal_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, covers)
 		elif effect.has("wave_front"):
-			EffectLayer.draw_expanding_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, style == "sludge_crest")
+			NatureShapes.draw_expanding_crest(ci, c, float(effect["wave_front"]), float(move["wave_depth"]), age, style == "sludge_crest")
 		elif style in ["thunder_crown", "paw_crescendo", "fire_bloom", "fire_glyph"]:
 			var next_radius := UltimatePatterns.delayed_pulse_radius(move, float(effect["radius"]), int(effect["pulse"]))
 			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"])
 			ci.draw_circle(c, next_radius, Color(col, 0.09 + phase * 0.09))
 			ci.draw_arc(c, next_radius, 0.0, TAU, 38, Color(col.lightened(0.52), 0.28 + 0.45 * phase), 2.1, true)
 			if style == "fire_glyph" and int(effect["pulse"]) == 0:
-				EffectLayer.draw_fire_blast_glyph(ci, c, next_radius, phase, Color("ff8e4d"), phase * 0.37)
+				EnergyShapes.draw_fire_blast_glyph(ci, c, next_radius, phase, Color("ff8e4d"), phase * 0.37)
 		elif style == "water_whirlpool":
-			EffectLayer.draw_whirlpool(ci, c, float(effect["radius"]), age, 0.81)
+			NatureShapes.draw_whirlpool(ci, c, float(effect["radius"]), age, 0.81)
 		elif style in ["prism_crush", "shadow_implode", "icicle_fall", "hammer_fist", "tandem_fists"]:
 			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"])
 			var radius := float(effect["radius"])
@@ -673,10 +675,10 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 			var beat := clampi(int(effect["pulse"]), 0, 2)
 			var radius := UltimatePatterns.delayed_pulse_radius(move, float(effect["radius"]), beat)
 			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"])
-			EffectLayer.draw_compression(ci, c, radius, phase, beat)
+			EnergyShapes.draw_compression(ci, c, radius, phase, beat)
 		elif style in ["earth_heave", "sacred_feather", "psychic_lift", "sunlight"]:
 			var phase := fposmod(age, float(effect["interval"])) / float(effect["interval"]) if style == "sunlight" else clampf(age / duration, 0.0, 1.0)
-			EffectLayer.draw_delayed_impact(ci, style, c, float(effect["radius"]), phase)
+			NatureShapes.draw_delayed_impact(ci, style, c, float(effect["radius"]), phase)
 		elif style == "voice_pressure":
 			var actor = _stage._views.get(str(effect["owner_id"]))
 			if actor != null:
@@ -697,14 +699,14 @@ func draw_ultimate_zones(ci: CanvasItem) -> void:
 			var length := float(effect["guard_length"]) if guarded else float(effect["length"])
 			var end := _stage.to_display(ArenaStage._vec(effect["clash_point"])) if guarded else origin + axis * length
 			_telegraphs.fill_rect_dir(ci, origin, axis, length, width, Color(col, 0.12))
-			EffectLayer.draw_pressure_stream(ci, origin - Vector2(0, ArenaStage.BODY_HEIGHT),
+			NatureShapes.draw_pressure_stream(ci, origin - Vector2(0, ArenaStage.BODY_HEIGHT),
 				end - Vector2(0, ArenaStage.BODY_HEIGHT), width, _stage._time, 0.8)
 		elif style in ["fire", "mew", "mewtwo"]:
 			var radius := 125.0 if style == "fire" else 105.0
 			ci.draw_circle(c, radius, Color(col, 0.07))
 			ci.draw_arc(c, radius, 0.0, TAU, 44, Color(col.lightened(0.2), 0.58), 2.0, true)
 			if style != "fire":
-				EffectLayer.draw_psychic_focus(ci, c, radius, style == "mewtwo", clampf(age / duration, 0.0, 1.0), _stage._time)
+				EnergyShapes.draw_psychic_focus(ci, c, radius, style == "mewtwo", clampf(age / duration, 0.0, 1.0), _stage._time)
 		elif ["laser", "channel"].has(pattern):
 			var origin := _stage.to_display(ArenaStage._vec(effect.get("origin", Vector2.ZERO)))
 			var direction := _stage.dir_to_display(ArenaStage._vec(effect.get("direction", Vector2.UP)))

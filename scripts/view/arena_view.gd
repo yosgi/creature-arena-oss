@@ -19,6 +19,8 @@ extends "res://scripts/view/arena_stage.gd"
 const TerrainRenderer := preload("res://scripts/view/terrain_renderer.gd")
 const GroundFx := preload("res://scripts/view/ground_fx.gd")
 const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const BodyShapes := preload("res://scripts/view/body_shapes.gd")
+const EnergyShapes := preload("res://scripts/view/energy_shapes.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const IdentityFx := preload("res://scripts/view/identity_fx.gd")
 const GymView := preload("res://scripts/view/gym_view.gd")
@@ -1231,9 +1233,9 @@ func _draw_units() -> void:
 		_order[b + 1] = item
 	for v in _order:
 		if v.horn_drill_left > 0.0:
-			EffectLayer.draw_horn_drill(ci, _body(v) + v.horn_drill_heading * v.radius * 0.42, v.horn_drill_heading, _time)
+			BodyShapes.draw_horn_drill(ci, _body(v) + v.horn_drill_heading * v.radius * 0.42, v.horn_drill_heading, _time)
 		if v.wing_rush_left > 0.0:
-			EffectLayer.draw_wing_rush(ci, _body(v), v.wing_rush_heading, v.radius + 18.0, _time, clampf(v.wing_rush_left * 5.0, 0.0, 1.0))
+			BodyShapes.draw_wing_rush(ci, _body(v), v.wing_rush_heading, v.radius + 18.0, _time, clampf(v.wing_rush_left * 5.0, 0.0, 1.0))
 		var toss := UltimatePatterns.toss_for_unit(sim, str(v.unit_id)) if v.hop_height > 0.0 else {}
 		var unit = _unit(str(v.unit_id))
 		if unit != null and str(_ug(unit, "form_id", "")) == "entei":
@@ -1241,12 +1243,12 @@ func _draw_units() -> void:
 				if counter.get("id") == "temper":
 					var axis := SpriteLibrary.dir_vector(v.dir)
 					var paw: Vector2 = v.position + axis * v.radius * 0.57 + axis.orthogonal() * 7.0
-					EffectLayer.draw_entei_ember(ci, paw, _time)
+					EnergyShapes.draw_entei_ember(ci, paw, _time)
 		if v.bear_paw_heat > 0.0:
 			var paw: Vector2 = _body(v, 0.65) + SpriteLibrary.dir_vector(v.dir) * v.radius * 0.64
-			EffectLayer.draw_rage_knuckle(ci, paw, SpriteLibrary.dir_vector(v.dir), 0.51, _time)
+			BodyShapes.draw_rage_knuckle(ci, paw, SpriteLibrary.dir_vector(v.dir), 0.51, _time)
 		if v.shell_active:
-			EffectLayer.draw_spinning_shell(ci, _body(v), v.scale_shown, _time, v.current_alpha())
+			BodyShapes.draw_spinning_shell(ci, _body(v), v.scale_shown, _time, v.current_alpha())
 		elif toss.is_empty():
 			v.draw_sprite(ci, _time)
 		else:
@@ -1297,7 +1299,7 @@ func _draw_shield_bubble(ci: CanvasItem, v) -> void:
 	var r := maxf(v.radius + 13.0, 32.0 * v.scale_shown)
 	if v.shield_move_id == "hoenn_compression_coat":
 		var lock := 1.0 - smoothstep(1.51, 1.8, v.shield_left)
-		EffectLayer.draw_compression_shell(ci, c, r, lock, (1.0 - fade) * 0.42, v.shield_hit_side, v.shield_hit_left / 0.17, a)
+		EnergyShapes.draw_compression_shell(ci, c, r, lock, (1.0 - fade) * 0.42, v.shield_hit_side, v.shield_hit_left / 0.17, a)
 		return
 	ci.draw_circle(c, r, Color(SHIELD_COLOR, 0.08 * a))
 	ci.draw_arc(c, r, 0.0, TAU, 40, Color(SHIELD_COLOR.darkened(0.56), 0.82 * a), 6.0, true)

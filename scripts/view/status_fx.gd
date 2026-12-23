@@ -5,7 +5,9 @@ extends RefCounted
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 const UnitView := preload("res://scripts/view/unit_view.gd")
-const EffectLayer := preload("res://scripts/view/effect_layer.gd")
+const EnergyShapes := preload("res://scripts/view/energy_shapes.gd")
+const GlyphShapes := preload("res://scripts/view/glyph_shapes.gd")
+const NatureShapes := preload("res://scripts/view/nature_shapes.gd")
 const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
@@ -226,12 +228,12 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 	var sc: float = v.scale_shown
 	var low := _stage.is_low_effects()
 	if v.statuses.has("rooted") and v.status_sources.get("rooted", {}).get("move_id") == "adventure_volt_net":
-		EffectLayer.draw_volt_mesh(ci, v.position, v.radius + 11.0, _stage._time,
+		EnergyShapes.draw_volt_mesh(ci, v.position, v.radius + 11.0, _stage._time,
 			1.0 - clampf(v.root_close_left / 0.25, 0.0, 1.0), v.root_mesh_axis)
 	if v.statuses.has("attack_down_1") and v.status_sources.get("attack_down_1", {}).get("move_id") == "adventure_dread_seal":
-		EffectLayer.draw_dread_mark(ci, c - Vector2(0, 11.0 * sc), _stage._time, a)
+		EnergyShapes.draw_dread_mark(ci, c - Vector2(0, 11.0 * sc), _stage._time, a)
 	if v.statuses.has("mirror_wall"):
-		EffectLayer.draw_mirror_wall(ci, c, SpriteLibrary.dir_vector(v.dir), v.radius + 19.0)
+		EnergyShapes.draw_mirror_wall(ci, c, SpriteLibrary.dir_vector(v.dir), v.radius + 19.0)
 	var drawn := _status_drawn
 	drawn.clear()
 	for sid in v.statuses:
@@ -248,9 +250,9 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 				for k in (2 if low else 3):
 					var ang := _stage._time * 4.0 + TAU * float(k) / (2.0 if low else 3.0)
 					var q := c + Vector2(cos(ang) * 30.0 * sc, sin(ang) * 13.0 * sc)
-					EffectLayer.draw_orbit_item(ci, "blade", q, ang + PI * 0.5, 8.0 * sc, Color(col.lightened(0.2), 0.95 * a))
+					GlyphShapes.draw_orbit_item(ci, "blade", q, ang + PI * 0.5, 8.0 * sc, Color(col.lightened(0.2), 0.95 * a))
 				var pulse := 0.5 + 0.5 * sin(_stage._time * 5.0)
-				EffectLayer.draw_glyph(ci, "sword", c + Vector2(22.0 * sc, -22.0 * sc), 7.0 + pulse, Color(col, a))
+				GlyphShapes.draw_glyph(ci, "sword", c + Vector2(22.0 * sc, -22.0 * sc), 7.0 + pulse, Color(col, a))
 			"focus":
 				var pulse2 := 0.5 + 0.5 * sin(_stage._time * 6.0)
 				ci.draw_circle(c + Vector2(0, -8.0 * sc), (14.0 + 4.0 * pulse2) * sc, Color(col, 0.16 * a))
@@ -261,7 +263,7 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 						var ph2 := fmod(_stage._time * 1.6 + float(k) * 0.25, 1.0)
 						var o2 := c + Vector2(0, -8.0 * sc) + d2 * (34.0 - 22.0 * ph2) * sc
 						ci.draw_line(o2, o2 + d2 * 7.0 * sc, Color(col.lightened(0.3), ph2 * a), 2.0)
-				EffectLayer.draw_glyph(ci, "crit", c + Vector2(-22.0 * sc, -22.0 * sc), 7.0 + 1.5 * pulse2, Color(col, a))
+				GlyphShapes.draw_glyph(ci, "crit", c + Vector2(-22.0 * sc, -22.0 * sc), 7.0 + 1.5 * pulse2, Color(col, a))
 			"guard_up":
 				var sw := fmod(_stage._time * 2.0, TAU)
 				ci.draw_arc(c, 28.0 * sc, sw, sw + 1.0, 10, Color(col, 0.75 * a), 3.0, true)
@@ -270,15 +272,15 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 				for side in [-1.0, 1.0]:
 					var x: float = side * (v.radius + 8.0)
 					var bob := sin(_stage._time * 5.0 + side) * 3.5 * sc
-					EffectLayer.draw_glyph(ci, "bolt", c + Vector2(x, bob), 12.0 * sc, Color(col, a))
+					GlyphShapes.draw_glyph(ci, "bolt", c + Vector2(x, bob), 12.0 * sc, Color(col, a))
 			"zzz":
 				var bob := sin(_stage._time * 2.6) * 3.0 * sc
-				EffectLayer.draw_glyph(ci, "zzz", c + Vector2(v.radius + 10.0, -12.0 * sc + bob), 13.0 * sc, Color(col.lightened(0.3), a))
+				GlyphShapes.draw_glyph(ci, "zzz", c + Vector2(v.radius + 10.0, -12.0 * sc + bob), 13.0 * sc, Color(col.lightened(0.3), a))
 			"stars":
 				for k in 3:
 					var ang5 := _stage._time * 4.0 + TAU * float(k) / 3.0
 					var q5: Vector2 = v.position - Vector2(0, v.head_height() + 6.0) + Vector2(cos(ang5) * (v.radius + 5.0), sin(ang5) * 6.0 * sc)
-					EffectLayer._draw_starburst_static(ci, q5, 7.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
+					GlyphShapes.draw_starburst(ci, q5, 7.5 * sc, 5, Color(col.lightened(0.2), a), 0.45)
 			"ice":
 				_draw_status_ice(ci, v, Color(col, a), low)
 			"barrier":
@@ -289,7 +291,7 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 					ci.draw_arc(belly, v.radius * 0.82, axis.angle() - 0.91, axis.angle() + 0.91, 15, Color("ffc98a", 0.53 * a * fade), 2.7, true)
 				else:
 					var r6 := maxf(v.radius + 12.0, 33.0 * sc)
-					EffectLayer._draw_barrier(ci, c, r6, PROTECT_COLOR, a * fade, _stage._time, false)
+					GlyphShapes.draw_barrier(ci, c, r6, PROTECT_COLOR, a * fade, _stage._time, false)
 			"guard_plates":
 				for side in [-1.0, 1.0]:
 					var offset: float = side * (v.radius + 11.0)
@@ -309,7 +311,7 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 				_draw_status_flare(ci, v, Color("ff5363", a), true, low)
 			"regen":
 				if status_move == "canon_aqua_ring@vaporeon":
-					EffectLayer.draw_aqua_ring(ci, c + Vector2(0.0, 5.0), v.radius + 14.0, _stage._time, v.aqua_ring_pulse / UnitView.AQUA_RING_PULSE_TIME, a)
+					NatureShapes.draw_aqua_ring(ci, c + Vector2(0.0, 5.0), v.radius + 14.0, _stage._time, v.aqua_ring_pulse / UnitView.AQUA_RING_PULSE_TIME, a)
 					continue
 				var ph3 := fmod(_stage._time * 1.2, 1.0)
 				var p3 := Vector2(v.position.x + 14.0 * sc, v.position.y - (20.0 + ph3 * 30.0) * sc)
@@ -329,7 +331,7 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 			"slow", "snare":
 				if status_move == "johto_umbreon_mean_look":
 					var fade := clampf(v.status_left(str(sid)) / 0.32, 0.0, 1.0)
-					EffectLayer.draw_mean_look_mark(ci, v.position, v.radius + 8.0, a * fade)
+					EnergyShapes.draw_mean_look_mark(ci, v.position, v.radius + 8.0, a * fade)
 				else:
 					_draw_movement_status(ci, v, aura == "snare", Color(col, a))
 			"debuff":
@@ -338,7 +340,7 @@ func draw_status_fx(ci: CanvasItem, v) -> void:
 				ci.draw_circle(mote, 2.5 * sc, Color(col, 0.65 * (1.0 - phase) * a))
 			"mark":
 				if status_move == "adventure_magnetic_marker":
-					EffectLayer.draw_magnetic_mark(ci, c, v.radius + 7.0, _stage._time, a)
+					EnergyShapes.draw_magnetic_mark(ci, c, v.radius + 7.0, _stage._time, a)
 					continue
 				var rr := 26.0 * sc + sin(_stage._time * 5.0) * 2.0
 				var spin := _stage._time * 1.5
@@ -359,7 +361,7 @@ func _draw_movement_status(ci: CanvasItem, v, rooted: bool, col: Color) -> void:
 		if root_move == "adventure_volt_net":
 			return
 		if root_move == "adventure_binding_vine":
-			EffectLayer.draw_binding_vines(ci, v.position, radius, 1.0 - clampf(v.root_close_left / 0.25, 0.0, 1.0))
+			NatureShapes.draw_binding_vines(ci, v.position, radius, 1.0 - clampf(v.root_close_left / 0.25, 0.0, 1.0))
 			return
 		radius += 14.0 * pow(v.root_close_left / 0.25, 2.0)
 		# Four anchored clamps sit outside the faction ring.
