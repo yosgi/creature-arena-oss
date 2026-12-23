@@ -1,23 +1,22 @@
 extends RefCounted
 
-# WebSocket 战斗连接（独立端口）。自行实现 RFC 6455 服务端子集：HTTP Upgrade 握手 + 分帧。
-# 不用 WebSocketPeer.accept_stream 的原因：它不暴露握手请求头（实测 handshake_headers 在服务端为空），
-# 拿不到反向代理追加的 X-Forwarded-For / CF-Connecting-IP，无法按客户端 IP 限连接；
-# 且其内部缓冲满时会打印引擎 ERROR。自行实现后：握手头可读、所有上限在本文件内可控、客户端输入不会触发引擎日志。
-#
-# 防护（配置项见 data/server_config.json / docs/server_runbook.md）：
-# - 连接总数 max_ws_connections；鉴权前（握手 + hello 完成前）连接数 max_pending_ws；每客户端 IP max_ws_per_ip。
-#   满额时优先淘汰最老的未鉴权连接（先淘汰已在关闭中的），已鉴权连接从不被淘汰，保证合法 hello / 重连能进来。
-#   对端非可信代理时在 accept 时即按对端 IP 计数；可信代理（回环 / trusted_proxies）后在握手头解析后按真实 IP 计数。
-# - 握手 + hello 必须在 ws_hello_timeout 秒内完成，否则关闭。
-# - 每连接帧限流在解码之前：鉴权前最多 ws_preauth_max_frames 帧，超出直接断开；
-#   鉴权后每秒超过 max_messages_per_second × 5 帧断开；完整的数据消息再经所属席位的软限流（Room.admit_message），
-#   被丢弃的消息不解掩码、不解析。
-# - 入站消息先经 Wire.parse_json_object（ASCII、无 \u0000、无超大指数）再 Serde 解码，再经 WsSchema 校验字段类型；
-#   任一不合规走 bad_message：鉴权前回 error 并关闭，鉴权后已计入限流，由 Room 回 ack / error。
-# - 单条消息 16 KB（超出以 1009 关闭）；发送积压 1 MB 视为慢客户端断开（按断线处理，可重连）。
-# - 已鉴权连接 ws_idle_timeout 秒没有任何入站帧（客户端每 5 秒 ping）视为断线。
-# - 滥用类日志（拒绝、淘汰、坏帧、鉴权失败等）按事件每 10 秒最多 10 行，其余汇总为一行 log_suppressed。
+# WebSocket battle connections on their own port, implementing the server subset of RFC 6455 (HTTP Upgrade and framing).
+# WebSocketPeer.accept_stream is not used because it hides the handshake headers, so connections could not be limited by the
+# client IP that a reverse proxy forwards, and because it prints engine errors when its buffer is full.
+# Limits (data/server_config.json, docs/server_runbook.md):
+# - max_ws_connections in total, max_pending_ws before authentication and max_ws_per_ip per client IP. When full, the oldest
+# unauthenticated connection is evicted (closing ones first); authenticated ones never are, so a valid hello or reconnect
+# can always get in. The IP counts from accept, or from the parsed handshake behind a trusted proxy.
+# - Handshake and hello each have a deadline.
+# - Frames are limited before decoding: at most ws_preauth_max_frames before authentication, then a disconnect above
+# max_messages_per_second x 5. Complete messages also pass the seat's soft limit (Room.admit_message); dropped ones are
+# neither unmasked nor parsed.
+# - Messages go through Wire.parse_json_object, Serde and WsSchema. A failure counts as bad_message: an error and a close before
+# authentication, an ack or error from Room afterwards.
+# - A message may have 16 KB (else close code 1009). A send backlog of 1 MB counts as a disconnect, and the client may reconnect.
+# - An authenticated connection without any incoming frame for ws_idle_timeout counts as lost (clients ping every 5 s).
+# - Abuse logs (rejections, evictions, bad frames, failed logins) are limited to 10 lines per event in 10 seconds; the rest is
+# summed up in one log_suppressed line.
 
 const Serde := preload("res://scripts/net/serde.gd")
 const Wire := preload("res://server/wire.gd")
@@ -29,12 +28,12 @@ const MAX_HANDSHAKE_BYTES := 8192
 const MAX_FRAME_HEADER := 14
 const READ_BUDGET := 32768
 const FRAMES_PER_POLL := 64
-# 已发关闭帧后，最多再看这么多入站帧等待对方的关闭帧，超出直接断开
+# After sending a close frame, read at most this many frames while waiting for the peer's, then disconnect.
 const CLOSING_FRAME_BUDGET := 64
 const CLOSE_LINGER := 2.0
 const DRAIN_TIMEOUT := 1.0
-# 发出 error / ack 后延迟关闭：原生 WebSocketPeer 客户端在同一次 poll 内完成关闭握手时会丢弃
-# 尚未读取的消息，立即关闭会让客户端看不到最后的 error / ack。延迟期间不再处理该连接的入站消息。
+# Delay between the last error or ack and the close. A native WebSocketPeer drops unread messages if the close handshake completes
+# within the same poll, so the client would miss them. Incoming messages are ignored during the delay.
 const CLOSE_DELAY := 0.25
 const CLOSE_GOING_AWAY := 1001
 const CLOSE_PROTOCOL := 1002
@@ -52,8 +51,8 @@ enum { PH_HANDSHAKE, PH_OPEN, PH_DRAIN, PH_DEAD }
 var max_connections: int = 512
 var max_pending: int = 64
 var max_per_ip: int = 8
-var hello_timeout: float = 3.0         # TCP 接入 → 完成 Upgrade 握手的期限（裸连接占位防护）
-var auth_timeout: float = 10.0         # 握手完成 → 收到 hello 的期限（浏览器主循环可能短暂停顿，需宽松）
+var hello_timeout: float = 3.0  # TCP accept -> finished Upgrade handshake; stops idle connections from holding slots
+var auth_timeout: float = 10.0  # handshake -> hello; generous because a browser's main loop may stall briefly
 var preauth_max_frames: int = 4
 var idle_timeout: float = 30.0
 var max_messages_per_second: int = 20
@@ -64,7 +63,7 @@ var config: Dictionary = {}
 var log = null
 var manager = null
 var port: int = 0
-# 计数（测试 / 运维观察用）
+# Counters for tests and monitoring.
 var stats := {"evicted": 0, "rejected": 0, "preauth_flood": 0, "bad_handshake": 0, "protocol_error": 0, "hello_timeout": 0}
 var _server: TCPServer = TCPServer.new()
 const RoomManager = preload("res://server/room_manager.gd")
@@ -83,9 +82,9 @@ class WsConn:
 	var peer_ip: String = ""
 	var ip: String = ""
 	var ip_known: bool = false
-	var ip_exempt: bool = false         # 可信代理却没带客户端 IP 头：不参与按 IP 计数（只受总数 / 待鉴权上限）
+	var ip_exempt: bool = false  # a trusted proxy sent no client IP: only the total and pending limits apply
 	var opened_at: float = 0.0
-	var upgraded_at: float = -1.0       # 握手完成时刻；-1 表示尚未完成
+	var upgraded_at: float = -1.0  # when the handshake finished; -1 = not yet
 	var last_rx: float = 0.0
 	var phase: int = 0
 	var inbuf: PackedByteArray = PackedByteArray()
@@ -98,7 +97,7 @@ class WsConn:
 	var closing: bool = false
 	var close_code: int = 1000
 	var close_reason: String = ""
-	var close_at: float = -1.0          # 计划发出关闭帧的时刻；-1 表示尚未排定
+	var close_at: float = -1.0  # when to send the close frame; -1 = not scheduled
 	var close_sent: bool = false
 	var closing_since: float = -1.0
 	var closing_frames: int = 0
@@ -130,7 +129,7 @@ class WsConn:
 			return
 		outbuf.append_array(frame)
 
-	# 标记关闭：不再发送与处理消息，由服务器在 CLOSE_DELAY 后真正发出关闭帧
+	# Marks the connection as closing: nothing more is sent or handled, and the close frame follows after CLOSE_DELAY.
 	func close_with(code: int, reason: String) -> void:
 		if closing or dead:
 			return
@@ -138,7 +137,7 @@ class WsConn:
 		close_code = code
 		close_reason = reason
 
-	# 控制帧不受发送积压上限约束（都很小）
+	# Control frames are small and exempt from the backlog limit.
 	func queue_control(opcode: int, payload: PackedByteArray) -> void:
 		outbuf.append_array(frame_bytes(opcode, payload))
 
@@ -210,7 +209,7 @@ func connection_count() -> int:
 	return _conns.size()
 
 
-# 未鉴权（握手中、等 hello、或鉴权前就在关闭中）的连接数
+# Connections without authentication: in the handshake, waiting for hello, or closing before it.
 func pending_count() -> int:
 	var n := 0
 	for c in _conns:
@@ -244,7 +243,7 @@ func poll(now: float) -> void:
 		_sweep_log_windows(now)
 
 
-# 每帧末尾调用（房间推进之后）：把本帧排队的出站数据尽量写出，减少一帧延迟
+# Call at the end of each frame, after the rooms advanced: writes queued output now instead of one frame later.
 func flush(now: float) -> void:
 	for c in _conns:
 		var conn: WsConn = c
@@ -252,7 +251,7 @@ func flush(now: float) -> void:
 			_flush_out(conn, now)
 
 
-# ---------------------------------------------------------------- 接入与配额
+# ---------------------------------------------------------------- accepting and quotas
 
 func _accept(now: float) -> void:
 	while _server.is_connection_available():
@@ -299,8 +298,8 @@ func _count_ip(ip: String, exclude) -> int:
 	return n
 
 
-# 淘汰一个未鉴权连接（ip 为空表示不限 IP）：优先已在关闭 / 握手失败排空中的，其次未完成握手的，
-# 最后才是已完成握手、正在等 hello 的；同级淘汰最老的。成功返回 true
+# Evicts one unauthenticated connection (ip = "": any IP). Closing or rejected ones first, then unfinished handshakes, then those
+# waiting for hello; the oldest within each group. Returns true if one was evicted.
 func _evict_pending(ip: String, exclude, now: float) -> bool:
 	var victim: WsConn = null
 	var victim_rank := 0
@@ -328,7 +327,7 @@ func _reject(tcp: StreamPeerTCP, ip: String, why: String, now: float) -> void:
 	tcp.disconnect_from_host()
 
 
-# ---------------------------------------------------------------- 每连接轮询
+# ---------------------------------------------------------------- polling a connection
 
 func _poll_conn(c: WsConn, now: float) -> void:
 	c.tcp.poll()
@@ -357,7 +356,7 @@ func _poll_open(c: WsConn, now: float) -> void:
 				c.closing_since = now
 			_flush_out(c, now)
 			return
-		# 已发关闭帧：入站只用来等对方的关闭帧
+		# Close frame sent: read only to wait for the peer's close frame.
 		_read_frames(c, now)
 		if c.dead:
 			return
@@ -376,8 +375,8 @@ func _poll_open(c: WsConn, now: float) -> void:
 		_abuse_log("ws_slow_client", _room_id(c), {"seat": c.seat}, now)
 		c.close_with(CLOSE_INTERNAL, "send_failed")
 		return
-	# 握手已完成但 hello 迟到：浏览器切后台 / 首帧编译等会让主循环停顿。
-	# 用非致命错误码，客户端按断线退避重连；unauthorized 只用于凭证真正校验失败。
+	# The handshake is done but hello is late, e.g. a background tab or shader compilation. Use a non-fatal code so that the client
+	# reconnects with backoff; `unauthorized` is only for credentials that really failed.
 	if not c.authed and c.upgraded_at >= 0.0 and now - c.upgraded_at > auth_timeout:
 		stats["hello_timeout"] += 1
 		_abuse_log("ws_hello_timeout", "", {"ip": c.ip if c.ip_known else c.peer_ip}, now)
@@ -401,7 +400,7 @@ func _mark_dead(c: WsConn, now: float, why: String) -> void:
 		c.room.on_conn_closed(c, now)
 
 
-# 立即断开 TCP（不做关闭握手）
+# Drops the TCP connection at once, without a close handshake.
 func _kill(c: WsConn, now: float, why: String) -> void:
 	if c.dead:
 		return
@@ -445,7 +444,7 @@ func _flush_out(c: WsConn, now: float = 0.0) -> void:
 		c.out_pos = 0
 
 
-# ---------------------------------------------------------------- 握手
+# ---------------------------------------------------------------- handshake
 
 func _poll_handshake(c: WsConn, now: float) -> void:
 	if now - c.opened_at > hello_timeout:
@@ -475,7 +474,8 @@ func _poll_handshake(c: WsConn, now: float) -> void:
 		c.ip = ClientIp.effective(c.peer_ip, headers, trusted_header, trusted_proxies)
 		c.ip_known = true
 		if c.ip == c.peer_ip:
-			# 可信代理（或本机直连）没有提供客户端 IP 头：无法区分客户端，退化为只受总数 / 待鉴权上限
+			# The trusted proxy (or a local client) sent no client IP: clients cannot be told apart, so only the total and pending limits
+			# apply.
 			c.ip_exempt = true
 			if not _warned_no_ip_header:
 				_warned_no_ip_header = true
@@ -496,7 +496,7 @@ func _poll_handshake(c: WsConn, now: float) -> void:
 		_poll_open(c, now)
 
 
-# 解析 Upgrade 请求。成功返回 {headers}（键小写，重复头以 ", " 合并），失败返回 {error: HTTP 状态码}
+# Parses the Upgrade request. Returns {headers} (lower-case keys, repeated headers joined with ", ") or {error: HTTP status}.
 static func _parse_upgrade(head: String) -> Dictionary:
 	var lines := head.split("\r\n")
 	var parts := lines[0].split(" ")
@@ -537,7 +537,7 @@ static func _has_token(value: String, token: String) -> bool:
 	return false
 
 
-# 16 字节随机数的 base64：22 个 base64 字符 + "=="
+# Base64 of 16 random bytes: 22 characters + "==".
 static func _is_ws_key(key: String) -> bool:
 	if key.length() != 24 or not key.ends_with("=="):
 		return false
@@ -582,7 +582,7 @@ func _http_fail(c: WsConn, status: int, text: String, extra: Dictionary, now: fl
 	_flush_out(c, now)
 
 
-# ---------------------------------------------------------------- 分帧
+# ---------------------------------------------------------------- framing
 
 func _read_frames(c: WsConn, now: float) -> void:
 	var cap := 2 * (MAX_MESSAGE_BYTES + MAX_FRAME_HEADER)
@@ -672,7 +672,7 @@ func _read_frames(c: WsConn, now: float) -> void:
 					c.frag_buf = PackedByteArray()
 					_deliver(c, data, op == 0x1, now)
 			0x8:
-				# 对方发起关闭：回同样的关闭码后断开
+				# The peer closes: answer with the same code, then disconnect.
 				c.peer_close_code = _close_code_of(payload)
 				var echo := c.peer_close_code if c.peer_close_code >= 1000 and c.peer_close_code < 5000 and c.peer_close_code != 1005 else 1000
 				c.closing = true
@@ -700,7 +700,7 @@ static func _close_code_of(payload: PackedByteArray) -> int:
 	return (int(payload[0]) << 8) | int(payload[1])
 
 
-# 掩码：按 4 字节整数异或（比逐字节快约 4 倍）
+# Unmasks 4 bytes at a time, about 4x faster than byte by byte.
 static func _unmask(data: PackedByteArray, mask: PackedByteArray) -> PackedByteArray:
 	var n := data.size()
 	if n == 0:
@@ -716,7 +716,7 @@ static func _unmask(data: PackedByteArray, mask: PackedByteArray) -> PackedByteA
 	return out
 
 
-# 每连接帧限流（在解掩码 / 解码之前）。返回 false 表示该帧被丢弃（连接可能已被关闭）
+# Frame limit per connection, before unmasking and decoding. Returns false if the frame is dropped; the connection may be closed.
 func _admit_frame(c: WsConn, now: float) -> bool:
 	if c.rate_window_start < 0.0 or now - c.rate_window_start >= 1.0:
 		c.rate_window_start = now
@@ -759,10 +759,10 @@ func _too_big(c: WsConn, now: float) -> void:
 	_kill(c, now, "message_too_big")
 
 
-# ---------------------------------------------------------------- 消息
+# ---------------------------------------------------------------- messages
 
 func _deliver(c: WsConn, payload: PackedByteArray, is_text: bool, now: float) -> void:
-	# 席位软限流在解码之前：被丢弃的消息不解析、不执行
+	# The seat's soft limit comes before decoding: dropped messages are neither parsed nor executed.
 	if c.authed and c.story_id == 0 and not c.room.admit_message(c.seat, now):
 		return
 	if not is_text:
@@ -792,7 +792,7 @@ func _deliver(c: WsConn, payload: PackedByteArray, is_text: bool, now: float) ->
 	c.room.handle_message(c.seat, msg, now)
 
 
-# 统一的 bad_message 路径：鉴权前回 error 并关闭；鉴权后（已计入限流）交给 Room
+# Handles a bad message: error and close before authentication; afterwards, already counted by the limits, it goes to Room.
 func _bad(c: WsConn, msg: Variant, message: String, now: float) -> void:
 	if c.story_id != 0:
 		c.close_with(CLOSE_POLICY, "bad_message")
@@ -815,7 +815,7 @@ func _hello(c: WsConn, msg: Dictionary, now: float) -> void:
 	var auth: Dictionary = manager.authorize(str(msg["room_id"]), str(msg["session_token"]))
 	var status := int(auth.get("status", 401))
 	if status == 404:
-		# 房间不存在（服务器重启 / 已清除）：终止错误，客户端提示"房间已结束"并提供重新开房，不再重连
+		# No such room (server restarted or room removed): a final error, so the client offers a new room instead of reconnecting.
 		_abuse_log("ws_auth_failed", "", {"ip": c.ip, "reason": "room_not_found"}, now)
 		_fail(c, "room_not_found", "Room not found (it ended or the server restarted).")
 		return
@@ -847,9 +847,9 @@ func _room_id(c: WsConn) -> String:
 	return "" if c.room == null else str(c.room.room_id)
 
 
-# ---------------------------------------------------------------- 有界日志
+# ---------------------------------------------------------------- bounded logging
 
-# 滥用类事件：每个事件每 ABUSE_LOG_WINDOW 秒最多 ABUSE_LOG_MAX 行，其余计数后汇总一行
+# Abuse events: at most ABUSE_LOG_MAX lines per event in ABUSE_LOG_WINDOW seconds; the rest is counted in a summary line.
 func _abuse_log(event: String, room_id: String, fields: Dictionary, now: float) -> void:
 	var w: Dictionary = _log_windows.get(event, {})
 	if w.is_empty() or now - float(w["start"]) >= ABUSE_LOG_WINDOW:

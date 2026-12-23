@@ -1,33 +1,33 @@
 extends RefCounted
 
-# 房间集合：创建 / 加入 / 恢复 / 鉴权 / 限流 / 排空 / 超时清理，以及合作随机挑战（coop_pve）结算凭据的取回 / 确认。
-# 邀请令牌、恢复票据与 claim_token 的索引都以 SHA-256 摘要为键，内存与磁盘中不保存这些令牌的明文
-#（例外：claim_token 明文在其房间存续期间留在该房间内存中，只用于给本席位重连补发）。
+# The set of rooms: create, join, resume, authenticate, rate limits, draining, cleanup, and claiming co-op results.
+# Invite tokens, resume tickets and claim tokens are indexed by their SHA-256; plain tokens are kept neither in memory nor on
+# disk, except that a room keeps its claim tokens in memory while it exists, to send them again when a seat reconnects.
 
 const Room := preload("res://server/room.gd")
 const Secure := preload("res://server/secure.gd")
 
 const RATE_WINDOW := 60.0
-# 已关闭房间保留时长（返回 410）后清除；没有单独配置项，沿用 room_idle_timeout
-# 已关闭房间总数上限 = max_rooms × 该倍数，超出时提前清除最早关闭的
+# Closed rooms are kept for room_idle_timeout (returning 410) and then removed. At most max_rooms x this factor are kept;
+# the oldest go first.
 const CLOSED_RETENTION_FACTOR := 2
 
 var config: Dictionary = {}
 var log = null
 var sim_factory: Callable
-var modes: Array[String] = ["1v1", "2v2", "coop_pve"]   # 可创建的模式（核心未实现 match 参数时只有 1v1）
-var catalog = null                  # server/coop_catalog.gd；未就绪时不能创建 coop_pve（mode_unavailable）
+var modes: Array[String] = ["1v1", "2v2", "coop_pve"]  # modes that can be created; only 1v1 if the core has no match parameter
+var catalog = null  # server/coop_catalog.gd; without it coop_pve gives mode_unavailable
 var results_store = null            # server/coop_results.gd
 var prologue_matches := 0
 var draining: bool = false
-var drain_expires_at: float = 0.0   # 排空自动失效时刻（单调时钟）
+var drain_expires_at: float = 0.0  # monotonic time at which draining ends by itself
 var rooms: Dictionary = {}          # room_id -> Room
 var _invites: Dictionary = {}       # sha256(invite_token).hex -> room_id
-var _tickets: Dictionary = {}       # sha256(resume_ticket).hex -> room_id（以房间内席位摘要为准，索引只做定位）
+var _tickets: Dictionary = {}  # sha256(resume_ticket) as hex -> room_id; only locates the room, whose seat digests decide
 var _create_hist: Dictionary = {}   # ip -> Array[float]
 var _join_hist: Dictionary = {}     # ip -> Array[float]
 var _resume_hist: Dictionary = {}   # ip -> Array[float]
-var _claim_hist: Dictionary = {}    # ip -> Array[float]（/api/coop/result 与 /api/coop/ack 共用）
+var _claim_hist: Dictionary = {}  # ip -> Array[float], shared by /api/coop/result and /api/coop/ack
 var _gc_acc: float = 0.0
 var _purge_acc: float = 0.0
 const COOP_PURGE_INTERVAL := 60.0
@@ -48,7 +48,7 @@ func live_count() -> int:
 	return n
 
 
-# 按容量权重计的存活房间负载（2v2 计 room_weight_2v2），与 max_rooms 比较
+# Load of open rooms, weighted by capacity (room_weight_2v2 for 2v2), compared with max_rooms.
 func live_load() -> int:
 	var n := 0
 	for id in rooms:
@@ -67,7 +67,7 @@ func live_count_for_ip(ip: String) -> int:
 	return n
 
 
-# 进行中的对局数（playing + countdown），/healthz 与排空脚本据此判断能否重启
+# Running battles (playing + countdown); /healthz and the drain script use it to decide when a restart is safe.
 func active_matches() -> int:
 	var n := prologue_matches
 	for id in rooms:
@@ -77,8 +77,8 @@ func active_matches() -> int:
 	return n
 
 
-# 返回 {status, body}；body 不含 protocol_version / ws_url（由 HTTP 层统一追加）。
-# coop：coop_pve 的 {difficulty, team}（原样来自请求正文，这里校验）
+# Returns {status, body}; the HTTP layer adds protocol_version and ws_url to the body. coop: {difficulty, team} for coop_pve,
+# raw from the request and validated here.
 func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary = {}) -> Dictionary:
 	if draining:
 		return _draining_err()
@@ -91,7 +91,7 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	var host_team: Array = []
 	var difficulty := ""
 	if mode == Room.COOP:
-		# 只做格式 / 内容存在性校验：合作无资格门槛（奖励由客户端按难度与胜负在本机结算）
+		# Only checks that the values exist and are well-formed: co-op has no entry requirement, and clients settle their own rewards.
 		if not catalog.has_difficulty(coop.get("difficulty", null)):
 			return _err(400, "invalid_difficulty", "difficulty must be \"easy\", \"normal\" or \"hard\".")
 		difficulty = str(coop["difficulty"])
@@ -112,7 +112,7 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	if live_load() + probe_weight > int(config.get("max_rooms", 30)):
 		log.warn("server_full", "", {"ip": ip, "mode": mode})
 		return _err(503, "server_full", "Server is at room capacity; try again later.")
-	# 同一 IP 同时存活（未关闭）的房间数上限：防止单个来源占满容量
+	# Limit on open rooms per IP, so that one source cannot take all capacity.
 	if live_count_for_ip(ip) >= int(config.get("max_live_rooms_per_ip", 3)):
 		log.warn("room_create_ip_cap", "", {"ip": ip})
 		return _err(429, "rate_limited", "Too many open rooms from this address; close one or try again later.")
@@ -142,9 +142,9 @@ func create_room(ip: String, now: float, mode: String = "1v1", coop: Dictionary 
 	return {"status": 201, "body": body}
 
 
-# team_v：coop_pve 必填；PvP 可选，旧客户端不提交时沿用默认队伍。
+# team_v is required for coop_pve and optional in PvP, where older clients without one get the default team.
 func join_room(ip: String, invite_token: String, now: float, team_v: Variant = null) -> Dictionary:
-	# 加入尝试与创建共用同一个每 IP 每分钟上限（各自计数），限制对邀请令牌的穷举
+	# Same per-minute limit as creating rooms, counted separately; slows down guessing of invite tokens.
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
 	if _recent_count(_join_hist, ip, now) >= limit:
 		log.warn("room_join_rate_limited", "", {"ip": ip})
@@ -165,7 +165,7 @@ func join_room(ip: String, invite_token: String, now: float, team_v: Variant = n
 		return _err(404, "invite_not_found", "Invite link is unknown or has expired.")
 	match room.join_status():
 		"closed":
-			# reason：host_left（房主离开）/ idle_timeout / server_update / … 供客户端给出明确提示
+			# reason (host_left / idle_timeout / server_update / ...) lets the client explain what happened.
 			var closed := _err(410, "room_closed", "Room is closed.")
 			(closed["body"] as Dictionary)["reason"] = room.close_reason
 			return closed
@@ -193,15 +193,16 @@ func join_room(ip: String, invite_token: String, now: float, team_v: Variant = n
 	return {"status": 200, "body": body}
 
 
-# /api/rooms/resume：用恢复票据换取原席位的新会话凭证与新票据（单次使用，成功即轮换）。
-# room_id_hint：客户端本地保存的 room_id（可选），票据未知且该房间不存在时回 room_not_found（服务器重启后的明确提示）。
+# /api/rooms/resume: exchanges a resume ticket for new credentials of the same seat. Tickets are single-use and rotate on success.
+# room_id_hint is the client's stored room id (optional): with an unknown ticket and no such room, the answer is
+# room_not_found, which explains a server restart.
 func resume(ip: String, ticket: String, room_id_hint: String, now: float) -> Dictionary:
 	var limit := int(config.get("max_rooms_per_ip_per_minute", 10))
 	if _recent_count(_resume_hist, ip, now) >= limit:
 		log.warn("room_resume_rate_limited", "", {"ip": ip})
 		return _err(429, "rate_limited", "Too many resume attempts from this address; try again later.")
 	_record(_resume_hist, ip, now)
-	# room_id 提示指向不存在或已结束的房间：票据无论如何都不可用，明确回 room_not_found（"房间已结束"）
+	# The hint names a missing or ended room, so no ticket can work: answer room_not_found.
 	var hint_missing := Secure.is_hex_token(room_id_hint, 32) and (not rooms.has(room_id_hint) or (rooms[room_id_hint] as Room).is_closed())
 	if not Secure.is_hex_token(ticket, 64):
 		return _resume_unknown(hint_missing)
@@ -216,7 +217,7 @@ func resume(ip: String, ticket: String, room_id_hint: String, now: float) -> Dic
 	var room: Room = rooms[room_id]
 	if room.is_closed():
 		_tickets.erase(key)
-		# reason（如 server_update = 排空关闭）供客户端区分"服务器即将更新"与普通结束
+		# reason (e.g. server_update after draining) lets the client tell an update from a normal end.
 		var ended := _err(404, "room_not_found", "Room has ended.")
 		(ended["body"] as Dictionary)["reason"] = room.close_reason
 		return ended
@@ -241,10 +242,10 @@ func resume(ip: String, ticket: String, room_id_hint: String, now: float) -> Dic
 	return {"status": 200, "body": body}
 
 
-# POST /api/coop/result（ack = false）与 POST /api/coop/ack（ack = true）。
-# 结果：200 {result} | 404 claim_not_found（未知 / 已确认 / 已过期 / 格式不符）| 429 | 503 store_unavailable。
-# 确认：200 {acked: true, removed: bool}（幂等：重复确认也是 200）| 400 bad_request（令牌格式不符）| 429。
-# 每 IP 每分钟 max_coop_claims_per_ip_per_minute 次（两接口共用）；令牌不进日志。
+# POST /api/coop/result (ack = false) and POST /api/coop/ack (ack = true).
+# result: 200 {result} | 404 claim_not_found (unknown, confirmed, expired or malformed) | 429 | 503 store_unavailable.
+# ack: 200 {acked: true, removed: bool}, also when repeated | 400 bad_request (malformed token) | 429.
+# Both share max_coop_claims_per_ip_per_minute. Tokens are never logged.
 func coop_claim(ip: String, token: String, now: float, ack: bool) -> Dictionary:
 	var limit := int(config.get("max_coop_claims_per_ip_per_minute", 30))
 	if _recent_count(_claim_hist, ip, now) >= limit:
@@ -286,7 +287,7 @@ func _index_ticket(ticket: String, room_id: String) -> void:
 	_tickets[Secure.sha256(ticket).hex_encode()] = room_id
 
 
-# Bearer 鉴权：返回 {status, room, seat}。房间不存在 404；凭证不符 401
+# Bearer authentication: returns {status, room, seat}. 404 for a missing room, 401 for wrong credentials.
 func authorize(room_id: String, session_token: String) -> Dictionary:
 	if not Secure.is_hex_token(room_id, 32) or not rooms.has(room_id):
 		return {"status": 404}
@@ -305,9 +306,9 @@ func get_room(room_id: String) -> Room:
 	return null
 
 
-# 排空开关：新进程总是非排空（不持久化）。
-# 自动失效（dead-man switch）：每次 drain 把截止时刻设为 now + drain_max_seconds，到期自动恢复开房，
-# 防止 CI 中断 / undrain 请求失败 / 重放的旧 drain 请求让生产长期拒绝开房。
+# Draining switch; never persisted, so a new process is not draining. As a dead man's switch every drain request sets an expiry of
+# now + drain_max_seconds, so that an interrupted CI job, a failed undrain or a replayed request cannot keep production from
+# opening rooms.
 func set_draining(flag: bool, now: float) -> void:
 	if flag:
 		drain_expires_at = now + float(config.get("drain_max_seconds", 2700.0))
@@ -341,7 +342,7 @@ func tick(delta: float, now: float) -> void:
 			results_store.purge()
 
 
-# 清除超过保留期的已关闭房间、失效的票据索引与过期限流记录
+# Removes closed rooms past their retention, dead ticket entries and old rate limit records.
 func _collect(now: float) -> void:
 	var retention := float(config.get("room_idle_timeout", 600.0))
 	var closed: Array = []
@@ -357,7 +358,7 @@ func _collect(now: float) -> void:
 		closed.sort_custom(func(a, b): return a.closed_at < b.closed_at)
 		for i in closed.size() - cap:
 			_purge(closed[i])
-	# 票据索引：只保留房间内仍有效的摘要（撤销 / 轮换 / 房间关闭后的条目在这里清掉）
+	# Ticket index: keep only digests that are still valid in a room, dropping revoked, rotated and closed ones.
 	var live := {}
 	for id in rooms:
 		var r: Room = rooms[id]

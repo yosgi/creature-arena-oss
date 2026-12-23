@@ -1,7 +1,7 @@
 extends RefCounted
 
-# 可复用的大招机制。所有计时都在固定 tick 中推进，状态随房间快照同步。
-# 大招形状由原招式决定；pattern 决定命中后的追加阶段。投射物只记录发射方向，不追踪。
+# Reusable ultimate mechanics, advanced on fixed ticks with state that is part of room snapshots. The move defines the shape
+# and `pattern` the phases that follow the hit. Projectiles keep their launch direction and never home.
 const PATTERNS := ["status", "healing", "channel", "orbit", "dash", "rage", "delayed", "aura", "counter", "ricochet", "clones", "slam", "quake", "laser", "orb", "storm", "spikes", "ring", "toss", "sky_flight"]
 const ONE_SHOT_PATTERNS := ["cannon", "strike"]
 const FIELD_BY_TYPE := {"grass": "grass", "water": "water", "electric": "electric", "ice": "ice", "fire": "lava", "rock": "rock", "ground": "rock", "psychic": "mist", "ghost": "mist", "poison": "mist"}
@@ -904,7 +904,7 @@ static func eruption_site(effect: Dictionary, index: int, bounds: Vector2) -> Ve
 
 static func pulse_damage_scale(move: Dictionary, effect: Dictionary, pulse_index: int, aura_damage_scale: float) -> float:
 	var pattern := String(effect["pattern"])
-	# 连续段伤害由原招式威力打折，避免多段压倒单次大招。
+	# Repeated pulses deal a reduced share of the move's power so that they do not outweigh a single-hit ultimate.
 	var scale: float = (minf(0.9, 0.2 + float(effect.get("stored_damage", 0)) / 250.0) if pattern == "counter" else (0.65 if ["delayed", "orb"].has(pattern) else 0.25 if pattern == "quake" else 0.24))
 	var periodic := aura_damage_scale > 0.0
 	if periodic:
@@ -1006,7 +1006,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 			line = true
 			center = caster.position
 		"orbit":
-			# 周身四枚能量弹依次直线发射；目标位置只在发射瞬间决定。
+			# Four charges around the caster fire one after another in straight lines, each aimed at the moment of launch.
 			var target = _nearest(sim, caster)
 			var aim: Vector2 = target.position if target != null else caster.position + caster.facing * 120.0
 			sim._launch_projectile(caster, aim, Vector2.ZERO, "", String(e["move_id"]), move, 0.0, 0.24, 0.0, String(e.get("cast_id", "")))
@@ -1119,8 +1119,8 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 					String(e.get("cast_id", "")), Vector2.ZERO, periodic)
 				if not periodic or amt > 0:
 					hit_ids.append(target.id)
-				# 预警本身不结算伤害的大招（地震）：落地脉冲才是“绝招命中”，由这里触发 signature_hit 个性规则；
-				# 预警有基础伤害的大招已在 _resolve_signature 触发过，脉冲不再重复触发。
+				# Ultimates whose warning deals no damage (Earthquake) count their landing pulse as the signature hit and fire
+				# signature_hit here. For the others _resolve_signature already did.
 				if amt > 0 and signature_hit_on_pulse:
 					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and move.get("compression", false) and pulse_index == 1:
@@ -1133,7 +1133,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 					var inward: Vector2 = center - target.position
 					if pull > 0.0 and inward.length_squared() > 36.0 * 36.0:
 						sim.identity.push(sim, target, caster, inward.normalized(), pull, 0.15, "whirlpool")
-					# 风暴可由水、风或冰构成；只有冰属性能够冻结。
+					# A storm may be water, wind or ice; only ice can freeze.
 					if pulse_index == 2 and String(move.get("type", "")) == "ice":
 						sim.apply_status(target, "freeze", 0.45, caster.id, String(e["move_id"]))
 					elif pulse_index <= 2:

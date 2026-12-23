@@ -1,15 +1,14 @@
 extends RefCounted
 
-# 战场几何（v3）：只有边界约束与出生点。固定障碍已移除（木桶不参与移动碰撞），
-# 因此没有绕障寻路，视线恒为真。
+# Arena geometry: borders and spawn points. There are no fixed obstacles and barrels do not block movement, so there is
+# no pathfinding and line of sight is always clear.
 const EPSILON := 0.01
 
 var size: Vector2 = Vector2(480, 576)
 var tile: int = 32
-var spawns: Dictionary = {}          # side -> Vector2（1v1 的 spawns 与 2v2 的 spawns_2v2 合并，席位 id 不重叠）
+var spawns: Dictionary = {}  # side -> Vector2; holds both `spawns` (1v1) and `spawns_2v2`, whose side ids do not overlap
 var partner_spawn_offset: Vector2 = Vector2.ZERO
-# 画面上方（B 队 / opponent）的席位：伙伴偏移旋转 180°。由 sim 按队伍设置；缺省只有 opponent。
-# 涨潮时场地四边各缩进多少（gym_rules.gd）；平时恒为零。只收紧伙伴站的地方，子弹照样飞得过去。
+# How far the tide pushes in each edge (gym_rules.gd), normally zero. It limits where units stand, not projectiles.
 var inset: Vector2 = Vector2.ZERO
 var flipped_sides: Dictionary = {"opponent": true}
 
@@ -38,7 +37,7 @@ func spawn_point(side: String) -> Vector2:
 	return size * 0.5
 
 
-# 伙伴入场点：主战出生点 + 偏移；上方队伍（opponent / B 队席位）偏移旋转 180°（与视角翻转对称）。
+# Partner spawn: the side's spawn point + offset, rotated 180 degrees for the team at the top (sides flipped by the sim).
 func partner_spawn_point(side: String) -> Vector2:
 	var off := -partner_spawn_offset if bool(flipped_sides.get(side, false)) else partner_spawn_offset
 	return spawn_point(side) + off
@@ -67,21 +66,21 @@ func is_inside(p: Vector2, margin: float = 0.0) -> bool:
 	return p.x >= margin and p.y >= margin and p.x <= size.x - margin and p.y <= size.y - margin
 
 
-# 圆是否越界。
+# Whether the circle crosses the border.
 func is_blocked(p: Vector2, radius: float) -> bool:
 	return p.x < radius or p.y < radius or p.x > size.x - radius or p.y > size.y - radius
 
 
-# 夹回边界内（保留旧名，供调用方统一使用）。
+# Clamps back inside the border.
 func push_out(p: Vector2, radius: float) -> Vector2:
 	return clamp_to_bounds(p, radius)
 
 
-# 从 from 移向 to：只受边界约束。
+# Moves from `from` to `to`, limited only by the border.
 func resolve_move(_from: Vector2, to: Vector2, radius: float) -> Vector2:
 	return clamp_unit(to, radius)
 
 
-# 无障碍：视线恒为真（保留接口供调用方使用）。
+# Always clear; kept so that callers need not know there are no obstacles.
 func has_line_of_sight(_a: Vector2, _b: Vector2, _margin: float = 0.0) -> bool:
 	return true

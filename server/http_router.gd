@@ -1,9 +1,9 @@
 extends RefCounted
 
-# HTTP 路由：房间 API（/api/*，协议 v5）、合作随机挑战（coop_pve）结算凭据（/api/coop/result、/api/coop/ack）、排空（/api/admin/drain）、
-# 健康检查（/healthz）与网页静态文件（含 /join/* 回落 index.html）。
-# 访问日志对路径脱敏：/join/<invite_token> 记为 /join/[redacted]，查询串不记录，Authorization 不记录；
-# 恢复票据、claim_token 与排空签名只在请求正文中，正文从不记录。
+# HTTP routes: room API (/api/*), co-op results (/api/coop/result, /api/coop/ack), draining (/api/admin/drain), health
+# (/healthz) and the web client's static files, with /join/* falling back to index.html.
+# The access log hides secrets: /join/<invite_token> becomes /join/[redacted], and query strings, Authorization headers and
+# request bodies (resume tickets, claim tokens, drain signatures) are never logged.
 
 const Secure := preload("res://server/secure.gd")
 const Wire := preload("res://server/wire.gd")
@@ -25,11 +25,11 @@ const MIME := {
 const NO_WEB_ROOT_PAGE := "<!doctype html><html><head><meta charset=\"utf-8\"><title>Pokémon Rumblefield server</title></head><body><h1>Pokémon Rumblefield server</h1><p>The room API is running, but the web build was not found. Export the Web build to the configured web_root (default build/web) and restart.</p></body></html>"
 
 var config: Dictionary = {}
-var config_hash: String = ""   # 战斗内容指纹（game_server 启动时填入；空 = 未知），/healthz 返回供部署冒烟比对
+var config_hash: String = ""  # battle content fingerprint set by game_server ("" = unknown); /healthz returns it for deployment smoke tests
 var log = null
 var manager = null
 var clock: Callable
-var web_root: String = ""        # 绝对路径；为空表示不存在
+var web_root: String = ""  # absolute path; empty if there is none
 var drain_auth = null
 var cloud_saves = null
 var _save_rate: Dictionary = {}
@@ -44,11 +44,11 @@ func _init(p_config: Dictionary, p_log, p_manager, p_clock: Callable, p_wall_clo
 	_ws_port = int(config.get("ws_port", 8081))
 	web_root = resolve_web_root(str(config.get("web_root", "")))
 	drain_auth = DrainAuth.new(config, log, p_wall_clock)
-	# 验签通过即生效（与发起请求的连接是否还在无关）
+	# Takes effect once verified, whether or not the requesting connection is still open.
 	drain_auth.on_accepted = func(action: String, at: float) -> void: manager.set_draining(action == "drain", at)
 
 
-# web_root：res:// / user:// 转绝对路径；相对路径相对项目目录；目录不存在返回 ""
+# res:// and user:// -> absolute path; relative paths start at the project directory. "" if the directory does not exist.
 static func resolve_web_root(raw: String) -> String:
 	if raw.is_empty():
 		return ""
@@ -63,7 +63,7 @@ static func resolve_web_root(raw: String) -> String:
 	return path
 
 
-# ---------------------------------------------------------------- 入口
+# ---------------------------------------------------------------- entry points
 
 func handle_request(req: Dictionary) -> Dictionary:
 	var method := str(req.get("method", ""))
@@ -72,7 +72,7 @@ func handle_request(req: Dictionary) -> Dictionary:
 	if path == "/healthz":
 		if method != "GET" and method != "HEAD":
 			return error_response(405, "method_not_allowed", "Method not allowed.")
-		# draining / active_matches：部署排空脚本据此等待（active_matches = playing + countdown 房间数）
+		# The deployment script waits on draining / active_matches (rooms in playing + countdown).
 		var health := {"ok": true, "rooms": manager.live_count(), "draining": manager.draining, "active_matches": manager.active_matches()}
 		if config_hash != "":
 			health["config_hash"] = config_hash
@@ -248,7 +248,7 @@ static func _cloud_save_text(body: Dictionary) -> String:
 	return plain if plain is String else ""
 
 
-# POST /api/admin/drain：SSH 签名鉴权后切换排空状态（无 CORS：只供 CI 调用）
+# POST /api/admin/drain: switches draining after SSH signature authentication. No CORS, as only CI calls it.
 func _handle_drain(method: String, req: Dictionary, ip: String, now: float) -> Dictionary:
 	if method != "POST":
 		return _json(405, {"error": "method_not_allowed", "message": "Method not allowed."}, false)
@@ -258,7 +258,7 @@ func _handle_drain(method: String, req: Dictionary, ip: String, now: float) -> D
 	var r: Dictionary = drain_auth.submit(body, ip, now)
 	if not r.has("job"):
 		return _drain_response(int(r["status"]))
-	# 异步验签：HTTP 层每帧调用 deferred，完成前返回 {}
+	# Asynchronous: the HTTP layer calls `deferred` every frame; {} means not finished.
 	var job = r["job"]
 	return {"deferred": func(_at: float) -> Dictionary:
 		if not job.done:
@@ -288,7 +288,7 @@ static func _parse_body(req: Dictionary) -> Dictionary:
 	var raw: PackedByteArray = req.get("body", PackedByteArray())
 	if raw.is_empty():
 		return {}
-	# Wire：非 ASCII / \u0000 / 超大指数等会让引擎打印错误的输入一律视为坏请求
+	# Wire rejects input that would make the engine print errors: non-ASCII, \u0000 or huge exponents.
 	var parsed: Variant = Wire.parse_json_object(raw)
 	if parsed == null:
 		return {"__bad": true}
@@ -304,7 +304,7 @@ static func _bearer(req: Dictionary) -> String:
 	return ""
 
 
-# public_ws_url 优先；否则 ws://<请求 Host 的主机名>:<ws_port>
+# public_ws_url if set, otherwise ws://<host name of the request>:<ws_port>.
 func _ws_url(req: Dictionary) -> String:
 	var pub := str(config.get("public_ws_url", ""))
 	if not pub.is_empty():
@@ -356,7 +356,7 @@ func _json(status: int, body: Dictionary, cors: bool) -> Dictionary:
 	return {"status": status, "headers": headers, "body": JSON.stringify(payload).to_utf8_buffer()}
 
 
-# ---------------------------------------------------------------- 静态文件
+# ---------------------------------------------------------------- static files
 
 func _handle_static(path: String) -> Dictionary:
 	var rel := normalize_static_path(path)
@@ -375,13 +375,13 @@ func _handle_static(path: String) -> Dictionary:
 	return {"status": 200, "headers": _static_headers(rel.get_extension().to_lower()), "file_path": full}
 
 
-# 非法路径哨兵：控制字符，合法的解码 / 规范化结果都不可能等于它
+# Marker for an invalid path: a control character, which no valid decoded path can equal.
 static func null_path() -> String:
 	return "\u0001"
 
 
-# 规范化：解码 %xx，拒绝反斜杠 / NUL / 控制字符 / ".." 段 / 隐藏文件段，返回相对 web_root 的路径；
-# 非法返回 null_path()。"/join/*" 由调用方回落 index.html，这里只校验不访问磁盘。
+# Decodes %xx and rejects backslashes, NUL, control characters, ".." and hidden segments. Returns a path relative to web_root,
+# or null_path(). Only validates and does not touch the disk; the caller maps /join/* to index.html.
 static func normalize_static_path(path: String) -> String:
 	if path.begins_with("/join/"):
 		return "join"
@@ -403,8 +403,8 @@ static func normalize_static_path(path: String) -> String:
 	return "/".join(parts)
 
 
-# 百分号解码（大小写 hex 都接受；Godot 4.7 的 uri_decode 不解码小写 hex，不能依赖）。
-# 不把 "+" 当空格。格式错误或解出 NUL 返回 null_path()。
+# Percent decoding for upper- and lower-case hex; Godot 4.7's uri_decode does not decode lower-case hex. "+" is not a space.
+# Returns null_path() for malformed input or a decoded NUL.
 static func percent_decode(text: String) -> String:
 	var src := text.to_utf8_buffer()
 	var out := PackedByteArray()
@@ -426,7 +426,7 @@ static func percent_decode(text: String) -> String:
 		else:
 			out.append(b)
 			i += 1
-	# 只接受 ASCII（非法 UTF-8 交给 get_string_from_utf8 会打印引擎错误）；网页文件名均为 ASCII
+	# ASCII only: get_string_from_utf8 logs engine errors for invalid UTF-8, and all web file names are ASCII.
 	var decoded: Variant = Wire.ascii_text(out)
 	return null_path() if decoded == null else str(decoded)
 
@@ -446,7 +446,7 @@ func _static_headers(ext: String) -> Dictionary:
 		"Content-Type": str(MIME.get(ext, "application/octet-stream")),
 		"Cache-Control": "no-cache",
 		"X-Content-Type-Options": "nosniff",
-		# 邀请链接 /join/<token> 不得经 Referer 泄漏给第三方
+		# The invite link /join/<token> must not leak to third parties through Referer.
 		"Referrer-Policy": "no-referrer",
 	}
 

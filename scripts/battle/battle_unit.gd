@@ -1,53 +1,54 @@
 extends RefCounted
 
-# 单个战斗单位的状态。纯数据，行为由 unit_ai / battle_sim 驱动。
+# State of one battle unit. Plain data; unit_ai and battle_sim drive it.
 const ON_FIELD_STATES := ["entering", "idle", "seeking", "approaching", "retreating", "attacking", "recovering", "hurt", "channeling"]
-# 配置缺少 body_scale.stage_defaults 时的阶段体型缺省（契约 v5 1.7）。
+# Body scale per stage when the config has no body_scale.stage_defaults.
 const DEFAULT_STAGE_SCALES := {"1": [1.0], "2": [1.0, 1.12], "3": [1.0, 1.1, 1.2]}
-# 没有个性数据（creature.unite_role 缺失，如测试夹具）时由旧职业推出五定位。
+# Role by older style, for creatures without identity data (creature.unite_role), such as test fixtures.
 const LEGACY_ROLE_MAP := {"ranged": "attacker", "melee": "all_rounder", "tank": "defender", "support": "supporter"}
-# 引擎定义的不可选中状态 id（battle_config statuses.untargetable，时长受 identity limits.untargetable_max 限制）。
+# Engine-defined untargetable status; its duration is capped by identity limits.untargetable_max.
 const UNTARGETABLE_STATUS := "untargetable"
 
 var id: String = ""
-var side: String = ""                 # 席位 id（1v1：player / opponent；2v2：a1 / a2 / b1 / b2）
-var team: String = ""                 # v4：所属队伍 "A" | "B"（由 sim 设置）
+var side: String = ""  # Seat id (1v1: player / opponent; 2v2: a1 / a2 / b1 / b2)
+var team: String = ""  # Team "A" | "B", set by the sim
 var slot: int = 0
 var creature_id: String = ""
 var display_name: String = ""
 var type: String = "normal"
 var secondary_type: String = ""
-# v7：role 改义为 UNITE 五定位（attacker / speedster / all_rounder / defender / supporter），由进化线固定
-#（creature.unite_role；缺失时按旧职业映射 LEGACY_ROLE_MAP）。共享移动层只读 move_style（ranged / melee / tank / support）。
+# Role (attacker / speedster / all_rounder / defender / supporter), fixed per evolution line. Movement reads only
+# move_style (ranged / melee / tank / support).
 var role: String = ""
 var move_style: String = ""
-var stance: String = ""               # 当前形态的姿态（roles.json stances 的 id；无个性数据时为 ""）
-var form_id: String = ""              # 当前形态 id（如 raichu）；无个性数据时为 ""
-var identity_key: String = ""         # 当前形态的个性 id（identities 的键）；"" = 无个性规则
-var ai_profile: Dictionary = {}       # 合并后的 AI 参数（role_profiles → stance → 形态）
-var action_interval_mult: float = 1.0 # 乘到共用出手节拍（combat.action_start_interval / 招式 action_start_interval）
-var move_speed_mult: float = 1.0      # 已乘进 speed
-var identity_vfx: String = ""         # 当前形态 vfx / sfx profile id（identity_proc 缺省值）
+var stance: String = ""  # Stance of the current form (an id in roles.json stances), "" without identity data
+var form_id: String = ""  # Current form id such as raichu, "" without identity data
+var identity_key: String = ""  # Identity of the current form (a key in identities), "" = no identity rules
+var ai_profile: Dictionary = {}  # Merged AI parameters (role_profiles -> stance -> form)
+var action_interval_mult: float = 1.0  # Multiplies the shared action interval
+var move_speed_mult: float = 1.0  # Already included in speed
+var identity_vfx: String = ""  # vfx / sfx profile ids of the current form, defaults for identity_proc
 var identity_sfx: String = ""
-# 个性运行时状态（可序列化，进快照）：counters {id: {n, t}}、icd {key: 秒}、temp {id, t, …}、timers {rule: 秒}、
-# moved {rule: 像素}、motion {vx, vy, t, kind}、redirect {fraction, t, radius}。见 identity_rules.gd。
+# Serializable identity state, included in snapshots: counters {id: {n, t}}, icd {key: seconds}, temp {id, t, ...},
+# timers {rule: seconds}, moved {rule: pixels}, motion {vx, vy, t, kind}, redirect {fraction, t, radius}.
+# See identity_rules.gd.
 var identity_state: Dictionary = {}
 
-# 当前阶段的属性（进化后按"相对基础形态的总倍率"重算，不复利）
+# Stats of the current stage, always computed from the base form so that multipliers do not compound.
 var max_hp: int = 1
 var hp: int = 1
 var attack: int = 1
 var defense: int = 1
 var full_hp_damage_mult: float = 1.0
 var speed: float = 0.0
-var radius: float = 16.0            # 当前阶段的碰撞 / 受击半径 = base_radius × radius_mult（v5）
+var radius: float = 16.0  # Collision and hit radius = base_radius x radius_mult
 var preferred_range: float = 100.0
 var move_ids: Array[String] = []
-var move_cooldowns: Dictionary = {}   # move_id -> 剩余秒数
-var action_cooldown: float = 0.0       # 任意普通 / 辅助技能的共用出手节拍
-var last_direct_hit_tick: int = -1     # 最近一次敌方直接伤害；护盾 AI 的短期受压记忆，进快照
+var move_cooldowns: Dictionary = {}  # move_id -> seconds left
+var action_cooldown: float = 0.0  # Shared interval between any two regular or utility moves
+var last_direct_hit_tick: int = -1  # Tick of the last direct hit by an enemy; read by the shield AI and included in snapshots
 
-# 基础形态（阶段 1）的数值，进化倍率以此为基准
+# Stats of the base form (stage 1), the basis of every stage multiplier.
 var base_max_hp: int = 1
 var base_attack: int = 1
 var base_defense: int = 1
@@ -56,14 +57,14 @@ var base_preferred_range: float = 100.0
 var base_move_ids: Array[String] = []
 var base_signature: String = ""
 var base_partner_skill: String = ""
-# v5 体型：基础半径（阶段 1，creature.radius）、当前阶段的画面倍率与半径倍率。
+# Body size: stage 1 radius (creature.radius), and the current stage's visual and radius multipliers.
 var base_radius: float = 16.0
 var visual_scale: float = 1.0
 var radius_mult: float = 1.0
-# 阶段缺省体型表（config.body_scale.stage_defaults：{"<max_stage>": [各阶段倍率]}），由 sim 在 setup 前设置。
+# Default scales {"<max_stage>": [multiplier per stage]} from config.body_scale; the sim sets them before setup.
 var scale_defaults: Dictionary = {}
-# v6 席位加成（契约 v6 第 3 节）：在阶段倍率之后再乘的 HP / 攻击 / 防御倍率，各项 [1.0, 1.25]；
-# 缺省 1.0 = 无加成（乘 1.0 在浮点下精确，旧行为逐位不变）。由 sim 在构造 / load_snapshot 时设置，进化后继续生效。
+# Seat bonus: HP / attack / defense multipliers applied after the stage multiplier, set at construction or by
+# load_snapshot and kept through evolution. 1.0 = none.
 var bonus_hp_mult: float = 1.0
 var bonus_attack_mult: float = 1.0
 var bonus_defense_mult: float = 1.0
@@ -76,42 +77,41 @@ var target_id: String = ""
 var current_move_id: String = ""
 var action_time_left: float = 0.0
 
-# v2：专属绝招与护盾
+# Signature move and shield
 var signature_move_id: String = ""
-var signature_charge: float = 0.0      # 0..1 的阶段冷却进度，满 1.0 时生成免费绝招牌
-var signature_cooldown: float = 0.0    # 额外等待秒数（cooldown_after_play，默认 0）
+var signature_charge: float = 0.0  # Charge 0..1; a full charge creates a free signature card
+var signature_cooldown: float = 0.0  # Extra wait in seconds (cooldown_after_play)
 var shield_time_left: float = 0.0
 var shield_move_id: String = ""
-var shield_reduction: float = 0.0      # 当前护盾的减伤比例
-# 上一 tick 位移 / dt，供投射物预判与画面使用；不在场时为零。
+var shield_reduction: float = 0.0  # Damage reduction of the current shield
+# Movement over the last tick / dt, for leading shots and for views; zero off the field.
 var velocity: Vector2 = Vector2.ZERO
 
-# v3：进化、伙伴、状态、自动绝招
+# Evolution, partner, statuses and automatic signature
 # Set only by the adventure referee. Never change the true final stage (signature unlock).
 var evolution_gates: Array = []
 var evolution_stage: int = 1
 var max_evolution_stage: int = 1
-var partner_skill_id: String = ""      # 当前阶段的伙伴技能 move id
+var partner_skill_id: String = ""  # Move id of the current stage's partner skill
 var is_partner: bool = false
 var partner_time_left: float = 0.0
 var partner_skill_used: bool = false
-var partner_cooldown: float = 0.0      # 退场后不可再被召唤的剩余秒数
-var statuses: Dictionary = {}          # status id -> 剩余秒（视图兼容；层数见 status_stacks）
-# v5 状态框架：status id -> 层数（>= 1）；免疫标签 -> 剩余秒（控制 / 保护结束后的同类免疫窗口）。
+var partner_cooldown: float = 0.0  # Seconds until it can be called in again after leaving
+var statuses: Dictionary = {}  # status id -> seconds left; stacks are in status_stacks
+# status id -> stacks (>= 1), and immunity tag -> seconds left of the window after control or protection ends.
 var status_stacks: Dictionary = {}
 var status_immune: Dictionary = {}
-# 麻痹的短停剩余秒数与下次判定倒计时（内部，不进快照）。
+# Paralysis: seconds left of the current stop and until the next roll. Internal, not in snapshots.
 var control_stop_left: float = 0.0
 var para_check_left: float = 0.0
-var signature_ready_time: float = 0.0  # 专属牌生成以来的秒数（手动优先窗口）
+var signature_ready_time: float = 0.0  # Seconds since the signature card appeared (the player's priority window)
 
-# 内部（不进快照）：状态来源（status id -> {source_id, move_id}）、持续效果的小数累计、草地回血累计
+# Status sources (status id -> {source_id, move_id}) and the fractional HP carried by per-second effects.
 var status_sources: Dictionary = {}
 var status_carry: Dictionary = {}
 var heal_carry: float = 0.0
 
 
-# 按配置初始化。creature 为 config.creature(creature_id) 的结果。
 func has_type(element: String) -> bool:
 	return type == element or secondary_type == element
 
@@ -150,7 +150,7 @@ func setup(p_id: String, p_side: String, p_slot: int, p_creature_id: String, cre
 	facing = Vector2.UP if side == "player" else Vector2.DOWN
 
 
-# 进化配置中阶段 stage 的条目（缺失返回空字典）。
+# Evolution entry of a stage, or an empty dictionary.
 static func stage_entry(creature: Dictionary, stage: int) -> Dictionary:
 	var evo: Variant = creature.get("evolution", {})
 	if not evo is Dictionary:
@@ -171,7 +171,7 @@ static func max_stage_of(creature: Dictionary) -> int:
 	return maxi(1, int((evo as Dictionary).get("max_stage", 1)))
 
 
-# 阶段缺省体型倍率：stage_defaults["<max_stage>"][stage-1]，缺失时 1.0。
+# stage_defaults["<max_stage>"][stage - 1], or 1.0 if missing.
 static func default_scale(defaults: Dictionary, max_stage: int, stage: int) -> float:
 	var row: Variant = (defaults if not defaults.is_empty() else DEFAULT_STAGE_SCALES).get(str(max_stage), [])
 	if row is Array and stage >= 1 and stage <= (row as Array).size():
@@ -179,16 +179,16 @@ static func default_scale(defaults: Dictionary, max_stage: int, stage: int) -> f
 	return 1.0
 
 
-# 按阶段重算属性与技能（倍率相对基础形态，不复利）。不改 hp：进化的 HP 规则由调用方（sim.evolve_unit）处理。
-# v5：同时按阶段的 visual_scale / radius_mult（缺省取 scale_defaults）重算体型与半径。
-# move_overrides / partner_skill / signature 取阶段 1..stage 中最近一次定义（配置里通常已逐阶写全）。
+# Recomputes stats, size and moves for a stage, relative to the base form. Does not change hp; sim.evolve_unit owns that
+# rule. move_overrides, partner_skill and signature use the latest definition among stages 1..stage.
 func apply_stage(creature: Dictionary, stage: int) -> void:
 	max_evolution_stage = max_stage_of(creature)
 	evolution_stage = clampi(stage, 1, max_evolution_stage)
 	var entry := stage_entry(creature, evolution_stage)
 	type = String(entry.get("type", creature.get("type", "normal")))
 	secondary_type = String(entry.get("secondary_type", creature.get("secondary_type", "")))
-	# v7：旧职业只作移动画像回退；五定位 / 姿态 / 个性来自个性层写入的阶段条目（BattleConfig.apply_identity）
+	# The older style is only a movement fallback; role, stance and identity come from the entry that
+	# BattleConfig.apply_identity wrote.
 	var legacy_style := String(entry.get("role", creature.get("role", "ranged")))
 	move_style = String(entry.get("move_style", legacy_style))
 	role = String(entry.get("unite_role", creature.get("unite_role", "")))
@@ -234,19 +234,19 @@ func apply_stage(creature: Dictionary, stage: int) -> void:
 		var base_id: String = base_move_ids[i]
 		var mid: String = String(overrides.get(base_id, base_id))
 		move_ids.append(mid)
-		# 被替换的招式继承原槽位的剩余冷却
+		# A replaced move inherits the remaining cooldown of its slot.
 		var prev_id: String = old_ids[i] if i < old_ids.size() else mid
 		move_cooldowns[mid] = float(old_cd.get(prev_id, old_cd.get(mid, 0.0)))
 	partner_skill_id = partner_skill
 	signature_move_id = signature
 
 
-# 是否带有非缺省的席位数值加成。
+# Whether any seat bonus differs from 1.0.
 func has_stat_bonus() -> bool:
 	return bonus_hp_mult != 1.0 or bonus_attack_mult != 1.0 or bonus_defense_mult != 1.0
 
 
-# 席位数值加成视图（快照用）：{hp, attack, defense}。
+# Seat bonus for snapshots: {hp, attack, defense}.
 func stat_bonus_view() -> Dictionary:
 	return {"hp": bonus_hp_mult, "attack": bonus_attack_mult, "defense": bonus_defense_mult}
 
@@ -269,7 +269,7 @@ func is_on_field() -> bool:
 	return ON_FIELD_STATES.has(state)
 
 
-# 可被攻击：在场、不处于入场保护、不在 untargetable 状态（个性原语，如潜地，≤ limits.untargetable_max 秒）。
+# Can be attacked: on the field, not under entry protection and not untargetable (e.g. while underground).
 func is_targetable() -> bool:
 	return is_alive() and is_on_field() and state != "entering" and not is_untargetable()
 
@@ -282,13 +282,13 @@ static func empty_identity_state() -> Dictionary:
 	return {"counters": {}, "icd": {}, "temp": {}, "timers": {}, "moved": {}, "motion": {}, "redirect": {}, "move_followup": {}}
 
 
-# 计数层数（未持有为 0）。
+# Identity counter value, 0 if absent.
 func counter(id: String) -> int:
 	var c: Variant = (identity_state.get("counters", {}) as Dictionary).get(id, {})
 	return int((c as Dictionary).get("n", 0)) if c is Dictionary else 0
 
 
-# 当前临时姿态 id（无为 ""）。
+# Current temporary stance id, or "".
 func temp_stance() -> String:
 	var t: Dictionary = identity_state.get("temp", {}) if identity_state.get("temp", {}) is Dictionary else {}
 	return String(t.get("id", "")) if float(t.get("t", 0.0)) > 0.000001 else ""
@@ -302,15 +302,15 @@ func has_status(status_id: String) -> bool:
 	return float(statuses.get(status_id, 0.0)) > 0.000001
 
 
-# 当前层数（未持有为 0）。
+# Current stacks, 0 if absent.
 func stacks_of(status_id: String) -> int:
 	if not has_status(status_id):
 		return 0
 	return maxi(1, int(status_stacks.get(status_id, 1)))
 
 
-# 快照 / HUD 用的状态视图：{status_id: {time_left, stacks, source, source_id[, by_partner]}}；source 为施加该状态的招式 id（无则 ""），
-# source_id 为施加者单位 id（v7 起写出，重连后持续伤害仍归属施加者）；by_partner 只在伙伴施加时出现（true）。
+# Statuses for snapshots and the HUD: {status_id: {time_left, stacks, source, source_id[, by_partner]}}. source is the
+# move id or "". source_id keeps lasting damage credited after a reconnect. by_partner appears only when true.
 func status_view() -> Dictionary:
 	var out := {}
 	for sid in statuses:

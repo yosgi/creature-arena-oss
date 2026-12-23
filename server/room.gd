@@ -1,12 +1,11 @@
 extends RefCounted
 
-# 邀请房间：1v1、2v2 PvP，或两名真人各自挑战一名 AI 的 coop_pve。
-# 状态机、席位与队伍、会话凭证与恢复票据、seq/ack 幂等、限流、暂停与重连、部署排空、战斗驱动、
-# 合作随机挑战的难度 / 队伍 / 每场随机对手与结算凭据（claim_token → coop_result）。
-# 合作状态：waiting_for_guest → planning（60 秒）→ countdown → playing → finished。
-# 状态名沿用 v1：waiting_for_guest = 仍有空席位；both_joined = 全部席位已加入。
-# 契约见 docs/progression_2v2_contract.md 第 3、4 节、docs/v6_contract.md 第 7 节与 docs/net_protocol.md。
-# 所有时间参数 now 为服务端单调时钟秒数（可注入）。
+# One invite room: 1v1, 2v2 PvP, or coop_pve, where two humans each fight an AI opponent.
+# Owns the state machine, seats and teams, session credentials and resume tickets, seq / ack idempotency, rate limits, pausing and
+# reconnecting, draining and the battles. For co-op also difficulty, teams, the drawn opponents and claimable results.
+# States: waiting_for_guest (a seat is free) -> both_joined (all seats taken; co-op: planning) -> countdown -> playing ->
+# finished. See docs/net_protocol.md and docs/progression_2v2_contract.md.
+# Every `now` is the server's monotonic clock in seconds and can be injected.
 
 const Secure := preload("res://server/secure.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
@@ -14,12 +13,12 @@ const WsSchema := preload("res://server/ws_schema.gd")
 const CoopLane := preload("res://scripts/battle/coop_lane.gd")
 
 const ACK_CACHE_SIZE := 64
-# 一个限流窗口内超过 max_messages_per_second × 该倍数时直接断开连接
+# Disconnect when a window holds more than max_messages_per_second x this factor.
 const RATE_HARD_FACTOR := 5
 const MODES: Array[String] = ["1v1", "2v2", "coop_pve"]
 const COOP := "coop_pve"
 const HOST_SEAT := "s0"
-# 席位 → 战斗 side / team（契约 3 节）；数组顺序即加入时填空位的顺序
+# Seat -> battle side and team. Free seats are filled in array order.
 const SEAT_LAYOUT := {
 	"1v1": [
 		{"seat": "s0", "side": "player", "team": "A"},
@@ -31,46 +30,47 @@ const SEAT_LAYOUT := {
 		{"seat": "s2", "side": "a2", "team": "A"},
 		{"seat": "s3", "side": "b2", "team": "B"},
 	],
-	# 合作随机挑战：两个真人都在 A 队（与 PvP 2v2 的 s1→b1 不同）；b1 / b2 为服务端 AI，不占邀请位
+	# In co-op both humans are on team A, unlike 2v2 PvP where s1 is b1. The server's AI on b1 / b2 takes no invite.
 	"coop_pve": [
 		{"seat": "s0", "side": "a1", "team": "A"},
 		{"seat": "s1", "side": "a2", "team": "A"},
 	],
 }
-# coop_pve 的 AI 伪席位（RoomState.seats 中以 bot: true 展示，键即 side）
+# AI pseudo-seats of coop_pve, shown in RoomState.seats with bot: true; the key is the side.
 const BOT_SIDES: Array[String] = ["b1", "b2"]
 const PRE_GAME_STATES: Array[String] = ["waiting_for_guest", "both_joined", "planning", "ready", "countdown"]
-# WS 关闭码
+# WebSocket close codes.
 const CLOSE_NORMAL := 1000
 const CLOSE_POLICY := 1008
 const CLOSE_REPLACED := 4000
-# 合作本地对局（docs/coop_local_lanes.md）：客户端 hello.caps 带 LANE_CAP 时，本人对局在客户端运行，
-# 服务端按 lane 进度重放输入并比对指纹；任何不一致 / 落后过多 / 重连都退回服务端权威快照模式（lane_mode server）。
+# Local co-op lanes (docs/coop_local_lanes.md): with LANE_CAP in hello.caps, a client runs its own duel and the server replays the
+# inputs up to the reported tick and compares hashes. A mismatch, too much lag or a reconnect returns the lane to server
+# snapshots (lane_mode server).
 const LANE_CAP := "coop_local_v1"
-const LANE_SLACK_TICKS := 15          # 客户端进度可领先本线服务端时钟的 tick（开场消息的单程延迟）
-const LANE_MAX_LAG := 4.0             # 本线落后服务端时钟超过该秒数（客户端卡死 / 切后台 / 设备过慢）→ 退回服务端模式
-const LANE_MAX_STEPS := 30            # 每个服务端帧每条本地对局最多重放的 tick（客户端憋住进度后一次追赶不会卡住整个进程）
-const LANE_MAX_INPUTS := 32           # 已收到、尚未到达生效 tick 的出牌上限
-const LANE_MAX_AHEAD := 600           # 出牌 tick 最多领先本线已确认进度的 tick 数
+const LANE_SLACK_TICKS := 15  # ticks the client may be ahead of the lane's server clock (one-way delay of the start message)
+const LANE_MAX_LAG := 4.0  # seconds behind the server clock before falling back (frozen, in the background or too slow)
+const LANE_MAX_STEPS := 30  # ticks replayed per lane and server frame, so catching up cannot stall the process
+const LANE_MAX_INPUTS := 32  # received plays that have not reached their tick yet
+const LANE_MAX_AHEAD := 600  # ticks a play may lie ahead of the lane's confirmed progress
 const LANE_MAX_HASHES := 8
-const SUPPORT_LEAD_TICKS := 30        # 决胜战支援排在本线已确认进度 / 服务端时钟之后多少 tick 生效（给转发留出单程延迟）
+const SUPPORT_LEAD_TICKS := 30  # ticks after the confirmed progress / server clock at which support takes effect, leaving time to forward it
 const SUPPORT_MAX_QUEUED := 8
 
 
-# 本人对局的本地运行状态（只用于 coop_pve 的真人对局）
+# Local lane state of a human's own duel (coop_pve only).
 class LaneSync:
 	extends RefCounted
 	var local := false
 	var spec: Dictionary = {}
-	var confirmed := -1           # 客户端报告已推进到的 tick；-1 = 尚未收到进度（本线不推进）
-	var clock := 0.0              # 本线已运行的服务端时间（开场 VS 与暂停不计）
+	var confirmed := -1  # last tick reported by the client; -1 = none yet, and the lane does not advance
+	var clock := 0.0  # server time this lane has run, without the intro and pauses
 	var inputs: Dictionary = {}   # tick -> Array[{seq, card_id, target}]
 	var input_count := 0
-	var hashes: Dictionary = {}   # tick -> 客户端指纹（本线尚未到达）
-	var queued_seqs: Dictionary = {}  # 已排队、尚未回 ack 的出牌 seq（重发的同一 seq 静默忽略）
-	var supports: Dictionary = {}     # tick -> Array[{kind, unit_id}]：决胜战支援（先于同 tick 的出牌生效）
+	var hashes: Dictionary = {}  # tick -> client hash for ticks the replay has not reached
+	var queued_seqs: Dictionary = {}  # queued plays without an ack; a resend of the same seq is ignored
+	var supports: Dictionary = {}  # tick -> Array[{kind, unit_id}]: support, applied before plays of the same tick
 	var support_count := 0
-	var checked_through := -1     # 已到达并比对过指纹的最大 tick
+	var checked_through := -1  # highest tick reached and compared
 	var client_over_tick := -1
 
 
@@ -87,21 +87,21 @@ class Seat:
 	var rematch: bool = false
 	var token_digest: PackedByteArray = PackedByteArray()
 	var ticket_digest: PackedByteArray = PackedByteArray()
-	var ticket_anchor: float = 0.0      # 票据有效期起点：签发 / 使用时刻，席位断线时顺延到断线时刻
+	var ticket_anchor: float = 0.0  # start of the ticket's lifetime: issue or last use, moved to the moment of disconnecting
 	var conn = null
 	var last_seq: int = 0
-	var acks: Dictionary = {}          # seq -> ack 消息
+	var acks: Dictionary = {}  # seq -> ack message
 	var ack_order: Array[int] = []
 	var rate_window_start: float = -1.0
 	var rate_count: int = 0
 	var rate_notified: bool = false
-	var joined_at: float = 0.0         # 本次占据席位的时刻
-	var ever_connected: bool = false   # 本次占据后是否连上过 WS
-	var offline_since: float = 0.0     # 最近一次不在线的起点（占据席位时 = joined_at）
-	var grace_deadline: float = -1.0   # 对战中断线的宽限截止时刻；-1 表示无
-	var no_pause: bool = false         # 本次离线由 /resume 顶替旧连接造成：不暂停、不计 pauses_used（宽限照常）
-	var roster: Array = []             # 本席位提交的 3 个 family_id（已校验；旧 PvP 客户端可为空）
-	var caps: Array = []               # 本连接 hello.caps 中服务端认识的能力（每次 attach 更新）
+	var joined_at: float = 0.0  # when the seat was taken
+	var ever_connected: bool = false  # whether a WebSocket has connected since the seat was taken
+	var offline_since: float = 0.0  # start of the latest offline period (= joined_at when the seat is taken)
+	var grace_deadline: float = -1.0  # end of the grace period after a disconnect in battle; -1 = none
+	var no_pause: bool = false  # offline because /resume replaced the connection: no pause and no pauses_used, but the grace period runs
+	var roster: Array = []  # this seat's 3 validated family ids; may be empty for older PvP clients
+	var caps: Array = []  # capabilities in hello.caps that the server knows, updated on every attach
 	var last_team_ping_at: float = -100.0
 
 	func _init(p_name: String, p_side: String, p_team: String) -> void:
@@ -110,7 +110,7 @@ class Seat:
 		team = p_team
 		is_host = p_name == "s0"
 
-	# 席位让出：会话凭证与恢复票据作废，seq 状态清空
+	# Frees the seat: credentials and ticket become invalid and the seq state is cleared.
 	func reset_session() -> void:
 		token_digest = PackedByteArray()
 		ticket_digest = PackedByteArray()
@@ -135,7 +135,7 @@ class Seat:
 		roster = []
 		last_team_ping_at = -100.0
 
-	# grace_left：对战中离线席位距本队判负的秒数（含暂停次数用尽、未触发暂停的离线席位），否则 0
+	# grace_left: seconds until this seat's team loses because it is offline in battle, also when no pause was granted; else 0.
 	func to_state(now: float) -> Dictionary:
 		var gl := 0.0
 		if joined and not connected and grace_deadline >= 0.0:
@@ -153,7 +153,7 @@ var config: Dictionary = {}
 var log = null
 var runner = null
 var seat_order: Array[String] = []
-var seats: Dictionary = {}               # seat 名 -> Seat
+var seats: Dictionary = {}  # seat name -> Seat
 var invite_digest: PackedByteArray = PackedByteArray()
 var countdown_left: float = 0.0
 var paused: bool = false
@@ -166,24 +166,24 @@ var closed_at: float = 0.0
 var close_reason: String = ""
 var creator_ip: String = ""
 var draining: bool = false
-var drain_close_at: float = -1.0         # 排空中 finished 房间展示结果后的关闭时刻
+var drain_close_at: float = -1.0  # when a finished room closes while draining, after showing the result
 var _snap_acc: float = 0.0
-var _now: float = 0.0                    # 最近一次看到的时钟（RoomState 中的 grace_left 用）
-var match_seq: int = 0                   # 每次开局 / 重赛进入 playing 时 +1（start 与 RoomState 都带）
+var _now: float = 0.0  # latest clock seen, for grace_left in RoomState
+var match_seq: int = 0  # +1 for every battle or rematch that starts; sent in start and RoomState
 # ---- coop_pve
-var difficulty: String = ""              # easy / normal / hard（房主建房时选、开战前可 set_difficulty）
-var catalog = null                       # server/coop_catalog.gd（难度 / 队伍校验、随机对手抽取）
-var results_store = null                 # server/coop_results.gd（结算凭据持久化）；null 时只经 WS 下发
-# AI 伪席位 [{side, team, roster, profile, seat_bonus}]：roster / profile 开战前为 [] / ""，开战后为本场阵容
+var difficulty: String = ""  # easy / normal / hard, chosen by the host and changeable before the start
+var catalog = null  # server/coop_catalog.gd: checks difficulty and teams, draws opponents
+var results_store = null  # server/coop_results.gd: persists claimable results; null = only sent over WebSocket
+# AI pseudo-seats [{side, team, roster, profile, seat_bonus}]; roster [] and profile "" until the opponents are drawn.
 var bots: Array = []
-var encounter: Dictionary = {}           # 本场（playing / finished）对手：catalog.pick_encounter 的结果；开战前 {}
-var last_template_id: String = ""        # 上一场实际开战的模板 id（下一场抽取时避开）
-var next_opponents: Array[Dictionary] = [] # 赛后固定候选；重连后保持，避免反复刷新刷对手
+var encounter: Dictionary = {}  # opponents of this battle from catalog.pick_encounter, or {}
+var last_template_id: String = ""  # template of the last battle that started; avoided by the next draw
+var next_opponents: Array[Dictionary] = []  # candidates offered after a battle; kept across reconnects so that they cannot be rerolled
 var selected_next_opponent := ""
-var _pending_encounter: Dictionary = {}  # 准备阶段锁定的对手；取消倒计时仍保留。
-var battle_id: String = ""               # 本局 id（16 字节 hex）；coop_result 与客户端幂等结算的依据
-var _claims: Dictionary = {}             # seat -> {digest: PackedByteArray, token: String（仅内存，供重连补发）, side}
-var _coop_results: Dictionary = {}       # seat -> 本局 coop_result（重连时补发）
+var _pending_encounter: Dictionary = {}  # opponents fixed during planning; kept if the countdown is cancelled
+var battle_id: String = ""  # 16 bytes as hex; identifies the battle in coop_result and for idempotent settlement
+var _claims: Dictionary = {}  # seat -> {digest: PackedByteArray, token: String (memory only, for reconnects), side}
+var _coop_results: Dictionary = {}  # seat -> coop_result of this battle, sent again on reconnect
 var planning_left: float = 0.0
 var planning_deadline: float = 0.0
 var coop_runners: Dictionary = {}        # seat -> independent 1v1 BattleRunner
@@ -192,8 +192,8 @@ var coop_outcomes: Dictionary = {}       # seat -> win / lose / draw
 var coop_round: int = 0                 # 1 = two lanes; 2 = survivor versus other AI
 var coop_survivor: String = ""
 var coop_forfeits: Dictionary = {}       # seat -> left / disconnected, retained until shared result
-var lanes: Dictionary = {}               # seat -> LaneSync（本局该席位自己的对局；补赛时只有幸存者）
-var intro_left: float = 0.0              # 合作每场开局的 VS 展示：期间所有对局不推进、不收出牌（暂停时同样冻结）
+var lanes: Dictionary = {}  # seat -> LaneSync of its own duel; in the decider only the survivor has one
+var intro_left: float = 0.0  # co-op opening screen: no duel advances or accepts plays meanwhile; also frozen while paused
 var _coop_sim_factory: Callable
 
 
@@ -214,7 +214,7 @@ func _init(p_room_id: String, p_config: Dictionary, p_log, sim_factory: Callable
 	last_activity = now
 
 
-# 容量权重：合作模式同时运行两场 1v1，仍按 2v2 的保守权重计。
+# Capacity weight. Co-op runs two 1v1 battles at once and is counted like a 2v2.
 func weight() -> int:
 	return weight_for(mode, config)
 
@@ -229,7 +229,7 @@ func is_coop() -> bool:
 	return mode == COOP
 
 
-# coop_pve：设定难度与房主队伍。两人进入后抽取并公开对手。
+# coop_pve: sets difficulty and the host's team. Opponents are drawn and shown once both players are in.
 func setup_coop(p_difficulty: String, host_team: Array) -> void:
 	var host: Seat = seats[HOST_SEAT]
 	host.roster = host_team.duplicate()
@@ -237,7 +237,7 @@ func setup_coop(p_difficulty: String, host_team: Array) -> void:
 	_clear_bots()
 
 
-# 清除 AI 阵容与当前遭遇。
+# Clears the AI rosters and the current encounter.
 func _clear_bots() -> void:
 	bots = []
 	for side in BOT_SIDES:
@@ -245,7 +245,7 @@ func _clear_bots() -> void:
 	encounter = {}
 
 
-# 本场对手转为 AI 席位（准备阶段调用）。
+# Turns the encounter into AI seats, during planning.
 func _apply_encounter(enc: Dictionary) -> void:
 	encounter = enc.duplicate(true)
 	bots = []
@@ -254,16 +254,16 @@ func _apply_encounter(enc: Dictionary) -> void:
 		bots.append({"side": str(bot["side"]), "team": "B", "roster": (bot["roster"] as Array).duplicate(), "profile": str(bot["profile"]), "seat_bonus": (bot.get("seat_bonus", {}) as Dictionary).duplicate(true)})
 
 
-# RoomState / start 中公开的对手模板信息。
+# Opponent template data shown in RoomState and start.
 func public_encounter() -> Variant:
 	if encounter.is_empty():
 		return null
 	return {"template_id": str(encounter.get("template_id", "")), "npc_name_key": str(encounter.get("npc_name_key", "")), "terrain": str(encounter.get("terrain", ""))}
 
 
-# ---------------------------------------------------------------- 凭证与加入
+# ---------------------------------------------------------------- credentials and joining
 
-# 创建：生成房主会话凭证、恢复票据与邀请令牌（只返回给调用方一次，内存中只存摘要）
+# Creates the host's session token, resume ticket and invite token. Returned once; only digests stay in memory.
 func open_for_host(now: float) -> Dictionary:
 	var host: Seat = seats[HOST_SEAT]
 	var session_token := Secure.random_hex(32)
@@ -278,7 +278,7 @@ func open_for_host(now: float) -> Dictionary:
 	return {"seat": HOST_SEAT, "session_token": session_token, "invite_token": invite_token, "resume_ticket": ticket}
 
 
-# 邀请令牌能否占据席位："ok" | "full" | "closed"
+# Whether the invite can take a seat: "ok" | "full" | "closed".
 func join_status() -> String:
 	if state == "closed":
 		return "closed"
@@ -287,7 +287,7 @@ func join_status() -> String:
 	return "full"
 
 
-# 按加入顺序的第一个空席位；没有返回 ""
+# First free seat in joining order, or "".
 func next_free_seat() -> String:
 	for n in seat_order:
 		var s: Seat = seats[n]
@@ -300,7 +300,7 @@ func invite_matches(invite_token: String) -> bool:
 	return Secure.token_matches(invite_token, invite_digest)
 
 
-# 占据下一个空席位；返回 {seat, session_token, resume_ticket}。coop_pve 的 team 为已校验的 3 个 family_id
+# Takes the next free seat and returns {seat, session_token, resume_ticket}. For coop_pve, team holds 3 validated family ids.
 func join_next(now: float, team: Array = []) -> Dictionary:
 	var seat_name := next_free_seat()
 	var seat: Seat = seats[seat_name]
@@ -330,7 +330,7 @@ func _issue_ticket(seat: Seat, now: float) -> String:
 	return ticket
 
 
-# 用会话凭证找席位（定长比较，所有席位都比较一遍）；失败返回 ""
+# Seat for a session token, or "". Constant-time comparison against every seat.
 func seat_for_token(session_token: String) -> String:
 	var found := ""
 	for seat_name in seat_order:
@@ -340,7 +340,7 @@ func seat_for_token(session_token: String) -> String:
 	return found
 
 
-# 用恢复票据摘要找席位（定长比较）；失败返回 ""
+# Seat for a resume ticket digest, or "". Constant-time comparison.
 func seat_for_ticket_digest(digest: PackedByteArray) -> String:
 	var found := ""
 	for seat_name in seat_order:
@@ -350,7 +350,7 @@ func seat_for_ticket_digest(digest: PackedByteArray) -> String:
 	return found
 
 
-# 恢复票据是否仍在有效期：席位在线时有效；不在线时自 max(签发 / 使用, 断线) 起不超过 resume_ticket_ttl
+# A ticket is valid while its seat is online, and offline for resume_ticket_ttl after the later of issue / use and disconnect.
 func ticket_alive(seat_name: String, now: float) -> bool:
 	var seat: Seat = seats[seat_name]
 	if seat.ticket_digest.is_empty() or not seat.joined or state == "closed":
@@ -365,7 +365,7 @@ func revoke_ticket(seat_name: String) -> void:
 	seat.ticket_digest = PackedByteArray()
 
 
-# 当前所有有效票据摘要（hex），供 RoomManager 清理索引
+# Digests (hex) of all valid tickets, for RoomManager's index.
 func ticket_digests_hex() -> Array[String]:
 	var out: Array[String] = []
 	if state == "closed":
@@ -377,21 +377,22 @@ func ticket_digests_hex() -> Array[String]:
 	return out
 
 
-# /resume 成功：轮换会话凭证与恢复票据（单次使用）。旧凭证立即作废，旧连接以 4000 关闭（客户端终止，不重连）。
-# 返回 {session_token, resume_ticket}
+# After /resume: replaces the session token and the single-use ticket. The old token stops working at once, and its connection is
+# closed with 4000, on which the client stops instead of reconnecting. Returns {session_token, resume_ticket}.
 func resume_seat(seat_name: String, now: float) -> Dictionary:
 	var seat: Seat = seats[seat_name]
 	var session_token := Secure.random_hex(32)
 	seat.token_digest = Secure.sha256(session_token)
 	var ticket := _issue_ticket(seat, now)
-	# 不刷新 last_activity / offline_since：只有 WS hello 成功才算活跃，
-	# 否则反复 /resume 却从不连 WS 的席位 / 房间永远不会被释放（seat_connect_timeout / room_idle_timeout）
+	# Do not refresh last_activity / offline_since; only a hello counts as activity. Otherwise calling /resume without ever
+	# connecting would keep the seat and room alive forever (seat_connect_timeout / room_idle_timeout).
 	_log_info("seat_resumed", {"seat": seat_name, "state": state, "had_conn": seat.conn != null})
 	var old = seat.conn
 	if old != null:
 		seat.conn = null
 		old.close_with(CLOSE_REPLACED, "replaced")
-		# 在线席位被 /resume 顶替：不是真实断线，不暂停、不计 pauses_used（否则可借 /resume 无限暂停）；宽限照常计时
+		# An online seat replaced through /resume is no real disconnect: no pause and no pauses_used, or /resume could pause without
+		# limit. The grace period runs as usual.
 		seat.no_pause = true
 		_seat_offline(seat, now, "replaced_by_resume")
 	return {"session_token": session_token, "resume_ticket": ticket}
@@ -401,8 +402,8 @@ func is_closed() -> bool:
 	return state == "closed"
 
 
-# create / join / resume 的响应主体。coop_pve 另带 difficulty 与本席位 roster（请求中的 team 数组；
-# 响应里的 team 仍是队伍字母 A / B，与旧模式一致）
+# Response body of create / join / resume. coop_pve adds difficulty and this seat's roster (the `team` array of the request);
+# `team` in the response is the team letter A / B as in the other modes.
 func seat_info(seat_name: String) -> Dictionary:
 	var s: Seat = seats[seat_name]
 	var d := {"room_id": room_id, "mode": mode, "seat": seat_name, "side": s.side, "team": s.team}
@@ -426,8 +427,8 @@ func room_state() -> Dictionary:
 			st["roster"] = seat.roster.duplicate()
 		seat_states[seat_name] = st
 		rematch[seat_name] = seat.rematch
-	# AI 伪席位：不占邀请位、不参与准备 / 重赛投票，始终视为已加入、在线、已准备；
-	# roster / profile 开战前为 [] / ""（对手每场开战时才生成），开战后为本场阵容
+	# AI pseudo-seats need no invite, do not vote, and always count as joined, online and ready. Their roster is [] and profile ""
+	# until the opponents are drawn.
 	for b in bots:
 		var bot: Dictionary = b
 		seat_states[str(bot["side"])] = {
@@ -466,9 +467,10 @@ func room_state() -> Dictionary:
 	return d
 
 
-# ---------------------------------------------------------------- 连接
+# ---------------------------------------------------------------- connections
 
-# hello 鉴权成功后挂上连接：发 welcome；战斗中补发 start 与完整快照；若是暂停方回来则恢复
+# Attaches a connection after hello: sends welcome; during a battle also start and a full snapshot, and resumes a pause caused by
+# this seat.
 func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	var seat: Seat = seats[seat_name]
 	_now = now
@@ -481,10 +483,10 @@ func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	seat.no_pause = false
 	last_activity = now
 	if old != null and old != conn:
-		# 同一凭证新连接顶替旧连接（如刷新页面 / 双标签）；旧连接关闭时不会再触发断线逻辑
+		# A new connection with the same credentials (reload, second tab) replaces the old one, whose closing then has no effect.
 		old.close_with(CLOSE_REPLACED, "replaced")
 	_log_info("seat_connected", {"seat": seat_name, "replaced": old != null and old != conn})
-	# 暂停方回来：先恢复状态，使 welcome 中的 RoomState 已是恢复后的
+	# Resume before sending welcome, so that its RoomState is current.
 	var resumed := false
 	if state == "playing" and paused and pause_seat == seat_name:
 		_resume_state(now)
@@ -496,7 +498,7 @@ func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	if is_coop() and state == "both_joined" and _all_connected() and encounter.is_empty():
 		_start_planning(now)
 	if is_coop() and state == "playing" and not coop_runners.is_empty():
-		# 重连的客户端已没有可信的本地对局：本线改由服务端推进
+		# A reconnected client has no trustworthy local duel: the server advances this lane from now on.
 		_lane_fallback(seat_name, "reconnect", false)
 		_send_start(seat)
 		_send_snapshot(seat)
@@ -514,7 +516,7 @@ func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	_broadcast_room()
 
 
-# 连接断开（非主动 leave）
+# The connection closed without leave.
 func on_conn_closed(conn, now: float) -> void:
 	var seat_name := ""
 	for n in seat_order:
@@ -528,16 +530,16 @@ func on_conn_closed(conn, now: float) -> void:
 	_seat_offline(seat, now, "disconnect")
 
 
-# 席位转为不在线（断线 / 被 /resume 顶替）
+# The seat went offline (disconnect, or replaced through /resume).
 func _seat_offline(seat: Seat, now: float, why: String) -> void:
 	_now = now
 	seat.connected = false
 	seat.offline_since = now
-	# 票据有效期从断线时刻起算（在线期间不过期）
+	# The ticket's lifetime starts at the disconnect; it does not expire while online.
 	seat.ticket_anchor = maxf(seat.ticket_anchor, now)
 	_log_info("seat_disconnected", {"seat": seat.name, "state": state, "why": why})
 	if state in PRE_GAME_STATES:
-		# 不在线的席位不能保持准备；倒计时中断线取消倒计时；seat_connect_timeout 后释放席位（tick）
+		# An offline seat cannot stay ready, and cancels a countdown. tick() frees it after seat_connect_timeout.
 		seat.is_ready = false
 		if state == "countdown" or state == "ready":
 			_cancel_countdown(now, "disconnect")
@@ -546,16 +548,17 @@ func _seat_offline(seat: Seat, now: float, why: String) -> void:
 		if seat.grace_deadline >= 0.0:
 			_maybe_pause(seat, now)
 	elif state == "finished":
-		# 离线席位不保留准备 / 重赛投票残留，回来后需重新投票
+		# An offline seat loses its ready state and rematch vote and has to vote again.
 		seat.is_ready = false
 		seat.rematch = false
 	_broadcast_room()
 
 
-# 任一席位断线 → 全场暂停（受每席位次数限制）。暂停次数用尽的席位不暂停，但宽限照常计时，到期该队判负。
+# A disconnect pauses the whole room, up to a limit per seat. Beyond it there is no pause, but the grace period still runs and the
+# team loses when it ends.
 func _maybe_pause(seat: Seat, now: float) -> void:
 	if paused:
-		return  # 已在为另一席位暂停；该席位回来后再轮到本席位
+		return  # Already paused for another seat; this one gets its turn when that seat is back.
 	if seat.no_pause:
 		return
 	var max_pauses := int(config.get("max_pauses_per_seat", 3))
@@ -584,7 +587,7 @@ func _resume_state(now: float) -> void:
 func _announce_resumed(now: float) -> void:
 	for n in seat_order:
 		_send(n, {"t": "resumed"})
-	# 若还有其他席位不在线，轮到它暂停（受次数限制）
+	# If another seat is offline, pause for it next, within its limit.
 	for n in seat_order:
 		var s: Seat = seats[n]
 		if s.joined and not s.connected and s.grace_deadline >= 0.0:
@@ -593,10 +596,10 @@ func _announce_resumed(now: float) -> void:
 				return
 
 
-# ---------------------------------------------------------------- 消息
+# ---------------------------------------------------------------- messages
 
-# 已鉴权连接上的一条消息：ws_server 已在解码前调用 admit_message 计入限流，
-# 并已用 WsSchema 校验字段类型（类型不符的走 handle_bad_message，不会到这里）
+# One message from an authenticated connection. ws_server has already applied admit_message and checked field types with
+# WsSchema; wrong types go to handle_bad_message instead.
 func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 	var seat: Seat = seats[seat_name]
 	if state == "closed":
@@ -653,11 +656,11 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 			leave(seat_name, now, "ws")
 
 
-# 重放：不执行，只重发缓存的 ack（缓存外回 stale_seq）
+# Replay: executes nothing and sends the stored ack again, or stale_seq if it is no longer stored.
 func _replay_ack(seat: Seat, seq: int) -> void:
 	var ls: LaneSync = lanes.get(seat.name)
 	if ls != null and ls.queued_seqs.has(seq):
-		return   # 本地对局排队中的出牌：生效时会回唯一一个 ack
+		return  # a queued play of a local lane gets its only ack when it takes effect
 	if seat.acks.has(seq):
 		var cached: Dictionary = seat.acks[seq]
 		_send(seat.name, cached.duplicate(true))
@@ -665,9 +668,9 @@ func _replay_ack(seat: Seat, seq: int) -> void:
 		_send(seat.name, {"t": "ack", "seq": seq, "ok": false, "reason": "stale_seq"})
 
 
-# 已鉴权连接上的坏消息（无法解析 / 非对象 / 字段类型不符），已在解码前计入限流。
-# 是合法 seq 的意图（ready / play_card / rematch / leave）：seq 已处理过 → 按幂等规则重发缓存 ack；
-# 否则消耗该 seq 并回 ack{ok:false, reason:"bad_message"}（每个 seq 恰好一个 ack）。其余回 error bad_message。
+# A bad message on an authenticated connection (unparsable, not an object or wrong types), already counted by the limits. For an
+# intent with a valid seq (ready / play_card / rematch / leave): resend the stored ack if the seq was handled, otherwise use
+# up the seq and answer ack{ok: false, reason: "bad_message"}, so every seq gets exactly one ack. Anything else: an error.
 func handle_bad_message(seat_name: String, msg: Variant, message: String, now: float) -> void:
 	var seat: Seat = seats[seat_name]
 	if state == "closed":
@@ -687,13 +690,13 @@ func handle_bad_message(seat_name: String, msg: Variant, message: String, now: f
 	_send(seat_name, {"t": "error", "code": "bad_message", "message": message})
 
 
-# 解码之前由 ws_server 对每条完整数据消息调用（含无法解析的坏帧）：返回 false 表示丢弃。
+# Called by ws_server before decoding every complete message, even broken ones. false = drop it.
 func admit_message(seat_name: String, now: float) -> bool:
 	return _rate_ok(seats[seat_name], now)
 
 
-# 每席位每秒最多 max_messages_per_second 条；超出丢弃并回 rate_limited（每个窗口只提示一次）。
-# 被丢弃的消息不执行、不回 ack、不消耗 seq（服务端只要求 seq > last_seq）。
+# At most max_messages_per_second per seat. Excess messages are dropped with one rate_limited per window: they are not executed, get
+# no ack and use no seq (only seq > last_seq is required).
 func _rate_ok(seat: Seat, now: float) -> bool:
 	var limit := int(config.get("max_messages_per_second", 20))
 	if seat.rate_window_start < 0.0 or now - seat.rate_window_start >= 1.0:
@@ -732,8 +735,8 @@ func _on_ready(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if is_coop() and state == "both_joined" and encounter.is_empty() and _all_connected():
 		_start_planning(now)
 	var want: bool = v
-	# v5：合作无资格门槛，v4 的 eligible 字段被忽略
-	# 等待其他玩家（waiting_for_guest）时也可准备；全部席位加入、在线并准备后才倒计时
+	# Co-op has no entry requirement; `eligible` from older clients is ignored. Players may get ready while seats are free; the
+	# countdown needs every seat taken, online and ready.
 	if state != "waiting_for_guest" and state != "both_joined" and state != "planning" and state != "countdown":
 		_commit_ack(seat, seq, false, "invalid_state")
 		return
@@ -755,7 +758,7 @@ func _on_ready(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	_broadcast_room()
 
 
-# 全部席位已加入、在线并准备
+# Every seat is taken, online and ready.
 func _all_ready() -> bool:
 	for n in seat_order:
 		var s: Seat = seats[n]
@@ -784,7 +787,8 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if state != "playing":
 		_commit_ack(seat, seq, false, "not_playing")
 		return
-	# 本地对局的出牌带明确的生效 tick：暂停 / 开场期间到达也照常排队（客户端可能在得知暂停之前已在本机打出）
+	# A play from a local lane names its tick. Queue it even during a pause or the intro, since the client may have played it before
+	# learning about the pause.
 	var local_lane := _lane_is_local(seat.name) and msg.has("tick")
 	if paused and not local_lane:
 		_commit_ack(seat, seq, false, "paused")
@@ -801,11 +805,12 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		_commit_ack(seat, seq, false, "invalid_target")
 		return
 	last_activity = now
-	# 只能以本席位 side 出牌：side 来自鉴权后的席位，不来自消息
+	# The side comes from the authenticated seat, never from the message.
 	if is_coop() and (not coop_active.has(seat.name) or (coop_round == 2 and seat.name != coop_survivor)):
 		_commit_ack(seat, seq, false, "spectating")
 		return
-	# 本地对局的出牌（带 tick）必须带本场 match_seq：上一场晚到的出牌不进入本场（无论本线是否已退回服务端模式）
+	# A lane play must carry this battle's match_seq, whether or not the lane has fallen back; late plays of the last battle are
+	# refused.
 	if is_coop() and msg.has("tick") and (not msg.has("match_seq") or int(msg["match_seq"]) != match_seq):
 		_commit_ack(seat, seq, false, "not_playing")
 		return
@@ -819,7 +824,7 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	_check_battle_over(now)
 
 
-# 只保留契约里的目标字段：unit_id(String)、point(Vector2，有限值)。类型不对视为非法目标。
+# Keeps only unit_id (String) and point (finite Vector2); a wrong type makes the target invalid.
 static func _sanitize_target(v: Variant) -> Dictionary:
 	if v == null:
 		return {}
@@ -843,7 +848,7 @@ static func _sanitize_target(v: Variant) -> Dictionary:
 	return out
 
 
-# 重赛须全部席位同意且在线；排空中不允许重赛
+# A rematch needs every seat online and in favour, and is not possible while draining.
 func _on_rematch(seat: Seat, seq: int, now: float) -> void:
 	if state != "finished":
 		_commit_ack(seat, seq, false, "invalid_state")
@@ -944,9 +949,9 @@ func _roll_next_opponents() -> void:
 		avoid = id
 
 
-# coop_pve：房主改难度。开战前（waiting_for_guest / both_joined / countdown）与一场结束后（finished，换难度再来）可用；
-# 难度变化时：两个真人席位取消准备与重赛投票，倒计时取消（回到 both_joined），上一场对手信息清空（encounter → null）。
-# 难度不变：ack ok，不改任何状态。ack 拒绝原因：invalid_state（非 coop / 对战中 / 已关闭）、not_host、invalid_difficulty
+# coop_pve: the host changes the difficulty, before the start or after a battle. A change clears ready states and rematch votes,
+# cancels a countdown and clears the last encounter. The same difficulty is acknowledged without any change.
+# Refusals: invalid_state (not co-op, in battle or closed), not_host, invalid_difficulty.
 func _on_set_difficulty(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if not is_coop() or not (state in ["waiting_for_guest", "both_joined", "planning", "countdown", "finished"]):
 		_commit_ack(seat, seq, false, "invalid_state")
@@ -979,7 +984,7 @@ func _on_set_difficulty(seat: Seat, seq: int, msg: Dictionary, now: float) -> vo
 	_broadcast_room()
 
 
-# 席位赛前改队伍（本机编队变化）；本席位取消准备。ack 拒绝原因：invalid_state、invalid_team
+# A seat changes its team before the battle and is no longer ready. Refusals: invalid_state, invalid_team.
 func _on_set_team(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if not PRE_GAME_STATES.has(state):
 		_commit_ack(seat, seq, false, "invalid_state")
@@ -1001,7 +1006,7 @@ func _on_set_team(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	_broadcast_room()
 
 
-# 主动离开（WS leave 或 HTTP leave）：凭证与恢复票据作废；对战中视同本队立即弃权
+# Leaves on purpose (WebSocket or HTTP): credentials and ticket become invalid, and in battle the team forfeits at once.
 func leave(seat_name: String, now: float, via: String) -> void:
 	var seat: Seat = seats[seat_name]
 	if not seat.joined or state == "closed":
@@ -1011,13 +1016,13 @@ func leave(seat_name: String, now: float, via: String) -> void:
 	var team := seat.team
 	match state:
 		"waiting_for_guest", "both_joined", "planning", "ready", "countdown":
-			# planning（合作准备阶段）同样是开战前：离开即让出席位，不必等掉线超时才释放
+			# planning is also before the battle: free the seat now instead of waiting for a timeout.
 			seat.reset_session()
 			_close_conn(conn, CLOSE_NORMAL, "left")
 			if seat.is_host:
 				close(now, "host_left")
 				return
-			# 非房主让出席位：同一邀请链接可再次占用；其余席位需对新阵容重新准备
+			# The same invite can fill this seat again, and the others have to get ready for the new line-up.
 			_vacate_pre_game(now, "seat_left")
 			_broadcast_room()
 			return
@@ -1039,7 +1044,7 @@ func leave(seat_name: String, now: float, via: String) -> void:
 	_broadcast_room()
 
 
-# 开战前有席位空出：取消所有准备与倒计时，回到 waiting_for_guest
+# A seat became free before the battle: clear ready states and the countdown and return to waiting_for_guest.
 func _vacate_pre_game(now: float, reason: String) -> void:
 	for n in seat_order:
 		var s: Seat = seats[n]
@@ -1060,9 +1065,10 @@ func _close_conn(conn, code: int, reason: String) -> void:
 		conn.close_with(code, reason)
 
 
-# ---------------------------------------------------------------- 排空
+# ---------------------------------------------------------------- draining
 
-# 进入排空：未开战的房间关闭（server_update）；finished 房间展示结果后关闭；playing 继续到结束
+# Draining starts: rooms before a battle close (server_update), finished ones close after showing the result, and running battles
+# continue to the end.
 func on_drain(now: float) -> void:
 	if state == "closed":
 		return
@@ -1087,7 +1093,7 @@ func is_active_match() -> bool:
 	return state == "playing" or state == "countdown"
 
 
-# ---------------------------------------------------------------- 对局流程
+# ---------------------------------------------------------------- battle flow
 
 func _start_planning(now: float) -> void:
 	if not is_coop() or not _all_joined():
@@ -1106,8 +1112,8 @@ func _start_planning(now: float) -> void:
 	_pending_encounter = picked.duplicate(true)
 	next_opponents.clear()
 	selected_next_opponent = ""
-	# 上一场的轮次 / 胜负 / 补赛者只属于上一场；不清掉的话准备阶段的 RoomState 仍带 coop_round 2，
-	# 客户端会把上一场补赛的观战者当作"观战中"。
+	# Round, results and survivor belong to the last battle. If coop_round stayed 2 during planning, clients would still show the
+	# last decider's spectator as watching.
 	coop_round = 0
 	coop_outcomes.clear()
 	coop_forfeits.clear()
@@ -1146,7 +1152,7 @@ func _start_countdown(now: float) -> void:
 	_broadcast_room()
 
 
-# 开局前再确认一次：两个 AI 席位都有非空阵容（catalog 已校验为已知 creature），否则 B 队为空会让 A 队开局即胜
+# Final check that both AI seats have a roster: an empty team B would give team A an instant win.
 static func _encounter_ok(enc: Dictionary) -> bool:
 	if enc.is_empty() or str(enc.get("template_id", "")).is_empty():
 		return false
@@ -1163,7 +1169,7 @@ static func _encounter_ok(enc: Dictionary) -> bool:
 	return true
 
 
-# 抽不出合格对手（内容异常）：不开局，取消准备 / 重赛投票，通知两个真人席位（error encounter_unavailable）
+# No valid opponent (broken content): do not start; clear ready states and votes and send encounter_unavailable to both players.
 func _encounter_failed(now: float) -> void:
 	_log_warn("encounter_unavailable", {"difficulty": difficulty})
 	_pending_encounter = {}
@@ -1182,7 +1188,7 @@ func _encounter_failed(now: float) -> void:
 	_broadcast_room()
 
 
-# PvP match 参数。合作模式通过 _prepare_coop_runner 构造两场独立 1v1。
+# Match parameter for PvP. Co-op builds two separate 1v1 battles in _prepare_coop_runner.
 func _build_match() -> Dictionary:
 	if mode == "1v1" and (seats["s0"] as Seat).roster.is_empty() and (seats["s1"] as Seat).roster.is_empty():
 		return {}
@@ -1244,7 +1250,7 @@ func _begin_battle(now: float) -> void:
 	_flush_events()
 
 
-# guests：决胜战时失败方的阵容，作为客串单位建在幸存者一侧，供失败方支援（docs/coop_duel_adventure.md）
+# guests: in the decider, the loser's roster as guest units on the survivor's side (docs/coop_duel_adventure.md).
 func _prepare_coop_runner(seat_name: String, bot_index: int, guests: Array = []) -> void:
 	var b: Dictionary = encounter["bots"][bot_index]
 	var human: Seat = seats[seat_name]
@@ -1268,19 +1274,20 @@ func _prepare_coop_runner(seat_name: String, bot_index: int, guests: Array = [])
 	lanes[seat_name] = ls
 
 
-# ---------------------------------------------------------------- 合作本地对局
+# ---------------------------------------------------------------- local co-op lanes
 
-# 该席位正在本地运行自己的对局（补赛的观战者不算）
+# Whether this seat runs its own duel locally; a decider's spectator does not.
 func _lane_is_local(seat_name: String) -> bool:
 	var ls: LaneSync = lanes.get(seat_name)
 	return ls != null and ls.local and coop_active.has(seat_name)
 
 
-# 客户端进度 {tick, hash_tick?, hash?, over?}：只记录，推进在 tick() 中进行（同一帧先处理消息再推进，输入顺序不变）
+# Client progress {tick, hash_tick?, hash?, over?}. Only recorded here; tick() advances the lane after all messages of the frame,
+# which keeps the input order.
 func _on_lane_progress(seat: Seat, msg: Dictionary) -> void:
 	if not is_coop() or state != "playing" or not _lane_is_local(seat.name):
 		return
-	# 上一场（如补赛前第一轮）的进度可能晚到：只认本场
+	# Progress of an earlier battle, e.g. the round before a decider, may arrive late.
 	if not msg.has("match_seq") or int(msg["match_seq"]) != match_seq:
 		return
 	var ls: LaneSync = lanes[seat.name]
@@ -1299,7 +1306,8 @@ func _on_lane_progress(seat: Seat, msg: Dictionary) -> void:
 		ls.client_over_tick = t
 
 
-# 本地对局的出牌：客户端在推进到 tick 之后、推进到 tick+1 之前已生效；这里排队，本线到达该 tick 时同样生效后再回 ack。
+# A lane play already took effect on the client after `tick` and before `tick + 1`. Queue it, apply it when the replay reaches that
+# tick, and then send the ack.
 func _queue_lane_input(seat: Seat, seq: int, card_id: String, target: Dictionary, tick_v: Variant) -> void:
 	var ls: LaneSync = lanes[seat.name]
 	var lane: BattleRunner = coop_runners[seat.name]
@@ -1315,7 +1323,8 @@ func _queue_lane_input(seat: Seat, seq: int, card_id: String, target: Dictionary
 	ls.queued_seqs[seq] = true
 
 
-# 按客户端进度逐 tick 推进本线：到达每个 tick 先比对指纹、再应用该 tick 的输入；不超过客户端进度，也不超过本线服务端时钟。
+# Replays the lane tick by tick. At each tick it compares the hash first and then applies the inputs. Never passes the client's
+# progress or the lane's server clock.
 func _run_local_lane(seat_name: String) -> void:
 	var ls: LaneSync = lanes[seat_name]
 	var lane: BattleRunner = coop_runners[seat_name]
@@ -1344,7 +1353,7 @@ func _run_local_lane(seat_name: String) -> void:
 	if ls.client_over_tick >= 0 and lane.tick() >= ls.client_over_tick:
 		_lane_fallback(seat_name, "desync_end")
 	elif clock_tick - ls.confirmed > int(LANE_MAX_LAG * float(rate)):
-		# 按客户端进度判断落后（服务端自身卡顿后的分帧追赶不算客户端落后）
+		# Judge lag by the client's reported progress, since a server stall that is being caught up is not the client's fault.
 		_lane_fallback(seat_name, "lag")
 
 
@@ -1363,7 +1372,8 @@ func _apply_lane_inputs(seat_name: String, t: int) -> bool:
 		var r: Dictionary = lane.try_play("player", str(item["card_id"]), item["target"])
 		_commit_ack(seat, int(item["seq"]), bool(r["ok"]), str(r["reason"]))
 		if not bool(r["ok"]):
-			# 客户端已当作打出：两边状态从这里分叉。同一 tick 剩下的出牌不再生效，各回一个 ack
+			# The client already treated it as played, so both sides differ from here on. Later plays of this tick do not take effect and get
+			# one ack each.
 			for rest in queued.slice(i + 1):
 				ls.queued_seqs.erase(int(rest["seq"]))
 				_commit_ack(seat, int(rest["seq"]), false, "not_playing")
@@ -1372,8 +1382,9 @@ func _apply_lane_inputs(seat_name: String, t: int) -> bool:
 	return true
 
 
-# 决胜战支援（只给失败方）：{kind: shield | partner, unit_id?}。ack ok 表示已排期；能否生效由本线到达该 tick 时决定
-#（确定性，服务端与幸存者客户端结果相同；不能生效时本线发 support_failed 事件）。本线在生效 tick 之前结束时，排期的支援随之作废、不再提示。
+# Support in the decider, only from the eliminated player: {kind: shield | partner, unit_id?}. ack ok means scheduled; whether it
+# works is decided when the lane reaches the tick, with the same result on server and client (support_failed otherwise).
+# Support scheduled past the end of the lane is dropped silently.
 func _on_support(seat: Seat, seq: int, msg: Dictionary, _now: float) -> void:
 	if not is_coop() or state != "playing" or coop_round != 2 or seat.name == coop_survivor:
 		_commit_ack(seat, seq, false, "not_supporting")
@@ -1421,7 +1432,7 @@ func _apply_lane_supports(seat_name: String, t: int) -> void:
 	ls.supports.erase(t)
 
 
-# 本线不再重放时，排队中的出牌各回一个 ack（不生效）
+# The replay has stopped: each queued play gets its ack without taking effect.
 func _drop_lane_inputs(seat_name: String) -> void:
 	var ls: LaneSync = lanes.get(seat_name)
 	if ls == null:
@@ -1443,12 +1454,14 @@ func _retire_lanes() -> void:
 	lanes.clear()
 
 
-# 退回服务端权威：此后本线按真实时间推进，事件与快照照常发给该席位。notify = false 时由调用方随后补发 start + 快照（重连）。
+# Returns the lane to the server's authority: it then runs in real time and sends events and snapshots to this seat. With
+# notify = false the caller sends start and a snapshot itself (reconnect).
 func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> void:
 	var ls: LaneSync = lanes.get(seat_name)
 	if ls == null or not ls.local:
 		return
-	# 已排队的支援改为立即在服务端生效（客户端此后按快照显示）。先于下面的 flush：这些事件已包含在随后的快照里，不再发给本席位
+	# Queued support takes effect now. Do this before the flush below, because the following snapshot already includes these events for
+	# this seat.
 	var support_ticks := ls.supports.keys()
 	support_ticks.sort()
 	for t in support_ticks:
@@ -1456,7 +1469,8 @@ func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> v
 			(coop_runners[seat_name] as BattleRunner).sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
 	ls.supports.clear()
 	ls.support_count = 0
-	# 先把本线已重放出的事件发给其他观看者（本席位仍按本地跳过），否则这些事件会在快照之后再发给本席位一次
+	# Send replayed events to the other viewers first (this seat still counts as local), or it would get them again after the
+	# snapshot.
 	_flush_events()
 	ls.local = false
 	var seat: Seat = seats[seat_name]
@@ -1480,13 +1494,13 @@ func _runner_for(seat_name: String):
 	return coop_runners.get(viewed, runner)
 
 
-# 本场（playing / finished）的难度：以开战时抽取对手所用的难度为准（finished 后房主可能已改下一场的难度）
+# Difficulty of the current or finished battle, from its encounter; the host may already have changed it for the next one.
 func match_difficulty() -> String:
 	return str(encounter.get("difficulty", difficulty))
 
 
-# coop_pve 开战：新 battle_id；每个真人席位一个 claim_token（32 字节 CSPRNG），持久化只存 SHA-256。
-# 明文只在本房间内存中保留到房间关闭，用于本席位重连时在 start / coop_result 中补发（只发给本席位）。
+# Start of a co-op battle: a new battle_id and one claim_token (32 random bytes) per human seat. Only the SHA-256 is persisted. The
+# token stays in this room's memory until it closes, to be sent again when its own seat reconnects.
 func _issue_claims() -> void:
 	battle_id = Secure.random_hex(16)
 	for n in seat_order:
@@ -1495,7 +1509,7 @@ func _issue_claims() -> void:
 		_claims[n] = {"digest": Secure.sha256(token), "token": token, "side": s.side}
 
 
-# 弃权：loser_team 判负（宽限到期 why = "disconnected" / 主动离开 why = "left"）
+# Forfeit: loser_team loses (why = "disconnected" after the grace period, "left" on purpose).
 func _forfeit(loser_team: String, loser_seat: String, now: float, why: String = "disconnected") -> void:
 	if is_coop():
 		if not coop_active.has(loser_seat):
@@ -1522,7 +1536,7 @@ func _forfeit(loser_team: String, loser_seat: String, now: float, why: String = 
 	_finish(now, loser_seat, why)
 
 
-# 兼容字段 winner_side：1v1 为获胜席位的 side；2v2 等于 winner_team（与核心 winner 一致）
+# Compatibility field winner_side: the winner's side in 1v1, winner_team in 2v2 (same as the core's winner).
 func _winner_side_for_team(team: String) -> String:
 	if mode != "1v1" or team == "draw":
 		return team
@@ -1562,8 +1576,8 @@ func _check_battle_over(now: float) -> void:
 	_finish(now)
 
 
-# 第一轮与补赛的胜负推进规则另有离线副本 tests/coop_duel_proxy.gd 的 play()（平衡统计用，由 tests/test_coop_balance.gd 断言）；
-# 改这里或 _check_battle_over 的推进 / 结果 reason 时须同步该文件。
+# tests/coop_duel_proxy.gd play() repeats these round and decider rules offline for balance statistics. Change it together with
+# this function and _check_battle_over.
 func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
 	if state != "playing" or coop_round != 1 or not coop_active.is_empty():
 		return
@@ -1598,7 +1612,7 @@ func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: Strin
 
 
 func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
-	# coop_pve：按结束瞬间的在线状态判定各席位 reason（先于下面清理离线席位的准备状态）
+	# coop_pve: each seat's reason depends on who is online right now, so decide it before the cleanup below.
 	if is_coop():
 		for n in lanes:
 			_drop_lane_inputs(str(n))
@@ -1621,14 +1635,14 @@ func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") ->
 			_send_coop_result(n)
 
 
-# 各真人席位的 coop_result（docs/v5_contract.md 第 5 节）：
-# {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable, finished_at_utc}
-# reason（本席位视角）：knockout / time_limit（结束时在线、完成了战斗）；left（本席位主动离开判负）；
-# disconnected（本席位断线宽限到期判负，或结束时不在线——不让 AI 替掉线玩家赢关）；
-# teammate_forfeit（队友离开 / 断线导致本队判负）；aborted（服务端关闭导致对局中止，winner_team = "none"）。
-# rewardable = winner_team == "A" 且 reason 为 knockout / time_limit（A 队胜且该席位正常打完；无资格门槛）。
-# difficulty / template_id 为本场开战时的难度与对手模板（客户端按 difficulty 计品质分）。
-# 结果原子写入 results_store（以 claim_token 的 SHA-256 为键），再经 WS 发给在线席位（只带本席位 claim_token）。
+# coop_result of each human seat:
+# {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable,
+# finished_at_utc}
+# reason, from the seat's view: knockout / time_limit (online at the end); left (left on purpose); disconnected (grace period over,
+# or offline at the end, so the AI cannot win for an absent player); teammate_forfeit; aborted (server shutdown, winner_team
+# "none"). rewardable = team A won and the reason is knockout or time_limit.
+# difficulty and template_id are those at the start of the battle. Results are saved atomically under the SHA-256 of the
+# claim_token and then sent to online seats, each with only its own token.
 func _record_coop_results(forfeit_seat: String, forfeit_why: String) -> void:
 	if _claims.is_empty():
 		return
@@ -1689,7 +1703,7 @@ func _send_coop_result(seat_name: String) -> void:
 func close(now: float, reason: String) -> void:
 	if state == "closed":
 		return
-	# coop_pve 对局进行中被关闭（如进程退出）：记下 aborted 结果，客户端据此清除待结算凭据（不发奖）
+	# A co-op battle is closed while running (e.g. shutdown): record `aborted`, so clients drop their claim. No reward.
 	if is_coop() and state == "playing":
 		result = {"winner_team": "none", "winner_side": "none", "reason": "aborted"}
 		_record_coop_results("", "")
@@ -1706,7 +1720,7 @@ func close(now: float, reason: String) -> void:
 	_set_state("closed", now, reason)
 	for n in seat_order:
 		var s: Seat = seats[n]
-		# 房间结束即撤销恢复票据（会话凭证保留到清除前，用于 GET 房间查看 closed 状态）
+		# Resume tickets end with the room. Session tokens stay until removal, so that GET can still report `closed`.
 		s.ticket_digest = PackedByteArray()
 		if s.conn != null:
 			s.conn.send({"t": "room", "room": room_state()})
@@ -1714,12 +1728,12 @@ func close(now: float, reason: String) -> void:
 			s.conn.close_with(CLOSE_NORMAL, "room_closed")
 			s.conn = null
 		s.connected = false
-	# 房间结束后不再需要补发：清除内存中的 claim_token 明文（持久化记录只有摘要）
+	# Nothing needs to be sent again: forget the plain claim tokens. Stored records only have digests.
 	for n in _claims:
 		(_claims[n] as Dictionary)["token"] = ""
 
 
-# 每帧调用：倒计时、战斗推进、暂停宽限、席位释放、空闲超时、排空关闭
+# Every frame: countdown, battles, pauses and grace periods, freeing seats, idle timeout and closing while draining.
 func tick(delta: float, now: float) -> void:
 	_now = now
 	var idle := float(config.get("room_idle_timeout", 600.0))
@@ -1741,7 +1755,7 @@ func tick(delta: float, now: float) -> void:
 			countdown_left -= delta
 			if countdown_left <= 0.0:
 				countdown_left = 0.0
-				# 倒计时结束时有席位不在线：取消开局回到 both_joined（不进入暂停），不在线席位取消准备
+				# A seat is offline at the end of the countdown: cancel instead of pausing, and clear the offline seat's ready state.
 				if not _all_connected():
 					for n in seat_order:
 						var s: Seat = seats[n]
@@ -1752,7 +1766,7 @@ func tick(delta: float, now: float) -> void:
 				else:
 					_begin_battle(now)
 		"playing":
-			# 宽限到期（暂停中的席位，或暂停次数用尽的离线席位）→ 该席位所在队伍判负；多个同时到期取最早的
+			# A grace period ended, for the paused seat or one without pauses left: its team loses. With several, the earliest counts.
 			var expired: Seat = null
 			for n in seat_order:
 				var s: Seat = seats[n]
@@ -1804,9 +1818,8 @@ func tick(delta: float, now: float) -> void:
 				close(now, "idle_timeout")
 
 
-# 等待室中 seat_connect_timeout 秒内不在线（从未连上，或断线后未回来）的席位：
-# 房主 → 房间关闭；其他席位 → 释放（凭证与票据作废、回到 waiting_for_guest、同一邀请可再加入）。
-# 返回 true 表示房间已关闭。
+# Seats offline for seat_connect_timeout before the battle, never connected or not back. The host's closes the room; another seat
+# is freed, so the same invite can fill it again. Returns true if the room was closed.
 func _release_offline_seats(now: float) -> bool:
 	var timeout := float(config.get("seat_connect_timeout", 60.0))
 	for n in seat_order:
@@ -1828,7 +1841,7 @@ func _release_seat(seat: Seat, now: float, reason: String) -> void:
 	_broadcast_room()
 
 
-# ---------------------------------------------------------------- 发送
+# ---------------------------------------------------------------- sending
 
 func _flush_events() -> void:
 	if is_coop():
@@ -1857,7 +1870,7 @@ func _flush_events() -> void:
 			_send(n, {"t": "events", "tick": group["tick"], "events": group["events"]})
 
 
-# start：所有模式带 match_seq；coop_pve 另带 battle_id、本席位的 claim_token（只发给本席位）、difficulty 与 encounter
+# start: match_seq in every mode; coop_pve adds battle_id, this seat's own claim_token, difficulty and encounter.
 func _send_start(seat: Seat) -> void:
 	var active_runner = _runner_for(seat.name)
 	var msg := {"t": "start", "seed_hidden": true, "config_version": active_runner.config_version(), "tick_rate": active_runner.tick_rate(), "mode": mode, "match_seq": match_seq}

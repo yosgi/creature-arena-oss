@@ -1,50 +1,51 @@
 extends RefCounted
 
-# 单人存档（docs/progression_2v2_contract.md 第 2 节）：格式、校验、迁移、写入顺序、损坏回退、多标签合并、导出 / 导入。
-#
-# 存档文档（JSON，键名固定；契约字段之外另有 3 个内部字段，见下）：
-#   {format: "creature-arena-save", schema_version: 1, player_id: 32 位 hex, revision: 整数,
-#    updated_at: "YYYY-MM-DDTHH:MM:SSZ"（UTC）, unlocked: [family], seen: [form],
-#    stage_clears: {stage_id: {first_clear_at: UTC}}, claimed_rewards: ["stage:<id>:first_clear"],
-#    settled_battles: [最近 64 个 battle_id], team: [3 个 family], settings: {language?, sfx_volume?, muted?},
-#    lineage: 32 位 hex（存档谱系：导入时轮换；谱系不同的两份存档不合并）,
-#    write_id: 32 位 hex（每次写入随机生成：识别"同 revision 的他人写入"与"本标签未确认的写入"）,
-#    unannounced_rewards: [奖励源 id]（已写入但尚未在单人中心展示的印记 / 蛋奖励，刷新后仍会展示）}
-# schema_version 2（docs/v5_contract.md 第 4 节，孵蛋）在 v1 全部字段之外新增：
-#   egg_marks: 0..2, egg_awards_count: 整数, rare_drought: 整数,
-#   eggs: [{egg_id, seq, source_reward_id, tier, family_id（纪念蛋为 ""）, commemorative, duration_sec,
-#           awarded_at_utc, started_at_utc|null, ready_at_utc|null, hatched_at_utc|null}],
-#   claimed_egg_sources: [奖励源 id]（持久完整集合，不截断）, incubator_egg_id: egg_id|null,
-#   time_floor_utc: UTC（最新可信时间下限，防回拨）, time_anomalies: [{kind, at_utc, delta_sec}]（时钟异常记录，不惩罚）,
-#   pending_coop_results: [{claim_token, room_id, stage_id, battle_id, seat, created_at_utc, settled}]
-#     （合作结算凭据；不含房间会话令牌 / 恢复票据，领取成功后删除）,
-#   tips_shown: [提示 id], legacy_v1: bool（由 v1 升级而来：首次加载说明规则变化）。
-# v1 → v2：保留全部 v1 字段与解锁；已有首通不补印记（claimed_egg_sources 为空，首通资格看 stage_clears）。
-# schema_version 3（docs/v6_contract.md 第 4 节，随机 AI 挑战）在 v2 全部字段之外新增：
-#   pending_win_quality: [0..2]（长度恒等于 egg_marks）, pve_run_seq: 已签发的单人对局序号, pve_settled_seq: 已结算的最大序号
-#   （seq <= pve_settled_seq 的对局永不再发奖）, active_run: {run_id, seq, difficulty, seed（十进制字符串）, template_id,
-#   started_at_utc} | null, last_template: {difficulty: template_id}, rewarded_run_ids: [最近 256 个 pve:<run_id> / coop:<battle_id>],
-#   pve_stats: {difficulty: {wins, losses, abandons}}；内部字段 rewarded_difficulty: {source_id: difficulty}
-#   （多标签合并重放胜场时取品质分）、legacy_v2: bool（由 v1 / v2 升级而来：首次进入提示 pve_intro）。
-#   pending_coop_results 每条另有 difficulty。
-# v2 → v3：保留印记、蛋、计时、保底、解锁、队伍、已遇见；pending_win_quality 补 egg_marks 个 0；stage_clears、claimed_rewards、
-#   claimed_egg_sources、settled_battles 原样保留为历史（不再用于资格 / 奖励）；旧待展示奖励清空；pve_* 置 0、active_run null。
-# 主键 MAIN_KEY，备份 BACKUP_KEY（最近一次校验通过的副本）。
-# 序列化走白名单字段：房间会话令牌、恢复票据等任何额外字段都不可能进入存档或导出文件。
-#
-# 写入（transact）：
-#   读存储中的主存档 → 若它是其他标签写的较新内容（revision 更高，或 revision 相同但 write_id 不是本标签最近确认的那次）
-#   则合并（同 lineage：集合取并集，team / settings 取较新）或替换（lineage 不同）；若是本标签上次未确认的写入则直接以它为准
-#   → 内存是从未落盘的新档而主存档缺失 / 损坏时，先看备份：备份有效则以备份为准（绝不用新档覆盖有效备份）
-#   → 在副本上执行修改 → 序列化 → 写主键 → 读回校验（文本一致 + 解析 + 字段校验 + revision 相等）
-#   → 写备份前读备份：若有其他写入者在本次读取之后提交（备份 revision 更高且 write_id 不同），把它并入后重做本事务
-#   → 写备份并读回 → 才更新内存并返回成功。
-#   失败处理：主键写入 / 读回失败 → 尝试把主键回滚为写入前的原文，返回错误，内存保持上次确认状态；
-#   备份失败 → 回滚主键并返回错误；回滚也失败时主存档已是新内容，视为已提交（更新内存、返回成功并附 backup_failed 警告）。
-# 读取（load_save）：主存档有效 → 用它（备份落后则补写）；主存档损坏 / 缺失但备份有效 → 用备份并提示 restored_from_backup；
-#   备份读不出（存储错误）→ 只读，不重置；两者都坏 → 原文隔离到 CORRUPT_KEY（隔离写入并读回成功后才）提示 reset_corrupt 并开新档；
-#   都不存在 → 新档（若有旧版选队预览数据则做 v0→v1 迁移）。schema_version 比本客户端新 → 只读，不覆盖、不导出。
-# 时间：存储一律 UTC（带 Z），时钟可注入。
+# Single-player save: format, validation, migration, write order, corruption fallback, multi-tab merge and export / import.
+# Save document (JSON; key names are fixed, and only whitelisted fields are ever written, so session tokens or resume tickets
+# cannot end up in a save or an export):
+# {format: "creature-arena-save", schema_version, player_id: 32 hex, revision: integer,
+# updated_at: "YYYY-MM-DDTHH:MM:SSZ" (UTC), unlocked: [family], seen: [form], team: [3 families],
+# settings: {language?, sfx_volume?, muted?},
+# stage_clears, claimed_rewards, settled_battles,   (history of the removed fixed stages; no longer used for rewards)
+# lineage: 32 hex, rotated by an import; saves of different lineages are never merged,
+# write_id: 32 hex, new for every write; tells another writer's change at the same revision from this tab's own
+# unconfirmed write,
+# unannounced_rewards: [source id], saved but not shown to the player yet}
+# Added by schema_version 2 (eggs):
+# egg_marks: 0..2, egg_awards_count, rare_drought,
+# eggs: [{egg_id, seq, source_reward_id, tier, family_id ("" if commemorative), commemorative, duration_sec,
+# awarded_at_utc, started_at_utc|null, ready_at_utc|null, hatched_at_utc|null}],
+# claimed_egg_sources: [source id], incubator_egg_id: egg_id|null,
+# time_floor_utc: latest trusted time, protects against setting the clock back,
+# time_anomalies: [{kind, at_utc, delta_sec}], recorded without any penalty,
+# pending_coop_results: [{claim_token, room_id, stage_id, battle_id, seat, difficulty, created_at_utc, settled}],
+# deleted once claimed,
+# tips_shown: [tip id], legacy_v1: bool, upgraded from version 1.
+# Added by schema_version 3 (random AI challenges):
+# pending_win_quality: [0..2] with exactly egg_marks entries, pve_run_seq: last issued run,
+# pve_settled_seq: highest settled run (runs up to it are never rewarded again),
+# active_run: {run_id, seq, difficulty, seed (decimal string), template_id, started_at_utc} | null,
+# last_template: {difficulty: template_id}, rewarded_run_ids: [latest 256 of pve:<run_id> / coop:<battle_id>],
+# rewarded_difficulty: {source_id: difficulty}, used when a merge replays wins,
+# pve_stats: {difficulty: {wins, losses, abandons}}, legacy_v2: bool, upgraded from version 1 or 2.
+# MAIN_KEY holds the save and BACKUP_KEY the latest copy that passed validation.
+# Writing (transact):
+# Read the main save. If another tab changed it (higher revision, or same revision with an unknown write_id), merge within
+# the same lineage or adopt it if the lineage differs. If it is our own unconfirmed write, continue from it.
+# -> If memory holds a new save that was never written and the main save is missing or corrupt, check the backup first; a
+# valid backup wins and is never overwritten by a new save.
+# -> Apply the change to a copy -> serialize -> write the main key -> read back (text, parse, fields, revision).
+# -> Before the backup is written, read it: if another writer committed meanwhile, include that and redo the transaction.
+# -> Write the backup and read it back -> only then update memory and return success.
+# Main key fails: try to restore the previous text, return an error and keep the last confirmed state in memory.
+# Backup fails: roll back the main key and return an error. If that fails too, the main save already holds the new content,
+# which counts as committed with the warning backup_failed (see exclusive_writer).
+# Reading (load_save):
+# Main save valid -> use it and repair an outdated backup. Main missing or corrupt with a valid backup -> use the backup
+# (restored_from_backup). Backup unreadable -> read-only, never reset. Both corrupt -> quarantine the originals under
+# CORRUPT_KEY and, only once that is confirmed, start anew (reset_corrupt). Neither exists -> new save, migrating version 0
+# data if present. A newer schema_version -> read-only: no overwriting, no export.
+# Times are stored in UTC (with Z) and the clock can be injected.
 
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
@@ -56,16 +57,16 @@ const MAIN_KEY := "creature_arena.save.v1"
 const BACKUP_KEY := "creature_arena.save.v1.backup"
 const CORRUPT_KEY := "creature_arena.save.v1.corrupt"
 const PROBE_KEY := "creature_arena.save.probe"
-# roster 预览阶段（v0）的数据：只有一支队伍与设置
+# Data of the roster preview (version 0): one team and the settings.
 const LEGACY_TEAM_KEY := "creature_arena.solo_team"
 const LEGACY_TEAM_PATH := "user://solo_team.json"
 const LEGACY_SETTINGS_KEY := "creature_arena.settings"
 const MAX_SETTLED := 64
 const MAX_ID_LENGTH := 64
-const MAX_IMPORT_BYTES := 1024 * 1024   # 奖励源 / 蛋记录随游玩天数增长（不截断），上限放宽到 1 MB
+const MAX_IMPORT_BYTES := 1024 * 1024  # history grows with play time and is not cut, so allow 1 MB
 const MAX_TRANSACT_ATTEMPTS := 3
 const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
-const MAX_DOC_DEPTH := 8            # 存档 / 导入 JSON 的最大嵌套层数（正常存档为 3 层）
+const MAX_DOC_DEPTH := 8  # maximum nesting of a save or import; normal saves have 3 levels
 const MAX_QUARANTINE_ENTRIES := 4
 const DOC_KEYS: Array[String] = ["format", "schema_version", "player_id", "lineage", "write_id", "revision", "updated_at", "unlocked", "seen", "stage_clears", "claimed_rewards", "settled_battles", "unannounced_rewards", "team", "online_team", "settings",
 	"egg_marks", "egg_awards_count", "eggs", "claimed_egg_sources", "incubator_egg_id", "rare_drought", "time_floor_utc", "time_anomalies", "pending_coop_results", "tips_shown", "legacy_v1",
@@ -76,7 +77,7 @@ const ACTIVE_RUN_KEYS: Array[String] = ["run_id", "seq", "difficulty", "seed", "
 const STAT_KEYS: Array[String] = ["wins", "losses", "abandons"]
 const ANOMALY_KEYS: Array[String] = ["kind", "at_utc", "delta_sec"]
 
-# 提示类型（UI 经 progress.notice.<kind> 取文案）
+# Kinds of notices (UI text: progress.notice.<kind>).
 const NOTICE_RESTORED := "restored_from_backup"
 const NOTICE_RESET := "reset_corrupt"
 const NOTICE_UNAVAILABLE := "storage_unavailable"
@@ -88,7 +89,7 @@ const NOTICE_SAVE_FAILED := "save_failed"
 const NOTICE_BACKUP_FAILED := "backup_failed"
 const NOTICES: Array[String] = [NOTICE_RESTORED, NOTICE_RESET, NOTICE_UNAVAILABLE, NOTICE_NEWER, NOTICE_MIGRATED, NOTICE_MERGED, NOTICE_REPLACED, NOTICE_SAVE_FAILED, NOTICE_BACKUP_FAILED]
 
-# 写入错误码（UI 显示"本次进度无法保存" + progress.save.error.<code>）
+# Write errors (UI text: progress.save.error.<code>).
 const ERR_UNAVAILABLE := "unavailable"
 const ERR_WRITE := "write_failed"
 const ERR_QUOTA := "quota_exceeded"
@@ -96,33 +97,35 @@ const ERR_VERIFY := "verify_failed"
 const ERR_BACKUP := "backup_failed"
 const ERR_NEWER := "newer_version"
 const ERR_REPLACED := "save_replaced"
-const ERR_CONFLICT := "write_conflict"       # 检测到并发写入且重做次数用尽（可重试）
-const ERR_OTHER_TAB := "other_tab_active"    # 另一个标签是单人进度的写者：本标签只读（不读写主键 / 备份）
+const ERR_CONFLICT := "write_conflict"  # concurrent write detected and no attempts left; can be retried
+const ERR_OTHER_TAB := "other_tab_active"  # another tab is the writer; this one neither reads nor writes the main and backup keys
 const WRITE_ERRORS: Array[String] = [ERR_UNAVAILABLE, ERR_WRITE, ERR_QUOTA, ERR_VERIFY, ERR_BACKUP, ERR_NEWER, ERR_REPLACED, ERR_CONFLICT, ERR_OTHER_TAB]
-# 导入错误码（progress.import.error.<code>）
+# Import errors (progress.import.error.<code>).
 const IMPORT_ERRORS: Array[String] = ["empty", "too_large", "bad_json", "bad_format", "version_too_new", "bad_version", "checksum_mismatch", "bad_payload"]
 
-var backend = null                 # storage_backends.gd 中的实现或测试替身
+var backend = null  # an implementation from storage_backends.gd or a test stand-in
 var content = null                 # content_index.gd
-var clock: Callable                # () -> int Unix 秒（UTC）；无效时用系统时间
-var id_source: Callable            # () -> String 32 位 hex；无效时用 Crypto 随机数
-var data: Dictionary = {}          # 最近一次确认写入（或刚加载）的存档
-var baseline_revision := -1        # 本标签加载 / 最近一次成功写入时的 revision
+var clock: Callable  # () -> int Unix seconds (UTC); system time if invalid
+var id_source: Callable  # () -> String of 32 hex digits; Crypto random if invalid
+var data: Dictionary = {}  # last confirmed or freshly loaded save
+var baseline_revision := -1  # revision this tab loaded or last wrote successfully
 var writable := true
 var readonly_reason := ""
 var last_error := ""
-var notices: Array[String] = []    # 本次加载以来的提示（UI 展示后可 clear）
+var notices: Array[String] = []  # notices since loading; the UI clears them after showing
 var pending_import: Dictionary = {}
-var _fresh_unpersisted := false    # data 是从未落盘的新档（不得覆盖存储中的有效备份）
-var _last_attempt_write_id := ""   # 本标签最近一次尝试写入主键的 write_id（可能未确认）
-var _quarantined: Dictionary = {}  # 本次运行已隔离过的损坏原文（SHA-256 → true），避免重复隔离
-var _failed_write_ids: Dictionary = {}  # 本标签写入后又判定失败的 write_id（备份里出现时不当作他人提交）
-var _absorbed_write_ids: Dictionary = {}  # 内容已并入本标签内存的他人提交（备份里出现时无需再合并）
-var _max_seen_revision := -1       # 读到过的最大 revision（新写入的 revision 不倒退）
-# 单写者门：返回 false 时本标签不是写者，transact 直接返回 other_tab_active，不读写主键 / 备份（见 writer_lock.gd）
+var _fresh_unpersisted := false  # `data` is a new save that was never written and must not replace a valid backup
+var _last_attempt_write_id := ""  # write_id of this tab's last attempt on the main key, possibly unconfirmed
+var _quarantined: Dictionary = {}  # corrupt texts already quarantined in this session (SHA-256 -> true)
+var _failed_write_ids: Dictionary = {}  # write_ids this tab wrote and then judged failed; not another writer's commit when found in the backup
+var _absorbed_write_ids: Dictionary = {}  # other writers' commits already merged into this tab; no need to merge again
+var _max_seen_revision := -1  # highest revision ever read; new writes never go below it
+# Single-writer gate: when it returns false, transact returns other_tab_active without touching the main and backup keys
+# (see writer_lock.gd).
 var writer_gate: Callable
-# 本标签是否为受锁保护的唯一写者（Web Locks 拿到锁 / 桌面）。只有唯一写者才把"备份 + 回滚都失败"当作已提交；
-# 多写者兜底模式下这种状态别的标签无从察觉，必须返回可重试错误，避免"报成功后被静默覆盖"。
+# Whether a lock guarantees that this is the only writer (Web Locks or desktop). Only then may "backup and rollback both
+# failed" count as committed. With several possible writers nobody else could notice that state, so it must be a retryable
+# error rather than a success that gets silently overwritten.
 var exclusive_writer := true
 
 
@@ -133,7 +136,7 @@ func _init(p_backend = null, p_content = null, p_clock: Callable = Callable(), p
 	id_source = p_id_source
 
 
-# ---------------------------------------------------------------- 时间与 id
+# ---------------------------------------------------------------- time and ids
 
 func now_unix() -> int:
 	return int(clock.call()) if clock.is_valid() else int(Time.get_unix_time_from_system())
@@ -147,7 +150,7 @@ static func iso_utc(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix, false) + "Z"
 
 
-# 严格的 UTC 时间格式：YYYY-MM-DDTHH:MM:SSZ
+# Strict UTC format: YYYY-MM-DDTHH:MM:SSZ.
 static func is_utc_iso(text: String) -> bool:
 	if text.length() != 20 or not text.ends_with("Z") or text[10] != "T":
 		return false
@@ -162,7 +165,7 @@ static func is_utc_iso(text: String) -> bool:
 			continue
 		if not "0123456789".contains(text[i]):
 			return false
-	# 逐字段校验日期合法性（含闰年与每月天数；不调用引擎换算，非法值不会产生引擎错误）
+	# Validate the date by hand, including leap years, because the engine's conversion logs errors for invalid values.
 	var y := int(text.substr(0, 4))
 	var mo := int(text.substr(5, 2))
 	var dd := int(text.substr(8, 2))
@@ -177,7 +180,7 @@ static func is_utc_iso(text: String) -> bool:
 	return dd <= max_day
 
 
-# 两个首通时间取较早者；1970 占位值（未知时间）视为最晚，不覆盖真实时间
+# The earlier of two first-clear times. The 1970 placeholder means unknown and never replaces a real time.
 static func earlier_time(a: String, b: String) -> String:
 	if a == UNKNOWN_TIME or a == "":
 		return b if b != "" else a
@@ -186,7 +189,7 @@ static func earlier_time(a: String, b: String) -> String:
 	return a if a < b else b
 
 
-# JSON 值的嵌套层数是否超过 limit（迭代，不递归；超深输入也不会触发引擎递归错误）
+# Whether a JSON value is nested deeper than limit. Iterative, so even hostile input cannot hit the engine's recursion limit.
 static func too_deep(v: Variant, limit: int = MAX_DOC_DEPTH) -> bool:
 	var stack: Array = [[v, 1]]
 	while not stack.is_empty():
@@ -237,7 +240,7 @@ static func _is_uint(v: Variant) -> bool:
 	return false
 
 
-# ---------------------------------------------------------------- 文档：新建 / 校验 / 迁移 / 清理 / 序列化
+# ---------------------------------------------------------------- document: create, validate, migrate, sanitize, serialize
 
 func fresh_doc() -> Dictionary:
 	var pid := new_id()
@@ -282,9 +285,9 @@ func fresh_doc() -> Dictionary:
 	}, content)
 
 
-# 当前版本（v2）文档的顶层结构校验；返回 "" 表示通过，否则原因。
-# 只对顶层结构严格（容器类型、player_id、revision）；数组元素 / 首通条目 / 时间格式的问题由 sanitize 逐项丢弃或替换，
-# 不会因一个坏元素判整档损坏。
+# Validates the top-level structure of a current document; returns "" or the reason it failed. Strict only about container
+# types, player_id and revision. Bad elements, entries and times are dropped or replaced by sanitize, so that one bad
+# element does not make the whole save count as corrupt.
 static func validate(doc: Variant) -> String:
 	if not doc is Dictionary:
 		return "not_object"
@@ -317,7 +320,7 @@ static func validate(doc: Variant) -> String:
 	var inc: Variant = d.get("incubator_egg_id", null)
 	if inc != null and not inc is String:
 		return "bad_incubator_egg_id"
-	# v3：随机 AI 挑战字段
+	# Random AI challenge fields.
 	for key in ["pending_win_quality", "rewarded_run_ids"]:
 		if not d.get(key) is Array:
 			return "bad_" + key
@@ -333,13 +336,13 @@ static func validate(doc: Variant) -> String:
 	return ""
 
 
-# schema_version 迁移链：每一步把 n 升到 n + 1。返回 {ok, doc, error, from_version}
+# Migration chain; each step raises schema_version by one. Returns {ok, doc, error, from_version}.
 static func migrate(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	var from_version := int(doc.get("schema_version", 0)) if _is_uint(doc.get("schema_version", 0)) else -1
 	if from_version < 0:
 		return {"ok": false, "doc": {}, "error": "bad_schema_version", "from_version": from_version}
-	# 先按已知结构投影（未知字段、已知字段里的未知子键与类型不对的元素先丢弃，不对原始值做 str / 深拷贝），
-	# 投影结果最多 3 层；深度检查只作兜底。任何输入都不会触发引擎递归错误。
+	# Project onto the known structure first. That drops unknown fields and wrong types without calling str() or a deep copy on
+	# raw values and leaves at most 3 levels; the depth check is only a safety net.
 	var cur: Dictionary = project_known(doc)
 	if too_deep(cur):
 		return {"ok": false, "doc": {}, "error": "too_deep", "from_version": from_version}
@@ -363,9 +366,9 @@ static func migrate(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	return {"ok": true, "doc": cur, "error": "", "from_version": from_version}
 
 
-# 按存档已知结构投影原始 JSON：标量字段只保留对应类型（类型不对 → null，交给 validate 判定），
-# 字符串数组只保留字符串元素，stage_clears 只保留 {first_clear_at}，settings 只保留三个已知标量。
-# 不对任何原始值调用 str() / duplicate(true)：深嵌套的未知内容在这里被直接丢弃。
+# Projects raw JSON onto the known save structure. Scalars keep only the expected type (otherwise null, which validate then
+# judges), string arrays keep strings, stage_clears keeps {first_clear_at} and settings its three known scalars.
+# Never calls str() or duplicate(true) on raw values, so deeply nested unknown content is simply dropped.
 static func project_known(doc: Dictionary) -> Dictionary:
 	var out := {}
 	for key in ["format", "player_id", "lineage", "write_id", "updated_at"]:
@@ -402,7 +405,7 @@ static func project_known(doc: Dictionary) -> Dictionary:
 	if doc.has("settings"):
 		var v: Variant = doc["settings"]
 		out["settings"] = sanitize_settings(v) if v is Dictionary else null
-	# v2：孵蛋字段（只保留已知键的标量；类型不对 → null，交给 validate 判定）
+	# Egg fields: scalars of known keys only; a wrong type becomes null for validate to judge.
 	for key in ["egg_marks", "egg_awards_count", "rare_drought"]:
 		if doc.has(key):
 			var v: Variant = doc[key]
@@ -432,7 +435,7 @@ static func project_known(doc: Dictionary) -> Dictionary:
 		if doc.has(key):
 			var v: Variant = doc[key]
 			out[key] = _project_records(v, pair[1]) if v is Array else null
-	# v3：随机 AI 挑战字段
+	# Random AI challenge fields.
 	for key in ["pve_run_seq", "pve_settled_seq"]:
 		if doc.has(key):
 			var v: Variant = doc[key]
@@ -505,7 +508,7 @@ static func project_known(doc: Dictionary) -> Dictionary:
 	return out
 
 
-# 记录数组：每条只保留已知键的标量（字符串 / 数字 / 布尔 / null）
+# Array of records: keeps only scalars (string / number / bool / null) of the known keys.
 static func _project_records(list: Array, keys: Array[String]) -> Array:
 	var out: Array = []
 	for e in list:
@@ -521,9 +524,9 @@ static func _project_records(list: Array, keys: Array[String]) -> Array:
 	return out
 
 
-# v0 → v1：roster 预览阶段只在 creature_arena.solo_team（Web）/ user://solo_team.json（桌面）保存了一支队伍，
-# 设置在 creature_arena.settings。并入新存档：队伍保留其中已解锁（起始）的进化线、其余用起始进化线补齐
-# （预览时可选全部 44 条，不把它们当作永久解锁）；设置只带入明确保存过的字段；生成新的 player_id。
+# 0 -> 1: the roster preview stored only a team (creature_arena.solo_team, or user://solo_team.json on desktop) and settings.
+# Keeps team members that are starters and fills up with starters, because the preview allowed every line without
+# unlocking it. Copies only settings that were explicitly saved. Creates a new player_id.
 static func _migrate_v0_to_v1(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	var idx = ctx.get("content")
 	var starters: Array = []
@@ -562,9 +565,9 @@ static func _migrate_v0_to_v1(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	}
 
 
-# v1 → v2（孵蛋）：保留全部 v1 字段；新增字段取初始值；已有首通不补印记（claimed_egg_sources 为空，
-# 首通资格看 stage_clears）；旧解锁全部保留；时间下限 = 上次保存时间；从 v1 升级的存档标记 legacy_v1（首次加载说明规则变化）。
-# 旧版待展示的"首通解锁"奖励在新规则下没有对应内容，清空。
+# 1 -> 2 (eggs): keeps every field and unlock and starts the new fields at their defaults. Earlier first clears give no
+# marks. The time floor is the last save time. legacy_v1 triggers the explanation on first load. Pending first-clear
+# rewards have no equivalent and are dropped.
 static func _migrate_v1_to_v2(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	var out: Dictionary = doc.duplicate(true)
 	var updated: Variant = doc.get("updated_at", "")
@@ -584,9 +587,9 @@ static func _migrate_v1_to_v2(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	return out
 
 
-# v2 → v3（随机 AI 挑战）：保留全部 v2 字段（旧首通 / 每日 / 奖励源原样留作历史，不再用于资格或奖励）；
-# 已有印记补同样多个 0 品质分；单人序号置 0、无进行中对局；旧待展示奖励（关卡 / 每日来源）清空；
-# 由 v1 / v2 升级的存档标记 legacy_v2（首次进入提示"AI 挑战改为难度随机"）。旧记录不转换成胜场。
+# 2 -> 3 (random AI challenges): keeps every field; older clears and sources stay as history only and are not turned into
+# wins. Existing marks get quality 0. No run is active. Pending rewards of stages and daily challenges are dropped.
+# legacy_v2 triggers the explanation on first entry.
 static func _migrate_v2_to_v3(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	var out: Dictionary = doc.duplicate(true)
 	out["schema_version"] = 3
@@ -607,9 +610,9 @@ static func _migrate_v2_to_v3(doc: Dictionary, ctx: Dictionary) -> Dictionary:
 	return out
 
 
-# 规范化（假定已通过 validate）：映射改名 id、逐项丢弃类型不对 / 未知的元素、按内容顺序去重、补起始进化线、
-# 修复队伍（3 只、已解锁、不重复）、截断已结算列表、修正时间格式。
-# v6 起没有关卡内容：旧首通 / 已领取首通奖励只按格式保留为历史（不再按关卡表过滤，也不再据此解锁）。
+# Normalizes a document that passed validate: maps renamed ids, drops unknown or wrong elements, removes duplicates in
+# content order, adds starters, repairs the team, trims settled battles and fixes times. Older first clears are kept as
+# history if well-formed and unlock nothing.
 static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	var pid: String = str(doc.get("player_id", ""))
 	var lineage: String = str(doc.get("lineage", "")) if doc.get("lineage", "") is String else ""
@@ -624,7 +627,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 		"revision": int(doc.get("revision", 0)) if _is_uint(doc.get("revision", 0)) else 0,
 		"updated_at": updated if is_utc_iso(updated) else UNKNOWN_TIME,
 	}
-	# 旧首通与已领取首通奖励（历史）
+	# Older first clears and their claimed rewards (history).
 	var claimed_sorted: Array = []
 	for rid in _strings(doc.get("claimed_rewards", [])):
 		var sid := _reward_stage(rid)
@@ -645,10 +648,9 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			var at_raw: Variant = (entry as Dictionary).get("first_clear_at", "")
 			var at: String = str(at_raw) if at_raw is String and is_utc_iso(str(at_raw)) else UNKNOWN_TIME
 			clears[sid] = {"first_clear_at": at}
-	# 孵蛋字段（v2）与随机 AI 挑战字段（v3）：蛋、奖励源、印记、品质分、保底、孵化槽、时间下限、合作凭据、单人对局…；
-	# 返回已孵出的进化线
+	# Egg and AI challenge fields. Returns the lines that have hatched.
 	var hatched_families: Array = EggRules.sanitize_into(doc, out, idx)
-	# 旧档保留自身解锁；新档从选择一只初始伙伴开始。
+	# Existing saves keep their unlocks; a new save starts by choosing one starter.
 	var unlocked_set := {}
 	for fam in _strings(doc.get("unlocked", [])):
 		var mapped: String = idx.map_family(fam)
@@ -669,7 +671,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 			if idx.adventure_allows(family) and not eligible.has(family):
 				eligible.append(family)
 				unlocked_set[family] = true
-	# 完成原有的初始编队后，自动解锁新世代的初始伙伴。
+	# With a full first team, unlock the starters of the newer generations.
 	if unlocked_set.size() >= ContentIndex.TEAM_SIZE:
 		for fam in idx.automatic_unlocks:
 			unlocked_set[fam] = true
@@ -689,7 +691,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	out["seen"] = seen
 	out["stage_clears"] = clears
 	out["claimed_rewards"] = claimed_sorted
-	# 待展示：只保留已发奖的胜场源（按发奖顺序、去重）
+	# To announce: only sources that were rewarded, unique, in the order of the rewards.
 	var wanted := {}
 	for rid in _strings(doc.get("unannounced_rewards", [])):
 		wanted[rid] = true
@@ -719,7 +721,7 @@ static func sanitize(doc: Dictionary, idx) -> Dictionary:
 	return out
 
 
-# 队伍：保留已解锁、未重复的成员（映射改名），不足 3 只时按起始 → 已解锁顺序补齐
+# Repairs a team: keeps unlocked, distinct members (after id mapping) and fills up to 3 with starters, then other unlocks.
 static func repair_team(team: Array, unlocked: Array, idx) -> Array:
 	var open := {}
 	for fam in unlocked:
@@ -741,7 +743,7 @@ static func repair_team(team: Array, unlocked: Array, idx) -> Array:
 	return out
 
 
-# 设置只保留明确保存过且合法的字段（缺失字段不补默认值：导入时不会用默认值覆盖本机设置）
+# Keeps only valid settings that were explicitly saved. No defaults, so an import cannot overwrite local settings with them.
 static func sanitize_settings(raw: Variant) -> Dictionary:
 	var s: Dictionary = raw if raw is Dictionary else {}
 	var out := {}
@@ -772,7 +774,7 @@ static func _reward_stage(reward: String) -> String:
 	return reward.substr(6, reward.length() - 6 - ":first_clear".length())
 
 
-# 白名单序列化：只输出存档字段（键排序，整数不带小数）
+# Whitelist serialization: save fields only, keys sorted, integers without decimals.
 static func serialize(doc: Dictionary) -> String:
 	var clears := {}
 	var raw_clears: Variant = doc.get("stage_clears", {})
@@ -878,7 +880,7 @@ static func _active_run_out(v: Variant) -> Variant:
 	return rec
 
 
-# 白名单记录：每条只输出 keys 中的字段（缺失的写 null）
+# Whitelisted records: only the fields in `keys`, null where missing.
 static func _records(v: Variant, keys: Array[String]) -> Array:
 	var out: Array = []
 	if v is Array:
@@ -891,7 +893,7 @@ static func _records(v: Variant, keys: Array[String]) -> Array:
 	return out
 
 
-# 解析存储文本：{ok, doc, error, from_version}；error ∈ missing / corrupt / newer_version
+# Parses stored text: {ok, doc, error, from_version}, error being missing / corrupt / newer_version.
 func decode(text: String) -> Dictionary:
 	if text.strip_edges() == "":
 		return {"ok": false, "doc": {}, "error": "missing", "from_version": -1}
@@ -920,11 +922,10 @@ func _migration_ctx() -> Dictionary:
 	return {"content": content, "player_id": new_id(), "now": now_iso()}
 
 
-# 合并同一谱系、另一标签已写入的较新存档（stored）与本标签的状态（mine）：
-# 解锁 / 遇见 / 首通 / 已领取 / 待展示 / 已结算取并集；team 与 settings 以较新（stored）为准；
-# player_id / lineage / revision / write_id 取 stored。
-# 孵蛋不能简单相加 / 取并集：以 stored 为准，只把 mine 中 stored 尚未记过的胜场按 stored 当前的印记 / 品质分 / 蛋序号重放
-# （egg_rules.merge_into）；同一颗蛋的孵化进度取较前进的一边；单人对局序号单调合并，已结算的序号永不重开。
+# Merges a newer save of the same lineage written by another tab (stored) with this tab's state (mine). Unlocks, seen forms,
+# clears, claimed, announced and settled lists are united; team, settings, player_id, lineage, revision and write_id come
+# from stored. Eggs cannot be added up or united: only wins unknown to `stored` are replayed on it
+# (egg_rules.merge_into). An egg keeps the more advanced hatching state, and solo run counters never go back.
 static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionary:
 	var out: Dictionary = stored.duplicate(true)
 	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles"]:
@@ -937,7 +938,8 @@ static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionar
 				have[x] = true
 				list.append(x)
 		out[key] = list
-	# 待展示奖励：只并入 stored 里还没发过奖的胜场（stored 已发奖但不在待展示列表 = 已在别处展示过，不再加回）
+	# Rewards to announce: add only wins that `stored` has not rewarded. If it has rewarded one without listing it, another tab
+	# has already shown it.
 	var stored_rewarded := {}
 	for rid in _strings(stored.get("rewarded_run_ids", [])):
 		stored_rewarded[rid] = true
@@ -965,9 +967,9 @@ static func merge(stored: Dictionary, mine: Dictionary, idx = null) -> Dictionar
 	return out
 
 
-# ---------------------------------------------------------------- 存储读写
+# ---------------------------------------------------------------- reading and writing storage
 
-# 读取一个槽位：state ∈ ok / missing / corrupt / newer / error
+# Reads a slot; state is ok / missing / corrupt / newer / error.
 func _read_slot(key: String) -> Dictionary:
 	var res: Dictionary = backend.read(key) if backend != null else {"ok": false, "text": "", "error": ERR_UNAVAILABLE}
 	if not bool(res.get("ok", false)):
@@ -994,11 +996,11 @@ func _write_checked(key: String, text: String, revision: int) -> String:
 	return ""
 
 
-# 回滚主键：只有它仍是本次写入（write_id = wid）的文本时才回滚。
-# 回滚目标 = 所有可信快照（写入前主存档、当前备份；不含本标签失败的写入）的并集，用新的 write_id 写回：
-# 多写者兜底模式下 revision 可能回退、备份可能被慢写者写旧，单选一个快照可能抹掉别人的提交，取并集则不会。
-# 备份里留着本标签失败的写入时一并改写为同一内容，避免下次加载把失败的写入合并回来。
-# 返回 rolled_back / not_ours（主键已不是本次写入、读不出，或没有可信快照）/ stuck（主键仍是本次写入但无法改写）
+# Rolls back the main key, only if it still holds our write (write_id = wid). Restores the union of all trusted snapshots
+# (main save before the write, current backup; never our failed write) under a new write_id. With several writers a single
+# snapshot could be outdated and erase someone else's commit. If the backup holds our failed write, it is rewritten as
+# well so that the next load does not merge it back.
+# Returns rolled_back / not_ours (no longer our write, unreadable, or no trusted snapshot) / stuck (cannot be rewritten).
 func _rollback(our_text: String, wid: String, prev_text: String) -> String:
 	var cur: Dictionary = backend.read(MAIN_KEY)
 	if not bool(cur.get("ok", false)) or str(cur.get("text", "")) != our_text:
@@ -1018,7 +1020,7 @@ func _rollback(our_text: String, wid: String, prev_text: String) -> String:
 	var target := ""
 	if snapshots.is_empty():
 		if prev_text != "":
-			# 只剩本标签失败的写入：保持现状，按失败返回
+			# Only our own failed write is left: leave it and report the failure.
 			return "not_ours"
 	else:
 		snapshots.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["revision"]) > int(y["revision"]))
@@ -1049,7 +1051,7 @@ func _note_revision(doc: Dictionary) -> void:
 	_max_seen_revision = maxi(_max_seen_revision, int(doc.get("revision", 0)))
 
 
-# 写入原文并读回确认；prev_text 为 "" 表示删除该键
+# Writes raw text back and confirms it by reading; prev_text = "" deletes the key.
 func _restore_raw(key: String, prev_text: String) -> bool:
 	if prev_text == "":
 		backend.remove(key)
@@ -1059,7 +1061,7 @@ func _restore_raw(key: String, prev_text: String) -> bool:
 	return bool(back.get("ok", false)) and str(back.get("text", "")) == prev_text
 
 
-# 存储探测：写入随机值并读回（Web 的 local_set 不报告异常，只能这样发现存储被禁用）
+# Writes a random value and reads it back. On the web this is the only way to notice disabled storage.
 func probe() -> bool:
 	if backend == null:
 		return false
@@ -1071,21 +1073,21 @@ func probe() -> bool:
 	return bool(back.get("ok", false)) and str(back.get("text", "")) == token
 
 
-# 事务写入：mutator(doc: Dictionary) -> Dictionary 在副本上修改并返回结果：
-#   {"skip_write": true} 表示无需写入；{"abort": "<错误码>"} 表示放弃（mutator 必须在修改 doc 之前返回 abort）。
-#   mutator 可能被调用多次（检测到并发写入后重做），必须只依赖传入的 doc。
-# abort_on_replace：存储中的存档已被另一谱系替换（其他标签导入）时放弃本次修改，返回 save_replaced。
-# 返回 {ok, error, merged, replaced, restored, warning, result}
+# Transactional write. mutator(doc) -> Dictionary changes a copy and returns its result:
+# {"skip_write": true} = nothing to write; {"abort": "<code>"} = give up (return it before changing doc).
+# It may run several times after a concurrent write, so it must depend on doc alone.
+# abort_on_replace: give up with save_replaced if another lineage (an import in another tab) took over the storage.
+# Returns {ok, error, merged, replaced, restored, warning, result}.
 func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on_replace: bool = false) -> Dictionary:
 	if writer_gate.is_valid() and not bool(writer_gate.call()):
-		# 非写者标签：不读写存储，也不当作存档失败
+		# Not the writer: do not touch storage, and do not treat this as a failed save.
 		return {"ok": false, "error": ERR_OTHER_TAB, "aborted": true, "merged": false, "replaced": false, "restored": false, "warning": "", "result": {}}
 	if not writable:
 		return _fail(readonly_reason)
 	if backend == null:
 		return _fail(ERR_UNAVAILABLE)
-	var absorbed_now: Dictionary = {}    # 本次事务并入的他人提交（只有提交成功后才记入 _absorbed_write_ids）
-	var forced_base: Dictionary = {}     # 检测到并发提交后：合并后的新基线
+	var absorbed_now: Dictionary = {}  # commits included by this transaction; recorded in _absorbed_write_ids only on success
+	var forced_base: Dictionary = {}  # merged base to use after a concurrent commit was found
 	var forced_rev := -1
 	var merged := false
 	var replaced := false
@@ -1113,24 +1115,25 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 			basis_rev = int(sdoc["revision"])
 			basis_wid = str(sdoc.get("write_id", ""))
 			var own_unconfirmed: bool = basis_wid != "" and basis_wid == _last_attempt_write_id and basis_wid != str(data.get("write_id", ""))
-			# 主存档不是本标签最近确认的那次写入 → 他人写过（多写者兜底模式下 revision 可能回退，不能只比大小）
+			# The main save is not our last confirmed write, so another writer changed it. Revisions can go back with several writers,
+			# so comparing numbers alone is not enough.
 			var foreign: bool = basis_wid != str(data.get("write_id", "")) and not _absorbed_write_ids.has(basis_wid)
 			if own_unconfirmed:
-				# 本标签上一次写入已落到主存档但未确认（回滚失败）：以它为准，不算与他人合并
+				# Our last write reached the main save but was not confirmed (rollback failed): continue from it, not a merge.
 				base = sdoc.duplicate(true)
 			elif allow_merge and foreign:
 				if str(sdoc.get("lineage", "")) == str(base.get("lineage", "")):
-					# team / settings 取 revision 较新的一边；进度集合取并集。只有确实多出进度时才算"合并"
+					# Team and settings follow the higher revision, progress is united. Counts as a merge only if progress was added.
 					var union: Dictionary = sanitize(merge(sdoc, base, content) if basis_rev >= baseline_revision else merge(base, sdoc, content), content)
 					merged = merged or _progress_differs(union, base)
 					absorbed_now[basis_wid] = true
 					base = union
 				else:
-					# 另一标签导入了别的存档（谱系不同）：以它为准，不把本标签的旧进度混进去
+					# Another tab imported a different save: adopt it without mixing in our progress.
 					base = sdoc.duplicate(true)
 					replaced = true
 		elif _fresh_unpersisted:
-			# 主存档缺失 / 损坏而内存是从未落盘的新档：先确认备份不是有效存档，绝不用新档覆盖它
+			# The main save is missing or corrupt and memory is a new save: never overwrite a valid backup with it.
 			var bk := _read_slot(BACKUP_KEY)
 			match str(bk["state"]):
 				"ok":
@@ -1144,7 +1147,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 					_set_readonly(ERR_NEWER)
 					return _fail(ERR_NEWER)
 		if state == "corrupt" and not _quarantine(str(stored["text"]), ""):
-			# 覆盖损坏的主存档前先保留原文；保留失败就不覆盖
+			# Keep the corrupt original before overwriting it; if that fails, do not overwrite.
 			return _fail(ERR_WRITE)
 		if replaced and abort_on_replace:
 			_adopt(base, basis_rev)
@@ -1162,7 +1165,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 		if bool(result.get("skip_write", false)) and not merged and not replaced and not restored:
 			return {"ok": true, "error": "", "merged": false, "replaced": false, "restored": false, "warning": "", "result": result}
 		base = sanitize(base, content)
-		# revision 不倒退：取读到过的最大值 + 1
+		# Revisions never go back: highest one read + 1.
 		var rev := maxi(maxi(maxi(basis_rev, baseline_revision), int(data.get("revision", 0))), _max_seen_revision) + 1
 		var wid := new_id()
 		base["revision"] = rev
@@ -1177,11 +1180,11 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 			_failed_write_ids[wid] = true
 			return _fail(err)
 		if not _verify(MAIN_KEY, text, rev):
-			# 读回不一致：只有确认主键仍是本次写入时才回滚（绝不抹掉他人的提交）
+			# Read-back mismatch: roll back only if the main key still holds our write, never someone else's commit.
 			_failed_write_ids[wid] = true
 			_rollback(text, wid, prev_main)
 			return _fail(ERR_VERIFY)
-		# 并发检测 1：其他标签在本次读取主存档之后提交过（备份是它最后一步）
+		# Concurrency check 1: another tab committed after we read the main save (writing the backup is its last step).
 		var bk2 := _read_slot(BACKUP_KEY)
 		if bk2["state"] == "corrupt" and not _quarantine("", str(bk2["text"])):
 			_failed_write_ids[wid] = true
@@ -1193,9 +1196,9 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 			var bwid: String = str(bdoc.get("write_id", ""))
 			var known: bool = bwid == "" or bwid == basis_wid or bwid == str(data.get("write_id", "")) or _is_own_failed(bwid, wid) or _absorbed_write_ids.has(bwid) or absorbed_now.has(bwid)
 			if not known:
-				# 备份是一次本标签没见过的提交（revision 可能与我们相同，不能只比大小）
+				# The backup is a commit we have not seen. Its revision may equal ours.
 				if str(bdoc.get("lineage", "")) != str(pre.get("lineage", "")):
-					# 另一标签导入了别的存档：把主键恢复为它的提交，采用它，本次修改作废
+					# Another tab imported a different save: restore its commit to the main key, adopt it and drop this change.
 					_failed_write_ids[wid] = true
 					_rollback(text, wid, prev_main)
 					_adopt(bdoc, int(bdoc["revision"]))
@@ -1206,7 +1209,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 				if _progress_differs(union, pre):
 					_failed_write_ids[wid] = true
 					if last_attempt:
-						# 重做次数用尽：主键恢复为最近确认的提交，返回可重试错误，绝不带着冲突提交
+						# No attempts left: restore the last confirmed commit and return a retryable error instead of committing a conflict.
 						_rollback(text, wid, prev_main)
 						return _fail(ERR_CONFLICT)
 					forced_base = union
@@ -1216,8 +1219,8 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 					continue
 		err = _write_checked(BACKUP_KEY, text, rev)
 		if err != "":
-			# 备份失败：主键仍是本次写入 → 回滚为当前备份原文；主键已被改写 / 读不出 → 不回滚，按失败返回；
-			# 主键是本次写入但回滚失败 → 主存档已是新内容：视为已提交并发 backup_failed（下次加载以主键为准合并）
+			# Backup failed. Main key still ours -> roll back. Rewritten or unreadable -> do not touch it, report failure.
+			# Ours but the rollback failed -> the main save has the new content: committed with backup_failed.
 			_failed_write_ids[wid] = true
 			if _rollback(text, wid, prev_main) != "stuck" or not exclusive_writer:
 				return _fail(ERR_BACKUP if err == ERR_VERIFY else err)
@@ -1226,7 +1229,7 @@ func transact(mutator: Callable = Callable(), allow_merge: bool = true, abort_on
 			_commit_memory(base, rev)
 			_notice(NOTICE_BACKUP_FAILED)
 			return {"ok": true, "error": "", "merged": merged, "replaced": replaced, "restored": restored, "warning": ERR_BACKUP, "result": result}
-		# 并发检测 2：写完备份后主键必须仍是本次写入；读不出 / 不是自己的一律不当作成功
+		# Concurrency check 2: after the backup, the main key must still hold our write; anything else is not a success.
 		var after := _read_slot(MAIN_KEY)
 		if after["state"] != "ok":
 			_failed_write_ids[wid] = true
@@ -1267,7 +1270,7 @@ func _commit_memory(doc: Dictionary, rev: int) -> void:
 	_fresh_unpersisted = false
 
 
-# 放弃写入但采用存储中已确认的内容（合并 / 替换 / 备份恢复后的基线）
+# Gives up writing but adopts the confirmed content in storage (after a merge, replacement or restored backup).
 func _adopt(doc: Dictionary, rev: int) -> void:
 	data = sanitize(doc, content)
 	baseline_revision = rev
@@ -1305,9 +1308,9 @@ func _notice(kind: String) -> void:
 		notices.append(kind)
 
 
-# ---------------------------------------------------------------- 加载
+# ---------------------------------------------------------------- loading
 
-# 返回 {ok: 是否已有可写的有效存档, notices}
+# Returns {ok: whether there is a valid, writable save, notices}.
 func load_save(read_only: bool = false) -> Dictionary:
 	if read_only:
 		return _load_read_only()
@@ -1328,15 +1331,15 @@ func load_save(read_only: bool = false) -> Dictionary:
 		if (slot as Dictionary)["state"] == "ok":
 			_note_revision((slot as Dictionary)["doc"])
 	if main["state"] == "newer" or (main["state"] != "ok" and backup["state"] == "newer"):
-		# 另一个更新版本的客户端写过存档：不覆盖、不导出，本次只读
+		# A newer client wrote this save: read-only, no overwriting and no export.
 		_notice(NOTICE_NEWER)
 		_use_fresh()
 		_set_readonly(ERR_NEWER)
 		last_error = ERR_NEWER
 		return _loaded(false)
 	if main["state"] == "error" or not probe():
-		# 存储不可用：用读得到的有效存档（主存档或备份）或内存新档游玩；之后的写入都会如实失败，
-		# 存储恢复后 transact 仍会先确认不覆盖有效存档
+		# Storage does not work: play with whatever valid save can be read, or a new one in memory. Later writes fail visibly, and
+		# if storage recovers, transact still checks before replacing a valid save.
 		_notice(NOTICE_UNAVAILABLE)
 		if main["state"] == "ok":
 			_use_doc(main["doc"])
@@ -1351,7 +1354,8 @@ func load_save(read_only: bool = false) -> Dictionary:
 		_use_doc(main["doc"])
 		var mdoc: Dictionary = main["doc"]
 		if backup["state"] == "ok" and _backup_diverged(mdoc, backup["doc"]):
-			# 同谱系的备份与主存档不一致（交错写入或"备份 + 回滚都失败"留下的分叉）：以主键为准合并后重写，不丢任何一边
+			# Main save and backup of one lineage differ (interleaved writes, or a failed backup and rollback): merge and rewrite so that
+			# neither side is lost.
 			var bdoc: Dictionary = backup["doc"]
 			var merged_doc: Dictionary = sanitize(merge(mdoc, bdoc, content), content)
 			_absorbed_write_ids[str(bdoc.get("write_id", ""))] = true
@@ -1363,7 +1367,7 @@ func load_save(read_only: bool = false) -> Dictionary:
 		elif int(main["from_version"]) < SCHEMA_VERSION:
 			_repair_write()
 		elif backup["state"] != "ok" or int((backup["doc"] as Dictionary)["revision"]) != int(data["revision"]) or str((backup["doc"] as Dictionary).get("write_id", "")) != str(data.get("write_id", "")):
-			# 备份落后或损坏（上次写备份失败或中断）：补写备份（损坏的备份先隔离）
+			# The backup is outdated or corrupt: write it again, quarantining a corrupt one first.
 			if backup["state"] == "corrupt" and not _quarantine("", str(backup["text"])):
 				_notice(NOTICE_BACKUP_FAILED)
 			elif backup["state"] != "error" and _write_checked(BACKUP_KEY, str(main["text"]), int(data["revision"])) != "":
@@ -1373,7 +1377,7 @@ func load_save(read_only: bool = false) -> Dictionary:
 		_use_doc(backup["doc"])
 		_notice(NOTICE_RESTORED)
 		if main["state"] == "corrupt" and not _quarantine(str(main["text"]), ""):
-			# 隔离失败：不覆盖损坏的主存档，本次只读
+			# Quarantine failed: do not overwrite the corrupt main save, stay read-only.
 			_notice(NOTICE_UNAVAILABLE)
 			_set_readonly(ERR_UNAVAILABLE)
 			last_error = ERR_UNAVAILABLE
@@ -1381,7 +1385,7 @@ func load_save(read_only: bool = false) -> Dictionary:
 		_repair_write()
 		return _loaded(last_error == "")
 	if backup["state"] == "error":
-		# 主存档不可用且备份读不出：不能确定是否还有有效进度 → 只读，不重置
+		# The main save is unusable and the backup cannot be read: valid progress may still exist, so stay read-only.
 		_notice(NOTICE_UNAVAILABLE)
 		_use_fresh()
 		_set_readonly(ERR_UNAVAILABLE)
@@ -1397,7 +1401,7 @@ func load_save(read_only: bool = false) -> Dictionary:
 				_notice(NOTICE_MIGRATED)
 		_repair_write()
 		return _loaded(last_error == "")
-	# 主存档与备份都无法使用：两份原文隔离成功后才明确提示并从新档开始
+	# Both are unusable: start anew and say so only after both originals are safely quarantined.
 	if not _quarantine(str(main["text"]), str(backup["text"])):
 		_notice(NOTICE_UNAVAILABLE)
 		_use_fresh()
@@ -1414,7 +1418,7 @@ static func _backup_diverged(mdoc: Dictionary, bdoc: Dictionary) -> bool:
 	return str(bdoc.get("lineage", "")) == str(mdoc.get("lineage", "")) and str(bdoc.get("write_id", "")) != str(mdoc.get("write_id", ""))
 
 
-# 合并结果是否比主存档多出进度（用于决定是否提示"已合并"）
+# Whether a merge added progress to the main save, i.e. whether to announce it.
 static func _progress_differs(a: Dictionary, b: Dictionary) -> bool:
 	for key in ["unlocked", "seen", "claimed_rewards", "settled_battles", "unannounced_rewards", "claimed_egg_sources", "eggs", "pending_coop_results", "tips_shown", "rewarded_run_ids", "pending_win_quality"]:
 		if (a.get(key, []) as Array).size() != (b.get(key, []) as Array).size():
@@ -1431,7 +1435,7 @@ static func _progress_differs(a: Dictionary, b: Dictionary) -> bool:
 	return (a.get("stage_clears", {}) as Dictionary).size() != (b.get("stage_clears", {}) as Dictionary).size()
 
 
-# 孵化进度摘要（已放入 / 已孵出的蛋数），用于判断合并是否带来了新进度
+# Number of placed and hatched eggs, used to detect progress from a merge.
 static func _egg_progress(doc: Dictionary) -> Vector2i:
 	var started := 0
 	var hatched := 0
@@ -1446,7 +1450,7 @@ static func _egg_progress(doc: Dictionary) -> Vector2i:
 	return Vector2i(started, hatched)
 
 
-# 只读加载（非写者标签）：只读取主存档 / 备份，不探测、不修复、不隔离、不写任何键
+# Read-only load for tabs without the writer role: no probing, repair, quarantine or writing.
 func _load_read_only() -> Dictionary:
 	notices.clear()
 	writable = true
@@ -1469,7 +1473,7 @@ func _load_read_only() -> Dictionary:
 	return _loaded(false)
 
 
-# 存储中已确认的存档（主存档有效用主存档，否则备份）；都无效返回空
+# Confirmed save in storage: the main save if valid, else the backup, else empty.
 func read_confirmed() -> Dictionary:
 	var main := _read_slot(MAIN_KEY)
 	if main["state"] == "ok":
@@ -1502,14 +1506,14 @@ func _repair_write() -> void:
 		_notice(NOTICE_MERGED)
 
 
-# 两份都已隔离后的新档写入：此时允许覆盖（备份已确认损坏并保存了原文）
+# Writes a new save after both originals were quarantined; only here may a corrupt backup be overwritten.
 func _force_fresh_write() -> void:
 	_fresh_unpersisted = false
 	_repair_write()
 
 
-# 隔离损坏原文：追加到 CORRUPT_KEY 的 {entries: [{slot, text, at}]}（保留最近几条）并读回确认；
-# 本次运行已隔离过的同一原文不再重复写入。返回是否已安全保存。
+# Appends corrupt originals to CORRUPT_KEY as {entries: [{slot, text, at}]}, keeping the latest few, and reads back.
+# A text already quarantined in this session is not written again. Returns whether it is safely stored.
 func _quarantine(main_text: String, backup_text: String) -> bool:
 	if backend == null:
 		return false
@@ -1540,7 +1544,7 @@ func _quarantine(main_text: String, backup_text: String) -> bool:
 	return true
 
 
-# 旧版（v0）数据：选队预览保存的队伍（JSON 数组）与设置
+# Version 0 data: the previewed team (JSON array) and the settings.
 func _read_legacy() -> Dictionary:
 	if backend == null:
 		return {}
@@ -1559,24 +1563,24 @@ func _read_legacy() -> Dictionary:
 	return v0
 
 
-# ---------------------------------------------------------------- 导出 / 导入
+# ---------------------------------------------------------------- export and import
 
-# 导出：{format, schema_version, exported_at, checksum: SHA-256(payload), payload: 存档 JSON 文本}
-# 包含蛋、孵化计时、奖励源、印记与保底；不含合作领取凭据、房间会话令牌、恢复票据。
-# 只读（存档来自更新版本）时不导出：内存里只是占位新档，导出它会误导玩家。
+# Export: {format, schema_version, exported_at, checksum: SHA-256(payload), payload: save as JSON text}.
+# Leaves out co-op claims, session tokens and resume tickets. Refuses when read-only because of a newer save: memory then
+# holds only a placeholder.
 func export_text() -> Dictionary:
 	if is_readonly_newer():
 		return {"ok": false, "text": "", "error": ERR_NEWER}
 	var doc: Dictionary = data
 	if writer_gate.is_valid() and not bool(writer_gate.call()):
-		# 非写者标签：导出存储中已确认的内容（写者标签可能已经推进了进度）
+		# Not the writer: export the confirmed content in storage, which the writing tab may have advanced.
 		doc = read_confirmed()
 	elif _fresh_unpersisted:
-		# 内存里只是从未落盘的占位新档（存储不可用 / 只读时）：导出它会让玩家误以为是自己的进度
+		# Memory holds only a placeholder that was never written; exporting it would look like the player's progress.
 		doc = {}
 	if doc.is_empty():
 		return {"ok": false, "text": "", "error": "no_data"}
-	# 合作结算凭据（claim_token）只留在本机：导出文件不带任何房间 / 领取凭据
+	# Co-op claims (claim_token) never leave this machine.
 	var exported: Dictionary = doc.duplicate(true)
 	exported["pending_coop_results"] = []
 	var payload := serialize(exported)
@@ -1590,8 +1594,8 @@ func export_text() -> Dictionary:
 	return {"ok": true, "text": JSON.stringify(env, "\t", false), "error": ""}
 
 
-# 导入第一步：校验大小、格式、版本、checksum 与存档内容，成功后暂存待确认。
-# 返回 {ok, error, summary}；error ∈ IMPORT_ERRORS
+# Import step 1: checks size, format, version, checksum and content, then holds the save for confirmation.
+# Returns {ok, error, summary}; error is one of IMPORT_ERRORS.
 func preview_import(text: String) -> Dictionary:
 	pending_import = {}
 	if text.length() > MAX_IMPORT_BYTES or text.to_utf8_buffer().size() > MAX_IMPORT_BYTES:
@@ -1628,8 +1632,8 @@ func preview_import(text: String) -> Dictionary:
 	return {"ok": true, "error": "", "summary": summarize(pending_import)}
 
 
-# 导入第二步（玩家确认覆盖后）：整体替换并按正常写入顺序保存。
-# 轮换 lineage：其他标签里旧谱系的内存进度不会再与它合并（不会悄悄撤销这次导入）。
+# Import step 2, after the player confirmed: replaces everything using the normal write order. Rotates the lineage so that
+# other tabs do not merge their older progress into it and undo the import.
 func confirm_import() -> Dictionary:
 	if pending_import.is_empty():
 		return {"ok": false, "error": "no_pending_import", "merged": false, "replaced": false, "restored": false, "warning": "", "result": {}}
@@ -1637,7 +1641,7 @@ func confirm_import() -> Dictionary:
 	incoming["lineage"] = new_id()
 	incoming["unannounced_rewards"] = []
 	var replace_all := func(doc: Dictionary) -> Dictionary:
-		# 合作结算凭据属于"本机 + 席位"，不属于存档内容（导出时已去掉）：导入时保留本机未领取的凭据，避免奖励丢失
+		# Co-op claims belong to this machine and seat, not to the save content: keep the local ones so no reward is lost.
 		var keep_claims: Variant = doc.get("pending_coop_results", [])
 		doc.clear()
 		doc.merge(incoming, true)
@@ -1658,7 +1662,7 @@ func summarize(doc: Dictionary) -> Dictionary:
 	return {
 		"unlocked": (doc.get("unlocked", []) as Array).size(),
 		"total_families": content.families.size(),
-		"cleared": (doc.get("stage_clears", {}) as Dictionary).size(),   # 旧版首通（历史）
+		"cleared": (doc.get("stage_clears", {}) as Dictionary).size(),  # older first clears (history)
 		"total_stages": 0,
 		"wins": _total_wins(doc),
 		"seen": (doc.get("seen", []) as Array).size(),
@@ -1672,7 +1676,7 @@ func summarize(doc: Dictionary) -> Dictionary:
 	}
 
 
-# 单人随机挑战累计胜场（统计）
+# Total solo wins, for statistics.
 static func _total_wins(doc: Dictionary) -> int:
 	var total := 0
 	var stats: Variant = doc.get("pve_stats", {})

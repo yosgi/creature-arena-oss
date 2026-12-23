@@ -1,22 +1,22 @@
 extends RefCounted
 
-# 卡牌规则（v5）：精灵球、抽牌进度、按资格加权抽牌、废牌回收、专属绝招蓄力（含手动优先窗口计时）、
-# 出牌校验与生效、卡牌目标查询。
-# v5 常驻换人牌：每席位一张固定实例 "<side>_swap"，总在手牌首位；打出扣球但不移除，不在抽牌池、不回收、
-# 不计入随机手牌上限（resources.draw.hand_max 只限护盾 / 伙伴 / 进化）；同席位两次手动换人最短间隔
-# cards.swap.min_interval（swap_cooldown）。所有状态按席位（sim.sides）独立；伙伴上限按队伍（sim.partner_of_team）。状态归本对象所有，由 battle_sim 每 tick 调用；生效时回调 sim 的公开辅助方法
-#（swap_in / apply_shield / summon_partner / evolve_unit / start_signature）。sim 参数无类型，避免循环 preload。
-# 抽牌只用本方的 sim.draw_rng[side]（与公开流 sim.rng 隔离，输出不影响任何公开随机数），
-# 保证同种子同输入逐 tick 一致，且对手无法从公开快照 / 伤害数值反推本方手牌。
+# Card rules: pokeballs, draw progress, weighted draws, recycling of dead cards, signature charge and the player's
+# priority window, validation and playing of cards, and target queries. Owns all of this state, per side; battle_sim calls
+# it every tick and it calls back into the sim's public card effects.
+# The swap card is a fixed instance "<side>_swap", always first in hand. Playing it costs pokeballs but never removes it;
+# it is not in the draw pool, is never recycled and does not count towards resources.draw.hand_max. Two manual swaps of a
+# side are at least cards.swap.min_interval apart. The partner limit is per team.
+# `sim` is untyped to avoid a circular preload. Draws use only sim.draw_rng[side], so equal seeds and inputs give equal
+# results and the opponent cannot infer a hand from public snapshots or damage values.
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const TIME_EPSILON := 0.000001
 const KINDS: Array[String] = ["swap", "shield", "partner", "evolve", "signature"]
 
 # side -> { pokeballs: int, pokeball_progress: float, draw_progress: float,
-#           hand: Array[卡牌实例], next_card: int, draw_reason: String, swap_cd_left: float }
+# hand: Array[card instance], next_card: int, draw_reason: String, swap_cd_left: float }
 var sides: Dictionary = {}
-# 客户端镜像：看不到的手牌只记张数。side -> int，-1 表示手牌内容已知。
+# Mirror only: number of hidden cards per side, -1 when the hand's content is known.
 var hidden_hand_count: Dictionary = {}
 var hidden_random_count: Dictionary = {}
 
@@ -27,7 +27,7 @@ func setup(sim) -> void:
 	ensure_sides(sim)
 
 
-# 按 sim.sides 补齐 / 删除席位状态（构造与镜像重建席位时调用）；新席位为开局初始状态。
+# Adds or removes per-side state to match sim.sides (construction, or a mirror rebuilding seats). New sides start fresh.
 func ensure_sides(sim) -> void:
 	var pb := _res(sim, "pokeballs")
 	var start_balls := clampi(int(pb.get("start", 0)), 0, maxi(0, int(pb.get("max", 0))))
@@ -53,18 +53,18 @@ func ensure_sides(sim) -> void:
 		ensure_fixed_cards(sim, side)
 
 
-# 本局是否发伙伴牌（battle_sim.partner_cards_enabled；没有这个字段的旧核心 / 测试桩按开启）。
+# Whether this battle deals partner cards; cores and test stubs without the field count as on.
 static func partner_cards_on(sim) -> bool:
 	var v: Variant = sim.get("partner_cards_enabled") if sim is Object else null
 	return v == null or bool(v)
 
 
-# 常驻换人牌实例 id（固定，跨快照 / 重连不变）。
+# Fixed id of the standing swap card, stable across snapshots and reconnects.
 static func swap_card_id(side: String) -> String:
 	return "%s_swap" % side
 
 
-# 保证某席位手里有且只有一张常驻换人牌且在首位（配置没有 swap 定义时不建）。返回该实例（或 {}）。
+# Ensures exactly one swap card, first in hand, and returns it ({} when the config has no swap definition).
 func ensure_swap(sim, side: String) -> Dictionary:
 	if not sides.has(side) or sim.config.card("swap").is_empty():
 		return {}
@@ -82,7 +82,8 @@ func ensure_swap(sim, side: String) -> Dictionary:
 	return found
 
 
-# 固定操作按席位唯一，旧存档里的随机牌在这里清理；绝招仍按自身 CD 生成。
+# Standing actions are unique per side; random cards from older snapshots are removed here. Signature cards still come from
+# their own charge.
 func ensure_fixed_cards(sim, side: String) -> void:
 	if not sides.has(side):
 		return
@@ -90,7 +91,7 @@ func ensure_fixed_cards(sim, side: String) -> void:
 	for i in range(hand.size() - 1, -1, -1):
 		if String((hand[i] as Dictionary).get("kind", "")) != "signature":
 			hand.remove_at(i)
-	# 固定操作排在绝招牌之前，与开局发牌顺序一致（快照载入后手牌顺序不变）
+	# Standing actions go before signature cards, as in the opening deal, so loading a snapshot keeps the hand order.
 	var at := 0
 	for kind in ["swap", "shield", "partner", "evolve"]:
 		if sim.config.card(kind).is_empty():
@@ -110,7 +111,7 @@ func deal_start_hands(sim) -> void:
 
 
 func ensure_signature_cards(sim, side: String) -> void:
-	# 旧存档可能带着幼体绝招牌；恢复时清掉，保留其蓄力值。
+	# Older snapshots may hold signature cards of unevolved units; drop them but keep the charge.
 	var hand: Array = sides[side]["hand"]
 	for i in range(hand.size() - 1, -1, -1):
 		var existing: Dictionary = hand[i]
@@ -132,7 +133,7 @@ func ensure_signature_cards(sim, side: String) -> void:
 			"kind": "signature", "arg": "", "unit_id": u.id, "move_id": u.signature_move_id})
 
 
-# ---------------------------------------------------------------- 每 tick
+# ---------------------------------------------------------------- per tick
 
 func tick(sim, dt: float) -> void:
 	for side in sim.sides:
@@ -158,7 +159,7 @@ func _tick_pokeballs(sim, side: String, dt: float) -> void:
 	_settle_pokeballs(sim, side, "natural")
 
 
-# 进度满 1.0 换成精灵球；到上限后进度归 0 不再累积。
+# Turns full progress into pokeballs. At the cap, progress resets to 0 and stops accumulating.
 func _settle_pokeballs(sim, side: String, reason: String) -> void:
 	var st: Dictionary = sides[side]
 	var max_balls: int = int(_res(sim, "pokeballs").get("max", 0))
@@ -170,7 +171,7 @@ func _settle_pokeballs(sim, side: String, reason: String) -> void:
 		st["pokeball_progress"] = 0.0
 
 
-# 木桶奖励等外部来源推进精灵球进度（到上限时不累积）。
+# Adds pokeball progress from outside sources such as barrels; nothing accumulates at the cap.
 func add_pokeball_progress(sim, side: String, amount: float, reason: String) -> void:
 	var st: Dictionary = sides[side]
 	if int(st["pokeballs"]) >= int(_res(sim, "pokeballs").get("max", 0)):
@@ -186,13 +187,13 @@ func _tick_draw(sim, side: String, dt: float) -> void:
 	_settle_draw(sim, side)
 
 
-# 推进抽牌进度并立即结算（木桶奖励、废牌回收返还用）。
+# Adds draw progress and settles it at once (barrel rewards, recycled cards).
 func add_draw_progress(sim, side: String, amount: float, reason: String) -> void:
 	_add_draw_progress(sim, side, maxf(0.0, amount), reason)
 	_settle_draw(sim, side)
 
 
-# 推进抽牌进度（手牌满时封顶 1.0）；记录让进度跨过 1.0 的来源作为抽牌 reason。
+# Adds draw progress, capped at 1.0 with a full hand. The source that crosses 1.0 becomes the draw reason.
 func _add_draw_progress(sim, side: String, amount: float, reason: String) -> void:
 	var st: Dictionary = sides[side]
 	var before: float = float(st["draw_progress"])
@@ -204,7 +205,7 @@ func _add_draw_progress(sim, side: String, amount: float, reason: String) -> voi
 	st["draw_progress"] = after
 
 
-# 进度满且手牌有空位时立即抽一张；当前没有可抽的牌（资格全为 0）时进度停在 1.0。
+# Draws one card when progress is full and there is room. If nothing is eligible, progress waits at 1.0.
 func _settle_draw(sim, side: String) -> void:
 	var st: Dictionary = sides[side]
 	var hand_max: int = int(_res(sim, "draw").get("hand_max", 0))
@@ -219,7 +220,8 @@ func _settle_draw(sim, side: String) -> void:
 		st["draw_progress"] = minf(1.0, float(st["draw_progress"]))
 
 
-# 在场主战（非 entering）按阶段 CD 计时；下场暂停；转好后生成免费专属牌。伙伴不计时。
+# The active unit charges its signature by stage while on the field (not while entering) and gets a free card when full.
+# Charging pauses on the bench; partners never charge.
 func _tick_signature(sim, side: String, dt: float) -> void:
 	var u = sim.get_active_unit(side)
 	if u == null or not u.is_alive() or not u.is_on_field() or u.state == "entering":
@@ -239,8 +241,8 @@ func _tick_signature(sim, side: String, dt: float) -> void:
 		_check_signature_ready(sim, u)
 
 
-# 手动优先窗口计时：只在"专属牌在手 + 已解锁自动绝招（最终阶段）+ 作为主战在场且已完成入场"时累计。
-# 下场、入场中或尚未满级时归零，保证每次满级 / 换回场后玩家都有完整的手动优先窗口（评审 N3）。
+# Runs the priority window only while the card is in hand, the unit is fully evolved and it is active and done entering.
+# Otherwise it resets, so the player always gets a full window after evolving or swapping back in.
 func _tick_signature_ready_time(sim, side: String, dt: float) -> void:
 	var active_id := str(sim.active.get(side, ""))
 	for uid in sim.teams.get(side, []):
@@ -269,7 +271,8 @@ func _check_signature_ready(sim, u) -> void:
 	sim.emit_event("signature_ready", {"side": u.side, "unit_id": u.id, "card": card.duplicate()})
 
 
-# 未进化到最终形态时照常蓄力，但不会生成或使用绝招牌。满级时补牌，已蓄满则立刻就绪。
+# Units charge before their final stage but cannot hold or use a signature card. On reaching it, the card is dealt, and is
+# ready at once if already charged.
 func unlock_signature_card(sim, u) -> void:
 	if not u.is_final_stage() or u.signature_move_id == "" or not u.is_alive():
 		return
@@ -284,10 +287,10 @@ func unlock_signature_card(sim, u) -> void:
 		_check_signature_ready(sim, u)
 
 
-# ---------------------------------------------------------------- 战斗事件
+# ---------------------------------------------------------------- battle events
 
-# 一次伤害结算后：受击方推进精灵球进度，攻击方推进抽牌进度（主战与伙伴都算；伙伴造成的伤害 ×
-# cards.partner.draw_progress_mult）；命中加速大招 CD 默认为 0，且只对主战生效（伙伴不加速自身绝招）。
+# After damage: the defender gains pokeball progress and the attacker draw progress (scaled by
+# cards.partner.draw_progress_mult for a partner). Hits may also speed up the active unit's signature, never a partner's.
 func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner: bool = false) -> void:
 	if target == null or amount <= 0:
 		return
@@ -301,7 +304,7 @@ func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner
 			_settle_pokeballs(sim, target.side, "damage_taken")
 	if attacker == null or sim.same_team(attacker.side, target.side):
 		return
-	# 可选的命中加速：默认配置为 0，保留字段供特殊技能使用；绝招自身与 v7 个性伪招式（kind identity）不加速 CD
+	# Off by default (0), available to special moves. Signatures and identity pseudo-moves never speed it up.
 	var dmg_kind := String(sim.config.move(move_id).get("kind", "")) if move_id != "" else ""
 	if move_id == "" or dmg_kind == "signature" or dmg_kind == "identity":
 		return
@@ -318,7 +321,7 @@ func on_damage(sim, attacker, target, amount: int, move_id: String, from_partner
 			_check_signature_ready(sim, attacker)
 
 
-# 单位倒地后，它的专属牌永远无法打出：从手牌移除。
+# A fainted unit can never play its signature card, so remove it.
 func remove_signature_cards(side: String, unit_id: String) -> void:
 	if not sides.has(side):
 		return
@@ -329,21 +332,22 @@ func remove_signature_cards(side: String, unit_id: String) -> void:
 			hand.remove_at(i)
 
 
-# 进化替换了绝招：手中该单位的专属牌改为新招式。
+# Evolution replaced the signature: point the held card at the new move.
 func update_signature_card(side: String, unit_id: String, move_id: String) -> void:
 	var card := find_signature_card(side, unit_id)
 	if not card.is_empty():
 		card["move_id"] = move_id
 
 
-# 2v2 中席位已全灭而队友仍在作战：该席位资源与手牌冻结（不再蓄球 / 抽牌）。1v1 中此时对战已结束，恒为 false。
+# Team modes: a side without living units freezes its resources and hand while its teammate fights on. Always false in
+# 1v1, where the battle is over by then.
 static func side_out(sim, side: String) -> bool:
 	return not sim.side_has_alive(side) and sim.team_has_alive(sim.team_of(side))
 
 
-# ---------------------------------------------------------------- 抽牌资格与废牌回收
+# ---------------------------------------------------------------- eligibility and recycling
 
-# 存活且不在场的本方队员数（含正在助战的伙伴：它会回到后备）。
+# Living members of the side that are not active, including a partner, which will return to the bench.
 static func alive_reserve_count(sim, side: String) -> int:
 	var n := 0
 	var cur := String(sim.active.get(side, ""))
@@ -354,7 +358,7 @@ static func alive_reserve_count(sim, side: String) -> int:
 	return n
 
 
-# 全队存活队员都已到最终阶段。
+# Every living member has reached its final stage.
 static func team_fully_evolved(sim, side: String) -> bool:
 	for uid in sim.teams.get(side, []):
 		var u = sim.units.get(uid)
@@ -363,7 +367,7 @@ static func team_fully_evolved(sim, side: String) -> bool:
 	return true
 
 
-# 手牌是否永久失效，返回回收原因（"" 表示仍可能打出）。
+# Why a card can never be played again (the recycle reason), or "" if it still might be.
 static func dead_card_reason(sim, side: String, card: Dictionary) -> String:
 	match String(card.get("kind", "")):
 		"partner":
@@ -375,7 +379,8 @@ static func dead_card_reason(sim, side: String, card: Dictionary) -> String:
 	return ""
 
 
-# 永久失效的普通牌立即回收：移出手牌、返还抽牌进度，发 card_recycled（私有）。常驻换人牌永不回收（只置灰）。
+# Recycles dead cards at once: removes them, refunds draw progress and emits the private card_recycled. The swap card is
+# never recycled, only greyed out.
 func recycle_dead_cards(sim, side: String) -> void:
 	if not sides.has(side) or int(hidden_hand_count.get(side, -1)) >= 0:
 		return
@@ -394,10 +399,10 @@ func recycle_dead_cards(sim, side: String) -> void:
 			add_draw_progress(sim, side, refund, "natural")
 
 
-# 当前抽牌资格下某普通牌定义的权重。
+# Draw weight of a card under the current conditions.
 func draw_weight(sim, side: String, def_id: String) -> float:
 	var kind: String = sim.config.card_kind(def_id)
-	# 常驻换人牌与绝招不在抽牌池（cards.swap.weight 已废弃）
+	# Swap and signature cards are not in the draw pool.
 	if kind == "signature" or kind == "swap" or not KINDS.has(kind):
 		return 0.0
 	var w := float(sim.config.card(def_id).get("weight", 0.0))
@@ -411,15 +416,14 @@ func draw_weight(sim, side: String, def_id: String) -> float:
 			if team_fully_evolved(sim, side):
 				w = 0.0
 			else:
-				# 在场主战已是最终阶段时进化牌暂时打不出：降低权重，避免同类废牌堆满手牌
+				# Evolve cannot be played while the active unit is fully evolved, so lower its weight to avoid filling the hand.
 				var a = sim.get_active_unit(side)
 				if a != null and a.is_final_stage():
 					w *= float(sim.config.card("draw_rules").get("evolve_weight_when_active_final", 1.0))
 	return maxf(0.0, w)
 
 
-# 加权抽牌：signature 与 draw_rules 不在池中；资格按当前公开状态调整。
-# 按定义 id 排序遍历，结果只取决于 sim.draw_rng[side]。
+# Weighted draw over the eligible cards, in sorted id order, so the result depends only on sim.draw_rng[side].
 func _pick_draw(sim, side: String) -> String:
 	var defs: Dictionary = sim.config.section("cards")
 	var ids: Array = defs.keys()
@@ -447,9 +451,9 @@ func _pick_draw(sim, side: String) -> String:
 	return pool[pool.size() - 1]
 
 
-# ---------------------------------------------------------------- 手牌
+# ---------------------------------------------------------------- hand
 
-# swap 定义不新建实例：返回（必要时补建）该席位唯一的常驻换人牌，不发事件。
+# For swap, returns the side's only standing card (creating it if needed) and emits nothing.
 func add_card(sim, side: String, def_id: String, reason: String, unit_id: String = "", move_id: String = "") -> Dictionary:
 	if ["swap", "shield", "partner", "evolve"].has(sim.config.card_kind(def_id)):
 		for c in sides[side]["hand"]:
@@ -474,7 +478,7 @@ func add_card(sim, side: String, def_id: String, reason: String, unit_id: String
 	return card
 
 
-# 随机普通牌张数（护盾 / 伙伴 / 进化；不含常驻换人牌与绝招），受 hand_max 限制。
+# Number of random cards (shield / partner / evolve), which hand_max limits.
 func random_hand_count(side: String) -> int:
 	if not sides.has(side):
 		return 0
@@ -486,7 +490,7 @@ func random_hand_count(side: String) -> int:
 	return n
 
 
-# 旧名（v4 起"普通牌"即受 hand_max 限制的牌）：与 random_hand_count 相同。
+# Older name of random_hand_count.
 func normal_hand_count(side: String) -> int:
 	return random_hand_count(side)
 
@@ -535,16 +539,16 @@ func get_side_state(side: String) -> Dictionary:
 	}
 
 
-# card_id 可以是手牌实例 id，也可以直接是卡牌定义 id；都找不到返回 0。
+# card_id is a hand instance id or a card definition id; 0 if neither exists.
 func get_card_cost(sim, card_id: String, side: String) -> int:
 	var card := find_card(side, card_id)
 	var def_id: String = String(card["def_id"]) if not card.is_empty() else card_id
 	return int(sim.config.card(def_id).get("cost", 0))
 
 
-# ---------------------------------------------------------------- 出牌
+# ---------------------------------------------------------------- playing
 
-# auto=true：单位 AI 自动释放专属绝招（auto_costs_pokeballs=false 时费用为 0，不校验精灵球）。
+# auto = true: signature released by the unit AI, which is free and skips the pokeball check unless auto_costs_pokeballs.
 func can_play(sim, side: String, card_id: String, target: Dictionary, auto: bool = false) -> Dictionary:
 	var card := find_card(side, card_id)
 	var cost := 0
@@ -556,13 +560,13 @@ func can_play(sim, side: String, card_id: String, target: Dictionary, auto: bool
 	return {"ok": reason == "", "reason": reason, "cost": cost}
 
 
-# 校验顺序：对战状态 → 手牌 → 卡牌定义 → 场上状态 → 费用 → 目标。
+# Checks in order: battle state, hand, card definition, field state, cost, target.
 func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, auto: bool) -> String:
 	if sim.is_over:
 		return "battle_over"
 	if not sim.sides.has(side):
 		return "card_not_in_hand"
-	# 最后一只倒地到本 tick 结算 is_over 之间也视为对战结束（按队伍：本队或敌队已全灭）
+	# A team that has just lost its last unit counts as over even before is_over is set at the end of the tick.
 	if not sim.team_has_alive(sim.team_of(side)):
 		return "battle_over"
 	for es in sim.enemy_sides(side):
@@ -576,7 +580,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 		return "unknown_card"
 	if auto and kind != "signature":
 		return "unknown_card"
-	# 2v2：本席位已全灭（队友仍在作战）时手里的牌都不能再打
+	# Team modes: a side without living units cannot play its remaining cards.
 	if not sim.side_has_alive(side):
 		return "owner_not_active"
 	var st: Dictionary = sides[side]
@@ -592,7 +596,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 		"partner":
 			if not partner_cards_on(sim):
 				return "unknown_card"
-			# 每队最多 1 只伙伴：队友已召唤伙伴时同样拒绝
+			# At most one partner per team, including the teammate's.
 			if sim.partner_of_team(sim.team_of(side)) != "":
 				return "partner_active"
 			var bench: Array = sim.get_bench_units(side)
@@ -633,7 +637,7 @@ func _check(sim, side: String, card: Dictionary, target: Dictionary, cost: int, 
 	return ""
 
 
-# 把请求的 target 解析为实际生效目标；非法返回 {}。
+# Resolves the requested target to the one that will be used, or {} if it is invalid.
 func resolve_target(sim, side: String, card: Dictionary, target: Dictionary) -> Dictionary:
 	match String(card["kind"]):
 		"swap":
@@ -690,7 +694,7 @@ func play(sim, side: String, card_id: String, target: Dictionary, auto: bool = f
 	var st: Dictionary = sides[side]
 	var hand: Array = st["hand"]
 	if String(card["kind"]) == "swap":
-		# 常驻：不移除，进入最短间隔
+		# The standing card stays in hand and starts its minimum interval.
 		st["swap_cd_left"] = maxf(0.0, float(sim.config.card("swap").get("min_interval", 0.0)))
 	sim.emit_event("card_played", {
 		"side": side,
@@ -725,11 +729,11 @@ func play(sim, side: String, card_id: String, target: Dictionary, auto: bool = f
 	return true
 
 
-# ---------------------------------------------------------------- 卡牌目标查询
+# ---------------------------------------------------------------- target queries
 
-# 见 battle_sim.card_targets。card_id 不在手牌时按卡牌定义 id 解析目标列表（signature 必须是手牌实例）：
-# preview=false 时每个目标的 ok / reason 与 can_play_card 一致（ok=false，reason 为 card_not_in_hand，
-# 对战已结束时为 battle_over）；preview=true 时按"假设手里有这张牌"计算（卡面预览用）。
+# See battle_sim.card_targets. An id that is not in hand is read as a card definition (a signature must be an instance).
+# preview = false: ok / reason match can_play_card (card_not_in_hand, or battle_over once the battle has ended).
+# preview = true: computed as if the card were held.
 func card_targets(sim, side: String, card_id: String, preview: bool = false) -> Array:
 	var out: Array = []
 	if not sim.sides.has(side):
@@ -779,7 +783,7 @@ func card_targets(sim, side: String, card_id: String, preview: bool = false) -> 
 				e2["move_id"] = String(card["move_id"])
 				out.append(e2)
 	if not held and not preview:
-		# 不在手中：与 can_play_card 相同的牌级原因覆盖每个目标
+		# Not in hand: the same card-level reason as can_play_card applies to every target.
 		var not_held := _check(sim, side, {}, {}, 0, false)
 		for e3 in out:
 			e3["ok"] = false
@@ -808,7 +812,7 @@ static func _stage_name_key(sim, u, stage: int) -> String:
 	return "pokemon.%s.stage%d" % [u.creature_id, stage]
 
 
-# ---------------------------------------------------------------- 快照
+# ---------------------------------------------------------------- snapshots
 
 func snapshot_sides(sim) -> Dictionary:
 	var out := {}
@@ -817,7 +821,7 @@ func snapshot_sides(sim) -> Dictionary:
 	return out
 
 
-# 只有 viewer_side 的手牌可见；viewer_side 为 "" 时所有席位的手牌都不可见（只记张数）。
+# Only viewer_side's hand is known; for other sides, and for all when it is "", only the count is.
 func load_snapshot(sim, sides_snap: Dictionary, viewer_side: String, hand_snap: Array) -> void:
 	ensure_sides(sim)
 	for side in sim.sides:
@@ -849,12 +853,12 @@ func load_snapshot(sim, sides_snap: Dictionary, viewer_side: String, hand_snap: 
 		st["hand"] = hand
 		sides[side] = st
 		if side == viewer_side:
-			# 去重并保证常驻换人牌在首位、ID 不变（旧快照没有时补建）
+			# Removes duplicates and keeps the standing swap card first with its fixed id; older snapshots may lack it.
 			ensure_fixed_cards(sim, side)
 			ensure_signature_cards(sim, side)
 
 
-# ---------------------------------------------------------------- 工具
+# ---------------------------------------------------------------- helpers
 
 static func _res(sim, group: String) -> Dictionary:
 	var v: Variant = sim.config.section("resources").get(group, {})

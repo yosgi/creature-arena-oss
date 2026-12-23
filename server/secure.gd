@@ -1,7 +1,7 @@
 extends RefCounted
 
-# 令牌与比较工具。令牌全部来自 Crypto.generate_random_bytes（CSPRNG）。
-# 服务端只保存令牌的 SHA-256，校验时对两边摘要做定长（与内容无关的）比较。
+# Tokens and comparison. Tokens come from Crypto.generate_random_bytes. The server stores only their SHA-256 and compares
+# digests in constant time.
 
 static var _crypto: Crypto = null
 
@@ -16,7 +16,7 @@ static func random_hex(num_bytes: int) -> String:
 	return _get_crypto().generate_random_bytes(num_bytes).hex_encode()
 
 
-# 1 .. 2^63-1 的随机种子（8 字节 CSPRNG；Godot int 为有符号 64 位，清最高位保证为正）
+# Random seed in 1 .. 2^63-1: 8 random bytes with the top bit cleared, since Godot's int is signed.
 static func random_seed() -> int:
 	var b := _get_crypto().generate_random_bytes(8)
 	var v: int = b.decode_u64(0) & 0x7fffffffffffffff
@@ -30,7 +30,7 @@ static func sha256(text: String) -> PackedByteArray:
 	return ctx.finish()
 
 
-# 定长比较：两边都是 32 字节摘要，遍历全部字节后再判断，耗时与内容无关
+# Constant-time comparison of two 32-byte digests: always reads every byte, so timing reveals nothing.
 static func digest_equals(a: PackedByteArray, b: PackedByteArray) -> bool:
 	if a.size() != 32 or b.size() != 32:
 		return false
@@ -46,7 +46,7 @@ static func token_matches(candidate: String, stored_digest: PackedByteArray) -> 
 	return digest_equals(sha256(candidate), stored_digest)
 
 
-# 令牌格式：只接受指定长度的小写 hex，其余直接视为无效（避免把任意输入塞进哈希表键）
+# Accepts only lower-case hex of the given length, which keeps arbitrary input out of dictionary keys.
 static func is_hex_token(text: String, hex_len: int) -> bool:
 	if text.length() != hex_len:
 		return false

@@ -3,45 +3,47 @@ extends RefCounted
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 
-# 随机 AI 挑战：对手模板读取、校验与确定性抽取（契约 v6 第 2 节）。
-# 纯静态逻辑：只 preload、无 class_name、不依赖场景树；客户端单人与服务端合作共用。
-# 随机性只来自调用方给的 seed（经 SHA-256 加域分隔派生后喂给自己的 RandomNumberGenerator），不碰全局 RNG。
+# Random AI challenges: reads, validates and deterministically draws opponent templates. Static, without class_name or scene
+# tree, and shared by single player and the co-op server. Randomness comes only from the caller's seed, hashed with a
+# domain label into a private RandomNumberGenerator; the global RNG is never touched.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 
 const DEFAULT_PATH := "res://data/pve_encounters.json"
 const SCHEMA_VERSION := 1
-# 难度顺序固定；品质分 easy 0 / normal 1 / hard 2。
+# Fixed order; the quality score is easy 0 / normal 1 / hard 2.
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const QUALITY := {"easy": 0, "normal": 1, "hard": 2}
 const MODES: Array[String] = ["solo", "coop"]
-# 开局地形："" = 无；其余由对手方开局展开。
+# Opening terrain: "" = none; otherwise the opponent sets it at the start.
 const TERRAINS: Array[String] = ["", "grass", "water", "electric", "sand", "ice", "lava"]
-# 席位加成数值倍率范围（与 battle_sim.SEAT_STAT_MULT_* 一致）。
+# Range of a seat stat multiplier; same as battle_sim.SEAT_STAT_MULT_*.
 const STAT_MULT_MIN := 1.0
 const STAT_MULT_MAX := 1.25
 const STAT_KEYS: Array[String] = ["hp", "attack", "defense"]
-# 内容下限：每个难度至少这么多单人 / 合作模板；每支队伍 3 只、至少 2 种属性。
+# Minimum content: templates per difficulty for solo and co-op; every team has 3 members of at least 2 types.
 const MIN_SOLO_PER_DIFFICULTY := 4
 const MIN_COOP_PER_DIFFICULTY := 3
 const TEAM_SIZE := 3
 const MIN_TEAM_TYPES := 2
-# 初始三家（数据可用 starter_families 覆盖）。
+# The three starters; the data may override them with starter_families.
 const STARTERS: Array[String] = ["bulbasaur", "charmander", "squirtle"]
-# "硬克制"：敌方属性打初始的倍率 ≥ 此值，且初始打回去的倍率 ≤ HARD_COUNTER_BACK。
+# Hard counter: the enemy's type multiplier on the starter is at least this, and the starter's in return at most
+# HARD_COUNTER_BACK.
 const HARD_COUNTER_ATTACK := 2.0
 const HARD_COUNTER_BACK := 1.0
-# 权重换算为整数时的精度（权重可写小数）。
+# Precision used when turning weights, which may be fractional, into integers.
 const WEIGHT_SCALE := 1000
-# procedural.mode_overrides.<mode> 可按难度覆盖的生成参数（未覆盖的难度沿用共用行）。
+# Parameters that procedural.mode_overrides.<mode> may replace per difficulty; other difficulties use the shared row.
 const OVERRIDE_FIELDS: Array[String] = ["tier_weights", "terrains", "profiles"]
 
-# validate 缺省类型信息的缓存（来自默认战斗配置）。
+# Cached type information for validate, from the default battle config.
 static var _type_cache: Dictionary = {}
 
 
-# ---------------------------------------------------------------- 读取
+# ---------------------------------------------------------------- reading
 
-# 读取并做结构检查（不检查家族是否存在 / 克制，那些在 validate 里）。返回 {ok, data, issues}。
+# Reads the file and checks its structure only; families and matchups are checked by validate.
+# Returns {ok, data, issues}.
 static func load_data(path: String = DEFAULT_PATH) -> Dictionary:
 	var issues: Array[String] = []
 	if not FileAccess.file_exists(path):
@@ -79,11 +81,12 @@ static func _structure_issues(data: Dictionary) -> Array[String]:
 	return issues
 
 
-# ---------------------------------------------------------------- 校验
+# ---------------------------------------------------------------- validation
 
-# 完整内容校验，返回问题列表（空 = 合法）。
-# known_families：family_id -> 任意值；值为 Dictionary 且带 "type" 时用作该家族的属性。
-# type_info（可选）：{"types": {family: type}, "type_chart": {攻: {守: 倍率}}}；缺省取默认战斗配置。
+# Full content check; returns the problems (empty = valid).
+# known_families: family_id -> any value; a Dictionary value with "type" supplies the family's type.
+# type_info (optional): {"types": {family: type}, "type_chart": {attack: {defense: multiplier}}}; defaults to the battle
+# config.
 static func validate(data: Dictionary, known_families: Dictionary, type_info: Dictionary = {}) -> Array[String]:
 	var issues: Array[String] = _structure_issues(data)
 	var templates: Variant = data.get("templates", [])
@@ -198,7 +201,8 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 	var cfg = BattleConfig.load_default()
 	for d in DIFFICULTIES:
 		issues.append_array(_procedural_row_issues(p, d, "procedural %s" % d, cfg))
-	# 按模式覆盖（mode_overrides.<mode>.<tier_weights|terrains|profiles>.<difficulty>）：结构合法，且覆盖后的整行仍满足同一套检查
+	# Overrides per mode (mode_overrides.<mode>.<tier_weights|terrains|profiles>.<difficulty>): the structure must be valid and
+	# the resulting row must pass the same checks.
 	var overrides: Variant = (p as Dictionary).get("mode_overrides", {})
 	if not overrides is Dictionary:
 		issues.append("procedural mode_overrides must be an object")
@@ -234,8 +238,9 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 					issues.append("procedural bonus_floor bad difficulty %s" % difficulty)
 				else:
 					issues.append_array(_bonus_issues({"stat_mult": (floors as Dictionary)[mode][difficulty]}, "procedural bonus_floor %s %s" % [mode, difficulty]))
-	# 逐行检查通过后再确认每个模式 × 难度真的能生成遭遇（如稀有度权重只剩传说池、池子凑不够两支队伍）：
-	# 否则服务端 coop_catalog 会整体 fail closed、客户端单人则对该难度一直抽不出对手。
+	# Once every row is valid, check that each mode and difficulty can really produce an encounter (for example, the weights may
+	# leave only the legendary pool, or a pool too small for two teams). Otherwise the server's coop_catalog refuses to load
+	# and single player never finds an opponent for that difficulty.
 	if issues.is_empty():
 		for mode in MODES:
 			for d in DIFFICULTIES:
@@ -249,7 +254,7 @@ static func _procedural_issues(data: Dictionary, known: Dictionary) -> Array[Str
 	return issues
 
 
-# 某难度一行生成参数（稀有度权重、场地、画像）的检查；p 为 procedural 或某模式覆盖后的视图
+# Checks one difficulty's parameters (rarity weights, terrains, profiles); p is `procedural` or its view for one mode.
 static func _procedural_row_issues(p: Dictionary, d: String, where: String, cfg) -> Array[String]:
 	var issues: Array[String] = []
 	var pools: Dictionary = p.get("pools", {})
@@ -333,7 +338,7 @@ static func _bonus_issues(raw: Variant, where: String) -> Array[String]:
 	return issues
 
 
-# 初始三家是否"全员被克制"：每只初始都至少被队中一只硬克制（敌方属性打它 ≥ 2 倍、它打回去 ≤ 1 倍）。
+# Whether every starter is hard-countered by at least one team member: it takes >= 2x and deals <= 1x.
 static func counters_all_starters(team: Array, types: Dictionary, chart: Dictionary, starters: Array) -> bool:
 	if starters.is_empty():
 		return false
@@ -371,7 +376,8 @@ static func starter_families(data: Dictionary) -> Array:
 	return STARTERS.duplicate()
 
 
-# 家族属性与属性表：known_families 的 Dictionary 值 > type_info.types > 默认战斗配置；属性表 type_info > 默认配置。
+# Types and type chart. Types: known_families values, then type_info.types, then the battle config. Chart: type_info, then
+# the battle config.
 static func _type_context(known: Dictionary, type_info: Dictionary) -> Dictionary:
 	var types := {}
 	var chart: Dictionary = type_info.get("type_chart", {}) if type_info.get("type_chart", {}) is Dictionary else {}
@@ -415,9 +421,9 @@ static func _default_types() -> Dictionary:
 	return _type_cache
 
 
-# ---------------------------------------------------------------- 种子与抽取
+# ---------------------------------------------------------------- seeds and drawing
 
-# SHA-256("pve:<player_id>:<seq>") 的前 8 字节（大端），清最高位 → 63 位非负整数。
+# First 8 bytes (big-endian) of SHA-256("pve:<player_id>:<seq>") with the top bit cleared: a non-negative 63-bit integer.
 static func run_seed(player_id: String, seq: int) -> int:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
@@ -429,7 +435,7 @@ static func run_seed(player_id: String, seq: int) -> int:
 	return v & 0x7fffffffffffffff
 
 
-# 某难度 / 模式的可抽模板（按文件顺序）。solo：weight_solo > 0；coop：weight_coop > 0 且 coop 恰为 2 项。
+# Templates that can be drawn, in file order. solo: weight_solo > 0; coop: weight_coop > 0 and exactly 2 coop entries.
 static func candidates(data: Dictionary, difficulty: String, mode: String) -> Array:
 	var out: Array = []
 	var templates: Variant = data.get("templates", [])
@@ -449,7 +455,7 @@ static func candidates(data: Dictionary, difficulty: String, mode: String) -> Ar
 	return out
 
 
-# 按权重确定性抽取。可抽到多个模板时排除 avoid_template_id；无可用模板返回 {}。
+# Deterministic weighted draw. Excludes avoid_template_id when there is an alternative; {} if there is no template.
 static func pick(data: Dictionary, difficulty: String, mode: String, seed: int, avoid_template_id: String = "") -> Dictionary:
 	var pool := candidates(data, difficulty, mode)
 	if pool.size() > 1 and avoid_template_id != "":
@@ -477,8 +483,8 @@ static func pick(data: Dictionary, difficulty: String, mode: String, seed: int, 
 	return encounter_for_template(data, chosen, mode, seed)
 
 
-# 旧模板仍提供 NPC、难度加成和合作 AI 配置；新内容将阵容、战术与场地分别随机生成。
-# 独立于抽模板的随机流，使已签发的 template_id + seed 可稳定重建同一场。
+# The template supplies the NPC, difficulty bonus and co-op AI settings, while team, tactics and terrain are generated.
+# They use a random stream separate from the template draw, so template_id + seed always rebuilds the same encounter.
 static func encounter_for_template(data: Dictionary, template: Dictionary, mode: String, seed: int) -> Dictionary:
 	var result := encounter_of(data, template)
 	var procedural: Variant = data.get("procedural", null)
@@ -494,7 +500,7 @@ static func encounter_for_template(data: Dictionary, template: Dictionary, mode:
 	for i in team_count:
 		var team := _random_team(procedural, difficulty, rng, used)
 		if team.is_empty():
-			return {} # 内容池无有效组合时拒绝开战，避免静默退回固定模板。
+			return {}  # No valid combination: refuse to start instead of silently using a fixed template.
 		teams.append(team)
 		used.append_array(team)
 	var terrain_choices: Array = (procedural as Dictionary).get("terrains", {}).get(difficulty, [])
@@ -518,8 +524,9 @@ static func encounter_for_template(data: Dictionary, template: Dictionary, mode:
 	return result
 
 
-# 某模式实际使用的生成参数：procedural.mode_overrides.<mode> 中写了的难度行替换共用行（整行替换，不逐项合并），
-# 其余字段（pools、bonus_floor 等）原样共用。没有覆盖时返回原字典。格式不对的覆盖忽略（validate 会报告）。
+# Generation parameters of a mode: rows present in procedural.mode_overrides.<mode> replace the shared rows as a whole; other
+# fields (pools, bonus_floor, ...) are shared. Returns the original dictionary without overrides. Malformed overrides
+# are ignored here and reported by validate.
 static func _mode_procedural(procedural: Dictionary, mode: String) -> Dictionary:
 	var overrides: Variant = procedural.get("mode_overrides", {})
 	var raw_mode: Variant = overrides.get(mode, {}) if overrides is Dictionary else {}
@@ -648,7 +655,7 @@ static func _generation_seed(seed: int, difficulty: String, mode: String, templa
 	return value
 
 
-# 模板 → 遭遇（pick 的返回格式）。
+# Template -> encounter, in the format returned by pick.
 static func encounter_of(data: Dictionary, t: Dictionary) -> Dictionary:
 	var diff := String(t.get("difficulty", ""))
 	var solo_bonus := normalize_bonus(t.get("seat_bonus", {}))
@@ -686,7 +693,8 @@ static func encounter_of(data: Dictionary, t: Dictionary) -> Dictionary:
 	}
 
 
-# 席位加成规范化：{start_stage: int >= 1, stat_mult: {hp, attack, defense} ∈ [1.0, 1.25]}；非法项按缺省。
+# Normalized seat bonus {start_stage: int >= 1, stat_mult: {hp, attack, defense} within [1.0, 1.25]}; invalid parts use the
+# default.
 static func normalize_bonus(raw: Variant) -> Dictionary:
 	var out := {"start_stage": 1, "stat_mult": {"hp": 1.0, "attack": 1.0, "defense": 1.0}}
 	if not raw is Dictionary:
@@ -703,7 +711,7 @@ static func normalize_bonus(raw: Variant) -> Dictionary:
 	return out
 
 
-# 席位加成写入 match.seats[i] 的字段（只给非缺省项；全缺省返回 {}，保持旧行为）。
+# Fields to add to match.seats[i]: only non-default parts, so {} without a bonus.
 static func seat_fields(bonus: Dictionary) -> Dictionary:
 	var b := normalize_bonus(bonus)
 	var out := {}
@@ -715,7 +723,7 @@ static func seat_fields(bonus: Dictionary) -> Dictionary:
 	return out
 
 
-# 概率表取行：quality_weights 中 min <= quality_sum <= max 的第一行的 weights（副本）；找不到返回 {}。
+# Copy of the weights in the first quality_weights row with min <= quality_sum <= max, or {}.
 static func quality_sum_weights(pools_quality_weights: Array, quality_sum: int) -> Dictionary:
 	for row in pools_quality_weights:
 		if not row is Dictionary:
@@ -727,7 +735,7 @@ static func quality_sum_weights(pools_quality_weights: Array, quality_sum: int) 
 	return {}
 
 
-# 权重 → 非负整数（× WEIGHT_SCALE 取整）；非数值 / 负数返回 -1。
+# Weight -> non-negative integer (x WEIGHT_SCALE, rounded); -1 for non-numbers and negative values.
 static func _weight(v: Variant) -> int:
 	if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
 		return -1 if v != null else 0
@@ -737,7 +745,7 @@ static func _weight(v: Variant) -> int:
 	return int(round(f * WEIGHT_SCALE))
 
 
-# 抽取用的种子：SHA-256("creature-arena/pve-pick/v1|<difficulty>|<mode>|<seed>") 前 8 字节（大端）。
+# Draw seed: first 8 bytes (big-endian) of SHA-256("creature-arena/pve-pick/v1|<difficulty>|<mode>|<seed>").
 static func _pick_seed(seed: int, difficulty: String, mode: String) -> int:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)

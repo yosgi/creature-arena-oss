@@ -1,13 +1,12 @@
 extends RefCounted
 
-# 服务端配置：读取 data/server_config.json，再用命令行参数覆盖。
-# 契约参数：--http-port --ws-port --web-root --public-ws-url --config。
-# 另外任意 server_config.json 中已有的键都可用 --<键名，下划线换成连字符>=值 覆盖（便于调参）；
-# --bind=<地址> 指定监听地址（默认 * 全部网卡；反向代理同机部署时建议 127.0.0.1）。
+# Server configuration: data/server_config.json, overridden by command line arguments:
+# --http-port --ws-port --web-root --public-ws-url --config, any existing key as --<key-with-dashes>=value, and
+# --bind=<address> for the listening address (default * = all interfaces; use 127.0.0.1 behind a proxy on the same host).
 
 const DEFAULT_PATH := "res://data/server_config.json"
 
-# 文件缺失或缺键时的兜底值，与 data/server_config.json 一致
+# Fallbacks for a missing file or key; same values as data/server_config.json.
 const DEFAULTS := {
 	"protocol_version": 6,
 	"http_port": 8080,
@@ -50,7 +49,7 @@ const DEFAULTS := {
 }
 
 
-# 读取配置文件并与默认值合并；失败返回 {"error": 说明}
+# Reads the file and merges it with the defaults; {"error": text} on failure.
 static func load_file(path: String) -> Dictionary:
 	var cfg: Dictionary = DEFAULTS.duplicate(true)
 	if not FileAccess.file_exists(path):
@@ -67,7 +66,7 @@ static func load_file(path: String) -> Dictionary:
 	return cfg
 
 
-# 把 JSON / 命令行值转成默认值的类型（JSON 中整数是 float）
+# Converts a JSON or command line value to the type of its default (JSON integers arrive as floats).
 static func coerce(value: Variant, template: Variant) -> Variant:
 	match typeof(template):
 		TYPE_INT:
@@ -80,7 +79,7 @@ static func coerce(value: Variant, template: Variant) -> Variant:
 			return str(value)
 
 
-# 解析 `--` 之后的用户参数。返回 {config_path, overrides, bind, errors}
+# Parses the user arguments after `--`. Returns {config_path, overrides, bind, errors}.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {"config_path": DEFAULT_PATH, "overrides": {}, "bind": "*", "errors": []}
 	var overrides: Dictionary = out["overrides"]
@@ -112,7 +111,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 	return out
 
 
-# 合并：文件配置 + 覆盖项（覆盖项已是正确类型）
+# File config + overrides, which already have the right types.
 static func merged(base: Dictionary, overrides: Dictionary) -> Dictionary:
 	var cfg: Dictionary = base.duplicate(true)
 	for k in overrides:

@@ -1,11 +1,10 @@
 extends RefCounted
 
-# 合作本地对局（docs/coop_local_lanes.md）：服务端 room._prepare_coop_runner 与客户端本地模拟共用的 1v1 构造参数。
-# 客户端用同一组种子与参数在本机跑这一局（画面与出牌都不等网络），服务端按客户端报告的 tick 重放同一输入序列并比对状态指纹，
-# 结果仍以服务端为准。构造步骤必须与 server/battle_runner.gd 的 prepare + enable_tactics + apply_opening_terrain 完全一致
-#（tests/test_coop_local_lanes.gd 断言两条路径逐 tick 指纹相同）。
-#
-# spec：{seed: int, draw_seeds: {player: int, opponent: int}, match: {mode, seats}, profile: String, terrain: String}
+# Construction of a co-op lane, a 1v1 that the client simulates locally (docs/coop_local_lanes.md). The client plays it
+# without waiting for the network; the server replays the same inputs at the reported ticks, compares state hashes and
+# stays authoritative. The steps must match server/battle_runner.gd (prepare + enable_tactics + apply_opening_terrain)
+# exactly; tests/test_coop_local_lanes.gd checks both paths tick by tick.
+# spec: {seed: int, draw_seeds: {player: int, opponent: int}, match: {mode, seats}, profile: String, terrain: String}
 
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 
@@ -17,7 +16,7 @@ static func make_spec(rng_seed: int, draw_seeds: Dictionary, match_info: Diction
 	return {"seed": rng_seed, "draw_seeds": draw_seeds.duplicate(), "match": match_info.duplicate(true), "profile": profile, "terrain": terrain}
 
 
-# 线格式：种子写成十进制字符串（JSON 数字是双精度，63 位种子会丢精度）。
+# Wire format. Seeds are decimal strings because JSON numbers are doubles and would lose bits of a 63-bit seed.
 static func to_wire(spec: Dictionary) -> Dictionary:
 	var seeds := {}
 	for side in SIDES:
@@ -26,8 +25,8 @@ static func to_wire(spec: Dictionary) -> Dictionary:
 		"profile": str(spec.get("profile", "")), "terrain": str(spec.get("terrain", ""))}
 
 
-# 解析服务端 start.lane；任何字段不合法返回 {}（客户端退回服务端快照模式）。
-# draw_seeds 按 SIDES 顺序重建（JSON 往返会把键排序）；match.seats 只保留 1v1 两席所需字段。
+# Parses start.lane from the server. Returns {} if anything is invalid, and the client falls back to server snapshots.
+# draw_seeds is rebuilt in SIDES order because JSON sorts keys; match.seats keeps only what the two seats need.
 static func from_wire(v: Variant) -> Dictionary:
 	if not v is Dictionary:
 		return {}
@@ -66,8 +65,9 @@ static func from_wire(v: Variant) -> Dictionary:
 	return make_spec(int(rng_seed), seeds, {"mode": "1v1", "seats": seats}, str(profile), str(terrain))
 
 
-# 与服务端 BattleRunner 路径相同的一局：先关闭两侧战术 AI（玩家只由真人出牌），再按画像开启对手，最后由对手展开开局地形。
-# 构造期间的事件（battle_started、开局抽牌）留在 sim 中，由调用方 drain。
+# Builds the same battle as the server's BattleRunner: tactics off on both sides, the opponent on with its profile, then the
+# opening terrain set by the opponent. Construction events (battle_started, opening hands) stay in the sim for the
+# caller to drain.
 static func build(cfg, spec: Dictionary):
 	var sim = BattleSim.new(cfg, int(spec["seed"]), spec["draw_seeds"], spec["match"])
 	for side in (spec["draw_seeds"] as Dictionary):

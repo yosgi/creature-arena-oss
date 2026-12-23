@@ -1,9 +1,9 @@
 extends RefCounted
 
-# 最小 HTTP/1.1 服务器：非阻塞轮询 TCPServer，每个连接只处理一个请求（Connection: close）。
-# 防慢连接耗尽：请求头 / 正文大小上限、整体请求读取超时、写出无进展超时、连接总数与单 IP 上限。
-# 不支持 Transfer-Encoding 请求正文（直接 501，避免请求走私类歧义）。
-# 大文件（.wasm / .pck）分块从磁盘流式写出，不一次性读入内存，也不阻塞主循环。
+# Minimal HTTP/1.1 server: polls a TCPServer without blocking and handles one request per connection (Connection: close).
+# Slow clients cannot exhaust it: header and body sizes, read time, stalled writes, total connections and connections per IP are
+# limited. Transfer-Encoding bodies get 501, which avoids request smuggling. Large files (.wasm / .pck) are streamed from disk
+# in chunks, neither loaded into memory nor blocking the main loop.
 
 const ClientIp := preload("res://server/client_ip.gd")
 
@@ -22,19 +22,19 @@ const STATUS_TEXT := {
 	503: "Service Unavailable",
 }
 
-# 可由调用方（测试）调整的上限
+# Limits the caller (tests) may adjust.
 var request_timeout: float = 10.0
 var write_idle_timeout: float = 30.0
 var max_connections: int = 256
-var max_connections_per_ip: int = 32   # 可信代理（回环 / trusted_proxies）不受此限
-# 客户端 IP 判定（见 server/client_ip.gd），由 game_server 按配置设置
+var max_connections_per_ip: int = 32  # not applied to trusted proxies (loopback / trusted_proxies)
+# Client IP detection (server/client_ip.gd), configured by game_server.
 var trusted_header: String = ""
 var trusted_proxies: Array[String] = []
 
-# handler：对象，需实现
-#   handle_request(req: Dictionary) -> Dictionary（响应）
-#   error_response(status: int, code: String, message: String) -> Dictionary
-#   on_request_logged(req: Dictionary, status: int, ms: float) -> void
+# handler: an object with
+# handle_request(req: Dictionary) -> Dictionary (response)
+# error_response(status: int, code: String, message: String) -> Dictionary
+# on_request_logged(req: Dictionary, status: int, ms: float) -> void
 var handler = null
 var _server: TCPServer = TCPServer.new()
 var _conns: Array = []
@@ -49,7 +49,7 @@ class Conn:
 	var last_progress: float = 0.0
 	var buf: PackedByteArray = PackedByteArray()
 	var scan_from: int = 0
-	var header_end: int = -1        # "\r\n\r\n" 起始下标
+	var header_end: int = -1  # index where "\r\n\r\n" starts
 	var content_length: int = 0
 	var request: Dictionary = {}
 	var responding: bool = false
@@ -58,7 +58,7 @@ class Conn:
 	var file: FileAccess = null
 	var file_left: int = 0
 	var closed: bool = false
-	var deferred: Callable = Callable()   # 异步响应（如排空验签）：每帧调用，返回 {} 表示未完成
+	var deferred: Callable = Callable()  # asynchronous response (e.g. drain verification): called every frame, {} = not finished
 
 
 func start(p_port: int, bind_address: String) -> Error:
@@ -154,7 +154,7 @@ func _poll_conn(c: Conn, now: float) -> void:
 	_start_response(c, resp, now)
 
 
-# 在缓冲区中查找 CRLFCRLF
+# Finds CRLFCRLF in the buffer.
 func _find_header_end(c: Conn) -> int:
 	var b := c.buf
 	var i := maxi(0, c.scan_from)
@@ -167,7 +167,7 @@ func _find_header_end(c: Conn) -> int:
 	return -1
 
 
-# 解析请求行与头。成功返回 0，否则返回 HTTP 状态码
+# Parses the request line and headers. Returns 0, or an HTTP status on failure.
 func _parse_head(c: Conn) -> int:
 	var head := c.buf.slice(0, c.header_end).get_string_from_ascii()
 	var lines := head.split("\r\n")
@@ -198,7 +198,7 @@ func _parse_head(c: Conn) -> int:
 		if line.is_empty():
 			continue
 		if line.begins_with(" ") or line.begins_with("\t"):
-			return 400  # 不接受折叠头
+			return 400  # folded headers are not accepted
 		var colon := line.find(":")
 		if colon <= 0:
 			return 400
@@ -243,7 +243,7 @@ func _respond_error(c: Conn, status: int, code: String, message: String, now: fl
 	_start_response(c, handler.error_response(status, code, message), now)
 
 
-# resp: {status, headers: Dictionary, body: PackedByteArray} 或 {status, headers, file_path, file_size}
+# resp: {status, headers: Dictionary, body: PackedByteArray} or {status, headers, file_path, file_size}.
 func _start_response(c: Conn, resp: Dictionary, now: float) -> void:
 	var status := int(resp.get("status", 500))
 	var headers: Dictionary = resp.get("headers", {})
@@ -288,7 +288,7 @@ func _pump_write(c: Conn, now: float) -> void:
 					return
 				c.file_left -= c.out.size()
 			else:
-				# 全部交给内核后正常关闭（FIN），由内核发完剩余数据
+				# Everything is handed to the kernel: close normally (FIN) and let it send the rest.
 				_close(c)
 				return
 		var chunk: PackedByteArray = c.out if c.out_pos == 0 else c.out.slice(c.out_pos)

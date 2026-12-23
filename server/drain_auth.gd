@@ -1,18 +1,19 @@
 extends RefCounted
 
-# POST /api/admin/drain 的请求校验（契约 4 节）：
-#   {action: "drain" | "undrain", ts: Unix 秒, nonce: 32 hex, signature: SSH 签名（armored）}
-# 签名消息 = "creature-arena-drain\n" + action + "\n" + ts + "\n" + nonce + "\n"，命名空间 creature-arena-drain。
-# 验签：消息与签名写入临时文件，以子进程执行
-#   ssh-keygen -Y verify -f <deploy_signers> -I creature-arena-ci -n creature-arena-drain -s <sig> < <msg>
-# 返回 0 才接受。|now − ts| ≤ 300；nonce 10 分钟内不可重用（验签中的 nonce 也占位，验签通过后登记）；每 IP 限频。
-# signers 文件不存在、验签失败、ts 越界、nonce 重放一律 401 unauthorized，不向客户端泄露具体原因（原因只进服务端日志）。
-#
-# 验签是异步的：submit() 只做格式 / ts / nonce 检查并入队，poll()（每帧）最多同时运行 MAX_ACTIVE 个 ssh-keygen 子进程，
-# 不阻塞主循环。没有全局配额（未鉴权请求不能耗尽合法 CI 的额度）：
-# 排队数达到 MAX_QUEUED 时只对**新来的**请求回 429，已在排队的不受影响；客户端（drain_server.sh）对 429 退避重试。
-# 子进程经 OS.create_process 原样 argv 启动（不用 OS.execute：它会把参数拼给 shell，$ / ` 会被展开），
-# 任何客户端内容都只写进临时文件，不进命令行；子进程输出在脚本内丢弃，不污染服务端单行 JSON 日志。
+# Authenticates POST /api/admin/drain:
+# {action: "drain" | "undrain", ts: Unix seconds, nonce: 32 hex, signature: armored SSH signature}
+# The signed message is "creature-arena-drain\n" + action + "\n" + ts + "\n" + nonce + "\n" in the namespace
+# creature-arena-drain. Message and signature go to temporary files and are checked by a child process that must exit 0:
+# ssh-keygen -Y verify -f <deploy_signers> -I creature-arena-ci -n creature-arena-drain -s <sig> < <msg>
+# Requires |now - ts| <= 300 and a nonce not used in the last 10 minutes (also reserved while being verified), with a rate limit
+# per IP. A missing signers file, bad signature, ts out of range or replayed nonce all return 401 unauthorized; the actual
+# reason only goes to the server log.
+# Verification is asynchronous: submit() checks format, ts and nonce and queues the job; poll() runs at most MAX_ACTIVE child
+# processes and never blocks the main loop. There is no global quota that unauthenticated requests could use up: at MAX_QUEUED
+# only new requests get 429, and drain_server.sh retries with backoff.
+# Child processes are started with OS.create_process and a literal argv. OS.execute would pass arguments through a shell and
+# expand $ and `. Client content only goes to temporary files, never to a command line, and the child's output is discarded
+# so that it cannot break the server's one-line JSON logs.
 
 const NAMESPACE := "creature-arena-drain"
 const PRINCIPAL := "creature-arena-ci"
@@ -24,12 +25,12 @@ const MAX_SIGNATURE_LEN := 4096
 const MAX_NONCES := 4096
 const SIG_BEGIN := "-----BEGIN SSH SIGNATURE-----"
 const SIG_END := "-----END SSH SIGNATURE-----"
-# 子进程脚本：位置参数 $0..$5 = keygen、signers、principal、namespace、签名文件、消息文件（消息经 stdin）
+# Positional parameters $0..$5: keygen, signers, principal, namespace, signature file, message file (read from stdin).
 const VERIFY_SCRIPT := "exec \"$0\" -Y verify -f \"$1\" -I \"$2\" -n \"$3\" -s \"$4\" < \"$5\" > /dev/null 2>&1"
-const MAX_ACTIVE := 2              # 同时运行的验签子进程数
-const MAX_QUEUED := 16             # 等待 + 运行中的验签总数上限，满了新请求回 429
-const VERIFY_TIMEOUT := 2.0        # 单个子进程最长运行秒数，超时杀掉判失败
-const QUEUE_TIMEOUT := 8.0         # 排队等待上限（秒），超过回 429（HTTP 读取超时为 10 秒）
+const MAX_ACTIVE := 2  # child processes running at the same time
+const MAX_QUEUED := 16  # limit on waiting + running verifications; above it new requests get 429
+const VERIFY_TIMEOUT := 2.0  # seconds before a child process is killed and counts as failed
+const QUEUE_TIMEOUT := 8.0  # longest wait in the queue in seconds before 429; the HTTP read timeout is 10 seconds
 
 
 class Job:
@@ -49,17 +50,17 @@ class Job:
 
 
 var log = null
-var signers_path: String = ""      # 绝对路径
+var signers_path: String = ""  # absolute path
 var keygen: String = "ssh-keygen"
 var per_ip_limit: int = 10
-var wall_clock: Callable           # 返回 Unix 秒（float）
-var on_accepted: Callable = Callable()   # func(action: String, now: float)：验签通过时调用（与客户端是否还在线无关）
-var _nonces: Dictionary = {}       # nonce -> 过期的 Unix 秒
-var _inflight: Dictionary = {}     # 正在排队 / 验签的 nonce
-var _hist: Dictionary = {}         # ip -> Array[float]（单调时钟）
-var _queue: Array = []             # 等待中的 Job
-var _active: Array = []            # 运行中的 Job
-var _reaping: Array = []           # 已 kill、待回收的 pid
+var wall_clock: Callable  # returns Unix seconds (float)
+var on_accepted: Callable = Callable()  # func(action: String, now: float), called once verified even if the client has gone
+var _nonces: Dictionary = {}  # nonce -> Unix seconds at which it expires
+var _inflight: Dictionary = {}  # nonces being queued or verified
+var _hist: Dictionary = {}  # ip -> Array[float] (monotonic clock)
+var _queue: Array = []  # waiting jobs
+var _active: Array = []  # running jobs
+var _reaping: Array = []  # killed pids still to be reaped
 var _tmp_dir: String = ""
 
 
@@ -76,7 +77,8 @@ func _system_time() -> float:
 	return Time.get_unix_time_from_system()
 
 
-# res:// / user:// 转绝对路径；相对路径相对项目目录（生产即发布目录，签名公钥随提交部署）
+# res:// and user:// -> absolute path. Relative paths start at the project directory, which in production is the release
+# directory, so the signers file ships with the deployed commit.
 static func resolve_path(raw: String) -> String:
 	if raw.is_empty():
 		return ""
@@ -91,7 +93,7 @@ func pending_count() -> int:
 	return _queue.size() + _active.size()
 
 
-# 受理一次请求。立即可判定的返回 {status: 400 | 401 | 429}；否则返回 {job: Job}，由 poll() 完成后 job.done = true
+# Accepts a request. Returns {status: 400 | 401 | 429} if it can be decided now, else {job: Job}; poll() sets job.done.
 func submit(body: Dictionary, ip: String, now: float) -> Dictionary:
 	if not _rate_ok(ip, now):
 		log.warn("admin_drain_rate_limited", "", {"ip": ip, "scope": "ip"})
@@ -131,7 +133,7 @@ func submit(body: Dictionary, ip: String, now: float) -> Dictionary:
 	return {"job": job}
 
 
-# 每帧调用：启动排队的验签、检查运行中的子进程、处理超时与回收
+# Call every frame: starts queued jobs, checks running processes, and handles timeouts and reaping.
 func poll(now: float) -> void:
 	for pid in _reaping.duplicate():
 		if not OS.is_process_running(int(pid)):
@@ -160,7 +162,7 @@ func poll(now: float) -> void:
 			_finish(job, why, now)
 
 
-# 写临时文件并启动 ssh-keygen 子进程；返回 "" 表示已启动，否则为失败原因
+# Writes the temporary files and starts ssh-keygen. Returns "" if started, else the reason.
 func _start(job: Job, now: float) -> String:
 	if signers_path.is_empty() or not FileAccess.file_exists(signers_path):
 		return "signers_missing"
@@ -189,7 +191,7 @@ func _finish(job: Job, why: String, now: float) -> void:
 		log.warn("admin_drain_rejected", "", {"ip": job.ip, "reason": why})
 		return
 	if _nonces.size() >= MAX_NONCES:
-		_nonces.clear()   # 不可达（限频远低于此）；兜底防内存增长，ts 窗口仍限制重放
+		_nonces.clear()  # far beyond what the rate limit allows; bounds memory, while the ts window still limits replays
 	_nonces[job.nonce] = float(wall_clock.call()) + NONCE_TTL
 	job.status = 200
 	log.warn("admin_drain_accepted", "", {"ip": job.ip, "action": job.action})
@@ -197,7 +199,7 @@ func _finish(job: Job, why: String, now: float) -> void:
 		on_accepted.call(job.action, now)
 
 
-# 关闭时杀掉仍在运行的子进程并清理临时文件
+# On shutdown: kills running processes and removes temporary files.
 func shutdown() -> void:
 	for j in _active:
 		var job: Job = j
@@ -206,7 +208,7 @@ func shutdown() -> void:
 	_active.clear()
 	_queue.clear()
 	_inflight.clear()
-	on_accepted = Callable()   # 断开 router ↔ drain_auth 的引用环，避免退出时泄漏
+	on_accepted = Callable()  # break the reference cycle router <-> drain_auth, which would leak at exit
 
 
 func _reject(status: int, ip: String, why: String) -> Dictionary:
@@ -233,8 +235,8 @@ static func _random_hex(n: int) -> String:
 	return Crypto.new().generate_random_bytes(n).hex_encode()
 
 
-# 以原样 argv 启动子进程并等待退出（阻塞，最多 timeout_ms，超时杀掉）；返回退出码，失败 / 超时返回 -1。
-# 只给测试 / 工具用；服务端验签走 submit / poll 的异步路径。
+# Runs a process with a literal argv and blocks for at most timeout_ms. Returns its exit code, or -1 on failure or timeout.
+# Only for tests and tools; the server uses submit / poll.
 static func run_argv(path: String, args: PackedStringArray, timeout_ms: int) -> int:
 	var pid := OS.create_process(path, args)
 	if pid <= 0:
@@ -282,7 +284,7 @@ static func _is_lower_hex(text: String, n: int) -> bool:
 	return true
 
 
-# armored SSH 签名：BEGIN / END 行之间只有 base64 字符与换行
+# Armored SSH signature: only base64 characters and newlines between the BEGIN and END lines.
 static func _signature_shape_ok(sig: String) -> bool:
 	if sig.length() < 64 or sig.length() > MAX_SIGNATURE_LEN:
 		return false

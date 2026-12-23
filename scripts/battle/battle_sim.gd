@@ -1,13 +1,11 @@
 extends RefCounted
 
-# 战斗模拟核心（v5）：固定步长推进、伤害/倒地/胜负、手牌与精灵球（委托 card_rules）、
-# 三人队伍与助战伙伴、进化、状态效果、非追踪投射物、专属绝招预警与结算（手动 / 自动共用）、
-# 护盾、地形（由技能触发）、补给木桶、事件队列与快照。
-# v4 席位（side）/ 队伍（team）模型：1v1 席位 player（A）/ opponent（B）；2v2 席位 a1、a2（A）与 b1、b2（B）。
-# 资源、手牌、绝招、主战、伙伴按席位独立；伙伴每队最多 1 只；同队不互伤；一队所有席位全灭判负。
-# v5：常驻换人牌、进化保留已损 HP、伙伴削弱（cards.partner 倍率）、暴击（combat.crit，公开流 sim.rng）、
-# 状态框架（能力阶段 / 层数 / 刷新规则 / 控制与免疫窗口 / 保护屏障）、效果类招式、阶段体型半径、合作剧情 match 辅助。
-# 不依赖任何 Node / 场景树 / 贴图 / 输入 / 网络，可 headless 运行；服务端与单人共用。
+# Battle core and public entry point: fixed-step advance, damage and knockouts, win conditions, the event
+# queue, and the state every rule module reads and writes.
+# A side is one trainer's seat (1v1: player / opponent; 2v2: a1, a2 against b1, b2); a team is "A" or "B".
+# Hand, resources, signature move, active unit and partner belong to a side. Each team fields at most one partner,
+# teammates never hurt each other, and a team loses once all of its sides are out of living units.
+# Uses no Node, scene tree, textures, input or network, so solo play and the server run the same code.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleReport := preload("res://scripts/battle/battle_report.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
@@ -16,85 +14,88 @@ const BattleArena := preload("res://scripts/battle/battle_arena.gd")
 const CardRules := preload("res://scripts/battle/card_rules.gd")
 const UnitAI := preload("res://scripts/battle/unit_ai.gd")
 const TacticsAI := preload("res://scripts/battle/tactics_ai.gd")
-# v7：战斗个性规则引擎（触发 / 效果原语、持续区域 sim.zones），见 identity_rules.gd 与 docs/v7_unite_contract.md 第 3 节。
+# Trigger and effect rules of each creature's combat identity, including the lasting areas in `zones`.
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const MoveFollowups := preload("res://scripts/battle/move_followups.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
-# 1v1 席位（旧版默认）与 2v2 席位，顺序即 sides 的固定顺序（事件 / 结算顺序依赖它，保证确定性）。
+# Seat order per mode. Events and resolution follow this order, so it must stay fixed for determinism.
 const SIDES: Array[String] = ["player", "opponent"]
 const SIDES_2V2: Array[String] = ["a1", "a2", "b1", "b2"]
-# 2v1：两名训练家（a1 / a2）合力对付一只首领（b1）。冒险模式的合作挑战用；除了少一个 b2 席位，规则同 2v2。
+# Two trainers (a1, a2) against one boss (b1); rules match 2v2 apart from the missing b2 seat.
 const SIDES_2V1: Array[String] = ["a1", "a2", "b1"]
 const TEAM_IDS: Array[String] = ["A", "B"]
 const MODES: Array[String] = ["1v1", "2v2", "2v1"]
-# 单次 advance 最多补的 tick 数，防止卡顿后追帧爆炸。
+# Upper bound on ticks caught up in one advance() call, so a stall does not snowball.
 const MAX_CATCHUP_STEPS := 10
-# 浮点累减的残差容差：低于此值的剩余时间视为 0，避免计时多出 1 tick
+# Remaining time below this counts as zero; otherwise float subtraction can add a tick to a timer.
 const TIME_EPSILON := 0.000001
-# 近战结算时允许目标比出手时稍远（前摇期间目标可能移动）。
+# Melee may still connect slightly beyond its range because the target can move during the windup.
 const MELEE_REACH_TOLERANCE := 1.5
 const MELEE_CLASH_COOLDOWN := "@melee_clash"
 const CLASH_DAMAGE_MULTIPLIER := 1.5
 const MELEE_CLASH_BEAT_SECONDS := 0.17
 const MELEE_CLASH_BEATS := 3
 const CLASH_FINISH_SECONDS := 0.49
-# 木桶刷新点与在场单位、其他木桶的最小间隙（像素，在双方半径之外）；找不到位置时多少秒后重试。
+# Minimum pixel gap between a barrel spawn point and units or other barrels, measured outside both radii.
+# BARREL_RETRY_SECONDS is the wait after no free point was found.
 const BARREL_UNIT_GAP := 24.0
 const BARREL_SPAWN_ATTEMPTS := 16
 const BARREL_RETRY_SECONDS := 1.0
-# 旧版状态键（倍率直接写在状态定义上）与 v5 stat 名的对应。
+# Older status definitions put the multiplier under these keys; the newer form uses `stat` + `mult`.
 const LEGACY_STAT_KEYS := {"attack": "attack_mult", "defense": "defense_mult", "speed": "speed_mult"}
-# 状态清除时机缺省：换下（含伙伴退场）与倒地都清除。
+# When a status is cleared by default: on swap (including a partner leaving) and on faint.
 const DEFAULT_CLEAR_ON := ["swap", "faint"]
 
 var config
 var arena
-# 席位顺序、模式与席位 → 队伍（构造时确定；load_snapshot 可按快照重建）
+# Seat order, mode and side -> team. Fixed at construction; load_snapshot may rebuild them.
 var sides: Array[String] = ["player", "opponent"]
 var mode: String = "1v1"
 enum TrainingOpponent { MOVE_ONLY, FIGHT, STATIONARY }
 var training_mode := false
 var training_opponent := TrainingOpponent.MOVE_ONLY
 var side_teams: Dictionary = {}     # side -> "A" | "B"
-# 构造时 match 的校验问题（空 = 无问题）；回落处理见 _setup_match。
+# Problems found while validating the match (empty = none). See _setup_match for the fallbacks.
 var match_issues: Array[String] = []
-# 为 false 时 match 校验问题只记入 match_issues、不 push_error / push_warning（测试非法输入用）。
+# When false, match problems are only collected in match_issues and not logged (for tests with invalid input).
 static var report_match_issues: bool = true
-# v6 席位加成（契约 v6 第 3 节）：side -> {start_stage: int, stat_mult: {hp, attack, defense}}（已校验 / 夹取）。
-# 只含 match.seats 中显式给出加成的席位；缺省为空 = 旧行为。只在构造时生效（结果数值进入单位与快照）。
+# Validated seat bonuses: side -> {start_stage: int, stat_mult: {hp, attack, defense}}. Only seats that
+# declare a bonus appear. Applied once at construction; the resulting numbers live in the units and snapshots.
 var seat_bonus: Dictionary = {}
-# 伙伴牌开关（match.partner_cards，缺省 true）。冒险模式的合作挑战关掉：两名训练家已经互相支援，
-# 场上每人只留一只主战，不再召后备助战。随快照下发，客户端镜像补常驻牌时按它跳过伙伴牌。
+# Whether partner cards are dealt (match.partner_cards). Co-op challenges turn them off because the two trainers
+# already support each other. Sent in snapshots so a mirror also skips the partner card.
 var partner_cards_enabled: bool = true
-# 席位加成数值倍率的允许范围。
+# Allowed range of a seat stat multiplier.
 const SEAT_STAT_MULT_MIN := 1.0
 const SEAT_STAT_MULT_MAX := 1.25
 const SEAT_STAT_KEYS: Array[String] = ["hp", "attack", "defense"]
-# 随机流（N2：隐藏信息不可由公开量推算）：
-# - rng：公开流，只用于伤害浮动、单位 AI 决策层走位与木桶刷新 / 奖励，其输出体现在公开快照 / 事件里。
-# - draw_rng[side]：每方独立的抽牌流，输出只决定该方手牌内容，不影响任何公开随机数。
-# 三条流的种子都在构造时确定，且都不进入快照。
+# Random streams are split so hidden information cannot be derived from public values:
+# - rng: public. Damage variance, unit AI positioning, barrel spawns and rewards; its output is visible to all.
+# - draw_rng[side]: one per side. Only decides that side's hand and never affects a public roll.
+# Seeds are fixed at construction and never written to snapshots.
 var rng := RandomNumberGenerator.new()
 var draw_rng: Dictionary = {}       # side -> RandomNumberGenerator
-var rules                           # CardRules：精灵球、手牌、绝招蓄力
+var rules  # CardRules: pokeballs, hands and signature charge
 var tick_rate: int = 30
 var tick_delta: float = 1.0 / 30.0
 var tick: int = 0
 var elapsed: float = 0.0
 var units: Dictionary = {}          # unit_id -> BattleUnit
-var teams: Dictionary = {}          # side -> Array[String]（roster 顺序）
-var active: Dictionary = {}         # side -> unit_id，无在场单位为 ""
-var partner: Dictionary = {}        # side -> 助战伙伴 unit_id 或 ""
-# 双人冒险决胜战的支援（docs/coop_duel_adventure.md）：match 席位的 guests 为失败方的宝可梦，作为"客串助战"建在本席位，
-# 只能由支援方经 play_support 召为伙伴；不在 teams 中（不能换上场、不计胜负与超时比分）。
-# support[side] = {pokeballs, progress}：支援方自己的精灵球（自然回复与上限同 resources.pokeballs），不花本席位的球。
-var guests: Dictionary = {}         # side -> Array[String] 客串单位 id
+var teams: Dictionary = {}  # side -> Array[String], roster order
+var active: Dictionary = {}  # side -> unit_id, "" when nobody is on the field
+var partner: Dictionary = {}  # side -> partner unit_id or ""
+# Support in a co-op decider duel. `guests` are the losing trainer's creatures, created on this side as guest units.
+# Only the supporting trainer can call them in, through play_support. They are not in `teams`, so they cannot be
+# swapped in and do not count towards winning or the timeout score.
+# support[side] = {pokeballs, progress} is the supporter's own pool, with the same regeneration and cap as
+# resources.pokeballs; it never spends this side's pokeballs.
+var guests: Dictionary = {}  # side -> Array[String] of guest unit ids
 var support: Dictionary = {}        # side -> {pokeballs: int, progress: float}
 var terrain: String = "neutral"
 var terrain_time_left: float = 0.0
-# Dictionary: id, move_id, owner_id, side, position, velocity, travel_left（+ 内部 target_id、ended）
+# Dictionary: id, move_id, owner_id, side, position, velocity, travel_left (plus internal target_id, ended)
 var projectiles: Array = []
 var _scatter_hits: Dictionary = {}
 const SCATTER_DAMAGE := [1.45, 0.82, 0.58, 0.45, 0.40]
@@ -104,22 +105,24 @@ var bubble_bursts: Array = []       # Pending shots from Bubble Beam and other t
 var telegraphs: Array = []
 # Dictionary: id, position, hp, max_hp, state("warning"|"landed"), time_left
 var barrels: Array = []
-# v7 个性持续区域（非碰撞体）：id, def_id, owner, side, position, radius, time_left, interval, tick_left, affects(enemy|ally),
-# vfx, follow, power, type, dot_pct, status, status_duration, heal_pct, move_id, rule_id, partner。由 identity 维护。
+# Lasting identity areas (not solid), maintained by `identity`: id, def_id, owner, side, position, radius,
+# time_left, interval, tick_left, affects(enemy|ally), vfx, follow, power, type, dot_pct, status, status_duration,
+# heal_pct, move_id, rule_id, partner.
 var zones: Array = []
 var battle_clashes: Array = []
-var ultimate_effects: Array = []       # 持续大招及引导招式；每 tick 确定性推进
-var field_zones: Array = []            # 技能生成的局部场地（不参与碰撞）
+var ultimate_effects: Array = []  # Lasting ultimates and channelled moves, advanced deterministically every tick
+var field_zones: Array = []  # Local fields created by moves (not solid)
 var identity                        # IdentityRules
 var is_over: bool = false
-# 1v1：获胜席位（player / opponent / draw）；2v2：等于 winner_team
+# 1v1: the winning side (player / opponent / draw). Team modes: same as winner_team.
 var winner: String = ""
-var winner_team: String = ""        # "A" | "B" | "draw"，未结束为 ""
+var winner_team: String = ""  # "A" | "B" | "draw", "" while the battle runs
 var end_reason: String = ""
-# 剧情战（story_stand.gd）：只由冒险裁判挂上；null = 普通对战。story_view 是给画面看的那份（镜像从快照读）。
+# Story battle rules (story_stand.gd), attached only by the adventure referee; null in ordinary battles.
+# story_view is the copy for presentation, which a mirror fills from the snapshot.
 var story = null
 var story_view: Dictionary = {}
-# 道馆馆主战的场地规则（gym_rules.gd）；其他对战恒为 null。镜像端只收 gym_view 来画。
+# Field rules of gym leader battles (gym_rules.gd), null elsewhere. A mirror only receives gym_view.
 var gym = null
 var gym_view: Dictionary = {}
 
@@ -134,17 +137,16 @@ var _unit_ai
 var _tactics: Dictionary = {}           # side -> TacticsAI
 var _tactics_enabled: Dictionary = {}   # side -> bool
 var _tactics_profile: Dictionary = {}   # side -> profile id
-var _prev_positions: Dictionary = {}    # unit_id -> 上一 tick 结束时的位置
+var _prev_positions: Dictionary = {}  # unit_id -> position at the end of the previous tick
 
 
-# draw_seeds：可选 {side: int}。服务端应为每个席位传入独立的 64 位密码学随机种子；缺省的席位用主种子派生
-#（单人 / 测试，保持确定性）。所有种子都经 SHA-256 加域分隔标签派生：已知公开流种子推不出主种子，
-# 也就推不出抽牌流种子。
-# p_match：空 = 旧版 1v1（席位 player / opponent，阵容取 config.teams）。否则
-#   {"mode": "1v1" | "2v2", "seats": [{"side", "team", "roster": [creature id ×3]}, …]}；
-# 缺少的席位用 default_roster（config.room_rosters → config.teams）补齐。
-# v6：seats[i] 可选 start_stage（登场阶段，夹到 [1, 该单位 max_stage]，按该阶段满血）与
-#   stat_mult {hp, attack, defense}（阶段倍率之后再乘，各项夹 [1.0, 1.25]），见 _parse_seat_bonus。
+# draw_seeds: optional {side: int}. A server must pass an independent, cryptographically random 64-bit seed for each
+# side. Missing sides derive theirs from rng_seed, which keeps solo play and tests deterministic. Every seed goes
+# through SHA-256 with a domain label, so the public stream's seed reveals neither the master nor a draw seed.
+# p_match: empty means the default 1v1 with rosters from config.teams. Otherwise
+# {"mode": "1v1" | "2v2" | "2v1", "seats": [{"side", "team", "roster": [creature id x3]}, ...]}
+# where missing seats use default_roster. A seat may add start_stage (clamped to [1, max_stage], enters at full HP)
+# and stat_mult {hp, attack, defense} (applied after the stage multiplier); see _parse_seat_bonus.
 func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_match: Dictionary = {}) -> void:
 	config = p_config if p_config != null else BattleConfig.load_default()
 	var rosters := _setup_match(p_match)
@@ -172,7 +174,7 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 	for side in sides:
 		_tactics[side] = TacticsAI.new(side)
 		_tactics_profile[side] = "default"
-		# 旧版 1v1：player 关、opponent 按 tactics.opponent_enabled；2v2 默认全关，由调用方 set_tactics 开启
+		# In 1v1 only the opponent may default to on. Team modes start with all off; callers use set_tactics.
 		_tactics_enabled[side] = false
 	if mode == "1v1":
 		_tactics_enabled["opponent"] = bool(config.section("tactics").get("opponent_enabled", true))
@@ -203,13 +205,13 @@ func _init(p_config = null, rng_seed: int = 1, draw_seeds: Dictionary = {}, p_ma
 		if first != "":
 			_send_in(side, first)
 	rules.deal_start_hands(self)
-	# 开局就有一方无可用单位时直接结算
+	# Settle at once if a side starts without a usable unit.
 	_check_end()
 
 
-# 解析 match：确定 mode / sides / side_teams，返回 side -> creature id 数组。
-# 非法输入记入 match_issues 并按缺省处理：模式未知 → 1v1；席位 / 队伍非法 → 忽略或按规范队伍；
-# 未知 creature id 跳过；阵容为空或全部未知（含缺少该席位）→ 回落 default_roster，不产生空席位。
+# Sets mode, sides and side_teams from the match and returns side -> array of creature ids.
+# Invalid input is recorded in match_issues and falls back: unknown mode -> 1v1; bad seat or team -> ignored or the
+# canonical team; unknown creature ids -> skipped; an empty or missing roster -> default_roster, never an empty seat.
 func _setup_match(p_match: Dictionary) -> Dictionary:
 	var rosters := {}
 	if p_match.is_empty():
@@ -266,10 +268,11 @@ func _setup_match(p_match: Dictionary) -> Dictionary:
 	return rosters
 
 
-# 解析席位加成（契约 v6 第 3 节）。返回空 = 无加成（两项都缺省 / 全部非法）。
-# start_stage：整数 ≥ 1（JSON 往返的整值 float 也接受）；非数值忽略、< 1 夹到 1，均记 match_issues；
-#   超过单位 max_stage 的在 _apply_seat_bonus 中逐单位夹取（不算问题）。
-# stat_mult：{hp, attack, defense} 任意子集；非数值 / NaN 忽略（按 1.0）、超出 [1.0, 1.25] 夹取、未知键忽略，均记 match_issues。
+# Parses a seat bonus; empty result = no bonus. Every correction below is recorded in match_issues.
+# start_stage: integer >= 1 (whole floats from JSON are accepted); non-numbers are ignored, values below 1 become 1.
+# Values above a unit's max_stage are clamped per unit in _apply_seat_bonus and are not a problem.
+# stat_mult: any subset of {hp, attack, defense}; non-numbers and NaN count as 1.0, values are clamped to the allowed
+# range and unknown keys are ignored.
 func _parse_seat_bonus(seat: Dictionary, side: String) -> Dictionary:
 	if not seat.has("start_stage") and not seat.has("stat_mult"):
 		return {}
@@ -308,7 +311,7 @@ func _parse_seat_bonus(seat: Dictionary, side: String) -> Dictionary:
 	return {"start_stage": start_stage, "stat_mult": mult}
 
 
-# 对刚 setup 的单位应用席位加成：设置数值倍率，按 start_stage（夹到该单位 max_stage）重算阶段属性 / 招式 / 体型，满血登场。
+# Applies a seat bonus to a freshly set up unit, recomputes its stage stats, moves and size, and fills its HP.
 func _apply_seat_bonus(u, creature: Dictionary, bonus: Dictionary) -> void:
 	var sm: Dictionary = bonus.get("stat_mult", {})
 	u.bonus_hp_mult = float(sm.get("hp", 1.0))
@@ -318,7 +321,7 @@ func _apply_seat_bonus(u, creature: Dictionary, bonus: Dictionary) -> void:
 	u.hp = u.max_hp
 
 
-# 过滤出配置中存在的 creature id（未知的记入 match_issues）。
+# Keeps only creature ids that exist in the config; unknown ones go to match_issues.
 func _known_creatures(src: Array, where: String) -> Array:
 	var out: Array = []
 	for cid in src:
@@ -329,7 +332,7 @@ func _known_creatures(src: Array, where: String) -> Array:
 	return out
 
 
-# 记录 match 校验问题；report_match_issues 为 true（缺省）时同时 push_error / push_warning。
+# Records a match problem and also logs it unless report_match_issues is off.
 func _match_issue(msg: String, is_error: bool) -> void:
 	match_issues.append(msg)
 	if not report_match_issues:
@@ -340,7 +343,7 @@ func _match_issue(msg: String, is_error: bool) -> void:
 		push_warning("BattleSim: " + msg)
 
 
-# 某模式的席位顺序。
+# Seat order of a mode.
 static func canonical_sides(p_mode: String) -> Array[String]:
 	if p_mode == "2v2":
 		return SIDES_2V2.duplicate()
@@ -349,12 +352,12 @@ static func canonical_sides(p_mode: String) -> Array[String]:
 	return SIDES.duplicate()
 
 
-# 多席位（2v2 / 2v1）：按队伍结算、按队伍附加事件字段。
+# More than one seat per team (2v2 / 2v1): results are per team and events carry a team field.
 func is_team_mode() -> bool:
 	return mode != "1v1"
 
 
-# 席位所属队伍：player / a1 / a2 → A，opponent / b1 / b2 → B。
+# Team of a seat: player / a1 / a2 -> A, opponent / b1 / b2 -> B.
 static func canonical_team(side: String) -> String:
 	match side:
 		"player", "a1", "a2":
@@ -364,7 +367,7 @@ static func canonical_team(side: String) -> String:
 	return ""
 
 
-# 席位的缺省阵容：config.room_rosters[mode][side] → 1v1 取 config.teams[side]；2v2 取同队 1v1 席位的 teams。
+# Default roster of a seat: config.room_rosters[mode][side], else config.teams of the 1v1 side on the same team.
 static func default_roster(cfg, p_mode: String, side: String) -> Array:
 	var rr: Variant = cfg.section("room_rosters").get(p_mode, {})
 	if rr is Dictionary and (rr as Dictionary).get(side, []) is Array and not ((rr as Dictionary).get(side, []) as Array).is_empty():
@@ -376,7 +379,7 @@ static func default_roster(cfg, p_mode: String, side: String) -> Array:
 	return (ids as Array).duplicate() if ids is Array else []
 
 
-# 按 default_roster 组装的完整 match（服务端 / 测试便捷构造）。
+# A complete match built from default rosters, for the server and tests.
 static func default_match(cfg, p_mode: String) -> Dictionary:
 	var seats: Array = []
 	for side in canonical_sides(p_mode):
@@ -384,17 +387,17 @@ static func default_match(cfg, p_mode: String) -> Dictionary:
 	return {"mode": p_mode, "seats": seats}
 
 
-# 阶段体型缺省表（config.body_scale.stage_defaults）。
+# Default size per evolution stage (config.body_scale.stage_defaults).
 func _scale_defaults() -> Dictionary:
 	var sd: Variant = config.section("body_scale").get("stage_defaults", {})
 	return sd as Dictionary if sd is Dictionary else {}
 
 
-# 合作剧情（契约 v5 1.8）：两名真人 a1 / a2（A 队）对两名 AI b1 / b2（B 队），复用 2v2 match。
-# stage_def 为 data/npc_stages.json 的关卡条目：coop_enemy_teams = [[3 个 family], [3 个 family]]、
-# coop_profiles = [b1 画像, b2 画像]（缺省取关卡 tactics_profile，再缺省 "default"）。team_a1 / team_a2 为真人队伍
-#（服务端校验后的 family id）。返回 {match, profiles: {b1, b2}, tactics: {a1: false, a2: false, b1: true, b2: true}, issues}；
-# coop_enemy_teams 缺失 / 不合法时 b 席位不写入 match（由 BattleSim 回落 default_roster 并记入 match_issues），并在 issues 说明。
+# Co-op story battle: humans a1 / a2 (team A) against AI b1 / b2 (team B), played as a 2v2 match.
+# stage_def is an entry of data/npc_stages.json: coop_enemy_teams = two rosters of 3 families, coop_profiles = the
+# b1 and b2 profiles (default: the stage's tactics_profile, then "default"). team_a1 / team_a2 are family ids the
+# server has already validated. Returns {match, profiles: {b1, b2}, tactics: {side: bool}, issues}.
+# Without valid coop_enemy_teams the b seats are left out, so BattleSim falls back to default_roster, and issues says so.
 static func coop_match(stage_def: Dictionary, team_a1: Array, team_a2: Array) -> Dictionary:
 	var issues: Array[String] = []
 	var sid := String(stage_def.get("id", "?"))
@@ -428,7 +431,8 @@ static func coop_match(stage_def: Dictionary, team_a1: Array, team_a2: Array) ->
 	}
 
 
-# 按 coop_match 的结果设置战术 AI：b1 / b2 开（各自画像），a1 / a2 关（真人出牌）。单位 AI 对所有在场单位照常运行。
+# Applies the tactics settings of a coop_match result: AI trainers on b1 / b2, humans on a1 / a2.
+# Unit AI still runs for every unit on the field.
 func apply_coop(coop: Dictionary) -> void:
 	var tactics: Dictionary = coop.get("tactics", {}) if coop.get("tactics", {}) is Dictionary else {}
 	var profiles: Dictionary = coop.get("profiles", {}) if coop.get("profiles", {}) is Dictionary else {}
@@ -436,7 +440,7 @@ func apply_coop(coop: Dictionary) -> void:
 		set_tactics(side, bool(tactics.get(side, false)), String(profiles.get(side, "default")))
 
 
-# SHA-256("creature-arena/rng/v1" | label | seed 的 8 字节小端) 取前 8 字节作为 64 位种子。
+# 64-bit seed: first 8 bytes of SHA-256("creature-arena/rng/v1|" + label + "|" + seed as 8 little-endian bytes).
 static func derive_seed(seed_value: int, label: String) -> int:
 	var buf := PackedByteArray()
 	buf.append_array(("creature-arena/rng/v1|%s|" % label).to_utf8_buffer())
@@ -451,8 +455,9 @@ static func derive_seed(seed_value: int, label: String) -> int:
 	return digest.decode_s64(0)
 
 
-# 状态指纹（合作本地对局校验，docs/coop_local_lanes.md）：对胜负有影响的公开与隐藏状态逐位编码后取 SHA-256 前 16 位 hex。
-# 只读，不改变任何状态；同一构造参数与同一输入序列在任何平台上应得到相同结果。
+# Read-only fingerprint used to verify local co-op matches: public and hidden state that affects the result, encoded
+# bit for bit, first 16 hex digits of its SHA-256. The same constructor arguments and inputs must give the same
+# value on every platform.
 func state_hash() -> String:
 	var parts: Array = [tick, is_over, winner, terrain, terrain_time_left, rng.state, _barrel_timer]
 	for side in draw_rng:
@@ -483,9 +488,9 @@ func state_hash() -> String:
 	return ctx.finish().hex_encode().substr(0, 16)
 
 
-# ---------------------------------------------------------------- 决胜战支援
+# ---------------------------------------------------------------- decider support
 
-# match 席位的 guests（creature id 数组，最多 3 个，未知 id 跳过）→ 本席位的客串单位与支援精灵球
+# Builds this side's guest units and support pool from match seat `guests` (at most 3 creature ids, unknown skipped).
 func _setup_guests(p_match: Dictionary) -> void:
 	var seats: Variant = p_match.get("seats", [])
 	if not seats is Array:
@@ -539,8 +544,10 @@ func _tick_support() -> void:
 			_emit("support_pokeballs_changed", {"side": side, "pokeballs": int(st["pokeballs"])})
 
 
-# 支援能否生效：kind = "shield"（护盾给本席位主战，花费同护盾卡）或 "partner"（召一只客串单位为伙伴，花费 / 时长同伙伴卡）。
-# 返回 {ok, reason}；reason 依次为：no_support / battle_over / bad_kind / no_target / not_guest / partner_active / fainted / on_field / cooldown / insufficient_pokeballs
+# Whether support can act now. kind is "shield" (shields this side's active unit) or "partner" (calls in a guest);
+# cost and duration match the card of the same name. Returns {ok, reason}; reasons are checked in this order:
+# no_support / battle_over / bad_kind / no_target / not_guest / partner_active / fainted / on_field / cooldown /
+# insufficient_pokeballs
 func can_support(side: String, kind: String, unit_id: String = "") -> Dictionary:
 	if not support.has(side):
 		return {"ok": false, "reason": "no_support"}
@@ -568,7 +575,8 @@ func can_support(side: String, kind: String, unit_id: String = "") -> Dictionary
 	return {"ok": true, "reason": ""}
 
 
-# 支援生效（确定性：服务端重放与客户端本地在同一 tick 调用得到相同结果；不能生效时什么都不改，发 support_failed）
+# Uses support. Called on the same tick by the server replay and the client, so it must be deterministic. When it
+# cannot act it changes nothing and emits support_failed.
 func play_support(side: String, kind: String, unit_id: String = "") -> bool:
 	var check := can_support(side, kind, unit_id)
 	if not bool(check["ok"]):
@@ -584,7 +592,7 @@ func play_support(side: String, kind: String, unit_id: String = "") -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- 时间推进
+# ---------------------------------------------------------------- time
 
 func advance(delta: float) -> void:
 	if delta <= 0.0:
@@ -596,7 +604,7 @@ func advance(delta: float) -> void:
 		_accumulator -= tick_delta
 		steps += 1
 	if _accumulator >= tick_delta:
-		# 超过追帧上限：丢弃积压时间
+		# Catch-up limit reached: drop the backlog.
 		_accumulator = 0.0
 
 
@@ -606,7 +614,7 @@ func step() -> void:
 	tick += 1
 	elapsed += tick_delta
 	if story != null and story.frozen():
-		# 对手正在退场：战场停住，只推进剧情。
+		# The opponent is leaving the stage: freeze the field and advance only the story.
 		story.tick(self)
 		_update_velocities()
 		return
@@ -651,7 +659,7 @@ func drain_events() -> Array:
 	return out
 
 
-# ---------------------------------------------------------------- 查询
+# ---------------------------------------------------------------- queries
 
 func get_active_unit(side: String):
 	var uid: String = String(active.get(side, ""))
@@ -667,7 +675,7 @@ func get_partner_unit(side: String):
 	return units.get(uid)
 
 
-# 本方在场单位：主战（若在场）+ 助战伙伴（若有）。
+# This side's units on the field: the active unit, then its partner.
 func get_on_field_units(side: String) -> Array:
 	var out: Array = []
 	var a = get_active_unit(side)
@@ -679,7 +687,7 @@ func get_on_field_units(side: String) -> Array:
 	return out
 
 
-# 全部在场单位，按 sides 顺序逐席位：主战、伙伴（1v1：player 主战、player 伙伴、opponent 主战、opponent 伙伴）。
+# Every unit on the field in `sides` order; within a side the active unit comes before the partner.
 func all_on_field_units() -> Array:
 	var out: Array = []
 	for side in sides:
@@ -687,7 +695,7 @@ func all_on_field_units() -> Array:
 	return out
 
 
-# 敌队所有席位的在场单位（按 sides 顺序）。
+# On-field units of all enemy sides, in `sides` order.
 func enemy_on_field_units(side: String) -> Array:
 	var out: Array = []
 	for s in enemy_sides(side):
@@ -695,7 +703,7 @@ func enemy_on_field_units(side: String) -> Array:
 	return out
 
 
-# 同队在场单位：本席位在前，其后是队友席位（按 sides 顺序）。
+# On-field units of the same team: this side first, then teammates in `sides` order.
 func allied_on_field_units(side: String) -> Array:
 	var out: Array = get_on_field_units(side)
 	for s in teammates(side):
@@ -703,7 +711,7 @@ func allied_on_field_units(side: String) -> Array:
 	return out
 
 
-# 某席位可被攻击的敌方在场单位（敌队主战与伙伴，排除入场保护）。
+# Enemy units on the field that can be attacked, i.e. not under entry protection.
 func targetable_enemies(side: String) -> Array:
 	var out: Array = []
 	for u in enemy_on_field_units(side):
@@ -712,7 +720,8 @@ func targetable_enemies(side: String) -> Array:
 	return out
 
 
-# 战术 AI 参照的"主要敌人"：1v1 为对方主战（可能为 null）；2v2 为离 from 最近的存活在场敌方主战。
+# The enemy that tactics AI reasons about. 1v1: the opponent's active unit (may be null); team modes: the nearest
+# living enemy active unit on the field.
 func primary_enemy(side: String, from: Vector2):
 	if not is_team_mode():
 		return get_active_unit(other_side(side))
@@ -726,13 +735,13 @@ func primary_enemy(side: String, from: Vector2):
 	return best
 
 
-# ---------------------------------------------------------------- 席位与队伍
+# ---------------------------------------------------------------- sides and teams
 
 func team_of(side: String) -> String:
 	return String(side_teams.get(side, ""))
 
 
-# 同队其他席位（不含自己）。
+# Other sides on the same team.
 func teammates(side: String) -> Array:
 	var out: Array = []
 	var team := team_of(side)
@@ -742,7 +751,7 @@ func teammates(side: String) -> Array:
 	return out
 
 
-# 敌队席位。
+# Sides of the enemy team.
 func enemy_sides(side: String) -> Array:
 	var out: Array = []
 	var team := team_of(side)
@@ -765,7 +774,7 @@ func same_team(a: String, b: String) -> bool:
 	return ta != "" and ta == team_of(b)
 
 
-# 本队当前的助战伙伴 unit id（每队最多 1 只），没有为 ""。
+# Id of the team's current partner (at most one per team), or "".
 func partner_of_team(team: String) -> String:
 	for s in team_sides(team):
 		var pid := String(partner.get(s, ""))
@@ -781,12 +790,12 @@ func team_has_alive(team: String) -> bool:
 	return false
 
 
-# 席位的前进方向：A 队（画面下方）朝上，B 队朝下。
+# Forward direction: team A is at the bottom of the screen and faces up, team B faces down.
 func _forward(side: String) -> Vector2:
 	return Vector2.UP if team_of(side) == "A" else Vector2.DOWN
 
 
-# 本方可换上的后备：非在场且处于 benched（存活）的单位，按 roster 顺序（助战伙伴在场，不算后备）。
+# Units that can be swapped in: living and benched, in roster order. A partner is on the field, so it does not count.
 func get_bench_units(side: String) -> Array:
 	var out: Array = []
 	var roster: Array = teams.get(side, [])
@@ -799,7 +808,7 @@ func get_bench_units(side: String) -> Array:
 	return out
 
 
-# 可被伙伴牌指定的队员 id：本席位存活 benched、不在召回冷却中；本队（任一席位）已有伙伴时为空。
+# Ids a partner card may target: this side's living benched units off recall cooldown. Empty while the team has a partner.
 func get_partner_targets(side: String) -> Array:
 	var out: Array = []
 	if partner_of_team(team_of(side)) != "":
@@ -810,14 +819,15 @@ func get_partner_targets(side: String) -> Array:
 	return out
 
 
-# 1v1：对方席位。2v2：对位的敌方席位（a1↔b1、a2↔b2），只供 HUD 等需要单一对手的旧调用方使用。
+# 1v1: the other side. Team modes: the facing enemy side (a1-b1, a2-b2), for callers such as the HUD that need one
+# opponent.
 func other_side(side: String) -> String:
 	if is_team_mode():
 		match side:
 			"a1":
 				return "b1"
 			"a2":
-				# 2v1 只有一个敌方席位
+				# 2v1 has a single enemy side.
 				return "b2" if sides.has("b2") else "b1"
 			"b1":
 				return "a1"
@@ -836,7 +846,7 @@ func terrain_speed_multiplier() -> float:
 	return float(config.terrain(terrain).get("speed_multiplier", 1.0))
 
 
-# 不带目标的 swap 将换上的单位 id（HUD 预告用）；无可换时返回 ""。
+# Unit id an untargeted swap would bring in (HUD preview), or "".
 func get_swap_target(side: String) -> String:
 	return pick_swap_target(side, "")
 
@@ -856,14 +866,14 @@ func find_barrel(barrel_id: String) -> Dictionary:
 	return {}
 
 
-# 战术 AI 开关（旧接口，保留为 set_tactics 的别名，不改 profile）：1v1 默认 player 关、opponent 按
-# tactics.opponent_enabled；2v2 默认全关；联网房间由调用方关闭所有玩家席位。
+# Turns tactics AI on or off without changing its profile.
 func set_tactics_enabled(side: String, enabled: bool) -> void:
 	if sides.has(side):
 		_tactics_enabled[side] = enabled
 
 
-# 战术 AI 开关 + 出牌画像（config.tactics_profiles 的 id；未知 id 回退 default 并告警）。
+# Turns tactics AI on or off and picks its play profile (an id in config.tactics_profiles; unknown ids warn and use
+# "default").
 func set_tactics(side: String, enabled: bool, profile_id: String = "default") -> void:
 	if not sides.has(side):
 		push_error("BattleSim.set_tactics: unknown side '%s'" % side)
@@ -885,17 +895,19 @@ func tactics_profile(side: String) -> String:
 	return String(_tactics_profile.get(side, "default"))
 
 
-# ---------------------------------------------------------------- 状态效果与有效属性（v5 框架）
-# 状态定义（config.statuses.<id>）：
-#   stat（attack / defense / speed / crit_stage / 空）+ mult（每层倍率）或 stage_delta（每层能力阶段）、
-#   duration（招式未给时长时的缺省）、max_stacks（缺省 1）、refresh（refresh_duration 缺省 | add_stack | ignore）、
-#   clear_on（缺省 ["swap", "faint"]；倒地总是清除）、control（paralysis | sleep | stun）、priority（控制互斥时的覆盖优先级）、
-#   dot_pct / heal_pct（每秒最大 HP 比例 × 层数）、protect（短时屏障：免疫直接伤害与敌方新状态）、
-#   immune_tag + immune_duration（自然结束 / 被唤醒 / 被覆盖后的同类免疫窗口）、crit_immune（免暴击）、taunt、
-#   immune_types（属性免疫：主 / 副属性在列表中的单位不会被施加，如寄生种子对草属性无效）。
-# 旧键（attack_mult / defense_mult / speed_mult / damage_taken_mult / heal_pct_per_second / damage_pct_per_second）继续有效。
+# ---------------------------------------------------------------- statuses and effective stats
+# Status definition (config.statuses.<id>):
+# stat (attack / defense / speed / crit_stage) + mult (per stack) or stage_delta (stat stages per stack),
+# duration (used when the move gives none), max_stacks (default 1),
+# refresh (refresh_duration by default | add_stack | ignore), clear_on (default ["swap", "faint"]; faint always clears),
+# control (paralysis | sleep | stun), priority (which control wins, as only one can be active),
+# dot_pct / heal_pct (fraction of max HP per second, per stack), protect (blocks direct damage and enemy statuses),
+# immune_tag + immune_duration (immunity window after it ends, is woken or is replaced), crit_immune, taunt,
+# immune_types (units with one of these types cannot receive it, e.g. leech seed on grass).
+# The older keys attack_mult / defense_mult / speed_mult / damage_taken_mult / heal_pct_per_second /
+# damage_pct_per_second still work.
 
-# 兼容旧接口：key 为 attack_mult / defense_mult / speed_mult / damage_taken_mult。
+# key is attack_mult / defense_mult / speed_mult / damage_taken_mult.
 func status_mult(u, key: String) -> float:
 	match key:
 		"attack_mult":
@@ -913,7 +925,8 @@ func status_mult(u, key: String) -> float:
 	return m
 
 
-# 某能力（attack / defense / speed）的状态总倍率：旧键倍率 × v5 mult^层数 × 能力阶段倍率（阶段合计夹在 ±stat_stage_max）。
+# Combined status multiplier of attack / defense / speed: older keys x mult^stacks x stat stages (sum clamped to
+# +-stat_stage_max).
 func stat_mult(u, stat: String) -> float:
 	var m := 1.0
 	var stage := 0
@@ -934,7 +947,7 @@ func stat_mult(u, stat: String) -> float:
 	return m
 
 
-# 能力阶段 → 倍率：+n 为 1 + step × n，−n 为 1 / (1 + step × n)（step 按能力取 combat.stat_stage_step）。
+# Stat stage -> multiplier: +n gives 1 + step x n, -n gives 1 / (1 + step x n); step is per stat.
 func stage_multiplier(stat: String, stage: int) -> float:
 	var cap := maxi(0, config.get_int("combat", "stat_stage_max", 6))
 	var st := clampi(stage, -cap, cap)
@@ -961,7 +974,7 @@ func _move_offense(u, move: Dictionary) -> float:
 	return effective_defense(u) if String(move.get("damage_stat", "")) == "defense" else effective_attack(u)
 
 
-# 移动速度：基础 × 状态 × 地形。
+# Movement speed: base x status x terrain.
 func effective_speed(u) -> float:
 	return u.speed * config.get_float("sim", "movement_speed_multiplier", 1.0) * stat_mult(u, "speed") * terrain_speed_multiplier() * UltimatePatterns.speed_mult(self, u)
 
@@ -974,7 +987,7 @@ func is_taunting(u) -> bool:
 	return _has_flag(u, "taunt")
 
 
-# 保护屏障中（protect 状态）：免疫直接伤害与敌方新状态。
+# Under a protect status: immune to direct damage and new enemy statuses.
 func is_protected(u) -> bool:
 	return _has_flag(u, "protect")
 
@@ -990,7 +1003,7 @@ func _has_flag(u, key: String) -> bool:
 	return false
 
 
-# 当前控制状态 id（paralysis / sleep / stun 类，同时最多一个），没有为 ""。
+# Id of the current control status (at most one at a time), or "".
 func control_status(u) -> String:
 	for sid in u.statuses:
 		if float(u.statuses[sid]) > TIME_EPSILON and String(config.status_def(String(sid)).get("control", "")) != "":
@@ -1003,13 +1016,13 @@ func control_kind(u) -> String:
 	return "" if sid == "" else String(config.status_def(sid).get("control", ""))
 
 
-# 不能行动：睡眠 / 眩晕中，或麻痹的短停中（单位 AI 原地不动、不出手；正在施放的绝招不受影响）。
+# Cannot act: asleep, stunned or in a paralysis stop. A signature that is already channelling is not affected.
 func is_incapacitated(u) -> bool:
 	var k := control_kind(u)
 	return k == "sleep" or k == "stun" or u.control_stop_left > TIME_EPSILON
 
 
-# 暴击阶段：各状态 stat = crit_stage 的 stage_delta × 层数之和（未夹取）。
+# Sum of crit_stage stage_delta x stacks over all statuses, not clamped.
 func crit_stage(u) -> int:
 	var stage := 0
 	for sid in u.statuses:
@@ -1021,8 +1034,9 @@ func crit_stage(u) -> int:
 	return stage
 
 
-# 本次命中的暴击率：combat.crit.stage_rates[阶段]（阶段 = 攻击方暴击阶段 + 招式 crit_stage，夹在 0..max_stage）；
-# 目标免暴击时为 0。配置缺少 combat.crit 时恒为 0（不消耗随机数）。
+# Crit chance of this hit: combat.crit.stage_rates[stage], where stage = attacker's crit stage + the move's
+# crit_stage, clamped to 0..max_stage. Zero against crit-immune targets, and always zero without combat.crit, in which
+# case no random number is consumed.
 func crit_rate(attacker, target, move_id: String) -> float:
 	var crit: Dictionary = config.section("combat").get("crit", {}) if config.section("combat").get("crit", {}) is Dictionary else {}
 	if crit.is_empty() or attacker == null:
@@ -1037,14 +1051,14 @@ func crit_rate(attacker, target, move_id: String) -> float:
 	return clampf(float(crit.get("base_rate", 0.0)), 0.0, 1.0)
 
 
-# 属性免疫或白雾保护：白雾只防止新施加的负向能力阶级。
+# Type immunity, or mist protection, which only blocks new negative stat stages.
 func status_application_immune(u, status_id: String) -> bool:
 	if u == null:
 		return false
 	var def: Dictionary = config.status_def(status_id)
 	if u.has_status("mist_ward") and int(def.get("stage_delta", 0)) < 0:
 		return true
-	# 配置写错（不是数组）时视为无免疫，不在对战中报错；属性名格式由 test_curated_loadouts_151 校验
+	# A malformed (non-array) value counts as no immunity rather than failing mid-battle.
 	var raw: Variant = def.get("immune_types", [])
 	if not raw is Array:
 		return false
@@ -1052,10 +1066,14 @@ func status_application_immune(u, status_id: String) -> bool:
 	return types.has(u.type) or (u.secondary_type != "" and types.has(u.secondary_type))
 
 
-# 施加状态，返回是否生效。时长 <= 0 时取状态定义的 duration；控制类时长夹到 combat.control_max_duration。
-# 拒绝：未定义 / 属性免疫（immune_types；来自招式时发 status_no_effect）/ 单位已倒地 / 处于同 immune_tag 免疫窗口 / 目标处于保护且来源是敌方 / 已有更高或同等优先级的其他控制 /
-# refresh=ignore 且已持有。refresh_duration：重置时长（层数不变，发 status_applied）；add_stack：层数 +1（到上限后只刷新时长），
-# 层数变化发 status_stacks_changed。睡眠 / 眩晕生效时打断前摇（施放中的绝招不受影响）。
+# Applies a status and returns whether it took effect. duration <= 0 uses the definition's duration; control
+# statuses are capped at combat.control_max_duration.
+# Rejected when: undefined; the unit is type-immune (moves also emit status_no_effect); the unit has fainted; it is in
+# the immunity window of the same immune_tag; it is protected and the source is an enemy; another control of equal or
+# higher priority is active; or refresh=ignore and it already has the status.
+# refresh_duration resets the time and keeps stacks (status_applied); add_stack adds one up to the cap, then only
+# refreshes the time (status_stacks_changed when the count changes). Sleep and stun interrupt a windup but not a
+# signature that is already channelling.
 func apply_status(u, status_id: String, duration: float, source_id: String, move_id: String = "") -> bool:
 	if u == null or not u.is_alive() or status_id == "":
 		return false
@@ -1063,10 +1081,10 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	if def.is_empty():
 		return false
 	if status_application_immune(u, status_id):
-		# 状态本身就是招式主效果（kind status，或 power <= 0 的非个性招式）时发 status_no_effect（画面 / HUD / 音效提示“没有效果”）。
-		# 伤害招式的附带状态、大招脉冲的附带状态、个性伪招式（kind identity，含其区域脉冲）与无 move_id 的施加不发，
-		# 避免以后给烧伤 / 冰冻等加 immune_types 时每次命中都刷屏。属性免疫先于保护判断：保护中的免疫目标同样发。
-		# AI 选目标时也会跳过免疫目标（unit_ai._status_useful）。
+		# Announce "no effect" only when the status is the move's main effect. Side effects of damaging moves,
+		# ultimate pulses, identity pseudo-moves (kind identity, including area pulses) and applications without a move_id
+		# stay silent, otherwise every hit would spam the message. This check comes before protection, so a protected but
+		# immune target still reports it. The AI also skips immune targets (unit_ai._status_useful).
 		if _status_is_main_effect(move_id):
 			_emit("status_no_effect", {"unit_id": u.id, "side": u.side, "status": status_id, "source_id": source_id, "move_id": move_id})
 		return false
@@ -1077,7 +1095,7 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	var control := String(def.get("control", ""))
 	if control != "":
 		dur = minf(dur, maxf(0.1, config.get_float("combat", "control_max_duration", 4.0)))
-	# v7：不可选中状态最长 identity limits.untargetable_max（契约 3.1 temp_stance）
+	# Untargetable statuses are capped by the identity limit untargetable_max.
 	if bool(def.get("untargetable", false)):
 		dur = minf(dur, identity.lim(self, "untargetable_max"))
 	var src = units.get(source_id)
@@ -1096,10 +1114,11 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	var refresh := String(def.get("refresh", "refresh_duration"))
 	if u.has_status(status_id):
 		var n: int = u.stacks_of(status_id)
-		# 控制状态已在身上：不续时（否则交替命中可无限控制，绕过 control_max_duration 与免疫窗口，契约 1.5）
+		# Never extend an active control status; alternating hits could otherwise lock a unit forever and bypass
+		# control_max_duration and the immunity window.
 		if refresh == "ignore" or control != "":
 			return false
-		# 刷新只延长不缩短
+		# A refresh may lengthen the time but never shorten it.
 		u.statuses[status_id] = maxf(dur, float(u.statuses[status_id]))
 		u.status_sources[status_id] = _status_source(src, source_id, move_id)
 		if refresh == "add_stack" and n < max_stacks:
@@ -1125,12 +1144,12 @@ func apply_status(u, status_id: String, duration: float, source_id: String, move
 	_emit("status_applied", {"unit_id": u.id, "side": u.side, "status": status_id, "duration": dur, "source_id": source_id, "stacks": 1, "move_id": move_id})
 	if control == "sleep" or control == "stun":
 		_interrupt(u)
-	# v7：施加方的 status_applied 个性规则（规则自身施加的状态不触发，见 identity._depth）
+	# Fires the source's status_applied identity rules. Statuses applied by rules do not fire them again (identity._depth).
 	identity.on_status_applied(self, src, u, status_id, move_id)
 	return true
 
 
-# 招式的主效果是否就是施加状态：真实招式且 kind 为 status，或 power <= 0（个性伪招式除外）。
+# Whether applying the status is the move's main effect: kind status, or power <= 0, excluding identity pseudo-moves.
 func _status_is_main_effect(move_id: String) -> bool:
 	if move_id == "":
 		return false
@@ -1143,13 +1162,14 @@ func _status_is_main_effect(move_id: String) -> bool:
 	return kind == "status" or float(mv.get("power", 0.0)) <= 0.0
 
 
-# 状态来源记录。by_partner 在施加时定格（伙伴 5 s 后退场，持续效果还会继续结算）：
-# 伙伴施加的持续伤害 × cards.partner.attack_mult、持续治疗 × support_mult，命中抽牌进度 × draw_progress_mult。
+# Source record of a status. by_partner is fixed when applied because the effect can outlast the partner: damage
+# over time from a partner is scaled by cards.partner.attack_mult, healing over time by support_mult and draw progress
+# by draw_progress_mult.
 func _status_source(src, source_id: String, move_id: String) -> Dictionary:
 	return {"source_id": source_id, "move_id": move_id, "by_partner": src != null and bool(src.is_partner)}
 
 
-# 打断进行中的前摇 / 突进（不结算）；施放中的绝招（channeling）与入场不受影响。
+# Cancels a windup or dash without resolving it. A channelling signature and field entry are not affected.
 func _interrupt(u) -> void:
 	_cancel_unit_telegraphs(u, "interrupted", false)
 	if u.state != "attacking":
@@ -1160,8 +1180,9 @@ func _interrupt(u) -> void:
 	set_unit_state(u, "idle", u.target_id)
 
 
-# 移除一个状态并发 status_expired（reason：expired / woke / replaced / swap / faint）。
-# 自然结束、被唤醒、被覆盖时按 immune_tag 开启免疫窗口（immune_duration，控制类缺省 combat.control_immune_seconds）。
+# Removes a status and emits status_expired (reason: expired / woke / replaced / swap / faint). Ending naturally,
+# being woken or being replaced opens the immune_tag window (immune_duration; control statuses default to
+# combat.control_immune_seconds).
 func remove_status(u, status_id: String, reason: String) -> void:
 	if not u.statuses.has(status_id):
 		return
@@ -1206,8 +1227,8 @@ func clear_positive_stages(target) -> bool:
 	return cleared
 
 
-# 离场 / 倒地时清除状态（逐个发 status_expired）。reason = "swap"（换下 / 伙伴退场）只清 clear_on 含 swap 的状态；
-# "faint" 全部清除（含免疫窗口）。
+# Clears statuses when a unit leaves or faints, one status_expired each. "swap" (also a partner leaving) only
+# removes statuses whose clear_on contains swap; "faint" removes everything, including immunity windows.
 func clear_statuses(u, reason: String = "faint") -> void:
 	for sid in u.statuses.keys():
 		var clear_on: Variant = config.status_def(String(sid)).get("clear_on", DEFAULT_CLEAR_ON)
@@ -1218,8 +1239,9 @@ func clear_statuses(u, reason: String = "faint") -> void:
 	u.control_stop_left = 0.0
 
 
-# 持续效果按秒结算到整数 HP（× 层数），再倒计时；到期发 status_expired 并开启免疫窗口。
-# 麻痹按 check_interval 用公开流 sim.rng 判定短停（stop_chance → stop_seconds）。免疫窗口与短停只在在场时倒计时。
+# Settles per-second effects (x stacks) in whole HP, then counts down; expiry emits status_expired and opens the
+# immunity window. Every check_interval, paralysis rolls sim.rng for a short stop (stop_chance -> stop_seconds).
+# Immunity windows and stops only count down while the unit is on the field.
 func _tick_statuses() -> void:
 	for u in all_on_field_units():
 		if not u.status_immune.is_empty():
@@ -1296,8 +1318,9 @@ func take_damage_hp(u, amount: int) -> int:
 	return damage
 
 
-# 持续伤害（如 burn）：damage 事件 move_id 为 ""、带 status 字段、critical 恒为 false；施加者仍可获得抽牌进度
-#（伙伴施加的 × draw_progress_mult，by_partner 取施加时的记录）。保护屏障不挡持续伤害；不唤醒睡眠。
+# Damage over time such as burn. Its damage event has an empty move_id, a status field and critical = false. The
+# source still gains draw progress (scaled by draw_progress_mult for a partner, as recorded when applied).
+# Protection does not block it and it does not wake a sleeper.
 func _status_damage(u, status_id: String, amount: int, source_id: String, by_partner: bool = false) -> int:
 	if is_over or not u.is_targetable():
 		return 0
@@ -1324,7 +1347,7 @@ func _status_damage(u, status_id: String, amount: int, source_id: String, by_par
 	return amount
 
 
-# 治疗（技能 / 地形 / regen）：不超过 max_hp，0 点不发事件。
+# Healing from moves, terrain or regen. Capped at max_hp; emits nothing when 0 HP is restored.
 func heal_unit(u, amount: int, source_id: String, move_id: String, periodic: bool = false) -> int:
 	if u == null or not u.is_alive() or u.has_status("heal_block"):
 		return 0
@@ -1339,7 +1362,7 @@ func heal_unit(u, amount: int, source_id: String, move_id: String, periodic: boo
 	return amount
 
 
-# ---------------------------------------------------------------- 手牌（委托 card_rules）
+# ---------------------------------------------------------------- hand (rules live in card_rules)
 
 func get_side_state(side: String) -> Dictionary:
 	var st: Dictionary = rules.get_side_state(side)
@@ -1359,29 +1382,31 @@ func can_play_card(side: String, card_id: String, target: Dictionary = {}) -> Di
 	return rules.can_play(self, side, card_id, target)
 
 
-# 校验通过才扣球并生效；失败发 card_rejected，状态不变。
+# Spends pokeballs and takes effect only if valid; otherwise emits card_rejected and changes nothing.
 func play_card(side: String, card_id: String, target: Dictionary = {}) -> bool:
 	return rules.play(self, side, card_id, target)
 
 
-# 单位 AI 自动释放专属绝招：与手动同一套校验与结算，card_played.auto=true，失败不发事件。
+# A signature played by the unit AI: same checks and resolution as a manual play, but card_played.auto = true and a
+# failure emits nothing.
 func play_card_auto(side: String, card_id: String, target: Dictionary) -> bool:
 	return rules.play(self, side, card_id, target, true)
 
 
-# 卡牌目标查询（HUD 显示"换上：<名字>"等）：card_id 为手牌实例 id 或卡牌定义 id。
-# 元素 {unit_id, creature_id, stage, name_key, ok, reason}；swap / partner 列出本席位除主战外的全部队员
-#（倒地 reason = "fainted"）；evolve 为主战并附 next_stage / max_stage / next_name_key；shield 为主战；
-# signature 为所属单位并附 move_id。ok / reason 与对该目标 can_play_card 的结果一致：不在手中的 id
-# 每个目标 ok=false、reason=card_not_in_hand；preview=true 时按"假设持有该牌"计算（卡面预览）。
+# Targets of a card, for HUD labels such as "swap in: <name>". card_id is a hand instance id or a card definition id.
+# Each entry is {unit_id, creature_id, stage, name_key, ok, reason}. swap / partner list this side's roster except the
+# active unit (fainted ones with reason "fainted"); evolve gives the active unit plus next_stage / max_stage /
+# next_name_key; shield gives the active unit; signature gives its owner plus move_id.
+# ok / reason match can_play_card for that target, so an id not in hand gives card_not_in_hand for every target.
+# preview = true assumes the card is held.
 func card_targets(side: String, card_id: String, preview: bool = false) -> Array:
 	return rules.card_targets(self, side, card_id, preview)
 
 
-# ---------------------------------------------------------------- 卡牌生效（供 card_rules 调用）
+# ---------------------------------------------------------------- card effects (called by card_rules)
 
-# arg 为空：按 roster 顺序从当前在场的下一个开始找第一个存活后备；
-# arg 为单位 id：必须是本方存活后备（助战伙伴不是后备）。找不到返回 ""。
+# Empty arg: the first living benched unit after the active one in roster order. A unit id: must be a living benched
+# unit of this side (a partner is not benched). Returns "" if there is none.
 func pick_swap_target(side: String, arg: String) -> String:
 	var roster: Array = teams.get(side, [])
 	var cur_id := String(active.get(side, ""))
@@ -1389,7 +1414,7 @@ func pick_swap_target(side: String, arg: String) -> String:
 		if not units.has(arg):
 			return ""
 		var u = units[arg]
-		# 只能换上本席位队员（决胜战的客串单位不在 teams 中，不能换上场）
+		# Only roster members may be swapped in; the guests of a decider duel are not in `teams`.
 		if u.side == side and roster.has(arg) and arg != cur_id and u.state == "benched" and u.is_alive():
 			return arg
 		return ""
@@ -1406,7 +1431,8 @@ func pick_swap_target(side: String, arg: String) -> String:
 	return ""
 
 
-# 换人：换下的单位取消正在施放的绝招、清护盾与 clear_on 含 swap 的状态、回到后备（保留 HP、阶段与绝招蓄力）。
+# Swaps units. The outgoing unit loses its pending signature, shield and swap-cleared statuses, and returns to the
+# bench with its HP, stage and signature charge.
 func swap_in(side: String, in_id: String, forced: bool) -> void:
 	var out_id := String(active.get(side, ""))
 	var out_u = units.get(out_id) if out_id != "" else null
@@ -1426,7 +1452,7 @@ func swap_in(side: String, in_id: String, forced: bool) -> void:
 	_send_in(side, in_id)
 
 
-# 新单位在本方出生点入场，enter_delay 秒内为 entering（不可行动、不可被打）。
+# The unit enters at its side's spawn point and is `entering` for enter_delay seconds: it cannot act or be hit.
 func _send_in(side: String, unit_id: String) -> void:
 	var u = units[unit_id]
 	u.last_direct_hit_tick = -1
@@ -1445,7 +1471,7 @@ func _send_in(side: String, unit_id: String) -> void:
 	set_unit_state(u, "entering", "")
 
 
-# 伙伴入场：本方主战出生点 + 偏移，entering 后独立行动；持续 duration 秒。
+# A partner enters beside its side's spawn point and acts on its own after `entering`, for `duration` seconds.
 func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	var u = units[unit_id]
 	u.last_direct_hit_tick = -1
@@ -1468,8 +1494,9 @@ func summon_partner(side: String, unit_id: String, duration: float) -> void:
 	PartnerSupport.apply(self, u)
 
 
-# 出生点被在场单位占住时（换人发生在本 tick 的 _separate_units 之后），就近找不重叠的位置：
-# 先左右、再后退、再斜向，步长为自身半径，确定性、不用随机流；都找不到就用原出生点交给下一 tick 的安全网。
+# When the spawn point is occupied (a swap can happen after this tick's _separate_units), tries nearby points: sideways,
+# then back, then diagonal, in steps of the unit's own radius. Deterministic and uses no random stream. If all are
+# taken, keeps the original point and lets the next tick separate the units.
 func _free_spawn_point(u, base: Vector2) -> Vector2:
 	if _spawn_clear(u, base):
 		return base
@@ -1492,8 +1519,9 @@ func _spawn_clear(u, pos: Vector2) -> bool:
 	return true
 
 
-# 伙伴退场。reason：timeout / battle_over → 回 benched（保留 HP、清护盾与状态；timeout 进入召回冷却）；
-# fainted → 只解除伙伴身份（单位已倒地）；promoted → 解除身份，随后由调用方换成主战。
+# A partner leaves. timeout / battle_over: back to benched with its HP, without shield or statuses (timeout also
+# starts the recall cooldown). fainted: only ends the partner role. promoted: ends the role, and the caller then makes
+# it the active unit.
 func return_partner(side: String, reason: String) -> void:
 	var pid := String(partner.get(side, ""))
 	if pid == "":
@@ -1536,9 +1564,10 @@ func _tick_partners() -> void:
 			u.partner_cooldown = rest if rest > TIME_EPSILON else 0.0
 
 
-# 进化一阶段（v5）：按新阶段倍率重算属性（相对基础形态），保留已损 HP：
-#   new_hp = clamp(new_max_hp − (old_max_hp − old_hp), 1, new_max_hp)；只对存活单位。
-# 护盾、状态、绝招 CD 不重置；应用技能替换与新体型（半径变大后夹回边界）；手中该单位的专属牌改为新绝招。
+# Evolves one stage. Stats are recomputed from the base form and lost HP is kept:
+# new_hp = clamp(new_max_hp - (old_max_hp - old_hp), 1, new_max_hp); living units only.
+# Shield, statuses and signature cooldown carry over. Moves and body size are replaced (the position is clamped again
+# because the radius may grow), and a held signature card becomes the new signature.
 func evolve_unit(u) -> void:
 	if u.is_final_stage() or not u.is_alive() or u.evolution_lock() > 0:
 		return
@@ -1569,12 +1598,12 @@ func evolve_unit(u) -> void:
 		"form": u.form_id,
 		"identity_key": u.identity_key,
 	})
-	# v7：姿态 / 个性随形态更新（定位不变）；counters 按 keep_on_evolve，之后触发 evolve 规则
+	# Stance and identity follow the new form while the role stays. Counters obey keep_on_evolve, then evolve rules fire.
 	identity.on_evolve(self, u, u.creature_id, prev_key)
 	_process_faints()
 
 
-# 护盾不叠加：再次施加只刷新剩余时间与减伤比例。
+# Shields do not stack: applying one again replaces the remaining time and the reduction.
 func apply_shield(u, duration: float, reduction: float, move_id := "") -> void:
 	u.shield_time_left = duration
 	u.shield_move_id = move_id if duration > TIME_EPSILON else ""
@@ -1601,8 +1630,8 @@ func _clear_shield(u, broken: bool = false) -> void:
 		_emit("shield_expired", {"unit_id": u.id, "side": u.side, "broken": broken, "move_id": move_id})
 
 
-# 地形由技能（moves.*.kind = "field"）触发；by_unit 为施放者 id。max_duration > 0 时持续时间不超过它
-#（伙伴技能触发的地形受 cards.partner.field_max_duration 限制）。
+# Terrain comes from moves of kind "field"; by_unit is the caster. A positive max_duration caps the time (used for
+# partners, through cards.partner.field_max_duration).
 func set_terrain(terrain_id: String, by_side: String, by_unit: String = "", max_duration: float = -1.0) -> void:
 	terrain = terrain_id
 	terrain_time_left = float(config.terrain(terrain_id).get("duration", 0.0))
@@ -1613,7 +1642,8 @@ func set_terrain(terrain_id: String, by_side: String, by_unit: String = "", max_
 	_emit("terrain_changed", {"terrain": terrain, "duration": terrain_time_left, "by_side": by_side, "by_unit": by_unit})
 
 
-# 打出绝招：以目标点确定预警区域（打出瞬间固定），施放者进入 channeling（打断进行中的前摇）。
+# Plays a signature. The warned area is fixed now from the target point, and the caster starts channelling, which
+# cancels any windup in progress.
 func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if bool(mv.get("clear_control_on_cast", false)):
@@ -1687,7 +1717,7 @@ func start_signature(u, move_id: String, point: Vector2) -> Dictionary:
 	return tele
 
 
-# 施放者倒地 / 下场：取消其预警（卡已消耗）。
+# The caster fainted or left the field: cancel its warned area. The card stays spent.
 func cancel_signature(u, reason: String) -> void:
 	_cancel_unit_telegraphs(u, reason, true)
 	u.current_move_id = ""
@@ -1708,7 +1738,7 @@ func _cancel_unit_telegraphs(u, reason: String, include_signatures: bool) -> voi
 	telegraphs = keep
 
 
-# 半径为 r 的圆与预警区域的重叠深度：> 0 表示在区域内（line 视为两端圆头的胶囊）。
+# How far a circle of radius r overlaps a warned area; > 0 means inside. A line is a capsule with round ends.
 static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
 	if tele.get("shape") == "rect":
 		var offset: Vector2 = pos - Vector2(tele["origin"])
@@ -1741,8 +1771,8 @@ static func telegraph_depth(tele: Dictionary, pos: Vector2, r: float) -> float:
 	return float(tele["radius"]) + r - pos.distance_to(center)
 
 
-# 绝招瞄准：对 u 的 move_id，在可被攻击的敌方单位中选能覆盖最多敌人的瞄准点（按 aim_lead 预判）。
-# 返回 {point: Vector2, hits: int}；没有射程内目标返回 {}。
+# Aim point (led by aim_lead) that covers the most targetable enemies for u's move_id.
+# Returns {point: Vector2, hits: int}, or {} when no target is in range.
 func best_signature_aim(u, move_id: String) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	if mv.is_empty():
@@ -1829,7 +1859,7 @@ func _best_time_room_aim(caster, move: Dictionary) -> Dictionary:
 	return best
 
 
-# 不入队的预警区域预览（与 start_signature 同一几何）。
+# The area start_signature would create, without queueing it.
 func _preview_telegraph(u, mv: Dictionary, point: Vector2) -> Dictionary:
 	var to_point: Vector2 = point - u.position
 	var dir: Vector2 = to_point.normalized() if to_point.length_squared() > 0.000001 else u.facing
@@ -1838,9 +1868,9 @@ func _preview_telegraph(u, mv: Dictionary, point: Vector2) -> Dictionary:
 	return {"shape": "circle", "center": u.position + dir * minf(to_point.length(), float(mv.get("range", 0.0))), "radius": float(mv.get("radius", 0.0))}
 
 
-# ---------------------------------------------------------------- 供 AI 调用
+# ---------------------------------------------------------------- used by unit AI
 
-# 状态或目标变化时才发 ai_state_changed。
+# Emits ai_state_changed only when the state or target actually changes.
 func set_unit_state(u, new_state: String, target_id: String) -> void:
 	if u.state == new_state and u.target_id == target_id:
 		return
@@ -1873,14 +1903,15 @@ func fire_move_followup(u, move_id: String, move: Dictionary, profile: Dictionar
 	return MoveFollowups.fire(self, u, move_id, move, profile, aim, target)
 
 
-# 伙伴倍率（cards.partner.<key>，缺省 1.0）。
+# Partner multiplier cards.partner.<key>, default 1.0.
 func partner_mult(key: String) -> float:
 	return maxf(0.0, float(config.card("partner").get(key, 1.0)))
 
 
-# 前摇结束：按招式 kind 结算。target_id 可以是单位 id 或木桶 id。
-# melee / projectile：目标已离场 / 倒地 / 入场保护 / 木桶已毁则落空；heal / status / field / volley / guard / protect 见各自规则。
-# dash 的突进移动由 unit_ai 负责，命中时调 apply_hit。伙伴的治疗 / 护盾有效量 × support_mult，地形持续 ≤ field_max_duration。
+# Resolves a move at the end of its windup, by kind. target_id may be a unit or a barrel.
+# melee / projectile miss if the target has left, fainted, is under entry protection or the barrel is destroyed.
+# unit_ai moves a dash and calls apply_hit on contact. A partner's healing and shielding are scaled by support_mult and
+# its terrain lasts at most field_max_duration.
 func resolve_attack(u) -> void:
 	var move_id: String = u.current_move_id
 	if move_id == "":
@@ -1893,7 +1924,7 @@ func resolve_attack(u) -> void:
 	var profile: Dictionary = config.attack_pattern(u.form_id, move_id)
 	if mode == "1v1" and kind == "melee" and _try_melee_clash(u, mv):
 		return
-	# v7：cast 个性规则（招式结算时）
+	# `cast` identity rules fire when the move resolves.
 	identity.on_cast(self, u, move_id)
 	if is_over or not u.is_on_field():
 		return
@@ -2151,7 +2182,7 @@ func _resolve_battle_clash(clash: Dictionary, first, reply) -> void:
 	_process_faints()
 
 
-# 治疗目标：target / status_target = self | ally | active_ally（缺省 self）。
+# Heal target: target / status_target = self | ally | active_ally (default self).
 func _resolve_heal(u, move_id: String, mv: Dictionary) -> void:
 	var tgt = u
 	match String(mv.get("target", mv.get("status_target", "self"))):
@@ -2159,7 +2190,7 @@ func _resolve_heal(u, move_id: String, mv: Dictionary) -> void:
 			tgt = get_active_unit(u.side)
 		"ally":
 			tgt = units.get(u.target_id) if u.target_id != "" else u
-	# 治疗只作用于同队（2v2 可治疗队友的在场单位）
+	# Healing stays within the team, but may reach a teammate's unit.
 	if tgt == null or not tgt.is_alive() or not tgt.is_on_field() or not same_team(tgt.side, u.side):
 		return
 	if tgt != u and u.position.distance_to(tgt.position) > float(mv.get("range", 0.0)) + tgt.radius + u.radius:
@@ -2172,12 +2203,12 @@ func _resolve_heal(u, move_id: String, mv: Dictionary) -> void:
 	arm_move_followup(u, move_id)
 
 
-# 状态招式的作用对象（status_target，旧键 target）：self / ally / enemy / area_enemy / area_ally（缺省 enemy）。
+# Target of a status move (status_target, older key target): self / ally / enemy / area_enemy / area_ally; default enemy.
 func status_target_type(mv: Dictionary) -> String:
 	return String(mv.get("status_target", mv.get("target", "enemy")))
 
 
-# 范围状态招式的半径：radius，缺省 range。
+# Radius of an area status move: radius, default range.
 static func status_area_radius(mv: Dictionary) -> float:
 	return float(mv.get("radius", mv.get("range", 0.0)))
 
@@ -2203,8 +2234,8 @@ func random_copy_sprite(u) -> String:
 	return sprites[rng.randi_range(0, sprites.size() - 1)] if not sprites.is_empty() else ""
 
 
-# 状态招式结算：enemy 类只对敌队（保护中的敌人免疫）、self / ally 类只对同队；area_* 以施放者为圆心、
-# 按 status_area_radius 选中全部合法单位。时长缺省取状态定义。
+# Enemy kinds only affect the enemy team (not protected units); self / ally kinds only affect the own team. area_*
+# takes every valid unit within status_area_radius of the caster. The default duration comes from the status definition.
 func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 	if bool(mv.get("copy_appearance", false)):
 		u.identity_state["appearance"] = {"sprite": random_copy_sprite(u)}
@@ -2238,7 +2269,7 @@ func _resolve_status_skill(u, move_id: String, mv: Dictionary) -> void:
 		tgt = units.get(u.target_id)
 	if tgt == null or not tgt.is_alive() or not tgt.is_on_field():
 		return
-	# enemy 类只对敌队、self / ally 类只对同队（不会把减益施加到队友身上）
+	# Never debuff a teammate or buff an enemy.
 	if tt == "enemy" and (same_team(tgt.side, u.side) or not tgt.is_targetable()):
 		return
 	if tt != "enemy" and not same_team(tgt.side, u.side):
@@ -2255,8 +2286,8 @@ func scatter_profile(profile: Dictionary) -> Dictionary:
 	return shot
 
 
-# 非追踪：发射瞬间按 aim_lead 预判瞄准点定方向（可再偏转 angle_offset 弧度），之后直线飞行。
-# 记录发射时是否为伙伴（命中时按伙伴倍率结算，即使伙伴已退场）。
+# Projectiles do not home: the direction is set at launch from the aim point led by aim_lead (plus angle_offset radians)
+# and the shot flies straight. Being a partner is recorded at launch, so hits keep the partner multiplier after it leaves.
 func _launch_projectile(u, aim_pos: Vector2, aim_vel: Vector2, target_id: String, move_id: String, mv: Dictionary, angle_offset: float = 0.0, damage_scale: float = 1.0, hit_radius: float = 0.0, signature_cast_id: String = "", profile: Dictionary = {}, spawn: Variant = null) -> void:
 	var pattern := String(profile.get("kind", ""))
 	var speed: float = maxf(1.0, float(profile.get("speed", mv.get("projectile_speed", 300.0))))
@@ -2429,17 +2460,17 @@ func _fire_bubble_shot(burst: Dictionary, caster, mv: Dictionary) -> void:
 	burst["shot"] = shot + 1
 
 
-# 普通伤害招式加重；绝招、伙伴技能和持续伤害保持原有倍率。
+# Extra weight for ordinary damaging moves. Signatures, partner skills and damage over time are unchanged.
 func basic_attack_multiplier(attacker, move_id: String, mv: Dictionary) -> float:
 	if attacker != null and attacker.move_ids.has(move_id) and String(mv.get("kind", "")) in ["melee", "projectile", "dash", "volley"] and float(mv.get("power", 0.0)) > 0.0:
 		return maxf(0.0, config.get_float("combat", "basic_attack_damage_mult", 1.0))
 	return 1.0
 
 
-# 伤害公式：power × 攻击 / 防御（含状态倍率与能力阶段）× 属性相克 × 地形倍率 × (1 − 护盾) × 受伤倍率（mark 等）
-# × 伙伴倍率（攻击方为伙伴时 cards.partner.attack_mult）× rng(1 ± variance) × 暴击倍率，取整，下限 damage.min。
-# 随机数顺序（公开流 sim.rng）：先浮动，再暴击判定（暴击率在 (0, 1) 之间才掷）。
-# v7：override 可给出 power / type（个性伪招式按规则效果结算）；受伤倍率含个性临时姿态（damage_taken_mult）。
+# Damage = power x attack / defense (with statuses and stat stages) x type effectiveness x terrain x (1 - shield)
+# x damage_taken_mult x partner attack_mult x rng(1 +- variance) x crit multiplier, rounded, at least damage.min.
+# Order of rolls on sim.rng: variance first, then crit, which is only rolled when its chance is strictly between 0 and 1.
+# override may supply power / type for identity pseudo-moves.
 func compute_damage(attacker, target, move_id: String, from_partner: bool = false, override: Dictionary = {}) -> Dictionary:
 	var mv: Dictionary = config.move(move_id)
 	var mtype := String(override.get("type", mv.get("type", "normal")))
@@ -2463,7 +2494,8 @@ func compute_damage(attacker, target, move_id: String, from_partner: bool = fals
 	return {"amount": amount, "effectiveness": effectiveness, "terrain_multiplier": terrain_mult, "shield_multiplier": shield_mult, "critical": critical}
 
 
-# 不消耗随机数的伤害估计（AI 评估用）：worst=true 时取浮动上限且计入暴击倍率 × 暴击率的期望。
+# Damage estimate for the AI; consumes no random numbers. worst = true uses the top of the variance range and the
+# expected crit bonus.
 func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> float:
 	var mv: Dictionary = config.move(move_id)
 	var power := float(mv.get("power", 0.0))
@@ -2479,13 +2511,13 @@ func estimate_damage(attacker, target, move_id: String, worst: bool = true) -> f
 		* _terrain_attack_multiplier(attacker, mtype) * shield_mult * damage_taken_mult(target, attacker) * pmult * (1.0 + variance) * crit_exp
 
 
-# 受伤倍率：状态 × 个性临时姿态 × 满血减伤（如果形态配置了多重鳞片）。
+# Damage taken: statuses x temporary identity stances x full-HP reduction for forms that have one (Multiscale).
 func damage_taken_mult(target, attacker = null) -> float:
 	var full_hp_mult: float = target.full_hp_damage_mult if target.hp == target.max_hp else 1.0
 	return status_mult(target, "damage_taken_mult") * identity.damage_taken_mult(target, attacker) * full_hp_mult
 
 
-# 出手节拍倍率：形态 action_interval_mult × 状态 action_interval_mult（haste 等）。
+# Action pace: the form's action_interval_mult x status action_interval_mult (e.g. haste).
 func move_cooldown_time_multiplier(u) -> float:
 	return UltimatePatterns.cooldown_time_multiplier(self, u)
 
@@ -2494,7 +2526,7 @@ func action_interval_multiplier(u) -> float:
 	return maxf(0.1, u.action_interval_mult * status_mult(u, "action_interval_mult") * UltimatePatterns.action_interval_mult(self, u))
 
 
-# 取消进行中的突进（不结算），供个性击退 / 瞬移使用。
+# Cancels a dash without resolving it; used by identity knockbacks and blinks.
 func cancel_dash(u) -> void:
 	if not _unit_ai.cancel_dash(u):
 		return
@@ -2504,15 +2536,16 @@ func cancel_dash(u) -> void:
 		set_unit_state(u, "idle", u.target_id)
 
 
-# 命中一个单位：扣血、发 damage、推进资源、附加招式状态。defer=true 时倒地处理留给调用方批量执行
-#（绝招同时命中多个单位时先结算全部伤害，再按"倒地 → 伙伴退场 → 自动换人"顺序处理）。
-# from_partner：-1 = 按攻击方当前是否为伙伴；0 / 1 = 调用方指定（投射物按发射时记录）。
-# v5：目标在保护屏障中 → 发 protect_blocked，不扣血不加状态；power <= 0 的招式只施加状态（不发 damage、
-# 不推进抽牌进度、不判暴击）；造成伤害会唤醒睡眠中的目标。status_chance（缺省 1.0）< 1 时用公开流掷附加状态。
+# Hits one unit: removes HP, emits damage, advances resources and applies the move's status.
+# defer = true leaves faint handling to the caller, so a signature that hits several units settles all damage first and
+# then processes faint -> partner leaves -> forced swap in order.
+# from_partner: -1 = whether the attacker is a partner now; 0 / 1 = given by the caller (projectiles record it at launch).
+# A protected target only emits protect_blocked. Moves with power <= 0 only apply their status: no damage event, draw
+# progress or crit roll. Damage wakes a sleeper. A status_chance below 1 (default 1.0) is rolled on the public stream.
 func apply_hit(attacker, target, move_id: String, defer: bool = false, from_partner: int = -1, damage_scale: float = 1.0, allow_field_chain: bool = true, signature_cast_id: String = "", incoming: Vector2 = Vector2.ZERO, periodic: bool = false, followup_style: String = "") -> int:
 	if is_over or target == null or not target.is_targetable():
 		return 0
-	# 同队不互伤（各调用方已只选敌队，此处兜底）
+	# Safety net: callers already select enemies only.
 	if attacker != null and same_team(attacker.side, target.side):
 		return 0
 	var fp: bool = (attacker != null and attacker.is_partner) if from_partner < 0 else from_partner == 1
@@ -2529,9 +2562,9 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 	if float(mv.get("power", 0.0)) > 0.0:
 		var dmg := compute_damage(attacker, target, move_id, fp)
 		amount = maxi(0, int(round(float(dmg["amount"]) * damage_scale)))
-		# v7：护卫转伤（redirect）先把一部分伤害转给同队护卫者
+		# Guard redirection first moves part of the damage to a teammate that is guarding.
 		amount = identity.redirect_damage(self, attacker, target, move_id, amount, fp)
-		# 事件、资源进度和飘字都应记录实际扣血；超出剩余 HP 的过量伤害不算入。
+		# Events, resource progress and damage numbers use the HP actually lost, without overkill.
 		amount = take_damage_hp(target, amount)
 		var damage_event := {
 			"source_id": attacker.id,
@@ -2573,7 +2606,8 @@ func apply_hit(attacker, target, move_id: String, defer: bool = false, from_part
 			var option: Variant = options[rng.randi_range(0, options.size() - 1)]
 			if option is Dictionary and option.has("status") and option.has("duration"):
 				apply_status(target, String(option["status"]), float(option["duration"]), attacker.id, move_id)
-	# v7 个性规则：攻击方 hit → 受击方 damaged（可反伤）→ 攻击方 kill；伪招式伤害不走这里（无递归）
+	# Identity rule order: attacker's hit -> defender's damaged (may reflect) -> attacker's kill. Pseudo-move damage does
+	# not pass through here, so this cannot recurse.
 	if amount > 0 and attacker != null:
 		if not periodic and followup_style == "":
 			_apply_defense_on_hit(attacker, target, move_id, mv)
@@ -2618,14 +2652,14 @@ func _effective_defense_stage(u) -> int:
 	return clampi(stage, -cap, cap)
 
 
-# ---------------------------------------------------------------- 木桶
+# ---------------------------------------------------------------- barrels
 
 func barrel_radius() -> float:
 	return float(config.section("barrels").get("radius", 16.0))
 
 
-# 木桶受伤（无浮动、无相克、无暴击）：power × 攻击方有效攻击 / barrels.defense（伙伴 × attack_mult），下限 damage.min；
-# power <= 0 的招式不伤木桶（返回 0）。
+# Damage to a barrel, without variance, type effectiveness or crits: power x effective attack / barrels.defense (partners
+# x attack_mult), at least damage.min. Moves with power <= 0 do nothing.
 func barrel_damage(attacker, move_id: String, from_partner: int = -1) -> int:
 	var move: Dictionary = config.move(move_id)
 	var power: float = float(move.get("power", 0.0))
@@ -2637,7 +2671,7 @@ func barrel_damage(attacker, move_id: String, from_partner: int = -1) -> int:
 	return maxi(config.get_int("damage", "min", 1), int(round(power * _move_offense(attacker, move) * pmult / def)))
 
 
-# 木桶伤害不计入"命中敌人"抽牌进度；HP 归零时最后一击方由 sim.rng 随机获得奖励进度。
+# Barrel damage gives no draw progress. When its HP reaches zero, the last hitter gains a bonus rolled on sim.rng.
 func damage_barrel(barrel: Dictionary, amount: int, attacker) -> void:
 	if barrel.is_empty() or String(barrel["state"]) != "landed" or int(barrel["hp"]) <= 0 or attacker == null or amount <= 0:
 		return
@@ -2692,7 +2726,8 @@ func _update_barrels() -> void:
 		_emit("barrel_landed", {"barrel_id": String(b["id"]), "position": pos, "hp": hp})
 
 
-# 中立区域随机点：避开双方出生点（含伙伴入场点）、在场单位、其他木桶与当前绝招预警区域。找不到返回 (-1, -1)。
+# Random point in the neutral zone away from both spawn points (including partner spots), units on the field, other
+# barrels and warned signature areas. Returns (-1, -1) when none is found.
 func _pick_barrel_position(cfg: Dictionary) -> Vector2:
 	var margin: float = float(cfg.get("spawn_margin", 0.0))
 	var avoid: float = float(cfg.get("avoid_spawn_radius", 0.0))
@@ -2721,12 +2756,12 @@ func _pick_barrel_position(cfg: Dictionary) -> Vector2:
 	return Vector2(-1, -1)
 
 
-# ---------------------------------------------------------------- 内部
+# ---------------------------------------------------------------- internals
 
-# 统一的倒地处理，同 tick 事件顺序：（伤害已发）→ 倒地 unit_fainted → 伙伴退场 partner_returned → 自动换人 unit_swapped(forced)；
-# 每一阶段内按 sides 顺序（2v2：a1、a2、b1、b2）、席位内按 roster 顺序处理，保证多席位同 tick 倒地时顺序确定。
-# 胜负在 step 末尾判定（battle_ended）。主战倒地时优先派出非伙伴的存活 benched，若只剩助战伙伴，则伙伴结束助战并成为主战；
-# 席位无存活队员时主战置 ""（2v2 中队友继续作战）。
+# Faint handling. Event order within a tick: damage (already sent) -> unit_fainted -> partner_returned ->
+# unit_swapped(forced). Each phase goes in `sides` order, then roster order, so simultaneous faints are deterministic.
+# The result is decided at the end of step. A fainted active unit is replaced by a living benched non-partner; if only
+# the partner is left, it is promoted. A side without living units has active "" while its teammate fights on.
 func _process_faints() -> void:
 	var newly: Array = []
 	for side in sides:
@@ -2767,7 +2802,7 @@ func _process_faints() -> void:
 			active[side] = ""
 
 
-# 测试 / 旧调用方兼容：令单位立即倒地并按统一顺序处理。
+# Makes a unit faint immediately, in the usual order. Used by tests.
 func _on_fainted(u) -> void:
 	u.hp = 0
 	_process_faints()
@@ -2794,8 +2829,8 @@ func _tick_shields() -> void:
 			u.shield_time_left -= tick_delta
 
 
-# 安全网：重叠的在场单位各退一半；施放绝招（channeling）的一方不动，由另一方让开。
-# 单位 AI 移动时已沿切向避让，正常情况下不会触发。
+# Safety net: overlapping units each move back half way, except that a channelling unit stays and the other yields.
+# Unit AI already slides around bodies, so this rarely triggers.
 func _separate_units() -> void:
 	var on_field := all_on_field_units()
 	for i in on_field.size():
@@ -3283,7 +3318,7 @@ func _apply_projectile_clash(p: Dictionary, point: Vector2, weight: int, opposin
 		p["damage_scale"] = float(p.get("damage_scale", 1.0)) * 0.72
 
 
-# 线段 a→b 与圆的最早相交参数（0..1），起点已在圆内返回 0，不相交返回 -1。
+# Earliest parameter (0..1) at which segment a-b meets the circle: 0 if it starts inside, -1 if it misses.
 static func _segment_circle_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> float:
 	var d: Vector2 = b - a
 	var f: Vector2 = a - c
@@ -3301,7 +3336,7 @@ static func _segment_circle_t(a: Vector2, b: Vector2, c: Vector2, r: float) -> f
 	return t if t >= 0.0 and t <= 1.0 else -1.0
 
 
-# 线段 a→b 离开战场边界的参数（0..1），不离开返回 -1。
+# Parameter (0..1) at which segment a-b leaves the arena, or -1.
 func _segment_exit_bounds_t(a: Vector2, b: Vector2) -> float:
 	var best := INF
 	for axis in 2:
@@ -3358,7 +3393,7 @@ func _prune_projectiles() -> void:
 				_scatter_hits.erase(group)
 
 
-# 预警倒计时结束：对区域内所有可被攻击的敌方单位与已落地木桶结算（区域在打出时已固定）。
+# Queues a regular move's delayed area. The area is fixed now and resolved when the warning runs out.
 func queue_attack_pattern(u, move_id: String, shape: Dictionary, profile: Dictionary, delay: float) -> void:
 	var tele := shape.duplicate()
 	tele.merge({"id": "tel_%d" % _next_telegraph_id, "unit_id": u.id, "side": u.side, "move_id": move_id,
@@ -3608,7 +3643,8 @@ func _resolve_signature(t: Dictionary) -> void:
 	identity.on_cast(self, caster, String(t["move_id"]))
 	if base_scale > 0.0 and _is_guardable_beam(t):
 		_report_beam_dodges(t)
-	# 预警无基础伤害的大招（base_scale = 0，地震）在这里不触发 signature_hit，改由造成伤害的落地脉冲触发（UltimatePatterns.pulse）。
+	# Signatures whose warning deals no damage (base_scale = 0, e.g. Earthquake) fire signature_hit from their damaging
+	# pulse instead (UltimatePatterns.pulse).
 	if base_scale > 0.0:
 		for h in hits:
 			if apply_hit(caster, h, String(t["move_id"]), true, -1, base_scale, true, String(t["id"])) > 0:
@@ -3637,7 +3673,7 @@ func _apply_terrain_heal() -> void:
 		heal_unit(u, amount, "", "", true)
 
 
-# velocity = 上一 tick 位移 / dt；不在场的单位为零。
+# velocity = movement over the last tick / dt; zero for units off the field.
 func _update_velocities() -> void:
 	for uid in units:
 		var u = units[uid]
@@ -3646,8 +3682,8 @@ func _update_velocities() -> void:
 		_prev_positions[uid] = u.position
 
 
-# 胜负按队伍判定：一队所有席位都无存活队员 → 该队负（同 tick 两队全灭 → draw）；
-# 超时按队伍所有队员 HP 比例之和比较。
+# Victory is per team: a team without living units loses, and both on the same tick is a draw. On timeout the team with
+# the higher sum of HP fractions wins.
 func _check_end() -> void:
 	if is_over or training_mode:
 		return
@@ -3667,7 +3703,7 @@ func _check_end() -> void:
 			_end("A" if diff > 0.0 else "B", "time_limit")
 
 
-# 队伍剩余 HP 比例之和（超时判定用）。
+# Sum of the team's remaining HP fractions, for the timeout decision.
 func team_hp_score(team: String) -> float:
 	var total := 0.0
 	for side in team_sides(team):
@@ -3676,7 +3712,7 @@ func team_hp_score(team: String) -> float:
 	return total
 
 
-# 获胜队伍 → winner 字段：1v1 为该队席位（player / opponent），2v2 为队伍 id；平局 "draw"。
+# Winning team -> `winner`: its side in 1v1, the team id in team modes, or "draw".
 func _winner_label(team: String) -> String:
 	if team == "draw" or is_team_mode():
 		return team
@@ -3698,7 +3734,7 @@ func _end(p_winner_team: String, reason: String) -> void:
 	for side in sides:
 		if String(partner.get(side, "")) != "" and units[String(partner[side])].is_alive():
 			return_partner(side, "battle_over")
-	# 场上存活单位停手
+	# Living units on the field stop attacking.
 	for side in sides:
 		var u = get_active_unit(side)
 		if u != null and u.is_alive() and u.is_on_field():
@@ -3709,10 +3745,10 @@ func _end(p_winner_team: String, reason: String) -> void:
 	_emit("battle_ended", {"winner": winner, "reason": reason, "winner_team": winner_team})
 
 
-# 2v2 中带 side 的事件附加 team（事件所属席位的队伍）；1v1 事件保持 v3 字段不变。
+# In team modes an event with a side also carries its team; 1v1 events do not.
 func _emit(type: String, fields: Dictionary) -> void:
 	battle_report.record(type, fields, config)
-	# 所有直接命中（含绝招、个性反击）统一留下短期记忆；毒/地形持续跳伤不刷新。
+	# Every direct hit, including signatures and counters, counts as recent. Damage over time does not refresh it.
 	if type == "damage" and int(fields.get("amount", 0)) > 0 and not bool(fields.get("periodic", false)):
 		var target = units.get(String(fields.get("target_id", "")))
 		var source = units.get(String(fields.get("source_id", "")))
@@ -3727,13 +3763,11 @@ func _emit(type: String, fields: Dictionary) -> void:
 	_events.append(ev)
 
 
-# ---------------------------------------------------------------- 快照
+# ---------------------------------------------------------------- snapshots
 
-# 只含 JSON 基础类型与 Vector2。hand 仅含 viewer_side 的手牌（"" 或非本局席位时为空；常驻换人牌在首位）。
-# v5：units.*.statuses 为 {status_id: {time_left, stacks}}，另含 immunities（免疫标签 -> 剩余秒）、visual_scale、radius；
-# sides.* 含 random_hand_count 与 swap_cooldown。
-# 额外字段 viewer_side 供 load_snapshot 判断 hand 属于哪一方；v4 增加 mode、side_order、side_teams、
-# winner_team 与 units.*.team（1v1 也带，供镜像重建席位）。
+# Contains only JSON types and Vector2. `hand` holds viewer_side's cards only (empty for "" or an unknown side; the
+# standing swap card comes first), and viewer_side tells load_snapshot whose hand it is.
+# units.*.statuses is {status_id: {time_left, stacks}}; immunities maps immune tag -> seconds left.
 func snapshot(viewer_side: String) -> Dictionary:
 	var us := {}
 	for uid in units:
@@ -3773,14 +3807,15 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"signature_ready_time": u.signature_ready_time,
 			"visual_scale": u.visual_scale,
 			"radius": u.radius,
-			# v7：五定位 / 姿态 / 移动画像 / 形态 / 个性运行时状态（契约 3.2 第 7 条）
+			# Role, stance, movement style, form and identity runtime state.
 			"stance": u.stance,
 			"move_style": u.move_style,
 			"form": u.form_id,
 			"identity_key": u.identity_key,
 			"identity_state": u.identity_state.duplicate(true),
 		}
-		# v6 席位加成：只在有非缺省倍率时写出（缺省快照逐位不变）；hp / max_hp 已是最终值，镜像无需理解。
+		# Written only when a multiplier differs from 1, so default snapshots stay byte-identical. hp / max_hp are already
+		# final values.
 		if u.has_stat_bonus():
 			us[uid]["stat_mult"] = u.stat_bonus_view()
 	var teams_out := {}
@@ -3799,7 +3834,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 			"position": p["position"],
 			"velocity": p["velocity"],
 			"travel_left": float(p["travel_left"]),
-			# v7：重连后命中结算一致（伙伴倍率、指定目标）
+			# Lets hits resolve the same after a reconnect (partner multiplier, intended target).
 			"target_id": String(p.get("target_id", "")),
 			"partner": bool(p.get("partner", false)),
 			"damage_scale": float(p.get("damage_scale", 1.0)),
@@ -3877,7 +3912,7 @@ func snapshot(viewer_side: String) -> Dictionary:
 		"viewer_side": viewer,
 		"partner_cards": partner_cards_enabled,
 	}
-	# 只有剧情战带这个字段，其余模式的快照逐位不变。
+	# Only story battles carry this field; other snapshots stay byte-identical.
 	if story != null:
 		out["story"] = story.view(self)
 	if gym != null:
@@ -3885,11 +3920,11 @@ func snapshot(viewer_side: String) -> Dictionary:
 	return out
 
 
-# 客户端镜像：用快照覆盖状态，不推进；丢弃本地构造时产生的事件。
-# JSON 往返后整数变成 float，这里统一转换。阶段相关属性（攻击、防御、速度、招式、绝招、伙伴技能）由配置按阶段重建。
-# 席位按快照的 mode / side_order / side_teams 重建（镜像可用 1v1 默认构造后载入 2v2 快照）；旧快照视为 1v1。
+# Client mirror: overwrites the state from a snapshot without advancing, and drops events created during construction.
+# JSON turns integers into floats, so every value is converted here. Stage-dependent stats and moves are rebuilt from
+# the config. Seats follow the snapshot, so a mirror built as 1v1 can load a 2v2 match; snapshots without seats are 1v1.
 func load_snapshot(snap: Dictionary) -> void:
-	# 先于席位重建：新席位补常驻牌时要知道伙伴牌开没开。
+	# Must precede the seats: dealing standing cards to a new seat depends on it.
 	partner_cards_enabled = bool(snap.get("partner_cards", true))
 	_load_seats(snap)
 	tick = int(snap.get("tick", 0))
@@ -3952,7 +3987,7 @@ func load_snapshot(snap: Dictionary) -> void:
 		u.side = String(d.get("side", u.side))
 		u.team = String(d.get("team", team_of(u.side)))
 		u.slot = int(d.get("slot", u.slot))
-		# v6 席位加成：快照带 stat_mult 时恢复（攻击 / 防御随之重算），否则恢复为无加成。
+		# Restore the seat bonus (attack and defense follow from it), or reset it when absent.
 		var sm_snap: Dictionary = d.get("stat_mult", {}) if d.get("stat_mult", {}) is Dictionary else {}
 		u.bonus_hp_mult = clampf(float(sm_snap.get("hp", 1.0)), SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
 		u.bonus_attack_mult = clampf(float(sm_snap.get("attack", 1.0)), SEAT_STAT_MULT_MIN, SEAT_STAT_MULT_MAX)
@@ -3984,7 +4019,7 @@ func load_snapshot(snap: Dictionary) -> void:
 				u.move_cooldowns[move_id] = maxf(0.0, float((move_cds as Dictionary).get(move_id, 0.0)))
 		u.shield_time_left = float(d.get("shield_time_left", 0.0))
 		u.shield_move_id = String(d.get("shield_move_id", "")) if u.has_shield() else ""
-		# v7 起快照带实际减伤比例（伙伴护卫 / 个性护盾与护盾牌不同）；旧快照按护盾牌
+		# Actual reduction, since guard and identity shields differ from the shield card; older snapshots imply the card's.
 		u.shield_reduction = (float(d.get("shield_reduction", shield_cut)) if u.shield_time_left > 0.0 else 0.0)
 		u.signature_charge = float(d.get("signature_charge", 0.0))
 		u.signature_cooldown = float(d.get("signature_cooldown", 0.0))
@@ -4003,12 +4038,12 @@ func load_snapshot(snap: Dictionary) -> void:
 		if st_snap is Dictionary:
 			for sid in st_snap:
 				var sv: Variant = (st_snap as Dictionary)[sid]
-				# v5 {time_left, stacks}；旧快照为剩余秒数
+				# {time_left, stacks}; older snapshots hold the remaining seconds.
 				if sv is Dictionary:
 					u.statuses[String(sid)] = float((sv as Dictionary).get("time_left", 0.0))
 					u.status_stacks[String(sid)] = maxi(1, int((sv as Dictionary).get("stacks", 1)))
-					# 施加该状态的招式 id（供视图恢复按招式区分的持续特效）与施加者 id（v7 起写出；旧快照为 ""）；
-					# by_partner（伙伴施加，只在为 true 时出现）让镜像按伙伴倍率结算持续效果
+					# `source` is the move id, which views use to restore per-move effects. source_id is "" in older snapshots.
+					# by_partner is present only when true and keeps the partner multiplier on lasting effects.
 					u.status_sources[String(sid)] = {"source_id": String((sv as Dictionary).get("source_id", "")), "move_id": String((sv as Dictionary).get("source", "")),
 						"by_partner": bool((sv as Dictionary).get("by_partner", false))}
 				else:
@@ -4124,7 +4159,7 @@ func load_snapshot(snap: Dictionary) -> void:
 	var hand_snap: Array = snap.get("hand", []) if snap.get("hand", []) is Array else []
 	var viewer := String(snap.get("viewer_side", ""))
 	if viewer == "" and not hand_snap.is_empty():
-		# 兼容不带 viewer_side 的快照：从实例 id（"<side>_c<n>"）推断
+		# Without viewer_side, infer it from the card instance id "<side>_c<n>".
 		var first_id := String((hand_snap[0] as Dictionary).get("card_id", ""))
 		for side in sides:
 			if first_id.begins_with(side + "_"):
@@ -4138,8 +4173,8 @@ func load_snapshot(snap: Dictionary) -> void:
 	_accumulator = 0.0
 
 
-# 按快照重建席位结构（mode / sides / side_teams 及各按席位字典的键）。镜像不推进，所有席位的战术 AI
-# 一律关闭（席位未变化时也关闭）；席位变化时删除旧席位在各按席位字典里的残留键。
+# Rebuilds the seats from a snapshot: mode, sides, side_teams and every per-side dictionary, removing keys of seats that
+# no longer exist. A mirror never advances, so tactics AI is always turned off for all sides.
 func _load_seats(snap: Dictionary) -> void:
 	var new_mode := String(snap.get("mode", "1v1"))
 	if not MODES.has(new_mode):
@@ -4166,7 +4201,7 @@ func _load_seats(snap: Dictionary) -> void:
 		for s in sides:
 			arena.set_side_flipped(s, team_of(s) == "B")
 			if not draw_rng.has(s):
-				# 镜像不抽牌；只为保持按席位字典完整
+				# A mirror never draws; this only keeps the per-side dictionary complete.
 				var r := RandomNumberGenerator.new()
 				r.seed = derive_seed(0, "draw:" + s)
 				draw_rng[s] = r

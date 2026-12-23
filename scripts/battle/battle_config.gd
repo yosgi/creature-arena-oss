@@ -1,11 +1,10 @@
 extends RefCounted
 
-# 战斗配置：包装 data/battle_config.json，提供便捷访问。数值全部来自配置，代码中不写死。
-# v5：load_default() 按 moves_canon.json → roster_001_100.json → battle_config.json 的顺序合并招式
-#（后者覆盖前者同名招式），并用 moves_canon.learnsets 覆盖 roster 进化线同阶段的模板配招。
-# moves_canon.json 不存在、不是合法 JSON 或条目不完整时安全回退（只记入 merge_issues，不报错）。
-# v7：最后再合并战斗个性层（data/identity/*.json，经 identity_data.gd 读取），见 apply_identity 与
-# docs/v7_unite_contract.md 1.2 / “引擎实现说明”。identity 只覆盖它写出的字段；缺文件或条目不合法时回退旧数据并记入 merge_issues。
+# Read access to the battle configuration; all balance numbers live in data.
+# load_default() merges moves_canon.json -> roster_001_100.json -> battle_config.json (later files win for the same
+# move), applies the canon learnsets to roster evolution lines, then adds the combat identity layer (data/identity),
+# the curated loadouts and the ultimate patterns. Identity only overrides the fields it writes.
+# Missing or invalid optional data falls back to the earlier layer and is noted in merge_issues.
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
@@ -19,32 +18,34 @@ const CURATED_LOADOUTS_PATH := "res://data/curated_loadouts_151.json"
 const ADVENTURE_MOVES_PATH := "res://data/adventure_moves.json"
 const ADVENTURE_ULTIMATES_PATH := "res://data/adventure_ultimates.json"
 const PARTNER_SUPPORT_PATH := "res://data/partner_support.json"
-# 核心认识的招式 kind；canon 招式 kind 不在此列时整条跳过。identity = 个性规则的伪招式（identity:<family>:<rule>）。
+# Move kinds the core understands; a canon move of any other kind is skipped. "identity" marks the pseudo-moves of
+# identity rules (identity:<family>:<rule>).
 const MOVE_KINDS: Array[String] = ["melee", "projectile", "volley", "dash", "signature", "status", "heal", "field", "protect", "guard", "identity"]
-# canon 招式缺省字段（只补缺，不覆盖内容方给出的值）。
+# Defaults for fields a canon move leaves out.
 const CANON_MOVE_DEFAULTS := {"windup": 0.4, "cooldown": 2.0, "range": 0.0, "power": 0.0, "sfx": "", "vfx": ""}
-# move_tuning 可覆盖的字段（契约 1.1）；notes 另存为 tuning_notes。
+# Fields move_tuning may override; its notes are stored as tuning_notes.
 const TUNABLE_FIELDS: Array[String] = ["power", "windup", "cooldown", "range", "projectile_speed", "spread_deg", "count", "radius", "width",
 	"status", "duration", "status_chance", "heal_pct", "shield_reduction", "dash_speed", "vfx_profile", "sfx", "action_start_interval"]
-# 形态数值限幅（契约 1.1）。
+# Allowed range of a form's stat multipliers.
 const STAT_MULT_RANGE := Vector2(0.7, 1.4)
 const ACTION_INTERVAL_RANGE := Vector2(0.6, 1.5)
 const MOVE_SPEED_RANGE := Vector2(0.75, 1.3)
 const STAT_KEYS: Array[String] = ["hp", "attack", "defense", "speed"]
-# 规则里会造成伤害的效果（伪招式的 power / type 取第一个这样的效果）。
+# Rule effects that deal damage. A pseudo-move takes its power and type from the first of these.
 const DAMAGE_EFFECTS: Array[String] = ["bonus_damage", "chain", "counter_consume", "zone"]
-# 伪招式 id 前缀。
+# Id prefix of pseudo-moves.
 const IDENTITY_MOVE_PREFIX := "identity:"
 
 var data: Dictionary = {}
-# 合并 moves_canon / learnsets / identity 时跳过的条目说明（供测试与内容校验；不 push_error）。
+# Entries skipped while merging, for tests and content checks. Not logged as errors.
 var merge_issues: Array[String] = []
-# 个性层的提示（不算问题）：尚未实现（audit.implemented = false）的骨架形态的回退说明，例如姿态与配招不匹配时 move_style 回退旧职业。
+# Notes that are not problems: fallbacks of forms still marked audit.implemented = false, such as a stance that does not
+# fit the moves and uses the older movement style.
 var identity_notes: Array[String] = []
 var _fingerprint: String = ""
 
 
-# 读取默认配置文件；读取或解析失败时返回空配置并报错。
+# Reads the default files. Returns an empty config and logs an error if battle_config.json cannot be read or parsed.
 static func load_default() -> RefCounted:
 	var text := FileAccess.get_file_as_string(DEFAULT_PATH)
 	if text.is_empty():
@@ -83,14 +84,14 @@ static func load_default() -> RefCounted:
 	apply_roster_typing(merged, roster_data as Dictionary)
 	if canon_issue != "":
 		issues.append(canon_issue)
-	# v7 个性层：canon → roster → battle_config → identity
+	# Identity layer, on top of canon -> roster -> battle_config.
 	var notes: Array[String] = []
 	for msg in IdentityData.issues():
 		issues.append("identity data: " + msg)
 	var identities := IdentityData.bundle()
 	_extend_route_identities(identities, roster_data as Dictionary)
 	issues.append_array(apply_identity(merged, identities, notes))
-	# 个性层之后按形态落实审核配招；同招的形态专属数值微调仍保留。
+	# Curated loadouts come after identity; per-form tuning of the same move is kept.
 	var curated_moves: Variant = JSON.parse_string(FileAccess.get_file_as_string(CURATED_MOVES_PATH))
 	if curated_moves is Dictionary and (curated_moves as Dictionary).get("moves") is Dictionary:
 		for mid in (curated_moves as Dictionary)["moves"]:
@@ -111,7 +112,7 @@ static func load_default() -> RefCounted:
 		merged["partner_support"] = partner_data
 	else:
 		issues.append("partner_support.json missing or invalid")
-	# 大招机制作为最后一层配置附加；未知 id 忽略，避免内容包缺失时阻断战斗。
+	# Ultimate mechanics are the last layer. Unknown ids are ignored so a missing content pack cannot block battles.
 	var ultimate_data: Variant = JSON.parse_string(FileAccess.get_file_as_string(ULTIMATE_PATH))
 	if ultimate_data is Dictionary:
 		var profiles: Variant = RosterCatalog.extend_section((ultimate_data as Dictionary).get("moves", {}), "ultimate_profiles")
@@ -126,7 +127,7 @@ static func load_default() -> RefCounted:
 	else:
 		issues.append("attack_patterns.json missing or invalid")
 	if not issues.is_empty():
-		# 部署时文件缺失 / 截断 / 结构不对会让服务端静默改用模板招式：合并有问题时警告一次
+		# A missing, truncated or malformed file would silently give a server template moves, so warn once.
 		push_warning("battle_config: %d moves merge issue(s), first: %s" % [issues.size(), issues[0]])
 	var cfg := from_dict(merged)
 	cfg.merge_issues = issues
@@ -134,9 +135,9 @@ static func load_default() -> RefCounted:
 	return cfg
 
 
-# 合并三份数据到 base（就地修改），返回问题列表。
-# 招式：canon → roster → base（后者覆盖前者同名招式）；宝可梦：base 优先，roster 补缺；
-# learnsets 只覆盖来自 roster 的进化线（battle_config.json 的第一批手工配置保持不变）。
+# Merges the three sources into base in place and returns the problems found.
+# Moves: canon -> roster -> base, later wins. Creatures: base first, roster fills the gaps. Learnsets only replace
+# evolution lines from the roster; the handcrafted ones in battle_config.json stay as they are.
 static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) -> Array[String]:
 	var issues: Array[String] = []
 	var moves := {}
@@ -180,7 +181,7 @@ static func merge_sources(base: Dictionary, roster: Dictionary, canon: Variant) 
 					issues.append("learnset %s: unknown family" % fid)
 					continue
 				if not roster_ids.has(fid) and not override_handcrafted:
-					# 第一批手工配置缺省不被 learnset 覆盖（契约 1.6）；canon_merge.override_handcrafted = true 时也覆盖
+					# Handcrafted lines ignore learnsets unless canon_merge.override_handcrafted is true.
 					continue
 				var stage_offset := 1 if roster.get("evolution_starters", {}).has(fid) else 0
 				apply_learnset(creatures[fid], (ls as Dictionary)[fam], moves, fid, issues, stage_offset)
@@ -295,7 +296,7 @@ static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: 
 		if not families.has(family_id):
 			families[family_id] = {}
 		var loadout: Dictionary = (forms[form_id] as Dictionary).duplicate(true)
-		# 已有的形态专属数值微调仍适用于同一招；仅更正被错误继承的招式槽。
+		# Existing per-form tuning still applies to the same move; only wrongly inherited slots are corrected.
 		if loadout.get("moves") is Array:
 			var selected: Array = loadout["moves"]
 			for i in selected.size():
@@ -312,8 +313,8 @@ static func apply_curated_loadouts(base: Dictionary, roster: Dictionary, forms: 
 	return issues
 
 
-# canon 招式 → 核心可用的招式字典；不合法返回 {}。
-# type 缺省取 canon.type；display_name 缺省取 canon.name_en；status_target 同时写入旧键 target（核心两者都认）。
+# Canon move -> move dictionary for the core, or {} if invalid. type falls back to canon.type and display_name to
+# canon.name_en. status_target is also written to the older key `target`, since the core accepts both.
 static func normalize_canon_move(id: String, src: Variant, issues: Array[String]) -> Dictionary:
 	if not src is Dictionary:
 		issues.append("canon move %s is not a Dictionary" % id)
@@ -336,8 +337,9 @@ static func normalize_canon_move(id: String, src: Variant, issues: Array[String]
 	return m
 
 
-# 阶段 n 的有效配招 = 基础两招经阶段 1..n 的 move_overrides 累积替换；learnset 覆盖指定阶段后，
-# 重写 moves（阶段 1）与每个阶段的 move_overrides（完整映射，含不变的槽位）。招式不存在的阶段条目整条跳过。
+# The moves of stage n are the two base moves with the move_overrides of stages 1..n applied in order. After a learnset
+# replaces some stages, rewrites `moves` (stage 1) and the full mapping of every later stage. A stage that names a
+# missing move is skipped as a whole.
 static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary, fid: String, issues: Array[String], stage_offset: int = 0) -> void:
 	if not src is Dictionary:
 		issues.append("learnset %s is not a Dictionary" % fid)
@@ -346,7 +348,7 @@ static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary
 	var stages: Array = evo.get("stages", []) if evo.get("stages", []) is Array else []
 	var max_stage := maxi(1, int(evo.get("max_stage", 1)))
 	var base: Array = (creature.get("moves", []) as Array).duplicate() if creature.get("moves", []) is Array else []
-	# 先按旧数据算出每阶段有效配招
+	# Resolve each stage's moves from the original data first.
 	var eff := {}
 	var cum := {}
 	for s in range(1, max_stage + 1):
@@ -415,17 +417,20 @@ static func apply_learnset(creature: Dictionary, src: Variant, moves: Dictionary
 		e3["move_overrides"] = full
 
 
-# ---------------------------------------------------------------- v7 个性层
+# ---------------------------------------------------------------- identity layer
 
-# 把个性数据包（IdentityData.bundle()：{roles, families}）合并进 base（就地修改），返回问题列表；notes 收集不算问题的回退提示。
-# 进化线：creature.unite_role（五定位）/ family_id；每个形态写到对应阶段条目（缺失则新建）：
-#   form_id、role_source、stance、move_style、identity_key、ai_profile（role_profiles → stances.ai_profile → 形态 ai_profile）、
-#   preferred_range、action_interval_mult、move_speed_mult、hp/attack/defense/speed_mult（阶段倍率 × stat_mult）、
-#   identity_vfx / identity_sfx，以及 moves / signature / partner_skill（覆盖）与 move_tuning（派生招式 <id>@<form>，带 base_id）。
-# move_style 取姿态的 move_style；若为 ranged / support 但两小技能里没有伤害弹道（projectile / volley 且 power > 0），
-# 回退旧职业（阶段 role → creature.role），implemented 形态记 issue、骨架形态记 note。
-# base.identity = {limits, role_profiles, stances, temp_stances, families: {fid: {role, identities, vfx_profiles, sfx_sounds, forms: {form: stage}}}}；
-# 每条规则注册伪招式 identity:<family>:<rule>（kind identity，power / type 取第一个伤害效果，缺省 power 0、type = 进化线属性）。
+# Merges an identity bundle (IdentityData.bundle(): {roles, families}) into base in place. Returns the problems; `notes`
+# collects harmless fallbacks.
+# A creature gets unite_role and family_id. Each form writes to its stage entry (created if missing):
+# form_id, role_source, stance, move_style, identity_key, ai_profile (role_profiles -> stance -> form),
+# preferred_range, action_interval_mult, move_speed_mult, hp / attack / defense / speed_mult (stage x stat_mult),
+# identity_vfx / identity_sfx, moves / signature / partner_skill overrides, and move_tuning as derived moves
+# "<id>@<form>" with a base_id.
+# move_style comes from the stance. A ranged or support style without a damaging projectile or volley falls back to the
+# older role; that is an issue for implemented forms and a note for the others.
+# base.identity = {limits, role_profiles, stances, temp_stances,
+# families: {fid: {role, identities, vfx_profiles, sfx_sounds, forms: {form: stage}}}}.
+# Every rule registers a pseudo-move identity:<family>:<rule> of kind identity.
 static func apply_identity(base: Dictionary, bundle: Dictionary, notes: Array[String] = []) -> Array[String]:
 	var issues: Array[String] = []
 	var roles_d: Dictionary = _dict(bundle.get("roles"))
@@ -481,7 +486,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 	var base_row: Array = []
 	for m in (cr.get("moves", []) if cr.get("moves", []) is Array else []):
 		base_row.append(String(m))
-	# 旧数据的每阶段有效配招
+	# Moves per stage in the original data.
 	var eff := {}
 	var cum := {}
 	for s in range(1, max_stage + 1):
@@ -494,7 +499,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 			row.append(String(cum.get(String(b), String(b))))
 		eff[s] = row
 	var changed := false
-	# 形态按阶段排序（继承关系依赖顺序）
+	# Sort forms by stage, because inheritance depends on the order.
 	var forms_src: Dictionary = _dict(fam.get("forms"))
 	var ordered: Array = []
 	for form_v in forms_src:
@@ -509,7 +514,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 		ordered.append([s, String(form_v)])
 	ordered.sort()
 	var stance_of := {}
-	# 第一遍：姿态、identity_key、AI、数值、配招 / 绝招 / 伙伴覆盖
+	# First pass: stance, identity_key, AI, stats and move overrides.
 	for pair in ordered:
 		var s: int = pair[0]
 		var form_id: String = pair[1]
@@ -590,7 +595,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 			st["identity_vfx"] = String(fe["vfx"])
 		if fe.has("sfx"):
 			st["identity_sfx"] = String(fe["sfx"])
-	# 有效绝招 / 伙伴技（与 battle_unit.apply_stage 的累积规则一致）
+	# Effective signature and partner skill, accumulated like battle_unit.apply_stage does.
 	var sig := {}
 	var par := {}
 	var cur_sig := String(cr.get("signature", ""))
@@ -603,7 +608,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 			cur_par = String(e["partner_skill"])
 		sig[s] = cur_sig
 		par[s] = cur_par
-	# 第二遍：move_tuning 派生招式
+	# Second pass: derived moves from move_tuning.
 	for pair in ordered:
 		var s: int = pair[0]
 		var form_id: String = pair[1]
@@ -645,13 +650,13 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 				_stage_of(stages, s)[field2] = did
 				if s == 1:
 					cr[field2] = did
-				# 后续未显式覆盖的阶段继续用原招式，不继承本形态的派生变体
+				# Later stages without their own override keep the original move, not this form's derived one.
 				for s2 in range(s + 1, max_stage + 1):
 					var e2 := _stage_of(stages, s2)
 					if e2.is_empty() or e2.has(field2):
 						break
 					e2[field2] = mid
-	# move_style：姿态决定，配招不匹配时回退旧职业
+	# move_style follows the stance, or the older role when the moves do not fit.
 	for pair in ordered:
 		var s: int = pair[0]
 		var form_id: String = pair[1]
@@ -686,7 +691,7 @@ static func _apply_identity_family(fid: String, fam: Dictionary, cr: Dictionary,
 		e3["move_overrides"] = full
 
 
-# 注册某进化线全部规则的伪招式 identity:<family>:<rule>。
+# Registers the pseudo-moves identity:<family>:<rule> for all rules of an evolution line.
 static func _register_identity_moves(fid: String, identities: Dictionary, fam_type: String, moves: Dictionary, issues: Array[String]) -> void:
 	for key in identities:
 		var rules: Variant = _dict(identities[key]).get("rules", [])
@@ -700,8 +705,8 @@ static func _register_identity_moves(fid: String, identities: Dictionary, fam_ty
 			var rule: Dictionary = r
 			var pid := identity_move_id(fid, String(rule["id"]))
 			if moves.has(pid):
-				# 同一进化线的不同形态可复用规则 id（如 withdraw）：共用一个伪招式（只用于显示 / 统计；
-				# 结算时 power / type 取各自效果的值）
+				# Forms of one line may reuse a rule id. They share one pseudo-move, which only serves display and statistics;
+				# each effect resolves with its own power and type.
 				continue
 			var power := 0.0
 			var mtype := fam_type
@@ -751,7 +756,7 @@ static func _stage_of(stages: Array, stage: int) -> Dictionary:
 	return {}
 
 
-# "1" / "stage_1" / "stage1" / "stage_n"（n 为数字）→ 阶段号；无法解析返回 0。
+# "1" / "stage_1" / "stage1" / "stage_n" -> stage number, or 0 if it cannot be parsed.
 static func _parse_stage_key(key: String) -> int:
 	var digits := ""
 	for ch in key:
@@ -760,10 +765,10 @@ static func _parse_stage_key(key: String) -> int:
 	return int(digits) if digits != "" else 0
 
 
-# 由字典构造（深拷贝，测试可传入修改后的字典而不影响原数据）。
-# 配置内容指纹：合并后（canon → roster → battle_config）的数据按键排序序列化后取 SHA-256 前 16 位十六进制。
-# version 只随规则大版本变化；招式库 / 进化线 / 数值变化（含 moves_canon.json 缺失回退到模板招式）都会改变指纹，
-# 服务端 start 消息的 config_hash 与客户端本地指纹不同即可判定两边战斗内容不一致。首次调用后缓存（data 构造后不应再改）。
+# Fingerprint of the merged data: SHA-256 over key-sorted content, first 16 hex digits. Unlike `version`, it changes with
+# any move, evolution or number, including a fallback caused by a missing file. Client and server compare it
+# (config_hash in the start message) to detect different battle content. Cached, so data must not change after
+# construction.
 func fingerprint() -> String:
 	if _fingerprint == "":
 		_fingerprint = JSON.stringify(data, "", true).sha256_text().substr(0, 16)
@@ -945,17 +950,17 @@ func terrain(id: String) -> Dictionary:
 	return _entry("terrains", id)
 
 
-# v1 遗留访问器（v2 配置已删除 commands 段，恒返回空字典）；保留以免旧调用方崩溃。
+# Legacy accessor for the removed `commands` section; always returns an empty dictionary.
 func command(id: String) -> Dictionary:
 	return _entry("commands", id)
 
 
-# 卡牌定义（cards 段中的一项）。
+# Card definition from the `cards` section.
 func card(id: String) -> Dictionary:
 	return _entry("cards", id)
 
 
-# v3：状态定义（statuses 段）。
+# Status definition from the `statuses` section.
 func status_def(id: String) -> Dictionary:
 	return _entry("statuses", id)
 
@@ -971,17 +976,17 @@ func partner_profile(form_id: String) -> Dictionary:
 	return out
 
 
-# v7：共享移动层画像（move_styles 段，原 roles 段：ranged / melee / tank / support）。
+# Movement profile (ranged / melee / tank / support) from the `move_styles` section.
 func move_style(id: String) -> Dictionary:
 	return _entry("move_styles", id)
 
 
-# 旧接口别名（v7 前 roles 段 = 现 move_styles 段）；新代码用 move_style()。
+# Older alias of move_style(); prefer that in new code.
 func role(id: String) -> Dictionary:
 	return move_style(id)
 
 
-# v7 个性层（apply_identity 写入的 identity 段）。
+# The `identity` section written by apply_identity.
 func identity_section() -> Dictionary:
 	return section("identity")
 
@@ -990,7 +995,7 @@ func identity_limit(key: String, default_value: float) -> float:
 	return float(_dict(section("identity").get("limits")).get(key, default_value))
 
 
-# 某进化线的个性定义 identities[key]；未配置返回空字典。
+# identities[key] of an evolution line, or an empty dictionary.
 func identity_def(family_id: String, key: String) -> Dictionary:
 	if key == "":
 		return {}
@@ -998,7 +1003,7 @@ func identity_def(family_id: String, key: String) -> Dictionary:
 	return _dict(_dict(fam.get("identities")).get(key))
 
 
-# 招式的基础 id：派生招式（<id>@<form>）取 base_id，其他返回自身。
+# Base id of a move: base_id for a derived move (<id>@<form>), otherwise the id itself.
 func base_move_id(id: String) -> String:
 	var mv := move(id)
 	if mv.has("base_id"):
@@ -1007,7 +1012,7 @@ func base_move_id(id: String) -> String:
 	return id.substr(0, at) if at > 0 else id
 
 
-# 卡牌种类：缺省为定义 id 本身（swap / shield / partner / evolve / signature）。
+# Card kind; defaults to the definition id (swap / shield / partner / evolve / signature).
 func card_kind(id: String) -> String:
 	return String(card(id).get("kind", id))
 
@@ -1025,7 +1030,7 @@ func type_multiplier(atk_type: String, def_type: String, secondary_type: String 
 	return maxf(floor_mult, lerpf(1.0, mult, resistance))
 
 
-# 把双属性先合并，再缩小高于中性的伤害加成。
+# Combines both defending types first, then shrinks the part of the bonus above neutral.
 func type_damage_multiplier(atk_type: String, def_type: String, secondary_type: String = "") -> float:
 	var matchup := type_multiplier(atk_type, def_type, secondary_type)
 	if matchup <= 1.0:
@@ -1033,7 +1038,7 @@ func type_damage_multiplier(atk_type: String, def_type: String, secondary_type: 
 	return lerpf(1.0, matchup, clampf(get_float("damage", "type_advantage_scale", 1.0), 0.0, 1.0))
 
 
-# 地形对某招式属性的伤害倍率，缺省 1.0。
+# Terrain damage multiplier for a move type, default 1.0.
 func terrain_type_multiplier(terrain_id: String, move_type: String) -> float:
 	var t := terrain(terrain_id)
 	var mults: Variant = t.get("type_multiplier", {})
@@ -1042,7 +1047,7 @@ func terrain_type_multiplier(terrain_id: String, move_type: String) -> float:
 	return 1.0
 
 
-# 便捷读取某段落中的数值。
+# Typed read of one number in a section.
 func get_float(section_name: String, key: String, default_value: float = 0.0) -> float:
 	return float(section(section_name).get(key, default_value))
 

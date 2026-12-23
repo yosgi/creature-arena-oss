@@ -1,32 +1,32 @@
 extends RefCounted
 
-# 单人存档的存储后端。统一接口（鸭子类型，测试可注入任意实现）：
-#   read(key) -> {"ok": bool, "text": String, "error": String}   键不存在：ok 且 text == ""
-#   write(key, text) -> String   "" 表示存储层报告成功；否则错误码（write_failed / quota_exceeded / unavailable）
-#   remove(key) -> void
-#   kind() -> String
-# 存储层"报告成功"不等于真的写进去了：save_store 每次写后都读回比对。
-# - BridgeBackend：Web，经 web_bridge.gd 的 local_get / local_set（localStorage）。
-# - FileBackend：桌面，user://progress/<key>.json，先写临时文件再改名。
-# - MemoryBackend：测试，带故障注入（写失败、配额、静默丢写、读回篡改、读失败）。
+# Storage backends of the single-player save. Common duck-typed interface, so tests can inject any implementation:
+# read(key) -> {"ok": bool, "text": String, "error": String}   a missing key gives ok and text == ""
+# write(key, text) -> String   "" when the storage reports success, else write_failed / quota_exceeded / unavailable
+# remove(key) -> void
+# kind() -> String
+# A reported success does not prove that the data was stored, so save_store reads back after every write.
+# - BridgeBackend: web, localStorage through web_bridge.gd.
+# - FileBackend: desktop, user://progress/<key>.json, written to a temporary file and renamed.
+# - MemoryBackend: tests, with fault injection.
 
 const QUOTA_EXCEEDED := "quota_exceeded"
 const WRITE_FAILED := "write_failed"
 const UNAVAILABLE := "unavailable"
 
 
-# ---------------------------------------------------------------- 内存（测试）
+# ---------------------------------------------------------------- memory (tests)
 
 class MemoryBackend extends RefCounted:
 	var data: Dictionary = {}            # key -> text
-	var fail_writes := ""                # 非空：所有写入返回该错误码
-	var fail_reads := false              # 所有读取失败（存储被禁用）
-	var fail_keys: Dictionary = {}       # key -> 错误码：只让某个键写失败
-	var silent_drop_keys: Dictionary = {}  # key -> true：报告成功但没写进去（模拟 local_set 吞掉异常）
-	var quota_bytes := -1                # >= 0：写入后总字节数超出即 quota_exceeded（不写入）
-	var tamper_reads: Callable           # (key, text) -> String：读取时篡改（模拟读回不一致）
-	var writes: Array = []               # 写入记录 [key, error]
-	var ops: Array = []                  # 操作顺序 ["read" | "write", key]（测试写入顺序）
+	var fail_writes := ""  # not empty: every write returns this error code
+	var fail_reads := false  # every read fails (storage disabled)
+	var fail_keys: Dictionary = {}  # key -> error code: writing just this key fails
+	var silent_drop_keys: Dictionary = {}  # key -> true: reports success without storing (like a local_set that swallows an exception)
+	var quota_bytes := -1  # >= 0: a write that would exceed this total is refused with quota_exceeded
+	var tamper_reads: Callable  # (key, text) -> String: alters what is read, to simulate a failed read-back
+	var writes: Array = []  # writes as [key, error]
+	var ops: Array = []  # operations in order as ["read" | "write", key]
 
 	func kind() -> String:
 		return "memory"
@@ -63,7 +63,7 @@ class MemoryBackend extends RefCounted:
 		data.erase(key)
 
 
-# ---------------------------------------------------------------- Web（localStorage 经 web_bridge）
+# ---------------------------------------------------------------- web (localStorage through web_bridge)
 
 class BridgeBackend extends RefCounted:
 	var bridge = null
@@ -86,7 +86,7 @@ class BridgeBackend extends RefCounted:
 			return {"ok": false, "text": "", "error": UNAVAILABLE}
 		if cache_enabled and _cache.has(key):
 			return {"ok": true, "text": str(_cache[key]), "error": ""}
-		# 兼容：若 web_bridge 提供 local_get_checked（返回 {ok, value}），可区分"无此键"与"存储被禁用"
+		# local_get_checked, if the bridge has it, returns {ok, value} and so tells a missing key from disabled storage.
 		if bridge.has_method("local_get_checked"):
 			var res: Variant = bridge.call("local_get_checked", key)
 			if res is Dictionary:
@@ -103,8 +103,8 @@ class BridgeBackend extends RefCounted:
 	func write(key: String, text: String) -> String:
 		if bridge == null:
 			return UNAVAILABLE
-		# 兼容：web_bridge 现有 local_set 吞掉 setItem 异常（配额满、隐私模式），只能靠读回比对发现；
-		# 若桥提供 local_set_checked（返回 "" / "quota_exceeded" / "unavailable"），直接用它的错误码。
+		# local_set swallows setItem exceptions (quota, private mode), which only the read-back can detect. local_set_checked, if
+		# available, returns "" / "quota_exceeded" / "unavailable".
 		if bridge.has_method("local_set_checked"):
 			var err := str(bridge.call("local_set_checked", key, text))
 			if err == "" and cache_enabled:
@@ -121,11 +121,11 @@ class BridgeBackend extends RefCounted:
 			bridge.local_remove(key)
 
 
-# ---------------------------------------------------------------- 桌面（user://）
+# ---------------------------------------------------------------- desktop (user://)
 
 class FileBackend extends RefCounted:
 	var base_dir := "user://progress"
-	var key_paths: Dictionary = {}       # 个别键的固定路径（如旧版 user://solo_team.json）
+	var key_paths: Dictionary = {}  # fixed paths of some keys, such as the older user://solo_team.json
 
 	func _init(p_base_dir: String = "user://progress", p_key_paths: Dictionary = {}) -> void:
 		base_dir = p_base_dir.trim_suffix("/")
@@ -156,7 +156,7 @@ class FileBackend extends RefCounted:
 		if not DirAccess.dir_exists_absolute(dir_path):
 			if DirAccess.make_dir_recursive_absolute(dir_path) != OK:
 				return UNAVAILABLE
-		# 先写临时文件再改名，避免写到一半崩溃留下半截主存档
+		# Write a temporary file and rename it, so a crash cannot leave half a save.
 		var tmp := path + ".tmp"
 		var f := FileAccess.open(tmp, FileAccess.WRITE)
 		if f == null:

@@ -1,11 +1,11 @@
 extends RefCounted
 
-# 本地化：静态 API，不依赖 autoload，可在 headless 测试中直接使用。
-# 词表 data/i18n/<area>.json：{"en": {key: text}, "zh_CN": {key: text}}；占位符写作 {name}。
-# 语言只影响本地呈现，不进入战斗结算、随机种子或房间协议。
+# Localization as a static API without an autoload, so headless tests can use it directly.
+# Tables: data/i18n/<area>.json = {"en": {key: text}, "zh_CN": {key: text}}, with {name} placeholders.
+# The language only affects local presentation, never battle results, random seeds or the room protocol.
 
 const LOCALES: Array[String] = ["en", "zh_CN"]
-# 设置界面语言按钮的顺序
+# Order of the language buttons in settings.
 const LOCALES_ORDER_FOR_UI: Array[String] = ["zh_CN", "en"]
 const FALLBACK := "en"
 const AREAS: Array[String] = ["common", "content", "app", "battle", "progress", "pokedex", "moves", "adventure_moves", "identity_a", "identity_b", "identity_c", "identity_d", "identity_e1", "identity_e2", "identity_e3", "identity_e4", "identity_johto", "hoenn", "chapter1", "chapter2", "chapter3", "chapter4", "chapter5", "partner"]
@@ -18,7 +18,7 @@ static var _loaded := false
 static var _listeners: Array[Callable] = []
 static var _warned: Dictionary = {}
 static var _font: Font = null
-# 开发版缺 key 时告警；测试可关闭以断言零输出
+# Warns about missing keys in debug builds; tests that require silent output turn it off.
 static var warn_missing := OS.is_debug_build()
 
 
@@ -58,7 +58,7 @@ static func set_locale(code: String) -> void:
 			cb.call(_locale)
 
 
-# 任意系统 / 浏览器语言代码 → 支持的语言；中文（含繁体与地区变体）落到 zh_CN，其余落到英文。
+# Any system or browser language code -> a supported locale. All Chinese variants map to zh_CN, the rest to en.
 static func normalize(code: String) -> String:
 	var c := code.strip_edges().replace("-", "_").to_lower()
 	if c.begins_with("zh"):
@@ -75,7 +75,7 @@ static func unsubscribe(cb: Callable) -> void:
 	_listeners.erase(cb)
 
 
-# 覆盖中英文的字体；字体资源缺失时退回引擎默认字体
+# Font covering Chinese and English, or the engine default if the resource is missing.
 static func font() -> Font:
 	if _font == null:
 		if ResourceLoader.exists(FONT_PATH):
@@ -85,9 +85,8 @@ static func font() -> Font:
 	return _font
 
 
-# 测试 / 热重载用：重新读取词表。
-# 注意：经 preload 常量调用 Loc.reload() 会命中 GDScript 资源自身的 reload()（重新编译脚本并重置静态变量），
-# 不会走到这里；请改用 Loc.reload_tables()。
+# Reloads the tables. Do not call Loc.reload() through a preload constant: that hits GDScript's own reload(), which
+# recompiles the script and resets its statics. Use Loc.reload_tables() instead.
 static func reload() -> void:
 	reload_tables()
 
@@ -125,10 +124,10 @@ static func _ensure_loaded() -> void:
 				(_tables[loc] as Dictionary).merge(part, true)
 
 
-# ---------------------------------------------------------------- 便捷查询（稳定 id → 文案）
-# 服务端 / 核心只发 id 与错误码；界面一律经这些函数取文案，不拼接英文片段。
+# ---------------------------------------------------------------- lookups by stable id
+# The server and core only send ids and error codes; the UI gets all text here and never joins sentence fragments.
 
-# 宝可梦名称：pokemon.<creature_id>.stage<n>；缺阶段时回退阶段 1
+# Creature name pokemon.<creature_id>.stage<n>; falls back to stage 1.
 static func pokemon_name(creature_id: String, stage: int = 1) -> String:
 	var key := "pokemon.%s.stage%d" % [creature_id, maxi(1, stage)]
 	if not has_key(key):
@@ -136,13 +135,13 @@ static func pokemon_name(creature_id: String, stage: int = 1) -> String:
 	return t(key)
 
 
-# 招式可以按形态命名；无专属名称时使用基础招式。
+# A move may have a name per form, otherwise the base move's name is used.
 static func move_name(move_id: String) -> String:
 	var form_key := "move." + move_id
 	return t(form_key) if has_key(form_key) else t("move." + base_move_id(move_id))
 
 
-# 派生招式 id → 基础招式 id（"canon_thunderbolt@raichu" → "canon_thunderbolt"）；普通 id 原样返回
+# Derived move id -> base id ("canon_thunderbolt@raichu" -> "canon_thunderbolt"); other ids are returned as is.
 static func base_move_id(move_id: String) -> String:
 	var cut := move_id.find("@")
 	return move_id.substr(0, cut) if cut > 0 else move_id
@@ -168,13 +167,13 @@ static func terrain_name(terrain_id: String) -> String:
 	return t("terrain." + terrain_id)
 
 
-# 出牌拒绝原因；未知原因显示通用文案，不直出 key
+# Why a card was rejected; an unknown reason shows a generic text, never the raw key.
 static func reject_text(reason: String) -> String:
 	var key := "reject." + reason
 	return t(key) if has_key(key) else t("reject.unknown")
 
 
-# 错误码说明 / 标题；未知错误码显示通用文案
+# Text and title of an error code; an unknown code shows a generic text.
 static func error_text(code: String) -> String:
 	var key := "error." + code
 	return t(key) if has_key(key) and has_key(key + ".title") else t("error.unknown")
@@ -185,7 +184,7 @@ static func error_title(code: String) -> String:
 	return t(key) if has_key(key) else t("error.unknown.title")
 
 
-# 语言选项的显示名（各自用本语言书写）
+# Name of a language, written in that language.
 static func language_name(code: String) -> String:
 	return t("settings.lang." + normalize(code))
 

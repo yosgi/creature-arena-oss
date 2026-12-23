@@ -1,39 +1,38 @@
 extends RefCounted
 
-# 战术 AI（v5）：每 decision_interval 秒按手牌评估一次，最多打出一张牌。
-# 只通过 sim.can_play_card / sim.play_card 出牌，与玩家走同一条校验路径（不会产生 card_rejected）。
-# 是否启用与出牌画像由 sim.set_tactics(side, enabled, profile_id) 控制（set_tactics_enabled 为旧别名）。
-# 优先级：被敌方绝招预警覆盖 → 护盾；低血有更健康后备 → 换人；低血受压 → 护盾；
-# 之后按画像的 priority 依次尝试 进化 / 伙伴 / 手动绝招（default：进化 → 伙伴 → 绝招）。
-# 画像（config.tactics_profiles）只调参数与顺序，不复制逻辑；参数缺省 = 下方常量 + config.tactics 的旧键。
-# 2v2：只针对敌队（主要敌人 = 最近的敌方主战），卡牌只打本席位的宝可梦。
-# v5 常驻换人牌：低血换人与克制换人要求收益（HP 比例差 + 克制改善）≥ swap_gain_threshold；所有换人（含进化换人）
-# 两次间隔 ≥ swap_min_interval，且 2 × swap_min_interval 内不把刚换下的单位换回（防止在两只之间来回换）。
-# 低血进化：HP 比例 ≥ evolve_min_hp 时照常进化；低于时只在 evolve_rescue 开启、且"现在扛不住预计伤害、
-# 进化增加的 HP 能扛住"（增量改变结局）时进化——进化是即时的，不会在前摇中被打断。
+# Tactics AI: evaluates a side's hand every decision_interval seconds and plays at most one card, through the same
+# sim.can_play_card / sim.play_card path as a player (it never causes card_rejected).
+# Order: shield under an enemy signature warning; swap at low HP to a healthier bench unit; shield at low HP under
+# pressure; then evolve / partner / manual signature in the profile's `priority`.
+# Profiles (config.tactics_profiles) only change parameters and order. Defaults are the constants below plus the older
+# keys in config.tactics. In team modes the main enemy is the nearest enemy active unit, and cards only affect this side.
+# Swaps for low HP or matchup need a gain (HP ratio difference + matchup improvement) of at least swap_gain_threshold.
+# All swaps are swap_min_interval apart, and a unit just swapped out cannot return within twice that time.
+# Evolving at low HP (below evolve_min_hp) needs evolve_rescue and must change the outcome: the unit would not survive the
+# expected damage now but would with the extra HP. Evolution is instant and cannot be interrupted.
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 const TIME_EPSILON := 0.000001
-# 直接命中后的短期受压窗口，覆盖默认决策轮询间隔；不要求恰好撞上敌方前摇。
+# A recent direct hit counts as pressure for this long; it spans the decision interval, so the AI need not catch a windup.
 const RECENT_DAMAGE_SECONDS := 1.25
-# 进化：在场单位 HP 比例低于此值时不投资进化（更可能被换下或倒地）。
+# Do not evolve below this HP ratio; the unit is likely to be swapped or to faint.
 const EVOLVE_MIN_HP := 0.35
-# 伙伴：敌我距离小于此值视为交战；在场单位 HP 比例低于此值时优先召肉盾 / 辅助。
+# Partner: enemies within this distance count as fighting; at low HP a tank or support partner is preferred.
 const ENGAGED_RANGE := 320.0
 const PARTNER_DEFENSIVE_HP := 0.5
-# 手动绝招在满级时只在能命中此数量以上敌人时抢先（否则交给自动释放）。
+# At the final stage, play a signature manually only if it hits at least this many enemies; otherwise the unit releases it.
 const MANUAL_MULTI_HITS := 2
-# 属性克制换人：在场单位对敌方主战的克制比（攻击倍率 / 受击倍率）不高于 BAD_MATCHUP、
-# 后备不低于 GOOD_MATCHUP 且 HP 比例不低于 MATCHUP_SWAP_MIN_HP 时换上；两次克制换人至少间隔 MATCHUP_SWAP_GAP 秒。
+# Matchup swap: when the active unit's matchup (damage dealt / damage taken multiplier) is at most BAD_MATCHUP, bring in a
+# bench unit with at least GOOD_MATCHUP and MATCHUP_SWAP_MIN_HP. At least MATCHUP_SWAP_GAP seconds apart.
 const BAD_MATCHUP := 0.5
 const GOOD_MATCHUP := 1.0
 const MATCHUP_SWAP_MIN_HP := 0.5
 const MATCHUP_SWAP_GAP := 10.0
-# 进化换人：在场单位已是最终阶段、手里至少 EVOLVE_SWAP_CARDS 张进化牌时，换上未满级且健康（HP 比例不低于
-# EVOLVE_SWAP_MIN_HP）、不被克制的后备来用掉进化牌。
+# Evolve swap: with a fully evolved active unit and at least EVOLVE_SWAP_CARDS evolve cards in hand, bring in a healthy
+# bench unit (at least EVOLVE_SWAP_MIN_HP) that can still evolve and is not at a disadvantage.
 const EVOLVE_SWAP_CARDS := 2
 const EVOLVE_SWAP_MIN_HP := 0.6
 
-# 画像参数缺省值（default 画像 = 旧版行为）。
+# Defaults of the profile parameters.
 const DEFAULT_PARAMS := {
 	"decision_interval": 1.0,
 	"swap_hp_threshold": 0.35,
@@ -51,13 +50,13 @@ const DEFAULT_PARAMS := {
 	"swap_min_interval": 6.0,
 	"evolve_rescue": true,
 }
-# 低血换人收益中克制项的权重（与 low_hp_swap_target 的评分一致）。
+# Weight of the matchup in the low-HP swap gain; same as in low_hp_swap_target.
 const MATCHUP_GAIN_WEIGHT := 0.25
-# 估计"即将受到的伤害"时，敌人离自己的边距不超过其招式射程 + 此值才计入。
+# An enemy counts towards the expected damage within its move range + this many pixels, measured edge to edge.
 const THREAT_REACH_SLACK := 60.0
-# 估计持续伤害的时间窗（秒）。
+# Seconds of damage over time included in the estimate.
 const THREAT_DOT_SECONDS := 2.0
-# config.tactics 中可被画像覆盖的旧键（default 画像沿用 config.tactics 的值）。
+# Older config.tactics keys that a profile may override.
 const LEGACY_KEYS := ["decision_interval", "swap_hp_threshold", "shield_hp_threshold"]
 const PRIORITY_STEPS := ["evolve", "partner", "signature"]
 
@@ -66,7 +65,7 @@ var profile_id: String = "default"
 var _params: Dictionary = {}
 var _timer: float = 0.0
 var _last_matchup_swap: float = -INF
-# 最近一次本 AI 换人的时间与换下 / 换上的单位（常驻换人牌下的防抖）。
+# When this AI last swapped and which units, to prevent swapping back and forth.
 var _last_swap_time: float = -INF
 var _last_swap_out: String = ""
 
@@ -75,7 +74,7 @@ func _init(p_side: String = "opponent") -> void:
 	side = p_side
 
 
-# 合并参数：DEFAULT_PARAMS ← config.tactics 旧键 ← config.tactics_profiles[profile]。
+# DEFAULT_PARAMS <- older config.tactics keys <- config.tactics_profiles[profile].
 static func resolve_params(config, p_profile: String) -> Dictionary:
 	var out := DEFAULT_PARAMS.duplicate(true)
 	var legacy: Dictionary = config.section("tactics")
@@ -116,7 +115,7 @@ func update(sim, dt: float) -> void:
 	decide(sim)
 
 
-# 一次决策，返回是否打出了牌。
+# One decision; returns whether a card was played.
 func decide(sim) -> bool:
 	if sim.is_over:
 		return false
@@ -126,32 +125,32 @@ func decide(sim) -> bool:
 		return false
 	var enemy = sim.primary_enemy(side, u.position)
 	var hand: Array = sim.get_hand(side)
-	# 1) 敌方绝招预警覆盖在场单位：护盾
+	# 1) An enemy signature is about to land on the active unit: shield.
 	if not u.has_shield() and _under_telegraph(sim, u):
 		if _try_kind(sim, hand, "shield", {"unit_id": u.id}):
 			return true
-	# 2) HP 低于阈值且有收益足够的存活后备：换人（施放绝招时不换，免得自己取消）
+	# 2) Low HP and a bench unit with enough gain: swap. Not while channelling, which would cancel the signature.
 	if u.state != "channeling" and u.hp_ratio() < float(cfg.get("swap_hp_threshold", 0.35)):
 		var best_id := low_hp_swap_target(sim, side, u, enemy)
 		if best_id != "" and swap_gain(sim, sim.units[best_id], u, enemy) >= float(cfg["swap_gain_threshold"]) and _try_swap(sim, hand, best_id, u, cfg):
 			return true
-	# 2b) 属性被克制且有克制对手的健康后备：换人（同样要求收益 ≥ swap_gain_threshold，并受间隔与回换锁约束）
+	# 2b) Bad matchup and a healthy counter on the bench: swap, with the same gain, interval and swap-back limits.
 	if bool(cfg.get("matchup_swap", true)) and u.state != "channeling" and enemy != null and enemy.is_alive() and sim.elapsed - _last_matchup_swap >= MATCHUP_SWAP_GAP:
 		var swap_id := matchup_swap_target(sim, side, u, enemy)
 		if swap_id != "" and swap_gain(sim, sim.units[swap_id], u, enemy) >= float(cfg["swap_gain_threshold"]) and _try_swap(sim, hand, swap_id, u, cfg):
 			_last_matchup_swap = sim.elapsed
 			return true
-	# 3) HP 低于护盾阈值且正受压（敌方前摇 / 施放中 / 有敌方投射物在飞）：护盾
+	# 3) Low HP under pressure (enemy windup, signature or projectile in flight): shield.
 	if not u.has_shield() and u.hp_ratio() < float(cfg.get("shield_hp_threshold", 0.5)) and _under_pressure(sim):
 		if _try_kind(sim, hand, "shield", {"unit_id": u.id}):
 			return true
-	# 3b) 满级在场且进化牌积压：换上可进化的后备
+	# 3b) Fully evolved with unused evolve cards: bring in a unit that can evolve.
 	if u.state != "channeling" and sim.elapsed - _last_matchup_swap >= MATCHUP_SWAP_GAP:
 		var evo_id := evolve_swap_target(sim, side, u, enemy, hand, int(cfg["evolve_swap_cards"]), float(cfg["evolve_swap_min_hp"]))
 		if evo_id != "" and _try_swap(sim, hand, evo_id, u, cfg):
 			_last_matchup_swap = sim.elapsed
 			return true
-	# 4–6) 按画像顺序：进化 / 伙伴 / 手动绝招
+	# 4-6) In profile order: evolve / partner / manual signature.
 	for step in cfg["priority"]:
 		match String(step):
 			"evolve":
@@ -166,7 +165,7 @@ func decide(sim) -> bool:
 	return false
 
 
-# 进化：未到最终阶段、不在入场 / 施法；HP 尚可，或低血但进化增量能改变生存结局（evolve_rescue）。
+# Evolve: not at the final stage, entering or channelling, and either healthy enough or saved by it (evolve_rescue).
 func _step_evolve(sim, u, hand: Array, cfg: Dictionary) -> bool:
 	if u.is_final_stage():
 		return false
@@ -176,7 +175,7 @@ func _step_evolve(sim, u, hand: Array, cfg: Dictionary) -> bool:
 	return _try_kind(sim, hand, "evolve", {"unit_id": u.id}, int(cfg["pokeball_reserve"]))
 
 
-# 进化到下一阶段增加的最大 HP（= 进化后当前 HP 的增量，已损 HP 保留）。已满级返回 0。
+# HP gained by evolving (max HP difference, since lost HP is kept); 0 at the final stage.
 static func evolve_hp_gain(sim, u) -> int:
 	if u.is_final_stage():
 		return 0
@@ -185,7 +184,7 @@ static func evolve_hp_gain(sim, u) -> int:
 	return maxi(0, new_max - u.max_hp)
 
 
-# 低血进化是否改变结局：现在的 HP 扛不住预计即将受到的伤害，而进化增加的 HP 能扛住。
+# Whether evolving changes the outcome: current HP does not survive the expected damage, but the added HP would.
 static func evolve_changes_outcome(sim, u) -> bool:
 	var gain := evolve_hp_gain(sim, u)
 	if gain <= 0:
@@ -194,8 +193,9 @@ static func evolve_changes_outcome(sim, u) -> bool:
 	return float(u.hp) <= threat and float(u.hp + gain) > threat
 
 
-# 预计即将受到的伤害（不消耗随机数）：射程附近每个敌方在场单位一记最强伤害招式（取浮动上限 + 暴击期望）、
-# 覆盖自己的敌方绝招预警、飞向自己的敌方投射物，以及 THREAT_DOT_SECONDS 内的持续伤害。
+# Expected incoming damage, without using random numbers: the strongest damaging move of each enemy near its range (top of
+# the variance plus expected crit), enemy signature areas over the unit, enemy projectiles heading for it, and
+# THREAT_DOT_SECONDS of damage over time.
 static func incoming_threat(sim, u) -> float:
 	var total := 0.0
 	for e in sim.targetable_enemies(u.side):
@@ -226,7 +226,7 @@ static func incoming_threat(sim, u) -> float:
 	return total
 
 
-# 换人收益：HP 比例差 + 克制改善（log2 克制比之差 × MATCHUP_GAIN_WEIGHT，各自夹在 ±2）。
+# Swap gain: HP ratio difference + difference of log2 matchups (each clamped to +-2) x MATCHUP_GAIN_WEIGHT.
 static func swap_gain(sim, b, u, enemy) -> float:
 	var gain: float = b.hp_ratio() - u.hp_ratio()
 	if enemy != null and enemy.is_alive():
@@ -236,7 +236,8 @@ static func swap_gain(sim, b, u, enemy) -> float:
 	return gain
 
 
-# 常驻换人牌下的统一换人入口：距上次换人不足 swap_min_interval、或要换回 2 × 间隔内刚换下的单位时不换。
+# All swaps go through here. Refuses within swap_min_interval of the last one, and within twice that for a unit that was just
+# swapped out.
 func _try_swap(sim, hand: Array, target_id: String, u, cfg: Dictionary) -> bool:
 	var interval := float(cfg.get("swap_min_interval", 0.0))
 	if sim.elapsed - _last_swap_time < interval - TIME_EPSILON:
@@ -250,7 +251,7 @@ func _try_swap(sim, hand: Array, target_id: String, u, cfg: Dictionary) -> bool:
 	return true
 
 
-# 伙伴：交战中、本队无伙伴，按局势挑选队员。
+# Partner: while fighting and the team has none, chosen for the situation.
 func _step_partner(sim, u, enemy, hand: Array, cfg: Dictionary) -> bool:
 	if enemy == null or not enemy.is_alive() or u.position.distance_to(enemy.position) >= float(cfg["engaged_range"]):
 		return false
@@ -258,7 +259,8 @@ func _step_partner(sim, u, enemy, hand: Array, cfg: Dictionary) -> bool:
 	return pid != "" and _try_kind(sim, hand, "partner", {"unit_id": pid}, int(cfg["pokeball_reserve"]))
 
 
-# 专属绝招：未到最终阶段时手动打出；满级时命中数达到 manual_multi_hits 才抢先，否则交给单位 AI 自动释放。
+# Signature: played manually before the final stage. At the final stage only with at least manual_multi_hits targets;
+# otherwise the unit AI releases it.
 func _step_signature(sim, u, hand: Array, cfg: Dictionary) -> bool:
 	for c in hand:
 		var card: Dictionary = c
@@ -274,7 +276,7 @@ func _step_signature(sim, u, hand: Array, cfg: Dictionary) -> bool:
 	return false
 
 
-# 克制比：u 的伤害招式对 enemy 的最大属性倍率 / enemy 伤害招式对 u 的最大属性倍率。
+# Matchup: best type multiplier of u's damaging moves on the enemy / the enemy's best on u.
 static func matchup(sim, u, enemy) -> float:
 	return _best_multiplier(sim, u, enemy) / maxf(0.01, _best_multiplier(sim, enemy, u))
 
@@ -290,8 +292,8 @@ static func _best_multiplier(sim, attacker, defender) -> float:
 	return maxf(best, 0.01)
 
 
-# 在场单位被克制（克制比或攻击倍率不高于 BAD_MATCHUP）时可换上的后备：攻击倍率与克制比都不低于
-# GOOD_MATCHUP、足够健康，取克制比最高者；没有返回 ""。
+# Bench unit to counter a bad matchup: dealt multiplier and matchup at least GOOD_MATCHUP and healthy enough; the best
+# matchup wins. "" if none.
 static func matchup_swap_target(sim, p_side: String, u, enemy) -> String:
 	if enemy == null or (matchup(sim, u, enemy) > BAD_MATCHUP and _best_multiplier(sim, u, enemy) > BAD_MATCHUP):
 		return ""
@@ -307,7 +309,7 @@ static func matchup_swap_target(sim, p_side: String, u, enemy) -> String:
 	return best
 
 
-# 进化换人目标：在场单位满级且手里进化牌积压时，选未满级、健康、不被克制的后备；没有返回 ""。
+# Bench unit to use up evolve cards: can still evolve, healthy and not at a disadvantage. "" if none.
 static func evolve_swap_target(sim, p_side: String, u, enemy, hand: Array, min_cards: int = EVOLVE_SWAP_CARDS, min_hp: float = EVOLVE_SWAP_MIN_HP) -> String:
 	if not u.is_final_stage():
 		return ""
@@ -334,7 +336,7 @@ static func evolve_swap_target(sim, p_side: String, u, enemy, hand: Array, min_c
 	return best
 
 
-# 低血换人目标：比在场单位健康的后备中，按"HP 比例 + 克制加成"选最优；没有返回 ""。
+# Low-HP swap target: the best "HP ratio + matchup bonus" among healthier bench units. "" if none.
 static func low_hp_swap_target(sim, p_side: String, u, enemy) -> String:
 	var best := ""
 	var best_score := -INF
@@ -350,7 +352,7 @@ static func low_hp_swap_target(sim, p_side: String, u, enemy) -> String:
 	return best
 
 
-# 伙伴人选：在场单位低血时优先辅助 / 肉盾，否则优先输出；同类按 HP 比例。无可召返回 ""。
+# Partner choice: support or tank when the active unit is low, otherwise damage dealers; then by HP ratio. "" if none.
 static func pick_partner(sim, p_side: String, active_unit, defensive_hp: float = PARTNER_DEFENSIVE_HP) -> String:
 	var defensive: bool = active_unit.hp_ratio() < defensive_hp
 	var best := ""
@@ -358,7 +360,7 @@ static func pick_partner(sim, p_side: String, active_unit, defensive_hp: float =
 	for uid in sim.get_partner_targets(p_side):
 		var b = sim.units[uid]
 		var score: float = b.hp_ratio()
-		# v7：按共享移动画像判断（u.role 已改为五定位）
+		# Judged by movement style, not by role.
 		var support_like: bool = b.move_style == "support" or b.move_style == "tank"
 		if defensive == support_like:
 			score += 1.0
@@ -388,7 +390,7 @@ func _under_pressure(sim) -> bool:
 	return false
 
 
-# reserve：打出后至少留下的精灵球数（defensive 画像为护盾留球；0 = 不限制）。
+# reserve: pokeballs that must remain afterwards (the defensive profile saves for a shield); 0 = no limit.
 func _try_kind(sim, hand: Array, kind: String, target: Dictionary, reserve: int = 0) -> bool:
 	for c in hand:
 		var card: Dictionary = c

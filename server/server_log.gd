@@ -1,15 +1,15 @@
 extends RefCounted
 
-# 服务端结构化日志：每条一行 JSON {"ts": UTC ISO8601, "level", "event", "room_id", ...}。
-# 红线：绝不记录 invite_token / session_token / resume_ticket。调用方本就不应传入令牌，这里再兜底两层：
-# 1) 丢弃名字含 token / ticket / authorization / secret / signature / nonce 的字段；
-# 2) 任意字符串中 64 位 hex（令牌长度）的片段替换为 [redacted]。room_id 为 32 位 hex，不受影响。
+# Structured server log, one JSON object per line: {"ts": UTC ISO 8601, "level", "event", "room_id", ...}.
+# Invite tokens, session tokens and resume tickets must never be logged. Callers should not pass them, and as a safety net:
+# 1) fields whose name contains token / ticket / authorization / secret / signature / nonce are dropped;
+# 2) any 64-digit hex sequence (a token's length) in a string becomes [redacted]. A room_id has 32 digits and is kept.
 
 const REDACTED := "[redacted]"
 const SECRET_KEY_PARTS: Array[String] = ["token", "ticket", "authorization", "secret", "password", "signature", "nonce"]
 
-var echo: bool = true            # 是否 print 到 stdout
-var sink: Callable = Callable()  # 可选：func(line: String)，测试用来捕获输出
+var echo: bool = true  # print to stdout
+var sink: Callable = Callable()  # optional func(line: String), used by tests to capture output
 var _token_re := RegEx.new()
 
 
@@ -51,7 +51,7 @@ static func is_secret_key(key: String) -> bool:
 	return false
 
 
-# 递归清洗：字符串中的令牌形片段替换掉；字典中的敏感键丢弃
+# Cleans recursively: redacts token-like parts of strings and drops sensitive keys of dictionaries.
 func scrub(value: Variant) -> Variant:
 	match typeof(value):
 		TYPE_STRING, TYPE_STRING_NAME:

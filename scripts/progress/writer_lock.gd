@@ -1,19 +1,20 @@
 extends RefCounted
 
-# 单人进度的"单写者"锁：同一浏览器配置（同源、同存储分区）只允许一个标签写单人存档。
-# localStorage 没有原子比较写入，多标签各自检测冲突无法根除丢写，所以 Web 端用 Web Locks API：
-#   启动时 navigator.locks.request(LOCK_NAME, {mode: "exclusive", ifAvailable: true}, cb)：
-#   - 拿到锁：cb 返回一个永不 resolve 的 Promise，锁一直持有到标签关闭 / 刷新，状态 "writer"；
-#   - 没拿到：状态 "waiting"，并排队一个普通 request，写者标签关闭后自动拿到锁 → 状态变为 "writer"。
-#   Godot 侧每帧（或定时）调用 state() 轮询 window.__caSaveLockState，进度服务发现变为 writer 时重新加载存档再允许写。
-# 状态：
-#   "writer"      —— 本标签是唯一写者（桌面端恒为 writer）；
-#   "waiting"     —— 另一个标签持有锁：本标签进度只读；
-#   "pending"     —— 刚发起请求、回调尚未执行（极短）：按只读处理；
-#   "unsupported" —— 浏览器没有 navigator.locks（旧浏览器或非安全上下文 http://）：进度服务改用下面的 LeaseLock（存储租约软锁），
-#                    并保留写入冲突检测兜底。
-# 浏览器兼容：Web Locks API 需要安全上下文（HTTPS 或 localhost）；Chrome / Edge 69+、Firefox 96+、Safari 15.4+（iOS 15.4+）。
-# 锁随标签关闭、刷新、崩溃自动释放；同一浏览器的隐私窗口与普通窗口存储分区不同，互不影响（各自也有独立的 localStorage）。
+# Single-writer lock: only one tab per browser profile (same origin and storage partition) may write the save.
+# localStorage has no atomic compare-and-swap, so conflict detection in each tab cannot fully prevent lost writes. The web
+# build uses the Web Locks API: navigator.locks.request(LOCK_NAME, {mode: "exclusive", ifAvailable: true}, cb).
+# - Granted: cb returns a promise that never resolves, so the lock is held until the tab closes or reloads.
+# - Not granted: a normal request is queued and is granted automatically when the writing tab closes.
+# Godot polls window.__caSaveLockState through state(). On becoming the writer, the progress service reloads the save before
+# it allows writes.
+# States:
+# "writer"      - this tab is the only writer (always the case on desktop);
+# "waiting"     - another tab holds the lock, progress is read-only;
+# "pending"     - requested but the callback has not run yet; treated as read-only;
+# "unsupported" - no navigator.locks (old browser or plain http://): the progress service uses LeaseLock below and keeps
+# write conflict detection as a safety net.
+# Web Locks need a secure context (HTTPS or localhost): Chrome / Edge 69+, Firefox 96+, Safari 15.4+.
+# The lock is released when the tab closes, reloads or crashes. Private windows have their own storage and lock.
 
 const LOCK_NAME := "creature-arena-save-writer"
 const WRITER := "writer"
@@ -22,7 +23,7 @@ const PENDING := "pending"
 const UNSUPPORTED := "unsupported"
 
 
-# 桌面端：单进程，恒为写者
+# Desktop: a single process, always the writer.
 class AlwaysWriter extends RefCounted:
 	func start() -> void:
 		pass
@@ -34,7 +35,7 @@ class AlwaysWriter extends RefCounted:
 		return "writer"
 
 
-# Web 端：JavaScriptBridge 实现（不依赖 web_bridge.gd）；非 Web 平台降级为写者
+# Web: uses JavaScriptBridge directly, not web_bridge.gd. Counts as the writer on other platforms.
 class WebLock extends RefCounted:
 	var _started := false
 
@@ -78,27 +79,29 @@ class WebLock extends RefCounted:
 		return s if s in ["writer", "waiting", "pending", "unsupported"] else "unsupported"
 
 
-# 浏览器不支持 Web Locks 时的退路：存储租约（软锁）。
-# 租约键 LEASE_KEY = {"tab": 本标签随机 id, "until": 到期 Unix 秒}；持有者每次轮询时在剩余不足 RENEW_BELOW 秒时续期。
-# 没有有效租约时写入自己的声明，至少 CONFIRM_DELAY_MSEC 毫秒后再读一次仍是自己才成为写者（降低两个标签同时抢到的概率）；
-# 看到别的标签的有效租约 → waiting（只读）。标签关闭 / 进入后台停止续期后，最多 LEASE_SECONDS 秒由其他标签接手。
-# 有效 = 到期时间在未来且不超过 now + LEASE_SECONDS + SKEW_TOLERANCE_SEC（远期租约视为无效）。
-# 这是软保护（没有原子比较写入，极端时序下仍可能两个写者），因此进度服务在此模式下仍保留写入冲突检测，并提示玩家只开一个页面。
+# Fallback without Web Locks: a lease kept in storage.
+# LEASE_KEY = {"tab": random id of this tab, "until": expiry in Unix seconds}. The holder renews it while polling once less
+# than RENEW_BELOW seconds remain. Without a valid lease, a tab writes its claim and becomes the writer only if the claim
+# is still there at least CONFIRM_DELAY_MSEC later, which makes a double claim unlikely. Another tab's valid lease means
+# waiting. When the holder closes or is suspended, others take over after at most LEASE_SECONDS.
+# A lease is valid if it expires in the future but no later than now + LEASE_SECONDS + SKEW_TOLERANCE_SEC.
+# Two writers remain possible in rare timings, so the progress service keeps detecting conflicts in this mode and asks the
+# player to keep only one page open.
 class LeaseLock extends RefCounted:
 	const LEASE_KEY := "creature_arena.save.writer_lease"
 	const LEASE_SECONDS := 8
 	const RENEW_BELOW := 4
 	const CONFIRM_DELAY_MSEC := 150
-	# 有效租约的到期时间最多只能比现在晚 LEASE_SECONDS + 此容差（P-5：时钟被调快的标签写下的远期租约、
-	# 或被篡改的租约不能把其他标签永久挡在外面；超出即视为无效，可被接手）
+	# Slack on top of LEASE_SECONDS for a valid expiry. Without the limit, a lease written by a tab with a fast clock, or a
+	# tampered one, could lock out other tabs forever.
 	const SKEW_TOLERANCE_SEC := 2
 
 	var backend = null
 	var tab_id := ""
-	var clock: Callable          # () -> Unix 秒
-	var ticks: Callable          # () -> 毫秒（单调）；测试可注入
+	var clock: Callable  # () -> Unix seconds
+	var ticks: Callable  # () -> monotonic milliseconds; tests can inject it
 	var _claimed_at := -1
-	var _was_writer := false     # 本标签曾是写者：租约过期且无人接手时直接续上（如长时间对战期间未轮询）
+	var _was_writer := false  # this tab was the writer: renew at once if the lease expired and nobody took it (e.g. no polling during a long battle)
 
 	func _init(p_backend, p_tab_id: String, p_clock: Callable = Callable(), p_ticks: Callable = Callable()) -> void:
 		backend = p_backend
@@ -126,7 +129,7 @@ class LeaseLock extends RefCounted:
 			return "writer"
 		var res: Dictionary = backend.read(LEASE_KEY)
 		if not bool(res.get("ok", false)):
-			return "writer"   # 存储读不出：任何写入都会如实失败，无需再挡
+			return "writer"  # Storage cannot be read: every write will fail visibly anyway, so do not block.
 		var holder := ""
 		var until := 0
 		var j := JSON.new()
@@ -152,7 +155,7 @@ class LeaseLock extends RefCounted:
 			return "writer"
 		_write_claim()
 		if _was_writer and holder in ["", tab_id]:
-			# 自己的租约过期、期间没有别的标签接手：直接续上，不需要再等确认
+			# Our own lease expired and nobody took it: renew without waiting for confirmation.
 			return "writer"
 		_claimed_at = _ms()
 		return "pending"

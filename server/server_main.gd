@@ -1,15 +1,15 @@
 extends SceneTree
 
-# 权威服务端入口（headless）：
-#   godot --headless --path . -s res://server/server_main.gd -- [--http-port=8080] [--ws-port=8081]
-#     [--web-root=build/web] [--public-ws-url=wss://example/ws] [--config=res://data/server_config.json]
-# 命令行参数覆盖配置文件；每帧轮询 HTTP / WS 并推进各房间。
+# Entry point of the authoritative server (headless):
+# godot --headless --path . -s res://server/server_main.gd -- [--http-port=8080] [--ws-port=8081]
+# [--web-root=build/web] [--public-ws-url=wss://example/ws] [--config=res://data/server_config.json]
+# Arguments override the config file. Polls HTTP and WebSocket and advances all rooms every frame.
 
 const ServerConfig := preload("res://server/server_config.gd")
 const GameServer := preload("res://server/game_server.gd")
 const ServerLog := preload("res://server/server_log.gd")
 
-# 主循环帧率上限：足够低延迟（sim 30 Hz），又不空转占满 CPU
+# Frame cap: low latency for a 30 Hz sim without spinning the CPU.
 const MAX_FPS := 120
 
 var _server = null

@@ -1,17 +1,18 @@
 extends RefCounted
 
-# 孵蛋规则（纯数据与纯逻辑，不依赖 Node；docs/egg_hatching_progression.md、docs/v6_contract.md 第 1、4 节）：
-# - 奖励源 ID（每场唯一）：单人 pve:<run_id>；合作 coop:<battle_id>。旧版 stage:<id>:first_clear / daily:<日期>:<slot>
-#   只作为历史（claimed_egg_sources、旧蛋的 source_reward_id），不再发新奖励。
-# - 每场完成的冒险和每场合作胜利 +1 印记。败局品质 0，胜场按难度 0 / 1 / 2；第 3 枚印记在同一次存档修改中：
-#   记录奖励源 → 按三场品质分之和查 quality_weights 抽稀有度 → 在该池未拥有进化线中抽取 → 生成蛋 →
-#   清空 pending_win_quality、egg_marks 归 0、egg_awards_count +1、更新 rare_drought（award_win）。
-# - 抽蛋：确定性随机数 = SHA-256(player_id + ":" + egg_awards_count) 派生（同一档同一序号结果唯一，重放不变）；
-#   第 10 颗保底稀有；所中池已空 → 按 empty_pool_cycle（稀有 → 珍稀 → 常见 → 稀有）找仍有内容的池；全部拥有 → 纪念蛋。
-# - 孵化：获得蛋后可立即点开；同一次修改中写孵化时间并解锁进化线。
-#   旧存档中已经开始计时的蛋同样可立即孵化；重复孵化不再改动。
-# 不变量：所有已发奖胜场 = 3 × 胜场换来的蛋数 + egg_marks；pending_win_quality.size() == egg_marks。
-# 这里的函数只修改传入的存档字典（由 save_store.transact 的副本承载），不读写存储。
+# Egg and hatching rules as pure logic (docs/egg_hatching_progression.md). Functions only change the save dictionary they are
+# given, normally the copy inside save_store.transact, and never touch storage.
+# - Reward source ids are unique per battle: solo pve:<run_id>, co-op coop:<battle_id>. The older stage:<id>:first_clear and
+# daily:<date>:<slot> remain as history only and give no new rewards.
+# - Every finished adventure battle and co-op win adds a mark. A loss has quality 0, a win 0 / 1 / 2 by difficulty. The third
+# mark, within the same save change, records the source, draws a rarity from quality_weights by the quality sum, picks an
+# evolution line not owned yet, creates the egg, clears the marks, increments egg_awards_count and updates rare_drought.
+# - Draws use SHA-256(player_id + ":" + egg_awards_count), so replaying the same save and index gives the same egg. The 10th
+# egg without a rare is guaranteed rare. An empty pool moves on along empty_pool_cycle; owning everything gives a
+# commemorative egg.
+# - An egg can be hatched as soon as it is received, including eggs whose timer had started in an older save. Hatching writes the
+# time and unlocks the line in one change; hatching again does nothing.
+# Invariant: rewarded battles = 3 x eggs earned from battles + egg_marks, and pending_win_quality.size() == egg_marks.
 
 const TIER_COMMON := "common"
 const TIER_UNCOMMON := "uncommon"
@@ -19,27 +20,27 @@ const TIER_RARE := "rare"
 const TIER_LEGENDARY := "legendary"
 const TIER_COMMEMORATIVE := "commemorative"
 const MARKS_PER_EGG := 3
-const BAG_VISIBLE := 9                 # 背包最多显示 9 颗待孵蛋，其余留在队列
+const BAG_VISIBLE := 9  # the bag shows at most this many unhatched eggs; the rest stay queued
 const MAX_ID_LENGTH := 64
 const MAX_PENDING_COOP := 16
 const MAX_ANOMALIES := 8
-const MAX_REWARDED := 256              # rewarded_run_ids 只保留最近这么多个（只作显示 / 兜底防重；幂等不依赖它）
+const MAX_REWARDED := 256  # rewarded_run_ids keeps only the most recent ones, for display and as a second check; idempotency does not rely on it
 const UNKNOWN_TIME := "1970-01-01T00:00:00Z"
-const TIP_EGG_RULES := "egg_rules"     # v1 老档升级后的规则变化说明（首通改为孵蛋）
-const TIP_INCUBATOR := "incubator"     # 第一次获得蛋时的孵化器提示
-const TIP_PVE_INTRO := "pve_intro"     # v1 / v2 老档升级后：AI 挑战改为难度随机
+const TIP_EGG_RULES := "egg_rules"  # explains the rule change after upgrading a version 1 save (eggs replace first-clear unlocks)
+const TIP_INCUBATOR := "incubator"  # incubator hint shown with the first egg
+const TIP_PVE_INTRO := "pve_intro"  # explains random AI challenges after upgrading a version 1 or 2 save
 const TIPS: Array[String] = [TIP_EGG_RULES, TIP_INCUBATOR, TIP_PVE_INTRO]
 const ANOMALY_ROLLBACK := "rollback"
 const ANOMALY_FORWARD := "forward_jump"
-const ANOMALY_REBASE := "clock_rebased"     # 本机时间落后存档下限超过 1 天：视为时钟已纠正，孵化计时整体平移
+const ANOMALY_REBASE := "clock_rebased"  # local time is over a day behind the save's floor: the clock was corrected, so hatch timers are shifted
 
-# 难度与品质分（docs/v6_contract.md 第 1 节；顺序固定）
+# Difficulties and their quality scores; the order is fixed.
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const QUALITY := {"easy": 0, "normal": 1, "hard": 2}
 const KIND_PVE := "pve"
 const KIND_COOP := "coop"
 
-# 错误码（UI：progress.egg.error.<code>）
+# Error codes (UI text: progress.egg.error.<code>)
 const ERR_EGG_UNKNOWN := "egg_unknown"
 const ERR_INCUBATOR_BUSY := "incubator_busy"
 const ERR_EGG_STARTED := "egg_started"
@@ -48,9 +49,10 @@ const ERR_EGG_NOT_READY := "egg_not_ready"
 const EGG_ERRORS: Array[String] = [ERR_EGG_UNKNOWN, ERR_INCUBATOR_BUSY, ERR_EGG_STARTED, ERR_EGG_NOT_STARTED, ERR_EGG_NOT_READY]
 
 
-# ---------------------------------------------------------------- 确定性随机数
+# ---------------------------------------------------------------- deterministic random numbers
 
-# SHA-256 摘要派生的随机数流：每次取 4 字节（大端）作 32 位无符号整数；用完后对 "种子#轮次" 再哈希。
+# Random stream from a SHA-256 digest: takes 4 bytes (big-endian) at a time as an unsigned 32-bit integer, and hashes
+# "seed#round" when they run out.
 class DigestRng extends RefCounted:
 	var _seed := ""
 	var _bytes := PackedByteArray()
@@ -76,7 +78,7 @@ class DigestRng extends RefCounted:
 		_pos += 4
 		return v
 
-	# [0, 1) 均匀
+	# Uniform in [0, 1).
 	func next_unit() -> float:
 		return float(next_u32()) / 4294967296.0
 
@@ -98,12 +100,12 @@ static func sha256_hex(text: String) -> String:
 	return ctx.finish().hex_encode()
 
 
-# 蛋 id：由 player_id 与获得序号确定（稳定、可校验）
+# Egg id derived from player_id and the egg's index, so it is stable and can be verified.
 static func egg_id_for(player_id: String, seq: int) -> String:
 	return sha256_hex("%s:egg:%d" % [player_id, seq]).substr(0, 32)
 
 
-# ---------------------------------------------------------------- 奖励源 ID
+# ---------------------------------------------------------------- reward source ids
 
 static func pve_source(run_id: String) -> String:
 	return "pve:%s" % run_id
@@ -130,8 +132,8 @@ static func quality_of(difficulty: String) -> int:
 	return int(QUALITY.get(difficulty, 0))
 
 
-# {kind: "pve" | "coop" | "stage" | "daily" | "", id（run_id / battle_id / stage_id）, date, slot}
-# stage / daily 为旧版历史奖励源，只用于识别旧蛋与 claimed_egg_sources，不再发奖。
+# {kind: "pve" | "coop" | "stage" | "daily" | "", id (run_id / battle_id / stage_id), date, slot}.
+# stage and daily only identify older eggs and claimed_egg_sources; they are never rewarded again.
 static func parse_source(source_id: String) -> Dictionary:
 	var out := {"kind": "", "id": "", "date": "", "slot": -1}
 	if source_id.begins_with("pve:"):
@@ -163,12 +165,12 @@ static func is_source_id(source_id: String) -> bool:
 	return str(parse_source(source_id)["kind"]) != ""
 
 
-# 新规则下的奖励源（pve / coop）：只有这些进入 rewarded_run_ids
+# Sources that can be rewarded now (pve / coop); only these enter rewarded_run_ids.
 static func is_win_source(source_id: String) -> bool:
 	return str(parse_source(source_id)["kind"]) in [KIND_PVE, KIND_COOP]
 
 
-# YYYY-MM-DD（合法日期）
+# A valid date written as YYYY-MM-DD.
 static func is_date(text: String) -> bool:
 	if text.length() != 10:
 		return false
@@ -202,7 +204,7 @@ static func iso_utc(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix, false) + "Z"
 
 
-# UTC 时间文本 → Unix 秒；不合法返回 -1
+# UTC time text -> Unix seconds, or -1 if invalid.
 static func unix_of(iso: Variant) -> int:
 	if not iso is String or not is_utc_iso(str(iso)):
 		return -1
@@ -213,7 +215,7 @@ static func utc_date(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix, false).substr(0, 10)
 
 
-# ---------------------------------------------------------------- 查询
+# ---------------------------------------------------------------- queries
 
 static func eggs_of(doc: Dictionary) -> Array:
 	var v: Variant = doc.get("eggs", [])
@@ -246,7 +248,7 @@ static func is_commemorative(egg: Dictionary) -> bool:
 	return bool(egg.get("commemorative", false))
 
 
-# 孵化中（已放入、未孵出；含已到时间等待轻点的）的蛋，按完成时间排序
+# Eggs placed and not hatched, including those ready to open, sorted by finishing time.
 static func incubating(doc: Dictionary) -> Array:
 	var out: Array = []
 	for e in eggs_of(doc):
@@ -260,7 +262,7 @@ static func incubating(doc: Dictionary) -> Array:
 	return out
 
 
-# 背包中尚未孵化的蛋（包括旧存档中已放入孵化器的蛋）
+# Unhatched eggs in the bag, including those an older save had put in the incubator.
 static func queued(doc: Dictionary) -> Array:
 	var out: Array = []
 	for e in eggs_of(doc):
@@ -278,7 +280,7 @@ static func remaining_sec(egg: Dictionary, now_unix: int) -> int:
 	return maxi(0, ready - now_unix) if ready >= 0 else 0
 
 
-# "拥有" = 已解锁，或已有一颗尚未孵化的蛋（抽蛋不重复）
+# Owned means unlocked, or present as an unhatched egg, so draws never repeat.
 static func owned_families(doc: Dictionary) -> Dictionary:
 	var owned := {}
 	var unlocked: Variant = doc.get("unlocked", [])
@@ -307,7 +309,7 @@ static func available_by_tier(doc: Dictionary, idx, adventure_only: bool = true)
 	return out
 
 
-# 距离稀有保底最多还差几颗（含下一颗）；稀有池已全部拥有时返回 -1
+# Eggs left until a rare is guaranteed, including the next one; -1 once every rare is owned.
 static func pity_remaining(doc: Dictionary, idx) -> int:
 	var avail := available_by_tier(doc, idx)
 	if (avail.get(TIER_RARE, []) as Array).is_empty():
@@ -315,14 +317,14 @@ static func pity_remaining(doc: Dictionary, idx) -> int:
 	return maxi(1, int(idx.rare_pity) - int(doc.get("rare_drought", 0)))
 
 
-# ---------------------------------------------------------------- 抽蛋与发放
+# ---------------------------------------------------------------- drawing and awarding
 
-# 品质分之和 → 稀有度权重（内容表 quality_weights；传说池恒为 0）
+# Rarity weights for a quality sum (content table quality_weights; legendary is always 0).
 static func tier_weights(idx, quality_sum: int) -> Dictionary:
 	return idx.quality_tier_weights(quality_sum)
 
 
-# 品质分之和对应的概率 {common, uncommon, rare}（归一化；不含保底 / 空池循环，供界面展示）
+# Normalized odds {common, uncommon, rare} for display, without the pity or empty-pool rules.
 static func odds_for(idx, quality_sum: int) -> Dictionary:
 	var w: Dictionary = tier_weights(idx, quality_sum)
 	var total := 0.0
@@ -354,7 +356,7 @@ static func _weighted_tier(idx, u: float, weights: Dictionary = {}) -> String:
 	return last
 
 
-# 所中池已空：按循环顺序（稀有 → 珍稀 → 常见 → 稀有）找下一个仍有未拥有内容的池
+# The drawn pool is empty: the next pool in cycle order that still has something new.
 static func _cycle_tier(idx, tier: String, avail: Dictionary) -> String:
 	var cycle: Array = idx.egg_empty_cycle
 	if cycle.is_empty():
@@ -367,12 +369,13 @@ static func _cycle_tier(idx, tier: String, avail: Dictionary) -> String:
 	return ""
 
 
-# 确定性抽一颗蛋（不修改 doc）：quality_sum 为三场品质分之和（0..6）。返回 {egg, drought_after, pity}
+# Draws one egg without changing doc. quality_sum is the total of three battles (0..6).
+# Returns {egg, drought_after, pity}.
 static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, quality_sum: int = 0, encountered: Array = []) -> Dictionary:
 	var seq: int = int(doc.get("egg_awards_count", 0))
 	var pid: String = str(doc.get("player_id", ""))
 	var rng := rng_for(pid, seq)
-	# 两个随机数总是都取：结果只取决于 player_id、序号与品质分之和
+	# Always draw both numbers, so the result depends only on player_id, index and quality sum.
 	var u_tier := rng.next_unit()
 	var u_pick := rng.next_unit()
 	var u_encounter := rng.next_unit()
@@ -393,8 +396,8 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 			tier = _weighted_tier(idx, u_tier, tier_weights(idx, quality_sum))
 			if (avail.get(tier, []) as Array).is_empty():
 				tier = _cycle_tier(idx, tier, avail)
-	# 本场真正遇到的、尚未拥有的对手有 35% 定向机会；抽中时仍按其真实稀有度展示。
-	# 这项加成不改变第十颗稀有保底。
+	# 35% chance to get an opponent from this battle that is not owned yet, shown with its real rarity. Does not affect the
+	# guaranteed rare of the tenth egg.
 	var bonus_families: Array = []
 	for raw in encountered:
 		var fam: String = str(raw)
@@ -424,7 +427,7 @@ static func draw_egg(doc: Dictionary, idx, source_id: String, at_iso: String, qu
 		egg["family_id"] = bonus_family if bonus_family != "" else str(list[pick_index(u_pick, list.size())])
 		egg["commemorative"] = false
 		egg["duration_sec"] = int(idx.egg_tier_hatch_sec(tier))
-	# 保底计数：抽到稀有或稀有池已空 → 清零；否则 +1
+	# Pity counter: reset by a rare or when no rare is left, otherwise +1.
 	var drought_after: int = 0 if (tier == TIER_RARE or tier == TIER_LEGENDARY or rare_left == 0) else drought + 1
 	return {"egg": egg, "drought_after": drought_after, "pity": pity}
 
@@ -441,7 +444,7 @@ static func quality_sum(list: Array) -> int:
 	return total
 
 
-# 该奖励源是否已发过奖（最近的 rewarded_run_ids 或已有以它为来源的蛋）
+# Whether this source was already rewarded (recent rewarded_run_ids, or an egg that came from it).
 static func is_rewarded(doc: Dictionary, source_id: String) -> bool:
 	var list: Variant = doc.get("rewarded_run_ids", [])
 	if list is Array and (list as Array).has(source_id):
@@ -449,8 +452,9 @@ static func is_rewarded(doc: Dictionary, source_id: String) -> bool:
 	return not egg_for_source(doc, source_id).is_empty()
 
 
-# 记一场胜利（在同一次存档修改中完成：奖励源 / 印记 / 品质分 / 第三场抽蛋 / 计数 / 保底）。
-# 返回 {gained: 本次新记, already: 之前已记, egg_marks, pending_quality: 修改后的待计品质分, quality, egg: 本次获得的蛋（可能为空）}
+# Records one battle within a single save change: source, mark, quality, the egg for the third mark, counters and pity.
+# Returns {gained: newly recorded, already: recorded before, egg_marks, pending_quality: after the change, quality,
+# egg: the new egg, may be empty}.
 static func award_win(doc: Dictionary, source_id: String, difficulty: String, idx, at_iso: String, encountered: Array = [], won: bool = true) -> Dictionary:
 	var q := quality_of(difficulty) if won else 0
 	if is_rewarded(doc, source_id):
@@ -495,9 +499,9 @@ static func award_win(doc: Dictionary, source_id: String, difficulty: String, id
 	return {"gained": true, "already": false, "egg_marks": marks, "pending_quality": pending.duplicate(), "quality": q, "egg": egg.duplicate()}
 
 
-# ---------------------------------------------------------------- 孵化
+# ---------------------------------------------------------------- hatching
 
-# 放入孵化器（1 个槽）：写入绝对的开始 / 完成时间
+# Puts an egg in the single incubator slot and writes absolute start and finish times.
 static func start_incubation(doc: Dictionary, egg_id: String, now_unix: int) -> Dictionary:
 	var egg := find_egg(doc, egg_id)
 	if egg.is_empty():
@@ -512,7 +516,7 @@ static func start_incubation(doc: Dictionary, egg_id: String, now_unix: int) -> 
 	return {"ok": true, "error": ""}
 
 
-# 孵化揭晓：同一次修改中写 hatched_at_utc 并解锁进化线；已孵化 → already（不重复解锁）
+# Hatches: writes hatched_at_utc and unlocks the line in one change. Already hatched -> already, without a second unlock.
 static func hatch(doc: Dictionary, egg_id: String, now_unix: int) -> Dictionary:
 	var egg := find_egg(doc, egg_id)
 	if egg.is_empty():
@@ -520,7 +524,7 @@ static func hatch(doc: Dictionary, egg_id: String, now_unix: int) -> Dictionary:
 	var fam: String = str(egg.get("family_id", ""))
 	if is_hatched(egg):
 		return {"ok": true, "error": "", "already": true, "family_id": fam, "newly_unlocked": false}
-	# 保留旧存档字段的形状，但取消计时门槛；日期保持与旧版校验兼容。
+	# Keep the shape of the older fields without requiring the wait, with dates that older validation accepts.
 	egg["started_at_utc"] = iso_utc(now_unix - int(egg.get("duration_sec", 0)))
 	egg["ready_at_utc"] = iso_utc(now_unix)
 	egg["hatched_at_utc"] = iso_utc(now_unix)
@@ -535,7 +539,7 @@ static func hatch(doc: Dictionary, egg_id: String, now_unix: int) -> Dictionary:
 	return {"ok": true, "error": "", "already": false, "family_id": fam, "newly_unlocked": newly}
 
 
-# UI 用的公开信息：孵出之前不含 family_id（不泄露具体宝可梦）
+# Public view of an egg; no family_id before hatching, so the content is not revealed.
 static func public_egg(egg: Dictionary, now_unix: int) -> Dictionary:
 	if egg.is_empty():
 		return {}
@@ -557,7 +561,7 @@ static func public_egg(egg: Dictionary, now_unix: int) -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 规范化与合并（save_store 调用）
+# ---------------------------------------------------------------- normalizing and merging (called by save_store)
 
 static func _uint(v: Variant, fallback: int = 0) -> int:
 	if v is int and int(v) >= 0:
@@ -571,7 +575,8 @@ static func _time_or_null(v: Variant) -> Variant:
 	return str(v) if v is String and is_utc_iso(str(v)) else null
 
 
-# 规范化存档里的孵蛋字段（raw → out）；返回已孵出的进化线（并入 unlocked，修复"孵出却未解锁"）
+# Normalizes the egg fields of a save (raw -> out). Returns the hatched lines, which are merged into `unlocked` to repair a
+# save that hatched an egg without unlocking it.
 static func sanitize_into(raw: Dictionary, out: Dictionary, idx) -> Array:
 	var eggs: Array = []
 	var ids := {}
@@ -592,14 +597,14 @@ static func sanitize_into(raw: Dictionary, out: Dictionary, idx) -> Array:
 			var fam: String = idx.map_family(str(fam_raw)) if fam_raw is String else ""
 			var commemorative: bool = tier == TIER_COMMEMORATIVE or bool(re.get("commemorative", false) is bool and re.get("commemorative", false))
 			if not commemorative and (not idx.egg_tier_order.has(tier) or not idx.has_family(fam)):
-				# 内容调整后不再存在的进化线：改为纪念蛋，绝不吞掉玩家的蛋
+				# The line no longer exists after a content change: turn the egg into a commemorative one instead of losing it.
 				commemorative = true
 			if commemorative:
 				tier = TIER_COMMEMORATIVE
 				fam = ""
 			var default_sec: int = int(idx.commemorative_hatch_sec) if commemorative else int(idx.egg_tier_hatch_sec(tier))
 			var duration: int = _uint(re.get("duration_sec", 0), 0)
-			# 时长不超过该稀有度的配置值（手改存档不能把完成时间拉到无法解析的未来）
+			# Cap the duration at the rarity's configured value, so an edited save cannot finish in an unparseable future.
 			if duration <= 0 or duration > default_sec:
 				duration = default_sec
 			var seq: int = _uint(re.get("seq", -1), -1)
@@ -645,7 +650,8 @@ static func sanitize_into(raw: Dictionary, out: Dictionary, idx) -> Array:
 	out["egg_marks"] = clampi(_uint(raw.get("egg_marks", 0)), 0, MARKS_PER_EGG - 1)
 	out["egg_awards_count"] = maxi(maxi(_uint(raw.get("egg_awards_count", 0)), eggs.size()), max_seq + 1)
 	out["rare_drought"] = clampi(_uint(raw.get("rare_drought", 0)), 0, maxi(0, int(idx.rare_pity) - 1))
-	# 孵化槽：必须指向一颗已放入、未孵出的蛋；否则取最早完成的那颗（多标签兜底合并后可能有多颗在孵）
+	# The slot must point to a placed, unhatched egg, else use the one finishing first; several may be incubating after tabs were
+	# merged.
 	var inc_raw: Variant = raw.get("incubator_egg_id", null)
 	var inc: Variant = null
 	var active := incubating(out)
@@ -688,9 +694,10 @@ static func _safe_uint_dict(v: Variant, keys: Array) -> Dictionary:
 	return out
 
 
-# 存档 v3（随机 AI 挑战）字段：待计品质分、单人对局序号、进行中对局、最近模板、已发奖源、统计
+# Fields of random AI challenges: pending quality, solo run counters, active run, recent templates, rewarded sources, stats.
 static func _sanitize_v3(raw: Dictionary, out: Dictionary, idx) -> void:
-	# 待计品质分：长度恒等于 egg_marks（多出的取最近几场；不足的在前面补 0 = 旧档 / 无法确认的印记按简单计）
+	# Pending quality always has egg_marks entries: extra ones keep the latest; missing ones are filled with 0 at the front, so
+	# marks of unknown origin count as easy.
 	var marks: int = int(out["egg_marks"])
 	var quality: Array = []
 	var raw_q: Variant = raw.get("pending_win_quality", [])
@@ -703,7 +710,7 @@ static func _sanitize_v3(raw: Dictionary, out: Dictionary, idx) -> void:
 	while quality.size() < marks:
 		quality.push_front(0)
 	out["pending_win_quality"] = quality
-	# 已发奖源（pve / coop），去重、保留最近 MAX_REWARDED 个；难度只为列表内的源保留
+	# Rewarded sources, unique, at most the latest MAX_REWARDED; difficulties are kept only for listed sources.
 	var rewarded: Array = []
 	var seen := {}
 	var raw_r: Variant = raw.get("rewarded_run_ids", [])
@@ -731,12 +738,12 @@ static func _sanitize_v3(raw: Dictionary, out: Dictionary, idx) -> void:
 			var form: String = idx.map_form(str(result.get("dex_form", "")))
 			outcomes[src] = {"won": result["won"], "dex_form": form if idx.has_form(form) else ""}
 	out["rewarded_pve_results"] = outcomes
-	# 单人序号：已结算序号单调、签发序号不小于已结算与进行中的序号
+	# Solo counters: settled only grows, and issued is never below settled or the active run.
 	var settled: int = _uint(raw.get("pve_settled_seq", 0))
 	var issued: int = maxi(_uint(raw.get("pve_run_seq", 0)), settled)
 	var active: Variant = sanitize_active_run(raw.get("active_run", null))
 	if active is Dictionary and int((active as Dictionary)["seq"]) <= settled:
-		active = null   # 已结算 / 已放弃的序号永不重开
+		active = null  # a settled or abandoned number is never reopened
 	if active is Dictionary:
 		issued = maxi(issued, int((active as Dictionary)["seq"]))
 	out["pve_run_seq"] = issued
@@ -759,7 +766,7 @@ static func _sanitize_v3(raw: Dictionary, out: Dictionary, idx) -> void:
 	out["legacy_v2"] = lv2 is bool and bool(lv2)
 
 
-# 非负十进制整数文本，且不超过 int64 上限
+# Decimal text of a non-negative integer within int64.
 static func _is_seed_text(t: String) -> bool:
 	if t.length() < 1 or t.length() > 19:
 		return false
@@ -769,8 +776,8 @@ static func _is_seed_text(t: String) -> bool:
 	return t.length() < 19 or t <= "9223372036854775807"
 
 
-# 进行中的单人对局：{run_id: 32 hex, seq: >= 1, difficulty, seed: 十进制字符串, template_id, started_at_utc}；不合法 → null。
-# seed 以字符串保存（63 位整数超出 JSON 浮点精度）。
+# Active solo run {run_id: 32 hex, seq: >= 1, difficulty, seed: decimal string, template_id, started_at_utc}, or null if
+# invalid. The seed is a string because 63-bit integers exceed JSON number precision.
 static func sanitize_active_run(v: Variant) -> Variant:
 	if not v is Dictionary:
 		return null
@@ -812,7 +819,8 @@ static func _is_hex32(text: String) -> bool:
 	return true
 
 
-# 合作结算凭据：只保留白名单字段（不含会话令牌 / 恢复票据）；stage_id 为 v5 旧凭据的历史字段，v6 用 difficulty
+# Co-op claims: keeps whitelisted fields only, never session tokens or resume tickets. stage_id is a field of older claims;
+# current ones use difficulty.
 static func sanitize_pending_coop(raw: Variant) -> Array:
 	var out: Array = []
 	var tokens := {}
@@ -848,7 +856,7 @@ static func _is_coop_field(text: String) -> bool:
 	return true
 
 
-# 服务端 claim_token：32 字节随机数的 hex（64）或 base64url（43–44）表示；只接受安全字符
+# Server claim_token: 32 random bytes as hex (64) or base64url (43-44); only safe characters are accepted.
 static func is_claim_token(text: String) -> bool:
 	if text.length() < 16 or text.length() > 128:
 		return false
@@ -858,13 +866,13 @@ static func is_claim_token(text: String) -> bool:
 	return true
 
 
-# 两颗蛋是否是同一颗（同 id、同来源、同内容）
+# Whether two eggs are the same: id, source and content.
 static func same_egg(a: Dictionary, b: Dictionary) -> bool:
 	return str(a.get("egg_id", "")) == str(b.get("egg_id", "")) and str(a.get("source_reward_id", "")) == str(b.get("source_reward_id", "")) \
 		and str(a.get("tier", "")) == str(b.get("tier", "")) and str(a.get("family_id", "")) == str(b.get("family_id", ""))
 
 
-# 合并孵化进度：已开始 / 已孵出的状态不会被另一边的旧状态覆盖
+# Merges hatching progress; started or hatched is never overwritten by an older state.
 static func _merge_progress(target: Dictionary, other: Dictionary) -> void:
 	if not is_started(target) and is_started(other):
 		target["started_at_utc"] = other["started_at_utc"]
@@ -873,13 +881,15 @@ static func _merge_progress(target: Dictionary, other: Dictionary) -> void:
 		target["hatched_at_utc"] = other["hatched_at_utc"]
 
 
-# 多标签兜底合并：out 是较新的一边（已含其全部状态），mine 是另一边。
-# 1) 同一颗蛋合并孵化进度；
-# 2) mine 记过而 out 没记过的胜场（rewarded_run_ids），按 out 的当前印记 / 待计品质分 / 蛋序号用 award_win 重放
-#    （不把两边印记相加、不对蛋数组取并集）。out 的列表已满（可能截断过旧记录）时，只重放在 mine 中排在
-#    out 最早一条记录之后的源——这些一定是 out 从未见过的新胜场；无法确认的不重放（宁可少记，绝不重复发奖）；
-# 3) 单人序号取较大值；进行中对局只保留序号大于已结算序号者（永不重开已结算 / 已放弃的序号），两边都有时取序号较大的；
-# 4) 其余标记（旧奖励源历史、提示、异常、合作凭据、时间下限、统计、最近模板）取并集 / 较大值。
+# Fallback merge of two tabs. `out` is the newer side with all its state, `mine` the other one.
+# 1) Hatching progress of the same egg is merged.
+# 2) Wins that only `mine` recorded (rewarded_run_ids) are replayed on `out` with award_win. Marks are never added up and egg
+# arrays never united. If out's list is full, older entries may have been cut, so only sources that come after out's
+# oldest entry in `mine` are replayed; those are certainly new. Uncertain ones are skipped: rather lose a mark than
+# reward twice.
+# 3) Solo counters take the maximum. An active run is kept only if its number is above the settled one; the higher wins.
+# 4) Everything else (older sources, tips, anomalies, co-op claims, time floor, stats, recent templates) is united or takes
+# the larger value.
 static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 	for key in ["eggs", "claimed_egg_sources", "pending_coop_results", "time_anomalies", "tips_shown", "rewarded_run_ids", "pending_win_quality"]:
 		if not out.get(key) is Array:
@@ -898,14 +908,14 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 			_merge_progress(target, egg)
 		else:
 			unmatched.append(egg)
-	# 旧奖励源只是历史：取并集，不重放
+	# Older sources are history only: unite, do not replay.
 	var legacy: Array = out["claimed_egg_sources"]
 	var mine_legacy: Variant = mine.get("claimed_egg_sources", [])
 	if mine_legacy is Array:
 		for s in mine_legacy:
 			if s is String and not legacy.has(str(s)):
 				legacy.append(str(s))
-	# 胜场重放
+	# Replay the wins.
 	var out_list: Array = (out["rewarded_run_ids"] as Array).duplicate()
 	var mine_list: Array = mine.get("rewarded_run_ids", []) if mine.get("rewarded_run_ids", []) is Array else []
 	var mine_diffs: Dictionary = mine.get("rewarded_difficulty", {}) if mine.get("rewarded_difficulty", {}) is Dictionary else {}
@@ -932,7 +942,7 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 		var pending_show: Variant = mine.get("unannounced_rewards", [])
 		if pending_show is Array and (pending_show as Array).has(src) and out.get("unannounced_rewards") is Array and not (out["unannounced_rewards"] as Array).has(src):
 			(out["unannounced_rewards"] as Array).append(src)
-	# 重放出来的蛋若与 mine 的那颗完全相同，带上它的孵化进度
+	# A replayed egg identical to the one in `mine` takes over its hatching progress.
 	for egg in unmatched:
 		var replayed := find_egg(out, str((egg as Dictionary).get("egg_id", "")))
 		if not replayed.is_empty() and same_egg(replayed, egg):
@@ -970,7 +980,7 @@ static func merge_into(out: Dictionary, mine: Dictionary, idx) -> void:
 		out["time_floor_utc"] = b_floor
 
 
-# 单人对局字段的单调合并（见 merge_into 第 3 条）
+# Monotonic merge of the solo run fields (rule 3 of merge_into).
 static func _merge_pve(out: Dictionary, mine: Dictionary) -> void:
 	var settled: int = maxi(_uint(out.get("pve_settled_seq", 0)), _uint(mine.get("pve_settled_seq", 0)))
 	var issued: int = maxi(maxi(_uint(out.get("pve_run_seq", 0)), _uint(mine.get("pve_run_seq", 0))), settled)

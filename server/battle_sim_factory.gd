@@ -1,17 +1,17 @@
 extends RefCounted
 
-# 生产用战斗核心工厂：每局一个真实 BattleSim。
-# 单独成文件并只在需要时 load()，这样注入了桩的测试不受战斗核心并行开发中的解析状态影响。
+# Creates the production battle core, one BattleSim per battle. Loaded only when needed, so tests that inject a stub do not
+# depend on it.
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 
-# 服务端需要的 v2 公开接口（见 docs/battle_contract.md）
+# Interface the server needs (docs/battle_contract.md).
 const REQUIRED_METHODS: Array[String] = [
 	"advance", "drain_events", "set_tactics_enabled", "can_play_card", "play_card", "snapshot",
 ]
-# 2v2 需要的接口（docs/progression_2v2_contract.md 第 1 节）
+# Interface needed for 2v2 (docs/progression_2v2_contract.md, section 1).
 const MATCH_METHODS: Array[String] = ["team_of", "teammates", "enemy_sides", "team_sides"]
-# 队伍 → 旧版 config.teams 中的阵容键（room_rosters 未配置时的兜底）
+# Team -> roster key in config.teams, used when room_rosters is not configured.
 const TEAM_FALLBACK := {"A": "player", "B": "opponent"}
 
 static var _config = null
@@ -23,21 +23,21 @@ static func _get_config():
 	return _config
 
 
-# draw_seeds：{side: int}，每席位独立的 64 位抽牌种子；空字典时由主种子派生。
-# match：空 = 旧版 1v1（席位 player / opponent，阵容取 config.teams）；
-# 否则 {"mode", "seats": [{"side", "team", "roster"?, "start_stage"?, "stat_mult"?}]}，这里按席位补上缺失的 roster 后交给核心
-#（coop_pve 的 AI 席位带 start_stage / stat_mult 席位加成，见 docs/v6_contract.md 第 3 节，原样透传）。
+# draw_seeds: {side: int}, an independent 64-bit draw seed per side; derived from the main seed when empty.
+# match: empty = default 1v1 with rosters from config.teams. Otherwise
+# {"mode", "seats": [{"side", "team", "roster"?, "start_stage"?, "stat_mult"?}]}; missing rosters are filled in here and
+# seat bonuses (used by coop_pve AI seats) are passed through unchanged.
 static func create(rng_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}):
 	var cfg = _get_config()
 	if match.is_empty():
 		return BattleSim.new(cfg, rng_seed, draw_seeds)
-	# 动态调用：旧核心的 _init 只有 3 个参数，静态写 4 个参数会让本文件在旧核心下解析失败。
-	# 调用方须先确认 supports_match()（game_server 启动时探测，不支持则拒绝创建 2v2 房间）。
+	# Called dynamically, so this file still parses with a core whose _init takes 3 arguments. Callers check supports_match()
+	# first; game_server probes it at startup and refuses 2v2 rooms otherwise.
 	var script: Variant = BattleSim
 	return script.new(cfg, rng_seed, draw_seeds, with_rosters(match))
 
 
-# 核心是否已实现契约 1 节的 match 参数（不实例化，避免旧核心收到 4 个参数时报引擎错误）
+# Whether the core accepts a match parameter. Does not create an instance, which would log an error on cores without it.
 static func supports_match() -> bool:
 	var names := {}
 	for m in (BattleSim as Script).get_script_method_list():
@@ -53,7 +53,7 @@ static func supports_match() -> bool:
 	return args.size() >= 4
 
 
-# 按席位补 roster：room_rosters[mode][side] → room_rosters[side] → teams[A→player / B→opponent]
+# Fills in rosters: room_rosters[mode][side] -> room_rosters[side] -> teams[A: player / B: opponent].
 static func with_rosters(match: Dictionary) -> Dictionary:
 	var out: Dictionary = match.duplicate(true)
 	var cfg = _get_config()
@@ -78,7 +78,7 @@ static func with_rosters(match: Dictionary) -> Dictionary:
 	return out
 
 
-# 返回缺失的方法名；空数组表示核心满足服务端所需接口
+# Names of missing methods; empty = the core offers everything the server needs.
 static func missing_methods(sim) -> Array[String]:
 	var missing: Array[String] = []
 	for m in REQUIRED_METHODS:

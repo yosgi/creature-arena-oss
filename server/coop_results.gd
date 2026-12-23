@@ -1,15 +1,15 @@
 extends RefCounted
 
-# 合作随机挑战（coop_pve）结算凭据存储（docs/v6_contract.md 第 7 节；格式与 v4 相同）：
-# - 开战时每个真人席位一个 claim_token（32 字节 CSPRNG hex），这里只存其 SHA-256（hex 作键）；
-# - 对局结束写入该席位的 coop_result，原子持久化到 coop_results_path（默认 user://coop_results.json）：
-#   先写同目录临时文件 <path>.tmp，flush / close 成功后 rename 覆盖正式文件（POSIX rename 原子）；
-# - 进程启动时加载（服务重启后仍可用 claim_token 取回）；按 coop_result_ttl（默认 7 天）过期清理；
-#   加载本身从不写盘（过期只在内存中剔除、损坏文件推迟到第一次写盘前才改名保留），因此部署脚本在私有端口上
-#   试启动的候选进程只读这个文件，不会与正在服务的进程争写；
-#   记录数超过 coop_result_max_records 时先清除最早过期的（限定磁盘占用与每次重写的耗时）；
-# - 取回 / 确认：定长比较（摘要索引命中后再对两边摘要做与内容无关的比较）；令牌明文从不落盘、不进日志。
-# 时间：expires_unix / created_unix 为 Unix 秒（UTC），由可注入的墙钟提供。
+# Storage of co-op challenge results that clients can still claim.
+# - Each human seat gets a claim_token (32 random bytes as hex) at the start. Only its SHA-256 is stored, as the key.
+# - At the end of a battle each seat's coop_result is saved atomically to coop_results_path: write <path>.tmp in the same
+# directory, flush and close, then rename over the file.
+# - Loaded at startup, so results survive a restart, and removed after coop_result_ttl. Loading never writes: expired entries are
+# only dropped in memory and a corrupt file is renamed just before the first write. A candidate process started on a private
+# port during deployment therefore never competes with the live one.
+# - Above coop_result_max_records the earliest to expire are removed first, which bounds disk use and rewrite time.
+# - Lookups compare digests in constant time. Plain tokens never reach the disk or the logs.
+# expires_unix and created_unix are Unix seconds (UTC) from an injectable wall clock.
 
 const Secure := preload("res://server/secure.gd")
 
@@ -17,15 +17,15 @@ const FORMAT := "creature-arena-coop-results"
 const SCHEMA_VERSION := 1
 const INT_FIELDS: Array[String] = ["match_seq"]
 
-var path: String = ""            # user:// / res:// / 绝对路径
+var path: String = ""  # user:// / res:// / absolute path
 var ttl: float = 604800.0
 var max_records: int = 2000
 var wall_clock: Callable = Callable()
 var log = null
 var records: Dictionary = {}     # sha256(claim_token).hex -> {"result": Dictionary, "created_unix": float, "expires_unix": float}
-var save_count: int = 0          # 成功写盘次数（测试 / 运维观察）
+var save_count: int = 0  # successful writes, for tests and monitoring
 var last_error: String = ""
-var _corrupt_pending: bool = false   # 加载时发现文件损坏：第一次写盘前先把原文件改名保留
+var _corrupt_pending: bool = false  # the loaded file was corrupt: rename it before the first write
 
 
 func _init(p_path: String, p_ttl: float, p_max_records: int, p_wall_clock: Callable = Callable(), p_log = null) -> void:
@@ -42,7 +42,7 @@ func now_unix() -> float:
 	return Time.get_unix_time_from_system()
 
 
-# Unix 秒 → "YYYY-MM-DDTHH:MM:SSZ"（UTC）
+# Unix seconds -> "YYYY-MM-DDTHH:MM:SSZ" (UTC).
 static func utc_iso(unix: float) -> String:
 	return Time.get_datetime_string_from_unix_time(int(floor(unix)), false) + "Z"
 
@@ -59,7 +59,7 @@ func count() -> int:
 	return records.size()
 
 
-# 启动时加载（只读）。文件损坏时从空集合开始，第一次写盘前把原文件改名为 <path>.corrupt-<unix> 保留现场（不静默覆盖）。
+# Loads at startup, read-only. A corrupt file starts an empty set and is kept as <path>.corrupt-<unix> before the first write.
 func load_file() -> void:
 	records = {}
 	_corrupt_pending = false
@@ -105,7 +105,7 @@ static func _is_number(v: Variant) -> bool:
 	return (v is int) or (v is float and is_finite(float(v)))
 
 
-# 一次对局结束：写入各席位的结果（entries: [{digest: PackedByteArray, result: Dictionary}]），一次原子写盘
+# Saves the results of one battle in a single atomic write; entries: [{digest: PackedByteArray, result: Dictionary}].
 func put_many(entries: Array) -> bool:
 	if entries.is_empty():
 		return true
@@ -122,7 +122,7 @@ func put_many(entries: Array) -> bool:
 	return save()
 
 
-# 用 claim_token 取结果；未知 / 格式不符 / 已过期返回 {}
+# Result for a claim_token; {} if unknown, malformed or expired.
 func find(token: String) -> Dictionary:
 	var key := _key_for(token)
 	if key.is_empty():
@@ -136,7 +136,7 @@ func find(token: String) -> Dictionary:
 	return result.duplicate(true)
 
 
-# 确认领取：删除该席位记录并写盘。返回是否删除了记录
+# Confirms a claim: deletes the record and saves. Returns whether there was one.
 func remove(token: String) -> bool:
 	var key := _key_for(token)
 	if key.is_empty():
@@ -146,7 +146,7 @@ func remove(token: String) -> bool:
 	return true
 
 
-# 定长比较：摘要索引命中后，再对计算出的摘要与存储键解出的摘要做与内容无关的比较
+# After the index lookup, compares the computed digest with the one decoded from the key in constant time.
 func _key_for(token: String) -> String:
 	if not Secure.is_hex_token(token, 64):
 		return ""
@@ -159,7 +159,7 @@ func _key_for(token: String) -> String:
 	return key
 
 
-# 清除过期记录（启动时与定期调用）；有删除时写盘。返回删除条数
+# Removes expired records (at startup and regularly), saves if any were removed and returns how many.
 func purge() -> int:
 	var n := _purge_expired(now_unix())
 	if n > 0:
@@ -178,12 +178,12 @@ func _purge_expired(now: float) -> int:
 	return n
 
 
-# 超过上限：按 expires_unix 从早到晚清除
+# Above the limit: remove records by expires_unix, earliest first.
 func _enforce_cap() -> void:
 	if records.size() <= max_records:
 		return
 	var keys: Array = records.keys()
-	# 先淘汰不可领奖的记录，再按到期先后淘汰，避免刷房挤掉玩家未领取的胜利记录
+	# Records without a reward go first, so that mass-created rooms cannot push out wins that players have not claimed.
 	keys.sort_custom(func(a, b):
 		var ra: Dictionary = records[a]
 		var rb: Dictionary = records[b]
@@ -198,7 +198,7 @@ func _enforce_cap() -> void:
 	_log_warn("coop_results_capped", {"evicted": excess, "max_records": max_records})
 
 
-# 原子写：<path>.tmp → flush / close → rename 覆盖
+# Atomic write: <path>.tmp -> flush and close -> rename.
 func save() -> bool:
 	var abs_path := absolute_path()
 	var dir := abs_path.get_base_dir()

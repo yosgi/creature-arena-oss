@@ -1,7 +1,7 @@
 extends RefCounted
 
-# 每个形态在召唤时触发一次确定性的支援效果。只复用现有状态、护盾、治疗和全局场地结算，
-# 不增加常驻单位、碰撞体或逐 tick 区域；2v2 同队仍只有一只伙伴。
+# Each form triggers one deterministic support effect when called in as a partner. Reuses the existing statuses, shields,
+# healing and terrain; adds no lasting units, colliders or per-tick areas.
 
 static func apply(sim, partner) -> bool:
 	var profile: Dictionary = sim.config.partner_profile(partner.form_id)
@@ -41,7 +41,7 @@ static func apply(sim, partner) -> bool:
 			"shield":
 				if target != null:
 					var reduction := clampf(float(effect.get("reduction", 0.0)), 0.0, 0.28)
-					# 1 球护盾牌可能已经生效；支援不能用较弱护盾覆盖它。
+					# A shield card may already be active; support must not replace it with a weaker shield.
 					if reduction > target.shield_reduction or not target.has_shield():
 						sim.apply_shield(target, clampf(float(effect.get("duration", 0.0)), 0.1, 2.7), reduction)
 						applied += 1

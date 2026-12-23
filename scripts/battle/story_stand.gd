@@ -1,39 +1,38 @@
 extends RefCounted
 
-# 剧情战「撑住，等援军」：对面打不倒，我方越打越吃力，援军赶到后一起把它逼退。
-# 只有冒险的裁判（adventure/battle/referee.gd）在 spec.stand 存在时才挂到 sim.story；其余模式 sim.story 恒为 null，
-# 所有挂钩都先判 null，行为逐位不变。时间只用 sim.elapsed（由调用方的 delta 推进），不读系统时钟。
-#
-# 四个阶段（phase）：
-#   hold   —— 对手的伤口会一次次合上（mend）；我方血量被牵着沿一条下降线走：
-#             队伍弱就少掉一点，强或者一直开盾就多掉一点，不会被秒杀，也不会一直满血。
-#   call   —— 有一席只剩最后一只、血量见底（或到了 CALL_AT）：停手一拍，出一行字。
-#   helper —— 援军以客串伙伴的身份上场，对手不再回血，血条第一次真的往下掉。
-#   leave  —— 对手收手，战场停住，它往后退进雨雾；演完才结束。
-# 结局固定是 _end("A", "driven_off")：不是打败，也没有落败的可能。
+# Story battle "hold on until help arrives": the foe cannot be beaten, the party struggles more and more, and a helper joins
+# to drive it off. Only the adventure referee attaches it, when spec.stand is set; elsewhere sim.story is null and every
+# hook checks for that first. Time comes only from sim.elapsed, never from the system clock.
+# Phases:
+# hold   - The foe's wounds close again (mend). The party's HP follows a falling line: weak parties lose a little less,
+# strong or shielding ones a little more, so nobody is knocked out at once or stays at full HP.
+# call   - One side is down to its last unit at low HP (or CALL_AT has passed): a short pause and a line of text.
+# helper - The helper joins as a guest partner. The foe no longer heals and its HP finally drops.
+# leave  - The foe stops, the field freezes and it backs away into the rain; the battle ends after that.
+# It always ends with _end("A", "driven_off"): not a defeat of the foe, and never a loss.
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 const REASON := "driven_off"
-const HOLD_FROM := 2.0          # 下降线从这里开始
-const CALL_MIN := 26.0          # 再弱的队伍也至少撑这么久
-const CALL_AT := 44.0           # 再强的队伍到这时援军也来
-const CALL_HP := 0.36           # 最后一只掉到这么低，算撑不住了
-const LAST_HP := 0.28           # 下降线的终点：最后一只还剩这么多
-const FLOOR := 0.10             # 每席最后一只（援军到了以后是所有上场的）不会掉到这以下
+const HOLD_FROM := 2.0  # the falling line starts here
+const CALL_MIN := 26.0  # even a weak party holds at least this long
+const CALL_AT := 44.0  # help arrives by now even for a strong party
+const CALL_HP := 0.36  # the last unit is in trouble below this HP ratio
+const LAST_HP := 0.28  # end of the falling line: HP ratio left on the last unit
+const FLOOR := 0.10  # floor for each side's last unit (for every fielded unit once the helper is in)
 const CALL_TIME := 1.8
 const HELP_MIN := 11.0
 const HELP_MAX := 17.0
-const FOE_FLOOR := 0.22         # 援军到了以后，对手血条最低掉到这里
+const FOE_FLOOR := 0.22  # the foe's HP never drops below this after help arrives
 const LEAVE_TIME := 4.2
-const MEND_EVERY := 13.0        # 就算打不动它，隔这么久也会看见伤口合上一次
-const MEND_GAP := 5.5           # 两次回满之间至少隔这么久
+const MEND_EVERY := 13.0  # a wound closes visibly at least this often, even if the foe takes little damage
+const MEND_GAP := 5.5  # minimum seconds between two mends
 const MEND_HP := 0.58
 const LINE_TIME := 3.6
 
 var phase := "hold"
-var since := 0.0                # 本阶段开始的 elapsed
+var since := 0.0  # `elapsed` at the start of the phase
 var mends := 0
-var line := ""                  # 战场上方那行字的文案 key（battle.story.*）
+var line := ""  # text key of the line shown above the field (battle.story.*)
 var line_until := 0.0
 var host := ""
 var foe_side := ""
@@ -55,7 +54,7 @@ func view(sim) -> Dictionary:
 		"line": line if sim.elapsed < line_until else "", "n": _line_no}
 
 
-# ---------------------------------------------------------------- 血量
+# ---------------------------------------------------------------- HP
 
 func _side_share(sim, side: String) -> float:
 	var ids: Array = sim.teams.get(side, [])
@@ -65,7 +64,7 @@ func _side_share(sim, side: String) -> float:
 	return total / maxf(1.0, float(ids.size()))
 
 
-# 我方这一席此刻应有的血量占比（全队平均）：从满血匀速降到「只剩最后一只、还剩 LAST_HP」。
+# HP share this side should have now (roster average), falling evenly from full to one last unit at LAST_HP.
 func party_line(at: float, size: int) -> float:
 	var end := LAST_HP / maxf(1.0, float(size))
 	return lerpf(1.0, end, clampf((at - HOLD_FROM) / (CALL_AT - 4.0 - HOLD_FROM), 0.0, 1.0))
@@ -78,7 +77,7 @@ func _last_one(sim, u) -> bool:
 	return true
 
 
-# take_damage_hp 的唯一挂钩：返回这一下实际该扣多少。
+# The only hook of take_damage_hp: returns how much this hit may actually remove.
 func limit(sim, u, amount: int) -> int:
 	if amount <= 0:
 		return amount
@@ -92,12 +91,12 @@ func limit(sim, u, amount: int) -> int:
 	var floor_hp := ceili(float(u.max_hp) * FLOOR) if phase != "hold" or _last_one(sim, u) else 0
 	var room := maxi(0, u.hp - floor_hp)
 	if phase != "hold":
-		# 援军来了以后，我方不再往下掉多少。
+		# With the helper in, the party hardly loses any more.
 		return mini(room, maxi(1, roundi(float(amount) * 0.3)))
 	var share := _side_share(sim, u.side)
 	var target := party_line(sim.elapsed, size)
 	var cut := roundi(float(amount) * clampf(1.0 + (share - target) * 7.0, 0.2, 4.0))
-	# 单独一下最多把全队占比打到下降线以下 0.12，弱队也看得见血是一点点少的。
+	# One hit may take the roster share at most 0.12 below the line, so weak parties also see their HP fall gradually.
 	var allowed := roundi((share - (target - 0.12)) * float(size) * float(u.max_hp))
 	return mini(room, maxi(1, mini(cut, allowed)))
 
@@ -112,7 +111,7 @@ func _limit_foe(sim, u, amount: int) -> int:
 		line_at = lerpf(1.0, FOE_FLOOR, clampf((sim.elapsed - since) / (HELP_MIN + 1.0), 0.0, 1.0))
 		bottom = FOE_FLOOR
 		scale = clampf(1.0 + (ratio - line_at) * 8.0, 0.5, 6.0)
-		# 队伍再弱，两边合力也看得见血条在掉：落后时每一下至少追回一截。
+		# Even a weak party should see the bar move together with the helper: each hit catches up part of the lag.
 		least = maxi(1, roundi((ratio - line_at) * 0.5 * float(u.max_hp)))
 	else:
 		line_at = 1.0 - (1.0 - MEND_HP) * clampf((sim.elapsed - _mended_at) / MEND_GAP, 0.0, 1.0)
@@ -120,7 +119,7 @@ func _limit_foe(sim, u, amount: int) -> int:
 	return clampi(mini(maxi(least, roundi(float(amount) * scale)), allowed), 1, maxi(1, u.hp - ceili(float(u.max_hp) * bottom)))
 
 
-# ---------------------------------------------------------------- 推进
+# ---------------------------------------------------------------- phases
 
 func say(sim, key: String, seconds: float = LINE_TIME) -> void:
 	line = key
@@ -157,7 +156,7 @@ func tick(sim) -> void:
 			if t >= HELP_MAX or (t >= HELP_MIN and foe.hp_ratio() <= FOE_FLOOR + 0.06):
 				_start_leaving(sim, foe)
 		"leave":
-			# 面朝我方，一步步退向战场远端。
+			# Back away towards the far end while facing the party.
 			var back := Vector2.UP if sim.team_of(foe_side) == "B" else Vector2.DOWN
 			foe.position = sim.arena.clamp_unit(foe.position + back * 26.0 * sim.tick_delta, foe.radius)
 			if t >= LEAVE_TIME * 0.5 and line == "battle.story.stand.leave":
@@ -190,7 +189,7 @@ func _tick_mend(sim, foe) -> void:
 
 
 func _bring_helper(sim, foe) -> void:
-	# 一队只能有一只伙伴：我方自己的伙伴先回去歇着。
+	# One partner per team: send the party's own partner back first.
 	for side in sim.team_sides("A"):
 		if String(sim.partner.get(side, "")) != "":
 			sim.return_partner(side, "timeout")
@@ -209,7 +208,8 @@ func _bring_helper(sim, foe) -> void:
 	sim.guests[host] = ids
 	sim.battle_report.restore(report, sim.units, sim.sides)
 	_enter(sim, "helper")
-	# 客串伙伴：不进我方名单，换不上、收不走。时长给足，由剧情决定什么时候结束。
+	# The guest partner is not on the roster, so it cannot be swapped in or recalled. The long duration leaves its end to the
+	# story.
 	sim.summon_partner(host, u.id, 999.0)
 	sim.set_terrain("electric", host, u.id)
 	sim.apply_status(foe, "paralysis", 1.2, u.id)
@@ -220,7 +220,7 @@ func _bring_helper(sim, foe) -> void:
 	say(sim, "battle.story.stand.helper", 4.2)
 
 
-# 电龙入场后放两次绝招；落点由正常的瞄准函数决定，伤害照常结算。
+# The helper uses its signature twice after entering, aimed and resolved by the normal rules.
 func _tick_helper(sim, foe, t: float) -> void:
 	var u = sim.units.get(helper_id)
 	if u == null:

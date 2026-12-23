@@ -1,13 +1,15 @@
 extends RefCounted
 
-# 客户端 IP 判定（HTTP 与 WS 共用，规则一致）：
-# - 对端不是回环地址、也不在 trusted_proxies 中 → 一律用 TCP 对端地址，忽略任何转发头（防伪造）。
-# - 对端可信（同机反向代理 / 配置的可信代理）→ 依次取：
-#   1) trusted_client_ip_header 指定的头（如 Cloudflare 的 CF-Connecting-IP）；
-#   2) X-Forwarded-For 最右一项（离本服务最近的代理追加的那一项）；
-#   3) X-Real-IP；
-#   都没有或格式不合法 → 对端地址。
-# 头的值只接受 IP 字符（hex 数字、'.'、':'），长度 ≤ 45，避免任意字符串进入限流表与日志。
+# Client IP detection, shared by HTTP and WebSocket.
+# - A peer that is neither loopback nor in trusted_proxies: always the TCP peer address; forwarded headers are ignored, as they
+# can be forged.
+# - A trusted peer: the first of
+# 1) the header named by trusted_client_ip_header (e.g. Cloudflare's CF-Connecting-IP),
+# 2) the rightmost entry of X-Forwarded-For, added by the proxy nearest to this server,
+# 3) X-Real-IP;
+# otherwise the peer address.
+# Values may only contain hex digits, '.' and ':' and at most 45 characters, which keeps arbitrary text out of the rate
+# limit tables and logs.
 
 
 static func is_loopback(ip: String) -> bool:
@@ -43,7 +45,7 @@ static func is_ip_text(s: String) -> bool:
 	return has_sep
 
 
-# headers：键为小写头名
+# headers has lower-case names as keys.
 static func effective(peer_ip: String, headers: Dictionary, trusted_header: String, trusted_proxies: Array[String]) -> String:
 	if not is_trusted_peer(peer_ip, trusted_proxies):
 		return peer_ip

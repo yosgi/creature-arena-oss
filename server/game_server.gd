@@ -1,8 +1,8 @@
 extends RefCounted
 
-# 服务端总装：配置、日志、房间管理、HTTP（API + 静态）、WebSocket。
-# 不依赖场景树：由 server_main.gd（生产）或测试脚本每帧调用 poll()。
-# 时钟可注入（clock: 返回单调秒数的 Callable），sim 工厂可注入（测试用桩）。
+# Assembles the server: config, log, rooms, HTTP (API and static files) and WebSocket. Independent of the scene tree;
+# server_main.gd or a test calls poll() every frame. The clock (a Callable returning monotonic seconds) and the sim factory
+# can be injected.
 
 const ServerLog := preload("res://server/server_log.gd")
 const RoomManager := preload("res://server/room_manager.gd")
@@ -27,16 +27,16 @@ var http = null
 var ws = null
 var running: bool = false
 var modes: Array[String] = ["1v1", "2v2", "coop_pve"]
-var wall_clock: Callable = Callable()   # Unix 秒；排空签名的 ts 窗口、coop_result 的 finished_at_utc 与保留期（测试可注入）
-var catalog = null                       # 合作随机挑战内容目录（server/coop_catalog.gd）
-var results = null                       # 合作随机挑战结算凭据存储（server/coop_results.gd）
+var wall_clock: Callable = Callable()  # Unix seconds, for the drain signature window and for finished_at_utc and expiry of co-op results; injectable
+var catalog = null  # co-op challenge content (server/coop_catalog.gd)
+var results = null  # claimable co-op results (server/coop_results.gd)
 var cloud_saves = null
-var config_hash: String = ""             # 战斗内容指纹（真实核心启动探测时得到；注入桩时为 ""）
+var config_hash: String = ""  # battle content fingerprint, probed from the real core at startup; "" with a stub
 var _last_now: float = -1.0
 
 
 # options: {sim_factory: Callable, clock: Callable, wall_clock: Callable, bind: String, log_sink: Callable,
-#           log_echo: bool, modes: Array（注入桩时支持的模式，默认 1v1 + 2v2 + coop_pve）}
+# log_echo: bool, modes: Array (modes offered with an injected stub; default 1v1 + 2v2 + coop_pve)}
 func _init(p_config: Dictionary, options: Dictionary = {}) -> void:
 	config = p_config
 	bind_address = str(options.get("bind", "*"))
@@ -64,14 +64,14 @@ func _default_clock() -> float:
 	return float(Time.get_ticks_usec()) / 1000000.0
 
 
-# 返回 OK 或错误码；失败时已记录日志并释放已打开的端口
+# Returns OK or an error code; on failure the reason is logged and any opened port is released.
 func start() -> Error:
 	if not sim_factory.is_valid():
 		var err := _load_real_sim_factory()
 		if err != OK:
 			return err
-	# 合作随机挑战：对手素材（pve_encounters_path）或 PveRules 不可用时只停用 coop_pve（fail closed，
-	# 建房回 mode_unavailable），1v1 / 2v2 照常；结算凭据存储在启动时加载（服务重启后仍可取回）
+	# If the co-op material or PveRules is unusable, only coop_pve is disabled (creating such a room gives mode_unavailable).
+	# Claimable results are loaded at startup, so they survive a restart.
 	catalog = CoopCatalog.new()
 	var enc_path := str(config.get("pve_encounters_path", CoopCatalog.DEFAULT_ENCOUNTERS_PATH))
 	if catalog.load_from(enc_path):
@@ -128,7 +128,7 @@ func start() -> Error:
 	return OK
 
 
-# 生产：使用真实 BattleSim；启动时实例化一次校验 v2 接口，缺失则拒绝启动（fail fast）
+# Production: creates one real BattleSim at startup to check its interface and refuses to start if something is missing.
 func _load_real_sim_factory() -> Error:
 	var script: Variant = load(SIM_FACTORY_PATH)
 	if script == null:
@@ -142,7 +142,7 @@ func _load_real_sim_factory() -> Error:
 	var pcfg: Variant = probe.get("config")
 	if pcfg is Object and (pcfg as Object).has_method("fingerprint"):
 		config_hash = str(pcfg.fingerprint())
-	# 2v2 需要核心实现契约 1 节的 match 参数；未实现时服务照常启动，只是拒绝创建 2v2 房间（mode_unavailable）
+	# 2v2 needs the core's match parameter. Without it the server still starts but refuses 2v2 rooms (mode_unavailable).
 	if bool(script.supports_match()):
 		modes = ["1v1", "2v2", "coop_pve"]
 	else:
@@ -162,7 +162,7 @@ func poll() -> void:
 	http.poll(now)
 	ws.poll(now)
 	manager.tick(delta, now)
-	# 本帧房间推进产生的快照 / 事件立即写出（不等下一帧）
+	# Send this frame's snapshots and events now instead of on the next frame.
 	ws.flush(now)
 
 
@@ -173,7 +173,7 @@ func stop() -> void:
 	var now: float = clock.call()
 	manager.close_all(now)
 	router.drain_auth.shutdown()
-	# 让关闭帧有机会发出
+	# Give close frames a chance to go out.
 	ws.poll(now)
 	http.stop()
 	ws.stop()

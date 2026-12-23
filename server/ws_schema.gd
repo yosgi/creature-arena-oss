@@ -1,9 +1,9 @@
 extends RefCounted
 
-# 入站 WS 消息的字段类型校验（Serde 解码之后、交给 Room 之前）。
-# 返回 "" 表示类型全部正确；否则返回英文说明，由 ws_server 走统一的 bad_message 路径：
-# 鉴权前回 error bad_message 并关闭；鉴权后（已计入限流）带合法 seq 的意图回 ack{ok:false, reason:"bad_message"}，
-# 其余回 error bad_message。语义校验（状态、卡牌是否在手、目标是否在场内）仍由 Room / BattleSim 负责。
+# Type checks of incoming WebSocket messages, after Serde decoding and before Room. Returns "" if all fields have the right type,
+# else an English description that ws_server handles as bad_message: before authentication an error and a close; afterwards an
+# intent with a valid seq gets ack{ok: false, reason: "bad_message"} and anything else an error. Room and BattleSim check the
+# meaning (state, card in hand, target on the field).
 
 const INTENTS: Array[String] = ["ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping", "support"]
 const MAX_TEAM_ITEMS := 8
@@ -31,7 +31,8 @@ static func validate(msg: Dictionary) -> String:
 			if msg.has("caps") and not _is_short_string_array(msg["caps"], MAX_CAPS, MAX_TYPE_LEN):
 				return "hello.caps must be an array of short strings."
 		"lane":
-			# 合作本地对局进度（docs/coop_local_lanes.md）：{match_seq, tick, hash_tick?, hash?, over?, decline?}；hash 与 hash_tick 成对出现
+			# Progress of a local co-op lane (docs/coop_local_lanes.md): {match_seq, tick, hash_tick?, hash?, over?, decline?}; hash and
+			# hash_tick come together.
 			if not _is_tick(msg.get("tick", null)):
 				return "lane.tick must be a non-negative integer."
 			if msg.has("hash") or msg.has("hash_tick"):
@@ -58,7 +59,7 @@ static func validate(msg: Dictionary) -> String:
 					return "support.kind must be shield or partner."
 				if msg.has("unit_id") and not _is_short_string(msg["unit_id"], MAX_ID_LEN):
 					return "support.unit_id must be a string."
-			# v5：ready 只看 ready；v4 的 eligible 字段被忽略（不校验类型）
+			# Only `ready` matters; the `eligible` field of older clients is ignored.
 			if t == "ready" and not msg.get("ready", null) is bool:
 				return "ready.ready must be a boolean."
 			if t == "set_difficulty" and not _is_short_string(msg.get("difficulty", null), MAX_ID_LEN):
@@ -84,7 +85,7 @@ static func validate(msg: Dictionary) -> String:
 	return ""
 
 
-# 合法 seq 返回正整数，否则 -1
+# A valid seq as a positive integer, otherwise -1.
 static func parse_seq(v: Variant) -> int:
 	if v is int:
 		var i: int = v

@@ -1,40 +1,22 @@
 extends RefCounted
 
-# 单人进度服务：随机 AI 挑战（三档难度、对局签发 / 恢复 / 放弃 / 结算，幂等）、孵蛋印记 / 品质分 / 蛋 / 孵化、
-# 合作奖励结算、图鉴三态、编队限制、存档导出 / 导入。存储细节见 save_store.gd；孵蛋规则见 egg_rules.gd；
-# 随机对手见 pve_rules.gd（data/pve_encounters.json）；内容见 content_index.gd（roster + data/egg_pools.json）。
-#
-# 对外接口（docs/v6_contract.md 第 5 节；app_main / 单人中心 / solo_session / 房间客户端使用）：
-#   load_progress() -> {ok, notices}；poll(delta)
-#   can_play_pve() -> bool；pve_difficulties() -> Array[String]；quality_of(difficulty) -> int
-#   pending_win_quality() -> Array；egg_odds(quality_sum) -> {common, uncommon, rare}；next_egg_odds(difficulty) -> {common, uncommon, rare}
-#   active_run() -> {} | {run_id, difficulty, template_id, started_at_utc, encounter, seq, seed}
-#   begin_pve(difficulty) -> {ok, error, run_id, battle_id, difficulty, seed, encounter, player_team, resumed}
-#   abandon_pve() -> {ok, error}
-#   bind_battle(run_id, sim) -> bool            —— solo_session 构造本地 BattleSim 后登记
-#   settle_pve(run_id, sim) -> {ok, error, retryable, won, already, mark_gained, egg_marks, pending_quality, quality, egg, source_id}
-#   retry_save() / retry_unsettled() / has_unsettled() —— 写入失败后重试（已核验的结局，不需要再传 sim）
-#   take_unshown_rewards() -> [{source_id, kind: "pve" | "coop", difficulty, quality, mark_gained, egg}]
-#   pve_stats() -> {difficulty: {wins, losses, abandons}}
-#   孵蛋：egg_summary / bag / incubator / start_incubation(egg_id) / hatch_egg(egg_id) / pity_remaining
-#   合作（房间客户端调用，HTTP 由房间客户端发起）：
-#     remember_coop_claim({room_id, battle_id, seat, difficulty, claim_token}) —— 收到 start 的 claim_token 后立即保存
-#     settle_coop(coop_result + claim_token) -> {ok, error, retryable, won, already, mark_gained, egg_marks, pending_quality, quality, egg, source_id, reason, …}
-#     pending_coop_claims() / ack_coop_claim(claim_token)
-#   提示：pending_tips() / ack_tip(id)（规则变化说明、孵化器提示、AI 挑战改为难度随机）
-#   record_seen(form_ids) / dex_state / dex_entries / team_choices / get_team / set_team / unlock_source / family_tier
-#   update_settings(settings) / export_text / preview_import / confirm_import / cancel_import
-# 结算规则：
-# - 单人对局由 begin_pve 签发并先写盘（active_run + pve_run_seq）；run_id 与本地战斗核心实例绑定（bind_battle），
-#   settle_pve 直接读该实例的 is_over / winner_team，UI 无法凭参数伪造胜利。刷新后 begin_pve 同难度恢复同一场（同种子 / 敌队）。
-# - 幂等：只有存档里的 active_run.run_id 能结算；结算事务内清空 active_run、把 pve_settled_seq 设为该 seq；
-#   seq <= pve_settled_seq 的对局永不再发奖。合作以 coop:<battle_id> 为奖励源，pending_coop_results[].settled + 服务端 ack 为准，
-#   rewarded_run_ids 兜底。
-# - 顺序：在副本上记录结果（含待展示奖励）→ 写主存档 → 读回校验 → 写备份 → 才返回结果（UI 只在此后展示印记 / 蛋）。
-# - 可重试的写入失败：记入待重试列表（同一 run_id 重试只发一次）；租约模式下暂时失去写者身份（other_tab_active）也保留待重试，
-#   重新成为写者时自动补结算。
-# 时间：存储一律 UTC；孵化剩余时间按 now_floor = max(本机时间, 存档时间下限)，本机时间回拨不会让已孵好的蛋
-# 变回未完成；异常前跳只记录（time_anomalies），不删除蛋、不扣奖励。纯离线单人依赖设备时间，不当作可信资产。
+# Single-player progress service: random AI challenges (issue, resume, abandon, settle), egg marks and hatching, co-op
+# rewards, the Pokedex, team limits, and save export / import. Storage is in save_store.gd, egg rules in egg_rules.gd,
+# opponents in pve_rules.gd and content in content_index.gd.
+# Settlement rules:
+# - begin_pve writes the run to disk (active_run + pve_run_seq) before returning. bind_battle ties run_id to the local battle
+# core, and settle_pve reads the result from that instance, so the UI cannot claim a win through arguments. After a reload,
+# begin_pve with the same difficulty resumes the same battle (same seed and enemy team).
+# - Idempotent: only the save's active_run can settle. The transaction clears it and moves pve_settled_seq forward; a run with
+# seq <= pve_settled_seq is never rewarded again. Co-op uses coop:<battle_id> with pending_coop_results[].settled and the
+# server's ack, plus rewarded_run_ids as a second check.
+# - Order: change a copy (including rewards to announce) -> write the main save -> read back -> write the backup -> return.
+# Marks and eggs are shown only after that.
+# - Retryable write failures are queued; retrying a run_id rewards it once. If the writer role is lost for a moment in lease
+# mode (other_tab_active), the result stays queued and settles automatically when the role returns.
+# Time is stored in UTC. Hatching uses now_floor = max(local time, the save's floor), so setting the clock back cannot undo a
+# finished egg. Forward jumps are only recorded (time_anomalies) and never cost eggs or rewards. Offline play trusts the
+# device clock, so progress is not a trusted asset.
 
 const SaveStore := preload("res://scripts/progress/save_store.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
@@ -43,7 +25,7 @@ const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const WriterLock := preload("res://scripts/progress/writer_lock.gd")
 const EggRules := preload("res://scripts/progress/egg_rules.gd")
-# 随机对手生成（docs/v6_contract.md 第 2 节）：运行时加载，脚本缺失 / 未就绪时 begin_pve 返回 no_encounter（测试可注入替身）
+# Loaded at run time. If the script is missing or not ready, begin_pve returns no_encounter; tests can inject a stand-in.
 const PVE_RULES_PATH := "res://scripts/progress/pve_rules.gd"
 
 signal changed()
@@ -56,82 +38,83 @@ const KIND_PVE := EggRules.KIND_PVE
 const KIND_COOP := EggRules.KIND_COOP
 const MAX_SETTLED_MEMO := 64
 
-# 对局 / 结算 / 编队错误码（UI：progress.save.error.<code> 或 progress.team.error.<code>）
+# Error codes of runs, settlement and teams (UI text: progress.save.error.<code> or progress.team.error.<code>)
 const ERR_BAD_DIFFICULTY := "bad_difficulty"
 const ERR_NO_ENCOUNTER := "no_encounter"
 const ERR_SAVE_FAILED := "save_failed"
 const ERR_UNKNOWN_BATTLE := "unknown_battle"
 const ERR_NOT_VERIFIED := "not_verified"
 const ERR_NOT_FINISHED := "not_finished"
-const ERR_RUN_CLOSED := "run_closed"          # 这一场已被放弃 / 已由其他页面结束或替换（不可重试）
+const ERR_RUN_CLOSED := "run_closed"  # this run was abandoned, or ended or replaced by another tab; not retryable
 const ERR_NOT_WON := "not_won"
-const ERR_NOT_REWARDABLE := "not_rewardable"  # 合作：A 队赢但本席位不是正常打完 / 服务端判定不发奖
+const ERR_NOT_REWARDABLE := "not_rewardable"  # co-op: team A won, but this seat did not finish normally or the server refused the reward
 const ERR_BAD_REQUEST := "bad_request"
-# 合作凭据收件箱：只读标签页（另一页持有写锁）不能写存档，把凭据写进单独的槽位键；写者标签页合并进存档后删除槽位。
-# 键与存档同在 localStorage（存档本身也含 pending_coop_results），不扩大令牌暴露面；导出不含收件箱。
+# Co-op claim inbox. A read-only tab cannot write the save, so it stores claims under separate keys; the writing tab merges
+# them into the save and deletes them. The keys sit in the same localStorage as the save, which already holds
+# pending_coop_results, so tokens are not exposed any further. Exports leave the inbox out.
 const COOP_INBOX_PREFIX := "creature_arena.coop_inbox."
 const COOP_INBOX_SLOTS := 16
 const COOP_INBOX_POLL_SECONDS := 3.0
-const ERR_UNSETTLED_PENDING := "unsettled_pending"  # 已核验的结局还没写盘成功：先重试保存，不能恢复 / 放弃 / 换难度
+const ERR_UNSETTLED_PENDING := "unsettled_pending"  # a verified result is not on disk yet: retry saving before resuming, abandoning or switching difficulty
 const SETTLE_ERRORS: Array[String] = [ERR_BAD_DIFFICULTY, ERR_NO_ENCOUNTER, ERR_SAVE_FAILED, ERR_UNKNOWN_BATTLE, ERR_NOT_VERIFIED, ERR_NOT_FINISHED, ERR_RUN_CLOSED, ERR_NOT_WON, ERR_NOT_REWARDABLE, ERR_BAD_REQUEST]
 const TEAM_ERRORS: Array[String] = ["team_size", "unknown_family", "duplicate", "locked", "outside_adventure"]
-# 可以"稍后重试"的写入错误
+# Write errors that can be retried later.
 const RETRYABLE_ERRORS: Array[String] = ["unavailable", "write_failed", "quota_exceeded", "verify_failed", "backup_failed", "write_conflict"]
-# 合作结果中视为"正常打完"的席位结束原因
+# Ways a seat can end that count as playing to the end.
 const COOP_REWARD_REASONS: Array[String] = ["knockout", "time_limit"]
-# 单写者状态提示（progress.notice.<kind>）
+# Notices about the single writer (progress.notice.<kind>).
 const NOTICE_OTHER_TAB := "other_tab_active"
 const NOTICE_NO_PROTECTION := "no_tab_protection"
 const SERVICE_NOTICES: Array[String] = [NOTICE_OTHER_TAB, NOTICE_NO_PROTECTION]
 const READONLY_REFRESH_SECONDS := 3.0
-# 时钟：回拨超过该秒数记一次异常；本次运行内墙钟比单调时钟多走超过该秒数记一次"异常前跳"
+# Clock: a step back larger than this many seconds is recorded once, as is wall time running ahead of monotonic time by more.
 const ROLLBACK_TOLERANCE_SEC := 120
 const FORWARD_JUMP_TOLERANCE_SEC := 600
-# 时间下限持久化：至少间隔这么久（或有蛋刚到时间）才单独写一次
+# Minimum seconds between writes made only for the time floor, unless an egg has just finished.
 const FLOOR_PERSIST_SEC := 300
-# 本机时间比存档下限落后超过此值：视为时钟已被纠正（之前曾误设到未来），写者把孵化计时整体平移后以本机时间为准，
-# 避免下限停在未来、孵化长时间冻结
+# Local time this far behind the save's floor means the clock was corrected after being set to the future. The writer shifts
+# hatch timers and continues with local time, instead of freezing them until the floor is reached.
 const CLOCK_REBASE_SEC := 86400
 const REBASE_RETRY_MS := 30000
 
 var content = null
 var store = null
-var notices: Array[String] = []        # 待 UI 展示的提示（kind），展示后 clear_notices()
-var _pending: Dictionary = {}          # run_id -> {difficulty, sim: WeakRef 或 null}：本标签已签发 / 恢复、尚未成功结算
-var _unsettled: Dictionary = {}        # run_id -> {won, difficulty}：已核验的结局，写入失败，等待重试
-var _settled_memo: Dictionary = {}     # run_id -> 本次运行内已成功结算的结果（重复调用 settle_pve 返回 already）
+var notices: Array[String] = []  # notices (kinds) waiting for the UI, which calls clear_notices() after showing them
+var _pending: Dictionary = {}  # run_id -> {difficulty, sim: WeakRef or null}: issued or resumed by this tab and not settled
+var _unsettled: Dictionary = {}  # run_id -> {won, difficulty}: verified results whose write failed, waiting for a retry
+var _settled_memo: Dictionary = {}  # run_id -> result settled in this session; calling settle_pve again returns `already`
 var _settled_order: Array = []
-var _coop_attempted: Dictionary = {}   # battle_id -> true：合作结算写入失败过（重试时识别本标签未确认的写入）
-var _seen_backlog: Array = []          # 写入失败时暂存的"已遇见"，随下一次成功写入落盘
-# bind_battle 只接受这些脚本的实例（默认只有本地战斗核心 battle_sim.gd；测试替身需显式加入）
+var _coop_attempted: Dictionary = {}  # battle_id -> true: a co-op write failed, so a retry can recognise this tab's own unconfirmed write
+var _seen_backlog: Array = []  # forms seen while writing failed; saved with the next successful write
+# bind_battle accepts only instances of these scripts, by default the local battle core; tests add their stand-ins.
 var accepted_sim_scripts: Array = [BattleSim]
-# 随机对手：pve_rules 为脚本（静态接口 run_seed / pick / load_data），pve_data 为 load_data 的 data；测试可直接注入
+# pve_rules is a script (static run_seed / pick / load_data) and pve_data the `data` of load_data; tests can inject both.
 var pve_rules = null
 var pve_data: Dictionary = {}
 var _pve_rules_tried := false
 var _pve_data_tried := false
 var _encounter_cache: Dictionary = {}  # "run_id:template_id" -> encounter
-# 单写者锁（writer_lock.gd 或测试替身：start() / state() / is_soft()）；lock_state 为最近一次轮询结果
+# Single-writer lock (writer_lock.gd or a stand-in with start() / state() / is_soft()); lock_state is the last polled value.
 var lock = null
 var lock_state := "writer"
-# 浏览器不支持 Web Locks 时自动改用存储租约软锁（writer_lock.gd LeaseLock）；lease_ticks 供测试注入毫秒时钟
+# Lease used when the browser has no Web Locks (LeaseLock); lease_ticks lets tests inject a millisecond clock.
 var lease = null
 var lease_ticks: Callable
 var _readonly_timer := 0.0
-# 单调毫秒时钟（异常前跳检测；测试可注入）
+# Monotonic milliseconds for detecting forward jumps; tests can inject it.
 var ticks: Callable
-var _mem_floor := -1                   # 本次运行的时间下限（未落盘也不倒退；本机时间落后时按单调时钟继续走）
-var _mem_floor_ms := 0                 # 下限的毫秒余数（单调时钟推进时累计，避免取整漂移）
-var _seen_saved_floor := -1            # 上次观察到的存档下限（检测被平移回落）
-var _rebase_failed_at := -1            # 时钟平移写入失败的单调时刻（毫秒），用于节流重试
+var _mem_floor := -1  # time floor of this session: never goes back even if not saved, and follows the monotonic clock when local time lags
+var _mem_floor_ms := 0  # milliseconds carried over while following the monotonic clock, to avoid rounding drift
+var _seen_saved_floor := -1  # last floor seen in the save, to notice when it was shifted back
+var _rebase_failed_at := -1  # monotonic time (ms) of a failed clock shift, to pace retries
 var _last_wall := -1
 var _last_ticks := -1
-var _anomaly_backlog: Array = []       # 待写入的时钟异常记录
+var _anomaly_backlog: Array = []  # clock anomalies waiting to be saved
 var _rollback_noted := false
-var _floor_persist_at := -1            # 上次尝试单独写时间下限的墙钟
+var _floor_persist_at := -1  # wall time of the last attempt to save only the time floor
 
 
-# 按平台选择存储：Web → localStorage（经 web_bridge），桌面 → user://progress/
+# Storage per platform: web -> localStorage through web_bridge, desktop -> user://progress/.
 static func create_default(bridge) -> RefCounted:
 	var backend = null
 	var writer_lock = null
@@ -166,12 +149,13 @@ func _init(p_backend = null, p_content = null, p_clock: Callable = Callable(), p
 	store.writer_gate = _live_writer
 
 
-# 本标签能否写单人进度：拿到 Web Locks（或退路的存储租约）的唯一写者
+# Whether this tab may write the save: sole holder of the Web Lock, or of the storage lease as fallback.
 func is_writer() -> bool:
 	return lock_state == WriterLock.WRITER
 
 
-# 是否只是软保护（存储租约）：此时仍可能出现两个写者，写入冲突检测兜底、并提示只开一个页面
+# Whether protection is only a lease. Two writers are then still possible, so conflict detection stays on and the player is
+# asked to keep one page open.
 func is_soft_protection() -> bool:
 	return lease != null
 
@@ -187,7 +171,8 @@ func _effective_state() -> String:
 	return st
 
 
-# 写入前的门：租约模式下每次写入都重新确认租约仍在自己手里（丢了就立刻变只读，等 poll 重新加载后再写）
+# Gate before every write. In lease mode it confirms the lease each time; if it is lost, the tab becomes read-only until poll
+# has reloaded the save.
 func _live_writer() -> bool:
 	if lease != null and is_writer():
 		var st: String = str(lease.state())
@@ -205,12 +190,12 @@ func is_waiting_for_other_tab() -> bool:
 	return lock_state == WriterLock.WAITING
 
 
-# 只有写者能开始随机挑战（非写者打完也无法结算），且存档必须可写
+# Only the writer can start a challenge, since others could not settle it; the save must also be writable.
 func can_play_pve() -> bool:
 	return is_writer() and can_save() and get_team().size() == ContentIndex.TEAM_SIZE
 
 
-# 新档选择一只初始伙伴，并一次发放五颗可立即孵化的入门蛋。
+# A new save picks one starter and receives five eggs that can be hatched at once.
 func choose_starter(family_id: String) -> Dictionary:
 	if not content.starter_families.has(family_id) or content.automatic_unlocks.has(family_id):
 		return {"ok": false, "error": "unknown_family"}
@@ -249,11 +234,12 @@ func can_import() -> bool:
 	return not content.developer_mode and is_writer() and can_save()
 
 
-# keep_battles：重新成为写者时保留本标签已签发 / 待重试的对局（P-7：租约短暂丢失后仍能结算与重试）
+# keep_battles: on becoming the writer again, keep the runs this tab issued or still has to retry, so that a short loss of the
+# lease does not lose their results.
 func load_progress(keep_battles: bool = false) -> Dictionary:
 	if store.backend != null and store.backend.has_method("set_exclusive_cache"):
 		store.backend.set_exclusive_cache(false)
-	# 重新加载存档：内存里的时间下限以新存档为准（避免旧标签停在未来的下限把已平移的计时再推一次）
+	# Take the time floor from the loaded save; an old tab's future floor would otherwise shift the timers again.
 	_mem_floor = -1
 	_mem_floor_ms = 0
 	_seen_saved_floor = -1
@@ -271,9 +257,10 @@ func load_progress(keep_battles: bool = false) -> Dictionary:
 	if lock != null:
 		lock.start()
 	lock_state = _effective_state()
-	# 只有 Web Locks / 桌面的唯一写者才是"独占写者"；租约软锁下仍按多写者处理（备份 + 回滚都失败时不报成功）
+	# Only a Web Lock or desktop writer is exclusive. A lease counts as several writers, so a failed backup plus failed rollback
+	# is not reported as success.
 	store.exclusive_writer = is_writer() and not is_soft_protection()
-	# 非写者只读加载：不探测、不修复、不写任何键
+	# Without the writer role, load without probing, repairing or writing any key.
 	var res: Dictionary = store.load_save(not is_writer())
 	if store.backend != null and store.backend.has_method("set_exclusive_cache"):
 		store.backend.set_exclusive_cache(store.exclusive_writer)
@@ -290,8 +277,9 @@ func load_progress(keep_battles: bool = false) -> Dictionary:
 	return res
 
 
-# 每帧（或定时）调用：轮询单写者锁。成为写者时重新加载存档（另一页的最新进度）再允许写，并补结算本标签待重试的对局；
-# 非写者每隔几秒只读刷新一次，界面跟上写者页面的进度。写者顺带维护时间下限。返回状态是否变化。
+# Call every frame or on a timer. Polls the lock. On becoming the writer, reloads the save before allowing writes and settles
+# queued results. Otherwise re-reads the save every few seconds to follow the writing tab. The writer also maintains the
+# time floor. Returns whether the state changed.
 func poll(delta: float = 0.0) -> bool:
 	if lock == null:
 		return false
@@ -368,7 +356,7 @@ func _push_notice(kind: String) -> void:
 	notice.emit(kind)
 
 
-# 所有写入的统一入口：附带暂存的"已遇见"与时钟记录（时间下限、异常），并处理合并 / 替换 / 失败提示
+# Every write goes through here. It adds queued "seen" forms and clock records, and reports merges, replacements and failures.
 func _commit(mutator: Callable, allow_merge: bool = true, abort_on_replace: bool = false) -> Dictionary:
 	var backlog: Array = _seen_backlog.duplicate()
 	var anomalies: Array = _anomaly_backlog.duplicate()
@@ -420,7 +408,7 @@ func _commit(mutator: Callable, allow_merge: bool = true, abort_on_replace: bool
 	return res
 
 
-# 失败后重试：先重试待结算的对局，再写一次当前状态
+# Retry after a failure: queued results first, then the current state.
 func retry_save() -> Dictionary:
 	var results := retry_unsettled()
 	for r in results:
@@ -430,7 +418,7 @@ func retry_save() -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# ---------------------------------------------------------------- 时间（UTC；回拨保护）
+# ---------------------------------------------------------------- time (UTC, protected against stepping back)
 
 func now_unix() -> int:
 	return store.now_unix()
@@ -440,12 +428,13 @@ func _ticks_ms() -> int:
 	return int(ticks.call()) if ticks.is_valid() else Time.get_ticks_msec()
 
 
-# 观察一次墙钟：维护本次运行的最大值，检测回拨 / 本次运行内的异常前跳（只记录）
+# Reads the wall clock once, keeps the session maximum and records steps back or forward jumps.
 func _observed_floor() -> int:
 	var wall: int = now_unix()
 	var t: int = _ticks_ms()
 	var saved: int = EggRules.unix_of(store.data.get("time_floor_utc", ""))
-	# 存档下限被（本页或另一页的写者）平移回落：丢弃内存里停在未来的旧下限，否则只读页显示错误、接手写者会再平移一次
+	# The writer shifted the save's floor back: drop our own future floor. Otherwise a read-only tab would show wrong times and a
+	# tab that takes over would shift again.
 	if _seen_saved_floor >= 0 and saved >= 0 and saved < _seen_saved_floor - CLOCK_REBASE_SEC:
 		_mem_floor = -1
 		_mem_floor_ms = 0
@@ -458,7 +447,7 @@ func _observed_floor() -> int:
 		var jump: int = (wall - _last_wall) - int(floor(float(t - _last_ticks) / 1000.0))
 		if jump > FORWARD_JUMP_TOLERANCE_SEC:
 			_note_anomaly(EggRules.ANOMALY_FORWARD, jump, wall)
-	# 本机时间落后于下限时，下限按真实流逝（单调时钟）继续推进，计时与换日不会冻结
+	# While local time is behind the floor, advance the floor by elapsed monotonic time so that timers do not freeze.
 	if _mem_floor >= 0 and _last_ticks >= 0 and t > _last_ticks:
 		_mem_floor_ms += t - _last_ticks
 		_mem_floor += _mem_floor_ms / 1000
@@ -472,10 +461,10 @@ func _observed_floor() -> int:
 	return _mem_floor
 
 
-# 本机时间比存档下限落后超过 CLOCK_REBASE_SEC：视为时钟已被纠正。写者在一次事务中把"开始时间晚于本机时间"的孵化中的蛋
-# 平移（剩余时间不变；已到时间的蛋仍可孵化），并把下限重置为本机时间。只平移开始时间在未来的蛋，所以重复执行
-#（另一页接手、旧备份合并后下限又回到未来）不会把同一颗蛋平移两次。非写者不处理（等写者处理后刷新）。
-# 写入失败时至少隔 REBASE_RETRY_MS 再试，不每帧发起事务。
+# Local time is more than CLOCK_REBASE_SEC behind the save's floor, so the clock was corrected. In one transaction the writer
+# shifts eggs whose start lies in the future (keeping the time left; finished eggs stay finished) and resets the floor to
+# local time. Only eggs with a future start move, so repeating this, after a takeover or a merge with an old backup, cannot
+# shift an egg twice. Other tabs wait for the writer. A failed write is retried after REBASE_RETRY_MS, not every frame.
 func _maybe_rebase_clock() -> void:
 	if not is_writer() or not store.writable:
 		return
@@ -496,12 +485,12 @@ func _maybe_rebase_clock() -> void:
 			var st: int = EggRules.unix_of(egg.get("started_at_utc", ""))
 			var rd: int = EggRules.unix_of(egg.get("ready_at_utc", ""))
 			if st <= wall:
-				continue   # 已按本机时间开始（或已平移过）：保持原计时
-			var d: int = mini(shift, wall - st)   # 平移量取下限偏差；保证平移后开始时间不晚于现在
+				continue  # already started by local time, or shifted before: keep the timer
+			var d: int = mini(shift, wall - st)  # shift by the floor's error, but never past the present
 			egg["started_at_utc"] = EggRules.iso_utc(maxi(0, st + d))
 			if rd >= 0:
 				egg["ready_at_utc"] = EggRules.iso_utc(maxi(0, rd + d))
-		# 合作凭据的暂存时间停在未来会让"过久丢弃"永远不触发：夹到本机时间
+		# A claim saved with a future time would never expire: clamp it to local time.
 		var claims: Variant = doc.get("pending_coop_results", [])
 		if claims is Array:
 			for c in claims:
@@ -531,12 +520,13 @@ func _note_anomaly(kind: String, delta_sec: int, at_unix: int) -> void:
 		_anomaly_backlog.pop_front()
 
 
-# 孵化使用的"现在"：max(本机时间, 存档时间下限, 本次运行见过的最大时间)
+# "Now" for hatching: the latest of local time, the save's floor and the highest time seen in this session.
 func now_floor() -> int:
 	return _observed_floor()
 
 
-# 写者定期把时间下限落盘（有蛋刚到时间时立即写），刷新 / 回拨后已孵好的蛋不会变回未完成。失败不打扰玩家（下次再试）。
+# The writer saves the time floor now and then, and at once when an egg finishes, so a reload or a clock change cannot undo
+# it. Failures are silent and retried later.
 func _maintain_floor() -> void:
 	if not is_writer() or not store.writable:
 		return
@@ -566,7 +556,7 @@ func _maintain_floor() -> void:
 			_anomaly_backlog.erase(a)
 
 
-# ---------------------------------------------------------------- 随机 AI 挑战：难度与概率
+# ---------------------------------------------------------------- AI challenges: difficulty and odds
 
 func pve_difficulties() -> Array[String]:
 	return EggRules.DIFFICULTIES.duplicate()
@@ -576,17 +566,18 @@ func quality_of(difficulty: String) -> int:
 	return EggRules.quality_of(difficulty)
 
 
-# 已计入当前 0/3 进度的各场品质分（长度 = egg_marks）
+# Quality scores of the battles counted towards the next egg (length = egg_marks).
 func pending_win_quality() -> Array:
 	return EggRules.pending_quality_of(store.data).duplicate()
 
 
-# 三场品质分之和对应的稀有度概率（来自 data/egg_pools.json quality_weights；不含保底 / 空池循环）
+# Rarity odds for a quality sum of three battles (quality_weights), without the pity or empty-pool rules.
 func egg_odds(quality_sum: int) -> Dictionary:
 	return EggRules.odds_for(content, quality_sum)
 
 
-# 若下一场以该难度获胜：凑满 3 场时的概率；不足 3 场时按"剩余场次都以该难度获胜"估算
+# Odds if the next battle is won at this difficulty. With fewer than three battles, assumes the remaining ones are won at the
+# same difficulty.
 func next_egg_odds(difficulty: String) -> Dictionary:
 	var pending: Array = pending_win_quality()
 	var left: int = maxi(1, EggRules.MARKS_PER_EGG - pending.size())
@@ -606,7 +597,7 @@ func pve_stats() -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 随机 AI 挑战：对手生成（PveRules）
+# ---------------------------------------------------------------- AI challenges: opponents (PveRules)
 
 func _rules():
 	if pve_rules == null and not _pve_rules_tried:
@@ -629,13 +620,13 @@ func _encounters() -> Dictionary:
 	return pve_data
 
 
-# 对局种子：SHA-256("pve:<player_id>:<seq>")（PveRules.run_seed）；与存档里的 seed 文本相同，但不依赖 JSON 数字精度
+# Run seed from PveRules.run_seed. Equals the seed text in the save without depending on JSON number precision.
 func _run_seed(player_id: String, seq: int) -> int:
 	var r = _rules()
 	return int(r.run_seed(player_id, seq)) if r != null else 0
 
 
-# 存档里的种子文本（签发时写入）；缺失 / 损坏时按 player_id + seq 重新推导（同一公式，结果相同）
+# Seed text written when the run was issued. If missing or damaged, derives it again from player_id + seq.
 func _seed_of(run: Dictionary) -> int:
 	var t: String = str(run.get("seed", ""))
 	if t != "" and t.is_valid_int():
@@ -643,8 +634,8 @@ func _seed_of(run: Dictionary) -> int:
 	return _run_seed(str(store.data.get("player_id", "")), int(run.get("seq", 0)))
 
 
-# 按 active_run 重建本场对手（PveRules.pick 是确定性的）：依次以 ""、各同难度模板为 avoid 重抽，直到模板与签发时一致；
-# 内容更新导致原模板不存在时，回落为不避开任何模板的抽取（只在内容版本变化时发生）
+# Rebuilds the opponent of a run. PveRules.pick is deterministic, so redraws with each possible avoided template until the
+# template matches the issued one. If that template no longer exists after a content update, draws without avoiding any.
 func _encounter_for(run: Dictionary) -> Dictionary:
 	var r = _rules()
 	var pdata := _encounters()
@@ -668,7 +659,7 @@ func _encounter_for(run: Dictionary) -> Dictionary:
 				return (saved as Dictionary).duplicate(true)
 	var d: String = str(run.get("difficulty", ""))
 	var seed_value: int = _seed_of(run)
-	# 签发时记下的模板仍在（同难度、单人可用）：直接按模板重建，不靠重抽碰运气（内容更新改了权重 / 增删模板也不换对手）
+	# The issued template still exists: rebuild from it directly, so changed weights or templates cannot replace the opponent.
 	if want != "" and r.has_method("candidates") and r.has_method("encounter_for_template"):
 		for t in r.candidates(pdata, d, "solo"):
 			if t is Dictionary and str((t as Dictionary).get("id", "")) == want:
@@ -695,14 +686,14 @@ func _encounter_for(run: Dictionary) -> Dictionary:
 	return found.duplicate(true)
 
 
-# ---------------------------------------------------------------- 随机 AI 挑战：签发 / 恢复 / 放弃
+# ---------------------------------------------------------------- AI challenges: issue / resume / abandon
 
 func _active_run_raw() -> Dictionary:
 	var v: Variant = store.data.get("active_run", null)
 	return v if v is Dictionary else {}
 
 
-# 进行中的单人对局（刷新后仍在）：空或 {run_id, difficulty, template_id, started_at_utc, encounter, seq, seed}
+# Active solo run, which survives a reload: {} or {run_id, difficulty, template_id, started_at_utc, encounter, seq, seed}.
 func active_run() -> Dictionary:
 	var run := _active_run_raw()
 	if run.is_empty():
@@ -717,12 +708,12 @@ func _begin_result(run: Dictionary, encounter: Dictionary, resumed: bool) -> Dic
 		"encounter": encounter, "player_team": get_team(), "resumed": resumed}
 
 
-# 登记本标签可结算的对局（恢复时清掉旧的实例绑定：同一场可用新的战斗核心重新开打）
+# Marks a run as one this tab can settle. Resuming clears the old binding so that a new battle core can be bound.
 func _register(run: Dictionary) -> void:
 	_pending[str(run["run_id"])] = {"difficulty": str(run["difficulty"]), "sim": null}
 
 
-# 在存档副本上把进行中的对局记为放弃（不发奖）
+# Marks the active run as abandoned on a copy of the save, without a reward.
 static func _abandon_in(doc: Dictionary) -> void:
 	var ar: Variant = doc.get("active_run", null)
 	if not ar is Dictionary:
@@ -745,8 +736,9 @@ static func _bump_stat(doc: Dictionary, difficulty: String, field: String) -> vo
 	e[field] = int(e.get(field, 0)) + 1
 
 
-# 开始（或恢复）一场随机挑战。同难度已有进行中的一场 → 原样返回（resumed）；其他难度的 → 记为放弃后签发新的。
-# 新签发：seq = pve_run_seq + 1、run_id 随机、seed = PveRules.run_seed(player_id, seq)、避开该难度上一场模板；先写盘再返回。
+# Starts or resumes a challenge. An active run of the same difficulty is returned as is (resumed); one of another difficulty
+# is abandoned first. A new run gets seq = pve_run_seq + 1, a random run_id, seed = PveRules.run_seed(player_id, seq), avoids
+# the last template of that difficulty, and is saved before returning.
 func begin_pve(difficulty: String) -> Dictionary:
 	var fail := func(code: String) -> Dictionary:
 		return {"ok": false, "error": code, "run_id": "", "battle_id": "", "difficulty": difficulty, "seed": 0, "encounter": {}, "player_team": get_team(), "resumed": false}
@@ -773,7 +765,7 @@ func begin_pve(difficulty: String) -> Dictionary:
 	var mutate := func(doc: Dictionary) -> Dictionary:
 		var ar: Variant = doc.get("active_run", null)
 		if ar is Dictionary and str((ar as Dictionary).get("difficulty", "")) == difficulty and not _encounter_for(ar).is_empty():
-			# 合并进来的同难度对局（另一页刚签发）：恢复它
+			# A run of the same difficulty was merged in, just issued by another tab: resume it.
 			return {"skip_write": true, "run": (ar as Dictionary).duplicate(true), "resumed": true}
 		_abandon_in(doc)
 		var seq: int = int(doc.get("pve_run_seq", 0)) + 1
@@ -805,7 +797,7 @@ func begin_pve(difficulty: String) -> Dictionary:
 	var run_out: Dictionary = rr["run"]
 	var enc_out: Dictionary = rr["encounter"] if rr.has("encounter") else _encounter_for(run_out)
 	_encounter_cache["%s:%s" % [str(run_out["run_id"]), str(run_out["template_id"])]] = enc_out.duplicate(true)
-	# 换难度时被放弃的旧对局不能再结算
+	# Runs abandoned by switching difficulty can no longer settle.
 	for rid in _pending.keys():
 		if str(rid) != str(run_out["run_id"]) and not _unsettled.has(rid):
 			_pending.erase(rid)
@@ -813,7 +805,7 @@ func begin_pve(difficulty: String) -> Dictionary:
 	return _begin_result(run_out, enc_out, bool(rr.get("resumed", false)))
 
 
-# 放弃进行中的一场（不发奖；abandons +1）
+# Abandons the active run: no reward, abandons +1.
 func abandon_pve() -> Dictionary:
 	if not is_writer():
 		return {"ok": false, "error": SaveStore.ERR_OTHER_TAB}
@@ -831,9 +823,9 @@ func abandon_pve() -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# ---------------------------------------------------------------- 随机 AI 挑战：结算
+# ---------------------------------------------------------------- AI challenges: settlement
 
-# 登记本局的本地战斗核心实例（每次签发 / 恢复只能登记一次）；settle_pve 只认这个实例的结局
+# Registers the local battle core of a run, once per issue or resume. settle_pve accepts only this instance's result.
 func bind_battle(run_id: String, sim: Object) -> bool:
 	if not _pending.has(run_id) or sim == null or not accepted_sim_scripts.has(sim.get_script()):
 		return false
@@ -844,7 +836,7 @@ func bind_battle(run_id: String, sim: Object) -> bool:
 	return true
 
 
-# 战斗核心的结局：1v1 玩家席位属于 A 队；旧核心没有 winner_team 时看 winner
+# Result of the battle core. The 1v1 player seat is on team A; cores without winner_team report `winner`.
 static func is_player_win(sim: Object) -> bool:
 	if sim == null or not ("is_over" in sim) or not bool(sim.get("is_over")):
 		return false
@@ -860,8 +852,8 @@ func _settle_result(run_id: String, difficulty: String) -> Dictionary:
 		"already_settled": false, "dex_form": "", "dex_complete": false, "rewards": []}
 
 
-# 结算一场随机挑战：胜负以 bind_battle 登记的本地战斗核心为准；失败也清空 active_run（losses +1）。
-# 写盘失败 retryable: true，保留待重试（retry_unsettled / retry_save），重试只发一次。
+# Settles a challenge from the core registered with bind_battle. A loss also clears active_run (losses +1). If saving fails,
+# returns retryable = true and queues the result (retry_unsettled / retry_save); retries reward it only once.
 func settle_pve(run_id: String, sim: Object) -> Dictionary:
 	var diff: String = str((_pending.get(run_id, {}) as Dictionary).get("difficulty", "")) if _pending.get(run_id, null) is Dictionary else ""
 	var out := _settle_result(run_id, diff)
@@ -881,7 +873,7 @@ func settle_pve(run_id: String, sim: Object) -> Dictionary:
 	if not entry is Dictionary:
 		var src := EggRules.pve_source(run_id)
 		if EggRules.is_rewarded(store.data, src):
-			# 刷新前已结算的胜利：只报告，不重复发放
+			# A win settled before the reload: report it, do not reward again.
 			_fill_already(out, store.data, src)
 			return out
 		out["error"] = ERR_UNKNOWN_BATTLE
@@ -933,14 +925,15 @@ func _reveal_dex_entry(doc: Dictionary, source: String) -> String:
 	return revealed
 
 
-# 已核验的结局 → 写入结算（在最新存档上：只有 active_run 能结算；本标签上一次未确认的写入已落盘时补报结果）
+# Writes a verified result to the latest save. Only active_run can settle; if this tab's unconfirmed write did reach the disk,
+# its result is reported now.
 func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictionary:
 	var out := _settle_result(run_id, difficulty)
 	out["won"] = won
 	var src := EggRules.pve_source(run_id)
 	var at: String = EggRules.iso_utc(now_floor())
 	var confirmed: Dictionary = store.data
-	# 本标签之前尝试写过这一场（写入失败待重试）：存储里若已有它的奖励，那是本标签未确认的写入，补报一次
+	# This tab tried to save this run before. A reward found in storage is then our own unconfirmed write: report it once.
 	var attempted: bool = _unsettled.has(run_id)
 	var mutate := func(doc: Dictionary) -> Dictionary:
 		var ar: Variant = doc.get("active_run", null)
@@ -965,7 +958,7 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 				"dex_form": dex_form, "dex_complete": dex_form.is_empty(),
 				"pending_quality": aw["pending_quality"], "quality": int(aw["quality"]), "egg": aw["egg"]}
 		if EggRules.is_rewarded(doc, src):
-			# 已发过奖：本标签上一次写入已落盘但未确认 → 这次补报（只展示一次）；否则为重复结算（含另一页已结算）
+			# Already rewarded: either our unconfirmed write, reported now once, or a repeated settlement (possibly by another tab).
 			var ours: bool = attempted and not EggRules.is_rewarded(confirmed, src)
 			var dd: String = str((doc.get("rewarded_difficulty", {}) as Dictionary).get(src, difficulty))
 			var result := _pve_reward_record(doc, src)
@@ -978,7 +971,7 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 				r["skip_write"] = true
 			return r
 		if not won:
-			# 失败局：这一场已不在进行中（已记过 / 已放弃 / 被替换）——无需再记
+			# A loss whose run is no longer active (recorded, abandoned or replaced): nothing left to record.
 			return {"skip_write": true, "won": false, "difficulty": difficulty}
 		return {"abort": ERR_RUN_CLOSED}
 	var res := _commit(mutate, true, true)
@@ -989,7 +982,7 @@ func _settle_verified(run_id: String, won: bool, difficulty: String) -> Dictiona
 		if out["retryable"]:
 			_unsettled[run_id] = {"won": won, "difficulty": difficulty}
 		else:
-			# 不可重试（这一场已关闭、存档被替换、更新版本只读）：本局结果作废
+			# Not retryable (run closed, save replaced or read-only because it is newer): this result is void.
 			_unsettled.erase(run_id)
 			_pending.erase(run_id)
 		return out
@@ -1025,8 +1018,8 @@ func has_unsettled() -> bool:
 	return not _unsettled.is_empty()
 
 
-# 有写盘失败、待重试的已核验结局时先重试；仍有未写入的返回 false。
-# 否则恢复同一场再打一次、放弃或换难度都会改写 / 丢掉已核验的胜负（契约 v6 第 5 节：重试只发一次，结局以绑定的 sim 为准）。
+# Retries verified results that are not saved yet; returns false if any remain. Until then, resuming, abandoning or
+# switching difficulty would overwrite or lose a verified result.
 func _flush_unsettled() -> bool:
 	if _unsettled.is_empty():
 		return true
@@ -1042,8 +1035,8 @@ func retry_unsettled() -> Array:
 	return results
 
 
-# 已写入成功、尚未在单人中心展示的印记 / 蛋奖励（存于存档 unannounced_rewards，刷新后仍在）。
-# 取走即确认：写入"已展示"；写入失败时下次仍会展示（只会重复展示，不会重复发放）。
+# Rewards that are saved but not shown yet (unannounced_rewards, which survives a reload). Taking them marks them as shown; if
+# that write fails they are shown again, but never rewarded again.
 func take_unshown_rewards() -> Array:
 	var ids: Array = (store.data.get("unannounced_rewards", []) as Array).duplicate()
 	if ids.is_empty():
@@ -1072,7 +1065,7 @@ func acknowledge_rewards(ids: Array) -> void:
 		return {})
 
 
-# ---------------------------------------------------------------- 孵蛋
+# ---------------------------------------------------------------- eggs
 
 func egg_marks() -> int:
 	return int(store.data.get("egg_marks", 0))
@@ -1098,7 +1091,7 @@ func incubator() -> Dictionary:
 	return EggRules.public_egg(egg, now_floor())
 
 
-# 背包：所有未孵化的蛋，最多显示 BAG_VISIBLE 颗，其余保留在队列（hidden）
+# The bag: unhatched eggs, at most `limit` visible; the rest are counted in `hidden`.
 func bag(limit: int = EggRules.BAG_VISIBLE) -> Dictionary:
 	var q := EggRules.queued(store.data)
 	var now := now_floor()
@@ -1108,7 +1101,7 @@ func bag(limit: int = EggRules.BAG_VISIBLE) -> Dictionary:
 	return {"visible": shown, "hidden": maxi(0, q.size() - limit), "total": q.size()}
 
 
-# 单人中心入口用的汇总：印记 x/3、孵化中剩余时间、可领取（可孵化）蛋数、背包蛋数、稀有保底、纪念标记
+# Summary for the hub: marks out of 3, time left, eggs ready to hatch, eggs in the bag, rare pity and commemorative marks.
 func egg_summary() -> Dictionary:
 	var now := now_floor()
 	var inc := incubator()
@@ -1147,7 +1140,7 @@ func start_incubation(egg_id: String) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": code, "retryable": is_retryable(code)}
 
 
-# 轻点孵化：同一事务写 hatched_at 并解锁进化线；已孵出 → already（不重复解锁、不写入）
+# Hatches an egg: writes hatched_at and unlocks the line in one transaction. Already hatched -> already, nothing is written.
 func hatch_egg(egg_id: String) -> Dictionary:
 	var now := now_floor()
 	var mutate := func(doc: Dictionary) -> Dictionary:
@@ -1166,7 +1159,7 @@ func hatch_egg(egg_id: String) -> Dictionary:
 		"commemorative": fam == "" and bool(res["ok"])}
 
 
-# ---------------------------------------------------------------- 提示
+# ---------------------------------------------------------------- tips
 
 func pending_tips() -> Array:
 	var shown: Array = store.data.get("tips_shown", [])
@@ -1192,15 +1185,15 @@ func ack_tip(tip_id: String) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# ---------------------------------------------------------------- 合作奖励（客户端侧）
+# ---------------------------------------------------------------- co-op rewards (client side)
 
 func _coop_id(v: Variant) -> String:
 	return str(v) if v is String and EggRules.is_safe_id(str(v)) else ""
 
 
-# 收到 start（含本席位 claim_token）后立即保存凭据：刷新 / 崩溃后可用它向服务端取回结果。
-# info：{room_id, battle_id, seat, difficulty, claim_token}（会话令牌 / 恢复票据等其他字段一律忽略）
-var coop_inbox_imported := 0   # 写者从收件箱补存的凭据累计条数（app_main 据此触发补领）
+# Saves the claim as soon as `start` arrives, so the result can be fetched after a reload or crash.
+# info: {room_id, battle_id, seat, difficulty, claim_token}; any other field, such as a session token, is ignored.
+var coop_inbox_imported := 0  # claims the writer has imported from the inbox so far; app_main uses it to trigger fetching them
 var _inbox_timer := 0.0
 
 
@@ -1209,7 +1202,7 @@ func remember_coop_claim(info: Dictionary) -> Dictionary:
 	if not (token is String and EggRules.is_claim_token(str(token))):
 		return {"ok": false, "error": ERR_BAD_REQUEST}
 	if not is_writer():
-		# 只读标签页：交给持有写锁的标签页保存（本页关闭后凭据也不丢）
+		# Read-only tab: leave the claim for the writing tab, so it survives closing this page.
 		var boxed := _inbox_write(info)
 		return {"ok": false, "error": SaveStore.ERR_OTHER_TAB, "inboxed": boxed}
 	for p in store.data.get("pending_coop_results", []):
@@ -1232,7 +1225,7 @@ func _inbox_key(i: int) -> String:
 	return "%s%d" % [COOP_INBOX_PREFIX, i]
 
 
-# 写入收件箱：按令牌哈希选起始槽位，线性探测空槽；已有同一令牌视为成功
+# Writes to the inbox: the token's hash picks a slot, then linear probing. The same token already there counts as success.
 func _inbox_write(info: Dictionary) -> bool:
 	var backend = store.backend
 	if backend == null:
@@ -1255,7 +1248,7 @@ func _inbox_write(info: Dictionary) -> bool:
 	return false
 
 
-# 写者：把收件箱里的凭据并入存档（remember_coop_claim 幂等），成功后删除槽位；返回补存条数
+# Writer: merges inbox claims into the save (remember_coop_claim is idempotent), deletes their slots and returns the count.
 func _drain_inbox() -> int:
 	var backend = store.backend
 	if backend == null or not is_writer() or not store.writable:
@@ -1278,8 +1271,8 @@ func _drain_inbox() -> int:
 	return n
 
 
-# 本机保存的合作领取凭据（启动时：settled = false 的向服务端 POST /api/coop/result 取回后 settle_coop；
-# settled = true 的只需 POST /api/coop/ack，成功后 ack_coop_claim）。不含会话令牌 / 恢复票据。
+# Locally saved co-op claims. At startup, settled = false ones are fetched with POST /api/coop/result and passed to
+# settle_coop; settled = true ones only need POST /api/coop/ack and then ack_coop_claim. No session tokens or tickets.
 func pending_coop_claims() -> Array:
 	var out: Array = []
 	for p in store.data.get("pending_coop_results", []):
@@ -1287,7 +1280,7 @@ func pending_coop_claims() -> Array:
 	return out
 
 
-# 服务端确认已删除该席位的结果（或返回凭据无效 / 已过期）后，删除本地凭据
+# Deletes a claim after the server confirms it removed the result, or says the claim is invalid or expired.
 func ack_coop_claim(claim_token: String) -> Dictionary:
 	var has := false
 	for p in store.data.get("pending_coop_results", []):
@@ -1304,13 +1297,17 @@ func ack_coop_claim(claim_token: String) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"])}
 
 
-# 合作随机挑战（两名真人 + 两名 AI）结算：result 为服务端 coop_result（协议 v5）加本席位 claim_token
-#   {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable, finished_at_utc, claim_token}
-# 只在 winner_team == "A"、reason ∈ {knockout, time_limit}、rewardable == true 时发奖（另有 forfeited / disconnected 标记一律不发）；
-# 品质分取 result.difficulty（非法 → 不发奖，reason bad_difficulty）。奖励源 coop:<battle_id>（每个玩家自己的存档，席位隐含）。
-# 幂等：本地凭据已标记 settled 或该源已发过奖 → already；不发奖的结果也返回 ok（reason 说明原因），凭据标记已结算，房间客户端随后 ack。
-# 写入失败 → retryable，凭据保留。
-# 返回 {ok, error, retryable, won, already, already_settled, mark_gained, egg_marks, pending_quality, quality, egg, source_id, reason, difficulty, kind, rewards}
+# Settles a co-op challenge. result is the server's coop_result plus this seat's claim_token:
+# {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable,
+# finished_at_utc, claim_token}
+# Rewards only winner_team == "A" with reason knockout or time_limit and rewardable == true; forfeited or disconnected never.
+# Quality comes from result.difficulty (invalid -> no reward, reason bad_difficulty). The source is coop:<battle_id> in
+# each player's own save.
+# Idempotent: a claim marked settled or a rewarded source returns `already`. Results without a reward also return ok with a
+# reason and mark the claim settled, after which the room client sends the ack. A failed write is retryable and keeps the
+# claim.
+# Returns {ok, error, retryable, won, already, already_settled, mark_gained, egg_marks, pending_quality, quality, egg,
+# source_id, reason, difficulty, kind, rewards}.
 func settle_coop(result: Dictionary) -> Dictionary:
 	var battle_id: String = _coop_id(result.get("battle_id", ""))
 	var diff_raw: Variant = result.get("difficulty", "")
@@ -1365,7 +1362,7 @@ func settle_coop(result: Dictionary) -> Dictionary:
 			list.append({"claim_token": token, "room_id": _coop_id(result.get("room_id", "")), "stage_id": "", "battle_id": battle_id,
 				"seat": _coop_id(result.get("seat", "")), "difficulty": difficulty, "created_at_utc": at, "settled": true})
 		if EggRules.is_rewarded(doc, src):
-			# 已发过奖：本标签上一次写入已落盘但未确认 → 补报一次；否则为重复结算（重连 / 再次取回结果）
+			# Already rewarded: our unconfirmed write, reported now once, or a repeated settlement (reconnect, fetched again).
 			var ours: bool = attempted and not EggRules.is_rewarded(confirmed, src)
 			var dd: String = str((doc.get("rewarded_difficulty", {}) as Dictionary).get(src, difficulty))
 			var r := {"won": true, "already": not ours, "mark_gained": ours, "difficulty": dd, "quality": quality_of(dd), "reason": "",
@@ -1374,7 +1371,7 @@ func settle_coop(result: Dictionary) -> Dictionary:
 				r["skip_write"] = true
 			return r
 		if was_settled:
-			# 凭据早已结算（之前的结果不发奖，或奖励记录已滚出最近 256 条）：不再发奖
+			# The claim was settled long ago, without a reward or with a record that has left the recent list: do not reward again.
 			var r2 := {"won": won and reason == "", "already": true, "mark_gained": false, "difficulty": difficulty, "reason": reason,
 				"egg_marks": int(doc.get("egg_marks", 0)), "pending_quality": EggRules.pending_quality_of(doc).duplicate(), "egg": {}}
 			if not touched:
@@ -1419,7 +1416,7 @@ func settle_coop(result: Dictionary) -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 图鉴
+# ---------------------------------------------------------------- Pokedex
 
 func record_seen(form_ids: Array) -> Dictionary:
 	var have := {}
@@ -1448,7 +1445,7 @@ func record_seen(form_ids: Array) -> Dictionary:
 	return {"ok": true, "added": add, "error": ""}
 
 
-# 进化线是否已"见过"：已解锁，或其任一形态在对战中出现过（未见过的进化线在编队页 / 关卡列表只显示剪影与 ???）
+# Whether a line is known: unlocked, or any of its forms met in battle. Others appear as a silhouette named ???.
 func is_family_known(family_id: String) -> bool:
 	if is_family_unlocked(family_id):
 		return true
@@ -1460,7 +1457,7 @@ func is_family_known(family_id: String) -> bool:
 	return false
 
 
-# 列表里显示的进化线名字：未见过的显示 ???
+# Name shown in lists; ??? for unknown lines.
 func family_display_name(family_id: String) -> String:
 	return content.family_name(family_id) if is_family_known(family_id) else Loc.t("progress.dex.unknown_name")
 
@@ -1480,7 +1477,7 @@ func is_form_seen(form_id: String) -> bool:
 	return (store.data.get("seen", []) as Array).has(form_id) or _seen_backlog.has(form_id)
 
 
-# 三态：所属进化线已解锁 → unlocked；对战中出现过 → seen；否则 unseen（未孵出的蛋不提前点亮）
+# unlocked if the line is unlocked, seen if met in battle, otherwise unseen. An unhatched egg reveals nothing.
 func dex_state(form_id: String) -> String:
 	if not content.has_form(form_id):
 		return DEX_UNSEEN
@@ -1509,14 +1506,14 @@ func dex_counts() -> Dictionary:
 	return counts
 
 
-# 图鉴 / 编队里的"解锁方式"：初始进化线 "starter"；蛋池内的进化线 "egg"（孵蛋获得）；其余 ""
+# How a line is unlocked: "starter", "egg" for lines in an egg pool, otherwise "".
 func unlock_source(family_id: String) -> String:
 	if content.starter_families.has(family_id):
 		return "starter"
 	return str(content.reward_source.get(family_id, ""))
 
 
-# ---------------------------------------------------------------- 编队
+# ---------------------------------------------------------------- team
 
 func unlocked_families() -> Array:
 	return (store.data.get("unlocked", []) as Array).duplicate()
@@ -1539,7 +1536,7 @@ func get_online_team() -> Array:
 	return SaveStore.repair_team(saved, content.adventure_families_from(unlocked_families()), content)
 
 
-# 只允许 3 只、互不重复、所属进化线已解锁的阶段 1 形态（family id）
+# Exactly 3 different, unlocked evolution lines, given by their stage 1 form (family id).
 func validate_team(team: Array, adventure_only: bool = false) -> String:
 	if team.size() != ContentIndex.TEAM_SIZE:
 		return "team_size"
@@ -1582,15 +1579,15 @@ func _set_saved_team(key: String, team: Array) -> Dictionary:
 	return {"ok": bool(res["ok"]), "error": str(res["error"]), "retryable": is_retryable(str(res["error"]))}
 
 
-# ---------------------------------------------------------------- 设置与导出 / 导入
+# ---------------------------------------------------------------- settings, export and import
 
-# 存档中明确保存过的设置字段（缺失的字段不会出现，导入时不会用默认值覆盖本机设置）
+# Only settings that were explicitly saved, so that an import does not overwrite local settings with defaults.
 func get_settings() -> Dictionary:
 	return (store.data.get("settings", {}) as Dictionary).duplicate()
 
 
-# 设置随存档保存（导出 / 导入时一起带走）；只记录传入且合法的字段，没有变化时不写。
-# app_main 应在本机设置变化（settings_store.changed）时调用：progress.update_settings(settings.to_dict())
+# Saves settings with the progress so that exports carry them. Records only valid fields that were passed and writes nothing
+# if nothing changed. app_main calls it when the local settings change.
 func update_settings(settings: Dictionary) -> Dictionary:
 	var next: Dictionary = get_settings()
 	next.merge(SaveStore.sanitize_settings(settings), true)
@@ -1615,7 +1612,7 @@ func preview_import(text: String) -> Dictionary:
 	return store.preview_import(text)
 
 
-# 确认覆盖后写入；本标签未结算的对局作废（导入的存档是另一份进度，其 active_run 以导入内容为准）
+# Writes a confirmed import. Unsettled runs of this tab become void, because the imported save is a different progress.
 func confirm_import() -> Dictionary:
 	if content.developer_mode:
 		return {"ok": false, "error": SaveStore.ERR_UNAVAILABLE}

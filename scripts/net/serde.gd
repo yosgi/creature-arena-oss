@@ -1,13 +1,13 @@
 extends RefCounted
 
-# 网络 JSON 编解码：Vector2 编码为 {"__v2": [x, y]}，其余类型按 JSON 原样。
-# 服务端与客户端共用，保证快照、事件中的坐标往返无损（精度到 float）。
+# JSON encoding shared by server and client. Vector2 becomes {"__v2": [x, y]}, everything else is plain JSON, so positions
+# in snapshots and events survive the round trip at float precision.
 const V2_KEY := "__v2"
 
 
 static func encode(value: Variant) -> Variant:
 	var t := typeof(value)
-	if t <= TYPE_STRING:   # nil / bool / int / float / String 原样返回（最常见，先判断）
+	if t <= TYPE_STRING:  # nil / bool / int / float / String: the most common case, so it is checked first
 		return value
 	match t:
 		TYPE_VECTOR2, TYPE_VECTOR2I:
@@ -18,7 +18,7 @@ static func encode(value: Variant) -> Variant:
 			var d: Dictionary = value
 			for k in d:
 				var item: Variant = d[k]
-				# 基础类型就地写入，避免每个字段一次递归调用（快照编码的主要开销）
+				# Write simple values in place. One recursive call per field was the main cost of encoding snapshots.
 				var key: Variant = k if typeof(k) == TYPE_STRING else str(k)
 				out[key] = item if typeof(item) <= TYPE_STRING else encode(item)
 			return out
@@ -46,7 +46,7 @@ static func decode(value: Variant) -> Variant:
 		TYPE_DICTIONARY:
 			var d: Dictionary = value
 			if d.size() == 1 and d.has(V2_KEY):
-				# 只接受 [数字, 数字]；任何畸形输入原样返回（不报错，交给调用方按类型校验拒绝）
+				# Accept only [number, number]. Malformed input is returned unchanged for the caller's type checks to reject.
 				var raw: Variant = d[V2_KEY]
 				if raw is Array and (raw as Array).size() == 2:
 					var a: Array = raw
@@ -74,8 +74,8 @@ static func to_json(value: Variant) -> String:
 	return JSON.stringify(encode(value))
 
 
-# 解析失败返回 null。用 JSON 实例解析，坏帧不会打出引擎 ERROR。
-# 注意：Vector2i 解码后为 Vector2；JSON 往返后整数为 float。
+# Returns null if parsing fails. Uses a JSON instance so that bad frames do not log engine errors.
+# Vector2i decodes to Vector2, and integers come back as floats.
 static func from_json(text: String) -> Variant:
 	var json := JSON.new()
 	if json.parse(text) != OK:

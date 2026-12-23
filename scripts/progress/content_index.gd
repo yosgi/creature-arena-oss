@@ -1,17 +1,15 @@
 extends RefCounted
 
-# 单人内容索引（只读）：
-# - 图鉴条目 = 原有第一世代 + RosterCatalog 登记的逐条进化线扩展，主键 form id；
-# - 可编队 / 可解锁单位 = 进化线 family_id（取阶段 1 形态 id）；
-# - 蛋池 = data/egg_pools.json + 扩展包；starter_families 为默认解锁集合（不入池），
-#   稀有度 → 权重 / 孵化秒数 / 星数 / 进化线、无空蛋循环、稀有保底、品质分概率表 quality_weights。
-# v6 起没有关卡 / 每日挑战（随机 AI 对手见 scripts/progress/pve_rules.gd + data/pve_encounters.json）；
-# 本文件不再读取 data/npc_stages.json。旧关卡相关查询只保留返回空值的兼容桩（has_stage 等），供尚未迁移的界面调用。
-# 纯数据与纯逻辑，不依赖 Node；测试可用 from_dicts 注入任意内容。
-# 显示名称一律经 Loc（content.json / progress.json），从不作为主键。
-# v7（docs/v7_unite_contract.md）：定位 = UNITE 五定位（attacker / speedster / all_rounder / defender / supporter），
-# 由 data/identity/<family>.json 按进化线固定（同一进化线所有形态返回同一定位）；姿态 / 定位来源是形态属性。
-# identity 数据缺失时回退到旧的职业（ranged / melee / tank / support，战斗配置优先，其次 roster）。
+# Read-only index of single-player content:
+# - Pokedex entries: generation one plus the evolution lines registered in RosterCatalog, keyed by form id.
+# - Units that can be unlocked and put in a team: evolution lines, keyed by family_id (the stage 1 form id).
+# - Egg pools: data/egg_pools.json plus content packs. starter_families are unlocked by default and never in a pool.
+# Also rarity weights, hatch times, stars, the order used when a pool is empty, the rare pity and quality_weights.
+# Pure data and logic without nodes; tests inject content through from_dicts. Display names always come from Loc and are
+# never keys. Roles come from data/identity/<family>.json and are fixed per evolution line; without identity data the
+# older style (ranged / melee / tank / support) from the battle config or roster is used.
+# There are no fixed stages any more (see pve_rules.gd). has_stage and similar functions remain as empty stubs for callers
+# that have not migrated.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
@@ -24,37 +22,38 @@ const ADVENTURE_ROSTER_PATH := "res://data/adventure_roster.json"
 const TEAM_SIZE := 3
 const TIER_ORDER: Array[String] = ["common", "uncommon", "rare", "legendary"]
 const DRAW_TIERS: Array[String] = ["common", "uncommon", "rare", "legendary"]
-const QUALITY_SUM_MAX := 6                                          # 三场品质分之和的上限（3 × 困难 2）
+const QUALITY_SUM_MAX := 6  # Highest quality sum of three battles (3 x hard, 2 each)
 const EGG_SOURCE := "egg"
 
-# 内容 id 改名 / 合并时在此登记"旧 id → 新 id"，存档读取时先映射再丢弃未知 id（不丢进度）。
+# Register renamed or merged ids here as "old id" -> "new id". Saves are mapped before unknown ids are dropped, so no
+# progress is lost.
 const FAMILY_ALIASES := {}
 const FORM_ALIASES := {}
 
-var forms: Array = []                   # 按图鉴编号排序的 form 字典
-var form_by_id: Dictionary = {}         # form id -> form 字典
-var families: Array[String] = []        # 进化线 id，按阶段 1 形态的图鉴编号排序
-var family_forms: Dictionary = {}       # family -> Array[String]（按阶段排序的 form id）
+var forms: Array = []  # form dictionaries, sorted by Pokedex number
+var form_by_id: Dictionary = {}  # form id -> form dictionary
+var families: Array[String] = []  # evolution line ids, sorted by the number of their stage 1 form
+var family_forms: Dictionary = {}  # family -> Array[String] of form ids, sorted by stage
 var evolution_routes: Dictionary = {}   # alternate team family -> source/stage
 var starter_families: Array[String] = []
 var adventure_roster: Array = []
 var developer_mode := false
 var automatic_unlocks: Array[String] = []
-var reward_source: Dictionary = {}      # family -> 解锁来源："egg"（孵蛋获得）；初始进化线不在其中
+var reward_source: Dictionary = {}  # family -> how it is unlocked ("egg"); starters are not listed
 var egg_tiers: Dictionary = {}          # tier -> {weight, hatch_sec, stars, families}
-var egg_tier_order: Array[String] = []  # 稀有度顺序（常见 → 珍稀 → 稀有 → 传说）
-var egg_empty_cycle: Array = []         # 所中池已空时的循环顺序
-var egg_quality_weights: Array = []     # [{min, max, weights: {common, uncommon, rare}}]（品质分之和 → 稀有度权重）
+var egg_tier_order: Array[String] = []  # rarity order: common, uncommon, rare, legendary
+var egg_empty_cycle: Array = []  # order in which other pools are tried when the drawn one is empty
+var egg_quality_weights: Array = []  # [{min, max, weights: {common, uncommon, rare}}]: quality sum -> rarity weights
 var family_tier: Dictionary = {}        # family -> tier
 var rare_pity := 10
 var commemorative_hatch_sec := 3600
 var content_version := ""
 var pools_schema_version := 0
 var load_errors: Array[String] = []
-var _roles: Dictionary = {}             # family -> 职业（按需从配置读取）
+var _roles: Dictionary = {}  # family -> older style, read from the config on demand
 var _roles_loaded := false
 var _roster_creatures: Dictionary = {}
-# 旧关卡兼容桩：v6 起恒为空（界面迁移完成后由主 Agent 删除）
+# Stub for the removed stages; always empty.
 var stages: Array = []
 var daily_unlock_stage := ""
 
@@ -93,7 +92,7 @@ func adventure_families_from(source: Array) -> Array:
 	return source.filter(func(family): return adventure_allows(str(family)))
 
 
-# pools 缺省（null）时读取 data/egg_pools.json
+# pools = null reads data/egg_pools.json.
 static func from_dicts(roster: Dictionary, pools: Variant = null) -> RefCounted:
 	var idx := new()
 	var p: Variant = pools if pools is Dictionary else _read_json(EGG_POOLS_PATH)
@@ -200,7 +199,7 @@ func _build_pools(pools: Dictionary) -> void:
 			egg_quality_weights.append({"min": int(lo) if (lo is int or lo is float) else -1, "max": int(hi) if (hi is int or hi is float) else -1, "weights": weights})
 
 
-# ---------------------------------------------------------------- 查询
+# ---------------------------------------------------------------- queries
 
 func has_form(form_id: String) -> bool:
 	return form_by_id.has(form_id)
@@ -223,7 +222,7 @@ func form_stage(form_id: String) -> int:
 	return int(form(form_id).get("stage", 0))
 
 
-# 进化线的第 stage 阶段形态 id；不存在时返回 ""
+# Form id of an evolution line at a stage, or "".
 func form_for(family_id: String, stage: int) -> String:
 	for fid in family_forms.get(family_id, []):
 		if form_stage(str(fid)) == stage:
@@ -231,7 +230,7 @@ func form_for(family_id: String, stage: int) -> String:
 	return ""
 
 
-# 进化线的定位（UNITE 五定位，读 IdentityData）；identity 缺该进化线时回退到旧职业
+# Role of an evolution line from IdentityData; falls back to the older style without identity data.
 func family_role(family_id: String) -> String:
 	var unite := IdentityData.family_role(family_id)
 	if unite != "":
@@ -239,7 +238,7 @@ func family_role(family_id: String) -> String:
 	return legacy_family_role(family_id)
 
 
-# 旧职业（ranged / melee / tank / support）：战斗配置优先，其次 roster 内容表
+# Older style (ranged / melee / tank / support): battle config first, then the roster.
 func legacy_family_role(family_id: String) -> String:
 	if not _roles_loaded:
 		_roles_loaded = true
@@ -257,8 +256,8 @@ func legacy_family_role(family_id: String) -> String:
 	return str(_roles.get(family_id, ""))
 
 
-# 形态的定位：v7 起定位按进化线固定，进化不改变定位（所有形态返回进化线定位）。
-# identity 缺该进化线时回退到旧数据（旧职业可随阶段变化）。
+# Role of a form. It is fixed per evolution line, except in the fallback without identity data, where the older style may
+# differ by stage.
 func form_role(form_id: String) -> String:
 	var family_id := family_of(form_id)
 	var unite := IdentityData.family_role(family_id)
@@ -276,29 +275,29 @@ func form_role(form_id: String) -> String:
 	return base
 
 
-# 形态的 identity 条目（data/identity/<family>.json 的 forms.<form_id>）；缺失返回 {}
+# Identity entry of a form (forms.<form_id> in data/identity/<family>.json), or {}.
 func form_identity(form_id: String) -> Dictionary:
 	var e := IdentityData.form(form_id)
 	if e.is_empty():
-		# 图鉴 form id 与 identity 形态 id 不一致时按进化线 + 阶段定位
+		# When the Pokedex form id differs from the identity form id, look it up by evolution line and stage.
 		var fam := family_of(form_id)
 		if fam != "":
 			e = IdentityData.form_entry(fam, form_stage(form_id))
 	return e
 
 
-# 形态的战斗姿态（roles.json stances 中的 id，例如 mobile_poke / guardian）；缺失返回 ""
+# Combat stance of a form (an id in roles.json stances such as mobile_poke / guardian), or "".
 func form_stance(form_id: String) -> String:
 	return str(form_identity(form_id).get("stance", ""))
 
 
-# 形态的定位来源：unite（官方）/ unite_extended（官方起点·项目延伸）/ project（项目）；缺失返回 ""
+# Origin of a form's role: unite (official) / unite_extended (extended by this project) / project, or "".
 func form_role_source(form_id: String) -> String:
 	var src := str(form_identity(form_id).get("role_source", ""))
 	return src if IdentityData.ROLE_SOURCES.has(src) else ""
 
 
-# 来源说明（例如"UNITE 只收录皮卡丘与阿罗拉雷丘……"）；数据里是中文核对记录，缺失返回 ""
+# Note on the origin of the role, written in Chinese in the data, or "".
 func form_source_note(form_id: String) -> String:
 	return str(form_identity(form_id).get("source_note", ""))
 
@@ -326,7 +325,7 @@ func _team_form_stage(family_id: String) -> int:
 	return int(_roster_creatures.get(family_id, {}).get("team_form_stage", 1))
 
 
-# 战斗配置里的家族 id 集合（family -> true）：供 PveRules.validate 等内容校验使用
+# Set of family ids in the battle config (family -> true), for content checks such as PveRules.validate.
 func known_families() -> Dictionary:
 	var out := {}
 	for fam in families:
@@ -334,7 +333,7 @@ func known_families() -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 旧关卡兼容桩（v6 起无关卡；恒返回空）
+# ---------------------------------------------------------------- stubs for the removed stages (always empty)
 
 func has_stage(_stage_id: String) -> bool:
 	return false
@@ -357,7 +356,7 @@ func npc_name(_stage_id: String) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- 蛋池
+# ---------------------------------------------------------------- egg pools
 
 func egg_tier_families(tier: String) -> Array:
 	var td: Variant = egg_tiers.get(tier, {})
@@ -381,8 +380,8 @@ func egg_tier_stars(tier: String) -> int:
 	return int((td as Dictionary).get("stars", 0)) if td is Dictionary else 0
 
 
-# 三场品质分之和对应的稀有度权重 {common, uncommon, rare, legendary: 0}（按 quality_weights 取行；
-# 和夹到 [0, 6]；表缺失 / 没有覆盖该和时回落到各池基础 weight）。传说池权重恒为 0。
+# Rarity weights {common, uncommon, rare, legendary: 0} for the quality sum of three battles, clamped to 0..6. Uses each
+# pool's base weight if quality_weights has no matching row. The legendary weight is always 0.
 func quality_tier_weights(quality_sum: int) -> Dictionary:
 	var q := clampi(quality_sum, 0, QUALITY_SUM_MAX)
 	var out := {}
@@ -400,7 +399,7 @@ func quality_tier_weights(quality_sum: int) -> Dictionary:
 	return out
 
 
-# 进化线所在的蛋池稀有度（初始进化线返回 ""）
+# Egg pool that contains an evolution line, or "" (e.g. starters).
 func tier_of_family(family_id: String) -> String:
 	return str(family_tier.get(family_id, ""))
 
@@ -413,7 +412,7 @@ func map_form(form_id: String) -> String:
 	return str(FORM_ALIASES.get(form_id, form_id))
 
 
-# ---------------------------------------------------------------- 文案（经 Loc，不用显示名做主键）
+# ---------------------------------------------------------------- text (from Loc; names are never keys)
 
 func form_name(form_id: String) -> String:
 	var f := form(form_id)
@@ -434,9 +433,9 @@ func family_list_text(family_ids: Array) -> String:
 	return Loc.t("progress.list_sep").join(names)
 
 
-# ---------------------------------------------------------------- 内容校验
+# ---------------------------------------------------------------- content checks
 
-# 返回全部问题（空数组 = 通过）：默认解锁集合、蛋池唯一覆盖、品质分概率表。
+# Returns every problem (empty = valid): starters, each line in exactly one pool, and the quality table.
 func validate() -> Array[String]:
 	var errors: Array[String] = load_errors.duplicate()
 	if starter_families.size() < TEAM_SIZE:
@@ -485,7 +484,8 @@ func _validate_pools(errors: Array[String], starter_seen: Dictionary) -> void:
 			errors.append("empty_pool_cycle lists unknown tier %s" % t)
 
 
-# 品质分概率表：按 min 升序、相邻不重叠无空档地覆盖 0..6；每行三档权重非负、和为 1（±0.001）
+# The quality table must cover 0..6 in ascending order without gaps or overlaps, and every row needs three non-negative
+# weights that add up to 1 (+-0.001).
 func _validate_quality(errors: Array[String]) -> void:
 	if egg_quality_weights.is_empty():
 		errors.append("quality_weights missing")

@@ -1,15 +1,21 @@
 extends RefCounted
 
-# 战斗个性规则引擎（v7）。契约见 docs/v7_unite_contract.md 第 3 节，字段语义见同文“引擎实现说明”。
-# 规则数据来自 config.identity.families[<family>].identities[<identity_key>]（BattleConfig.apply_identity 从
-# data/identity/<family>.json 合并）：{counters: {id: {max, decay_seconds, decay_step, keep_on_evolve, keep_on_swap}}, rules: [...]}。
-# 规则 = {id, trigger: {on, moves?, require?, interval? / distance? / radius? / min_power?}, chance?, icd?, icd_scope?, effects: [...], decision?, vfx?, sfx?}。
-# 由 battle_sim 在 hit / damaged / cast / dash_end / status_applied / enter / evolve / kill / signature_hit / enemy_windup 时调用，
-# 每 tick 的 tick() 负责 periodic / moved / ally_low 触发、计数衰减、ICD、临时姿态、位移（击退 / 突进）、转伤与持续区域（sim.zones）。
-# 不变量（契约 3.2）：随机只来自 sim.rng、按 tick 推进；个性伤害走伪招式 identity:<family>:<rule>（kind identity），
-# 经 compute_damage 与 rules.on_damage（按实际伤害推进抽牌、不推进绝招、不乘 basic_attack_damage_mult）；
-# 规则效果执行期间（_depth > 0）不再触发任何规则（无递归）；hit / status_applied / damaged 规则 ICD ≥ limits.min_hit_icd；
-# 伙伴的治疗 / 护盾 / 转伤 × support_mult 且单次不超过上限；不改地形、不生成碰撞体。
+# Rule engine of combat identities. Field semantics are described in docs/v7_unite_contract.md, section 3.
+# Rules come from config.identity.families[<family>].identities[<identity_key>]:
+# {counters: {id: {max, decay_seconds, decay_step, keep_on_evolve, keep_on_swap}}, rules: [...]}, where a rule is
+# {id, trigger: {on, moves?, require?, interval? / distance? / radius? / min_power?}, chance?, icd?, icd_scope?,
+# effects: [...], decision?, vfx?, sfx?}.
+# battle_sim reports hit / damaged / cast / dash_end / status_applied / enter / evolve / kill / signature_hit /
+# enemy_windup. tick() handles periodic / moved / ally_low, counter decay, internal cooldowns (ICD), temporary stances,
+# forced movement, damage redirection and lasting areas (sim.zones).
+# Invariants:
+# - Randomness only from sim.rng; time advances by ticks.
+# - Identity damage uses the pseudo-move identity:<family>:<rule>. It goes through compute_damage and rules.on_damage, so
+# it advances draws but not signatures and ignores basic_attack_damage_mult.
+# - While effects run (_depth > 0) no rule fires, so rules never recurse. hit / status_applied / damaged rules have an
+# ICD of at least limits.min_hit_icd.
+# - A partner's healing, shielding and redirection are scaled by support_mult and capped per use.
+# - Rules never change terrain or create colliders.
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 const TIME_EPSILON := 0.000001
@@ -23,7 +29,7 @@ const REQUIRE_KEYS: Array[String] = ["move_type", "target_status", "target_statu
 const EFFECTS: Array[String] = ["bonus_damage", "chain", "apply_status", "knockback", "self_dash", "blink", "zone", "shield", "heal",
 	"counter_add", "counter_set", "counter_consume", "buff", "cooldown", "temp_stance", "redirect", "reflect", "grab"]
 const TEMP_FLAGS: Array[String] = ["immobile", "no_attack", "untargetable", "damage_taken_mult", "front_arc_deg"]
-# 配置缺少 identity.limits 时的缺省上限（与 data/identity/roles.json 一致）。
+# Limits used when the config has no identity.limits; same values as data/identity/roles.json.
 const DEFAULT_LIMITS := {
 	"min_hit_icd": 0.5, "partner_support_cap": 0.12, "partner_shield_cap": 0.35, "untargetable_max": 1.2, "untargetable_immune": 3.0,
 	"temp_stance_max": 3.0, "temp_damage_taken_min": 0.3, "max_zones_per_unit": 3, "zone_radius_max": 180.0, "zone_duration_max": 6.0,
@@ -32,20 +38,20 @@ const DEFAULT_LIMITS := {
 	"reflect_fraction_max": 0.4, "grab_max": 1.0, "bonus_power_max": 30.0, "heal_pct_max": 0.15, "shield_reduction_max": 0.6,
 	"cooldown_reduce_max": 3.0, "ally_low_interval": 0.5, "periodic_interval_min": 0.5, "moved_distance_min": 60.0,
 }
-# moved 触发：单 tick 位移超过此值视为瞬移 / 入场重置，不计入累计距离。
+# `moved` trigger: a larger one-tick step in pixels is a blink or a field entry and is not counted.
 const TELEPORT_GUARD := 60.0
-# 单位之间的贴身间隙（像素，grab / behind_target 落点）。
+# Pixel gap between bodies when grab or behind_target places a unit.
 const CONTACT_GAP := 4.0
-# enemy_windup 缺省半径。
+# Default radius of enemy_windup.
 const DEFAULT_WINDUP_RADIUS := 200.0
 const ALLY_LOW_TIMER := "@ally_low"
 
-var _depth: int = 0              # > 0：规则效果执行中，不再触发规则
-var next_zone_id: int = 1        # 进快照（zones_next_id），保证重连后区域 id 一致
-var _last_pos: Dictionary = {}   # unit_id -> 上次 tick 结束时的位置（moved 触发，内部；载入快照时重置）
+var _depth: int = 0  # > 0 while rule effects run; no further rule fires
+var next_zone_id: int = 1  # Saved in snapshots (zones_next_id) so area ids stay the same after a reconnect
+var _last_pos: Dictionary = {}  # unit_id -> position at the end of the last tick, for `moved`; reset when a snapshot is loaded
 
 
-# ---------------------------------------------------------------- 查询
+# ---------------------------------------------------------------- queries
 
 func lim(sim, key: String) -> float:
 	return sim.config.identity_limit(key, float(DEFAULT_LIMITS.get(key, 0.0)))
@@ -61,13 +67,13 @@ func is_running() -> bool:
 	return _depth > 0
 
 
-# 当前临时姿态（含合并后的标志），无则 {}。
+# Current temporary stance with its merged flags, or {}.
 func temp_flags(u) -> Dictionary:
 	var t: Dictionary = _st(u, "temp")
 	return t if float(t.get("t", 0.0)) > TIME_EPSILON else {}
 
 
-# 正在被击退 / 自身突进位移中（单位 AI 不转向、不移动）。
+# Being knocked back or carried by its own burst; the unit AI neither turns nor moves it.
 func is_displaced(u) -> bool:
 	return float(_st(u, "motion").get("t", 0.0)) > TIME_EPSILON
 
@@ -80,7 +86,8 @@ func blocks_attack(u) -> bool:
 	return bool(temp_flags(u).get("no_attack", false))
 
 
-# 受伤倍率中的个性部分：临时姿态的 damage_taken_mult（front_arc_deg > 0 时只对正面 ±arc/2 内的攻击方生效，绕侧翼无效）。
+# Identity part of the damage taken: the temporary stance's damage_taken_mult. With front_arc_deg > 0 it only applies to
+# attackers within +-arc/2 of the front, so flanking bypasses it.
 func damage_taken_mult(u, attacker) -> float:
 	var t := temp_flags(u)
 	if t.is_empty() or not t.has("damage_taken_mult"):
@@ -106,7 +113,7 @@ func _st(u, key: String) -> Dictionary:
 	return v
 
 
-# ---------------------------------------------------------------- 每 tick
+# ---------------------------------------------------------------- per tick
 
 func tick(sim, dt: float) -> void:
 	for u in sim.all_on_field_units():
@@ -150,7 +157,7 @@ func _tick_unit(sim, u, dt: float) -> void:
 		red["t"] = float(red.get("t", 0.0)) - dt
 		if float(red["t"]) <= TIME_EPSILON:
 			u.identity_state["redirect"] = {}
-	# moved：先结算上一 tick 的位移（AI 移动 + 分离），再推进强制位移（不计入）
+	# `moved`: count last tick's walking and separation first, then advance forced movement, which does not count.
 	var last: Vector2 = _last_pos.get(u.id, u.position)
 	var step_d: float = u.position.distance_to(last)
 	var rules: Array = ident.get("rules", []) if ident.get("rules", []) is Array else []
@@ -194,8 +201,8 @@ func _has_trigger(rules: Array, on: String) -> bool:
 	return false
 
 
-# ally_low：同队其他在场单位中 HP 比例最低者低于 require.ally_hp_below（缺省 0.5）时触发；ctx.ally = 该队友，
-# ctx.target = 离该队友最近的可攻击敌人（威胁来源）。
+# ally_low: fires when the other teammate with the lowest HP ratio is below require.ally_hp_below (default 0.5).
+# ctx.ally is that teammate and ctx.target the nearest targetable enemy to it, i.e. the threat.
 func _check_ally_low(sim, u, rules: Array) -> void:
 	for r in rules:
 		if not r is Dictionary:
@@ -243,7 +250,7 @@ func _tick_motion(sim, u, dt: float) -> void:
 		u.identity_state["motion"] = {}
 
 
-# ---------------------------------------------------------------- 区域（sim.zones）
+# ---------------------------------------------------------------- areas (sim.zones)
 
 func _tick_zones(sim, dt: float) -> void:
 	if sim.zones.is_empty():
@@ -313,7 +320,7 @@ func expire_zones_of(sim, unit_id: String, reason: String) -> void:
 	sim.zones = keep
 
 
-# 快照用的区域列表（只含 JSON 基础类型与 Vector2）。
+# Areas for snapshots, using only JSON types and Vector2.
 func zones_view(sim) -> Array:
 	var out: Array = []
 	for z in sim.zones:
@@ -344,14 +351,14 @@ func load_zones(sim, arr: Variant, next_id: int) -> void:
 		next_zone_id = maxi(next_zone_id, n + 1)
 
 
-# 载入快照后：moved 的位置基准重置为当前位置。
+# After loading a snapshot, `moved` measures from the current positions.
 func reset_positions(sim) -> void:
 	_last_pos = {}
 	for uid in sim.units:
 		_last_pos[uid] = sim.units[uid].position
 
 
-# 快照里 identity_state 的规范化（JSON 往返后整数变 float）。
+# Normalizes identity_state from a snapshot, where JSON turned integers into floats.
 static func normalize_state(v: Variant) -> Dictionary:
 	var out := BattleUnit.empty_identity_state()
 	if not v is Dictionary:
@@ -377,16 +384,16 @@ static func normalize_state(v: Variant) -> Dictionary:
 	return out
 
 
-# ---------------------------------------------------------------- 触发入口（battle_sim / unit_ai 调用）
+# ---------------------------------------------------------------- triggers (called by battle_sim / unit_ai)
 
-# 本单位招式对敌造成伤害后（amount > 0；伪招式伤害不触发）。
+# This unit's move damaged an enemy (amount > 0). Pseudo-move damage does not count.
 func on_hit(sim, attacker, target, move_id: String, amount: int) -> void:
 	if attacker == null or amount <= 0 or _is_identity_move(sim, move_id):
 		return
 	fire(sim, attacker, "hit", {"target": target, "move_id": move_id, "amount": amount})
 
 
-# 受到敌方招式伤害后（ctx.target = 攻击方）。
+# Damaged by an enemy move; ctx.target is the attacker.
 func on_damaged(sim, target, attacker, move_id: String, amount: int) -> void:
 	if target == null or amount <= 0 or _is_identity_move(sim, move_id):
 		return
@@ -399,7 +406,7 @@ func on_kill(sim, attacker, target, move_id: String) -> void:
 	fire(sim, attacker, "kill", {"target": target, "move_id": move_id})
 
 
-# 招式结算时（resolve_attack 开始 / 突进开始 / 绝招结算开始）。
+# A move resolves: start of resolve_attack, of a dash or of a signature's resolution.
 func on_cast(sim, u, move_id: String) -> void:
 	var t = sim.units.get(u.target_id)
 	if t != null and (sim.same_team(t.side, u.side) or not t.is_alive()):
@@ -411,7 +418,7 @@ func on_dash_end(sim, u, target, move_id: String, hit: bool) -> void:
 	fire(sim, u, "dash_end", {"target": target, "move_id": move_id, "dash_hit": hit})
 
 
-# source 给敌方 target 施加了状态（规则自身施加的状态不触发）。
+# source applied a status to an enemy target. Statuses applied by rules do not count.
 func on_status_applied(sim, source, target, status_id: String, move_id: String) -> void:
 	if source == null or target == null or sim.same_team(source.side, target.side):
 		return
@@ -427,7 +434,8 @@ func on_signature_hit(sim, u, target, move_id: String) -> void:
 	fire(sim, u, "signature_hit", {"target": target, "move_id": move_id})
 
 
-# u 开始前摇（普通招式 / 辅助技 / 伙伴技 / 绝招预警）：通知半径内带 enemy_windup 规则的敌方单位。
+# u starts a windup (regular, utility or partner move, or a signature warning): notify enemies in radius that have an
+# enemy_windup rule.
 func on_windup(sim, u, move_id: String) -> void:
 	if _depth > 0:
 		return
@@ -451,7 +459,8 @@ func on_windup(sim, u, move_id: String) -> void:
 			_try_rule(sim, e, r, "enemy_windup", {"target": u, "move_id": move_id})
 
 
-# 进化后（apply_stage 之后）：counters 按旧定义的 keep_on_evolve 保留或清零，临时姿态 / 计时 / 位移清除，ICD 保留；然后触发 evolve。
+# After evolving (and apply_stage): counters are kept or cleared by the old definition's keep_on_evolve; temporary stance,
+# timers and forced movement are cleared; ICDs stay. Then `evolve` fires.
 func on_evolve(sim, u, prev_family: String, prev_key: String) -> void:
 	var old_def: Dictionary = sim.config.identity_def(prev_family, prev_key)
 	_filter_counters(u, old_def, "keep_on_evolve")
@@ -462,8 +471,9 @@ func on_evolve(sim, u, prev_family: String, prev_key: String) -> void:
 	fire(sim, u, "evolve", {})
 
 
-# 离场（reason：swap = 换下 / 伙伴退场，faint = 倒地）：counters 按 keep_on_swap 保留（倒地全清），
-# 临时姿态 / 位移 / 转伤 / 计时清除，本单位的区域结束（zone_expired reason owner_left）。
+# Leaving the field (swap = swapped out or partner leaving, faint): counters follow keep_on_swap and are all cleared on
+# faint. Temporary stance, forced movement, redirection and timers are cleared, and the unit's areas end
+# (zone_expired, reason owner_left).
 func on_leave(sim, u, reason: String) -> void:
 	if reason == "faint":
 		u.identity_state["counters"] = {}
@@ -490,7 +500,7 @@ func _is_identity_move(sim, move_id: String) -> bool:
 	return move_id != "" and String(sim.config.move(move_id).get("kind", "")) == "identity"
 
 
-# ---------------------------------------------------------------- 规则匹配与执行
+# ---------------------------------------------------------------- matching and running rules
 
 func fire(sim, u, trigger: String, ctx: Dictionary) -> void:
 	if _depth > 0 or u == null or sim.is_over or not u.is_alive() or not u.is_on_field():
@@ -516,7 +526,7 @@ func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bo
 	var filter_owner = ctx.get("target") if trigger == "enemy_windup" else u
 	if ctx.has("move_id") and not moves_match(sim, filter_owner, trig.get("moves", null), String(ctx["move_id"])):
 		return false
-	# status_applied 可选 trigger.statuses：只对列出的状态 id 触发
+	# status_applied may list trigger.statuses to react only to those ids.
 	if trigger == "status_applied" and trig.get("statuses") is Array and not (trig["statuses"] as Array).is_empty():
 		if not (trig["statuses"] as Array).has(String(ctx.get("status", ""))):
 			return false
@@ -573,7 +583,8 @@ func _try_rule(sim, u, rule: Dictionary, trigger: String, ctx: Dictionary) -> bo
 	return true
 
 
-# trigger.moves：缺省 / null = any；字符串或数组，元素为 basic（两小技能）/ signature / partner / any 或具体 id（可写 base_id）。
+# trigger.moves: null means any. A string or array of basic (the two regular moves) / signature / partner / any, or
+# specific move ids (a base_id also matches).
 func moves_match(sim, owner, filter: Variant, move_id: String) -> bool:
 	if filter == null:
 		return true
@@ -601,7 +612,8 @@ func moves_match(sim, owner, filter: Variant, move_id: String) -> bool:
 	return false
 
 
-# require 条件全部满足才触发；未知键视为不满足（校验器会报）。距离为两单位边缘距离。
+# All conditions of `require` must hold; an unknown key counts as not met (the validator reports it). Distances are
+# measured between the units' edges.
 func requires_ok(sim, u, req: Dictionary, ctx: Dictionary) -> bool:
 	var t = ctx.get("target")
 	for k in req:
@@ -683,7 +695,7 @@ func requires_ok(sim, u, req: Dictionary, ctx: Dictionary) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- 效果
+# ---------------------------------------------------------------- effects
 
 func _run_effect(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid: String, out: Dictionary) -> void:
 	var fp: bool = u.is_partner
@@ -788,7 +800,7 @@ func _run_effect(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 				out["target_id"] = t4.id
 
 
-# 效果的敌方目标：ctx.target → 本单位当前目标（敌方）→ 最近的可攻击敌人。
+# Enemy target of an effect: ctx.target, else the unit's current enemy target, else the nearest targetable enemy.
 func _ctx_target(sim, u, ctx: Dictionary):
 	var t = ctx.get("target")
 	if t != null and t.is_alive() and not sim.same_team(t.side, u.side):
@@ -810,7 +822,8 @@ func _nearest_enemy(sim, u, reach: float):
 	return best
 
 
-# 友方目标：self / ally（ctx.ally，否则最近的其他同队在场单位）/ active_ally（本席位主战）/ lowest_ally（同队 HP 比例最低，含自己）。
+# Friendly target: self / ally (ctx.ally, else the nearest other teammate on the field) / active_ally (the side's active
+# unit) / lowest_ally (lowest HP ratio on the team, including itself).
 func _friendly_target(sim, u, to: String, ctx: Dictionary):
 	match to:
 		"self":
@@ -909,8 +922,9 @@ func _chain(sim, u, ef: Dictionary, ctx: Dictionary, pid: String, fp: bool, out:
 			break
 
 
-# 强制位移（击退 / 自身突进）：沿 dir 推 distance 像素，duration 秒内匀速完成（≤ motion_duration_max；0 = 瞬间），
-# 每 tick 夹在边界内。施放绝招中（channeling）的单位不受击退。目标正在突进时取消突进（不结算）。发 knockback 事件。
+# Forced movement (knockback or own burst): `distance` pixels along dir at constant speed over `duration` seconds, at most
+# motion_duration_max; 0 = instant. Clamped to the border every tick. Channelling units are not knocked back, and a
+# dashing target loses its dash unresolved. Emits knockback.
 func push(sim, target, source, dir: Vector2, distance: float, duration: float, kind: String, delay: float = 0.0, move_id := "") -> void:
 	if target == null or distance <= 0.0 or not target.is_on_field() or not target.is_alive():
 		return
@@ -948,7 +962,8 @@ func _emit_knockback(sim, target, source_id: String, offset: Vector2, duration: 
 	return to
 
 
-# 自身位移（self_dash / blink）不能绕过控制：睡眠 / 眩晕 / 麻痹短停中、或有效速度为 0（被定身）时不生效。
+# Self movement (self_dash / blink) cannot bypass control: no effect while asleep, stunned, in a paralysis stop or rooted
+# (effective speed 0).
 func can_self_move(sim, u) -> bool:
 	return not sim.is_incapacitated(u) and sim.effective_speed(u) > 0.01 and u.state != "channeling"
 
@@ -980,7 +995,8 @@ func _self_dash(sim, u, ef: Dictionary, ctx: Dictionary, out: Dictionary) -> voi
 	out["to"] = sim.arena.clamp_unit(u.position + dir * dist, u.radius)
 
 
-# 侧移方向：与 fwd 垂直，选落点离墙更远的一侧；两侧相同时交替（identity_state.temp 之外单独记 strafe_sign）。
+# Sidestep direction, perpendicular to fwd: the side that ends farther from a wall, alternating on a tie (strafe_sign in
+# identity_state).
 func _side_dir(sim, u, fwd: Vector2, dist: float) -> Vector2:
 	var perp := Vector2(-fwd.y, fwd.x)
 	var sign := float(_st(u, "timers").get("@strafe_sign", 1.0))
@@ -1042,7 +1058,8 @@ func blink_to(sim, u, point: Vector2, mode: String) -> Vector2:
 	return dest
 
 
-# 射线落点：以自己为圆心 dist 半径上 12 个候选点，选到目标无其他敌方身体遮挡、且边缘距离最接近 preferred_range 的点。
+# Best of 12 points on a circle of radius dist around the unit: no other enemy body between it and the target, and an edge
+# distance closest to preferred_range.
 func _line_of_fire_point(sim, u, t, dist: float) -> Vector2:
 	var best: Vector2 = u.position
 	var best_cost := INF
@@ -1057,7 +1074,7 @@ func _line_of_fire_point(sim, u, t, dist: float) -> Vector2:
 	return best
 
 
-# from → target 的线段是否穿过其他敌方单位身体（target 以外）。共享给 role_tactics。
+# Whether the segment from -> target crosses another enemy's body. Also used by role_tactics.
 static func line_blocked(sim, u, from: Vector2, target) -> bool:
 	var seg: Vector2 = target.position - from
 	var len2 := seg.length_squared()
@@ -1084,7 +1101,7 @@ func _spawn_zone(sim, u, rule: Dictionary, ef: Dictionary, ctx: Dictionary, pid:
 		"self":
 			follow = true
 		_:
-			pass   # trail：落在自身当前位置，不跟随
+			pass  # trail: stays where the unit is now, does not follow
 	var affects := "ally" if String(ef.get("affects", "enemy")) == "ally" else "enemy"
 	var cap := maxi(1, int(lim(sim, "max_zones_per_unit")))
 	var mine: Array = []
@@ -1137,9 +1154,9 @@ func _cooldown(sim, u, ef: Dictionary) -> float:
 	return total
 
 
-# 临时姿态：roles.json temp_stances[id] 与效果里同名字段合并；时长 ≤ temp_stance_max。
-# untargetable 通过状态 untargetable 实现（≤ untargetable_max，到期后 immune_tag 免疫窗口内不能再次进入）；被拒时整段不生效。
-# no_attack 打断进行中的前摇 / 突进（施放中的绝招不受影响）。
+# Temporary stance: roles.json temp_stances[id] merged with the same fields of the effect, at most temp_stance_max long.
+# Untargetability uses the `untargetable` status (at most untargetable_max, then an immunity window); if that is
+# refused, the whole stance has no effect. no_attack interrupts a windup or dash but not a channelling signature.
 func _temp_stance(sim, u, ef: Dictionary, pid: String) -> void:
 	var id := String(ef.get("id", ""))
 	if id == "":
@@ -1151,7 +1168,7 @@ func _temp_stance(sim, u, ef: Dictionary, pid: String) -> void:
 			flags[k] = ef[k]
 	var dur := clampf(float(ef.get("duration", 1.0)), 0.1, lim(sim, "temp_stance_max"))
 	if bool(flags.get("untargetable", false)):
-		# 不可选中的临时姿态整段 ≤ untargetable_max（姿态与状态同时结束）
+		# An untargetable stance is capped as a whole, so stance and status end together.
 		dur = minf(dur, lim(sim, "untargetable_max"))
 		if not sim.apply_status(u, BattleUnit.UNTARGETABLE_STATUS, dur, u.id, pid):
 			return
@@ -1164,7 +1181,8 @@ func _temp_stance(sim, u, ef: Dictionary, pid: String) -> void:
 		sim._interrupt(u)
 
 
-# 计数变化：set=false 时加 n（夹到 [0, max]），set=true 时设为 n；有变化时刷新衰减计时（decay_seconds）。n = 0 删除。
+# Changes a counter: adds n (clamped to [0, max]) or, with set_value, sets it. A change restarts its decay timer; a counter
+# at 0 is removed.
 func counter_change(sim, u, cid: String, n: int, set_value: bool) -> void:
 	if cid == "":
 		return
@@ -1190,10 +1208,11 @@ func _heal(sim, src, tgt, pct: float, pid: String, partner_other: bool, periodic
 		sim.heal_unit(tgt, n, src.id, pid, periodic)
 
 
-# ---------------------------------------------------------------- 伤害
+# ---------------------------------------------------------------- damage
 
-# 个性伤害：伪招式 pid 的 power / type 可由效果覆盖；经 compute_damage（相克、地形、护盾、受伤倍率、伙伴倍率、浮动、暴击）
-# 与 rules.on_damage（受击方得球、攻击方按实际伤害推进抽牌，伙伴 × draw_progress_mult）。保护屏障挡住时发 protect_blocked。
+# Identity damage of pseudo-move pid, whose power and type the effect may override. Uses compute_damage (type, terrain,
+# shield, damage taken, partner, variance, crit) and rules.on_damage (the defender gains pokeball progress, the attacker
+# draw progress for the actual damage). Emits protect_blocked when protection stops it.
 func deal_damage(sim, src, target, pid: String, power: float, mtype: String, fp: bool, periodic: bool = false) -> int:
 	if sim.is_over or src == null or target == null or not target.is_targetable() or sim.same_team(src.side, target.side) or power <= 0.0:
 		return 0
@@ -1208,7 +1227,7 @@ func deal_damage(sim, src, target, pid: String, power: float, mtype: String, fp:
 		float(dmg["shield_multiplier"]) < 1.0, bool(dmg["critical"]), fp, periodic)
 
 
-# 固定量个性伤害（反伤、区域 dot_pct）：只受目标护盾减免，不判相克 / 暴击。
+# Fixed identity damage (reflection, an area's dot_pct): reduced only by the target's shield, without type or crit.
 func deal_fixed(sim, src, target, pid: String, amount: int, fp: bool, periodic: bool = false) -> int:
 	if sim.is_over or src == null or target == null or not target.is_targetable() or sim.same_team(src.side, target.side) or amount <= 0:
 		return 0
@@ -1236,8 +1255,9 @@ func _apply(sim, src, target, pid: String, amount: int, eff: float, terr: float,
 	return amount
 
 
-# 招式命中时的转伤（只对招式直接命中；个性伤害与持续伤害不转）：同队在 radius 内、redirect 生效中的护卫者
-# 承担 fraction（伙伴 × support_mult，且不超过 partner_support_cap × 被护者最大 HP）。返回被护者实际承受的伤害。
+# Redirects direct move hits (not identity damage or damage over time): a teammate in radius with an active redirect takes
+# `fraction` of it (a partner's share x support_mult and at most partner_support_cap x the protected unit's max HP).
+# Returns the damage left for the protected unit.
 func redirect_damage(sim, attacker, target, move_id: String, amount: int, fp: bool) -> int:
 	if amount <= 0 or _depth > 0 or target == null:
 		return amount

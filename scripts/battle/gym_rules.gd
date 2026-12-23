@@ -1,49 +1,48 @@
 extends RefCounted
 
-# 道馆馆主战的场地规则。只有冒险的裁判（adventure/battle/referee.gd）在 spec.gym 存在时才挂到 sim.gym；
-# 其余模式 sim.gym 恒为 null，所有挂钩都先判 null，行为逐位不变。
-#
-#   tide  —— 潮汐道馆：铃响、涨潮、场地四边退进水里；涨潮时一道一道的浪横着扫过来，
-#            站在礁石上或者开着护盾就不会被冲走。退潮后场地恢复。
-#   wind  —— 牧风道馆：每隔几秒换一次风向，换之前风铃先响。顺风走得快，逆风走得慢。
-#   bento —— 枫桥双人道馆：场上出现一份便当，站稳吃完，自己和搭档一起回血；挨打就洒了，得重新吃。
-#
-# 公平：两边用同一套规则。礁石、便当的位置和风向的顺序都按战场中心对称，先往哪边由 sim.rng 决定。
-# 确定性：时间只用 sim.elapsed，随机只用 sim.rng，状态全在这个对象里，快照只带画面要的部分（view）。
-# 每次变化之前都有预告：phase 先进 bell / warn，画面画出来、声音先响，AI 也是这时才开始动。
+# Field rules of gym leader battles. Only the adventure referee (adventure/battle/referee.gd) attaches them, when spec.gym is
+# set; elsewhere sim.gym is null and every hook checks for that first.
+# tide  - A bell rings, the water rises and the arena edges flood. Waves sweep across; a rock or a shield keeps a unit
+# from being washed away. The arena recovers at ebb.
+# wind  - The wind turns every few seconds after a chime. Moving with it is faster, against it slower.
+# bento - A lunch box appears. Standing still to finish it heals the unit and its ally; being hit spills it.
+# Fairness: both sides follow the same rules, positions and wind order are symmetric about the centre, and sim.rng picks
+# the first direction.
+# Determinism: time comes only from sim.elapsed and randomness from sim.rng. All state lives here; snapshots carry only
+# what views need. Every change is announced by a bell / warn phase first, which is also when the AI starts to react.
 const KINDS := ["tide", "wind", "bento"]
 const LINE_TIME := 3.0
 
-# ---- 潮汐 ----
-const TIDE_FIRST := 13.0         # 第一次听见铃
+# ---- tide ----
+const TIDE_FIRST := 13.0  # first bell
 const TIDE_LOW := 11.0
 const TIDE_BELL := 2.5
 const TIDE_RISE := 2.2
 const TIDE_HIGH := 17.0
 const TIDE_INSET := Vector2(58, 66)
-const WAVES := [2.5, 8.0, 13.5]  # 涨潮后第几秒开始预告一道浪
+const WAVES := [2.5, 8.0, 13.5]  # seconds after high tide at which each wave is announced
 const WAVE_WARN := 2.0
 const WAVE_SWEEP := 0.9
 const WAVE_PUSH := 78.0
-const WAVE_SHOVE := 0.4          # 被推着走的时间
-const WAVE_DAZE := 0.5           # 被冲走后至少这么久才能再出手
+const WAVE_SHOVE := 0.4  # seconds a unit is carried along
+const WAVE_DAZE := 0.5  # minimum seconds before a washed-away unit can act again
 const ROCK_RADIUS := 34.0
-const ROCKS := [Vector2(-92, -84), Vector2(92, 84), Vector2(92, -84), Vector2(-92, 84)]   # 相对战场中心
+const ROCKS := [Vector2(-92, -84), Vector2(92, 84), Vector2(92, -84), Vector2(-92, 84)]  # relative to the arena centre
 const ROCK_CHANCE := 0.75
 
-# ---- 牧风 ----
+# ---- wind ----
 const WIND_FIRST := 7.0
 const WIND_EVERY := 9.0
 const WIND_WARN := 2.0
 const WIND_WITH := 0.22
 const WIND_AGAINST := 0.18
-const WIND_SETTLE := 2.6         # 换风后这么久内，远程伙伴会往上风口挪
+const WIND_SETTLE := 2.6  # seconds after a turn during which ranged partners move upwind
 const UPWIND_CHANCE := 0.6
 const RANGED_FROM := 120.0
 
-# ---- 便当 ----
+# ---- bento ----
 const BENTO_FIRST := 9.0
-const BENTO_EVERY := 13.0        # 上一份吃完或收走以后
+const BENTO_EVERY := 13.0  # seconds after the previous box was eaten or removed
 const BENTO_WARN := 2.0
 const BENTO_STAY := 8.0
 const BENTO_EAT := 1.5
@@ -58,11 +57,11 @@ var since := 0.0
 var line := ""
 var line_until := 0.0
 var _line_no := 0
-var _flip := 0                   # 第一拍掷一次：先往哪边
+var _flip := 0  # rolled on the first beat: which direction comes first
 var _round := 0
-var _plans: Dictionary = {}      # 这一次变化里，每只伙伴的打算（只掷一次）
+var _plans: Dictionary = {}  # what each unit intends during this change, rolled once
 
-var _inset := 0.0                # 0..1 水涨到哪
+var _inset := 0.0  # 0..1, how far the water has risen
 var _wave := {}                  # {dir, at, state: warn|sweep, hit: {id: true}}
 var _wave_no := 0
 var _shoved: Dictionary = {}     # id -> {dir, until}
@@ -85,7 +84,7 @@ func _init(p_kind: String) -> void:
 	kind = p_kind
 
 
-# 给画面的部分。镜像端只画，不推进。
+# The part views need. A mirror only draws it and never advances the rules.
 func view(sim) -> Dictionary:
 	var out := {"kind": kind, "phase": phase, "t": sim.elapsed - since, "line": line if sim.elapsed < line_until else "", "n": _line_no}
 	match kind:
@@ -116,7 +115,7 @@ func _enter(sim, next: String, extra: Dictionary = {}) -> void:
 	_beat(sim, next, extra)
 
 
-# 只给画面和声音用的事件。
+# Events for visuals and sound only.
 func _beat(sim, what: String, extra: Dictionary = {}) -> void:
 	var fields := {"kind": kind, "phase": what}
 	fields.merge(extra)
@@ -137,9 +136,9 @@ func tick(sim) -> void:
 			_tick_bento(sim)
 
 
-# ---------------------------------------------------------------- AI 与移动的挂钩
+# ---------------------------------------------------------------- hooks for AI and movement
 
-# 移动速度倍率（unit_ai._steer）。
+# Movement speed multiplier (used by unit_ai steering).
 func pace(heading: Vector2) -> float:
 	if wind == Vector2.ZERO:
 		return 1.0
@@ -147,7 +146,7 @@ func pace(heading: Vector2) -> float:
 	return 1.0 + along * (WIND_WITH if along > 0.0 else WIND_AGAINST)
 
 
-# 想去的地方（unit_ai._think 走位那一步）；没有就返回 null。出手、闪避都排在它前面，照常进行。
+# Where the unit wants to go, or null. Attacks and dodging are handled earlier and take precedence.
 func goal(sim, u, target: Dictionary) -> Variant:
 	match kind:
 		"tide":
@@ -159,7 +158,7 @@ func goal(sim, u, target: Dictionary) -> Variant:
 	return null
 
 
-# ---------------------------------------------------------------- 潮汐
+# ---------------------------------------------------------------- tide
 
 func rock_points(sim) -> Array:
 	return ROCKS.map(func(p): return sim.arena.size * 0.5 + p)
@@ -277,10 +276,10 @@ func _rock_goal(sim, u) -> Variant:
 	return _plans[u.id]
 
 
-# ---------------------------------------------------------------- 牧风
+# ---------------------------------------------------------------- wind
 
 func wind_at(n: int) -> Vector2:
-	# 先吹横风（对两边一样），再轮到顺着和逆着两边的方向，一轮下来两边占到的便宜相同。
+	# Crosswinds, which favour nobody, alternate with winds along the sides' axis, so a full round is even.
 	return [Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.DOWN][n % 4] * float(_flip)
 
 
@@ -305,12 +304,12 @@ func _upwind_goal(sim, u, target: Dictionary) -> Variant:
 		_plans[u.id] = sim.rng.randf() < UPWIND_CHANCE
 	if not _plans[u.id] or not target.has("pos"):
 		return null
-	# 站到上风口：对手要顶着风才追得过来。
+	# Stand upwind, so the opponent has to chase against the wind.
 	var at: Vector2 = Vector2(target["pos"]) - wind * u.preferred_range * 0.75
 	return sim.arena.clamp_unit(at, u.radius)
 
 
-# ---------------------------------------------------------------- 便当
+# ---------------------------------------------------------------- bento
 
 func _tick_bento(sim) -> void:
 	var t: float = sim.elapsed - since
@@ -338,7 +337,7 @@ func _tick_eating(sim) -> void:
 	for u in sim.all_on_field_units():
 		if u.is_targetable() and not u.is_partner and u.position.distance_to(_box) <= BENTO_RADIUS:
 			inside[u.team] = u
-	# 两边都挤在圈里：谁也吃不成。
+	# Both sides are inside the circle: nobody eats.
 	if inside.size() != 1:
 		_eat.clear()
 		return
@@ -349,7 +348,7 @@ func _tick_eating(sim) -> void:
 		_eat = {team: now}
 		return
 	if eater.last_direct_hit_tick >= int(_eat[team]["from_tick"]):
-		# 挨了一下，洒了，从头再吃。
+		# Hit and spilled: start over.
 		if sim.elapsed - float(_eat[team]["since"]) > 0.4:
 			_beat(sim, "spill", {"unit_id": eater.id})
 		_eat = {team: now}
@@ -373,7 +372,7 @@ func _bento_goal(sim, u) -> Variant:
 	var id := String(_runners.get(u.team, ""))
 	var runner = sim.units.get(id)
 	if runner == null or not runner.is_targetable():
-		# 每队派离得最近的一只去；掷一次决定这回去不去抢。
+		# Each team sends its nearest unit; one roll decides whether it goes this time.
 		if not _plans.has(u.team):
 			_plans[u.team] = sim.rng.randf() < RUNNER_CHANCE
 		if not _plans[u.team]:

@@ -1,18 +1,21 @@
 extends RefCounted
 
-# 五定位 AI 战术包（v7，契约 docs/v7_unite_contract.md 第 4 节）。建在 unit_ai 的共享层之上
-#（寻路 / 软避让 / 弹道闪避 / 绝招逃离 / 辅助技能仍由 unit_ai 先处理），由 unit_ai._think 在出手与走位前调用。
-# think() 返回意图：{} = 走共享层默认逻辑；否则 {mode, goal?: Vector2（覆盖本 tick 的目标点）, hold_fire?: bool,
-# no_retreat?: bool（共享层不因 retreat_when_closer_than 后撤）}。
-# 每次进入一种模式发一次 ai_decision {unit_id, side, decision, target_id}（不是每 tick）。
-# 参数 = config.identity.role_profiles[u.role] 与 u.ai_profile 合并（形态值覆盖）；无 identity 段时不生效（旧行为）。
-# 随机只来自 sim.rng，且只在模式切换 / 窗口识别时抽取（反应延迟 react_min..react_max、误判 misread_chance）。
-# 模式（按定位）：
-#   attacker    line_of_fire（出射程或射线被其他敌方身体挡住时选位）、kite_step（被贴近时有限撤步：冷却 + 窗口内次数预算）
-#   speedster   wait_window（威胁距离边缘侧翼游走）→ flank_commit（读到敌方关键招式前摇 / CD 窗口后切入 commit_seconds）→ disengage
-#   all_rounder trade_commit（继续换血）/ tactical_retreat（血量比与 CD 不利时撤离 retreat_seconds）
-#   defender    guard_intercept（站到威胁与队友之间）/ hold_line（无队友：稳步压近、不撤退）
-#   supporter   support_assist（有队友：跟在队友身后，治疗 / 增益由共享层判断）/ self_sustain（独自在场：拉开距离、伤害技 + 自疗）
+# AI tactics per role, on top of unit_ai's shared layer. unit_ai calls it before attacking and moving, after dodging,
+# escaping signatures and utility moves have been handled.
+# think() returns an intent: {} = shared behaviour, otherwise {mode, goal?: Vector2 (this tick's goal), hold_fire?: bool,
+# no_retreat?: bool (ignore retreat_when_closer_than)}. Entering a mode emits one ai_decision
+# {unit_id, side, decision, target_id}.
+# Parameters are config.identity.role_profiles[u.role] merged with u.ai_profile (the form wins). Without an identity
+# section nothing here applies. sim.rng is used only when switching modes or reading a window (reaction delay, misread).
+# Modes:
+# attacker    line_of_fire (reposition when out of range or blocked by another enemy's body), kite_step (limited steps
+# back when crowded: cooldown and a budget per time window)
+# speedster   wait_window (circle at the edge of the threat range) -> flank_commit (go in when a key enemy move is in
+# windup or on cooldown) -> disengage
+# all_rounder trade_commit (keep trading) / tactical_retreat (when HP and cooldowns are unfavourable)
+# defender    guard_intercept (stand between the threat and an ally) / hold_line (alone: advance and never retreat)
+# supporter   support_assist (stay behind an ally; heals and buffs come from the shared layer) / self_sustain (alone:
+# keep distance, attack and heal itself)
 const IdentityRules := preload("res://scripts/battle/identity_rules.gd")
 
 const TIME_EPSILON := 0.000001
@@ -23,7 +26,7 @@ const DECISIONS := {
 	"defender": ["guard_intercept", "hold_line"],
 	"supporter": ["support_assist", "self_sustain"],
 }
-# 参数缺省（profile 缺键时）。
+# Used for keys missing from the profile.
 const DEFAULTS := {
 	"aggression": 0.5, "flank_bias": 0.0, "strafe_bias": 0.3, "retreat_hp_ratio": 0.3, "chase_seconds": 1.5, "guard_bias": 0.0,
 	"kite_bias": 0.3, "commit_seconds": 2.0, "react_min": 0.2, "react_max": 0.5, "misread_chance": 0.15,
@@ -31,18 +34,18 @@ const DEFAULTS := {
 	"wait_patience": 3.5, "disengage_seconds": 1.4, "threat_margin": 70.0,
 	"retreat_seconds": 2.0, "trade_margin": 0.12, "intercept_radius": 220.0, "escort_px": 70.0,
 }
-# speedster：敌方关键招式剩余 CD 不低于此值视为窗口。
+# speedster: a key enemy move with at least this much cooldown left is a window.
 const WINDOW_CD_SECONDS := 0.8
-# all_rounder：两次战术撤离的最短间隔（秒）。
+# all_rounder: minimum seconds between two tactical retreats.
 const RETREAT_GAP := 4.0
-# 切入的接敌预算独立于输出窗口，避免追击时间吃掉整个窗口；仍限制追击时长。
+# Seconds allowed for closing in, separate from the attack window so that the chase does not use it up.
 const COMMIT_APPROACH_MAX := 8.0
 const COMMIT_ATTACK_MARGIN := 0.35
-# attacker：进入 / 离开 line_of_fire 的射程比例（滞回，避免边界上反复进出）。
+# attacker: range ratios for entering and leaving line_of_fire; the gap prevents flickering at the border.
 const LOF_ENTER := 1.0
 const LOF_EXIT := 0.85
 
-var _mem: Dictionary = {}   # unit_id -> 记忆
+var _mem: Dictionary = {}  # unit_id -> memory
 
 
 func forget(unit_id: String) -> void:
@@ -57,7 +60,7 @@ func _m(u) -> Dictionary:
 	return _mem[u.id]
 
 
-# 合并后的参数；无 identity 段返回 {}。
+# Merged parameters, or {} without an identity section.
 static func profile(sim, u) -> Dictionary:
 	var sec: Dictionary = sim.config.identity_section()
 	if sec.is_empty():
@@ -119,7 +122,7 @@ func _edge(u, e) -> float:
 	return u.position.distance_to(e.position) - u.radius - e.radius
 
 
-# 伤害弹道招式射程（projectile / volley，power > 0）；没有返回 0。
+# Longest range of a damaging projectile or volley, or 0.
 func _shot_range(sim, u) -> float:
 	var best := 0.0
 	for mid in u.move_ids:
@@ -129,7 +132,8 @@ func _shot_range(sim, u) -> float:
 	return best
 
 
-# 落点：从 center 沿 dir 走 dist，夹在边界内；若被预警覆盖或夹边过多则依次尝试 ±35° / ±70°。
+# Point at `dist` from center along dir, clamped to the border. If it is warned or clamped too much, tries +-35 and
+# +-70 degrees.
 func _pick_point(sim, u, ai, center: Vector2, dir: Vector2, dist: float) -> Vector2:
 	var best: Vector2 = center + dir * dist
 	var best_cost := INF
@@ -152,12 +156,12 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var tick: int = sim.tick
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
-	# 没有伤害弹道（只有近战）的输出手不撤步：撤步时 hold_fire，近战永远贴不上去，只会一直后退
+	# Units with only melee moves never step back: they hold fire while doing so and would retreat forever.
 	var reach := _shot_range(sim, u)
 	if reach <= 0.0:
 		_set_mode(sim, u, "", "")
 		return {}
-	# 撤步进行中
+	# Stepping back.
 	if String(m["mode"]) == "kite_step" and tick < int(m["until"]):
 		return {"mode": "kite_step", "goal": Vector2(m["goal"]), "hold_fire": true}
 	var edge := _edge(u, e)
@@ -176,7 +180,7 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 			m["goal"] = goal
 			_set_mode(sim, u, "kite_step", e.id)
 			return {"mode": "kite_step", "goal": goal, "hold_fire": true}
-	# 射线 / 射程
+	# Line of fire and range.
 	var dist: float = u.position.distance_to(e.position)
 	var blocked: bool = IdentityRules.line_blocked(sim, u, u.position, e)
 	var in_lof := String(m["mode"]) == "line_of_fire"
@@ -186,7 +190,7 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		var center: Vector2 = ai._pursuit_point(sim, u, e)
 		var goal2 := _pick_point(sim, u, ai, center, away, want)
 		if blocked:
-			# 绕开遮挡：沿切向偏转，侧向由 sign 决定（进入模式时固定）
+			# Go around the blocker, on the side fixed by `sign` when the mode was entered.
 			var perp := Vector2(-away.y, away.x) * float(m["sign"])
 			goal2 = _pick_point(sim, u, ai, center, (away + perp * 0.9).normalized(), want)
 		_set_mode(sim, u, "line_of_fire", e.id)
@@ -197,7 +201,8 @@ func _attacker(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 
 # ---------------------------------------------------------------- Speedster
 
-# 敌方关键招式（最高 power 的小技能）当前是否露出窗口：正在前摇 / 施放绝招，或关键招式剩余 CD ≥ WINDOW_CD_SECONDS。
+# Whether the enemy's key move (highest power among its regular moves) leaves an opening: it is in a windup or channelling
+# a signature, or the key move has at least WINDOW_CD_SECONDS left.
 func _window_open(sim, e) -> bool:
 	if e.state == "channeling":
 		return true
@@ -213,7 +218,7 @@ func _window_open(sim, e) -> bool:
 	return key != "" and float(e.move_cooldowns.get(key, 0.0)) >= WINDOW_CD_SECONDS
 
 
-# 敌方威胁距离：其伤害小技能最大射程 + 双方半径 + threat_margin。
+# Threat range of an enemy: longest damaging move + both radii + threat_margin.
 func _threat_dist(sim, u, e, prof: Dictionary) -> float:
 	var r := 0.0
 	for mid in e.move_ids:
@@ -223,7 +228,8 @@ func _threat_dist(sim, u, e, prof: Dictionary) -> float:
 	return minf(r, 260.0) + u.radius + e.radius + float(prof["threat_margin"]) * 0.5
 
 
-# 开始切入：接敌 + 当前收招 + 一次辅助行动各有预算；输出窗口从首次伤害招式起手算。
+# Starts a commit. Closing in, the current recovery and one utility action have their own budgets; the attack window starts
+# with the first damaging move.
 func _begin_speedster_commit(sim, u, e, prof: Dictionary) -> void:
 	var m := _m(u)
 	var reach := 0.0
@@ -242,8 +248,8 @@ func _begin_speedster_commit(sim, u, e, prof: Dictionary) -> void:
 	_set_mode(sim, u, "flank_commit", e.id)
 
 
-# 只由普通伤害招式起手通知；吐丝、聚气等辅助技能不能消耗切入的输出窗口。
-# 一次攻击尝试即可启动窗口，不以命中为条件，避免追着闪避/免疫目标永不撤离。
+# Called only for damaging regular moves, so utility moves cannot use up the attack window. An attempt is enough; requiring
+# a hit would make the unit chase an evasive or immune target forever.
 func on_attack_started(sim, u, target_id: String) -> void:
 	if u.role != "speedster" or not _mem.has(u.id):
 		return
@@ -262,11 +268,12 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var away: Vector2 = u.position - e.position
 	away = away.normalized() if away.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 	var threat := _threat_dist(sim, u, e, prof)
-	# 有远程小技能的敏捷型可以在盘旋时骚扰；站位不能超过自身射程。
+	# A speedster with a ranged move can harass while circling, but must stay within its own range.
 	var poke_range := _shot_range(sim, u)
 	if poke_range > 0.0:
 		threat = minf(threat, maxf(60.0, poke_range - 24.0))
-	# 加速状态（高速移动、顺风等）期间直接切入、不撤离：否则游走 / 撤离阶段近战不出手，加速只让它绕得更快
+	# While sped up, commit at once and do not disengage: these units do not melee while circling or leaving, so the speed
+	# would only make them circle faster.
 	var hasted: bool = sim.stat_mult(u, "speed") > 1.0 + TIME_EPSILON and u.hp_ratio() > float(prof["retreat_hp_ratio"]) * 0.5
 	if hasted and mode != "flank_commit":
 		_begin_speedster_commit(sim, u, e, prof)
@@ -278,7 +285,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		if healthy and not bool(m["commit_attacked"]) and tick < int(m["approach_until"]):
 			return {"mode": mode}
 		if healthy and bool(m["commit_attacked"]):
-			# 加速期间维持窗口余量；加速结束后还能完成后续出手，不会下一拍立即强制撤离。
+			# Keep the window open while sped up, so the follow-up attack still fits after the speed ends.
 			if hasted:
 				m["commit_until"] = maxi(int(m["commit_until"]), tick + _ticks(sim, maxf(0.5, float(prof["commit_seconds"]))))
 			if tick < int(m["commit_until"]):
@@ -291,7 +298,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 			return {"mode": mode, "goal": _pick_point(sim, u, ai, e.position, away, threat * 1.1), "hold_fire": u.hp_ratio() <= float(prof["retreat_hp_ratio"]) * 0.5}
 		m["window"] = {}
 		m["wait_since"] = tick
-	# wait_window：在威胁距离边缘侧翼游走，读到窗口（反应延迟后、未误判）切入
+	# wait_window: circle at the edge of the threat range and go in when an opening is read (after the delay, not misread).
 	if String(m["mode"]) != "wait_window":
 		m["wait_since"] = tick
 		m["window"] = {}
@@ -308,7 +315,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		win = m["window"]
 	if not win.is_empty() and tick >= int(win["at"]):
 		if bool(win["misread"]):
-			# 误判：这次窗口不切入，等窗口关闭后重新识别
+			# Misread: skip this opening and look again after it closes.
 			pass
 		else:
 			commit = true
@@ -319,7 +326,7 @@ func _speedster(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		return {"mode": "flank_commit"}
 	var ang := deg_to_rad(30.0 + 60.0 * clampf(float(prof["flank_bias"]), 0.0, 1.0)) * float(m["sign"])
 	var goal := _pick_point(sim, u, ai, e.position, away.rotated(ang), threat)
-	# 等窗口时不压火：对手主动贴近就顺手出招（残血 disengage 阶段仍优先逃生）
+	# Do not hold fire while waiting, so an opponent that comes close gets attacked. At low HP, disengage still wins.
 	return {"mode": "wait_window", "goal": goal}
 
 
@@ -356,7 +363,7 @@ func _defender(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 	var tick: int = sim.tick
 	var ally = ai._ally(sim, u)
 	if ally != null and ally.is_alive() and ally.state != "entering":
-		# 威胁：离队友最近、且在 intercept_radius 内或正瞄准队友的敌人
+		# Threat: the enemy closest to the ally that is within intercept_radius or targeting the ally.
 		var threat = null
 		var bd := INF
 		for o in sim.targetable_enemies(u.side):
@@ -393,7 +400,7 @@ func _supporter(sim, u, ai, e, prof: Dictionary) -> Dictionary:
 		dir = dir.normalized() if dir.length_squared() > 0.0001 else Vector2.DOWN if u.team == "A" else Vector2.UP
 		var goal := _pick_point(sim, u, ai, ally.position, dir, ally.radius + u.radius + float(prof["escort_px"]))
 		_set_mode(sim, u, "support_assist", ally.id)
-		# 射程不够时不压住火力（goal 只在离队友过远时接管走位）
+		# Do not hold fire when out of range; the goal only takes over when too far from the ally.
 		if u.position.distance_to(ally.position) > ally.radius + u.radius + float(prof["escort_px"]) * 2.0:
 			return {"mode": "support_assist", "goal": goal}
 		return {"mode": "support_assist"}

@@ -1,21 +1,21 @@
 extends RefCounted
 
-# 单个房间的战斗驱动：持有本局 sim（鸭子类型，生产为 BattleSim，测试为桩），
-# 负责按真实时间推进、按席位过滤事件、生成快照、校验并执行出牌。
-# 只调用 battle_contract.md 与 progression_2v2_contract.md 第 1 节中的公开接口。
-# 私有事件：card 字段只给本方
+# Battle driver of one room. Holds the sim (duck-typed: BattleSim in production, a stub in tests), advances it in real time,
+# filters events per seat, creates snapshots, and validates and plays cards. Uses only the public interface described in
+# docs/battle_contract.md and docs/progression_2v2_contract.md.
+# Private events: only the owner sees the card field.
 const PRIVATE_CARD_EVENTS: Array[String] = ["card_drawn", "signature_ready"]
-# 只发给出牌方的事件
+# Events sent only to the side that played.
 const OWNER_ONLY_EVENTS: Array[String] = ["card_rejected"]
-# 对方只能知道"回收了一张牌"，不能知道是哪张（v3）
-const PRIVATE_RECYCLE_FIELDS: Array[String] = ["card_id", "def_id", "reason"]   # reason 能推出牌的种类（评审 B1）
-# 单次 advance 的最大真实时间（服务器卡顿后不一次性追太多；sim 自身也限制追帧步数）
+# The opponent may know that a card was recycled, but not which one.
+const PRIVATE_RECYCLE_FIELDS: Array[String] = ["card_id", "def_id", "reason"]  # the reason would reveal the kind of card
+# Most real time handled by one advance() after a server stall; the sim limits its own catch-up as well.
 const MAX_ADVANCE := 0.5
 
 var sim_factory: Callable   # func(rng_seed: int, draw_seeds: Dictionary, match: Dictionary) -> sim
 var sim = null
 var rng_seed: int = 0
-var sides: Array[String] = []   # 本局全部席位 side（1v1：player / opponent；2v2：a1 / b1 / a2 / b2）
+var sides: Array[String] = []  # every side of the battle (1v1: player / opponent; 2v2: a1 / b1 / a2 / b2)
 var _pending_events: Array = []
 
 
@@ -27,10 +27,9 @@ func has_sim() -> bool:
 	return sim != null
 
 
-# 新建一局（倒计时开始 / 重赛时调用）。先关闭所有席位的战术 AI（玩家席位只由玩家出牌）；
-# coop_pve 的 AI 席位随后由 enable_tactics 开启。
-# draw_seeds：{side: int}，每席位独立的抽牌种子（BattleSim 第三个构造参数），其键即本局全部席位。种子只留在内存中。
-# match：契约 1 节的 match 参数；空字典 = 旧版 1v1。
+# Creates a battle for a countdown or rematch, with tactics AI off on every side; enable_tactics then turns on the AI seats of
+# coop_pve. draw_seeds is {side: int}, one independent draw seed per side, and its keys define all sides. Seeds stay in
+# memory. match is the sim's match parameter; empty = default 1v1.
 func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -> void:
 	rng_seed = p_seed
 	sim = sim_factory.call(p_seed, draw_seeds, match)
@@ -42,11 +41,11 @@ func prepare(p_seed: int, draw_seeds: Dictionary = {}, match: Dictionary = {}) -
 			sim.set_tactics(side, false)
 		else:
 			sim.set_tactics_enabled(side, false)
-	# 构造期间产生的事件（battle_started、开局抽牌）留到开战时发出
+	# Events from construction (battle_started, opening hands) are sent when the battle starts.
 	_pending_events = sim.drain_events()
 
 
-# coop_pve：开启服务端 AI 席位（b1 / b2）的战术 AI 与本场对手画像（set_tactics(side, true, profile)）
+# coop_pve: turns on tactics AI for a server seat (b1 / b2) with this battle's profile.
 func enable_tactics(side: String, profile: String) -> void:
 	if sim == null or not sides.has(side):
 		return
@@ -56,8 +55,9 @@ func enable_tactics(side: String, profile: String) -> void:
 		sim.set_tactics_enabled(side, true)
 
 
-# coop_pve：本场对手模板的开局地形由对手方（by_side）展开一次（与客户端单人一致）；空 / neutral 不处理。
-# 构造后、开战前调用：倒计时期间 sim 不推进，地形持续时间从开战起算。返回是否已设置。
+# coop_pve: lets the opponent set the opening terrain once, as in single player; "" and neutral do nothing. Call it after
+# construction and before the start: the sim is idle during the countdown, so the terrain's time counts from the start.
+# Returns whether it was set.
 func apply_opening_terrain(terrain: String, by_side: String) -> bool:
 	if sim == null or terrain.is_empty() or terrain == "neutral" or not sides.has(by_side):
 		return false
@@ -78,12 +78,12 @@ func advance(delta: float) -> void:
 	sim.advance(minf(delta, MAX_ADVANCE))
 
 
-# 合作本地对局（docs/coop_local_lanes.md）：核心支持逐 tick 推进与状态指纹时，客户端才可在本机运行这一局
+# Clients may simulate a co-op lane locally only if the core supports single ticks and state hashes.
 func supports_local() -> bool:
 	return sim != null and sim.has_method("step") and sim.has_method("state_hash")
 
 
-# 推进恰好一个 tick（本地对局的服务端重放；与 advance 不共用累积时间）
+# Advances exactly one tick (server replay of a local lane); does not share advance()'s accumulated time.
 func step_tick() -> void:
 	if sim != null:
 		sim.step()
@@ -93,7 +93,7 @@ func state_hash() -> String:
 	return "" if sim == null or not sim.has_method("state_hash") else str(sim.state_hash())
 
 
-# 取出全部待发事件（原始，未过滤）
+# Takes all pending events, unfiltered.
 func drain() -> Array:
 	if sim == null:
 		return []
@@ -128,7 +128,7 @@ func config_version() -> int:
 	return 0
 
 
-# 战斗内容指纹（BattleConfig.fingerprint，含招式库）；桩核心 / 旧核心没有时为 ""。
+# Battle content fingerprint (BattleConfig.fingerprint), or "" for stubs without one.
 func config_hash() -> String:
 	if sim == null:
 		return ""
@@ -146,7 +146,7 @@ func winner() -> String:
 	return "" if sim == null else str(sim.get("winner"))
 
 
-# 获胜队伍 "A" | "B" | "draw"：优先读核心的 winner_team；旧核心（1v1、无该字段）按 player=A / opponent=B 推出
+# Winning team "A" | "B" | "draw". Uses winner_team if the core has it, else derives it from player = A / opponent = B.
 func winner_team() -> String:
 	if sim == null:
 		return ""
@@ -172,7 +172,7 @@ func snapshot_for(side: String) -> Dictionary:
 	return snap
 
 
-# 出牌：先用 can_play_card 取拒绝原因，通过后再 play_card。返回 {ok, reason}
+# Plays a card: can_play_card gives the reason for a refusal, then play_card. Returns {ok, reason}.
 func try_play(side: String, card_id: String, target: Dictionary) -> Dictionary:
 	if sim == null:
 		return {"ok": false, "reason": "not_playing"}
@@ -185,9 +185,9 @@ func try_play(side: String, card_id: String, target: Dictionary) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 
-# 按观察席位过滤事件：其他席位（含 2v2 队友）的 card_drawn / signature_ready 删 card；
-# card_recycled 删 card_id / def_id / reason；card_rejected 只给出牌方。
-# 返回深拷贝，不修改原事件。
+# Filters events for one seat: card_drawn / signature_ready of other sides (teammates included) lose `card`,
+# card_recycled loses card_id / def_id / reason, and card_rejected goes only to the player who caused it.
+# Returns deep copies and leaves the originals unchanged.
 static func filter_events(events: Array, viewer_side: String) -> Array:
 	var out: Array = []
 	for ev in events:
@@ -208,7 +208,7 @@ static func filter_events(events: Array, viewer_side: String) -> Array:
 	return out
 
 
-# 按 tick 分组（保持顺序），每组 {tick, events}
+# Groups events by tick, keeping their order: [{tick, events}].
 static func group_by_tick(events: Array, fallback_tick: int) -> Array:
 	var groups: Array = []
 	for ev in events:

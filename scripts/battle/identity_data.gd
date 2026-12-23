@@ -1,9 +1,9 @@
 extends RefCounted
 
-# 战斗个性数据（v7）：data/identity/index.json 列出 44 条进化线，每条一份 data/identity/<family>.json，
-# 另有 roles.json（五定位基线与战斗姿态）。静态缓存，headless 测试与客户端 / 服务端共用。
-# 定位（role）是进化线固定标签；姿态（stance）、identity_key、AI 覆盖是形态属性（forms.<form_id>）。
-# 只读数据，不含战斗状态；缺文件或解析失败时返回空字典并记入 issues()。
+# Combat identity data: data/identity/index.json lists the evolution lines, each has its own data/identity/<family>.json,
+# and roles.json holds role baselines and combat stances. Cached statically and shared by client, server and tests.
+# A role is fixed per evolution line; stance, identity_key and AI overrides belong to a form (forms.<form_id>).
+# Read-only. A missing or malformed file yields empty dictionaries and an entry in issues().
 
 const DIR := "res://data/identity/"
 const ROLES: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
@@ -12,7 +12,7 @@ const ROLE_SOURCES: Array[String] = ["unite", "unite_extended", "project"]
 static var _loaded := false
 static var _index: Dictionary = {}
 static var _roles: Dictionary = {}
-static var _families: Dictionary = {}     # family_id -> 数据
+static var _families: Dictionary = {}  # family_id -> data
 static var _form_index: Dictionary = {}   # form_id -> {family, stage}
 static var _stage_index: Dictionary = {}  # "family:stage" -> form_id
 static var _issues: Array[String] = []
@@ -56,7 +56,7 @@ static func _ensure() -> void:
 			_stage_index["%s:%d" % [String(fid), stage]] = String(form_id)
 
 
-# 测试替换数据文件后重新读取。
+# Reads the files again, after a test replaced data.
 static func reload() -> void:
 	_loaded = false
 	_index = {}
@@ -72,9 +72,10 @@ static func issues() -> Array[String]:
 	return _issues.duplicate()
 
 
-# 测试注入（引擎 Agent 增补）：先读真实数据，再用 families（family_id -> 进化线数据，结构同 <family>.json）
-# 替换 / 新增进化线，用 roles_override 的各顶层段（role_profiles / stances / temp_stances / limits）整段替换。
-# 新增的进化线追加到 index.families 末尾。调用 reload() 恢复真实数据。之后的 BattleConfig.load_default() 会合并注入的数据。
+# For tests: loads the real data, then replaces or adds evolution lines from `families` (family_id -> content like
+# <family>.json) and replaces whole top-level sections from roles_override (role_profiles / stances / temp_stances /
+# limits). New lines go to the end of index.families. Later BattleConfig.load_default() calls merge the injected data;
+# reload() restores the real data.
 static func override_for_tests(families: Dictionary, roles_override: Dictionary = {}) -> void:
 	_ensure()
 	_roles = _roles.duplicate(true)
@@ -104,7 +105,7 @@ static func override_for_tests(families: Dictionary, roles_override: Dictionary 
 			_stage_index["%s:%d" % [String(fid), stage]] = String(form_id)
 
 
-# 合并用的完整数据包：{roles, families: {family_id: 数据}（按 index 顺序）, order: [family_id…]}。
+# Everything needed for merging: {roles, families: {family_id: data} in index order, order: [family_id, ...]}.
 static func bundle() -> Dictionary:
 	_ensure()
 	var fams := {}
@@ -143,7 +144,7 @@ static func family_role(family_id: String) -> String:
 	return String(family(family_id).get("role", ""))
 
 
-# 形态条目（含 stage / role_source / stance / identity_key 等）；未知形态返回空字典。
+# Form entry (stage / role_source / stance / identity_key, ...), or an empty dictionary.
 static func form(form_id: String) -> Dictionary:
 	_ensure()
 	var ref: Dictionary = _form_index.get(form_id, {})
@@ -158,7 +159,7 @@ static func form_family(form_id: String) -> String:
 	return String((_form_index.get(form_id, {}) as Dictionary).get("family", ""))
 
 
-# 进化线 + 阶段 → 形态 id（战斗单位以 creature_id = 进化线 id、evolution_stage 定位形态）。
+# Form id of an evolution line at a stage. Battle units are identified by creature_id = family id + evolution_stage.
 static func form_at(family_id: String, stage: int) -> String:
 	_ensure()
 	return String(_stage_index.get("%s:%d" % [family_id, stage], ""))
@@ -179,7 +180,7 @@ static func role_profile(role_id: String) -> Dictionary:
 	return (rp as Dictionary).get(role_id, {}) if rp is Dictionary else {}
 
 
-# 某形态的个性定义（identities.<identity_key>）；未配置返回空字典。
+# Identity definition (identities.<identity_key>) of a form, or an empty dictionary.
 static func identity_of(family_id: String, stage: int) -> Dictionary:
 	var e := form_entry(family_id, stage)
 	var key := String(e.get("identity_key", ""))

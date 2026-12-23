@@ -1,25 +1,16 @@
 extends RefCounted
 
-# 场上单位 AI（v5）：职业画像驱动的决策层 + 平滑移动层。
-# - 决策层（每 roles.*.decision_interval 内随机时长一次，随机数只来自 sim.rng）：选目标（主战 / 伙伴 / 木桶，
-#   taunt 优先）、按 range_factor / wander_angle_deg / strafe_weight 选一个锚定在目标上的短期位置点，
-#   肉盾挡在伙伴与敌人之间、辅助躲在伙伴身后。
-# - 移动层（每 tick）：朝目标点连续移动，方向变化受 MAX_TURN_DEG_PER_SEC 限制，接近时减速、到达后停下；
-#   与其他单位沿切向避让，不逐帧重抽方向。
-# - 保留 v2：来袭投射物横向闪避、敌方绝招预警区域内优先移出、施放绝招期间原地不动。
-# - 技能：常规招式（melee / projectile / heal / status / field）按需使用；伙伴在助战期内最多一次伙伴技能；
-#   主战到最终阶段且专属牌超过手动优先窗口时自动释放同一张牌。
-# v5：控制状态（睡眠 / 眩晕 / 麻痹短停）下原地不动、不出手；保护招式在被瞄准 / 绝招预警将结算 / 投射物将命中时使用；
-#   效果类招式（自增益在交战时、对敌减益 / 控制在目标未持有且不免疫时、范围增益 / 减益在范围内有合适对象时）；
-#   power <= 0 的 melee / projectile 带状态时视为对敌状态招式，不当作普通攻击。
-# 只读写传入的单位与 sim 状态；状态变化统一经 sim.set_unit_state 发 ai_state_changed。
-# v4 队伍：敌我一律按队伍判断（sim.same_team / enemy_on_field_units），目标只选敌队在场单位；
-# 治疗 / 增益 / 护卫可作用于同队（含 2v2 队友席位）的在场单位，本席位单位优先。
-# 这里的常量是行为比例与反应参数，不涉及费用、伤害、时长等平衡数值（那些全部来自配置）。
-# v7：共享移动层只读 u.move_style（ranged / melee / tank / support，画像来自 config.move_styles）；u.role 是五定位，
-#   由 role_tactics.gd 在出手与走位前给出意图（目标点覆盖 / 压住火力 / 不撤退）并发 ai_decision。
-#   个性层：临时姿态 immobile / no_attack、强制位移（击退 / 自身突进）期间不转向不移动；出手节拍 × sim.action_interval_multiplier；
-#   入场结束、前摇开始、突进开始 / 结束时通知 sim.identity（enter / enemy_windup / cast / dash_end 触发）。
+# AI of every unit on the field, driven by role profiles from the config.
+# - Decisions, at random intervals within decision_interval: pick a target (active unit, partner or barrel; taunt
+# first) and a short-lived position anchored to it. Tanks stand between their ally and the enemy, supports behind it.
+# - Movement, every tick: steer smoothly towards that position, slide around other units and slow down on arrival.
+# - Reactions: leave enemy signature areas, sidestep projectiles and dashes, protect, parry and counter.
+# - Skills: regular moves when useful, a partner's skill once per visit, and the signature card once the player's
+# priority window has passed.
+# All randomness comes from sim.rng. State changes go through sim.set_unit_state so that ai_state_changed is emitted.
+# Sides are always compared by team; the unit's own side is preferred when helping allies.
+# Movement reads only u.move_style. u.role drives RoleTactics, which supplies an intent before attacking and moving.
+# Constants here are behaviour ratios and reaction times. Costs, damage and durations all come from the config.
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const RoleTactics := preload("res://scripts/battle/role_tactics.gd")
 const MovementPlanner := preload("res://scripts/battle/movement_planner.gd")
@@ -34,57 +25,57 @@ const ADVENTURE_APPROACH_RETRY := 2.8
 const DEFENSE_REPLY_WINDOW := 0.85
 const DEFENSE_REPLY_PAUSE := 0.15
 const DEFENSE_REPLY_STEP := 28.0
-# 转向速率上限（度/秒）：所有移动方向变化都经此平滑，避免逐帧方向突变。
+# Turn rate limit in degrees per second; every change of direction is smoothed by it.
 const MAX_TURN_DEG_PER_SEC := 600.0
-# 到达目标点的判定距离、减速半径与最低速度比例（像素 / 比例）。
+# Arrival distance and slow-down radius in pixels, and the lowest speed ratio while slowing down.
 const ARRIVE_RADIUS := 5.0
 const SLOW_RADIUS := 22.0
 const MIN_SPEED_SCALE := 0.52
-# 与其他单位保持的额外间隙（像素）。
+# Extra gap kept from other units, in pixels.
 const BODY_GAP := 2.0
-# 软避让区宽度（像素）：在此范围内逐渐削弱朝向其他单位的速度分量，避免逐 tick 开关造成抖动。
+# Width in pixels of the zone where speed towards another unit fades out; switching it on and off would jitter.
 const BODY_SOFT := 14.0
-# 贴着其他单位推不动时沿侧面绕行一小段，避免一直原地踏步。
+# When stuck against another unit, walk around its side for a moment instead of marching on the spot.
 const BLOCKED_SECONDS := 0.2
 const DETOUR_SECONDS := 0.65
 const HOLD_HYSTERESIS := 12.0
-# 远程单位在等待下一次出手时偶尔沿攻击距离侧移；目标固定一小段时间，不逐帧重抽。
+# A ranged unit waiting for its next shot sometimes steps sideways at the same distance, keeping one goal for a while.
 const HOLD_STEP_DEG := 32.0
 const HOLD_STEP_GAP := 2.4
 const HOLD_STEP_LIMIT := 0.9
-# 目标点离边界的最小距离（在单位半径之外，像素）。
+# Minimum distance of a goal from the border, in pixels beyond the unit's radius.
 const WALL_MARGIN := 14.0
-# 侧移弧（度）：strafe_weight × 此值叠加到随机角度上；每次决策换向的概率。
+# Strafe arc in degrees, scaled by strafe_weight and added to the random angle, and the chance to flip it per decision.
 const STRAFE_ARC_DEG := 50.0
 const STRAFE_FLIP_CHANCE := 0.35
-# 选位时依次尝试的偏转角（度），避开预警区域 / 墙角 / 队友身位。
+# Angle offsets in degrees tried in order when a goal falls in a warned area, a corner or a teammate.
 const GOAL_TRY_ANGLES := [0.0, 35.0, -35.0, 70.0, -70.0, 110.0, -110.0, 180.0]
-# 目标选择：距离归一化、当前目标黏性、对入场保护目标的惩罚、taunt 优先。
+# Target scoring: distance scale, stickiness of the current target, entry protection penalty and taunt bonus.
 const TARGET_DIST_NORM := 300.0
 const TARGET_STICKY := 0.25
 const TARGET_ENTERING_PENALTY := 5.0
 const TARGET_TAUNT_BONUS := 10.0
-# 远程招式：距离小于 preferred_range × 此比例且近战就绪时先近战。
+# A ranged unit closer than preferred_range x this uses a ready melee move first.
 const MIN_FIRE_RATIO := 0.45
-# 近战 / 肉盾在近战就绪时切入到 melee range × 此比例。
+# Melee and tank units with melee ready close in to melee range x this.
 const ENGAGE_RATIO := 0.6
-# 木桶：近距离判定、敌人不可打时转火的最大距离、单次专注上限与放弃后的冷却（秒）。
+# Barrels: "near" distance, maximum distance when no enemy can be hit, focus limit and cooldown after giving up (s).
 const BARREL_NEAR := 110.0
 const BARREL_IDLE_RANGE := 320.0
 const BARREL_FOCUS_MAX := 5.0
 const BARREL_GIVEUP := 8.0
-# 辅助与伙伴技能阈值（HP 比例 / 秒 / 像素）。
+# Support and partner skill thresholds (HP ratio / seconds / pixels).
 const SELF_HEAL_HP := 0.6
 const ALLY_HEAL_HP := 0.7
 const GUARD_ALLY_HP := 0.75
 const PARTNER_LAST_CALL := 2.0
-# 伙伴技能前摇结束到退场之间的余量 = 2 个 tick + 此值（秒）：在场时间与前摇都按 tick 扣减，
-# 取整后最坏差两拍；按 tick_delta 推导，换 tick_rate（如 10 Hz）时仍保证退场前结算
+# Margin between the end of a partner's windup and its departure: 2 ticks + this many seconds. Field time and windup
+# both count down in ticks and can be off by two in the worst case, at any tick_rate.
 const PARTNER_RESOLVE_EPSILON := 0.01
 const ENGAGED_RANGE := 300.0
 const DASH_MIN_EDGE := 30.0
 const DASH_HIT_EDGE := 6.0
-# dash 超时仍未贴身时，按近战射程 × 此值判定是否命中（与 battle_sim.MELEE_REACH_TOLERANCE 一致）。
+# A dash that times out still hits within melee range x this. Same value as battle_sim.MELEE_REACH_TOLERANCE.
 const DASH_REACH_TOLERANCE := 1.5
 const DASH_COUNTER_GRACE := 0.65
 const MELEE_REPLY_GRACE := 0.16
@@ -92,23 +83,23 @@ const PARRY_GRACE := 0.24
 const DASH_DODGE_CHANCE := {"speedster": 0.65, "attacker": 0.55, "defender": 0.35, "supporter": 0.50, "all_rounder": 0.45}
 const MELEE_STEP_CHANCE := {"speedster": 0.62, "attacker": 0.46, "all_rounder": 0.42, "supporter": 0.37, "defender": 0.18}
 const MELEE_STEP_MAX := 78.0
-# v2 闪避：敌方投射物预计在此秒数内飞到、且最近距离 < 半径 + DODGE_MARGIN 的才视为威胁。
+# An enemy projectile is a threat if it arrives within this many seconds and passes closer than radius + DODGE_MARGIN.
 const DODGE_HORIZON := 0.8
 const DODGE_MARGIN := 6.0
-# 每颗来袭投射物只掷一次是否反应及反应延迟（秒），可观察但不必躲。
+# Each projectile gets one roll for whether to react and one for the delay in seconds.
 const DODGE_CHANCE := 0.55
 const DODGE_REACT_MIN := 0.05
 const DODGE_REACT_MAX := 0.25
 const ZONE_EXIT_MARGIN := 4.0
-# 保护：威胁预计在（保护前摇 + 此余量）秒内落到自己身上时开保护。
+# Protect when the threat lands within the protect windup + this many seconds.
 const PROTECT_MARGIN := 0.2
-# 只对 power 不低于此值的敌方招式开保护（避免为轻攻击浪费保护）。
+# Ignore enemy moves weaker than this power, so protection is not wasted on light attacks.
 const PROTECT_MIN_POWER := 12.0
 
 enum UtilityMoves { ALL, ADVENTURE, STANDARD }
 
-var _memory: Dictionary = {}   # unit_id -> 每个单位的 AI 记忆
-var roles = RoleTactics.new()  # 五定位战术包（按单位记忆）
+var _memory: Dictionary = {}  # unit_id -> AI memory of that unit
+var roles = RoleTactics.new()  # Role tactics, with its own memory per unit
 
 
 func _mem(u) -> Dictionary:
@@ -127,19 +118,19 @@ func _mem(u) -> Dictionary:
 			"chase_time": 0.0,
 			"barrel_focus": 0.0, "barrel_giveup": 0.0,
 			"dash": {},
-			"seen": {},   # 投射物 / 预警 id -> {react, at_tick, sign}
+			"seen": {},  # projectile / warned area id -> {react, at_tick, sign}
 			"zone_plan": {}, "pursuit": {}, "riposte": "",
 		}
 	return _memory[u.id]
 
 
-# 单位离场/倒地时清掉记忆。
+# Drops the memory of a unit that left the field or fainted.
 func forget(unit_id: String) -> void:
 	_memory.erase(unit_id)
 	roles.forget(unit_id)
 
 
-# 被睡眠 / 眩晕打断：取消进行中的突进（前摇已由 sim 清除）。
+# Sleep or stun: cancels a dash in progress. The sim has already cleared the windup.
 func interrupt(u) -> void:
 	if _memory.has(u.id):
 		_memory[u.id]["dash"] = {}
@@ -147,7 +138,7 @@ func interrupt(u) -> void:
 		_memory[u.id]["moving"] = false
 
 
-# 取消进行中的突进记忆（个性击退 / 瞬移 / 开始施放绝招）；返回之前是否在突进。
+# Cancels a dash (identity knockback, blink or signature start) and returns whether there was one.
 func cancel_dash(u) -> bool:
 	if not _memory.has(u.id):
 		return false
@@ -184,7 +175,7 @@ func bend_dash(sim, runner, source, move_id: String, degrees: float) -> bool:
 	return true
 
 
-# 每 tick 由 sim 对每个在场单位（主战与伙伴）调用一次。
+# Called by the sim once per tick for every unit on the field.
 func update(sim, u, dt: float) -> void:
 	var attack_time := dt * (2.0 if u.has_status("mirror_transform") else 1.0)
 	_tick_move_cooldowns(u, attack_time / sim.move_cooldown_time_multiplier(u))
@@ -196,7 +187,7 @@ func update(sim, u, dt: float) -> void:
 		mem["moving"] = false
 		return
 	if u.state == "channeling":
-		# 施放绝招期间原地不动，计时与结算由 sim 负责
+		# Stand still while channelling a signature; the sim keeps the time and resolves it.
 		mem["moving"] = false
 		return
 	if u.state == "entering":
@@ -212,14 +203,15 @@ func update(sim, u, dt: float) -> void:
 		if u.action_time_left > TIME_EPSILON:
 			return
 		sim.set_unit_state(u, "idle", u.target_id)
-	# 控制状态：原地不动、不出手（进行中的前摇在麻痹短停时照常完成；睡眠 / 眩晕施加时已被打断）
+	# Under control: neither move nor act. A windup still completes during a paralysis stop; sleep and stun have already
+	# interrupted it.
 	if u.state != "attacking" and sim.is_incapacitated(u):
 		mem.erase("dash_followup")
 		mem["moving"] = false
 		if u.state != "idle":
 			sim.set_unit_state(u, "idle", u.target_id)
 		return
-	# v7 强制位移（击退 / 自身突进）中：不转向、不移动、不做新决策（进行中的普通前摇照常计时）
+	# During forced movement (knockback or an identity burst): no turning, walking or decisions. A windup keeps counting.
 	if sim.identity.is_displaced(u):
 		mem["moving"] = false
 		if u.state != "attacking":
@@ -242,7 +234,7 @@ func update(sim, u, dt: float) -> void:
 		if String(mv.get("kind", "")) == "dash":
 			_start_dash(sim, u, mv)
 			return
-		# 前摇结束：结算，然后同一 tick 内立即决定下一步
+		# The windup ended: resolve it, then decide the next step on the same tick.
 		sim.resolve_attack(u)
 		u.current_move_id = ""
 		if mv.has("evade_distance"):
@@ -290,8 +282,8 @@ func _cooldown_left(u, move_id: String) -> float:
 	return float(u.move_cooldowns.get(move_id, 0.0))
 
 
-# 最终配招可能在姿态之后被覆盖；没有近战伤害招式时不沿用贴身画像。
-# 只修共享走位层，保留单位的定位、姿态与肉盾护卫等职业战术。
+# The final loadout may replace the moves the stance was designed for. Without a damaging close-range move, do not keep a
+# close-range movement style. Only movement changes; role, stance and guarding stay.
 func _movement_style(sim, u) -> String:
 	if u.move_style in ["melee", "tank"] and _pick_move(sim, u, "melee") == "" and _pick_move(sim, u, "dash") == "" and _pick_move(sim, u, "projectile") != "":
 		return "support" if u.role == "supporter" else "ranged"
@@ -302,7 +294,7 @@ func _profile(sim, u) -> Dictionary:
 	return sim.config.move_style(_movement_style(sim, u))
 
 
-# 同队另一只在场单位：优先本席位（主战的伙伴 / 伙伴的主战），否则取最近的队友席位单位（2v2）。
+# The other unit on the team: this side's active unit or partner first, else the nearest teammate's unit.
 func _ally(sim, u):
 	var best = null
 	for o in sim.allied_on_field_units(u.side):
@@ -315,13 +307,13 @@ func _ally(sim, u):
 	return best
 
 
-# ---------------------------------------------------------------- 主流程
+# ---------------------------------------------------------------- main loop
 
 func _think(sim, u, dt: float) -> void:
 	var style := _movement_style(sim, u)
 	_forget_stale(sim, u)
 	var mem := _mem(u)
-	# v7 临时姿态：immobile 不移动，no_attack 不发起新动作（缩壳 / 侧移后的停顿等）
+	# Temporary stances: immobile cannot move, no_attack starts no new action (e.g. withdrawn into a shell).
 	var temp: Dictionary = sim.identity.temp_flags(u)
 	var no_act: bool = bool(temp.get("no_attack", false)) or sim.training_actions_disabled(u)
 	var immobile := bool(temp.get("immobile", false))
@@ -330,19 +322,19 @@ func _think(sim, u, dt: float) -> void:
 		if u.state != "idle":
 			sim.set_unit_state(u, "idle", u.target_id)
 		return
-	# -1) 保护：被瞄准 / 预警将结算 / 投射物将命中
+	# -1) Protect: being targeted, a warned area about to resolve or a projectile about to hit.
 	if not no_act and _try_protect(sim, u):
 		return
 	if not no_act and not immobile and _try_skill_evasion(sim, u):
 		return
 	if not no_act and u.action_cooldown <= 0.10 and _try_beam_reply(sim, u):
 		return
-	# 0) 位于敌方绝招预警区域内（反应延迟过后）：优先移出
+	# 0) Inside an enemy signature area, after the reaction delay: leave first.
 	var zone = _zone_threat(sim, u) if not immobile else null
 	if zone != null:
 		if _flee_zone(sim, u, zone, dt):
 			return
-	# 突进前摇是可读的威胁，目标有机会横移脱离冲锋线。
+	# A dash windup is readable, so the target gets a chance to step off its line.
 	var dash_dodge := _dash_dodge_dir(sim, u) if not immobile and sim.effective_speed(u) > TIME_EPSILON else Vector2.ZERO
 	if dash_dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", u.target_id)
@@ -356,10 +348,10 @@ func _think(sim, u, dt: float) -> void:
 		return
 	if not no_act and u.action_cooldown <= PARRY_GRACE and _try_break_enemy_hold(sim, u):
 		return
-	# 1) 自动绝招（主战、最终阶段、手动优先窗口已过、有合适目标）
+	# 1) Automatic signature: active unit at its final stage, after the player's priority window, with a good target.
 	if not no_act and not u.is_partner and _try_auto_signature(sim, u):
 		return
-	# 2) 伙伴技能（助战期内最多一次）
+	# 2) Partner skill, once per visit.
 	if not no_act and u.action_cooldown <= TIME_EPSILON and u.is_partner and not u.partner_skill_used and _try_partner_skill(sim, u):
 		return
 	# Let a ready blade answer incoming fire before the unit spends its next action on utility.
@@ -370,7 +362,7 @@ func _think(sim, u, dt: float) -> void:
 	var can_start: bool = not no_act and u.action_cooldown <= TIME_EPSILON and not _partner_holding_for_guard(sim, u)
 	if can_start and _try_utility(sim, u, UtilityMoves.ADVENTURE if adventure else UtilityMoves.ALL):
 		return
-	# 4) 目标：决策时刻重选，当前目标失效时立即重选
+	# 4) Target: chosen at decision times, or at once when the current one becomes invalid.
 	var t := _current_target(sim, u, dt)
 	if t.is_empty():
 		if adventure and can_start and _try_utility(sim, u, UtilityMoves.STANDARD):
@@ -378,7 +370,7 @@ func _think(sim, u, dt: float) -> void:
 		_stop(u)
 		sim.set_unit_state(u, "idle", "")
 		return
-	# 5) 来袭投射物：横向闪避
+	# 5) Incoming projectile: sidestep.
 	var dodge := _projectile_dodge_dir(sim, u, true) if not immobile else Vector2.ZERO
 	if dodge != Vector2.ZERO:
 		sim.set_unit_state(u, "seeking", String(t["id"]))
@@ -388,7 +380,7 @@ func _think(sim, u, dt: float) -> void:
 		return
 	if not no_act and bool(t["attackable"]) and _try_counter(sim, u, t, dt, zone == null and not immobile):
 		return
-	# 5b) v7 定位战术包：意图（目标点覆盖 / 压住火力 / 不撤退），进入模式时发 ai_decision
+	# 5b) Role tactics intent (goal override / hold fire / no retreat). Emits ai_decision when a mode starts.
 	var intent: Dictionary = roles.think(sim, u, self, t, dt)
 	if not no_act and not immobile and zone == null and not bool(intent.get("hold_fire", false)) \
 			and _try_adventure_approach(sim, u, t, dt):
@@ -396,7 +388,7 @@ func _think(sim, u, dt: float) -> void:
 	# Prepare a linked move when its target and cooldown give it a chance to land.
 	if can_start and _try_followup_setup(sim, u, t):
 		return
-	# 6) 出手
+	# 6) Attack.
 	if can_start and bool(t["attackable"]) and (zone != null or not bool(intent.get("hold_fire", false)) or _can_fire_before_reposition(sim, u, t, intent)) \
 			and _try_attack(sim, u, t):
 		return
@@ -415,14 +407,14 @@ func _think(sim, u, dt: float) -> void:
 		_face(u, t["pos"])
 		return
 	if sim.gym != null:
-		# 道馆的场地规则：浪来了上礁石、换风了去上风口、抢便当。
+		# Gym field rules: climb a rock before a wave, go upwind after the wind turns, race for the lunch box.
 		var spot: Variant = sim.gym.goal(sim, u, t)
 		if spot is Vector2:
 			intent["goal"] = spot
 	if intent.has("goal") and not _goal_in_telegraph(sim, u, Vector2(intent["goal"])):
 		_move_direct(sim, u, t, Vector2(intent["goal"]), dt)
 		return
-	# 7) 走位：决策时刻选短期位置点，之后平滑移动
+	# 7) Movement: pick a short-lived goal at decision times and move to it smoothly in between.
 	var edge: float = u.position.distance_to(t["pos"]) - u.radius - float(t["radius"])
 	var melee_id := _pick_move(sim, u, "melee")
 	if (style == "melee" or style == "tank") and melee_id != "" and edge > float(sim.config.move(melee_id).get("range", 0.0)) * 1.25:
@@ -446,9 +438,9 @@ func _think(sim, u, dt: float) -> void:
 	_move_to_goal(sim, u, t, dt)
 
 
-# ---------------------------------------------------------------- 目标
+# ---------------------------------------------------------------- targets
 
-# 目标描述：{id, pos, radius, unit(或 null), barrel(或 {}), attackable}；无可用目标返回 {}。
+# Target description {id, pos, radius, unit (or null), barrel (or {}), attackable}, or {} if there is none.
 func _target_info(sim, target_id: String) -> Dictionary:
 	if target_id == "":
 		return {}
@@ -479,7 +471,7 @@ func _current_target(sim, u, dt: float) -> Dictionary:
 			cur = {}
 	else:
 		mem["barrel_focus"] = 0.0
-	# taunt 出现时立即改打嘲讽单位
+	# Switch to a taunting unit immediately.
 	var taunter = _taunting_enemy(sim, u)
 	if taunter != null and (cur.is_empty() or String(cur["id"]) != taunter.id):
 		cur = {}
@@ -490,7 +482,7 @@ func _current_target(sim, u, dt: float) -> Dictionary:
 			mem["barrel_focus"] = 0.0
 		cur = picked
 		mem["target"] = String(cur.get("id", ""))
-		# 下次例行重选：与决策层同节奏（取画像区间中值，不额外抽随机数）
+		# Next routine re-pick, at the middle of the profile's decision interval so that no extra random number is drawn.
 		var interval: Array = _profile(sim, u).get("decision_interval", [1.0, 1.0]) if _profile(sim, u).get("decision_interval", [1.0, 1.0]) is Array else [1.0, 1.0]
 		var secs: float = (float(interval[0]) + float(interval[interval.size() - 1])) * 0.5
 		mem["retarget_tick"] = int(sim.tick) + maxi(1, int(round(secs * float(sim.tick_rate))))
@@ -505,7 +497,8 @@ func _taunting_enemy(sim, u):
 	return best
 
 
-# 按职业画像评分：距离、追残血、肉盾护卫、taunt 优先、当前目标黏性；木桶按 barrel_interest 有限度转火。
+# Scores targets by distance, low HP, tank guarding, taunt and stickiness. Barrels are considered through
+# barrel_interest.
 func _pick_target(sim, u) -> Dictionary:
 	var mem := _mem(u)
 	var prof := _profile(sim, u)
@@ -541,7 +534,8 @@ func _pick_target(sim, u) -> Dictionary:
 	return _target_info(sim, best.id)
 
 
-# 木桶转火：敌人暂时不可打且木桶不远，或木桶很近 / 快破时按 barrel_interest 掷一次。放弃冷却期间不转火。
+# Barrel choice: when no enemy can be hit and one is not too far, or when one is close or nearly broken, rolled against
+# barrel_interest. Not during the give-up cooldown.
 func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionary:
 	var mem := _mem(u)
 	if float(mem["barrel_giveup"]) > 0.0:
@@ -574,7 +568,7 @@ func _barrel_choice(sim, u, any_attackable: bool, prof: Dictionary) -> Dictionar
 	return {}
 
 
-# ---------------------------------------------------------------- 出手
+# ---------------------------------------------------------------- attacking
 
 func _has_adventure_move(u) -> bool:
 	for move_id in u.move_ids:
@@ -1215,7 +1209,7 @@ func _start_attack(sim, u, t: Dictionary, move_id: String, counter: bool = false
 	sim.identity.on_windup(sim, u, move_id)
 
 
-# 非伤害小技能 / 伙伴技能的前摇：同样进入 attacking，前摇结束由 sim.resolve_attack 生效。
+# Windup of a utility or partner skill. Also uses the attacking state; sim.resolve_attack applies it at the end.
 func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector2, partner_skill: bool) -> void:
 	_mem(u).erase("defense_followup")
 	var mv: Dictionary = sim.config.move(move_id)
@@ -1237,7 +1231,7 @@ func _start_skill(sim, u, move_id: String, target_id: String, target_pos: Vector
 	sim.identity.on_windup(sim, u, move_id)
 
 
-# ---------------------------------------------------------------- 辅助小技能
+# ---------------------------------------------------------------- utility moves
 
 func _try_followup_setup(sim, u, target: Dictionary) -> bool:
 	var tuning: Dictionary = sim.config.section("adventure_followups").get(u.form_id, {})
@@ -1292,7 +1286,7 @@ func _try_utility(sim, u, scope: UtilityMoves) -> bool:
 					_start_skill(sim, u, move_id, st.id, st.position, false)
 					return true
 			"melee", "projectile":
-				# 无伤害的弹道 / 近战招式只负责附加状态：目标未持有且不免疫时才用
+				# A shot or melee move without damage only carries its status: use it only on a target that can receive it.
 				if float(mv.get("power", 0.0)) > 0.0 or String(mv.get("status", "")) == "":
 					continue
 				var e = _status_enemy_in_reach(sim, u, mv, String(mv["status"]))
@@ -1320,7 +1314,7 @@ func _engaged(sim, u) -> bool:
 	return false
 
 
-# 治疗目标：HP 比例低于阈值且在射程内。
+# Heal target: HP ratio below the threshold and within range.
 func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	var cand = null
 	match String(mv.get("target", mv.get("status_target", "self"))):
@@ -1329,7 +1323,7 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 		"active_ally":
 			cand = sim.get_active_unit(u.side)
 		"ally":
-			# 自己与同队在场单位中 HP 比例最低者；队友席位的单位只在射程内才考虑（本席位行为同 v3）
+			# Lowest HP ratio among itself and allies on the field; a teammate side's unit only counts within range.
 			cand = u
 			for a in sim.allied_on_field_units(u.side):
 				if a.id == u.id:
@@ -1347,8 +1341,8 @@ func _heal_target(sim, u, mv: Dictionary, threshold: float):
 	return cand
 
 
-# 状态对某单位是否有用：未持有（或 add_stack 未满层）、无免疫、不在同类免疫窗口；对敌时目标不在保护中，
-# 控制类不叠在已有控制上。
+# Whether a status would help: not present (or stacks left to add), no immunity and no immunity window. For hostile
+# statuses the target must not be protected, and control never goes on top of another control.
 func _status_useful(sim, o, sid: String, hostile: bool) -> bool:
 	var def: Dictionary = sim.config.status_def(sid)
 	if def.is_empty() or o == null or not o.is_alive() or sim.status_application_immune(o, sid):
@@ -1366,7 +1360,7 @@ func _status_useful(sim, o, sid: String, hostile: bool) -> bool:
 	return true
 
 
-# 射程内、状态有用的最近敌人（无伤害弹道 / 近战的附加状态招式用）。
+# Nearest enemy in reach that the status would affect, for damage-free shots and melee moves.
 func _status_enemy_in_reach(sim, u, mv: Dictionary, sid: String):
 	var best = null
 	for e in sim.targetable_enemies(u.side):
@@ -1378,8 +1372,9 @@ func _status_enemy_in_reach(sim, u, mv: Dictionary, sid: String):
 	return best
 
 
-# 自我增益按预计接敌时间释放：让前摇/出手节拍尽量发生在接近途中，保留大部分增益时长。
-# 治疗、嘲讽等非能力增益仍走原条件；不缩短公共节拍、不改变招式 CD。
+# Self-buffs are timed by the expected contact, so that the windup happens while approaching and most of the duration
+# remains for the fight. Heals, taunts and other effects keep their usual conditions. Action pace and cooldowns are
+# unchanged.
 func _self_buff_ready(sim, u, mv: Dictionary) -> bool:
 	if not _engaged(sim, u):
 		return false
@@ -1397,7 +1392,7 @@ func _self_buff_ready(sim, u, mv: Dictionary) -> bool:
 	var eta := INF
 	var speed: float = sim.effective_speed(u)
 	if speed_buff:
-		# 速度增益本身能帮助接敌；用提升后的保守速度估计，不改单位状态。
+		# A speed buff itself shortens the approach, so estimate with the boosted speed without touching the unit.
 		speed *= maxf(float(def.get("speed_mult", 1.0)), 1.0 + float(maxi(0, stages)) * float((sim.config.section("combat").get("stat_stage_step", {}) as Dictionary).get("speed", 0.2)))
 	for enemy in sim.targetable_enemies(u.side):
 		var direction: Vector2 = (enemy.position - u.position).normalized()
@@ -1418,7 +1413,8 @@ func _self_buff_ready(sim, u, mv: Dictionary) -> bool:
 	var beat: float = float(mv.get("action_start_interval", sim.config.section("combat").get("action_start_interval", 2.35))) * sim.action_interval_multiplier(u)
 	var duration: float = float(mv.get("duration", def.get("duration", 5.0)))
 	if speed_buff and eta <= TIME_EPSILON:
-		# 已贴身且能直接攻击时，不为移动增益空耗一个节拍；残血逃生或伤害招式长 CD 时仍可用。
+		# Already in contact and able to attack: do not spend an action on a movement buff, except to escape at low HP or while
+		# damaging moves are on a long cooldown.
 		return u.hp_ratio() < float(u.ai_profile.get("retreat_hp_ratio", 0.3)) or _attack_wait(sim, u) > beat
 	return eta <= minf(beat, duration * 0.4) + windup
 
@@ -1440,7 +1436,7 @@ func _status_target(sim, u, mv: Dictionary, setup_status: String = ""):
 		"self":
 			return u if _status_useful(sim, u, sid, false) and _self_buff_ready(sim, u, mv) else null
 		"area_enemy":
-			# 以自己为圆心：范围内至少一个敌人用得上才放
+			# Centred on the caster: use only if at least one enemy in range would be affected.
 			var r: float = sim.status_area_radius(mv)
 			for e in sim.targetable_enemies(u.side):
 				if u.position.distance_to(e.position) <= r + e.radius + u.radius and _status_useful(sim, e, sid, true):
@@ -1457,7 +1453,7 @@ func _status_target(sim, u, mv: Dictionary, setup_status: String = ""):
 					return u
 			return null
 		"ally":
-			# 本席位的同伴优先（行为同 v3）；2v2 中本席位没有同伴时，取射程内最近的队友席位单位
+			# Own side's ally first; without one, the nearest teammate side's unit in range.
 			if not _engaged(sim, u):
 				return null
 			var own = null
@@ -1478,10 +1474,10 @@ func _status_target(sim, u, mv: Dictionary, setup_status: String = ""):
 	return null
 
 
-# ---------------------------------------------------------------- 保护
+# ---------------------------------------------------------------- protection
 
-# 保护招式（kind = "protect"）就绪且威胁将在前摇 + PROTECT_MARGIN 秒内落到自己身上时使用：
-# 敌方绝招预警覆盖自己且即将结算、敌方针对自己的近战 / 突进前摇即将结束、敌方投射物即将命中。
+# Uses a ready protect move when a threat lands within its windup + PROTECT_MARGIN seconds: a warned signature area over
+# this unit, the end of an enemy melee or dash windup aimed at it, or a projectile about to hit.
 func _try_protect(sim, u) -> bool:
 	if u.is_partner:
 		return false
@@ -1530,7 +1526,7 @@ func _protect_threat(sim, u, lead: float) -> bool:
 	return false
 
 
-# ---------------------------------------------------------------- 伙伴技能
+# ---------------------------------------------------------------- partner skill
 
 func _try_partner_skill(sim, u) -> bool:
 	var move_id: String = u.partner_skill_id
@@ -1581,7 +1577,7 @@ func _try_partner_skill(sim, u) -> bool:
 				_start_skill(sim, u, move_id, u.id, u.position, true)
 				return true
 		"melee", "projectile":
-			# 伤害类伙伴技能（如 learnset 指定的普通招式）：射程内最近敌人
+			# Damaging partner skill: nearest enemy in range.
 			var tgt3 = _nearest_enemy_within(sim, u, rng_px + u.radius + 24.0)
 			if tgt3 != null:
 				_start_skill(sim, u, move_id, tgt3.id, tgt3.position, true)
@@ -1589,9 +1585,9 @@ func _try_partner_skill(sim, u) -> bool:
 	return false
 
 
-# 伙伴技能的"最后机会"：剩余在场时间 < PARTNER_LAST_CALL，或再出一次普通行动后剩下的时间不够技能结算
-#（前摇 + 突进飞行 + 余量）。技能只有一次、只在伙伴在场时结算：以前只看固定的 2 秒，
-# 伙伴在剩约 2.05 秒时先打一发普攻（如水枪行动间隔 ≈2.35 秒）就会把技能拖到退场后，白白浪费。
+# Last chance for the partner skill: little time left on the field, or not enough left to resolve it after one more
+# regular action (windup + dash flight + margin). The skill can be used once and only resolves while the partner is
+# on the field, so a badly timed regular attack would otherwise waste it.
 func _partner_last_call(sim, u, mv: Dictionary) -> bool:
 	if u.partner_time_left < PARTNER_LAST_CALL:
 		return true
@@ -1606,8 +1602,8 @@ func _partner_last_call(sim, u, mv: Dictionary) -> bool:
 	return u.partner_time_left - interval < need
 
 
-# 护卫已到最后机会、只因主战正在入场（刚换上）而放不出：这一刻不开始普通行动 / 小技能，
-# 否则行动间隔会拖过退场；主战入场结束后立刻放护卫。
+# The last chance for a guard has come but the active unit is still entering. Do not start a regular action now, as its
+# interval could outlast the partner; guard as soon as the entry ends.
 func _partner_holding_for_guard(sim, u) -> bool:
 	if not u.is_partner or u.partner_skill_used:
 		return false
@@ -1636,7 +1632,7 @@ func _preferred_enemy(sim, u):
 	return _nearest_enemy_within(sim, u, INF)
 
 
-# 敌方正在前摇 / 施放绝招，或有敌方投射物朝本方单位飞来，或敌人贴近。
+# An enemy is winding up or channelling a signature, a projectile is flying at the ally, or an enemy is close.
 func _ally_under_pressure(sim, a) -> bool:
 	for e in sim.targetable_enemies(a.side):
 		if e.state == "channeling" or (e.state == "attacking" and e.target_id == a.id):
@@ -1649,7 +1645,7 @@ func _ally_under_pressure(sim, a) -> bool:
 	return false
 
 
-# dash：前摇结束后以 dash_speed 冲向目标，贴身（或超时）时结算一次近战命中。
+# Dash: after the windup, rushes the target at dash_speed and resolves one melee hit on contact or timeout.
 func _start_dash(sim, u, mv: Dictionary) -> void:
 	if u.has_status("rooted"):
 		u.current_move_id = ""
@@ -1705,7 +1701,7 @@ func _dash_step(sim, u, dt: float) -> void:
 		u.facing = to_t.normalized()
 		edge = u.position.distance_to(t.position) - u.radius - t.radius
 	if edge <= DASH_HIT_EDGE or float(dash["time_left"]) <= TIME_EPSILON or float(dash["distance_left"]) <= TIME_EPSILON:
-		# 超时仍未贴身：在近战容差内也算命中，否则落空
+		# Timed out without contact: hit if within the melee tolerance, otherwise miss.
 		var reach: float = float(sim.config.move(_pick_move(sim, u, "melee")).get("range", 0.0)) * DASH_REACH_TOLERANCE
 		var dealt := 0
 		if not mv.is_empty() and (edge <= DASH_HIT_EDGE or (not bool(mv.get("dash_contact_only", false)) and edge <= reach)):
@@ -1834,7 +1830,7 @@ func _is_dash_followup_move(move_id: String, move: Dictionary) -> bool:
 	return not move_id.begins_with("adventure_") and String(move.get("kind", "")) in ["melee", "projectile", "volley"] and float(move.get("power", 0.0)) > 0.0
 
 
-# ---------------------------------------------------------------- 自动绝招
+# ---------------------------------------------------------------- automatic signature
 
 func _try_auto_signature(sim, u) -> bool:
 	if not u.is_final_stage() or u.signature_move_id == "":
@@ -1854,9 +1850,9 @@ func _try_auto_signature(sim, u) -> bool:
 	return true
 
 
-# ---------------------------------------------------------------- 走位（决策层）
+# ---------------------------------------------------------------- movement: decisions
 
-# 选一个锚定在目标上的短期位置点（goal_rel = 目标点 − 目标位置），随机只来自 sim.rng。
+# Picks a short-lived position anchored to the target (goal_rel = goal - target position), using only sim.rng.
 func _decide_goal(sim, u, t: Dictionary) -> void:
 	var style := _movement_style(sim, u)
 	var mem := _mem(u)
@@ -1868,7 +1864,8 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 	mem["decide_tick"] = int(sim.tick) + maxi(1, int(round(secs * float(sim.tick_rate))))
 	var rf: Array = prof.get("range_factor", [1.0, 1.0]) if prof.get("range_factor", [1.0, 1.0]) is Array else [1.0, 1.0]
 	var r_edge: float = u.preferred_range * sim.rng.randf_range(float(rf[0]), float(rf[rf.size() - 1]))
-	# 远程单位间歇性压进，带近战招式时贴到近战射程；保持几秒，不会每次决策都反复横跳。
+	# Ranged units press forward now and then, up to melee range if they have a melee move. Lasts a few seconds so that they
+	# do not hop back and forth on every decision.
 	if style == "ranged" and int(sim.tick) >= int(mem["press_until_tick"]):
 		var pressure_chance: float = float(prof.get("pressure_chance_with_melee", 0.0)) if _pick_move(sim, u, "melee") != "" else float(prof.get("pressure_chance", 0.0))
 		mem["pressing"] = sim.rng.randf() < pressure_chance
@@ -1880,14 +1877,14 @@ func _decide_goal(sim, u, t: Dictionary) -> void:
 		else:
 			r_edge = minf(r_edge, u.preferred_range * 0.55)
 	if not (t["barrel"] as Dictionary).is_empty():
-		# 木桶：站到能打到的距离
+		# Barrel: stand where a move can reach it.
 		var proj_id := _pick_move(sim, u, "projectile")
 		var melee_id := _pick_move(sim, u, "melee")
 		if proj_id != "" and r_edge > 60.0:
 			r_edge = minf(r_edge, float(sim.config.move(proj_id).get("range", 0.0)) * 0.6)
 		elif melee_id != "":
 			r_edge = float(sim.config.move(melee_id).get("range", 0.0)) * ENGAGE_RATIO
-	# preferred_range 可以比实际招式射程远；否则到达目标点后会站在打不到敌人的位置。
+	# preferred_range can exceed the real move range, which would leave the unit standing out of reach at its goal.
 	var shot_id := _pick_move(sim, u, "projectile")
 	var close_id := _pick_move(sim, u, "melee")
 	if (style == "melee" or style == "tank") and close_id != "":
@@ -1992,9 +1989,9 @@ func _pursuit_point(sim, u, enemy) -> Vector2:
 	return point
 
 
-# ---------------------------------------------------------------- 走位（移动层）
+# ---------------------------------------------------------------- movement: steering
 
-# 停步滞回只能留在实际射程内；短招式不能因 +12px 的容差停在够不着的位置。
+# The holding hysteresis must stay within real reach: +12 px would leave a short move unable to connect.
 func _melee_hold_edge(reach: float, already_holding: bool) -> float:
 	return minf(maxf(0.0, reach - 0.25), reach * 0.8 + (HOLD_HYSTERESIS if already_holding else 0.0))
 
@@ -2004,8 +2001,8 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	var tpos: Vector2 = t["pos"]
 	var mem := _mem(u)
 	var already_holding: bool = bool(mem["holding"]) and String(mem["hold_target"]) == String(t["id"])
-	# 已站在合适的攻击距离时停下来读招式；危险预警与投射物闪避在上层优先处理。
-	# 近战依招式实际射程，远程依站位偏好，避免每次重选随机位置后绕着目标不停走。
+	# Stop at a good attack distance so the player can read the move; danger and dodging were handled earlier. Melee uses
+	# the move's real reach, ranged the preferred distance, instead of circling through random goals.
 	var edge_now: float = u.position.distance_to(tpos) - u.radius - float(t["radius"])
 	var hold: bool = false
 	if style == "melee" or style == "tank":
@@ -2053,7 +2050,8 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 		_face(u, tpos)
 		return
 	var goal := _goal_pos(sim, u, t)
-	# 近战 / 肉盾（或只能近战打木桶）在近战就绪时切入；保持当前方位角，不额外抽随机数
+	# Melee and tank units (or those that can only hit the barrel in melee) close in when melee is ready. Keeps the current
+	# bearing and draws no random number.
 	var melee_id := _pick_move(sim, u, "melee")
 	if bool(t["attackable"]) and melee_id != "" and _cooldown_left(u, melee_id) <= 0.0:
 		var wants_melee: bool = style == "melee" or style == "tank"
@@ -2091,12 +2089,12 @@ func _move_to_goal(sim, u, t: Dictionary, dt: float) -> void:
 	sim.set_unit_state(u, state, tid)
 	var scale := clampf(dist / SLOW_RADIUS, MIN_SPEED_SCALE, 1.0)
 	_steer(sim, u, to_goal / dist, scale, dist, dt)
-	# 侧移时面朝目标，便于阅读；其余面朝移动方向
+	# Face the target while strafing so the pose is readable; otherwise face the movement direction.
 	if state == "seeking" and d_now < u.preferred_range * 1.6:
 		_face(u, tpos)
 
 
-# 下次有伤害招式可出手还要等多久；包括公共出手间隔。
+# Seconds until a damaging move can be used, including the shared action interval.
 func _attack_wait(sim, u) -> float:
 	var move_wait := INF
 	for mid in u.move_ids:
@@ -2106,7 +2104,7 @@ func _attack_wait(sim, u) -> float:
 	return maxf(u.action_cooldown, move_wait if move_wait < INF else 0.0)
 
 
-# v7：定位战术包给出的目标点（每 tick 按目标位置重算，平滑移动；到达后停下面向目标）。
+# Moves to a goal set by role tactics. The goal is recomputed from the target every tick; on arrival, stop and face it.
 func _move_direct(sim, u, t: Dictionary, goal: Vector2, dt: float) -> void:
 	var tpos: Vector2 = t["pos"]
 	var tid := String(t["id"])
@@ -2139,8 +2137,8 @@ func _move_direct(sim, u, t: Dictionary, goal: Vector2, dt: float) -> void:
 		_face(u, tpos)
 
 
-# 平滑转向 + 恒速移动：heading 每 tick 最多转 MAX_TURN_DEG_PER_SEC × dt；静止起步时直接对准。
-# 与其他在场单位沿切向避让（去掉朝对方的分量），只受地图边界约束。
+# Turns the heading by at most MAX_TURN_DEG_PER_SEC x dt (a standing start aligns at once) and moves at constant speed.
+# Slides around other units by dropping the component towards them; only the map border constrains it.
 func _steer(sim, u, desired: Vector2, speed_scale: float, max_step: float, dt: float) -> float:
 	var mem := _mem(u)
 	var heading: Vector2 = mem["heading"]
@@ -2193,7 +2191,7 @@ func _separated_position(sim, u, delta: Vector2) -> Vector2:
 	for o in sim.all_on_field_units():
 		if o.id == u.id:
 			continue
-		# 软避让：进入 min_d + BODY_SOFT 范围后按深度逐渐去掉朝对方的分量，贴身时完全去掉（沿切向滑动）
+		# Within min_d + BODY_SOFT, remove the approaching component in proportion to depth, entirely on contact.
 		var min_d: float = u.radius + o.radius + BODY_GAP
 		var n: Vector2 = u.position - o.position
 		var d: float = n.length()
@@ -2221,9 +2219,10 @@ func _face(u, point: Vector2) -> void:
 		u.facing = v.normalized()
 
 
-# ---------------------------------------------------------------- v2 闪避
+# ---------------------------------------------------------------- dodging
 
-# 每个威胁（投射物 / 预警）只掷一次：是否反应、反应延迟、无明显偏向时的闪避方向。全部用 sim.rng。
+# One roll per threat (projectile or warned area): whether to react, the delay, and a side when neither is better. Uses
+# sim.rng only.
 func _seen(sim, u, threat_id: String, chance: float, react_min: float, react_max: float) -> Dictionary:
 	var seen: Dictionary = _mem(u)["seen"]
 	if not seen.has(threat_id):
@@ -2237,7 +2236,7 @@ func _seen(sim, u, threat_id: String, chance: float, react_min: float, react_max
 	return seen[threat_id]
 
 
-# 清掉已不存在的投射物 / 预警的记录。
+# Drops records of projectiles and warned areas that no longer exist.
 func _forget_stale(sim, u) -> void:
 	var mem := _mem(u)
 	var seen: Dictionary = mem["seen"]
@@ -2270,7 +2269,7 @@ func _noticed_zone(sim, u, tele: Dictionary) -> bool:
 	return bool(info["react"]) and sim.tick >= int(info["at_tick"])
 
 
-# 覆盖本单位的敌方绝招预警（已过反应延迟）；没有返回 null。
+# Enemy signature area covering this unit after the reaction delay, or null.
 func _zone_threat(sim, u):
 	var chosen = null
 	for t in sim.telegraphs:
@@ -2397,7 +2396,7 @@ func _try_melee_backstep(sim, u) -> bool:
 	return false
 
 
-# 冲锋目标在前摇末段横移，读到方向后才做反应；靠墙时选可走的一侧。
+# Sidesteps late in a dash windup, once its direction is readable. Near a wall, picks the open side.
 func _dash_dodge_dir(sim, u) -> Vector2:
 	for enemy in sim.units.values():
 		if sim.same_team(enemy.side, u.side) or enemy.state != "attacking" or enemy.target_id != u.id:
@@ -2432,7 +2431,7 @@ func _dash_dodge_dir(sim, u) -> Vector2:
 	return Vector2.ZERO
 
 
-# 来袭敌方投射物的横向闪避方向（单位向量）；无需闪避返回 ZERO。靠墙时选离墙的一侧。
+# Unit vector to sidestep an incoming projectile, or ZERO. Near a wall, picks the side away from it.
 func _projectile_dodge_dir(sim, u, track: bool = false) -> Vector2:
 	for p in sim.projectiles:
 		if sim.same_team(String(p["side"]), u.side):

@@ -1,15 +1,15 @@
 extends RefCounted
 
-# 列表用小头像：每个形态只取 Idle（缺失时 Walk）图集朝下一行的第一帧，按需加载并缓存；
-# 不构建完整 SpriteSet（5 种动作 × 8 方向），手机首次进入图鉴不会解码 100 套动画。
-# 列表界面把"控件 ← 头像"的请求放进队列，每帧最多处理 per_frame 个（pump），滚动列表不会一次卡住。
+# Small portraits for lists. Loads only the first south-facing Idle frame (or Walk) of a form on demand and caches it, instead
+# of building a full SpriteSet, so a phone does not decode a hundred creatures when the Pokedex first opens.
+# Lists queue "control <- portrait" requests, and pump() handles at most per_frame of them per frame.
 
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 
 var per_frame := 6
-var loads := 0                    # 实际加载（解码）次数，测试用
-var _cache: Dictionary = {}       # sprite_dir -> Texture2D 或 null（无素材）
-var _queue: Array = []            # [Object（TextureRect / Button）, sprite_dir]
+var loads := 0  # number of textures actually decoded, for tests
+var _cache: Dictionary = {}  # sprite_dir -> Texture2D, or null without art
+var _queue: Array = []  # [Object (TextureRect / Button), sprite_dir]
 
 
 func icon_for_dir(sprite_dir: String) -> Texture2D:
@@ -30,7 +30,7 @@ func is_cached(sprite_dir: String) -> bool:
 	return _cache.has(sprite_dir)
 
 
-# 请求把头像放到控件上（TextureRect.texture 或 Button.icon）；已缓存时立即放置
+# Puts the portrait on a control (TextureRect.texture or Button.icon), at once if it is cached.
 func request(target: Object, sprite_dir: String) -> void:
 	if _cache.has(sprite_dir):
 		_apply(target, _cache[sprite_dir])
@@ -42,7 +42,7 @@ func pending() -> int:
 	return _queue.size()
 
 
-# 处理最多 limit 个请求（默认 per_frame）；返回剩余数量
+# Handles up to limit requests (default per_frame) and returns how many are left.
 func pump(limit: int = -1) -> int:
 	var n := per_frame if limit < 0 else limit
 	while n > 0 and not _queue.is_empty():
