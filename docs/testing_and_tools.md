@@ -1,7 +1,7 @@
 # Testing and tools
 
 Run all commands from the repository root. The [README](../README.md#developing) explains how to install
-Godot, the art package and the Python modules.
+Godot, the Python modules and the optional art package.
 
 ## Tests
 

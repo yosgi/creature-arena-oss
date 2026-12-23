@@ -58,7 +58,8 @@ for folder in ('data', 'server', 'scripts'):
 copy(root / 'project.godot', game / 'project.godot')
 source = root / 'adventure'
 sys.path.insert(0, str(source / 'server'))
-from transport.resources import FILES, server_files
+from transport.resources import FILES, require_art, server_files
+require_art()
 for path in set(FILES.values()):
     copy(path, game / path.relative_to(root))
 for path in server_files(source):

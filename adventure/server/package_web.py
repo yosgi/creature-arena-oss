@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from transport.resources import FILES, BUNDLE, art_notice
+from transport.resources import FILES, BUNDLE, require_art
 from transport.build_id import client_build
 from transport.static_data import DATA, INFO
 
@@ -42,10 +42,9 @@ def package(site, ws_url):
         if path.is_file() and path.stat().st_size >= 25 * 1024 * 1024:
             raise SystemExit(f'Pages asset too large: {path}')
     print(f'Prepared {out}')
-    if notice := art_notice():
-        print('Warning:', notice)
 
 
 if __name__ == '__main__':
+    require_art()
     package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2
             else os.environ.get('PROLOGUE_WS_URL') or 'ws://localhost:8081/ws')

@@ -11,15 +11,15 @@ const UP=3
 // One row per direction in the sheet: 0 S, 1 SE, 2 E, 3 NE, 4 N; 5-7 mirror 3-1, seats included.
 // seats: front and back seat in sheet pixels; duo: their offsets with two riders; front: the part
 // of the body drawn over the riders; far: the back seat is further away and drawn first; wade: the
-// row of the waterline.
+// row of the waterline; cell: the frame size that all these numbers refer to.
 const POSE={
-  lapras:{wade:34,mid:24,shift:[[0,0],[-1,-1],[0,0],[0,1]],bow:[27,15],rows:[
+  lapras:{cell:[48,56],wade:34,mid:24,shift:[[0,0],[-1,-1],[0,0],[0,1]],bow:[27,15],rows:[
     {seats:[[23.5,12],[23.5,9]],duo:[[4.5,1],[-6,-1]],front:[[0,0,48,56]],far:true},
     {seats:[[15,22],[8,20]],front:[[19,0,29,17],[22,17,26,24]],far:true},
     {seats:[[18.5,24],[10.5,25]],front:[[24,14,24,26]]},
     {seats:[[21,26],[14,29]],front:[]},
     {seats:[[23.5,25],[23.5,31]],duo:[[-3,-1],[3,0]],front:[]}]},
-  gyarados:{wade:55,mid:44,shift:null,bow:[34,17],rows:[
+  gyarados:{cell:[88,128],wade:55,mid:44,shift:null,bow:[34,17],rows:[
     {seats:[[[44,23],[44,28],[44,20]],[[37,31],[37,36],[37,28]]],duo:[[5,5],[-1,0]],front:[[0,0,88,128]],far:true},
     {seats:[[[42,28],[50,34],[39,25]],[[33,38],[34,35],[32,45]]],front:[[[50,0,38,60]],[[57,0,31,64]],[[48,0,40,56]]],far:true},
     {seats:[[[44,26],[52,28],[40,23]],[[27,39],[29,37],[27,48]]],front:[[[52,0,36,60]],[[60,0,28,60]],[[49,0,39,60]]]},
@@ -71,15 +71,29 @@ export function scale2x(src,w,h) {
   }
   return out
 }
+// A stand-in (sprites not installed) has smaller frames. Enlarge them to about the size of the mount
+// and set them into its cells, so that the seats and the waterline fit.
+function fitCells(im,[w,h],{cell:[cw,ch],mid,wade}) {
+  const a=document.createElement('canvas'), n=4, zoom=Math.max(1,Math.floor(cw/w))
+  a.width=cw*n; a.height=ch*8
+  const g=a.getContext('2d')
+  g.imageSmoothingEnabled=false
+  for(let r=0;r<8;r++) for(let k=0;k<n;k++)
+    g.drawImage(im,k*w,r*h,w,h,Math.round(k*cw+mid-im.bounds.mid*zoom),r*ch+wade+8-im.bounds.bottom*zoom,w*zoom,h*zoom)
+  return a
+}
 function mountSheet(art,ids,form,shiny) {
   const key=form+(shiny?'*':''), had=sheets.get(key)
   if(had) return had
-  const id=ids[form]+'Walk', im=art.imgs[id]
+  const id=ids[form]+'Walk'
+  let im=art.imgs[id]
   if(!im?.bounds) {
     if(!asked.has(form)) { asked.add(form); art.loadWild([form]).catch(()=>asked.delete(form)) }
     return null
   }
-  const [w,h,n]=art.sheets[id], W=im.width, H=im.height
+  const size=art.sheets[id], [w,h]=POSE[form].cell
+  if(size[0]!==w||size[1]!==h) im=fitCells(im,size,POSE[form])
+  const W=im.width, H=im.height
   const a=document.createElement('canvas'); a.width=W; a.height=H
   const g=a.getContext('2d',{willReadFrequently:true})
   if(shiny) g.filter='hue-rotate(110deg) saturate(1.45)'
@@ -89,7 +103,7 @@ function mountSheet(art,ids,form,shiny) {
   const o=b.getContext('2d'), big=o.createImageData(W*UP,H*UP)
   new Uint32Array(big.data.buffer).set(scale3x(px,W,H))
   o.putImageData(big,0,0)
-  const sheet={im:b,w,h,n}
+  const sheet={im:b,w,h}
   sheets.set(key,sheet)
   return sheet
 }

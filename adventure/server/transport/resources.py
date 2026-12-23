@@ -1,4 +1,5 @@
 """Files shared by the local web server and the Pages build."""
+import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -100,7 +101,14 @@ sprite_files, sprites, missing_art = load_sprites(ASSETS/'pokemon')
 FILES.update(sprite_files)
 
 
-def art_notice():
+def art_notice(missing=missing_art):
     """A line for the console when sprites are missing; empty otherwise."""
-    return (f'{len(missing_art)} creatures are shown as stand-ins, because their sprites are not '
-            'installed (tools/install_art.py).' if missing_art else '')
+    return ('Creatures shown as stand-ins, because their sprites are not installed '
+            f'(tools/install_art.py): {len(missing)}' if missing else '')
+
+
+def require_art(missing=missing_art, environ=os.environ):
+    """Stops a release that lacks sprites, unless it is meant to have stand-ins."""
+    if missing and environ.get('ALLOW_STAND_INS') != '1':
+        raise SystemExit(f"{art_notice(missing)}: {', '.join(sorted(missing))}\n"
+                         'Set ALLOW_STAND_INS=1 to build with stand-ins.')

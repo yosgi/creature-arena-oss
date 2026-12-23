@@ -1,5 +1,6 @@
 """Without the art package every sheet that the client may ask for is a stand-in."""
 from pathlib import Path
+import shutil
 import struct
 import sys
 import tempfile
@@ -8,8 +9,8 @@ import unittest
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE/'server'))
 from transport import stand_ins  # noqa: E402
-from transport.resources import (FILES, STORY_ANIMS, load_sprites, species_by_id,  # noqa: E402
-                                 sprites)
+from transport.resources import (ASSETS, FILES, STORY_ANIMS, art_notice, load_sprites,  # noqa: E402
+                                 require_art, species_by_id, sprites)
 
 
 class StandInTest(unittest.TestCase):
@@ -32,6 +33,22 @@ class StandInTest(unittest.TestCase):
         for form, names in STORY_ANIMS.items():
             for name in names:
                 self.assertIn(f'wild_{form}{name}', sheets)
+
+    def test_only_missing_species_are_replaced(self):
+        # An original creature, so its sprites are always here.
+        with tempfile.TemporaryDirectory() as folder:
+            shutil.copytree(ASSETS/'pokemon/mapleling', Path(folder)/'mapleling')
+            files, sheets, missing = load_sprites(Path(folder))
+        self.assertEqual(set(species_by_id.values())-{'mapleling'}, missing)
+        self.assertEqual('Walk-Anim.png', files['/wild_maplelingWalk.png'].name)
+        self.assertEqual(sprites['wild_maplelingWalk'], sheets['wild_maplelingWalk'])
+
+    def test_a_release_needs_all_sprites(self):
+        self.assertEqual('', art_notice(set()))
+        require_art(set(), {})
+        require_art({'lapras'}, {'ALLOW_STAND_INS': '1'})
+        with self.assertRaisesRegex(SystemExit, 'lapras'):
+            require_art({'lapras'}, {})
 
     def test_all_sheets_are_served(self):
         for key in sprites:
