@@ -104,6 +104,7 @@ func draw_overlay() -> void:
 		specs.append({"kind": "barrel", "prio": 5, "anchor": _stage._disp_to_screen(_stage.to_display(b["pos"]) + Vector2(0, -112.0)), "text": bt, "short": "",
 			"px": maxi(_stage._min_px(), roundi(22.0 * k)), "bg": Color(0.3, 0.22, 0.02, 0.9), "fg": ArenaStage.BARREL_WARN, "blink": true, "dirs": [0, -1, 1], "optional": true})
 	# 2v2 player tags under active units. Known trainers have their own tags, below every other text.
+	_draw_status_rows(font, k)   # first, because the tags keep clear of them
 	name_tags.draw(font, k)
 	if team_mode and not TeamView.has_trainers(_stage.sim):
 		for side in TeamView.sides(_stage.sim):
@@ -116,7 +117,6 @@ func draw_overlay() -> void:
 				"text": BattleText.resolve(TeamView.tag_ref(_stage.sim, _stage.viewer_side, str(side))), "short": "",
 				"px": maxi(_stage._min_px(), roundi(20.0 * k)), "bg": Color(rc.darkened(0.6), 0.85), "fg": rc.lightened(0.35), "blink": false,
 				"dirs": [0, 1, -1], "optional": true, "side": str(side)})
-	_draw_status_rows(font, k)
 	_stage._labels = _layout_labels(font, specs)
 	for lab in _stage._labels:
 		_draw_label(font, lab)
@@ -227,7 +227,7 @@ func _draw_status_rows(font: Font, k: float) -> void:
 		if more_txt != "":
 			_stage._note_text(px)
 			BattleText.draw_text(_stage._overlay, font, Vector2(x, cy + float(px) * 0.36), more_txt, px, Color(ArenaStage.MUTED_TEXT, a), false, maxi(2, px / 6), Color(0.02, 0.03, 0.05, a))
-		_stage._status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner)})
+		_stage._status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner), "rect": placed_rows.back()})
 
 
 # In crowded 2v2 fights text avoids placed labels by moving up, at most three times.

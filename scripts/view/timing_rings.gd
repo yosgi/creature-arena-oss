@@ -202,7 +202,11 @@ func _draw_button(p: Prompt, side: String, color: Color, font: Font, k: float, h
 	var wide := maxf(h, size.x + 20.0 * k)
 	var c := p.at - Vector2(0.0, p.r * 1.12 + h * 0.75)
 	var field := _stage.field_rect
-	if c.y - h * 0.6 < field.position.y:
+	if _keys.size() > 1:
+		# Two creatures often stand side by side: each button leans to its player's side, so neither covers the other.
+		c.x += p.r * (-0.75 if float(_keys[side].get("x", 0.5)) < 0.5 else 0.75)
+	# The page may show a title over the top of the field.
+	if c.y - h * 0.6 < field.position.y + field.size.y * 0.085:
 		c.y = p.at.y + p.r * 1.12 + h * 0.75
 	c.x = clampf(c.x, field.position.x + wide * 0.6, field.end.x - wide * 0.6)
 	var press := 3.0 * k if hot else 0.0

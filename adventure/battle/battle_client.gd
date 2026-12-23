@@ -28,15 +28,20 @@ var match_id := ""
 # remaining cards, leaving the signature slot and all hit targets aligned.
 class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 	var evolution_locked := true
-	var ring_tap: Callable   # answers a timed press; true when the point is on this player's ring
+	var ring_at: Callable    # (point) -> bool: whether a tap there answers this player's timed press
+	var ring_tap: Callable
 
 	func _init() -> void:
 		super._init()
 		charge_color = Color("3fc4f2")
 
 	# A tap on the closing ring is only that: it never reaches the cards.
+	func _has_point(point: Vector2) -> bool:
+		return super._has_point(point) or (ring_at.is_valid() and ring_at.call(point))
+
 	func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
-		if _press.is_empty() and ring_tap.is_valid() and _accept_press(kind, pos) and ring_tap.call(pos):
+		if _press.is_empty() and ring_at.is_valid() and _accept_press(kind, pos) and ring_at.call(pos):
+			ring_tap.call()
 			_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
 			return
 		super._on_pointer_down(kind, index, pos)
@@ -162,11 +167,9 @@ func _process(_delta):
 			else:
 				music.stop())
 		screen.setup(self, SpriteLibrary.new())
-		screen.hud.ring_tap = func(point: Vector2) -> bool:
-			if not screen.arena_view._timing.tapped(point - screen.arena_view.global_position):
-				return false
-			browser.arenaTap()
-			return true
+		screen.hud.ring_at = func(point: Vector2) -> bool:
+			return screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
+		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))
 	screen.hud.evolution_locked = bool(packet.get("evolutionLocked", true))

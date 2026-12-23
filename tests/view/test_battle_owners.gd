@@ -33,6 +33,7 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
+	root.size = Vector2i(720, 1280)   # a real size, or the smallest allowed text is as tall as the field
 	_test_plain_names()
 	_test_glyphs()
 	await _test_tags()
@@ -99,6 +100,22 @@ func _test_tags() -> void:
 		for j in i:
 			_check(not (rects[i] as Rect2).intersects(rects[j]), "tags do not cover each other")
 	_check(view._labels_view.name_tags.shown().any(func(t): return t.line == line), "text is laid out once")
+	# Rows of status icons (a raised shield, for example) and tags leave each other room, alone and in a crowd, also at
+	# the top of the field.
+	for place in [Vector2(300, 400), Vector2(200, 40), Vector2(300, 560)]:
+		for spread in [0.0, 24.0, 160.0]:
+			for i in 4:
+				var u = sim.get_active_unit(["a1", "a2", "b1", "b2"][i])
+				u.position = place + Vector2(spread * (i % 2), spread * 0.4 * (i / 2))
+				u.statuses = {"protect": {"time_left": 3.0, "stacks": 1}, "atk_up": {"time_left": 5.0, "stacks": 2}}
+			await create_timer(0.7).timeout
+			var shown: Array = view._labels_view.name_tags.shown().map(func(t): return t.rect)
+			_check(view._status_rows.size() == 4, "every creature shows its row (%d)" % view._status_rows.size())
+			for i in shown.size():
+				for j in i:
+					_check(not (shown[i] as Rect2).intersects(shown[j]), "tags stay apart at %s, %s" % [place, spread])
+				for row in view._status_rows:
+					_check(not (shown[i] as Rect2).intersects(row["rect"]), "no tag under a status row at %s, %s: %s %s" % [place, spread, shown[i], view._status_rows.map(func(r): return r["rect"])])
 	# The same people keep their colours for the other player.
 	var second = MockSim.new(5, 0.0, {}, MockSim.default_match_2v2())
 	TeamView.set_trainers(second, TRAINERS)

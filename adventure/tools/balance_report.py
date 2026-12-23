@@ -283,6 +283,13 @@ def timing_cases(seeds):
 
 def timing_report(results):
     groups = {}
+    # The first ultimate is compared only where every kind of player got one.
+    size = len(TIMING)
+    for n in range(0, len(results), size):
+        four = results[n:n+size]
+        if len({r['charges'] for r in four}) > 1:
+            for r in four:
+                r['charged'] = r['charges'] = 0
     for r in results:
         label, kind = r['name'].split(' ')[:2]
         for name in (kind.split('+')[0]+(' coop' if 'coop' in r['name'] else ''), 'all'):
@@ -301,10 +308,10 @@ def timing_report(results):
                            for k in ('0%', '50%', '90%'))
         print(f'| {name} | {n} | '+' | '.join(f"{g[k]['wins']/n:.0%}" for k, _ in TIMING)
               + f" | {g['0%']['asked']/n:.1f} | {g['0%']['time']/n:.0f} | {ready} |")
-    plain = {r['name'].split(' ', 1)[1]: (r['wins'], round(r['mean_time'], 6))
-             for r in results if r['name'].startswith('none ')}
-    same = all(plain[r['name'].split(' ', 1)[1]] == (r['wins'], round(r['mean_time'], 6))
-               for r in results if r['name'].startswith('0% '))
+    # In the order of the cases: some have the same name.
+    plain, silent = ([(r['wins'], round(r['mean_time'], 6)) for r in results
+                      if r['name'].startswith(label)] for label in ('none ', '0% '))
+    same = plain == silent
     print('0% is', 'exactly' if same else 'NOT', 'the battle without prompts')
 
 

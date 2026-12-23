@@ -1,7 +1,8 @@
 extends RefCounted
 
 # Name tags under the creatures while the trainers are known (team_view.gd): whose creature it is, in the colour and
-# with the mark of that player. Tags are never dropped; when two would overlap, one moves aside.
+# with the mark of that player. Tags are never dropped; when two would overlap, one moves aside. They also stay off the
+# rows of status icons and seconds, such as a raised shield.
 # Text is laid out only when it changes, because the overlay is drawn every frame.
 
 const ArenaStage := preload("res://scripts/view/arena_stage.gd")
@@ -112,18 +113,40 @@ func _place(tag: Tag, at: Vector2) -> void:
 	if field.size.y > h * 4.0:
 		y = clampf(y, field.position.y + 2.0, field.end.y - h - 2.0)
 	tag.rect = Rect2(x, y, tag.width, h)
+	for _try in 8:
+		var row := _covered_row(tag.rect)
+		if row.size.y <= 0.0:
+			break
+		# Away from the creature; at the top of the field there is only room below the row.
+		var up := row.position.y - h - GAP
+		tag.rect.position.y = up if tag.above and up >= field.position.y + 2.0 else row.end.y + GAP
+	y = tag.rect.position.y
 	var i := _order.size()
 	while i > 0 and _order[i - 1].rect.position.y > y:
 		i -= 1
 	_order.insert(i, tag)
 
 
+func _covered_row(rect: Rect2) -> Rect2:
+	for row in _stage._status_rows:
+		if rect.intersects(row["rect"]):
+			return row["rect"]
+	return Rect2()
+
+
 func _separate() -> void:
 	for i in range(1, _order.size()):
 		var tag := _order[i]
-		for j in i:
-			if tag.rect.grow(GAP * 0.5).intersects(_order[j].rect):
-				tag.rect.position.y = _order[j].rect.end.y + GAP
+		for _try in 8:
+			var from := tag.rect.position.y
+			for j in i:
+				if tag.rect.grow(GAP * 0.5).intersects(_order[j].rect):
+					tag.rect.position.y = _order[j].rect.end.y + GAP
+			var row := _covered_row(tag.rect)
+			if row.size.y > 0.0:
+				tag.rect.position.y = row.end.y + GAP
+			if tag.rect.position.y == from:
+				break
 	# Pushed out at the bottom: line up from there upwards.
 	var bottom := _stage.field_rect.end.y - 2.0
 	for i in range(_order.size() - 1, -1, -1):
