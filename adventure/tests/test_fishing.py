@@ -289,10 +289,7 @@ class FishingField(unittest.TestCase):
             self.f.act(0, 'throw', m['id'])
             roll.assert_not_called()
         self.assertEqual(self.life.bags[0]['balls'], 10)
-        # The friend cannot take it.
-        self.assertEqual(self.f.capture(1, m).reason, '好友钓上来的')
-        self.f.act(1, 'challenge', m['id'])
-        self.assertIsNone(self.f.fights[1])
+        self.assertEqual('先对战', self.f.capture(1, m).reason)
         # After a loss it returns to the shore; after a win it lies down, a ball catches it, and
         # the large reward is shown (events 10 to 14).
         self.f.act(0, 'challenge', m['id'])
@@ -413,6 +410,85 @@ class FishingField(unittest.TestCase):
         self.assertNotIn(m['id'], self.f.wild)
         self.assertEqual(self.f.respawn, respawn)
 
+    def beside(self):
+        self.f.players[1]['pos'] = [self.f.players[0]['pos'][0]+30, self.f.players[0]['pos'][1]]
+
+    def test_the_friend_may_fight_and_catch_a_hooked_partner(self):
+        f = self.f
+        m = self.land_creature()
+        self.beside()
+        f.players[1]['pos'] = list(f.players[0]['pos'])
+        f.act(1, 'challenge', m['id'])
+        self.assertIsNotNone(f.fights[1])
+        f.act(0, 'challenge', m['id'])  # gone from the shore while they fight
+        self.assertIsNone(f.fights[0])
+        f.finish(1, 'victory')
+        f.close_result(1)
+        self.assertTrue(all(f.capture(i, m).down and not f.capture(i, m).reason for i in (0, 1)))
+        # Both throw in the same moment: one catches it, the other keeps the ball.
+        f.cooldown[:] = [0, 0]
+        for i in (0, 1):
+            self.life.bags[i]['balls'] = 5
+        with patch.object(f.rng, 'randrange', return_value=0):
+            f.act(0, 'throw', m['id'])
+            f.act(1, 'throw', m['id'])
+        self.assertEqual([2, 1], [len(b) for b in f.books])
+        self.assertEqual([4, 5], [self.life.bags[i]['balls'] for i in (0, 1)])
+        self.assertIn('收服了', f.notices[1][1])
+
+    def test_two_reel_in_together_and_both_get_a_share(self):
+        f = self.f
+        line, keys = self.hook(0, catch=('loot', 'coins', 5))
+        self.assertNotIn('game', f.view(1)['lines'][0])  # too far away
+        self.assertNotIn('mate', f.view(0)['lines'][0]['game'])
+        self.beside()
+        views = [f.view(i)['lines'][0]['game'] for i in (0, 1)]
+        self.assertEqual([keys[0]]*2, [v['key'] for v in views])
+        self.assertEqual([True, False], [v['mine'] for v in views])  # they take turns
+        sim = line['sim']
+        wrong = next(k for k in KEYS if k != sim.key)
+        f.act(1, 'fish', [line['id'], sim.turn, wrong])
+        self.assertEqual((0, 0), (sim.mistakes, sim.done))  # helping never harms
+        # Both press the right key in the same tick: it counts once.
+        turn = sim.turn
+        for i in (1, 0):
+            f.act(i, 'fish', [line['id'], turn, keys[0]])
+        self.assertEqual((1, 0), (sim.done, sim.mistakes))
+        self.assertEqual([False, True], [f.view(i)['lines'][0]['game']['mine'] for i in (0, 1)])
+        coins = self.life.coins[:]
+        self.assertEqual('win', self.play(0, line, keys[1:]))
+        f.act(1, 'fish', [line['id'], sim.turn, keys[-1]])
+        f.tick(.1)
+        self.assertEqual([c+5 for c in coins], self.life.coins)
+        self.assertEqual([5, 5], [f.view(i)['haul'][4] for i in (0, 1)])
+
+    def test_a_friend_who_only_watches_gets_no_share(self):
+        self.beside()
+        line, keys = self.hook(0, catch=('loot', 'coins', 5))
+        coins = self.life.coins[1]
+        self.assertEqual('win', self.play(0, line, keys))
+        self.assertEqual(coins, self.life.coins[1])
+        self.assertIsNone(self.life.hauls[1])
+
+    def test_a_fish_landed_by_two_lies_there_once(self):
+        f = self.f
+        self.beside()
+        line, keys = self.hook(0, catch=('common', 'wooper', 2, 5))
+        f.act(1, 'fish', [line['id'], 0, keys[0]])
+        self.assertEqual('win', self.play(0, line, keys[1:]))
+        self.assertEqual(1, sum(bool(m.get('hooked')) for m in f.wild.values()))
+        self.assertEqual(['mon', 'mon'], [f.view(i)['haul'][2] for i in (0, 1)])
+
+    def test_a_helper_can_walk_away(self):
+        f = self.f
+        self.beside()
+        line, keys = self.hook(0)
+        f.act(1, 'axis', [1, 0])
+        f.tick(.2)
+        self.assertNotIn('game', f.view(1)['lines'][0])
+        f.act(1, 'fish', [line['id'], 0, keys[0]])
+        self.assertEqual(0, line['sim'].done)
+
     def test_coop_seats_fish_independently(self):
         a, _ = self.hook(0, catch=('loot', 'coins', 3))
         b = self.cast(1)
@@ -421,7 +497,7 @@ class FishingField(unittest.TestCase):
         self.f.act(1, 'reel', None)
         self.assertEqual(b['phase'], 'fight')
         self.assertEqual(a['phase'], 'fight')
-        # Number 1 cannot send input with the line id of number 0.
+        # Number 1 has a line of their own and cannot answer for number 0.
         self.f.act(1, 'fish', [a['id'], 0, a['sim'].key])
         self.assertEqual(a['sim'].done, 0)
         self.f.act(1, 'reel', 'cut')

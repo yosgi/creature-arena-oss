@@ -33,7 +33,7 @@
 
 /* ---- The choices of a talk (choices.js): a row each, with its key, and a ring while it is held ---- */
 .picking > :is(.storyChoices,footer) { display:none!important }
-.picks { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:4px }
+.answers { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:4px }
 :is(#ui,#sharedTalk) .pick { position:relative; display:flex; align-items:center; gap:14px; width:100%; max-width:none; min-height:54px; margin:0; padding:7px 14px 7px 10px; box-sizing:border-box; text-align:left; border-radius:12px; border:2px solid #55777b; background:#1b3740; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
 :is(#ui,#sharedTalk) .pick.held { border-color:#ffe08c; background:#28505a }
 .pick b { flex:1; min-width:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere }
@@ -55,7 +55,7 @@
 .talkOn .seat1 { background:#fff3cf } .talkOn .seat2 { background:#c9efff }
 .pickLeave kbd { min-width:26px; font-size:13px; line-height:26px; box-shadow:none }
 .pick::after,.pickLeave::before,.pickLeave::after { content:none!important }
-.unread .picks { animation:lightUp .2s ease-out var(--hold) both }
+.unread .answers { animation:lightUp .2s ease-out var(--hold) both }
 #storyDialogue.picking { max-height:min(66dvh,460px) }
 #fieldSheet[open]:has(.picking) { max-height:72dvh }
 @media (max-width:560px),(max-height:540px) {

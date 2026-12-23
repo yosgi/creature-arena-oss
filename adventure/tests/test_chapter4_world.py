@@ -920,11 +920,11 @@ class ReviewE3E4Invites(Helpers, unittest.TestCase):
         f.act(1, 'reply', [v['ticket'], True])
         self.assertIsNone(f.fights[0])
         self.assertNotEqual('胜利', f.seen[1].get(GYM))
-        # Both accepted: the battle starts, and both get the badge.
+        # Both accepted and stand here: the battle starts, and both get the badge.
         self.do(f, GYM, 'code', 1)
         self.do(f, GYM, 'coop')
-        f.act(1, 'reply', [f.invite['ticket'], True])
         self.assertIsInstance(f.fights[0], Trial)
+        self.assertIs(f.fights[0], f.fights[1])
         f.finish(0, 'A')
         self.assertEqual(['胜利', '胜利'], [f.seen[i].get(GYM) for i in (0, 1)])
         # Shared challenges of elites and the clock tower need no rules.

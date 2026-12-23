@@ -7,12 +7,16 @@ lighthouse is decided for both. Saves still hold one entry per trainer.
 from copy import deepcopy
 from math import dist
 
+from field.dialogue import ALONE, JOINT
 from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world.regions import OUTDOORS, ROOMS, TOWN, Z, center
 
+DRAGON = 'lamplight'  # the place where Ampharos sits
+JOINT[DRAGON] = ('give_bread', 'keep_bread')
+ALONE.add(DRAGON)
 
 OPENING = (
     ('B', '等等我！鞋带，鞋带还没系好！'),
@@ -218,7 +222,7 @@ class TideStory(DragonPhoto):
             buttons = [['continue', '继续']]
         elif key in PHOTO_PANELS or key == OLD:
             title, text, buttons, photo = self.photo_panel(i, key)
-        elif key == 'lamplight':
+        elif key == DRAGON:
             title, form = '电龙', 'ampharos'
             if choice:
                 if self.dragon_photo():
@@ -308,7 +312,7 @@ class TideStory(DragonPhoto):
             elif cmd == 'later' and not story['accepted']:
                 for seat in self.tide_seats():
                     story['deferred'][seat] = True
-        elif key == 'lamplight':
+        elif key == DRAGON:
             if cmd == 'photo' and story['choice'][i]:
                 self.offer_photo(i)
             elif cmd == 'pet' and story['choice'][i]:
@@ -318,12 +322,11 @@ class TideStory(DragonPhoto):
                 story['met'] = True
                 self.record(i, '电龙一直望着大海，没有回应。')
                 # Even after winning the gym, the player still has to ask the leader.
-            elif (cmd in ('give_bread', 'keep_bread') and story['heard'] and story['accepted']
+            elif (cmd in JOINT[DRAGON] and story['heard'] and story['accepted']
                   and not story['choice'][i]):
                 if self.team_has(i, 'bread') < AMOUNT:
                     return
                 if cmd == 'give_bread':
-                    self.team_take(i, 'bread', AMOUNT)
                     self.tide_choose('give')
                     text = GIVE + '\n乔叔：「太好了！这件赶海雨衣送给你们。以后出去旅行，也能用得上。」\n获得时装：赶海雨衣'
                 else:
@@ -331,13 +334,15 @@ class TideStory(DragonPhoto):
                     text = KEEP
                 for seat in self.team(i):
                     self.record(seat, text)
-                    if cmd == 'give_bread':
-                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
                     waiting = self.panel[seat] and self.panel[seat][0] == key
                     # A friend standing there sees it happen too.
                     if seat == i or self.near_dragon(seat, 46) and (
                             waiting or not self.busy(seat)):
                         self.tide_open(seat, 'tide_outcome')
+                if cmd == 'give_bread':  # these are read after the scene
+                    self.team_take(i, 'bread', AMOUNT)
+                    for seat in self.team(i):
+                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
         self.want_save = True
 
     def tide_dismiss(self, i):
@@ -370,7 +375,7 @@ class TideStory(DragonPhoto):
             z = self.players[i]['region']
             return 'tide_quest' if (z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]) == TOWN else None
         if not story['met']:
-            return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else 'lamplight'
+            return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else DRAGON
         if not story['heard']:
             return 'tide_rematch' if self.seen[i].get('tide') == '胜利' else 'tide'
         return 'tide_bakery' if self.team_has(i, 'bread') < AMOUNT else 'lamplight'

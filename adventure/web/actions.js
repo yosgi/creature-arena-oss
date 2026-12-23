@@ -74,11 +74,11 @@ export function interactCandidate(pick) {
   return { act: 'interact', d: here ? 0 : pick.d, front: pick.front || here, tier: here || pick.kind === 'talk' || pick.kind === 'sign' ? 0 : 1 }
 }
 
-// Wild target { d, reach, down, mine, rate, reason, empty } to candidate.
+// Wild target { d, reach, down, rate, reason, empty } to candidate.
 export function wildCandidate(t) {
   if (!t) return null
   const throwable = !!t.rate && !t.empty
-  const live = !!t.reach && (t.down ? !!t.mine && throwable : true)
+  const live = !!t.reach && (!t.down || throwable)
   return { act: t.down ? 'throw' : 'challenge', d: t.d, front: t.front, tier: 2, closest: !!t.down && live,
     alt: !t.down && throwable && !t.reason ? 'throw' : null, alone: !live }
 }

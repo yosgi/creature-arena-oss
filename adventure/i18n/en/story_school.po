@@ -275,8 +275,8 @@ msgid "阿影拍了拍胸口，留下来看门。以后随时可以来找它玩�
 msgstr "Shade thumps its chest. It's staying to mind the school. You can come and play whenever you like."
 
 #: server/stories/school.py
-msgid "阿影钻进了{name}的影子里，一起放学了。"
-msgstr "Shade slips into {name}'s shadow, and you all walk home together."
+msgid "阿影在你们两个的影子里钻来钻去，一起放学了。"
+msgstr "Shade darts back and forth between your two shadows, and you all walk home together."
 
 #: server/stories/school.py
 msgid "陪阿影比了一场。它输了，笑得直打滚。"
@@ -434,12 +434,12 @@ msgid "{name}想让阿影{choice}。"
 msgstr "“{choice},” says {name}."
 
 #: server/stories/school.py
-msgid "陪它比一场"
-msgstr "Have a match with it"
-
-#: server/stories/school.py
 msgid "两个人一起比"
 msgstr "Take it on together"
+
+#: server/stories/school.py
+msgid "陪它比一场"
+msgstr "Have a match with it"
 
 #. said by 旁白
 #: server/stories/school.py

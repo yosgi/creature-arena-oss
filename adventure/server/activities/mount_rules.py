@@ -11,6 +11,7 @@ REACH = 72  # distance to the water at which a mount comes
 MOOR_NEAR = 112  # a waiting mount can be petted from this close
 LAND_REACH = 50  # distance to the shore at which one can get off
 MOOR_TIME = 7
+SWAP_REST = 1.2  # pause before the two riders can change seats again
 LIFE_COUNT = 9  # wild partners in one sea at a time
 TURN_BACK = 2.2  # for a sharper turn than this it stops first
 # Handling: speed is the maximum in pixels per second (walking is 90), accel and brake change it,
@@ -19,9 +20,9 @@ RIDES = {
     'lapras': dict(kind='water', speed=122, accel=88, brake=150, turn=2.9, glide=1.25, seats=2,
                    wild=False,
                    text='背着两个人慢慢游，停下来还能在它背上钓鱼。'),
-    'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=1,
+    'gyarados': dict(kind='water', speed=208, accel=135, brake=230, turn=2.35, glide=.95, seats=2,
                      wild=True,
-                     text='游得很快，急流和漩涡也拦不住它。背上只坐得下一位训练家。'),
+                     text='游得很快，急流和漩涡也拦不住它。背上坐得下两位训练家。'),
     'rapidash': dict(kind='land', speed=208, accel=150, brake=310, turn=5, glide=2.1, seats=2,
                      wild=False,
                      text='路上跑得最快，矮栅栏和倒木一跃就过。背上坐得下两位训练家。'),

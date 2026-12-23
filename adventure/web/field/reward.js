@@ -4,8 +4,8 @@ import { map, art, ids } from '../world.js'
 import * as pad from '../pad.js'
 import { portrait, beep, send, toast, state, seat } from './context.js'
 
-let card=null, rewardTimer=0, rewardAt=0
-export const rewardOpen=()=>!!card?.classList.contains('show')
+let card=null, reopened=0, rewardTimer=0, rewardAt=0
+export const rewardOpen=()=>!!card?.isConnected && card.classList.contains('show')
 const REWARD_HOLD=700
 // force is false for the confirm key: right after the card appears that is likely a repeated throw,
 // so it stays open and shows what was caught.
@@ -28,10 +28,11 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   if(!box?.isConnected){
     // A dialog, so that a choice about the team takes the controls. Without a choice it opens as
     // plain decoration and blocks nothing.
+    reopened=0
     box=card=document.createElement('dialog')
     box.id='catchReward'
     box.className='catchCard'
-    box.addEventListener('close',()=>{ clearTimeout(rewardTimer); box.classList.remove('show') })
+    box.addEventListener('close',()=>{ if(reopened){ reopened--; return } clearTimeout(rewardTimer); box.classList.remove('show') })
     // A press that belongs to the throw must not answer the question.
     box.addEventListener('click',e=>{ if(performance.now()-rewardAt<REWARD_HOLD && e.target.closest('button')){ e.preventDefault(); e.stopPropagation() } },true)
     box.addEventListener('cancel',e=>{ if(performance.now()-rewardAt<REWARD_HOLD) e.preventDefault() })
@@ -80,7 +81,8 @@ export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,ra
   const n=count-1, choice=boxed && !!state.scene.trip?.party && !document.querySelector('#ui dialog[open]:not(#catchReward)') && (document.getElementById('storyDialogue')?.hidden ?? true)
   actions(box,n,name,choice)
   clearTimeout(rewardTimer)
-  if(box.open) box.close()
+  // The close event comes later, when the next card already shows.
+  if(box.open){ reopened++; box.close() }
   box.classList.add('show')
   if(choice) return box.showModal()
   rewardTimer=setTimeout(()=>dismissReward(),tier==='legendary'||tier==='mythical'?7000:big?5600:4400)

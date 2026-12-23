@@ -7,12 +7,12 @@ from battle.encounter import member
 from battle.trials import POWER, difficulty
 from creatures.field_data import FORMS, POOLS
 from field.challenges import DUEL_COOLDOWN, plain_duel
-from i18n import say, segments
+from i18n import say
 from stories import people
 from stories.fog import FAR
 from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
-from world.places import GYM_DIALOGUE, SPOTS, STEPS, TRACKS, heading
+from world.places import SPOTS, STEPS, TRACKS, heading
 from world.regions import OUTDOORS, cell, center, route
 
 # What a look around finds: right here, not far away, further away.
@@ -183,14 +183,10 @@ class Trip:
         if point:
             point = self.one_way(i, point)
         joint = self.joint_view(i)
+        if point:
+            point = {k: v for k, v in point.items() if k != 'news'}
         if point and joint:
-            point = dict(point, joint=joint)
-        if (point and point['id'] in GYM_DIALOGUE
-            and any(cmd in ('fight', 'coop') for cmd, _ in point['buttons'])):
-            point['speech'] = GYM_DIALOGUE[point['id']]
-            # The speech replaces the text; only the line about the leading partner stays.
-            point['advice'] = next((row for row in segments(point['text'])
-                                    if row.startswith('首发')), None)  # i18n: skip
+            point['joint'] = joint
         return dict(dict(
             pledges=self.pledge_view() if joint else None,
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,

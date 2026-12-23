@@ -392,6 +392,12 @@ def snack(f, i, n):
                level=after['level'])
 
 
+def sharing(f, i):
+    """Who feels a treat from trainer i's bag: also the friend on the same map."""
+    j = f.company(i)
+    return [i] if j is None else [i, j]
+
+
 def use(life, f, i, value):
     """Newer uses of the bag. Return True when recognised, successful or not; anything else goes
     back to life.use.
@@ -439,7 +445,9 @@ def use(life, f, i, value):
         return True
     if len(value) != 2 or key not in DURATION:
         return True
-    if active(life, i, key, f.now):
+    # Moonlight incense calls a partner to where its user stands; the rest works for both.
+    seats = [i] if key == 'lure' else sharing(f, i)
+    if all(active(life, seat, key, f.now) for seat in seats):
         f.notice(i, '月光香的味道还没散。' if key == 'lure' else say('{item}还在起效。', item=EFFECT_NAMES[key]))
         return True
     if key == 'lure':
@@ -448,12 +456,16 @@ def use(life, f, i, value):
         if not ok:
             return True
     else:
+        for seat in seats[1:]:
+            f.notice(seat, say('{name}用了{item}，你也沾到了光。', name=f.partner_name(seat),
+                               item=EFFECT_NAMES[key]))
         f.notice(i, {'charm': '香囊的味道散开了。好斗的伙伴会躲着你。',
                      'compass': '罗盘的指针转了起来。隐藏的小路和足迹在闪光。',
                      'tonic': '吃饱了！下一场野外对战全队 +10%。',
                      'salve': '凉丝丝的，伙伴舒服地抖了抖毛。下一场野外对战全队生命 +20%。'}[key])
     bag[key] -= 1
-    life.effects[i][key] = f.now+DURATION[key]
+    for seat in seats:
+        life.effects[seat][key] = f.now+DURATION[key]
     return True
 
 

@@ -33,11 +33,11 @@ class WildJoin(unittest.IsolatedAsyncioTestCase):
                     self.assertLess(foe['hp'], foe['max_hp'])
                     before = fight.game.frame(0)['state']
                     process = fight.game.process
-                    field.players[ally]['pos'] = [HOME[0]+200, HOME[1]]
+                    field.players[ally]['pos'] = [HOME[0]+240, HOME[1]]
                     self.assertIsNone(field.view(ally)['joinWild'])
                     field.act(ally, 'joinWild', fight.game.id)
                     self.assertIsNone(field.fights[ally])
-                    field.players[ally]['pos'] = HOME.copy()
+                    field.players[ally]['pos'] = [HOME[0]+190, HOME[1]]
                     self.assertEqual(field.view(ally)['joinWild']['id'], fight.game.id)
                     field.act(ally, 'joinWild', fight.game.id)
                     self.assertIs(field.fights[ally], fight)
@@ -63,9 +63,9 @@ class WildJoin(unittest.IsolatedAsyncioTestCase):
                     field.finish(host, 'victory')
                     self.assertEqual(field.fights, [None, None])
                     self.assertTrue(all(field.results[i]['result'] == 'victory' for i in range(2)))
-                    self.assertEqual(set(target['down_team']), {0, 1})
                     for i in range(2):
                         field.close_result(i)
+                    field.players[ally]['pos'] = list(target['pos'])
                     self.assertFalse(field.capture(ally, target).reason)
                 finally:
                     fight.game.close()

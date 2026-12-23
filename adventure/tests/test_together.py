@@ -3,6 +3,7 @@ on with the old talk.
 """
 import unittest
 
+from field.trails import TRAILS
 from field.wild import Field
 from stories.lake import FIRST, NET, RESCUE
 from stories.ranch import CHOICE, EVIDENCE, FRAUD
@@ -81,7 +82,7 @@ class Together(unittest.TestCase):
         self.press(f, 0, 'coop')
         self.assertEqual([0, 1], f.fights[0].seats)
 
-    def test_elites_can_be_fought_together_and_the_host_catches(self):
+    def test_an_elite_beaten_together_joins_both_once_a_week(self):
         f = self.f
         key = 'elite9'
         s = SPOTS[key]
@@ -92,7 +93,80 @@ class Together(unittest.TestCase):
         self.assertEqual([0, 1], f.fights[0].seats)
         before = [len(book) for book in f.books]
         f.finish(0, 'A')
+        self.assertEqual([n+1 for n in before], [len(book) for book in f.books])
+        self.assertEqual([s['form']]*2, [r['joinedCard'][2] for r in f.results])
+        for i in (0, 1):
+            f.close_result(i)
+            self.assertEqual(s['form'], f.gains[i][2])
+        self.assertTrue(f.elite_captured_this_week(key))
+        f.begin_trial(1, key, True)
+        self.assertEqual([None, None], f.fights)
+
+    def test_a_stand_in_for_an_absent_friend_catches_no_elite(self):
+        f = self.f
+        f.offline[1] = True
+        s = SPOTS['elite9']
+        f.players[0].update(region=s['z'], pos=center(s['x'], s['y']+1))
+        f.begin_trial(0, 'elite9', True)
+        before = [len(book) for book in f.books]
+        f.finish(0, 'A')
         self.assertEqual([before[0]+1, before[1]], [len(book) for book in f.books])
+
+    def test_a_gym_leader_is_heard_and_fought_by_both(self):
+        f = self.f
+        for staff in ('gym_staff:tide:0',):
+            f.mark(0, staff, '胜利')
+        self.stand(f, 0, 'tide')
+        self.stand(f, 1, 'tide', dy=3)
+        f.panel[1] = None
+        f.inspect(0, 'tide')
+        f.tick(.05)
+        mine, other = f.point_of(0), f.point_of(1)
+        self.assertEqual(mine['dialogue'], other['dialogue'])
+        self.assertEqual('海音', mine['dialogue'][0]['speaker'])
+        self.assertIn('落败会扣除', mine['dialogue'][-1]['text'])
+        self.assertEqual(['coop', 'fight'], [cmd for cmd, _ in mine['buttons']])
+        coins = f.life.coins[:]
+        f.act(1, 'resolve', [other['ticket'], 'coop'])  # the friend may answer
+        self.assertIsNotNone(f.fights[0])
+        self.assertIs(f.fights[0], f.fights[1])
+        self.assertIsNone(f.invite)
+        f.finish(0, 'A')
+        prize = SPOTS['tide'].get('prize', 18)
+        self.assertEqual([n+prize for n in coins], f.life.coins)
+        self.assertEqual([1, 1], [f.badge_count(i) for i in (0, 1)])
+        self.assertTrue(all(r['gained'] > 0 for r in f.results))
+
+    def test_a_leader_far_from_the_friend_is_still_invited_to(self):
+        f = self.f
+        f.mark(0, 'gym_staff:tide:0', '胜利')
+        self.stand(f, 0, 'tide')
+        self.press(f, 0, 'coop')
+        self.assertEqual('tide', f.invite['id'])
+        self.assertEqual([None, None], f.fights)
+
+    def test_both_wait_at_the_den_and_see_it_come_out(self):
+        f = self.f
+        key = 'elite9'
+        for row in f.seen:
+            row['trail:'+key] = 3
+        den = center(*TRAILS[key][2])
+        for i in (0, 1):
+            f.players[i].update(region=SPOTS[key]['z'], pos=[den[0]+24*i, den[1]])
+        f.trail_wait(0, key)
+        self.assertEqual([key]*2, [wait[0] for wait in f.lurk])
+        f.now += 8
+        f.tick_lurk()
+        self.assertEqual([None, None], f.lurk)
+        self.assertEqual(4, f.trail_stage(1, key))
+        self.assertTrue(all(n[1] == f.notices[0][1] for n in f.notices))
+        f.tick_dialogue()
+        self.assertEqual([key]*2, [p[0] for p in f.panel])
+
+    def test_solo_play_keeps_the_order_of_the_choices(self):
+        f = self.start(solo=True)
+        self.assertEqual([['fight', '独自挑战'], ['coop', '邀请同伴']],
+                         f.battle_buttons(0, SPOTS['suicune']))
 
     def test_gym_students_take_on_both(self):
         f = self.f

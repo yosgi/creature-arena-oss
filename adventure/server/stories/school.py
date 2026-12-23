@@ -17,8 +17,7 @@ finished (load_school).
 from math import dist
 from random import Random
 
-from battle.encounter import member
-from creatures.field_data import FORMS, ROOT
+from creatures.field_data import FORMS
 from field.dialogue import JOINT, UNKNOWN
 from i18n import say
 from stories.episode import Episode
@@ -297,20 +296,10 @@ class SchoolStory:
                 and not self.results[i]]
         for i in hold:
             self.stop(i)
-        self.school_show_gain()
         self.school_scene = dict(kind=kind, seat=seat, z=z, at=self.now, hold=hold, then=then,
                                  **extra)
         for i in range(2):
             self.changes[i] += 1
-
-    def school_show_gain(self):
-        """The "you got Gengar" dialog waits until it has slipped into the shadow, and also opens
-        when another animation replaces this one.
-        """
-        seat, gain = (self.school_scene or {}).get('gain') or (None, None)
-        if gain:
-            gain[1] = self.now
-            self.gains[seat] = gain
 
     def school_scene_tick(self):
         scene = self.school_scene
@@ -323,7 +312,6 @@ class SchoolStory:
             self.grace[i] = max(self.grace[i], self.now+2)
         if self.now-scene['at'] < SCENES[scene['kind']]:
             return
-        self.school_show_gain()
         self.school_scene = None
         for i in range(2):
             self.changes[i] += 1
@@ -516,8 +504,8 @@ class SchoolStory:
             self.changes[i] += 1
 
     def school_join(self, seat):
-        """Gengar joins, only one for the whole team. It follows the one whose shadow it hid in,
-        or the other one when that trainer's balls are held.
+        """Gengar joins the team and slips into the shadow of the one it hid in, or of the other
+        when that trainer's balls are held. The cards wait for that scene.
         """
         if self.shared_story_claimed(GHOST):
             return self.school_finish(TOGETHER)
@@ -525,20 +513,17 @@ class SchoolStory:
                      and not self.ch4_holding(i)), None)
         if seat is None:
             return self.announce(HOLDING)
-        self.seen[seat]['caught:'+GHOST] = True
         self.school_finish(TOGETHER)
-        self.add_mon(seat, dict(member(ROOT['gengar'], LEVEL, FOREST), form='gengar', bond=GHOST),
-                     source='befriend', rare=True)
         self.school_rung = True
         here = [i for i in self.school_here()
                 if self.players[i]['region'] == self.players[seat]['region']]
-        if seat in here:
-            if self.players[seat]['region'] == SCHOOL:
-                gain, self.gains[seat] = self.gains[seat], None
-                self.school_play('leave', seat, here, gain=(seat, gain))
+        scene = seat in here and self.players[seat]['region'] == SCHOOL
+        if scene:
+            self.school_play('leave', seat, here)
+        self.join_team(seat, GHOST, 'befriend', SCENES['leave'] if scene else 0)
         for i in self.school_seats():
             if i != seat:
-                self.big(i, say('阿影钻进了{name}的影子里，一起放学了。', name=self.school_name(seat)))
+                self.big(i, '阿影在你们两个的影子里钻来钻去，一起放学了。')
 
     def school_after_trial(self, trial, outcome):
         """A playful battle: win, loss, draw, retreat and disconnect all count, so nobody gets
@@ -646,7 +631,7 @@ class SchoolStory:
         scene = self.school_scene
         if scene and scene['z'] == z:
             out['scene'] = {k: v for k, v in scene.items()
-                            if k not in ('at', 'z', 'then', 'note', 'gain')} | dict(
+                            if k not in ('at', 'z', 'then', 'note')} | dict(
                 id=round(scene['at'], 2), t=round(self.now-scene['at'], 2))
         return dict(school=out)
 
@@ -756,7 +741,9 @@ class SchoolStory:
                 buttons = [[k, label] for k, label in CHOICES.items()]
         elif key == GHOST:
             title, form = '阿影', 'gengar'
-            fight = [] if GHOST in self.busy_sites else [['fight', '陪它比一场'], ['coop', '两个人一起比']]
+            fight = [] if GHOST in self.busy_sites else [['coop', '两个人一起比'], ['fight', '陪它比一场']]
+            if self.solo:
+                fight.reverse()
             if GHOST in self.busy_sites:
                 rows = (('旁白', '阿影正比得起劲，一边比一边笑。'),)
             elif stage == 'last':
@@ -825,9 +812,9 @@ class SchoolStory:
         if cmd in ('count', 'alone'):
             return self.school_count(i, cmd == 'alone')
         if cmd == 'more':
-            return self.notice(i, '「它以前总赢，因为没人数到十。」小穗小声告诉你。')
+            return self.share(i, '「它以前总赢，因为没人数到十。」小穗小声告诉你。')
         if cmd == 'pat':
-            self.notice(i, '手心一凉。阿影眯起眼睛，把头又凑过来一点。')
+            self.share(i, '手心一凉。阿影眯起眼睛，把头又凑过来一点。')
             return self.school_play('pat', i)
         if cmd == 'again' and not self.school_round:
             hide = self.school_rng.randrange(3)

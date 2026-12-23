@@ -417,6 +417,10 @@ msgid "桥边，和同伴商量走哪条路"
 msgstr "By the bridge: decide together which way to go"
 
 #: server/stories/fog.py
+msgid "改主意，换一条路"
+msgstr "Change our minds"
+
+#: server/stories/fog.py
 msgid "算了，沿脚印绕过去"
 msgstr "No, let's follow the footprints instead"
 
@@ -498,6 +502,26 @@ msgstr "Hazefox isn't here yet. Let's wait for {name} to bring it."
 #: server/stories/fog.py
 msgid "栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。"
 msgstr "Granny Roost is leaning on the railing, resting with her eyes closed. You don't wake her."
+
+#: server/stories/fog.py
+msgid "换一条路"
+msgstr "Take the other way"
+
+#: server/stories/fog.py
+msgid "你们说好从林子中间过去。现在要改主意吗？"
+msgstr "You agreed to go through the middle of the woods. Do you want to change your minds?"
+
+#: server/stories/fog.py
+msgid "你们说好沿脚印绕过去。现在要改主意吗？"
+msgstr "You agreed to follow the footprints around. Do you want to change your minds?"
+
+#: server/stories/fog.py
+msgid "从中间过去"
+msgstr "Through the middle"
+
+#: server/stories/fog.py
+msgid "沿脚印绕过去"
+msgstr "Around, by the footprints"
 
 #: server/stories/fog.py
 msgid "绕到下游去找"

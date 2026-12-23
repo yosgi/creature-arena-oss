@@ -30,15 +30,15 @@ html.tv #photoButton kbd { font-size:15px; line-height:21px }
 html.tv #photoNote { left:calc(var(--tv-safe-x) + 78px); font-size:22px; max-width:520px }
 
 /* The album on the title page (game/album.js). */
-#album { color:#fff6dc; width:min(96vw,1040px); height:min(94dvh,760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }
-#album[open] { display:flex }
-#album::backdrop { background:#0d1f26cc }
-#album header { display:flex; align-items:baseline; justify-content:center; gap:12px }
-#album h3 { margin:0; font-size:21px }
-#album header small { color:#c9dcd6; font-size:14px }
-#album footer { display:flex; flex-wrap:wrap; justify-content:center; gap:9px }
-#album footer button { min-width:104px; min-height:44px }
-#album footer button:not(.gold) { color:#fff1ce }
+dialog#album { color:#fff6dc; width:min(96vw,1040px); height:min(94dvh,760px); max-width:none; max-height:none; padding:14px 16px; box-sizing:border-box; flex-direction:column; gap:10px; overflow:hidden }
+dialog#album[open] { display:flex }
+dialog#album::backdrop { background:#0d1f26cc }
+dialog#album header { display:flex; align-items:baseline; justify-content:center; gap:12px }
+dialog#album h3 { margin:0; font-size:21px }
+dialog#album header small { color:#c9dcd6; font-size:14px }
+dialog#album footer { display:flex; flex-wrap:wrap; justify-content:center; gap:9px }
+dialog#album footer button { min-width:104px; min-height:44px }
+dialog#album footer button:not(.gold) { color:#fff1ce }
 .albumGrid { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); grid-auto-rows:max-content; align-content:start; gap:12px; padding:6px }
 .albumGrid > button { display:grid; gap:5px; padding:7px 7px 6px; text-align:left; color:#2b3a40; background:#fbf4e2; border:1px solid #d8c79a; border-radius:6px; box-shadow:0 2px 0 #0005; content-visibility:auto; contain-intrinsic-size:auto 212px }
 .albumGrid :is(img,canvas) { display:block; width:100%; aspect-ratio:1.5; object-fit:cover; background:#d9cda9; border-radius:3px }
@@ -49,14 +49,14 @@ html.tv #photoNote { left:calc(var(--tv-safe-x) + 78px); font-size:22px; max-wid
 .albumOne :is(img,canvas) { max-width:100%; max-height:100%; min-height:0; object-fit:contain; border-radius:4px; background:#fbf4e2 }
 .albumAsk { margin:0; text-align:center; font-size:17px }
 @media (max-width:560px), (max-height:500px) {
-  #album { padding:9px 10px; gap:7px }
+  dialog#album { padding:9px 10px; gap:7px }
   .albumGrid { grid-template-columns:repeat(auto-fill,minmax(138px,1fr)); gap:8px }
-  #album footer button { min-width:72px; min-height:40px; font-size:14px }
+  dialog#album footer button { min-width:72px; min-height:40px; font-size:14px }
 }
-html.tv #album { width:min(88vw,1500px); height:88dvh }
-html.tv #album h3 { font-size:32px }
-html.tv #album header small { font-size:22px }
-html.tv #album footer button { min-height:60px; font-size:24px; padding:8px 24px }
+html.tv dialog#album { width:min(88vw,1500px); height:88dvh }
+html.tv dialog#album h3 { font-size:32px }
+html.tv dialog#album header small { font-size:22px }
+html.tv dialog#album footer button { min-height:60px; font-size:24px; padding:8px 24px }
 html.tv .albumGrid { grid-template-columns:repeat(auto-fill,minmax(270px,1fr)) }
 html.tv .albumGrid b { font-size:21px }
 html.tv .albumGrid small { font-size:18px }

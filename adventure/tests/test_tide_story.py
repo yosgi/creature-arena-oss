@@ -3,6 +3,7 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from reading import answer
 from rooms import saves
 from rooms.room import Room
 from rooms.session import Adventure
@@ -42,7 +43,7 @@ class TideStoryTest(unittest.TestCase):
         f = self.f
         panel = f.actions(i)
         self.assertIn(cmd, [k for k, _ in panel['buttons']])
-        f.act(i, 'resolve', [panel['ticket'], cmd])
+        answer(f, i, cmd)
 
     def accept(self, i):
         self.look(i, 'tide_quest')

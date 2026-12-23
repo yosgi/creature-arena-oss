@@ -852,10 +852,6 @@ msgid "靠近投球"
 msgstr "Get closer to throw"
 
 #: web/field/nearby.js
-msgid "好友的"
-msgstr "Your friend's"
-
-#: web/field/nearby.js
 msgid "{down}秒"
 msgstr "{down}s"
 
@@ -1112,14 +1108,6 @@ msgid "{name} 挣脱了！先对战"
 msgstr "{name} broke free! Battle it first"
 
 #: web/field.js
-msgid "馆主战无法撤退。落败会扣除一半金币。"
-msgstr "You can't retreat from a gym leader. If you lose, you pay half your coins."
-
-#: web/field.js
-msgid "对战信息"
-msgstr "About this battle"
-
-#: web/field.js
 msgid "等待回应"
 msgstr "Waiting for an answer"
 
@@ -1152,8 +1140,24 @@ msgid "收线"
 msgstr "Reel in"
 
 #: web/fishing.js
+msgid "和{name}一起收线"
+msgstr "Reeling in with {name}"
+
+#: web/fishing.js
 msgid "按 {key}"
 msgstr "Press {key}"
+
+#: web/fishing.js
+msgid "轮到你：按 {key}"
+msgstr "Your turn: press {key}"
+
+#: web/fishing.js
+msgid "轮到{name}：{key}"
+msgstr "{name}'s turn: {key}"
+
+#: web/fishing.js
+msgid "你也可以帮忙按"
+msgstr "You can press it too"
 
 #: web/fishing.js
 msgid "可容错一次"
@@ -2034,6 +2038,10 @@ msgstr "Go ashore"
 #: web/mounts.js
 msgid "坐到后面"
 msgstr "Sit behind"
+
+#: web/mounts.js
+msgid "换位置"
+msgstr "Swap seats"
 
 #: web/mounts.js
 msgid "在这里钓鱼"

@@ -1,14 +1,13 @@
 """What the people of shipwreck bay say and what their buttons do."""
 from math import dist
 
-from battle.encounter import member
 from creatures.field_data import FORMS, ability
 from i18n import listing, say
 from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
-                              BELL, BOX, BOX_LINES, BYE, CARP, CARP_LEVEL, DOUSED, DOWN,
+                              BELL, BOX, BOX_LINES, BYE, CARP, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
                               FAREWELL_LINES, FED, FIRE, FREE, GIVEN, GYARADOS, HOMECOMING,
-                              HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP,
+                              HOME_LINES, HOUSES, HOUSE_LINES, INTRO, INTRO_LINES, JOINED, LAMP, LEAVE,
                               LAMP_LINES, LIZI, MAN, MAST, MAST_STRANGER, PARTING, PARTING_LINES,
                               PHOTO, PHOTO_LINES, PHOTO_MORE, PLACE, RAINED, RAINED_LINES,
                               READY_LINES, REPAIR, SITES, SITE_LINES, TALK, TUGS, TUG_REST, WEST,
@@ -238,33 +237,23 @@ class BayTalks:
             self.tide_open(i, BOX) if PHOTO in self.flags else self.bay_find_photo(i)
 
     def bay_join(self, i):
-        """One for the whole team: it goes with whoever invites it first."""
+        """Whoever invites it, it goes with both."""
         if (self.players[i]['region'] != BAY or self.bay_phase() not in ('calm', 'rain')
             or self.shared_story_claimed(CARP)):
             return
-        self.seen[i]['caught:'+CARP] = True
         self.flags[CARP] = '最小的那只鲤鱼王跟着我们一起旅行了。'
-        self.add_mon(i, dict(member('magikarp', CARP_LEVEL, BAY), bond=CARP), source='gift',
-                     rare=True)
+        self.join_team(i, CARP)
         self.bay_note(self.flags[CARP])
 
     def bay_ride_along(self, i):
-        """Gyarados comes along without a battle or a ball, one per team, with whoever agrees
-        first (like Lapras). Its level is that of the battle, not above the player's current
-        cap. The bond means that it cannot be released.
+        """Gyarados comes along without a battle or a ball. Its level is that of the battle, not
+        above the trainer's current cap. Its cards wait until it swam over.
         """
-        from creatures.field_data import ROOT
         if self.players[i]['region'] != BAY or not self.bay_offer():
             return
-        shown = self.gains[i]
-        level = min(SPOTS[GYARADOS]['level'], self.level_cap(i))
-        self.seen[i]['caught:'+GYARADOS] = True
         self.flags[JOINED] = '暴鲤龙离开沉船湾，跟着我们一起旅行了。'
-        self.add_mon(i, dict(member(ROOT['gyarados'], level, BAY), form='gyarados', bond=GYARADOS),
-                     source='gift', rare=True)
         self.bay_left = self.now
-        self.bay_gain = (i, self.gains[i])
-        self.gains[i] = shown
+        self.join_team(i, GYARADOS, wait=LEAVE)
         self.bay_note(self.flags[JOINED])
         for n in range(2):
             self.changes[n] += 1

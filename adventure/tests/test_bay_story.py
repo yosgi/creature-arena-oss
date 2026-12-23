@@ -249,17 +249,17 @@ class StoryTest(BayStoryTest):
         self.assertEqual('阵雨', f.trip_view(0)['sky'])
         self.assertIsNone(f.bay_sky(TOWN))
 
-    def test_only_one_carp_for_the_whole_party(self):
+    def test_the_carp_joins_both_once(self):
         f = self.f
         self.enter(0, 1)
         self.calm()
         self.finish(0, 'join')
-        self.assertEqual([1, 0], [sum(m.get('bond') == CARP for m in b) for b in f.books])
+        self.assertEqual([1, 1], [sum(m.get('bond') == CARP for m in b) for b in f.books])
         f.panel[1] = None
         self.run_for(.2)
         f.panel[1] = None
         self.assertIsNone(self.open(1, CARP))  # already invited by someone: feed the fish directly
-        self.assertEqual(1, sum(m.get('bond') == CARP for b in f.books for m in b))
+        self.assertEqual([1, 1], [sum(m.get('bond') == CARP for m in b) for b in f.books])
         self.assertIsNotNone(f.bay_view(1, BAY)['bay']['feed'])
         self.assertIn(bay_data.FED, f.flags)
 
@@ -545,7 +545,7 @@ class PartnerTest(BayStoryTest):
         self.travel(0)
         self.assertNotIn(HOME, self.f.flags)
 
-    def test_joining_gives_one_partner_to_the_party(self):
+    def test_joining_gives_the_partner_to_both(self):
         f = self.f
         self.back()
         fights = f.fights[:]
@@ -553,15 +553,15 @@ class PartnerTest(BayStoryTest):
         # the other player still has this page open and cannot accept again
         self.assertEqual([], f.actions(0)['buttons'])
         self.choose(0, 'join')
-        self.assertEqual((0, 1), (len(self.mine(0)), len(self.mine(1))))
+        self.assertEqual((1, 1), (len(self.mine(0)), len(self.mine(1))))
         self.assertEqual(fights, f.fights)
         mon = self.mine(1)[0]
         self.assertEqual(('gyarados', 'magikarp'), (mon['form'], mon['key']))
         self.assertEqual(min(SPOTS[GYARADOS]['level'], f.level_cap(1)), mon['level'])
         self.assertIn(JOINED, f.flags)
-        self.assertIsNone(f.gains[1])  # first watch it swim over, then show "received"
+        self.assertEqual([None, None], f.gains)  # first watch it swim over, then show "received"
         self.run_for(bay_data.LEAVE+.1)
-        self.assertEqual('gyarados', f.gains[1][2])
+        self.assertEqual(['gyarados']*2, [g[2] for g in f.gains])
         self.assertTrue(f.bay_view(0, BAY)['bay']['gone'])
         self.assertIsNone(f.nearest(0, GYARADOS))
         self.assertIsNotNone(f.nearest(0, CARP))  # the smallest one is still waiting
@@ -594,7 +594,7 @@ class PartnerTest(BayStoryTest):
         self.run_for(1)
         self.assertIsNone(f.bay_scene)
         self.assertIsNone(f.nearest(0, GYARADOS))
-        self.assertEqual(1, len(self.mine(0))+len(self.mine(1)))
+        self.assertEqual([1, 1], [len(self.mine(i)) for i in (0, 1)])
         self.assertIn('它在外头', self.open(0, AUNT)['text'])
 
     def test_old_save_without_it_gets_the_offer(self):

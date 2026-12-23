@@ -72,14 +72,15 @@ class Party(Release):
         return 'caught:'+key in self.seen[i] or any(m.get('bond') == key for m in self.books[i])
 
     def shared_story_claimed(self, key):
+        """Whether this partner of the story travels with the team."""
         if key in SHARES and SHARES[key] in self.flags:
             return True
         return any(self.story_claimed(i, key) for i in range(len(self.books)))
 
-    def add_mon(self, i, m, source='gift', rare=False):
+    def add_mon(self, i, m, source='gift', rare=False, card=True):
         """Add a partner to the book. source is throw, fish, befriend or gift. Everything except a
         throw, whose ball animation shows its own reward, also goes into `gains` so that the
-        client opens the same reward dialog.
+        client opens the same reward dialog. card=False: the caller shows it later (show_gain).
         """
         m = capped(m, self.level_cap(i))
         self.books[i].append(m)
@@ -89,15 +90,19 @@ class Party(Release):
         joined = '{mon}加入队伍' if n in self.party[i] else '{mon}传送到电脑箱'
         shiny = '异色 · {mon}加入队伍' if n in self.party[i] else '异色 · {mon}传送到电脑箱'
         self.record(i, say(shiny if m.get('shiny') else joined, mon=FORMS[m['form']]))
-        if source != 'throw' and hasattr(self, 'gains'):
-            self.gain_serial += 1
-            book = self.books[i]
-            # [serial, time, form, level, shiny, new species, sent to the box, book size, source,
-            # rare]
-            self.gains[i] = [self.gain_serial, self.now, m['form'], m['level'],
-                             bool(m.get('shiny')), sum(b['key'] == m['key'] for b in book) == 1,
-                             n not in self.party[i], len(book), source, bool(rare),
-                             partner_rarity(m['form'], 5 if rare else None)]
+        if card and source != 'throw' and hasattr(self, 'gains'):
+            self.show_gain(i, n, source, rare)
+
+    def show_gain(self, i, n, source, rare):
+        """The card of partner n in this trainer's book."""
+        self.gain_serial += 1
+        book = self.books[i]
+        m = book[n]
+        # [serial, time, form, level, shiny, new species, sent to the box, book size, source, rare]
+        self.gains[i] = [self.gain_serial, self.now, m['form'], m['level'], bool(m.get('shiny')),
+                         sum(b['key'] == m['key'] for b in book) == 1, n not in self.party[i],
+                         len(book), source, bool(rare),
+                         partner_rarity(m['form'], 5 if rare else None)]
 
     # How many partner indexes each operation takes: [op, n], or [op, a, b] for a swap or a
     # replacement.

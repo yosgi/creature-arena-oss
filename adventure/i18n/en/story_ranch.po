@@ -109,18 +109,41 @@ msgstr "Mango"
 msgid "它认得他，不认得你。还给人家吧。"
 msgstr "It knows him. It doesn't know you. Give it back."
 
+#. said by 旁白
+#: server/stories/ranch.py
+msgid "阿响收下金币，嘴上说着要去买药，脚却朝路口走。"
+msgstr "Jingle pockets the coins and says he's off to buy the medicine. But his feet are heading for the crossroads."
+
+#. said by A
+#: server/stories/ranch.py
+msgid "药房在另一边。他这是要去哪儿？"
+msgstr "The herbalist's is the other way. Where's he going?"
+
+#. said by B
+#: server/stories/ranch.py
+msgid "趁他还在附近，我们先去牧人小屋。"
+msgstr "Let's get to the Shepherd's Hut while he's still around."
+
 #: server/stories/ranch.py
 msgid "牧场中间有人招手，脚边趴着一只叫不醒的小羊。"
 msgstr "Someone in the middle of the Ranch is waving. A little sheep lies at their feet and won't wake up."
-
-#: server/stories/ranch.py
-msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
-msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
 
 #. said by 阿响
 #: server/stories/ranch.py
 msgid "够了够了！两位真是大好人，我这就去买药。"
 msgstr "That will do! You two are so kind. I'm off to buy the medicine."
+
+#: server/stories/ranch.py
+msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
+msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
+
+#: server/stories/ranch.py
+msgid "你们凑了 {total} 金币，放进阿响手里。"
+msgstr "Together you put {total} coins into Jingle's hand."
+
+#: server/stories/ranch.py
+msgid "{name}出了 {price} 金币，还剩 {left} 金币。"
+msgstr "{name} paid {price} coins and has {left} left."
 
 #: server/stories/ranch.py
 msgid "去牧人小屋查查阿响的话。"
@@ -158,21 +181,6 @@ msgstr "I... I was minding it for him! Sheep-minding, ever heard of it?"
 msgid "少来这套。打一场，输了就老实认账！"
 msgstr "Oh, stop it. Let's battle, and if you lose, you own up!"
 
-#. said by 旁白
-#: server/stories/ranch.py
-msgid "阿响收下金币，嘴上说着要去买药，脚却朝路口走。"
-msgstr "Jingle pockets the coins and says he's off to buy the medicine. But his feet are heading for the crossroads."
-
-#. said by A
-#: server/stories/ranch.py
-msgid "药房在另一边。他这是要去哪儿？"
-msgstr "The herbalist's is the other way. Where's he going?"
-
-#. said by B
-#: server/stories/ranch.py
-msgid "趁他还在附近，我们先去牧人小屋。"
-msgstr "Let's get to the Shepherd's Hut while he's still around."
-
 #. said by 阿响
 #: server/stories/ranch.py
 msgid "行行行，去吧去吧，快去快回啊。门真锁着，白跑一趟可别怨我。"
@@ -182,6 +190,14 @@ msgstr "Fine, fine, off you go, and be quick about it. It really is locked, so d
 #: server/stories/ranch.py
 msgid "我去看看那扇门是不是真的锁了。"
 msgstr "I'm going to see if that door's really locked."
+
+#: server/stories/ranch.py
+msgid "每人出 {price} 金币"
+msgstr "Pay {price} coins each"
+
+#: server/stories/ranch.py
+msgid "一起凑 {price} 金币给他"
+msgstr "Give him {price} coins together"
 
 #: server/stories/ranch.py
 msgid "给他 {price} 金币"

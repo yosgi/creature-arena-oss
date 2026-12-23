@@ -2,6 +2,7 @@
 import unittest
 
 from field.wild import Field
+from reading import hold
 from stories.lake import NET
 from stories.ranch import CHOICE, FRAUD
 from test_exits import LAKE, MEADOW, RANCH, gate
@@ -80,17 +81,17 @@ class Talks(unittest.TestCase):
         mine, other = f.point_of(0), f.point_of(1)
         self.assertEqual(mine['dialogue'], other['dialogue'])
         self.assertTrue(other['mirror'])
-        before = f.life.coins[:]
-        f.act(1, 'resolve', [other['ticket'], 'pay'])
-        self.assertEqual('0', f.flags[CHOICE])  # the one who was asked pays
-        self.assertEqual([0, before[1]], [f.life.coins[0], f.life.coins[1]])
+        self.assertEqual([30, 30], f.life.coins)
+        hold(f, 'pay')
+        self.assertEqual('both', f.flags[CHOICE])  # each pays half
+        self.assertEqual([0, 0], f.life.coins)
         f.tick(.05)
         self.assertTrue(all(f.panel))
 
     def test_money_is_told_in_words(self):
         f = self.f
         self.open()
-        f.act(0, 'resolve', [f.point_of(0)['ticket'], 'pay'])
+        hold(f, 'pay')
         for _ in range(3):
             f.tick(.05)
         texts = ''
@@ -126,6 +127,7 @@ class Talks(unittest.TestCase):
 
     def test_the_same_words_do_not_stop_the_friend_twice(self):
         f = self.f
+        f.flags[CHOICE] = 'refused'  # a question for both comes up every time
         self.open()
         f.act(1, 'dismiss', None)
         f.act(0, 'dismiss', None)

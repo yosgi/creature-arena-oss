@@ -15,6 +15,7 @@ from world.regions import MAPS, center, route
 
 # Seconds to hold one's breath at the den: walking, sneaking.
 TRAIL_STAY = (7, 3.5)
+WAIT_NEAR = 120  # a friend this close waits along (pixels)
 
 
 def plan_trail(key):
@@ -111,11 +112,21 @@ class Trails:
                     buttons=buttons, form='', level=0, stage=stage)
 
     def trail_wait(self, i, key):
-        """Hold one's breath at the den until the elite comes out."""
-        stay = TRAIL_STAY[bool(self.players[i]['sneak'])]
-        self.lurk[i] = (key, self.now+stay, list(self.players[i]['pos']))
-        self.notice(i, '你屏住呼吸，等它出来……' if not self.players[i]['sneak']
-                    else '你压低身子，悄悄等着……')
+        """Hold one's breath at the den until the elite comes out. A friend beside waits along, and
+        the longer wait of the two counts.
+        """
+        seats = [i]
+        j = self.company(i)
+        if (j is not None and not self.players[j].get('ride')
+            and dist(self.players[i]['pos'], self.players[j]['pos']) <= WAIT_NEAR
+            and (self.lurk[j] or not self.busy(j))):
+            seats.append(j)
+        until = self.now+max(TRAIL_STAY[bool(self.players[n]['sneak'])] for n in seats)
+        for n in seats:
+            self.stop(n)
+            self.lurk[n] = (key, until, list(self.players[n]['pos']))
+            self.notice(n, '你屏住呼吸，等它出来……' if not self.players[n]['sneak']
+                        else '你压低身子，悄悄等着……')
 
     def tick_lurk(self):
         for i, wait in enumerate(self.lurk):
@@ -127,13 +138,18 @@ class Trails:
                 self.lurk[i] = None
                 self.notice(i, '脚步声惊动了它。再回去等一等吧。')
             elif self.now >= until:
-                self.lurk[i] = None
+                here = [n for n in self.team(i) if self.lurk[n] and self.lurk[n][0] == key]
                 for seat in self.team(i):
                     self.seen[seat]['trail:'+key] = 4
-                self.record(i, TRAIL_TEXT[key][3])
-                self.notice(i, TRAIL_TEXT[key][3])
-                if dist(p['pos'], center(*TRAILS[key][2])) <= 46:
-                    self.inspect(i, key)
+                for n in here:
+                    self.lurk[n] = None
+                    self.record(n, TRAIL_TEXT[key][3])
+                    self.notice(n, TRAIL_TEXT[key][3])
+                # One of them opens the talk and the other hears it.
+                near = [n for n in here
+                        if dist(self.players[n]['pos'], center(*TRAILS[key][2])) <= 46]
+                if near:
+                    self.inspect(near[0], key)
 
     def decorate_trail(self, s):
         """Name, button and direction of a mark. Nothing here tells which elite left it."""

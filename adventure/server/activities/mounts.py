@@ -2,7 +2,9 @@
 land in steeds.py.
 
 The state is part of the player, so it is broadcast and saved with them:
-p['ride'] while riding: form, n index in the book (driver only), seat 0 front / 1 back, z region,
+p['ride'] while riding: form, seat 0 front (drives) / 1 back, z region, n index in the book of its
+owner and of, the seat of that owner (both with the driver only; they stay with the reins when the
+two riders swap seats),
 at position, a heading (radians, 0 east, clockwise), v speed, ph on / ride / off, t start of this
 phase, k progress 0..1, hit bumps, act [number, 'pet' | 'wave' | 'look']
 p['moor'] just dismounted, the mount still waits: form, shiny, at, face, z, until
@@ -15,8 +17,8 @@ import math
 
 from activities import steeds
 from activities.mount_rules import (BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME, MOOR_NEAR,
-                                    MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, TURN_BACK, _spots,
-                                    facing, flood, ready, wrap)
+                                    MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, SWAP_REST,
+                                    TURN_BACK, _spots, facing, flood, ready, wrap)
 from activities.sea_life import SeaLife, _dry
 from i18n import say
 from stories.episode import Episode
@@ -32,6 +34,7 @@ class Mounts(SeaLife):
         self.sea_said = [{}, {}]  # repeat the same hint only after a while
         self.sea_next = {}  # zone -> when the next wild partner appears in the water
         self.sea_empty = {}  # zone -> how long nobody has been on the water
+        self.swapped = -9  # when the two riders last changed seats
         self.init_steeds()
         self.init_reins()
 
@@ -181,12 +184,12 @@ class Mounts(SeaLife):
         self.want_save = True
 
     def seat(self, p, form, n, seat, at, a, mon=None):
-        return dict(form=form, n=n, shiny=bool(mon and mon.get('shiny')), seat=seat, z=p['region'],
+        return dict(form=form, n=n, of=int(p is self.players[1]), shiny=bool(mon and mon.get('shiny')), seat=seat, z=p['region'],
                     at=[round(v, 1) for v in at], a=a, v=0, ph='on', t=self.now, k=0, hit=0,
                     act=[0, ''], swim=0, **{'from': [round(v, 1) for v in p['pos']]})
 
     def mount_join(self, i):
-        """Get on behind the friend on Lapras."""
+        """Get on behind the friend."""
         host = self.join_offer(i)
         if host is None:
             return
@@ -204,7 +207,8 @@ class Mounts(SeaLife):
         r = q.get('ride')
         if (self.solo or p.get('ride') or not r or r['seat'] or r['ph'] != 'ride'
             or r['z'] != p['region'] or r['v'] > 45 or RIDES[r['form']]['seats'] < 2
-            or self.mount_busy(i) or math.dist(r['at'], p['pos']) > 74):
+            or r.get('lent') in (1, 2, 3) and self.reins_learns(i) or self.mount_busy(i)
+            or math.dist(r['at'], p['pos']) > 74):
             return None
         return 1-i
 
@@ -213,6 +217,38 @@ class Mounts(SeaLife):
         r, o = self.players[i].get('ride'), self.players[1-i].get('ride')
         return (1-i if r and o and r['seat'] != o['seat'] and r['z'] == o['z']
                 and r['form'] == o['form'] else None)
+
+    def swap_offer(self, i):
+        """Whether the rear rider can take the reins now: the mount stands still and both are
+        free. In the riding lesson the pupil keeps the reins.
+        """
+        r, mate = self.players[i].get('ride'), self.rider_mate(i)
+        if self.solo or mate is None or not r['seat'] or self.now-self.swapped < SWAP_REST:
+            return False
+        o = self.players[mate]['ride']
+        return (r['ph'] == o['ph'] == 'ride' and o['v'] < 8 and not o.get('hop')
+                and not self.offline[mate] and not self.steed_then[mate]
+                and o.get('lent') not in (1, 2, 3)
+                and not self.mount_busy(i) and not self.mount_busy(mate))
+
+    def mount_swap(self, i):
+        """The rear rider moves to the front and drives. Pressing twice changes seats once
+        (SWAP_REST).
+        """
+        if not self.swap_offer(i):
+            return
+        mate = self.rider_mate(i)
+        p, q = self.players[i], self.players[mate]
+        p['ride'], q['ride'] = q['ride'], p['ride']
+        p['ride']['act'], q['ride']['act'] = q['ride']['act'], p['ride']['act']  # own gestures
+        self.swapped = self.now
+        for seat in (i, mate):
+            self.stop(seat)
+            self.sea_goal[seat] = []
+            self.players[seat]['ride']['v'] = 0
+        self.notice(i, '你坐到了前面，现在由你来带路。')
+        self.notice(mate, say('{name}坐到了前面，你可以歇一会儿了。', name=self.partner_name(mate)))
+        self.want_save = True
 
     def mount_off(self, i):
         p = self.players[i]
@@ -280,8 +316,9 @@ class Mounts(SeaLife):
                                 True)
                 return False
             return True
-        n = r['n']
-        ok = (self.on_call(i, n) and not self.books[i][n].get('released') and self.books[i][n]['form'] == r['form'])
+        n, of = r['n'], r.get('of', i)
+        ok = (self.on_call(of, n) and not self.books[of][n].get('released')
+              and self.books[of][n]['form'] == r['form'])
         if land and (ok or r.get('lent')):
             return True
         if r['ph'] != 'off' and (not ok or self.bay_held(i) or self.lake_rides[i]):
@@ -367,6 +404,8 @@ class Mounts(SeaLife):
             return
         if what == 'off':
             return self.mount_off(i)
+        if what == 'swap':
+            return self.mount_swap(i)
         if what in ('pet', 'wave'):
             if what == 'pet' and r['v'] > 20:
                 return
@@ -460,15 +499,20 @@ class Mounts(SeaLife):
         p.update(pos=list(r['to']), moving=False)
         if land:
             if r['seat'] == 0:
-                p['moor'] = self.steed_wait(r, r['at'], p['pos'])
+                self.moor_owner(i, r)['moor'] = self.steed_wait(r, r['at'], p['pos'])
             self.steed_down(i)
         elif r['seat'] == 0:
             back = math.atan2(p['pos'][1]-r['at'][1], p['pos'][0]-r['at'][0])
-            p['moor'] = dict(form=r['form'], shiny=r['shiny'], at=self.moor_spot(r, p['pos']),
-                             a=r['a'], look=facing(back), z=r['z'], until=self.now+MOOR_TIME, pet=0,
-                             **{'from': r['at']})
+            self.moor_owner(i, r)['moor'] = dict(
+                form=r['form'], shiny=r['shiny'], at=self.moor_spot(r, p['pos']), a=r['a'],
+                look=facing(back), z=r['z'], until=self.now+MOOR_TIME, pet=0, **{'from': r['at']})
         self.want_save = True
         return True
+
+    def moor_owner(self, i, r):
+        """The player beside whom the mount waits: its owner, unless they are on another map."""
+        owner = self.players[r.get('of', i)]
+        return owner if owner['region'] == r['z'] and not self.solo else self.players[i]
 
     def moor_spot(self, r, pos):
         """After getting off, the mount backs away and waits without covering the person or
@@ -687,14 +731,15 @@ class Mounts(SeaLife):
                     and all(map(number, r['at'])) and number(r.get('a'))
                     and (self.steed_load(i, r) if land else seas.open_water(p['region'], r['at'])))
             if good and r['seat'] == 0:
-                n = r.get('n')
-                good = (self.on_call(i, n) and self.books[i][n].get('form') == r['form'] and ready(self.books[i][n]))
+                n, of = r.get('n'), r.get('of', i)
+                good = (of in (0, 1) and self.on_call(of, n)
+                        and self.books[of][n].get('form') == r['form'] and ready(self.books[of][n]))
             if not good:
                 p.pop('ride')
                 continue
             p['ride'] = self.seat(p, r['form'], r.get('n') if r['seat'] == 0 else None, r['seat'],
                                   r['at'], r['a'], r)
-            p['ride'].update(ph='ride', k=1)
+            p['ride'].update(ph='ride', k=1, of=r.get('of', i))
             p['ride'].pop('from')
             p.update(pos=list(r['at']), face=facing(r['a']), moving=False)
         for i, p in enumerate(self.players):
@@ -734,6 +779,8 @@ class Mounts(SeaLife):
         elif r and r['ph'] == 'ride' and free:
             if r['v'] < 130 and self.land_spot(i, r['at']):
                 do.append(['off', '', ''])
+            if self.swap_offer(i):
+                do.append(['swap', '', r['form']])
             if r['v'] <= 20:
                 do += [['fish', '', ''], ['pet', '', r['form']]]
             elif r['seat']:

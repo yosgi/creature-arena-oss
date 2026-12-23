@@ -4,9 +4,11 @@ from typing import NamedTuple
 
 from activities import shop
 from battle.encounter import member
-from creatures.field_data import (CATCH_BASE, CRUSH_GAP, DOWN_BONUS, SNEAK_RADIUS, partner_rarity)
+from creatures.field_data import (CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FORMS, SNEAK_RADIUS,
+                                  partner_rarity)
 from field.movement import direction
 from field.party import traits
+from i18n import say
 from stories.chapter4 import HOLDING
 from world.regions import visible
 
@@ -26,7 +28,7 @@ class Captures:
         """Return the field throw rate, why a throw is not allowed, and active bonuses, or None
         out of reach.
         A direct throw needs either a level advantage of CRUSH_GAP for the lead partner, or a
-        partner you have just knocked down. Anything else has to be fought first.
+        partner one of you has just knocked down. Anything else has to be fought first.
         """
         p = self.players[i]
         a, b = p['pos'], m['pos']
@@ -37,8 +39,6 @@ class Captures:
             return None
         gap = m['level'] - self.books[i][p['slot']]['level']
         if m['down'] > self.now:
-            if i not in m.get('down_team', [m['down_by']]):
-                return Capture(0, '好友击倒的', 0, 0, True)
             # A partner lying down ignores sneaking, facing and distance; only rarity and level
             # gap count.
             rate = CATCH_BASE[m['rank']] + DOWN_BONUS - (5*gap if gap > 0
@@ -48,9 +48,7 @@ class Captures:
         behind = -(a[0]-b[0])*math.sin(angle)+(a[1]-b[1])*math.cos(angle) < -d*.55
         quiet = p['sneak'] and d <= SNEAK_RADIUS and self.now >= self.quiet_at[i]
         reason = ''
-        if m.get('hooked') and m.get('owner') != i:
-            reason = '好友钓上来的'
-        elif m.get('hooked'):
+        if m.get('hooked'):
             # A hooked partner always has to be beaten first, whatever the level gap.
             reason = '先对战'
         elif m['wary'] & (1<<i):
@@ -91,10 +89,8 @@ class Captures:
         info = self.capture(i, m) if m else None
         if not info:
             return
-        if m.get('hooked') and m.get('owner') != i:
-            return self.notice(i, '这是好友钓上来的。')
         if action == 'challenge' and info.down:
-            return self.notice(i, '它已经趴下了。' if not info.reason else '这只是好友击倒的。')
+            return self.notice(i, '它已经趴下了。')
         if action == 'throw' and info.reason:
             return self.notice(i, info.reason if info.down else '先对战')
         if action == 'throw' and self.ch4_holding(i):
@@ -121,7 +117,10 @@ class Captures:
         level, shiny, fresh = m['level'], bool(m.get('shiny')), False
         if self.rng.randrange(100) < info.rate:
             result = 'caught'
-            self.take(m)
+            self.take(m)  # from here on the friend's ball finds nothing: one catch for each
+            if info.down and len(self.team(i)) > 1:
+                self.notice(1-i, say('{name}收服了{mon}。', name=self.partner_name(1-i),
+                                     mon=FORMS[m['key']]))
             self.downed.discard(m['id'])
             # Coins were already paid when it was knocked down, so the catch does not pay them
             # again.

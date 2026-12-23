@@ -236,16 +236,18 @@ DECALS = {
 # Small things to do. `at` is the cell to walk to. `seats` lists the seated positions: pixels from
 # the centre of `at` to the seat (dx, dy), pose, facing and draw order (pixels from `at`).
 # Poses: sit, recline (deck chair), lie (sideways), swing, stomp (treading fruit), high (behind a
-# railing).
+# railing). `pair` replaces the positions while both trainers are there: they sit side by side in
+# the hammock instead of lying.
 PLAY = {
     'white_sand': [
         dict(id='sand_castle', at=(29, 35), do='build', verb='堆一堆', name='沙堡', top=5),
         dict(id='sand_loungers', at=(20, 32), do='seat', verb='躺下', name='沙滩躺椅',
              seats=[(-24, -20, 'recline', 0, -14), (0, -20, 'recline', 0, -14)]),
         dict(id='sand_hammock', at=(24, 11), do='seat', verb='躺下', name='吊床',
-             seats=[(-12, -29, 'lie', 0, -14)]),
+             seats=[(-12, -29, 'lie', 0, -14)]*2,
+             pair=[(-25, -27, 'sit', 0, -14), (1, -27, 'sit', 0, -14)]),
         dict(id='sand_lookout', at=(36, 32), do='seat', verb='爬上去', name='瞭望椅',
-             seats=[(0, -63, 'sit', 0, -14)]),
+             seats=[(-12, -63, 'sit', 0, -14), (12, -63, 'sit', 0, -14)]),
         dict(id='sand_clam', at=(51, 6), do='look', verb='听一听', name='大贝壳'),
         dict(id='sand_drift', at=(10, 34), do='seat', verb='坐下', name='漂来的木头',
              seats=[(-24, -28, 'sit', 0, -14), (2, -28, 'sit', 0, -14)]),

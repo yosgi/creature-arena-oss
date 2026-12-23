@@ -333,7 +333,10 @@ class MapleTown:
 
     def town_resolve(self, i, key, cmd):
         if key == 'sprout_band':
-            self.town_set('maple_band', i, 'yes' if cmd == 'yes' else 'no')
+            # One answer for everyone in the lobby who has not been asked yet.
+            for seat in self.team(i):
+                if self.players[seat]['region'] == LOBBY and band_flag(seat) not in self.flags:
+                    self.town_set('maple_band', seat, 'yes' if cmd == 'yes' else 'no')
             self.town_say('sprout_desk', '「戴上真好看！路上小心。」' if cmd == 'yes' else '「好的，下次再来玩！」')
             return self.town_out(i)
         if (key in LIFTS

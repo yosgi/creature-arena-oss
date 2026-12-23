@@ -4,7 +4,7 @@ import { tr, idOf, language, SOURCE } from '../i18n.js'
 import { map, art } from '../world.js'
 import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
-import { $, send, beep, state, seat as mySeat } from './context.js'
+import { $, send, beep, state, seat as mySeat, DIFFICULTY_LABEL } from './context.js'
 import { fillIcons } from './creature_card.js'
 import { reveal, dim } from '../reveal.js'
 import { SLOTS, HOLD, BOTH, drawChoices, paintChoices, jointHint } from '../choices.js'
@@ -46,7 +46,7 @@ export const lineHeld=()=>performance.now()<lineUntil
 export const readsOn=()=>performance.now()>lineUntil+600
 // Choosing (choices.js): the rows on screen, what this trainer holds, and for a decision of both
 // the state of the two trainers from the server.
-let picks=null, holding=null, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
+let picks=null, holding=null, pointed=false, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
 const later=/^(later|dismiss|awake|leave)$/
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
 export const choosing=()=>{
@@ -66,7 +66,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdRow,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
+  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
 }
 function holdRow(n) {
   const now=performance.now()
@@ -83,7 +83,11 @@ function holdRow(n) {
   if(picks?.joint&&(shared(n)||was&&shared(was.at))){sentHold=now;send('pledge',[storyPoint.ticket,shared(n)?picks.joint.cmds[n]:null])}
 }
 const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
-export const holdChoice=holdRow
+// A finger or mouse on row n, or null once it is gone. The keys, read in every frame, do not end it.
+export function holdChoice(n) {
+  pointed=n!=null
+  holdRow(n)
+}
 // Keys of a controller or keyboard: held a, b, x, y; fresh: one of them went down just now; leave:
 // the key to go was just pressed. A key still down from turning the page does not count.
 export function choiceKeys({fresh,leave,start,...held}) {
@@ -92,7 +96,8 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
   if(fresh||!SLOTS.some(slot=>held[slot]))armed=true
   if(leave||(now.out==='start'?start:fresh&&held.x)){if(!lineHeld())now.leave();return true}
-  holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
+  if(down.length)pointed=false
+  if(!pointed)holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
   return true
 }
 // Who holds what on this page: both trainers in a decision of both, else only this one.
@@ -112,6 +117,7 @@ export function updatePledges(next) {
 }
 globalThis.requestAnimationFrame?.(function draw(){
   if(choosing()){
+    if(pointed&&holding)holdRow(holding.at) // a resting finger sends no events of its own
     const {box,buttons}=picks, holds=holdView()
     paintChoices(box,holds,holdNames(),holdHint(holds))
     if(holding&&!shared(holding.at)&&performance.now()-holding.since>=HOLD*1000){
@@ -132,7 +138,7 @@ function sayLine(box,el,text) {
 // Narrative interactions use the same bottom-of-screen reading rhythm as
 // chapter dialogue. All decisions appear after the last line has been read. who is the title in the
 // source language; a line is [speaker, text, speaker in the source language].
-export function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=false, who=name}={}) {
+export function storyDialogue(id, name, text, form, choices=[], {endLabel, who=name}={}) {
   const sheet=$('fieldSheet')
   const seatWidth=document.body.dataset.half ? innerWidth/2 : innerWidth
   // About four lines. Latin letters are half as wide as Chinese characters.
@@ -166,7 +172,7 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
     e.stopImmediatePropagation()
     e.preventDefault()
   },true)
-  if(choices.length===1||optional){
+  if(choices.length===1){
     const later=document.createElement('button')
     later.textContent=tr('稍后再说')
     later.className='talkBack'
@@ -260,7 +266,7 @@ export function talkInfo() {
 }
 const storyRows=new WeakMap()
 function talkButtons(root) {
-  const buttons=root?[...root.querySelectorAll('button:not(.picks button)')]:[]
+  const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
   return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
@@ -312,7 +318,7 @@ export function talkPartner(id,cmd) {
 export function talkPress(i) {
   const root=storyActive()?$('storyDialogue'):sheetTalk?.box
   if(i<0)root?.querySelector(i===-2?'.talkBack':'#storyNext')?.click()
-  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button:not(.picks button)')[i]?.click()
+  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button:not(.answers button)')[i]?.click()
 }
 
 // A dialogue with a photo (dragon_photo.py): shown above the box until the dialogue closes, with a
@@ -365,7 +371,10 @@ function paintStory(quiet=false) {
     let openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
     for(const [cmd,label] of point.buttons){
       const button=document.createElement('button')
-      button.textContent=label;button.dataset.resolve=cmd
+      const place=state.scene.trip?.spots?.find(s=>s.id===point.id), grade=cmd==='coop'?place?.coopDifficulty:cmd==='fight'?place?.difficulty:null
+      button.textContent=label+(DIFFICULTY_LABEL[grade]?' · '+DIFFICULTY_LABEL[grade]:'')
+      if(grade)button.dataset.difficulty=grade
+      button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
       button.onclick=()=>{if(lineHeld())return;if(performance.now()<openAt){openAt=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
@@ -449,7 +458,6 @@ function speakingNow() {
     const t=sheetTalk
     if(!t||!$('fieldSheet')?.open||!t.box.isConnected)return null
     who=t.speakers[t.at]
-    if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
   const now=whoIs(who,title,null,shown||who), talking=now.kind==='player'||now.kind==='person'
   // since: when this person started speaking, for the small hop on the map (hop in speakers.js);

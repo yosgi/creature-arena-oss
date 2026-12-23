@@ -132,7 +132,8 @@ class MapPlay:
             return None
         s = SPOTS[r['id']]
         x, y = center(*s['at'])
-        dx, dy, pose, face, sort = s['seats'][r['seat']]
+        both = all(q and q['id'] == r['id'] for q in self.rest)
+        dx, dy, pose, face, sort = s['pair' if both and 'pair' in s else 'seats'][r['seat']]
         return [x + dx, y + dy, pose, face, y + sort, r['id']]
 
     def play_target(self, i, key):
@@ -159,18 +160,18 @@ class MapPlay:
                 return self.notice(i, BUILD_FULL[key])
             self.flags[key] = f'{self.life.day(self.now)}:{n+1}'
             self.want_save = True
-            return self.notice(i, BUILD_LINES[key][n])
+            return self.share(i, BUILD_LINES[key][n])
         if do == 'ring':
             self.rung[key] = self.rung.get(key, -1) + 1
-            return self.notice(i, ('叮。', '咚。', '叮咚。', '嗡……',
-                                   '叮！整个山洞都跟着唱了一声。')[self.rung[key] % s['top']])
+            return self.share(i, ('叮。', '咚。', '叮咚。', '嗡……',
+                                  '叮！整个山洞都跟着唱了一声。')[self.rung[key] % s['top']])
         if do == 'feed':
-            return self.notice(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
-                               else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
+            return self.share(i, '一把谷子撒下去，扑棱棱，都来了。' if not self.life.night(self.now)
+                              else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
         if do == 'treat':
             name = self.treat_name(i)
-            return self.notice(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
-        self.notice(i, self.play_line(LOOK_LINES[key]))
+            return self.share(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
+        self.share(i, self.play_line(LOOK_LINES[key]))
 
     def treat_name(self, i):
         from creatures.field_data import FORMS

@@ -17,7 +17,7 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
-from field.dialogue import JOINT
+from field.dialogue import ALONE, JOINT
 from field.movement import direction
 from i18n import say
 from stories.episode import Episode
@@ -131,7 +131,9 @@ CARDS = {
         ('village', '他留下一张纸条，说自己往北走了。')]),
 }
 
-JOINT[FOX] = ('stop', 'stay')
+# First the wish of both, then whether they step up or think again.
+JOINT[FOX] = (('stop', 'stay'), ('coop', 'undo'))
+ALONE.add(FOX)
 
 
 def register(places):
@@ -528,11 +530,12 @@ class ValleyStory:
             title = '绯婆婆的墓'
             rows = [('旁白', '墓边开了一片花，都是真的。昨天的那枝还压在最下面。' if phase == 'ruin' and self.valley_days()
                      else '墓前放着绯婆婆的那枝花。' if phase == 'ruin'
-                     else '你放的那枝花还在，旁边又冒出几棵小芽。' if LAID in self.flags else '石碑很干净，像是有谁一直替她擦着。')]
+                     else '你放的那枝花还在，旁边又冒出几棵小芽。' if LAID in self.seen[i]
+                     else '同伴放的那枝花还在，旁边又冒出几棵小芽。' if LAID in self.flags else '石碑很干净，像是有谁一直替她擦着。')]
             if (claimed and 'ninetales' in (self.players[i]['lead'],
                                             self.players[0]['lead'] if self.solo else '')):
                 rows.append(('旁白', '九尾在墓前坐了一会儿，用鼻尖碰了碰石碑，又走回你身边。'))
-            lay = phase == 'rest' and LAID not in self.flags
+            lay = phase == 'rest' and LAID not in self.seen[i]
             return title, tuple(rows), [['lay', '放一枝花']] if lay else []
         if SEEN_GRAVE in self.flags:
             return title, (('旁白', '石碑上刻着一个「绯」字，旁边的土被趴出了一个浅窝。'),), []
@@ -543,7 +546,7 @@ class ValleyStory:
             rows = ((('旁白', '风把一片花瓣吹到它鼻尖上。它还是睡得很沉。'),) if VISITED in self.flags
                     and self.valley_again[i] != self.panel[i][1] else REST_LINES)
             return '九尾', rows, [['pet', '替它拂掉灰'],
-                                *([] if LAID in self.flags else [['lay', '放一枝花']])]
+                                *([] if LAID in self.seen[i] else [['lay', '放一枝花']])]
         if phase == 'ruin':
             rows = (('旁白', '九尾守在墓前，看见你，尾巴轻轻摇了摇。亮着火的尾尖又多了几条。' if self.valley_days()
                      else '九尾坐在墓前，望着山口的太阳。'),)
@@ -644,11 +647,20 @@ class ValleyStory:
             return self.story_fight(i, FOX, cmd == 'coop')
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
             self.valley_pet, self.valley_ask = (i, self.now), i if key == DAWN else None
-            return self.notice(i, PET_JOINED if phase == 'ruin' else PET_REST)
-        if cmd == 'lay' and phase == 'rest' and LAID not in self.flags:
-            self.flags[LAID] = '1'
-            self.valley_record(LAID)
-            return self.big(i, '你把花放在石碑前。风吹过来，它没有倒。')
+            return self.share(i, PET_JOINED if phase == 'ruin' else PET_REST)
+        if cmd == 'lay' and phase == 'rest' and LAID not in self.seen[i]:
+            # Each trainer lays a flower: together when they stand beside each other.
+            seats = [j for j in self.witnesses(i) if LAID not in self.seen[j]]
+            for j in seats:
+                self.seen[j][LAID] = 1
+            if LAID not in self.flags:
+                self.flags[LAID] = '1'
+                self.valley_record(LAID)
+            self.want_save = True
+            for j in seats:
+                self.big(j, '你们各放了一枝花。风吹过来，两枝靠在一起，都没有倒。' if len(seats) > 1
+                         else '你把花放在石碑前。风吹过来，它没有倒。')
+            return
         if cmd == 'join' and phase == 'ruin' and not self.shared_story_claimed(FOX):
             self.valley_join(i)
 
@@ -687,14 +699,9 @@ class ValleyStory:
             self.valley_tell(j, STAY)
 
     def valley_join(self, i):
-        from battle.encounter import member
-        from creatures.field_data import ROOT
-        s = SPOTS[FOX]
-        self.seen[i]['caught:'+FOX] = True
-        self.add_mon(i, dict(member(ROOT[s['form']], s['level'], VALLEY), form=s['form'], bond=FOX),
-                     source='befriend', rare=True)
+        self.join_team(i, FOX, 'befriend')
         for j in self.valley_seats():
-            self.record(j, say('九尾愿意跟着{name}，去看看别的花。', name=self.players[i].get('name') or '你们'))
+            self.record(j, '九尾愿意跟着你们，去看看别的花。')
             if self.panel[j] and self.panel[j][0] in (DAWN, FOX):
                 self.panel[j] = None
                 self.changes[j] += 1

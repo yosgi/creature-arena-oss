@@ -202,12 +202,13 @@ const MAKE = {
     if (v >= 5) { p.post(-6, -34, 12, 17, S, .3); p.poly([[-8, -34], [0, -46], [8, -34]], S, x => x < 0 ? 5 : 3); p.fill(-2, -29, 4, 5, S, 0); p.ball(-9, -1, 3, 3, '#f2a59a'); p.ball(9, -1, 3, 3, '#f2a59a') }
     p.edge().shadow(1, 1, 24, 6)
   }],
-  lookout: [56, 94, 28, 88, p => {
+  lookout: [80, 94, 40, 88, p => {
     p.line(-13, 0, -9, -46, WOOD, 2, 3); p.line(13, 0, 9, -46, WOOD, 2, 3); p.line(-11, -14, 10, -30, WOOD, 1, 2)
     for (let i = 0; i < 6; i++) p.plank(-6, -6 - i * 7, 12, 2, CREAM, 3)
     p.line(-6, 0, -6, -44, CREAM, 3, 2); p.line(6, 0, 6, -44, CREAM, 2, 2)
-    p.plank(-14, -48, 28, 5, CREAM); p.fill(-13, -62, 2, 15, CREAM, 3); p.fill(12, -62, 2, 15, CREAM, 2); p.plank(-12, -58, 24, 3, RED); p.line(-13, -62, -13, -78, WOOD, 3, 2); p.line(13, -62, 13, -78, WOOD, 2, 2)
-    p.poly([[-19, -76], [-13, -85], [13, -85], [19, -76]], RED, x => x < 0 ? 4 : 3); for (let i = 0; i < 3; i++) p.fill(-10 + i * 9, -84, 4, 8, CREAM, 4)
+    p.line(-9, -34, -22, -45, WOOD, 3, 2); p.line(9, -34, 22, -45, WOOD, 2, 2) // braces: the bench seats two
+    p.plank(-26, -48, 52, 5, CREAM); p.fill(-25, -62, 2, 15, CREAM, 3); p.fill(24, -62, 2, 15, CREAM, 2); p.plank(-24, -58, 48, 3, RED); p.line(-25, -62, -25, -78, WOOD, 3, 2); p.line(25, -62, 25, -78, WOOD, 2, 2)
+    p.poly([[-32, -76], [-25, -85], [25, -85], [32, -76]], RED, x => x < 0 ? 4 : 3); for (let i = 0; i < 6; i++) p.fill(-23 + i * 9, -84, 4, 8, CREAM, 4)
     p.edge().shadow(2, 0, 18, 5)
   }],
   clam: [74, 58, 25, 50, p => {

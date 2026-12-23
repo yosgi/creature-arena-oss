@@ -29,6 +29,7 @@ from field.population import Population
 from field.records import Records
 from field.roads import Roads
 from field.signs import Signposts
+from field.story_partners import StoryPartners
 from field.dialogue import Dialogue
 from field.settle import Settling
 from field.together import Together
@@ -41,7 +42,8 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Records, Dialogue, Settling, Together, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
+            Encounters, Interactions, Records, StoryPartners, Dialogue, Settling, Together, Walking,
+            MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
     roadworks = ROADWORKS
@@ -65,6 +67,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # A touch stick pushed all the way runs, only for that movement.
         self.dash = [False, False]
         self.init_dialogue()
+        self.init_story_partners()
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.exit_from = [None, None]  # last place clear of an exit
@@ -240,6 +243,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         rolling = any([step(self, dt) for step in hooks('tick')])
         self.tick_players(dt)
         self.tick_dialogue()
+        self.tick_cards()
         # At rest avoid streaming the whole landscape at LAN movement rates.
         if self.now < self.refresh and not rolling and not any(p['moving'] for p in self.players):
             return False
@@ -275,16 +279,16 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
                 info = self.capture(i, m)
                 if not info:
                     info = Capture(0, '', 0, 0, False)
-                # Index 8: seconds left lying down; index 12: whether this seat knocked it down.
+                # Index 8: seconds left lying down; index 12: whether it does (either may throw).
                 down = min(DOWN_SECONDS, max(0, math.ceil(m['down']-self.now)))
                 nearby.append([m['id'], m['key'], round(u), round(v), m['face'], any(m['velocity']),
                                m['level'], info.rate, down, info.reason,
                                info.quiet, info.behind,
-                               int(bool(down) and i in m.get('down_team', [m['down_by']])),
+                               int(bool(down)),
                                m['size'], m['shiny'], m['nature'],
                                0 if down else m.get('emote', 0),
-                               # 17 just pulled ashore (1 by you, 2 by your friend)
-                               (1 if m['owner'] == i else 2) if m.get('hooked') else 0,
+                               # 17 just pulled ashore
+                               int(bool(m.get('hooked'))),
                                difficulty(self, i, m['key'], m['level'], health=health,
                                           strength=strength, ally=with_ally),
                                # 19 in the water (only its shadow shows from afar)

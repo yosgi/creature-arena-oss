@@ -122,7 +122,7 @@ class AiAlly(unittest.IsolatedAsyncioTestCase):
             grew = [f.books[i][0]['xp'] > before[i] for i in (0, 1)]
             self.assertEqual(grew, [outcome == 'victory']*2, outcome)
             if outcome == 'victory':
-                self.assertEqual(f.wild[self.ident]['down_team'], [0])
+                self.assertGreater(f.wild[self.ident]['down'], f.now)
             # Right after a battle another one together is possible.
             self.play('ok')
             self.play('challenge', self.ident-1)

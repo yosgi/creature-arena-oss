@@ -26,7 +26,7 @@ def register(places):
     places.STEPS['bay'] = list(SITES)
     places.HELP['bay'] = SITES
     spot(GYARADOS, BAY, *VILLAGE_PIER[-1], '暴鲤龙', 'boss', 'gyarados', 11, terrain='water',
-         ally='cloyster', no_catch=True)
+         ally='cloyster', no_catch=True, join_capped=True)
     spot(WEST, BAY, 19, 34, '西滩的渔网', 'gym_staff', 'houndour', 9, bench=['koffing'], bench_level=8,
          prize=0)
     spot(MAST, BAY, 39, 39, '断桅下的铁笼', 'gym_staff', 'golbat', 9, bench=['ekans'], bench_level=8,
@@ -69,7 +69,6 @@ class BayStory(BayScenes, BayTalks):
         self.bay_away = [False, False]  # left the bay since the farewell
         self.bay_empty = False  # everyone has been on another map since the farewell
         self.bay_left = None  # when Gyarados agreed to come along
-        self.bay_gain = None  # the "you got Gyarados" dialog, shown after it swam over
 
     def bay_rescued(self):
         return sum(k in self.flags for k in SITES)

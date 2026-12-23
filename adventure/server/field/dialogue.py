@@ -14,9 +14,13 @@ REST = 'rest_together'  # both go to sleep until the same hour
 HOLD = 1.1  # seconds both hold a choice that concerns both (web/choices.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
-# Choices the two trainers make together, by panel: the stories add theirs.
 PLAY = 'play_together'  # one wants to play a small game: together, or alone?
+# Choices the two trainers make together, by panel: the stories add theirs. A panel that asks
+# different questions in turn has a tuple of pairs.
 JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
+# Those that one trainer settles alone while the friend is on another map; the others wait. On the
+# same map a plain press by one trainer does not decide them (Panels.resolve).
+ALONE = set()
 
 
 class Dialogue:
@@ -27,6 +31,7 @@ class Dialogue:
         self.mirror = [None, None]  # the panel copied from there
         self.leftover = [None, None]  # last page set, when the speaker closed the talk first
         self.offered = [None, None]  # ticket of the last talk offered to the friend
+        self.passed = [None, None]  # ticket of the talk this listener walked out of
         self.answered = [False, False]
         self.heard = set()
         self.pledges = [None, None]  # [ticket, cmd, held since, last report]
@@ -59,9 +64,17 @@ class Dialogue:
         for seat in self.team(0):
             self.big(seat, text, who)
 
+    def talk_coming(self, i):
+        """The friend has just opened a talk that this trainer is about to hear: scenes of their
+        own wait, so that both read the same box.
+        """
+        j = self.company(i)
+        return bool(j is not None and self.panel[j] and self.panel[j][0] not in (WORD, HELP)
+                    and self.listen[j] is None and self.offered[j] != self.panel[j][1])
+
     def tick_words(self):
         for i in range(2):
-            if (self.words[i] and not self.panel[i] and not self.fights[i] and not self.results[i]
+            if (self.words[i] and not self.talk_coming(i) and not self.panel[i] and not self.fights[i] and not self.results[i]
                 and not self.players[i].get('battling') and not self.held(i)
                 and not self.offline[i] and not self.town_busy(i) and not self.mate_fights(i)
                 and not self.bond_choosing(i)
@@ -79,6 +92,8 @@ class Dialogue:
     # ---- Listening ----
     def can_listen(self, j, i):
         p = self.players[j]
+        if (p.get('ride') or {}).get('lent') in (1, 2, 3):
+            return False  # in the riding lesson: a talk would let them down
         return bool(self.company(i) == j and not self.panel[j] and not self.fights[j]
                     and not self.results[j] and not p.get('battling') and not self.invite
                     and (p.get('ride') or {}).get('ph') not in ('on', 'off')
@@ -95,13 +110,17 @@ class Dialogue:
                 self.follow(j, self.listen[j])
         for i in range(2):
             panel = self.panel[i]
-            if not panel or self.listen[i] is not None or self.offered[i] == panel[1]:
+            if not panel or self.listen[i] is not None:
+                continue
+            # A decision of both waits for a friend who was busy when it came up.
+            if self.offered[i] == panel[1] and (self.passed[1-i] == panel[1] or self.panel[1-i]
+                                                or not self.joint(i)):
                 continue
             self.offered[i] = panel[1]
             if panel[0] in (WORD, HELP):
                 continue  # told to each of them already, or a trainer's own thought
             point = self.actions(i)
-            words = (panel[0], str(point.get('text')))
+            words = (panel[0], str(point.get('news', point.get('text'))))
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
                 continue
             j = 1-i
@@ -125,7 +144,7 @@ class Dialogue:
                 self.mirror[j] = self.panel[j] = self.panel[i]
                 self.offered[i] = self.panel[i][1]
                 self.changes[j] += 1
-        elif self.answered[i] or self.fights[j] or self.mirror[j][0] in JOINT:
+        elif self.answered[i] or self.fights[j]:
             self.hush(j)
         else:
             # The speaker closed it first: the listener finishes reading, without choices.
@@ -183,6 +202,7 @@ class Dialogue:
         host = self.listen[i]
         if host is not None and self.panel[i] == self.mirror[i]:
             if action == 'dismiss':
+                self.passed[i] = self.panel[i][1]
                 self.hush(i)
             elif not self.leftover[i] and self.panel[host] == self.mirror[i]:
                 self.answered[host] = True
@@ -202,14 +222,17 @@ class Dialogue:
     # ---- Deciding together ----
     def joint(self, i):
         """The two commands both have to hold in this trainer's panel, or None."""
-        pair = JOINT.get(self.panel[i][0]) if self.panel[i] else None
-        if not pair or self.solo or any(self.offline):
+        pairs = JOINT.get(self.panel[i][0]) if self.panel[i] else None
+        if not pairs or self.solo or any(self.offline):
+            return None
+        if self.panel[i][0] in ALONE and self.company(i) is None:
             return None
         host = i if self.listen[i] is None else self.listen[i]
         if not self.panel[host] or self.leftover[i]:
             return None
         open_ = {cmd for cmd, _ in self.actions(host)['buttons']}
-        return pair if open_.issuperset(pair) else None
+        return next((pair for pair in (pairs if isinstance(pairs[0], tuple) else (pairs,))
+                     if open_.issuperset(pair)), None)
 
     def joint_view(self, i):
         pair = self.joint(i)

@@ -12,6 +12,7 @@ journal is per player.
 from math import dist
 
 from i18n import listing, say
+from field.dialogue import ALONE, JOINT
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import Z, center
@@ -29,6 +30,9 @@ SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
 # letter was sent ("way:day"), and the answer.
 BLANKET, HEARD, ROPE, COUNTED = 'farm_blanket', 'farm_heard', 'farm_rope', 'farm_counted'
 LETTER, REPLY = 'farm_letter', 'farm_reply'
+# Who gets the blanket and how the letter travels are decided by both.
+JOINT.update({WEAVER: ('lamb', 'ewe'), KITE_KID: ('fly', 'mail')})
+ALONE.update((WEAVER, KITE_KID))
 # With all sheep counted, Damai moves next to Baitang.
 DOG_HOME = (45, 31)
 
@@ -293,12 +297,12 @@ class RanchLife:
             self.flags[BLANKET] = cmd
             self.farm_note('棉婆婆织好了毯子，我们把它送给了小卷。' if cmd == 'lamb'
                            else '棉婆婆织好了毯子，我们把它送给了白糖。')
-            self.farm_gift('棉婆婆', ('snack', 2))
             self.tide_open(i, key)
+            self.farm_gift('棉婆婆', ('snack', 2))
         elif key == EWE and cmd == 'take' and HEARD in self.flags and ROPE not in self.flags:
             self.flags[ROPE] = '1'
             self.farm_note('白糖把旧铃绳给了我们，带去给路口的大麦。')
-            self.notice(i, '收下了白糖的旧铃绳')
+            self.share(i, '收下了白糖的旧铃绳')
         elif key == DOG and cmd == 'give' and ROPE in self.flags and COUNTED not in self.flags:
             self.flags[COUNTED] = '1'
             self.farm_note('大麦闻了铃绳，数到了第十二下。它去找白糖了。')
@@ -308,13 +312,13 @@ class RanchLife:
         elif key == KITE and cmd == 'take' and KITE not in self.flags:
             self.flags[KITE] = '1'
             self.farm_note('在东南边的树上找到了小豆的风筝，信还绑在上面。')
-            self.notice(i, '取下了小豆的风筝')
+            self.share(i, '取下了小豆的风筝')
         elif (key == KITE_KID and cmd in ('fly', 'mail') and KITE in self.flags
               and LETTER not in self.flags):
             self.flags[LETTER] = f'{cmd}:{self.life.day(self.now)}'
             self.farm_note('我们接上长线，把小豆的信放上了天。' if cmd == 'fly' else '我们托乔叔把小豆的信捎上了船。')
-            self.farm_gift('小豆', ('bait', 3))
             self.tide_open(i, key)
+            self.farm_gift('小豆', ('bait', 3))
 
     def farm_met(self, i, key):
         """Progress recorded when a panel opens."""

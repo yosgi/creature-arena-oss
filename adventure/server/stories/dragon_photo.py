@@ -204,5 +204,5 @@ class DragonPhoto:
 
     def pet_dragon(self, i):
         self.dragon_play(PET)
-        self.notice(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
-                    '电龙眯起眼睛，把头往你手心里蹭了蹭。')
+        self.share(i, '电龙闭上眼睛，尾巴一下一下轻轻拍着地。' if self.dragon_photo() else
+                   '电龙眯起眼睛，把头往你手心里蹭了蹭。')

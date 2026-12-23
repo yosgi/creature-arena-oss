@@ -148,7 +148,7 @@ class TownTest(unittest.TestCase):
             self.f.act(0, 'use', 'bread')
         self.assertEqual(bag['bread'], 1)
         self.assertEqual(self.f.view(0)['sprint'], 90)
-        self.assertEqual(self.f.view(1)['sprint'], 0)
+        self.assertEqual(self.f.view(1)['sprint'], 90)  # shared with the friend on the map
         self.f.now += 90
         self.f.act(0, 'use', 'bread')
         self.assertEqual(bag['bread'], 0)

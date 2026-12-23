@@ -165,7 +165,13 @@ export function updateMate(talking) {
   const key = JSON.stringify([bond()?.room, bond()?.meals, bond()?.bread])
   if (was && key !== was && near) {
     if (box.dataset.page === 'items') pickItem()
-    else if (box.dataset.page === 'count') pickCount()
+    else if (box.dataset.page === 'count') {
+      // The cursor stays: a press meant for "+1" must not give.
+      const at = (pad.marked() || document.activeElement)?.dataset?.step
+      pickCount()
+      const same = at && box.querySelector('[data-step="' + at + '"]')
+      if (same) { same.focus({ preventScroll: true }); pad.mark(same) }
+    }
   }
   if (near) was = key
 }

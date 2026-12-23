@@ -11,6 +11,7 @@ HOOK_STAY = TABLE['stay']
 TIERS = ('loot', 'common', 'rare', 'very-rare')
 RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}
 KEYS = ('a', 'b', 'x', 'y')
+HELP_NEAR = 60  # a friend standing this close can help to reel in (pixels)
 # Chance that the catch is the fish visible beside the float, when the rarity matches.
 FAVOUR = .7
 

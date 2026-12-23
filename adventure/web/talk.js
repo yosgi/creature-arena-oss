@@ -109,7 +109,7 @@ export function createTalk(press, seats = () => []) {
         c.drawImage(a.face, 0, 0, 48, 48)
       }
       foot.textContent = ''
-      box.querySelector('.picks')?.remove()
+      box.querySelector('.answers')?.remove()
       // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
       const own = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd))

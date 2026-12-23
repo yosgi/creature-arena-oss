@@ -14,7 +14,7 @@ from world.places import AFTER, SPOTS
 # Entries of `seen` that stay with one trainer: their own partners, talks, tips and presents.
 PERSONAL = {'firstDuel', 'evolution', 'shared', 'chestnut', 'north_more', 'north_ball',
             'valley_flower'}
-PERSONAL_KINDS = ('caught:', 'skilltip:', 'evidence:', 'sea:')
+PERSONAL_KINDS = ('caught:', 'card:', 'skilltip:', 'evidence:', 'sea:')
 WON = '胜利'
 
 
@@ -107,7 +107,7 @@ class Records:
 
     def settle_records(self):
         """Older saves kept two separate stories. Join them once: nobody loses anything, and
-        presents only one of the two had picked up are handed to the other.
+        presents and partners of the story only one of the two had are given to the other.
         """
         if self.solo:
             return
@@ -138,6 +138,7 @@ class Records:
             self.visited[i] += [z for z in self.visited[1-i] if z not in self.visited[i]]
             if self.badge_count(i) > badges[i]:
                 self.refresh_caps(i)
+        self.settle_partners()
 
 
 assert not any(personal(key) for key in SPOTS)

@@ -31,9 +31,9 @@ export function caps(keys, slot) {
 // rows: [label, difficulty]; keys(slot) lists the labels of a key; press(n or null) is a pointer
 // held on row n; leave: [label, function, slot] or null.
 export function drawChoices(root, rows, keys, press, leave) {
-  root.querySelector('.picks')?.remove()
+  root.querySelector('.answers')?.remove()
   const box = document.createElement('div')
-  box.className = 'picks'
+  box.className = 'answers'
   rows.forEach(([label, grade], n) => {
     const b = button('pick', '')
     b.dataset.pick = n

@@ -2,9 +2,10 @@
 first ride.
 One round has three parts: past the low fence to the west flag, turn to the south flag, and gallop
 back to stop in front of her, where it rears. Then she gives the reins.
-Each trainer has their own record (seen['reins']), and anyone who won the gym earlier meets her on
-the ranch too. Two can share one horse and both learn it. Getting off halfway is fine; just talk
-to her again. Afterwards the horse stays and can be ridden around the ranch.
+Each trainer rides the course on a horse of their own and has their own record (seen['reins']):
+whoever stands beside when the friend sets off gets the second horse and rides along, and otherwise
+does it later. Anyone who won the gym earlier meets her on the ranch too. Getting off halfway is
+fine; just talk to her again. Afterwards the horse stays and can be ridden around the ranch by two.
 The reins block nothing: a Rapidash of one's own can be ridden without them, and the story goes
 on.
 """
@@ -48,6 +49,10 @@ class Reins:
     def reins_won(self, i):
         return self.seen[i].get('wind') == '胜利'
 
+    def reins_learns(self, i):
+        """Whether this trainer still has to ride the course, on a horse of their own."""
+        return self.reins_won(i) and 'reins' not in self.seen[i]
+
     def reins_seats(self, z=RANCH):
         return [i for i in ([0] if self.solo else [0, 1]) if self.players[i]['region'] == z
                 and not self.offline[i]]
@@ -74,7 +79,8 @@ class Reins:
 
     def reins_panel(self, i, key, ticket):
         got = 'reins' in self.seen[i]
-        busy = any((p.get('ride') or {}).get('lent') for p in self.players)
+        # A second horse is there for those who still learn; afterwards two share one.
+        busy = got and self.reins_out()
         ride = [['ride', '骑上去']]
         buttons = [] if busy else ride+[['later', '先不了']]
         own = any(m.get('form') == FORM and not m.get('released') for m in self.books[i])
@@ -91,28 +97,62 @@ class Reins:
             buttons = []
         elif busy:
             rows, buttons = (('铃野', '看旗子！跑起来就别怕，它比你稳。'),), []
+        elif self.reins_out():
+            rows = (('铃野', '你那位好友已经跑出去啦！别急，我还有一匹。'),
+                    ('旁白', '她吹了声口哨。另一匹烈焰马从草坡那头跑过来，绕着你转了半圈。'),
+                    ('铃野', '两面旗子，跑一圈回来，到我跟前一松手。追上去！'))
+            buttons = [['ride', '骑上去追'], ['later', '等一下再来']]
         else:
             rows = (('铃野', '赢了我，就想这么走啦？来，它从刚才起就一直盯着你。'),
                     ('旁白', '烈焰马甩了甩头，鬃毛上的火忽地亮了一下。'),
                     ('铃野', '往哪边推，它就往哪边跑，越跑火越旺。前面那道矮栅栏别绕，冲过去，它会跳。'),
                     ('铃野', '两面旗子，跑一圈回来，到我跟前一松手。去吧！'))
             buttons = [['ride', '骑上去试试'], ['later', '等一下再来']]
+            if self.reins_pupil(i) is not None:
+                rows = rows[:-1]+(('旁白', '她吹了声口哨。另一匹烈焰马从草坡那头跑了过来。'),
+                                  ('铃野', '两个人，两匹马，谁也别光看着。两面旗子，跑一圈回来，到我跟前一松手。去吧！'))
+                buttons[0][1] = '一人一匹，出发'
         return self.story_panel(dict(ticket=ticket, id=key, title=SPOTS[key]['name'],
                                      text=self.tide_lines(rows), buttons=buttons,
                                      form=SPOTS[key]['form'], level=0))
 
+    def reins_out(self):
+        """Whether somebody is riding a borrowed horse now."""
+        return any((p.get('ride') or {}).get('lent') for p in self.players)
+
+    def reins_pupil(self, i):
+        """The friend who still has to learn it too and stands near enough to set off along with
+        i, or None.
+        """
+        j = self.company(i)
+        if (j is None or not self.reins_learns(j)
+            or self.players[j].get('ride') or self.fights[j] or self.results[j]
+            or self.life.lines[j] or self.players[j]['region'] != RANCH
+            or math.dist(self.players[j]['pos'], self.players[i]['pos']) > 170):
+            return None
+        return j if self.panel[j] is None or self.panel[j][0] in STORY else None
+
     def reins_resolve(self, i, key, cmd):
         if (cmd != 'ride' or not self.reins_won(i) or self.mount_busy(i)
             or self.players[i].get('ride') or self.players[i]['region'] != RANCH
-            or any((p.get('ride') or {}).get('lent') for p in self.players)):
+            or 'reins' in self.seen[i] and self.reins_out()):
             return
         if math.dist(self.players[i]['pos'],
                      center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) > 170:
             return
         free = 'reins' in self.seen[i]
-        self.steed_mount(i, FORM, None, None, self.reins_home(), 4 if free else 1)
-        if not free:
-            self.notice(i, '朝西边的旗子跑！' if self.solo else '朝西边的旗子跑！好友也可以坐到后面来。')
+        second = None if free else self.reins_pupil(i)
+        home = self.reins_home()
+        self.steed_mount(i, FORM, None, None,
+                         self.steed_beside(i, home, far=40) if self.reins_out() else home,
+                         4 if free else 1)
+        if free:
+            return
+        self.notice(i, '朝西边的旗子跑！')
+        if second is not None and not self.mount_busy(second):
+            self.panel[second] = None
+            self.steed_mount(second, FORM, None, None, self.steed_beside(second, home, far=40), 1)
+            self.notice(second, '朝西边的旗子跑！')
 
     def reins_tick(self, i, r):
         """On the borrowed horse: each flag leads to the next one, and stopping in front of Suzuno
@@ -129,26 +169,18 @@ class Reins:
             return
         if (math.dist(r['at'], center(SPOTS[TEACHER]['x'], SPOTS[TEACHER]['y'])) < BACK_NEAR
             and r['v'] < 12 and self.now-self.steed_reared[i] > .7):
-            self.reins_give([i]+([self.rider_mate(i)] if self.rider_mate(i) is not None
-                                 and not self.solo else []), r.get('rear', 0) > 0)
+            self.reins_give(i, r.get('rear', 0) > 0)
 
-    def reins_give(self, seats, reared=False):
-        for seat in seats:
-            if 'reins' in self.seen[seat]:
-                continue
-            self.seen[seat]['reins'] = '收到了'
-            self.reins_stay[seat] = True
-            self.reins_reared[seat] = reared
-            self.record(seat, '铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。')
-            self.keep(seat, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
-            # Opening the panel makes it let the rider down (steeds.tick_steed).
-            self.tide_open(seat, TEACHER)
-        for seat in self.team(seats[0])[1:]:
-            if 'reins' not in self.seen[seat]:
-                self.seen[seat]['reins'] = '收到了'
-                self.keep(seat, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
-                self.record(seat, '好友学会了骑马，铃野也给你留了一副缰绳。')
-                self.big(seat, '好友学会了骑马，铃野也给你留了一副缰绳。')
+    def reins_give(self, i, reared=False):
+        if 'reins' in self.seen[i]:
+            return
+        self.seen[i]['reins'] = '收到了'
+        self.reins_stay[i] = True
+        self.reins_reared[i] = reared
+        self.record(i, '铃野教我骑了第一圈，把她爷爷打的缰绳送给了我。')
+        self.keep(i, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
+        # Opening the panel makes it let the rider down (steeds.tick_steed).
+        self.tide_open(i, TEACHER)
         self.want_save = True
 
     def tick_reins(self):

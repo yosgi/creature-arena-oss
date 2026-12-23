@@ -70,15 +70,14 @@ class Challenges:
         invited; in solo play the companion helps.
         """
         at_once = team and self.side_by_side(i, key)
-        if at_once:
-            self.come_over(i)
         self.request(i, key, team, at_once=at_once)
+        if at_once and self.fights[1-i]:
+            self.come_over(i)
 
     def come_over(self, i):
         """The friend runs over, so that both stand at the place when the battle is over."""
         here, friend = self.players[i], self.players[1-i]
         if dist(here['pos'], friend['pos']) > 72:
-            self.stop(1-i)
             friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i)
 
     def fight_buttons(self, i):
@@ -214,6 +213,9 @@ class Challenges:
         if team and not site.get('starter_only'):
             self.mate_keeps_pace()
         trial = Trial(self, i, site, team)
+        # Seats played by a trainer: the AI companion, or the one standing in for an absent
+        # friend, catches nothing.
+        trial.humans = [n for n in trial.seats if not (self.solo and n == 1 or self.offline[n])]
         trial.rival2 = bool(rival2)
         trial.rival3 = bool(rival3)
         # In the third solo rival duel she brings the team she trained in the canyon
@@ -252,12 +254,27 @@ class Challenges:
                     f.game.meta[k][side] = ai
             f.game.assist[side] = ai
 
+    def elite_gone(self, key):
+        """This week's elite was beaten: its trail and the talks about it are over."""
+        self.flags['elite-week:'+key] = self.elite_week()
+        self.want_save = True
+        for seat in range(len(self.players)):
+            self.seen[seat]['trail:'+key] = 0
+            if self.panel[seat] and self.panel[seat][0] == key:
+                self.panel[seat] = None
+            if self.lurk[seat] and self.lurk[seat][0] == key:
+                self.lurk[seat] = None
+
     def finish_trial(self, trial, outcome):
         trial.game.close()
         site = trial.site
         k = site['id']
         elite = site['kind'] == 'elite'
         self.busy_sites.discard(k)
+        # An elite joins everyone who fought it, once a week.
+        caught = elite and outcome == 'A' and not self.elite_captured_this_week(k)
+        if caught:
+            self.elite_gone(k)
         if self.eases(site):
             if outcome == 'A':
                 self.tries.pop(k, None)
@@ -352,23 +369,15 @@ class Challenges:
                 alone = bool(trial.site.get('starter_only'))
                 teammates, growth = self.grow_team(i, trial.used[i], trial.foe, n, bench=not alone)
                 rule = STARTER_ONLY_RULE if alone else share_rule()
-                if elite and i == trial.host and not self.elite_captured_this_week(k):
+                if caught and i in trial.humans:
                     form = site['form']
-                    self.flags['elite-week:'+k] = self.elite_week()
                     self.add_mon(i, dict(member(ROOT[form], trial.foe['level'], site['z']),
                                          form=form, bond=k), source='elite')
                     joined, self.gains[i] = self.gains[i], None
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
-                    self.want_save = True
-                    for seat in range(len(self.players)):
-                        self.seen[seat]['trail:'+k] = 0
-                        if self.panel[seat] and self.panel[seat][0] == k:
-                            self.panel[seat] = None
-                        if self.lurk[seat] and self.lurk[seat][0] == k:
-                            self.lurk[seat] = None
             self.record(i, line)
-            after = book[n]
+            after = self.books[i][n]  # a badge replaces the whole book (refresh_caps)
             if self.solo and i == 1:
                 continue
             self.results[i] = dict(kind='wildResult', result=result, trial=line,

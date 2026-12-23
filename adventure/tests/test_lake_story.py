@@ -164,7 +164,7 @@ class Starfall(unittest.TestCase):
         # It travels with the team now, so it no longer waits at the boardwalk.
         for i in (0,1):
             self.assertFalse({SHORE,ISLAND}&{s['id'] for s in f.spots_for(i,LAKE)})
-            self.assertEqual(int(i==1),sum(m.get('bond')==LAPRAS for m in f.books[i]))
+            self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in f.books[i]))
         self.assertEqual('bond',f.bonded(1,len(f.books[1])-1))
         f.sky='阵雨'
         f.panel=[None,None]
@@ -184,13 +184,15 @@ class Starfall(unittest.TestCase):
         self.select(0,'befriend')
         self.assertEqual(9,f.life.bags[0]['balls'])
         self.assertTrue(any(m['form']=='suicune' for m in f.books[0]))
-        self.assertEqual('legendary', f.gains[0][-1])
+        f.now+=9  # the cards of Lapras are read by now
+        f.tick_cards()
+        self.assertEqual(['legendary']*2, [g[-1] for g in f.gains])
         self.assertIsNotNone(f.nearest(0,LEGEND))
         self.assertIsNotNone(f.nearest(1,LEGEND))
         f.seen[1][LEGEND]='胜利'
         for i in (0,1):
             self.assertNotIn('befriend',dict(self.open(i,LEGEND)['buttons']))
-            self.assertEqual(int(i==0),sum(m['form']=='suicune' for m in f.books[i]))
+            self.assertEqual(1,sum(m['form']=='suicune' for m in f.books[i]))
 
     def test_suicune_appears_in_rain_and_remains_visible_after_shared_capture(self):
         f=self.f
@@ -467,17 +469,18 @@ class Starfall(unittest.TestCase):
             self.f=back.game.field
             self.assertTrue(self.f.story_claimed(1,LAPRAS))
             self.assertEqual(LAPRAS,self.f.books[1][-1]['bond'])
-            self.assertFalse(self.f.story_claimed(0,LAPRAS))
+            # It travels with both, so the other trainer receives it on loading.
+            self.assertTrue(self.f.story_claimed(0,LAPRAS))
             self.assertFalse(self.f.lake_visible(SHORE))
-            self.assertEqual(0,sum(m.get('bond')==LAPRAS for m in self.f.books[0]))
+            self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in self.f.books[0]))
             back.save()
             self.f=restored(r.path).game.field
             for i in (0,1):
                 self.assertTrue(self.f.shared_story_claimed(LAPRAS))
                 self.assertFalse(self.f.lake_visible(SHORE))
-                self.assertEqual(int(i==1),sum(m.get('bond')==LAPRAS for m in self.f.books[i]))
+                self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in self.f.books[i]))
 
-    def test_both_open_lapras_claim_only_first_receives_it(self):
+    def test_both_invite_lapras_and_each_receives_it_once(self):
         f=self.f
         f.flags[FIRST]='first defeat'
         f.flags[NET]='rescued'
@@ -486,7 +489,7 @@ class Starfall(unittest.TestCase):
         f.act(0,'resolve',[tickets[0],'join'])
         self.assertTrue(f.shared_story_claimed(LAPRAS))
         for i in (0,1):
-            self.assertEqual(int(i==1),sum(m.get('bond')==LAPRAS for m in f.books[i]))
+            self.assertEqual(1,sum(m.get('bond')==LAPRAS for m in f.books[i]))
             self.assertFalse(f.lake_visible(SHORE))
     def test_generic_story_boss_claim_is_shared(self):
         f=self.f
@@ -503,5 +506,5 @@ class Starfall(unittest.TestCase):
         for i in (0,1):
             f.act(i,'site',key)
             self.assertNotIn('befriend',dict(f.actions(i)['buttons']))
-            self.assertEqual(int(i==0),sum(m.get('bond')==key for m in f.books[i]))
+            self.assertEqual(1,sum(m.get('bond')==key for m in f.books[i]))
             self.assertEqual(9 if i==0 else 10,f.life.bags[i]['balls'])
