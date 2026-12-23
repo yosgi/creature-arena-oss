@@ -1073,6 +1073,8 @@ func _sync_units(delta: float) -> void:
 			v = _ensure_view(str(uid))
 			if v == null:
 				continue
+		if v.creature_id != str(u.creature_id):
+			v.change_family(u, _dress(v, u))
 		var was_visible: bool = v.visible
 		var before_pos: Vector2 = v.position
 		v.update(delta, u, on_field and attack_poses.has(uid))

@@ -168,7 +168,7 @@ func _process(_delta):
 				music.stop())
 		screen.setup(self, SpriteLibrary.new())
 		screen.hud.ring_at = func(point: Vector2) -> bool:
-			return screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
+			return screen != null and screen.arena_view._timing.tapped(point - screen.arena_view.global_position)
 		screen.hud.ring_tap = func(): browser.arenaTap()
 		browser.arenaMounted(match_id)
 	screen.arena_view._timing.set_keys(packet.get("timing", {}))

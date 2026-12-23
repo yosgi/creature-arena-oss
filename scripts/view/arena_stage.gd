@@ -303,19 +303,25 @@ func _ensure_view(unit_id: String):
 	if u == null:
 		return null
 	var v := UnitView.new()
+	v.sprite_library = sprites
+	v.status_defs = _status_defs
+	v.init_from_unit(u, _dress(v, u), _flip, arena_size, _team_of(str(u.side)))
+	v.remote = remote_mode
+	_views[unit_id] = v
+	return v
+
+
+# Gives the view the pictures of the unit's family and returns the base ones.
+func _dress(v, u):
 	var creature: Dictionary = _creatures.get(str(u.creature_id), {})
 	# Register evolution sources without decoding all future forms at spawn.
-	v.sprite_library = sprites
+	v.stage_sprite_dirs.clear()
 	v.placeholder_color = Color.from_string(str(creature.get("placeholder_color", "")), SpriteLibrary.DEFAULT_COLOR)
 	var stages: Array = (creature.get("evolution", {}) as Dictionary).get("stages", [])
 	for st in stages:
 		if st is Dictionary and str((st as Dictionary).get("sprite_dir", "")) != "":
 			v.stage_sprite_dirs[int((st as Dictionary).get("stage", 1))] = str((st as Dictionary)["sprite_dir"])
-	v.status_defs = _status_defs
-	v.init_from_unit(u, sprites.get_for_creature(creature), _flip, arena_size, _team_of(str(u.side)))
-	v.remote = remote_mode
-	_views[unit_id] = v
-	return v
+	return sprites.get_for_creature(creature)
 
 
 func _move(move_id: String) -> Dictionary:

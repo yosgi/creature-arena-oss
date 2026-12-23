@@ -110,7 +110,7 @@ func _test_claims() -> void:
 	charge = sim.rules.sides["player"]["pokeball_progress"]
 	_check(sim.timed.press(sim, "player", id, 0.0) == "" and sim.rules.sides["player"]["pokeball_progress"] == charge, "a repeated press gives nothing")
 	sim = _guard()
-	sim.elapsed += 0.6 + 0.5
+	sim.elapsed += 0.6 + TimedPress.GOOD * TimedPress.WIDE + TimedPress.LATENCY + 0.1
 	_check(sim.timed.press(sim, "player", sim.timed._open["player"]["id"], 0.0) == "late", "a held-back press is late whatever it claims")
 	sim = _guard()
 	sim.elapsed += 0.6
@@ -194,7 +194,7 @@ func _test_quiet_ends() -> void:
 	sim.comeback.unit_id = "player_0"
 	_check(_closed(sim), "and a field that stands still")
 	sim = _guard()
-	sim.elapsed += 0.6 + 0.5
+	sim.elapsed += 0.6 + TimedPress.GOOD * TimedPress.WIDE + TimedPress.LATENCY + 0.1
 	_check(_closed(sim), "an unanswered prompt ends without a word")
 
 

@@ -170,7 +170,7 @@ window.arenaSfx=priority=>owner.battleSfx(priority)
 // both players for half a second or more to build its scene and compile its shaders.
 window.arenaBooted=async()=>{
  arenaNap()
- try{await rehearse(await owner.rehearsal?.())}catch(e){console.error(e)}
+ try{await rehearse(await Promise.race([owner.rehearsal?.(),new Promise(r=>setTimeout(r,1500))]))}catch(e){console.error(e)}
  owner.ready(window)
 }
 async function rehearse(packets){

@@ -205,6 +205,15 @@ static func _g(u, key: String, fallback):
 	return v if v != null else fallback
 
 
+# An evolution may lead into another family (Eevee), which has pictures of its own for every stage.
+func change_family(u, sprite_set) -> void:
+	creature_id = str(u.creature_id)
+	stage_sprites.clear()
+	base_sprites = sprite_set
+	sprites = sprite_set
+	evolution_stage = 0   # read the stage again
+
+
 func to_display(p: Vector2) -> Vector2:
 	return arena_size - p if flip else p
 

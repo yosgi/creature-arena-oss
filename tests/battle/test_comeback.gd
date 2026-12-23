@@ -30,6 +30,8 @@ func _run() -> void:
 	_test_other_family()
 	_test_same_again()
 	await _test_view()
+	for form in ["jolteon", "espeon", "umbreon", "eevee"]:
+		await _test_family_view(form)
 	for f in failures:
 		printerr("FAIL ", f)
 	if failures.is_empty():
@@ -165,6 +167,39 @@ func _test_same_again() -> void:
 			sim.step()
 		seen.append(sim.state_hash())
 	_check(seen[0] == seen[1], "the same input gives the same battle")
+
+
+# Another family brings its own pictures, also into a view that exists already.
+func _test_family_view(form: String) -> void:
+	var library := SpriteLibrary.new()
+	var view := ArenaView.new()
+	root.add_child(view)
+	var sim = BS.new(config, 41, {}, {"mode": "1v1", "seats": [
+		{"side": "player", "roster": ["eevee", "squirtle"]}, {"side": "opponent", "roster": ["squirtle", "bulbasaur"]}]})
+	sim.comeback = Comeback.new()
+	var stage := 1 if form == "jolteon" else 2
+	sim.comeback.allow("player", [{"comeback": {"family": form, "stage": stage}}, {}])
+	view.setup(sim, library)
+	view.set_viewer_side("player")
+	view.set_field_rect(Rect2(0, 206, 720, 758))
+	for n in 170:
+		if n == 90:
+			sim.units["player_0"].hp = floori(sim.units["player_0"].max_hp * 0.4)
+		sim.step()
+		for ev in sim.drain_events():
+			view.handle_event(ev)
+		view._process(DT)
+	var u = sim.units["player_0"]
+	var creature: Dictionary = view._creatures.get(str(u.creature_id), {})
+	var want: String = str(creature.get("sprite_dir", ""))
+	for st in creature.get("evolution", {}).get("stages", []):
+		if int(st["stage"]) == int(u.evolution_stage) and str(st.get("sprite_dir", "")) != "":
+			want = str(st["sprite_dir"])
+	var v = view._views["player_0"]
+	_check(v.creature_id == str(u.creature_id) and v.evolution_stage == int(u.evolution_stage), "%s: the view follows the new family" % form)
+	_check(v.sprites == library.get_sprite_set(want, v.placeholder_color) or v.sprites.is_placeholder, "%s: its own pictures, %s" % [form, want])
+	view.queue_free()
+	await process_frame
 
 
 func _test_view() -> void:

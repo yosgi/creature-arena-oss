@@ -23,7 +23,7 @@ const CHARGE := {"good": 0.06, "perfect": 0.10}    # of the ultimate
 const ENERGY := {"good": 0.12, "perfect": 0.20}    # of one energy ball, while there is no ultimate to charge
 const CUT := {"good": 0.15, "perfect": 0.30}       # of the damage of the guarded attack
 const GUARD_TIME := 0.5        # the guard also covers later hits of the same attack
-const LATENCY := 0.12          # how late a press may arrive
+const LATENCY := 0.3           # how late a press may arrive: a slow line between two homes
 const STEP := 0.08             # presses made between two referee steps are a little ahead of the simulation
 
 var trainers: Dictionary = {}  # side -> {mode: "on" | "wide" | "off", known: bool}; only seats played by a person
