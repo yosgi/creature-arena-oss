@@ -22,10 +22,11 @@ sys.path.insert(0, str(ROOT/'server'))
 
 from js_text import strings  # noqa: E402
 from i18n import po  # noqa: E402
-from i18n.catalog import FOLDER, SOURCE, battle_names, languages, read  # noqa: E402
+from i18n.catalog import FOLDER, PAGE_KINDS, SOURCE, battle_names, languages, read  # noqa: E402
 from i18n.lines import BREAK, CJK, FIELD, speech  # noqa: E402
 
 HAN = re.compile('[\u3400-\u9fff]')
+WORD = re.compile('[^\\W\\d_]{2}')
 # Marks a line whose Chinese is an id or never reaches a player.
 SKIP = 'i18n: skip'
 # Written by the catalogue itself, not found in any source file.
@@ -59,6 +60,7 @@ class Sources:
         self.texts = {}
         self.errors = []
         self.names = {name for names in battle_names('zh_CN').values() for name in names}
+        self.page_names = {name for kind in PAGE_KINDS for name in battle_names('zh_CN')[kind]}
         for text, hint in FIXED.items():
             self.texts[text] = Text(text, places={'server/i18n/catalog.py'}, hints=[hint])
 
@@ -75,7 +77,7 @@ class Sources:
             self.data(name, json.loads((self.root/name).read_text(encoding='utf-8')))
         return self
 
-    def add(self, text, place, context='', hint='', spoken=''):
+    def add(self, text, place, context='', hint='', spoken='', any_language=False):
         """Split a text the way the catalogue does and note each piece."""
         for at, piece in enumerate(BREAK.split(text)):
             if at % 2:
@@ -86,7 +88,8 @@ class Sources:
                 spoken = speaker or spoken
                 if speaker:
                     self.add(speaker, place)
-            if not CJK.search(FIELD.sub('', piece)):
+            words = FIELD.sub('', piece)
+            if not CJK.search(words) and not (any_language and WORD.search(words)):
                 continue
             if piece in self.names and not context:
                 continue  # the battle tables translate it
@@ -119,6 +122,9 @@ class Sources:
         for found in strings(source):
             if found.use == 'text':
                 self.add(found.text, place, found.context)
+                if found.text in self.names-self.page_names and not found.context:
+                    self.error(path, found.line, 'the page does not know this name of the battles: '
+                               + found.text)
             elif (found.use == 'other' and HAN.search(found.text)
                   and SKIP not in rows[found.line-1]):
                 self.error(path, found.line, f'put this text into tr(...): {found.text[:40]!r}')
@@ -236,7 +242,7 @@ class Python(ast.NodeVisitor):
                 if FIELD.findall(text) and {n for n, _ in FIELD.findall(text)} - {
                         k.arg for k in node.keywords} and all(k.arg for k in node.keywords):
                     self.error(node, 'a placeholder has no value')
-                self.sources.add(text, self.place, context)
+                self.sources.add(text, self.place, context, any_language=True)
             for value in node.keywords:
                 self.visit(value.value)
             return

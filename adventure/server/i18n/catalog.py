@@ -19,6 +19,9 @@ SOURCE = 'zh'  # most text is written in it; its seats receive the text unchange
 # Names the battles already translate. An earlier kind wins when two share a Chinese name, such as
 # 怪力, which is both Machamp and the move Strength.
 NAME_KINDS = ('pokemon', 'move', 'type', 'card', 'status', 'role', 'terrain')
+# The kinds whose names files in web/ may use with tr(). Creatures and moves reach the browser with
+# their names already translated.
+PAGE_KINDS = ('type', 'card')
 
 # Fields that hold ids: words the browser compares and translates itself when it shows them.
 # frame is a battle packet, whose names come from the referee in the language of the seat.
@@ -97,6 +100,8 @@ class Catalog:
         self.texts = {e.key: e.translation for e in entries if e.translation and not e.fuzzy}
         self.open = {e.key for e in entries}-self.texts.keys()  # waiting for a translator
         self.names = names or {}
+        # Stories written in another language than Chinese. Only sentences: a word may be an id.
+        self.foreign = any(' ' in key and not CJK.search(key) for key in self.texts)
         self.memo = {}
 
     @property
@@ -143,7 +148,8 @@ class Catalog:
             for end in range(len(rows), at, -1):
                 found = self.find(''.join(rows[at:end])) if (at, end) != (0, len(rows)) else None
                 if found or end == at+1:
-                    out.append(found or rows[at])
+                    line = None if found or len(rows) == 1 else recognise(rows[at])
+                    out.append(found or (self.line(line) if line else rows[at]))
                     at = end
                     break
         return joined(out)
@@ -168,7 +174,8 @@ class Catalog:
         """A plain string. Texts without Chinese are ids or need no translation."""
         found = self.memo.get(text)
         if found is None:
-            found = self.pieces(text) if CJK.search(text) else text
+            found = (self.pieces(text) if CJK.search(text) or self.foreign and ' ' in text
+                     else text)
             if len(self.memo) >= MEMO:
                 self.memo.clear()
             self.memo[text] = found
@@ -178,7 +185,7 @@ class Catalog:
         """A copy of a message with every text translated."""
         kind = type(value)
         if kind is str:
-            return value if value.isascii() else self.memo.get(value) or self.text(value)
+            return value if value.isascii() and not self.foreign else self.memo.get(value) or self.text(value)
         if kind is dict:
             return self.record(value)
         if kind is list or kind is tuple:
@@ -232,8 +239,9 @@ def translate(value, language):
 
 # ---- Texts that lost their template ----
 
-HAN = re.compile('[\u3400-\u9fff]')
-VALUE = '[^。！？「」\n]+?'  # a value is a name or a number, never a sentence
+WORD = re.compile('[\u3400-\u9fff]|[^\\W\\d_\u3400-\u9fff]{2,}')  # a character or a word
+# A value is a name or a number, at most one sentence.
+VALUE = '[^。！？「」\n]+?。?'
 
 
 @lru_cache(maxsize=1)
@@ -250,7 +258,7 @@ def templates():
     out = []
     for e in found.values():
         literals = FIELD.split(e.text)[::3]
-        weight = sum(len(HAN.findall(part)) for part in literals)
+        weight = sum(len(WORD.findall(part)) for part in literals)
         if weight < 2:
             continue  # too general, such as '{a}：{b}'
         pattern, at, seen = '', 0, set()
@@ -290,7 +298,7 @@ def recall(value, names=()):
     if type(value) is str:
         if value in names:
             return Name(value)
-        if not CJK.search(value):
+        if not CJK.search(value) and ' ' not in value:
             return value
         parts, known = [], False
         for at, piece in enumerate(BREAK.split(value)):
