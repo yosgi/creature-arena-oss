@@ -66,7 +66,7 @@ function signposts() {
 }
 export function openSignTravel() {
   const sheet=$('fieldSheet')
-  if(!sheet || (sheet.open && !$('signUnlock'))) return
+  if(!sheet || sheet.open) return
   pad.clear()
   $('sheetBody').innerHTML='<section id="signTravel"><header class="mapHeading"><h3>' + tr('快速旅行') + '</h3><small>' + tr('当前位置 · {place}', { place: title(region) }) + '</small></header><div id="signposts"></div></section>'
   signposts()
@@ -78,9 +78,9 @@ export function openSignUnlock(z) {
   const sheet=$('fieldSheet')
   if(!sheet || sheet.open) return
   pad.clear()
-  $('sheetBody').innerHTML='<section id="signUnlock"><h3>' + tr('快速旅行已解锁') + '</h3><strong></strong><p>' + tr('此地点已加入快速旅行列表。') + '</p><button class="gold" id="confirmSignUnlock">' + tr('确认') + '</button></section>'
+  $('sheetBody').innerHTML='<section id="signUnlock"><i aria-hidden="true"></i><h3>' + tr('石碑点亮了！') + '</h3><strong></strong><p>' + tr('以后能从别的石碑回到这里。\n想去别处时，再来石碑前按一次就行。') + '</p><button class="gold" id="confirmSignUnlock">' + tr('确认') + '</button></section>'
   $('signUnlock').querySelector('strong').textContent=title(z)
-  $('confirmSignUnlock').onclick=openSignTravel
+  $('confirmSignUnlock').onclick=()=>sheet.close()
   sheet.showModal()
 }
 export function interactSign(z) {

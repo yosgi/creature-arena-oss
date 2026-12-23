@@ -81,6 +81,7 @@ class Roads:
         return origin.copy()
 
     def cross(self, i, obj):
+        """Go through a door or exit, together. False when the friend cannot come now."""
         z = obj['to']
         if self.road_blocked(self.players[i]['region'], z):
             self.stop(i)
@@ -90,15 +91,21 @@ class Roads:
             return
         if any(bars(self, i, obj) for bars in hooks('bars')):
             return
+        seats = self.leaving(i)
+        if seats is None:
+            self.stop(i)
+            return False
         origin = self.players[i]['region']
-        for seat in ([0, 1] if self.solo else [i]):
+        for seat in seats:
             self.stop(seat)
             a = self.players[seat]
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
             if seat != i:
+                self.get_off(seat)
                 a['pos'] = self.companion_landing(a['pos'], z, seat)
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)
-        for crossed in hooks('crossed'):
-            crossed(self, i, origin, z)
+        for seat in seats[:1] if self.solo else seats:
+            for crossed in hooks('crossed'):
+                crossed(self, seat, origin, z)

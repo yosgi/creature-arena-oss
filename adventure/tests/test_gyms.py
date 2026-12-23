@@ -319,7 +319,7 @@ class Staff(unittest.TestCase):
                 self.assertIsNone(f.staff_approach[0])
                 f.act(0,'gym',dict(talk=key))
                 point = f.view(0)['trip']['point']
-                self.assertEqual(['hint','fight'],[b[0] for b in point['buttons']])
+                self.assertEqual(['hint','coop','fight'],[b[0] for b in point['buttons']])
                 f.act(0,'resolve',[point['ticket'],'hint'])
                 self.assertEqual(room.hint(),room.said['text'])
                 self.assertEqual([],f.gym_staff_remaining(0,leader))

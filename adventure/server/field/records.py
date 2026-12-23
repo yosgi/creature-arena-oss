@@ -79,7 +79,7 @@ class Records:
                 self.life.bags[seat][item] -= used
                 count -= used
                 if seat != i:
-                    self.notice(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0],
+                    self.big(seat, say('好友用了你背包里的{item} ×{qty}。', item=ITEMS[item][0],
                                           qty=used))
         self.want_save = True
         return True

@@ -6,6 +6,7 @@ elites and legends, and stories add to them through hooks (stories/episode.py).
 from battle.encounter import member
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ROOT, ability
+from field.dialogue import REST, WORD
 from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
@@ -19,6 +20,10 @@ class Panels:
     def actions(self, i):
         """The panel in front of this trainer: text and buttons."""
         key, ticket = self.panel[i]
+        if key == WORD:
+            return self.word_panel(i, ticket)
+        if key == REST:
+            return self.rest_panel(ticket)
         if key in self.busy_sites and not self.fights[i]:
             return self.watching_panel(i, key, ticket)
         owner = TALK_OWNERS.get(key)

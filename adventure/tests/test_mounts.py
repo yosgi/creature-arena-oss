@@ -101,6 +101,8 @@ def afloat(f, z, x, y, i=0, a=0):
     p['ride'].update(ph='ride', k=1)
     p['ride'].pop('from')
     p['face'] = facing(a)
+    if not f.solo:
+        f.offline[1-i] = True  # alone at sea; friends wait for each other (test_together_talk)
     if f.solo:
         q = f.players[1]
         q.update(region=z, pos=center(x, y))

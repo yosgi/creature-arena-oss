@@ -278,6 +278,26 @@ msgstr "Our first badge together"
 msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
 
+#: server/field/dialogue.py
+msgid "有点困了。一起睡到早上八点吗？"
+msgstr "Getting sleepy. Shall we sleep until eight in the morning?"
+
+#: server/field/dialogue.py
+msgid "一起歇到晚上八点吗？"
+msgstr "Shall we rest until eight in the evening?"
+
+#: server/field/dialogue.py
+msgid "休息"
+msgstr "Rest"
+
+#: server/field/dialogue.py
+msgid "一起休息"
+msgstr "Rest together"
+
+#: server/field/dialogue.py
+msgid "再逛一会儿"
+msgstr "Look around more"
+
 #: server/field/encounters.py
 msgid "战斗已结束。"
 msgstr "The battle is over."
@@ -677,6 +697,14 @@ msgstr "Stand by an unlocked stone to travel fast."
 #: server/field/signs.py
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
+
+#: server/field/together.py
+msgid "{name}还在忙，等等再一起走吧。"
+msgstr "{name} is still busy. Wait a moment and leave together."
+
+#: server/field/together.py
+msgid "{name}在出口等你，一起走吧。"
+msgstr "{name} is waiting for you at the exit. Leave together!"
 
 #: server/field/trails.py
 msgid "痕迹往{direction}去了。"

@@ -288,7 +288,7 @@ class BayTalks:
         self.flags[PHOTO] = '沉船底舱的旧照：有人抱着一只咩利羊，站在灯塔下面。'
         self.bay_note(self.flags[PHOTO])
         self.bay_keep_photo()
-        self.notice(i, '旧照收进了纪念册。')
+        self.big(i, '旧照收进了纪念册。')
         self.bay_mode[i] = None
         self.tide_open(i, BOX)
 

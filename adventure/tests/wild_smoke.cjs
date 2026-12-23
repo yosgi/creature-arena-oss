@@ -621,7 +621,7 @@ async function test() {
     }
     await b.waitForSelector('#catchReward.show',{timeout:5000})
     await shot(b,'catch-popup')
-    await b.locator('#catchReward .cr-card').click()
+    await b.locator('#catchReward .cr-actions button').first().click()
     await b.waitForFunction(()=>window.testRoom.scene.book.length===2)
     assert.equal((await b.evaluate(()=>window.testRoom)).scene.book.length,2)
     assert.equal((await a.evaluate(()=>window.testRoom)).scene.book.length,1)

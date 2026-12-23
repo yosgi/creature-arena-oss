@@ -76,7 +76,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867/'
     fieldSocket.send(JSON.stringify(captured))
     await p.waitForSelector('#inspectPlace[data-slot=primary]')
     await p.waitForSelector('#catchReward.show')
-    await p.waitForSelector('#catchReward .cr-gamepad')
+    await p.waitForSelector('#catchReward .cr-actions button')
     await press(0)
     await p.waitForFunction(() => !document.querySelector('#catchReward.show'))
     assert.equal(interactions, 0, 'A must dismiss the reward before interacting')

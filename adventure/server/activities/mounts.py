@@ -115,7 +115,7 @@ class Mounts(SeaLife):
         for a in range(x-2, x+3):
             for b in range(y-2, y+3):
                 if (a, b) in skip or not ((a, b) in main or (a, b) in shore['isle'] or
-                                          (a, b) in shore['story'] and self.lake_cleared()):
+                                          (a, b) in shore['story'] and self.lake_island_open()):
                     continue
                 d = math.dist(center(a, b), at)
                 if d <= LAND_REACH and (best is None or d < best[0]):
@@ -633,11 +633,22 @@ class Mounts(SeaLife):
             return False
         x = 17 if side > 0 else 64*TILE-17
         mate = self.rider_mate(i)
+        friend = self.company(i)
+        if mate is None and friend is not None:
+            # On a mount of their own beside this one, the friend swims along; otherwise wait.
+            o = self.players[friend].get('ride')
+            if not (o and o['ph'] == 'ride' and not self.steed_kind(o)
+                    and math.dist(o['at'], r['at']) < 10*TILE and not self.mount_busy(friend)):
+                self.sea_say(i, 'wait', say('{name}还在那边等我，回去叫上再一起走。',
+                                            name=self.partner_name(i)), 5)
+                return False
+            mate = friend
         for seat in [i]+([mate] if mate is not None else []):
             q = self.players[seat]
+            y = q['ride']['at'][1] if seat != i and q['ride']['seat'] == 0 else r['at'][1]
             q['region'] = q['ride']['z'] = to
-            q['ride']['at'] = [x, r['at'][1]]
-            q['pos'] = [x, r['at'][1]]
+            q['ride']['at'] = [x, y]
+            q['pos'] = [x, y]
             self.sea_goal[seat] = []
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1

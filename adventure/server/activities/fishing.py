@@ -16,12 +16,19 @@ FAVOUR = .7
 
 
 class Reel:
-    """Reeling in, one beat per correct key: three beats for a normal catch, four for a rare one."""
+    """Reeling in, one beat per correct key: four beats for a normal catch, up to six for the rarest."""
 
     def __init__(self, rng, tier, bait, now):
         rules = TABLE['reel']
         self.window = rules[tier]['seconds'] + (rules['bait_bonus'] if bait else 0)
-        self.keys = tuple(rng.sample(KEYS, rules[tier]['beats']))
+        keys = []
+        while len(keys) < rules[tier]['beats']:
+            # All four keys come up before one repeats, and never twice in a row.
+            keys += [k for k in rng.sample(KEYS, len(KEYS))]
+            for n in range(1, len(keys)):
+                if keys[n] == keys[n-1]:
+                    keys[n], keys[n+1] = keys[n+1], keys[n]
+        self.keys = tuple(keys[:rules[tier]['beats']])
         self.done = 0
         self.turn = 0
         self.mistakes = 0

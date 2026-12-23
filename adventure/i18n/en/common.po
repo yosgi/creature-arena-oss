@@ -72,6 +72,10 @@ msgstr "+{qty} {qty|coin|coins}"
 msgid "伙伴"
 msgstr "Partner"
 
+#: server/activities/mounts.py server/field/together.py
+msgid "{name}还在那边等我，回去叫上再一起走。"
+msgstr "{name} is still waiting for me back there. Let's go together."
+
 #: server/activities/shop.py web/shop.js
 msgid "月光香"
 msgstr "Moonlight Incense"
@@ -91,6 +95,10 @@ msgstr "Rock Smash"
 #: server/activities/skills.py web/field.js
 msgid "金币"
 msgstr "Coins"
+
+#: server/activities/town_games.py web/field/reward.js
+msgid "好"
+msgstr "OK"
 
 #: server/activities/town_games.py server/stories/maple_town.py
 msgid "捞鲤鱼王"
@@ -284,6 +292,10 @@ msgstr "Draw"
 msgid "落败"
 msgstr "Lost"
 
+#: server/field/dialogue.py server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
+msgid "旁白"
+msgstr "Narrator"
+
 #: server/field/panels.py server/stories/lake.py
 msgid "1 球"
 msgstr "1 ball"
@@ -336,10 +348,6 @@ msgstr "Talk"
 msgid "邀请"
 msgstr "Invite"
 
-#: server/stories/bay_data.py server/stories/bay_talks.py server/stories/dragon_photo.py server/stories/fog.py server/stories/lake.py server/stories/meadow.py server/stories/north_data.py server/stories/north_talks.py server/stories/ranch.py server/stories/ranch_life.py server/stories/reins.py server/stories/school.py server/stories/tide.py server/stories/valley.py web/speakers.js
-msgid "旁白"
-msgstr "Narrator"
-
 #: server/stories/bay_data.py server/stories/bay_talks.py server/stories/lake.py
 msgid "黑衣人"
 msgstr "Stranger in black"
@@ -383,10 +391,6 @@ msgstr "Pasture Wind Gym"
 #: server/stories/chapter2.py web/field/guide.js
 msgid "纪念册"
 msgstr "Album"
-
-#: server/stories/chapter2.py server/stories/lamplight.py
-msgid "金币 +20"
-msgstr "+20 coins"
 
 #: server/stories/chapter3.py server/stories/chapter5.py
 msgid "你赢了"
@@ -511,6 +515,10 @@ msgstr "Flower shop"
 #: server/stories/north_talks.py server/world/titles.py
 msgid "断桥"
 msgstr "Broken bridge"
+
+#: server/stories/ranch.py web/field/speaker.js
+msgid "你"
+msgstr "You"
 
 #: server/stories/ranch.py server/world/zones.py
 msgid "羊铃"

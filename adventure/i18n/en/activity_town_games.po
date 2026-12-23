@@ -8,10 +8,6 @@ msgid "开始"
 msgstr "Start"
 
 #: server/activities/town_games.py
-msgid "好"
-msgstr "OK"
-
-#: server/activities/town_games.py
 msgid "不玩了"
 msgstr "Leave"
 

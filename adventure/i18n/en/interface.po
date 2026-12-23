@@ -704,12 +704,16 @@ msgid "快速旅行"
 msgstr "Fast travel"
 
 #: web/field/minimap.js
-msgid "快速旅行已解锁"
-msgstr "Fast travel unlocked"
+msgid "石碑点亮了！"
+msgstr "Signpost lit!"
 
 #: web/field/minimap.js
-msgid "此地点已加入快速旅行列表。"
-msgstr "This place is now on your fast travel list."
+msgid "以后能从别的石碑回到这里。"
+msgstr "You can come back here from any other signpost."
+
+#: web/field/minimap.js
+msgid "想去别处时，再来石碑前按一次就行。"
+msgstr "To travel, press again at the signpost."
 
 #: web/field/minimap.js
 msgid "确认"
@@ -800,14 +804,6 @@ msgid "梦幻伙伴"
 msgstr "Mythical partner"
 
 #: web/field/reward.js
-msgid "点击或回车继续"
-msgstr "Tap or press Enter"
-
-#: web/field/reward.js web/game/controller.js
-msgid "{key} 继续"
-msgstr "{key} Continue"
-
-#: web/field/reward.js
 msgid "得到了 {name}！"
 msgstr "You got {name}!"
 
@@ -839,9 +835,21 @@ msgstr "Your very first partner!"
 msgid "伙伴册 +1"
 msgstr "New in your partner book"
 
-#: web/field/speaker.js
-msgid "你"
-msgstr "You"
+#: web/field/reward.js web/game/result_screen.js
+msgid "加入队伍"
+msgstr "Join the team"
+
+#: web/field/reward.js
+msgid "让{name}换下谁？"
+msgstr "Who makes room for {name}?"
+
+#: web/field/reward.js
+msgid "{name}加入队伍，{old}去电脑箱休息了。"
+msgstr "{name} joined the team. {old} went to rest in the box."
+
+#: web/field/reward.js
+msgid "先不换"
+msgstr "Not now"
 
 #: web/field.js
 msgid "地图载入中断，正在重试"
@@ -916,8 +924,8 @@ msgid "婉拒"
 msgstr "No thanks"
 
 #: web/field.js
-msgid "Y 加入战斗"
-msgstr "Y Join battle"
+msgid "加入战斗"
+msgstr "Join battle"
 
 #: web/field.js
 msgid "剪线"
@@ -944,8 +952,8 @@ msgid "菜单分页"
 msgstr "Menu pages"
 
 #: web/field.js
-msgid "加入战斗"
-msgstr "Join battle"
+msgid "和{friend}一起打"
+msgstr "Fight beside {friend}"
 
 #: web/field.js
 msgid "潜行中"
@@ -1264,6 +1272,10 @@ msgid "A 确认"
 msgstr "A OK"
 
 #: web/game/controller.js
+msgid "{key} 继续"
+msgstr "{key} Continue"
+
+#: web/game/controller.js
 msgid "{names} 出牌"
 msgstr "{names} Play cards"
 
@@ -1466,10 +1478,6 @@ msgstr "Caught"
 #: web/game/result_screen.js
 msgid "队伍已满，已自动送入电脑箱"
 msgstr "Your team is full, so it went to the box"
-
-#: web/game/result_screen.js
-msgid "加入队伍"
-msgstr "Joined your team"
 
 #: web/game/result_screen.js
 msgid "{name}没力气了，浮在水面上。点「继续探索」后 {down} 秒内投球，比平时好抓得多。"
@@ -1855,6 +1863,30 @@ msgstr "Enter"
 msgid "空格"
 msgstr "Space"
 
+#: web/pledge.js
+msgid "先商量一下"
+msgstr "Talk it over first"
+
+#: web/pledge.js
+msgid "等{name}过来，两个人一起决定"
+msgstr "Waiting for {name} to come and decide together"
+
+#: web/pledge.js
+msgid "你们选的不一样，再商量一下"
+msgstr "You chose differently. Talk it over"
+
+#: web/pledge.js
+msgid "一起按住……"
+msgstr "Keep holding…"
+
+#: web/pledge.js
+msgid "等{name}也按住同一个"
+msgstr "Waiting for {name} to hold the same one"
+
+#: web/pledge.js
+msgid "两个人一起长按，选同一个才算数"
+msgstr "Both hold the same choice to decide"
+
 #: web/popup.js
 msgid "内容分页"
 msgstr "Pages"
@@ -2172,8 +2204,8 @@ msgid "解锁了"
 msgstr "Unlocked"
 
 #: web/signs.js
-msgid "靠近已解锁的石碑即可快速旅行"
-msgstr "Stand by an unlocked stone to travel fast"
+msgid "在任意已点亮的石碑前，都能快速旅行到这里"
+msgstr "Travel here from any signpost you have lit"
 
 #: web/signs.js
 msgid "石碑已解锁"

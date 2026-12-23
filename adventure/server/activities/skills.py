@@ -316,19 +316,19 @@ class FieldSkills:
         item, qty = reward
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from stories.chapter4 import HELD_GAIN
-            return self.notice(i, say('在{where}找到了精灵球 ×{qty}！', where=where, qty=qty)
+            return self.big(i, say('在{where}找到了精灵球 ×{qty}！', where=where, qty=qty)
                                + say(HELD_GAIN, n=qty))
-        self.notice(i, say('在{where}找到了{item}！', where=where, item=self.stow(i, item, qty)))
+        self.big(i, say('在{where}找到了{item}！', where=where, item=self.stow(i, item, qty)))
 
     def share_cache(self, i, reward):
         """The friend found something, and there was one for this player too."""
         item, qty = reward
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from stories.chapter4 import HELD_GAIN
-            return self.notice(i, say('好友找到了东西，也分给你：{item}。',
+            return self.big(i, say('好友找到了东西，也分给你：{item}。',
                                       item=say('{item} ×{qty}', item=ITEM_NAMES[item], qty=qty))
                                + say(HELD_GAIN, n=qty))
-        self.notice(i, say('好友找到了东西，也分给你：{item}。', item=self.stow(i, item, qty)))
+        self.big(i, say('好友找到了东西，也分给你：{item}。', item=self.stow(i, item, qty)))
 
     def stow(self, i, item, qty):
         """Put items into the bag; each one that does not fit becomes 5 coins (at least 10 in

@@ -22,6 +22,11 @@ export function keyName(key) {
   if (!root?.dataset || root.hasAttribute('data-gamepad')) return key
   return (root.dataset.couch ? COUCH_KEYS[root.dataset.couch] : SOLO_KEYS)?.[key] || key
 }
+// Keys of a decision both hold (pledge.js).
+export function pledgeKey(key) {
+  const root = globalThis.document?.documentElement
+  return !root?.dataset || root.hasAttribute('data-gamepad') || root.dataset.couch ? keyName(key) : { A: 'E', B: 'Q', X: 'Esc', Y: 'Y' }[key]
+}
 // Solo battles on a keyboard: E, Q, F and R play the cards, space the ultimate.
 export const BATTLE_KEYS = { e: 'a', q: 'b', f: 'x', r: 'y', ' ': 'lb' }
 const SOLO_BATTLE = { A: 'E', B: 'Q', X: 'F', Y: 'R', LB: tr('空格'), Start: '' }

@@ -20,9 +20,11 @@ from world.regions import cell, center
 
 class ReelTest(unittest.TestCase):
     def test_sequence_and_difficulty(self):
-        for tier, beats in [('loot', 3), ('common', 3), ('rare', 4), ('very-rare', 4)]:
+        for tier, beats in [('loot', 4), ('common', 4), ('rare', 5), ('very-rare', 6)]:
             sim = Reel(Random(13), tier, False, 5)
-            self.assertEqual(len(set(sim.keys)), beats)
+            self.assertEqual(len(sim.keys), beats)
+            self.assertEqual(len(set(sim.keys[:4])), 4)
+            self.assertTrue(all(a != b for a, b in zip(sim.keys, sim.keys[1:])))
             self.assertTrue(set(sim.keys) <= set(KEYS))
             self.assertGreater(Reel(Random(13), tier, True, 5).window, sim.window)
             for i, key in enumerate(sim.keys):

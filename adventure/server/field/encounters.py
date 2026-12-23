@@ -138,6 +138,10 @@ class Encounters:
         self.changes[i] += 1
         self.results[i] = None
         self.gym_result(i)
+        if done and done.get('joinedCard'):
+            # The card for a partner won in this battle waits until the result is closed.
+            self.gains[i] = done['joinedCard']
+            self.gains[i][1] = self.now
         if done:
             for mark, closed in RESULTS.items():
                 if done.get(mark):

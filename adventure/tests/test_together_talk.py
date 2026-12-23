@@ -1,0 +1,146 @@
+"""Both trainers stay on one map and hear the story together."""
+import unittest
+
+from field.wild import Field
+from stories.lake import NET
+from stories.ranch import CHOICE, FRAUD
+from test_exits import LAKE, MEADOW, RANCH, gate
+from test_mounts import put, run
+from world.places import SPOTS
+from world.regions import GATES, Z
+
+
+def game():
+    return Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], False, seed=5)
+
+
+class OneMap(unittest.TestCase):
+    def start(self, gap):
+        f = game()
+        door = gate(RANCH, LAKE)
+        put(f, 0, RANCH, door['x']-4, door['y'])
+        put(f, 1, RANCH, door['x']-gap, door['y'])
+        run(f, .1)
+        return f
+
+    def test_a_friend_nearby_comes_along(self):
+        f = self.start(6)
+        self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
+        self.assertEqual(LAKE, f.players[1]['region'])
+
+    def test_a_friend_far_away_holds_the_trainer_back(self):
+        f = self.start(30)
+        run(f, 2, axis=(1, 0))
+        self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
+        self.assertIn('等我', f.notices[0][1])
+        self.assertIn('出口等你', f.notices[1][1])
+        # The stick is still held, and yet the trainer walked back; once released all is normal.
+        self.assertGreater(f.back_until[0], 0)
+
+    def test_a_busy_friend_holds_the_trainer_back(self):
+        f = self.start(6)
+        f.tide_open(1, 'lake_welcome')
+        f.listen[0] = None
+        self.assertIs(False, f.cross(0, gate(RANCH, LAKE)))
+        self.assertIn('还在忙', f.notices[0][1])
+
+    def test_absent_or_separated_friends_hold_nobody_up(self):
+        f = self.start(30)
+        f.offline[1] = True
+        f.cross(0, gate(RANCH, LAKE))
+        self.assertEqual(LAKE, f.players[0]['region'])
+        f.offline[1] = False
+        f.cross(0, gate(LAKE, RANCH))
+        self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
+
+    def test_fast_travel_takes_both(self):
+        f = self.start(30)
+        f.warp_go(0, MEADOW)
+        self.assertEqual([MEADOW, MEADOW], [p['region'] for p in f.players])
+
+
+class Talks(unittest.TestCase):
+    def setUp(self):
+        self.f = f = game()
+        f.tide_story['active'] = True
+        f.flags.update({'road': '1'})
+        s = SPOTS[FRAUD]
+        put(f, 0, RANCH, s['x'], s['y']+1)
+        put(f, 1, RANCH, s['x']-12, s['y']+3)
+        for row in f.seen:
+            row['ranch_call'] = 1
+
+    def open(self):
+        self.f.inspect(0, FRAUD)
+        self.f.tick(.05)
+
+    def test_the_friend_hears_it_and_either_may_answer(self):
+        f = self.f
+        self.open()
+        mine, other = f.point_of(0), f.point_of(1)
+        self.assertEqual(mine['dialogue'], other['dialogue'])
+        self.assertTrue(other['mirror'])
+        before = f.life.coins[:]
+        f.act(1, 'resolve', [other['ticket'], 'pay'])
+        self.assertEqual('0', f.flags[CHOICE])  # the one who was asked pays
+        self.assertEqual([0, before[1]], [f.life.coins[0], f.life.coins[1]])
+        f.tick(.05)
+        self.assertTrue(all(f.panel))
+
+    def test_money_is_told_in_words(self):
+        f = self.f
+        self.open()
+        f.act(0, 'resolve', [f.point_of(0)['ticket'], 'pay'])
+        for _ in range(3):
+            f.tick(.05)
+        texts = ''
+        for _ in range(4):
+            point = f.point_of(0)
+            if not point:
+                break
+            texts += point['text']
+            f.act(0, 'dismiss', None)
+            f.tick(.05)
+        self.assertIn('30 金币', texts)
+        self.assertIn('还剩 0 金币', texts)
+
+    def test_a_friend_in_a_battle_is_left_alone(self):
+        f = self.f
+        f.flags.update({'lake_first': '1'})
+        f.begin_trial(1, NET, False)
+        self.open()
+        self.assertIsNone(f.panel[1])
+
+    def test_the_listener_may_finish_reading(self):
+        f = self.f
+        self.open()
+        f.point_of(1)
+        f.act(0, 'dismiss', None)
+        f.tick(.05)
+        self.assertIsNone(f.panel[0])
+        left = f.point_of(1)
+        self.assertTrue(left['dialogue'])
+        self.assertEqual([], left['buttons'])
+        f.act(1, 'dismiss', None)
+        self.assertIsNone(f.panel[1])
+
+    def test_the_same_words_do_not_stop_the_friend_twice(self):
+        f = self.f
+        self.open()
+        f.act(1, 'dismiss', None)
+        f.act(0, 'dismiss', None)
+        f.tick(.05)
+        self.open()
+        self.assertTrue(f.panel[0])
+        self.assertIsNone(f.panel[1])
+
+    def test_a_forged_answer_does_nothing(self):
+        f = self.f
+        self.open()
+        f.act(1, 'resolve', [f.point_of(1)['ticket']+5, 'pay'])
+        f.act(1, 'resolve', [f.point_of(1)['ticket'], 'fight'])
+        self.assertNotIn(CHOICE, f.flags)
+
+
+if __name__ == '__main__':
+    unittest.main()

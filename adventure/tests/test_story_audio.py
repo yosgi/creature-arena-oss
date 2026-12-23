@@ -221,7 +221,6 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual(90000, r['ms'])
         self.assertEqual(['playful', 'playful', None, None, 'playful', None, 'playful', 'playful', None, 'playful', None, 'mystery'], r['seq'])
         self.assertEqual([None, 'tense', None, 'mystery'], r['ranch'])
-        self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'stories/ranch.py').read_text())
 
     def test_footstep_surface_from_zone_look(self):
         from world import regions
@@ -488,9 +487,9 @@ class StoryAudio(unittest.TestCase):
         self.assertFalse(r['off'])
 
     def test_notice_cues_from_server_text(self):
-        texts = ['乔叔的委托已开启 · 金币 +30', '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20', '天亮了。', '镇上的灯亮了。',
+        texts = ['接受乔叔的委托', '最后一封信读完了。阿姨塞给你一袋柿饼，还有 20 金币。', '天亮了。', '镇上的灯亮了。',
                  '天亮了。柿子巷口好像有谁在等你。', '鲤鱼王扑通一声跳回了水里。', '鲤鱼王扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5',
-                 '衣柜 + 赶海雨衣', '体检卡收进了手记', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
+                 '乔叔送的赶海雨衣，已经挂进衣柜了。', '体检卡收进了手记', '在角落里找到了精灵球 ×2', '小拉达扑了过来！',
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
         for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)

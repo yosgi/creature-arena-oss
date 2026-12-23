@@ -363,11 +363,11 @@ class Wiring(unittest.TestCase):
         game = ''.join((WEB / 'game' / f).read_text(encoding='utf-8') for f in ('controller.js', 'keyboard.js'))
         pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['L3'"))]
         # A never accepts an invitation
-        self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)
+        self.assertIn("['A', ['reel', 'joinWild', 'primary', 'go', 'ok']]", pad)
         self.assertIn("['X', ['reel', 'chip']]", pad)
-        self.assertIn("['Y', ['joinWild', 'acceptTrip', 'journalQuick']]", pad)
+        self.assertIn("['Y', ['acceptTrip', 'journalQuick']]", pad)
         self.assertIn("k === 'f' ? 'chip' : 'primary'", game)
-        y_actions = "tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')"
+        y_actions = "tapIf('acceptTrip') || tapIf('journalQuick')"
         self.assertIn("if (k === 'y') " + y_actions, game)
         self.assertIn("if (e.y) " + y_actions, game)
         self.assertNotIn("tapIf('acceptTrip') || tapIf('primary')", game)

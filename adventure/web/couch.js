@@ -446,7 +446,7 @@ function sharedLayout(a, b, one, two, now) {
 
 // Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
 // choice, partnerMove decides whether the other follows.
-const talkBox = createTalk(i => api(0)?.talkPress(i))
+const talkBox = createTalk(i => api(0)?.talkPress(i), () => [api(0), api(1)])
 function shareTalk(a, b, one, two) {
   if (!a || !b) {
     // The other page is gone (reloaded, not loaded): show this side's own box again.
@@ -456,8 +456,10 @@ function shareTalk(a, b, one, two) {
   const pair = one?.joined && two?.joined && one.code === two.code && one.me !== two.me
   const stage = pair ? sharedStage(a.talk(), b.talk()) : -1
   const picked = other => (id, cmd) => {
-    const move = partnerMove(id, cmd)
-    if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : cmd))
+    // A talk one started and the other listens to: a single answer counts for both.
+    const heard = a.talk()?.mirror || b.talk()?.mirror
+    const move = heard && cmd !== 'dismiss' ? 'mirror' : partnerMove(id, cmd)
+    if (move) guard(() => other.talkPartner(id, move === 'close' ? 'dismiss' : move === 'mirror' ? move : cmd))
   }
   a.talkTogether(stage < 0 ? null : picked(b))
   b.talkTogether(stage < 0 ? null : picked(a))

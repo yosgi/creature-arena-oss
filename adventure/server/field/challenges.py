@@ -339,7 +339,8 @@ class Challenges:
                     form = site['form']
                     self.flags['elite-week:'+k] = self.elite_week()
                     self.add_mon(i, dict(member(ROOT[form], trial.foe['level'], site['z']),
-                                         form=form, bond=k), source='throw')
+                                         form=form, bond=k), source='elite')
+                    joined, self.gains[i] = self.gains[i], None
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
                     self.want_save = True
@@ -361,7 +362,7 @@ class Challenges:
                                    else None, teammates=teammates, badge=badge,
                                    **self.growth_result(i, growth, rule))
             if captured:
-                self.results[i]['eliteCapture'] = captured
+                self.results[i].update(eliteCapture=captured, joinedCard=joined)
         if outcome == 'A' and not trial.duel and not site.get('stand'):
             self.share_win(trial)
         for after in hooks('after_battle'):

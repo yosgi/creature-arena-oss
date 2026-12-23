@@ -85,7 +85,7 @@ class SignTest(unittest.TestCase):
         self.assertEqual(self.a['pos'], center(*sign_landing(7)))
         self.assertGreaterEqual(f.grace[0], f.now + 3 - 1e-9)
         self.assertEqual(f.warped[0], before + 1)
-        self.assertEqual(self.b['region'], TOWN)  # with two players the friend does not come along
+        self.assertEqual(self.b['region'], 7)  # friends travel together
         self.assertIn('星落湖', f.view(0)['notice'][1])
 
     def test_warp_rejections(self):
@@ -118,10 +118,13 @@ class SignTest(unittest.TestCase):
         f.act(0, 'warp', 3)
         self.assertEqual(self.a['region'], TOWN)
         f.results[0] = None
-        # A friend in battle does not affect oneself.
+        # A friend in battle is not left behind.
         self.b['battling'] = True
         f.act(0, 'warp', 3)
-        self.assertEqual(self.a['region'], 3)
+        self.assertEqual(self.a['region'], TOWN)
+        self.b['battling'] = False
+        f.act(0, 'warp', 3)
+        self.assertEqual([3, 3], [self.a['region'], self.b['region']])
 
     def test_warp_during_battle_is_ignored(self):
         f = self.f

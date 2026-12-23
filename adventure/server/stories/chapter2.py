@@ -240,9 +240,11 @@ class ChapterTwo:
         if self.ch2['done'] or not (pages['home'] and pages['tower']):
             return
         self.ch2['done'] = True
-        self.life.coins[i] += 20
+        for seat in self.team(i):
+            self.life.coins[seat] += 20
         self.ch2_tell('读完了阿禾的最后一封信。「如果有一天它愿意跟别人走了，请不要告诉它，我还在等它。」')
-        self.notice(i, '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20')
+        for seat in self.team(i):
+            self.big(seat, '最后一封信读完了。阿姨塞给你一袋柿饼，还有 20 金币。')
 
     def ch2_won(self, i, k):
         """After a normal challenge was won."""

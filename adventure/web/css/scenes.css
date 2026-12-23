@@ -202,4 +202,4 @@ body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }
 #game:has(#battleBackdrop) .engine.active { box-shadow:0 0 34px #081a20cc }
 #game:has(#battleBackdrop) #encounterBar { border-radius:0 0 14px 14px }
 /* When a reward card and a dialogue come together, the card is first. */
-body:has(#catchReward.show) #storyDialogue { visibility:hidden }
+body:has(.catchCard.show) #storyDialogue { visibility:hidden }

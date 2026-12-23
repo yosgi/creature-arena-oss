@@ -6,6 +6,8 @@ import * as pad from '../pad.js'
 import { talkVoice } from '../story_music.js'
 import { $, send, beep, state } from './context.js'
 import { fillIcons } from './creature_card.js'
+import { reveal, dim } from '../reveal.js'
+import { pledgeChoices, paintPledges } from '../pledge.js'
 import { forgetSpeaker, whoIs, speakerNow, showSpeaker, talkFace } from './speaker.js'
 
 let storyPoint=null, storyLine=0
@@ -37,6 +39,58 @@ const TURN_HOLD=350
 // When the last page shows two or more choices, a confirm within this time (ms) does not count and
 // restarts it.
 const CHOICE_HOLD=450
+// A new line stays until there was time to read it (reveal.js): no paging, choosing or leaving.
+let lineUntil=0
+export const lineHeld=()=>performance.now()<lineUntil
+// Holding A reads on by itself, a moment after each line may be left.
+export const readsOn=()=>performance.now()>lineUntil+600
+// Deciding together (pledge.js): what this trainer holds, and the state of both from the server.
+let holding=null, sentHold=0, pledges=null, pledgesAt=0, armed=false
+export const jointNow=()=>storyActive()&&storyPoint?.joint&&storyLine===storyPoint.dialogue.length-1?storyPoint.joint:null
+export function holdChoice(cmd) {
+  const joint=jointNow()
+  if(!joint||lineHeld()&&cmd)return
+  const now=performance.now()
+  if(cmd===holding&&(!cmd||now-sentHold<450))return
+  if(cmd&&cmd!==holding)beep('click')
+  holding=cmd
+  sentHold=now
+  send('pledge',[storyPoint.ticket,cmd])
+}
+// Buttons of a controller or keyboard: a and b held, x and y just pressed. A press still held from
+// turning the page does not count.
+export function jointKeys({a,b,x,y}) {
+  const joint=jointNow()
+  if(!joint)return false
+  if(!a&&!b)armed=true
+  if(x&&!lineHeld()){leaveJoint();return true}
+  const more=storyPoint.buttons.find(([cmd])=>!joint.cmds.includes(cmd))
+  if(y&&more&&!lineHeld()){const point=storyPoint;chooseStory(point,more[0]);talkDone(point.id,more[0]);return true}
+  holdChoice(armed&&a!==b?joint.cmds[a?0:1]:null)
+  return true
+}
+function leaveJoint() {
+  const point=storyPoint
+  holding=null
+  chooseStory(point,'dismiss')
+  talkDone(point.id,'dismiss')
+}
+const trainers=()=>[0,1].map(n=>state.scene.players?.[n]?.name||(n+1)+'P')
+export function updatePledges(next) {
+  pledges=next||[null,null]
+  pledgesAt=performance.now()
+}
+export const pledgeState=()=>({pledges:pledges||[null,null],age:(performance.now()-pledgesAt)/1000,names:trainers()})
+globalThis.requestAnimationFrame?.(function draw(){
+  const joint=jointNow()
+  if(joint){const p=pledgeState();paintPledges($('storyDialogue'),joint,p.pledges,p.age,p.names)}
+  requestAnimationFrame(draw)
+})
+function sayLine(box,el,text) {
+  const hold=reveal(el,text)
+  lineUntil=performance.now()+hold
+  dim(box,hold)
+}
 
 // Narrative interactions use the same bottom-of-screen reading rhythm as
 // chapter dialogue. All decisions appear after the last line has been read. who is the title in the
@@ -79,14 +133,14 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
     const later=document.createElement('button')
     later.textContent=tr('稍后再说')
     later.className='talkBack'
-    later.onclick=()=>sheet.close()
+    later.onclick=()=>{ if(!lineHeld())sheet.close() }
     options.append(later)
   }
   let at=0
   const paint=()=>{
     if(sheetTalk?.box===box)sheetTalk.at=at
     showSpeaker(box,'h3',pages[at][2],who,form,pages[at][0])
-    box.querySelector('.storyLine').textContent=pages[at][1]
+    sayLine(box,box.querySelector('.storyLine'),pages[at][1])
     box.querySelector('.storyCount').textContent=pages.length>1?(at+1)+' / '+pages.length:''
     next.textContent=at<pages.length-1||choices.length?tr('继续　›'):endLabel||tr('结束对话')
   }
@@ -103,11 +157,11 @@ export function storyDialogue(id, name, text, form, choices=[], {endLabel, optio
     if(!document.documentElement.dataset.couch)options.querySelector('button')?.focus({preventScroll:true})
     return true
   }
-  next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
+  next.onclick=()=>{ if(lineHeld())return; if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
   // Clicking the text also turns the page, as in story dialogue.
-  box.querySelector('.storyLine').onclick=()=>{ if(at<pages.length-1)advance() }
+  box.querySelector('.storyLine').onclick=()=>{ if(!lineHeld()&&at<pages.length-1)advance() }
   const back=box.querySelector('.padOnly')
-  if(back)back.onclick=()=>sheet.close()
+  if(back)back.onclick=()=>{ if(!lineHeld())sheet.close() }
   forgetSpeaker()
   sheetTalk={id,box,at,advance,title:who,rows:pages.map(([who,line])=>who+'\n'+line),speakers:pages.map(row=>row[2]),ends:choices.map(b=>b.dataset.resolve+b.textContent).join('|')}
   paint()
@@ -158,7 +212,7 @@ export function talkInfo() {
   if(storyActive()&&storyPoint) {
     const box=$('storyDialogue'), last=storyPoint.dialogue.length-1
     if(!storyRows.has(storyPoint))storyRows.set(storyPoint,storyPoint.dialogue.map(r=>(r.speaker||storyPoint.title)+'\n'+r.text))
-    return {id:storyPoint.id,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
+    return {id:storyPoint.id,joint:storyLine===last?storyPoint.joint:null,buttons:storyPoint.buttons,keys:{a:pad.pledgeKey('A'),b:pad.pledgeKey('B'),x:pad.pledgeKey('X'),y:pad.pledgeKey('Y')},mirror:!!storyPoint.mirror,rows:storyRows.get(storyPoint),stage:storyLine,ends:JSON.stringify(storyPoint.buttons),
       ...talkButtons(storyLine===last?box:null),face:talkFace(box),speaker:speakerNow(...lineSpeaker(storyPoint))}
   }
   const t=sheetTalk
@@ -205,6 +259,12 @@ export function talkPartner(id,cmd) {
   if(talkInfo()?.id!==id)return // this page has just moved to another dialogue and must not answer that one
   together=null
   talkHold()
+  if(cmd==='mirror') {
+    // One answer went to the server for both; only put this box away.
+    answered=storyPoint?.ticket
+    answeredUntil=performance.now()+1200
+    return closeStory()
+  }
   if(storyActive()&&storyPoint)return chooseStory(storyPoint,storyPoint.buttons.some(([c])=>c===cmd)?cmd:'dismiss')
   const same=sheetTalk?.box.isConnected&&[...sheetTalk.box.querySelectorAll('[data-resolve]')].find(b=>b.dataset.resolve===cmd)
   if(same)same.click()
@@ -233,7 +293,7 @@ function showPhoto(point) {
   }
 }
 function advanceStory() {
-  if(!storyPoint || storyLine>=storyPoint.dialogue.length-1)return
+  if(!storyPoint || lineHeld() || storyLine>=storyPoint.dialogue.length-1)return
   storyLine++
   paintStory()
 }
@@ -251,7 +311,7 @@ function paintStory(quiet=false) {
   const [speaker,title,shown]=lineSpeaker(point)
   showSpeaker(box,'strong',speaker,title,null,shown)
   box.querySelector('small').textContent=(storyLine+1)+' / '+point.dialogue.length
-  box.querySelector('p').textContent=row.text
+  sayLine(box,box.querySelector('p'),row.text)
   if(!quiet)beep('talk',0,0,{voice:talkVoice(row.speaker&&speaker,map.formNames||map.names)})
   box.querySelector('p').onclick=last?null:advanceStory
   const choices=box.querySelector('.storyChoices')
@@ -259,6 +319,15 @@ function paintStory(quiet=false) {
     const next=document.createElement('button')
     next.id='storyNext';next.className='gold';next.textContent=tr('继续 ›');next.onclick=advanceStory
     choices.append(next)
+  }else if(point.joint){
+    armed=false
+    holding=null
+    const labels=Object.fromEntries(point.buttons), key=k=>pad.pledgeKey(k)
+    pledgeChoices(choices,point.joint,labels,trainers(),{a:key('A'),b:key('B'),x:key('X'),y:key('Y')},{
+      press:holdChoice,leave:()=>{if(!lineHeld())leaveJoint()},
+      rest:point.buttons.filter(([cmd])=>!point.joint.cmds.includes(cmd)).slice(0,1),
+      pick:cmd=>{if(!lineHeld()){chooseStory(point,cmd);talkDone(point.id,cmd)}}})
+    return
   }else{
     // Pause briefly when there is a choice; repeated presses restart it, so only a deliberate press
     // chooses.
@@ -267,17 +336,17 @@ function paintStory(quiet=false) {
       const button=document.createElement('button')
       button.textContent=label;button.dataset.resolve=cmd
       if(!choices.childElementCount)button.className='gold'
-      button.onclick=()=>{if(performance.now()<openAt){openAt=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
+      button.onclick=()=>{if(lineHeld())return;if(performance.now()<openAt){openAt=performance.now()+CHOICE_HOLD;return}chooseStory(point,cmd);talkDone(point.id,cmd)}
       choices.append(button)
     }
     if(!choices.childElementCount){
       const button=document.createElement('button')
-      button.className='gold';button.textContent=tr('继续');button.dataset.resolve='dismiss';button.onclick=()=>{chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}
+      button.className='gold';button.textContent=tr('继续');button.dataset.resolve='dismiss';button.onclick=()=>{if(lineHeld())return;chooseStory(point,'dismiss');talkDone(point.id,'dismiss')}
       choices.append(button)
     }
   }
   const back=document.createElement('button')
-  back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>chooseStory(point,'dismiss')
+  back.id='storyBack';back.className='storyBack talkBack';back.textContent=tr('返回');back.onclick=()=>{if(!lineHeld())chooseStory(point,'dismiss')}
   choices.append(back)
 }
 export function updateStory(point) {
@@ -304,6 +373,7 @@ export function updateStory(point) {
 }
 export function storyKey(key) {
   if(!storyActive())return false
+  if(jointNow()){if(key==='escape'&&!lineHeld())leaveJoint();return true}
   const box=$('storyDialogue'), buttons=[...box.querySelectorAll('button')]
   if(key==='escape')$('storyBack').click()
   else if(key==='enter'||key===' '||key==='e'){

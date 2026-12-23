@@ -1,0 +1,143 @@
+"""Walking or riding across a signpost changes the map; no button is needed."""
+import unittest
+
+from activities.mount_rules import SHORE
+from field.wild import Field
+from field.walking import EXIT_CLEAR
+from stories.lake import CROSSED, LAPRAS
+from test_mounts import give, put, ride, run
+from world.regions import GATES, LAKE_ISLAND, Z, cell, center
+
+RANCH, LAKE, MEADOW, TOWN, BAY = map(Z, ('ranch', 'starfall_lake', 'windmill_meadow', 'tide_town',
+                                         'shipwreck_bay'))
+
+
+def game(solo=False):
+    return Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], solo, seed=5)
+
+
+def gate(z, to):
+    return next(g for g in GATES[z] if g['to'] == to)
+
+
+class Exits(unittest.TestCase):
+    def test_walking_across_changes_the_map_once(self):
+        f = game()
+        door = gate(RANCH, LAKE)
+        put(f, 0, RANCH, door['x']-4, door['y'])
+        put(f, 1, RANCH, door['x']-4, door['y'])
+        run(f, .1)
+        self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
+        self.assertEqual(LAKE, f.players[1]['region'])
+        # Arriving on the exit that leads back does not send anyone back.
+        run(f, .6, axis=(0, 0))
+        self.assertEqual(LAKE, f.players[0]['region'])
+        run(f, 1.2, axis=(1, 0))
+        self.assertEqual(LAKE, f.players[0]['region'])
+        self.assertTrue(run(f, 4, axis=(-1, 0), until=lambda: f.players[0]['region'] == RANCH))
+
+    def test_solo_takes_the_companion_along(self):
+        f = game(solo=True)
+        door = gate(RANCH, LAKE)
+        put(f, 0, RANCH, door['x']-4, door['y'])
+        put(f, 1, RANCH, door['x']-5, door['y'])
+        run(f, .1)
+        self.assertTrue(run(f, 4, axis=(1, 0), until=lambda: f.players[0]['region'] == LAKE))
+        self.assertEqual(LAKE, f.players[1]['region'])
+
+    def test_a_clicked_route_that_only_passes_by_stays_on_the_map(self):
+        f = game()
+        door = gate(TOWN, Z('evergreen_wood'))
+        put(f, 0, TOWN, door['x']-3, door['y'])
+        run(f, .1)
+        f.act(0, 'move', center(door['x']+4, door['y']))
+        run(f, 5)
+        self.assertEqual(TOWN, f.players[0]['region'])
+        self.assertGreater(f.players[0]['pos'][0], center(door['x']+2, 0)[0])
+
+    def test_boats_wait_to_be_boarded(self):
+        f = game()
+        ferry = next(g for g in GATES[MEADOW] if g.get('ferry'))
+        put(f, 0, MEADOW, ferry['x']-3, ferry['y'])
+        run(f, .1)
+        run(f, 2, axis=(1, 0))
+        self.assertEqual(MEADOW, f.players[0]['region'])
+
+    def test_a_closed_road_does_not_open(self):
+        f = game()
+        f.tide_story['active'] = True
+        door = next(g for g in GATES[TOWN] if g['kind'] == 'gate' and not g['ferry']
+                    and not f.gate_open(TOWN, g['to']) and not f.road_blocked(TOWN, g['to']))
+        put(f, 0, TOWN, door['x'], door['y']-1)
+        f.exit_used[0] = TOWN
+        self.assertIsNone(f.stepped_out(0, TOWN, center(door['x'], door['y']-1)))
+
+    def test_every_exit_leads_there_and_back(self):
+        """Landing on the far side never bounces, and one step away the way back is armed."""
+        f = game()
+        for z, gates in enumerate(GATES):
+            for g in gates:
+                if g['kind'] != 'gate' or g['ferry']:
+                    continue
+                f.exit_used[0] = z
+                f.paths[0], f.axis[0] = [], [0, 1, f.now+1]
+                if not f.gate_open(z, g['to']):
+                    continue
+                self.assertIs(g, f.stepped_out(0, z, center(g['x'], g['y'])), g['name'])
+                self.assertIsNone(f.stepped_out(0, g['to'], center(*g['landing'])))
+                x, y = center(*g['landing'])
+                self.assertIsNone(f.stepped_out(0, g['to'], (x, y+EXIT_CLEAR-1)))
+
+
+class Island(unittest.TestCase):
+    def lake(self, solo=False):
+        f = game(solo)
+        f.tide_story['active'] = True
+        f.flags.update({'lake_first': '1', 'lake_net': '1', LAPRAS: '1'})
+        give(f, 0, 'lapras')
+        f.seen[0]['caught:'+LAPRAS] = True
+        return f
+
+    def cross(self, f, both):
+        put(f, 0, LAKE, 33, 29)
+        put(f, 1, LAKE, 33, 29)
+        ride(f)
+        if both and not f.solo:
+            f.act(1, 'interact', {'ride': 'join'})
+            self.assertTrue(run(f, 3, until=lambda: f.players[1].get('ride', {}).get('ph') == 'ride'))
+        goal = center(LAKE_ISLAND[0], LAKE_ISLAND[1])
+        f.act(0, 'move', goal)
+        self.assertTrue(run(f, 12, until=lambda: f.land_spot(0, f.players[0]['ride']['at'])
+                            in SHORE[LAKE]['story']), f.players[0])
+        f.act(0, 'interact', {'ride': 'off'})
+        run(f, 1.5)
+
+    def test_both_riders_reach_the_island_and_get_back_on(self):
+        f = self.lake()
+        self.cross(f, True)
+        for i in (0, 1):
+            self.assertNotIn('ride', f.players[i])
+            self.assertIn(cell(f.players[i]['pos']), SHORE[LAKE]['story'])
+        self.assertIn(CROSSED, f.flags)
+        run(f, 3)  # the friend without a mount is not taken away
+        self.assertIn(cell(f.players[1]['pos']), SHORE[LAKE]['story'])
+        ride(f)
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 2)
+        self.assertEqual('ride', f.players[1]['ride']['ph'])
+
+    def test_solo_reaches_it_too(self):
+        f = self.lake(solo=True)
+        self.cross(f, True)
+        self.assertIn(cell(f.players[0]['pos']), SHORE[LAKE]['story'])
+
+    def test_left_alone_there_a_boat_takes_you_home(self):
+        f = self.lake()
+        self.cross(f, True)
+        put(f, 0, RANCH, 32, 24)
+        run(f, .2)
+        self.assertNotIn(cell(f.players[1]['pos']), SHORE[LAKE]['story'])
+
+
+if __name__ == '__main__':
+    unittest.main()

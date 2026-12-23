@@ -336,6 +336,8 @@ class Together(Village):
         f = self.f
         self.to_choice()
         self.vote('stop')
+        # The friend is on the way elsewhere, so this is an invitation and not a start at once.
+        f.players[1].update(region=0)
         self.pick(0, 'coop')
         ticket = f.invite['ticket']
         self.open(0, V.FOX)

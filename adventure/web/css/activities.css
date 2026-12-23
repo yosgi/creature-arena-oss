@@ -96,63 +96,6 @@ body[data-half=right] #haulCard { left:75% }
 #haulCard[data-rarity="very-rare"] b { background:#9c5cf2; color:#fff }
 #haulCard[data-rarity="very-rare"] small { color:#dfbaff }
 
-#catchReward .cr-rays { position:absolute; width:min(870px,125vw); aspect-ratio:1; border-radius:50%; opacity:0;
-  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 24%,transparent) 0 4deg,transparent 4deg 15deg);
-  mask:radial-gradient(circle,#000 18%,transparent 66%); -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
-#catchReward.rare.show .cr-rays { animation:crSpin 9s linear infinite reverse, crBurst .8s ease-out forwards }
-#catchReward[data-rarity="rare"] {
-  --rarity:#76c8ff; --rarity-glow:#258dff; --cr-width:314px; --cr-portrait:140px; --cr-mark:"◆";
-  --cr-bg:radial-gradient(ellipse at 50% 36%,#205ab0,#142b54 60%,#0a192d);
-}
-#catchReward[data-rarity="rare"] .cr-card { border:3px solid var(--rarity); box-shadow:0 0 29px #278fff90, inset 0 0 25px #3e9aff45,0 10px 40px #0009 }
-#catchReward[data-rarity="rare"] .cr-kicker { background:#144d92; box-shadow:0 0 10px #63bdff65 }
-#catchReward[data-rarity="rare"] .cr-portrait::before { border:3px solid #7fcfff; box-shadow:0 0 15px #50b5ff; opacity:.75 }
-
-#catchReward[data-rarity="very-rare"] {
-  --rarity:#e1b4ff; --rarity-glow:#ba62ff; --cr-width:354px; --cr-portrait:158px; --cr-mark:"✦";
-  --cr-bg:radial-gradient(ellipse at 50% 38%,#733bb6,#35225f 60%,#1b1033);
-}
-#catchReward[data-rarity="very-rare"] .cr-card { border:3px double var(--rarity); box-shadow:0 0 45px #ab5cffb0,inset 0 0 35px #9f4cfa60,0 12px 40px #000b }
-#catchReward[data-rarity="very-rare"] .cr-kicker { background:#64369b; box-shadow:0 0 16px #c879ff70 }
-#catchReward[data-rarity="very-rare"] .cr-portrait::before { border:3px dashed #efc4ff; opacity:.85; box-shadow:0 0 22px #cc7cff }
-#catchReward[data-rarity="very-rare"] .cr-portrait { background:radial-gradient(circle,#dd9cff65,#b55eff30 52%,transparent 72%) }
-
-#catchReward[data-rarity="legendary"] {
-  --rarity:#ffe29a; --rarity-glow:#ffc34e; --cr-width:390px; --cr-portrait:174px; --cr-mark:"✷";
-  --cr-bg:radial-gradient(ellipse at 50% 38%,#97652a,#503616 59%,#22180e);
-}
-#catchReward[data-rarity="legendary"] .cr-card { border:6px double #ffe29a; border-radius:25px;
-  box-shadow:0 0 65px #ffbd52ad,inset 0 0 45px #e5a43285,0 12px 50px #000a }
-#catchReward[data-rarity="legendary"] .cr-kicker { background:linear-gradient(#ffeeb0,#e9af40); color:#42270d; padding-inline:20px; box-shadow:0 0 21px #ffe7a88a }
-#catchReward[data-rarity="legendary"] .cr-portrait { background:radial-gradient(circle,#ffdf8d80,#cb8c3350 53%,transparent 75%) }
-#catchReward[data-rarity="legendary"] .cr-portrait::before { border:5px double #ffeab0; opacity:.9; box-shadow:0 0 24px #ffcf62 }
-#catchReward[data-rarity="legendary"] .cr-portrait::after { content:""; position:absolute; inset:0; border-radius:50%;
-  background:repeating-conic-gradient(from 0deg,#ffeabb75 0deg 4deg,transparent 4deg 30deg);
-  mask:radial-gradient(circle,transparent 51%,#000 53% 68%,transparent 70%); z-index:-1 }
-
-#catchReward[data-rarity="mythical"] {
-  --rarity:#fff0ff; --rarity-glow:#e6a5ff; --cr-width:406px; --cr-portrait:180px; --cr-mark:"✧";
-  --rainbow:linear-gradient(115deg,#ff8f92,#ffe070,#8eefa5,#7ecbff,#d9a3ff,#ff8fca);
-}
-#catchReward[data-rarity="mythical"] .cr-card { border:5px solid transparent; border-radius:27px;
-  background:radial-gradient(ellipse at 50% 38%,#755d9d,#263750 51%,#191f39 78%) padding-box,var(--rainbow) border-box;
-  box-shadow:-16px 0 45px #ff9ea650,16px 0 45px #88d4ff65,0 0 62px #db9eff91,0 10px 50px #000b }
-#catchReward[data-rarity="mythical"] .cr-kicker { background:var(--rainbow); color:#292138; border-color:#fff5; padding-inline:20px; box-shadow:0 0 24px #e9d1ffaa }
-#catchReward[data-rarity="mythical"] .cr-portrait { background:conic-gradient(#ff9b9b99,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff9b9b99) }
-#catchReward[data-rarity="mythical"] .cr-portrait::before { inset:8px; background:radial-gradient(circle,#e9daffb0,#3c4969 72%); border:3px solid #fff7; opacity:1; box-shadow:0 0 28px #fff7 }
-#catchReward[data-rarity="mythical"] .cr-rays { background:conic-gradient(#ff8f9299,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff8f9299) }
-
-@media (max-height:540px), (max-width:420px) {
-  #catchReward .cr-card { padding:12px 12px 9px }
-  #catchReward .cr-portrait { width:min(var(--cr-portrait),130px); height:min(var(--cr-portrait),130px); margin:8px auto 2px }
-  #catchReward.big h2 { font-size:24px }
-  html.tv #catchReward .cr-card { zoom:1 }
-}
-@media (prefers-reduced-motion:reduce) {
-  #catchReward.show .cr-card { animation:none; transform:none }
-  #catchReward.big.show .cr-burst, #catchReward.rare.show .cr-rays { animation:none; transform:none; opacity:.7 }
-}
-
 .badge-award { display:grid; justify-items:center; gap:4px; padding:14px; color:#ffe5a0; background:radial-gradient(ellipse,#86652e66,#142833); border:1px solid #bc9a58; border-radius:12px }
 .badge-award i { display:grid; place-items:center; width:64px; height:64px; margin:2px; font:normal 38px/1 sans-serif; color:#d6f5ff; background:#267b94; border:5px double #ffe4a0; border-radius:50%; box-shadow:0 0 20px #f4c45e66 }
 .badge-award span { font-size:13px; letter-spacing:.12em }
@@ -161,7 +104,6 @@ body[data-half=right] #haulCard { left:75% }
   .badge-award i { animation:badge-reveal .65s ease-out both }
   @keyframes badge-reveal { from { transform:scale(.55); opacity:0 } to { transform:scale(1); opacity:1 } }
 }
-#catchReward.boxed .cr-line { color:#ffe3a3; font-weight:700; max-width:250px; line-height:1.5; opacity:1 }
 
 /* Expected difficulty: primary, secondary and challenge choices share colours and words. */
 .catchControls .actionGrid button[data-difficulty="weak"], #point button[data-difficulty="weak"] {
@@ -177,6 +119,18 @@ body[data-half=right] #haulCard { left:75% }
 .catchControls .actionGrid button[data-difficulty] .actIcon { background:#243336; color:#fff0df }
 
 #signUnlock { display:grid; gap:12px; justify-items:center; padding:8px 5px }
-#signUnlock strong { font-size:23px; color:#ffe3a0 }
-#signUnlock p { margin:0 0 6px }
+#signUnlock h3 { margin:0; font-size:27px; color:#fff6dc }
+#signUnlock strong { padding:4px 20px; border-radius:999px; font-size:23px; color:#43310f; background:linear-gradient(#ffeeb0,#ecb94e) }
+#signUnlock p { margin:0 0 6px; text-align:center; white-space:pre-line; line-height:1.6 }
+/* The stone with its rune lighting up. */
+#signUnlock i { position:relative; width:74px; height:92px; margin:8px 0 2px; border-radius:37px 37px 9px 9px;
+  background:linear-gradient(100deg,#a9bdc0,#6c858d 58%,#4b6370); border:3px solid #22343d;
+  box-shadow:inset 5px 5px 0 #cfdcd955, inset -6px -6px 0 #3a505d88, 0 7px 0 -2px #3d5a42, 0 0 34px #7fe8ff8a }
+#signUnlock i::before { content:""; position:absolute; inset:21px 19px 25px; border:4px solid #c9fbff; border-radius:50%;
+  box-shadow:0 0 14px #7fe8ff, inset 0 0 10px #7fe8ff }
+#signUnlock i::after { content:""; position:absolute; left:31px; top:36px; width:12px; height:12px; rotate:45deg; background:#f2ffff; box-shadow:0 0 12px #bff6ff }
+@media (prefers-reduced-motion:no-preference) {
+  #signUnlock i::before { animation:signLit .9s ease-out both }
+  @keyframes signLit { 0% { opacity:0; transform:scale(.3) } 60% { opacity:1; transform:scale(1.18) } 100% { transform:none } }
+}
 #confirmSignUnlock { min-width:130px }

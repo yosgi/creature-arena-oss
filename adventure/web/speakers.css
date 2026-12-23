@@ -23,3 +23,27 @@
 @keyframes speakerTag { from { transform:translateX(-10px); opacity:.2 } }
 @keyframes speakerFace { 0% { transform:scale(.8) } 60% { transform:scale(1.1) } }
 @media (prefers-reduced-motion:reduce) { .speakerIn :is(.speakerTag, canvas) { animation:none } }
+
+/* A new line comes phrase by phrase, and its buttons light up when it may be left (reveal.js). */
+.phrase { animation:phrase .22s ease-out both }
+@keyframes phrase { from { opacity:0 } }
+.unread :is(footer,.storyChoices) :is(button,span) { animation:lightUp .2s ease-out var(--hold) both }
+@keyframes lightUp { from { opacity:.28; filter:grayscale(.8) } }
+@media (prefers-reduced-motion:reduce) { .phrase { animation:none } }
+
+/* ---- Deciding together (pledge.js): hold the same button until both bars are full ---- */
+.pledges { display:flex; gap:14px; width:100%; margin-top:2px }
+#ui .pledge,#sharedTalk .pledge { position:relative; flex:1; min-width:0; min-height:0; padding:12px 14px 12px; display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center; text-align:left; border-radius:12px; border:2px solid var(--pledge); background:#1c3a43; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
+.pledge.first { --pledge:#8fcf7a } .pledge.second { --pledge:#f0a05c }
+.pledge kbd { min-width:34px; padding:0 8px; box-sizing:border-box; font:800 17px/32px system-ui,sans-serif; text-align:center; border-radius:17px; color:#10242b; background:var(--pledge) }
+.pledge b { font-size:19px; line-height:1.25; overflow-wrap:anywhere }
+.pledgeBar { grid-column:1/-1; display:grid; grid-template-columns:minmax(3.6em,auto) 1fr; gap:8px; align-items:center; font-size:14px }
+.pledgeBar em { font-style:normal; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#ffe08c }
+.pledgeBar.seat2 em { color:#8fe0ff }
+.pledgeBar i { all:unset; position:relative; display:block; height:12px; border-radius:6px; overflow:hidden; background:#0d2127 }
+.pledgeBar i::before { content:""; position:absolute; inset:0; transform-origin:left; transform:scaleX(var(--full,0)); background:#ffe08c }
+.pledgeBar.seat2 i::before { background:#8fe0ff }
+.pledgeBar.full i { box-shadow:0 0 0 2px #fff }
+.pledgeFoot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; margin-top:10px }
+.pledgeFoot small { margin-right:auto!important; margin-left:0!important; font-size:15px!important; color:#d3e4dc }
+@media (max-width:560px) { .pledges { flex-direction:column } }

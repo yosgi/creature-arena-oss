@@ -294,7 +294,7 @@ class MapleTown:
         self.town_say('town_granny', '「原来是你呀！那以后，我多做一块。」')
         for seat in ([0] if self.solo else [0, 1]):
             if self.players[seat]['region'] == TOWN:
-                self.notice(seat,
+                self.big(seat,
                             say('围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你{item}',
                                 item=self.stow(seat, 'bread', 1)))
 
@@ -335,7 +335,10 @@ class MapleTown:
     def town_lift(self, i, floor):
         z = FLOORS[floor]
         x, y = SPOTS[LIFTS[floor]]['x'], SPOTS[LIFTS[floor]]['y']
-        for seat in self.town_seats(i):
+        seats = self.leaving(i)
+        if seats is None:
+            return
+        for seat in seats:
             self.stop(seat)
             pos = center(x, y+1)
             self.players[seat].update(region=z, pos=self.companion_landing(pos, z, seat)
@@ -458,7 +461,7 @@ class MapleTown:
             today = str(self.life.day(self.now))
             if self.flags.get('maple_day:%d:checkup' % i) != today:
                 self.flags['maple_day:%d:checkup' % i] = today
-                self.notice(i, say('体检卡收进了手记\n送你{item}', item=self.stow(i, 'salve', 1)))
+                self.big(i, say('体检卡收进了手记\n送你{item}', item=self.stow(i, 'salve', 1)))
             self.want_save = True
         elif play.kind == 'sitting':
             p = self.players[i]

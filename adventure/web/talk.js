@@ -1,5 +1,7 @@
 import { COUCH_KEYS } from './pad.js'
 import { dress, hop } from './speakers.js'
+import { reveal, dim } from './reveal.js'
+import { pledgeChoices, paintPledges } from './pledge.js'
 // Shared dialogue in couch play: when both players see the same conversation, the host (couch.js)
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
 // choices still run through their own code. This module decides whether to merge and what the other
@@ -38,7 +40,7 @@ const TOGETHER = {
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
-export function createTalk(press) {
+export function createTalk(press, seats = () => []) {
   const box = document.createElement('section')
   box.id = 'sharedTalk'
   box.hidden = true
@@ -50,7 +52,7 @@ export function createTalk(press) {
   box.addEventListener('pointerdown', e => e.preventDefault())
   document.body.appendChild(box)
   const [face, name, count] = box.firstChild.children, line = box.children[1], foot = box.lastChild
-  let drawn = '', spoke = ''
+  let drawn = '', spoke = '', told = ''
   function button(label, i, gold, who, key = '', back = false) {
     const b = document.createElement('button')
     b.type = 'button'
@@ -69,20 +71,29 @@ export function createTalk(press) {
     b.onclick = () => press(i)
     foot.append(b)
   }
+  let joint = null
+  requestAnimationFrame(function draw() {
+    const from = joint && !box.hidden && seats()[0]?.pledgeState?.()
+    if (from) paintPledges(box, joint, from.pledges, from.age, from.names)
+    requestAnimationFrame(draw)
+  })
   return {
     hide() {
+      joint = null
       if (!box.hidden) box.hidden = true
-      drawn = spoke = ''
+      drawn = spoke = told = ''
     },
     show(a, b) {
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, a.mirror, b.mirror, !!a.joint && !!b.joint, !!a.face, a.speaker])
       if (key === drawn) return
       drawn = key
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
-      line.textContent = text.join('\n')
+      const words = a.id + at + text
+      if (words !== told) dim(box, reveal(line, text.join('\n')))
+      told = words
       count.textContent = a.rows.length > 1 ? at + 1 + ' / ' + a.rows.length : ''
       face.hidden = !a.face
       if (a.face) {
@@ -92,10 +103,22 @@ export function createTalk(press) {
         c.drawImage(a.face, 0, 0, 48, 48)
       }
       foot.textContent = ''
+      joint = a.joint && b.joint ? { ...a.joint, here: true } : null
+      box.classList.toggle('deciding', !!joint)
+      if (joint) {
+        const both = k => [...new Set([a.keys[k], b.keys[k]])].join(' / '), first = () => seats()[0]
+        const labels = Object.fromEntries(a.buttons)
+        pledgeChoices(foot, joint, labels, first()?.pledgeState().names || ['1P', '2P'], { a: both('a'), b: both('b'), x: both('x'), y: both('y') }, {
+          press: cmd => first()?.holdChoice(cmd), leave: () => first()?.jointKeys({ x: true }),
+          rest: a.buttons.filter(([cmd]) => !joint.cmds.includes(cmd)).slice(0, 1), pick: () => first()?.jointKeys({ y: true }),
+        })
+        box.hidden = false
+        return
+      }
       const hint = document.createElement('span')
       // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
-      hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? tr('各自选择') : real.length > 1 ? tr('谁选都算两个人的') : tr('谁按确认都行')
+      hint.textContent = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd)) ? tr('各自选择') : real.length > 1 ? tr('谁选都算两个人的') : tr('谁按确认都行')
       foot.append(hint)
       // The confirm key is shown at each player's cursor, or on the button when there is only
       // "continue"; the back key on "back". Seats using the keyboard get their keyboard key.

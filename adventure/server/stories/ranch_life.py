@@ -138,7 +138,7 @@ class RanchLife:
         for seat in self.farm_seats():
             gift = listing(self.stow(seat, item, qty) for item, qty in items)
             self.record(seat, say('{who}的谢礼：{gift}。', who=who, gift=gift))
-            self.notice(seat, say('{who}的谢礼：{gift}', who=who, gift=gift))
+            self.big(seat, say('{who}的谢礼：{gift}', who=who, gift=gift))
 
     def farm_panel(self, i, key, ticket):
         name = SPOTS[key]['name']
@@ -304,7 +304,7 @@ class RanchLife:
             self.farm_note('大麦闻了铃绳，数到了第十二下。它去找白糖了。')
             self.farm_gift('老杜', ('charm', 1), ('bread', 1))
             for seat in self.farm_seats():
-                self.notice(seat, '大麦朝草药房叫了一声，那边也应了一声。\n它点了第十二下头，小跑着去找白糖了。')
+                self.big(seat, '大麦朝草药房叫了一声，那边也应了一声。\n它点了第十二下头，小跑着去找白糖了。')
         elif key == KITE and cmd == 'take' and KITE not in self.flags:
             self.flags[KITE] = '1'
             self.farm_note('在东南边的树上找到了小豆的风筝，信还绑在上面。')

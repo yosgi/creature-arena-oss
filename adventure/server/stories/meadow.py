@@ -82,7 +82,7 @@ class MeadowRoad:
         self.road_move = None
         self.flags['road'] = '卡比兽走到路边睡着了。'
         self.want_save = True
-        self.announce('卡比兽在路边睡着了，通往牧场的道路开放了。')
+        self.big_all('卡比兽在路边睡着了，通往牧场的道路开放了。')
         for i in move['seats']:
             if (self.players[i]['region'] == Z('windmill_meadow') and not self.fights[i]
                 and not self.results[i]):

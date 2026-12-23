@@ -114,8 +114,13 @@ msgid "牧场中间有人招手，脚边趴着一只叫不醒的小羊。"
 msgstr "Someone in the middle of the Ranch is waving. A little sheep lies at their feet and won't wake up."
 
 #: server/stories/ranch.py
-msgid "交给阿响 {price} 金币"
-msgstr "You gave Jingle {price} {price|coin|coins}"
+msgid "{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。"
+msgstr "{name} counts out {price} coins into Jingle's hand. {left} coins are left in the purse."
+
+#. said by 阿响
+#: server/stories/ranch.py
+msgid "够了够了！两位真是大好人，我这就去买药。"
+msgstr "That will do! You two are so kind. I'm off to buy the medicine."
 
 #: server/stories/ranch.py
 msgid "去牧人小屋查查阿响的话。"

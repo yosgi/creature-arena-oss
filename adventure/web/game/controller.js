@@ -31,7 +31,7 @@ export function pollPad(now) {
     activePad = g.index
     // Reeling and the reward card are timed or explicit, so the first press after switching device
     // must count.
-    const immediate = field.reelActive() || document.querySelector('#catchReward.show') ||
+    const immediate = field.reelActive() || field.rewardOpen() ||
       state?.fight
     controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
     document.documentElement.dataset.gamepad = 'on'
@@ -84,10 +84,10 @@ export function tapIf(id, ignorePress = false) {
 // badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
 // Only Y accepts a friend's invitation and B declines, never A.
 const PAD_KEYS = [
-  ['A', ['reel', 'primary', 'go', 'ok']],
+  ['A', ['reel', 'joinWild', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
   ['X', ['reel', 'chip']],
-  ['Y', ['joinWild', 'acceptTrip', 'journalQuick']],
+  ['Y', ['acceptTrip', 'journalQuick']],
   ['LB', ['sneak']],
   ['RB', ['quickBall']],
   ['L3', ['fieldMenu']],
@@ -145,11 +145,11 @@ function padField(p) {
     }
     return
   }
-  if (e.a) tapIf('reel') || tapIf('primary') || tapIf('go') || tapIf('ok')
+  if (e.a) tapIf('reel') || tapIf('joinWild') || tapIf('primary') || tapIf('go') || tapIf('ok')
   if (e.b) tapIf('declineTrip')
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
-  if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+  if (e.y) tapIf('acceptTrip') || tapIf('journalQuick')
   // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
   // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
@@ -293,9 +293,10 @@ export function padInput(p) {
   padArenaHint = ''
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;setStick(null)}
+    if(field.jointKeys({a:!!p.held?.a,b:!!p.held?.b,x:p.press.x,y:p.press.y})){pad.clear();return}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
-    if(p.press.a && next){ next.click();pad.clear();return }
+    if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
   }
   const dlg = [...ui.querySelectorAll('dialog[open]')].pop()
