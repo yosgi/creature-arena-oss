@@ -12,6 +12,14 @@ permissions:
   contents: read
 
 jobs:
+  docs:
+    name: Documentation links and paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/ci/check_docs.py
+
   headless:
     name: Godot tests (${{ matrix.group }}-${{ matrix.shard }})
     runs-on: ubuntu-latest

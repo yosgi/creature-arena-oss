@@ -29,6 +29,8 @@ The build uses the files of the working tree; the commit in the file name is onl
 result is in `build/macos/<commit>-<build time>/`. It has a local ad-hoc signature, without a
 Developer ID or notarisation, so other Macs may refuse to open a downloaded copy.
 
+<!-- not in the repository: macos.zip -->
+
 ## Checking
 
 This unpacks the ZIP into its own folder, checks architectures and signatures, starts the program,

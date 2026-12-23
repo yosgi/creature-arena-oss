@@ -16,6 +16,8 @@ The recorder reads the adventure slots from training mode. Reaction moves are sh
 incoming projectile. The encoder updates `tools/cloudflare/move-gallery/moves.json` and the clips by
 form and slot.
 
+<!-- not in the repository: clips/ -->
+
 The web build publishes the gallery at `/move-gallery/`. The clips show restricted character art, so
 `clips/` is not committed: record it locally after installing the art package. Without clips the
 gallery shows only text.
