@@ -1,6 +1,7 @@
 """Both trainers stay on one map and hear the story together."""
 import unittest
 
+from field.roads import inward
 from field.wild import Field
 from reading import hold
 from stories.lake import NET
@@ -8,7 +9,7 @@ from stories.ranch import CHOICE, FRAUD
 from test_exits import LAKE, MEADOW, RANCH, gate
 from test_mounts import put, run
 from world.places import SPOTS
-from world.regions import GATES, Z
+from world.regions import GATES, OUTDOORS, Z, cell, center
 
 
 def game():
@@ -64,6 +65,21 @@ class OneMap(unittest.TestCase):
         f.cross(0, gate(RANCH, LAKE))
         self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
         self.assertIsNone(f.panel[1])
+
+    def test_a_friend_arrives_further_inside_than_the_exit(self):
+        # On the row of the exit a step to the side would lead straight back out.
+        for z in range(OUTDOORS):
+            for door in GATES[z]:
+                if door['to'] >= OUTDOORS:
+                    continue
+                way = inward(door['to'], door['landing'])
+                if way == (0, 0):
+                    continue
+                f = game()
+                spot = f.companion_landing(center(*door['landing']), door['to'], 1, way)
+                x, y = cell(spot)
+                ahead = (x-door['landing'][0])*way[0]+(y-door['landing'][1])*way[1]
+                self.assertGreater(ahead, 0, (z, door['to']))
 
     def test_fast_travel_takes_both(self):
         f = self.start(30)
