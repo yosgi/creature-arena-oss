@@ -7,7 +7,7 @@
   <p>{{ ui('credits.lead') }} <a href="https://sprites.pmdcollab.org/">{{ ui('credits.collab') }}</a></p>
   <p>{{ ui('credits.sprites') }} <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p>
   <p>{{ ui('credits.sounds') }} <a href="https://opengameart.org/content/8-magic-attacks">8 magic attacks</a>, <a href="https://opengameart.org/content/8-heals-and-buffs-sfx">8 heals and buffs</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
-  <p>{{ parts.source('blob/main/ASSET_LICENSES.md', ui('credits.assets')) if repo() }}</p>
+  {% if repo() %}<p>{{ parts.source('blob/main/ASSET_LICENSES.md', ui('credits.assets')) }}</p>{% endif %}
   {% set rows = dex.creatures|rejectattr('original')|selectattr('id', 'in', sprites)|list %}
   {% if rows %}
   <table>

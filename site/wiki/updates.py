@@ -52,7 +52,8 @@ def load(language, folder=FOLDER):
         if not title.startswith('# '):
             raise ValueError(f'{source}: the first line must be "# Title"')
         first = to_html(body.strip().split('\n\n')[0], source)
-        summary = html.unescape(re.sub(r'<[^>]+>', '', first)).replace('\n', '' if language == 'zh' else ' ')
+        summary = html.unescape(re.sub(r'<[^>]+>', '', first))
+        summary = summary.replace('\n', '' if language == 'zh' else ' ')
         posts.append(Post(path.name, date.fromisoformat(name[1]), title[2:].strip(), summary,
                           to_html(body, source)))
     return posts
