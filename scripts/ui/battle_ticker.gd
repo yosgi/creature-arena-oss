@@ -99,7 +99,7 @@ func handle_combat_event(ev: Dictionary, sim, viewer: String) -> void:
 	var action_priority := 3 if move_id.begins_with("adventure_") else 1
 	var tint := QUIET
 	if unit != null:
-		tint = QUIET.lerp(TeamView.relation_color(TeamView.relation(sim, viewer, str(unit.side))), 0.42)
+		tint = QUIET.lerp(TeamView.side_color(sim, viewer, str(unit.side)), 0.42)
 	match kind:
 		"attack_started":
 			var move_kind := str(BattleText.move_def(move_id, cfg).get("kind", ""))

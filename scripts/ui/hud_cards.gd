@@ -62,7 +62,8 @@ func draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		_hud.draw_rect(rect.grow(-6.0 * s), Color(accent, a * 0.6), false, 1.5 * s)
 		_hud.draw_circle(Vector2(rect.get_center().x, rect.position.y + 4.0 * s), 4.0 * s, Color(HudLayout.WHITE, a))
 	var icon_r: float = 15.0 * s
-	_hud._draw_cost(Vector2(rect.position.x + 16.0 * s, rect.position.y + 27.0 * s), int(info["cost"]), s, a, rect.size.x - 24.0 * s - icon_r * 2.0)
+	_hud._draw_cost(Vector2(rect.position.x + 16.0 * s + _hud._cost_inset, rect.position.y + 27.0 * s), int(info["cost"]), s,
+		alpha if str(info["reason"]) == "insufficient_pokeballs" else a, rect.size.x - 24.0 * s - icon_r * 2.0 - _hud._cost_inset, _hud._shown_energy)
 	_hud._draw_glyph(str(card["kind"]), Vector2(rect.end.x - icon_r - 8.0 * s, rect.position.y + 28.0 * s), icon_r, Color(accent, a))
 	var cx: float = rect.get_center().x
 	var mw: float = rect.size.x - 10.0 * s

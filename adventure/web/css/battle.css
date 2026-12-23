@@ -43,7 +43,14 @@ body[data-battle=side] #battleInfo {
 #battleInfo .battle-side[data-ally=true] { background:#193841; border-color:#8fb7e6 }
 #battleInfo .battle-side > div { display:grid; gap:2px; min-width:0; text-align:left }
 #battleInfo .battle-side strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-side[data-mark="1"] { border-color:#ffe27a }
+#battleInfo .battle-side[data-mark="2"] { background:#193841; border-color:#8fe6ff }
 #battleInfo .battle-side small { font-size:12px; color:#d7e6df }
+#battleInfo .battle-who { display:flex; align-items:center; gap:6px; min-width:0; font-size:14px; font-weight:700; color:#ffb3a8 }
+#battleInfo .battle-side[data-mark="1"] .battle-who { color:#ffe27a }
+#battleInfo .battle-side[data-mark="2"] .battle-who { color:#9beaff }
+#battleInfo .battle-owner { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-who small { margin-left:auto; flex:none }
 body[data-battle=side] #sharedControls { inset:auto var(--edge) var(--edge) var(--wing); max-height:calc(100% - 2*var(--edge)); overflow:auto }
 /* Half a screen: opponents and retreat in a strip above, the field left, cards stacked right,
    partners below. The panel itself takes no space, only its three parts do. */
@@ -71,6 +78,7 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-roster { margin-bottom:5px; gap:4px }
   body[data-battle=side] #sharedControls .shared-mon { padding:3px 4px; gap:1px }
   body[data-battle] #sharedControls .shared-card { min-height:52px; padding:5px 6px; gap:2px }
+  body[data-battle] #sharedControls .shared-cost .energy-orb { width:16px; height:16px }
   body[data-battle] #sharedControls .shared-card[data-kind="signature"] { min-height:44px; gap:3px 6px }
   body[data-battle=stack] { --strip:134px }
   body[data-battle=stack] #sharedControls .shared-mon { padding:3px 6px; gap:1px }

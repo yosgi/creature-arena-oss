@@ -398,14 +398,21 @@ func _is_enemy(side: String) -> bool:
 
 
 func _side_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side)
 	return TeamView.relation_color(_rel(side))
 
 
 func _partner_color(side: String) -> Color:
+	if TeamView.has_trainers(sim):
+		return TeamView.side_color(sim, viewer_side, side).lightened(0.25)
 	return TeamView.partner_color(_rel(side))
 
 
 func _telegraph_colors(side: String) -> Array[Color]:
+	if TeamView.has_trainers(sim) and TeamView.mark(sim, viewer_side, side) != TeamView.MARK_ENEMY:
+		var own := _side_color(side)
+		return [own, own.lightened(0.6)]
 	match _rel(side):
 		"self":
 			return [ALLY_TELEGRAPH, ALLY_TELEGRAPH_EDGE]

@@ -109,6 +109,19 @@ window.arenaAudioSettings=data=>{
  if(data.enabled)window.arenaResumeSound?.()
 }
 window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
+// Characters of players' names that the game's font lacks (scripts/i18n/drawn_glyphs.gd), drawn with
+// the fonts of this device: [{char, width, png}].
+window.arenaGlyphs=(text,size)=>{
+ const pad=document.createElement('canvas'),pen=pad.getContext('2d'),font=size+'px "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif'
+ return JSON.stringify([...text].slice(0,32).map(char=>{
+  pen.font=font
+  const width=Math.max(1,Math.min(size*2,Math.ceil(pen.measureText(char).width)))
+  pad.width=width;pad.height=Math.ceil(size*1.4)
+  pen.font=font;pen.fillStyle='#fff'
+  pen.fillText(char,0,size*1.1)
+  return {char,width,png:pad.toDataURL('image/png').split(',')[1]}
+ }))
+}
 window.arenaSfx=priority=>owner.battleSfx(priority)
 // Idle right after loading (warm-up). If a battle is already on, owner.ready pushes a frame at
 // once, which wakes the main loop.

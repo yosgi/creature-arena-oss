@@ -91,6 +91,9 @@ class Encounter:
     """A wild battle only decides who wins. Nothing is thrown during it: the beaten partner lies
     in the field, and the throw happens there (field/encounters.py, knock_down).
     """
+    # Side of each entry in seats, and the people behind the other sides (battle/trainers.py).
+    sides = ('player', 'a2')
+    foes = {}
 
     def __init__(self, partner, target, lineup):
         self.partner = partner

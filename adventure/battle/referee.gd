@@ -301,6 +301,9 @@ func _hand_controls(sim, side: String, hand: Array) -> Dictionary:
 		var form := sprite.get_file() if not sprite.is_empty() else str(unit.form_id)
 		roster.append({"id":uid, "name":BattleText.resolve(BattleText.unit_ref(unit, sim.config.data)),
 			"form":form, "hp":unit.hp, "maxHp":unit.max_hp, "active":active != null and active.id == uid})
-	return {"cards":cards, "roster":roster, "energy":sim.get_side_state(side).pokeballs,
+	var energy: Dictionary = sim.get_side_state(side)
+	# progress is the part of the next energy ball that is already charged, 0 while all are full.
+	return {"cards":cards, "roster":roster, "energy":energy.pokeballs,
+		"progress":clampf(snappedf(float(energy.pokeball_progress), 0.001), 0.0, 0.999),
 		"maxEnergy":int(sim.config.section("resources").get("pokeballs",{}).get("max",5)),
 		"active":str(sim.active.get(side,""))}

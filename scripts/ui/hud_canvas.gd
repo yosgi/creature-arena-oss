@@ -16,6 +16,9 @@ const DIM := Color("7d8b96")
 const GOLD := Color("f2cf70")
 const BALL_RED := Color("e8463c")
 
+var _cost_inset := 0.0           # room for a button name at the top left of a card
+var charge_color := BALL_RED     # the filled part of a ball that is still charging
+
 var sim = null                # duck-typed BattleSim
 
 var _font: Font
@@ -28,6 +31,7 @@ var _min_font_px := 9999
 var _overflow_count := 0
 var _ellipsis_count := 0
 var _ellipsized: Array[String] = []     # texts shortened recently
+var _level_shape := PackedVector2Array()   # reused by _draw_ball_charge
 
 
 # --- Text layout ---
@@ -181,18 +185,31 @@ func _wrap_two(value: String, px: int, max_width: float) -> Array[String]:
 # --- Icons ---
 
 # One ball icon per cost, or "ball xN" when they do not fit.
-func _draw_cost(left_center: Vector2, cost: int, s: float, a: float, max_w: float = 9999.0) -> void:
+# One ball per point, filled as far as `energy` (balls and progress of the next) pays for it, and "1/2" beside
+# costs above one. Without room for all balls only the text remains.
+func _draw_cost(left_center: Vector2, cost: int, s: float, a: float, max_w: float = 9999.0, energy: float = 9999.0) -> void:
 	if cost <= 0:
 		return
+	var count := ""
+	if cost > 1 and energy < 9999.0:
+		count = _cost_text(cost, energy)
 	if float(cost) * 18.0 * s > max_w:
-		_draw_ball(left_center, 8.0 * s, a, false)
-		_text(Loc.t("battle.card.cost_n", {"n": cost}), Vector2(left_center.x + 11.0 * s, left_center.y + 7.0 * s), 18.0 * s, Color(WHITE, a), 0, max_w - 14.0 * s)
+		_draw_ball_charge(left_center, 8.0 * s, clampf(energy / float(cost), 0.0, 1.0), a, false)
+		_text(count if count != "" else Loc.t("battle.card.cost_n", {"n": cost}), Vector2(left_center.x + 11.0 * s, left_center.y + 7.0 * s), 18.0 * s, Color(WHITE, a), 0, max_w - 14.0 * s)
 		return
 	for i in cost:
-		_draw_ball(left_center + Vector2(float(i) * 18.0 * s, 0.0), 8.0 * s, a, false)
+		_draw_ball_charge(left_center + Vector2(float(i) * 18.0 * s, 0.0), 8.0 * s, clampf(energy - float(i), 0.0, 1.0), a, false)
+	var left := float(cost) * 18.0 * s - 6.0 * s
+	if count != "" and max_w - left > 24.0 * s:
+		_text(count, Vector2(left_center.x + left, left_center.y + 7.0 * s), 18.0 * s, Color(WHITE, a), 0, max_w - left)
 
 
-# Returns the width used.
+# Whole balls paid and needed: "1/2".
+func _cost_text(cost: int, energy: float) -> String:
+	return "%d/%d" % [mini(cost, floori(energy)), cost]
+
+
+# From right to left, for the ultimate's card. Returns the width used.
 func _draw_cost_right(right_center: Vector2, cost: int, s: float, a: float) -> float:
 	if cost <= 0:
 		return 0.0
@@ -201,7 +218,27 @@ func _draw_cost_right(right_center: Vector2, cost: int, s: float, a: float) -> f
 	return float(cost) * 18.0 * s
 
 
-# fill is the opacity of a filled ball, 0 an empty slot.
+# A ball that charges: grey while empty, filled from the bottom, and the whole ball only when it is full.
+func _draw_ball_charge(c: Vector2, r: float, level: float, a: float, flash: bool) -> void:
+	if level >= 1.0:
+		_draw_ball(c, r, a, flash)
+		return
+	_draw_ball(c, r, 0.0, false)
+	if level <= 0.02:
+		return
+	if _level_shape.is_empty():
+		_level_shape.resize(20)
+	# The part of the circle below the surface, which rises with the level.
+	var inner := r * 0.88
+	# It stays visibly below the rim until the ball is full.
+	var half := acos(clampf(1.0 - 1.8 * level, -1.0, 1.0))
+	for i in _level_shape.size():
+		var angle := PI * 0.5 - half + 2.0 * half * float(i) / float(_level_shape.size() - 1)
+		_level_shape[i] = c + Vector2(cos(angle), sin(angle)) * inner
+	draw_colored_polygon(_level_shape, Color(charge_color, 0.9 * a))
+	draw_line(_level_shape[0], _level_shape[_level_shape.size() - 1], Color(charge_color.lightened(0.55), a), maxf(1.0, r * 0.13))
+
+
 func _draw_ball(c: Vector2, r: float, fill: float, flash: bool) -> void:
 	if fill <= 0.0:
 		draw_circle(c, r, BAR_BG)

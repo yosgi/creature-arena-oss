@@ -2,6 +2,7 @@
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
+from battle.trainers import opponents
 from creatures.field_data import unit, ROOT
 from creatures.growth import REQUIREMENTS
 
@@ -156,6 +157,10 @@ class Trial:
         self.duel = spot['kind'] == 'duel'
         self.coop = not self.duel and team
         self.seats = [host, 1-host] if team else [host]
+        # Side of each entry in seats, and the people behind the other sides (battle/trainers.py).
+        self.sides = ('a1', 'a2') if self.coop else ('player', 'opponent')
+        self.foes = {} if self.duel else dict(zip(('b1', 'b2') if self.coop else ('opponent',),
+                                                  opponents(spot)))
         # Only the starter, index 0 of the book, fights in the starter-only battle. The team
         # itself does not change.
         self.slots = {i: [0] if spot.get('starter_only') else active_slots(field, i)

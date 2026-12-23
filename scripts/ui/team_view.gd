@@ -4,8 +4,10 @@ extends RefCounted
 # Uses sides, mode, team_of, teammates and enemy_sides when the simulation has them. Otherwise the team follows from the
 # side name: "opponent" and names starting with b are team B, everything else is team A.
 # Relations are self (the viewer), mate and enemy; 1v1 battles only use self and enemy.
+# Two people may share the screen, where "you" and "ally" name nobody. A client that knows the trainers calls
+# set_trainers; labels then show their names, and each player keeps one colour and one mark on every screen.
 
-const Loc := preload("res://scripts/i18n/loc.gd")
+const BattleText := preload("res://scripts/ui/battle_text.gd")
 
 const SELF := Color("4fc3f7")            # the viewer
 const MATE := Color("b48cff")            # teammate: friendly, but not the viewer
@@ -13,6 +15,13 @@ const ENEMY := Color("ff6b5e")           # enemy team
 const PARTNER_TEAM := Color("7cf2c2")    # partner on the viewer's team; the outer ring still tells whose it is
 const PARTNER_ENEMY := Color("ffb15e")   # enemy partner
 const MATE_TELEGRAPH_EDGE := Color("efe6ff")
+# Marks beside a name and on the ground ring, so that colour is never the only difference.
+const MARK_ENEMY := 0                    # cross, spiked ring
+const MARK_FIRST := 1                    # triangle: first player, or the viewer
+const MARK_SECOND := 2                   # diamond: second player, or the teammate
+const PLAYER_COLORS: Array[Color] = [ENEMY, Color("ffe27a"), Color("8fe6ff")]   # by mark; as in the adventure
+const TRAINERS := &"trainers"            # metadata of the simulation object: side -> {name, mark}
+const MAX_NAME := 16
 
 
 static func _has(sim, method: String) -> bool:
@@ -118,8 +127,81 @@ static func viewer_flipped(sim, viewer: String) -> bool:
 	return team_of(sim, viewer) == "B"
 
 
-# Short 2v2 tag for status cards and units: you, mate, or rival 1 / 2 in the order of enemy_sides.
+# --- Trainers ---
+
+# data: side -> {name, mark}, from the network. Names are shown as plain text; control characters and the braces of
+# translation placeholders are removed. A side without an entry has no person behind it.
+static func set_trainers(sim, data: Dictionary) -> void:
+	if sim == null or not (sim is Object):
+		return
+	var clean: Dictionary = {}
+	for side in data:
+		var entry: Variant = data[side]
+		if entry is Dictionary:
+			clean[str(side)] = {"name": plain_name(str(entry.get("name", ""))), "mark": clampi(int(entry.get("mark", MARK_ENEMY)), 0, 2)}
+	(sim as Object).set_meta(TRAINERS, clean)
+
+
+static func plain_name(raw: String) -> String:
+	var out := ""
+	for i in mini(raw.length(), 64):
+		var code := raw.unicode_at(i)
+		if code >= 32 and code != 127 and not (code >= 0x80 and code < 0xa0) and not (code >= 0x200b and code <= 0x202e) and raw[i] not in ["{", "}"]:
+			out += raw[i]
+	return out.strip_edges().left(MAX_NAME)
+
+
+static func has_trainers(sim) -> bool:
+	return sim != null and sim is Object and (sim as Object).has_meta(TRAINERS)
+
+
+static func _trainer(sim, side: String) -> Dictionary:
+	return (sim as Object).get_meta(TRAINERS).get(side, {}) if has_trainers(sim) else {}
+
+
+# "" when nobody is known.
+static func trainer_name(sim, side: String) -> String:
+	return str(_trainer(sim, side).get("name", ""))
+
+
+static func mark(sim, viewer: String, side: String) -> int:
+	if has_trainers(sim):
+		return int(_trainer(sim, side).get("mark", MARK_ENEMY))
+	match relation(sim, viewer, side):
+		"self":
+			return MARK_FIRST
+		"mate":
+			return MARK_SECOND
+	return MARK_ENEMY
+
+
+# Colour of a side: the player's own with trainers, otherwise that of the relation.
+static func side_color(sim, viewer: String, side: String) -> Color:
+	if has_trainers(sim):
+		return PLAYER_COLORS[mark(sim, viewer, side)]
+	return relation_color(relation(sim, viewer, side))
+
+
+static func _creature_name(sim, side: String) -> Dictionary:
+	var active: Variant = _field(sim, "active")
+	var units: Variant = _field(sim, "units")
+	if not (active is Dictionary and units is Dictionary):
+		return {}
+	var unit = units.get(str(active.get(side, "")))
+	var config: Variant = _field(sim, "config")
+	return BattleText.unit_ref(unit, config.data if config is Object else config) if unit != null else {}
+
+
+# Short name of a side for status cards and creatures: the trainer, or the creature itself when it fights alone. Without
+# known trainers: you, ally, or foe 1 / 2 in the order of enemy_sides.
 static func tag_ref(sim, viewer: String, side: String) -> Dictionary:
+	var trainer := trainer_name(sim, side)
+	if trainer != "":
+		return BattleText.content_ref("", trainer)
+	if has_trainers(sim):
+		var creature := _creature_name(sim, side)
+		if not creature.is_empty():
+			return creature
 	match relation(sim, viewer, side):
 		"self":
 			return {"loc": "battle.tag.you", "params": {}}
@@ -129,3 +211,11 @@ static func tag_ref(sim, viewer: String, side: String) -> Dictionary:
 			var idx: int = enemy_sides(sim, viewer).find(side)
 			return {"loc": "battle.tag.foe", "params": {"n": maxi(1, idx + 1)}}
 	return {}
+
+
+# Who did something, as the subject of a sentence about another side.
+static func who_ref(sim, viewer: String, side: String) -> Dictionary:
+	var trainer := trainer_name(sim, side)
+	if trainer != "":
+		return BattleText.content_ref("", trainer)
+	return {"loc": "battle.who.mate" if relation(sim, viewer, side) == "mate" else "battle.who.rival", "params": {}}

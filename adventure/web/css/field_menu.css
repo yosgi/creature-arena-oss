@@ -249,10 +249,35 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #sharedControls {
   position:absolute; inset:auto 10px 18px; padding:12px; border:1px solid #57717a;
   background:#132b33; border-radius:12px; color:#fff2d1; z-index:3;
-  --seat-ink:#9beaff;
+  --seat-ink:#ffe27a;
 }
+/* Whose creature it is: triangle for the first player, diamond for the second, cross for opponents,
+   in the colours of the field. Same marks as in the arena (scripts/view/name_tags.gd). */
+.seat-mark { flex:none; display:inline-block; width:.8em; height:.8em; background:#ff8d80; clip-path:polygon(18% 0,50% 32%,82% 0,100% 18%,68% 50%,100% 82%,82% 100%,50% 68%,18% 100%,0 82%,32% 50%,0 18%) }
+.seat-mark[data-mark="1"] { background:#ffe27a; clip-path:polygon(50% 0,100% 95%,0 95%) }
+.seat-mark[data-mark="2"] { background:#8fe6ff; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%) }
 #sharedControls .shared-hand-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px; color:var(--seat-ink); font-size:15px }
-#sharedControls .shared-energy { font-size:13px; font-weight:700; white-space:nowrap }
+#sharedControls .shared-hand-header strong { display:flex; align-items:center; gap:6px; min-width:0 }
+#sharedControls .shared-hand-header strong span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#sharedControls .shared-energy { flex:none; display:flex; align-items:center; gap:6px; color:#c9f4ff; font-size:13px; font-weight:700; white-space:nowrap; font-variant-numeric:tabular-nums }
+/* Energy balls (SharedHand.orbs). The liquid is moved, not resized, so filling costs no layout. */
+.energy-orbs { display:inline-flex; gap:3px }
+.energy-orb { position:relative; box-sizing:border-box; width:15px; height:15px; border:1.5px solid #82949a; border-radius:50%; background:#46565c; overflow:hidden }
+.energy-orb b { position:absolute; inset:0; background:#4fb4d8; border-top:1.5px solid #c9f4ff; transform:translateY(100%); transition:transform .14s linear }
+.energy-orb[data-full="true"] { border-color:#eafcff; box-shadow:0 0 6px #6fe0ff }
+.energy-orb[data-full="true"] b { background:radial-gradient(circle at 34% 30%,#fff 0 14%,#8fedff 32%,#22aee6 100%); border:0 }
+.energy-orb[data-pop] { animation:orb-pop .38s ease-out }
+@keyframes orb-pop { 35% { transform:scale(1.5); box-shadow:0 0 14px #c9f8ff } }
+#sharedControls .shared-cost { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:3px 6px }
+#sharedControls .shared-cost .energy-orb { width:21px; height:21px }
+#sharedControls .shared-cost small { font-size:12px; font-weight:700; color:#fff2d1; font-variant-numeric:tabular-nums }
+#sharedControls .shared-card[data-state="ready"] { background:#2f5c69; box-shadow:0 0 0 1px currentColor inset }
+#sharedControls .shared-card[data-state="charging"]:disabled { opacity:.92; background:#1d363f; border-style:dashed; color:#b9cbd0 }
+#sharedControls .shared-card[data-state="charging"] small { color:#a9dcee }
+#sharedControls .shared-card[data-state="blocked"]:disabled { opacity:.8; background:#2c3335; border-color:#6d7678; color:#a9b0ae }
+#sharedControls .shared-card[data-state="blocked"] small { color:#f0b48a; font-weight:600; font-size:11px }
+#sharedControls .shared-card[data-state="blocked"] .energy-orbs { opacity:.45 }
+@media(prefers-reduced-motion:reduce) { .energy-orb[data-pop] { animation:none } }
 #sharedControls .shared-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:6px; margin:0 0 10px }
 #sharedControls .shared-mon { padding:6px; border:1px solid #57717a; border-radius:7px; min-width:0; display:grid; gap:3px; font-size:12px; background:#193841 }
 #sharedControls .shared-mon[data-active="true"] { border-color:var(--seat-ink); background:#254752 }
@@ -274,7 +299,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #sharedControls .shared-cards { display:flex; gap:6px; flex-wrap:wrap }
 #sharedControls .shared-card {
   flex:1 1 72px; min-width:0; min-height:84px; padding:8px; display:flex;
-  flex-direction:column; align-items:center; gap:5px; border:1px solid #8fe6ff;
+  flex-direction:column; align-items:center; gap:5px; border:1px solid var(--seat-ink);
   background:#254752; color:#fff2d1; border-radius:8px; font-size:14px;
 }
 #sharedControls .shared-card[data-kind="swap"] { border-color:#c4a5e5 }
@@ -293,12 +318,10 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #sharedControls .shared-card strong { text-align:center; overflow-wrap:anywhere }
 #sharedControls .shared-card:disabled { opacity:.55 }
 #sharedControls .shared-card small { font-size:11px; color:#a2e8cf }
-#sharedControls .shared-key { align-self:flex-start; color:#10272c; background:#9beaff; padding:2px 5px; border-radius:4px; font-weight:700 }
+#sharedControls .shared-key { align-self:flex-start; color:#10272c; background:var(--seat-ink); padding:2px 5px; border-radius:4px; font-weight:700 }
 
 body[data-control-only] #world { visibility:hidden }
-html[data-couch="1"] #sharedControls { --seat-ink:#ffe27a }
-html[data-couch="1"] #sharedControls .shared-key { background:#ffe27a }
-html[data-couch="1"] #sharedControls .shared-card:not([data-kind="signature"]) { border-color:#ffe27a }
+html[data-couch="2"] #sharedControls { --seat-ink:#9beaff }
 
 #prefs .pref-exit { padding-top:10px; border-top:1px solid #90aaa244 }
 #prefLeave,#prefLeaveConfirm { color:#ffb89e; border-color:#c78269; background:#51352d }

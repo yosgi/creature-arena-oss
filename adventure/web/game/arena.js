@@ -5,7 +5,7 @@ import { tr, battleLocale } from '../i18n.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
 import * as pad from '../pad.js'
-import { SharedHand, battleShape } from '../shared-hand.js'
+import { SharedHand, battleShape, trainerMarks } from '../shared-hand.js'
 import { createWarmup } from '../warmup.js'
 import { couchSeat, couchHost, $, ui } from './page.js'
 import { roomUrl, ws, state, me, onSend, send, localSharedFight } from './session.js'
@@ -242,6 +242,7 @@ export const engine = (window.prologueEngine = {
     }
     if (frame) {
       frame.evolutionLocked = true
+      frame.trainers = trainerMarks(fight.trainers, me, couchSeat)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       this.lastFrame = frame
       if (!this.controlOnly) this.push(frame)

@@ -1207,11 +1207,13 @@ func _draw_units() -> void:
 	# Aim preview.
 	_telegraphs.draw_aim_preview(ci)
 	# Shadows and team rings.
+	var named := TeamView.has_trainers(sim)
 	_order.clear()
 	for uid in _views:
 		var v = _views[uid]
 		if v.visible and v.is_drawable():
-			v.draw_ground(ci, _side_color(v.side), _partner_color(v.side))
+			v.draw_ground(ci, _side_color(v.side), _partner_color(v.side),
+				TeamView.mark(sim, viewer_side, str(v.side)) if named else -1)
 			_order.append(v)
 	# Barrels do not collide, so units may walk over them.
 	for id in _barrels:
