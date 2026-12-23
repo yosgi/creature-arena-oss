@@ -70,6 +70,20 @@ class Exits(unittest.TestCase):
         run(f, .6, axis=(1, 0))
         self.assertTrue(run(f, 3, axis=(-1, 0), until=lambda: f.players[0]['region'] == RANCH))
 
+    def test_a_refused_exit_says_so_once(self):
+        f = game()
+        meadow, count = Z('windmill_meadow'), []
+        door = gate(RANCH, meadow)
+        f.tide_story['active'], f.gate_open = True, lambda *a: False
+        self.assertTrue(f.road_blocked(RANCH, meadow), 'Snorlax sleeps there')
+        put(f, 0, RANCH, door['x']+5*(1 if door['x'] < 32 else -1), door['y'])
+        put(f, 1, RANCH, 32, 24)
+        notice = f.notice
+        f.notice = lambda i, text, *a, **k: (count.append(str(text)), notice(i, text, *a, **k))[1]
+        run(f, 6, axis=(-1 if door['x'] < 32 else 1, 0))
+        self.assertEqual(RANCH, f.players[0]['region'])
+        self.assertEqual(1, sum('卡比兽' in text for text in count), count)
+
     def test_a_stop_beside_its_road_is_boarded_in_passing(self):
         f = game()
         woods = Z('fog_woods')

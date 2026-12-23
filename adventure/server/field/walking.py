@@ -121,6 +121,7 @@ class Walking:
                 self.stood_clear[i] = True
             if self.stood_clear[i] and self.now-self.arrived[i] > EXIT_REST:
                 self.exit_used[i] = z
+                self.stood_clear[i] = False  # used up, or a refused exit would try again at once
                 return self.stepped_out(i, z, pos)
             return None
         if gap > EXIT_REACH:
