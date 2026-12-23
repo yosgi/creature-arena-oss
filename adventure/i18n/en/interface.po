@@ -2416,6 +2416,10 @@ msgid "套中了！"
 msgstr "Got it!"
 
 #: web/town_games.js
+msgid "踩中 {n} 下"
+msgstr "{n} {n|hit|hits}"
+
+#: web/town_games.js
 msgid "咚！"
 msgstr "Boom!"
 
@@ -2442,10 +2446,6 @@ msgstr "2"
 #: web/town_games.js
 msgid "一"
 msgstr "1"
-
-#: web/town_games.js
-msgid "踩中 {n} 下"
-msgstr "{n} {n|hit|hits}"
 
 #: web/town_games.js
 msgid "最高处！"

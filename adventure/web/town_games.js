@@ -5,10 +5,13 @@
 // alone nearby, a strip offers to join.
 import { tr } from './i18n.js'
 import {clock,trainAt,carAt,doodle,poser} from './town.js'
-import {prize,picture,heart} from './town_rooms.js'
+import {picture} from './town_rooms.js'
+import {stamp,prepare} from './town_pixels.js'
+import * as props from './town_props.js'
+import * as scenes from './town_scenes.js'
 import {actionKey,buttonFace,sayKeys} from './pad.js'
 const $=id=>document.getElementById(id), PI=Math.PI, W=320, H=184
-const DARK='#2c2233', CREAM='#fff2cf', GOLD='#ffd36b', RED='#c8553a'
+const DARK='#2c2233', CREAM='#fff2cf', GOLD='#ffd36b'
 const mod=(a,b)=>((a%b)+b)%b, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 const SEAT=['#ffcf4d','#6fd0ff']
 let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, raf=0, got=0, shown=0, serverT=0, look=null, turn=0, steerX=0, steerY=0, glance=0, struck=null, armed=0, invited=0, heard='', shape='', arrow=null, both=false, mateSteer=0
@@ -120,7 +123,7 @@ export function update(s,me,data) {
   if(town) whistle(town,s)
   look=!play && (point?.id==='sprout_photo'||point?.id==='town_drawings'&&town?.drawings?.length) ? point.id : null
   if(play) {
-    if(!was||was.id!==play.id) { shown=0; turn=0; struck=null; heard=''; armed=0; glance=0; smooth.clear(); beep?.('notice'); art.loadWild(['magikarp','butterfree',...s.players.map(p=>p.lead),...(play.runners||[]).map(r=>r[0])].filter(k=>index?.forms?.[k]),['Walk','Idle','Sleep']).catch(()=>{}) }
+    if(!was||was.id!==play.id) { shown=0; turn=0; struck=null; heard=''; armed=0; glance=0; smooth.clear(); warm(play.kind); beep?.('notice'); art.loadWild(['magikarp','butterfree','pichu',...s.players.map(p=>p.lead),...(play.runners||[]).map(r=>r[0])].filter(k=>index?.forms?.[k]),['Walk','Idle','Sleep']).catch(()=>{}) }
     if(play.phase!==was?.phase||was.id!==play.id) { serverT=play.t; got=now() } else if(play.t!==serverT) clockIn(play.t)
     cues(was)
   }
@@ -202,8 +205,8 @@ function strip(town) {
   g.clearRect(0,0,36,36); g.save(); g.translate(18,18)
   const friend=!ride&&town.invite&&state.players[1-seat]
   if(friend) art.drawOn(g,()=>art.hero(art.dressed(friend.look,friend.outfit,friend.accessories),0,15,0,null,1))
-  else if(point!=null) { g.rotate(point); g.fillStyle=GOLD; g.beginPath(); g.moveTo(14,0); g.lineTo(-6,-10); g.lineTo(-2,0); g.lineTo(-6,10); g.fill() }
-  else { g.fillStyle='#c23a34'; g.fillRect(-13,-3,18,10); g.fillStyle='#e2563f'; g.fillRect(3,-11,10,18); g.fillStyle='#4a4653'; g.fillRect(-10,-10,5,7); g.fillStyle='#bfe8ef'; g.fillRect(5,-8,6,6); g.fillStyle='#aeb8c2'; for(const x of [-9,0,8]) { g.beginPath(); g.arc(x,9,3.6,0,7); g.fill() } }
+  else if(point!=null) { g.imageSmoothingEnabled=false; g.rotate(point+PI/2); stamp(g,props.arrow(0),0,0,2) }
+  else { g.imageSmoothingEnabled=false; stamp(g,scenes.wagon(0),0,10,2) }
   g.restore()
 }
 // Sounds: start, caught, ringed, a dance step, finish.
@@ -232,12 +235,35 @@ function frame() {
   if(c.width!==W*fine) { c.width=W*fine; c.height=H*fine }
   art.drawOn(g,()=>{
     g.setTransform(fine,0,0,fine,0,0); g.imageSmoothingEnabled=false; g.globalAlpha=1; g.clearRect(0,0,W,H)
-    if(look==='sprout_photo') { backdrop(g,'#e3f1ee','#cfe6e2'); picture(art,g,W/2,H/2+4,4.6) }
-    else if(look) { backdrop(g,'#e9d8b6','#dcc79c'); const list=state.scene.trip.town?.drawings||[]; list.forEach((d,n)=>sheet(g,W/2+(list.length>1?(n?72:-72):0),H/2,d)) }
-    else { (SCENES[play.kind]||(()=>backdrop(g,'#244b52','#1c3b42')))(g,time(),t); if(play.phase==='gather') gather(g,t) }
+    if(look==='sprout_photo') { back(g,scenes.parlour('hall','#cfe3dd')); picture(art,g,W/2,H/2+4,4.6) }
+    else if(look) { back(g,scenes.parlour('art','#e6cf9f')); const list=state.scene.trip.town?.drawings||[]; list.forEach((d,n)=>sheet(g,W/2+(list.length>1?(n?72:-72):0),H/2,d)) }
+    else if(painted!==play.id) { g.fillStyle='#142636'; g.fillRect(0,0,W,H) }
+    else { (SCENES[play.kind]||(()=>back(g,scenes.parlour('art','#e6cf9f'))))(g,time(),t); if(play.phase==='gather') gather(g,t) }
   })
 }
-function backdrop(g,a,b) { g.fillStyle=a; g.fillRect(0,0,W,H); g.fillStyle=b; for(let k=0;k<12;k++) g.fillRect(k*28,0,14,H) }
+const back=(g,s)=>stamp(g,s,0,0)
+const love=(g,x,y,who)=>stamp(g,props.heart(who),x,y)
+// The pictures each game needs, painted in the background when its panel opens.
+const seats=[0,1], range=n=>Array.from({length:n},(_,k)=>k)
+const PAINT={
+  koi:()=>[['scenes','pond'],['scenes','shade'],...range(4).flatMap(n=>[['scenes','ripples',n],['scenes','spark',n]]),['props','bowl','back'],['props','bowl','front'],...range(props.SPLASH*2).map(n=>['props','splash',n>>1,n%2===1]),
+    ...seats.flatMap(i=>[...range(6).flatMap(l=>range(3).map(d=>['props','net',i,l,d])),['props','spoon',i,0],['props','spoon',i,1]])],
+  ring:()=>[['scenes','stall'],['scenes','awning'],['scenes','shade'],['props','gauge'],...(play.items||[]).map(q=>['props','prize',q[0]]),
+    ...seats.flatMap(i=>[...TILTS.map(r=>['props','rope',i,r]),['props','rope',i,5,'back'],['props','rope',i,5,'front'],['props','coil',i],['props','arrow',i],['props','pointer',i,!i]])],
+  drums:()=>[['scenes','drumStage'],['scenes','showStage'],['props','lantern',true],['props','lantern',false],...[false,true].flatMap(r=>[...range(3).map(k=>['props','drum',r,k]),...range(4).map(k=>['props','shock',r,k]),['props','bean',r,true],['props','bean',r,false]])],
+  ferris:()=>{ const night=isNight(); return [...['day','dusk','night'].map(k=>['scenes','skyView',k]),['scenes','cabin'],['scenes','sea',night],['scenes','hills',night],['scenes','cloud',0],['scenes','cloud',1],...['lighthouse','lake','mill','wreck','peak'].map(k=>['scenes','place',k,night]),...range(8).map(n=>['scenes','blades',n]),...range(5).flatMap(n=>[['scenes','house',n,night],['scenes','tree',n,night],['scenes','wagon',n]])] },
+  contest:()=>[['scenes','showStage'],['props','heart',undefined],...['leaf','straw','party','crown','bow','pot'].map(k=>['props','hat',k])],
+  photo:()=>[['scenes','bridge',isNight()],['scenes','parlour','art','#e6cf9f']],
+  sort:()=>[['scenes','lab'],['scenes','belt'],...[false,true].flatMap(b=>[['props','fruit',b],['props','basket',b]]),...range(5).map(k=>['props','arm',k-2])],
+  race:()=>[['scenes','meadow'],...range(3).map(n=>['props','medal',n])],
+  checkup:()=>[['scenes','clinic']], sitting:()=>[['scenes','parlour','art','#e6cf9f'],['props','paper',112,140]],
+  card:()=>[['scenes','board'],['scenes','slot'],...range(8).map(n=>['scenes','ink',n])],
+}
+let painted=0
+function warm(kind) {
+  const id=play.id, done=()=>{ if(play?.id===id) painted=id }
+  prepare(PAINT[kind]?.()||[]).then(done); setTimeout(done,900)
+}
 const CJK=/[\u3400-\u9fff]/
 // With `room`, a text wider than that is drawn smaller.
 function text(g,s,x,y,size=11,color=CREAM,align='center',edge,room) { g.font='bold '+size+'px system-ui'; if(room) { const w=g.measureText(s).width; if(w>room) g.font='bold '+size*room/w+'px system-ui' } g.textAlign=align; if(edge) { g.lineWidth=3; g.strokeStyle=edge; g.lineJoin='round'; g.strokeText(s,x,y) } g.fillStyle=color; g.fillText(s,x,y) }
@@ -260,67 +286,91 @@ function glide(i,x,y) {
 }
 const steerIdle=()=>!steerX&&!steerY
 function koi(g,t,wall) {
-  const {rect,oval,line}=art, X=10, Y=16
-  backdrop(g,'#a56a45','#96603e'); rect(X-6,Y-6,312,162,DARK); rect(X-4,Y-4,308,158,'#d9b98a'); rect(X,Y,300,150,'#3f9fc0')
-  for(let k=0;k<26;k++) { const x=X+mod(noise(k,1)*300+wall*6,300), y=Y+noise(k,2)*150; g.globalAlpha=.25; rect(x,y,16+noise(k,3)*18,1.4,'#dff8ff') } g.globalAlpha=1
+  const X=10, Y=16
+  back(g,scenes.pond())
+  g.save(); g.beginPath(); g.rect(X,Y,300,150); g.clip()
+  const light=scenes.ripples(Math.floor(wall*4)%4), drift=Math.floor(mod(wall*5,300))
+  stamp(g,light,X+drift,Y); stamp(g,light,X+drift-300,Y)
   const dt=Math.min(.12,ahead())
   for(const [x,y,a,gold,by] of play.fish||[]) {
     if(by>=0) continue
-    const v=(gold?48:34)*dt, wag=Math.sin(wall*9+x)*.35
-    g.save(); g.translate(X+x+Math.cos(a)*v,Y+y+Math.sin(a)*v); g.fillStyle='#1c567044'; g.beginPath(); g.ellipse(3,6,12,6,a,0,7); g.fill(); g.rotate(a)
-    const body=gold?'#ffc93c':'#ef6b3c', fin=gold?'#fff0a8':'#ffd9a0'
-    g.fillStyle=fin; g.beginPath(); g.moveTo(-9,0); g.lineTo(-18,-6+wag*8); g.lineTo(-15,wag*6); g.lineTo(-18,6+wag*8); g.fill(); g.beginPath(); g.ellipse(-1,-7,5,3,-.5,0,7); g.ellipse(-1,7,5,3,.5,0,7); g.fill()
-    g.fillStyle=DARK; g.beginPath(); g.ellipse(0,0,12.4,7.4,0,0,7); g.fill(); g.fillStyle=body; g.beginPath(); g.ellipse(0,0,11.4,6.4,0,0,7); g.fill(); g.fillStyle='#ffffff55'; g.beginPath(); g.ellipse(-1,-2,7,2,0,0,7); g.fill()
-    g.fillStyle='#fff'; for(const s of [-3.6,3.6]) { g.beginPath(); g.arc(6.4,s,2.3,0,7); g.fill() } g.fillStyle=DARK; for(const s of [-3.8,3.8]) g.fillRect(6.6,s-.8,1.7,1.7)
-    g.strokeStyle=fin; g.lineWidth=1; for(const s of [-1,1]) { g.beginPath(); g.moveTo(10,s*3); g.quadraticCurveTo(15,s*4,17,s*(7+wag*4)); g.stroke() } g.restore()
+    const v=(gold?48:34)*dt, px=X+x+Math.cos(a)*v, py=Y+y+Math.sin(a)*v
+    stamp(g,scenes.shade(),px+3,py+9)
+    // The golden one keeps its ordinary sprite and shines.
+    if(gold) stamp(g,scenes.halo(),px,py)
+    mon(g,'magikarp',px,py+11+Math.sin(wall*5+x)*.8,28,mod(Math.round((a-PI/2)/(PI/4)),8),'Walk',false,wall+x)
+    if(gold) stamp(g,scenes.spark(Math.floor(wall*6)%4),px,py)
   }
+  g.restore()
   for(const [i,[x,y,tool,life,dip,torn]] of Object.entries(play.hands||{})) {
-    const [sx,sy]=glide(i,x,y), px=X+sx, py=Y+sy, age=since(dip), down=age<.42?Math.sin(clamp(age/.42,0,1)*PI):0, color=SEAT[i]
-    if(age<.9) { g.globalAlpha=1-age/.9; g.strokeStyle='#efffff'; g.lineWidth=2; for(const r of [1,.6]) { g.beginPath(); g.ellipse(px,py,(tool==='net'?12:22)+age*(tool==='net'?22:62)*r,8+age*(tool==='net'?14:44)*r,0,0,7); g.stroke() } g.globalAlpha=1 }
-    const lift=10*(1-down); g.globalAlpha=.25; oval(px+4,py+7,15,9,'#0d3b52'); g.globalAlpha=1
-    line(px+9,py-lift+8,px+34,py-lift+38,DARK,6); line(px+9,py-lift+8,px+34,py-lift+38,color,3.6)
-    if(tool==='net') { g.lineWidth=4; g.strokeStyle=DARK; g.beginPath(); g.ellipse(px,py-lift,16,14,0,0,7); g.stroke(); if(!torn) { g.globalAlpha=.45+.09*life; oval(px,py-lift,15,13,'#fffdf4'); g.globalAlpha=1; for(let k=0;k<5-life;k++) oval(px-8+k*5,py-lift+(k%2?4:-4),2.4,2.2,'#8fcbe0') } else for(let k=0;k<5;k++) line(px+Math.cos(k*1.26)*14,py-lift+Math.sin(k*1.26)*12,px+Math.cos(k*1.26)*7,py-lift+Math.sin(k*1.26)*6,'#fffdf4',2); g.lineWidth=2; g.strokeStyle=color; g.beginPath(); g.ellipse(px,py-lift,16,14,0,0,7); g.stroke() }
-    else { oval(px,py-lift,14,11,DARK); oval(px,py-lift,12.6,9.6,'#c98a55'); oval(px-2,py-lift-2,8,5,'#e0a868') }
+    const [sx,sy]=glide(i,x,y), px=X+sx, py=Y+sy, age=since(dip), down=age<.42?Math.sin(clamp(age/.42,0,1)*PI):0, lift=10*(1-down)
+    const sag=down>.7?2:down>.25?1:0
+    stamp(g,scenes.shade(),px+4,py+7)
+    const n=Math.floor(age/.9*props.SPLASH)
+    if(n>=0&&n<props.SPLASH) stamp(g,props.splash(n,tool!=='net'),px,py)
+    stamp(g,tool==='net'?props.net(+i,torn?0:clamp(life,1,5),torn?0:sag):props.spoon(+i,sag?1:0),px,py-lift)
   }
-  const caught=(play.fish||[]).filter(f=>f[4]>=0)
-  caught.forEach((f,n)=>{ oval(28+n*19,176,9,6,DARK); oval(28+n*19,175.4,8,5,'#d8f2f8'); mon(g,'magikarp',28+n*19,179-Math.abs(Math.sin(wall*6+n))*3,17,0,'Idle',!!f[3]) })
+  // What was caught waits in bowls on the edge.
+  ;(play.fish||[]).filter(f=>f[4]>=0).forEach((f,n)=>{ const x=26+n*27; if(f[3]) stamp(g,scenes.halo(),x,166); stamp(g,props.bowl('back'),x,172); mon(g,'magikarp',x,176-Math.abs(Math.sin(wall*6+n))*3,19); stamp(g,props.bowl('front'),x,172) })
 }
 const RX=(x,d)=>W/2+x*126*(1-.38*d), RY=d=>158-d*104
+const TILTS=[3,5,7,10]
 function ring(g,t,wall) {
-  const {rect,oval,line}=art
-  backdrop(g,'#d9534a','#f7ecd2'); rect(0,34,W,H,'#6b4131'); g.fillStyle='#a56a45'; g.beginPath(); g.moveTo(40,36); g.lineTo(280,36); g.lineTo(318,H); g.lineTo(2,H); g.fill()
-  for(let d=0;d<3;d++) { const y=RY(.3+d*.28)+4; rect(30-d*0,y,260,2,'#8a5538') }
-  ;[...(play.items||[])].sort((a,b)=>b[2]-a[2]).forEach(([k,x,d,by])=>{ const px=RX(x,d), py=RY(d), s=2.1*(1-.3*d); oval(px,py+1,13*(1-.3*d),4,'#00000044'); prize(art,g,k,px,py,s); if(by>=0) { g.strokeStyle=DARK; g.lineWidth=5; g.beginPath(); g.ellipse(px,py-2,15*(1-.3*d),5,0,0,7); g.stroke(); g.strokeStyle=SEAT[by]; g.lineWidth=3; g.stroke() } })
+  back(g,scenes.stall())
+  // A prize counts at once on the server; its ring shows when it has landed.
+  const flying=new Set(Object.values(play.hands||{}).filter(h=>h[1]==='fly'&&since(h[2])<.75).map(h=>h[5]))
+  ;[...(play.items||[])].sort((a,b)=>b[2]-a[2]).forEach(([k,x,d,owner])=>{
+    const by=flying.has(k)?-1:owner
+    const px=RX(x,d), py=RY(d)
+    stamp(g,scenes.shade(),px,py)
+    if(by>=0) stamp(g,props.rope(by,5,'back'),px,py-2)
+    stamp(g,props.prize(k),px,py+1)
+    if(k==='doll') mon(g,'pichu',px,py-5,24,0,'Idle',false,0)
+    if(by>=0) stamp(g,props.rope(by,5,'front'),px,py-2)
+  })
+  back(g,scenes.awning())
   const hands=Object.entries(play.hands||{})
-  hands.forEach(([i,[left,step,s0,aim,power,hit]],n)=>{
-    const s=since(s0), color=SEAT[i], bx=W/2+(hands.length>1?(+i?22:-22):0), by=176, a=step==='aim'?Math.sin(s*2.1):aim
+  hands.forEach(([i,[left,step,s0,aim,power,hit]])=>{
+    const s=since(s0), color=SEAT[i], bx=W/2+(hands.length>1?(+i?22:-22):0), by=174, a=step==='aim'?Math.sin(s*2.1):aim
     if(step==='aim'||step==='power') {
-      const ex=RX(a,.9), ey=RY(.9); g.globalAlpha=.8; g.setLineDash([5,5]); line(bx,by-10,ex,ey,color,2.4); g.setLineDash([]); g.globalAlpha=1
-      g.save(); g.translate(bx+(ex-bx)*.24,by-10+(ey-by+10)*.24); g.rotate(Math.atan2(ey-by,ex-bx)); g.fillStyle=color; g.beginPath(); g.moveTo(10,0); g.lineTo(-5,-7); g.lineTo(-5,7); g.fill(); g.restore()
+      const ex=RX(a,.9), ey=RY(.9), dx=ex-bx, dy=ey-by+10
+      for(let k=3;k<13;k++) { const x=Math.round(bx+dx*k/13), y=Math.round(by-10+dy*k/13); g.fillStyle=DARK; g.fillRect(x-2,y-2,5,5); g.fillStyle=color; g.fillRect(x-1,y-1,3,3) }
+      g.save(); g.translate(bx+dx*.2,by-10+dy*.2); g.rotate(Math.atan2(dy,dx)+PI/2); stamp(g,props.arrow(+i),0,0); g.restore()
     }
+    const gx=+i?W-14:14, k=s*.75%2, p=step==='power'?(k<1?k:2-k):power
     if(step==='power') {
       // Where the ring would land right now; a prize within reach lights up.
-      const q=s*.75%2, p=q<1?q:2-q, lx=RX(aim,p), ly=RY(p), z=1-.3*p
       const hot=(play.items||[]).find(([,x,d,by])=>by<0&&Math.abs(x-aim)<.26&&Math.abs(d-p)<.15)
-      if(hot) { g.strokeStyle=GOLD; g.lineWidth=2.5; g.beginPath(); g.ellipse(RX(hot[1],hot[2]),RY(hot[2])+1,17*z,6*z,0,0,7); g.stroke() }
-      g.strokeStyle=DARK; g.lineWidth=4.4; g.beginPath(); g.ellipse(lx,ly-2,14*z,5.4*z,0,0,7); g.stroke(); g.strokeStyle=color; g.lineWidth=2.6; g.stroke()
+      if(hot) stamp(g,scenes.halo(),RX(hot[1],hot[2]),RY(hot[2])-12)
+      g.globalAlpha=.75; stamp(g,props.rope(+i,5),RX(aim,p),RY(p)-2); g.globalAlpha=1
     }
-    const mx=+i?W-20:8
-    rect(mx-1,58,14,102,DARK); rect(mx,59,12,100,'#24485a'); for(let d=0;d<3;d++) { const p=.3+.28*d; rect(mx,159-(p+.1)*100,12,20,'#4f8f6a') }
-    if(step==='power'||step==='fly') { const k=s*.75%2, p=step==='power'?(k<1?k:2-k):power; rect(mx-3,158-p*100,18,4,color) }
-    let rx=bx, ry=by-12, tilt=1
-    if(step==='fly') { const q=clamp(s/.75,0,1), tx=RX(aim,power), ty=RY(power); rx=bx+(tx-bx)*q; ry=by-12+(ty-by+12)*q-Math.sin(q*PI)*46; tilt=1+Math.sin(q*9)*.4; if(q===1) { if(!hit) { rx+=Math.min(1,s-.75)*50; ry+=Math.min(1,s-.75)*22 } else { text(g,tr('套中了！'),tx,ty-34-(s-.75)*12,13,GOLD,'center',DARK); rx=-99 } } }
-    if(left||step==='fly') { g.strokeStyle=DARK; g.lineWidth=5; g.beginPath(); g.ellipse(rx,ry,13,5*tilt,0,0,7); g.stroke(); g.strokeStyle=color; g.lineWidth=3; g.stroke() }
-    for(let k=0;k<left;k++) { g.strokeStyle=color; g.lineWidth=2; g.beginPath(); g.ellipse((+i?W-34:36)+(+i?-1:1)*k*9,H-8,4,3,0,0,7); g.stroke() }
+    stamp(g,props.gauge(),gx,159)
+    if(step==='power'||step==='fly') stamp(g,props.pointer(+i,!+i),+i?gx-9:gx+9,157-p*100)
+    let rx=bx, ry=by-12, tilt=5
+    if(step==='fly') {
+      const q=clamp(s/.75,0,1), tx=RX(aim,power), ty=RY(power)
+      rx=bx+(tx-bx)*q; ry=by-12+(ty-by+12)*q-Math.sin(q*PI)*46; tilt=TILTS[Math.floor(s*14)%4]
+      if(q===1) { if(!hit) { rx+=Math.min(1,s-.75)*50; ry+=Math.min(1,s-.75)*22 } else { text(g,tr('套中了！'),tx,ty-34-(s-.75)*12,13,GOLD,'center',DARK); rx=-99 } }
+    }
+    if(left||step==='fly') stamp(g,props.rope(+i,tilt),rx,ry)
+    for(let n=0;n<left;n++) stamp(g,props.coil(+i),(+i?W-36:36)+(+i?-1:1)*n*11,H-9)
   })
 }
 const LANE=[W/2-52,W/2+52], LINE_Y=136
 function drums(g,t,wall) {
-  const {rect,oval}=art, beat=play.beat||.56, pulse=1-mod(t/beat,1)
-  backdrop(g,'#7a2a3a','#8a3346'); for(let k=0;k<6;k++) { const x=20+k*56; oval(x,14+Math.sin(wall+k)*2,9,10,DARK); oval(x,14+Math.sin(wall+k)*2,8,9,k%2?'#ffc85a':'#ff9b4a') }
+  const beat=play.beat||.56, pulse=1-mod(t/beat,1), end=play.phase==='end'
+  back(g,end?scenes.showStage():scenes.drumStage())
+  for(let k=0;k<6;k++) { const x=20+k*56, y=(end?22:5)+Math.sin(wall+k); g.globalAlpha=.5+pulse*.5; stamp(g,props.lampGlow(),x,y+17); g.globalAlpha=1; stamp(g,props.lantern(k%2===0),x,y) }
+  if(end) { play.seats.forEach((i,n)=>{ const x=W/2+(play.seats.length>1?(n?70:-70):0); stamp(g,scenes.beam(),x,84); mon(g,state.players[i].lead,x,154-Math.abs(Math.sin(wall*4+n))*12,70,0,'Idle',state.players[i].shiny); text(g,tr('踩中 {n} 下',{n:(play.hits?.[i]||[]).length}),x,175,15,SEAT[i],'center',DARK,130) }); return }
   // When merged, the friend's step is drawn from the server's record.
-  const mate=both?play.last?.[1-seat]:null, stepped=side=>struck?.lane===side&&now()-struck.at<.16||mate?.[1]===side&&t-mate[0]<.2
-  LANE.forEach((x,n)=>{ g.globalAlpha=.35; rect(x-24,0,48,LINE_Y,n?'#2d7f86':'#d8912c'); g.globalAlpha=1; const hit=stepped(n?'right':'left'); oval(x,LINE_Y+10,37,24,DARK); oval(x,LINE_Y+8,34,21,'#b8322f'); oval(x,LINE_Y+(hit?8:5),28+pulse*1.6,16,DARK); oval(x,LINE_Y+(hit?8:5),26.6+pulse*1.6,14.6,hit?GOLD:'#fbeed0'); text(g,n?tr('右'):tr('左'),x,LINE_Y+11,13,n?'#2d7f86':'#b8691c') })
+  const mate=both?play.last?.[1-seat]:null
+  const ago=side=>Math.min(struck?.lane===side?now()-struck.at:9,mate?.[1]===side&&t>=mate[0]?t-mate[0]:9)
+  LANE.forEach((x,n)=>{
+    const age=ago(n?'right':'left'), wave=Math.floor(age/.07)
+    if(wave<4) stamp(g,props.shock(n===1,wave),x,LINE_Y+4)
+    stamp(g,props.drum(n===1,age<.09?1:age<.19?2:0),x,LINE_Y+5)
+    text(g,n?tr('右'):tr('左'),x,LINE_Y+(age<.09?11:9),13,n?'#1f6a70':'#a5560f')
+  })
   // Remove drum notes already hit. When merged, only after both hit them; whoever was first gets a
   // heart in their own colour beside it.
   const who=both?play.seats:[seat], hits=i=>new Map([...(i===seat&&guess?.id===play.id?guess.hits:[]),...(play.hits?.[i]||[])]), mine=who.map(hits), other=both?null:hits(1-seat)
@@ -328,66 +378,77 @@ function drums(g,t,wall) {
     const age=t-at
     if(age<.6&&age>-.3) mine.forEach((got,k)=>{ if(!got.has(n)) return; const good=got.get(n)>1, right=both?who[k]:lane; g.globalAlpha=clamp(1-age/.6,0,1); text(g,good?tr('咚！'):tr('哒'),x+(right?46:-46),LINE_Y-6-age*24,good?15:12,both?SEAT[who[k]]:good?GOLD:CREAM,'center',DARK); g.globalAlpha=1 })
     if(mine.every(got=>got.has(n))) return
-    if(y<-12||y>H+6) return; g.globalAlpha=y>LINE_Y+20?.35:1; oval(x,y,15,12,DARK); oval(x,y,13.4,10.4,lane?'#4fc0b4':'#ffb347'); oval(x-3,y-3,5,3,'#ffffff99'); if(other?.has(n)) heart(g,x+15,y-6,2.4,SEAT[1-seat]); if(both) who.forEach((i,k)=>mine[k].has(n)&&heart(g,x+(i?17:-17),y-6,3,SEAT[i])); g.globalAlpha=1 })
+    if(y<-12||y>H+6) return; g.globalAlpha=y>LINE_Y+20?.35:1; stamp(g,props.bean(lane===1,Math.abs(age)<.16),x,y); if(other?.has(n)) love(g,x+17,y-8,1-seat); if(both) who.forEach((i,k)=>mine[k].has(n)&&love(g,x+(i?18:-18),y-7,i)); g.globalAlpha=1 })
   const miss=guess?.id===play.id&&guess.miss, late=miss?now()-miss.at:1
   if(late<.5) text(g,miss.early?tr('早了一点'):tr('晚了一点'),LANE[miss.lane]+(miss.lane?52:-52),LINE_Y-8-late*20,11,CREAM,'center',DARK)
   if(play.phase==='play'&&t<beat*3.6) text(g,[tr('先听'),tr('三'),tr('二'),tr('一')][clamp(Math.floor(t/beat),0,3)],W/2,82,22,CREAM,'center',DARK)
   // A soft tick on every beat; the creatures dance on both sides.
   if(play.phase==='play') { const n=Math.floor(t/beat); if(drums.id!==play.id||drums.n!==n) { if(drums.id===play.id&&!(both&&seat!==Math.min(...play.seats))) beep?.(n%4?330:440,.05,0,.05); drums.id=play.id; drums.n=n } }
   const list=state.players.filter((p,i)=>play.seats.includes(i)||state.solo)
-  list.forEach((p,n)=>mon(g,p.lead,n?W-34:34,H-12-Math.abs(Math.sin(t/beat*PI))*13,42,[7,0,1,0][Math.floor(t/beat)%4],'Idle',p.shiny))
-  if(play.phase==='end') { backdrop(g,'#7a2a3a','#8a3346'); oval(W/2,122,136,22,'#5e1f2e'); play.seats.forEach((i,n)=>{ const x=W/2+(play.seats.length>1?(n?70:-70):0); mon(g,state.players[i].lead,x,120-Math.abs(Math.sin(wall*4+n))*12,70,0,'Idle',state.players[i].shiny); text(g,tr('踩中 {n} 下',{n:(play.hits?.[i]||[]).length}),x,164,15,SEAT[i],'center',DARK,130) }) }
+  list.forEach((p,n)=>mon(g,p.lead,n?W-32:32,H-10-Math.abs(Math.sin(t/beat*PI))*13,42,[7,0,1,0][Math.floor(t/beat)%4],'Idle',p.shiny))
 }
+// Without rounding, for what drifts or shrinks smoothly.
+const float=(g,s,x,y,k=1)=>g.drawImage(s.image,x-s.ox*k,y-s.oy*k,s.image.width*k,s.image.height*k)
+const TOWN=Array.from({length:34},(_,n)=>[(noise(n,4)-.5)*560,noise(n,5)*56,n])
 function ferris(g,t) {
-  const {rect,oval,line}=art, k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
+  const k=clamp(t/(play.length||34),0,1), up=Math.sin(k*PI), night=isNight(), mins=state.scene.minutes??720, dusk=mins>=990&&mins<1140
   const pull=clamp((steerX||glance)+(both?mateSteer:0),-1,1); turn=clamp(turn+pull*.02,-1,1); if(!pull) turn*=.996
-  const sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,night?'#16244a':dusk?'#5a5a9a':'#6fc0ea'); sky.addColorStop(1,night?'#3b4d7a':dusk?'#ffb27a':'#e2f6f6'); g.fillStyle=sky; g.fillRect(0,0,W,H)
-  const px=-turn*110
-  if(night) for(let n=0;n<40;n++) rect(mod(noise(n,1)*W*1.6+px*.2,W*1.2)-20,noise(n,2)*80,1.6,1.6,noise(n,Math.floor(now()*2))>.2?'#fff6cf':'#8fa0cf')
-  const h=112+up*24-24
+  const px=-turn*110, h=112+up*24-24
+  back(g,scenes.skyView(night?'night':dusk?'dusk':'day'))
+  if(night) for(let n=0;n<40;n++) { g.fillStyle=noise(n,Math.floor(now()*2))>.2?'#fff6cf':'#8fa0cf'; g.fillRect(Math.round(mod(noise(n,1)*W*1.6+px*.2,W*1.2)-20),Math.round(noise(n,2)*80),1,1) }
+  else for(let n=0;n<4;n++) float(g,scenes.cloud(n%2),mod(noise(n,14)*420+now()*3+px*.35,420)-50,26+n*13+up*10,n%2?.9:.7)
+  stamp(g,scenes.sea(night),0,h-3); float(g,scenes.hills(night),W/2+px*.6,h+8)
   // Places already visited line up on the horizon.
-  g.fillStyle=night?'#23406a':'#4fa3cf'; g.fillRect(0,h-6,W,12)
-  const far=(x,fn)=>{ g.save(); g.translate(W/2+x+px,h); g.globalAlpha=clamp((up-.35)*2.6,0,1); fn(); g.restore(); g.globalAlpha=1 }
-  g.fillStyle=night?'#2c4a55':'#8fbf8a'; g.beginPath(); g.moveTo(0,H); for(let x=0;x<=W;x+=8) g.lineTo(x,h+4-Math.sin((x-px)*.021)*7-Math.sin((x-px)*.05)*3); g.lineTo(W,H); g.fill()
-  far(-190,()=>{ rect(-3,-34,8,34,'#f4efe0'); rect(-3,-26,8,5,'#d9493c'); rect(-3,-14,8,5,'#d9493c'); rect(-5,-39,12,6,'#ffe58a'); label(tr('潮汐镇'),1) })
-  far(-92,()=>{ oval(0,-2,30,5,'#8fd8f0'); for(let n=0;n<4;n++) oval(-18+n*12,-3+n%2*2,2,1,'#fff'); label(tr('星落湖'),0) })
-  far(0,()=>{ for(const x of [-14,14]) { rect(x-3,-20,7,20,'#fff2dc'); for(let n=0;n<4;n++) { const a=now()*.8+n*PI/2+x; line(x,-20,x+Math.cos(a)*13,-20+Math.sin(a)*13,'#fff',2.4) } } label(tr('风车草原'),0) })
-  far(96,()=>{ g.fillStyle='#6b4b3a'; g.beginPath(); g.moveTo(-20,-10); g.lineTo(18,-15); g.lineTo(12,0); g.lineTo(-14,0); g.fill(); line(-2,-12,4,-34,'#6b4b3a',2.6); label(tr('沉船湾'),0) })
-  far(196,()=>{ g.fillStyle='#8fa3bd'; g.beginPath(); g.moveTo(-34,0); g.lineTo(-6,-46); g.lineTo(8,-26); g.lineTo(18,-38); g.lineTo(40,0); g.fill(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(-6,-46); g.lineTo(-13,-34); g.lineTo(2,-34); g.fill(); label(tr('北风山'),0) })
-  function label(s) { text(g,s,0,14,9,'#fffaf0','center','#2a4a5a') }
+  const far=clamp((up-.35)*2.6,0,1), names=[]
+  if(far) { g.globalAlpha=far
+    for(const [kind,at,name,high] of [['lighthouse',-190,tr('潮汐镇'),58],['lake',-92,tr('星落湖'),20],['mill',0,tr('风车草原'),50],['wreck',96,tr('沉船湾'),46],['peak',196,tr('北风山'),50]]) {
+      const x=W/2+at+px
+      if(x<-40||x>W+40) continue
+      float(g,scenes.place(kind,night),x,h+4)
+      if(kind==='mill') { const n=Math.floor(now()*8)%8; float(g,scenes.blades(n),x-15,h-31); float(g,scenes.blades(n),x+15,h-25) }
+      names.push([name,x,h-high])
+    }
+    g.globalAlpha=1 }
   // The town below: smaller with height, the train going round.
-  const z=1.35-up*.6, base=h+30+up*8
-  for(let n=0;n<34;n++) { const x=W/2+(noise(n,4)-.5)*520*z+px*1.3, y=base+noise(n,5)*52*z; if(x<-20||x>W+20) continue; const c=['#c8553a','#d8912c','#3f7a86','#7a5a9a','#b5517a'][n%5]; if(n%3===0) { oval(x,y-5*z,9*z,8*z,n%2?'#e88a35':'#d9532f'); continue } rect(x-8*z,y-9*z,16*z,10*z,'#f3dcb8'); g.fillStyle=c; g.beginPath(); g.moveTo(x-10*z,y-9*z); g.lineTo(x,y-18*z); g.lineTo(x+10*z,y-9*z); g.fill(); rect(x-2*z,y-5*z,4*z,5*z,night?'#ffe08a':'#6b4131') }
-  for(let n=0;n<5;n++) { const a=now()*.5-n*.16, x=W/2+Math.cos(a)*120*z+px*1.3, y=base+22*z+Math.sin(a)*18*z; rect(x-5*z,y-6*z,10*z,6*z,['#b8322f','#2d7f86','#d8912c','#6b4f96','#c4472f'][n]) }
+  const z=1.05-up*.4, base=h+34+up*8, below=[]
+  for(const [x,y,n] of TOWN) below.push([y*z,n%3===0?scenes.tree(n%5,night):scenes.house(n%5,night),W/2+x*z+px*1.3])
+  for(let n=0;n<5;n++) { const a=now()*.5-n*.16; below.push([(24+Math.sin(a)*16)*z,scenes.wagon(n),W/2+Math.cos(a)*130*z+px*1.3]) }
+  below.sort((a,b)=>a[0]-b[0]).forEach(([y,s,x])=>{ if(x>-24&&x<W+24) float(g,s,x,base+y,z) })
   // The window frame of the car, and everyone leaning at it.
-  const sway=Math.sin(now()*.9)*2; rect(0,0,W,9,RED); rect(0,9,W,3,GOLD); for(const x of [0,W/2-3,W-8]) rect(x,0,x===W/2-3?6:8,H,RED); rect(0,H-32,W,32,DARK); rect(0,H-30,W,30,'#8e3a2c'); rect(0,H-30,W,5,'#e0a45c')
+  const sway=Math.sin(now()*.9)*2; back(g,scenes.cabin())
+  g.globalAlpha=far; for(const [name,x,y] of names) text(g,name,x,y,9,'#fffaf0','center','#2a4a5a'); g.globalAlpha=1
   const who=state.players.filter((p,i)=>play.seats.includes(i)||state.solo); who.forEach((p,n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,turn<-.25?3:turn>.25?5:4,null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,turn<-.25?3:turn>.25?5:4,'Idle',p.shiny) })
   if(up>.965) text(g,tr('最高处！'),W/2,34,15,CREAM,'center',DARK)
 }
 const isNight=()=>{ const m=state?.scene.minutes??720; return m<330||m>=1140 }
+// As poser in town.js, with the larger hat of this panel.
+function performer(g,a,p,id,x,y,t) {
+  const box=art.imgs[id+'Idle']?.bounds
+  if(!box) return
+  poser(art,g,{...a,hat:null},p,id,x,y,t,2)
+  if(!a.hat) return
+  const k=clamp(34/Math.max(box.width,box.height),.6,1.2)*2, s=t*4
+  g.save(); g.translate(x,y-(a.pose==='jump'?Math.abs(Math.sin(s))*20:0))
+  if(a.pose==='sway') g.rotate(Math.sin(s)*.14)
+  stamp(g,props.hat(a.hat),0,-box.height*k*(a.pose==='nap'?.62:.86)*(a.pose==='proud'?1.1:1)); g.restore()
+}
 function contest(g,t,wall) {
-  const {rect,oval}=art; backdrop(g,'#8a2f4a','#a43c5a'); rect(0,H-44,W,44,DARK); rect(0,H-42,W,12,'#e0b27a'); rect(0,H-30,W,30,'#a56a45')
+  back(g,scenes.showStage())
   const list=Object.entries(play.acts||{})
-  list.forEach(([i,a],n)=>{ const x=list.length>1?W/2+(n?78:-78):W/2, y=H-36; g.globalAlpha=.25; g.fillStyle='#fff6c0'; g.beginPath(); g.moveTo(x-10,0); g.lineTo(x+10,0); g.lineTo(x+46,y+4); g.lineTo(x-46,y+4); g.fill(); g.globalAlpha=1; oval(x,y+2,40,7,'#ffe9a8')
-    poser(art,g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall,2); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?tr('准备好了！'):'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,both||+i===seat?SEAT[i]:CREAM,'center',DARK) }
-    if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK,list.length>1?148:W-16); for(let k=0;k<12;k++) heart(g,x-38+(k%6)*15,40+Math.floor(k/6)*12,3.4,'#ff7f94') } })
+  list.forEach(([i,a],n)=>{ const x=list.length>1?W/2+(n?78:-78):W/2, y=H-36; stamp(g,scenes.beam(),x,y-69)
+    performer(g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?tr('准备好了！'):'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,both||+i===seat?SEAT[i]:CREAM,'center',DARK) }
+    if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK,list.length>1?148:W-16); for(let k=0;k<12;k++) love(g,x-45+(k%6)*18,42+Math.floor(k/6)*16-Math.abs(Math.sin(wall*4-k*.5))*2) } })
 }
 // The group photo, used in the viewfinder, on the print and in the journal.
-function bridge(g,night) {
-  const {rect,oval}=art, sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,night?'#1b2850':'#8fd0ee'); sky.addColorStop(1,night?'#4a5a8a':'#fff0d0'); g.fillStyle=sky; g.fillRect(0,0,W,H)
-  for(let k=0;k<30;k++) { const x=noise(k,6)*W, y=52+noise(k,7)*34; oval(x,y,22,17,['#d9532f','#e88a35','#c23a34','#f0b445'][k%4]); oval(x-5,y-5,10,7,'#ffffff22') }
-  rect(0,96,W,H,night?'#2c4a7a':'#6fb8d8'); for(let k=0;k<16;k++) rect(noise(k,8)*W,100+noise(k,9)*24,22,1.6,'#ffffff77'); rect(0,140,W,H,'#8a3a2c'); for(let k=0;k<27;k++) rect(k*12,142,11,H,['#c2553c','#cf6446','#b64a36'][k%3])
-  for(let k=0;k<9;k++) { rect(k*40-3,104,8,40,'#5a2222'); rect(k*40-2,104,5,39,'#d8493a') } for(const y of [106,122]) { rect(0,y,W,7,'#5a2222'); rect(0,y+1,W,4,'#ef6a4f') }
-}
+const bridge=(g,night)=>back(g,scenes.bridge(!!night))
 function group(g,snap,wall) {
-  const {line}=art
   snap.seats.forEach((p,n)=>{ const x=W/2+(snap.seats.length>1?(n?52:-52):-14), y=170, hop=p.pose==='jump'?20:0, dir=n?-1:1, hug=p.pose==='hug'; art.hero(art.dressed(p.look,p.outfit,p.accessories),x,y-hop,p.pose==='back'?4:hug?(dir>0?2:6):0,null,2.4)
-    if(p.pose==='peace') { const hx=x+dir*20, hy=y-46; line(x+dir*13,y-26,hx,hy,'#ffd9b0',4.4); line(hx,hy,hx-3,hy-9,'#ffd9b0',2.6); line(hx,hy,hx+4,hy-9,'#ffd9b0',2.6) }
-    mon(g,p.form,x-dir*(hug?24:44),y+(hug?-1:2)-hop*.8,hug?46:48,p.pose==='back'?4:hug?(dir>0?6:2):0,'Idle',p.shiny,wall); if(hug) heart(g,x-dir*12,y-66,4,'#ff7f94') })
+    if(p.pose==='peace') { const wear=art.wearColors(art.dressed(p.look,p.outfit,p.accessories)); stamp(g,props.salute(wear.skin,wear.shirt,dir<0),x+dir*21,y-22) }
+    mon(g,p.form,x-dir*(hug?24:44),y+(hug?-1:2)-hop*.8,hug?46:48,p.pose==='back'?4:hug?(dir>0?6:2):0,'Idle',p.shiny,wall); if(hug) love(g,x-dir*12,y-70) })
 }
 function photo(g,t,wall) {
   const snap=play.snap
-  if(play.phase==='end'&&snap) { backdrop(g,'#6b4131','#5e392b'); g.save(); g.translate(W/2,H/2); g.rotate(-.035); g.scale(.84,.84); g.fillStyle='#00000055'; g.fillRect(-W/2-5,-H/2-3,W+20,H+20); g.fillStyle='#fffaf0'; g.fillRect(-W/2-8,-H/2-8,W+16,H+16); g.translate(-W/2,-H/2); g.beginPath(); g.rect(0,0,W,H); g.clip(); bridge(g,snap.night); group(g,snap,0); g.restore(); return }
+  if(play.phase==='end'&&snap) { back(g,scenes.parlour('art','#e6cf9f')); g.save(); g.translate(W/2,H/2); g.rotate(-.035); g.scale(.84,.84); g.fillStyle='#00000055'; g.fillRect(-W/2-5,-H/2-3,W+20,H+20); g.fillStyle='#fffaf0'; g.fillRect(-W/2-8,-H/2-8,W+16,H+16); g.translate(-W/2,-H/2); g.beginPath(); g.rect(0,0,W,H); g.clip(); bridge(g,snap.night); group(g,snap,0); g.restore(); return }
   bridge(g,isNight()); const who=state.solo?[0,1]:play.seats; group(g,{seats:who.map(i=>{ const p=state.players[i]; return {look:p.look,outfit:p.outfit,accessories:p.accessories,form:p.lead,shiny:p.shiny,pose:(play.pose?.[i]||['peace'])[0]} })},wall)
   g.strokeStyle='#ffffffcc'; g.lineWidth=2; for(const [x,y,a,b] of [[14,12,1,1],[W-14,12,-1,1],[14,H-12,1,-1],[W-14,H-12,-1,-1]]) { g.beginPath(); g.moveTo(x+a*18,y); g.lineTo(x,y); g.lineTo(x,y+b*14); g.stroke() }
   if(!snap) for(const i of both?play.seats:[seat]) if(play.pose?.[i]) text(g,(play.ready?.includes(i)?'✓ ':'◀ ')+play.pose[i][1]+(play.ready?.includes(i)?'':' ▶'),W/2+(both?(i?64:-64):0),24,13,SEAT[i],'center',DARK)
@@ -399,47 +460,51 @@ export function snapshot(canvas,snap,a=art) {
   paint(); a.loadWild(snap.seats.map(p=>p.form)).then(paint).catch(()=>{})
 }
 function sort(g,t,wall) {
-  const {rect,oval,line}=art; backdrop(g,'#e6f0f0','#dbe8e9'); rect(W/2-26,0,52,118,'#4f7f86'); rect(W/2-24,0,48,116,'#38565e'); for(let k=0;k<8;k++) rect(W/2-24,mod(k*16+wall*30,120)-4,48,2,'#5d7f88')
-  for(const [x,c,d,w] of [[62,'#e2563f','#ffd0c4',tr('红')],[W-62,'#4a86d0','#cfe2ff',tr('蓝')]]) { oval(x,152,48,22,DARK); oval(x,150,46,20,d); oval(x,146,40,14,c); oval(x,146,38,12,'#00000022'); rect(x-46,150,92,22,DARK); rect(x-44,150,88,20,d); text(g,x<W/2?'◀ '+w:w+' ▶',x,165,13,c) }
+  const speed=122/(play.fall||1.9), items=play.items||[]
+  back(g,scenes.lab()); g.drawImage(scenes.belt().image,0,mod(-t*speed,13),44,117,W/2-22,0,44,117)
+  // The arm swings to the basket it was sent to, and back.
+  const last=items.filter(q=>q[2]!=null).at(-1), swing=last?t-last[3]:9, lean=swing<.4?(swing<.07||swing>.3?1:2)*(last[2]?1:-1):0
+  stamp(g,props.arm(lean),W/2-46,H)
+  // Two creatures peek over their baskets.
+  if(play.seats.length>1) for(const i of play.seats) mon(g,state.players[i].lead,W/2+(i?98:-98),146-Math.abs(Math.sin(wall*3+i))*3,36,0,'Idle',state.players[i].shiny)
+  for(const [x,blue,w] of [[62,false,tr('红')],[W-62,true,tr('蓝')]]) { stamp(g,props.basket(blue),x,152); text(g,blue?w+' ▶':'◀ '+w,x,171,12,'#fff','center',DARK,52) }
   for(const [at,blue,to,when] of play.items||[]) {
     const age=t-at; if(age<0) continue
     let x=W/2, y=-8+age/(play.fall||1.9)*122
     if(to!=null) { const q=clamp((t-when)/.45,0,1), sy=-8+(when-at)/(play.fall||1.9)*122; x=W/2+(to?W/2-62:62-W/2)*q; y=sy+(142-sy)*q-Math.sin(q*PI)*30; if(q>=1) { if(t-when<1) text(g,to===blue?'✓':tr('吃掉了'),x,130-(t-when)*16,to===blue?16:11,to===blue?'#3f8a5a':'#8a5a3a','center','#fff'); if(t-when>.5) continue } } else if(age>(play.fall||1.9)) { y=114+Math.min(40,(age-1.9)*70); g.globalAlpha=clamp(1-(age-1.9),0,1) }
-    const c=blue?'#4a86d0':'#e2563f'; oval(x,y,11,10.6,DARK); oval(x,y,9.8,9.4,c); oval(x-3,y-3.6,3.4,2.4,'#ffffffaa'); line(x,y-9,x+3,y-15,'#4f8f56',2.4); oval(x+6,y-14,4,2.2,'#7cc25a'); g.globalAlpha=1
+    stamp(g,props.fruit(!!blue),x,y); g.globalAlpha=1
   }
-  const arm=(play.items||[]).filter(q=>q[2]!=null).at(-1), lean=arm&&t-arm[3]<.35?(arm[2]?1:-1)*26:0; line(W/2-34,H,W/2-34+lean*.4,100,DARK,9); line(W/2-34,H,W/2-34+lean*.4,100,'#fff',6); oval(W/2-34+lean*.4,98,7,7,'#57b79c')
   // the number goes to the upper right: the claw's rod is in the middle at the bottom
   text(g,tr('分好 {good} / {total}', { good: play.good||0, total: play.total||18 }),W-10,20,12,'#2f5a62','right','#fff')
-  if(play.clap!=null&&t-play.clap<.8) { const q=t-play.clap; text(g,tr('击掌！'),W/2,74-q*18,17,GOLD,'center',DARK); heart(g,W/2-34,66-q*22,4,SEAT[0]); heart(g,W/2+34,66-q*22,4,SEAT[1]) }
-  if(play.seats.length>1) for(const i of play.seats) mon(g,state.players[i].lead,W/2+(i?62:-62),116,30,0,'Idle',state.players[i].shiny)
-  else mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)
+  if(play.clap!=null&&t-play.clap<.8) { const q=t-play.clap; text(g,tr('击掌！'),W/2,74-q*18,17,GOLD,'center',DARK); love(g,W/2-36,68-q*22,0); love(g,W/2+36,68-q*22,1) }
+  if(play.seats.length<2) mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)
 }
 function checkupCard(g,t,wall) {
-  const {rect,oval}=art, c=play.card; backdrop(g,'#e3f1ee','#d4e8e4'); rect(38,8,244,168,'#4f7f86'); rect(40,10,240,164,'#fffefa'); rect(40,10,240,22,'#57b79c'); text(g,tr('伙伴体检卡'),W/2,26,13,'#fff')
+  const {rect,oval}=art, c=play.card; back(g,scenes.clinic()); text(g,tr('伙伴体检卡'),W/2,26,13,'#fff')
   if(!c) { mon(g,play.form,W/2,130,72,0,'Idle',play.shiny); return }
   oval(88,112,34,9,'#cdeee6'); mon(g,play.form,88,116-Math.abs(Math.sin(wall*3))*3,62,0,'Idle',play.shiny); text(g,play.name,88,140,12,'#2f5a62')
   g.font='bold 10px system-ui'; const values=Math.max(166,146+Math.max(...c.rows.map(([a])=>g.measureText(a).width)))
   c.rows.forEach(([a,b],n)=>{ text(g,a,140,58+n*28,10,'#57a08c','left'); g.fillStyle='#2f4a52'; text(g,b,values,58+n*28,CJK.test(b)&&b.length>9?9:11,'#2f4a52','left',null,268-values); rect(140,64+n*28,128,1,'#d4e8e4') }); text(g,tr('医嘱：{advice}', { advice: c.advice }),W/2,166,11,'#c8553a','center',null,228)
 }
-function sheet(g,x,y,d) { const {rect}=art; rect(x-55,y-70,110,140,'#00000033'); rect(x-57,y-73,112,140,'#fffaf0'); rect(x-14,y-79,26,10,'#ffd36bcc'); doodle(art,g,x-1,y+32,d,1.7) }
-function sitting(g) { backdrop(g,'#e9d8b6','#dcc79c'); if(play.drawing) sheet(g,W/2,H/2,play.drawing) }
+function sheet(g,x,y,d) { stamp(g,props.paper(112,140),x,y); doodle(art,g,x-1,y+32,d,1.7) }
+function sitting(g) { back(g,scenes.parlour('art','#e6cf9f')); if(play.drawing) sheet(g,W/2,H/2,play.drawing) }
 const MARK={koi:tr('鱼'),ring:tr('圈'),drums:tr('鼓'),race:tr('跑'),ferris:tr('轮'),contest:tr('星'),photo:tr('照'),delivery:tr('送')}
 function card(g,t,wall) {
-  const {rect,oval}=art, own=new Set(state.scene.trip.town?.stamps||[]), all=index?.town?.stamps||[]
-  backdrop(g,'#c8553a','#bd4c33'); rect(14,8,292,168,DARK); rect(16,10,288,164,'#fff6e0'); rect(16,10,288,20,RED); text(g,tr('枫桥镇集章卡'),W/2,24,12,CREAM,'center',null,276)
-  all.forEach(([k,name],n)=>{ const x=54+(n%4)*71, y=57+Math.floor(n/4)*63; if(own.has(k)) { g.save(); g.translate(x,y); g.rotate((noise(n,3)-.5)*.5); oval(0,0,23,23,'#c23a34'); oval(0,0,20,20,'#fff2cf'); g.strokeStyle='#c23a34'; g.lineWidth=1.4; g.beginPath(); g.arc(0,0,17,0,7); g.stroke(); text(g,MARK[k]||tr('枫'),0,7,19,'#c23a34','center',null,30); g.restore() } else { g.setLineDash([4,4]); g.strokeStyle='#c9ab84'; g.lineWidth=1.6; g.beginPath(); g.arc(x,y,22,0,7); g.stroke(); g.setLineDash([]) } text(g,name,x,y+33,9,own.has(k)?'#8a2f26':'#a58f74','center',null,68) })
+  const own=new Set(state.scene.trip.town?.stamps||[]), all=index?.town?.stamps||[]
+  back(g,scenes.board()); text(g,tr('枫桥镇集章卡'),W/2,25,12,CREAM,'center',null,276)
+  all.forEach(([k,name],n)=>{ const x=54+(n%4)*71, y=57+Math.floor(n/4)*63; if(own.has(k)) { g.save(); g.translate(x,y); g.rotate((noise(n,3)-.5)*.5); stamp(g,scenes.ink(n),0,0); text(g,MARK[k]||tr('枫'),0,7,19,'#c23a34','center',null,30); g.restore() } else stamp(g,scenes.slot(),x,y); text(g,name,x,y+33,9,own.has(k)?'#8a2f26':'#a58f74','center',null,68) })
   text(g,tr('五个章：红叶头饰　八个章：一节写着你们名字的车厢'),W/2,169,8.4,'#8a5a3a','center',null,276)
 }
 // After the race, in the order of arrival; who is still out there stands behind.
 function finishers(g,t,wall) {
-  backdrop(g,'#7fbf7a','#74b370'); art.oval(W/2,150,146,20,'#c96a48')
+  back(g,scenes.meadow())
   const all=play.runners||[], order=[...(play.order||[]),...all.map((_,n)=>n).filter(n=>!play.order?.includes(n))]
   order.forEach((n,k)=>{
     const [form,name,s,shiny,,,,done]=all[n], x=46+k*76
     mon(g,form,x,152-(done!=null||s>=0?Math.abs(Math.sin(wall*5+k))*12:0),s>=0?50:40,0,'Idle',shiny)
     text(g,name,x,173,9,s>=0?SEAT[s]:CREAM,'center',DARK,72)
     if(done!=null) text(g,tr('{done} 秒', { done }),x,84,10,CREAM,'center',DARK)
-    if(done!=null&&k<3) { art.oval(x,64,10,10,DARK); art.oval(x,64,8.6,8.6,[GOLD,'#dfe6ea','#e0a068'][k]); text(g,String(k+1),x,68,11,DARK) }
+    if(done!=null&&k<3) { stamp(g,props.medal(k),x,64); text(g,String(k+1),x,69,11,DARK) }
   })
 }
 const SCENES={koi,ring,drums,ferris,contest,photo,sort,checkup:checkupCard,sitting,card,race:finishers}

@@ -56,6 +56,25 @@ class SharedPanel(unittest.TestCase):
             keys = [k for k, _ in play.bar(0)]
             self.assertEqual(('left', 'right'), (keys[0], keys[-1]), kind)
 
+    def test_the_worker_can_paint_every_picture_a_game_asks_for(self):
+        source = (WEB/'town_games.js').read_text()
+        asked = set(re.findall(r"\['(props|scenes)','(\w+)'", source))
+        used = set(re.findall(r"\b(props|scenes)\.(\w+)\(", source))
+        self.assertGreater(len(asked), 25)
+        # Light is a canvas gradient, made on the page. The others are painted on first use.
+        by_page = {('scenes', 'beam'), ('scenes', 'halo'), ('props', 'lampGlow'), ('props', 'salute')}
+        self.assertEqual(set(), used-asked-by_page)
+        script = f"""
+          import * as props from {json.dumps((WEB/'town_props.js').as_uri())}
+          import * as scenes from {json.dumps((WEB/'town_scenes.js').as_uri())}
+          const modules = {{props, scenes}}, args = {{bowl: ['back'], prize: ['cup'], hat: ['bow'], place: ['mill'], paper: [112, 140], parlour: ['art', '#e6cf9f'], skyView: ['day']}}
+          console.log(JSON.stringify({json.dumps(sorted(asked))}.filter(([from, name]) => {{
+            const {{image, ox, oy}} = modules[from][name](...(args[name] || [0, 1, 1]))
+            return !(image.data.length === image.width * image.height * 4 && image.data.some(v => v) && Number.isFinite(ox + oy))
+          }})))"""
+        out = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, check=True)
+        self.assertEqual([], json.loads(out.stdout))
+
     def test_every_push_counts_once_on_keys_and_stick(self):
         run = "(()=>{const s=inputState();return %s.map((r,n)=>{const p=sample(s,r,n*200);return [p.press.left,p.press.right].map(Number).join('')})})()"
         key = "((l,r)=>({x:r-l,y:0,held:{left:!!l,right:!!r}}))"
