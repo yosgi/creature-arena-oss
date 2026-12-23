@@ -816,6 +816,14 @@ msgid "买东西"
 msgstr "Buy something"
 
 #: web/field/nearby.js
+msgid "上楼"
+msgstr "Go up"
+
+#: web/field/nearby.js
+msgid "下楼"
+msgstr "Go down"
+
+#: web/field/nearby.js
 msgid "前面还在修路"
 msgstr "Road works ahead"
 
@@ -1927,6 +1935,10 @@ msgstr "Previous page"
 msgid "下一页"
 msgstr "Next page"
 
+#: web/rooms/sprout.js
+msgid "员工专用"
+msgstr "Staff only"
+
 #: web/shared-hand.js
 msgid "能量不足"
 msgstr "Not enough energy"
@@ -2332,24 +2344,8 @@ msgid "茶"
 msgstr "Tea"
 
 #: web/town_art.js
-msgid "糖果屋"
-msgstr "SWEETS"
-
-#: web/town_art.js
-msgid "观星台"
-msgstr "STARS"
-
-#: web/town_art.js
-msgid "玩具店"
-msgstr "TOYS"
-
-#: web/town_art.js
 msgid "枫桥"
 msgstr "MAPLE"
-
-#: web/town_art.js
-msgid "玻璃温室"
-msgstr "GREENHOUSE"
 
 #: web/town_art.js
 msgid "晨 芽 生 物"

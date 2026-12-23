@@ -64,10 +64,6 @@ msgid "一只小贝壳悄悄合上了。"
 msgstr "A little shell quietly closed itself."
 
 #: server/world/furniture.py
-msgid "渔网"
-msgstr "Fishing net"
-
-#: server/world/furniture.py
 msgid "网眼太大，小鱼都能从这儿溜走。"
 msgstr "The holes are so big that small fish can swim right out."
 
@@ -94,6 +90,10 @@ msgstr "Long table"
 #: server/world/furniture.py
 msgid "面粉里留着一个歪歪的小掌印。"
 msgstr "There's a crooked little handprint in the flour."
+
+#: server/world/furniture.py server/world/zones.py
+msgid "楼梯"
+msgstr "Stairs"
 
 #: server/world/furniture.py
 msgid "越往上，风声越响。"
@@ -244,6 +244,14 @@ msgid "两杯热可可，杯口都搭着一片枫叶饼干。"
 msgstr "Two cups of hot cocoa, each with a maple leaf biscuit on the rim."
 
 #: server/world/furniture.py
+msgid "旅行箱"
+msgstr "Suitcases"
+
+#: server/world/furniture.py
+msgid "箱子上贴满了枫叶。每来一次，就多一片。"
+msgstr "They are covered in maple leaves. One more for every visit."
+
+#: server/world/furniture.py
 msgid "便当柜台"
 msgstr "Lunch box counter"
 
@@ -294,6 +302,14 @@ msgstr "Waiting bench"
 #: server/world/furniture.py
 msgid "椅背做成了车厢的样子，坐上去就想晃腿。"
 msgstr "The back looks like a train car. Sit down and your legs start to swing."
+
+#: server/world/furniture.py
+msgid "行李堆"
+msgstr "Luggage"
+
+#: server/world/furniture.py
+msgid "大箱子驮着小箱子。最小的那只里，好像有人在打呼噜。"
+msgstr "Big cases carry the small ones. Something seems to be snoring in the smallest."
 
 #: server/world/furniture.py
 msgid "扳道杆"
@@ -660,6 +676,14 @@ msgid "小碟子上写着「一人一块」。旁边画着一只伸过来的小�
 msgstr "The little plate says “One each”. Next to that, someone has drawn a tiny paw reaching in."
 
 #: server/world/furniture.py
+msgid "面粉袋"
+msgstr "Flour Sack"
+
+#: server/world/furniture.py
+msgid "袋口没扎紧。一串白白的小脚印，从这儿一直走到试吃台。"
+msgstr "It isn't tied properly. A row of little white pawprints leads from here to the tasting table."
+
+#: server/world/furniture.py
 msgid "桌上摆着一盆小苗，叶子擦得发亮。"
 msgstr "There's a small plant on the desk. Its leaves have been polished."
 
@@ -678,6 +702,14 @@ msgstr "Sofa"
 #: server/world/furniture.py
 msgid "软得能把人整个吞进去。"
 msgstr "It's so soft it could swallow you whole."
+
+#: server/world/furniture.py
+msgid "七层楼，每一层都写得清清楚楚。最下面那一行写着：地下，请刷员工卡。"
+msgstr "Seven floors, all neatly listed. The bottom line says: Basement, staff card required."
+
+#: server/world/furniture.py
+msgid "一台很有礼貌的机器，拍照前会先鞠一躬。"
+msgstr "A very polite machine. It bows before it takes your picture."
 
 #: server/world/furniture.py
 msgid "圆台子一圈一圈地亮，踩上去有点痒。"
@@ -739,6 +771,681 @@ msgstr "There's an overtime sheet on the table. The back is covered in drawings 
 msgid "有人把番茄都挑到了盘子边上。"
 msgstr "Someone has pushed all the tomatoes to the edge of the plate."
 
+#: server/world/furniture.py
+msgid "茶叶柜"
+msgstr "Tea Drawers"
+
+#: server/world/furniture.py
+msgid "一格一种茶。最旧的那一格贴着「等客人来」。"
+msgstr "One tea in every drawer. The oldest is labelled “For when guests come”."
+
+#: server/world/furniture.py
+msgid "茶炉"
+msgstr "Tea Stove"
+
+#: server/world/furniture.py
+msgid "铁壶咕嘟咕嘟地响，像在跟谁聊天。"
+msgstr "The iron kettle bubbles away as if chatting with someone."
+
+#: server/world/furniture.py
+msgid "矮茶桌"
+msgstr "Low Tea Table"
+
+#: server/world/furniture.py
+msgid "桌面磨得发亮。四个坐垫，有一个比别的都扁。"
+msgstr "The top is polished by many hands. Of the four cushions, one is much flatter than the rest."
+
+#: server/world/furniture.py
+msgid "旧茶壶就放在它旁边。听说它刚摘下来，还有点舍不得。"
+msgstr "The old teapot sits right beside it. They say Psyduck only just took it off and misses it already."
+
+#: server/world/furniture.py
+msgid "小枫树"
+msgstr "Little Maple"
+
+#: server/world/furniture.py
+msgid "每年秋天掉七片叶子。茶爷爷都数过，还给它们起了名字。"
+msgstr "It drops seven leaves each autumn. Grandpa Tea counts them, and names them too."
+
+#: server/world/furniture.py
+msgid "红的是草莓，绿的是薄荷。透明的那罐，名字就叫「猜」。"
+msgstr "The red ones are strawberry, the green ones mint. The clear jar is simply called “Guess”."
+
+#: server/world/furniture.py
+msgid "转起来像在卷一朵云。"
+msgstr "It spins as if winding up a cloud."
+
+#: server/world/furniture.py
+msgid "拉糖台"
+msgstr "Candy Pulling Table"
+
+#: server/world/furniture.py
+msgid "糖拉成一条长长的彩带，挂在木钩上轻轻地晃。"
+msgstr "The candy is pulled into a long ribbon that sways gently on its wooden hook."
+
+#: server/world/furniture.py
+msgid "扭糖机"
+msgstr "Gumball Machine"
+
+#: server/world/furniture.py
+msgid "转一圈掉一颗。掉什么颜色，今天就是什么颜色的心情。"
+msgstr "One turn, one gumball. Whatever colour drops is your mood for today."
+
+#: server/world/furniture.py
+msgid "它枕着一袋棉花糖睡着了。它一呼气，袋子就鼓一点。"
+msgstr "It fell asleep on a sack of marshmallows. Every time it breathes out, the sack puffs up a bit."
+
+#: server/world/furniture.py
+msgid "分信格"
+msgstr "Pigeonholes"
+
+#: server/world/furniture.py
+msgid "每一格写着一户人家。糖饼婆婆那格总是塞满，全是谢谢她的。"
+msgstr "One for each family. Granny Sugarcake's is always stuffed with thank-you letters."
+
+#: server/world/furniture.py
+msgid "邮局柜台"
+msgstr "Post Counter"
+
+#: server/world/furniture.py
+msgid "一把小秤，一个铃，一碟给波波的零食。"
+msgstr "A small scale, a bell, and a dish of snacks for Pidgey."
+
+#: server/world/furniture.py
+msgid "写信台"
+msgstr "Writing Desk"
+
+#: server/world/furniture.py
+msgid "墨水、信纸、一盒邮票。桌角刻着"
+msgstr "Ink, paper and a box of stamps. Carved into the corner"
+
+#. said by 墨水、信纸、一盒邮票。桌角刻着
+#: server/world/furniture.py
+msgid "写不出来就画。"
+msgstr "If you can't write it, draw it."
+
+#: server/world/furniture.py
+msgid "它今天已经送了四十封信，还想再送一封。"
+msgstr "It has delivered forty letters today and would like to do one more."
+
+#: server/world/furniture.py
+msgid "邮袋"
+msgstr "Mail Sacks"
+
+#: server/world/furniture.py
+msgid "沉甸甸的。袋口别着一张条"
+msgstr "They're heavy. A tag on one of them says"
+
+#. said by 沉甸甸的。袋口别着一张条
+#: server/world/furniture.py
+msgid "轻放，里面有想念。"
+msgstr "Handle gently. Contains missing you."
+
+#: server/world/furniture.py
+msgid "花桶"
+msgstr "Flower Buckets"
+
+#: server/world/furniture.py
+msgid "刚剪下来的花挤在一起，像在抢着打招呼。"
+msgstr "The fresh-cut flowers crowd together, all trying to say hello first."
+
+#: server/world/furniture.py
+msgid "包花台"
+msgstr "Wrapping Counter"
+
+#: server/world/furniture.py
+msgid "丝带有十二种颜色。最短的那一截，刚好够系一根尾巴。"
+msgstr "Ribbons in twelve colours. The shortest piece is just right for one tail."
+
+#: server/world/furniture.py
+msgid "苗床"
+msgstr "Seedbed"
+
+#: server/world/furniture.py
+msgid "土是松的，有人刚给它们讲完故事。"
+msgstr "The soil is soft. Someone has just told the seedlings a story."
+
+#: server/world/furniture.py
+msgid "它一直以为自己也是一盆花。花婶没有告诉它。"
+msgstr "It has always believed it's a potted plant. Auntie Bloom hasn't told it."
+
+#: server/world/furniture.py
+msgid "仙人掌"
+msgstr "Cactus"
+
+#: server/world/furniture.py
+msgid "它开了一朵很小的花，开在没人看见的那一边。"
+msgstr "It has one tiny flower, on the side where nobody looks."
+
+#: server/world/furniture.py
+msgid "星盘"
+msgstr "Orrery"
+
+#: server/world/furniture.py
+msgid "铜球一圈一圈地转。最小的那颗跑得最急。"
+msgstr "Brass balls go round and round. The smallest is in the biggest hurry."
+
+#: server/world/furniture.py
+msgid "书堆"
+msgstr "Piles of Books"
+
+#: server/world/furniture.py
+msgid "看完的和没看完的分两堆，没看完的那堆总在长高。"
+msgstr "One pile read, one pile unread. The unread one keeps growing."
+
+#: server/world/furniture.py
+msgid "镜筒上系着一条围巾。它的主人说，铁也会冷。"
+msgstr "There's a scarf round the tube. Its owner says iron gets cold too."
+
+#: server/world/furniture.py
+msgid "它身上的圆环跟着月亮一起亮。有它在，屋里不用开灯。"
+msgstr "Its rings glow along with the moon. With Umbreon here, the room needs no lamp."
+
+#: server/world/furniture.py
+msgid "小床"
+msgstr "Day Bed"
+
+#: server/world/furniture.py
+msgid "白天睡觉用的。枕头上绣着一个太阳。"
+msgstr "For sleeping while the sun is up. There's a sun on the pillow."
+
+#: server/world/furniture.py
+msgid "八双鞋，十二只袜子，没有一对能凑齐。"
+msgstr "Eight pairs of shoes and twelve socks. No two of the socks match."
+
+#: server/world/furniture.py
+msgid "扶手被滑得亮亮的。楼上有人在练笛子，练到一半自己先笑了。"
+msgstr "The banister is shiny from sliding. Upstairs someone practises the flute, and laughs halfway through."
+
+#: server/world/furniture.py
+msgid "洗衣机"
+msgstr "Washing Machine"
+
+#: server/world/furniture.py
+msgid "转呀转。一只袜子贴着玻璃，像在看海。"
+msgstr "Round and round. One sock presses against the glass as if looking at the sea."
+
+#: server/world/furniture.py
+msgid "公共沙发"
+msgstr "Shared Sofa"
+
+#: server/world/furniture.py
+msgid "谁坐都行。中间那块是卡蒂狗的。"
+msgstr "Anyone may sit here. The middle is Growlithe's."
+
+#: server/world/furniture.py
+msgid "它守着一只拖鞋。主人说拖鞋是自己的，它觉得还可以商量。"
+msgstr "It guards a slipper. The owner says it's his. Growlithe thinks that's open to discussion."
+
+#: server/world/furniture.py
+msgid "竹篾架"
+msgstr "Bamboo Rack"
+
+#: server/world/furniture.py
+msgid "竹条削得细细的，弯成圈，一声都不响。"
+msgstr "Thin strips of bamboo, bent into rings without a sound."
+
+#: server/world/furniture.py
+msgid "颜料架"
+msgstr "Paint Shelf"
+
+#: server/world/furniture.py
+msgid "红色用得最快。金色那瓶舍不得，只点灯笼的眼睛。"
+msgstr "Red runs out first. The gold is too precious, so it's only for the lanterns' eyes."
+
+#: server/world/furniture.py
+msgid "糊灯笼的桌子"
+msgstr "Lantern Table"
+
+#: server/world/furniture.py
+msgid "糊到一半的灯笼，像一只刚睡醒的小胖鸟。"
+msgstr "A half-finished lantern. It looks like a fat little bird that has just woken up."
+
+#: server/world/furniture.py
+msgid "它负责点灯，也负责偷吃糨糊。"
+msgstr "It's in charge of lighting lanterns, and of stealing the paste."
+
+#: server/world/furniture.py
+msgid "纸卷"
+msgstr "Paper Rolls"
+
+#: server/world/furniture.py
+msgid "红纸、黄纸，还有一卷写满了愿望，正等着糊上去。"
+msgstr "Red paper, yellow paper, and one roll full of wishes, waiting to be put on a lantern."
+
+#: server/world/furniture.py
+msgid "大齿轮"
+msgstr "Big Gears"
+
+#: server/world/furniture.py
+msgid "一个咬着一个，慢慢地转。全镇的三点钟就是从这儿来的。"
+msgstr "Each holds on to the next, turning slowly. This is where the town's three o'clock comes from."
+
+#: server/world/furniture.py
+msgid "钟摆"
+msgstr "Pendulum"
+
+#: server/world/furniture.py
+msgid "一左，一右。看久了，自己也跟着点头。"
+msgstr "Left, right. Watch it for long enough, and you start nodding too."
+
+#: server/world/furniture.py
+msgid "小钟台"
+msgstr "Clock Bench"
+
+#: server/world/furniture.py
+msgid "等着修的小钟排成一队。每一只都说自己最准。"
+msgstr "Little clocks waiting to be mended. Every one says it's the right one."
+
+#: server/world/furniture.py
+msgid "它用尾巴帮忙拧螺丝。拧得很好，就是不肯还扳手。"
+msgstr "It helps with the screws, using its tail. It's very good at it. It just won't give the spanner back."
+
+#: server/world/furniture.py
+msgid "玩具架"
+msgstr "Toy Shelf"
+
+#: server/world/furniture.py
+msgid "每个玩具的脚底都写着做好的那一天，像生日。"
+msgstr "Under each toy's foot is the day it was made, like a birthday."
+
+#: server/world/furniture.py
+msgid "积木城堡"
+msgstr "Block Castle"
+
+#: server/world/furniture.py
+msgid "城门开着。门口的小牌子写着"
+msgstr "The gate is open. The little sign beside it says"
+
+#. said by 城门开着。门口的小牌子写着
+#: server/world/furniture.py
+msgid "怪兽也请进。"
+msgstr "Monsters welcome too."
+
+#: server/world/furniture.py
+msgid "火车台"
+msgstr "Train Table"
+
+#: server/world/furniture.py
+msgid "小火车绕着皮丘跑。皮丘以为是自己在拉它。"
+msgstr "The little train runs round Pichu. Pichu thinks it's pulling the train."
+
+#: server/world/furniture.py
+msgid "木马"
+msgstr "Rocking Horse"
+
+#: server/world/furniture.py
+msgid "一边的耳朵被摸得发亮。"
+msgstr "One ear is shiny from being stroked."
+
+#: server/world/furniture.py
+msgid "最上面一层不是工具，是一排备用的纽扣眼睛。"
+msgstr "There are no tools in the top tray, just a row of spare button eyes."
+
+#: server/world/furniture.py
+msgid "包裹架"
+msgstr "Parcel Shelf"
+
+#: server/world/furniture.py
+msgid "大的在下，小的在上，会响的单独放。"
+msgstr "Big ones at the bottom, small ones on top, and those that make noises on their own."
+
+#: server/world/furniture.py
+msgid "传送带"
+msgstr "Conveyor Belt"
+
+#: server/world/furniture.py
+msgid "哐当，哐当。包裹们排着队去旅行。"
+msgstr "Clunk, clunk. The parcels line up to go travelling."
+
+#: server/world/furniture.py
+msgid "打包台"
+msgstr "Packing Table"
+
+#: server/world/furniture.py
+msgid "胶带撕到一半，粘住了一根橘色的羽毛。"
+msgstr "Someone stopped halfway through the tape. An orange feather is stuck to it."
+
+#: server/world/furniture.py
+msgid "充电座"
+msgstr "Charging Stand"
+
+#: server/world/furniture.py
+msgid "小机器人在充电。屏幕上写着"
+msgstr "A little robot is charging. Its screen says"
+
+#. said by 小机器人在充电。屏幕上写着
+#: server/world/furniture.py
+msgid "梦见送货。"
+msgstr "Dreaming of deliveries."
+
+#: server/world/furniture.py
+msgid "它一只手能举三个包裹。另一只手用来跟人打招呼。"
+msgstr "It can lift three parcels with one hand. The other is for waving."
+
+#: server/world/furniture.py
+msgid "香草台"
+msgstr "Herb Bench"
+
+#: server/world/furniture.py
+msgid "薄荷、罗勒，还有一盆只写着「好闻」。"
+msgstr "Mint, basil, and a pot that only says “smells nice”."
+
+#: server/world/furniture.py
+msgid "番茄架"
+msgstr "Tomato Trellis"
+
+#: server/world/furniture.py
+msgid "最红的那颗留着，绑了一根红线"
+msgstr "The reddest one is left on, with a red thread round it"
+
+#. said by 最红的那颗留着，绑了一根红线
+#: server/world/furniture.py
+msgid "给送水的人。"
+msgstr "For whoever brings the water."
+
+#: server/world/furniture.py
+msgid "睡莲池"
+msgstr "Lily Pond"
+
+#: server/world/furniture.py
+msgid "小鱼躲在叶子底下，以为谁也看不见。"
+msgstr "A little fish hides under a leaf and thinks nobody can see it."
+
+#: server/world/furniture.py
+msgid "它把自己种在花盆里，只露出叶子。一浇水就忍不住笑。"
+msgstr "It planted itself in a pot with only its leaves showing. When it's watered, it can't help giggling."
+
+#: server/world/furniture.py
+msgid "大叶子"
+msgstr "Big Leaves"
+
+#: server/world/furniture.py
+msgid "下雨的时候，两个人可以一起躲在下面。"
+msgstr "When it rains, there's room for two underneath."
+
+#: server/world/furniture.py
+msgid "大灶"
+msgstr "Big Stove"
+
+#: server/world/furniture.py
+msgid "锅比人还大。汤一开，半个村子都往这边走。"
+msgstr "The pot is bigger than a person. When the soup boils, half the village comes this way."
+
+#: server/world/furniture.py
+msgid "碗柜"
+msgstr "Dish Cupboard"
+
+#: server/world/furniture.py
+msgid "补过的碗摆在最前面。金色的裂缝像一条小河。"
+msgstr "The mended bowls stand at the front. Their golden cracks look like little rivers."
+
+#: server/world/furniture.py
+msgid "长饭桌"
+msgstr "Long Table"
+
+#: server/world/furniture.py
+msgid "八个碗，八个都不一样。椅子也是。"
+msgstr "Eight bowls, all different. So are the chairs."
+
+#: server/world/furniture.py
+msgid "鱼干架"
+msgstr "Fish Rack"
+
+#: server/world/furniture.py
+msgid "翻一翻，再晒半天。最边上那条少了一口。"
+msgstr "Turn them over and give them another half a day. The one at the end has a bite missing."
+
+#: server/world/furniture.py
+msgid "它负责洗碗。泡泡多得看不见碗，也看不见它。"
+msgstr "It does the dishes. There's so much foam that you can't see the dishes, or Marill."
+
+#: server/world/furniture.py
+msgid "织网架"
+msgstr "Net Frame"
+
+#: server/world/furniture.py
+msgid "梭子穿过来，穿过去。破的地方会留一个小小的结。"
+msgstr "The shuttle goes over and under. Where it was torn, a small knot stays."
+
+#: server/world/furniture.py
+msgid "麻绳"
+msgstr "Hemp Rope"
+
+#: server/world/furniture.py
+msgid "一卷一卷，晒过太阳，闻起来暖暖的。"
+msgstr "Coil upon coil. It has been in the sun and smells warm."
+
+#: server/world/furniture.py
+msgid "摇椅"
+msgstr "Rocking Chair"
+
+#: server/world/furniture.py
+msgid "椅背上搭着一条毯子，是用旧渔网改的。"
+msgstr "The blanket over its back used to be a fishing net."
+
+#: server/world/furniture.py
+msgid "它负责剪线头。太认真了，把桌布也剪了。"
+msgstr "It's in charge of snipping threads. It takes the job so seriously that it snipped the tablecloth too."
+
+#: server/world/furniture.py
+msgid "床头挂着一串浮标，翻个身就轻轻地响。"
+msgstr "A string of floats hangs over the bed and rattles softly when you turn over."
+
+#: server/world/furniture.py
+msgid "新木床"
+msgstr "New Bed"
+
+#: server/world/furniture.py
+msgid "木头还是香的。被子是四家人一家送了一块拼起来的。"
+msgstr "The wood still smells fresh. Four families each gave a piece of the quilt."
+
+#: server/world/furniture.py
+msgid "摇篮"
+msgstr "Cradle"
+
+#: server/world/furniture.py
+msgid "还空着。阿桥说，先做好，总会用上的。"
+msgstr "Still empty. Build it first, says Qiao, and somebody will need it."
+
+#: server/world/furniture.py
+msgid "礼物桌"
+msgstr "Gift Table"
+
+#: server/world/furniture.py
+msgid "全村送来的：三只锅，两条鱼，一张会吱呀叫的椅子。"
+msgstr "From the whole village: three pots, two fish and a chair that creaks."
+
+#: server/world/furniture.py
+msgid "它竖着尾巴站得笔直，在帮忙看房梁歪不歪。"
+msgstr "Standing tall on its tail, it checks whether the beams are straight."
+
+#: server/world/furniture.py
+msgid "刨花堆"
+msgstr "Wood Shavings"
+
+#: server/world/furniture.py
+msgid "卷卷的，软软的。有谁刚在里面打过滚。"
+msgstr "Curly and soft. Someone has just been rolling in them."
+
+#: server/world/furniture.py
+msgid "水盆"
+msgstr "Water Tub"
+
+#: server/world/furniture.py
+msgid "太阳珊瑚在里面晒太阳，时不时朝人喷一点水。"
+msgstr "Corsola is sunbathing in it, and squirts a little water at people now and then."
+
+#: server/world/furniture.py server/world/map_detail.py
+msgid "吊床"
+msgstr "Hammock"
+
+#: server/world/furniture.py
+msgid "躺上去能听见两种浪声：外面的，和贝壳里的。"
+msgstr "Lie down here and you hear two seas: the one outside and the one in the shells."
+
+#: server/world/furniture.py
+msgid "漂流瓶"
+msgstr "Message Bottles"
+
+#: server/world/furniture.py
+msgid "五个瓶子，五封信。最新的那封写着"
+msgstr "Five bottles, five letters. The newest says"
+
+#. said by 五个瓶子，五封信。最新的那封写着
+#: server/world/furniture.py
+msgid "谢谢你们。"
+msgstr "Thank you."
+
+#: server/world/furniture.py
+msgid "沙盘"
+msgstr "Sand Table"
+
+#: server/world/furniture.py
+msgid "用沙子堆的小村子，五间屋子都修好了。"
+msgstr "A small village made of sand. All five of its houses are mended."
+
+#: server/world/furniture.py
+msgid "灯罩擦得很亮。窗外就是湾口。"
+msgstr "The glass is polished bright. Outside the window lies the mouth of the bay."
+
+#: server/world/furniture.py
+msgid "船模"
+msgstr "Model Ship"
+
+#: server/world/furniture.py
+msgid "船帆是一块旧手帕，角上绣着一尾小红鱼。"
+msgstr "The sail is an old handkerchief with a little red fish sewn in the corner."
+
+#: server/world/furniture.py
+msgid "上面坐着一壶水，给晚回来的人。"
+msgstr "A kettle is on, for whoever comes back late."
+
+#: server/world/furniture.py
+msgid "海图桌"
+msgstr "Chart Table"
+
+#: server/world/furniture.py
+msgid "海图上，栈桥旁边画了一条很大的龙，还画了笑脸。"
+msgstr "On the chart, somebody has drawn a very big dragon by the pier, and given it a smile."
+
+#: server/world/furniture.py
+msgid "它住在大水缸里。灯一亮，它也跟着亮。"
+msgstr "It lives in the big water tank. When the lamp lights up, so does Chinchou."
+
+#: server/world/furniture.py
+msgid "未来镜"
+msgstr "Mirror of Tomorrow"
+
+#: server/world/furniture.py
+msgid "一面很大的镜子，镜子里没有现在的你。"
+msgstr "A very big mirror. The you of today isn't in it."
+
+#: server/world/furniture.py
+msgid "成长台"
+msgstr "Growth Display"
+
+#: server/world/furniture.py
+msgid "蛋、小小的、大大的。台子之间写着「一夜」「一夜」。"
+msgstr "An egg, a little one, a big one. Between the stands it says “one night” and “one night”."
+
+#: server/world/furniture.py
+msgid "营养膏塔"
+msgstr "Tower of Tubes"
+
+#: server/world/furniture.py
+msgid "摞得比人还高。每一管都写着：早一点长大。"
+msgstr "Stacked higher than a person. Every tube says: Grow up sooner."
+
+#: server/world/furniture.py
+msgid "参观长椅"
+msgstr "Visitors' Bench"
+
+#: server/world/furniture.py
+msgid "椅垫还是新的。大家看完就走，很少有人坐。"
+msgstr "The cushion is as good as new. People look and leave. Hardly anyone sits down."
+
+#: server/world/furniture.py
+msgid "大档案柜"
+msgstr "Wall of Drawers"
+
+#: server/world/furniture.py
+msgid "一格挨一格，全是号码。最上面一排要踩梯子。"
+msgstr "Drawer after drawer, nothing but numbers. You need the ladder for the top row."
+
+#: server/world/furniture.py
+msgid "值班桌"
+msgstr "Night Desk"
+
+#: server/world/furniture.py
+msgid "台灯、热茶、一本翻旧了的值班册。"
+msgstr "A desk lamp, hot tea, and a night book worn from turning pages."
+
+#: server/world/furniture.py
+msgid "一个转盘，四种图案。柜门上贴着"
+msgstr "One dial, four signs. A note on the door says"
+
+#. said by 一个转盘，四种图案。柜门上贴着
+#: server/world/furniture.py
+msgid "来信，已归档。"
+msgstr "Letters received. Filed."
+
+#: server/world/furniture.py
+msgid "它会嗡嗡地唱歌，只会一句。"
+msgstr "It hums a song, but it only knows one line."
+
+#: server/world/furniture.py
+msgid "矮档案架"
+msgstr "Low Shelves"
+
+#: server/world/furniture.py
+msgid "有一格放着三颗糖和一条小毯子，标着「夜班」。"
+msgstr "One shelf holds three sweets and a small blanket. It's labelled “Night shift”."
+
+#: server/world/furniture.py
+msgid "打包箱"
+msgstr "Packed Boxes"
+
+#: server/world/furniture.py
+msgid "「十年前的旧档案，请勿打开。」胶带是新的。"
+msgstr "“Old files, ten years ago. Do not open.” The tape is new."
+
+#: server/world/furniture.py
+msgid "矮矮的一棵，枝条朝各个方向长，很自在。"
+msgstr "A short little tree. Its branches grow whichever way they please."
+
+#: server/world/furniture.py
+msgid "屋顶小屋"
+msgstr "Roof Cabin"
+
+#: server/world/furniture.py
+msgid "灯亮着，没有人应门。窗台上两只杯子，一只落了灰。"
+msgstr "The light is on, but nobody answers. Two cups stand on the windowsill. One is dusty."
+
+#: server/world/furniture.py
+msgid "花箱"
+msgstr "Flower Boxes"
+
+#: server/world/furniture.py
+msgid "野花和杂草住在一起，谁也没赶谁。"
+msgstr "Wild flowers and weeds live together. Nobody has chased anybody out."
+
+#: server/world/furniture.py
+msgid "长椅"
+msgstr "Bench"
+
+#: server/world/furniture.py
+msgid "椅背上有一道一道的小刻痕，最低的只到膝盖。"
+msgstr "There are small notches in the back of the bench. The lowest is only knee-high."
+
+#: server/world/furniture.py
+msgid "水桶架"
+msgstr "Rain Barrels"
+
+#: server/world/furniture.py
+msgid "接雨水用的。叮，咚，叮。"
+msgstr "For catching rain. Plink, plonk, plink."
+
 #: server/world/gym_plans.py
 msgid "潮位钟"
 msgstr "Tide clock"
@@ -786,10 +1493,6 @@ msgstr "Lie down"
 #: server/world/map_detail.py
 msgid "沙滩躺椅"
 msgstr "Beach chair"
-
-#: server/world/map_detail.py
-msgid "吊床"
-msgstr "Hammock"
 
 #: server/world/map_detail.py
 msgid "爬上去"
@@ -864,10 +1567,6 @@ msgid "石堆"
 msgstr "Stone pile"
 
 #: server/world/map_detail.py
-msgid "看一看"
-msgstr "Look"
-
-#: server/world/map_detail.py
 msgid "守夜石灯"
 msgstr "Night-watch lantern"
 
@@ -930,10 +1629,6 @@ msgstr "Skylight bench"
 #: server/world/map_detail.py
 msgid "花边长椅"
 msgstr "Bench by the flowers"
-
-#: server/world/map_detail.py
-msgid "望远镜"
-msgstr "Telescope"
 
 #: server/world/map_detail.py
 msgid "湖边长椅"
@@ -1576,6 +2271,218 @@ msgstr "Today's menu"
 #: server/world/zones.py
 msgid "番茄炖饭、蘑菇浓汤、布丁（每人限一个，伙伴也算人）。"
 msgstr "Tomato risotto, creamy mushroom soup, pudding (one per guest, and Pokémon are guests too)."
+
+#: server/world/zones.py
+msgid "挂画"
+msgstr "Hanging Picture"
+
+#: server/world/zones.py
+msgid "画上是两只杯子。旁边写着"
+msgstr "A picture of two cups. Beside them it says"
+
+#. said by 画上是两只杯子。旁边写着
+#: server/world/zones.py
+msgid "一只会凉得很快。"
+msgstr "One alone soon gets cold."
+
+#: server/world/zones.py
+msgid "糖果时刻表"
+msgstr "Candy Timetable"
+
+#: server/world/zones.py
+msgid "三点：熬糖。四点：拉糖。五点：谁也别进来，我在试吃。"
+msgstr "Three o'clock: boil. Four o'clock: pull. Five o'clock: keep out, I'm tasting."
+
+#: server/world/zones.py
+msgid "邮票墙"
+msgstr "Wall of Stamps"
+
+#: server/world/zones.py
+msgid "每一张都是手画的。最贵的那张画着一片云，面值写着「看心情」。"
+msgstr "Every one is drawn by hand. The most valuable shows a cloud. Its price is “depends on my mood”."
+
+#: server/world/zones.py
+msgid "花语小黑板"
+msgstr "Language of Flowers"
+
+#: server/world/zones.py
+msgid "向日葵：你好呀。铃兰：回来啦。仙人掌：抱是可以抱，轻一点。"
+msgstr "Sunflower: hello there. Lily of the valley: welcome back. Cactus: you may hug me, but gently."
+
+#: server/world/zones.py
+msgid "星图"
+msgstr "Star Chart"
+
+#: server/world/zones.py
+msgid "有几颗星星是用铅笔添上去的，旁边写着"
+msgstr "A few stars were added in pencil. Beside them it says"
+
+#. said by 有几颗星星是用铅笔添上去的，旁边写着
+#: server/world/zones.py
+msgid "今晚应该会来。"
+msgstr "Should be here tonight."
+
+#: server/world/zones.py
+msgid "枫桥公寓"
+msgstr "Maple Bridge Flats"
+
+#: server/world/zones.py
+msgid "信箱"
+msgstr "Mailboxes"
+
+#: server/world/zones.py
+msgid "一格一户。203 的信箱里没有信，只有一只袜子和一张纸条"
+msgstr "One for each flat. There's no letter in 203, only a sock and a note"
+
+#. said by 一格一户。203 的信箱里没有信，只有一只袜子和一张纸条
+#: server/world/zones.py
+msgid "楼下捡的。"
+msgstr "Found downstairs."
+
+#: server/world/zones.py
+msgid "灯笼图样"
+msgstr "Lantern Patterns"
+
+#: server/world/zones.py
+msgid "一百种花样画了九十九种。最后一格写着"
+msgstr "Ninety-nine of a hundred patterns are drawn. In the last space it says"
+
+#. said by 一百种花样画了九十九种。最后一格写着
+#: server/world/zones.py
+msgid "留给你们画。"
+msgstr "This one is for you to draw."
+
+#: server/world/zones.py
+msgid "钟楼"
+msgstr "Clock Tower"
+
+#: server/world/zones.py
+msgid "上弦记录"
+msgstr "Winding Log"
+
+#: server/world/zones.py
+msgid "每天早上一个勾，画了整整三本。只有一天写着"
+msgstr "One tick every morning, for three whole books. Only one day says"
+
+#. said by 每天早上一个勾，画了整整三本。只有一天写着
+#: server/world/zones.py
+msgid "睡过了。全镇也睡过了。"
+msgstr "Overslept. So did the whole town."
+
+#: server/world/zones.py
+msgid "修理单"
+msgstr "Repair Slip"
+
+#: server/world/zones.py
+msgid "小鼓手，敲不响。已修好。附注：只是想让人再抱抱它。"
+msgstr "Little drummer, won't drum. Fixed. Note: it only wanted another hug."
+
+#: server/world/zones.py
+msgid "送货地图"
+msgstr "Delivery Map"
+
+#: server/world/zones.py
+msgid "图钉扎满了整个镇子，每一条线都绕过了糖饼摊。旁边写着"
+msgstr "Pins all over town, and every route goes past the sugar cake stall. Beside it is written"
+
+#. said by 图钉扎满了整个镇子，每一条线都绕过了糖饼摊。旁边写着
+#: server/world/zones.py
+msgid "顺路，不算偷懒。"
+msgstr "It's on the way. That's not slacking."
+
+#: server/world/zones.py
+msgid "植物名牌"
+msgstr "Plant Labels"
+
+#: server/world/zones.py
+msgid "「请勿触摸。」下面被人添了一行：「请多说话，它们爱听。」"
+msgstr "“Please do not touch.” Someone has added below: “Please talk to them. They like it.”"
+
+#: server/world/zones.py
+msgid "菜谱"
+msgstr "Recipe"
+
+#: server/world/zones.py
+msgid "鱼汤：水要多，姜要多，碗也要多。来的人总比说好的多。"
+msgstr "Fish soup: plenty of water, plenty of ginger, plenty of bowls. More people always come than said they would."
+
+#: server/world/zones.py
+msgid "渔网样子"
+msgstr "Net Samples"
+
+#: server/world/zones.py
+msgid "每一种结都打了一个小样，最后一个打成了蝴蝶结。"
+msgstr "A sample of every knot. The last one is tied as a bow."
+
+#: server/world/zones.py
+msgid "新房梁"
+msgstr "New Beam"
+
+#: server/world/zones.py
+msgid "房梁上刻着全村人的名字。最下面还空着一块，是留给你们的。"
+msgstr "The names of the whole village are carved into the beam. There's a space at the bottom, and it's for you."
+
+#: server/world/zones.py
+msgid "贝壳收藏"
+msgstr "Shell Collection"
+
+#: server/world/zones.py
+msgid "按声音排的：叮、咚、呼噜噜。"
+msgstr "Sorted by sound: ting, bong and brrrumm."
+
+#: server/world/zones.py
+msgid "老照片"
+msgstr "Old Photo"
+
+#: server/world/zones.py
+msgid "一条小船，船边探出一个很大的脑袋。背面写着"
+msgstr "A small boat, with a very big head looking over its side. On the back it says"
+
+#. said by 一条小船，船边探出一个很大的脑袋。背面写着
+#: server/world/zones.py
+msgid "又帮我们推船，谢谢你。"
+msgstr "Pushed our boat again. Thank you."
+
+#: server/world/zones.py
+msgid "五楼展示厅"
+msgstr "Fifth Floor: Showroom"
+
+#: server/world/zones.py
+msgid "留言墙"
+msgstr "Wall of Wishes"
+
+#: server/world/zones.py
+msgid "「长大以后想当什么？」下面贴满了小纸条。最底下那张写得歪歪扭扭：「想当现在的我。」"
+msgstr "“What do you want to be when you grow up?” Notes everywhere. The lowest, in wobbly letters, says: “I want to be me, like now.”"
+
+#: server/world/zones.py
+msgid "六楼档案室"
+msgstr "Sixth Floor: Archive"
+
+#: server/world/zones.py
+msgid "编号表"
+msgstr "Table of Numbers"
+
+#: server/world/zones.py
+msgid "一位伙伴一个号码。名字那一栏全空着，只有 0417 旁边，有人用铅笔写了「小圆」。"
+msgstr "One number for each partner. The name column is empty, except beside 0417. There, someone has pencilled in “Dumpling”."
+
+#: server/world/zones.py
+msgid "七楼屋顶花园"
+msgstr "Seventh Floor: Roof Garden"
+
+#: server/world/zones.py
+msgid "风向标"
+msgstr "Weather Vane"
+
+#: server/world/zones.py
+msgid "箭头指着湖的方向。底座上刻着一行小字"
+msgstr "The arrow points towards the lake. In small letters on its base it says"
+
+#. said by 箭头指着湖的方向。底座上刻着一行小字
+#: server/world/zones.py
+msgid "顺着风，就能找到这里。"
+msgstr "Follow the wind and you'll find this place."
 
 #: server/world/zones.py
 msgid "松针坡"
