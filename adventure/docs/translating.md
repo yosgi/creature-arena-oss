@@ -1,5 +1,7 @@
 # Writing and translating the texts of the adventure
 
+<!-- not in the repository: adventure/i18n/fr/ -->
+
 The story is written in Chinese and shown in every language that has a catalogue. Each player
 chooses a language on the title page or in the settings, and two friends in one room can use
 different ones.

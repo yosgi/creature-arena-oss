@@ -356,7 +356,7 @@ msgstr ""
 
 #: server/stories/chapter4.py
 msgid "雾见"
-msgstr "Misty"
+msgstr "Vesper"
 
 #. said by 雾见
 #: server/stories/chapter4.py
