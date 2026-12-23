@@ -35,7 +35,7 @@
 
 {% macro episode_card(episode) %}
 <a class="episode" href="{{ link('story/' ~ episode.id ~ '/') }}">
-  <img class="pixel frame" src="{{ file('static/places/' ~ episode.id ~ '.webp') }}" width="844" height="474" loading="lazy" alt="">
+  <img class="pixel frame" src="{{ place(episode.id) }}" width="844" height="474" loading="lazy" alt="">
   <span class="where">{{ ui('story.episode', n=episode.number) }} · {{ episode.place }}</span>
   <strong>{{ episode.title }}</strong>
   <span class="hint">{{ episode.hint }}</span>

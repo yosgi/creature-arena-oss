@@ -15,6 +15,7 @@ Creature Arena 是一个由粉丝一起搭建的世界。剧情就像一部很�
 | 把宝可梦和技能做进游戏 | 写一个数据文件，见[添加宝可梦](docs/adding_creatures.md)（英文） | 一点点 |
 | 画画、作曲 | 附在投稿里，或提交 pull request | 不用 |
 | 把一集剧情做进游戏 | 写一个 Python 模块，见[编写剧情](adventure/docs/episodes.md)（英文） | 需要一些 |
+| 给网站写一篇更新，或改进网站 | 写两个 Markdown 文件，或改页面：[网站说明](site/README.md)（英文） | 不需要或一些 |
 | 改进游戏本身 | 先读[代码规范](docs/code_style.md)（英文），再提交 pull request | 需要 |
 
 表单可以用中文填写。如果你的点子被选中、由别人来制作，也会署上你的名字。

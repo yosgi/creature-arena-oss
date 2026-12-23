@@ -74,7 +74,8 @@ One adventure room is a shared open world for one or two players.
   walking, wild partners, catching, signposts and so on. Clients request actions; they never send
   positions or claim a catch.
 - `adventure/server/stories/` has one module per story, listed in `registry.py`. Shared code asks the
-  registry and never names a story.
+  registry, except for [a few older rules](../adventure/docs/episodes.md#what-the-interface-does-not-cover)
+  that it calls directly.
 - `adventure/web/` draws the world on a canvas. `game.js` connects to the server, `world.js` draws the
   map, `field.js` handles the field interface.
 
