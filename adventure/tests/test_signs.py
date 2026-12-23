@@ -274,17 +274,18 @@ if __name__ == '__main__':
 
 class NoGoalArrow(unittest.TestCase):
     """Quest hints are only in the journal; the arrow at the edge of the screen only points at a
-    human friend who is out of view.
+    human friend who is out of view, or at the finish of a race the two agreed on.
     """
 
     def test_field_draws_no_edge_arrow_to_the_goal(self):
         src = ''.join(p.read_text(encoding='utf-8') for p in [Path(__file__).resolve().parents[1] / 'web/field.js', *(Path(__file__).resolve().parents[1] / 'web/field').glob('*.js')])
         # The picture with the arrow to the friend is in world.js. Check both files: there is one
-        # arrow, and it only points at the friend.
+        # arrow to the friend, and one to the finish of a race.
         world = ''.join(p.read_text(encoding='utf-8') for p in [Path(__file__).resolve().parents[1] / 'web/world.js', *(Path(__file__).resolve().parents[1] / 'web/world').glob('*.js')])
         calls = [line for line in (src + world).splitlines() if 'edgeArrow(' in line and 'import' not in line]
-        self.assertEqual(1, len(calls), calls)
-        self.assertIn('队友', calls[0])
+        self.assertEqual(2, len(calls), calls)
+        for name in ('队友', '终点'):
+            self.assertEqual(1, sum(name in line for line in calls), name)
         for text in (src, world):
             self.assertNotIn('goalBadge(', text)
             self.assertNotIn('goalMarker', text)
