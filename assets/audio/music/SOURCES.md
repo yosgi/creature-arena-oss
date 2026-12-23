@@ -2,7 +2,10 @@
 
 The three long tracks were copied from the owner's other game, Evo Expedition,
 with the owner's explicit permission for this game.
-They are owner-provided AI-generated audio made with Suno, not third-party stock music.
+The owner states that they made them with Suno on a paid plan. Suno grants commercial
+use rights for songs made while subscribed to a paid plan:
+https://help.suno.com/en/articles/2416769
+They ship as part of this game and are not licensed for separate reuse.
 Embedded tags were removed from the files; the audio data is unchanged.
 
 | Local file | Evo Expedition source | Use |
