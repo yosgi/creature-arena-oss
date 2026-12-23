@@ -13,6 +13,8 @@ extends RefCounted
 #   immune_types (units with one of these types cannot receive it, e.g. leech seed on grass).
 # The older keys attack_mult / defense_mult / speed_mult / damage_taken_mult / heal_pct_per_second /
 # damage_pct_per_second still work.
+const UnitRotation := preload("res://scripts/battle/unit_rotation.gd")
+const SignatureMoves := preload("res://scripts/battle/signature_moves.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 
 const TIME_EPSILON := 0.000001
@@ -228,7 +230,7 @@ static func apply_status(sim, u, status_id: String, duration: float, source_id: 
 			return false
 		# A refresh may lengthen the time but never shorten it.
 		u.statuses[status_id] = maxf(dur, float(u.statuses[status_id]))
-		u.status_sources[status_id] = _status_source(sim, src, source_id, move_id)
+		u.status_sources[status_id] = _status_source(src, source_id, move_id)
 		if refresh == "add_stack" and n < max_stacks:
 			u.status_stacks[status_id] = n + 1
 			sim._emit("status_stacks_changed", {"unit_id": u.id, "side": u.side, "status": status_id, "stacks": n + 1,
@@ -241,7 +243,7 @@ static func apply_status(sim, u, status_id: String, duration: float, source_id: 
 		return true
 	u.statuses[status_id] = dur
 	u.status_stacks[status_id] = 1
-	u.status_sources[status_id] = _status_source(sim, src, source_id, move_id)
+	u.status_sources[status_id] = _status_source(src, source_id, move_id)
 	u.status_carry[status_id] = 0.0
 	if status_id == "rooted":
 		sim.cancel_dash(u)
@@ -273,13 +275,13 @@ static func _status_is_main_effect(sim, move_id: String) -> bool:
 # Source record of a status. by_partner is fixed when applied because the effect can outlast the partner: damage
 # over time from a partner is scaled by cards.partner.attack_mult, healing over time by support_mult and draw progress
 # by draw_progress_mult.
-static func _status_source(sim, src, source_id: String, move_id: String) -> Dictionary:
+static func _status_source(src, source_id: String, move_id: String) -> Dictionary:
 	return {"source_id": source_id, "move_id": move_id, "by_partner": src != null and bool(src.is_partner)}
 
 
 # Cancels a windup or dash without resolving it. A channelling signature and field entry are not affected.
 static func interrupt(sim, u) -> void:
-	sim._cancel_unit_telegraphs(u, "interrupted", false)
+	SignatureMoves.cancel_unit_telegraphs(sim, u, "interrupted", false)
 	if u.state != "attacking":
 		return
 	u.current_move_id = ""
@@ -405,7 +407,7 @@ static func tick_statuses(sim) -> void:
 				remove_status(sim, u, status_id, "expired")
 			else:
 				u.statuses[status_id] = left
-	sim._process_faints()
+	UnitRotation.process_faints(sim)
 
 
 # Damage over time such as burn. Its damage event has an empty move_id, a status field and critical = false. The
