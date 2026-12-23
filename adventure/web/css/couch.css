@@ -17,7 +17,7 @@ body[data-half=right] #toast { left:75% }
 body[data-half=left] dialog { inset:0 50% 0 0 }
 body[data-half=right] dialog { inset:0 0 0 50% }
 body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { background:transparent }
-body[data-half] #fieldSheet { width:min(46vw,630px) }
+body[data-half] #fieldSheet { width:min(46*var(--vw),630px) }
 
 /* Each player's HUD is on the outer side and leaves the middle to the field; the touch stick shows
    only when needed. */
@@ -47,10 +47,6 @@ html[data-couch] #ui[data-kind=field] #stick {
 }
 /* Keep the stick in the DOM, since controller movement uses it, but hide it and its touch area. */
 html[data-gamepad] #ui #stick { display:none }
-html.tv[data-couch="2"] #ui[data-kind=field] #fieldNav { right:0 }
-html.tv[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
-html.tv[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
-html.tv[data-couch] #ui[data-kind=field] #stick { bottom:150px }
 /* Players can swap halves in a merged view (halves in couch.js): the outer side follows the current
    half, not the seat number, or both HUDs would crowd the middle. A fixed split has no data-half
    and follows the seat number above. */
@@ -80,10 +76,6 @@ html[data-couch] body[data-half=left] #actionDock .actionGrid #sneak { justify-s
 html[data-couch] body[data-half=left] #actionDock .actionGrid [data-slot=chip] { justify-self:end }
 html[data-couch] body[data-half=right] #actionDock .actionGrid #sneak { justify-self:end }
 html[data-couch] body[data-half=right] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
-html.tv[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav { left:0 }
-html.tv[data-couch] body[data-half=right] #ui[data-kind=field] #fieldNav { right:0 }
-html.tv[data-couch] body[data-half=left] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
-html.tv[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
 html[data-couch] body[data-half=left] { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
 html[data-couch] body[data-half=right] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
 @media (max-width:450px), (max-height:500px) {

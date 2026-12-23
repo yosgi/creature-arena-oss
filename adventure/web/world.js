@@ -529,7 +529,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   }
   // The names over doors and at exits, and the marker on the way to the goal.
   boards.draw(art,c,objects,{map,region,view,t,goal:s.scene.goal,nameOf:z=>index.zones[z]||index.rooms[z-index.zones.length]||'',
-    people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('tv'),
+    people:pos.filter((p,i)=>p&&s.players[i].region===region),big:document.documentElement.classList.contains('big-text'),
     shown:i=>!s.scene.openGates || s.scene.openGates.includes(i)})
   // With several cameras each seat has its marker; a single seat draws only the one in its current
   // region.
@@ -679,7 +679,7 @@ export function drawView(c,s,me,w,h,t,cam) {
       // layers draw both hints, so none is cut at the seam.
       const act=co?.prompts ? co.prompts[i] : i===me && co ? couchAct : ''
       if (act) {
-        const big=document.documentElement.classList.contains('tv')?12:9
+        const big=document.documentElement.classList.contains('big-text')?12:9
         let y=b-(tag?50:38)-up
         // Where the two hints would cover each other, 2P's goes above 1P's.
         const theirs=tag==='2P' && co?.prompts?.[1-i], other=pos[1-i]
@@ -691,7 +691,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         actions.drawOverhead(c,act,a,y,tag==='2P'?'#9beaff':'#ffe58a',big)
       }
       if (tag) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
+        c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
@@ -705,7 +705,7 @@ export function drawView(c,s,me,w,h,t,cam) {
         c.fillStyle=tag==='2P'?'#9beaff':'#ffe58a'
         c.fillText(label,x,y)
       } else if (i!==me && !s.solo) {
-        c.font='bold '+(document.documentElement.classList.contains('tv')?12:9)+'px system-ui'
+        c.font='bold '+(document.documentElement.classList.contains('big-text')?12:9)+'px system-ui'
         c.textAlign='center'
         c.strokeStyle='#132d37'
         c.lineWidth=2
@@ -751,7 +751,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     // A player's mark floats above their name (1P / 2P).
     player:i=>s.players[i]?.region===region && pos[i] ? [pos[i][0],pos[i][1]-42] : null})
   words?.()
-  bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('tv'),
+  bond.draw(art,c,s,{pos:pos.map((q,i)=>s.players[i].region===region?q:null),view,t,big:document.documentElement.classList.contains('big-text'),
     names:s.players.map((p,i)=>!!co?.tags?.[i]||i!==me&&!s.solo),prompts:co?.prompts||s.players.map((p,i)=>i===me&&co?couchAct:''),
     lift:s.players.map((p,i)=>mounts.lift(p,i)),room:cam||!bond.bondOf(s)?.race?null:hooks.edgeRoom(view)})
   // For a few seconds after entering, the shop's helper greets.
@@ -760,7 +760,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   drawFocus(c,s,me,pos,t,R,co,target)
   // The reflection in the well and Ninetales' memory cover everything.
   if(map.village)valley.overlay(art,c,s.scene.trip,map,view,t,ids)
-  const tv=document.documentElement.classList.contains('tv')
+  const big=document.documentElement.classList.contains('big-text')
   const room=cam?null:hooks.edgeRoom(view)
   // Online, a partner in the same region but out of view gets an arrow, name and distance at the
   // edge.
@@ -770,7 +770,7 @@ export function drawView(c,s,me,w,h,t,cam) {
     if(co || s.solo || k===me || !p || p.offline || p.region!==region || !pos[k]) return
     const [a,b]=pos[k]
     const meters=Math.round(Math.hypot(a-x-w/2,b-y-h/2)/16)
-    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,tv,room)
+    edgeArrow(c,view,a,b,'#8fe6ff',(p.name||tr('队友'))+' '+meters+'m',t,big,room)
   })
   if(!indoor)asideMist(c,me,view,t)
   // Both players share the view of a small room: whoever enters second causes no second fade.

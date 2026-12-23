@@ -171,7 +171,7 @@ export function raceFlag(art, objects, s, t) {
 
 // ---- All of it ----
 // Called after the night tint. o: pos (null for somebody elsewhere), names (whether a name is drawn
-// over each head), prompts, lift (pixels up on a mount), view, big (TV), t.
+// over each head), prompts, lift (pixels up on a mount), view, big (large interface), t.
 export function draw(art, c, s, o) {
   const b = bondOf(s)
   if (!b) return

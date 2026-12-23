@@ -207,6 +207,8 @@ export function turnPage(root, dir) {
 }
 // The cursor pushed over the left or right edge of a list turns its page.
 export function sideways(root, dir) {
+  // In the settings, left and right belong to the - and + of a row.
+  if ((pad.marked() || document.activeElement)?.closest?.('.prefRow')) return false
   return (dir === 'left' || dir === 'right') && turnPopup(root, dir === 'right' ? 1 : -1, true)
 }
 export function recheckMenu() {

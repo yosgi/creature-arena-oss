@@ -1,9 +1,9 @@
-// Settings page of the field menu: sound, TV mode and leaving.
+// Settings page of the field menu: sound, interface size and leaving.
 import { tr } from '../i18n.js'
 import * as pad from '../pad.js'
 import { couchSeat, couchHost, $ } from './page.js'
 import { state } from './session.js'
-import { TV_LABEL, tvPref, setTv } from './tv_mode.js'
+import { uiSize, sizeRange, setUiSize, STEP } from '../ui_size.js'
 import { enabled, audio, beep, music, setMusic } from './sound.js'
 import { engine } from './arena.js'
 import * as timing from './timing.js'
@@ -23,7 +23,7 @@ function fillPrefs(box) {
     (couchSeat === 2 ? '' : row(tr('音乐'), '<button id="prefMusic"></button>')) +
     VOLUMES.map(([kind, label]) => couchSeat === 2 && kind === 'music' ? '' : row(label, '<button id="' + kind + 'Down" aria-label="' + label + ' －">－</button><i class="volBar" id="' + kind +
       'Bar"><b></b></i><button id="' + kind + 'Up" aria-label="' + label + ' ＋">＋</button>')).join('') + '</section><section class="prefGroup"><h4>' + tr('显示和操作') + '</h4>' +
-    row(tr('电视模式'), '<button id="prefTv"></button>', tr('离屏幕远时，把字和按钮放大。')) +
+    row(tr('界面大小'), '<button id="sizeDown" aria-label="' + tr('界面大小') + ' －">－</button><i class="volBar" id="sizeBar"><b></b></i><button id="sizeUp" aria-label="' + tr('界面大小') + ' ＋">＋</button>') +
     (state?.scene.kind === 'field' ? row(tr('战斗按键时机'), '<button id="prefTiming">' + timing.MODES[timing.mode()] + '</button>', tr('光圈合拢时按一下，出招更强。')) : '') +
     (couchSeat === 2 ? '' : row(tr('语言'), languageRow())) +
     '</section><section class="prefGroup"><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
@@ -36,7 +36,21 @@ function fillPrefs(box) {
     $('prefMusic').setAttribute('aria-pressed', enabled)
     $('prefMusic').onclick = () => setMusic(!enabled)
   }
-  $('prefTv').textContent = TV_LABEL[tvPref()]
+  const size = uiSize(), { min, max } = sizeRange()
+  $('sizeBar').firstChild.style.width = Math.round((size - min) / (max - min) * 100) + '%'
+  $('sizeBar').dataset.value = Math.round(size * 100) + '%'
+  for (const [id, d] of [['sizeDown', -STEP], ['sizeUp', STEP]]) {
+    $(id).setAttribute('aria-disabled', d < 0 ? size <= min : size >= max)
+    $(id).onclick = () => {
+      // Another page of this screen may have changed it since. At the end a press changes nothing, or
+      // it would replace a larger choice that only this window is too small for.
+      const now = uiSize(), range = sizeRange()
+      if (d < 0 ? now <= range.min : now >= range.max) return
+      setUiSize(now + d)
+      refreshPrefs()
+      beep()
+    }
+  }
   VOLUMES.forEach(([kind], i) => {
     if (!$(kind + 'Bar')) return
     $(kind + 'Bar').firstChild.style.width = vol[i] + '%'
@@ -54,11 +68,6 @@ function fillPrefs(box) {
       }
     }
   })
-  $('prefTv').onclick = () => {
-    const order = ['auto', 'on', 'off']
-    setTv(order[(order.indexOf(tvPref()) + 1) % 3])
-    refreshPrefs()
-  }
   if ($('prefTiming')) $('prefTiming').onclick = () => {
     const order = Object.keys(timing.MODES), next = order[(order.indexOf(timing.mode()) + 1) % order.length]
     timing.setMode(next)
@@ -80,3 +89,5 @@ function fillPrefs(box) {
   }
 }
 addEventListener('prologue:prefs', (e) => fillPrefs(e.detail))
+// The size changes with the window, and when the other player sets it.
+addEventListener('resize', refreshPrefs)

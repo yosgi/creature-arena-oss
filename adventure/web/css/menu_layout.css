@@ -8,8 +8,8 @@
 .popup-pages kbd { font-size:11px; font-weight:700; color:#ffe8ae }
 .popup-pages span { min-width:4em; text-align:center; font-variant-numeric:tabular-nums }
 #fieldSheet[open] { display:flex; flex-direction:column; overflow:hidden }
-#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:min(88dvh,780px); max-height:92dvh; width:min(94vw,800px) }
-body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { width:min(46vw,800px) }
+#fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:min(88*var(--vh),780px); max-height:calc(92*var(--vh)); width:min(94*var(--vw),800px) }
+body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { width:min(46*var(--vw),800px) }
 #fieldSheet[open] #sheetBody { flex:1 1 auto; min-height:0; overflow:hidden; padding:3px 4px }
 #fieldSheet[open] #closeSheet { flex:none; margin-top:6px }
 #fieldSheet[open] #wildList { max-height:none; overflow:visible }
@@ -21,12 +21,12 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet #prefs h3 { margin:0 0 2px }
 #fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(82px,1fr)) }
 .wardrobeGroup:not(:has(.wardrobeChoices > button:not([data-page-hidden]))) { display:none }
-#fieldSheet #wardrobe #wardrobePreview { width:min(100%,200px,25dvh) }
+#fieldSheet #wardrobe #wardrobePreview { width:min(100%,200px,25*var(--vh)) }
 #fieldSheet .regionMapFrame { overflow:hidden; padding:3px }
 #fieldSheet .regionMap { min-width:0; grid-template-rows:repeat(var(--map-rows),minmax(42px,auto)) }
 #fieldSheet .regionTile { margin:1px; padding:2px; gap:0; border-radius:5px }
-#fieldSheet .regionTile strong { font-size:clamp(10px,1.15vw,14px); overflow-wrap:anywhere }
-#fieldSheet .regionTile small { font-size:clamp(9px,.85vw,12px); white-space:normal }
+#fieldSheet .regionTile strong { font-size:clamp(10px,1.15*var(--vw),14px); overflow-wrap:anywhere }
+#fieldSheet .regionTile small { font-size:clamp(9px,.85*var(--vw),12px); white-space:normal }
 #fieldSheet .regionIcon { width:22px; height:22px }
 #fieldSheet #fullMap .mapGoalHint { max-height:92px }
 #fieldSheet #fullMap .mapGoalHint canvas { max-height:72px; width:auto }
@@ -37,22 +37,22 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 .card .picks[data-paged], .card .book-list[data-paged], .battle-result .gainList[data-paged] { overflow:hidden; min-height:0 }
 .selection { grid-template-rows:auto minmax(0,1fr) auto auto }
 #ui[data-kind=wildResult] .battle-result:has(.gainList[data-paged]) { display:flex; flex-direction:column; max-height:94%; overflow:hidden }
-#ui[data-kind=wildResult] .battle-result .gainList[data-paged] { flex:1 1 auto; min-height:0; max-height:52dvh }
+#ui[data-kind=wildResult] .battle-result .gainList[data-paged] { flex:1 1 auto; min-height:0; max-height:calc(52*var(--vh)) }
 dialog.lan-menu:has(.stack[data-paged]) { display:flex; flex-direction:column; overflow:hidden }
 dialog.lan-menu .stack[data-paged] { min-height:0; overflow:hidden }
 @media(max-height:560px) {
-  #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:94dvh; padding:8px }
+  #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs,#shop) { height:calc(94*var(--vh)); padding:8px }
   #fieldSheet #fieldMenuTabs { margin-bottom:4px; padding:5px 0 }
   #fieldSheet #prefs .prefRow { margin:1px 0 }
   #fieldSheet #prefs .prefRow button { min-height:30px; padding:3px 8px }
-  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,105px,23dvh) }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,105px,23*var(--vh)) }
   #fieldSheet .regionMap { grid-template-rows:repeat(var(--map-rows),minmax(34px,auto)) }
   #fieldSheet .regionIcon { width:17px; height:17px }
 }
 /* Place cards are at most 150x92, so few places are not stretched, and the panel shrinks with rows
    and columns. */
-#fieldSheet[open]:has(#signTravel) { height:min(86dvh,700px,var(--sign-rows,9)*92px + 104px); width:min(96vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
-body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
+#fieldSheet[open]:has(#signTravel) { height:min(86*var(--vh),700px,var(--sign-rows,9)*92px + 104px); width:min(96*var(--vw),1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
+body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46*var(--vw),1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
 #fieldSheet #fullMap .mapGoalHint { margin-bottom:4px }
 #fieldSheet #fullMap .mapGoalHint p { margin:3px 0; font-size:13px }
 #fieldSheet .mapHeading { margin:2px 0 5px; padding:5px 8px }
@@ -88,9 +88,9 @@ body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px,max(4
 /* A fixed split gives each player a full half-screen viewport. Use its width,
    while the merged roaming view still reserves only its own half. */
 #fieldSheet[open]:has(#shop) {
-  width:min(93vw,660px); height:min(83dvh,740px); padding:clamp(10px,2vw,20px);
+  width:min(93*var(--vw),660px); height:min(83*var(--vh),740px); padding:clamp(10px,2*var(--vw),20px);
 }
-body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,660px) }
+body[data-half] #fieldSheet[open]:has(#shop) { width:min(46*var(--vw),660px) }
 #fieldSheet #conversation:has(#shop) > p { margin:4px 0 10px; font-size:14px }
 #fieldSheet #shop { padding:0 12px }
 #fieldSheet #shop .itemRow { min-height:66px; padding:8px 0; gap:12px }
@@ -125,21 +125,21 @@ html[data-couch] #ui:is([data-kind=wildResult],[data-kind=talk]) ~ #nav { displa
 }
 @media(max-height:530px) {
   #ui[data-kind=wildResult] .gainRow { min-height:68px }
-  #fieldSheet[open]:has(#shop) { height:92dvh }
+  #fieldSheet[open]:has(#shop) { height:calc(92*var(--vh)) }
 }
 
 /* Conversation panels sit at the bottom like the chapter dialogue. Keep the
    world visible above each seat's text, including when both players talk. */
 #fieldSheet[open]:has(.storyDialogue) {
   inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;
-  margin:0 auto; width:min(94vw,630px); height:auto; max-height:68dvh;
+  margin:0 auto; width:min(94*var(--vw),630px); height:auto; max-height:calc(68*var(--vh));
   padding:12px 16px 14px; color:#fff6d5;
   background:linear-gradient(140deg,#214446fa,#112a30fd 80%);
   border:1px solid #e5c784; border-radius:8px;
   box-shadow:inset 0 0 0 3px #142727,inset 0 0 0 4px #73918a66,0 0 0 2px #142528,0 6px #13232bcc,0 15px 40px #07151950;
 }
-body[data-half=left] #fieldSheet[open]:has(.storyDialogue) { inset:auto 50% max(18px,env(safe-area-inset-bottom)) 0; width:min(46vw,630px) }
-body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(18px,env(safe-area-inset-bottom)) 50%; width:min(46vw,630px) }
+body[data-half=left] #fieldSheet[open]:has(.storyDialogue) { inset:auto 50% max(18px,env(safe-area-inset-bottom)) 0; width:min(46*var(--vw),630px) }
+body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(18px,env(safe-area-inset-bottom)) 50%; width:min(46*var(--vw),630px) }
 #fieldSheet[open]:has(.storyDialogue)::backdrop { background:transparent }
 #fieldSheet:has(.storyDialogue) #closeSheet,
 #fieldSheet:has(.storyDialogue) > .popup-pages { display:none!important }
@@ -158,7 +158,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 .storyChoices button { min-height:38px; padding:5px 12px; font-size:14px }
 #fieldSheet .storyDialogue button[data-resolve]:not([data-difficulty]) { border-color:#e1c78b }
 @media(max-height:540px) {
-  #fieldSheet[open]:has(.storyDialogue) { bottom:9px; padding:9px 12px 10px; max-height:78dvh }
+  #fieldSheet[open]:has(.storyDialogue) { bottom:9px; padding:9px 12px 10px; max-height:calc(78*var(--vh)) }
   #fieldSheet .storyDialogue header h3 { font-size:15px }
   #fieldSheet .storyDialogue header canvas { width:32px; height:32px }
   #fieldSheet .storyDialogue .storyLine { font-size:15px; line-height:1.55; margin:5px 0 }
@@ -174,7 +174,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 @media(min-width:400px) and (max-height:720px) {
   #fieldSheet #wardrobe { grid-template-columns:minmax(110px,.42fr) minmax(0,1fr); gap:8px; padding:7px }
   #fieldSheet #wardrobe .wardrobePreview { display:flex; flex-direction:column; align-items:center; gap:4px; padding:5px }
-  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,136px,25dvh) }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,136px,25*var(--vh)) }
   #fieldSheet #wardrobe .wardrobePreview h4 { font-size:14px; text-align:center }
   #fieldSheet #wardrobe .wardrobeRotate { gap:4px }
   #fieldSheet #wardrobe .wardrobeRotate button { width:29px; min-height:28px }

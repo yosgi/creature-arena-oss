@@ -16,10 +16,10 @@ export function saveMode(code, read) {
   return mode === 'friends' ? 'friends' : ''
 }
 
-// Carry switches such as TV mode and the old render path to the next page, and nothing else.
+// Carry the switch of the old render path to the next page, and nothing else.
 export function pageUrl(page, search, extra = {}) {
   const from = new URLSearchParams(search), out = new URLSearchParams()
-  for (const key of ['tv', 'core']) if (from.has(key)) out.set(key, from.get(key))
+  if (from.has('core')) out.set('core', from.get('core'))
   for (const [key, value] of Object.entries(extra)) out.set(key, value)
   const query = out.toString() // out.size is missing before Safari 17
   return page + (query ? '?' + query : '')

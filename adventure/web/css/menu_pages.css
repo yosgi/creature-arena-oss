@@ -115,8 +115,8 @@
 
 /* Shop: two columns of goods */
 @media(min-width:0) {
-  #fieldSheet[open]:has(#shop) { width:min(94vw,800px); container-type:inline-size }
-  body[data-half] #fieldSheet[open]:has(#shop) { width:min(46vw,800px) }
+  #fieldSheet[open]:has(#shop) { width:min(94*var(--vw),800px); container-type:inline-size }
+  body[data-half] #fieldSheet[open]:has(#shop) { width:min(46*var(--vw),800px) }
 }
 @container (min-width:560px) {
   #fieldSheet[open] #shop { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:18px }
@@ -132,7 +132,7 @@
 #fieldSheet #inventory:has(.feedRow) ~ :is(.areaTime,#camp,#exits,#invitation) { display:none }
 #fieldSheet #inventory .feedRow { grid-column:1/-1; margin:0; padding:0 }
 
-/* popup.js sets data-room from the height the sheet really has: TV mode draws everything larger,
+/* popup.js sets data-room from the height the sheet really has: the interface size draws everything larger,
    so a big screen can be low as well. Low: denser tiles, and the people beside their story instead of above it */
 #fieldSheet[data-room=low][open] #sheetBody > #inventory { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:5px; padding:5px }
 #fieldSheet[data-room=low] .itemTile { grid-template-columns:24px minmax(0,1fr); min-height:56px; padding:3px 6px }
@@ -165,7 +165,7 @@
 #fieldSheet[data-room=low] #prefs .prefRow button { min-height:30px; padding-block:2px }
 #fieldSheet[data-room=low] #prefs .prefRow small { display:inline; margin-left:8px; font-size:12px }
 /* Tall: the room goes to larger tiles and text */
-#fieldSheet[data-room=tall][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:min(88dvh,940px); max-height:92dvh; width:min(94vw,940px) }
+#fieldSheet[data-room=tall][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:min(88*var(--vh),940px); max-height:calc(92*var(--vh)); width:min(94*var(--vw),940px) }
 #fieldSheet[data-room=tall] .itemTile { min-height:98px; grid-template-columns:42px minmax(0,1fr) }
 #fieldSheet[data-room=tall][open] #sheetBody > #inventory { grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:9px }
 #fieldSheet[data-room=tall] .itemTile .itemIcon { width:42px; height:42px }
@@ -189,9 +189,9 @@
 #fieldSheet[data-room=tall] #prefs .prefRow span, #fieldSheet[data-room=tall] #prefs .prefRow button { font-size:18px }
 #fieldSheet[data-room=tall] #prefs .prefRow button { min-height:46px; min-width:76px }
 #fieldSheet[data-room=tall] #prefs .prefRow small { font-size:14px }
-body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,940px) }
+body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46*var(--vw),940px) }
 
-/* Narrow sheets (phones, halves in TV mode): one above the other */
+/* Narrow sheets (phones, halves with a large interface): one above the other */
 #fieldSheet[data-narrow][open] #wardrobe { grid-template-columns:minmax(0,1fr); gap:6px }
 #fieldSheet[data-narrow][data-room] #wardrobe .wardrobePreview { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:14px; padding:4px 10px }
 #fieldSheet[data-narrow][data-room] #wardrobe .wardrobePreview h4 { display:none }
@@ -202,7 +202,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-narrow][data-room] #prefs .prefRow:has(.volBar) { flex-wrap:wrap }
 #fieldSheet[data-narrow][data-room] #prefs .prefRow:has(.volBar) > span { flex:1 0 100% }
 #fieldSheet[data-narrow][data-room] #prefs .volBar { flex:1; width:auto; min-width:40px }
-#fieldSheet[data-narrow] #fieldMenuTabs button { min-width:0; padding-inline:1px; font-size:clamp(10px,3.4vw,14px); letter-spacing:0 }
+#fieldSheet[data-narrow] #fieldMenuTabs button { min-width:0; padding-inline:1px; font-size:clamp(10px,3.4*var(--vw),14px); letter-spacing:0 }
 #fieldSheet[data-narrow] #sheetBody .tripTabs { flex-wrap:nowrap; gap:4px }
 #fieldSheet[data-narrow] #sheetBody .tripTabs button { flex:1 1 0; min-width:0; padding-inline:2px; font-size:13px }
 /* Narrow and low: the smallest windows and couch halves on a small TV. The clothes themselves show
@@ -244,7 +244,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-short][data-room] #wardrobe .wardrobeGroups { grid-column:2; grid-row:2/4 }
 
 /* A phone on its side */
-#fieldSheet[data-flat][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:97dvh; max-height:97dvh; padding:4px 8px }
+#fieldSheet[data-flat][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:calc(97*var(--vh)); max-height:calc(97*var(--vh)); padding:4px 8px }
 #fieldSheet[data-flat][data-room] #fieldMenuTabs { margin:0; padding-block:7px 3px }
 #fieldSheet[data-flat][data-room] #fieldMenuTabs button { min-height:28px; padding-block:2px; font-size:13px }
 #fieldSheet[data-flat][data-room]:has(#sheetBody) #closeSheet { min-height:28px; margin-top:3px; padding-block:2px; font-size:13px }

@@ -1736,12 +1736,8 @@ msgid "显示和操作"
 msgstr "Display and controls"
 
 #: web/game/settings.js
-msgid "电视模式"
-msgstr "TV mode"
-
-#: web/game/settings.js
-msgid "离屏幕远时，把字和按钮放大。"
-msgstr "Larger text and buttons for sitting far from the screen."
+msgid "界面大小"
+msgstr "Interface size"
 
 #: web/game/settings.js
 msgid "战斗按键时机"
@@ -1763,11 +1759,11 @@ msgstr "Leave this shared adventure and return to the title?"
 msgid "结束冒险并返回标题？"
 msgstr "Leave this adventure and return to the title?"
 
-#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js
 msgid "开"
 msgstr "On"
 
-#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js
 msgid "关"
 msgstr "Off"
 
@@ -1922,10 +1918,6 @@ msgstr "Join room"
 #: web/game/title.js
 msgid "请填写 8 位邀请码"
 msgstr "Please enter the 8-character invite code"
-
-#: web/game/tv_mode.js
-msgid "自动"
-msgstr "Auto"
 
 #: web/game.js
 msgid "野外对战"

@@ -52,7 +52,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 /* Titles on entering a map (titles.js): a card on the first visit, a small tag later. Neither
    blocks clicks or walking. */
 #episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
-#episodeCard { --ep:1; top:clamp(12px,9dvh,110px); padding:0 12px }
+#episodeCard { --e0:1; --ep:calc(var(--e0)*min(var(--ui),1.45)); top:clamp(12px,9dvh,110px); padding:0 12px }
 .epPaper {
   display:flex; align-items:center; gap:calc(20px*var(--ep)); box-sizing:border-box; max-width:min(100%,calc(680px*var(--ep)));
   padding:calc(14px*var(--ep)) calc(30px*var(--ep)) calc(14px*var(--ep)) calc(18px*var(--ep)); color:#4a3328; background:#fff6dc;
@@ -85,20 +85,18 @@ body[data-episode] #toast { top:56% }
 @keyframes epOut { to { opacity:0; transform:translateY(-22px) scale(.96) } }
 @keyframes epChar { from { opacity:0; transform:translateY(-.5em) rotate(calc(var(--tilt)*-3)) scale(.6) } }
 @keyframes epFade { from { opacity:0 } }
-@keyframes epTag { from { opacity:0; transform:translateY(-12px) } }
-@keyframes epTagOut { to { opacity:0; transform:translateY(-10px) } }
-@media(max-width:700px), (max-height:560px) { #episodeCard { --ep:.72 } }
+@keyframes epTag { from { opacity:0; translate:0 -12px } }
+@keyframes epTagOut { to { opacity:0; translate:0 -10px } }
+@media(max-width:700px), (max-height:560px) { #episodeCard { --e0:.72 } }
 @media(max-width:460px) {
   /* Portrait phones: picture above, text below, clear of minimap and buttons in the upper left. */
-  #episodeCard { --ep:.8; top:24dvh }
+  #episodeCard { --e0:.8; top:24dvh }
   .epPaper { flex-direction:column; gap:8px; padding:14px 18px }
   .epText { justify-items:center; text-align:center }
   #mapTag { margin:0 12px 0 auto }
 }
-html.tv #episodeCard { --ep:1.45; top:clamp(24px,8dvh,120px) }
-html.tv #mapTag { top:calc(var(--tv-safe-y) + 6px); font-size:26px; padding:7px 24px }
-html.tv #mapTag small { font-size:21px }
-html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
+/* A fixed split leaves each title half the width. */
+html[data-couch] body:not([data-half]) #episodeCard { --ep:calc(var(--e0)*min(var(--ui),1.1)) }
 @media(prefers-reduced-motion:reduce) {
   .epPaper, .epText strong span, .epText p, #mapTag { animation:epFade .2s both }
   .epText strong span { animation:none }
@@ -149,7 +147,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #ui.town-invited #actionDock [data-slot=primary] { visibility:hidden }
 #townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
   border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
-#townPlay { top:50%; transform:translate(-50%,-50%); width:min(92vw,580px,calc((100vh - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
+#townPlay { top:50%; transform:translate(-50%,-50%) scale(var(--ui)); width:min(92*var(--vw),580px,calc((100*var(--vh) - 170px)*1.74)); min-width:290px; padding:10px 12px 12px }
 #townPlay.show { display:block; animation:seatPopupIn .24s cubic-bezier(.16,.8,.3,1) both }
 #townPlay header { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:6px; font-size:15px }
 #townPlay header span { font-size:13px; color:#ffdca6; font-variant-numeric:tabular-nums }
@@ -172,34 +170,34 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townBar #joinTown { background:#ffcf6b; border-color:#fff0c4; color:#43251f; font-weight:700 }
 #townBar button::after { content:none !important }
 #townPlay kbd, #townBar kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 11px/1.5 system-ui; color:#fff6dc; background:#2c1a26 }
-#townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
+#townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; width:min(92*var(--vw),400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
 #townPlay[data-shape=small].show { animation:none }
 /* A strip: title, time, one sentence and buttons in a row. At the top for the race, clear of
    creatures on the near side of the track. */
-#townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92vw,640px); padding:6px 12px }
+#townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92*var(--vw),640px); padding:6px 12px }
 #townPlay[data-shape=small] :is(header,p,footer) { margin:0 }
 #townPlay[data-shape=small] footer button { min-height:32px }
-#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto }
+#townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto; transform-origin:50% 0 }
 /* Both play the same round: the host draws the large panel, and this one is hidden
    (town_shared.js). */
 body[data-town-shared] #townPlay { visibility:hidden }
-#townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
-#townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
-body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-width:46vw }
+#townPlay[data-shape=look] { top:34%; width:min(74*var(--vw),380px); border-color:#c99a4e }
+#townBar { bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%) scale(var(--ui)); transform-origin:50% 100%; width:max-content; max-width:min(94*var(--vw),620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
+body[data-half] #townBar { bottom:max(98px,env(safe-area-inset-bottom)); max-width:calc(46*var(--vw)) }
 #townBar.show { display:flex }
 #townBar canvas { width:26px; height:26px; flex:none }
 #townBar footer button { min-height:34px; padding:2px 11px; font-size:13px }
 @media (pointer:coarse) { #townPlay kbd, #townBar kbd { display:none } #townBar, #townPlay[data-shape=small] { bottom:max(128px,env(safe-area-inset-bottom)) } }
 body[data-half=left] :is(#townPlay,#townBar) { left:25% }
 body[data-half=right] :is(#townPlay,#townBar) { left:75% }
-body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
-body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43vw,460px) }
+body[data-half] #townPlay { width:min(45*var(--vw),560px,calc((100*var(--vh) - 170px)*1.74)) }
+body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43*var(--vw),460px) }
 /* On half a screen the minimap is in the upper corner: the strip moves towards the middle. */
-body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:none }
-body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:none }
-body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
-body[data-half] #townBar { max-width:46vw }
+body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:scale(var(--ui)); transform-origin:100% 0 }
+body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:scale(var(--ui)); transform-origin:0 0 }
+body[data-half] #townPlay[data-shape=look] { width:min(38*var(--vw),360px) }
+body[data-half] #townBar { max-width:calc(46*var(--vw)) }
 .townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
 @media (prefers-reduced-motion:reduce) { #townPlay.show { animation:none } }
 

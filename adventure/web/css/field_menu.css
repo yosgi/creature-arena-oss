@@ -1,8 +1,8 @@
 /* The main menu, creature cards, result layout, region map, story dialogue and battle hands. */
 /* The main menu puts reading and controller use first. */
 #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
-  width:min(94vw,800px); height:min(90dvh,820px); max-height:92dvh;
-  padding:clamp(12px,2.2vw,24px); font-size:17px; background:#17363d;
+  width:min(94*var(--vw),800px); height:min(90*var(--vh),820px); max-height:calc(92*var(--vh));
+  padding:clamp(12px,2.2*var(--vw),24px); font-size:17px; background:#17363d;
 }
 #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #sheetBody {
   flex:1; min-height:0; padding:2px 4px 8px; overflow:auto;
@@ -11,9 +11,9 @@
   min-height:44px; font-size:17px; border-radius:10px;
 }
 #fieldMenuTabs { gap:7px }
-#fieldMenuTabs button { min-height:44px; font-size:clamp(14px,2.5vw,18px); font-weight:700 }
+#fieldMenuTabs button { min-height:44px; font-size:clamp(14px,2.5*var(--vw),18px); font-weight:700 }
 #fieldMenuTabs button[data-shoulder]::before { font-size:12px; line-height:17px; top:-13px }
-#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) h3 { font-size:clamp(19px,2.5vw,23px) }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) h3 { font-size:clamp(19px,2.5*var(--vw),23px) }
 #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) header.wallet strong { font-size:16px }
 #crew header.wallet strong::before { display:none }
 #fieldSheet:has(#crew,#guide,#fullMap) .tripTabs button { font-size:16px; min-height:44px }
@@ -40,7 +40,7 @@
 .mapHeading { display:flex; align-items:center; justify-content:space-between; margin:4px 0 12px; padding:10px 14px; border:1px solid #638180; border-radius:10px; background:#102b32 }
 #fullMap .mapHeading h3,#signTravel .mapHeading h3 { margin:0 }
 .mapHeading small { color:#f9d78c; font-size:14px }
-body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,800px); padding:10px }
+body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46*var(--vw),800px); padding:10px }
 @media(max-width:520px) {
   #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { padding:10px }
   #fieldSheet #wildList .monStats .monStat { font-size:15px }
@@ -48,7 +48,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
   .monStat svg { width:18px; height:18px }
   #fieldMenuTabs { gap:3px }
   #fieldMenuTabs button { min-height:40px; font-size:14px }
-  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,156px,28dvh) }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,156px,28*var(--vh)) }
 }
 
 /* Team cards show one or two types of the current form. */
@@ -76,10 +76,10 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 /* The map stays behind the card (arena.js pictured). */
 #ui[data-kind=wildResult] { background:#0b1f268c }
 #ui[data-kind=wildResult] .battle-result {
-  width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2vw,22px);
+  width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2*var(--vw),22px);
   gap:10px; overflow-y:auto; container-type:inline-size;
 }
-#ui[data-kind=wildResult] .battle-result h3 { font-size:clamp(19px,2.5vw,24px); letter-spacing:.04em }
+#ui[data-kind=wildResult] .battle-result h3 { font-size:clamp(19px,2.5*var(--vw),24px); letter-spacing:.04em }
 #ui[data-kind=wildResult] .gainList { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
 #ui[data-kind=wildResult] .gainList:not(:has(> :nth-child(3))) { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)) }
 #ui[data-kind=wildResult] .gainRow {
@@ -145,7 +145,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 
 /* Main menu and signposts share one scrollable region map, drawn at real map positions. */
 #fieldSheet:has(#signTravel) {
-  width:min(96vw,1000px); max-height:92dvh; padding:14px; overflow:hidden; display:flex; flex-direction:column;
+  width:min(96*var(--vw),1000px); max-height:calc(92*var(--vh)); padding:14px; overflow:hidden; display:flex; flex-direction:column;
   background:#18363b;
 }
 #fieldSheet:has(#signTravel) #sheetBody { min-height:0; overflow:auto; scrollbar-width:thin }
@@ -170,7 +170,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
   color:#d4e4df; text-align:center; line-height:1.2; box-shadow:0 2px #102a30;
 }
 .regionIcon { width:28px; height:28px; display:block; filter:drop-shadow(0 2px 0 #132c30); flex:none }
-.regionTile strong { color:inherit; font-size:clamp(11px,1.4vw,15px); white-space:normal; font-weight:800; text-wrap:balance }
+.regionTile strong { color:inherit; font-size:clamp(11px,1.4*var(--vw),15px); white-space:normal; font-weight:800; text-wrap:balance }
 .regionTile small { font-size:10px; color:#a9c7be; white-space:nowrap }
 .regionTile.locked { background:#20373d; border-color:#71868140; color:#b7cbc6 }
 .regionTile.locked .regionIcon { opacity:.67; filter:saturate(.65) }
@@ -181,9 +181,9 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 .regionTile.current small { color:#fff1b5 }
 button.regionTile:hover { border-color:#fff0c1; background:#4b6758 }
 #fieldSheet #signposts button.regionTile { width:auto; font-weight:700; gap:1px; padding:3px 2px }
-body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
+body[data-half] #fieldSheet:has(#signTravel) { width:min(46*var(--vw),1000px) }
 @media(max-width:600px) {
-  #fieldSheet:has(#signTravel) { width:96vw; padding:10px }
+  #fieldSheet:has(#signTravel) { width:calc(96*var(--vw)); padding:10px }
   .regionMap { min-width:calc(var(--map-cols)*81px) }
 }
 
@@ -207,7 +207,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #storyDialogue {
   position:absolute; z-index:25; bottom:max(12px,env(safe-area-inset-bottom)); left:50%;
   transform:translateX(-50%); width:min(calc(100% - 24px),760px);
-  max-height:min(46dvh,340px); overflow:auto; padding:12px 16px;
+  max-height:min(46*var(--vh),340px); overflow:auto; padding:12px 16px;
   border:1px solid #e5cc91; border-radius:12px; background:#20383fec;
   color:#f7f0db; box-shadow:0 5px 22px #10232a88; pointer-events:auto;
 }
@@ -215,14 +215,14 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 .storySpeaker canvas {width:48px;height:48px;image-rendering:pixelated}
 .storySpeaker strong {font-size:17px}
 .storySpeaker small {margin-left:auto;color:#d3e4dc;font-size:12px}
-.storyText {margin:7px 0 12px;min-height:2.8em;line-height:1.6;white-space:pre-line;text-align:left;font-size:clamp(16px,2.2vw,20px)}
+.storyText {margin:7px 0 12px;min-height:2.8em;line-height:1.6;white-space:pre-line;text-align:left;font-size:clamp(16px,2.2*var(--vw),20px)}
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
 /* A photo within a dialogue: above the box, in each player's own half in couch play. */
 #storyPhoto {
   position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
-  width:min(calc(100% - 32px),500px,82dvh); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
+  width:min(calc(100% - 32px),500px,82*var(--vh)); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
   transform:translateX(-50%) rotate(-1.5deg); pointer-events:none;
 }
 #storyPhoto[hidden] { display:none }
