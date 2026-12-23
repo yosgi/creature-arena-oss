@@ -1,21 +1,23 @@
-"""枫桥镇的小活动：捞鲤鱼王、套圈、踩鼓、伙伴赛跑、摩天轮、最可爱伙伴大赛、拍照，
-还有晨芽生物的体检和分拣树果、小画家的画像、集章卡。
-
-每一局都在服务端算，两个人、两半屏幕看到的是同一局：
-- 开局先等几秒（gather），好友走过来按 A 就能一起；单人直接开始。
-- 按键只有 A / B / X / Y 和方向（maple_town 把 'axis' 和 'town' 两种动作转过来），B 随时走人。
-- 没有失败：时间到就结束，结束页（end）说一句好话，按 A 收起。
-面板上的话都在这里；画面在 web/town_games.js 和 web/town.js。
+"""Small games in Maple town: scooping Magikarp, ring toss, drums, partner race, Ferris wheel,
+cutest partner contest and photos, plus the check-up and fruit sorting at Sprout Biotech, the
+portrait and the stamp card.
+Every round runs on the server, so both players and both halves of a shared screen see the same
+one.
+- A round first waits a few seconds (gather) for the friend to join with A; solo starts at once.
+- Input is only A / B / X / Y and directions (maple_town forwards 'axis' and 'town'). B leaves at
+any time.
+- Nobody can fail: when the time is up, the closing page (end) says something kind, and A closes
+it.
+The texts are here, the drawing is in web/town_games.js and web/town.js.
 """
 from math import atan2, cos, dist, hypot, pi, sin
 from random import Random
 
 from world import town_map
 from creatures.field_data import FORMS
-from world.regions import center
 
-GATHER = 6          # 等好友的秒数
-READY = 2.2         # 单人开局前看一眼玩法的时间
+GATHER = 6  # seconds to wait for the friend
+READY = 2.2  # time to read the rules before a solo round
 DIRS = ('left', 'right', 'up', 'down')
 
 
@@ -25,7 +27,7 @@ class Play:
     how = ''
     stamp = True
     limit = 40
-    solo_only = False      # 一次只能一位（体检台、画像）
+    solo_only = False  # one person at a time (check-up, portrait)
     skip_gather = False
 
     def __init__(self, f, i, seed):
@@ -33,14 +35,15 @@ class Play:
         self.id = seed
         self.phase, self.t0 = 'gather', f.now
         friend = f.town_friend(i)
-        self.wait = 0 if self.skip_gather else GATHER if friend is not None and not self.solo_only else READY
+        self.wait = (0 if self.skip_gather else GATHER if friend is not None and not self.solo_only
+                     else READY)
         self.start = self.end = 0
         self.lines = {}
         self.dir = {i: ''}
         self.stick = {i: (0, 0)}
         self.setup()
 
-    # ---- 子类改这些 ----
+    # For subclasses.
     def setup(self):
         pass
 
@@ -65,14 +68,15 @@ class Play:
     def bar(self, i):
         return []
 
-    # ---- 通用流程 ----
+    # Common flow.
     @property
     def t(self):
         return self.f.now-self.start if self.phase != 'gather' else 0
 
     def left(self):
         self_t = self.f.now-self.t0
-        return max(0, self.wait-self_t) if self.phase == 'gather' else max(0, self.limit-self.t) if self.phase == 'play' else 0
+        return (max(0, self.wait-self_t) if self.phase == 'gather' else max(0, self.limit-self.t)
+                if self.phase == 'play' else 0)
 
     def join(self, i):
         if i in self.seats or self.phase != 'gather' or self.solo_only:
@@ -81,7 +85,7 @@ class Play:
         self.seats.sort()
         self.dir[i], self.stick[i] = '', (0, 0)
         self.joined(i)
-        # 人齐了就不用再等满。
+        # No need to wait longer once everyone is here.
         self.wait = min(self.wait, self.f.now-self.t0+READY)
         return True
 
@@ -100,7 +104,8 @@ class Play:
 
     def axis(self, i, x, y):
         self.stick[i] = (x, y)
-        now = '' if hypot(x, y) < .45 else ('left' if x < 0 else 'right') if abs(x) >= abs(y) else ('up' if y < 0 else 'down')
+        now = ('' if hypot(x, y) < .45 else ('left' if x < 0 else 'right') if abs(x) >= abs(y)
+               else ('up' if y < 0 else 'down'))
         if now != self.dir.get(i, ''):
             self.dir[i] = now
             if now:
@@ -129,17 +134,19 @@ class Play:
             self.f.town_finished(i, self)
 
     def view(self, i):
-        base = dict(id=self.id, kind=self.kind, title=self.title, phase=self.phase, left=round(self.left(), 1), t=round(self.t, 2),
-                    seats=list(self.seats), how=self.how, **self.state())
+        base = dict(id=self.id, kind=self.kind, title=self.title, phase=self.phase,
+                    left=round(self.left(), 1), t=round(self.t, 2), seats=list(self.seats),
+                    how=self.how, **self.state())
         if self.phase == 'end':
             base['line'] = self.lines.get(i, '')
             base['since'] = round(self.f.now-self.end, 1)
-        bar = [['a', '开始']] if self.phase == 'gather' else self.bar(i) if self.phase == 'play' else [['a', '好']]
+        bar = ([['a', '开始']] if self.phase == 'gather' else self.bar(i) if self.phase == 'play'
+               else [['a', '好']])
         base['bar'] = bar+([['b', '不玩了']] if self.phase != 'end' and self.kind != 'card' else [])
         return base
 
     def helper(self):
-        """单人时来帮忙的那一席（AI 同伴），没有就是 None。"""
+        """The seat that helps in solo play (the AI companion), or None."""
         return 1 if self.f.solo and self.seats == [0] else None
 
 
@@ -148,7 +155,7 @@ def lead(f, i):
     return dict(form=p['lead'], shiny=bool(p.get('shiny')), name=FORMS[p['lead']])
 
 
-# ---------------------------------------------------------------- 捞鲤鱼王
+# Scooping Magikarp.
 class Koi(Play):
     kind, title = 'koi', '捞鲤鱼王'
     how = '方向移动，A 下网。纸网沾水太多次会破。X 换成木勺，拍水能把鱼赶过去。'
@@ -156,7 +163,8 @@ class Koi(Play):
 
     def setup(self):
         r = self.rng
-        self.fish = [dict(x=r.uniform(40, 260), y=r.uniform(30, 120), a=r.uniform(-pi, pi), gold=n == 0, by=None) for n in range(7)]
+        self.fish = [dict(x=r.uniform(40, 260), y=r.uniform(30, 120), a=r.uniform(-pi, pi),
+                          gold=n == 0, by=None) for n in range(7)]
         self.hands = {}
         self.joined(self.seats[0])
         if self.f.solo:
@@ -164,7 +172,8 @@ class Koi(Play):
             self.hands[1].update(tool='paddle', x=240)
 
     def joined(self, i):
-        self.hands[i] = dict(x=90+120*i, y=75, tool='net', life=self.LIFE, dip=-9, wet=0, torn=0, broken=0)
+        self.hands[i] = dict(x=90+120*i, y=75, tool='net', life=self.LIFE, dip=-9, wet=0, torn=0,
+                             broken=0)
 
     def quit(self, i):
         super().quit(i)
@@ -179,7 +188,7 @@ class Koi(Play):
             h['done'] = False
 
     def land(self, i, h):
-        """网 / 木勺落水的那一下。"""
+        """The moment the net or spoon touches the water."""
         h['done'] = True
         near = [q for q in self.fish if q['by'] is None]
         if h['tool'] == 'paddle':
@@ -195,11 +204,13 @@ class Koi(Play):
             got['at'] = round(self.t, 2)
         h['life'] -= 1
         if h['life'] <= 0:
-            # 破了不要紧，老板马上递来一张新的。
+            # A torn net does not matter: the owner hands over a new one at once.
             h.update(life=self.LIFE, torn=self.t+1.6, broken=h['broken']+1)
 
     def assist(self, h, dt):
-        """AI 同伴拿着木勺，绕到鱼的另一边往玩家的网这边赶。"""
+        """The AI companion takes a spoon and drives the fish from the other side towards the
+        player's net.
+        """
         me = self.hands.get(self.seats[0]) if self.seats else None
         near = [q for q in self.fish if q['by'] is None]
         if not me or not near:
@@ -256,15 +267,18 @@ class Koi(Play):
 
     def bar(self, i):
         h = self.hands[i]
-        return [['a', '下网' if h['tool'] == 'net' else '拍水'], ['x', '换木勺' if h['tool'] == 'net' else '换纸网']]
+        return [['a', '下网' if h['tool'] == 'net' else '拍水'],
+                ['x', '换木勺' if h['tool'] == 'net' else '换纸网']]
 
     def state(self):
-        return dict(fish=[[round(q['x']), round(q['y']), round(q['a'], 2), int(q['gold']), -1 if q['by'] is None else q['by']] for q in self.fish],
-                    hands={i: [round(h['x']), round(h['y']), h['tool'], h['life'], round(self.t-h['dip'], 2), int(self.t < h['torn'])]
+        return dict(fish=[[round(q['x']), round(q['y']), round(q['a'], 2), int(q['gold']),
+                           -1 if q['by'] is None else q['by']] for q in self.fish],
+                    hands={i: [round(h['x']), round(h['y']), h['tool'], h['life'],
+                               round(self.t-h['dip'], 2), int(self.t < h['torn'])]
                            for i, h in self.hands.items()})
 
 
-# ---------------------------------------------------------------- 套圈
+# Ring toss.
 PRIZES = [('doll', '皮丘布偶'), ('mask', '狐狸面具'), ('cup', '枫叶马克杯'), ('snow', '小镇雪球'), ('boat', '小木船'),
           ('bell', '玻璃风铃'), ('kite', '小风筝'), ('train', '铁皮小火车'), ('drum', '拨浪鼓')]
 PRIZE_NAMES = dict(PRIZES)
@@ -277,12 +291,14 @@ class Ring(Play):
 
     def setup(self):
         order = self.rng.sample(PRIZES, len(PRIZES))
-        self.items = [dict(id=k, x=-.72+.72*(n % 3)+(.12 if n//3 % 2 else 0), d=.3+.28*(n//3), by=None) for n, (k, _) in enumerate(order)]
+        self.items = [dict(id=k, x=-.72+.72*(n % 3)+(.12 if n//3 % 2 else 0), d=.3+.28*(n//3),
+                           by=None) for n, (k, _) in enumerate(order)]
         self.hands = {}
         self.joined(self.seats[0])
 
     def joined(self, i):
-        self.hands[i] = dict(left=self.RINGS, step='aim', since=0, aim=0, power=0, land=None, hit=None)
+        self.hands[i] = dict(left=self.RINGS, step='aim', since=0, aim=0, power=0, land=None,
+                             hit=None)
 
     def aim(self, h):
         return sin((self.t-h['since'])*2.3)
@@ -300,7 +316,8 @@ class Ring(Play):
         elif h['step'] == 'power' and self.t-h['since'] > .15:
             h.update(power=self.power(h), step='fly', since=self.t)
             h['left'] -= 1
-            want = [q for q in self.items if q['by'] is None and abs(q['x']-h['aim']) < .24 and abs(q['d']-h['power']) < .13]
+            want = [q for q in self.items if q['by'] is None and abs(q['x']-h['aim']) < .24
+                    and abs(q['d']-h['power']) < .13]
             q = min(want, key=lambda q: abs(q['x']-h['aim'])+abs(q['d']-h['power']), default=None)
             h['hit'] = q['id'] if q else None
             if q:
@@ -325,15 +342,18 @@ class Ring(Play):
         return [['a', {'aim': '定方向', 'power': '扔！'}.get(self.hands[i]['step'], '……')]]
 
     def state(self):
-        return dict(items=[[q['id'], round(q['x'], 2), round(q['d'], 2), -1 if q['by'] is None else q['by']] for q in self.items],
-                    hands={i: [h['left'], h['step'], round(self.t-h['since'], 2), round(h['aim'], 3), round(h['power'], 3), h['hit']]
+        return dict(items=[[q['id'], round(q['x'], 2), round(q['d'], 2),
+                            -1 if q['by'] is None else q['by']] for q in self.items],
+                    hands={i: [h['left'], h['step'], round(self.t-h['since'], 2),
+                               round(h['aim'], 3), round(h['power'], 3), h['hit']]
                            for i, h in self.hands.items()})
 
 
-# ---------------------------------------------------------------- 踩鼓
+# Drums.
 BEAT = .56
-LEAD_IN = 4         # 前四拍只听
-# 一句八拍；L 左、R 右、. 停。两句换着来，最后一句收尾。
+LEAD_IN = 4  # listen for the first four beats
+# Eight beats per phrase: L left, R right, . rest. The phrases alternate, and the last one closes
+# the piece.
 PHRASES = ('L.R.L.R.', 'L.R.LLR.', 'R.L.RRL.', 'LRL.RLR.', 'L.L.R.R.', 'LRLRL.R.')
 
 
@@ -343,7 +363,8 @@ class Drums(Play):
 
     def setup(self):
         text = PHRASES[0]+''.join(self.rng.choice(PHRASES) for _ in range(4))+PHRASES[-1]
-        self.notes = [(round((LEAD_IN+n)*BEAT, 3), 'left' if k == 'L' else 'right') for n, k in enumerate(text) if k != '.']
+        self.notes = [(round((LEAD_IN+n)*BEAT, 3), 'left' if k == 'L' else 'right')
+                      for n, k in enumerate(text) if k != '.']
         self.limit = (LEAD_IN+len(text)+2)*BEAT
         self.hits = {self.seats[0]: {}}
         self.last = {}
@@ -365,7 +386,7 @@ class Drums(Play):
         self.last[i] = [round(self.t, 2), lane, grade]
 
     def axis(self, i, x, y):
-        # 左右鼓由客户端直接发 ['hit', 左右]；摇杆不再算一次。
+        # The client sends drum hits as ['hit', side]; the stick must not count a second time.
         self.stick[i] = (x, y)
 
     def summary(self, i):
@@ -382,11 +403,13 @@ class Drums(Play):
         return [['x', '左鼓'], ['a', '右鼓']]
 
     def state(self):
-        return dict(notes=[[t, int(side == 'right')] for t, side in self.notes], beat=BEAT, length=round(self.limit, 1),
-                    hits={i: [[n, g] for n, g in sorted(v.items())] for i, v in self.hits.items()}, last=self.last)
+        return dict(notes=[[t, int(side == 'right')] for t, side in self.notes], beat=BEAT,
+                    length=round(self.limit, 1),
+                    hits={i: [[n, g] for n, g in sorted(v.items())] for i, v in self.hits.items()},
+                    last=self.last)
 
 
-# ---------------------------------------------------------------- 伙伴赛跑
+# Partner race.
 FUN = [('flower', '停下来闻花'), ('butterfly', '追蝴蝶去了'), ('nap', '趴下打了个盹'), ('dance', '跳起舞来了')]
 LOCALS = [('sentret', '站台的尾立'), ('mapleling', '面包店的枫铃鼠')]
 LAPS = 2
@@ -407,9 +430,11 @@ class Race(Play):
     def add(self, form, name, seat, shiny=False):
         r = self.rng
         stops = sorted(r.uniform(.25, .8)+n*.62 for n in range(3))
-        self.runners.append(dict(form=form, name=name, seat=seat, shiny=shiny, d=0, fun=None, since=0, boost=0, cheer=-9,
-                                 pace=r.uniform(.098, .108), wave=r.uniform(0, 6), done=None,
-                                 stops=[(round(s, 2), r.choice(FUN)[0]) for s in stops if s < LAPS-.1]))
+        self.runners.append(dict(form=form, name=name, seat=seat, shiny=shiny, d=0, fun=None,
+                                 since=0, boost=0, cheer=-9, pace=r.uniform(.098, .108),
+                                 wave=r.uniform(0, 6), done=None,
+                                 stops=[(round(s, 2), r.choice(FUN)[0]) for s in stops
+                                        if s < LAPS-.1]))
 
     def joined(self, i):
         a = lead(self.f, i)
@@ -437,11 +462,12 @@ class Race(Play):
             if q['done'] is not None:
                 continue
             if q['fun']:
-                # 没人喊也会自己想起来在比赛。
+                # It remembers the race by itself, even if nobody calls.
                 if self.t-q['since'] > (2 if q['seat'] is None else 5):
                     q.update(fun=None)
                 continue
-            q['d'] += q['pace']*(1+.12*sin(self.t*1.7+q['wave']))*(1.45 if self.t < q['boost'] else 1)*dt
+            q['d'] += q['pace']*(1+.12*sin(self.t*1.7+q['wave']))*(
+                1.45 if self.t < q['boost'] else 1)*dt
             if q['stops'] and q['d'] >= q['stops'][0][0]:
                 q.update(fun=q['stops'].pop(0)[1], since=self.t)
             if q['d'] >= LAPS:
@@ -469,11 +495,12 @@ class Race(Play):
         return [['a', '喊「'+q['name']+'！」' if q['fun'] else '加油！']]
 
     def state(self):
-        return dict(runners=[[q['form'], q['name'], -1 if q['seat'] is None else q['seat'], int(q['shiny']), round(q['d'], 4), q['fun'],
-                              int(self.t < q['boost']), q['done']] for q in self.runners], laps=LAPS)
+        return dict(runners=[[q['form'], q['name'], -1 if q['seat'] is None else q['seat'],
+                              int(q['shiny']), round(q['d'], 4), q['fun'], int(self.t < q['boost']),
+                              q['done']] for q in self.runners], laps=LAPS)
 
 
-# ---------------------------------------------------------------- 摩天轮
+# Ferris wheel.
 class Ferris(Play):
     kind, title = 'ferris', '摩天轮'
     how = '左右转头看风景。到最高处的时候，能看见走过的地方。'
@@ -486,8 +513,9 @@ class Ferris(Play):
         return dict(length=self.limit)
 
 
-# ---------------------------------------------------------------- 最可爱伙伴大赛
-HATS = [('leaf', '枫叶帽'), ('straw', '小草帽'), ('party', '尖尖帽'), ('crown', '纸皇冠'), ('bow', '大蝴蝶结'), ('pot', '小汤锅')]
+# Cutest partner contest.
+HATS = [('leaf', '枫叶帽'), ('straw', '小草帽'), ('party', '尖尖帽'), ('crown', '纸皇冠'), ('bow', '大蝴蝶结'),
+        ('pot', '小汤锅')]
 POSES = [('jump', '蹦蹦跳'), ('spin', '转圈圈'), ('nap', '假装睡着'), ('proud', '挺起胸'), ('sway', '摇摇摆摆')]
 AWARD_WHERE = ['', '全镇', '河边', '早饭前', '下雨天', '站台上', '午睡时', '月亮下', '回头时', '排队时', '落叶里', '吃饱后']
 AWARD_WHAT = ['最会打哈欠', '最像小面包', '鼻子最忙', '最会歪头', '屁股最圆', '最会装没听见', '眨眼最慢', '最想回家吃饭',
@@ -497,7 +525,7 @@ FORM_INDEX = {k: n for n, k in enumerate(FORMS)}
 
 
 def award(form):
-    """每种伙伴一个不一样的奖。"""
+    """A different prize for every form."""
     n = FORM_INDEX.get(form, 0)
     return '「'+AWARD_WHERE[n//len(AWARD_WHAT)]+AWARD_WHAT[n % len(AWARD_WHAT)]+'」奖'
 
@@ -515,7 +543,8 @@ class Contest(Play):
         self.joined(self.seats[0])
 
     def joined(self, i):
-        self.acts[i] = dict(step='hat', hat=i, pose=i, since=0, votes=0, **{k: v for k, v in lead(self.f, i).items() if k != 'name'})
+        self.acts[i] = dict(step='hat', hat=i, pose=i, since=0, votes=0,
+                            **{k: v for k, v in lead(self.f, i).items() if k != 'name'})
 
     def quit(self, i):
         super().quit(i)
@@ -532,7 +561,7 @@ class Contest(Play):
             a.update(step='pose' if a['step'] == 'hat' else 'wait', since=self.t)
 
     def step(self, dt):
-        # 都打扮好了再一起亮相。
+        # Everyone appears together once all are dressed.
         if all(a['step'] == 'wait' for a in self.acts.values()):
             for a in self.acts.values():
                 a.update(step='show', since=self.t)
@@ -545,7 +574,9 @@ class Contest(Play):
                 a['votes'] = min(12, int((self.t-a['since'])*2.4))
 
     def over(self):
-        return bool(self.acts) and all(a['step'] == 'show' and self.t-a['since'] > self.SHOW for a in self.acts.values())
+        return (bool(self.acts)
+                and all(a['step'] == 'show' and self.t-a['since'] > self.SHOW
+                        for a in self.acts.values()))
 
     def summary(self, i):
         return lead(self.f, i)['name']+'得了'+award(self.acts[i]['form'])+'！全场十二颗爱心，一颗不少。'
@@ -559,12 +590,15 @@ class Contest(Play):
         return []
 
     def state(self):
-        return dict(acts={i: dict(step=a['step'], hat=HATS[a['hat']][0], hatName=HATS[a['hat']][1], pose=POSES[a['pose']][0],
-                                  poseName=POSES[a['pose']][1], since=round(self.t-a['since'], 2), votes=a['votes'], form=a['form'],
-                                  shiny=a['shiny'], award=award(a['form']) if a['step'] == 'show' else '') for i, a in self.acts.items()})
+        return dict(acts={i: dict(step=a['step'], hat=HATS[a['hat']][0], hatName=HATS[a['hat']][1],
+                                  pose=POSES[a['pose']][0], poseName=POSES[a['pose']][1],
+                                  since=round(self.t-a['since'], 2), votes=a['votes'],
+                                  form=a['form'], shiny=a['shiny'],
+                                  award=award(a['form']) if a['step'] == 'show' else '')
+                          for i, a in self.acts.items()})
 
 
-# ---------------------------------------------------------------- 红叶桥拍照
+# Photos on the red-leaf bridge.
 SNAPS = [('stand', '站直'), ('peace', '比个耶'), ('hug', '抱抱伙伴'), ('jump', '跳起来'), ('back', '看河水')]
 
 
@@ -600,8 +634,10 @@ class Photo(Play):
         if self.count is not None and self.snap is None and self.t-self.count > 3:
             f = self.f
             who = [0, 1] if f.solo else list(self.seats)
-            self.snap = dict(place='bridge', night=f.life.night(f.now), day=f.life.day(f.now), seats=[
-                dict(look=f.players[i]['look'], outfit=f.players[i].get('outfit', ''), accessories=dict(f.players[i].get('accessories', {})),
+            self.snap = dict(place='bridge', night=f.life.night(f.now), day=f.life.day(f.now),
+                             seats=[
+                dict(look=f.players[i]['look'], outfit=f.players[i].get('outfit', ''),
+                     accessories=dict(f.players[i].get('accessories', {})),
                      pose=SNAPS[self.pose.get(i, 1)][0], **lead(f, i)) for i in who])
 
     def over(self):
@@ -619,10 +655,11 @@ class Photo(Play):
 
     def state(self):
         return dict(pose={i: SNAPS[n] for i, n in self.pose.items()}, ready=sorted(self.ready),
-                    count=None if self.count is None else round(self.t-self.count, 2), snap=self.snap)
+                    count=None if self.count is None else round(self.t-self.count, 2),
+                    snap=self.snap)
 
 
-# ---------------------------------------------------------------- 晨芽生物：分拣树果、体检
+# Sprout Biotech: fruit sorting and check-up.
 class Sort(Play):
     kind, title = 'sort', '分拣树果'
     how = '红树果往左，蓝树果往右。两个人可以一起分。'
@@ -632,7 +669,8 @@ class Sort(Play):
     def setup(self):
         t, self.items = 1, []
         for n in range(self.COUNT):
-            self.items.append(dict(t=round(t, 2), blue=self.rng.random() < .5, to=None, by=None, at=0))
+            self.items.append(dict(t=round(t, 2), blue=self.rng.random() < .5, to=None, by=None,
+                                   at=0))
             t += 1.25-.03*n
         self.limit = t+2
 
@@ -644,15 +682,17 @@ class Sort(Play):
 
     def summary(self, i):
         good = sum(q['to'] == int(q['blue']) for q in self.items)
-        return '%d 颗全分对了！机械臂朝你们点了点头。' % good if good == self.COUNT else \
-            '分对了 %d 颗。滚错篮子的那几颗，进了%s的肚子。' % (good, lead(self.f, i)['name'])
+        return ('%d 颗全分对了！机械臂朝你们点了点头。' % good if good == self.COUNT
+                else '分对了 %d 颗。滚错篮子的那几颗，进了%s的肚子。' % (good, lead(self.f, i)['name']))
 
     def bar(self, i):
         return [['x', '红 · 左'], ['a', '蓝 · 右']]
 
     def state(self):
-        return dict(items=[[q['t'], int(q['blue']), q['to'], q['at']] for q in self.items if -1 < self.t-q['t'] < 4], fall=self.FALL,
-                    good=sum(q['to'] == int(q['blue']) for q in self.items if q['to'] is not None), total=self.COUNT)
+        return dict(items=[[q['t'], int(q['blue']), q['to'], q['at']] for q in self.items
+                           if -1 < self.t-q['t'] < 4], fall=self.FALL,
+                    good=sum(q['to'] == int(q['blue']) for q in self.items if q['to'] is not None),
+                    total=self.COUNT)
 
 
 CHECKS = [('睡眠', ['优秀', '优秀，有点太优秀了', '在检查的时候睡着了']), ('毛发', ['蓬松', '粘着饼干渣', '摸起来像刚晒过的被子']),
@@ -682,7 +722,7 @@ class Checkup(Play):
                     card=checkup(a['form']) if self.phase == 'end' else None)
 
 
-# ---------------------------------------------------------------- 站台上的小画家
+# The young painter on the platform.
 class Sitting(Play):
     kind, title = 'sitting', '站好，别动'
     how = '小画家要画你了。松开方向，站一会儿。'
@@ -707,12 +747,14 @@ class Sitting(Play):
         return '「画好了！一模一样！」'
 
     def state(self):
-        return dict(still=round(min(1, self.still/self.HOLD), 2), oops=round(self.t-self.moved, 1) if self.moved > 0 else None,
-                    drawing=self.f.town_drawing(self.seats[0]) if self.phase == 'end' and self.seats else None)
+        return dict(still=round(min(1, self.still/self.HOLD), 2),
+                    oops=round(self.t-self.moved, 1) if self.moved > 0 else None,
+                    drawing=self.f.town_drawing(self.seats[0]) if self.phase == 'end'
+                    and self.seats else None)
 
 
 class Card(Play):
-    """集章卡：不是游戏，翻开看一眼。"""
+    """The stamp card: not a game, just a look."""
     kind, title, stamp, skip_gather, solo_only = 'card', '集章卡', False, True, True
     limit = 9999
 
@@ -724,4 +766,5 @@ class Card(Play):
         return [['a', '收好']]
 
 
-GAMES = {c.kind: c for c in (Koi, Ring, Drums, Race, Ferris, Contest, Photo, Sort, Checkup, Sitting, Card)}
+GAMES = {c.kind: c
+         for c in (Koi, Ring, Drums, Race, Ferris, Contest, Photo, Sort, Checkup, Sitting, Card)}

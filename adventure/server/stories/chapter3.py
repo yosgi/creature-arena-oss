@@ -1,20 +1,26 @@
-"""Chapter three story: two gym leaders who disagree, the partner who will not fight, the stele king and the second rival duel.
-
-第三章《我们开始不一样了》：常青深林、古树之心、风蚀石阵、沙下回廊。Field 混入这一组方法。
-- 四片区域都挂在家乡西边（常青林西、雾松林西、岩岸西），不需要先打第一、二章；只靠等级带（野生 11–15）
-  和场景技能挡支线，不挡任何主路。两座道馆（沙岩、深林）顺序随意，分别是第 4、5 枚徽章（按已获徽章数算）。
-- 不肯上场的伙伴：沙下回廊入口的陶俑兵。鼓励、尊重、调查三选一，按人记录，双人可以各选各的。
-- 两位馆主在各自道馆赛后对它看法相反；两座都赢了以后，古树之心有一场三方对话。
-- 第二次劲敌战：两座道馆都赢了才会在根桥出现，胜负照实记录。只有从根桥发起的那一场算（Trial.rival2 标记，
-  见 journey.request），别处的劲敌对战、长椅约战都不算。之后两人暂时分开：双人各自收到不同的下一站提示，
-  单人模式的劲敌离队一段时间——这段时间只是约不了对战；道馆、霸主的共同挑战仍由 AI 同伴接第二席，
-  单人不会因此卡住。
-- 碑王：先在风蚀石阵拓下三段碑文、念出来，沙暴就停了（场地从沙地换成晴天，碑王也弱一些）；也可以直接挑战。
-- 千年心木：有人两座道馆都通关、雨后的清晨出现在古树之心；出现后留到当天结束（至少 LEGEND_STAY 秒），
-  打到一半窗口过了也不会消失。挑战和邀请同行按人：自己两座道馆都通关才行。
-- 本章不揭晓任何十年前的事。沙下回廊的旧浮标只描写外观，不解释。
-- 剧情状态整片世界共享，手记按人记录。所有入口自己吞掉异常：tick / act / restore 不能因为这里抛错。
-地点、文案登记在 register()，由 journey.py 在建表时调用（这里不在模块顶层导入 journey，免得循环导入）。
+"""Chapter three story: two gym leaders who disagree, the partner who will not fight, the stele
+king and the second rival duel.
+- Its four zones hang on the west side of home and need no earlier chapter; only wild levels
+(11-15) and field skills limit side paths. The two gyms can be done in any order.
+- The partner who will not fight is a Terracot at the entrance of the gallery. Encourage, respect
+or investigate: each player chooses for themselves.
+- After their battles the two leaders judge it differently; with both badges there is a talk
+between all three at the old tree.
+- The second rival duel appears at the root bridge once both gyms are won, and its real result is
+recorded. Only a duel started there counts (Trial.rival2, see journey.request). Afterwards the two
+part for a while: each gets a different hint, and in solo play the rival cannot be asked for a
+duel. The AI companion still joins cooperative battles, so solo play is never stuck.
+- The stele king: collecting and reading the three rubbings ends the sandstorm and weakens it, but
+it can be fought at once.
+- Elderheart appears at the old tree on a morning after rain once someone has both gyms, and stays
+until the end of the day (at least LEGEND_STAY seconds). Challenging and inviting it need both
+gyms per player.
+- This chapter reveals nothing about ten years ago. The old buoy in the gallery is described but
+not explained.
+- Story state is shared by the world, the journal is per player. Entry points catch their own
+exceptions: tick, act and restore must not raise from here.
+journey calls register() while building its tables, so journey is not imported at the top of this
+module.
 """
 import copy
 import logging
@@ -24,29 +30,35 @@ from world.regions import GYM_ROOMS, Z
 
 GYMS = ('sandstone', 'deepwood')
 GLYPHS = ('glyph0', 'glyph1', 'glyph2')
-# 剧情面板由这里接管的地点（道馆、碑王、碑文、传说仍走 journey 的通用流程）。
+# Story panels handled here. Gyms, the stele king, inscriptions and the legend use the common
+# flow.
 STORY = {'reluctant', 'buoy', 'suyan', 'taiyi', 'heart_talk', 'rival2'}
-# 第三章的故事目标：玩家在第三章的区域里时，路牌和红色感叹号优先指向这些（signs.goal）。
+# Story goals of chapter three: inside its zones, signposts and the red mark point here first
+# (signs.goal).
 GOALS = ['sandstone', 'deepwood', 'reluctant', 'stele', 'heart_talk', 'rival2']
 CHOICES = ('encourage', 'respect', 'investigate')
 RIVAL_STATES = ('waiting', 'done')
 RESULTS = (None, 'victory', 'loss', 'draw')
-# 劲敌离队的游戏时长（秒，Field.now 的口径：房间的累计游玩时间，存档里一起保存）。
+# How long the rival stays away, in seconds of Field.now (total play time of the room, which is
+# saved).
 AWAY = 900
-# 千年心木出现后至少留这么久（秒）；一般留到当天结束。
+# Elderheart stays at least this many seconds, usually until the end of the day.
 LEGEND_STAY = 300
-# 雨后：最近这么多秒内下过雨，现在雨停了。清晨：游戏时间 5–10 点。
+# After rain: it rained within this many seconds and has stopped. Morning: 5 to 10 o'clock game
+# time.
 AFTER_RAIN = 900
 RAINY = ('小雨', '阵雨', '雷雨')
 
 
 def fresh_state():
-    # rival.pending 已不再使用（第二次劲敌战改为按 Trial.rival2 标记判断），保留字段只为存档结构不变，恒为 None。
+    # rival.pending is no longer used (Trial.rival2 marks the duel) and is always None; it only
+    # keeps the save structure.
     return dict(reluctant=[None, None], heart=[False, False],
-                rival=dict(state='waiting', pending=None, result=[None, None], hints=[None, None], away_until=0))
+                rival=dict(state='waiting', pending=None, result=[None, None], hints=[None, None],
+                           away_until=0))
 
 
-# ---- 对白 ----
+# Dialogue.
 RELUCTANT = ('回廊入口的沙地上坐着一只陶俑兵，半个身子还埋在沙里。有训练家想挑战它，它就把脑袋缩进陶甲，一动不动。\n'
              '旁边插着一块木牌：「这孩子不肯比赛。请别勉强它。」')
 RELUCTANT_DONE = {
@@ -98,15 +110,16 @@ LEGEND_WAIT = ('雨水还挂在叶尖上。古树下那棵会走路的树看了�
 SOLO_BACK = '劲敌从峡谷回来了，背包上多了几道划痕。「我回来了。下一站，一起走？」'
 
 
-# ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第三章的地点、碑文线索和文案登记进 journey 的表。j 是 journey 模块。"""
+    """Register places, inscription clues and texts of chapter three in the tables of `j`."""
     spot = j.spot
-    # 两座道馆：阵容见 docs/content_expansion_plan.md M3；rec 是 balance_report.py 用的推荐等级。
-    spot('sandstone', Z('room.sandstone_gym'), *GYM_ROOMS['room.sandstone_gym']['stage'], '沙岩道馆', 'gym', 'terrarch', 15, terrain='sand',
-         ally='dunedelver', bench=['dunedelver', 'ekans'], bench_level=14, power=1.6, badge='沙岩徽章', rec=15)
-    spot('deepwood', Z('room.deepwood_gym'), *GYM_ROOMS['room.deepwood_gym']['stage'], '深林道馆', 'gym', 'mossmound', 15, terrain='grass',
-         ally='skiploom', bench=['skiploom', 'barkling'], bench_level=14, power=1.6, badge='深林徽章', rec=15)
+    # The two gyms. rec is the recommended level used by balance_report.py.
+    spot('sandstone', Z('room.sandstone_gym'), *GYM_ROOMS['room.sandstone_gym']['stage'], '沙岩道馆',
+         'gym', 'terrarch', 15, terrain='sand', ally='dunedelver', bench=['dunedelver', 'ekans'],
+         bench_level=14, power=1.6, badge='沙岩徽章', rec=15)
+    spot('deepwood', Z('room.deepwood_gym'), *GYM_ROOMS['room.deepwood_gym']['stage'], '深林道馆',
+         'gym', 'mossmound', 15, terrain='grass', ally='skiploom', bench=['skiploom', 'barkling'],
+         bench_level=14, power=1.6, badge='深林徽章', rec=15)
     j.AFTER.update({
         'sandstone': ('宿岩把沙岩徽章放进你手心。「回廊口那只不肯比赛的陶俑兵？它天生就不是那块料。'
                       '别勉强它，也别在它身上浪费时间。」'),
@@ -120,11 +133,13 @@ def register(j):
         'deepwood': '馆主苔衣把一盆刚浇过水的树苗挪到窗台上。「你的伙伴想上场吗？想的话，我们就开始。」',
         'stele': '回廊最深处的石台上，盘着一条巨大的石蛇。它每呼吸一次，回廊里就卷起一阵沙暴，鳞片上的文字跟着变换。',
     })
-    # 进化故事霸主「沉睡的碑王」：可以直接打；先在风蚀石阵拓下三段碑文并念出来，沙暴会停（STEPS['stele']）。
-    # calm：念过碑文后半血阶段的场地（neutral = 晴天，不再有沙暴），见 trials.Trial。
-    spot('stele', Z('sand_halls'), 46, 10, '沉睡的碑王', 'boss', 'stelewyrm', 17, terrain='sand', ally='glyphsnake',
-         power=2.4, calm='neutral', rec=17)
-    for n, (x, y, name) in enumerate([(18, 12, '北边石环的碑文'), (46, 30, '东南石环的碑文'), (14, 31, '西南石环的碑文')]):
+    # The stele king can be fought at once. Reading the three rubbings first ends the sandstorm
+    # (STEPS['stele']).
+    # calm: the weather of its second half after reading them (neutral = clear); see trials.Trial.
+    spot('stele', Z('sand_halls'), 46, 10, '沉睡的碑王', 'boss', 'stelewyrm', 17, terrain='sand',
+         ally='glyphsnake', power=2.4, calm='neutral', rec=17)
+    for n, (x, y, name) in enumerate([(18, 12, '北边石环的碑文'), (46, 30, '东南石环的碑文'),
+                                      (14, 31, '西南石环的碑文')]):
         spot(GLYPHS[n], Z('wind_stones'), x, y, name)
     j.CLUES.update({
         'glyph0': '「沙从北边来，」第一段碑文这样写，「它睡着的时候，回廊里起风。」',
@@ -132,16 +147,17 @@ def register(j):
         'glyph2': '「风停的时候，太阳会照进回廊。」第三段碑文的最后一个字被沙磨平了。',
     })
     j.STEPS['stele'] = list(GLYPHS)
-    # 传说「千年心木」：两座道馆都通关、雨后的清晨出现在古树之心（Field.ch3_legend_ready）。
+    # The legend Elderheart appears on a morning after rain once both gyms are won
+    # (Field.ch3_legend_ready).
     j.LEGENDS['elderheart'] = ('雨后的古树', '雨水还挂在叶尖上。古树下站着一棵会走路的树，根是金属色的，树干中间有一圈发光的木纹。')
-    spot('elderheart', Z('elder_heart'), 38, 21, j.LEGENDS['elderheart'][0], 'legend', 'elderheart', 18,
-         terrain='grass', ally='heartsprout', power=1.5, rec=18)
-    # 剧情地点。
+    spot('elderheart', Z('elder_heart'), 38, 21, j.LEGENDS['elderheart'][0], 'legend', 'elderheart',
+         18, terrain='grass', ally='heartsprout', power=1.5, rec=18)
+    # Story places.
     spot('reluctant', Z('sand_halls'), 40, 37, '不肯比赛的陶俑兵', 'story', 'terracot')
     spot('buoy', Z('sand_halls'), 22, 32, '半埋的旧浮标', 'story')
-    x,y=GYM_ROOMS['room.sandstone_gym']['stage']
+    x, y = GYM_ROOMS['room.sandstone_gym']['stage']
     spot('suyan', Z('room.sandstone_gym'), x+3, y, '馆主宿岩', 'story', trainer=6)
-    x,y=GYM_ROOMS['room.deepwood_gym']['stage']
+    x, y = GYM_ROOMS['room.deepwood_gym']['stage']
     spot('taiyi', Z('room.deepwood_gym'), x+3, y, '馆主苔衣', 'story', trainer=8)
     spot('heart_talk', Z('elder_heart'), 27, 24, '古树下的两张折凳', 'story')
     spot('rival2', Z('elder_heart'), 50, 24, '根桥', 'story')
@@ -152,23 +168,23 @@ class ChapterThree:
 
     def init_ch3(self):
         self.ch3 = fresh_state()
-        # 千年心木这次出现留到什么时候（不进存档：重开房间后按天气重新判断）。
+        # How long Elderheart stays this time. Not saved: after reopening the room the weather
+        # decides again.
         self.ch3_legend_until = 0
 
-    # ---- 状态 ----
     def ch3_both(self, i):
-        """这位训练家两座第三章道馆都赢过。"""
+        """Whether this trainer has won both gyms of chapter three."""
         return all(self.seen[i].get(k) == '胜利' for k in GYMS)
 
     def ch3_seats(self):
         return [0] if self.solo else [0, 1]
 
     def ch3_visible(self, k):
-        """第三章的剧情地点一直都在，内容随进度变化（没有一闪而过的地点）。"""
+        """The story places of chapter three are always there; only their content changes."""
         return k in STORY
 
     def ch3_done(self, i, k):
-        """地点上还要不要挂提示。"""
+        """Whether this place needs no hint any more."""
         ch = self.ch3
         if k == 'reluctant':
             return ch['reluctant'][i] is not None
@@ -198,7 +214,7 @@ class ChapterThree:
         return False
 
     def ch3_goal_spot(self, i, k):
-        """三方对话和劲敌战要先拿到两枚徽章：还没拿到时指向缺的那座道馆。"""
+        """The talk and the rival duel need both badges; until then point at the missing gym."""
         if k in ('heart_talk', 'rival2') and not self.ch3_both(i):
             return next(g for g in GYMS if self.seen[i].get(g) != '胜利')
         return k
@@ -207,14 +223,17 @@ class ChapterThree:
         return self.solo and self.ch3['rival']['away_until'] > self.now
 
     def ch3_legend_window(self):
-        """现在是清晨（5–10 点），雨刚停（最近 AFTER_RAIN 秒内下过雨，现在没下）。"""
+        """Morning (5 to 10) and the rain has just stopped (within AFTER_RAIN seconds)."""
         if not 5 <= self.life.hour(self.now) < 10 or self.sky in RAINY:
             return False
         return any(self.sky_at(self.now-t) in RAINY for t in range(30, AFTER_RAIN+1, 30))
 
     def ch3_legend_ready(self):
-        """千年心木在不在古树之心（整片世界一份）：有人两座道馆都通关，并且正在窗口里，或者这次出现还没到时候走。
-        出现后留到当天结束、至少 LEGEND_STAY 秒，免得一场对战打到一半它就消失。能不能挑战按人另判（journey.actions）。"""
+        """Whether Elderheart is at the old tree, once for the whole world: someone has both gyms
+        and the time is right, or this appearance is not over yet.
+        It stays until the end of the day, at least LEGEND_STAY seconds, so that it does not
+        vanish during a battle. Who may challenge it is checked per player (journey.actions).
+        """
         try:
             if not any(self.ch3_both(i) for i in self.ch3_seats()):
                 return False
@@ -229,11 +248,10 @@ class ChapterThree:
             return False
 
     def sky_at(self, t):
-        """t 时刻的天气，和 journey.start_weather 同一套循环。"""
+        """Weather at time t, from the same cycle as journey.start_weather."""
         from field.journey import SKY_START, weather_at
         return weather_at(self.life.offset+t-SKY_START)[2]
 
-    # ---- 调查面板 ----
     def ch3_panel(self, i, key, ticket):
         from field.journey import SPOTS
         try:
@@ -241,7 +259,8 @@ class ChapterThree:
         except Exception:
             logging.exception('Chapter three panel failed')
             text, buttons, form = '', [], ''
-        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons, form=form, level=0)
+        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons,
+                    form=form, level=0)
 
     def _ch3_panel(self, i, key):
         ch = self.ch3
@@ -297,13 +316,18 @@ class ChapterThree:
             ch['heart'][i] = True
             self.record(i, HEART_LOG)
             return self.notice(i, '宿岩和苔衣起身告辞，往两个方向走了。')
-        if key == 'rival2' and cmd == 'duel' and ch['rival']['state'] != 'done' and self.ch3_both(i):
-            # 不再记「发起时刻」：标记跟着邀请走到 Trial 上（拒绝、过期、被挡下时自然就没有这场对战）。
+        if (key == 'rival2' and cmd == 'duel' and ch['rival']['state'] != 'done'
+            and self.ch3_both(i)):
+            # The mark travels with the invitation into the Trial, so a refused or expired
+            # invitation simply leaves no story duel.
             return self.request(i, 'duel', rival2=True)
 
     def ch3_after_trial(self, trial, outcome):
-        """劲敌对战结束：从根桥发起的那一场（trial.rival2）记成第二次劲敌战（真实胜负），之后两人暂时分开。
-        打多久都算；撤退、断线不算，可以再约。"""
+        """The end of a rival duel. One started at the root bridge (trial.rival2) is recorded as
+        the second rival duel with its real result, and the two part for a while.
+        Its length does not matter; a retreat or a disconnect does not count and it can be
+        repeated.
+        """
         try:
             rival = self.ch3['rival']
             if not getattr(trial, 'rival2', False) or rival['state'] == 'done':
@@ -313,8 +337,10 @@ class ChapterThree:
             rival.update(state='done', pending=None)
             for seat in trial.seats:
                 won = outcome == ('B' if seat != trial.host else 'A')
-                rival['result'][seat] = 'draw' if outcome == 'draw' else 'victory' if won else 'loss'
-            # 双人：发起的一方收到古城方向，另一方收到峡谷方向。单人：玩家收到古城方向，劲敌去了峡谷。
+                rival['result'][seat] = ('draw' if outcome == 'draw' else 'victory' if won
+                                         else 'loss')
+            # Two players: the host gets the hint towards the city, the other one towards the
+            # gorge. Solo: the player gets the city, and the rival has gone to the gorge.
             rival['hints'][trial.host] = 'city'
             if self.solo:
                 rival['away_until'] = self.now+AWAY
@@ -332,21 +358,20 @@ class ChapterThree:
             logging.exception('Chapter three rival result failed')
 
     def ch3_check(self):
-        """状态被意外改坏时按读档的规则修回来。"""
+        """Repair a damaged state by the same rules as when loading."""
         try:
             ch = self.ch3
             r = ch['rival']
             if (len(ch['reluctant']) == 2 and all(c in (None, *CHOICES) for c in ch['reluctant'])
-                    and len(ch['heart']) == 2 and r['state'] in RIVAL_STATES
-                    and all(x in RESULTS for x in r['result']) and type(r['away_until']) in (int, float)
-                    and math.isfinite(r['away_until'])):
+                and len(ch['heart']) == 2 and r['state'] in RIVAL_STATES
+                and all(x in RESULTS for x in r['result'])
+                and type(r['away_until']) in (int, float) and math.isfinite(r['away_until'])):
                 return
         except Exception:
             pass
         logging.warning('Chapter three state repaired')
         self.load_ch3(getattr(self, 'ch3', None))
 
-    # ---- 每帧 ----
     def tick_ch3(self):
         self.ch3_check()
         try:
@@ -360,13 +385,13 @@ class ChapterThree:
         except Exception:
             logging.exception('Chapter three tick failed')
 
-    # ---- 给客户端 ----
     def ch3_view(self, i):
         self.ch3_check()
         try:
             rival = self.ch3['rival']
-            return dict(chapter3=dict(reluctant=self.ch3['reluctant'][i], heart=self.ch3['heart'][i],
-                                      rival=rival['state'], result=rival['result'][i], hint=rival['hints'][i],
+            return dict(chapter3=dict(reluctant=self.ch3['reluctant'][i],
+                                      heart=self.ch3['heart'][i], rival=rival['state'],
+                                      result=rival['result'][i], hint=rival['hints'][i],
                                       away=self.ch3_rival_away()))
         except Exception:
             logging.exception('Chapter three view failed')
@@ -385,12 +410,13 @@ class ChapterThree:
         except Exception:
             logging.exception('Chapter three decorate failed')
 
-    # ---- 存档 ----
     def ch3_state(self):
         return copy.deepcopy(self.ch3)
 
     def load_ch3(self, v):
-        """旧存档没有这一段：保持初始状态。坏数据逐项丢回默认值。"""
+        """Without this part (old saves) keep the initial state; bad entries fall back to their
+        defaults one by one.
+        """
         self.init_ch3()
         if not isinstance(v, dict):
             return
@@ -412,10 +438,11 @@ class ChapterThree:
                 hints = r.get('hints') if isinstance(r.get('hints'), list) else []
                 mine['hints'] = [h if h in RIVAL_HINT else None for h in (hints+[None, None])[:2]]
                 away = r.get('away_until')
-                # 只收有限的正数，并且不超过「现在 + AWAY」（改坏的存档不能让劲敌永远不回来）。
+                # Accept only a finite positive number up to now + AWAY, so that an edited save
+                # cannot keep the rival away forever.
                 ok = type(away) in (int, float) and math.isfinite(away) and away > 0
                 mine['away_until'] = min(away, self.now+AWAY) if ok else 0
-            # 读档时不保留「刚发起的约战」：对战本身不存档。
+            # A duel just started is not kept, because battles are not saved.
             mine['pending'] = None
         except Exception:
             logging.exception('Bad chapter three save data; story reset')

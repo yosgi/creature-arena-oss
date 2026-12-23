@@ -18,7 +18,8 @@ def select_interface(address='auto'):
     for name, addresses in psutil.net_if_addrs().items():
         if name not in stats or not stats[name].isup:
             continue
-        if address == 'auto' and name.startswith(('utun', 'tun', 'tap', 'wg', 'docker', 'veth', 'br-', 'vmnet')):
+        if (address == 'auto'
+            and name.startswith(('utun', 'tun', 'tap', 'wg', 'docker', 'veth', 'br-', 'vmnet'))):
             continue
         for entry in addresses:
             if entry.family != socket.AF_INET or not entry.netmask:
@@ -63,7 +64,7 @@ class LocalNetwork:
 async def local_only(request, handler):
     network = request.app['lan']
     if (not network.allows(request.remote, request.host)
-            or any(h in request.headers for h in ('Forwarded', 'X-Forwarded-For', 'CF-Connecting-IP'))):
+        or any(h in request.headers for h in ('Forwarded', 'X-Forwarded-For', 'CF-Connecting-IP'))):
         raise web.HTTPForbidden()
     return await handler(request)
 

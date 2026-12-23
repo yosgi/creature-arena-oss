@@ -1,4 +1,5 @@
 """单人模式：AI 同伴加入野外对战。Run with python3 -m unittest -v test_ai_ally.py."""
+import asyncio
 import unittest
 
 from battle.encounter import Encounter, member

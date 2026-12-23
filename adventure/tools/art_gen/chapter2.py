@@ -18,8 +18,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from render import euler, transform, ramp, render, crop_frames, sheet  # noqa: E402
-from creatures import (ASSETS, ANIMS, MIRROR, ROOT, E, mirror_pair, eyes, eyes_on, quad_legs, biped_legs,  # noqa: E402
-                       read_rig, pose_for, posed, anim_xml, silhouette, contact_sheet, record_silhouettes)
+from creatures import (ASSETS, ANIMS, MIRROR, ROOT, E, mirror_pair, eyes, eyes_on, quad_legs,
+                       biped_legs, # noqa: E402
+                       read_rig, pose_for, posed, anim_xml, silhouette, contact_sheet,
+                       record_silhouettes)
 
 SHEET = ROOT / 'docs/art/chapter2_creatures.png'
 CREDITS = '本形态为项目原创，由 adventure/tools/art_gen/chapter2.py 程序化生成（帧数与时长参照 {rig} 的 AnimData）。\n'
@@ -40,10 +42,12 @@ def face_eyes(head_c, head_r, yaw, rise, size, p, pal='eye', sink=0.25):
     c = [c[i] - n[i] * sink for i in range(3)]
     rot = (-math.degrees(math.asin(n[1])), math.degrees(math.atan2(n[0], n[2])), 0)
     rr = (size[0], size[1] * max(0.18, p.blink), size[2])
-    return mirror_pair(c[0], (c[1], c[2]), rr, pal, 'eyes', rot=rot, mat='eye' if p.blink > 0.5 else 'flat')
+    return mirror_pair(c[0], (c[1], c[2]), rr, pal, 'eyes', rot=rot,
+                       mat='eye' if p.blink > 0.5 else 'flat')
 
 
 # ---------------------------------------------------------------- 物种
+
 
 def platcat(p):
     """站台猫：在车站长椅上打盹的小猫，耳尖像被检票钳打过的缺口，脖子上系着列车员蓝的项圈。"""
@@ -65,7 +69,8 @@ def platcat(p):
     # 检票钳耳：耳根一块，耳尖分成两瓣，中间留出 V 形缺口。
     for s in (1, -1):
         ear = [E((s * 3.0, 15.4, 3.0), (2.0, 2.2, 0.8), 'cream', 'ear', rot=(0, 0, -s * 14)),
-               E((s * 3.0, 15.2, 3.5), (1.2, 1.4, 0.4), 'pink', 'ear', rot=(0, 0, -s * 14), mat='flat'),
+               E((s * 3.0, 15.2, 3.5), (1.2, 1.4, 0.4), 'pink', 'ear', rot=(0, 0, -s * 14),
+                 mat='flat'),
                E((s * 1.9, 17.9, 3.0), (0.75, 1.4, 0.7), 'grey', 'ear', rot=(0, 0, s * 4)),
                E((s * 4.3, 17.3, 3.0), (0.75, 1.4, 0.7), 'grey', 'ear', rot=(0, 0, -s * 38))]
         transform(ear, R=euler(0, 0, -s * 6 * p.sway), pivot=(s * 2.6, 13.6, 3.0))
@@ -91,7 +96,8 @@ def _hound(p, big=False):
         *quad_legs(1.9, 4.0, -5.4, 3.8, (0.95, 3.8, 0.95), 'coatdark', p, stride=2.2),
     ]
     for leg in [q for q in parts if q.group == 'leg']:
-        parts.append(E((leg.c[0], leg.c[1] - 3.3, leg.c[2] + 0.5), (1.0, 0.7, 1.3), 'coatdark', 'paw'))
+        parts.append(E((leg.c[0], leg.c[1] - 3.3, leg.c[2] + 0.5), (1.0, 0.7, 1.3), 'coatdark',
+                       'paw'))
     # 立耳；左耳尖折下来一截，显得野。
     for s in (1, -1):
         ear = [E((s * 1.9, 18.6, 4.8), (0.9, 1.9, 0.7), 'coat', 'ear', rot=(0, 0, -s * 12))]
@@ -103,8 +109,8 @@ def _hound(p, big=False):
         parts += ear
     # 蓬乱的背毛：沿脊背几撮。
     for k, z in enumerate((2.4, 0.0, -2.4, -4.6)):
-        parts.append(E((0.4 * (k % 2 * 2 - 1), 13.4 - 0.2 * k, z), (0.7, 1.1, 0.9), 'coatdark', 'tuft%d' % k,
-                       rot=(-35, 0, 0)))
+        parts.append(E((0.4 * (k % 2 * 2 - 1), 13.4 - 0.2 * k, z), (0.7, 1.1, 0.9), 'coatdark',
+                       'tuft%d' % k, rot=(-35, 0, 0)))
     tail = [E((0, 11.0, -8.0), (0.9, 0.9, 2.6), 'coat', 'tail', rot=(25, 0, 0)),
             E((0, 9.8, -10.2), (1.1, 1.1, 1.4), 'rust', 'tail')]
     transform(tail, R=euler(0, 16 * p.sway, 0), pivot=(0, 11, -7))
@@ -124,9 +130,12 @@ def _hound(p, big=False):
         if q.group == 'body' and q.pal == 'coat':
             q.r = q.r * np.array([1.3, 1.15, 1.0])
     parts += [E((0, 10.4, 3.8), (3.4, 3.0, 2.6), 'smoke', 'chest')]
-    for k, (x, y, z, r, rz) in enumerate(((0, 14.6, 2.4, (4.2, 2.6, 2.6), 0), (3.0, 13.0, 3.2, (1.8, 2.6, 2.0), -15),
-                                          (-3.0, 13.0, 3.2, (1.8, 2.6, 2.0), 15), (0, 16.2, 0.8, (3.0, 2.0, 2.2), 0),
-                                          (3.6, 11.4, 2.4, (1.2, 2.2, 1.4), -25), (-3.6, 11.4, 2.4, (1.2, 2.2, 1.4), 25),
+    for k, (x, y, z, r, rz) in enumerate(((0, 14.6, 2.4, (4.2, 2.6, 2.6), 0),
+                                          (3.0, 13.0, 3.2, (1.8, 2.6, 2.0), -15),
+                                          (-3.0, 13.0, 3.2, (1.8, 2.6, 2.0), 15),
+                                          (0, 16.2, 0.8, (3.0, 2.0, 2.2), 0),
+                                          (3.6, 11.4, 2.4, (1.2, 2.2, 1.4), -25),
+                                          (-3.6, 11.4, 2.4, (1.2, 2.2, 1.4), 25),
                                           (0, 14.6, -1.2, (2.6, 1.8, 2.2), 0))):
         parts.append(E((x, y, z), r, 'mane' if k % 2 else 'mane2', 'mane', rot=(-20, 0, rz)))
     parts += [E((0, 10.4, 6.6), (0.5, 0.8, 0.5), 'coatdark', 'lantern'),
@@ -157,12 +166,13 @@ def _snail_body(p, s=1.0):
         E((0, 4.0, 8.4 * stretch), (1.0, 0.35, 0.3), 'bodydark', 'head', mat='flat'),
     ]
     for side in (1, -1):
-        stalk = [E((side * 1.3, 8.8, 6.6 * stretch), (0.45, 1.8, 0.45), 'body', 'stalk', rot=(15, 0, -side * 15)),
+        stalk = [E((side * 1.3, 8.8, 6.6 * stretch), (0.45, 1.8, 0.45), 'body', 'stalk',
+                   rot=(15, 0, -side * 15)),
                  E((side * 1.75, 10.6, 7.1 * stretch), (0.8, 0.8, 0.8), 'body', 'stalk')]
         transform(stalk, R=euler(0, 0, -side * 5 * p.sway), pivot=(side * 1.1, 7.2, 6.4))
         parts += stalk
-        parts += [E((side * 1.75, 10.7, 7.75 * stretch), (0.5, 0.6 * max(0.2, p.blink), 0.3), 'eye', 'eyes',
-                    mat='eye' if p.blink > 0.5 else 'flat')]
+        parts += [E((side * 1.75, 10.7, 7.75 * stretch), (0.5, 0.6 * max(0.2, p.blink), 0.3), 'eye',
+                    'eyes', mat='eye' if p.blink > 0.5 else 'flat')]
     transform(parts, scale=(s, s, s))
     return parts
 
@@ -174,8 +184,9 @@ def _puffs(base, p, n=3, size=1.0):
     for k in range(n):
         t = (k + (p.phase * 2) % 1) / n
         r = (0.9 + 0.9 * t) * size
-        out.append(E((x + 0.6 * math.sin(6 * t + k), y + (0.8 + 3.6 * t) * size, z - 1.6 * t * size), (r, r * 0.9, r),
-                     'steam' if k % 2 else 'steam2', 'steam'))
+        out.append(E((x + 0.6 * math.sin(6 * t + k), y + (0.8 + 3.6 * t) * size,
+                      z - 1.6 * t * size), (r, r * 0.9, r), 'steam' if k % 2 else 'steam2',
+                     'steam'))
     return out
 
 
@@ -195,8 +206,8 @@ def steamsnail(p):
     # 铆钉：沿铁箍一圈
     for k in range(10):
         a = 2 * math.pi * k / 10
-        parts.append(E((4.55 * math.sin(a), 8.0 + 0.8 * math.cos(a), -2.4 + 4.9 * math.cos(a)), (0.4, 0.4, 0.4),
-                       'rivet', 'rivet', mat='flat'))
+        parts.append(E((4.55 * math.sin(a), 8.0 + 0.8 * math.cos(a), -2.4 + 4.9 * math.cos(a)),
+                       (0.4, 0.4, 0.4), 'rivet', 'rivet', mat='flat'))
     return parts + _puffs((0.6, 15.6, -3.4), p, size=1.15)
 
 
@@ -253,15 +264,18 @@ def tinbeetle(p):
             for xx in (1.2, 3.4):
                 u, t = (xx - 2.35) / r[0], (zz - c[2]) / r[2]
                 yy = c[1] + r[1] * math.sqrt(max(0.05, 1 - u * u - t * t))
-                parts.append(E((side * xx, yy, zz), (0.42, 0.42, 0.42), 'rivet', 'elytron%d' % side, mat='flat'))
+                parts.append(E((side * xx, yy, zz), (0.42, 0.42, 0.42), 'rivet', 'elytron%d' % side,
+                               mat='flat'))
     for x in (-2.4, -0.8, 0.8, 2.4):
-        parts.append(E((x, 9.7 - 0.12 * x * x, 3.4), (0.4, 0.4, 0.4), 'rivet', 'pronotum', mat='flat'))
-    parts += [E((-2.4, 9.4, -3.6), (1.1, 0.4, 1.0), 'rust', 'elytron-1', mat='flat', rot=(0, 0, 25))]
+        parts.append(E((x, 9.7 - 0.12 * x * x, 3.4), (0.4, 0.4, 0.4), 'rivet', 'pronotum',
+                       mat='flat'))
+    parts += [E((-2.4, 9.4, -3.6), (1.1, 0.4, 1.0), 'rust', 'elytron-1', mat='flat',
+                rot=(0, 0, 25))]
     for z, phase in ((3.4, 1), (0.0, -1), (-3.6, 1)):
         for sx in (1, -1):
             sw = p.swing * phase * sx
-            parts.append(E((sx * 4.9, 1.8 + max(0, sw) * p.lift * 0.6, z + sw * 1.2), (2.0, 0.7, 0.7),
-                           'black', 'leg', rot=(0, 0, sx * 35)))
+            parts.append(E((sx * 4.9, 1.8 + max(0, sw) * p.lift * 0.6, z + sw * 1.2),
+                           (2.0, 0.7, 0.7), 'black', 'leg', rot=(0, 0, sx * 35)))
     return parts
 
 
@@ -288,20 +302,24 @@ def clockowl(p):
         *biped_legs(1.6, 1.6, 0.8, (0.7, 1.5, 0.7), 'brass', p, foot=(0.5, 0.8, (0.8, 0.4, 1.0))),
     ]
     # 刻度：只留 12、3、9 点（6 点被喙挡住），读起来就是一面钟。
-    for x, y, r in ((0, 20.0, (0.35, 0.6, 0.2)), (3.45, 16.8, (0.6, 0.35, 0.2)), (-3.45, 16.8, (0.6, 0.35, 0.2))):
+    for x, y, r in ((0, 20.0, (0.35, 0.6, 0.2)), (3.45, 16.8, (0.6, 0.35, 0.2)),
+                    (-3.45, 16.8, (0.6, 0.35, 0.2))):
         parts.append(E((x, y, on_dial(x, y, 0.2)), r, 'mark', 'mark', mat='flat'))
     # 指针眉毛：从表心向两侧斜上方伸出，压在两眼上方，像 10 点 10 分。
-    parts.append(E((0, 17.6, on_dial(0, 17.6, 0.2)), (0.45, 0.45, 0.2), 'brass', 'hands', mat='flat'))
+    parts.append(E((0, 17.6, on_dial(0, 17.6, 0.2)), (0.45, 0.45, 0.2), 'brass', 'hands',
+                   mat='flat'))
     for s, ln in ((1, 1.6), (-1, 1.3)):
         for k in range(3):
             # 每根指针拆成三段，逐段贴着鼓起的表面，不会一头埋进表盘里
             t = (k + 0.5) / 3
-            x, y = s * ln * 1.85 * t * math.cos(math.radians(22)), 17.6 + ln * 1.85 * t * math.sin(math.radians(22))
-            parts.append(E((x, y, on_dial(x, y, 0.25)), (ln * 0.4, 0.32, 0.3), 'hand', 'hands', mat='flat',
-                           rot=(0, 0, s * 22)))
+            x, y = s * ln * 1.85 * t * math.cos(math.radians(22)), 17.6 + ln * 1.85 * t * math.sin(
+                math.radians(22))
+            parts.append(E((x, y, on_dial(x, y, 0.25)), (ln * 0.4, 0.32, 0.3), 'hand', 'hands',
+                           mat='flat', rot=(0, 0, s * 22)))
     for s in (1, -1):
         wing = [E((s * 4.7, 9.6, -1.0), (1.3, 4.6, 4.0), 'navydark', 'wing', rot=(-10, 0, 0)),
-                E((s * 5.0, 7.0, -1.6), (0.6, 1.6, 2.4), 'brass', 'wing', rot=(-10, 0, 0), mat='flat')]
+                E((s * 5.0, 7.0, -1.6), (0.6, 1.6, 2.4), 'brass', 'wing', rot=(-10, 0, 0),
+                  mat='flat')]
         transform(wing, R=euler(0, 0, s * p.flap), pivot=(s * 4.0, 12.0, -1))
         parts += wing
     return parts
@@ -325,15 +343,18 @@ def origrane(p):
         E((0, h + 6.6, -8.8), (0.6, 1.0, 0.7), 'persim', 'tail', rot=(-44, 0, 0), mat='flat'),
     ]
     for s in (1, -1):
-        wing = [E((s * 4.6, h + 0.6, 0.0), (4.4, 0.4, 3.4), 'paper' if s > 0 else 'paper2', 'wingA%d' % s,
-                  rot=(0, s * 8, 0), mat='flat'),
-                E((s * 4.0, h + 0.3, -2.6), (3.4, 0.4, 2.2), 'paper2' if s > 0 else 'paper', 'wingB%d' % s,
-                  rot=(0, -s * 16, 0), mat='flat'),
-                E((s * 8.2, h + 0.7, -0.6), (1.6, 0.42, 2.0), 'persimlight', 'wingA%d' % s, rot=(0, s * 30, 0), mat='flat')]
+        wing = [E((s * 4.6, h + 0.6, 0.0), (4.4, 0.4, 3.4), 'paper' if s > 0 else 'paper2',
+                  'wingA%d' % s, rot=(0, s * 8, 0), mat='flat'),
+                E((s * 4.0, h + 0.3, -2.6), (3.4, 0.4, 2.2), 'paper2' if s > 0 else 'paper',
+                  'wingB%d' % s, rot=(0, -s * 16, 0), mat='flat'),
+                E((s * 8.2, h + 0.7, -0.6), (1.6, 0.42, 2.0), 'persimlight', 'wingA%d' % s,
+                  rot=(0, s * 30, 0), mat='flat')]
         if s > 0:
             # 邮戳：柿红方印 + 浅色内框 + 中心一点
-            wing += [E((5.0, h + 1.0, 0.6), (1.5, 0.3, 1.5), 'stamp', 'stamp', rot=(0, 45, 0), mat='flat'),
-                     E((5.0, h + 1.2, 0.6), (0.9, 0.3, 0.9), 'paper', 'stamp', rot=(0, 45, 0), mat='flat'),
+            wing += [E((5.0, h + 1.0, 0.6), (1.5, 0.3, 1.5), 'stamp', 'stamp', rot=(0, 45, 0),
+                       mat='flat'),
+                     E((5.0, h + 1.2, 0.6), (0.9, 0.3, 0.9), 'paper', 'stamp', rot=(0, 45, 0),
+                       mat='flat'),
                      E((5.0, h + 1.35, 0.6), (0.4, 0.3, 0.4), 'stamp', 'stamp', mat='flat')]
         # 翅膀上扬成 V 形，扇动时绕肩部转
         transform(wing, R=euler(0, 0, s * (30 + p.flap)), pivot=(s * 1.0, h + 0.4, 0))
@@ -345,34 +366,46 @@ def origrane(p):
 
 SPECIES = {
     'platcat': dict(build=platcat, rig='meowth', pivot=7, length=14, kind='quad',
-                    palette=dict(cream='#efdcb6', white='#faf4e6', grey='#8e8c94', pink='#eeb0a8', nose='#d27a7a',
+                    palette=dict(cream='#efdcb6', white='#faf4e6', grey='#8e8c94', pink='#eeb0a8',
+                                 nose='#d27a7a',
                                  blue='#2f5fa8', brass='#e0b448', eye='#2a2030')),
     'alleyhound': dict(build=alleyhound, rig='houndour', pivot=10, length=16, kind='quad',
-                       palette=dict(coat='#5e5c68', coatdark='#3a3842', smoke='#9a96a2', rust='#b4643c', nose='#1e1a1e',
+                       palette=dict(coat='#5e5c68', coatdark='#3a3842', smoke='#9a96a2',
+                                    rust='#b4643c', nose='#1e1a1e',
                                     scarf='#c8502c', scarf2='#e8a060', eye='#f0c65a')),
     'lanewarden': dict(build=lanewarden, rig='houndoom', pivot=14, length=22, kind='quad',
-                       palette=dict(coat='#6a6874', coatdark='#3a3842', smoke='#a29eaa', rust='#a85c3a', nose='#1e1a1e',
-                                    mane='#24212a', mane2='#33303a', amber='#ffb43c', eye='#ffbe48')),
+                       palette=dict(coat='#6a6874', coatdark='#3a3842', smoke='#a29eaa',
+                                    rust='#a85c3a', nose='#1e1a1e',
+                                    mane='#24212a', mane2='#33303a', amber='#ffb43c',
+                                    eye='#ffbe48')),
     'steamsnail': dict(build=steamsnail, rig='slugma', pivot=6, length=12, kind='crawl',
-                       palette=dict(body='#f08a3c', bodydark='#c0602a', brass='#c47c3a', iron='#5e5a66', irondark='#3e3a46',
-                                    rivet='#f0dca0', steam='#f4f4f0', steam2='#d8dee6', eye='#2a2030')),
+                       palette=dict(body='#f08a3c', bodydark='#c0602a', brass='#c47c3a',
+                                    iron='#5e5a66', irondark='#3e3a46',
+                                    rivet='#f0dca0', steam='#f4f4f0', steam2='#d8dee6',
+                                    eye='#2a2030')),
     'locoshell': dict(build=locoshell, rig='magcargo', pivot=9, length=16, kind='crawl',
-                      palette=dict(body='#ec7a34', bodydark='#b85626', brass='#d0a24a', iron='#5c5a66', irondark='#3a3842',
-                                   cab='#b0402e', window='#f6d88a', lamp='#fff0a0', steam='#f4f4f0', steam2='#d8dee6',
+                      palette=dict(body='#ec7a34', bodydark='#b85626', brass='#d0a24a',
+                                   iron='#5c5a66', irondark='#3a3842',
+                                   cab='#b0402e', window='#f6d88a', lamp='#fff0a0', steam='#f4f4f0',
+                                   steam2='#d8dee6',
                                    eye='#2a2030')),
     'tinbeetle': dict(build=tinbeetle, rig='shuckle', pivot=5, length=14, kind='crawl',
-                      palette=dict(tin='#6c7c8a', tin2='#a2b0bc', tindark='#4a5664', rust='#c0703a', black='#2f2a3a',
+                      palette=dict(tin='#6c7c8a', tin2='#a2b0bc', tindark='#4a5664', rust='#c0703a',
+                                   black='#2f2a3a',
                                    brass='#d6aa4a', rivet='#3e4854', glow='#f2d24b')),
     'clockowl': dict(build=clockowl, rig='noctowl', pivot=10, length=12, kind='bird',
-                     palette=dict(navy='#34427a', navydark='#26305a', cream='#d8cba8', brass='#d4a640', dial='#f8f6ee',
+                     palette=dict(navy='#34427a', navydark='#26305a', cream='#d8cba8',
+                                  brass='#d4a640', dial='#f8f6ee',
                                   mark='#2a2a36', hand='#1e1e2a', beak='#e0b04a', eye='#1e1a24')),
     'origrane': dict(build=origrane, rig='butterfree', pivot=10, length=10, kind='fly',
-                     palette=dict(paper='#f6f0e2', paper2='#e2d8c6', persim='#f2b48a', persimlight='#f8d2b4',
+                     palette=dict(paper='#f6f0e2', paper2='#e2d8c6', persim='#f2b48a',
+                                  persimlight='#f8d2b4',
                                   stamp='#d8543a', eye='#2a2030')),
 }
 
 
 # ---------------------------------------------------------------- 生成
+
 
 def build_species(key):
     spec = SPECIES[key]
@@ -411,7 +444,8 @@ def main(keys):
         anims = build_species(key)
         write_species(key, anims)
         built[key] = anims
-        print(key, {n: (a['fw'], a['fh'], len(a['rows'][0])) for n, a in anims.items()}, 'silhouette', silhouette(anims))
+        print(key, {n: (a['fw'], a['fh'], len(a['rows'][0])) for n, a in anims.items()},
+              'silhouette', silhouette(anims))
     record_silhouettes({k: silhouette(a) for k, a in built.items()})
     if set(keys) == set(SPECIES):
         SHEET.parent.mkdir(parents=True, exist_ok=True)

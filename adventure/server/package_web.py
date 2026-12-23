@@ -25,9 +25,10 @@ def package(site, ws_url):
         target = out / (url.lstrip('/') or 'index.html')
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    for i,region in enumerate(MAPS):
-        (out/f'region-{i}.json').write_text(json.dumps(region,ensure_ascii=False))
-    # build：这份客户端的构建号（ARENA_SOURCE_COMMIT，和服务器上的 .deploy_commit 是同一个提交），见 build_id.py。
+    for i, region in enumerate(MAPS):
+        (out/f'region-{i}.json').write_text(json.dumps(region, ensure_ascii=False))
+    # build: id of this client build (ARENA_SOURCE_COMMIT, the same commit as .deploy_commit on
+    # the server); see build_id.py.
     info = dict(roomUrl=ws_url, partners=PARTNERS, field=WORLD, sprites=sprites,
                 build=client_build(FILES))
     (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
@@ -35,7 +36,8 @@ def package(site, ws_url):
     page = arena / 'index.html'
     page.write_text(page.read_text().replace('</head>', '<script>' + loader + '</script></head>'))
     with (site / '_headers').open('a') as headers:
-        headers.write('/prologue/*\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n')
+        headers.write(
+            '/prologue/*\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n')
     for path in out.rglob('*'):
         if path.is_file() and path.stat().st_size >= 25 * 1024 * 1024:
             raise SystemExit(f'Pages asset too large: {path}')
@@ -43,4 +45,5 @@ def package(site, ws_url):
 
 
 if __name__ == '__main__':
-    package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv)>2 else os.environ.get('PROLOGUE_WS_URL') or 'ws://localhost:8081/ws')
+    package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2
+            else os.environ.get('PROLOGUE_WS_URL') or 'ws://localhost:8081/ws')

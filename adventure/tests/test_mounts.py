@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from activities import mounts
+from field import journey
 from rooms import saves
 from world import seas
 from stories.bay import GYARADOS
@@ -646,7 +647,7 @@ class Town(unittest.TestCase):
         self.assertFalse(set(PLACES) & set(SHORE))
         f = field()
         r = afloat(f, SAND, 20, 43)
-        for site in [k for k in __import__('journey').SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
+        for site in [k for k in journey.SPOTS if 'train' in k or 'town' in k or 'maple' in k]:
             f.act(0, 'site', site)
             f.act(0, 'interact', {'site': site})
         for key in ('a', 'b', 'x', ['hit', 'left']):

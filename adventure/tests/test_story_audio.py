@@ -87,7 +87,7 @@ class StoryAudio(unittest.TestCase):
                 self.assertIn(r, self.region_ids, row['id'])
             self.assertIn(when.get('scene', 'field'), ('field', 'pick', 'wildResult'), row['id'])
             if 'sky' in when:
-                self.assertIn(when['sky'], (HERE / 'field/wild.py').read_text() + (HERE / 'field/journey.py').read_text())
+                self.assertIn(when['sky'], ''.join(p.read_text() for p in (HERE / 'field').glob('*.py')))
             self.assertIn(row['chapter'], range(6), row['id'])
             # 剧情梗概只写在注释里，不随客户端下发（评审 A4）
             self.assertNotIn('note', row, row['id'])
@@ -488,8 +488,8 @@ class StoryAudio(unittest.TestCase):
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
         for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
-        self.assertIn("'天亮了。' if hour==8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())   # 只在 rest() 里发
-        self.assertIn('扑通一声跳回了水里', (HERE / 'field/wild.py').read_text())
+        self.assertIn("'天亮了。' if hour == 8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())   # 只在 rest() 里发
+        self.assertIn('扑通一声跳回了水里', ''.join(p.read_text() for p in (HERE / 'field').glob('*.py')))
         self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'activities/skills.py').read_text())   # 地点（角落、大石头底下）是拼进去的
         r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
         self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
@@ -569,7 +569,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn("beep('badge')", game)
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
-        self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'transport/resources.py').read_text())))
+        self.assertEqual(1, len(re.findall(r"'story_music\.js'", (HERE / 'transport/resources.py').read_text())))
         # musicPlayer（菜单、战斗曲）本来就放 mp3，只查合成引擎和剧情表。
         engine = (WEB / 'audio.js').read_text().split('// 配乐：music 是「现在该放什么」')
         self.assertEqual(len(engine), 2)

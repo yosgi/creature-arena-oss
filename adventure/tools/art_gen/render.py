@@ -61,7 +61,8 @@ class Part:
 def euler(rx=0, ry=0, rz=0):
     """先绕 z（翻滚）、再绕 x（俯仰）、最后绕 y（偏航）。角度用度。"""
     ax, ay, az = (math.radians(v) for v in (rx, ry, rz))
-    cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
+    cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(
+        az), math.sin(az)
     Rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
     Ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
     Rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])

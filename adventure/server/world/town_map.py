@@ -1,48 +1,50 @@
-"""枫桥镇的地形：四个街区、一圈小火车轨道、河和红叶桥。只算格子，不依赖别的模块（regions.py 会导入这里）。
-
-坐标都是格；轨道中心线用像素（一格 24）。小火车顺时针绕圈：
-中央站（北）→ 晨芽站（东）→ 游乐园站（南）→ 红叶桥站（西）→ 回到中央站。
+"""Terrain of Maple town: four blocks, the loop line, the river and the old bridge. Only cells,
+without imports, because regions.py imports it.
+Coordinates are cells; the centre line of the track is in pixels (24 per cell). The train runs
+clockwise: Central (north), Sprout (east), Park (south), Market (west), Central.
 """
 from math import hypot, pi, cos, sin
 
 TILE = 24
 W, H = 64, 48
-# ---- 环线 ----
+# The loop line.
 LEFT, TOP, RIGHT, BOTTOM = 8, 16, 56, 32
-RADIUS = 2          # 转角半径（格）
-SPEED = 104          # 像素 / 秒（比走路快一点，坐车抄近路才划算）
-DWELL = 7           # 每站停多久（秒）
-# 站：id、站名、停车时车头所在的格、候车点（SPOTS 的位置）、下车站人的格。
+RADIUS = 2  # corner radius (cells)
+SPEED = 104  # pixels per second, a little faster than walking so that the ride is worth it
+DWELL = 7  # seconds at each stop
+# Stops: id, name, cell of the engine when it stands, waiting place (position in SPOTS), cell to
+# get off.
 STATIONS = [
     dict(id='central', name='中央站', stop=(31, TOP), wait=(30, 17), land=(30, 18)),
     dict(id='sprout', name='晨芽站', stop=(RIGHT, 22), wait=(55, 21), land=(54, 22)),
     dict(id='park', name='游乐园站', stop=(38, BOTTOM), wait=(40, 33), land=(40, 34)),
     dict(id='market', name='红叶桥站', stop=(LEFT, 26), wait=(9, 27), land=(10, 27)),
 ]
-# ---- 不能进屋的大建筑：门的列、底边的行、外观（web/town_art.js 按外观画）。----
-# 占格：宽 2*SIZE+1，高 3。
+# Large buildings without an interior: door column, bottom row, look (drawn in web/town_art.js).
+# They cover 2*SIZE+1 columns and 3 rows.
 SIZE = dict(town_clock=1, sprout=3)
 LANDMARKS = [
     (5, 13, 'town_tea'), (11, 13, 'town_candy'), (19, 13, 'town_post'), (40, 13, 'town_flower'),
     (46, 13, 'town_star'), (58, 13, 'town_flats'), (5, 20, 'town_lantern'), (27, 30, 'town_clock'),
     (45, 30, 'town_toy'), (51, 30, 'town_depot'), (59, 20, 'town_green'),
-    (37, 28, 'town_stage'), (23, 43, 'town_wheel'), (28, 38, 'town_drums'), (57, 36, 'town_carousel'),
+    (37, 28, 'town_stage'), (23, 43, 'town_wheel'), (28, 38, 'town_drums'),
+    (57, 36, 'town_carousel'),
 ]
-# 摊位：中间那格的列、行、样子；一排三格挡路。
+# Stalls: column and row of the middle cell, look. Each blocks three cells.
 STALLS = [(11, 20, 'koi'), (19, 20, 'ring'), (19, 28, 'sugar'), (11, 29, 'fruit'), (36, 34, 'ice')]
-FOUNTAIN = (32, 21)               # 三格宽两格高
-DOCK = [(54, 19), (54, 20)]       # 晨芽生物后门的装卸位
-RACE = dict(x=43, y=39.5, rx=7.2, ry=3.4)   # 跑道中心线（椭圆）
-BRIDGE = range(23, 26)            # 红叶老桥
+FOUNTAIN = (32, 21)  # three cells wide, two high
+DOCK = [(54, 19), (54, 20)]  # loading bay behind Sprout Biotech
+RACE = dict(x=43, y=39.5, rx=7.2, ry=3.4)  # centre line of the race track (an ellipse)
+BRIDGE = range(23, 26)  # the old red-leaf bridge
 BOARDWALK = range(34, 36)
 RIVER = range(14, 17)
 LAGOON = (15, 40, 5.6, 4.6)
-# 枫树林里横穿林子的一条铁轨。
+# The railway that crosses the maple wood.
 WOOD_RAIL = 30
 
 
 def rail_cells():
-    """环线经过的格子（转角按直角算，圆角在里面）。"""
+    """Cells of the loop line, with corners as right angles (the curve lies inside)."""
     out = {(x, y) for x in range(LEFT, RIGHT+1) for y in (TOP, BOTTOM)}
     return out | {(x, y) for y in range(TOP, BOTTOM+1) for x in (LEFT, RIGHT)}
 
@@ -56,14 +58,14 @@ def in_lagoon(x, y):
 
 
 def on_track(x, y):
-    """跑道的格子：离中心线一格左右。"""
+    """Cells of the race track: about one cell around the centre line."""
     a = ((x-RACE['x'])/(RACE['rx']+1.1))**2+((y-RACE['y'])/(RACE['ry']+1.1))**2
     b = ((x-RACE['x'])/(RACE['rx']-1.1))**2+((y-RACE['y'])/(RACE['ry']-1.1))**2
     return a <= 1 <= b
 
 
 def layout(rows):
-    """整张镇子从头铺一遍：rows 是 48 行、每行 64 个字符的列表，原地改。"""
+    """Lay out the whole town in place. rows holds 48 lists of 64 characters."""
     def fill(x0, x1, y0, y1, k):
         for y in range(y0, y1+1):
             for x in range(x0, x1+1):
@@ -73,24 +75,27 @@ def layout(rows):
         for x in range(W):
             edge = min(x, y, W-1-x, H-1-y) < 2
             rows[y][x] = 'T' if edge else ',' if (x*7+y*13) % 11 == 0 else '.'
-    # 镇子外圈的林子：北边铁路外、东南角、西南角。
+    # Woods around the town: north of the railway and in the two southern corners.
     for y in range(2, 6):
         for x in range(2, 62):
             if (x*5+y*3) % 7 < 3 and not 46 < x < 54:
                 rows[y][x] = 'T'
-    for x, y in [(3, 23), (3, 27), (4, 30), (11, 17), (12, 31), (18, 17), (21, 17), (18, 31), (23, 26), (21, 31),
-                 (35, 21), (35, 17), (34, 27), (41, 28), (30, 30), (45, 17), (45, 21), (46, 26), (60, 27), (60, 31),
-                 (59, 29), (22, 34), (25, 35), (33, 36), (34, 43), (34, 45), (52, 36), (53, 44), (60, 40), (60, 44),
-                 (20, 45), (28, 45), (8, 44), (3, 36), (3, 42), (9, 35), (4, 33), (31, 45), (59, 33), (12, 11), (52, 12)]:
+    for x, y in [(3, 23), (3, 27), (4, 30), (11, 17), (12, 31), (18, 17), (21, 17), (18, 31),
+                 (23, 26), (21, 31), (35, 21), (35, 17), (34, 27), (41, 28), (30, 30), (45, 17),
+                 (45, 21), (46, 26), (60, 27), (60, 31), (59, 29), (22, 34), (25, 35), (33, 36),
+                 (34, 43), (34, 45), (52, 36), (53, 44), (60, 40), (60, 44), (20, 45), (28, 45),
+                 (8, 44), (3, 36), (3, 42), (9, 35), (4, 33), (31, 45), (59, 33), (12, 11),
+                 (52, 12)]:
         rows[y][x] = 'T'
-    # 河从北边进镇，穿过市集，在乐园旁边汇成一片小湖，再往南流走。
+    # The river enters from the north, crosses the market, widens to a small lake beside the park
+    # and leaves south.
     for y in range(H):
         for x in RIVER:
             rows[y][x] = '~'
         for x in range(2, 30):
             if in_lagoon(x, y):
                 rows[y][x] = '~'
-    # 主街和广场。
+    # Main street and square.
     fill(9, 59, 23, 25, '=')
     fill(27, 37, 17, 22, '=')
     fill(29, 42, 26, 31, '=')
@@ -109,7 +114,8 @@ def layout(rows):
     fill(40, 40, 21, 22, '=')
     fill(43, 53, 26, 27, '=')
     fill(43, 43, 28, 30, '=')
-    # 乐园：入口大道、摩天轮和鼓台前的小路、湖边木栈道。
+    # The park: the avenue, paths to the Ferris wheel and the drums, and the boardwalk by the
+    # lake.
     fill(18, 58, 33, 34, '=')
     fill(26, 31, 39, 40, '=')
     fill(20, 31, 44, 44, '=')
@@ -117,7 +123,8 @@ def layout(rows):
     fill(31, 33, 41, 44, '=')
     fill(55, 59, 37, 37, '=')
     fill(59, 59, 33, 37, '=')
-    # 去雾林小火车站台的路、车站背后看长途火车的站台。
+    # The road to the small platform for the misty woods, and the platform for the long-distance
+    # train.
     fill(50, 51, 8, 14, '=')
     fill(3, 60, 7, 9, '.')
     fill(50, 50, 7, 9, '=')
@@ -133,7 +140,8 @@ def layout(rows):
             rows[y][x] = '+'
     fill(7, 13, 34, 35, '=')
     fill(17, 19, 34, 35, '=')
-    # 铁轨：平地上能走过去（道口），河上是栈桥，走不了人。
+    # Rails can be crossed on level ground; over the river they are a trestle that nobody can walk
+    # on.
     for x, y in RAILS:
         rows[y][x] = '~' if x in RIVER else '='
     for x, y, _ in STALLS:
@@ -145,16 +153,19 @@ def layout(rows):
 
 
 def wood_line(rows):
-    """枫树林的铁轨：把那一行（和上下各半格）清出来；河还是河，火车从栈桥上过。"""
+    """Railway through the maple wood: clear its row. The river stays, and the train crosses on a
+    trestle.
+    """
     for y in (WOOD_RAIL-1, WOOD_RAIL):
         for x in range(W):
             if rows[y][x] in 'TR' and 2 <= x < W-2:
                 rows[y][x] = '.'
 
 
-# ---- 环线的几何 ----
 def track():
-    """环线拆成直线和圆角：[(长度, 起点, 方向角)] 或 [(长度, 圆心, 起始角)]，从左上圆角之后开始，顺时针。"""
+    """The loop as straight lines [(length, start, heading)] and arcs [(length, centre, start
+    angle)], clockwise from after the top-left corner.
+    """
     l, t, r, b = (v*TILE+12 for v in (LEFT, TOP, RIGHT, BOTTOM))
     q = RADIUS*TILE
     arc = q*pi/2
@@ -169,7 +180,7 @@ LENGTH = sum(s[1] for s in TRACK)
 
 
 def at(d):
-    """沿环线走 d 像素的位置和朝向：(x, y, 角度)。"""
+    """Position and heading (x, y, angle) after d pixels along the loop."""
     d %= LENGTH
     for kind, size, (x, y), a in TRACK:
         if d <= size:
@@ -183,7 +194,9 @@ def at(d):
 
 
 def along(x, y):
-    """环线上离 (x, y) 像素最近的位置（从起点量的距离）和离开多远。"""
+    """Nearest point of the loop to pixel (x, y): distance along the loop from its start, and how
+    far away it is.
+    """
     best = min(range(int(LENGTH)), key=lambda d: hypot(at(d)[0]-x, at(d)[1]-y))
     p = at(best)
     return best, hypot(p[0]-x, p[1]-y)

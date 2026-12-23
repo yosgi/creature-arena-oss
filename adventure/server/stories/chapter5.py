@@ -1,26 +1,32 @@
-"""Chapter five story: two lines of inquiry kept apart, the third rival duel, number 07, the base incident and Thundrel.
-
-第五章《分头行动》：雷鸣峡谷、断崖风道、废弃研究所外院。Field 混入这一组方法。
-- 开放世界：三片区域挂在铁道旁荒地东边（第二入口，现在就能走）；钟楼区（第四章）接入后，断崖风道南口的
-  雷雨栈桥也通。只靠等级带（野生 17–21）、场景技能和可选的徽章挡支线；剧情事件互不依赖，顺序随意。
-- 峡谷道馆是第 7 枚徽章（按已获徽章数算的等级上限 23，首发 Lv22）。徽章少的人早到也能打，只是难。
-- A 线「查失踪」：归巢会名册上走失的伙伴（峡谷鸟巢里的旧脚环、风道岩缝里的名册残页、研究所外院的空笼牌）。
-  B 线「查联盟隐瞒的实验」：研究所的封条、拨款单和实验日志残页。只写到「实验存在」为止，不写失控经过。
-  两条线的证据按人保存在本章自己的状态里（不写成 seen 里的 evidence: 记录），所以手记的「分享线索」带不走它们。
-  单人模式：A 线查完时，AI 劲敌带回 B 线的摘要（算 B 线完成）。
-- 第三次劲敌战：断崖铁索桥上，输赢平手都推进（撤退、断线不算）。只有从铁索桥发起的那一场算
-  （Trial.rival3 标记，邀请 → begin_trial → Trial 一路带着，见 journey.request），不靠时间窗口。
-  单人时劲敌换上在峡谷练出来的固定三只（RIVAL_TEAM），胜率可以用 balance_report 探针核对。
-- 基地出事：两条线都完成后，在归巢会的峡谷营地把查到的事告诉小满时触发（只触发一次）。好友（单人是劲敌）
-  带走研究所的资料；混乱里小满的蛋被人带走：第一章的 eggs.xiaoman 变成 taken，本章存档留下 incident.egg='taken'，
-  第八章取回时校验。读档时两边互相对齐（以本章校验过的 incident 为准）。
-- 编号 07：资料室里的涌雷鼠。打赢，或者在主楼拉下总闸，都能结束；拉闸后它以普通形态（电纹鼠）逃走，地点消失。
-  有人正在和它对战时不能拉闸。
-- 鸣霆：雷雨时出现在雷鸣峡谷顶，要有人查完 A 线；出现后至少留 LEGEND_STAY 秒、并留到这场雷雨结束后
-  LEGEND_MARGIN 秒，打到一半雷雨停了也不会消失（窗口直接按天气循环算，不依赖有人在场，重开房间也一样）。
-  挑战、邀请同行、接受邀请都按人：自己查完 A 线才行。
-- 剧情状态整片世界共享（证据按人）。所有入口自己吞掉异常：tick / act / restore 不能因为这里抛错。
-地点、文案登记在 register()，由 journey.py 在建表时调用（这里不在模块顶层导入 journey，免得循环导入）。
+"""Chapter five story: two lines of inquiry kept apart, the third rival duel, number 07, the base
+incident and Thundrel.
+- Its three zones hang east of the railside waste and also connect to the clock district. Events
+do not depend on each other and work in any order. The gorge gym is the seventh badge; coming
+early with fewer is hard but possible.
+- Trail A looks for missing partners (old ring in the nest, torn page in the pass, empty cage
+tag). Trail B looks into a hidden experiment (seal, grant, log page); the story only says that it
+existed. Evidence is per trainer and kept in this chapter's own state, not as evidence: entries in
+`seen`, so that the journal cannot share it. In solo play the AI rival brings a summary of trail B
+when trail A is done.
+- The third rival duel on the iron bridge goes on whether won, lost or drawn; a retreat or
+disconnect does not count. Only a duel started there counts: Trial.rival3 travels with the
+invitation (journey.request). In solo play the rival uses three fixed partners (RIVAL_TEAM), so
+balance_report can check the win rate.
+- The base incident happens once, when both trails are done and Xiaoman hears about it at the
+camp. The friend (or the rival) takes the documents, and Xiaoman's egg is taken: eggs.xiaoman of
+chapter one becomes `taken` and this chapter saves incident.egg='taken' for a later chapter.
+Loading aligns the two, trusting the checked incident.
+- Number 07 is a Surgemouse in the archive. It ends by winning or by pulling the main switch in
+the main building, after which it escapes in its normal form. The switch is locked while someone
+is fighting it.
+- Thundrel appears on top of the gorge in a thunderstorm once someone finished trail A. It stays
+at least LEGEND_STAY seconds and LEGEND_MARGIN seconds beyond the storm, so it does not vanish
+during a battle; this window comes from the weather cycle alone, so nobody has to be there.
+Challenging, inviting and accepting need trail A per trainer.
+- Story state is shared by the world, evidence is per trainer. Entry points catch their own
+exceptions: tick, act and restore must not raise from here.
+journey calls register() while building its tables, so journey is not imported at the top of this
+module.
 """
 import copy
 import logging
@@ -33,20 +39,23 @@ LEGEND = 'thundrel'
 A_CLUES = ('a_nest', 'a_ring', 'a_tag')
 B_CLUES = ('b_seal', 'b_memo', 'b_log')
 CLUES = A_CLUES + B_CLUES
-# 剧情面板由这里接管的地点（道馆、霸主、传说仍走 journey 的通用流程）。
+# Story panels handled here. Gyms, bosses and legends use the common flow.
 STORY = {*CLUES, 'xm_camp', 'fusebox', 'rival3', 'lan'}
-# 可见性由这里判断、面板仍走通用流程的地点：编号 07 拉闸逃走后就不在了。
+# Places with a common panel whose visibility is decided here: number 07 is gone after the switch
+# was pulled.
 VISIBLE = {BOSS}
-# 第五章的故事目标：玩家在第五章的区域里时，路牌和红色感叹号优先指向这些（signs.goal）。
+# Story goals of chapter five: inside its zones, signposts and the red mark point here first
+# (signs.goal).
 GOALS = [*A_CLUES, *B_CLUES, 'xm_camp', 'rival3', GYM, BOSS]
 RIVAL_STATES = ('waiting', 'done')
 RESULTS = (None, 'victory', 'loss', 'draw')
 BOSS_STATES = (None, 'won', 'cut')
-# 鸣霆出现后至少留这么久（秒），并且留到这场雷雨结束后再过 LEGEND_MARGIN 秒。
+# Thundrel stays at least this long, and until LEGEND_MARGIN seconds after the storm.
 LEGEND_STAY = 360
 LEGEND_MARGIN = 240
-# 单人第三次劲敌战：劲敌在峡谷练出来的三只（形态, 等级）。按 balance_report 的 rival3 探针调过（约 79%；
-# 把电击怪换成电击兽会掉到 35% 上下，等级只差一两级影响很小）。
+# The rival's three partners (form, level) in the solo version of the third duel. Tuned with the
+# rival3 probe of balance_report to a win rate of about 79%; Electabuzz instead of Elekid drops it
+# to about 35%, while a level or two hardly matters.
 RIVAL_TEAM = (('stormwolf', 23), ('stormcrest', 23), ('elekid', 22))
 
 
@@ -55,7 +64,7 @@ def fresh_state():
                 incident=None, boss=None)
 
 
-# ---- 对白 ----
+# Dialogue.
 CLUE_TEXT = {
     'a_nest': ('峡谷的岩架上有一个空鸟巢，巢底压着一只褪色的脚环，上面刻着归巢会的编号。\n'
                '编号后面写着一个名字：「小翎」。归巢会的名册上，它被记成了失踪。'),
@@ -83,7 +92,8 @@ CLUE_LOG = {
 CLUE_KEPT = '这样东西已经收在你的笔记里了。'
 A_DONE = 'A 线查完了：归巢会名册上走失的伙伴，最后都被送到了这座研究所。'
 B_DONE = 'B 线查完了：联盟在这里做过伙伴的实验，后来把这件事封了起来。'
-# 单人模式：A 线查完的那一刻劲敌带回 B 线的摘要（这时失踪的事刚查完，两条线一起拿去营地）。
+# Solo: the rival brings the summary of trail B the moment trail A is done, so both can be taken
+# to the camp together.
 SOLO_SUMMARY = ('劲敌从研究所那边绕回来，看了一眼你手里的笼牌和脚环，把一个皱巴巴的本子塞给你。\n'
                 '「失踪的事你查完了？我这边也是：我在主楼和档案室转了一圈，联盟拨过钱，做过伙伴的实验，'
                 '后来贴了封条，细节都被撕掉了。两边对上了——去营地告诉小满吧。」')
@@ -91,7 +101,8 @@ SPLIT_NOTE = '（这一章的线索只记在自己的笔记里，没法通过手
 CAMP = ('峡谷背风处搭着归巢会的临时营地。小满抱着布包坐在火边，布包里是那颗一直没孵出来的蛋。\n'
         '「名册上有好几个孩子，送去复查以后就再也没回来。」她说，「我们一路找到了这里。」')
 CAMP_PROGRESS = '\nA 线（查失踪）：{a} / 3　B 线（查实验）：{b} / 3'
-# 双人：两条线可以一人一条，所以按人分别显示，和「两条线都查完了」对得上。
+# Two players can take one trail each, so show the progress per player to match "both trails are
+# done".
 CAMP_PROGRESS_DUO = '\nA 线（查失踪）：你 {a} / 3，好友 {fa} / 3　B 线（查实验）：你 {b} / 3，好友 {fb} / 3'
 CAMP_READY = '\n两条线都查完了。小满看着你，等你开口。'
 CAMP_LABEL = '把查到的事告诉小满'
@@ -113,7 +124,8 @@ CUT_LOG = '编号 07 · 拉下总闸，它变回普通的电纹鼠逃走了。'
 WON_LOG = '编号 07 · 对战结束，它不再发狂了。'
 RIVAL_READY = ('好友站在铁索桥中间，桥在风里晃。\n'
                '「我在峡谷练了一阵。你那边查到什么了？……算了，先比一场。输赢都不要紧，我只想看看你现在的样子。」')
-# 基地出事以后再来铁索桥：营地那天的事谁都没提，约战的语气也变了。
+# Back at the iron bridge after the incident: nobody mentions that day at the camp, and the
+# challenge sounds different.
 RIVAL_READY_AFTER = ('好友站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。\n'
                      '「……先比一场吧。有些话，打完再说。」')
 RIVAL_AWAY = '铁索桥上空荡荡的，风把桥吹得一晃一晃。劲敌还没从别处回来。'
@@ -129,13 +141,13 @@ LEGEND_WAIT = ('雨帘里有一道影子站在峡谷最高的石头上，角上�
                '它好像在等一个把走失的伙伴都找过一遍的人。')
 
 
-# ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第五章的地点和文案登记进 journey 的表。j 是 journey 模块。"""
+    """Register places and texts of chapter five in the tables of `j`."""
     spot = j.spot
-    # 峡谷道馆：阵容见 docs/content_expansion_plan.md M5；rec 是 balance_report.py 用的推荐等级。
-    spot(GYM, Z('room.gorge_gym'), *GYM_ROOMS['room.gorge_gym']['stage'], '峡谷道馆', 'gym', 'stormfang', 22, terrain='electric',
-         ally='stormcrest', bench=['dodrio', 'electrode'], bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
+    # The gorge gym. rec is the recommended level used by balance_report.py.
+    spot(GYM, Z('room.gorge_gym'), *GYM_ROOMS['room.gorge_gym']['stage'], '峡谷道馆', 'gym',
+         'stormfang', 22, terrain='electric', ally='stormcrest', bench=['dodrio', 'electrode'],
+         bench_level=20, power=0.85, badge='峡谷徽章', rec=22)
     j.AFTER.update({
         GYM: ('岚把峡谷徽章放进你手心。「雷声停了，可雷还会再来。'
               '峡谷顶上那只伙伴，下次打雷的时候去看看吧。」'),
@@ -147,14 +159,16 @@ def register(j):
         BOSS: ('档案室深处，一只浑身电光的涌雷鼠缩在柜子中间，颈上套着一圈写着「07」的旧金属环。\n'
                '它一见人就炸起电来。墙上的电线一直通到主楼的总闸。'),
     })
-    # 进化故事霸主「编号 07」：可以直接打；也可以去主楼拉下总闸（fusebox），它会变回电纹鼠逃走。
-    spot(BOSS, Z('room.lab_archive'), 6, 5, '编号 07', 'boss', 'surgemouse', 22, terrain='electric', ally='labmouse',
-         power=2.3, rec=22)
-    # 传说「鸣霆」：雷雨时出现在雷鸣峡谷顶（Field.ch5_legend_ready），要有人查完 A 线。
+    # Number 07 can be fought at once, or the main switch (fusebox) turns it back into a Voltmouse
+    # that escapes.
+    spot(BOSS, Z('room.lab_archive'), 6, 5, '编号 07', 'boss', 'surgemouse', 22, terrain='electric',
+         ally='labmouse', power=2.3, rec=22)
+    # Thundrel appears on top of the gorge in a thunderstorm (Field.ch5_legend_ready) once someone
+    # finished trail A.
     j.LEGENDS[LEGEND] = ('雷雨中的峡谷顶', '雨帘里站着一只高原羚似的伙伴，角上挂着一圈雷环，翅膀像两片雷云。')
     spot(LEGEND, Z('thunder_gorge'), 56, 11, j.LEGENDS[LEGEND][0], 'legend', LEGEND, 24,
          terrain='electric', ally='stormcrest', power=2.0, rec=24)
-    # 剧情地点。
+    # Story places.
     spot('xm_camp', Z('thunder_gorge'), 22, 20, '归巢会的峡谷营地', 'story')
     spot('a_nest', Z('thunder_gorge'), 12, 33, '岩架上的空鸟巢', 'story')
     spot('a_ring', Z('cliff_wind'), 52, 40, '岩缝里的旧纸', 'story')
@@ -164,12 +178,12 @@ def register(j):
     spot('b_log', Z('room.lab_archive'), 3, 4, '卡住的档案柜', 'story')
     spot('fusebox', Z('room.lab_main'), 3, 4, '总闸柜', 'story')
     spot('rival3', Z('cliff_wind'), 10, 20, '断崖铁索桥', 'story')
-    x,y=GYM_ROOMS['room.gorge_gym']['stage']
+    x, y = GYM_ROOMS['room.gorge_gym']['stage']
     spot('lan', Z('room.gorge_gym'), x+3, y, '馆主岚', 'story', trainer=9)
 
 
 def valid_evidence(raw):
-    """一位训练家的证据：只留本章的线索 ID，去重，保持顺序。"""
+    """Evidence of one trainer: only clue ids of this chapter, unique and in order."""
     out = []
     for k in raw if isinstance(raw, list) else []:
         if isinstance(k, str) and k in CLUES and k not in out:
@@ -183,7 +197,6 @@ class ChapterFive:
     def init_ch5(self):
         self.ch5 = fresh_state()
 
-    # ---- 状态 ----
     def ch5_seats(self):
         return [0] if self.solo else [0, 1]
 
@@ -191,15 +204,16 @@ class ChapterFive:
         return sum(k in self.ch5['evidence'][i] for k in clues)
 
     def ch5_a_done(self, i):
-        """这位训练家查完了 A 线（三样都在自己的笔记里）。"""
+        """Whether this trainer finished trail A (all three in their own notes)."""
         return self.ch5_line(i, A_CLUES) == len(A_CLUES)
 
     def ch5_b_done(self, i):
-        """这位训练家查完了 B 线；单人模式劲敌带回的摘要也算。"""
-        return self.ch5_line(i, B_CLUES) == len(B_CLUES) or (self.solo and i == 0 and self.ch5['summary'])
+        """Whether this trainer finished trail B; the rival's summary in solo play counts."""
+        return (self.ch5_line(i, B_CLUES) == len(B_CLUES)
+                or (self.solo and i == 0 and self.ch5['summary']))
 
     def ch5_lines_done(self):
-        """两条线都有人查完了（双人可以一人一条）。"""
+        """Whether both trails were finished by anyone (two players may take one each)."""
         seats = self.ch5_seats()
         return any(self.ch5_a_done(i) for i in seats) and any(self.ch5_b_done(i) for i in seats)
 
@@ -209,7 +223,7 @@ class ChapterFive:
         return k in STORY
 
     def ch5_done(self, i, k):
-        """地点上还要不要挂提示。"""
+        """Whether this place needs no hint any more."""
         ch = self.ch5
         if k in CLUES:
             return k in ch['evidence'][i]
@@ -244,7 +258,9 @@ class ChapterFive:
         return self.seen[i].get(k) == '胜利'
 
     def ch5_goal_spot(self, i, k):
-        """营地要两条线都查完：还没查完时指向自己缺的线索。指线索时先指本片野外（含屋子）里缺的那条。"""
+        """The camp needs both trails; until then point at a missing clue, first at one in the
+        current zone (rooms included).
+        """
         if k in CLUES or (k == 'xm_camp' and not self.ch5_lines_done()):
             ev = self.ch5['evidence'][i]
             missing = [c for c in CLUES if c not in ev]
@@ -257,7 +273,7 @@ class ChapterFive:
         return k
 
     def ch5_home(self, key):
-        """地点所在的野外（屋子算它门口的那片）。"""
+        """Outdoor zone of a place; for a room, the zone in front of its door."""
         from field.journey import SPOTS
         from world.regions import OUTDOORS, ROOMS
         z = SPOTS[key]['z']
@@ -268,12 +284,13 @@ class ChapterFive:
         z = self.players[i]['region']
         return z if z < OUTDOORS else ROOMS[z-OUTDOORS][0]
 
-    # ---- 鸣霆 ----
     def ch5_legend_end(self, t=None):
-        """t 时刻（默认现在）鸣霆这次出现到什么时候走；不在出现窗口里返回 0。
-        直接按天气循环（journey.SKY / SKY_SPAN，和 sky_at 同一套）算：一场雷雨从 s 下到 e，
-        鸣霆从 s 待到 max(e + LEGEND_MARGIN, s + LEGEND_STAY)。不靠有人在场时记下的时刻，
-        所以没人看着、重开房间、读档以后窗口都一样。"""
+        """When the appearance of Thundrel at time t (now by default) ends, or 0 outside one.
+        Computed from the weather cycle (journey.SKY and SKY_SPAN, as in sky_at): for a storm from
+        s to e it stays from s to max(e + LEGEND_MARGIN, s + LEGEND_STAY). No recorded time is
+        involved, so the window is the same when nobody watches, after reopening the room or after
+        loading.
+        """
         from field.journey import SKY, SKY_SPAN, SKY_START
         t = self.now if t is None else t
         cycle = sum(SKY_SPAN)
@@ -291,8 +308,10 @@ class ChapterFive:
         return best
 
     def ch5_legend_ready(self):
-        """鸣霆在不在峡谷顶（整片世界一份）：有人查完 A 线，并且在某场雷雨的出现窗口里（ch5_legend_end）。
-        能不能挑战按人另判（journey.actions / reply）。"""
+        """Whether Thundrel is on top of the gorge, once for the whole world: someone finished
+        trail A and a storm window is open (ch5_legend_end). Who may challenge it is checked
+        per trainer (journey.actions and reply).
+        """
         try:
             if not any(self.ch5_a_done(i) for i in self.ch5_seats()):
                 return False
@@ -302,26 +321,29 @@ class ChapterFive:
             return False
 
     def ch5_gate(self, i, key, ticket):
-        """按人挡住的通用地点：鸣霆要自己查完 A 线才能挑战、邀请同行。没挡住时返回 None。"""
+        """Places blocked per trainer: Thundrel needs one's own trail A for a challenge or an
+        invitation. None when nothing is blocked.
+        """
         from field.journey import SPOTS
         try:
             if key == LEGEND and not self.ch5_a_done(i):
                 s = SPOTS[key]
-                return dict(ticket=ticket, id=key, title=s['name'], text=LEGEND_WAIT, buttons=[], form=s['form'],
-                            level=self.spot_level(i, s))
+                return dict(ticket=ticket, id=key, title=s['name'], text=LEGEND_WAIT, buttons=[],
+                            form=s['form'], level=self.spot_level(i, s))
         except Exception:
             logging.exception('Chapter five gate failed')
         return None
 
     def ch5_partner_blocked(self, host, key):
-        """双人挑战鸣霆时，第二席（host 的同伴）自己没查完 A 线：不能一起挑战。出错时按挡住算。"""
+        """Whether the second seat has not finished trail A, so that they cannot challenge
+        Thundrel together. An error counts as blocked.
+        """
         try:
             return key == LEGEND and not self.solo and not self.ch5_a_done(1-host)
         except Exception:
             logging.exception('Chapter five partner check failed')
             return key == LEGEND
 
-    # ---- 调查面板 ----
     def ch5_panel(self, i, key, ticket):
         from field.journey import SPOTS
         try:
@@ -329,13 +351,14 @@ class ChapterFive:
         except Exception:
             logging.exception('Chapter five panel failed')
             text, buttons, form = '', [], ''
-        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons, form=form, level=0)
+        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons,
+                    form=form, level=0)
 
     def ch5_rival_word(self):
         return '劲敌' if self.solo else '好友'
 
     def ch5_word(self, text):
-        """对白里的「好友」：单人时是 AI 劲敌。"""
+        """The word "friend" in dialogues; in solo play it is the AI rival."""
         return text.replace('好友', self.ch5_rival_word())
 
     def _ch5_panel(self, i, key):
@@ -349,11 +372,14 @@ class ChapterFive:
                 return AFTER_CAMP, [], ''
             if self.solo:
                 text = CAMP + CAMP_PROGRESS.format(a=self.ch5_line(i, A_CLUES),
-                                                   b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES))
+                                                   b=3 if self.ch5_b_done(i)
+                                                   else self.ch5_line(i, B_CLUES))
             else:
                 j = 1-i
-                text = CAMP + CAMP_PROGRESS_DUO.format(a=self.ch5_line(i, A_CLUES), fa=self.ch5_line(j, A_CLUES),
-                                                       b=self.ch5_line(i, B_CLUES), fb=self.ch5_line(j, B_CLUES))
+                text = CAMP + CAMP_PROGRESS_DUO.format(a=self.ch5_line(i, A_CLUES),
+                                                       fa=self.ch5_line(j, A_CLUES),
+                                                       b=self.ch5_line(i, B_CLUES),
+                                                       fb=self.ch5_line(j, B_CLUES))
             if self.ch5_lines_done():
                 return text + CAMP_READY, [['tell', CAMP_LABEL]], ''
             return text, [], ''
@@ -397,11 +423,14 @@ class ChapterFive:
             self.want_save = True
             return self.announce(CUT_NOTE)
         if key == 'rival3' and cmd == 'duel' and ch['rival']['state'] != 'done':
-            # 标记跟着邀请走到 Trial 上：拒绝、过期、被挡下时自然就没有这场对战。
+            # The mark travels with the invitation into the Trial, so a refused or expired
+            # invitation simply leaves no story duel.
             return self.request(i, 'duel', rival3=True)
 
     def ch5_boss_busy(self):
-        """有人正在和编号 07 对战，或者约编号 07 的邀请还没回复：这时不能拉闸。"""
+        """Whether someone is fighting number 07 or an invitation to it is open; the switch is
+        locked then.
+        """
         invite = self.invite
         return BOSS in self.busy_sites or (isinstance(invite, dict) and invite.get('id') == BOSS)
 
@@ -421,7 +450,9 @@ class ChapterFive:
         self.ch5_solo_summary()
 
     def ch5_solo_summary(self):
-        """单人：A 线查完、B 线还没查完时，劲敌带回 B 线的摘要（只一次）。"""
+        """Solo: once trail A is done and trail B is not, the rival brings the summary of trail B
+        (once).
+        """
         ch = self.ch5
         if self.solo and not ch['summary'] and self.ch5_a_done(0) and not self.ch5_b_done(0):
             ch['summary'] = True
@@ -429,13 +460,14 @@ class ChapterFive:
             self.notice(0, SOLO_SUMMARY)
 
     def ch5_incident(self, i):
-        """基地出事（只一次）：资料被带走，小满的蛋被人带走。"""
+        """The incident at the camp (once): the documents are taken, and so is Xiaoman's egg."""
         ch = self.ch5
         seats = self.ch5_seats()
         if self.solo:
             files = 1
         else:
-            # 带走资料的是查完 B 线的那位；两人都查完时是没开口的那位。
+            # The documents go to whoever finished trail B, or to the one who did not speak when
+            # both did.
             done = [s for s in seats if self.ch5_b_done(s)]
             files = 1-i if (1-i) in done else done[0]
         ch['incident'] = dict(egg='taken', files=files)
@@ -448,7 +480,7 @@ class ChapterFive:
         self.want_save = True
 
     def ch5_sync_egg(self):
-        """小满的蛋和本章的基地事件对齐：出过事就是 taken（没人拿着），没出过事就不能是 taken。"""
+        """Align Xiaoman's egg with the incident: `taken` after it, never `taken` before."""
         egg = self.ch1['eggs']['xiaoman']
         if self.ch5['incident']:
             egg.update(state='taken', holder=None)
@@ -456,7 +488,9 @@ class ChapterFive:
             egg.update(state='carried', holder='小满')
 
     def ch5_rival_team(self, trial):
-        """单人第三次劲敌战：劲敌一方换成在峡谷练出来的三只（AI 劲敌平时的队伍等级太低，没法当剧情战）。"""
+        """Solo third duel: the rival brings the three partners from the canyon, since her normal
+        team is too low for a story battle.
+        """
         try:
             from creatures.field_data import unit
             from battle.trials import opponent, set_parties
@@ -471,13 +505,16 @@ class ChapterFive:
             logging.exception('Chapter five rival team failed')
 
     def ch5_after_trial(self, trial, outcome):
-        """对战结束：铁索桥上发起的那一场（trial.rival3）记成第三次劲敌战，输赢平手都推进；
-        编号 07 被打赢就算结束。撤退、断线都不算。"""
+        """After a battle: a duel started on the iron bridge (trial.rival3) counts as the third
+        rival duel whatever its result, and winning against number 07 ends that story. A
+        retreat or disconnect does not count.
+        """
         try:
             if outcome in ('retreat', 'error'):
                 return
             ch = self.ch5
-            if trial.site.get('id') == BOSS and not trial.duel and outcome == 'A' and ch['boss'] is None:
+            if (trial.site.get('id') == BOSS and not trial.duel and outcome == 'A'
+                and ch['boss'] is None):
                 ch['boss'] = 'won'
                 for seat in self.ch5_seats():
                     self.record(seat, WON_LOG)
@@ -488,7 +525,8 @@ class ChapterFive:
             rival['state'] = 'done'
             for seat in trial.seats:
                 won = outcome == ('B' if seat != trial.host else 'A')
-                rival['result'][seat] = 'draw' if outcome == 'draw' else 'victory' if won else 'loss'
+                rival['result'][seat] = ('draw' if outcome == 'draw' else 'victory' if won
+                                         else 'loss')
             for seat in self.ch5_seats():
                 self.record(seat, self.ch5_word(RIVAL_RESULT[rival['result'][seat] or 'draw']))
                 self.record(seat, self.ch5_word(RIVAL_AFTER))
@@ -497,22 +535,22 @@ class ChapterFive:
             logging.exception('Chapter five trial result failed')
 
     def ch5_check(self):
-        """状态被意外改坏时按读档的规则修回来。"""
+        """Repair a damaged state by the same rules as when loading."""
         try:
             ch = self.ch5
             r = ch['rival']
             inc = ch['incident']
             if (len(ch['evidence']) == 2 and all(valid_evidence(e) == e for e in ch['evidence'])
-                    and type(ch['summary']) is bool and r['state'] in RIVAL_STATES and len(r['result']) == 2
-                    and all(x in RESULTS for x in r['result']) and ch['boss'] in BOSS_STATES
-                    and (inc is None or (inc.get('egg') == 'taken' and inc.get('files') in (0, 1)))):
+                and type(ch['summary']) is bool and r['state'] in RIVAL_STATES
+                and len(r['result']) == 2 and all(x in RESULTS for x in r['result'])
+                and ch['boss'] in BOSS_STATES
+                and (inc is None or (inc.get('egg') == 'taken' and inc.get('files') in (0, 1)))):
                 return
         except Exception:
             pass
         logging.warning('Chapter five state repaired')
         self.load_ch5(getattr(self, 'ch5', None))
 
-    # ---- 每帧 ----
     def tick_ch5(self):
         self.ch5_check()
         try:
@@ -523,15 +561,15 @@ class ChapterFive:
         except Exception:
             logging.exception('Chapter five tick failed')
 
-    # ---- 给客户端 ----
     def ch5_view(self, i):
         self.ch5_check()
         try:
             ch = self.ch5
-            return dict(chapter5=dict(a=self.ch5_line(i, A_CLUES), b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES),
-                                      summary=bool(self.solo and ch['summary']), rival=ch['rival']['state'],
-                                      result=ch['rival']['result'][i], incident=ch['incident'] is not None,
-                                      boss=ch['boss']))
+            return dict(chapter5=dict(a=self.ch5_line(i, A_CLUES),
+                                      b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES),
+                                      summary=bool(self.solo and ch['summary']),
+                                      rival=ch['rival']['state'], result=ch['rival']['result'][i],
+                                      incident=ch['incident'] is not None, boss=ch['boss']))
         except Exception:
             logging.exception('Chapter five view failed')
             return dict(chapter5=None)
@@ -549,12 +587,13 @@ class ChapterFive:
         except Exception:
             logging.exception('Chapter five decorate failed')
 
-    # ---- 存档 ----
     def ch5_state(self):
         return copy.deepcopy(self.ch5)
 
     def load_ch5(self, v):
-        """旧存档没有这一段：保持初始状态。坏数据逐项丢回默认值。最后和第一章小满的蛋对齐。"""
+        """Without this part (old saves) keep the initial state; bad entries fall back to their
+        defaults one by one. Finally align Xiaoman's egg from chapter one.
+        """
         self.init_ch5()
         try:
             if isinstance(v, dict):
@@ -570,13 +609,16 @@ class ChapterFive:
                     ch['rival']['state'] = r['state']
                 if ch['rival']['state'] == 'done':
                     res = r.get('result') if isinstance(r.get('result'), list) else []
-                    ch['rival']['result'] = [x if x in RESULTS else None for x in (res+[None, None])[:2]]
+                    ch['rival']['result'] = [x if x in RESULTS else None
+                                             for x in (res+[None, None])[:2]]
                 if v.get('boss') in BOSS_STATES:
                     ch['boss'] = v.get('boss')
                 inc = v.get('incident')
-                # 基地事件只认两条线都查完以后的；带走资料的人必须是 0 或 1。
-                if (isinstance(inc, dict) and inc.get('egg') == 'taken' and type(inc.get('files')) is int
-                        and inc['files'] in (0, 1) and self.ch5_lines_done()):
+                # The incident only counts once both trails are done, and the one who took the
+                # documents has to be 0 or 1.
+                if (isinstance(inc, dict) and inc.get('egg') == 'taken'
+                    and type(inc.get('files')) is int and inc['files'] in (0, 1)
+                    and self.ch5_lines_done()):
                     ch['incident'] = dict(egg='taken', files=inc['files'])
         except Exception:
             logging.exception('Bad chapter five save data; story reset')

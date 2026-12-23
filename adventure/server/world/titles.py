@@ -1,15 +1,15 @@
-"""进地图时的小标题，像动画片每一集开头那样。Field 混入 MapTitles；画面在 web/titles.js。
-
-- 有故事的地图，每人第一次到时出一张标题卡：「第 N 话」、标题、一句提示和一张小图。
-  N 按这个世界走到各张故事地图的先后数，两人共用，不管走哪条路都是连着的。
-- 以后再来，或没有故事的地图，只出一个小名牌（客户端自己画，不用服务端管）。
-- 故事已经做完的地图不再出标题卡，所以旧存档不会补放。
-
-加一张地图：在 TITLES 里加一行。done 是「这里的故事做完了」的旗标（flags 的键，写几个就是任何一个都算），
-没有这样的旗标就写空。art 是 web/titles.js 里 SCENES 的键，没有那张图时只出文字。
-
-开场对话不用自己等：标题卡在时客户端先不显示对话，卡收起后再出来。服务端这边只有一件事要管：
-平时一走动就会收起打开的对话，标题卡在时可以走动，所以 stroll() 把等着的那段对话留住。
+"""Title cards when entering a map, like the opening of a cartoon episode. MapTitles is mixed into
+Field; web/titles.js draws them.
+- A map with a story shows each player a card on the first visit: episode number, title, one hint
+and a small picture. The number counts story maps in the order this world reached them and is
+shared by both players, so it has no gaps whatever the route.
+- Later visits, and maps without a story, only show a name plate drawn by the client.
+- Maps whose story is already over show no card, so old saves do not replay them.
+To add a map, add one row to TITLES. done lists flags that mean the story here is over (any of
+them counts; empty if there is none). art is a key of SCENES in web/titles.js; without a picture
+only the text is shown.
+The client holds an opening dialogue back while the card is up. Walking normally closes an open
+dialogue, so stroll() keeps a waiting one until the card is gone.
 """
 from world.regions import OUTDOORS, REGION_IDS, TOWN, Z
 
@@ -25,25 +25,27 @@ TITLES = {
     'maple_bridge': dict(title='红叶列车', hint='呜——下一站，想去哪儿玩？', art='train', done=()),
     'north_wind': dict(title='断桥', hint='对岸的雪人，一天比一天多。', art='bridge', done=('bridge',)),
 }
-# 刚到时先替客户端留住对话这么久（秒），等它报「标题卡在了」；它在期间每隔一会儿再报一次，断线了就自然过期。
+# On arrival keep the dialogue this many seconds, until the client reports that the card is up. It
+# reports again while the card stays, so a lost connection simply runs out.
 ARRIVE_HOLD, CARD_HOLD = 2, 6
 
 
 def public():
-    """给客户端的表，键是区域的运行时下标。"""
+    """Table for the client, keyed by runtime region index."""
     return {Z(k): {f: v[f] for f in ('title', 'hint', 'art')} for k, v in TITLES.items()}
 
 
 class MapTitles:
     def init_titles(self):
-        self.title_order = []           # 走到过的故事地图（区域 ID），按先后
-        self.title_seen = [set(), set()]  # 每人看过标题卡的地图
+        self.title_order = []  # story maps reached so far (region ids), in order
+        self.title_seen = [set(), set()]  # maps whose card each player has seen
         self.title_at = [None, None]
         self.title_until = [0, 0]
 
     def title_first(self, i, key):
-        """这个人在这里还该看标题卡。"""
-        return key in TITLES and key not in self.title_seen[i] and not any(k in self.flags for k in TITLES[key]['done'])
+        """Whether this player should still see the card here."""
+        return (key in TITLES and key not in self.title_seen[i]
+                and not any(k in self.flags for k in TITLES[key]['done']))
 
     def tick_title(self, i):
         z = self.players[i]['region']
@@ -58,7 +60,7 @@ class MapTitles:
             self.title_until[i] = self.now+ARRIVE_HOLD
 
     def title_view(self, i):
-        """[第几话, 要不要出标题卡]；没有故事的地图是 None。"""
+        """[episode number, show the card?], or None for a map without a story."""
         z = self.players[i]['region']
         key = REGION_IDS[z] if z < OUTDOORS else None
         if key not in TITLES:
@@ -67,13 +69,16 @@ class MapTitles:
         return [n, self.title_first(i, key)]
 
     def title_report(self, i, value):
-        """客户端报来：['hold', 区域 ID] 标题卡在或正要出；['seen', 区域 ID] 放完了。"""
+        """Report from the client: ['hold', region id] while the card is up or about to be,
+        ['seen', region id] when it is over.
+        """
         if not isinstance(value, list) or len(value) != 2:
             return
         what, key = value
         if not isinstance(key, str) or key not in TITLES:
             return
-        if what == 'hold' and REGION_IDS[self.players[i]['region']] == key and self.title_first(i, key):
+        if (what == 'hold' and REGION_IDS[self.players[i]['region']] == key
+            and self.title_first(i, key)):
             self.title_until[i] = self.now+CARD_HOLD
         elif what == 'seen' and Z(key) in (self.players[i]['region'], *self.visited[i]):
             self.title_until[i] = 0
@@ -82,7 +87,9 @@ class MapTitles:
                 self.want_save = True
 
     def stroll(self, i):
-        """走动时停下手上的事；标题卡在时，等着的开场对话留着。"""
+        """Walking stops the current activity, but a waiting opening dialogue is kept while the
+        title card is up.
+        """
         panel = self.panel[i] if self.now < self.title_until[i] else None
         self.stop(i)
         self.panel[i] = panel
@@ -94,16 +101,20 @@ class MapTitles:
         self.init_titles()
         old = not isinstance(value, dict)
         value = {} if old else value
-        reached = [REGION_IDS[z] for row in self.visited[:2] for z in row if type(z) is int and 0 <= z < OUTDOORS]
+        reached = [REGION_IDS[z] for row in self.visited[:2] for z in row if type(z) is int
+                   and 0 <= z < OUTDOORS]
         order = value.get('order')
         for key in order if isinstance(order, list) else reached:
             if isinstance(key, str) and key in TITLES and key not in self.title_order:
                 self.title_order.append(key)
         seen = value.get('seen')
         for i, row in enumerate(seen[:2] if isinstance(seen, list) else []):
-            self.title_seen[i] = {k for k in row if isinstance(k, str) and k in TITLES} if isinstance(row, list) else set()
+            self.title_seen[i] = ({k for k in row if isinstance(k, str) and k in TITLES}
+                                  if isinstance(row, list) else set())
         for i, p in enumerate(self.players[:2]):
             z = p['region']
             if old:
-                # 没有这一项的旧存档：老家和现在站着的地方不补放。别处故事没做完的，下次到了再放。
-                self.title_seen[i] |= {REGION_IDS[TOWN]} | ({REGION_IDS[z]} & TITLES.keys() if z < OUTDOORS else set())
+                # Old saves without this field show no card for home or for the current map. Other
+                # unfinished stories get theirs on the next visit.
+                self.title_seen[i] |= {REGION_IDS[TOWN]} | ({REGION_IDS[z]} & TITLES.keys()
+                                                            if z < OUTDOORS else set())

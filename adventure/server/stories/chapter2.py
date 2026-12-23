@@ -1,12 +1,14 @@
-"""第二章里还留着的部分：荒地的两场合作战、护巷犬、旧信号塔和柿子巷七号的信、两座道馆的复赛。
-
-枫桥站的站台、售票处和站长已经撤掉（枫桥镇重新做成了大城镇，见 story_maple_town.md），这里不再登记它们。
-- 两场合作战（走 journey 的通用挑战流程，coop_only：只能邀请同伴，单人由 AI 同伴接第二席）：
-  道岔台的铁皮甲虫群（Lv12）、旧信号塔里护着信件堆的钟表鸮（Lv13）。
-- 一封信分两页：第二页在旧信号塔的信件堆里，第一页在柿子巷七号。先读到第二页，七号的阿姨才会拿出第一页。
-- 旧存档的状态（栗子的去留、两半证据、两页信）原样读写：已经同行的站台猫照样跟着，已经看过末班车的照样有那个早晨。
-- 剧情状态整片世界共享（和 flags 一样）。每个事件都可选、不挡路、不分先后。
-- 所有入口自己吞掉异常：tick / act / restore 不能因为这里抛错。
+"""What is left of chapter two: two cooperative battles in the railside waste, the lane warden,
+the letter in the signal tower and at Persimmon lane no. 7, and the rematches of two gyms.
+- The cooperative battles use the normal challenge flow with coop_only: they can only invite, and
+in solo play the AI companion fills the second seat.
+- The letter has two pages: the second lies in the signal tower, and the first is at no. 7. A'He's
+mother only brings out the first page after the second was read.
+- State of old saves (the platform cat, both halves of the evidence, the letter) is read and
+written unchanged.
+- Story state is shared by the whole world, like flags. Every event is optional, blocks nothing
+and works in any order.
+- Entry points catch their own exceptions: tick, act and restore must not raise from here.
 """
 import copy
 import logging
@@ -22,23 +24,28 @@ HALVES = ('mailbox', 'window')
 CHOICES = (None, 'follow', 'afeng')
 TRAIN = ('waiting', 'watched', 'morning', 'chosen')
 
-# ---- 地点 ----
+# Places.
 spot('ahe_mother', HOME7, 4, 4, '阿禾的妈妈', 'story')
-spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric', ally='murkrow',
-     power=1.5, coop_only=True)
+spot('tower_owl', TOWER, 5, 5, '护着信件堆的钟表鸮', 'boss', 'clockowl', 13, terrain='electric',
+     ally='murkrow', power=1.5, coop_only=True)
 spot('letter_pile', TOWER, 8, 7, '塔顶的信件堆', 'story')
-spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12, terrain='sand',
-     ally='tinbeetle', bench=['tinbeetle'], power=1.3, coop_only=True)
-# 进化故事霸主「末班车前的巷尾犬」：护着幼崽进化成了护巷犬。可以喂它让路，也可以直接打，结局都温和。
+spot('switchyard', Z('railside_waste'), 44, 27, '道岔台的铁皮甲虫群', 'boss', 'tinbeetle', 12,
+     terrain='sand', ally='tinbeetle', bench=['tinbeetle'], power=1.3, coop_only=True)
+# The boss is an Alleyhound that evolved while protecting its pups. It can be fed or fought; both
+# end gently.
 spot('hound', Z('railside_waste'), 12, 25, '末班车前的巷尾犬', 'boss', 'lanewarden', 13, terrain='sand',
      ally='alleyhound', power=1.6, feed='喂它 · 蜂蜜面包 ×1')
 spot('chestnut_morning', Z('persimmon_lane'), 7, 23, '早晨跟上来的栗子', 'story', CAT, transient=True)
-# 潮汐、牧风道馆复赛：Lv12，只发金币，不再发徽章；要先赢过原来的道馆（after）。
-spot('tide_rematch', SPOTS['tide']['z'], SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym', 'blastoise', 12, terrain='water',
-     ally='azumarill', bench=['golduck', 'marill'], bench_level=11, power=1.25, after='tide', prize=40)
-spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym', 'ampharos', 12, terrain='electric',
-     ally='raichu', bench=['jolteon', 'flaaffy'], bench_level=11, power=1.3, after='wind', prize=40)
-# 复赛和首战是同一块场地：spot() 会避开已经占用的格子，这里放回馆主站的那一格。
+# Rematches of the Tide and Wind gyms at level 12: coins only, no second badge, and only after the
+# original win (after).
+spot('tide_rematch', SPOTS['tide']['z'], SPOTS['tide']['x'], SPOTS['tide']['y'], '潮汐道馆 · 复赛', 'gym',
+     'blastoise', 12, terrain='water', ally='azumarill', bench=['golduck', 'marill'],
+     bench_level=11, power=1.25, after='tide', prize=40)
+spot('wind_rematch', SPOTS['wind']['z'], SPOTS['wind']['x'], SPOTS['wind']['y'], '牧风道馆 · 复赛', 'gym',
+     'ampharos', 12, terrain='electric', ally='raichu', bench=['jolteon', 'flaaffy'],
+     bench_level=11, power=1.3, after='wind', prize=40)
+# A rematch uses the same arena. spot() avoids occupied cells, so put it back on the leader's
+# cell.
 for k in ('tide', 'wind'):
     SPOTS[k+'_rematch'].update(x=SPOTS[k]['x'], y=SPOTS[k]['y'])
 
@@ -57,22 +64,23 @@ journey.AFTER.update({
     'wind_rematch': '铃野拍拍草垛：「风铃都替你响了。」',
 })
 
-# 由本文件接管面板的地点，和 journey 里的同名集合保持一致。
+# Places whose panel is handled here.
 STORY = {'ahe_mother', 'letter_pile', 'chestnut_morning'}
-# 可见性由本文件决定的地点。
+# Places whose visibility is decided here.
 VISIBLE = STORY | {'tide_rematch', 'wind_rematch'}
 journey.CH2_STORY.update(STORY)
 journey.CH2_VISIBLE.update(VISIBLE)
-# 第二章的故事目标（路牌和红色感叹号，signs.goal）。
+# Story goals of chapter two for signposts and the red mark (signs.goal).
 GOALS = ['switchyard', 'tower_owl', 'ahe_mother']
 
 
 def fresh_state():
     return dict(chestnut=dict(met=False, train='waiting', choice=None, seat=None),
-                evidence=[[], []], swapped=False, pages=dict(home=False, tower=False), done=False, fed=False)
+                evidence=[[], []], swapped=False, pages=dict(home=False, tower=False), done=False,
+                fed=False)
 
 
-# ---- 对白 ----
+# Dialogue.
 MORNING = ('柿子巷口，背后的脚步声停了。回头一看，是栗子。它头一回离开车站走这么远。\n'
            '阿枫追了上来，扶着膝盖喘气：「它愿意跟你走就带上吧。我家院子也还有地方，它想住多久都行。」')
 MOTHER_IDLE = ('一位阿姨在门口晒柿饼。「来买柿子？自己家树上结的，不要钱，拿两个吧。」\n'
@@ -95,13 +103,14 @@ PILE_LOCKED = '信件堆上蹲着一只钟表鸮，谁靠近就竖起指针眉�
 PILE_OPEN = '旧信一封封码得整整齐齐，钟表鸮守着它们，好像在等谁来取。最上面一封的信封上画着一粒小栗子。'
 PILE_READ = '钟表鸮把下巴埋进羽毛里。剩下的信，它还会替收信人好好看着。'
 
+
 class ChapterTwo:
     """Mixed into wild.Field after ChapterOne. Public entry points never raise."""
 
     def init_ch2(self):
         self.ch2 = fresh_state()
 
-    # ---- 状态 ----
+    # State.
     def ch2_halves(self, i):
         return [h for h in HALVES if h in self.ch2['evidence'][i]]
 
@@ -154,14 +163,15 @@ class ChapterTwo:
             return 'letter_pile'
         return k
 
-    # ---- 调查面板 ----
+    # Panels.
     def ch2_panel(self, i, key, ticket):
         try:
             text, buttons, form = self._ch2_panel(i, key)
         except Exception:
             logging.exception('Chapter two panel failed')
             text, buttons, form = '', [], ''
-        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons, form=form, level=0)
+        return dict(ticket=ticket, id=key, title=SPOTS[key]['name'], text=text, buttons=buttons,
+                    form=form, level=0)
 
     def _ch2_panel(self, i, key):
         cat, pages, ev = self.ch2['chestnut'], self.ch2['pages'], self.ch2['evidence']
@@ -199,13 +209,15 @@ class ChapterTwo:
             self.ch2_tell('在柿子巷七号见到了阿禾的妈妈。阿禾三年前去城里看病，那年冬天没能回来。读到了最后一封信的第一页。')
             self.notice(i, PAGE_HOME)
             return self.ch2_finish(i)
-        if key == 'letter_pile' and cmd == 'read' and not pages['tower'] and self.ch2_beaten('tower_owl'):
+        if (key == 'letter_pile' and cmd == 'read' and not pages['tower']
+            and self.ch2_beaten('tower_owl')):
             pages['tower'] = True
             self.ch2_tell('在旧信号塔的信件堆里找到了最后一封信的第二页，落款是柿子巷七号。')
             self.notice(i, PAGE_TOWER)
             return self.ch2_finish(i)
         if key == 'chestnut_morning' and cmd in ('follow', 'afeng') and cat['train'] == 'morning':
-            cat.update(train='chosen', choice=cmd, seat=(0 if self.solo else i) if cmd == 'follow' else None)
+            cat.update(train='chosen', choice=cmd, seat=(0 if self.solo else i) if cmd == 'follow'
+                       else None)
             line = ('栗子跟着你出发了。它不进精灵球，就走在队伍外面，一步一回头，看一眼车站的方向。' if cmd == 'follow' else
                     '栗子搬进了阿枫家的院子。早上它还会去站台转一圈，转完就回家吃饭。')
             for seat in ([0] if self.solo else [0, 1]):
@@ -227,7 +239,7 @@ class ChapterTwo:
         self.notice(i, '最后一封信读完了。阿姨塞给你一袋柿饼 · 金币 +20')
 
     def ch2_won(self, i, k):
-        """通用挑战赢了以后（journey.finish_trial 调用）。"""
+        """Called by journey.finish_trial after a normal challenge was won."""
         try:
             if k in ('switchyard', 'tower_owl', 'hound') and k not in self.flags:
                 self.flags[k] = journey.AFTER[k]
@@ -235,7 +247,7 @@ class ChapterTwo:
             logging.exception('Chapter two win hook failed')
 
     def ch2_feed(self, i, key):
-        """用蜂蜜面包让护巷犬让路。"""
+        """Offer honey bread so that the lane warden steps aside."""
         try:
             if key != 'hound' or key in self.flags or self.life.bags[i]['bread'] < 1:
                 return
@@ -260,12 +272,11 @@ class ChapterTwo:
         logging.warning('Chapter two state repaired')
         self.load_ch2(self.ch2)
 
-    # ---- 每帧 ----
     def tick_ch2(self):
         self.ch2_check()
         try:
             c = self.ch2['chestnut']
-            # 看完末班车以后的第一个早晨，栗子跟到柿子巷口。
+            # The first morning after watching the last train, Chestnut follows to the lane.
             if c['train'] == 'watched' and 6 <= self.life.hour(self.now) < 12:
                 c['train'] = 'morning'
                 for seat in ([0] if self.solo else [0, 1]):
@@ -273,7 +284,6 @@ class ChapterTwo:
         except Exception:
             logging.exception('Chapter two tick failed')
 
-    # ---- 给客户端 ----
     def ch2_view(self, i):
         self.ch2_check()
         try:
@@ -297,12 +307,13 @@ class ChapterTwo:
         except Exception:
             logging.exception('Chapter two decorate failed')
 
-    # ---- 存档 ----
     def ch2_state(self):
         return copy.deepcopy(self.ch2)
 
     def load_ch2(self, v):
-        """旧存档没有这一段：保持初始状态。坏数据逐项丢回默认值。"""
+        """Without this part (old saves) keep the initial state; bad entries fall back to their
+        defaults one by one.
+        """
         self.init_ch2()
         if not isinstance(v, dict):
             return
@@ -313,7 +324,8 @@ class ChapterTwo:
             c['met'] = cat.get('met') is True
             if cat.get('train') in TRAIN:
                 c['train'] = cat['train']
-            if cat.get('choice') in CHOICES and (cat.get('choice') is None) == (c['train'] != 'chosen'):
+            if (cat.get('choice') in CHOICES
+                and (cat.get('choice') is None) == (c['train'] != 'chosen')):
                 c['choice'] = cat.get('choice')
             elif c['train'] == 'chosen':
                 c['train'] = 'morning'
@@ -322,11 +334,13 @@ class ChapterTwo:
                 c['seat'] = seat if type(seat) is int and seat in (0, 1) else 0
             ev = v.get('evidence')
             if isinstance(ev, list) and len(ev) == 2:
-                mine['evidence'] = [[h for h in HALVES if isinstance(e, list) and h in e] for e in ev]
+                mine['evidence'] = [[h for h in HALVES if isinstance(e, list) and h in e]
+                                    for e in ev]
             mine['swapped'] = v.get('swapped') is True
             pages = v.get('pages') if isinstance(v.get('pages'), dict) else {}
             mine['pages'] = dict(home=pages.get('home') is True, tower=pages.get('tower') is True)
-            mine['done'] = v.get('done') is True and mine['pages']['home'] and mine['pages']['tower']
+            mine['done'] = (v.get('done') is True and mine['pages']['home']
+                            and mine['pages']['tower'])
             mine['fed'] = v.get('fed') is True
             if not mine['done'] and c['train'] != 'waiting':
                 c.update(train='waiting', choice=None, seat=None)

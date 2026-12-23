@@ -31,17 +31,17 @@ MIRROR = {5: 3, 6: 2, 7: 1}
 
 @dataclass(frozen=True)
 class Pose:
-    phase: float = 0.0      # 循环动画进度 0..1
-    swing: float = 0.0      # 腿前后摆 -1..1（对角腿相反）
-    lift: float = 0.0       # 抬腿高度系数
-    bob: float = 0.0        # 整体上下
-    flap: float = 0.0       # 翅膀张合角（度）
-    lunge: float = 0.0      # 前冲（占体长比例）
-    pitch: float = 0.0      # 前倾（度，正 = 低头前扑）
-    roll: float = 0.0       # 侧倒（度）
-    blink: float = 1.0      # 眼睛睁开程度
-    squash: float = 1.0     # 纵向压缩
-    sway: float = 0.0       # 尾巴、耳朵摆动 -1..1
+    phase: float = 0.0  # 循环动画进度 0..1
+    swing: float = 0.0  # 腿前后摆 -1..1（对角腿相反）
+    lift: float = 0.0  # 抬腿高度系数
+    bob: float = 0.0  # 整体上下
+    flap: float = 0.0  # 翅膀张合角（度）
+    lunge: float = 0.0  # 前冲（占体长比例）
+    pitch: float = 0.0  # 前倾（度，正 = 低头前扑）
+    roll: float = 0.0  # 侧倒（度）
+    blink: float = 1.0  # 眼睛睁开程度
+    squash: float = 1.0  # 纵向压缩
+    sway: float = 0.0  # 尾巴、耳朵摆动 -1..1
 
 
 def E(c, r, pal, group, rot=(0, 0, 0), mat='shade', alpha=255):
@@ -88,12 +88,14 @@ def biped_legs(x, y, z, r, pal, p, stride=0.9, foot=None):
         s = p.swing * phase
         out.append(E((sx * x, y + max(0, s) * p.lift, z + s * stride), r, pal, 'leg'))
         if foot:
-            out.append(E((sx * x, foot[0] + max(0, s) * p.lift, z + foot[1] + s * stride), foot[2], pal, 'leg'))
+            out.append(E((sx * x, foot[0] + max(0, s) * p.lift, z + foot[1] + s * stride), foot[2],
+                         pal, 'leg'))
     return out
 
 
 # ---------------------------------------------------------------- 物种
 # 每个函数返回部件列表。meta 里：pivot（俯仰、压缩的中心高度）、length（前冲按体长比例）、rig（沿用帧数的现有角色）。
+
 
 def mapleling(p):
     """枫铃鼠：圆耳小鼠，尾巴是一对枫翅果，跑起来打旋。"""
@@ -107,7 +109,8 @@ def mapleling(p):
     ears = []
     for s in (1, -1):
         ear = [E((s * 4.0, 16.2, 3.2), (2.9, 2.9, 0.9), 'fur', 'ear', rot=(0, s * 18, 0)),
-               E((s * 4.0, 16.2, 3.75), (1.9, 1.9, 0.5), 'pink', 'ear', rot=(0, s * 18, 0), mat='flat')]
+               E((s * 4.0, 16.2, 3.75), (1.9, 1.9, 0.5), 'pink', 'ear', rot=(0, s * 18, 0),
+                 mat='flat')]
         transform(ear, R=euler(0, 0, -s * 6 * p.sway), pivot=(s * 2.5, 13.5, 3.2))
         ears += ear
     return [
@@ -146,7 +149,8 @@ def pinecurl(p):
             y = 5.6 + 5.2 * math.cos(th) * math.cos(ph) * 1.02 + 0.3
             z = -1.0 - 7.0 * math.sin(ph) * 0.98 + 2.6
             pal = 'cone' if (row + j) % 2 else 'steel'
-            parts.append(E((x, y, z), (1.9, 1.3, 2.4), pal, 'scale%d' % k, rot=(-25 - phi * 0.4, 0, -theta * 0.8)))
+            parts.append(E((x, y, z), (1.9, 1.3, 2.4), pal, 'scale%d' % k,
+                           rot=(-25 - phi * 0.4, 0, -theta * 0.8)))
             k += 1
     return parts
 
@@ -169,7 +173,8 @@ def tapwren(p):
     ]
     for s in (1, -1):
         wing = [E((s * 4.2, 8.6, -1.4), (1.1, 3.4, 4.6), 'wing', 'wing', rot=(-15, 0, 0)),
-                E((s * 4.5, 7.6, -2.6), (0.6, 1.8, 2.6), 'bar', 'wing', rot=(-15, 0, 0), mat='flat')]
+                E((s * 4.5, 7.6, -2.6), (0.6, 1.8, 2.6), 'bar', 'wing', rot=(-15, 0, 0),
+                  mat='flat')]
         transform(wing, R=euler(0, 0, s * flap), pivot=(s * 3.4, 10.5, -1))
         parts += wing
     return parts
@@ -177,7 +182,8 @@ def tapwren(p):
 
 def orchardgrub(p):
     """蜜果虫：胖乎乎的果蛆，背着半个苹果当壳。"""
-    wave = [math.sin(2 * math.pi * (p.phase - k * 0.2)) * (0.7 if p.swing or p.lift else 0.2) for k in range(5)]
+    wave = [math.sin(2 * math.pi * (p.phase - k * 0.2)) * (0.7 if p.swing or p.lift else 0.2)
+            for k in range(5)]
     segs = [((0, 5.0, 7.0), (3.8, 3.6, 3.2)), ((0, 4.6, 3.6), (4.4, 4.2, 3.0)),
             ((0, 4.4, -0.4), (4.6, 4.3, 3.2)), ((0, 3.8, -4.4), (4.0, 3.6, 3.0)),
             ((0, 3.0, -7.4), (2.8, 2.6, 2.4))]
@@ -197,7 +203,8 @@ def orchardgrub(p):
         E((-2.6, 5.0, 9.0), (0.8, 0.5, 0.4), 'blush', 'seg0', mat='flat'),
     ]
     for z, k in ((3.6, 1), (-0.4, 2), (-4.4, 3)):
-        parts += mirror_pair(3.2, (1.2 + max(0, wave[k]) * 0.5, z), (0.8, 1.2, 0.8), 'grubdark', 'leg')
+        parts += mirror_pair(3.2, (1.2 + max(0, wave[k]) * 0.5, z), (0.8, 1.2, 0.8), 'grubdark',
+                             'leg')
     return parts
 
 
@@ -224,7 +231,8 @@ def strawcaw(p):
     for k in range(12):
         a = 2 * math.pi * k / 12
         parts.append(E((5.8 * math.cos(a), 8.8, 5.8 * math.sin(a) - 0.4), (0.7, 2.0, 0.7),
-                       'straw' if k % 2 else 'straw2', 'fringe', rot=(math.degrees(math.sin(a)) * 0.3, 0, 0)))
+                       'straw' if k % 2 else 'straw2', 'fringe',
+                       rot=(math.degrees(math.sin(a)) * 0.3, 0, 0)))
     for s in (1, -1):
         wing = [E((s * 4.8, 9.0, -1.6), (1.2, 3.8, 4.6), 'black', 'wing', rot=(-12, 0, 0))]
         transform(wing, R=euler(0, 0, s * p.flap), pivot=(s * 4, 11, -1))
@@ -280,12 +288,15 @@ def capfrog(p):
         E((0, 12.9, -0.6), (4.4, 0.8, 4.4), 'gill', 'gill'),
         E((0, 15.0, -0.6), (5.4, 2.6, 5.4), 'cap', 'cap'),
     ]
-    for x, z, y in ((0, -0.6, 17.6), (2.9, 0.8, 16.4), (-2.8, -1.8, 16.5), (-1.6, 2.6, 16.0), (2.2, -3.6, 16.4), (4.2, -1.8, 15.4)):
+    for x, z, y in ((0, -0.6, 17.6), (2.9, 0.8, 16.4), (-2.8, -1.8, 16.5), (-1.6, 2.6, 16.0),
+                    (2.2, -3.6, 16.4), (4.2, -1.8, 15.4)):
         parts.append(E((x, y, z), (1.2, 0.5, 1.2), 'spot', 'cap', mat='flat'))
     for s, phase in ((1, 1), (-1, -1)):
         sw = p.swing * phase
-        parts.append(E((s * 4.3, 2.2 + max(0, sw) * p.lift, -2.6 + sw * 1.2), (2.0, 2.0, 3.0), 'frogdark', 'leg'))
-        parts.append(E((s * 3.0, 1.4 + max(0, -sw) * p.lift, 4.2 - sw * 1.0), (1.2, 1.4, 1.3), 'frogdark', 'leg'))
+        parts.append(E((s * 4.3, 2.2 + max(0, sw) * p.lift, -2.6 + sw * 1.2), (2.0, 2.0, 3.0),
+                       'frogdark', 'leg'))
+        parts.append(E((s * 3.0, 1.4 + max(0, -sw) * p.lift, 4.2 - sw * 1.0), (1.2, 1.4, 1.3),
+                       'frogdark', 'leg'))
     return parts
 
 
@@ -310,15 +321,20 @@ def _badger(p, big=False):
         parts.append(E((sx * 4.0, y + 2.6, z - 0.6), (1.6, 2.2, 1.6), 'black', 'paw'))
         for dx in (-1.4, 0, 1.4):
             parts.append(E((sx * 4.4 + dx, y - 0.4, z + 2.5), (0.45, 0.5, 0.9), 'claw', 'claw'))
-        parts.append(E((-sx * 3.4, 1.8 + max(0, -sw) * p.lift, -6.0 - sw * 1.4), (1.8, 1.8, 2.0), 'black', 'leg'))
+        parts.append(E((-sx * 3.4, 1.8 + max(0, -sw) * p.lift, -6.0 - sw * 1.4), (1.8, 1.8, 2.0),
+                       'black', 'leg'))
     if big:
         # 岩爪獾：背上的岩板、肩甲和石质护腕。
-        for x, y, z, r, rot in ((0, 12.4, -1.0, (3.4, 1.8, 3.8), (-8, 0, 0)), (0, 11.4, -5.6, (2.8, 1.6, 2.8), (-25, 0, 0)),
-                                (3.8, 11.0, 2.4, (2.4, 1.8, 2.6), (0, 0, -30)), (-3.8, 11.0, 2.4, (2.4, 1.8, 2.6), (0, 0, 30)),
-                                (2.4, 12.2, -3.6, (1.6, 1.4, 1.8), (0, 0, -20)), (-2.4, 12.2, -3.6, (1.6, 1.4, 1.8), (0, 0, 20))):
+        for x, y, z, r, rot in ((0, 12.4, -1.0, (3.4, 1.8, 3.8), (-8, 0, 0)),
+                                (0, 11.4, -5.6, (2.8, 1.6, 2.8), (-25, 0, 0)),
+                                (3.8, 11.0, 2.4, (2.4, 1.8, 2.6), (0, 0, -30)),
+                                (-3.8, 11.0, 2.4, (2.4, 1.8, 2.6), (0, 0, 30)),
+                                (2.4, 12.2, -3.6, (1.6, 1.4, 1.8), (0, 0, -20)),
+                                (-2.4, 12.2, -3.6, (1.6, 1.4, 1.8), (0, 0, 20))):
             parts.append(E((x, y, z), r, 'rock', 'rock%d' % len(parts), rot=rot))
         for sx in (1, -1):
-            parts.append(E((sx * 4.2, 3.6, 4.8), (2.4, 1.2, 2.4), 'rock', 'cuff', rot=(0, 0, sx * 10)))
+            parts.append(E((sx * 4.2, 3.6, 4.8), (2.4, 1.2, 2.4), 'rock', 'cuff',
+                           rot=(0, 0, sx * 10)))
         parts.append(E((0, 9.6, 3.0), (4.6, 2.6, 2.8), 'white', 'ruff'))
         transform(parts, scale=(1.42, 1.42, 1.42))
     return parts
@@ -379,16 +395,19 @@ def thornbeetle(p):
         E((2.2, 10.4, -3.0), (1.8, 0.4, 1.0), 'leaf', 'vine', rot=(0, 30, -15)),
         E((-2.8, 10.0, 1.0), (1.4, 0.4, 0.8), 'leaf', 'vine', rot=(0, -30, 15)),
     ]
-    for k, (x, z) in enumerate(((0, 1.8), (2.8, -0.6), (-2.8, -0.6), (0, -3.6), (3.0, -4.2), (-3.0, -4.2), (0, -6.8))):
+    for k, (x, z) in enumerate(((0, 1.8), (2.8, -0.6), (-2.8, -0.6), (0, -3.6), (3.0, -4.2),
+                                (-3.0, -4.2), (0, -6.8))):
         y = 6.0 + 4.4 * math.sqrt(max(0.05, 1 - (x / 6.2) ** 2 - ((z + 1.6) / 7.6) ** 2))
         tilt = math.degrees(math.atan2(x, 6))
-        parts.append(E((x, y + 0.9, z), (0.8, 1.6, 0.8), 'thorn', 'thorn%d' % k, rot=(-10, 0, -tilt)))
-        parts.append(E((x * 1.05, y + 2.4, z - 0.2), (0.4, 0.9, 0.4), 'thorn', 'thorn%d' % k, rot=(-10, 0, -tilt)))
+        parts.append(E((x, y + 0.9, z), (0.8, 1.6, 0.8), 'thorn', 'thorn%d' % k,
+                       rot=(-10, 0, -tilt)))
+        parts.append(E((x * 1.05, y + 2.4, z - 0.2), (0.4, 0.9, 0.4), 'thorn', 'thorn%d' % k,
+                       rot=(-10, 0, -tilt)))
     for z, phase in ((4.0, 1), (0.0, -1), (-4.0, 1)):
         for sx in (1, -1):
             sw = p.swing * phase * sx
-            parts.append(E((sx * 5.6, 2.0 + max(0, sw) * p.lift * 0.6, z + sw * 1.2), (2.2, 0.6, 0.6),
-                           'black', 'leg', rot=(0, 0, sx * 35)))
+            parts.append(E((sx * 5.6, 2.0 + max(0, sw) * p.lift * 0.6, z + sw * 1.2),
+                           (2.2, 0.6, 0.6), 'black', 'leg', rot=(0, 0, sx * 35)))
     return parts
 
 
@@ -404,7 +423,8 @@ def mistmoth(p):
         *biped_legs(1.2, h + 2.4, 0.8, (0.4, 1.6, 0.4), 'fuzz2', replace(p, swing=0)),
     ]
     for s in (1, -1):
-        ant = [E((s * 1.6, h + 13.0, 3.2), (1.3, 2.4, 0.4), 'antenna', 'antenna', rot=(10, 0, -s * 25))]
+        ant = [E((s * 1.6, h + 13.0, 3.2), (1.3, 2.4, 0.4), 'antenna', 'antenna',
+                 rot=(10, 0, -s * 25))]
         parts += ant
         wing = [E((s * 6.8, h + 9.0, -0.6), (6.6, 0.5, 5.0), 'wingedge', 'wing', alpha=210),
                 E((s * 6.6, h + 9.3, -0.6), (5.6, 0.5, 4.0), 'wing', 'wing', alpha=190),
@@ -432,7 +452,8 @@ def _deer(p, big=False):
     ]
     # 蹄子跟着腿走。
     for leg in [q for q in parts if q.group == 'leg']:
-        parts.append(E((leg.c[0], leg.c[1] - 3.9, leg.c[2] + 0.2), (1.05, 0.8, 1.15), 'hoof', 'hoof'))
+        parts.append(E((leg.c[0], leg.c[1] - 3.9, leg.c[2] + 0.2), (1.05, 0.8, 1.15), 'hoof',
+                       'hoof'))
     # 背上的斑点
     for x, z in ((1.8, 2.0), (-1.6, 0.0), (2.0, -2.6), (-1.8, -4.0), (0.2, -1.4)):
         parts.append(E((x, 16.0, z), (0.7, 0.4, 0.8), 'spot', 'body', mat='flat'))
@@ -450,11 +471,13 @@ def _deer(p, big=False):
                    (5.4, 25.8, 6.4, (1.2, 1.1, 0.5), (0, 0, -70), 'flame2')]
     for x, y, z, r, rot, pal in antler:
         mat = 'glow' if pal.startswith('flame') else 'shade'
-        parts += mirror_pair(x, (y, z), r, pal, 'antler' if mat == 'shade' else 'flame', rot=rot, mat=mat)
+        parts += mirror_pair(x, (y, z), r, pal, 'antler' if mat == 'shade' else 'flame', rot=rot,
+                             mat=mat)
     if big:
         # 炽枫鹿：颈后一圈枫叶鬃毛，尾巴是一团余烬。
         for k, (y, z) in enumerate(((19.0, 3.4), (17.0, 2.4), (15.2, 1.2), (18.0, 4.6))):
-            parts += mirror_pair(1.4, (y, z), (1.6, 1.2, 0.6), 'mane' if k % 2 else 'mane2', 'mane%d' % k, rot=(0, 30, -20))
+            parts += mirror_pair(1.4, (y, z), (1.6, 1.2, 0.6), 'mane' if k % 2 else 'mane2',
+                                 'mane%d' % k, rot=(0, 30, -20))
         parts.append(E((0, 15.0, -8.8), (1.6, 1.8, 1.6), 'flame', 'tail', mat='glow'))
         transform(parts, scale=(1.3, 1.3, 1.3))
     return parts
@@ -474,51 +497,72 @@ def emberstag(p):
 
 SPECIES = {
     'mapleling': dict(build=mapleling, rig='sentret', pivot=7, length=14, kind='quad',
-                      palette=dict(fur='#dfa968', furdark='#a8683e', cream='#f6e6c2', nose='#5a3a3a', leaf='#8cc152', pink='#f2b8a8',
-                                   blush='#f08a7a', seed='#8a5a32', samara='#e8603c', eye='#2a2030')),
+                      palette=dict(fur='#dfa968', furdark='#a8683e', cream='#f6e6c2',
+                                   nose='#5a3a3a', leaf='#8cc152', pink='#f2b8a8',
+                                   blush='#f08a7a', seed='#8a5a32', samara='#e8603c',
+                                   eye='#2a2030')),
     'pinecurl': dict(build=pinecurl, rig='sandshrew', pivot=6, length=16, kind='quad',
-                     palette=dict(skin='#7a5a40', face='#ead2a6', nose='#3a2a2a', cone='#a8723e', steel='#9aa6b4', eye='#2a2030')),
+                     palette=dict(skin='#7a5a40', face='#ead2a6', nose='#3a2a2a', cone='#a8723e',
+                                  steel='#9aa6b4', eye='#2a2030')),
     'tapwren': dict(build=tapwren, rig='natu', pivot=8, length=12, kind='bird',
-                    palette=dict(brown='#9a6a44', cream='#f2dfb4', red='#d84a3a', beak='#5b5a66', wing='#7c5236',
+                    palette=dict(brown='#9a6a44', cream='#f2dfb4', red='#d84a3a', beak='#5b5a66',
+                                 wing='#7c5236',
                                  bar='#efe3c6', leg='#8a7a6a', eye='#1e1a24')),
     'orchardgrub': dict(build=orchardgrub, rig='caterpie', pivot=5, length=16, kind='crawl',
-                        palette=dict(grub='#f4e3a1', grubdark='#c9a96a', apple='#d8443a', flesh='#f8efcf', stem='#6a4a2a',
-                                     leaf='#6fb04a', mandible='#7a5a3a', blush='#f2a08a', eye='#2a2030')),
+                        palette=dict(grub='#f4e3a1', grubdark='#c9a96a', apple='#d8443a',
+                                     flesh='#f8efcf', stem='#6a4a2a',
+                                     leaf='#6fb04a', mandible='#7a5a3a', blush='#f2a08a',
+                                     eye='#2a2030')),
     'strawcaw': dict(build=strawcaw, rig='murkrow', pivot=9, length=12, kind='bird',
-                     palette=dict(black='#3a3546', beak='#d9c48a', gold='#c8321e', mask='#f6ecd2', straw='#e2c35a', straw2='#c9a440',
+                     palette=dict(black='#3a3546', beak='#d9c48a', gold='#c8321e', mask='#f6ecd2',
+                                  straw='#e2c35a', straw2='#c9a440',
                                   patch='#5a7ac0', hat='#8a6a48', band='#6a4a8a', leg='#7a7064')),
     'nestkeeper': dict(build=nestkeeper, rig='hoothoot', pivot=8, length=12, kind='bird',
-                       palette=dict(plume='#a9c3d6', plumedark='#7d97b4', cream='#f4ecd8', orange='#eea04a', blush='#f0a0a0',
-                                    twig='#a07850', twig2='#86603c', twigdark='#6a4a2e', nestin='#4a3222', eye='#1e1a24')),
+                       palette=dict(plume='#a9c3d6', plumedark='#7d97b4', cream='#f4ecd8',
+                                    orange='#eea04a', blush='#f0a0a0',
+                                    twig='#a07850', twig2='#86603c', twigdark='#6a4a2e',
+                                    nestin='#4a3222', eye='#1e1a24')),
     'capfrog': dict(build=capfrog, rig='wooper', pivot=6, length=12, kind='hop',
-                    palette=dict(frog='#5fae8a', frogdark='#3f8468', cream='#e8f0c8', cap='#c65a3a', spot='#f6ead0',
+                    palette=dict(frog='#5fae8a', frogdark='#3f8468', cream='#e8f0c8', cap='#c65a3a',
+                                 spot='#f6ead0',
                                  gill='#e6cfa6', eye='#1e1a24')),
     'hollowbadger': dict(build=hollowbadger, rig='teddiursa', pivot=7, length=18, kind='quad',
-                         palette=dict(grey='#8d8a86', white='#efe9df', black='#3d3534', nose='#2a2222', claw='#f0e6c8',
+                         palette=dict(grey='#8d8a86', white='#efe9df', black='#3d3534',
+                                      nose='#2a2222', claw='#f0e6c8',
                                       amber='#2a1e1a')),
     'cragbadger': dict(build=cragbadger, rig='ursaring', pivot=10, length=26, kind='quad',
-                       palette=dict(grey='#7f7a72', white='#e8e0d0', black='#3a302c', nose='#2a2222', claw='#d8cdb0',
+                       palette=dict(grey='#7f7a72', white='#e8e0d0', black='#3a302c',
+                                    nose='#2a2222', claw='#d8cdb0',
                                     amber='#2a1e1a', rock='#a89878')),
     'russetail': dict(build=russetail, rig='vulpix', pivot=8, length=14, kind='quad',
-                      palette=dict(fox='#c8642e', foxdark='#6a3422', cream='#f4e4c8', nose='#2a2020', leafA='#d9a13b',
+                      palette=dict(fox='#c8642e', foxdark='#6a3422', cream='#f4e4c8',
+                                   nose='#2a2020', leafA='#d9a13b',
                                    leafB='#a8452a', leafC='#8a9a3a', eye='#1e1a24')),
     'thornbeetle': dict(build=thornbeetle, rig='paras', pivot=5, length=16, kind='crawl',
-                        palette=dict(shell='#3f7a3c', black='#2f2a3a', horn='#c9b36b', thorn='#d8c48a', leaf='#8ac852',
+                        palette=dict(shell='#3f7a3c', black='#2f2a3a', horn='#c9b36b',
+                                     thorn='#d8c48a', leaf='#8ac852',
                                      glow='#f2d24b')),
     'mistmoth': dict(build=mistmoth, rig='venomoth', pivot=14, length=10, kind='fly',
-                     palette=dict(fuzz='#c9bce8', fuzz2='#8f7fc4', collar='#f6f2ff', antenna='#7d6cb4', wing='#a9d8ee',
-                                  wing2='#bcd3f2', wingedge='#6f8fc4', spot='#5a4ab6', violet='#2a1a5a')),
+                     palette=dict(fuzz='#c9bce8', fuzz2='#8f7fc4', collar='#f6f2ff',
+                                  antenna='#7d6cb4', wing='#a9d8ee',
+                                  wing2='#bcd3f2', wingedge='#6f8fc4', spot='#5a4ab6',
+                                  violet='#2a1a5a')),
     'crimsonhart': dict(build=crimsonhart, rig='ponyta', pivot=12, length=16, kind='quad',
-                        palette=dict(deer='#c26a3c', deerdark='#8a4428', cream='#f2dcc0', nose='#2a1e1e', hoof='#4a3a34',
-                                     spot='#f6ead8', antler='#7a4e34', flame='#f0582c', flame2='#ffb238', eye='#1e1a24')),
+                        palette=dict(deer='#c26a3c', deerdark='#8a4428', cream='#f2dcc0',
+                                     nose='#2a1e1e', hoof='#4a3a34',
+                                     spot='#f6ead8', antler='#7a4e34', flame='#f0582c',
+                                     flame2='#ffb238', eye='#1e1a24')),
     'emberstag': dict(build=emberstag, rig='rapidash', pivot=16, length=22, kind='quad',
-                      palette=dict(deer='#a8452e', deerdark='#6e2c20', cream='#f0d4b4', nose='#2a1e1e', hoof='#3e302c',
-                                   spot='#f6e0c8', antler='#6a3e2a', flame='#f0582c', flame2='#ffc040', mane='#e0a43a',
+                      palette=dict(deer='#a8452e', deerdark='#6e2c20', cream='#f0d4b4',
+                                   nose='#2a1e1e', hoof='#3e302c',
+                                   spot='#f6e0c8', antler='#6a3e2a', flame='#f0582c',
+                                   flame2='#ffc040', mane='#e0a43a',
                                    mane2='#8cae3a', eye='#1e1a24')),
 }
 
 
 # ---------------------------------------------------------------- 动画
+
 
 def read_rig(name):
     """读现有角色的帧数、时长和命中帧；Pain 缺省用 Hurt，HitGround 缺省用 Faint。"""
@@ -534,7 +578,8 @@ def read_rig(name):
             if src:
                 a = anims[src]
             d = [int(x.text) for x in a.findall('./Durations/Duration')]
-            return dict(durations=d, hit=a.findtext('HitFrame'), ret=a.findtext('ReturnFrame'), rush=a.findtext('RushFrame'))
+            return dict(durations=d, hit=a.findtext('HitFrame'), ret=a.findtext('ReturnFrame'),
+                        rush=a.findtext('RushFrame'))
         return None
 
     out = dict(Walk=info('Walk'), Attack=info('Attack'), Idle=info('Idle', 'Walk'),
@@ -543,7 +588,8 @@ def read_rig(name):
         out['HitGround'] = dict(durations=[4, 4, 4, 4, 4, 6, 4, 4], hit=None, ret=None, rush=None)
     if len(out['Pain']['durations']) < 4:
         # Hurt 只有两帧时，展开成和 Pain 一样的 12 帧节奏，受击后仰才看得出来。
-        out['Pain'] = dict(durations=[4, 1, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2], hit=None, ret=None, rush=None)
+        out['Pain'] = dict(durations=[4, 1, 1, 1, 2, 1, 4, 2, 2, 2, 2, 2], hit=None, ret=None,
+                           rush=None)
     return out
 
 
@@ -557,7 +603,8 @@ def pose_for(anim, i, info, kind):
     s = math.sin(2 * math.pi * ph)
     if anim == 'Walk':
         if kind in ('bird', 'hop'):
-            return Pose(phase=ph, swing=s, lift=1.0, bob=1.6 * abs(s), flap=18 * abs(s) if kind == 'bird' else 0)
+            return Pose(phase=ph, swing=s, lift=1.0, bob=1.6 * abs(s),
+                        flap=18 * abs(s) if kind == 'bird' else 0)
         if kind == 'fly':
             return Pose(phase=ph, bob=1.2 * s, flap=24 * s)
         if kind == 'crawl':
@@ -573,7 +620,8 @@ def pose_for(anim, i, info, kind):
         ret = int(info['ret'] or min(n - 1, hit + 3))
         if i < hit:
             k = i / max(1, hit)
-            lunge, pitch = -0.12 * math.sin(math.pi * k) + 0.6 * max(0, k - 0.6) / 0.4, -8 * math.sin(math.pi * k)
+            lunge, pitch = -0.12 * math.sin(math.pi * k) + 0.6 * max(
+                0, k - 0.6) / 0.4, -8 * math.sin(math.pi * k)
         elif i <= ret:
             k = (i - hit) / max(1, ret - hit)
             lunge, pitch = 0.6 * (1 - ease(k)) + 0.0, 14 * (1 - ease(k))
@@ -583,8 +631,8 @@ def pose_for(anim, i, info, kind):
         return Pose(phase=ph, lunge=lunge, pitch=pitch, flap=flap, bob=1.0 if kind == 'fly' else 0)
     if anim == 'Pain':
         f = 1.0 if i < max(1, n // 4) else max(0.0, 1 - (i - n // 4) / max(1, n - n // 4 - 1))
-        return Pose(phase=ph, lunge=-0.2 * f, pitch=-16 * f, squash=1 - 0.08 * f, blink=0.15 if f > 0.4 else 1.0,
-                    flap=-10 * f if kind in ('bird', 'fly') else 0)
+        return Pose(phase=ph, lunge=-0.2 * f, pitch=-16 * f, squash=1 - 0.08 * f,
+                    blink=0.15 if f > 0.4 else 1.0, flap=-10 * f if kind in ('bird', 'fly') else 0)
     if anim == 'HitGround':
         k = ease(i / max(1, n * 0.6))
         bounce = 0.0 if k < 1 else 0.6 * math.sin(math.pi * min(1, (i - n * 0.6) / max(1, n * 0.4)))
@@ -695,7 +743,8 @@ def contact_sheet(all_anims, scale=3):
     cell = 64
     cols = 7
     label_w = 120
-    img = Image.new('RGBA', (label_w + cols * cell * scale, len(all_anims) * cell * scale), (58, 84, 70, 255))
+    img = Image.new('RGBA', (label_w + cols * cell * scale, len(all_anims) * cell * scale),
+                    (58, 84, 70, 255))
     draw = ImageDraw.Draw(img)
     for r, (key, anims) in enumerate(all_anims.items()):
         y0 = r * cell * scale
@@ -704,7 +753,8 @@ def contact_sheet(all_anims, scale=3):
         draw.text((8, y0 + cell * scale // 2 - 6), key, fill=(255, 240, 210, 255))
         idle, attack, faint = anims['Idle'], anims['Attack'], anims['HitGround']
         hit = int(attack['info']['hit'] or 0)
-        frames = [(idle, d, 0) for d in range(5)] + [(attack, 2, hit), (faint, 2, len(faint['rows'][2]) - 1)]
+        frames = [(idle, d, 0) for d in range(5)] + [(attack, 2, hit),
+                                                     (faint, 2, len(faint['rows'][2]) - 1)]
         for c, (a, d, i) in enumerate(frames):
             f = Image.fromarray(a['rows'][d][i], 'RGBA')
             f = f.resize((f.width * scale, f.height * scale), Image.NEAREST)
@@ -733,7 +783,8 @@ def main(keys):
         anims = build_species(key)
         write_species(key, anims)
         built[key] = anims
-        print(key, {n: (a['fw'], a['fh'], len(a['rows'][0])) for n, a in anims.items()}, 'silhouette', silhouette(anims))
+        print(key, {n: (a['fw'], a['fh'], len(a['rows'][0])) for n, a in anims.items()},
+              'silhouette', silhouette(anims))
     record_silhouettes({k: silhouette(a) for k, a in built.items()})
     if set(keys) == set(SPECIES):
         SHEET.parent.mkdir(parents=True, exist_ok=True)

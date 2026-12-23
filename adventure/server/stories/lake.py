@@ -14,12 +14,13 @@ LEGEND = 'suicune'
 LAPRAS = 'lake_lapras'
 AFTERMATH = 'lake_aftermath'
 RESCUE = 'lake_rescue'
-DRAGON = 'lake_dragon'      # 打完以后，还没走的电龙
+DRAGON = 'lake_dragon'  # after the battle, Ampharos before it leaves
 DRAGON_SPOT = (9, 22)
 STORY = {FIRST, NET, SHORE, ISLAND, LEGEND, AFTERMATH, RESCUE, DRAGON, 'spring', 'lake_welcome'}
 SITES = {FIRST, NET, SHORE, ISLAND}
 RAIN = {'小雨', '阵雨', '雷雨'}
-CROSSED = 'lake_crossed'      # 骑拉普拉斯登过岛：路认得了，栈道边不再出彩虹
+# reached the island on Lapras: the way is known, so no more rainbow at the dock
+CROSSED = 'lake_crossed'
 RIDE_TIME = 2.4
 
 INTRO = (
@@ -28,14 +29,16 @@ INTRO = (
     ('A', '我们什么都没拿！这湖到底怎么了？'),
     ('水君', '（意念）每个人都这么说。出手吧。'),
 )
-# 第一次交手打不赢：撑到电龙赶来，一起把水君逼退（对战里的过程见 scripts/battle/story_stand.gd）。
+# The first encounter cannot be won: hold out until Ampharos comes and drive Suicune back together
+# (scripts/battle/story_stand.gd).
 DRIVEN_OFF = (
     ('旁白', '水雾合上了。水君的影子退到湖心的小岛上，栈道边一下子静了下来。'),
     ('A', '它的伤口一直在合上……要不是电龙，我们撑不到最后。'),
     ('B', '电龙！你怎么会在这儿？'),
     ('电龙', '（轻鸣）'),
 )
-# 电龙为什么会来：在灯塔下拍过合照的（flags['tide_photo']），它认得照片上的人。
+# Why Ampharos comes: after the photo at the lighthouse (flags['tide_photo']) it knows the people
+# in it.
 WHY_PHOTO = (
     ('旁白', '电龙用鼻子碰了碰你们的口袋。灯塔下拍的那张合照，就放在里面。'),
     ('B', '它还记得我们！这么远的路，它是跑过来的？'),
@@ -77,8 +80,11 @@ class LakeStory:
         self.lake_rides = [None, None]
 
     def lake_dragon_here(self):
-        """战后的对话还没看完时，电龙站在栈道边；看完它就回灯塔了。"""
-        return any(p and p[0] == AFTERMATH and not self.offline[i] for i, p in enumerate(self.panel))
+        """Ampharos stands at the dock until the dialogue after the battle is read, then returns
+        to the lighthouse.
+        """
+        return any(p and p[0] == AFTERMATH and not self.offline[i]
+                   for i, p in enumerate(self.panel))
 
     def lake_visible(self, key):
         met = FIRST in self.flags
@@ -97,45 +103,58 @@ class LakeStory:
         return any(row.get(LEGEND) == '胜利' for row in self.seen)
 
     def lake_roads_open(self):
-        """救下拉普拉斯，黑衣人撤走，湖边去别处的路就开。水君是神兽，打不打随玩家，不挡主线。
-        老存档里先打赢了水君的也算。"""
+        """Once Lapras is safe and the men in black are gone, the roads around the lake open.
+        Suicune is a legend, so fighting it is optional and never blocks the story. Old saves
+        that beat Suicune first count too.
+        """
         return NET in self.flags or self.lake_cleared()
 
     def lake_bow(self):
-        """栈道边的彩虹只是头一回登岛的指路：登过岛、打赢或收服了水君，就不再出现。"""
-        if self.sky not in RAIN or LAPRAS not in self.flags or CROSSED in self.flags or self.lake_cleared() \
-                or self.shared_story_claimed(LEGEND):
+        """The rainbow at the dock only shows the way for the first crossing. It stops once
+        someone reached the island or beat or befriended Suicune.
+        """
+        if (self.sky not in RAIN or LAPRAS not in self.flags or CROSSED in self.flags
+            or self.lake_cleared() or self.shared_story_claimed(LEGEND)):
             return False
-        # 有人开着对话时先等一等，免得十来秒的彩虹在对话后面就放完了。
+        # Wait while someone has a dialogue open, or the short rainbow would pass unseen behind
+        # it.
         return 'wait' if any(self.panel) else True
 
     def lake_waiting(self):
-        """拉普拉斯已经同行、水君还没打赢或还没加入，而且有人在渡口或小岛附近：水君带来的雨只下在它身边，
-        离开这一带就停，不会整片湖区一直下。走近 10 格开始下，离开 15 格才停，在边上来回走不会忽下忽停。
-        打赢以后走近照样下：去买球、读档回来都还能邀请它，等它加入才放晴。"""
-        # 开局排第一次天气时，故事状态还没建好。
+        """Lapras is along, Suicune is not beaten or has not joined, and someone is near the dock
+        or the island. The rain stays around Suicune and stops when they leave.
+        It starts within 10 cells and stops beyond 15, so that walking along the edge does not
+        switch it on and off. After a win it still rains nearby, so that Suicune can be invited
+        later; the sky clears once it joins.
+        """
+        # The first weather is chosen before the story state exists.
         reach = (15 if getattr(self, 'lake_wet', False) else 10)*TILE
         self.lake_wet = bool(
             getattr(self, 'tide_story', {}).get('active') and LAPRAS in self.flags
-            and any(p['region'] == LAKE and self.from_island(p['pos']) < reach for p in self.players[:1 if self.solo else 2])
+            and any(p['region'] == LAKE and self.from_island(p['pos']) < reach
+                    for p in self.players[:1 if self.solo else 2])
             and not (self.lake_cleared() and self.shared_story_claimed(LEGEND)))
         return self.lake_wet
 
     @staticmethod
     def from_island(pos):
-        """离渡口到小岛这一线多远（像素）。"""
+        """Distance in pixels from the line between the dock and the island."""
         (ax, ay), (bx, _) = center(*LAKE_SHORE), center(LAKE_ISLAND[0]+4, LAKE_ISLAND[1])
         return dist(pos, (min(max(pos[0], ax), bx), ay))
 
     def lake_goal(self, i, home):
-        """湖区的下一步：水君 → 废网 → 邀请拉普拉斯。之后路牌就指下一段主线；水君是可选的，
-        只有已经上了岛才指着它。"""
+        """Next step at the lake: Suicune, the net, then inviting Lapras. After that the signpost
+        points to the next part of the main story; Suicune is optional and only a goal for
+        someone already on the island.
+        """
         from stories.ranch import FRAUD, RANCH
-        if home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags or self.lake_cleared():
+        if (home not in (LAKE, RANCH) or not self.tide_story['active'] or FRAUD not in self.flags
+            or self.lake_cleared()):
             return None
         x, y = cell(self.players[i]['pos'])
-        if home == LAKE and x >= LAKE_ISLAND[0] and LAKE_ISLAND[1] <= y <= LAKE_ISLAND[1]+2 and x < LAKE_ISLAND[0]+6:
-            return LEGEND   # 已经上岛了，就指着水君。
+        if (home == LAKE and x >= LAKE_ISLAND[0] and LAKE_ISLAND[1] <= y <= LAKE_ISLAND[1]+2
+            and x < LAKE_ISLAND[0]+6):
+            return LEGEND  # already on the island, so point at Suicune
         if self.shared_story_claimed(LAPRAS):
             return None
         return FIRST if FIRST not in self.flags else NET if NET not in self.flags else SHORE
@@ -145,19 +164,19 @@ class LakeStory:
         if LAPRAS not in self.flags:
             return
         for i in range(len(self.books)):
-            if self.story_claimed(i,LAPRAS):
+            if self.story_claimed(i, LAPRAS):
                 self.seen[i]['caught:'+LAPRAS] = True
-        if any(self.story_claimed(i,LAPRAS) for i in range(len(self.books))):
+        if any(self.story_claimed(i, LAPRAS) for i in range(len(self.books))):
             return
         # Old clients could strip the bond on reload. The recipient's personal
         # reward entry immediately preceded the shared rescue entry.
         owners = []
         for i, log in enumerate(self.log):
-            if any(a in ('拉普拉斯加入队伍','拉普拉斯传送到电脑箱') and b == self.flags[LAPRAS]
-                   for a,b in zip(log,log[1:])):
+            if any(a in ('拉普拉斯加入队伍', '拉普拉斯传送到电脑箱') and b == self.flags[LAPRAS]
+                   for a, b in zip(log, log[1:])):
                 owners.append(i)
         if not owners:
-            owners = [i for i,book in enumerate(self.books)
+            owners = [i for i, book in enumerate(self.books)
                       if any(m.get('form') == 'lapras' and m.get('area') == LAKE for m in book)]
         if len(owners) == 1:
             self.seen[owners[0]]['caught:'+LAPRAS] = True
@@ -181,11 +200,10 @@ class LakeStory:
                 buttons = [['fight', '挑战黑衣人']]
         elif key == 'lake_welcome':
             title = '新的同行伙伴'
-            rows = (('A', '以后就是一家人啦，拉普拉斯！'),
-                    ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。') if not self.lake_cleared() else
-                    ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
-                    ('B', '水君就在那座小岛上。想去的话，拉普拉斯在栈道等我们。今天不去也没事，它又不会跑。') if not self.lake_cleared() else
-                    ('B', '以后要过湖，就到栈道来找它。'))
+            rows = (('A', '以后就是一家人啦，拉普拉斯！'), ('旁白', '天色暗了下来，细细的雨点落在湖面上。拉普拉斯抬起头，朝湖心叫了一声。')
+                    if not self.lake_cleared() else ('旁白', '拉普拉斯抬起头，朝湖心轻轻叫了一声。'),
+                    ('B', '水君就在那座小岛上。想去的话，拉普拉斯在栈道等我们。今天不去也没事，它又不会跑。') if not self.lake_cleared()
+                    else ('B', '以后要过湖，就到栈道来找它。'))
         elif key == 'spring':
             title = '星落湖的泉眼'
             rows = (('旁白', '废网已经拖上岸，清水从石缝里流了出来。' if NET in self.flags else
@@ -202,7 +220,8 @@ class LakeStory:
             elif rainbow:
                 rows = (
                     ('旁白', '雨点落在水面上，湖心的小岛在雨里若隐若现。'),
-                    ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND) else '拉普拉斯，我们再去岛上看看吧。'),
+                    ('A', '水君在那里。拉普拉斯，你愿意带我们过去吗？' if self.lake_visible(LEGEND)
+                     else '拉普拉斯，我们再去岛上看看吧。'),
                     ('旁白', '拉普拉斯靠近栈道，把背贴到水边。'),
                 )
                 buttons = [['ride', '骑拉普拉斯登岛']]
@@ -229,8 +248,8 @@ class LakeStory:
             elif not won and not caught and key not in self.busy_sites:
                 buttons = [['fight', '再次挑战水君']]
         form = SPOTS[key]['form'] if key in SPOTS else ''
-        return self.story_panel(dict(ticket=ticket,id=key,title=title,text=self.tide_lines(rows),
-                                     buttons=buttons,form=form,level=0))
+        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
+                                     buttons=buttons, form=form, level=0))
 
     def lake_record(self, message):
         for seat in ([0] if self.solo else [0, 1]):
@@ -242,30 +261,32 @@ class LakeStory:
         if key == DRAGON:
             return
         p = self.players[i]
-        s = SPOTS[NET] if key == RESCUE else self.nearest(i,key)
+        s = SPOTS[NET] if key == RESCUE else self.nearest(i, key)
         reach = 80 if key == FIRST else 46
-        if p['region'] != LAKE or not s or dist(p['pos'],center(s['x'],s['y'])) > reach:
+        if p['region'] != LAKE or not s or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
-        if cmd in ('accept','fight'):
+        if cmd in ('accept', 'fight'):
             j = 1-i
-            # 水君找上的是两位训练家：同伴也在湖区、手上没有别的对战，就一起上。不在场就先一个人撑着。
-            if key == FIRST and key not in self.busy_sites and not self.solo and not self.offline[j] \
-                    and self.players[j]['region'] == LAKE \
-                    and not any(self.fights) and not any(self.results):
+            # Suicune meets both trainers: a friend at the lake who is free joins at once,
+            # otherwise one trainer holds out alone.
+            if (key == FIRST and key not in self.busy_sites and not self.solo
+                and not self.offline[j] and self.players[j]['region'] == LAKE
+                and not any(self.fights) and not any(self.results)):
                 self.panel[j] = None
-                self.begin_trial(i,key,True)
+                self.begin_trial(i, key, True)
             else:
-                self.request(i,key,team=False)
-        elif cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags and not self.shared_story_claimed(LAPRAS):
+                self.request(i, key, team=False)
+        elif (cmd == 'join' and key in (RESCUE, SHORE) and NET in self.flags
+              and not self.shared_story_claimed(LAPRAS)):
             self.seen[i]['caught:'+LAPRAS] = True
-            self.add_mon(i,dict(member('lapras',7,LAKE),bond=LAPRAS),source='gift',rare=True)
+            self.add_mon(i, dict(member('lapras', 7, LAKE), bond=LAPRAS), source='gift', rare=True)
             if LAPRAS not in self.flags:
                 self.flags[LAPRAS] = '拉普拉斯愿意载两位训练家横渡星落湖。'
                 self.lake_record(self.flags[LAPRAS])
             self.want_save = True
             self.tide_open(i, 'lake_welcome')
         elif cmd == 'ride' and (key == ISLAND or self.sky in RAIN):
-            self.start_lake_ride(i,key == ISLAND)
+            self.start_lake_ride(i, key == ISLAND)
 
     def lake_trial_result(self, i, key, outcome):
         if key == FIRST and outcome == 'A' and FIRST not in self.flags:
@@ -288,28 +309,28 @@ class LakeStory:
         if not returning and CROSSED not in self.flags:
             self.flags[CROSSED] = '骑着拉普拉斯登上了湖心小岛。'
             self.want_save = True
-        start,end = (LAKE_ISLAND,LAKE_SHORE) if returning else (LAKE_SHORE,LAKE_ISLAND)
-        for seat in ([0,1] if self.solo else [i]):
+        start, end = (LAKE_ISLAND, LAKE_SHORE) if returning else (LAKE_SHORE, LAKE_ISLAND)
+        for seat in ([0, 1] if self.solo else [i]):
             self.stop(seat)
             self.lake_rides[seat] = (self.now, center(*start), center(*end))
-            self.grace[seat] = max(self.grace[seat],self.now + RIDE_TIME + 4)
+            self.grace[seat] = max(self.grace[seat], self.now + RIDE_TIME + 4)
             self.changes[seat] += 1
 
     def tick_lake(self):
         if self.tide_story['active']:
-            for i,panel in enumerate(self.panel):
+            for i, panel in enumerate(self.panel):
                 if panel and panel[0] == LEGEND and not self.lake_visible(LEGEND):
                     self.panel[i] = None
                     self.changes[i] += 1
                     if self.sky not in RAIN:
-                        self.notice(i,'雨停了，水君离开了湖心。')
-        for i,ride in enumerate(self.lake_rides):
+                        self.notice(i, '雨停了，水君离开了湖心。')
+        for i, ride in enumerate(self.lake_rides):
             if not ride or self.now < ride[0]+RIDE_TIME:
                 continue
             self.lake_rides[i] = None
             end = ride[2]
             if self.solo and i:
-                end = self.companion_landing(end,LAKE,i)
+                end = self.companion_landing(end, LAKE, i)
             self.players[i].update(pos=end, moving=False)
             self.changes[i] += 1
             self.want_save = True
@@ -318,12 +339,12 @@ class LakeStory:
         if z != LAKE:
             return {}
         return dict(swim=swimmers.active(z, self.life.night(self.now)), lakeRides=[
-            [*ride[1],*ride[2],min(1,(self.now-ride[0])/RIDE_TIME)] if ride else None
+            [*ride[1], *ride[2], min(1, (self.now-ride[0])/RIDE_TIME)] if ride else None
             for ride in self.lake_rides
         ])
 
 
-# 手记里的人物卡片（写法见 people.py）。
+# Character cards (format in people.py).
 CARDS = {
     'suicune': dict(name='水君', look='suicune', zone=LAKE, line='（意念）湖会记得你们今天做的事。', moments=[
         (FIRST, '一招就把我们打退，踏着湖面回了湖心。'),

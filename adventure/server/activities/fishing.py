@@ -1,18 +1,20 @@
-"""钓鱼的咬钩时间表、收线按键提示和收获表。房间时间与输入由服务端判定。"""
+"""Bite schedule, reeling prompts and catch table. The server judges time and input."""
 import json
 from pathlib import Path
 
-TABLE = json.loads((Path(__file__).resolve().parents[2]/'data/progression.json').read_text(encoding='utf-8'))['fishing']
+TABLE = json.loads(
+    (Path(__file__).resolve().parents[2]/'data/progression.json').read_text(encoding='utf-8'))[
+        'fishing']
 
 TIERS = ('loot', 'common', 'rare', 'very-rare')
 RANKS = {'common': 2, 'rare': 3, 'very-rare': 5}
 KEYS = ('a', 'b', 'x', 'y')
-# 浮漂旁边有看得见的鱼时，这一档有多大几率就是它。
+# Chance that the catch is the fish visible beside the float, when the rarity matches.
 FAVOUR = .7
 
 
 class Reel:
-    """按当前提示键推进一拍。普通收获三拍，稀有收获四拍。"""
+    """Reeling in, one beat per correct key: three beats for a normal catch, four for a rare one."""
 
     def __init__(self, rng, tier, bait, now):
         rules = TABLE['reel']
@@ -44,23 +46,26 @@ class Reel:
             if self.mistakes > TABLE['reel']['retries']:
                 self.result = 'timeout' if expired else 'lose'
                 return
-        # 轮次随每次反馈递增，上一轮的重发输入不能算到新提示里。
+        # The turn grows with every answer, so a resent key from the last prompt cannot count for
+        # the new one.
         self.turn += 1
         self.deadline = now + self.window
 
     def view(self, now):
         return dict(turn=self.turn, key=self.key, done=self.done, total=len(self.keys),
-                    left=round(max(0,self.deadline-now),3), window=self.window,
+                    left=round(max(0, self.deadline-now), 3), window=self.window,
                     retries=TABLE['reel']['retries']-self.mistakes)
 
 
 def tap_ok(value):
-    return (isinstance(value,list) and len(value)==3 and type(value[0]) is int
-            and type(value[1]) is int and isinstance(value[2],str) and value[2] in KEYS)
+    return (isinstance(value, list) and len(value) == 3 and type(value[0]) is int
+            and type(value[1]) is int and isinstance(value[2], str) and value[2] in KEYS)
 
 
 def schedule(rng, bait):
-    """抛竿后的时间表（相对抛竿时刻的秒数）：假咬钩列表、真咬钩时刻、能提竿的窗口长度。"""
+    """Schedule after a cast, in seconds from the cast: the nibbles, the real bite, and how long
+    the window stays open.
+    """
     n = rng.randint(*TABLE['nibbles'])
     nibbles = [round(rng.uniform(*TABLE['first']), 2)]
     for _ in range(n - 1):
@@ -70,9 +75,11 @@ def schedule(rng, bait):
 
 
 def outcome(rng, bait, coast, night, region=None, nearby=()):
-    """咬钩时决定收获：('loot', 道具, 数量) 或 ('common' / 'rare' / 'very-rare', 物种键, 等级下限, 等级上限)。
-
-    nearby：浮漂旁边看得见的鱼 [(稀有档, 物种键)]。各档几率不变，只是这一档更可能是看见的那种。"""
+    """Decide the catch at the bite: ('loot', item, count) or ('common' / 'rare' / 'very-rare',
+    species key, lowest level, highest level).
+    nearby: fish visible beside the float [(rarity, species key)]. The odds of each rarity stay
+    the same; within one, the visible fish is more likely.
+    """
     pool = TABLE['regions'].get(region, {}).get('night' if night else 'day')
     if pool:
         weights = pool.get('weights', TABLE['regional_weights'])['bait' if bait else 'plain']

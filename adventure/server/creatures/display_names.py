@@ -1,7 +1,6 @@
-"""显示名层：物种键（存档、战斗、规则都用它）和显示名分开。
-
-field_data.FORMS 一直是「物种键 → 显示名」。这里在它上面叠一层覆盖表（display_names.json），
-改名只改覆盖表；物种键不动，所以存档、对战、进化路线都不受影响。
+"""Display names on top of species keys. Saves, battles and rules use the key; field_data.FORMS
+maps it to the shown name, and display_names.json can override that name. Renaming only touches
+the override table, so saves and evolution lines are safe.
 """
 import json
 from pathlib import Path
@@ -23,7 +22,9 @@ OVERRIDES = load()
 
 
 def apply(forms, overrides=None):
-    """把覆盖表写进 forms（物种键 → 显示名）。只改已有物种的名字，不新增键。返回改了哪些键。"""
+    """Apply the overrides to forms (species key -> name) and return the keys that changed. Only
+    renames existing species, never adds one.
+    """
     overrides = OVERRIDES if overrides is None else overrides
     changed = [k for k in overrides if k in forms]
     for k in changed:
@@ -32,5 +33,5 @@ def apply(forms, overrides=None):
 
 
 def display_name(forms, key):
-    """物种键 → 显示名；不认识的键原样返回。"""
+    """Species key -> shown name; an unknown key is returned unchanged."""
     return forms.get(key, key)

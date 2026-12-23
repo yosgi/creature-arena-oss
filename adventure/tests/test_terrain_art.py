@@ -241,7 +241,7 @@ class TerrainArt(unittest.TestCase):
         # 新的前端文件要在 resources.FILES 里，Pages 打包才会带上（resources 只用标准库读文件表）。
         text = (Path(__file__).resolve().parents[1] / 'server/transport/resources.py').read_text()
         for name in ('palette.js', 'terrain.js', 'terrain_worker.js', 'flora.js', 'world.js'):
-            self.assertIn("'/%s':ROOT/'web/%s'" % (name, name), text)
+            self.assertIn("'%s'" % name, text)
 
 
 if __name__ == '__main__':

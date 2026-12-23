@@ -11,12 +11,14 @@ def enable_http_audio(bundle):
     script = bundle.read_text()
     if guarded not in script:
         if script.count(original) != 1:
-            raise RuntimeError('Unexpected Godot audio loader. Recheck LAN HTTP playback for this export.')
+            raise RuntimeError(
+                'Unexpected Godot audio loader. Recheck LAN HTTP playback for this export.')
         script = script.replace(original, guarded)
     # Expose just the export's audio-context resume function to the same-origin
     # battle frame. The parent can call it inside a real click or key gesture.
     marker = 'GodotAudio.ctx=ctx;'
-    hook = marker + 'window.arenaResumeSound=()=>{if(ctx.state==="suspended")ctx.resume().catch(()=>{})};'
+    hook = (marker + 'window.arenaResumeSound=()=>'
+            '{if(ctx.state==="suspended")ctx.resume().catch(()=>{})};')
     if hook not in script:
         if script.count(marker) != 1:
             raise RuntimeError('Unexpected Godot audio context initialization.')

@@ -7,9 +7,9 @@ import re
 import time
 
 
-
 class DirectHost:
     """Advertise only a random, link-local name to the browser. No STUN/TURN."""
+
     def __init__(self):
         self.mdns = None
         self.enabled = False
@@ -90,6 +90,7 @@ def data_offer(sdp):
 
 class Seat:
     """The socket owns the seat for its entire lifetime, including handovers."""
+
     def __init__(self, ws, host, room, index):
         self.ws, self.host, self.room, self.index = ws, host, room, index
         self.pc = self.channel = self.expiry = None

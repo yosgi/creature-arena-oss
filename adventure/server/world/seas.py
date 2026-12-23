@@ -1,23 +1,26 @@
-"""水面：哪些海和湖可以骑着伙伴出去、海与海怎么相连、礁石小岛、急流、栈桥桥洞和水里的东西。
-
-只放数据和几何，不碰玩家状态（那部分在 mounts.py）。regions.py 建完地图后调用一次 carve()。
-客户端要画的（急流、桥洞、小岛）经 WORLD['mounts'] 原样发过去，两边不各写一份。"""
+"""Water that can be crossed on a partner: which seas and lakes, how they connect, islets, rapids,
+pier arches and things to find.
+Data and geometry only; player state is in mounts.py. regions.py calls carve() once after building
+the maps. What the client draws goes out unchanged in WORLD['mounts'], so it is not defined twice.
+"""
 from collections import deque
 from math import ceil, dist, hypot
 
 TILE = 24
 WIDTH, HEIGHT = 64, 48
-STEP = 12          # 水上寻路和体检用的细格：半格
-HALF = 15          # 坐骑身体半宽：两边都得是水，不会半个身子骑上岸
-BACK = 10               # 身子后面（画面上方）留多宽的水
+STEP = 12  # fine grid for routes on the water: half a cell
+HALF = 15  # half the width of a mount: both sides need water, or it would ride half ashore
+BACK = 10  # water needed behind the body (towards the top of the screen)
 
-# 能下水的地方。海是一整条海岸线，西到东依次相连；星落湖只有泄洪渠的步道连着沉船湾，水不通。
+# Water a mount may enter. The seas form one coast, connected from west to east. The lake joins
+# the bay only by a footpath, not by water.
 SEAS = ('rocky_shore', 'tide_town', 'white_sand', 'shipwreck_bay', 'starfall_lake')
 COAST = ('rocky_shore', 'tide_town', 'white_sand', 'shipwreck_bay')
-# 相邻的海在这几行打通：岸边两列原来是树和石头，挡着视线也挡着路。
+# Rows where neighbouring seas are joined. Trees and rocks closed the two border columns there
+# before.
 MOUTH = range(41, 46)
 
-# 礁石小岛：走路到不了，靠水才能上去。(x, y, 宽, 高)
+# Islets that can only be reached by water: (x, y, width, height)
 ISLETS = {
     'tide_town': [(49, 42, 3, 2)],
     'white_sand': [(24, 42, 3, 2)],
@@ -26,26 +29,28 @@ ISLETS = {
     'starfall_lake': [(20, 20, 3, 2)],
 }
 
-# 急流：拉普拉斯不肯进去，暴鲤龙能闯。(x, y, 宽, 高, 水往哪边推 dx, dy)
+# Rapids: Lapras refuses to enter, Gyarados can. (x, y, width, height, push dx, dy)
 RAPIDS = {
     'rocky_shore': [(10, 41, 3, 6, .9, .2)],
     'white_sand': [(31, 44, 8, 3, -1, 0)],
 }
-# 漩涡：(中心 x, y, 半径)，单位是格。
+# Whirlpools: (centre x, y, radius) in cells.
 WHIRLS = {
     'shipwreck_bay': [(7.5, 32.5, 3.2)],
 }
 
-# 栈桥的桥洞：水从木板底下过去，坐骑低着头钻过去；岸上的人照样在桥面上走。
-# (x, y, 宽, 高, 穿过去的方向：'x' 东西向、'y' 南北向)
+# Arches under the piers: a mount ducks through while people walk on the deck above.
+# (x, y, width, height, direction of travel: 'x' or 'y')
 ARCHES = {
     'shipwreck_bay': [(10, 21, 4, 3, 'y')],
-    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'), (43, 22, 4, 5, 'y')],
+    'starfall_lake': [(30, 16, 5, 3, 'x'), (30, 32, 4, 2, 'x'), (16, 21, 3, 6, 'y'),
+                      (43, 22, 4, 5, 'y')],
 }
 
-# 水里、小岛上能找到的东西，每位玩家各一份。
-# id, 区域, 格子, 样子, 道具, 数量, 捡到时说的话, 纪念册标题（没有就只给道具）
-FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'page'), row)) for row in (
+# Things to find in the water and on islets, once per player.
+# id, zone, cell, look, item, count, text, keepsake title (none: only the item)
+FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'page'), row))
+         for row in (
     ('tide_bottle', 'tide_town', 30, 44, 'bottle', 'bait', 3,
      '漂流瓶里卷着一张画：两个小人坐在一只大大的伙伴背上。背面写着「等我们长大，也要这样出海」。', '漂流瓶里的画'),
     ('tide_shell', 'tide_town', 50, 42, 'shell', 'ball_feather', 2, '礁石缝里卡着一串贝壳，底下压着两个青羽球。', ''),
@@ -61,45 +66,60 @@ FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'pag
     ('wreck_whirl', 'shipwreck_bay', 7, 32, 'chest', 'ball_crown', 2,
      '漩涡正中间反而很静。旧罗盘躺在箱子里，指针还稳稳指着海湾。', '漩涡眼里的旧罗盘'),
     ('wreck_drift', 'shipwreck_bay', 30, 43, 'drift', 'bait', 3, '漂着的渔网里缠着一小罐香饵，盖子拧得紧紧的。', ''),
-    ('lake_drift', 'starfall_lake', 18, 17, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。', ''),
-    ('lake_shell', 'starfall_lake', 21, 20, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。', ''),
+    ('lake_drift', 'starfall_lake', 18, 17, 'bottle', 'lure', 1, '瓶子里装着一小撮闪光的沙。湖边的人说，那是星星掉下来的地方。',
+     ''),
+    ('lake_shell', 'starfall_lake', 21, 20, 'nest', 'ball_night', 2, '小岛的草窝里藏着两个萤夜球，夜里大概会一闪一闪的。',
+     ''),
 )]
 FIND = {f['id']: f for f in FINDS}
 
-# 水里的野生伙伴：(形态, 权重, 等级, 深浅, 时段, 稀有档, 脾气)
-# 深浅 any / deep / shallow；时段 any / day / night；
-# 脾气 shy 见了就躲、follow 好奇跟着游、bump 会来撞一下、drift 随水漂。
+# Wild partners in the water: (form, weight, level, depth, time, rarity, behaviour)
+# depth any / deep / shallow; time any / day / night;
+# behaviour: shy hides, follow swims along, bump rams you, drift floats by.
 LIFE = {
     'starfall_lake': [
-        ('poliwag', 5, (4, 7), 'shallow', 'any', 0, 'shy'), ('goldeen', 5, (4, 7), 'any', 'day', 1, 'follow'),
-        ('horsea', 3, (5, 8), 'deep', 'any', 2, 'follow'), ('staryu', 4, (5, 8), 'any', 'night', 2, 'drift'),
-        ('magikarp', 4, (4, 6), 'any', 'any', 0, 'bump'), ('dratini', .5, (8, 10), 'deep', 'any', 5, 'shy')],
+        ('poliwag', 5, (4, 7), 'shallow', 'any', 0, 'shy'),
+        ('goldeen', 5, (4, 7), 'any', 'day', 1, 'follow'),
+        ('horsea', 3, (5, 8), 'deep', 'any', 2, 'follow'),
+        ('staryu', 4, (5, 8), 'any', 'night', 2, 'drift'),
+        ('magikarp', 4, (4, 6), 'any', 'any', 0, 'bump'),
+        ('dratini', .5, (8, 10), 'deep', 'any', 5, 'shy')],
     'tide_town': [
-        ('magikarp', 6, (4, 7), 'any', 'any', 0, 'bump'), ('goldeen', 4, (5, 8), 'any', 'day', 1, 'follow'),
-        ('horsea', 3, (6, 9), 'deep', 'any', 2, 'shy'), ('tentacool', 3, (6, 9), 'deep', 'any', 1, 'drift'),
+        ('magikarp', 6, (4, 7), 'any', 'any', 0, 'bump'),
+        ('goldeen', 4, (5, 8), 'any', 'day', 1, 'follow'),
+        ('horsea', 3, (6, 9), 'deep', 'any', 2, 'shy'),
+        ('tentacool', 3, (6, 9), 'deep', 'any', 1, 'drift'),
         ('chinchou', 5, (6, 9), 'deep', 'night', 2, 'follow')],
     'white_sand': [
-        ('tentacool', 5, (6, 9), 'any', 'any', 1, 'drift'), ('corsola', 4, (6, 9), 'shallow', 'day', 2, 'drift'),
-        ('horsea', 3, (6, 10), 'deep', 'any', 2, 'shy'), ('staryu', 4, (6, 9), 'any', 'night', 2, 'drift'),
-        ('mantine', 1.4, (9, 12), 'deep', 'day', 4, 'follow'), ('chinchou', 4, (7, 10), 'deep', 'night', 2, 'follow')],
+        ('tentacool', 5, (6, 9), 'any', 'any', 1, 'drift'),
+        ('corsola', 4, (6, 9), 'shallow', 'day', 2, 'drift'),
+        ('horsea', 3, (6, 10), 'deep', 'any', 2, 'shy'),
+        ('staryu', 4, (6, 9), 'any', 'night', 2, 'drift'),
+        ('mantine', 1.4, (9, 12), 'deep', 'day', 4, 'follow'),
+        ('chinchou', 4, (7, 10), 'deep', 'night', 2, 'follow')],
     'rocky_shore': [
-        ('magikarp', 4, (7, 9), 'any', 'any', 0, 'bump'), ('qwilfish', 4, (8, 11), 'any', 'any', 3, 'bump'),
-        ('staryu', 3, (8, 11), 'any', 'night', 2, 'drift'), ('horsea', 3, (8, 11), 'deep', 'any', 2, 'shy'),
+        ('magikarp', 4, (7, 9), 'any', 'any', 0, 'bump'),
+        ('qwilfish', 4, (8, 11), 'any', 'any', 3, 'bump'),
+        ('staryu', 3, (8, 11), 'any', 'night', 2, 'drift'),
+        ('horsea', 3, (8, 11), 'deep', 'any', 2, 'shy'),
         ('corsola', 3, (8, 10), 'shallow', 'day', 2, 'drift')],
     'shipwreck_bay': [
-        ('tentacool', 5, (8, 11), 'any', 'any', 1, 'drift'), ('chinchou', 5, (8, 12), 'any', 'night', 2, 'follow'),
-        ('qwilfish', 3, (9, 12), 'any', 'any', 3, 'bump'), ('mantine', 1.4, (10, 13), 'deep', 'day', 4, 'follow'),
-        ('horsea', 3, (8, 11), 'any', 'any', 2, 'shy'), ('dratini', .5, (10, 12), 'deep', 'any', 5, 'shy')],
+        ('tentacool', 5, (8, 11), 'any', 'any', 1, 'drift'),
+        ('chinchou', 5, (8, 12), 'any', 'night', 2, 'follow'),
+        ('qwilfish', 3, (9, 12), 'any', 'any', 3, 'bump'),
+        ('mantine', 1.4, (10, 13), 'deep', 'day', 4, 'follow'),
+        ('horsea', 3, (8, 11), 'any', 'any', 2, 'shy'),
+        ('dratini', .5, (10, 12), 'deep', 'any', 5, 'shy')],
 }
 
-_rows = {}         # 区域编号 -> 地图行（carve 时记下，是同一份引用）
-_ids = {}          # 区域编号 -> 区域 ID
-_index = {}        # 区域 ID -> 区域编号
+_rows = {}  # zone index -> map rows (the same list, kept by carve)
+_ids = {}  # zone index -> zone id
+_index = {}  # zone id -> zone index
 _cache = {}
 
 
 def carve(maps, index):
-    """regions.py 建完地图后调用：打通相邻的海，放上小岛。"""
+    """Join neighbouring seas and place the islets. regions.py calls this after building the maps."""
     for rid in SEAS:
         z = index[rid]
         rows = _rows[z] = maps[z]['rows']
@@ -124,7 +144,7 @@ def sea(z):
 
 
 def side_of(z, sign, rid=None):
-    """z 的西边（-1）或东边（1）是哪片海；没有连着的海返回 None。返回区域 ID。"""
+    """Zone id of the sea to the west (-1) or east (1) of z, or None."""
     rid = rid or _ids.get(z)
     if rid not in COAST:
         return None
@@ -142,12 +162,12 @@ def in_box(x, y, box):
 
 
 def arch(z, x, y):
-    """这一格是不是桥洞（x, y 是格子）。"""
+    """Whether cell (x, y) is under an arch."""
     return next((a for a in ARCHES.get(_ids.get(z), ()) if in_box(x, y, a)), None)
 
 
 def water(z, x, y):
-    """这一格水面能不能过：水，或者桥洞底下。"""
+    """Whether a cell can be crossed on the water: water, or under an arch."""
     rows = _rows.get(z)
     if rows is None or not (0 <= y < HEIGHT and 0 <= x < WIDTH):
         return False
@@ -156,18 +176,20 @@ def water(z, x, y):
 
 
 def floats(z, pos):
-    """坐骑能不能浮在这里：身体左右都在水上，不出这片海的边。"""
+    """Whether a mount can float here: water on both sides and inside this sea."""
     x, y = pos
     if y > 46*TILE+14:
         return False
     if x < 2*TILE+HALF and side_of(z, -1) is None or x > 62*TILE-HALF and side_of(z, 1) is None:
         return False
-    # 身后也要留一点水：贴着北岸时，水圈和身子不会画到沙滩上。
-    return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j) for j in {int(y//TILE), int((y-BACK)//TILE)} for dx in (-HALF, 0, HALF))
+    # Some water is needed behind it too, so that near a north shore the ripples and the body are
+    # not drawn on the sand.
+    return all(water(z, max(0, min(WIDTH-1, int((x+dx)//TILE))), j)
+               for j in {int(y//TILE), int((y-BACK)//TILE)} for dx in (-HALF, 0, HALF))
 
 
 def current(z, pos):
-    """这里的急流或漩涡：返回 (推力 x, 推力 y)；平静的水返回 None。"""
+    """Push of a rapid or whirlpool here as (x, y), or None in calm water."""
     x, y = pos[0]/TILE, pos[1]/TILE
     rid = _ids.get(z)
     for box in RAPIDS.get(rid, ()):
@@ -179,7 +201,7 @@ def current(z, pos):
         if d < r:
             if d < .8:
                 return 0, 0
-            # 绕着圈推，稍微往里吸。
+            # Push around the circle and slightly inwards.
             return -dy/d*.9-dx/d*.25, dx/d*.9-dy/d*.25
     return None
 
@@ -201,9 +223,12 @@ def node(pos):
 
 
 def nodes(z):
-    """能骑到的细格：只有这张图上最大的那一片水。池塘、泻湖不算海，坐骑不下去。"""
+    """Fine cells a mount can reach: only the largest body of water on the map. Ponds and lagoons
+    do not count.
+    """
     if z not in _cache:
-        free = {(i, j) for i in range(WIDTH*2) for j in range(HEIGHT*2) if floats(z, node_pos((i, j)))}
+        free = {(i, j) for i in range(WIDTH*2) for j in range(HEIGHT*2)
+                if floats(z, node_pos((i, j)))}
         keep = set()
         while free:
             todo = deque([free.pop()])
@@ -226,7 +251,7 @@ def open_water(z, pos):
 
 
 def straight(z, a, b, wild=False):
-    """两点之间一路都是能骑的水。wild：能不能进急流。"""
+    """Whether the straight line between two points stays on water. wild: rapids are allowed."""
     n = max(1, ceil(dist(a, b)/6))
     for k in range(1, n+1):
         p = [u+(v-u)*k/n for u, v in zip(a, b)]
@@ -236,7 +261,7 @@ def straight(z, a, b, wild=False):
 
 
 def sea_route(z, a, b, wild=False):
-    """水上的路：点水面让坐骑游过去。返回的路和 regions.route 一样是倒着放的（先走最后一个）。"""
+    """Route over water to a clicked point. Like regions.route it lists the destination first."""
     if straight(z, a, b, wild):
         return [list(b)]
     field = nodes(z)
@@ -254,26 +279,29 @@ def sea_route(z, a, b, wild=False):
             while n is not None:
                 path.append(node_pos(n))
                 n = prev[n]
-            # 拉直：能一眼看到的就不拐弯。path 是从终点到起点。
+            # Straighten: skip corners that are in direct sight. path runs from the goal to the
+            # start.
             path.reverse()
             out, k = [], 0
             here = list(a)
             while k < len(path):
-                far = next((m for m in range(min(len(path)-1, k+40), k, -1) if straight(z, here, path[m], wild)), k)
+                far = next((m for m in range(min(len(path)-1, k+40), k, -1)
+                            if straight(z, here, path[m], wild)), k)
                 here = path[far]
                 out.append(here)
                 k = far+1
             return out[::-1]
         i, j = n
         for m in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):
-            if m in field and m not in prev and (wild or not rough(z, node_pos(m)) or rough(z, node_pos(n))):
+            if (m in field and m not in prev
+                and (wild or not rough(z, node_pos(m)) or rough(z, node_pos(n)))):
                 prev[m] = n
                 todo.append(m)
     return []
 
 
 def depth(z, pos):
-    """离岸多远（格，最多算到 4）：近岸是浅水，再往外是深水。"""
+    """Distance from the shore in cells, up to 4: shallow near the shore, deep further out."""
     rows = _rows[z]
     x, y = int(pos[0]//TILE), int(pos[1]//TILE)
     for r in range(1, 5):
@@ -285,7 +313,7 @@ def depth(z, pos):
 
 
 def world():
-    """发给客户端的静态数据，按区域编号。"""
+    """Static data for the client, by zone index."""
     return dict(
         rapids={_index[k]: v for k, v in RAPIDS.items()},
         whirls={_index[k]: v for k, v in WHIRLS.items()},

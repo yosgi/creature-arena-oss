@@ -40,8 +40,10 @@ async def serve(reader):
             emit(0, 'matches', count)
             last_count = count
 
-    # build：线上的构建号来自部署时写下的 .deploy_commit（receive_server_deploy.sh），入房回包带给客户端比对。
-    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report, build=server_build(FILES))
+    # build: online it comes from .deploy_commit, written by the deployment, and goes to the
+    # client when it joins.
+    app = dict(rooms={}, creates=Counter(), lan=None, direct=None, report=report,
+               build=server_build(FILES))
     seats = {}
     task = asyncio.create_task(loop(app))
     try:

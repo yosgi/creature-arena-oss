@@ -1,7 +1,8 @@
-"""星落湖里游着的鱼群：客户端按这张表画（web/swimmers.js），在鱼群附近下竿，更容易钓到看见的那种。
-
-每群鱼沿一个椭圆绕圈，整圈都在水里（test_swimmers.py 逐点检查）。form 物种，tier 稀有档（对应 fishing.TIERS），
-x / y 圈心（格），rx / ry 半径（格），n 几只，speed 每秒转多少弧度，when 只在白天 day 或夜里 night 出来。
+"""Schools of fish in the lake. web/swimmers.js draws them from this table, and a cast beside a
+school is more likely to catch what is visible there.
+Each school circles on an ellipse that lies fully in the water (test_swimmers.py checks every
+point). form is the species, tier the rarity (fishing.TIERS), x / y the centre and rx / ry the
+radii in cells, n the number of fish, speed in radians per second, when 'day' or 'night' only.
 """
 import math
 
@@ -18,17 +19,18 @@ SCHOOLS = [
 ]
 for row in SCHOOLS:
     row['zone'] = Z('starfall_lake')
-# 浮漂离鱼群的圈多近（格）算「就在旁边」。
+# A float this close to a school's circle (in cells) counts as beside it.
 REACH = 5
 
 
 def active(zone, night):
-    """这片水里此刻看得见的鱼群下标。"""
-    return [n for n, s in enumerate(SCHOOLS) if s['zone'] == zone and s.get('when') in (None, 'night' if night else 'day')]
+    """Indexes of the schools visible in this water now."""
+    return [n for n, s in enumerate(SCHOOLS) if s['zone'] == zone
+            and s.get('when') in (None, 'night' if night else 'day')]
 
 
 def near(zone, x, y, night):
-    """浮漂旁边的鱼：[(稀有档, 物种键)]。"""
+    """Fish beside the float: [(rarity, species key)]."""
     out = []
     for n in active(zone, night):
         s = SCHOOLS[n]

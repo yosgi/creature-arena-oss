@@ -872,9 +872,10 @@ class Text(unittest.TestCase):
             out.append((ROOT / f'data/identity/{key}.json').read_text())
         # journey.py 里写在代码中间的第五章字符串（提到第五章、rival3 或第五章地点的那些行）。
         marks = ('ch5', 'chapter5', 'rival3', *CH5_KEYS)
-        for line in (Path(__file__).parents[1] / 'server/field/journey.py').read_text().splitlines():
-            if any(m in line for m in marks):
-                out.append(line)
+        for path in sorted((Path(__file__).parents[1] / 'server/field').glob('*.py')):
+            for line in path.read_text().splitlines():
+                if any(m in line for m in marks):
+                    out.append(line)
         # 客户端：网页里的全部脚本（第五章的门面、配乐、画法都在这里）。
         for path in sorted((Path(__file__).parents[1] / 'web').glob('*.js')):
             out.append(path.read_text())

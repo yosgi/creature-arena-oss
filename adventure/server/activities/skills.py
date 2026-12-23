@@ -1,10 +1,10 @@
 """Field skills: a party partner clears small trees, cracked rocks and boulders.
-
-场景技能：队伍里有合适的伙伴，就能在野外用居合斩砍小树、碎岩打碎裂开的岩石、怪力推开大石头。
-- 障碍只挡支线（近路、藏道具的角落、稀有伙伴的栖息地），不挡主线；见 field_skills.json 与 test_skills.py。
-- 砍掉、打碎的状态按玩家各自保存，过一天（游戏内 24 小时）在玩家离开那片野外后重新长出。
-- 推开的大石头永久停在新位置，双人共享。
-- 服务端校验招式资格和距离，客户端（web/skills.js）只负责显示。
+- Obstacles only block side paths (shortcuts, corners with items, habitats of rare partners),
+never the main road; see field_skills.json and test_skills.py.
+- Cut and smashed obstacles are stored per player and grow back after a game day once the player
+has left the zone.
+- A pushed boulder stays in its new place for good and is shared by both players.
+- The server checks skill and distance; web/skills.js only shows the result.
 """
 import json
 import logging
@@ -16,28 +16,35 @@ from creatures.field_data import CATALOG, FORMS, POOLS
 from activities.life import HOUR, ITEMS
 from activities.shop import equipped, OUTFITS
 
-DATA = json.loads((Path(__file__).resolve().parents[2]/'data/field_skills.json').read_text(encoding='utf-8'))
+DATA = json.loads(
+    (Path(__file__).resolve().parents[2]/'data/field_skills.json').read_text(encoding='utf-8'))
 SKILLS = DATA['skills']
 OBSTACLES = DATA['obstacles']
-# 障碍 id 只追加、不复用（存档按 id 记砍过的树、开过的宝箱）。id 递增、不重复，但允许空号：
-# 各章并行开发时按章节分段（第四章 37–39，第五章 40–42），哪章先合并都不会让旧存档对错障碍。
+# Saves refer to obstacle ids, so only append them and never reuse one. They increase but may have
+# gaps, since chapters reserve their own ranges.
 assert all(a['id'] < b['id'] for a, b in zip(OBSTACLES, OBSTACLES[1:])) and OBSTACLES[0]['id'] == 0
 BY_ID = {o['id']: o for o in OBSTACLES}
 
 
 class _Ids:
-    """读档用的「是不是现有障碍 id」：坏值（列表、布尔、字符串）一律不算，也不抛错。"""
+    """Whether a loaded value is an existing obstacle id. Lists, booleans and strings are simply
+    not, without raising.
+    """
+
     def __contains__(self, k):
         return type(k) is int and k in BY_ID
-# 障碍所在区域：可以写区域 ID（如 "mist_pines"），也可以写野外下标（野外下标只追加，不会变）。
-# 运行时统一换成下标。
+
+
+# The zone of an obstacle may be a zone id ("mist_pines") or an outdoor index; convert it to the
+# index.
 for _o in OBSTACLES:
     if isinstance(_o['z'], str):
         _o['z'] = REGION_INDEX[_o['z']]
     assert 0 <= _o['z'] < OUTDOORS, _o
-# 一天 = 24 个游戏小时（life.HOUR 秒一小时）。用单调的 now 计时，休息改钟点不会让树倒着长。
+# One day is 24 game hours of life.HOUR seconds. It uses the monotonic clock, so sleeping does not
+# regrow trees.
 DAY = 24*HOUR*DATA['regrow_days']
-# 站在障碍旁边一格（含斜角）以内才能用招式。
+# The skill works from the cells next to the obstacle, diagonals included.
 REACH = DATA['reach']
 BY_ZONE = [[o for o in OBSTACLES if o['z'] == z] for z in range(OUTDOORS)]
 VERBS = {'cut': '砍倒了小树', 'smash': '打碎了岩石', 'strength': '推开了大石头'}
@@ -55,7 +62,8 @@ def _cells():
     return out
 
 
-# 野生伙伴不在障碍格（和大石头推过去的位置）上出生，免得一出生就卡在石头里。
+# Wild partners do not spawn on obstacles or where a boulder can be pushed, or they would be
+# stuck.
 for _z, _cs in enumerate(_cells()):
     SITES[_z][:] = [s for s in SITES[_z] if cell(s) not in _cs]
 
@@ -85,22 +93,24 @@ class FieldSkills:
     """Mixed into wild.Field. Every public entry point swallows its own errors: tick/act must not raise."""
 
     def init_skills(self):
-        self.cleared = [{}, {}]    # 每位玩家：障碍 id -> 清掉的时刻（self.now）
-        self.pushed = {}           # 双人共享：大石头 id -> 新位置 (x, y)
-        self.caches = [{}, {}]     # 每位玩家：角落道具的障碍 id -> 捡到的时刻
-        self.habitats = {}         # 栖息地障碍 id -> 上次招来稀有伙伴的时刻
+        self.cleared = [{}, {}]  # per player: obstacle id -> time it was cleared (self.now)
+        self.pushed = {}  # shared: boulder id -> new position (x, y)
+        self.caches = [{}, {}]  # per player: obstacle id of a corner item -> time it was taken
+        self.habitats = {}  # habitat obstacle id -> last time it brought a rare partner
         self.skill_events = [None, None]
 
-    # ---- 状态 ----
     def skill_seat(self, i):
-        # 单人时 AI 同伴跟着主角走，用主角的砍树记录，免得被挡在树后面。
+        # The solo companion uses the player's record, so that she is not stopped by a tree the
+        # player cut.
         return 0 if self.solo else i
 
     def boulder(self, o):
         return tuple(self.pushed.get(o['id'], (o['x'], o['y'])))
 
     def under_boulder(self, i, o):
-        """大石头原来压着的那一格有这位玩家还没拿过的道具（每人一份，只能拿一次）。"""
+        """Whether the cell the boulder used to cover has an item this player has not taken (one
+        each, once only).
+        """
         return o['kind'] == 'strength' and 'reward' in o and o['id'] not in self.caches[i]
 
     def is_open(self, i, o):
@@ -122,14 +132,18 @@ class FieldSkills:
         return out
 
     def wild_walls(self, z):
-        """野生伙伴：小树、裂岩的原位（砍掉后留下树桩和碎石）和大石头当前位置都过不去。"""
+        """Blocked for wild partners: trees and cracked rocks at their original place (stumps and
+        rubble remain) and boulders where they are now.
+        """
         if not 0 <= z < OUTDOORS or not BY_ZONE[z]:
             return ()
-        return {self.boulder(o) if o['kind'] == 'strength' else (o['x'], o['y']) for o in BY_ZONE[z]}
+        return {self.boulder(o) if o['kind'] == 'strength' else (o['x'], o['y'])
+                for o in BY_ZONE[z]}
 
-    # ---- 使用招式 ----
     def skill_target(self, i, oid):
-        """interact({skill: id})：走到障碍旁边那一格，到了再用招式。返回 (dest, target) 或 None。"""
+        """interact({skill: id}): the cell beside the obstacle to walk to before using the skill.
+        Return (dest, target) or None.
+        """
         if type(oid) is not int or oid not in BY_ID:
             return None
         o = BY_ID[oid]
@@ -142,9 +156,10 @@ class FieldSkills:
         if math.dist(p['pos'], center(x, y)) > 530:
             return None
         walls = self.walls(i, z)
-        # 推石头要站在推的反方向：不能站到石头要去的那一格。
+        # A boulder is pushed from the opposite side, so never stand on the cell it moves to.
         landing = tuple(o.get('to') or ())
-        choices = [center(*q) for q in neighbours(x, y) if q != landing and clear(center(*q), z, walls)]
+        choices = [center(*q) for q in neighbours(x, y) if q != landing
+                   and clear(center(*q), z, walls)]
         if not choices:
             return None
         dest = min(choices, key=lambda q: math.dist(p['pos'], q))
@@ -156,9 +171,9 @@ class FieldSkills:
         except Exception:
             logging.exception('Field skill failed')
 
-    def skill_user(self,i,kind):
-        return qualified(self.books[i],self.party[i],kind) or (
-            'silver_sword' if kind=='cut' and equipped(self,i,'cut') else None)
+    def skill_user(self, i, kind):
+        return qualified(self.books[i], self.party[i], kind) or (
+            'silver_sword' if kind == 'cut' and equipped(self, i, 'cut') else None)
 
     def _use_skill(self, i, oid):
         if type(oid) is not int or oid not in BY_ID:
@@ -175,10 +190,10 @@ class FieldSkills:
             return self.notice(i, '再靠近一点。')
         kind = o['kind']
         rule = SKILLS[kind]
-        form = self.skill_user(i,kind)
+        form = self.skill_user(i, kind)
         if not form:
             self.notice(i, rule['hint'])
-            # 手记里只留一次提示，免得反复点刷屏。
+            # One journal hint is enough; do not fill the journal on repeated clicks.
             key = 'skilltip:'+kind
             if key not in self.seen[i]:
                 self.seen[i][key] = 1
@@ -189,7 +204,8 @@ class FieldSkills:
             spot = center(tx, ty)
             if any(q['region'] == o['z'] and math.dist(q['pos'], spot) < 18 for q in self.players):
                 return self.notice(i, '石头那边有人，先让一让。')
-            if any(m['region'] == o['z'] and math.dist(m['pos'], spot) < 18 for m in self.wild.values()):
+            if any(m['region'] == o['z'] and math.dist(m['pos'], spot) < 18
+                   for m in self.wild.values()):
                 return self.notice(i, '石头那边有野生伙伴，等它走开。')
         self.stop(i)
         from field.wild import direction
@@ -198,25 +214,32 @@ class FieldSkills:
         if kind == 'strength':
             self.pushed[oid] = (tx, ty)
             if not self.solo:
-                self.notice(1-i, '好友推开了'+('这里的' if self.players[1-i]['region'] == o['z'] else '')+'一块大石头。')
+                self.notice(1-i, '好友推开了'+('这里的' if self.players[1-i]['region'] == o['z']
+                                          else '')+'一块大石头。')
             self.record(i, name+'用怪力推开了'+self.zone_name(o['z'])+'的大石头。')
         else:
             self.cleared[self.skill_seat(i)][oid] = self.now
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
-        self.notice(i, '用'+name+'砍开了小树！' if form=='silver_sword' else name+'用'+rule['move']+VERBS[kind]+'！'
+        self.notice(i, '用'+name+'砍开了小树！' if form == 'silver_sword'
+                    else name+'用'+rule['move']+VERBS[kind]+'！'
                     + ('下面好像压着什么东西。' if self.under_boulder(i, o) else ''))
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
 
     def pocket_home(self, z, home):
-        """野生伙伴的出生点落在障碍格或栖息地里：这类不再原地补位（旧存档里可能有）。"""
+        """Whether a wild partner's home lies on an obstacle or in a habitat; such ones (possible
+        in old saves) are not replaced there.
+        """
         if not 0 <= z < OUTDOORS:
             return False
         c = cell(home)
-        return any(c in ((o['x'], o['y']), tuple(o.get('to') or ()), tuple(o.get('inside') or ())) for o in BY_ZONE[z])
+        return any(c in ((o['x'], o['y']), tuple(o.get('to') or ()), tuple(o.get('inside') or ()))
+                   for o in BY_ZONE[z])
 
     def unstick(self):
-        """读档时：旧存档的人可能正站在现在的障碍格上，或被关在障碍后面的角落里，挪到本区路牌旁。"""
+        """On loading, move players to the signpost when an obstacle now stands on their cell or
+        encloses them.
+        """
         from world.regions import clear, route, sign_landing, LAKE_ISLAND, Z
         for i, p in enumerate(self.players):
             z = p['region']
@@ -228,11 +251,13 @@ class FieldSkills:
             dest = center(*sign_landing(z))
             if z == Z('starfall_lake') and 'lake_lapras' in self.flags:
                 island = center(*LAKE_ISLAND)
-                if cell(p['pos']) not in walls and route(p['pos'], island, z, travel=True, blocked=walls):
+                if (cell(p['pos']) not in walls
+                    and route(p['pos'], island, z, travel=True, blocked=walls)):
                     # The island is deliberately disconnected from the road network.
                     continue
-            stuck = not clear(p['pos'], z, walls) or (math.dist(p['pos'], dest) > 24 and
-                                                not route(p['pos'], dest, z, travel=True, blocked=walls))
+            stuck = (not clear(p['pos'], z, walls)
+                     or (math.dist(p['pos'], dest) > 24
+                         and not route(p['pos'], dest, z, travel=True, blocked=walls)))
             if stuck:
                 p['pos'] = list(dest)
                 self.paths[i] = []
@@ -242,13 +267,16 @@ class FieldSkills:
         return NAMES[z]
 
     def call_habitat(self, o):
-        """栖息地打开时，里面来了一只稀有一点的伙伴。一天最多一次，上一只还在就不再来。"""
+        """An opened habitat brings one rarer partner, at most once a day and never while the last
+        one is still there.
+        """
         oid = o['id']
         if self.now - self.habitats.get(oid, -DAY) < DAY:
             return
         x, y = o['inside']
         home = center(x, y)
-        # 只认栖息地自己叫来的那一只（带 habitat 标记）；它走了不补位（见 wild.requeue），下次开门再叫。
+        # Only the one this habitat called counts (marked with habitat). It is not replaced when
+        # it leaves (wild.requeue).
         if any(m.get('habitat') == oid for m in self.wild.values()):
             return
         self.habitats[oid] = self.now
@@ -257,7 +285,6 @@ class FieldSkills:
         if isinstance(m, dict):
             m['habitat'] = oid
 
-    # ---- 每帧 ----
     def tick_skills(self):
         try:
             self._tick_skills()
@@ -269,11 +296,13 @@ class FieldSkills:
         for seat in (0, 1):
             done = self.cleared[seat]
             if done:
-                # 离开那片野外以后才重新长出来，免得把人关在角落里。
+                # Grow back only after everyone has left the zone, so that nobody gets locked into
+                # a corner.
                 zones = here if self.solo else {self.players[seat]['region']}
-                for oid in [k for k, t in done.items() if self.now-t >= DAY and BY_ID[k]['z'] not in zones]:
+                for oid in [k for k, t in done.items() if self.now-t >= DAY
+                            and BY_ID[k]['z'] not in zones]:
                     del done[oid]
-            # 角落里的道具每人只能拿一次，不会每天刷新（免得反复刷金币和球）。
+            # A corner item can be taken once per player and never comes back.
         for i, p in enumerate(self.players):
             if self.solo and i:
                 continue
@@ -295,12 +324,14 @@ class FieldSkills:
         self.notice(i, '在'+where+'找到了'+self.stow(i, item, qty)+'！')
 
     def stow(self, i, item, qty):
-        """把道具放进背包，放不下的每件换成 5 金币（至少 10）。返回实际拿到的「名字 ×数量」。"""
+        """Put items into the bag; each one that does not fit becomes 5 coins (at least 10 in
+        total). Return "name xcount" of what was received.
+        """
         if item == 'coins':
             self.life.coins[i] += qty
         else:
             bag, limit = self.life.bags[i], ITEMS[item][1]
-            have = bag.get(item, 0)     # 商店道具没拿过时背包里没有这一栏
+            have = bag.get(item, 0)  # the bag has no entry for a shop item that was never owned
             fits = max(0, min(qty, limit-have))
             if fits < qty:
                 coins = max(10, 5*(qty-fits))
@@ -312,7 +343,6 @@ class FieldSkills:
             bag[item] = have+qty
         return ITEM_NAMES[item]+' ×'+str(qty)
 
-    # ---- 给客户端 ----
     def skills_view(self, i):
         try:
             return self._skills_view(i)
@@ -329,20 +359,22 @@ class FieldSkills:
             kind = o['kind']
             x, y = self.boulder(o)
             opened = self.is_open(i, o)
-            form = None if opened else self.skill_user(i,kind)
+            form = None if opened else self.skill_user(i, kind)
             out.append(dict(id=o['id'], kind=kind, x=x, y=y, open=opened,
-                            who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form) if form else '', move=SKILLS[kind]['move'],
+                            who=OUTFITS[form][0] if form in OUTFITS else FORMS.get(form, form)
+                            if form else '', move=SKILLS[kind]['move'],
                             hint=SKILLS[kind]['hint'],
-                            # 角落里放的是球时告诉客户端是哪种，画成看得见的球。
-                            ball=next((r for r in o.get('reward', [])[:1] if r.startswith('ball')), None),
-                            # 压在大石头下面的道具，推开以后才看得见。
+                            # For a ball in a corner, tell the client which kind, so that it draws
+                            # a visible ball.
+                            ball=next((r for r in o.get('reward', [])[:1] if r.startswith('ball')),
+                                      None),
+                            # An item under a boulder only shows once the boulder is moved.
                             cache=o['inside'] if 'reward' in o and o['id'] not in self.caches[i]
                             and (opened or kind != 'strength') else None))
         events = [e if e and self.now-e[0] < 1.4 and BY_ID[e[1]]['z'] == z else None
                   for e in self.skill_events]
         return dict(obstacles=out, skillEvents=events)
 
-    # ---- 存档 ----
     def skill_state(self):
         return dict(cleared=[sorted([k, t] for k, t in d.items()) for d in self.cleared],
                     pushed=sorted([k, list(v)] for k, v in self.pushed.items()),
@@ -350,7 +382,9 @@ class FieldSkills:
                     habitats=sorted([k, t] for k, t in self.habitats.items()))
 
     def load_skills(self, v):
-        """旧存档没有这一段：保持 init_skills 的默认值（障碍都在原位）。"""
+        """Without this part (old saves) keep the defaults of init_skills: every obstacle in
+        place.
+        """
         self.init_skills()
         if not isinstance(v, dict):
             return
@@ -362,10 +396,14 @@ class FieldSkills:
 
     def _load_skills(self, v):
         valid = _Ids()
-        self.cleared = [{k: t for k, t in d if k in valid} for d in (v.get('cleared') or [[], []])[:2]]
-        self.caches = [{k: t for k, t in d if k in valid} for d in (v.get('caches') or [[], []])[:2]]
-        while len(self.cleared) < 2: self.cleared.append({})
-        while len(self.caches) < 2: self.caches.append({})
+        self.cleared = [{k: t for k, t in d if k in valid}
+                        for d in (v.get('cleared') or [[], []])[:2]]
+        self.caches = [{k: t for k, t in d if k in valid}
+                       for d in (v.get('caches') or [[], []])[:2]]
+        while len(self.cleared) < 2:
+            self.cleared.append({})
+        while len(self.caches) < 2:
+            self.caches.append({})
         self.pushed = {k: tuple(xy) for k, xy in v.get('pushed') or []
                        if k in valid and BY_ID[k]['kind'] == 'strength'}
         self.habitats = {k: t for k, t in v.get('habitats') or [] if k in valid}

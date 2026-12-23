@@ -1,15 +1,23 @@
-"""北风山《断桥》：和怪力一起，把老木匠到孙女家的桥重新搭起来。
-
-- 三户人家各有一种玩法，先后随意，也能两个人分头去：
-  秋嫂的羊圈（赶羊 + 开关圈门）→ 绳子；铁叔的打铁铺（跟着咬过的东西找可可多拉）→ 铁钉；
-  暖婆婆的茶棚（顶着一阵阵的风把毽子草领回来）→ 横梁。
-- 材料齐了，在桥边分三步搭：抛绳 → 扶梁 → 钉紧。抛绳以后盔甲鸟会来抢绳子，打一场，输了可以再来。
-- 然后木伯自己走过桥（全程由服务端计时，两台设备看到的是同一幕），晚上大家在茶棚喝汤，两人一起决定怪力的去留。
-- 小游戏的操作只有「走路」和「按 A」：所有动作都是 inspect / 动作点（north_act），手柄、键盘、触屏、分屏、联机走同一条路。
-- 只有一个人在场（单人、同伴掉线、同伴在别处）时，随行的伙伴来补第二双手。
-- 小游戏的过程只在运行时有，不存档：离开、读档、掉线以后，从那一户重新开始；谈过的、拿到的、做完的步骤在 flags 里。
-- 西边贴岩壁的小路一直走得通，去枫树林从来不用等桥。
-地点由 journey.py 建表时调用 register() 登记（这里不在模块顶层导入 journey，免得循环导入）。
+"""The broken bridge: together with Machamp, rebuild the bridge between an old carpenter and his
+granddaughter.
+- Three households, each with its own game, in any order or split between two players: Aunt Qiu's
+sheep pen (herd and work the gate) gives the rope, Uncle Tie's forge (follow bitten things to
+Aron) the nails, and Granny Nuan's tea stall (bring Hoppip home against the gusts) the beam.
+- With all materials the bridge is built in three steps: throw the rope, hold the beam, hammer it.
+After the rope Skarmory comes to steal it; a lost battle can be repeated.
+- Then Mubo walks across, timed by the server so that both devices show the same scene. In the
+evening everyone eats soup at the stall, and both players decide together whether Machamp comes
+along.
+- The games only use walking and the action button through inspect and the action point north_act,
+so pad, keyboard, touch, split screen and online play share one path.
+- With only one trainer present (solo, or the friend is away), the lead partner is the second pair
+of hands.
+- A game in progress is not saved: after leaving, loading or disconnecting it restarts at that
+household. Talks, materials and finished steps are in flags.
+- The cliff path in the west is always open, so nobody waits for the bridge to reach the maple
+wood.
+journey calls register() while building its tables, so journey is not imported at the top of this
+module.
 """
 from math import atan2, cos, dist, pi, sin
 from random import Random
@@ -21,45 +29,49 @@ from world.regions import MAPS, PASSABLE, Z, cell, center, clear
 
 WIND = Z('north_wind')
 
-# ---- 地点 ----
+# Places.
 MACHAMP, MUBO, TANG = 'bridge', 'north_mubo', 'north_tang'
 QIU, GATE, SHEEP = 'north_rope', 'north_gate', 'north_sheep'
 TIE, ARON, DEN = 'stone', 'north_aron', 'north_den'
 TRAIL = ('north_t0', 'north_t1', 'north_t2', 'north_t3')
 NUAN, TUFTS, PETS = 'timber', ('north_h0', 'north_h1', 'north_h2'), 'north_hops'
 BIRD, NEST, CARVE, SNOW, SOUP, ACT = 'north_bird', 'north_nest', 'north_carve', 'north_snow', 'north_soup', 'north_act'
-SPOT_KEYS = {MACHAMP, MUBO, TANG, QIU, GATE, SHEEP, TIE, ARON, DEN, *TRAIL, NUAN, *TUFTS, PETS, BIRD, NEST, CARVE,
-             SNOW, SOUP, ACT}
-# 只弹对话、不在地图上的段落。
+SPOT_KEYS = {MACHAMP, MUBO, TANG, QIU, GATE, SHEEP, TIE, ARON, DEN, *TRAIL, NUAN, *TUFTS, PETS,
+             BIRD, NEST, CARVE, SNOW, SOUP, ACT}
+# Dialogue steps without a place on the map.
 MEET, SNATCH, GIFT, ENDING = 'north_meet', 'north_snatch', 'north_gift', 'north_ending'
 TALKS = {MEET, SNATCH, GIFT, ENDING}
 STORY = SPOT_KEYS | TALKS
 
-# ---- 共享进度（flags 的键） ----
-MATERIALS = (QIU, TIE, NUAN)          # 绳子、铁钉、横梁；'stone' / 'timber' 沿用旧存档的键
+# Shared progress (keys of flags).
+MATERIALS = (QIU, TIE, NUAN)  # rope, nails, beam; 'stone' and 'timber' are keys from old saves
 NEED = {QIU: '绳子', TIE: '铁钉', NUAN: '横梁'}
 STEP, CHOICE, DAY = 'north_step', 'north_choice', 'north_day'
 FOUND, HOME = 'north_trail', 'north_hop'
 ORDER = ('gather', 'rope', 'bird', 'beam', 'nail', 'walk', 'soup', 'done')
 GO, STAY = 'go', 'stay'
 
-LEVEL = 11                            # 盔甲鸟
-POWER = 1.9                           # 雾松林过来的队伍（主力 11–13 级）单人约 64 秒；合作见 trials.COOP_TUNING
-EASE = .85                            # 每输一次，盔甲鸟的体力倍率乘一次这个数
+LEVEL = 11  # Skarmory
+# about 64 s solo for a team arriving from the pines (levels 11-13); see trials.COOP_TUNING for
+# two players
+POWER = 1.9
+EASE = .85  # each loss multiplies Skarmory's health factor by this
 FLOOR = 1.0
-MACHAMP_LEVEL = 11                    # 切磋：材料都找齐了，实际倍率是 2.6×.75；11 级以上的队伍都能赢
+# friendly match: with all materials the real factor is 2.6 x 0.75, and any team above level 11
+# can win
+MACHAMP_LEVEL = 11
 
-# ---- 手感 ----
-SCARE = 84                            # 羊看见人就跑的距离（像素）
-QUIET = 60                            # 站在圈门口这么近的人不吓羊
-SLIP = 6                              # 圈门一直开着，这么久（秒）以后圈里的羊会溜出来
+# Feel of the games.
+SCARE = 84  # distance at which sheep run from people (pixels)
+QUIET = 60  # someone this close to the gate does not scare them
+SLIP = 6  # after the gate has been open this long (seconds), sheep slip out
 WIND_PERIOD, WIND_WARN, WIND_GUST, WIND_EASE = 11.0, 6.2, 8.9, 10.5
-BLOW = 74                             # 一阵风把毽子草吹多远（像素）
-SHIELD = 54                           # 站在上风处这么近，风就吹不到它
+BLOW = 74  # how far one gust blows Hoppip (pixels)
+SHIELD = 54  # someone this close on the windward side shields it
 NAILS = 8
 STUDS = 8
 WALK_TIME = 17.0
-NEARBY = 430                          # 看得见桥的距离
+NEARBY = 430  # distance from which the bridge is in view
 
 FIELD_MID = center(25, 17)
 SLOPE_MID = center(16, 32)
@@ -117,14 +129,15 @@ LOGS = {
 }
 CARVING = '桥柱上刻着一座小小的灯塔，下面有一行字：「过桥往北。风很大，灯还亮着吗？」'
 
-# 手记的人物页：每个人哪些时刻值得记一笔，按 flags 点亮（(flag, 文字) 或 (flag, 值, 文字)）。
+# Character cards (format in people.py).
 CARDS = {
     'mubo': dict(name='木伯', look=6, zone='north_wind', line='「我自己走。」', moments=[
         ('north_met', '桥断以后，每天都在桥边搓着手等。'),
         ('bridge', '拄着拐杖，一步一步自己走过了新桥。'),
         (CHOICE, GO, '把旧头巾系在了怪力胳膊上。'),
         (CHOICE, STAY, '怪力每天背着他过桥。')]),
-    'tang': dict(name='小棠', look=[3, 'rose_dress'], zone='north_wind', line='「爷爷！你看，十个了！」', moments=[
+    'tang': dict(name='小棠', look=[3, 'rose_dress'], zone='north_wind', line='「爷爷！你看，十个了！」',
+                 moments=[
         ('north_met', '桥断几天，她就堆了几个雪人。'),
         ('bridge', '在桥中间接到了爷爷。')]),
     'qiu': dict(name='秋嫂', look=[7, 'green_dress'], zone='north_wind', line='「羊毛搓的，结实。」', moments=[
@@ -143,9 +156,12 @@ CARDS = {
 
 
 def register(j):
-    """登记地点。小游戏里一时出现的都是 transient：不算进路牌上的调查进度。"""
+    """Register the places. Those that only appear during a game are transient, so they do not
+    count as exploration on signposts.
+    """
     spot = j.spot
-    spot(MACHAMP, WIND, 30, 15, '怪力', 'boss', 'machamp', MACHAMP_LEVEL, terrain='sand', ally='machoke', power=2.6)
+    spot(MACHAMP, WIND, 30, 15, '怪力', 'boss', 'machamp', MACHAMP_LEVEL, terrain='sand',
+         ally='machoke', power=2.6)
     spot(MUBO, WIND, 36, 16, '木伯', 'story')
     spot(TANG, WIND, 36, 8, '小棠', 'story')
     spot(QIU, WIND, 20, 20, '秋嫂', 'story')
@@ -173,17 +189,20 @@ def toward(a, b):
 
 
 def face(dx, dy):
-    """八方向朝向，和 wild.direction 的编号一致。"""
+    """One of eight facings, numbered as in wild.direction."""
     return round(atan2(-dx, dy)*4/pi) % 8
 
 
 def wind_at(now, calm=False):
-    """这一刻的风：(阶段, 往哪边吹 dx, dy, 强弱 0–1, 这一阵从多久前开始)。
-
-    只由时间决定，服务端判断和两边画面用的是同一阵风。calm：桥搭好以后只剩微风，不再有阵风。"""
+    """The wind at this moment: (phase, direction dx, dy, strength 0-1, how long ago this gust
+    began).
+    It depends only on time, so the server and both screens use the same gust. calm: only a light
+    breeze once the bridge stands.
+    """
     n = int(now//WIND_PERIOD)
     t = now-n*WIND_PERIOD
-    angle = (pi/2, pi*.32, pi*.68, pi*.42, pi*.6)[n % 5]     # 从北边来，偏东偏西轮着变
+    # from the north, turning a little east and west in between
+    angle = (pi/2, pi*.32, pi*.68, pi*.42, pi*.6)[n % 5]
     dx, dy = cos(angle), sin(angle)
     if calm:
         return 'calm', dx, dy, .12, t
@@ -199,7 +218,7 @@ def wind_at(now, calm=False):
 class NorthStory:
     @property
     def n_losses(self):
-        """输给盔甲鸟几次；和别的首领一起记在 tries 里，跟着存档。"""
+        """Losses against Skarmory, kept in tries with those of other bosses and saved."""
         return self.tries.get(BIRD, 0)
 
     @n_losses.setter
@@ -207,11 +226,11 @@ class NorthStory:
         self.tries[BIRD] = n
 
     def init_north(self):
-        """只在运行时用的东西，都不存档。"""
+        """Runtime only; nothing here is saved."""
         self.n_rng = Random(20)
-        self.n_fx = []                # 一闪而过的小动作：[编号, 种类, x, y, 时刻]
+        self.n_fx = []  # brief effects: [number, kind, x, y, time]
         self.n_fx_id = 0
-        self.n_send = False           # 两个人都在这边时，让随行的伙伴去对岸
+        self.n_send = False  # with both trainers on this side, send the lead partner across
         self.n_away = 0
         self.n_votes = {}
         self.north_reset()
@@ -219,8 +238,8 @@ class NorthStory:
     def north_reset(self):
         self.north_sheep_reset()
         self.north_den_reset()
-        self.n_tufts = [dict(pos=center(*at), mode='roam', seat=None, t=0, turn=0, face=0, home=center(*at))
-                        for at in TUFT_START]
+        self.n_tufts = [dict(pos=center(*at), mode='roam', seat=None, t=0, turn=0, face=0,
+                             home=center(*at)) for at in TUFT_START]
         self.n_rope = dict(mode='ready', t=self.now, miss=0, good=False)
         self.n_beam = dict(tilt=.7, grow=0, t=self.now, help=0)
         self.n_nail = dict(done=0, t=self.now, bonk=0)
@@ -229,15 +248,16 @@ class NorthStory:
     def north_sheep_reset(self):
         self.n_gate = False
         self.n_gate_at = self.now
-        self.n_sheep = [dict(pos=center(*at), face=2, turn=0, aim=None, moving=False, slip=False) for at in SHEEP_START]
+        self.n_sheep = [dict(pos=center(*at), face=2, turn=0, aim=None, moving=False, slip=False)
+                        for at in SHEEP_START]
 
     def north_den_reset(self):
-        self.n_aron = dict(mode='hide', nook=0, pos=center(*NOOKS[0]), t=self.now, face=0, moving=False)
+        self.n_aron = dict(mode='hide', nook=0, pos=center(*NOOKS[0]), t=self.now, face=0,
+                           moving=False)
         self.n_pot = None
         self.n_loot = []
         self.n_got = 0
 
-    # ---- 状态 ----
     def north_seats(self):
         return [0] if self.solo else [0, 1]
 
@@ -252,17 +272,19 @@ class NorthStory:
         return [k for k in MATERIALS if k not in self.flags]
 
     def north_crew(self, at=None, reach=0):
-        """在北风山、没掉线、手上没有对战的人；给了 at 就只算这附近的。"""
-        return [i for i in self.north_seats()
-                if self.players[i]['region'] == WIND and not self.offline[i] and not self.fights[i] and not self.results[i]
+        """Connected trainers on the north mountain without a battle; with `at` only those near
+        it.
+        """
+        return [i for i in self.north_seats() if self.players[i]['region'] == WIND
+                and not self.offline[i] and not self.fights[i] and not self.results[i]
                 and (at is None or dist(self.players[i]['pos'], at) <= reach)]
 
     def north_gone(self):
-        """怪力已经和谁一起上路了。"""
+        """Whether Machamp already travels with someone."""
         return self.flags.get(CHOICE) == GO or self.shared_story_claimed(MACHAMP)
 
     def north_scarf(self):
-        """怪力胳膊上系着木伯的旧头巾（走到哪张地图都画）。"""
+        """Whether Machamp wears Mubo's old scarf (drawn on every map)."""
         return self.flags.get(CHOICE) == GO
 
     def north_days(self):
@@ -270,10 +292,13 @@ class NorthStory:
         return max(0, self.life.day(self.now)-since) if type(since) is int else 0
 
     def north_snowmen(self):
-        return 9 if not self.north_past('walk') else 10 if self.north_step() != 'done' else 11+self.north_days()
+        return (9 if not self.north_past('walk') else 10 if self.north_step() != 'done'
+                else 11+self.north_days())
 
     def north_trail(self):
-        """0 没开始，1–4 找到第几处，5 到了岩石堆，6 钉子捡齐、它跟着走，7 住进铁匠铺。"""
+        """0 not started, 1-4 clues found, 5 at the rocks, 6 all nails, it follows, 7 lives at the
+        forge.
+        """
         n = self.flags.get(FOUND)
         return 7 if TIE in self.flags else n if type(n) is int and 0 <= n <= 6 else 0
 
@@ -305,15 +330,19 @@ class NorthStory:
         self.tide_open(i, key)
 
     def north_load(self):
-        """读档以后：旧存档接到对应的阶段，站在山谷、桥面、羊圈里的人挪到安全的地方。"""
+        """After loading: map old saves to the matching stage, and move anyone on the gorge, the
+        bridge or in the pen to safety.
+        """
         flags = self.flags
         if STEP not in flags and (MACHAMP in flags or self.shared_story_claimed(MACHAMP)):
             flags.setdefault(MACHAMP, '山脊石桥已连通。')
             flags.update({k: flags.get(k, NEED[k]+'已经用在桥上了。') for k in MATERIALS})
             flags.update({STEP: 'done', 'north_met': 1, 'north_nest': 1, HOME: '012',
-                          CHOICE: GO if self.shared_story_claimed(MACHAMP) else STAY, DAY: self.life.day(self.now)})
+                          CHOICE: GO if self.shared_story_claimed(MACHAMP) else STAY,
+                          DAY: self.life.day(self.now)})
         elif self.build_at:
-            # 旧版本正在铺最后几块木板：三样材料都算齐了，回到桥边接着搭。
+            # An older version was laying the last planks: count all materials and return to the
+            # bridge to continue.
             flags.update({k: flags.get(k, NEED[k]+'已经备齐了。') for k in MATERIALS})
             flags['north_met'] = 1
         elif any(k in flags for k in MATERIALS):
@@ -331,25 +360,24 @@ class NorthStory:
             if (x, y) in blocked or x0 <= x <= x1 and y0 <= y <= y1:
                 p['pos'] = center(32, 16) if (x, y) in nm.BRIDGE else center(19, 18)
 
-    # ---- 挡路的格子 ----
     def north_walls(self, z):
         if z != WIND:
             return ()
-        gate = set(nm.PEN_GATE)       # 羊钻的矮门，人过不去
+        gate = set(nm.PEN_GATE)  # the low gate for sheep; people cannot pass
         return gate if self.north_past('soup') else gate | nm.BRIDGE
 
     def wild_walls(self, z):
         walls = super().wild_walls(z)
         return set(walls) | set(nm.PEN_GATE) | nm.BRIDGE if z == WIND else walls
 
-    # ---- 地图上有什么 ----
     def north_visible(self, k):
         at, trail = self.north_step(), self.north_trail()
         done = at == 'done'
         if k == ACT:
-            return False              # 按人给，见 north_acts
+            return False  # per trainer, see north_acts
         if k == MACHAMP:
-            return at in ('gather', 'rope', 'bird', 'beam', 'nail') or done and not self.north_gone()
+            return (at in ('gather', 'rope', 'bird', 'beam', 'nail') or done
+                    and not self.north_gone())
         if k in (MUBO, TANG):
             return at not in ('walk', 'soup')
         if k == GATE:
@@ -367,7 +395,8 @@ class NorthStory:
             return trail == 7 and at != 'soup'
         if k in TUFTS:
             n = TUFTS.index(k)
-            return NUAN not in self.flags and n not in self.north_homed() and self.n_tufts[n]['mode'] == 'roam'
+            return (NUAN not in self.flags and n not in self.north_homed()
+                    and self.n_tufts[n]['mode'] == 'roam')
         if k == PETS:
             return NUAN in self.flags and at != 'soup'
         if k == BIRD:
@@ -395,13 +424,16 @@ class NorthStory:
         return point
 
     def north_acts(self, i, z):
-        """这位训练家此刻能按的动作键：就放在自己脚下，走到哪儿按到哪儿。"""
+        """Action points for this trainer right now; they lie at their feet, so the button works
+        anywhere.
+        """
         verb = self.north_verb(i) if z == WIND else ''
         if not verb:
             return []
         from field.journey import SPOTS
         x, y = self.players[i]['pos']
-        return [dict(SPOTS[ACT], x=(x-12)/24, y=(y-12)/24, name=verb, label=verb, north=True, hidden=True)]
+        return [dict(SPOTS[ACT], x=(x-12)/24, y=(y-12)/24, name=verb, label=verb, north=True,
+                     hidden=True)]
 
     NORTH_LABELS = {MACHAMP: '看看怪力', MUBO: '和木伯说话', TANG: '和小棠说话', QIU: '和秋嫂说话', TIE: '和铁叔说话',
               NUAN: '和暖婆婆说话', SHEEP: '摸摸咩利羊', DEN: '抓住它', ARON: '看看可可多拉', PETS: '摸摸毽子草',
@@ -414,10 +446,11 @@ class NorthStory:
             if k not in SPOT_KEYS:
                 continue
             s['quiet'] = True
-            s['done'] = True          # 头上不冒普通的调查标记；要找谁由 call 的感叹号来说
+            # no ordinary search mark; the exclamation mark of `call` tells whom to visit
+            s['done'] = True
             s['call'] = self.north_calling(k)
-            s['label'] = ('关门' if self.n_gate else '开门') if k == GATE else '跟我走' if k in TUFTS else \
-                s.get('label') if k == ACT else self.NORTH_LABELS.get(k)
+            s['label'] = (('关门' if self.n_gate else '开门') if k == GATE else '跟我走' if k in TUFTS
+                          else s.get('label') if k == ACT else self.NORTH_LABELS.get(k))
             if k == ACT or k == DEN:
                 s['offer'] = dict(verb=s['label'], front=True, **({'d': 0} if k == ACT else {}))
 
@@ -426,16 +459,16 @@ class NorthStory:
         if k == MUBO:
             return at == 'gather' and 'north_met' not in self.flags
         if k == MACHAMP:
-            return at == 'gather' and not self.north_missing() or at in ('rope', 'beam', 'nail') and self.north_stuck()
+            return (at == 'gather' and not self.north_missing() or at in ('rope', 'beam', 'nail')
+                    and self.north_stuck())
         if k in (QIU, NUAN):
             return at == 'gather' and k not in self.flags and k+'_met' not in self.flags
         if k == TIE:
             return k not in self.flags and self.north_trail() in (0, 6)
         return k in (BIRD, SOUP)
 
-    # ---- 动作键 ----
     def north_verb(self, i):
-        """这位训练家脚下的动作键写什么；没有就是空。"""
+        """Text of the action button at this trainer's feet, or ''."""
         if i not in self.north_crew() or self.panel[i]:
             return ''
         pos = self.players[i]['pos']
@@ -463,7 +496,7 @@ class NorthStory:
         return ''
 
     def north_touch(self, i, key):
-        """走到跟前按一下就成的事，不弹面板。处理了就返回 True。"""
+        """Things done with one press without a panel. Return True when handled."""
         if key == ACT:
             verb = self.north_verb(i)
             if verb in ('喊开门', '喊关门'):
@@ -505,9 +538,8 @@ class NorthStory:
             return True
         return False
 
-    # ---- 羊圈 ----
     def north_shouter(self):
-        """只有一个人在赶羊时，圈门交给他的伙伴，他喊一声就开关。"""
+        """With only one trainer herding, their partner works the gate and moves it on a call."""
         if QIU in self.flags:
             return None
         crew = self.north_crew(FIELD_MID, 330)
@@ -536,7 +568,9 @@ class NorthStory:
         return MAPS[WIND]['rows'][y][x] in PASSABLE
 
     def north_step_sheep(self, s, angle, length):
-        """往 angle 走一步；挡住了就往两边试，像真的羊一样贴着边绕。"""
+        """One step towards angle; when blocked try both sides, following the edge as real sheep
+        do.
+        """
         for turn in (0, .45, -.45, .9, -.9, 1.4, -1.4, 1.9, -1.9, 2.4, -2.4):
             ahead = step(s['pos'], angle+turn, 13)
             if self.north_grass(ahead):
@@ -549,7 +583,8 @@ class NorthStory:
         crew = self.north_crew(FIELD_MID, 420)
         if not crew:
             return
-        threats = [self.players[i]['pos'] for i in crew if dist(self.players[i]['pos'], GATE_POST) > QUIET]
+        threats = [self.players[i]['pos'] for i in crew
+                   if dist(self.players[i]['pos'], GATE_POST) > QUIET]
         inside = [s for s in self.n_sheep if self.north_penned(s['pos'])]
         leak = self.n_gate and self.now-self.n_gate_at > SLIP
         for s in self.n_sheep:
@@ -557,17 +592,19 @@ class NorthStory:
             here = s in inside or cell(s['pos']) in nm.PEN_GATE
             near = min(threats, key=lambda q: dist(q, s['pos']), default=None)
             if here and not s['slip']:
-                if cell(s['pos']) in nm.PEN_GATE or s['pos'][0] > PEN_MID[0]+30 and self.now-s['turn'] < 1.5:
-                    # 钻进来以后先往里走几步，别堵在门口。
+                if (cell(s['pos']) in nm.PEN_GATE or s['pos'][0] > PEN_MID[0]+30
+                    and self.now-s['turn'] < 1.5):
+                    # Walk a few steps in first, so that they do not block the gate.
                     self.north_step_sheep(s, toward(s['pos'], PEN_MID), 46*dt)
-                elif leak and s is min(inside, key=lambda q: dist(q['pos'], HATCH), default=None) and not any(
+                elif leak and s is min(inside, key=lambda q: dist(q['pos'], HATCH),
+                                       default=None) and not any(
                         q['slip'] for q in self.n_sheep):
                     s.update(slip=True, turn=self.now)
                 else:
                     self.north_graze(s, dt)
                 continue
             if s['slip']:
-                # 门开久了，圈里的羊慢悠悠地溜出来。
+                # The gate stood open too long, and the sheep inside wander out.
                 out = [HATCH[0]+64, HATCH[1]+8]
                 goal = out if s['pos'][0] > HATCH[0]-10 else HATCH
                 if not self.n_gate and s in inside or dist(s['pos'], out) < 14:
@@ -580,9 +617,10 @@ class NorthStory:
                 away = toward(near, s['pos'])
                 ax, ay = cos(away), sin(away)
                 door = dist(s['pos'], HATCH)
-                # 门开着的时候，离门越近越想往家里跑。
+                # While the gate is open, the closer they are, the more they want to go in.
                 pull = .3 if door > 150 else .9 if self.n_gate else .1
-                goal = HATCH if s['pos'][0] < HATCH[0]+30 or abs(s['pos'][1]-HATCH[1]) < 14 else [HATCH[0]+34, HATCH[1]]
+                goal = (HATCH if s['pos'][0] < HATCH[0]+30 or abs(s['pos'][1]-HATCH[1]) < 14
+                        else [HATCH[0]+34, HATCH[1]])
                 to = toward(s['pos'], goal)
                 angle = atan2(ay+sin(to)*pull, ax+cos(to)*pull)
                 self.north_step_sheep(s, angle, (78 if far < 50 else 60)*dt)
@@ -592,7 +630,7 @@ class NorthStory:
             else:
                 self.north_graze(s, dt)
         if not self.n_gate:
-            # 门关上的时候正好钻在门洞里的，算进了圈。
+            # Sheep in the gateway when it closes count as inside.
             for s in self.n_sheep:
                 if cell(s['pos']) in nm.PEN_GATE:
                     s.update(pos=[HATCH[0]-22, HATCH[1]], slip=False, turn=self.now)
@@ -601,7 +639,8 @@ class NorthStory:
 
     def north_graze(self, s, dt):
         if s['aim'] is None or self.now > s['aim'][2]:
-            goal = [s['pos'][0]+self.n_rng.uniform(-50, 50), s['pos'][1]+self.n_rng.uniform(-40, 40)]
+            goal = [s['pos'][0]+self.n_rng.uniform(-50, 50),
+                    s['pos'][1]+self.n_rng.uniform(-40, 40)]
             s['aim'] = [*goal, self.now+self.n_rng.uniform(1.5, 4)]
         if dist(s['pos'], s['aim'][:2]) > 8 and self.n_rng.random() < .97:
             angle = toward(s['pos'], s['aim'])
@@ -609,7 +648,7 @@ class NorthStory:
                 self.north_step_sheep(s, angle, 13*dt)
 
     def north_give(self, key, at, reach):
-        """一户人家的事办完了：材料到手，在场的人听主人说两句。"""
+        """A household is done: take the material, and those present hear the owner."""
         if key in self.flags:
             return
         self.flags[key] = LOGS[key]
@@ -620,7 +659,6 @@ class NorthStory:
             else:
                 self.notice(i, LOGS[key])
 
-    # ---- 可可多拉 ----
     def north_dash(self):
         a = self.n_aron
         a.update(mode='dash', nook=(a['nook']+1) % len(NOOKS), t=self.now)
@@ -637,11 +675,12 @@ class NorthStory:
         a['moving'] = False
 
         def go(dest, speed):
-            """往 dest 走；岩石堆里窄，走不过去的地方就从石头缝里钻过去。"""
+            """Move towards dest; among the rocks it slips through gaps where nothing else fits."""
             gap = dist(a['pos'], dest)
             length = min(gap, speed*dt)
             angle = toward(a['pos'], dest)
-            a.update(pos=step(a['pos'], angle, length), face=face(cos(angle), sin(angle)), moving=True)
+            a.update(pos=step(a['pos'], angle, length), face=face(cos(angle), sin(angle)),
+                     moving=True)
             return gap <= length+1
 
         mode = a['mode']
@@ -678,7 +717,7 @@ class NorthStory:
                 self.notice(i, '钉子齐了！可可多拉摇摇摆摆地跟了上来，带它去见铁叔吧。')
 
     def north_burp(self):
-        """打一个嗝，掉一颗钉子：落在铁锅周围走得到的地方。"""
+        """Burp up one nail, which lands on reachable ground around the iron pot."""
         n = len(self.n_loot)+self.n_got
         for k in range(12):
             at = step(self.n_pot, n*2.4+k*.9, 34+(n*13+k*7) % 34)
@@ -690,18 +729,17 @@ class NorthStory:
         self.north_pop('burp', self.n_aron['pos'])
 
     def north_follow(self):
-        """钉子齐了以后可可多拉跟着谁。"""
+        """Whom Aron follows once all nails are collected."""
         if self.north_trail() != 6:
             return None
         crew = self.north_crew()
         return crew[0] if crew else None
 
-    # ---- 毽子草 ----
     def north_wind(self):
         return wind_at(self.now, self.north_past('soup'))
 
     def north_shielded(self, pos, dx, dy, people):
-        """有人站在上风处替它挡着。"""
+        """Whether someone stands on the windward side and shields it."""
         for q in people:
             u, v = q[0]-pos[0], q[1]-pos[1]
             ahead = -(u*dx+v*dy)
@@ -746,11 +784,14 @@ class NorthStory:
                         t['held'] = True
                         continue
                     if mode != 'blown' and t.get('held') and since > .5:
-                        continue      # 顶住了大半阵，后面就不再计较站得准不准
+                        # most of the gust was already blocked, so the exact position no longer
+                        # matters
+                        continue
                     t['mode'] = 'blown'
                     drift(t, BLOW*(.5 if helped else 1)*dt/(WIND_EASE-WIND_GUST), dx, dy)
             elif phase == 'calm' and mode in ('cling', 'blown'):
-                # 有随行的伙伴追着，吹得不远，还会自己蹦回来；两个人时要再去领一次。
+                # The lead partner runs after it, so it is not blown far and hops back; with two
+                # players someone has to fetch it again.
                 back = mode == 'cling' or helped
                 if mode == 'cling' and t.get('held'):
                     self.north_pop('heart', t['pos'])
@@ -759,7 +800,8 @@ class NorthStory:
                 lead = self.players[seat]['pos']
                 gap = dist(lead, t['pos'])
                 if gap > 26:
-                    dest = step(t['pos'], toward(t['pos'], lead), min(gap-24, (108 if gap > 70 else 84)*dt))
+                    dest = step(t['pos'], toward(t['pos'], lead),
+                                min(gap-24, (108 if gap > 70 else 84)*dt))
                     t['pos'] = dest if gap < 260 else list(lead)
                 if dist(t['pos'], TEA) < 60 or dist(t['pos'], center(28, 32)) < 60:
                     self.flags[HOME] = ''.join(sorted(self.flags.get(HOME, '')+str(n)))
@@ -772,22 +814,23 @@ class NorthStory:
         if len(self.north_homed()) == 3 and self.now-max(t['t'] for t in self.n_tufts) > 3.2:
             self.north_give(NUAN, center(26, 32), 420)
 
-    # ---- 搭桥 ----
     def north_side(self, i):
-        """这个人在桥的哪一头：0 南，1 北，都不在就是 None。"""
+        """Which end of the bridge this trainer is at: 0 south, 1 north, None neither."""
         pos = self.players[i]['pos']
         if self.players[i]['region'] != WIND:
             return None
-        return 0 if dist(pos, SOUTH) < 130 and pos[1] > SOUTH[1]-14 else 1 if dist(pos, NORTH) < 130 and pos[1] < NORTH[1]+14 \
-            else None
+        return (0 if dist(pos, SOUTH) < 130 and pos[1] > SOUTH[1]-14 else 1
+                if dist(pos, NORTH) < 130 and pos[1] < NORTH[1]+14 else None)
 
     def north_hands(self):
-        """桥两头各由谁来：座位列表，空的一头由谁补（怪力守南边，随行的伙伴跑去对岸）。"""
+        """Who works at each end: a list of seats, and who fills an empty end (Machamp in the
+        south, the lead partner across in the north).
+        """
         crew = self.north_crew()
         return [[i for i in crew if self.north_side(i) == n] for n in (0, 1)]
 
     def north_ready(self):
-        """两头都有人（或有伙伴）了，可以接着搭。"""
+        """Whether both ends are staffed, so that building can go on."""
         south, north = self.north_hands()
         return bool(north or south and (len(self.north_crew()) < 2 or self.n_send))
 
@@ -802,7 +845,8 @@ class NorthStory:
             if side == 0 and r['mode'] == 'ready':
                 mark = self.north_mark()
                 r.update(good=r['miss'] >= 2 or .28 <= mark <= .72, mode='fly', t=self.now)
-            elif side == 1 and r['mode'] in ('fly', 'catch') and r['good'] and self.now-r['t'] > .35:
+            elif (side == 1 and r['mode'] in ('fly', 'catch') and r['good']
+                  and self.now-r['t'] > .35):
                 self.north_caught()
         elif at == 'beam':
             self.n_beam['tilt'] += .38 if side else -.38
@@ -811,7 +855,7 @@ class NorthStory:
             self.north_hammer(side)
 
     def north_mark(self):
-        """抛绳的力道条：0–1 来回摆，中间一段最好。"""
+        """Strength of the throw: swings between 0 and 1, best in the middle."""
         t = (self.now-self.n_rope['t'])/1.5 % 2
         return t if t < 1 else 2-t
 
@@ -832,7 +876,8 @@ class NorthStory:
             n.update(done=n['done']+1, t=self.now)
             self.north_pop('clang', NORTH if side else SOUTH)
         elif self.now-n['bonk'] > .8:
-            # 抢了对方那一锤：敲到怪力手指上，它甩甩手，不碍事。
+            # Took the other one's turn: the hammer hits Machamp's finger. It shakes its hand and
+            # nothing else happens.
             n['bonk'] = self.now
             self.north_pop('bonk', NORTH if side else SOUTH)
 
@@ -846,13 +891,15 @@ class NorthStory:
         if at == 'rope':
             r, t = self.n_rope, self.now-self.n_rope['t']
             if r['mode'] == 'ready' and not south and t > 1.8:
-                r.update(good=True, mode='fly', t=self.now)       # 南边没人时怪力来抛
+                # nobody is in the south, so Machamp throws
+                r.update(good=True, mode='fly', t=self.now)
             elif r['mode'] == 'fly' and t > 1:
                 r.update(mode='catch' if r['good'] else 'back', t=self.now)
                 if not r['good']:
                     r['miss'] += 1
                     self.north_pop('plop', center(32, 11))
-            elif r['mode'] == 'catch' and (not north and t > .3 or north and r['miss'] >= 2 and t > 1):
+            elif (r['mode'] == 'catch'
+                  and (not north and t > .3 or north and r['miss'] >= 2 and t > 1)):
                 self.north_caught()
             elif r['mode'] == 'catch' and t > 1.5:
                 r.update(mode='back', t=self.now, miss=r['miss']+1)
@@ -863,12 +910,14 @@ class NorthStory:
             b = self.n_beam
             age = self.now-b['t']
             b['tilt'] += (.5*sin(age*1.3)+.35*sin(age*2.9+1))*dt*1.5
-            if self.now-b['help'] > .7 and (not north and b['tilt'] < -.3 or not south and b['tilt'] > .3):
+            if (self.now-b['help'] > .7
+                and (not north and b['tilt'] < -.3 or not south and b['tilt'] > .3)):
                 b['help'] = self.now
                 b['tilt'] += -.3 if b['tilt'] > 0 else .3
                 self.north_pop('push', NORTH if not north else SOUTH)
             b['tilt'] = max(-1, min(1, b['tilt']))
-            b['grow'] += dt/(6.5 if abs(b['tilt']) < .5 else 26)  # 歪着也在往前挪，只是慢，不会卡住
+            # a tilted beam still moves, only slowly, so it never gets stuck
+            b['grow'] += dt/(6.5 if abs(b['tilt']) < .5 else 26)
             if b['grow'] >= 1:
                 self.n_nail = dict(done=0, t=self.now, bonk=0)
                 self.north_go('nail')
@@ -878,7 +927,8 @@ class NorthStory:
         else:
             n = self.n_nail
             turn = n['done'] % 2
-            # 没人的一头由伙伴来敲；有人的一头等久了，怪力替他敲一下，免得卡住。
+            # The partner hammers at an empty end; at a staffed end Machamp helps after a while,
+            # so nobody gets stuck.
             wait = .6 if not (south, north)[turn] else 6
             if self.now-n['t'] > wait:
                 self.north_hammer(turn)
@@ -888,7 +938,9 @@ class NorthStory:
                 self.north_record(LOGS['nail'])
 
     def tick_north_walk(self, dt):
-        """木伯过桥。有人看着才演，走开了就从头来，不会错过。"""
+        """Mubo crosses the bridge. It only plays while someone watches and restarts otherwise, so
+        nobody misses it.
+        """
         if self.north_step() != 'walk':
             return
         crew = self.north_crew(center(*nm.SOUTH), NEARBY)
@@ -909,9 +961,8 @@ class NorthStory:
         for i in self.north_seats():
             self.notice(i, '桥通了，去赤岩谷的山脊石桥也能走了。暖婆婆的茶棚里煮好了热汤，去坐坐吧。')
 
-    # ---- 对战 ----
     def north_site(self, site):
-        """盔甲鸟每赢一次就放松一点，多试几次总能过去。"""
+        """Skarmory eases off with every loss, so repeated attempts get through."""
         if site.get('id') != BIRD or not self.n_losses:
             return site
         return dict(site, power=max(FLOOR, round(POWER*EASE**self.n_losses, 2)))
@@ -939,7 +990,6 @@ class NorthStory:
                 else:
                     self.notice(i, LOGS[BIRD])
 
-    # ---- 对话 ----
     def north_panel(self, i, key, ticket):
         from field.journey import SPOTS
         title, rows, buttons, form = SPOTS[key]['name'] if key in SPOTS else '北风山', (), [], ''
@@ -1007,7 +1057,8 @@ class NorthStory:
             else:
                 rows = (('秋嫂', '风把栅栏吹倒了，三只羊都跑进了雪地里。'),
                         ('秋嫂', '人一走近，它们就往反方向跑。你在后头赶，'
-                         + ('让%s守着圈门开关。' % (FORMS[self.players[i]['lead']] if len(self.north_crew()) < 2 else mate))),
+                         + ('让%s守着圈门开关。' % (FORMS[self.players[i]['lead']]
+                                            if len(self.north_crew()) < 2 else mate))),
                         ('秋嫂', '门别开太久，里头的会溜出来。'))
         elif key == TIE:
             if TIE in self.flags:
@@ -1029,8 +1080,7 @@ class NorthStory:
                         (('暖婆婆', '今天的汤里有你们爱吃的。坐，坐。'),))
             else:
                 left = 3-len(self.north_homed())
-                rows = (('暖婆婆', '横梁拆给你们没问题。可我那%s毽子草给风吹到西边坡上去了。' % ('几只' if left == 3 else '%d只' % left)),
-                        ('暖婆婆', '雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。'))
+                rows = (('暖婆婆', '横梁拆给你们没问题。可我那%s毽子草给风吹到西边坡上去了。' % ('几只' if left == 3 else '%d只' % left)), ('暖婆婆', '雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。'))
         elif key == MACHAMP:
             form = 'machamp'
             if at == 'gather':
@@ -1055,7 +1105,8 @@ class NorthStory:
                 buttons.append(['pat', '拍拍它的胳膊'])
                 if MACHAMP not in self.busy_sites:
                     buttons.append(['fight', '比比力气'])
-                    buttons.append(['coop', '两个人一起上' if not (self.solo or self.offline[1-i]) else '和同伴一起上'])
+                    buttons.append(['coop', '两个人一起上' if not (self.solo or self.offline[1-i])
+                                    else '和同伴一起上'])
                     buttons.append(['join', '邀请它一起走'])
         elif key == BIRD:
             form = 'skarmory'
@@ -1065,7 +1116,8 @@ class NorthStory:
                 rows = (('旁白', '盔甲鸟踩着绳头，张开翅膀，不让人靠近。'),)
                 if self.n_losses:
                     rows += (('旁白', '它也喘着气，翅膀垂下来了一点。'),)
-                buttons = [['fight', '自己上'], ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上']]
+                buttons = [['fight', '自己上'],
+                           ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上']]
                 if len(self.kept(i)) > 1 and self.party[i] != self.suggested(i, key):
                     buttons.append(['recommend', '推荐编队'])
         elif key == NEST:
@@ -1074,8 +1126,10 @@ class NorthStory:
         elif key == CARVE:
             title, rows = '桥柱上的灯塔', (('旁白', CARVING),)
         elif key == SNOW:
-            rows = (('旁白', '一排雪人，一共%d个。%s' % (self.north_snowmen(), '最边上两个，戴着你们俩的头发和帽子。' if done and days else
-                                             '每一个都朝着山谷对面。' if not done else '最大的那个，围着木伯的围巾。')),)
+            rows = (('旁白', '一排雪人，一共%d个。%s' % (self.north_snowmen(),
+                                              '最边上两个，戴着你们俩的头发和帽子。' if done and days
+                                              else '每一个都朝着山谷对面。' if not done
+                                              else '最大的那个，围着木伯的围巾。')),)
         elif key == SHEEP:
             form, rows = 'mareep', (('旁白', '三只咩利羊挤到栅栏边，把脑袋往你手底下拱。'),)
             buttons.append(['pet', '摸摸它'])
@@ -1095,7 +1149,7 @@ class NorthStory:
                                      buttons=buttons, form=form, level=0))
 
     def north_pair(self):
-        """两个人都在线，去留要一起定。"""
+        """With both online, they decide together whether Machamp comes along."""
         return not self.solo and not any(self.offline)
 
     def north_owner(self):
@@ -1132,7 +1186,8 @@ class NorthStory:
         elif cmd == 'back' and key == TIE and self.north_trail() == 6:
             self.north_give(TIE, here, 420)
         elif cmd in ('begin', 'send') and key == MACHAMP:
-            if at == 'gather' and self.north_missing() or at not in ('gather', 'rope', 'beam', 'nail'):
+            if (at == 'gather' and self.north_missing()
+                or at not in ('gather', 'rope', 'beam', 'nail')):
                 return
             self.n_send = cmd == 'send'
             if at == 'gather':
@@ -1160,7 +1215,8 @@ class NorthStory:
         first = next(iter(self.n_votes), i)
         self.n_votes[i] = cmd
         if self.north_pair() and self.n_votes.get(1-i) != cmd:
-            self.notice(1-i, self.partner_name(1-i)+'想'+('带怪力一起走' if cmd == GO else '让怪力留下来')+'，去茶棚商量一下吧。')
+            self.notice(1-i, self.partner_name(1-i)+'想'+('带怪力一起走' if cmd == GO
+                                                         else '让怪力留下来')+'，去茶棚商量一下吧。')
             return self.notice(i, '等同伴也选一样的才算数，之前都可以改主意。')
         self.n_votes = {}
         self.flags[CHOICE] = cmd
@@ -1176,22 +1232,21 @@ class NorthStory:
                 self.notice(j, LOGS[cmd])
 
     def north_join(self, i, tell=True):
-        """怪力入队，全房间只有这一只。"""
+        """Machamp joins, only one for the whole room."""
         if self.shared_story_claimed(MACHAMP):
             return
         self.flags[CHOICE] = GO
         self.seen[i]['caught:'+MACHAMP] = True
-        self.add_mon(i, dict(member(ROOT['machamp'], MACHAMP_LEVEL, WIND), form='machamp', bond=MACHAMP),
-                     source='gift', rare=True)
+        self.add_mon(i, dict(member(ROOT['machamp'], MACHAMP_LEVEL, WIND), form='machamp',
+                             bond=MACHAMP), source='gift', rare=True)
         self.keep(i, 'north_scarf', '木伯的旧头巾', '系在怪力胳膊上。洗得发白了，还带着一点木屑的味道。')
         self.want_save = True
         if tell:
             self.north_record(LOGS[GO])
             self.north_tell(i, ENDING)
 
-    # ---- 路牌目标 ----
     def north_goal(self, i, home):
-        """人在北风山时，先指这里的下一步。"""
+        """On the north mountain, point at the next step here first."""
         at = self.north_step()
         if home != WIND or at == 'done' or MACHAMP in self.flags and at != 'soup':
             return None
@@ -1208,15 +1263,17 @@ class NorthStory:
             return TRAIL[n-1] if k == TIE and 1 <= n <= 4 else DEN if k == TIE and n == 5 else k
         return {'bird': BIRD, 'soup': SOUP}.get(at, MACHAMP)
 
-    # ---- 每帧 ----
     def tick_north(self, dt):
         crew = self.north_crew()
         if not crew:
-            if any(self.players[i]['region'] == WIND and not self.offline[i] for i in self.north_seats()):
-                return                # 人还在这儿，只是在对战或看结算：先停着，打完接着玩
+            if any(self.players[i]['region'] == WIND and not self.offline[i]
+                   for i in self.north_seats()):
+                # someone is still here, but in a battle or reading a result: pause and go on
+                # afterwards
+                return
             self.n_away += dt
             if self.n_away > 10:
-                self.n_away = -1e9    # 都走了：小游戏从头摆好，只做一次
+                self.n_away = -1e9  # everyone left: set the games up again, once
                 self.n_send = False
                 self.north_reset()
             return
@@ -1224,12 +1281,14 @@ class NorthStory:
         at = self.north_step()
         if at != 'done':
             for i in crew:
-                # 赶羊、护送、搭桥的时候，好斗的野生伙伴先不扑人；自己走过去照样能打。
+                # While herding, escorting or building, aggressive wild partners do not attack;
+                # players can still start battles.
                 self.grace[i] = max(self.grace[i], self.now+1)
         if at == 'gather':
             for i in crew:
                 pos = self.players[i]['pos']
-                if MEET not in self.seen[i] and dist(pos, center(32, 16)) < 150 and self.north_free(i):
+                if (MEET not in self.seen[i] and dist(pos, center(32, 16)) < 150
+                    and self.north_free(i)):
                     self.seen[i][MEET] = 1
                     if 'north_met' not in self.flags:
                         self.flags['north_met'] = 1
@@ -1243,7 +1302,7 @@ class NorthStory:
         self.tick_north_walk(dt)
 
     def north_inspected(self, i, key):
-        """打开面板以后：见过谁，感叹号就不再冒。"""
+        """After a panel opened: whoever was met shows no exclamation mark any more."""
         if key in (QIU, NUAN) and key+'_met' not in self.flags:
             self.flags[key+'_met'] = 1
             self.want_save = True
@@ -1251,9 +1310,10 @@ class NorthStory:
             self.flags[FOUND] = 1
             self.want_save = True
 
-    # ---- 给客户端 ----
     def north_helper(self):
-        """补第二双手的伙伴在哪儿、在做什么：(座位, 形态, x, y, 动作)。"""
+        """Where the partner that lends a second pair of hands is and what it does: (seat, form,
+        x, y, action).
+        """
         shout = self.north_shouter()
         if shout is not None:
             return shout, center(19, 19), 'gate'
@@ -1268,22 +1328,26 @@ class NorthStory:
         at = self.north_step()
         phase, dx, dy, force, since = self.north_wind()
         out = dict(step=at, mats=[k for k in MATERIALS if k in self.flags], day=self.north_days(),
-                   snowmen=self.north_snowmen(), choice=self.flags.get(CHOICE) if at == 'done' else None,
-                   gone=at == 'done' and self.north_gone(), nest=self.north_past('beam'), met='north_met' in self.flags,
+                   snowmen=self.north_snowmen(), choice=self.flags.get(CHOICE) if at == 'done'
+                   else None, gone=at == 'done' and self.north_gone(), nest=self.north_past('beam'),
+                   met='north_met' in self.flags,
                    wind=[phase, round(dx, 3), round(dy, 3), force, round(since, 2)],
-                   trail=self.north_trail(), homed=sorted(self.north_homed()) if NUAN not in self.flags else [0, 1, 2],
-                   fx=[[n, k, x, y, round(self.now-t, 2)] for n, k, x, y, t in self.n_fx if self.now-t < 3])
+                   trail=self.north_trail(), homed=sorted(self.north_homed())
+                   if NUAN not in self.flags else [0, 1, 2],
+                   fx=[[n, k, x, y, round(self.now-t, 2)] for n, k, x, y, t in self.n_fx
+                       if self.now-t < 3])
         near = lambda at, reach: dist(self.players[i]['pos'], at) < reach
         if QIU not in self.flags and near(FIELD_MID, 620):
             out['sheep'] = [[round(s['pos'][0]), round(s['pos'][1]), s['face'], int(s['moving']),
                              int(self.north_penned(s['pos']))] for s in self.n_sheep]
             out['gate'] = self.n_gate
         if NUAN not in self.flags and near(SLOPE_MID, 760):
-            out['tufts'] = [[round(t['pos'][0]), round(t['pos'][1]), t['mode'], round(self.now-t['t'], 2)]
-                            for t in self.n_tufts]
+            out['tufts'] = [[round(t['pos'][0]), round(t['pos'][1]), t['mode'],
+                             round(self.now-t['t'], 2)] for t in self.n_tufts]
         if self.north_trail() == 5 and near(DEN_MID, 620):
             a = self.n_aron
-            out['aron'] = [round(a['pos'][0]), round(a['pos'][1]), a['mode'], a['face'], int(a['moving'])]
+            out['aron'] = [round(a['pos'][0]), round(a['pos'][1]), a['mode'], a['face'],
+                           int(a['moving'])]
             out['pot'] = self.n_pot and [round(v) for v in self.n_pot]
             out['nails'] = [[round(x), round(y), round(self.now-t, 2)] for x, y, t in self.n_loot]
             out['got'] = self.n_got
@@ -1292,16 +1356,18 @@ class NorthStory:
             out['side'] = self.north_side(i)
         if at == 'rope':
             r = self.n_rope
-            out['rope'] = [r['mode'], round(self.now-r['t'], 2), round(self.north_mark(), 2), int(r['good'])]
+            out['rope'] = [r['mode'], round(self.now-r['t'], 2), round(self.north_mark(), 2),
+                           int(r['good'])]
         elif at == 'beam':
             out['beam'] = [round(self.n_beam['tilt'], 2), round(min(1, self.n_beam['grow']), 2)]
         elif at == 'nail':
             out['studs'] = self.n_nail['done']
         elif at == 'walk':
             out['walk'] = round(self.n_walk, 2)
-        # 正在哪户人家玩：配乐换成俏皮的。
-        if QIU not in self.flags and near(FIELD_MID, 260) or NUAN not in self.flags and near(SLOPE_MID, 260) \
-                or TIE not in self.flags and self.north_trail() == 5 and near(DEN_MID, 220):
+        # Which household is playing: switch to lively music.
+        if (QIU not in self.flags and near(FIELD_MID, 260) or NUAN not in self.flags
+            and near(SLOPE_MID, 260) or TIE not in self.flags and self.north_trail() == 5
+            and near(DEN_MID, 220)):
             out['play'] = True
         helper = self.north_helper()
         if helper:

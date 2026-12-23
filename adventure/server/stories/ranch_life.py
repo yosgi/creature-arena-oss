@@ -1,17 +1,18 @@
-"""牧场的日常：三段可做可不做的小故事，三间小屋，四位住户。
-
-- 《十二团毛》：棉婆婆的毯子差三团羊毛，散在牧场的树篱和木桩上。织好后玩家决定盖在谁身上。
-- 《第十二只》：老牧羊犬大麦每天数羊，总差一只。老羊白糖搬去草药房养腿了，没人能跟它说明白。
-- 《南风信》：小豆给出海的爸爸写信，绑在风筝上飞丢了。找回来后，玩家决定放上天还是送去灯塔；第二天会有回音。
-三段互不依赖，也不挡主线（阿响和小卷，见 ranch_story.py）。没有反派，没有对战。
-进度整片世界共享（存在 flags 里，值都是字符串），谢礼两位玩家各一份，手记按人记录。
-地点登记和全部文案都在本文件；journey.FARM_STORY 里的地点由这里接管面板。
+"""Everyday life on the ranch: three small optional stories, three huts and their residents.
+- Granny Mian's blanket lacks three balls of wool, scattered over hedges and posts. The player
+decides who gets the finished blanket.
+- The old sheepdog Damai counts the sheep every day and always misses one, because old Baitang has
+moved to the herbalist to rest her leg.
+- Xiaodou's letter to her father at sea flew away with her kite. The player lets it fly or takes
+it to the lighthouse, and an answer comes the next day.
+They do not depend on each other or on the main story (stories/ranch.py). There are no villains
+and no battles. Progress is shared in flags as strings, each player gets the thanks, and the
+journal is per player. Panels of the places in journey.FARM_STORY are handled here.
 """
 from math import dist
 
 from field import journey
 from field.journey import SPOTS, spot
-from stories.ranch import FRAUD
 from world.regions import Z, center
 
 RANCH = Z('ranch')
@@ -23,14 +24,16 @@ WEAVER, SHEPHERD, DAIRYMAID, KITE_KID = 'farm_weaver', 'farm_shepherd', 'farm_da
 DOG, EWE, KITE, BOARD = 'farm_dog', 'farm_ewe', 'farm_kite', 'farm_board'
 WOOL = ('farm_wool0', 'farm_wool1', 'farm_wool2')
 SCENERY = ('farm_well', 'farm_hay', 'farm_trough', 'farm_scarecrow')
-# 进度：毯子盖给了谁、老杜讲过缘由、铃绳到手、大麦数齐了、信怎么寄（方式:第几天）、听过回音。
+# Progress: who got the blanket, the shepherd's story, the bell rope, the full count, how the
+# letter was sent ("way:day"), and the answer.
 BLANKET, HEARD, ROPE, COUNTED = 'farm_blanket', 'farm_heard', 'farm_rope', 'farm_counted'
 LETTER, REPLY = 'farm_letter', 'farm_reply'
-# 大麦数齐以后，搬到白糖旁边趴着。
+# With all sheep counted, Damai moves next to Baitang.
 DOG_HOME = (45, 31)
 
-# 住户的样子：[外观, 衣服]。
-LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'), KITE_KID: (5, 'fisher')}
+# Looks of the residents: [look, outfit].
+LOOKS = {WEAVER: (7, 'purple_dress'), SHEPHERD: (0, 'explorer'), DAIRYMAID: (3, 'baker'),
+         KITE_KID: (5, 'fisher')}
 
 spot(WEAVER, SHED, 3, 5, '棉婆婆', 'story')
 spot(SHEPHERD, KENNEL, 3, 5, '老杜', 'story')
@@ -69,7 +72,6 @@ def said(*rows):
 
 
 class RanchLife:
-    # ---- 状态 ----
     def farm_visible(self, key):
         if key in WOOL:
             return key not in self.flags and BLANKET not in self.flags
@@ -78,7 +80,7 @@ class RanchLife:
         return True
 
     def farm_letter(self):
-        """信怎么寄的、哪一天寄的；还没寄是 (None, 0)。"""
+        """How and on which day the letter was sent, or (None, 0)."""
         how, _, day = str(self.flags.get(LETTER, '')).partition(':')
         return (how, int(day)) if how and day.isdigit() else (None, 0)
 
@@ -87,13 +89,15 @@ class RanchLife:
         return bool(how) and self.life.day(self.now) > day
 
     def farm_calling(self, key):
-        """头上跳感叹号：有一件新的事等着跟他说。"""
+        """Whether to show an exclamation mark: something new to tell."""
         if key == KITE_KID:
             if LETTER in self.flags:
                 return self.farm_replied() and REPLY not in self.flags
             return KITE in self.flags or not any(KITE_KID in s for s in self.seen)
         if key == WEAVER:
-            return BLANKET not in self.flags and (all(k in self.flags for k in WOOL) or not any(WEAVER in s for s in self.seen))
+            return (BLANKET not in self.flags
+                    and (all(k in self.flags for k in WOOL)
+                         or not any(WEAVER in s for s in self.seen)))
         if key == SHEPHERD:
             return HEARD not in self.flags
         if key == DOG:
@@ -101,7 +105,9 @@ class RanchLife:
         return False
 
     def farm_point(self, point):
-        """给客户端的地点：人物的样子、位置和画图要用的进度。"""
+        """A place for the client: look and position of a person, and the progress needed for
+        drawing.
+        """
         k = point['id']
         if k in LOOKS:
             look, outfit = LOOKS[k]
@@ -125,13 +131,12 @@ class RanchLife:
         self.want_save = True
 
     def farm_gift(self, who, *items):
-        """谢礼两位玩家各一份；背包放不下的换成金币（stow）。"""
+        """Each player gets the thanks; what does not fit into the bag becomes coins (stow)."""
         for seat in self.farm_seats():
             gift = '、'.join(self.stow(seat, item, qty) for item, qty in items)
             self.record(seat, f'{who}的谢礼：{gift}。')
             self.notice(seat, f'{who}的谢礼：{gift}')
 
-    # ---- 对白 ----
     def farm_panel(self, i, key, ticket):
         name = SPOTS[key]['name']
         buttons = []
@@ -158,7 +163,7 @@ class RanchLife:
             rows = self.farm_dairy()
         else:
             rows, buttons = self.farm_kid()
-        # 地点自带的名字（「数羊的大麦」）只用来认地方；面板里就叫大麦。
+        # The registered name of the place is descriptive; the panel uses the plain name.
         title = {DOG: '大麦', EWE: '白糖'}.get(key, name)
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
                                      buttons=buttons, form=SPOTS[key]['form'], level=0))
@@ -186,8 +191,8 @@ class RanchLife:
             return said(('棉婆婆', '三团都齐了！坐炉子边上去，暖暖脚，这边角几针就好。'),
                         ('旁白', '梭子来来回回，窗口的光挪了一小格。棉婆婆咬断线头，把毯子抖开。'),
                         ('棉婆婆', '好了。这里头一共十二团毛，全牧场的羊都有份。'),
-                        ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), \
-                [['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
+                        ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), [
+                            ['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
         if have:
             return said(('棉婆婆', f'收到{"一" if have == 1 else "两"}团了，还差{"两" if have == 1 else "一"}团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
@@ -216,8 +221,7 @@ class RanchLife:
             return said(('旁白', '大麦趴在白糖旁边，下巴搁在爪子上。'+extra),
                         ('旁白', '有羊从坡上走过去，它抬一下眼皮，点点头，又闭上了。')), []
         if ROPE in self.flags:
-            return said(('旁白', '大麦还坐在路口。你一走近，它的鼻子忽然动了动，盯住了你的口袋。')), \
-                [['give', '把铃绳给它闻闻']]
+            return said(('旁白', '大麦还坐在路口。你一走近，它的鼻子忽然动了动，盯住了你的口袋。')), [['give', '把铃绳给它闻闻']]
         return said(('旁白', '一只老卡蒂狗坐在路口，看着羊群往回走。每过去一只，它就点一下头。'),
                     ('旁白', '点到第十一下，它停住了，站起来朝路上望了望，又坐下。'),
                     ('B', '它在数羊。还差一只没回来。')), []
@@ -260,16 +264,14 @@ class RanchLife:
         if how == 'mail':
             return said(('小豆', '乔叔说晚班船会带上我的信。那爸爸明天就能看到啦！')), []
         if KITE in self.flags:
-            return said(('小豆', '我的风筝！你们在哪儿找到的？'),
-                        ('A', '东南边的树上。信也在，一个字都没湿。'),
-                        ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？')), \
-                [['fly', '接上长线，放得高高的'], ['mail', '把信交给灯塔的乔叔']]
+            return said(('小豆', '我的风筝！你们在哪儿找到的？'), ('A', '东南边的树上。信也在，一个字都没湿。'),
+                        ('小豆', '线太短了，它飞不到海上。你们说，怎么才能让爸爸看见呀？')), [
+                            ['fly', '接上长线，放得高高的'], ['mail', '把信交给灯塔的乔叔']]
         return said(('小豆', '你们看见一只蓝色的风筝没有？尾巴上绑着信的！'),
                     ('小豆', '昨天刮大风，线「啪」地断了，它往那边飞走了。'),
                     ('旁白', '小豆伸手指了指东南边。'),
                     ('B', '那边有几棵树。我们去看看，说不定挂在上头。')), []
 
-    # ---- 选择 ----
     def farm_resolve(self, i, key, cmd):
         s = self.nearest(i, key)
         if not s or dist(self.players[i]['pos'], center(s['x'], s['y'])) > 46:
@@ -280,7 +282,8 @@ class RanchLife:
             for seat in self.farm_seats():
                 self.notice(seat, f'收好一团羊毛，还差 {left} 团' if left else '三团羊毛都齐了，去羊毛棚找棉婆婆吧')
             self.farm_note('捡到一团羊毛。' if left else '三团羊毛都齐了，可以交给棉婆婆。')
-        elif key == WEAVER and cmd in ('lamb', 'ewe') and BLANKET not in self.flags and all(k in self.flags for k in WOOL):
+        elif (key == WEAVER and cmd in ('lamb', 'ewe') and BLANKET not in self.flags
+              and all(k in self.flags for k in WOOL)):
             self.flags[BLANKET] = cmd
             self.farm_note('棉婆婆织好了毯子，我们把它送给了'+('小卷。' if cmd == 'lamb' else '白糖。'))
             self.farm_gift('棉婆婆', ('snack', 2))
@@ -299,14 +302,15 @@ class RanchLife:
             self.flags[KITE] = '1'
             self.farm_note('在东南边的树上找到了小豆的风筝，信还绑在上面。')
             self.notice(i, '取下了小豆的风筝')
-        elif key == KITE_KID and cmd in ('fly', 'mail') and KITE in self.flags and LETTER not in self.flags:
+        elif (key == KITE_KID and cmd in ('fly', 'mail') and KITE in self.flags
+              and LETTER not in self.flags):
             self.flags[LETTER] = f'{cmd}:{self.life.day(self.now)}'
             self.farm_note('我们接上长线，把小豆的信放上了天。' if cmd == 'fly' else '我们托乔叔把小豆的信捎上了船。')
             self.farm_gift('小豆', ('bait', 3))
             self.tide_open(i, key)
 
     def farm_met(self, i, key):
-        """打开面板时顺带记下的进度。"""
+        """Progress recorded when a panel opens."""
         if key == SHEPHERD and HEARD not in self.flags:
             self.flags[HEARD] = '1'
             self.farm_note('老杜说，大麦在等老羊白糖。白糖在草药房旁边养腿。')
@@ -315,7 +319,7 @@ class RanchLife:
             self.farm_note('小豆收到爸爸的回音了。')
 
 
-# 手记里的人物卡片（写法见 people.py）。
+# Character cards (format in people.py).
 CARDS = {
     WEAVER: dict(name='棉婆婆', look=LOOKS[WEAVER], zone=RANCH, line='不剪。它们自己会蹭掉的。', moments=[
         (BLANKET, 'lamb', '用我们捡来的羊毛织好毯子，盖在了小卷身上。'),

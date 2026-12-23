@@ -36,11 +36,13 @@ def sleepy_lids(eye_parts, pal, drop=0.45):
     out = []
     for e in eye_parts:
         x, y, z = e.c
-        out.append(E((x, y + drop, z + 0.15), (e.r[0] * 1.25, e.r[1] * 0.55, e.r[2] * 1.1), pal, 'lid', mat='flat'))
+        out.append(E((x, y + drop, z + 0.15), (e.r[0] * 1.25, e.r[1] * 0.55, e.r[2] * 1.1), pal,
+                     'lid', mat='flat'))
     return out
 
 
 # ---------------------------------------------------------------- 苔背龟 / 苔丘龟
+
 
 def mossback(p):
     """苔背龟：圆顶龟壳上长满苔藓和小蕨，趴着不动时就是一块长苔的石头。"""
@@ -63,7 +65,8 @@ def mossback(p):
     ]
     # 壳上的苔丛：在壳面上按经纬撒开，两种绿交错，各自一组好有内轮廓
     tufts = ((0, 80, 2.4), (40, 55, 2.0), (-45, 52, 2.1), (150, 50, 2.0), (-150, 55, 1.9),
-             (95, 30, 1.7), (-95, 32, 1.7), (0, 40, 1.8), (180, 30, 1.7), (60, 20, 1.4), (-60, 18, 1.4))
+             (95, 30, 1.7), (-95, 32, 1.7), (0, 40, 1.8), (180, 30, 1.7), (60, 20, 1.4),
+             (-60, 18, 1.4))
     for k, (az, el, s) in enumerate(tufts):
         x, y, z = surf(shell_c, shell_r, az, el, -0.06)
         parts.append(E((x, y, z), (s, s * 0.62, s), ('moss', 'moss2')[k % 2], 'moss%d' % k))
@@ -100,11 +103,14 @@ def mossmound(p):
     for leg in [q for q in parts if q.group == 'leg']:
         parts.append(E((leg.c[0], leg.c[1] - 2.2, leg.c[2] + 1.6), (1.8, 0.7, 0.9), 'nail', 'nail'))
     # 嵌在土坡侧面的几块石头
-    for k, (az, el, r) in enumerate(((70, 8, (2.0, 1.5, 1.8)), (-75, 15, (1.7, 1.3, 1.6)), (160, 15, (2.2, 1.6, 1.9)),
-                                     (-150, 5, (1.6, 1.3, 1.5)), (20, 5, (1.5, 1.1, 1.3)))):
-        parts.append(E(surf(shell_c, shell_r, az, el, -0.04), r, ('stone', 'stone2')[k % 2], 'stone%d' % k))
+    for k, (az, el, r) in enumerate(((70, 8, (2.0, 1.5, 1.8)), (-75, 15, (1.7, 1.3, 1.6)),
+                                     (160, 15, (2.2, 1.6, 1.9)), (-150, 5, (1.6, 1.3, 1.5)),
+                                     (20, 5, (1.5, 1.1, 1.3)))):
+        parts.append(E(surf(shell_c, shell_r, az, el, -0.04), r, ('stone', 'stone2')[k % 2],
+                       'stone%d' % k))
     # 草丘上的草丛
-    for k, (az, el) in enumerate(((30, 50), (-40, 45), (110, 40), (-120, 38), (180, 45), (0, 30), (75, 25), (-80, 28))):
+    for k, (az, el) in enumerate(((30, 50), (-40, 45), (110, 40), (-120, 38), (180, 45), (0, 30),
+                                  (75, 25), (-80, 28))):
         x, y, z = surf((0, 10.6, -0.8), (8.3, 5.3, 9.6), az, el, -0.04)
         parts.append(E((x, y, z), (1.9, 1.1, 1.9), ('grass2', 'moss')[k % 2], 'tuft%d' % k))
     # 小树苗：细干 + 三团叶冠，跟着摇
@@ -118,12 +124,13 @@ def mossmound(p):
     parts += tree
     # 一丛蕨
     for j, spin in enumerate((-55, -15, 25, 65)):
-        parts.append(E((-3.6 + 0.8 * math.sin(math.radians(spin)), 16.0, 2.0), (0.6, 2.0, 0.4), 'fern', 'fern',
-                       rot=(10, spin, spin * 0.5 + 4 * p.sway)))
+        parts.append(E((-3.6 + 0.8 * math.sin(math.radians(spin)), 16.0, 2.0), (0.6, 2.0, 0.4),
+                       'fern', 'fern', rot=(10, spin, spin * 0.5 + 4 * p.sway)))
     return parts
 
 
 # ---------------------------------------------------------------- 沙铲鼹 / 掘砂鼹
+
 
 def _mole(p, big=False):
     body_c, body_r = (0, 4.8, -0.8), (4.6, 4.2, 5.6)
@@ -141,7 +148,8 @@ def _mole(p, big=False):
     parts.append(E((0, 4.6, nz), (0.9, 0.8, 0.6), 'pink', 'nose'))
     for k in range(6):
         a = 2 * math.pi * k / 6 + math.pi / 6
-        parts.append(E((1.05 * math.cos(a), 4.6 + 1.0 * math.sin(a), nz - 0.25), (0.55, 0.55, 0.45), 'pink2', 'nose'))
+        parts.append(E((1.05 * math.cos(a), 4.6 + 1.0 * math.sin(a), nz - 0.25), (0.55, 0.55, 0.45),
+                       'pink2', 'nose'))
     # 铲子前爪：扁平的宽掌 + 三根爪尖，左右交替往前刨
     for sx, phase in ((1, 1), (-1, -1)):
         sw = p.swing * phase
@@ -150,21 +158,28 @@ def _mole(p, big=False):
         paw = [E((sx * 4.4, y + 1.6, z - 1.4), (1.4, 1.8, 1.4), 'fur', 'arm'),
                E((sx * 4.8, y + 0.6, z), (2.9, 0.8, 2.8), 'paw', 'paw', rot=(-40, 0, -sx * 30))]
         for dx in (-1.6, 0, 1.6):
-            paw.append(E((sx * 4.8 + dx * 0.9, y - 0.5 - abs(dx) * 0.25, z + 2.4), (0.6, 0.5, 1.0), 'claw', 'claw', rot=(-30, 0, 0)))
+            paw.append(E((sx * 4.8 + dx * 0.9, y - 0.5 - abs(dx) * 0.25, z + 2.4), (0.6, 0.5, 1.0),
+                         'claw', 'claw', rot=(-30, 0, 0)))
         if big:
             # 掘砂鼹：掌缘包一圈石刃
-            paw.append(E((sx * 4.8, y - 0.2, z + 1.4), (3.1, 0.6, 1.8), 'stone', 'edge', rot=(-40, 0, -sx * 30)))
+            paw.append(E((sx * 4.8, y - 0.2, z + 1.4), (3.1, 0.6, 1.8), 'stone', 'edge',
+                         rot=(-40, 0, -sx * 30)))
         parts += paw
-        parts.append(E((sx * 2.8, 1.3 + max(0, -sw) * p.lift, -4.4 - sw), (1.2, 1.2, 1.5), 'paw', 'leg'))
+        parts.append(E((sx * 2.8, 1.3 + max(0, -sw) * p.lift, -4.4 - sw), (1.2, 1.2, 1.5), 'paw',
+                       'leg'))
     if big:
         # 背上一块砂岩甲 + 头顶砂岩盔，带深色的层理条纹
-        for k, (az, el, r, rot) in enumerate(((180, 60, (4.0, 1.6, 3.4), (20, 0, 0)), (0, 70, (3.6, 1.5, 3.0), (-5, 0, 0)),
-                                              (90, 35, (1.6, 2.4, 3.6), (0, 0, -40)), (-90, 35, (1.6, 2.4, 3.6), (0, 0, 40)))):
-            parts.append(E(surf(body_c, body_r, az, el, 0.02), r, 'sandstone', 'plate%d' % k, rot=rot))
+        for k, (az, el, r, rot) in enumerate(((180, 60, (4.0, 1.6, 3.4), (20, 0, 0)),
+                                              (0, 70, (3.6, 1.5, 3.0), (-5, 0, 0)),
+                                              (90, 35, (1.6, 2.4, 3.6), (0, 0, -40)),
+                                              (-90, 35, (1.6, 2.4, 3.6), (0, 0, 40)))):
+            parts.append(E(surf(body_c, body_r, az, el, 0.02), r, 'sandstone', 'plate%d' % k,
+                           rot=rot))
         parts.append(E((0, 7.8, 3.6), (3.2, 1.4, 2.8), 'sandstone', 'helm', rot=(-10, 0, 0)))
         parts.append(E((0, 8.4, 4.4), (0.6, 0.8, 1.4), 'stone', 'helm', rot=(-20, 0, 0)))
         for y, z, w in ((8.6, -1.2, 3.3), (7.6, -3.4, 3.4)):
-            parts.append(E((0, y, z), (w, 0.3, 0.5), 'stonedark', 'band', mat='flat', rot=(-15 if z > -2 else 25, 0, 0)))
+            parts.append(E((0, y, z), (w, 0.3, 0.5), 'stonedark', 'band', mat='flat',
+                           rot=(-15 if z > -2 else 25, 0, 0)))
         transform(parts, scale=(1.32, 1.32, 1.32))
     else:
         transform(parts, scale=(1.12, 1.12, 1.12))
@@ -182,6 +197,7 @@ def dunedelver(p):
 
 
 # ---------------------------------------------------------------- 陶俑兵 / 陶俑将
+
 
 def _cracks(parts, spots, pal, mat='flat'):
     for k, (x, y, z, ln, ang) in enumerate(spots):
@@ -219,7 +235,8 @@ def terracot(p):
                E((sx * 5.1, 7.2, 0.9), (1.1, 1.0, 1.1), 'clay2', 'arm')]
         transform(arm, R=euler(-20 * sw, 0, 0), pivot=(sx * 5.0, 12.4, 0.4))
         parts += arm
-    _cracks(parts, ((-1.6, 10.6, 3.2, 1.3, 25), (2.0, 8.6, 3.2, 1.0, -30), (-2.0, 17.2, 3.0, 0.8, 10)), 'crack')
+    _cracks(parts, ((-1.6, 10.6, 3.2, 1.3, 25), (2.0, 8.6, 3.2, 1.0, -30),
+                    (-2.0, 17.2, 3.0, 0.8, 10)), 'crack')
     transform(parts, scale=(1.12, 1.12, 1.12))
     return parts
 
@@ -247,7 +264,8 @@ def terrarch(p):
         E((0, 23.8, -3.4), (0.7, 1.2, 1.2), 'tassel', 'tassel', rot=(60, 0, 0)),
         # 双肩铜甲
         *mirror_pair(5.0, (14.8, 0.0), (2.4, 1.4, 2.6), 'bronze', 'pauldron', rot=(0, 0, -25)),
-        *biped_legs(2.3, 3.0, 0.0, (1.9, 3.0, 2.0), 'clay2', p, stride=0.7, foot=(0.8, 0.6, (1.9, 0.8, 2.3))),
+        *biped_legs(2.3, 3.0, 0.0, (1.9, 3.0, 2.0), 'clay2', p, stride=0.7,
+                    foot=(0.8, 0.6, (1.9, 0.8, 2.3))),
     ]
     blink = max(0.3, p.blink)
     parts += mirror_pair(1.35, (19.1, 3.6), (1.25, 0.75, 0.35), 'socket', 'socket', mat='flat')
@@ -265,21 +283,25 @@ def terrarch(p):
              E((6.0, 22.6, 2.8), (0.9, 0.45, 0.9), 'tassel', 'blade')]
     transform(right, R=euler(10 * arm_sw, 0, 0), pivot=(5.8, 14.4, 0.6))
     parts += left + right
-    _cracks(parts, ((-2.0, 7.4, 3.4, 1.4, 25), (2.4, 6.8, 3.4, 1.1, -30), (-2.2, 19.6, 3.2, 0.8, 10),
-                    (1.8, 17.8, 2.4, 0.7, -20)), 'glowcrack', mat='glow')
+    _cracks(parts, ((-2.0, 7.4, 3.4, 1.4, 25), (2.4, 6.8, 3.4, 1.1, -30),
+                    (-2.2, 19.6, 3.2, 0.8, 10), (1.8, 17.8, 2.4, 0.7, -20)), 'glowcrack',
+            mat='glow')
     transform(parts, scale=(1.06, 1.06, 1.06))
     return parts
 
 
 # ---------------------------------------------------------------- 碑文蛇 / 碑王蛇
 
+
 def _glyph_marks(parts, c, r, k, pal_carve, pal_glow):
     """在一节身体顶上刻一道横向刻痕；每隔三节换成发光的青色符纹。"""
     glow = k % 3 == 1
-    parts.append(E((c[0], c[1] + r[1] * 0.86, c[2]), (r[0] * 0.62, 0.32, 0.38 if not glow else 0.55),
-                   pal_glow if glow else pal_carve, 'glyph', mat='glow' if glow else 'flat'))
+    parts.append(E((c[0], c[1] + r[1] * 0.86, c[2]),
+                   (r[0] * 0.62, 0.32, 0.38 if not glow else 0.55), pal_glow if glow else pal_carve,
+                   'glyph', mat='glow' if glow else 'flat'))
     if not glow:
-        parts.append(E((c[0], c[1] + r[1] * 0.80, c[2] - r[2] * 0.45), (0.3, 0.3, 0.3), pal_carve, 'glyph', mat='flat'))
+        parts.append(E((c[0], c[1] + r[1] * 0.80, c[2] - r[2] * 0.45), (0.3, 0.3, 0.3), pal_carve,
+                       'glyph', mat='flat'))
 
 
 def glyphsnake(p):
@@ -306,8 +328,10 @@ def glyphsnake(p):
         # 扁冠：头后一片向两侧张开的薄片，正面刻着符纹
         E((sway, 8.8, 5.0), (4.2, 3.2, 0.8), 'scale2', 'hood', rot=(-12, 0, 0)),
         E((sway, 8.7, 5.6), (3.1, 2.4, 0.3), 'hoodin', 'hood', rot=(-12, 0, 0), mat='flat'),
-        *mirror_pair(2.0, (8.8, 5.9), (0.4, 1.4, 0.2), 'carve', 'hood', mat='flat', rot=(-12, 0, 0)),
-        *mirror_pair(3.2, (9.0, 5.5), (0.35, 0.8, 0.2), 'teal', 'hood', mat='glow', rot=(-12, 0, 0)),
+        *mirror_pair(2.0, (8.8, 5.9), (0.4, 1.4, 0.2), 'carve', 'hood', mat='flat',
+                     rot=(-12, 0, 0)),
+        *mirror_pair(3.2, (9.0, 5.5), (0.35, 0.8, 0.2), 'teal', 'hood', mat='glow',
+                     rot=(-12, 0, 0)),
         E(head_c, head_r, 'scale', 'head'),
         E((sway, 8.7, 8.4), (1.3, 0.8, 1.2), 'scale', 'head'),
         *eyes_on(head_c, head_r, 42, 12, (0.55, 0.65, 0.45), p, pal='eye'),
@@ -329,39 +353,46 @@ def stelewyrm(p):
         a = 2 * math.pi * k / n + 0.25 * math.sin(2 * math.pi * p.phase) * moving
         rr = 2.6 - 0.04 * k
         c, r = (6.4 * math.sin(a), 2.5, 6.4 * math.cos(a) - 1.0), (rr, 2.4, 2.6)
-        parts.append(E(c, r, 'scale' if k % 2 else 'scale2', 'coil%d' % k, rot=(0, math.degrees(a) + 90, 0)))
+        parts.append(E(c, r, 'scale' if k % 2 else 'scale2', 'coil%d' % k,
+                       rot=(0, math.degrees(a) + 90, 0)))
         _glyph_marks(parts, c, (rr, 2.4, 2.6), k, 'carve', 'teal')
     for k in range(9):
         a = 2 * math.pi * k / 9 + 0.6
         c, r = (3.6 * math.sin(a), 6.0, 3.6 * math.cos(a) - 1.4), (2.2, 2.0, 2.4)
-        parts.append(E(c, r, 'scale2' if k % 2 else 'scale', 'coilb%d' % k, rot=(0, math.degrees(a) + 90, 0)))
+        parts.append(E(c, r, 'scale2' if k % 2 else 'scale', 'coilb%d' % k,
+                       rot=(0, math.degrees(a) + 90, 0)))
     # 尾尖从外圈伸出来
     parts.append(E((-6.0, 1.4, -7.6), (1.2, 1.1, 2.4), 'scale', 'tailtip', rot=(0, -40, 0)))
     # 碑身：一节节方正的石段往上收，正面刻符带
     sway = 1.0 * math.sin(2 * math.pi * p.phase) * moving
     pillar = []
-    for k, (y, w, d) in enumerate(((9.4, 3.0, 2.8), (12.6, 2.8, 2.6), (15.8, 2.6, 2.4), (19.0, 2.5, 2.3))):
+    for k, (y, w, d) in enumerate(((9.4, 3.0, 2.8), (12.6, 2.8, 2.6), (15.8, 2.6, 2.4),
+                                   (19.0, 2.5, 2.3))):
         pillar.append(E((0, y, 0.0), (w, 2.0, d), 'stele' if k % 2 else 'stele2', 'pillar%d' % k))
         pillar.append(E((0, y, d - 0.5), (w * 0.75, 1.4, 0.6), 'belly', 'pillar%d' % k))
         # 符带：每段正面一道刻纹，隔段发光
         glow = k % 2 == 0
-        pillar.append(E((0, y + 0.4, d + 0.05), (w * 0.55, 0.35, 0.3), 'teal' if glow else 'carve', 'band%d' % k,
-                        mat='glow' if glow else 'flat'))
-        pillar.append(E((0, y - 0.6, d + 0.05), (0.32, 0.5, 0.3), 'carve', 'band%d' % k, mat='flat'))
+        pillar.append(E((0, y + 0.4, d + 0.05), (w * 0.55, 0.35, 0.3), 'teal' if glow else 'carve',
+                        'band%d' % k, mat='glow' if glow else 'flat'))
+        pillar.append(E((0, y - 0.6, d + 0.05), (0.32, 0.5, 0.3), 'carve', 'band%d' % k,
+                        mat='flat'))
     head_c, head_r = (0, 23.0, 1.0), (2.6, 1.9, 3.0)
     pillar += [
         # 扁冠背板（碑额）
         E((0, 22.6, -0.6), (4.6, 3.4, 0.9), 'stele2', 'hood', rot=(-10, 0, 0)),
         E((0, 22.5, 0.1), (3.4, 2.5, 0.3), 'hoodin', 'hood', rot=(-10, 0, 0), mat='flat'),
-        *mirror_pair(2.0, (22.4, 0.4), (0.4, 1.4, 0.2), 'teal', 'hoodglyph', mat='glow', rot=(-10, 0, 0)),
+        *mirror_pair(2.0, (22.4, 0.4), (0.4, 1.4, 0.2), 'teal', 'hoodglyph', mat='glow',
+                     rot=(-10, 0, 0)),
         E(head_c, head_r, 'scale', 'head'),
         E((0, 22.4, 3.6), (1.7, 1.0, 1.4), 'scale', 'head'),
         *eyes_on(head_c, head_r, 40, 14, (0.6, 0.7, 0.5), p, pal='eye'),
         E((0, 24.6, 2.8), (0.6, 0.7, 0.3), 'teal', 'third', mat='glow', rot=(-30, 0, 45)),
     ]
     # 石冠：五根向上的冠齿
-    for k, (x, h, lean) in enumerate(((0, 2.0, 0), (1.6, 1.6, -18), (-1.6, 1.6, 18), (3.0, 1.2, -35), (-3.0, 1.2, 35))):
-        pillar.append(E((x, 25.4 + h * 0.6, -0.6), (0.6, h, 0.6), 'crown', 'crown%d' % k, rot=(-10, 0, lean)))
+    for k, (x, h, lean) in enumerate(((0, 2.0, 0), (1.6, 1.6, -18), (-1.6, 1.6, 18),
+                                      (3.0, 1.2, -35), (-3.0, 1.2, 35))):
+        pillar.append(E((x, 25.4 + h * 0.6, -0.6), (0.6, h, 0.6), 'crown', 'crown%d' % k,
+                        rot=(-10, 0, lean)))
     transform(pillar, R=euler(4 * sway, 0, -3 * sway), pivot=(0, 7.0, 0))
     parts += pillar
     transform(parts, scale=(1.18, 1.18, 1.18))
@@ -369,6 +400,7 @@ def stelewyrm(p):
 
 
 # ---------------------------------------------------------------- 古木偶 / 林守偶
+
 
 def _limb(a, b, r, pal, group, joint_pal=None):
     """两点之间的一截肢体：把长轴为 y 的椭球转到 a→b 方向；可选在 b 端加关节球。"""
@@ -400,7 +432,8 @@ def barkling(p):
         E(head_c, head_r, 'bark', 'head'),
         # 树结眼：深色空洞 + 洞里的幽光；眼位偏上，俯视时落在脸中间
         *mirror_pair(1.35, (14.8, 3.0), (1.05, 1.3, 0.45), 'hollow', 'eyehole', mat='flat'),
-        *mirror_pair(1.35, (14.7, 3.2), (0.6, 0.75 * max(0.25, p.blink), 0.35), 'ghost', 'eyeglow', mat='glow'),
+        *mirror_pair(1.35, (14.7, 3.2), (0.6, 0.75 * max(0.25, p.blink), 0.35), 'ghost', 'eyeglow',
+                     mat='glow'),
         E((0.5, 12.8, 3.2), (0.55, 0.35, 0.3), 'hollow', 'mouth', mat='flat'),
         E((-2.8, 15.2, 1.8), (0.5, 0.45, 0.3), 'bark2', 'knot', mat='flat'),
     ]
@@ -462,7 +495,8 @@ def groveward(p):
         E(head_c, (2.9, 2.9, 2.6), 'bark', 'head'),
         E((0, 22.2, 2.6), (2.4, 0.8, 0.8), 'bark2', 'brow'),
         *mirror_pair(1.3, (21.4, 2.8), (0.95, 1.1, 0.4), 'hollow', 'eyehole', mat='flat'),
-        *mirror_pair(1.3, (21.3, 2.95), (0.6, 0.75 * max(0.25, p.blink), 0.3), 'lantern', 'eyeglow', mat='glow'),
+        *mirror_pair(1.3, (21.3, 2.95), (0.6, 0.75 * max(0.25, p.blink), 0.3), 'lantern', 'eyeglow',
+                     mat='glow'),
         E((0, 19.8, 2.6), (0.8, 0.3, 0.3), 'hollow', 'mouth', mat='flat'),
     ]
     # 鹿角枝：每侧一根主枝两根分杈，杈尖挂一点苔
@@ -483,7 +517,8 @@ def groveward(p):
         parts += _limb(el, hd, 0.8, 'bark2', 'arm')
         parts.append(E((hd[0], hd[1] - 0.6, hd[2]), (1.0, 1.0, 1.0), 'bark2', 'hand'))
         # 肩甲：一块翘起的树皮
-        parts.append(E((sx * 4.4, 18.2, 0.0), (1.8, 0.9, 2.0), 'armor', 'pauldron', rot=(0, 0, -sx * 20)))
+        parts.append(E((sx * 4.4, 18.2, 0.0), (1.8, 0.9, 2.0), 'armor', 'pauldron',
+                       rot=(0, 0, -sx * 20)))
     for sx, phase in ((1, 1), (-1, -1)):
         s = sw * phase
         up = max(0, s) * p.lift
@@ -500,6 +535,7 @@ def groveward(p):
 
 # ---------------------------------------------------------------- 心木幼株 / 千年心木
 
+
 def _heart_core(c, r, front, pal_core, pal_grain, glow=False, group='core'):
     """木纹心核：圆核 + 正面两圈深色年轮 + 中心一点。"""
     mat = 'glow' if glow else 'shade'
@@ -507,7 +543,8 @@ def _heart_core(c, r, front, pal_core, pal_grain, glow=False, group='core'):
     return [E(c, (r, r, r), pal_core, group, mat=mat),
             E((c[0], c[1], z), (r * 0.72, r * 0.72, 0.25), pal_grain, group + 'g', mat='flat'),
             E((c[0], c[1], z + 0.12), (r * 0.52, r * 0.52, 0.25), pal_core, group + 'g', mat=mat),
-            E((c[0], c[1], z + 0.24), (r * 0.26, r * 0.26, 0.25), pal_grain, group + 'g', mat='flat')]
+            E((c[0], c[1], z + 0.24), (r * 0.26, r * 0.26, 0.25), pal_grain, group + 'g',
+              mat='flat')]
 
 
 def heartsprout(p):
@@ -524,7 +561,8 @@ def heartsprout(p):
     ]
     # 金属环纹：铜色箍和钢色箍交替
     for k, (y, rr) in enumerate(((4.2, 2.5), (10.0, 1.9))):
-        parts.append(E((0, y, 0), (rr + 0.25, 0.4, rr + 0.05), ('ring', 'ring2')[k % 2], 'ring%d' % k))
+        parts.append(E((0, y, 0), (rr + 0.25, 0.4, rr + 0.05), ('ring', 'ring2')[k % 2],
+                       'ring%d' % k))
     # 小细枝手
     for sx, phase in ((1, -1), (-1, 1)):
         s = sw * phase
@@ -537,15 +575,17 @@ def heartsprout(p):
         s = sw * phase
         up = max(0, s) * p.lift
         parts.append(E((sx * 1.4, 2.4 + up, 0.6 * s), (0.75, 1.6, 0.75), 'root', 'leg'))
-        parts.append(E((sx * 1.6, 0.8 + up, 0.6 * s + 0.6), (0.9, 0.5, 1.2), 'root', 'leg', rot=(0, sx * 20, 0)))
-        parts.append(E((sx * 2.3, 0.6 + up, 0.6 * s - 0.4), (0.7, 0.4, 0.5), 'root', 'leg', rot=(0, sx * 60, 0)))
+        parts.append(E((sx * 1.6, 0.8 + up, 0.6 * s + 0.6), (0.9, 0.5, 1.2), 'root', 'leg',
+                       rot=(0, sx * 20, 0)))
+        parts.append(E((sx * 2.3, 0.6 + up, 0.6 * s - 0.4), (0.7, 0.4, 0.5), 'root', 'leg',
+                       rot=(0, sx * 60, 0)))
     # 顶上三片叶子托着心核
     lean = 6 * p.sway
     top = []
     for k, (az, pal) in enumerate(((0, 'leaf'), (120, 'leaf2'), (240, 'leaf'))):
         a = math.radians(az + 30)
-        top.append(E((2.3 * math.sin(a), 13.0, 2.3 * math.cos(a) - 0.3), (1.3, 0.45, 2.4), pal, 'leaf%d' % k,
-                     rot=(-28, az + 30, 0)))
+        top.append(E((2.3 * math.sin(a), 13.0, 2.3 * math.cos(a) - 0.3), (1.3, 0.45, 2.4), pal,
+                     'leaf%d' % k, rot=(-28, az + 30, 0)))
     top += _heart_core((0, 14.2, 0.5), 2.0, 1, 'core', 'grain')
     transform(top, R=euler(0, 0, -lean), pivot=(0, 11, 0))
     parts += top
@@ -561,7 +601,8 @@ def elderheart(p):
         E((0, 12.0, 0), (3.9, 6.8, 3.5), 'bark', 'trunk'),
         E((0, 17.0, 0), (3.3, 2.6, 3.0), 'bark2', 'trunk'),
         # 树皮纵纹
-        *mirror_pair(2.6, (11.0, 2.4), (0.35, 4.0, 0.3), 'barkdark', 'trunk', mat='flat', rot=(0, 30, 0)),
+        *mirror_pair(2.6, (11.0, 2.4), (0.35, 4.0, 0.3), 'barkdark', 'trunk', mat='flat',
+                     rot=(0, 30, 0)),
         E((0, 7.4, 4.2), (0.3, 1.6, 0.3), 'barkdark', 'base', mat='flat'),
     ]
     # 树干正面的心核：一圈深色树洞边框里嵌着发光的木纹核
@@ -570,7 +611,8 @@ def elderheart(p):
     # 心核上方一对古老的眼
     blink = max(0.2, p.blink)
     parts += mirror_pair(1.6, (16.8, 3.0), (0.75, 0.38 * blink, 0.3), 'eyeglow', 'eye', mat='glow')
-    parts += mirror_pair(1.7, (17.4, 3.1), (1.1, 0.35, 0.4), 'barkdark', 'brow', mat='flat', rot=(0, 0, 0))
+    parts += mirror_pair(1.7, (17.4, 3.1), (1.1, 0.35, 0.4), 'barkdark', 'brow', mat='flat',
+                         rot=(0, 0, 0))
     # 金属色的根腿：四条粗根向外伸，对角同步抬起往前挪
     for k, (az, phase) in enumerate(((40, 1), (-40, -1), (140, -1), (-140, 1))):
         s = sw * phase
@@ -581,20 +623,24 @@ def elderheart(p):
         r2 = (6.0 * math.sin(a), 1.2 + up, 5.4 * math.cos(a) + fz)
         parts.append(E(r1, (1.5, 1.4, 2.6), 'root', 'root%d' % k, rot=(30, az, 0)))
         parts.append(E(r2, (1.2, 1.0, 2.2), 'root2', 'root%d' % k, rot=(10, az, 0)))
-        parts.append(E((r2[0] * 1.18, 0.7 + up, r2[2] * 1.18), (0.8, 0.6, 1.2), 'root', 'root%d' % k, rot=(0, az, 0)))
+        parts.append(E((r2[0] * 1.18, 0.7 + up, r2[2] * 1.18), (0.8, 0.6, 1.2), 'root',
+                       'root%d' % k, rot=(0, az, 0)))
     # 两根粗枝伸向树冠
     for sx in (1, -1):
-        parts.append(E((sx * 4.2, 19.8, -0.4), (0.9, 3.2, 0.9), 'bark2', 'branch', rot=(0, 0, -sx * 50)))
+        parts.append(E((sx * 4.2, 19.8, -0.4), (0.9, 3.2, 0.9), 'bark2', 'branch',
+                       rot=(0, 0, -sx * 50)))
     # 树冠：几团叶簇，前后左右错开，深浅三种绿；整体随 sway 轻晃
     crown = []
-    blobs = ((0, 27.0, -0.8, 6.4, 'leaf'), (6.6, 24.6, 0.0, 5.0, 'leaf2'), (-6.6, 24.6, -0.4, 5.0, 'leaf2'),
-             (3.2, 25.0, 4.0, 4.2, 'leaf'), (-3.4, 25.4, 3.8, 4.0, 'leaf3'), (0, 24.4, -5.6, 4.6, 'leaf3'),
-             (3.6, 30.0, -2.0, 3.8, 'leaf3'), (-3.8, 29.8, -1.0, 3.8, 'leaf'), (9.4, 22.6, -1.6, 2.8, 'leaf'),
-             (-9.4, 22.8, 0.8, 2.8, 'leaf3'))
+    blobs = ((0, 27.0, -0.8, 6.4, 'leaf'), (6.6, 24.6, 0.0, 5.0, 'leaf2'),
+             (-6.6, 24.6, -0.4, 5.0, 'leaf2'), (3.2, 25.0, 4.0, 4.2, 'leaf'),
+             (-3.4, 25.4, 3.8, 4.0, 'leaf3'), (0, 24.4, -5.6, 4.6, 'leaf3'),
+             (3.6, 30.0, -2.0, 3.8, 'leaf3'), (-3.8, 29.8, -1.0, 3.8, 'leaf'),
+             (9.4, 22.6, -1.6, 2.8, 'leaf'), (-9.4, 22.8, 0.8, 2.8, 'leaf3'))
     for k, (x, y, z, r, pal) in enumerate(blobs):
         crown.append(E((x, y, z), (r, r * 0.72, r), pal, 'crown%d' % k))
     # 树冠里点缀几颗铜色小果
-    for k, (x, y, z) in enumerate(((4.6, 26.8, 4.6), (-5.2, 25.0, 4.0), (1.0, 30.2, 3.0), (8.6, 24.4, 2.4))):
+    for k, (x, y, z) in enumerate(((4.6, 26.8, 4.6), (-5.2, 25.0, 4.0), (1.0, 30.2, 3.0),
+                                   (8.6, 24.4, 2.4))):
         crown.append(E((x, y, z), (0.7, 0.7, 0.7), 'ring', 'fruit%d' % k))
     transform(crown, R=euler(0, 0, -2.0 * p.sway), pivot=(0, 18, 0))
     parts += crown
@@ -606,44 +652,65 @@ def elderheart(p):
 
 CH3_SPECIES = {
     'mossback': dict(build=mossback, rig='swinub', pivot=5, length=14, kind='quad',
-                     palette=dict(shell='#6d6a52', rim='#4e4a3a', skin='#9caa6e', skindark='#6e7c4c', moss='#5e9a3c',
+                     palette=dict(shell='#6d6a52', rim='#4e4a3a', skin='#9caa6e',
+                                  skindark='#6e7c4c', moss='#5e9a3c',
                                   moss2='#86b84a', fern='#4f8c3a', stone='#9a958a', eye='#1e1a24')),
     'mossmound': dict(build=mossmound, rig='donphan', pivot=9, length=22, kind='quad',
-                      palette=dict(soil='#7a5c40', grass='#5f9c3e', grass2='#7cb64c', moss='#4c8636', rim='#4a3a2c',
-                                   skin='#b4a27a', skindark='#7c6a4c', stone='#a39e92', stone2='#7d7a72', nail='#e0d6b8',
-                                   bark='#6a4a32', leaf='#6cbc4a', leaf2='#4e9a3a', fern='#3f8a40', eye='#1e1a24')),
+                      palette=dict(soil='#7a5c40', grass='#5f9c3e', grass2='#7cb64c',
+                                   moss='#4c8636', rim='#4a3a2c',
+                                   skin='#b4a27a', skindark='#7c6a4c', stone='#a39e92',
+                                   stone2='#7d7a72', nail='#e0d6b8',
+                                   bark='#6a4a32', leaf='#6cbc4a', leaf2='#4e9a3a', fern='#3f8a40',
+                                   eye='#1e1a24')),
     'dunemole': dict(build=dunemole, rig='sandshrew', pivot=5, length=14, kind='quad',
-                     palette=dict(fur='#d8b47a', belly='#f0dcb0', paw='#eaa2a0', claw='#f4ecd8', pink='#f08aa0',
+                     palette=dict(fur='#d8b47a', belly='#f0dcb0', paw='#eaa2a0', claw='#f4ecd8',
+                                  pink='#f08aa0',
                                   pink2='#f6b2c0', eye='#1e1a24')),
     'dunedelver': dict(build=dunedelver, rig='sandslash', pivot=7, length=18, kind='quad',
-                       palette=dict(fur='#c49a62', belly='#e8d0a2', paw='#d88c8a', claw='#f0e6cc', pink='#e87a92',
-                                    pink2='#f2a6b6', stone='#8e8a84', sandstone='#d6a868', stonedark='#8a6038',
+                       palette=dict(fur='#c49a62', belly='#e8d0a2', paw='#d88c8a', claw='#f0e6cc',
+                                    pink='#e87a92',
+                                    pink2='#f2a6b6', stone='#8e8a84', sandstone='#d6a868',
+                                    stonedark='#8a6038',
                                     eye='#1e1a24')),
     'terracot': dict(build=terracot, rig='machoke', pivot=10, length=10, kind='hop',
-                     palette=dict(clay='#c8714a', clay2='#a0553a', armor='#b8663e', bronze='#8e8a5a', bronze2='#66623e',
+                     palette=dict(clay='#c8714a', clay2='#a0553a', armor='#b8663e',
+                                  bronze='#8e8a5a', bronze2='#66623e',
                                   slot='#fff2b0', socket='#3a1c14', crack='#6a3424')),
     'terrarch': dict(build=terrarch, rig='tyranitar', pivot=11, length=12, kind='hop',
-                     palette=dict(clay='#b05e3a', clay2='#86442c', armor='#9c5434', bronze='#d6b456', bronze2='#9a7a30',
-                                  shaft='#5a3a26', tassel='#c8322a', slot='#fff2b0', socket='#3a1c14', glowcrack='#ffc65a')),
+                     palette=dict(clay='#b05e3a', clay2='#86442c', armor='#9c5434',
+                                  bronze='#d6b456', bronze2='#9a7a30',
+                                  shaft='#5a3a26', tassel='#c8322a', slot='#fff2b0',
+                                  socket='#3a1c14', glowcrack='#ffc65a')),
     'glyphsnake': dict(build=glyphsnake, rig='ekans', pivot=5, length=16, kind='crawl',
-                       palette=dict(scale='#d8b884', scale2='#c4a070', belly='#f0e0b8', hoodin='#e8d2a0',
+                       palette=dict(scale='#d8b884', scale2='#c4a070', belly='#f0e0b8',
+                                    hoodin='#e8d2a0',
                                     carve='#6a4a2e', teal='#4ee0c8', eye='#2a1a30')),
     'stelewyrm': dict(build=stelewyrm, rig='arbok', pivot=10, length=14, kind='crawl',
-                      palette=dict(scale='#c2a878', scale2='#a88c60', belly='#e2d2aa', stele='#b4a68e', stele2='#9a8c74',
-                                   hoodin='#d4c6a4', carve='#5a4430', teal='#46e6d0', crown='#d8b04a', eye='#2a1a30')),
+                      palette=dict(scale='#c2a878', scale2='#a88c60', belly='#e2d2aa',
+                                   stele='#b4a68e', stele2='#9a8c74',
+                                   hoodin='#d4c6a4', carve='#5a4430', teal='#46e6d0',
+                                   crown='#d8b04a', eye='#2a1a30')),
     'barkling': dict(build=barkling, rig='smeargle', pivot=8, length=10, kind='hop',
-                     palette=dict(bark='#9a6e48', bark2='#7a5236', joint='#5a3a28', ring='#c49a6a', hollow='#24161e',
-                                  ghost='#a6f0e0', leaf='#7cc85a', leaf2='#5aa646', vine='#4e8a3a', string='#b8f4d8')),
+                     palette=dict(bark='#9a6e48', bark2='#7a5236', joint='#5a3a28', ring='#c49a6a',
+                                  hollow='#24161e',
+                                  ghost='#a6f0e0', leaf='#7cc85a', leaf2='#5aa646', vine='#4e8a3a',
+                                  string='#b8f4d8')),
     'groveward': dict(build=groveward, rig='sceptile', pivot=15, length=12, kind='hop',
-                      palette=dict(bark='#7e5a3c', bark2='#5e402a', joint='#46301f', armor='#9a7a54', moss='#5e9a48',
-                                   moss2='#467a3a', hollow='#1e1218', lantern='#ffd86a', antler='#6a4c34')),
+                      palette=dict(bark='#7e5a3c', bark2='#5e402a', joint='#46301f',
+                                   armor='#9a7a54', moss='#5e9a48',
+                                   moss2='#467a3a', hollow='#1e1218', lantern='#ffd86a',
+                                   antler='#6a4c34')),
     'heartsprout': dict(build=heartsprout, rig='sunkern', pivot=7, length=10, kind='hop',
-                        palette=dict(bark='#a49c94', barkdark='#4a4650', ring='#c0904a', ring2='#b8c0cc', root='#8a6a4e',
-                                     leaf='#7ccc5a', leaf2='#5ab04a', core='#d6a05a', grain='#8a5a2c', blush='#e8a0a0',
+                        palette=dict(bark='#a49c94', barkdark='#4a4650', ring='#c0904a',
+                                     ring2='#b8c0cc', root='#8a6a4e',
+                                     leaf='#7ccc5a', leaf2='#5ab04a', core='#d6a05a',
+                                     grain='#8a5a2c', blush='#e8a0a0',
                                      eye='#1e1a24')),
     'elderheart': dict(build=elderheart, rig='exeggutor', pivot=14, length=10, kind='quad',
-                       palette=dict(bark='#6e5038', bark2='#5a4030', barkdark='#33241c', core='#ffc85a', grain='#a0602a',
-                                    eyeglow='#ffe8a0', root='#b08a4a', root2='#8a9096', leaf='#4f9a44', leaf2='#3c7e3a',
+                       palette=dict(bark='#6e5038', bark2='#5a4030', barkdark='#33241c',
+                                    core='#ffc85a', grain='#a0602a',
+                                    eyeglow='#ffe8a0', root='#b08a4a', root2='#8a9096',
+                                    leaf='#4f9a44', leaf2='#3c7e3a',
                                     leaf3='#6cb450', ring='#d0a050')),
 }
 

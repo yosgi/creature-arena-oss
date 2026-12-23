@@ -34,7 +34,9 @@ def rating(mon, foe):
 
 
 def suggest(book, foes, size=6, pool=None):
-    """pool：可以上场的伙伴编号（默认整本伙伴册；野外会去掉放生了的）。"""
+    """Suggest a team against foes. pool: indexes that may fight (the whole book by default; the
+    field leaves out released partners).
+    """
     pool = range(len(book)) if pool is None else pool
     ranked = sorted(pool, key=lambda n: -sum(rating(book[n], f) for f in foes))[:size]
     lead = max(ranked, key=lambda n: rating(book[n], foes[0]))

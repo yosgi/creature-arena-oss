@@ -19,7 +19,7 @@ from field.journey import SPOTS
 from world.regions import MAPS, PASSABLE, REGION_IDS, cell, center
 from field.wild import WALK, round_corner, step_player
 
-DT, AHEAD, STALL, LOST = 1/30, 4, 1, 4   # LOST：这么多秒没有离终点更近
+DT, AHEAD, STALL, LOST = 1/30, 4, 1, 4  # LOST：这么多秒没有离终点更近
 
 
 def flood(rows, start):
@@ -27,7 +27,8 @@ def flood(rows, start):
     while todo:
         x, y = c = todo.popleft()
         for n in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
-            if n not in seen and 0 <= n[1] < len(rows) and 0 <= n[0] < len(rows[0]) and rows[n[1]][n[0]] in PASSABLE:
+            if (n not in seen and 0 <= n[1] < len(rows) and 0 <= n[0] < len(rows[0])
+                and rows[n[1]][n[0]] in PASSABLE):
                 seen[n] = c
                 todo.append(n)
     return seen
@@ -50,7 +51,7 @@ def walk(z, rows, start, goal):
     if start not in back:
         return False
     depth = {}
-    for c in back:                     # flood 按远近排好了，父格一定先算过
+    for c in back:  # flood 按远近排好了，父格一定先算过
         depth[c] = depth[back[c]]+1 if back[c] else 0
     x, y = center(*start)
     best, better, mark, moved, t = depth[start], 0, (x, y), 0, 0
@@ -71,7 +72,9 @@ def walk(z, rows, start, goal):
             if not c:
                 break
             u, v = center(*c)
-            if aim != here and not all(rows[int((y+(v-y)*k/16)//24)][int((x+(u-x)*k/16)//24)] in PASSABLE for k in range(17)):
+            if (aim != here
+                and not all(rows[int((y+(v-y)*k/16)//24)][int((x+(u-x)*k/16)//24)] in PASSABLE
+                            for k in range(17))):
                 break
             aim = c
         u, v = center(*aim)
@@ -85,7 +88,8 @@ def walk(z, rows, start, goal):
 def audit(z):
     rows, gates = MAPS[z]['rows'], MAPS[z]['gates']
     beside = lambda x, y: [(i, j) for j in (y, y+1, y-1, y+2) for i in (x, x-1, x+1)
-                           if 0 <= j < len(rows) and 0 <= i < len(rows[0]) and rows[j][i] in PASSABLE][:1]
+                           if 0 <= j < len(rows) and 0 <= i < len(rows[0])
+                           and rows[j][i] in PASSABLE][:1]
     doors = [d for g in gates for d in beside(g['x'], g['y'])]
     goals = doors+[d for s in SPOTS.values() if s['z'] == z for d in beside(s['x'], s['y'])]
     stuck, cut = Counter(), []
@@ -93,11 +97,14 @@ def audit(z):
         for b in dict.fromkeys(goals):
             if a != b:
                 r = walk(z, rows, a, b)
-                if r is False:cut.append((a, b))
-                elif r:stuck[r] += 1
+                if r is False:
+                    cut.append((a, b))
+                elif r:
+                    stuck[r] += 1
     # 水里的小岛本来就只有骑着才到得了，不算死角。
     from world import seas
-    return [h for h in pockets(rows, doors) if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
+    return [h for h in pockets(rows, doors)
+            if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
 
 
 def sea_field():
@@ -134,9 +141,11 @@ def steer(f, z, form, start, goal):
     p['ride'].update(ph='ride', k=1)
     f.players[1].pop('ride', None)
     r, t, mark, moved = p['ride'], 0, list(start), 0
-    limit = 12+4*sum(math.dist(a, b) for a, b in zip([start]+way[::-1], way[::-1]))/RIDES[form]['speed']
+    limit = 12+4*sum(math.dist(a, b)
+                     for a, b in zip([start]+way[::-1], way[::-1]))/RIDES[form]['speed']
     while math.dist(r['at'], goal) > 30:
-        while len(way) > 1 and (math.dist(r['at'], way[-1]) < 8 or seas.straight(z, r['at'], way[-2], wild)):
+        while (len(way) > 1
+               and (math.dist(r['at'], way[-1]) < 8 or seas.straight(z, r['at'], way[-2], wild))):
             way.pop()
         if r['z'] != z:
             return '游到隔壁去了', cell(r['at'])
@@ -167,7 +176,8 @@ def audit_water(z, f):
         nodes = {n for n in seas.nodes(z) if ride['wild'] or not seas.rough(z, seas.node_pos(n))}
         docks = {n for n in nodes if f.land_spot(0, seas.node_pos(n))}
         # 从隔壁的海游进来的地方也要查。
-        doors = {n for n in nodes if n[0] == 0 and seas.side_of(z, -1) or n[0] == 2*seas.WIDTH-1 and seas.side_of(z, 1)}
+        doors = {n for n in nodes if n[0] == 0 and seas.side_of(z, -1) or n[0] == 2*seas.WIDTH-1
+                 and seas.side_of(z, 1)}
         seen, todo = set(docks), deque(docks)
         while todo:
             i, j = todo.popleft()
@@ -188,7 +198,8 @@ def audit_water(z, f):
                         cut.append((a, b))
                     elif r:
                         stuck[r] += 1
-        out.append((form, len(doors-seen)+(len(nodes-seen) if ride['wild'] else 0), dict(stuck), cut))
+        out.append((form, len(doors-seen)+(len(nodes-seen) if ride['wild'] else 0), dict(stuck),
+                    cut))
     f.players[0].pop('ride', None)
     return out
 
@@ -209,7 +220,7 @@ def land_field():
     f.add_mon(0, dict(member(ROOT['rapidash'], 20, 0), form='rapidash', walked=NEED))
     f.gains[0] = None
     f.grace[:] = [1e9, 1e9]
-    f.steed_country = lambda i, z: True      # 剧情没到的地方也查：以后都会骑过去
+    f.steed_country = lambda i, z: True  # 剧情没到的地方也查：以后都会骑过去
     return f
 
 
@@ -241,7 +252,8 @@ def gallop(f, z, start, goal, push):
         if t > limit:
             return '绕圈', cell(r['at'])
         if push:
-            while len(way) > 1 and (math.dist(r['at'], way[-1]) < 12 or wide(r['at'], way[-2], z, walls)):
+            while (len(way) > 1
+                   and (math.dist(r['at'], way[-1]) < 12 or wide(r['at'], way[-2], z, walls))):
                 way.pop()
             u, v = way[-1]
             a = round(math.atan2(v-r['at'][1], u-r['at'][0])*8/math.pi)*math.pi/8
@@ -258,7 +270,8 @@ def audit_land(z, f):
     from activities.steeds import JUMPS
     f.players[0]['region'] = z
     main, walls, gates = f.dry_land(0, z), f.walls(0, z), MAPS[z]['gates']
-    near = lambda x, y: min((c for c in main if abs(c[0]-x)+abs(c[1]-y) < 4), key=lambda c: math.dist(c, (x, y)), default=None)
+    near = lambda x, y: min((c for c in main if abs(c[0]-x)+abs(c[1]-y) < 4),
+                            key=lambda c: math.dist(c, (x, y)), default=None)
     doors = [c for c in (near(g['x'], g['y']) for g in gates) if c]
     spots = [c for c in (near(s['x'], s['y']) for s in SPOTS.values() if s['z'] == z) if c]
     far = [sign_landing(z)]
@@ -298,15 +311,18 @@ if __name__ == '__main__':
             continue
         holes, stuck, cut = audit(z)
         if holes or stuck or cut:
-            print(f'{rid}：死角 {[(len(h), h[0]) for h in holes]}　卡墙 {dict(stuck)}　走不到 {cut[:4]}', flush=True)
+            print(f'{rid}：死角 {[(len(h), h[0]) for h in holes]}　卡墙 {dict(stuck)}　走不到 {cut[:4]}',
+                  flush=True)
         else:
             print(f'{rid}：没有问题', flush=True)
         from world import seas
         from world.regions import OUTDOORS
         if z < OUTDOORS:
             stuck, cut, jumps, bad = audit_land(z, land_field())
-            print('  骑马：'+(f'卡住 {stuck}　没有路 {cut[:4]}　跳进死路 {bad}' if stuck or cut or bad else f'没有问题（能跳 {jumps} 处方向）'), flush=True)
+            print('  骑马：'+(f'卡住 {stuck}　没有路 {cut[:4]}　跳进死路 {bad}' if stuck or cut or bad
+                           else f'没有问题（能跳 {jumps} 处方向）'), flush=True)
         if rid in seas.SEAS:
             for form, lost, stuck, cut in audit_water(z, sea_field()):
                 bad = lost or stuck or cut
-                print(f'  水上 {form}：'+(f'下不来 {lost}　卡住 {stuck}　没有路 {cut[:4]}' if bad else '没有问题'), flush=True)
+                print(f'  水上 {form}：'+(f'下不来 {lost}　卡住 {stuck}　没有路 {cut[:4]}' if bad else '没有问题'),
+                      flush=True)

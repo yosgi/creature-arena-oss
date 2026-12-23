@@ -1,12 +1,12 @@
-"""旧第一章只剩两样东西：枫桥道馆这个目标，和旧存档里的状态字段。
-
-原来的故事（走失的伙伴、帐篷、树洞）已经撤掉，枫桥镇现在的内容在 maple_town.py。
-存档里的 chapter1 字段原样读写：第五章还在读写 eggs.xiaoman（基地出事那一段），
-等第五章重新设计时一起去掉。这里没有面板、没有对白，也不挡任何路。
+"""What is left of the old chapter one: the goal of the Maple gym and the state fields of old
+saves.
+Its story was removed, and Maple town now lives in maple_town.py. The chapter1 field is read and
+written unchanged, because chapter five still uses eggs.xiaoman; both go when chapter five is
+redesigned. There are no panels or dialogues here, and nothing is blocked.
 """
 import copy
 
-# 路牌和红色感叹号（signs.goal）：在第一章的区域里先指枫桥道馆。
+# Signposts and the red mark (signs.goal): inside chapter one point at the Maple gym first.
 GOALS = ['maple']
 PUP_STATES = ('lost', 'escort', 'home')
 SHELTER_STATES = ('lost', 'rescued', 'hatched')
@@ -35,7 +35,9 @@ class ChapterOne:
         return copy.deepcopy(self.ch1)
 
     def load_ch1(self, v):
-        """旧存档没有这一段：保持初始状态。坏数据逐项丢回默认值。"""
+        """Without this part (old saves) keep the initial state; bad entries fall back to their
+        defaults one by one.
+        """
         self.init_ch1()
         v = _dict(v)
         lost, mine = _dict(v.get('lost')), self.ch1['lost']
@@ -43,7 +45,7 @@ class ChapterOne:
             mine['pup'] = lost['pup']
         mine['met'] = lost.get('met') is True
         mine['done'] = lost.get('done') is True and mine['met'] and mine['pup'] == 'home'
-        # 跟随已经没有了：旧存档里正带着的也不再占随行位。
+        # Nobody follows any more, so an escort in an old save no longer takes the slot.
         if mine['pup'] == 'escort':
             mine['pup'] = 'home'
         eggs = _dict(v.get('eggs'))

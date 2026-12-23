@@ -15,7 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 
 from creatures.growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
 from battle.encounter import curve, member
-from creatures.field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
+from creatures.field_data import (POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES,
+                                  START_STAGE, unit)
 from field.journey import SPOTS, MAPLE_GYM
 from battle.trials import GYM_RULES, POWER, opposing_side, opposing_teams
 from field.wild import wild_health, ally_foe
@@ -100,8 +101,10 @@ def battle_cases(seeds):
                               parties=[p, [unit(mon(wild, wl), wild_health(len(p)))]]))
             # 单人模式的 AI 同伴一起打：同伴低一级，队伍数量相同；野生伙伴按 wild.ally_foe 加强。
             pal = STARTERS[(STARTERS.index(lead)+1) % len(STARTERS)]
-            cases.append(dict(name=f'wild+ally {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True, partner_cards=False,
-                              parties=[p, team(pal, max(1, lv-1), mates, max(1, lv-2)), [ally_foe(mon(wild, wl), len(p))]]))
+            cases.append(dict(name=f'wild+ally {lead}{lv} vs {wild}{wl}', seeds=seeds, wild=True,
+                              partner_cards=False,
+                              parties=[p, team(pal, max(1, lv-1), mates, max(1, lv-2)),
+                                       [ally_foe(mon(wild, wl), len(p))]]))
     # 传说的徽章档位（progression.json legend_tiers）：按升档后的等级再跑一遍，随行等级取该档的上限。
     sites = list(SPOTS.items())
     for k, s in SPOTS.items():
@@ -109,7 +112,9 @@ def battle_cases(seeds):
             sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
         # 第三章碑王：念过碑文以后（helped）倍率 ×0.75、没有开场沙暴、半血阶段换成 calm 的场地。
         if s.get('calm'):
-            sites.append((f'{k}+glyph', dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='', phase=s['calm'])))
+            sites.append((f'{k}+glyph',
+                          dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='',
+                               phase=s['calm'])))
     for k, s in sites:
         if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
             continue
@@ -119,19 +124,22 @@ def battle_cases(seeds):
             cases += starter_cases(k, s, lv, seeds)
             continue
         pool = POOLS[s['z']] if s['z'] < len(POOLS) else POOLS[9]
-        mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]   # 对战只出前三只
+        mates = ['sentret', pool[0], pool[1]][:1 if lv < 4 else 2]  # 对战只出前三只
         for lead in STARTERS[:4]:
             p = team(lead, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} solo {lead}', seeds=seeds,
-                              parties=[p, opponents(s)], terrain=s.get('terrain', ''), gym=GYM_RULES.get(k, ''),
-                              phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
+                              parties=[p, opponents(s)], terrain=s.get('terrain', ''),
+                              gym=GYM_RULES.get(k, ''),
+                              phase=s.get('phase', s.get('terrain', ''))
+                              if s['kind'] in ('boss', 'legend') else ''))
         if s['kind'] in ('boss', 'legend', 'gym'):
             p = team('charmander', lv, mates, max(1, lv-1))
             q = team('squirtle', lv, mates, max(1, lv-1))
-            cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds, partner_cards=False,
-                              parties=[p, q, opponents(s, True)], gym=GYM_RULES.get(k, ''),
-                              terrain=s.get('terrain', ''),
-                              phase=s.get('phase', s.get('terrain', '')) if s['kind'] in ('boss', 'legend') else ''))
+            cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
+                              partner_cards=False, parties=[p, q, opponents(s, True)],
+                              gym=GYM_RULES.get(k, ''), terrain=s.get('terrain', ''),
+                              phase=s.get('phase', s.get('terrain', ''))
+                              if s['kind'] in ('boss', 'legend') else ''))
     cases += maple_cases(seeds)
     cases += rival3_cases(seeds)
     return cases
@@ -167,13 +175,15 @@ def maple_cases(seeds, site=None):
     lv = min(level_cap(2), s['level'])
     # 双人道馆永远是合作（对面双胞胎各一只，2v2，不发伙伴牌）。
     foes = teams(s, True)
-    common = dict(seeds=seeds, gym=GYM_RULES['maple'], terrain=s.get('terrain', ''), phase='', partner_cards=False)
+    common = dict(seeds=seeds, gym=GYM_RULES['maple'], terrain=s.get('terrain', ''), phase='',
+                  partner_cards=False)
     cases = []
     for n, lead in enumerate(STARTERS[:4]):
         friend = STARTERS[(n+1) % 4]
         me = team(lead, lv, MAPLE_MATES, lv-1)
         cases.append(dict(name=f'gym maple L{s["level"]} solo {lead}+ai-{friend}', **common,
-                          parties=[me, team(friend, RIVAL_LEVELS[0], MAPLE_MATES, RIVAL_LEVELS[1]), *foes]))
+                          parties=[me, team(friend, RIVAL_LEVELS[0], MAPLE_MATES, RIVAL_LEVELS[1]),
+                                   *foes]))
         cases.append(dict(name=f'gym maple L{s["level"]} coop {lead}+{friend}', **common,
                           parties=[me, team(friend, lv, MAPLE_MATES, lv-1), *foes]))
     return cases
@@ -186,7 +196,8 @@ def maple_cases(seeds, site=None):
 
 def starter_cases(k, s, lv, seeds):
     foes = [opponents(s, True)]
-    common = dict(seeds=seeds, terrain=s.get('terrain', ''), phase=s.get('terrain', ''), partner_cards=False)
+    common = dict(seeds=seeds, terrain=s.get('terrain', ''), phase=s.get('terrain', ''),
+                  partner_cards=False)
     cases = []
     for n, lead in enumerate(STARTERS[:4]):
         friend = STARTERS[(n+1) % 4]
@@ -203,11 +214,13 @@ def variant_cases(seeds):
     cases = []
     for health, step in [(1, .02), (.8, .02), (.7, .02)]:
         for lead in STARTERS:
-            for lv, wild, wl in [(1, 'sentret', 2), (1, 'mareep', 2), (1, 'mareep', 3), (1, 'pichu', 3),
-                                 (2, 'pichu', 4), (2, 'meowth', 3)]:
+            for lv, wild, wl in [(1, 'sentret', 2), (1, 'mareep', 2), (1, 'mareep', 3),
+                                 (1, 'pichu', 3), (2, 'pichu', 4), (2, 'meowth', 3)]:
                 mates = [] if lv < 3 else ['sentret'] if lv < 5 else ['sentret', 'mareep']
-                cases.append(dict(name=f'h{health} s{step} {lead}{lv}-{wild}{wl}', seeds=seeds, level_step=step,
-                                  parties=[team(lead, lv, mates, max(1, lv-1)), [unit(mon(wild, wl), health)]]))
+                cases.append(dict(name=f'h{health} s{step} {lead}{lv}-{wild}{wl}', seeds=seeds,
+                                  level_step=step,
+                                  parties=[team(lead, lv, mates, max(1, lv-1)),
+                                           [unit(mon(wild, wl), health)]]))
     return cases
 
 
@@ -218,8 +231,9 @@ def run_battles(seeds=6, only='', variants=False):
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp)/'cases.json', Path(tmp)/'out.json'
         src.write_text(json.dumps(cases))
-        subprocess.run(['godot', '--headless', '--path', str(PROJECT), '-s', 'adventure/tools/balance_probe.gd',
-                        '--', str(src), str(dst)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(['godot', '--headless', '--path', str(PROJECT), '-s',
+                        'adventure/tools/balance_probe.gd', '--', str(src), str(dst)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return json.loads(dst.read_text())
 
 
@@ -240,7 +254,8 @@ def main():
             for r in results:
                 key = r['name'].split(' ')[0]+' '+r['name'].split(' ')[1]
                 g = groups.setdefault(key, [0, 0])
-                g[0] += r['wins']; g[1] += r['games']
+                g[0] += r['wins']
+                g[1] += r['games']
             for key, (w, n) in groups.items():
                 print(f'{key}: 野战胜率 {w/n:.0%} ({w}/{n})')
         spots = {}
@@ -248,10 +263,12 @@ def main():
             parts = r['name'].split(' ')
             if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival'):
                 g = spots.setdefault(parts[1], {'solo': [0, 0], 'coop': [0, 0]})[parts[3]]
-                g[0] += r['wins']; g[1] += r['games']
+                g[0] += r['wins']
+                g[1] += r['games']
         for k, g in spots.items():
             solo, coop = g['solo'], g['coop']
-            print(f"{k:<10} 单人 {solo[0]/max(1, solo[1]):.0%}" + (f"  合作 {coop[0]/coop[1]:.0%}" if coop[1] else ''))
+            print(f"{k:<10} 单人 {solo[0]/max(1, solo[1]):.0%}"
+                  + (f"  合作 {coop[0]/coop[1]:.0%}" if coop[1] else ''))
         for r in results:
             print(f"{r['name']:<44} {r['wins']}/{r['games']}  平局{r['draws']}  {r['mean_time']:.0f}s  剩余体力{r['hp_left']:.0%} {r['issue']}")
 

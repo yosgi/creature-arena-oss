@@ -1,25 +1,33 @@
-"""城外雾林《雾是谁的家》：两人在雾里走散，各听到一半的故事，重逢后一起选一条路。
-
-- 救下拉普拉斯以后第一次走进城外雾林就开始。正在托球日追初始伙伴时先不开始，等那边结束。
-- 走散：两段会面都谈完之前，同在雾林的两个人互相完全看不见（fog_apart，session.view 和 fog_mask 按它遮住对方）。
-  只看眼前的状态，不另记「隐身」：离开雾林、掉线、读档都不会有人一直看不见。
-- 会面：林中央的双弹瓦斯、林边的栖婆婆，一人一处，谁先走到算谁的。同伴不在（单人、掉线、不在雾林）时，
-  另一处由走散的同伴去谈，谈的内容照样放给在场的人看，所以一个人也能走完。
-- 重逢后的选择两人共用一份，谁选都算。打赢双弹瓦斯、或找到第一处脚印之前都可以改；打输了也可以改走远路。
-- 结局只由选的路决定，和花了多久无关：走直路，领头的双弹瓦斯死去，栖婆婆等到了雾面狐，回会馆继续主持托球日；
-  走远路，双弹瓦斯还在，栖婆婆已经去世，雾面狐留在桥头，托球日由槐叔接手（chapter4 按 fog_keeper_gone 换人）。
-- 进度全在共享的 flags 里，随存档保存；旧存档没有这些键，就是还没开始。
-地点由 journey.py 建表时调用 register() 登记（这里不在模块顶层导入 journey，免得循环导入）。
+"""The misty woods: the two trainers lose each other in the mist, each hears half of the story,
+and after meeting again they choose one way together.
+- It starts on the first visit after Lapras is safe, but waits while someone is following their
+starter on a held day.
+- Apart: until both talks are over, two trainers in the woods cannot see each other at all
+(fog_apart; session.view and fog_mask hide the other one). This is derived from the current state
+and never stored, so nobody stays invisible after leaving, disconnecting or loading.
+- The talks are with the Weezing in the middle and the old woman at the edge, one each, first come
+first served. When the friend is not there (solo, disconnected, elsewhere), the friend has the
+other talk off screen and its content is shown to whoever is present, so one player can finish
+alone.
+- The choice is shared, and either trainer can make it. It can be changed until Weezing is beaten
+or the first footprint is found, also after a loss.
+- The ending depends only on the chosen way, not on the time spent. Straight: the leading Weezing
+dies, the old woman gets her mist fox back and goes on hosting held days. The long way: Weezing
+lives, the old woman has died, the fox stays at the bridge and Uncle Huai takes over (chapter four
+asks fog_keeper_gone).
+- All progress is in the shared flags. Old saves without them have not started.
+journey calls register() while building its tables, so journey is not imported at the top of this
+module.
 """
 from math import dist
 
-from world.regions import OUTDOORS, Z, center
+from world.regions import Z, center
 
 WOODS = Z('fog_woods')
 HARBOR = Z('fog_harbor')
 HALL = Z('room.homing_hall')
 
-# 地点
+# Places.
 LEAD = 'fog_lead'
 GRANNY = 'fog_granny'
 BRIDGE = 'fog_bridge'
@@ -27,13 +35,13 @@ HOLLOW = 'fog_hollow'
 PRINTS = ('fog_print0', 'fog_print1')
 DITCH = 'fog_ditch'
 SPOT_KEYS = {LEAD, GRANNY, BRIDGE, HOLLOW, *PRINTS, DITCH}
-# 只弹对话、不在地图上的段落
+# Dialogue steps without a place on the map.
 ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING = (
     'fog_enter', 'fog_aside', 'fog_thin', 'fog_fade', 'fog_groom', 'fog_ending')
 TALKS = {ENTER, ASIDE, THIN_TALK, FADE, GROOM, ENDING}
 STORY = SPOT_KEYS | TALKS
 
-# 共享进度（flags 的键）。HEARD 记的是谁去谈的（'0' / '1'）。
+# Shared progress (keys of flags). HEARD holds which seat had the talk ('0' or '1').
 START = 'fog_started'
 HEARD = {LEAD: 'fog_heard_lead', GRANNY: 'fog_heard_granny'}
 THIN = 'fog_thinned'
@@ -41,28 +49,30 @@ ROUTE = 'fog_route'
 WON = 'fog_lead_gone'
 FOUND = ('fog_found0', 'fog_found1')
 FOX = 'fog_fox'
-COMBED = 'fog_combed'     # 给雾面狐梳了几下：'1' 到 '3'，不梳也能往下走
+COMBED = 'fog_combed'  # strokes of the comb for the mist fox, '1' to '3'; combing is optional
 END = 'fog_end'
 STRAIGHT, DETOUR = 'straight', 'detour'
 
 LEVEL = 9
 POWER = 2.3
-# 同伴离开雾林或掉线这么久（秒）以后，另一处会面才替他放出来；刚过门、闪断的不算。
+# The other talk is shown only after the friend has been away or disconnected for this many
+# seconds, so a door or a short dropout does not count.
 MATE_GRACE = 12
-# 站在桥头谈的时候，同伴在这么近（像素）以内就一起听。
+# For the talk at the bridge, a friend within this distance (pixels) listens too.
 TOGETHER = 300
 KEEPER_LOOK = 9
 HOST_LOOK = 8
 HOST = '槐叔'
 TANGLES = 3
 
-# 每段最多三句，其余的收在「再聊聊」里（MORE）：不看字也能靠画面和手记的目标往下走。
+# At most three lines at a time; the rest is behind "talk more" (MORE). The pictures and the
+# journal goal are enough to go on without reading.
 ENTER_LINES = (
     ('A', '跟紧我。过了这座桥，应该就能看见路了。'),
     ('B', '等等，你的声音——'),
     ('旁白', '雾从桥底涌上来。等两人再开口时，谁也没有听见回答。'),
 )
-# me：去谈的人。
+# me: the one who went there.
 LEAD_LINES = (
     ('双弹瓦斯', '这儿是我们的家。——对，我们的。小家伙们一出浓雾，气都喘不匀。'),
     ('me', '我朋友走丢了。你们熟悉这里，能不能帮我找找？'),
@@ -73,13 +83,13 @@ GRANNY_LINES = (
     ('me', '我去找它。您别一直站着，先到桥边歇一会儿。'),
     ('栖婆婆', '你带上这把梳子。它眼睛不好了，听见我拿指甲敲两下梳背，就知道是我来了。'),
 )
-# 同伴那边的会面，接在「另一边」那一句后面。
+# The friend's talk, added after the line about the other side.
 ASIDE_LINES = {
     LEAD: (('旁白', '另一边，{who}在林子中央遇见了双弹瓦斯，请它帮忙找你。'), LEAD_LINES[0], LEAD_LINES[2]),
     GRANNY: (('旁白', '另一边，{who}在林边遇见了栖婆婆，答应替她找雾面狐。'), GRANNY_LINES[0], GRANNY_LINES[2]),
 }
 THIN_LINE = '桥边的雾开始变薄。树与树之间，慢慢露出了一条路。'
-# lead：见过双弹瓦斯的人；comb：见过栖婆婆、拿着梳子的人。
+# lead: who met Weezing; comb: who met the old woman and holds the comb.
 ARGUE_LINES = (
     ('comb', '她刚才连梳子都握不住了。只要双弹瓦斯肯把路让开，我们就能从这里直着过去找雾面狐。'),
     ('lead', '再往里就是幼崽待的地方。那些孩子刚换了窝，今晚经不起再搬一次。'),
@@ -104,7 +114,7 @@ DITCH_LINES = (
     ('旁白', '雾面狐的一条后腿陷在浅沟里。有人走近，它就往后缩。'),
     ('comb', '它看不清我们。给，用指甲敲两下梳背。'),
 )
-# 找到以后蹲下来给它梳毛：每梳一下掉一簇泥和枯叶（画面上 followFox）。
+# Kneel down and comb the fox: each stroke removes some mud and leaves (followFox in the drawing).
 GROOM_LINES = {
     0: (('旁白', '两声轻响，它不躲了。它身上缠着泥和枯叶。'),),
     1: (('旁白', '一团湿泥掉了下来。它抖了抖耳朵，往你这边挪了半步。'),),
@@ -158,10 +168,11 @@ END_LOGS = {
     DETOUR: '带雾面狐回到桥边时，栖婆婆已经去世了。雾面狐趴在她脚边，等着那两下梳子声。',
 }
 FAR = '雾太浓，看不见同伴在哪儿。'
-# 手记的人物页用：moments 是 (flags 的键, 经历)，或者 (键, 值, 经历)，只看已有的 flags，不另存东西。
-# look 是数字时是人物外观，是文字时是伙伴的形态。栖婆婆的画像是单独画的（web/fog_art.js 的 grannyPortrait）。
+# Character cards (format in people.py). The old woman's portrait is drawn separately
+# (grannyPortrait in web/fog_art.js).
 CARDS = {
-    'qi_popo': dict(name='栖婆婆', look=KEEPER_LOOK, zone='fog_harbor', line='敲两下梳背，它就知道是我来了。', moments=[
+    'qi_popo': dict(name='栖婆婆', look=KEEPER_LOOK, zone='fog_harbor', line='敲两下梳背，它就知道是我来了。',
+                    moments=[
         (HEARD[GRANNY], '在雾林边上喊了雾面狐半天，把旧梳子交给了你们。'),
         (END, STRAIGHT, '靠着桥栏睡着了，雾面狐枕着她的膝盖。醒来后，它跟她一起回了会馆。'),
         (END, DETOUR, '没能等到雾面狐回来。会馆的名册上，都是她一笔一笔写的字。'),
@@ -171,7 +182,8 @@ CARDS = {
         (WON, '把最小的瓦斯弹推到同伴身边，和最后一团雾一起不见了。'),
         (END, DETOUR, '还守在林子中央。它认得你们了，不再往前挡。'),
     ]),
-    'fog_hazefox': dict(name='雾面狐', look='hazefox', zone='fog_woods', line='眼睛不好，喜欢把下巴搁在熟人的鞋上。', moments=[
+    'fog_hazefox': dict(name='雾面狐', look='hazefox', zone='fog_woods', line='眼睛不好，喜欢把下巴搁在熟人的鞋上。',
+                        moments=[
         (FOX, '听见两下梳背声，跟着你们走了。'),
         (COMBED, str(TANGLES), '你们蹲下来，把它身上的泥和枯叶都梳掉了。'),
         (END, STRAIGHT, '回到了栖婆婆身边，在会馆里趴在她脚边打盹。'),
@@ -184,7 +196,7 @@ CARDS = {
 
 
 def register(j):
-    """登记地点。都是 transient：不算进路牌上的调查进度。"""
+    """Register the places. All are transient, so they do not count as exploration on signposts."""
     spot = j.spot
     spot(LEAD, WOODS, 30, 18, '双弹瓦斯', 'boss', 'weezing', LEVEL, terrain='neutral', power=POWER,
          no_catch=True, rec=LEVEL, transient=True)
@@ -196,13 +208,13 @@ def register(j):
 
 class FogStory:
     def init_fog(self):
-        # 只在运行时用，不存档：各自上次有同伴在雾林的时刻（读档后从头数）；结局后婆婆是不是还在桥头。
+        # Runtime only: when each trainer last had the friend in the woods (starts anew after
+        # loading), and whether the old woman is still at the bridge after the ending.
         self.fog_mate_at = None
         self.fog_stay = False
-        self.fog_more = [None, None]      # 正在看「再聊聊」的那一段
-        self.fog_stroke = -9              # 上一次梳毛的时刻，画面用
+        self.fog_more = [None, None]  # the step whose "talk more" is open
+        self.fog_stroke = -9  # time of the last stroke, for the drawing
 
-    # ---- 状态 ----
     def fog_seats(self):
         return [0] if self.solo else [0, 1]
 
@@ -217,29 +229,33 @@ class FogStory:
         return route if route in (STRAIGHT, DETOUR) else None
 
     def fog_locked(self):
-        """已经不能改主意了：双弹瓦斯倒下了，或者找到了第一处脚印。"""
+        """The choice can no longer change: Weezing is down, or the first footprint was found."""
         return WON in self.flags or FOUND[0] in self.flags
 
     def fog_keeper_gone(self):
         return self.flags.get(END) == DETOUR
 
     def fog_waiting(self):
-        """故事该开始了还没开始。托球日追到一半时先让人追完，单人时同伴暂时离队也先等等。"""
+        """The story should start but has not. Let a held day finish first, and in solo play wait
+        for a companion who is away.
+        """
         return (self.tide_story['active'] and START not in self.flags and self.lake_roads_open()
                 and not self.ch3_rival_away()
                 and not any(self.ch4_holding(i) for i in self.fog_seats()))
 
     def fog_apart(self):
-        """两个人在雾里互相看不见：故事开始、两处会面还没都谈完，而且都在雾林。"""
+        """The two cannot see each other: the story runs, the talks are not both over, and both
+        are in the woods.
+        """
         return (self.fog_on() and THIN not in self.flags
                 and all(p['region'] == WOODS for p in self.players))
 
     def fog_met(self, i):
-        """这位训练家谈的是哪一处。"""
+        """Which talk this trainer had."""
         return next((k for k, flag in HEARD.items() if self.flags.get(flag) == str(i)), None)
 
     def fog_cast(self):
-        """(见过双弹瓦斯的座位, 见过栖婆婆的座位)。"""
+        """(seat that met Weezing, seat that met the old woman)."""
         lead = 1 if self.flags.get(HEARD[LEAD]) == '1' else 0
         return lead, 1-lead
 
@@ -248,7 +264,9 @@ class FogStory:
         seat = {'me': 'AB'[me], 'lead': 'AB'[lead], 'comb': 'AB'[comb]}
         name = self.players[lead].get('name') or '同伴'
         who = self.players[me].get('name') or '同伴'
-        return self.tide_lines([(seat.get(s, s), line.replace('{lead}', name).replace('{who}', who)) for s, line in rows])
+        return self.tide_lines([(seat.get(s, s),
+                                 line.replace('{lead}', name).replace('{who}', who))
+                                for s, line in rows])
 
     def fog_record(self, text):
         for i in self.fog_seats():
@@ -256,7 +274,7 @@ class FogStory:
         self.want_save = True
 
     def fog_free(self, i):
-        """这位训练家在雾林里，手上没事，可以弹一段对话。"""
+        """Whether this trainer is in the woods with free hands, so that a dialogue can open."""
         return self.players[i]['region'] == WOODS and not self.busy(i)
 
     def fog_tell(self, i, key):
@@ -265,14 +283,16 @@ class FogStory:
         self.tide_open(i, key)
 
     def fog_follow(self):
-        """雾面狐现在跟着谁：先跟找到它的人，那个人不在雾林或掉线了就跟另一位。"""
+        """Whom the mist fox follows: the one who found it, or the other when that one is
+        elsewhere or disconnected.
+        """
         if FOX not in self.flags or self.fog_done() or not self.fog_on():
             return None
         first = 1 if self.flags[FOX] == '1' and not self.solo else 0
-        here = [i for i in ([0] if self.solo else [first, 1-first]) if self.players[i]['region'] == WOODS]
+        here = [i for i in ([0] if self.solo else [first, 1-first])
+                if self.players[i]['region'] == WOODS]
         return next((i for i in here if not self.offline[i]), here[0] if here else None)
 
-    # ---- 地图上的样子 ----
     def fog_visible(self, k):
         if not self.fog_on():
             return False
@@ -281,25 +301,29 @@ class FogStory:
         if k == GRANNY:
             return THIN not in self.flags
         if k == BRIDGE:
-            # 走直路的结局里，婆婆睡醒后带着雾面狐回会馆，桥头就空了。
+            # In the straight ending the old woman goes home with the fox after her sleep, and the
+            # bridge is empty.
             return THIN in self.flags and (self.flags.get(END) != STRAIGHT or self.fog_stay)
         if k == HOLLOW:
             return WON in self.flags and FOX not in self.flags
         if self.fog_route() != DETOUR or FOX in self.flags:
             return False
-        return k == PRINTS[0] or FOUND[0] in self.flags and (k == PRINTS[1] or FOUND[1] in self.flags)
+        return (k == PRINTS[0] or FOUND[0] in self.flags
+                and (k == PRINTS[1] or FOUND[1] in self.flags))
 
     def fog_seat_visible(self, i, k):
-        """走散的时候一人只去一处：别人谈着的、自己已经谈过另一处的，都找不到。"""
+        """While apart, each trainer can only find one talk: not the one the other is having, nor
+        a second one after their own.
+        """
         if k not in HEARD or THIN in self.flags:
             return True
         met = self.fog_met(i)
         if self.fog_aside(i) == k:
-            return True  # 镜头正放着同伴那一处
+            return True  # the view is showing the friend's side
         return met == k or met is None and HEARD[k] not in self.flags
 
     def fog_aside(self, i):
-        """正在看「另一边」：镜头该放的是哪一处（同伴谈的那一处）。"""
+        """While reading "the other side": which place the view should show."""
         if not self.panel[i] or self.panel[i][0] != ASIDE:
             return None
         return LEAD if self.fog_met(i) == GRANNY else GRANNY
@@ -314,7 +338,8 @@ class FogStory:
             if WON in self.flags:
                 point.update(form='', name='年幼的瓦斯弹')
             point['young'] = True
-            # 守着 → 认得你们了；或者它不在了 → 再来时，最小的那只学着它挡在前面。
+            # On guard, then it knows you; or it is gone, and later the smallest one stands guard
+            # like it did.
             if WON in self.flags:
                 point['mood'] = 'brave' if end and not self.fog_stay else 'left'
             else:
@@ -323,7 +348,8 @@ class FogStory:
             point.update(trainer=KEEPER_LOOK, pose='stand', tool=HEARD[GRANNY] not in self.flags)
         elif k == BRIDGE:
             if not end or self.fog_stay:
-                point.update(trainer=KEEPER_LOOK, pose={STRAIGHT: 'sleep', DETOUR: 'gone'}.get(end, 'rest'))
+                point.update(trainer=KEEPER_LOOK,
+                             pose={STRAIGHT: 'sleep', DETOUR: 'gone'}.get(end, 'rest'))
             else:
                 point['known'] = True
             if end:
@@ -343,13 +369,15 @@ class FogStory:
             target = self.fog_target(i)
             s['done'] = k != target
             s['call'] = k == target and self.fog_ready(i, k)
-            s['quiet'] = True      # 做完一步不响「任务完成」的短音
+            s['quiet'] = True  # no "task done" sound after this step
             s['label'] = {LEAD: '看看幼崽' if WON in self.flags else '和双弹瓦斯说话', GRANNY: '和老婆婆说话',
                           HOLLOW: '看看雾面狐', DITCH: '看看雾面狐',
                           BRIDGE: '看看雾面狐' if self.fog_keeper_gone() else '和栖婆婆说话'}.get(k, '看看脚印')
 
     def fog_ready(self, i, k):
-        """头上要不要跳感叹号：现在过去就有事做的才跳。桥头还在等人的时候不跳。"""
+        """Whether to show an exclamation mark: only where something can be done now, not while
+        the one at the bridge is still waiting.
+        """
         if k != BRIDGE:
             return True
         if FOX in self.flags:
@@ -358,7 +386,9 @@ class FogStory:
         return THIN in self.flags
 
     def fog_level(self, z):
-        """画面上故事里的雾有多浓：2 走散时，1 双弹瓦斯还守着，0 没有。"""
+        """How thick the story's mist is drawn: 2 while apart, 1 while Weezing is on guard, 0
+        without.
+        """
         if z != WOODS or not self.fog_on() or WON in self.flags:
             return 0
         return 1 if THIN in self.flags else 2
@@ -379,18 +409,20 @@ class FogStory:
         return int(n) if n in ('1', '2', '3') else 0
 
     def fog_mask(self, i, scene):
-        """走散时，场景里和同伴有关的东西也一起遮住：投球、钓线、标记。人本身由 session.view 遮。"""
+        """While apart, also hide what belongs to the friend in the scene: throws, fishing lines,
+        marks. session.view hides the person.
+        """
         if not self.fog_apart():
             return scene
         j = 1-i
         for key in ('events', 'lines'):
             scene[key] = [None if n == j else v for n, v in enumerate(scene[key])]
-        scene['trip']['marks'] = [None if n == j else v for n, v in enumerate(scene['trip']['marks'])]
+        scene['trip']['marks'] = [None if n == j else v
+                                  for n, v in enumerate(scene['trip']['marks'])]
         return scene
 
-    # ---- 路牌目标 ----
     def fog_target(self, i):
-        """这位训练家在雾林里的下一步。"""
+        """This trainer's next step in the woods."""
         if not self.fog_on() or self.fog_done():
             return None
         if THIN not in self.flags:
@@ -406,7 +438,9 @@ class FogStory:
         return next((k for k, flag in zip(PRINTS, FOUND) if flag not in self.flags), DITCH)
 
     def fog_goal(self, i):
-        """救下拉普拉斯以后，下一段主线就是雾林。已经走进别的章节区域时不抢那边的目标（signs.goal）。"""
+        """After Lapras is safe the main story continues in the woods. Inside another chapter's
+        zones that chapter's goal wins (signs.goal).
+        """
         if self.fog_waiting():
             return ENTER
         if self.fog_on() and not self.fog_done():
@@ -420,7 +454,7 @@ class FogStory:
             return None
         from field.journey import SPOTS
         s = self.fog_spot(dict(SPOTS[key]))
-        # 只看手记这一行也知道去做什么。
+        # This one line in the journal is enough to know what to do.
         name = {LEAD: '守在林子中央的双弹瓦斯', GRANNY: '在林边喊伙伴的老婆婆', HOLLOW: '树根下的雾面狐，敲两下梳背',
                 PRINTS[0]: '水边的脚印，沿着它找雾面狐', PRINTS[1]: '下游的脚印，沿着它找雾面狐',
                 DITCH: '陷在浅沟里的雾面狐，把它救出来'}.get(key, s['name'])
@@ -431,21 +465,23 @@ class FogStory:
                     else '桥边，和同伴商量走哪条路')
         return dict(id=key, name=name, z=s['z'], x=s['x'], y=s['y'])
 
-    # ---- 对话 ----
     def fog_met_spot(self, i, key):
-        """inspect 之后：第一次走到双弹瓦斯或栖婆婆跟前，这处会面就算这个人的。"""
+        """After inspect: the first time someone reaches Weezing or the old woman, that talk
+        belongs to them.
+        """
         if THIN in self.flags or key not in HEARD or HEARD[key] in self.flags or self.fog_met(i):
             return
         self.flags[HEARD[key]] = str(i)
         self.want_save = True
 
     def fog_talking(self):
-        """还有人在听会面的内容，先不散雾。"""
-        return any(self.panel[i] and self.panel[i][0] in (*HEARD, ASIDE) and self.players[i]['region'] == WOODS
-                   and not self.offline[i] for i in self.fog_seats())
+        """Someone is still reading a talk, so the mist stays."""
+        return any(self.panel[i] and self.panel[i][0] in (*HEARD, ASIDE)
+                   and self.players[i]['region'] == WOODS and not self.offline[i]
+                   for i in self.fog_seats())
 
     def fog_switch(self, i):
-        """改走另一条路的按钮；已经定下来、或者正打着的时候没有。"""
+        """Button to take the other way; none once it is final or while a battle runs."""
         if self.fog_locked() or LEAD in self.busy_sites:
             return []
         return [[DETOUR, '算了，沿脚印绕过去']] if self.fog_route() == STRAIGHT else [[STRAIGHT, '还是从中间过去']]
@@ -460,7 +496,7 @@ class FogStory:
         elif key == THIN_TALK:
             rows = (('旁白', THIN_LINE),)
         elif key == ASIDE:
-            # 走散的同伴那边：谈的是我没去的那一处。
+            # The friend's side: the place I did not go to.
             me = 1-i
             other = self.fog_aside(i) or (LEAD if self.fog_met(i) == GRANNY else GRANNY)
             rows, more = ASIDE_LINES[other], other
@@ -536,8 +572,9 @@ class FogStory:
             rows = MORE[more]
         elif more:
             buttons = [*buttons, ['more', '再待一会儿' if more == DETOUR else '再聊聊']]
-        return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.fog_lines(rows, me),
-                                     buttons=buttons, form=form, level=0))
+        return self.story_panel(dict(ticket=ticket, id=key, title=title,
+                                     text=self.fog_lines(rows, me), buttons=buttons, form=form,
+                                     level=0))
 
     def fog_resolve(self, i, key, cmd):
         from field.journey import SPOTS
@@ -568,13 +605,14 @@ class FogStory:
             self.fog_record(LOGS[FOX])
             for j in self.fog_seats():
                 same = self.panel[j] and self.panel[j][0] == key
-                if j == i or same or self.fog_free(j) and dist(self.players[j]['pos'], p['pos']) <= TOGETHER:
+                if (j == i or same or self.fog_free(j)
+                    and dist(self.players[j]['pos'], p['pos']) <= TOGETHER):
                     self.fog_tell(j, GROOM)
         elif key == BRIDGE and cmd == 'tap':
             self.notice(i, '两声轻响。雾面狐抬起头，往声音这边挪了挪，又趴下了。')
 
     def fog_groom(self, i):
-        """给雾面狐梳一下：两个人开着的面板一起往下走。"""
+        """One stroke of the comb; panels of both trainers move on together."""
         if self.fog_follow() is None or self.fog_combs() >= TANGLES:
             return
         self.flags[COMBED] = str(self.fog_combs()+1)
@@ -585,8 +623,11 @@ class FogStory:
                 self.tide_open(j, GROOM)
 
     def fog_choose(self, route):
-        """两人共用一次决定：谁选都算，另一个人开着的同一段也收起来。"""
-        if self.fog_locked() or LEAD in self.busy_sites or self.fog_route() == route or THIN not in self.flags:
+        """One decision for both: either trainer can make it, and the same step on the other
+        screen closes.
+        """
+        if (self.fog_locked() or LEAD in self.busy_sites or self.fog_route() == route
+            or THIN not in self.flags):
             return
         self.flags[ROUTE] = route
         self.fog_record(LOGS[route])
@@ -613,7 +654,9 @@ class FogStory:
             done['fogStory'] = FADE
 
     def fog_finish(self):
-        """带着雾面狐回到桥头：结局只看选的路，只结算一次。"""
+        """Back at the bridge with the fox: the ending depends only on the chosen way and is
+        settled once.
+        """
         end = DETOUR if self.fog_route() == DETOUR else STRAIGHT
         self.flags[END] = end
         self.fog_stay = True
@@ -630,7 +673,7 @@ class FogStory:
         return p['region'] == WOODS and dist(p['pos'], center(s['x'], s['y'])) <= TOGETHER
 
     def fog_inspected(self, i, key):
-        """inspect 打开面板之后的后续。"""
+        """What follows after inspect opened a panel."""
         self.fog_more[i] = None
         self.fog_met_spot(i, key)
         if key != BRIDGE or self.fog_done():
@@ -640,15 +683,17 @@ class FogStory:
             if who is not None and self.fog_near_bridge(who):
                 self.fog_finish()
         elif not self.fog_route():
-            # 重逢：同伴就在附近、手上没事，就一起听。
+            # Together again: a friend nearby with free hands listens too.
             for j in self.fog_seats():
                 if j != i and self.fog_near_bridge(j) and self.fog_free(j):
                     self.fog_tell(j, BRIDGE)
 
-    # ---- 每帧 ----
     def tick_fog(self):
-        here = [i for i in self.fog_seats() if self.players[i]['region'] == WOODS and not self.offline[i]]
-        if self.fog_stay and (not here or any(self.players[i]['region'] in (HARBOR, HALL) for i in self.fog_seats())):
+        here = [i for i in self.fog_seats() if self.players[i]['region'] == WOODS
+                and not self.offline[i]]
+        if (self.fog_stay
+            and (not here
+                 or any(self.players[i]['region'] in (HARBOR, HALL) for i in self.fog_seats()))):
             self.fog_stay = False
         if not here:
             return
@@ -657,7 +702,8 @@ class FogStory:
             self.fog_record(LOGS[START])
         if not self.fog_on() or self.fog_done():
             return
-        # 这段故事走到哪儿都要停下来说话，好斗的野生伙伴先不扑人；想打的照样可以自己找它们打。
+        # The story keeps stopping for talks here, so aggressive wild partners do not attack;
+        # players can still start battles themselves.
         for i in here:
             self.grace[i] = max(self.grace[i], self.now+1)
         if THIN in self.flags:
@@ -685,7 +731,8 @@ class FogStory:
                     self.notice(i, THIN_LINE)
             return
         for i in here:
-            # 自己谈完了，同伴又不在：把同伴那一处也放出来。单人时同伴本来就走散在雾里，不用等。
+            # One talk is done and the friend is not there: show the friend's talk too. In solo
+            # play the companion is lost in the mist anyway, so there is no wait.
             if self.fog_met(i) and self.fog_free(i) and (
                     self.solo or 1-i not in here and self.now-self.fog_mate_at[i] > MATE_GRACE):
                 left = next(k for k in HEARD if HEARD[k] not in self.flags)

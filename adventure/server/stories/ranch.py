@@ -1,4 +1,4 @@
-"""牧场骗局的共享进度和按席位结算的金币。"""
+"""The fraud on the ranch: shared progress, and coins settled per seat."""
 from math import dist
 
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, TILE, center, cell, route
@@ -10,29 +10,31 @@ SHEEP = 'ranch_sheep'
 EVIDENCE = 'ranch_evidence'
 RETURN = 'ranch_return'
 CHOICE = 'ranch_choice'
-# 第一次走进牧场时，阿响远远招手喊人。
+# On the first visit A'Xiang waves from afar.
 CALL = 'ranch_call'
 STORY = {FRAUD, SHEEP, EVIDENCE, RETURN, CALL}
-# 阿响开口要的数；身上不够时有多少要多少，实际交出去的记在 PAID，拆穿后照数退回。
+# The price A'Xiang asks. With less money he takes all there is; PAID records the amount, which is
+# returned in full after he is exposed.
 FEE = 80
 PAID = 'ranch_paid'
-# 小卷回家后，阿牧给每位玩家的谢礼。
+# Amu's thanks to each player once Xiaojuan is home.
 GIFT = (('bread', 2), ('charm', 1))
 HERDER = 6
 HERDER_LOOK = 12
 HERDER_OUTSIDE = (25, 22)
 SHEEP_HOME = (24, 22)
-# 查完小屋后阿牧跟着走；LEAD 记的是谁带的路。
+# After the hut has been searched Amu follows; LEAD records who led the way.
 LEAD = 'ranch_lead'
-# 拆穿后小卷先在原地接着睡，阿牧守在旁边；两位玩家都离开牧场后，他们才回小屋门口。
+# After the exposure Xiaojuan goes on sleeping and Amu stays beside it. They return to the hut
+# once both players have left the ranch.
 HERDER_BESIDE = (34, 32)
-# 阿响和小芒从南边的路跑出牧场。
+# A'Xiang and Xiaomang run off along the southern road.
 RUN_FROM, RUN_TO = (33, 29), (32, 41)
 RUN_SPEED = 130
 
 
 def run_path():
-    """逃跑路线（格子坐标），和玩家走的是同一套寻路。"""
+    """Their escape route in cells, from the same path search that players use."""
     steps = route(center(*RUN_FROM), center(*RUN_TO), RANCH, travel=True, blocked=set())
     path = [list(RUN_FROM)]
     for point in reversed(steps):
@@ -42,7 +44,7 @@ def run_path():
 
 
 RUN_PATH = run_path()
-# 小芒晚半拍起跑，多留一点时间。
+# Xiaomang starts half a beat later, so allow a little more time.
 RUN_TIME = sum(dist(a, b) for a, b in zip(RUN_PATH, RUN_PATH[1:]))*TILE/RUN_SPEED + .6
 
 OFFER = (
@@ -76,20 +78,26 @@ EXPOSE = (
 
 class RanchStory:
     def init_ranch(self):
-        self.ranch_run = None        # 打赢后：{'start': 起跑时刻，还没关结算页时是 None}
-        self.ranch_stay = False      # 打赢后：小卷和阿牧还留在原地
+        # after the win: {'start': time they ran, or None while a result is still open}
+        self.ranch_run = None
+        self.ranch_stay = False  # after the win: Xiaojuan and Amu are still where they were
 
     def ranch_flee(self):
-        """关掉结算页、回到牧场后才起跑，免得在结算页后面跑完了没人看见。"""
+        """They only run once the result is closed and the player is back on the ranch, or nobody
+        would see it.
+        """
         if self.ranch_run and self.ranch_run['start'] is None:
             self.ranch_run['start'] = self.now
 
     def ranch_running(self):
-        """给客户端的逃跑动画：已经跑了几秒、走哪条路。客户端照本地时钟画，不靠快照一格一格挪。"""
+        """The escape for the client: seconds since the start and the route. The client animates
+        it with its own clock instead of following snapshots.
+        """
         run = self.ranch_run
         if not run or run['start'] is None:
             return None
-        return dict(at=run['start'], age=round(self.now-run['start'], 3), speed=RUN_SPEED, path=RUN_PATH)
+        return dict(at=run['start'], age=round(self.now-run['start'], 3), speed=RUN_SPEED,
+                    path=RUN_PATH)
 
     def tick_ranch(self):
         run = self.ranch_run
@@ -100,7 +108,9 @@ class RanchStory:
             self.ranch_stay = False
 
     def ranch_follow(self):
-        """阿牧现在跟着哪位玩家：查到纸条以后、拆穿之前，跟着带路的人；带路的人不在牧场就跟另一位。"""
+        """Which player Amu follows between finding the note and the exposure: the one who led the
+        way, or the other one when that player is not on the ranch.
+        """
         if EVIDENCE not in self.flags or FRAUD in self.flags or not self.tide_story['active']:
             return None
         lead = 1 if self.flags.get(LEAD) == '1' and not self.solo else 0
@@ -118,7 +128,8 @@ class RanchStory:
         if FRAUD in self.flags:
             z, x, y = RANCH, *(HERDER_BESIDE if self.ranch_stay else HERDER_OUTSIDE)
         elif self.ranch_follow() is not None:
-            # 正跟在玩家身后（trip.escorts，由客户端画），自己的岗位上没有人。
+            # He is following a player (trip.escorts, drawn by the client), so nobody is at his
+            # post.
             z, x, y = -1, *person.inside[1:]
         else:
             z, x, y = person.inside
@@ -128,7 +139,7 @@ class RanchStory:
         return True
 
     def ranch_enter(self, i):
-        """第一次走进牧场：先看到有人招手，每位玩家各看一次。"""
+        """First visit to the ranch: someone waves. Each player sees it once."""
         if not self.ranch_visible(FRAUD) or CHOICE in self.flags or CALL in self.seen[i]:
             return
         self.seen[i][CALL] = 1
@@ -137,11 +148,11 @@ class RanchStory:
         self.tide_open(i, CALL)
 
     def ranch_price(self, i):
-        """阿响能从这位玩家身上要走多少：不到 80 就全部要走。"""
+        """How much A'Xiang can take from this player: everything below 80."""
         return max(0, min(FEE, self.life.coins[i]))
 
     def ranch_paid(self):
-        """已经交出去的金币。没有这一项的旧存档付的都是整 80。"""
+        """Coins already handed over. Old saves without this entry always paid the full 80."""
         return int(self.flags.get(PAID, FEE))
 
     def ranch_choose(self, i, cmd):
@@ -201,7 +212,8 @@ class RanchStory:
                 rows = OFFER
                 price = self.ranch_price(i)
                 if price:
-                    buttons.append(['pay', f'给他 {price} 金币' if price == FEE else f'把身上的 {price} 金币全给他'])
+                    buttons.append(['pay', f'给他 {price} 金币' if price == FEE
+                                    else f'把身上的 {price} 金币全给他'])
                 buttons.append(['refuse', '先去牧人小屋看看'])
         elif key == EVIDENCE:
             title = '羊铃'
@@ -228,7 +240,8 @@ class RanchStory:
             if FRAUD in self.flags:
                 rows += (('阿牧', '它又睡着了。你看，尾巴是不是在抖？'),)
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
-                                     buttons=buttons, form='mareep' if key == SHEEP else '', level=0))
+                                     buttons=buttons, form='mareep' if key == SHEEP else '',
+                                     level=0))
 
     def ranch_resolve(self, i, key, cmd):
         if key != FRAUD or not self.ranch_visible(key):
@@ -253,7 +266,7 @@ class RanchStory:
                 self.life.coins[seat] += paid
                 self.record(seat, f'阿响退回了你付的 {paid} 金币。')
                 note = f'退回 {paid} 金币。'
-            # 谢礼两人各一份；背包放不下的换成金币（stow）。
+            # Each player gets the gift; what does not fit into the bag becomes coins (stow).
             gift = '、'.join(self.stow(seat, item, qty) for item, qty in GIFT)
             self.record(seat, '阿牧的谢礼：'+gift+'。')
             self.notice(seat, note+'阿牧的谢礼：'+gift)
@@ -278,7 +291,7 @@ class RanchStory:
         return None
 
 
-# 手记里的人物卡片（写法见 people.py）。
+# Character cards (format in people.py).
 CARDS = {
     'amu': dict(name='阿牧', look=HERDER_LOOK, zone=RANCH, line='小卷，起来吃草了。', moments=[
         (EVIDENCE, '跟我们说小卷只是在打盹，一起回去当面问清楚。'),

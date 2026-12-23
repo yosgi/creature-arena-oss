@@ -1,26 +1,28 @@
-"""灯塔下的电龙：和它的合照、灯塔里的旧照片，还有它的招呼和摸摸头。
-
-乔叔给两位主角和电龙拍一张合照，收进手记；灯塔里还摆着主人和小咩利羊的旧照片。
-
-以后的章节要用这张合照：
-- 拍过没有：flags[PHOTO_FLAG]（全队共用，存在 flags 里）；
-- 照片内容：dragon_photo()，没拍过是 None。两人的样子定格在拍照那一刻，之后换衣服不会变。
+"""Ampharos at the lighthouse: the photo with it, the old photo inside the lighthouse, its
+greeting and petting.
+Uncle Qiao takes a picture of both trainers with Ampharos for the journal. In the lighthouse
+stands an old photo of its trainer with a young Mareep.
+Later chapters can use the photo:
+- whether it was taken: flags[PHOTO_FLAG], shared by the team;
+- its content: dragon_photo(), or None. The looks of both trainers are fixed at the time of the
+picture.
 """
 from math import dist
 
 from world.regions import OUTDOORS, TOWN, center
 
 PHOTO_FLAG = 'tide_photo'
-# 沉船底舱捡到的那张旧照（bay_story.PHOTO；这里不导入，免得绕圈）。
+# The old photo found in the wreck (stories.bay.PHOTO, not imported here to avoid a cycle).
 BAY_PHOTO = 'bay_photo'
 LEAD, PRINT, OLD = 'dragon_photo', 'dragon_print', 'old_photo'
-# 只有面板、不占地图格子的两段；OLD 是灯塔里的真实地点（journey.SPOTS）。
+# Two panels without a place on the map. OLD is a real place in the lighthouse.
 PHOTO_PANELS = {LEAD, PRINT}
 DRAGON_SPOTS = {'lamplight', OLD}
 NOTE = '乔叔在灯塔下给我们和电龙拍了一张合照。'
-# 好友在这个距离以内（像素）、手上没事时，一起看刚拍好的照片。
+# A friend within this distance (pixels) with free hands looks at the new photo as well.
 NEARBY = 200
-# 电龙的动作和各自的时长（秒，和 web/dragon.js 一致）；走多近算见到、走多远算离开；两次招呼至少隔多久。
+# Ampharos's gestures and their length in seconds (same as in web/dragon.js), how near counts as
+# meeting it, how far as leaving, and the pause between two greetings.
 GREET, WELCOME, PET = 'greet', 'welcome', 'pet'
 ACT_TIME = {GREET: 1.8, WELCOME: 2.8, PET: 2.8}
 GREET_NEAR, GREET_FAR, GREET_REST = 110, 240, 60
@@ -58,7 +60,7 @@ OLD_LINK = (
 
 
 def clean_photo(raw):
-    """存档里的照片：两人各一份样子。坏数据返回 None。"""
+    """The saved photo, with one look per trainer, or None for bad data."""
     looks = raw.get('looks') if isinstance(raw, dict) else None
     if not isinstance(looks, list) or len(looks) != 2:
         return None
@@ -67,9 +69,10 @@ def clean_photo(raw):
         if not isinstance(p, dict) or type(p.get('look')) is not int or not 0 <= p['look'] <= 7:
             return None
         worn = p.get('accessories')
-        out.append(dict(look=p['look'], outfit=p['outfit'] if isinstance(p.get('outfit'), str) else '',
-                        accessories={k: v for k, v in (worn if isinstance(worn, dict) else {}).items()
-                                     if isinstance(k, str) and isinstance(v, str)}))
+        out.append(dict(look=p['look'], outfit=p['outfit'] if isinstance(p.get('outfit'), str)
+                        else '', accessories={k: v for k, v in (worn if isinstance(worn, dict)
+                                                                else {}).items()
+                                              if isinstance(k, str) and isinstance(v, str)}))
     return dict(looks=out, fed=raw.get('fed') is True)
 
 
@@ -78,7 +81,9 @@ class DragonPhoto:
         return self.tide_story.get('photo') if PHOTO_FLAG in self.flags else None
 
     def load_dragon_photo(self, value):
-        """照片和 flag 要么都在，要么都不在：缺一样就当没拍过，下次去看电龙还能拍。"""
+        """Photo and flag exist together or not at all. If one is missing, the photo counts as not
+        taken and can still be taken on the next visit.
+        """
         photo = clean_photo(value.get('photo')) if PHOTO_FLAG in self.flags else None
         self.tide_story['photo'] = photo
         if photo is None:
@@ -90,7 +95,9 @@ class DragonPhoto:
         return p['region'] == TOWN and dist(p['pos'], center(s['x'], s['y'])) <= reach
 
     def dragon_greeting(self):
-        """再回来看它时的招呼，跟着旅途变。只说「你」：另一位不一定在旁边。"""
+        """Its greeting on a later visit, following the journey. It only addresses "you", since
+        the other trainer may be elsewhere.
+        """
         from stories.lake import NET
         from stories.ranch import FRAUD
         if any(row.get('maple') == '胜利' for row in self.seen[:1 if self.solo else 2]):
@@ -102,7 +109,7 @@ class DragonPhoto:
         return '电龙认出了你，尾巴上的灯亮了两下。'
 
     def photo_panel(self, i, key):
-        """返回 (标题, 正文, 按钮, 要展示的照片)。"""
+        """Return (title, text, buttons, photo to show)."""
         if key == LEAD:
             lines = LEAD_FED if 'give' in self.tide_story['choice'] else LEAD_KEPT
             return '灯塔下的合照', self.tide_lines(lines), [['shoot', '看镜头！']], None
@@ -118,7 +125,9 @@ class DragonPhoto:
             self.seen[i][OLD] = 'done'
 
     def offer_photo(self, i):
-        """看完面包那段就拍。走开了、或已经拍过，就不打扰；以后去看电龙还能拍。"""
+        """Take the picture right after the bread scene. Do not interrupt someone who walked away
+        or already has it; it can still be taken later.
+        """
         if PHOTO_FLAG not in self.flags and self.near_dragon(i, NEARBY):
             self.tide_open(i, LEAD)
 
@@ -126,13 +135,16 @@ class DragonPhoto:
         if PHOTO_FLAG not in self.flags:
             self.flags[PHOTO_FLAG] = NOTE
             self.tide_story['photo'] = clean_photo(dict(
-                looks=[dict(look=p.get('look', n), outfit=p.get('outfit'), accessories=p.get('accessories'))
+                looks=[dict(look=p.get('look', n), outfit=p.get('outfit'),
+                            accessories=p.get('accessories'))
                        for n, p in enumerate(self.players[:2])],
                 fed='give' in self.tide_story['choice']))
             for seat in ([0] if self.solo else [0, 1]):
                 self.record(seat, NOTE)
             if BAY_PHOTO in self.flags:
-                self.bay_keep_photo()       # 先捡到底舱的旧照、后拍合照：补上「夹在同一页」
+                # the old photo from the wreck was found first: add the line about keeping both on
+                # one page
+                self.bay_keep_photo()
             self.want_save = True
             j = 1-i
             if not self.solo:
@@ -146,14 +158,15 @@ class DragonPhoto:
                     self.notice(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
         self.tide_open(i, PRINT)
 
-    # ---- 打招呼和摸摸头 ----
-    # 走近时甩甩尾巴、亮一下灯（GREET）；拍过合照后，从别处回镇上再见到，会高兴得跳起来（WELCOME）。
-    # 只有动作，不存档；客户端按 dragon_moment 给的种类和时刻画（web/dragon.js）。
+    # Greeting and petting. When someone approaches, it wags its tail and lights up (GREET); after
+    # the photo, a return from elsewhere makes it jump for joy (WELCOME).
+    # Only gestures, nothing is saved. The client draws them from the kind and time in
+    # dragon_moment (web/dragon.js).
     def init_dragon(self):
-        self.dragon_act = None              # {'kind', 'at'}
-        self.dragon_armed = [True, True]    # 走远过，下次走近才算
-        self.dragon_away = [False, False]   # 拍照以后离开过潮汐镇
-        self.dragon_rest = 0                # 这之前不再打一般的招呼
+        self.dragon_act = None  # {'kind', 'at'}
+        self.dragon_armed = [True, True]  # someone went far away, so the next approach counts
+        self.dragon_away = [False, False]  # left Tide town since the photo
+        self.dragon_rest = 0  # no ordinary greeting before this time
 
     def dragon_play(self, kind):
         self.dragon_act = dict(kind=kind, at=self.now)
@@ -161,17 +174,18 @@ class DragonPhoto:
 
     def dragon_moment(self):
         act = self.dragon_act
-        return dict(kind=act['kind'], at=round(act['at'], 2), age=round(self.now-act['at'], 2)) if act else None
+        return (dict(kind=act['kind'], at=round(act['at'], 2), age=round(self.now-act['at'], 2))
+                if act else None)
 
     def tick_dragon(self):
         act = self.dragon_act
         if act and self.now-act['at'] >= ACT_TIME[act['kind']]:
             self.dragon_act = act = None
-        # 还没送面包、也没陪它坐过：它只望着海，不理人。
+        # Nobody has brought bread or sat with it yet: it only looks at the sea.
         if not self.tide_story['active'] or not any(self.tide_story['choice']):
             return
         seats = [0] if self.solo else [0, 1]
-        # 旁边有人正在看剧情：不打招呼，正打着的也停下。
+        # Someone nearby is reading a dialogue: do not greet, and stop a greeting that is running.
         talking = any(self.panel[i] and self.near_dragon(i, GREET_FAR) for i in seats)
         if talking and act and act['kind'] != PET:
             self.dragon_act = act = None
@@ -180,8 +194,8 @@ class DragonPhoto:
                 self.dragon_away[i] = True
             if not self.near_dragon(i, GREET_FAR):
                 self.dragon_armed[i] = True
-            elif self.dragon_armed[i] and self.near_dragon(i, GREET_NEAR) and not talking \
-                    and not self.busy(i, include_walk=False):
+            elif (self.dragon_armed[i] and self.near_dragon(i, GREET_NEAR) and not talking
+                  and not self.busy(i, include_walk=False)):
                 self.dragon_armed[i] = False
                 welcome = bool(self.dragon_photo()) and self.dragon_away[i]
                 self.dragon_away[i] = False

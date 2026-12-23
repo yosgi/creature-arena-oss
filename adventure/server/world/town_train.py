@@ -1,24 +1,27 @@
-"""枫桥镇的环线小火车和枫树林里路过的火车：车在哪儿只由时间决定。
-
-服务端用 Field.now 算，客户端用同一份时刻表和同一个钟自己算（web/town.js 的 trainAt 是这里的翻译），
-所以两位玩家、两半屏幕看到的是同一列车，断线重连、读档回来车也在它该在的地方。
-这个文件只有纯函数，不碰存档和玩家。
+"""The loop train of Maple town and the train that passes through the maple wood. Their positions
+depend only on the time.
+The server uses Field.now and the client computes the same timetable from the same clock (trainAt
+in web/town.js mirrors this file), so both players and both halves of a shared screen see the same
+train, also after reconnecting or loading.
+Only pure functions; no saves and no players.
 """
 from math import cos, hypot, sin
 
 from world import town_map
 from world.town_map import DWELL, LENGTH, SPEED, STATIONS, STOPS, TILE, WOOD_RAIL, at
 
-EASE = 1.5                 # 起步、进站各用多少秒
-# 车头中心在停车点；后面每节车厢的中心依次往后隔 CAR 像素。
+EASE = 1.5  # seconds to speed up and to brake
+# The centre of the engine marks the stop; each carriage follows CAR pixels behind.
 CAR = 46
-CARS = 4                   # 车头 + 三节车厢；凑齐八枚印章后再多挂一节
-HALF = (22, 13)            # 一节车的半长、半宽
-WHISTLE_BEFORE = 1.6       # 出站前多久鸣笛
+CARS = 4  # the engine and three carriages; a fourth joins once all eight stamps are collected
+HALF = (22, 13)  # half length and half width of a carriage
+WHISTLE_BEFORE = 1.6  # seconds before departure when it whistles
 
 
 def legs():
-    """[(出站时刻, 到下一站的时刻, 起点距离, 路程)]，从中央站停稳那一刻开始算一圈。"""
+    """[(departure, arrival at the next stop, start distance, length)] for one lap, from the
+    moment it stands at Central.
+    """
     out, t = [], 0
     for n, here in enumerate(STOPS):
         gap = (STOPS[(n+1) % len(STOPS)]-here) % LENGTH
@@ -33,7 +36,7 @@ LAP = LEGS[-1][1]
 
 
 def travelled(t, gap):
-    """出站 t 秒后走了多远：匀加速起步，匀速，匀减速进站。"""
+    """Distance covered t seconds after departure: speed up, cruise, brake."""
     total = gap/SPEED+EASE
     if t <= 0:
         return 0
@@ -47,7 +50,9 @@ def travelled(t, gap):
 
 
 def state(now):
-    """(车头走到环线哪儿, 停在哪一站或 None, 下一站, 还有几秒出站 / 到站)。"""
+    """(position of the engine on the loop, stop it stands at or None, next stop, seconds until
+    departure or arrival).
+    """
     t = now % LAP
     for n, (go, arrive, start, gap) in enumerate(LEGS):
         if t < go:
@@ -58,7 +63,7 @@ def state(now):
 
 
 def eta(now, station):
-    """离这一站下一次停稳还有几秒；正停着就是 0。"""
+    """Seconds until the next arrival at this stop; 0 while the train stands there."""
     if state(now)[1] == station:
         return 0
     stop = LEGS[station-1][1] % LAP
@@ -66,17 +71,19 @@ def eta(now, station):
 
 
 def car(now, n):
-    """第 n 节（0 是车头）中心的位置和朝向。"""
+    """Position and heading of the centre of car n (0 is the engine)."""
     return at(state(now)[0]-n*CAR)
 
 
-# ---- 枫树林里那列过路的火车 ----
+# The train passing through the maple wood.
 WOOD_EVERY, WOOD_SPEED, WOOD_CARS = 44, 150, 5
 WOOD_LENGTH = 64*TILE
 
 
 def wood_cars(now):
-    """过路火车每节的 (x, y, 朝向)；不在图上时是空的。双数趟往东，单数趟往西。"""
+    """(x, y, heading) of each car of the passing train, or empty while it is off the map. Even
+    trips go east, odd ones west.
+    """
     n, t = divmod(now, WOOD_EVERY)
     head = t*WOOD_SPEED-60
     if head-WOOD_CARS*CAR > WOOD_LENGTH+60:
@@ -88,7 +95,9 @@ def wood_cars(now):
 
 
 def nudge(pos, cars, clear, step):
-    """站在车跟前的往旁边让：返回新位置；没碰着返回 None。只往能站的地方推，推不动就先不动。"""
+    """Push someone in front of a car aside: the new position, or None when nothing touches. Only
+    pushes to free ground, otherwise stays put.
+    """
     x, y = pos
     for cx, cy, a in cars:
         dx, dy = x-cx, y-cy
@@ -99,7 +108,7 @@ def nudge(pos, cars, clear, step):
             continue
         side = 1 if across >= 0 else -1
         for s in (side, -side):
-            # 先看那一侧的落脚处能不能站，再一步一步挪过去。
+            # First check that the landing place is free, then move there step by step.
             goal = HALF[1]+7
             gx, gy = cx+cos(a)*along-sin(a)*s*goal, cy+sin(a)*along+cos(a)*s*goal
             if not clear([gx, gy]):
@@ -111,8 +120,10 @@ def nudge(pos, cars, clear, step):
 
 
 def public():
-    """给客户端的时刻表（WORLD['town']['train']）。"""
-    return dict(track=[[k, round(size, 3), list(p), round(a, 6)] for k, size, p, a in town_map.TRACK], length=LENGTH,
-                speed=SPEED, ease=EASE, lap=LAP, car=CAR, cars=CARS, radius=town_map.RADIUS*TILE,
-                legs=[list(v) for v in LEGS], stops=[dict(name=s['name'], x=s['wait'][0], y=s['wait'][1]) for s in STATIONS],
+    """Timetable for the client (WORLD['town']['train'])."""
+    return dict(track=[[k, round(size, 3), list(p), round(a, 6)]
+                       for k, size, p, a in town_map.TRACK], length=LENGTH, speed=SPEED, ease=EASE,
+                lap=LAP, car=CAR, cars=CARS, radius=town_map.RADIUS*TILE,
+                legs=[list(v) for v in LEGS],
+                stops=[dict(name=s['name'], x=s['wait'][0], y=s['wait'][1]) for s in STATIONS],
                 wood=[WOOD_EVERY, WOOD_SPEED, WOOD_CARS, WOOD_RAIL*TILE+12, WOOD_LENGTH])

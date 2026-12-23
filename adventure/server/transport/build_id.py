@@ -1,17 +1,18 @@
-"""服务端和客户端共用的「构建号」：两边不一样时客户端自己刷新（评审 C1）。
+"""Build id shared by server and client, so that an outdated page reloads itself.
+The protocol changes with the code. A page left open during a deployment reconnects with old
+scripts and would break on new messages, and the server is deployed before the web pages. So the
+server sends its build id when a player joins, and the client reloads when its own differs
+(web/build.js).
 
-为什么要有：协议跟着代码改（比如钓线从列表改成字典），已经开着的旧页面在服务端重启后会自动重连，
-继续跑旧的 JS，碰到新格式就卡死。部署顺序又是先服务端再网页，那段时间里新打开的页面也是旧 JS。
-所以服务端在入房回包里带上自己的构建号，客户端拿自己的比，不一样就刷新（见 web/build.js）。
-
-来源（两边按同样的规则取，结果才对得上）：
-- 服务端（server_build）：环境变量 PROLOGUE_BUILD_ID → 部署时写下的 <仓库>/.deploy_commit
-  （部署脚本写的提交号）→ 本地开发的兜底。
-- Pages 上的客户端（client_build，package_web.py 写进 info.json）：环境变量 ARENA_SOURCE_COMMIT
-  （tools/cloudflare/build.sh 给的提交号）→ 兜底。
-- 本地开发（server.py 直接发文件和 info.json）：客户端的构建号就是服务端的，永远一致，不会刷新循环。
-- 兜底：对外发的网页文件（web/ 下的 js / css / html）内容的哈希。同一份代码两边算出来一样；
-  开发时改了文件、服务端没重启，哈希在启动时算好不变，也不会循环。
+Both sides derive it in the same way:
+- Server (server_build): PROLOGUE_BUILD_ID, then <repository>/.deploy_commit written by the
+deployment, then the fallback.
+- Client on Pages (client_build, written to info.json by package_web.py): ARENA_SOURCE_COMMIT from
+tools/cloudflare/build.sh, then the fallback.
+- Local development (server.py serves files and info.json): the client gets the server's id, so
+they always match and never loop.
+- Fallback: a hash of the published js, css and html files in web/. The same code gives the same
+id on both sides, and it is computed once at start, so editing files does not cause a reload loop.
 """
 import hashlib
 import os
@@ -20,12 +21,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT.parent
-# 只认提交号这类安全的字符：构建号会原样进 JSON 和 sessionStorage 的键。
+# Only safe characters such as those of a commit id, because the value goes into JSON and a
+# sessionStorage key.
 SAFE = re.compile(r'^[0-9A-Za-z._-]{1,64}$')
 
 
 def files_hash(files):
-    """files：{网址: 路径}。只算 web/ 下的文本文件，按网址排序，取 sha256 前 16 位，前缀 dev-。"""
+    """files: {url: path}. Hash the text files under web/, sorted by url, and return 'dev-' plus
+    the first 16 hex digits of the SHA-256.
+    """
     h = hashlib.sha256()
     for url in sorted(files):
         path = Path(files[url])

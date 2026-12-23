@@ -1,61 +1,64 @@
-"""野生伙伴的性格（temperament）：决定它在野外看到训练家时怎么动。
+"""Temperament of wild partners: how they move when they see a trainer.
+Pure functions without global state, network or disk. wander() in wild.py calls decide(m, player,
+ctx) whenever m['next'] is due and applies the returned Action (speed, emote, time of the next
+decision).
+Each species has one temperament (TEMPER). An individual's nature only adjusts it slightly. The
+state of an aggressive one (warning, charge, cooldown) is in m['temper_state'], as strings and
+numbers so that it can be saved as JSON.
 
-纯函数模块：不读写全局状态，不碰网络和磁盘。wild.py 的 wander() 每到 m['next']
-调用一次 decide(m, player, ctx)，按返回的 Action 设置速度、表情和下一次决策时间。
-
-每个物种一种性格（TEMPER），个体的 nature（谨慎 / 好奇 / 活泼 / 悠闲）只做微调，
-物种性格优先。攻击型的状态（感叹号预警、冲锋、冷却）存在 m['temper_state']，
-只放字符串和数字，能随存档一起 JSON 序列化。
-
-攻击型安全规则（任何情况都成立）：
-- 城镇、室内、玩家忙（对话/菜单/对战/结算）、战后保护期、玩家潜行：不预警、不冲锋、不接战；
-- 等级碾压（带头伙伴高 CRUSH_GAP 级以上）：改为逃跑；
-- 冲锋前一定先有至少 TELEGRAPH 秒的 ! 预警；冲锋超过 CHARGE_MAX 秒就放弃回家；
-- 只有在冲锋中贴身（≤ ENGAGE_RANGE）才返回 'engage'。
+Aggressive partners always follow these rules:
+- No warning, charge or battle in towns or rooms, while the player is busy (dialogue, menu,
+battle, result), protected after a battle, or sneaking.
+- They flee when the lead partner is CRUSH_GAP levels or more above.
+- A charge follows a warning mark of at least TELEGRAPH seconds and ends after CHARGE_MAX seconds.
+- 'engage' is only returned during a charge, at ENGAGE_RANGE or closer.
 """
 import math
 from typing import NamedTuple, Optional
 
-from creatures.field_data import SKITTISH, CURIOUS, CHAPTER1_TEMPER, CHAPTER2_TEMPER, CHAPTER3_TEMPER, CHAPTER4_TEMPER, CHAPTER5_TEMPER
+from creatures.field_data import (SKITTISH, CURIOUS, CHAPTER1_TEMPER, CHAPTER2_TEMPER,
+                                  CHAPTER3_TEMPER, CHAPTER4_TEMPER, CHAPTER5_TEMPER)
 
-# 与 field_data.CRUSH_GAP 保持一致（测试里有断言）。
+# Same value as field_data.CRUSH_GAP; a test checks it.
 CRUSH_GAP = 3
 
-# 表情编码：放进网络视图元组的一个小整数，0 = 没有表情。web/emotes.js 用同一张表。
+# Emotes as a small integer in the network view, 0 for none. web/emotes.js uses the same table.
 EMOTE_CODES = {None: 0, 'heart': 1, 'question': 2, 'alert': 3, 'sleep': 4, 'note': 5}
 
-KINDS = ('idle', 'wander', 'flee', 'approach', 'follow', 'charge', 'engage', 'sleep', 'hop', 'chase')
+KINDS = ('idle', 'wander', 'flee', 'approach', 'follow', 'charge', 'engage', 'sleep', 'hop',
+         'chase')
 
-# ---- 调参 ----------------------------------------------------------------
-LEASH = 54            # 普通性格离家超过这么远就回家（与原 wander() 一致）
-LEASH_SOCIAL = 130    # 友好 / 好奇 允许跟着玩家走得更远
-LEASH_CHARGE = 220    # 冲锋最多追离家这么远
-SHY_RADIUS = 73       # 胆小：非潜行玩家进入这个距离就逃（薄雾里 42）
+# Tuning.
+LEASH = 54  # a calm partner turns back home beyond this distance
+LEASH_SOCIAL = 130  # friendly and curious ones may follow a player further
+LEASH_CHARGE = 220  # the furthest a charge goes from home
+SHY_RADIUS = 73  # shy: flees when a player who is not sneaking comes this close (42 in mist)
 SHY_RADIUS_MIST = 42
-SIGHT = 120           # 攻击型视野半径（薄雾里 75）
+SIGHT = 120  # sight of an aggressive one (75 in mist)
 SIGHT_MIST = 75
-TELEGRAPH = .6        # ! 预警时长，之后才冲锋
-CHARGE_MAX = 2.4      # 冲锋最长秒数，超过就放弃回家
-CHARGE_SPEED = 92     # 低于玩家跑步 106，能跑掉；高于潜行 53，但潜行会直接让它放弃
-ENGAGE_RANGE = 20     # 贴身距离：冲锋中进入这个距离就接战
+TELEGRAPH = .6  # length of the warning before a charge
+CHARGE_MAX = 2.4  # longest charge, then it gives up and goes home
+# slower than running, so a player can get away; faster than sneaking, but sneaking makes it give
+# up
+CHARGE_SPEED = 92
+ENGAGE_RANGE = 20  # during a charge, a battle starts at this distance
 COOL_AFTER_ENGAGE = 8
 COOL_AFTER_GIVEUP = 5
 COOL_AFTER_ABORT = 3
 FRIEND_RANGE = 140
 FRIEND_LINGER = 28
 CURIOUS_NEAR, CURIOUS_FAR, CURIOUS_RANGE = 60, 90, 170
-LAZY_WAKE = 30        # 非潜行玩家走到这么近会吵醒
-LAZY_BUMP = 18        # 潜行也挡不住：撞到就醒
-LAZY_AWAKE = 6        # 醒着多少秒后再睡
+LAZY_WAKE = 30  # a player who is not sneaking wakes it at this distance
+LAZY_BUMP = 18  # bumping into it wakes it even when sneaking
+LAZY_AWAKE = 6  # seconds awake before it sleeps again
 PLAY_RANGE = 100
 BUDDY_RANGE = 120
 
-# ---- 物种性格表 -------------------------------------------------------------
-# 胆小、好奇沿用 field_data 里原有的 SKITTISH / CURIOUS。
+# Temperament by species. Shy and curious species come from SKITTISH and CURIOUS in field_data.
 _GROUPS = {
     'shy': sorted(SKITTISH | {'cyndaquil'}),
     'curious': sorted(CURIOUS | {'ditto', 'beldum', 'aron'}),
-    # 攻击型约 18%：好斗、领地意识强或者喜欢埋伏的物种。
+    # About 18% are aggressive: species that fight, defend territory or ambush.
     'aggressive': ['mankey', 'pinsir', 'houndour', 'zubat', 'sableye', 'scyther', 'skarmory',
                    'rhyhorn', 'nidoran-m', 'kangaskhan', 'trapinch', 'gastly'],
     'lazy': ['snorlax', 'wooper', 'shellder', 'kabuto', 'geodude', 'onix', 'shroomish'],
@@ -68,12 +71,12 @@ _GROUPS = {
 }
 TEMPER = {key: kind for kind, keys in _GROUPS.items() for key in keys}
 assert sum(map(len, _GROUPS.values())) == len(TEMPER), 'species listed twice'
-# 第一章原创物种的性格来自 field_data.CHAPTER1_TEMPER；胆小、好奇已经并进 SKITTISH / CURIOUS。
-# 第三、四章（原创和借用的物种）同样以 field_data.CHAPTER3_TEMPER / CHAPTER4_TEMPER 为准。
+# Original species of chapter one take theirs from CHAPTER1_TEMPER; chapters three and four
+# (original and borrowed) from their own tables.
 for _key, _kind in [*CHAPTER1_TEMPER.items(), *CHAPTER3_TEMPER.items(), *CHAPTER4_TEMPER.items()]:
     assert TEMPER.get(_key, _kind) == _kind, _key
     TEMPER[_key] = _kind
-# 第二章同理（field_data.CHAPTER2_TEMPER，含沿用的波波、小磁怪等）；第五章（field_data.CHAPTER5_TEMPER）也一样。
+# The same for chapters two and five.
 for _key, _kind in [*CHAPTER2_TEMPER.items(), *CHAPTER5_TEMPER.items()]:
     assert TEMPER.get(_key, _kind) == _kind, _key
     TEMPER[_key] = _kind
@@ -81,7 +84,7 @@ TEMPERAMENTS = tuple(_GROUPS)
 
 
 def temper(key):
-    """物种的性格；表里没有的默认 'calm'（随机闲逛）。"""
+    """Temperament of a species; 'calm' (random strolling) when it is not listed."""
     return TEMPER.get(key, 'calm')
 
 
@@ -95,7 +98,7 @@ class Action(NamedTuple):
 
 
 class Ctx(NamedTuple):
-    """decide() 的环境。调用方也可以传 dict 或任何有这些属性的对象。"""
+    """Environment of decide(). A caller may also pass a dict or any object with these attributes."""
     now: float
     rng: object
     sky: str = ''
@@ -105,7 +108,8 @@ class Ctx(NamedTuple):
     grace_until: float = 0.0
     lead_level: int = 0
     has_line_of_sight: bool = True
-    buddy: Optional[tuple] = None   # 可选：最近另一只野生伙伴的位置，给 playful 追着玩
+    # optional: position of the nearest other wild partner, for playful ones to chase
+    buddy: Optional[tuple] = None
 
 
 def _get(ctx, name, default=None):
@@ -126,7 +130,7 @@ def _set(s, mode, since=0.0, until=0.0):
 
 
 def _pace(m):
-    """nature 只微调节奏：活泼更快更勤，悠闲更慢更懒。返回 (速度倍率, 间隔倍率)。"""
+    """Nature only adjusts the rhythm. Return (speed factor, interval factor)."""
     nature = m.get('nature')
     if nature == '活泼':
         return 1.15, .75
@@ -137,16 +141,18 @@ def _pace(m):
 
 def _act(m, kind, dx=0.0, dy=0.0, speed=0.0, emote=None, hold=1.0):
     sp, hp = _pace(m)
-    # 攻击型冲锋 / 接战的速度和节奏不受 nature 影响，保证预警和判定稳定。
+    # Nature does not affect a charge or an attack, so that the warning stays predictable.
     if kind in ('charge', 'engage'):
         sp = hp = 1.0
-    return Action(kind, float(dx), float(dy), round(speed * sp, 3), emote, round(max(.05, hold * hp), 3))
+    return Action(kind, float(dx), float(dy), round(speed * sp, 3), emote,
+                  round(max(.05, hold * hp), 3))
 
 
 def _wander(m, rng):
-    """原来的随机闲逛：走一小段或停一会儿。"""
+    """Random strolling: walk a little or stand for a while."""
     if rng.random() < .55:
-        return _act(m, 'wander', rng.uniform(-1, 1), rng.uniform(-1, 1), 12, None, rng.uniform(.6, 1.4))
+        return _act(m, 'wander', rng.uniform(-1, 1), rng.uniform(-1, 1), 12, None,
+                    rng.uniform(.6, 1.4))
     return _act(m, 'idle', hold=rng.uniform(1.0, 2.6))
 
 
@@ -157,12 +163,12 @@ def _home(m, speed=20):
 
 
 def decide(m, player, ctx):
-    """为一只野生伙伴做一次行为决策。
-
-    m：野生伙伴 dict（pos, home, key, level, nature, down …），可能被写入 m['temper_state']。
-    player：最近的训练家 dict（pos, sneak），没有就传 None。
-    ctx：见 Ctx。只用 ctx.rng 取随机数，给定相同 rng 状态结果确定。
-    返回 Action；dx, dy 是方向（不必归一化），speed 是像素/秒，hold 是到下次决策的秒数。
+    """Decide the next move of one wild partner.
+    m: the partner (pos, home, key, level, nature, down ...); m['temper_state'] may be written.
+    player: the nearest trainer (pos, sneak) or None.
+    ctx: see Ctx. Random numbers only come from ctx.rng, so the same state gives the same result.
+    Return an Action: dx, dy is a direction (not normalised), speed is in pixels per second, hold
+    is the seconds until the next decision.
     """
     now = float(_get(ctx, 'now', 0.0))
     rng = _get(ctx, 'rng')
@@ -175,7 +181,7 @@ def decide(m, player, ctx):
     mist = _get(ctx, 'sky', '') == '薄雾'
     if player is not None:
         px, py = player['pos']
-        tx, ty = px - x, py - y          # 指向玩家
+        tx, ty = px - x, py - y  # towards the player
         d = math.hypot(tx, ty)
         sneak = bool(player.get('sneak'))
     else:
@@ -187,10 +193,10 @@ def decide(m, player, ctx):
     if kind == 'aggressive':
         return _aggressive(m, s, ctx, now, rng, tx, ty, d, sneak, mist, away, player is not None)
     if s.get('mode') in ('alert', 'charge'):
-        _set(s, '')   # 物种被改过（比如 ditto 变身）时不要残留冲锋状态
+        _set(s, '')  # the species changed (Ditto, for example), so drop a leftover charge
 
     if kind == 'calm':
-        # 只有普通性格的个体才让 nature 决定行为倾向。
+        # Nature only decides the behaviour of calm species.
         if m.get('nature') == '谨慎':
             kind = 'shy'
         elif m.get('nature') == '好奇':
@@ -235,7 +241,7 @@ def decide(m, player, ctx):
             if 12 < math.hypot(bx, by) < BUDDY_RANGE:
                 return _act(m, 'chase', bx, by, 34, 'note', rng.uniform(.6, 1.0))
         if d < PLAY_RANGE and not busy:
-            # 绕着玩家转：切向为主，稍微往玩家方向收，保持一个圈。
+            # Circle around the player: mostly sideways, slightly inwards.
             side = 1 if rng.random() < .5 else -1
             pull = (d - 50) / max(d, 1)
             return _act(m, 'hop', -ty * side + tx * pull, tx * side + ty * pull, 28,
@@ -260,17 +266,19 @@ def _lazy(m, s, ctx, now, rng, tx, ty, d, sneak, away):
         if away > LEASH:
             return _home(m, 12)
         if rng.random() < .4:
-            return _act(m, 'wander', rng.uniform(-1, 1), rng.uniform(-1, 1), 8, None, rng.uniform(.8, 1.4))
+            return _act(m, 'wander', rng.uniform(-1, 1), rng.uniform(-1, 1), 8, None,
+                        rng.uniform(.8, 1.4))
         return _act(m, 'idle', hold=rng.uniform(1.0, 2.0))
     _set(s, 'sleep', s.get('since', now) if s.get('mode') == 'sleep' else now)
     return _act(m, 'sleep', emote='sleep', hold=rng.uniform(1.6, 2.4))
 
 
 def _aggressive(m, s, ctx, now, rng, tx, ty, d, sneak, mist, away, has_player):
-    unsafe = (not has_player or sneak
-              or bool(_get(ctx, 'zone_is_town', False)) or bool(_get(ctx, 'indoor', False))
-              or bool(_get(ctx, 'player_busy', False)) or now < float(_get(ctx, 'grace_until', 0) or 0))
-    crush = has_player and int(_get(ctx, 'lead_level', 0) or 0) - int(m.get('level', 0)) >= CRUSH_GAP
+    unsafe = (not has_player or sneak or bool(_get(ctx, 'zone_is_town', False))
+              or bool(_get(ctx, 'indoor', False)) or bool(_get(ctx, 'player_busy', False))
+              or now < float(_get(ctx, 'grace_until', 0) or 0))
+    crush = (has_player
+             and int(_get(ctx, 'lead_level', 0) or 0) - int(m.get('level', 0)) >= CRUSH_GAP)
     los = bool(_get(ctx, 'has_line_of_sight', True))
     sight = SIGHT_MIST if mist else SIGHT
     if m.get('nature') == '谨慎':
@@ -291,7 +299,7 @@ def _aggressive(m, s, ctx, now, rng, tx, ty, d, sneak, mist, away, has_player):
             return _home(m, 28)
         return _act(m, 'charge', tx, ty, CHARGE_SPEED, 'alert', .15)
 
-    # 被碾压：一被发现就逃，不预警也不冲锋。
+    # Outclassed: flee on sight, without a warning or a charge.
     if crush and not sneak and d < sight and los:
         _set(s, '')
         return _act(m, 'flee', -tx, -ty, 50, None, rng.uniform(.6, 1.0))
@@ -304,7 +312,7 @@ def _aggressive(m, s, ctx, now, rng, tx, ty, d, sneak, mist, away, has_player):
         if left <= 1e-9:
             _set(s, 'charge', now, now + CHARGE_MAX)
             return _act(m, 'charge', tx, ty, CHARGE_SPEED, 'alert', .15)
-        # 预警期间站住盯着玩家，hold 正好到预警结束。
+        # Stand still and stare during the warning; hold ends exactly with it.
         return Action('idle', float(tx), float(ty), 0.0, 'alert', round(max(.05, left), 3))
 
     if mode == 'cool' and now < s.get('until', 0):

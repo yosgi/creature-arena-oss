@@ -1,25 +1,29 @@
-"""Chapter four story: the city without trainers, the ball-handover day, the volunteer battle and the stopped clock tower.
-
-第四章《没有训练家的城市》：雾港古城、钟楼区、城外雾林。Field 混入这一组方法（方法名以 ch4_ 开头）。
-- 三片区域挂在星落湖东边（湖东雾桥），枫桥站另有一趟雾林小火车直达雾林小站。不需要先打第一、二、三章；
-  只靠等级带（野生 14–18）挡支线，不挡任何主路。剧情事件都是可选的，顺序随意。
-- 雾港道馆（第 6 枚徽章，按已获徽章数算）是「无球道馆」：先立下雾港规矩（按人记录）才能挑战，
-  馆方伙伴都是自由伙伴，赢了也不能邀请同行（地点带 no_catch，服务端拦）。
-- 托球日：在归巢会会馆把背包里的精灵球交给会馆保管（按人）。保管期间不能投球、钓上来的伙伴会跳回水里、
-  不能邀请同行（服务端拦）。初始伙伴跟着会馆的伙伴跑进城外雾林，玩家顺着它留下的记号追过去：
-  双人时两只初始伙伴各跑一个方向（各自的记号只有自己看得见），最后在雾林深处碰头。
-- 雾林深处的瓦斯弹群：「伙伴自愿」的合作战。只有初始伙伴出战（trials.Trial 按 starter_only 只取伙伴册第 0 只，
-  队伍本身从来不改，所以撤退、断线、出错后队伍原样在），不能投球。单人时 AI 劲敌带它自己的初始伙伴接第二席。
-  只有从雾林深处发起的这一场算（按 trial.site 的 id 判断，不看时间窗）；胜负照实记录，
-  打完给每个正在托球的人把球如数还回去（只还一次），撤退、断线不算，可以再来。
-  保管一天（HOLD 秒）没打完会自动还球、回到初始状态；也可以随时回会馆先取回。
-- 钟楼停摆（进化故事霸主）：可以直接打；先在古城运河和雾林里找到两枚旧齿轮，交给修船坊的阿岸修好，
-  再到钟楼下拨回指针，战斗就换成平静的场地（STEPS['clocktower']，和第三章的碑王一样）。
-- 修船坊的阿岸：一位话不多的老船匠。做过灯塔那件事的人（seen['lamplight']=='done'）会看到他留意那枚旧救援徽章，
-  但他什么也不解释。本章不揭晓任何过去的事，文案不出现人物的真名。
-- 无名者：只在薄雾天或夜里远远出现，每天换一个地方，看一眼就走；不能挑战，也不能邀请同行。
-- 剧情状态按人记录（托球、规矩、目击），旧齿轮和修好的钟是整片世界共享的 flags。所有入口自己吞掉异常。
-地点、文案登记在 register()，由 journey.py 在建表时调用（这里不在模块顶层导入 journey，免得循环导入）。
+"""Chapter four story: the city without trainers, the ball-handover day, the volunteer battle and
+the stopped clock tower.
+- Its three zones hang on the east side of the lake and need no earlier chapter. All events are
+optional and work in any order.
+- The harbour gym is a ball-free gym: a trainer first accepts its rules, and its free partners
+cannot be invited after a win (no_catch).
+- Held day: a trainer leaves all balls with the homing society. Until then they cannot throw,
+invite, or keep a hooked partner; the server refuses. The starter runs off into the misty woods
+and is found by following its marks. With two trainers each starter goes its own way, and each
+sees only their own marks; they meet deep in the woods.
+- The Koffing swarm there is the volunteer battle: only the starters fight (starter_only takes
+index 0 of the book), and the team itself never changes, so a retreat, a disconnect or an error
+leaves it intact. In solo play the AI rival brings her own starter. Only the battle started there
+counts (the id of trial.site). Its real result is recorded and every held ball goes back once; a
+retreat or a disconnect does not count. After HOLD seconds the balls come back by themselves, and
+they can be fetched at any time.
+- The stopped clock tower can be fought at once. Finding both gears, having them repaired and
+turning the hand back first gives a calmer arena (STEPS['clocktower']).
+- The boatbuilder Ashore: whoever finished the lighthouse story sees him notice the old rescue
+badge, but he explains nothing, and no real name appears.
+- The faceless figure only shows from afar in mist or at night, at a different place each day, and
+leaves after one look. It cannot be fought or invited.
+- Held days, rules and sightings are per trainer; the gears and the clock are shared flags. Entry
+points catch their own exceptions.
+journey calls register() while building its tables, so journey is not imported at the top of this
+module.
 """
 import copy
 import logging
@@ -30,24 +34,28 @@ from world.regions import GYM_ROOMS, Z
 GYM = 'fog_gym'
 SWARM = 'fog_swarm'
 GEARS = ('gear0', 'gear1')
-# 每个座位的初始伙伴往哪个方向跑：0 号（单人也是 0 号）往北，1 号往南。记号按顺序找。
+# Where the starter of each seat runs: seat 0 (also solo) north, seat 1 south. The marks are found
+# in order.
 MARKS = (('chase_a0', 'chase_a1'), ('chase_b0', 'chase_b1'))
 ALL_MARKS = MARKS[0]+MARKS[1]
 FACELESS = ('faceless0', 'faceless1', 'faceless2')
-# 剧情面板由这里接管的地点（道馆、霸主、齿轮仍走 journey 的通用流程）。
+# Story panels handled here. The gym, the boss and the gears use the common flow.
 STORY = {'hall_keeper', 'roster', 'ashore', 'wujian', SWARM, *ALL_MARKS, *FACELESS}
-# 只对某一位训练家显示的地点（自己的记号、自己还没看过的无名者），见 journey.spots_for。
+# Places only one trainer sees: their own marks and a faceless figure they have not looked at; see
+# journey.spots_for.
 SEAT_SPOTS = {*ALL_MARKS, *FACELESS}
-# 第四章的故事目标：玩家在第四章的区域里时，路牌和红色感叹号优先指向这些（signs.goal）。
+# Story goals of chapter four: inside its zones, signposts and the red mark point here first
+# (signs.goal).
 GOALS = [GYM, 'hall_keeper', 'clocktower', 'roster', 'ashore']
 STATES = (None, 'chasing', 'done')
 RESULTS = (None, 'victory', 'loss', 'draw')
-# 托球保管多久（秒，Field.now 的口径）：游戏里的两天。
+# How long balls are held, in seconds of Field.now: two game days.
 HOLD = 960
-# 打完瓦斯弹群时归巢会的谢礼。
+# Thanks of the homing society after the Koffing battle.
 THANKS = 30
 MAX_BALLS = 30
-# 阿岸修好齿轮后记在 flags 里的键：就是 STEPS['clocktower'] 的最后一步（必须是 SPOTS 里的地点，路牌会指过去）。
+# Key set once Ashore has repaired the gears: the last step of STEPS['clocktower']. It has to be a
+# place in SPOTS, because signposts point there.
 FIXED = 'ashore'
 
 
@@ -56,10 +64,11 @@ def fresh_hold():
 
 
 def fresh_state():
-    return dict(hold=[fresh_hold(), fresh_hold()], code=[False, False], rescue=[False, False], faceless=[0, 0])
+    return dict(hold=[fresh_hold(), fresh_hold()], code=[False, False], rescue=[False, False],
+                faceless=[0, 0])
 
 
-# ---- 对白 ----
+# Dialogue.
 KEEPER = ('会馆里坐着一位系围裙的老婆婆，大家叫她栖婆婆。墙边的木柜里一格一格放着精灵球，每格都贴着名字。\n'
           '「今天是托球日。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」'
           '她往窗外看了一眼，「雾林里来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」')
@@ -70,8 +79,9 @@ KEEPER_DONE = {
     'loss': '栖婆婆把精灵球一个一个放回你手里。「瓦斯弹散了一些，剩下的会馆的伙伴们会慢慢劝走。{starter}已经很勇敢了。」',
     'draw': '栖婆婆把精灵球一个一个放回你手里。「不分胜负也好，大家都平平安安回来了。」',
 }
-# 栖婆婆在城外雾林的远路结局里去世以后（fog_story），由槐叔接着办托球日。
-# 之前已经在婆婆手里托过球的，名册上的那一页还在；正托着的，球由槐叔还。
+# When the old host has died in the long-way ending of the misty woods (stories/fog.py), Uncle
+# Huai takes over the held day. Earlier entries in the book remain, and he returns balls still
+# held.
 HOST_KEEPER = ('会馆里坐着一位戴眼镜的老人，大家叫他槐叔。墙边的木柜里一格一格放着精灵球，每格都贴着名字，都是栖婆婆的字。\n'
                '「往后托球日由我来办。把精灵球交给会馆保管两天，伙伴们不在球里，想去哪儿就去哪儿。」'
                '他往窗外看了一眼，「雾林南边的洼地来了一群瓦斯弹，堵住了小路。会馆的伙伴们正要过去，人手不太够呢。」')
@@ -83,9 +93,9 @@ HOST_DONE = {
     'draw': '槐叔翻开托球名册，找到写着你名字的那一页。「不分胜负也好，大家都平平安安回来了。」',
 }
 HOST_ROSTER = '\n名册前面那些字，都是栖婆婆一笔一笔写的。'
-# 走直路的结局以后，雾面狐跟着栖婆婆回了会馆。
+# After the direct ending the mist fox came home with the old host.
 KEEPER_FOX = '\n雾面狐趴在她脚边打盹，听见你的脚步声，耳朵动了动。'
-# 雾林的故事有了结局以后，南边洼地的这群瓦斯弹是从哪儿来的。
+# Where this Koffing swarm came from, once the story of the misty woods is over.
 SWARM_AFTER = {
     'straight': '\n领头的双弹瓦斯不在了，这几只跑散了，挤在这片洼地里不肯走。',
     'detour': '\n它们是新来的，还没找到林子中央的双弹瓦斯。',
@@ -98,7 +108,8 @@ RETURN_NOTE = '归巢会把保管的精灵球还给了你（{n} 个）。'
 HOLDING = '精灵球在归巢会会馆保管着，托球日不能收服伙伴。'
 SHOP_HOLDING = '你的精灵球在归巢会那里保管着，等取回来再买吧。'
 HELD_GAIN = '捡到的 {n} 个精灵球先寄到归巢会，和你的那份放在一起。'
-# 托球期间寄到会馆的球可以超过背包上限；还的时候背包装不下的部分按商店价折成金币，一个也不丢。
+# The society may hold more balls than the bag limit. What does not fit on return is paid in coins
+# at the shop price, so nothing is lost.
 MAX_HELD = 99
 BALL_PRICE = 5
 SWARM_RETRY = '瓦斯弹还没散。{starter}喘了口气，又站回洼地边上。休息一下，可以再试一次。'
@@ -149,15 +160,14 @@ GEAR_NOTE = {'gear0': '从运河边捞起一枚生锈的旧齿轮。', 'gear1': 
 CLOCK_NOTE = '指针往回拨了一格，停了很久的钟楼「当」地响了一声。雾散开一些，钟里的灯火晃得没那么急了。'
 
 
-# ---- 地点登记（journey.py 建表时调用）----
 def register(j):
-    """把第四章的地点、齿轮线索和文案登记进 journey 的表。j 是 journey 模块。"""
+    """Register places, gear clues and texts of chapter four in the tables of `j`."""
     spot = j.spot
-    # 雾港道馆：阵容见 docs/content_expansion_plan.md M4；rec 是 balance_report.py 用的推荐等级。
-    # code：先立下规矩才能挑战（按人）；no_catch：赢了也不能邀请同行。
-    spot(GYM, Z('room.fog_gym'), *GYM_ROOMS['room.fog_gym']['stage'], '雾港道馆', 'gym', 'horolynx', 19, ally='lanternshade',
-         bench=['lanternshade', 'xatu'], bench_level=17, power=2.1, badge='雾港徽章', rec=19,
-         code=True, no_catch=True)
+    # The harbour gym. rec is the recommended level used by balance_report.py.
+    # code: each trainer accepts the rules first; no_catch: no invitation after a win.
+    spot(GYM, Z('room.fog_gym'), *GYM_ROOMS['room.fog_gym']['stage'], '雾港道馆', 'gym', 'horolynx', 19,
+         ally='lanternshade', bench=['lanternshade', 'xatu'], bench_level=17, power=2.1,
+         badge='雾港徽章', rec=19, code=True, no_catch=True)
     j.AFTER.update({
         GYM: '雾见把雾港徽章放进你手心。「它们是自己来的，也会自己回去。谢谢你好好跟它们道别。」',
         'clocktower': '宫灯魂的火慢慢暗下来，飘回钟楼顶上，天然鸟跟在后面。过了一会儿，整座城的钟都「当」地响了一声。',
@@ -168,9 +178,11 @@ def register(j):
         'clocktower': ('钟楼的大钟停在一个奇怪的时刻。钟面后面亮着一盏宫灯似的火，一闪一闪，像在等指针再走起来；'
                        '旁边蹲着一只天然鸟，一只眼睛看着过去，一只看着以后。'),
     })
-    # 进化故事霸主「钟楼停摆」：可以直接打；找回两枚旧齿轮、请阿岸修好再拨回指针，战斗换成平静的场地。
-    spot('clocktower', Z('clock_district'), 16, 18, '钟楼停摆', 'boss', 'lanternshade', 19, terrain='electric',
-         ally='lanternwisp', bench=['xatu'], bench_level=19, power=4.0, calm='neutral', rec=19)
+    # The boss at the stopped clock tower can be fought at once; both gears, repaired by Ashore,
+    # give a calmer arena.
+    spot('clocktower', Z('clock_district'), 16, 18, '钟楼停摆', 'boss', 'lanternshade', 19,
+         terrain='electric', ally='lanternwisp', bench=['xatu'], bench_level=19, power=4.0,
+         calm='neutral', rec=19)
     spot('gear0', Z('fog_harbor'), 20, 30, '运河边的旧齿轮')
     spot('gear1', Z('fog_woods'), 24, 38, '树根下的旧齿轮')
     j.CLUES.update({
@@ -178,20 +190,24 @@ def register(j):
         'gear1': '一棵老树的树根缠着一样圆圆的铁东西，青苔下面露出几个齿。',
     })
     j.STEPS['clocktower'] = [*GEARS, FIXED]
-    # 伙伴自愿出战：只有初始伙伴，只能邀请同伴（单人时 AI 劲敌接第二席），不能投球、不能邀请同行。
-    spot(SWARM, Z('fog_woods'), 30, 40, '雾林深处的瓦斯弹群', 'boss', 'koffing', 17, terrain='neutral', ally='koffing',
-         bench=['koffing'], bench_level=16, power=1.3, ally_power=1.0, coop_only=True, starter_only=True, no_catch=True, rec=17)
-    # 剧情地点。
+    # The volunteer battle: starters only, invitation only (in solo play the AI rival takes the
+    # second seat), no throwing and no inviting.
+    spot(SWARM, Z('fog_woods'), 30, 40, '雾林深处的瓦斯弹群', 'boss', 'koffing', 17, terrain='neutral',
+         ally='koffing', bench=['koffing'], bench_level=16, power=1.3, ally_power=1.0,
+         coop_only=True, starter_only=True, no_catch=True, rec=17)
+    # Story places.
     spot('hall_keeper', Z('room.homing_hall'), 2, 6, '栖婆婆', 'story')
     spot('roster', Z('room.homing_hall'), 8, 4, '认不出训练家的伙伴名册', 'story')
-    # 修船坊的自助柜台在 (5, 3)（shop.py）：老船匠站到东南角，和柜台、门都隔 3 格（test_layout）。
-    # 阿岸站在工具墙下（8..9,3..4），离柜台 (5,3) 和门口都留 3 格；ASHORE 的文字跟着写在工具墙边。
+    # Ashore stands under the tool wall, 3 cells away from the counter (5,3) and from the door
+    # (test_layout). ASHORE describes that place.
     spot('ashore', Z('room.shipwright'), 8, 6, '老船匠阿岸', 'story')
-    x,y=GYM_ROOMS['room.fog_gym']['stage']
+    x, y = GYM_ROOMS['room.fog_gym']['stage']
     spot('wujian', Z('room.fog_gym'), x+3, y, '馆主雾见', 'story', trainer=10)
     for key, (x, y) in zip(ALL_MARKS, [(20, 12), (24, 32), (52, 14), (48, 30)]):
         spot(key, Z('fog_woods'), x, y, '熟悉的小脚印', 'story')
-    for key, (zid, x, y) in zip(FACELESS, [('fog_harbor', 40, 8), ('clock_district', 20, 12), ('fog_woods', 34, 16)]):
+    for key, (zid, x, y) in zip(FACELESS,
+                                [('fog_harbor', 40, 8), ('clock_district', 20, 12),
+                                 ('fog_woods', 34, 16)]):
         spot(key, Z(zid), x, y, '雾里的小小身影', 'story', 'faceless')
 
 
@@ -201,12 +217,13 @@ class ChapterFour:
     def init_ch4(self):
         self.ch4 = fresh_state()
 
-    # ---- 状态 ----
     def ch4_seats(self):
         return [0] if self.solo else [0, 1]
 
     def ch4_holding(self, i):
-        """这位训练家的精灵球正在归巢会保管（托球日）：不能投球、不能邀请同行，钓上来的伙伴会跳回水里。"""
+        """Whether this trainer's balls are held by the society: no throwing, no inviting, and
+        hooked partners fall back into the water.
+        """
         try:
             return self.ch4['hold'][i]['state'] == 'chasing'
         except Exception:
@@ -220,7 +237,9 @@ class ChapterFour:
         return list(self.ch4['hold'][i]['marks']) == list(self.ch4_marks(i))
 
     def ch4_face_now(self):
-        """今天无名者在哪儿：薄雾天或夜里才出现，每天换一个地方。"""
+        """Where the faceless figure is today: only in mist or at night, at a different place each
+        day.
+        """
         from activities.life import HOUR
         if self.sky != '薄雾' and not self.life.night(self.now):
             return None
@@ -228,20 +247,24 @@ class ChapterFour:
         return FACELESS[day % len(FACELESS)]
 
     def ch4_visible(self, k):
-        """整片世界层面的可见性：记号和无名者再按人过滤（ch4_seat_visible）。"""
+        """Visibility for the whole world. Marks and faceless figures are filtered per trainer in
+        ch4_seat_visible.
+        """
         if k in FACELESS:
             return self.ch4_face_now() == k
         return k in STORY
 
     def ch4_seat_visible(self, i, k):
-        """只给某一位训练家看的地点：自己正在追的下一个记号；今天还没看过的无名者。"""
+        """Places for one trainer only: the next mark they are following, and a faceless figure
+        not seen today.
+        """
         try:
             if k in ALL_MARKS:
                 h = self.ch4['hold'][i]
                 mine = self.ch4_marks(i)
                 if h['state'] != 'chasing' or k not in mine or (self.solo and i):
                     return False
-                # 已经找到的记号留在原地（标成已完成），下一个才出现。
+                # Marks already found stay (as done), and only the next one appears.
                 return mine.index(k) <= len(h['marks'])
             if k in FACELESS:
                 return not self.ch4['faceless'][i] & (1 << FACELESS.index(k))
@@ -251,7 +274,7 @@ class ChapterFour:
             return False
 
     def ch4_done(self, i, k):
-        """地点上还要不要挂提示。"""
+        """Whether this place needs no hint any more."""
         h = self.ch4['hold'][i]
         if k == 'hall_keeper':
             return h['state'] is not None
@@ -260,7 +283,8 @@ class ChapterFour:
         if k in ALL_MARKS:
             return k in h['marks']
         if k == 'ashore':
-            return 'ashore' in self.seen[i] and not self.ch4_rescue_open(i) and not self.ch4_fix_open()
+            return ('ashore' in self.seen[i] and not self.ch4_rescue_open(i)
+                    and not self.ch4_fix_open())
         return k in self.seen[i]
 
     def ch4_rescue_open(self, i):
@@ -285,7 +309,7 @@ class ChapterFour:
         return k in self.seen[i]
 
     def ch4_goal_spot(self, i, k):
-        """托球日进行中：指向下一个记号，记号都找到了就指向雾林深处。"""
+        """During a held day point at the next mark, and at the deep woods once all are found."""
         if k == 'hall_keeper' and self.ch4['hold'][i]['state'] == 'chasing':
             left = [m for m in self.ch4_marks(i) if m not in self.ch4['hold'][i]['marks']]
             return left[0] if left else SWARM
@@ -294,10 +318,10 @@ class ChapterFour:
     def ch4_code_ok(self, i):
         return bool(self.ch4['code'][i])
 
-    # ---- 精灵球保管 ----
     def ch4_return(self, i):
-        """把会馆保管的精灵球如数还回背包。保管数先清零，所以同一批球只会还一次。
-        背包装不下的部分（上限 30）按商店价折成金币还给你，一个也不丢。"""
+        """Return the held balls to the bag. The count is cleared first, so they are returned only
+        once. What does not fit (the limit is 30) is paid in coins at the shop price.
+        """
         h = self.ch4['hold'][i]
         n, h['balls'] = h['balls'], 0
         bag = self.life.bags[i]
@@ -310,8 +334,9 @@ class ChapterFour:
         return n
 
     def ch4_gain_balls(self, i, n):
-        """托球期间得到的精灵球（芦苇、灯塔谢礼、角落里的补给）先寄到会馆，取回时一起还。
-        返回 True 表示已经替你寄存了，调用方不要再往背包里放。"""
+        """Balls received on a held day are sent to the society and come back with the others.
+        Return True when they were stored, so the caller must not add them to the bag.
+        """
         try:
             if not self.ch4_holding(i) or type(n) is not int or n <= 0:
                 return False
@@ -323,7 +348,7 @@ class ChapterFour:
             return False
 
     def ch4_shop_ok(self, i, item):
-        """托球日不能买精灵球（会被背包上限截掉）。"""
+        """No balls are sold on a held day, because the bag limit would cut them off."""
         return item != 'balls' or not self.ch4_holding(i)
 
     def ch4_finish_hold(self, i, state, result=None):
@@ -335,16 +360,19 @@ class ChapterFour:
         return n
 
     def ch4_release(self):
-        """那一章重做以前，去归巢会的路封着：读到球还寄存在会馆的旧存档，当场如数还给玩家。"""
+        """The road to the homing society is closed until this chapter is rebuilt, so an old save
+        with held balls gets them back at once.
+        """
         if not self.roadworks:
             return
         for i in self.ch4_seats():
             if self.ch4_holding(i):
                 self.ch4_finish_hold(i, None)
 
-    # ---- 谁在主持托球日 ----
     def ch4_host(self):
-        """会馆里的主持人：栖婆婆去世以后换成槐叔。返回地图和路牌用的字段。"""
+        """The host at the society: the old host, or Uncle Huai after her death. Returns the
+        fields for the map and the signpost.
+        """
         from stories.fog import HOST, HOST_LOOK, KEEPER_LOOK, END, STRAIGHT
         if self.fog_keeper_gone():
             return dict(name=HOST, trainer=HOST_LOOK)
@@ -357,7 +385,6 @@ class ChapterFour:
         from stories.fog import END
         return SWARM_AFTER.get(self.flags.get(END), '')
 
-    # ---- 调查面板 ----
     def ch4_panel(self, i, key, ticket):
         from field.journey import SPOTS
         try:
@@ -366,7 +393,8 @@ class ChapterFour:
             logging.exception('Chapter four panel failed')
             text, buttons, form = '', [], ''
         title = self.ch4_host()['name'] if key == 'hall_keeper' else SPOTS[key]['name']
-        return dict(ticket=ticket, id=key, title=title, text=text, buttons=buttons, form=form, level=0)
+        return dict(ticket=ticket, id=key, title=title, text=text, buttons=buttons, form=form,
+                    level=0)
 
     def ch4_starter(self, i):
         from creatures.field_data import FORMS
@@ -384,7 +412,9 @@ class ChapterFour:
             fox = KEEPER_FOX if self.ch4_host().get('pet') else ''
             if h['state'] == 'chasing':
                 found = len(h['marks'])
-                text = (HOST_CHASING if gone else KEEPER_CHASING).format(starter=starter)+'\n记号 %d / %d' % (found, len(self.ch4_marks(i)))
+                text = (HOST_CHASING if gone
+                        else KEEPER_CHASING).format(starter=starter)+'\n记号 %d / %d' % (
+                            found, len(self.ch4_marks(i)))
                 if h['result'] == 'loss':
                     text += KEEPER_LOST.format(starter=starter)
                 return text, [['cancel', '先取回精灵球']], ''
@@ -392,7 +422,9 @@ class ChapterFour:
                 lines = HOST_DONE if gone else KEEPER_DONE
                 return (lines.get(h['result'] or 'draw', lines['draw']).format(starter=starter)
                         + (HOST_ROSTER if gone else fox)), [], ''
-            return (HOST_KEEPER if gone else KEEPER)+fox+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [['handover', '把精灵球交给会馆']], ''
+            return (HOST_KEEPER if gone
+                    else KEEPER)+fox+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [
+                        ['handover', '把精灵球交给会馆']], ''
         if key == 'roster':
             return ROSTER, [], ''
         if key == 'ashore':
@@ -421,7 +453,8 @@ class ChapterFour:
                 if SWARM in self.busy_sites:
                     return '这里已经有人在挑战了。', [], 'koffing'
                 text = SWARM_RETRY if h['result'] == 'loss' else SWARM_READY
-                return text.format(starter=starter)+self.ch4_swarm_note(), [['volunteer', '让%s上场' % starter]], 'koffing'
+                return text.format(starter=starter)+self.ch4_swarm_note(), [
+                    ['volunteer', '让%s上场' % starter]], 'koffing'
             if h['state'] == 'chasing':
                 return SWARM_WAIT, [], ''
             if h['state'] == 'done':
@@ -433,7 +466,7 @@ class ChapterFour:
         return '', [], ''
 
     def ch4_code_panel(self, i, key, ticket):
-        """雾港道馆：还没立下规矩时，挑战按钮换成「答应雾港规矩」。"""
+        """The harbour gym: until the rules are accepted, that button replaces the challenge."""
         from field.journey import SPOTS
         s = SPOTS[key]
         return dict(ticket=ticket, id=key, title=s['name'], text=CODE, buttons=[['code', '答应雾港规矩']],
@@ -460,7 +493,8 @@ class ChapterFour:
             h.update(state='chasing', balls=n, until=self.now+HOLD, marks=[], result=None)
             self.record(i, HANDOVER_LOG)
             return self.notice(i, '交出了 %d 个精灵球。%s跑出会馆，往城外雾林去了。' % (n, self.ch4_starter(i)))
-        if key == 'hall_keeper' and cmd == 'cancel' and h['state'] == 'chasing' and not self.fights[i]:
+        if (key == 'hall_keeper' and cmd == 'cancel' and h['state'] == 'chasing'
+            and not self.fights[i]):
             self.ch4_finish_hold(i, None)
             return self.notice(i, CANCEL_NOTE.replace('栖婆婆', self.ch4_host()['name']))
         if key == 'roster':
@@ -472,8 +506,10 @@ class ChapterFour:
                 self.record(i, MARK_LOG)
                 return self.notice(i, MARKS_DONE if self.ch4_marks_done(i) else MARK_TEXT[key])
             return
-        if key == SWARM and cmd == 'volunteer' and h['state'] == 'chasing' and self.ch4_marks_done(i):
-            # 标记不用另记：只有从这里发起、site id 是 fog_swarm 的那一场才算（ch4_after_trial）。
+        if (key == SWARM and cmd == 'volunteer' and h['state'] == 'chasing'
+            and self.ch4_marks_done(i)):
+            # No extra mark is needed: only a battle started here has the site id fog_swarm
+            # (ch4_after_trial).
             return self.request(i, SWARM, True)
         if key == 'ashore' and cmd == 'repair' and self.ch4_fix_open():
             self.flags[FIXED] = FIX_NOTE
@@ -492,7 +528,9 @@ class ChapterFour:
                 return self.notice(i, '它转过身，走进雾里不见了。')
 
     def ch4_request_ok(self, i, key):
-        """request 之前的服务端检查：道馆要先立规矩；伙伴自愿战只能由正在托球、记号都找到的人发起。"""
+        """Server check before a request: the gym needs its rules accepted, and the volunteer
+        battle a trainer on a held day who found every mark.
+        """
         try:
             from field.journey import SPOTS
             s = SPOTS.get(key, {})
@@ -507,13 +545,16 @@ class ChapterFour:
             return False
 
     def ch4_team_ok(self, host, key, partner):
-        """共同挑战开打前（发邀请时、对方接受时都查）：发起人照 ch4_request_ok；
-        雾港道馆要每个真人席位都答应过规矩（单人模式的 AI 同伴不算）。"""
+        """Checked when inviting and again when accepting: the host as in ch4_request_ok, and for
+        the harbour gym every human seat must have accepted the rules (the AI companion is
+        exempt).
+        """
         try:
             from field.journey import SPOTS
             if not self.ch4_request_ok(host, key):
                 return False
-            if partner is not None and not self.solo and SPOTS.get(key, {}).get('code') and not self.ch4_code_ok(partner):
+            if (partner is not None and not self.solo and SPOTS.get(key, {}).get('code')
+                and not self.ch4_code_ok(partner)):
                 self.notice(host, '同伴还没答应雾港的规矩。')
                 self.notice(partner, '先答应雾港的规矩吧。')
                 return False
@@ -523,8 +564,10 @@ class ChapterFour:
             return False
 
     def ch4_after_trial(self, trial, outcome):
-        """伙伴自愿战结束：从雾林深处发起的那一场（trial.site 的 id）才算。胜负照实记录；
-        给这场里每个正在托球的人还球（只还一次）、发谢礼。撤退、断线、出错不算，可以再来。"""
+        """The end of the volunteer battle, recognised by the id of trial.site. Record the real
+        result, return the balls of every trainer on a held day (once) and thank them. A
+        retreat, disconnect or error does not count.
+        """
         try:
             if trial.site.get('id') != SWARM or outcome in ('retreat', 'error'):
                 return
@@ -536,7 +579,8 @@ class ChapterFour:
                     continue
                 result = 'draw' if outcome == 'draw' else 'victory' if outcome == 'A' else 'loss'
                 if result == 'loss':
-                    # 输了不算结束：球继续保管（期限重新算），记号也不用再找，可以再上一次。
+                    # A loss is not the end: the balls stay longer, the marks stay found, and it
+                    # can be tried again.
                     h.update(result='loss', until=max(h['until'], self.now+HOLD))
                     self.record(seat, SWARM_RESULT[result])
                     self.notice(seat, SWARM_RETRY.format(starter=self.ch4_starter(seat)))
@@ -550,14 +594,16 @@ class ChapterFour:
             logging.exception('Chapter four volunteer result failed')
 
     def ch4_check(self):
-        """状态被意外改坏时按读档的规则修回来。"""
+        """Repair a damaged state by the same rules as when loading."""
         try:
             ch = self.ch4
-            ok = len(ch['hold']) == 2 and len(ch['code']) == 2 and len(ch['rescue']) == 2 and len(ch['faceless']) == 2
+            ok = (len(ch['hold']) == 2 and len(ch['code']) == 2 and len(ch['rescue']) == 2
+                  and len(ch['faceless']) == 2)
             for h in ch['hold']:
-                ok = (ok and h['state'] in STATES and type(h['balls']) is int and 0 <= h['balls'] <= MAX_HELD
-                      and type(h['until']) in (int, float) and math.isfinite(h['until'])
-                      and isinstance(h['marks'], list) and h['result'] in RESULTS)
+                ok = (ok and h['state'] in STATES and type(h['balls']) is int
+                      and 0 <= h['balls'] <= MAX_HELD and type(h['until']) in (int, float)
+                      and math.isfinite(h['until']) and isinstance(h['marks'], list)
+                      and h['result'] in RESULTS)
             ok = ok and all(type(n) is int and 0 <= n < 8 for n in ch['faceless'])
             if ok:
                 return
@@ -566,31 +612,32 @@ class ChapterFour:
         logging.warning('Chapter four state repaired')
         self.load_ch4(getattr(self, 'ch4', None))
 
-    # ---- 每帧 ----
     def tick_ch4(self):
         self.ch4_check()
         try:
             for i, h in enumerate(self.ch4['hold']):
                 if h['state'] == 'chasing':
-                    # 正在打伙伴自愿战时不过期：打完再说。
+                    # It does not expire during the battle.
                     if h['until'] <= self.now and not self.fights[i]:
                         self.ch4_finish_hold(i, None)
                         self.record(i, EXPIRE_NOTE)
                         self.notice(i, EXPIRE_NOTE)
                 elif h['balls']:
-                    # 不在托球却还有保管的球（改坏的存档）：直接还回去。
+                    # Balls still held without a held day (an edited save): return them.
                     self.ch4_return(i)
         except Exception:
             logging.exception('Chapter four tick failed')
 
-    # ---- 给客户端 ----
     def ch4_view(self, i):
         self.ch4_check()
         try:
             h = self.ch4['hold'][i]
-            return dict(chapter4=dict(hold=h['state'], held=h['balls'], left=max(0, round(h['until']-self.now)) if h['state'] == 'chasing' else 0,
-                                      marks=len(h['marks']), result=h['result'], code=bool(self.ch4['code'][i]),
-                                      faceless=bin(self.ch4['faceless'][i]).count('1'), fog=self.sky == '薄雾'))
+            return dict(chapter4=dict(hold=h['state'], held=h['balls'],
+                                      left=max(0, round(h['until']-self.now))
+                                      if h['state'] == 'chasing' else 0, marks=len(h['marks']),
+                                      result=h['result'], code=bool(self.ch4['code'][i]),
+                                      faceless=bin(self.ch4['faceless'][i]).count('1'),
+                                      fog=self.sky == '薄雾'))
         except Exception:
             logging.exception('Chapter four view failed')
             return dict(chapter4=None)
@@ -614,12 +661,13 @@ class ChapterFour:
         except Exception:
             logging.exception('Chapter four decorate failed')
 
-    # ---- 存档 ----
     def ch4_state(self):
         return copy.deepcopy(self.ch4)
 
     def load_ch4(self, v):
-        """旧存档没有这一段：保持初始状态。坏数据逐项丢回默认值。"""
+        """Without this part (old saves) keep the initial state; bad entries fall back to their
+        defaults one by one.
+        """
         self.init_ch4()
         if not isinstance(v, dict):
             return
@@ -634,7 +682,8 @@ class ChapterFour:
                     ch[name] = [x is True for x in (raw+[False, False])[:2]]
             raw = v.get('faceless')
             if isinstance(raw, list):
-                ch['faceless'] = [n if type(n) is int and 0 <= n < 8 else 0 for n in (raw+[0, 0])[:2]]
+                ch['faceless'] = [n if type(n) is int and 0 <= n < 8 else 0
+                                  for n in (raw+[0, 0])[:2]]
         except Exception:
             logging.exception('Bad chapter four save data; story reset')
             self.init_ch4()
@@ -650,7 +699,8 @@ class ChapterFour:
         if h['state'] == 'chasing':
             until = raw.get('until')
             ok = type(until) in (int, float) and math.isfinite(until) and until > 0
-            # 只收有限的正数，并且不超过「现在 + HOLD」（改坏的存档不能让球永远不还）。
+            # Accept only a finite positive number up to now + HOLD, so that an edited save cannot
+            # keep the balls forever.
             h['until'] = min(until, self.now+HOLD) if ok else self.now+HOLD
             marks = raw.get('marks') if isinstance(raw.get('marks'), list) else []
             mine = list(MARKS[i])
@@ -658,7 +708,8 @@ class ChapterFour:
             while n < len(mine) and n < len(marks) and marks[n] == mine[n]:
                 n += 1
             h['marks'] = mine[:n]
-            # 输过一次的伙伴自愿战：保留 loss，只影响面板文字（还能再试）。
+            # After one lost volunteer battle keep `loss`: it only changes the text, and another
+            # try is possible.
             h['result'] = 'loss' if raw.get('result') == 'loss' else None
         if h['state'] == 'done':
             result = raw.get('result')

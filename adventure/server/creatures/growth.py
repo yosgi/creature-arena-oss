@@ -1,26 +1,28 @@
 """Per-adventure growth. All level and evolution decisions are made by the room.
-
-等级上限、进化门槛、属性成长和传说档位都写在 progression.json，这里只负责读表和计算。
+Caps, evolution levels, attribute growth and legend tiers are in progression.json; this module
+reads and applies them.
 """
 import json
 from bisect import bisect_right
 from pathlib import Path
 from creatures.roster import PARTNERS
 
-PROGRESSION = json.loads((Path(__file__).resolve().parents[2]/'data/progression.json').read_text(encoding='utf-8'))
-# 已有家族的进化门槛（第一次、第二次进化的等级）。新家族见 FAMILY_REQUIREMENTS。
+PROGRESSION = json.loads(
+    (Path(__file__).resolve().parents[2]/'data/progression.json').read_text(encoding='utf-8'))
+# Default evolution levels (first and second evolution); other families are in
+# FAMILY_REQUIREMENTS.
 REQUIREMENTS = tuple(PROGRESSION['evolution']['default'])
-# 新家族按基础形态的物种键单独配置，如 {'sproutling': (14, 26)}。
+# Families with their own levels, by the key of the base form: {'sproutling': (14, 26)}.
 FAMILY_REQUIREMENTS = {k: tuple(v) for k, v in PROGRESSION['evolution']['families'].items()}
-# 0–1 枚徽章时的等级上限。
+# Level cap with 0 or 1 badge.
 MAX_LEVEL = 10
-# 按徽章数的上限表（下标 = 徽章数），以及四天王通关后的上限。
+# Cap by number of badges (index = badges), and the cap after the championship.
 CAP_BY_BADGES = tuple(PROGRESSION['level_cap']['by_badges'])
 CHAMPION_CAP = PROGRESSION['level_cap']['champion']
-# 经验曲线算到的最高等级。
+# Highest level the experience curve covers.
 LEVEL_LIMIT = max(CHAMPION_CAP, *CAP_BY_BADGES)
 GROWTH = PROGRESSION['stat_growth']
-# 同队没上场的伙伴拿全额经验的这个比例（「跟队经验」）。
+# Share of the experience for team members that did not fight.
 BENCH_SHARE = PROGRESSION['experience']['bench_share']
 assert 0 <= BENCH_SHARE <= 1
 LEGEND_TIERS = {k: [tuple(t) for t in v] for k, v in PROGRESSION['legend_tiers'].items()}
@@ -29,7 +31,9 @@ assert list(CAP_BY_BADGES) == sorted(CAP_BY_BADGES)
 
 
 def level_cap(badges, champion=False):
-    """已获徽章数 → 等级上限。超出表尾按最后一档；坏数据按 0 枚算。"""
+    """Number of badges -> level cap. Beyond the table the last value applies; bad data counts as
+    0.
+    """
     if champion:
         return CHAMPION_CAP
     if type(badges) is not int or badges < 0:
@@ -38,12 +42,16 @@ def level_cap(badges, champion=False):
 
 
 def requirements(key):
-    """该家族（基础形态的物种键）的进化门槛。没单独配置的用 REQUIREMENTS。"""
+    """Evolution levels of a family (key of its base form), or REQUIREMENTS when it has none of
+    its own.
+    """
     return FAMILY_REQUIREMENTS.get(key, REQUIREMENTS)
 
 
 def stat_multiplier(level):
-    """等级带来的生命、攻击、防御倍率。10 级以内每级 +2%（和原来一样），之后每级 +1.5%，加成封顶 +48%。"""
+    """Factor on health, attack and defence: +2% per level up to 10, then +1.5% per level, at most
+    +48%.
+    """
     level = max(1, int(level))
     until = GROWTH['until']
     bonus = GROWTH['step']*(min(level, until)-1) + GROWTH['late_step']*max(0, level-until)
@@ -51,12 +59,15 @@ def stat_multiplier(level):
 
 
 def legend_level(key, base, badges):
-    """传说按徽章档位的等级：满足的最后一档；一档都不满足就是地点原本的等级。"""
+    """Level of a legend for this number of badges: the last tier that is met, or the place's own
+    level.
+    """
     level = base
     for need, lv in LEGEND_TIERS.get(key, ()):
         if type(badges) is int and badges >= need:
             level = lv
     return level
+
 
 # Base form: (growth group, base experience yield). PokeAPI data/v2/csv/
 # pokemon_species.csv, growth_rates.csv and pokemon.csv. Pikachu's line starts at Pichu.
@@ -73,6 +84,7 @@ SPECIES = {
     'zubat': ('medium-fast', 49), 'magikarp': ('slow', 40),
 }
 
+
 def total_xp(group, level):
     if level == 1:
         return 0
@@ -85,14 +97,14 @@ def total_xp(group, level):
     raise ValueError(group)
 
 
-# 经验曲线一直算到 LEVEL_LIMIT。能不能升上去由上限（level_cap）决定，不由曲线长度决定。
-CURVES = {group: tuple(total_xp(group,n) for n in range(1,LEVEL_LIMIT+1))
-          for group in {g for g,_ in SPECIES.values()} | {'medium-fast'}}
+# The curve runs up to LEVEL_LIMIT; level_cap decides how far a partner may go.
+CURVES = {group: tuple(total_xp(group, n) for n in range(1, LEVEL_LIMIT+1))
+          for group in {g for g, _ in SPECIES.values()} | {'medium-fast'}}
 
 
 def thresholds(index):
-    # 首页伙伴册的初始伙伴预览只到 MAX_LEVEL 级。
-    group,_ = SPECIES[PARTNERS[index]['id']]
+    # The starter preview on the title page stops at MAX_LEVEL.
+    group, _ = SPECIES[PARTNERS[index]['id']]
     return CURVES[group][:MAX_LEVEL]
 
 
@@ -112,9 +124,9 @@ def evolution_gates(level):
 
 def describe(index, xp):
     curve = thresholds(index)
-    xp = min(max(xp,0),curve[-1])
+    xp = min(max(xp, 0), curve[-1])
     level = bisect_right(curve, xp)
     stages = PARTNERS[index]['stages']
     gates = evolution_gates(level)[:len(stages)-1]
     return dict(level=level, xp=xp, cap=curve[-1], gates=gates,
-                floor=curve[level-1], next=curve[level] if level<MAX_LEVEL else None)
+                floor=curve[level-1], next=curve[level] if level < MAX_LEVEL else None)
