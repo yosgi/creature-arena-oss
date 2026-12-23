@@ -6,7 +6,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867/'
 ;(async () => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
-    const p = await browser.newPage({ viewport: { width: 980, height: 570 } })
+    const p = await browser.newPage({ locale: 'zh-CN', viewport: { width: 980, height: 570 } })
     p.setDefaultTimeout(5000)
     const errors = []
     p.on('pageerror', e => errors.push(e.message))

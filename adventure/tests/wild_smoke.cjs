@@ -13,8 +13,8 @@ const click = async (p,id) => {
   await p.locator('[data-menu-page="'+page+'"]').click({timeout:5000})
 }
 async function screen(browser,mobile) {
-  const p=await browser.newPage(mobile ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true} :
-    {viewport:{width:1060,height:670}})
+  const p=await browser.newPage(mobile ? {locale:'zh-CN',viewport:{width:390,height:844},isMobile:true,hasTouch:true} :
+    {locale:'zh-CN',viewport:{width:1060,height:670}})
   p.setDefaultTimeout(7000)
   p.on('pageerror',e=>{errors.push(e.message); if(errors.length<4) console.log(e.stack)})
   p.on('response',r=>{if(r.status()>=400) errors.push(r.url())})

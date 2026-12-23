@@ -5,7 +5,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
 ;(async () => {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
-    const p = await browser.newPage({
+    const p = await browser.newPage({ locale: 'zh-CN',
       viewport: { width: 320, height: 568 },
       isMobile: true,
       hasTouch: true,

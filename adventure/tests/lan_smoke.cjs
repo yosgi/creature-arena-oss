@@ -24,8 +24,8 @@ async function readQR(locator) {
 ;(async () => {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
-    const host = await browser.newPage({ viewport: { width: 1024, height: 680 } })
-    const peer = await browser.newPage({
+    const host = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1024, height: 680 } })
+    const peer = await browser.newPage({ locale: 'zh-CN',
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,

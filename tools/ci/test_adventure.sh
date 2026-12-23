@@ -23,6 +23,11 @@ run_module() {
 }
 export -f run_module
 
+# Texts without a catalogue entry, unused entries, and placeholders that do not match.
+python3 tools/translations.py check > "$logs/translations.log" 2>&1 && echo "PASS translations" || {
+  echo "FAIL translations"; tail -n 40 "$logs/translations.log" >&2; touch "$logs/failed"
+}
+
 if [[ $# -gt 0 ]]; then
   modules=("$@")
 else

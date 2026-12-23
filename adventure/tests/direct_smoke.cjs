@@ -10,8 +10,8 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
 ;(async () => {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
-    const a = await browser.newPage({ viewport: { width: 1024, height: 680 } })
-    const b = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const a = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1024, height: 680 } })
+    const b = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     const both = (fn) => Promise.all([a, b].map(fn))
     const errors = []
     await both(async (p) => {
@@ -86,7 +86,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8867'
       await p.waitForSelector('#ui.indoors #atlas:not(:disabled)')
       await p.waitForFunction(() => window.pipe?.readyState === 'open', null, { timeout: 13000 })
     })
-    const c = await browser.newPage({ viewport: { width: 320, height: 568 } })
+    const c = await browser.newPage({ locale: 'zh-CN', viewport: { width: 320, height: 568 } })
     await c.addInitScript(() => { window.RTCPeerConnection = undefined })
     await c.goto(url)
     await c.click('#modeFriends')
