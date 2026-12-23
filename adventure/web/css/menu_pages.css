@@ -244,7 +244,7 @@ body[data-half] #fieldSheet[open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,
 #fieldSheet[data-short][data-room] #wardrobe .wardrobeGroups { grid-column:2; grid-row:2/4 }
 
 /* A phone on its side */
-#fieldSheet[data-flat][open] { height:97dvh; max-height:97dvh; padding:4px 8px }
+#fieldSheet[data-flat][open]:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { height:97dvh; max-height:97dvh; padding:4px 8px }
 #fieldSheet[data-flat][data-room] #fieldMenuTabs { margin:0; padding-block:7px 3px }
 #fieldSheet[data-flat][data-room] #fieldMenuTabs button { min-height:28px; padding-block:2px; font-size:13px }
 #fieldSheet[data-flat][data-room]:has(#sheetBody) #closeSheet { min-height:28px; margin-top:3px; padding-block:2px; font-size:13px }
