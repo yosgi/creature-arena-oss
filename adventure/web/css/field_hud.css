@@ -1,0 +1,161 @@
+/* Controls over the field: minimap, wallet, sign card and the action keys. */
+/* Free exploration shares the room picker and the movement pad. */
+#fieldNav {
+  position:absolute; top:max(12px,env(safe-area-inset-top)); left:max(14px,env(safe-area-inset-left));
+  display:grid; justify-items:start; gap:8px;
+}
+#atlas, #fieldMenu, #journalQuick, #fieldMoney, #quickBall, #wildFocus, #fieldSheet {
+  background:#142f34eb; border:1px solid #ffe5a591; color:#fff1ce;
+  box-shadow:0 2px 0 #10212566; border-radius:12px;
+}
+#atlas { position:relative; padding:4px; font-size:13px; min-width:80px }
+#atlas canvas { width:150px; height:90px; display:block; border-radius:7px; image-rendering:pixelated }
+#atlas span {
+  position:absolute; left:7px; bottom:7px; padding:0 6px; border-radius:7px;
+  background:#0b1d23c4; font-size:12.5px; line-height:18px; text-shadow:0 1px 0 #0b1d23;
+}
+.indoors #atlas span { position:static; background:none }
+#fieldMenu, #journalQuick { position:relative; min-width:88px; min-height:36px; padding:5px 12px; font-size:14px }
+#fieldWallet { display:grid; gap:7px; justify-items:start }
+#fieldMoney, #quickBall { min-height:34px; padding:5px 10px; font-size:14px; font-weight:700 }
+#fieldMoney { display:flex; align-items:center; font-variant-numeric:tabular-nums; pointer-events:none }
+#quickBall { display:flex; align-items:center; gap:6px; position:relative; white-space:nowrap }
+#quickBall .itemIcon { width:21px; height:21px; flex:none }
+#game:has(#fieldNav) #nav { display:none }
+@media(max-height:500px) { #fieldWallet { gap:4px } #fieldMoney,#quickBall { font-size:12px; padding:3px 7px; min-height:28px } }
+@media (max-width:450px), (max-height:500px) {
+  #atlas canvas { width:120px; height:72px }
+}
+@media (max-height:500px) {
+  #fieldNav { grid-auto-flow:column }
+}
+#signCard {
+  position:fixed; left:50%; top:22%; transform:translate(-50%,-10px) scale(.94); z-index:30;
+  display:grid; gap:3px; text-align:center; padding:12px 22px; border-radius:14px;
+  background:#1b2f2ff2; border:2px solid #ffd76a; color:#fff1c8; box-shadow:0 6px 24px #0008;
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+}
+#signCard.show { opacity:1; transform:translate(-50%,0) scale(1); pointer-events:auto }
+#signCard small { color:#ffd76a; font-weight:700; letter-spacing:.1em }
+#signCard strong { font-size:20px }
+#signCard span { font-size:12px; color:#bfd8cf }
+.catchControls {
+  position:absolute;
+  right:max(18px, env(safe-area-inset-right));
+  bottom:max(28px, env(safe-area-inset-bottom));
+  display:grid;
+  gap:9px;
+  width:max-content; min-width:170px; max-width:min(58vw,270px);
+}
+.catchControls [data-slot=primary] > span { overflow:hidden; text-overflow:ellipsis; max-width:10em }
+.catchControls .row { gap:6px }
+.catchControls button { border-radius:24px; padding:6px 8px; font-size:15px; min-height:42px }
+#sneak[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
+/* ---- Action area at the lower right: a large primary key and at most one small secondary
+   (field/action_dock.js) ---- */
+.actionGrid {
+  display:grid; grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+  gap:7px; align-items:end;
+}
+.actionGrid > button { pointer-events:auto; touch-action:manipulation; white-space:nowrap }
+.actionGrid > button[hidden] { display:none }
+.catchControls .actionGrid #sneak { grid-area:sneak; justify-self:start; min-height:38px; padding:4px 12px; font-size:13px }
+.catchControls .actionGrid [data-slot=chip] {
+  grid-area:chip; justify-self:end; display:flex; align-items:center; gap:5px;
+  min-height:38px; padding:4px 11px; font-size:13px; border-radius:19px;
+  background:#163339e6; color:#f4dc95; border:1px solid #cdb67a80; box-shadow:0 2px #0c1f24;
+}
+.catchControls .actionGrid [data-slot=primary] {
+  grid-area:main; width:100%; min-height:62px; padding:6px 12px; border-radius:31px;
+  display:grid; grid-template-columns:auto auto; grid-template-areas:"icon verb" "icon detail";
+  justify-content:center; align-items:center; column-gap:9px; text-align:left;
+  font-size:20px; line-height:1.1; color:#3a2414;
+  background:linear-gradient(#ffe79b,#f0bc55); border:2px solid #fff3c4;
+  box-shadow:inset 0 2px #fff6d2,0 4px #87502e,0 0 22px #ffd76a55;
+}
+[data-slot=primary] > i { grid-area:icon }
+[data-slot=primary] > span { grid-area:verb }
+[data-slot=primary] > small { grid-area:detail; font-size:12px; font-weight:700; color:#6b4317; max-width:9.5em; overflow:hidden; text-overflow:ellipsis }
+[data-slot=primary]:has(> small) > span { align-self:end }
+.catchControls .actionGrid [data-slot=primary]:not(:has(> small)) { grid-template-areas:"icon verb" }
+[data-slot=chip] > small { display:none }
+#challenge[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
+.catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
+/* Icons: the ball is drawn, the others are a glyph on a disc. */
+#throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }
+[data-slot=chip] i, [data-slot=chip] .actIcon { width:17px; height:17px; font-size:10px }
+#throwBall i .itemIcon { width:100%; height:100%; display:block }
+#challenge i:not(.actIcon)::before { content:"VS" }
+#challenge i, .actIcon[data-icon=duel] { background:#7a2a1c; color:#ffe2cf; font-size:10px; letter-spacing:-.5px }
+.actIcon { background:#5a3a1a; color:#fff1c4 }
+[data-slot=chip] .actIcon { background:#d8b55a; color:#2b2210 }
+.actIcon[data-icon=talk]::before { content:"…" }
+.actIcon[data-icon=look]::before, .actIcon[data-icon=shop]::before { content:"i" }
+.actIcon[data-icon=pick]::before { content:"!" }
+.actIcon[data-icon=tree]::before { content:"♣" }
+.actIcon[data-icon=door]::before { content:"↑" }
+.actIcon[data-icon=fish]::before { content:"~" }
+.actIcon[data-icon=skill]::before { content:"✦" }
+.actIcon[data-icon=duel]::before { content:"VS" }
+/* Keyboard players: E / F on the action keys (not for touch, controllers or couch play). */
+@media (hover:hover) and (pointer:fine) {
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot] { position:relative }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot]::after {
+    position:absolute; top:-7px; right:6px; padding:0 5px; border-radius:6px; font-size:10px; line-height:15px;
+    background:#122b41; color:#ffe58a; border:1px solid #ffe58a88;
+  }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
+  html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
+  /* Keys of the other common buttons, as handled in game/keyboard.js. */
+  html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
+    display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
+    background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
+  }
+  html:not([data-couch],[data-gamepad]) #sneak::after { content:"Q" }
+  html:not([data-couch],[data-gamepad]) #quickBall::after { content:"R" }
+  html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
+  html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
+  html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
+  /* In rooms only the place name is left, and the key follows it. */
+  html:not([data-couch],[data-gamepad],[data-touch]) .indoors #atlas { padding-right:30px }
+  /* With only one choice in a story box, E is that one. */
+  html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
+  html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
+  /* No on-screen stick on computers until a finger is used (data-touch). */
+  html:not([data-touch]) #ui .stick { display:none }
+}
+@media (hover:none), (pointer:coarse) { html:not([data-couch],[data-gamepad])  #fieldMenuTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .tripTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .popup-pages kbd { display:none } }
+.catchControls button:disabled { opacity:.66 }
+#ui > .catchControls { pointer-events:none }
+.catchControls button { pointer-events:auto; touch-action:manipulation }
+#wildFocus { text-align:center; font-size:13px; font-weight:700; padding:6px 2px; white-space:pre-line; line-height:1.5; font-variant-numeric:tabular-nums }
+#wildFocus:empty { visibility:hidden }
+#fieldSheet { width:min(93vw,630px); max-height:92dvh; padding:16px; text-align:center; overscroll-behavior:contain }
+#fieldSheet::backdrop { background:#11212777 }
+#fieldSheet h3 { margin:0 0 12px }
+#wildList { display:grid; gap:8px; overflow-y:auto; max-height:57dvh; margin-bottom:14px }
+#wildList button { display:flex; gap:14px; align-items:center; text-align:left; padding:5px 10px }
+#wildList button:disabled { opacity:1; border-color:#edc880 }
+#wildList small { display:block; color:#c9e1ca }
+#wildList b { margin-left:auto; color:#ffdc83 }
+@media (max-height:620px) {
+  .catchControls { bottom:14px; gap:6px }
+}
+@media (max-width:355px) {
+  .catchControls { min-width:150px; right:9px }
+  #wildFocus { font-size:12px }
+  #ui[data-kind=field] .stick { left:12px }
+}
+
+#wildList progress { display:block; width:100%; height:6px; accent-color:#82e9bc }
+#wildList span { flex:1; font-size:15px }
+#wildList small { font-size:12px }
+#wildList b { flex:none; font-size:14px }
+.newCatch { display:flex; justify-content:center; align-items:center; gap:12px; font-size:14px }
+#game:has(#encounterBar) { --bar:calc(62px + env(safe-area-inset-top)) }
+#game:has(#encounterBar) #nav { display:none }
+#game:has(#encounterBar) .engine {
+  top:calc(50% + var(--bar)/2);
+  height:min(calc(100dvh - var(--bar)),177.7778vw);
+  width:min(100vw,calc((100dvh - var(--bar))*0.5625));
+}

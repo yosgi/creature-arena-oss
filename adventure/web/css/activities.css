@@ -1,0 +1,182 @@
+/* Shop, wardrobe, effect timers, fishing and difficulty colours. */
+/* Shop: daily offer, goods that need badges, feeding, wardrobe, effect timers in the HUD (shop.js). */
+.itemRow small.count { color:#e6cf93 }
+.itemRow em.deal {
+  font-style:normal; font-size:11px; margin-left:6px; padding:1px 6px; border-radius:8px;
+  background:#ffcf6b; color:#3a2610; white-space:nowrap
+}
+.itemRow.special { background:linear-gradient(90deg,#ffcf6b1c,transparent 70%) }
+.itemRow.locked .itemIcon { filter:grayscale(.85) brightness(.75) }
+.itemRow.locked strong { color:#a9c1bb }
+.feedRow { display:flex; flex-wrap:wrap; gap:6px; padding:0 0 9px 41px }
+.feedRow button { margin:0; font-size:13px; padding:5px 10px; min-height:36px; border-radius:8px }
+#fieldSheet:has(#wardrobe) { width:min(94vw,690px) }
+#wardrobe { display:grid; grid-template-columns:minmax(188px,.85fr) minmax(0,1.15fr); align-items:start; gap:14px; padding:10px; background:#0b252cbd; border:1px solid #517276; border-radius:12px; text-align:left }
+.wardrobeGroups { display:grid; gap:10px; min-width:0 }
+.wardrobeGroups > small { font-size:12px; color:#b2d3cc }
+.wardrobePreview { position:sticky; top:0; align-self:start; display:grid; justify-items:center; gap:8px; padding:12px; border:1px solid #52777b; border-radius:10px; background:linear-gradient(160deg,#274950,#18343b 75%); z-index:1 }
+.wardrobePreview h4 { margin:0; font-size:14px; color:#f9db9e }
+#wardrobe #wardrobePreview { display:block; margin:0; width:min(100%,224px); height:auto; aspect-ratio:1; background:radial-gradient(ellipse at 50% 80%,#4f77795c,transparent 70%); image-rendering:pixelated }
+.wardrobeRotate { display:flex; align-items:center; justify-content:center; gap:10px; width:100% }
+.wardrobeRotate #wardrobeDirection { color:#dce8d9; font-size:13px; min-width:3em; text-align:center }
+#wardrobe .wardrobeRotate button { flex:none; width:42px; min-height:36px; font-size:22px; padding:3px }
+@media(max-width:540px) {
+  #wardrobe { grid-template-columns:minmax(0,1fr) }
+  .wardrobePreview { grid-template-columns:minmax(0,1fr) minmax(100px,1fr); grid-template-rows:auto 1fr; justify-items:center; gap:4px 8px; padding:8px }
+  .wardrobePreview h4 { grid-column:2; grid-row:1; align-self:end }
+  #wardrobe #wardrobePreview { grid-column:1; grid-row:1/3; width:min(100%,156px,28dvh) }
+  .wardrobeRotate { grid-column:2; grid-row:2; align-self:center; gap:5px }
+  #wardrobe .wardrobeRotate button { width:32px; min-height:32px }
+}
+@media(max-height:480px) and (min-width:541px) {
+  #wardrobe #wardrobePreview { width:min(100%,148px) }
+}
+.wardrobeGroup h5 { margin:0 0 5px; color:#d1ddcf; font-size:13px }
+.wardrobeChoices { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:6px }
+#wardrobe button {
+  display:flex; flex-direction:column; align-items:center; gap:2px; margin:0; padding:4px 2px;
+  font-size:12px; min-height:0; border-radius:8px; line-height:1.2
+}
+#wardrobe canvas { width:72px; height:55.5px; margin:0 -9px; image-rendering:pixelated }
+#wardrobe button[aria-pressed=true] { background:#235f50; color:#b3ffd1; border-color:#7bb9a1 }
+#effectChips {
+  position:absolute; top:max(12px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  display:flex; gap:5px; pointer-events:none; z-index:3
+}
+.effectChip {
+  display:flex; align-items:center; gap:3px; padding:2px 8px 2px 3px; border-radius:14px;
+  background:#142f34d9; border:1px solid #ffe5a566; color:#ffe7ad; font-size:12px; font-variant-numeric:tabular-nums
+}
+.effectChip .itemIcon { width:18px; height:18px; filter:none }
+.effectChip b { color:#9ff0c4; font-weight:600 }
+/* The top row of narrow screens is full (minimap, save icon, music, leave): effect timers go below
+   the left button column. */
+@media(max-width:600px) {
+  #effectChips { left:max(14px,env(safe-area-inset-left)); transform:none; flex-direction:column; align-items:flex-start;
+    top:calc(max(12px,env(safe-area-inset-top)) + 232px) }
+  .indoors #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 140px) }
+}
+/* Timed reeling prompt and the button to cut the line. */
+#cutLine { position:absolute; right:max(18px,env(safe-area-inset-right)); bottom:max(48px,env(safe-area-inset-bottom));
+  min-height:44px; padding:0 14px; border-radius:12px; background:#142f34ed; border:1px solid #ffe5a591; color:#ffde91; font-size:14px }
+#reelGame { display:none; position:fixed; z-index:60; left:50%; bottom:max(17vh,88px); transform:translateX(-50%);
+  width:min(82vw,280px); padding:12px; border-radius:14px; color:#fff1ce; background:#0d2228f5;
+  border:1px solid #ffe7a8; box-shadow:0 8px 24px #0007; text-align:center }
+#reelGame.show { display:block }
+#reelGame header { display:flex; justify-content:space-between; font-size:14px }
+#reelGame .rg-prompt { margin:6px 0; font-size:clamp(21px,4vw,29px); font-weight:700 }
+#reelGame .rg-timer { height:6px; overflow:hidden; border-radius:5px; background:#233c43; margin-bottom:10px }
+#reelGame .rg-timer i { display:block; height:100%; background:#ffd675; transform-origin:left }
+#reelGame .rg-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+#reelGame .rg-keys button { min-height:38px; padding:3px 0 }
+#reelGame .rg-feedback { color:#c8dcd2; font-size:13px; min-height:1.4em; margin:6px 0 0 }
+#reelGame[data-feedback="hit"] .rg-feedback { color:#a9f4c3 }
+#reelGame[data-feedback="miss"] .rg-feedback { color:#ffb89e }
+body[data-half=left] #reelGame { left:25%; width:min(44vw,280px) }
+body[data-half=right] #reelGame { left:75%; width:min(44vw,280px) }
+#haulCard { position:fixed; left:50%; top:calc(max(12px,env(safe-area-inset-top)) + 160px); z-index:110; display:flex; gap:10px; align-items:center;
+  padding:10px 16px 10px 10px; border-radius:14px; background:linear-gradient(#173a44f2,#0b1d23f2); border:2px solid #ffe7a8; color:#fff8e2;
+  box-shadow:0 8px 24px #0008; transform:translate(-50%,30px) scale(.8); opacity:0; pointer-events:none; transition:opacity .2s }
+#haulCard.show { opacity:1; pointer-events:auto; animation:haulPop .4s cubic-bezier(.2,1.6,.4,1) forwards }
+#haulCard b { display:grid; place-items:center; width:38px; height:38px; border-radius:50%; background:#ffd36b; color:#392714; font-size:18px }
+#haulCard[data-kind=mon] b { background:#ff7a5a; color:#fff }
+#haulCard[data-kind=gone] b { background:#5aa7c9; color:#fff }
+#haulCard strong { display:block; font-size:15px }
+#haulCard small { display:block; font-size:12px; color:#9ff2c8; margin-top:2px }
+@keyframes haulPop { to { transform:translate(-50%,0) scale(1) } }
+body[data-half=left] #haulCard { left:25% }
+body[data-half=right] #haulCard { left:75% }
+/* The catch card uses the same rarity colours as the reward card. */
+#haulCard[data-rarity="normal"] { border-color:#e5edf4 }
+#haulCard[data-rarity="normal"] b { background:#e5edf4; color:#23323a }
+#haulCard[data-rarity="rare"] { border-color:#75c3ff; box-shadow:0 0 18px #399bff75,0 8px 24px #0008 }
+#haulCard[data-rarity="rare"] b { background:#3598eb; color:#fff }
+#haulCard[data-rarity="rare"] small { color:#8cd1ff }
+#haulCard[data-rarity="very-rare"] { border-color:#d0a1ff; box-shadow:0 0 25px #ad5dff8c,0 8px 24px #0008 }
+#haulCard[data-rarity="very-rare"] b { background:#9c5cf2; color:#fff }
+#haulCard[data-rarity="very-rare"] small { color:#dfbaff }
+
+#catchReward .cr-rays { position:absolute; width:min(870px,125vw); aspect-ratio:1; border-radius:50%; opacity:0;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--rarity) 24%,transparent) 0 4deg,transparent 4deg 15deg);
+  mask:radial-gradient(circle,#000 18%,transparent 66%); -webkit-mask:radial-gradient(circle,#000 18%,transparent 66%) }
+#catchReward.rare.show .cr-rays { animation:crSpin 9s linear infinite reverse, crBurst .8s ease-out forwards }
+#catchReward[data-rarity="rare"] {
+  --rarity:#76c8ff; --rarity-glow:#258dff; --cr-width:314px; --cr-portrait:140px; --cr-mark:"◆";
+  --cr-bg:radial-gradient(ellipse at 50% 36%,#205ab0,#142b54 60%,#0a192d);
+}
+#catchReward[data-rarity="rare"] .cr-card { border:3px solid var(--rarity); box-shadow:0 0 29px #278fff90, inset 0 0 25px #3e9aff45,0 10px 40px #0009 }
+#catchReward[data-rarity="rare"] .cr-kicker { background:#144d92; box-shadow:0 0 10px #63bdff65 }
+#catchReward[data-rarity="rare"] .cr-portrait::before { border:3px solid #7fcfff; box-shadow:0 0 15px #50b5ff; opacity:.75 }
+
+#catchReward[data-rarity="very-rare"] {
+  --rarity:#e1b4ff; --rarity-glow:#ba62ff; --cr-width:354px; --cr-portrait:158px; --cr-mark:"✦";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#733bb6,#35225f 60%,#1b1033);
+}
+#catchReward[data-rarity="very-rare"] .cr-card { border:3px double var(--rarity); box-shadow:0 0 45px #ab5cffb0,inset 0 0 35px #9f4cfa60,0 12px 40px #000b }
+#catchReward[data-rarity="very-rare"] .cr-kicker { background:#64369b; box-shadow:0 0 16px #c879ff70 }
+#catchReward[data-rarity="very-rare"] .cr-portrait::before { border:3px dashed #efc4ff; opacity:.85; box-shadow:0 0 22px #cc7cff }
+#catchReward[data-rarity="very-rare"] .cr-portrait { background:radial-gradient(circle,#dd9cff65,#b55eff30 52%,transparent 72%) }
+
+#catchReward[data-rarity="legendary"] {
+  --rarity:#ffe29a; --rarity-glow:#ffc34e; --cr-width:390px; --cr-portrait:174px; --cr-mark:"✷";
+  --cr-bg:radial-gradient(ellipse at 50% 38%,#97652a,#503616 59%,#22180e);
+}
+#catchReward[data-rarity="legendary"] .cr-card { border:6px double #ffe29a; border-radius:25px;
+  box-shadow:0 0 65px #ffbd52ad,inset 0 0 45px #e5a43285,0 12px 50px #000a }
+#catchReward[data-rarity="legendary"] .cr-kicker { background:linear-gradient(#ffeeb0,#e9af40); color:#42270d; padding-inline:20px; box-shadow:0 0 21px #ffe7a88a }
+#catchReward[data-rarity="legendary"] .cr-portrait { background:radial-gradient(circle,#ffdf8d80,#cb8c3350 53%,transparent 75%) }
+#catchReward[data-rarity="legendary"] .cr-portrait::before { border:5px double #ffeab0; opacity:.9; box-shadow:0 0 24px #ffcf62 }
+#catchReward[data-rarity="legendary"] .cr-portrait::after { content:""; position:absolute; inset:0; border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,#ffeabb75 0deg 4deg,transparent 4deg 30deg);
+  mask:radial-gradient(circle,transparent 51%,#000 53% 68%,transparent 70%); z-index:-1 }
+
+#catchReward[data-rarity="mythical"] {
+  --rarity:#fff0ff; --rarity-glow:#e6a5ff; --cr-width:406px; --cr-portrait:180px; --cr-mark:"✧";
+  --rainbow:linear-gradient(115deg,#ff8f92,#ffe070,#8eefa5,#7ecbff,#d9a3ff,#ff8fca);
+}
+#catchReward[data-rarity="mythical"] .cr-card { border:5px solid transparent; border-radius:27px;
+  background:radial-gradient(ellipse at 50% 38%,#755d9d,#263750 51%,#191f39 78%) padding-box,var(--rainbow) border-box;
+  box-shadow:-16px 0 45px #ff9ea650,16px 0 45px #88d4ff65,0 0 62px #db9eff91,0 10px 50px #000b }
+#catchReward[data-rarity="mythical"] .cr-kicker { background:var(--rainbow); color:#292138; border-color:#fff5; padding-inline:20px; box-shadow:0 0 24px #e9d1ffaa }
+#catchReward[data-rarity="mythical"] .cr-portrait { background:conic-gradient(#ff9b9b99,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff9b9b99) }
+#catchReward[data-rarity="mythical"] .cr-portrait::before { inset:8px; background:radial-gradient(circle,#e9daffb0,#3c4969 72%); border:3px solid #fff7; opacity:1; box-shadow:0 0 28px #fff7 }
+#catchReward[data-rarity="mythical"] .cr-rays { background:conic-gradient(#ff8f9299,#ffe07099,#8eefa599,#7ecbff99,#d9a3ff99,#ff8fca99,#ff8f9299) }
+
+@media (max-height:540px), (max-width:420px) {
+  #catchReward .cr-card { padding:12px 12px 9px }
+  #catchReward .cr-portrait { width:min(var(--cr-portrait),130px); height:min(var(--cr-portrait),130px); margin:8px auto 2px }
+  #catchReward.big h2 { font-size:24px }
+  html.tv #catchReward .cr-card { zoom:1 }
+}
+@media (prefers-reduced-motion:reduce) {
+  #catchReward.show .cr-card { animation:none; transform:none }
+  #catchReward.big.show .cr-burst, #catchReward.rare.show .cr-rays { animation:none; transform:none; opacity:.7 }
+}
+
+.badge-award { display:grid; justify-items:center; gap:4px; padding:14px; color:#ffe5a0; background:radial-gradient(ellipse,#86652e66,#142833); border:1px solid #bc9a58; border-radius:12px }
+.badge-award i { display:grid; place-items:center; width:64px; height:64px; margin:2px; font:normal 38px/1 sans-serif; color:#d6f5ff; background:#267b94; border:5px double #ffe4a0; border-radius:50%; box-shadow:0 0 20px #f4c45e66 }
+.badge-award span { font-size:13px; letter-spacing:.12em }
+.badge-award strong { font-size:20px }
+@media (prefers-reduced-motion:no-preference) {
+  .badge-award i { animation:badge-reveal .65s ease-out both }
+  @keyframes badge-reveal { from { transform:scale(.55); opacity:0 } to { transform:scale(1); opacity:1 } }
+}
+#catchReward.boxed .cr-line { color:#ffe3a3; font-weight:700; max-width:250px; line-height:1.5; opacity:1 }
+
+/* Expected difficulty: primary, secondary and challenge choices share colours and words. */
+.catchControls .actionGrid button[data-difficulty="weak"], #point button[data-difficulty="weak"] {
+  background:linear-gradient(#b5e7ab,#66b67b); color:#123d29; border-color:#d6ffca; box-shadow:0 3px #2d7350;
+}
+.catchControls .actionGrid button[data-difficulty="medium"], #point button[data-difficulty="medium"] {
+  background:linear-gradient(#ffe4a2,#eeb75a); color:#58350e; border-color:#fff2c5; box-shadow:0 3px #9b6a23;
+}
+.catchControls .actionGrid button[data-difficulty="strong"], #point button[data-difficulty="strong"] {
+  background:linear-gradient(#ffb3a0,#e87b6e); color:#60231f; border-color:#ffe4da; box-shadow:0 3px #a4433e;
+}
+.catchControls .actionGrid button[data-difficulty] > small { color:inherit }
+.catchControls .actionGrid button[data-difficulty] .actIcon { background:#243336; color:#fff0df }
+
+#signUnlock { display:grid; gap:12px; justify-items:center; padding:8px 5px }
+#signUnlock strong { font-size:23px; color:#ffe3a0 }
+#signUnlock p { margin:0 0 6px }
+#confirmSignUnlock { min-width:130px }

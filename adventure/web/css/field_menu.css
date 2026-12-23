@@ -1,0 +1,307 @@
+/* The main menu, creature cards, result layout, region map, story dialogue and battle hands. */
+/* The main menu puts reading and controller use first. */
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
+  width:min(94vw,800px); height:min(90dvh,820px); max-height:92dvh;
+  padding:clamp(12px,2.2vw,24px); font-size:17px; background:#17363d;
+}
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #sheetBody {
+  flex:1; min-height:0; padding:2px 4px 8px; overflow:auto;
+}
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) #closeSheet {
+  min-height:44px; font-size:17px; border-radius:10px;
+}
+#fieldMenuTabs { gap:7px }
+#fieldMenuTabs button { min-height:44px; font-size:clamp(14px,2.5vw,18px); font-weight:700 }
+#fieldMenuTabs button[data-shoulder]::before { font-size:12px; line-height:17px; top:-13px }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) h3 { font-size:clamp(19px,2.5vw,23px) }
+#fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) header.wallet strong { font-size:16px }
+#crew header.wallet strong::before { display:none }
+#fieldSheet:has(#crew,#guide,#fullMap) .tripTabs button { font-size:16px; min-height:44px }
+#fieldSheet:has(#camp) .itemRow { font-size:17px; min-height:54px }
+#fieldSheet:has(#camp) .itemRow small,#fieldSheet:has(#camp) .itemRow b { font-size:14px }
+#fieldSheet:has(#camp) .itemRow button { font-size:15px; width:82px }
+#fieldSheet:has(#camp) #exits button,#fieldSheet:has(#camp) #camp button { font-size:16px; padding:7px }
+#fieldSheet:has(#camp) .areaTime { font-size:17px }
+#fieldSheet #wardrobe button { font-size:15px }
+#fieldSheet #wardrobe .wardrobeGroup h5,#fieldSheet #wardrobe .wardrobePreview h4 { font-size:17px }
+#fieldSheet #wardrobe .wardrobeChoices { grid-template-columns:repeat(auto-fill,minmax(105px,1fr)) }
+#fieldSheet #wardrobe #wardrobePreview { width:min(100%,280px) }
+#fieldSheet #prefs .prefRow { margin:10px 0 }
+#fieldSheet #prefs .prefRow span,#fieldSheet #prefs .prefRow button { font-size:17px }
+#fieldSheet #prefs .prefRow button { min-height:44px }
+#fieldSheet #guideBody { font-size:17px }
+#fieldSheet #discoveries span,#fieldSheet #discoveries b { font-size:16px }
+.monStats { display:flex; align-items:center; gap:12px; flex:none; font-variant-numeric:tabular-nums; white-space:nowrap }
+#fieldSheet #wildList .monStats { flex:none }
+.monStats .monStat,#fieldSheet #wildList .monStats .monStat { display:inline-flex; align-items:center; gap:4px; flex:none; font-size:17px; font-weight:700 }
+.monStat svg { flex:none; width:20px; height:20px; filter:drop-shadow(0 1px 0 #0b2530) }
+.memberDetail .monStats { margin-top:8px; justify-content:flex-start }
+#fieldSheet:has(#signTravel,#signUnlock) #closeSheet { display:none }
+.mapHeading { display:flex; align-items:center; justify-content:space-between; margin:4px 0 12px; padding:10px 14px; border:1px solid #638180; border-radius:10px; background:#102b32 }
+#fullMap .mapHeading h3,#signTravel .mapHeading h3 { margin:0 }
+.mapHeading small { color:#f9d78c; font-size:14px }
+body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { width:min(46vw,800px); padding:10px }
+@media(max-width:520px) {
+  #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) { padding:10px }
+  #fieldSheet #wildList .monStats .monStat { font-size:15px }
+  .monStats { gap:10px }
+  .monStat svg { width:18px; height:18px }
+  #fieldMenuTabs { gap:3px }
+  #fieldMenuTabs button { min-height:40px; font-size:14px }
+  #fieldSheet #wardrobe #wardrobePreview { width:min(100%,156px,28dvh) }
+}
+
+/* Team cards show one or two types of the current form. */
+#fieldSheet #wildList .monTypes { --type-color:#bdd1d4; display:inline-flex; gap:4px; flex:none; margin-left:7px; vertical-align:middle; white-space:nowrap }
+#fieldSheet #wildList .monTypes .monType {
+  display:inline-flex; flex:none; align-items:center; justify-content:center;
+  padding:2px 6px; border-radius:5px; border:1px solid color-mix(in srgb,var(--type-color) 60%,transparent);
+  background:color-mix(in srgb,var(--type-color) 18%,#15363c); color:var(--type-color);
+  font-size:13px; font-weight:800; line-height:1.2;
+}
+.monType[data-type=fire] { --type-color:#ff9d82 }
+.monType[data-type=water] { --type-color:#94d2ff }
+.monType[data-type=grass] { --type-color:#a6e397 }
+.monType[data-type=electric] { --type-color:#ffe083 }
+.monType[data-type=ice] { --type-color:#a0ebec }
+.monType[data-type=ground],.monType[data-type=rock] { --type-color:#e6be81 }
+.monType[data-type=psychic],.monType[data-type=fairy] { --type-color:#f4a9dd }
+.monType[data-type=ghost],.monType[data-type=poison] { --type-color:#c0a4f6 }
+.monType[data-type=dark],.monType[data-type=steel] { --type-color:#b5c2dd }
+.monType[data-type=fighting] { --type-color:#ffa9a0 }
+.monType[data-type=flying],.monType[data-type=dragon] { --type-color:#9cb8ff }
+.monType[data-type=bug] { --type-color:#c1d982 }
+
+/* Result screen: three columns when wide, two when narrow, scrolling as a fallback. */
+#ui[data-kind=wildResult] .battle-result {
+  width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2vw,22px);
+  gap:10px; overflow-y:auto; container-type:inline-size;
+}
+#ui[data-kind=wildResult] .battle-result h3 { font-size:clamp(19px,2.5vw,24px); letter-spacing:.04em }
+#ui[data-kind=wildResult] .gainList { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+#ui[data-kind=wildResult] .gainList:not(:has(> :nth-child(3))) { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)) }
+#ui[data-kind=wildResult] .gainRow {
+  display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; min-height:100px;
+  padding:10px; gap:9px; background:#102c33; border:1px solid #64827d; border-radius:10px;
+}
+#ui[data-kind=wildResult] .gainRow.active { background:#244c49; border-color:#a4e8cb }
+#ui[data-kind=wildResult] .gainRow.evolving { background:#534630; border-color:#edcb7f }
+#ui[data-kind=wildResult] .gainRow canvas { width:48px; height:48px }
+#ui[data-kind=wildResult] .gainHead { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:3px 5px; font-size:14px }
+#ui[data-kind=wildResult] .gainHead strong { font-size:16px; color:#f6f4e4 }
+#ui[data-kind=wildResult] .gainHead .role { justify-self:end }
+#ui[data-kind=wildResult] .gainHead .gainXp { margin-left:0; text-align:right; color:#a5edbe }
+#ui[data-kind=wildResult] .gainHead .lvUp b { font-size:15px }
+#ui[data-kind=wildResult] .gainLine { min-height:1.25em; font-size:13px; line-height:1.25 }
+.gainAnnouncement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+#ui[data-kind=wildResult] .xpBar { height:7px }
+#ui[data-kind=wildResult] .battle-result #ok { min-height:44px; font-size:17px }
+#ui[data-kind=wildResult] .battle-result .badge-award {
+  display:grid; grid-template-columns:auto auto; grid-template-rows:auto auto; gap:2px 12px;
+  align-items:center; justify-content:center; padding:8px 14px;
+}
+#ui[data-kind=wildResult] .badge-award i { grid-column:1; grid-row:1/3; width:56px; height:56px; font-size:32px }
+#ui[data-kind=wildResult] .badge-award span { align-self:end; text-align:left }
+#ui[data-kind=wildResult] .badge-award strong { align-self:start; text-align:left }
+.verdict {
+  display:flex; align-items:center; justify-content:center; gap:14px; padding:8px 12px; border-radius:10px;
+  border-block:2px solid var(--edge); color:var(--ink); background:linear-gradient(90deg,transparent,var(--band) 22% 78%,transparent);
+}
+.verdict[data-result=victory],.verdict[data-result=caught] { --ink:#fff3c4; --edge:#f4c95d; --band:#b57a18 }
+.verdict[data-result=loss] { --ink:#ffd9d0; --edge:#a8574b; --band:#5b2a2a }
+.verdict[data-result=repelled] { --ink:#e2f6ff; --edge:#7fc4dd; --band:#245a73 }
+.verdict[data-result=draw] { --ink:#dbe8f2; --edge:#6f8ca0; --band:#2f4a5c }
+.battle-result .verdict strong { color:inherit; font-size:clamp(28px,5cqw,40px); line-height:1.15; letter-spacing:.12em; text-indent:.12em; text-shadow:0 2px 0 #0007 }
+.verdict i { font:normal 24px/1 sans-serif; opacity:.9 }
+@media (prefers-reduced-motion:no-preference) {
+  .verdict:not(.still):is([data-result=victory],[data-result=caught]) strong { animation:verdictPop .5s cubic-bezier(.2,1.6,.4,1) }
+  .verdict:not(.still):is([data-result=victory],[data-result=caught]) i { animation:verdictStar .7s ease-out }
+  @keyframes verdictPop { from { transform:scale(1.7); opacity:0 } }
+  @keyframes verdictStar { from { transform:scale(0) rotate(-180deg) } }
+}
+@container (max-width:680px) {
+  #ui[data-kind=wildResult] .gainList { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  #ui[data-kind=wildResult] .gainRow { grid-template-columns:36px minmax(0,1fr); padding:7px; gap:5px }
+  #ui[data-kind=wildResult] .gainRow canvas { width:36px; height:36px }
+  #ui[data-kind=wildResult] .gainHead { font-size:12px }
+  #ui[data-kind=wildResult] .gainHead strong { font-size:14px }
+  #ui[data-kind=wildResult] .gainHead .lvUp b { font-size:13px }
+  #ui[data-kind=wildResult] .gainLine { font-size:11px }
+}
+@container (max-width:430px) {
+  #ui[data-kind=wildResult] .gainRow { grid-template-columns:minmax(0,1fr); gap:3px; padding:6px; min-height:105px }
+  #ui[data-kind=wildResult] .gainRow canvas { width:32px; height:32px; justify-self:center }
+  #ui[data-kind=wildResult] .gainHead { white-space:normal }
+  #ui[data-kind=wildResult] .gainHead .role { font-size:10px }
+}
+@media(max-height:480px) {
+  #ui[data-kind=wildResult] .battle-result { gap:6px; padding:10px 14px }
+  #ui[data-kind=wildResult] .gainRow { min-height:74px; padding:5px 8px }
+  #ui[data-kind=wildResult] .gainLine { min-height:1.3em; font-size:11px }
+  #ui[data-kind=wildResult] .battle-result #ok { min-height:34px }
+}
+
+/* Main menu and signposts share one scrollable region map, drawn at real map positions. */
+#fieldSheet:has(#signTravel) {
+  width:min(96vw,1000px); max-height:92dvh; padding:14px; overflow:hidden; display:flex; flex-direction:column;
+  background:#18363b;
+}
+#fieldSheet:has(#signTravel) #sheetBody { min-height:0; overflow:auto; scrollbar-width:thin }
+.regionMapFrame {
+  width:100%; overflow:auto; scrollbar-width:thin; padding:5px;
+  border:1px solid #64817d; border-radius:12px;
+  background:radial-gradient(ellipse at 38% 42%,#31565a,#142e38 80%);
+}
+.regionMap {
+  position:relative; isolation:isolate; display:grid; width:100%; min-width:calc(var(--map-cols)*85px); max-width:calc(var(--map-cols)*150px); margin-inline:auto;
+  grid-template-columns:repeat(var(--map-cols),minmax(0,1fr));
+  grid-template-rows:repeat(var(--map-rows),minmax(70px,auto));
+  gap:0; padding:0;
+}
+.regionLinks { position:absolute; inset:0; width:100%; height:100%; z-index:-1; overflow:visible; pointer-events:none }
+.regionLinks line { stroke:#87a9a1; stroke-width:.035; stroke-opacity:.48; stroke-linecap:round; stroke-dasharray:.055 .048 }
+.regionLinks line.open { stroke:#d0b778; stroke-dasharray:none; stroke-opacity:.85 }
+.regionTile {
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  margin:3px; padding:3px 2px; min-width:0; min-height:0;
+  border:1px solid #86a49c55; border-radius:9px; background:#203d42;
+  color:#d4e4df; text-align:center; line-height:1.2; box-shadow:0 2px #102a30;
+}
+.regionIcon { width:28px; height:28px; display:block; filter:drop-shadow(0 2px 0 #132c30); flex:none }
+.regionTile strong { color:inherit; font-size:clamp(11px,1.4vw,15px); white-space:normal; font-weight:800; text-wrap:balance }
+.regionTile small { font-size:10px; color:#a9c7be; white-space:nowrap }
+.regionTile.locked { background:#20373d; border-color:#71868140; color:#b7cbc6 }
+.regionTile.locked .regionIcon { opacity:.67; filter:saturate(.65) }
+.regionTile.locked small { color:#9caaa7 }
+.regionTile.unlocked { background:linear-gradient(#3c5851,#253e3d); border-color:#dfc17c; color:#ffe6a1 }
+.regionTile.unlocked small { color:#ccdda8 }
+.regionTile.current { background:linear-gradient(#857343,#4d5136); color:#fff0c1; border:2px solid #ffe2a2; box-shadow:0 0 10px #ffd46f44 }
+.regionTile.current small { color:#fff1b5 }
+button.regionTile:hover { border-color:#fff0c1; background:#4b6758 }
+#fieldSheet #signposts button.regionTile { width:auto; font-weight:700; gap:1px; padding:3px 2px }
+body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
+@media(max-width:600px) {
+  #fieldSheet:has(#signTravel) { width:96vw; padding:10px }
+  .regionMap { min-width:calc(var(--map-cols)*81px) }
+}
+
+.journalHint { padding:16px; border:1px solid #688583; border-radius:10px; background:#102b32 }
+.journalHint h4 { margin:0; color:#ffdf96; font-size:20px }
+
+#fieldMenu:not([hidden]),#journalQuick:not([hidden]) { display:inline-flex; align-items:center; justify-content:center; gap:6px }
+#fieldMoney { gap:5px }
+#fieldMoney svg,#fieldMenu svg,#journalQuick svg { width:16px; height:16px; flex:none }
+
+#encounterBar .gymMatchRule,#point .gymMatchRule { color:#ffe1a2; font-size:13px; font-weight:700 }
+#point .gymMatchRule { background:#69533345; border-radius:8px; margin:0 0 7px; padding:6px 10px }
+
+.gymLoss { padding:9px 14px; border:1px solid #cd816f; border-radius:8px; background:#563734; color:#ffe3db }
+.gymLoss strong { color:#ffb3a1; margin-inline-start:6px; font-variant-numeric:tabular-nums }
+
+#wardrobe .gearEffect { display:block; font-size:11px; line-height:1.35; color:#bceacb }
+.mapFlyHint { color:#bceacb; text-align:left; margin:0 0 8px }
+
+/* Story dialogue on the map: colours and portraits of the dialogue card, line by line, clear of the
+   middle of the scene. */
+#storyDialogue {
+  position:absolute; z-index:25; bottom:max(12px,env(safe-area-inset-bottom)); left:50%;
+  transform:translateX(-50%); width:min(calc(100% - 24px),760px);
+  max-height:min(46dvh,340px); overflow:auto; padding:12px 16px;
+  border:1px solid #e5cc91; border-radius:12px; background:#20383fec;
+  color:#f7f0db; box-shadow:0 5px 22px #10232a88; pointer-events:auto;
+}
+.storySpeaker {display:flex;align-items:center;gap:10px;min-height:30px}
+.storySpeaker canvas {width:48px;height:48px;image-rendering:pixelated}
+.storySpeaker strong {font-size:17px}
+.storySpeaker small {margin-left:auto;color:#d3e4dc;font-size:12px}
+.storyText {margin:7px 0 12px;min-height:2.8em;line-height:1.6;white-space:pre-line;text-align:left;font-size:clamp(16px,2.2vw,20px)}
+.storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
+.storyChoices .storyBack {font-size:13px;opacity:.85}
+/* A photo within a dialogue: above the box, in each player's own half in couch play. */
+#storyPhoto {
+  position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
+  width:min(calc(100% - 32px),500px,82dvh); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
+  transform:translateX(-50%) rotate(-1.5deg); pointer-events:none;
+}
+#storyPhoto[hidden] { display:none }
+#storyPhoto canvas { display:block; width:100%; image-rendering:pixelated }
+#storyPhoto.old { background:#e6d3ab; transform:translateX(-50%) rotate(1deg) }
+#storyPhoto.new { animation:photoIn .5s ease-out }
+#storyPhoto.new::after { content:''; position:absolute; inset:0; background:#fff; border-radius:3px; opacity:0; animation:photoDevelop 1.5s ease-out }
+@keyframes photoIn { from { opacity:0; margin-top:-24px } }
+@keyframes photoDevelop { from { opacity:1 } }
+@media (prefers-reduced-motion:reduce) { #storyPhoto.new, #storyPhoto.new::after { animation:none } }
+#ui.story-talking #stick,#ui.story-talking #actionDock,#ui.story-talking #requestBar {visibility:hidden;pointer-events:none}
+/* Dialogue in a dialog (gym leaders, passers-by) likewise: while someone speaks, keys only mean
+   "continue". */
+#ui:has(dialog[open] .storyDialogue) :is(#stick,#actionDock,#requestBar) { visibility:hidden; pointer-events:none }
+#ui.story-talking #fieldNav {pointer-events:none}
+@media (max-width:520px){
+  #storyDialogue{padding:10px 12px}
+  .storyChoices button{flex:1}
+  .storyChoices .storyBack{flex:0 0 auto}
+}
+
+#wildJoinBar { position:absolute; top:80px; left:50%; transform:translateX(-50%); z-index:5; white-space:nowrap }
+
+/* Matching panels for both trainers on the shared battlefield. */
+#sharedControls {
+  position:absolute; inset:auto 10px 18px; padding:12px; border:1px solid #57717a;
+  background:#132b33; border-radius:12px; color:#fff2d1; z-index:3;
+  --seat-ink:#9beaff;
+}
+#sharedControls .shared-hand-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px; color:var(--seat-ink); font-size:15px }
+#sharedControls .shared-energy { font-size:13px; font-weight:700; white-space:nowrap }
+#sharedControls .shared-roster { display:grid; grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:6px; margin:0 0 10px }
+#sharedControls .shared-mon { padding:6px; border:1px solid #57717a; border-radius:7px; min-width:0; display:grid; gap:3px; font-size:12px; background:#193841 }
+#sharedControls .shared-mon[data-active="true"] { border-color:var(--seat-ink); background:#254752 }
+#sharedControls .shared-mon[data-fainted="true"] { opacity:.55 }
+#sharedControls .shared-mon strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#sharedControls .shared-mon small { color:#a2e8cf }
+#sharedControls .shared-mon .shared-avatar { justify-self:center }
+:is(#sharedControls,#battleInfo) .shared-avatar { display:block; width:36px; height:36px; image-rendering:pixelated; background:#10272c; border-radius:7px }
+:is(#sharedControls,#battleInfo) .shared-health { width:100%; min-width:0; display:grid; gap:3px }
+:is(#sharedControls,#battleInfo) .shared-hp-value { color:#d7efe7; font-size:11px; line-height:1.1; font-variant-numeric:tabular-nums; white-space:nowrap }
+:is(#sharedControls,#battleInfo) .shared-hp-track { height:6px; border-radius:4px; background:#0c2228; overflow:hidden }
+:is(#sharedControls,#battleInfo) .shared-hp-track i { display:block; height:100%; border-radius:inherit; background:#92d895 }
+:is(#sharedControls,#battleInfo) .shared-hp-track[data-health="medium"] i { background:#f2c75e }
+:is(#sharedControls,#battleInfo) .shared-hp-track[data-health="low"] i { background:#ed786c }
+#sharedControls .shared-swap-target .shared-avatar { width:44px; height:44px }
+#sharedControls .shared-swap-target .shared-health { text-align:center; max-width:120px }
+#sharedControls .shared-hand-header strong { color:var(--seat-ink) }
+#sharedControls .shared-hand-hint { text-align:center; font-size:13px; color:#a2e8cf; margin-bottom:8px }
+#sharedControls .shared-cards { display:flex; gap:6px; flex-wrap:wrap }
+#sharedControls .shared-card {
+  flex:1 1 72px; min-width:0; min-height:84px; padding:8px; display:flex;
+  flex-direction:column; align-items:center; gap:5px; border:1px solid #8fe6ff;
+  background:#254752; color:#fff2d1; border-radius:8px; font-size:14px;
+}
+#sharedControls .shared-card[data-kind="swap"] { border-color:#c4a5e5 }
+#sharedControls .shared-card[data-kind="signature"] {
+  flex-basis:100%; min-height:60px; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center; gap:7px; border-color:#ffdf96; background:#3d392a;
+}
+#sharedControls .shared-card[data-kind="signature"]:disabled { opacity:.92; border-color:#958252 }
+#sharedControls .shared-card[data-kind="signature"][data-ready="true"] { border-color:#ffdd72; box-shadow:inset 0 0 14px #f6c14d30 }
+#sharedControls .shared-charge-status { justify-self:end; color:#ffe2a0; font-variant-numeric:tabular-nums; white-space:nowrap }
+#sharedControls .shared-card[data-ready="true"] .shared-charge-status { color:#ffefaa; font-weight:800 }
+#sharedControls .shared-charge-track { grid-column:1/-1; height:7px; border-radius:5px; background:#211f18; overflow:hidden }
+#sharedControls .shared-charge-track i { display:block; height:100%; background:linear-gradient(90deg,#d7a442,#ffe07c); border-radius:inherit }
+#sharedControls .shared-card[data-ready="true"] .shared-charge-track i { background:#ffe58a }
+#sharedControls .shared-cancel { flex-basis:100%; min-height:36px }
+#sharedControls .shared-card strong { text-align:center; overflow-wrap:anywhere }
+#sharedControls .shared-card:disabled { opacity:.55 }
+#sharedControls .shared-card small { font-size:11px; color:#a2e8cf }
+#sharedControls .shared-key { align-self:flex-start; color:#10272c; background:#9beaff; padding:2px 5px; border-radius:4px; font-weight:700 }
+
+body[data-control-only] #world { visibility:hidden }
+html[data-couch="1"] #sharedControls { --seat-ink:#ffe27a }
+html[data-couch="1"] #sharedControls .shared-key { background:#ffe27a }
+html[data-couch="1"] #sharedControls .shared-card:not([data-kind="signature"]) { border-color:#ffe27a }
+
+#prefs .pref-exit { padding-top:10px; border-top:1px solid #90aaa244 }
+#prefLeave,#prefLeaveConfirm { color:#ffb89e; border-color:#c78269; background:#51352d }
+#prefLeaveAsk { padding:10px; border:1px solid #c78269; border-radius:8px; background:#392b27 }
+#prefLeaveAsk p { margin:0 0 8px; font-size:14px }
+#prefLeaveAsk .prefRow button { flex:1 }

@@ -474,7 +474,7 @@ class Text(unittest.TestCase):
         out += [v[0] + v[3] for v in CHAPTER2_SPECIES.values()] + [FORMS[k] for k in sorted(forms)]
         # Scan the whole client. The only exception is the lab bench, old furniture of the
         # home laboratory that has nothing to do with chapter two.
-        for js in sorted((ROOT/'adventure/web').glob('*.js')):
+        for js in sorted((ROOT/'adventure/web').rglob('*.js')):
             out.append(js.read_text().replace("'实验台'", ''))
         return out
 

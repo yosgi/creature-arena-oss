@@ -96,7 +96,7 @@ class BigBattlefield(unittest.TestCase):
     def test_the_visible_band_is_the_same_everywhere(self):
         web = MODULE.parent
         self.assertIn('FIELD_TOP = 90, FIELD_END = 968', (web/'couch.js').read_text())
-        self.assertIn('inset(%.2f%% 0 %.3f%% round 8px)' % (90/12.8, (1280-968)/12.8), (web/'style.css').read_text())
+        self.assertIn('inset(%.2f%% 0 %.3f%% round 8px)' % (90/12.8, (1280-968)/12.8), (web/'css/battle.css').read_text())
         self.assertIn('aspect-ratio:720/878', (web/'couch.html').read_text())
 
 

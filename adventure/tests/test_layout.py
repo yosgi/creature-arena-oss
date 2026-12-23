@@ -309,7 +309,7 @@ class OldSafari(unittest.TestCase):
         # Safari before 16.4 fails to parse a lookbehind, and then no part of the client that uses
         # the file opens.
         web = Path(__file__).resolve().parents[1] / 'web'
-        for f in sorted(web.glob('*.js')):
+        for f in sorted(web.rglob('*.js')):
             code = [l for l in f.read_text(encoding='utf-8').splitlines() if not l.lstrip().startswith('//')]
             self.assertFalse([l for l in code if '(?<!' in l or '(?<=' in l], f.name)
 
@@ -324,7 +324,7 @@ class PartyPage(unittest.TestCase):
         # The team fits on one screen without pages, and there is no line of instructions below
         # it.
         self.assertIn('if (!flow) paginate(body, fieldUnits(body))', self.read('popup.js'))
-        for f in ('game.js', 'style.css', 'tv.css'):
+        for f in ('game/controller.js', 'style.css', *('css/' + p.name for p in (self.WEB / 'css').glob('*.css')), 'tv.css'):
             text = self.read(f)
             self.assertNotIn('data-pad-hint]', text, f)
             self.assertNotIn('L3 关闭', text, f)

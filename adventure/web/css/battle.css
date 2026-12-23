@@ -1,0 +1,149 @@
+/* The battle page: shared and enlarged battlefields, the hand and the bar above. */
+/* The outer page draws the battlefield; both hands are independent HTML panels. */
+body[data-shared-battle="1"] #game:has(#encounterBar) .engine.active {
+  top:auto;
+  bottom:22px;
+  transform:translateX(-50%);
+  /* Keep a tiny painted region behind the panel so WebKit continues rendering. */
+  clip-path:inset(calc(100% - 1px) 10px 0);
+  pointer-events:none;
+}
+body[data-shared-battle="1"] #encounterBar {
+  width:100%;
+}
+body[data-shared-battle="1"] #loading.countdown {
+  top:30%;
+}
+/* ---- Enlarged battlefield (battleShape in shared-hand.js) ----
+   Only the field of the 720x1280 canvas shows (y 90-968, 878 high); --fh is its height on screen.
+   The canvas centre is .1264 of --fh below the field's centre. --edge is the panels' distance from
+   the screen edge, --col the width of the card column on half a screen, --strip the height of the
+   upper and lower strip together; larger on TV (tv.css). */
+body[data-battle] { --edge:12px; --col:144px; --strip:158px; --fw:calc(var(--fh)*.82); --wing:calc(50% + var(--fw)/2 + 14px) }
+body[data-battle=side] { --fh:min(calc(100dvh - 16px), calc((100vw - 440px)*1.2194)) }
+body[data-battle=stack] { --fh:min(calc((100vw - var(--col) - 22px)*1.2194), calc(100dvh - var(--strip))) }
+body[data-battle] #game:has(#encounterBar) .engine {
+  height:calc(var(--fh)*1.4579); width:var(--fw); clip-path:inset(7.03% 0 24.375% round 8px);
+}
+body[data-battle=side] #game:has(#encounterBar) .engine { top:calc(50% + var(--fh)*.1264) }
+body[data-battle=stack] #game:has(#encounterBar) .engine { left:calc(8px + var(--fw)/2); top:calc(56px + var(--fh)*.6264) }
+#battleInfo { display:none }
+body[data-battle=side] #encounterBar {
+  left:var(--edge); right:var(--wing); top:var(--edge); width:auto; height:auto; transform:none; flex-wrap:wrap; padding:12px; border-radius:12px !important;
+}
+body[data-battle=side] #encounterBar div { flex:1 1 100% }
+body[data-battle=side] #encounterBar strong { display:block; font-size:17px }
+body[data-battle=side] #encounterBar button { flex:1; min-height:38px }
+body[data-battle=side] #battleInfo {
+  position:absolute; left:var(--edge); right:var(--wing); bottom:var(--edge); display:grid; gap:8px; padding:12px; border-radius:12px;
+  background:#132b33; border:1px solid #57717a; color:#fff2d1;
+}
+#battleInfo .battle-clock { margin:0; color:#a2e8cf; font-size:14px; text-align:left; font-variant-numeric:tabular-nums }
+#battleInfo .battle-side { display:grid; grid-template-columns:48px minmax(0,1fr); align-items:center; gap:10px; padding:6px 8px; border-radius:9px; background:#3a2327; border:1px solid #d98a7a }
+#battleInfo .battle-side[data-ally=true] { background:#193841; border-color:#8fb7e6 }
+#battleInfo .battle-side > div { display:grid; gap:2px; min-width:0; text-align:left }
+#battleInfo .battle-side strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#battleInfo .battle-side small { font-size:12px; color:#d7e6df }
+body[data-battle=side] #sharedControls { inset:auto var(--edge) var(--edge) var(--wing); max-height:calc(100% - 2*var(--edge)); overflow:auto }
+/* Half a screen: opponents and retreat in a strip above, the field left, cards stacked right,
+   partners below. The panel itself takes no space, only its three parts do. */
+body[data-battle=stack] #encounterBar { width:calc(100% - 16px); height:46px; top:5px; padding:3px 10px; border-radius:10px !important }
+body[data-battle=stack] #encounterBar div { display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden }
+body[data-battle=stack] #sharedControls {
+  inset:56px 8px 8px; padding:0; border:0; background:none; pointer-events:none;
+  display:grid; grid-template:auto minmax(0,1fr) auto / minmax(0,1fr) var(--col); gap:6px;
+}
+body[data-battle=stack] #sharedControls > * { pointer-events:auto; margin:0 }
+body[data-battle=stack] #sharedControls > .shared-hand-header { grid-area:1/2; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 9px; border-radius:9px; background:#132b33 }
+body[data-battle=stack] #sharedControls > .shared-cards { grid-area:2/2; flex-flow:column; align-self:start; max-height:100%; overflow:auto }
+body[data-battle=stack] #sharedControls > .shared-cards > * { flex:none; width:100% }
+body[data-battle=stack] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
+body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
+@media(max-width:1180px) {
+  body[data-battle=side] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
+  body[data-battle=side] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
+}
+/* Low screens (phones held sideways, small windows): tighten everything, so that all four cards can
+   be reached without scrolling. */
+@media(max-height:620px) {
+  body[data-battle=side] #sharedControls { padding:7px }
+  body[data-battle=side] #sharedControls .shared-hand-header { margin-bottom:4px }
+  body[data-battle=side] #sharedControls .shared-roster { margin-bottom:5px; gap:4px }
+  body[data-battle=side] #sharedControls .shared-mon { padding:3px 4px; gap:1px }
+  body[data-battle] #sharedControls .shared-card { min-height:52px; padding:5px 6px; gap:2px }
+  body[data-battle] #sharedControls .shared-card[data-kind="signature"] { min-height:44px; gap:3px 6px }
+  body[data-battle=stack] { --strip:134px }
+  body[data-battle=stack] #sharedControls .shared-mon { padding:3px 6px; gap:1px }
+}
+@media(max-height:430px) {
+  body[data-battle=side] #sharedControls .shared-mon > small { display:none }
+  body[data-battle=side] #sharedControls .shared-mon .shared-avatar { width:26px; height:26px }
+  body[data-battle=side] #sharedControls .shared-mon strong { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  body[data-battle=side] #sharedControls .shared-card { min-height:44px; font-size:13px }
+  /* Three in a row even at 200 px, so that the ultimate is not pushed out. */
+  body[data-battle=side] #sharedControls .shared-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  body[data-battle=side] #sharedControls .shared-card:not([data-kind="signature"]) { flex-basis:50px; padding:4px 3px }
+  body[data-battle=side] { --edge:6px }
+  body[data-battle=side] #battleInfo { padding:7px; gap:5px }
+  body[data-battle=side] #battleInfo .battle-side { padding:3px 6px; grid-template-columns:32px minmax(0,1fr) }
+  body[data-battle=side] #battleInfo .shared-avatar { width:32px; height:32px }
+}
+body[data-battle=stack] #sharedControls > .shared-hand-hint { grid-area:3/2; align-self:center; font-size:12px }
+body[data-battle=stack] #sharedControls > .shared-roster { grid-area:3/1/4/3; grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:minmax(0,1fr) }
+body[data-battle=stack] #sharedControls .shared-mon { grid-template-columns:36px minmax(0,1fr); column-gap:8px; align-items:center }
+body[data-battle=stack] #sharedControls .shared-mon .shared-avatar { grid-row:1/4 }
+body[data-battle=stack] #sharedControls:has(> .shared-hand-hint) > .shared-roster { grid-column:1/2 }
+html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { display:none }
+#encounterBar {
+  position:absolute; left:50%; top:env(safe-area-inset-top); transform:translateX(-50%);
+  width:min(100%,480px); height:62px; padding:6px 12px;
+  display:flex; align-items:center; gap:8px; background:#132b33; color:#fff2ce;
+}
+#encounterBar div { flex:1; line-height:1.35; font-size:15px }
+#encounterBar small { display:block; color:#a2e8cf; font-variant-numeric:tabular-nums }
+#encounterBar #trialPhase,#encounterBar #wildHp,#encounterBar #battleMoney { display:inline-block }
+#battleMoney { margin-left:10px; color:#ffdf96 !important }
+#encounterBar button { font-size:14px; padding:5px 10px; border-radius:10px }
+#encounterBar #retreat { position:relative }
+#encounterBar.opening small { color:#ffdc83 }
+#encounterBar.opening #catchFight { box-shadow:0 0 12px #f5dd8b77 }
+#catchFx { position:absolute; inset:0; background:#11273280; display:grid; place-content:center; justify-items:center; gap:12px; text-shadow:0 1px 4px #102228 }
+#catchFx i {
+  width:52px; height:52px; border-radius:50%; border:3px solid #3c2730;
+  background:radial-gradient(circle,#fff9ec 16%,#372c35 18% 31%,transparent 33%),
+    linear-gradient(#f35542 43%,#372c35 43% 57%,#fff5dc 57%);
+  box-shadow:0 0 26px #fff1a7;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #catchFx i { animation:catchWild .74s ease-out both }
+  @keyframes catchWild {
+    0% {transform:translateY(70px) scale(.3)}
+    35% {transform:translateY(-18px) rotate(-27deg)}
+    65% {transform:rotate(22deg)}
+    85% {transform:rotate(-15deg)}
+    100% {transform:rotate(0)}
+  }
+}
+@media (max-width:370px) {
+  #wildList button { gap:6px; padding-inline:5px }
+  #encounterBar { padding-inline:6px; gap:5px }
+  #encounterBar button { padding-inline:7px }
+  #encounterBar div { font-size:13px }
+}
+
+.formChange { position:relative; display:flex }
+#previousForm { position:absolute; inset:0; opacity:0 }
+#ui[data-kind=wildResult] .battle-result { overflow-y:auto; max-height:calc(100dvh - 80px) }
+@media (prefers-reduced-motion:no-preference) {
+  #previousForm { animation:previousForm 1.25s both }
+  #previousForm + #partner { animation:evolvedForm 1.25s both }
+  @keyframes previousForm {
+    0%,32% { opacity:1 }
+    58%,100% { opacity:0; filter:brightness(2); transform:scale(.9) }
+  }
+  @keyframes evolvedForm {
+    0%,40% { opacity:0; transform:scale(.9) }
+    62% { opacity:1; filter:brightness(1.6); transform:scale(1.07) }
+    100% { opacity:1; filter:none; transform:scale(1) }
+  }
+}

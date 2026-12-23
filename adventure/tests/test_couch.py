@@ -22,7 +22,7 @@ class CouchFiles(unittest.TestCase):
         self.assertNotIn("frame-ancestors 'none'", server)
 
     def test_second_seat_keeps_its_own_key(self):
-        game = (WEB / 'game.js').read_text()
+        game = (WEB / 'game/page.js').read_text()
         self.assertIn("couchSeat === 2 ? 'couch2.' : ''", game)
 
     def test_host_core_is_default_with_old_path_behind_switch(self):
@@ -40,9 +40,9 @@ class CouchFiles(unittest.TestCase):
         self.assertIn("from './world.js'", core)
         # While the host draws the field, a seat page draws no world (and builds no terrain) and
         # is transparent.
-        game = (WEB / 'game.js').read_text()
+        game = (WEB / 'game/frame.js').read_text()
         self.assertIn('if (!hosted && (!state?.fight', game)
-        self.assertIn('html[data-hosted] body { background:transparent !important }', (WEB / 'style.css').read_text())
+        self.assertIn('html[data-hosted] body { background:transparent !important }', (WEB / 'css/couch.css').read_text())
 
     def test_host_owns_sound_and_arenas_in_core_mode(self):
         # With the host there is one sound output in the host (seat pages pass theirs on with
@@ -63,7 +63,7 @@ class CouchFiles(unittest.TestCase):
         for v in ("new URL(parent.location.href).searchParams.get('couch')", 'const owner=parent.prologueEngine',
                   'parent.parent.couchHost?.key'):
             self.assertIn(v, battle)
-        game = (WEB / 'game.js').read_text()
+        game = ''.join((WEB / 'game' / f).read_text() for f in ('sound.js', 'arena.js'))
         self.assertIn("const hostSound = () => couchHost()?.sound || null", game)
         self.assertIn("const arenaHost = () => couchHost()?.arenas || null", game)
         # A seat page only unlocks sound itself (creates an AudioContext) when there is no host
@@ -74,7 +74,7 @@ class CouchFiles(unittest.TestCase):
     def test_split_screen_keys_reach_the_host_before_the_evolution_screen(self):
         # With the evolution picture first, an evolution of 1P's partner would block the keyboard
         # of both.
-        game = (WEB / 'game.js').read_text()
+        game = (WEB / 'game/keyboard.js').read_text()
         keys = game[game.index('window.onkeydown = (e) => {'):]
         self.assertLess(keys.index('couchHost().key(e, true)'), keys.index('ceremony.active()'))
 
@@ -120,8 +120,8 @@ class SplitCamera(unittest.TestCase):
           console.log(JSON.stringify([f.readOn(was,{ticket:7})?.line,f.readOn(was,{ticket:8}),f.readOn(null,{ticket:7})]))
         """)
         self.assertEqual([2, None, None], r)
-        page = (WEB / 'field.js').read_text()
-        mount = page[page.index('export function mount('):]
+        page = (WEB / 'field/dialogue.js').read_text()
+        mount = page[page.index('export function keepReading('):]
         self.assertLess(mount.index('reading={point:storyPoint'), mount.index('storyPoint=null'))
 
     def test_companion_stops_and_does_not_snap_between_blocked_candidates(self):
@@ -269,7 +269,7 @@ class SplitCamera(unittest.TestCase):
     def test_partner_outline_traces_the_dressed_sprite(self):
         # The outline of the companion is drawn in her current clothes, so hats and helmets are
         # not covered. world.js draws it.
-        src = (WEB / 'world.js').read_text()
+        src = (WEB / 'world/overlays.js').read_text()
         body = src[src.index("if(spec.shape==='partner')"):src.index("if(spec.shape==='desk')")]
         self.assertIn('art.hero(art.dressed(p.look,p.outfit,p.accessories)', body)
 

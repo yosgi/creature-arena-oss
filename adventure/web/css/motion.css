@@ -1,0 +1,99 @@
+/* Transitions of dialogs, results and notices. */
+/* Dialog transition: separate translate/scale do not override the transform used for layout. */
+:root { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
+html[data-couch="2"] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
+.trainer-name-row { display:flex; align-items:center; gap:8px }
+.trainer-name-row input { flex:1; min-width:0 }
+.trainer-name-row button { flex:none; white-space:nowrap; padding-inline:12px }
+@keyframes seatPopupIn {
+  0% { translate:var(--popup-from) 0; scale:.96 .99; opacity:0 }
+  72% { translate:var(--popup-bounce) 0; scale:1.015 .99; opacity:1 }
+  88% { translate:0 0; scale:.995 1.005; opacity:1 }
+  100% { translate:0 0; scale:1; opacity:1 }
+}
+@keyframes seatBackdropIn { from { opacity:0 } to { opacity:1 } }
+
+/* Modal close removes focus/inertness immediately; discrete display/overlay
+   transitions retain the outgoing pixels on browsers that support them. */
+dialog {
+  translate:var(--popup-back) 0; scale:.98; opacity:0;
+  transition:translate .18s ease-in, scale .18s ease-in, opacity .18s ease-in;
+}
+@supports (transition-behavior:allow-discrete) {
+  dialog {
+    transition:translate .18s ease-in, scale .18s ease-in, opacity .18s ease-in,
+      display .18s allow-discrete, overlay .18s allow-discrete;
+  }
+}
+dialog[open] {
+  translate:0 0; scale:1; opacity:1;
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+@supports (transition-behavior:allow-discrete) and (overlay:auto) {
+  /* Keep the outgoing state interpolated as well as the entrance. */
+  dialog[open] {
+    animation:none;
+    transition:translate .36s cubic-bezier(.2,1.12,.35,1),
+      scale .36s cubic-bezier(.2,1.12,.35,1), opacity .25s ease-out,
+      display .36s allow-discrete, overlay .36s allow-discrete;
+  }
+  @starting-style {
+    dialog[open] { translate:var(--popup-from) 0; scale:.96 .99; opacity:0 }
+  }
+}
+dialog[open]::backdrop { animation:seatBackdropIn .22s ease-out both }
+#fieldSheet:not([open]) { display:none !important }
+dialog:not([open]) { pointer-events:none }
+
+/* Newly rendered conversations, results and notices share the same entrance. */
+#ui > .dialog.card,
+#ui[data-kind]:not([data-kind=lobby],[data-kind=pick]) > .center.card:not(#loading):not(.couch-wait),
+#pause:not([hidden]) > .card,
+#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+#requestBar:not([hidden]), #wildJoinBar:not([hidden]), #toast:not([hidden]) {
+  animation-duration:.29s;
+}
+
+#catchReward .cr-card {
+  transform:none; translate:var(--popup-back) 0; scale:.98;
+  transition:translate .18s ease-in, scale .18s ease-in;
+}
+#catchReward.show .cr-card {
+  translate:0 0; scale:1;
+  animation:seatPopupIn .37s cubic-bezier(.16,.8,.3,1) both;
+}
+#signCard, #haulCard {
+  transform:translateX(-50%); translate:var(--popup-back) 0; scale:.98;
+  transition:opacity .18s ease-in, translate .18s ease-in, scale .18s ease-in;
+}
+#signCard.show, #haulCard.show {
+  transform:translateX(-50%); translate:0 0; scale:1;
+  animation:seatPopupIn .34s cubic-bezier(.16,.8,.3,1) both;
+}
+body[data-half=left] #signCard { left:25% }
+body[data-half=right] #signCard { left:75% }
+#reelGame.show { animation:seatPopupIn .24s cubic-bezier(.16,.8,.3,1) both }
+
+#evoCeremony {
+  translate:var(--popup-back) 0; scale:.98; pointer-events:none;
+  transition:opacity .22s, translate .18s ease-in, scale .18s ease-in;
+}
+#evoCeremony.open {
+  translate:0 0; scale:1; pointer-events:auto;
+  animation:seatPopupIn .36s cubic-bezier(.16,.8,.3,1) both;
+}
+body[data-half=left] #evoCeremony { right:50% }
+body[data-half=right] #evoCeremony { left:50% }
+@media(prefers-reduced-motion:reduce) {
+  dialog, dialog[open], dialog[open]::backdrop,
+  #ui > .dialog.card, #ui[data-kind] > .center.card,
+  #pause > .card, #requestBar, #wildJoinBar, #toast,
+  #catchReward .cr-card, #catchReward.show .cr-card,
+  #signCard, #signCard.show, #haulCard, #haulCard.show,
+  #reelGame, #reelGame.show, #evoCeremony, #evoCeremony.open {
+    animation:none !important; transition:none !important;
+    translate:0 0; scale:1;
+  }
+}

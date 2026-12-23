@@ -190,7 +190,7 @@ html.tv #atlas span { font-size: 13px }
 html.tv #fieldSheet #wildList .monTypes .monType { font-size: 14px }
 html.tv :is(#ui, dialog) #crew .monRow span.monType { font-size: 14px }
 
-/* ---------- Enlarged battlefield (data-battle in style.css) ----------
+/* ---------- Enlarged battlefield (data-battle in css/battle.css) ----------
    The field is computed for the whole screen, so #ui is neither inset nor scaled; the panels keep
    their own distance from the edge and scale their contents. */
 html.tv body[data-battle] #ui { inset:0; width:auto; height:auto; transform:none }

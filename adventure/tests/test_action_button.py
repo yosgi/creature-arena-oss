@@ -354,12 +354,12 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('acceptAct', src)
         for name in ('inspectPlace', 'counter', 'peerDuel', 'challenge', 'throwBall', 'sneak'):
             self.assertIn('id="%s"' % name, dock)
-        css = (WEB / 'style.css').read_text(encoding='utf-8')
+        css = ''.join(p.read_text(encoding='utf-8') for p in [WEB / 'style.css', *(WEB / 'css').glob('*.css')])
         self.assertNotIn('#inspectPlace {', css)
         self.assertNotIn('#counter {', css)
 
     def test_pad_and_keys(self):
-        game = (WEB / 'game.js').read_text(encoding='utf-8')
+        game = ''.join((WEB / 'game' / f).read_text(encoding='utf-8') for f in ('controller.js', 'keyboard.js'))
         pad = game[game.index('const PAD_KEYS'):game.index(']\n', game.index("['L3'"))]
         # A never accepts an invitation
         self.assertIn("['A', ['reel', 'primary', 'go', 'ok']]", pad)

@@ -116,9 +116,9 @@ class Layout(unittest.TestCase):
         for z in NEW:
             self.assertTrue(WORLD['looks'][z]['fog'])
             self.assertTrue(WORLD['looks'][z]['mist'])
-        audio = (Path(__file__).parents[1] / 'web/audio.js').read_text()
+        audio = (Path(__file__).parents[1] / 'web/audio/scenes.js').read_text()
         places = (Path(__file__).parents[1] / 'web/places.js').read_text()
-        world_js = (Path(__file__).parents[1] / 'web/world.js').read_text()
+        world_js = (Path(__file__).parents[1] / 'web/world/props.js').read_text()
         for v in ('harbor:', 'belfry:', 'fogwood:', 'fogDown'):
             self.assertIn(v, audio)
         for rid in ROOM_IDS:
@@ -1084,7 +1084,7 @@ class Text(Helpers, unittest.TestCase):
         self.assertNotIn('正在给一条小渔船补船底', chapter4.ASHORE)
 
     def test_web_client_has_no_forbidden_words(self):
-        for path in sorted((Path(__file__).parents[1] / 'web').glob('*.js')):
+        for path in sorted((Path(__file__).parents[1] / 'web').rglob('*.js')):
             # The lab bench is a piece of furniture of chapter one and not a story text.
             text = path.read_text(encoding='utf-8').replace('实验台', '')
             for word in FORBIDDEN:

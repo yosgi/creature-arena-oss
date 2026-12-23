@@ -1,0 +1,110 @@
+/* Couch play: half screens and merged views. */
+/* ---- Couch play (couch.html) ---- */
+.pad-focus { outline:3px solid #ffe27a !important; outline-offset:2px; box-shadow:0 0 0 6px #ffe27a33 }
+html[data-couch="2"] .pad-focus { outline-color:#8fe6ff !important; box-shadow:0 0 0 6px #8fe6ff33 }
+html[data-couch="2"] body:not([data-half]) { background:#132b33 }
+html[data-couch="2"] body[data-half] { background:transparent }
+.couch-wait { text-align:center; max-width:320px; margin:auto }
+/* Couch host picture: the host canvas of couch.html draws the field behind the iframes, so seat
+   pages are transparent. */
+html[data-hosted] body { background:transparent !important }
+/* In a merged view the two pages overlap and each uses only its own half for buttons. */
+body[data-half=left] #ui, body[data-half=left] #pause { right:50% }
+body[data-half=right] #ui, body[data-half=right] #pause { left:50% }
+body[data-half=left] #nav { right:calc(50% + 12px) }
+body[data-half=left] #toast { left:25% }
+body[data-half=right] #toast { left:75% }
+body[data-half=left] dialog { inset:0 50% 0 0 }
+body[data-half=right] dialog { inset:0 0 0 50% }
+body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { background:transparent }
+body[data-half] #fieldSheet { width:min(46vw,630px) }
+
+/* Each player's HUD is on the outer side and leaves the middle to the field; the touch stick shows
+   only when needed. */
+html[data-couch] #ui[data-kind=field] #fieldNav { grid-auto-flow:row }
+html[data-couch="2"] #ui[data-kind=field] #fieldNav {
+  left:auto; right:max(14px,env(safe-area-inset-right)); justify-items:end;
+}
+html[data-couch="2"] #fieldWallet { justify-items:end }
+html[data-couch="2"] #atlas span { left:auto; right:7px }
+html[data-couch] #ui[data-kind=field] #actionDock {
+  min-width:min(170px,56%); max-width:min(60%,270px);
+}
+html[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  right:auto; left:max(18px,env(safe-area-inset-left)); max-width:min(60%,270px);
+}
+html[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  left:auto; right:max(18px,env(safe-area-inset-right)); max-width:min(60%,270px);
+}
+html[data-couch="2"] #actionDock .actionGrid {
+  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+}
+html[data-couch="2"] #actionDock .actionGrid #sneak { justify-self:end }
+html[data-couch="2"] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html[data-couch] #ui[data-kind=field] #stick {
+  left:50%; right:auto; bottom:max(150px,env(safe-area-inset-bottom));
+  transform:translateX(-50%); transform-origin:center bottom;
+}
+/* Keep the stick in the DOM, since controller movement uses it, but hide it and its touch area. */
+html[data-gamepad] #ui #stick { display:none }
+html.tv[data-couch="2"] #ui[data-kind=field] #fieldNav { right:0 }
+html.tv[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
+html.tv[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
+html.tv[data-couch] #ui[data-kind=field] #stick { bottom:150px }
+/* Players can swap halves in a merged view (halves in couch.js): the outer side follows the current
+   half, not the seat number, or both HUDs would crowd the middle. A fixed split has no data-half
+   and follows the seat number above. */
+html[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav {
+  right:auto; left:max(14px,env(safe-area-inset-left)); justify-items:start;
+}
+html[data-couch] body[data-half=right] #ui[data-kind=field] #fieldNav {
+  left:auto; right:max(14px,env(safe-area-inset-right)); justify-items:end;
+}
+html[data-couch] body[data-half=left] #fieldWallet { justify-items:start }
+html[data-couch] body[data-half=right] #fieldWallet { justify-items:end }
+html[data-couch] body[data-half=left] #atlas span { right:auto; left:7px }
+html[data-couch] body[data-half=right] #atlas span { left:auto; right:7px }
+html[data-couch] body[data-half=left] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  right:auto; left:max(18px,env(safe-area-inset-left));
+}
+html[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) {
+  left:auto; right:max(18px,env(safe-area-inset-right));
+}
+html[data-couch] body[data-half=left] #actionDock .actionGrid {
+  grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
+}
+html[data-couch] body[data-half=right] #actionDock .actionGrid {
+  grid-template-columns:1fr auto; grid-template-areas:"chip sneak" "main main";
+}
+html[data-couch] body[data-half=left] #actionDock .actionGrid #sneak { justify-self:start }
+html[data-couch] body[data-half=left] #actionDock .actionGrid [data-slot=chip] { justify-self:end }
+html[data-couch] body[data-half=right] #actionDock .actionGrid #sneak { justify-self:end }
+html[data-couch] body[data-half=right] #actionDock .actionGrid [data-slot=chip] { justify-self:start }
+html.tv[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav { left:0 }
+html.tv[data-couch] body[data-half=right] #ui[data-kind=field] #fieldNav { right:0 }
+html.tv[data-couch] body[data-half=left] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
+html.tv[data-couch] body[data-half=right] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
+html[data-couch] body[data-half=left] { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
+html[data-couch] body[data-half=right] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
+@media (max-width:450px), (max-height:500px) {
+  html[data-couch] #ui[data-kind=field] #stick { transform:translateX(-50%) scale(.85) }
+}
+
+/* Couch play: key badges and the help line at the bottom of menus */
+html:is([data-couch],[data-gamepad]) [data-pad]::after {
+  content:attr(data-pad); position:absolute; left:-7px; top:-9px; z-index:3; min-width:12px; padding:0 5px;
+  border-radius:9px; background:#ffe27a; color:#2a1d08; font:800 10px/17px system-ui,sans-serif; letter-spacing:0;
+  text-align:center; box-shadow:0 1px 3px #0009; pointer-events:none
+}
+html:is([data-couch],[data-gamepad]) #retreat[data-pad]::after { left:auto; right:0 }
+html[data-couch="2"] [data-pad]::after { background:#8fe6ff; color:#08222c }
+html:is([data-couch],[data-gamepad]) [data-pad] { overflow:visible }
+#padHint {
+  position:fixed; left:50%; bottom:46px; transform:translateX(-50%); z-index:40; pointer-events:none;
+  background:#122b41ee; border:1px solid #ffe27a66; color:#fff3c8; border-radius:14px; padding:4px 14px;
+  font-size:12px; white-space:nowrap
+}
+html[data-couch="2"] #padHint { border-color:#8fe6ff66 }
+body[data-half=left] #padHint { left:25% }
+body[data-half=right] #padHint { left:75% }
+.battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }

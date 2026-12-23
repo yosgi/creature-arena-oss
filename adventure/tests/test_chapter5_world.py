@@ -123,7 +123,7 @@ class Layout(unittest.TestCase):
         music = [WORLD['looks'][z]['music'] for z in NEW]
         self.assertEqual([dict(family='mountain', variant='thunder'), dict(family='mountain', variant='gale'),
                           dict(family='cave', variant='industrial')], music)
-        audio = (Path(__file__).parents[1] / 'web/audio.js').read_text()
+        audio = (Path(__file__).parents[1] / 'web/audio/scenes.js').read_text()
         places = (Path(__file__).parents[1] / 'web/places.js').read_text()
         life = (Path(__file__).parents[1] / 'web/life.js').read_text()
         # All are variants of existing families (VARIANTS in audio.js), not a new music engine.
@@ -139,7 +139,7 @@ class Layout(unittest.TestCase):
         client picks the variant in audio.chapterMusic from trip.chapter5 and the weather.
         """
         web = Path(__file__).parents[1] / 'web'
-        audio, game = (web / 'audio.js').read_text(), (web / 'game.js').read_text()
+        audio, game = ''.join((web / 'audio' / f).read_text() for f in ('scenes.js', 'composer.js')), (web / 'game/sound.js').read_text()
         for v in ('thunderstorm:', 'bare:', "case 'storm':"):
             self.assertIn(v, audio)
         self.assertIn('export function chapterMusic', audio)
@@ -923,13 +923,12 @@ class Text(unittest.TestCase):
         # Lines of the shared field modules that mention chapter five, rival3 or one of its
         # places.
         marks = ('ch5', 'chapter5', 'rival3', *CH5_KEYS)
-        for path in sorted((Path(__file__).parents[1] / 'server/field').glob('*.py')):
-            for line in path.read_text().splitlines():
-                if any(m in line for m in marks):
-                    out.append(line)
+        for line in (Path(__file__).parents[1] / 'server/journey.py').read_text().splitlines():
+            if any(m in line for m in marks):
+                out.append(line)
         # The client: every script of the page, which holds the scenery, music and drawings of
         # chapter five.
-        for path in sorted((Path(__file__).parents[1] / 'web').glob('*.js')):
+        for path in sorted((Path(__file__).parents[1] / 'web').rglob('*.js')):
             out.append(path.read_text())
         return out
 
