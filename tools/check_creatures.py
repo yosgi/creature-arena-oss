@@ -65,15 +65,22 @@ class Game:
 
     def __init__(self, skip=None, also=()):
         """skip is the pack to be checked, also more packs it must not collide with."""
-        paths = dict.fromkeys(p.resolve() for p in [*map(local, read(INDEX)['packs']), EXAMPLE, *also])
+        listed = [p.resolve() for p in map(local, read(INDEX)['packs'])]
         packs = [read(ROOT / 'data/roster_001_151.json')]
-        packs += [pack for path in paths if path != skip and (pack := read_pack(path))]
+        packs += [read(p) for p in listed if p.parent != COMMUNITY and p != skip]
+        # Other contributions only count as taken names and numbers. What is allowed comes from the
+        # game, so that two packs with the same mistake do not approve each other.
+        others = dict.fromkeys(p for p in [*listed, EXAMPLE, *(p.resolve() for p in also)]
+                               if p != skip and (p.parent == COMMUNITY or p not in listed))
+        others = [pack for p in others if (pack := read_pack(p))]
         shared = [read(ROOT / 'data' / name)['moves'] for name in SHARED_MOVES]
-        self.forms = {f['id'] for p in packs for f in p.get('forms', [])}
-        self.dex = {f['dex']: f['id'] for p in packs for f in p.get('forms', [])}
+        forms = [f for p in [*packs, *others] for f in p.get('forms', [])]
+        self.forms = {f['id'] for f in forms if f.get('id')}
+        self.dex = {f['dex']: f.get('id') for f in forms if isinstance(f.get('dex'), int)}
         tables = [*shared, *(p.get('moves', {}) for p in packs)]
         self.moves = {name for table in tables for name in table}
         moves = [move for table in tables for move in table.values()]
+        self.taken = self.moves | {name for p in others for name in p.get('moves', {})}
         self.move_kinds = {name: move.get('kind') for table in tables for name, move in table.items()}
         self.power = max(m.get('power', 0) for m in moves)
         config = read(ROOT / 'data/battle_config.json')
@@ -277,7 +284,7 @@ def check(pack, game):
 
     signatures = {loadout.get('signature') for loadout in pack['loadouts'].values()}
     for name, move in moves.items():
-        if name in game.moves:
+        if name in game.taken:
             say(f'The move "{name}" already exists. Use another id, for example with your creature first.')
         choose(move.get('kind'), game.kinds, f'{name}: kind')
         choose(move.get('type'), game.types, f'{name}: type')
@@ -366,6 +373,8 @@ def main(paths):
             problems = check(pack, Game(skip=path, also=paths))
         except json.JSONDecodeError as error:
             pack, problems = {}, [f'Not valid JSON, line {error.lineno}: {error.msg}.']
+        except UnicodeDecodeError:
+            pack, problems = {}, ['The file must be saved as UTF-8.']
         if path.parent == COMMUNITY and path not in listed:
             problems.append(f'Add "res://data/community/{path.name}" to data/roster_expansions.json.')
         print(f'{path.name}: {"%d problem(s)" % len(problems) if problems else "OK"}')

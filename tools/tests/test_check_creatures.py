@@ -55,6 +55,28 @@ class Messages(unittest.TestCase):
         self.assertIn('number 9602 belongs to budpuff', out.getvalue())
         self.assertIn('Not valid JSON', out.getvalue())
 
+    def test_packs_with_the_same_mistake_do_not_approve_each_other(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            for number, name in enumerate(('fernpuff', 'budpuff', 'mudpuff'), 9602):
+                pack = json.loads(json.dumps(EXAMPLE).replace('mossling', name).replace('9601', str(number)))
+                pack['moves'][name + '_nudge'].update(kind='magic', power=99999)
+                pack['pve_pools'] = {'secret': [name]}
+                if name == 'mudpuff':
+                    del pack['forms'][0]['id'], pack['forms'][0]['dex']
+                    pack['moves'][name + '_nudge']['power'] = None
+                paths.append(Path(folder) / f'{name}.json')
+                paths[-1].write_text(json.dumps(pack))
+            paths.append(Path(folder) / 'latin.json')
+            paths[-1].write_bytes(b'{"a": "\xe9"}')
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(1, checker.main(paths))
+        for text in ('fernpuff_nudge: kind is "magic"', 'budpuff_nudge: kind is "magic"',
+                     'budpuff_nudge: power is 99999', 'A group in pve_pools is "secret"',
+                     'mudpuff_nudge: power must be a number', 'saved as UTF-8'):
+            self.assertIn(text, out.getvalue())
+
     def test_no_value_of_a_wrong_type_stops_the_check(self):
         def places(value, path=()):
             yield path
