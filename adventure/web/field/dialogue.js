@@ -260,7 +260,7 @@ export function talkInfo() {
 }
 const storyRows=new WeakMap()
 function talkButtons(root) {
-  const buttons=root?[...root.querySelectorAll('button:not(.picks button)')]:[]
+  const buttons=root?[...root.querySelectorAll('button:not(.answers button)')]:[]
   const at=pad.marked(), now=root&&choosing()
   // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
   return {picks:now&&{rows:now.rows,joint:now.joint,way:now.way,out:now.out,keys:Object.fromEntries([...SLOTS,'leave'].map(k=>[k,pad.choiceKey(k)]))},choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
@@ -312,7 +312,7 @@ export function talkPartner(id,cmd) {
 export function talkPress(i) {
   const root=storyActive()?$('storyDialogue'):sheetTalk?.box
   if(i<0)root?.querySelector(i===-2?'.talkBack':'#storyNext')?.click()
-  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button:not(.picks button)')[i]?.click()
+  else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button:not(.answers button)')[i]?.click()
 }
 
 // A dialogue with a photo (dragon_photo.py): shown above the box until the dialogue closes, with a

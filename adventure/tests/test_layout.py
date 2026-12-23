@@ -319,6 +319,16 @@ class OldSafari(unittest.TestCase):
             self.assertFalse([l for l in code if '(?<!' in l or '(?<=' in l], f.name)
 
 
+class ClassNames(unittest.TestCase):
+    def test_answers_and_partner_picker_share_no_class(self):
+        # speakers.css once styled .picks for the answers of a dialogue, which turned the grid of
+        # first partners into one long column.
+        web = Path(__file__).resolve().parents[1] / 'web'
+        self.assertNotIn('.picks', (web / 'speakers.css').read_text(encoding='utf-8'))
+        self.assertIn("'answers'", (web / 'choices.js').read_text(encoding='utf-8'))
+        self.assertIn('class="picks"', (web / 'game/partner_picker.js').read_text(encoding='utf-8'))
+
+
 class PartyPage(unittest.TestCase):
     WEB = Path(__file__).resolve().parents[1] / 'web'
 
