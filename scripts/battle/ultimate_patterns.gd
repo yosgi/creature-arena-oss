@@ -768,7 +768,7 @@ static func pulse(sim, caster, e: Dictionary) -> void:
 				if not periodic or amt > 0:
 					hit_ids.append(target.id)
 				# Ultimates whose warning deals no damage (Earthquake) count their landing pulse as the signature hit and fire
-				# signature_hit here. For the others _resolve_signature already did.
+				# signature_hit here. For the others signature_moves.resolve_signature already did.
 				if amt > 0 and signature_hit_on_pulse:
 					sim.identity.on_signature_hit(sim, caster, target, String(e["move_id"]))
 				if amt > 0 and move.get("compression", false) and pulse_index == 1:

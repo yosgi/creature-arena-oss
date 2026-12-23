@@ -96,7 +96,7 @@ static func summon_partner(sim, side: String, unit_id: String, duration: float) 
 	PartnerSupport.apply(sim, u)
 
 
-# When the spawn point is occupied (a swap can happen after this tick's _separate_units), tries nearby points: sideways,
+# When the spawn point is occupied (a swap can happen after this tick's battle_sim._separate_units), tries nearby points: sideways,
 # then back, then diagonal, in steps of the unit's own radius. Deterministic and uses no random stream. If all are
 # taken, keeps the original point and lets the next tick separate the units.
 static func _free_spawn_point(sim, u, base: Vector2) -> Vector2:

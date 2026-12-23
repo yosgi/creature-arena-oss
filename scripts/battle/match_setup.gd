@@ -79,7 +79,7 @@ static func setup_match(sim, p_match: Dictionary) -> Dictionary:
 
 # Parses a seat bonus; empty result = no bonus. Every correction below is recorded in match_issues.
 # start_stage: integer >= 1 (whole floats from JSON are accepted); non-numbers are ignored, values below 1 become 1.
-# Values above a unit's max_stage are clamped per unit in _apply_seat_bonus and are not a problem.
+# Values above a unit's max_stage are clamped per unit in apply_seat_bonus and are not a problem.
 # stat_mult: any subset of {hp, attack, defense}; non-numbers and NaN count as 1.0, values are clamped to the allowed
 # range and unknown keys are ignored.
 static func _parse_seat_bonus(sim, seat: Dictionary, side: String) -> Dictionary:

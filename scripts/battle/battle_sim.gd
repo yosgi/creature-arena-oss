@@ -620,6 +620,10 @@ func is_protected(u) -> bool:
 	return StatusEffects.is_protected(self, u)
 
 
+func crit_immune(u) -> bool:
+	return StatusEffects.crit_immune(self, u)
+
+
 func control_status(u) -> String:
 	return StatusEffects.control_status(self, u)
 
