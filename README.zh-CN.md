@@ -4,16 +4,17 @@
 
 Creature Arena（游戏内标题 *Pokémon Rumblefield*）是一个粉丝自制游戏，由两部分组成：
 
-- **自动对战。** 用 Godot 4.7 制作。宝可梦自己走位和战斗，你用换人、护盾、伙伴、进化和绝招左右战局。可以单人对 AI，和好友 1v1、2v2，或两人合作挑战。
-- **剧情冒险。** 在浏览器里玩的开放世界冒险。探索城镇和野外，收服伙伴，处理事件，挑战道馆。可以带 AI 同伴单人玩，也可以同屏双人或联机。Python 服务端以无界面方式运行 Godot 战斗核心来裁定胜负，网页内嵌 Godot 导出包显示战斗画面。
+- **自动对战。** 宝可梦自己走位和战斗，你来决定什么时候换人、开护盾、叫伙伴、进化或放绝招。可以单人玩，和好友 1v1，或两人一起挑战。有中文和英文。
+- **剧情冒险。** 在浏览器里玩的开放世界。探索城镇和野外，收服伙伴，帮助别人，挑战道馆。可以带着同伴单人玩，两个人同屏玩，也可以联机。只有中文。
 
 > **非官方、非商业的粉丝项目。** 与任天堂、Creatures、GAME FREAK、宝可梦公司、CHUNSOFT 均无关联，也未获得其认可或授权。宝可梦的名称、形象和商标归各自权利人所有。本项目不声称取得了任何权利人的许可。
 
-## 准备
+## 开始玩
 
-需要 [Godot 4.7.2](https://godotengine.org/)。剧情冒险还需要 Python 3.11 和同版本的 Godot Web 导出模板，部分测试需要 Node.js 22。
+现在还没有现成的安装包，也没有公开的服务器，要从这个仓库启动。
 
-1. **安装可选美术包。** 仓库不含宝可梦角色图。美术仓库还没有公开地址，下面的网址只是占位：
+1. 下载本仓库，安装 [Godot 4.7.2](https://godotengine.org/)。
+2. **安装可选美术包。** 仓库不含宝可梦角色图。美术包还没有公开地址，下面的网址只是占位：
 
    ```sh
    python3 tools/install_art.py /path/to/creature-arena-assets
@@ -22,29 +23,17 @@ Creature Arena（游戏内标题 *Pokémon Rumblefield*）是一个粉丝自制�
 
    不安装时，自动对战会用占位角色，剧情冒险无法启动。
 
-2. **导入一次项目。**
+3. 导入一次项目：`godot --headless --path . --import`
 
-   ```sh
-   godot --headless --path . --import
-   ```
-
-## 运行
-
-**自动对战，单人**
+**自动对战，单人：**
 
 ```sh
 godot --path .
 ```
 
-**自动对战，好友房间。** 导出网页并启动房间服务，然后用两个浏览器打开 `http://localhost:8080/`：
+第一次玩，可以在菜单里看「玩法说明」。
 
-```sh
-mkdir -p build/web
-godot --headless --path . --export-release "Web (Cloudflare Pages)" build/web/index.html
-godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
-```
-
-**剧情冒险**
+**剧情冒险。** 还需要 Python 3.11 和 Godot 4.7.2 的 Web 导出模板：
 
 ```sh
 python3 -m pip install -r adventure/requirements.txt
@@ -52,9 +41,51 @@ bash adventure/build_battle.sh
 python3 adventure/server/server.py
 ```
 
-打开 `http://127.0.0.1:8867/`。操作方式和局域网联机见[冒险说明](adventure/README.md)。
+打开 <http://127.0.0.1:8867/>。操作方式和怎样与好友一起玩，见[冒险说明](adventure/README.md)（英文，按钮名附中文）。
 
-**macOS 应用。** `bash tools/macos/build.sh` 把两部分打包成一个本地应用，见[说明](tools/macos/README.md)。
+**自动对战，和好友一起。** 导出网页，启动房间服务，用两个浏览器打开 <http://localhost:8080/>：
+
+```sh
+mkdir -p build/web
+godot --headless --path . --export-release "Web (Cloudflare Pages)" build/web/index.html
+godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
+```
+
+**Mac 上，** `bash tools/macos/build.sh` 把两部分打包成一个应用，见[说明](tools/macos/README.md)。
+
+## 参与开发
+
+[文档目录](docs/README.md)列出全部页面。可以从这几页开始：
+
+- [架构](docs/architecture.md)：各部分怎样连在一起
+- [写一段剧情](adventure/docs/episodes.md)：给冒险加一个故事
+- [伙伴和招式](docs/creatures_and_moves.md)：加一只伙伴或一个招式
+- [点子](docs/ideas.md)：还没有人做的东西
+
+代码注释和参考文档是英文，剧情文本和写给编剧的页面是中文。
+
+| 路径 | 内容 |
+| --- | --- |
+| `scripts/battle/` | 战斗核心：规则、单位 AI、战术，客户端、服务端和剧情共用 |
+| `scripts/view/`、`scripts/ui/`、`scripts/app/` | 战场画面、战斗界面、菜单和联网客户端 |
+| `scripts/progress/` | 存档、孵蛋、随机对手 |
+| `server/` | 房间服务端 |
+| `data/` | 数值、伙伴、招式、翻译 |
+| `adventure/` | 剧情冒险：Python 服务端、浏览器客户端、测试和工具 |
+| `tests/` | Godot 测试 |
+| `tools/` | 数值、内容、打包和 CI 工具 |
+| `assets/`、`asset_library/` | 游戏素材和 CC0 原始素材包 |
+| `docs/` | 参考文档 |
+
+### 测试
+
+```sh
+tools/ci/run_tests.sh             # Godot 测试，和 CI 相同
+tools/ci/test_adventure.sh        # 剧情冒险
+python3 tools/ci/check_docs.py    # 文档里的链接和路径
+```
+
+先安装美术包。不安装时，需要真实角色图的测试会跳过或失败。见[测试和工具](docs/testing_and_tools.md)。
 
 ### 服务地址
 
@@ -67,37 +98,7 @@ python3 adventure/server/server.py
 | `PROLOGUE_WS_URL` | 写进冒险静态包的房间地址 | `ws://localhost:8081/ws` |
 | `ADVENTURE_SITE` | macOS 应用的线上冒险地址 | `http://127.0.0.1:8080/prologue/` |
 
-服务端配置项见[服务端参考](docs/server_runbook.md)。
-
-## 测试
-
-先安装美术包并导入项目。未安装时，两种运行方式都会跳过检查真实角色图的测试。它们读取相同的 `# suite:` 注释，说明见 `tools/ci/run_tests.sh`。
-
-```sh
-godot --headless --path . -s res://tests/run_all.gd    # 依次运行
-tools/ci/run_tests.sh                                  # CI 使用的并行方式
-tools/ci/test_adventure.sh             # 剧情冒险
-node adventure/tests/ceremony_test.mjs
-python3 tools/cloudflare/test_package.py               # 网页打包
-```
-
-## 目录
-
-| 路径 | 内容 |
-| --- | --- |
-| `scripts/battle/` | 战斗核心：规则、单位 AI、战术，客户端和服务端共用 |
-| `scripts/view/`、`scripts/ui/`、`scripts/app/` | 战场画面、战斗界面、菜单和联网客户端 |
-| `scripts/progress/` | 存档、孵蛋、随机对手 |
-| `server/` | 无界面房间服务端 |
-| `data/` | 数值、图鉴、招式、翻译 |
-| `tests/` | Godot 无界面测试 |
-| `adventure/` | 剧情冒险：Python 服务端、`web/` 客户端、`art_gen/` 原创伙伴生成脚本 |
-| `tools/cloudflare/` | 静态网页打包和招式图鉴页面 |
-| `tools/macos/` | macOS 应用 |
-| `assets/`、`asset_library/` | 游戏素材和 CC0 原始素材包 |
-| `docs/` | 设计与协议文档 |
-
-建议先读[战斗接口约定](docs/battle_contract.md)、[联网协议](docs/net_protocol.md)和[开放世界设计](docs/open_world_adventure.md)。
+服务端配置项见[服务端运行](docs/server_runbook.md)。
 
 ## 许可
 

@@ -4,49 +4,41 @@ English | [简体中文](README.zh-CN.md)
 
 Creature Arena (in-game title: *Pokémon Rumblefield*) is a fan-made game with two connected parts:
 
-- **Auto-battler.** A Godot 4.7 arena game. Creatures move and fight on their own; you steer the battle with swaps, shields, partner calls, evolution and ultimates. Play solo against the AI, 1v1 or 2v2 with friends, or a two-player challenge.
-- **Story adventure.** An open-world adventure for the browser. Explore towns and wild areas, catch partners, solve events and challenge gyms, alone with an AI companion, on one screen with two controllers, or over the network. Its Python server runs the Godot battle core headless as the referee, and the page embeds the Godot web export for the battle view.
+- **Auto-battler.** Your creatures move and fight on their own. You decide when to swap, shield, call a
+  partner, evolve or use an ultimate. Play solo, 1v1 against a friend, or a challenge for two. In English
+  and Chinese.
+- **Story adventure.** An open world in the browser. Explore towns and wild areas, catch partners, help
+  people and challenge gyms: alone with a companion, with two players on one screen, or online. In Chinese
+  only.
 
 > **Unofficial, non-commercial fan project.** It is not affiliated with, endorsed by or licensed by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or CHUNSOFT. Pokémon names, characters and trademarks belong to their owners. No permission from any rights holder is claimed.
 
-Most code comments, design documents and story text are in Chinese. The auto-battler can be played in English or Chinese; the story adventure is in Chinese.
+## Play
 
-## Setup
+There is no ready-made download and no public server yet, so you start the game from this repository.
 
-You need [Godot 4.7.2](https://godotengine.org/). The story adventure also needs Python 3.11, the matching Godot web export templates, and Node.js 22 for some tests.
-
-1. **Install the optional art package.** The Pokémon sprites are not in this repository. The art repository has no public address yet, so the URL is a placeholder:
+1. Download this repository and install [Godot 4.7.2](https://godotengine.org/).
+2. **Install the optional art package.** The Pokémon sprites are not in this repository. The art package
+   has no public address yet, so the URL below is a placeholder:
 
    ```sh
    python3 tools/install_art.py /path/to/creature-arena-assets
    python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
    ```
 
-   Without it the auto-battler uses placeholder figures. The story adventure does not start without it.
+   Without it the auto-battler shows placeholder figures, and the story adventure does not start.
 
-2. **Import the project once.**
+3. Import the project once: `godot --headless --path . --import`
 
-   ```sh
-   godot --headless --path . --import
-   ```
-
-## Run
-
-**Auto-battler, solo**
+**Auto-battler, solo:**
 
 ```sh
 godot --path .
 ```
 
-**Auto-battler with friends.** Export the web client and start the room server, then open `http://localhost:8080/` in two browsers:
+Choose **How to play** in the menu for a short introduction.
 
-```sh
-mkdir -p build/web
-godot --headless --path . --export-release "Web (Cloudflare Pages)" build/web/index.html
-godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
-```
-
-**Story adventure**
+**Story adventure.** This also needs Python 3.11 and the web export templates of Godot 4.7.2:
 
 ```sh
 python3 -m pip install -r adventure/requirements.txt
@@ -54,9 +46,54 @@ bash adventure/build_battle.sh
 python3 adventure/server/server.py
 ```
 
-Then open `http://127.0.0.1:8867/`. See the [adventure guide](adventure/README.md) for controls and LAN play.
+Open <http://127.0.0.1:8867/>. The [adventure guide](adventure/README.md) explains the controls and how to
+play with a friend.
 
-**macOS app.** `bash tools/macos/build.sh` wraps both parts into one local app. See [its notes](tools/macos/README.md).
+**Auto-battler with a friend.** Export the web client, start the room server and open
+<http://localhost:8080/> in two browsers:
+
+```sh
+mkdir -p build/web
+godot --headless --path . --export-release "Web (Cloudflare Pages)" build/web/index.html
+godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
+```
+
+**On a Mac,** `bash tools/macos/build.sh` builds one app with both parts. See [its notes](tools/macos/README.md).
+
+## Developing
+
+The [documentation index](docs/README.md) lists all pages. Good places to start:
+
+- [Architecture](docs/architecture.md): how the parts fit together
+- [Writing an episode](adventure/docs/episodes.md): add a story to the adventure
+- [Creatures and moves](docs/creatures_and_moves.md): add a creature or a move
+- [Ideas](docs/ideas.md): things nobody has built yet
+
+Code comments and reference pages are in English. The story texts and the pages for writers are in Chinese.
+
+| Path | Content |
+| --- | --- |
+| `scripts/battle/` | Battle core: rules, unit AI, tactics. Shared by client, server and story |
+| `scripts/view/`, `scripts/ui/`, `scripts/app/` | Arena, battle HUD, menus and network client |
+| `scripts/progress/` | Saves, eggs, random opponents |
+| `server/` | Room server |
+| `data/` | Balance values, creatures, moves, translations |
+| `adventure/` | Story adventure: Python server, browser client, tests and tools |
+| `tests/` | Godot tests |
+| `tools/` | Balance, content, packaging and CI tools |
+| `assets/`, `asset_library/` | Game assets and the original CC0 packs |
+| `docs/` | Reference pages |
+
+### Tests
+
+```sh
+tools/ci/run_tests.sh             # Godot tests, as in CI
+tools/ci/test_adventure.sh        # story adventure
+python3 tools/ci/check_docs.py    # links and paths in the documentation
+```
+
+Install the art package first. Without it, the tests that need real sprites are skipped or fail. See
+[Testing and tools](docs/testing_and_tools.md).
 
 ### Service addresses
 
@@ -69,40 +106,11 @@ Nothing points at a hosted service. To use your own:
 | `PROLOGUE_WS_URL` | Room address written into the static adventure build | `ws://localhost:8081/ws` |
 | `ADVENTURE_SITE` | Online adventure address in the macOS app | `http://127.0.0.1:8080/prologue/` |
 
-[The server reference](docs/server_runbook.md) lists the server options.
-
-## Test
-
-Install the art package and import the project first. Without it, both runners skip the suites that check real sprites. They read the same `# suite:` comments, described in `tools/ci/run_tests.sh`.
-
-```sh
-godot --headless --path . -s res://tests/run_all.gd    # one after another, needs only Godot
-tools/ci/run_tests.sh                                  # what CI runs, in parallel
-tools/ci/test_adventure.sh             # story adventure
-node adventure/tests/ceremony_test.mjs
-python3 tools/cloudflare/test_package.py               # web packaging
-```
-
-## Layout
-
-| Path | Content |
-| --- | --- |
-| `scripts/battle/` | Battle core: rules, unit AI, tactics. Shared by client and server |
-| `scripts/view/`, `scripts/ui/`, `scripts/app/` | Arena rendering, battle HUD, menus and network client |
-| `scripts/progress/` | Saves, egg hatching, random opponents |
-| `server/` | Headless room server |
-| `data/` | Balance values, rosters, moves, translations |
-| `tests/` | Headless Godot tests |
-| `adventure/` | Story adventure: Python server, `web/` client, `art_gen/` creature generators |
-| `tools/cloudflare/` | Static web packaging and the Move Gallery page |
-| `tools/macos/` | macOS wrapper |
-| `assets/`, `asset_library/` | Game assets and the original CC0 packs |
-| `docs/` | Design and protocol documents |
-
-Good starting points are the [battle contract](docs/battle_contract.md), the [network protocol](docs/net_protocol.md) and the [open-world design](docs/open_world_adventure.md).
+[Server operation](docs/server_runbook.md) explains the server options.
 
 ## Licences
 
 - Code: [MIT](LICENSE).
-- Art, audio and fonts are **not** covered by MIT. See [ASSET_LICENSES.md](ASSET_LICENSES.md) and the [asset inventory](assets/ASSETS.md).
+- Art, audio and fonts are **not** covered by MIT. See [ASSET_LICENSES.md](ASSET_LICENSES.md) and the
+  [asset inventory](assets/ASSETS.md).
 - Some sounds are by leohpaz, used under CC BY 4.0.
