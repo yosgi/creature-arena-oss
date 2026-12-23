@@ -158,7 +158,7 @@ func _sync() -> void:
 	if is_instance_valid(hud) and hud.has_method("pad_input"):
 		if last_hud != hud or hud.pad_hint == "":
 			last_hud = hud
-			hud.pad_hint = "ABXY Cards · LB Ultimate · Start" if Loc.get_locale() == "en" else "ABXY 出牌 · LB 绝招 · Start 设置"
+			hud.pad_hint = Loc.t("battle.hud.pad_hint")
 			hud.queue_redraw()
 		selected = null
 		scope = current

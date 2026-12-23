@@ -1,6 +1,7 @@
 {
   "en": {
     "battle.hud.you": "YOU",
+    "battle.hud.pad_hint": "ABXY Cards · LB Ultimate · Start",
     "battle.hud.rival": "RIVAL",
     "battle.hud.hp": "HP {hp} / {max}",
     "battle.hud.partner_time": "Partner {seconds}s",
@@ -327,6 +328,7 @@
   },
   "zh_CN": {
     "battle.hud.you": "我方",
+    "battle.hud.pad_hint": "ABXY 出牌 · LB 绝招 · Start 设置",
     "battle.hud.rival": "对手",
     "battle.hud.hp": "HP {hp} / {max}",
     "battle.hud.partner_time": "伙伴 {seconds} 秒",
