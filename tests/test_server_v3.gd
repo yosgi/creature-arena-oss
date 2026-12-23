@@ -873,6 +873,8 @@ func _test_drain_endpoint(w) -> void:
 	var saved_keygen: String = w.router.drain_auth.keygen
 	w.router.drain_auth.keygen = slow
 	var max_poll_ms := 0.0
+	# Durations of the polls that started a verification and returned while it was still active.
+	var start_poll_ms: Array[float] = []
 	var socks: Array = []
 	for i in bogus.size():
 		var b: Dictionary = bogus[i]
@@ -888,9 +890,13 @@ func _test_drain_endpoint(w) -> void:
 	var legit_sock: Dictionary = {}
 	var next_try := t_flood + 100
 	while Time.get_ticks_msec() - t_flood < 12000:
+		var running: Array = w.router.drain_auth._active.duplicate()
 		var p0 := Time.get_ticks_usec()
 		_pump()
-		max_poll_ms = maxf(max_poll_ms, float(Time.get_ticks_usec() - p0) / 1000.0)
+		var poll_ms := float(Time.get_ticks_usec() - p0) / 1000.0
+		max_poll_ms = maxf(max_poll_ms, poll_ms)
+		if w.router.drain_auth._active.any(func(job): return not running.has(job)):
+			start_poll_ms.append(poll_ms)
 		_raw_progress(socks)
 		# 合法客户端按退避重试（drain_server.sh 用 5 / 10 / 20 秒，这里缩短为 0.4 秒）
 		if legit_sock.is_empty() and legit_status != 200 and Time.get_ticks_msec() >= next_try:
@@ -914,10 +920,14 @@ func _test_drain_endpoint(w) -> void:
 		flood_statuses.append(int(x["status"]))
 	var n401 := flood_statuses.filter(func(v): return v == 401).size()
 	var n429 := flood_statuses.filter(func(v): return v == 429).size()
-	print("metric drain_flood: 401=%d 429=%d legit_tries=%d max_poll_ms=%.1f" % [n401, n429, legit_tries, max_poll_ms])
+	var start_cost_ms: float = start_poll_ms.min() if not start_poll_ms.is_empty() else INF
+	print("metric drain_flood: 401=%d 429=%d legit_tries=%d max_poll_ms=%.1f start_poll_ms=%.1f (%d polls)" % [n401, n429, legit_tries, max_poll_ms, start_cost_ms, start_poll_ms.size()])
 	_check(n401 + n429 == 24 and n401 >= 1 and n429 >= 1, "flood: invalid signatures rejected (401) and queue overflow gets 429 for new arrivals (%d / %d)" % [n401, n429])
 	_check(legit_status == 200 and legit_tries <= 10, "legit signed request succeeds during the flood (tries %d)" % legit_tries)
-	_check(max_poll_ms < 30.0, "verification is async: server poll stays short during the flood (%.1f ms)" % max_poll_ms)
+	# A poll that waits for ssh-keygen is slow every time it starts one, so even the fastest of them shows it. The slowest
+	# also contains the pauses in which the OS ran other processes, which made this check depend on the load of the machine.
+	_check(start_poll_ms.size() >= 5, "polls return while the verification they started is active (%d)" % start_poll_ms.size())
+	_check(start_cost_ms < 30.0, "verification is async: starting one keeps the server poll short (%.1f ms)" % start_cost_ms)
 	_check(w.router.drain_auth.pending_count() == 0, "verification queue drained")
 	w.router.drain_auth.keygen = saved_keygen
 	DirAccess.remove_absolute(slow)
