@@ -59,6 +59,8 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(store._path(compressed_code))
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(dir)
+	# The router and its drain callback refer to each other, which would be reported as a leak at exit.
+	router.drain_auth.on_accepted = Callable()
 	if failed == 0:
 		print("PASS test_server_cloud_saves")
 	quit(1 if failed > 0 else 0)
