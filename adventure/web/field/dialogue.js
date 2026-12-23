@@ -46,7 +46,7 @@ export const lineHeld=()=>performance.now()<lineUntil
 export const readsOn=()=>performance.now()>lineUntil+600
 // Choosing (choices.js): the rows on screen, what this trainer holds, and for a decision of both
 // the state of the two trainers from the server.
-let picks=null, holding=null, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
+let picks=null, holding=null, pointed=false, sentHold=0, pledges=null, pledgesAt=0, armed=false, shortAt=-9999
 const later=/^(later|dismiss|awake|leave)$/
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
 export const choosing=()=>{
@@ -66,7 +66,7 @@ function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
     // An answer such as "later" already leaves; a second way out would only be one more key to read.
     way:joint?joint.host!=null?tr('先不玩了'):tr('先商量一下'):buttons.some(b=>later.test(b.dataset.resolve))?'':tr('返回')}
   box.classList.add('picking')
-  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdRow,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
+  drawChoices(box,picks.rows,slot=>[pad.choiceKey(slot===out?'leave':slot)],holdChoice,picks.way?[picks.way,()=>{if(!lineHeld())leave()},out]:null)
 }
 function holdRow(n) {
   const now=performance.now()
@@ -83,7 +83,11 @@ function holdRow(n) {
   if(picks?.joint&&(shared(n)||was&&shared(was.at))){sentHold=now;send('pledge',[storyPoint.ticket,shared(n)?picks.joint.cmds[n]:null])}
 }
 const shared=n=>n!=null&&!!picks?.joint&&n<picks.joint.cmds.length
-export const holdChoice=holdRow
+// A finger or mouse on row n, or null once it is gone. The keys, read in every frame, do not end it.
+export function holdChoice(n) {
+  pointed=n!=null
+  holdRow(n)
+}
 // Keys of a controller or keyboard: held a, b, x, y; fresh: one of them went down just now; leave:
 // the key to go was just pressed. A key still down from turning the page does not count.
 export function choiceKeys({fresh,leave,start,...held}) {
@@ -92,7 +96,8 @@ export function choiceKeys({fresh,leave,start,...held}) {
   const down=SLOTS.slice(0,now.buttons.length).filter(slot=>held[slot])
   if(fresh||!SLOTS.some(slot=>held[slot]))armed=true
   if(leave||(now.out==='start'?start:fresh&&held.x)){if(!lineHeld())now.leave();return true}
-  holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
+  if(down.length)pointed=false
+  if(!pointed)holdRow(armed&&down.length===1?SLOTS.indexOf(down[0]):null)
   return true
 }
 // Who holds what on this page: both trainers in a decision of both, else only this one.
@@ -112,6 +117,7 @@ export function updatePledges(next) {
 }
 globalThis.requestAnimationFrame?.(function draw(){
   if(choosing()){
+    if(pointed&&holding)holdRow(holding.at) // a resting finger sends no events of its own
     const {box,buttons}=picks, holds=holdView()
     paintChoices(box,holds,holdNames(),holdHint(holds))
     if(holding&&!shared(holding.at)&&performance.now()-holding.since>=HOLD*1000){

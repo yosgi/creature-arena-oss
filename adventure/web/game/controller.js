@@ -54,6 +54,7 @@ function releasePad() {
   backAt = 0
   delete document.documentElement.dataset.gamepad
   field.keysChanged()
+  field.holdChoice(null)
   if (padWalking) {
     padWalking = false
     setStick(null)

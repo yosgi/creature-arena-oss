@@ -58,6 +58,11 @@ function talkHold(k, down, fresh = false) {
   if (key) talkHeld[key] = down
   if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
 }
+// Keys let go while another window has the focus are never reported.
+addEventListener('blur', () => {
+  for (const key in talkHeld) talkHeld[key] = false
+  if (!couchHost()) field.holdChoice(null)
+})
 window.onkeydown = (e) => {
   // In couch play the host distributes all keys to the two players first. "Continue" on the
   // evolution screen takes the focus into this page; handling evolution before this would swallow
@@ -149,6 +154,11 @@ window.onkeydown = (e) => {
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
     else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
+    return
+  }
+  // A friend's minigame waits for an answer: no.
+  if ((k === 'q' || k === 'escape') && !e.repeat && !ui.querySelector('dialog[open]') && tapIf('passTown')) {
+    e.preventDefault()
     return
   }
   // Sneaking and changing balls have keys too.
