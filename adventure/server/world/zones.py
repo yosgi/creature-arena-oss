@@ -207,7 +207,7 @@ ROOM_TABLE = [
      '每一页都签得整整齐齐。有一行是一个小爪印，后面写着：「它也要签。」'),
     ('room.sprout_checkup', 'maple_bridge', 50, 20, 'sprout_floor', '二楼体检中心', '身高尺',
      '尺子最下面画着一只绿毛虫，最上面画着一只大岩蛇，箭头指向天花板外面。'),
-    ('room.sprout_lab', 'maple_bridge', 50, 20, 'sprout_floor', '三楼实验室', '育苗盆',
+    ('room.sprout_lab', 'maple_bridge', 50, 20, 'sprout_floor', '三楼研发室', '育苗盆',
      '一排小苗，每一盆都插着名牌：大壮、二壮、还是大壮。'),
     ('room.sprout_canteen', 'maple_bridge', 50, 20, 'sprout_floor', '四楼食堂', '今日菜单',
      '「番茄炖饭、蘑菇浓汤、布丁（每人限一个，伙伴也算人）。」'),
@@ -259,7 +259,7 @@ ROOM_TABLE = [
 # no door or cell in the town.
 TOWER = ('room.sprout_lobby', 'room.sprout_checkup', 'room.sprout_lab', 'room.sprout_canteen',
          'room.sprout_showroom', 'room.sprout_archive', 'room.sprout_roof')
-FLOOR_SIGNS = ('1F 大厅', '2F 体检中心', '3F 实验室', '4F 食堂', '5F 展示厅', '6F 档案室',
+FLOOR_SIGNS = ('1F 大厅', '2F 体检中心', '3F 研发室', '4F 食堂', '5F 展示厅', '6F 档案室',
                '7F 屋顶花园')
 STAIRS = (7, 2)  # the doorway to the next floor, the same on every floor
 # Rooms upstairs: the room below and the cell you land on going down.

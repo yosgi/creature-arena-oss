@@ -703,7 +703,7 @@ msgid "2F 体检中心"
 msgstr "2F Check-ups"
 
 #: server/world/zones.py web/rooms/sprout.js
-msgid "3F 实验室"
+msgid "3F 研发室"
 msgstr "3F Laboratory"
 
 #: server/world/zones.py web/rooms/sprout.js
