@@ -4,22 +4,25 @@ import gzip
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
 import translations
 from i18n import po
-from i18n.catalog import (CJK, SOURCE, Catalog, battle_names, languages, pick, read, recall,
+from i18n.catalog import (CJK, LONGEST, SOURCE, Catalog, battle_names, languages, pick, read, recall,
                           translate)
 from i18n.lines import PLURALS, Name, fill, listing, say, segments
 from rooms import saves
 from rooms.room import REFUSALS, Room, refuse
-from transport import static_data
+from transport import resources, static_data
 from world.regions import TOWN
 
 WEB = Path(__file__).resolve().parents[1]/'web'
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def catalogue(language='en', **texts):
@@ -144,6 +147,28 @@ class Lines(unittest.TestCase):
         self.assertEqual(c.render('早。\n晚安。'), 'Morning.\n晚安。')
         self.assertEqual(c.render(say('{n}只', n=3)), '3只')
         self.assertEqual(c.render(say('{lost}只')), '{lost}只')
+
+    def test_a_packaged_server_can_translate(self):
+        # The macOS app holds copies of server_files() and of data/, nothing else of the languages.
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)
+            for path in resources.server_files():
+                target = game/path.relative_to(ROOT)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, target)
+            shutil.copytree(ROOT/'data/i18n', game/'data/i18n')
+            code = ("from i18n.catalog import languages, translate;"
+                    "print(*languages(), translate('乔叔', 'zh'), translate('乔叔', 'en'), translate('苔衣', 'en'))")
+            done = subprocess.run([sys.executable, '-c', code], cwd=game/'adventure/server',
+                                  capture_output=True, text=True, check=True)
+        self.assertEqual(done.stdout.split(), 'zh en 乔叔 Uncle Joe Mossie'.split())
+
+    def test_an_endless_text_in_a_save_costs_no_time(self):
+        started = time.perf_counter()
+        recall('花'*20+' ×'*400+'，1 金币')
+        self.assertLess(time.perf_counter()-started, 1)
+        longest = max(len(e.text) for rows in read('en').values() for e in rows)
+        self.assertLess(longest, LONGEST)
 
     def test_a_name_of_the_story_wins_over_a_battle_name(self):
         c = Catalog('en', [], {'glossary': {'苔衣': 'Mossie'}, 'move': {'苔衣': 'Moss Mantle'}}, 'one')

@@ -150,6 +150,9 @@ static func extend_pools(base: Dictionary) -> Dictionary:
 			if not out["starter_families"].has(family):
 				out["starter_families"].append(family)
 		for tier in pack.get("egg_tiers", {}):
+			if not out["tiers"].has(tier):
+				push_warning("Unknown egg tier '%s' in a creature pack" % tier)
+				continue
 			for family in pack["egg_tiers"][tier]:
 				if not out["tiers"][tier]["families"].has(family):
 					out["tiers"][tier]["families"].append(family)

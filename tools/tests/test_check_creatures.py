@@ -1,5 +1,6 @@
 """Tests of tools/check_creatures.py: python3 -m unittest discover -s tools/tests"""
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -8,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import check_creatures as checker  # noqa: E402
 
-EXAMPLE = checker.read(ROOT / 'docs/examples/community/mossling.json')
-GAME = checker.Game()
+EXAMPLE = checker.read(checker.EXAMPLE)
+GAME = checker.Game(skip=[checker.EXAMPLE])
 
 
 class Messages(unittest.TestCase):
@@ -20,6 +21,22 @@ class Messages(unittest.TestCase):
 
     def test_the_example_is_fine(self):
         self.assertEqual('', self.problems(lambda pack: None))
+
+    def test_the_example_stays_reserved(self):
+        # The tests load it together with the real packs, so no creature may use its number or ids.
+        pack = json.loads(json.dumps(EXAMPLE).replace('mossling', 'fernpuff'))
+        found = checker.check(pack, checker.Game())
+        self.assertEqual(1, len(found), found)
+        self.assertIn('number 9601 belongs to mossling', found[0])
+
+    def test_a_wrong_json_type_is_explained(self):
+        def nested(pack):
+            pack['creatures']['mossling']['evolution'] = []
+        for change in (lambda p: p.update(identity=[]), lambda p: p.update(text=[]), nested,
+                       lambda p: p.update(forms={}), lambda p: p.update(moves={'a': 1}),
+                       lambda p: p['identity'].update(identities={'a': {'rules': [{}]}})):
+            self.assertIn(' must be a', self.problems(change))
+        self.assertTrue(checker.check([], GAME))
 
     def test_each_mistake_is_named(self):
         def drop(section, *path):
@@ -56,6 +73,20 @@ class Messages(unittest.TestCase):
             'stance is "lazy"': put('identity', 'forms', 'mossling', 'stance', value='lazy'),
             'Chinese text "move.mossling_nudge" is missing': drop('text', 'zh_CN', 'move.mossling_nudge'),
             'exactly one egg_tiers group': lambda p: p.pop('egg_tiers'),
+            'at least one of its two moves': lambda p: [
+                p['moves'][m].update(kind='status', status='haste', duration=1)
+                for m in ('mossling_leaf_toss', 'mossling_nudge')],
+            'its kind must be "signature"': put('moves', 'mossling_moss_ring', 'kind', value='melee'),
+            'status is "sleepy"': put('moves', 'mossling_soft_bed', 'status', value='sleepy'),
+            'duration must be a number': drop('moves', 'mossling_soft_bed', 'duration'),
+            'dash_speed must be a number': put('moves', 'mossling_nudge', 'kind', value='dash'),
+            'power is 99999': put('moves', 'mossling_nudge', 'power', value=99999),
+            'mossling_nudge: power must be': put('moves', 'mossling_nudge', 'power', value=float('nan')),
+            'egg_tiers is "comon"': lambda p: p.update(egg_tiers={'comon': ['mossling']}),
+            '"mosling" is not in "creatures"': put('pve_pools', 'common', value=['mosling']),
+            'must stay empty': lambda p: p.update(default_unlocks=['mossling']),
+            'trigger "on" is "sneeze"': put('identity', 'identities', value={'a': {'rules': [
+                {'trigger': {'on': 'sneeze'}, 'effects': [{'do': 'dance'}]}]}}),
             'sources.sprites': drop('sources', 'sprites'),
         }
         for expected, change in cases.items():

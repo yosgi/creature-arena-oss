@@ -263,6 +263,8 @@ def translate(value, language):
 
 WORD = re.compile('[\u3400-\u9fff]|[^\\W\\d_\u3400-\u9fff]{2,}')  # a character or a word
 # A value is a name or a number, at most one sentence.
+# No sentence of the game comes near this. Matching a longer one would take seconds.
+LONGEST = 300
 VALUE = '[^。！？「」\n]+?。?'
 
 
@@ -298,6 +300,8 @@ def recognise(text, names=()):
     """The line a finished sentence was made from, or None. Values that are one of `names` are
     names of players.
     """
+    if len(text) > LONGEST:
+        return None
     for literal, pattern, template, context in templates():
         if literal in text:
             match = pattern.fullmatch(text)

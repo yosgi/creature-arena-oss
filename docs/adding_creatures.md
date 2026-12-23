@@ -11,6 +11,7 @@ You need Python to check the file, and [Godot](../README.md#play) to play with t
 
 1. Copy [the example](examples/community/mossling.json) to `data/community/<your_creature>.json` and
    replace `mossling` everywhere with the id of your creature: lower-case letters, digits and `_`.
+   Change its number `dex` too: 9601 belongs to the example. The check in step 3 names a free one.
 2. Add the file at the end of `packs` in `data/roster_expansions.json`:
 
    ```json

@@ -2,8 +2,8 @@
 
 An open-world story for one or two players in the browser. You walk through towns and wild areas with
 your partners, meet people, solve events and challenge gyms. The Godot battle core of this repository
-decides all battles. All text in the game is Chinese; this page adds translations of the button names you
-need.
+decides all battles. The game is in English and Chinese; choose the language on the
+title page or in the settings.
 
 - [Playing](#playing), [Running it](#running-it), [Playing on one network](#playing-on-one-network)
 - [Code](#code), [Testing](#testing)

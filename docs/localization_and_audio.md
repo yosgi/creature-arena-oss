@@ -22,7 +22,9 @@ The font is a subset of Noto Sans SC to keep the download small. After adding Ch
 characters, run `python3 tools/subset_cjk_font.py`. [The font notes](../assets/fonts/README.md) explain
 where the source font goes.
 
-The story adventure is written in Chinese and does not use these tables.
+The story adventure is written in Chinese and has catalogues of its own; see
+[Writing and translating the texts of the adventure](../adventure/docs/translating.md). It takes only the
+names of creatures, moves and types from these tables.
 
 ## Sound effects
 

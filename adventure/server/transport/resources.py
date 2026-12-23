@@ -23,6 +23,15 @@ WEB_FILES = (
     'speakers.js', 'town_shared.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js',
     'steeds.js', 'i18n.js',
 )
+
+
+def server_files(root=ROOT):
+    """What the server reads from adventure/ besides FILES, for packages that bring their own server."""
+    return sorted(path for glob in ('server/**/*.py', 'data/*.json', 'battle/referee.gd', 'i18n/*/*.po',
+                                    'i18n/*/language.json', 'i18n/*/glossary.csv')
+                  for path in root.glob(glob))
+
+
 FILES = {'/': ROOT/'web/index.html', **{'/'+name: ROOT/'web'/name for name in WEB_FILES}}
 # Modules and style sheets in the subfolders of web/ keep their path as their URL.
 FILES.update({'/'+path.relative_to(ROOT/'web').as_posix(): path

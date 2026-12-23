@@ -107,8 +107,8 @@ export function faceOf(name, { scene, cards, forms, form } = {}) {
 export function describe(name, title, ctx = {}) {
   if (!name || name === '旁白') return { kind: 'narrator', id: '旁白', name: tr('旁白'), color: '', look: null } // i18n: skip
   const id = name, shown = ctx.shown || name
-  const seat = ctx.players ? ctx.players.findIndex(p => p?.name === name) : -1
-  if (seat >= 0) return { kind: 'player', id, name, seat, color: PLAYER_COLORS[seat], look: ctx.players[seat] }
+  const seat = ctx.players ? ctx.players.findIndex(p => idOf(p) === name) : -1
+  if (seat >= 0) return { kind: 'player', id, name: shown, seat, color: PLAYER_COLORS[seat], look: ctx.players[seat] }
   const look = faceOf(name, ctx)
   if (look == null && name === title) return { kind: 'scene', id, name: shown, color: '', look: null }
   return { kind: 'person', id, name: shown, color: speakerColor(name), look }

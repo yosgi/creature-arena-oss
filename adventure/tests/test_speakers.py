@@ -103,6 +103,12 @@ class WhoIsTalking(unittest.TestCase):
     def test_a_player_named_like_a_character_is_still_the_player(self):
         self.assertEqual(self.who('海音', '灯塔')['kind'], 'player')
 
+    def test_the_companion_is_a_player_in_every_language(self):
+        # An English seat gets the translated name and, as `who`, the one written in the story.
+        got = js("return t.describe('小岚','灯塔',{shown:'Skye',players:[{name:'Miles',look:0},"
+                 "{name:'Skye',who:'小岚',look:3}]})")
+        self.assertEqual((got['kind'], got['seat'], got['name'], got['look']['look']), ('player', 1, 'Skye', 3))
+
     def test_a_thing_named_after_a_person_is_not_the_person(self):
         self.assertEqual(self.who('乔叔的来信', '乔叔的来信')['kind'], 'scene')
 

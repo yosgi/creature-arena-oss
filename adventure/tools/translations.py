@@ -401,6 +401,8 @@ def mistakes(entry):
                f'{sorted(fields(entry.translation))}')
     if '{' in FIELD.sub('', entry.translation) or '}' in FIELD.sub('', entry.translation):
         yield 'has a placeholder that cannot be read: '+entry.translation
+    if re.search('[<>&"]', entry.translation):
+        yield 'may not contain < > & or a straight ": '+entry.translation
     if re.search('[\n\u3000]', entry.translation):
         yield 'must be translated as one line'
 

@@ -377,7 +377,7 @@ msgstr "They will return to the wild, and you can't call them back. Your partner
 
 #: web/field/crew.js
 msgid "其中有{names}。真的要放生吗？再按一次「确定放生」。"
-msgstr "This includes {names}. Really let them go? Press \"Yes, release\" once more."
+msgstr "This includes {names}. Really let them go? Press “Yes, release” once more."
 
 #: web/field/crew.js
 msgid "{one}和{two}"
@@ -1473,11 +1473,11 @@ msgstr "Joined your team"
 
 #: web/game/result_screen.js
 msgid "{name}没力气了，浮在水面上。点「继续探索」后 {down} 秒内投球，比平时好抓得多。"
-msgstr "{name} is worn out and floating on the water. Press \"Keep exploring\" and throw a ball within {down} seconds. It's much easier now."
+msgstr "{name} is worn out and floating on the water. Press “Keep exploring” and throw a ball within {down} seconds. It's much easier now."
 
 #: web/game/result_screen.js
 msgid "{name}趴在地上了。点「继续探索」后 {down} 秒内投球，比平时好抓得多。"
-msgstr "{name} is lying on the ground. Press \"Keep exploring\" and throw a ball within {down} seconds. It's much easier now."
+msgstr "{name} is lying on the ground. Press “Keep exploring” and throw a ball within {down} seconds. It's much easier now."
 
 #: web/game/result_screen.js
 msgid "落败扣款"
@@ -1621,7 +1621,7 @@ msgstr "Please enter the address or the full invite link shown by the host"
 
 #: web/game/title.js
 msgid "这份存档 2P 进不来。想接着玩：1P 点「离开」→「返回选模式」→「继续冒险」。想两个人同屏：点「离开」后开始新冒险。"
-msgstr "2P can't join this save. To keep playing it, 1P chooses \"Leave\", then \"Change mode\", then \"Continue\". To play on one screen, choose \"Leave\" and start a new adventure."
+msgstr "2P can't join this save. To keep playing it, 1P chooses “Leave”, then “Change mode”, then “Continue”. To play on one screen, choose “Leave” and start a new adventure."
 
 #: web/game/title.js
 msgid "等 1P 选好存档或开新冒险，这边会自动加入。"
@@ -1665,7 +1665,7 @@ msgstr "Saved adventures"
 
 #: web/game/title.js
 msgid "和不在身边的好友玩：点屏幕顶部菜单「冒险 → 线上冒险」（⌘2），再选好友联机。"
-msgstr "To play with someone far away, choose \"冒险 → 线上冒险\" (⌘2) in the menu at the top of the screen, then Play with a Friend."
+msgstr "To play with someone far away, choose “冒险 → 线上冒险” (⌘2) in the menu at the top of the screen, then Play with a Friend."
 
 #: web/game/title.js
 msgid "创建局域网房间"
@@ -1745,7 +1745,7 @@ msgstr "Waiting for {other} to join..."
 
 #: web/modes.js
 msgid "等 {other} 按「准备出发」（{how}）"
-msgstr "Waiting for {other} to press \"Ready to go\" ({how})"
+msgstr "Waiting for {other} to press “Ready to go” ({how})"
 
 #: web/modes.js
 msgid "{other} 准备好了，就等你。"
@@ -1789,7 +1789,7 @@ msgstr "Bellamy's reins hang from your bag. Her grandfather tied the knot."
 
 #: web/mounts.js
 msgid "能骑的伙伴在队伍里时，空地上、水边的动作键会变成「骑上」。再按一次就下来。"
-msgstr "When a partner you can ride is on your team, the action button turns into \"Ride\" on open ground and by the water. Press it again to get off."
+msgstr "When a partner you can ride is on your team, the action button turns into “Ride” on open ground and by the water. Press it again to get off."
 
 #: web/mounts.js
 msgid "进化成{form}以后可以骑"

@@ -8,8 +8,8 @@ Creature Arena (in-game title: *Pokémon Rumblefield*) is a fan-made game with t
   partner, evolve or use an ultimate. Play solo, 1v1 against a friend, or a challenge for two. In English
   and Chinese.
 - **Story adventure.** An open world in the browser. Explore towns and wild areas, catch partners, help
-  people and challenge gyms: alone with a companion, with two players on one screen, or online. In Chinese
-  only.
+  people and challenge gyms: alone with a companion, with two players on one screen, or online. In English
+  and Chinese.
 
 > **Unofficial, non-commercial fan project.** It is not affiliated with, endorsed by or licensed by Nintendo, Creatures Inc., GAME FREAK inc., The Pokémon Company or CHUNSOFT. Pokémon names, characters and trademarks belong to their owners. No permission from any rights holder is claimed.
 

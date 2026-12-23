@@ -8,6 +8,7 @@ Needs only Python. It checks what the game needs to load a creature; whether it 
 for playing and review. docs/adding_creatures.md describes the format.
 """
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -15,11 +16,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 COMMUNITY = ROOT / 'data/community'
 INDEX = ROOT / 'data/roster_expansions.json'
+# Its ids and number stay reserved, because the tests load it next to the real packs.
+EXAMPLE = ROOT / 'docs/examples/community/mossling.json'
 SECTIONS = ('content_version', 'sources', 'default_unlocks', 'forms', 'creatures', 'loadouts', 'moves',
             'ultimate_profiles', 'partner_forms', 'identity', 'text')
 OPTIONAL = ('egg_tiers', 'pve_pools', 'partner_profiles', 'vfx_profiles')
 ID = re.compile(r'[a-z][a-z0-9_]*')
 FIRST_ORIGINAL_DEX = 9000
+LISTS = ('default_unlocks', 'forms')  # every other section is an object
+# What a kind of move cannot work without, besides power and times.
+NEEDS = {'dash': ['dash_speed'], 'heal': ['heal_pct'], 'guard': ['shield_reduction', 'duration'],
+         'status': ['duration'], 'protect': ['duration']}
+WITH_STATUS = ('status', 'protect')
+# Kinds that do damage. A creature with none among its two moves would only stand there.
+ATTACKS = ('projectile', 'melee', 'volley', 'dash')
 LANGUAGES = {'en': 'English', 'zh_CN': 'Chinese'}
 # Most a creature may have, taken loosely from the existing roster. Beyond it, balance needs a talk.
 LIMITS = {'max_hp': (100, 280), 'attack': (8, 20), 'defense': (8, 21), 'speed': (40, 135)}
@@ -27,6 +37,10 @@ LIMITS = {'max_hp': (100, 280), 'attack': (8, 20), 'defense': (8, 21), 'speed': 
 
 def read(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def local(resource):
@@ -39,12 +53,19 @@ class Game:
     def __init__(self, skip=()):
         skip = {Path(p).resolve() for p in skip}
         packs = [read(ROOT / 'data/roster_001_151.json')]
-        packs += [read(local(p)) for p in read(INDEX)['packs']
-                  if local(p).resolve() not in skip and local(p).is_file()]
+        packs += [read(p) for p in [*map(local, read(INDEX)['packs']), EXAMPLE]
+                  if p.resolve() not in skip and p.is_file()]
+        # A broken pack is reported by its own check and must not stop the others.
+        packs = [p for p in packs if not shape(p)]
         self.forms = {f['id'] for p in packs for f in p.get('forms', [])}
         self.dex = {f['dex']: f['id'] for p in packs for f in p.get('forms', [])}
         self.moves = {m for p in packs for m in p.get('moves', {})}
         moves = [m for p in packs for m in p.get('moves', {}).values()]
+        self.move_kinds = {name: m.get('kind') for p in packs for name, m in p.get('moves', {}).items()}
+        self.power = max(m.get('power', 0) for m in moves)
+        self.statuses = set(read(ROOT / 'data/battle_config.json')['statuses'])
+        self.tiers = {'egg_tiers': set(read(ROOT / 'data/egg_pools.json')['tiers']),
+                      'pve_pools': {tier for p in packs for tier in p.get('pve_pools', {})}}
         self.kinds = {m['kind'] for m in moves if 'kind' in m}
         self.sounds = {m['sfx'] for m in moves if m.get('sfx')}
         self.effects = {m['vfx_profile'] for m in moves if m.get('vfx_profile')}
@@ -54,11 +75,76 @@ class Game:
         self.partner = set(read(ROOT / 'data/partner_support.json')['profiles'])
         roles = read(ROOT / 'data/identity/roles.json')
         self.roles, self.stances = set(roles['role_profiles']), set(roles['stances'])
+        rules = [rule for path in (ROOT / 'data/identity').glob('*.json')
+                 for rule in identity_rules(read(path))]
+        self.triggers = {rule['trigger']['on'] for _, rule in rules}
+        self.reactions = {effect['do'] for _, rule in rules for effect in rule['effects']}
+
+
+def identity_rules(identity):
+    """(name, rule) of every rule in an identity file."""
+    return [(name, rule) for name, entry in identity.get('identities', {}).items()
+            for rule in entry.get('rules', [])]
+
+
+def shape(pack):
+    """Sections of the wrong JSON type. The other checks rely on these types."""
+    if not isinstance(pack, dict):
+        return ['The file must hold one JSON object: { … }.']
+    problems = []
+
+    def expect(value, kind, what):
+        if not isinstance(value, kind):
+            problems.append(f'{what} must be {"a list [ … ]" if kind is list else "an object { … }"}.')
+            return False
+        return True
+
+    for section, value in pack.items():
+        if section == 'content_version' or section not in SECTIONS + OPTIONAL:
+            continue
+        if not expect(value, list if section in LISTS else dict, f'"{section}"'):
+            continue
+        if section == 'forms':
+            for form in value:
+                expect(form, dict, 'Each entry of "forms"')
+        elif section in ('creatures', 'loadouts', 'moves', 'text', 'vfx_profiles'):
+            for name, entry in value.items():
+                if expect(entry, dict, f'{section}.{name}') and section in ('creatures', 'loadouts'):
+                    expect(entry.get('moves', []), list, f'{section}.{name}.moves')
+        elif section in ('egg_tiers', 'pve_pools'):
+            for tier, families in value.items():
+                expect(families, list, f'{section}.{tier}')
+    if problems:
+        return problems
+    for family, creature in pack.get('creatures', {}).items():
+        if expect(creature.get('evolution', {}), dict, f'creatures.{family}.evolution'):
+            stages = creature.get('evolution', {}).get('stages', [])
+            if expect(stages, list, f'creatures.{family}.evolution.stages'):
+                for stage in stages:
+                    expect(stage, dict, f'Each stage of {family}')
+    identity = pack.get('identity', {})
+    for key in ('forms', 'identities'):
+        if expect(identity.get(key, {}), dict, f'identity.{key}'):
+            for name, entry in identity.get(key, {}).items():
+                expect(entry, dict, f'identity.{key}.{name}')
+    if problems:
+        return problems
+    for name, entry in identity.get('identities', {}).items():
+        if expect(entry.get('rules', []), list, f'identity.identities.{name}.rules'):
+            for rule in entry.get('rules', []):
+                if expect(rule, dict, f'Each rule of {name}'):
+                    expect(rule.get('trigger'), dict, f'{name}: "trigger"')
+                    if expect(rule.get('effects'), list, f'{name}: "effects"'):
+                        for effect in rule['effects']:
+                            expect(effect, dict, f'{name}: each effect')
+    return problems
 
 
 def check(pack, game):
     """Problems of one pack, as sentences. Empty when it is fine."""
-    problems = []
+    problems = shape(pack)
+    if problems:
+        return problems
     say = problems.append
 
     def choose(value, known, what):
@@ -79,14 +165,16 @@ def check(pack, game):
         return ['A pack needs at least one entry in "forms" and one in "creatures".']
     seen = set()
     for form in forms:
-        name = form.get('id', '')
+        name = str(form.get('id', ''))
         if not ID.fullmatch(name):
             say(f'The form id "{name}" must be lower-case letters, digits and "_".')
         if name in game.forms or name in seen:
             say(f'The form id "{name}" is already taken.')
         seen.add(name)
         dex = form.get('dex')
-        if dex in game.dex:
+        if not isinstance(dex, int) or isinstance(dex, bool):
+            say(f'{name}: dex must be a whole number.')
+        elif dex in game.dex:
             free = max(max(game.dex), FIRST_ORIGINAL_DEX) + 1
             say(f'{name}: number {dex} belongs to {game.dex[dex]}. The next free one is {free}.')
         if form.get('original') and (not isinstance(dex, int) or dex <= FIRST_ORIGINAL_DEX):
@@ -110,7 +198,7 @@ def check(pack, game):
             say(f'{family}: evolution.stages must list the same forms and stages as "forms".')
         for key, (low, high) in LIMITS.items():
             value = creature.get(key)
-            if not isinstance(value, (int, float)):
+            if not number(value):
                 say(f'{family}: {key} must be a number.')
             elif not low <= value <= high:
                 say(f'{family}: {key} is {value}. First-stage creatures stay between {low} and {high}.')
@@ -118,6 +206,7 @@ def check(pack, game):
             say(f'{family}: needs exactly two ordinary moves in "moves".')
 
     known_moves = game.moves | set(moves)
+    kinds = game.move_kinds | {name: move.get('kind') for name, move in moves.items()}
     for form in forms:
         name = form.get('id')
         loadout = pack['loadouts'].get(name)
@@ -130,6 +219,10 @@ def check(pack, game):
         for move in used:
             if move not in known_moves:
                 say(f'{name}: the move "{move}" does not exist. Define it in "moves" or fix its name.')
+        if loadout.get('moves') and not any(kinds.get(m) in ATTACKS for m in loadout['moves']):
+            say(f'{name}: at least one of its two moves must do damage ({", ".join(ATTACKS)}).')
+        if loadout.get('signature') in known_moves and kinds.get(loadout['signature']) != 'signature':
+            say(f'{name}: the move "{loadout["signature"]}" is its signature, so its kind must be "signature".')
         partner = pack['partner_forms'].get(name)
         choose(partner, game.partner | set(pack.get('partner_profiles', {})), f'{name}: partner_forms')
 
@@ -144,9 +237,15 @@ def check(pack, game):
                 'that looks similar, or define it in "vfx_profiles".')
         if move.get('sfx') and move['sfx'] not in game.sounds:
             say(f'{name}: sfx "{move["sfx"]}" does not exist. Copy the one of a similar move.')
-        for key in ('power', 'range', 'windup', 'cooldown'):
-            if not isinstance(move.get(key), (int, float)):
+        for key in ['power', 'range', 'windup', 'cooldown', *NEEDS.get(move.get('kind'), [])]:
+            if not number(move.get(key)):
                 say(f'{name}: {key} must be a number.')
+            elif move[key] < 0:
+                say(f'{name}: {key} must not be negative.')
+        if number(move.get('power')) and move['power'] > game.power:
+            say(f'{name}: power is {move["power"]}. The strongest move of the game has {game.power}.')
+        if move.get('kind') in WITH_STATUS or move.get('status'):
+            choose(move.get('status'), game.statuses, f'{name}: status')
         if name in signatures:
             choose(pack['ultimate_profiles'].get(name), game.patterns, f'{name}: ultimate_profiles')
 
@@ -163,6 +262,11 @@ def check(pack, game):
             if entry.get('stage') != form.get('stage'):
                 say(f'{form.get("id")}: its stage in identity.forms differs from "forms".')
 
+    for name, rule in identity_rules(identity):
+        choose(rule['trigger'].get('on'), game.triggers, f'identity rule {name}: trigger "on"')
+        for effect in rule['effects']:
+            choose(effect.get('do'), game.reactions, f'identity rule {name}: effect "do"')
+
     keys = [f'pokemon.{f.get("family_id")}.stage{f.get("stage")}' for f in forms]
     keys += [key for name in moves for key in (f'move.{name}', f'move.{name}.desc')]
     for code, language in LANGUAGES.items():
@@ -171,9 +275,17 @@ def check(pack, game):
             if not str(table.get(key, '')).strip():
                 say(f'The {language} text "{key}" is missing.')
 
+    for section, tiers in game.tiers.items():
+        for tier, families in pack.get(section, {}).items():
+            choose(tier, tiers, f'A group in {section}')
+            for family in families:
+                if family not in creatures:
+                    say(f'{section}.{tier}: "{family}" is not in "creatures".')
+    if pack['default_unlocks']:
+        say('"default_unlocks" must stay empty. New creatures hatch from eggs: use "egg_tiers".')
     pools = [family for families in pack.get('egg_tiers', {}).values() for family in families]
     for family in creatures:
-        if pools.count(family) + pack['default_unlocks'].count(family) != 1:
+        if pools.count(family) != 1:
             say(f'{family}: list it in exactly one egg_tiers group, so that players can get it.')
     for key in ('species', 'sprites'):
         if not str(pack['sources'].get(key, '')).strip():
@@ -185,7 +297,10 @@ def check_art(pack):
     """Notes about missing pictures. The game shows a coloured shape until they exist."""
     notes = []
     for form in pack.get('forms', []):
-        folder = local(form.get('sprite_dir', ''))
+        folder = local(form.get('sprite_dir', '')).resolve()
+        if not folder.is_relative_to(ROOT / 'assets/pokemon'):
+            notes.append(f'{form.get("id")}: sprite_dir must be a folder in res://assets/pokemon/.')
+            continue
         for file in ('AnimData.xml', 'Walk-Anim.png', 'Idle-Anim.png', 'Attack-Anim.png', 'credits.txt'):
             if not (folder / file).is_file():
                 notes.append(f'{form.get("id")}: {folder.relative_to(ROOT)}/{file} does not exist yet.')
@@ -208,7 +323,7 @@ def main(paths):
         print(f'{path.name}: {"%d problem(s)" % len(problems) if problems else "OK"}')
         for problem in problems:
             print('  -', problem)
-        for note in check_art(pack):
+        for note in [] if shape(pack) else check_art(pack):
             print('  note:', note)
         failed |= bool(problems)
     if not paths:

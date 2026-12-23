@@ -22,6 +22,12 @@ static func read_all() -> Array[Dictionary]:
 		if str(path).get_base_dir().get_file() != FOLDER:
 			continue
 		var pack: Variant = JSON.parse_string(FileAccess.get_file_as_string(str(path)))
-		if pack is Dictionary:
-			out.append(pack)
+		if not pack is Dictionary:
+			continue
+		# A section of the wrong type counts as missing, so that one broken pack cannot take the others down.
+		for section in ["identity", "text"]:
+			if not (pack as Dictionary).get(section, {}) is Dictionary:
+				push_warning("%s: \"%s\" must be an object" % [path, section])
+				(pack as Dictionary).erase(section)
+		out.append(pack)
 	return out
