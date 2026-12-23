@@ -11,6 +11,7 @@ import { couchSeat, couchHost, $, ui } from './page.js'
 import { roomUrl, ws, state, me, onSend, send, localSharedFight } from './session.js'
 import { enabled, audio, soundRunning, bindArenaSound, beep } from './sound.js'
 import { toast } from './panels.js'
+import * as timing from './timing.js'
 import { onReveal, intro, introDone } from './battle_start.js'
 
 // Whether this page shows the field in this frame (in the field, not in a battle or the battle not
@@ -243,6 +244,8 @@ export const engine = (window.prologueEngine = {
     if (frame) {
       frame.evolutionLocked = true
       frame.trainers = trainerMarks(fight.trainers, me, couchSeat)
+      frame.timing = timing.keys(fight.trainers)
+      timing.read(frame)
       frame.battleMusic = state.scene.trial ? 'battle_hard' : 'battle'
       this.lastFrame = frame
       if (!this.controlOnly) this.push(frame)
@@ -259,6 +262,7 @@ export const engine = (window.prologueEngine = {
     this.started = ''
     this.showing = ''
     this.lastFrame = null
+    timing.forget()
     this.recoveries = 0
     this.roleId = ''
     this.controlOnly = false
@@ -270,6 +274,10 @@ export const engine = (window.prologueEngine = {
   },
   play(value) {
     send('card', value)
+  },
+  // A tap on the closing ring in the arena (battle.html).
+  tap() {
+    timing.press()
   },
   next() {
     toast(tr('结算中…'))
@@ -387,6 +395,10 @@ export function battleKeyDown(e, k) {
   if (!key && !nav || !keysPlay() || ui.querySelector('dialog[open]')) return false
   e.preventDefault()
   if (e.repeat) return true
+  if (key === 'rb') {
+    timing.press()
+    return true
+  }
   if (document.body.dataset.battle) {
     sharedHand.input(key ? { [key]: true } : {}, nav)
     return true

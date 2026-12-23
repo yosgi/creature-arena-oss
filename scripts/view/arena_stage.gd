@@ -194,6 +194,7 @@ var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}, recorded 
 var _status_rows: Array = []        # rows drawn in the last frame: [{unit_id, items: [{id, category, stacks, seconds, rect}]}]
 var _vfx_log: Array = []            # recent effect phases: [{profile, phase, count}]
 var _comeback = null                # evolution in the middle of an adventure battle
+var _timing = null                  # rings of the timed press in an adventure battle
 var _gym = null                     # arena art for gym leader battles
 var _identity = null                # trait effects: triggers, zones, knockback, blink
 

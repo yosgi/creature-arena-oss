@@ -162,3 +162,9 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
     100% { opacity:1; filter:none; transform:scale(1) }
   }
 }
+/* A timed press filled this bar or ball (game/timing.js). */
+.gained { animation:timing-gained .7s ease-out .4s }
+@keyframes timing-gained {
+  0%, 100% { box-shadow:none; filter:none }
+  25% { box-shadow:0 0 0 3px #fff6d2, 0 0 14px #ffe06a; filter:brightness(1.7) }
+}

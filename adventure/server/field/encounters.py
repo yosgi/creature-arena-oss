@@ -3,7 +3,7 @@ import math
 
 from activities import shop
 from activities.fishing import HOOK_STAY
-from battle import comeback
+from battle import comeback, timing
 from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
@@ -213,8 +213,10 @@ class Encounters:
         fight = self.fights[i]
         if not fight or fight.host != i:
             return
+        timing.prepare(self, fight)
         outcome = await fight.tick(self.rng)
         comeback.settle(self, fight)
+        timing.settle(self, fight)
         if isinstance(fight, Encounter):
             for n, slots, used in ((0, fight.slots, fight.used),
                                    (1, fight.ally_slots, fight.ally_used)):

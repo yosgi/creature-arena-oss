@@ -6,6 +6,7 @@ extends SceneTree
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
+const TimedPress = preload("res://scripts/battle/timed_press.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 
 const STEP := 0.075
@@ -23,6 +24,9 @@ func _initialize() -> void:
 		var left := 0.0
 		var issues := ""
 		var evolved := 0
+		var asked := 0
+		var charged := 0.0
+		var charges := 0
 		for n in int(c.get("seeds", 8)):
 			var r := _run(c, 1000 + n * 7919)
 			if r.has("issue"):
@@ -33,9 +37,13 @@ func _initialize() -> void:
 			total += float(r.time)
 			left += float(r.left)
 			evolved += int(r.evolved > 0)
+			asked += int(r.asked)
+			if r.charged > 0.0:
+				charged += float(r.charged)
+				charges += 1
 		var played := maxi(1, int(c.get("seeds", 8)))
 		out.append({"name": c.name, "wins": wins, "draws": draws, "games": played,
-			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "issue": issues})
+			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "asked": asked, "charged": charged, "charges": charges, "issue": issues})
 		print("PROBE %s %d/%d draws=%d t=%.1f hp_left=%.2f %s" % [c.name, wins, played, draws, total / played, left / played, issues])
 	var f := FileAccess.open(args[1], FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -90,6 +98,17 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 		if side == enemy and bool(c.get("wild", false)):
 			continue
 		runner.enable_tactics(side, "default")
+	# Timed presses by a simulated player who answers this share of the prompts in time, half of those perfectly.
+	var skill := float(c.get("press", -1.0))
+	var hand := RandomNumberGenerator.new()
+	hand.seed = seed
+	var presses := {}   # side -> {prompt, at, off}
+	var asked := 0
+	var charged := 0.0
+	if skill >= 0.0:
+		runner.sim.timed = TimedPress.new()
+		for k in int(c.get("people", 1)):
+			runner.sim.timed.seat(sides[order.find(k)], "on", true)
 	var phased := false
 	var t := 0.0
 	while not runner.is_over() and t < LIMIT:
@@ -100,8 +119,27 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				runner.apply_opening_terrain(c.phase, enemy)
 				runner.sim.apply_shield(boss, 3.0, 0.35)
 				boss.signature_charge = 1.0
+		for side in presses.keys():
+			if runner.sim.elapsed >= float(presses[side].at):
+				runner.sim.timed.press(runner.sim, side, presses[side].prompt, presses[side].off)
+				presses.erase(side)
 		runner.advance(STEP)
-		runner.drain()
+		for ev in runner.drain():
+			match str(ev.type):
+				"timing_open":
+					asked += 1
+					var sharp := hand.randf()
+					if sharp < skill:
+						var off := hand.randf_range(-0.06, 0.06) if sharp < skill * 0.5 else hand.randf_range(0.08, 0.15) * (1 if hand.randf() < 0.5 else -1)
+						presses[ev.side] = {"prompt": ev.prompt, "off": off, "at": float(ev.time) + float(ev.left) + off}
+				"timing_moved":
+					if presses.has(ev.side):
+						presses[ev.side].at = float(ev.time) + float(ev.left) + float(presses[ev.side].off)
+				"timing_closed":
+					presses.erase(ev.side)
+				"signature_ready":
+					if charged == 0.0 and str(ev.side) != enemy:
+						charged = float(ev.time)
 		t += STEP
 	var hp := 0.0
 	var mx := 0.0
@@ -111,4 +149,4 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			hp += maxf(0.0, float(u.hp))
 			mx += float(u.max_hp)
 	return {"winner": runner.winner_team() if runner.is_over() else "draw", "time": t, "left": hp / maxf(1.0, mx),
-		"evolved": runner.sim.comeback.done.size()}
+		"evolved": runner.sim.comeback.done.size(), "asked": asked, "charged": charged}

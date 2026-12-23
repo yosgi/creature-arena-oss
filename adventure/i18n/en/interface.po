@@ -1515,11 +1515,11 @@ msgstr "Partner pictures didn't load"
 msgid "声音"
 msgstr "Sound"
 
-#: web/game/settings.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
 msgid "开"
 msgstr "On"
 
-#: web/game/settings.js web/game/tv_mode.js
+#: web/game/settings.js web/game/timing.js web/game/tv_mode.js
 msgid "关"
 msgstr "Off"
 
@@ -1544,6 +1544,10 @@ msgid "电视模式"
 msgstr "TV mode"
 
 #: web/game/settings.js
+msgid "战斗按键时机"
+msgstr "Timed press in battle"
+
+#: web/game/settings.js
 msgid "冒险"
 msgstr "Adventure"
 
@@ -1566,6 +1570,14 @@ msgstr "Music on"
 #: web/game/sound.js web/index.html
 msgid "音乐 关"
 msgstr "Music off"
+
+#: web/game/timing.js
+msgid "点这里"
+msgstr "Tap here"
+
+#: web/game/timing.js
+msgid "更宽松"
+msgstr "More relaxed"
 
 #: web/game/title.js
 msgid "局域网直连"

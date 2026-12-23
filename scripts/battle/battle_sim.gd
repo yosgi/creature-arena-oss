@@ -115,6 +115,8 @@ var story_view: Dictionary = {}
 var gym = null
 # Evolution under pressure (comeback.gd), attached only by the adventure referee; null in ordinary battles.
 var comeback = null
+# Timed presses (timed_press.gd), attached only by the adventure referee; null in ordinary battles.
+var timed = null
 var gym_view: Dictionary = {}
 
 var battle_report = BattleReport.new()
@@ -342,6 +344,8 @@ func step() -> void:
 	_check_end()
 	if comeback != null:
 		comeback.watch(self)
+	if timed != null:
+		timed.tick(self)
 
 
 func drain_events() -> Array:

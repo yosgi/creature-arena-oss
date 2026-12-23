@@ -7,6 +7,8 @@ simulated with the real battle core.
     python3 balance_report.py --battles --only=fog_swarm         only the volunteer battle
     python3 balance_report.py --comeback --seeds=12  the same battles with and without evolving
                                                      at half health (battle/comeback.py)
+    python3 balance_report.py --timing --seeds=12    the same battles without timed presses, and with
+                                                     players who press 0%, 50% and 90% in time
 """
 import json
 from pathlib import Path
@@ -269,6 +271,43 @@ def comeback_cases(seeds):
     return out
 
 
+TIMING = (('none', None), ('0%', 0), ('50%', .5), ('90%', .9))
+
+
+def timing_cases(seeds):
+    """Every battle, answered by simulated players of different skill (battle/timing.py)."""
+    return [dict(case, name=f"{label} {case['name']}", people=2 if 'coop' in case['name'] else 1,
+                 **({} if skill is None else dict(press=skill)))
+            for case in battle_cases(seeds) for label, skill in TIMING]
+
+
+def timing_report(results):
+    groups = {}
+    for r in results:
+        label, kind = r['name'].split(' ')[:2]
+        for name in (kind.split('+')[0]+(' coop' if 'coop' in r['name'] else ''), 'all'):
+            g = groups.setdefault(name, {}).setdefault(label, dict(
+                games=0, wins=0, asked=0, time=0, charged=0, charges=0))
+            g['time'] += r['mean_time']*r['games']
+            for k in ('games', 'wins', 'asked', 'charged', 'charges'):
+                g[k] += r[k]
+    groups['all'] = groups.pop('all')
+    print('| battles | games | '+' | '.join('win rate '+label for label, _ in TIMING)
+          + ' | prompts per battle | seconds | first ultimate ready 0% / 50% / 90% |')
+    print('|---|---|'+'---|'*len(TIMING)+'---|---|---|')
+    for name, g in groups.items():
+        n = g['0%']['games']
+        ready = ' / '.join(f"{g[k]['charged']/g[k]['charges']:.0f} s" if g[k]['charges'] else '-'
+                           for k in ('0%', '50%', '90%'))
+        print(f'| {name} | {n} | '+' | '.join(f"{g[k]['wins']/n:.0%}" for k, _ in TIMING)
+              + f" | {g['0%']['asked']/n:.1f} | {g['0%']['time']/n:.0f} | {ready} |")
+    plain = {r['name'].split(' ', 1)[1]: (r['wins'], round(r['mean_time'], 6))
+             for r in results if r['name'].startswith('none ')}
+    same = all(plain[r['name'].split(' ', 1)[1]] == (r['wins'], round(r['mean_time'], 6))
+               for r in results if r['name'].startswith('0% '))
+    print('0% is', 'exactly' if same else 'NOT', 'the battle without prompts')
+
+
 def lead_of(member_):
     return next((k for k in STARTERS if unit(mon(k, 1))['family'] == member_['family']), None)
 
@@ -297,9 +336,9 @@ def comeback_report(results):
               f"| {a['time']/n:.0f} | {b['time']/n:.0f} |")
 
 
-def run_battles(seeds=6, only='', variants=False, comeback=False):
+def run_battles(seeds=6, only='', variants=False, make=None):
     wanted = [w for w in only.split(',') if w] or ['']
-    make = variant_cases if variants else comeback_cases if comeback else battle_cases
+    make = make or (variant_cases if variants else battle_cases)
     cases = [c for c in make(seeds) if any(w in c['name'] for w in wanted)]
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp)/'cases.json', Path(tmp)/'out.json'
@@ -311,10 +350,13 @@ def run_battles(seeds=6, only='', variants=False, comeback=False):
 
 
 def main():
-    if '--comeback' in sys.argv:
+    if '--comeback' in sys.argv or '--timing' in sys.argv:
         only = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')), '')
         seeds = int(next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--seeds=')), 6))
-        comeback_report(run_battles(seeds, only, comeback=True))
+        if '--timing' in sys.argv:
+            timing_report(run_battles(seeds, only, make=timing_cases))
+        else:
+            comeback_report(run_battles(seeds, only, make=comeback_cases))
         return
     print('## 升级节奏（只打当地野生，单场最多升一级）')
     for key, trail in xp_table():

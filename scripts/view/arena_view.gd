@@ -31,6 +31,7 @@ const RecoveryFx := preload("res://scripts/view/recovery_fx.gd")
 const ArenaBarrels := preload("res://scripts/view/arena_barrels.gd")
 const ArenaPartnerFx := preload("res://scripts/view/arena_partner_fx.gd")
 const ComebackFx := preload("res://scripts/view/comeback_fx.gd")
+const TimingRings := preload("res://scripts/view/timing_rings.gd")
 const ArenaEnding := preload("res://scripts/view/arena_ending.gd")
 const UltimateFx := preload("res://scripts/view/ultimate_fx.gd")
 const UltimateEvents := preload("res://scripts/view/ultimate_events.gd")
@@ -129,6 +130,7 @@ func _ensure_nodes() -> void:
 		_partner_fx = ArenaPartnerFx.new(self)
 		_ending = ArenaEnding.new(self)
 		_comeback = ComebackFx.new(self)
+		_timing = TimingRings.new(self)
 		_labels_view = ArenaOverlay.new(self, _ending)
 		_recovery = RecoveryFx.new(self)
 		_transitions = UnitTransitions.new(self, _recovery)
@@ -679,6 +681,8 @@ func handle_event(ev: Dictionary) -> void:
 		"evolved":
 			_transitions.on_evolved(ev)
 			_comeback.on_changed(ev)
+		"timing_open", "timing_moved", "timing_closed", "timing_result":
+			_timing.handle(ev)
 		"comeback_started":
 			_comeback.on_started(ev)
 		"status_applied":

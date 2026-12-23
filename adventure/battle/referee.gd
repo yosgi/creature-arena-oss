@@ -9,6 +9,7 @@ const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
 const StoryStand = preload("res://scripts/battle/story_stand.gd")
 const Comeback = preload("res://scripts/battle/comeback.gd")
+const TimedPress = preload("res://scripts/battle/timed_press.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const BattleText = preload("res://scripts/ui/battle_text.gd")
@@ -130,6 +131,8 @@ func _initialize():
 		for i in mini(2, spec.parties.size()):
 			if sides[i] != enemy:
 				comeback.allow(sides[i], spec.parties[i])
+	var timed = TimedPress.new()
+	runner.sim.timed = timed
 	var waiting := []   # cards pressed while the field stands still
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
@@ -162,6 +165,15 @@ func _initialize():
 				comeback.absent[sides[i]] = true
 			else:
 				comeback.absent.erase(sides[i])
+			# The same for timed presses; a wild partner has nobody to press either.
+			var timing: Array = cmd.get("timing", [])
+			if ai or i >= timing.size() or not timing[i] is Dictionary or (wild and not joined and i == 1):
+				timed.leave(sides[i])
+			else:
+				timed.seat(sides[i], str(timing[i].get("mode", "on")), bool(timing[i].get("known", false)))
+		for press in cmd.get("presses", []):
+			if not (wild and not joined and int(press.seat) == 1):
+				timed.press(runner.sim, sides[int(press.seat)], press.get("prompt"), press.get("off"))
 		if spec.has("phase") and not phase:
 			var boss = runner.sim.get_active_unit(enemy)
 			if boss != null and boss.is_alive() and boss.hp_ratio() <= 0.5:
@@ -216,7 +228,8 @@ func _initialize():
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,
-			"evolved":comeback.done.map(func(uid): return [sides.find(runner.sim.units[uid].side), runner.sim.units[uid].slot])}))
+			"evolved":comeback.done.map(func(uid): return [sides.find(runner.sim.units[uid].side), runner.sim.units[uid].slot]),
+			"timed":timed.known.keys().map(func(side): return sides.find(side))}))
 		if runner.is_over():
 			break
 	quit()
