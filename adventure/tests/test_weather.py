@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from regions import Z, zone_look
+from world.regions import Z, zone_look
 
 WEB = Path(__file__).parents[1]/'web'
 # 假画布：数一数画了多少笔，save / restore 要配平，坐标不能是 NaN。

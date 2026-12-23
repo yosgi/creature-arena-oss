@@ -2,9 +2,9 @@
 from collections import Counter
 import unittest
 
-from growth import describe, thresholds, experience
-from rooms import join, leave
-from roster import PARTNERS
+from creatures.growth import describe, thresholds, experience
+from rooms.room import join, leave
+from creatures.roster import PARTNERS
 class Growth(unittest.IsolatedAsyncioTestCase):
     def test_stage_thresholds_for_all_starters(self):
         for i, mon in enumerate(PARTNERS):

@@ -6,16 +6,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import release
-import saves
-from encounter import member, curve, reward
-from growth import SPECIES, scaled_xp, BENCH_SHARE
-from journey import SPOTS
-from formation import suggest
-from regions import Z
-from rooms import Room
-from trials import active_slots, Trial
-from wild import Field, LINES, center, HOME
+from field import release
+from rooms import saves
+from battle.encounter import member, curve, reward
+from creatures.growth import SPECIES, scaled_xp, BENCH_SHARE
+from field.journey import SPOTS
+from battle.formation import suggest
+from world.regions import Z
+from rooms.room import Room
+from battle.trials import active_slots, Trial
+from field.wild import Field, LINES, center, HOME
 from test_saves import room, restored, read, write
 
 

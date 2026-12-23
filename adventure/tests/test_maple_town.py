@@ -3,15 +3,15 @@ import json
 from math import dist
 import unittest
 
-import maple_town as mt
-import town_games as tg
-import town_map
-import town_train as tt
-from field_data import FORMS
-from journey import SPOTS
-from regions import GATES, MAPS, Z, cell, center, clear, route
-from session import Adventure
-from life import HOUR
+from stories import maple_town as mt
+from activities import town_games as tg
+from world import town_map
+from world import town_train as tt
+from creatures.field_data import FORMS
+from field.journey import SPOTS
+from world.regions import GATES, MAPS, Z, cell, center, clear, route
+from rooms.session import Adventure
+from activities.life import HOUR
 
 STEP = 1/30
 
@@ -493,7 +493,7 @@ T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify(
         self.assertLess(paint.index("if (k !== 'field') field.leaveTown()"), paint.index("if (k === 'wildFight')"))
 
     def town(self):
-        from session import Adventure
+        from rooms.session import Adventure
         g = Adventure()
         g.open_picker()
         g.choose(0, [0])

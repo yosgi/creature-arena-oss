@@ -7,16 +7,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import chapter4
-import fog_story as fog
-from fog_story import (ASIDE, BRIDGE, DETOUR, DITCH, END, ENDING, ENTER, COMBED, FADE, FOX, GRANNY, GROOM, HEARD, HOLLOW, LEAD,
+from stories import chapter4
+from stories import fog
+from stories.fog import (ASIDE, BRIDGE, DETOUR, DITCH, END, ENDING, ENTER, COMBED, FADE, FOX, GRANNY, GROOM, HEARD, HOLLOW, LEAD,
                        PRINTS, ROUTE, START, STRAIGHT, THIN, THIN_TALK, WON, WOODS)
-from journey import SPOTS
-from lake_story import FIRST, LAKE, LAPRAS, NET
-from regions import GATES, OUTDOORS, Z, center
-from session import Adventure
+from field.journey import SPOTS
+from stories.lake import FIRST, LAKE, LAPRAS, NET
+from world.regions import GATES, OUTDOORS, Z, center
+from rooms.session import Adventure
 from test_saves import restored, room
-from wild import Field
+from field.wild import Field
 
 HALL = Z('room.homing_hall')
 ENTRY = (4, 24)

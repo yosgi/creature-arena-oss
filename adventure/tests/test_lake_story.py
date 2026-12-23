@@ -1,11 +1,11 @@
 import unittest
 
-from journey import SPOTS
-from lake_story import AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE, RIDE_TIME, SHORE
-from regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
-from session import Adventure
+from field.journey import SPOTS
+from stories.lake import AFTERMATH, DRAGON, DRAGON_SPOT, FAREWELL, FIRST, ISLAND, LAKE, LAPRAS, LEGEND, NET, RESCUE, RIDE_TIME, SHORE
+from world.regions import GATES, LAKE_ISLAND, LAKE_SHORE, Z, center, clear, route
+from rooms.session import Adventure
 from test_coop_boss import referee
-from encounter import member
+from battle.encounter import member
 
 
 class Starfall(unittest.TestCase):
@@ -32,7 +32,7 @@ class Starfall(unittest.TestCase):
         f.act(i,'resolve',[point['ticket'],command])
 
     def test_reward_rarity_categories(self):
-        from field_data import partner_rarity
+        from creatures.field_data import partner_rarity
         self.assertEqual([partner_rarity('meowth',n) for n in (0,3,5)],
                          ['normal','rare','very-rare'])
         self.assertEqual(partner_rarity('suicune',5),'legendary')
@@ -42,7 +42,7 @@ class Starfall(unittest.TestCase):
         f=self.f
         ranch=Z('ranch')
         f.players[0].update(region=ranch)
-        from ranch_story import FRAUD
+        from stories.ranch import FRAUD
         f.flags[FRAUD]='rescued'
         f.cross(0,next(g for g in GATES[ranch] if g['to']==LAKE))
         self.assertEqual(FIRST,f.actions(0)['id'])
@@ -337,8 +337,8 @@ class Starfall(unittest.TestCase):
 
     def test_signposts_lead_from_the_lake_to_chapter_one(self):
         """救下拉普拉斯以后手记一直有下一步，先是城外雾林，指的每个出入口都开着，一路能走到第一章。"""
-        from journey import STEPS
-        from valley_story import STORY as VALLEY_STORY
+        from field.journey import STEPS
+        from stories.valley import STORY as VALLEY_STORY
         f=self.f
         f.tide_story.update(active=True,accepted=True,met=True,heard=True,choice=['keep','keep'])
         f.flags.update({'ranch_fraud':'done','road':'clear',FIRST:'met',NET:'free','spring':'clear',LAPRAS:'joined'})

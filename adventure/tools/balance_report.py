@@ -13,13 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 
-from growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
-from encounter import curve, member
-from field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
-from journey import SPOTS, MAPLE_GYM
-from trials import GYM_RULES, POWER, opposing_side, opposing_teams
-from wild import wild_health, ally_foe
-from roster import PARTNERS, PROJECT
+from creatures.growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, level_cap, scaled_xp
+from battle.encounter import curve, member
+from creatures.field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, FAMILY, LINES, START_STAGE, unit
+from field.journey import SPOTS, MAPLE_GYM
+from battle.trials import GYM_RULES, POWER, opposing_side, opposing_teams
+from field.wild import wild_health, ally_foe
+from creatures.roster import PARTNERS, PROJECT
 
 STARTERS = ['charmander', 'squirtle', 'bulbasaur', 'pichu', 'gastly', 'larvitar']
 
@@ -140,9 +140,9 @@ def battle_cases(seeds):
 # 第五章第三次劲敌战（单人）：玩家按峡谷推荐等级（首发 Lv21、队友 Lv20，队友是哨兵鼠 + 峡谷第一只常见种），
 # 对劲敌在峡谷练出来的固定三只（chapter5.RIVAL_TEAM，倍率 1，和 Field.ch5_rival_team 一样）。没有场地效果。
 def rival3_cases(seeds):
-    from chapter5 import RIVAL_TEAM
-    from regions import Z
-    from trials import opponent
+    from stories.chapter5 import RIVAL_TEAM
+    from world.regions import Z
+    from battle.trials import opponent
     pool = POOLS[Z('thunder_gorge')]
     foes = [unit(opponent(form, lv)) for form, lv in RIVAL_TEAM]
     return [dict(name=f'rival rival3 L21 solo {lead}', seeds=seeds, terrain='', phase='',

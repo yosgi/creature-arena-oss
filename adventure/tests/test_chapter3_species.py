@@ -11,14 +11,14 @@ try:
 except ImportError:
     Image = None
 
-from field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER3_LEGEND, CHAPTER3_ORIGINAL, CHAPTER3_POOLS,
                         CHAPTER3_SPECIES, CATALOG, FAMILY, FORMS, LINES, POOLS, WEIGHTS)
-from growth import FAMILY_REQUIREMENTS
-from regions import Z
-from resources import FILES, sprites
-from temperament import temper
-from field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
-from wild import WORLD, Field, calm_spot
+from creatures.growth import FAMILY_REQUIREMENTS
+from world.regions import Z
+from transport.resources import FILES, sprites
+from creatures.temperament import temper
+from creatures.field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
+from field.wild import WORLD, Field, calm_spot
 
 ANIMS = ('Idle', 'Walk', 'Attack', 'Pain', 'HitGround')
 

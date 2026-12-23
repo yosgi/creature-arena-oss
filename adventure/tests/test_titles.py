@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import titles
-import wild
-from regions import OUTDOORS, REGION_IDS, TOWN, Z
-from resources import FILES
-from session import Adventure
+from world import titles
+from field import wild
+from world.regions import OUTDOORS, REGION_IDS, TOWN, Z
+from transport.resources import FILES
+from rooms.session import Adventure
 from test_fog_story import Helpers
 from test_saves import restored, room
 

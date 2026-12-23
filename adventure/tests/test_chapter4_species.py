@@ -13,15 +13,15 @@ try:
 except ImportError:
     Image = None
 
-from field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, CHAPTER4_EVOLUTION, CHAPTER4_LEGEND,
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_SPECIES, CHAPTER4_EVOLUTION, CHAPTER4_LEGEND,
                         CHAPTER4_ORIGINAL, CHAPTER4_POOLS, CHAPTER4_SPECIES, CHAPTER3_LEGEND, FAMILY, FORMS, LINES,
                         POOLS, WEIGHTS, START_STAGE)
-from growth import FAMILY_REQUIREMENTS
-from regions import Z
-from resources import FILES, sprites
-from temperament import temper
-from field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
-from wild import WORLD, Field, calm_spot
+from creatures.growth import FAMILY_REQUIREMENTS
+from world.regions import Z
+from transport.resources import FILES, sprites
+from creatures.temperament import temper
+from creatures.field_data import ROAMING_AGGRESSIVE as AGGRESSIVE
+from field.wild import WORLD, Field, calm_spot
 
 ANIMS = ('Idle', 'Walk', 'Attack', 'Pain', 'HitGround')
 
@@ -179,7 +179,7 @@ class Pools(unittest.TestCase):
 
     def test_wild_band_fits_five_badges(self):
         """野外 14–18 级：五枚徽章的上限是 20，野外不高过它。"""
-        from growth import level_cap
+        from creatures.growth import level_cap
         for key, v in CHAPTER4_SPECIES.items():
             low, high = v[2]
             self.assertTrue(14 <= low <= high <= 18, key)

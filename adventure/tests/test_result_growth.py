@@ -1,10 +1,10 @@
 """战后结算的逐只成长清单：谁拿了经验、谁升级、谁进化、谁卡在等级上限。"""
 import unittest
 
-from encounter import member, reward, curve
-from growth import BENCH_SHARE, scaled_xp, SPECIES
-from journey import NO_XP, share_rule
-from wild import Field, LINES, HOME
+from battle.encounter import member, reward, curve
+from creatures.growth import BENCH_SHARE, scaled_xp, SPECIES
+from field.journey import NO_XP, share_rule
+from field.wild import Field, LINES, HOME
 
 
 def party(f, i, mons):

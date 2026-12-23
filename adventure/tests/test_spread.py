@@ -7,10 +7,10 @@ import unittest
 from pathlib import Path
 from random import Random
 
-import spacing
-from regions import ZONES
-from spacing import CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, open_sites, roomy, spread
-from wild import Field, OUTDOORS, POPULATION, SITES, TILE, TOWN, HOME, center, cell
+from field import spacing
+from world.regions import ZONES
+from field.spacing import CLEAR, GAP, KEEP_OUT, ROAM, anchors, guard, open_sites, roomy, spread
+from field.wild import Field, OUTDOORS, POPULATION, SITES, TILE, TOWN, HOME, center, cell
 
 WEB = Path(__file__).parents[1] / 'web'
 
@@ -168,7 +168,7 @@ class FieldSpread(unittest.TestCase):
         f.players[0]['moving'] = True
         f.tick(.1)
         self.assertEqual(before, set(f.local[z]))
-        from life import HOUR
+        from activities.life import HOUR
         f.life.offset += 24 * HOUR
         f.ensure_wild_day(z)
         self.assertEqual(POPULATION,len(f.local[z]))

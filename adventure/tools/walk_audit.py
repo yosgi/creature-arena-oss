@@ -15,9 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 
-from journey import SPOTS
-from regions import MAPS, PASSABLE, REGION_IDS, cell, center
-from wild import WALK, round_corner, step_player
+from field.journey import SPOTS
+from world.regions import MAPS, PASSABLE, REGION_IDS, cell, center
+from field.wild import WALK, round_corner, step_player
 
 DT, AHEAD, STALL, LOST = 1/30, 4, 1, 4   # LOST：这么多秒没有离终点更近
 
@@ -96,15 +96,15 @@ def audit(z):
                 if r is False:cut.append((a, b))
                 elif r:stuck[r] += 1
     # 水里的小岛本来就只有骑着才到得了，不算死角。
-    import seas
+    from world import seas
     return [h for h in pockets(rows, doors) if not all(seas.islet(z, x, y) for x, y in h)], stuck, cut
 
 
 def sea_field():
     """一位训练家，带着两只坐骑。"""
-    from encounter import member
-    from field_data import ROOT
-    from session import Adventure
+    from battle.encounter import member
+    from creatures.field_data import ROOT
+    from rooms.session import Adventure
     game = Adventure()
     game.solo = True
     game.open_picker()
@@ -120,8 +120,8 @@ def sea_field():
 
 def steer(f, z, form, start, goal):
     """从水面 start 推着摇杆骑到 goal。返回 (怎么了, 位置)；顺利到达是 None，没有路是 False。"""
-    import seas
-    from mounts import RIDES
+    from world import seas
+    from activities.mounts import RIDES
     wild = RIDES[form]['wild']
     way = seas.sea_route(z, start, goal, wild)
     if not way:
@@ -157,8 +157,8 @@ def steer(f, z, form, start, goal):
 def audit_water(z, f):
     """返回 [(坐骑, 下不来的水面数, 卡住的地方, 没有路的两处)]。
     被急流隔开、只有暴鲤龙进得去的水面，拉普拉斯到不了，不算它的。"""
-    import seas
-    from mounts import RIDES
+    from world import seas
+    from activities.mounts import RIDES
     out = []
     f.players[0]['region'] = z
     for form, ride in RIDES.items():
@@ -195,10 +195,10 @@ def audit_water(z, f):
 
 def land_field():
     """剧情走完的一位训练家，带着烈焰马。"""
-    from encounter import member
-    from field_data import ROOT
-    from mounts import NEED
-    from session import Adventure
+    from battle.encounter import member
+    from creatures.field_data import ROOT
+    from activities.mounts import NEED
+    from rooms.session import Adventure
     game = Adventure()
     game.solo = True
     game.open_picker()
@@ -215,8 +215,8 @@ def land_field():
 
 def gallop(f, z, start, goal, push):
     """从 start 骑到 goal（像素）。push：推摇杆；否则是点了一下终点让它自己跑。返回同 steer。"""
-    from regions import route
-    from steeds import wide
+    from world.regions import route
+    from activities.steeds import wide
     p, walls = f.players[0], f.walls(0, z)
     way = (f.steed_way(start, goal, z, walls) if push else route(start, goal, z, True, walls))
     if not way:
@@ -254,8 +254,8 @@ def gallop(f, z, start, goal, push):
 
 def audit_land(z, f):
     """返回 (卡住的地方, 没有路的, 跳得过去的次数, 有问题的跳)。"""
-    from regions import clear, sign_landing
-    from steeds import JUMPS
+    from world.regions import clear, sign_landing
+    from activities.steeds import JUMPS
     f.players[0]['region'] = z
     main, walls, gates = f.dry_land(0, z), f.walls(0, z), MAPS[z]['gates']
     near = lambda x, y: min((c for c in main if abs(c[0]-x)+abs(c[1]-y) < 4), key=lambda c: math.dist(c, (x, y)), default=None)
@@ -301,8 +301,8 @@ if __name__ == '__main__':
             print(f'{rid}：死角 {[(len(h), h[0]) for h in holes]}　卡墙 {dict(stuck)}　走不到 {cut[:4]}', flush=True)
         else:
             print(f'{rid}：没有问题', flush=True)
-        import seas
-        from regions import OUTDOORS
+        from world import seas
+        from world.regions import OUTDOORS
         if z < OUTDOORS:
             stuck, cut, jumps, bad = audit_land(z, land_field())
             print('  骑马：'+(f'卡住 {stuck}　没有路 {cut[:4]}　跳进死路 {bad}' if stuck or cut or bad else f'没有问题（能跳 {jumps} 处方向）'), flush=True)

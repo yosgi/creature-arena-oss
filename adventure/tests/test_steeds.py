@@ -7,14 +7,14 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-import reins_story
-import steeds
-from journey import TRACKS
-from mounts import NEED, RIDES, facing, public
-from regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
-from reins_story import FLAGS, RANCH, STEED, TEACHER
-from signs import sign_center
-from steeds import JUMPS
+from stories import reins as reins_story
+from activities import steeds
+from field.journey import TRACKS
+from activities.mounts import NEED, RIDES, facing, public
+from world.regions import FENCES, GATES, MAPS, OUTDOORS, PASSABLE, REGION_IDS, TOWN, Z, cell, center, clear, sign_landing
+from stories.reins import FLAGS, RANCH, STEED, TEACHER
+from field.signs import sign_center
+from activities.steeds import JUMPS
 from test_mounts import field, put, restored, run, saved_room, write_save
 from test_mounts import give as add
 
@@ -437,7 +437,7 @@ class ByItself(unittest.TestCase):
             put(f, 0, z, *at)
             self.assertNotIn(['on', 'land'], does(f), REGION_IDS[z])
         f.tide_story['active'] = True
-        from fog_story import START
+        from stories.fog import START
         f.flags[START] = '1'
         put(f, 0, WOODS, *sign_landing(WOODS))
         self.assertNotIn(['on', 'land'], does(f))

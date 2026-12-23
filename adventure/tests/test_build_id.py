@@ -9,10 +9,10 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
-import build_id
-from build_id import server_build, client_build, files_hash
-from resources import FILES
-from rooms import join
+from transport import build_id
+from transport.build_id import server_build, client_build, files_hash
+from transport.resources import FILES
+from rooms.room import join
 from test_growth import Peer
 
 WEB = Path(__file__).parents[1] / 'web'

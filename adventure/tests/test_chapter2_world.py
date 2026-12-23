@@ -9,19 +9,19 @@ from unittest import mock
 from collections import deque
 from pathlib import Path
 
-import chapter2
-import journey
-import saves
-from chapter2 import STORY, fresh_state
-from field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
-from journey import SPOTS
-from life import HOUR
-from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
+from stories import chapter2
+from field import journey
+from rooms import saves
+from stories.chapter2 import STORY, fresh_state
+from creatures.field_data import CHAPTER2_EVOLVED, CHAPTER2_ORIGINAL, CHAPTER2_POOLS, CHAPTER2_SPECIES, FORMS, POOLS, GATE_CLEARANCE
+from field.journey import SPOTS
+from activities.life import HOUR
+from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, ROOM_TABLE, FURNITURE, SITES, ZONES, Z, cell, center,
                      clear, near_gate, route, zone_look)
-from rooms import Room
+from rooms.room import Room
 from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, walk, worst
-from trials import Trial
-from wild import WORLD, calm_spot, PERCH_CAP
+from battle.trials import Trial
+from field.wild import WORLD, calm_spot, PERCH_CAP
 
 LANE, WASTE, TOWNLET = Z('persimmon_lane'), Z('railside_waste'), Z('maple_bridge')
 STATION, TOWER, HOME7 = Z('room.maple_station'), Z('room.signal_tower'), Z('room.lane_seven')
@@ -431,7 +431,7 @@ class Text(unittest.TestCase):
     """验收 4：第二章的所有文本不含「实验」「联盟」「失踪」。"""
 
     def texts(self):
-        out = [(ROOT/'adventure/server/chapter2.py').read_text()]
+        out = [(ROOT/'adventure/server/stories/chapter2.py').read_text()]
         out += [(ROOT/p).read_text() for p in ('data/i18n/chapter2.json', 'data/chapter2/creatures.json')]
         ch2_rooms = {'room.maple_station', 'room.signal_tower', 'room.lane_seven'}
         out += [json.dumps(r, ensure_ascii=False) for r in ROOM_TABLE if r[0] in ch2_rooms]
@@ -471,7 +471,7 @@ class Text(unittest.TestCase):
 
     def test_chestnut_and_lamplight_lines_do_not_echo(self):
         """栗子等了三年，小灯等了十年：两条线不用同一句台词互相呼应。"""
-        mine = (ROOT/'adventure/server/chapter2.py').read_text()
+        mine = (ROOT/'adventure/server/stories/chapter2.py').read_text()
         self.assertNotIn('小灯', mine)
         self.assertNotIn('十年', mine)
         lamp = set(re.findall(r'[一-鿿]{6,}', ''.join(journey.LAMP) + journey.LAMP_END))

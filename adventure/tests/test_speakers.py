@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from resources import FILES
+from transport.resources import FILES
 
 WEB = Path(__file__).parents[1] / 'web'
 BOX = '#20383f'      # 对话框的底色（style.css 的 #storyDialogue）

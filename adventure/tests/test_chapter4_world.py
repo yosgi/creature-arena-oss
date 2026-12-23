@@ -12,18 +12,18 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
-import chapter4
-import journey
-import saves
-from chapter4 import ALL_MARKS, FACELESS, GEARS, GOALS, GYM, HOLD, MARKS, STORY, SWARM, fresh_state
-from field_data import FAMILY
-from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center, clear,
+from stories import chapter4
+from field import journey
+from rooms import saves
+from stories.chapter4 import ALL_MARKS, FACELESS, GEARS, GOALS, GYM, HOLD, MARKS, STORY, SWARM, fresh_state
+from creatures.field_data import FAMILY
+from world.regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center, clear,
                      route, zone_grid)
-from rooms import Room
-from skills import BY_ZONE, OBSTACLES
+from rooms.room import Room
+from activities.skills import BY_ZONE, OBSTACLES
 from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, walk, worst
-from trials import Trial
-from wild import WORLD
+from battle.trials import Trial
+from field.wild import WORLD
 
 ROOT = Path(__file__).resolve().parents[2]
 ZONE_IDS = ('fog_harbor', 'clock_district', 'fog_woods')
@@ -722,7 +722,7 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
     def test_broadcast_survives_a_broken_view(self):
         """一个座位的 view 抛异常时记日志，另一个座位照常收到更新。"""
         import asyncio
-        import rooms
+        from rooms import room as rooms
 
         class Client:
             def __init__(self):
@@ -753,7 +753,7 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
         self.assertFalse(a.closed)
         # 持续出错时同一错误一分钟内只记一次完整堆栈（评审 E7）；过了间隔再记。
         with patch.object(r, 'connected', return_value=[True, True]), patch.object(r.game, 'view', side_effect=view), \
-                patch('rooms.logging.exception') as log:
+                patch('rooms.room.logging.exception') as log:
             for _ in range(20):
                 asyncio.run(r.broadcast())
             self.assertEqual(0, log.call_count)
@@ -770,7 +770,7 @@ class ReviewE1Softlock(Helpers, unittest.TestCase):
         r2 = rooms.Room()
         r2.clients = [Client(), Client()]
         with patch.object(r2, 'connected', return_value=[True, True]), patch.object(r2.game, 'view', side_effect=varying), \
-                patch('rooms.logging.exception') as log:
+                patch('rooms.room.logging.exception') as log:
             for _ in range(500):
                 asyncio.run(r2.broadcast())
         self.assertEqual(2, log.call_count)
@@ -782,7 +782,7 @@ class ReviewE2Balls(Helpers, unittest.TestCase):
     """评审 E2：托球期间得到的球不能在取回时被背包上限截掉。"""
 
     def test_shop_refuses_balls_while_holding(self):
-        from life import GOODS
+        from activities.life import GOODS
         f = field()
         f.life.bags[0]['balls'] = 25
         self.do(f, 'hall_keeper', 'handover')
@@ -922,7 +922,7 @@ class Text(Helpers, unittest.TestCase):
     """验收：第四章的任何文案、存档字段和给客户端的数据都不出现「白川」，也不出现「实验」「十年」。"""
 
     def texts(self):
-        out = [(Path(__file__).parents[1] / 'server/chapter4.py').read_text()]
+        out = [(Path(__file__).parents[1] / 'server/stories/chapter4.py').read_text()]
         for name in dir(chapter4):
             v = getattr(chapter4, name)
             if isinstance(v, (str, dict, tuple, set)) and name.isupper():

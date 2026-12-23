@@ -7,12 +7,12 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-import gyms
-import saves
-from gym_plans import PLANS, cells
-from journey import GYM_STAFF, SPOTS
-from regions import FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route
-from wild import Field
+from activities import gyms
+from rooms import saves
+from world.gym_plans import PLANS, cells
+from field.journey import GYM_STAFF, SPOTS
+from world.regions import FURNITURE, GATES, MAPS, OUTDOORS, TOWN, Z, cell, center, clear, neighbours, route
+from field.wild import Field
 
 ROOMS = {'tide':'room.tide_gym','wind':'room.wind_gym','maple':'room.maple_gym'}
 DT = .05

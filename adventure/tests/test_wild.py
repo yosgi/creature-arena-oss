@@ -1,14 +1,14 @@
-from regions import outside, MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
+from world.regions import outside, MEADOW_COLUMNS, MEADOW_ROWS, START, ROOM_POS, REGION_IDS
 import math
 import unittest
 from collections import deque
-from gym_plans import PLANS
-from gyms import OPEN
+from world.gym_plans import PLANS
+from activities.gyms import OPEN
 from unittest.mock import patch
 
-from regions import REGION_INDEX, UPSTAIRS, ZONES
-from session import Adventure
-from wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
+from world.regions import REGION_INDEX, UPSTAIRS, ZONES
+from rooms.session import Adventure
+from field.wild import (Field, HOME, MAPS, SITES, POOLS, TILE, WORLD, center, cell,
                   TOWN, OUTDOORS, OUTDOOR_COMPANION_GAP, POPULATION, GATES, ROOMS,
                   clear, neighbours, route, visible)
 
@@ -65,8 +65,8 @@ class FieldTest(unittest.TestCase):
             self.assertTrue(clear(center(*landing),REGION_INDEX[down]))
 
     def test_opening_maps_use_approved_wild_pools(self):
-        from regions import Z
-        from field_data import partner_rarity, WEIGHTS
+        from world.regions import Z
+        from creatures.field_data import partner_rarity, WEIGHTS
         expected = {
             'tide_town': 'meowth psyduck marill pichu seel eevee ditto',
             'windmill_meadow': 'ponyta nidoran-m hoppip swablu torchic jolteon snorlax',
@@ -92,8 +92,8 @@ class FieldTest(unittest.TestCase):
                 self.assertTrue(lo <= m['level'] <= hi)
 
     def test_shared_daily_population(self):
-        from life import HOUR
-        from regions import Z, REGION_IDS
+        from activities.life import HOUR
+        from world.regions import Z, REGION_IDS
         f = Field([dict(partner=0),dict(partner=1)], False, seed=7)
         z = Z('ranch')
         self.assertNotEqual(set(POOLS[z]), {m['key'] for m in f.local[z].values()})
@@ -127,7 +127,7 @@ class FieldTest(unittest.TestCase):
         self.assertIsNone(self.field.walk_to[seat])
 
     def test_roundtrip_and_independent_rooms(self):
-        from journey import GYM_STAFF
+        from field.journey import GYM_STAFF
         f=self.field
         f.seen[0].update({key:'胜利' for key in GYM_STAFF})
         f.flags.update({OPEN+plan['leader']:'x' for plan in PLANS.values()})  # 机关都打通了，从屋子中间也走得出去。
@@ -319,8 +319,8 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(f.chance(0,m),0)
 
     def test_wild_health_scales_with_actual_battle_team(self):
-        from encounter import member
-        from trials import difficulty
+        from battle.encounter import member
+        from battle.trials import difficulty
         f=self.field
         ident=max(f.wild)-1
         m=f.wild[ident]
@@ -477,7 +477,7 @@ class FieldTest(unittest.TestCase):
 
     def test_spawns_spread_evenly(self):
         # 每片野外的出生点之间至少隔开一段距离，不会挤成一团（最远点采样，不靠运气；30 多个种子见 test_spread）。
-        from spacing import spread
+        from field.spacing import spread
         from random import Random
         f=self.field
         for z in range(OUTDOORS):

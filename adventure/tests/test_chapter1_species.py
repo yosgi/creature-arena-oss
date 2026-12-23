@@ -11,14 +11,14 @@ try:
 except ImportError:  # 部署机器没装 Pillow：尺寸和色彩模式从 PNG 文件头读，逐行内容检查跳过。
     Image = None
 
-import field_data
-from encounter import member, reward
-from field_data import (CHAPTER1_SPECIES, CHAPTER1_POOLS, CHAPTER1_EVOLUTION, CHAPTER1_TEMPER,
+from creatures import field_data
+from battle.encounter import member, reward
+from creatures.field_data import (CHAPTER1_SPECIES, CHAPTER1_POOLS, CHAPTER1_EVOLUTION, CHAPTER1_TEMPER,
                         FAMILY, FORMS, LINES, CATALOG, POOLS, WEIGHTS)
-from resources import FILES, sprites
-from skills import able
-from temperament import temper, TEMPERAMENTS
-from wild import Field, HOME, TOWN, WORLD
+from transport.resources import FILES, sprites
+from activities.skills import able
+from creatures.temperament import temper, TEMPERAMENTS
+from field.wild import Field, HOME, TOWN, WORLD
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = json.loads((ROOT / 'data/chapter1/creatures.json').read_text())

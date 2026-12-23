@@ -4,13 +4,13 @@ import unittest
 from math import dist
 from pathlib import Path
 
-import bay_story as bay
-import saves
-from bay_story import (AUNT, BAY, BELL, BOX, CARP, EAST, FIRE, GYARADOS, HOLD, HOUSES, LANES, MAST, SITES, TUGS, WEST, WON,
+from stories import bay
+from rooms import saves
+from stories.bay import (AUNT, BAY, BELL, BOX, CARP, EAST, FIRE, GYARADOS, HOLD, HOUSES, LANES, MAST, SITES, TUGS, WEST, WON,
                        FAREWELL, HOME, HOMECOMING, JOINED, INTRO, ASK, DOWN, RAINED, PARTING, off_lane)
-from journey import SPOTS
-from regions import MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, GATES, cell, center, clear, route
-from rooms import Room
+from field.journey import SPOTS
+from world.regions import MAPS, PASSABLE, TILE, TOWN, VILLAGE_PIER, GATES, cell, center, clear, route
+from rooms.room import Room
 
 
 class BayStoryTest(unittest.TestCase):
@@ -272,7 +272,7 @@ class StoryTest(BayStoryTest):
     def test_carp_can_be_reached_from_the_shore_and_the_pier(self):
         """它画在哪儿就在哪儿能互动：岸边和栈桥上都够得着，点它也会自己走过去。"""
         import re
-        x, y = map(float, re.search(r'const WAIT = \[([\d.]+), ([\d.]+)\]', (Path(bay.__file__).parents[1]/'web/bay.js').read_text(encoding='utf-8')).groups())
+        x, y = map(float, re.search(r'const WAIT = \[([\d.]+), ([\d.]+)\]', (Path(bay.__file__).parents[2]/'web/bay.js').read_text(encoding='utf-8')).groups())
         self.assertLess(dist((x*TILE, y*TILE), center(*bay.WAIT_AT)), 6)
         f = self.f
         self.enter()
@@ -700,7 +700,7 @@ class SaveTest(BayStoryTest):
         self.assertIsNotNone(f.nearest(0, GYARADOS))
 
     def test_old_bonded_gyarados_stays_with_its_owner(self):
-        from encounter import member
+        from battle.encounter import member
         f = self.f
         f.add_mon(0, dict(member('magikarp', 7, BAY), form='gyarados', bond=GYARADOS))
         f.seen[0]['caught:'+GYARADOS] = True
@@ -760,7 +760,7 @@ class MapTest(unittest.TestCase):
 class ServedFilesTest(unittest.TestCase):
     """画面要用的模块和动作图都发得出去。"""
     def test_modules_and_animations_are_served(self):
-        import resources
+        from transport import resources
         for path in ('/bay.js', '/bay_art.js'):
             self.assertTrue(Path(resources.FILES[path]).is_file(), path)
         for form in ('gyarados', 'magikarp'):

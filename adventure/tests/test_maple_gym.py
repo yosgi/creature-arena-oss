@@ -8,13 +8,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import saves
-from encounter import member
-from field_data import FAMILY
-from journey import SPOTS, MAPLE_GYM, install_maple
-from regions import REGION_INDEX
-from trials import Trial, TWINS, coop_budget
-from wild import Field, center
+from rooms import saves
+from battle.encounter import member
+from creatures.field_data import FAMILY
+from field.journey import SPOTS, MAPLE_GYM, install_maple
+from world.regions import REGION_INDEX
+from battle.trials import Trial, TWINS, coop_budget
+from field.wild import Field, center
 from test_saves import room, restored
 from test_chapter1_world import cleared_gym_staff
 

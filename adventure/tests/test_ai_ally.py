@@ -1,10 +1,10 @@
 """单人模式：AI 同伴加入野外对战。Run with python3 -m unittest -v test_ai_ally.py."""
 import unittest
 
-from encounter import Encounter, member
-from rooms import Room
-from trials import active_slots
-from wild import HOME, WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
+from battle.encounter import Encounter, member
+from rooms.room import Room
+from battle.trials import active_slots
+from field.wild import HOME, WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, wild_health
 
 
 class Peer:

@@ -58,10 +58,10 @@ for folder in ('data', 'server', 'scripts'):
 copy(root / 'project.godot', game / 'project.godot')
 source = root / 'adventure'
 sys.path.insert(0, str(source / 'server'))
-from resources import FILES
+from transport.resources import FILES
 for path in set(FILES.values()):
     copy(path, game / path.relative_to(root))
-for glob in ('server/*.py', 'data/*.json', 'battle/referee.gd'):
+for glob in ('server/**/*.py', 'data/*.json', 'battle/referee.gd'):
     for path in source.glob(glob):
         copy(path, game / path.relative_to(root))
 for path in (root / 'assets/pokemon').glob('*/AnimData.xml'):

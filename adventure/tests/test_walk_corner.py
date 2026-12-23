@@ -7,9 +7,9 @@ import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from regions import MAPS, PASSABLE, Z, clear
-from session import Adventure
-from wild import round_corner, step_player
+from world.regions import MAPS, PASSABLE, Z, clear
+from rooms.session import Adventure
+from field.wild import round_corner, step_player
 
 LAKE = Z('starfall_lake')
 
@@ -102,7 +102,7 @@ class RoundCorner(unittest.TestCase):
         for i in (0, 1):
             f.act(i, 'dismiss', None)
         f.players[0].update(region=LAKE, pos=self.spot.copy())
-        with patch('wild.step_player', wraps=step_player) as step:
+        with patch('field.wild.step_player', wraps=step_player) as step:
             f.act(0, 'axis', [1, 0])
             f.tick(.075)
             self.assertTrue(step.call_args.args[6])   # slip

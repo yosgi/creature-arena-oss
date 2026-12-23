@@ -5,8 +5,8 @@ from ipaddress import IPv4Interface
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from direct import DirectHost, Seat, data_offer
-from rooms import Room
+from transport.direct import DirectHost, Seat, data_offer
+from rooms.room import Room
 
 
 class Signaling(unittest.TestCase):

@@ -12,7 +12,7 @@ sed -i.bak -e 's/1 个精灵球/1 点能量/g' -e 's/精灵球/能量/g' \
   -e 's/支援球/支援能量/g' -e 's/1球/1 点能量/g' -e 's/2球/2 点能量/g' \
   "$stage/data/i18n/battle.json" "$stage/data/i18n/common.json"
 cp -R assets/{fonts,effects,props,ui,terrain,audio} "$stage/assets/"
-forms=$(cd adventure/server && python3 -c 'from roster import ASSETS; from wild import FORMS; print(*sorted(set(ASSETS).union(FORMS)))')
+forms=$(cd adventure/server && python3 -c 'from creatures.roster import ASSETS; from creatures.field_data import FORMS; print(*sorted(set(ASSETS).union(FORMS)))')
 for mon in $forms; do
   cp -R "assets/pokemon/$mon" "$stage/assets/pokemon/"
 done
@@ -22,6 +22,6 @@ godot --headless --log-file "$out/import.log" --editor --quit --path "$stage" >"
 godot --headless --log-file "$out/export.log" --path "$stage" --export-release "Web (Cloudflare Pages)" "$out/index.html" >"$out/export.txt" 2>&1
 if grep -q "SCRIPT ERROR:" "$out/export.txt" "$out/import.txt"; then grep "SCRIPT ERROR:" "$out"/*.txt; exit 1; fi
 cp adventure/web/battle.html "$out/index.html"
-python3 adventure/server/web_audio.py
+python3 adventure/server/transport/web_audio.py
 gzip -kf "$out/index.wasm" "$out/index.pck" "$out/index.js"
 ls -lh "$out"/*.gz

@@ -9,16 +9,16 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
-import saves
-from chapter1 import fresh_state
-from encounter import member, reward
-from field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
-from journey import GYM_STAFF, SPOTS
-from regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, ZONES, Z, cell, center, clear,
+from rooms import saves
+from stories.chapter1 import fresh_state
+from battle.encounter import member, reward
+from creatures.field_data import (CHAPTER1_POOLS, CHAPTER1_SPECIES, CRUSH_GAP, GATE_CLEARANCE, LINES, POOLS)
+from field.journey import GYM_STAFF, SPOTS
+from world.regions import (GATES, MAPS, NAMES, OUTDOORS, ROOMS, SIGNS, SITES, ZONES, Z, cell, center, clear,
                      near_gate, neighbours, route, sign_landing, zone_grid)
-from rooms import Room
-from skills import BY_ZONE
-from wild import WORLD, Field, calm_spot
+from rooms.room import Room
+from activities.skills import BY_ZONE
+from field.wild import WORLD, Field, calm_spot
 
 WOOD, ORCHARD, TOWNLET = Z('maple_wood'), Z('orchard_slope'), Z('maple_bridge')
 TENT, GYM = Z('room.homing_tent'), Z('room.maple_gym')
@@ -27,13 +27,13 @@ NEW = (WOOD, ORCHARD, TOWNLET)
 
 def setUpModule():
     """这些地方现在拦着「前面还在修路」；测试里先把路打开。"""
-    from wild import Field
+    from field.wild import Field
     Field.roadworks = frozenset()
 
 
 def tearDownModule():
-    from regions import ROADWORKS
-    from wild import Field
+    from world.regions import ROADWORKS
+    from field.wild import Field
     Field.roadworks = ROADWORKS
 
 

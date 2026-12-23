@@ -2,12 +2,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import saves
-from journey import SPOTS
-from ranch_story import (CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT, PAID, RANCH,
+from rooms import saves
+from field.journey import SPOTS
+from stories.ranch import (CALL, CHOICE, EVIDENCE, FRAUD, HERDER, HERDER_BESIDE, HERDER_LOOK, HERDER_OUTSIDE, HUT, PAID, RANCH,
                          RETURN, RUN_PATH, RUN_TIME, SHEEP, SHEEP_HOME)
-from regions import MAPS, Z, center
-from rooms import Room
+from world.regions import MAPS, Z, center
+from rooms.room import Room
 
 
 class RanchStoryTest(unittest.TestCase):

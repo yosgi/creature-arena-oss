@@ -8,11 +8,11 @@ import unittest
 from random import Random
 from unittest.mock import patch
 
-import fishing
-from fishing import Reel, outcome, schedule, tap_ok, KEYS
-from life import PIERS
-from regions import center, cell
-from wild import Field, HOOK_STAY
+from activities import fishing
+from activities.fishing import Reel, outcome, schedule, tap_ok, KEYS
+from activities.life import PIERS
+from world.regions import center, cell
+from field.wild import Field, HOOK_STAY
 
 
 
@@ -356,7 +356,7 @@ class FishingField(unittest.TestCase):
     def test_hooked_lands_away_from_battle_cells(self):
         # 钓上岸的伙伴不落在对战地点旁边一格以内（spacing.battle_cells）：假装玩家左边那格是对战地点。
         from unittest.mock import patch
-        import wild
+        from field import wild
         cx, cy = cell(self.f.players[0]['pos'])
         with patch.object(wild, 'battle_cells', lambda z: frozenset({(cx-1, cy)})):
             m = self.land_creature()
@@ -427,8 +427,8 @@ class FishingField(unittest.TestCase):
         self.assertIsNone(self.f.view(0)['haul'])
 
     def test_save_round_trip_keeps_hooked(self):
-        import saves
-        from rooms import Room
+        from rooms import saves
+        from rooms.room import Room
         import tempfile, pathlib
         m = self.land_creature()
         with tempfile.TemporaryDirectory() as d:
@@ -444,7 +444,7 @@ class FishingField(unittest.TestCase):
 
     def test_release_waits_for_the_line(self):
         # 评审 E6：钓线还在（等咬钩、拉线中）时放生被拒绝，提示「先收线」，线和香饵都还在；收了线才能放。
-        from encounter import member
+        from battle.encounter import member
         for n in range(3):
             self.f.add_mon(0, member('pichu', 3, 9))
         extra = len(self.f.books[0]) - 1
@@ -466,8 +466,9 @@ class FishingField(unittest.TestCase):
 
     def test_restart_refunds_the_bait_of_a_dropped_line(self):
         # 评审 E5：线不存档。重启 / 读档时还在水里的线（等咬钩、拉线中）用掉的香饵要退回来；没带香饵的线不退。
-        import saves, tempfile, pathlib
-        from rooms import Room
+        import tempfile, pathlib
+        from rooms import saves
+        from rooms.room import Room
         self.life.bags[0]['bait'] = 3
         self.life.cast(self.f, 0, self.z, self.x, self.y)
         self.assertTrue(self.life.lines[0]['bait'])
@@ -490,7 +491,7 @@ class FishingField(unittest.TestCase):
             self.assertEqual([None, None], life.lines)
             self.assertEqual([3, 1], [b['bait'] for b in life.bags])
             # 上限：背包已满时不超过上限；不带香饵的线不退。
-            from life import ITEMS
+            from activities.life import ITEMS
             self.f.stop(0)
             self.f.stop(1)
             self.life.bags[0].update(bait=ITEMS['bait'][1], autoBait=True)
@@ -502,8 +503,9 @@ class FishingField(unittest.TestCase):
 
     def test_restore_drops_hooked_with_a_bad_owner(self):
         # 评审 E1：存档里钓上岸的伙伴 owner 缺失或不是 0 / 1，读档时整只丢掉；视图和 tick 都不抛错。
-        import saves, gzip, json, tempfile, pathlib
-        from rooms import Room
+        import gzip, json, tempfile, pathlib
+        from rooms import saves
+        from rooms.room import Room
         m = self.land_creature()
         with tempfile.TemporaryDirectory() as d:
             r = Room()
@@ -538,7 +540,7 @@ class RoomFaultIsolation(unittest.IsolatedAsyncioTestCase):
         # 评审 E1：rooms.loop 里一个房间 tick 抛错：记日志、关掉这个房间（断开连接、不存档），别的房间照常跑。
         import asyncio, tempfile
         from collections import Counter
-        from rooms import join, loop
+        from rooms.room import join, loop
         from test_growth import Peer
         with tempfile.TemporaryDirectory() as d, patch.dict('os.environ', PROLOGUE_DATA=d):
             app = dict(rooms={}, creates=Counter(), lan=None, direct=None)

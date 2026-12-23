@@ -15,13 +15,13 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-import journey
-from journey import SPOTS, TRAILS, ROAD_AWAKE, STORM_SPOT
-from life import PEOPLE, STROLLS, PIERS, PASSAGES, GOODS, Resident
-from regions import ROOMS, GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
-from skills import BY_ZONE
-import spacing
-from spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
+from field import journey
+from field.journey import SPOTS, TRAILS, ROAD_AWAKE, STORM_SPOT
+from activities.life import PEOPLE, STROLLS, PIERS, PASSAGES, GOODS, Resident
+from world.regions import ROOMS, GATES, SIGNS, MAPS, OUTDOORS, REGION_IDS, STORM_ZONES, Z, center, cell, clear, neighbours
+from activities.skills import BY_ZONE
+from field import spacing
+from field.spacing import battle_cells, no_rest, rest_spot, stroll_route, REST
 
 # 只有这间屋子允许非对战的剧情点彼此靠近（屋子太小）。对战地点在这里照样要守规矩。
 CRAMPED = set()
@@ -213,7 +213,7 @@ class Walkable(unittest.TestCase):
                 if z not in reach:
                     reach[z] = reachable(z)
                 if name in ('lake_island','suicune'):
-                    from regions import LAKE_ISLAND, route
+                    from world.regions import LAKE_ISLAND, route
                     self.assertNotIn(q,reach[z])
                     self.assertTrue(route(center(*LAKE_ISLAND),center(*q),z,True))
                 else:

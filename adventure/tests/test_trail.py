@@ -1,10 +1,10 @@
 """Hidden elites are tracked across three marks and a stake-out before they can be challenged."""
 import unittest
 from math import dist
-from wild import Field, SPOTS, center, route
-from journey import TRAILS, TRAIL_STAY
-from regions import Z
-import saves
+from field.wild import Field, SPOTS, center, route
+from field.journey import TRAILS, TRAIL_STAY
+from world.regions import Z
+from rooms import saves
 
 
 def game(solo=False):
@@ -148,7 +148,7 @@ class Trail(unittest.TestCase):
             for i in (0,1):
                 self.assertIsNone(back.nearest(i,key))
             self.assertEqual(key,back.books[0][-1]['bond'])
-            from life import HOUR
+            from activities.life import HOUR
             back.life.offset += 6*24*HOUR
             self.assertTrue(back.elite_captured_this_week(key))
             back.life.offset += 24*HOUR
@@ -207,7 +207,7 @@ class Trail(unittest.TestCase):
         self.assertEqual([2, 2], [f.trail_stage(i, 'elite9') for i in (0, 1)])
 
     def test_hidden_elite_sends_no_battle_data(self):
-        import wild
+        from field import wild
         self.assertNotIn('form', wild.WORLD['spots']['elite9'])
         self.stand('elite9')
         s = self.spot('elite9')
@@ -280,8 +280,8 @@ class Lamplight(unittest.TestCase):
 
 class DuelDropout(unittest.TestCase):
     def test_online_rival_can_leave_a_paused_duel(self):
-        from rooms import Room
-        from trials import Trial
+        from rooms.room import Room
+        from battle.trials import Trial
         r = Room()
         g = r.game
         for i in (0, 1):
@@ -304,9 +304,9 @@ class DuelDropout(unittest.TestCase):
 
 class Sprites(unittest.TestCase):
     def test_every_open_world_form_has_a_wild_sprite(self):
-        from resources import sprites
-        from roster import PARTNERS
-        from wild import WORLD
+        from transport.resources import sprites
+        from creatures.roster import PARTNERS
+        from field.wild import WORLD
         partners = {p['id'] for p in PARTNERS}
         missing = [k for k in WORLD['forms'] if k not in partners and 'wild_'+k+'Idle' not in sprites]
         self.assertEqual([], missing)

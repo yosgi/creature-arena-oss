@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import rooms
-import saves
-from rooms import Room
-from wild import Field, walk_speed, WALK, SNEAK_SPEED, HOME, TOWN, GATES, OUTDOOR_COMPANION_GAP, center
+from rooms import room as rooms
+from rooms import saves
+from rooms.room import Room
+from field.wild import Field, walk_speed, WALK, SNEAK_SPEED, HOME, TOWN, GATES, OUTDOOR_COMPANION_GAP, center
 
 
 def field_room(folder):
@@ -171,7 +171,7 @@ class ImmediateSave(unittest.TestCase):
         self.assertEqual(r.save_tick, self.ticks+2)
 
     def test_catch_triggers_save(self):
-        from encounter import member
+        from battle.encounter import member
         self.t += 2
         self.f.books[0].append(member('pichu', 3, TOWN))
         self.assertTrue(self.r.autosave())

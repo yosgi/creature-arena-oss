@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import saves
-from regions import REGION_IDS, TOWN, HOME, OUTDOORS, ROOMS, ROOM_POS, Z, center, clear
-from rooms import Room
-from wild import center
-from encounter import member
+from rooms import saves
+from world.regions import REGION_IDS, TOWN, HOME, OUTDOORS, ROOMS, ROOM_POS, Z, center, clear
+from rooms.room import Room
+from field.wild import center
+from battle.encounter import member
 
 FIXTURE = Path(__file__).resolve().parent/'fixtures'/'save_v1_sample.json'
 
@@ -252,7 +252,7 @@ class Migration(unittest.TestCase):
 class NewZonesGetWild(unittest.TestCase):
     def test_zone_missing_from_the_save_is_filled_on_visit(self):
         """A newly added zone is populated on its first visit; other populations are unchanged."""
-        import wild
+        from field import wild
         z = Z('fog_harbor')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -279,7 +279,7 @@ class NewZonesGetWild(unittest.TestCase):
 
     def test_refill_drops_stale_respawns_and_never_reuses_ids(self):
         """补满的区域丢掉存档里指向它的待补位（不然会超员）；存档的 serial 偏小也不会覆盖旧个体。"""
-        import wild
+        from field import wild
         z = Z('fog_harbor')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -304,8 +304,8 @@ class NewZonesGetWild(unittest.TestCase):
 
 
     def test_empty_map_stays_empty_until_next_day_after_reload(self):
-        from life import HOUR
-        from wild import POPULATION
+        from activities.life import HOUR
+        from field.wild import POPULATION
         z = Z('ranch')
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
@@ -386,7 +386,7 @@ class BeforeTheNewStory(unittest.TestCase):
             self.assertEqual(raw, backup.read_bytes(), '下次读档补上')
 
     def test_the_badger_from_the_removed_hollow_keeps_its_bond(self):
-        from encounter import member
+        from battle.encounter import member
         with tempfile.TemporaryDirectory() as folder:
             r = room(folder)
             f = r.game.field

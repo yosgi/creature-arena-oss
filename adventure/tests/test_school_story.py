@@ -3,13 +3,13 @@ import json
 import tempfile
 import unittest
 
-import school_story as school
-from journey import SPOTS, TRACKS
-from regions import GATES, OUTDOORS, Z, center, route
-from school_story import (AREA, BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND, FRAMES,
+from stories import school
+from field.journey import SPOTS, TRACKS
+from world.regions import GATES, OUTDOORS, Z, center, route
+from stories.school import (AREA, BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND, FRAMES,
                           FRAME_X, GHOST, HAUNT, HOME_TALK, KEEPER, LAST_DOOR, LIGHT, PHOTO, PLAYED, SCHOOL, SHUT, SPOT_KEYS, START, STAY,
                           STOLEN_TALK, SWING, TOGETHER, TREE, WHERE, WINDOWS)
-from session import Adventure
+from rooms.session import Adventure
 from test_saves import restored, room
 
 ELSEWHERE = Z('windmill_meadow')
@@ -502,7 +502,7 @@ class Saves(Helpers):
         self.assertTrue(f.school_visible(KEEPER))
 
     def test_old_save_with_the_ghost_caught(self):
-        from encounter import member
+        from battle.encounter import member
         def caught(f):
             f.books[1].append(dict(member('gastly', 6, FOREST), form='gengar', bond=GHOST))
             f.seen[1]['caught:'+GHOST] = True
@@ -516,7 +516,7 @@ class Saves(Helpers):
         self.assertEqual(f.school_stage(), 'quiet')
 
     def test_position_inside_the_new_building_is_moved(self):
-        from regions import clear
+        from world.regions import clear
         f = self.reload(lambda f: f.players[0].update(region=FOREST, pos=center(32, 15)))
         self.assertTrue(clear(f.players[0]['pos'], FOREST))
 

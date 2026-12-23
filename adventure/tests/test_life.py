@@ -1,12 +1,12 @@
 import unittest
-from gym_plans import PLANS
-from gyms import OPEN
-from fishing import TABLE as FISHING
+from world.gym_plans import PLANS
+from activities.gyms import OPEN
+from activities.fishing import TABLE as FISHING
 
-from life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
-from regions import FURNITURE, OUTDOORS, HOME, MAPS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center, clear, route
-from wild import Field
-from journey import GYM_STAFF
+from activities.life import PEOPLE, GOODS, PASSAGES, PIERS, HOUR
+from world.regions import FURNITURE, OUTDOORS, HOME, MAPS, REGION_IDS, REGION_INDEX, ROOM_POS, UPSTAIRS, center, clear, route
+from field.wild import Field
+from field.journey import GYM_STAFF
 
 
 class TownTest(unittest.TestCase):

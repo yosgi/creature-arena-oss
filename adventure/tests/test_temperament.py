@@ -4,9 +4,9 @@ import unittest
 from collections import Counter
 from random import Random
 
-import field_data
-from field_data import POOLS, SKITTISH, CURIOUS
-from temperament import (TEMPER, EMOTE_CODES, KINDS, CRUSH_GAP, TELEGRAPH, CHARGE_MAX,
+from creatures import field_data
+from creatures.field_data import POOLS, SKITTISH, CURIOUS
+from creatures.temperament import (TEMPER, EMOTE_CODES, KINDS, CRUSH_GAP, TELEGRAPH, CHARGE_MAX,
                          ENGAGE_RANGE, Action, Ctx, decide, temper)
 
 ALL = set().union(*POOLS) | {'scyther'}

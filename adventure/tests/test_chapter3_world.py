@@ -9,17 +9,17 @@ import math
 from pathlib import Path
 from unittest.mock import patch
 
-import chapter3
-import journey
-import saves
-from chapter3 import CHOICES, GOALS, GYMS, STORY, fresh_state
-from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center, clear,
+from stories import chapter3
+from field import journey
+from rooms import saves
+from stories.chapter3 import CHOICES, GOALS, GYMS, STORY, fresh_state
+from world.regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center, clear,
                      route, zone_grid)
-from rooms import Room
-from skills import BY_ZONE
+from rooms.room import Room
+from activities.skills import BY_ZONE
 from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, gate, worst
-from trials import Trial
-from wild import WORLD
+from battle.trials import Trial
+from field.wild import WORLD
 
 ROOT = Path(__file__).resolve().parents[2]
 ZONE_IDS = ('deepwood', 'elder_heart', 'wind_stones', 'sand_halls')

@@ -4,7 +4,7 @@ from ipaddress import IPv4Interface
 from unittest.mock import patch
 
 from aiohttp.test_utils import TestClient, TestServer
-from lan import LocalNetwork
+from transport.lan import LocalNetwork
 from server import make_app
 
 
@@ -47,7 +47,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         seat = await host.receive_json(timeout=2)
         code = seat['code']
         path = '/invite/' + code + '.png'
-        with patch('lan.invitation_png', return_value=b'QR') as generate:
+        with patch('transport.lan.invitation_png', return_value=b'QR') as generate:
             qr = await self.local.get(path)
             self.assertEqual(qr.status, 200)
             self.assertEqual(qr.headers['Cache-Control'], 'no-store')

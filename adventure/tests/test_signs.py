@@ -4,13 +4,13 @@ import unittest
 import gzip
 from pathlib import Path
 
-from wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
-from journey import SPOTS
-from regions import SIGNS, NAMES, ZONES, sign_landing, next_gate, Z
-from signs import sign_center, migrate_signs, GOALS
-from encounter import member
-from rooms import Room
-import saves
+from field.wild import Field, WORLD, TOWN, OUTDOORS, GATES, MAPS, center, clear, route, HOME
+from field.journey import SPOTS
+from world.regions import SIGNS, NAMES, ZONES, sign_landing, next_gate, Z
+from field.signs import sign_center, migrate_signs, GOALS
+from battle.encounter import member
+from rooms.room import Room
+from rooms import saves
 
 
 class SignTest(unittest.TestCase):

@@ -3,13 +3,13 @@ import json
 import os
 import subprocess
 import unittest
-from growth import requirements
+from creatures.growth import requirements
 from unittest.mock import patch
 
-from bridge import PROJECT
-from encounter import member, reward
-from rooms import Room
-from wild import LINES, FAMILY, START_STAGE, FORMS, HOME
+from battle.bridge import PROJECT
+from battle.encounter import member, reward
+from rooms.room import Room
+from field.wild import LINES, FAMILY, START_STAGE, FORMS, HOME
 
 
 class Encounters(unittest.IsolatedAsyncioTestCase):

@@ -2,7 +2,7 @@
 import unittest
 from types import SimpleNamespace
 
-from rooms import Room
+from rooms.room import Room
 
 
 class SingleTrainer(unittest.TestCase):
@@ -39,7 +39,7 @@ class SingleTrainer(unittest.TestCase):
         self.assertFalse(self.room.can_start_solo())
 
     def test_solo_starter_enters_tide_town(self):
-        from regions import TOWN
+        from world.regions import TOWN
 
         self.send('solo', self.profile)
         self.send('ok', [0])

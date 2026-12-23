@@ -4,15 +4,15 @@ import unittest
 from collections import deque
 from pathlib import Path
 
-import saves
-from encounter import member
-from journey import SPOTS, TRAILS
-from life import PEOPLE, PIERS, PASSAGES
-from regions import Z, GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, neighbours, route
-from rooms import Room
-from skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
-from wild import Field
-from valley_story import VALLEY
+from rooms import saves
+from battle.encounter import member
+from field.journey import SPOTS, TRAILS
+from activities.life import PEOPLE, PIERS, PASSAGES
+from world.regions import Z, GATES, MAPS, OUTDOORS, SITES, HOME, center, cell, clear, neighbours, route
+from rooms.room import Room
+from activities.skills import BY_ZONE, DAY, OBSTACLES, REACH, SKILLS, able, qualified
+from field.wild import Field
+from stories.valley import VALLEY
 
 
 def everything(z):
@@ -106,7 +106,7 @@ class Layout(unittest.TestCase):
             now = reach(z, walls)
             for name, q in needed(z).items():
                 if z == Z('starfall_lake') and name in ('spot lake_island','spot suicune'):
-                    from regions import LAKE_ISLAND
+                    from world.regions import LAKE_ISLAND
                     self.assertNotIn(q,base)
                     self.assertIn(q,reach(z,walls,LAKE_ISLAND))
                     continue
@@ -564,8 +564,8 @@ if __name__ == '__main__':
 class SignsAndObstacles(unittest.TestCase):
     def test_no_obstacle_near_a_signpost(self):
         # 路牌和场景技能分两条分支做：障碍（含石头推开后的位置）不能压在路牌周围 2 格内。
-        from regions import SIGNS
-        from skills import BY_ZONE
+        from world.regions import SIGNS
+        from activities.skills import BY_ZONE
         for z,x,y,_ in SIGNS:
             for o in BY_ZONE[z]:
                 cells=[(o['x'],o['y'])]+([tuple(o['to'])] if o.get('to') else [])

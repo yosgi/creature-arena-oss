@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from resources import FILES
+from transport.resources import FILES
 
 WEB = Path(__file__).resolve().parents[1] / 'web'
 
@@ -41,7 +41,7 @@ class Pure(unittest.TestCase):
         self.assertEqual(got, [3000, 3000, 2000, 12000, 600])
 
     def test_scenery_follows_every_region(self):
-        from wild import WORLD
+        from field.wild import WORLD
         looks = WORLD['looks']
         kinds = node('return [m.sceneryFor(),m.sceneryFor({},true),m.sceneryFor({frost:1}),m.sceneryFor({crystal:1}),m.sceneryFor({detail:"shells"}),'
                      f'...Object.values({json.dumps(looks)}).map(x=>m.sceneryFor(x))]')
@@ -84,7 +84,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_ending_plays_in_full_for_every_countdown(self):
         # 野外 1.5 秒、共同挑战 2 秒、默认 3 秒：收尾都要放完（不会中途一帧跳到合死），揭幕也赶在开战前放完。
-        encounter = (WEB.parent / 'server/encounter.py').read_text()
+        encounter = (WEB.parent / 'server/battle/encounter.py').read_text()
         wild = float(re.search(r"count'?\]?\s*=\s*([\d.]+)", encounter)[1])
         self.assertEqual(wild, 1.5)
         times = node('return m.TIMES')
@@ -123,9 +123,9 @@ class Lifecycle(unittest.TestCase):
 
 class DuelOpponent(unittest.TestCase):
     def test_each_side_faces_the_other_lead(self):
-        from journey import DUELS
-        from trials import Trial
-        from wild import Field
+        from field.journey import DUELS
+        from battle.trials import Trial
+        from field.wild import Field
         for host in (0, 1):
             field = Field([dict(partner=0), dict(partner=1)], False, seed=1)
             trial = Trial(field, host, DUELS['duel'], True)

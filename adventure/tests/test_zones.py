@@ -4,12 +4,12 @@ import json
 import unittest
 from pathlib import Path
 
-import regions
-import saves
-from regions import (ZONES, ROOM_TABLE, REGION_IDS, REGION_INDEX, OUTDOORS, ROOMS, TOWN, STORM_ZONES,
+from world import regions
+from rooms import saves
+from world.regions import (ZONES, ROOM_TABLE, REGION_IDS, REGION_INDEX, OUTDOORS, ROOMS, TOWN, STORM_ZONES,
                      MAPS, GATES, SIGNS, UPSTAIRS, region_id, region_index)
-from journey import LAMP_ROOMS, LAMP_KEY, SPOTS, TRACKS
-from life import PEOPLE, GOODS, PIERS
+from field.journey import LAMP_ROOMS, LAMP_KEY, SPOTS, TRACKS
+from activities.life import PEOPLE, GOODS, PIERS
 
 HERE = Path(__file__).resolve().parents[1] / 'server'
 EXTRA = "dict(id='test_extra', name='测试野外', seed=12, density=2.4, wild=(6,10), sign=(32,21))"
@@ -17,7 +17,7 @@ EXTRA = "dict(id='test_extra', name='测试野外', seed=12, density=2.4, wild=(
 
 def extended():
     """把 regions.py 原样再执行一遍，只在野外表末尾追加一片测试用的野外。"""
-    source = (HERE/'regions.py').read_text(encoding='utf-8')
+    source = (HERE / 'world/regions.py').read_text(encoding='utf-8')
     anchor = "NAMES = [a['name'] for a in ZONES]"
     assert source.count(anchor) == 1
     source = source.replace(anchor, 'ZONES.append(%s)\n%s' % (EXTRA, anchor))

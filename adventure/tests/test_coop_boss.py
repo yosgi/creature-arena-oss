@@ -15,11 +15,11 @@ import os
 import subprocess
 import unittest
 
-from bridge import PROJECT
-from encounter import member
-from journey import SPOTS
-from trials import Trial, POWER, COOP_HEALTH, COOP_STRENGTH, COOP_TUNING, TWINS, coop_budget
-from wild import Field, LINES, center
+from battle.bridge import PROJECT
+from battle.encounter import member
+from field.journey import SPOTS
+from battle.trials import Trial, POWER, COOP_HEALTH, COOP_STRENGTH, COOP_TUNING, TWINS, coop_budget
+from field.wild import Field, LINES, center
 
 
 def game(solo=False):

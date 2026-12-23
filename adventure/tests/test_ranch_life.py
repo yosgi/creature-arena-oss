@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import saves
-from life import HOUR
-from journey import SPOTS
-from ranch_life import (BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER, LOOKS, RANCH,
+from rooms import saves
+from activities.life import HOUR
+from field.journey import SPOTS
+from stories.ranch_life import (BLANKET, BOARD, COUNTED, DAIRYMAID, DOG, DOG_HOME, EWE, HEARD, KITE, KITE_KID, LETTER, LOOKS, RANCH,
                         REPLY, ROPE, SCENERY, SHEPHERD, STORY, WEAVER, WOOL)
-from regions import MAPS, center, clear
-from rooms import Room
+from world.regions import MAPS, center, clear
+from rooms.room import Room
 
 
 class RanchLifeTests(unittest.TestCase):

@@ -12,18 +12,18 @@ from collections import deque
 from pathlib import Path
 from unittest.mock import patch
 
-import chapter5
-import journey
-import saves
-from chapter5 import A_CLUES, B_CLUES, BOSS, CLUES, GOALS, GYM, LEGEND, STORY, fresh_state
-from regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, REGION_INDEX, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center,
+from stories import chapter5
+from field import journey
+from rooms import saves
+from stories.chapter5 import A_CLUES, B_CLUES, BOSS, CLUES, GOALS, GYM, LEGEND, STORY, fresh_state
+from world.regions import (FURNITURE, GATES, MAPS, NAMES, OUTDOORS, REGION_INDEX, ROOM_TABLE, ROOMS, SITES, ZONES, Z, center,
                      clear, route, zone_grid)
-from rooms import Room
-from skills import BY_ZONE
+from rooms.room import Room
+from activities.skills import BY_ZONE
 from test_chapter1_world import setUpModule, tearDownModule, Helpers, cleared_gym_staff, field, worst
-from trials import Trial
-from field_data import CHAPTER5_ORIGINAL
-from wild import WORLD
+from battle.trials import Trial
+from creatures.field_data import CHAPTER5_ORIGINAL
+from field.wild import WORLD
 
 ROOT = Path(__file__).resolve().parents[2]
 ZONE_IDS = ('thunder_gorge', 'cliff_wind', 'lab_yard')
@@ -189,7 +189,7 @@ class Routes(unittest.TestCase):
     def test_obstacle_ids_leave_room_for_chapter_four(self):
         """障碍 id 按章节分段：第四章 37–39，第五章 40–42（存档按 id 记，不能复用）。
         第四章已合并，id 正好连续 0–42。"""
-        from skills import BY_ID, OBSTACLES
+        from activities.skills import BY_ID, OBSTACLES
         mine = sorted(o['id'] for z in NEW for o in BY_ZONE[z])
         self.assertEqual([40, 41, 42], mine)
         ids = [o['id'] for o in OBSTACLES]
@@ -201,7 +201,7 @@ class Gym(Helpers, unittest.TestCase):
     def test_badge_seven_and_levels(self):
         """峡谷道馆按第 7 枚徽章设计：带着前面 6 座道馆（含第四章的雾港道馆）的徽章来，赢了正好 7 枚；
         等级上限表里第 7 枚对应的上限要够得着首发等级。"""
-        from growth import level_cap
+        from creatures.growth import level_cap
         s = journey.SPOTS[GYM]
         self.assertEqual(('峡谷徽章', 22, 'electric'), (s['badge'], s['level'], s['terrain']))
         self.assertIn(s['bench_level'], (20, 21))
@@ -230,7 +230,7 @@ class Gym(Helpers, unittest.TestCase):
     def test_early_arrival_is_hard_but_works(self):
         """零徽章也能挑战（等级上限 10 对 Lv22），不报错。第五章所有对手的等级都在 1.48 封顶以下：
         这里按未封顶的公式算，等级调高到封顶以上时这条会失败（不靠 stat_multiplier 自己的封顶）。"""
-        from growth import GROWTH, stat_multiplier
+        from creatures.growth import GROWTH, stat_multiplier
         f = field()
         self.assertEqual(10, f.level_cap(0))
         cleared_gym_staff(f,GYM)
@@ -392,7 +392,7 @@ class Aftermath(Helpers, unittest.TestCase):
 
 
 def fresh_state_ch1_shelter():
-    import chapter1
+    from stories import chapter1
     return chapter1.fresh_state()['eggs']['shelter']['state']
 
 
@@ -602,7 +602,7 @@ class Legend(unittest.TestCase):
         self.assertNotEqual('雷雨', f.sky)
         self.assertTrue(f.ch5_legend_ready())
         # 下一轮天气循环里同样按天气算。
-        from journey import SKY_SPAN
+        from field.journey import SKY_SPAN
         f.now = t + sum(SKY_SPAN) + 10
         self.assertTrue(f.ch5_legend_ready())
 
@@ -872,7 +872,7 @@ class Text(unittest.TestCase):
             out.append((ROOT / f'data/identity/{key}.json').read_text())
         # journey.py 里写在代码中间的第五章字符串（提到第五章、rival3 或第五章地点的那些行）。
         marks = ('ch5', 'chapter5', 'rival3', *CH5_KEYS)
-        for line in (Path(__file__).parents[1] / 'server/journey.py').read_text().splitlines():
+        for line in (Path(__file__).parents[1] / 'server/field/journey.py').read_text().splitlines():
             if any(m in line for m in marks):
                 out.append(line)
         # 客户端：网页里的全部脚本（第五章的门面、配乐、画法都在这里）。

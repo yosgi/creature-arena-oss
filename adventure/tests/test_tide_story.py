@@ -2,12 +2,12 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import saves
-from rooms import Room
+from rooms import saves
+from rooms.room import Room
 
-from regions import TOWN, Z, center, GATES, clear, OUTDOORS, ROOMS
-from journey import SPOTS
-from session import Adventure
+from world.regions import TOWN, Z, center, GATES, clear, OUTDOORS, ROOMS
+from field.journey import SPOTS
+from rooms.session import Adventure
 
 
 class TideStoryTest(unittest.TestCase):
@@ -315,7 +315,7 @@ class TideStoryTest(unittest.TestCase):
 
     # ---- 电龙的招呼和摸摸头 ----
     def walk(self, i, away=0, region=TOWN):
-        from journey import SPOTS
+        from field.journey import SPOTS
         s=SPOTS['lamplight']
         x,y=center(s['x'],s['y'])
         self.game.field.players[i].update(region=region,pos=[x+away,y])
@@ -439,7 +439,7 @@ class TideStoryTest(unittest.TestCase):
         self.look(0,'road')
         self.resolve(0,'help')
         self.assertEqual(f.flags['road_method'],'flute')
-        from journey import ROAD_WALK_TIME, ROAD_AWAKE
+        from field.journey import ROAD_WALK_TIME, ROAD_AWAKE
         self.assertFalse(f.open_track('road'))
         self.assertFalse(clear(center(gate['x'],gate['y']),meadow,f.walls(1,meadow)))
         # Both seats see the same intermediate walk coordinates and hidden exit.
@@ -487,15 +487,15 @@ class TideStoryTest(unittest.TestCase):
         self.assertFalse(f.open_track('road'))
         f.close_result(0)
         self.assertIsNone(f.panel[0])
-        from journey import ROAD_WALK_TIME
+        from field.journey import ROAD_WALK_TIME
         f.now+=ROAD_WALK_TIME+.01
         f.tick_road_move()
         self.assertEqual(f.actions(0)['id'],'meadow_result')
         self.assertTrue(f.open_track('road'))
 
     def test_story_regions_and_gates_are_shared_and_progressively_revealed(self):
-        from regions import GATES, Z, TOWN
-        from ranch_story import FRAUD
+        from world.regions import GATES, Z, TOWN
+        from stories.ranch import FRAUD
         game = Adventure()
         game.open_picker()
         game.choose(0,[0])

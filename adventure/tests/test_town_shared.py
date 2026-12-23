@@ -6,8 +6,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
-import town_games
-from resources import FILES
+from activities import town_games
+from transport.resources import FILES
 
 WEB = Path(__file__).parents[1]/'web'
 

@@ -4,15 +4,15 @@ from collections import Counter
 from urllib.parse import urlsplit
 
 from aiohttp import web, WSMsgType
-import lan
-from direct import DirectHost
-from rooms import join, leave, loop
-import bridge
-from resources import FILES, sprites
-from build_id import server_build
-from roster import PARTNERS
-from wild import WORLD
-from regions import MAPS
+from transport import lan
+from transport.direct import DirectHost
+from rooms.room import join, leave, loop
+from battle import bridge
+from transport.resources import FILES, sprites
+from transport.build_id import server_build
+from creatures.roster import PARTNERS
+from field.wild import WORLD
+from world.regions import MAPS
 
 async def run(app):
     if app['direct']:await app['direct'].start()

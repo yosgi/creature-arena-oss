@@ -5,7 +5,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from resources import FILES
+from transport.resources import FILES
 
 WEB = Path(__file__).parents[1] / 'web'
 

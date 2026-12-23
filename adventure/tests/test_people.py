@@ -2,13 +2,13 @@
 import types
 import unittest
 
-import people
+from stories import people
 import test_tide_story
-from lake_story import NET
-from ranch_story import CHOICE, FRAUD
-from resources import WORLD
-from regions import OUTDOORS, Z
-from wild import FORMS
+from stories.lake import NET
+from stories.ranch import CHOICE, FRAUD
+from transport.resources import WORLD
+from world.regions import OUTDOORS, Z
+from field.wild import FORMS
 
 
 class PeopleTests(unittest.TestCase):

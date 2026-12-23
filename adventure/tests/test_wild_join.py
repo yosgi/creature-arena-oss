@@ -1,9 +1,9 @@
 """Live support joins the original referee without recreating the encounter."""
 import unittest
 
-from encounter import member
-from regions import HOME
-from wild import Field
+from battle.encounter import member
+from world.regions import HOME
+from field.wild import Field
 
 
 class WildJoin(unittest.IsolatedAsyncioTestCase):

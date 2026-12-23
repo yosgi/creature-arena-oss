@@ -4,16 +4,16 @@ import unittest
 from random import Random
 from collections import Counter
 from unittest.mock import patch
-from rooms import Room,join,leave
+from rooms.room import Room,join,leave
 from test_growth import Peer
-from wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
-from encounter import member
-from journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START,STEPS
-from trials import difficulty
-from regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
-from field_data import CATALOG,FORM_STATS
-import journey
-import saves
+from field.wild import Field,SPOTS,FORMS,center,route,clear,HOME,LINES,OUTDOORS
+from battle.encounter import member
+from field.journey import DUEL,GYM_STAFF,SKY_SPAN,SKY_START,STEPS
+from battle.trials import difficulty
+from world.regions import GATES, GYM_ROOMS, LAKE_ISLAND, cell, region_id,STORM_ZONES, Z
+from creatures.field_data import CATALOG,FORM_STATS
+from field import journey
+from rooms import saves
 
 def game(solo=False):
     return Field([dict(partner=0),dict(partner=1)],solo,seed=1)
@@ -320,7 +320,7 @@ class Journey(unittest.TestCase):
 
     def test_every_other_rain_is_a_shower(self):
         """小雨隔一轮才下一次，再下一次是阵雨；别的天气不变。雨天加起来不到两成。"""
-        from journey import RAIN_TURN, SKY, SKY_SPAN, SKY_START, weather_at
+        from field.journey import RAIN_TURN, SKY, SKY_SPAN, SKY_START, weather_at
         f = self.f
         skies = []
         for cycle in range(4):
@@ -550,7 +550,7 @@ class JustTalking(unittest.TestCase):
 class Godot(unittest.IsolatedAsyncioTestCase):
     async def test_real_wild_battle_applies_health_step(self):
         import math
-        from growth import stat_multiplier
+        from creatures.growth import stat_multiplier
         f=game()
         f.add_mon(0,member('pichu',3,9))
         f.add_mon(0,member('sentret',3,9))

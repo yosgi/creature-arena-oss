@@ -5,11 +5,11 @@ from pathlib import Path
 import shutil
 import sys
 
-from resources import FILES, sprites, BUNDLE
-from build_id import client_build
-from roster import PARTNERS
-from wild import WORLD
-from regions import MAPS
+from transport.resources import FILES, sprites, BUNDLE
+from transport.build_id import client_build
+from creatures.roster import PARTNERS
+from field.wild import WORLD
+from world.regions import MAPS
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/cloudflare'))
 from stream_parts import package_assets

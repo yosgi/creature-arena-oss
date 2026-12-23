@@ -6,9 +6,9 @@ import os
 import sys
 import traceback
 
-from rooms import join, leave, loop
-from build_id import server_build
-from resources import FILES
+from rooms.room import join, leave, loop
+from transport.build_id import server_build
+from transport.resources import FILES
 
 
 def emit(peer, kind, payload):

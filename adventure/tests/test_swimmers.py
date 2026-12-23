@@ -2,12 +2,13 @@ import json, math, unittest
 from collections import Counter
 from random import Random
 
-import fishing, swimmers
-from field_data import FORMS, FAMILY, LINES, partner_rarity
-from fishing import outcome
-from regions import MAPS, Z
-from resources import FILES
-from wild import WORLD
+from activities import fishing
+from world import swimmers
+from creatures.field_data import FORMS, FAMILY, LINES, partner_rarity
+from activities.fishing import outcome
+from world.regions import MAPS, Z
+from transport.resources import FILES
+from field.wild import WORLD
 
 LAKE = Z('starfall_lake')
 

@@ -8,17 +8,17 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import mounts
-import saves
-import seas
-from bay_story import GYARADOS
-from encounter import Encounter, member
-from lake_story import LAPRAS, LEGEND
-from life import ITEMS
-from mounts import NEED, RIDES, SHORE, facing, ready
-from regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center, clear, sign_landing
-from session import Adventure
-from wild import Field
+from activities import mounts
+from rooms import saves
+from world import seas
+from stories.bay import GYARADOS
+from battle.encounter import Encounter, member
+from stories.lake import LAPRAS, LEGEND
+from activities.life import ITEMS
+from activities.mounts import NEED, RIDES, SHORE, facing, ready
+from world.regions import GATES, HEIGHT, MAPS, OUTDOORS, TILE, WIDTH, Z, cell, center, clear, sign_landing
+from rooms.session import Adventure
+from field.wild import Field
 
 WATER = [k for k, v in RIDES.items() if v['kind'] == 'water']
 TOWN, BAY, LAKE, SAND, ROCK = map(Z, ('tide_town', 'shipwreck_bay', 'starfall_lake', 'white_sand', 'rocky_shore'))
@@ -58,7 +58,7 @@ def field(solo=False, form='lapras', bond=True, seat=0):
 
 
 def give(f, i, form, bond=True):
-    from field_data import ROOT
+    from creatures.field_data import ROOT
     mon = dict(member(ROOT[form], 20, LAKE), form=form)
     if bond:
         mon['bond'] = {'lapras': LAPRAS, 'gyarados': GYARADOS}[form]
@@ -213,8 +213,8 @@ class Water(unittest.TestCase):
             self.assertTrue(seas.open_water(z, center(q['x'], q['y'])) if kind == '~' else seas.islet(z, q['x'], q['y']), q['id'])
 
     def test_life_can_be_drawn_and_caught(self):
-        from field_data import FORMS, LINES
-        from resources import FILES
+        from creatures.field_data import FORMS, LINES
+        from transport.resources import FILES
         for rid, rows in seas.LIFE.items():
             self.assertTrue({'any', 'night'} <= {r[4] for r in rows})
             self.assertTrue({r[6] for r in rows} >= {'shy', 'drift'})
@@ -276,7 +276,7 @@ class Riding(unittest.TestCase):
     def test_getting_off_at_every_shore(self):
         """五片水每一处能靠岸的地方真的下一次船：落脚的格能站人、走得出去，坐骑停在旁边，再按一次能上去。"""
         f = field()
-        from regions import route
+        from world.regions import route
         for rid in seas.SEAS:
             z = Z(rid)
             f.players[0]['region'] = z
@@ -509,7 +509,7 @@ class NeverStuck(unittest.TestCase):
         m.update(key='goldeen', level=2, rank=1, water=True, manner='drift', hour='any', wind=0, next=f.now+99)
         r['v'] = 100
         self.assertIsNotNone(f.capture(0, m))
-        with mock.patch('encounter.Match'):
+        with mock.patch('battle.encounter.Match'):
             f.act(0, 'challenge', m['id'])
             self.assertIsInstance(f.fights[0], Encounter)
             at = list(r['at'])
@@ -642,7 +642,7 @@ class Town(unittest.TestCase):
             self.assertNotIn('ride', f.players[0])
 
     def test_a_rider_cannot_board_the_train_or_start_a_game(self):
-        from maple_town import PLACES
+        from stories.maple_town import PLACES
         self.assertFalse(set(PLACES) & set(SHORE))
         f = field()
         r = afloat(f, SAND, 20, 43)

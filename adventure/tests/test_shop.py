@@ -7,14 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import saves
-import shop
-from encounter import member
-from field_data import unit
-from life import GOODS, ITEMS, HOUR, PASSAGES
-from regions import OUTDOORS, ROOM_POS, REGION_IDS, ZONES, SITES, Z, center
-from rooms import Room
-from wild import Field, WORLD
+from rooms import saves
+from activities import shop
+from battle.encounter import member
+from creatures.field_data import unit
+from activities.life import GOODS, ITEMS, HOUR, PASSAGES
+from world.regions import OUTDOORS, ROOM_POS, REGION_IDS, ZONES, SITES, Z, center
+from rooms.room import Room
+from field.wild import Field, WORLD
 
 
 def field(seed=7):
@@ -43,7 +43,7 @@ def buy(f, item, i=0, tag=''):
 
 
 def win_badges(f, n, i=0):
-    from journey import SPOTS
+    from field.journey import SPOTS
     for k in [k for k, s in SPOTS.items() if s.get('badge')][:n]:
         f.seen[i][k] = '胜利'
 
@@ -80,7 +80,7 @@ class GearEffects(unittest.TestCase):
         self.assertEqual(1,f.life.saved_bags()[0]['bait'])
 
     def test_equipped_sword_and_wings_enable_field_abilities(self):
-        from skills import BY_ID
+        from activities.skills import BY_ID
         f=field()
         obstacle=BY_ID[18]
         f.players[0].update(region=obstacle['z'],pos=center(52,6))
@@ -185,8 +185,8 @@ class Catalogue(unittest.TestCase):
 class Keepers(unittest.TestCase):
     """店主白天在外面，柜台边有帮手；店主回来帮手就下班。"""
     def test_someone_minds_the_shop_by_day(self):
-        from life import KEEPERS, KEEPER_SPOT
-        from regions import clear
+        from activities.life import KEEPERS, KEEPER_SPOT
+        from world.regions import clear
         for n, who in KEEPERS.items():
             self.assertIn(n, GOODS)
             self.assertTrue(clear(center(*KEEPER_SPOT), n+OUTDOORS), who[0])
@@ -195,7 +195,7 @@ class Keepers(unittest.TestCase):
         self.assertTrue(panel['counter'] and panel['offers'])
 
     def test_the_helper_goes_home_when_the_owner_is_back(self):
-        from life import Resident
+        from activities.life import Resident
         f = field()
         n = ROOM_POS['room.lab']
         f.players[0].update(region=n+OUTDOORS, pos=center(5, 7))
@@ -242,7 +242,7 @@ class Buying(unittest.TestCase):
         f.ch4_holding = lambda i: True
         f.life.coins[0] = 100
         at_counter(f, 'room.homing_hall')
-        from chapter4 import SHOP_HOLDING
+        from stories.chapter4 import SHOP_HOLDING
         for item in ('balls', 'ball_feather', 'ball_night', 'ball_dream'):
             self.assertEqual(SHOP_HOLDING, buy(f, item))
         self.assertEqual(100, f.life.coins[0])
@@ -489,7 +489,7 @@ class Effects(unittest.TestCase):
         self.assertIn('等级上限', f.view(0)['notice'][1])
 
     def test_lure_draws_a_less_common_creature_nearby(self):
-        from field_data import POOLS
+        from creatures.field_data import POOLS
         f = field()
         z = wild_zone()
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
@@ -518,8 +518,8 @@ class Effects(unittest.TestCase):
     def test_lure_keeps_clear_of_battle_cells(self):
         """月光香不把伙伴引到对战地点 spacing.CLEAR 格以内（和平时刷新一样，spacing.battle_cells）。"""
         from unittest.mock import patch
-        from regions import cell
-        import spacing
+        from world.regions import cell
+        from field import spacing
         f = field()
         z = wild_zone()
         f.players[0].update(region=z, pos=list(SITES[z][len(SITES[z])//2]))
@@ -943,7 +943,7 @@ console.log(JSON.stringify(out))""" % json.dumps(hats))
             self.assertEqual(set(), used-given-{'talking'}, name)     # talking 只在对话特写时由 talk.js 给
 
     def test_the_page_can_load_it(self):
-        from resources import FILES
+        from transport.resources import FILES
         for name in ('/gear_art.js', '/trainer_art.js'):
             self.assertTrue(FILES[name].exists())
         for name in ('mounts.js', 'world.js'):       # 骑乘、坐下时剑和盾背到背上

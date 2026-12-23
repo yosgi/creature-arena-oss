@@ -2,14 +2,14 @@
 import unittest
 from unittest.mock import patch
 
-import growth
-import display_names
-import field_data
-from growth import level_cap, requirements, stat_multiplier, legend_level, CAP_BY_BADGES, MAX_LEVEL
-from encounter import member, reward, curve, capped
-from field_data import LINES, FORMS, unit
-from journey import SPOTS
-from wild import Field
+from creatures import growth
+from creatures import display_names
+from creatures import field_data
+from creatures.growth import level_cap, requirements, stat_multiplier, legend_level, CAP_BY_BADGES, MAX_LEVEL
+from battle.encounter import member, reward, curve, capped
+from creatures.field_data import LINES, FORMS, unit
+from field.journey import SPOTS
+from field.wild import Field
 
 WILD = dict(key='mareep', rank=1, level=10)
 
@@ -105,7 +105,7 @@ class Thresholds(unittest.TestCase):
     def test_existing_families_keep_5_10(self):
         # 第一、二章的家族（含第二章沿用的波波、走路草等）在 progression.json 里单独配置，其余（已有家族）一律 5/10。
         # 第三、四章借用的物种（毽子草、喇叭芽、呆呆兽……）同样按本章的等级带单独配置；第五章（穿山鼠、电击怪……）也是。
-        from field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER4_EVOLUTION, CHAPTER5_EVOLUTION
+        from creatures.field_data import CHAPTER1_SPECIES, CHAPTER2_SPECIES, CHAPTER3_EVOLUTION, CHAPTER4_EVOLUTION, CHAPTER5_EVOLUTION
         for key in LINES:
             if (key in CHAPTER1_SPECIES or key in CHAPTER2_SPECIES or key in CHAPTER3_EVOLUTION
                     or key in CHAPTER4_EVOLUTION or key in CHAPTER5_EVOLUTION):continue

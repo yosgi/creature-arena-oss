@@ -2,14 +2,14 @@
 import unittest
 from math import dist
 
-import north_map as nm
-import north_story as ns
-from north_story import (ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN, PETS,
+from world import north_map as nm
+from stories import north as ns
+from stories.north import (ACT, ARON, BIRD, CHOICE, DEN, ENDING, GATE, GO, HOME, MACHAMP, MATERIALS, MEET, MUBO, NUAN, PETS,
                          QIU, SHEEP, SNATCH, SOUP, STAY, STEP, TANG, TIE, TRAIL, TUFTS, WIND, wind_at)
-from journey import SPOTS
-from regions import GATES, MAPS, center, cell, clear, route
-from session import Adventure
-from spacing import battle_cells
+from field.journey import SPOTS
+from world.regions import GATES, MAPS, center, cell, clear, route
+from rooms.session import Adventure
+from field.spacing import battle_cells
 
 DT = 1/20
 
@@ -94,7 +94,7 @@ class Map(unittest.TestCase):
         self.assertTrue(nm.BRIDGE <= f.wild_walls(WIND))
 
     def test_quiet_zones_have_no_wild_spawns(self):
-        from regions import SITES
+        from world.regions import SITES
         self.assertFalse([s for s in SITES[WIND] if nm.quiet(*cell(s))])
         self.assertIn((30, 15), battle_cells(WIND))
 
@@ -410,7 +410,7 @@ class OldSaves(unittest.TestCase):
             f = make()
             f.players[0]['pos'] = center(x, y)
             if MAPS[WIND]['rows'][y][x] == 'V':
-                from saves import town_walkable
+                from rooms.saves import town_walkable
                 f.players[0]['pos'] = town_walkable(f.players[0]['pos'], WIND)
             f.north_load()
             self.assertTrue(route(f.players[0]['pos'], center(32, 24), WIND, True, f.walls(0, WIND)))

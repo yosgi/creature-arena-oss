@@ -35,16 +35,16 @@ class Ctx { constructor(){this.currentTime=0;this.sampleRate=8000;this.state='ru
 class StoryAudio(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        import journey
-        import regions
-        import tide_story
-        import lake_story
-        import bay_story
-        import north_story
-        import ranch_story
-        import valley_story
-        import fog_story
-        import school_story
+        from field import journey
+        from world import regions
+        from stories import tide as tide_story
+        from stories import lake as lake_story
+        from stories import bay as bay_story
+        from stories import north as north_story
+        from stories import ranch as ranch_story
+        from stories import valley as valley_story
+        from stories import fog as fog_story
+        from stories import school as school_story
         cls.SPOTS = journey.SPOTS
         cls.points = set(journey.SPOTS) | tide_story.STORY_SPOTS | lake_story.STORY | bay_story.STORY | set(north_story.STORY) | ranch_story.STORY | valley_story.STORY | fog_story.STORY \
             | {school_story.STOLEN_TALK, school_story.EARS_TALK, school_story.HOME_TALK} | {'lamplight'}
@@ -87,7 +87,7 @@ class StoryAudio(unittest.TestCase):
                 self.assertIn(r, self.region_ids, row['id'])
             self.assertIn(when.get('scene', 'field'), ('field', 'pick', 'wildResult'), row['id'])
             if 'sky' in when:
-                self.assertIn(when['sky'], (HERE / 'wild.py').read_text() + (HERE / 'journey.py').read_text())
+                self.assertIn(when['sky'], (HERE / 'field/wild.py').read_text() + (HERE / 'field/journey.py').read_text())
             self.assertIn(row['chapter'], range(6), row['id'])
             # 剧情梗概只写在注释里，不随客户端下发（评审 A4）
             self.assertNotIn('note', row, row['id'])
@@ -102,18 +102,18 @@ class StoryAudio(unittest.TestCase):
                           ('school.mood', 'eerie'), ('school.mood', 'play'), ('school.mood', 'warm'),
                           ('bay.phase', 'burn'), ('bay.phase', 'ready'), ('bay.phase', 'rain'), ('bay.rained', True),
                           ('north.step', 'walk'), ('north.play', True), ('valley.mirror', True)}, flags)
-        north = (HERE / 'north_story.py').read_text()
+        north = (HERE / 'stories/north.py').read_text()
         self.assertIn("out = dict(step=at", north)       # trip.north.step
         self.assertIn("self.north_go('walk')", north)
-        self.assertIn("out['mirror'] = 1", (HERE / 'valley_story.py').read_text())
-        ch4, ch5 = (HERE / 'chapter4.py').read_text(), (HERE / 'chapter5.py').read_text()
+        self.assertIn("out['mirror'] = 1", (HERE / 'stories/valley.py').read_text())
+        ch4, ch5 = (HERE / 'stories/chapter4.py').read_text(), (HERE / 'stories/chapter5.py').read_text()
         self.assertIn("state='chasing'", ch4)
         self.assertIn('chapter4=dict(hold=', ch4)
         self.assertIn('incident=ch', ch5)
-        fog = (HERE / 'fog_story.py').read_text()
+        fog = (HERE / 'stories/fog.py').read_text()
         self.assertIn('fog=self.fog_level(z)', fog)
         self.assertIn('return 1 if THIN in self.flags else 2', fog)   # 2 = 走散
-        self.assertIn("mood='eerie' if", (HERE / 'school_story.py').read_text())
+        self.assertIn("mood='eerie' if", (HERE / 'stories/school.py').read_text())
 
     def test_coverage_per_chapter(self):
         moods = [r for r in self.data['triggers'] if 'mood' in r]
@@ -223,10 +223,10 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual(90000, r['ms'])
         self.assertEqual(['playful', 'playful', None, None, 'playful', None, 'playful', 'playful', None, 'playful', None, 'mystery'], r['seq'])
         self.assertEqual([None, 'tense', None, 'mystery'], r['ranch'])
-        self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'ranch_story.py').read_text())
+        self.assertIn("buttons = [['fight', '挑战阿响']]", (HERE / 'stories/ranch.py').read_text())
 
     def test_footstep_surface_from_zone_look(self):
-        import regions
+        from world import regions
         r = self.node("""
           const s=await import(SM)
           out([s.surfaceFor('.',false,%s), s.surfaceFor('.',false,%s), s.surfaceFor('.',false,%s), s.surfaceFor('+',false,%s),
@@ -488,16 +488,16 @@ class StoryAudio(unittest.TestCase):
                  '树叶沙沙响，什么也没掉下来。', '石头下有一道浅浅的爪印。', '水下闪过一道银光。', '退回 80 金币', '来到了潮汐镇', '小拉达跑进了草丛']
         for t in texts[:5] + texts[7:9]:
             self.assertTrue(any(t.split('。')[0][:6] in src for src in self.server_sources()), t)
-        self.assertIn("'天亮了。' if hour==8 else '镇上的灯亮了。'", (HERE / 'life.py').read_text())   # 只在 rest() 里发
-        self.assertIn('扑通一声跳回了水里', (HERE / 'wild.py').read_text())
-        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'skills.py').read_text())   # 地点（角落、大石头底下）是拼进去的
+        self.assertIn("'天亮了。' if hour==8 else '镇上的灯亮了。'", (HERE / 'activities/life.py').read_text())   # 只在 rest() 里发
+        self.assertIn('扑通一声跳回了水里', (HERE / 'field/wild.py').read_text())
+        self.assertIn("'在'+where+'找到了精灵球 ×'", (HERE / 'activities/skills.py').read_text())   # 地点（角落、大石头底下）是拼进去的
         r = self.node('const s=await import(SM); out(%s.map(s.noticeCue))' % json.dumps(texts))
         self.assertEqual(['questAccept', 'questComplete', 'heal', 'heal', 'notice', 'splash', 'splash', 'keyItem', 'keyItem', 'itemGet', 'encounter',
                           'treeShake', 'rockSearch', 'splash', 'questComplete', 'notice', 'getUp'], r)
 
     @classmethod
     def server_sources(cls):
-        return [p.read_text() for p in HERE.glob('*.py') if not p.name.startswith('test_')]
+        return [p.read_text() for p in HERE.rglob('*.py') if not p.name.startswith('test_')]
 
     def test_talk_and_field_sfx(self):
         r = self.node("""
@@ -569,7 +569,7 @@ class StoryAudio(unittest.TestCase):
         self.assertIn("beep('badge')", game)
         self.assertIn('fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))', field)
         self.assertIn('beep(noticeCue(a.notice[1]))', field)
-        self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'resources.py').read_text())))
+        self.assertEqual(1, len(re.findall(r"'/story_music\.js'", (HERE / 'transport/resources.py').read_text())))
         # musicPlayer（菜单、战斗曲）本来就放 mp3，只查合成引擎和剧情表。
         engine = (WEB / 'audio.js').read_text().split('// 配乐：music 是「现在该放什么」')
         self.assertEqual(len(engine), 2)

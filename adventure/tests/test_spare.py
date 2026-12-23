@@ -5,7 +5,7 @@ import unittest
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-import bridge
+from battle import bridge
 
 FAKE = ('import sys\n'
         'sys.stdin.readline()\n'               # spec

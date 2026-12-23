@@ -1,9 +1,9 @@
 """队伍 / 电脑箱整理：服务端 manage() 的换位、换下、随行同步和防重放。"""
 import unittest
 from unittest.mock import patch
-from wild import Field, TOWN, HOME
-from encounter import member
-from trials import active_slots
+from field.wild import Field, TOWN, HOME
+from battle.encounter import member
+from battle.trials import active_slots
 
 
 def field(extra=0,seat=0):
@@ -24,8 +24,8 @@ class Party(unittest.TestCase):
         self.assertEqual(active_slots(f,i),team[:3])
 
     def test_eevee_evolution_branches_are_stable_and_battle_ready(self):
-        from encounter import gain, curve
-        from field_data import LINES, unit
+        from battle.encounter import gain, curve
+        from creatures.field_data import LINES, unit
         for roll, form, family, stage in [(0,'vaporeon','eevee',2), (27,'jolteon','jolteon',1),
                                          (54,'flareon','flareon',1), (80,'espeon','espeon',2),
                                          (90,'umbreon','umbreon',2)]:

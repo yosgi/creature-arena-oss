@@ -6,14 +6,14 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-import map_detail as D
-import map_play as P
-import saves
-from journey import SPOTS
-from life import HOUR, PEOPLE, PIERS
-from regions import GATES, MAPS, OUTDOORS, SIGNS, Z, center, clear, neighbours
-from rooms import Room
-from skills import BY_ZONE
+from world import map_detail as D
+from activities import map_play as P
+from rooms import saves
+from field.journey import SPOTS
+from activities.life import HOUR, PEOPLE, PIERS
+from world.regions import GATES, MAPS, OUTDOORS, SIGNS, Z, center, clear, neighbours
+from rooms.room import Room
+from activities.skills import BY_ZONE
 
 WEB = Path(__file__).parents[1] / 'web'
 
