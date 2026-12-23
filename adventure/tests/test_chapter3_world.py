@@ -83,7 +83,7 @@ class Layout(unittest.TestCase):
         self.assertEqual([dict(family='forest', variant='deep'), dict(family='forest', variant='harp'),
                           dict(family='town', variant='ruins'), dict(family='cave', variant='sandglass')], music)
         self.assertEqual(['dust', 'dust'], [WORLD['looks'][z]['particles'] for z in (STONES, HALLS)])
-        audio = (Path(__file__).parents[1] / 'web/audio.js').read_text()
+        audio = (Path(__file__).parents[1] / 'web/audio/scenes.js').read_text()
         places = (Path(__file__).parents[1] / 'web/places.js').read_text()
         for v in ('deep:', 'harp:', 'ruins:', 'sandglass:'):
             self.assertIn(v, audio)

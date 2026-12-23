@@ -2,12 +2,12 @@
 // which server message plays which sound. Only decisions live here (pure functions plus a little
 // state across packets); the sounds are synthesised in audio.js.
 // - STORY_TRIGGERS: each row matches real ids (spot ids of dialogues, story points, gyms and
-//   bosses, region ids, chapter flags, weather, day and night) and gives a mood (MOODS in audio.js)
+//   bosses, region ids, chapter flags, weather, day and night) and gives a mood (MOODS in audio/scenes.js)
 //   or music (a regional variant). The first match from the top wins: specific ids first, fallbacks
 //   by spot kind last.
 // - storyScene(): called by game.js once per field packet; adds story (the mood) to the scene. The
 //   starter choice and the result screen with a badge are handled here too. This module only
-//   reports what is wanted now; createStoryDirector in audio.js adds hysteresis, so dialogues
+//   reports what is wanted now; audio/story_director.js adds hysteresis, so dialogues
 //   opening and closing do not flicker.
 // - fightSting(): the opening sting when the field turns into a boss, gym or legend battle.
 // - noticeCue() / talkVoice() / fieldSfx(): map notices, speakers and walking to sounds.
@@ -238,7 +238,7 @@ const memo = { spots: null, point: null, at: 0, fight: '', zone: '', zoneSince: 
 const clock = () => (globalThis.performance ? performance.now() : Date.now())
 
 /* storyScene(scene, state, me, regionIds) returns the scene with story / coast added, or unchanged.
-   scene is the result of fieldScene() in game.js and may be null; the starter choice has none and
+   scene is the result of fieldScene() in game/sound.js and may be null; the starter choice has none and
    gets the friends' theme here. */
 export function storyScene(scene, state, me, regionIds = [], now = clock()) {
   const kind = state?.scene?.kind
