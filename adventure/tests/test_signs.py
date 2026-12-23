@@ -55,7 +55,7 @@ class SignTest(unittest.TestCase):
         self.run_until_idle(0)
         self.assertIn(5, f.signs[0])
         self.assertTrue(f.want_save)
-        self.assertNotIn(5, f.signs[1])
+        self.assertIn(5, f.signs[1])  # for the friend too, wherever they are
         self.assertIn('风车草原路牌', f.log[0][-1])
         self.assertEqual(f.view(0)['signs'], [5, TOWN])
         # The second look: progress of the zone and a hint for the next place.
@@ -244,7 +244,7 @@ class SaveTest(unittest.TestCase):
             back = Room()
             back.path = r.path
             self.assertTrue(saves.restore(back, 'Alice'))
-            self.assertEqual(back.game.field.signs, [{3, 7, TOWN}, {TOWN}])
+            self.assertEqual(back.game.field.signs, [{3, 7, TOWN}]*2)
             back.game.field.tick(.075)
 
     def test_old_save_grants_visited_signs(self):
@@ -261,8 +261,7 @@ class SaveTest(unittest.TestCase):
             back.path = r.path
             self.assertTrue(saves.restore(back, 'Bob'))
             ff = back.game.field
-            self.assertEqual(ff.signs[0], {TOWN, 5, 6})
-            self.assertEqual(ff.signs[1], {TOWN, 2})
+            self.assertEqual(ff.signs, [{TOWN, 2, 5, 6}]*2)
             self.assertIn('goal', back.game.view(0)['scene'])
 
 

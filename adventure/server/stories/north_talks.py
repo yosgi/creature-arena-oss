@@ -225,7 +225,7 @@ class NorthTalks:
         elif cmd in ('fight', 'coop') and key in (BIRD, MACHAMP):
             if key == MACHAMP and (at != 'done' or self.north_gone()):
                 return
-            self.request(i, key, cmd == 'coop')
+            self.story_fight(i, key, cmd == 'coop')
         elif cmd == 'recommend' and key == BIRD:
             team = self.suggested(i, key)
             self.party[i][:] = team

@@ -38,7 +38,7 @@ class Trip:
             if self.offline[i] and self.results[i]:
                 self.close_result(i)
             if p['region'] not in self.visited[i]:
-                self.visited[i].append(p['region'])
+                self.reach(i, p['region'])
             self.tick_title(i)
             self.tick_gym_staff(i, p)
         self.tick_companion()
@@ -172,9 +172,8 @@ class Trip:
                 foe = self.eased(s)
                 s['difficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
                                              coop=bool(s.get('duo') or s.get('coop_only')))
-                if s['kind'] != 'elite':
-                    s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
-                                                     coop=True)
+                s['coopDifficulty'] = difficulty(self, i, s['form'], s['level'], site=foe,
+                                                 coop=True)
         invitation = self.invite
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))

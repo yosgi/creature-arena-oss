@@ -42,10 +42,10 @@ class BayScenes:
 
     def bay_tell(self, key):
         """Open this page for everyone here with free hands who has not read it."""
+        free = lambda j: not self.bay_occupied(j)
         for i in self.bay_here():
-            if not self.bay_occupied(i) and key not in self.seen[i]:
-                self.seen[i][key] = 1
-                self.tide_open(i, key)
+            if free(i) and key not in self.seen[i]:
+                self.tell_team(i, key, free, self.tide_open)
 
     def tick_bay(self):
         self.tick_bay_push()

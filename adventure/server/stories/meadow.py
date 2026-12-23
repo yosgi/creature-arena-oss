@@ -113,7 +113,7 @@ class MeadowRoad:
             self.want_save = True
 
     def road_clues(self, i, text, buttons, found):
-        if self.life.bags[i]['bread'] >= 1:
+        if self.team_has(i, 'bread') >= 1:
             buttons.append(['snack', '引开它 · 蜂蜜面包 ×1'])
         if found:
             buttons.append(['help', '吹响竹笛'])
@@ -134,9 +134,8 @@ class MeadowRoad:
         if key != 'road':
             return False
         if cmd == 'snack':
-            if self.life.bags[i]['bread'] < 1:
+            if not self.team_take(i, 'bread', 1):
                 return True
-            self.life.bags[i]['bread'] -= 1
         if not self.tide_story['active']:
             self.settle_clue(i, key, '它翻了个身，挪到路边睡着了。')
             return True

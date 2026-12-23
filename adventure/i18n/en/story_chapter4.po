@@ -425,6 +425,10 @@ msgid "顺着记号追"
 msgstr "Follow the signs"
 
 #: server/stories/chapter4.py
+msgid "这里已经有人在挑战了。"
+msgstr "Someone is already battling here."
+
+#: server/stories/chapter4.py
 msgid "让{starter}上场"
 msgstr "Let {starter} fight"
 

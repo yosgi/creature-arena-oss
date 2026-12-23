@@ -440,11 +440,10 @@ class NorthStory(NorthGames, NorthTalks):
                 pos = self.players[i]['pos']
                 if (MEET not in self.seen[i] and dist(pos, center(32, 16)) < 150
                     and self.north_free(i)):
-                    self.seen[i][MEET] = 1
                     if 'north_met' not in self.flags:
                         self.flags['north_met'] = 1
                         self.north_record(LOGS[MEET])
-                    self.north_tell(i, MEET)
+                    self.tell_team(i, MEET, self.north_free, self.north_tell)
         if QIU not in self.flags:
             self.tick_north_sheep(dt)
         self.tick_north_den(dt)

@@ -18,7 +18,7 @@ from creatures.growth import REQUIREMENTS, MAX_LEVEL, SPECIES, LEGEND_TIERS, lev
 from battle.encounter import curve, member
 from creatures.field_data import POOLS, CATCH_BASE, CRUSH_GAP, DOWN_BONUS, LINES, unit
 from stories.home_gyms import MAPLE_GYM
-from world.places import SPOTS
+from world.places import GYM_STAFF, SPOTS
 from battle.trials import GYM_RULES, POWER, opposing_side, opposing_teams
 from field.encounters import ally_foe, wild_health
 from creatures.roster import PROJECT
@@ -113,7 +113,7 @@ def battle_cases(seeds):
                                        [ally_foe(mon(wild, wl), len(p))]]))
     # Badge tiers of legends (legend_tiers in progression.json): run once more with the raised
     # level, and partners at the cap of that tier.
-    sites = list(SPOTS.items())
+    sites = list(SPOTS.items())+list(GYM_STAFF.items())
     for k, s in SPOTS.items():
         for need, level in LEGEND_TIERS.get(k, ()):
             sites.append((f'{k}@{need}b', dict(s, level=level, cap=level_cap(need))))
@@ -124,7 +124,7 @@ def battle_cases(seeds):
                           dict(s, power=s.get('power', POWER[s['kind']])*.75, terrain='',
                                phase=s['calm'])))
     for k, s in sites:
-        if s['kind'] not in ('elite', 'boss', 'gym', 'legend'):
+        if s['kind'] not in ('elite', 'boss', 'gym', 'legend', 'gym_staff') or s.get('stand'):
             continue
         # rec: the level recommended by the place itself (gyms, elites, bosses and legends of
         # chapter three are all above 10).
@@ -141,9 +141,9 @@ def battle_cases(seeds):
                               gym=GYM_RULES.get(k, ''),
                               phase=s.get('phase', s.get('terrain', ''))
                               if s['kind'] in ('boss', 'legend') else ''))
-        if s['kind'] in ('boss', 'legend', 'gym'):
-            p = team('charmander', lv, mates, max(1, lv-1))
-            q = team('squirtle', lv, mates, max(1, lv-1))
+        for a, b in (('charmander', 'squirtle'), ('bulbasaur', 'pichu')):
+            p = team(a, lv, mates, max(1, lv-1))
+            q = team(b, lv, mates, max(1, lv-1))
             cases.append(dict(name=f'{s["kind"]} {k} L{s["level"]} coop', seeds=seeds,
                               partner_cards=False, parties=[p, q, opponents(s, True)],
                               gym=GYM_RULES.get(k, ''), terrain=s.get('terrain', ''),
@@ -277,7 +277,7 @@ def main():
         spots = {}
         for r in results:
             parts = r['name'].split(' ')
-            if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival'):
+            if parts[0] in ('elite', 'boss', 'gym', 'legend', 'rival', 'gym_staff'):
                 g = spots.setdefault(parts[1], {'solo': [0, 0], 'coop': [0, 0]})[parts[3]]
                 g[0] += r['wins']
                 g[1] += r['games']

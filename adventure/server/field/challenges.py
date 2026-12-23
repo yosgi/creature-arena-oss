@@ -47,7 +47,45 @@ class Challenges:
         """Whether the clues of this challenge were settled, which makes its arena calmer."""
         return key in self.flags or any(n in self.flags for n in HELP.get(key, ()))
 
-    def request(self, i, key, team=True, rival2=False, rival3=False):
+    def side_by_side(self, i, key):
+        """Whether the friend is on the same map with free hands, so that a story battle can start
+        for both at once. Having the same talk open counts as free.
+        """
+        j = 1-i
+        if (self.solo or self.offline[j] or self.invite or any(self.fights) or any(self.results)
+            or self.players[j]['region'] != self.players[i]['region']
+            or self.players[j].get('ride')):
+            return False
+        panel = self.panel[j]
+        if panel and panel[0] != key:
+            return False
+        self.panel[j] = None
+        free = not self.busy(j, include_walk=False)
+        self.panel[j] = panel
+        return free
+
+    def story_fight(self, i, key, team=True):
+        """A battle a story leads into. A friend nearby joins at once and one further away is
+        invited; in solo play the companion helps.
+        """
+        at_once = team and self.side_by_side(i, key)
+        if at_once:
+            self.come_over(i)
+        self.request(i, key, team, at_once=at_once)
+
+    def come_over(self, i):
+        """The friend runs over, so that both stand at the place when the battle is over."""
+        here, friend = self.players[i], self.players[1-i]
+        if dist(here['pos'], friend['pos']) > 72:
+            self.stop(1-i)
+            friend['pos'] = self.companion_landing(here['pos'], here['region'], 1-i)
+
+    def fight_buttons(self, i):
+        """The two ways into a story battle. Together comes first."""
+        return [['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '和好友一起上'],
+                ['fight', '自己上']]
+
+    def request(self, i, key, team=True, rival2=False, rival3=False, at_once=False):
         # rival2 and rival3 mark the story duels started at the root bridge and the iron bridge.
         # The mark travels with the invitation into the Trial; only a marked duel counts as a
         # story duel.
@@ -63,9 +101,6 @@ class Challenges:
             return self.notice(i, FAR)
         if self.gym_staff_remaining(i, key):
             return self.notice(i, self.gym_staff_notice(i, key))
-        # Elites are solo only. A forged request is refused rather than turned into a solo battle.
-        if team and SPOTS.get(key, {}).get('kind') == 'elite':
-            return self.notice(i, '这只精英只能独自挑战。')
         j = 1-i
         if duel and self.ch3_rival_away():
             return self.notice(i, '劲敌去峡谷练习了，过一阵才回来。')
@@ -85,7 +120,7 @@ class Challenges:
         # invited. When offline, begin_trial makes it a solo battle.
         if team and not self.offline[j] and self.ch5_partner_blocked(i, key):
             return self.notice(i, PARTNER_WAIT)
-        if not team or self.solo or self.offline[j]:
+        if not team or self.solo or self.offline[j] or at_once:
             if duel and self.offline[j] and not self.solo:
                 return self.notice(i, '等好友回来再约战吧。')
             return self.begin_trial(i, key, team, rival2, rival3)
@@ -180,6 +215,13 @@ class Challenges:
             self.fights[n] = trial
             self.players[n]['battling'] = True
             self.changes[n] += 1
+            self.staff_approach[n] = None
+        for n in self.team(i)[1:]:
+            # A friend who stays outside does not go on with the old talk.
+            if n not in trial.seats and self.panel[n] and self.panel[n][0] == key:
+                self.panel[n] = None
+                self.changes[n] += 1
+                self.notice(n, say('{name}开始对战了。', name=self.partner_name(n)))
         self.set_presence(self.offline)
 
     def set_presence(self, offline):
@@ -320,5 +362,7 @@ class Challenges:
                                    **self.growth_result(i, growth, rule))
             if captured:
                 self.results[i]['eliteCapture'] = captured
+        if outcome == 'A' and not trial.duel and not site.get('stand'):
+            self.share_win(trial)
         for after in hooks('after_battle'):
             after(self, trial, outcome)

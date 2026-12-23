@@ -54,6 +54,13 @@ class SeaLife:
         name, cap, _ = ITEMS[f['item']]
         bag = self.life.bags[i]
         self.seen[i]['sea:'+f['id']] = '找到了'
+        for j in self.team(i)[1:]:
+            # It is gone from the water for both, so the friend gets the same.
+            if 'sea:'+f['id'] not in self.seen[j]:
+                self.seen[j]['sea:'+f['id']] = '找到了'
+                if f['page']:
+                    self.keep(j, 'sea_'+f['id'], f['page'], f['text'])
+                self.share_cache(j, (f['item'], f['count']))
         left = max(0, bag.get(f['item'], 0)+f['count']-cap)
         bag[f['item']] = min(cap, bag.get(f['item'], 0)+f['count'])
         got = f['count']-left

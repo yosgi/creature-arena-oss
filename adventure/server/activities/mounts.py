@@ -641,8 +641,7 @@ class Mounts(SeaLife):
             self.sea_goal[seat] = []
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
-            if to not in self.visited[seat]:
-                self.visited[seat].append(to)
+            self.reach(seat, to)
         r['at'] = [x, r['at'][1]]
         self.ensure_wild_day(to)
         self.want_save = True

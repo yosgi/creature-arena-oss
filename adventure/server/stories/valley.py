@@ -593,9 +593,7 @@ class ValleyStory:
             else:
                 self.valley_come = True
         elif key == FOX and phase == 'choice' and MEMORY not in self.seen[i]:
-            self.seen[i][MEMORY] = 1
-            self.want_save = True
-            self.tide_open(i, MEMORY)
+            self.tell_team(i, MEMORY, self.valley_free, self.tide_open)
         elif key == FOX and phase == 'rest' and VISITED not in self.flags:
             self.flags[VISITED] = '1'
             self.valley_again[i] = self.panel[i][1]
@@ -640,7 +638,7 @@ class ValleyStory:
             self.want_save = True
             return self.valley_tell(i, FOX)
         if cmd in ('fight', 'coop') and self.valley_can_fight():
-            return self.request(i, FOX, cmd == 'coop')
+            return self.story_fight(i, FOX, cmd == 'coop')
         if cmd == 'pet' and phase in ('ruin', 'rest') and not self.shared_story_claimed(FOX):
             self.valley_pet, self.valley_ask = (i, self.now), i if key == DAWN else None
             return self.notice(i, PET_JOINED if phase == 'ruin' else PET_REST)
@@ -731,9 +729,7 @@ class ValleyStory:
             for i in here:
                 if (ENTER not in self.seen[i] and self.valley_free(i)
                     and inside(self.players[i]['pos'])):
-                    self.seen[i][ENTER] = 1
-                    self.want_save = True
-                    self.valley_tell(i, ENTER)
+                    self.tell_team(i, ENTER, self.valley_free, self.valley_tell)
         if phase == 'farewell':
             self.valley_say_goodbye(here)
         elif phase == 'fading' and self.valley_time() >= FADE_END:
@@ -843,9 +839,8 @@ class ValleyStory:
                 for i in self.valley_here():
                     if (SENT not in self.seen[i] and self.valley_free(i)
                         and dist(self.players[i]['pos'], granny.pos) < 90):
-                        self.seen[i][SENT] = 1
-                        self.want_save = True
-                        self.valley_tell(i, SEND)
+                        self.tell_team(i, SENT, self.valley_free,
+                                       lambda j, _: self.valley_tell(j, SEND))
             return self.valley_heel(dt, walls)
         if phase == 'live':
             if MET not in self.flags:

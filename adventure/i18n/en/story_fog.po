@@ -439,10 +439,6 @@ msgstr "A few young Koffing huddle together. The place at the front is empty."
 msgid "双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。"
 msgstr "Weezing knows you now. It doesn't gather the little ones behind it any more. A few of them float over and drift once around you."
 
-#: server/stories/fog.py
-msgid "{name}正在和双弹瓦斯对战。"
-msgstr "{name} is battling Weezing."
-
 #. said by 旁白
 #: server/stories/fog.py
 msgid "双弹瓦斯把年幼的瓦斯弹护到身后。"
@@ -452,10 +448,6 @@ msgstr "Weezing moves in front of the young Koffing."
 #: server/stories/fog.py
 msgid "冲我们来。——后面的，不许碰。"
 msgstr "You want a fight? Fight us. ...But don't touch the ones behind."
-
-#: server/stories/fog.py
-msgid "挑战双弹瓦斯"
-msgstr "Challenge Weezing"
 
 #. said by 双弹瓦斯
 #: server/stories/fog.py

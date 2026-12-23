@@ -93,7 +93,7 @@ class GearEffects(unittest.TestCase):
         self.assertIsNone(f.skill_user(0,'cut'))
         self.equip(f,'hand','silver_sword')
         f.use_skill(0,obstacle['id'])
-        self.assertTrue(f.is_open(0,obstacle))
+        self.assertTrue(f.is_open(obstacle))
         f.signs[0].add(Z('ranch'))
         f.act(0,'fly',Z('ranch'))
         self.assertEqual(obstacle['z'],f.players[0]['region'])

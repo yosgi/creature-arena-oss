@@ -618,7 +618,7 @@ class Encounters(unittest.TestCase):
                 if m.get('water'):
                     f.take(m)
 
-    def test_finds_are_once_per_player_and_kept(self):
+    def test_finds_are_once_for_both_and_kept(self):
         f = field()
         afloat(f, TOWN, 30, 43)
         run(f, .1)
@@ -629,8 +629,10 @@ class Encounters(unittest.TestCase):
         self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[0]['bait'])
         self.assertIsNotNone(f.keepsake(0, 'sea_tide_bottle'))
         self.assertNotIn('tide_bottle', f.mount_view(0)['mount']['finds'])
-        self.assertIn('tide_bottle', [q['id'] for q in f.sea_finds(1)]
-                      if f.players[1]['region'] == TOWN else ['tide_bottle'])
+        # Gone from the water for the friend too, who received the same.
+        self.assertIn('sea:tide_bottle', f.seen[1])
+        self.assertEqual(min(ITEMS['bait'][1], before+3), f.life.bags[1]['bait'])
+        self.assertIsNotNone(f.keepsake(1, 'sea_tide_bottle'))
 
     def test_fishing_from_its_back(self):
         f = field()

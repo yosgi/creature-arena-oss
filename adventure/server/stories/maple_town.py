@@ -342,8 +342,7 @@ class MapleTown:
                                       if seat != i else pos, face=0, moving=False)
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
-            if z not in self.visited[seat]:
-                self.visited[seat].append(z)
+            self.reach(seat, z)
         if floor and not self.town_flag('maple_tour', i):
             self.town_set('maple_tour', i)
         self.notice(i, say('叮！{floor}', floor=FLOOR_NAMES[floor]))

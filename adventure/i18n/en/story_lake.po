@@ -166,10 +166,6 @@ msgid "泉眼旁的拉普拉斯"
 msgstr "Lapras by the spring"
 
 #: server/stories/lake.py
-msgid "挑战黑衣人"
-msgstr "Battle the stranger"
-
-#: server/stories/lake.py
 msgid "新的同行伙伴"
 msgstr "A new travelling companion"
 
@@ -289,10 +285,6 @@ msgstr "Ask Suicune to come along"
 #: server/stories/lake.py
 msgid "需要随身携带一颗精灵球才能邀请它。"
 msgstr "You need to have a Poké Ball with you to ask it."
-
-#: server/stories/lake.py
-msgid "再次挑战水君"
-msgstr "Battle Suicune again"
 
 #: server/stories/lake.py
 msgid "拉普拉斯愿意载两位训练家横渡星落湖。"

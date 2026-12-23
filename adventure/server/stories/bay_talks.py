@@ -87,12 +87,10 @@ class BayTalks:
             title = '黑衣人头目' if key == EAST else '黑衣人'
             if key+WON in self.flags:
                 rows = WON_LINES[key]
-            elif key in self.busy_sites:
-                rows = (('旁白', '同伴正在这里对战。'),)
             else:
                 rows = self.bay_guard(key)
                 more = EAST_MORE if key == EAST else ()
-                buttons = [['fight', say('挑战{title}', title=title)]]
+                buttons = self.fight_buttons(i)
         elif key == GYARADOS:
             if self.bay_offer():
                 rows = (('旁白', '暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。'),)
@@ -101,14 +99,10 @@ class BayTalks:
                 grown = self.bay_child() == 'gyarados'
                 rows = (('旁白', '暴鲤龙低下头，用鼻子碰了碰你。它看见你身边长大的孩子，轻轻叫了一声。' if grown else
                          '暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。'),)
-            elif key in self.busy_sites:
-                rows = (('旁白', '同伴正在和暴鲤龙对战。'),)
             else:
                 level = SPOTS[key]['level']
                 rows = AGAIN_LINES if 'bay_tried' in self.seen[i] else READY_LINES
-                buttons = [['fight', '让它冷静下来'],
-                           ['coop', '和同伴一起上' if self.solo or self.offline[1-i] else '邀请好友一起上'],
-                           ['later', '再准备一下']]
+                buttons = [*self.fight_buttons(i), ['later', '再准备一下']]
         elif key == HOMECOMING:
             title, rows = '栈桥边', HOME_LINES
             if self.bay_offer():
@@ -231,11 +225,11 @@ class BayTalks:
         s = self.nearest(i, key)
         if not s or dist(p['pos'], center(s['x'], s['y'])) > s.get('reach', 46) or cmd == 'later':
             return
-        if cmd == 'fight' and key in SITES and key+WON not in self.flags:
-            self.request(i, key, team=False)
+        if cmd in ('fight', 'coop') and key in SITES and key+WON not in self.flags:
+            self.story_fight(i, key, cmd == 'coop')
         elif cmd in ('fight', 'coop') and key == GYARADOS and self.bay_phase() == 'ready':
-            self.seen[i]['bay_tried'] = 1
-            self.request(i, key, cmd == 'coop')
+            self.mark(i, 'bay_tried', 1)
+            self.story_fight(i, key, cmd == 'coop')
         elif cmd == 'join':
             self.bay_ride_along(i) if key == GYARADOS else self.bay_join(i)
         elif cmd == 'feed':

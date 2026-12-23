@@ -124,6 +124,10 @@ msgid "绳结打得很紧，握的地方磨得发亮。她说第一次骑马，�
 msgstr "The knot is tight, and the grip is worn shiny. She said these are the ones she held the first time she ever rode."
 
 #: server/stories/reins.py
+msgid "好友学会了骑马，铃野也给你留了一副缰绳。"
+msgstr "Your friend learned to ride, and Bellamy kept a set of reins for you, too."
+
+#: server/stories/reins.py
 msgid "看见了"
 msgstr "I see her"
 

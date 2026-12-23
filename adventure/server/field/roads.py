@@ -99,7 +99,6 @@ class Roads:
                 a['pos'] = self.companion_landing(a['pos'], z, seat)
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
-            if z not in self.visited[seat]:
-                self.visited[seat].append(z)
+            self.reach(seat, z)
         for crossed in hooks('crossed'):
             crossed(self, i, origin, z)

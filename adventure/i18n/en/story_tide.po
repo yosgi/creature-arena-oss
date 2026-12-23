@@ -355,6 +355,10 @@ msgid "背包中的蜂蜜面包：{n} / 3"
 msgstr "Honey Bread in your bag: {n} / 3"
 
 #: server/stories/tide.py
+msgid "两个人背包里的蜂蜜面包：{n} / 3"
+msgstr "Honey Bread in both your Bags: {n} / 3"
+
+#: server/stories/tide.py
 msgid "给电龙三份蜂蜜面包"
 msgstr "Give Ampharos three loaves of Honey Bread"
 

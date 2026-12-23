@@ -9,7 +9,7 @@ from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
                            ZONES, Z, center, clear, neighbours, route, visible)
 
-# Evidence of which each trainer finds one half, by room id.
+# Evidence in two halves, one for each trainer, by room id.
 CLUE_HALVES = {
     'room.lighthouse': ('合照里的救援船，船头有一道白漆。', '灯塔值班表上，最后一班没有签退。'),
     'room.wreck_hold': ('船头的白漆下刻着救援队的编号。', '航海钟停在六点十分，和灯塔的日志一致。'),
@@ -137,19 +137,24 @@ class Interactions:
         if kind == 'prop':
             return self.notice(i, obj)
         if kind == 'inspect':
-            self.finds[i].add(obj)
+            self.find(i, obj)
             p['face'] = 4
             if any(search(self, i, obj) for search in hooks('search')):
                 return
             note = ROOMS[obj-OUTDOORS][6]
             clue = CLUE_HALVES.get(REGION_IDS[obj])
             if clue:
-                # Two players each hold half of the evidence. Alone, you read both halves.
+                # Two players each hold half of the evidence, and one of them finds it for both.
+                # Alone, you read both halves.
                 extra = '\n'.join(clue) if self.solo else clue[i]
                 # The key holds the stable room id; saves.py migrates older numeric keys such as
                 # evidence:16.
-                self.seen[i]['evidence:'+REGION_IDS[obj]] = extra
-                self.record(i, extra)
+                known = 'evidence:'+REGION_IDS[obj]
+                for seat in self.team(i):
+                    if seat == i or known not in self.seen[seat]:
+                        half = extra if seat == i else clue[seat]
+                        self.seen[seat][known] = half
+                        self.record(seat, half)
                 note += '\n'+extra
             return self.notice(i, note)
         z, x, y = obj

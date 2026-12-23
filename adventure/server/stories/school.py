@@ -814,7 +814,7 @@ class SchoolStory:
         if p['region'] != s['z'] or dist(p['pos'], center(s['x'], s['y'])) > reach:
             return
         if cmd in ('fight', 'coop'):
-            return self.request(i, GHOST, cmd == 'coop')
+            return self.story_fight(i, GHOST, cmd == 'coop')
         if cmd in ('count', 'alone'):
             return self.school_count(i, cmd == 'alone')
         if cmd == 'more':

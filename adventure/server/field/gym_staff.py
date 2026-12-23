@@ -33,7 +33,8 @@ class GymStaff:
             return
         self.staff_approach[i] = None
         if key not in self.busy_sites and not self.busy(i, include_walk=False):
-            self.begin_trial(i, key, False)
+            # A friend in the same room steps in as well.
+            self.begin_trial(i, key, self.side_by_side(i, key))
 
     def gym_staff(self, i):
         z = self.players[i]['region']

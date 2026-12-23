@@ -47,7 +47,7 @@ ARCHES = {
                       (43, 22, 4, 5, 'y')],
 }
 
-# Things to find in the water and on islets, once per player.
+# Things to find in the water and on islets. Found once, and both players receive the item.
 # id, zone, cell, look, item, count, text, keepsake title (none: only the item)
 FINDS = [dict(zip(('id', 'zone', 'x', 'y', 'look', 'item', 'count', 'text', 'page'), row))
          for row in (

@@ -167,7 +167,7 @@ class Gyms():
     def actions(self, i):
         key, ticket = self.panel[i]
         staff = self.gym_apprentice(key)
-        if not staff:
+        if not staff or key in self.busy_sites:
             return super().actions(i)
         room = self.gym_room(i)
         beaten = self.seen[i].get(key) == '胜利'
@@ -176,9 +176,10 @@ class Gyms():
         if room and not room.open:
             text += '\n'+GUIDES[staff['leader']]
             buttons.append(['hint', '具体怎么走？'])
-            buttons.append(['fight', '和我打一场，赢了就放行'])
+            text += '\n和我打一场，赢了也放行。'
+            buttons += self.fight_buttons(i)
         elif not beaten:
-            buttons.append(['fight', '切磋一场'])
+            buttons += self.fight_buttons(i)
         else:
             text = '「路都开着，馆主就在里头。别让人家等急了。」'
         return self.story_panel(dict(ticket=ticket, id=key, title=staff['name'], text=text,
@@ -201,9 +202,12 @@ class Gyms():
         if value[1] == 'hint':
             room.said = dict(key=key, text=room.hint(), at=self.now)
             self.notice(i, staff['name']+'：「'+room.hint()+'」')
-        elif (value[1] == 'fight' and key not in self.busy_sites
+        elif (value[1] in ('fight', 'coop') and key not in self.busy_sites
               and not self.busy(i, include_walk=False)):
-            self.begin_trial(i, key, False)
+            team = value[1] == 'coop'
+            if team and not (self.solo or self.offline[1-i] or self.side_by_side(i, key)):
+                return self.notice(i, '好友不在这间道馆里，或者正忙着。')
+            self.begin_trial(i, key, team)
 
     # After a battle.
     def finish_trial(self, trial, outcome):

@@ -70,13 +70,15 @@ class Signposts:
         if y < p['pos'][1]-4:
             p['face'] = 4
         if z not in self.signs[i]:
-            self.signs[i].add(z)
             # Unlocking a signpost is a key moment: the room saves as soon as it sees want_save.
             self.want_save = True
             # The client shows the unlock card when `signs` changes; here it only goes into the
             # journal.
-            self.record(i, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
-            self.changes[i] += 1
+            for seat in self.team(i):
+                if z not in self.signs[seat]:
+                    self.signs[seat].add(z)
+                    self.record(seat, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
+                    self.changes[seat] += 1
             return
         self.notice(i, self.sign_report(i, z))
 

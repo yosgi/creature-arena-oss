@@ -65,7 +65,7 @@ class TideStoryTest(unittest.TestCase):
         self.resolve(i, 'ask_dragon')
         self.resolve(i, 'continue')
 
-    def test_personal_choice_and_actual_shop_consumption(self):
+    def test_one_choice_for_both_and_actual_shop_consumption(self):
         f = self.setup_game()
         self.accept(0)
         self.assertTrue(f.tide_story['accepted'])
@@ -74,24 +74,47 @@ class TideStoryTest(unittest.TestCase):
             self.buy(i)
             self.assertEqual(f.life.coins[i], 33)
             self.assertEqual(f.life.bags[i]['bread'], 3)
-        self.look(0, 'tide_quest')
-        self.assertNotIn('accept', [k for k, _ in f.actions(0)['buttons']])
-        self.look(1, 'tide_quest')
-        self.assertNotIn('accept', [k for k, _ in f.actions(1)['buttons']])
+        for i in (0, 1):
+            self.look(i, 'tide_quest')
+            self.assertNotIn('accept', [k for k, _ in f.actions(i)['buttons']])
         self.assertEqual(f.life.coins, [33, 33])
         self.meet_and_reveal()
         self.assertTrue(f.tide_story['heard'])
-        self.look(0, 'lamplight')
-        self.resolve(0, 'keep_bread')
-        self.assertEqual(f.life.bags[0]['bread'], 3)
-        self.assertNotIn('fisher', f.life.wardrobe[0])
         self.look(1, 'lamplight')
         self.resolve(1, 'give_bread')
-        self.assertEqual(f.life.bags[1]['bread'], 0)
-        self.assertEqual(f.life.wardrobe[1].count('fisher'), 1)
-        self.assertEqual(f.tide_story['choice'], ['keep', 'give'])
-        self.assertIn('已经肯吃东西', self.look(0, 'lamplight')['text'])
-        self.assertNotIn('give_bread', [k for k, _ in self.look(1, 'lamplight')['buttons']])
+        self.assertEqual([bag['bread'] for bag in f.life.bags], [3, 0])
+        self.assertEqual(f.tide_story['choice'], ['give', 'give'])
+        # Neither is asked again, and both have the raincoat.
+        for i in (0, 1):
+            self.assertEqual(f.life.wardrobe[i].count('fisher'), 1)
+            panel = self.look(i, 'lamplight')
+            self.assertIn('已经肯吃东西', panel['text'])
+            self.assertNotIn('give_bread', [k for k, _ in panel['buttons']])
+            self.assertIsNone(f.tide_goal(i))
+
+    def test_bread_from_two_bags_adds_up(self):
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True)
+        f.life.bags[0]['bread'], f.life.bags[1]['bread'] = 1, 1
+        self.assertNotIn('give_bread', [k for k, _ in self.look(0, 'lamplight')['buttons']])
+        self.assertEqual('tide_bakery', f.tide_goal(1))
+        f.life.bags[1]['bread'] = 2
+        self.assertIn('3 / 3', self.look(0, 'lamplight')['text'])
+        self.assertEqual(['lamplight', 'lamplight'], [f.tide_goal(i) for i in (0, 1)])
+        # The friend stands beside it with the same talk open and sees Ampharos eat.
+        f.players[1].update(region=TOWN, pos=list(f.players[0]['pos']))
+        f.tide_open(1, 'lamplight')
+        self.resolve(0, 'give_bread')
+        self.assertEqual([0, 0], [bag['bread'] for bag in f.life.bags])
+        self.assertEqual(['tide_outcome']*2, [p[0] for p in f.panel])
+
+    def test_old_save_with_one_sided_choice_is_joined(self):
+        f = self.setup_game()
+        f.tide_story.update(accepted=True, met=True, heard=True, choice=['give', None])
+        f.life.wardrobe[0].append('fisher')
+        g = self.save_and_restore()
+        self.assertEqual(['give', 'give'], g.tide_story['choice'])
+        self.assertEqual([1, 1], [g.life.wardrobe[i].count('fisher') for i in (0, 1)])
 
     def test_solo_no_duplicate_and_insufficient_stock(self):
         f = self.setup_game(solo=True)
@@ -136,29 +159,28 @@ class TideStoryTest(unittest.TestCase):
             restored.path = room.path
             self.assertTrue(saves.restore(restored, 'owner'))
             saved = restored.game.field
-            self.assertEqual(saved.tide_story['choice'], ['give', None])
+            self.assertEqual(saved.tide_story['choice'], ['give', 'give'])
             self.assertTrue(saved.tide_story['heard'])
             self.assertEqual(saved.life.bags[0]['bread'], 0)
             self.assertEqual(saved.life.wardrobe[0].count('fisher'), 1)
             spot = next(s for s in saved.trip_view(0)['spots'] if s['id'] == 'lamplight')
             self.assertTrue(spot['fed'])
 
-    def test_both_choices_can_give_or_keep(self):
-        for choices in (('give', 'give'), ('keep', 'keep'), ('give', 'keep')):
-            with self.subTest(choices=choices):
+    def test_team_can_give_or_keep(self):
+        for choice in ('give', 'keep'):
+            with self.subTest(choice=choice):
                 f = self.setup_game()
                 self.accept(1)
-                for i in (0, 1):
-                    self.buy(i)
+                self.buy(0)
                 self.meet_and_reveal()
-                for i, choice in enumerate(choices):
-                    self.look(i, 'lamplight')
-                    self.resolve(i, 'give_bread' if choice == 'give' else 'keep_bread')
-                    self.assertEqual(f.life.bags[i]['bread'], 0 if choice == 'give' else 3)
+                self.look(0, 'lamplight')
+                self.resolve(0, choice+'_bread')
+                self.assertEqual(f.life.bags[0]['bread'], 0 if choice == 'give' else 3)
+                for i in (0, 1):
                     self.assertEqual('fisher' in f.life.wardrobe[i], choice == 'give')
-                self.assertEqual(f.tide_story['choice'], list(choices))
+                self.assertEqual(f.tide_story['choice'], [choice]*2)
                 self.assertEqual(next(s for s in f.trip_view(1)['spots']
-                                      if s['id'] == 'lamplight')['fed'], 'give' in choices)
+                                      if s['id'] == 'lamplight')['fed'], choice == 'give')
 
     # ---- the photo below the lighthouse (dragon_photo.py) ----
     def to_outcome(self, i=0, solo=False, give=True):
@@ -227,13 +249,9 @@ class TideStoryTest(unittest.TestCase):
         self.assertIs(shot, f.dragon_photo())
         for i in (0, 1):
             self.assertEqual(1, sum('拍了一张合照' in line for line in f.log[i]))
-        # The second one gives the bread later: no second picture.
+        # No second picture, and no second round of bread.
         f.panel = [None, None]
-        f.life.bags[1]['bread'] = 3
-        self.look(1, 'lamplight')
-        self.resolve(1, 'keep_bread')
-        self.resolve(1, 'continue')
-        self.assertIsNone(f.panel[1])
+        self.assertEqual(['pet'], [k for k, _ in self.look(1, 'lamplight')['buttons']])
 
     def test_photo_does_not_interrupt_a_busy_or_distant_friend(self):
         for setup in (lambda f: f.players[1].update(region=Z('ranch')),

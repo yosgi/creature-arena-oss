@@ -255,9 +255,8 @@ class ChapterTwo:
     def ch2_feed(self, i, key):
         """Offer honey bread so that the lane warden steps aside."""
         try:
-            if key != 'hound' or key in self.flags or self.life.bags[i]['bread'] < 1:
+            if key != 'hound' or key in self.flags or not self.team_take(i, 'bread', 1):
                 return
-            self.life.bags[i]['bread'] -= 1
             self.ch2['fed'] = True
             note = '护巷犬嗅了嗅面包，叼回纸箱里分给了小家伙们。它往旁边让了一步。'
             self.flags[key] = note

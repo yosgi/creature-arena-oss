@@ -344,7 +344,7 @@ class Routes(Helpers):
         self.choose(STRAIGHT)
         self.fight('B')
         self.assertEqual(LEAD, self.panel(0))
-        self.assertEqual(['fight', DETOUR], [c for c, _ in f.actions(0)['buttons']])
+        self.assertEqual(['coop', 'fight', DETOUR], [c for c, _ in f.actions(0)['buttons']])
         self.pick(0, 'fight')
         self.assertIsNotNone(f.fights[0])
         # The friend cannot change the way during the battle.

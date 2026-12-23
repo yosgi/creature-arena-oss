@@ -254,8 +254,9 @@ class BayStory(BayScenes, BayTalks):
             self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
             self.bay_leave[key] = None
             self.bay_note(self.flags[key+WON])
-            if self.results[trial.host]:
-                self.results[trial.host]['bayStory'] = key
+            for seat in trial.seats:
+                if self.results[seat]:
+                    self.results[seat]['bayStory'] = key
         elif key == GYARADOS and not self.bay_calm():
             self.flags[GYARADOS] = '暴鲤龙安静下来了，小鲤鱼王都回到了它身边。'
             self.flags[DAY] = str(self.life.day(self.now))

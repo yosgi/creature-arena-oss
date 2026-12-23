@@ -122,7 +122,7 @@ class DragonPhoto:
         if key == LEAD and cmd == 'shoot' and self.near_dragon(i, NEARBY):
             self.take_photo(i)
         elif key == OLD and self.dragon_photo():
-            self.seen[i][OLD] = 'done'
+            self.mark(i, OLD, 'done')
 
     def offer_photo(self, i):
         """Take the picture right after the bread scene. Do not interrupt someone who walked away

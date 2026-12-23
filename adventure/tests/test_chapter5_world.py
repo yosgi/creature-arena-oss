@@ -695,7 +695,7 @@ class LegendJoin(Helpers, unittest.TestCase):
         f.act(1, 'reply', [f.ticket, True])
         self.assertEqual([None, None], f.fights)
         self.assertIsNone(f.invite)
-        self.assertNotIn(LEGEND, f.seen[1])
+        self.assertNotEqual('胜利', f.seen[1].get(LEGEND))
         self.assertEqual(coins, f.life.coins[1])
 
     def test_offline_partner_does_not_ride_along(self):
@@ -710,7 +710,7 @@ class LegendJoin(Helpers, unittest.TestCase):
         self.assertIsNone(f.fights[1])
         f.finish(0, 'A')
         self.assertEqual('胜利', f.seen[0][LEGEND])
-        self.assertNotIn(LEGEND, f.seen[1])
+        self.assertNotEqual('胜利', f.seen[1].get(LEGEND))
         self.assertEqual(coins, f.life.coins[1])
         # Later number 1 finishes line A: without having fought, "make friends" is not offered.
         f.offline[1] = False

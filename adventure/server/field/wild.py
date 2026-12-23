@@ -25,6 +25,7 @@ from field.interact import Interactions
 from field.journey import Expedition
 from field.movement import OUTDOOR_COMPANION_GAP
 from field.population import Population
+from field.records import Records
 from field.roads import Roads
 from field.signs import Signposts
 from field.walking import Walking
@@ -36,7 +37,7 @@ from world.regions import (MAPS, ROADWORKS, SITES, START, TILE, TOWN, WIDTH, rou
 
 # Gyms and Roads come before the classes whose methods they extend.
 class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMoves, Captures,
-            Encounters, Interactions, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
+            Encounters, Interactions, Records, Walking, MapPlay, titles.MapTitles, Steeds, Mounts, *RULES):
     # Places that are not open yet (regions.ROADWORKS). Tests of the older chapters replace this
     # with an empty set.
     roadworks = ROADWORKS

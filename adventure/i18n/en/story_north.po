@@ -777,8 +777,8 @@ msgid "它也喘着气，翅膀垂下来了一点。"
 msgstr "It's out of breath too. Its wings are drooping a little."
 
 #: server/stories/north_talks.py
-msgid "自己上"
-msgstr "Go in alone"
+msgid "邀请好友一起上"
+msgstr "Ask your friend to join in"
 
 #. said by 旁白
 #: server/stories/north_talks.py

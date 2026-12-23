@@ -554,15 +554,6 @@ msgstr "We fed the little Magikarp by the pier."
 
 #. said by 旁白
 #: server/stories/bay_talks.py
-msgid "同伴正在这里对战。"
-msgstr "Your friend is in a battle here."
-
-#: server/stories/bay_talks.py
-msgid "挑战{title}"
-msgstr "Battle: {title}"
-
-#. said by 旁白
-#: server/stories/bay_talks.py
 msgid "暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。"
 msgstr "Gyarados has been waiting by the pier all this time. It lowers its back and turns its head to look at you."
 
@@ -581,15 +572,6 @@ msgstr "Gyarados bends down and nudges you with its nose. Then it sees its child
 #: server/stories/bay_talks.py
 msgid "暴鲤龙游到栈桥边，低下头，用鼻子轻轻碰了碰你的手。"
 msgstr "Gyarados swims up to the pier, bends down and gently nudges your hand with its nose."
-
-#. said by 旁白
-#: server/stories/bay_talks.py
-msgid "同伴正在和暴鲤龙对战。"
-msgstr "Your friend is battling Gyarados."
-
-#: server/stories/bay_talks.py
-msgid "让它冷静下来"
-msgstr "Calm it down"
 
 #: server/stories/bay_talks.py
 msgid "再准备一下"

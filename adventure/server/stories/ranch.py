@@ -144,13 +144,11 @@ class RanchStory:
         return True
 
     def ranch_enter(self, i):
-        """First visit to the ranch: someone waves. Each player sees it once."""
+        """First visit to the ranch: someone waves. The scene plays once, for whoever is there."""
         if not self.ranch_visible(FRAUD) or CHOICE in self.flags or CALL in self.seen[i]:
             return
-        self.seen[i][CALL] = 1
-        self.record(i, '牧场中间有人招手，脚边趴着一只叫不醒的小羊。')
-        self.want_save = True
-        self.tide_open(i, CALL)
+        self.ranch_record('牧场中间有人招手，脚边趴着一只叫不醒的小羊。')
+        self.tell_team(i, CALL, lambda j: not self.busy(j, include_walk=False), self.tide_open)
 
     def ranch_price(self, i):
         """How much A'Xiang can take from this player: everything below 80."""
@@ -205,7 +203,7 @@ class RanchStory:
                 )
                 rows = EXPOSE + dispute + (('A', '少来这套。打一场，输了就老实认账！'),)
                 if FRAUD not in self.busy_sites and FRAUD not in self.flags:
-                    buttons = [['fight', '挑战阿响']]
+                    buttons = self.fight_buttons(i)
             elif CHOICE in self.flags:
                 rows = ((('旁白', '阿响收下金币，嘴上说着要去买药，脚却朝路口走。'),
                          ('A', '药房在另一边。他这是要去哪儿？'),
@@ -256,10 +254,10 @@ class RanchStory:
             return
         if cmd in ('pay', 'refuse') and CHOICE not in self.flags:
             self.ranch_choose(i, cmd)
-        elif cmd == 'fight' and EVIDENCE in self.flags:
-            self.request(i, key, team=False)
+        elif cmd in ('fight', 'coop') and EVIDENCE in self.flags:
+            self.story_fight(i, key, cmd == 'coop')
 
-    def ranch_won(self, i):
+    def ranch_won(self, seats):
         if FRAUD in self.flags or EVIDENCE not in self.flags:
             return
         self.flags[FRAUD] = '拆穿了假牧羊人，小卷回到阿牧身边。'
@@ -277,7 +275,9 @@ class RanchStory:
             self.notice(seat, note+say('阿牧的谢礼：{gift}', gift=gift))
         self.ranch_herder_post(self.life.residents[HERDER])
         self.ranch_record(self.flags[FRAUD])
-        self.results[i]['ranchStory'] = True
+        for seat in seats:
+            if self.results[seat]:
+                self.results[seat]['ranchStory'] = True
 
     def ranch_place(self, point):
         key = point['id']
@@ -354,7 +354,7 @@ def register(places):
 
 def after_battle(field, trial, outcome):
     if trial.site['id'] == FRAUD and outcome == 'A':
-        field.ranch_won(trial.host)
+        field.ranch_won(trial.seats)
 
 
 def result_closed(field, i, value):

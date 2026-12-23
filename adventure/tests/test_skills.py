@@ -230,11 +230,11 @@ class Rules(unittest.TestCase):
         view = f.view(0)['obstacles']
         self.assertEqual('小火龙', next(v for v in view if v['id'] == o['id'])['who'])
         f.act(0, 'skill', o['id'])
-        self.assertIn(o['id'], f.cleared[0])
+        self.assertIn(o['id'], f.cleared)
         self.assertIn('居合斩', f.notices[0][1])
         self.assertNotIn(spot, f.walls(0, z))
-        # Open only for oneself: for the friend the tree is still there.
-        self.assertIn(spot, f.walls(1, z))
+        # The tree is gone for the friend as well.
+        self.assertNotIn(spot, f.walls(1, z))
         self.assertTrue(f.skill_events[0])
         # Walk in and pick up the item of the corner.
         before = (f.life.coins[0], dict(f.life.bags[0]))
@@ -242,9 +242,9 @@ class Rules(unittest.TestCase):
         self.assertTrue(f.paths[0])
         for _ in range(200):
             f.tick(.075)
-            if o['id'] in f.caches[0]:
+            if o['id'] in f.caches:
                 break
-        self.assertIn(o['id'], f.caches[0])
+        self.assertIn(o['id'], f.caches)
         self.assertNotEqual(before, (f.life.coins[0], f.life.bags[0]))
         self.assertIn('找到了', f.notices[0][1])
 
@@ -263,26 +263,26 @@ class Rules(unittest.TestCase):
             f.tick(.075)
             if not f.walk_to[0]:
                 break
-        self.assertIn(o['id'], f.cleared[0])
+        self.assertIn(o['id'], f.cleared)
 
     def test_regrowth(self):
         f = self.f
         o = self.first('cut')
         self.stand(0, o)
         f.act(0, 'skill', o['id'])
-        self.assertIn(o['id'], f.cleared[0])
+        self.assertIn(o['id'], f.cleared)
         f.now += DAY+1
         f.tick_skills()
         # While someone is in the zone it does not grow back, so nobody is locked into the corner.
-        self.assertIn(o['id'], f.cleared[0])
+        self.assertIn(o['id'], f.cleared)
         f.players[0]['region'] = (o['z']+1) % OUTDOORS
         f.tick_skills()
-        self.assertNotIn(o['id'], f.cleared[0])
+        self.assertNotIn(o['id'], f.cleared)
         self.assertIn((o['x'], o['y']), f.walls(0, o['z']))
 
     def test_reward_under_the_meadow_boulder(self):
         """The boulder in the windmill meadow: the item is not visible before pushing. Afterwards
-        each of the two can take it once.
+        whoever steps on it takes it once, and the friend receives the same.
         """
         f = self.f
         o = next(o for o in OBSTACLES if o['z'] == Z('windmill_meadow') and o['kind'] == 'strength')
@@ -296,16 +296,15 @@ class Rules(unittest.TestCase):
         f.act(0, 'skill', o['id'])
         self.assertIn('下面好像压着什么东西', f.notices[0][1])
         f.players[1]['region'] = o['z']
-        for i in (0, 1):
-            self.assertEqual(o['inside'], shown(i))
-            before = f.life.bags[i].get(item, 0)
-            f.players[i]['pos'] = center(*o['inside'])
+        self.assertEqual([o['inside']]*2, [shown(0), shown(1)])
+        before = [f.life.bags[i].get(item, 0) for i in (0, 1)]
+        f.players[1]['pos'] = center(*o['inside'])
+        for _ in range(2):
             f.tick_skills()
-            self.assertEqual(before+qty, f.life.bags[i][item])
-            self.assertIn('在大石头下面找到了', f.notices[i][1])
-            self.assertIsNone(shown(i))
-            f.tick_skills()
-            self.assertEqual(before+qty, f.life.bags[i][item])
+            self.assertEqual([n+qty for n in before], [bag[item] for bag in f.life.bags])
+            self.assertEqual([None, None], [shown(0), shown(1)])
+        self.assertIn('在大石头下面找到了', f.notices[1][1])
+        self.assertIn('也分给你', f.notices[0][1])
 
     def test_overflow_becomes_coins_instead_of_vanishing(self):
         f = self.f
@@ -319,7 +318,7 @@ class Rules(unittest.TestCase):
 
     def test_town_corner_holds_ten_crown_balls(self):
         """The ring of trees in the top right corner of Tide town: the balls are visible before
-        cutting. Everyone can pick up 10 gold balls inside, once.
+        cutting. Whoever walks in gets 10 gold balls, and so does the friend, once.
         """
         f = self.f
         o = next(o for o in OBSTACLES if o['z'] == Z('tide_town'))
@@ -329,9 +328,10 @@ class Rules(unittest.TestCase):
             view = next(v for v in f.view(i)['obstacles'] if v['id'] == o['id'])
             self.assertEqual(('ball_crown', o['inside'], False),
                              (view['ball'], view['cache'], view['open']))
-            f.players[i]['pos'] = center(*o['inside'])
-            f.tick_skills()
-            f.tick_skills()
+        f.players[0]['pos'] = center(*o['inside'])
+        f.tick_skills()
+        f.tick_skills()
+        for i in (0, 1):
             self.assertEqual(10, f.life.bags[i]['ball_crown'])
             self.assertIn('金冠球 ×10', f.notices[i][1])
 
@@ -385,7 +385,7 @@ class Rules(unittest.TestCase):
                 f.tick(.075)
                 if not f.walk_to[0]:
                     break
-            self.assertTrue(f.is_open(0, o), o)
+            self.assertTrue(f.is_open(o), o)
             self.assertNotIn((o['x'], o['y']), f.walls(0, o['z']), o)
 
     def test_rejections(self):
@@ -394,7 +394,7 @@ class Rules(unittest.TestCase):
         # Squirtle cannot cut trees: only a hint, noted once in the journal.
         self.stand(1, o)
         f.act(1, 'skill', o['id'])
-        self.assertNotIn(o['id'], f.cleared[1])
+        self.assertNotIn(o['id'], f.cleared)
         self.assertEqual(SKILLS['cut']['hint'], f.notices[1][1])
         self.assertEqual('', next(v for v in f.view(1)['obstacles'] if v['id'] == o['id'])['who'])
         f.act(1, 'skill', o['id'])
@@ -404,7 +404,7 @@ class Rules(unittest.TestCase):
         f.players[0]['pos'] = [f.players[0]['pos'][0]+(q[0]-o['x'])*REACH,
                                f.players[0]['pos'][1]+(q[1]-o['y'])*REACH]
         f.act(0, 'skill', o['id'])
-        self.assertNotIn(o['id'], f.cleared[0])
+        self.assertNotIn(o['id'], f.cleared)
         # Another zone, an unknown number or the wrong type: ignored.
         self.stand(0, o)
         f.players[0]['region'] = (o['z']+1) % OUTDOORS
@@ -415,7 +415,7 @@ class Rules(unittest.TestCase):
                     {'x': 1}):
             f.act(0, 'skill', bad)
             f.act(0, 'interact', {'skill': bad})
-        self.assertFalse(f.cleared[0])
+        self.assertFalse(f.cleared)
         # Charmander can do neither rock smash nor strength.
         for kind in ('smash', 'strength'):
             r = self.first(kind)
@@ -430,7 +430,7 @@ class Rules(unittest.TestCase):
         f.add_mon(0, member('geodude', 4, o['z']))
         self.stand(0, o)
         f.act(0, 'skill', o['id'])
-        self.assertIn(o['id'], f.cleared[0])
+        self.assertIn(o['id'], f.cleared)
         self.assertIn((o['x'], o['y']), f.wild_walls(o['z']))
 
     def test_habitat_calls_a_rare_partner_once_a_day(self):
@@ -444,7 +444,7 @@ class Rules(unittest.TestCase):
         m = f.wild[f.serial]
         self.assertEqual(center(*o['inside']), m['home'])
         self.assertGreaterEqual(m['rank'], 4)
-        f.cleared[0].clear()
+        f.cleared.clear()
         f.act(0, 'skill', o['id'])
         self.assertEqual(count+1, len(f.local[o['z']]))
 
@@ -462,17 +462,17 @@ class Rules(unittest.TestCase):
         f.remove(0, m, True)
         self.assertFalse(any(q[2] == m['home'] for q in f.respawn))
         f.now += DAY + 1
-        f.cleared[0].clear()
+        f.cleared.clear()
         f.act(0, 'skill', o['id'])
         self.assertTrue(any(q.get('habitat') == o['id'] for q in f.wild.values()))
 
     def test_corner_items_are_one_time(self):
         f = self.f
         o = next(o for o in OBSTACLES if 'reward' in o)
-        f.caches[0][o['id']] = f.now
+        f.caches[o['id']] = f.now
         f.now += DAY * 3
         f.tick_skills()
-        self.assertIn(o['id'], f.caches[0])
+        self.assertIn(o['id'], f.caches)
 
     def test_boulder_not_pushed_onto_a_wild_partner(self):
         f = self.f
@@ -529,10 +529,10 @@ class Saves(unittest.TestCase):
             r = self.room(folder)
             f = r.game.field
             boulder = next(o for o in OBSTACLES if o['kind'] == 'strength')
-            f.cleared[0][0] = f.now
-            f.cleared[1][5] = f.now-3
+            f.cleared[0] = f.now
+            f.cleared[5] = f.now-3
             f.pushed[boulder['id']] = tuple(boulder['to'])
-            f.caches[1][6] = f.now
+            f.caches[6] = f.now
             f.habitats[2] = f.now
             r.save()
             restored = Room()
@@ -550,7 +550,7 @@ class Saves(unittest.TestCase):
     def test_old_save_without_skills_loads(self):
         with tempfile.TemporaryDirectory() as folder:
             r = self.room(folder)
-            r.game.field.cleared[0][0] = 1
+            r.game.field.cleared[0] = 1
             snapshot = saves.snapshot
 
             def old(room):
@@ -568,7 +568,7 @@ class Saves(unittest.TestCase):
             restored.path = r.path
             self.assertTrue(saves.restore(restored, 'Alice'))
             ff = restored.game.field
-            self.assertEqual([{}, {}], ff.cleared)
+            self.assertEqual({}, ff.cleared)
             self.assertEqual({}, ff.pushed)
             for z in sorted(set(range(OUTDOORS))-ff.roadworks):
                 works = {(g['x']+n, g['y']) for g in GATES[z] if g['kind'] == 'gate'
@@ -580,11 +580,28 @@ class Saves(unittest.TestCase):
                                  len(ff.walls(0, z)-works-village-ff.bay_walls(z)-set(ff.north_walls(z))))
             ff.tick(.075)
 
+    def test_old_saves_that_differ_are_joined(self):
+        """A tree one player had cut is cut for both, and an item only one had taken is handed to
+        the other, once.
+        """
+        reward = next(o for o in OBSTACLES if 'reward' in o and o['reward'][0] == 'ball_crown')
+        saved = dict(cleared=[[[0, 5]], [[0, 9], [1, 3]]], caches=[[], [[reward['id'], 1]]])
+        f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
+        for _ in range(2):
+            f.load_skills(saved)
+            self.assertEqual({0: 9, 1: 3}, f.cleared)
+            self.assertEqual(reward['reward'][1], f.life.bags[0].get('ball_crown', 0))
+            self.assertFalse(f.life.bags[1].get('ball_crown'))
+            saved = f.skill_state()
+        solo = Field([dict(partner=0), dict(partner=1)], True, seed=3)
+        solo.load_skills(dict(cleared=[[], [[1, 3]]]))
+        self.assertEqual({}, solo.cleared)
+
     def test_bad_skill_data_is_ignored(self):
         f = Field([dict(partner=0), dict(partner=1)], False, seed=3)
         f.load_skills(dict(cleared=[[[999, 1], [0, 2]]], pushed=[[0, [1, 1]], [999, [1, 1]]],
                            habitats=[[-5, 1]]))
-        self.assertEqual([{0: 2}, {}], f.cleared)
+        self.assertEqual({0: 2}, f.cleared)
         self.assertEqual({}, f.pushed)  # number 0 is not a boulder
         self.assertEqual({}, f.habitats)
 

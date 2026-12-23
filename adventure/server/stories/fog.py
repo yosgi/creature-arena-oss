@@ -512,13 +512,9 @@ class FogStory:
             elif end:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
-                if LEAD in self.busy_sites:
-                    rows = (('旁白',
-                             say('{name}正在和双弹瓦斯对战。', name=self.players[1-i].get('name', '同伴'))),)
-                else:
-                    rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
-                            ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
-                    buttons = [['fight', '挑战双弹瓦斯'], *self.fog_switch(i)]
+                rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
+                        ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
+                buttons = [*self.fight_buttons(i), *self.fog_switch(i)]
             elif route == DETOUR:
                 rows = (('双弹瓦斯', '狐狸往上游的水边去了。——绕着走，嘘，刚睡着。'),)
                 buttons = self.fog_switch(i)
@@ -594,8 +590,8 @@ class FogStory:
             return
         if cmd in (STRAIGHT, DETOUR):
             return self.fog_choose(cmd)
-        if cmd == 'fight':
-            return self.request(i, LEAD, team=False)
+        if cmd in ('fight', 'coop'):
+            return self.story_fight(i, LEAD, cmd == 'coop')
         if key in PRINTS and cmd == 'follow':
             flag = FOUND[PRINTS.index(key)]
             self.flags[flag] = '1'
@@ -640,18 +636,18 @@ class FogStory:
     def fog_after_trial(self, trial, outcome):
         if trial.site.get('id') != LEAD or outcome in ('retreat', 'error'):
             return
-        done = self.results[trial.host]
+        done = [self.results[seat] for seat in trial.seats if self.results[seat]]
         if outcome != 'A':
-            if done:
-                done['fogStory'] = LEAD
+            for result in done:
+                result['fogStory'] = LEAD
             return
         if WON not in self.flags:
             self.flags[WON] = '1'
             self.fog_record(LOGS[WON])
-            if not self.solo:
+            if not trial.coop and not self.solo:
                 self.notice(1-trial.host, LOGS[WON])
-        if done:
-            done['fogStory'] = FADE
+        for result in done:
+            result['fogStory'] = FADE
 
     def fog_finish(self):
         """Back at the bridge with the fox: the ending depends only on the chosen way and is

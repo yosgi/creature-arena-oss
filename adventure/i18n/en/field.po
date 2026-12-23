@@ -195,8 +195,8 @@ msgid "劲敌对战"
 msgstr "Rival battle"
 
 #: server/field/challenges.py
-msgid "这只精英只能独自挑战。"
-msgstr "You can only face this elite Pokémon alone."
+msgid "和好友一起上"
+msgstr "Go in with your friend"
 
 #: server/field/challenges.py
 msgid "劲敌去峡谷练习了，过一阵才回来。"
@@ -241,6 +241,10 @@ msgstr "This team challenge can't start any more."
 #: server/field/challenges.py
 msgid "发起人离开了挑战地点。"
 msgstr "The one who asked has walked away."
+
+#: server/field/challenges.py
+msgid "{name}开始对战了。"
+msgstr "{name} has started a battle."
 
 #: server/field/challenges.py
 msgid "对战已结束，双方回到原处。"
@@ -349,6 +353,10 @@ msgstr "{mon} heard something!"
 #: server/field/journey.py
 msgid "在潮汐镇领到了{mon}。"
 msgstr "Received {mon} in Tide Town."
+
+#: server/field/panels.py
+msgid "{name}正在这里对战，等这一场打完再来吧。"
+msgstr "{name} is battling here. Come back when it's over."
 
 #: server/field/panels.py
 msgid "先赢下{name}，再来复赛吧。"
@@ -481,6 +489,18 @@ msgstr "splashed back into the water."
 #: server/field/population.py
 msgid "爬起来跑进了草丛。"
 msgstr "got up and ran into the grass."
+
+#: server/field/records.py
+msgid "好友用了你背包里的{item} ×{qty}。"
+msgstr "Your friend used {item} ×{qty} from your Bag."
+
+#: server/field/records.py
+msgid "好友赢下了{name}，{badge}也有你一枚。"
+msgstr "Your friend won at {name}. You get the {badge}, too."
+
+#: server/field/records.py
+msgid "好友赢下了{name}。"
+msgstr "Your friend won at {name}."
 
 #: server/field/release.py
 msgid "初始伙伴会一直陪着你，不能放生。"

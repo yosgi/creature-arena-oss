@@ -274,8 +274,9 @@ class Lamplight(unittest.TestCase):
         self.assertEqual([], f.view(0)['trip']['point']['buttons'])
         self.assertTrue(next(s for s in f.view(0)['trip']['spots']
                              if s['id'] == 'lamplight')['done'])
-        # Personal: the friend has not read anything yet.
-        self.assertNotEqual('done', f.seen[1].get('lamplight'))
+        # One promise for both, and the present too.
+        self.assertEqual('done', f.seen[1].get('lamplight'))
+        self.assertEqual(coins+20, f.life.coins[1])
 
     def test_solo_reads_both_halves(self):
         f = Field([dict(partner=0), dict(partner=1)], True, seed=3)

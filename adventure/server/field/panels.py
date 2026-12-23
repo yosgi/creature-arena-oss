@@ -10,7 +10,7 @@ from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
-from world.places import CLUES, DETAIL, LEGENDS, SETTLED, SKILLS, SPOTS, STEPS, VERBS
+from world.places import CLUES, DETAIL, GYM_STAFF, LEGENDS, SETTLED, SKILLS, SPOTS, STEPS, VERBS
 
 
 class Panels:
@@ -19,9 +19,18 @@ class Panels:
     def actions(self, i):
         """The panel in front of this trainer: text and buttons."""
         key, ticket = self.panel[i]
+        if key in self.busy_sites and not self.fights[i]:
+            return self.watching_panel(i, key, ticket)
         owner = TALK_OWNERS.get(key)
         point = owner.panel(self, i, key, ticket) if owner else None
         return self.common_panel(i, key, ticket) if point is None else point
+
+    def watching_panel(self, i, key, ticket):
+        """While the friend fights here, nothing of the talk goes on."""
+        s = SPOTS.get(key) or GYM_STAFF[key]
+        return self.story_panel(dict(
+            ticket=ticket, id=key, title=s['name'], buttons=[], form='', level=0,
+            text=say('{name}正在这里对战，等这一场打完再来吧。', name=self.partner_name(i))))
 
     def common_panel(self, i, key, ticket):
         s = SPOTS[key]
@@ -86,10 +95,7 @@ class Panels:
             lead = self.players[i]['lead']
             text += say('\n首发{mon}对它{verdict}：{advice}。', mon=FORMS[lead],
                         verdict=verdict(lead, s['form']), advice=advice( lead, s['form']))
-            if key in self.busy_sites:
-                text = '这里已经有人在挑战了。'
-            else:
-                buttons += self.battle_buttons(i, s)
+            buttons += self.battle_buttons(i, s)
         won, claimed = self.seen[i].get(key) == '胜利', self.shared_story_claimed(key)
         if won:
             text += '　已战胜'
@@ -114,11 +120,10 @@ class Panels:
             # second seat.
             if not s.get('coop_only'):
                 buttons.append(['fight', '独自挑战'])
-            # No invitation while the friend has not finished trail A for Thundrel, nor for
-            # elites, whose balance was never tuned for two.
-            if s['kind'] != 'elite' and not self.ch5_partner_blocked(i, key):
+            # No invitation while the friend has not finished trail A for Thundrel.
+            if not self.ch5_partner_blocked(i, key):
                 buttons.append(['coop', '邀请同伴' if alone else '邀请好友'])
-        if s.get('feed') and key not in self.flags and self.life.bags[i]['bread'] >= 1:
+        if s.get('feed') and key not in self.flags and self.team_has(i, 'bread') >= 1:
             buttons.append(['feed', s['feed']])
         return buttons
 

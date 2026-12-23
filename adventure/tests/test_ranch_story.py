@@ -156,23 +156,34 @@ class RanchStoryTest(unittest.TestCase):
                           field.life.coins[1]))
         field.act(0, 'ok', None)
         self.assertIn('小穗的面粉', field.actions(0)['text'])
-        field.ranch_won(0)
+        field.ranch_won([0])
         self.assertEqual(1, field.life.bags[0]['charm'])
 
-    def test_first_visit_calls_each_player_over_once(self):
+    def test_first_visit_calls_the_team_over_once(self):
         field = self.start()
         field.flags['road'] = '山路已经让开了。'
         gate = dict(to=RANCH, landing=(4, 24))
         for seat in (0, 1):
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
-            self.assertEqual(CALL, field.actions(seat)['id'])
-            field.act(seat, 'dismiss', None)
+            if seat == 0:
+                self.assertEqual(CALL, field.actions(seat)['id'])
+                field.act(seat, 'dismiss', None)
+            # Whoever follows later is not told the same again.
+            self.assertIsNone(field.panel[seat])
             self.assertEqual('叫不醒的小羊', field.goal(seat)['name'])
             self.assertTrue(field.nearest(seat, FRAUD)['call'])
             field.players[seat].update(region=Z('windmill_meadow'), pos=center(58, 24))
             field.cross(seat, gate)
             self.assertIsNone(field.panel[seat])
+
+    def test_first_visit_scene_opens_for_a_friend_on_the_same_map(self):
+        field = self.start()
+        field.flags['road'] = '山路已经让开了。'
+        field.players[1].update(region=RANCH, pos=center(30, 24))
+        field.players[0].update(region=Z('windmill_meadow'), pos=center(58, 24))
+        field.cross(0, dict(to=RANCH, landing=(4, 24)))
+        self.assertEqual([CALL, CALL], [field.actions(i)['id'] for i in (0, 1)])
 
     def test_herder_walks_along_and_the_pair_run_off(self):
         field = self.start()

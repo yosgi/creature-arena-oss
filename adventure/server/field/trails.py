@@ -128,7 +128,8 @@ class Trails:
                 self.notice(i, '脚步声惊动了它。再回去等一等吧。')
             elif self.now >= until:
                 self.lurk[i] = None
-                self.seen[i]['trail:'+key] = 4
+                for seat in self.team(i):
+                    self.seen[seat]['trail:'+key] = 4
                 self.record(i, TRAIL_TEXT[key][3])
                 self.notice(i, TRAIL_TEXT[key][3])
                 if dist(p['pos'], center(*TRAILS[key][2])) <= 46:

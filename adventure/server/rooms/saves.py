@@ -323,6 +323,7 @@ def restore(r, key):
     else:
         f.signs = migrate_signs(f.visited, f.finds, f.seen)
     f.load_skills(v.get('skills'))
+    f.settle_records()
     registry.load(f, v)
     f.load_titles(v.get('titles'))
     for settle in registry.hooks('settle'):

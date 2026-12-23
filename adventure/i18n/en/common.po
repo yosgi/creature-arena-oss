@@ -20,7 +20,7 @@ msgstr "Right"
 msgid "海音"
 msgstr "Coraline"
 
-#: server/activities/gyms.py server/field/challenges.py server/stories/lake.py server/stories/tide.py
+#: server/activities/gyms.py server/field/challenges.py server/field/records.py server/stories/lake.py server/stories/tide.py
 msgid "胜利"
 msgstr "Won"
 
@@ -264,6 +264,14 @@ msgstr "Snow"
 msgid "稀有"
 msgstr "Rare"
 
+#: server/field/challenges.py server/stories/north_talks.py
+msgid "和同伴一起上"
+msgstr "Go in with your friend"
+
+#: server/field/challenges.py server/stories/north_talks.py
+msgid "自己上"
+msgstr "Go in alone"
+
 #: server/field/challenges.py web/couch.html web/couch.js
 msgid "共同挑战"
 msgstr "Team challenge"
@@ -275,10 +283,6 @@ msgstr "Draw"
 #: server/field/challenges.py web/game/result_screen.js
 msgid "落败"
 msgstr "Lost"
-
-#: server/field/panels.py server/stories/chapter4.py
-msgid "这里已经有人在挑战了。"
-msgstr "Someone is already battling here."
 
 #: server/field/panels.py server/stories/lake.py
 msgid "1 球"
@@ -347,14 +351,6 @@ msgstr "Showers"
 #: server/stories/bay_talks.py server/world/titles.py
 msgid "烧起来的渔村"
 msgstr "The burning fishing village"
-
-#: server/stories/bay_talks.py server/stories/north_talks.py
-msgid "和同伴一起上"
-msgstr "Go in with your friend"
-
-#: server/stories/bay_talks.py server/stories/north_talks.py
-msgid "邀请好友一起上"
-msgstr "Ask your friend to join in"
 
 #: server/stories/bay_talks.py server/stories/valley.py
 msgid "以后再说"

@@ -143,6 +143,12 @@ class Reins:
             self.keep(seat, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
             # Opening the panel makes it let the rider down (steeds.tick_steed).
             self.tide_open(seat, TEACHER)
+        for seat in self.team(seats[0])[1:]:
+            if 'reins' not in self.seen[seat]:
+                self.seen[seat]['reins'] = '收到了'
+                self.keep(seat, 'reins', '铃野的缰绳', '绳结打得很紧，握的地方磨得发亮。她说第一次骑马，握的就是这一副。')
+                self.record(seat, '好友学会了骑马，铃野也给你留了一副缰绳。')
+                self.notice(seat, '好友学会了骑马，铃野也给你留了一副缰绳。')
         self.want_save = True
 
     def tick_reins(self):

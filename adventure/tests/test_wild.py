@@ -171,7 +171,7 @@ class FieldTest(unittest.TestCase):
                     self.assertEqual(self.a['region'], z)
         shut = [r for r in ROOMS if r[0] in f.roadworks]
         self.assertEqual(len(f.finds[0]), len(ROOMS)-len(UPSTAIRS)-len(shut))
-        self.assertFalse(f.finds[1])
+        self.assertEqual(f.finds[0], f.finds[1])  # searched for both
 
     def test_cross_region_targets_and_harvest(self):
         f = self.field
