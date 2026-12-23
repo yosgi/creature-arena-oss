@@ -8,4 +8,4 @@
 
 孵蛋池覆盖全部 78 条非初始进化线。传说蛋池含急冻鸟、闪电鸟、火焰鸟、超梦、梦幻：三场胜利品质分达到 4 才有 0.5% 概率，到 6 为 1%。所有蛋获得后均可立即孵化；所中池已空时，空池循环会找到尚未获得的家族，不会过早发纪念蛋。旧存档以既有 family id 继续读取。
 
-重建新批次需 PokéAPI `data/v2/csv` 与本地 SpriteCollab 快照：`python3 tools/build_gen1_151.py --csv-dir <csv目录> --archive <SpriteCollab.zip>`。重建后运行 `python3 tools/subset_cjk_font.py <NotoSansSC-Regular.otf>`，并跑 `godot --headless --path . -s res://tests/creatures/test_roster_151.gd`、`test_progress_content.gd`、`test_eggs.gd`、`test_pokedex.gd`。素材来源和公开使用范围见 `assets/ASSETS.md`。
+名册数据已手工调整，直接修改数据文件；一次性的生成脚本已移除。新增文字后运行 `python3 tools/subset_cjk_font.py <NotoSansSC-Regular.otf>`，并跑 `godot --headless --path . -s res://tests/creatures/test_roster_151.gd`、`test_progress_content.gd`、`test_eggs.gd`、`test_pokedex.gd`。素材来源和公开使用范围见 `assets/ASSETS.md`。
