@@ -48,7 +48,7 @@ class Homes:
         """A present for both trainers; only the caller knows that it is the first time."""
         self.want_save = True
         for seat in self.team(i):
-            self.notice(seat, say('{who}送了你{item}', who=who, item=self.stow(seat, item, 1)))
+            self.big(seat, say('{who}送了你{item}', who=who, item=self.stow(seat, item, 1)))
 
     def homes_touch(self, i, key):
         self.seen[i].setdefault(key, SPOTS[key]['name'])

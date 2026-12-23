@@ -33,6 +33,16 @@ class Tower(Town):
             self.assertTrue(clear(f.players[0]['pos'], below))
         self.assertTrue(all(z >= OUTDOORS for z in mt.FLOORS))
 
+    def test_the_stairs_count_as_a_tour_too(self):
+        f = self.f
+        f.players[0].update(region=mt.LOBBY, pos=center(5, 12))
+        f.cross(0, next(g for g in GATES[mt.LOBBY] if g['to'] == mt.FLOORS[1]))
+        self.assertTrue(f.town_flag('maple_tour', 0))
+
+    def test_every_house_of_the_town_keeps_the_parcel(self):
+        self.assertEqual({g['to'] for g in GATES[mt.TOWN] if g['to'] >= OUTDOORS}, mt.TOWN_HOUSES)
+        self.assertTrue(mt.TOWN_HOUSES)
+
     def test_everything_on_a_floor_can_be_reached_from_stairs_and_lift(self):
         for n, z in enumerate(mt.FLOORS):
             free = walk((3, 4), z)

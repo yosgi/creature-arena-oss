@@ -825,7 +825,7 @@ msgid "一个往左搅，一个往右搅。汤转了个花。"
 msgstr "One stirs left, one stirs right. The soup makes a flower."
 
 #: server/stories/homes_data.py
-msgid "你按着，他打结。这一格补得最快。"
+msgid "一个按着，一个打结。这一格补得最快。"
 msgstr "One holds, one ties. No hole was ever mended faster."
 
 #: server/stories/homes_data.py
@@ -854,8 +854,8 @@ msgid "两个人喝，才叫喝茶。"
 msgstr "Drinking together, now that is tea."
 
 #: server/stories/homes_data.py
-msgid "在老茶屋里喝了一杯枫叶茶。"
-msgstr "Drank a cup of maple leaf tea in the Old Teahouse."
+msgid "在老茶屋里收到一份见面礼。他总在桌上多摆一只杯子。"
+msgstr "Was given a small present in the Old Teahouse. He always sets out one cup more."
 
 #: server/stories/homes_data.py
 msgid "你站在旁边陪一会儿，它就长。"

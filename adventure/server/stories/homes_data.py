@@ -208,7 +208,7 @@ TOGETHER = {
     'home_windup': '两个玩具在路上碰见了，互相让了一下。',
     'home_shell': '两个声音叠在一起，听起来像一首歌。',
     'home_soup': '一个往左搅，一个往右搅。汤转了个花。',
-    'home_net': '你按着，他打结。这一格补得最快。',
+    'home_net': '一个按着，一个打结。这一格补得最快。',
     'sprout_view': '你们一人看一只眼，看见的是同一座小镇。',
     'sprout_copy': '两张脸一起贴了上去。这张谁也不许拿走。',
     'sprout_badge': '两张访客证连在一起，没有裁开。',
@@ -217,7 +217,7 @@ TOGETHER = {
 
 CARDS = {
     'tea_grandpa': dict(name='茶爷爷', look=(0, 'grandpa'), zone='maple_bridge',
-                        line='两个人喝，才叫喝茶。', moments=[('home_gift:home_tea', '在老茶屋里喝了一杯枫叶茶。')]),
+                        line='两个人喝，才叫喝茶。', moments=[('home_gift:home_tea', '在老茶屋里收到一份见面礼。他总在桌上多摆一只杯子。')]),
     'flower_aunt': dict(name='花婶', look=(3, 'green_dress'), zone='maple_bridge',
                         line='你站在旁边陪一会儿，它就长。',
                         moments=[('home_done:'+SEEDLING, '把一棵小苗浇到开花。那朵花的颜色像傍晚。')]),

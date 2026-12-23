@@ -8,7 +8,7 @@ import { overhead } from '../actions.js'
 import * as pad from '../pad.js'
 import * as ceremony from '../ceremony.js'
 import { couchSeat, $, ui, pause } from './page.js'
-import { state, me, send } from './session.js'
+import { state, me, send, present } from './session.js'
 import { enabled, soundRunning, unlockSound, beep } from './sound.js'
 import { toast } from './panels.js'
 import { steer, setStick } from './walking.js'
@@ -260,6 +260,7 @@ function padMenu(root, p) {
 
 }
 export function padInput(p) {
+  if (p.nav || Object.values(p.press || {}).some(Boolean)) present()
   // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
   // would skip a line or start talking again.
   if (couchSeat && p.press.a && field.talkHeld()) p = { ...p, press: { ...p.press, a: false } }

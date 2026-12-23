@@ -126,6 +126,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         # The client sends its settings and an idle stick by itself.
         if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
             self.pressed_at[i] = self.now
+        if action == 'here':
+            return  # reading or in a menu
         if self.held(i) or any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':

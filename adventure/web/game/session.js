@@ -57,6 +57,14 @@ let sending = () => {}
 export function onSend(fn) {
   sending = fn
 }
+// Reading and menus send nothing; the server still has to know that somebody is there
+// (server/field/together.py, wake).
+let seenAt = 0
+export function present() {
+  if (performance.now() - seenAt < 9000 || state?.scene.kind !== 'field') return
+  seenAt = performance.now()
+  send('here')
+}
 export function send(action, value) {
   if (!state || ws?.readyState !== WebSocket.OPEN) return
   sending()
