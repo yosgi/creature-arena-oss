@@ -47,6 +47,16 @@ class SpriteBakeryTest(unittest.TestCase):
           }
           console.log(JSON.stringify(out))"""))
 
+    def test_art_uses_no_name_it_does_not_have(self):
+        # A helper that moved to another module only fails when its caller runs, such as the walk
+        # strip of the battle intro.
+        text = re.sub(r"//[^\n]*|/\*.*?\*/|'[^'\n]*'", '', (WEB / 'art.js').read_text(), flags=re.S)
+        called = set(re.findall(r'(?<![.\w])([a-z]\w+)\(', text))
+        known = set(re.findall(r'(?:function|const|let|,)\s+(\w+)', text)) | set(re.findall(r'[{,]\s*(\w+)\s*(?=[,}])', text))
+        known |= {'if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'matchMedia', 'fn', 'fetch', 'setTimeout',
+                  'requestAnimationFrame', 'parseInt', 'async', 'await', 'import'}
+        self.assertEqual(set(), called - known)
+
     def test_figures_are_measured_frame_by_frame(self):
         got = node("""
           const {measureSheet}=await import('./sprite_measure.js')

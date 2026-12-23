@@ -260,7 +260,7 @@ export function walkStrip(id, face, anim = 'Walk', shiny = false) {
   canvas.width = cell * n; canvas.height = h
   const g = canvas.getContext('2d')
   for (let k = 0; k < n; k++) {
-    const { mid, bottom } = stableSpriteAnchor(key, w, h, n, k, row)
+    const { mid, bottom } = anchorsOf(src, [w, h, n])[row * n + k] || src.bounds
     g.save(); g.beginPath(); g.rect(k * cell, 0, cell, h); g.clip()
     g.drawImage(im, k * w, row * h, w, h, k * cell + Math.round(cell / 2 - mid), Math.round(h - bottom), w, h)
     g.restore()
