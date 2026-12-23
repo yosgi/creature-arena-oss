@@ -1,6 +1,7 @@
 """The fraud on the ranch: shared progress, and coins settled per seat."""
 from math import dist
 
+from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import MAPS, ROOMS, OUTDOORS, Z, TILE, center, cell, route
@@ -54,7 +55,7 @@ RUN_TIME = sum(dist(a, b) for a, b in zip(RUN_PATH, RUN_PATH[1:]))*TILE/RUN_SPEE
 OFFER = (
     ('阿响', '哎哟，两位可算来了！瞧瞧，我自家养的羊，毛一闪一闪的，怎么叫都叫不醒。'),
     ('A', '它怎么了？'),
-    ('阿响', f'毛里头憋着电呢！草药房有药，不贵，{FEE} 金币。偏巧我钱袋落在小屋了。'),
+    ('阿响', say('毛里头憋着电呢！草药房有药，不贵，{fee} 金币。偏巧我钱袋落在小屋了。', fee=FEE)),
     ('路过的旅人', '我刚经过草药房，青禾还在。再晚点就说不准了。'),
     ('B', '就那边的牧人小屋？我跑得快，帮你拿去。'),
     ('阿响', '别别别，门锁着呢！你们先垫上，羊要紧。不够也行，身上有多少先给我多少。'),
@@ -167,7 +168,7 @@ class RanchStory:
             self.life.coins[i] -= price
             self.flags[CHOICE] = str(i)
             self.flags[PAID] = str(price)
-            self.notice(i, f'交给阿响 {price} 金币')
+            self.notice(i, say('交给阿响 {price} 金币', price=price))
         else:
             self.flags[CHOICE] = 'refused'
         self.ranch_herder_post(self.life.residents[HERDER])
@@ -196,7 +197,7 @@ class RanchStory:
             if EVIDENCE in self.flags:
                 paid = self.flags[CHOICE] != 'refused'
                 dispute = (
-                    (('A', f'等等。羊回去了，买药的 {self.ranch_paid()} 金币也该还了。'),
+                    (('A', say('等等。羊回去了，买药的 {paid} 金币也该还了。', paid=self.ranch_paid())),
                      ('阿响', '话不能这么说！我在太阳底下守了半天，辛苦费总得有吧？'))
                     if paid else
                     (('A', '把路让开，让阿牧带它回家。'),
@@ -216,8 +217,8 @@ class RanchStory:
                 rows = OFFER
                 price = self.ranch_price(i)
                 if price:
-                    buttons.append(['pay', f'给他 {price} 金币' if price == FEE
-                                    else f'把身上的 {price} 金币全给他'])
+                    buttons.append(['pay', say('给他 {price} 金币', price=price) if price == FEE
+                                    else say('把身上的 {price} 金币全给他', price=price)])
                 buttons.append(['refuse', '先去牧人小屋看看'])
         elif key == EVIDENCE:
             title = '羊铃'
@@ -268,12 +269,12 @@ class RanchStory:
             note = ''
             if payer == str(seat):
                 self.life.coins[seat] += paid
-                self.record(seat, f'阿响退回了你付的 {paid} 金币。')
-                note = f'退回 {paid} 金币。'
+                self.record(seat, say('阿响退回了你付的 {paid} 金币。', paid=paid))
+                note = say('退回 {paid} 金币。', paid=paid)
             # Each player gets the gift; what does not fit into the bag becomes coins (stow).
-            gift = '、'.join(self.stow(seat, item, qty) for item, qty in GIFT)
-            self.record(seat, '阿牧的谢礼：'+gift+'。')
-            self.notice(seat, note+'阿牧的谢礼：'+gift)
+            gift = listing(self.stow(seat, item, qty) for item, qty in GIFT)
+            self.record(seat, say('阿牧的谢礼：{gift}。', gift=gift))
+            self.notice(seat, note+say('阿牧的谢礼：{gift}', gift=gift))
         self.ranch_herder_post(self.life.residents[HERDER])
         self.ranch_record(self.flags[FRAUD])
         self.results[i]['ranchStory'] = True

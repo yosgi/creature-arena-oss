@@ -3,6 +3,7 @@ from math import dist
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ROOT
+from i18n import listing, say
 from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, ENDINGS, GIFT,
                                 GIFT_LINES, GO, LOGS, MACHAMP, MACHAMP_LEVEL, MEET, MEET_LINES,
                                 MEET_MORE, MUBO, NEARBY, NEED, NEST, NUAN, PETS, QIU, SHEEP,
@@ -39,7 +40,7 @@ class NorthTalks:
                 if left and said:
                     rows = MEET_MORE
                 elif left:
-                    rows = (('木伯', '还差'+'、'.join(left)+'。羊圈在西边，打铁铺在东边，茶棚在南边。'),)
+                    rows = (('木伯', say('还差{names}。羊圈在西边，打铁铺在东边，茶棚在南边。', names=listing(left))),)
                 else:
                     rows = (('木伯', '都借来啦？快，老伙计等不及了。'),)
                 buttons.append(['warm', '帮他搓搓手'])
@@ -47,7 +48,8 @@ class NorthTalks:
                     ask()
             elif done:
                 rows = ((('木伯', '老伙计，胳膊上的头巾还系着呢。路上没淘气吧？'),) if gone and self.north_owner() == i else
-                        (('木伯', '怪力跟着你们，我放心。今天是第%d个雪人。' % self.north_snowmen()),) if gone else
+                        (('木伯', say('怪力跟着你们，我放心。今天是第{n}个雪人。', n=self.north_snowmen())),) if gone
+                        else
                         (('木伯', '每天一早，怪力就在桥那头等我。你们来得正好，雪人缺个鼻子。'),))
                 if said:
                     rows = (('木伯', '大风之前过来过一个人，背着个旅行包。'),
@@ -79,9 +81,9 @@ class NorthTalks:
                         (('秋嫂', '桥上那根绳子还结实吧？它们仨现在一听见你的脚步声，就挤到栅栏边上来。'),))
             else:
                 rows = (('秋嫂', '风把栅栏吹倒了，三只羊都跑进了雪地里。'),
-                        ('秋嫂', '人一走近，它们就往反方向跑。你在后头赶，'
-                         + ('让%s守着圈门开关。' % (FORMS[self.players[i]['lead']]
-                                            if len(self.north_crew()) < 2 else mate))),
+                        ('秋嫂', say('人一走近，它们就往反方向跑。你在后头赶，让{mate}守着圈门开关。',
+                                   mate=(FORMS[self.players[i]['lead']]
+                                         if len(self.north_crew()) < 2 else mate))),
                         ('秋嫂', '门别开太久，里头的会溜出来。'))
         elif key == TIE:
             if TIE in self.flags:
@@ -103,13 +105,15 @@ class NorthTalks:
                         (('暖婆婆', '今天的汤里有你们爱吃的。坐，坐。'),))
             else:
                 left = 3-len(self.north_homed())
-                rows = (('暖婆婆', '横梁拆给你们没问题。可我那%s毽子草给风吹到西边坡上去了。' % ('几只' if left == 3 else '%d只' % left)), ('暖婆婆', '雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。'))
+                rows = (('暖婆婆', '横梁拆给你们没问题。可我那几只毽子草给风吹到西边坡上去了。' if left == 3 else
+                         say('横梁拆给你们没问题。可我那{n}只毽子草给风吹到西边坡上去了。', n=left)),
+                         ('暖婆婆', '雪一斜着飘，就是要起风了。站到它前头，替它挡一挡。'))
         elif key == MACHAMP:
             form = 'machamp'
             if at == 'gather':
                 left = [NEED[k] for k in self.north_missing()]
                 if left:
-                    rows = (('旁白', '怪力抱着木头，冲你点点头。材料还差'+'、'.join(left)+'。'),)
+                    rows = (('旁白', say('怪力抱着木头，冲你点点头。材料还差{names}。', names=listing(left))),)
                     buttons.append(['pat', '拍拍它的胳膊'])
                 else:
                     rows = (('旁白', '绳子、铁钉、横梁都齐了。怪力高兴得秀了秀肌肉。'),
@@ -134,7 +138,7 @@ class NorthTalks:
         elif key == BIRD:
             form = 'skarmory'
             if key in self.busy_sites:
-                rows = (('旁白', mate+'正在和盔甲鸟抢绳子。'),)
+                rows = (('旁白', say('{mate}正在和盔甲鸟抢绳子。', mate=mate)),)
             else:
                 rows = (('旁白', '盔甲鸟踩着绳头，张开翅膀，不让人靠近。'),)
                 if self.n_losses:
@@ -149,10 +153,9 @@ class NorthTalks:
         elif key == CARVE:
             title, rows = '桥柱上的灯塔', (('旁白', CARVING),)
         elif key == SNOW:
-            rows = (('旁白', '一排雪人，一共%d个。%s' % (self.north_snowmen(),
-                                              '最边上两个，戴着你们俩的头发和帽子。' if done and days
-                                              else '每一个都朝着山谷对面。' if not done
-                                              else '最大的那个，围着木伯的围巾。')),)
+            rows = (('旁白', say('一排雪人，一共{n}个。', n=self.north_snowmen())
+                     + ('最边上两个，戴着你们俩的头发和帽子。' if done and days else
+                        '每一个都朝着山谷对面。' if not done else '最大的那个，围着木伯的围巾。')),)
         elif key == SHEEP:
             form, rows = 'mareep', (('旁白', '三只咩利羊挤到栅栏边，把脑袋往你手底下拱。'),)
             buttons.append(['pet', '摸摸它'])
@@ -166,7 +169,8 @@ class NorthTalks:
             title, rows, form = '暖婆婆的茶棚', SOUP_LINES, 'machamp'
             vote = self.n_votes.get(1-i) if self.north_pair() else None
             if vote:
-                rows = (('旁白', mate+'想'+('带怪力一起走。' if vote == GO else '让怪力留下来陪木伯。')),)
+                rows = (('旁白', say('{mate}想带怪力一起走。' if vote == GO
+                                     else '{mate}想让怪力留下来陪木伯。', mate=mate)),)
             buttons = [[GO, '一起走'], [STAY, '留下来陪木伯']]
         return self.story_panel(dict(ticket=ticket, id=key, title=title, text=self.tide_lines(rows),
                                      buttons=buttons, form=form, level=0))
@@ -226,7 +230,7 @@ class NorthTalks:
             team = self.suggested(i, key)
             self.party[i][:] = team
             self.manage(i, ['lead', team[0]])
-            self.notice(i, '已调整编队，首发'+FORMS[p['lead']]+'。')
+            self.notice(i, say('已调整编队，首发{mon}。', mon=FORMS[p['lead']]))
             self.inspect(i, key)
         elif cmd == 'join' and key == MACHAMP and at == 'done':
             self.north_join(i)
@@ -237,8 +241,8 @@ class NorthTalks:
         first = next(iter(self.n_votes), i)
         self.n_votes[i] = cmd
         if self.north_pair() and self.n_votes.get(1-i) != cmd:
-            self.notice(1-i, self.partner_name(1-i)+'想'+('带怪力一起走' if cmd == GO
-                                                         else '让怪力留下来')+'，去茶棚商量一下吧。')
+            self.notice(1-i, say('{name}想带怪力一起走，去茶棚商量一下吧。' if cmd == GO else
+                                 '{name}想让怪力留下来，去茶棚商量一下吧。', name=self.partner_name(1-i)))
             return self.notice(i, '等同伴也选一样的才算数，之前都可以改主意。')
         self.n_votes = {}
         self.flags[CHOICE] = cmd

@@ -19,6 +19,7 @@ from random import Random
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ROOT
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import OUTDOORS, ROOMS, TILE, Z, cell, center
@@ -433,12 +434,12 @@ class SchoolStory:
                 self.school_tell(mate, EARS_TALK)
             elif beside and self.now-told['at'] < 40:
                 told.update(told=True, next=self.now+BARK_EVERY)
-                self.notice(mate, '%s的影子还长着耳朵。让%s站到窗边的光里。' % (self.school_name(seat),
-                                                              self.school_name(seat)))
+                self.notice(mate,
+                            say('{name}的影子还长着耳朵。让{name}站到窗边的光里。', name=self.school_name(seat)))
             elif mate is None or self.now-told['at'] > 15:
                 told.update(told=True, next=self.now+BARK_EVERY)
                 self.school_mark('bark', seat)
-                self.notice(seat, '%s冲着你的影子叫个不停，又看了看窗边的光。' % FORMS[p['lead']])
+                self.notice(seat, say('{mon}冲着你的影子叫个不停，又看了看窗边的光。', mon=FORMS[p['lead']]))
         x, y = cell(p['pos'])
         if (told['told'] and p['region'] == SCHOOL and y <= 5
             and any(abs(x-w) <= 1 for w in WINDOWS) and not self.panel[seat]
@@ -455,7 +456,7 @@ class SchoolStory:
             return self.school_ten(i)
         self.school_press[i] = self.now
         self.tide_open(i, GHOST)
-        self.notice(mate, '%s开始数了，八……九……快去一起按「数到十」。' % self.school_name(i))
+        self.notice(mate, say('{name}开始数了，八……九……快去一起按「数到十」。', name=self.school_name(i)))
         if (self.players[mate]['region'] == SCHOOL and self.players[mate]['pos'][0] > LAST_LEFT
             and not self.busy(mate)):
             self.school_tell(mate, GHOST)
@@ -483,7 +484,9 @@ class SchoolStory:
         self.want_save = True
         j = 1-i
         if not self.solo and not self.offline[j] and self.flags.get(VOTES[j]) != cmd:
-            self.notice(j, '%s想让阿影%s。去最后一间教室一起决定吧。' % (self.school_name(i), CHOICES[cmd]))
+            self.notice(j,
+                        say('{name}想让阿影{choice}。去最后一间教室一起决定吧。', name=self.school_name(i),
+                            choice=CHOICES[cmd]))
             self.tide_open(i, HOME_TALK)
             if self.panel[j] and self.panel[j][0] in (HOME_TALK, GHOST):
                 self.tide_open(j, HOME_TALK)
@@ -528,7 +531,7 @@ class SchoolStory:
                 self.school_play('leave', seat, here, gain=(seat, gain))
         for i in self.school_seats():
             if i != seat:
-                self.notice(i, '阿影钻进了%s的影子里，一起放学了。' % self.school_name(seat))
+                self.notice(i, say('阿影钻进了{name}的影子里，一起放学了。', name=self.school_name(seat)))
 
     def school_after_trial(self, trial, outcome):
         """A playful battle: win, loss, draw, retreat and disconnect all count, so nobody gets
@@ -538,7 +541,8 @@ class SchoolStory:
             return
         if PLAYED not in self.flags or outcome == 'A':
             self.flags[PLAYED] = outcome
-        self.school_record('陪阿影比了一场。它' + ('输了，笑得直打滚。' if outcome == 'A' else '赢了，得意地吐出舌头。'))
+        self.school_record('陪阿影比了一场。它输了，笑得直打滚。' if outcome == 'A'
+                           else '陪阿影比了一场。它赢了，得意地吐出舌头。')
         for i in trial.seats:
             if self.results[i]:
                 self.results[i]['schoolStory'] = True
@@ -682,7 +686,7 @@ class SchoolStory:
                 name = '哪里都找不到，问问同伴'
             else:
                 name = ('站到窗边的光里' if seat == i or seat is None
-                        else '让%s站到窗边的光里' % self.school_name(seat))
+                        else say('让{name}站到窗边的光里', name=self.school_name(seat)))
         return dict(id=GHOST, name=name, z=s['z'], x=s['x'], y=s['y'])
 
     def school_touch(self, i, key):
@@ -695,9 +699,9 @@ class SchoolStory:
         if key in DESKS and hide == 0:
             self.school_slap(i, DESKS.index(key))
         elif key == FRAMES and hide == 1:
-            self.notice(i, '有一张画像在偷看你。'
-                        + ('两个人一左一右站到它两边试试。' if self.school_mate(i) is not None
-                           else '站到它旁边，盯住它试试。'))
+            self.notice(i, '有一张画像在偷看你。两个人一左一右站到它两边试试。'
+                        if self.school_mate(i) is not None else
+                        '有一张画像在偷看你。站到它旁边，盯住它试试。')
         elif key == LIGHT:
             self.notice(i, '窗外的光斜斜地落在地板上，影子拉得老长。')
         elif key == SHUT:
@@ -723,20 +727,24 @@ class SchoolStory:
         if key == STOLEN_TALK:
             rows = STOLEN_LINES
         elif key == EARS_TALK:
-            rows = (('旁白', '%s的影子头顶上，冒出了一对尖耳朵。' % self.school_name(1-i)),
+            rows = (('旁白', say('{name}的影子头顶上，冒出了一对尖耳朵。', name=self.school_name(1-i))),
                     ('AB'[i], '别动……你的影子，有耳朵。'),
-                    ('旁白', '让%s走到窗边的光里，它就藏不住了。' % self.school_name(1-i)))
+                    ('旁白', say('让{name}走到窗边的光里，它就藏不住了。', name=self.school_name(1-i))))
         elif key == HOME_TALK or key == GHOST and stage == 'choice':
             title, form = '阿影', 'gengar'
             mine, theirs = (self.flags.get(VOTES[n]) for n in (i, 1-i))
             if mine in CHOICES:
-                rows = (('旁白', '你想让阿影%s。等%s也选一样的，就定下来了。' % (CHOICES[mine], self.school_name(1-i))),)
+                rows = (('旁白',
+                         say('你想让阿影{choice}。等{name}也选一样的，就定下来了。', choice=CHOICES[mine],
+                             name=self.school_name(1-i))),)
             elif key == HOME_TALK:
                 rows = HOME_LINES
             else:
                 rows = (('旁白', '阿影抱着膝盖，看看你们，又看看窗外的放学小路。'),)
             if theirs in CHOICES and not self.solo and mine not in CHOICES:
-                rows += (('旁白', '%s想让阿影%s。' % (self.school_name(1-i), CHOICES[theirs])),)
+                rows += (('旁白',
+                          say('{name}想让阿影{choice}。', name=self.school_name(1-i),
+                              choice=CHOICES[theirs])),)
             if stage == 'choice':
                 buttons = [[k, label] for k, label in CHOICES.items()]
         elif key == GHOST:
@@ -748,7 +756,7 @@ class SchoolStory:
                 rows, buttons = LAST_LINES + (('旁白', '阿影抱紧手记，摇摇头。它不认输，要再比一场。'),), fight
             elif (self.school_press[i] is not None
                   and self.now-self.school_press[i] <= COUNT_WINDOW and mate is not None):
-                rows = (('旁白', '八……九……等%s一起。' % self.school_name(mate)),)
+                rows = (('旁白', say('八……九……等{name}一起。', name=self.school_name(mate))),)
             else:
                 rows = (('旁白', '阿影笑得直打滚。笑完了，它捂住眼睛，好像在等你们数数。' if self.flags.get(PLAYED) == 'A'
                          else '阿影得意地吐出长舌头，又捂住眼睛，好像在等你们数数。'),)

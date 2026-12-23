@@ -5,6 +5,7 @@ from battle.encounter import member
 from battle.trials import POWER, Trial
 from creatures.field_data import FORMS, ROOT
 from field.rewards import NO_XP, STARTER_ONLY_RULE, share_rule
+from i18n import say
 from stories.chapter5 import PARTNER_WAIT
 from stories.fog import FAR
 from stories.registry import FOES, hooks
@@ -97,7 +98,7 @@ class Challenges:
         self.ticket += 1
         self.invite = dict(host=i, id=key, ticket=self.ticket, until=self.now+35, rival2=rival2,
                            rival3=rival3, name=DUELS[key]['name'] if duel
-                           else '共同挑战 · '+SPOTS[key]['name'])
+                           else say('共同挑战 · {name}', name=SPOTS[key]['name']))
         self.notice(i, '邀请已送到。')
         # An open dialogue hides the invitation bar. Close it when the friend is talking to the
         # same person; otherwise send a notice.
@@ -106,11 +107,12 @@ class Challenges:
                 self.panel[j] = None
                 self.changes[j] += 1
             else:
-                self.notice(j, '同伴邀请你：'+self.invite['name']+'。说完话就能回应。')
+                self.notice(j, say('同伴邀请你：{name}。说完话就能回应。', name=self.invite['name']))
         elif self.town_play[j]:
             # A town game covers the invitation bar, so say it in a notice. The client swaps in
             # the button name of that player's device.
-            self.notice(j, '同伴邀请你：'+self.invite['name']+'。按 Y 接受。')
+            self.notice(j, say('同伴邀请你：{name}。按 Y 接受。', name=self.invite['name']),
+                        cue='invitation')
 
     def reply(self, i, value):
         v = self.invite
@@ -236,8 +238,11 @@ class Challenges:
             if result == 'loss' and not trial.duel and self.eases(site):
                 rule += EASE_LINE
             title = FORMS[site['form']] if site.get('kind') in ('elite', 'legend') else site['name']
-            line = title+' · '+{'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
-                                'repelled': '击退'}[result]
+            line = say('{name} · {result}', name=title,
+                       result={'draw': '平手', 'error': '连接中断', 'victory': '胜利', 'loss': '落败',
+                               'repelled': '击退'}[result])
+            # What the result screen shows below its banner, which already tells the result.
+            heading = line if result == 'error' else title
             if result != 'error':
                 self.stats[i]['battles'] += 1
                 if trial.duel:
@@ -253,7 +258,9 @@ class Challenges:
                 and not (self.solo and i == 1)):
                 # A rematch only counts for trainers who beat the original gym. An invited friend
                 # still plays it, without a win or coins.
-                line += ' · 先赢下'+SPOTS[need]['name']+'，复赛才算数'
+                note = say(' · 先赢下{name}，复赛才算数', name=SPOTS[need]['name'])
+                line += note
+                heading = title+note
                 rule = NO_XP['rematch']
             elif won and not trial.duel:
                 fresh = self.seen[i].get(k) != '胜利'
@@ -265,7 +272,7 @@ class Challenges:
                 bot = self.solo and i == 1
                 if site.get('badge') and fresh and not bot:
                     badge = site['badge']
-                    line += ' · 获得'+badge
+                    line += say(' · 获得{badge}', badge=badge)
                     self.refresh_caps(i)
                     # A seat played by the AI for an absent friend writes no keepsake; that waits
                     # until they win together.
@@ -275,7 +282,8 @@ class Challenges:
                         mate = ('AI 同伴' if not self.solo and self.offline[1-i]
                                 else self.partner_name(i))
                         self.keep(i, 'maple_badge', '第一枚双人徽章',
-                                  site['badge']+' · 和'+mate+'一起在'+site['name']+'拿到。')
+                                  say('{badge} · 和{mate}一起在{name}拿到。', badge=site['badge'],
+                                      mate=mate, name=site['name']))
                     self.want_save = True
                 if fresh and k in AFTER:
                     self.record(i, AFTER[k])
@@ -304,6 +312,7 @@ class Challenges:
             if self.solo and i == 1:
                 continue
             self.results[i] = dict(kind='wildResult', result=result, trial=line,
+                                   heading=heading,
                                    key=trial.foe['form'], before=before, after=after,
                                    gained=after['xp']-before['xp'], coins=prize,
                                    coinsLost=lost if result == 'loss' and trial.locked_gym

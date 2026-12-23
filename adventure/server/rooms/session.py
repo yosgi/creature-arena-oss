@@ -1,6 +1,7 @@
 from creatures.growth import describe
 from creatures.roster import PARTNERS, valid
 from field.wild import Field
+from i18n import Name
 
 
 def trainer(i):
@@ -97,7 +98,7 @@ class Adventure:
         name = ''.join(c for c in name if c.isalnum() or c in ' ·_-').strip()[:8]
         if not name:
             return
-        self.players[i].update(name=name, look=look)
+        self.players[i].update(name=Name(name), look=look)
         self.ready[i] = True
         if all(self.ready):
             self.open_picker()

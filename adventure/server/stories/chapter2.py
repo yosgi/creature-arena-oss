@@ -13,6 +13,7 @@ and works in any order.
 import copy
 import logging
 
+from i18n import say
 from stories.episode import Episode
 from world.places import AFTER, SPOTS
 from world.regions import Z
@@ -226,7 +227,7 @@ class ChapterTwo:
             line = ('栗子跟着你出发了。它不进精灵球，就走在队伍外面，一步一回头，看一眼车站的方向。' if cmd == 'follow' else
                     '栗子搬进了阿枫家的院子。早上它还会去站台转一圈，转完就回家吃饭。')
             for seat in ([0] if self.solo else [0, 1]):
-                self.record(seat, '纪念册 · ' + line)
+                self.record(seat, say('纪念册 · {line}', line=line))
                 self.seen[seat]['chestnut'] = line
             return self.notice(i, line)
 

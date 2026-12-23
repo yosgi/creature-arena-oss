@@ -20,6 +20,7 @@ wood.
 from math import dist
 from random import Random
 
+from i18n import say
 from stories.episode import Episode
 from stories.north_data import (ACT, ARON, BIRD, CARDS, CARVE, CHOICE, DAY, DEN, DEN_MID, EASE,
                                 FIELD_MID, FLOOR, FOUND, GATE, GIFT, GO, HOME, LEVEL, LOGS,
@@ -158,14 +159,14 @@ class NorthStory(NorthGames, NorthTalks):
         flags = self.flags
         if STEP not in flags and (MACHAMP in flags or self.shared_story_claimed(MACHAMP)):
             flags.setdefault(MACHAMP, '山脊石桥已连通。')
-            flags.update({k: flags.get(k, NEED[k]+'已经用在桥上了。') for k in MATERIALS})
+            flags.update({k: flags.get(k, say('{item}已经用在桥上了。', item=NEED[k])) for k in MATERIALS})
             flags.update({STEP: 'done', 'north_met': 1, 'north_nest': 1, HOME: '012',
                           CHOICE: GO if self.shared_story_claimed(MACHAMP) else STAY,
                           DAY: self.life.day(self.now)})
         elif self.build_at:
             # An older version was laying the last planks: count all materials and return to the
             # bridge to continue.
-            flags.update({k: flags.get(k, NEED[k]+'已经备齐了。') for k in MATERIALS})
+            flags.update({k: flags.get(k, say('{item}已经备齐了。', item=NEED[k])) for k in MATERIALS})
             flags['north_met'] = 1
         elif any(k in flags for k in MATERIALS):
             flags.setdefault('north_met', 1)

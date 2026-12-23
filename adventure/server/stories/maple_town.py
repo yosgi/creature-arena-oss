@@ -16,6 +16,7 @@ from math import dist, hypot
 
 from activities.town_games import GAMES, checkup
 from creatures.field_data import FORMS
+from i18n import listing, say
 from stories.episode import Episode
 from world import town_map
 from world import town_train
@@ -255,7 +256,7 @@ class MapleTown:
             else:
                 n = self.town_count(i)
                 self.town_say(key, '「八个章都齐了！看见最后那节车厢了吗？」' if n == len(STAMPS) else
-                              '「%d 个章了，盖得真漂亮。」' % n if n else '「不着急，慢慢玩。」')
+                              say('「{n} 个章了，盖得真漂亮。」', n=n) if n else '「不着急，慢慢玩。」')
             return self.town_begin(i, 'card')
         if key == 'town_painter':
             return self.town_begin(i, 'sitting')
@@ -293,7 +294,9 @@ class MapleTown:
         self.town_say('town_granny', '「原来是你呀！那以后，我多做一块。」')
         for seat in ([0] if self.solo else [0, 1]):
             if self.players[seat]['region'] == TOWN:
-                self.notice(seat, '围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你'+self.stow(seat, 'bread', 1))
+                self.notice(seat,
+                            say('围裙口袋里钻出一只皮丘，嘴边全是糖渣。\n糖饼婆婆送了你{item}',
+                                item=self.stow(seat, 'bread', 1)))
 
     # Panels: lift, picture frames, wall pictures, prize shelf, wristband.
     def town_panel(self, i, key, ticket):
@@ -311,7 +314,7 @@ class MapleTown:
                     else '贴着好多张画。最下面留了两个空位，铅笔写着「给下两位」。')
         elif key == 'town_shelf':
             mine = sum(k.startswith('maple_prize:') for k in self.flags)
-            text = '套圈赢来的 %d 样东西，一样一样摆好了。' % mine if mine else '架子空着。套圈摊赢来的东西，老板会送到这儿来。'
+            text = say('套圈赢来的 {n} 样东西，一样一样摆好了。', n=mine) if mine else '架子空着。套圈摊赢来的东西，老板会送到这儿来。'
         elif key == 'sprout_band':
             text = '「今天谢谢你们来参观！这只健康手环送给你的伙伴，会数步子，也会数心跳。」'
             buttons = [['yes', '收下'], ['no', '不用了，谢谢']]
@@ -343,7 +346,7 @@ class MapleTown:
                 self.visited[seat].append(z)
         if floor and not self.town_flag('maple_tour', i):
             self.town_set('maple_tour', i)
-        self.notice(i, '叮！'+FLOOR_NAMES[floor])
+        self.notice(i, say('叮！{floor}', floor=FLOOR_NAMES[floor]))
 
     def town_leaving(self, i, obj):
         """The first time someone who visited the upper floors leaves, the front desk offers the
@@ -374,7 +377,7 @@ class MapleTown:
             self.stop(i)
             if other.join(i):
                 self.town_play[i] = other
-                self.notice(friend, (self.players[i].get('name') or '好友')+'来一起玩了！')
+                self.notice(friend, say('{name}来一起玩了！', name=self.players[i].get('name') or '好友'))
                 return
             if kind in ('race', 'contest', 'checkup', 'sitting'):
                 # These take place on a field in the town, one round at a time; watch the friend
@@ -412,13 +415,15 @@ class MapleTown:
         if self.flags.get('maple_day:%d:%s' % (i, kind)) != today:
             self.flags['maple_day:%d:%s' % (i, kind)] = today
             self.life.coins[i] += DAILY
-            lines.append('金币 +%d' % DAILY)
+            lines.append(say('金币 +{qty}', qty=DAILY))
         key = 'maple_stamp:%d:%s' % (i, kind)
         if key not in self.flags:
             self.flags[key] = '1'
             self.town_set('maple_card', i)
             n = self.town_count(i)
-            lines.insert(0, '集章卡盖上了「%s」 %d / %d' % (STAMP_NAMES[kind], n, len(STAMPS)))
+            lines.insert(0,
+                         say('集章卡盖上了「{stamp}」 {n} / {count}', stamp=STAMP_NAMES[kind], n=n,
+                             count=len(STAMPS)))
             self.town_effect('stamp', *self.players[i]['pos'], i, n)
             if n >= CROWN_AT and CROWN not in self.life.wardrobe[i]:
                 self.life.wardrobe[i].append(CROWN)
@@ -434,7 +439,7 @@ class MapleTown:
                         self.notice(seat, text)
                 lines.append(text)
         if lines:
-            self.notice(i, '\n'.join(lines))
+            self.notice(i, listing(lines, '\n'))
 
     def town_finished(self, i, play):
         if play.stamp:
@@ -442,16 +447,19 @@ class MapleTown:
         if play.kind == 'photo' and play.snap:
             names = [self.players[n].get('name') or '好友'
                      for n in ([0, 1] if self.solo else play.seats)]
-            self.keep(i, 'maple_photo', '红叶桥合影', '、'.join(names)+'，还有伙伴们，在红叶老桥上。', snap=play.snap)
+            self.keep(i, 'maple_photo', '红叶桥合影',
+                      say('{names}，还有伙伴们，在红叶老桥上。', names=listing(names)), snap=play.snap)
         elif play.kind == 'checkup':
             card = checkup(self.players[i]['lead'])
             name = FORMS[self.players[i]['lead']]
-            self.keep(i, 'maple_checkup', name+'的体检卡',
-                      '，'.join('%s：%s' % (a, b) for a, b in card['rows'])+'。医嘱：'+card['advice']+'。')
+            self.keep(i, 'maple_checkup', say('{name}的体检卡', name=name),
+                      say('{names}。医嘱：{advice}。',
+                          names=listing((say('{what}：{result}', what=a, result=b)
+                                         for a, b in card['rows']), '，'), advice=card['advice']))
             today = str(self.life.day(self.now))
             if self.flags.get('maple_day:%d:checkup' % i) != today:
                 self.flags['maple_day:%d:checkup' % i] = today
-                self.notice(i, '体检卡收进了手记\n送你'+self.stow(i, 'salve', 1))
+                self.notice(i, say('体检卡收进了手记\n送你{item}', item=self.stow(i, 'salve', 1)))
             self.want_save = True
         elif play.kind == 'sitting':
             p = self.players[i]
@@ -487,8 +495,8 @@ class MapleTown:
         if job and not job.get('end'):
             if i not in job['seats']:
                 job['seats'].append(i)
-                return self.notice(i, '一起送！包裹是给'+PARCELS[job['to']][0]+'的。')
-            return self.notice(i, '包裹在你手上呢！去'+PARCELS[job['to']][0]+'吧。')
+                return self.notice(i, say('一起送！包裹是给{name}的。', name=PARCELS[job['to']][0]))
+            return self.notice(i, say('包裹在你手上呢！去{name}吧。', name=PARCELS[job['to']][0]))
         last = job['to'] if job else -1
         to = self.rng.choice([n for n in range(len(PARCELS)) if n != last])
         name, x, y, _ = PARCELS[to]
@@ -496,7 +504,7 @@ class MapleTown:
         self.town_job = dict(to=to, seats=[i], start=self.now, robot=list(start), face=0,
                              robotDone=0, end=0, won=None,
                              path=route(start, center(x, y), TOWN, travel=True, blocked=set()))
-        self.notice(i, '把包裹送到'+name+'！\n小机器人也领了一个，看看谁先到。')
+        self.notice(i, say('把包裹送到{name}！\n小机器人也领了一个，看看谁先到。', name=name))
 
     def tick_job(self, dt):
         job = self.town_job
@@ -566,8 +574,9 @@ class MapleTown:
         if stop == n and left > .5:
             return self.town_hop(i)
         self.town_wait[i] = n
-        self.notice(i, '小火车还有 %d 秒到%s，在这儿等一等。' % (round(town_train.eta(self.now, n)),
-                                                  STATIONS[n]['name']))
+        self.notice(i,
+                    say('小火车还有 {eta} 秒到{name}，在这儿等一等。', eta=round(town_train.eta(self.now, n)),
+                        name=STATIONS[n]['name']))
 
     def town_hop(self, i):
         friend = self.town_friend(i)
@@ -578,7 +587,7 @@ class MapleTown:
             self.town_wait[seat], self.town_off[seat] = None, False
             self.players[seat]['moving'] = False
         if friend is not None and self.town_ride[friend]:
-            self.notice(friend, (self.players[i].get('name') or '好友')+'坐到你旁边了。')
+            self.notice(friend, say('{name}坐到你旁边了。', name=self.players[i].get('name') or '好友'))
 
     def town_station(self, i):
         """Where to stand when getting off now: this stop, or the nearest one on the way."""
@@ -603,7 +612,7 @@ class MapleTown:
             self.paths[seat].clear()
         self.refresh = 0
         if not quiet:
-            self.notice(i, STATIONS[n]['name']+'到了。')
+            self.notice(i, say('{name}到了。', name=STATIONS[n]['name']))
 
     def town_saved(self):
         """Players as saved: someone on the train is stored as standing at the nearest stop."""
@@ -636,7 +645,8 @@ class MapleTown:
             if stop is not None:
                 return self.town_alight(i)
             self.town_off[i] = not self.town_off[i]
-            self.notice(i, '下一站'+STATIONS[following]['name']+'下车。' if self.town_off[i]
+            self.notice(i, say('下一站{name}下车。', name=STATIONS[following]['name'])
+                        if self.town_off[i]
                         else '不下了，再坐一会儿。')
 
     def tick_ride(self):

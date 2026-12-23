@@ -7,6 +7,7 @@ from math import atan2, dist, pi
 from random import Random
 
 from creatures.field_data import FORMS
+from i18n import listing, say
 from stories import registry  # noqa: F401  (fills SPOTS before the trails are planned)
 from stories.elites import TRAIL_COVER, TRAIL_TEXT
 from world.places import SPOTS, heading
@@ -99,8 +100,8 @@ class Trails:
         buttons = []
         if stage < 3:
             # The panel opens after inspect() has already advanced the trail.
-            text = [s['hint'],
-                    lines[0]+lines[1]][stage-1]+'　痕迹往'+heading(pts[stage-1], pts[stage])+'去了。'
+            text = ([s['hint'], listing(lines[:2], '')][stage-1]
+                    + say('　痕迹往{direction}去了。', direction=heading(pts[stage-1], pts[stage])))
         elif self.lurk[i] and self.lurk[i][0] == key:
             text = lines[2]+'　你屏住呼吸，一动不动。'
         else:
@@ -138,9 +139,9 @@ class Trails:
         n, trail = s['stage'], TRAILS[s['id']]
         s['name'] = [s['hint'], '新的足迹', '新的足迹', '可疑的动静',
                      FORMS[s['form']] if s['form'] else ''][n]
-        s['label'] = ['查看足迹', '查看足迹', '查看足迹', '查看动静', '查看'+s['name']][n]
+        s['label'] = ['查看足迹', '查看足迹', '查看足迹', '查看动静', say('查看{name}', name=s['name'])][n]
         if n in (1, 2):
-            s['trace'] = '痕迹往'+heading(trail[n-1], trail[n])+'去了'
+            s['trace'] = say('痕迹往{direction}去了', direction=heading(trail[n-1], trail[n]))
         if n < 3:
             # Prints point toward the next mark, so a careful look already hints the way.
             (x0, y0), (x1, y1) = trail[min(n, 1)], trail[min(n, 1)+1]

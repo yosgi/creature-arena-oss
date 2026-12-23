@@ -4,6 +4,7 @@ While the story of Tide town (stories/tide.py) is active that story writes the p
 without it, and once it is over, whoever has read enough old keepsakes may sit with Ampharos at
 dusk.
 """
+from i18n import say
 from stories.dragon_photo import DRAGON_SPOTS
 from stories.episode import COMMON, Episode
 from world.regions import Z
@@ -71,7 +72,7 @@ class Lamplight:
         if not self.ch4_gain_balls(i, 3):
             bag['balls'] = min(30, bag['balls']+3)
         self.life.coins[i] += 20
-        self.record(i, '灯塔的约定 · '+LAMP_END)
+        self.record(i, say('灯塔的约定 · {story}', story=LAMP_END))
         self.notice(i, LAMP_END+'\n精灵球 +3　金币 +20')
         self.inspect(i, key)
 

@@ -1,6 +1,7 @@
 """Type-aware team suggestions for a known opponent. Uses the battle core's own type chart."""
 from creatures.field_data import CATALOG, FORMS
 from creatures.roster import read
+from i18n import listing, say
 
 CHART = read('data/battle_config.json')['type_chart']
 
@@ -56,9 +57,9 @@ def advice(form, foe):
     offense, defense = edge(form, foe)
     bits = []
     if offense > 1:
-        bits.append('招式克制' + FORMS[foe])
+        bits.append(say('招式克制{mon}', mon=FORMS[foe]))
     if defense < 1:
         bits.append('不怕它的属性招式')
     elif defense > 1:
         bits.append('小心被克制')
-    return '，'.join(bits) or '属性上互不克制'
+    return listing(bits, '，') or '属性上互不克制'

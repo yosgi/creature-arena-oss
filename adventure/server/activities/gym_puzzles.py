@@ -7,6 +7,7 @@ from collections import deque
 from math import dist
 from random import Random
 
+from i18n import listing, say
 from world.gym_plans import GATED, PLANS, cells
 from world.regions import Z, cell, center
 
@@ -231,7 +232,7 @@ class Tide(Room):
             return self.f.notice(i, '伙伴松开了水车。水要涨回来了。')
         if who or self.alone(i):
             self.wheels[n] = ('mate', self.f.now, i)
-            return self.f.notice(i, self.f.gym_mate(i)+'扶住了水车！趁水退了，快走石头路。')
+            return self.f.notice(i, say('{mate}扶住了水车！趁水退了，快走石头路。', mate=self.f.gym_mate(i)))
         self.wheels[n] = ('seat', i)
         self.f.players[i]['face'] = 4
         self.f.notice(i, '你扶住了水车，走开就会松手。再按一次，让伙伴替你扶。')
@@ -284,7 +285,7 @@ class Tide(Room):
                 if n == 0 and age > .5 and self.across():
                     self.wheels[n] = None
                     for i in self.seats():
-                        f.notice(i, f.gym_mate(who[2])+'松开了水车，水要涨起来了。去右边坐木筏吧！')
+                        f.notice(i, say('{mate}松开了水车，水要涨起来了。去右边坐木筏吧！', mate=f.gym_mate(who[2])))
                     continue
                 if age > self.MATE_MAX or age > self.MATE and not self.on('='):
                     self.wheels[n] = None
@@ -406,7 +407,8 @@ class Wind(Room):
             self.at, self.run, self.wish = self.start, None, None
             f.stop(i)
             self.follow()
-            f.notice(i, '坐稳了！推方向，'+(f.gym_mate(i)+'会去转风向舵。' if self.alone(i) else '告诉好友你想往哪边滑。'))
+            f.notice(i, say('坐稳了！推方向，{mate}会去转风向舵。', mate=f.gym_mate(i)) if self.alone(i)
+                     else '坐稳了！推方向，告诉好友你想往哪边滑。')
         elif n == 1 and self.holder is None:
             self.holder = i
             f.stop(i)
@@ -467,7 +469,7 @@ class Wind(Room):
         if self.wish and now-self.wish[1] > self.WAIT:
             way = self.wish[0]
             self.wish = None
-            self.f.notice(i, self.f.gym_mate(i)+'跑去帮你转了风向舵。')
+            self.f.notice(i, say('{mate}跑去帮你转了风向舵。', mate=self.f.gym_mate(i)))
             self.blow(way)
         r = self.run
         if r and now >= r['t1']:
@@ -496,7 +498,11 @@ class Wind(Room):
 
     def hint(self):
         ways = self.path(self.at if not self.run else self.start)
-        return '从这儿先往'+'，再往'.join(self.NAMES[w] for w in ways[:2])+'吹。草垛能帮你停下来，泥坑要绕开。'
+        first, *then = (self.NAMES[w] for w in ways[:2])
+        if then:
+            return say('从这儿先往{first}，再往{then}吹。草垛能帮你停下来，泥坑要绕开。', first=first,
+                       then=then[0])
+        return say('从这儿先往{first}吹。草垛能帮你停下来，泥坑要绕开。', first=first)
 
     def state(self, i):
         now = self.f.now
@@ -566,7 +572,8 @@ class Maple(Room):
         return '' if self.missed < 2 or at_box else 'pack'
 
     def devices(self, i):
-        out = [[n, x, y, '切'+self.NAMES[self.FOODS[n]]] for n, (x, y) in enumerate(self.STATIONS)]
+        out = [[n, x, y, say('切{item}', item=self.NAMES[self.FOODS[n]])]
+               for n, (x, y) in enumerate(self.STATIONS)]
         return out+[[4, *self.PACK, '装进便当盒']]
 
     def use(self, i, n):
@@ -596,10 +603,10 @@ class Maple(Room):
         if kind not in self.wanted():
             self.box = []
             self.mark('spill', kind)
-            why = ('「便当里不能放'+self.NAMES[kind]+'呀！」' if kind in self.STRAYS
-                   else '「菜单上没有'+self.NAMES[kind]+'！」' if kind not in self.menu
-                   else '「'+self.NAMES[kind]+'已经放过啦！」')
-            return self.fail(why+'双胞胎把这一盒倒掉了，重新装吧。', seats)
+            why = (say('「便当里不能放{item}呀！」', item=self.NAMES[kind]) if kind in self.STRAYS
+                   else say('「菜单上没有{item}！」', item=self.NAMES[kind]) if kind not in self.menu
+                   else say('「{item}已经放过啦！」', item=self.NAMES[kind]))
+            return self.fail(say('{why}双胞胎把这一盒倒掉了，重新装吧。', why=why), seats)
         self.box.append(kind)
         self.step()
         self.mark('pack', kind)
@@ -643,9 +650,10 @@ class Maple(Room):
                     self.missed += 1
                     if self.missed == 2:
                         for i in seats:
-                            self.f.notice(i, self.f.gym_mate(i)+'看不下去了，跑来帮忙装盒。')
+                            self.f.notice(i, say('{mate}看不下去了，跑来帮忙装盒。', mate=self.f.gym_mate(i)))
                 elif item['kind'] not in self.STRAYS and mate == 'pack':
-                    self.fail('多切的'+self.NAMES[item['kind']]+'被伙伴一口吃掉了。看看菜单还缺什么？', seats)
+                    self.fail(say('多切的{item}被伙伴一口吃掉了。看看菜单还缺什么？', item=self.NAMES[item['kind']]),
+                              seats)
         if mate == 'cut' and now >= self.mate_at and 'mate' not in self.cuts:
             coming = {m['kind'] for m in self.belt}
             todo = [k for k in self.wanted() if k not in coming]
@@ -663,7 +671,8 @@ class Maple(Room):
                    else self.STATIONS[self.FOODS.index(busy[0]) if busy else 3])]]
 
     def hint(self):
-        return '菜单还缺'+'、'.join(self.NAMES[k] for k in self.wanted())+'。去左边写着名字的台子上切，落叶和橡果放它过去就好。'
+        return say('菜单还缺{names}。去左边写着名字的台子上切，落叶和橡果放它过去就好。',
+                   names=listing(self.NAMES[k] for k in self.wanted()))
 
     def state(self, i):
         now = self.f.now

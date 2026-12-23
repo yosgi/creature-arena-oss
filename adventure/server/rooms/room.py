@@ -5,6 +5,7 @@ import secrets
 import time
 
 from battle.trials import Trial
+from i18n.catalog import SOURCE, languages, pick, translate
 from rooms import saves
 from rooms.session import Adventure
 from transport.direct import Seat
@@ -92,7 +93,12 @@ class Room:
         field = self.game.field
         if field and field.fights[i]:
             f = field.fights[i]
-            return f.game, f.seats.index(i)
+            side = f.seats.index(i)
+            client = self.clients[i]
+            if client:
+                language = getattr(client, 'language', SOURCE)
+                f.game.locales[side] = languages()[language]['battle']
+            return f.game, side
         return None, i
 
     def count_matches(self):
@@ -170,7 +176,9 @@ class Room:
                     if frame is not None and self.latest[i] is not frame:
                         obj['frame'] = frame
                         self.latest[i] = frame
-                    await asyncio.wait_for(c.send_json(obj), 2)
+                    await asyncio.wait_for(c.send_json(translate(obj,
+                                                                 getattr(c, 'language', SOURCE))),
+                                                                 2)
                 except (OSError, asyncio.TimeoutError):
                     if self.clients[i] is c:
                         await c.close()
@@ -288,20 +296,39 @@ async def loop(app):
             await asyncio.gather(*sends, return_exceptions=True)
 
 
+# Why a connection was refused. The browser acts on the code and shows the text.
+REFUSALS = {
+    'invalid': '连接无效',
+    'timeout': '连接超时，请重试',
+    'updating': '服务正在更新，请稍后再试',
+    'busy': '房间繁忙，请稍后再开房',
+    'missing': '房间不存在或已结束，请核对邀请码',
+    'other_device': '请用原来的设备继续这次冒险',
+    'unreadable': '存档暂时无法读取，请稍后再试',
+    'solo_started': '房主已开始单人冒险，请另建房间',
+    'full': '房间已满，请使用原设备和浏览器返回',
+}
+
+
+async def refuse(ws, reason, language=None):
+    await ws.send_json(dict(error=translate(REFUSALS[reason], pick(language)), reason=reason))
+    await ws.close()
+
+
 async def join(app, ws, data, ip):
     rooms = app['rooms']
     creates = app['creates']
+    language = pick(data.get('lang') if isinstance(data, dict) else None)
     async def error(reason):
-        await ws.send_json(dict(error=reason))
-        await ws.close()
+        await refuse(ws, reason, language)
     if not isinstance(data, dict):
-        return await error('连接无效')
+        return await error('invalid')
     code = data.get('code')
     if code == '':
         if app.get('draining'):
-            return await error('服务正在更新，请稍后再试')
+            return await error('updating')
         if len(rooms) >= 100 or creates[ip] >= 12:
-            return await error('房间繁忙，请稍后再开房')
+            return await error('busy')
         creates[ip] += 1
         while True:
             code = ''.join(secrets.choice(alphabet) for _ in range(8))
@@ -312,20 +339,20 @@ async def join(app, ws, data, ip):
         rooms[code].path = saves.directory(bool(app.get('lan')))/(code+'.gz')
     if (type(code) != str
         or (code not in rooms and (len(code) != 8 or any(c not in alphabet for c in code)))):
-        return await error('房间不存在或已结束，请核对邀请码')
+        return await error('missing')
     if code not in rooms:
         room = Room()
         room.path = saves.directory(bool(app.get('lan')))/(code+'.gz')
         if not room.path.exists() or len(rooms) >= 100:
-            return await error('房间不存在或已结束，请核对邀请码')
+            return await error('missing')
         try:
             if not saves.restore(room, data.get('key')):
-                return await error('请用原来的设备继续这次冒险')
+                return await error('other_device')
         except (ValueError, KeyError, IndexError, OSError, EOFError, TypeError, AttributeError):
             # A broken save or an unknown version (also one newer than this server) only refuses
             # this room; the exception must not reach the main loop.
             logging.exception('Restore failed')
-            return await error('存档暂时无法读取，请稍后再试')
+            return await error('unreadable')
         rooms[code] = room
     r = rooms[code]
     key = data.get('key')
@@ -335,14 +362,14 @@ async def join(app, ws, data, ip):
     elif type(key) == str and key in r.tokens:
         i = r.tokens.index(key)
     elif r.game.solo:
-        return await error('房主已开始单人冒险，请另建房间')
+        return await error('solo_started')
     elif None in r.tokens:
         i = r.tokens.index(None)
         r.tokens[i] = secrets.token_urlsafe(24)
     else:
-        return await error('房间已满，请使用原设备和浏览器返回')
+        return await error('full')
     previous = r.clients[i]
-    seat = r.clients[i] = Seat(ws, app['direct'], r, i)
+    seat = r.clients[i] = Seat(ws, app['direct'], r, i, language)
     r.latest[i] = None
     r.presence()
     match, side = r.match(i)

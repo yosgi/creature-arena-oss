@@ -5,11 +5,9 @@ from pathlib import Path
 import shutil
 import sys
 
-from transport.resources import FILES, sprites, BUNDLE
+from transport.resources import FILES, BUNDLE
 from transport.build_id import client_build
-from creatures.roster import PARTNERS
-from field.wild import WORLD
-from world.regions import MAPS
+from transport.static_data import DATA, INFO
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/cloudflare'))
 from stream_parts import package_assets
@@ -25,13 +23,15 @@ def package(site, ws_url):
         target = out / (url.lstrip('/') or 'index.html')
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    for i, region in enumerate(MAPS):
-        (out/f'region-{i}.json').write_text(json.dumps(region, ensure_ascii=False))
+    (out/'i18n').mkdir(exist_ok=True)
+    for name, value in DATA.items():
+        (out/name).write_text(json.dumps(value, ensure_ascii=False))
     # build: id of this client build (ARENA_SOURCE_COMMIT, the same commit as .deploy_commit on
     # the server); see build_id.py.
-    info = dict(roomUrl=ws_url, partners=PARTNERS, field=WORLD, sprites=sprites,
-                build=client_build(FILES))
-    (out / 'info.json').write_text(json.dumps(info, ensure_ascii=False))
+    build = client_build(FILES)
+    for name, value in INFO.items():
+        info = dict(value, roomUrl=ws_url, build=build)
+        (out/name).write_text(json.dumps(info, ensure_ascii=False))
     _, loader = package_assets((p for p in FILES.values() if p.parent == BUNDLE), arena)
     page = arena / 'index.html'
     page.write_text(page.read_text().replace('</head>', '<script>' + loader + '</script></head>'))

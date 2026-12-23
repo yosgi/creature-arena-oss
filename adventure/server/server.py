@@ -6,13 +6,11 @@ from urllib.parse import urlsplit
 from aiohttp import web, WSMsgType
 from transport import lan
 from transport.direct import DirectHost
-from rooms.room import join, leave, loop
+from rooms.room import join, leave, loop, refuse
 from battle import bridge
-from transport.resources import FILES, sprites
+from transport.resources import FILES
+from transport.static_data import DATA, INFO
 from transport.build_id import server_build
-from creatures.roster import PARTNERS
-from field.wild import WORLD
-from world.regions import MAPS
 
 
 async def run(app):
@@ -43,14 +41,11 @@ async def socket(request):
         raise web.HTTPForbidden()
     ws = web.WebSocketResponse(heartbeat=16, max_msg_size=1024)
     await ws.prepare(request)
-    async def error(reason):
-        await ws.send_json(dict(error=reason))
-        await ws.close()
-        return ws
     try:
         data = await asyncio.wait_for(ws.receive_json(), 8)
     except (ValueError, TypeError, asyncio.TimeoutError):
-        return await error('连接超时，请重试')
+        await refuse(ws, 'timeout')
+        return ws
     seat = await join(request.app, ws, data,
                       request.headers.get('CF-Connecting-IP', request.remote))
     if seat is None:
@@ -69,15 +64,15 @@ async def socket(request):
 
 
 async def static(request):
-    if request.path.startswith('/region-'):
-        for i, region in enumerate(MAPS):
-            if request.path == f'/region-{i}.json':
-                return web.json_response(region, headers={'Cache-Control': 'no-cache'})
+    name = request.path.lstrip('/')
+    if name in DATA:
+        return web.json_response(DATA[name], headers={'Cache-Control': 'no-cache'})
+    if name.startswith('region-'):
         raise web.HTTPNotFound()
-    if request.path in ('/info', '/info.json'):
+    if name == 'info' or name in INFO:
         # When info.json is served locally, the client gets this server's build id, so they always
         # match. On Pages package_web.py writes it.
-        info = dict(field=WORLD, sprites=sprites, partners=PARTNERS, build=request.app['build'])
+        info = dict(INFO.get(name) or INFO['info.json'], build=request.app['build'])
         if request.app['lan']:
             info['lanOrigin'] = request.app['lan'].origin
         if request.app['direct'] and request.app['direct'].enabled:

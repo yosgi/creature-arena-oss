@@ -5,6 +5,7 @@ own errand and choice.
 from copy import deepcopy
 from math import dist
 
+from i18n import listing, say, segments, spoken
 from stories.dragon_photo import OLD, PHOTO_FLAG, PHOTO_PANELS, DragonPhoto
 from stories.episode import COMMON, Episode
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
@@ -100,8 +101,9 @@ class TideStory(DragonPhoto):
     def tide_lines(self, rows):
         names = {'A': self.players[0].get('name') or '主角 A',
                  'B': self.players[1].get('name') or '主角 B'}
-        return '\n'.join((line if speaker == '旁白' else names.get(speaker, speaker) + '：「' + line
-                          + '」') for speaker, line in rows)
+        return listing([line if speaker == '旁白' else
+                        say('{speaker}：「{words}」', speaker=names.get(speaker, speaker), words=line)
+                        for speaker, line in rows], '\n')
 
     def tide_open(self, i, key):
         self.ticket += 1
@@ -217,7 +219,7 @@ class TideStory(DragonPhoto):
                 else:
                     text = '电龙一直望着海面。海音或许知道它在等谁。'
             else:
-                text = self.tide_lines(RETURN) + '\n背包中的蜂蜜面包：%d / 3' % count
+                text = self.tide_lines(RETURN) + say('\n背包中的蜂蜜面包：{n} / 3', n=count)
                 if fed:
                     text += '\n电龙已经肯吃东西了，抬头欢迎你。'
                 if count >= AMOUNT:
@@ -234,14 +236,9 @@ class TideStory(DragonPhoto):
         title, text = point['title'], point['text']
         # Keep the full text for the journal and show it line by line in the dialogue bar.
         dialogue = []
-        for line in text.splitlines():
-            speaker, sep, sentence = line.partition('：「')
-            if sep:
-                dialogue.append(dict(speaker=speaker, text=sentence.removesuffix('」')))
-            elif line.startswith('「') and line.endswith('」'):
-                dialogue.append(dict(speaker=title, text=line[1:-1]))
-            else:
-                dialogue.append(dict(speaker='旁白', text=line))
+        for line in segments(text) if text else ():
+            speaker, words = spoken(line) or ('旁白', line)
+            dialogue.append(dict(speaker=speaker or title, text=words))
         return dict(point, dialogue=dialogue)
 
     def tide_badge_ready(self, i):

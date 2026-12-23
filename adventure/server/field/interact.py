@@ -4,6 +4,7 @@ import math
 from activities.life import GOODS, PASSAGES, PEOPLE, PIERS
 from creatures.field_data import FORMS
 from field.movement import direction
+from i18n import say
 from stories.registry import hooks
 from world.regions import (FURNITURE, GATES, HEIGHT, MAPS, OUTDOORS, REGION_IDS, ROOMS, TILE, WIDTH,
                            ZONES, Z, center, clear, neighbours, route, visible)
@@ -173,4 +174,4 @@ class Interactions:
         a, b = m['pos']
         self.run(m, dest[0]-a, dest[1]-b, 68)
         m.update(until=self.now+max(0, math.dist(m['pos'], dest)-28)/68, next=self.now+5)
-        self.notice(i, FORMS[m['key']]+'听到了动静！')
+        self.notice(i, say('{mon}听到了动静！', mon=FORMS[m['key']]))

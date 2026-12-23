@@ -30,6 +30,7 @@ from battle.encounter import gain
 from creatures.field_data import LINES, FORMS
 from creatures.growth import PROGRESSION, SPECIES, scaled_xp
 from field.rewards import cap_hint, growth_row
+from i18n import say
 from world.places import SPOTS
 from world.regions import NAMES, OUTDOORS, Z
 
@@ -74,9 +75,12 @@ def multipliers(fatigue, count):
 def farewell(mon):
     """Journal line about returning to its home zone."""
     area = mon.get('area')
-    place = NAMES[area] + '的原野' if type(area) is int and 0 <= area < OUTDOORS else '原野'
-    return ('异色 · ' if mon.get('shiny') else '') + FORMS.get(mon.get('form'),
-                                                             '伙伴') + ' 回到了 ' + place + '。'
+    place = (say('{place}的原野', place=NAMES[area])
+             if type(area) is int and 0 <= area < OUTDOORS else '原野')
+    name = FORMS.get(mon.get('form'), '伙伴')
+    if mon.get('shiny'):
+        return say('异色 · {mon} 回到了 {place}。', mon=name, place=place)
+    return say('{mon} 回到了 {place}。', mon=name, place=place)
 
 
 _HEADS = None
@@ -265,7 +269,7 @@ class Release:
         if len(v) not in (2, 3):
             return refuse('选择无效，请重新选择。')
         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_IDS:
-            return refuse('一次最多放生 %d 只。' % MAX_IDS if isinstance(ids, list) and ids
+            return refuse(say('一次最多放生 {n} 只。', n=MAX_IDS) if isinstance(ids, list) and ids
                           else '选择无效，请重新选择。')
         book = self.books[i]
         if not all(type(n) is int and 0 <= n < len(book) for n in ids) or len(set(ids)) != len(ids):
@@ -310,7 +314,7 @@ class Release:
             for n in ids:
                 self.record(i, farewell(book[n]))
         else:
-            self.record(i, '%d 只伙伴回到了原野。' % len(ids))
+            self.record(i, say('{count} 只伙伴回到了原野。', count=len(ids)))
         self.quotes[i] = None
         # Leave self.changes alone: it makes the client rebuild the field and closes the box.
         self.want_save = True

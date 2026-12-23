@@ -3,6 +3,7 @@ import math
 
 from activities.fishing import HOOK_STAY
 from activities.mount_rules import ELBOW, LIFE_COUNT, RIDES, SHORE, facing, roomy
+from i18n import say
 from world import seas
 from world.regions import MAPS, Z, cell, center
 
@@ -55,16 +56,18 @@ class SeaLife:
         self.seen[i]['sea:'+f['id']] = '找到了'
         left = max(0, bag.get(f['item'], 0)+f['count']-cap)
         bag[f['item']] = min(cap, bag.get(f['item'], 0)+f['count'])
-        text = f"{name} +{f['count']-left}" if f['count'] > left else ''
+        got = f['count']-left
+        text = say('{item} +{qty}', item=name, qty=got) if got else ''
         if left:
             # What does not fit into the bag becomes coins, as with fishing.
             self.life.coins[i] += left*3
-            text += ('，' if text else '')+f'装不下的换成金币 +{left*3}'
+            text = (say('{item} +{qty}，装不下的换成金币 +{coins}', item=name, qty=got, coins=left*3)
+                    if got else say('装不下的换成金币 +{coins}', coins=left*3))
         self.life.hauls_serial += 1
         self.life.hauls[i] = [self.life.hauls_serial, self.now, 'loot', f['item'], f['count'], text]
         if f['page']:
             self.keep(i, 'sea_'+f['id'], f['page'], f['text'])
-        self.record(i, f['page'] or f"在水上找到了{name}")
+        self.record(i, f['page'] or say('在水上找到了{name}', name=name))
         self.notice(i, f['text'])
         self.want_save = True
 

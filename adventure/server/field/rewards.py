@@ -5,6 +5,7 @@ from battle.encounter import curve, gain, reward
 from battle.trials import active_slots
 from creatures.field_data import FORMS, LINES
 from creatures.growth import BENCH_SHARE, CHAMPION_CAP
+from i18n import say
 
 SHARE_WORD = {0.5: '一半'}
 
@@ -14,7 +15,7 @@ def share_rule():
     if not BENCH_SHARE:
         return '只有上场的伙伴拿经验，没上场的不加。'
     part = SHARE_WORD.get(BENCH_SHARE, '%d%%'%round(BENCH_SHARE*100))
-    return '上场的伙伴拿全额经验，队伍里没上场的拿'+part+'「跟队经验」。'
+    return say('上场的伙伴拿全额经验，队伍里没上场的拿{part}「跟队经验」。', part=part)
 
 
 
@@ -44,8 +45,8 @@ def cap_hint(rows, cap):
     if not any(r['capped'] for r in rows):
         return ''
     if cap >= CHAMPION_CAP:
-        return '已到最高等级 Lv.%d。'%cap
-    return '已到等级上限 Lv.%d：再拿一枚徽章（或通过四天王）才能继续升级。'%cap
+        return say('已到最高等级 Lv.{cap}。', cap=cap)
+    return say('已到等级上限 Lv.{cap}：再拿一枚徽章（或通过四天王）才能继续升级。', cap=cap)
 
 
 def result_id():
@@ -125,7 +126,7 @@ class Rewards:
         if self.players[i]['slot'] == n:
             self.players[i]['lead'] = after['form']
         if before['form'] != after['form']:
-            line = FORMS[before['form']]+'进化成了'+FORMS[after['form']]+'！'
+            line = say('{mon}进化成了{mon2}！', mon=FORMS[before['form']], mon2=FORMS[after['form']])
             self.seen[i].setdefault('evolution', line)
             self.record(i, line)
         return after

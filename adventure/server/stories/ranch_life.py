@@ -11,6 +11,7 @@ journal is per player.
 """
 from math import dist
 
+from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import Z, center
@@ -135,9 +136,9 @@ class RanchLife:
     def farm_gift(self, who, *items):
         """Each player gets the thanks; what does not fit into the bag becomes coins (stow)."""
         for seat in self.farm_seats():
-            gift = '、'.join(self.stow(seat, item, qty) for item, qty in items)
-            self.record(seat, f'{who}的谢礼：{gift}。')
-            self.notice(seat, f'{who}的谢礼：{gift}')
+            gift = listing(self.stow(seat, item, qty) for item, qty in items)
+            self.record(seat, say('{who}的谢礼：{gift}。', who=who, gift=gift))
+            self.notice(seat, say('{who}的谢礼：{gift}', who=who, gift=gift))
 
     def farm_panel(self, i, key, ticket):
         name = SPOTS[key]['name']
@@ -187,7 +188,7 @@ class RanchLife:
         given = self.flags.get(BLANKET)
         if given:
             whose = '小卷' if given == 'lamb' else '白糖'
-            return said(('棉婆婆', f'毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。'),
+            return said(('棉婆婆', say('毯子盖在{whose}身上，正合适。我织了四十年，就数这条最软。', whose=whose)),
                         ('棉婆婆', '剩下的线头我没扔，留着给你们补袖口。')), []
         if have == len(WOOL):
             return said(('棉婆婆', '三团都齐了！坐炉子边上去，暖暖脚，这边角几针就好。'),
@@ -196,7 +197,7 @@ class RanchLife:
                         ('棉婆婆', '小卷老在外头睡着，白糖的腿又怕凉。毯子只有一条，你们说，给谁？')), [
                             ['lamb', '给爱打盹的小卷'], ['ewe', '给腿怕凉的白糖']]
         if have:
-            return said(('棉婆婆', f'收到{"一" if have == 1 else "两"}团了，还差{"两" if have == 1 else "一"}团。'),
+            return said(('棉婆婆', '收到一团了，还差两团。' if have == 1 else '收到两团了，还差一团。'),
                         ('棉婆婆', '羊爱往哪儿蹭，毛就掉在哪儿。西北的树篱、北边的旧木桩、南边的草窝，都去瞧瞧。')), []
         return said(('棉婆婆', '哎呀，手这么凉！快进来，把门带上，别让风把毛吹跑了。'),
                     ('棉婆婆', '我在织一条毯子，每只羊出一团毛，攒了九团。剩下那三只啊，见了我的剪子就跑。'),
@@ -220,7 +221,7 @@ class RanchLife:
     def farm_dog(self):
         if COUNTED in self.flags:
             extra = '毯子的一角搭在大麦背上。' if self.flags.get(BLANKET) == 'ewe' else ''
-            return said(('旁白', '大麦趴在白糖旁边，下巴搁在爪子上。'+extra),
+            return said(('旁白', listing(['大麦趴在白糖旁边，下巴搁在爪子上。', extra], '')),
                         ('旁白', '有羊从坡上走过去，它抬一下眼皮，点点头，又闭上了。')), []
         if ROPE in self.flags:
             return said(('旁白', '大麦还坐在路口。你一走近，它的鼻子忽然动了动，盯住了你的口袋。')), [['give', '把铃绳给它闻闻']]
@@ -231,10 +232,12 @@ class RanchLife:
     def farm_ewe(self):
         if COUNTED in self.flags:
             return said(('旁白', '白糖嚼着干草，隔一会儿就往旁边蹭一蹭，看看大麦还在不在。')), []
-        warm = '身上盖着棉婆婆织的毯子，' if self.flags.get(BLANKET) == 'ewe' else ''
+        warm = self.flags.get(BLANKET) == 'ewe'
         if ROPE in self.flags:
-            return said(('旁白', f'白糖{warm}一直朝西边的路口看。')), []
-        rows = [('旁白', f'一只老咩利羊卧在干草上，{warm}后腿缠着青禾包的布条。')]
+            return said(('旁白', '白糖身上盖着棉婆婆织的毯子，一直朝西边的路口看。' if warm
+                         else '白糖一直朝西边的路口看。')), []
+        rows = [('旁白', '一只老咩利羊卧在干草上，身上盖着棉婆婆织的毯子，后腿缠着青禾包的布条。' if warm
+                 else '一只老咩利羊卧在干草上，后腿缠着青禾包的布条。')]
         if HEARD not in self.flags:
             return tuple(rows)+(('旁白', '它脖子上系着一截旧铃绳，铃铛早就掉了。'),), []
         rows += [('A', '你就是白糖吧？大麦还在路口等你呢。'),
@@ -282,12 +285,14 @@ class RanchLife:
             self.flags[key] = '1'
             left = sum(k not in self.flags for k in WOOL)
             for seat in self.farm_seats():
-                self.notice(seat, f'收好一团羊毛，还差 {left} 团' if left else '三团羊毛都齐了，去羊毛棚找棉婆婆吧')
+                self.notice(seat, say('收好一团羊毛，还差 {left} 团', left=left) if left
+                            else '三团羊毛都齐了，去羊毛棚找棉婆婆吧')
             self.farm_note('捡到一团羊毛。' if left else '三团羊毛都齐了，可以交给棉婆婆。')
         elif (key == WEAVER and cmd in ('lamb', 'ewe') and BLANKET not in self.flags
               and all(k in self.flags for k in WOOL)):
             self.flags[BLANKET] = cmd
-            self.farm_note('棉婆婆织好了毯子，我们把它送给了'+('小卷。' if cmd == 'lamb' else '白糖。'))
+            self.farm_note('棉婆婆织好了毯子，我们把它送给了小卷。' if cmd == 'lamb'
+                           else '棉婆婆织好了毯子，我们把它送给了白糖。')
             self.farm_gift('棉婆婆', ('snack', 2))
             self.tide_open(i, key)
         elif key == EWE and cmd == 'take' and HEARD in self.flags and ROPE not in self.flags:

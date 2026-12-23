@@ -4,6 +4,7 @@ from battle.formation import suggest
 from creatures.field_data import CATALOG, FORMS, partner_rarity
 from creatures.growth import legend_level, level_cap
 from field.release import Release
+from i18n import say
 from stories.registry import SHARES, hooks
 from world.places import SPOTS
 
@@ -85,8 +86,9 @@ class Party(Release):
         n = len(self.books[i])-1
         if len(self.party[i]) < 6:
             self.party[i].append(n)
-        self.record(i, ('异色 · ' if m.get('shiny')
-                        else '')+FORMS[m['form']]+('加入队伍' if n in self.party[i] else '传送到电脑箱'))
+        joined = '{mon}加入队伍' if n in self.party[i] else '{mon}传送到电脑箱'
+        shiny = '异色 · {mon}加入队伍' if n in self.party[i] else '异色 · {mon}传送到电脑箱'
+        self.record(i, say(shiny if m.get('shiny') else joined, mon=FORMS[m['form']]))
         if source != 'throw' and hasattr(self, 'gains'):
             self.gain_serial += 1
             book = self.books[i]

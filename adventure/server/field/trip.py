@@ -7,12 +7,19 @@ from battle.encounter import member
 from battle.trials import POWER, difficulty
 from creatures.field_data import FORMS, POOLS
 from field.challenges import DUEL_COOLDOWN, plain_duel
+from i18n import say, segments
 from stories import people
 from stories.fog import FAR
 from stories.lake import DRAGON as LAKE_DRAGON
 from stories.registry import hooks
 from world.places import GYM_DIALOGUE, SPOTS, STEPS, TRACKS, heading
 from world.regions import OUTDOORS, cell, center, route
+
+# What a look around finds: right here, not far away, further away.
+NEW_TRACE = ('隐约有新的痕迹，就在附近。', '隐约有新的痕迹，在{direction}边不远处。',
+             '隐约有新的痕迹，在{direction}边。')
+FOOTPRINTS = ('有什么东西留下了足迹，就在附近。', '有什么东西留下了足迹，在{direction}边不远处。',
+              '有什么东西留下了足迹，在{direction}边。')
 
 
 class Trip:
@@ -49,7 +56,7 @@ class Trip:
             if len(book) < 6:
                 key = self.eco.choice(POOLS[z][:5])
                 self.add_mon(1, member(key, min(5, 1+len(book)), z))
-                self.notice(0, '同行的劲敌收服了'+FORMS[key]+'。')
+                self.notice(0, say('同行的劲敌收服了{mon}。', mon=FORMS[key]))
             self.grow(1, self.players[1]['slot'], dict(key=POOLS[z][0], rank=1, level=4))
             self.mate_keeps_pace()
 
@@ -93,8 +100,8 @@ class Trip:
             note = self.last_clue(i)
             if note:
                 self.seen[1-i]['shared'] = note
-                self.notice(1-i, '好友传来线索 · '+note)
-                self.record(1-i, '好友传来 · '+note)
+                self.notice(1-i, say('好友传来线索 · {note}', note=note))
+                self.record(1-i, say('好友传来 · {note}', note=note))
                 self.notice(i, '线索已分享。')
         elif action == 'search':
             self.look_around(i)
@@ -114,14 +121,13 @@ class Trip:
             s = min(targets, key=lambda s: dist(p['pos'], center(s['x'], s['y'])))
             there = center(s['x'], s['y'])
             if not s.get('hidden'):
-                self.notice(i, '附近有动静 · '+s['name'])
+                self.notice(i, say('附近有动静 · {name}', name=s['name']))
                 return self.visit(i, s['id'])
             # Hidden trails and sightings only give a bearing. Finding them is the player's job.
             far = dist(p['pos'], there)
-            where = ('就在附近' if far < 120
-                     else '在'+heading(cell(p['pos']),
-                                      (s['x'], s['y']))+'边'+('不远处' if far < 360 else ''))
-            self.notice(i, ('隐约有新的痕迹，' if s.get('stage') else '有什么东西留下了足迹，')+where+'。')
+            row = (NEW_TRACE if s.get('stage') else FOOTPRINTS)[0 if far < 120 else
+                                                                1 if far < 360 else 2]
+            self.notice(i, say(row, direction=heading(cell(p['pos']), (s['x'], s['y']))))
         else:
             self.notice(i, '这附近的足迹都看过了。')
 
@@ -176,6 +182,9 @@ class Trip:
         if (point and point['id'] in GYM_DIALOGUE
             and any(cmd in ('fight', 'coop') for cmd, _ in point['buttons'])):
             point['speech'] = GYM_DIALOGUE[point['id']]
+            # The speech replaces the text; only the line about the leading partner stays.
+            point['advice'] = next((row for row in segments(point['text'])
+                                    if row.startswith('首发')), None)  # i18n: skip
         return dict(dict(
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, *_) in enumerate(TRACKS) if self.open_track(key)],

@@ -13,6 +13,7 @@ from field.rewards import Rewards
 from field.trails import Trails
 from field.trip import Trip
 from field.weather import Weather
+from i18n import say
 
 
 class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards, Party, Trip):
@@ -25,7 +26,7 @@ class Expedition(Weather, Trails, Points, Panels, Challenges, GymStaff, Rewards,
             p.update(shiny=False, scale=1)
         self.flags = {}
         self.seen = [{}, {}]
-        self.log = [['在潮汐镇领到了'+FORMS[b[0]['key']]+'。'] for b in self.books]
+        self.log = [[say('在潮汐镇领到了{mon}。', mon=FORMS[b[0]['key']])] for b in self.books]
         self.stats = [dict(wins=0, losses=0, duels=0, coops=0, rescues=0, battles=0)
                       for _ in range(2)]
         self.panel = [None, None]

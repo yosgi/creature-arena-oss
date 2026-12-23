@@ -117,6 +117,8 @@ class Match:
         self.process = None
         self.id = secrets.token_hex(8)
         self.log = log_path(self.id)
+        # Locale of the names in each seat's packets. The room sets it (Room.match).
+        self.locales = ['zh_CN', 'zh_CN']
         self.meta = dict(id=self.id, loaded=[False, solo], mounted=[False, solo], count=3)
         self.inbox = []
         self.frames = None
@@ -181,7 +183,7 @@ class Match:
             return
         self.write(dict(cards=self.inbox, assist=self.assist,
                         delta=.075 if self.frames and not adding else 0,
-                        join=self.join_party if adding else None))
+                        join=self.join_party if adding else None, locales=self.locales))
         self.inbox = []
         await proc.stdin.drain()
         while True:

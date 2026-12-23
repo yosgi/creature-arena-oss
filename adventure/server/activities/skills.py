@@ -15,6 +15,7 @@ from activities.life import HOUR, ITEMS
 from activities.shop import equipped, OUTFITS
 from creatures.field_data import CATALOG, FORMS, POOLS
 from field.movement import direction
+from i18n import say
 from world.regions import OUTDOORS, REGION_INDEX, SITES, center, cell
 
 DATA = json.loads(
@@ -48,7 +49,8 @@ DAY = 24*HOUR*DATA['regrow_days']
 # The skill works from the cells next to the obstacle, diagonals included.
 REACH = DATA['reach']
 BY_ZONE = [[o for o in OBSTACLES if o['z'] == z] for z in range(OUTDOORS)]
-VERBS = {'cut': '砍倒了小树', 'smash': '打碎了岩石', 'strength': '推开了大石头'}
+DONE_TEXT = {'cut': '{name}用居合斩砍倒了小树！', 'smash': '{name}用碎岩打碎了岩石！',
+             'strength': '{name}用怪力推开了大石头！'}
 CUES = {'cut': '居合斩', 'smash': '碎岩', 'strength': '怪力'}
 ITEM_NAMES = {k: v[0] for k, v in ITEMS.items()}
 ITEM_NAMES['coins'] = '金币'
@@ -216,14 +218,15 @@ class FieldSkills:
         if kind == 'strength':
             self.pushed[oid] = (tx, ty)
             if not self.solo:
-                self.notice(1-i, '好友推开了'+('这里的' if self.players[1-i]['region'] == o['z']
-                                          else '')+'一块大石头。')
-            self.record(i, name+'用怪力推开了'+self.zone_name(o['z'])+'的大石头。')
+                self.notice(1-i, '好友推开了这里的一块大石头。' if self.players[1-i]['region'] == o['z']
+                            else '好友推开了一块大石头。')
+            self.record(i,
+                        say('{name}用怪力推开了{place}的大石头。', name=name, place=self.zone_name(o['z'])))
         else:
             self.cleared[self.skill_seat(i)][oid] = self.now
         self.skill_events[i] = [self.now, oid, kind, form, x, y, *(o.get('to') or (x, y))]
-        self.notice(i, '用'+name+'砍开了小树！' if form == 'silver_sword'
-                    else name+'用'+rule['move']+VERBS[kind]+'！'
+        self.notice(i, say('用{name}砍开了小树！', name=name) if form == 'silver_sword'
+                    else say(DONE_TEXT[kind], name=name)
                     + ('下面好像压着什么东西。' if self.under_boulder(i, o) else ''))
         if o['purpose'] == 'habitat':
             self.call_habitat(o)
@@ -322,8 +325,9 @@ class FieldSkills:
         item, qty = reward
         if item == 'balls' and self.ch4_gain_balls(i, qty):
             from stories.chapter4 import HELD_GAIN
-            return self.notice(i, '在'+where+'找到了精灵球 ×'+str(qty)+'！'+HELD_GAIN.format(n=qty))
-        self.notice(i, '在'+where+'找到了'+self.stow(i, item, qty)+'！')
+            return self.notice(i, say('在{where}找到了精灵球 ×{qty}！', where=where, qty=qty)
+                               + say(HELD_GAIN, n=qty))
+        self.notice(i, say('在{where}找到了{item}！', where=where, item=self.stow(i, item, qty)))
 
     def stow(self, i, item, qty):
         """Put items into the bag; each one that does not fit becomes 5 coins (at least 10 in
@@ -339,11 +343,12 @@ class FieldSkills:
                 coins = max(10, 5*(qty-fits))
                 self.life.coins[i] += coins
                 if not fits:
-                    return ITEM_NAMES['coins']+' ×'+str(coins)
+                    return say('{item} ×{qty}', item=ITEM_NAMES['coins'], qty=coins)
                 bag[item] = have+fits
-                return f'{ITEM_NAMES[item]} ×{fits}（装不下的换成 {coins} 金币）'
+                return say('{item} ×{qty}（装不下的换成 {coins} 金币）', item=ITEM_NAMES[item], qty=fits,
+                           coins=coins)
             bag[item] = have+qty
-        return ITEM_NAMES[item]+' ×'+str(qty)
+        return say('{item} ×{qty}', item=ITEM_NAMES[item], qty=qty)
 
     def skills_view(self, i):
         try:

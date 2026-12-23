@@ -7,6 +7,7 @@ from battle.encounter import Encounter
 from battle.trials import Trial, active_slots, set_parties
 from creatures.field_data import DOWN_HOLD, DOWN_SECONDS, FORMS, unit
 from field.rewards import NO_XP, share_rule
+from i18n import say
 from stories.registry import RESULTS
 from world.regions import visible
 from world.sky import RAIN
@@ -182,7 +183,7 @@ class Encounters:
                 teammates, growth = self.grow_team(seat, used, m)
                 after = self.books[seat][p['slot']]
                 self.stats[seat]['battles'] += 1
-                self.record(seat, '击败了'+FORMS[m['key']])
+                self.record(seat, say('击败了{mon}', mon=FORMS[m['key']]))
                 coins = 3+m['rank']
                 self.life.coins[seat] += coins
                 if not self.life.bags[seat]['balls'] and not self.ch4_holding(seat):

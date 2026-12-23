@@ -14,6 +14,7 @@ battle against a student opens the way too.
 from math import dist
 
 from activities.gym_puzzles import FROM, GUIDES, GYM_ZONES, LINES, OPEN, PUZZLES, REACH
+from i18n import say
 from stories.episode import Episode
 from world.gym_plans import GATED, PLANS, cells
 from world.places import GYM_STAFF
@@ -212,7 +213,7 @@ class Gyms():
         if staff and outcome == 'A':
             room = self.gym_room(trial.host)
             if room:
-                room.unlock(staff['name']+'让开了路，「你们已经用不着我教了。」')
+                room.unlock(say('{name}让开了路，「你们已经用不着我教了。」', name=staff['name']))
         leader = FROM.get(site['id'])
         if leader and outcome in ('A', 'B'):
             for i in trial.seats:

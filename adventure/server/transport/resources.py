@@ -21,7 +21,7 @@ WEB_FILES = (
     'terrain_worker.js', 'flora.js', 'dragon.js', 'people.js', 'titles.js', 'bay.js', 'bay_art.js',
     'tv.css', 'weather.js', 'town.js', 'town_art.js', 'town_rooms.js', 'town_games.js', 'gyms.js',
     'speakers.js', 'town_shared.js', 'speakers.css', 'mounts.js', 'gear_art.js', 'trainer_art.js',
-    'steeds.js',
+    'steeds.js', 'i18n.js',
 )
 FILES = {'/': ROOT/'web/index.html', **{'/'+name: ROOT/'web'/name for name in WEB_FILES}}
 # Modules and style sheets in the subfolders of web/ keep their path as their URL.

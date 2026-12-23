@@ -7,6 +7,7 @@ zone or room, and all rooms of the server share the maps.
 from collections import deque
 from math import ceil, dist
 
+from i18n import say
 from world import seas
 from world.furniture import FURNITURE, interior  # noqa: F401
 from world.looks import link_bend, zone_grid, zone_look  # noqa: F401
@@ -101,7 +102,7 @@ def near_gate(z, x, y, r):
 
 # Signposts for fast travel: one per zone, on the grass beside the central crossroads. Region,
 # column, row, name.
-SIGNS = [(z, *a['sign'], a['name']+'路牌') for z, a in enumerate(ZONES)]
+SIGNS = [(z, *a['sign'], say('{name}路牌', name=a['name'])) for z, a in enumerate(ZONES)]
 # Zones selected by attribute, so a new zone only needs its entry in ZONES.
 STORM_ZONES = [z for z, a in enumerate(ZONES) if a.get('storm')]
 

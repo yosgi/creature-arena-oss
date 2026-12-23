@@ -24,6 +24,7 @@ import copy
 import logging
 import math
 
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
@@ -294,7 +295,7 @@ class ChapterThree:
                 friend = None if self.solo else ch['reluctant'][1-i]
                 extra = ''
                 if friend and friend != mine:
-                    extra = '\n好友选了另一种做法：' + RELUCTANT_LABEL[friend] + '。'
+                    extra = say('\n好友选了另一种做法：{choice}。', choice=RELUCTANT_LABEL[friend])
                 return RELUCTANT_DONE[mine] + extra, [], 'terracot'
             return RELUCTANT, [[c, RELUCTANT_LABEL[c]] for c in CHOICES], 'terracot'
         if key == 'buoy':
@@ -428,7 +429,7 @@ class ChapterThree:
                 if k in STORY:
                     s['done'] = self.ch3_done(i, k)
                 if k in ('suyan', 'taiyi'):
-                    s['label'] = '和' + s['name'].replace('馆主', '') + '说话'
+                    s['label'] = '和宿岩说话' if k == 'suyan' else '和苔衣说话'
                 if k == 'reluctant':
                     s['label'] = '看看陶俑兵'
         except Exception:

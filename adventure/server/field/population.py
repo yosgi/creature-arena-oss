@@ -9,6 +9,7 @@ from creatures.field_data import (CHAPTER1_SPECIES, FORMS, GATE_CLEARANCE, POOLS
                                   ROAMING_AGGRESSIVE, SPECIES_LEVELS, WEIGHTS)
 from field.movement import direction
 from field.spacing import battle_cells, open_sites, open_spot, spread
+from i18n import say
 from world.regions import (HOME, OUTDOORS, REGION_IDS, SITES, TOWN, ZONES, Z, cell, center, clear,
                            near_gate)
 from world.sky import RAIN
@@ -208,7 +209,7 @@ class Population:
                 continue
             self.hooked.discard(ident)
             self.take(m)
-            self.notice(m['owner'], FORMS[m['key']]+'等不及，扑通一声跳回了水里。')
+            self.notice(m['owner'], say('{mon}等不及，扑通一声跳回了水里。', mon=FORMS[m['key']]))
 
     def get_up(self):
         for ident in [n for n in self.downed if n not in self.wild

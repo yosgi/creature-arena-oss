@@ -7,6 +7,7 @@ from creatures.temperament import EMOTE_CODES, Ctx, decide
 from field.movement import direction
 from field.population import calm_spot
 from field.spacing import roomy
+from i18n import say
 from world.regions import OUTDOORS, TOWN, ZONES, center, clear, visible
 from world.sky import RAIN
 
@@ -79,7 +80,7 @@ class WildMoves:
         self.stop(i)
         p = self.players[i]
         p['face'] = direction(m['pos'][0]-p['pos'][0], m['pos'][1]-p['pos'][1])
-        self.notice(i, FORMS[m['key']]+'扑了过来！')
+        self.notice(i, say('{mon}扑了过来！', mon=FORMS[m['key']]))
         self.start(i, m)
 
     def step_wild(self, m, dt):

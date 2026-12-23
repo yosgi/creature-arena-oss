@@ -5,6 +5,7 @@ from random import Random, SystemRandom
 from activities import fishing
 from activities import shop
 from creatures.field_data import FORMS, partner_rarity
+from i18n import say
 from stories import registry
 from world import swimmers
 from world.regions import (OUTDOORS, ROOMS, TILE, Z, ROOM_POS, ZONES, REGION_IDS, cell, center,
@@ -195,7 +196,7 @@ class Life:
         if (not f.solo and not f.offline[1-i]
             and not (other and other[1] > f.now and other[0] == hour)):
             f.notice(i, '等好友也选同一时间。')
-            return f.notice(1-i, '好友想休息到%d点。点背包一起休息。'%hour)
+            return f.notice(1-i, say('好友想休息到{hour}点。点背包一起休息。', hour=hour))
         self.votes = [None, None]
         current = self.offset + f.now
         target = (self.day(f.now)*24 + hour)*HOUR
@@ -248,7 +249,7 @@ class Life:
         if p['region'] != z or dist(p['pos'], center(x, y)) > 26:
             self.talk[i] = None
             return
-        item = panel['offers'][slot][0]
+        item, coins = panel['offers'][slot][0], self.coins[i]
         self.ticket += 1
         panel['id'] = self.ticket
         if not f.ch4_shop_ok(i, 'balls' if item in shop.BALL_KINDS else item):
@@ -258,6 +259,7 @@ class Life:
             panel['message'] = SHOP_HOLDING
         else:
             panel['message'] = shop.purchase(self, f, i, n, panel['offers'][slot])
+        panel['bought'] = self.coins[i] < coins
         # The offer or the badges may have changed, so rebuild the shelf after each purchase.
         # Order and indexes stay the same.
         panel['offers'] = shop.offers(self, f, i, n, GOODS[n])
@@ -356,21 +358,21 @@ class Life:
             bag = self.bags[i]
             if key == 'coins':
                 self.coins[i] += qty
-                text = f'金币 +{qty}'
+                text = say('金币 +{qty}', qty=qty)
             elif bag[key]+qty > ITEMS[key][1] or not f.ch4_shop_ok(i, key):
                 # The bag is full, or the balls are away on a held day: pay 3 coins each instead.
                 self.coins[i] += 3
-                text = ITEMS[key][0]+'装不下了 · 金币 +3'
+                text = say('{item}装不下了 · 金币 +3', item=ITEMS[key][0])
             else:
                 bag[key] += qty
-                text = f'{ITEMS[key][0]} +{qty}'
+                text = say('{item} +{qty}', item=ITEMS[key][0], qty=qty)
             self.hauls[i] = [self.hauls_serial, f.now, 'loot', key, qty, text]
             return
         if f.ch4_holding(i):
             # On a held day it wriggles and falls back into the water.
             self.coins[i] += 5
             self.hauls[i] = [self.hauls_serial, f.now, 'gone', key, 0, '金币 +5']
-            return f.notice(i, FORMS[key]+'扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5')
+            return f.notice(i, say('{mon}扑通一声跳回水里了。精灵球不在身边，收不了它 · 金币 +5', mon=FORMS[key]))
         low, high = rest
         # Fishing must not supply a creature above the lead's level to a new trainer.
         level = min(self.rng.randint(low, high), f.books[i][f.players[i]['slot']]['level'])
@@ -384,7 +386,8 @@ class Life:
         self.hauls[i] = [self.hauls_serial, f.now, 'mon', key, level,
                          '打倒它再投球' if armed else '没球也能先打倒它，赢了送 1 个球',
                          partner_rarity(key, m['rank'])]
-        f.notice(i, FORMS[key]+('被拉到了跟前' if f.players[i].get('ride') else '被拽上了岸')+'！打倒它再投球。')
+        f.notice(i, say('{mon}被拉到了跟前！打倒它再投球。' if f.players[i].get('ride')
+                        else '{mon}被拽上了岸！打倒它再投球。', mon=FORMS[key]))
 
     def passage(self, f, i, point):
         for n, (name, a, b, dark) in enumerate(PASSAGES):
@@ -399,7 +402,7 @@ class Life:
                     return True
                 self.found.add(n)
                 for seat in range(2):
-                    f.notice(seat, '发现了'+name+'！地图上多了一条路。')
+                    f.notice(seat, say('发现了{name}！地图上多了一条路。', name=name))
                 return True
             landing = next(q for q in neighbours(x, y) if clear(center(*q), z))
             f.cross(i, dict(to=z, landing=landing))

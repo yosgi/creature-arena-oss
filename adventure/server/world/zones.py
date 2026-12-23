@@ -374,13 +374,18 @@ def neighbours(x, y):
     yield x, y-1
 
 
+# Gates drawn as a jetty with a boat.
+FERRIES = {'潮汐渡口', '湖上渡船'}  # i18n: skip
+
+
 def gates():
     result = [[] for _ in NAMES]
     for a, b, name, *ends in LINKS:
         if len(ends) == 1:
             ends = list(ends[0])
         for source, dest, (x, y), landing in [(a, b, *ends), (b, a, *ends[::-1])]:
-            result[source].append(dict(x=x, y=y, to=dest, landing=landing, name=name, kind='gate'))
+            result[source].append(dict(x=x, y=y, to=dest, landing=landing, name=name, kind='gate',
+                                       ferry=name in FERRIES))
     for i, (z, x, y, kind, name, *_) in enumerate(ROOMS):
         rid = REGION_IDS[OUTDOORS+i]
         plan = (GYM_ROOMS | PLANS | HALLS).get(rid, {})

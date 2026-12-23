@@ -19,6 +19,7 @@ asks fog_keeper_gone).
 """
 from math import dist
 
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import Z, center
@@ -266,8 +267,7 @@ class FogStory:
         name = self.players[lead].get('name') or '同伴'
         who = self.players[me].get('name') or '同伴'
         return self.tide_lines([(seat.get(s, s),
-                                 line.replace('{lead}', name).replace('{who}', who))
-                                for s, line in rows])
+                                 say(line, lead=name, who=who)) for s, line in rows])
 
     def fog_record(self, text):
         for i in self.fog_seats():
@@ -513,7 +513,8 @@ class FogStory:
                 rows = (('旁白', '双弹瓦斯认出了你，没有再把小家伙们往身后拢。几只小的飘过来，绕着你转了一圈。'),)
             elif route == STRAIGHT:
                 if LEAD in self.busy_sites:
-                    rows = (('旁白', '%s正在和双弹瓦斯对战。' % self.players[1-i].get('name', '同伴')),)
+                    rows = (('旁白',
+                             say('{name}正在和双弹瓦斯对战。', name=self.players[1-i].get('name', '同伴'))),)
                 else:
                     rows = (('旁白', '双弹瓦斯把年幼的瓦斯弹护到身后。'),
                             ('双弹瓦斯', '冲我们来。——后面的，不许碰。'))
@@ -539,8 +540,9 @@ class FogStory:
                 buttons = [[STRAIGHT, '从中间过去。双弹瓦斯，我要挑战你。'], [DETOUR, '让它守着幼崽。我们沿脚印绕过去。']]
             elif FOX in self.flags:
                 who = self.fog_follow()
-                rows = (('旁白', '雾面狐还没到。等%s把它带过来吧。' % (
-                    self.players[who].get('name') or '同伴' if who is not None else '同伴')),)
+                rows = (('旁白',
+                         say('雾面狐还没到。等{name}把它带过来吧。', name=self.players[who].get('name') or '同伴'
+                             if who is not None else '同伴')),)
             else:
                 rows = (('旁白', '栖婆婆靠着桥栏，闭着眼睛歇着。你没有叫醒她。'),)
                 buttons = self.fog_switch(i)

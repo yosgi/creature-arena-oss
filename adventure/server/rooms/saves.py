@@ -15,6 +15,8 @@ from battle.trials import Trial
 from creatures.field_data import DOWN_SECONDS
 from field.signs import migrate_signs
 from field.wild import Field
+from i18n import Name
+from i18n.catalog import recall
 from rooms.session import Adventure
 from stories import registry
 from stories.valley import VALLEY, inside as in_village
@@ -224,6 +226,26 @@ def town_walkable(pos, z=TOWN):
                key=lambda q: (q[0]-x)**2+(q[1]-y)**2)
 
 
+def recall_texts(v):
+    """A save holds finished sentences. Give those the game knows their templates back, so that
+    either player can read them in another language. Names of players stay as they are; the solo
+    companion has a name of the game.
+    """
+    players = [p if n and v['solo'] else dict(p, name=Name(p['name'])) if p.get('name') else p
+               for n, p in enumerate(v['players'])]
+    names = [p['name'] for p in players if isinstance(p.get('name'), Name)]
+    plain = {k: v[k] for k in NOT_TEXT if k in v}
+    data = {k: recall(x, names) if k in TEXT_DATA else x for k, x in v['data'].items()}
+    return dict(recall({k: x for k, x in v.items() if k not in plain and k != 'data'}, names),
+                **dict(plain, players=players, data=data))
+
+
+# Parts of a save without sentences, which are left alone.
+NOT_TEXT = ('players', 'monsters', 'harvest', 'keys', 'life', 'found', 'finds', 'signs')
+# The parts of `data` that hold sentences.
+TEXT_DATA = ('flags', 'log', 'seen', 'keepsakes')
+
+
 def restore(r, key):
     if not isinstance(key, str) or not key:
         return False
@@ -253,7 +275,7 @@ def restore(r, key):
                     tmp.unlink(missing_ok=True)
         except OSError:
             logging.exception('Could not back up old save')
-    v = decode(v)
+    v = recall_texts(decode(v))
     g = Adventure()
     g.solo = v['solo']
     g.revision += 1

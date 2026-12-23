@@ -223,7 +223,8 @@ class Trial:
 
     def scene(self, i):
         foe = self.challenger if self.duel and i != self.host else self.foe
-        return dict(kind='wildFight', trial=self.site['name'], key=foe['form'], duel=self.duel,
+        return dict(kind='wildFight', trial=self.site['name'], site=self.site.get('id'),
+                    key=foe['form'], duel=self.duel,
                     phase=self.game.phase, coop=self.coop, ending=self.outcome,
                     canRetreat=not self.locked_gym)
 

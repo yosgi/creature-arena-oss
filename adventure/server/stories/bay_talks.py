@@ -3,6 +3,7 @@ from math import dist
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ability
+from i18n import listing, say
 from stories.bay_data import (AGAIN_LINES, ASK, ASK_LINES, AUNT, AUNT_LINES, AUNT_MORE, BACK, BAY,
                               BELL, BOX, BOX_LINES, BYE, CARP, CARP_LEVEL, DOUSED, DOWN,
                               DOWN_LINES, EAST, EAST_FIRST, EAST_MORE, ELDER, FAREWELL,
@@ -51,7 +52,7 @@ class BayTalks:
             self.flags[DOUSED] = '扑灭了路口的小火。'
             self.stats[i]['rescues'] += 1
             self.bay_note(self.flags[DOUSED])
-            return self.announce('%s把路口的小火浇灭了。' % FORMS[self.players[i]['lead']])
+            return self.announce(say('{mon}把路口的小火浇灭了。', mon=FORMS[self.players[i]['lead']]))
         _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
@@ -60,7 +61,7 @@ class BayTalks:
         self.stats[i]['rescues'] += n
         self.bay_note(text)
         left = len(SITES)-self.bay_rescued()
-        self.announce(text+('还剩 %d 处。' % left if left else '死光停了，去栈桥看看暴鲤龙吧。'))
+        self.announce(text+(say('还剩 {left} 处。', left=left) if left else '死光停了，去栈桥看看暴鲤龙吧。'))
 
     def bay_feed_carp(self, i):
         self.bay_feed = self.now
@@ -91,7 +92,7 @@ class BayTalks:
             else:
                 rows = self.bay_guard(key)
                 more = EAST_MORE if key == EAST else ()
-                buttons = [['fight', '挑战'+title]]
+                buttons = [['fight', say('挑战{title}', title=title)]]
         elif key == GYARADOS:
             if self.bay_offer():
                 rows = (('旁白', '暴鲤龙一直等在栈桥边。它把背低下来，回头看着你。'),)
@@ -166,8 +167,8 @@ class BayTalks:
         if phase in ('before', 'burn'):
             if self.bay_mode[i] in ('first', 'more'):
                 return AUNT_LINES
-            left = '、'.join(PLACE[k] for k in SITES if k not in self.flags)
-            return (('海生婶', '那伙人还在%s。夜里那边一直有扑腾的声音。' % left),
+            left = listing(PLACE[k] for k in SITES if k not in self.flags)
+            return (('海生婶', say('那伙人还在{left}。夜里那边一直有扑腾的声音。', left=left)),
                     ('海生婶', '千万别走栈桥，它盯着那儿呢。'))
         if phase == 'ready':
             return (('海生婶', '那道光停了，小鱼都回去了吧？它就在栈桥外头，你们去看看它。'),)

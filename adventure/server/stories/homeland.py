@@ -1,6 +1,7 @@
 """Things to find on the first maps: field clues, shortcuts for field skills, five legends and
 travellers who only talk.
 """
+from i18n import say
 from stories.chapter4 import HELD_GAIN
 from stories.episode import Episode
 from world.regions import Z
@@ -81,14 +82,14 @@ def solve(field, i, key, command):
     bag = field.life.bags[i]
     # Balls found on a held day go to the homing society first and come back together.
     if field.ch4_gain_balls(i, 3):
-        note = '芦苇里捡到 3 个精灵球。'+HELD_GAIN.format(n=3)
+        note = '芦苇里捡到 3 个精灵球。'+say(HELD_GAIN, n=3)
     else:
         found = min(30-bag['balls'], 3)
         if not found:
             field.notice(i, '背包已经装满了。')
             return True
         bag['balls'] += found
-        note = '芦苇里捡到 %d 个精灵球。' % found
+        note = say('芦苇里捡到 {found} 个精灵球。', found=found)
     field.settle_clue(i, key, note)
     return True
 

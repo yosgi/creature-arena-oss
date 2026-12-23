@@ -14,6 +14,7 @@ from math import atan2, cos, dist, hypot, pi, sin
 from random import Random
 
 from creatures.field_data import FORMS
+from i18n import listing, say
 from world import town_map
 
 GATHER = 6  # seconds to wait for the friend
@@ -262,8 +263,8 @@ class Koi(Play):
     def summary(self, i):
         n = sum(q['by'] is not None for q in self.fish)
         torn = sum(h['broken'] for h in self.hands.values())
-        text = '一共捞起 %d 条，看够了又一条条放回水里。' % n if n else '一条也没捞着，鲤鱼王倒是跳起来给你们鼓了鼓掌。'
-        return text+('破了 %d 张网，老板笑得直拍腿。' % torn if torn else '')
+        text = say('一共捞起 {n} 条，看够了又一条条放回水里。', n=n) if n else '一条也没捞着，鲤鱼王倒是跳起来给你们鼓了鼓掌。'
+        return text+(say('破了 {torn} 张网，老板笑得直拍腿。', torn=torn) if torn else '')
 
     def bar(self, i):
         h = self.hands[i]
@@ -335,7 +336,7 @@ class Ring(Play):
     def summary(self, i):
         won = [PRIZE_NAMES[q['id']] for q in self.items if q['by'] == i]
         if won:
-            return '套中了'+'、'.join(won)+'！老板说会送到红叶旅馆的架子上。'
+            return say('套中了{names}！老板说会送到红叶旅馆的架子上。', names=listing(won))
         return '圈圈滚进了草丛，老板的伙伴追着它跑了三圈。它玩得很开心。'
 
     def bar(self, i):
@@ -394,10 +395,10 @@ class Drums(Play):
         rate = good/len(self.notes)
         mate = lead(self.f, i)['name']
         if rate > .85:
-            return '踩中 %d 下，全场跟着一起拍手！%s转了三个圈才停下来。' % (good, mate)
+            return say('踩中 {good} 下，全场跟着一起拍手！{mate}转了三个圈才停下来。', good=good, mate=mate)
         if rate > .5:
-            return '踩中 %d 下。%s的尾巴比鼓点还准。' % (good, mate)
-        return '踩中 %d 下。%s有自己的节奏，大家觉得更好听。' % (good, mate)
+            return say('踩中 {good} 下。{mate}的尾巴比鼓点还准。', good=good, mate=mate)
+        return say('踩中 {good} 下。{mate}有自己的节奏，大家觉得更好听。', good=good, mate=mate)
 
     def bar(self, i):
         return [['x', '左鼓'], ['a', '右鼓']]
@@ -483,7 +484,7 @@ class Race(Play):
         if not q:
             return ''
         if q not in self.order:
-            return q['name']+'还在跟蝴蝶说话呢。大家等它聊完，给了它最长的一次掌声。'
+            return say('{name}还在跟蝴蝶说话呢。大家等它聊完，给了它最长的一次掌声。', name=q['name'])
         n = self.order.index(q)
         return q['name']+('第一个冲过终点！它绕回来，先来找你。' if n == 0 else
                           '第二个到，头上还顶着一朵小花。' if n == 1 else '不着急，一路看够了风景，领到了「跑得最开心」的彩带。')
@@ -492,7 +493,7 @@ class Race(Play):
         q = next((q for q in self.runners if q['seat'] == i), None)
         if not q:
             return []
-        return [['a', '喊「'+q['name']+'！」' if q['fun'] else '加油！']]
+        return [['a', say('喊「{name}！」', name=q['name']) if q['fun'] else '加油！']]
 
     def state(self):
         return dict(runners=[[q['form'], q['name'], -1 if q['seat'] is None else q['seat'],
@@ -507,7 +508,7 @@ class Ferris(Play):
     limit = 34
 
     def summary(self, i):
-        return '落地的时候，'+lead(self.f, i)['name']+'还趴在窗边，舍不得下来。'
+        return say('落地的时候，{name}还趴在窗边，舍不得下来。', name=lead(self.f, i)['name'])
 
     def state(self):
         return dict(length=self.limit)
@@ -527,7 +528,8 @@ FORM_INDEX = {k: n for n, k in enumerate(FORMS)}
 def award(form):
     """A different prize for every form."""
     n = FORM_INDEX.get(form, 0)
-    return '「'+AWARD_WHERE[n//len(AWARD_WHAT)]+AWARD_WHAT[n % len(AWARD_WHAT)]+'」奖'
+    return say('「{where}{what}」奖', where=AWARD_WHERE[n//len(AWARD_WHAT)],
+               what=AWARD_WHAT[n % len(AWARD_WHAT)])
 
 
 assert len(AWARD_WHERE)*len(AWARD_WHAT) >= len(FORMS)
@@ -579,7 +581,8 @@ class Contest(Play):
                         for a in self.acts.values()))
 
     def summary(self, i):
-        return lead(self.f, i)['name']+'得了'+award(self.acts[i]['form'])+'！全场十二颗爱心，一颗不少。'
+        return say('{name}得了{award}！全场十二颗爱心，一颗不少。', name=lead(self.f, i)['name'],
+                   award=award(self.acts[i]['form']))
 
     def bar(self, i):
         step = self.acts[i]['step']
@@ -682,8 +685,9 @@ class Sort(Play):
 
     def summary(self, i):
         good = sum(q['to'] == int(q['blue']) for q in self.items)
-        return ('%d 颗全分对了！机械臂朝你们点了点头。' % good if good == self.COUNT
-                else '分对了 %d 颗。滚错篮子的那几颗，进了%s的肚子。' % (good, lead(self.f, i)['name']))
+        return (say('{good} 颗全分对了！机械臂朝你们点了点头。', good=good) if good == self.COUNT
+                else say('分对了 {good} 颗。滚错篮子的那几颗，进了{name}的肚子。', good=good,
+                         name=lead(self.f, i)['name']))
 
     def bar(self, i):
         return [['x', '红 · 左'], ['a', '蓝 · 右']]

@@ -6,6 +6,7 @@ and anyone who reconnects see the same beam.
 Each talk has at most three lines, and the rest is behind "talk more"; pictures and the goal are
 enough to know where to go without reading.
 """
+from i18n import say
 from stories.bay_data import (AFTER, AUNT, BAY, BEFORE, BELL, BOX, BYE, CARDS, CARP, CARP_LEVEL,
                               CARP_REACH, COOL, DAMAGE, DAY, DOUSED, EAST, ELDER, FIRE, FREE,
                               GIVEN, GYARADOS, HIDE, HOLD, HOME, HOMECOMING, HOUSES, HOUSE_NAME,
@@ -250,7 +251,7 @@ class BayStory(BayScenes, BayTalks):
         if outcome != 'A':
             return
         if key in SITES and key+WON not in self.flags:
-            self.flags[key+WON] = '打败了%s的黑衣人。' % PLACE[key]
+            self.flags[key+WON] = say('打败了{place}的黑衣人。', place=PLACE[key])
             self.bay_leave[key] = None
             self.bay_note(self.flags[key+WON])
             if self.results[trial.host]:
@@ -280,7 +281,7 @@ class BayStory(BayScenes, BayTalks):
         key = next((k for k in SITES if k not in self.flags), None)
         if key:
             return dict(id=key, name=FREE[key][0]+' · '+PLACE[key] if key+WON in self.flags
-                        else '救出小鲤鱼王 · '+PLACE[key])
+                        else say('救出小鲤鱼王 · {place}', place=PLACE[key]))
         return dict(id=GYARADOS, name='让暴鲤龙冷静下来')
 
     def bay_held(self, i):

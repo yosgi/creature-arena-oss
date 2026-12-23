@@ -464,11 +464,11 @@ class Rival(Helpers, unittest.TestCase):
         uses its more serious version.
         """
         f = field(solo=False)
-        self.assertEqual(chapter5.RIVAL_READY, self.look(f, 'rival3')['text'])
+        self.assertEqual(chapter5.RIVAL_READY.format(friend='好友'), self.look(f, 'rival3')['text'])
         collect(f, 0, A_CLUES)
         collect(f, 1, B_CLUES)
         f.ch5_incident(0)
-        self.assertEqual(chapter5.RIVAL_READY_AFTER, self.look(f, 'rival3')['text'])
+        self.assertEqual(chapter5.RIVAL_READY_AFTER.format(friend='好友'), self.look(f, 'rival3')['text'])
         g = field()
         collect(g, 0, A_CLUES)
         g.ch5_incident(0)

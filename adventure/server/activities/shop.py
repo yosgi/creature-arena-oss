@@ -9,6 +9,7 @@ hours, so sleeping repeatedly neither changes an offer nor allows a second purch
 import math
 from random import Random
 
+from i18n import say
 from world.regions import ROOM_POS, OUTDOORS, ZONES, SITES, REGION_IDS, TOWN, visible, cell
 from world.sky import RAIN
 
@@ -99,7 +100,8 @@ GEAR_EFFECTS = {
 }
 for key, (_, _, effect_label) in GEAR_EFFECTS.items():
     name, price, description = OUTFITS[key]
-    OUTFITS[key] = (name, price, description + ' ' + effect_label + '。')
+    OUTFITS[key] = (name, price, say('{description} {effect}。', description=description,
+                                     effect=effect_label))
 
 
 def equipped(f, i, effect, default=0):
@@ -245,7 +247,7 @@ def purchase(life, f, i, n, row):
     if tag == 'special' and special(room, d) != (item, qty, cost):
         return '特价换了，重新看看货架吧。'
     if badges(f, i) < need:
-        return '要 %d 枚徽章才卖给你。' % need
+        return say('要 {need} 枚徽章才卖给你。', need=need)
     if tag == 'special' and life.deals[i].get(room) == d:
         return '今天的特价已经买过了，明天再来。'
     if item in OUTFITS:
@@ -261,17 +263,17 @@ def purchase(life, f, i, n, row):
             f.players[i]['outfit'] = item
         if tag == 'special':
             life.deals[i][room] = d
-        return '换上了%s　金币 −%d' % (OUTFITS[item][0], cost)
+        return say('换上了{outfit}\u3000金币 −{cost}', outfit=OUTFITS[item][0], cost=cost)
     name, limit = name_of(item), limit_of(item)
     if life.coins[i] < cost:
         return '零钱不够了。'
     if bag.get(item, 0)+qty > limit:
-        return f'{name}最多带 {limit} 个。'
+        return say('{name}最多带 {limit} 个。', name=name, limit=limit)
     life.coins[i] -= cost
     bag[item] = bag.get(item, 0)+qty
     if tag == 'special':
         life.deals[i][room] = d
-    return f'{name} +{qty}　金币 −{cost}'
+    return say('{name} +{qty}\u3000金币 −{cost}', name=name, qty=qty, cost=cost)
 
 
 def ball_kind(life, i):
@@ -366,7 +368,7 @@ def lure(f, i):
     dx, dy = p['pos'][0]-m['pos'][0], p['pos'][1]-m['pos'][1]
     m.update(face=round(math.atan2(-dx, dy)*4/math.pi) % 8, next=f.now+4, until=0)
     from creatures.field_data import FORMS
-    return True, FORMS[m['key']]+'循着香味过来了。'
+    return True, say('{mon}循着香味过来了。', mon=FORMS[m['key']])
 
 
 def snack(f, i, n):
@@ -378,16 +380,16 @@ def snack(f, i, n):
         return None
     mon = f.books[i][n]
     if mon.get('next') is None:
-        return FORMS[mon['form']]+'已经到等级上限了，拿到新徽章再喂吧。'
+        return say('{mon}已经到等级上限了，拿到新徽章再喂吧。', mon=FORMS[mon['form']])
     after = f.grow(i, n, dict(key='', level=mon['level'], rank=2))
     gained = after['xp']-mon['xp']
     if gained <= 0:
-        return FORMS[mon['form']]+'吃不下了。'
+        return say('{mon}吃不下了。', mon=FORMS[mon['form']])
     f.life.bags[i]['snack'] -= 1
     f.want_save = True
-    return '%s吃了成长果干 · 经验 +%d%s' % (FORMS[after['form']], gained,
-                                    ' · 升到 Lv.%d' % after['level'] if after['level'] > mon['level']
-                                    else '')
+    return say('{mon}吃了成长果干 · 经验 +{gained} · 升到 Lv.{level}' if after['level'] > mon['level']
+               else '{mon}吃了成长果干 · 经验 +{gained}', mon=FORMS[after['form']], gained=gained,
+               level=after['level'])
 
 
 def use(life, f, i, value):
@@ -438,7 +440,7 @@ def use(life, f, i, value):
     if len(value) != 2 or key not in DURATION:
         return True
     if active(life, i, key, f.now):
-        f.notice(i, '月光香的味道还没散。' if key == 'lure' else EFFECT_NAMES[key]+'还在起效。')
+        f.notice(i, '月光香的味道还没散。' if key == 'lure' else say('{item}还在起效。', item=EFFECT_NAMES[key]))
         return True
     if key == 'lure':
         ok, text = lure(f, i)

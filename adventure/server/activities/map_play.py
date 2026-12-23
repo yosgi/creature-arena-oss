@@ -10,6 +10,7 @@ next day it is gone.
 """
 from math import dist, hypot
 
+from i18n import say
 from stories.episode import Episode
 from world import map_detail
 from world.regions import OUTDOORS, Z, center, clear
@@ -168,7 +169,7 @@ class MapPlay:
                                else '鸟儿们都睡了。谷子留在台子上，明早它们会看见的。')
         if do == 'treat':
             name = self.treat_name(i)
-            return self.notice(i, f'牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。')
+            return self.notice(i, say('牌子上写着「一人一个，不用给钱」。{name}咬了一大口，汁水都流到下巴上了。', name=name))
         self.notice(i, self.play_line(LOOK_LINES[key]))
 
     def treat_name(self, i):

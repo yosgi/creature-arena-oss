@@ -18,6 +18,7 @@ from activities.mount_rules import (BAY, CHUNK, GROUNDED, LAND_REACH, LEAVE_TIME
                                     MOOR_TIME, MOUNT_TIME, REACH, RIDES, SHORE, TURN_BACK, _spots,
                                     facing, flood, ready, wrap)
 from activities.sea_life import SeaLife, _dry
+from i18n import say
 from stories.episode import Episode
 from world import seas
 from world.regions import MAPS, OUTDOORS, TILE, WIDTH, cell, center, sign_landing
@@ -276,7 +277,8 @@ class Mounts(SeaLife):
         if r['ph'] != 'off' and (not ok or self.bay_held(i) or self.lake_rides[i]):
             mate = self.rider_mate(i)
             name = self.mount_name(r['form'])
-            bye = f'{name}停下来让你下了马，才去休息。' if land else f'{name}先把你送回岸边，才去休息。'
+            bye = say('{name}停下来让你下了马，才去休息。', name=name) if land else say('{name}先把你送回岸边，才去休息。',
+                                                                          name=name)
             self.mount_drop(i, '' if ok else bye, True)
             if mate is not None:
                 self.mount_drop(mate, '' if ok or self.solo else bye, True)
@@ -412,8 +414,8 @@ class Mounts(SeaLife):
                 total -= CHUNK
                 if ready(mon):
                     where = '它肯让你骑了。' if self.steed_kind(mon) else '到了水边，它肯让你骑了。'
-                    self.notice(i, f"{self.mount_name(mon['form'])}伏低身子看着你。{where}")
-                    self.record(i, f"{self.mount_name(mon['form'])}肯让我骑了")
+                    self.notice(i, say('{name}伏低身子看着你。', name=self.mount_name(mon['form']))+where)
+                    self.record(i, say('{name}肯让我骑了', name=self.mount_name(mon['form'])))
                     self.want_save = True
             self.mount_walk[i, n] = total
 
@@ -575,14 +577,16 @@ class Mounts(SeaLife):
                 if pushing:
                     name = self.mount_name(r['form'])
                     tip = '让暴鲤龙来试试？' if self.mount_ready(i, True) else '要是有不怕急流的伙伴就好了。'
-                    self.sea_say(i, 'rough', f'{name}停住了，朝急流摇摇头。{tip}', 9)
+                    self.sea_say(i, 'rough', say('{name}停住了，朝急流摇摇头。', name=name)+tip, 9)
                 return False
             return True
         if free(x+dx, y+dy):
             r['at'] = [round(x+dx, 2), round(y+dy, 2)]
             return v
         if y+dy > 46*TILE+14 and pushing and dy > .3:
-            self.sea_say(i, 'deep', f"再往外就是看不到边的深海了。{self.mount_name(r['form'])}回头看看你，没有往前。", 25)
+            self.sea_say(i, 'deep',
+                         say('再往外就是看不到边的深海了。{name}回头看看你，没有往前。', name=self.mount_name(r['form'])),
+                         25)
         for a, b in ((dx, 0), (0, dy)) if abs(dx) > abs(dy) else ((0, dy), (dx, 0)):
             if (abs(a) > .01 or abs(b) > .01) and free(x+a, y+b):
                 r['at'] = [round(x+a, 2), round(y+b, 2)]
@@ -622,10 +626,10 @@ class Mounts(SeaLife):
         if to is None:
             return False
         if not self.gate_open(z, to) or self.school_shut(i, to):
-            self.sea_say(i, 'shut', f'{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。', 9)
+            self.sea_say(i, 'shut', say('{name}停住了，不肯再往前。那边还没去过，先从岸上走一趟吧。', name=name), 9)
             return False
         if to == BAY and not self.bay_calm():
-            self.sea_say(i, 'shut', f'沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。', 9)
+            self.sea_say(i, 'shut', say('沉船湾那边翻着大浪，{name}往回退了退。先从断桅栈道走过去看看吧。', name=name), 9)
             return False
         x = 17 if side > 0 else 64*TILE-17
         mate = self.rider_mate(i)

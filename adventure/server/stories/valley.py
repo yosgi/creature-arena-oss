@@ -18,6 +18,7 @@ matching stage, and there is never a second Ninetales.
 from math import dist
 
 from field.movement import direction
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS, TRACKS
 from world.regions import RED_ROCK, VILLAGE, cell, center, clear, route
@@ -361,7 +362,8 @@ class ValleyStory:
             s['quiet'] = True  # no "task done" sound after this step
             s['label'] = ('敲门' if k in DOORS
                           else {WELL: '看看水井', GRAVE: '看看石碑', TRACK: '看看古道', NOTE: '看看纸条',
-                                FOX: '看看九尾', KIDS: '和孩子说话'}.get(k, '和'+s['name']+'说话'))
+                                FOX: '看看九尾', KIDS: '和孩子说话'}.get(k,
+                                                                say('和{name}说话', name=s['name'])))
 
     def valley_view(self, i):
         """State for drawing the village; not sent outside the red rock valley."""
@@ -551,9 +553,11 @@ class ValleyStory:
         rows, mine, other = TRUTH_LINES, self.valley_votes.get(i), self.valley_votes.get(1-i)
         wish = {'stop': '让它停下来', 'stay': '让它留在这一天'}
         if other and not self.solo:
-            rows = (('旁白', '%s想%s。' % (self.players[1-i].get('name') or '同伴', wish[other])),)
+            rows = (('旁白',
+                     say('{name}想{wish}。', name=self.players[1-i].get('name') or '同伴',
+                         wish=wish[other])),)
         elif mine and not self.solo:
-            rows = (('旁白', '你想%s。等同伴也选好，就这么定了。' % wish[mine]),)
+            rows = (('旁白', say('你想{wish}。等同伴也选好，就这么定了。', wish=wish[mine])),)
         return '九尾', rows, [['stop', '让它停下来'], ['stay', '让它留在这一天'], ['more', '再聊聊']]
 
     def valley_inspected(self, i, key):
@@ -659,7 +663,9 @@ class ValleyStory:
         # mountain, or this chapter would never go on.
         if not self.solo and not self.offline[1-i] and self.valley_votes.get(1-i) != cmd:
             wish = '让它停下来' if cmd == 'stop' else '让它留在这一天'
-            self.notice(1-i, '%s想%s，去村口看看九尾吧。' % (self.players[i].get('name') or '同伴', wish))
+            self.notice(1-i,
+                        say('{name}想{wish}，去村口看看九尾吧。', name=self.players[i].get('name') or '同伴',
+                            wish=wish))
             self.changes[1-i] += 1
             return self.notice(i, '等同伴也做出相同的决定。')
         self.valley_votes.clear()
@@ -686,7 +692,7 @@ class ValleyStory:
         self.add_mon(i, dict(member(ROOT[s['form']], s['level'], VALLEY), form=s['form'], bond=FOX),
                      source='befriend', rare=True)
         for j in self.valley_seats():
-            self.record(j, '九尾愿意跟着%s，去看看别的花。' % (self.players[i].get('name') or '你们'))
+            self.record(j, say('九尾愿意跟着{name}，去看看别的花。', name=self.players[i].get('name') or '你们'))
             if self.panel[j] and self.panel[j][0] in (DAWN, FOX):
                 self.panel[j] = None
                 self.changes[j] += 1

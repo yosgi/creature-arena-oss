@@ -19,6 +19,7 @@ from creatures.field_data import DOWN_SECONDS, FORMS, SNEAK_DELAY
 from creatures.roster import PARTNERS
 from field.capture import Capture, Captures
 from field.catalog import WORLD  # noqa: F401  (the transport reads it from here)
+from field.cues import cue_for
 from field.encounters import (WILD_ALLY_HEALTH, WILD_ALLY_STRENGTH, Encounters, wild_health)
 from field.interact import Interactions
 from field.journey import Expedition
@@ -97,8 +98,11 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         for start in hooks('start'):
             start(self)
 
-    def notice(self, i, text):
-        self.notices[i] = [self.now, text]
+    def notice(self, i, text, cue=None):
+        """A message at the edge of the screen. cue names its sound (field/cues.py); without one it
+        follows from the text.
+        """
+        self.notices[i] = [self.now, text, cue or cue_for(text)]
 
     def act(self, i, action, value):
         if type(action) is not str:

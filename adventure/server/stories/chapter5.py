@@ -29,6 +29,7 @@ exceptions: tick, act and restore must not raise from here.
 import copy
 import logging
 
+from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
@@ -111,7 +112,8 @@ INCIDENT_MINE = ('你刚说到研究所，营地外面突然乱成一团。你�
                  '等你回到火边，小满的布包空了。那颗蛋不见了。')
 INCIDENT_FRIEND = ('你刚说到研究所，营地外面突然乱成一团。{who}一把抱起研究所的资料，头也不回地跑了。\n'
                    '等你回过神来，小满的布包空了。那颗蛋不见了。')
-INCIDENT_LOG = '基地出事：{files}，混乱里小满的蛋被人带走了。'
+INCIDENT_LOG_MINE = '基地出事：你带走了研究所的资料，混乱里小满的蛋被人带走了。'
+INCIDENT_LOG = '基地出事：{who}带走了研究所的资料，混乱里小满的蛋被人带走了。'
 AFTER_CAMP = ('营地的火已经灭了。小满抱着空布包坐在原地，一句话也没说。\n'
               '地上留着几个陌生的脚印，往峡谷外面去了。')
 FUSEBOX = ('总闸柜里一排大闸刀，最上面那把贴着「档案室」。闸刀还是热的。\n'
@@ -123,15 +125,15 @@ CUT_NOTE = ('你拉下了总闸。档案室里的电光一下子灭了，一只�
             '回头看了你一眼，顺着电缆沟跑远了。')
 CUT_LOG = '编号 07 · 拉下总闸，它变回普通的电纹鼠逃走了。'
 WON_LOG = '编号 07 · 对战结束，它不再发狂了。'
-RIVAL_READY = ('好友站在铁索桥中间，桥在风里晃。\n'
+RIVAL_READY = ('{friend}站在铁索桥中间，桥在风里晃。\n'
                '「我在峡谷练了一阵。你那边查到什么了？……算了，先比一场。输赢都不要紧，我只想看看你现在的样子。」')
 # Back at the iron bridge after the incident: nobody mentions that day at the camp, and the
 # challenge sounds different.
-RIVAL_READY_AFTER = ('好友站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。\n'
+RIVAL_READY_AFTER = ('{friend}站在铁索桥中间，背包的带子勒得很紧。营地那天的事，谁都没先开口。\n'
                      '「……先比一场吧。有些话，打完再说。」')
 RIVAL_AWAY = '铁索桥上空荡荡的，风把桥吹得一晃一晃。劲敌还没从别处回来。'
-RIVAL_RESULT = {'victory': '第三次劲敌战 · 你赢了', 'loss': '第三次劲敌战 · 好友赢了', 'draw': '第三次劲敌战 · 平手'}
-RIVAL_AFTER = '好友把一枚在峡谷捡到的雷纹石放在桥栏上。「不管谁赢，接下来的路都得往前走。」'
+RIVAL_RESULT = {'victory': '第三次劲敌战 · 你赢了', 'loss': '第三次劲敌战 · {friend}赢了', 'draw': '第三次劲敌战 · 平手'}
+RIVAL_AFTER = '{friend}把一枚在峡谷捡到的雷纹石放在桥栏上。「不管谁赢，接下来的路都得往前走。」'
 LAN = {
     'before': '馆主岚趴在观测窗前记雷声的间隔。「我是避雷站的观测员。雷从哪儿来、到哪儿去，我比谁都清楚。」',
     'after': ('岚把记录本合上。「峡谷顶上那只伙伴，雷雨天总会来。'
@@ -364,7 +366,7 @@ class ChapterFive:
 
     def ch5_word(self, text):
         """The word "friend" in dialogues; in solo play it is the AI rival."""
-        return text.replace('好友', self.ch5_rival_word())
+        return say(text, friend=self.ch5_rival_word())
 
     def _ch5_panel(self, i, key):
         ch = self.ch5
@@ -376,15 +378,13 @@ class ChapterFive:
             if ch['incident']:
                 return AFTER_CAMP, [], ''
             if self.solo:
-                text = CAMP + CAMP_PROGRESS.format(a=self.ch5_line(i, A_CLUES),
-                                                   b=3 if self.ch5_b_done(i)
-                                                   else self.ch5_line(i, B_CLUES))
+                text = CAMP + say(CAMP_PROGRESS, a=self.ch5_line(i, A_CLUES),
+                                  b=3 if self.ch5_b_done(i) else self.ch5_line(i, B_CLUES))
             else:
                 j = 1-i
-                text = CAMP + CAMP_PROGRESS_DUO.format(a=self.ch5_line(i, A_CLUES),
-                                                       fa=self.ch5_line(j, A_CLUES),
-                                                       b=self.ch5_line(i, B_CLUES),
-                                                       fb=self.ch5_line(j, B_CLUES))
+                text = CAMP + say(CAMP_PROGRESS_DUO, a=self.ch5_line(i, A_CLUES),
+                                  fa=self.ch5_line(j, A_CLUES), b=self.ch5_line(i, B_CLUES),
+                                  fb=self.ch5_line(j, B_CLUES))
             if self.ch5_lines_done():
                 return text + CAMP_READY, [['tell', CAMP_LABEL]], ''
             return text, [], ''
@@ -400,7 +400,7 @@ class ChapterFive:
             rival = ch['rival']
             if rival['state'] == 'done':
                 line = RIVAL_RESULT.get(rival['result'][i] or '', '第三次劲敌战已经结束了。')
-                return self.ch5_word(line + '\n' + RIVAL_AFTER), [], ''
+                return self.ch5_word(line)+'\n'+self.ch5_word(RIVAL_AFTER), [], ''
             if self.ch3_rival_away():
                 return RIVAL_AWAY, [], ''
             ready = RIVAL_READY_AFTER if ch['incident'] else RIVAL_READY
@@ -480,8 +480,8 @@ class ChapterFive:
         who = self.ch5_rival_word()
         for seat in seats:
             mine = seat == files
-            self.record(seat, INCIDENT_LOG.format(files='你带走了研究所的资料' if mine else who+'带走了研究所的资料'))
-            self.notice(seat, INCIDENT_MINE if mine else INCIDENT_FRIEND.format(who=who))
+            self.record(seat, say(INCIDENT_LOG_MINE if mine else INCIDENT_LOG, who=who))
+            self.notice(seat, INCIDENT_MINE if mine else say(INCIDENT_FRIEND, who=who))
         self.want_save = True
 
     def ch5_sync_egg(self):

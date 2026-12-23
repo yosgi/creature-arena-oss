@@ -27,6 +27,7 @@ import copy
 import logging
 import math
 
+from i18n import listing, say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import GYM_ROOMS, Z
@@ -105,7 +106,7 @@ SWARM_AFTER = {
 }
 KEEPER_LOST = '\n「洼地里的瓦斯弹还在。不着急，{starter}缓过来了还能再去。」'
 HANDOVER_LOG = '托球日：把精灵球交给归巢会会馆保管。初始伙伴跟着会馆的伙伴们跑进了城外雾林。'
-CANCEL_NOTE = '栖婆婆把精灵球还给你。「不急，什么时候想好了再来。」'
+CANCEL_NOTE = '{host}把精灵球还给你。「不急，什么时候想好了再来。」'
 EXPIRE_NOTE = '托球日过去了。归巢会把精灵球送了回来，初始伙伴也自己跑回了你身边。'
 RETURN_NOTE = '归巢会把保管的精灵球还给了你（{n} 个）。'
 HOLDING = '精灵球在归巢会会馆保管着，托球日不能收服伙伴。'
@@ -344,7 +345,9 @@ class ChapterFour:
         extra = max(0, n-room)
         if extra:
             self.life.coins[i] += extra*BALL_PRICE
-            self.notice(i, '背包装不下的 %d 个精灵球，归巢会按 %d 金币一个折给了你。' % (extra, BALL_PRICE))
+            self.notice(i,
+                        say('背包装不下的 {extra} 个精灵球，归巢会按 {price} 金币一个折给了你。', extra=extra,
+                            price=BALL_PRICE))
         return n
 
     def ch4_gain_balls(self, i, n):
@@ -425,18 +428,17 @@ class ChapterFour:
             fox = KEEPER_FOX if self.ch4_host().get('pet') else ''
             if h['state'] == 'chasing':
                 found = len(h['marks'])
-                text = (HOST_CHASING if gone
-                        else KEEPER_CHASING).format(starter=starter)+'\n记号 %d / %d' % (
-                            found, len(self.ch4_marks(i)))
+                text = (say(HOST_CHASING if gone else KEEPER_CHASING, starter=starter)
+                        + say('\n记号 {found} / {count}', found=found, count=len(self.ch4_marks(i))))
                 if h['result'] == 'loss':
-                    text += KEEPER_LOST.format(starter=starter)
+                    text += say(KEEPER_LOST, starter=starter)
                 return text, [['cancel', '先取回精灵球']], ''
             if h['state'] == 'done':
                 lines = HOST_DONE if gone else KEEPER_DONE
-                return (lines.get(h['result'] or 'draw', lines['draw']).format(starter=starter)
+                return (say(lines.get(h['result'] or 'draw', lines['draw']), starter=starter)
                         + (HOST_ROSTER if gone else fox)), [], ''
-            return (HOST_KEEPER if gone
-                    else KEEPER)+fox+'\n背包里的精灵球：%d 个' % self.life.bags[i]['balls'], [
+            return (listing([HOST_KEEPER if gone else KEEPER, fox], '')
+                    + say('\n背包里的精灵球：{n} 个', n=self.life.bags[i]['balls'])), [
                         ['handover', '把精灵球交给会馆']], ''
         if key == 'roster':
             return ROSTER, [], ''
@@ -466,8 +468,8 @@ class ChapterFour:
                 if SWARM in self.busy_sites:
                     return '这里已经有人在挑战了。', [], 'koffing'
                 text = SWARM_RETRY if h['result'] == 'loss' else SWARM_READY
-                return text.format(starter=starter)+self.ch4_swarm_note(), [
-                    ['volunteer', '让%s上场' % starter]], 'koffing'
+                return say(text, starter=starter)+self.ch4_swarm_note(), [
+                    ['volunteer', say('让{starter}上场', starter=starter)]], 'koffing'
             if h['state'] == 'chasing':
                 return SWARM_WAIT, [], ''
             if h['state'] == 'done':
@@ -504,11 +506,13 @@ class ChapterFour:
             bag['balls'] = 0
             h.update(state='chasing', balls=n, until=self.now+HOLD, marks=[], result=None)
             self.record(i, HANDOVER_LOG)
-            return self.notice(i, '交出了 %d 个精灵球。%s跑出会馆，往城外雾林去了。' % (n, self.ch4_starter(i)))
+            return self.notice(i,
+                               say('交出了 {n} 个精灵球。{starter}跑出会馆，往城外雾林去了。', n=n,
+                                   starter=self.ch4_starter(i)))
         if (key == 'hall_keeper' and cmd == 'cancel' and h['state'] == 'chasing'
             and not self.fights[i]):
             self.ch4_finish_hold(i, None)
-            return self.notice(i, CANCEL_NOTE.replace('栖婆婆', self.ch4_host()['name']))
+            return self.notice(i, say(CANCEL_NOTE, host=self.ch4_host()['name']))
         if key == 'roster':
             return
         if key in ALL_MARKS and cmd == 'follow' and h['state'] == 'chasing':
@@ -526,7 +530,7 @@ class ChapterFour:
         if key == 'ashore' and cmd == 'repair' and self.ch4_fix_open():
             self.flags[FIXED] = FIX_NOTE
             self.record(i, FIX_NOTE)
-            return self.announce(FIX_NOTE+'「装回去的时候，指针要往回拨一格。」')
+            return self.announce(listing([FIX_NOTE, '「装回去的时候，指针要往回拨一格。」'], ''))
         if key == 'ashore' and cmd == 'badge' and self.ch4_rescue_open(i):
             ch['rescue'][i] = True
             self.record(i, RESCUE_LOG)
@@ -593,12 +597,13 @@ class ChapterFour:
                     # can be tried again.
                     h.update(result='loss', until=max(h['until'], self.now+HOLD))
                     self.record(seat, SWARM_RESULT[result])
-                    self.notice(seat, SWARM_RETRY.format(starter=self.ch4_starter(seat)))
+                    self.notice(seat, say(SWARM_RETRY, starter=self.ch4_starter(seat)))
                     continue
                 n = self.ch4_finish_hold(seat, 'done', result)
                 self.life.coins[seat] += THANKS
                 self.record(seat, SWARM_RESULT[result])
-                self.notice(seat, RETURN_NOTE.format(n=n)+'归巢会的谢礼：金币 +%d' % THANKS)
+                self.notice(seat, say(RETURN_NOTE, n=n)
+                            + say('归巢会的谢礼：金币 +{coins}', coins=THANKS))
             self.want_save = True
         except Exception:
             logging.exception('Chapter four volunteer result failed')
@@ -659,7 +664,7 @@ class ChapterFour:
                 if k in STORY:
                     s['done'] = self.ch4_done(i, k)
                 if k == 'hall_keeper':
-                    s['label'] = '和%s说话' % self.ch4_host()['name']
+                    s['label'] = say('和{name}说话', name=self.ch4_host()['name'])
                 elif k == 'ashore':
                     s['label'] = '和阿岸说话'
                 elif k == 'wujian':

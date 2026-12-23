@@ -6,6 +6,7 @@ elites and legends, and stories add to them through hooks (stories/episode.py).
 from battle.encounter import member
 from battle.formation import advice, verdict
 from creatures.field_data import FORMS, ROOT, ability
+from i18n import say
 from stories.chapter4 import HOLDING, NO_CATCH
 from stories.episode import COMMON
 from stories.registry import COMMANDS, TALK_OWNERS, hooks, place_hook
@@ -29,7 +30,8 @@ class Panels:
         if s.get('after') and self.seen[i].get(s['after']) != '胜利':
             # A rematch needs an earlier win at the original gym.
             return dict(ticket=ticket, id=key, title=s['name'],
-                        text='先赢下'+SPOTS[s['after']]['name']+'，再来复赛吧。', buttons=[], form=s['form'],
+                        text=say('先赢下{name}，再来复赛吧。', name=SPOTS[s['after']]['name']), buttons=[],
+                        form=s['form'],
                         level=s['level'])
         for gate in hooks('gate'):
             closed = gate(self, i, key, ticket)
@@ -56,7 +58,7 @@ class Panels:
             if key in self.flags:
                 return '路已经通了。' if key != 'reed' else '只剩几根芦苇。', []
             tag, own = SKILLS[key], ability(self.players[i]['lead'])
-            return ('这里能用上「'+tag+'」。随行伙伴擅长'+own+'。',
+            return (say('这里能用上「{tag}」。随行伙伴擅长{own}。', tag=tag, own=own),
                     [['help', tag]] if tag == own else [])
         if key in self.flags and key in SETTLED:
             # Used up but still in sight, such as the nest while its swarm is out.
@@ -79,11 +81,11 @@ class Panels:
             elif clues:
                 text = clues(self, i, key, text, buttons, found)
             elif found:
-                text += '　已找到 '+str(found)+' / '+str(len(STEPS[key]))
+                text += say('\u3000已找到 {found} / {count}', found=found, count=len(STEPS[key]))
         if s['form']:
             lead = self.players[i]['lead']
-            text += '\n首发'+FORMS[lead]+'对它'+verdict(lead, s['form'])+'：'+advice(
-                lead, s['form'])+'。'
+            text += say('\n首发{mon}对它{verdict}：{advice}。', mon=FORMS[lead],
+                        verdict=verdict(lead, s['form']), advice=advice( lead, s['form']))
             if key in self.busy_sites:
                 text = '这里已经有人在挑战了。'
             else:
@@ -147,7 +149,7 @@ class Panels:
             team = self.suggested(i, key)
             self.party[i][:] = team
             self.manage(i, ['lead', team[0]])
-            self.notice(i, '已调整编队，首发'+FORMS[self.players[i]['lead']]+'。')
+            self.notice(i, say('已调整编队，首发{mon}。', mon=FORMS[self.players[i]['lead']]))
             return self.inspect(i, key)
         if cmd == 'befriend':
             return self.befriend(i, key, s)
@@ -155,7 +157,7 @@ class Panels:
             return
         solve = place_hook(key, 'solve')
         if not solve or not solve(self, i, key, cmd):
-            self.settle_clue(i, key, SETTLED.get(key, s['name']+' · 已调查'))
+            self.settle_clue(i, key, SETTLED.get(key, say('{name} · 已调查', name=s['name'])))
 
     def settle_clue(self, i, key, note):
         self.flags[key] = note
@@ -182,4 +184,4 @@ class Panels:
         # cannot be released.
         self.add_mon(i, dict(member(ROOT[s['form']], self.spot_level(i, s), s['z']),
                              form=s['form'], bond=key), source='befriend', rare=True)
-        return self.notice(i, FORMS[s['form']]+'愿意同行了。')
+        return self.notice(i, say('{mon}愿意同行了。', mon=FORMS[s['form']]))

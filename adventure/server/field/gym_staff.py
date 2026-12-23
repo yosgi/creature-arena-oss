@@ -1,6 +1,7 @@
 """Gym students who walk up to a trainer and must be beaten before the leader."""
 from math import dist
 
+from i18n import listing, say
 from world.places import GYM_STAFF
 from world.regions import center, visible
 
@@ -16,7 +17,7 @@ class GymStaff:
 
     def gym_staff_notice(self, i, key):
         names = self.gym_staff_remaining(i, key)
-        return '挑战馆主前，请先战胜馆员：'+'、'.join(names)+'。靠近馆员就能开始。'
+        return say('挑战馆主前，请先战胜馆员：{names}。靠近馆员就能开始。', names=listing(names))
 
     def gym_greeting(self, i):
         pending = self.staff_approach[i]

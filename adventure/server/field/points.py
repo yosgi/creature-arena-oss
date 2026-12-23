@@ -1,6 +1,7 @@
 """The places a trainer can see, walk to and inspect."""
 from math import dist
 
+from i18n import say
 from stories.registry import LEGENDS, hooks, place_hook
 from world.places import SKILLS, SPOTS, heading, place_name
 from world.regions import center, clear, neighbours, route
@@ -86,7 +87,7 @@ class Points:
         dest = center(s['x'], s['y'])
         if s['kind'] == 'elite' and s['stage'] < 4 and dist(p['pos'], dest) > 120:
             bearing = heading(p['pos'], dest)
-            return self.notice(i, '痕迹在你的'+bearing+'边，走到附近后自己找。')
+            return self.notice(i, say('痕迹在你的{bearing}边，走到附近后自己找。', bearing=bearing))
         self.stop(i)
         # reach: a partner in the water can be reached from more than two cells away (see
         # bay_point).
@@ -118,8 +119,9 @@ class Points:
         if key not in self.seen[i]:
             self.seen[i][key] = s['name']
             self.record(
-                i, '在'+place_name(self.players[i]['region'])+'发现了'+(
-                    s['hint'] if s['kind'] == 'elite' else s['name']))
+                i,
+                say('在{place}发现了{what}', place=place_name(self.players[i]['region']),
+                    what=s['hint'] if s['kind'] == 'elite' else s['name']))
         if s['kind'] == 'elite' and s['stage'] < 4:
             # Each mark points to the next one. The trainer still has to walk there and look.
             # The den (3) writes progress too. Progress is shared, so the friend may walk straight

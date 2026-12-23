@@ -6,6 +6,8 @@ import logging
 import re
 import time
 
+from i18n.catalog import SOURCE
+
 
 class DirectHost:
     """Advertise only a random, link-local name to the browser. No STUN/TURN."""
@@ -91,8 +93,9 @@ def data_offer(sdp):
 class Seat:
     """The socket owns the seat for its entire lifetime, including handovers."""
 
-    def __init__(self, ws, host, room, index):
+    def __init__(self, ws, host, room, index, language=SOURCE):
         self.ws, self.host, self.room, self.index = ws, host, room, index
+        self.language = language
         self.pc = self.channel = self.expiry = None
         self.serial = self.ack = self.count = 0
         self.since = time.monotonic()

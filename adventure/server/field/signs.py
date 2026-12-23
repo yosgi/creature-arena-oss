@@ -5,6 +5,7 @@ from math import dist
 
 from activities.shop import equipped
 from creatures.field_data import POOLS, CRUSH_GAP
+from i18n import listing, say
 from stories.registry import CHAPTERS, GOALS_OVER, hooks
 from world.places import SPOTS, STEPS, heading
 from world.regions import (GATES, NAMES, OUTDOORS, ROOMS, SIGNS, TOWN, ZONES, center, next_gate,
@@ -74,7 +75,7 @@ class Signposts:
             self.want_save = True
             # The client shows the unlock card when `signs` changes; here it only goes into the
             # journal.
-            self.record(i, '解锁了' + SIGNS[z][3] + '，可以在石碑处快速旅行。')
+            self.record(i, say('解锁了{sign}，可以在石碑处快速旅行。', sign=SIGNS[z][3]))
             self.changes[i] += 1
             return
         self.notice(i, self.sign_report(i, z))
@@ -88,14 +89,15 @@ class Signposts:
         done = sum(s['id'] in self.seen[i] for s in places) + sum(r in self.finds[i] for r in rooms)
         pool = set(POOLS[z])
         owned = {b.get('key') for b in self.books[i]} | {b.get('form') for b in self.books[i]}
-        lines = [NAMES[z] + '　已调查 %d/%d　物种 %d/%d' % (done, len(places)+len(rooms),
-                                                         len(pool & owned), len(pool))]
+        lines = [NAMES[z]+say('　已调查 {done}/{places}　物种 {owned}/{species}', done=done,
+                              places=len(places)+len(rooms), owned=len(pool & owned),
+                              species=len(pool))]
         if ZONES[z].get('chapter'):
             lines.append(self.crush_note(i, z))
         hint = self.sign_hint(i, z)
         if hint:
-            lines.append('下一处 · ' + hint)
-        return '\n'.join(lines)
+            lines.append(say('下一处 · {hint}', hint=hint))
+        return listing(lines, '\n')
 
     def crush_note(self, i, z):
         """Signposts in chapter one state when a throw without a battle is allowed: the lead
@@ -105,10 +107,12 @@ class Signposts:
         low, high = ZONES[z]['wild']
         top = lead - CRUSH_GAP
         if top < low:
-            return '碾压直投 · 随行 Lv%d，这里的野生伙伴（Lv%d–%d）都要先对战' % (lead, low, high)
+            return say('碾压直投 · 随行 Lv{lead}，这里的野生伙伴（Lv{low}–{high}）都要先对战', lead=lead, low=low,
+                       high=high)
         if top >= high:
-            return '碾压直投 · 随行 Lv%d，Lv%d 以下的都能直接投球（稀有的仍要先对战）' % (lead, high)
-        return '碾压直投 · 随行 Lv%d，只有 Lv%d–%d 的能直接投球，更高的要先对战' % (lead, low, top)
+            return say('碾压直投 · 随行 Lv{lead}，Lv{high} 以下的都能直接投球（稀有的仍要先对战）', lead=lead, high=high)
+        return say('碾压直投 · 随行 Lv{lead}，只有 Lv{low}–{top} 的能直接投球，更高的要先对战', lead=lead, low=low,
+                   top=top)
 
     def sign_hint(self, i, z):
         here = (SIGNS[z][1], SIGNS[z][2])
@@ -116,14 +120,16 @@ class Signposts:
                 and s['id'] not in self.seen[i] and s['kind'] not in ('legend', 'elite')]
         if todo:
             s = min(todo, key=lambda s: dist(here, (s['x'], s['y'])))
-            return s['name'] + '（' + heading(here, (s['x'], s['y'])) + '边）'
+            return say('{name}（{direction}边）', name=s['name'],
+                       direction=heading(here, (s['x'], s['y'])))
         for n, r in enumerate(ROOMS):
             if r[0] == z and n+OUTDOORS not in self.finds[i]:
-                return r[4] + '（' + heading(here, (r[1], r[2])) + '边）'
+                return say('{name}（{direction}边）', name=r[4],
+                           direction=heading(here, (r[1], r[2])))
         for g in GATES[z]:
             if (g['kind'] == 'gate' and g['to'] not in self.visited[i]
                 and self.gate_open(z, g['to'])):
-                return '沿' + g['name'] + '去' + NAMES[g['to']]
+                return say('沿{name}去{place}', name=g['name'], place=NAMES[g['to']])
         return '这一带都走遍了'
 
     def warp_refusal(self, i, z, flying=False):
@@ -168,7 +174,7 @@ class Signposts:
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1
-        self.notice(i, '来到了' + SIGNS[z][3])
+        self.notice(i, say('来到了{sign}', sign=SIGNS[z][3]))
 
     def sign_act(self, i, action, value):
         if action == 'sign':
