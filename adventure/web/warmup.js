@@ -68,11 +68,32 @@ function curtain(reduced) {
   return el
 }
 
+/* One engine for createWarmup out of the two couch seats' (list() looks them up each time, null
+   while a page is missing). Both download at once, but the second starts only after the first has
+   finished, so it counts as held as soon as the first does and go releases both. In a battle only
+   what that seat waits for starts now; the other stays held until its own first battle. */
+export function pairWarmup(list) {
+  const all = () => list().filter(Boolean)
+  const ended = e => e.loaded() || e.failed()
+  return {
+    open: () => all().forEach(e => e.open()),
+    held: () => all().some(e => e.held()),
+    go() {
+      const [first, second] = list(), free = !first?.fighting()
+      first?.go()
+      if (second && (free || second.fighting())) second.go()
+    },
+    loaded: () => { const l = all(); return l.length === 2 && l.every(ended) && l.some(e => e.loaded()) },
+    failed: () => { const l = all(); return l.length > 0 && l.every(e => e.failed()) },
+    fighting: () => all().some(e => e.fighting()),
+  }
+}
+
 /* createWarmup(engine, { local }) engine: { open(), held(), go(), loaded(), failed(), fighting() }.
    open downloads and compiles but stops before the last step, go releases it. begin() is called on
    entering the adventure, repeats are harmless; touch() on player input. While covered is true,
    callers must not pass keys or controllers to the game. */
-export function createWarmup(engine, { local = isLocal(location.hostname) } = {}) {
+export function createWarmup(engine, { local = isLocal(location.hostname), longest = TIMING.longest } = {}) {
   let phase = '', el = null, timer = 0, began = 0, heldAt = 0, touched = 0
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   // While covered, key presses must not reach the page below. Releases pass, or direction keys
@@ -97,7 +118,7 @@ export function createWarmup(engine, { local = isLocal(location.hostname) } = {}
     const now = performance.now(), held = engine.held()
     if (held && !heldAt) heldAt = now
     const step = nextStep({ phase, covered: !!el, held, loaded: engine.loaded(), failed: engine.failed(), fighting: engine.fighting(),
-      since: now - began, heldFor: heldAt ? now - heldAt : 0, idleFor: now - touched })
+      since: now - began, heldFor: heldAt ? now - heldAt : 0, idleFor: now - touched }, { ...TIMING, longest })
     if (step.uncover) uncover()
     if (step.boot) { phase = 'boot'; engine.go() }
     if (step.done) { phase = 'done'; clearInterval(timer) }

@@ -3,7 +3,7 @@ import { BUTTONS, gamepads, inputState, readPad, sample } from './pad.js'
 import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
-import { createWarmup } from './warmup.js'
+import { createWarmup, pairWarmup } from './warmup.js'
 
 // TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
 // window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
@@ -517,18 +517,12 @@ function guard(fn) {
 // A fresh key press, or a direction just pushed past half; ignores stick drift.
 const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
 const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
-// The warm-up loads 1P's arena, but both arenas share queueArena: a battle on either side must
-// release it at once or the other waits forever. Looked up every time, since 1P's page may have
+// The warm-up loads both arenas, one after the other through queueArena: starting one later, at
+// that seat's first own battle, would freeze both players for seconds. A battle on either side must
+// release the first at once or the other waits forever. Looked up every time, since a page may have
 // reloaded.
-const engine1 = () => api(0)?.warmEngine
-const warm = createWarmup({
-  open: () => engine1()?.open(),
-  held: () => !!engine1()?.held(),
-  go: () => engine1()?.go(),
-  loaded: () => !!engine1()?.loaded(),
-  failed: () => !!engine1()?.failed(),
-  fighting: () => [0, 1].some(i => guard(() => api(i)?.warmEngine.fighting())),
-})
+const engines = () => [0, 1].map(i => api(i)?.warmEngine)
+const warm = createWarmup(pairWarmup(engines), { longest: 20000 })
 let heldUnder = []
 function step(now) {
   const pads = bindPads(now)
