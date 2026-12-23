@@ -20,7 +20,8 @@ sed -i.bak -e 's/1 个精灵球/1 点能量/g' -e 's/精灵球/能量/g' \
 cp -R assets/{fonts,effects,props,ui,terrain,audio} "$stage/assets/"
 forms=$(cd adventure/server && python3 -c 'from creatures.roster import ASSETS; from creatures.field_data import FORMS; print(*sorted(set(ASSETS).union(FORMS)))')
 for mon in $forms; do
-  cp -R "assets/pokemon/$mon" "$stage/assets/pokemon/"
+  # The battle draws stand-ins for creatures whose sprites are not installed.
+  if [[ -d "assets/pokemon/$mon" ]]; then cp -R "assets/pokemon/$mon" "$stage/assets/pokemon/"; fi
 done
 cp adventure/battle/battle_client.gd "$stage/scripts/app/battle_client.gd"
 sed -i.bak 's|scripts/app/app_main.gd|scripts/app/battle_client.gd|' "$stage/scenes/main.tscn"

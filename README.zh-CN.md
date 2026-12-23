@@ -21,7 +21,7 @@ Creature Arena（游戏内标题 *Pokémon Rumblefield*）是一个粉丝自制�
    python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
    ```
 
-   不安装时，自动对战会用占位角色，剧情冒险无法启动。
+   不安装也能玩，只是大部分宝可梦会显示成简单的占位小家伙。
 
 3. 导入一次项目：`godot --headless --path . --import`
 
@@ -90,7 +90,7 @@ tools/ci/test_adventure.sh        # 剧情冒险
 python3 tools/ci/check_docs.py    # 文档里的链接和路径
 ```
 
-先安装美术包。不安装时，需要真实角色图的测试会跳过或失败。见[测试和工具](docs/testing_and_tools.md)。
+没有安装美术包时，需要真实角色图的测试会跳过。见[测试和工具](docs/testing_and_tools.md)。
 
 ### 服务地址
 
