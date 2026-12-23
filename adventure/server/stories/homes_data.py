@@ -1,4 +1,5 @@
-"""The people, creatures and hands-on things in the houses of Maple town and of the fishing village.
+"""The people, creatures and hands-on things in the houses of Maple town, in Sprout Biotech and in the
+fishing village.
 
 Only data; stories/homes.py holds the rules. The furniture of each house is in world/furniture.py,
 and web/rooms/ draws what is listed here. Places are at least three cells apart and three from the
@@ -78,6 +79,27 @@ HOSTS = {
         '「船回来之前，这盏灯不睡。船回来之后，我再睡。」',
         '「下大雨那晚灯灭了，是暴鲤龙的眼睛照着大家回来的。真的，我看见了。」',
         '「灯笼鱼是自己游来的。它说这儿缺一盏灯，那就它来。」'), 'ball_night'),
+    # The upper floors of Sprout Biotech. Their lines grow a little stranger floor by floor.
+    'sprout_guide': ('room.sprout_showroom', 11, 9, '讲解员', 4, 'suit', (
+        '「欢迎来到明天！在这里，等待已经过时了。」',
+        '「小朋友最爱问：睡一觉就长大，那第二天它还认得我吗？……手册上没有这一条。」',
+        '「我家那只长得可慢了。我还没舍得带它来。」'), ''),
+    'sprout_child': ('room.sprout_showroom', 6, 8, '来参观的小妹妹', 5, 'rose_dress', (
+        '「妈妈说，它明天就能长得比我高。」',
+        '「可是我的围巾才织到一半。是按现在的它量的。」',
+        '「波克比，你慢慢来，好不好？」'), ''),
+    'sprout_clerk': ('room.sprout_archive', 12, 6, '档案员', 6, 'suit', (
+        '「每一位伙伴都有号码。名字？名字那一栏……一直没有人让我填。」',
+        '「收到的信也归这里。上面说，放好就行，不用回。」',
+        '「我把每一封都看过了。总得有个人看过。」'), ''),
+    'sprout_night': ('room.sprout_archive', 13, 9, '上夜班的人', 2, 'labcoat', (
+        '「六楼的灯从来不关。关了，我怕找不到路。」',
+        '「半夜电梯会自己下去一趟。大概是去喝水吧。」',
+        '「你们玩完早点回家。真好，还有人在家等。」'), 'bread'),
+    'sprout_gardener': ('room.sprout_roof', 12, 7, '老花匠', 7, 'grandpa', (
+        '「这棵小树是老板亲手种的，十年了。她不许人催，连肥料也不让放。」',
+        '「楼下什么都快。就这一棵，她说慢慢来。」',
+        '「她有时候晚上上来坐一会儿，带两只杯子。」'), 'lure'),
 }
 
 # Things to do: room, cell to stand at, name, verb, and the lines it answers with in turn.
@@ -142,6 +164,24 @@ THINGS = {
         '呼噜噜——像很大的朋友在睡觉。')),
     'home_lamp': ('room.bay_shore', 2, 4, '窗台灯', '点亮', (
         '灯还亮着。远处有一条船晃了晃，像在挥手。',)),
+    # Sprout Biotech.
+    'sprout_badge': ('room.sprout_lobby', 2, 9, '访客证机', '拍一张', (
+        '滴——访客证：今天的客人，和今天的伙伴。', '滴——照片里，伙伴正好打了个哈欠。',
+        '滴——有效期：玩到开心为止。')),
+    'sprout_wave': ('room.sprout_checkup', 10, 9, '排队的伙伴', '打个招呼', (
+        '没有一只回头。最后那只的尾巴，偷偷摇了一下。', '你小声说了句「加油」。有一只耳朵动了动。')),
+    'sprout_pudding': ('room.sprout_canteen', 15, 4, '取餐铃', '按一下', (
+        '叮！布丁抖了抖，像在点头。', '叮！「今天限一个。……好吧，两个。」')),
+    'sprout_sample': ('room.sprout_showroom', 16, 8, '营养膏', '尝一点', (
+        '没有味道。再尝一口，还是没有。', '伙伴闻了闻，把脸转开了，又看了看你的口袋。口袋里有糖饼。')),
+    'sprout_copy': ('room.sprout_archive', 3, 8, '复印机', '按一下', (
+        '嗡——吐出一张纸：伙伴的鼻子，特大号。', '嗡——吐出一张纸：两只手，贴在一起。',
+        '嗡——吐出一张纸：一个爪印。它自己按的。')),
+    'sprout_tree': ('room.sprout_roof', 8, 8, '小树', '浇浇水', (
+        '水慢慢地渗下去。它一点也不急。', '一片新叶子，比指甲还小。', '风一吹，它晃了晃，好像长高了一点点。也可能没有。')),
+    'sprout_view': ('room.sprout_roof', 16, 8, '望远镜', '看一看', (
+        '小火车绕着镇子转，像一条会冒烟的项链。', '老茶屋的窗户亮着，有人朝这边举了举杯子。',
+        '湖的那一头，灯塔一闪，一闪。')),
 }
 
 SEEDLING = 'home:seedling'  # how often the seedling was watered, up to GROWN
@@ -153,9 +193,11 @@ LIGHTING = ('第一盏亮了。屋子里像多了一个人。', '第二盏亮了
             '第四盏亮了。门口路过的人往里看了一眼。', '第五盏亮了，还差最后一盏。', '六盏都亮了！墙上全是小小的枫叶影子。')
 SKY = 'home:sky'  # constellations seen, up to three
 LAMP = 'home:lamp'
+PUDDING = 'home:pudding'
 PRINTS = ('home:print:0', 'home:print:1')
 # Presents for something finished: flag -> (who gives it, item).
-PRIZES = {SEEDLING: ('花婶', 'lure'), LANTERNS: ('灯笼姐姐', 'ball_crown'), SKY: ('看星星的阿衡', 'ball_dream')}
+PRIZES = {SEEDLING: ('花婶', 'lure'), LANTERNS: ('灯笼姐姐', 'ball_crown'), SKY: ('看星星的阿衡', 'ball_dream'),
+          PUDDING: ('食堂阿姨', 'snack')}
 
 # Two people doing the same thing within moments of each other.
 TOGETHER = {
@@ -167,6 +209,9 @@ TOGETHER = {
     'home_shell': '两个声音叠在一起，听起来像一首歌。',
     'home_soup': '一个往左搅，一个往右搅。汤转了个花。',
     'home_net': '你按着，他打结。这一格补得最快。',
+    'sprout_view': '你们一人看一只眼，看见的是同一座小镇。',
+    'sprout_copy': '两张脸一起贴了上去。这张谁也不许拿走。',
+    'sprout_badge': '两张访客证连在一起，没有裁开。',
     'home_bells': '你们同时按了两户，楼上楼下一起喊：「谁呀？」',
 }
 

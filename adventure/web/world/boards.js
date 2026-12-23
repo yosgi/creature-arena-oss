@@ -106,7 +106,9 @@ const put=(c,b,x,y)=>{ c.imageSmoothingEnabled=true; c.drawImage(b.image,x-b.w/2
 // the building already shows its name.
 export function boardOf(g,map,nameOf) {
   const cols=map.rows[0].length, rows=map.rows.length, x=g.x*T+12
-  if(g.kind==='exit') return {kind:'exit',text:nameOf(g.to),x,y:g.y*T+13,foot:-1}
+  if(g.kind==='stairs') return {kind:'stairs',x,y:14,foot:70}  // its sign is part of the room
+  if(g.kind==='exit') return {kind:'exit',text:g.sign||nameOf(g.to),x,
+    y:rows>12?g.y*T-21:g.y*T+13,foot:-1}  // in tall rooms the buttons of the page cover the step below the door
   if(g.kind==='door') {
     const [,,look]=map.buildings.find(b=>b[0]===g.x&&b[1]===g.y-1)||[], p=plateOf(look), v=g.y*T-3
     return {kind:'door',text:p&&g.name,x,y:v-(p?p[0]:46),foot:v+.5,look:p&&PLAQUES[p[1]]}
@@ -131,7 +133,7 @@ export function draw(art,c,objects,{map,nameOf,shown,goal,region,people,view,t,b
     let picture=b.text&&baked.get(key)
     if(b.text&&!picture) {
       if(!art.mayBake()) return
-      picture=b.kind==='exit'?mat(key,b.text,size,map.gates[i].name===tr('楼梯')):b.kind==='door'?plate(key,b.text,b.look,size):plank(key,b.text,b.way,size)
+      picture=b.kind==='exit'?mat(key,b.text,size,!!map.gates[i].stairs):b.kind==='door'?plate(key,b.text,b.look,size):plank(key,b.text,b.way,size)
     }
     const near=people.filter(([x,y])=>Math.abs(x-b.x)<74&&y>b.foot-60&&y<b.foot+70)
     const sort=exits?-1:Math.min(b.foot,...near.map(([,y])=>y-.5))

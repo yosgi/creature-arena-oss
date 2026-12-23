@@ -348,6 +348,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
       }
       c.restore()
     }
+    if(s.home)continue // people and things in houses are drawn by rooms/homes.js and rooms/sprout.js
     if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{

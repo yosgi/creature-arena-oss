@@ -31,6 +31,7 @@ import { windowPanes, workshop, decorations, ferryBoat, gymSign } from './places
 import * as weather from './weather.js'
 import * as town from './town.js'
 import { TALL, setMinutes } from './town_art.js'
+import { drawHome } from './rooms/homes.js'
 import { drawTownRoom } from './town_rooms.js'
 import {
   drawsBoulder, hash3, L as LAYER, FULL, VARIANTS, SHIMMER_FRAMES, FOAM_FRAMES
@@ -502,7 +503,7 @@ export function drawView(c,s,me,w,h,t,cam) {
   for (const [i,j,k] of map.buildings) if(k==='school') school.building(art,c,objects,i,j,s.scene.trip,view,pos,t)
     else if(k!=='bay_hut' && Math.abs(i*tile-x-w/2)<w/2+110 && Math.abs(j*tile-y-h/2)<h/2+(TALL[k]?210:140)) add(i,j,k)
   if (indoor) {
-    const townHouse=drawTownRoom(art,c,objects,index.regionIds?.[region],s,pos,t,ids)
+    const home=index.regionIds?.[region], townHouse=drawHome(art,c,objects,home,region,s,pos,t,ids,view) || drawTownRoom(art,c,objects,home,s,pos,t,ids)
     weather.panes(c,windowPanes(region-index.zones.length,index.regionIds?.[region],map.gym||map.hall||townHouse),env)
     if(!map.plan && !townHouse) workshop(art,map.furniture,t)
     if(!map.gym && !map.plan && !map.hall && !townHouse) {

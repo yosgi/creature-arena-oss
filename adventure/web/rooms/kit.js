@@ -47,10 +47,10 @@ export function kit(art,g) {
     r(x+w/2-1,y,2,h,c); r(x,y+h*.48,w,1.6,c); r(x-5,y+h+2,w+10,4,DARK); r(x-4,y+h+2,w+8,3,shade(c,.2)); r(x-4,y+h+2,w+8,1,shade(c,.5))
     if(cloth) { r(x-7,y-7,w+14,3,DARK); r(x-6,y-6,w+12,1.4,GOLD); for(const s of [0,1]) { const u=s?x+w-3:x-6; r(u-1,y-5,11,h+7,DARK); r(u,y-5,9,h+6,cloth); for(const k of [1,4,7]) r(u+k,y-4,1.4,h+4,shade(cloth,k===4?.3:-.18)); r(u-1,y+h*.55,11,2,GOLD) } }
   }
-  const rug=(x,y,w,h,a,b,{round,fringe=true}={})=>{
+  const rug=(x,y,w,h,a,b,{round,fringe=true,plain}={})=>{
     if(round) { o(x,y+1,w+2,h+2,'#1a122844'); o(x,y,w,h,shade(a,-.3)); o(x,y,w-2,h-1.6,a); o(x,y,w-6,h-4.4,b); o(x,y,w-8,h-6,a); for(let k=0;k<16;k++) { const n=k*PI/8; o(x+Math.cos(n)*(w-14),y+Math.sin(n)*(h-10),2.2,1.6,b) } o(x,y,w*.42,h*.42,b); o(x,y,w*.36,h*.36,shade(a,.12)); return }
     if(fringe) for(let k=0;k<h;k+=3) { r(x-3,y+k,3,1.4,shade(b,-.1)); r(x+w,y+k,3,1.4,shade(b,-.1)) }
-    r(x-1,y-1,w+2,h+2,shade(a,-.4)); r(x,y,w,h,a); r(x+3,y+3,w-6,h-6,b); r(x+5,y+5,w-10,h-10,a); for(let k=x+11;k<x+w-8;k+=12) poly([[k,y+h/2-4],[k+4,y+h/2],[k,y+h/2+4],[k-4,y+h/2]],b)
+    r(x-1,y-1,w+2,h+2,shade(a,-.4)); r(x,y,w,h,a); r(x+3,y+3,w-6,h-6,b); r(x+5,y+5,w-10,h-10,a); if(!plain) for(let k=x+11;k<x+w-8;k+=12) poly([[k,y+h/2-4],[k+4,y+h/2],[k,y+h/2+4],[k-4,y+h/2]],b)
   }
   const pot=(x,y,c='#b8693f',s=1)=>{ o(x,y+1,7*s,2.4*s,'#1a122844'); poly([[x-6.5*s,y-9*s],[x+6.5*s,y-9*s],[x+5*s,y+1],[x-5*s,y+1]],DARK); poly([[x-5.5*s,y-8*s],[x+5.5*s,y-8*s],[x+4*s,y],[x-4*s,y]],c); r(x-7*s,y-10*s,14*s,3.4*s,DARK); r(x-6*s,y-9.4*s,12*s,2.2*s,shade(c,.25)) }
   const bush=(x,y,s,c=LEAF,dots)=>{ for(const [a,b,n] of [[-5,0,5],[5,0,5],[0,-3,6],[-3,-7,4.4],[4,-7,4.6],[0,-10,4]]) o(x+a*s,y+b*s+1,n*s+1,n*s*.86+1,shade(c,-.45)); for(const [a,b,n] of [[-5,0,5],[5,0,5],[0,-3,6],[-3,-7,4.4],[4,-7,4.6],[0,-10,4]]) o(x+a*s,y+b*s,n*s,n*s*.86,c); for(const [a,b] of [[-6,-3],[1,-6],[-2,-12],[4,-10]]) o(x+a*s,y+b*s,2.2*s,1.5*s,shade(c,.3)); if(dots) for(let k=0;k<7;k++) { const u=x+(noise(k,x)-.5)*15*s, v=y-noise(x,k)*13*s; o(u,v,1.9,1.9,shade(dots,-.35)); o(u,v-.4,1.4,1.4,dots) } }

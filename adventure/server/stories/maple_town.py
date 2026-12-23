@@ -8,8 +8,8 @@ shelf at the inn, the pictures in the station, and the lift, check-up and wristb
 Biotech.
 - It has no main story and never becomes a goal. Shared progress is in flags; keys with a seat
 number (maple_xxx:0, maple_xxx:1) are per player.
-- What seems wrong at Sprout Biotech is only drawn by the client; write no hints, journal lines or
-goals for it here. Later chapters may use two things: whether the wristband was accepted
+- What seems wrong at Sprout Biotech is only drawn by the client, or slips out in what its people say
+(stories/sprout.py for the upper floors); write no journal lines, cards or goals about it. Later chapters may use two things: whether the wristband was accepted
 (band_flag(i), 'yes' or 'no', missing if never asked) and the lift (LIFT).
 """
 from math import dist, hypot
@@ -23,13 +23,14 @@ from world import town_train
 from world.places import SPOTS
 from world.regions import GATES, Z, center, clear, route
 from world.town_map import STATIONS
+from world.zones import TOWER
 
 TOWN, WOOD = Z('maple_bridge'), Z('maple_wood')
 STATION, INN, BAKERY = Z('room.maple_station'), Z('room.homing_tent'), Z('room.maple_bakery')
-FLOORS = [Z(k) for k in ('room.sprout_lobby', 'room.sprout_checkup', 'room.sprout_lab',
-                         'room.sprout_canteen')]
-LOBBY, CLINIC, LAB, CANTEEN = FLOORS
-FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 实验室', '四楼 · 食堂']
+FLOORS = [Z(k) for k in TOWER]
+LOBBY, CLINIC, LAB, CANTEEN = FLOORS[:4]
+FLOOR_NAMES = ['一楼 · 大厅', '二楼 · 体检中心', '三楼 · 实验室', '四楼 · 食堂', '五楼 · 展示厅',
+               '六楼 · 档案室', '七楼 · 屋顶花园']
 PLACES = {TOWN, WOOD, STATION, INN, BAKERY, *FLOORS}
 
 # The stamp card: eight games, in the order of their places on the card.
@@ -41,7 +42,7 @@ CARRIAGE = 'maple_carriage'
 DAILY = 8  # coins for the first round of each game per day
 
 LIFT = 'sprout_lift'
-LIFTS = (LIFT, 'sprout_lift_2', 'sprout_lift_3', 'sprout_lift_4')
+LIFTS = (LIFT, *('sprout_lift_%d' % (n+1) for n in range(1, len(FLOORS))))
 PHOTO = 'sprout_photo'
 GRANNY, GRANDPA, LIN = 'maple_granny', 'maple_grandpa', 'maple_lin'
 
@@ -109,15 +110,18 @@ for key, x, y in LEAVES:
 place('sprout_desk', LOBBY, 10, 7, '前台', '打个招呼')
 for n, (key, z) in enumerate(zip(LIFTS, FLOORS)):
     place(key, z, 3, 3, '电梯', '坐电梯', floor=n)
-place(PHOTO, LOBBY, 7, 3, '墙上的相框', '看看照片')
+place(PHOTO, LOBBY, 10, 3, '墙上的相框', '看看照片')
 place('sprout_exam', CLINIC, 9, 6, '体检台', '给伙伴体检')
 place('sprout_sort', LAB, 16, 9, '分拣台', '帮忙分拣')
 place('sprout_lin', CANTEEN, 8, 8, '林知夏', '打个招呼', trainer=3, outfit='labcoat')
 STAFF = {
-    'sprout_s1': (CANTEEN, 14, 8, 2, ['今天又要加班。', '不过布丁也多给一个。']),
+    'sprout_s1': (CANTEEN, 14, 8, 2, ['今天又要加班。', '不过布丁也多给一个。',
+                                      '有几位同事从来不上来吃饭。……说起来，我也没见过他们下班。']),
     'sprout_s2': (CANTEEN, 4, 8, 6, ['我家伙伴学会自己开冰箱了。', '现在轮到我学怎么锁冰箱。']),
-    'sprout_s3': (CLINIC, 15, 4, 4, ['二楼的地板最滑，跑起来要小心。', '……我是听别人说的。']),
-    'sprout_s4': (LAB, 4, 8, 1, ['这一批是薄荷味的伤药。', '上一批草莓味的，被当成果酱吃光了。']),
+    'sprout_s3': (CLINIC, 15, 4, 4, ['二楼的地板最滑，跑起来要小心。', '……我是听别人说的。',
+                                     '排队的伙伴都特别乖。今天也没有一只吵着要回家。']),
+    'sprout_s4': (LAB, 4, 8, 1, ['这一批是薄荷味的伤药。', '上一批草莓味的，被当成果酱吃光了。',
+                                 '营养膏的配方不归我们写，是从楼下送上来的。', '楼下？楼下是停车场呀。……对哦。']),
 }
 for key, (z, x, y, look, lines) in STAFF.items():
     place(key, z, x, y, '晨芽的员工', '聊两句', trainer=look, outfit='labcoat')
@@ -306,7 +310,7 @@ class MapleTown:
         if key in LIFTS:
             here = LIFTS.index(key)
             text = '去几楼？'
-            buttons = [['floor%d' % n, FLOOR_NAMES[n]] for n in range(3, -1, -1)
+            buttons = [['floor%d' % n, FLOOR_NAMES[n]] for n in range(len(FLOORS)-1, -1, -1)
                        if n != here]+[['b1', '地下一层 · 停车场']]
         elif key == PHOTO:
             text = '年轻的创始人抱着一只菊草叶，两个都笑得很开心。相框擦得很干净。'

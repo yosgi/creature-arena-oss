@@ -7,8 +7,8 @@ from functools import lru_cache
 
 from activities import gyms, map_play, mounts
 from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, elites, fog, home_gyms,
-                     homeland, homes, lake, lamplight, maple_town, meadow, north, ranch, ranch_life, reins,
-                     school, tide, valley)
+                     homeland, homes, lake, lamplight, maple_town, meadow, north, ranch, ranch_life,
+                     reins, school, sprout, tide, valley)
 from world import places
 
 # Order in which places are registered and hooks are asked. Append new stories. The order of the
@@ -17,7 +17,7 @@ from world import places
 EPISODES = tuple(module.EPISODE for module in (
     gyms, bay, tide, meadow, home_gyms, ranch, lake, elites, lamplight, homeland, chapter1,
     chapter3, chapter4, chapter5, fog, school, north, valley, chapter2, ranch_life, reins, map_play,
-    maple_town, mounts, homes))
+    maple_town, mounts, homes, sprout))
 
 # The older stories run in this order in every step. They share random numbers and flags, so do
 # not reorder them. Stories that are not listed run afterwards, in the order of EPISODES.

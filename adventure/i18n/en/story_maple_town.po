@@ -36,6 +36,30 @@ msgid "食堂"
 msgstr "Canteen"
 
 #: server/stories/maple_town.py
+msgid "五楼"
+msgstr "Fifth Floor"
+
+#: server/stories/maple_town.py
+msgid "展示厅"
+msgstr "Showroom"
+
+#: server/stories/maple_town.py
+msgid "六楼"
+msgstr "Sixth Floor"
+
+#: server/stories/maple_town.py
+msgid "档案室"
+msgstr "Archive"
+
+#: server/stories/maple_town.py
+msgid "七楼"
+msgstr "Seventh Floor"
+
+#: server/stories/maple_town.py
+msgid "屋顶花园"
+msgstr "Roof Garden"
+
+#: server/stories/maple_town.py
 msgid "送货挑战"
 msgstr "Delivery Dash"
 
@@ -200,20 +224,12 @@ msgid "镇民"
 msgstr "Townsperson"
 
 #: server/stories/maple_town.py
-msgid "聊两句"
-msgstr "Have a chat"
-
-#: server/stories/maple_town.py
 msgid "落叶堆"
 msgstr "Leaf pile"
 
 #: server/stories/maple_town.py
 msgid "跳进去"
 msgstr "Jump in"
-
-#: server/stories/maple_town.py
-msgid "打个招呼"
-msgstr "Say hello"
 
 #: server/stories/maple_town.py
 msgid "电梯"
@@ -239,10 +255,13 @@ msgstr "Linnea"
 msgid "今天又要加班。"
 msgstr "Working late again tonight."
 
-#. said by 今天又要加班。
 #: server/stories/maple_town.py
 msgid "不过布丁也多给一个。"
 msgstr "But we do get an extra pudding."
+
+#: server/stories/maple_town.py
+msgid "有几位同事从来不上来吃饭。……说起来，我也没见过他们下班。"
+msgstr "Some of my colleagues never come up to eat. ...Come to think of it, I've never seen them go home either."
 
 #: server/stories/maple_town.py
 msgid "我家伙伴学会自己开冰箱了。"
@@ -261,12 +280,24 @@ msgid "……我是听别人说的。"
 msgstr "...Or so I've heard."
 
 #: server/stories/maple_town.py
+msgid "排队的伙伴都特别乖。今天也没有一只吵着要回家。"
+msgstr "The Pokémon in line are all so good. Not one has asked to go home today, either."
+
+#: server/stories/maple_town.py
 msgid "这一批是薄荷味的伤药。"
 msgstr "This batch of salve is mint."
 
 #: server/stories/maple_town.py
 msgid "上一批草莓味的，被当成果酱吃光了。"
 msgstr "The last batch was strawberry. Somebody took it for jam, and now there's none left."
+
+#: server/stories/maple_town.py
+msgid "营养膏的配方不归我们写，是从楼下送上来的。"
+msgstr "We don't write the recipe for the growth paste. It's sent up from downstairs."
+
+#: server/stories/maple_town.py
+msgid "楼下？楼下是停车场呀。……对哦。"
+msgstr "Downstairs? Downstairs is the car park. ...Oh. Right."
 
 #: server/stories/maple_town.py
 msgid "晨芽的员工"

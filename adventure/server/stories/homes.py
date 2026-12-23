@@ -1,5 +1,5 @@
-"""The houses of Maple town and of the fishing village: people to talk to, and small things to do
-with one's hands.
+"""The houses of Maple town and of the fishing village, and the floors of Sprout Biotech: people to
+talk to, and small things to do with one's hands.
 
 Nothing here opens a panel. A press answers with a line over the thing, and the page draws the rest
 by the server clock (web/rooms/), so both trainers see the same cup being filled. What stays (the
@@ -10,11 +10,11 @@ from i18n import say
 from stories.bay_data import HOUSE_LINES
 from stories.episode import Episode
 from stories.homes_data import (BAY_ROOMS, CARDS, GROWING, GROWN, HOSTS, LAMP, LANTERNS, LIGHTING,
-                                LIT, PRINTS, PRIZES, SEEDLING, SKY, THINGS, TOGETHER)
+                                LIT, PRINTS, PRIZES, PUDDING, SEEDLING, SKY, THINGS, TOGETHER)
 from world.places import SPOTS
 from world.regions import Z, center
 
-ROOMS = {Z(row[0]) for row in (*HOSTS.values(), *THINGS.values())}
+ROOMS = {Z(row[0]) for row in (*HOSTS.values(), *THINGS.values())}  # includes Sprout's floors
 MAPLE = Z('maple_bridge')
 SAY_TIME = 5.5  # seconds a line stays up
 REST = .5  # seconds between two uses of the same thing
@@ -91,6 +91,8 @@ class Homes:
             return self.homes_step(i, SEEDLING, GROWN, GROWING) or lines[count % len(lines)]
         if key == 'home_light':
             return self.homes_step(i, LANTERNS, LIT, LIGHTING) or lines[0]
+        if key == 'sprout_pudding':
+            return self.homes_step(i, PUDDING, 1, lines) or lines[count % len(lines)]
         if key == 'home_scope':
             self.homes_step(i, SKY, len(lines), lines)
         elif key == 'home_letter':
@@ -149,12 +151,11 @@ class Homes:
     def homes_view(self, z):
         if z not in ROOMS:
             return None
-        here = {k for k in (*HOSTS, *THINGS) if SPOTS[k]['z'] == z}
         return dict(t=round(self.now, 3),
                     says=[[k, v[1]] for k, v in self.homes_says.items()
-                          if k in here and self.now-v[0] < SAY_TIME],
+                          if SPOTS[k]['z'] == z and self.now-v[0] < SAY_TIME],
                     acts={k: [n, round(at, 3), seat]
-                          for k, (n, at, seat) in self.homes_acts.items() if k in here},
+                          for k, (n, at, seat) in self.homes_acts.items() if SPOTS[k]['z'] == z},
                     seedling=self.homes_count(SEEDLING), lanterns=self.homes_count(LANTERNS),
                     prints=[int(k in self.flags) for k in PRINTS], lamp=int(LAMP in self.flags))
 

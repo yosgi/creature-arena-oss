@@ -110,11 +110,12 @@ class Ids(unittest.TestCase):
             # floors upstairs have no street door; the stairs lead to the lobby of the same
             # building
             if ROOM_TABLE[n][0] in UPSTAIRS:
-                self.assertEqual([REGION_INDEX[UPSTAIRS[ROOM_TABLE[n][0]][0]]],
-                                 [g['to'] for g in GATES[OUTDOORS+n]])
+                self.assertEqual(REGION_INDEX[UPSTAIRS[ROOM_TABLE[n][0]][0]],
+                                 GATES[OUTDOORS+n][0]['to'])
                 continue
             self.assertIn(OUTDOORS+n, [g['to'] for g in GATES[z]])
-            self.assertEqual([z], [g['to'] for g in GATES[OUTDOORS+n]])
+            self.assertEqual(z, GATES[OUTDOORS+n][0]['to'])
+            self.assertTrue(all(g['kind'] == 'stairs' for g in GATES[OUTDOORS+n][1:]))
         self.assertEqual(len(SIGNS), OUTDOORS)
 
 

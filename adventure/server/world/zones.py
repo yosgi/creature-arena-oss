@@ -246,18 +246,34 @@ ROOM_TABLE = [
      '按声音排的：叮、咚、呼噜噜。'),
     ('room.bay_shore', 'shipwreck_bay', 59, 34, 'bay_hut', '岸上的木屋', '老照片',
      '一条小船，船边探出一个很大的脑袋。背面写着：「又帮我们推船，谢谢你。」'),
+    # The upper half of the Sprout Biotech tower (stories/sprout.py).
+    ('room.sprout_showroom', 'maple_bridge', 50, 20, 'sprout_floor', '五楼展示厅', '留言墙',
+     '「长大以后想当什么？」下面贴满了小纸条。最底下那张写得歪歪扭扭：「想当现在的我。」'),
+    ('room.sprout_archive', 'maple_bridge', 50, 20, 'sprout_floor', '六楼档案室', '编号表',
+     '一位伙伴一个号码。名字那一栏全空着，只有 0417 旁边，有人用铅笔写了「小圆」。'),
+    ('room.sprout_roof', 'maple_bridge', 50, 20, 'sprout_floor', '七楼屋顶花园', '风向标',
+     '箭头指着湖的方向。底座上刻着一行小字：「顺着风，就能找到这里。」'),
 ]
-# Rooms upstairs: the room below and the cell you land on going down. They have no door or cell in
-# the town.
-UPSTAIRS = {k: ('room.sprout_lobby', (4, 5))
-            for k in ('room.sprout_checkup', 'room.sprout_lab', 'room.sprout_canteen')}
+# The floors of Sprout Biotech from the ground up. One staircase joins each floor with the next:
+# up through the doorway beside the lift, down through the exit in the lower wall. Upper floors have
+# no door or cell in the town.
+TOWER = ('room.sprout_lobby', 'room.sprout_checkup', 'room.sprout_lab', 'room.sprout_canteen',
+         'room.sprout_showroom', 'room.sprout_archive', 'room.sprout_roof')
+FLOOR_SIGNS = ('1F 大厅', '2F 体检中心', '3F 实验室', '4F 食堂', '5F 展示厅', '6F 档案室',
+               '7F 屋顶花园')
+STAIRS = (7, 2)  # the doorway to the next floor, the same on every floor
+# Rooms upstairs: the room below and the cell you land on going down.
+UPSTAIRS = {k: (below, (STAIRS[0], STAIRS[1]+1)) for below, k in zip(TOWER, TOWER[1:])}
 # Rooms larger than the normal 11x9 hut: width and row of the exit; the exit is always in column
 # 5.
 HALLS = {
     'room.sprout_lobby': dict(width=21, entry=12, inspect=(12, 2)),
-    'room.sprout_checkup': dict(width=19, entry=11, inspect=(6, 2)),
-    'room.sprout_lab': dict(width=21, entry=11, inspect=(6, 2)),
-    'room.sprout_canteen': dict(width=19, entry=11, inspect=(6, 2)),
+    'room.sprout_checkup': dict(width=19, entry=11, inspect=(10, 2)),
+    'room.sprout_lab': dict(width=21, entry=11, inspect=(10, 2)),
+    'room.sprout_canteen': dict(width=19, entry=11, inspect=(9, 2)),
+    'room.sprout_showroom': dict(width=19, entry=11, inspect=(16, 2)),
+    'room.sprout_archive': dict(width=19, entry=11, inspect=(10, 2)),
+    'room.sprout_roof': dict(width=19, entry=11, inspect=(10, 2)),
     # Small enough to be shown whole, one row deeper than a hut.
     'room.maple_tea': dict(width=11, entry=8),
     'room.maple_candy': dict(width=11, entry=8),
@@ -443,11 +459,15 @@ def gates():
         if rid in UPSTAIRS:
             up, landing = UPSTAIRS[rid]
             result.append([dict(x=door, y=entry_y+1, to=Z(up), landing=landing, name='楼梯',
-                                kind='exit')])
+                                kind='exit', stairs='down', sign=FLOOR_SIGNS[TOWER.index(up)])])
             continue
         result[z].append(dict(x=x, y=y+1, to=i+OUTDOORS, landing=(door, entry_y), name=name,
                               kind='door'))
         result.append([dict(x=door, y=entry_y+1, to=z, landing=(x, y+1), name='出门', kind='exit')])
+    for rid, (below, _) in UPSTAIRS.items():
+        result[Z(below)].append(dict(x=STAIRS[0], y=STAIRS[1], to=Z(rid), name='楼梯',
+                                     landing=(5, HALLS[rid]['entry']), kind='stairs', stairs='up',
+                                     sign=FLOOR_SIGNS[TOWER.index(rid)]))
     return result
 
 
