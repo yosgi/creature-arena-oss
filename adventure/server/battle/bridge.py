@@ -125,6 +125,7 @@ class Match:
         self.over = 0
         self.winner = ''
         self.lock = False
+        self.closed = False
         self.join_party = None
         self.joined = False
 
@@ -140,6 +141,10 @@ class Match:
                 self.inbox.append(dict(seat=i, card=val))
 
     def close(self):
+        # A fight can end (retreat, lost connection) while its referee is still starting. advance()
+        # reads this once the process is there; otherwise it would run on and keep its slot, and
+        # after four of those no battle could start any more.
+        self.closed = True
         if self.process:
             if self.process.returncode is None:
                 try:
@@ -161,7 +166,7 @@ class Match:
     async def advance(self):
         proc = self.process
         if not proc:
-            if SLOTS.locked():
+            if self.closed or SLOTS.locked():
                 return
             await SLOTS.acquire()
             try:
@@ -174,6 +179,9 @@ class Match:
             except Exception:
                 SLOTS.release()
                 raise
+            if self.closed:
+                self.close()
+                return
             self.write(self.spec)
         adding = self.join_party is not None and not self.joined
         if self.frames and not all(self.meta['mounted']) and not adding:
