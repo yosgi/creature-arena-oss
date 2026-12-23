@@ -1185,3 +1185,11 @@ input::placeholder {
   .station-end .letters { grid-column: 2 }
   .station-end #souvenir { grid-row: 1 / span 3 }
 }
+
+/* 2P has nothing to choose on the title page; dialogs open above this line. */
+.couchNote {
+  position:fixed; left:50%; bottom:max(26px,env(safe-area-inset-bottom)); transform:translateX(-50%); margin:0; padding:8px 18px;
+  border-radius:999px; background:#122b41d9; border:1px solid #57717a; color:#d8ece6; font-size:15px; white-space:nowrap; pointer-events:none;
+}
+.couchNote b { margin-right:8px; color:#9beaff }
+html.tv .couchNote { font-size:22px }

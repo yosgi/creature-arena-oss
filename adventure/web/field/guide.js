@@ -16,7 +16,8 @@ const BADGES=[['浪花徽章',tr('浪花徽章')],['风铃徽章',tr('风铃徽�
 function journalHint(goal) {
   const gate=goal.via==null?null:map.gates[goal.via]
   const gym=index.spots?.[goal.id]?.kind==='gym'
-  const destination=goal.z===region?tr('就在这一带。'):tr('在{place}。', { place: title(goal.z) })
+  // A goal named like its own place needs no second mention of it.
+  const destination=goal.z===region?tr('就在这一带。'):title(goal.z)===goal.name?'':tr('在{place}。', { place: title(goal.z) })
   // The old school's goal is a hint in itself and needs no "you could go to".
   const way=gate?tr('可以从「{name}」过去。', { name: gate.name }):''
   if(goal.id==='school')return joined(destination,way)

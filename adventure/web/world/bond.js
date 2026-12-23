@@ -19,7 +19,7 @@ export function rowsOf(c, text, size, most) {
   const old = cut.get(key)
   if (old) return old
   c.font = '600 ' + size + 'px system-ui'
-  const parts = WIDE.test(text) ? [...text] : text.split(/(?<= )/)
+  const parts = WIDE.test(text) ? [...text] : text.match(/[^ ]* |[^ ]+$/g) || []
   const whole = c.measureText(text).width, want = Math.max(size * 4, whole / Math.ceil(whole / most))
   const rows = ['']
   let width = 0
@@ -192,7 +192,9 @@ export function draw(art, c, s, o) {
     const line = b.say?.[i], text = line ? line[0] : b.choosing?.[i] ? '…' : ''
     if (!text) return
     const other = pos[1 - i], side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
-    const up = (o.prompts?.[i] ? 60 : o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
+    // Close together, a bubble clears the hints of both, which are stacked then (world.js).
+    const beside = other && Math.abs(other[0] - at[0]) < 110 && Math.abs(other[1] - at[1]) < 24, hints = [o.prompts?.[i], beside && o.prompts?.[1 - i]].filter(Boolean).length
+    const up = (hints ? 43 + 17 * hints : o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
     bubble(c, at[0], at[1] - up, text, side, view, language === 'zh' ? size : size - .5, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER)
   })
 }

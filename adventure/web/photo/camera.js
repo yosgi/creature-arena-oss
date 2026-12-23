@@ -52,17 +52,22 @@ function afterArena(win, run) {
   })
 }
 
+// The two-window mark on the controller's own button (View, Share or Back).
+export const PAD_KEY = '⧉'
+
 // parent: element that gets the button. ready(): whether there is something to photograph.
-// look(): what is on screen now (see compose). sound(): the shutter. keys: label of the key.
-export function createCamera({ parent, ready, look, sound, keys }) {
+// look(): what is on screen now (see compose). sound(): the shutter. keys(): label of the key,
+// which changes when a controller is picked up.
+// covered(): whether a menu lies over the button; the key still takes pictures then.
+export function createCamera({ parent, ready, look, sound, keys, covered = () => false }) {
   const button = document.createElement('button')
   button.id = 'photoButton'
   button.type = 'button'
   button.tabIndex = -1
   button.hidden = true
-  button.innerHTML = ICON + '<kbd>' + keys + '</kbd>'
+  button.innerHTML = ICON + '<kbd></kbd>'
+  const cap = button.lastChild
   button.setAttribute('aria-label', tr('拍照'))
-  button.title = tr('拍照') + ' · ' + keys
   // The focus stays where it is, or held keys of both players would be dropped.
   button.addEventListener('pointerdown', e => e.preventDefault())
   button.onclick = () => take()
@@ -75,6 +80,12 @@ export function createCamera({ parent, ready, look, sound, keys }) {
   setInterval(() => {
     const off = !ready()
     if (button.hidden !== off) button.hidden = off
+    button.classList.toggle('covered', !off && covered())
+    const key = keys()
+    if (cap.textContent !== key) {
+      cap.textContent = key
+      button.title = tr('拍照') + ' · ' + key
+    }
     if (!off && !warmed) { warmed = true; setTimeout(warm, 2500) }
   }, 400)
   // The first picture would pay for starting the worker, the canvas and the font: do that early.

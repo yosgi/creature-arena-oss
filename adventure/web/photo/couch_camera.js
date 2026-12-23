@@ -1,10 +1,10 @@
 // The camera of the couch page: one picture of both players' screens as they lie on the TV.
-import { createCamera } from './camera.js'
+import { createCamera, PAD_KEY } from './camera.js'
 import { pageLayers, arenaLayer, pageTalk } from './compose.js'
 
 // frames: both seat iframes; api(i): a seat's couchApi; shells: the arena shells of host mode, or
 // null; swapped(): whether the halves of a merged view are swapped.
-export function createCouchCamera({ frames, api, shells, sound }) {
+export function createCouchCamera({ pads = () => false, frames, api, shells, sound }) {
   const pages = () => [0, 1].map(i => { try { return api(i)?.photo?.() || null } catch { return null } })
   function look() {
     const seen = pages()
@@ -41,5 +41,10 @@ export function createCouchCamera({ frames, api, shells, sound }) {
     }
     return { w, h, ratio: devicePixelRatio, layers, talks, split: !merged && !shared, place: places.join(' / '), names: one.names, at: Date.now() }
   }
-  return createCamera({ parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: '1 · 0' })
+  // Only the page on the left can cover the button.
+  const covered = () => frames.some((frame, i) => {
+    const doc = frame.contentDocument, half = doc?.body?.dataset.half
+    return (half ? half === 'left' : i === 0) && !!doc?.querySelector('dialog[open]')
+  })
+  return createCamera({ covered, parent: document.body, ready: () => pages().some(Boolean), look, sound, keys: () => pads() ? PAD_KEY : '1 · 0' })
 }

@@ -65,7 +65,7 @@ header.wallet strong::before {
 #fieldSheet .areaTime { font-size:15px; margin:14px 0 9px }
 #bagTime { color:#f9d689 }
 #inventory ~ #exits button { border-radius:8px; font-size:13px }
-#inventory ~ #exits { grid-template-columns:repeat(3,1fr); gap:7px }
+#inventory ~ #exits { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:7px }
 #inventory ~ #camp button { font-size:14px; padding:5px 12px }
 #inventory ~ #invitation { font-size:12px; margin-top:8px }
 #fieldSheet:has(#shop,#inventory) #closeSheet { margin-top:10px; width:100%; border-radius:8px }

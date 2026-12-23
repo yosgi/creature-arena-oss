@@ -169,6 +169,7 @@ function updateLife(a) {
   if(cast) {
     reel.classList.toggle('gold',fishing.biting() || fight)
     reel.textContent=fishing.label(cast)
+    reel.dataset.quiet=fight || fishing.biting() ? '' : '1' // nothing to press yet: no hint over the head
   } else { reel.classList.remove('gold'); delete reel.dataset.bob }
   if(sheet.open && $('bagTime')) {
     $('bagTime').textContent=life.clockLabel(a.minutes,a.day)
@@ -485,8 +486,9 @@ export function turnTab(dir){
   if(!$('fieldSheet')?.open || ask)return false
   const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold'))
   if(at<0)return false
-  const next=tabs[(at+dir+tabs.length)%tabs.length]
-  next.click()
+  const to=(at+dir+tabs.length)%tabs.length, onTab=tabs.includes(pad.marked())
+  tabs[to].click()
+  if(onTab)pad.mark(subTabs()[to])
   return true
 }
 

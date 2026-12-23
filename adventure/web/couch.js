@@ -329,7 +329,7 @@ function readKeys(map) {
 }
 // One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
 // keyboard (P is 2P's ball key).
-const camera = createCouchCamera({ frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
@@ -605,7 +605,9 @@ function step(now) {
   const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.apart && !f2.apart && !f1.indoor && !f2.indoor && one.code === two.code)
   const shared = sharedLayout(a,b,one,two,now)
-  const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
+  // Before a save is chosen there is nothing to show twice: one picture, and a line for 2P.
+  const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
+  const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&

@@ -1876,6 +1876,14 @@ msgid "各用各的设备"
 msgstr "Each on your own device"
 
 #: web/game/title.js
+msgid "会自动加入"
+msgstr "Joins by itself"
+
+#: web/game/title.js
+msgid "第二个手柄按任意键就能接管"
+msgstr "press any button on a second controller to take over"
+
+#: web/game/title.js
 msgid "冒险存档"
 msgstr "Saved adventures"
 
