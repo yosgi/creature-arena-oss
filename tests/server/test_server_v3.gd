@@ -876,7 +876,14 @@ func _test_drain_endpoint(w) -> void:
 	var socks: Array = []
 	for i in bogus.size():
 		var b: Dictionary = bogus[i]
-		socks.append(_raw_post(HTTP_W, "/api/admin/drain", str(b["text"]), str(b["ip"])))
+		var sock := _raw_post(HTTP_W, "/api/admin/drain", str(b["text"]), str(b["ip"]))
+		socks.append(sock)
+		# Few connections may wait to be accepted, and the system refuses the rest. That is not what is tested here.
+		var tcp: StreamPeerTCP = sock["tcp"]
+		var t_open := Time.get_ticks_msec()
+		while tcp.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() - t_open < 500:
+			_pump()
+			tcp.poll()
 		if i % 6 == 5:
 			_pump()
 			_raw_progress(socks)

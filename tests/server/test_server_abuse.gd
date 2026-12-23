@@ -422,9 +422,8 @@ func _open_many(n: int, headers: PackedStringArray = PackedStringArray()) -> Arr
 		w.peer.handshake_headers = headers
 		w.peer.connect_to_url("ws://127.0.0.1:%d" % WS_D)
 		out.append(w)
-		if i % 6 == 5:
-			_pump()
-			await process_frame
+		# One at a time: few connections may wait to be accepted, and the system refuses the rest.
+		await _wait(func() -> bool: return w.is_open() or w.closed, 1.0)
 	await _wait(func() -> bool: return out.all(func(w): return w.is_open() or w.closed), 3.0)
 	return out
 
@@ -589,14 +588,17 @@ func _test_conn_exhaustion(srv) -> void:
 	_check(guest.has("paused"), "host offline -> paused (grace %.0fs)" % GRACE_D)
 	var evicted_before := int(srv.ws.stats["evicted"])
 	var lines_before := log_lines.size()
-	# The attacker opens 520 TCP connections without a handshake, 8 per frame because of the listen
-	# backlog; more would be refused by the kernel and never take a server slot
+	# The attacker opens 520 TCP connections without a handshake, one after another because of the
+	# listen backlog; more would be refused by the kernel and never take a server slot
 	var attackers: Array = []
-	for batch in 65:
-		for i in 8:
-			attackers.append(_raw_connect(WS_D))
-		_pump()
-		await process_frame
+	for i in 520:
+		var tcp := _raw_connect(WS_D)
+		attackers.append(tcp)
+		var t_open := Time.get_ticks_msec()
+		while tcp.get_status() == StreamPeerTCP.STATUS_CONNECTING and Time.get_ticks_msec() - t_open < 500:
+			_pump()
+		if i % 8 == 7:
+			await process_frame
 	await _wait(func() -> bool: return attackers.all(func(t): return t.get_status() != StreamPeerTCP.STATUS_CONNECTING), 5.0)
 	await _sleep(0.2)
 	var evicted := int(srv.ws.stats["evicted"]) - evicted_before
