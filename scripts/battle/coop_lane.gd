@@ -3,7 +3,7 @@ extends RefCounted
 # Construction of a co-op lane, a 1v1 that the client simulates locally (docs/coop_local_lanes.md). The client plays it
 # without waiting for the network; the server replays the same inputs at the reported ticks, compares state hashes and
 # stays authoritative. The steps must match server/battle_runner.gd (prepare + enable_tactics + apply_opening_terrain)
-# exactly; tests/test_coop_local_lanes.gd checks both paths tick by tick.
+# exactly; tests/battle/test_coop_local_lanes.gd checks both paths tick by tick.
 # spec: {seed: int, draw_seeds: {player: int, opponent: int}, match: {mode, seats}, profile: String, terrain: String}
 
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")

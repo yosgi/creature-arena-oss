@@ -241,7 +241,7 @@ static func issue_claims(room) -> void:
 		room._claims[n] = {"digest": Secure.sha256(token), "token": token, "side": s.side}
 
 
-# tests/coop_duel_proxy.gd play() repeats these round and decider rules offline for balance statistics. Change it together with
+# tests/support/coop_duel_proxy.gd play() repeats these round and decider rules offline for balance statistics. Change it together with
 # this function and room._check_battle_over.
 static func check_coop_round(room, now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
 	if room.state != "playing" or room.coop_round != 1 or not room.coop_active.is_empty():
