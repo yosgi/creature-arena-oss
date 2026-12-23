@@ -37,7 +37,7 @@ msgstr "Canteen"
 
 #: server/stories/maple_town.py
 msgid "五楼"
-msgstr "Fifth Floor"
+msgstr "Floor 5"
 
 #: server/stories/maple_town.py
 msgid "展示厅"
@@ -45,7 +45,7 @@ msgstr "Showroom"
 
 #: server/stories/maple_town.py
 msgid "六楼"
-msgstr "Sixth Floor"
+msgstr "Floor 6"
 
 #: server/stories/maple_town.py
 msgid "档案室"
@@ -53,7 +53,7 @@ msgstr "Archive"
 
 #: server/stories/maple_town.py
 msgid "七楼"
-msgstr "Seventh Floor"
+msgstr "Floor 7"
 
 #: server/stories/maple_town.py
 msgid "屋顶花园"

@@ -33,7 +33,9 @@ export function postOf(g,way) {
 }
 
 // ---- Painting ----
-const baked=new Map(), ruler=document.createElement('canvas').getContext('2d')
+const baked=new Map()
+let pen=null
+const ruler=()=>pen||=document.createElement('canvas').getContext('2d')  // tests import this without a page
 const font=size=>'800 '+size+"px system-ui,'PingFang SC',sans-serif"
 function paint(key,w,h,draw) {
   const image=document.createElement('canvas')
@@ -52,7 +54,7 @@ function chevron(g,x,y,way,c,s=1) {
   g.restore()
 }
 function words(g,text,x,y,size,c) { g.font=font(size); g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=c; g.fillText(text,x,y) }
-const measure=(text,size)=>{ ruler.font=font(size); return Math.ceil(ruler.measureText(text).width) }
+const measure=(text,size)=>{ ruler().font=font(size); return Math.ceil(ruler().measureText(text).width) }
 // A plate with two short chains, hung over a door.
 function plate(key,text,look,size) {
   const w=measure(text,size)+16, h=size+7
