@@ -11,7 +11,7 @@ The [MIT licence](LICENSE) covers the source code only: scripts, shaders, scene 
 | `adventure/web/world-houses.png`, `world-landscape.png` | Generated with OpenAI Codex by the project owner, added 2026-12-19. No reuse licence has been granted yet. |
 | `assets/terrain/`, `assets/effects/` (except the atlases named below), `assets/ui/kenney_fantasy/`, `asset_library/packs/` | CC0 1.0, by the authors listed in the asset inventory. |
 | `assets/audio/` sounds by leohpaz | **CC BY 4.0, attribution required.** See `assets/audio/README.md` for the list. |
-| Eight sounds listed under "Source not recorded" in `assets/audio/README.md` | Origin not documented. Do not reuse them. |
+| Four sounds listed under "Source not recorded" in `assets/audio/README.md` | Origin not documented. Do not reuse them. |
 | All other `assets/audio/` files | CC0 1.0, see the source tables next to the files. |
 | `assets/fonts/NotoSansSC-Subset.otf` | SIL Open Font License 1.1, see `assets/fonts/OFL.txt`. |
 

@@ -106,7 +106,8 @@ class Checker:
         prose = FENCE.sub(lambda m: re.sub(r'[^\n]', ' ', m[0]), text)
         for m in LINK.finditer(CODE.sub(lambda c: ' ' * len(c[0]), prose)):
             target, _, anchor = m[1].partition('#')
-            if re.match(r'[a-z][a-z0-9+.-]*:', target):
+            # ../../issues/new is a page of the repository on GitHub, seen from a file.
+            if re.match(r'[a-z][a-z0-9+.-]*:|\.\./\.\./issues/', target):
                 continue
             full = posixpath.normpath(posixpath.join(page_dir, target)) if target else page
             if full not in self.files and full not in self.directories:

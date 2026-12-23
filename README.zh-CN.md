@@ -53,13 +53,17 @@ godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
 
 **Mac 上，** `bash tools/macos/build.sh` 把两部分打包成一个应用，见[说明](tools/macos/README.md)。
 
+## 一起共创
+
+这个世界由粉丝一起搭建。不写代码也可以提一集剧情、一只宝可梦或一个技能的点子，见[共创指南](CONTRIBUTING.zh-CN.md)。
+
 ## 参与开发
 
 [文档目录](docs/README.md)列出全部页面。可以从这几页开始：
 
 - [架构](docs/architecture.md)：各部分怎样连在一起
 - [写一段剧情](adventure/docs/episodes.md)：给冒险加一个故事
-- [伙伴和招式](docs/creatures_and_moves.md)：加一只伙伴或一个招式
+- [添加宝可梦](docs/adding_creatures.md)：只写一个数据文件，不用改游戏代码
 - [点子](docs/ideas.md)：还没有人做的东西
 
 代码注释和参考文档是英文，剧情文本和写给编剧的页面是中文。

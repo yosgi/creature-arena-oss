@@ -72,6 +72,9 @@ A pack is one JSON file. It may contain:
 
 ## Adding a creature
 
+A contributed creature is a single file, see [Adding a creature](adding_creatures.md). The built-in
+families keep their identity and texts in separate files:
+
 1. Write a pack, or extend one, and list it in `data/roster_expansions.json`.
    `data/johto/0152_chikorita.json` is a complete example with three stages.
 2. Add `data/identity/<family>.json` and the family's entry in `data/identity/index.json`.

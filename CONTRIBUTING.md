@@ -62,7 +62,7 @@ owners, and contributing gives nobody rights to them. We prefer original creatur
 ## Sending a pull request
 
 1. Fork the repository and create a branch from `main`.
-2. Follow the [setup steps](README.md#setup).
+2. Follow the [setup steps](README.md#play).
 3. Keep it to one thing: one creature, one episode or one fix.
 4. Run the checks for what you changed:
 

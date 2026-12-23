@@ -89,6 +89,6 @@ and encoded as OGG Vorbis at 32 kHz.
 
 ## Source not recorded
 
-No source was written down for these files. Do not reuse them elsewhere until that is settled:
-`beam_pressure.ogg`, `blade_lock.ogg`, `projectile_cut.ogg`, `projectile_return.ogg`, `shield_break.ogg`,
-`ult_fire_charge.ogg`, `ult_fire_ignite.ogg`, `ult_water_pressure.ogg`.
+No source was written down for these files in `assets/audio/`. Do not reuse them elsewhere until that
+is settled: `projectile_return.ogg`, `ult_fire_charge.ogg`, `ult_fire_ignite.ogg`,
+`ult_water_pressure.ogg`. The file of the same name in `combat/` is project-made.

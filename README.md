@@ -60,13 +60,18 @@ godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
 
 **On a Mac,** `bash tools/macos/build.sh` builds one app with both parts. See [its notes](tools/macos/README.md).
 
+## Join in
+
+This world is built by its fans. You can suggest an episode, a creature or a move without writing code:
+[Contributing](CONTRIBUTING.md) explains how.
+
 ## Developing
 
 The [documentation index](docs/README.md) lists all pages. Good places to start:
 
 - [Architecture](docs/architecture.md): how the parts fit together
 - [Writing an episode](adventure/docs/episodes.md): add a story to the adventure
-- [Creatures and moves](docs/creatures_and_moves.md): add a creature or a move
+- [Adding a creature](docs/adding_creatures.md): one data file, no game code
 - [Ideas](docs/ideas.md): things nobody has built yet
 
 Code comments and reference pages are in English. The story texts and the pages for writers are in Chinese.

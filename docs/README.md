@@ -11,6 +11,7 @@ the [adventure guide](../adventure/README.md).
 | Page | Read it to |
 | --- | --- |
 | [Architecture](architecture.md) | Find your way around both parts, and follow a battle or a room from input to picture |
+| [Contributing](../CONTRIBUTING.md) | Join in: ideas, art, text and code |
 | [Code style](code_style.md) | Write code and comments that fit in |
 | [Testing and tools](testing_and_tools.md) | Run the tests, simulate balance, build packages |
 
@@ -20,7 +21,8 @@ the [adventure guide](../adventure/README.md).
 | --- | --- |
 | [Battle rules](battle_rules.md) | Cards, damage, statuses, terrain, the end of a battle, and the public interface of the battle core |
 | [Identities](identities.md) | Roles, stances and the special rules of each evolution line, and how to write one |
-| [Creatures and moves](creatures_and_moves.md) | Data files, merge order, sources, and how to add a creature or a move |
+| [Creatures and moves](creatures_and_moves.md) | Data files, merge order and sources |
+| [Adding a creature](adding_creatures.md) | A new creature with its moves in one data file |
 | [Progression](progression.md) | Eggs, solo challenges, saves and cloud backup |
 | [Screens and effects](ui_and_effects.md) | Battle HUD, arena view, move effects and gamepad |
 | [Localization and audio](localization_and_audio.md) | Text tables, fonts, sound effects and music |

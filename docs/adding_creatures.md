@@ -1,9 +1,11 @@
 # Adding a creature
 
+<!-- not in the repository: data/community/*.json -->
+
 A creature is one JSON file in `data/community/`. It holds the numbers, the moves, the battle
 identity and the texts in English and Chinese. No game code changes.
 
-You need Python to check the file, and [Godot](../README.md#setup) to play with the creature.
+You need Python to check the file, and [Godot](../README.md#play) to play with the creature.
 
 ## Steps
 
@@ -93,8 +95,11 @@ Pictures go to `assets/pokemon/<form id>/`:
 
 Draw it yourself. Sprites from games, traced ones and edited ones cannot be accepted.
 
-## In the story adventure
+## Where players meet it
 
-A pack makes the creature playable in the auto-battler. To meet it in the story, an
-[episode](../adventure/docs/episodes.md) or a zone has to use it. Say in the pull request where it
-could live, and a maintainer helps with that step.
+A listed pack is in the battle core, the egg pools and the collection. Two places need one more step,
+and a maintainer helps with it: say in the pull request what you have in mind.
+
+- **Challenge modes** use the families of `data/adventure_roster.json`, with one extra move each in
+  `data/adventure_moves.json`.
+- **The story.** An [episode](../adventure/docs/episodes.md) or a zone has to use the creature.
