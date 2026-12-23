@@ -93,9 +93,14 @@ const PAD_KEYS = [
   ['L3', ['fieldMenu']],
   ['Start', ['cutLine']],
 ]
-let badged = []
+let badged = [], badgedAt = 0
 function padBadges(on) {
   if (!on && !badged.length) return
+  // Asking which buttons are visible makes the page work out its layout, up to 40 ms now and then,
+  // so with nothing redrawn it is asked ten times a second instead of every frame.
+  const now = performance.now()
+  if (on && now - badgedAt < 100 && badged.length && badged.every(el => el.isConnected)) return
+  badgedAt = on ? now : 0
   const next = new Map()
   if (on)
     for (const [key, ids] of PAD_KEYS) {

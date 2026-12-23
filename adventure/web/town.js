@@ -282,9 +282,9 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
   }])
 }
 
-// ---- Ground: paving, rails, bridges, race track. Baked in blocks of 16x16 tiles, at most 12 per
-// region ----
-const AREA=16
+// ---- Ground: paving, rails, bridges, race track. Baked in blocks of 8x8 tiles, at most 48 per
+// region: larger ones take 50-100 ms ----
+const AREA=8
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 function district(x,y) { return y>=33 ? 'park' : x>=43 && y>=17 ? 'new' : x<22 && y>=17 ? 'market' : 'plaza' }
 const PAVE={plaza:['#e2cba6','#d7bd95','#ecd8b6','#b99b78'],market:['#cf9b74','#c08a64','#dbaa82','#9a6c4e'],
@@ -313,31 +313,44 @@ function paveCell(art,x,y,rows) {
   if(!road(x-1,y)) rect(u,v,3,TILE,'#f6ead0')
   if(!road(x+1,y)) rect(u+TILE-3,v,3,TILE,'#f6ead0')
 }
-function rails(art,g,points,step=8) {
+function rails(art,g,points,seen,step=8) {
   // points(d) gives [x,y,a]. All sleepers come before the rails, so they never cover them in turns.
+  // Only what may touch the block is drawn; seen(x,y,margin) tells.
   const {length,at}=points
   for(let d=0;d<length;d+=step) {
-    const [x,y,a]=at(d), c=Math.cos(a), s=Math.sin(a)
+    const [x,y,a]=at(d)
+    if(!seen(x,y,20)) continue
+    const c=Math.cos(a), s=Math.sin(a)
     g.lineCap='butt'
     art.line(x-s*11,y+c*11+1,x+s*11,y-c*11+1,'#3d2b2a',4.5)
     art.line(x-s*11,y+c*11,x+s*11,y-c*11,'#9a6a45',3)
   }
   for(const side of [-7,7]) for(const [w,color,dy] of [[4,'#3b3440',1],[2.4,'#aab4c0',0],[1,'#eef3f8',-.6]]) {
     g.strokeStyle=color; g.lineWidth=w; g.beginPath()
-    for(let d=0;d<=length;d+=6) { const [x,y,a]=at(d); g.lineTo(x-Math.sin(a)*side,y+Math.cos(a)*side+dy) }
+    let on=false
+    for(let d=0;d<=length;d+=6) {
+      const [x,y,a]=at(d), u=x-Math.sin(a)*side, v=y+Math.cos(a)*side+dy
+      if(!seen(x,y,40)) on=false
+      else if(on) g.lineTo(u,v)
+      else { g.moveTo(u,v); on=true }
+    }
     g.stroke()
   }
 }
+// The loop's points, worked out once: every block with a piece of it asks for all of them.
+const lap=new Map()
+const lapAt=d=>{ if(!lap.has(d)) lap.set(d,trackAt(d)); return lap.get(d) }
 function groundTile(art,R,gx,gy) {
   const {rect,oval,line}=art, rows=R.map.rows, X=gx*AREA*TILE, Y=gy*AREA*TILE, size=AREA*TILE
   return art.bake(size,size,g=>{
     g.translate(-X,-Y)
+    const seen=(x,y,m)=>x>X-m && x<X+size+m && y>Y-m && y<Y+size+m
     const each=fn=>{ for(let y=gy*AREA;y<Math.min(rows.length,(gy+1)*AREA);y++) for(let x=gx*AREA;x<Math.min(rows[0].length,(gx+1)*AREA);x++) fn(x,y,rows[y][x]) }
     if(isWood(R.z)) {
       const y=T.train.wood[3]
       each((x,j,k)=>{ if((j===29||j===30) && k!=='~') for(let n=0;n<5;n++) rect(x*TILE+noise(x,n+j)*22,j*TILE+(j===29?14:0)+noise(n,x)*10,3,2,['#a68d6d','#8e7659','#c2aa84'][n%3]) })
       each((x,j,k)=>{ if(j===T_WOOD_ROW && k==='~') { rect(x*TILE,y-13,TILE,27,'#5a3b2b'); rect(x*TILE,y-13,TILE,2,'#c58c55'); rect(x*TILE,y+12,TILE,2,'#c58c55') } })
-      return rails(art,g,{length:64*TILE,at:d=>[d,y,0]})
+      return rails(art,g,{length:64*TILE,at:d=>[d,y,0]},seen)
     }
     const race=T.race, inRace=(x,y)=>{ const e=k=>((x-race.x)/(race.rx+k))**2+((y-race.y)/(race.ry+k))**2; return e(1.1)<=1 && e(-1.1)>=1 }
     each((x,y,k)=>{
@@ -374,13 +387,13 @@ function groundTile(art,R,gx,gy) {
     // The loop. Tiles on bridges get a deck of sleepers first.
     for(const y of [16,32]) { rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
     g.strokeStyle='#a58f74'; g.lineWidth=28; g.beginPath()
-    for(let d=0;d<=T.train.length;d+=8) { const [x,y]=trackAt(d); g.lineTo(x,y) } g.closePath()
+    for(let d=0;d<=T.train.length;d+=8) { const [x,y]=lapAt(d); g.lineTo(x,y) } g.closePath()
     g.globalAlpha=.55; g.stroke(); g.globalAlpha=1
-    rails(art,g,{length:T.train.length,at:trackAt})
+    rails(art,g,{length:T.train.length,at:lapAt},seen)
     // The long-distance railway and its two platforms.
     const ly=8*TILE+12
     g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
-    rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]})
+    rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]},seen)
     for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
     // Platforms of the loop: yellow line and paw prints.
     for(const s of T.train.stops) { const u=s.x*TILE+12, v=s.y*TILE+12; oval(u,v,15,10,'#fff2cf'); oval(u,v,12.5,8,'#c8553a'); oval(u,v+1.5,3.6,2.8,'#fff2cf'); for(const k of [-4.5,0,4.5]) oval(u+k,v-3+Math.abs(k)*.25,1.5,1.7,'#fff2cf') }
@@ -389,14 +402,31 @@ function groundTile(art,R,gx,gy) {
 const T_WOOD_ROW=30
 export function ground(art,c,R,view) {
   if(!T || !(isTown(R.z)||isWood(R.z))) return
-  R.town||={tiles:new Map()}
-  const size=AREA*TILE
+  const {tiles}=R.town||={tiles:new Map(),calm:0}, size=AREA*TILE
+  let whole=true
   for(let j=Math.max(0,Math.floor(view.y/size));j*size<Math.min(R.height,view.y+view.h);j++)
     for(let i=Math.max(0,Math.floor(view.x/size));i*size<Math.min(R.width,view.x+view.w);i++) {
       const key=i+','+j
-      if(!R.town.tiles.has(key)) R.town.tiles.set(key,groundTile(art,R,i,j))
-      c.drawImage(R.town.tiles.get(key),i*size,j*size)
+      if(!tiles.has(key)) {
+        // On arrival the entry fade hides the blocks that come a few frames later.
+        whole=false
+        if(!art.mayBake()) continue
+        tiles.set(key,groundTile(art,R,i,j))
+      }
+      c.drawImage(tiles.get(key),i*size,j*size)
     }
+  // Once the view is complete and houses and people had their turn, bake the rest ahead, nearest
+  // first, so that walking never waits for a block.
+  R.town.calm=whole ? R.town.calm+1 : 0
+  if(R.town.calm<30 || R.town.done) return
+  const cx=(view.x+view.w/2)/size-.5, cy=(view.y+view.h/2)/size-.5
+  let next=null, best=1e9
+  for(let j=0;j*size<R.height;j++) for(let i=0;i*size<R.width;i++) {
+    const far=Math.hypot(i-cx,j-cy)
+    if(far<best && !tiles.has(i+','+j)) { best=far; next=[i,j] }
+  }
+  if(!next) R.town.done=true
+  else if(art.mayBake()) tiles.set(next.join(),groundTile(art,R,...next))
 }
 
 // ---- People in the street ----
