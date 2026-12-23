@@ -413,7 +413,7 @@ func _send_bytes(w: WsClient, bytes: PackedByteArray, text: bool = true) -> void
 	w.peer.send(bytes, WebSocketPeer.WRITE_MODE_TEXT if text else WebSocketPeer.WRITE_MODE_BINARY)
 
 
-# Opens connections in groups of 6 per frame: the listen backlog is 8, and the kernel refuses more.
+# Opens connections one after another: the listen backlog is 8, and the kernel refuses more.
 func _open_many(n: int, headers: PackedStringArray = PackedStringArray()) -> Array:
 	var out: Array = []
 	for i in n:
