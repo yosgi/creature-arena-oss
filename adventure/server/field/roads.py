@@ -12,7 +12,7 @@ def inward(z, at):
     x, y = at
     edges = ((x, (1, 0)), (WIDTH-1-x, (-1, 0)), (y, (0, 1)), (HEIGHT-1-y, (0, -1)))
     gap, step = min(edges)
-    return step if gap <= 3 else (0, 0)
+    return step if gap <= 8 else (0, 0)  # roads end 4 to 6 cells from the edge
 
 
 class Roads:
@@ -125,6 +125,7 @@ class Roads:
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
             if follows:
                 a['pos'] = self.companion_landing(a['pos'], z, seat, inward(z, obj['landing']))
+            self.arrived[seat] = self.now
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
             self.reach(seat, z)

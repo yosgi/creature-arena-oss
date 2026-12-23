@@ -2,11 +2,12 @@
 import unittest
 
 from activities.mount_rules import SHORE
+from field.roads import inward
 from field.wild import Field
 from field.walking import EXIT_CLEAR
 from stories.lake import CROSSED, LAPRAS
 from test_mounts import give, put, ride, run
-from world.regions import GATES, LAKE_ISLAND, Z, cell, center
+from world.regions import GATES, LAKE_ISLAND, OUTDOORS, Z, cell, center
 
 RANCH, LAKE, MEADOW, TOWN, BAY = map(Z, ('ranch', 'starfall_lake', 'windmill_meadow', 'tide_town',
                                          'shipwreck_bay'))
@@ -35,6 +36,29 @@ class Exits(unittest.TestCase):
         run(f, 1.2, axis=(1, 0))
         self.assertEqual(LAKE, f.players[0]['region'])
         self.assertTrue(run(f, 4, axis=(-1, 0), until=lambda: f.players[0]['region'] == RANCH))
+
+    def test_a_friend_lands_further_inside_and_a_sidestep_leads_nowhere(self):
+        for z in range(OUTDOORS):
+            for g in GATES[z]:
+                if g['kind'] != 'gate' or g['ferry']:
+                    continue
+                f, to = game(), g['to']
+                if {z, to} & set(f.roadworks):
+                    continue
+                f.gate_open, f.road_blocked = lambda *a: True, lambda *a: False
+                put(f, 0, z, g['x'], g['y'])
+                put(f, 1, z, g['x'], g['y'])
+                f.cross(0, g)
+                self.assertEqual([to, to], [p['region'] for p in f.players])
+                (x, y), step = center(*g['landing']), inward(to, g['landing'])
+                if step == (0, 0):
+                    continue  # an entrance in the middle of a map
+                u, v = f.players[1]['pos']
+                self.assertGreater((u-x)*step[0]+(v-y)*step[1], 20, g)
+                side = (-1 if u > x else 1, 0) if step[1] else (0, -1 if v > y else 1)
+                run(f, .1)
+                run(f, .8, 1, axis=side)
+                self.assertEqual([to, to], [p['region'] for p in f.players], g)
 
     def test_solo_takes_the_companion_along(self):
         f = game(solo=True)
@@ -100,7 +124,8 @@ class Exits(unittest.TestCase):
                 if g['kind'] != 'gate' or g['ferry']:
                     continue
                 f.exit_used[0] = z
-                f.paths[0], f.axis[0] = [], [0, 1, f.now+1]
+                dx, dy = inward(z, (g['x'], g['y']))
+                f.paths[0], f.axis[0] = [], [-dx, -dy, f.now+1]
                 if not f.gate_open(z, g['to']):
                     continue
                 self.assertIs(g, f.stepped_out(0, z, center(g['x'], g['y'])), g['name'])

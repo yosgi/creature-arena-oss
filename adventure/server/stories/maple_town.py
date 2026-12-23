@@ -868,6 +868,8 @@ class MapleTown:
                     self.town_wait[i] = None
             return True
         if action == 'dismiss' and self.panel[i] and self.panel[i][0] == 'sprout_band':
+            if type(value) is int and value != self.panel[i][1]:
+                return True  # meant for an earlier page
             # Leaving without choosing: do not ask now, but again the next time they leave.
             self.panel[i] = None
             self.town_out(i)

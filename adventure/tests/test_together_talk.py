@@ -71,12 +71,14 @@ class OneMap(unittest.TestCase):
         # On the row of the exit a step to the side would lead straight back out.
         for z in range(OUTDOORS):
             for door in GATES[z]:
-                if door['to'] >= OUTDOORS:
+                if door['to'] >= OUTDOORS or door['kind'] != 'gate' or door['ferry']:
                     continue
+                f = game()
+                if {z, door['to']} & set(f.roadworks):
+                    continue  # a closed road ends at the exit
                 way = inward(door['to'], door['landing'])
                 if way == (0, 0):
                     continue
-                f = game()
                 spot = f.companion_landing(center(*door['landing']), door['to'], 1, way)
                 x, y = cell(spot)
                 ahead = (x-door['landing'][0])*way[0]+(y-door['landing'][1])*way[1]
@@ -224,16 +226,18 @@ class Talks(unittest.TestCase):
     def test_a_friend_who_left_the_controller_does_not_block_a_decision(self):
         f = self.f
         self.open()
-        ticket, cmd = f.point_of(0)['ticket'], f.joint(0)[0]
-        def held(seconds):
+        ticket, (pay, cmd) = f.point_of(0)['ticket'], f.joint(0)
+        def held(seconds, answer=cmd):
             f.act(0, 'pledge', [ticket, None])
             for _ in range(int(seconds/.2)):
-                f.act(0, 'pledge', [ticket, cmd])
+                f.act(0, 'pledge', [ticket, answer])
                 run(f, .2)
         f.pressed_at[1] = f.now
         held(3)
         self.assertNotIn(CHOICE, f.flags)
         f.pressed_at[1] = f.now-AWAY
+        held(3, pay)  # not with the coins of somebody who is away
+        self.assertNotIn(CHOICE, f.flags)
         held(3)
         self.assertIn(CHOICE, f.flags)
 

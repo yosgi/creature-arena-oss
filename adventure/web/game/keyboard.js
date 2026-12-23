@@ -53,6 +53,16 @@ function menuKey(e, k, root) {
 }
 // The rows of a talk are held (choices.js), so their keys are followed all the time.
 const talkHeld = { a: false, b: false, x: false, y: false }
+// The keys while a reward card covers a dialogue; no other key reaches the page behind it.
+export function cardKey(card, k) {
+  const confirm = ['e', ' ', 'enter'].includes(k)
+  if (k === 'escape' || confirm && !card.open) return void field.dismissReward(false)
+  if (!card.open) return
+  const buttons = [...card.querySelectorAll('button')], at = buttons.indexOf(document.activeElement)
+  const step = ['arrowright', 'arrowdown', 'd', 's'].includes(k) ? 1 : ['arrowleft', 'arrowup', 'a', 'w'].includes(k) ? -1 : 0
+  if (step) buttons[(Math.max(at, 0) + step + buttons.length) % buttons.length]?.focus()
+  else if (confirm) buttons[Math.max(at, 0)]?.click()
+}
 function talkHold(k, down, fresh = false) {
   const key = { e: 'a', ' ': 'a', enter: 'a', q: 'b', y: 'y', f: 'x' }[k]
   if (key) talkHeld[key] = down
@@ -91,17 +101,9 @@ window.onkeydown = (e) => {
   if (battleKeyDown(e, k)) return
   // The reward card comes before the dialogue, which the styles hide while the card shows (same
   // order as controllers).
-  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && field.rewardOpen()) {
-    const card = $('catchReward')
-    if (card.open && k !== 'escape') {
-      // Choices on the card: the key presses the focused one.
-      e.preventDefault()
-      const to = card.contains(document.activeElement) && document.activeElement.closest('button')
-      if (!e.repeat) (to || card.querySelector('button')).click()
-      return
-    }
+  if (field.storyActive() && field.rewardOpen()) {
     e.preventDefault()
-    if (!e.repeat) field.dismissReward(false)
+    if (!e.repeat) cardKey($('catchReward'), k)
     return
   }
   talkHold(k, true, !e.repeat)

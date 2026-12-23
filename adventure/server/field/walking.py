@@ -4,12 +4,14 @@ import math
 from activities import shop
 from field.movement import (INDOOR_COMPANION_GAP, OUTDOOR_COMPANION_GAP, direction, round_corner,
                             step_player, walk_speed)
+from field.roads import inward
 from stories.registry import hooks
 from world.regions import GATES, OUTDOORS, TILE, center, route, visible
 
 # Pixels from the middle of an exit: the road there is about two cells wide.
 EXIT_REACH = 27
 EXIT_CLEAR = 46
+EXIT_REST = 1.2  # seconds after arriving in which no exit counts
 
 
 class Walking:
@@ -112,7 +114,8 @@ class Walking:
         gap = math.dist(spot, pos)
         if self.exit_used[i] != z:
             # Newly on this map (door, exit, fast travel, loading): only armed when standing clear.
-            if gap > EXIT_CLEAR:
+            # A friend is set down beside the exit, so a first sidestep must not lead back either.
+            if gap > EXIT_CLEAR and self.now-self.arrived[i] > EXIT_REST:
                 self.exit_used[i] = z
             return None
         if gap > EXIT_REACH:
@@ -122,6 +125,9 @@ class Walking:
         path, steering = self.paths[i], self.axis[i] and self.axis[i][2] > self.now
         if not steering and path and math.dist(path[0], spot) > EXIT_REACH:
             return None  # a clicked route that only passes by
+        out = inward(z, (near['x'], near['y']))
+        if steering and out != (0, 0) and self.axis[i][0]*out[0]+self.axis[i][1]*out[1] > -.3:
+            return None  # walking along the edge or back into the map
         if not (self.gate_open(z, near['to']) or self.road_blocked(z, near['to'])):
             return None
         self.exit_used[i] = None

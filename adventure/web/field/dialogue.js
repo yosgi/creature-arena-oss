@@ -51,6 +51,8 @@ const later=/^(later|dismiss|awake|leave)$/
 // The rows this page offers now, or null. A talk with one answer has none: A simply goes on.
 export const choosing=()=>{
   if(!picks)return null
+  // A reward card covers the page: nothing is chosen behind it, and afterwards only by a new press.
+  if($('catchReward')?.classList.contains('show')){ holding=null; armed=false; return null }
   if(!picks.box.isConnected||picks.box.hidden||picks.inSheet&&!$('fieldSheet')?.open)picks=holding=null
   return picks
 }

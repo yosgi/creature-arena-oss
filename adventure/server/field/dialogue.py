@@ -19,6 +19,7 @@ PLAY = 'play_together'  # one wants to play a small game: together, or alone?
 JOINT = {REST: ('sleep', 'awake'), PLAY: ('join', 'alone')}
 # Those that one trainer settles alone while the friend is on another map; the others wait. On the
 # same map a plain press by one trainer does not decide them (Panels.resolve).
+SPENDING = {'pay'}  # answers that cost both trainers coins
 ALONE = set()
 
 
@@ -158,7 +159,9 @@ class Dialogue:
             self.hush(j)
         else:
             # The speaker closed it first: the listener finishes reading, without choices.
-            self.leftover[j] = self.last_point[j]
+            # With the ticket of now, or the page could not be closed.
+            last = self.last_point[j]
+            self.leftover[j] = last and dict(last, ticket=self.panel[j][1])
             if not self.leftover[j]:
                 self.hush(j)
 
@@ -295,8 +298,9 @@ class Dialogue:
                 return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
         a, b = self.pledges
         for i, p in enumerate(self.pledges):
-            # A friend who has put the controller down does not hold up the decision for ever.
-            if (p and not self.pledges[1-i] and self.now-p[2] >= HOLD
+            # A friend who has put the controller down does not hold up the decision for ever, but
+            # their coins are not spent without them.
+            if (p and p[1] not in SPENDING and not self.fights[1-i] and not self.pledges[1-i] and self.now-p[2] >= HOLD
                 and self.now-self.pressed_at[1-i] >= AWAY and self.chief(self.panel[i][0]) != 1-i):
                 return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
         if (not a or not b or self.panel[0][0] != self.panel[1][0]

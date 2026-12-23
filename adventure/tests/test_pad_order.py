@@ -42,6 +42,29 @@ class CoveredDialogue(unittest.TestCase):
         for key in 'bxy':
             self.assertEqual([], self.press(modal=False, choosing=True, key=key))
 
+    def part(self, file, start, end, run):
+        source = (SOURCE.parents[1]/file).read_text(encoding='utf-8')
+        at = source.index(start)
+        code = source[at:source.index(end, at)+len(end)].replace('export ', '')
+        done = subprocess.run(['node', '-e', code+run], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        return json.loads(done.stdout)
+
+    def test_a_card_that_appears_ends_a_choice_being_held(self):
+        self.assertEqual([None, None, False], self.part('field/dialogue.js', 'export const choosing', '\n}\n', '''
+          let shown=true, armed=true, holding={at:0}, picks={box:{isConnected:true,hidden:false}}
+          const $=()=>({classList:{contains:()=>shown}})
+          console.log(JSON.stringify([choosing(),holding,armed]))'''))
+
+    def test_keys_stay_on_the_card(self):
+        self.assertEqual(['one', 'two', 'two', 'close'], self.part('game/keyboard.js', 'export function cardKey', '\n}\n', '''
+          const calls=[], document={activeElement:null}
+          const field={dismissReward:()=>calls.push('close')}
+          const button=name=>{const b={click:()=>calls.push(name),focus:()=>{document.activeElement=b}};return b}
+          const list=[button('one'),button('two')], card={open:true,querySelectorAll:()=>list}
+          for(const k of ['q','y','f','e','arrowright','e','q','enter','escape'])cardKey(card,k)
+          console.log(JSON.stringify(calls))'''))
+
 
 if __name__ == '__main__':
     unittest.main()
