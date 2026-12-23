@@ -73,6 +73,8 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 .monType[data-type=bug] { --type-color:#c1d982 }
 
 /* Result screen: three columns when wide, two when narrow, scrolling as a fallback. */
+/* The map stays behind the card (arena.js pictured). */
+#ui[data-kind=wildResult] { background:#0b1f268c }
 #ui[data-kind=wildResult] .battle-result {
   width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2vw,22px);
   gap:10px; overflow-y:auto; container-type:inline-size;
@@ -245,6 +247,9 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 }
 
 #wildJoinBar { position:absolute; top:80px; left:50%; transform:translateX(-50%); z-index:5; white-space:nowrap }
+#joinWild small { display:inline; margin-left:8px; font-weight:400; opacity:.8 }
+/* On one screen the hint above the head says the same, right where that player is looking. */
+[data-couch] #wildJoinBar { opacity:0 !important; height:1px; overflow:hidden }
 
 /* Matching panels for both trainers on the shared battlefield. */
 #sharedControls {

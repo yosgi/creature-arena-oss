@@ -1,0 +1,233 @@
+// The two trainers with each other, on the map: what they say in bubbles over their heads, a shared
+// meal, high fives, gifts, pokes and the flag of a race. Everything follows the state from the
+// server (activities/bond.py), so every view shows the same.
+import { tr, language } from '../i18n.js'
+import { edgeArrow } from '../signs.js'
+
+const INK = '#253342', PAPER = '#fffaf0'
+const HEARTS = ['#ff6f8e', '#ff9db0']
+const PARTY = ['#ffd84d', '#ff8d6b', '#7fd6ff', '#9be28c', '#ffffff']
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+export const bondOf = s => s.scene?.trip?.bond || null
+
+// ---- Bubbles ----
+// Text broken into rows of about equal length, once per text and size.
+const cut = new Map()
+const WIDE = /[\u3000-\u9fff\uff00-\uffef]/
+export function rowsOf(c, text, size, most) {
+  const key = size + '|' + text
+  const old = cut.get(key)
+  if (old) return old
+  c.font = '600 ' + size + 'px system-ui'
+  const parts = WIDE.test(text) ? [...text] : text.match(/[^ ]* |[^ ]+$/g) || []
+  const whole = c.measureText(text).width, want = Math.max(size * 4, whole / Math.ceil(whole / most))
+  const rows = ['']
+  let width = 0
+  parts.forEach((part, i) => {
+    const w = c.measureText(part).width, left = parts.length - i
+    // A row never starts with a closing mark.
+    if (width && width + w > want + size * .5 && left > 1 && !/^[，。！？、…～：」]/.test(part)) { rows.push(''); width = 0 }
+    rows[rows.length - 1] += part
+    width += w
+  })
+  const out = { rows: rows.map(r => r.trim()), w: 0 }
+  out.w = Math.max(...out.rows.map(r => c.measureText(r).width))
+  if (cut.size > 120) cut.clear()
+  cut.set(key, out)
+  return out
+}
+const seen = new Map()
+function age(key, t) {
+  if (!seen.has(key)) {
+    if (seen.size > 60) seen.clear()
+    seen.set(key, t)
+  }
+  return t - seen.get(key)
+}
+// side: -1 the box lies to the left of the tail, 1 to the right, 0 in the middle, so that the
+// bubbles of two trainers beside each other never overlap.
+export function placeBubble(x, y, w, h, side, view) {
+  const lean = side < 0 ? w - 13 : side > 0 ? 13 : w / 2
+  return [clamp(x - lean, view.x + 4, Math.max(view.x + 4, view.x + view.w - w - 4)), Math.max(view.y + 4, y - h - 6)]
+}
+function bubble(c, x, y, text, side, view, size, since, tint) {
+  const { rows, w: wide } = rowsOf(c, text, size, size * (WIDE.test(text) ? 11.5 : 16))
+  const step = Math.round(size * 1.35), w = Math.ceil(wide) + 14, h = rows.length * step + 8
+  const [left, top] = placeBubble(x, y, w, h, side, view)
+  const tail = clamp(x, left + 9, left + w - 9), k = clamp(since / .14, 0, 1), pop = .7 + .3 * k + .06 * Math.sin(k * Math.PI)
+  c.save()
+  if (k < 1) { c.globalAlpha *= k; c.translate(tail, top + h); c.scale(pop, pop); c.translate(-tail, -top - h) }
+  c.fillStyle = INK
+  c.beginPath(); c.roundRect(left - 1.3, top - 1.3, w + 2.6, h + 2.6, 7); c.fill()
+  c.beginPath(); c.moveTo(tail - 6, top + h); c.lineTo(tail + 6, top + h); c.lineTo(tail, top + h + 7.5); c.fill()
+  c.fillStyle = tint
+  c.beginPath(); c.roundRect(left, top, w, h, 6); c.fill()
+  c.beginPath(); c.moveTo(tail - 4, top + h - 1); c.lineTo(tail + 4, top + h - 1); c.lineTo(tail, top + h + 5); c.fill()
+  c.fillStyle = INK
+  c.font = '600 ' + size + 'px system-ui'
+  c.textAlign = 'left'
+  c.textBaseline = 'middle'
+  rows.forEach((row, i) => c.fillText(row, left + 7, top + 4.5 + step * (i + .5)))
+  c.restore()
+}
+
+// ---- Meal ----
+// Where somebody sits while eating, in the form of map_play's seats.
+export function mealSeat(s, i) {
+  const at = bondOf(s)?.eat?.[i]
+  return at ? [at[0], at[1] - 5, 'sit', 0, at[1], 'meal'] : null
+}
+export function mealMat(art, objects, s) {
+  const b = bondOf(s), seats = b?.eat?.filter(Boolean)
+  if (!seats?.length) return
+  const x = seats.reduce((n, p) => n + p[0], 0) / seats.length, y = Math.max(...seats.map(p => p[1]))
+  objects.push([y - 14, () => {
+    const { rect: r, oval: o } = art
+    o(x, y + 3, 31, 9, '#1d2f2433')
+    r(x - 27, y - 7, 54, 14, '#f7efe0')
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) r(x - 27 + i * 6, y - 7 + j * 7, 6, 7, '#df6a5b')
+    r(x - 27, y + 6, 54, 2, '#b84c43')
+  }])
+}
+function mealFood(art, c, b, t) {
+  const { rect: r, oval: o } = art
+  b.eat.forEach((at, i) => {
+    if (!at) return
+    const [x, y] = at, bite = Math.sin(t * 5.2 + i * 2.1), left = clamp(1 - b.eaten / 6.4, 0, 1)
+    const u = x + 1, v = y - 11 - Math.max(0, bite) * 3
+    if (left > .06) {
+      o(u, v, 1.6 + 3.2 * left, 1.4 + 2 * left, '#8a5326')
+      o(u, v - .6, 1 + 3 * left, .9 + 1.7 * left, '#e6a951')
+      r(u - 2 * left, v - 2, 3 * left, 1, '#ffe08a')
+    }
+    // Crumbs while biting, and now and then a heart.
+    for (let k = 0; k < 3; k++) {
+      const a = (t * 1.5 + k / 3 + i * .37) % 1
+      if (left > .06) r(u - 4 + k * 4 + Math.sin(k * 9) * 2, v + 2 + a * 9, 1, 1, '#e6a951')
+    }
+  })
+  const heart = (b.eaten % 1.7) / 1.7, side = Math.floor(b.eaten / 1.7) % 2, at = b.eat[side]
+  if (at) drawHeart(art, at[0] + (side ? 7 : -7), at[1] - 34 - heart * 14, 1 - heart, HEARTS[side], c)
+}
+function drawHeart({ rect: r }, x, y, alpha, color, c) {
+  c.save()
+  c.globalAlpha *= clamp(alpha * 1.6, 0, 1)
+  r(x - 3, y - 2, 2, 2, color); r(x + 1, y - 2, 2, 2, color); r(x - 4, y - 1, 8, 2, color); r(x - 3, y + 1, 6, 1, color); r(x - 2, y + 2, 4, 1, color); r(x - 1, y + 3, 2, 1, color)
+  c.restore()
+}
+
+// ---- Short effects ----
+// The state only comes a few times a second, so the time runs on from when an effect was first seen.
+function burst({ rect: r }, x, y, k, colors, reach) {
+  if (k >= 1) return
+  for (let i = 0; i < 14; i++) {
+    const a = i * .449, d = reach * Math.sqrt(k) * (1 + i % 3 * .25)
+    r(x + Math.cos(a) * d, y + Math.sin(a) * d * .75 + k * k * 18, 3, 3, colors[i % colors.length])
+  }
+}
+function effect(art, c, fx, pos, t) {
+  const [kind, id, x, y, seat] = fx, k = age('fx' + id, t), { rect: r, line: l } = art
+  if (kind === 'five') {
+    const v = y - 27
+    burst(art, x, v, k / .8, PARTY, 25)
+    if (k < .3) for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + .2, n = 6 + k * 40
+      l(x + Math.cos(a) * n, v + Math.sin(a) * n, x + Math.cos(a) * (n + 6), v + Math.sin(a) * (n + 6), '#fff6c8', 2)
+    }
+  } else if (kind === 'poke' && pos[seat]) {
+    const [a, b] = pos[seat], n = 9 + k * 24
+    if (k < .35) for (const i of [-1, 0, 1]) l(a + 8 + n * .4, b - 16 + i * 5, a + 12 + n * .7, b - 16 + i * 8, '#fff6c8', 1.5)
+  } else if (kind === 'gift' && pos[seat] && pos[1 - seat] && k < 1.3) {
+    const [a, b] = pos[1 - seat], [u, v] = pos[seat], q = clamp(k / .55, 0, 1)
+    const px = a + (u - a) * q, py = b - 18 + (v - b) * q - Math.sin(q * Math.PI) * 18
+    if (k < .7) { r(px - 5, py - 5, 10, 9, '#3b2a2a'); r(px - 4, py - 4, 8, 7, '#ef8f7b'); r(px - 1, py - 4, 2, 7, '#fff1b8'); r(px - 4, py - 2, 8, 1, '#fff1b8') }
+    else drawHeart(art, u, v - 38 - (k - .7) * 16, 1.3 - k, HEARTS[0], c)
+  } else if (kind === 'race') {
+    burst(art, x, y - 18, k / 1.1, PARTY, 34)
+    burst(art, x, y - 12, (k - .25) / 1.1, PARTY, 26)
+  }
+}
+// Both jump a little for a high five, and a poked trainer starts.
+export function bondHop(s, i, t) {
+  const fx = bondOf(s)?.fx
+  if (!fx || fx[0] !== 'five' && !(fx[0] === 'poke' && fx[4] === i)) return 0
+  const k = age('fx' + fx[1], t) / .34
+  return k < 1 ? Math.sin(k * Math.PI) * (fx[0] === 'five' ? 8 : 5) : 0
+}
+
+// ---- Race ----
+export function raceFlag(art, objects, s, t) {
+  const race = bondOf(s)?.race
+  if (!race) return
+  const [x, y] = race, { rect: r, oval: o } = art
+  objects.push([y, () => {
+    o(x, y, 15, 5, '#ffffff44')
+    o(x, y, 10, 3, '#ffd84d88')
+    r(x - 1, y - 36, 2, 36, '#5b3b2a')
+    r(x - 2, y - 38, 4, 3, '#ffd84d')
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) r(x + 1 + i * 4, y - 35 + j * 4 + Math.sin(t * 6 + i * .8) * 1.4, 4, 4, (i + j) % 2 ? '#26303a' : '#ffffff')
+  }])
+}
+
+// ---- All of it ----
+// Called after the night tint. o: pos (null for somebody elsewhere), names (whether a name is drawn
+// over each head), prompts, lift (pixels up on a mount), view, big (TV), t.
+export function draw(art, c, s, o) {
+  const b = bondOf(s)
+  if (!b) return
+  const { pos, view, t, big } = o
+  if (b.eat) mealFood(art, c, b, t)
+  if (b.fx) effect(art, c, b.fx, pos, t)
+  if (b.race) {
+    const [x, y, wait] = b.race
+    edgeArrow(c, view, x, y - 12, '#ffd84d', tr('终点'), t, big, o.room)
+    const key = 'race' + x + ',' + y, gone = age(key + (wait > 0 ? 'a' : 'b'), t)
+    const n = wait > 0 ? String(Math.ceil(wait)) : gone < .8 ? tr('跑！') : ''
+    if (n) pos.forEach((p, i) => p && shout(c, n, p[0], p[1] - 52 - (o.lift?.[i] || 0), wait > 0 ? Math.ceil(wait) - wait : gone))
+  }
+  const size = big ? 12.5 : 9.5
+  const [p, q] = pos, near = p && q && Math.abs(p[0] - q[0]) < 190 && Math.abs(p[1] - q[1]) < 60
+  pos.forEach((at, i) => {
+    if (!at) return
+    const line = b.say?.[i], text = line ? line[0] : b.choosing?.[i] ? '…' : ''
+    if (!text) return
+    const other = pos[1 - i], side = !near ? 0 : at[0] < other[0] || at[0] === other[0] && i === 0 ? -1 : 1
+    // Close together, a bubble clears the hints of both, which are stacked then (world.js).
+    const beside = other && Math.abs(other[0] - at[0]) < 110 && Math.abs(other[1] - at[1]) < 24, hints = [o.prompts?.[i], beside && o.prompts?.[1 - i]].filter(Boolean).length
+    const up = (hints ? 43 + 17 * hints : o.names?.[i] ? 41 : 34) + (big ? 4 : 0) + (o.lift?.[i] || 0)
+    bubble(c, at[0], at[1] - up, text, side, view, language === 'zh' ? size : size - .5, line ? age('say' + line[1], t) : 1, line?.[2] === 'ask' ? '#fff0bd' : PAPER)
+  })
+}
+function shout(c, text, x, y, k) {
+  c.save()
+  c.translate(x, y)
+  const z = 1 + Math.max(0, .3 - k) * 1.6
+  c.scale(z, z)
+  c.font = '900 20px system-ui'
+  c.textAlign = 'center'
+  c.lineWidth = 5
+  c.lineJoin = 'round'
+  c.strokeStyle = INK
+  c.strokeText(text, 0, 0)
+  c.fillStyle = '#ffe27a'
+  c.fillText(text, 0, 0)
+  c.restore()
+}
+
+// ---- Sound ----
+// Once per effect. On a shared screen only the first seat's page plays it.
+let last = 0, first = true, counted = 0
+export function sounds(s, me, beep, couch) {
+  const b = bondOf(s)
+  if (!b) return
+  const id = b.fx?.[1] || 0
+  if (!first && id && id !== last && !(couch && me)) beep({ five: 'clap', poke: 'jump', race: 'victory' }[b.fx[0]] || 'ui')
+  if (id || first) last = id
+  first = false
+  const n = b.race && b.race[2] > 0 ? Math.ceil(b.race[2]) : 0
+  if (n !== counted && !(couch && me)) {
+    if (n) beep(660, 0.08)
+    else if (b.race) beep('confirm')
+  }
+  counted = n
+}

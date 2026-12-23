@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from transport.resources import FILES, BUNDLE
+from transport.resources import FILES, BUNDLE, require_art
 from transport.build_id import client_build
 from transport.static_data import DATA, INFO
 
@@ -45,5 +45,6 @@ def package(site, ws_url):
 
 
 if __name__ == '__main__':
+    require_art()
     package(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2
             else os.environ.get('PROLOGUE_WS_URL') or 'ws://localhost:8081/ws')

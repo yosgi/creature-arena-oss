@@ -176,6 +176,8 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return self.interact(i, value)
         if action == 'skill':
             return self.use_skill(i, value)
+        if action in ('axis', 'move', 'approach') and self.now < self.back_until[i]:
+            return  # walking back from a refused exit; a held stick must not cut that short
         if action == 'axis':
             # Optional third number: 1 when a touch stick is pushed all the way, which makes this
             # movement a run.

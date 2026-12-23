@@ -72,6 +72,26 @@ class Exits(unittest.TestCase):
         f.exit_used[0] = TOWN
         self.assertIsNone(f.stepped_out(0, TOWN, center(door['x'], door['y']-1)))
 
+    def test_pushing_on_never_slips_past_a_refused_exit(self):
+        """With the friend far away the exit turns a trainer back, however long they push."""
+        f = game()
+        door = next(g for g in GATES[RANCH] if g['to'] == LAKE)
+        put(f, 0, RANCH, door['x']-5, door['y'])
+        put(f, 1, RANCH, door['x']-20, door['y'])
+        run(f, .1)
+        furthest = back = 0
+        for _ in range(160):
+            f.act(0, 'axis', [1, 0])  # as a held stick arrives, again and again
+            run(f, .05)
+            x = f.players[0]['pos'][0]
+            back, furthest = max(back, furthest-x), max(furthest, x)
+        self.assertEqual(RANCH, f.players[0]['region'])
+        self.assertLess(furthest, center(door['x'], door['y'])[0])
+        self.assertGreater(back, 12, 'really walks back')
+        put(f, 1, RANCH, door['x']-6, door['y'])
+        run(f, 3, axis=(1, 0))
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+
     def test_every_exit_leads_there_and_back(self):
         """Landing on the far side never bounces, and one step away the way back is armed."""
         f = game()

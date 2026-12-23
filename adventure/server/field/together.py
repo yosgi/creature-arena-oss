@@ -112,10 +112,12 @@ class Together:
             self.players[i].pop('ride')
 
     def turn_back(self, i):
-        """After a refused exit the trainer walks back to where they came from."""
+        """After a refused exit the trainer walks back to where they came from. The exit stays armed:
+        whoever keeps pushing is turned back again instead of slipping past it.
+        """
         start = self.exit_from[i]
         self.stop(i)
-        self.exit_used[i] = None
+        self.exit_used[i] = self.players[i]['region']
         if start and not self.players[i].get('ride'):
             self.paths[i] = [list(start)]
             self.back_until[i] = self.now+BACK_TIME

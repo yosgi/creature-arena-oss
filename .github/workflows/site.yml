@@ -43,6 +43,8 @@ jobs:
           godot --headless --path . --import
           mkdir -p build/site/game
           godot --headless --path . --export-release "Web (Cloudflare Pages)" build/site/game/index.html
+      - name: Test the website before it is published
+        run: python3 -m unittest discover -s site/tests
       - run: python3 site/build.py --game build/site/game
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa  # v3
         with:

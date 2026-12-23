@@ -65,7 +65,7 @@ header.wallet strong::before {
 #fieldSheet .areaTime { font-size:15px; margin:14px 0 9px }
 #bagTime { color:#f9d689 }
 #inventory ~ #exits button { border-radius:8px; font-size:13px }
-#inventory ~ #exits { grid-template-columns:repeat(3,1fr); gap:7px }
+#inventory ~ #exits { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:7px }
 #inventory ~ #camp button { font-size:14px; padding:5px 12px }
 #inventory ~ #invitation { font-size:12px; margin-top:8px }
 #fieldSheet:has(#shop,#inventory) #closeSheet { margin-top:10px; width:100%; border-radius:8px }
@@ -238,3 +238,42 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #releaseAsk .askGain li em { font-style:normal; color:#a8ffc8; font-size:12px }
 #releaseAsk .askWarn { color:#ffb38a; font-weight:700 }
 #releaseAsk .askWait { color:#9fbcb8 }
+
+/* What the two trainers can do together (field/mate.js): a small panel in the player's own half. */
+.actIcon[data-icon=mate]::before { content:"♥" }
+.catchControls .actionGrid #mateButton[data-slot=chip].asked { background:#ffe79b; color:#3a2414; border-color:#fff3c4 }
+#mateBox { width:min(92vw,430px); max-height:92dvh; margin:auto; padding:16px; text-align:center; overflow:auto; color:#fff1ce }
+body[data-half] #mateBox { width:min(44vw,430px) }
+#mateBox::backdrop { background:#11212755 }
+body[data-half] #mateBox::backdrop { background:transparent }
+#mateBox h3 { margin:0 0 12px; font-size:20px; display:flex; justify-content:center; align-items:center; gap:8px }
+#mateBox > [data-back] { position:relative; display:block; margin:12px auto 0; min-width:120px }
+#mateBox .mateGrid { display:grid; grid-template-columns:repeat(6,1fr); gap:9px }
+#mateBox .mateGrid > * { grid-column:span 2 }
+#mateBox .mateGrid > :nth-child(4) { grid-column:2/span 2 }
+#mateBox .mateGrid button { position:relative; display:grid; justify-items:center; align-content:center; gap:3px; min-height:84px; padding:8px 4px; font-size:16px; line-height:1.2 }
+#mateBox .mateGrid svg { width:40px; height:40px }
+#mateBox .mateGrid small { font-size:12px; color:#ffd9a0 }
+#mateBox .mateGrid [data-none] { opacity:.72 }
+#mateBox .mateItems { display:grid; gap:7px }
+#mateBox .mateItems button { position:relative; display:flex; align-items:center; gap:10px; min-height:46px; padding:5px 12px; font-size:16px; text-align:left }
+#mateBox .itemIcon { width:26px; height:26px; flex:none }
+#mateBox .mateItems span { flex:1 }
+#mateBox .mateItems b { color:#ffdc83; font-variant-numeric:tabular-nums }
+#mateBox .mateItems small { font-size:12px }
+#mateBox .mateCount { display:flex; justify-content:center; align-items:center; gap:8px }
+#mateBox .mateCount button { position:relative; min-width:50px; padding:6px 4px; font-size:18px }
+#mateBox .mateCount strong { min-width:72px; font-size:28px; font-variant-numeric:tabular-nums }
+#mateBox .mateLeft { margin:8px 0 12px; font-size:14px; color:#c9e1ca }
+#mateBox #giveNow { position:relative; min-width:180px; min-height:50px; font-size:18px }
+html.tv #mateBox { font-size:20px; width:min(64vw,620px) }
+html.tv body[data-half] #mateBox { width:min(45vw,620px) }
+html.tv #mateBox :is(.mateGrid button,.mateItems button,[data-back],#giveNow) { font-size:22px }
+html.tv #mateBox :is(small,.mateLeft) { font-size:17px }
+@media (max-height:420px) {
+  #mateBox { padding:9px }
+  #mateBox h3 { font-size:17px; margin-bottom:6px }
+  #mateBox .mateGrid { grid-template-columns:repeat(5,1fr) }
+  #mateBox .mateGrid > *, #mateBox .mateGrid > :nth-child(4) { grid-column:auto }
+  #mateBox .mateGrid button { min-height:66px; font-size:14px }
+}

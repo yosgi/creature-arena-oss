@@ -4,6 +4,7 @@ import { createAudio, musicPlayer } from './audio.js'
 import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup, pairWarmup } from './warmup.js'
+import { createCouchCamera } from './photo/couch_camera.js'
 
 // TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
 // window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
@@ -85,7 +86,7 @@ const sound = coreMode ? (() => {
   return {
     gesture,
     play(seat, cue, o = {}, vol = { master: 1, sfx: 1 }) {
-      return audio.play(cue, { ...o, channel: seat, pan: seat === 2 ? .65 : -.65,
+      return audio.play(cue, { ...o, channel: seat, pan: o.pan ?? (seat === 2 ? .65 : -.65),
         volume: (o.volume ?? 1) * vol.master * vol.sfx, duck: seat === 2 ? false : o.duck })
     },
     music(m, vol) {
@@ -326,9 +327,13 @@ function readKeys(map) {
   for (const k of [...Object.keys(BUTTONS), 'left', 'right']) out.held[k] = keyDown(map[k])
   return out
 }
+// One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
+// keyboard (P is 2P's ball key).
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)
+  if (p.press.back) camera.take()
   p.press.back = false
   return p
 }
@@ -600,7 +605,9 @@ function step(now) {
   const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
     !f1.apart && !f2.apart && !f1.indoor && !f2.indoor && one.code === two.code)
   const shared = sharedLayout(a,b,one,two,now)
-  const layout = shared ? 'shared-battle' : merged ? 'merged' : 'fixed'
+  // Before a save is chosen there is nothing to show twice: one picture, and a line for 2P.
+  const title = !!(one && two && !one.joined && !two.joined && !one.online && !two.online && !two.refused)
+  const layout = shared ? 'shared-battle' : merged ? 'merged' : title ? 'title' : 'fixed'
   if (document.body.className !== layout) document.body.className = layout
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&

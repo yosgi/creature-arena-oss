@@ -43,6 +43,7 @@ export function standOff(open,a,b) {
   return best===Infinity ? 0 : Math.max(0,best-12)
 }
 export function reachableWild(m,x,y) {
+  if(!m) return false
   // Creatures in the water are within reach only while riding on it, from a little further since
   // mounts are large.
   if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
@@ -130,7 +131,7 @@ export function promptNear(x,y) {
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
     {home:s.home,live:livingSpot(s),difficulty:s.difficulty,battleKind:s.kind,...(s.label?actions.spotPrompt(s.label):{}),...(s.verb?{verb:s.verb}:{}),...s.offer})
   const post=!indoor && index.signs?.[region]
-  if(post) offer(post[1],post[2],{sign:region},'sign',tr('快速旅行石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
+  if(post) offer(post[1],post[2],{sign:region},'sign',tr('石碑'),true,near,{verb:state.scene.signs?.includes(region)?tr('快速旅行'):tr('解锁')})
   for(const [n,name,,a,b] of state.scene.people) offer(a,b,{talk:n},'talk',name,true,near,{live:true})
   if(state.scene.keeper) offer(state.scene.keeper[3],state.scene.keeper[4],'counter','talk',state.scene.keeper[0],true,near,{live:true,verb:tr('买东西')})
   for(const [a,b,id,kind,detail,talk,limit,verb] of gyms.offers(state.scene,[x,y])) offer(a,b,id,kind,detail,talk,limit,{verb})

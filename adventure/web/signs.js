@@ -281,7 +281,7 @@ export function regionMap(container,{index,region,unlocked,visited,revealed,link
     const label=document.createElement('strong')
     label.textContent=p.name
     const status=document.createElement('small')
-    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('可前往'):tr('未解锁')
+    status.textContent=here?tr('◆ 当前位置'):open?tr('石碑已解锁'):explored.has(p.z)?tr('已探索'):revealed?tr('石碑没点亮'):tr('未解锁')
     tile.append(icon,label,status)
     board.append(tile)
   }

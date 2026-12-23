@@ -15,6 +15,8 @@
       body.fixed #p1 { left:0; width:50% }
       body.fixed #p2 { left:50%; width:50% }
       body.fixed::after { content:""; position:fixed; inset:0 auto 0 50%; width:4px; transform:translateX(-50%); z-index:8; pointer-events:none; background:#dfd2a1; box-shadow:0 0 0 1px #10272c,0 0 8px #142b35 }
+      body.title #p1 { left:0; width:100% }
+      body.title #p2 { left:0; width:100%; visibility:hidden }
       body.merged #p1, body.merged #p2 { left:0; width:100% }
       body.merged #p2 { pointer-events:none; z-index:2 }
       body.shared-battle { --arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878)); --seatWidth: calc((100vw - var(--arenaWidth)) / 2); background: #132b33 }
@@ -26,6 +28,8 @@
       iframe.arena { left:-200vw; width:720px; height:1280px; z-index:3; visibility:hidden; pointer-events:none }
       #sharedSlot { position:fixed; left:50%; top:8px; transform:translateX(-50%); width:var(--arenaWidth); aspect-ratio:720/878; max-height:calc(100dvh - 16px); visibility:hidden; pointer-events:none }
       #sharedBattleHeader { position:fixed; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; background:#122b41; color:#fff2d1; border:1px solid #57717a; border-radius:12px; padding:5px 10px; z-index:5; white-space:nowrap }
+      /* With hands on both sides it sits under 1P's bar: at the top of the arena it covered whoever fought there. */
+      @media (min-aspect-ratio:3/2) { #sharedBattleHeader { top:76px; left:10px; transform:none } }
       #sharedBattleHeader button { border:1px solid #7a938f; border-radius:8px; background:#254752; color:#fff2d1; padding:5px 11px; font:inherit; cursor:pointer }
       /* Shared dialogue (talk.js): across both sides at the bottom centre, above the two seat
          pages. */
@@ -93,6 +97,7 @@
       [hidden] { display:none !important }
     </style>
     <link rel="stylesheet" href="./speakers.css" />
+    <link rel="stylesheet" href="./css/photo.css" />
     <link rel="stylesheet" href="./tv.css" />
   </head>
   <body class="fixed">

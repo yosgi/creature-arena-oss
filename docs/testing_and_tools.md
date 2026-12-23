@@ -1,7 +1,7 @@
 # Testing and tools
 
 Run all commands from the repository root. The [README](../README.md#developing) explains how to install
-Godot, the art package and the Python modules.
+Godot, the Python modules and the optional art package.
 
 ## Tests
 
@@ -33,8 +33,8 @@ Server suites use fixed ports. Never run two of them at once.
 | `tests/support/`, `tests/demos/` | Helpers, and scenes for looking at |
 | `adventure/tests/` | The story adventure. The `*_smoke.cjs` files play it in a real browser |
 
-`.github/workflows/test.yml` runs the suites for every pull request. Tests that need the art package are
-skipped unless the repository variable `ART_REPO_URL` is set.
+`.github/workflows/test.yml` runs the suites for every pull request. Godot tests that need the art
+package are skipped unless the repository variable `ART_REPO_URL` is set. The story tests need no art.
 
 ## Balance
 

@@ -40,7 +40,7 @@
   "play.offline": "There is no online version yet. For now, download the code and run it on your own computer.",
   "play.self": "Run it on your computer",
   "play.self.text": "Install Godot 4.7.2 with its web export templates and Python 3.11 first, then follow these steps.",
-  "play.self.art": "The Pokémon sprites are not in the repository and need a separate art package. Without it the auto-battler shows placeholder figures and the story adventure does not start.",
+  "play.self.art": "The Pokémon sprites are not in the repository and need a separate art package. Both parts run without it, with simple stand-ins for most creatures.",
   "play.self.first": "The first time",
   "play.self.battle": "Auto-battler",
   "play.self.adventure": "Story adventure",

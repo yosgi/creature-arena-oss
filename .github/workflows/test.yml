@@ -103,47 +103,42 @@ jobs:
     name: Story adventure tests
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      ART_REPO_URL: ${{ vars.ART_REPO_URL }}
     steps:
-      - name: Skip without the art package
-        if: env.ART_REPO_URL == ''
-        run: echo "::notice title=Story tests skipped::They need the optional art package. Set the repository variable ART_REPO_URL to run them."
-
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          # Without the art package nothing is installed, and there would be nothing to cache.
-          cache: ${{ env.ART_REPO_URL != '' && 'pip' || '' }}
+          cache: pip
           cache-dependency-path: adventure/requirements.txt
 
-      # Needs no art, so translators get an answer on every pull request.
+      # First, so translators get a quick answer.
       - name: Check the translation catalogues
         run: python3 adventure/tools/translations.py check
 
       - uses: actions/setup-node@v4
-        if: env.ART_REPO_URL != ''
         with:
           node-version: '22'
 
       - uses: actions/cache@v4
-        if: env.ART_REPO_URL != ''
         with:
           path: ~/.cache/creature-arena-godot
           key: godot-editor-4.7.2-stable
 
       # Some story tests start the Godot battle core.
-      - name: Install Godot, Python packages and art
-        if: env.ART_REPO_URL != ''
+      - name: Install Godot and Python packages
         run: |
           bash tools/ci/install_godot_linux.sh --editor-only
           python3 -m pip install -r adventure/requirements.txt
-          python3 tools/install_art.py "$ART_REPO_URL"
+
+      # Without it the creatures are stand-ins, which is enough for all story tests.
+      - name: Install optional art package
+        if: vars.ART_REPO_URL != ''
+        env:
+          ART_REPO_URL: ${{ vars.ART_REPO_URL }}
+        run: python3 tools/install_art.py "$ART_REPO_URL"
 
       - name: Run story tests
-        if: env.ART_REPO_URL != ''
         run: |
           godot --headless --path . --import
           tools/ci/test_adventure.sh

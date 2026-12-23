@@ -4,7 +4,7 @@
 {% block head %}<script type="module" src="{{ file('static/people.js') }}"></script>{% endblock %}
 {% block content %}
 <section class="hero low">
-  <img class="pixel" src="{{ file('static/places/' ~ episode.id ~ '.webp') }}" width="844" height="474" alt="">
+  <img class="pixel" src="{{ place(episode.id) }}" width="844" height="474" alt="">
   <div class="hero-text">
     <p class="where">{{ ui('story.episode', n=episode.number) }} · {{ episode.place }}</p>
     <h1>{{ episode.title }}</h1>

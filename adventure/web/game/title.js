@@ -7,6 +7,7 @@ import { toast, btn, on, retirePanel, openPanel } from './panels.js'
 import { discoveries, journal } from './companions.js'
 import { connect } from './connection.js'
 import { languageRow, fillLanguages } from './language_choice.js'
+import { openAlbum } from './album.js'
 
 // A public page must never learn the host's private address automatically.
 // Guests can navigate to a private address supplied by the person hosting.
@@ -60,14 +61,15 @@ export function home() {
     '<button id="' + id + '" class="mode ' + cls + '"><b>' + name + '</b><small>' + note + '</small></button>'
   ui.innerHTML = '<div class="home">' + (couchSeat
     ? '<h3>' + tr('同屏双人') + '</h3>' + (prior ? btn('resume', tr('继续冒险') + ' · ' + prior, 'gold') : '') +
-      btn('explore', tr('开始新冒险'), prior ? '' : 'gold') + saves + btn('modes', tr('返回选模式'), 'lite')
+      btn('explore', tr('开始新冒险'), prior ? '' : 'gold') + saves + btn('openAlbum', tr('相册'), 'lite') + btn('modes', tr('返回选模式'), 'lite')
     : '<h3>' + tr('潮汐镇') + '</h3>' + (prior ? pick('resume', tr('继续冒险'), saveLabel(prior, rawGet), 'gold') : '') +
       pick('modeSolo', tr('单人冒险'), tr('AI 同伴陪你一起'), prior ? '' : 'gold') + (canCouch() ? pick('modeCouch', tr('同屏双人'), tr('一台电脑两个人')) : '') +
       pick('modeFriends', tr('好友联机'), tr('各用各的设备')) + '<div class="row">' + saves +
-      btn('journal', tr('伙伴册　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + '</div>') +
-    languageRow() + '</div>'
+      btn('journal', tr('伙伴册　{seen} / {all}', { seen: discoveries.size, all: partners.length }), 'lite') + btn('openAlbum', tr('相册'), 'lite') + '</div>') +
+    languageRow() + '</div>' + (couchSeat ? '<p class="couchNote"><b>2P</b>' + tr('会自动加入 · 第二个手柄按任意键就能接管') + '</p>' : '')
   fillLanguages(ui)
   on('journal', () => journal())
+  on('openAlbum', () => openAlbum())
   on('archives',()=>{
     const dlg=openPanel('<h3>' + tr('冒险存档') + '</h3>' + archive.map(k=>btn('save'+k,saveLabel(k,rawGet))).join(''))
     for(const k of archive)on('save'+k,()=>{dlg.close();retirePanel(dlg);resume(k)})

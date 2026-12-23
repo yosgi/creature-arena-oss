@@ -4,11 +4,12 @@ from collections import Counter
 from urllib.parse import urlsplit
 
 from aiohttp import web, WSMsgType
-from transport import lan
+from transport import lan, photos
 from transport.direct import DirectHost
 from rooms.room import join, leave, loop, refuse
+from rooms.saves import directory
 from battle import bridge
-from transport.resources import FILES
+from transport.resources import FILES, art_notice
 from transport.static_data import DATA, INFO
 from transport.build_id import server_build
 
@@ -77,6 +78,8 @@ async def static(request):
             info['lanOrigin'] = request.app['lan'].origin
         if request.app['direct'] and request.app['direct'].enabled:
             info['direct'] = True
+        if photos.is_local(request):
+            info['photos'] = 'folder' if photos.can_open() else 'files'
         return web.json_response(info, headers={"Cache-Control": "no-store"})
     if request.path not in FILES:
         raise web.HTTPNotFound()
@@ -108,20 +111,22 @@ def make_app(network=None, *, direct=False):
     instance.router.add_get('/room', socket)
     if network:
         instance.router.add_get('/invite/{code}.png', lan.invitation)
+    photos.add_album(instance, directory().parent/'photos')
     instance.router.add_get('/{name:.*}', static)
     return instance
 
 
 app = make_app(direct=True)
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='潮汐镇 · 自由探索')
+    parser = argparse.ArgumentParser(description='Server of the story adventure')
     parser.add_argument('--lan', nargs='?', const='auto', metavar='IP',
-                        help='开启局域网模式，可指定本机私有 IPv4 地址')
-    parser.add_argument('--port', type=int, help='本机默认 8867，局域网默认 8870')
+                        help='play with devices in the same network; optionally the private IPv4 '
+                             'address of this computer')
+    parser.add_argument('--port', type=int, help='default: 8867, or 8870 with --lan')
     args = parser.parse_args()
     port = args.port if args.port is not None else (lan.DEFAULT_PORT if args.lan else 8867)
     if not 1024 <= port <= 65535:
-        parser.error('端口范围为 1024 至 65535')
+        parser.error('the port must be between 1024 and 65535')
     host = '127.0.0.1'
     if args.lan:
         try:
@@ -130,5 +135,7 @@ if __name__ == '__main__':
             parser.error(str(exc))
         host = network.hosts
         app = make_app(network)
-        print(f'同一 Wi-Fi 下的设备可打开 {network.origin}/ ，按 Ctrl+C 停止局域网服务。')
+        print(f'Devices in the same Wi-Fi can open {network.origin}/ . Press Ctrl+C to stop.')
+    if notice := art_notice():
+        print(notice)
     web.run_app(app, host=host, port=port, access_log=None, handle_signals=True)

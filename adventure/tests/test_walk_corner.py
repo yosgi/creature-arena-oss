@@ -136,7 +136,7 @@ class TerrainWatchdog(unittest.TestCase):
         text = (Path(__file__).parents[1]/'web/world/terrain_chunks.js').read_text().replace('export ', '')
         parts = [re.search(p, text, re.S).group(0) for p in (r"function quitBakery.*?\n}\n", r"function askChunk.*?\n}\n", r"let frameAt=0\nfunction wakeBakery.*?\n}\n")]
         js = """let clock=0;const performance={now:()=>clock};console.warn=()=>{}
-const side=8,look=()=>({}),posted=[],detail={forget(){}};let bakeId=0,baker={postMessage:m=>posted.push(m),terminate(){}}
+const side=8,recipe=()=>({}),posted=[],detail={forget(){}};let bakeId=0,baker={postMessage:m=>posted.push(m),terminate(){}}
 const R={z:1,map:{rows:[]},asked:new Map()},regions=new Map([[1,R]])
 """ + ''.join(parts) + body
         out = subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True)

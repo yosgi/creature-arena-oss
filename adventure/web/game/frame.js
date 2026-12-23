@@ -4,7 +4,7 @@ import * as art from '../art.js'
 import { couchSeat } from './page.js'
 import { state, me } from './session.js'
 import { hosted, updateHosted } from './host_view.js'
-import { fieldWorld, engine } from './arena.js'
+import { fieldWorld, pictured, engine } from './arena.js'
 import { pollPad } from './controller.js'
 import { animatePreview } from './lobby.js'
 
@@ -20,7 +20,7 @@ export function draw(now = 0) {
   updateHosted(!!couchSeat && fieldWorld())
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
-    if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(state, me)
+    if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(pictured(), me)
     // fx gets the time spent drawing, not the interval between frames: at 60 Hz the interval is
     // 16.7 ms anyway, and a single stall (baking, GC) must not lower the quality for the whole
     // session. It drops when frames stay above 20 ms and rises again below 9 ms.
