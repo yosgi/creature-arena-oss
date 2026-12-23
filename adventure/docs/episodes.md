@@ -100,6 +100,11 @@ Useful methods: `notice(i, text)` shows a short line, `record(i, text)` writes t
 place, `request(i, key, together)` starts the battle of a place, `add_mon(i, member)` gives a
 partner. Set `field.want_save = True` after something the player must not lose.
 
+Write texts in Chinese where you use them. A text with a name or number in it is written
+`say('{name}听到了动静！', name=FORMS[key])` with `from i18n import say`. Afterwards run
+`python3 adventure/tools/translations.py sync` and commit the files it changes. Writing a story in
+English and everything about translation: [translating.md](translating.md).
+
 A flag needs no save code. Flags and keys end up in save files, so never rename one that was
 released.
 
