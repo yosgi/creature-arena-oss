@@ -126,7 +126,7 @@ class Wiring(unittest.TestCase):
     def test_only_one_table(self):
         # The table from names to looks exists only in speakers.js; a second copy would get out of
         # step.
-        self.assertIsNone(re.search(r'residentLook', (WEB/'field.js').read_text()))
+        self.assertIsNone(re.search(r'residentLook', ''.join(p.read_text() for p in [WEB/'field.js', *(WEB/'field').glob('*.js')])))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,27 @@
+// Where the partner arrow may appear: the page area without the controls on it.
+import { $ } from './context.js'
+
+// The area for the partner arrow and the HUD parts it avoids: stick, action buttons, minimap, top
+// bar. Measured from the DOM, so desktop, phone, TV and half screens need no layout of their own;
+// measuring forces a reflow, hence every 250 ms at most. The area is that of #ui: the window, or
+// this player's half when merged. In CSS pixels, converted to world coordinates when drawn.
+let hudEdges=null, hudEdgesAt=-1e9
+function hudLayout() {
+  const at=performance.now()
+  if(at-hudEdgesAt<250 && hudEdges) return hudEdges
+  hudEdgesAt=at
+  const box=r=>[r.left,r.top,r.right,r.bottom]
+  const area=$('ui')?.getBoundingClientRect()
+  const avoid=[]
+  for(const el of document.querySelectorAll('#ui button, #ui .stick, #wildFocus, #requestBar, #nav button')){
+    if(el.closest('dialog') || el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility==='hidden') continue
+    const r=el.getBoundingClientRect()
+    if(r.width && r.height) avoid.push(box(r))
+  }
+  return hudEdges={safe:area?.width && area?.height?box(area):[0,0,innerWidth,innerHeight],avoid}
+}
+export function edgeRoom(view) {
+  const {safe,avoid}=hudLayout(), k=view.w/innerWidth
+  const world=([l,t,r,b])=>[view.x+l*k,view.y+t*k,view.x+r*k,view.y+b*k]
+  return {safe:world(safe),avoid:avoid.map(world)}
+}

@@ -1,0 +1,68 @@
+// The card that celebrates a new creature.
+import { map, art, ids } from '../world.js'
+import * as pad from '../pad.js'
+import { $, portrait, beep } from './context.js'
+
+let rewardTimer=0, rewardAt=0
+const REWARD_HOLD=700
+// force is false for the confirm key: right after the card appears that is likely a repeated throw,
+// so it stays open and shows what was caught.
+export function dismissReward(force=true) {
+  const box=$('catchReward')
+  if(!box?.classList.contains('show')) return false
+  if(!force && performance.now()-rewardAt<REWARD_HOLD) return true
+  clearTimeout(rewardTimer)
+  box.classList.remove('show')
+  return true
+}
+// Reward card for a new creature. First catch, new species, shiny and rare ones are celebrated
+// more. A tap or a few seconds close it, and it blocks nothing. Throws (events), invitations and
+// gifts (gain) all come here.
+const RARITY_LABELS={normal:'普通伙伴',rare:'稀有伙伴','very-rare':'非常稀有伙伴',legendary:'传说伙伴',mythical:'梦幻伙伴'}
+export function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
+  let box=document.getElementById('catchReward')
+  if(!box){
+    box=document.createElement('div')
+    box.id='catchReward'
+    box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
+      '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad"></small></div>'
+    // Only the card itself takes taps; stick and buttons around it keep working.
+    box.querySelector('.cr-card').onclick=dismissReward
+    document.body.appendChild(box)
+  }
+  box.querySelector('.cr-gamepad').textContent=pad.keyName('A')+' 继续'
+  const tier=Object.hasOwn(RARITY_LABELS,rarity)?rarity:rare?'very-rare':'normal'
+  const first=count===2, big=first||fresh||shiny||tier!=='normal'
+  const name=map.forms?.[key]||map.names[key]
+  box.classList.toggle('big',!!big)
+  box.classList.toggle('boxed',!!boxed)
+  box.dataset.rarity=tier
+  box.classList.toggle('rare',tier!=='normal'||!!shiny)
+  box.querySelector('.cr-kicker').textContent=RARITY_LABELS[tier]
+  box.querySelector('h2').textContent=(source&&source!=='throw'?'得到了 ':'收服了 ')+name+'！'
+  box.querySelector('.cr-line').textContent='Lv.'+(level||'?')+' · '+(boxed?'队伍已满 · 已自动送入电脑箱':'加入了队伍')
+  box.querySelector('.cr-tags').textContent=[shiny?'✦ 闪光伙伴 ✦':'',first?'你的第一只伙伴！':'',fresh?'伙伴册 +1':'',coins?'金币 +'+coins:''].filter(Boolean).join('　')
+  const cv=box.querySelector('canvas')
+  const id=ids[key]??'wild_'+key
+  // A newly encountered species may still be loading. Never retain the last
+  // reward's creature or let an earlier image overwrite this one.
+  box.dataset.partner=key
+  cv.getContext('2d').clearRect(0,0,cv.width,cv.height)
+  delete box.dataset.portraitReady
+  const drawPortrait=()=>{
+    if(box.dataset.partner!==key||!art.imgs[id+'Idle'])return
+    portrait(cv,id,true)
+    box.dataset.portraitReady='true'
+  }
+  if(art.imgs[id+'Idle']) drawPortrait()
+  else art.loadWild([key]).then(drawPortrait).catch(()=>{})
+  cv.classList.toggle('shiny',!!shiny)
+  box.classList.remove('show')
+  void box.offsetWidth
+  box.classList.add('show')
+  if(big){ beep('evolveFanfare',0,.2); navigator.vibrate?.([80,40,80,40,160]) }
+  else if(source) beep('caught')
+  clearTimeout(rewardTimer)
+  rewardAt=performance.now()
+  rewardTimer=setTimeout(dismissReward,tier==='legendary'||tier==='mythical'?7000:big?5600:3200)
+}

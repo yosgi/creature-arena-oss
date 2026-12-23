@@ -110,7 +110,7 @@ class Wiring(unittest.TestCase):
     def test_hidden_boxes_stay_reachable_for_the_pad(self):
         # pad.js skips buttons with visibility:hidden or pointer-events:none, so the box can only
         # be hidden by transparency.
-        rule = next(l for l in (WEB/'style.css').read_text().splitlines() if l.startswith('body[data-talk=shared]'))
+        rule = next(l for l in (WEB/'css/scenes.css').read_text().splitlines() if l.startswith('body[data-talk=shared]'))
         self.assertIn('opacity:0', rule)
         self.assertNotIn('visibility', rule)
         self.assertNotIn('pointer-events', rule)
@@ -118,7 +118,7 @@ class Wiring(unittest.TestCase):
     def test_story_confirm_ignores_the_closed_card(self):
         # A closed resident card still holds an element with the id storyNext. Searching the
         # document would find that one, and story choices could no longer be confirmed.
-        for name in ('game.js', 'field.js'):
+        for name in [p.relative_to(WEB) for d in ('game', 'field') for p in [WEB/(d + '.js'), *(WEB/d).glob('*.js')]]:
             self.assertNotIn("$('storyNext')", (WEB/name).read_text())
 
     def test_arena_avoids_the_index_rewrite(self):

@@ -276,10 +276,10 @@ class NoGoalArrow(unittest.TestCase):
     """
 
     def test_field_draws_no_edge_arrow_to_the_goal(self):
-        src = (Path(__file__).resolve().parents[1] / 'web/field.js').read_text(encoding='utf-8')
+        src = ''.join(p.read_text(encoding='utf-8') for p in (Path(__file__).resolve().parents[1] / 'web').glob('field*/*.js'))
         # The picture with the arrow to the friend is in world.js. Check both files: there is one
         # arrow, and it only points at the friend.
-        world = (Path(__file__).resolve().parents[1] / 'web/world.js').read_text(encoding='utf-8')
+        world = ''.join(p.read_text(encoding='utf-8') for p in [Path(__file__).resolve().parents[1] / 'web/world.js', *(Path(__file__).resolve().parents[1] / 'web/world').glob('*.js')])
         calls = [line for line in (src + world).splitlines() if 'edgeArrow(' in line and 'import' not in line]
         self.assertEqual(1, len(calls), calls)
         self.assertIn('队友', calls[0])
