@@ -2,15 +2,23 @@ extends RefCounted
 
 # One invite room: 1v1, 2v2 PvP, or coop_pve, where two humans each fight an AI opponent.
 # Owns the state machine, seats and teams, session credentials and resume tickets, seq / ack idempotency, rate limits, pausing and
-# reconnecting, draining and the battles. For co-op also difficulty, teams, the drawn opponents and claimable results.
+# reconnecting, draining and the battles. Co-op rules live in coop_match.gd and coop_lanes.gd, which act on this room's state.
 # States: waiting_for_guest (a seat is free) -> both_joined (all seats taken; co-op: planning) -> countdown -> playing ->
 # finished. See docs/net_protocol.md and docs/progression_2v2_contract.md.
 # Every `now` is the server's monotonic clock in seconds and can be injected.
 
+const Seat := preload("res://server/room_seat.gd")
 const Secure := preload("res://server/secure.gd")
 const BattleRunner := preload("res://server/battle_runner.gd")
 const WsSchema := preload("res://server/ws_schema.gd")
 const CoopLane := preload("res://scripts/battle/coop_lane.gd")
+const CoopLanes := preload("res://server/coop_lanes.gd")
+const CoopMatch := preload("res://server/coop_match.gd")
+
+const LANE_CAP := CoopLanes.LANE_CAP
+const LANE_SLACK_TICKS := CoopLanes.LANE_SLACK_TICKS
+const LANE_MAX_LAG := CoopLanes.LANE_MAX_LAG
+const LANE_MAX_STEPS := CoopLanes.LANE_MAX_STEPS
 
 const ACK_CACHE_SIZE := 64
 # Disconnect when a window holds more than max_messages_per_second x this factor.
@@ -36,114 +44,11 @@ const SEAT_LAYOUT := {
 		{"seat": "s1", "side": "a2", "team": "A"},
 	],
 }
-# AI pseudo-seats of coop_pve, shown in RoomState.seats with bot: true; the key is the side.
-const BOT_SIDES: Array[String] = ["b1", "b2"]
 const PRE_GAME_STATES: Array[String] = ["waiting_for_guest", "both_joined", "planning", "ready", "countdown"]
 # WebSocket close codes.
 const CLOSE_NORMAL := 1000
 const CLOSE_POLICY := 1008
 const CLOSE_REPLACED := 4000
-# Local co-op lanes (docs/coop_local_lanes.md): with LANE_CAP in hello.caps, a client runs its own duel and the server replays the
-# inputs up to the reported tick and compares hashes. A mismatch, too much lag or a reconnect returns the lane to server
-# snapshots (lane_mode server).
-const LANE_CAP := "coop_local_v1"
-const LANE_SLACK_TICKS := 15  # ticks the client may be ahead of the lane's server clock (one-way delay of the start message)
-const LANE_MAX_LAG := 4.0  # seconds behind the server clock before falling back (frozen, in the background or too slow)
-const LANE_MAX_STEPS := 30  # ticks replayed per lane and server frame, so catching up cannot stall the process
-const LANE_MAX_INPUTS := 32  # received plays that have not reached their tick yet
-const LANE_MAX_AHEAD := 600  # ticks a play may lie ahead of the lane's confirmed progress
-const LANE_MAX_HASHES := 8
-const SUPPORT_LEAD_TICKS := 30  # ticks after the confirmed progress / server clock at which support takes effect, leaving time to forward it
-const SUPPORT_MAX_QUEUED := 8
-
-
-# Local lane state of a human's own duel (coop_pve only).
-class LaneSync:
-	extends RefCounted
-	var local := false
-	var spec: Dictionary = {}
-	var confirmed := -1  # last tick reported by the client; -1 = none yet, and the lane does not advance
-	var clock := 0.0  # server time this lane has run, without the intro and pauses
-	var inputs: Dictionary = {}   # tick -> Array[{seq, card_id, target}]
-	var input_count := 0
-	var hashes: Dictionary = {}  # tick -> client hash for ticks the replay has not reached
-	var queued_seqs: Dictionary = {}  # queued plays without an ack; a resend of the same seq is ignored
-	var supports: Dictionary = {}  # tick -> Array[{kind, unit_id}]: support, applied before plays of the same tick
-	var support_count := 0
-	var checked_through := -1  # highest tick reached and compared
-	var client_over_tick := -1
-
-
-class Seat:
-	extends RefCounted
-	var name: String = ""
-	var side: String = ""
-	var team: String = ""
-	var is_host: bool = false
-	var joined: bool = false
-	var connected: bool = false
-	var is_ready: bool = false
-	var pauses_used: int = 0
-	var rematch: bool = false
-	var token_digest: PackedByteArray = PackedByteArray()
-	var ticket_digest: PackedByteArray = PackedByteArray()
-	var ticket_anchor: float = 0.0  # start of the ticket's lifetime: issue or last use, moved to the moment of disconnecting
-	var conn = null
-	var last_seq: int = 0
-	var acks: Dictionary = {}  # seq -> ack message
-	var ack_order: Array[int] = []
-	var rate_window_start: float = -1.0
-	var rate_count: int = 0
-	var rate_notified: bool = false
-	var joined_at: float = 0.0  # when the seat was taken
-	var ever_connected: bool = false  # whether a WebSocket has connected since the seat was taken
-	var offline_since: float = 0.0  # start of the latest offline period (= joined_at when the seat is taken)
-	var grace_deadline: float = -1.0  # end of the grace period after a disconnect in battle; -1 = none
-	var no_pause: bool = false  # offline because /resume replaced the connection: no pause and no pauses_used, but the grace period runs
-	var roster: Array = []  # this seat's 3 validated family ids; may be empty for older PvP clients
-	var caps: Array = []  # capabilities in hello.caps that the server knows, updated on every attach
-	var last_team_ping_at: float = -100.0
-
-	func _init(p_name: String, p_side: String, p_team: String) -> void:
-		name = p_name
-		side = p_side
-		team = p_team
-		is_host = p_name == "s0"
-
-	# Frees the seat: credentials and ticket become invalid and the seq state is cleared.
-	func reset_session() -> void:
-		token_digest = PackedByteArray()
-		ticket_digest = PackedByteArray()
-		ticket_anchor = 0.0
-		conn = null
-		joined = false
-		connected = false
-		is_ready = false
-		rematch = false
-		pauses_used = 0
-		last_seq = 0
-		acks = {}
-		ack_order = []
-		rate_window_start = -1.0
-		rate_count = 0
-		rate_notified = false
-		joined_at = 0.0
-		ever_connected = false
-		offline_since = 0.0
-		grace_deadline = -1.0
-		no_pause = false
-		roster = []
-		last_team_ping_at = -100.0
-
-	# grace_left: seconds until this seat's team loses because it is offline in battle, also when no pause was granted; else 0.
-	func to_state(now: float) -> Dictionary:
-		var gl := 0.0
-		if joined and not connected and grace_deadline >= 0.0:
-			gl = snappedf(maxf(0.0, grace_deadline - now), 0.01)
-		return {
-			"joined": joined, "connected": connected, "ready": is_ready, "side": side, "team": team,
-			"is_host": is_host, "pauses_used": pauses_used, "grace_left": gl, "bot": false,
-		}
 
 
 var room_id: String = ""
@@ -229,36 +134,12 @@ func is_coop() -> bool:
 	return mode == COOP
 
 
-# coop_pve: sets difficulty and the host's team. Opponents are drawn and shown once both players are in.
 func setup_coop(p_difficulty: String, host_team: Array) -> void:
-	var host: Seat = seats[HOST_SEAT]
-	host.roster = host_team.duplicate()
-	difficulty = p_difficulty
-	_clear_bots()
+	CoopMatch.setup_coop(self, p_difficulty, host_team)
 
 
-# Clears the AI rosters and the current encounter.
-func _clear_bots() -> void:
-	bots = []
-	for side in BOT_SIDES:
-		bots.append({"side": side, "team": "B", "roster": [], "profile": "", "seat_bonus": {}})
-	encounter = {}
-
-
-# Turns the encounter into AI seats, during planning.
-func _apply_encounter(enc: Dictionary) -> void:
-	encounter = enc.duplicate(true)
-	bots = []
-	for b in enc.get("bots", []):
-		var bot: Dictionary = b
-		bots.append({"side": str(bot["side"]), "team": "B", "roster": (bot["roster"] as Array).duplicate(), "profile": str(bot["profile"]), "seat_bonus": (bot.get("seat_bonus", {}) as Dictionary).duplicate(true)})
-
-
-# Opponent template data shown in RoomState and start.
 func public_encounter() -> Variant:
-	if encounter.is_empty():
-		return null
-	return {"template_id": str(encounter.get("template_id", "")), "npc_name_key": str(encounter.get("npc_name_key", "")), "terrain": str(encounter.get("terrain", ""))}
+	return CoopMatch.public_encounter(self)
 
 
 # ---------------------------------------------------------------- credentials and joining
@@ -450,7 +331,7 @@ func room_state() -> Dictionary:
 		"grace_left": snappedf(maxf(0.0, grace_left), 0.01) if paused else 0.0,
 		"result": result.duplicate(true),
 		"rematch": rematch,
-		"next_opponents": _public_next_opponents() if is_coop() and state == "finished" else [],
+		"next_opponents": CoopMatch.public_next_opponents(self) if is_coop() and state == "finished" else [],
 		"selected_next_opponent": selected_next_opponent if is_coop() and state == "finished" else "",
 		"draining": draining,
 	}
@@ -496,10 +377,10 @@ func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 		"room": room_state(), "last_seq": seat.last_seq,
 	})
 	if is_coop() and state == "both_joined" and _all_connected() and encounter.is_empty():
-		_start_planning(now)
+		CoopMatch.start_planning(self, now)
 	if is_coop() and state == "playing" and not coop_runners.is_empty():
 		# A reconnected client has no trustworthy local duel: the server advances this lane from now on.
-		_lane_fallback(seat_name, "reconnect", false)
+		CoopLanes.lane_fallback(self, seat_name, "reconnect", false)
 		_send_start(seat)
 		_send_snapshot(seat)
 	elif state == "playing" and runner.has_sim():
@@ -508,7 +389,7 @@ func attach(seat_name: String, conn, now: float, caps: Array = []) -> void:
 	elif state == "finished" and runner.has_sim():
 		_send_snapshot(seat)
 	if state == "finished" and _coop_results.has(seat_name):
-		_send_coop_result(seat_name)
+		CoopMatch.send_coop_result(self, seat_name)
 	if resumed:
 		_announce_resumed(now)
 	elif state == "playing" and paused:
@@ -618,7 +499,7 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 		"ready", "play_card", "rematch", "leave", "set_difficulty", "set_team", "select_opponent", "team_ping", "support":
 			pass
 		"lane":
-			_on_lane_progress(seat, msg)
+			CoopLanes.on_lane_progress(self, seat, msg)
 			return
 		"hello":
 			_send(seat_name, {"t": "error", "code": "bad_message", "message": "Already authenticated."})
@@ -642,15 +523,15 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 		"rematch":
 			_on_rematch(seat, seq, now)
 		"select_opponent":
-			_on_select_opponent(seat, seq, msg, now)
+			CoopMatch.on_select_opponent(self, seat, seq, msg, now)
 		"team_ping":
 			_on_team_ping(seat, seq, msg, now)
 		"support":
-			_on_support(seat, seq, msg, now)
+			CoopLanes.on_support(self, seat, seq, msg, now)
 		"set_difficulty":
-			_on_set_difficulty(seat, seq, msg, now)
+			CoopMatch.on_set_difficulty(self, seat, seq, msg, now)
 		"set_team":
-			_on_set_team(seat, seq, msg, now)
+			CoopMatch.on_set_team(self, seat, seq, msg, now)
 		"leave":
 			_commit_ack(seat, seq, true, "")
 			leave(seat_name, now, "ws")
@@ -658,7 +539,7 @@ func handle_message(seat_name: String, msg: Dictionary, now: float) -> void:
 
 # Replay: executes nothing and sends the stored ack again, or stale_seq if it is no longer stored.
 func _replay_ack(seat: Seat, seq: int) -> void:
-	var ls: LaneSync = lanes.get(seat.name)
+	var ls: CoopLanes.LaneSync = lanes.get(seat.name)
 	if ls != null and ls.queued_seqs.has(seq):
 		return  # a queued play of a local lane gets its only ack when it takes effect
 	if seat.acks.has(seq):
@@ -733,7 +614,7 @@ func _on_ready(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		_commit_ack(seat, seq, false, "bad_message")
 		return
 	if is_coop() and state == "both_joined" and encounter.is_empty() and _all_connected():
-		_start_planning(now)
+		CoopMatch.start_planning(self, now)
 	var want: bool = v
 	# Co-op has no entry requirement; `eligible` from older clients is ignored. Players may get ready while seats are free; the
 	# countdown needs every seat taken, online and ready.
@@ -789,7 +670,7 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		return
 	# A play from a local lane names its tick. Queue it even during a pause or the intro, since the client may have played it before
 	# learning about the pause.
-	var local_lane := _lane_is_local(seat.name) and msg.has("tick")
+	var local_lane := CoopLanes.lane_is_local(self, seat.name) and msg.has("tick")
 	if paused and not local_lane:
 		_commit_ack(seat, seq, false, "paused")
 		return
@@ -814,8 +695,8 @@ func _on_play_card(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 	if is_coop() and msg.has("tick") and (not msg.has("match_seq") or int(msg["match_seq"]) != match_seq):
 		_commit_ack(seat, seq, false, "not_playing")
 		return
-	if _lane_is_local(seat.name):
-		_queue_lane_input(seat, seq, str(card_v), target, msg.get("tick", null))
+	if CoopLanes.lane_is_local(self, seat.name):
+		CoopLanes.queue_lane_input(self, seat, seq, str(card_v), target, msg.get("tick", null))
 		return
 	var active_runner = _runner_for(seat.name) if is_coop() else runner
 	var r: Dictionary = active_runner.try_play("player" if is_coop() else seat.side, str(card_v), target)
@@ -872,35 +753,10 @@ func _on_rematch(seat: Seat, seq: int, now: float) -> void:
 			all_in = false
 	if all_in:
 		if is_coop():
-			_start_planning(now)
+			CoopMatch.start_planning(self, now)
 		else:
 			_start_countdown(now)
 		return
-	_broadcast_room()
-
-
-func _on_select_opponent(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
-	if not is_coop() or state != "finished" or draining:
-		_commit_ack(seat, seq, false, "invalid_state")
-		return
-	if not seat.is_host:
-		_commit_ack(seat, seq, false, "not_host")
-		return
-	var template_id := str(msg.get("template_id", ""))
-	var found := false
-	for candidate in next_opponents:
-		if str(candidate.get("template_id", "")) == template_id:
-			found = true
-			break
-	if not found:
-		_commit_ack(seat, seq, false, "invalid_opponent")
-		return
-	_commit_ack(seat, seq, true, "")
-	last_activity = now
-	selected_next_opponent = template_id
-	for n in seat_order:
-		(seats[n] as Seat).rematch = false
-	seat.rematch = true
 	_broadcast_room()
 
 
@@ -917,93 +773,6 @@ func _on_team_ping(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
 		var teammate: Seat = seats[n]
 		if teammate.team == seat.team and teammate.name != seat.name:
 			_send(n, {"t": "team_ping", "seat": seat.name, "kind": str(msg.get("kind", ""))})
-
-
-func _public_next_opponents() -> Array[Dictionary]:
-	var result_list: Array[Dictionary] = []
-	for candidate in next_opponents:
-		result_list.append({"template_id": str(candidate.get("template_id", "")),
-			"npc_name_key": str(candidate.get("npc_name_key", "")),
-			"terrain": str(candidate.get("terrain", ""))})
-	return result_list
-
-
-func _roll_next_opponents() -> void:
-	next_opponents.clear()
-	selected_next_opponent = ""
-	if catalog == null:
-		return
-	var avoid := last_template_id
-	for _i in 2:
-		var picked: Dictionary = {}
-		for _attempt in 8:
-			var roll: Dictionary = catalog.pick_encounter(difficulty, Secure.random_seed(), avoid)
-			var roll_id := str(roll.get("template_id", ""))
-			if _encounter_ok(roll) and roll_id != last_template_id and not next_opponents.any(func(c: Dictionary) -> bool: return str(c.get("template_id", "")) == roll_id):
-				picked = roll
-				break
-		if picked.is_empty():
-			break
-		var id := str(picked.get("template_id", ""))
-		next_opponents.append(picked)
-		avoid = id
-
-
-# coop_pve: the host changes the difficulty, before the start or after a battle. A change clears ready states and rematch votes,
-# cancels a countdown and clears the last encounter. The same difficulty is acknowledged without any change.
-# Refusals: invalid_state (not co-op, in battle or closed), not_host, invalid_difficulty.
-func _on_set_difficulty(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
-	if not is_coop() or not (state in ["waiting_for_guest", "both_joined", "planning", "countdown", "finished"]):
-		_commit_ack(seat, seq, false, "invalid_state")
-		return
-	if not seat.is_host:
-		_commit_ack(seat, seq, false, "not_host")
-		return
-	var v: Variant = msg.get("difficulty", null)
-	if catalog == null or not catalog.has_difficulty(v):
-		_commit_ack(seat, seq, false, "invalid_difficulty")
-		return
-	_commit_ack(seat, seq, true, "")
-	last_activity = now
-	var new_difficulty: String = v
-	if new_difficulty == difficulty:
-		return
-	difficulty = new_difficulty
-	if state == "finished":
-		_roll_next_opponents()
-	for n in seat_order:
-		var s: Seat = seats[n]
-		s.is_ready = false
-		s.rematch = false
-	_log_info("difficulty_changed", {"difficulty": difficulty})
-	if state == "countdown":
-		_cancel_countdown(now, "difficulty_changed")
-	_clear_bots()
-	if state == "planning":
-		_start_planning(now)
-	_broadcast_room()
-
-
-# A seat changes its team before the battle and is no longer ready. Refusals: invalid_state, invalid_team.
-func _on_set_team(seat: Seat, seq: int, msg: Dictionary, now: float) -> void:
-	if not PRE_GAME_STATES.has(state):
-		_commit_ack(seat, seq, false, "invalid_state")
-		return
-	var checked: Dictionary = catalog.validate_team(msg.get("team", null)) if catalog != null else {"ok": false}
-	if not bool(checked.get("ok", false)):
-		_commit_ack(seat, seq, false, "invalid_team")
-		return
-	_commit_ack(seat, seq, true, "")
-	last_activity = now
-	var team: Array = checked["team"]
-	if str(team) == str(seat.roster):
-		return
-	seat.roster = team.duplicate()
-	seat.is_ready = false
-	_log_info("team_changed", {"seat": seat.name})
-	if state == "countdown":
-		_cancel_countdown(now, "team_changed")
-	_broadcast_room()
 
 
 # Leaves on purpose (WebSocket or HTTP): credentials and ticket become invalid, and in battle the team forfeits at once.
@@ -1053,7 +822,7 @@ func _vacate_pre_game(now: float, reason: String) -> void:
 	coop_runners.clear()
 	_pending_encounter = {}
 	if is_coop():
-		_clear_bots()
+		CoopMatch.clear_bots(self)
 	planning_left = 0.0
 	planning_deadline = 0.0
 	countdown_left = 0.0
@@ -1095,41 +864,10 @@ func is_active_match() -> bool:
 
 # ---------------------------------------------------------------- battle flow
 
-func _start_planning(now: float) -> void:
-	if not is_coop() or not _all_joined():
-		return
-	var picked: Dictionary = {}
-	for candidate in next_opponents:
-		if str(candidate.get("template_id", "")) == selected_next_opponent:
-			picked = candidate.duplicate(true)
-			break
-	if picked.is_empty():
-		picked = catalog.pick_encounter(difficulty, Secure.random_seed(), last_template_id) if catalog != null else {}
-	if not _encounter_ok(picked):
-		_encounter_failed(now)
-		return
-	_apply_encounter(picked)
-	_pending_encounter = picked.duplicate(true)
-	next_opponents.clear()
-	selected_next_opponent = ""
-	# Round, results and survivor belong to the last battle. If coop_round stayed 2 during planning, clients would still show the
-	# last decider's spectator as watching.
-	coop_round = 0
-	coop_outcomes.clear()
-	coop_forfeits.clear()
-	coop_survivor = ""
-	planning_left = 60.0
-	planning_deadline = now + 60.0
-	for n in seat_order:
-		(seats[n] as Seat).is_ready = false
-	_set_state("planning", now, "opponents_revealed")
-	_broadcast_room()
-
-
 func _start_countdown(now: float) -> void:
 	if is_coop():
-		if not _encounter_ok(_pending_encounter):
-			_encounter_failed(now)
+		if not CoopMatch.encounter_ok(_pending_encounter):
+			CoopMatch.encounter_failed(self, now)
 			return
 	else:
 		var draw_seeds := {}
@@ -1149,42 +887,6 @@ func _start_countdown(now: float) -> void:
 		s.grace_deadline = -1.0
 	countdown_left = float(config.get("countdown_seconds", 3.0))
 	_set_state("countdown", now, "start")
-	_broadcast_room()
-
-
-# Final check that both AI seats have a roster: an empty team B would give team A an instant win.
-static func _encounter_ok(enc: Dictionary) -> bool:
-	if enc.is_empty() or str(enc.get("template_id", "")).is_empty():
-		return false
-	var list: Variant = enc.get("bots", [])
-	if not list is Array or (list as Array).size() != BOT_SIDES.size():
-		return false
-	for i in BOT_SIDES.size():
-		var b: Variant = (list as Array)[i]
-		if not b is Dictionary or str((b as Dictionary).get("side", "")) != BOT_SIDES[i]:
-			return false
-		var roster: Variant = (b as Dictionary).get("roster", [])
-		if not roster is Array or (roster as Array).is_empty():
-			return false
-	return true
-
-
-# No valid opponent (broken content): do not start; clear ready states and votes and send encounter_unavailable to both players.
-func _encounter_failed(now: float) -> void:
-	_log_warn("encounter_unavailable", {"difficulty": difficulty})
-	_pending_encounter = {}
-	if is_coop():
-		_clear_bots()
-	for n in seat_order:
-		var s: Seat = seats[n]
-		s.is_ready = false
-		s.rematch = false
-	if state == "ready" or state == "countdown" or state == "planning":
-		runner.discard()
-		countdown_left = 0.0
-		_set_state("both_joined", now, "encounter_unavailable")
-	for n in seat_order:
-		_send(n, {"t": "error", "code": "encounter_unavailable", "message": "No opponent could be generated for this difficulty."})
 	_broadcast_room()
 
 
@@ -1220,17 +922,17 @@ func _begin_battle(now: float) -> void:
 	_claims = {}
 	if is_coop():
 		last_template_id = str(encounter.get("template_id", ""))
-		_issue_claims()
+		CoopMatch.issue_claims(self)
 		coop_round = 1
 		coop_outcomes.clear()
 		coop_forfeits.clear()
 		coop_survivor = ""
 		coop_active = seat_order.duplicate()
-		_retire_lanes()
+		CoopLanes.retire_lanes(self)
 		for n in seat_order:
 			_prepare_coop_runner(n, 0 if n == "s0" else 1)
 		_pending_encounter = {}
-		intro_left = _coop_intro_seconds()
+		intro_left = CoopMatch.coop_intro_seconds(self)
 	_set_state("playing", now, "countdown_done")
 	_snap_acc = 0.0
 	var main_runner = _runner_for("s0") if is_coop() else runner
@@ -1245,247 +947,16 @@ func _begin_battle(now: float) -> void:
 		var s: Seat = seats[n]
 		if s.connected:
 			_send_start(s)
-			if not _lane_is_local(n):
+			if not CoopLanes.lane_is_local(self, n):
 				_send_snapshot(s)
 	_flush_events()
 
 
-# guests: in the decider, the loser's roster as guest units on the survivor's side (docs/coop_duel_adventure.md).
 func _prepare_coop_runner(seat_name: String, bot_index: int, guests: Array = []) -> void:
-	var b: Dictionary = encounter["bots"][bot_index]
-	var human: Seat = seats[seat_name]
-	var bot_entry := {"side": "opponent", "team": "B", "roster": (b["roster"] as Array).duplicate()}
-	for k in (b.get("seat_bonus", {}) as Dictionary):
-		bot_entry[k] = b["seat_bonus"][k]
-	var player_entry := {"side": "player", "team": "A", "roster": human.roster.duplicate()}
-	if not guests.is_empty():
-		player_entry["guests"] = guests.duplicate()
-	var match_info := {"mode": "1v1", "seats": [player_entry, bot_entry]}
-	var spec := CoopLane.make_spec(Secure.random_seed(), {"player": Secure.random_seed(), "opponent": Secure.random_seed()}, match_info,
-		str(b.get("profile", "")), str(encounter.get("terrain", "")))
-	var lane = BattleRunner.new(_coop_sim_factory)
-	lane.prepare(int(spec["seed"]), spec["draw_seeds"], spec["match"])
-	lane.enable_tactics("opponent", str(spec["profile"]))
-	lane.apply_opening_terrain(str(spec["terrain"]), "opponent")
-	coop_runners[seat_name] = lane
-	var ls := LaneSync.new()
-	ls.spec = spec
-	ls.local = human.connected and human.caps.has(LANE_CAP) and lane.supports_local()
-	lanes[seat_name] = ls
+	CoopLanes.prepare_coop_runner(self, seat_name, bot_index, guests)
 
 
 # ---------------------------------------------------------------- local co-op lanes
-
-# Whether this seat runs its own duel locally; a decider's spectator does not.
-func _lane_is_local(seat_name: String) -> bool:
-	var ls: LaneSync = lanes.get(seat_name)
-	return ls != null and ls.local and coop_active.has(seat_name)
-
-
-# Client progress {tick, hash_tick?, hash?, over?}. Only recorded here; tick() advances the lane after all messages of the frame,
-# which keeps the input order.
-func _on_lane_progress(seat: Seat, msg: Dictionary) -> void:
-	if not is_coop() or state != "playing" or not _lane_is_local(seat.name):
-		return
-	# Progress of an earlier battle, e.g. the round before a decider, may arrive late.
-	if not msg.has("match_seq") or int(msg["match_seq"]) != match_seq:
-		return
-	var ls: LaneSync = lanes[seat.name]
-	var lane: BattleRunner = coop_runners[seat.name]
-	if bool(msg.get("decline", false)):
-		_lane_fallback(seat.name, "declined")
-		return
-	var t := int(msg["tick"])
-	if t > ls.confirmed:
-		ls.confirmed = t
-	if msg.has("hash"):
-		var ht := int(msg["hash_tick"])
-		if ht >= lane.tick() and ht > ls.checked_through and ls.hashes.size() < LANE_MAX_HASHES:
-			ls.hashes[ht] = str(msg["hash"])
-	if bool(msg.get("over", false)) and ls.client_over_tick < 0:
-		ls.client_over_tick = t
-
-
-# A lane play already took effect on the client after `tick` and before `tick + 1`. Queue it, apply it when the replay reaches that
-# tick, and then send the ack.
-func _queue_lane_input(seat: Seat, seq: int, card_id: String, target: Dictionary, tick_v: Variant) -> void:
-	var ls: LaneSync = lanes[seat.name]
-	var lane: BattleRunner = coop_runners[seat.name]
-	var t := int(tick_v) if (tick_v is int or tick_v is float) else -1
-	if t < lane.tick() or t > maxi(ls.confirmed, lane.tick()) + LANE_MAX_AHEAD or ls.input_count >= LANE_MAX_INPUTS:
-		_commit_ack(seat, seq, false, "invalid_tick")
-		_lane_fallback(seat.name, "late_input" if t >= 0 and t < lane.tick() else "bad_input")
-		return
-	if not ls.inputs.has(t):
-		ls.inputs[t] = []
-	(ls.inputs[t] as Array).append({"seq": seq, "card_id": card_id, "target": target})
-	ls.input_count += 1
-	ls.queued_seqs[seq] = true
-
-
-# Replays the lane tick by tick. At each tick it compares the hash first and then applies the inputs. Never passes the client's
-# progress or the lane's server clock.
-func _run_local_lane(seat_name: String) -> void:
-	var ls: LaneSync = lanes[seat_name]
-	var lane: BattleRunner = coop_runners[seat_name]
-	var rate := maxi(1, lane.tick_rate())
-	var clock_tick := int(ls.clock * float(rate))
-	if ls.confirmed >= 0:
-		var target := mini(mini(ls.confirmed, clock_tick + LANE_SLACK_TICKS), lane.tick() + LANE_MAX_STEPS)
-		while true:
-			var t := lane.tick()
-			if ls.checked_through < t:
-				ls.checked_through = t
-				if ls.hashes.has(t):
-					var expected := str(ls.hashes[t])
-					ls.hashes.erase(t)
-					if expected != lane.state_hash():
-						_lane_fallback(seat_name, "desync")
-						return
-				_apply_lane_supports(seat_name, t)
-			if not _apply_lane_inputs(seat_name, t):
-				return
-			if t >= target or lane.is_over():
-				break
-			lane.step_tick()
-	if lane.is_over():
-		return
-	if ls.client_over_tick >= 0 and lane.tick() >= ls.client_over_tick:
-		_lane_fallback(seat_name, "desync_end")
-	elif clock_tick - ls.confirmed > int(LANE_MAX_LAG * float(rate)):
-		# Judge lag by the client's reported progress, since a server stall that is being caught up is not the client's fault.
-		_lane_fallback(seat_name, "lag")
-
-
-func _apply_lane_inputs(seat_name: String, t: int) -> bool:
-	var ls: LaneSync = lanes[seat_name]
-	if not ls.inputs.has(t):
-		return true
-	var seat: Seat = seats[seat_name]
-	var lane: BattleRunner = coop_runners[seat_name]
-	var queued: Array = ls.inputs[t]
-	ls.inputs.erase(t)
-	ls.input_count -= queued.size()
-	for i in queued.size():
-		var item: Dictionary = queued[i]
-		ls.queued_seqs.erase(int(item["seq"]))
-		var r: Dictionary = lane.try_play("player", str(item["card_id"]), item["target"])
-		_commit_ack(seat, int(item["seq"]), bool(r["ok"]), str(r["reason"]))
-		if not bool(r["ok"]):
-			# The client already treated it as played, so both sides differ from here on. Later plays of this tick do not take effect and get
-			# one ack each.
-			for rest in queued.slice(i + 1):
-				ls.queued_seqs.erase(int(rest["seq"]))
-				_commit_ack(seat, int(rest["seq"]), false, "not_playing")
-			_lane_fallback(seat_name, "rejected_input")
-			return false
-	return true
-
-
-# Support in the decider, only from the eliminated player: {kind: shield | partner, unit_id?}. ack ok means scheduled; whether it
-# works is decided when the lane reaches the tick, with the same result on server and client (support_failed otherwise).
-# Support scheduled past the end of the lane is dropped silently.
-func _on_support(seat: Seat, seq: int, msg: Dictionary, _now: float) -> void:
-	if not is_coop() or state != "playing" or coop_round != 2 or seat.name == coop_survivor:
-		_commit_ack(seat, seq, false, "not_supporting")
-		return
-	if intro_left > 0.0 or paused:
-		_commit_ack(seat, seq, false, "not_playing")
-		return
-	var lane: BattleRunner = coop_runners.get(coop_survivor)
-	if lane == null or not coop_active.has(coop_survivor) or lane.is_over() or not lane.sim.has_method("can_support"):
-		_commit_ack(seat, seq, false, "not_supporting")
-		return
-	var kind := str(msg.get("kind", ""))
-	var unit_id := str(msg.get("unit_id", ""))
-	var check: Dictionary = lane.sim.can_support("player", kind, unit_id)
-	if not bool(check["ok"]):
-		_commit_ack(seat, seq, false, str(check["reason"]))
-		return
-	var ls: LaneSync = lanes.get(coop_survivor)
-	if ls != null and ls.local:
-		if ls.support_count >= SUPPORT_MAX_QUEUED:
-			_commit_ack(seat, seq, false, "rate_limited")
-			return
-		var rate := maxi(1, lane.tick_rate())
-		var t := maxi(maxi(ls.confirmed, lane.tick()), int(ls.clock * float(rate))) + SUPPORT_LEAD_TICKS
-		if not ls.supports.has(t):
-			ls.supports[t] = []
-		(ls.supports[t] as Array).append({"kind": kind, "unit_id": unit_id})
-		ls.support_count += 1
-		_commit_ack(seat, seq, true, "")
-		_send(coop_survivor, {"t": "lane_support", "tick": t, "kind": kind, "unit_id": unit_id, "match_seq": match_seq})
-		return
-	lane.sim.play_support("player", kind, unit_id)
-	_commit_ack(seat, seq, true, "")
-	_flush_events()
-
-
-func _apply_lane_supports(seat_name: String, t: int) -> void:
-	var ls: LaneSync = lanes[seat_name]
-	if not ls.supports.has(t):
-		return
-	var lane: BattleRunner = coop_runners[seat_name]
-	for item in ls.supports[t]:
-		lane.sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
-	ls.support_count -= (ls.supports[t] as Array).size()
-	ls.supports.erase(t)
-
-
-# The replay has stopped: each queued play gets its ack without taking effect.
-func _drop_lane_inputs(seat_name: String) -> void:
-	var ls: LaneSync = lanes.get(seat_name)
-	if ls == null:
-		return
-	var seat: Seat = seats[seat_name]
-	var ticks := ls.inputs.keys()
-	ticks.sort()
-	for t in ticks:
-		for item in ls.inputs[t]:
-			_commit_ack(seat, int(item["seq"]), false, "not_playing")
-	ls.inputs.clear()
-	ls.input_count = 0
-	ls.queued_seqs.clear()
-
-
-func _retire_lanes() -> void:
-	for n in lanes:
-		_drop_lane_inputs(str(n))
-	lanes.clear()
-
-
-# Returns the lane to the server's authority: it then runs in real time and sends events and snapshots to this seat. With
-# notify = false the caller sends start and a snapshot itself (reconnect).
-func _lane_fallback(seat_name: String, reason: String, notify: bool = true) -> void:
-	var ls: LaneSync = lanes.get(seat_name)
-	if ls == null or not ls.local:
-		return
-	# Queued support takes effect now. Do this before the flush below, because the following snapshot already includes these events for
-	# this seat.
-	var support_ticks := ls.supports.keys()
-	support_ticks.sort()
-	for t in support_ticks:
-		for item in ls.supports[t]:
-			(coop_runners[seat_name] as BattleRunner).sim.play_support("player", str(item["kind"]), str(item["unit_id"]))
-	ls.supports.clear()
-	ls.support_count = 0
-	# Send replayed events to the other viewers first (this seat still counts as local), or it would get them again after the
-	# snapshot.
-	_flush_events()
-	ls.local = false
-	var seat: Seat = seats[seat_name]
-	_drop_lane_inputs(seat_name)
-	ls.hashes.clear()
-	var lane: BattleRunner = coop_runners.get(seat_name)
-	_log_info("coop_lane_fallback", {"seat": seat_name, "reason": reason, "tick": lane.tick() if lane != null else -1, "match_seq": match_seq})
-	if notify and seat.connected:
-		_send(seat_name, {"t": "lane_mode", "mode": "server", "reason": reason, "match_seq": match_seq})
-		_send_snapshot(seat)
-
-
-func _coop_intro_seconds() -> float:
-	return clampf(float(config.get("coop_intro_seconds", 0.0)), 0.0, 10.0)
-
 
 func _runner_for(seat_name: String):
 	if not is_coop():
@@ -1494,19 +965,8 @@ func _runner_for(seat_name: String):
 	return coop_runners.get(viewed, runner)
 
 
-# Difficulty of the current or finished battle, from its encounter; the host may already have changed it for the next one.
 func match_difficulty() -> String:
-	return str(encounter.get("difficulty", difficulty))
-
-
-# Start of a co-op battle: a new battle_id and one claim_token (32 random bytes) per human seat. Only the SHA-256 is persisted. The
-# token stays in this room's memory until it closes, to be sent again when its own seat reconnects.
-func _issue_claims() -> void:
-	battle_id = Secure.random_hex(16)
-	for n in seat_order:
-		var s: Seat = seats[n]
-		var token := Secure.random_hex(32)
-		_claims[n] = {"digest": Secure.sha256(token), "token": token, "side": s.side}
+	return CoopMatch.match_difficulty(self)
 
 
 # Forfeit: loser_team loses (why = "disconnected" after the grace period, "left" on purpose).
@@ -1525,7 +985,7 @@ func _forfeit(loser_team: String, loser_seat: String, now: float, why: String = 
 			return
 		coop_outcomes[loser_seat] = "lose"
 		coop_active.erase(loser_seat)
-		_drop_lane_inputs(loser_seat)
+		CoopLanes.drop_lane_inputs(self, loser_seat)
 		_check_coop_round(now, loser_seat, why)
 		return
 	var winner_team := "B" if loser_team == "A" else "A"
@@ -1560,7 +1020,7 @@ func _check_battle_over(now: float) -> void:
 				return
 			coop_outcomes[n] = "win" if lane.winner_team() == "A" else "lose"
 			coop_active.erase(n)
-			_drop_lane_inputs(n)
+			CoopLanes.drop_lane_inputs(self, n)
 			_broadcast_room()
 		_check_coop_round(now)
 		return
@@ -1576,48 +1036,17 @@ func _check_battle_over(now: float) -> void:
 	_finish(now)
 
 
-# tests/coop_duel_proxy.gd play() repeats these round and decider rules offline for balance statistics. Change it together with
-# this function and _check_battle_over.
 func _check_coop_round(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
-	if state != "playing" or coop_round != 1 or not coop_active.is_empty():
-		return
-	var a := str(coop_outcomes.get("s0", "lose"))
-	var b := str(coop_outcomes.get("s1", "lose"))
-	if a == b:
-		var both_timed := (coop_runners["s0"] as BattleRunner).end_reason() == "time_limit" and (coop_runners["s1"] as BattleRunner).end_reason() == "time_limit"
-		var final_reason := "forfeit" if not coop_forfeits.is_empty() else ("time_limit" if both_timed else "knockout")
-		result = {"winner_team": "A" if a == "win" else "B", "winner_side": "A" if a == "win" else "B", "reason": final_reason}
-		if not coop_forfeits.is_empty():
-			result["forfeit_seat"] = str(coop_forfeits.keys()[0])
-		_finish(now, forfeit_seat, forfeit_why)
-		return
-	coop_survivor = "s0" if a == "win" else "s1"
-	coop_round = 2
-	coop_active = [coop_survivor]
-	_retire_lanes()
-	# The other trainer takes the defeated partner's lane as a fresh 1v1.
-	var loser := "s1" if coop_survivor == "s0" else "s0"
-	_prepare_coop_runner(coop_survivor, 1 if coop_survivor == "s0" else 0, (seats[loser] as Seat).roster)
-	match_seq += 1
-	intro_left = _coop_intro_seconds()
-	_snap_acc = 0.0
-	_broadcast_room()
-	for n in seat_order:
-		var s: Seat = seats[n]
-		if s.connected:
-			_send_start(s)
-			if not _lane_is_local(n):
-				_send_snapshot(s)
-	_flush_events()
+	CoopMatch.check_coop_round(self, now, forfeit_seat, forfeit_why)
 
 
 func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") -> void:
 	# coop_pve: each seat's reason depends on who is online right now, so decide it before the cleanup below.
 	if is_coop():
 		for n in lanes:
-			_drop_lane_inputs(str(n))
-		_record_coop_results(forfeit_seat, forfeit_why)
-		_roll_next_opponents()
+			CoopLanes.drop_lane_inputs(self, str(n))
+		CoopMatch.record_coop_results(self, forfeit_seat, forfeit_why)
+		CoopMatch.roll_next_opponents(self)
 	for n in seat_order:
 		var s: Seat = seats[n]
 		s.rematch = false
@@ -1632,58 +1061,7 @@ func _finish(now: float, forfeit_seat: String = "", forfeit_why: String = "") ->
 	_broadcast_room()
 	for n in seat_order:
 		if _coop_results.has(n):
-			_send_coop_result(n)
-
-
-# coop_result of each human seat:
-# {room_id, battle_id, match_seq, difficulty, template_id, winner_team, seat, side, reason, battle_reason, rewardable,
-# finished_at_utc}
-# reason, from the seat's view: knockout / time_limit (online at the end); left (left on purpose); disconnected (grace period over,
-# or offline at the end, so the AI cannot win for an absent player); teammate_forfeit; aborted (server shutdown, winner_team
-# "none"). rewardable = team A won and the reason is knockout or time_limit.
-# difficulty and template_id are those at the start of the battle. Results are saved atomically under the SHA-256 of the
-# claim_token and then sent to online seats, each with only its own token.
-func _record_coop_results(forfeit_seat: String, forfeit_why: String) -> void:
-	if _claims.is_empty():
-		return
-	var wt := str(result.get("winner_team", ""))
-	var battle_reason := str(result.get("reason", ""))
-	var finished_unix: float = results_store.now_unix() if results_store != null else Time.get_unix_time_from_system()
-	var finished_at := Time.get_datetime_string_from_unix_time(int(floor(finished_unix)), false) + "Z"
-	var entries: Array = []
-	for n in seat_order:
-		if not _claims.has(n):
-			continue
-		var claim: Dictionary = _claims[n]
-		var s: Seat = seats[n]
-		var seat_reason := battle_reason
-		if battle_reason == "aborted":
-			seat_reason = "aborted"
-		elif is_coop() and coop_forfeits.has(n):
-			seat_reason = str(coop_forfeits[n])
-		elif n == forfeit_seat:
-			seat_reason = forfeit_why if not forfeit_why.is_empty() else "disconnected"
-		elif is_coop() and battle_reason == "forfeit":
-			seat_reason = "disconnected" if not s.connected else "knockout"
-		elif battle_reason == "forfeit":
-			seat_reason = "teammate_forfeit" if s.team == _team_of_seat(forfeit_seat) else "opponent_forfeit"
-		elif not s.connected:
-			seat_reason = "disconnected"
-		var completed := seat_reason == "knockout" or seat_reason == "time_limit"
-		var res := {
-			"room_id": room_id, "battle_id": battle_id, "match_seq": match_seq,
-			"difficulty": match_difficulty(), "template_id": str(encounter.get("template_id", "")),
-			"winner_team": wt, "seat": n, "side": str(claim["side"]), "reason": seat_reason,
-			"battle_reason": battle_reason,
-			"rewardable": wt == "A" and completed,
-			"finished_at_utc": finished_at,
-		}
-		_coop_results[n] = res
-		entries.append({"digest": claim["digest"], "result": res})
-	var saved := true
-	if results_store != null:
-		saved = results_store.put_many(entries)
-	_log_info("coop_result_recorded", {"battle_id": battle_id, "difficulty": match_difficulty(), "template_id": str(encounter.get("template_id", "")), "winner_team": wt, "reason": battle_reason, "seats": entries.size(), "persisted": saved})
+			CoopMatch.send_coop_result(self, n)
 
 
 func _team_of_seat(seat_name: String) -> String:
@@ -1692,23 +1070,15 @@ func _team_of_seat(seat_name: String) -> String:
 	return ""
 
 
-func _send_coop_result(seat_name: String) -> void:
-	var claim: Dictionary = _claims.get(seat_name, {})
-	var res: Dictionary = _coop_results.get(seat_name, {})
-	if claim.is_empty() or res.is_empty():
-		return
-	_send(seat_name, {"t": "coop_result", "result": res.duplicate(true), "claim_token": str(claim["token"])})
-
-
 func close(now: float, reason: String) -> void:
 	if state == "closed":
 		return
 	# A co-op battle is closed while running (e.g. shutdown): record `aborted`, so clients drop their claim. No reward.
 	if is_coop() and state == "playing":
 		result = {"winner_team": "none", "winner_side": "none", "reason": "aborted"}
-		_record_coop_results("", "")
+		CoopMatch.record_coop_results(self, "", "")
 		for n in seat_order:
-			_send_coop_result(n)
+			CoopMatch.send_coop_result(self, n)
 	close_reason = reason
 	closed_at = now
 	paused = false
@@ -1786,10 +1156,10 @@ func tick(delta: float, now: float) -> void:
 				return
 			if is_coop():
 				for n in coop_active.duplicate():
-					var ls: LaneSync = lanes.get(n)
+					var ls: CoopLanes.LaneSync = lanes.get(n)
 					if ls != null and ls.local:
 						ls.clock += delta
-						_run_local_lane(n)
+						CoopLanes.run_local_lane(self, n)
 					else:
 						(coop_runners[n] as BattleRunner).advance(delta)
 			else:
@@ -1804,7 +1174,7 @@ func tick(delta: float, now: float) -> void:
 				_snap_acc = fmod(_snap_acc, 1.0 / hz)
 				for n in seat_order:
 					var s: Seat = seats[n]
-					if s.connected and not _lane_is_local(n):
+					if s.connected and not CoopLanes.lane_is_local(self, n):
 						_send_snapshot(s)
 		"waiting_for_guest", "both_joined":
 			if _release_offline_seats(now):
@@ -1851,7 +1221,7 @@ func _flush_events() -> void:
 			if raw_lane.is_empty():
 				continue
 			for n in seat_order:
-				if _runner_for(n) != lane or not (seats[n] as Seat).connected or _lane_is_local(n):
+				if _runner_for(n) != lane or not (seats[n] as Seat).connected or CoopLanes.lane_is_local(self, n):
 					continue
 				var filtered_lane := BattleRunner.filter_events(raw_lane, "" if coop_round == 2 and n != coop_survivor else "player")
 				for g in BattleRunner.group_by_tick(filtered_lane, lane.tick()):
@@ -1886,8 +1256,8 @@ func _send_start(seat: Seat) -> void:
 		msg["encounter"] = public_encounter()
 		msg["battle_id"] = battle_id
 		msg["intro_left"] = snappedf(intro_left, 0.01)
-		if _lane_is_local(seat.name):
-			msg["lane"] = CoopLane.to_wire((lanes[seat.name] as LaneSync).spec)
+		if CoopLanes.lane_is_local(self, seat.name):
+			msg["lane"] = CoopLane.to_wire((lanes[seat.name] as CoopLanes.LaneSync).spec)
 		var claim: Dictionary = _claims.get(seat.name, {})
 		msg["claim_token"] = str(claim.get("token", ""))
 	_send(seat.name, msg)
