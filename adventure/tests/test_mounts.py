@@ -375,6 +375,7 @@ class Crossing(unittest.TestCase):
         f = field()
         afloat(f, TOWN, 58, 43)
         put(f, 1, TOWN, 34, 36)
+        f.offline[:] = [False, False]
         f.pressed_at[1] = f.now
         run(f, 6, axis=(1, 0))
         self.assertEqual([TOWN, TOWN], [p['region'] for p in f.players])
