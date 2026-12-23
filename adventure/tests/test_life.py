@@ -222,8 +222,9 @@ class TownTest(unittest.TestCase):
         for _ in range(30):
             f.tick(.05)
         self.assertTrue(f.panel[0])  # they do not agree
-        f.act(0, 'pledge', [ticket, 'sleep'])
-        f.act(1, 'pledge', [ticket, 'sleep'])
+        for cmd in (None, 'sleep'):  # let go, then press again
+            f.act(0, 'pledge', [ticket, cmd])
+            f.act(1, 'pledge', [ticket, cmd])
         for _ in range(25):
             f.tick(.05)
         self.assertEqual([None, None], f.panel)

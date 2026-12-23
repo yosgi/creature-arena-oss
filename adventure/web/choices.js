@@ -1,72 +1,101 @@
-// Deciding together: both players hold the same button until both bars are full (server/field/
-// dialogue.py, JOINT). A holds the first choice, B the second, X leaves the talk.
+// The choices of a talk: one row each, with a large key and a ring that fills while somebody holds
+// it, next to their name. Used by the story box, the card and the shared box of couch play. Some
+// decisions need both trainers (server/field/dialogue.py, JOINT): then both rings have to be full.
 import { tr } from './i18n.js'
 
-export const NEED = 1.1 // seconds, as HOLD on the server
+export const HOLD = .55 // seconds for a choice of one's own
+export const BOTH = 1.1 // seconds for a decision of both, as HOLD on the server
+export const SLOTS = ['a', 'b', 'y', 'x'] // the key of each row; leaving takes the next free one
 
-// Build the two large choices. keys: how A, B and X are called here; press(cmd) and leave() are for
-// the pointer; names: both trainers.
-export function pledgeChoices(root, joint, labels, names, keys, { press, leave, rest = [], pick }) {
-  const row = document.createElement('div')
-  row.className = 'pledges'
-  joint.cmds.forEach((cmd, n) => {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.className = 'pledge ' + (n ? 'second' : 'first')
-    b.dataset.pledge = cmd
-    b.tabIndex = -1
-    const cap = document.createElement('kbd'), text = document.createElement('b')
-    cap.textContent = n ? keys.b : keys.a
-    text.textContent = labels[cmd]
-    b.append(cap, text)
-    names.forEach((name, seat) => {
-      const line = document.createElement('span')
-      line.className = 'pledgeBar seat' + (seat + 1)
-      line.dataset.seat = seat
-      line.innerHTML = '<em></em><i></i>'
-      line.firstChild.textContent = name
-      b.append(line)
-    })
-    b.addEventListener('pointerdown', e => { e.preventDefault(); press(cmd) })
-    for (const kind of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(kind, () => press(null))
-    b.addEventListener('contextmenu', e => e.preventDefault())
-    row.append(b)
+const button = (className, text) => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = className
+  b.textContent = text
+  b.tabIndex = -1
+  return b
+}
+// keys: one label for everybody, or one per seat when both use the same keyboard.
+export function caps(keys, slot) {
+  const box = document.createElement('span')
+  box.className = 'pickKeys'
+  keys.forEach((key, seat) => {
+    const cap = document.createElement('kbd')
+    cap.className = keys.length > 1 ? 'seat' + (seat + 1) : 'key-' + slot
+    cap.textContent = key
+    box.append(cap)
   })
-  const foot = document.createElement('div')
-  foot.className = 'pledgeFoot'
-  const hint = document.createElement('small')
-  foot.append(hint)
-  for (const [cmd, label] of rest) {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.textContent = label + ' · ' + keys.y
-    b.onclick = () => pick(cmd)
-    foot.append(b)
-  }
-  const out = document.createElement('button')
-  out.type = 'button'
-  out.className = 'pledgeLeave'
-  out.textContent = tr('先商量一下') + ' · ' + keys.x
-  out.onclick = leave
-  foot.append(out)
-  root.append(row, foot)
+  return box
 }
 
-// pledges: per seat [cmd, seconds held] or null; age: seconds since they arrived.
-export function paintPledges(root, joint, pledges, age, names) {
-  const full = pledges.map(p => p ? Math.min(1, (p[1] + age) / NEED) : 0)
-  for (const b of root.querySelectorAll('.pledge')) for (const line of b.querySelectorAll('.pledgeBar')) {
-    const seat = +line.dataset.seat, on = pledges[seat]?.[0] === b.dataset.pledge
-    line.style.setProperty('--full', on ? full[seat] : 0)
-    line.classList.toggle('full', on && full[seat] >= 1)
+// rows: [label, difficulty]; keys(slot) lists the labels of a key; press(n or null) is a pointer
+// held on row n; leave: [label, function, slot] or null.
+export function drawChoices(root, rows, keys, press, leave) {
+  root.querySelector('.picks')?.remove()
+  const box = document.createElement('div')
+  box.className = 'picks'
+  rows.forEach(([label, grade], n) => {
+    const b = button('pick', '')
+    b.dataset.pick = n
+    if (grade) b.dataset.difficulty = grade
+    const text = document.createElement('b'), who = document.createElement('span')
+    text.textContent = label
+    who.className = 'pickWho'
+    for (const seat of [1, 2]) {
+      const one = document.createElement('span')
+      one.className = 'holder seat' + seat
+      one.hidden = true
+      one.innerHTML = '<em></em><i></i>'
+      who.append(one)
+    }
+    b.append(caps(keys(SLOTS[n]), SLOTS[n]), text, who)
+    b.addEventListener('pointerdown', e => { e.preventDefault(); press(n) })
+    for (const kind of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(kind, () => press(null))
+    b.addEventListener('contextmenu', e => e.preventDefault())
+    box.append(b)
+  })
+  const foot = document.createElement('div')
+  foot.className = 'pickFoot'
+  foot.append(document.createElement('small'))
+  if (leave) {
+    const b = button('pickLeave', '')
+    b.append(caps(keys(leave[2]), leave[2]), leave[0])
+    b.onclick = leave[1]
+    foot.append(b)
   }
-  const hint = root.querySelector('.pledgeFoot small')
-  if (!hint) return
-  const [a, b] = pledges
-  const text = !joint.here ? tr('等{name}过来，两个人一起决定', { name: joint.mate })
-    : a && b && a[0] !== b[0] ? tr('你们选的不一样，再商量一下')
+  box.append(foot)
+  root.append(box)
+}
+
+// holds: [{seat, at, full}] for the trainers holding a row; names: null when playing alone.
+export function paintChoices(root, holds, names, hint) {
+  for (const row of root.querySelectorAll('.pick')) {
+    let any = false
+    row.querySelectorAll('.holder').forEach((one, seat) => {
+      const hold = holds.find(h => h.seat === seat && h.at === +row.dataset.pick)
+      if (one.hidden !== !hold) {
+        one.hidden = !hold
+        one.firstChild.textContent = names?.[seat] || ''
+      }
+      if (!hold) return
+      any = true
+      one.lastChild.style.setProperty('--full', hold.full.toFixed(3))
+      one.classList.toggle('full', hold.full >= 1)
+    })
+    row.classList.toggle('held', any)
+  }
+  const small = root.querySelector('.pickFoot small')
+  if (small && small.textContent !== hint) small.textContent = hint
+}
+
+// What to say under a decision of both.
+export function jointHint(joint, holds, names) {
+  const [a, b] = [0, 1].map(seat => holds.find(h => h.seat === seat))
+  return joint.chief != null ? tr('{name}赢了，这次{name}说了算', { name: names[joint.chief] })
+    : joint.split && !a && !b ? tr('刚才没谈拢。再选得不一样，就比一场决定！')
+    : !joint.here ? tr('等{name}过来，两个人一起决定', { name: joint.mate })
+    : a && b && a.at !== b.at ? tr('你们选的不一样，再商量一下')
     : a && b ? tr('一起按住……')
-    : a || b ? tr('等{name}也按住同一个', { name: names[a ? 1 : 0] })
-    : tr('两个人一起长按，选同一个才算数')
-  if (hint.textContent !== text) hint.textContent = text
+    : a || b ? tr('等{name}也长按同一个', { name: names[a ? 1 : 0] })
+    : tr('两个人一起长按同一个按键')
 }

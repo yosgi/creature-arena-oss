@@ -31,19 +31,37 @@
 @keyframes lightUp { from { opacity:.28; filter:grayscale(.8) } }
 @media (prefers-reduced-motion:reduce) { .phrase { animation:none } }
 
-/* ---- Deciding together (pledge.js): hold the same button until both bars are full ---- */
-.pledges { display:flex; gap:14px; width:100%; margin-top:2px }
-#ui .pledge,#sharedTalk .pledge { position:relative; flex:1; min-width:0; min-height:0; padding:12px 14px 12px; display:grid; grid-template-columns:auto 1fr; gap:8px 10px; align-items:center; text-align:left; border-radius:12px; border:2px solid var(--pledge); background:#1c3a43; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
-.pledge.first { --pledge:#8fcf7a } .pledge.second { --pledge:#f0a05c }
-.pledge kbd { min-width:34px; padding:0 8px; box-sizing:border-box; font:800 17px/32px system-ui,sans-serif; text-align:center; border-radius:17px; color:#10242b; background:var(--pledge) }
-.pledge b { font-size:19px; line-height:1.25; overflow-wrap:anywhere }
-.pledgeBar { grid-column:1/-1; display:grid; grid-template-columns:minmax(3.6em,auto) 1fr; gap:8px; align-items:center; font-size:14px }
-.pledgeBar em { font-style:normal; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#ffe08c }
-.pledgeBar.seat2 em { color:#8fe0ff }
-.pledgeBar i { all:unset; position:relative; display:block; height:12px; border-radius:6px; overflow:hidden; background:#0d2127 }
-.pledgeBar i::before { content:""; position:absolute; inset:0; transform-origin:left; transform:scaleX(var(--full,0)); background:#ffe08c }
-.pledgeBar.seat2 i::before { background:#8fe0ff }
-.pledgeBar.full i { box-shadow:0 0 0 2px #fff }
-.pledgeFoot { display:flex; flex-wrap:wrap; gap:8px; align-items:center; width:100%; margin-top:10px }
-.pledgeFoot small { margin-right:auto!important; margin-left:0!important; font-size:15px!important; color:#d3e4dc }
-@media (max-width:560px) { .pledges { flex-direction:column } }
+/* ---- The choices of a talk (choices.js): a row each, with its key, and a ring while it is held ---- */
+.picking > :is(.storyChoices,footer) { display:none!important }
+.picks { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:4px }
+:is(#ui,#sharedTalk) .pick { position:relative; display:flex; align-items:center; gap:14px; width:100%; max-width:none; min-height:54px; margin:0; padding:7px 14px 7px 10px; box-sizing:border-box; text-align:left; border-radius:12px; border:2px solid #55777b; background:#1b3740; color:#fff6dc; touch-action:none; -webkit-user-select:none; user-select:none }
+:is(#ui,#sharedTalk) .pick.held { border-color:#ffe08c; background:#28505a }
+.pick b { flex:1; min-width:0; font-size:20px; line-height:1.3; overflow-wrap:anywhere }
+.pickKeys { display:inline-flex; gap:5px; flex:none }
+.pickKeys kbd { min-width:36px; padding:0 7px; box-sizing:border-box; font:800 19px/36px system-ui,sans-serif; text-align:center; border-radius:18px; color:#0f2227; background:#dfe9e4; box-shadow:0 3px 0 #0006 }
+.pickKeys .key-a { background:#8fcf7a } .pickKeys .key-b { background:#f2897f } .pickKeys .key-y { background:#ffd76b } .pickKeys .key-x { background:#83bdf5 }
+.pickKeys .seat1 { background:#ffe08c } .pickKeys .seat2 { background:#8fe0ff }
+.pickWho { display:flex; gap:12px; flex:none; margin:0!important }
+.holder { --holder:#ffe08c; display:flex; align-items:center; gap:7px; margin:0!important; font-size:17px; font-weight:700; color:var(--holder) }
+.holder.seat2 { --holder:#8fe0ff }
+.holder[hidden] { display:none }
+.holder em { font-style:normal; max-width:7em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+:is(#ui,#sharedTalk) .holder i { width:36px; height:36px; margin:0; padding:0; border-radius:50%; background:radial-gradient(closest-side,#1b3740 58%,transparent 61%),conic-gradient(var(--holder) calc(var(--full,0)*360deg),#0c1f25 0) }
+.holder.full i { box-shadow:0 0 0 2px #fff }
+.pickFoot { display:flex; align-items:center; gap:10px; min-height:34px }
+:is(#ui,#sharedTalk) .pickFoot small { margin:0 auto 0 2px; font-size:16px; color:#d3e4dc }
+:is(#ui,#sharedTalk) .pickLeave { display:inline-flex; align-items:center; gap:8px; min-height:34px; padding:3px 14px 3px 5px; font-size:15px; border-radius:18px; border:1px solid #55777b; background:none; color:#d3e4dc }
+#sharedTalk .talkOn { display:inline-flex; align-items:center; gap:10px; min-height:46px; padding:4px 20px 4px 6px; font-size:18px; font-weight:700; border-radius:24px; color:#2b2413; background:#e8c069 }
+.talkOn .seat1 { background:#fff3cf } .talkOn .seat2 { background:#c9efff }
+.pickLeave kbd { min-width:26px; font-size:13px; line-height:26px; box-shadow:none }
+.pick::after,.pickLeave::before,.pickLeave::after { content:none!important }
+.unread .picks { animation:lightUp .2s ease-out var(--hold) both }
+#storyDialogue.picking { max-height:min(66dvh,460px) }
+#fieldSheet[open]:has(.picking) { max-height:72dvh }
+@media (max-width:560px),(max-height:540px) {
+  :is(#ui,#sharedTalk) .pick { min-height:44px; gap:9px; padding:4px 10px 4px 6px }
+  .pick b { font-size:16px }
+  .pickKeys kbd { min-width:30px; font-size:15px; line-height:30px }
+  :is(#ui,#sharedTalk) .holder i { width:28px; height:28px }
+  .holder { font-size:13px }
+}

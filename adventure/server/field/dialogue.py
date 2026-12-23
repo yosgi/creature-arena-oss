@@ -4,12 +4,14 @@ When one trainer opens a talk whose words are new, a friend on the same map who 
 stops and listens. The listener sees the speaker's own panel, follows it from page to page, and may
 answer too: an answer counts for the speaker, who started the talk.
 """
+from field.settle import SETTLE
+from field.together import HELP
 from i18n import say
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
 UNKNOWN = '？？？'  # a voice nobody can place yet; the client draws a shadow
 REST = 'rest_together'  # both go to sleep until the same hour
-HOLD = 1.1  # seconds both hold a choice that concerns both (web/pledge.js)
+HOLD = 1.1  # seconds both hold a choice that concerns both (web/choices.js)
 FRESH = 1.6  # a client that stops reporting has let go
 
 # Choices the two trainers make together, by panel: the stories add theirs.
@@ -59,7 +61,7 @@ class Dialogue:
         for i in range(2):
             if (self.words[i] and not self.panel[i] and not self.fights[i] and not self.results[i]
                 and not self.players[i].get('battling') and not self.held(i)
-                and not self.offline[i] and not self.town_busy(i)
+                and not self.offline[i] and not self.town_busy(i) and not self.mate_fights(i)
                 and not self.players[i].get('ride') and not self.players[i].get('moving')):
                 self.stop(i)
                 self.ticket += 1
@@ -81,6 +83,8 @@ class Dialogue:
 
     def tick_dialogue(self):
         self.tick_words()
+        self.tick_settle()
+        self.tick_help()
         self.tick_pledges()
         for j in range(2):
             if self.listen[j] is not None:
@@ -90,8 +94,8 @@ class Dialogue:
             if not panel or self.listen[i] is not None or self.offered[i] == panel[1]:
                 continue
             self.offered[i] = panel[1]
-            if panel[0] == WORD:
-                continue  # told to each of them already
+            if panel[0] in (WORD, HELP):
+                continue  # told to each of them already, or a trainer's own thought
             point = self.actions(i)
             words = (panel[0], str(point.get('text')))
             if not point.get('dialogue') or words in self.heard and not self.joint(i):
@@ -155,6 +159,15 @@ class Dialogue:
             return True
         if action not in ('resolve', 'dismiss') or not self.panel[i]:
             return False
+        if self.panel[i][0] == SETTLE:
+            if action == 'dismiss':
+                self.drop_settle()
+            else:
+                self.settle_act(i, value)
+            return True
+        if self.panel[i][0] == HELP:
+            self.help_act(i, action, value)
+            return True
         if self.panel[i][0] == REST:
             if action == 'dismiss':
                 self.hush(i)
@@ -195,8 +208,14 @@ class Dialogue:
         if not pair:
             return None
         there = self.panel[1-i]
-        return dict(cmds=list(pair), mate=self.partner_name(i),
+        chief = self.chief(self.panel[i][0])
+        return dict(cmds=list(pair), mate=self.partner_name(i), chief=chief,
+                    split=self.split[1] if self.split[0] == self.panel[i][0] else 0,
                     here=bool(there and there[0] == self.panel[i][0]))
+
+    def chief(self, key):
+        """The trainer who won the right to decide this, or None."""
+        return self.decider[1] if self.decider and self.decider[0] == key else None
 
     def pledge_view(self):
         return [p and [p[1], round(self.now-p[2], 2)] for p in self.pledges]
@@ -206,6 +225,13 @@ class Dialogue:
         old, self.pledges[i] = self.pledges[i], None
         if (not isinstance(value, list) or len(value) != 2 or not self.panel[i]
             or value[0] != self.panel[i][1] or value[1] not in (self.joint(i) or ())):
+            self.let_go[i] = True
+            return
+        # A held choice is reported about twice a second (web/field/dialogue.js); a longer gap means
+        # it was let go in between.
+        self.let_go[i] |= self.now-self.pressed[i] > .8
+        self.pressed[i] = self.now
+        if not self.let_go[i] or self.chief(self.panel[i][0]) == 1-i:
             return
         since = old[2] if old and old[:2] == value else self.now
         self.pledges[i] = [*value, since, self.now]
@@ -215,15 +241,20 @@ class Dialogue:
             if p and (not self.panel[i] or self.panel[i][1] != p[0] or self.now-p[3] > FRESH
                       or not self.joint(i)):
                 self.pledges[i] = None
+        for i, p in enumerate(self.pledges):
+            if p and self.chief(self.panel[i][0]) == i and self.now-p[2] >= HOLD:
+                return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
         a, b = self.pledges
-        if (not a or not b or a[1] != b[1] or self.panel[0][0] != self.panel[1][0]
+        if (not a or not b or self.panel[0][0] != self.panel[1][0]
             or self.now-max(a[2], b[2]) < HOLD):
             return
+        if a[1] != b[1]:
+            return self.disagree()
         host = 1 if self.listen[0] is not None else 0
         self.agree(host, a[1])
 
     def agree(self, host, cmd):
-        self.pledges = [None, None]
+        self.pledges, self.decider, self.split = [None, None], None, [None, 0]
         key, ticket = self.panel[host]
         self.panel[1-host] = None
         self.listen, self.mirror = [None, None], [None, None]

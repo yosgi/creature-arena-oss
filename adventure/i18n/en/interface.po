@@ -91,6 +91,34 @@ msgstr "Huh? {oldName} looks different..."
 msgid "恭喜！{oldName} 进化成了 {newName}！"
 msgstr "Congratulations! {oldName} evolved into {newName}!"
 
+#: web/choices.js
+msgid "{name}赢了，这次{name}说了算"
+msgstr "{name} won, so {name} decides"
+
+#: web/choices.js
+msgid "刚才没谈拢。再选得不一样，就比一场决定！"
+msgstr "No agreement yet. Disagree once more and a battle decides!"
+
+#: web/choices.js
+msgid "等{name}过来，两个人一起决定"
+msgstr "Waiting for {name} to come and decide together"
+
+#: web/choices.js
+msgid "你们选的不一样，再商量一下"
+msgstr "You chose differently. Talk it over"
+
+#: web/choices.js
+msgid "一起按住……"
+msgstr "Keep holding…"
+
+#: web/choices.js
+msgid "等{name}也长按同一个"
+msgstr "Waiting for {name} to hold the same one"
+
+#: web/choices.js
+msgid "两个人一起长按同一个按键"
+msgstr "Both hold the same button"
+
 #: web/couch.html web/game/title.js web/modes.js
 msgid "同屏双人"
 msgstr "Shared Screen"
@@ -499,9 +527,21 @@ msgstr "Move down"
 msgid "关闭"
 msgstr "Close"
 
+#: web/field/dialogue.js
+msgid "先商量一下"
+msgstr "Talk it over first"
+
 #: web/field.js web/field/dialogue.js web/game/lobby.js web/game/panels.js web/talk.js
 msgid "返回"
 msgstr "Back"
+
+#: web/field/dialogue.js
+msgid "按住不放，等圆圈转满"
+msgstr "Keep holding until the ring is full"
+
+#: web/field/dialogue.js
+msgid "长按按键来选"
+msgstr "Hold a button to choose"
 
 #: web/field/dialogue.js
 msgid "稍后再说"
@@ -1863,30 +1903,6 @@ msgstr "Enter"
 msgid "空格"
 msgstr "Space"
 
-#: web/pledge.js
-msgid "先商量一下"
-msgstr "Talk it over first"
-
-#: web/pledge.js
-msgid "等{name}过来，两个人一起决定"
-msgstr "Waiting for {name} to come and decide together"
-
-#: web/pledge.js
-msgid "你们选的不一样，再商量一下"
-msgstr "You chose differently. Talk it over"
-
-#: web/pledge.js
-msgid "一起按住……"
-msgstr "Keep holding…"
-
-#: web/pledge.js
-msgid "等{name}也按住同一个"
-msgstr "Waiting for {name} to hold the same one"
-
-#: web/pledge.js
-msgid "两个人一起长按，选同一个才算数"
-msgstr "Both hold the same choice to decide"
-
 #: web/popup.js
 msgid "内容分页"
 msgstr "Pages"
@@ -2246,6 +2262,14 @@ msgstr "{who}, use {move}"
 #: web/talk.js
 msgid "两人一起的对话"
 msgstr "A talk you share"
+
+#: web/talk.js
+msgid "长按按键来选，各选各的"
+msgstr "Hold a button to choose, each for yourself"
+
+#: web/talk.js
+msgid "长按按键来选，谁选都算两个人的"
+msgstr "Hold a button to choose; either choice counts for both"
 
 #: web/talk.js
 msgid "各自选择"

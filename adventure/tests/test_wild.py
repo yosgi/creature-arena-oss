@@ -142,6 +142,7 @@ class FieldTest(unittest.TestCase):
         from world.places import GYM_STAFF
         f = self.field
         f.seen[0].update({key: '胜利' for key in GYM_STAFF})
+        f.offline[1] = True  # leaving together is tested in test_exits.py
         # with the puzzles solved, the way out from the middle of the room is free as well
         f.flags.update({OPEN+plan['leader']: 'x' for plan in PLANS.values()})
         # the story is over: the old school, the village and the hold of the wreck can be entered
@@ -185,6 +186,7 @@ class FieldTest(unittest.TestCase):
         self.a['pos'] = HOME.copy()
         ident = max(f.wild)
         f.wild[ident].update(pos=center(32, 23))
+        f.offline[1] = True  # the friend stays here; leaving together is tested in test_exits.py
         self.use(0, 2)
         self.assertEqual(self.a['region'], 5)
         self.assertEqual(f.view(0)['events'], [None, None])

@@ -575,7 +575,7 @@ class Boss(Helpers, unittest.TestCase):
         f.act(1, 'reply', [f.invite['ticket'], False])
         f.panel[1] = None
         self.do(f, BOSS, 'fight', 0)
-        self.assertEqual(chapter5.FUSEBOX_BUSY, self.look(f, 'fusebox', 1)['text'])
+        self.assertEqual('help_friend', self.look(f, 'fusebox', 1)['id'])
         f.ch5_resolve(1, 'fusebox', 'cut')
         self.assertIsNone(f.ch5['boss'])
         f.finish(0, 'B')

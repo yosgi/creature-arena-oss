@@ -291,9 +291,19 @@ export function padInput(p) {
     return
   }
   padArenaHint = ''
+  if (pause.hidden && field.choosing()) {
+    // Rows to hold (choices.js), in the story box and in the card.
+    if (padWalking) { padWalking = false; setStick(null) }
+    watchPadMenu(null)
+    pad.clear()
+    padBadges(false)
+    padHint('')
+    const { a, b, x, y } = p.held || {}, e = p.press
+    field.choiceKeys({ a, b, x, y, fresh: e.a || e.b || e.x || e.y, start: e.start })
+    return
+  }
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;setStick(null)}
-    if(field.jointKeys({a:!!p.held?.a,b:!!p.held?.b,x:p.press.x,y:p.press.y})){pad.clear();return}
     // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
     if((p.press.a || p.held?.a && field.readsOn()) && next){ next.click();pad.clear();return }
