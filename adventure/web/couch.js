@@ -329,7 +329,7 @@ function readKeys(map) {
 }
 // One picture of the whole screen, whoever presses: Back / Share on a controller, 1 or 0 on the
 // keyboard (P is 2P's ball key).
-const camera = createCouchCamera({ frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
+const camera = createCouchCamera({ pads: () => seats.some(index => index != null), frames, api, shells: arenaShells, sound: () => sound?.play(1, 'shutter', { pan: 0 }) })
 const controls = [inputState(), inputState()]
 function input(i, raw, now) {
   const p = sample(controls[i], raw, now)

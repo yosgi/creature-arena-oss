@@ -79,9 +79,15 @@ class Exits(unittest.TestCase):
         put(f, 0, RANCH, door['x']-5, door['y'])
         put(f, 1, RANCH, door['x']-20, door['y'])
         run(f, .1)
-        run(f, 8, axis=(1, 0))
+        furthest = back = 0
+        for _ in range(160):
+            f.act(0, 'axis', [1, 0])  # as a held stick arrives, again and again
+            run(f, .05)
+            x = f.players[0]['pos'][0]
+            back, furthest = max(back, furthest-x), max(furthest, x)
         self.assertEqual(RANCH, f.players[0]['region'])
-        self.assertLess(f.players[0]['pos'][0], center(door['x']+1, door['y'])[0])
+        self.assertLess(furthest, center(door['x'], door['y'])[0])
+        self.assertGreater(back, 12, 'really walks back')
         put(f, 1, RANCH, door['x']-6, door['y'])
         run(f, 3, axis=(1, 0))
         self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])

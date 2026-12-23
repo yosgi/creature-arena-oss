@@ -3,7 +3,7 @@
 import { title } from '../field/context.js'
 import * as ceremony from '../ceremony.js'
 import { pageLayers, arenaLayer, pageTalk } from '../photo/compose.js'
-import { createCamera } from '../photo/camera.js'
+import { createCamera, PAD_KEY } from '../photo/camera.js'
 import { couchSeat, $, pause } from './page.js'
 import { ws, state, me } from './session.js'
 import { beep } from './sound.js'
@@ -26,5 +26,5 @@ function look() {
   return { w, h, ratio: devicePixelRatio, layers: [...pageLayers(document), arena].filter(Boolean), talks: talk ? [talk] : [],
     split: false, place: page.place, names: page.names, at: Date.now() }
 }
-const camera = couchSeat ? null : createCamera({ parent: $('game'), ready: photoReady, look, sound: () => beep('shutter'), keys: 'P' })
+const camera = couchSeat ? null : createCamera({ parent: $('game'), ready: photoReady, look, sound: () => beep('shutter'), keys: () => document.documentElement.hasAttribute('data-gamepad') ? PAD_KEY : 'P' })
 export const takePhoto = () => camera?.take()
