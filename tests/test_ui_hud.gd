@@ -683,6 +683,9 @@ func _test_opponent_flip() -> void:
 	await _setup_scene(Vector2i(720, 1280), "opponent")
 	sim.clear_hand("opponent")
 	sim.set_pokeballs("opponent", 5)
+	# The signature slot only exists for a final-stage active.
+	var own = sim.units["opponent_0"]
+	own.evolution_stage = own.max_evolution_stage
 	var sig: Dictionary = sim.grant_signature("opponent_0")
 	_give("partner")
 	_give("evolve")
@@ -699,6 +702,7 @@ func _test_opponent_flip() -> void:
 		var expect: Vector2 = Vector2(480, 576) - (sp - ar.position) / view.view_scale
 		_check(pt.distance_to(expect) < 0.01, "opponent: flipped world point %s expect %s" % [pt, expect])
 		_check(pt.x > 240.0 and pt.y > 288.0, "opponent: upper-left screen maps to world lower-right")
+	own.evolution_stage = 1
 	# 伙伴目标条列出 opponent 的队员
 	var chips: Array = hud.get_drop_chips("partner")
 	_check(chips.size() == 2 and str(chips[0]["unit_id"]) == "opponent_1" and str(chips[1]["unit_id"]) == "opponent_2", "opponent: partner chips list own team (got %s)" % str(chips))
@@ -729,6 +733,7 @@ func _test_touch_mouse_dedupe() -> void:
 		sim.settle()
 		var active_id: String = str(sim.active["player"])
 		sim.units[active_id].state = "idle"
+		sim.units[active_id].evolution_stage = sim.units[active_id].max_evolution_stage
 		var c: Dictionary = sim.grant_signature(active_id)
 		_dispatch()
 		await process_frame
@@ -1114,6 +1119,8 @@ func _test_sound_and_settings() -> void:
 	_check(not hud.get_field_rect().intersects(hud.get_settings_button_rect()), "gear outside the field")
 	# 轻点空的绝招槽：ui_click + 蓄力说明
 	_sounds.clear()
+	var active = sim.units[str(sim.active["player"])]
+	active.evolution_stage = active.max_evolution_stage
 	await _tap(hud.get_signature_slot_rect().get_center())
 	_check(_sounds == ["ui_click"] and not (hud.get("_tip") as Dictionary).is_empty(), "charge tip tap (got %s)" % str(_sounds))
 	await _teardown()
@@ -1540,7 +1547,9 @@ func _test_2v2_flip() -> void:
 			_check((y > ar.get_center().y) == mine, "%s: %s in %s half" % [tag, side, "lower" if mine else "upper"])
 		sim.clear_hand(viewer)
 		sim.set_pokeballs(viewer, 5)
-		var sig: Dictionary = sim.grant_signature(str(sim.active[viewer]))
+		var own = sim.units[str(sim.active[viewer])]
+		own.evolution_stage = own.max_evolution_stage
+		var sig: Dictionary = sim.grant_signature(str(own.id))
 		_dispatch()
 		await process_frame
 		var sp := ar.position + ar.size * Vector2(0.25, 0.2)
