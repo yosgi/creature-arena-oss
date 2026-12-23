@@ -6,7 +6,7 @@ Extra fields of p['ride'] on land:
 rear  number of times it reared after a hard stop; hop [number, x0, y0, x1, y1, duration] while
 jumping; jumps on this ride
 ball  1 when it came out of a ball, because there was no room to run up; lent borrowed from Suzuno
-(1-3 step of the lesson, 4 free ride), see stories/reins.py
+(1-3 step of the lesson, 4 free ride), see stories/reins.py. Both trainers can have one each.
 It uses the same clear / walls as walking, so a rider reaches exactly what a walker can; the
 landing cell of a jump has to be reachable too.
 """
@@ -204,7 +204,7 @@ class Steeds:
             taken.append(q['pos'])
             self.steed_then[seat] = None
             if moor and gone['seat'] == 0:
-                q['moor'] = self.steed_wait(gone, at, q['pos'])
+                self.moor_owner(seat, gone)['moor'] = self.steed_wait(gone, at, q['pos'])
         self.want_save = True
 
     def steed_wait(self, r, at, pos):
@@ -622,12 +622,13 @@ class Steeds:
         n = r.get('n')
         if type(n) is not int:
             return
-        total = self.steed_far.get((i, n), 0)+d/TILE
+        of = r.get('of', i)
+        total = self.steed_far.get((of, n), 0)+d/TILE
         if total >= 10:
-            mon = self.books[i][n]
+            mon = self.books[of][n]
             mon['ridden'] = mon.get('ridden', 0)+10
             total -= 10
-        self.steed_far[i, n] = total
+        self.steed_far[of, n] = total
 
     def steed_load(self, i, r):
         """Loading a save made on horseback: stay mounted at the same place if it still fits; a
@@ -648,6 +649,8 @@ class Steeds:
         if r['ph'] != 'ride' or self.steed_then[i] or r.get('hop'):
             return []
         out = [['off', '', 'land']]
+        if self.swap_offer(i):
+            out.append(['swap', '', 'land'])
         if r['v'] <= 20:
             out.append(['pet', '', r['form']])
         elif r['seat']:

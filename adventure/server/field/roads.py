@@ -100,7 +100,7 @@ class Roads:
             self.stop(seat)
             a = self.players[seat]
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
-            if seat != i:
+            if seat != i and seat != self.rider_mate(i):  # steed_carry brings a rear rider
                 self.get_off(seat)
                 a['pos'] = self.companion_landing(a['pos'], z, seat)
             self.events[seat] = self.notices[seat] = None

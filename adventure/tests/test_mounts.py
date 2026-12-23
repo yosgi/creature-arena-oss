@@ -6,6 +6,7 @@ import json
 import math
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from activities import mount_rules, mounts
@@ -462,12 +463,88 @@ class Together(unittest.TestCase):
         run(f, 3, i=1, axis=(1, 0))
         self.assertGreater(f.players[1]['pos'][0]-x, 60)
 
-    def test_the_dragon_carries_one_trainer(self):
+    def test_the_dragon_carries_both_trainers(self):
         f = field(form='gyarados')
         put(f, 0, TOWN, 26, 37)
         put(f, 1, TOWN, 25, 37)
         ride(f)
-        self.assertIsNone(f.join_offer(1))
+        self.assertIn(['join', '', 'gyarados'], f.mount_view(1)['mount']['do'])
+        f.act(1, 'interact', {'ride': 'join'})
+        run(f, 1.3)
+        run(f, 1, axis=(1, 0))
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+
+    def swap(self, f, i):
+        f.act(i, 'interact', {'ride': 'swap'})
+
+    def test_riders_change_seats_while_it_stands_still(self):
+        f = self.pair()
+        run(f, 1, axis=(1, 0))
+        self.swap(f, 1)
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])  # still moving
+        run(f, 4)
+        self.assertIn(['swap', '', 'lapras'], f.mount_view(1)['mount']['do'])
+        self.assertNotIn(['swap', '', 'lapras'], f.mount_view(0)['mount']['do'])
+        self.swap(f, 0)  # only the rear rider can ask for it
+        self.assertEqual([0, 1], [p['ride']['seat'] for p in f.players])
+        # Pressed twice, and by both in the same tick: they change once.
+        for i in (1, 1, 0):
+            self.swap(f, i)
+        self.assertEqual([1, 0], [p['ride']['seat'] for p in f.players])
+        x = f.players[0]['pos'][0]
+        run(f, 1.5, axis=(1, 0))
+        self.assertAlmostEqual(x, f.players[0]['pos'][0], delta=4)
+        run(f, 2, i=1, axis=(1, 0))
+        self.assertGreater(f.players[0]['pos'][0], x+40)
+        self.assertEqual(f.players[0]['pos'], f.players[1]['pos'])
+
+    def test_the_mount_stays_its_owners_after_a_change_of_seats(self):
+        f = self.pair()
+        self.swap(f, 1)
+        r = f.players[1]['ride']
+        self.assertEqual((0, 0), (r['seat'], r['of']))
+        run(f, 1)
+        self.assertIs(r, f.players[1]['ride'])  # it is not in the driver's team
+        f.act(1, 'interact', {'ride': 'off'})
+        run(f, 1)
+        self.assertEqual([None, None], [p.get('ride') for p in f.players])
+        self.assertEqual('lapras', f.players[0]['moor']['form'])
+        self.assertNotIn('moor', f.players[1])
+        # When the owner releases it, both are put ashore.
+        f = self.pair()
+        self.swap(f, 1)
+        f.books[0][f.players[1]['ride']['n']]['released'] = 1
+        run(f, .2)
+        self.assertEqual([None, None], [p.get('ride') for p in f.players])
+
+    def test_no_change_of_seats_while_the_front_rider_is_busy_or_gone(self):
+        f = self.pair()
+        f.offline[0] = True
+        self.swap(f, 1)
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+        f.offline[0] = False
+        f.panel[0] = ('meadow', 1)
+        self.swap(f, 1)
+        self.assertEqual(1, f.players[1]['ride']['seat'])
+
+    def test_changed_seats_survive_a_reload(self):
+        with tempfile.TemporaryDirectory() as folder:
+            r = saved_room(Path(folder))
+            f = r.game.field
+            f.tide_story['active'] = False
+            f.panel[:] = [None, None]
+            give(f, 0, 'lapras')
+            put(f, 0, TOWN, 26, 37)
+            put(f, 1, TOWN, 25, 37)
+            ride(f)
+            f.act(1, 'interact', {'ride': 'join'})
+            run(f, 1.3)
+            self.swap(f, 1)
+            self.assertEqual(0, f.players[1]['ride']['seat'])
+            r.save()
+            back = restored(r.path).game.field
+            self.assertEqual([1, 0], [p['ride']['seat'] for p in back.players])
+            self.assertEqual(0, back.players[1]['ride']['of'])
 
     def test_a_solo_companion_always_comes_along(self):
         for form in WATER:

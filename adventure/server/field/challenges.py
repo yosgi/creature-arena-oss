@@ -360,7 +360,7 @@ class Challenges:
                     captured = dict(level=trial.foe['level'],
                                     boxed=len(book)-1 not in self.party[i])
             self.record(i, line)
-            after = book[n]
+            after = self.books[i][n]  # a badge replaces the whole book (refresh_caps)
             if self.solo and i == 1:
                 continue
             self.results[i] = dict(kind='wildResult', result=result, trial=line,

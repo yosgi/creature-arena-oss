@@ -221,6 +221,11 @@ export function step(t,dt,who,placed,index,rowsOf) {
       wakes[i].length=0
     }
     const S=q0, driver=!r.seat
+    if(S.seat!==r.seat) {
+      // Changing places: the counters came over with the seat and are no news.
+      if(S.seat!==undefined) { S.swapAt=t; S.act=r.act?.[0]||0; S.hit=r.hit||0 }
+      S.seat=r.seat
+    }
     if(S.ph!==r.ph) {
       if(r.ph==='ride') { S.land=t; if(driver) { splash(p.region,r.at[0],r.at[1]+4,9,.8) } }
       if(r.ph==='off') { S.t0=t; S.leapt=t }
@@ -422,7 +427,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   for(const q of order) {
     const Q=state[q.i], ph=s.players[q.i].ride?.ph
     if(!Q || ph!=='ride') continue
-    const [u,v]=seatOffset(form,row,k,q.seat,two)
+    const [u,v]=passing(Q,t,two,n=>seatOffset(form,row,k,n,two),q.seat)
     const turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
     drawRider(art,c,q.look,turn,poseOf(Q,t),x+u,y+v+Math.min(dip,14))
   }
@@ -435,6 +440,13 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   }
   if(S.noteAt && t-S.noteAt<2.2) notes(c,x+Math.cos(r.a)*22,y-44,t-S.noteAt)
   for(const q of people) if(state[q.i]?.actKind==='pet' && t-state[q.i].actAt<1.6) hearts(c,x+Math.cos(r.a)*18,y-46,t-state[q.i].actAt)
+}
+// Seat offset of a rider. Just after changing places both hop past each other.
+export function passing(S,t,two,at,seat) {
+  const to=at(seat), k=two&&S.swapAt ? (t-S.swapAt)/.45 : 1
+  if(k>=1) return to
+  const from=at(1-seat), e=ease(Math.max(0,k))
+  return [from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e-Math.sin(Math.PI*e)*(seat?7:15)]
 }
 export const faceOf=a=>((Math.round(Math.atan2(-Math.cos(a),Math.sin(a))*4/Math.PI)%8)+8)%8
 function hop(art,c,R,Q,q,face,x,y,dip,form,k,t) {
@@ -788,7 +800,7 @@ export function offers(index,scene) {
   const names=index.forms
   return (scene.trip?.mount?.do||[]).map(([what,id,form])=>{
     const name=names[form]||''
-    const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('挥挥手')}[what]
+    const verb={on:tr('骑上{name}', { name }),off:form==='land'?tr('下马'):tr('上岸'),join:tr('坐到后面'),swap:tr('换位置'),find:tr('看看'),fish:tr('在这里钓鱼'),pet:tr('摸摸{name}', { name }),wave:tr('挥挥手')}[what]
     const label=what==='find' ? ({bottle:tr('捞起瓶子'),drift:tr('翻翻浮木'),crate:tr('打开箱子'),chest:tr('打开箱子'),shell:tr('看看贝壳'),nest:tr('看看草窝')}[form]||verb) : verb
     // quiet: shown on the button only, not above the head. On land you can always mount or
     // dismount, and a permanent prompt would be a nuisance.
@@ -796,7 +808,7 @@ export function offers(index,scene) {
   })
 }
 
-const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave'}, STEED_ICONS={on:'steed',join:'steed',off:'down'}
+const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave',swap:'swap'}, STEED_ICONS={on:'steed',join:'steed',off:'down'}
 // Put riding actions on the primary button and the chip. r is the result of actions.decide and is
 // modified in place; returns [[button id, action], ...]. Creatures, story and people keep the
 // primary button; only fishing gives way to mounting, and riding fills empty places. Mounting on
