@@ -115,7 +115,7 @@ func _finish(p: Prompt, side: String, ev: Dictionary) -> void:
 	var reward := str(ev.get("reward", ""))
 	if reward != "":
 		var amount := roundi(float(ev.get("amount", 0.0)) * 100.0)
-		p.gain.add_string(BattleText.shown(font, BattleText.t("battle.timing.gain_" + reward, {"n": amount})), font, maxi(_stage._min_px(), roundi(px * 0.66)))
+		p.gain.add_string(BattleText.shown(font, BattleText.t("battle.timing.gain_ultimate" if reward == "ultimate" else "battle.timing.gain_energy", {"n": amount})), font, maxi(_stage._min_px(), roundi(px * 0.66)))
 	if not (p.grade == "good" or p.grade == "perfect"):
 		return
 	var v = _stage._views.get(p.unit_id)

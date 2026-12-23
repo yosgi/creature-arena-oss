@@ -401,7 +401,6 @@ function sharedLayout(a, b, one, two, now) {
     checkedSource = null
     pendingSource = null
   }
-  if (sharedHeader.hidden === same) sharedHeader.hidden = !same
   if (same && (one.controlsAvailable === false || two.controlsAvailable === false)) splitMatch = sharedId
   const combined = same && splitMatch !== sharedId
   if (same) {
@@ -442,6 +441,9 @@ function sharedLayout(a, b, one, two, now) {
       active = false
     }
   }
+  // While the battle loads there is nothing to split yet, and it would cover the seats' bars.
+  const titled = same && (active || splitMatch === sharedId)
+  if (sharedHeader.hidden === titled) sharedHeader.hidden = !titled
   const copy = active && !arenaShells
   if (sharedArena.hidden === copy) sharedArena.hidden = !copy
   a?.sharedBattleLayout(active)

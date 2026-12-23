@@ -116,6 +116,8 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
 #encounterBar #battleMoney { color:#ffdf96 }
 /* Coins do not matter before the battle has begun. */
 #game:has(.battleIntro) #battleMoney { display:none }
+/* Over the opening picture it is the same panel for every seat and size, a little below the edge. */
+#game:has(.battleIntro) #encounterBar { left:50%; right:auto; top:calc(env(safe-area-inset-top) + 8px); transform:translateX(-50%); width:min(100% - 16px,480px); height:54px; border:1px solid #57717a; border-radius:14px; background:#132b33 }
 #encounterBar button { flex:none; box-sizing:border-box; height:38px; min-height:0; margin:0; font-size:14px; line-height:1; padding:0 12px; border-radius:10px; white-space:nowrap }
 #encounterBar #retreat { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:7px }
 /* The finger may miss the button by a little; what is drawn stays inside the bar. */

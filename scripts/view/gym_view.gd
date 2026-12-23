@@ -255,8 +255,7 @@ func overlay(ci: CanvasItem, font: Font, k: float) -> void:
 		_weather_vane(ci, g, k)
 	var key := str(g.get("line", ""))
 	if key != "" and _view._end_beat.is_empty():
-		# Below the title that the page puts over the top of the field in couch play.
-		_view.draw_battle_line(font, k, key, {"tide": Color("bfe8ff"), "wind": STRAW, "bento": Color("ffc9a0")}.get(kind, GOLD), 0.125)
+		_view.draw_battle_line(font, k, key, {"tide": Color("bfe8ff"), "wind": STRAW, "bento": Color("ffc9a0")}.get(kind, GOLD), 0.0)
 
 
 # The crest washes over the feet with rolling foam.
