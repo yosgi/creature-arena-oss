@@ -1,4 +1,4 @@
-// 野外画面只要 world.js（不带 field.js 的界面），只画画面的页面也能直接用。
+// The field view only needs world.js, not the field.js interface, so render-only pages can use it.
 import * as world from './world.js'
 import { drawGear, drawHat } from './gear_art.js'
 import { PEOPLE, lookOf, paintTrainer } from './trainer_art.js'
@@ -67,7 +67,7 @@ function measure(img, w, h) {
       }
   return { width: r - l + 1, height: b - u + 1, bottom: b + 1, mid: (r + l + 1) / 2 }
 }
-// 闪光配色每张精灵表只烘焙一次：逐帧用 c.filter 一次要 2–3 ms。
+// Shiny recolouring is baked once per sheet: c.filter costs 2-3 ms per frame.
 const shinyCache = new Map()
 function shinySheet(key) {
   let im = shinyCache.get(key)
@@ -84,8 +84,8 @@ function shinySheet(key) {
   shinyCache.set(key, im)
   return im
 }
-// 随行精灵的素材有些帧在透明画布上移动了数个像素。逐帧对齐中心和底部，
-// 让走路、转向和待机都围绕同一个世界坐标，而不是沿着素材的空白边缘跳动。
+// Some follower frames are offset by several pixels inside their transparent canvas. Centre and
+// ground each frame, so walking, turning and idling share one world position.
 const spriteAnchors = new Map()
 function stableSpriteAnchor(key,w,h,n,frame,row) {
   if(!spriteAnchors.has(key)){
@@ -129,7 +129,7 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
     Math.round(h * scale),
   )
 }
-// 人物是自己画的（trainer_art.js）：每个朝向 6 帧，第二行是走路。
+// Trainers are drawn in trainer_art.js: 6 frames per direction, second row walking.
 const framesPerDirection = 6
 const trainerSheets = [], trainerSpecs = []
 
@@ -139,7 +139,7 @@ function addSheet(spec) {
   sheet.height = 64
   const g = sheet.getContext('2d')
   paintTrainer(g, spec)
-  // 帽子跟着头一起起伏，两行都是第 1、4（走路）或 2、3（站着）帧抬起一格。
+  // Hats bob with the head: frames 1 and 4 (walking) or 2 and 3 (standing) are one pixel up.
   if (spec.hat && !spec.armor)
     for (let row = 0; row < 2; row++)
       for (let col = 0; col < 24; col++) {
@@ -156,14 +156,14 @@ function addSheet(spec) {
 function loadTrainers() {
   for (let n = 0; n < PEOPLE.length; n++) addSheet(lookOf(n))
 }
-/** 皮肤、上衣、裤子的颜色：骑在坐骑上时另画的胳膊和腿用（mounts.js）。 */
+/* Skin, top and trouser colours, for the limbs drawn separately while riding (mounts.js). */
 export function wearColors(look) {
   const s = trainerSpecs[typeof look === 'object' ? look.id : look] || trainerSpecs[0]
   return { skin: s.armor ? s.top[2] : s.skin, shirt: s.top[1], pants: s.skirt ? s.skirt[1] : s.bottom[1] }
 }
 
-// ---- 服装（商店里买的衣服）----
-// 键名和服务端 shop.OUTFITS 一致。帽子在 gear_art.js 的 drawHat 里画。
+// ---- Outfits ----
+// Keys match shop.OUTFITS on the server. Hats are drawn by drawHat in gear_art.js.
 const OUTFIT_LOOKS = {
   trainer: { hat: 'visor', top0: 'a42c3a', top1: 'd8434a', top2: 'f2564c', bottom0: '2c3b62', bottom1: '3c5288', accent0: 'e9e3d4', accent1: 'ffffff' },
   fisher: { hat: 'bucket', top0: 'c2841a', top1: 'e6b229', top2: 'ffd84a', bottom0: '28465a', bottom1: '386076', accent0: 'fff09a', accent1: 'fff8cf' },
@@ -180,7 +180,7 @@ Object.assign(OUTFIT_LOOKS, {
   purple_dress: {hat:'bow',top0:'55336b',top1:'8b61ac',top2:'c6a2de',bottom0:'55336b',bottom1:'8b61ac',accent0:'f0b7e2',accent1:'fff0f5',skirt:['#4e315e','#9e71bc','#efd1ed']},
   gold_armor: {hat:null,top0:'a8641f',top1:'e6a637',top2:'ffe39a',bottom0:'6e3b22',bottom1:'955630',accent0:'9f4147',accent1:'ed7867',armor:{trim:'#b8323f',plume:'#7a5bd0'}},
 })
-// 枫桥镇的人穿的（不在商店里卖）：晨芽生物的白大褂和正装、站长制服、糖饼婆婆的围裙、坐车的爷爷。
+// Worn by the people of Maple Bridge and never sold: lab coats, suits, uniforms, aprons.
 Object.assign(OUTFIT_LOOKS, {
   labcoat: {hat:'glasses',top0:'b7c9cd',top1:'e6f1f1',top2:'ffffff',bottom0:'4a6a72',bottom1:'5f838b',accent0:'57b79c',accent1:'8fe0c8'},
   suit: {hat:'none',top0:'2f5a62',top1:'3f7680',top2:'5a98a0',bottom0:'2a3f48',bottom1:'38525c',accent0:'e8f4f2',accent1:'ffffff'},
@@ -188,17 +188,19 @@ Object.assign(OUTFIT_LOOKS, {
   granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
   grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
 })
-// 换到热闹的地方，房子和衣服都是第一次见，全挤在一帧里现画会顿一下（枫桥镇 0.2 秒）。
-// 画野外时每帧最多现画一件，其余的排到后面几帧，正好在进场的淡入底下。菜单头像不走这里，一次就画对。
+// Arriving somewhere busy needs many new houses and outfits at once, which used to stall a frame
+// (0.2 s in Maple Bridge). The field bakes at most one per frame, hidden by the entry fade. Menu
+// portraits skip this limit and are right the first time.
 let onStage = false, baking = 0
 export const mayBake = () => !onStage || !baking++
 const staged = fn => { onStage = true; baking = 0; try { fn() } finally { onStage = false } }
 const dressedIds = new Map()
-// 玩家外观（0–7）穿上某套衣服后的精灵图编号。第一次用到时生成，之后直接取缓存。没有这套衣服就是原本的样子。
+// Sprite id of a player look (0-7) wearing an outfit, baked on first use. Unknown outfits fall back
+// to the plain look.
 export function dressed(look, outfit, accessories = {}) {
   const style = OUTFIT_LOOKS[outfit]
   if (!trainerSheets.length || !Number.isInteger(look) || look < 0 || look > 7) return look
-  // 戴了头饰就摘掉原来的帽子，不然皇冠会叠在头盔、贝雷帽上面。眼镜不影响帽子。
+  // Headgear replaces the built-in hat, or a crown would sit on a helmet. Glasses do not.
   const own = PEOPLE[look], bare = !!accessories?.head && accessories.head !== 'heart_glasses'
   if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
@@ -210,10 +212,11 @@ export function dressed(look, outfit, accessories = {}) {
   return Object.keys(accessories || {}).length ? {id,accessories} : id
 }
 
-// 坐下、骑乘时双手有别的事：剑和盾背到背上。
+// Sitting or riding keeps both hands busy, so sword and shield go on the back.
 export const stowed = costume => typeof costume === 'object' ? { ...costume, stow: true } : costume
 
-// 手持、盾、背饰和头饰在 gear_art.js，跟着这一帧的手和头走。
+// Held items, shields, back items and headgear come from gear_art.js and follow this frame's hands
+// and head.
 function costumeLayer(g, costume, direction, layer, bob, pose) {
   if (!costume || typeof costume !== 'object') return
   const {accessories:a={},stow}=costume
@@ -223,7 +226,7 @@ function costumeLayer(g, costume, direction, layer, bob, pose) {
   g.restore()
 }
 const trainerHeadRows=new Map()
-// 正面站着那一格最高的一行（算上帽子）。
+// Topmost row of the front-facing standing frame, hat included.
 const trainerTops=new Map()
 function trainerTop(id) {
   if(!trainerTops.has(id)){
@@ -260,7 +263,7 @@ function trainerSprite(g, id, x, y, face = 0, phase = null, time = 0, scale = 1)
   g.save()
   g.translate(Math.round(x*2)/2,Math.round(y*2)/2)
   g.scale(scale,scale)
-  // 身子这一帧抬起一格没有：走路是第 1、4 帧，站着呼吸是第 2、3 帧。
+  // Whether this frame lifts the body one pixel: frames 1 and 4 walking, 2 and 3 breathing.
   const bob=-Number(phase===null?frame===2||frame===3:frame%3===1)
   const pose={walking:phase!==null,frame,time,fist:(hx,hy)=>g.drawImage(trainerSheets[id],col*24+12+hx,(phase===null?0:32)+32+hy,2,2,hx,hy,2,2)}
   costumeLayer(g,costume,direction,'back',bob,pose)
@@ -287,8 +290,8 @@ function hero(id, x, y, face = 0, phase = null, scale = 1) {
   if (!silhouette) oval(x, y, 6.5 * scale, 1.9 * scale, '#14263455')
   trainerSprite(c, id, x, y, face, phase, c === ctx || c === screen || silhouette ? t : 0, scale)
 }
-// 描边用：把同一帧的精灵画到别的画布上取轮廓。不画脚下的影子（影子半透明，会描出一圈椭圆），
-// 待机动画用同一时刻，轮廓和屏幕上那一帧对得上。
+// For outlines: draw the same frame elsewhere to take its silhouette. Shadows are skipped (their
+// alpha would be outlined as an ellipse) and idle uses the same clock as the screen.
 let silhouette = false
 function drawOn(g, fn) {
   const previous = c
@@ -296,8 +299,8 @@ function drawOn(g, fn) {
   silhouette = true
   try { fn(g) } finally { c = previous; silhouette = false }
 }
-// 过场用的走路长条：同一朝向的每帧按脚底中点对齐，横着排成一张（battle_intro.js 只露一格、逐格平移）。
-// 图还没载入时返回 null。tall 是伙伴本身的高度（不含透明边）。
+// Walking strip for the battle intro: every frame of one direction, aligned on the feet, side by
+// side. Null until the sheet has loaded. tall is the creature's height without padding.
 export function walkStrip(id, face, anim = 'Walk', shiny = false) {
   const key = id + anim, src = imgs[key]
   if (!src?.bounds) return null
@@ -329,7 +332,7 @@ export function portrait(canvas, id, mon = false) {
     const { width, height } = imgs[id + 'Idle'].bounds
     sprite(id, 24, 42, 0, 'Idle', Math.min(2, 40 / width, 38 / height), 0)
   } else {
-    // 对话头像：从帽顶到围巾。帽子越高缩得越小，脸总在框里。
+    // Dialogue portrait, hat to scarf. Taller hats scale it down so the face stays in frame.
     const own = typeof id === 'object' ? id.id : id
     const top = Math.max(0, Math.min(trainerTop(own), typeof id === 'object' && id.accessories?.head ? trainerHeadRow(own, 18, false) + 26 : 32))
     const k = Math.min(2.5, 46 / (23 - top))
@@ -499,7 +502,7 @@ export function photo(canvas, players, votes, rescued, lamp = true) {
   c.restore()
   c = ctx
 }
-// 两张灯塔下的照片（dragon_photo.py）：固定在 t = 0 那一刻，每次打开都一样。
+// The two lighthouse photos (dragon_photo.py), frozen at t = 0 so they always look the same.
 function snapshot(canvas, paint) {
   const previous = c, at = t
   c = canvas.getContext('2d')
@@ -515,12 +518,12 @@ function lawn(top, colors) {
     if (i % 10 === 0) rect(i, y + 6 + rnd(i + 3) * 26, 1, 3, colors[2])
   }
 }
-// 合照：shot = {looks: [两人当时的样子], fed: 有没有喂过面包}。
+// Group photo: shot = { looks: both players at that time, fed: whether it was given bread }.
 export function dragonPhoto(canvas, shot) {
   snapshot(canvas, () => {
     bay(320, 174, { at: 0.5, k: 1.22 })
     lawn(134, ['#4c6b58', '#83a56d', '#b9cc86'])
-    // 尾巴上的灯：在它身后照出一圈光。
+    // The tail lamp throws a circle of light behind it.
     glow(160, 122, 46, '#ffd36a')
     const [a, b] = shot.looks.map(p => dressed(p.look, p.outfit, p.accessories))
     sprite('lamp', 160, 159, 0, 'Idle', 2.3, 0)
@@ -535,23 +538,23 @@ export function dragonPhoto(canvas, shot) {
     }
   })
 }
-// 旧照片：主人只有背影，怀里抱着小时候的电龙。
+// Old photo: its owner from behind, holding the young Ampharos.
 export function oldPhoto(canvas) {
   snapshot(canvas, () => {
     bay(320, 174, { at: 0.36, k: 1.22 })
     lawn(134, ['#5c6458', '#94987a', '#bcb88e'])
-    // 横抱在胸前：先画小羊再画背影，一边探出头，另一边露出尾巴尖。
+    // Held across the chest: the lamb is drawn before the back, head out one side, tail the other.
     const lamb = meta.partners.findIndex(p => p.id === 'mareep')
     drawOn(c, () => sprite(lamb, 180, 153, 6, 'Idle', 2.1, 0))
     hero(dressed(4, 'explorer', {}), 178, 161, 4, null, 2)
     c.globalCompositeOperation = 'color'
     rect(0, 0, 320, 174, '#b58a58')
-    // 纯黑的描边也褪成深褐色。
+    // Pure black outlines fade to dark brown as well.
     c.globalCompositeOperation = 'lighten'
     rect(0, 0, 320, 174, '#4a3320')
     c.globalCompositeOperation = 'source-over'
     rect(0, 0, 320, 174, '#f3dcae38')
-    // 折痕、磨白的边角。
+    // Creases and worn corners.
     line(238, 0, 226, 174, '#fff4d866', 1)
     line(0, 52, 320, 47, '#fff4d83d', 1)
     for (const [x, y] of [[0, 0], [320, 0], [0, 174], [320, 174]]) oval(x, y, 20, 13, '#f3e3c2d0')
@@ -740,12 +743,12 @@ export async function init(data) {
     ...Object.keys(meta.sprites).filter(k => !k.startsWith('wild_')).map(loadSheet)])
   tiles = imgs.tiles
 }
-// 野外的缩放（CSS 像素 / 世界像素）：室内按房间大小，室外按画面大小。单座位 draw 和多镜头 drawViews 共用。
-// 一眼看得全的小屋子（264×240）撑满画面；大厅和道馆跟着人走，多露一点四周。
+// Field zoom in CSS pixels per world pixel: by room size indoors, by view size outdoors. Small
+// rooms (264x240) fill the view; halls and gyms follow the player and show more surroundings.
 const fieldZoom = (s, me, w, h) => s.players[me].region>=meta.field.zones.length ?
   (world.wholeRoom(s.players[me].region) ? Math.min(w/270,h/244,4) : Math.min(w/278,h/314,3)) :
   Math.max(w/780, h/540, Math.min(w/252,h/215,2.85))
-// 单座位：整块画布一个镜头，每个世界像素 RESOLUTION 个画布像素。
+// Single seat: one camera on the whole canvas, RESOLUTION canvas pixels per world pixel.
 export function draw(s, me) {
   t = performance.now() / 1000
   const w = board.clientWidth,
@@ -764,13 +767,13 @@ export function draw(s, me) {
   else if (s?.fight) rect(0, 0, W, H, '#132b33')
   else bay(W, H)
 }
-// 多镜头：一块画布上画几个座位的镜头（同屏的合屏、分屏）。list 每项 {s, me, rect, cam}：
-//   s / me：这个座位的状态和座位号（每个镜头用自己座位的状态，服务端按座位裁剪）；
-//   rect：[x, y, w, h]，画布上的位置（CSS 像素），不给就是整块；每块按 fieldZoom 各算缩放（室内、室外可以不同）；
-//   cam：原样交给 world.drawView（split / clip / center / tags / prompts / focus / target，见那里）。
-// 状态按 list 的顺序交给 world.frame：同一个东西出现在几份状态里时以后面的为准，调用方把最新收到的状态放最后。
-// 画的顺序（谁压在上面）和收到的先后不一样时，每项给 at（收到的时刻）：交给 frame 时按 at 从早到晚排，画仍按 list 的顺序。
-// 只画野外；now 可以注入（秒），缺省取 performance.now()。
+// Several cameras on one canvas (couch merged and split views). Each item is { s, me, rect, cam }:
+//   s, me  that seat's own state and index (the server culls state per seat)
+//   rect   [x, y, w, h] in CSS pixels, whole canvas by default; each rect has its own zoom
+//   cam    passed to world.drawView (split / clip / center / tags / prompts / focus / target)
+// Items are drawn in list order. world.frame lets later states win, so when draw order differs from
+// arrival order, each item carries at (arrival time) and frame gets them sorted by it. Field only.
+// now is injectable, in seconds.
 export function drawViews(list, now = performance.now() / 1000) {
   t = now
   const w = board.clientWidth, h = board.clientHeight
@@ -778,19 +781,20 @@ export function drawViews(list, now = performance.now() / 1000) {
     const [x, y, vw, vh] = v.rect || [0, 0, w, h]
     return { ...v, x, y, vw, vh, z: fieldZoom(v.s, v.me, vw, vh) }
   })
-  // 画布分辨率按最小的缩放定：每个镜头的每个世界像素都至少 RESOLUTION 个画布像素（缩放不到 1 的小镜头不再加大画布）。
+  // The smallest zoom sets the canvas resolution: every camera gets at least RESOLUTION canvas
+  // pixels per world pixel, but a zoom below 1 does not enlarge the canvas further.
   const k = RESOLUTION / Math.max(1, Math.min(...views.map(v => v.z), 3))
   const bw = Math.ceil(w * k), bh = Math.ceil(h * k)
   if (board.width !== bw || board.height !== bh) {
     board.width = bw
     board.height = bh
-    // 画布换了尺寸，变换也清掉了：下次单座位 draw 重新设。
+    // Resizing cleared the transform; the next single-seat draw must set it again.
     W = H = undefined
   }
   c = ctx
   onStage = true
   baking = 0
-  // 中途出错也要配平 save/restore，不然裁剪区和状态栈一帧帧叠上去（评审 N5）。
+  // Balance save/restore even on errors, or clips and state would pile up every frame.
   ctx.save()
   try {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -798,7 +802,7 @@ export function drawViews(list, now = performance.now() / 1000) {
     ctx.imageSmoothingEnabled = false
     world.frame(t, views.some(v => v.at != null) ? [...views].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) : views)
     views.forEach((v, n) => {
-      // 镜头的左上角取整到画布像素：地形块的边落在整像素上，块和块之间不会透出细缝。
+      // Round the camera to canvas pixels so terrain chunks meet without seams.
       const ox = Math.round(v.x * k), oy = Math.round(v.y * k), s = k * v.z
       const vw = Math.ceil(v.vw / v.z), vh = Math.ceil(v.vh / v.z)
       ctx.save()
@@ -812,9 +816,11 @@ export function drawViews(list, now = performance.now() / 1000) {
           ctx.setTransform(s, 0, 0, s, ox, oy)
           world.drawView(ctx, v.s, v.me, vw, vh, t, v.cam)
         } else {
-          // 缩放比别的镜头大（分屏时一边室内一边室外）：每世界像素不是整数个画布像素，直接画地形块之间会有缝。
-          // 要裁的镜头（合屏的 2P）也走这里：斜着的裁切边会让几百次贴图每次都过一遍遮罩，显卡时间翻两三倍；先不裁画好，贴的时候只裁一次。
-          // 先按单座位的分辨率（RESOLUTION）画到这个镜头自己的离屏画布，再整张贴上来（和 iframe 画布被 CSS 放大一样）。
+          // A camera zoomed in further than the rest (indoors beside outdoors) has no whole number
+          // of canvas pixels per world pixel, and chunks would show seams. A clipped camera (2P in
+          // the merged view) comes here too: a slanted clip would mask hundreds of draws and cost
+          // 2-3 times the GPU time. Both render to their own off-screen canvas first and are
+          // composited once.
           const off = (spare[n] ||= document.createElement('canvas'))
           if (off.width !== vw * RESOLUTION || off.height !== vh * RESOLUTION) {
             off.width = vw * RESOLUTION
@@ -827,7 +833,8 @@ export function drawViews(list, now = performance.now() / 1000) {
           c = screen = g
           let poly = null
           try { poly = world.drawView(g, v.s, v.me, vw, vh, t, v.cam && { ...v.cam, defer: true }) }
-          // 画到一半出错：没收回的裁切和透明度会留在这张画布上，清空重来，免得后面每一帧都带着。
+          // After an error, reset the canvas: leftover clips and alpha would stick to every later
+          // frame.
           catch (e) { off.width = off.width; throw e } finally { c = ctx; screen = null }
           if (poly) {
             ctx.setTransform(s, 0, 0, s, ox, oy)
@@ -841,8 +848,8 @@ export function drawViews(list, now = performance.now() / 1000) {
     })
   } finally { onStage = false; ctx.restore() }
 }
-// drawViews 里缩放不同的镜头各用一块离屏画布（按 list 里的位置）。
-// screen：正在当作屏幕画的离屏画布，人物待机动画照常走（不是取轮廓用的临时画布，评审 N1）。
+// Off-screen canvases for such cameras, by list position. screen is the one standing in for the
+// screen, where idle animations must run (unlike temporary silhouette canvases).
 const spare = []
 let screen = null
 

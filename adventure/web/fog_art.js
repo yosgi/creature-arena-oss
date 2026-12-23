@@ -1,5 +1,6 @@
-// 城外雾林《雾是谁的家》的人和景：栖婆婆（站着梳毛、歇着、睡着、去世）、雾面狐（跟着人、陷在沟里、梳毛）、
-// 双弹瓦斯和幼崽、湖东雾桥的桥栏、人挖的浅沟。人物用像素表，第一次用到时烤成小图；动作只看时间和人的位置，不存状态。
+// Characters and scenery of the Misty Pines story: Granny Qi, her Hazefox, Weezing and its young,
+// the bridge railings, the ditch. People are pixel tables baked on first use; motion depends only
+// on time and positions, with no state kept.
 
 const INK = { 0: '#3a2b38', 1: '#f1eeee', 2: '#c3bcc8', 3: '#f4cba6', 4: '#d9a07e', 5: '#8a5674', 6: '#64405c', 7: '#f8edd0', 8: '#d9c49c', 9: '#c58536', a: '#4f8f8c', b: '#376a6d', c: '#ec9d8c', d: '#54382f' }
 const HEAD = [
@@ -19,7 +20,7 @@ const HEAD = [
   '..00133333333100..',
   '...000444444000...',
 ]
-// 闭着眼睛的头只换两行。
+// The head with closed eyes differs in two rows.
 const SHUT = HEAD.map((row, n) => n === 9 ? '001233333333332100' : n === 10 ? '012230033330032210' : row)
 const BODY = [
   '..0aa03333330aa0..',
@@ -38,7 +39,7 @@ const BODY = [
   '...00dd0000dd00...',
   '....0000..0000....',
 ]
-// 坐着：裙摆铺开，手放在膝上。
+// Sitting: skirt spread, hands on the knees.
 const LAP = [
   '..0aa03333330aa0..',
   '.0aaaaa0000aaaaa0.',
@@ -53,7 +54,7 @@ const LAP = [
   '.0666dd0000dd6660.',
   '..000000..000000..',
 ]
-// 雾面狐的两个姿势取自它自己的精灵图（趴下、挣扎），朝左；趴着的不画腿。
+// Hazefox lying and struggling, taken from its own sprites, facing left. Lying shows no legs.
 const LYING = [
   '.....0..................',
   '....010.............00..',
@@ -100,7 +101,7 @@ function image(art, name, rows, ink) {
   }))))
   return baked.get(name)
 }
-// 底边中点放在 (x, y)，放大 k 倍；flip 左右翻，lean 是绕底边中点转的角度。
+// Bottom centre at (x, y), scaled by k; flip mirrors, lean rotates around the bottom centre.
 function stamp(art, c, name, rows, ink, x, y, { k = 1, flip = false, lean = 0 } = {}) {
   c.save()
   c.imageSmoothingEnabled = false
@@ -118,7 +119,7 @@ function comb(art, x, y) {
   rect(x - 5, y - 1, 10, 2, '#7a4b22'); rect(x - 4, y - 1, 8, 1, '#c58536')
   for (let n = -4; n < 5; n += 2) rect(x + n, y + 1, 1, 3, '#c58536')
 }
-// 头上飘的小 z：只有睡着才画。
+// Small z's above the head, only while asleep.
 function snore(c, x, y, t) {
   c.save()
   c.textAlign = 'left'
@@ -132,9 +133,9 @@ function snore(c, x, y, t) {
   c.restore()
 }
 
-// 栖婆婆。pose：stand 站着；rest 坐着歇，闭着眼；sleep 睡着，呼吸一起一伏、手搭在雾面狐背上；
-// gone 去世了：头低低垂着，不再有呼吸和小 z，手松开落在身边，梳子掉在手旁。
-// tool：手里有没有梳子。站着时她总在一下一下地梳，这是她的习惯动作；没有梳子，手也还在那样动。
+// Granny Qi. pose: stand; rest, sitting with eyes closed; sleep, breathing with a hand on the
+// Hazefox; gone, head bowed, no breath or z's, the hand fallen and the comb beside it. tool:
+// holding the comb. She always combs while standing, by habit, even without one.
 export function granny(art, c, u, v, { pose = 'stand', tool = false, pet = false } = {}, t = 0) {
   art.figure?.(9, u, v)
   art.oval(u, v, 9, 2.6, '#14263455')
@@ -143,7 +144,7 @@ export function granny(art, c, u, v, { pose = 'stand', tool = false, pet = false
     stamp(art, c, 'body', BODY, INK, u, v)
     stamp(art, c, 'head', HEAD, INK, u, v - 14)
     if (pet) return comb(art, u + 14 + swing * 5, v - 8)
-    // 一手托着从雾面狐身上梳下来的一撮毛，一手梳。
+    // One hand holds a tuft combed from the Hazefox, the other combs.
     art.oval(u - 2, v - 6, 5.5, 3, '#3a2b38'); art.oval(u - 2, v - 6.5, 4.5, 2.2, '#d8cdf1')
     if (tool) comb(art, u + swing * 4, v - 10 + Math.abs(swing))
     art.oval(u + 3 + swing * 4, v - 9, 2, 1.8, '#f4cba6')
@@ -164,12 +165,12 @@ export function granny(art, c, u, v, { pose = 'stand', tool = false, pet = false
     snore(c, u + 10, v - 27, t)
   }
 }
-// 睡着的栖婆婆搭在雾面狐背上的那只手，画在雾面狐之后。
+// Her sleeping hand on the Hazefox's back, drawn after the fox.
 export function restingHand(art, u, v) {
   art.line(u + 8, v - 7, u + 17, v - 6, '#8a5674', 3.4)
   art.oval(u + 18, v - 6, 2.4, 1.9, '#f4cba6')
 }
-// 对话框里栖婆婆的头像。画布内坐标 48×48。
+// Dialogue portrait of Granny Qi on a 48x48 canvas.
 export function grannyPortrait(art, canvas) {
   const g = canvas.getContext('2d')
   g.imageSmoothingEnabled = false
@@ -178,14 +179,17 @@ export function grannyPortrait(art, canvas) {
   g.drawImage(image(art, 'head', HEAD, INK), -1, 1, 45, 37)
 }
 
-// 趴着的雾面狐。它的习惯动作：眼睛不好，趴下时总要把下巴搁在熟悉的人的鞋上。(x, y) 是下巴的位置，right 表示头朝右。
+// The Hazefox lying down. Its sight is poor, so it rests its chin on the shoes of someone it knows.
+// (x, y) is the chin; right means facing right.
 export function lyingFox(art, c, x, y, right = false, t = 0) {
   const u = x + (right ? -13 : 13)
   art.oval(u, y + 1, 15, 3, '#18273950')
   stamp(art, c, 'lying', LYING, LYING_INK, u, y + 1 + Math.sin(t * 1.7) * .4, { k: 1.25, flip: right })
 }
-// 跟着人走的雾面狐。人一站住，它就自己走到那个人脚边趴下；身上缠着的泥和枯叶一簇簇画出来，梳一下掉一簇。
-// 位置按座位记（heel），两个镜头画同一只时同一刻只推进一次。trail 是随行位置，at 是带着它的人的脚下，moving 是人在不在走。
+// The Hazefox following a player. When the player stops it walks to their feet and lies down; mud
+// and leaves in its fur come off tuft by tuft with each combing. Positions are per seat (heel) and
+// advance once per instant even with two cameras. trail is the follower position, at the player's
+// feet, moving whether the player walks.
 const heels = new Map()
 export function heel(seat, trail, at, moving, t) {
   const old = heels.get(seat), far = old && Math.hypot(old.x - trail[0], old.y - trail[1]) > 170
@@ -219,20 +223,21 @@ export function followFox(art, c, id, s, care, t) {
   }
 }
 
-// 人挖的浅沟：从河边一直挖到洼地，沟底还有一点泥水。(u, v) 是陷住雾面狐的那一头。画在地面上。
+// The dug ditch from the river to the hollow, still muddy. (u, v) is the end that traps the
+// Hazefox. On the ground layer.
 export function ditch(art, u, v) {
   const { oval, rect } = art
-  // 先画整条沟沿，再画沟壁和沟底，免得一节一节叠成木头的样子。
+  // Draw the whole rim first, then walls and floor, or the segments would look like stacked logs.
   const run = (r, h, dy, color) => { for (let n = 0; n < 44; n++) oval(u - 86 + n * 2, v + dy + Math.sin(n * .22) * 2.5, r, h, color) }
   run(9, 9, 1, '#8a6a44'); oval(u + 4, v, 19, 11.5, '#8a6a44')
   run(7.5, 7, 0, '#5b4229'); oval(u + 4, v - .5, 17, 9.5, '#5b4229')
   run(6.5, 3.6, 1.5, '#33291f')
   oval(u + 4, v + 1, 14, 6, '#33291f'); oval(u + 2, v + 2.5, 9, 2.6, '#4d6a6d'); oval(u - 1, v + 2, 3.5, .8, '#8fb3b2')
-  // 沟沿上翻出来的土块和一截旧木桩：看得出是人挖的。
+  // Clods on the rim and an old stake show that people dug it.
   for (const [x, y] of [[-62, -11], [-40, 11], [-18, -12], [18, -13], [26, 8]]) { oval(u + x, v + y, 4, 2.4, '#6f5233'); oval(u + x - 1, v + y - 1, 2.6, 1.3, '#a5845a') }
   rect(u - 53, v - 21, 4, 14, '#3f2f22'); rect(u - 52, v - 21, 2, 12, '#96724a'); rect(u - 56, v - 19, 10, 2, '#c94f3d')
 }
-// 陷在沟里的雾面狐：后腿没在泥里，一下一下往外挣；人走近就往后缩。
+// The trapped Hazefox pulls at its sunken hind legs and shrinks back when someone comes close.
 export function trappedFox(art, c, u, v, me, t) {
   const d = Math.hypot(me[0] - u, me[1] - v), shy = clamp((70 - d) / 40, 0, 1)
   const pull = Math.max(0, Math.sin(t * 3.4)) * (Math.sin(t * .9) > -.3 ? 1 : 0)
@@ -240,20 +245,20 @@ export function trappedFox(art, c, u, v, me, t) {
   c.beginPath(); c.rect(u - 40, v - 50, 80, 52); c.clip()
   stamp(art, c, 'trapped', TRAPPED, TRAPPED_INK, u + 2 + shy * 3 * Math.sign(u - me[0] || 1) - pull * 1.5, v + 9 - pull * 1.5, { k: 1.35, lean: .16 - pull * .05 })
   c.restore()
-  // 前沿的泥盖住没进去的腿。
+  // Mud in front covers the sunken legs.
   art.oval(u + 5, v + 5, 15, 4.6, '#5b4229'); art.oval(u + 5, v + 6.5, 14, 3.4, '#7a5c39')
   if (pull > .4) for (const n of [-1, 0, 1]) art.oval(u + 10 + n * 6, v - 3 - pull * 6 - Math.abs(n) * -2, 1.4, 1.4, '#4b3722')
 }
 
-// 双弹瓦斯和幼崽。它的习惯动作：有只小的总想往外飘，它绕到外面，把小的拢回身后。
-// mood：guard 守着（人走近就挡到前面，小的全缩到它背后）；calm 认得你了，不再挡，小的会凑过来；
-// left 它不在了，剩下的挤在一起，最前面空着；brave 最小的那只学着它挡在最前面。
+// Weezing and its young. One little one keeps drifting off and is herded back. mood: guard,
+// blocking the way with the young behind it; calm, it knows you and they come closer; left, it is
+// gone and the rest huddle around an empty place; brave, the smallest takes that place in front.
 const NEST = [[-20, -13], [18, -15], [-2, -22], [27, -3]]
 export function herd(art, ids, u, v, me, mood, boss, t) {
   const dx = me[0] - u, dy = me[1] - v, d = Math.hypot(dx, dy) || 1, near = clamp((112 - d) / 36, 0, 1)
   const look = (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
   const alone = mood === 'left' || mood === 'brave', cycle = (t % 7) / 7
-  // 跑远的那只（第 3 只）：0–.35 往外飘，.35–.5 它绕过去，.5–.75 一起回来。
+  // The stray (no. 3) drifts out for 0-.35, is reached by .5 and brought back by .75.
   const out = mood === 'guard' ? (cycle < .35 ? ease(cycle / .35) : cycle < .5 ? 1 : 1 - ease((cycle - .5) / .25)) * (1 - near) : 0
   const fetch = mood === 'guard' ? (cycle < .3 ? 0 : cycle < .5 ? ease((cycle - .3) / .2) : cycle < .75 ? 1 - ease((cycle - .5) / .25) : 0) * (1 - near) : 0
   const items = []
@@ -261,7 +266,7 @@ export function herd(art, ids, u, v, me, mood, boss, t) {
     let x = u + a, y = v + b, size = .5, bob = Math.sin(t * 1.6 + n * 2) * 2
     if (n === 3) { x += out * 26; y += out * 15 }
     if (mood === 'guard') {
-      // 缩到它背后：人在哪边，就躲到另一边。
+      // Behind its back, on the side away from the player.
       x = mix(x, u - dx / d * 27 + (n - 1.5) * 19, near); y = mix(y, v - dy / d * 26 - 15 + (n % 2) * 7, near)
     } else if (mood === 'calm') {
       x = mix(x, u + dx * .55 + (n - 1.5) * 13, near * clamp(d / 40 - .4, 0, 1)); y = mix(y, v + dy * .55 - 6 + (n % 2) * 8, near * clamp(d / 40 - .4, 0, 1))
@@ -279,13 +284,14 @@ export function herd(art, ids, u, v, me, mood, boss, t) {
       art.sprite(ids.weezing, x, y + Math.sin(t * 2) * 2, near ? look : fetch > .1 ? 6 : 0, 'Idle', size ? Math.min(2, 50 / Math.max(size.width, size.height)) : 1.4)
     }])
   } else if (mood === 'left') {
-    // 它原来的位置：只剩一圈散不开的薄雾。
+    // Where it used to be: a ring of mist that will not clear.
     for (let n = 0; n < 4; n++) art.oval(u + Math.sin(t * .5 + n * 1.6) * 13, v + 5 + Math.cos(t * .4 + n) * 4, 10, 3, '#e6eef02e')
   }
   items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]())
 }
 
-// 背风的老树根：雾面狐躲在这里。画在地面上，它走了以后树根还在。
+// The sheltered roots where the Hazefox hides. On the ground layer, and still there after it
+// leaves.
 export function roots(art, u, v) {
   const { oval, rect, line } = art
   oval(u, v + 2, 27, 8, '#14263440'); oval(u, v + 1, 20, 6, '#6a5334'); oval(u - 3, v, 14, 4, '#8f7443')
@@ -296,12 +302,12 @@ export function roots(art, u, v) {
   }
   oval(u, v - 7, 9, 8, '#241912')
 }
-// 头上跳的感叹号：下一步该找谁，不看字也知道。
+// A bouncing exclamation mark shows whom to see next without reading.
 export function callMark(art, u, y, t) {
   const v = y - Math.abs(Math.sin(t * 4)) * 5
   art.rect(u - 4, v - 2, 8, 17, '#253342'); art.rect(u - 3, v - 1, 6, 15, '#ffda4a'); art.rect(u - 3, v + 8, 6, 2, '#253342')
 }
-// 剧情地点（life.landmarks 每个地点问一次）。返回 true 表示画完了。
+// Asked for each story spot by life.landmarks; true means it was drawn here.
 export function landmark(art, c, s, u, v, me, t, ids) {
   if (s.young) herd(art, ids, u, v, me, s.mood, s.kind === 'boss', t)
   else if (s.id === 'fog_ditch') trappedFox(art, c, u, v, me, t)
@@ -315,7 +321,8 @@ export function landmark(art, c, s, u, v, me, t, ids) {
       if (s.pose === 'sleep') restingHand(art, u, v)
     }
   } else if (s.pet) {
-    // 走远路以后：雾面狐守在桥头，身边是那把梳子。听见熟悉的脚步，它会挪过来把下巴搁到你的鞋上。
+    // After the long journey: the Hazefox waits at the bridge beside the comb. Hearing familiar
+    // steps, it moves over and lays its chin on your shoe.
     const d = Math.hypot(me[0] - u, me[1] - v), k = s.known ? ease((62 - d) / 26) : 0, right = me[0] > u
     comb(art, u + (right ? -24 : 24), v + 3)
     lyingFox(art, c, mix(u + (right ? 13 : -13), me[0] + (right ? -5 : 5), k), mix(v, me[1] + 1, k), right, t)
@@ -324,7 +331,8 @@ export function landmark(art, c, s, u, v, me, t, ids) {
   return true
 }
 
-// 湖东雾桥的桥栏：上下两道，桥头往外撇开，柱顶挂着雾灯。x0..x1 是桥面的左右，y0 / y1 是上下两边。
+// Bridge railings: two rows flaring out at the ends, fog lamps on the posts. x0..x1 spans the deck,
+// y0 and y1 are its upper and lower edges.
 function post(art, x, y, tall, lamp, t) {
   const { rect, oval, glow } = art
   oval(x, y, 4, 1.6, '#14263455')
@@ -342,7 +350,7 @@ export function bridgeRails(art, objects, [x0, x1, y0, y1], t) {
     for (let x = x0 + 12; x < x1 - 6; x += 24) post(art, x, y0, 14, false, t)
     post(art, x1, y0, 21, true, t)
   }])
-  // 撇开的那一段在后面：靠着它坐的人要画在前面。
+  // The flared part is behind anyone leaning on it.
   objects.push([y0 - 20, () => {
     rail(art, x1, y0, x1 + 14, y0 - 20); rail(art, x1 + 14, y0 - 20, x1 + 62, y0 - 20)
     post(art, x1 + 38, y0 - 20, 14, false, t); post(art, x1 + 62, y0 - 20, 16, false, t); post(art, x1 + 14, y0 - 20, 16, false, t)
@@ -353,7 +361,8 @@ export function bridgeRails(art, objects, [x0, x1, y0, y1], t) {
     post(art, x1 + 16, y1 + 14, 15, false, t); post(art, x1, y1, 21, true, t)
   }])
 }
-// 这片区域一直都在的景物（regions.ZONE_LOOK 的 scenery）：地面上的先画，立着的按前后放进 objects。
+// Permanent scenery of a region (scenery in regions.ZONE_LOOK): ground parts are drawn first,
+// standing ones go into objects by depth.
 export function scenery(art, objects, list, view, t) {
   for (const [kind, ...at] of list || []) {
     if (kind === 'ditch') {
@@ -364,8 +373,9 @@ export function scenery(art, objects, list, view, t) {
   }
 }
 
-// ---- 「另一边」：单人时把镜头切到同伴那一处 ----
-// 雾先涌上来盖住画面，盖满的时候换地方，再散开；说完用同样的办法回来。
+// ---- The other side: in solo play, cut to where the partner is ----
+// Mist covers the view, the place changes under full cover, and it clears; the same on the way
+// back.
 const COVER = .45, asides = new Map()
 export function asideCamera(trip, me, cx, cy, t) {
   const want = trip?.aside || null
@@ -377,7 +387,7 @@ export function asideCamera(trip, me, cx, cy, t) {
   if (!a.at && !a.next && !a.k) { asides.delete(me); return [cx, cy] }
   return a.at ? [a.at[0] * 24 + 26, a.at[1] * 24 + 34] : [cx, cy]
 }
-// 走散的同伴本来不在这份状态里（位置被雾遮着），这时候让人看见他站在那儿听。
+// The separated partner is masked in this state; show them standing there, listening.
 export function asidePartner(art, objects, me, look, t) {
   const at = asides.get(me)?.at
   if (!at) return

@@ -213,7 +213,7 @@ function paginate(root, units, anchor = root) {
   show(state)
 }
 
-// 这块内容不要翻页条了：清掉上一页留下的分页。
+// This content no longer needs pages: remove what the last pagination left.
 function unpaged(root) {
   const state = states.get(root)
   if (!state) return
@@ -274,7 +274,8 @@ function refresh() {
   const sheet = document.querySelector('#fieldSheet[open]')
   if (sheet) {
     const body = sheet.querySelector('#sheetBody')
-    // 队伍、电脑箱和手记不分页，自己往下滚（style.css 的 #crew、#guide）；LT / RT 在那里换小分页（field.js 的 turnTab）。
+    // Team, box and journal scroll instead (#crew and #guide in the CSS); there LT / RT switch tabs
+    // (turnTab).
     const flow = !!body.querySelector('#crew, #guide')
     if (flow) unpaged(body)
     splitOverflowText(body, '#point:not(.storyDialogue) > p, #conversation:not(.storyDialogue):not(:has(#shop)) > p')

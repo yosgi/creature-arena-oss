@@ -1,11 +1,12 @@
 import { keyName, refreshKeycaps } from './pad.js'
-// 钓鱼：本地绘制浮漂和限时提示，结果由服务端根据当前提示与输入判定。
+// Fishing: the float and timed prompts are drawn locally; the server judges the input.
 const KEYS = ['a','b','x','y']
 const now = () => performance.now() / 1000
-// 浮漂的本地时钟：按最近一次快照里服务端的已过秒数 t，加上收到之后过去的时间往前推。
-// 服务端时钟忙时会比墙钟慢，只在开头对一次表会让本地跑到服务端前面（猛沉画早了，提竿反而吓跑鱼）。
-// 只落后不超前：误差约一次单程延迟，由服务端的宽限时间兜住。时钟只往前走，不回跳。
-// 键里带上时间表：服务端重启、读档后钓线编号会重新数，不能拿旧编号的时钟。
+// Local clock of the float: the server's elapsed time t in the latest snapshot plus the time since
+// it arrived. A busy server runs slower than wall time, so syncing only once would let this page
+// run ahead and draw the bite too early, scaring the fish away. It may lag by about one network
+// delay, which the server's grace period covers, but never runs ahead or backwards. The key
+// includes the timetable, because line ids restart after a server restart or a loaded save.
 const clocks = new Map()
 const lineKey = line => line.id + '/' + line.bite + '/' + line.nib.join(',')
 export function sync(line) {
@@ -17,12 +18,12 @@ export function sync(line) {
 export function elapsed(line) {
   const c = clocks.get(lineKey(line))
   if (!c) return line.t
-  // 两次快照之间最多往前推 0.5 秒，快照断了就停下等。
+  // Extrapolate at most 0.5 s between snapshots; without snapshots, wait.
   const e = Math.max(c.shown, c.t + Math.min(0.5, now() - c.at))
   c.shown = e
   return e
 }
-// 浮漂状态：'nibble'（轻点，0～1 衰减）、'bite'（猛沉）、'fight'（拉线）或 'wait'。
+// Float state: 'nibble' (a light tap, fading 1 to 0), 'bite' (pulled under), 'fight' or 'wait'.
 export function bobber(line) {
   if (line.phase === 'fight') return { mode: 'fight', k: 1 }
   const e = elapsed(line)
@@ -54,7 +55,7 @@ export function biting() {
   return !!(line && line.phase === 'wait' && elapsed(line) >= line.bite)
 }
 
-// 钓竿按钮上的字：等待、轻点（别急）、猛沉（提竿）。
+// Text on the rod button: waiting, nibble (do not hurry), bite (pull).
 export function label(l) {
   const mode = bobber(l).mode
   return mode === 'bite' ? '咬钩了！提竿' : mode === 'nibble' ? '浮漂动了……别急' :
@@ -100,7 +101,7 @@ function frame() {
     }
   }
   if (line.phase === 'wait') {
-    // 浮漂的提示音和震动按本地时钟放：轻点轻震一下，猛沉连震。
+    // Cues and rumble follow the local clock: one light pulse for a nibble, a series for a bite.
     const e = elapsed(line)
     line.nib.forEach((n, i) => {
       const key = lineKey(line) + ':n' + i
@@ -119,9 +120,9 @@ function frame() {
   raf = requestAnimationFrame(frame)
 }
 
-// field.js 每次收到快照调用：自己的钓线（或 null）和收获。
-// 换了房间（别的存档）：收获序号是按房间记的，旧房间的序号不能拿来比（评审 C7）。
-// 下一次视图重新当基准，不弹旧房间的卡，也不吞新房间的第一张。
+// Called by the field interface on every snapshot with the own line (or null) and the catch. Catch
+// numbers are per room, so after switching saves the next view is a new baseline: neither an old
+// card nor a lost first one.
 export function forget() {
   haulSeen = null
   line = game = null
@@ -158,7 +159,7 @@ export function update(mine, haul) {
 const LOOT_ICON = { coins: '金', bait: '饵', bread: '包', balls: '球' }
 const RARITY_LABELS = {normal:'普通', rare:'稀有', 'very-rare':'非常稀有'}
 function showHaul(haul) {
-  // 刚连上时看到的旧收获不再弹。
+  // A catch already there on connecting does not pop up.
   if (haulSeen === null) { haulSeen = haul ? haul[0] : 0; return }
   if (!haul || haul[0] === haulSeen) return
   haulSeen = haul[0]

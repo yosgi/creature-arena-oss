@@ -1,9 +1,9 @@
-// 重做过的道馆：外观、房间、机关动画、馆主登场和输赢反应，以及野外按钮要的候选和音效。
-// 规则在 gyms.py，平面图在 gym_plans.py（格子字符的意思写在那里），房间的 rows 原样带着平面图。
-// 只画不算：机关的状态全看 scene.gym，这里只把水位、指针这些慢慢过渡过去。
-// 静态的一次画好（facade / interior），每帧只画会动的几件，而且只画镜头里的。
-//
-// 加一座新道馆：EXTERIORS 加外观，ROOMS 加 { paint 画房间, live 每帧的机关, leader 馆主 }，world.js 不用再改。
+// Gyms with their own rooms: facade, interior, puzzle animation, the leader's entrance and
+// reactions, plus the action candidates and sounds for the field interface. Rules are in gyms.py,
+// floor plans in gym_plans.py (which explains the cell letters); a room's rows carry the plan.
+// Drawing only: puzzle state comes from scene.gym and is merely eased here. Static parts are baked
+// once (facade, interior); each frame draws only moving parts inside the camera. To add a gym, add
+// an entry to EXTERIORS and to ROOMS ({ paint, live, leader }); world.js needs no change.
 
 const T = 24
 const INK = '#352536', WOOD = '#985337', CREAM = '#ffe9b8'
@@ -12,7 +12,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k) }
 const seen = (view, x, y, r = 40) => x > view.x - r && x < view.x + view.w + r && y > view.y - r && y < view.y + view.h + r + 30
 const face = (x, y, u, v) => (8 + Math.round(Math.atan2(x - u, v - y) * 4 / Math.PI)) % 8
-// 平面图里某几种格子，找过一次就记住（每帧都要用）。
+// Positions of certain cells in a plan, looked up every frame and therefore cached.
 const found = new WeakMap()
 function each(rows, kinds, fn) {
   let memo = found.get(rows)
@@ -25,7 +25,8 @@ function each(rows, kinds, fn) {
   for (const [x, y, k] of list) fn(x, y, k)
 }
 
-// 慢慢变到目标值的量（水位、转盘角度、门）。同一帧几个镜头来问，只推进一次。
+// Values easing to a target (water level, vane angle, doors), advanced once per instant for all
+// cameras.
 const eased = new Map()
 function toward(key, want, t, rate) {
   let e = eased.get(key)
@@ -38,7 +39,8 @@ function toward(key, want, t, rate) {
   return e.v
 }
 
-// 某个编号变了多久（装盒的结果）：第一次见到的不算刚变。
+// Time since an id changed (a finished lunch box); the first sight of it does not count as a
+// change.
 const marks = new Map()
 function since(key, value, t) {
   const m = marks.get(key)
@@ -47,28 +49,28 @@ function since(key, value, t) {
   return t - m.t
 }
 
-// ---------------------------------------------------------------- 外观
-// 原点在门口地面的中点，画布左右各 72、往上 128。
+// ---- Facades ----
+// Origin: ground in the middle of the door. The canvas spans 72 to each side and 128 up.
 function tideHall({ rect: r, oval: o, line: l }, c) {
   const deep = '#1f5f7a', wall = '#e9efe2', trim = '#2f86a0', foam = '#f4fffa'
   o(0, 2, 70, 8, '#183c3b70')
-  // 白墙、蓝腰线，底下一圈礁石。
+  // White wall with a blue band, on a row of rocks.
   r(-62, -66, 124, 66, deep); r(-60, -66, 120, 63, wall)
   for (let y = -58; y < -6; y += 7) r(-60, y, 120, 1, '#c5d6cd')
   r(-60, -30, 120, 5, trim); r(-60, -26, 120, 1, '#8fd0d8')
   for (let i = 0; i < 9; i++) o(-60 + i * 15, 0, 9, 5 + i % 3, ['#6d7f86', '#82949a', '#596c74'][i % 3])
-  // 圆窗里看得见水。
+  // Water behind the round windows.
   for (const x of [-44, 44]) {
     o(x, -45, 12, 12, INK); o(x, -45, 10, 10, '#f0c777'); o(x, -45, 8, 8, '#246f8e')
     r(x - 6, -43, 12, 5, '#4fa9c0'); r(x - 5, -44, 5, 1, foam); r(x + 2, -41, 4, 1, foam)
     r(x - 1, -53, 2, 16, '#f0c77788')
   }
-  // 贝壳门头和对开门。
+  // Shell-shaped canopy and double doors.
   r(-20, -44, 40, 44, INK); r(-18, -42, 36, 42, '#3f8ea6'); r(-1, -42, 2, 42, INK)
   for (const x of [-10, 10]) { o(x, -25, 5, 6, '#bdeef0'); r(x + (x < 0 ? 6 : -8), -18, 2, 6, '#f0c777') }
   for (let i = -3; i <= 3; i++) l(0, -40, i * 7, -57 + Math.abs(i) * 2, i % 2 ? '#ffd9c4' : '#f7a98c', 6)
   o(0, -42, 6, 4, '#f7a98c')
-  // 屋顶是一道正要拍下来的浪，浪尖在右边卷过去。
+  // The roof is a breaking wave, curling over on the right.
   const crest = x => -74 - 10 * Math.sin((x + 72) / 17) - Math.max(0, x + 10) * .36
   for (let x = -70; x < 56; x += 2) {
     const y = crest(x)
@@ -81,7 +83,7 @@ function tideHall({ rect: r, oval: o, line: l }, c) {
   c.strokeStyle = foam; c.lineWidth = 3; c.beginPath(); c.arc(50, -89, 21, Math.PI * 1.02, Math.PI * 2.3); c.stroke()
   for (const [x, y, n] of [[62, -76, 4], [56, -71, 3], [66, -84, 3], [48, -73, 2]]) o(x, y, n, n, foam)
   r(-70, -62, 134, 4, deep); r(-70, -63, 134, 2, foam)
-  // 门边的救生圈和潮位尺。
+  // A lifebuoy and a tide gauge beside the door.
   o(-28, -12, 7, 7, '#e85d4a'); o(-28, -12, 3, 3, wall); r(-29, -19, 2, 4, foam); r(-29, -9, 2, 4, foam)
   r(27, -26, 5, 26, INK); r(28, -25, 3, 25, foam); for (let y = -23; y < 0; y += 4) r(28, y, y % 8 ? 2 : 3, 1, '#e85d4a')
 }
@@ -90,7 +92,7 @@ function windBarn({ rect: r, oval: o, line: l }) {
   o(0, 2, 70, 8, '#183c3b70')
   r(-58, -58, 116, 58, INK); r(-56, -58, 112, 56, board)
   for (let x = -56; x < 56; x += 8) { r(x, -58, 1, 56, '#7d4128'); r(x + 1, -58, 2, 56, '#c07a4f') }
-  // 又厚又蓬的稻草屋顶，一层压一层。
+  // A thick thatched roof in layers.
   for (let j = 0; j < 56; j++) {
     const y = -112 + j, w = j < 22 ? 16 + j * 1.5 : 49 + (j - 22) * .62
     r(-w, y, w * 2, 1, j % 9 > 6 ? dark : j % 9 < 2 ? light : straw)
@@ -101,15 +103,15 @@ function windBarn({ rect: r, oval: o, line: l }) {
   }
   for (let x = -70; x < 70; x += 5) l(x, -57, x + (x % 2 ? 2 : -1), -50 - x % 3, x % 3 ? straw : dark, 3)
   r(-18, -115, 36, 6, dark); r(-16, -116, 32, 4, light)
-  // 阁楼里塞得冒出来的草捆。
+  // Hay bales bulging out of the loft.
   r(-15, -88, 30, 22, INK); r(-13, -86, 26, 19, '#4a2c22'); o(-4, -71, 9, 7, straw); o(6, -70, 8, 6, light); r(-15, -67, 30, 3, WOOD)
-  // 谷仓大门：交叉木条。
+  // Barn doors with crossed planks.
   r(-24, -44, 48, 44, INK); r(-22, -42, 44, 42, '#7f3f2c')
   for (const x of [-22, 1]) {
     r(x, -42, 21, 3, CREAM); r(x, -3, 21, 3, CREAM); r(x, -42, 2, 42, CREAM); r(x + 19, -42, 2, 42, CREAM)
     l(x + 1, -40, x + 20, -3, CREAM, 2); l(x + 20, -40, x + 1, -3, CREAM, 2)
   }
-  // 两边的草捆、栅栏和一只装满风铃零件的木箱。
+  // Bales and fences on both sides and a crate of wind-chime parts.
   for (const [x, w] of [[-46, 13], [42, 12]]) { o(x, -6, w, 9, dark); o(x, -7, w - 1, 8, straw); o(x, -7, 6, 5, light); o(x, -7, 3, 2.5, dark) }
   for (const x of [-69, -62]) { r(x, -16, 4, 17, INK); r(x + 1, -15, 2, 15, CREAM) } r(-71, -11, 14, 3, CREAM)
   for (const x of [58, 65]) { r(x, -16, 4, 17, INK); r(x + 1, -15, 2, 15, CREAM) } r(56, -11, 15, 3, CREAM)
@@ -120,7 +122,7 @@ function bentoShop({ rect: r, oval: o, line: l }) {
   r(-64, -56, 128, 56, INK); r(-62, -56, 124, 54, wall)
   for (const x of [-62, -28, 25, 59]) { r(x, -56, 4, 54, '#7a4a34'); r(x + 1, -56, 1, 54, '#b27a52') }
   r(-62, -20, 124, 20, '#8f5a3c'); for (let x = -62; x < 62; x += 6) r(x, -20, 1, 18, '#6d4030')
-  // 瓦顶两头翘起来，檐下一排灯笼钩子。
+  // A tiled roof with upturned ends and a row of lantern hooks.
   for (let j = 0; j < 26; j++) {
     const w = 46 + j * .95
     r(-w, -84 + j, w * 2, 1, j % 6 === 5 ? dark : j % 6 < 2 ? '#d86550' : tile)
@@ -128,7 +130,7 @@ function bentoShop({ rect: r, oval: o, line: l }) {
   for (let x = -66; x < 66; x += 9) for (let j = 0; j < 3; j++) r(x + j * 3, -80 + j * 8, 1, 6, dark)
   r(-72, -60, 144, 5, dark); r(-72, -61, 144, 2, '#e98b6a'); r(-73, -65, 6, 6, dark); r(67, -65, 6, 6, dark)
   r(-47, -88, 94, 5, dark); r(-47, -89, 94, 2, '#e98b6a')
-  // 招牌就是一只打开的大便当：米饭、玉子烧、香肠，中间一片枫叶。
+  // The sign is a huge open lunch box: rice, omelette, sausage and a maple leaf.
   r(-34, -120, 68, 32, INK); r(-32, -118, 64, 28, '#4a2420'); r(-32, -118, 64, 2, '#a5564a')
   r(-29, -114, 26, 21, '#fffaf0'); for (let i = 0; i < 9; i++) r(-27 + (i * 11) % 22, -112 + (i * 7) % 17, 2, 1, '#e4dccb')
   o(-16, -104, 4, 4, '#d8403a')
@@ -136,16 +138,16 @@ function bentoShop({ rect: r, oval: o, line: l }) {
   for (const y of [-101, -96]) { o(4, y, 5, 2, '#c94a3c'); r(1, y - 1, 5, 1, '#f08a72') }
   o(22, -110, 5, 4, '#5f9a4a'); o(19, -107, 4, 3, '#83bd5f')
   leaf(l, o, 22, -97, 6, '#e8622c')
-  // 右边的橱窗：两份一模一样的便当。
+  // The display window on the right holds two identical lunch boxes.
   r(31, -46, 26, 22, INK); r(33, -44, 22, 18, '#ffe6a0')
   for (const x of [35, 45]) { r(x, -35, 9, 7, '#4a2420'); r(x + 1, -34, 4, 5, '#fff'); r(x + 5, -34, 3, 2, '#ffd451'); r(x + 5, -31, 3, 2, '#d8403a') }
   r(-54, -46, 22, 22, INK); r(-52, -44, 18, 18, '#ffe6a0'); r(-44, -44, 2, 18, '#7a4a34'); r(-52, -36, 18, 2, '#7a4a34')
-  // 门和门帘。
+  // Door and door curtain.
   r(-20, -48, 40, 48, INK); r(-18, -46, 36, 46, '#5a2f28'); r(-15, -30, 30, 30, '#ffce7a'); r(-1, -30, 2, 30, '#5a2f28')
   r(-23, -49, 46, 3, '#7a4a34')
   for (let i = 0; i < 4; i++) { r(-20 + i * 10, -46, 9, 17, '#2f4f7a'); r(-20 + i * 10, -46, 9, 2, '#4f78a8') }
   leaf(l, o, 0, -38, 6, '#ffe9b8')
-  // 屋后的排气管，蒸汽由 breathe 画。
+  // The exhaust pipe at the back; breathe draws its steam.
   r(46, -101, 8, 22, '#6d6a70'); r(44, -104, 12, 4, '#8d8a90')
 }
 function leaf(l, o, x, y, n, col) {
@@ -153,14 +155,14 @@ function leaf(l, o, x, y, n, col) {
   l(x, y, x, y + n, col, 1)
 }
 const EXTERIORS = { gym_tide: tideHall, gym_wind: windBarn, gym_maple: bentoShop }
-// 画成功返回 true；world.js 的 prop() 把结果缓存成一张图。
+// Returns true if drawn; prop() in world.js caches the result.
 export function facade(art, c, kind) {
   const paint = EXTERIORS[kind]
   if (paint) paint(art, c)
   return !!paint
 }
 const CHIMES = [[-52, -47], [-34, -46], [34, -46], [52, -47]]
-// 外观上会动的几样：海雾浪花、风铃风车、蒸汽。(u, v) 是门口地面。
+// Moving parts of facades: sea spray, chimes and vanes, steam. (u, v) is the ground at the door.
 export function breathe(art, c, kind, u, v, t) {
   const { rect: r, oval: o, line: l } = art
   if (kind === 'gym_tide') {
@@ -203,7 +205,7 @@ function steam({ oval: o }, c, x, y, t, n = 5, size = 1) {
   c.restore()
 }
 
-// ---------------------------------------------------------------- 小零件
+// ---- Small parts ----
 function planks({ rect: r, rnd }, x, y, colors) {
   for (let j = 0; j < 3; j++) {
     r(x, y + j * 8, T, 8, colors[Math.floor(rnd(x * 7 + y * 13 + j) * colors.length)])
@@ -222,7 +224,7 @@ export const FOOD = {
   leaf({ oval: o, line: l }, x, y) { leaf(l, o, x, y - 2, 7, '#d9672c') },
   acorn({ rect: r, oval: o }, x, y) { o(x, y, 4, 5, '#a8702f'); o(x, y - 3, 5, 3, '#6d4524'); r(x, y - 8, 1, 3, '#6d4524') },
 }
-// 气泡：按字数折行，折好的留着用。
+// Speech bubble wrapped by character count, with the wrapping cached.
 const wrapped = new Map()
 function lines(text, n = 13) {
   let out = wrapped.get(text)
@@ -230,7 +232,7 @@ function lines(text, n = 13) {
   if (wrapped.size > 40) wrapped.clear()
   out = ['']
   for (const ch of text) {
-    // 标点不放在一行开头。
+    // Never start a line with punctuation.
     if (out.at(-1).length >= n && !'，。！？」、—…'.includes(ch)) out.push('')
     out[out.length - 1] += ch
   }
@@ -264,7 +266,7 @@ function burst(art, x, y, k, colors, reach = 34) {
     art.rect(x + Math.cos(a) * d * (1 + i % 3 * .25), y + Math.sin(a) * d * .7 + k * k * 22, 3, 3, colors[i % colors.length])
   }
 }
-// 徽章从馆主手里飘到挑战者那边。
+// The badge floats from the leader to the challenger.
 function badge(art, x, y, age, col) {
   const k = clamp((age - .8) / 1.4, 0, 1)
   if (age < .8 || age > 4.4) return
@@ -277,12 +279,12 @@ const mon = (art, ids, key, x, y, f, want, t, anim = 'Idle', max = 1.15) => {
   if (b) art.sprite(ids[key], x, y, f, anim, Math.min(max, want / Math.max(b.width, b.height)), t, false, true)
 }
 
-// ---------------------------------------------------------------- 潮汐道馆
+// ---- Tide gym ----
 function tideRoom(art, rows, map, low) {
   const { rect: r, oval: o, line: l, rnd } = art, W = rows[0].length * T
   const wet = k => '~=+'.includes(k), land = (x, y) => rows[y]?.[x] && !wet(rows[y][x])
   r(0, 0, W, rows.length * T, '#17323f')
-  // 后墙：白木板、两扇看得见海的大圆窗、一道浪花腰线。
+  // Back wall: white boards, two round windows to the sea, a band of waves.
   r(T, 14, W - 2 * T, 58, '#dfe9df')
   for (let x = T; x < W - T; x += 12) r(x, 14, 1, 58, '#b7ccc6')
   r(T, 10, W - 2 * T, 5, '#1f5f7a')
@@ -292,7 +294,7 @@ function tideRoom(art, rows, map, low) {
     r(x - 15, 38, 30, 8, '#2f86a0'); r(x - 12, 46, 24, 4, '#246f8e'); r(x - 9, 40, 9, 1, '#e8fffb'); r(x + 3, 43, 8, 1, '#e8fffb')
     r(x - 1, 21, 2, 32, '#e2b35f'); o(x + 6, 29, 4, 2, '#fff')
   }
-  // 救生圈、船桨和海图。
+  // Lifebuoys, oars and a chart.
   for (const x of [178, W - 178]) { l(x - 9, 22, x + 9, 56, '#b98a5a', 3); l(x + 9, 22, x - 9, 56, '#b98a5a', 3); o(x, 38, 9, 9, '#e85d4a'); o(x, 38, 4, 4, '#dfe9df') }
   rows.forEach((row, y) => [...row].forEach((k, x) => {
     const u = x * T, v = y * T
@@ -318,7 +320,7 @@ function tideRoom(art, rows, map, low) {
       if (k === '=') { o(u + 12, v + 13, 10, 7, '#286f83'); o(u + 12, v + 12, 8, 5, '#33788a') }
     }
   }))
-  // 木台的边：朝南的一面看得见桩子，退潮时露出长长一截。
+  // Edges of the decks: south faces show their piles, much longer at low tide.
   each(rows, '~=+', (x, y) => {
     const u = x * T, v = y * T
     if (land(x, y - 1) && y > 3) {
@@ -330,13 +332,13 @@ function tideRoom(art, rows, map, low) {
     for (const [dx, a] of [[-1, 0], [1, T - 3]]) if (land(x + dx, y)) { r(u + a, v, 3, T, '#7a5436'); if (!low) r(u + (dx < 0 ? 3 : T - 5), v, 2, T, '#bfeff0') }
     if (land(x, y + 1)) { r(u, v + T - 3, T, 3, '#e2bf8d'); if (!low) r(u, v + T - 5, T, 2, '#bfeff0') }
   })
-  // 馆主台：一圈绳桩和一块浪花地毯，后面是挂铃的架子。
+  // The leader's stage: rope posts, a wave rug, a rack with the bell behind.
   const [sx, sy] = map.gym.stage, a = mid(sx), b = mid(sy)
   o(a, b + 4, 62, 25, '#1f5f7a'); o(a, b + 3, 58, 22, '#3f9ab2'); o(a, b + 3, 50, 17, '#8fd6dc'); o(a, b + 3, 44, 14, '#3f9ab2')
   for (let i = -3; i <= 3; i++) { o(a + i * 11, b + 6, 5, 3, '#e8fffb'); o(a + i * 11, b + 8, 5, 3, '#3f9ab2') }
   r(a - 40, 26, 6, 52, INK); r(a - 39, 27, 4, 50, WOOD); r(a + 34, 26, 6, 52, INK); r(a + 35, 27, 4, 50, WOOD)
   r(a - 46, 22, 92, 8, INK); r(a - 45, 23, 90, 5, '#c0794c')
-  // 门口的地垫和潮位刻度。
+  // Doormat and tide marks.
   const door = map.gates[0].x
   r(door * T - 14, 20 * T + 16, 52, 28, '#1f5f7a'); r(door * T - 11, 20 * T + 19, 46, 22, '#4fb0c6'); for (let i = 0; i < 4; i++) o(door * T - 4 + i * 11, 20 * T + 30, 5, 3, '#e8fffb')
   frame(art, rows, door, '#23495a', '#3a7288')
@@ -353,7 +355,7 @@ function tideRoom(art, rows, map, low) {
   }
   board(art, map.inspect, '#fffaf0', '#2f86a0')
 }
-// 房间外框：左右和下面的墙，门洞留出来。
+// The frame of a room: side and bottom walls, leaving the doorway open.
 function frame({ rect: r }, rows, door, wall, light) {
   const W = rows[0].length * T, end = (rows.length - 2) * T
   r(0, 0, W, 12, INK); r(0, 0, T, rows.length * T, wall); r(W - T, 0, T, rows.length * T, wall); r(T - 3, 12, 3, end, INK); r(W - T, 12, 3, end, INK)
@@ -375,7 +377,7 @@ function board({ rect: r }, [x, y], paper, ink) {
 const tide = {
   paint: (art, rows, map) => tideRoom(art, rows, map, false),
   second: (art, rows, map) => tideRoom(art, rows, map, true),
-  // 地面层：水位、石头路、水光。
+  // Ground layer: water level, stone paths, reflections.
   ground(art, c, R, g, view, t) {
     const { rect: r, oval: o } = art, rows = R.map.rows
     const ebb = toward('ebb' + R.z, g.low && !g.open ? 1 : 0, t, 1.6), dry = toward('dry' + R.z, g.low || g.open ? 1 : 0, t, 1.6)
@@ -397,13 +399,13 @@ const tide = {
     const rise = 1 - ebb
     each(rows, '+', (x, y) => {
       if (x % 2 === 0) return
-      // 两格一条的木筏。
+      // Rafts two tiles long.
       const u = x * T, v = mid(y) + Math.sin(t * 2 + y * 1.7) * 1.6 * rise + (1 - rise) * 3
       r(u - 22, v - 7, 46, 17, '#3c2a22'); for (let i = 0; i < 4; i++) { r(u - 21, v - 8 + i * 4, 44, 3, i % 2 ? '#c08a55' : '#d39d66'); r(u - 21, v - 8 + i * 4, 44, 1, '#f0c890') }
       r(u - 15, v - 9, 3, 18, '#f3e3bd'); r(u + 13, v - 9, 3, 18, '#f3e3bd')
       if (rise > .5) r(u - 24, v + 9, 48, 2, '#dffaf8')
     })
-    // 要变水位了：岸边一圈一闪一闪。
+    // The water is about to change: the shore blinks.
     if (g.turning != null && Math.sin(t * 16) > 0) each(rows, g.low ? '=' : '+', (x, y) => { c.strokeStyle = '#ffe07a'; c.lineWidth = 2; c.strokeRect(x * T + 2, y * T + 2, T - 4, T - 4) })
   },
   live(art, c, objects, R, g, view, t, ids) {
@@ -422,7 +424,7 @@ const tide = {
         if (turn > .2) for (let k = 0; k < 4; k++) { const q = (t * 1.8 + k / 4) % 1; o(u - 17 + k * 11, v - 2 + q * 12, 1.6, 2.4, '#dffaf8') }
       }])
     })
-    // 潮位钟的指针；铃：要变水位时先晃，登场时馆主自己敲。
+    // Hand of the tide clock. The bell swings before a change, and the leader rings it on entering.
     const clock = R.map.furniture.find(f => f[0] === '潮位钟')
     if (clock) {
       const k = toward('hand' + R.z, g.low && !g.open ? 1 : 0, t, .9), a = -Math.PI / 2 + k * Math.PI, u = clock[1] * T + 24, v = clock[2] * T + 14
@@ -431,7 +433,7 @@ const tide = {
     const [sx, sy] = R.map.gym.stage, x = mid(sx), s = g.stage
     const ring = g.turning != null ? 1 : s.state === 'enter' && s.age > 1.5 ? 1 - (s.age - 1.5) / 1.1 : s.state === 'lost' && s.age < 2 ? 1 - s.age / 2 : 0
     objects.push([mid(sy) - 34, () => bell(art, c, x, 32, Math.sin(t * 13) * .5 * Math.max(0, ring), ring > 0, t)])
-    // 水里的常客：趴在救生圈上的可达鸭、探头的玛力露。
+    // Regulars in the water: Psyduck on a lifebuoy, Marill peeking out.
     for (const [key, a, b, f] of [['psyduck', 3, 9, 7], ['marill', 19, 12, 1], ['marill', 2, 13, 6]]) {
       const u = mid(a), v = mid(b) + Math.sin(t * 1.7 + a) * 2
       if (!seen(view, u, v)) continue
@@ -441,7 +443,7 @@ const tide = {
       }])
     }
   },
-  // 海音踩着一道浪上台，伸手敲铃；平时侧耳听水。
+  // The leader rides a wave onto the stage and rings the bell; otherwise listens to the water.
   leader(art, c, objects, R, g, view, t, ids, me, spot) {
     const [sx, sy] = R.map.gym.stage, s = g.stage, x = mid(sx), y = mid(sy)
     const k = s.state === 'enter' ? smooth(s.age / 1.5) : 1
@@ -451,7 +453,7 @@ const tide = {
       if (k < 1) wave(art, u + 4, v + 8, t)
       mon(art, ids, spot?.form || 'wartortle', u - 30, v + (k < 1 ? 4 : 2) - hop * .6, f, 34, t, k < 1 ? 'Walk' : 'Idle', 1.3)
       art.hero(6, u, v - hop, f, k < 1 ? null : hop ? t * 9 : null, .95)
-      // 侧耳：耳边一圈圈水音。
+      // Listening: rings of sound at the ear.
       if (k === 1 && s.state === 'idle' && t % 5 < 1.8) for (let i = 0; i < 2; i++) { c.strokeStyle = '#ffffffb0'; c.lineWidth = 1; c.beginPath(); c.arc(u + 8, v - 20, 4 + i * 4 + t % 5 * 2, -.9, .9); c.stroke() }
       if (s.state === 'enter' && s.age > 1.5) l3(art, u - 2, v - 20, x + 2, 48)
       if (s.state === 'won') { const q = clamp(s.age * 2, 0, 1); art.rect(u - 8, v - 14 + q * 4, 16, 7, '#fffdf4'); art.rect(u - 8, v - 11 + q * 4, 16, 1, '#6fc3cf') }
@@ -474,17 +476,17 @@ function bell({ oval: o, rect: r }, c, x, y, a, ring, t) {
   if (ring) for (let i = 0; i < 3; i++) { const k = (t * 1.6 + i / 3) % 1; c.strokeStyle = 'rgba(255,240,180,' + (.8 - k * .8) + ')'; c.lineWidth = 1.5; for (const q of [0, Math.PI]) { c.beginPath(); c.arc(x, y + 12, 14 + k * 20, q - .6, q + .6); c.stroke() } }
 }
 
-// ---------------------------------------------------------------- 牧风道馆
+// ---- Wind gym ----
 const wind = {
   paint(art, rows, map) {
     const { rect: r, oval: o, line: l, rnd } = art, W = rows[0].length * T
     r(0, 0, W, rows.length * T, '#3a241c')
-    // 谷仓后墙：竖木板、粗梁、阁楼上的草堆。
+    // Barn wall: upright boards, thick beams, hay in the loft.
     r(T, 12, W - 2 * T, 60, '#8f5236'); for (let x = T; x < W - T; x += 10) { r(x, 12, 1, 60, '#6b3a27'); r(x + 1, 12, 2, 60, '#a9663f') }
     r(T, 24, W - 2 * T, 7, '#5f3524'); r(T, 24, W - 2 * T, 2, '#c98a55')
     for (let x = T; x < W - T; x += 13) { o(x + 6, 21, 10, 7, '#b98a36'); o(x + 5, 19, 9, 6, '#e0b650'); l(x, 24, x + 4, 31, '#f2d27c', 1) }
     for (const x of [90, W / 2 - 92, W / 2 + 92, W - 90]) { r(x - 5, 12, 10, 60, '#4a2a1e'); r(x - 3, 12, 6, 60, '#7d4a30'); l(x + 4, 34, x + 22, 26, '#5f3524', 5); l(x - 4, 34, x - 22, 26, '#5f3524', 5) }
-    // 透光的谷仓窗，光斜着落到台上。
+    // Barn windows, light falling aslant onto the stage.
     for (const x of [W / 2 - 50, W / 2 + 50]) { r(x - 15, 35, 30, 26, INK); r(x - 13, 37, 26, 22, '#ffe9a6'); r(x - 1, 37, 2, 22, '#7d4a30'); r(x - 13, 47, 26, 2, '#7d4a30') }
     rows.forEach((row, y) => [...row].forEach((k, x) => {
       const u = x * T, v = y * T
@@ -502,7 +504,7 @@ const wind = {
     each(rows, 'm', (x, y) => { const u = mid(x), v = mid(y); o(u, v + 1, 12, 9, '#5b3d28'); o(u, v, 11, 8, '#7a5436'); o(u - 3, v - 2, 5, 2, '#a07a55'); o(u + 5, v + 3, 2, 1.4, '#a07a55') })
     each(rows, 's', (x, y) => { const u = x * T, v = y * T; r(u + 1, v + 1, 22, 22, '#8d6428'); r(u + 2, v + 2, 20, 20, '#e8c66a'); for (let i = 0; i < 5; i++) r(u + 2, v + 4 + i * 4, 20, 1, '#c39a3f') })
     each(rows, 'g', (x, y) => { const u = mid(x), v = mid(y); o(u, v + 6, 22, 9, '#8d6428'); o(u - 7, v - 1, 14, 9, '#d9ab4a'); o(u + 7, v, 13, 9, '#e0b650'); o(u, v - 6, 13, 8, '#f2d27c'); for (let i = 0; i < 12; i++) l(u - 18 + i * 3, v + 4 - i * 5 % 9, u - 15 + i * 3, v - 3 - i * 5 % 9, i % 2 ? '#fff0b0' : '#b98a36', 1); l(u + 12, v - 6, u + 12, v - 28, WOOD, 2); r(u + 13, v - 28, 13, 9, '#ef6a4c'); o(u + 18, v - 24, 2, 2, CREAM) })
-    // 栅栏围着草场。
+    // Fences around the grass.
     const grass = 'hbmsg', G = (x, y) => grass.includes(rows[y]?.[x] || '#')
     each(rows, grass, (x, y) => {
       const u = x * T, v = y * T
@@ -510,7 +512,7 @@ const wind = {
       if (!G(x, y - 1)) { r(u, v - 7, T, 3, '#f7e2b0'); r(u, v - 2, T, 3, '#e8cf98'); r(u + 10, v - 11, 4, 14, '#5f3524'); r(u + 11, v - 11, 2, 13, CREAM) }
     })
     each(rows, 'v', (x, y) => { const u = mid(x), v = mid(y); o(u, v + 9, 13, 5, '#00000040'); r(u - 9, v, 18, 10, INK); r(u - 7, v + 1, 14, 7, WOOD); r(u - 2, v - 30, 5, 32, INK); r(u - 1, v - 30, 3, 31, '#c08a55') })
-    // 台子：干草垫起来的圆场，四角拴着彩带。
+    // The stage: a round of hay with ribbons at the corners.
     const [sx, sy] = map.gym.stage, a = mid(sx), b = mid(sy)
     o(a, b + 5, 72, 27, '#8d6428'); o(a, b + 3, 70, 25, '#e0b650'); o(a, b + 3, 60, 20, '#f2d27c'); o(a, b + 3, 22, 8, '#e0b650')
     for (let i = 0; i < 26; i++) { const q = i * .2417; l(a + Math.cos(q) * 62, b + 3 + Math.sin(q) * 22, a + Math.cos(q) * 73, b + 4 + Math.sin(q) * 27, i % 2 ? '#fff0b0' : '#b98a36', 2) }
@@ -532,7 +534,7 @@ const wind = {
   },
   ground(art, c, R, g, view, t) {
     const { rect: r, line: l } = art, rows = R.map.rows
-    // 木栈道：没打通前木板卷在路边、拉着绳子。
+    // The boardwalk stays rolled up beside the path until the puzzle is solved.
     const laid = toward('walk' + R.z, g.open ? 1 : 0, t, .9)
     each(rows, '=', (x, y) => {
       const u = x * T, v = y * T
@@ -542,7 +544,7 @@ const wind = {
     })
     if (laid < .1) for (const y of [8, 16]) { l(20 * T, y * T + 2, 22 * T, y * T + 6, '#f3e3bd', 2); for (let i = 0; i < 4; i++) r(20 * T + 5 + i * 12, y * T + 4, 5, 7, i % 2 ? '#ef6a4c' : CREAM) }
     if (g.open) return
-    // 风：顺着方向飘的草屑和风线。
+    // Wind: bits of grass and streaks along its direction.
     const [dx, dy] = WAYS[g.wind], hard = g.run ? 2.4 : 1
     c.save(); c.globalAlpha = g.run ? .85 : .5
     for (let i = 0; i < 16; i++) {
@@ -561,11 +563,11 @@ const wind = {
       if (!seen(view, u, v)) return
       objects.push([v + 10, () => { r(u - 12, v - 11, 24, 22, '#8d6428'); r(u - 11, v - 14, 22, 21, '#d9ab4a'); r(u - 11, v - 14, 22, 6, '#f2d27c'); r(u - 5, v - 14, 2, 21, '#a5483a'); r(u + 4, v - 14, 2, 21, '#a5483a'); l(u - 9, v - 3, u - 6, v + 2, '#b98a36', 1); l(u + 7, v - 4, u + 10, v + 1, '#fff0b0', 1) }])
     })
-    // 一屋顶的风铃：起风前先响。
+    // A roof full of chimes that ring before the wind rises.
     const ringing = !g.open && g.run && g.run.start > 0 || g.stage.state === 'enter' && g.stage.age > 1.2 || g.stage.state === 'lost' && g.stage.age < 3
     const sway = toward('chime' + R.z, ringing ? 1 : 0, t, 4), [dx] = WAYS[g.wind]
     objects.push([70, () => { for (let i = 0; i < 18; i++) { const u = 44 + i * (W * T - 88) / 17; if (seen(view, u, 40, 20)) chime(art, u, 30 + i % 3 * 6, dx * .25 * (g.open ? 0 : 1) + Math.sin(t * (2 + sway * 12) + i * 1.3) * (.12 + sway * .5)) } }])
-    // 风向舵：公鸡指着风吹去的方向。
+    // Wind vanes: the rooster points where the wind blows.
     each(rows, 'v', (x, y) => {
       const u = mid(x), v = mid(y) - 32, want = { right: 0, down: 1, left: 2, up: 3 }[g.wind]
       const a = turnTo('vane' + R.z, want * Math.PI / 2, t)
@@ -578,7 +580,7 @@ const wind = {
       }])
     })
     for (const [x, y, n] of [[2, 9, 9], [2.4, 12, 11], [1.8, 14.6, 8], [22.8, 10, 9], [23, 13.6, 10]]) { const u = mid(x), v = mid(y); if (seen(view, u, v)) objects.push([v + 14, () => pinwheel(art, c, u, v - 6, n, t * (g.run ? 9 : 2.4) + x)]) }
-    // 草橇：有人坐就跟着人，没人坐停在起点。
+    // The sled follows its rider, or waits at the start.
     if (!g.open) {
       const on = g.rider != null && pos[g.rider], [u, v] = on || [mid(g.sled[0]), mid(g.sled[1])]
       const slide = g.run && g.run.start <= 0 && g.run.start + g.run.span > 0
@@ -592,7 +594,7 @@ const wind = {
       else if (on && !g.run && t % 2 < 1.2) objects.push([v + 40, () => { for (const way in WAYS) { const [a, b] = WAYS[way]; arrow(art, u + a * 25, v - 10 + b * 24, way, 3.5, '#fffbe0', 2) } }])
     }
   },
-  // 铃野从草垛上跳下来，落地弹一下头顶的风铃。
+  // The leader jumps off a haystack; landing makes the chime on her head bounce.
   leader(art, c, objects, R, g, view, t, ids, me, spot) {
     const [sx, sy] = R.map.gym.stage, s = g.stage, x = mid(sx) + 14, y = mid(sy)
     const k = s.state === 'enter' ? clamp((s.age - .35) / .75, 0, 1) : 1
@@ -610,21 +612,21 @@ const wind = {
     return [u, v - 34 - air]
   },
 }
-// 指针走近路转过去。
+// Turn the hand the short way round.
 function turnTo(key, want, t) {
   const e = eased.get(key)
   if (e) { while (want - e.v > Math.PI) want -= Math.PI * 2; while (want - e.v < -Math.PI) want += Math.PI * 2 }
   return toward(key, want, t, 9)
 }
 
-// ---------------------------------------------------------------- 枫桥双人道馆
+// ---- Maple doubles gym ----
 const STATIONS = ['rice', 'egg', 'sausage', 'carrot'], CUT_X = [5, 8, 11, 14], PACK_X = 19
 const maple = {
   paint(art, rows, map) {
     const { rect: r, oval: o, line: l } = art, W = rows[0].length * T
     r(0, 0, W, rows.length * T, '#3a2220')
     const wall = (y, col, low) => { r(T, y, W - 2 * T, low, col); for (let x = T; x < W - T; x += 48) { r(x, y, 5, low, '#7a4a34'); r(x + 1, y, 1, low, '#b27a52') } r(T, y + low - 5, W - 2 * T, 5, '#7a4a34') }
-    // 上面是饭厅：暖墙、挂着菜牌和灯笼；下面是后厨：白瓷砖墙。
+    // Dining room above, with warm walls, menus and lanterns; tiled kitchen below.
     wall(12, '#f3dfb6', 60)
     for (let i = 0; i < 8; i++) { const x = 62 + i * 68; if (Math.abs(x - W / 2) < 44) continue; r(x - 6, 24, 12, 27, '#7a4a34'); r(x - 5, 25, 10, 25, '#fffaf0'); for (let j = 0; j < 3; j++) r(x - 2, 28 + j * 7, 4, 4, INK) }
     leaf(l, o, W / 2, 38, 17, '#e8622c')
@@ -635,16 +637,16 @@ const maple = {
       else if (y > 8) { r(u, v, T, T, (x + y) % 2 ? '#e4e0d0' : '#c9d2c6'); r(u, v, T, 1, '#ffffff55'); if (y === 9) r(u, v, T, 6, '#00000030') }
     }))
     r(T, 8 * T - 14, W - 2 * T, T + 14, '#d8dfd6'); r(T, 8 * T - 14, W - 2 * T, 5, '#7a4a34'); for (let x = T; x < W - T; x += 12) r(x, 8 * T - 9, 1, 32, '#aebbb2'); for (const y of [2, 13]) r(T, 8 * T + y, W - 2 * T, 1, '#aebbb2'); r(T, 9 * T - 4, W - 2 * T, 4, '#6c4a3a')
-    // 传菜窗：双胞胎从这儿探头喊菜单。
+    // The serving hatch, where the twins call out the orders.
     r(15 * T - 2, 8 * T - 12, 52, 26, INK); r(15 * T, 8 * T - 10, 48, 22, '#6b3a2c'); r(15 * T - 4, 8 * T + 12, 56, 4, '#c08a55')
     r(17 * T + 10, 8 * T - 13, 88, 30, INK); r(17 * T + 12, 8 * T - 11, 84, 26, '#2f4a42'); r(17 * T + 12, 8 * T - 11, 84, 2, '#5f8272')
-    // 灶台、锅、挂着的勺子。
+    // Stoves, pots, hanging ladles.
     each(rows, 'o', (x, y) => { const u = x * T, v = y * T; r(u, v - 2, T, 24, INK); r(u, v, T, 20, '#77706f'); r(u, v, T, 3, '#b4aca6'); r(u + 3, v + 12, 18, 6, '#3a3233'); r(u + 6, v + 14, 12, 3, '#ff9a3c'); if (x % 2) { o(u + 12, v + 1, 10, 6, INK); o(u + 12, v - 1, 9, 5, '#c9523f'); o(u + 12, v - 2, 7, 3, x % 4 === 1 ? '#fff3d8' : '#e8a24a') } })
     each(rows, 'k', (x, y) => { const u = x * T, v = y * T; r(u, v + 1, T, 22, INK); r(u, v + 3, T, 15, '#54575d'); r(u, v + 1, T, 3, '#c9b28a'); r(u, v + 18, T, 4, '#c9b28a') })
     each(rows, 'c', (x, y) => { const u = x * T, v = y * T; r(u, v, T, 22, '#7a4a34'); r(u, v, T, 11, '#e2b980'); r(u, v, T, 2, '#fbe0ae'); r(u, v + 11, T, 2, '#5a3328'); r(u + 11, v + 14, 1, 8, '#5a3328') })
     CUT_X.forEach((x, i) => { const u = mid(x), v = 13 * T; r(u - 13, v - 1, 26, 10, '#5a3328'); r(u - 12, v - 2, 24, 9, '#fff1d0'); r(u - 10, v + 11, 20, 11, INK); r(u - 9, v + 12, 18, 9, '#fffaf0'); FOOD[STATIONS[i]](small(art, .72, u, v + 17), 0, 0) })
     r(PACK_X * T - 14, 13 * T - 3, 52, 14, '#5a3328'); r(PACK_X * T - 13, 13 * T - 4, 50, 13, '#8f3a32'); r(PACK_X * T - 13, 13 * T - 4, 50, 2, '#d86550')
-    // 出餐台：馆主从后面冒出来。
+    // The pass, behind which the leaders pop up.
     each(rows, 't', (x, y) => { const u = x * T, v = y * T; r(u, v - 4, T, 27, INK); r(u, v - 3, T, 9, '#d39a63'); r(u, v - 3, T, 2, '#f7d6a0'); r(u, v + 7, T, 14, '#8f3a32'); if (x % 2) leaf(l, o, u + 12, v + 13, 5, '#ffce7a') })
     const [sx, sy] = map.gym.stage, a = mid(sx), b = mid(sy)
     r(a - 58, b - 2, 116, 22, '#7c2c2d'); r(a - 55, b, 110, 18, '#c9523f'); r(a - 55, b + 3, 110, 1, CREAM); r(a - 55, b + 14, 110, 1, CREAM)
@@ -662,14 +664,14 @@ const maple = {
   },
   ground(art, c, R, g, view, t) {
     const { rect: r } = art, rows = R.map.rows, run = g.open ? 0 : t * 48
-    // 传送带的格条一直往右走。
+    // The ribs of the conveyor keep moving right.
     const y = rows.findIndex(q => q.includes('k')) * T, x0 = rows[y / T].indexOf('k') * T, x1 = (rows[y / T].lastIndexOf('k') + 1) * T
     for (let x = x0 + run % 12; x < x1; x += 12) r(x, y + 4, 2, 13, '#6f737a')
   },
   live(art, c, objects, R, g, view, t, ids) {
     const { rect: r, oval: o, line: l } = art, rows = R.map.rows, top = 8 * T
     const y = rows.findIndex(q => q.includes('k')) * T + 9
-    // 饭厅的门：打通了就往两边推开，门帘还挂着。
+    // The dining room doors slide open once solved; the curtain stays.
     const open = toward('door' + R.z, g.open ? 1 : 0, t, 1.4)
     each(rows, '=', (x, q) => {
       const u = x * T, v = q * T
@@ -681,7 +683,7 @@ const maple = {
     })
     each(rows, 'o', (x, q) => { if (x % 2 && seen(view, mid(x), q * T, 30)) objects.push([q * T + 10, () => steam(art, c, mid(x), q * T - 5, t + x, 3, .8)]) })
     if (g.open) return
-    // 传菜窗里的双胞胎和菜单黑板。
+    // The twins in the hatch and the menu board.
     const ago = since('box' + R.z, g.last?.[0], t), shout = g.last?.[1] === 'spill' && ago < 1.4
     objects.push([top + 2, () => {
       c.save(); c.beginPath(); c.rect(15 * T, top - 24, 48, 36); c.clip()
@@ -694,7 +696,7 @@ const maple = {
         if (g.box.includes(kind)) { l(u - 7, v, u - 2, v + 6, '#2f9a5a', 3); l(u - 2, v + 6, u + 9, v - 8, '#2f9a5a', 3) }
       })
     }])
-    // 传送带上的菜，和装到一半的便当盒。
+    // Dishes on the belt and the half-filled lunch box.
     for (const [id, kind, x] of g.belt) {
       const at = slide('belt' + R.z + id, x, t), u = at * T + 12
       if (at < 21.6) objects.push([y + 6, () => { o(u, y + 5, 7, 2.5, '#00000045'); FOOD[kind]?.(art, u, y) }])
@@ -710,7 +712,8 @@ const maple = {
       objects.push([b + 10, () => { FOOD[STATIONS[n]](art, a - 2, b); r(a + 3, b - 10 - k, 9, 7, '#dfe6ea'); r(a + 3, b - 4 - k, 9, 1, '#fff'); r(a + 11, b - 10 - k, 6, 3, '#5a3328') }])
     }
   },
-  // 墙上的菜单没整块露在画面里（站在切菜台、左右分屏）：在画面顶上夹一张小票，一直看得到还缺什么。
+  // If the wall menu is not fully in view (at the cutting board, or split screen), pin an order
+  // slip to the top of the view so the missing items stay readable.
   pin(art, c, g, view) {
     if (g.open || !g.menu?.length || view.x <= 17 * T + 14 && view.x + view.w >= 17 * T + 98 && view.y <= 8 * T - 10) return
     const { rect: r, line: l } = art, w = g.menu.length * 25 + 38, x = view.x + view.w / 2 - w / 2, y = view.y + 5
@@ -726,7 +729,8 @@ const maple = {
     })
     c.restore()
   },
-  // 双胞胎一前一后从出餐台后面冒出来，击一下掌；平时把一盒便当传来传去。
+  // The twins pop up behind the pass one after the other and clap hands; otherwise they pass a
+  // lunch box back and forth.
   leader(art, c, objects, R, g, view, t, ids, me, spot) {
     const [sx, sy] = R.map.gym.stage, s = g.stage, x = mid(sx), y = (sy - 1) * T + 2
     const up = late => s.state === 'enter' ? smooth((s.age - late) / .35) : 1
@@ -753,12 +757,12 @@ const maple = {
   },
 }
 function r2({ rect: r }, u, v) { r(u - 9, v - 7, 18, 9, INK); r(u - 8, v - 8, 16, 8, '#8f3a32'); r(u - 6, v - 7, 6, 5, '#fffaf0'); r(u + 1, v - 7, 5, 2, '#ffd451'); r(u + 1, v - 4, 5, 2, '#d2523f') }
-// 缩小了画：给台面标签用。
+// Drawn smaller, for counter labels.
 function small(art, k, u, v) {
   const at = (x, y) => [u + x * k, v + y * k]
   return { rect: (x, y, w, h, col) => art.rect(...at(x, y), w * k, h * k, col), oval: (x, y, w, h, col) => art.oval(...at(x, y), w * k, h * k, col), line: (x, y, a, b, col, w) => art.line(...at(x, y), ...at(a, b), col, (w || 1) * k) }
 }
-// 传送带的菜按固定速度走，快照只用来慢慢校正，不会一顿一顿。
+// Dishes move at constant speed and snapshots only correct them slowly, so they do not stutter.
 const rolling = new Map()
 function slide(key, x, t) {
   let e = rolling.get(key)
@@ -773,8 +777,8 @@ const ROOMS = { tide, wind, maple }
 const SPOT = { tide: 'tide', tide_rematch: 'tide', wind: 'wind', wind_rematch: 'wind', maple: 'maple' }
 const RID = { 'room.tide_gym': 'tide', 'room.wind_gym': 'wind', 'room.maple_gym': 'maple' }
 
-// ---------------------------------------------------------------- 给 world.js / life.js 的接口
-// 房间底图：不是这里管的房间返回 null。R 上顺手存一张退潮的（潮汐道馆）。
+// ---- Interface for world.js and life.js ----
+// Room background, or null for rooms not handled here. Also stores a low-tide version on R.
 export function interior(art, id, map, R) {
   const room = ROOMS[RID[id]]
   if (!room) return null
@@ -783,16 +787,17 @@ export function interior(art, id, map, R) {
   if (room.second) R.gymSecond = art.bake(...size, () => room.second(art, map.rows, map))
   return art.bake(...size, () => room.paint(art, map.rows, map))
 }
-// 这个地点的馆主由这里画（life.js 的 landmarks 跳过）。
+// Leaders at these spots are drawn here and skipped by landmarks in life.js.
 export const drawsSpot = id => id in SPOT
 export const drawsRoom = id => id in RID
-// 首发伙伴正在帮忙：跟在身后的那只先不画，画在机关旁边。
+// The lead partner is busy helping: hide the follower, since it is drawn at the puzzle.
 export const helping = (scene, i) => !!scene.gym?.mates?.some(m => m[0] === i)
 export function ground(art, c, R, scene, view, t) {
   if (R.gym && scene.gym) ROOMS[R.gym].ground(art, c, R, scene.gym, view, t)
 }
 const PET = { 'gym_staff:tide:0': 'krabby', 'gym_staff:wind:0': 'mareep', 'gym_staff:wind:1': 'flaaffy', 'gym_staff:maple:0': 'tapwren', 'gym_staff:maple:1': 'nestkeeper' }
-// lens 是 talk.js 的取景镜头：说话的感叹号要知道馆主画在哪。返回要最后画的气泡。
+// lens is talk.js's camera helper, which needs to know where the leader is drawn. Returns bubbles
+// to draw last.
 export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
   const g = s.scene.gym
   if (!R.gym || !g) return null
@@ -816,15 +821,15 @@ export function draw(art, lens, c, objects, R, s, view, pos, me, t, ids) {
   }
   return talks.length || room.pin ? () => { room.pin?.(art, c, g, view); for (const [x, y, text] of talks) if (seen(view, x, y, 60)) bubble(c, x, y, text, view) } : null
 }
-// 房间里的灯（fx.js 的光照）。
+// Room lights for fx.js.
 export function lights(map) {
   const [x, y] = map.gym.stage
   return [[[map.gates[0].x, map.gym.entry - 1], 90], [[x, y], 116], [[4, 11], 84], [[map.rows[0].length - 5, 11], 84]]
     .map(([[a, b], r]) => ({ x: mid(a), y: b * T + 4, r, color: '#fff1bb' }))
 }
 
-// ---------------------------------------------------------------- 给 field.js 的接口
-// 身边能动手的机关和能搭话的学员：[x, y, 发给服务端的值, 种类, 小字, 说话?, 距离, 动词]。
+// ---- Interface for field.js ----
+// Puzzles and trainees within reach: [x, y, value to send, kind, detail, talk?, distance, verb].
 export function offers(scene, pos) {
   const g = scene.gym
   if (!g) return []
@@ -833,9 +838,9 @@ export function offers(scene, pos) {
   if (!away) for (const npc of scene.gymStaff || []) out.push([...npc.pos.map(n => Math.floor(n / T)), { gym: { talk: npc.id } }, 'apprentice', npc.name, true, undefined, '对话'])
   return out
 }
-// 坐在草橇上、扶着风向舵时，点哪儿都是推方向。
+// On the sled or at the vane, a tap anywhere sets the direction.
 export const steering = scene => ['sled', 'vane'].includes(scene.gym?.held)
-// 点到机关或学员：返回要发的值。
+// Tap on a puzzle or trainee: returns the value to send.
 export function tapped(scene, x, y) {
   const g = scene.gym
   if (!g) return null
@@ -843,7 +848,7 @@ export function tapped(scene, x, y) {
   const d = g.devices.find(([, a, b]) => Math.abs(mid(a) - x) < 16 && y > mid(b) - 38 && y < mid(b) + 12)
   return d ? { use: d[0] } : null
 }
-// 声音：只在状态变化的那一刻响。
+// Sounds, only at the moment something changes.
 let last = {}
 export function update(scene, beep) {
   const g = scene.gym

@@ -1,9 +1,11 @@
-// 同屏双人一起玩枫桥镇的同一局小活动：主机（couch.js）把两边一样的面板合成正中一个大的。
-// 画面仍由座位页画（town_games.js 的 frame），这里每帧拷过来；下面一人一栏，写各自真正要按的键和各自的话。
-// 谁按 B 只有谁走：剩下的那位马上回到自己那半边的面板。
+// The same Maple Bridge minigame played by both couch seats: the host (couch.js) merges the two
+// panels into one large one in the middle. A seat page still draws the picture (frame in
+// town_games.js), copied here every frame; below, each player has a column with their own keys and
+// text. Pressing B only takes that player out, and the other returns to the panel in their half at
+// once.
 import { actionKey, sayKeys } from './pad.js'
 
-// 两边是不是在玩同一局（同一局的 id 一样；各玩各的、一边暂停或已经走开就不合）。
+// Whether both play the same round: equal ids, neither paused nor gone.
 export const samePlay = (a, b) => !!(a && b && a.id === b.id && a.region === b.region)
 
 export function createTownBox(press) {
@@ -13,7 +15,7 @@ export function createTownBox(press) {
   box.setAttribute('aria-label', '两人一起的小活动')
   const side = n => '<div class="seat' + n + '"><b>' + n + 'P</b><p aria-live="polite"></p><span></span></div>'
   box.innerHTML = '<header><strong></strong><small></small></header><canvas hidden></canvas><p class="how"></p><footer>' + side(1) + side(2) + '</footer>'
-  // 焦点留在原处：移到这里会让座位页失焦，清掉两人按住的键。
+  // Keep the focus where it is: taking it blurs the seat page, which drops both players' held keys.
   box.addEventListener('pointerdown', e => e.preventDefault())
   document.body.appendChild(box)
   const [header, canvas, how, foot] = box.children, [title, clock] = header.children, g = canvas.getContext('2d')

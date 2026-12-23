@@ -475,7 +475,8 @@ strong,
   box-shadow: 0 3px 10px #0004;
   z-index: 9;
 }
-/* 面板开着时提示条放在顶层（game.js 的 toast），先清掉浏览器给 popover 的默认样式。 */
+/* With an open dialog the toast is in the top layer (toast in game.js); clear the browser's popover
+   styles first. */
 #toast[popover] {
   position: fixed;
   inset: auto;
@@ -590,7 +591,8 @@ strong,
     width: 90%;
     transform: translateX(-50%);
     gap: 10px;
-    /* 标题和按钮之间的留白是一块能压缩的空隙：按钮多、窗口矮或字号大时先压它，按钮不会掉出屏幕，也不压到底下的署名。 */
+    /* The space between title and buttons can shrink: with many buttons, a low window or large text
+       it gives way first, so buttons neither leave the screen nor cover the credits. */
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 32px);
     display: flex;
     flex-direction: column;
@@ -664,10 +666,10 @@ strong,
   opacity: 0;
   pointer-events: none;
 }
-/* Keep the WebKit battle canvas visible beneath the loading card while
-   it renders the first frame and acknowledges the match.
-   位置也要放回屏幕里（全透明、不接点击）：停在屏幕外时 WebKit 会把它的 requestAnimationFrame 降到最慢约 10 秒一次，
-   载好的战场要白等几秒才画出第一帧（https://bugs.webkit.org/show_bug.cgi?id=211482）。 */
+/* Keep the WebKit battle canvas visible beneath the loading card while it renders the first frame
+   and acknowledges the match. It must also be on screen (fully transparent, without taking clicks):
+   off screen WebKit slows requestAnimationFrame to about one in 10 s, and a loaded arena would wait
+   seconds for its first frame (https://bugs.webkit.org/show_bug.cgi?id=211482). */
 #game:has(#loading:not([hidden])) .engine {
   visibility: visible;
   transform: translate(-50%, -50%);
@@ -1227,7 +1229,8 @@ input::placeholder {
 .catchControls .row { gap:6px }
 .catchControls button { border-radius:24px; padding:6px 8px; font-size:15px; min-height:42px }
 #sneak[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
-/* ---- 右下角动作区：一个大主键 + 最多一个小副键（field.js layoutActions） ---- */
+/* ---- Action area at the lower right: a large primary key and at most one small secondary
+   (layoutActions in field.js) ---- */
 .actionGrid {
   display:grid; grid-template-columns:auto 1fr; grid-template-areas:"sneak chip" "main main";
   gap:7px; align-items:end;
@@ -1256,7 +1259,7 @@ input::placeholder {
 [data-slot=chip] > small { display:none }
 #challenge[data-slot=primary] { background:linear-gradient(#ffb48a,#ec7443); border-color:#ffe0c8; box-shadow:inset 0 2px #ffd9c2,0 4px #8a3a22,0 0 22px #ff8a4a55 }
 .catchControls .actionGrid button:disabled { opacity:.6; box-shadow:none; filter:saturate(.5) }
-/* 图标：精灵球画出来；其余用一个圆底小字形。 */
+/* Icons: the ball is drawn, the others are a glyph on a disc. */
 #throwBall i, #challenge i, .actIcon { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:13px; font-weight:800 }
 [data-slot=chip] i, [data-slot=chip] .actIcon { width:17px; height:17px; font-size:10px }
 #throwBall i .itemIcon { width:100%; height:100%; display:block }
@@ -1272,7 +1275,7 @@ input::placeholder {
 .actIcon[data-icon=fish]::before { content:"~" }
 .actIcon[data-icon=skill]::before { content:"✦" }
 .actIcon[data-icon=duel]::before { content:"VS" }
-/* 键盘玩家：动作键角上标出 E / F（触屏、手柄、同屏不标）。 */
+/* Keyboard players: E / F on the action keys (not for touch, controllers or couch play). */
 @media (hover:hover) and (pointer:fine) {
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot] { position:relative }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot]::after {
@@ -1281,7 +1284,7 @@ input::placeholder {
   }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=primary]::after { content:"E" }
   html:not([data-couch],[data-gamepad]) .actionGrid [data-slot=chip]::after { content:"F"; top:-9px; right:-3px }
-  /* 其余常用按钮的键，和 game.js 的键盘一致。 */
+  /* Keys of the other common buttons, as handled in game.js. */
   html:not([data-couch],[data-gamepad],[data-touch]) :is(#sneak,#quickBall,#fieldMenu,#journalQuick,#atlas,#storyNext,.storyDialogue .talkBack:not(.padOnly),#storyBack,#closeSheet,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after {
     display:inline-block; margin-left:6px; padding:0 5px; border-radius:6px; font:700 11px/16px system-ui,sans-serif;
     background:#122b41; color:#ffe58a; border:1px solid #ffe58a66;
@@ -1291,12 +1294,12 @@ input::placeholder {
   html:not([data-couch],[data-gamepad]) #fieldMenu::after { content:"L" }
   html:not([data-couch],[data-gamepad]) #journalQuick::after { content:"J" }
   html:not([data-couch],[data-gamepad],[data-touch]) #atlas::after { content:"M"; position:absolute; right:5px; top:5px; margin:0 }
-  /* 屋里只剩地名一行，键标排在名字后面，不压字。 */
+  /* In rooms only the place name is left, and the key follows it. */
   html:not([data-couch],[data-gamepad],[data-touch]) .indoors #atlas { padding-right:30px }
-  /* 剧情框只有一个能选的按钮时，E 就是它。 */
+  /* With only one choice in a story box, E is that one. */
   html:not([data-couch],[data-gamepad]) :is(#storyNext,#storyDialogue .storyChoices > button:first-child:nth-last-child(2))::after { content:"E" }
   html:not([data-couch],[data-gamepad]) :is(#storyBack,.storyDialogue .talkBack:not(.padOnly),#closeSheet)::after { content:"Esc" }
-  /* 电脑上不画屏幕摇杆；真的用手指点了（data-touch）才出来。 */
+  /* No on-screen stick on computers until a finger is used (data-touch). */
   html:not([data-touch]) #ui .stick { display:none }
 }
 @media (hover:none), (pointer:coarse) { html:not([data-couch],[data-gamepad])  #fieldMenuTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .tripTabs button[data-shoulder]::before, html:not([data-couch],[data-gamepad]) .popup-pages kbd { display:none } }
@@ -1349,9 +1352,11 @@ body[data-shared-battle="1"] #encounterBar {
 body[data-shared-battle="1"] #loading.countdown {
   top:30%;
 }
-/* ---- 放大的战场（game.js 的 battleShape） ----
-   画布 720×1280 里只露场地那一段（y 90～968，共 878），--fh 是场地在屏幕上的高。画布中心在场地中心下面 .1264 个 --fh。
-   --edge 面板离屏幕边、--col 半边屏幕时手牌那一列的宽、--strip 上下两条一共的高；电视上大一些（tv.css）。 */
+/* ---- Enlarged battlefield (battleShape in game.js) ----
+   Only the field of the 720x1280 canvas shows (y 90-968, 878 high); --fh is its height on screen.
+   The canvas centre is .1264 of --fh below the field's centre. --edge is the panels' distance from
+   the screen edge, --col the width of the card column on half a screen, --strip the height of the
+   upper and lower strip together; larger on TV (tv.css). */
 body[data-battle] { --edge:12px; --col:144px; --strip:158px; --fw:calc(var(--fh)*.82); --wing:calc(50% + var(--fw)/2 + 14px) }
 body[data-battle=side] { --fh:min(calc(100dvh - 16px), calc((100vw - 440px)*1.2194)) }
 body[data-battle=stack] { --fh:min(calc((100vw - var(--col) - 22px)*1.2194), calc(100dvh - var(--strip))) }
@@ -1378,7 +1383,8 @@ body[data-battle=side] #battleInfo {
 #battleInfo .battle-side strong { font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 #battleInfo .battle-side small { font-size:12px; color:#d7e6df }
 body[data-battle=side] #sharedControls { inset:auto var(--edge) var(--edge) var(--wing); max-height:calc(100% - 2*var(--edge)); overflow:auto }
-/* 半边屏幕：上面一条对手和撤退，场地靠左，牌竖排在右，伙伴在底下一条。面板自己不占地方，只有里面的三块。 */
+/* Half a screen: opponents and retreat in a strip above, the field left, cards stacked right,
+   partners below. The panel itself takes no space, only its three parts do. */
 body[data-battle=stack] #encounterBar { width:calc(100% - 16px); height:46px; top:5px; padding:3px 10px; border-radius:10px !important }
 body[data-battle=stack] #encounterBar div { display:flex; align-items:baseline; gap:10px; white-space:nowrap; overflow:hidden }
 body[data-battle=stack] #sharedControls {
@@ -1395,7 +1401,8 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-card[data-kind="signature"] { grid-template-columns:auto minmax(0,1fr) }
   body[data-battle=side] #sharedControls .shared-charge-status { grid-column:1/-1; justify-self:start }
 }
-/* 矮屏（横着的手机、小窗口）：收紧每一块，四张牌都要点得到，不用在面板里滚（评审 R5-25）。 */
+/* Low screens (phones held sideways, small windows): tighten everything, so that all four cards can
+   be reached without scrolling. */
 @media(max-height:620px) {
   body[data-battle=side] #sharedControls { padding:7px }
   body[data-battle=side] #sharedControls .shared-hand-header { margin-bottom:4px }
@@ -1411,7 +1418,7 @@ body[data-battle=stack] #sharedControls .shared-charge-status { grid-column:1/-1
   body[data-battle=side] #sharedControls .shared-mon .shared-avatar { width:26px; height:26px }
   body[data-battle=side] #sharedControls .shared-mon strong { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   body[data-battle=side] #sharedControls .shared-card { min-height:44px; font-size:13px }
-  /* 窄到 200 像素时也排成一行三个，绝招才不会被挤出去。 */
+  /* Three in a row even at 200 px, so that the ultimate is not pushed out. */
   body[data-battle=side] #sharedControls .shared-roster { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
   body[data-battle=side] #sharedControls .shared-card:not([data-kind="signature"]) { flex-basis:50px; padding:4px 3px }
   body[data-battle=side] { --edge:6px }
@@ -1479,9 +1486,10 @@ html[data-touch]:not([data-couch],[data-gamepad]) #sharedControls .shared-key { 
   }
 }
 
-/* 屋里没有野生伙伴：动作区只留动作键，潜行和伙伴信息条收起。 */
+/* Rooms have no wild creatures: only action keys stay; sneaking and creature information are
+   hidden. */
 .indoors #atlas canvas, .indoors #sneak, .indoors #wildFocus { display:none }
-/* 过场镜头播放时收起地图上的按钮（沉船湾）。 */
+/* Cutscenes hide the buttons on the map (Shipwreck Bay). */
 #ui.in-scene #fieldNav, #ui.in-scene #stick, #ui.in-scene #actionDock { visibility:hidden }
 #exits { display:grid; grid-template-columns:repeat(auto-fit,minmax(124px,1fr)); gap:9px; margin-bottom:12px }
 #exits button { display:grid; gap:1px; padding:5px; font-size:14px }
@@ -1594,7 +1602,8 @@ header.wallet strong::before {
 #requestBar span { flex:1 }
 #requestBar button { padding:6px 12px; font-size:15px; min-height:46px }
 #requestBar #acceptTrip { min-width:76px }
-/* 邀请只认 Y（键盘、手柄）或点按钮；触屏和同屏（同屏有自己的键位角标）不显示 Y。 */
+/* Only Y (keyboard, controller) or a tap accepts an invitation; touch and couch play (which has its
+   own badges) do not show Y. */
 #acceptTrip .keyHint { margin-left:6px; padding:0 5px; border-radius:5px; font-size:11px; background:#122b41; color:#ffe58a }
 @media (pointer:coarse) { #acceptTrip .keyHint { display:none } }
 html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
@@ -1642,7 +1651,7 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 .medals .won { color:#ffdb88 }
 .keepsake { margin:8px 0; padding:6px 10px; border-left:3px solid #d9714a; background:#ffffff0d; text-align:left }
 .keepsake p { margin:2px 0 0 }
-/* 手记里的人物卡片：宽的时候两列，分屏的半边一列。 */
+/* People cards in the journal: two columns when wide, one on half a screen. */
 .peopleCards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:8px }
 .personCard { display:flex; gap:10px; padding:8px 10px; border-radius:6px; background:#f6e2b9; color:#5d3f2b; text-align:left }
 .personCard canvas { flex:none; align-self:flex-start; width:54px; height:63px; border-radius:5px; background:#8fb7a4; image-rendering:pixelated }
@@ -1673,7 +1682,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #ui[data-kind=field] #wildList { touch-action:pan-y }
 .monRow em.fighter { font-style:normal; font-size:11px; color:#1d2b22; background:#ffd97a; border-radius:5px; padding:1px 5px; margin-right:5px }
 .monRow em.fighter.lead { background:#9fe3c4 }
-/* 队伍面板：点伙伴弹出的小菜单、选第二只时的提示条、详情下的上移/下移 */
+/* Team panel: small menu of a creature, hint while choosing the second one, move up / down below
+   the details */
 #crew .monMenu { display:flex; gap:5px; margin:-2px 0 4px 18px; padding:6px; border-radius:9px; background:#0b2128; border:1px solid #cfb78055 }
 #crew .monMenu button { flex:1 1 0; min-width:0; justify-content:center; white-space:nowrap; font-size:13px; padding:7px 3px; border-radius:8px }
 #crew .monMenu [data-act=close] { flex:.7 1 0; background:#1a3940 }
@@ -1685,7 +1695,8 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #crew .monRow.picking { border-color:#9fe3c4; background:linear-gradient(115deg,#2b5a4f,#1d4040); opacity:1 }
 .crewKeys { display:flex; gap:7px; margin:8px 0 0 }
 .crewKeys button { flex:1; padding:6px 9px; font-size:14px; border-radius:8px }
-/* 放生：电脑箱的批量放生、确认框（经验报价、异色 / 高等级的二次确认） */
+/* Releasing: bulk release in the box, confirmation (experience quote, second question for shiny or
+   high-level ones) */
 #pickHint:has(> .bulkRelease) { background:none; border:0; padding:0; justify-content:flex-end }
 #pickHint button { position:relative }
 #pickHint .bulkRelease { min-width:116px; font-size:15px; color:#ffe3a0; border-color:#e9c379 }
@@ -1696,7 +1707,7 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #crew .monRow em.tick { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:6px; border-radius:4px; border:1px solid #cfe7e2aa; font-style:normal; font-size:12px; color:#1d2b22; vertical-align:-2px }
 #crew .monRow.chosen { border-color:#ffb38a; background:linear-gradient(115deg,#5a3b2b,#40291d) }
 #crew .monRow.chosen em.tick { background:#ffb38a; border-color:#ffb38a }
-/* 批量放生里不能选的：虚线框、整行变暗，只有原因是亮的。 */
+/* Those that cannot be selected: dashed border and a dimmed row, only the reason is bright. */
 #wildList .monRow.locked { border:1px dashed #6d8388; background:#14272d; box-shadow:none; cursor:not-allowed; color:#93a8a8 }
 #crew .monRow.locked > canvas, #crew .monRow.locked .monStats, #crew .monRow.locked .monTypes, #crew .monRow.locked progress { opacity:.4 }
 #crew .monRow.locked em.tick { border-color:transparent; color:#93a8a8 }
@@ -1715,15 +1726,16 @@ html:is([data-couch],[data-gamepad]) #acceptTrip .keyHint { display:none }
 #releaseAsk .askWarn { color:#ffb38a; font-weight:700 }
 #releaseAsk .askWait { color:#9fbcb8 }
 
-/* ---- 同屏双人（couch.html） ---- */
+/* ---- Couch play (couch.html) ---- */
 .pad-focus { outline:3px solid #ffe27a !important; outline-offset:2px; box-shadow:0 0 0 6px #ffe27a33 }
 html[data-couch="2"] .pad-focus { outline-color:#8fe6ff !important; box-shadow:0 0 0 6px #8fe6ff33 }
 html[data-couch="2"] body:not([data-half]) { background:#132b33 }
 html[data-couch="2"] body[data-half] { background:transparent }
 .couch-wait { text-align:center; max-width:320px; margin:auto }
-/* 同屏主机画面：野外由 couch.html 的主机画布画在 iframe 后面，座位页透明。 */
+/* Couch host picture: the host canvas of couch.html draws the field behind the iframes, so seat
+   pages are transparent. */
 html[data-hosted] body { background:transparent !important }
-/* 合屏时两个页面叠在一起，各自的按钮只占自己那半边。 */
+/* In a merged view the two pages overlap and each uses only its own half for buttons. */
 body[data-half=left] #ui, body[data-half=left] #pause { right:50% }
 body[data-half=right] #ui, body[data-half=right] #pause { left:50% }
 body[data-half=left] #nav { right:calc(50% + 12px) }
@@ -1734,7 +1746,8 @@ body[data-half=right] dialog { inset:0 0 0 50% }
 body[data-half] dialog::backdrop, body[data-half] #fieldSheet::backdrop { background:transparent }
 body[data-half] #fieldSheet { width:min(46vw,630px) }
 
-/* 同屏两人的 HUD 靠各自外侧，中央留给野外，触屏摇杆仅在需要时显示。 */
+/* Each player's HUD is on the outer side and leaves the middle to the field; the touch stick shows
+   only when needed. */
 html[data-couch] #ui[data-kind=field] #fieldNav { grid-auto-flow:row }
 html[data-couch="2"] #ui[data-kind=field] #fieldNav {
   left:auto; right:max(14px,env(safe-area-inset-right)); justify-items:end;
@@ -1759,14 +1772,15 @@ html[data-couch] #ui[data-kind=field] #stick {
   left:50%; right:auto; bottom:max(150px,env(safe-area-inset-bottom));
   transform:translateX(-50%); transform-origin:center bottom;
 }
-/* 保留摇杆 DOM 供真实手柄移动逻辑使用，隐藏其视觉与触摸区域。 */
+/* Keep the stick in the DOM, since controller movement uses it, but hide it and its touch area. */
 html[data-gamepad] #ui #stick { display:none }
 html.tv[data-couch="2"] #ui[data-kind=field] #fieldNav { right:0 }
 html.tv[data-couch="1"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { left:0 }
 html.tv[data-couch="2"] #ui[data-kind=field] :is(#actionDock,#reel,#cutLine) { right:0 }
 html.tv[data-couch] #ui[data-kind=field] #stick { bottom:150px }
-/* 合屏时两人会换边（couch.js halves）：外侧按此刻所在的半边算，不按座位号，否则换边后两人的 HUD 都挤到中缝。
-   分屏（固定左右）时没有 data-half，仍按上面的座位号规则。 */
+/* Players can swap halves in a merged view (halves in couch.js): the outer side follows the current
+   half, not the seat number, or both HUDs would crowd the middle. A fixed split has no data-half
+   and follows the seat number above. */
 html[data-couch] body[data-half=left] #ui[data-kind=field] #fieldNav {
   right:auto; left:max(14px,env(safe-area-inset-left)); justify-items:start;
 }
@@ -1803,7 +1817,7 @@ html[data-couch] body[data-half=right] { --popup-from:110%; --popup-back:110%; -
   html[data-couch] #ui[data-kind=field] #stick { transform:translateX(-50%) scale(.85) }
 }
 
-/* 同屏双人：手柄键位角标和菜单底部操作提示 */
+/* Couch play: key badges and the help line at the bottom of menus */
 html:is([data-couch],[data-gamepad]) [data-pad]::after {
   content:attr(data-pad); position:absolute; left:-7px; top:-9px; z-index:3; min-width:12px; padding:0 5px;
   border-radius:9px; background:#ffe27a; color:#2a1d08; font:800 10px/17px system-ui,sans-serif; letter-spacing:0;
@@ -1822,7 +1836,7 @@ body[data-half=left] #padHint { left:25% }
 body[data-half=right] #padHint { left:75% }
 .battle-result .downHint { margin:6px 0 2px; color:#a8ffc8; font-weight:700 }
 
-/* 收服奖励：普通白、稀有蓝、非常稀有紫、传说金、梦幻彩色。 */
+/* Reward card: common white, rare blue, very rare purple, legendary gold, mythical rainbow. */
 #catchReward {
   --rarity:#f4f7fa; --rarity-glow:#b8c3d0; --cr-width:270px; --cr-portrait:122px; --cr-mark:"●";
   --cr-bg:radial-gradient(ellipse at 50% 36%,#4b5664,#23323c 65%,#131f27);
@@ -1867,7 +1881,7 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
 @keyframes crBurst { to { transform:scale(1); opacity:1 } }
 @keyframes crSpin { from { rotate:0deg } to { rotate:360deg } }
 
-/* 便利性：存档提示、跑步标记、设置 */
+/* Convenience: save icon, settings */
 #saveFlash {
   position:absolute; z-index:3; pointer-events:none;
   right:max(14px, env(safe-area-inset-right)); top:calc(max(12px, env(safe-area-inset-top)) + 44px);
@@ -1875,7 +1889,8 @@ html.tv #catchReward .cr-card { transform-origin:center; zoom:1.5 }
   background:#122c30e6; border:1px solid #90aaa266; color:#c6ffba; font-size:12px; opacity:0;
 }
 #saveFlash svg { width:14px; height:14px }
-/* 同屏时两角都是小地图和钱包，存档小标放在正上方；合屏只要一个，2P 的不画。 */
+/* In couch play the corners hold minimap and wallet, so the save icon goes to the top centre;
+   merged views show only 1P's. */
 html[data-couch] #saveFlash { left:0; right:0; width:max-content; margin:auto; top:max(10px,env(safe-area-inset-top)) }
 html[data-couch="2"] body[data-half] #saveFlash { display:none }
 #saveFlash.show { animation:saveFlash 1s ease-out }
@@ -1891,7 +1906,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
 .prefRow button { min-width:52px; min-height:32px; padding:3px 10px; font-size:14px }
 .prefRow button[aria-pressed=true] { background:#30795a; color:#c6ffba; border-color:#b5eeac }
 
-/* ---- 战后成长清单（game.js wildResult） ---- */
+/* ---- Growth list after a battle (wildResult in game.js) ---- */
 .gainList { list-style:none; margin:0; padding:0; display:grid; gap:6px; text-align:left }
 .gainRow { display:flex; align-items:center; gap:10px; padding:6px 8px; border-radius:8px; background:#0f262414; border:1px solid #e7fffa1c; transition:background .2s, border-color .2s }
 .gainRow.active { background:#79d9b31c; border-color:#79d9b366 }
@@ -1924,7 +1939,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
   .gainRow canvas { width:34px; height:34px }
 }
 
-/* ---- 进化仪式（ceremony.js） ---- */
+/* ---- Evolution (ceremony.js) ---- */
 #evoCeremony { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
   background:radial-gradient(circle at 50% 42%, #18283aee, #05080cfa 70%); backdrop-filter:blur(3px); opacity:0; transition:opacity .3s; color:#f6f3e6; text-align:center }
 #evoCeremony.open { opacity:1 }
@@ -1955,7 +1970,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
   @keyframes evoSpark { 0% { opacity:1; transform:rotate(var(--a)) translateY(0) scale(1.2) } 100% { opacity:0; transform:rotate(var(--a)) translateY(calc(-1 * var(--d) - 60px)) scale(.3) } }
   @keyframes evoHalo { 50% { transform:scale(1.35); opacity:.6 } }
 }
-/* 柔和版：慢慢淡入，不闪白、不交替。 */
+/* Gentle version: a slow fade without flashes or alternation. */
 #evoCeremony.gentle .evoSprites canvas { transition:opacity 1.6s ease }
 #evoCeremony.gentle.morph .evoSprites { filter:drop-shadow(0 0 10px #fff4c0) }
 #evoCeremony.gentle.morph .evoNew { opacity:.5 }
@@ -1963,7 +1978,7 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
 #evoCeremony.gentle.reveal .evoNew { opacity:1 }
 #evoCeremony.gentle.reveal .evoOld { opacity:0 }
 
-/* 商店的新货：今日特价、要徽章的货、喂成长果干、衣柜、HUD 上的效果倒计时（shop.js）。 */
+/* Shop: daily offer, goods that need badges, feeding, wardrobe, effect timers in the HUD (shop.js). */
 .itemRow small.count { color:#e6cf93 }
 .itemRow em.deal {
   font-style:normal; font-size:11px; margin-left:6px; padding:1px 6px; border-radius:8px;
@@ -2013,13 +2028,14 @@ html[data-couch="2"] body[data-half] #saveFlash { display:none }
 }
 .effectChip .itemIcon { width:18px; height:18px; filter:none }
 .effectChip b { color:#9ff0c4; font-weight:600 }
-/* 窄屏顶上一排已经挤满（小地图、存档提示、音乐、离开）：效果倒计时改放在左边按钮列下面，竖着排。 */
+/* The top row of narrow screens is full (minimap, save icon, music, leave): effect timers go below
+   the left button column. */
 @media(max-width:600px) {
   #effectChips { left:max(14px,env(safe-area-inset-left)); transform:none; flex-direction:column; align-items:flex-start;
     top:calc(max(12px,env(safe-area-inset-top)) + 232px) }
   .indoors #effectChips { top:calc(max(12px,env(safe-area-inset-top)) + 140px) }
 }
-/* 限时收线提示和剪线按钮。 */
+/* Timed reeling prompt and the button to cut the line. */
 #cutLine { position:absolute; right:max(18px,env(safe-area-inset-right)); bottom:max(48px,env(safe-area-inset-bottom));
   min-height:44px; padding:0 14px; border-radius:12px; background:#142f34ed; border:1px solid #ffe5a591; color:#ffde91; font-size:14px }
 #reelGame { display:none; position:fixed; z-index:60; left:50%; bottom:max(17vh,88px); transform:translateX(-50%);
@@ -2049,7 +2065,7 @@ body[data-half=right] #reelGame { left:75%; width:min(44vw,280px) }
 @keyframes haulPop { to { transform:translate(-50%,0) scale(1) } }
 body[data-half=left] #haulCard { left:25% }
 body[data-half=right] #haulCard { left:75% }
-/* 钓获提示与最终收服使用一致的稀有度颜色。 */
+/* The catch card uses the same rarity colours as the reward card. */
 #haulCard[data-rarity="normal"] { border-color:#e5edf4 }
 #haulCard[data-rarity="normal"] b { background:#e5edf4; color:#23323a }
 #haulCard[data-rarity="rare"] { border-color:#75c3ff; box-shadow:0 0 18px #399bff75,0 8px 24px #0008 }
@@ -2126,7 +2142,7 @@ body[data-half=right] #haulCard { left:75% }
 }
 #catchReward.boxed .cr-line { color:#ffe3a3; font-weight:700; max-width:250px; line-height:1.5; opacity:1 }
 
-/* 预估对战难度：主键、副键和地点挑战选项使用同样的颜色与文字。 */
+/* Expected difficulty: primary, secondary and challenge choices share colours and words. */
 .catchControls .actionGrid button[data-difficulty="weak"], #point button[data-difficulty="weak"] {
   background:linear-gradient(#b5e7ab,#66b67b); color:#123d29; border-color:#d6ffca; box-shadow:0 3px #2d7350;
 }
@@ -2144,7 +2160,7 @@ body[data-half=right] #haulCard { left:75% }
 #signUnlock p { margin:0 0 6px }
 #confirmSignUnlock { min-width:130px }
 
-/* 总菜单优先保证阅读和手柄操作空间。 */
+/* The main menu puts reading and controller use first. */
 #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs) {
   width:min(94vw,800px); height:min(90dvh,820px); max-height:92dvh;
   padding:clamp(12px,2.2vw,24px); font-size:17px; background:#17363d;
@@ -2196,7 +2212,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
   #fieldSheet #wardrobe #wardrobePreview { width:min(100%,156px,28dvh) }
 }
 
-/* 队伍卡片同时展示当前形态的单、双属性。 */
+/* Team cards show one or two types of the current form. */
 #fieldSheet #wildList .monTypes { --type-color:#bdd1d4; display:inline-flex; gap:4px; flex:none; margin-left:7px; vertical-align:middle; white-space:nowrap }
 #fieldSheet #wildList .monTypes .monType {
   display:inline-flex; flex:none; align-items:center; justify-content:center;
@@ -2217,7 +2233,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
 .monType[data-type=flying],.monType[data-type=dragon] { --type-color:#9cb8ff }
 .monType[data-type=bug] { --type-color:#c1d982 }
 
-/* 战后结算宽屏三列，窄屏两列；小尺寸下保留滚动兜底。 */
+/* Result screen: three columns when wide, two when narrow, scrolling as a fallback. */
 #ui[data-kind=wildResult] .battle-result {
   width:min(96%,980px); max-height:94%; top:50%; padding:clamp(12px,2vw,22px);
   gap:10px; overflow-y:auto; container-type:inline-size;
@@ -2286,7 +2302,7 @@ body[data-half] #fieldSheet:has(#camp,#wardrobe,#wildList,#guide,#fullMap,#prefs
   #ui[data-kind=wildResult] .battle-result #ok { min-height:34px }
 }
 
-/* 总菜单和石碑使用同一张可滚动的区域示意图，按实际地图格位置绘制。 */
+/* Main menu and signposts share one scrollable region map, drawn at real map positions. */
 #fieldSheet:has(#signTravel) {
   width:min(96vw,1000px); max-height:92dvh; padding:14px; overflow:hidden; display:flex; flex-direction:column;
   background:#18363b;
@@ -2346,7 +2362,8 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 #wardrobe .gearEffect { display:block; font-size:11px; line-height:1.35; color:#bceacb }
 .mapFlyHint { color:#bceacb; text-align:left; margin:0 0 8px }
 
-/* 地图剧情对白：沿用对话卡的颜色与角色头像，逐句展开；不遮住场景中央。 */
+/* Story dialogue on the map: colours and portraits of the dialogue card, line by line, clear of the
+   middle of the scene. */
 #storyDialogue {
   position:absolute; z-index:25; bottom:max(12px,env(safe-area-inset-bottom)); left:50%;
   transform:translateX(-50%); width:min(calc(100% - 24px),760px);
@@ -2362,7 +2379,7 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 .storyChoices {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .storyChoices button {min-height:42px;max-width:100%;padding:7px 14px}
 .storyChoices .storyBack {font-size:13px;opacity:.85}
-/* 对话里展示的照片：摆在对话框上方，同屏双人时各在自己那半边。 */
+/* A photo within a dialogue: above the box, in each player's own half in couch play. */
 #storyPhoto {
   position:absolute; z-index:24; left:50%; top:max(22px,env(safe-area-inset-top)); margin:0; padding:8px 8px 22px; box-sizing:border-box;
   width:min(calc(100% - 32px),500px,82dvh); background:#fdf6e3; border-radius:3px; box-shadow:0 8px 26px #10232aa8;
@@ -2377,7 +2394,8 @@ body[data-half] #fieldSheet:has(#signTravel) { width:min(46vw,1000px) }
 @keyframes photoDevelop { from { opacity:1 } }
 @media (prefers-reduced-motion:reduce) { #storyPhoto.new, #storyPhoto.new::after { animation:none } }
 #ui.story-talking #stick,#ui.story-talking #actionDock,#ui.story-talking #requestBar {visibility:hidden;pointer-events:none}
-/* 弹框里的对话（馆主、路人）也一样：说话时按键只对着「继续」。 */
+/* Dialogue in a dialog (gym leaders, passers-by) likewise: while someone speaks, keys only mean
+   "continue". */
 #ui:has(dialog[open] .storyDialogue) :is(#stick,#actionDock,#requestBar) { visibility:hidden; pointer-events:none }
 #ui.story-talking #fieldNav {pointer-events:none}
 @media (max-width:520px){
@@ -2450,7 +2468,7 @@ html[data-couch="1"] #sharedControls .shared-card:not([data-kind="signature"]) {
 #prefLeaveAsk .prefRow button { flex:1 }
 
 
-/* 玩家专属弹窗过渡：独立的 translate/scale 不会覆盖已有的布局 transform。 */
+/* Dialog transition: separate translate/scale do not override the transform used for layout. */
 :root { --popup-from:-110%; --popup-back:-110%; --popup-bounce:7px }
 html[data-couch="2"] { --popup-from:110%; --popup-back:110%; --popup-bounce:-7px }
 .trainer-name-row { display:flex; align-items:center; gap:8px }
@@ -2599,7 +2617,8 @@ dialog.lan-menu .stack[data-paged] { min-height:0; overflow:hidden }
   #fieldSheet .regionMap { grid-template-rows:repeat(var(--map-rows),minmax(34px,auto)) }
   #fieldSheet .regionIcon { width:17px; height:17px }
 }
-/* 地点卡片最大 150×92：解锁得少也不会被拉长，面板跟着行列数缩小。 */
+/* Place cards are at most 150x92, so few places are not stretched, and the panel shrinks with rows
+   and columns. */
 #fieldSheet[open]:has(#signTravel) { height:min(86dvh,700px,var(--sign-rows,9)*92px + 104px); width:min(96vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
 body[data-half] #fieldSheet[open]:has(#signTravel) { width:min(46vw,1000px,max(430px,var(--sign-cols,9)*150px + 50px)) }
 #fieldSheet #fullMap .mapGoalHint { margin-bottom:4px }
@@ -2738,7 +2757,8 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   #fieldSheet #wardrobe .wardrobeChoices canvas { width:64px; height:49.3px; margin:-6px -12px -3px }
   #fieldSheet #wardrobe .wardrobeGroup h5 { font-size:14px; margin:0 0 3px }
 }
-/* 队伍、电脑箱、手记不分页：标题和小分页留在原处，下面的内容自己往下滚，光标到哪儿滚到哪儿。 */
+/* Team, box and journal have no pages: title and tabs stay, and the content scrolls with the
+   cursor. */
 #fieldSheet[open] #sheetBody:has(#crew, #guide) { display:flex; overflow:hidden }
 #fieldSheet :is(#crew, #guide) { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column }
 #fieldSheet :is(#crew, #guide) > * { flex:none }
@@ -2749,7 +2769,8 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   flex:1 1 0; min-height:0; max-height:none; margin:0; padding:3px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:dense; align-content:start; gap:8px;
 }
-/* 放生的确认：伙伴和经验排成小格子，尽量一屏看完；按钮一直贴在底边。 */
+/* Confirming a release: creatures and experience in small cells, to fit one screen; the buttons
+   stay at the bottom. */
 #fieldSheet[open] #crew.asking > #wildList { flex:1 1 0; min-height:0; max-height:none; margin:0; overflow-y:auto }
 #fieldSheet #releaseAsk .askMons { display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:4px 8px }
 #fieldSheet #releaseAsk .askMons span { width:auto; min-width:0; flex-direction:row; gap:4px; font-size:13px; text-align:left }
@@ -2781,13 +2802,14 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet #crew:not(.asking) #profile:not(:empty) { margin-top:8px }
 #fieldSheet #crew .memberDetail { line-height:1.55; padding:8px 12px }
 #fieldSheet #crew .memberDetail p { margin:4px 0 }
-/* 看招式时：名字和数值卡片上已经有了，详情只写卡片上没有的；队伍的卡片收矮一点，六只还是都看得见。 */
+/* Viewing moves: details omit what the card already shows, and the team's cards get lower, so all
+   six stay visible. */
 #fieldSheet #crew .memberDetail > :is(strong,.monStats) { display:none }
 #fieldSheet #crew.team.viewing .monRow { min-height:56px; padding:4px 10px }
 #fieldSheet #crew.team.viewing .monRow > canvas { width:44px; height:44px }
 #fieldSheet #crew.team.viewing :is(.monMarks,.monRow progress) { display:none }
 #fieldSheet #crew.team.viewing > #wildList { gap:6px }
-/* 出战的三只左边有一道金边：看招式、调顺序时标签收起了，也看得出谁会上场。 */
+/* The three who fight have a gold edge on the left, visible even when their label is hidden. */
 #crew.team .monRow.fights { box-shadow:inset 3px 0 #ffd97a }
 @media(max-width:520px) {
   #fieldSheet #crew .monRow { grid-template-columns:30px minmax(0,1fr); gap:5px; padding:6px 5px }
@@ -2802,14 +2824,15 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 }
 @media(max-width:520px) { #fieldSheet #crew .monMenu { flex-wrap:wrap } #fieldSheet #crew .monMenu button { flex:1 1 30% } }
 @media(max-width:380px) { #fieldSheet #crew .monRow { grid-template-columns:24px minmax(0,1fr); gap:4px } #fieldSheet #crew .monRow > canvas { width:24px; height:24px } #fieldSheet #wildList .monRow .monStats .monStat { font-size:11px; letter-spacing:-.02em } #fieldSheet #crew .monRow .monStats { gap:3px } #fieldSheet #crew .monRow .monStat svg { width:10px; height:10px } }
-/* 同屏的半边比较窄时，数值跟着缩一点，不伸出卡片。 */
+/* On narrower halves the stats shrink a little to stay inside the card. */
 @media(max-width:1150px) {
   body[data-half] #fieldSheet #crew .monRow { grid-template-columns:40px minmax(0,1fr); gap:7px; padding-inline:7px }
   body[data-half] #fieldSheet #crew .monRow > canvas { width:40px; height:40px }
   body[data-half] #fieldSheet #crew .monRow .monStats { gap:6px }
   body[data-half] #fieldSheet #crew .monRow .monStats .monStat { font-size:13px }
 }
-/* 矮屏幕：标题让给伙伴；开着小菜单时卡片也收矮；详情和按钮左右放。 */
+/* Low screens: the title gives way to creatures, cards are lower while a small menu is open,
+   details and buttons sit side by side. */
 @media(max-height:680px) {
   #fieldSheet #crew:not(.asking) > header.wallet { display:none }
   #fieldSheet #crew.team .monRow { min-height:0 }
@@ -2833,7 +2856,8 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
   #fieldSheet #crew .memberDetail { padding-block:4px; line-height:1.4 }
   #fieldSheet:has(#crew) #closeSheet { min-height:34px; padding-block:3px }
 }
-/* 电脑箱：小格子，一屏多放几只。名字、等级、属性、三项数值、经验条和坐骑记号都在，只是排得紧。 */
+/* Box: small cells to fit more, with name, level, types, three stats, experience bar and mount
+   mark. */
 #fieldSheet[open] #crew.box > #wildList { grid-template-columns:repeat(auto-fill,minmax(var(--cell,160px),1fr)); gap:5px }
 #fieldSheet #crew.box .monRow { grid-template-columns:32px minmax(0,1fr); gap:2px 6px; min-height:0; height:100%; padding:4px 7px 5px }
 #fieldSheet #crew.box .partyLine { height:100% }
@@ -2854,7 +2878,8 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 #fieldSheet #releaseAsk p { margin:4px 0 }
 
 #ui:has(#loading.behind) :is(#sharedControls,#battleInfo) { visibility:hidden }
-/* 战斗过场（battle_intro.js）：盖在野外画布上、战场（.engine，z-index 1）和界面下面。动画全在脚本里用 Web Animations 排。 */
+/* Battle intro (battle_intro.js): above the field canvas, below arena (.engine, z-index 1) and
+   interface. The script does all animation with Web Animations. */
 #loading.behind { opacity:0 !important; animation:none !important; pointer-events:none }
 .battleIntro { position:absolute; inset:0; z-index:0; overflow:hidden; background:#132b33; pointer-events:none }
 .battleIntro canvas { display:block; width:auto; height:auto; image-rendering:pixelated }
@@ -2872,7 +2897,7 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 .biPrints { display:flex; gap:12px; padding:7px 16px 4px; border-radius:999px; background:#10272c99 }
 .biPrint { opacity:.28; filter:drop-shadow(0 1px 0 #10272c) }
 .biPrint:nth-child(even) { margin-top:9px }
-/* 两人拼成一幅：话在左边，脚印在右边 */
+/* two seats form one picture: text on the left, tracks on the right */
 [data-side=left] .biPrints, [data-side=right] .biLine { visibility:hidden }
 .biHalf { position:absolute; left:0; right:0; height:50.2% }
 .biHalf.top { top:0; background:linear-gradient(#f0685a, #e2483d 60%, #c93a34); border-bottom:9px solid #1d2b33; transform:translateY(-104%) }
@@ -2882,12 +2907,14 @@ body[data-half=right] #fieldSheet[open]:has(.storyDialogue) { inset:auto 0 max(1
 [data-side=left] .biDot { left:100% }
 [data-side=right] .biDot { left:0 }
 
-/* 同屏双人看同一段对话时由主机合成一个（couch.html 的 #sharedTalk），两边自己的框藏起来，操作照旧。
-   只能用透明：手柄选按钮时会跳过 visibility:hidden 和 pointer-events:none 的（pad.js 的 visible）。鼠标由 field.js 拦。 */
+/* When both couch players read the same dialogue the host shows one (#sharedTalk in couch.html) and
+   hides their own boxes, which still work. Only opacity will do: choosing buttons skips
+   visibility:hidden and pointer-events:none (visible in pad.js). field.js blocks the mouse. */
 body[data-talk=shared] :is(#storyDialogue, #fieldSheet:has(.storyDialogue)) { opacity:0 !important }
 
-/* 对话里用手柄时，A、B 直接标在按钮上：A 跟着光标，B 固定在返回上。同屏的座位用键盘时写键盘上的键（pad.js 的 COUCH_KEYS）。
-   两边角各一个，光标停在返回上时两个都看得见。 */
+/* Dialogue with a controller: A and B are on the buttons, A following the cursor and B fixed on
+   "back". Couch seats using the keyboard get its keys (COUCH_KEYS in pad.js). One in each corner,
+   so both show when the cursor is on "back". */
 .storyDialogue .padOnly { display:none; font-size:13px; min-height:38px; padding:5px 12px; opacity:.85 }
 html:is([data-gamepad],[data-couch]) .storyDialogue .padOnly:not([hidden]) { display:inline-block }
 html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button { position:relative; overflow:visible }
@@ -2901,7 +2928,8 @@ html:is([data-gamepad],[data-couch]) :is(#storyDialogue, .storyDialogue) button.
 html[data-couch="1"]:not([data-gamepad]) { --key-a:'F'; --key-b:'G' }
 html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 
-/* 进地图的小标题（titles.js）：第一次来是一张标题卡，以后只有一个小名牌。都不挡点击，可以照常走动。 */
+/* Titles on entering a map (titles.js): a card on the first visit, a small tag later. Neither
+   blocks clicks or walking. */
 #episodeCard, #mapTag { position:absolute; left:0; right:0; z-index:35; display:grid; justify-items:center; pointer-events:none; user-select:none; -webkit-user-select:none }
 #episodeCard { --ep:1; top:clamp(12px,9dvh,110px); padding:0 12px }
 .epPaper {
@@ -2928,7 +2956,7 @@ html[data-couch="2"]:not([data-gamepad]) { --key-a:'K'; --key-b:'L' }
 #mapTag { width:max-content; margin:0 auto; gap:3px; padding:5px 16px; font:800 17px/1.4 'Yuanti SC','PingFang SC',system-ui,sans-serif; color:#fff3d0; background:#17343bd9; border:1px solid #e1c78b; border-radius:14px 10px 15px 11px; animation:epTag .3s ease-out both }
 #mapTag small { font-size:14px; font-weight:600; color:#ffd98f }
 #mapTag.out { animation:epTagOut .28s ease-in both }
-/* 提示条平时就在标题卡那个位置，卡在时往下让。 */
+/* The toast normally sits where the title card is, so it moves down. */
 body[data-episode] #toast { top:56% }
 @keyframes epIn { from { opacity:0; transform:translateY(-34px) scale(.9) rotate(2deg) } }
 @keyframes epOut { to { opacity:0; transform:translateY(-22px) scale(.96) } }
@@ -2938,7 +2966,7 @@ body[data-episode] #toast { top:56% }
 @keyframes epTagOut { to { opacity:0; transform:translateY(-10px) } }
 @media(max-width:700px), (max-height:560px) { #episodeCard { --ep:.72 } }
 @media(max-width:460px) {
-  /* 手机竖屏：图在上，字在下，让开左上角的小地图和按钮。 */
+  /* Portrait phones: picture above, text below, clear of minimap and buttons in the upper left. */
   #episodeCard { --ep:.8; top:24dvh }
   .epPaper { flex-direction:column; gap:8px; padding:14px 18px }
   .epText { justify-items:center; text-align:center }
@@ -2953,13 +2981,14 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
   .epText strong span { animation:none }
   #episodeCard.out .epPaper, #mapTag.out { animation:none; opacity:0 }
 }
-/* 旧校舍：手记被叼走时的涂鸦封面，和找回来以后多出的那一页（school.js）。 */
+/* Old school: the doodled cover while the journal is gone, and the extra page after its return
+   (school.js). */
 .schoolCover { margin:4px 0 12px; text-align:center }
 .schoolCover canvas, .schoolPage canvas { display:block; width:min(100%,264px); height:auto; margin:0 auto; border-radius:8px }
 .schoolCover canvas { box-shadow:0 4px 12px #0007; transform:rotate(-1.5deg) }
 .schoolPage { border-left-color:#8a63c9 }
 .schoolPage canvas { margin:4px 0 8px }
-/* 骑乘（mounts.js）：动作键上的图标、伙伴页的一行说明、缩略图上的小记号 */
+/* Riding (mounts.js): icon on the action key, a line on the creature page, a mark on thumbnails */
 .actIcon[data-icon=ride]::before { content:"≈" }
 .actIcon[data-icon=land]::before { content:"↥" }
 .actIcon[data-icon=steed]::before { content:"Ω"; font-weight:900 }
@@ -2991,7 +3020,7 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 .rideCard.unknown .ridePic { filter:brightness(0) invert(.8) opacity(.38) }
 .rideNote { font-size:12px; opacity:.8; margin:6px 0 }
 
-/* ---- 枫桥镇：小活动面板和坐车提示条（town_games.js） ---- */
+/* ---- Maple Bridge: minigame panel and train prompt (town_games.js) ---- */
 #ui.town-busy #actionDock, #ui.town-busy #effectChips { visibility:hidden }
 #townPlay, #townBar { display:none; position:fixed; z-index:58; left:50%; transform:translateX(-50%); color:#fff6dc; background:#3a2230f2; border:2px solid #ffd99a;
   border-radius:16px; box-shadow:0 10px 30px #0008; text-align:center; -webkit-user-select:none; user-select:none }
@@ -3012,12 +3041,14 @@ html.tv[data-couch] body:not([data-half]) #episodeCard { --ep:1.1 }
 #townPlay[data-shape=small] { top:auto; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(92vw,400px); padding:9px 12px }
 #townPlay[data-shape=small] canvas { display:none }
 #townPlay[data-shape=small].show { animation:none }
-/* 一细条：标题、时间、一句话、按钮排成一行。赛跑放在最上面，不挡跑道近处的伙伴。 */
+/* A strip: title, time, one sentence and buttons in a row. At the top for the race, clear of
+   creatures on the near side of the track. */
 #townPlay[data-shape=small].show { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 12px; width:max-content; min-width:0; max-width:min(92vw,640px); padding:6px 12px }
 #townPlay[data-shape=small] :is(header,p,footer) { margin:0 }
 #townPlay[data-shape=small] footer button { min-height:32px }
 #townPlay[data-shape=small][data-kind=race] { top:max(12px,env(safe-area-inset-top)); bottom:auto }
-/* 两人在玩同一局：主机画正中的大面板，自己这块藏起来（town_shared.js）。 */
+/* Both play the same round: the host draws the large panel, and this one is hidden
+   (town_shared.js). */
 body[data-town-shared] #townPlay { visibility:hidden }
 #townPlay[data-shape=look] { top:34%; width:min(74vw,380px); border-color:#c99a4e }
 #townBar { bottom:max(18px,env(safe-area-inset-bottom)); width:max-content; max-width:min(94vw,620px); padding:8px 12px; gap:6px 12px; align-items:center; flex-wrap:wrap; justify-content:center; font-size:14px }
@@ -3029,7 +3060,7 @@ body[data-half=left] :is(#townPlay,#townBar) { left:25% }
 body[data-half=right] :is(#townPlay,#townBar) { left:75% }
 body[data-half] #townPlay { width:min(45vw,560px,calc((100vh - 170px)*1.74)) }
 body[data-half] #townPlay[data-shape=small].show { width:max-content; max-width:min(43vw,460px) }
-/* 半边屏幕窄，最上面的角上是小地图：细条往中线靠。 */
+/* On half a screen the minimap is in the upper corner: the strip moves towards the middle. */
 body[data-half=left] #townPlay[data-kind=race][data-shape=small] { left:auto; right:51%; transform:none }
 body[data-half=right] #townPlay[data-kind=race][data-shape=small] { left:51%; transform:none }
 body[data-half] #townPlay[data-shape=look] { width:min(38vw,360px) }
@@ -3037,14 +3068,15 @@ body[data-half] #townBar { max-width:46vw }
 .townSnap { display:block; width:min(100%,320px); height:auto; margin:6px auto; border:5px solid #fffaf0; border-radius:3px; box-shadow:0 3px 10px #0005 }
 @media (prefers-reduced-motion:reduce) { #townPlay.show { animation:none } }
 
-/* 小活动的面板开着：提示条挪到面板上方，不被压住。 */
+/* While a minigame panel is open the toast moves above it. */
 :has(#townPlay.show) #toast { top:max(12px,calc(50vh - 340px)); z-index:59 }
 body[data-town-shared]:has(#townPlay.show) #toast { top:auto; bottom:14px }
 
-/* 对战时两侧的虚化野外（game.js battleBackdrop）：垫在过场、战场和界面下面，只在对战画面露出来。 */
+/* Blurred field on both sides of a battle (battleBackdrop in game.js): below intro, arena and
+   interface, shown only with the battle. */
 #battleBackdrop { display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none }
 #game:has(#ui[data-kind=wildFight]) #battleBackdrop { display:block }
 #game:has(#battleBackdrop) .engine.active { box-shadow:0 0 34px #081a20cc }
 #game:has(#battleBackdrop) #encounterBar { border-radius:0 0 14px 14px }
-/* 得到伙伴的大卡片和对话一起来的时候，先看卡片。 */
+/* When a reward card and a dialogue come together, the card is first. */
 body:has(#catchReward.show) #storyDialogue { visibility:hidden }

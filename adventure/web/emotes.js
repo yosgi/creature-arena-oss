@@ -1,8 +1,8 @@
-// 野生伙伴头顶的小气泡表情（像素风，和 art.js 的 rect 辅助函数同一种画法）。
-// 编码与 temperament.py 的 EMOTE_CODES 一致：视图元组里只传一个小整数，0 = 没有。
+// Speech-bubble emotes above wild creatures, in pixels like rect in art.js. Codes match EMOTE_CODES
+// in temperament.py: the view tuple carries one small integer, 0 for none.
 export const EMOTES = { none: 0, heart: 1, question: 2, alert: 3, sleep: 4, note: 5 }
 
-// 5x5 / 3x5 像素字形，'#' 是前景色，'o' 是高光。
+// 5x5 and 3x5 glyphs: '#' is the foreground, 'o' the highlight.
 const GLYPHS = {
   [EMOTES.heart]: ['.#.#.', '#o###', '#####', '.###.', '..#..'],
   [EMOTES.question]: ['.###.', '#...#', '...#.', '..#..', '.....', '..#..'],
@@ -10,7 +10,7 @@ const GLYPHS = {
   [EMOTES.note]: ['..###', '..#.#', '..#..', '###..', '##...'],
   [EMOTES.sleep]: ['####', '..#.', '.#..', '####'],
 }
-// [气泡底色, 描边, 字形色, 高光]
+// [bubble fill, edge, glyph, highlight]
 const COLORS = {
   [EMOTES.heart]: ['#fff7f4', '#3b2431', '#ef4d6b', '#ffd0d9'],
   [EMOTES.question]: ['#f6fbff', '#22324a', '#3e7fe0', '#bcd8ff'],
@@ -33,7 +33,7 @@ function glyph(g, rows, x, y, ink, shine, s = 1) {
   })
 }
 
-// 圆角像素气泡：w×h 内部，1px 描边，底部居中一个小尾巴指向精灵。
+// Rounded bubble of w x h with a 1 px edge and a small tail pointing at the sprite.
 function bubble(g, x, y, w, h, fill, edge) {
   px(g, x + 1, y - 1, w - 2, 1, edge)
   px(g, x + 1, y + h, w - 2, 1, edge)
@@ -55,23 +55,21 @@ function bubble(g, x, y, w, h, fill, edge) {
   px(g, m, y + h + 2, 1, 1, edge)
 }
 
-/**
- * 在精灵头顶画表情。
- * @param g      CanvasRenderingContext2D（field.js 的世界坐标系，已 translate 到相机）
- * @param code   EMOTES 里的整数；0 / 未知编码什么都不画
- * @param x, y   精灵脚下的位置（和 sprite() 的 u, v 相同）
- * @param t      秒，用于上下浮动和闪烁
- * @param lift   气泡离脚下的高度，默认 34（约在 24px 高的精灵头顶上方）
- */
+/* Draw an emote above a sprite.
+     g     2D context, already translated to the camera
+     code  value from EMOTES; 0 and unknown codes draw nothing
+     x, y  the sprite's feet, as for sprite()
+     t     seconds, for floating and blinking
+     lift  height above the feet; the default 34 clears a 24 px sprite */
 export function drawEmote(g, code, x, y, t, lift = 34) {
   const rows = GLYPHS[code]
   if (!rows) return
   const [fill, edge, ink, shine] = COLORS[code]
   g.save()
   g.imageSmoothingEnabled = false
-  const phase = x * 0.037 // 不同个体错开浮动节奏
+  const phase = x * 0.037 // individuals float out of step
   if (code === EMOTES.alert) {
-    // 预警要显眼：先弹出一下，再快速抖动；外圈红黄闪烁。
+    // Alerts must stand out: pop in, then shake fast with a red and yellow rim.
     const pop = Math.abs(Math.sin(t * 9))
     const w = 8, h = 10
     const bx = Math.round(x - w / 2 + Math.sin(t * 40) * 0.8)
@@ -84,19 +82,19 @@ export function drawEmote(g, code, x, y, t, lift = 34) {
     bubble(g, bx, by, w, h, fill, edge)
     glyph(g, rows, bx + 3, by + 2, ink, shine, 1)
     px(g, bx + 1, by + 1, 2, 1, shine)
-    // 两侧的冲击线
+    // impact lines on both sides
     px(g, bx - 6, by + 2, 2, 1, '#e3132a')
     px(g, bx - 5, by + 5, 2, 1, '#e3132a')
     px(g, bx + w + 4, by + 2, 2, 1, '#e3132a')
     px(g, bx + w + 3, by + 5, 2, 1, '#e3132a')
   } else if (code === EMOTES.sleep) {
-    // Zz：一大一小两个 Z 往上飘，循环出现。
+    // Zz: one large and one small Z float up in a loop.
     for (let k = 0; k < 2; k++) {
       const p = (t * 0.6 + k * 0.5 + phase) % 1
       const s = k ? 1 : 2
       const zx = Math.round(x + 4 + p * 6 + k * 3)
       const zy = Math.round(y - lift + 6 - p * 12 - k * 6)
-      if (p > 0.85) continue // 飘到顶就消失，下一轮再从底部出现
+      if (p > 0.85) continue // gone at the top, back at the bottom next round
       glyph(g, rows, zx + 1, zy + 1, edge, edge, s)
       glyph(g, rows, zx, zy, k ? ink : fill, shine, s)
     }
@@ -107,7 +105,7 @@ export function drawEmote(g, code, x, y, t, lift = 34) {
     bubble(g, bx, by, w, h, fill, edge)
     let gx = bx + 2, gy = by + 2
     if (code === EMOTES.heart) {
-      // 心跳：每隔一会儿放大一点
+      // heartbeat: a brief enlargement
       const beat = (t * 1.6 + phase) % 1 < 0.15
       if (beat) { gx -= 1; gy -= 1 }
       glyph(g, rows, gx, gy, ink, shine, 1)

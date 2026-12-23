@@ -1,9 +1,10 @@
-// 战后成长清单与进化仪式。
-// 纯逻辑（经验条分段、每只伙伴的文字、待播进化）不碰 DOM，可以直接用 node 测（adventure/tests/ceremony_test.mjs）。
-// 仪式只在本机播放：服务端早已把经验、等级、形态写好，这里不发任何指令，所以不卡服务端，也不冻结联机的同伴。
+// Growth list after a battle, and the evolution ceremony. The logic (bar segments, lines, pending
+// evolutions) does not touch the DOM and is tested by ceremony_test.mjs. The ceremony is purely
+// local: the server has already stored the result, so nothing is sent and nobody else has to wait.
 
-// 经验条分段。bar = [之前经验, 之前本级起点, 之前升级所需, 之后经验, 之后本级起点, 之后升级所需]（见 journey.growth_row）。
-// 没升级：一段，从之前的进度走到之后的进度。升级：两段，先走满，再从 0 走到新等级的进度。升到上限（升级所需为 null）就停在满格。
+// Segments of the experience bar. bar = [xp, level start, level end] before, then the same after
+// (see journey.growth_row). Without a level-up: one segment. With one: fill up, then start from 0.
+// At the level cap, where the end is null, the bar stays full.
 export function barSegments(bar, levelled) {
   const [x0, f0, n0, x1, f1, n1] = bar
   const part = (x, f, n) => (n == null || n <= f ? 1 : Math.max(0, Math.min(1, (x - f) / (n - f))))
@@ -12,7 +13,7 @@ export function barSegments(bar, levelled) {
   return [{ from, to: 1 }, { from: 0, to }]
 }
 
-// 一只伙伴结算时依次出现的几行字。name(key) 把形态键换成显示名。
+// Lines shown for one creature, in order. name(key) turns a form key into a display name.
 export function rowLines(row, name) {
   const who = name(row.old)
   const lines = []
@@ -23,13 +24,14 @@ export function rowLines(row, name) {
   return lines
 }
 
-// 这次结算里还没播过仪式的进化。seen 是播过的结算编号集合（重连、重绘不重播）。
+// Evolutions in this result whose ceremony has not been shown. seen holds result ids, so reconnects
+// and redraws do not replay them.
 export function pendingEvolutions(result, seen) {
   if (!result?.id || seen.has(result.id)) return []
   return (result.growth || []).filter(r => r.evolved)
 }
 
-// 播过仪式的结算编号存在 sessionStorage，刷新页面也不会再播一次。
+// Seen result ids live in sessionStorage, so a page reload does not replay them either.
 export function seenStore(storage, key = 'prologue.ceremonies') {
   let ids = []
   try { ids = JSON.parse(storage?.getItem(key) || '[]') } catch { ids = [] }
@@ -38,28 +40,29 @@ export function seenStore(storage, key = 'prologue.ceremonies') {
     has: id => set.has(id),
     add(id) {
       set.add(id)
-      try { storage?.setItem(key, JSON.stringify([...set].slice(-40))) } catch { /* 隐私模式写不进去也没关系 */ }
+      try { storage?.setItem(key, JSON.stringify([...set].slice(-40))) } catch { /* not being able to write (private mode) is fine */ }
     },
   }
 }
 
-// 交替剪影的切换间隔：从慢到快。t 为 0–1 的进度。
+// Interval between alternating silhouettes, slow to fast, for progress t in 0-1.
 export function swapInterval(t) {
   return Math.round(420 - 370 * Math.min(1, Math.max(0, t)) ** 1.6)
 }
 
-// ---------- 仪式（DOM） ----------
+// ---- Ceremony (DOM) ----
 let current = null
 
 export function active() {
   return !!current
 }
-// 键盘、手柄的确认键都走这里：动画中按下就直接揭晓，揭晓后按下就关掉。
+// Confirm keys of keyboard and controller: the first press reveals, the next one closes.
 export function confirm() {
   current?.confirm()
 }
 
-// 依次播放每一只的进化。opts: { name, paint(canvas, key), load(keys) → Promise, beep(cue), reduced }
+// Play each evolution in turn. opts: { name, paint(canvas, key), load(keys) => Promise, beep(cue),
+// reduced }
 export async function playAll(rows, opts) {
   for (const row of rows) await play(row, opts)
 }
@@ -94,7 +97,7 @@ export function play(row, { name, paint, load, beep, reduced }) {
     beep('notice')
 
     function alternate(start, total) {
-      // 旧/新剪影交替出现，越来越快。
+      // Old and new silhouettes alternate faster and faster.
       const tick = () => {
         if (revealed || closed) return
         const t = (performance.now() - start) / total
@@ -119,7 +122,7 @@ export function play(row, { name, paint, load, beep, reduced }) {
       beep('evolveFanfare')
       text.textContent = '恭喜！' + oldName + ' 进化成了 ' + newName + '！'
       button.hidden = false
-      // 防止连按：揭晓后稍等一下再接受「继续」。
+      // Accept "continue" only a moment after the reveal, against double presses.
       button.disabled = true
       timers.push(setTimeout(() => { button.disabled = false; button.focus({ preventScroll: true }) }, 450))
     }
@@ -141,7 +144,7 @@ export function play(row, { name, paint, load, beep, reduced }) {
     button.onclick = () => { beep('confirm'); close() }
 
     if (reduced) {
-      // 柔和版：不闪白、不交替，只是慢慢淡入新形态。
+      // Gentle version: no flash or alternation, just a slow fade to the new form.
       later(() => root.classList.add('morph'), 900)
       later(reveal, 2600)
       return

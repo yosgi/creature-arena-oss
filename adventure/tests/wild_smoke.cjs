@@ -26,7 +26,7 @@ async function screen(browser,mobile) {
   })
   return p
 }
-// 钓鱼：等浮漂猛沉后提竿，在倒计时内按提示键。
+// Fishing: strike when the float is pulled under, then press the prompted key in time.
 async function reelBot(p,how){
   let last=null
   for(let n=0;n<6;n++){
@@ -40,20 +40,22 @@ async function reelBot(p,how){
   return last
 }
 async function fishOnce(p,how,shots){
-  // 浮漂和拉线按 requestAnimationFrame 走，后台标签页不跑：先切到前台。
+  // Float and reeling follow requestAnimationFrame, which background tabs do not run: bring the
+  // page to the front.
   await p.bringToFront()
   await p.waitForSelector('#reel:not([hidden])',{timeout:40000})
-  // 评审 C9：以前先最多等 8 秒轻点再等咬钩，轻点没抓到时这 8 秒会把咬钩窗口（不到一秒）整个吃掉；
-  // 截图也夹在咬钩和按键之间。现在每帧在页面里看，轻点或咬钩谁先来都立刻返回；咬钩后先按，再截图。
+  // The bite lasts less than a second, so watch every frame inside the page and return at a nibble
+  // or a bite, whichever comes first; after a bite press first and take the screenshot later.
   const cue=()=>p.waitForFunction(()=>{const r=document.querySelector('#reel');return r?.classList.contains('gold')?'gold':r?.dataset.bob==='nibble'?'nibble':''},null,{polling:'raf',timeout:40000}).then(h=>h.jsonValue())
-  // 收获序号落地前不会变：先读好，咬钩后不再多一次往返。
+  // The haul number does not change before landing: read it now to save a round trip after the
+  // bite.
   const haul=await p.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
   const seen=await cue()
   if(seen==='nibble') {
     if(shots) await shot(p,shots+'-nibble')
     await p.waitForSelector('#reel.gold',{timeout:20000,state:'attached'})
   } else if(shots) console.log('nibble not caught')
-  // 咬钩窗口不到一秒：跳过可点性检查，立刻按。
+  // The bite lasts less than a second: skip the actionability checks and press at once.
   if(how==='key') await p.keyboard.press('e')
   else await p.locator('#reel').click({force:true,noWaitAfter:true})
   if(!await p.waitForSelector('#reelGame.show',{timeout:2500}).then(()=>true,()=>false))
@@ -73,15 +75,16 @@ const play=async (p,index)=>{
   await p.waitForSelector('#atlas')
 }
 async function test() {
-  // 屋子的运行时下标 = 野外片数 + 在 ROOM_TABLE 里的位置（第一章追加了野外，屋子整体后移）。
+  // Runtime index of a room = number of outdoor regions + its position in ROOM_TABLE.
   const OUT=(await (await fetch(url+'info.json')).json()).field.zones.length
   const LAB=OUT, PHOTO=OUT+1, TACKLE=OUT+2
   const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
   try {
     const a=await screen(browser,false), b=await screen(browser,true)
     if (process.argv.includes('--build')) {
-      // 构建号握手（评审 C1）：让这页的 info.json 带一个和服务端不一样的构建号，冒充旧版页面。
-      // 第一次入房：提示「游戏已更新，正在刷新…」并刷新；刷新后还对不上：「更新中，请稍候」，不再进房间。
+      // Build id handshake: give this page an info.json with another build id, like a page with old
+      // code. The first attempt to enter a room shows a notice and reloads; if it still differs
+      // afterwards, the page asks to wait and does not enter.
       await a.route('**/info.json',async route=>{
         const response=await route.fetch()
         const info=await response.json()
@@ -95,7 +98,8 @@ async function test() {
       await a.waitForSelector('#modeFriends')
       await click(a,'modeFriends')
     await click(a,'explore')
-      // 提示一闪就刷新了（等 0 秒），这里看页面确实重新加载了、防循环的记数记下了一次。
+      // The notice disappears with the reload, so check that the page really loaded again and the
+      // loop guard counted once.
       for(let k=0;k<50 && loads<2;k++) await a.waitForTimeout(100)
       assert.equal(loads,2)
       await a.waitForSelector('#modeFriends')
@@ -106,12 +110,12 @@ async function test() {
     await click(a,'explore')
       await a.waitForSelector('#buildStale[data-action=wait]')
       assert.match(await a.locator('#buildStale').innerText(),/更新中，请稍候/)
-      // 旧版页面只发过入房请求，没发任何游戏操作；也没进房间。
+      // An outdated page only asked to enter a room: no game action was sent, and it did not enter.
       assert(sent.every(m=>m.includes('"t":"prologue"')),sent.join('\n'))
       assert.equal(await a.locator('#roomcode').count(),0)
       await a.waitForTimeout(1500)
       assert.equal(loads,2)
-      // 构建号对得上的页面照常进房间。
+      // A page with the matching build id enters as usual.
       await b.goto(url+'?world=1')
       await b.waitForSelector('#modeFriends')
       await click(b,'modeFriends')
@@ -180,9 +184,9 @@ async function test() {
         assert.deepEqual(errors,[])
         if(await p.locator('#fieldSheet[open]').count())assert(await p.locator('#fieldSheet').evaluate(el=>el.scrollWidth<=el.clientWidth))
       }
-      // 点「手记」里的地点后，服务器让训练家先走到地点旁边，走到了才弹出 #point。
-      // 走路按服务器时钟（每轮固定推进 75ms，实际约 80 像素/秒），沉船湾从网边走到断桅约 13 格、5～6 秒，
-      // 默认 7 秒超时只剩一秒余量，机器一忙就超时。这里按走路时间给足余量。
+      // After choosing a place in the journal the server first walks the trainer there, and #point
+      // opens on arrival. Walking follows the server clock (75 ms per tick, about 80 px/s); the
+      // longest way here takes 5-6 s, too close to the default timeout of 7 s on a busy machine.
       const reach=p=>p.waitForSelector('#point',{timeout:25000})
       await b.waitForSelector('#fieldMenu')
       await click(b,'wildBook')
@@ -254,9 +258,9 @@ async function test() {
       await b.locator('#exits button').filter({hasText:'道具商店'}).click()
       await b.waitForSelector('#shop')
       await shot(b,'supplies')
-      // 货架：原来的几样排在前面，后面是追加的货、服装和一行今日特价（shop.py）。
+      // Shelf: basic goods first, then extra goods, outfits and one daily offer (shop.py).
       assert.equal(await b.locator('#shop .itemRow.special').count(),1)
-      // 要的徽章比手里多的货一律禁用；每家店都卖一套服装。
+      // Goods that need more badges than the player has are disabled; every shop sells an outfit.
       for(const row of await b.locator('#shop .itemRow.locked').all()) assert(await row.locator('button').isDisabled())
       assert.equal(await b.locator('#shop .itemRow').filter({hasText:'服装'}).count()>=1,true)
       await b.locator('[data-buy="1"]').click()
@@ -292,13 +296,15 @@ async function test() {
       await a.waitForFunction(()=>window.testRoom.scene.sprint>80)
       assert.equal((await bag(a)).bread,0)
       await shot(a,'bag-sprint')
-      // 电脑上钓一次：E 提竿，空格按住收线。钓到什么都不会直接入册，球也不会少。
+      // Fish once with the keyboard: E strikes, holding space reels. Nothing goes straight into the
+      // book, and no ball is used.
       if(await a.locator('#fieldSheet[open]').count()) await click(a,'closeSheet')
       await click(a,'clock')
       await a.locator('#exits button').filter({hasText:'去钓鱼'}).click()
       const got=await fishOnce(a,'key','bag')
       console.log('bag fishing:',got)
-      // 评审 C3：拉线时键盘 Esc、B 都能剪线（B 这时不开背包），剪了不给收获。
+      // Esc and B both cut the line while reeling (B does not open the bag then), and cutting gives
+      // no haul.
       for(const key of ['Escape','b']){
         const before=await a.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
         await click(a,'clock')
@@ -310,7 +316,8 @@ async function test() {
         await a.keyboard.press(key)
         await a.waitForSelector('#reel',{state:'hidden',timeout:5000})
         assert.equal(await a.locator('#fieldSheet[open]').count(),0,key)
-        // 收获提示过一阵会从视图里消失（序号变 0），只要不是新的序号就说明没给收获。
+        // The haul disappears from the view after a while (number 0): anything but a new number
+        // means there was none.
         const after=await a.evaluate(()=>window.testRoom.scene.haul?.[0]??0)
         assert(after===0||after===before,key+' '+after)
         assert.equal(await a.locator('#haulCard.show').count(),0,key)
@@ -347,10 +354,12 @@ async function test() {
       await b.waitForSelector('#reel:not([hidden])',{timeout:20000})
       assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.bait),0)
       await shot(b,'line')
-      // 带着香饵：轻点、猛沉、拉线、收获卡片各截一张。钓上什么都不直接入册。
+      // With bait: one screenshot each of nibble, bite, reeling and catch card. Nothing goes
+      // straight into the book.
       const got=await fishOnce(b,'touch','life')
       console.log('life fishing:',got)
-      // 评审 C2：窄屏上「剪线」不能被摇杆或别的按钮盖住。拉线时屏幕上的东西都摆出来（剪线、收线键、摇杆、动作区）再量。
+      // On narrow screens neither the stick nor another button may cover "cut". Measure with
+      // everything shown that is on screen while reeling (cut, reel key, stick, action area).
       const size=b.viewportSize()
       for(const [w,h] of [[320,568],[375,812],[390,844]]){
         await b.setViewportSize({width:w,height:h})
@@ -372,7 +381,7 @@ async function test() {
         assert.deepEqual(hits,[],w+'x'+h)
       }
       await b.setViewportSize(size)
-      // 香饵抛竿时用掉；杂物可能又钓回 1 个。
+      // The bait is used up by the cast; junk may bring one back.
       assert(await b.evaluate(()=>window.testRoom.scene.bag.bait)<=1)
       assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
       assert(await b.evaluate(()=>window.testRoom.scene.bag.balls)>=10)
@@ -393,7 +402,8 @@ async function test() {
       await a.waitForTimeout(525)
       await a.keyboard.up('d')
       await a.waitForTimeout(260)
-      // 动作键会粘住上一个目标（门），亮光要明显更近才换过去：没换就再往右挪一小步。
+      // The action key keeps its last target (the door) until the glint is clearly nearer: take
+      // another small step right if it has not changed.
       const glint=a.locator('#inspectPlace').filter({hasText:'调查亮光'})
       for(let n=0;n<5 && !await glint.isVisible();n++){
         await a.keyboard.down('d')
@@ -464,7 +474,7 @@ async function test() {
       console.log('ROOMS PASS')
       return
     }
-    // 没有等级碾压：不能直投，只能对战；没有树果按钮。
+    // Without a large level advantage: no direct throw, only a battle, and no berry button.
     assert(await a.isDisabled('#throwBall'))
     assert(await a.isEnabled('#challenge'))
     assert.equal(await a.locator('#berry').count(),0)
@@ -486,7 +496,7 @@ async function test() {
       assert.equal(await b.locator('#catchFight').count(),0)
       await b.waitForSelector('[data-kind=wildResult]',{timeout:120000})
       let result=await b.evaluate(()=>window.testRoom.scene)
-      // 自动对战不保证赢：输了不会趴下，换个回合再打，最多三次。
+      // An automatic battle is not always won: after a loss try another round, three at most.
       for(let n=0;n<2 && result.result!=='victory';n++){
         assert.equal(await b.locator('.downHint').count(),0)
         await click(b,'ok')
@@ -499,7 +509,8 @@ async function test() {
       assert.equal(result.result,'victory')
       assert(await b.isVisible('.downHint'))
       assert(result.gained>0)
-      // 结算清单：每只队伍成员一行，规则说明一行；经验条走完后按钮变成「继续」。
+      // Growth list: a row per team member and one line of rules; the button becomes "continue"
+      // once the bars have run.
       assert.equal(await b.locator('.gainRow').count(),result.growth.length)
       assert(await b.isVisible('.shareRule'))
       await b.waitForFunction(()=>!/快进/.test(document.querySelector('#ok').textContent),null,{timeout:10000})
@@ -517,7 +528,7 @@ async function test() {
         await shot(b,'evolved-field')
         assert.equal(await b.evaluate(()=>window.testRoom.players[1].lead),result.after.form)
       }
-      // 它趴在原地：赢家投球，挣脱了还能再投。
+      // It lies where it fell: the winner throws, and may throw again if it breaks free.
       await b.waitForFunction(()=>document.querySelector('#wildFocus').textContent.match(/投球 \d+%|靠近投球|没球/))
       await shot(b,'knocked-down')
       for(let n=0;n<8 && await b.evaluate(()=>window.testRoom.scene.book.length)<2;n++){
@@ -530,7 +541,8 @@ async function test() {
       assert(spent>=1)
       await click(b,'wildBook')
       await shot(b,'grown')
-      // 新抓的那只设为随行：点它弹出小菜单 →「设为随行」（不在队里就先从电脑箱入队）。
+      // Make the new catch the follower: tap it, then "set as follower" (add it from the box first
+      // if it is not in the team).
       if (!await b.evaluate(()=>window.testRoom.scene.trip.party.includes(1))) {
         await click(b,'boxTab')
         await b.locator('#wildList [data-mon="1"]').click()
@@ -557,12 +569,13 @@ async function test() {
       console.log('FIELD BATTLE PASS')
       return
     }
-    // 不碾压时投球按钮是灰的，球不会少；第二只伙伴靠钓鱼拿到，继续测整理队伍。
+    // Without the advantage the throw button is disabled and no ball is used; get the second
+    // creature by fishing, then go on with the team.
     assert(await b.isDisabled('#throwBall'))
     assert.equal(await b.evaluate(()=>window.testRoom.scene.bag.balls),10)
     await click(b,'sneak')
-    // 钓到伙伴要先对战、打倒再投球：一直钓到有伙伴被拽上岸为止。
-    // 「去钓鱼」先走到水边再抛竿。走路放慢以后（6e0db53）从镇中心走过去要十几秒。
+    // A creature on the hook must be battled and beaten before throwing: fish until one is landed.
+    // "Go fishing" first walks to the water, which takes over ten seconds from the town centre.
     let hooked=null
     for(let n=0;n<14 && !hooked;n++){
       await click(b,'clock')
@@ -574,11 +587,12 @@ async function test() {
     }
     assert(hooked,'no creature hooked')
     assert.equal(await b.evaluate(()=>window.testRoom.scene.book.length),1)
-    // 钓上来的只能先对战：投球按钮是灰的。
+    // One that was landed must be battled first: the throw button is disabled.
     await b.waitForFunction(id=>document.querySelector('#wildFocus').textContent.includes('先对战'),hooked[0])
     assert(await b.isDisabled('#throwBall'))
     await shot(b,'hooked')
-    // 钓上来的水系常克制初始伙伴，自动对战可能连输几次：输了它回到岸边，再打。
+    // Water types often beat the starter, so automatic battles may be lost several times: it
+    // returns to the shore, try again.
     let fought=null
     for(let n=0;n<6 && fought?.result!=='victory';n++){
       if(n){ await click(b,'ok'); await b.waitForSelector('#challenge:enabled',{timeout:15000}) }
@@ -613,7 +627,7 @@ async function test() {
     assert.equal((await a.evaluate(()=>window.testRoom)).scene.book.length,1)
     await click(b,'wildBook')
     await shot(b,'party')
-    // 点一只伙伴弹出小菜单：寄存 → 电脑箱里入队 → 设为随行。
+    // Tapping a creature opens a small menu: store, add from the box, set as follower.
     const menu=async n=>{
       await b.locator('#wildList [data-mon="'+n+'"]').click()
       await b.locator('.monMenu').waitFor()

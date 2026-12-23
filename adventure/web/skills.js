@@ -1,20 +1,21 @@
-// 场景技能：画可砍的小树、裂开的岩石、可推的大石头，以及伙伴出场砍、碎、推的动画。
-// 服务端在 skills.py 校验资格和距离，这里只负责显示。障碍数据来自 scene.obstacles / scene.skillEvents。
-const started = new Map()   // 事件键 -> 本地开始时刻（秒）
+// Field skills: saplings to cut, cracked rocks to smash, boulders to push, and the partner that
+// does it. skills.py checks who may and from where; this module only draws scene.obstacles and
+// scene.skillEvents.
+const started = new Map()   // event key -> local start time in seconds
 const LENGTH = 1.1
-let ctx = null              // 当前画布，draw() 里设置
+let ctx = null              // current canvas, set by draw()
 
 const now = () => performance.now() / 1000
 
-// 还没清掉的障碍才给互动提示。
+// Only remaining obstacles get a prompt.
 export function offers(scene) {
   return (scene.obstacles || []).filter(o => !o.open)
 }
-// 「让小火龙用居合斩」；队伍里没有合适的伙伴时显示提示。
+// "Let Charmander use Cut", or a hint when nobody in the team can.
 export function label(o) {
   return o.who ? '让' + o.who + '用' + o.move : o.hint
 }
-// 点到障碍（或大石头、小树高出来的那一截）时返回它。
+// The obstacle under a tap, including the taller part of boulders and saplings.
 export function at(scene, i, j) {
   return offers(scene).find(o => o.x === i && (o.y === j || o.y === j + 1))
 }
@@ -41,7 +42,7 @@ export function update(scene, beep) {
   if (started.size > 24) for (const [k, s] of started) if (now() - s > 5) started.delete(k)
 }
 
-// 以 (u, v) 为脚底放大 k 倍再画，场景物和旁边的大树、岩石差不多高。
+// Scale by k around the feet (u, v), so that objects match the trees and rocks beside them.
 function big(u, v, k, draw) {
   ctx.save()
   ctx.translate(Math.floor(u), Math.floor(v))
@@ -61,7 +62,8 @@ function sapling(art, u, v, t, tilt = 0, alpha = 1) {
   rect(-3, -16, 6, 16, '#4a2f2a')
   rect(-2, -16, 4, 15, '#7b4f35')
   rect(-1, -12, 1, 10, '#a9744a')
-  // 细瘦的小树：黄绿色的扫描线树冠（和 art.tree 同一种画法），比普通大树矮一大截，颜色也亮。
+  // A thin sapling with a yellow-green scanline crown like art.tree, much lower and brighter than
+  // real trees.
   for (const [dx, dy, w] of [[0, -20, 9], [-6, -24, 6], [6, -25, 6], [0, -31, 7]]) {
     for (let i = -w; i <= w; i++) {
       const r = Math.sqrt(w * w - i * i) * .88
@@ -71,10 +73,10 @@ function sapling(art, u, v, t, tilt = 0, alpha = 1) {
       if (i < w * .4) rect(dx + i, dy - r, 1, r * .45, '#c4e88a')
     }
   }
-  // 树干上的白色斜刻痕：可以砍。
+  // White slanted notches on the trunk: it can be cut.
   for (let k = 0; k < 5; k++) rect(-3 + k, -9 + k, 1, 1, '#fff6d6')
   c.restore()
-  // 隔一会儿闪一下，提示可以互动。
+  // A glint now and then shows that something can be done here.
   if (alpha === 1 && !tilt && (t * .8 + u * .01) % 2.6 < .25) {
     rect(u + 9, v - 40, 1, 5, '#fffbe0')
     rect(u + 7, v - 38, 5, 1, '#fffbe0')
@@ -96,7 +98,7 @@ function crackedRockShape(art, u, v, t, shake = 0) {
   oval(a, v - 9, 12, 10, '#4a4550')
   oval(a, v - 10, 11, 9, '#a39a90')
   oval(a - 3, v - 14, 6, 3, '#d8d0c2')
-  // 闪电形的裂缝：可以打碎。
+  // Zigzag cracks: it can be smashed.
   line(a - 2, v - 18, a + 1, v - 12, '#2b2530', 2)
   line(a + 1, v - 12, a - 3, v - 7, '#2b2530', 2)
   line(a - 3, v - 7, a + 2, v - 1, '#2b2530', 2)
@@ -116,9 +118,9 @@ function boulderShape(art, u, v) {
   oval(u, v - 11, 14, 13, '#3d3a44')
   oval(u, v - 12, 13, 12, '#8d8794')
   oval(u - 4, v - 17, 6, 4, '#c5c0ca')
-  // 底部一圈青苔，表示很久没人推过。
+  // Moss around the base: nobody has pushed it for a long time.
   for (let k = -10; k <= 10; k += 4) rect(u + k, v - 3 + Math.abs(k) * .15, 3, 2, '#5d8f4c')
-  // 两道手印形的压痕：可以推。
+  // Two dents like handprints: it can be pushed.
   rect(u + 3, v - 13, 2, 4, '#5c5764')
   rect(u + 6, v - 12, 2, 4, '#5c5764')
 }
@@ -126,7 +128,7 @@ function stump(art, u, v) { big(u, v, 1.5, () => stumpShape(art, 0, 0)) }
 function crackedRock(art, u, v, t, shake = 0) { big(u, v, 1.5, () => crackedRockShape(art, 0, 0, t + u * .0125, shake)) }
 function rubble(art, u, v) { big(u, v, 1.5, () => rubbleShape(art, 0, 0)) }
 function boulder(art, u, v) { big(u, v, 1.5, () => boulderShape(art, 0, 0)) }
-// 和球一样浮在树冠上面，隔着树也看得见。
+// Floats above the trees like a ball, visible even behind them.
 function pouch(art, u, ground, t) {
   const { rect, oval, glow } = art
   const v = ground - 19 + Math.sin(t * 2.4) * 2
@@ -138,7 +140,7 @@ function pouch(art, u, ground, t) {
   if ((t * 1.3) % 1.8 < .3) { rect(u + 5, v - 11, 1, 4, '#fffbe0'); rect(u + 4, v - 10, 3, 1, '#fffbe0') }
 }
 
-// 角落里放的是球：一颗浮着的精灵球，颜色跟着种类走。
+// The prize in the corner is a floating ball in the colour of its kind.
 function prize(art, u, v, t, kind) {
   const { rect, oval, glow } = art
   const y = v - 24 + Math.sin(t * 2.4) * 2, crown = kind === 'ball_crown'
@@ -150,7 +152,7 @@ function prize(art, u, v, t, kind) {
   if (crown) for (const x of [-4, 0, 4]) rect(u + x - 1, y - 10 - (x ? 0 : 1), 2, 3, '#ffe27a')
 }
 
-// 伙伴出场：从招式那一侧跳出来，招式结束后淡出。
+// The partner jumps in from the side of the move and fades out afterwards.
 function partner(art, ids, form, u, v, k, face) {
   const pop = ease(k / .15) * (k > .85 ? Math.max(0, 1 - (k - .85) / .25) : 1)
   if (pop <= 0) return
@@ -185,11 +187,11 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
     const [e, age] = live, k = age / LENGTH
     const [, , kind, form, ox, oy, tx, ty] = e
     const bu = ox * 24 + 12, bv = oy * 24 + 20
-    // 伙伴站在离自己近的一侧。
+    // It stands on the side near you.
     const dx = me ? Math.sign(me[0] - bu) || 1 : 1
     const pu = bu + dx * 8, pv = bv + 15
     const face = dx > 0 ? 6 : 2
-    // 场景物本身按 y 排序；伙伴和招式特效画在最上层，不会被前排的大树挡住。
+    // Obstacles sort by y; partner and effects are on top, never hidden by trees in front.
     const TOP = 1e9
     if (kind === 'cut') {
       objects.push([bv, () => {
@@ -198,7 +200,7 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
         else stump(art, bu, bv)
       }])
       objects.push([TOP, () => {
-        // 两道白色的斩痕。
+        // Two white slashes.
         if (k > .22 && k < .5) {
           const s = (k - .22) / .28
           for (const off of [-5, 5]) art.line(bu - 16 * dx, bv - 30 + off + s * 8, bu + 16 * dx, bv - 8 + off - s * 8, '#ffffffdd', 2)
@@ -235,7 +237,7 @@ export function draw(art, c, objects, scene, view, t, ids, me) {
   }
 }
 
-// 没清掉的障碍（互动键的目标）单独画一遍静止的样子，给描边取轮廓用（field.js 的 focus）。
+// The remaining obstacle, drawn still, for the outline of the current target.
 export function still(art, g, o, t) {
   const u = o.x * 24 + 12, v = o.y * 24 + 20, previous = ctx
   ctx = g

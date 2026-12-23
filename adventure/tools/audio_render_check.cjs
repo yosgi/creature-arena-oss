@@ -1,8 +1,7 @@
-// Renders the generated audio of web/audio.js offline: every story mood, ambience and new sound
-// for a few seconds.
-// Checks that nothing is silent, no sample is NaN and no peak exceeds 1. node has no Web Audio,
-// so this runs in Chromium.
-// Usage: serve web/ with a static server, then node adventure/tools/audio_render_check.cjs http://127.0.0.1:8908
+// Offline render check of the procedural audio (web/audio.js): renders a few seconds of every story
+// mood, ambient bed and new effect with OfflineAudioContext, and asserts that nothing is silent,
+// contains NaN or peaks above 1. node has no Web Audio, so this uses Chromium. Usage: serve web/
+// statically, then run node adventure/tools/audio_render_check.cjs http://127.0.0.1:8908
 const { chromium } = require('playwright-core')
 const assert = require('node:assert/strict')
 const url = process.argv[2] || 'http://127.0.0.1:8908'
@@ -33,8 +32,8 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
           }
         }
         a.destroy()
-        // tail: RMS of the second half (the steady level after fading in), to compare ambience
-        // with music
+        // tail: RMS of the second half (the steady level after the fade-in), to compare beds with
+        // music
         return { peak, rms: Math.sqrt(sum / Math.max(1, n)), tail: Math.sqrt(tail / Math.max(1, tn)), nan }
       }
       const rows = {}
@@ -44,7 +43,7 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
       for (const [name, scene] of [['waves', { mode: 'field', region: 'sea' }], ['wind', { mode: 'field', region: 'mountain' }],
         ['birds', { mode: 'field', region: 'forest' }], ['crickets', { mode: 'field', region: 'meadow', night: true }],
         ['drips', { mode: 'field', region: 'cave' }], ['storm', { mode: 'field', region: 'town', rain: 'storm' }]]) {
-        // only the ambience: music volume 0
+        // ambience only: music volume 0
         rows['bed:' + name] = await render(4, a => { a.setVolumes({ music: 0 }); a.music(scene); a._pump(4) })
       }
       for (const cue of m.NEW_CUES.concat(['talk', 'step'])) {
@@ -60,16 +59,16 @@ const url = process.argv[2] || 'http://127.0.0.1:8908'
       console.log(k.padEnd(18), 'peak', r.peak.toFixed(3), 'rms', r.rms.toFixed(4), 'tail rms', r.tail.toFixed(4))
       assert.equal(r.nan, 0, k + ' has NaN')
       assert.ok(r.peak <= 1, k + ' clips')
-      // Very short sounds (dialogue blip, save) are quiet by design: a lower limit, but never
-      // all zero.
+      // very short blips (dialogue, save) are soft by design: a lower peak is enough, but never all
+      // zeros
       assert.ok(r.rms > 0.0002 && r.peak > 0.003, k + ' is silent')
     }
-    // Steady ambience has to stay well below the quietest zone music, and the boss entrance may
-    // not be louder than the evolution horn (peak about 0.5).
+    // beds stay clearly below the softest region music, and boss openings no louder than the
+    // evolution fanfare (peak about 0.5)
     const quietest = Math.min(...Object.keys(out).filter(k => k.startsWith('music:')).map(k => out[k].tail))
     for (const k of Object.keys(out).filter(k => k.startsWith('bed:') && k !== 'bed:storm'))
       assert.ok(out[k].tail < quietest * 0.8, k + ' is not below the music: ' + out[k].tail + ' vs ' + quietest)
-    // A thunderstorm may be louder than the quietest music, but not than ordinary zone music.
+    // a thunderstorm may exceed the softest music but not the usual region music
     const musics = Object.keys(out).filter(k => k.startsWith('music:')).map(k => out[k].tail).sort((x, y) => x - y)
     assert.ok(out['bed:storm'].tail < musics[Math.floor(musics.length / 2)], 'bed:storm is louder than typical music: ' + out['bed:storm'].tail)
     for (const k of Object.keys(out).filter(k => k.startsWith('sting:') || k === 'cue:bossIntro'))

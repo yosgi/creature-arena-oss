@@ -1,8 +1,8 @@
-// 人物的像素画：圆头、大眼睛、粗轮廓；主角都围一条会飘的围巾。全部是自己画的，不用现成的底图。
-//
-// 一张人物表 24 列 × 2 行，每格 24×32：列 = 朝向（右、上、左、下）× 6 帧，第一行站着呼吸，第二行走路。
-// 坐标：x 以人物中线为 0（-12..11），y 是格子里的行（0..31），脚底在第 31 行。
-// 手的位置和 gear_art.js 用同一张表，所以剑和盾一定握在手上。朝左由朝右镜像。
+// Pixel art of people: round heads, large eyes, thick outlines, and a fluttering scarf for every
+// hero. Drawn entirely in code. A sheet has 24 columns x 2 rows of 24x32: column = direction
+// (right, up, left, down) x 6 frames; the first row breathes, the second walks. x is 0 at the
+// centre line (-12..11), y the row in the cell (0..31) with the feet at 31. Hands use the same
+// table as gear_art.js, so sword and shield are always held. Left is the mirror image of right.
 import { handAt } from './gear_art.js'
 
 export const INK = '#2a2338'
@@ -18,7 +18,8 @@ const mixed = (hex, k) => '#' + [1, 3, 5].map(i => {
   return Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')
 }).join('')
 
-// ---- 每个人的样子 ---- 0–7 是玩家可选的外观（8 个主角都有围巾），8 以后是镇上的人。
+// ---- What everyone looks like ----
+// 0-7 are the players' choices (all with scarves), from 8 on residents.
 const WEAR = { boot: '#5b3b35', belt: '#4a3230', accent: '#fff1c6' }
 const someone = (style, hat, skin, hair, eye, top, bottom, extra = {}) => ({ ...WEAR, style, hat, skin, hair, eye, top, bottom, ...extra })
 export const PEOPLE = [
@@ -40,7 +41,8 @@ export const PEOPLE = [
   someone('neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
 ]
 const hex = c => '#' + c
-/** 第 look 个人穿上某套衣服（art.js 的 OUTFIT_LOOKS）以后的样子；bare 摘掉帽子（戴了别的头饰时）。 */
+/* Person look wearing an outfit (OUTFIT_LOOKS in art.js); bare takes the hat off for other
+   headgear. */
 export function lookOf(look, outfit = null, bare = false) {
   const who = PEOPLE[look]
   if (!outfit) return { ...who, bare, hat: bare ? null : who.hat }
@@ -48,13 +50,15 @@ export function lookOf(look, outfit = null, bare = false) {
   return { ...who, top, bottom, accent: hex(outfit.accent1), bare, hat: bare ? null : outfit.hat, skirt: outfit.skirt, armor: outfit.armor }
 }
 
-// 一格画布，四周各多留 12 格，画出格子的部分最后不搬过去。用数字下标：进枫桥镇时要一口气画好多套衣服。
+// A cell with a margin of 12 on every side; what lies outside is not copied. Indexed by number for
+// speed: entering Maple Bridge paints many outfits at once.
 const WIDE = 48, TALL = 56, at = (x, y) => (y + 12) * WIDE + x + 24
 class Pixels {
   constructor() { this.dots = new Array(WIDE * TALL).fill('') }
   set(x, y, c) { this.dots[at(x, y)] = c }
   has(x, y) { return this.dots[at(x, y)] !== '' }
-  // 一个部件：先描一圈粗轮廓，再填颜色；后画的部件盖住先画的，接缝处自然有一条线。
+  // A part: a thick outline first, then the fill. Later parts cover earlier ones, which leaves a
+  // line at the seam.
   part(cells, ink = INK) {
     if (ink) for (const [x, y] of cells) { const n = at(x, y); this.dots[n + 1] = this.dots[n - 1] = this.dots[n + WIDE] = this.dots[n - WIDE] = ink }
     for (const [x, y, c] of cells) this.dots[at(x, y)] = c
@@ -63,7 +67,9 @@ class Pixels {
 const grid = (rows, x0, y0, colors) => rows.flatMap((row, y) => [...row].flatMap((n, x) => n === '.' ? [] : [[x + x0, y + y0, colors[n] || n]]))
 const box = (x, y, w, h, c) => Array.from({ length: w * h }, (_, n) => [x + n % w, y + (n / w | 0), typeof c === 'function' ? c(n % w, n / w | 0) : c])
 
-// ---- 头 ---- 每种发型三个角度，16 格宽（x -8..7），从头顶往上一行开始画。H 亮、h 中、d 暗。
+// ---- Head ----
+// Three views per hairstyle, 16 wide (x -8..7), from one row above the crown. H light, h middle, d
+// dark.
 const HAIR = {
   spiky: {
     front: ['.....hh...hh....', '...hhHHhhhHhh...', '.hhHHHHHHhhhhh..', '.hHHHHHhhhhhhhd.', 'hhHHHhhhhhhhhhdd', 'hhHhhhhhhhhhhhdd', 'hhhhhhdhhhhdhhdd', 'hhdhd..hhd..hddd', 'hd............dd', 'd..............d'],
@@ -90,7 +96,8 @@ const SKULL = {
   front: ['...ssssssss...', '.ssssssssssss.', ...Array(8).fill('ssssssssssssss'), '.ssssssssssst.', '..tsssssssst..'],
   side: ['...ssssssss...', '.ssssssssssss.', ...Array(7).fill('ssssssssssssss'), 'ssssssssssssss', '.tssssssssss..', '...ttsssssst..'],
 }
-// 头盔：把头发和耳朵整个包住，只留脸。L 亮、m 中、D 暗、g 描金、G 描金暗面、o 盔缝、r/R 羽饰。
+// Helmets cover hair and ears and leave the face. L light, m middle, D dark, g gold trim, G its
+// shade, o visor slit, r/R plume.
 const HELM = {
   front: ['......rRR.......', '.....rrrRR......', '.....rrrRR......', '....gggggggg....', '..LLLLmgGmmmDD..', '.LLLLLmgGmmmmDD.', 'LLLLmmmgGmmmmmDD', 'LLLmmmmgGmmmmmDD', 'gggggggggggggggG', 'LLoooooooooooomD', 'LLo..........omD', 'LLm..........mmD', 'LLm..........mmD', 'LmmL........LmDD', '.mmmL......LmDD.', '..mmmm....mmDD..'],
   side: ['..rrrRR.........', '.rrrrrRRR.......', 'rrRR.rrRRR......', 'rR..gggggggg....', '.LLLLLLmmmmmmD..', 'LLLLLLmmmmmmmmD.', 'LLLLmmmmmmmmmmDD', 'LLLmmmmmmmmmmmmD', 'gggggggggggggggG', 'LLmmmmmmoooooooo', 'LLmmgGmmo.......', 'LmmmGGmmL.......', 'LmmmmmmmL.......', 'DmmmmmmmmL......', '.DDmmmmmmmmL....', '...DDDDmmmmm....'],
@@ -102,7 +109,7 @@ function head(p, s, view, top) {
   const cover = helm && !s.bare ? HELM[view] : null
   if (view === 'back') return p.part(cover ? grid(cover, -8, top - 4, metal) : grid(HAIR[s.style].back, -8, top - 1, hair))
   p.part(grid(SKULL[view], -7, top, skin))
-  // 眼睛两格宽、三格高：上面一点高光，下面透出每个人自己的眼睛颜色。
+  // Eyes are two wide and three high: a highlight above, the person's own eye colour below.
   const eye = (x, y) => { p.set(x, y, '#ffffff'); p.set(x + 1, y, INK); p.set(x, y + 1, INK); p.set(x + 1, y + 1, INK); p.set(x, y + 2, s.eye); p.set(x + 1, y + 2, INK) }
   const blush = shade(s.skin, -.02).replace(/^#(..)(..)(..)$/, (_, r, g, b) => '#' + r + Math.round(parseInt(g, 16) * .82).toString(16).padStart(2, '0') + Math.round(parseInt(b, 16) * .82).toString(16).padStart(2, '0'))
   if (view === 'front') {
@@ -116,12 +123,12 @@ function head(p, s, view, top) {
   if (cover) p.part(grid(cover, -8, top - 4, metal))
   else p.part(grid(HAIR[s.style][view], -8, top - 1, hair), null), rim(p, grid(HAIR[s.style][view], -8, top - 1, hair))
 }
-// 头发只在外侧描边：压在脸上的发梢不描，脸才干净。
+// Hair is outlined only outside; locks over the face are not, which keeps the face clean.
 function rim(p, cells) {
   for (const [x, y] of cells) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!p.has(x + i, y + j)) p.set(x + i, y + j, INK)
 }
 
-// ---- 身体 ----
+// ---- Body ----
 const lerp = (a, b, k) => Math.round(a + (b - a) * k)
 function arm(p, s, from, hand, back = false) {
   const [x0, y0] = from, [x1, y1] = hand, cells = [], n = Math.max(1, y1 - y0)
@@ -135,10 +142,11 @@ function leg(p, s, x, lift, dx, w = 3, back = false) {
   const c = back ? s.bottom[0] : s.bottom[1], boot = s.armor ? s.top[1] : s.boot
   p.part([...box(x + (dx >> 1), 27, w, 2, c), ...box(x + dx, 29 - lift, w + (dx > 0 ? 1 : 0), 2, (u, v) => v ? shade(boot, -.25) : boot)])
 }
-// 步子：0、1 帧左脚（侧面是近的那条）往前，3、4 帧换右脚，2、5 帧两脚并拢。
+// Steps: in frames 0 and 1 the left foot (the near one from the side) is in front, in 3 and 4 the
+// right, in 2 and 5 they are together.
 const STEP = [1, 1, 0, -1, -1, 0]
 function frame(spec, direction, walking, n) {
-  // 胳膊、衣服里面的线用衣服自己的深色，只有最外圈是墨色。
+  // Lines inside arms and clothes use a dark shade of the clothes; only the outermost ring is ink.
   const s = { ...spec, line: shade(spec.top[0], -.42) }
   const p = new Pixels(), view = direction === DOWN ? 'front' : direction === UP ? 'back' : 'side'
   const lifted = walking ? n % 3 === 1 : n === 2 || n === 3, bob = lifted ? -1 : 0, step = walking ? STEP[n] : 0
@@ -152,7 +160,7 @@ function frame(spec, direction, walking, n) {
     p.part(box(x0, 21 + bob, w, 6 - bob, (x, y) => cloth(x * 8 / w, y)))
     if (view !== 'side') for (let x = x0; x < x0 + w; x++) p.set(x, 26, s.armor ? shade(d, -.3) : s.belt)
     if (s.armor) {
-      // 胸甲：中间一道棱、金边和一颗宝石。
+      // Breastplate: a ridge in the middle, gold trim and a gem.
       if (view === 'front') { for (let y = 22; y < 26; y++) p.set(0, y + bob, d); p.set(-1, 23 + bob, s.armor.trim); p.set(0, 23 + bob, s.armor.plume); p.set(-1, 24 + bob, s.armor.trim); p.set(0, 24 + bob, shade(s.armor.trim, -.3)) }
       if (view === 'back') for (let y = 22; y < 26; y++) p.set(0, y + bob, d)
     } else if (view === 'front' && !dress) { p.set(-1, 23 + bob, s.accent); p.set(0, 23 + bob, s.accent); p.set(0, 24 + bob, shade(s.accent, -.2)) }
@@ -163,7 +171,7 @@ function frame(spec, direction, walking, n) {
     for (let y = 0; y < 5; y++) { const half = 4 + (y + 1 >> 1); for (let x = -half; x < half; x++) cells.push([x + (y > 2 ? step : 0) * (view === 'side' ? 1 : 0), 25 + y, y === 4 ? dress[2] : (x + 12) % 3 === 0 ? dress[0] : dress[1]]) }
     p.part(cells)
   }
-  // 护肩：一边一块圆的，压在胳膊上。
+  // Pauldrons: one round piece on each arm.
   const pauldron = x => s.armor && p.part([...box(x, 21 + bob, 4, 2, (u, v) => u < 2 && !v ? l : m), ...box(x, 23 + bob, 4, 1, s.armor.trim)])
   const wrap = () => {
     if (!scarf || s.armor) return
@@ -174,7 +182,7 @@ function frame(spec, direction, walking, n) {
       if (view === 'front') p.part(box(2, 23 + bob, 2, 3, (x, y) => y === 2 ? scarf.c : x ? scarf.b : scarf.a), s.line)
     }
   }
-  // 侧面时围巾的尾巴往后飘，走路飘得更高。
+  // From the side the scarf's tail flutters behind, higher when walking.
   const tail = () => {
     if (!scarf || s.armor || view !== 'side') return
     const cells = []
@@ -199,14 +207,15 @@ function frame(spec, direction, walking, n) {
     head(p, s, view, top)
     if (view === 'front') {
       wrap()
-      // 甩到身前的手压在围巾上面。
+      // A hand swung to the front covers the scarf.
       for (const who of [a, b]) for (const [x, y, c] of box(...hand(who), 2, 2, (u, v) => shade(s.armor ? s.top[2] : s.skin, v ? -.14 : 0))) p.set(x, y, c)
     }
   }
   return p
 }
 
-/** 画一整张人物表。s：{ skin, hair, style, eye, top:[暗,中,亮], bottom:[暗,亮], boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }。 */
+/* Paints a whole sheet. s: { skin, hair, style, eye, top:[dark,middle,light], bottom:[dark,light],
+   boot, belt, accent, scarf, skirt, armor:{trim,plume}, bare }. */
 export function paintTrainer(g, s) {
   for (const walking of [false, true]) for (const direction of [RIGHT, UP, DOWN]) for (let n = 0; n < 6; n++) {
     const { dots } = frame(s, direction, walking, n), y0 = walking ? 32 : 0, x0 = (direction * 6 + n) * 24 + 12, left = (LEFT * 6 + n) * 24 + 11

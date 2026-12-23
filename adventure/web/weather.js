@@ -1,17 +1,21 @@
-// weather.js —— 野外的天气：雨、雷、雨后的彩虹、云影、林间的光、蝴蝶、星星和窗外的雨。
+// Outdoor weather: rain, lightning, rainbows, cloud shadows, light in the woods, butterflies,
+// stars, and rain behind windows. The server decides the weather itself; this module decides how it
+// looks.
+// - sense(camera, ...) runs once per frame and turns sudden changes into gradual ones (wet: how
+//   strong the rain is, soak: how wet the ground is, gloom: how dark it is).
+// - ground() draws below people: wet ground, puddles, stars in the water. air() draws on top: rain,
+//   lightning, rainbow, cloud shadows, insects.
+// - panes() draws windows of rooms, the only places where the weather outside is visible.
 //
-// 天气本身（晴 / 薄雾 / 小雨 / 阵雨 / 雷雨）由服务端定，这里只管看起来怎样：
-// - sense(镜头, …) 每帧调一次，把突然切换的天气变成慢慢来、慢慢停（wet 雨有多大，soak 地有多湿，gloom 天有多暗……）。
-// - ground() 画在地面上、人物脚下：湿地、水洼、水里的星星。air() 画在最上面：雨丝、闪电、彩虹、云影、飞虫。
-// - panes() 画屋里的窗户：只有从窗口才看得见外面的天气。
-// 雨丝和飞虫都不存状态，位置由时间算出来，跟着地面走，不会黏在镜头上；两个镜头同时画也不会互相影响。
-// 闪电按墙上时钟排（strikes），画面、声音（audio.js）、同屏的两半各算各的，结果是同一道。
+// Drops and insects have no state: their position follows from the time and is fixed to the ground,
+// not the camera, so two cameras do not disturb each other. Lightning follows the wall clock
+// (strikes), so picture, sound (audio.js) and both halves of the screen compute the same bolt.
 const TAU = Math.PI * 2
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const mod = (a, n) => ((a % n) + n) % n
 export const wallClock = () => Date.now() / 1000
 
-// 固定的随机数表：查表比每帧算散列便宜，画面也可复现。
+// A fixed table of random numbers: cheaper than hashing every frame, and reproducible.
 const TABLE = new Float32Array(2048)
 for (let i = 0, a = 20261223; i < TABLE.length; i++) {
   a = (a + 0x6d2b79f5) | 0
@@ -21,22 +25,23 @@ for (let i = 0, a = 20261223; i < TABLE.length; i++) {
 }
 const pick = (a, b = 0) => TABLE[(Math.imul(a | 0, 73) + Math.imul(b | 0, 1181)) & 2047]
 
-// ---- 天气有多大 ----
+// ---- Strength of the weather ----
 export const RAIN = { 小雨: .34, 阵雨: .62, 雷雨: 1 }
-// 雪地里下的是雪，洞里淋不到雨。文案跟着画面说。
+// In snow regions it snows, and no rain reaches caves; the text follows the picture.
 export const skyName = (sky, look) => look?.particles === 'snow' && RAIN[sky] ? (sky === '小雨' ? '小雪' : '大雪') : sky
 
-// ---- 闪电：每 11 秒一格，一格最多一道，两道之间至少隔 6 秒 ----
+// ---- Lightning: slots of 11 s with at most one bolt each, at least 6 s apart ----
 export const STRIKE_EVERY = 11
-/** 这一格里的闪电：at 什么时候亮（墙上时钟，秒），dist 0 近 – 1 远，heard 什么时候听见雷声，bolt 看不看得见电光。没有就是 null。 */
+/* The bolt in this slot, or null: at is when it flashes (wall clock, seconds), dist 0 near to 1
+   far, heard when the thunder arrives, bolt whether the bolt itself is visible. */
 export function strikeIn(slot, near = false) {
   if (pick(slot, 1) > .78) return null
   const at = slot * STRIKE_EVERY + 1 + pick(slot, 2) * 5
-  // 雷公来了，雷就在头顶上打。
+  // With Raikou here, thunder is right overhead.
   const dist = near ? .08 + pick(slot, 3) * .3 : .38 + pick(slot, 3) * .62
   return { slot, at, dist, heard: at + .35 + dist * 3.4, bolt: pick(slot, 4) < (near ? .8 : .45) && dist < .8, x: .14 + pick(slot, 5) * .72 }
 }
-/** 雷声落在 [from, to) 里的闪电。 */
+/* Bolts whose thunder falls into [from, to). */
 export function rumbles(from, to, near = false) {
   const out = []
   for (let k = Math.floor(from / STRIKE_EVERY) - 1; k <= Math.floor(to / STRIKE_EVERY); k++) {
@@ -45,7 +50,8 @@ export function rumbles(from, to, near = false) {
   }
   return out
 }
-/** 天亮了多少（0–1）：很快亮起来，慢慢暗下去，只亮一次，不来回闪。 */
+/* Brightness of the flash (0-1): rises quickly, fades slowly, and lights up only once, without
+   flicker. */
 export function flashAt(wall, near = false) {
   const s = strikeIn(Math.floor(wall / STRIKE_EVERY), near), k = s ? wall - s.at : -1
   if (k < 0 || k > .9) return { k: 0, strike: null }
@@ -54,22 +60,22 @@ export function flashAt(wall, near = false) {
 }
 const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-// ---- 每个镜头的天气状态 ----
+// ---- Weather state per camera ----
 const slots = new Map()
 export const BOW_TIME = 24, SHAKE_TIME = 1.1
-/** 这场雨停了出不出彩虹：十次里大约三次，出来二十秒左右就淡掉，看见了是个小惊喜。 */
+/* Whether a rainbow follows this rain: about three times in ten, for some twenty seconds. */
 export const bowComes = wall => pick(Math.floor(wall / 60), 9) < .3
 const ease = (a, b, rate, dt) => b + (a - b) * Math.exp(-dt * rate)
 
-/**
- * sky 服务端的天气；look 区域外观；indoor 在屋里；minutes 几点；quiet 剧情自己管天色的地方（城外雾林走散时、赤岩谷的幻境）；
- * brief 水君带来的雨：走近渡口就下、走开就停，停了不出彩虹，不然每去一次就出一次。
- * strength 0–1，幻境里外面的天气要淡掉几成；near 雷公就在这片区域。
- */
+/* sky: weather from the server; look: the region's look; indoor: in a room; minutes: time of day;
+   quiet: the story controls the sky (parting in Misty Pines, the illusion in Red Rock Valley);
+   brief: rain brought by Suicune, which comes and goes with the distance to the ferry and never
+   leaves a rainbow, or every visit would make one; strength 0-1: how much of the weather remains in
+   the illusion; near: Raikou is in this region. */
 export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, quiet = false, strength = 1, near = false, brief = false }, t, wall = wallClock()) {
   const rain = RAIN[sky] || 0, storm = sky === '雷雨' ? 1 : 0, mist = sky === '薄雾' ? 1 : 0
   let s = slots.get(slot)
-  // 刚打开、或者很久没画（对战回来）：外面是什么样就是什么样，不从头下起。
+  // Just opened, or not drawn for long (back from a battle): start with the weather as it is.
   if (!s || t - s.t > 20 || t < s.t) slots.set(slot, s = { t, wet: rain, soak: rain ? 1 : 0, storm, mist, clear: sky === '晴' ? 1 : 0, rained: 0, stop: -1e9, bow: false, shook: -1e9 })
   const dt = t - s.t
   s.t = t
@@ -77,11 +83,11 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
   s.storm = ease(s.storm, storm, .45, dt)
   s.mist = ease(s.mist, mist, .4, dt)
   s.clear = ease(s.clear, sky === '晴' ? 1 : 0, .4, dt)
-  // 地面湿得慢，干得更慢。
+  // The ground gets wet slowly and dries more slowly.
   s.soak = rain ? Math.min(1, s.soak + dt * (.02 + rain * .05)) : Math.max(0, s.soak - dt / 95)
   if (rain) { s.rained += dt; s.stop = -1e9; s.brief = brief }
   else if (s.rained) {
-    // 路过湖区沾一下雨不算，正经下过一阵才有雨后的样子。
+    // A brief shower while passing the lake does not count; only a proper rain has an aftermath.
     if (s.rained > 25) { s.stop = t; s.bow = !s.brief && bowComes(wall); s.shook = t + 1.6 }
     s.rained = 0
   }
@@ -92,9 +98,9 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
   const e = {
     t, wall, indoor, night, snow, roof, near, hour, strength,
     wet: open * falling, soak: snow ? 0 : open * s.soak, storm: open * s.storm, mist: quiet ? 0 : open * s.mist,
-    // 晴得有多透：下雨、起雾都压下去。
+    // How clear the sky is; rain and fog reduce it.
     clear: open * clamp(1 - s.wet * 3) * s.clear * (look.fog ? .4 : 1),
-    // 雨刚停：彩虹先慢慢出来，再慢慢淡掉；树叶上的水还要滴一会儿。
+    // After the rain the rainbow comes slowly and fades slowly, and leaves drip for a while.
     bow: open && s.bow && !snow && hour > 6.3 && hour < 17.7 ? clamp((after - 3) / 4) * clamp((BOW_TIME - after) / 7) : 0,
     drip: open && !snow ? clamp(after / 2) * clamp((45 - after) / 20) : 0,
     shake: open && !snow && t >= s.shook && t < s.shook + SHAKE_TIME ? 1 - (t - s.shook) / SHAKE_TIME : 0,
@@ -109,7 +115,7 @@ export function sense(slot, { sky, look = {}, indoor = false, minutes = 720, qui
 }
 export function reset() { slots.clear() }
 
-// ---- 预先画好的软边贴图 ----
+// ---- Pre-drawn soft sprites ----
 const sprites = new Map()
 function sprite(key, w, h, paint) {
   let s = sprites.get(key)
@@ -121,7 +127,7 @@ function sprite(key, w, h, paint) {
   }
   return s
 }
-// 一团软边的东西（云影、雾）：几个渐变圆叠起来。
+// Something soft (cloud shadow, fog) from several overlapping radial gradients.
 function puff(key, color, w = 180, h = 90) {
   return sprite(key, w, h, g => {
     for (let i = 0; i < 9; i++) {
@@ -137,7 +143,7 @@ const bowSprite = (w, h) => sprite('bow' + w + 'x' + h, w, h, g => {
   const r = Math.hypot(w * .5, h) * .86, cx = w / 2, cy = h * .1 + r, band = Math.max(2, h * .017)
   g.lineWidth = band + .6
   BOW.forEach((color, i) => { g.strokeStyle = color; g.beginPath(); g.arc(cx, cy, r - i * band, Math.PI, TAU); g.stroke() })
-  // 两头淡进天色里
+  // Both ends fade into the sky
   g.globalCompositeOperation = 'destination-in'
   const q = g.createLinearGradient(0, 0, w, 0)
   q.addColorStop(0, '#0000'); q.addColorStop(.2, '#000c'); q.addColorStop(.5, '#000'); q.addColorStop(.8, '#000c'); q.addColorStop(1, '#0000')
@@ -153,7 +159,7 @@ const beamSprite = () => sprite('beam', 150, 210, g => {
   }
 })
 
-// ---- 每张地图上放水洼、映星星的格子，算一次记住 ----
+// ---- Tiles for puddles and star reflections, computed once per map ----
 const spots = new WeakMap()
 function places(map) {
   let s = spots.get(map)
@@ -164,7 +170,8 @@ function places(map) {
     const k = rows[j][i], h = pick(i * 7 + j * 131, 31)
     if (k === '~') { if (h < .11) s.stars.push([i * 24 + 3 + pick(i, j) * 18, j * 24 + 3 + pick(j, i) * 18, h * 60]) }
     else if (k === 'T') { if (h < .3) s.leaves.push([i * 24 + 12, j * 24 + 6, h * 40]) }
-    // 只积在平地中间，不贴着水、树和墙，免得看成池塘。
+    // Only in the middle of open ground, away from water, trees and walls, so puddles do not look
+    // like ponds.
     else if ((k === '=' ? h < .032 : k === '.' && h < .022) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => '.=,'.includes(rows[j + b][i + a])))
       s.puddles.push([i * 24 + 7 + pick(i, 33) * 10, j * 24 + 9 + pick(j, 34) * 8, 8 + pick(i + j, 35) * 8, h * 100])
   }
@@ -172,10 +179,11 @@ function places(map) {
   return s
 }
 const inside = (v, x, y, m = 20) => x > v.x - m && x < v.x + v.w + m && y > v.y - m && y < v.y + v.h + m
-// 随身飘的小东西：每个编号在一块会循环的地面上有固定位置，跟着地面走，出了画面从另一边补进来。
+// Small floating things: each index has a fixed place on a repeating patch of ground and re-enters
+// on the other side after leaving the view.
 const wrap = (p, at, size) => at - 24 + mod(p - at + 24, size + 48)
 
-// ---- 地面 ----
+// ---- Ground ----
 export function ground(c, map, look, view, e, { low = false } = {}) {
   if (e.indoor || e.roof) return
   const { x, y, w, h } = view, { t } = e
@@ -187,18 +195,18 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
     c.fillRect(x, y, w, h)
     if (!sandy && !look.lava) for (const [u, v, r, seed] of places(map).puddles) {
       if (!inside(view, u, v)) continue
-      // 先湿的先积水，干的时候小的先没。
+      // What gets wet first fills first; small puddles dry first.
       const k = clamp((e.soak - .25 - pick(seed, 36) * .3) / .4)
       if (!k) continue
       const a = r * (.55 + .45 * k), b = a * .4, side = pick(seed, 37) < .5 ? -1 : 1
-      // 一大一小两个圆叠成一滩，外面一圈是浸湿的土，没有硬边。
+      // A large and a small circle form a puddle, surrounded by soaked earth without a hard edge.
       const pool = grow => {
         c.beginPath(); c.ellipse(u, v, a + grow, b + grow * .6, 0, 0, TAU)
         c.ellipse(u + side * a * .75, v + b * .5, a * .55 + grow, b * .6 + grow * .6, 0, 0, TAU); c.fill()
       }
       c.globalAlpha = .13 * k; c.fillStyle = '#1b2a33'; pool(2)
       c.globalAlpha = .5 * k; c.fillStyle = e.night > .5 ? '#3d5a8c' : '#6fb0d6'; pool(0)
-      // 映着一小块天光
+      // A patch of reflected sky
       c.globalAlpha = .55 * k; c.fillStyle = e.night > .5 ? '#8fa9d8' : '#d6f0fb'
       c.fillRect(Math.round(u - a * .5), Math.round(v - b * .4), Math.round(a * .55), 1)
       c.fillRect(Math.round(u - a * .2), Math.round(v - b * .4) + 2, Math.round(a * .35), 1)
@@ -209,7 +217,7 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
       }
     }
   }
-  // 晴朗的夜里，水面上映着星星。
+  // On clear nights the water reflects stars.
   const star = e.night * e.clear
   if (star > .1 && !look.lava) {
     c.fillStyle = '#eef4ff'
@@ -224,8 +232,9 @@ export function ground(c, map, look, view, e, { low = false } = {}) {
   c.restore()
 }
 
-// ---- 雨 ----
-// 每一滴都落在地上的一个点：前半段在空中，后半段在那个点溅起来（水面上是一圈波纹）。离得近的雨丝长、快、少，不溅水。
+// ---- Rain ----
+// Every drop has a point on the ground: it falls in the first half of its cycle and splashes there
+// in the second (a ripple on water). Near streaks are long, fast, few and do not splash.
 const FAR = 210, NEAR = 30
 export function drops(view, e, low = false) {
   const area = clamp(view.w * view.h / (640 * 400), .3, 1.1) * (low ? .5 : 1)
@@ -233,7 +242,7 @@ export function drops(view, e, low = false) {
 }
 function rain(c, map, view, e, low) {
   const { x, y, w, h } = view, { t } = e, [far, near] = drops(view, e, low)
-  // 风一阵一阵的，雷雨斜得多。
+  // Wind comes in gusts; thunderstorms slant much more.
   const slope = (.1 + e.wet * .22) + Math.sin(t * .35) * .05 * e.wet
   const rings = [], pops = []
   c.fillStyle = '#d9eeff'
@@ -281,11 +290,11 @@ function rain(c, map, view, e, low) {
     c.fill()
   }
 }
-// 雪地里：雪下大了，还是慢慢飘。
+// Snow regions: heavier snow still falls slowly.
 function snowfall(c, view, e, low) {
   const { x, y, w, h } = view, { t } = e, n = Math.round(230 * clamp(w * h / 256000, .3, 1.1) * (low ? .5 : 1) * e.wet)
   c.fillStyle = '#fffef7'
-  // 大片、小片各一笔画完。
+  // One stroke each for large and small flakes.
   for (const big of [true, false]) {
     c.globalAlpha = big ? .85 : .6
     c.beginPath()
@@ -307,7 +316,7 @@ function lightning(c, view, e) {
   c.fillRect(x, y, w, h)
   c.restore()
   if (!s.bolt || e.age > .42) return
-  // 远处的一道电光：从画面上边落下来，越往下越淡，不会劈到人身上。
+  // A distant bolt comes from the top of the view and fades downwards, so it never strikes anyone.
   const k = 1 - e.age / .42, long = h * (.34 - s.dist * .16), steps = 9
   let u = x + w * s.x, v = y - 6
   const path = [[u, v]]
@@ -327,7 +336,7 @@ function lightning(c, view, e) {
   }
 }
 
-// ---- 晴天里活的东西 ----
+// ---- Life in fair weather ----
 const FLOWERS = ['daisies', 'wheat', 'fruit', 'lily']
 const WINGS = ['#fff3b0', '#ffffff', '#ffb86b', '#9fd4ff', '#ffc2dd']
 const FLUFF = ['wheat', 'daisies']
@@ -336,7 +345,7 @@ function flutter(c, look, view, e) {
   const { x, y, w, h } = view, { t } = e
   const day = e.clear * (1 - e.night)
   if (day > .1 && (FLOWERS.includes(look.detail) || look.tufts)) {
-    // 蝴蝶：每 300 像素见方的一块地最多一只，绕着自己那一小块飞飞停停。
+    // Butterflies: at most one per 300 px square, flying and resting around its own patch.
     for (let j = Math.floor((y - 40) / 300); j <= (y + h + 40) / 300; j++) for (let i = Math.floor((x - 40) / 300); i <= (x + w + 40) / 300; i++) {
       const s = i * 17 + j * 59
       if (pick(s, 91) > .6) continue
@@ -352,7 +361,7 @@ function flutter(c, look, view, e) {
     }
   }
   if (day > .1 && (FLUFF.includes(look.detail) || woods(look))) {
-    // 草地上飘蒲公英，林子里光柱下浮着细细的花粉。
+    // Dandelion seeds over grass, fine pollen in the light beams of woods.
     const pollen = woods(look), n = Math.round((pollen ? 16 : 11) * clamp(w * h / 256000, .3, 1.7))
     c.fillStyle = pollen ? '#fff4bd' : '#ffffff'
     for (let i = 0; i < n; i++) {
@@ -364,7 +373,7 @@ function flutter(c, look, view, e) {
     }
   }
 }
-/** 流星：晴朗的夜里，大约每分钟一颗。返回划过的进度 0–1，没有就是 -1。 */
+/* Shooting stars: about one a minute on clear nights. Returns its progress 0-1, or -1 for none. */
 export function meteor(wall) {
   const k = Math.floor(wall / 47), at = 5 + pick(k, 111) * 34
   if (pick(k, 112) > .75) return -1
@@ -372,13 +381,13 @@ export function meteor(wall) {
   return q >= 0 && q < 1 ? q : -1
 }
 
-// ---- 最上面一层 ----
+// ---- Topmost layer ----
 export function air(c, map, look, view, e, { low = false } = {}) {
   if (e.indoor || e.roof) return
   const { x, y, w, h } = view, { t } = e
   const day = 1 - e.night
   c.save()
-  // 下雨时整体暗一点、冷一点，但人物和字还是清楚的。
+  // Rain makes everything a little darker and colder, while people and text stay clear.
   if (e.wet > .01) {
     c.globalAlpha = .07 * Math.min(1, e.wet * 2) + .11 * e.storm
     c.fillStyle = '#0c2347'
@@ -386,7 +395,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
   }
   if (e.clear > .02) {
     const width = map.rows[0].length * 24, height = map.rows.length * 24
-    // 云影：大片、很淡，慢慢从西边移到东边。
+    // Cloud shadows: large and faint, drifting from west to east.
     if (day > .05) {
       const cloud = puff('cloud', '#16233f')
       for (let i = 0; i < (low ? 2 : 5); i++) {
@@ -397,7 +406,8 @@ export function air(c, map, look, view, e, { low = false } = {}) {
         c.drawImage(cloud, u, v, cw, ch)
       }
     }
-    // 早晚的太阳是斜的：早上从东边（右）来，偏金；傍晚从西边（左）来，偏红。
+    // The sun is low at both ends of the day: golden from the east (right) in the morning, redder
+    // from the west (left) in the evening.
     const dawn = clamp(1 - Math.abs(e.hour - 6.6) / 1.6), dusk = clamp(1 - Math.abs(e.hour - 17.4) / 1.6), sun = Math.max(dawn, dusk)
     if (sun > .02) {
       const g = c.createLinearGradient(dawn ? x + w : x, y, dawn ? x + w * .2 : x + w * .8, y + h * .5)
@@ -406,7 +416,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
       c.fillRect(x, y, w, h)
     }
   }
-  // 林子里斜斜的光；雨刚停时，别处也会漏下几道。
+  // Slanting light in woods, and a few beams elsewhere just after rain.
   const after = Math.max(e.bow, e.drip * day) * (e.wet > .3 ? 0 : 1), beam = day * Math.max(woods(look) ? e.clear : 0, after * .8)
   if (beam > .05 && !low) {
     const s = beamSprite()
@@ -420,7 +430,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
     }
   }
   if (!low) flutter(c, look, view, e)
-  // 树叶上的水，雨停了还滴一阵。
+  // Leaves drip for a while after the rain.
   if (e.drip > .05 && !low) {
     c.fillStyle = '#dff3ff'; c.globalAlpha = .85 * e.drip
     for (const [u, v, seed] of places(map).leaves) {
@@ -432,7 +442,7 @@ export function air(c, map, look, view, e, { low = false } = {}) {
   if (e.bow > .01) {
     const bw = Math.round(w / 2 / 8) * 8, bh = Math.round(h * .3 / 8) * 8
     c.globalAlpha = .38 * e.bow
-    // 彩虹很远：镜头走一大段，它只挪一点点。
+    // The rainbow is far away: it moves very little while the camera moves a lot.
     c.drawImage(bowSprite(bw, bh), x - 10 - clamp(x / (map.rows[0].length * 24)) * 20, y + h * .1, w + 40, bh * 2)
   }
   if (e.mist > .02) {
@@ -458,8 +468,8 @@ export function air(c, map, look, view, e, { low = false } = {}) {
   c.restore()
 }
 
-// ---- 屋里的窗户 ----
-/** panes：玻璃的位置 [x, y, w, h]（places.js 的 windowPanes）。 */
+// ---- Windows of rooms ----
+/* panes: positions of the glass [x, y, w, h] (windowPanes in places.js). */
 export function panes(c, list, e) {
   const { wet, night, snow } = e.outside
   if (!list?.length || wet < .02 && night < .02 && !e.flash) return
@@ -479,9 +489,9 @@ export function panes(c, list, e) {
   c.restore()
 }
 
-// ---- 人的反应 ----
+// ---- People react ----
 const SHADES = [['#d8586b', '#f08a94'], ['#3f86cf', '#74b4ef'], ['#e0a83a', '#ffd379'], ['#4d9a6a', '#83c797'], ['#8a63b5', '#b897dc']]
-/** 镇上的人下雨会撑伞。(u, v) 是脚底。 */
+/* Residents open umbrellas in the rain. (u, v) is at the feet. */
 export function umbrella({ rect }, u, v, n = 0) {
   const [dark, light] = SHADES[Math.abs(n) % SHADES.length]
   rect(u + 6, v - 34, 1, 20, '#5b4636')

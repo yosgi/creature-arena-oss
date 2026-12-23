@@ -582,7 +582,7 @@ class StoryAudio(unittest.TestCase):
         self.assertEqual(1, len(re.findall(r"'story_music\.js'", (HERE / 'transport/resources.py').read_text())))
         # musicPlayer (menu, battle music) plays mp3 on purpose; only the generator and the story
         # table are checked.
-        engine = (WEB / 'audio.js').read_text().split('// 配乐：music 是「现在该放什么」')
+        engine = (WEB / 'audio.js').read_text().split('export function musicPlayer')
         self.assertEqual(len(engine), 2)
         self.assertNotIn('.mp3', engine[0] + (WEB / 'story_music.js').read_text())
 

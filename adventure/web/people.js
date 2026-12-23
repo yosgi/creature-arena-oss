@@ -1,5 +1,6 @@
 import { speakerColor } from './speakers.js'
-// 手记「人物」：遇到过的人和伙伴，每人一张小卡。静态内容在 index.people，发生过哪几件事在 trip.people（people.py）。
+// The journal's people page: a card for everyone you have met. Fixed content is in index.people,
+// what has happened in trip.people (people.py).
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 import {portrait as villager} from './valley.js'
 export const peopleKey=trip=>Object.values(trip.people||{}).join('/')
@@ -13,7 +14,7 @@ export function peoplePage(body,index,trip,{art,ids,portrait,title}) {
   const paint=()=>{
     for(const canvas of body.querySelectorAll('[data-person]')){
       const {look,name}=index.people[canvas.dataset.person]
-      if(look[0]==='@')villager(canvas,name)      // 剧情自己画的人（valley.js）
+      if(look[0]==='@')villager(canvas,name)      // people drawn by the story itself (valley.js)
       else if(typeof look==='string'){if(art.imgs[ids[look]+'Idle'])portrait(canvas,ids[look],true)}
       else portrait(canvas,Array.isArray(look)?art.dressed(...look):look,false)
     }

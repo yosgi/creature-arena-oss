@@ -1,6 +1,7 @@
-// 地形块在这个后台线程里算（world.js 的 askChunk 发请求），主线程只贴图，走路时不被占住。
-// 请求 {id, rows, look, seed, x, y, side}：id 是哪片区域，x / y 是块左上角的格子；回 {id, x, y, data, w, h}。
-// 野外细节的小图（map_props.js）也在这里画：请求 {prop, v}，回 {prop, data, w, h, ax, ay}。
+// Terrain chunks are computed in this worker (requested by world.js), so the main thread only blits
+// and walking stays smooth. Request { id, rows, look, seed, x, y, side }: id is the region, x and y
+// the chunk's top left tile; reply { id, x, y, data, w, h }. Sprites for field details
+// (map_props.js) are baked here too: request { prop, v }, reply { prop, data, w, h, ax, ay }.
 import {buildModel,renderChunk} from './terrain.js'
 import {propSprite} from './map_props.js'
 const models=new Map()

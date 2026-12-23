@@ -1,7 +1,9 @@
-// 赤岩谷《没有影子的村庄》的画面：六间红石房子和它们剩下的墙基、村民、绯婆婆、九尾尾尖的火、井里的倒影、
-// 九尾的回忆、一点点散去的过程，还有只属于村子的傍晚。规则和对话在 valley_story.py，这里只照 trip.valley 画。
-// 房子、墙基、人物都只烘焙一次（第一次用到时），每帧只贴图；同一帧几个镜头看到的位置一样（advance 按时刻只推进一次）。
-// 村里的人都不画影子，玩家和九尾有：这是故事里的线索，别顺手补上。
+// Red Rock Valley, the village without shadows: six red stone houses and the foundations left of
+// them, the villagers, Granny Fei, the fire on Ninetales' tails, the reflection in the well,
+// Ninetales' memory, the slow vanishing, and an evening that belongs only to the village. Rules and
+// dialogue are in valley_story.py; this module draws trip.valley. Houses, foundations and people
+// are baked on first use, and advance moves time once per frame, so all cameras agree. Villagers
+// have no shadow while players and Ninetales do: this is a clue in the story, so do not add one.
 const T = 24
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const ease = k => k * k * (3 - 2 * k)
@@ -9,13 +11,14 @@ const mix = (a, b, k) => a + (b - a) * k
 const at = ([x, y]) => [x * T + 12, y * T + 12]
 const hash = n => { const v = Math.sin(n * 258.32 + 15) * 732.44; return v - Math.floor(v) }
 
-// 散去的时间表（秒），和 valley_story.py 同一张。
+// Timetable of the vanishing in seconds, the same as in valley_story.py.
 const HOUSE_GAP = .95, HOUSE_TIME = 1.5, LAMPS = 5.6, PEOPLE = 7.6, GRANNY = 11, PETAL = 14.5, CARRY = 16.5, LAY = 21, RETURN = 22, FADE_END = 26
 const STANDING = new Set(['live', 'odd', 'choice', 'farewell', 'fading', 'kept'])
 const OWN = /^(village|well)$|^valley_/
 export const owns = id => OWN.test(id)
 
-// ---- 状态：服务端一秒发八次，走动和散去的进度在这里补平 ----
+// ---- State: the server sends it eight times a second; walking and vanishing are smoothed here
+// ----
 let now = -1, walkers = {}, clock = null, events = {}, stopped = 0
 function advance(v, t) {
   if (t === now && clock?.v === v) return
@@ -25,7 +28,7 @@ function advance(v, t) {
     if (!q || now < 0 || Math.hypot(q.x - x, q.y - y) > 120) walkers[name] = { x, y, face, moving }
     else { q.x += (x - q.x) * k; q.y += (y - q.y) * k; q.face = face; q.moving = moving || Math.hypot(q.x - x, q.y - y) > 2.5 }
   }
-  // 散去的进度按本地时钟走，只在和服务端差得多时才对表。
+  // The vanishing follows the local clock and is corrected only when far off.
   if (v.fade === undefined) clock = { v, start: null }
   else {
     const start = t - v.fade, held = clock?.start
@@ -36,7 +39,7 @@ function advance(v, t) {
     if (!e) delete events[name]
     else if (!events[name] || Math.abs(t - e[1] - events[name].start) > .8 || events[name].seat !== e[0]) events[name] = { seat: e[0], start: t - e[1] }
   }
-  // 停在原地的村民：时间在他们身上停住，散去的时候也还是那一刻的样子。
+  // Villagers who stand still: time has stopped for them, and they vanish in that same pose.
   if (!['choice', 'farewell', 'fading'].includes(v.phase)) stopped = t
   now = t
 }
@@ -44,7 +47,8 @@ const elapsed = t => clock?.start == null ? 0 : t - clock.start
 const fadeOf = (v, t, from, time) => v.phase === 'fading' ? 1 - clamp((elapsed(t) - from) / time) : STANDING.has(v.phase) ? 1 : 0
 const houseAlpha = (v, t, n) => fadeOf(v, t, n * HOUSE_GAP, HOUSE_TIME)
 
-// 村子现在有没有房子：随行伙伴绕着走（服务端 valley_walls 同一条规则）。
+// Whether the village has houses now, so that followers walk around them (same rule as valley_walls
+// on the server).
 export function blocked(map, trip, i, j) {
   const V = map.village, v = trip?.valley
   if (!V || !v) return false
@@ -54,8 +58,9 @@ export function blocked(map, trip, i, j) {
   return V.houses.some(([x, y], n) => (j === y || j === y - 1) && Math.abs(i - x) <= 2 && (up(n) || j === y - 1 && Math.abs(i - x) === 2))
 }
 
-// ---- 傍晚和镜头 ----
-// 镜头中心离村子多近：1 在村里，往外六格慢慢变成 0。合屏时两半的中心一样，分开后各算各的，中间不会跳。
+// ---- Evening and camera ----
+// How near the camera's centre is to the village: 1 inside, falling to 0 over six tiles. Merged
+// halves share a centre, so nothing jumps when they split.
 export function closeness(map, [x, y]) {
   const [a, b, c, d] = map.village.rect
   const dx = Math.max((a + 1) * T - x, 0, x - c * T), dy = Math.max((b + 1) * T - y, 0, y - d * T)
@@ -65,14 +70,16 @@ const real = minutes => {
   const hour = (minutes ?? 720) / 60
   return [Math.max(0, 1 - Math.min(Math.abs(hour - 6), Math.abs(hour - 18)) / 2), clamp((Math.abs(hour - 12) - 5) / 2)]
 }
-// 这个镜头的天色：{k, sky}。k 是村子的傍晚占几成，天气（雨、雾）按 1-k 减淡。
+// The sky for this camera, {k, sky}: k is the share of the village's evening, and weather (rain,
+// fog) fades by 1-k.
 export function mood(map, trip, centre, minutes) {
   const v = map.village && trip?.valley
   if (!v || !STANDING.has(v.phase)) return { k: 0, sky: null }
   const k = closeness(map, centre), day = real(minutes)
   let dusk = ['choice', 'farewell'].includes(v.phase) ? [.8, .42] : [1, .24]
   if (v.phase === 'fading') {
-    // 傍晚 → 灯一盏盏灭了，夜里只剩九尾的火 → 山口发亮 → 早晨。
+    // Evening, then the lamps go out one by one and only Ninetales' fire is left, then light at the
+    // pass, then morning.
     const e = elapsed(now), night = [0, .98], pink = [1, .2], morning = real(396)
     dusk = [.8, .42]
     const stage = (from, to, a, b) => e > from ? a.map((q, n) => mix(q, b[n], ease(clamp((e - from) / (to - from))))) : null
@@ -80,7 +87,9 @@ export function mood(map, trip, centre, minutes) {
   }
   return { k, sky: { twilight: mix(day[0], dusk[0], k), night: mix(day[1], dusk[1], k) } }
 }
-// 散去的时候镜头自己走：先到村尾，跟着消失的房子往村口来，停在绯婆婆身边，再跟九尾去墓前。看完回到人身上。
+// During the vanishing the camera moves by itself: to the far end of the village, along with the
+// vanishing houses to the entrance, to Granny Fei, then with Ninetales to the grave, and back to
+// the player.
 export function eye(map, trip, own, t) {
   const v = map?.village && trip?.valley
   if (!v || v.phase !== 'fading' || !v.watch) return own
@@ -95,7 +104,7 @@ export function eye(map, trip, own, t) {
   return own
 }
 
-// ---- 烘焙 ----
+// ---- Baking ----
 const baked = new Map()
 function sheet(key, w, h, scale, paint) {
   let im = baked.get(key)
@@ -111,7 +120,7 @@ function sheet(key, w, h, scale, paint) {
   baked.set(key, im)
   return im
 }
-// 一小团光，烘焙成图再贴，免得每帧现做渐变。
+// A small glow baked into a picture, to avoid a gradient every frame.
 function halo(c, x, y, r, color, alpha = 1) {
   if (alpha <= .01) return
   const im = sheet('halo' + color, 64, 64, 1, g => {
@@ -124,7 +133,7 @@ function halo(c, x, y, r, color, alpha = 1) {
   c.drawImage(im, x - r, y - r, r * 2, r * 2)
   c.globalAlpha = old
 }
-// 给不透明的像素描一圈深色边，和训练家精灵的画法一致。
+// Dark outline around opaque pixels, as on the trainer sprites.
 function outline(g, w, h, col = [54, 32, 44]) {
   const im = g.getImageData(0, 0, w, h), d = im.data, solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 200
   const edge = []
@@ -134,7 +143,7 @@ function outline(g, w, h, col = [54, 32, 44]) {
   g.putImageData(im, 0, 0)
 }
 
-// ---- 房子 ----
+// ---- Houses ----
 const DARK = '#472734', WOOD = '#74402f', SUNNY = '#b87043', STONE = ['#8d4136', '#ab5540', '#c26a4a', '#da8a5f'], MORTAR = '#743530'
 const HOUSES = [
   { w: 46, wall: 34, roof: 'thatch', chimney: 22, door: -20, windows: [6, 28], shutter: '#5a7f78', extra: 'jars', who: 'cook' },
@@ -178,15 +187,15 @@ function house(n) {
     g.translate(HX, HY)
     const { w, wall } = o, top = -wall
     if (o.extra === 'stones') { rect(-w - 8, -8, 14, 9, DARK); rect(-w - 7, -7, 12, 7, STONE[2]); rect(-w - 7, -7, 12, 2, STONE[3]); rect(-w - 5, -14, 10, 7, DARK); rect(-w - 4, -13, 8, 5, STONE[1]) }
-    // 烟囱在屋顶后面
+    // the chimney is behind the roof
     const cx = o.chimney, peak = o.roof === 'flat' ? top - 10 : top - 30
     rect(cx - 7, peak - 14, 14, 34, DARK); stones(rect, cx - 6, peak - 13, 12, 32, n + 40); rect(cx - 8, peak - 16, 16, 4, DARK); rect(cx - 7, peak - 15, 14, 2, STONE[3])
-    // 墙
+    // Walls
     rect(-w - 1, top - 2, w * 2 + 2, wall + 2, DARK)
     stones(rect, -w, top, w * 2, wall - 1, n)
     for (const s of [-w, w - 7]) for (let j = top; j < -3; j += 7) { rect(s, j, 7, 6, '#d99068'); rect(s, j, 7, 1, '#f3b88a'); rect(s, j + 5, 7, 1, STONE[0]) }
     rect(-w, -4, w * 2, 4, STONE[0]); rect(-w, -4, w * 2, 1, STONE[2])
-    // 门：半开着，里面亮
+    // Door: half open, lit inside
     const d = o.door
     rect(d - 11, -29, 22, 29, DARK); oval(d, -28, 10, 5, DARK)
     rect(d - 9, -27, 18, 27, WOOD); oval(d, -27, 8, 4, WOOD)
@@ -195,7 +204,7 @@ function house(n) {
     rect(d - 7, -27, 1, 27, SUNNY); rect(d - 1, -14, 2, 3, '#ffd873')
     for (let j = 0; j < 2; j++) { rect(d - 12 - j * 2, j * 3 - 1, 24 + j * 4, 4, DARK); rect(d - 11 - j * 2, j * 3 - 1, 22 + j * 4, 2, '#e0a67d') }
     for (const u of o.windows) { pane(rect, u, -20, o.shutter); if (!o.who || u !== o.windows[0]) bars(rect, u, -20) }
-    // 屋檐压下来的影子
+    // Shadow of the eaves
     rect(-w, top, w * 2, 6, '#3f1f2f66')
     const c = PALE[o.roof]
     if (o.roof === 'flat') {
@@ -204,7 +213,7 @@ function house(n) {
       for (let i = -w - 3, k = 0; i < w + 2; i += 11, k++) { rect(i, top - 10, 10, 5, STONE[2 + k % 2]); rect(i - 4, top - 4, 10, 4, STONE[1 + k % 2]) }
       rect(-w - 4, top - 11, w * 2 + 8, 1, '#f3b88a')
       for (let i = -w + 5; i < w; i += 15) { rect(i, top - 1, 5, 5, DARK); rect(i + 1, top, 3, 3, SUNNY) }
-      // 屋顶上晒着几串辣椒、靠着一把梯子
+      // Strings of chillies drying on the roof and a ladder
       for (const i of [-14, -2, 10]) { rect(i, top - 25, 2, 14, WOOD); for (let k = 0; k < 4; k++) rect(i - 2 + k % 2 * 3, top - 23 + k * 3, 3, 3, k % 2 ? '#d8432f' : '#f0644e') }
       rect(-18, top - 26, 34, 2, WOOD)
       rect(w - 12, top - 22, 2, wall + 21, WOOD); rect(w - 3, top - 22, 2, wall + 21, WOOD)
@@ -231,7 +240,7 @@ function house(n) {
       rect(-a - 1, top + 3 - high, a * 2 + 2, 4, DARK); rect(-a, top + 4 - high, a * 2, 2, c[4])
       for (let i = -w - 6; i < w + 6; i += 4) rect(i, top + 5, 2, 1 + hash(i) * 3, c[1])
     }
-    // 每家门口不一样的东西
+    // Something different at every door
     if (o.extra === 'jars' || o.extra === 'pots') for (const [x, k] of o.extra === 'jars' ? [[-41, 1], [40, .8]] : [[-39, .8], [2, .7]]) {
       oval(x, -5 * k, 7 * k, 7 * k, DARK); oval(x, -5 * k, 6 * k, 6 * k, '#b0633e'); oval(x - 2, -7 * k, 2, 2, '#efb07a'); rect(x - 4 * k, -13 * k, 8 * k, 3, DARK); rect(x - 3 * k, -12 * k, 6 * k, 1, '#efb07a')
     }
@@ -243,7 +252,8 @@ function house(n) {
     }
   })
 }
-// 剩下的墙基：矮矮的一圈石头，后面两个墙角还立着（正好是还挡路的那两格）。
+// The remaining foundations: a low ring of stones, with the two rear corners still standing (the
+// two tiles that still block).
 function ruin(n) {
   const w = HOUSES[n].w, d = HOUSES[n].door
   return sheet('ruin' + n, HW, HH, 2, (g, rect, oval) => {
@@ -251,12 +261,12 @@ function ruin(n) {
     rect(-w + 2, -38, w * 2 - 4, 36, '#7a4a3a55')
     for (let i = 0; i < 22; i++) rect(-w + 6 + hash(i + n) * (w * 2 - 14), -36 + hash(i * 7 + n) * 32, 3, 2, i % 3 ? '#8f5b47aa' : '#c08a6699')
     const low = (x, y, a, b, s) => { rect(x - 1, y - 1, a + 2, b + 2, '#4b2c33'); stones(rect, x, y, a, b, s); rect(x, y, a, 1, '#cf9473') }
-    // 后墙断成几截，前墙留出门口
+    // The rear wall in broken pieces, the front wall with a gap for the door
     for (let i = -w + 14, k = 0; i < w - 20; i += 16, k++) if (hash(k + n * 9) > .3) low(i, -41 + hash(k * 3 + n) * 2, 12, 5 + hash(k + n) * 3, n + k)
     for (const s of [-w, w - 6]) for (let j = -32, k = 0; j < -6; j += 9, k++) if (hash(k * 5 + n + s) > .25) low(s, j, 6, 6, n + k)
     for (let i = -w, k = 0; i < w - 8; i += 13, k++) if (Math.abs(i + 6 - d) > 14 && hash(k * 11 + n * 3) > .22) low(i, -6 - hash(k + n) * 2, 11, 6, n * 3 + k)
     rect(d - 11, -3, 22, 4, '#5b3a38'); rect(d - 10, -3, 20, 2, '#c79a80')
-    // 倒下来的一截房梁、几丛枯草
+    // A fallen beam and tufts of dry grass
     g.save(); g.translate(n % 2 ? 12 : -14, -20); g.rotate(n % 2 ? .35 : -.28); rect(-20, -2, 40, 5, '#3d2830'); rect(-19, -1, 38, 2, '#7b5a4c'); g.restore()
     for (let i = 0; i < 9; i++) { const x = -w + hash(i * 3 + n * 5) * w * 2, y = -34 + hash(i * 9 + n) * 34; for (let k = -1; k < 2; k++) rect(x + k * 2, y - 4 - (k ? 0 : 2), 1, 5, k ? '#a78650' : '#cfb271') }
   })
@@ -272,7 +282,7 @@ function corner(n, side) {
   })
 }
 
-// ---- 人物：16 像素宽的小人，正面 / 侧面 / 背面，走路四拍 ----
+// ---- People: 16 px wide, front / side / back, four-beat walk ----
 const FOLK = {
   granny: { skin: '#f3c8a0', shade: '#d99f7c', hair: '#ded8dc', hi: '#ffffff', top: '#8d4f77', topHi: '#b87398', skirt: '#6b3c62', skirtHi: '#8f5580', apron: '#f4e3c4' },
   alu: { skin: '#eab488', shade: '#c98a63', hair: '#5b3428', hi: '#80503a', top: '#c65f3d', topHi: '#ea8c57', skirt: '#4d4356', skirtHi: '#665a70', apron: '#fff4dc', hat: 'cook' },
@@ -294,28 +304,28 @@ function folk(kind, view, pose = '', step = 0) {
     const swing = [0, 1, 0, -1][step % 4], hop = step % 2 ? 1 : 0, toes = pose === 'give' ? 2 : 0, sit = pose === 'sit', fall = pose === 'fall'
     if (fall) { g.translate(-2, -4); g.rotate(1.25) }
     const lift = -toes - hop + (sit ? 5 : 0)
-    // 背包和背后的东西
+    // Backpack and things on the back
     if (kind === 'guest' && !side) { rect(-8, -23 + lift, 16, 15, '#7c5a34'); rect(-7, -22 + lift, 14, 4, '#a67d48'); rect(-8, -26 + lift, 16, 4, '#8a9a66') }
     if (kind === 'guest' && side) { rect(2, -22 + lift, 9, 14, '#7c5a34'); rect(3, -21 + lift, 7, 4, '#a67d48'); rect(3, -26 + lift, 8, 4, '#8a9a66') }
-    // 腿
+    // Legs
     if (!sit) {
       if (dress) { rect(-4 + swing, -2, 3, 2, '#4a2c3c'); rect(1 - swing, -2, 3, 2, '#4a2c3c'); if (toes) { rect(-3, -3, 2, 3, '#4a2c3c'); rect(1, -3, 2, 3, '#4a2c3c') } }
       else if (side) { rect(-2 + swing * 2, -5, 3, 5, o.skirt); rect(-1 - swing * 2, -5, 3, 5, o.skirtHi) }
       else { rect(-4, -5 - (swing > 0 ? 1 : 0), 3, 5, o.skirt); rect(1, -5 - (swing < 0 ? 1 : 0), 3, 5, o.skirt) }
     } else { rect(-5, -3, 4, 3, o.skirt); rect(1, -3, 4, 3, o.skirt); rect(-5, -7, 10, 5, o.skirtHi) }
-    // 身子
+    // Body
     const y = -13 + lift + small, wide = side ? 4 : 5
     rect(-wide, y, wide * 2, 9 - small, o.top); rect(-wide + 1, y, wide * 2 - 3, 3, o.topHi)
     if (dress) { rect(-wide, y + 5, wide * 2, 6 + toes, o.skirt); rect(-wide - 1, y + 8, wide * 2 + 2, 3 + toes, o.skirt); rect(-wide, y + 6, 2, 5, o.skirtHi) }
     if (o.apron && !back) { rect(side ? -4 : -3, y + 3, side ? 4 : 6, dress ? 7 : 6, o.apron); rect(side ? -4 : -3, y + 3, side ? 4 : 6, 1, '#ffffff') }
     if (dress && !back) { rect(-wide, y, wide * 2, 2, '#c98aa8'); rect(-1, y + 1, 2, 2, '#ffd873') }
-    // 头
+    // Head
     const h = y - 12, hw = side ? 6 : 7
     rect(-hw, h + 2, hw * 2, 10, o.skin); rect(-hw + 1, h + 1, hw * 2 - 2, 12, o.skin); rect(-hw + 1, h + 11, hw * 2 - 2, 1, o.shade)
     if (back) { rect(-7, h, 14, 11, o.hair); rect(-6, h - 1, 12, 2, o.hair); rect(-5, h + 1, 6, 2, o.hi) }
     else if (side) { rect(-5, h, 11, 4, o.hair); rect(0, h + 2, 6, 9, o.hair); rect(-4, h - 1, 9, 2, o.hair); rect(-2, h, 5, 1, o.hi); rect(0, h + 6, 2, 3, o.skin) }
     else { rect(-7, h + 1, 14, 4, o.hair); rect(-6, h - 1, 12, 3, o.hair); rect(-7, h + 3, 2, 6, o.hair); rect(5, h + 3, 2, 6, o.hair); rect(-4, h, 6, 1, o.hi) }
-    // 五官
+    // Face
     if (!back) {
       const eyes = side ? [-4] : [-4, 3]
       if (kind === 'guest') { rect(side ? -6 : -7, h + 3, side ? 8 : 14, 6, '#5a3d3f') }
@@ -324,18 +334,18 @@ function folk(kind, view, pose = '', step = 0) {
       if (kind === 'alu') rect(side ? -6 : -3, h + 10, side ? 4 : 6, 1, o.hair)
       else if (!dress && kind !== 'guest' && !side) rect(-1, h + 10, 2, 1, '#b0594a')
     }
-    // 头发和帽子
+    // Hair and hats
     if (dress) { rect(side ? 2 : -3, h - 5, 6, 5, o.hair); rect(side ? 3 : -2, h - 5, 3, 1, o.hi); rect(side ? 2 : -3, h - 1, 6, 1, '#b04a5c'); if (!side && !back) { rect(-1, h + 1, 1, 3, '#b9b0bb') } }
     if (o.tails && !side) { rect(-9, h + 5, 3, 6, o.hair); rect(6, h + 5, 3, 6, o.hair); rect(-9, h + 4, 3, 1, '#ee6a58'); rect(6, h + 4, 3, 1, '#ee6a58') }
     if (o.hat === 'cook') { rect(-6, h - 1, 12, 3, '#e6dcd0'); rect(-7, h - 6, 14, 6, '#fffaf0'); rect(-6, h - 7, 11, 2, '#ffffff'); rect(3, h - 5, 2, 4, '#ddd0c4') }
     if (o.hat === 'straw') { rect(-10, h + 1, 20, 3, '#d9ae55'); rect(-10, h + 1, 20, 1, '#f6da8c'); rect(-6, h - 4, 12, 5, '#e6c06a'); rect(-6, h, 12, 1, '#b0533f') }
     if (o.hat === 'wide') { rect(-11, h + 2, 22, 3, '#4f4038'); rect(-10, h + 1, 20, 2, '#6f5a4a'); rect(-6, h - 4, 12, 6, '#6f5a4a'); rect(-6, h, 12, 1, '#b98a4b'); rect(-5, h - 4, 7, 1, '#8d7560') }
-    // 手和手里的东西
+    // Hands and what they hold
     const arm = (x, a, b, c = o.top) => { rect(x, a, 3, b, c); rect(x, a + b - 2, 3, 2, o.skin) }
     if (dress) {
       if (pose === 'give') { rect(side ? -7 : 5, y - 3, 3, 6, o.top); rect(side ? -8 : 6, y - 6, 3, 4, o.skin); flowerAt(rect, side ? -7 : 8, y - 9, 0) }
       else if (!back) arm(side ? -3 : 5, y + 1, 6)
-      // 花篮
+      // Flower basket
       const bx = side ? -9 : -12
       if (!back) {
         rect(bx + 1, y - 1, 1, 6, SUNNY); rect(bx + 8, y - 1, 1, 6, SUNNY); rect(bx + 2, y - 2, 6, 1, SUNNY)
@@ -362,7 +372,7 @@ function folk(kind, view, pose = '', step = 0) {
     outline(g, FW, FH)
   })
 }
-// 朝向 0–7 → 正面 / 侧面 / 背面；左右镜像。画出来不带影子。
+// Directions 0-7 become front / side / back, mirrored left and right. Drawn without a shadow.
 function person(c, kind, x, y, face = 0, pose = '', step = 0, scale = 1) {
   const view = face === 4 || face === 3 || face === 5 ? 'back' : face === 2 || face === 6 ? 'side' : 'front'
   const flip = view === 'side' ? face === 6 : face === 1 || face === 3
@@ -373,7 +383,7 @@ function person(c, kind, x, y, face = 0, pose = '', step = 0, scale = 1) {
   c.restore()
 }
 const LOOKS = { 绯婆婆: 'granny', 阿禄: 'alu', 阿谷: 'gu', 孩子: 'kid1', 旅人: 'guest', 借住的旅人: 'guest', '@granny': 'granny', '@guest': 'guest' }
-// 对话框和手记里的头像。画了返回 true；不是村里的人返回 false。
+// Portrait for dialogue and journal. Returns false for anyone who is not from the village.
 export function portrait(canvas, who) {
   const kind = LOOKS[who]
   if (!kind) return false
@@ -384,15 +394,15 @@ export function portrait(canvas, who) {
   g.drawImage(folk(kind, 'front'), FX - 12, FY - 33 + small, 24, 24, 0, 0, 24 * s, 24 * s)
   return true
 }
-// 绯婆婆别在头上的花：在村里一直戴着。
+// The flower Granny Fei puts in a player's hair, worn throughout the village.
 export function wear(c, x, y, face, scale = 1) {
   const im = sheet('worn', 11, 11, 1, (g, rect) => { flowerAt(rect, 5, 4); rect(2, 6, 3, 2, '#5d8a4a'); outline(g, 11, 11) })
   const dx = [6, 3, -2, -5, -6, -4, 2, 6][face & 7]
   c.drawImage(im, Math.round(x + dx * scale) - 5, Math.round(y - 22 * scale) - 5)
 }
 
-// ---- 九尾 ----
-// 九条尾巴的尾尖各在哪里（脚底为原点，按朝向）。
+// ---- Ninetales ----
+// Tips of the nine tails per direction, relative to the feet.
 const FAN = [[0, -11, 200, 340], [2, -11, 215, 350], [5, -11, 255, 390], [6, -12, 330, 420], [0, -12, 10, 170], [-6, -12, 120, 210], [-5, -11, 150, 285], [-2, -11, 190, 325]]
 const LYING = [-8, -9, 150, 262]
 function tips([x, y, a, b], r, scale) {
@@ -410,7 +420,7 @@ function fox(art, c, ids, x, y, face, t, { moving = false, lying = false, lit = 
   c.save()
   c.translate(x, y)
   if (lying && sheet) {
-    // 趴着：借倒地动作里伏低的那一格，跟着呼吸轻轻起伏。
+    // Lying down: borrows the low frame of the faint animation and breathes gently.
     const breath = 1 + Math.sin(t * 1.5) * .03
     art.oval(0, 0, 15, 3.4, '#14263455')
     c.save(); c.scale(-scale, scale * breath); c.drawImage(sheet, 160, 0, 40, 40, -20, -27, 40, 40); c.restore()
@@ -425,7 +435,7 @@ function fox(art, c, ids, x, y, face, t, { moving = false, lying = false, lit = 
   return at[ORDER[0]].map((q, n) => q + (n ? y : x))
 }
 
-// ---- 地上的东西 ----
+// ---- Things on the ground ----
 function propArt(name) {
   return sheet(name, 72, 72, 2, (g, rect, oval) => {
     g.translate(36, 60)
@@ -458,7 +468,8 @@ function propArt(name) {
     if (name === 'grave') {
       oval(0, 0, 16, 6, '#6b4436'); oval(0, -1, 14, 5, '#8f5c44')
       rect(-8, -22, 16, 22, DARK); oval(0, -21, 8, 5, DARK); rect(-7, -21, 14, 20, '#a99a94'); oval(0, -21, 7, 4, '#a99a94'); rect(-6, -22, 3, 19, '#cfc3ba'); rect(4, -19, 3, 18, '#83736f')
-      // 「绯」：太小写不全，刻成看得出是字的几笔
+      // the character for "Fei" is too small to write in full, so carve a few strokes that read as
+      // one
       for (const [x, y, a, b] of [[-3, -18, 1, 3], [-4, -15, 3, 1], [-4, -12, 3, 1], [-3, -14, 1, 4], [1, -18, 1, 9], [3, -18, 1, 9], [0, -17, 1, 1], [0, -14, 1, 1], [4, -17, 1, 1], [4, -14, 1, 1]]) rect(x, y, a, b, '#51393e')
       for (const [x, y] of [[-12, 1], [11, 1], [-9, 4], [7, 4]]) { oval(x, y, 4, 2.4, DARK); oval(x, y - .6, 3.4, 1.9, STONE[2]) }
     }
@@ -481,8 +492,9 @@ function blossoms(c, x0, y0, x1, y1, count, t, seed, dead) {
   }
 }
 
-// ---- 每个镜头画一遍 ----
-// 地上的直接画，立着的按脚底 v 放进 objects 排序。返回要在夜色之后画的光（see glows）。
+// ---- Drawn once per camera ----
+// Flat things are drawn at once, standing ones go into objects sorted by their feet v. Returns the
+// lights to draw after the night tint (see glows).
 const seenBy = new WeakMap()
 export function draw(art, c, objects, trip, map, view, players, t, ids) {
   const v = trip?.valley, V = map?.village
@@ -493,9 +505,9 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   const still = ['choice', 'farewell', 'fading'].includes(v.phase), T2 = still ? stopped : t
   const e = elapsed(t), standing = STANDING.has(v.phase)
   const layer = (z, alpha, paint) => alpha > .01 && objects.push([z, () => { const old = c.globalAlpha; c.globalAlpha = old * alpha; paint(); c.globalAlpha = old }])
-  // 发现不对劲之后，房子和人偶尔闪一下；选择时更明显。
+  // Once something seems wrong, houses and people flicker now and then, more clearly at the choice.
   const flicker = seed => v.phase === 'choice' || v.phase === 'farewell' ? (Math.sin(t * 2.1 + seed * 1.7) > .93 ? .45 + .3 * Math.sin(t * 40) : 1) : v.phase === 'odd' && Math.sin(t * .9 + seed * 2.3) > .985 ? .7 : 1
-  // 花田
+  // Flower field
   const [fa, fb, fc, fd] = V.field, garden = fadeOf(v, t, LAMPS, 2)
   if (shown((fa + 2) * T, fb * T, 90)) {
     if (garden < 1) blossoms(c, fa * T + 4, fb * T + 10, (fc + 1) * T - 4, (fd + 1) * T, 9, t, 5, true)
@@ -503,7 +515,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     if (garden > 0) { for (let j = 0; j < 3; j++) { const q = (fb + j) * T + 5; c.fillStyle = '#7c4a35'; c.beginPath(); c.roundRect(fa * T + 1, q, (fc - fa + 1) * T - 2, 17, 6); c.fill(); c.fillStyle = '#915a3f'; c.beginPath(); c.roundRect(fa * T + 3, q + 1, (fc - fa + 1) * T - 6, 6, 4); c.fill() } blossoms(c, fa * T + 4, fb * T + 10, (fc + 1) * T - 4, (fd + 1) * T - 3, 128, t, 5, false) }
     c.restore()
   }
-  // 房子 / 墙基
+  // Houses or foundations
   V.houses.forEach(([i, j], n) => {
     const u = i * T + 12, base = j * T + 21, o = HOUSES[n]
     if (!shown(u, base)) return
@@ -516,7 +528,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     const hidden = players.some(([a, b]) => Math.abs(a - u) < o.w + 6 && b < base - 2 && b > base - o.wall - 30)
     layer(base, solid * (hidden ? .42 : 1) * flicker(n), () => {
       c.drawImage(house(n), u - HX, base - HY, HW, HH)
-      // 窗里的人影
+      // The figure in the window
       if (o.who) {
         const [wx] = o.windows, sway = o.who === 'cradle' ? Math.sin(T2 * 1.2) * 2 : o.who === 'mason' ? Math.abs(Math.sin(T2 * 3)) * -2 : Math.sin(T2 * .5 + n) * 2
         c.save(); c.beginPath(); c.rect(u + wx - 6, base - 26, 12, 12); c.clip()
@@ -525,7 +537,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
         if (o.who === 'cook') c.fillRect(Math.round(u + wx + 2 + sway), base - 17, 4, 2)
         c.restore(); c.fillStyle = WOOD; c.fillRect(u + wx - 1, base - 26, 1, 12); c.fillRect(u + wx - 6, base - 21, 12, 1)
       }
-      // 炊烟
+      // Kitchen smoke
       const top = base - o.wall - (o.roof === 'flat' ? 10 : 30) - 17
       for (let k = 0; k < 5; k++) {
         const q = (T2 * .17 + k / 5 + n * .13) % 1, old = c.globalAlpha
@@ -534,19 +546,19 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
         c.globalAlpha = old
       }
     })
-    // 散去的时候往上飘的火星
+    // Sparks rising while it vanishes
     if (v.phase === 'fading' && solid < 1) objects.push([base + 1, () => {
       for (let k = 0; k < 26; k++) { const q = clamp((1 - solid) * 1.5 - hash(k + n) * .5); if (q > 0 && q < 1) art.rect(u + (hash(k * 3 + n) - .5) * 100 + Math.sin(q * 6 + k) * 4, base - hash(k * 7) * 74 - q * 34, q < .5 ? 2 : 1, q < .5 ? 2 : 1, k % 3 ? '#ffc56b' : '#fff0c4') }
     }])
   })
   const lamps = fadeOf(v, t, LAMPS, 1.6), folkA = seed => fadeOf(v, t, PEOPLE + hash(seed) * 1.4, 1.5) * flicker(seed + 9)
-  // 灯绳：挂在北边三间房子的屋檐之间
+  // Lamp strings between the eaves of the three northern houses
   if (lamps > 0) for (const [a, b] of [[1, 2], [2, 5]]) {
     const x0 = V.houses[a][0] * T + 12 + 48, x1 = V.houses[b][0] * T + 12 - 48, y0 = V.houses[a][1] * T - 16
     if (!shown((x0 + x1) / 2, y0, 60)) continue
     layer(V.houses[a][1] * T + 22, lamps, () => strand(c, x0, y0, x1, y0, 3, T2))
   }
-  // 井、烤炉、草架、墓、长凳、灯柱
+  // Well, oven, hay rack, grave, bench, lamp post
   const [wu, wv] = at(V.well), [gu, gv] = at(V.grave), [bu, bv] = at(V.bench), [lu, lv] = at(V.lamp), [ou, ov] = at(V.oven), [ru, rv] = at(V.rack), [su, sv] = at(V.stone), [tu, tv] = at(V.track)
   if (shown(wu, wv)) { if (lamps < 1) layer(wv + 6, 1, () => put(c, 'wellDry', wu, wv + 8)); layer(wv + 6, lamps, () => put(c, 'well', wu, wv + 8)) }
   layer(ov + 9, lamps * flicker(20), () => put(c, 'oven', ou, ov + 6))
@@ -564,21 +576,21 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       if (lay) { wear(c, gu - 6, gv + 30, 0); if (v.laid || days > 2) wear(c, gu + 3, gv + 31, 0) }
     }])
   }
-  // 古道口：两块界石。古道没开时路面上晃着热气，开了就露出石板。
+  // The old road: two boundary stones. Heat shimmers over it until it opens and shows its paving.
   if (shown(tu, tv, 100)) {
     const open = !['live', 'odd', 'choice'].includes(v.phase)
     if (open) for (let k = 0; k < 14; k++) { const a = tu - 46 + (k >> 1) * 15 + k % 2 * 7, b = tv + (k % 2 ? 4 : -7) + Math.round(hash(k) * 2); art.rect(a, b, 13, 9, '#8a6350'); art.rect(a, b, 12, 8, '#c2a088'); art.rect(a, b, 12, 2, '#e6cdb4') }
     for (const s of [-1, 1]) objects.push([tv + s * 22 + 4, () => put(c, 'trackStone', tu - 3, tv + s * 22 + 4)])
     if (!open) objects.push([tv + 20, () => { for (let k = 0; k < 7; k++) { c.globalAlpha = .16 + .1 * Math.sin(t * 2 + k); art.rect(tu - 34 + Math.sin(t * 1.4 + k) * 5, tv - 22 + k * 6, 46, 3, '#ffe2b8') } c.globalAlpha = 1 }])
   }
-  // ---- 村民 ----
+  // ---- Villagers ----
   const mark = (name, u, q, top = 32) => art.cast?.(name, u, q, q - top)
   const near = (u, q, r = 90) => players.reduce((best, p) => { const d = Math.hypot(p[0] - u, p[1] - q); return d < best[0] ? [d, p] : best }, [r, null])[1]
   if (standing) {
-    // 阿禄：每四秒把饼举起来挥两下，每一次都一模一样。
+    // A-Lu raises the flatbread every four seconds and waves twice, exactly the same each time.
     const au = 23 * T + 12, av = 34 * T + 12, beat = T2 % 4, wave = beat < 1.6 ? 'wave' + (Math.floor(beat / .2) % 2) : 'wave0', p = near(au, av)
     layer(av + 3, folkA(1), () => person(c, 'alu', au, av + 3, p && p[0] < au - 14 ? 1 : 0, wave)); mark('阿禄', au, av)
-    // 孩子：两个绕着井跑，第三个每六秒在同一块石头上绊一跤。
+    // Children: two run around the well, the third trips over the same stone every six seconds.
     const ring = [wu, wv + 2]
     for (const n of [0, 1]) {
       const a = T2 * 1.15 + n * 1.1, u = ring[0] + Math.cos(a) * 44, q = ring[1] + Math.sin(a) * 21
@@ -586,12 +598,12 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     }
     const run = T2 % 6, from = su + 58, u = run < 2 ? mix(from, su + 9, run / 2) : run < 3.6 ? su - 4 : run < 5.6 ? mix(su - 4, from, (run - 3.6) / 2) : from, down = run > 2 && run < 3.4
     layer(sv + 5, folkA(5), () => person(c, 'kid3', u, sv + 5, run < 3.4 ? 2 : run < 5.6 ? 6 : 0, down ? 'fall' : 'arms', down || run > 5.6 ? 0 : Math.floor(T2 * 8) % 4, .92)); mark('孩子', u, sv + 5, 28)
-    // 阿谷翻草
+    // A-Gu turns the hay
     const hu = 23 * T + 22, hv = 39 * T + 8
     layer(hv + 4, folkA(6), () => person(c, 'gu', hu, hv + 4, 1, 'fork' + (T2 % 2.4 < 1.2 ? 0 : 1))); mark('阿谷', hu, hv)
     layer(bv + 5, folkA(7), () => person(c, 'guest', bu, bv + 1, 0, 'sit')); mark('旅人', bu, bv + 1)
   }
-  // ---- 绯婆婆和九尾 ----
+  // ---- Granny Fei and Ninetales ----
   const G = walkers.granny, F = walkers.fox, give = events.give && t - events.give.start < 3.2 ? events.give : null, pet = events.pet && t - events.pet.start < 4 ? events.pet : null
   const goes = fadeOf(v, t, GRANNY, 3)
   if (standing && goes > 0) {
@@ -602,7 +614,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
       drift(c, G, t, v.phase)
     })
     mark('绯婆婆', G.x, G.y + 5, 34)
-    // 递出去的花从她手里飞到头上
+    // the flower flies from her hand to the player's hair
     if (target && q > 1 && q < 1.8) objects.push([Math.max(G.y, target[1]) + 9, () => { const k = ease((q - 1) / .8); wear(c, mix(G.x, target[0], k) - 6, mix(G.y - 6, target[1], k) - Math.sin(k * 3.1) * 8, 0) }])
   }
   if (v.claimed) return
@@ -611,7 +623,8 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     const drop = [F.x - 13, F.y + 7], home = [gu - 40, gv + 4]
     if (e < CARRY) objects.push([fv + 8, () => { const k = clamp((e - PETAL) / (CARRY - PETAL)); wear(c, mix(G.x, drop[0], k) - 6 + Math.sin(k * 9) * 6 * (1 - k), mix(G.y + 2, drop[1] + 22, k), 0) }])
     else {
-      // 叼着花绕过绯婆婆家走到墓前：先往上走，再往西；放下以后原路回来。
+      // With the flower in its mouth, around her house to the grave: up first, then west; and back
+      // the same way.
       const path = [[F.x, F.y], [30 * T - 4, 32 * T], [30 * T - 8, 29 * T + 14], [23 * T + 10, 29 * T + 14], home]
       const out = clamp((e - CARRY) / (LAY - .8 - CARRY)), back = clamp((e - RETURN) / (FADE_END - RETURN)), k = back > 0 ? 1 - back : out
       const s = along(path, k); [fu, fv] = s.at
@@ -619,10 +632,10 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
     }
   } else if (v.phase === 'rest') lying = true
   else if (!moving && v.phase !== 'choice' && Math.hypot(F.x - gu, F.y - gv) < 62) lying = v.phase === 'odd'
-  // 站着的时候整个身子靠在她腿边。
+  // Standing, it leans its whole body against her leg.
   const lean = !moving && !lying && standing && goes > .5 && !G.moving && Math.hypot(F.x - G.x, F.y - G.y) < 34 && !v.guard && v.phase !== 'fading'
   if (lean) { const s = F.x < G.x ? -1 : 1; fu = mix(F.x, G.x + s * (16 + Math.round(Math.sin(t * 1.3) * .6)), .9); fv = mix(F.y, G.y, .7); face = s < 0 ? 6 : 2 }
-  // 挡在她身前
+  // Stands in front of her
   if (v.guard) { fv += 9; fu = mix(fu, G.x + 12, .4) }
   if (pet) { const p = players[pet.seat]; if (p && !lying && Math.hypot(p[0] - fu, p[1] - fv) > 5) face = p[0] < fu ? 1 : 7 }
   const lit = v.phase === 'ruin' ? 1 + (v.days ?? 0) : v.phase === 'rest' ? 0 : 1
@@ -637,7 +650,7 @@ export function draw(art, c, objects, trip, map, view, players, t, ids) {
   lastFox = [fu, fv]
 }
 let lastFox = null
-// 沿折线走到 k（0–1），返回位置和朝向。
+// Walks a polyline to k (0-1); returns position and direction.
 function along(path, k) {
   const legs = path.slice(1).map((p, n) => Math.hypot(p[0] - path[n][0], p[1] - path[n][1])), total = legs.reduce((a, b) => a + b, 0)
   let left = total * k
@@ -649,7 +662,8 @@ function along(path, k) {
     left -= legs[n]
   }
 }
-// 篮子边滑下去的花：飘到快落地，又回到她手里。告别的时候这一枝不再回来（见 PETAL）。
+// The flower slipping from the basket floats almost to the ground and is back in her hand. At the
+// farewell it no longer returns (see PETAL).
 function drift(c, G, t, phase) {
   if (phase === 'fading' || phase === 'farewell') return
   const q = phase === 'choice' ? .45 : t % 6.5 / 6.5
@@ -657,10 +671,11 @@ function drift(c, G, t, phase) {
   const k = q < .4 ? q / .4 : 1 - (q - .4) / .22, side = G.face >= 1 && G.face <= 3 ? -1 : 1
   wear(c, G.x - 9 * side - 6 + Math.sin(k * 7) * 5, G.y + 16 + k * 14, 0)
 }
-// 摸头：一只手来回抚过，冒出几点暖光；墓边是替它拂掉灰。
+// Petting: a hand strokes back and forth with a few warm sparks; at the grave it wipes off the
+// dust.
 function hand(art, c, p, u, v, dust, q, seat) {
   const x = u + (dust ? -9 : p && p[0] < u ? -8 : 8) + Math.sin(q * 5) * 3, y = v - (dust ? 8 : 12)
-  // 站在旁边时，从肩膀伸过来一条胳膊，手才不像飘着的。
+  // From beside it, an arm reaches over from the shoulder, so that the hand does not float.
   if (p && Math.abs(p[0] - u) < 40 && Math.abs(p[1] - v) < 20) {
     const sx = p[0] + Math.sign(u - p[0]) * 6, sy = p[1] - 9, n = Math.max(1, Math.ceil(Math.abs(x - sx) / 2))
     for (const [grow, color] of [[1, '#3a2430'], [0, seat ? '#3f9c93' : '#d9473f']]) for (let k = 0; k <= n; k++) art.rect(Math.round(mix(sx, x, k / n)) - 1 - grow, Math.round(mix(sy, y, k / n)) - 1 - grow, 3 + grow * 2, 3 + grow * 2, color)
@@ -680,7 +695,7 @@ function strand(c, x0, y0, x1, y1, count, t) {
   for (let k = 1; k <= count; k++) { const q = k / (count + 1); c.drawImage(propArt('lantern'), mix(x0, x1, q) - 36 + Math.sin(t * 1.4 + k) * 1.2, mix(y0, y1, q) + sag(q) - 59, 72, 72) }
 }
 
-// ---- 夜色之后：窗、灯、炉火和尾尖的光 ----
+// ---- After the night tint: windows, lamps, oven and tail fire ----
 export function glows(art, c, trip, map, view, k, t) {
   const v = trip?.valley, V = map?.village
   if (!v || !V) return
@@ -700,11 +715,12 @@ export function glows(art, c, trip, map, view, k, t) {
     light(lu + 1, lv - 16, 36, '#ffa04f', lamps * .6)
   }
   if (!v.claimed && lastFox && v.phase !== 'rest') light(lastFox[0], lastFox[1] - 14, v.phase === 'fading' ? 46 : 24 + Math.min(9, v.days ?? 0) * 2 + Math.sin(t * 6), '#ff8d3a', v.phase === 'fading' ? mix(.75, .4, clamp((elapsed(t) - 20) / 4)) : .45)
-  // 早晨的太阳从山口斜照进来
+  // The morning sun slants in through the pass
   if (v.phase === 'fading' && elapsed(t) > 18) {
     const a = Math.sin(clamp((elapsed(t) - 18) / 8) * Math.PI) * .06
     c.fillStyle = '#ffd9a0'
-    // 每道光叠两层，边上淡、中间亮；粗细和间隔不一样
+    // Each beam has two layers, faint at the edge and bright in the middle, with uneven widths and
+    // gaps
     for (const [at, thin] of [[-20, 9], [34, 20], [92, 7], [128, 15], [196, 10]]) for (const s of [1, .5]) {
       c.globalAlpha = a; c.beginPath()
       c.moveTo(x + w, y + at - thin * s); c.lineTo(x + w, y + at + thin * s); c.lineTo(x, y + at * 1.3 + h * .45 + thin * 1.7 * s); c.lineTo(x, y + at * 1.3 + h * .45 - thin * 1.7 * s); c.fill()
@@ -713,11 +729,12 @@ export function glows(art, c, trip, map, view, k, t) {
   c.restore()
 }
 
-// ---- 井里的倒影 ----
+// ---- Reflection in the well ----
 const MR = 62
 function realValley(map) {
   return sheet('mirror', MR * 4, MR * 3, 1, (g, rect, oval) => {
-    // 井里看见的是山谷真正的样子：灰白的天光，断墙，散架的木桶，一点颜色也没有。
+    // The well shows the valley as it really is: grey light, broken walls, a collapsed barrel, no
+    // colour.
     rect(0, 0, MR * 4, MR * 3, '#8b7480')
     for (let j = 0; j < 40; j++) rect(0, j, MR * 4, 1, `rgb(${120 + j},${138 + j},${158 + j * .6})`)
     for (let k = 0; k < 7; k++) { const a = 18 + hash(k) * 26; for (let j = 0; j < a; j++) rect(k * 42 - 20 + j * .6, 44 - j, 70 - j * 1.2, 1, j > a - 5 ? '#8d8391' : '#6f6276') }
@@ -730,7 +747,8 @@ function realValley(map) {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = .16; rect(0, 0, MR * 4, MR * 3, '#3a6d9f'); g.globalAlpha = 1
   })
 }
-// ---- 九尾的回忆：搬家的车走远，她把饼掰给它，她睡着了，尾巴一条一条亮起来 ----
+// ---- Ninetales' memory: the carts drive away, she shares her bread, falls asleep, and the tails
+// light up one by one ----
 function recall(art, c, ids, cx, cy, q, t) {
   const W = 236, H = 122, x = cx - W / 2, y = cy - H / 2, { rect, oval } = art, part = q < 5.5 ? 0 : q < 9.5 ? 1 : 2
   c.save()
@@ -740,7 +758,7 @@ function recall(art, c, ids, cx, cy, q, t) {
   oval(x + 178, y + 32, 13, 13, '#fbe0ae')
   for (let k = 0; k < 6; k++) for (let j = 0; j < 22 + k % 3 * 9; j++) rect(x - 24 + k * 48 + j * .8, y + 66 - j, 76 - j * 1.6, 1, '#b0705a')
   rect(x, y + 66, W, H, '#c48562'); for (let k = 0; k < 40; k++) rect(x + hash(k) * W, y + 70 + hash(k * 3) * 50, 5, 1, '#aa6c50')
-  // 远处走开的车和人，越走越小
+  // The carts and people leaving, smaller and smaller
   if (part === 0) for (let n = 0; n < 3; n++) {
     const k = clamp(q / 5.5 - n * .1), s = mix(1, .35, k), u = x + 128 + n * 30 + k * 60, v = y + 92 - k * 24 - n * 3
     c.save(); c.translate(u, v); c.scale(s, s)
@@ -749,7 +767,7 @@ function recall(art, c, ids, cx, cy, q, t) {
     c.restore()
     person(c, ['gu', 'alu', 'kid1'][n], u + 20 * s, v, 6, '', Math.floor(t * 5 + n) % 4, s * .8)
   }
-  // 门口的绯婆婆和九尾
+  // Granny Fei and Ninetales at the door
   c.save(); c.translate(x + 52, y + 98); c.scale(.92, .92); c.drawImage(house(5), -HX, -HY, HW, HH); c.restore()
   if (night) { c.globalAlpha = .74 * night * (1 - dawn * .8); rect(x, y, W, H, '#17183f'); c.globalAlpha = 1 }
   const gx = x + 92, gy = y + 107
@@ -758,7 +776,7 @@ function recall(art, c, ids, cx, cy, q, t) {
   fox(art, c, ids, gx + 27, gy + 1, 1, t, { lying: part === 2, lit: part === 2 ? clamp(Math.floor((q - 11) * 1.4), 0, 9) : 0 })
   if (part === 1) { const k = clamp((q - 6.2) / 1.4); oval(mix(gx + 6, gx + 16, k), gy - 13 + k * 2, 4, 2.6, '#a9672f'); oval(mix(gx + 6, gx + 16, k), gy - 14 + k * 2, 3.4, 2, '#f4cf84'); oval(gx + 3, gy - 11, 3, 2, '#f4cf84') }
   if (part === 2 && dawn < .6) for (let k = 0; k < 22; k++) if (Math.sin(t * 2 + k) > -.7) rect(x + hash(k * 3) * W, y + hash(k * 9) * 40, 1, 1, '#fff6d0')
-  // 旧照片的颜色
+  // Colours of an old photo
   c.globalCompositeOperation = 'soft-light'; c.globalAlpha = .5; rect(x, y, W, H, '#c98a4e')
   c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1
   const edge = c.createRadialGradient(cx, cy, 50, cx, cy, 134)
@@ -776,7 +794,8 @@ export function overlay(art, c, trip, map, view, t, ids) {
   c.save()
   c.globalAlpha = open * .5; c.fillStyle = kind === 'memory' ? '#2b1626' : '#13203a'; c.fillRect(x, y, w, h)
   c.globalAlpha = open
-  // 对话框占着下半边，画面放在上半边；两人的镜头合在一起时位置相同，不会错开。
+  // The dialogue covers the lower half, so the picture goes into the upper one. With merged cameras
+  // both positions are equal and match.
   const cx = x + w / 2, cy = y + h * .34
   if (kind === 'memory') { const s = Math.min(1, w / 262, h * .62 / 128); c.translate(cx, cy); c.scale(s, s); recall(art, c, ids, 0, 0, q % 22, t) }
   else {

@@ -1,6 +1,7 @@
-// 北风山《断桥》的全部画面：深谷、三种样子的桥、五座房子、人物和伙伴的动作、阵风、搭桥时的力道条。
-// 状态都来自 trip.north（north_story.north_view），这里只负责画；坐标和 north_map.py 是同一份。
-// world.js 调 ground / under / house / overlay，life.js 调 landmarks，places.js 用 blow 让雪跟着风斜。
+// The broken bridge on North Wind mountain: gorge, three states of the bridge, five houses, people
+// and helpers, gusts, the strength gauge. All state comes from trip.north (north_story.north_view);
+// coordinates match north_map.py. world.js calls ground / under / house / overlay, life.js calls
+// landmarks, and places.js uses blow to slant the snow.
 const TILE = 24, DEPTH = 5, WIDTH = 64 * TILE
 const DECK = 780, DECK_TOP = 9 * TILE, DECK_BOTTOM = 14 * TILE
 const PEN = [11, 15, 18, 20]
@@ -10,15 +11,16 @@ const lerp = (a, b, k) => a + (b - a) * k
 const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1)
 const at = (x, y) => [x * TILE + 12, y * TILE + 12]
 
-// ---- 山谷的轮廓 ----
+// ---- Outline of the gorge ----
 const topRow = x => x < 14 ? 6 : x < 23 ? 6 + Math.floor((x - 13) / 3) : 9
 const wave = (x, k) => Math.sin(x * .071 + k) * 2.2 + Math.sin(x * .19 + k * 2) * 1.3
-// 世界像素 x 处山谷的上沿和下沿。只画在走不进去的格子里，岸边的地面一直是实的。
+// Upper and lower edge of the gorge at world pixel x. Only drawn on impassable tiles; the banks
+// stay solid.
 export function rim(px) {
   const i = clamp(Math.floor(px / TILE), 4, 63), k = px / TILE - i
   const here = topRow(i), next = topRow(Math.min(63, i + 1)), last = topRow(Math.max(4, i - 1))
   let top = lerp(here, next, k) * TILE, low = (lerp(last, here, k) + DEPTH) * TILE
-  // 西头收成一道圆弧。
+  // The west end closes in an arc.
   const d = clamp((px - 4 * TILE) / 44, 0, 1), pinch = (1 - Math.sqrt(1 - (1 - d) ** 2)) * 54
   top += 3 + Math.abs(wave(px, 1)) * .8 + pinch
   low -= 3 + Math.abs(wave(px, 4)) * .8 + pinch
@@ -34,7 +36,8 @@ function outline() {
   chasm.closePath()
   return chasm
 }
-// 一块地形（世界坐标 x0,y0 起，边长 size）里不动的部分：岩壁、谷底、两岸的雪檐。画在地形上面，跟着地形块一起缓存。
+// The static part of a chunk (world x0, y0, side size): walls, floor and snow ledges on both banks.
+// Drawn over the terrain and cached with it.
 export function ground(art, c, x0, y0, size) {
   if (y0 > 15 * TILE || y0 + size < 5 * TILE) return
   const { rect, rnd } = art
@@ -45,11 +48,11 @@ export function ground(art, c, x0, y0, size) {
     const [top, low] = rim(x), h = low - top
     if (h < 4) continue
     const face = Math.min(58 + wave(x, 7) * 2, h * .62)
-    // 谷底：越往下越暗，最深处偏蓝。
+    // Floor: darker further down, bluish at the deepest point.
     rect(x, top, 2, h, '#1d2f45')
     rect(x, top + face, 2, h * .16, '#2a4159')
     rect(x, top + h * .82, 2, h * .18, '#142335')
-    // 北岸的岩壁：一层层的石头，凸出来的石棱上积着雪。
+    // North wall: layers of rock, snow on the ledges.
     const shades = ['#93a8b4', '#7f96a4', '#6b8494', '#587183', '#456074', '#354e63']
     for (let n = 0; n < 6; n++) {
       const a = top + face * n / 6 + wave(x + n * 40, n) * .6
@@ -63,20 +66,21 @@ export function ground(art, c, x0, y0, size) {
       const y = rim(shelf * 22 + 11)[0] + 58 * (.25 + s * .5)
       rect(x, y, 2, 2, '#e6f0f4'); rect(x, y + 2, 2, 2, '#33495d')
     }
-    // 雪檐：上沿亮，檐下一道影子；冰柱长短不一。
+    // Snow ledge: lit upper edge, shadow below, icicles of uneven length.
     rect(x, top - 3, 2, 5, SNOW); rect(x, top + 2, 2, 2, '#b9cdd8'); rect(x, top + 4, 2, 2, '#4b6376')
     const ice = rnd(Math.floor(x / 6) * 3 + 1)
     if (x % 6 < 2 && ice > .5) rect(x, top + 3, 2, 3 + ice * 9, '#dff1f8cc')
-    // 南岸：人站的这一边只看得见雪檐的背面，下面就是空的。
+    // South bank: from the player's side only the back of the ledge is visible, then nothing.
     rect(x, low - 7, 2, 5, '#0f1c2b'); rect(x, low - 3, 2, 2, '#8fa7b5'); rect(x, low - 1, 2, 4, SNOW)
     if (rnd(Math.floor(x / 10) * 5 + 2) > .7 && x % 10 < 6) rect(x, low - 6, 2, 4, '#dce9ef')
   }
   c.restore()
 }
 
-// ---- 时钟和插值 ----
+// ---- Clocks and interpolation ----
 const clocks = new Map(), spots = new Map()
-// 服务端隔一会儿才发一次时间，中间按本页的时钟接着走（最多多走半秒，暂停时不会跑远）。
+// The server sends times only now and then; continue on the local clock in between, by at most half
+// a second so that a pause does not run away.
 function clock(key, value, t) {
   const old = clocks.get(key)
   if (!old || old[0] !== value) clocks.set(key, [value, t])
@@ -97,27 +101,28 @@ function feel(north, t) {
   drift[0] += wind.x * wind.force ** 1.5 * 330 * dt
   drift[1] += wind.y * wind.force ** 1.5 * 240 * dt
 }
-// 雪粒多走的路（places.decorations）。不在北风山就是没有风。
+// Extra distance for snowflakes (places.decorations). No wind anywhere else.
 export const blow = trip => trip?.north ? drift : null
-// 旗子、绳子、头巾被风吹得往哪边偏。
+// How far the wind moves flags, ropes and scarves.
 const sway = (t, n = 0) => wind.x * wind.force * 1.4 + Math.sin(t * (2 + wind.force * 7) + n) * (.12 + wind.force * .22)
 
-// ---- 出场的伙伴（精灵图提前载入） ----
+// ---- Creatures in the scene, whose sprites are loaded in advance ----
 export function forms(trip) {
   const n = trip?.north
   return n ? ['machamp', 'mareep', 'hoppip', 'aron', 'skarmory', ...n.helper ? [n.helper[1]] : []] : []
 }
 
-// ---- 人物 ----
+// ---- People ----
 const CAST = {
   mubo: art => 6, tang: art => art.dressed(3, 'rose_dress'), qiu: art => art.dressed(7, 'green_dress'),
   tie: art => art.dressed(6, 'knight'), nuan: art => 13,
 }
 const NAMES = { 木伯: 'mubo', 小棠: 'tang', 秋嫂: 'qiu', 铁叔: 'tie', 暖婆婆: 'nuan' }
-// 桥没搭好、羊圈的矮门：随行的伙伴也不往上走（和服务端 north_walls 同一条规则）。
+// Followers may not step on the unfinished bridge or through the sheepfold's low gate either (same
+// rule as north_walls on the server).
 export const shut = (trip, x, y) => !!trip?.north &&
   (x === 18 && (y === 17 || y === 18) || x > 30 && x < 34 && y > 8 && y < 14 && !['walk', 'soup', 'done'].includes(trip.north.step))
-// 对话框和手记人物页的头像：给名字，或 CARDS 里的 look（north_mubo……）。
+// Portraits for dialogue and the people page: a name, or a look from CARDS (north_mubo, ...).
 export function portraitLook(who, art) {
   const id = NAMES[who] || String(who).replace(/^north_/, '')
   return Object.hasOwn(CAST, id) ? CAST[id](art) : undefined
@@ -128,10 +133,10 @@ function person(art, c, who, u, v, face, o = {}) {
   c.save()
   c.translate(u, v - (o.lift || 0))
   if (o.lean) c.transform(1, 0, o.lean, 1, 0, 0)
-  // 坐标照实传：说话时头上的感叹号按 hero 画在哪里来找人（talk.watchCast）。
+  // Pass real coordinates: talk.watchCast finds a speaker by where hero draws them.
   c.translate(-u, -v); art.hero(CAST[who](art), u, v, face, o.step ?? null, small); c.translate(u, v)
   if (who === 'mubo') {
-    // 灰白胡子、旧头巾、拐杖。头巾送给怪力以后就不再戴。
+    // Grey beard, old scarf, walking stick. The scarf is gone once he has given it to Machamp.
     if (!back) { rect(front ? -4 : side > 0 ? 1 : -6, -8, front ? 8 : 5, 3, '#f3efe6'); rect(front ? -2 : side > 0 ? 2 : -5, -5, front ? 4 : 3, 2, '#dcd6ca') }
     if (!o.bare) { rect(-7, -19, 14, 4, '#8f3427'); rect(-6, -20, 12, 3, '#c4553b'); rect(-7, -19, 14, 1, '#dd7a58'); const w = sway(o.t || 0) * 5; line(back ? 0 : -7, -17, (back ? 0 : -9) + w, -11, '#c4553b', 2.2) }
     if (o.cane !== false) { const x = o.step ? 9 + Math.sin(o.step) * 3 : 10; line(x, -11, x + 1, 1, INK, 3); line(x, -11, x + 1, 0, '#a8733f', 1.6); rect(x - 3, -13, 5, 2, '#a8733f') }
@@ -146,7 +151,7 @@ function person(art, c, who, u, v, face, o = {}) {
     rect(-6, -7, 12, 2, '#fff7e8'); rect(-5, -6, 3, 4, '#fff7e8')
   }
   if (o.wave) {
-    // 小棠：踮着脚两只手一起挥。
+    // Xiaotang on tiptoe, waving both hands.
     const k = Math.sin((o.t || 0) * 9) * 3
     line(-6, -6, -10 + k, -16, '#dd87a4', 2.6); line(6, -6, 10 + k, -16, '#dd87a4', 2.6)
     rect(-12 + k, -19, 4, 4, '#e2607c'); rect(8 + k, -19, 4, 4, '#e2607c')
@@ -160,9 +165,10 @@ const scaleOf = (art, id, size) => {
 function mon(art, ids, form, u, v, face, size, t, anim = 'Idle') {
   art.sprite(ids[form], u, v, face, anim, scaleOf(art, ids[form], size), t, false, true)
 }
-// 帮忙的伙伴和跟在身后时一样大（同 world.js 的随行伙伴）。
+// Helpers are the same size as followers in world.js.
 const mateSize = (art, id) => { const b = art.imgs[id + 'Idle']?.bounds; return b ? clamp(34 / Math.max(b.width, b.height), .72, .95) : .9 }
-// 怪力：四只胳膊是精灵图自己的；着急就左右乱晃，高兴就一下一下鼓劲，扶人的时候一步一停。
+// Machamp's four arms come from its sprite. Worried: swaying from side to side. Happy: flexing.
+// Supporting someone: a step, then a pause.
 function machamp(art, c, ids, u, v, face, pose, t, scarf) {
   const panic = pose === 'flail', flex = pose === 'flex', beat = Math.abs(Math.sin(t * 4))
   art.oval(u, v + 1, 14, 4, '#3b516055')
@@ -172,7 +178,7 @@ function machamp(art, c, ids, u, v, face, pose, t, scarf) {
   if (flex) c.scale(1 + beat * .1, 1 + beat * .06)
   if (pose === 'lift') c.scale(1, 1 + Math.sin(t * 3) * .03)
   c.translate(-u, -v)
-  // 秀肌肉要正面看才认得出来；来回换边。
+  // Flexing only reads from the front; switch sides.
   mon(art, ids, 'machamp', u, v, flex ? 0 : panic ? [face, (face + 1) % 8, face, (face + 7) % 8][Math.floor(t * 7) % 4] : face, 42, panic ? t * 2.4 : t, panic || pose === 'walk' || pose === 'guard' ? 'Walk' : 'Idle')
   c.restore()
   if (panic) for (const s of [-1, 1]) for (const n of [0, 1]) {
@@ -182,7 +188,7 @@ function machamp(art, c, ids, u, v, face, pose, t, scarf) {
   if (flex) for (const s of [-1, 1]) { const k = 3 + beat * 4; art.line(u + s * 22, v - 36, u + s * (22 + k), v - 36 - k * .6, '#ffe27a', 1.6); art.line(u + s * 24, v - 27, u + s * (24 + k), v - 27, '#ffe27a', 1.6) }
   if (scarf) knot(art, u + 11, v - 19, t)
 }
-// 木伯的旧头巾，系在胳膊上（同行时画在随行的怪力身上，world.js 也用）。
+// Mubo's old scarf around its arm; world.js uses it for the follower too.
 export function knot(art, u, v, t) {
   art.rect(u - 3, v - 2, 7, 4, '#8f3427'); art.rect(u - 3, v - 2, 7, 2, '#c4553b')
   art.line(u + 3, v, u + 8 + sway(t) * 4, v + 5, '#c4553b', 2)
@@ -225,7 +231,7 @@ function bubble(c, u, v, text, k = 1) {
   c.restore()
 }
 
-// ---- 桥 ----
+// ---- Bridge ----
 const SLATS = 15
 function posts(art, y, far) {
   for (const x of [DECK - 31, DECK + 31]) {
@@ -235,7 +241,7 @@ function posts(art, y, far) {
     art.rect(x - 6, y - h - 3, 12, 4, SNOW); art.rect(x - 5, y - 10, 10, 2, ROPE); art.rect(x - 5, y - 7, 10, 2, '#b69f74')
   }
 }
-// 站在桥上的人让附近的木板往下沉一点。
+// Planks sink a little under people.
 function sag(n, feet, t) {
   const y = DECK_TOP + (n + .5) * (DECK_BOTTOM - DECK_TOP) / SLATS
   let d = Math.sin(n / (SLATS - 1) * Math.PI) * 3
@@ -269,7 +275,7 @@ function bridge(art, c, north, feet, t) {
   const { step } = north, built = ['walk', 'soup', 'done'].includes(step)
   c.save()
   if (built) {
-    // 影子落在谷底，桥就像真的架在半空。
+    // A shadow on the gorge floor makes the bridge look suspended.
     c.globalAlpha = .35; art.rect(DECK + 10, DECK_TOP + 34, 50, DECK_BOTTOM - DECK_TOP - 36, '#0a1522'); c.globalAlpha = 1
     beams(art, 1, 0)
     for (let n = 0; n < SLATS; n++) slat(art, n, Math.sin(t * 1.3 + n * .5) * .5 * (1 + wind.force), sag(n, feet, t), n % 2)
@@ -287,7 +293,7 @@ function bridge(art, c, north, feet, t) {
     c.restore()
     return
   }
-  // 断桥：两边各剩几块歪掉的木板，绳头在风里晃。
+  // Broken: a few crooked planks on each side, rope ends swinging in the wind.
   const nail = step === 'nail', done = nail ? north.studs || 0 : 0
   if (nail || step === 'beam') {
     const [tilt = 0, grow = 1] = nail ? [0, 1] : north.beam || []
@@ -307,7 +313,7 @@ function bridge(art, c, north, feet, t) {
   if (tied) for (const s of [-1, 1]) hang(art, DECK + s * 30, DECK_BOTTOM - 14, DECK + s * 30, DECK_TOP - 14, 7)
   c.restore()
 }
-// 抛出去的绳子：飞过去、差一点、接住。
+// The thrown rope: in flight, just short, caught.
 function rope(art, north, t) {
   const [mode, age, , good] = north.rope, k = clock('rope' + mode, age, t)
   const from = [DECK + 10, DECK_BOTTOM + 2], to = [DECK + 10, DECK_TOP - 6]
@@ -317,7 +323,7 @@ function rope(art, north, t) {
   hang(art, from[0], from[1], x, y, mode === 'back' ? 26 : 10, 2.4)
   art.oval(x, y, 5, 4, '#6b563b'); art.oval(x, y, 3.6, 2.8, ROPE)
 }
-// 地形之后、人物之前：谷底的河和雾、桥身。
+// After the terrain, before characters: river and mist below, then the bridge.
 export function under(art, c, trip, view, t, feet) {
   const north = trip?.north
   if (!north) return
@@ -344,18 +350,18 @@ export function under(art, c, trip, view, t, feet) {
   if (north.rope) rope(art, north, t)
 }
 
-// ---- 房子（world.js 的 prop 把它烤成一张图；原点是门口的地面） ----
+// ---- Houses: baked by prop in world.js, origin on the ground at the door ----
 function roof(art, c, w, h, top, color, dark, ridge = .42) {
   const { rect, rnd } = art, half = w / 2
   c.beginPath(); c.moveTo(-half, top + h); c.lineTo(-half * ridge, top); c.lineTo(half * ridge, top); c.lineTo(half, top + h); c.closePath()
   c.fillStyle = INK; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke()
   c.save(); c.clip()
   for (let y = 0; y < h; y += 7) for (let x = -half; x < half; x += 9) rect(x + y % 2 * 4, top + y, 8, 6, (Math.floor(x / 9) + y / 7) % 3 ? color : dark)
-  // 屋顶积雪，边缘不齐。
+  // Snow on the roof with an uneven edge.
   for (let x = -half; x < half; x += 4) rect(x, top - 2, 4, h * .3 + rnd(x + w) * h * .3, SNOW)
   for (let x = -half; x < half; x += 4) rect(x, top + h - 4 - rnd(x + 50) * 4, 4, 9, SNOW)
   c.restore()
-  // 屋檐挂的冰。
+  // Icicles under the eaves.
   for (let x = -half + 4; x < half - 3; x += 6) { const n = rnd(x * 3 + w); if (n > .3) { rect(x, top + h, 2, 2 + n * 8, '#dff3fb'); rect(x, top + h, 1, 1 + n * 5, '#ffffff') } }
 }
 function logs(art, w, h, light = '#a87650', dark = '#80543a') {
@@ -384,7 +390,7 @@ export function house(art, c, kind) {
   const { rect, oval, line } = art
   oval(4, 1, 66, 8, '#5c778566')
   if (kind === 'north_shed') {
-    // 木工棚：半边敞开，锯木架、木料堆、墙上挂着锯子和刨子。
+    // Carpenter's shed, open on one side: sawhorse, timber, saws and planes on the wall.
     chimney(art, 34, -52, 24)
     logs(art, 112, 46)
     rect(-54, -40, 58, 40, '#4a3230'); rect(-52, -38, 54, 36, '#5d3f38'); rect(-54, -4, 58, 4, '#3b2829')
@@ -397,7 +403,7 @@ export function house(art, c, kind) {
     for (const [x, y] of [[50, 0], [58, 0], [54, -7]]) { oval(x, y - 4, 5, 5, INK); oval(x, y - 4, 4, 4, '#d9ab74'); oval(x, y - 4, 2, 2, '#a5714a') }
     rect(-64, -40, 5, 41, INK); rect(-63, -40, 3, 40, PALE); rect(-70, -34, 4, 35, INK); rect(-69, -34, 2, 34, '#c69163')
   } else if (kind === 'north_farm') {
-    // 羊舍：圆顶红墙，阁楼塞满干草，门口晾着羊毛。
+    // Sheep barn: red walls under a round roof, hay in the loft, wool drying at the door.
     rect(-52, -53, 104, 54, INK)
     for (let x = -51; x < 51; x += 8) { rect(x, -52, 7, 52, '#b0503f'); rect(x, -52, 2, 52, '#cf6d55') }
     rect(-51, -30, 102, 3, '#f0e2cd')
@@ -411,7 +417,7 @@ export function house(art, c, kind) {
     line(-52, -38, -74, -34, ROPE, 1.4); for (const x of [-58, -67]) { oval(x, -30, 5, 6, '#d9d2c4'); oval(x, -31, 4, 5, '#fffaf0') }
     rect(-75, -36, 3, 37, WOOD)
   } else if (kind === 'north_forge') {
-    // 打铁铺：石墙、大烟囱、敞着的炉口、门口的铁砧。
+    // Smithy: stone walls, a large chimney, an open hearth, an anvil outside.
     chimney(art, -44, -44, 52, 26)
     rect(-53, -47, 106, 48, INK)
     for (let y = 0; y < 47; y += 8) for (let x = 0; x < 104; x += 13) rect(-52 + (x + (y / 8 % 2) * 6) % 104, -46 + y, 12, 7, (x + y) % 5 ? '#7f8c97' : '#93a1ab')
@@ -422,7 +428,7 @@ export function house(art, c, kind) {
     rect(22, -52, 26, 11, INK); rect(23, -51, 24, 9, '#caa06d'); rect(28, -49, 9, 3, '#55616d'); rect(36, -51, 4, 7, '#55616d')
     for (const x of [58, 63]) { rect(x, -30, 3, 31, INK); rect(x + 1, -30, 1, 30, '#9aa6b0') }
   } else if (kind === 'north_stall') {
-    // 茶棚：红白布篷、敞开的柜台、灯笼、长凳。
+    // Tea stall: striped awning, open counter, lanterns, benches.
     rect(-50, -44, 100, 45, INK); rect(-48, -43, 96, 43, '#6b4632'); rect(-48, -20, 96, 21, '#a87650'); rect(-48, -20, 96, 3, '#d9ab74')
     for (const x of [-38, -26, 18, 30]) { rect(x, -38, 8, 9, ['#cfe3ea', '#e58e6a', '#f0d79a', '#a6c79b'][Math.abs(x) % 4]); rect(x, -39, 8, 2, INK) }
     rect(-44, -29, 90, 2, '#c69163')
@@ -435,7 +441,7 @@ export function house(art, c, kind) {
     for (let n = 0; n < 8; n++) oval(-52 + n * 15, -40, 7, 5, n % 2 ? '#fff4e0' : '#cf4f43')
     for (const x of [-54, 54]) { line(x, -38, x, -31, INK, 1); oval(x, -24, 6, 7, INK); oval(x, -24, 5, 6, '#f08a3c'); oval(x, -24, 2.5, 5, '#ffd56b'); rect(x - 3, -32, 6, 2, INK) }
   } else if (kind === 'north_home') {
-    // 小棠家：尖尖的蓝屋顶、圆窗、晾着的红手套。
+    // Xiaotang's house: a steep blue roof, a round window, red mittens on the line.
     chimney(art, 20, -58, 26, 12)
     logs(art, 88, 36, '#c9a07a', '#a57b58')
     door(art, -10, 20, 28, '#d9584c'); oval(0, -21, 4, 4, '#ffd67a')
@@ -449,7 +455,7 @@ export function house(art, c, kind) {
   }
   return true
 }
-// 烟囱冒烟、茶壶冒汽、炉火一明一暗（房子烤成图以后单独画会动的部分）。
+// Smoke, kettle steam and glowing fire move, so they are drawn separately from the baked houses.
 const SMOKE = [[39, 18, 41, -106, 1], [52, 16, -31, -122, 1.5], [41, 6, 26, -112, .9], [25, 31, -6, -58, .7]]
 function breath(art, objects, view, t) {
   for (const [i, j, dx, dy, big] of SMOKE) {
@@ -465,7 +471,7 @@ function breath(art, objects, view, t) {
   }
 }
 
-// ---- 一户一户 ----
+// ---- House by house ----
 const TANG_CALL = 7
 function family(art, c, objects, north, me, t, ids, calls) {
   const { step } = north, done = step === 'done'
@@ -476,7 +482,8 @@ function family(art, c, objects, north, me, t, ids, calls) {
   {
     const [u, v] = done ? at(39, 8) : at(36, 16)
     objects.push([v, () => {
-      // 平时驼着背搓手；小棠一喊，他就站直了朝对岸看。
+      // Usually stooped and rubbing his hands; when Xiaotang calls he straightens up and looks
+      // across.
       const up = shout && step === 'gather'
       person(art, c, 'mubo', u, v, up ? 4 : near(u, v) ? look(u, v) : 0, { t, rub: !up && !done, lean: up ? 0 : .05, lift: up ? 1 : 0, bare: north.gone })
       if (calls.has('north_mubo')) call(art, u, v, t)
@@ -490,7 +497,8 @@ function family(art, c, objects, north, me, t, ids, calls) {
       if (shout && !near(u, v)) for (let n = 0; n < 3; n++) art.line(u - 13 + n * 13, v + 5 + n % 2 * 2, u - 15 + n * 15, v + 10, '#fff6dccc', 1.6)
     }])
   }
-  // 一排雪人，桥断几天就有几个；桥通以后每天多一个，隔天回来还有两位训练家的。
+  // A row of snowmen, one per day the bridge has been down. Once it stands, one more each day, and
+  // two of the trainers after a day away.
   const count = Math.min(north.snowmen, 18)
   for (let n = 0; n < count; n++) {
     const x = 45.2 * TILE + n % 9 * 21, y = (n < 9 ? 7.1 : 8.2) * TILE
@@ -503,7 +511,7 @@ function guests(art, c, objects, north, players) {
     const x = 54.6 * TILE + i * 26, y = 8.2 * TILE
     objects.push([y, () => {
       snowman(art, x, y, i + 1)
-      // 雪人顶着这位训练家自己的头发和帽子。
+      // The snowmen wear this trainer's hair and hat.
       c.save(); c.beginPath(); c.rect(x - 14, y - 36, 28, 15.5); c.clip()
       art.hero(art.dressed(p.look, p.outfit, p.accessories), x, y - 4, 0, null, .95)
       c.restore()
@@ -518,7 +526,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
   if (step === 'gather' && !flexing) {
     if (north.mats.length === 3) pose = 'flex'
     else {
-      // 推木头 → 松手抓绳子 → 木头滑下去 → 赶紧又抱住。
+      // Pushes the beam, lets go to grab the rope, the beam slides, hugs it again.
       const k = t % 5.4
       slide = k < 2.4 ? k / 2.4 : k < 3.2 ? 1 - span(k, 2.6, 3.2) * 1.15 : -.15 + span(k, 3.8, 5.4) * .15
       pose = k < 2.4 ? 'push' : k < 3.7 ? 'flail' : 'push'
@@ -528,7 +536,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
   else if (step === 'beam') pose = Math.abs(north.beam?.[0] || 0) > .55 ? 'flail' : 'lift'
   else if (step === 'nail') pose = north.fx.some(e => e[1] === 'bonk' && clock('fx' + e[0], e[4], t) < 1) ? 'flail' : 'idle'
   if (step === 'gather') {
-    // 木头朝对岸伸出去，搭在谷沿上。
+    // The beam reaches across onto the far edge.
     const y = v - 12 - slide * 26
     objects.push([v + 1, () => { art.line(u + 15, y + 8, u + 15, y - 62, INK, 11); art.line(u + 15, y + 8, u + 15, y - 62, '#8d5f43', 8); art.line(u + 13, y + 8, u + 13, y - 62, '#b98452', 2); art.oval(u + 15, y + 9, 5.5, 3.5, INK); art.oval(u + 15, y + 9, 4.4, 2.6, PALE) }])
   }
@@ -538,7 +546,7 @@ function hauler(art, c, objects, north, t, ids, calls) {
     if (step === 'done') { art.rect(u - 26, v - 16, 13, 3, WOOD); art.rect(u - 26, v - 28, 3, 28, INK); art.rect(u - 25, v - 28, 1, 28, '#c69163'); art.rect(u - 15, v - 15, 2, 15, INK) }
     if (calls.has('bridge')) call(art, u, v - 6, t)
   }])
-  // 借来的东西一样一样堆在桥边。
+  // Borrowed things pile up beside the bridge.
   if (['gather', 'rope', 'bird'].includes(step)) {
     const [a, b] = at(27, 16)
     objects.push([b, () => {
@@ -548,7 +556,8 @@ function hauler(art, c, objects, north, t, ids, calls) {
     }])
   }
 }
-// 盔甲鸟：先在天上盘旋，抢了绳子落在路上，和好以后守着柱顶的窝。
+// Skarmory circles, steals the rope, lands on the path, and guards the nest on the post once
+// reconciled.
 function skarmory(art, c, objects, north, t, ids, calls) {
   const { step } = north, post = [34.4 * TILE, 14 * TILE + 8], nested = north.nest
   objects.push([post[1], () => {
@@ -594,7 +603,7 @@ function fold(art, c, objects, north, t, ids, calls, me) {
     const a = y * TILE + 14, b = a + TILE
     objects.push([a + 12, () => { rail(X0, a, X0, b); if (y !== 17 && y !== 16 && y !== 18) rail(X1, a, X1, b); if (y > y0) { post(X0, a); if (y !== 18) post(X1, a) } }])
   }
-  // 羊钻的矮门：两格宽，有个低门楣，人得在外头等。
+  // The low gate for the sheep, two tiles wide with a low lintel; people wait outside.
   const g0 = 17 * TILE + 2, g1 = 19 * TILE - 2
   objects.push([g1, () => {
     post(X1, g0); post(X1, g1)
@@ -613,7 +622,7 @@ function fold(art, c, objects, north, t, ids, calls, me) {
     objects.push([v, () => { wool(u, v, face, walk, n); if (!inside && Math.hypot(u - me[0], v - me[1]) < 84) { art.oval(u + 9, v - 26, 1.6, 2.4, '#bfe8fa'); art.oval(u + 12, v - 22, 1.3, 2, '#bfe8fa') } }])
   })
   else if (has) for (let n = 0; n < 3; n++) {
-    // 办完事以后待在圈里；有人走到栅栏边，就都挤过来。
+    // Stays in the pen afterwards; everyone crowds to the fence when someone comes.
     const close = Math.hypot(me[0] - 15 * TILE - 12, me[1] - 21 * TILE) < 80
     const k = t * .16 + n * 2.3, dest = close ? [13.4 * TILE + n * 30, 19.4 * TILE] : [(14.5 + Math.sin(k) * 1.7) * TILE, (17.6 + Math.sin(k * 1.7 + n) * 1.3) * TILE]
     const old = spots.get('fold' + n), [u, v] = ease('fold' + n, ...dest, t), walk = !!old && Math.hypot(dest[0] - u, dest[1] - v) > 6
@@ -631,7 +640,7 @@ function prints(art, a, b, k = 1) {
     art.oval(p, q, 2.6, 2, '#7d97a5'); art.oval(p, q + .5, 1.8, 1.2, '#5f7a8a')
   }
 }
-// 能藏一只小家伙的石头窝：两边两块大的，中间一道黑缝。
+// A nest of rocks to hide a little one: two large ones with a dark gap between.
 function nook(art, c, u, v) {
   const { rect, oval } = art
   oval(u, v + 3, 27, 6, '#5c778566'); oval(u + 1, v - 5, 13, 13, INK); oval(u + 1, v - 4, 11, 11, '#1b2532')
@@ -650,7 +659,7 @@ function stone(c, x, y, w, h, flip) {
 }
 function pot(art, u, v) {
   art.oval(u, v, 9, 4, INK); art.rect(u - 9, v - 8, 18, 8, INK); art.rect(u - 8, v - 8, 16, 7, '#5b6672'); art.rect(u - 8, v - 8, 4, 7, '#8794a1'); art.oval(u, v - 8, 9, 3.4, INK); art.oval(u, v - 8, 7.4, 2.3, '#2b333c')
-  art.rect(u + 3, v - 11, 5, 4, '#a5bcba'); art.rect(u + 2, v - 8, 2, 2, INK) // 缺了一口
+  art.rect(u + 3, v - 11, 5, 4, '#a5bcba'); art.rect(u + 2, v - 8, 2, 2, INK) // chipped
 }
 function smith(art, c, objects, north, t, ids, calls, me) {
   const n = north.trail, home = n === 7
@@ -670,7 +679,7 @@ function smith(art, c, objects, north, t, ids, calls, me) {
     if (shown >= 2 && n < 6) for (const [x, y] of [TRAIL[shown - 1]]) { const [u, v] = at(x, y); if (Math.sin(t * 3) > .6) { art.rect(u + 8, v - 16, 1, 7, '#fff8c8'); art.rect(u + 5, v - 13, 7, 1, '#fff8c8') } }
   }
   if (n === 5) {
-    // 三处能藏的石头缝。
+    // Three crevices to hide in.
     for (const [x, y] of [[51, 33], [43, 30], [54, 27]]) { const [u, v] = at(x, y); objects.push([v - 1, () => { nook(art, c, u, v) }]) }
   }
   if (north.aron) {
@@ -710,7 +719,7 @@ function tea(art, c, objects, north, t, ids, calls, me) {
     c.save(); c.translate(x, y); if (tilt) c.rotate(tilt); c.scale(2 - squash, squash)
     mon(art, ids, 'hoppip', 0, 0, spin === null ? 0 : Math.floor(spin) % 8, 25, t + n); c.restore()
   }
-  // 到家的：先绕暖婆婆头顶转一圈，再落到茶壶旁边。
+  // Back home: once around the old lady's head, then down beside the kettle.
   const rest = n => [22.2 * TILE + n * 17, 34.1 * TILE - Math.abs(Math.sin(t * 1.6 + n)) * 3]
   const twirl = north.fx.some(e => e[1] === 'spin' && clock('fx' + e[0], e[4], t) < 2)
   for (const n of north.homed) {
@@ -727,7 +736,7 @@ function tea(art, c, objects, north, t, ids, calls, me) {
       art.oval(x, y + 2, 7, 2.6, '#5c778555')
       if (mode === 'cling') {
         puff(x + Math.sin(t * 34) * .9, y, n, wind.x * .22, .84)
-        // 上风处的脚印圈：站到这里替它挡风。
+        // A ring of footprints upwind: stand here to shield it.
         const a = x - wind.x * 28, b = y - wind.y * 28
         c.save(); c.strokeStyle = '#fff3b8'; c.lineWidth = 1.6; c.setLineDash([4, 3]); c.lineDashOffset = -t * 9; c.beginPath(); c.ellipse(a, b + 2, 12, 7, 0, 0, 7); c.stroke(); c.restore()
         for (const s of [-3, 3]) art.oval(a + s, b + 2, 1.8, 2.8, '#fff3b8cc')
@@ -737,7 +746,7 @@ function tea(art, c, objects, north, t, ids, calls, me) {
   })
   flag(art, c, 27.9 * TILE, 31.2 * TILE, 62, ['#cf4f43', '#fff4e0'], t, 1)
 }
-// 木伯过桥。时间由服务端给，画面只按它走。
+// Mubo crossing the bridge. The server supplies the time.
 const WALK = {
   mubo: [[0, 876, 396, 0], [2, 782, 350], [9, 780, 268], [11.6, 780, 268], [15.4, 780, 212], [17, 812, 200]],
   tang: [[0, 876, 204], [7.2, 876, 204], [8.4, 784, 212], [9.2, 780, 242], [11.6, 780, 242], [14.6, 772, 206], [17, 838, 198]],
@@ -757,13 +766,13 @@ function crossing(art, c, objects, k, t, ids) {
   for (let n = 0; n < 9; n++) { const p = 45.2 * TILE + n * 21; objects.push([7.1 * TILE, () => snowman(art, p, 7.1 * TILE, n)]) }
   objects.push([8.2 * TILE, () => snowman(art, 45.2 * TILE, 8.2 * TILE, 9)])
 }
-// 茶棚里的热汤：三户人家都来了。
+// Hot soup at the tea stall: all three households came.
 function supper(art, c, objects, north, t, ids, calls) {
   const y = 35 * TILE - 4, x0 = 23.4 * TILE, x1 = 28.2 * TILE
   const sit = [['mubo', 23.6, 33.9, 0], ['tang', 24.4, 33.9, 0], ['nuan', 25.3, 33.7, 0], ['qiu', 26.3, 33.9, 0], ['tie', 27.2, 33.9, 0]]
   sit.forEach(([who, i, j, face], n) => objects.push([j * TILE + 12, () => person(art, c, who, i * TILE + 12, j * TILE + 12, face, { t, cane: false, lift: Math.max(0, Math.sin(t * 2.4 + n * 1.7)) * 1.6, wave: who === 'tang' && t % 6 < 1.4, ladle: who === 'nuan' })]))
   objects.push([y + 6, () => {
-    // 可可多拉在桌子底下啃勺子。
+    // An Aron under the table, gnawing on a spoon.
     for (const x of [x0 + 5, x1 - 9]) { art.rect(x, y - 4, 5, 15, INK); art.rect(x + 1, y - 4, 3, 14, WOOD) }
     mon(art, ids, 'aron', 26.7 * TILE, y + 11, 0, 21, t); art.rect(26.7 * TILE - 11, y + 2 + Math.sin(t * 18), 9, 2, '#dfe6ec')
     art.rect(x0, y - 13, x1 - x0, 11, INK); art.rect(x0 + 1, y - 12, x1 - x0 - 2, 7, PALE); art.rect(x0 + 1, y - 5, x1 - x0 - 2, 2, PLANK)
@@ -778,7 +787,7 @@ function supper(art, c, objects, north, t, ids, calls) {
   objects.push([y + 1, () => { for (const x of [x0 - 12, x1 + 8]) art.glow(x, y - 40, 46, '#ffb85a55') }])
 }
 function carving(art, objects, t) {
-  // 刻着灯塔的老桥柱。
+  // The old bridge post with a lighthouse carved into it.
   const [u, v] = at(30, 8)
   objects.push([v - 6, () => {
     art.oval(u, v - 5, 9, 3, '#5c778566'); art.rect(u - 8, v - 38, 16, 33, INK); art.rect(u - 7, v - 37, 14, 32, '#8d5f43'); art.rect(u - 7, v - 37, 4, 32, '#ab7a55'); art.rect(u - 9, v - 41, 18, 5, SNOW)
@@ -787,13 +796,14 @@ function carving(art, objects, t) {
   }])
 }
 
-// 剧情里的人和东西，都推进 objects 按 y 排序。life.landmarks 每个镜头调一次。
+// Everyone and everything in the story goes into objects, sorted by y. Called by life.landmarks per
+// camera.
 export function landmarks(art, c, objects, trip, view, me, t, ids, players = []) {
   const north = trip.north
   if (!north) return
-  // 看不见的那几户不画（格子坐标，四周留了余量）。
+  // Skip households out of view (tile coordinates with a margin).
   const sees = (x0, y0, x1, y1) => view.x < x1 * TILE && view.x + view.w > x0 * TILE && view.y < y1 * TILE && view.y + view.h > y0 * TILE
-  // 对话特写时 talk.js 给 talking：不画叫人的标记。
+  // talk.js sets talking during dialogue close-ups: no markers then.
   const calls = new Set(art.talking ? [] : trip.spots.filter(s => s.call).map(s => s.id))
   if (sees(24, 3, 62, 20)) family(art, c, objects, north, me, t, ids, calls)
   guests(art, c, objects, north, players)
@@ -815,9 +825,11 @@ export function landmarks(art, c, objects, trip, view, me, t, ids, players = [])
   }
 }
 
-// 搭桥和过桥时镜头往桥中间挪，对岸也看得见；人自己始终留在画面里。每个座位各算各的。
+// While building or crossing, the camera leans to the middle of the bridge so that the far bank
+// shows, but keeps the player in view. Computed per seat.
 const focus = new Map()
-// pts：在这片区域里的人，自己排第一。两人合在一个画面里时，两边算出来的镜头要一样（按座位排好再夹）。
+// pts: people in this region, self first. When two share a picture both must get the same camera,
+// so sort by seat before clamping.
 export function camera(trip, me, pts, cx, cy, w, h, t) {
   const north = trip?.north, far = pts.map(([x, y]) => Math.hypot(x - DECK, y - 330)), least = Math.min(...far)
   const reach = !north ? 0 : north.step === 'walk' ? 460 : ['rope', 'beam', 'nail'].includes(north.step) && north.ready !== undefined ? 230 : 0
@@ -830,7 +842,7 @@ export function camera(trip, me, pts, cx, cy, w, h, t) {
   for (const [px, py] of order) { u = clamp(u, px - w / 2 + 40, px + w / 2 - 40); v = clamp(v, py - h / 2 + 40, py + h / 2 - 50) }
   return [u, v]
 }
-// 夜里也亮着的地方：茶棚的灯笼、打铁铺的炉火、热汤那晚的长桌。
+// Lit at night: stall lanterns, smithy fire, the long table on soup night.
 export function lights(trip) {
   if (!trip?.north) return []
   const out = [{ x: 24.5 * TILE - 24, y: 30.6 * TILE, r: 54, color: '#ffb85a' }, { x: 26.7 * TILE + 18, y: 30.6 * TILE, r: 54, color: '#ffb85a' }, { x: 51.3 * TILE, y: 16.3 * TILE, r: 62, color: '#ff9a4a' }]
@@ -838,7 +850,7 @@ export function lights(trip) {
   return out
 }
 
-// ---- 盖在最上面的：风、力道条、对话泡、小动作 ----
+// ---- On top: wind, strength gauge, bubbles, small motions ----
 function gauge(art, c, u, v, w, mark, low, high) {
   const { rect } = art
   rect(u - w / 2 - 2, v - 2, w + 4, 11, INK); rect(u - w / 2, v, w, 7, '#5d6f7c'); rect(u - w / 2 + low * w, v, (high - low) * w, 7, '#7ed08a'); rect(u - w / 2 + low * w, v, (high - low) * w, 2, '#c5f2c4')
@@ -846,7 +858,7 @@ function gauge(art, c, u, v, w, mark, low, high) {
   rect(x - 2, v - 4, 5, 15, INK); rect(x - 1, v - 3, 3, 13, '#ffe27a')
 }
 function swing(value, t) {
-  // 力道条来回摆：接着服务端给的位置往下走。
+  // The gauge swings on from the position the server gave.
   const m = t / 1.5 % 2
   return m < 1 ? m : 2 - m
 }
@@ -877,7 +889,7 @@ export function overlay(art, c, trip, view, me, t, ids) {
   if (!north) return
   const { x, y, w, h } = view
   if (!north.nest) sky(art, c, north, t, ids)
-  // 起风前雪先斜着飘，风来时拉成一道道白线。
+  // Snow slants before a gust, then turns into white streaks.
   if (wind.force > .4) {
     const k = span(wind.force, .4, 1), n = Math.round(w * h / 3400 * (.5 + k)), wide = w + 80, tall = h + 80
     for (let i = 0; i < n; i++) {
@@ -888,14 +900,14 @@ export function overlay(art, c, trip, view, me, t, ids) {
     }
   }
   if (wind.phase === 'gust') for (let i = 0; i < 4; i++) {
-    // 几股打着卷的大风，一眼看得出往哪边吹。
+    // Large curling gusts show the direction at a glance.
     const wide = w + 200, tall = h + 160, u = x - 100 + ((art.rnd(i + 301) * wide + drift[0]) % wide + wide) % wide, v = y - 80 + ((art.rnd(i + 333) * tall + drift[1]) % tall + tall) % tall
     c.save(); c.translate(u, v); c.rotate(Math.atan2(wind.y, wind.x)); c.globalAlpha = span(wind.force, .5, 1) * .85
     for (const [dy, color, width] of [[1.5, '#6f9cb4', 3], [0, '#ffffff', 2]]) { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; c.beginPath(); c.moveTo(-54, dy); c.quadraticCurveTo(-20, dy - 5, 10, dy); c.arc(12, dy - 8, 8, Math.PI / 2, -Math.PI, true); c.stroke(); c.beginPath(); c.moveTo(-40, dy + 9); c.quadraticCurveTo(-14, dy + 5, 22, dy + 8); c.stroke() }
     c.restore()
   }
   if (north.step === 'walk') {
-    // 风停了，太阳照到山上。
+    // The wind has dropped and the sun reaches the mountain.
     const k = clock('walk', north.walk, t), glow = Math.min(span(k, 0, 3), 1) * .8
     c.save()
     c.globalAlpha = glow * .13; art.rect(x, y, w, h, '#ffb469')
@@ -916,9 +928,10 @@ export function overlay(art, c, trip, view, me, t, ids) {
     const k = clock('fx' + n, age, t)
     if (POP[kind] && k < (LASTS[kind] || .7)) { c.save(); c.globalAlpha = clamp(((LASTS[kind] || .7) - k) * 4, 0, 1); POP[kind](art, u, v, k); c.restore() }
   }
-  // 搭桥的力道条。
+  // The strength gauge for building.
   if (north.ready) {
-    // 力道条都画在桥上固定的位置：同屏合成一个画面时，两半拼起来还是一根。
+    // Gauges have fixed positions on the bridge, so that both halves of a merged view join into
+    // one.
     if (north.rope && north.rope[0] === 'ready') gauge(art, c, DECK, clamp(DECK_BOTTOM - 52, y + 40, y + h - 60), 74, swing(0, clock('mark', north.rope[1], t)), .28, .72)
     if (north.beam) {
       const [tilt, grow] = north.beam, [, k] = ease('tilt', 0, tilt * 40, t), u = DECK, v = clamp(DECK_TOP + 44, y + 40, y + h - 60)
@@ -934,13 +947,14 @@ export function overlay(art, c, trip, view, me, t, ids) {
     }
   }
   if (north.got !== undefined && north.pot && north.nails?.length + north.got > 0) {
-    // 捡了几颗钉子。
+    // Nails collected.
     const u = north.pot[0], v = north.pot[1] - 36
     art.rect(u - 26, v - 5, 52, 12, INK); for (let n = 0; n < 8; n++) art.rect(u - 23 + n * 6, v - 2, 3, 6, n < north.got ? '#e3eaef' : '#55636f')
   }
 }
 
-// ---- 声音：小动作配现成的短音，只由离得最近的座位放（同屏两个页面不会放两遍） ----
+// ---- Sound: short existing cues, played only by the nearest seat, so couch play does not double
+// them ----
 const CUES = {
   nail: ['rockSearch', 7], clang: ['shopBell', -4], clank: ['rockSearch', -3], gate: ['door', 0], home: ['itemGet', 0], catch: ['confirm', 3],
   plop: ['bump', -5], burp: ['bump', 6], burp2: ['bump', 6], bonk: ['bump', 0], push: ['ui', 4], dash: ['rustle', 5], twirl: ['treeShake', 5],
@@ -952,13 +966,13 @@ export function sounds(state, me) {
   if (!north) { phase = ''; return out }
   const mine = state.players[me], gap = (p, x, y) => Math.hypot(p.pos[0] - x, p.pos[1] - y)
   const nearest = (x, y) => gap(mine, x, y) < 330 && !state.players.some((p, i) => i !== me && p && !state.solo && p.region === mine.region && gap(p, x, y) < gap(mine, x, y) - 1)
-  if (north.fx.length && north.fx.at(-1)[0] < heard) heard = -1 // 服务重启过，编号从头来
+  if (north.fx.length && north.fx.at(-1)[0] < heard) heard = -1 // the server restarted and counts from the beginning
   for (const [id, kind, x, y, age] of north.fx) {
     if (id <= heard) continue
     heard = id
     if (CUES[kind] && age < 1.2 && nearest(x, y)) out.push([CUES[kind][0], { pitch: CUES[kind][1] }])
   }
-  // 起风：在雪坡上才听得到，桥搭好以后山里的风就小了。
+  // A rising gust is only heard on the snow slope; the wind calms once the bridge stands.
   if (north.wind[0] !== phase) { phase = north.wind[0]; if (phase === 'warn' && nearest(16 * TILE, 32 * TILE)) out.push(['rustle', { pitch: -7 }]) }
   return out
 }

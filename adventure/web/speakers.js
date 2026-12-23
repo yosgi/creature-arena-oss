@@ -1,9 +1,12 @@
-// 谁在说话：名字 → 颜色和头像。对话框的名牌和边、选项的边、头顶的感叹号、手记的人物卡都从这里取。
-// 新剧情不用登记：表里没有的名字自动从 PALETTE 里固定分到一个颜色，头像从居民、人物卡、地点或图鉴里找（faceOf）。
-// 想给常出场的人定一个颜色，就在 SPEAKERS 加一行；look 可以不写，照样去找。color 都是浅色：名牌上压深色字（INK），test_speakers.py 核对对比度和色弱下的区别。
-// look：人物外观号，换了衣服的写 [外观号, 衣服]；伙伴写形态名；granny 是自己画的头像（fog_art.js）；@名字 是赤岩谷自己画的村民（valley.js 的 portrait）。
+// Who is speaking: name to colour and portrait, used by name tags, dialogue and choice borders,
+// speaker marks and the journal's people cards. New stories need no entry: an unknown name gets a
+// fixed colour from PALETTE and faceOf finds a portrait among residents, cards, spots and forms. To
+// fix a colour for a regular, add a line to SPEAKERS; look is optional. Colours are light, with
+// dark text (INK) on the tag; test_speakers.py checks contrast and separation for colour-blind
+// players. look is a character look, [look, outfit], a form name for creatures, granny (fog_art.js)
+// or @name for villagers drawn by portrait in valley.js.
 export const INK = '#10242b'
-// 两位主角用游戏里一直在用的 1P 金、2P 蓝（头顶名字、光标、键位小标都是这两种）。
+// The two heroes keep the game's 1P gold and 2P blue, as on name tags, cursors and key labels.
 export const PLAYER_COLORS = ['#ffe58a', '#9beaff']
 export const SPEAKERS = {
   乔叔: { color: '#f7a476', look: 10 },
@@ -63,7 +66,8 @@ export const SPEAKERS = {
 }
 export const PALETTE = ['#ffb59a', '#9fe0a0', '#e6b3f2', '#d9a860', '#5fd0bd', '#ff9fb4', '#a9b4ff', '#c3d470', '#f29a5e', '#c9d2dc']
 
-// 「馆主 铃野」和「铃野」是同一个人；「海音的来信」是东西，不算海音。
+// A title before a name is still the same person ("Leader Lingye" is Lingye), but "a letter from
+// Haiyin" is a thing, not Haiyin.
 const entry = name => {
   const plain = name.replace(/^(馆主|首领|店长)[ ·]*/, '')
   return Object.hasOwn(SPEAKERS, plain) ? SPEAKERS[plain] : null
@@ -77,8 +81,9 @@ export function speakerColor(name) {
 }
 const sameName = (long, name) => long === name || !!long?.endsWith(name) || !!name?.endsWith(long || '\0')
 
-// 头像用什么画：外观号、[外观号, 衣服]、形态名或 'granny'；找不到返回 null。
-// scene 是当前画面的状态，cards 是手记的人物卡（index.people），forms 是形态的中文名，form 是这段对话自带的形态。
+// What to draw as portrait: a look, [look, outfit], a form name or 'granny'; null if nothing fits.
+// scene is the current state, cards the journal's people (index.people), forms the display names of
+// forms, form the one belonging to this dialogue.
 export function faceOf(name, { scene, cards, forms, form } = {}) {
   const known = entry(name)
   if (known?.look != null) return known.look
@@ -94,8 +99,9 @@ export function faceOf(name, { scene, cards, forms, form } = {}) {
   return kind || form || null
 }
 
-// 这一句是谁说的。kind：player 主角、person 别人和伙伴、narrator 旁白、scene 没人说话的地点说明（路牌、旧照片）。
-// title 是这段对话的标题：名字就是标题、又找不到头像的，是东西不是人。
+// Who says this line. kind: player; person, for others and creatures; narrator; scene, for
+// descriptions nobody speaks (signs, photos). title is the dialogue's title: a name equal to it
+// without a portrait is a thing.
 export function describe(name, title, ctx = {}) {
   if (!name || name === '旁白') return { kind: 'narrator', name: '旁白', color: '', look: null }
   const seat = ctx.players ? ctx.players.findIndex(p => p?.name === name) : -1
@@ -105,7 +111,8 @@ export function describe(name, title, ctx = {}) {
   return { kind: 'person', name, color: speakerColor(name), look }
 }
 
-// 把名牌、边和字的样子换成这个人的。换了人时名牌和头像动一下。marker 是名字后面的小标（1P / 2P / 你）。
+// Style tag, border and text for the speaker, with a small motion when the speaker changes. marker
+// is the small label after the name (1P, 2P, you).
 export function dress(box, header, tag, who, marker = '', changed = false) {
   box.dataset.voice = who.kind
   if (who.color) box.style.setProperty('--speaker', who.color)
@@ -123,7 +130,7 @@ export function dress(box, header, tag, who, marker = '', changed = false) {
   header.classList.add('speakerIn')
 }
 
-// 没有头像的人：圆底写名字的第一个字，颜色和名牌一样，不留空。
+// Without a portrait, show the first character of the name on a disc in the tag's colour.
 export function initial(canvas, who) {
   const g = canvas.getContext('2d'), n = canvas.width
   g.clearRect(0, 0, n, canvas.height)
@@ -138,7 +145,8 @@ export function initial(canvas, who) {
   g.fillText([...who.name][0], n / 2, n / 2 + 1)
 }
 
-// 刚轮到他开口时在地图上轻轻跳两下。since 是开口的时刻（毫秒，跨页可比）。返回这一刻该抬高几像素。
+// Two small hops on the map when someone starts speaking. since is that moment in ms, comparable
+// across pages. Returns the lift in pixels.
 const HOP = 620
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 export function hop(since, now = performance.timeOrigin + performance.now()) {

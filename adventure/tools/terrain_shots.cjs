@@ -1,10 +1,10 @@
-// Screenshots and frame times of the outdoor terrain, for development. Not part of the smoke
-// tests.
-// Usage: NODE_PATH=build/prologue-check/node_modules node adventure/tools/terrain_shots.cjs http://127.0.0.1:8906/ <label> [--zones=9,10] [--perf] [--phone]
-// Enters the field alone and changes the snapshots received by game.js, so that the player
-// stands on a cell of zone z. The server is not affected.
-// The camera is chosen for each map: the free cell whose 15x10 window has the most kinds of
-// terrain and shoreline.
+// Screenshots and frame times of outdoor terrain, for development (not a smoke test). Usage:
+// NODE_PATH=build/prologue-check/node_modules node adventure/tools/terrain_shots.cjs
+// http://127.0.0.1:8906/ <label> [--zones=9,10] [--perf] [--phone]
+//
+// Enters the field alone and patches game.js so that received snapshots place the player on a
+// chosen tile of region z; the server is not affected. Camera positions are chosen per map: the
+// walkable spot whose 15x10 tile window has the most kinds of terrain and shoreline.
 const { chromium } = require('playwright-core')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -46,13 +46,13 @@ async function main() {
   p.on('pageerror', e => console.log('PAGEERROR', e.message))
   await p.route('**/game.js', async route => {
     const r = await route.fetch()
-    // Fail when the draw call is not found instead of measuring nothing without notice.
+    // Fail if the draw call is not found, instead of measuring empty data.
     const text = await r.text(), call = /(\w+)\.draw\(ctx, s, me, W, H, t\)/
-    if (!call.test(text)) throw Error('terrain_shots: no world draw call in art.js')
+    if (!call.test(text)) throw Error('terrain_shots: art.js 里找不到世界绘制调用')
     const body = text.replace(call, "{ const t0=performance.now(); $1.draw(ctx, s, me, W, H, t); (window.__draws||(window.__draws=[])).push(performance.now()-t0) }")
     await route.fulfill({ response: r, body })
   })
-  // Time of world.draw in milliseconds, one number for each frame.
+  // Time spent in world.draw (ms), one number per frame.
   await p.route('**/art.js', async route => {
     const r = await route.fetch()
     const body = (await r.text()).replace("else if (s.scene.kind === 'field') field.draw(ctx, s, me, W, H, t)",
@@ -72,9 +72,9 @@ async function main() {
   for (const z of zones) {
     const region = await (await fetch(url + 'region-' + z + '.json')).json()
     const at = arg('at') ? arg('at').split(',').map(Number) : spot(region.rows)
-    // Stutter on entering a zone: record frames from before the change (CPU slowed down 4 times)
-    // and report the longest frame within 1.5 seconds, the number of frames above 50 ms, and the
-    // longest field.draw.
+    // Stutter on entering a region: record frames from before the switch with the CPU slowed 4x,
+    // and report the longest frame within 1.5 s (before the screenshot), the frames above 50 ms and
+    // the longest field.draw.
     if (perf) {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
       await p.evaluate(() => { window.__entry = []; window.__draws = []; let last = performance.now(), end = last + 1500
@@ -104,7 +104,7 @@ async function main() {
         await p.waitForTimeout(400)
         await p.evaluate(() => { window.__draws = []; window.__frames = []; let last = performance.now()
           const tick = now => { window.__frames.push(now - last); last = now; if (window.__frames.length < 400) requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
-        // Moves the camera left and right, which covers new blocks and animated layers.
+        // Move the camera left and right to cover new chunks and animation.
         for (let k = 0; k < 12; k++) {
           await p.evaluate(([z, at, k]) => {
             const old = window.__force

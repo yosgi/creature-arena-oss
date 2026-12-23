@@ -1,23 +1,26 @@
-// 战场预热：Godot 启动的最后一步（callMain）会一口气占住主线程两三秒，中间没法让出来。
-// 以前排在进野外 2.5 秒后，正好是刚开始走路的时候；同屏时排在选伙伴的时候，整页都点不动。
-// 现在分两步：下载和编译不占主线程，先悄悄做；最后一步挑玩家看不出来的时候做。
-//  - 本机（Mac 应用、本地服务）：进冒险时盖一张加载画面，全部在它后面做完，之后走路、第一场对战都不再停。
-//  - 线上：几十 MB 要下很久，不拦着玩家；下好以后等玩家停手 1.5 秒再做，最多等 20 秒。开打了就马上做。
-// 加载画面的动画只用 transform / opacity，交给合成线程，主线程被占住时照样在动（同 battle_intro.js）。
+// Warms up the battle engine. The last step of starting Godot (callMain) blocks the main thread for
+// two or three seconds and cannot yield. Downloading and compiling do not block, so they run
+// quietly first, and the last step runs when the player will not notice:
+// - Locally (Mac app, local server) a loading screen covers everything on entering the adventure,
+//   and nothing stalls afterwards.
+// - Online, tens of MB take long and must not hold the player up. After the download it waits until
+//   the player has been idle for 1.5 s, at most 20 s, or starts at once when a battle begins.
+//
+// The loading animation uses only transform / opacity, which the compositor runs while the main
+// thread is blocked (as in battle_intro.js).
 
 export const TIMING = { paint: 350, giveUp: 4000, longest: 10000, idle: 1500, patience: 20000 }
 
-/**
- * 现在该做什么（纯函数，test_warmup.py 用 node 直接测）。
- *  s: { phase:'files'|'boot', covered, held, loaded, failed, fighting, since, heldFor, idleFor }，时间都是毫秒。
- *  返回 { boot, uncover, done }。
- */
+/* What to do now (pure, tested by test_warmup.py with node). s: { phase:'files' 'boot', covered,
+   held, loaded, failed, fighting, since, heldFor, idleFor }, times in ms. Returns { boot, uncover,
+   done }. */
 export function nextStep(s, T = TIMING) {
   if (s.loaded || s.failed) return { boot: false, uncover: s.covered, done: true }
-  // 已经开打：过场会盖住，不用这张画面；之后的载入归 game.js 的对战流程管。
+  // A battle has begun: its intro covers the screen, and game.js handles the rest of the loading.
   if (s.fighting) return { boot: s.phase === 'files', uncover: s.covered, done: true }
   if (s.covered) {
-    // 画面真的画出来以后再占主线程。文件迟迟不来就先放玩家进去，之后按停手的办法做。
+    // Take the main thread only after the cover has been painted. If the files are late, let the
+    // player in and continue as online, when idle.
     if (s.phase === 'files' && s.held && s.since >= T.paint) return { boot: true, uncover: false, done: false }
     return { boot: false, uncover: s.since >= (s.phase === 'files' ? T.giveUp : T.longest), done: false }
   }
@@ -25,7 +28,7 @@ export function nextStep(s, T = TIMING) {
 }
 export const isLocal = host => host === 'localhost' || host === '127.0.0.1' || host === '[::1]'
 
-// 16×16 的精灵球，放大显示。
+// A 16x16 ball, shown enlarged.
 function ball() {
   const c = document.createElement('canvas'), g = c.getContext('2d')
   c.width = c.height = 16
@@ -64,16 +67,15 @@ function curtain(reduced) {
   return el
 }
 
-/**
- * createWarmup(engine, { local })
- *  engine: { open(), held(), go(), loaded(), failed(), fighting() }。open 开始下载编译但停在最后一步前，go 放行。
- *  begin() 进冒险时调（重复调没关系）；touch() 玩家有操作时调；covered 时外面不要把按键和手柄交给游戏。
- */
+/* createWarmup(engine, { local }) engine: { open(), held(), go(), loaded(), failed(), fighting() }.
+   open downloads and compiles but stops before the last step, go releases it. begin() is called on
+   entering the adventure, repeats are harmless; touch() on player input. While covered is true,
+   callers must not pass keys or controllers to the game. */
 export function createWarmup(engine, { local = isLocal(location.hostname) } = {}) {
   let phase = '', el = null, timer = 0, began = 0, heldAt = 0, touched = 0
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  // 盖着的时候按键不能漏给后面的界面（松开照常放过去，免得方向键一直按着）。
-  // 带 Cmd / Ctrl / Alt 的是系统和浏览器的快捷键，不拦。
+  // While covered, key presses must not reach the page below. Releases pass, or direction keys
+  // would stay held. System and browser shortcuts with Cmd / Ctrl / Alt pass too.
   addEventListener('keydown', e => {
     touched = performance.now()
     if (!el || e.metaKey || e.ctrlKey || e.altKey) return
@@ -108,7 +110,8 @@ export function createWarmup(engine, { local = isLocal(location.hostname) } = {}
       phase = 'files'
       began = touched = performance.now()
       if (local && !engine.loaded() && !engine.fighting()) el = curtain(reduced)
-      // 先开计时再下载：open 万一抛错，幕布也会按时限撤掉，不会一直拦着按键。
+      // Start the timer before the download: if open throws, the cover still goes away in time
+      // instead of blocking keys for good.
       timer = setInterval(tick, 50)
       engine.open()
     },

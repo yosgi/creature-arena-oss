@@ -1,5 +1,6 @@
-// 灯塔下电龙的招呼（greet）、久别重逢（welcome）和摸摸头（pet）。
-// 什么时候开始由服务端定（dragon_photo.py），两边画面看到的是同一次；进度按本地时钟走，不靠快照一格一格挪。
+// Ampharos under the lighthouse: greeting, reunion and head pats. The server decides when they
+// start (dragon_photo.py) so both players see the same one; progress runs on the local clock, not
+// per snapshot.
 import {drawEmote, EMOTES} from './emotes.js'
 const LONG={greet:1.8,welcome:2.8,pet:2.8}
 const NEED={greet:'Shoot',welcome:'Shoot',pet:'Sleep'}
@@ -10,13 +11,14 @@ export function dragonMoment(act,t) {
   const p=t-started.t
   return p>=0&&p<LONG[act.kind]?{kind:act.kind,p}:null
 }
-// 画了返回 true；没有动作（或图没载入）返回 false，由外面照常画。face 是朝着玩家的方向，warm 是拍过合照。
+// Returns true if drawn; false without an action or a loaded sheet, and the caller draws it as
+// usual. face points to the player, warm means the photo has been taken.
 export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
   const now=dragonMoment(act,t)
   if(!now||!art.imgs['lamp'+NEED[now.kind]])return false
   const {kind,p}=now
   if(kind==='pet'){
-    // 坐下来闭着眼，跟着手轻轻晃；头上冒心。
+    // Sits with eyes closed, swaying with the hand, hearts above.
     art.sprite('lamp',x+Math.round(Math.sin(p*4.5)*1.4),y,0,'Sleep',scale,p,false,true)
     if(p>.3)drawEmote(c,EMOTES.heart,x,y,t,52)
     for(let n=0;n<3;n++){
@@ -25,9 +27,9 @@ export function drawDragon(art,c,act,x,y,t,face,scale,warm) {
     }
     return true
   }
-  // 久别重逢先原地跳两下，再甩尾巴。
+  // A reunion starts with two hops before the tail swing.
   const hop=kind==='welcome'?Math.min(p,1)*2:2, up=hop<2?Math.abs(Math.sin(hop*Math.PI))*9:0, q=kind==='welcome'?p-1:p
-  // 正面和背面看不见尾巴，侧过一点身子。
+  // The tail is hidden from front and back, so turn a little to the side.
   const turn=face===0?7:face===4?5:face, right=turn>4
   const frame=q<0?2:4+Math.floor(q*9)%7
   if(up)art.oval(x,y,10,3,'#18273950')

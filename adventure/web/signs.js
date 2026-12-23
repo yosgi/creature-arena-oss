@@ -1,9 +1,9 @@
-// 路牌（快速旅行）、左上角小地图和队友箭头。
-// 服务端在野外画面里给出 signs（已解锁路牌所在的区域）和 warped（传送次数）。
+// Signposts (fast travel), the minimap in the upper left and the partner arrow. The server sends
+// signs (regions with an unlocked signpost) and warped (number of trips).
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const GOLD='#ffd76a', CYAN='#8fe6ff', ME='#ffe576'
 
-// ---- 野外：路牌石碑 ----
+// ---- Field: signpost stones ----
 export function fieldSigns(art,objects,signs,region,unlocked,view,t) {
   const s=signs?.[region]
   if(!s) return
@@ -21,14 +21,14 @@ function stele(art,u,v,open,t) {
   rect(u-6,v-27,12,22,open?'#9fa3ad':'#7d8089')
   rect(u-4,v-29,8,2,open?'#9fa3ad':'#7d8089')
   rect(u-6,v-27,2,22,'#c4c8cf')
-  // 刻纹：解锁后描金，没解锁时是暗的。
+  // The engraving is gold once unlocked and dark before.
   const ink=open?GOLD:'#565965'
   rect(u-3,v-23,6,1,ink); rect(u-3,v-19,6,1,ink); rect(u-3,v-15,4,1,ink); rect(u-3,v-11,6,1,ink)
   if(open){
     glow(u,v-18,12+Math.sin(t*2.4)*2,'#ffe07a55')
     rect(u-1,v-33-Math.sin(t*3)*1.5,2,2,'#fff6c4')
   } else {
-    // 没查看过：头顶一闪一闪的小问号，提示可以去看看。
+    // Not read yet: a blinking question mark suggests having a look.
     const a=.5+.5*Math.sin(t*3)
     art.rect(u-1,v-38,3,1,'rgba(255,240,180,'+a+')')
     art.rect(u+1,v-37,1,2,'rgba(255,240,180,'+a+')')
@@ -37,10 +37,11 @@ function stele(art,u,v,open,t) {
   }
 }
 
-// 目标在画面外时，在画面边缘画一个指向它的箭头和文字。返回是否画了。
-// room（可选）：{safe:[x0,y0,x1,y1], avoid:[[x0,y0,x1,y1],...]}，都是世界坐标。
-// 箭头和文字整体留在 safe 里（同屏合屏时是自己那半边），并且不压到 avoid（摇杆、右下角按钮、小地图等）。
-// 做法：箭头仍在「safe 中心 → 目标」这条射线上，只沿射线往回收，直到整块标记不碰任何按钮，方向始终准确。
+// For a target off screen, draw an arrow and text at the edge of the view; returns whether it did.
+// room is optional: { safe: [x0,y0,x1,y1], avoid: [[x0,y0,x1,y1], ...] } in world coordinates. The
+// marker stays inside safe (its own half in a merged view) and clear of avoid (stick, buttons,
+// minimap). It stays on the ray from the centre of safe to the target and only moves inwards along
+// it, so the direction is always exact.
 export function edgeArrow(c,view,a,b,color,text,t,big,room) {
   const {x,y,w,h}=view
   if(a>=x && a<=x+w && b>=y && b<=y+h) return false
@@ -52,11 +53,11 @@ export function edgeArrow(c,view,a,b,color,text,t,big,room) {
   c.font='bold '+(big?12:9)+'px system-ui'
   const tx=-Math.cos(ang)*18, ty=-Math.sin(ang)*14
   const tw=c.measureText(text).width, th=big?14:11
-  // 标记（箭头 ±10 加文字框）相对箭头尖的外框。
+  // Bounds of the marker (arrow +-10 plus text) relative to the arrow tip.
   const bx0=Math.min(-10,tx-tw/2-2), bx1=Math.max(10,tx+tw/2+2)
   const by0=Math.min(-10,ty-th/2-1), by1=Math.max(10,ty+th/2+1)
   const pad=6
-  // 射线 cx+ux*s 在矩形 [lx,hx]×[ly,hy] 里的进入 / 离开参数（slab 法）。
+  // Where the ray cx+ux*s enters and leaves the rectangle [lx,hx] x [ly,hy] (slab method).
   const slab=(lx,ly,hx,hy)=>{
     let near=-Infinity, far=Infinity
     for(const [o,u,lo,hi] of [[cx,ux,lx,hx],[cy,uy,ly,hy]]){
@@ -66,10 +67,11 @@ export function edgeArrow(c,view,a,b,color,text,t,big,room) {
     }
     return near<=far?[near,far]:null
   }
-  // 整块标记都在 safe 里时，箭头尖能走到的最远处。
+  // Furthest position of the tip with the whole marker inside safe.
   const inside=slab(sx0+pad-bx0,sy0+pad-by0,sx1-pad-bx1,sy1-pad-by1)
   let s=inside?Math.max(0,inside[1]):0
-  // 碰到按钮就退到按钮（按标记外框扩大后）的入口前；退一次可能又碰到别的，所以多试几轮。
+  // If it touches a button, back off to the point before the button's enlarged bounds. That may
+  // touch another, so repeat a few times.
   const zones=(room?.avoid||[]).map(([ox0,oy0,ox1,oy1])=>[ox0-pad-bx1,oy0-pad-by1,ox1+pad-bx0,oy1+pad-by0])
     .filter(([lx,ly,hx,hy])=>!(cx>lx&&cx<hx&&cy>ly&&cy<hy))
   for(let round=0;round<8;round++){
@@ -95,8 +97,7 @@ export function edgeArrow(c,view,a,b,color,text,t,big,room) {
   c.restore()
   return true
 }
-// 故事目标在世界坐标里的位置：本区就是目标本身，别的区就是该走的出入口。
-// ---- 解锁卡片 ----
+// ---- Unlock card ----
 let cardTimer=0
 export function signCard(name) {
   let box=document.getElementById('signCard')
@@ -115,7 +116,7 @@ export function signCard(name) {
   cardTimer=setTimeout(()=>box.classList.remove('show'),3200)
 }
 
-// ---- 左上角小地图：只画当前区域，主角居中，跟随视野框 ----
+// ---- Minimap: the current region around the player, following the view ----
 function edgeDot(W,H,x,y,pad) {
   return [clamp(x,pad,W-pad),clamp(y,pad,H-pad),x<pad||x>W-pad||y<pad||y>H-pad]
 }
@@ -125,7 +126,8 @@ export function minimap(canvas,o) {
   const mw=rows[0].length, mh=rows.length
   g.clearRect(0,0,W,H)
   g.fillStyle='#10262c'; g.fillRect(0,0,W,H)
-  // 室内房间很小，整间画出来；野外取主角周围一块，靠边时不再跟随，免得画出地图外。
+  // Small rooms are shown whole. Outdoors shows a part around the player that stops at the map's
+  // edges.
   let s,ox,oy,dx=0,dy=0
   const me=pos?.[seat]||players[seat].pos
   if(indoor || mw<=24){
@@ -139,12 +141,12 @@ export function minimap(canvas,o) {
   g.imageSmoothingEnabled=false
   g.drawImage(terrain,-ox*s+dx,-oy*s+dy,mw*s,mh*s)
   g.fillStyle='#0b1d2330'; g.fillRect(0,0,W,H)
-  // 视野框：现在画面里能看到的范围。
+  // The frame of what is visible now.
   if(view && !indoor){
     g.strokeStyle='#fff7d8cc'; g.lineWidth=1
     g.strokeRect(Math.round(X(view.x))+.5,Math.round(Y(view.y))+.5,view.w/tile*s,view.h/tile*s)
   }
-  // 出入口和门。
+  // Exits and doors.
   for(const gate of gates){
     const x=X(gate.x*tile+12), y=Y(gate.y*tile+12)
     if(x<-4||y<-4||x>W+4||y>H+4) continue
@@ -156,14 +158,14 @@ export function minimap(canvas,o) {
       g.fillStyle='#fff3c4'; g.fillRect(x-2.5,y-2.5,5,5)
     }
   }
-  // 本区的路牌：解锁的是金色，没解锁的是灰色。
+  // Signposts here: gold when unlocked, grey otherwise.
   const sg=!indoor && signs?.[region]
   if(sg){
     const x=X(sg[1]*tile+12), y=Y(sg[2]*tile+12), open=unlocked?.includes(region)
     g.fillStyle='#1a1a22'; g.fillRect(x-3,y-5,6,8)
     g.fillStyle=open?GOLD:'#a5a8b0'; g.fillRect(x-2,y-4,4,6)
   }
-  // 队友：青点，跑出小地图时贴在边上。
+  // Partner: a cyan dot, held at the edge when outside.
   players.forEach((p,k)=>{
     if(k===seat || p.region!==region || (p.offline && !solo)) return
     const q=pos?.[k]||p.pos
@@ -172,7 +174,7 @@ export function minimap(canvas,o) {
     g.fillStyle=CYAN; g.strokeStyle='#0b1d23'; g.lineWidth=1.5
     g.stroke(); g.fill()
   })
-  // 自己：黄点。
+  // Yourself: a yellow dot.
   const x=X(me[0]), y=Y(me[1])
   g.beginPath(); g.arc(x,y,3.6,0,Math.PI*2)
   g.fillStyle=ME; g.strokeStyle='#152e34'; g.lineWidth=1.5
@@ -180,7 +182,8 @@ export function minimap(canvas,o) {
 
 }
 
-// 同一张区域示意图可用于总菜单和石碑。只有石碑传送模式的已解锁地点可按 A 前往。
+// The same region map serves the menu and the stones. Only at a stone can A travel to an unlocked
+// place.
 const LANDSCAPE_ICONS = {
   forest:'<path fill="#47694d" d="M1 35Q23 22 47 35V47H1Z"/><path fill="#30674c" d="M5 29 15 8 25 29Z"/><path fill="#76bd77" d="M5 24 15 4 25 24Z"/><path fill="#345d4a" d="M23 33 34 12 46 33Z"/><path fill="#68a868" d="M23 27 34 7 46 27Z"/><path stroke="#d3a66a" stroke-width="3" d="M15 24v10M34 27v9"/>',
   meadow:'<path fill="#5b9560" d="M2 37Q14 19 28 30Q39 22 46 32V46H2Z"/><path fill="#a5cc7e" d="M2 37Q14 27 28 36Q38 28 46 33V43H2Z"/><path stroke="#eddd99" stroke-width="2" d="M12 34v-9l-3-4m3 9 4-6m18 11v-9l-3-4m3 9 4-6"/><circle cx="24" cy="25" r="2.5" fill="#fbde88"/>',

@@ -1,10 +1,11 @@
-// 战斗过场：精灵球合上盖住野外 → 伙伴在当地的风景里小跑（对手躲在草丛里探头）→ 战场好了，对手跳出来，
-// 精灵球再合上、打开，露出战场。只管画面；什么时候算好、放什么文字由 game.js 的 engine.update() 决定。
+// Battle intro: a ball closes over the field, your partners jog through local scenery while the
+// opponent peeks from cover, and once the arena is ready it jumps out and the ball opens on the
+// battle. Visuals only; engine.update() decides when it is ready and which line to show.
 //
-// 战场启动（Godot 编译、建场景）会占住主线程好几百毫秒到几秒，所以：
-//  - 动画全部用 Web Animations 的 transform / opacity，开场时一次排好，交给合成线程自己跑；
-//  - 走路帧用「每帧停住」的关键帧，不用 steps()（WebKit 的 steps() 退回主线程，会一起卡住）；
-//  - 脚印按上次载入的用时排好时间依次亮起，最后一个等战场真的好了才亮。
+// Starting the arena (Godot compile, scene setup) blocks the main thread for up to seconds, so:
+// - everything is a Web Animation on transform / opacity, scheduled up front for the compositor;
+// - walk cycles use held keyframes, because WebKit runs steps() on the main thread;
+// - footprints light up on the timing of the last load, and the last one waits for the arena.
 import { ramp as rgbRamp, toHex } from './palette.js'
 
 export const TIMES = { close: 300, hold: 140, open: 320, hop: 180, shut: 220, reveal: 340 }
@@ -12,9 +13,9 @@ const PRINTS = 8
 const ramp = hex => rgbRamp(hex).map(c => (typeof c === 'string' ? c : toHex(c)))
 const DEFAULT_LOAD = 3000
 
-// ---- 纯函数（test_battle_intro.py 用 node 直接测） ----
+// ---- Pure functions, tested through node by test_battle_intro.py ----
 
-// 走路帧的关键帧：第 k 帧停在 -k*w，停满 1/n 再跳到下一帧。
+// Walk cycle keyframes: frame k holds at -k*w for 1/n of the cycle, then jumps.
 export function heldFrames(n, w) {
   const out = []
   for (let k = 0; k < n; k++) {
@@ -23,16 +24,17 @@ export function heldFrames(n, w) {
   }
   return out
 }
-// 第 k 个脚印（从 0 数）什么时候亮（毫秒）；最后一个返回 null，等战场好了再亮。
+// When footprint k lights up, in ms. Null for the last one, which waits for the arena.
 export function printDelay(k, expected, n = PRINTS) {
   return k >= n - 1 ? null : Math.round(expected * (k + 1) / n)
 }
-// 记住的载入用时：新旧各半，夹在 0.6–12 秒之间，免得一次特别慢之后脚印一直不走。
+// Remembered load time: average of old and new, clamped to 0.6-12 s so that one slow load does not
+// freeze the footprints afterwards.
 export function nextExpected(previous, measured) {
   const v = Number.isFinite(previous) && previous > 0 ? (previous + measured) / 2 : measured
   return Math.round(Math.max(600, Math.min(12000, v)))
 }
-// 区域外观 → 用哪套风景。
+// Region look to scenery set.
 export function sceneryFor(look = {}, indoor = false) {
   if (indoor) return 'indoor'
   if (look.frost || look.detail === 'snow') return 'snow'
@@ -40,7 +42,7 @@ export function sceneryFor(look = {}, indoor = false) {
   if (look.detail === 'shells' || look.detail === 'driftwood' || look.detail === 'pebbles') return 'sand'
   return 'grass'
 }
-// 等待时的一句话。同一场对战两边挑到同一句（按对战编号）。
+// The line shown while waiting, picked by fight id so that both seats show the same one.
 export function introLine(id, { mine, foe, trial }) {
   const lines = trial
     ? ['前面就是' + trial + '……', mine + '深吸了一口气！', mine + '摩拳擦掌……']
@@ -50,7 +52,7 @@ export function introLine(id, { mine, foe, trial }) {
   return lines[h % lines.length]
 }
 
-// ---- 像素风景（低分辨率画布，CSS 放大） ----
+// ---- Pixel scenery: low-resolution canvases scaled by CSS ----
 
 function canvas(w, h, unit, className) {
   const el = document.createElement('canvas')
@@ -73,7 +75,7 @@ function sky(w, h, name, unit) {
   bands.forEach((col, i) => {
     g.fillStyle = col
     g.fillRect(0, Math.floor(h * i / bands.length), w, Math.ceil(h / bands.length) + 1)
-    // 色带交界撒一行抖动点，免得一条条太硬
+    // dither the edge between colour bands
     if (i) for (let x = i % 2; x < w; x += 2) g.fillRect(x, Math.floor(h * i / bands.length) - 1, 1, 1)
   })
   if (name === 'night') for (let i = 0; i < w / 7; i++) {
@@ -82,13 +84,13 @@ function sky(w, h, name, unit) {
   }
   return el
 }
-// 一条横向循环的带子：paint(g, x0) 画一格（宽 tile），铺满 w 再多一格。
+// A looping horizontal strip: paint(g, x0) draws one tile, repeated past w by one more.
 function strip(w, h, tile, unit, className, paint) {
   const el = canvas(Math.ceil(w / tile) * tile + tile, h, unit, className), g = el.getContext('2d')
   for (let x = 0; x < el.width; x += tile) { g.save(); g.translate(x, 0); paint(g); g.restore() }
   return el
 }
-const wave = (x, tile, a, b) => Math.sin(x / tile * Math.PI * 2 * a + b) // a 取整数，首尾才接得上
+const wave = (x, tile, a, b) => Math.sin(x / tile * Math.PI * 2 * a + b) // a must be an integer for the ends to meet
 function hills(w, h, tile, unit, color, edge, seed, rough) {
   return strip(w, h, tile, unit, 'biHills', g => {
     for (let x = 0; x < tile; x++) {
@@ -122,7 +124,7 @@ function ground(w, h, unit, kind, r) {
       for (let i = 0; i < 8; i++) g.fillRect(i * 12 + (i % 2) * 5, 3 + (i % 3) * 10, 1, 8)
       return
     }
-    // 跑道：伙伴脚下一条浅色小路
+    // track: a pale path under the partners
     g.fillStyle = r[4]
     for (let x = 0; x < tile; x++) g.fillRect(x, 9 + (noise(x) > .5 ? 1 : 0), 1, 9)
     for (let i = 0; i < Math.ceil(h / 2); i++) {
@@ -140,7 +142,7 @@ function ground(w, h, unit, kind, r) {
     }
   })
 }
-// 对手藏身的草丛（按地形换成雪堆、岩石、道馆的幕布箱）。
+// Cover the opponent hides behind: bush, snow, rocks, or a curtain box in gyms.
 function bush(unit, kind, r) {
   const tones = { grass: ramp('#5aa84a'), snow: ramp('#cfe1ea'), sand: ramp('#b08a5c'), cave: ramp('#7c6aa6'), indoor: ramp('#b5524a') }[kind] || r
   const el = canvas(46, 26, unit, 'biBush'), g = el.getContext('2d')
@@ -148,7 +150,7 @@ function bush(unit, kind, r) {
     if (x * x + y * y > rr * rr || cy + y > 25) continue
     const lit = (-x - y * 1.4) / rr
     g.fillStyle = tones[lit > .9 ? 5 : lit > .35 ? 4 : lit > -.4 ? 3 : 2]
-    if (noise((cx + x) * 7 + (cy + y) * 131) > .86) g.fillStyle = tones[lit > .35 ? 5 : 2] // 零星叶尖
+    if (noise((cx + x) * 7 + (cy + y) * 131) > .86) g.fillStyle = tones[lit > .35 ? 5 : 2] // stray leaf tips
     g.fillRect(cx + x, cy + y, 1, 1)
   }
   g.fillStyle = tones[1]; g.fillRect(3, 25, 40, 1)
@@ -167,26 +169,24 @@ const box = (className, parent) => {
   return el
 }
 
-/**
- * createIntro({ root, onReveal, reduced })
- *  root     #game：过场插在野外画布上面、战场和界面下面。
- *  onReveal 精灵球合好、可以露出战场时调一次（game.js 再跑一次 engine.update()）。
- *  reduced  () => 系统是否要求减少动画：不放开合和小跑，只留一张静止的风景。
- *  since    (哪一步) => 另一个座位这一步已经放了多少毫秒（两座位拼成一幅时用，后到的跟上先到的，中缝才对得齐）。
- */
+/* createIntro({ root, onReveal, reduced, since })
+     root      #game; the intro sits above the field canvas, below the arena and the interface
+     onReveal  called once the ball has closed and the arena may show
+     reduced   () => whether the system asks for reduced motion: a still scene, no ball or jog
+     since     (step) => ms since the other seat started that step, so a shared picture lines up */
 export function createIntro({ root, onReveal, reduced = () => false, since = () => 0 }) {
   let el = null, id = '', phase = 'idle', began = 0, endAt = 0, opts = null, timers = [], loops = [], prints = [], parts = {}, built = ''
   const later = (ms, fn) => timers.push(setTimeout(fn, ms))
   const clear = () => { timers.forEach(clearTimeout); timers = [] }
   const run = (node, frames, options) => (reduced() ? null : node.animate(frames, options))
-  // 循环动画按墙上时钟对齐：两个座位拼成一幅时，接缝两边的风景和脚步对得上。
+  // Loops follow the wall clock, so scenery and steps meet at the seam between two seats.
   const loop = (node, frames, duration) => {
     const a = run(node, frames, { duration, iterations: Infinity })
     if (a) { a.currentTime = Date.now() % duration; loops.push(a) }
     return a
   }
 
-  // side：'left' | 'right' 时风景有两个座位宽，本座位只露自己那一半。
+  // With side 'left' or 'right' the scene is two seats wide and this seat shows its half.
   function build(w, h) {
     loops.forEach(a => a.cancel()); loops = []
     parts.scene?.remove(); parts.foe = null
@@ -198,7 +198,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     const land = ramp(indoor ? '#a9774f' : look.land || '#9cc76e')
     const far = ramp(kind === 'cave' ? '#5a5275' : indoor ? '#7d6880' : night ? '#3f6272' : '#86bfa0')
     const scene = parts.scene = box('biScene')
-    parts.stage.prepend(scene) // 文字和脚印在上面
+    parts.stage.prepend(scene) // text and footprints stay on top
     scene.style.width = W + 'px'
     if (side === 'right') scene.style.left = -w + 'px'
     scene.append(sky(uw, horizon + 2, kind === 'cave' ? 'cave' : indoor ? 'indoor' : night ? 'night' : 'day', unit))
@@ -218,7 +218,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     floor.style.top = horizon * unit + 'px'
     scroll(floor, 96, 1.5)
 
-    const line = (horizon + 14) * unit // 伙伴踩的那条线
+    const line = (horizon + 14) * unit // the line the partners walk on
     const place = (node, x, bottom) => { node.style.left = Math.round(x) + 'px'; node.style.bottom = Math.round(h - bottom) + 'px' }
     team.forEach((mon, i) => {
       if (!mon.sheet) return
@@ -240,10 +240,11 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       m.wrap.style.zIndex = 2
       scene.append(m.wrap)
       loop(m.strip, heldFrames(m.n, m.w), m.n * 160)
-      // 先蹲在草丛后面，探头看一眼，再缩回去。脚下那条线以下的部分裁掉，不会从草丛底下漏出来。
+      // It crouches behind the cover, peeks and ducks again. Everything below the ground line is
+      // clipped so it never shows under the cover.
       m.wrap.classList.add('biFoe')
-      m.wrap.style.clipPath = 'inset(-300% -50% ' + 4 * unit + 'px)' // 草丛摇晃时底边会翘起一点，多裁几格
-      const y = up => 'translateY(' + Math.round(m.tall - up) + 'px)' // 头顶离地多高
+      m.wrap.style.clipPath = 'inset(-300% -50% ' + 4 * unit + 'px)' // shaking lifts the bottom edge a little, so clip a few pixels more
+      const y = up => 'translateY(' + Math.round(m.tall - up) + 'px)' // height of the head above ground
       const low = y(bh * .7), peek = y(bh * .8 + m.tall * .38)
       m.leap = [{ transform: low }, { transform: y(bh + m.tall * 1.15), offset: .6, easing: 'ease-in' }, { transform: y(bh * .75 + m.tall) }]
       if (reduced()) m.hop.style.transform = peek
@@ -253,7 +254,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     loop(wrap, [{ transform: 'rotate(0)' }, { transform: 'rotate(-3deg)', offset: .25 }, { transform: 'rotate(3deg)', offset: .75 }, { transform: 'rotate(0)' }], 850)
     wrap.append(hide)
   }
-  // 一张走路 / 待机长条放进只露一格的小窗。
+  // A walk or idle strip inside a window one frame wide.
   function sprite(sheet, unit, h, share) {
     const s = Math.max(1, Math.round(Math.min(unit * 2, h * share / sheet.tall) * 2) / 2)
     const wrap = box('biMon'), hop = box('biHop', wrap), view = box('biView', hop), copy = document.createElement('canvas')
@@ -266,9 +267,9 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     view.append(copy)
     return { wrap, hop, strip: copy, w, n: sheet.n, tall: sheet.tall * s }
   }
-  // 精灵球两半：shut 从画面外合到中线，open 反过来。
+  // The two halves of the ball: shut closes from outside to the middle, open reverses it.
   const HALF = { top: 'translateY(-104%)', bottom: 'translateY(104%)' }
-  let skip = 0 // 这一步要跟上另一个座位多少毫秒
+  let skip = 0 // ms to catch up with the other seat
   const follow = step => { skip = opts.side && !reduced() ? Math.max(0, Math.min(500, since(id + step))) : 0 }
   function halves(shut, delay, duration, easing) {
     const list = []
@@ -278,7 +279,7 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
     }
     const dot = [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }]
     list.push(run(parts.dot, shut ? dot : dot.reverse(), { duration: duration * .7, delay: shut ? delay + duration * .5 : delay, easing: shut ? 'cubic-bezier(.3,1.7,.5,1)' : 'ease-in', fill: 'forwards' }))
-    // 拼成一幅时按绝对时刻开始：默认是「下一次出画面才开始」，两边先后调用、同一帧开始，反而差出一截。
+    // A shared picture needs absolute start times: "next frame" by default differs between seats.
     if (opts.side) for (const a of list) if (a) a.startTime = performance.now() - skip
     return list.filter(Boolean)
   }
@@ -286,12 +287,11 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
 
   const api = {
     get id() { return id },
-    // 过场还盖着（还不该露出战场）。
+    // The intro still covers the arena.
     get busy() { return phase === 'closing' || phase === 'running' || phase === 'ending' },
-    /**
-     * start({ id, width, height, shot, look, indoor, night, team, foe, side, line, expected })
-     *  shot  开场那一刻的野外画面（canvas，可无）；team / foe 是 { sheet }，sheet 来自 art.walkStrip，可为 null。
-     */
+    /* start({ id, width, height, shot, look, indoor, night, team, foe, side, line, expected })
+         shot       canvas with the field as the fight began, optional
+         team, foe  { sheet } from art.walkStrip; sheet may be null */
     start(o) {
       api.stop()
       opts = o; id = o.id; began = performance.now()
@@ -324,7 +324,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       follow(':close')
       began -= skip
       halves(true, 0, close, 'cubic-bezier(.5,0,.8,.4)')
-      // 合上的一瞬间把野外截图换成风景，再打开。整段一次排好，之后主线程被战场占住也照样放完。
+      // At the moment it closes, the field shot is swapped for the scenery. All scheduled at once,
+      // so it finishes even while the arena blocks the main thread.
       if (o.shot) run(o.shot, [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: Math.max(0, close - skip), fill: 'forwards' })
       opening = halves(false, close + hold, open, 'cubic-bezier(.3,.7,.3,1)')
       prints.forEach((p, k) => {
@@ -334,21 +335,21 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       })
       later(Math.max(0, close + hold - skip), () => { if (phase === 'closing') phase = 'running' })
     },
-    // 换一句话（等好友、马上开始）。
+    // Replace the line (waiting for a friend, starting soon).
     say(text) { if (el && parts.line.textContent !== text) parts.line.textContent = text },
-    // 画面大小变了（合屏切到分屏、转屏）：按新大小重铺风景。
-    // 差一两个像素（半屏取整）不重铺。
+    // The view was resized (split view, rotation): lay the scenery out again. One or two pixels,
+    // from rounding half a screen, do not count.
     resize(w, h) {
       const [bw, bh] = built.split('x').map(Number)
       if (el && phase !== 'done' && (Math.abs(w - bw) > 2 || Math.abs(h - bh) > 2)) build(w, h)
     },
-    // 伙伴的图晚到了：补上再铺一次。
+    // A sprite sheet arrived late: add it and lay out again.
     cast(team, foe) { if (el && phase !== 'done') { Object.assign(opts, { team, foe }); build(...built.split('x').map(Number)) } },
-    /**
-     * 战场好了就每次都问：返回 true 才露出战场。第一次问时收尾（对手跳出来、精灵球合上），合好了调 onReveal。
-     * left：离开战还剩几秒。剩的时间放不完收尾和揭幕（主线程刚才卡住、消息到晚了）就不收尾，直接打开；
-     * 收尾已经在放时让它放完，只有定时器晚到或已经开战才提前结束。不能让人看着过场挨打。
-     */
+    /* Asked repeatedly once the arena is ready; true means the arena may show. The first call
+       starts the ending (opponent jumps out, ball closes) and onReveal follows. left is the time to
+       the start of the fight in seconds. If the ending no longer fits, open right away; an ending
+       under way is cut short only when timers ran late or the fight has begun, because nobody
+       should take hits behind the intro. */
     ready(left = Infinity) {
       if (phase === 'idle' || phase === 'done') return true
       if (phase === 'ending' ? left <= 0 || performance.now() >= endAt : left * 1000 < TIMES.hop + TIMES.shut + 30 + TIMES.reveal) {
@@ -360,13 +361,14 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       const finish = () => { phase = 'done'; onReveal() }
       const finishIn = ms => { endAt = performance.now() + ms; later(ms, finish) }
       if (reduced()) { phase = 'done'; api.open(); return true }
-      // 看时间不看 phase：主线程卡住时定时器会晚到，精灵球其实已经打开了。
+      // Use the time, not phase: a blocked main thread delays timers after the ball has really
+      // opened.
       const past = api.elapsed(), early = past < TIMES.close + TIMES.hold
       phase = 'ending'
       clear()
       follow(':end')
       if (early) {
-        // 战场早就好了：不放小跑，精灵球合上（第一段动画自己放完、停住）后直接打开。
+        // The arena was ready early: skip the jog and open as soon as the ball has closed.
         opening.forEach(a => a.cancel())
         finishIn(Math.max(0, TIMES.close - past) + 60)
         return false
@@ -374,7 +376,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       prints.forEach(p => { p.fill?.finish(); p.style.opacity = 1 })
       run(prints[PRINTS - 1], [{ opacity: .28, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(1)' }], { duration: TIMES.hop, fill: 'both' })
       if (parts.foe) {
-        // 落点写进样式、停掉探头循环：只靠 fill 停住时，WebKit 在跳完后会露出下面还在放的探头动画，对手会消失一下。
+        // Write the landing pose into the style and cancel the peek loop: with fill alone, WebKit
+        // shows the peek again after the jump and the opponent blinks.
         const { hop, leap, peek } = parts.foe
         hop.style.transform = leap.at(-1).transform
         peek?.cancel()
@@ -384,7 +387,8 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       finishIn(Math.max(0, TIMES.hop + TIMES.shut + 30 - skip))
       return false
     },
-    /** 露出战场：精灵球打开（button：圆钮跟着缩小，还是直接藏掉），战场（arena，可无）从中线向上下展开，放完把过场拿掉。 */
+    /* Reveal: the ball opens (button: the round button shrinks along, or just hides), the arena, if
+       any, unfolds from the middle, then the intro is removed. */
     open(arena, button = true) {
       if (!el || phase !== 'done') return
       const node = el, old = loops
@@ -396,15 +400,17 @@ export function createIntro({ root, onReveal, reduced = () => false, since = () 
       if (!button) parts.dot.style.visibility = 'hidden'
       parts.stage.remove()
       opts.shot?.remove()
-      // 两侧有虚化的野外垫着（game.js battleBackdrop）：精灵球一打开就露出来，不等过场拿掉再跳一下。
+      // A blurred field sits on both sides (battle_backdrop): show it as the ball opens, without a
+      // jump when the intro is removed.
       if (root.querySelector(':scope > #battleBackdrop')) node.style.background = 'none'
       halves(false, 0, TIMES.reveal, 'cubic-bezier(.3,.6,.3,1)')
-      // 放大的战场本来就裁掉了上下两条（style.css 的 data-battle），揭幕也停在那个裁剪上。
+      // An enlarged arena is already cropped top and bottom (data-battle in CSS), so stop at that
+      // crop.
       const open = arena && getComputedStyle(arena).clipPath
       arena?.animate([{ clipPath: 'inset(50% 0)' }, { clipPath: open && open !== 'none' ? open : 'inset(0)' }], { duration: TIMES.reveal, easing: 'cubic-bezier(.3,.6,.3,1)' })
       setTimeout(gone, TIMES.reveal + 40)
     },
-    // 从开始到现在多久（毫秒），用来记住载入用时。
+    // Milliseconds since the start, to remember the load time.
     elapsed: () => performance.now() - began,
     stop() {
       clear()

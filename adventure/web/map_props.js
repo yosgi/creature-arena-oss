@@ -1,6 +1,8 @@
-// 野外细节的像素画（坐标在 map_detail.py，摆放和动作在 map_detail.js）。纯函数，返回 RGBA 缓冲，node 里可以直接出图。
-// 和树、石头（flora.js）同一种画法：palette.js 的 6 级色阶、左上方来光、4×4 有序抖动、一像素深色描边、椭圆落影。
-// 坐标以落地点为原点，往上是负的；占两格以上的东西，原点在最左下那一格的中间。
+// Pixel art for field details (coordinates in map_detail.py, placement and motion in
+// map_detail.js). Pure functions returning RGBA buffers, usable in node. Same technique as
+// flora.js: six-step ramps, light from the upper left, 4x4 ordered dithering, a dark one-pixel
+// outline, an elliptic shadow. The origin is the ground point and up is negative; for objects wider
+// than two tiles it is the middle of the bottom left tile.
 import { ramp, parseHex } from './palette.js'
 import { bayer, hash3, rng } from './terrain.js'
 
@@ -21,9 +23,10 @@ export class Pix {
     if (!under) this.body[n] = 1
   }
   cut(x, y) { const n = (Math.round(y) + this.ay) * this.w + Math.round(x) + this.ax; if (n >= 0 && n < this.body.length) { this.data[n * 4 + 3] = 0; this.body[n] = 0 } }
-  // 平涂的方块；v 是色阶。
+  // Flat block; v is the ramp step.
   fill(x, y, w, h, hex, v = 3) { const c = K(hex)[v]; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c) }
-  // 圆柱：左亮右暗（柱子、桶、树干）。grain 是木纹密度。
+  // Cylinder, lit left and dark right (posts, barrels, trunks). grain is the density of the wood
+  // grain.
   post(x, y, w, h, hex, grain = .15) {
     const R = K(hex)
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -33,7 +36,7 @@ export class Pix {
       this.set(x + i, y + j, R[v])
     }
   }
-  // 横木板：上沿亮、下沿暗。
+  // Horizontal plank with a lit upper and a dark lower edge.
   plank(x, y, w, h, hex, v = 3) {
     const R = K(hex)
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -42,7 +45,7 @@ export class Pix {
       this.set(x + i, y + j, R[clamp(k, 0, 5)])
     }
   }
-  // 球：按法线算明暗。noise 是表面的粗糙感。
+  // Ball shaded by its normals. noise makes the surface rough.
   ball(cx, cy, rx, ry, hex, { noise = 0, lo = 1, flat = 0, half = false } = {}) {
     const R = K(hex)
     for (let y = -Math.ceil(ry); y <= (half ? 0 : ry); y++) for (let x = -Math.ceil(rx); x <= rx; x++) {
@@ -70,7 +73,7 @@ export class Pix {
       for (let i = 0; i + 1 < hit.length; i += 2) for (let x = Math.ceil(hit[i]); x <= hit[i + 1]; x++) this.set(x, y, R[clamp(f(x, y), 0, 5)])
     }
   }
-  // 一团团的叶子：大球挑出轮廓，小叶簇的明暗叠在上面，边缘咬出叶尖。
+  // Clumps of leaves: large balls give the outline, small tufts the relief and the jagged rim.
   leaves(blobs, hex, seed = 1, grain = .55) {
     const R = K(hex), box = [1e9, 1e9, -1e9, -1e9]
     for (const [x, y, r] of blobs) { box[0] = Math.min(box[0], x - r); box[1] = Math.min(box[1], y - r); box[2] = Math.max(box[2], x + r); box[3] = Math.max(box[3], y + r) }
@@ -88,7 +91,7 @@ export class Pix {
       this.set(x, y, R[clamp(Math.floor(l * 4.4 + 1.55 + (bayer(x & 1023, y & 1023) - .5) * .5), 1, 5)])
     }
   }
-  // 描边：身体外面一圈，取邻居的颜色压暗。
+  // Outline around the body, in a darkened neighbouring colour.
   edge(k = .38) {
     const add = []
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
@@ -113,7 +116,7 @@ export class Pix {
   }
 }
 
-// ---- 几样要反复用的 ----
+// ---- Shared pieces ----
 function trunkCurve(p, x0, dx, h, w) {
   for (let y = 0; y <= h; y++) {
     const k = y / h, x = x0 + dx * k * k, q = w * (1 - k * .35) + (y < 3 ? 2 - y * .7 : 0)
@@ -155,7 +158,7 @@ const HUTS = [RED, BLUE, GOLD], SHADE = [['#e4574a', CREAM], [BLUE, CREAM], ['#f
 const CHIMES = ['#f08ab8', '#f2b45c', '#9fe07a', '#6fd0ee', '#b99af5']
 const TULIP = ['#e8484a', '#f7c945', '#f08fb4', '#f6f0ea', '#9b6bd0']
 
-// 每种东西：[宽, 高, 原点x, 原点y, 画法]。v 是变体或进度。
+// Each kind: [width, height, origin x, origin y, paint]. v is a variant or a progress.
 const MAKE = {
   palm: [84, 88, 42, 80, (p, v) => { const dx = [9, -8, 5][v % 3], h = [46, 52, 40][v % 3]; trunkCurve(p, 0, dx, h, 6); palmTop(p, dx, -h, v); p.edge().shadow(3, 0, 17, 5) }],
   hut: [60, 82, 18, 76, (p, v) => {
@@ -187,7 +190,7 @@ const MAKE = {
     p.edge().shadow(12, 0, 25, 5)
   }],
   cooler: [28, 26, 14, 22, p => { p.fill(-9, -11, 18, 11, RED, 3); p.fill(-9, -11, 4, 11, RED, 4); p.fill(6, -11, 3, 11, RED, 2); p.fill(-10, -15, 20, 5, CREAM, 4); p.fill(-10, -11, 20, 1, CREAM, 2); p.fill(-3, -8, 6, 3, CREAM, 4); p.ball(12, -2, 3, 3, '#4faf8f'); p.edge().shadow(1, 0, 13, 4) }],
-  // 沙堡：v 是堆到第几层。
+  // Sandcastle; v is the number of layers built.
   castle: [60, 62, 30, 54, (p, v) => {
     const S = '#dcb06c'
     p.ball(0, -2, 20, 7, S, { noise: .4 })
@@ -219,7 +222,7 @@ const MAKE = {
     for (let x = 3; x <= 69; x++) { const k = (x - 36) / 33, sag = -22 + 13 * (1 - k * k); const deep = Math.abs(k) > .75 ? 1 : 7 * (1 - k * k) + 2; for (let j = 0; j < deep; j++) p.set(x, sag - j + 1, K(Math.floor(x / 5) % 2 ? RED : CREAM)[j < 2 ? 2 : j > deep - 2 ? 5 : 3]) }
     p.edge().shadow(1, 0, 13, 4).shadow(74, 0, 13, 4).shadow(36, 1, 26, 4)
   }],
-  // ---- 风车草原 ----
+  // ---- Windmill meadow ----
   oak: [228, 190, 102, 182, p => {
     for (let y = 0; y <= 74; y++) { const f = y < 12 ? (12 - y) * 1.1 : y > 52 ? (y - 52) * .55 : 0, a = -2 - f, b = 26 + f; for (let x = a; x <= b; x++) { const u = (x - a) / (b - a); this_set(p, x, -y, K(DARK), (u < .25 ? 4.3 : u < .6 ? 3.2 : 1.9) - (hash3(Math.round(x), y >> 2, 4) < .28 ? 1 : 0)) } }
     p.line(4, -56, -62, -76, DARK, 2, 5); p.line(20, -56, 74, -78, DARK, 1, 5); p.ball(12, -30, 4, 5, DARK, { flat: 1, lo: 0 })
@@ -240,14 +243,14 @@ const MAKE = {
     p.poly([[-24, 0], [-18, -30], [44, -30], [50, 0]], CREAM, (x, y) => 4); for (let y = -30; y < 0; y++) for (let x = -24; x < 50; x++) { const k = (y + 30) / 30, u = (x - 13) / (31 + 6 * k); if (Math.abs(u) > 1) continue; const a = Math.floor((u + 1) * 5) % 2, b = Math.floor((y + 30) / 5) % 2; if (a || b) p.set(x, y, K(RED)[a && b ? 3 : 5]) }
     p.fill(6, -24, 14, 9, TAN, 3); p.fill(6, -24, 14, 2, TAN, 5); p.fill(5, -26, 16, 2, TAN, 4); p.line(8, -26, 13, -32, TAN, 2); p.line(13, -32, 18, -26, TAN, 2); p.ball(27, -12, 3, 3, RED); p.fill(-6, -13, 8, 4, '#f7e2a8', 4); p.fill(-6, -11, 8, 1, LEAF, 3); p.edge(.55)
   }],
-  // 风车转叶：v = 颜色*4 + 第几帧。
+  // Pinwheel: v = colour * 4 + frame.
   pinwheel: [26, 40, 13, 36, (p, v) => {
     const c = [RED, BLUE, GOLD, '#4faf8f'][v >> 2], a = (v % 4) * Math.PI / 8
     p.post(-1, -22, 2, 22, CREAM, 0)
     for (let n = 0; n < 4; n++) { const b = a + n * Math.PI / 2, q = (r, o) => [Math.cos(b + o) * r, -24 + Math.sin(b + o) * r]; p.poly([[0, -24], q(10, 0), q(8, .75)], n % 2 ? CREAM : c, n < 2 ? 4 : 3) }
     p.ball(0, -24, 1.6, 1.6, GOLD); p.edge().shadow(1, 0, 5, 2)
   }],
-  // ---- 果园坡 ----
+  // ---- Orchard slope ----
   ladder: [36, 62, 18, 56, p => { p.line(-8, 0, -4, -50, WOOD, 4, 2); p.line(9, 0, 5, -50, WOOD, 2, 2); for (let i = 0; i < 7; i++) p.plank(-7 + i * .5, -5 - i * 7, 15 - i, 2, WOOD, 4); p.edge().shadow(1, 0, 11, 3) }],
   basket: [30, 28, 15, 23, p => { p.ball(0, -6, 10, 7, TAN, { noise: .5 }); for (let i = -9; i < 9; i += 3) p.line(i, -8, i + 1, -1, TAN, 1); apples(p, 0, -11, 7, 5); p.plank(-10, -9, 20, 2, TAN, 4); p.edge().shadow(1, 0, 12, 4) }],
   stall: [92, 78, 22, 70, p => {
@@ -263,12 +266,12 @@ const MAKE = {
   }],
   pumpkin: [36, 32, 18, 26, (p, v) => { const r = [12, 10, 8][v % 3]; for (const [d, w] of [[-r * .55, .6], [r * .55, .6], [0, .62]]) p.ball(d, -r * .7, r * w, r * .8, '#e58a2e'); p.line(-r * .32, -r * 1.3, -r * .36, -2, '#e58a2e', 1); p.line(r * .32, -r * 1.3, r * .36, -2, '#e58a2e', 1); p.fill(-1, -r * 1.75, 3, 5, LEAF, 2); p.line(3, -r * 1.5, r, -r * 1.2, LEAF, 3, 2); p.edge().shadow(1, 0, r + 3, 4) }],
   tub: [72, 44, 24, 36, p => { p.post(-16, -18, 56, 18, WOOD, .1); for (let i = 0; i < 9; i++) p.line(-15 + i * 6.6, -16, -14 + i * 6.4, -1, WOOD, 1); p.fill(-16, -14, 56, 2, IRON, 3); p.fill(-15, -5, 54, 2, IRON, 2); p.ball(12, -19, 28, 8, WOOD, { flat: .5 }); p.ball(12, -18, 25, 6, '#a8324a', { flat: .5 }); for (let i = 0; i < 7; i++) p.ball(-6 + i * 6, -18 + (i % 3) * 2 - 2, 2, 2, RED); p.edge().shadow(12, 1, 32, 6) }],
-  // 踩果子的人站在桶里：桶的前半圈盖在腿前面。
+  // The front of the tub, covering the legs of whoever treads the fruit.
   tubfront: [72, 44, 24, 36, p => { p.post(-16, -14, 56, 14, WOOD, .1); for (let x = -16; x < 40; x++) { const e = 1 - ((x - 12) / 28) ** 2; const y = -14 + Math.round(4 * Math.sqrt(Math.max(0, e))) - 3; for (let j = -16; j < y; j++) p.cut(x, j) } for (let i = 0; i < 9; i++) p.line(-15 + i * 6.6, -10, -14 + i * 6.4, -1, WOOD, 1); p.fill(-15, -5, 54, 2, IRON, 2); p.edge() }],
   barrels: [66, 54, 20, 48, p => { const b = (x, y) => { for (let j = 0; j < 20; j++) { const w = 9 + Math.sin(j / 19 * Math.PI) * 2; p.post(x - w, y - j, Math.round(w * 2), 1, WOOD, .1) } p.fill(x - 10, y - 5, 20, 2, IRON, 3); p.fill(x - 10, y - 15, 20, 2, IRON, 3); p.ball(x, y - 19, 9, 3, WOOD, { flat: .8 }) }; b(0, 0); b(24, 0); b(12, -20); p.fill(8, -31, 8, 5, CREAM, 4); p.ball(12, -29, 1.6, 1.6, RED); p.edge().shadow(12, 1, 27, 5) }],
   cart: [78, 50, 24, 42, p => { p.plank(-14, -20, 50, 11, WOOD); p.fill(-14, -15, 50, 1, WOOD, 1); apples(p, 4, -22, 8, 7, 2); apples(p, 24, -22, 6, 7, 3); p.line(36, -13, 50, -22, WOOD, 3, 3); for (const x of [0, 24]) { p.ball(x, -7, 8, 8, DARK, { flat: .6 }); p.ball(x, -7, 5, 5, TAN, { flat: .8 }); p.line(x - 6, -7, x + 6, -7, DARK, 1, 2); p.line(x, -13, x, -1, DARK, 1, 2); p.ball(x, -7, 2, 2, IRON) } p.edge().shadow(12, 1, 32, 5) }],
   hive: [32, 42, 16, 37, (p, v) => { const c = [CREAM, '#a8cfe0', '#f2d489'][v % 3]; p.post(-8, -5, 3, 5, WOOD); p.post(6, -5, 3, 5, WOOD); for (let i = 0; i < 3; i++) { p.fill(-9, -13 - i * 8, 18, 8, c, 3); p.fill(-9, -13 - i * 8, 5, 8, c, 4); p.fill(6, -13 - i * 8, 3, 8, c, 2); p.fill(-9, -6 - i * 8, 18, 1, c, 1) } p.plank(-11, -32, 22, 3, WOOD, 4); p.fill(-5, -7, 10, 2, DARK, 0); p.edge().shadow(1, 0, 12, 4) }],
-  // ---- 岩岸 ----
+  // ---- Rocky shore ----
   arch: [212, 152, 32, 142, p => {
     for (let y = -124; y <= 3; y++) for (let x = -16; x <= 160; x++) {
       const w = (hash3(x >> 3, y >> 3, 9) - .5) * 5, u = (x - 72 + w) / 88, k = (y - 2) / 124, inside = ((x - 72 + w) / (44 + (y + 40) * -.04)) ** 2 + (Math.min(0, y + 6) / 84) ** 2 < 1
@@ -278,7 +281,7 @@ const MAKE = {
     }
     p.leaves([[40, -121, 9], [54, -124, 11], [70, -124, 9], [104, -119, 8]], LEAF, 5); p.edge().shadow(10, 1, 34, 8).shadow(134, 1, 34, 8)
   }],
-  // 石堆：v 是叠了几块。
+  // Cairn; v is the number of stones.
   cairn: [48, 62, 24, 56, (p, v) => { let y = 0; [[17, 8], [13, 7], [11, 6], [9, 5], [7, 5], [4, 4]].slice(0, Math.max(1, v)).forEach(([rx, ry], n) => { rock(p, [0, 1, -2, 1, 0, 0][n], y - ry * .5, rx, ry, n === 5 ? '#efe9dc' : ['#8f8a86', '#a69a88', '#7f858c'][n % 3], n + 3); y -= Math.round(ry * 1.35) }); if (v < 1) { rock(p, 14, 0, 5, 4, GREY, 9); rock(p, -15, 1, 4, 3, GREY, 7) } p.edge().shadow(1, 1, 20, 5) }],
   nets: [84, 58, 20, 50, p => { for (const x of [-12, 24, 60]) p.post(x - 1, -40, 3, 40, BLEACH); p.plank(-14, -41, 78, 3, BLEACH); const sag = x => -36 + 24 * (1 - (((x + 12) % 36 + 36) % 36 - 18) ** 2 / 500); for (let x = -10; x < 60; x++) for (let y = -38; y < sag(x) + 6; y++) if ((x + y) % 6 === 0 || ((x - y) % 6 + 6) % 6 === 0) p.set(x, y, K('#d8c79a')[y < -30 ? 4 : 2]); for (const x of [-4, 14, 34, 52]) p.ball(x, sag(x) + 6, 2.6, 2.6, x % 4 ? RED : GOLD); p.edge(.5).shadow(24, 1, 42, 4) }],
   boat: [92, 46, 22, 38, p => { for (let y = -24; y <= 0; y++) for (let x = -20; x <= 68; x++) { const u = (x - 24) / 44, top = -24 * Math.sqrt(Math.max(0, 1 - u ** 4)) + Math.abs(u) * 3; if (y < top || Math.abs(u) > 1) continue; const row = Math.floor((y - top) / 6); this_set(p, x, y, K(row === 3 ? CREAM : '#4b8a9a'), 4.2 - row * .75 - u * .6 - ((y - top) % 6 < 1 ? 1.2 : 0) + (hash3(x >> 2, y, 2) - .5)) } p.plank(-6, -26, 60, 3, WOOD); p.line(-2, 1, 52, -3, WOOD, 4, 2); p.edge().shadow(24, 1, 47, 6) }],
@@ -287,12 +290,12 @@ const MAKE = {
   windpine: [92, 84, 30, 78, (p, v) => { for (let y = 0; y <= 46; y++) { const x = 26 * (y / 46) ** 1.7, q = 5 * (1 - y / 80); for (let i = -q; i <= q; i++) p.set(x + i, -y, K(DARK)[clamp((i < -1 ? 4 : i < 2 ? 3 : 2) - (hash3(i + 9, y >> 1, 2) < .3 ? 1 : 0), 1, 5)]) } p.line(12, -30, 0, -40, DARK, 2, 3); for (const [x, y, r] of [[34, -56, 13], [48, -50, 11], [22, -50, 9], [-2, -43, 8], [8, -46, 7], [44, -37, 8]].slice(0, v ? 6 : 5)) p.leaves([[x - r * .7, y, r * .62], [x, y - 2, r * .7], [x + r * .8, y + 1, r * .55]], '#4d7f5a', x + 60); p.edge().shadow(10, 1, 24, 5) }],
   sealrock: [120, 44, 60, 34, p => { rock(p, -16, -4, 32, 12, '#7d7a80', 5); rock(p, 26, -1, 24, 9, '#7d7a80', 8); p.edge(); for (let x = -56; x < 58; x++) if (hash3(x >> 2, 4, 4) < .7) p.set(x, 7 + Math.sin(x * .2) * 2, [230, 250, 252], 190, true) }],
   blowhole: [80, 44, 40, 34, p => { rock(p, -12, -4, 20, 13, '#7d7a80', 6); rock(p, 14, -3, 18, 11, '#7d7a80', 2); p.ball(0, -8, 6, 3, '#2b3540', { flat: 1, lo: 0 }); p.edge(); for (let x = -38; x < 38; x++) if (hash3(x >> 2, 7, 4) < .7) p.set(x, 7 + Math.sin(x * .24) * 2, [230, 250, 252], 190, true) }],
-  // ---- 枫树林 ----
+  // ---- Maple wood ----
   bigmaple: [236, 224, 106, 214, p => {
     for (let y = 0; y <= 88; y++) { const f = y < 12 ? (12 - y) * 1.2 : 0, a = -6 - f, b = 30 + f; for (let x = a; x <= b; x++) { const u = (x - a) / (b - a); this_set(p, x, -8 - y, K('#7a5a48'), (u < .25 ? 4.4 : u < .6 ? 3.2 : 1.8) - (hash3(Math.round(x), y >> 2, 4) < .28 ? 1 : 0)) } }
     p.line(4, -66, -56, -100, '#7a5a48', 2, 6); p.line(20, -66, 80, -102, '#7a5a48', 1, 6)
     p.leaves([[12, -152, 48], [-38, -132, 38], [62, -134, 38], [-66, -110, 24], [90, -112, 24], [-10, -178, 30], [38, -176, 28], [12, -118, 30]], MAPLE, 17)
-    // 绕着树根的一圈木凳
+    // a round bench about the roots
     for (let x = -26; x <= 50; x++) { const k = (x - 12) / 38, y = -13 + Math.round(9 * Math.sqrt(Math.max(0, 1 - k * k))); for (let j = 0; j < 5; j++) p.set(x, y + j - 2, K(WOOD)[j < 1 ? 5 : j < 3 ? 4 : 2]); if (x % 13 === 0) p.fill(x, y + 3, 3, 5, WOOD, 2) }
     p.edge().shadow(14, 2, 70, 14)
   }],
@@ -301,7 +304,8 @@ const MAKE = {
   chopping: [44, 48, 20, 42, p => { p.post(-9, -11, 18, 11, DARK, .3); p.ball(0, -11, 9, 4, TAN, { flat: .7 }); p.ball(0, -11, 4, 2, TAN, { flat: 1, lo: 2 }); p.line(1, -13, 13, -32, WOOD, 4, 2); p.poly([[-4, -12], [4, -19], [8, -14], [2, -9]], IRON, (x, y) => x < 1 ? 5 : 3); p.poly([[11, 0], [20, -6], [21, -2], [13, 3]], TAN, 4); p.edge().shadow(1, 0, 14, 4) }],
   campfire: [44, 34, 22, 26, p => { for (let a = 0; a < 6.28; a += .7) rock(p, Math.round(Math.cos(a) * 13), Math.round(-4 + Math.sin(a) * 6), 4, 4, STONE, Math.round(a * 4)); p.ball(0, -4, 9, 4, '#3a3036', { flat: 1, lo: 0 }); p.line(-7, -3, 6, -8, DARK, 2, 3); p.line(7, -3, -6, -8, DARK, 3, 3); p.ball(-4, 0, 4, 2.4, '#9a4a5a'); p.ball(5, 1, 4, 2.4, '#9a4a5a'); p.edge() }],
   logseat: [30, 24, 15, 19, p => { p.post(-9, -8, 18, 8, DARK, .3); p.ball(0, -8, 9, 4, TAN, { flat: .7 }); p.ball(0, -8, 4, 2, TAN, { flat: 1, lo: 2 }); p.edge().shadow(1, 0, 11, 3) }],
-  // 茶亭：地板、柱子和小桌；亭顶单独一张（pavilionroof），人走进去会变淡。
+  // Tea pavilion: floor, posts, table. The roof is separate (pavilionroof) and fades when someone
+  // enters.
   pavilion: [140, 100, 22, 86, p => {
     p.poly([[-10, 2], [-6, -78], [102, -78], [106, 2]], '#b98d62', (x, y) => ((y + 90) % 8 === 0 ? 1 : (y + 90) % 8 === 1 ? 4 : 3) - (hash3(x >> 4, (y + 90) >> 3, 3) < .25 ? 1 : 0)); p.edge(.5)
     p.fill(-10, 3, 117, 4, '#8a6242', 2)
@@ -313,9 +317,10 @@ const MAKE = {
     p.ball(48, -117, 4, 4, GOLD); p.edge(); for (const x of [-20, 116]) { p.line(x, -50, x, -45, GOLD, 3) ; p.ball(x, -43, 2.5, 3, GOLD) } p.edge()
   }],
   lantern: [32, 50, 16, 44, p => { p.fill(-7, -4, 14, 4, GREY, 2); p.post(-3, -18, 6, 14, GREY, .3); p.fill(-8, -21, 16, 3, GREY, 4); p.fill(-6, -30, 12, 9, GREY, 2); p.fill(-4, -29, 8, 7, '#5a4a3a', 1); p.poly([[-12, -30], [-5, -37], [5, -37], [12, -30]], GREY, x => x < 0 ? 4 : 2); p.ball(0, -39, 2.4, 2.4, GREY); p.fill(-8, -31, 5, 1, LEAF, 4); p.edge().shadow(1, 0, 10, 3) }],
-  // ---- 常青林 ----
-  // 倒下的大树：里面（biglogin，垫在人脚下）和外壳（biglog，人进去时变淡）。原点在左下角那一格。
-  // 里面也是圆的：两头各一圈年轮，中间是磨平的树心，上沿一道弧形的内壁。
+  // ---- Evergreen wood ----
+  // The fallen tree: its inside (biglogin) under people's feet and its shell (biglog), which fades
+  // when someone enters. Origin at the bottom left tile. The inside is round as well: rings at both
+  // ends, worn heartwood in the middle, a curved inner wall along the top.
   biglogin: [228, 128, 28, 116, p => {
     for (let y = -88; y <= 3; y++) {
       const w = (y + 42) / 46, bulge = Math.sqrt(Math.max(0, 1 - w * w)), a = Math.round(-10 - 12 * bulge), b = Math.round(180 + 10 * bulge)
@@ -336,7 +341,7 @@ const MAKE = {
       const groove = hash3(x >> 4, Math.floor((y + Math.sin(x * .05) * 3) / 4), 6), moss = y < -72 + Math.sin(x * .09) * 7 + hash3(x >> 2, 3, 3) * 9
       this_set(p, x, y, K(moss ? '#6d9c4a' : '#84593c'), 3.4 - w * 1.9 - (x > 168 ? (x - 168) * .07 : 0) + (groove - .5) * 1.8 + (hash3(x >> 1, y >> 1, 9) - .5) * .7)
     }
-    // 两头的洞口：左边看得见年轮和黑黑的里面。
+    // The openings: on the left you see the rings and the dark inside.
     for (let y = -98; y <= 3; y++) for (let x = -24; x <= 4; x++) { const e = ((x + 10) / 13) ** 2 + ((y + 48) / 50) ** 2; if (e > 1) continue; const c = e > .78 ? K(TAN)[Math.floor(e * 30) % 2 ? 4 : 3] : K('#3a2a2c')[e > .5 ? 2 : 1]; p.set(x, y, c) }
     p.line(60, -92, 52, -112, '#84593c', 3, 6); p.line(118, -94, 130, -108, '#84593c', 2, 5); p.leaves([[132, -110, 7], [138, -106, 5]], LEAF, 3)
     for (const [x, y] of [[34, -88], [44, -84], [148, -86]]) { p.fill(x - 1, y - 2, 3, 5, CREAM, 4); p.ball(x, y - 4, 5, 3, RED) }
@@ -352,15 +357,15 @@ const MAKE = {
     p.plank(-34, -64, 92, 6, WOOD, 4); p.line(-26, -58, 0, -36, WOOD, 2, 3); p.line(50, -58, 24, -36, WOOD, 1, 3); p.edge()
     p.line(-3, 2, -3, -62, WOOD, 4, 2); p.line(13, 2, 13, -62, WOOD, 3, 2); for (let i = 0; i < 9; i++) p.plank(-2, -5 - i * 7, 15, 2, WOOD, 4); p.edge().shadow(14, 1, 42, 9)
   }],
-  // 人坐在树屋平台上，前面的栏杆盖在腿前。
+  // The railing in front of someone sitting on the tree house platform.
   treerail: [104, 34, 40, 88, p => { p.plank(-34, -76, 92, 3, WOOD, 4); for (let i = 0; i < 12; i++) p.post(-33 + i * 8, -73, 2, 10, WOOD); p.edge() }],
-  // ---- 月见洞 ----
+  // ---- Moonview cave ----
   crystal: [44, 48, 22, 42, (p, v) => { const c = ['#a98ae6', '#7fc4ec', '#e59ad8'][v % 3]; crystalAt(p, -7, 0, 4, 18, -5, c); crystalAt(p, 8, 0, 4, 15, 5, c); crystalAt(p, 0, 1, 5, 29, 0, c); p.edge(.5).shadow(1, 1, 15, 4) }],
   bigcrystal: [96, 100, 34, 92, (p, v) => { const c = ['#8f8bee', '#74bdf0'][v % 2]; rock(p, 12, -2, 32, 10, '#655c80', 5); crystalAt(p, -6, -4, 7, 40, -12, c); crystalAt(p, 34, -4, 7, 34, 13, c); crystalAt(p, 2, -2, 8, 58, -3, c); crystalAt(p, 19, -1, 10, 78, 4, c); crystalAt(p, 8, 0, 5, 24, -3, '#e59ad8'); p.edge(.5).shadow(13, 2, 38, 8) }],
   chime: [34, 56, 17, 50, (p, v) => { rock(p, 0, -2, 10, 6, '#655c80', v + 2); crystalAt(p, 0, -4, 5, 22 + v * 3, 0, CHIMES[v % 5]); p.edge(.5).shadow(1, 1, 11, 3) }],
   minecart: [78, 54, 24, 46, p => { p.poly([[-14, -26], [38, -26], [33, -7], [-9, -7]], IRON, (x, y) => (x < 0 ? 4 : x > 26 ? 2 : 3) - (y === -16 ? 1 : 0)); p.plank(-16, -28, 56, 3, IRON, 4); for (const x of [-8, 10, 28]) p.ball(x, -20, 1.2, 1.2, IRON, { lo: 4 }); rock(p, 0, -28, 9, 7, '#655c80', 3); rock(p, 25, -28, 9, 6, '#655c80', 5); crystalAt(p, 11, -28, 4, 14, 3, '#7fc4ec'); crystalAt(p, 19, -28, 3, 9, 2, '#e59ad8'); for (const x of [0, 24]) { p.ball(x, -5, 5.5, 5.5, '#4a4650'); p.ball(x, -5, 2, 2, IRON) } p.edge().shadow(12, 1, 29, 5) }],
   stalagmite: [40, 56, 20, 50, (p, v) => { for (const [x, w, h] of v ? [[-6, 6, 24], [7, 7, 36]] : [[0, 9, 42], [11, 5, 18]]) for (let j = 0; j <= h; j++) { const q = w * (1 - (j / h) ** .8) + .6; for (let i = -q; i <= q; i++) this_set(p, x + i, -j, K('#7b7196'), (i < -q * .3 ? 4 : i < q * .4 ? 3 : 1.8) - (j % 7 < 1 ? .8 : 0)) } p.edge().shadow(1, 0, 14, 4) }],
-  // ---- 烈焰马能跳过去的（steeds.py 的 LOW）：都只到膝盖高 ----
+  // ---- Knee-high things Rapidash can jump (LOW in steeds.py) ----
   lowrail: [84, 34, 18, 26, p => {
     for (const x of [-10, 13, 36, 55]) p.post(x, -15, 5, 16, WOOD, .3)
     p.plank(-12, -13, 73, 4, WOOD, 4); p.plank(-12, -7, 73, 3, WOOD, 3)
@@ -368,7 +373,8 @@ const MAKE = {
     for (const x of [-6, 20, 33, 52]) for (let k = -2; k <= 2; k++) p.line(x + k * 2, 1, x + k * 3, -4 - (k & 1) * 2, LEAF, 3 + (k & 1))
     p.edge().shadow(25, 1, 38, 4)
   }],
-  // 竖着的一格一段，前后遮挡才对；v=1 是最北头那一段，不再往上接。
+  // One piece per tile along a vertical fence, so depth sorting works. v=1 is the northernmost,
+  // with nothing above it.
   siderail: [22, 52, 11, 45, (p, v) => {
     if (!v) { p.fill(-1, -31, 4, 22, WOOD, 4); p.fill(2, -31, 1, 22, WOOD, 2); p.fill(-1, -9, 3, 4, WOOD, 2) }
     p.post(-2, -15, 6, 16, WOOD, .3); p.fill(-2, -15, 6, 2, WOOD, 5)
@@ -391,12 +397,12 @@ const MAKE = {
     for (const [x, y] of [[36, -14], [41, -13], [2, -14]]) { p.fill(x, y, 2, 3, CREAM, 4); p.ball(x + .5, y - 1, 3, 2, RED) }
     p.edge().shadow(24, 1, 38, 5)
   }],
-  // ---- 到处都有 ----
+  // ---- Everywhere ----
   bench: [66, 40, 18, 34, p => { p.plank(-11, -26, 46, 4, WOOD, 4); p.plank(-11, -20, 46, 4, WOOD, 3); p.post(-9, -26, 3, 16, IRON, 0); p.post(31, -26, 3, 16, IRON, 0); p.plank(-12, -13, 48, 6, WOOD, 4); p.fill(-9, -7, 3, 7, IRON, 2); p.fill(31, -7, 3, 7, IRON, 2); p.edge().shadow(12, 0, 27, 4) }],
   telescope: [52, 62, 26, 54, p => { for (let y = -3; y <= 4; y++) for (let x = -20; x <= 20; x++) if ((x / 20) ** 2 + (y / 5) ** 2 <= 1) p.set(x, y, K(WOOD)[(x + 40) % 6 ? 3 : 1]); p.line(0, -24, -11, 0, DARK, 3, 2); p.line(0, -24, 11, 0, DARK, 2, 2); p.line(0, -24, 0, 1, DARK, 3, 2); p.line(-13, -20, 14, -38, GOLD, 3, 6); p.line(-13, -22, 14, -40, GOLD, 5, 2); p.line(12, -36, 17, -40, GOLD, 4, 8); p.ball(0, -27, 3, 3, IRON); p.edge().shadow(1, 3, 22, 5) }],
 }
 export const KINDS = Object.keys(MAKE)
-// 画一件东西；没有的种类返回 null。
+// Paint one object; null for unknown kinds.
 export function propSprite(kind, v = 0) {
   const m = MAKE[kind]
   if (!m) return null
@@ -404,5 +410,5 @@ export function propSprite(kind, v = 0) {
   m[4](p, v)
   return p
 }
-// 这件东西按什么数来换样子（给缓存当键）。
+// What the look of an object depends on, for cache keys.
 export { CHIMES, TULIP, K as shades }

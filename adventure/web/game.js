@@ -12,12 +12,14 @@ import { createIntro, introLine, nextExpected } from './battle_intro.js'
 import { createWarmup } from './warmup.js'
 import { createAudio, chapterMusic, musicPlayer } from './audio.js'
 import { storyScene, fightSting, townSound, villageSound } from './story_music.js'
-// 构建号握手：服务端是新版、这页是旧代码时自己刷新（build.js、build_id.py）。
+// Build id handshake: a page with old code reloads itself when the server is newer (build.js,
+// build_id.py).
 import * as build from './build.js'
 import { albumMark } from './mounts.js'
-// 电视模式：?tv=1 强制开启，?tv=0 强制关闭；其次看设置里记住的「开 / 关」；
-// 都没有时在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
-// 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1 或设置里选「开」。
+// TV mode: ?tv=1 forces it on, ?tv=0 off; then the remembered setting; otherwise on with a
+// controller, a window >= 1600 px and a coarse or no pointer. Couch iframes follow the parent page,
+// since each is only half as wide. A computer connected to a TV often reports a fine pointer; use
+// ?tv=1 or the setting there.
 ;(function tvMode() {
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
@@ -32,19 +34,25 @@ import { albumMark } from './mounts.js'
   for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize', 'storage']) addEventListener(e, apply)
   if (window.parent !== window) setInterval(apply, 2000)
 })()
-// 同屏双人：couch.html 把两个本页放进同源 iframe，?couch=1 / ?couch=2 各占一个座位。
+// Couch play: couch.html embeds this page twice in same-origin iframes, ?couch=1 and ?couch=2 for
+// each seat.
 const couchSeat = Number(new URL(location.href).searchParams.get('couch')) || 0
 const couchHost = () => (couchSeat && window.parent !== window ? window.parent.couchHost : null)
 if (couchSeat) document.documentElement.dataset.couch = couchSeat
-// 同屏主机画面（couch.html 默认，?core=0 关）：主机一块画布画两人的野外，本页只管连线、界面和声音。
-// 主机在时（couchHost().core），落点圈、传送淡入、投球特效交给主机按本座位画；主机每帧交回镜头（couchApi.view）。
+// Couch host picture (default in couch.html, off with ?core=0): the host draws both players' fields
+// on one canvas, and this page keeps connection, interface and sound. While the host exists
+// (couchHost().core), tap markers, travel fades and throws are passed on for it to draw, and it
+// returns the camera every frame (couchApi.view).
 const coreHost = () => couchHost()?.core || null
 let hostedAt = 0, hosted = false, stateAt = 0
-// 本页这一帧会不会画野外（野外场景，没在对战，或对战画面还没盖上来）；主机只画这样的座位。
+// Whether this page shows the field in this frame (in the field, not in a battle or the battle not
+// covering it yet); the host draws only such seats.
 const fieldWorld = () => !!(state && ws && state.scene.kind === 'field' &&
   (!state.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active'))))
-// excluded：主机看到本页要画野外、却明说不画（两边房间不同）；worldSince：本页刚开始要画野外的时刻。
-// 刚进野外那一帧主机可能还没交镜头（iframe 的 rAF 先于主页面跑），先等它 250 ms，免得本页先画一帧、开始建地形块。
+// excluded: the host knows that this page wants the field but does not draw it (the two are in
+// different rooms). worldSince: when it started to want it. In the first frame the host may not
+// have given a camera yet (iframe rAF runs before the main page's), so wait up to 250 ms instead of
+// drawing one frame and building terrain here.
 let excluded = false, worldSince = 0, wasWorld = false
 if (couchSeat) world.forward((kind, ...args) => {
   const host = coreHost()
@@ -66,10 +74,12 @@ let partners,
   route,
   roomUrl = '',
   lanOrigin = '',
-  // 这页代码的构建号（info.json 的 build）；stale：发现自己是旧版以后不再处理任何游戏数据。
+  // Build id of this page's code (build in info.json). stale: after noticing that the code is old,
+  // no game data is handled any more.
   clientBuild = '',
   stale = false
-// mode：标题页选的模式（只有单人要改准备页）；refused：2P 上次被房间拒绝的原因。
+// mode: chosen on the title page (only solo changes the lobby); refused: why the room rejected 2P
+// last time.
 let mode = '', refused = ''
 let ws,
   code = '',
@@ -81,9 +91,9 @@ let ws,
   nickEdited = false,
   nickRoom = '',
   choice = []
-// 野外区域数：运行时下标小于它的是野外，其余是室内（regions.py 按表生成）。
+// Number of outdoor regions: lower runtime indices are outdoors, the others rooms (regions.py).
 let outdoorCount = 12
-// 每片野外的音乐属性（{family, variant}），由服务端的区域外观下发。
+// Music of each outdoor region ({family, variant}), from the looks sent by the server.
 let zoneLooks = [], zoneMusic = []
 let regionIds = []
 let enabled = false,
@@ -101,7 +111,7 @@ const safeGet = (k) => {
     return ''
   }
 }
-// 不带座位前缀：标题页要看 2P 座位有没有留过钥匙。
+// Without the seat prefix: the title page checks whether 2P's seat has a key.
 const rawGet = (k) => {
   try {
     return localStorage.getItem(k)
@@ -235,26 +245,31 @@ function wire(packet) {
     ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 
-// 音效和野外配乐都由 audio.js 用 Web Audio 实时合成。同屏 2P 只放音效，配乐交给 1P，免得两份叠在一起。
+// Effects and field music are synthesised by audio.js. In couch play 2P plays only effects and
+// leaves music to 1P.
 const audio = createAudio({ role: couchSeat === 2 ? 'secondary' : 'primary', stereo: !!couchSeat, prefix: storePrefix + 'summer.audio.' })
 if (new URL(location.href).searchParams.has('debug')) window.__audio = audio
 const playMusic = musicPlayer(audio)
-// 同屏主机模式（couch.html 默认）：声音由主机页一份放（couchHost().sound），本页不建 AudioContext，
-// 音效、配乐、开关、解锁都带上座位交过去；本页的 audio 只记音量设置。?core=0 时没有，本页自己放。
+// Couch host mode (default in couch.html): the host page plays all sound (couchHost().sound) and
+// this page creates no AudioContext. Effects, music, switches and unlocking are passed on with the
+// seat, and audio here only keeps the volume settings. Absent with ?core=0, where this page plays
+// by itself.
 const hostSound = () => couchHost()?.sound || null
 const soundRunning = () => (hostSound() ? hostSound().state() : audio.stats().state) === 'running'
 function unlockSound() {
   const h = hostSound()
   return (h ? h.unlock() : audio.unlock()).then(() => engine.mixAudio())
 }
-// beep('caught') 放命名音效；旧的 beep(频率, 时长, 延迟) 映射成音高不同的 ui 提示音。
+// beep('caught') plays a named effect; beep(frequency, duration, delay) becomes a ui blip of that
+// pitch.
 function beep(hz = 580, sec = 0.1, delay = 0, opts) {
   if (!enabled) return
   const o = typeof hz === 'string' ? { delay, ...(opts || {}) } : { delay, pitch: Math.round(12 * Math.log2(hz / 580)) }
   const cue = typeof hz === 'string' ? hz : 'ui', h = hostSound()
   return h ? h.play(couchSeat, cue, o, audio.getVolumes()) : audio.play(cue, o)
 }
-// 野外、室内、钓鱼、野战和野战结算用合成配乐；序章剧情和道馆仍放原来的 mp3。
+// Field, rooms, fishing, wild battles and their results use synthesised music; the prologue and
+// gyms use mp3 files.
 function fieldScene() {
   const k = state?.scene.kind
   if (!state || !['field', 'wildResult'].includes(k)) return null
@@ -262,17 +277,18 @@ function fieldScene() {
   const s = state.scene, region = state.players[me]?.region ?? 9
   const night = Math.abs((s.minutes ?? 720) / 60 - 12) > 5
   const sky = s.trip?.sky || '晴'
-  // 雪地里下的是雪，没有雨声；洞里和屋里听见的是闷在外面的雨和雷。
+  // In snow regions it snows silently; caves and rooms hear muffled rain and thunder from outside.
   const land = zoneLooks[region] || {}, snow = land.particles === 'snow'
   const rain = sky === '雷雨' ? snow ? false : 'storm' : !snow && !['晴', '薄雾'].includes(sky)
   const near = !!s.trip?.spots?.some(p => p.id === 'raikou')
   if (s.lines?.[me]) return { mode: 'fishing', region, night, rain }
-  // 第五章：基地出事后研究所一带换成极简配乐，峡谷下雷雨时加雷雨鼓（audio.chapterMusic）。
+  // Chapter 5: sparse music around the lab after the incident, storm drums in the canyon
+  // (audio.chapterMusic).
   const special = chapterMusic(zoneMusic[region], regionIds[region], s.trip?.chapter5, sky)
   const town = townSound(regionIds[region], state.players[me]?.pos)
   if (town?.music) return { mode: 'field', region, night: false, rain, muffled: true, ...town }
   if (region >= outdoorCount) return special ? { mode: 'field', region, night, rain, muffled: true, music: special } : { mode: 'indoor', region, rain }
-  // 赤岩谷的旧村子：自己的曲子和声床，没有雨声，也不分昼夜。
+  // The old village in Red Rock Valley has its own tune and beds, without rain or day and night.
   const village = villageSound(s.trip?.valley)
   if (village) return { mode: 'field', region, night: village.music ? false : night, rain: village.music ? false : rain, near, music: village.music || special, beds: village.music || !rain && !night ? village.beds : undefined }
   return { mode: 'field', region, night, rain, near, muffled: !!land.roof, music: special, fog: sky === '薄雾', voice: town?.voice }
@@ -283,7 +299,7 @@ function battleMusic() {
     ? (state.scene.trial ? 'battle_hard' : 'battle') : ''
 }
 function music() {
-  // 主机模式下 2P 不碰配乐（主机那一份放的是 1P 的）。
+  // In host mode 2P leaves the music alone, because the host plays 1P's.
   if (couchSeat === 2) {
     if (!hostSound()) playMusic({})
     return
@@ -293,12 +309,13 @@ function music() {
   const sharedBattle = couchSeat ? (tracks.includes('battle_hard') ? 'battle_hard' : tracks.find(Boolean)) : ''
   const current = sharedBattle || 'menu'
   if (!enabled) return apply({})
-  // 战斗引擎负责原有的战斗配乐。网页探索音乐在进入战斗后停止。
-  // 进首领 / 道馆 / 传说战的那一包放一声开场短音（同一场只放一次）。
+  // The battle engine plays battle music, so the web music stops on entering one. The packet that
+  // enters a boss, gym or legend battle plays its opening sting once.
   const sting = battleMusic() && fightSting(state)
   if (sting) beep(sting.cue, 0, 0, sting)
   if (!couchSeat && battleMusic()) return apply({ reset: true })
-  // 2P 在打、1P 在野外时放战斗曲，但剧情状态照记，免得 1P 接着开战时漏掉开场音。
+  // While 2P fights and 1P is in the field the battle music plays, but the story state is still
+  // recorded, so that 1P's own battle does not miss its sting.
   const story = storyScene(fieldScene(), state, me, regionIds), scene = sharedBattle ? null : story
   if (scene) return apply({ scene, rest: !!state.resting })
   const volumes = audio.getVolumes()
@@ -326,9 +343,9 @@ function setMusic(on, shared = false) {
   music()
   refreshPrefs()
 }
-// ---- 记住的设置 ----
-// 音乐开关、音量、一直跑、电视模式都写进 localStorage，同屏时按座位分开存（storePrefix）。
-// 电视模式是整块屏幕的事：单独打开时存 prologue.tv，同屏两座位共用父页面的 couch.prologue.tv。
+// ---- Remembered settings ----
+// Music, volumes and TV mode are in localStorage, separate per seat in couch play (storePrefix). TV
+// mode concerns the whole screen: prologue.tv alone, couch.prologue.tv shared by both seats.
 const tvKey = couchSeat ? 'couch.prologue.tv' : 'prologue.tv'
 const TV_LABEL = { auto: '自动', on: '开', off: '关' }
 function tvPref() {
@@ -339,8 +356,8 @@ function setTv(mode) {
   window.prologueTv?.()
   try { if (couchSeat) parent.prologueTv?.() } catch {}
 }
-// 跑步已去掉（玩家觉得多余、别扭）：界面上没有「跑」按钮和「一直跑」设置，Shift、左摇杆、摇杆推到底都不再加速。
-// 以前存档里开着「一直跑」的，进野外时关掉一次。服务端的 run 字段保留，老客户端照样能连。
+// There is no running. A save that still has it switched on is reset once on entering the field;
+// the server keeps the run field for older clients.
 let runSynced = false
 function toggleRun() {}
 function syncRun() {
@@ -408,7 +425,7 @@ function flashSave() {
   const el = $('saveFlash')
   if (!el) return
   el.hidden = false
-  // 贴在右上角按钮条的左边，不挡下面的互动按钮。
+  // To the left of the button row at the upper right, clear of the action buttons below.
   const nav = $('nav').getBoundingClientRect()
   if (nav.width) {
     el.style.right = Math.round(innerWidth - nav.left + 6) + 'px'
@@ -425,7 +442,8 @@ function toast(str) {
   const el = $('toast')
   el.textContent = str
   el.hidden = false
-  // 开着面板时，普通层会被对话框盖住，提示就白说了：临时放到顶层（popover），收起时撤掉。
+  // An open dialog covers normal layers, so the toast moves to the top layer (popover) while it
+  // shows.
   if (el.showPopover && document.querySelector('dialog[open]')) {
     el.popover = 'manual'
     el.showPopover()
@@ -509,7 +527,7 @@ function resumed() {
   url.searchParams.delete('resume')
   parent.history.replaceState(null, '', url)
 }
-// 整个同屏页换成单人页，用网址里的房间号继续。
+// Replaces the couch page with the solo page, which continues with the room code in the URL.
 function leaveCouch() {
   const id = code
   remember('wild.mode.' + id, 'solo')
@@ -578,7 +596,8 @@ function reset() {
   home()
 }
 $('leave').onclick = () => {
-  // 用自己的小窗问：浏览器自带的确认框手柄按不到，有的应用窗口里也不会弹出来。
+  // Ask in a panel of our own: controllers cannot reach the browser's confirm, and some app windows
+  // do not show it.
   if (ui.querySelector('#leaveYes')) return
   const dlg = openPanel('<h3>返回标题？</h3>' + btn('leaveYes', '确认离开'))
   on('leaveYes', () => { dlg.close(); $('lobbyBack') ? leaveSetup() : reset() })
@@ -586,7 +605,8 @@ $('leave').onclick = () => {
   if (document.documentElement.hasAttribute('data-gamepad')) pad.mark(stay)
   else stay.focus()
 }
-// 从准备页退回标题。这份冒险还没开始，不该占着「继续冒险」。
+// Back from the lobby to the title. This adventure has not started and must not take the place of
+// "continue".
 let fresh = null
 function leaveSetup() {
   if (fresh?.code === code) {
@@ -635,17 +655,18 @@ function home() {
   on('modeCouch', () => location.assign(pageUrl('./couch.html', location.search)))
   on('modeFriends', friendsMenu)
 }
-// 手机上两个人挤不下一块屏幕，不给同屏双人。
+// A phone screen is too small for two players.
 function canCouch() {
   return !(matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700)
 }
-// 同屏双人的存档要回到同屏页，2P 才能一起进来。
+// Couch saves go back to the couch page, so that 2P can join.
 function resume(id) {
   if (!couchSeat && canCouch() && saveMode(id, rawGet) === 'couch') location.assign(pageUrl('./couch.html', location.search, { resume: id }))
   else connect(id)
 }
 function friendsMenu() {
-  // Mac 应用里的本机冒险只有这台电脑连得上，和远处的好友玩要走线上。
+  // A local adventure in the Mac app is reachable only on this computer; playing with distant
+  // friends needs the online server.
   const inApp = !!window.rumblefieldControllers && location.hostname === '127.0.0.1'
   const dlg = openPanel(
     '<h3>好友联机</h3>' +
@@ -687,11 +708,13 @@ function overlay(text, invite = false) {
   on('copy2', share)
   on('back', reset)
 }
-// sessionStorage 在隐私模式、沙箱 iframe 里可能整个用不了：拿不到就当没有（最多多刷新几次，不会卡住）。
+// sessionStorage may be unavailable (private mode, sandboxed iframes): treat it as empty, at worst
+// reloading a few more times.
 function session() {
   try { return window.sessionStorage } catch { return null }
 }
-// 这页是旧代码：断开房间、不再处理游戏数据，提示后刷新（同屏双人刷整页）。
+// This page runs old code: leave the room, stop handling data, tell the player and reload (the
+// whole couch page).
 function outdated(verdict, socket) {
   stale = true
   ws = null
@@ -726,7 +749,8 @@ function connect(id) {
       resumed()
       if (couchSeat === 2) {
         refused = data.error
-        // 另一个位置在别人手里：是联机存档，选模式页的「继续冒险」会直接用联机页打开它。
+        // Someone else has the other seat, so this is an online save; "continue" will open it with
+        // the online page.
         if (data.error.includes('已满') && !saveMode(id, rawGet)) try { localStorage.setItem('wild.mode.' + id, 'friends') } catch {}
       }
       if (safeGet('summer.last') === id && data.error.includes('不存在')) remember('summer.last', '')
@@ -740,7 +764,7 @@ function connect(id) {
       if (verdict.action !== 'ok') return outdated(verdict, socket)
       build.settle(data.build, session())
       resumed()
-      // 选了单人、还没出发就刷新或离开：回来仍是单人准备页。
+      // Solo was chosen and the page reloaded before departure: stay in the solo lobby.
       if (!id && mode === 'solo') remember('wild.mode.' + data.code, 'solo')
       me = data.seat
       code = data.code
@@ -754,9 +778,10 @@ function connect(id) {
       look = me
       engine.started = ''
       remember('summer.' + code, data.key)
-      // 新开的房间先记下原来的「继续冒险」是哪份：还没出发就退回去时要换回来。
+      // A new room first remembers which save "continue" pointed to, to restore it when leaving
+      // before departure.
       if (!id) fresh = { code, last: safeGet('summer.last') || '' }
-      else if (fresh?.code !== code) fresh = null // 准备页里断线重连的仍算新开的
+      else if (fresh?.code !== code) fresh = null // reconnecting in the lobby still counts as new
       remember('summer.last', code)
       history.replaceState(null, '', location.pathname + location.search + '#' + code)
       $('leave').hidden = false
@@ -767,20 +792,22 @@ function connect(id) {
       }
       return
     }
-    // 单人存档的第二个位置是 AI 同伴，2P 永远进不来：直接换到单人页继续这份存档。
+    // The second place of a solo save belongs to an AI companion and 2P can never join: switch to
+    // the solo page.
     if (couchSeat && data.solo) return leaveCouch()
     let old = state
     state = data
     stateAt = performance.timeOrigin + performance.now()
     syncBook(state)
     syncRun()
-    // 关键时刻（收服、进出门）存完档，右上角闪一下存档图标。
+    // After saving at key moments (catches, doors) a save icon flashes at the upper right.
     if (old && typeof old.saveTick === 'number' && state.saveTick > old.saveTick) flashSave()
     if (state.scene.kind === 'field') {
       if(state.saved && (!old?.saved || old.scene.kind!=='field')){
         const records=(safeGet('wild.saves')||'').split(',').filter(k=>k && k!==code)
         remember('wild.saves',[code,...records].slice(0,20).join(','))
-        // 同屏不记：2P 进去过就有钥匙（saveMode）。只从同屏页打开过、2P 没进去的联机存档不能算同屏（评审 B1）。
+        // Not recorded in couch play, where 2P has a key once they joined (saveMode): an online
+        // save merely opened from the couch page without 2P must not count as couch.
         if (state.solo || !couchSeat) remember('wild.mode.' + code, state.solo ? 'solo' : 'friends')
       }
       const keys=new Set(state.scene.wild.map(m=>m[1]))
@@ -803,12 +830,15 @@ function connect(id) {
     }
     if (state.scene.kind === 'field') fieldMinutes = state.scene.minutes ?? 720
     if (old?.fight && !state.fight) engine.stop()
-    // 预热（或上一场）载入失败的战场留着失败的 iframe，preload 会直接跳过：新一场开局时丢掉它重新载入。
+    // If loading failed (warm-up or last battle) the failed iframe remains and preload would skip
+    // it: drop it when a new battle starts and load again.
     if (state.fight && !old?.fight && engine.failed && !engine.loaded) engine.releaseRenderer()
     if (state.fight && (!couchSeat || !localSharedFight() || engine.roleId === state.fight.id && !engine.controlOnly)) engine.preload()
     if (state.fight) engine.sync(data)
-    // 单人网页（不是同屏座位，同屏由 couch.js 预热）：进冒险就预热战场，第一场对战不用现等引擎（见 warmup.js）。
-    // 预热好的战场在对战外每秒只跑 4 帧（battle.html）。手机等粗指针设备不预热，省内存和流量。
+    // Solo page (couch.js does this for couch seats): warm up the arena on entering the adventure,
+    // so the first battle does not wait for the engine (warmup.js). Between battles a warm arena
+    // runs 4 frames a second (battle.html). Devices with coarse pointers skip it to save memory and
+    // data.
     if (!couchSeat && ['pick', 'field'].includes(state.scene.kind) && matchMedia('(pointer: fine)').matches) warm.begin()
     const next = JSON.stringify([
       state.rev,
@@ -821,8 +851,9 @@ function connect(id) {
       if (state.rev !== old?.rev) {
         if (state.scene.kind === 'pick')
           choice = [...(state.scene.pending || state.players[me].team)]
-        // 还在野外走着，只是剧情往前动了一下（机关打通、手记多一条）：按住的方向照旧，人不停步。
-        // 触屏摇杆跟着页面重画换了新的，要重新按；walking 留着，下一拍会把停步发出去。
+        // Still walking in the field while only the story moved on: the held direction stays, so
+        // the player does not stop. The touch stick is replaced by the redraw and must be pressed
+        // again; walking stays set, so the next tick sends the stop.
         if (state.scene.kind !== 'field' || old?.scene.kind !== 'field') {
           pressed = {}
           walking = false
@@ -837,7 +868,7 @@ function connect(id) {
       signature = next
       paint()
       music()
-    } else if (state.scene.kind === 'field') music() // 剧情点开关不一定改 rev：每个野外包都报一次剧情情绪
+    } else if (state.scene.kind === 'field') music() // opening a story point may not change rev, so report the mood with every field packet
     update()
   }
   socket.onclose = (e) => {
@@ -887,7 +918,7 @@ function lobby() {
   const r = state.ready,
     other = state.players[1 - me],
     p = state.players[me]
-  // 随机名字跟随所选形象；手动输入与从存档恢复的名字保留。
+  // Random names follow the chosen look; typed names and those from a save stay.
   if (!nick && !nickEdited) {
     nick = p.name || randomTrainerName(look)
     nickEdited = !!p.name
@@ -896,7 +927,7 @@ function lobby() {
     look = p.look
     nick = p.name
   }
-  // 从标题页选了单人冒险：不谈邀请和准备，选好训练家就出发。
+  // Solo from the title page: no invitation and no ready state, just choose a trainer and start.
   const alone = !couchSeat && state.canSolo && (mode === 'solo' || saveMode(code, rawGet) === 'solo')
   const inviting = lanOrigin && state.canSolo && !alone
   panel(
@@ -944,7 +975,8 @@ function lobby() {
         r[me] || (state.canSolo && !couchSeat) ? '' : 'gold',
       )) +
       (state.canSolo && !couchSeat ? btn('solo', alone ? '出发' : '开始单人', 'gold') : '') +
-      // 选错了模式能退回去；手柄按 B 也是它。同屏由 1P 退，2P 跟着走。
+      // Way back after choosing the wrong mode, also with B. In couch play 1P leaves and 2P
+      // follows.
       '</div>' + (couchSeat === 2 ? '' : btn('lobbyBack', '返回', 'lite')),
     inviting ? 'lan-lobby' : '',
   )
@@ -1064,7 +1096,8 @@ function picker() {
   $('grid').scrollTop = scroll
   on('ok', () => (mine ? send('cancel') : ok(choice)))
 }
-// 播这一次结算里还没看过的进化：结算画面、电脑箱放生以后都用它。
+// Plays the evolutions of this result not seen yet, on the result screen and after a release from
+// the box.
 function evolutions(result) {
   const queue = ceremony.pendingEvolutions(result, ceremoniesSeen)
   if (!queue.length) return Promise.resolve()
@@ -1073,7 +1106,7 @@ function evolutions(result) {
     paint: (c, k) => field.showPortrait(c, k, art.portrait), load: keys => art.loadWild(keys) })
 }
 function growthRows(a) {
-  // 旧服务端没有 growth：用 before/after 拼出领队一行。
+  // Older servers send no growth: build the leader's row from before / after.
   if (a.growth) return a.growth
   if (!a.before || a.result === 'loss') return []
   const b = a.before, f = a.after
@@ -1102,14 +1135,16 @@ function wildResult(a) {
   const caught=a.eliteCapture||(result==='caught'?a:null)
   const titles={victory:'击败了', caught:'收服了', loss:'败给了', draw:'对手是', error:'战斗连接中断', repelled:'击退了'}
   const title=a.trial||titles[result]+(result==='error'?'':field.formName(a.key))
-  // 胜负先用大横幅说清楚：没有徽章的首领（精英、传说、馆员、复赛）以前和落败长得一样，只有标题里两个小字不同。
+  // A large banner tells the result first, since bosses without a badge (elites, legends, staff,
+  // rematches) otherwise look the same whether won or lost.
   const verdict={victory:['胜利！','★'],caught:['收服成功！','★'],loss:['落败','✕'],draw:['平手','＝'],repelled:['击退！','≈']}[result]
   const badge=a.badge || (result==='victory' ? / · 获得([^·]+徽章)$/.exec(title)?.[1] : '')
   const loot=[a.coins?'金币 +'+a.coins:'',a.refill?'补给 +1 球':'',a.wallet!=null?'余额 '+a.wallet+' 金币':''].filter(Boolean).join('　')
   const rows=growthRows(a)
   const key=a.id||JSON.stringify([a.key,a.before?.xp,a.after?.xp,result])
   const pending=()=>ceremony.pendingEvolutions({id:key,growth:rows},ceremoniesSeen)
-  // 同一份结算重绘（重连、版本号变了）：不重播经验条，直接显示结果。
+  // The same result drawn again (reconnect, new rev): show it without replaying the experience
+  // bars.
   if (resultRun) { if (resultRun.key===key) resultsAnimated.add(key); resultRun.cancel() }
   panel((verdict?'<div class="verdict'+(resultsAnimated.has(key)?' still':'')+'" data-result="'+result+'"><i aria-hidden="true">'+verdict[1]+'</i><strong>'+verdict[0]+'</strong><i aria-hidden="true">'+verdict[1]+'</i></div>':'')+'<h3></h3>'+
     (badge?'<section class="badge-award" aria-label="获得徽章"><i aria-hidden="true">◆</i><span>获得徽章</span><strong></strong></section>':'')+
@@ -1121,13 +1156,13 @@ function wildResult(a) {
     (a.capHint?'<p class="capHint">'+a.capHint+'</p>':'')+
     (a.coinsLost!=null?'<p class="gymLoss">落败扣款 <strong>−'+a.coinsLost+' 金币</strong></p>':'')+
     (loot?'<small class="wallet">'+loot+'</small>':'')+btn('ok','继续探索','gold'),'battle-result')
-  // 横幅已经写了胜负，标题里的「 · 胜利」就不再重复；徽章单独有框。
+  // The banner already tells the result, so remove it from the title; the badge has its own frame.
   ui.querySelector('.battle-result h3').textContent=(badge ? title.replace(/ · 获得[^·]+徽章$/,'') : title).replace(/ · (胜利|落败|平手|击退)(?= · |$)/,'')
   if (badge) ui.querySelector('.badge-award strong').textContent=badge
   const lines=rows.map(r=>ceremony.rowLines(r,field.formName))
   function icons() {
     if (state?.scene.kind!=='wildResult') return
-    // 进化仪式播完之前先显示旧形态，留个悬念。
+    // Show the old form until the evolution has played, for suspense.
     const waiting=pending().length>0
     rows.forEach((r,i)=>{ const c=$('gain'+i)?.querySelector('canvas'); if (c) field.showPortrait(c,r.evolved && waiting?r.old:r.form,art.portrait) })
     if ($('caughtIcon')) field.showPortrait($('caughtIcon'),a.key,art.portrait)
@@ -1161,7 +1196,8 @@ function wildResult(a) {
   if (resultsAnimated.has(key) || reducedMotion() || !rows.length) finishAll()
   else animateRows()
   function animateRows() {
-    // 一只一只来：经验条从之前走到之后，升级时先走满再从头走，配一声升级音。
+    // One at a time: the bar runs from before to after, filling up and restarting at each level
+    // with a sound.
     let cancelled=false, raf=0
     resultRun={key,cancel(){ cancelled=true; cancelAnimationFrame(raf); resultRun=null }}
     label()
@@ -1186,7 +1222,7 @@ function wildResult(a) {
     }
     raf=requestAnimationFrame(step)
   }
-  // 结算刚盖上来时，手上还在连按出牌的那一下不算，免得没看清就关掉。
+  // A press that was still meant for a card when the result appeared does not close it.
   const openedAt=performance.now()
   on('ok',()=>{
     if (performance.now()-openedAt<RESULT_HOLD) return
@@ -1226,24 +1262,28 @@ function paint() {
     engine.update()
   }
 }
-// 战斗过场（battle_intro.js）。同屏时每个座位放自己的；两人同时进共同挑战时左右拼成一幅：左边两只伙伴，右边对手。
+// Battle intro (battle_intro.js). In couch play each seat shows its own; entering a co-op challenge
+// together they form one picture, creatures on the left and the opponent on the right.
 const intro = createIntro({ root: $('game'), onReveal: () => engine.update(), reduced: () => reducedMotion(),
   since: step => couchHost()?.introClock?.(step) || 0 })
 let fieldMinutes = 720, introKey = ''
 addEventListener('resize', () => intro.resize($('game').clientWidth, $('game').clientHeight))
 function startIntro(a) {
   const id = state.fight?.id
-  // 重连、重画界面时战场已经在放，或这一场的过场已经开始了：不再放。
+  // Reconnected or redrawn while the arena is already showing or this battle's intro has started:
+  // do not play it.
   if (!id || intro.id === id || engine.frame?.classList.contains('active')) return
   const mine = state.players[me], other = state.players[1 - me], together = !!(a.coop || a.joining)
-  // 另一半真的由另一个座位在放时才拼成一幅，否则会缺掉对手那半边。
+  // Only one picture when the other seat really shows the other half, or the opponent would be
+  // missing.
   const side = couchSeat && a.trial && a.coop && !a.joining && !a.duel && !state.solo && couchHost()?.paired?.() ? (couchSeat === 1 ? 'left' : 'right') : ''
   const pals = side ? state.players : together && other ? [mine, other] : [mine]
   const foeKey = a.key
   const cast = () => [pals.map(p => ({ sheet: art.walkStrip(world.ids[p.lead], 6, 'Walk', p.shiny) })),
     { sheet: art.walkStrip(world.ids[foeKey], 2, 'Idle') }]
   const [team, foe] = cast()
-  // 同屏的合屏切分屏要到下一帧才换版，先按半屏算好大小。
+  // The switch from merged to split view happens in the next frame, so compute for half a screen
+  // already.
   const w = couchSeat ? Math.floor(parent.innerWidth / 2) : $('game').clientWidth
   introKey = 'intro.ms.' + (engine.loaded ? 'warm' : 'cold')
   let expected = NaN
@@ -1259,14 +1299,16 @@ function startIntro(a) {
       .then(() => { if (intro.id === id) intro.cast(...cast()) }).catch(() => {})
   }
 }
-// 战场是竖的，宽屏两边会空出一大片：铺上开打那一刻的野外画面，缩得很小再放大就是虚的，不用每帧算模糊。
+// The arena is portrait and leaves the sides of wide screens empty: fill them with the field at the
+// moment the battle starts, shrunk and enlarged again, which blurs it without a filter every frame.
 function battleBackdrop() {
   const game = $('game'), old = game.querySelector('#battleBackdrop'), id = String(state.fight?.id ?? '')
   if (localSharedFight()) return old?.remove()
-  // 同一场里界面会重画（版本号变了、重连），那时野外画布已经清空：留着开打时的那张。
+  // Redrawn during the same battle (new rev, reconnect) when the field canvas is already cleared:
+  // keep the picture.
   if (old && id && old.dataset.fight === id) return
   const shot = fieldShot(true)
-  // 取到空画面也留着上一张，总比一片空白好。
+  // If the picture is empty keep the previous one.
   if (!shot || !shot.getContext('2d').getImageData(shot.width >> 1, shot.height >> 1, 1, 1).data[3]) return
   old?.remove()
   const box = document.createElement('canvas'), small = document.createElement('canvas')
@@ -1275,30 +1317,31 @@ function battleBackdrop() {
   box.width = 320; box.height = small.height * 8
   const s = small.getContext('2d'), c = box.getContext('2d')
   s.imageSmoothingQuality = c.imageSmoothingQuality = 'high'
-  // 一次缩到底会漏掉大半像素（闪点），分两步缩。
+  // Shrinking in one step would skip most pixels and sparkle; use two.
   c.drawImage(shot, 0, 0, box.width, box.height)
   s.drawImage(box, 0, 0, small.width, small.height)
-  // 一倍一倍地放大比一次放到底柔和，看不出方格。
-  c.drawImage(small, 0, 0, box.width, box.height)  // 模糊的边缘是半透明的，底下别留清楚的原图
+  // Doubling step by step is softer than enlarging at once and shows no blocks.
+  c.drawImage(small, 0, 0, box.width, box.height)  // blurred edges are translucent; do not leave the sharp original below
   let from = small
   for (let n = 2; n <= 8; n *= 2) {
     const step = n === 8 ? box : document.createElement('canvas')
     if (n < 8) { step.width = small.width * n; step.height = small.height * n }
     const g = step.getContext('2d')
     g.imageSmoothingQuality = 'high'
-    g.filter = 'blur(' + n / 2 + 'px)'  // 老 WebKit 没有 filter，忽略也只是没那么虚
+    g.filter = 'blur(' + n / 2 + 'px)'  // old WebKit has no filter; without it the picture is only less blurred
     g.drawImage(from, 0, 0, step.width, step.height)
     g.filter = 'none'
     from = step
   }
-  // 压暗，越靠中间越暗，眼睛留在战场上。
+  // Darker towards the middle, to keep the eyes on the arena.
   const shade = c.createRadialGradient(box.width / 2, box.height / 2, box.height * .3, box.width / 2, box.height / 2, box.width * .56)
   shade.addColorStop(0, '#0e2229f2'); shade.addColorStop(1, '#0e222999')
   c.fillStyle = shade
   c.fillRect(0, 0, box.width, box.height)
   game.insertBefore(box, $('world').nextSibling)
 }
-// 开场那一刻的野外画面：主机在画就取主机画布上自己那一半，否则取本页画布。
+// The field at that moment: this seat's part of the host canvas if the host draws, otherwise this
+// page's canvas.
 function fieldShot(still) {
   if (!still && reducedMotion()) return null
   if (hosted) return couchHost()?.snapshot?.(couchSeat) || null
@@ -1309,7 +1352,8 @@ function fieldShot(still) {
   out.getContext('2d').drawImage(src, 0, 0)
   return out
 }
-// 战场可以露出来了吗：过场收尾（对手跳出来、精灵球合上）放完才行。没有过场时直接可以。
+// Whether the arena may show: only after the end of the intro (the opponent jumps out, the ball
+// closes), or at once without an intro.
 function introDone(id, arena) {
   if (intro.id !== id) return true
   if (introKey) {
@@ -1320,7 +1364,7 @@ function introDone(id, arena) {
     remember(key, nextExpected(before, intro.elapsed()))
   }
   if (!intro.ready(state.fight.count)) return false
-  // 合屏时两边正换成三栏，圆钮会单独悬在空底上。
+  // while merged halves turn into three columns, the round button would hang over nothing
   intro.open(arena, !localSharedFight())
   return true
 }
@@ -1334,7 +1378,7 @@ function bindStick() {
       dist = Math.hypot(x, y)
     const r = Math.max(radius, dist)
     stick = dist < radius * 0.16 ? [0, 0] : [x / r, y / r]
-    // 触屏：摇杆推到底就自动跑。
+    // On touch the stick pushed to its edge means running.
     touchDash = dist >= radius
     pad.firstChild.style.transform = 'translate(' + stick[0] * 31 + 'px,' + stick[1] * 31 + 'px)'
   }
@@ -1363,7 +1407,8 @@ function update() {
   if (state.scene.kind === 'wildFight') field.updateBattle(state.scene)
   if (state.fight) engine.update()
 }
-// 屏幕摇杆只给真的在用触屏的人：电脑上默认不画（style.css 的 data-touch）。
+// The on-screen stick is only for people who use touch; computers hide it (data-touch in
+// style.css).
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.documentElement.dataset.touch = '' }, true)
 $('world').onpointerdown = (e) => {
   if(field.storyActive())return
@@ -1385,8 +1430,9 @@ function steer() {
 const directions = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
 const MENU_KEYS = { l: 'bag', b: 'bag', j: 'journal', m: 'map' }
 const ARROWS = { w: 'up', a: 'left', s: 'down', d: 'right', arrowup: 'up', arrowleft: 'left', arrowdown: 'down', arrowright: 'right' }
-// 键盘在菜单、面板和标题页里和手柄一样用：方向键或 WASD 挪光标，E（或回车、空格）确认，Q / E 换菜单页，Esc 返回。
-// 返回 true 表示这个键用掉了。站在野外、没开面板时不管（方向键走路）。
+// In menus, panels and the title page the keyboard works like a controller: arrows or WASD move the
+// cursor, E, Enter or space confirm, Q / E change menu pages, Esc goes back. Returns true if the
+// key was used. Not in the field without a panel, where the arrows walk.
 function menuKey(e, k, root) {
   const dialog = root.tagName === 'DIALOG'
   if (!dialog && ($('stick') || state?.fight)) return false
@@ -1407,25 +1453,26 @@ function menuKey(e, k, root) {
     return true
   }
   if (k !== 'e' && k !== 'enter' && k !== ' ') return false
-  // 光标正停在按钮上：回车和空格交给浏览器自己点。
+  // The cursor is on a button: let the browser click it for Enter and space.
   if (k !== 'e' && cur) return false
   if (e.repeat) return true
   const next = field.talkNext()
   if (next) next.click()
   else if (cur) cur.click()
   else if (dialog || !$('ok')) {
-    // 还没有光标：先亮出来，下一下才算确认。
+    // No cursor yet: show it first, the next press confirms.
     const first = pad.preferred(list)
     if (first) pad.mark(first)
   } else return false
   return true
 }
 window.onkeydown = (e) => {
-  // 分屏的键一律先交给主机分给两个人。进化画面的「继续」会把焦点抢进这一页，
-  // 先看进化的话，两个人的键都会被吞掉，永远关不掉。
+  // In couch play the host distributes all keys to the two players first. "Continue" on the
+  // evolution screen takes the focus into this page; handling evolution before this would swallow
+  // both players' keys for good.
   if (couchHost() && e.target.tagName !== 'INPUT') return couchHost().key(e, true)
   if (ceremony.active()) {
-    // 进化仪式：确认键先揭晓，再继续；其它键都不漏给野外。
+    // Evolution: the confirm key reveals first, then continues; no other key reaches the field.
     const k = e.key.toLowerCase()
     if (k === ' ' || k === 'e' || k === 'enter' || k === 'escape') {
       e.preventDefault()
@@ -1436,7 +1483,8 @@ window.onkeydown = (e) => {
   if (e.target.tagName === 'INPUT' || !pause.hidden || e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.key.toLowerCase()
   if (battleKeyDown(e, k)) return
-  // 得到伙伴的大卡片先看完，对话再接着（样式里卡片在的时候对话先藏着，和手柄的顺序一样）。
+  // The reward card comes before the dialogue, which the styles hide while the card shows (same
+  // order as controllers).
   if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && document.querySelector('#catchReward.show')) {
     e.preventDefault()
     if (!e.repeat) field.dismissReward(false)
@@ -1450,8 +1498,8 @@ window.onkeydown = (e) => {
     e.preventDefault()
     return
   }
-  // 枫桥镇的小活动和小火车：E / 空格 = A，F = X，Y = Y，Esc / Q = B；方向键照常当摇杆。
-  // 好友的邀请只等三十几秒，这时候 Y 先用来接受。
+  // Maple Bridge minigames and train: E / space = A, F = X, Y = Y, Esc / Q = B; arrows act as the
+  // stick. A friend's invitation lasts only some thirty seconds, so Y accepts it first.
   if (field.townActive() && !ui.querySelector('dialog[open]')) {
     if (k === 'y' && !e.repeat && tapIf('acceptTrip')) return e.preventDefault()
     const key = { e: 'a', ' ': 'a', enter: 'a', f: 'x', y: 'y', escape: 'b', q: 'b', a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right' }[k]
@@ -1477,7 +1525,7 @@ window.onkeydown = (e) => {
   }
   if (MENU_KEYS[k] && $('fieldMenu') && !e.repeat) {
     const page = field.menuPage()
-    // 再按一次同一个键（或 L）收起；菜单开着时按别的键直接翻到那一页。
+    // The same key (or L) again closes the menu; another menu key turns to its page.
     if (page && (k === 'l' || page === MENU_KEYS[k])) {
       $('fieldSheet').close()
       return
@@ -1487,8 +1535,9 @@ window.onkeydown = (e) => {
       return
     }
   }
-  // 野外的单一动作键：E 或空格做主键上的事，F 做小副键上的事。钓鱼时 E / 空格负责提竿。
-  // 好友的邀请只认 Y（或点邀请条），免得按空格投球时误接了邀请。
+  // Action keys in the field: E or space does the primary action, F the secondary; while fishing E
+  // / space strikes. Only Y (or a tap) accepts an invitation, so that throwing with space never
+  // does.
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
@@ -1497,7 +1546,7 @@ window.onkeydown = (e) => {
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
-  // 潜行和换球也有键，不用伸手去拿鼠标。
+  // Sneaking and changing balls have keys too.
   if ((k === 'q' || k === 'r') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (!e.repeat) tapIf(k === 'q' ? 'sneak' : 'quickBall')
@@ -1546,10 +1595,12 @@ function draw(now = 0) {
   if (!couchSeat) pollPad(now)
   const interval = now - lastNow
   lastNow = now
-  // 野外每帧都画（一帧约 1 ms），站着不动时野生伙伴、水面也一样顺；低画质才降到 30 帧。
+  // The field is drawn every frame (about 1 ms), so creatures and water stay smooth while standing;
+  // only low quality drops to 30 fps.
   const low = field.fx.quality === 'low'
   const gap = state?.scene.kind === 'field' ? (low ? 30 : 0) : 30
-  // 主机在画本座位的野外：本页不画（不建地形块和精灵），页面透明露出主机画布。主机 250 ms 没交镜头就自己画。
+  // The host draws this seat's field: draw nothing here (no terrain, no sprites) and let the page
+  // be transparent. After 250 ms without a camera from the host, draw it here.
   const wantWorld = !!couchSeat && fieldWorld(), at = performance.now()
   if (wantWorld && !wasWorld) worldSince = at
   wasWorld = wantWorld
@@ -1557,7 +1608,7 @@ function draw(now = 0) {
   if (host !== hosted) {
     hosted = host
     document.documentElement.toggleAttribute('data-hosted', host)
-    // 本页画布上留着交给主机之前画的画面（大厅、选伙伴），清掉；之后不再画，直到主机不画了。
+    // Clear what this canvas showed before the host took over (lobby, starter choice).
     if (host) {
       const g = $('world').getContext('2d')
       g.save()
@@ -1569,8 +1620,9 @@ function draw(now = 0) {
   if (couchSeat || now - lastDraw >= gap || !now) {
     const began = performance.now()
     if (!hosted && (!state?.fight || (!engine.controlOnly && !engine.frame?.classList.contains('active')))) art.draw(state, me)
-    // 喂给 fx 的是这一帧自己画了多久，不是两帧间隔：60 Hz 屏幕的间隔本来就有 16.7 ms，
-    // 偶尔一次卡顿（换区烘焙、GC）也不该把整局降到 low。持续超过 20 ms 才降，低于 9 ms 再升回来。
+    // fx gets the time spent drawing, not the interval between frames: at 60 Hz the interval is
+    // 16.7 ms anyway, and a single stall (baking, GC) must not lower the quality for the whole
+    // session. It drops when frames stay above 20 ms and rises again below 9 ms.
     if (!hosted && state?.scene.kind === 'field' && interval > 0 && interval < 250 && !document.hidden) field.fx.frame(performance.now() - began)
     if (state?.scene.kind === 'lobby' && !state.ready[me]) {
       const frame = Math.min(6, Math.max(0, Math.floor((now - previewStarted) / 110)))
@@ -1600,7 +1652,7 @@ function shapeBattle() {
   slotCache = null
   if (shape) document.body.dataset.battle = shape
   else {
-    // 转成竖屏：牌改由战场画布自己画，网页这一份要收走，不然停在画面上挡着（评审 R5-24）。
+    // Turned to portrait: the arena canvas draws the cards itself, so remove the HTML ones.
     delete document.body.dataset.battle
     if (document.body.dataset.sharedBattle !== '1') sharedHand.clear()
   }
@@ -1611,12 +1663,15 @@ function localSharedFight() {
   return !!(couchSeat && state?.fight && !state.solo && (state.scene.coop || state.scene.duel || state.scene.joining))
 }
 let slotCache = null
-// 主机画面下战场在主页面里，本页刷新或关掉不会带走它：离开时交还主机，免得留一个没主人的战场一直跑（评审 N1）。
+// In host mode the arena is in the main page and survives a reload of this one: give it back on
+// leaving, or it would run on without an owner.
 addEventListener('pagehide', () => {
   if (engine.slot || engine.frame) try { arenaHost()?.close(couchSeat, engine.frame) } catch {}
 })
-// 同屏主机模式：战场 iframe 由主机页开、主机页按本页的占位（.engine.slot，和以前战场一样的 CSS）摆位置；
-// 本页照样经 frame.contentWindow 推战况帧、读手柄、调声音，战场的回调也照样回到这个 engine。?core=0 时没有。
+// Couch host mode: the host page opens the arena iframe and places it over this page's placeholder
+// (.engine.slot, with the arena's CSS). This page still pushes frames, reads controllers and sets
+// volume through frame.contentWindow, and the arena still calls back to this engine. Absent with
+// ?core=0.
 const arenaHost = () => couchHost()?.arenas || null
 const engine = (window.prologueEngine = {
   frame: null,
@@ -1629,7 +1684,8 @@ const engine = (window.prologueEngine = {
   loading: null,
   recoveries: 0,
   bytes: 0,
-  // hold：下载编译完先停在最后一步前（见 warmup.js），等 release 放行；真要开打时不带 hold 再调一次就会放行。
+  // hold: download and compile, but stop before the last step (warmup.js) until release; calling
+  // again without hold for a real battle also lets it continue.
   holding: false,
   held: false,
   release() {
@@ -1640,7 +1696,7 @@ const engine = (window.prologueEngine = {
   gate(source) {
     if (!this.holding || source !== this.frame?.contentWindow) return
     this.held = true
-    clearTimeout(this.deadline) // 停着等的时间不算载入超时，放行后重新计
+    clearTimeout(this.deadline) // waiting on hold does not count towards the loading timeout, which restarts afterwards
     return new Promise(resolve => {
       this.go = () => {
         this.deadline = setTimeout(() => this.error(source), 35000)
@@ -1662,7 +1718,8 @@ const engine = (window.prologueEngine = {
       }
       const arenas = arenaHost()
       if (arenas) {
-        // 主机的座位外壳还没载好时等一下；等的时候被放掉（只控制、出错重开）就不要了。
+        // Wait until the host's shell for this seat is loaded; drop it if it was given up meanwhile
+        // (controls only, retry).
         arenas.open(couchSeat, src, this).then(el => {
           if (this.finishLoad !== resolve) return arenas.close(couchSeat, el)
           this.slot = $('game').appendChild(document.createElement('div'))
@@ -1728,7 +1785,7 @@ const engine = (window.prologueEngine = {
     this.started = ''
     this.showing = ''
   },
-  // 战场 iframe 和占位一起去掉（主机开的交回主机关）。
+  // Removes arena iframe and placeholder (the host closes the one it opened).
   dropFrame() {
     if (this.slot) arenaHost()?.close(couchSeat, this.frame)
     else this.frame?.remove()
@@ -1736,7 +1793,7 @@ const engine = (window.prologueEngine = {
     this.slot = null
     this.frame = null
   },
-  // 显示 / 收起战场：占位跟着一起换，主机按占位摆。
+  // Shows or hides the arena; the placeholder changes with it and the host follows.
   showFrame(on) {
     this.frame?.classList.toggle('active', !!on)
     this.slot?.classList.toggle('active', !!on)
@@ -1751,7 +1808,8 @@ const engine = (window.prologueEngine = {
   ready(source) {
     if (source !== this.frame?.contentWindow) return
     this.loaded = true
-    // 点过战场之后焦点留在战场窗口里：按键照样转给这一页，不然打完回到地图也走不动。
+    // After a click the focus stays in the arena window: forward its keys, or the player could not
+    // walk after the battle.
     if (!couchSeat && !source.keysShared) {
       source.keysShared = true
       source.addEventListener('keydown', e => { releasePad(); window.onkeydown?.(e) }, true)
@@ -1863,10 +1921,11 @@ const engine = (window.prologueEngine = {
     else retry()
     this.update()
   },
-  // 过场放着的时候文字卡片藏在后面（仍留在页面上：读屏能读到，战场也靠它保持可见、继续渲染）；载入失败时照常显示。
+  // During the intro the text card stays behind it: screen readers still find it, and it keeps the
+  // arena visible and rendering. If loading fails it shows as usual.
   behind(msg = '') {
     $('loading').classList.toggle('behind', intro.busy && !this.failed)
-    // 同屏时另一位就坐在旁边，不用说「等好友」。
+    // no "waiting for your friend" in couch play, where they sit side by side
     if (intro.busy && !couchSeat && /^等好友/.test(msg)) intro.say(msg)
   },
   update() {
@@ -1882,9 +1941,11 @@ const engine = (window.prologueEngine = {
       sharedHand.update(this.lastFrame, visible && f.count === 0 && !state.scene.ending, ui)
       return
     }
-    // 一定要是布尔值：共同挑战的 scene 没有 joining，算出 undefined 时 classList.toggle 会把战场来回翻开又藏起。
+    // Must be a boolean: co-op scenes have no joining, and with undefined classList.toggle would
+    // flip the arena on and off.
     const up = !!(f.id === this.showing && (f.mounted.every(Boolean) || (state.scene.joining && this.frame?.classList.contains('active'))))
-    // 旧路径（core=0）合屏时战场只留 1px 给主页面拷贝，不能放揭幕动画，否则会盖过那条裁剪、从手牌后面露出来。
+    // With ?core=0 a merged battle leaves only 1 px of the arena for the main page to copy; the
+    // reveal animation would override that clipping and show behind the cards.
     const visible = up && introDone(f.id, localSharedFight() && !arenaHost() ? null : this.frame)
     const msg = this.failed
       ? '加载失败，刷新可重连'
@@ -1909,7 +1970,7 @@ const engine = (window.prologueEngine = {
     }
   },
 })
-// 预热用的开关（warmup.js）：单人由本页用，同屏由 couch.js 拿 1P 的来用。
+// Controls for the warm-up (warmup.js): used by this page alone, and by couch.js through 1P's page.
 const warmEngine = {
   open: () => engine.preload(true),
   held: () => engine.held,
@@ -1919,7 +1980,7 @@ const warmEngine = {
   fighting: () => !!state?.fight,
 }
 const warm = createWarmup(warmEngine)
-// 单人用键盘出牌：和手柄走同一条路，牌面标出真正的键。触屏和手柄不受影响。
+// Solo keyboard play of cards: same path as the controller, with the real keys on the cards.
 let keyHintFor = null
 const keysPlay = () => !couchSeat && !couchHost() && !!state?.fight && !!engine.frame?.classList.contains('active') &&
   !document.documentElement.hasAttribute('data-gamepad') && !document.documentElement.hasAttribute('data-touch')
@@ -1941,7 +2002,8 @@ function battleKeyDown(e, k) {
   engine.pad({ nav, press: key ? { [key]: true } : {}, hint: 'E / Q / F / R 出牌 · 空格 绝招' })
   return true
 }
-// 普通网页自己读手柄。同屏座位只收 couch.js 分配的输入，避免一只手柄控制两人。
+// The normal page reads controllers itself. Couch seats only take what couch.js assigns, or one
+// controller would move both players.
 let activePad = null, controls = null
 function pollPad(now) {
   if (warm.covered) return releasePad()
@@ -1953,7 +2015,8 @@ function pollPad(now) {
       (g.buttons.some(b => b.pressed) || Math.hypot(g.axes[0] || 0, g.axes[1] || 0) > 0.32))
     if (!g) return
     activePad = g.index
-    // 收线和收服确认是限时/明确的操作，切换输入设备时第一下也要响应。
+    // Reeling and the reward card are timed or explicit, so the first press after switching device
+    // must count.
     const immediate = field.reelActive() || document.querySelector('#catchReward.show') ||
       state?.fight
     controls = pad.inputState(immediate ? {} : pad.readPad(g).held)
@@ -1986,12 +2049,13 @@ function releasePad() {
 }
 if (!couchSeat) {
   addEventListener('keydown', releasePad, true)
-  addEventListener('pointerdown', () => { releasePad(); pad.clear() }, true) // 换成鼠标：收起手柄、键盘的光标
+  addEventListener('pointerdown', () => { releasePad(); pad.clear() }, true) // mouse used: put the cursor of controller and keyboard away
   addEventListener('blur', () => { if (!document.hasFocus()) releasePad() })
   document.addEventListener('visibilitychange', () => { if (document.hidden) releasePad() })
 }
 let padWalking = false, padSentAt = 0, padArenaHint = '', padSneak = false
-// 'primary' / 'chip' 是右下角动作区当前的主键和副键（field.actionButton），其余是按钮 id。
+// 'primary' / 'chip' are the current keys of the action area (field.actionButton); others are
+// button ids.
 const padEl = (id) => (id === 'primary' || id === 'chip' ? field.actionButton(id) : $(id))
 function tapIf(id, ignorePress = false) {
   const el = padEl(id)
@@ -1999,10 +2063,11 @@ function tapIf(id, ignorePress = false) {
   if (!ignorePress) el.click()
   return true
 }
-// 手柄模式的按键提示：野外按钮挂键位角标，菜单底部挂一行操作说明。只改 data 属性，界面重绘后下一帧自动补上。
-// 顺序和 padField 一致：同一个键按列表找第一个看得见的按钮；那个按钮已被别的键占了就不再标（比如 X 和 A 都能提竿）。
-// 野外只剩一个动作键：A 是主键（对话、查看、进门、挑战、投球……），X 是小副键。
-// 好友的邀请只认 Y 接受、B 婉拒，A 永远不会误接邀请。
+// Hints in controller mode: key badges on field buttons and a line of help at the bottom of menus.
+// Only data attributes change, so a redraw is completed in the next frame. Same order as padField:
+// each key goes to the first visible button in the list, and a button already taken gets no second
+// badge (X and A can both strike). In the field A is the primary key and X the small secondary one.
+// Only Y accepts a friend's invitation and B declines, never A.
 const PAD_KEYS = [
   ['A', ['reel', 'primary', 'go', 'ok']],
   ['B', ['declineTrip']],
@@ -2022,9 +2087,10 @@ function padBadges(on) {
       const el = ids.map(padEl).find(pad.visible)
       if (el && !next.has(el)) next.set(el, key)
     }
-  // A 要做的事同时写在自己头顶，分屏时不用把视线移到角落。
+  // What A does is also shown above the player's head, so nobody has to look into a corner of a
+  // split screen.
   const act = [...next].find(([, key]) => key === 'A')?.[0]
-  // 骑在背上发呆时能做的（钓鱼、摸摸）只留在按钮上，不一直挂在头顶。
+  // Things to do while riding along (fishing, petting) stay on the button only.
   const label = act?.querySelector(':scope > span')
   field.couchPrompt(!act || act.dataset.quiet==='1' ? '' : overhead(pad.keyName('A'), (label || act).textContent, label ? act.querySelector(':scope > small')?.textContent : ''))
   for (const el of badged) if (!next.has(el)) delete el.dataset.pad
@@ -2069,7 +2135,8 @@ function padField(p) {
   if (e.x) tapIf('reel') || tapIf('chip')
   if (e.rb) tapIf('quickBall')
   if (e.y) tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
-  // 按住 LB 潜行，松开站起来。潜行键在服务端是开关，所以按下和松开各点一次，只在本来没潜行时接管。
+  // Holding LB sneaks. Sneaking is a toggle on the server, so press and release each click once,
+  // and only if the player was not sneaking already.
   const sneaking = $('sneak')?.getAttribute('aria-pressed') === 'true'
   if (p.held?.lb && !padSneak && !sneaking && tapIf('sneak')) padSneak = true
   if (!p.held?.lb) padSneakOff()
@@ -2077,7 +2144,8 @@ function padField(p) {
 }
 function padSneakOff() {
   if (!padSneak) return
-  // 不看按钮是否可见：进屋或钓鱼时潜行键被藏起来，也必须把潜行关掉。
+  // Regardless of visibility: the button is hidden in rooms and while fishing, but sneaking must
+  // still end.
   padSneak = false
   const el = $('sneak')
   if (el) el.click()
@@ -2112,7 +2180,8 @@ function padMenu(root, p) {
     cur = pad.preferred(list)
     if (cur) pad.mark(cur)
   }
-  // 只剩次要按钮（如重连时的「返回标题」）时不给默认焦点，免得误按 A；按十字键才选中。
+  // With only secondary buttons (such as "back to title" while reconnecting) there is no default
+  // focus, to avoid an accidental A; the D-pad selects one.
   if (p.nav && !cur && list[0]) {
     pad.mark((cur = list[0]))
     beep(640, 0.04, 0, 0.04)
@@ -2126,11 +2195,11 @@ function padMenu(root, p) {
   }
   const e = p.press
   const dlg = root.tagName === 'DIALOG' ? root : null
-  // 对话里不挂操作说明：A、B 直接标在按钮上（style.css 的 .talkBack 和 .pad-focus）。
+  // No help line in dialogues: A and B are on the buttons (.talkBack and .pad-focus in style.css).
   const talk = root.id === 'storyDialogue' || !!dlg?.querySelector('.storyDialogue')
   const back = (talk && list.find(el => el.matches('.talkBack'))) || list.find(el => /^(返回|关闭|取消)$/.test(el.textContent.trim()) || el.id === 'modes')
   const inFieldMenu = dlg?.id === 'fieldSheet' && field.menuPage()
-  // LT / RT：有小分页的（队伍和电脑箱、手记）换小分页，别的翻内容。
+  // LT / RT turn sub-pages where there are any (team and box, journal), otherwise scroll.
   if ((e.lt || e.rt) && (inFieldMenu && field.turnTab(e.rt ? 1 : -1) || turnPopup(root, e.rt ? 1 : -1))) return beep(640, 0.04, 0, 0.04)
   if (dlg && !inFieldMenu && (e.lb || e.rb) && turnPopup(root, e.rb ? 1 : -1)) return beep(640, 0.04, 0, 0.04)
   if (inFieldMenu && (e.l3 || e.start)) return dlg.close()
@@ -2143,7 +2212,7 @@ function padMenu(root, p) {
   if (e.a && dlg?.querySelector('#point') && !list.some(el => el.matches('[data-resolve]')) && advancePopupPage(dlg)) return beep('confirm')
   padBadges(false)
   const k = pad.keyName
-  // 面板底下不写操作说明，位置留给内容：返回、换页、旋转的键都标在各自的按钮上。
+  // No help line at the bottom of panels either: the keys are on their buttons.
   if (dlg && !talk) for (const [id, key] of [['closeSheet', 'B'], ['lanClose', 'B'], ['wardrobeLeft', 'X'], ['wardrobeRight', 'Y'], ['bulkRelease', 'X'], ['bulkTwins', 'X'], ['bulkGo', 'Y']]) {
     const el = $(id)
     if (!el || el.dataset.pad === k(key)) continue
@@ -2154,13 +2223,15 @@ function padMenu(root, p) {
   if (e.a && cur) ((talk && field.talkNext()) || cur).click()
   if (e.b) {
     if (back) back.click()
-    // 道馆学徒的约战问候一收起就开打，没有返回可按，B 不管用。
+    // A gym trainee's challenge starts the battle when closed and has no way back, so B does
+    // nothing.
     else if (dlg && !dlg.querySelector('#gymGreeting')) dlg.close()
   }
 
 }
 function padInput(p) {
-  // 同屏双人：对话刚被对方翻页或收起，这边晚了一点的确认键不算，免得跳过一句或又搭上话。
+  // Couch: a confirm just after the partner paged or closed the dialogue does not count, or it
+  // would skip a line or start talking again.
   if (couchSeat && p.press.a && field.talkHeld()) p = { ...p, press: { ...p.press, a: false } }
   if (couchSeat && enabled && Object.values(p.press || {}).some(Boolean) && !soundRunning()) unlockSound()
   if (ceremony.active()) {
@@ -2186,7 +2257,7 @@ function padInput(p) {
   }
   if (state.fight && engine.frame?.classList.contains('active')) {
     watchPadMenu(null)
-    // 战斗中 Start 触发撤退；A/B/X/Y 出牌，LB 释放绝招。
+    // In battle Start retreats, A/B/X/Y play cards and LB uses the ultimate.
     padBadges(false)
     padHint('')
     padSneakOff()
@@ -2204,7 +2275,7 @@ function padInput(p) {
   padArenaHint = ''
   if(field.storyActive() && pause.hidden){
     if(padWalking){padWalking=false;stick=null}
-    // 只找剧情栏里的：和居民聊完，关掉的对话卡里还留着同名按钮，按到它选项就没反应。
+    // Search only the story box: the closed dialogue card still has buttons with the same ids.
     const next=field.talkNext()
     if(p.press.a && next){ next.click();pad.clear();return }
     return padMenu($('storyDialogue'),p)
@@ -2214,8 +2285,9 @@ function padInput(p) {
   if (free) {
     watchPadMenu(null)
     const mag = Math.hypot(p.x, p.y)
-    // 量化到 16 个方向。方向只更新 stick，由每 88ms 一次的 steer 发出；只有起步和停下立刻发送，
-    // 且两次立即发送至少隔 120ms，摇杆抖动也不会超出服务器每秒 45 条的限流。
+    // Quantised to 16 directions. This only updates stick, which steer sends every 88 ms. Starting
+    // and stopping are sent at once, at least 120 ms apart, so a jittering stick stays below the
+    // server's limit of 45 messages a second.
     let next = null
     if (mag > (padWalking ? 0.22 : 0.32)) {
       const angle = Math.round(Math.atan2(p.y, p.x) / (Math.PI / 8)) * (Math.PI / 8)
@@ -2243,7 +2315,8 @@ function padInput(p) {
     stick = null
     steer()
   }
-  // 战场还在载入：屏幕上只有「撤退」。不给它光标，免得开战时还在连按 A 就直接撤退了；要撤退按 Start（上面已处理）。
+  // The arena is still loading and only "retreat" is on screen: give it no cursor, or repeated
+  // presses of A would retreat. Start still does (handled above).
   if (state.fight && !dlg && pause.hidden && pad.candidates(ui).every(el => el.id === 'retreat')) {
     watchPadMenu(null)
     pad.clear()
@@ -2281,7 +2354,8 @@ window.couchApi = {
         id: state.fight.id, duel: !!state.scene.duel,
       } : null,
       field: state?.scene.kind === 'field' ? field.couchInfo() : null,
-      // 合屏换边时用：这些界面开着（含钓鱼收线、进化、收服奖励等不在 dialog 里的弹层）就不换边。
+      // For swapping halves in the merged view: not while any of these is open, including overlays
+      // outside dialogs such as reeling, evolution and rewards.
       menu: field.storyActive() || !!ui.querySelector('dialog[open]') || !pause.hidden || ceremony.active() ||
         !!document.querySelector('#reelGame.show, #townPlay.show, #evoCeremony.open, #catchReward.show, #signCard.show, #haulCard.show'),
     }
@@ -2304,13 +2378,15 @@ window.couchApi = {
     }
     padInput(p)
   },
-  // 正在看的对话：两人看的是同一段时主机合成一个（talk.js）。暂停、升级等盖在上面时不合。
+  // The dialogue being read; if both read the same, the host shows one (talk.js). Not while pause,
+  // evolution or others cover it.
   talk: () => (ws && state?.scene.kind === 'field' && pause.hidden && !ceremony.active() ? field.talkInfo() : null),
   talkTogether: picked => field.talkTogether(picked),
   talkGo: stage => field.talkGo(stage),
   talkPartner: (id, cmd) => field.talkPartner(id, cmd),
   talkPress: i => field.talkPress(i),
-  // 正在玩的枫桥镇小活动：两人玩同一局时主机合成一个大面板（town_shared.js）。暂停、升级等盖在上面时不合。
+  // The current Maple Bridge minigame; if both play the same round, the host shows one panel
+  // (town_shared.js). Not while pause, evolution or others cover it.
   town: () => (ws && state?.scene.kind === 'field' && !state.fight && pause.hidden && !ceremony.active() ? field.townShared() : null),
   townShare: (on, steer) => field.townShare(on, steer),
   townPress: k => field.townPress(k),
@@ -2320,20 +2396,23 @@ window.couchApi = {
   arenaCanvas() {
     return engine.frame?.contentDocument?.getElementById('canvas') || null
   },
-  // 主机模式：战场在本页该在的位置（占位的矩形、可见性，本页视口坐标），和盖在它上面的界面（倒计时、提示、弹窗），
-  // 主机在战场上给这些挖洞，让它们照旧显示在战场上面、也照旧点得到。没开战场时为 null。
+  // Host mode: where the arena belongs in this page (rectangle and visibility of the placeholder,
+  // in viewport coordinates) and what lies above it (countdown, toast, dialogs). The host cuts
+  // holes for those, so they stay visible and clickable. null without an arena.
   arenaSlot() {
     const slot = engine.slot
     if (!slot) return null
-    // 量位置会强制重排，主机每帧都问：同一状态下对战中 100 ms、闲着 250 ms 才重新量一次（同 hud()，评审 N5）。
+    // Measuring forces a reflow and the host asks every frame: measure again only on a change, or
+    // every 100 ms in battle and 250 ms otherwise (like hud()).
     const at = performance.now(), key = slot.className + '|' + (document.body.dataset.sharedBattle || '') + (document.body.dataset.battle || '')
     if (slotCache && slotCache.key === key && at - slotCache.at < (slotCache.active ? 100 : 250)) return slotCache.out
     const r = slot.getBoundingClientRect(), css = getComputedStyle(slot), active = slot.classList.contains('active')
     const holes = [], taken = []
-    // 战场盖在本页上面，本页压在战场上的界面要挖洞露出来：#ui 下的卡片、提示、暂停、存档小标，以及不在卡片里的打开的对话框（评审 N4）。
-    // 已经挖过的元素里面的子元素不再挖（evenodd 下重叠的洞会互相抵消）。
+    // The arena covers this page, so everything above it needs a hole: cards, toast, pause and save
+    // icon under #ui, and open dialogs outside the cards. Children of an element already cut are
+    // skipped, since overlapping holes cancel out under evenodd.
     if (active) for (const el of document.querySelectorAll('#ui > :not([hidden]), #toast:not([hidden]), #pause:not([hidden]), #saveFlash.show, dialog[open]')) {
-      // 手牌和对手一栏都在战场外面，不用挖。
+      // the hand and the opponents' column are outside the arena
       if (el === sharedHand.root || el === sharedHand.info || taken.some(t => t.contains(el))) continue
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height || b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom) continue
@@ -2363,16 +2442,17 @@ window.couchApi = {
     otherBattleMusic = track
     music()
   },
-  // 合屏时上层画面要给下层的按钮留出空洞，这里报出本页可见按钮的位置（CSS 像素）。
+  // In a merged view the upper layer leaves holes for the buttons of the lower one; these are the
+  // visible buttons here (CSS pixels).
   hud() {
-    // 每 250 ms 才重新量一次：getBoundingClientRect / getComputedStyle 会强制重排。
+    // Measured at most every 250 ms: getBoundingClientRect / getComputedStyle force a reflow.
     const at = performance.now()
     if (at - hudAt < 250) return hudCache
     hudAt = at
     const out = (hudCache = [])
     for (const el of document.querySelectorAll('#ui button, #ui .stick, #fieldMoney, #wildFocus, #ui dialog[open], #toast, #requestBar, #nav button, #padHint, #episodeCard, #mapTag, #townPlay.show, #townBar.show')) {
       if (el.closest('dialog[open]') && el.tagName !== 'DIALOG') continue
-      // 禁用的按钮也看得见，同样要露出来。
+      // disabled buttons are visible too
       if (el.hidden || el.closest('[hidden]') || getComputedStyle(el).visibility === 'hidden') continue
       const r = el.getBoundingClientRect()
       if (r.width && r.height) out.push([r.left, r.top, r.width, r.height])
@@ -2382,14 +2462,16 @@ window.couchApi = {
   camera(c) {
     field.couchCamera(c)
   },
-  // 主机画面：本座位最新的状态（at 是收到的时刻，跨页可比）和只有本页知道的画面信息。
-  // world：本页这一帧会画野外（野外场景，没在对战，或对战画面还没盖上来），主机只画这样的座位。
+  // For the host picture: this seat's latest state (at is when it arrived, comparable across pages)
+  // and what only this page knows. world: this page shows the field in this frame (in the field,
+  // not in a battle or the battle not covering it yet); the host draws only such seats.
   seatState() {
     if (!state || !ws) return null
     return { state, me, code, at: stateAt, world: fieldWorld(), ...field.drawInfo() }
   },
-  // 主机每帧交来 {view, pos, z}：本座位的镜头（z 是镜头所在区域，区域还没进好时 view 为 null）和插值后的位置。
-  // 交来 null 表示主机不画本座位了，本页自己画。
+  // The host passes {view, pos, z} every frame: this seat's camera (z is its region; view is null
+  // until the region is ready) and interpolated positions. null means the host no longer draws this
+  // seat and this page does.
   view(cam) {
     if (!cam) {
       hostedAt = 0
@@ -2404,7 +2486,8 @@ window.couchApi = {
     if (side) {
       if (document.body.dataset.half !== side) {
         document.body.dataset.half = side
-        // 换边后上层要立刻按新位置挖洞，不等 hud() 的 250 ms 缓存过期。
+        // after swapping halves the holes must follow at once, without waiting for the 250 ms cache
+        // of hud()
         hudAt = 0
       }
     } else if (document.body.hasAttribute('data-half')) {
@@ -2434,8 +2517,9 @@ async function boot() {
     loadDiscoveries()
     await art.init(data)
     if (couchSeat === 2) $('sound').hidden = true
-    // 记住的音乐开关。浏览器要等第一次点击或按键才出声（见文件末尾的解锁）。
-    // 同屏 2P 不放音乐（1P 那边放），只留音效：不读 2P 存的音乐开关，免得菜单和对战的 mp3 放两遍。
+    // The remembered music switch; browsers stay silent until the first click or key (see the
+    // unlock below). Seat 2 plays no music and ignores its stored switch, or the mp3s would play
+    // twice.
     if (couchSeat !== 2 && safeGet('prologue.music') === '1') setMusic(true)
   } catch {
     panel('<p>素材加载中断</p>' + btn('reload', '重新载入'))
@@ -2447,7 +2531,9 @@ async function boot() {
   if (/^[A-Z2-9]{8}$/.test(room)) connect(room)
   else {
     home()
-    // 标题页点了同屏双人的存档：同屏页打开后 1P 直接继续它。进了房间（或被拒绝）才去掉参数，旧版页面自己刷新时不会丢。
+    // A couch save chosen on the title page: 1P continues it once the couch page is open. The
+    // parameter is removed only after entering the room (or being refused), so a page reloading for
+    // a new build does not lose it.
     const id = couchSeat === 1 && parent !== window ? new URL(parent.location.href).searchParams.get('resume') || '' : ''
     if (CODE.test(id)) connect(id)
   }
@@ -2458,7 +2544,7 @@ window.addEventListener('hashchange', () => {
   if (!ws && /^[A-Z2-9]{8}$/.test(room)) connect(room)
 })
 
-// 浏览器要求先有一次用户操作才能出声：第一次点击或按键时解锁音频。
+// Browsers need a user action before playing sound: unlock at the first click or key.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => {
   if (!enabled) return
   engine.mixAudio()

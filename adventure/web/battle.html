@@ -6,10 +6,12 @@ canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
 </style></head><body>
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas>
 <script>
-// Godot 把声音直接接到 destination。这里在中间插一道总音量（战场收起时关掉），同屏座位再加一级左右声像。
+// Godot connects its sound straight to destination. Insert a master volume, closed while the arena
+// is put away, and stereo panning for couch seats.
 const seat = Number(new URL(parent.location.href).searchParams.get('couch')) || 0
-// 战场收起后停在屏幕外，WebKit 约 10 秒才给它跑一帧，Godot 迟迟读不到 stop，战斗曲会和野外配乐叠着放。
-// 所以收起时由本页立刻静音，不等 Godot；下一场的战况帧被读走时再放开。
+// Once put away the arena is off screen, where WebKit runs about one frame in 10 s, so Godot reads
+// stop late and the battle music would overlap the field music. This page therefore mutes at once
+// without waiting for Godot, and opens again when the next battle's first frame is read.
 let arenaQuiet = () => {}
 if (window.AudioNode) {
   const connect = AudioNode.prototype.connect
@@ -56,9 +58,10 @@ if (window.AudioNode) {
 }
 </script>
 <script>
-// 战场 iframe 第一次对战后会一直留着（预热和复用），但打完只是隐藏，Godot 主循环照样每帧跑、每帧画；
-// 同屏双人时两个座位各有一个，野外会明显变卡。不在对战时把主循环降到每秒 4 次：
-// 仍然能读到下一场对战的第一帧（最多晚 250 ms），收到战况帧立刻恢复满帧。
+// The arena iframe stays after the first battle for reuse, but Godot would keep running and drawing
+// every frame while hidden, twice in couch play, and slow the field down. Between battles the main
+// loop drops to 4 runs a second: enough to read the first frame of the next battle (at most 250 ms
+// late), which restores full speed.
 let arenaIdle = false, arenaWake = () => {}
 {
   const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window)
@@ -73,7 +76,8 @@ let arenaIdle = false, arenaWake = () => {}
   window.cancelAnimationFrame = id => {
     if (id < 0) { clearTimeout(later.get(id)?.timer); later.delete(id) } else cancel(id)
   }
-  // 战况帧到了就别再等那 250 ms：服务端 40 Hz 时会攒满队列（上限 8 帧）、丢掉开场的事件。
+  // Do not wait those 250 ms once a battle frame has arrived: at 40 Hz the queue (at most 8 frames)
+  // would fill up and drop the opening events.
   arenaWake = () => {
     arenaIdle = false
     for (const [id, { cb, timer }] of later) { clearTimeout(timer); later.delete(id); raf(cb) }
@@ -82,7 +86,7 @@ let arenaIdle = false, arenaWake = () => {}
 </script>
 <script src="./index.js"></script>
 <script>
-// 同屏双人：战场画布拿到焦点时，键盘照样交给外层页面。
+// Couch play: keys still go to the outer page when the arena canvas has the focus.
 for(const type of ['keydown','keyup'])addEventListener(type,e=>{try{parent.parent.couchHost?.key(e,type==='keydown')}catch{}})
 const owner=parent.prologueEngine
 let queue=[]
@@ -91,11 +95,12 @@ window.arenaRead=()=>{
  if(next?.state)arenaQuiet(false)
  return next?.text||''
 }
-// 同屏双人的手柄输入单独排队，不和战况帧挤在一起。
+// Couch controller input has its own queue, apart from battle frames.
 let pads=[]
 window.arenaPad=data=>{if(pads.length<16)pads.push(JSON.stringify(data))}
 window.arenaPadRead=()=>pads.shift()||''
-// 外层游戏已经由玩家开启声音，向战斗引擎传递同一份声音设置。
+// The player has already enabled sound in the outer game; pass the same settings to the battle
+// engine.
 let audioSettings=''
 window.arenaAudioSettings=data=>{
  audioSettings=JSON.stringify(data)
@@ -103,7 +108,8 @@ window.arenaAudioSettings=data=>{
 }
 window.arenaAudioRead=()=>{const data=audioSettings;audioSettings='';return data}
 window.arenaSfx=priority=>owner.battleSfx(priority)
-// 刚载入（预热）时先空闲；owner.ready 若正处在对战中会立刻推战况帧，再把主循环唤醒。
+// Idle right after loading (warm-up). If a battle is already on, owner.ready pushes a frame at
+// once, which wakes the main loop.
 window.arenaBooted=()=>{arenaIdle=true;owner.ready(window)}
 // The seat page keeps ticking while its preloaded arena is outside the visible area.
 window.arenaMounted=id=>parent.requestAnimationFrame(()=>parent.requestAnimationFrame(()=>owner.mount(id,window)))
@@ -123,10 +129,11 @@ const canvas=document.getElementById('canvas')
     const webgl = ['webgl', 'webgl2', 'experimental-webgl'].includes(type)
     // Shared local battles sample the first seat's arena after Godot has drawn it.
     const gl = getContext(type, webgl && seat ? { ...options, preserveDrawingBuffer: true } : options)
-    // Godot 的 2D 着色器带 flat 变量。WebGL 规定 flat 取「最后一个顶点」的值，Metal 只会取第一个，
-    // 所以 Safari 内核每画一次就另建一个 64 KB 的索引缓冲来换顺序：对战时每秒几千个，几场就涨过 8 GB，
-    // 系统直接结束网页，玩家看到的是「玩着玩着退出」。改成取第一个顶点就不用换了；
-    // 同一次绘制里各顶点的 flat 值本来就一样，画面不变。没有这个扩展的浏览器照旧。
+    // Godot's 2D shaders have flat varyings. WebGL takes flat values from the last vertex while
+    // Metal only takes the first, so WebKit creates a 64 KB index buffer per draw call to reorder
+    // them: thousands a second, over 8 GB within a few battles, until the system kills the page.
+    // Taking the first vertex avoids that. All vertices of a draw have the same flat value, so the
+    // picture does not change. Browsers without the extension are unaffected.
     const provoking = webgl && gl?.getExtension('WEBGL_provoking_vertex')
     if (provoking) provoking.provokingVertexWEBGL(provoking.FIRST_VERTEX_CONVENTION_WEBGL)
     return gl
@@ -134,7 +141,8 @@ const canvas=document.getElementById('canvas')
 }
 canvas.addEventListener('webglcontextlost',()=>owner.contextLost(window))
 const engine=new Engine({executable:'index',canvasResizePolicy:0,focusCanvas:false,canvas,onProgress:(n,m)=>owner.progress(n,window)})
-// startGame 拆成两步：下载、编译不占主线程；start（callMain）会占住两三秒，等 owner.gate 放行再做（warmup.js）。
+// startGame in two steps: download and compile do not block the main thread; start (callMain)
+// blocks it for two or three seconds and waits for owner.gate (warmup.js).
 Promise.all([engine.init('index'),engine.preloadFile('index.pck','index.pck')])
  .then(()=>owner.gate?.(window))
  .then(()=>engine.start({args:['--main-pack','index.pck']}))

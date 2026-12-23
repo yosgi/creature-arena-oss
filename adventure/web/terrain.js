@@ -1,22 +1,26 @@
-// 野外地形的像素生成管线（纯函数，不碰 DOM，node 里可测）。
+// Pixel generation of outdoor terrain: pure functions without the DOM, so node can test them.
+// 1. Ramps: zonePalette(look) in palette.js gives each material a 6-step colour ramp.
+// 2. Base: several 24x24 tiles of ramp indices per material (blades, grains, ripples, cracks),
+//    generated from the region seed. Large-scale shading is value noise in world coordinates with
+//    4x4 ordered (Bayer) dither, which hides seams and repeats.
+// 3. Transitions: 47-tile blob autotiling (8-neighbour bit mask, a corner counts only when both
+//    adjacent edges do). The 47 shapes are computed: the distance of each pixel to the outer edges
+//    and inner corners, minus a margin and some periodic noise. Neighbours in a layer use noise
+//    with the same 24 px period, so seams match exactly.
+// 4. Layers from low to high: ground, forest floor, shore, tall grass, road, cliff, water, deep
+//    water. A higher layer leaves a margin inside its own tile that shows the layers below, so
+//    shore transitions lie in water tiles, where nobody walks, and road edges in road tiles.
+// 5. Animation (glints on water, foam at the shore) goes into small atlases; field.js draws only
+//    visible water tiles each frame.
 //
-// 1. 色阶：palette.js 的 zonePalette(look) 给每种材质一条 6 级色阶。
-// 2. 底图：每种材质几张 24×24 的「色阶下标」小图（草叶、土粒、沙纹、石缝……），按区域种子确定性生成；
-//    大块的明暗起伏用世界坐标的值噪声 + 4×4 有序抖动（Bayer）叠上去，所以重复的小图看不出接缝和格子。
-// 3. 过渡：47 块 blob 自动拼接（8 邻域位掩码，角位只在两条相邻边都在时才算）。
-//    47 种形状不手画：按掩码算出格内每个像素到「外侧边 / 内凹角」的距离，再减去边距和一点周期噪声，
-//    得到带毛边的距离场；同一图层的相邻格用同一个 24 像素周期的噪声，接缝处严丝合缝。
-//    技术参考：blob 自动拼接的位掩码约定见 cr31「Blob tileset」一文；用边缘遮罩合成过渡块的思路参考
-//    TilePipe（github.com/aleksandrbazhin/TilePipe，MIT）。这里的代码全部自己写，没有拷任何代码和图片。
-// 4. 图层（低 → 高）：地面、林下、沙岸/泥岸、高草、道路、岩崖、水、深水。高的图层在自己的格子里留出边距，
-//    露出下面的图层，所以水岸的过渡落在水格里（人走不到），路边的过渡落在路格里。
-// 5. 动画层（水面闪光、岸边浪花）另外生成小图集，field.js 每帧只画看得见的水格。
+// The bit mask convention follows cr31's "Blob tileset" article and the edge mask idea TilePipe
+// (github.com/aleksandrbazhin/TilePipe, MIT). No code or images were copied.
 import { zonePalette, parseHex, ACCENTS } from './palette.js'
 
 export const TILE = 24
 const T = TILE, N = T * T
 
-// ---- 确定性随机 ----
+// ---- Deterministic random numbers ----
 export function hash3(x, y, s) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(s | 0, 0x5bd1e995)
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
@@ -28,7 +32,7 @@ export function rng(seed) {
   let s = (Math.floor(hash3(seed, 7, 11) * 4294967295) >>> 0) || 1
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 }
 }
-// 值噪声（双线性 + smoothstep）；period>0 时格点按周期回绕，用来做无缝的小图。
+// Value noise (bilinear with smoothstep). With period > 0 the lattice wraps, for seamless tiles.
 export function noise(seed, x, y, period = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi
   const w = v => period ? ((v % period) + period) % period : v
@@ -37,14 +41,15 @@ export function noise(seed, x, y, period = 0) {
   const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy)
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
-// 4×4 有序抖动阈值（0～1）。
+// 4x4 ordered dither thresholds (0-1).
 export const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16)
 export const bayer = (x, y) => BAYER4[(y & 3) * 4 + (x & 3)]
 
-// ---- 47 块 blob 自动拼接 ----
-// 位：N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128（顺时针，从正上方开始）。
+// ---- 47-tile blob autotiling ----
+// Bits: N=1 NE=2 E=4 SE=8 S=16 SW=32 W=64 NW=128, clockwise from the top.
 export const BIT = { N: 1, NE: 2, E: 4, SE: 8, S: 16, SW: 32, W: 64, NW: 128 }
-// 角位只有在两条相邻边都连着时才有意义，否则清掉。这样 256 种掩码归并成 47 种。
+// A corner bit only means something when both adjacent edges are connected; otherwise clear it.
+// That reduces 256 masks to 47.
 export function reduceMask(m) {
   let r = m & (1 | 4 | 16 | 64)
   if ((m & 2) && (m & 1) && (m & 4)) r |= 2
@@ -57,15 +62,15 @@ export const BLOB_MASKS = [...new Set(Array.from({ length: 256 }, (_, m) => redu
 export const BLOB_INDEX = Int8Array.from({ length: 256 }, (_, m) => BLOB_MASKS.indexOf(reduceMask(m)))
 export const FULL = BLOB_INDEX[255]
 export const blobIndex = m => BLOB_INDEX[m & 255]
-// inside(dx,dy) 判断邻格是否同属一层。
+// inside(dx,dy) tells whether the neighbour belongs to the same layer.
 export function neighbourMask(inside) {
   return (inside(0, -1) ? 1 : 0) | (inside(1, -1) ? 2 : 0) | (inside(1, 0) ? 4 : 0) | (inside(1, 1) ? 8 : 0) |
     (inside(0, 1) ? 16 : 0) | (inside(-1, 1) ? 32 : 0) | (inside(-1, 0) ? 64 : 0) | (inside(-1, -1) ? 128 : 0)
 }
 
-// 一块过渡形状的距离场：>=0 在图层里（数值约等于离边界的像素数），<0 露出下面的图层。
-// margin 边距、amp 毛边幅度、seed 毛边噪声（24 像素周期，相邻格接得上）。
-// 24 像素周期的毛边噪声表（同一个 seed 只算一次，47 种形状共用）。
+// Edge noise tables with a period of 24 px, one per seed, shared by the 47 shapes. The distance
+// field of a shape is >= 0 inside the layer (roughly pixels from the edge) and < 0 where the layer
+// below shows; amp is the roughness of the edge.
 const edgeTables = new Map()
 function edgeTable(seed) {
   let t = edgeTables.get(seed)
@@ -81,19 +86,20 @@ export function blobShape(index, margin, amp, seed) {
   const m = BLOB_MASKS[index], out = new Float32Array(N), table = edgeTable(seed)
   const has = b => (m & b) !== 0
   const rr = Math.max(2, margin)
-  // 毛边不能超过边距，否则断开的那一侧会有像素顶到格子边上，和邻格接不上。
+  // The roughness must stay below the margin, or pixels on a disconnected side touch the tile's
+  // edge and do not match the neighbour.
   amp = Math.min(amp, margin - .5)
   for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
     const x = px + .5, y = py + .5
     const q = { N: y - margin, S: T - y - margin, W: x - margin, E: T - x - margin }
     let d = 99
     for (const s of ['N', 'E', 'S', 'W']) if (!has(BIT[s])) d = Math.min(d, q[s])
-    // 凸角磨圆：两条相邻边都缺时，角上用圆弧代替直角。
+    // Outer corners: where both adjacent edges are missing, an arc replaces the right angle.
     for (const [a, b] of [['N', 'E'], ['E', 'S'], ['S', 'W'], ['W', 'N']]) {
       if (has(BIT[a]) || has(BIT[b])) continue
       if (q[a] < rr && q[b] < rr) d = Math.min(d, rr - Math.hypot(rr - q[a], rr - q[b]))
     }
-    // 内凹角：两条相邻边都在、对角缺时，角上挖掉一个四分之一圆。
+    // Inner corners: both adjacent edges present but the diagonal missing; cut a quarter circle.
     const corner = [['NE', T, 0], ['SE', T, T], ['SW', 0, T], ['NW', 0, 0]]
     for (const [c, cx, cy] of corner) {
       const [a, b] = [c[0], c[1]]
@@ -105,35 +111,36 @@ export function blobShape(index, margin, amp, seed) {
   return out
 }
 
-// ---- 图层 ----
+// ---- Layers ----
 export const L = { GROUND: 0, FOREST: 1, SHORE: 2, TALL: 3, PATH: 4, CLIFF: 5, WATER: 6, DEEP: 7 }
 const LAYERS = 8
-// [边距, 毛边]：边距决定过渡带落在格子里多深。
+// [margin, roughness]: the margin decides how deep the transition lies inside the tile.
 const SHAPE = { 1: [4, 3], 2: [1.5, 2], 3: [3, 3], 4: [2.5, 1.6], 5: [1, 1.2], 6: [3, 1.5], 7: [7, 4.5] }
 const isWater = k => k === '~' || k === '+'
 const PASS = '.=+,'
 
-// 岩块要不要画立着的石头：身边 8 格有能走的地方才画（翻找、碰撞都只在这些格子上发生）；
-// 被岩块团团围住、谁也走不到的格子只画岩崖地形，石头堆不再一层叠一层。
+// Whether rock needs a standing boulder: only when one of the 8 neighbours can be walked on, since
+// searching and collision happen only there. Rock nobody can reach is drawn as cliff terrain.
 export function needsBoulder(rows, i, j) {
   for (let y = j - 1; y <= j + 1; y++) for (let x = i - 1; x <= i + 1; x++)
     if (PASS.includes(rows[y]?.[x] ?? 'R')) return true
   return false
 }
 
-// 这一格画不画立着的石头：能走到的岩块都画；走不到、但又不够厚、没进岩崖地形层的零散岩块也画，
-// 免得一块挡路的岩块看上去是空地。
+// Whether this tile gets a standing boulder: all reachable rock, and also unreachable scattered
+// rock too thin for the cliff layer, so that a blocking tile never looks empty.
 export function drawsBoulder(model, i, j) {
   return model.rows[j][i] === 'R' && (needsBoulder(model.rows, i, j) || !model.member[L.CLIFF][j * model.W + i])
 }
 
-// 每种材质的底图生成器：返回 576 个「色阶下标」（0～5），16+k 表示点缀色 ACCENTS[k]。
+// Base tile generators per material: 576 ramp indices (0-5); 16+k means accent colour ACCENTS[k].
 function blank(v = 3) { return new Uint8Array(N).fill(v) }
 const put = (b, x, y, v) => { if (x >= 0 && y >= 0 && x < T && y < T) b[y * T + x] = v }
 const MAT = {
   grass(r, o) {
-    // 草地：密密的短草叶（根暗一级、叶尖亮一级，高 2～3 像素），夹几粒亮点暗点；
-    // 都只差 ±1 级，远看是细腻的草纹，不会花。整片的明暗起伏交给世界坐标的噪声。
+    // Grass: dense short blades 2-3 px high, one step darker at the root and lighter at the tip,
+    // with a few light and dark dots. Everything stays within one step; large-scale shading comes
+    // from world noise.
     const b = blank(3)
     for (let n = 0; n < 6; n++) put(b, 1 + (r() * 22 | 0), 1 + (r() * 22 | 0), r() < .5 ? 2 : 4)
     for (let n = 0; n < 24; n++) {
@@ -148,7 +155,7 @@ const MAT = {
       put(b, x - 1, y - 1, 2); put(b, x, y - 1, 2); put(b, x + 1, y - 1, 2)
       put(b, x - 2, y - 2, 4); put(b, x, y - 2, 4); put(b, x, y - 3, 5); put(b, x + 2, y - 2, 4)
     }
-    // 零星的小花点（1 像素），所有草地变体都有一点。
+    // A few single-pixel flowers in every variant.
     if (o.flowers) for (let n = 0; n < 2; n++) if (r() < .45) put(b, 2 + (r() * 20 | 0), 2 + (r() * 20 | 0), 16 + (r() * ACCENTS.length | 0))
     if (o.flowers && o.bloom && r() < .5) {
       const x = 4 + (r() * 15 | 0), y = 5 + (r() * 14 | 0), a = 16 + (r() * ACCENTS.length | 0)
@@ -158,7 +165,7 @@ const MAT = {
     return b
   },
   tall(r) {
-    // 茂盛的草（地图上的 ','）：比普通草地密一些，几簇小草丛错开排，叶尖发亮。
+    // Lush grass (',' on the map): denser, with staggered tufts and bright tips.
     const b = blank(3)
     for (let n = 0; n < 14; n++) put(b, r() * 24 | 0, r() * 24 | 0, r() < .5 ? 2 : 4)
     const clumps = [[6, 8], [17, 6], [11, 17], [21, 19]]
@@ -191,7 +198,8 @@ const MAT = {
     return b
   },
   cobble(r) {
-    // 石板错缝：每行 8 像素高，单双行错开 6 像素，宽 12 像素，正好 24 像素一个周期，各变体只换石头深浅。
+    // Offset paving: rows 8 px high, alternate rows shifted by 6 px, stones 12 px wide, which makes
+    // exactly one 24 px period. Variants only change the shade of stones.
     const b = blank(1)
     for (let row = 0; row < 3; row++) for (let s = -1; s < 2; s++) {
       const sx = s * 12 + (row % 2) * 6, sy = row * 8, tone = r() < .3 ? 4 : r() < .25 ? 2 : 3
@@ -219,7 +227,7 @@ const MAT = {
   soil(r) {
     const b = blank(3)
     for (let n = 0; n < 46; n++) put(b, r() * 24 | 0, r() * 24 | 0, r() < .55 ? 2 : 4)
-    // 一道细裂缝：随机游走，旁边一像素亮边。
+    // A thin crack: a random walk with a bright pixel beside it.
     if (r() < .7) {
       let x = 4 + (r() * 14 | 0), y = 4 + (r() * 14 | 0)
       for (let k = 0; k < 7; k++) { put(b, x, y, 1); put(b, x + 1, y, 4); x += r() < .5 ? 1 : 0; y += 1; if (r() < .3) x-- }
@@ -262,7 +270,8 @@ const MAT = {
     return b
   },
   lava(r) {
-    // 熔岩：偶尔一块圆乎乎的半凝固暗壳（亮边朝上），两三道弯弯的亮纹。
+    // Lava: now and then a round half-solid crust with a bright upper edge, and two or three curved
+    // bright lines.
     const b = blank(3)
     if (r() < .6) {
       const cx = 5 + r() * 14, cy = 5 + r() * 14, rad = 1.8 + r() * 1.6
@@ -280,17 +289,17 @@ const MAT = {
 }
 export const MATERIALS = Object.keys(MAT)
 export const VARIANTS = 8
-// 一种材质的一张底图（确定性：同样的 seed / 材质 / 变体，像素一模一样）。
+// One base tile of a material; the same seed, material and variant give identical pixels.
 export function baseTile(material, variant, seed, opts = {}) {
   return MAT[material](rng(seed * 131 + MATERIALS.indexOf(material) * 17 + variant), opts)
 }
 
-// ---- 一片野外的模型：图层归属、blob 下标、色阶、底图 ----
+// ---- Model of an outdoor region: layers, blob indices, ramps, base tiles ----
 export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const H = rows.length, W = rows[0].length
   const pal = zonePalette(look)
   const kindAt = (x, y) => rows[Math.max(0, Math.min(H - 1, y))][Math.max(0, Math.min(W - 1, x))]
-  // 到最近水格的切比雪夫距离（只算到 3），用来铺沙滩。
+  // Chebyshev distance to the nearest water tile (up to 3), for beaches.
   const wd = new Uint8Array(W * H).fill(9)
   if (!pal.lava) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (isWater(rows[y][x])) {
     for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
@@ -308,7 +317,7 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     if (isWater(k)) {
       member[L.WATER][c] = 1
       member[L.SHORE][c] = 1
-      // 深水：周围两圈都是水（窄河只有浅水，湖和海中间才变深）。
+      // Deep water: two rings of water all around, so narrow rivers stay shallow.
       let all = true
       for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!isWater(kindAt(x + i, y + j))) all = false
       if (all) member[L.DEEP][c] = 1
@@ -321,7 +330,8 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     }
   }
   const blob = Array.from({ length: LAYERS }, () => new Int8Array(W * H).fill(-1))
-  // 8 个邻格按 N NE E SE S SW W NW 的顺序对应位 1..128；地图外当作和自己一样，边上不会出现假的岸线。
+  // The 8 neighbours N NE E SE S SW W NW map to bits 1..128. Outside the map counts as the same
+  // layer, so no false shoreline appears at the border.
   const DIRS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
   for (let l = 1; l < LAYERS; l++) {
     const mem = member[l]
@@ -341,18 +351,18 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
   const groundMat = pal.ground
   const R = pal.ramps
   const lavaShore = pal.lava
-  // 每层用哪种材质的底图和色阶。
+  // Material of base tile and ramp for each layer.
   const layerMat = [
     [groundMat, R.ground], ['forest', R.forest], [pal.beach ? 'sand' : lavaShore ? 'soil' : 'dirt', R.shore],
     ['tall', R.lush], [pal.path === 'packed' ? 'sand' : pal.path, R[pal.path]], ['cliff', R.cliff],
     [pal.lava ? 'lava' : 'water', R.shallow], [pal.lava ? 'lava' : 'deep', R.deep],
   ]
-  // 每层 4 张底图；每格挑哪张由格子坐标的哈希决定。
+  // Four base tiles per layer; a hash of the tile coordinates picks one.
   const tiles = layerMat.map(([mat]) => Array.from({ length: VARIANTS }, (_, v) =>
     baseTile(mat, v, seed, { tufts: !!look.tufts, flowers: !look.soil && groundMat === 'grass', bloom: v >= 2 })))
   const variants = new Uint8Array(W * H)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) variants[y * W + x] = Math.floor(hash3(x, y, seed + 3) * VARIANTS)
-  // 木桥按连通的一整座桥定方向（包围盒宽就是东西向走），一座桥的木板朝向一致。
+  // A connected bridge has one direction for all its planks: a wide bounding box means east-west.
   const bridge = new Int16Array(W * H).fill(-1), across = []
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (rows[y][x] !== '+' || bridge[y * W + x] >= 0) continue
@@ -372,7 +382,8 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
     across.push(x1 - x0 >= y1 - y0)
   }
   const bridgeAcross = (x, y) => across[bridge[y * W + x]] ?? true
-  // 软图层：茂盛草；沙地区的压实沙路（沙地上的路本来就淡，按格子切会是一块块方斑）。
+  // Soft layers: lush grass, and packed sand paths in sand regions, which are too faint to be cut
+  // along tiles.
   const soft = []
   soft[L.TALL] = true
   if (pal.path === 'packed') soft[L.PATH] = true
@@ -386,24 +397,24 @@ export function buildModel(rows, look = {}, seed = look.seed ?? 0) {
       near[l][y * W + x] = any
     }
   }
-  // 区域花色：从点缀色里按种子挑三种（第一章果园、牧场这类花多的区域花更密）。
+  // Three flower colours per region, picked from the accents by seed; flowery regions get more.
   const fr = rng(seed * 3 + 71), pool = ACCENTS.map(parseHex).filter((_, k) => k !== 2)
   const flowers = [0, 1, 2].map(() => pool.splice(Math.floor(fr() * pool.length), 1)[0])
   const flowerRate = look.detail === 'daisies' ? .2 : look.soil ? 0 : .15
-  // 深浅水中间的过渡色阶。
+  // Ramp between shallow and deep water.
   const deepMid = R.shallow.map((c, i) => c.map((v, n) => (v + R.deep[i][n]) >> 1))
   return { rows, W, H, look, seed, pal, member, blob, shape, tiles, variants, layerMat, kindAt, deepMid, bridgeAcross, soft, near, flowers, flowerRate,
-    // 给 field.js：某格某层的 blob 下标（不在该层时是 -1）。
+    // For field.js: blob index of a tile in a layer, -1 when it is not in it.
     blobAt: (l, x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : blob[l][y * W + x] }
 }
 
-// ---- 合成一块地形（cw×ch 格，从 (cx0, cy0) 格开始）成 RGBA 像素 ----
+// ---- Compose a chunk (cw x ch tiles from tile (cx0, cy0)) into RGBA pixels ----
 export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
   const { W, H, member, blob, shape, layerMat, seed, rows } = model
   const pw = cw * T, ph = ch * T
   const out = new Uint8ClampedArray(pw * ph * 4)
   const ramps = layerMat.map(m => m[1])
-  // 每条色阶的「半级」色：[i*2] 是 i 和 i-1 的中间色，[i*2+1] 是 i 和 i+1 的中间色。
+  // Half steps of each ramp: [i*2] lies between i and i-1, [i*2+1] between i and i+1.
   const halfCache = new Map()
   const halves = r => {
     let h = halfCache.get(r)
@@ -418,7 +429,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     return h
   }
   const accents = ACCENTS.map(parseHex)
-  // 某层在世界像素 (x, y) 的距离场值；不在该层是 -99。
+  // Distance field of a layer at world pixel (x, y); -99 outside the layer.
   const dAt = (l, x, y) => {
     let i = Math.floor(x / T), j = Math.floor(y / T)
     if (i < 0) i = 0; else if (i >= W) i = W - 1
@@ -427,10 +438,12 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     if (!member[l][c]) return -99
     return shape(l, blob[l][c])[(((y % T) + T) % T) * T + (((x % T) + T) % T)]
   }
-  // 大块明暗：世界坐标的两层值噪声。每 4 像素算一个点，中间双线性插值（省掉每像素 8 次哈希）。
+  // Large-scale shading: two layers of value noise in world coordinates, sampled every 4 px and
+  // interpolated, to save 8 hashes per pixel.
   const ox = cx0 * T, oy = cy0 * T
-  // 网格四周多留一圈（左上各 4 像素、右下各 8 像素），查本块外一两像素（投影、草丛下沿）时取到的
-  // 和相邻块里同一位置的值完全一样，块与块之间不会有接缝。网格点都在世界坐标 4 的倍数上。
+  // The grid has a border (4 px upper left, 8 px lower right), so lookups a pixel or two outside
+  // the chunk give exactly the values of the neighbouring chunk and no seams appear. Grid points
+  // lie on multiples of 4 in world coordinates.
   const gw = pw / 4 + 4, gh = ph / 4 + 4, grid = new Float32Array(gw * gh), grid2 = new Float32Array(gw * gh)
   for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
     const x = ox - 4 + gx * 4, y = oy - 4 + gy * 4
@@ -445,8 +458,8 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
   }
   const tone = (px, py) => lerpGrid(grid, px, py)
-  // 软图层（茂盛草、沙地上的压实沙路）：不按格子切，而是把格子归属在格心之间平滑插值，再叠一层噪声，
-  // 取 0.5 等值线当边界，所以是顺着噪声走的圆润轮廓，不是一格一格的方块。返回 >0.5 在层内。
+  // Soft layers are not cut along tiles: membership is interpolated between tile centres, noise is
+  // added and the 0.5 contour is the border, which gives rounded outlines. > 0.5 is inside.
   const soft = model.soft
   const softField = (l, x, y) => {
     const u = x / T - .5, v = y / T - .5, i0 = Math.floor(u), j0 = Math.floor(v)
@@ -456,14 +469,14 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     const ia = i0 < 0 ? 0 : i0 >= W ? W - 1 : i0, ib = i0 + 1 >= W ? W - 1 : i0 + 1 < 0 ? 0 : i0 + 1
     const ja = (j0 < 0 ? 0 : j0 >= H ? H - 1 : j0) * W, jb = (j0 + 1 >= H ? H - 1 : j0 + 1 < 0 ? 0 : j0 + 1) * W
     const a = m[ja + ia], b = m[ja + ib], c = m[jb + ia], d = m[jb + ib]
-    // 四个格心都在层里或都不在时，只有噪声能把它推过 0.5 的一半，直接判定，省掉插值噪声。
+    // When all four centres agree, noise cannot cross 0.5; decide at once and skip it.
     if (a + b + c + d === 4) return 1.2
     if (a + b + c + d === 0) return -.2
     const f = a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy
     return f + (lerpGrid(grid2, x - ox, y - oy) - .5) * .7
   }
   const topBuf = new Uint8Array(pw * ph)
-  // 逐格处理：一格里的图层归属、形状、底图只取一次。
+  // Look up layers, shapes and base tiles once per tile.
   const tl = model.tiles, variants = model.variants
   const cellShapes = new Array(LAYERS)
   for (let j = cy0; j < cy0 + ch; j++) for (let i = cx0; i < cx0 + cw; i++) {
@@ -475,7 +488,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     }
     for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
       const x = i * T + lx, y = j * T + ly, px = x - ox, py = y - oy, k = ly * T + lx
-      // 最上面盖住这个像素的图层。
+      // The topmost layer covering this pixel.
       let top = 0, d = 99
       if (any) for (let l = LAYERS - 1; l > 0; l--) {
         if (soft[l]) {
@@ -490,28 +503,30 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       topBuf[py * pw + px] = top
       let code = tl[top][variant][k], ramp = ramps[top], dx = 0
       const b = BAYER4[(y & 3) * 4 + (x & 3)]
-      // 陆地上的大块明暗起伏（±1 级，抖动过渡）。
-      // 大块明暗只差半级（两级之间的中间色），边界只抖动很窄的一圈，远看是柔和的色块，不是满屏网点。
+      // Large-scale shading on land differs by only half a step, with a narrow dithered border:
+      // soft patches from afar, not a screen full of dots.
       let half = 0
       if (code < 16) {
-        // 水面、沙地、路面的起伏再弱一点，免得发花。
+        // Weaker still on water, sand and roads.
         const gain = top >= L.WATER && !model.pal.lava ? 2 : top === L.PATH || model.pal.ground === 'sand' ? 1.9 : 2.4
         const s = (tone(px, py) - .5) * gain, e = (b - .5) * .16
         half = s > .56 + e ? 1 : s < -.44 + e ? -1 : 0
       }
       if (top === L.TALL) {
-        // 草丛下沿暗一级，像隆起的一块。
+        // The lower edge of tufts is a step darker, as if raised.
         if (d < 2.5 && softField(L.TALL, x, y + 1) <= .5) half = -1
       } else if (top === L.PATH) {
-        // 路边磨损：最外一圈暗半级（石板路本身有灰缝，不再加）。
+        // Worn road edge: the outermost ring is half a step darker, except on paving, which has its
+        // own joints.
         if (d < 1.4 && code < 16 && model.pal.path === 'dirt') half = -1
       } else if (top === L.SHORE) {
-        // 水边湿掉的一窄条沙 / 泥。
+        // A narrow strip of wet sand or mud at the water.
         const w = dAt(L.WATER, x, y)
         if (w > -99 && w > -2.6 + b) dx -= 1
       } else if (top === L.CLIFF && !(blob[L.CLIFF][c] === FULL && ly >= 2 && ly < 16 && lx > 0 && lx < 23)) {
-        // 岩崖：南侧 7 像素是崖壁（竖纹、越往下越暗），上沿一像素亮边，左右描边。
-        // （整块被岩崖包住的格子中间部分不可能碰到边，跳过逐像素检查。）
+        // Cliff: the southern 7 px are the face (vertical streaks, darker downwards), with a bright
+        // upper edge and outlined sides. The middle of enclosed tiles cannot touch an edge and
+        // skips the check.
         let face = 0
         for (let k = 1; k <= 7; k++) if (dAt(L.CLIFF, x, y + k) < 0) { face = k; break }
         if (face) {
@@ -523,17 +538,17 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
         else if (dAt(L.CLIFF, x - 1, y) < 0 || dAt(L.CLIFF, x + 1, y) < 0) { code = 1; dx = 0 }
         else if (dAt(L.CLIFF, x, y - 2) < 0) { code = 4; dx = 0 }
       } else if (top === L.WATER) {
-        // 岸边：最外一像素浪花，往里两像素浅一点（抖动）。
+        // Shore: one pixel of foam outside, then two lighter dithered pixels.
         if (d < 1) { code = 5; dx = 0 }
         else if (d < 3 && b < .6) { code = Math.max(code, 4); dx = 0 }
       } else if (top === L.DEEP) {
-        // 深浅水之间 9 像素用抖动渐变。
+        // A dithered gradient of 9 px between shallow and deep water.
         const t = d / 9 + (b - .5) * .1
         if (t < .34) { code = tl[L.WATER][variant][k]; ramp = ramps[L.WATER] }
         else if (t < .67) { code = tl[L.WATER][variant][k]; ramp = model.deepMid }
       }
-      // 投影：岩崖往南投 3 像素，高草丛往南投 1 像素。
-      // 只有本格或正上方一格属于该层时才可能有投影，先用格子归属筛掉绝大多数像素。
+      // Shadows: 3 px south of cliffs, 1 px south of tall grass. Only possible when this tile or
+      // the one above belongs to the layer, which rules out most pixels.
       const up = j > 0 && ly < 3 ? c - W : c
       if (top < L.CLIFF && (member[L.CLIFF][c] || member[L.CLIFF][up])) {
         if (dAt(L.CLIFF, x, y - 1) >= 0 || (dAt(L.CLIFF, x, y - 2) >= 0) || (dAt(L.CLIFF, x, y - 3) >= 0 && b < .5)) dx -= 2
@@ -549,7 +564,8 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]; out[o + 3] = 255
     }
   }
-  // 地面点缀：每格按种子掷骰，撒小花（区域花色）、草丛、小石子；只画在露出地面 / 茂盛草的像素上。
+  // Ground details: a seeded roll per tile places flowers, tufts and pebbles, drawn only on exposed
+  // ground or lush grass.
   const pal = model.pal, gR = ramps[0], stone = pal.ramps.boulder, flowers = model.flowers
   const paint = (x, y, rgb) => {
     const px = x - ox, py = y - oy
@@ -566,28 +582,30 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
     const x = i * T + 3 + Math.floor(h2 * 16), y = j * T + 4 + Math.floor(h3 * 15)
     const grass = pal.ground === 'grass'
     if (grass && h1 < model.flowerRate) {
-      // 小花：十字花瓣 + 花心，底下一像素花茎影子；偶尔旁边再开一朵小的。
+      // Flower: four petals and a centre, one pixel of stem shadow, sometimes a smaller one beside
+      // it.
       const fc = flowers[Math.floor(hash3(i, j, seed + 64) * flowers.length)], core = accents[2]
       paint(x, y + 2, gR[1]); paint(x, y + 1, gR[2])
       paint(x - 1, y, fc); paint(x + 1, y, fc); paint(x, y - 1, fc); paint(x, y, core)
       if (h2 < .5) { paint(x + 4, y + 3, gR[1]); paint(x + 4, y + 2, fc) }
     } else if (h1 < model.flowerRate + .42 && pal.ground !== 'sand') {
-      // 草丛：五根叶子，根部暗、叶尖亮。
+      // Tuft: five blades, dark roots, bright tips.
       const lo = pal.ground === 'snow' ? pal.ramps.lush : gR
       for (let k = -2; k <= 2; k++) paint(x + k, y, lo[1])
       paint(x - 2, y - 1, lo[2]); paint(x - 1, y - 1, lo[2]); paint(x, y - 1, lo[2]); paint(x + 1, y - 1, lo[2]); paint(x + 2, y - 1, lo[2])
       paint(x - 2, y - 2, lo[4]); paint(x, y - 2, lo[3]); paint(x, y - 3, lo[5]); paint(x + 2, y - 2, lo[4])
       paint(x - 1, y - 2, lo[3]); paint(x + 1, y - 2, lo[3])
     } else if (h1 > (grass ? .92 : pal.ground === 'sand' ? .9 : .76)) {
-      // 小石子：亮面朝左上，右下一像素影子。
+      // Pebble: lit from the upper left, one pixel of shadow at the lower right.
       paint(x, y, stone[4]); paint(x + 1, y, stone[3]); paint(x, y + 1, stone[2]); paint(x + 1, y + 1, stone[1])
       paint(x + 2, y + 1, gR[1]); paint(x + 1, y + 2, gR[1])
     }
   }
-  // 木桥：横向木板一条条铺满（板缝深、板面上沿亮、两头钉子），和原来的桥一样一眼看得出是能走的桥面；
-  // 两侧临水的边描一道深色边，桥下的水投一道影子。
+  // Wooden bridge: planks across with dark gaps, bright upper edges and nails, clearly walkable;
+  // dark edges towards the water and a shadow on it.
   const wood = pal.ramps.wood
-  // 从上一块的最后一行开始扫：那一行的桥投在本块第一行水面上的影子也要画（否则块边上缺一条影子）。
+  // Start with the last row of the chunk above: the shadow of its bridge falls on this chunk's
+  // first row.
   for (let j = Math.max(0, cy0 - 1); j < Math.min(H, cy0 + ch); j++) for (let i = cx0; i < Math.min(W, cx0 + cw); i++) {
     if (rows[j][i] !== '+') continue
     if (j >= cy0) {
@@ -604,7 +622,7 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
       out[o] = rgb[0]; out[o + 1] = rgb[1]; out[o + 2] = rgb[2]
     }
     }
-    // 桥下（南侧水格）的影子。
+    // Shadow under the bridge on the water tile to the south.
     if (rows[j + 1]?.[i] === '~' && j + 1 < cy0 + ch) for (let ly = 0; ly < 3; ly++) for (let lx = 0; lx < T; lx++) {
       if (ly === 2 && bayer(lx, ly) > .5) continue
       const o = (((j + 1 - cy0) * T + ly) * pw + (i - cx0) * T + lx) * 4
@@ -614,9 +632,10 @@ export function renderChunk(model, cx0, cy0, cw = 8, ch = 8) {
   return { data: out, w: pw, h: ph }
 }
 
-// ---- 动画层图集 ----
+// ---- Animation atlases ----
 export const SHIMMER_FRAMES = 8, FOAM_FRAMES = 6
-// 水面闪光：VARIANTS 列 × 8 帧，每张 24×24，大部分透明。几道短亮线随帧出现、滑动、消失。
+// Glints on water: VARIANTS columns x 8 frames of 24x24, mostly transparent; short bright lines
+// appear, slide and vanish.
 export function shimmerAtlas(model) {
   const w = VARIANTS * T, h = SHIMMER_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
   const R = model.pal.ramps.shallow, hi = R[5], mid = R[4]
@@ -636,13 +655,14 @@ export function shimmerAtlas(model) {
   }
   return { data: out, w, h }
 }
-// 岸边浪花：47 列（每种水岸形状一列）× 6 帧。浪花带随帧涨落，外侧散着几粒泡沫。
-// from / to：只生成第 from～to-1 种岸形（返回的条带从 x = from*24 开始），前端分几次空闲时间拼成整张。
+// Shore foam: 47 columns (one per shore shape) x 6 frames; the band swells and shrinks with loose
+// bubbles outside. from / to generate only shapes from..to-1, in a strip starting at x = from*24,
+// so that the client can build the atlas in several idle periods.
 export function foamAtlas(model, from = 0, to = BLOB_MASKS.length) {
   const w = (to - from) * T, h = FOAM_FRAMES * T, out = new Uint8ClampedArray(w * h * 4)
   const R = model.pal.ramps.shallow, foam = model.pal.lava ? parseHex('#ffe68a') : R[5].map(v => v + (250 - v) * .6)
   const seed = model.seed
-  // 每帧一张泡沫噪声表，47 种岸形共用。
+  // One foam noise table per frame, shared by the 47 shapes.
   const tables = Array.from({ length: FOAM_FRAMES }, (_, f) => {
     const t = new Float32Array(N)
     for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) t[py * T + px] = noise(seed + 77, (px + f * 1.5) / 4, py / 4, 6)

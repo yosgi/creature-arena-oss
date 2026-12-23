@@ -1,26 +1,29 @@
-// 陆地坐骑的画面（烈焰马）：小跑、飞奔、急停扬蹄、跳栅栏、鬃毛上的火、马蹄扬起的土、背上的人和缰绳。
-// 服务端见 steeds.py；和水面坐骑共用 mounts.js 的入口（mounts.js 按形态分到这里来）。
-// 每帧 step 推进一次，各镜头只管画；步子按真正跑过的路程迈，不是按时间，所以蹄子不会在地上打滑。
+// Riding on land (Rapidash): trot, gallop, rearing, jumping fences, fire in the mane, dirt from the
+// hooves, rider and reins. The server side is steeds.py; mounts.js dispatches here by form. step
+// runs once per frame and cameras only draw. Strides follow the distance covered, not time, so
+// hooves do not slide.
 import { rider, faceOf, hearts, ease, scale2x } from './mounts.js'
 
 const TILE=24, SCALE=2, UP=4, TOP=208
 const FORMS=new Set(['rapidash'])
 export const isLand=form=>FORMS.has(form)
 
-// ---- 姿势 ----
-// 精灵表只有走路四帧，飞奔、扬蹄、腾空从攻击动作里借：全部对齐到同一个格子里（走路那张的坐标），马身不会跳来跳去。
-//   0–3 走路四帧；4、5 前蹄扬起；6 站定；7 四蹄腾空。每个朝向一行：南、东南、东、东北、北，另外三个朝向是镜像。
+// ---- Poses ----
+// The sheet has only four walking frames; gallop, rearing and leap are borrowed from the attack
+// animation, all aligned to the walking cell so the body does not jump. 0-3 walk, 4 and 5 rear, 6
+// stand, 7 leap. Rows: S, SE, E, NE, N; the rest are mirrored.
 const CELL=[44,48], ORIGIN=[2,6], MID=20, GROUND=34
 const LUNGE=[[0,6],[5,5],[4,0],[5,-5],[0,-4]]
 const REAR=4, STAND=6, LEAP=7
-// 座位：[前座, 后座]（人坐下的那一点）。walk 四帧里身子的起伏另加；rear、leap 是扬蹄、腾空时马背的位置；tilt 是扬蹄时人跟着后仰多少。
+// Seats [front, back], where the riders sit. The bob of walk frames is added; rear and leap give
+// the back's position in those poses; tilt is how far the rider leans back while rearing.
 const ROWS=[
   {walk:[[20,7.5],[20,5]],rear:[[20,3],[20,0]],leap:[[20,9.5],[20,7]],bob:[[0,0],[0,-1],[0,0],[0,-1]],tilt:0,duo:[[3.5,.5],[-4,-.5]],far:true,front:()=>[[-2,-6,44,48]]},
   {walk:[[17.5,20],[12,19.5]],rear:[[13.5,17],[10,21]],leap:[[17,19],[11.5,18.5]],bob:[[0,0],[.5,0],[0,0],[.5,-.5]],tilt:-.4,far:true,front:k=>k===REAR||k===REAR+1?[[17.5,-6,26,20]]:[[21.5,-6,22,29]]},
   {walk:[[18.5,20.5],[12.5,20.5]],rear:[[14,18.5],[10,23]],leap:[[18.5,21.5],[12.5,22]],bob:[[0,0],[.5,1],[0,0],[.5,-.5]],tilt:-.5,front:k=>k===REAR||k===REAR+1?[[19,-6,24,24]]:[[23,-6,22,28]]},
   {walk:[[17,21.5],[12.5,25]],rear:[[14.5,20],[11,25.5]],leap:[[18,22.5],[13,25]],bob:[[0,0],[.5,-.5],[0,0],[.5,-1.5]],tilt:-.3,front:()=>[]},
   {walk:[[20,20.5],[20,26]],rear:[[20,20.5],[20,27]],leap:[[20,21],[20,26.5]],bob:[[0,0],[-1,0],[0,0],[1,0]],tilt:0,duo:[[-2,0],[2,0]],front:()=>[]}]
-// 火从哪儿冒：鬃毛、尾巴。嘴（系缰绳的地方）。
+// Where fire comes out: mane and tail; and the mouth, where the reins are tied.
 const FIRE=[[[17,6],[21,4],[24,7]],[[9,10],[14,7],[20,6],[9,17]],[[7,9],[13,7],[20,6],[5,18],[7,23]],[[8,10],[13,9],[19,6],[8,20],[9,25]],[[17,8],[22,8],[20,12],[14,27],[26,27]]]
 const BIT=[[20,20],[28,18],[31.5,15],[27,12],[20,12]]
 const FLAME=['#fff34a','#ffd21f','#ff9b45','#ee5a20','#b92a10']
@@ -63,13 +66,13 @@ function bake(art,ids,form,shiny) {
   return b
 }
 
-// ---- 每个座位的状态 ----
+// ---- State per seat ----
 const state=[null,null], prints=[], bits=[], flames=[], puffs=[]
 export const steedState=i=>state[i]
 export function resetSteeds() { state.fill(null); prints.length=bits.length=flames.length=puffs.length=0 }
 export function dropSteed(i) { state[i]=null }
 
-// 脚底下是什么：决定扬起来的是土、草叶、沙、雪，还是桥板上什么也没有。
+// What is under the hooves decides what flies up: dirt, grass, sand, snow, or nothing on planks.
 export function groundAt(rows,look,x,y,sky='') {
   const ch=rows?.[Math.floor(y/TILE)]?.[Math.floor(x/TILE)]
   if(ch==='+') return 'wood'
@@ -86,7 +89,7 @@ const rand=(a,b)=>a+Math.random()*(b-a)
 function puff(z,x,y,kind,vx,vy,size,life) { if(puffs.length<90) puffs.push({z,x,y,vx,vy,size,life,age:0,col:DUST[kind]||DUST.dust,seed:Math.random()*9}) }
 function bit(z,x,y,vx,vh,col,size,life=.6) { if(bits.length<120) bits.push({z,x,y,vx,vy:rand(-6,6),h:1,vh,col,size,life,age:0}) }
 function ember(z,x,y,h,vx,vy,vh,size,life) { if(flames.length<170) flames.push({z,x,y,h,vx,vy,vh,size,life,age:0,seed:Math.random()*6}) }
-// 一蹄子下去：土往身后喷，地上留个印。
+// One hoofbeat: dirt flies backwards and a print stays.
 function hoof(S,z,x,y,a,v,kind,t,side) {
   const c=Math.cos(a), s=Math.sin(a), px=x-s*side*5, py=y+c*side*3
   if(MARK[kind]) { prints.push({z,x:px,y:py,a,col:MARK[kind],t}); if(prints.length>70) prints.shift() }
@@ -101,7 +104,7 @@ function burst(z,x,y,kind,n,power=1) {
   if(kind==='grass'||kind==='tall') for(let k=0;k<n;k++) bit(z,x+rand(-8,8),y,rand(-46,46),rand(40,90)*power,BLADE[k%4],2)
 }
 
-// 马身子在屏幕上的样子：第几帧、抬多高、往前栽还是往后仰。
+// The body on screen: which frame, how high, pitched forward or back.
 function gait(S,t) {
   const fast=S.v/TOP, q=S.phase%1
   if(S.air) {
@@ -110,7 +113,7 @@ function gait(S,t) {
   }
   const up=t-S.rearAt
   if(up<.62) {
-    // 前蹄扬起来，在半空里刨两下，再落下去。
+    // Rears, paws the air twice, comes down.
     if(up<.09) return {k:1,h:0,pitch:-.12}
     if(up<.5) return {k:REAR+(Math.floor(up*9)%2),h:0,pitch:-.05-Math.sin((up-.09)/.41*Math.PI)*.13}
     return {k:3,h:0,pitch:.07}
@@ -122,12 +125,12 @@ function gait(S,t) {
   }
   if(S.skid) return {k:1,h:0,pitch:-.13-.05*Math.sin(t*40)}
   if(fast<.46) { const k=Math.floor(q*4); return {k,h:k%2?1.6:0,pitch:0} }
-  // 飞奔：收拢、蹬地、腾空、落地。
+  // Gallop: gather, push off, fly, land.
   const k=Math.floor(q*4), on=Math.min(1,(fast-.46)/.3)
   return {k:[3,0,LEAP,1][k],h:Math.max(0,Math.sin((q-.3)*6.283))*6.5*on,pitch:Math.sin((q-.12)*6.283)*.085*on}
 }
 
-// 每帧一次（mounts.step 里调）。p 是这个座位的人，xy 是插值后的位置。
+// Once per frame, from mounts.step. p is this seat's player, xy the interpolated position.
 export function step(i,p,t,dt,xy,rows,look,sky) {
   const r=p.ride, z=p.region
   let S=state[i]
@@ -150,7 +153,7 @@ export function step(i,p,t,dt,xy,rows,look,sky) {
     S.k=Math.max(0,Math.min(1,k))
   }
   const was=S.v
-  // 从远处跑过来的那一段，速度由动画自己给。
+  // While it runs up from afar the animation sets the speed.
   let x=xy[0], y=xy[1], v=r.v
   if(on && driver) {
     [x,y]=arrive(r,S.k)
@@ -164,7 +167,7 @@ export function step(i,p,t,dt,xy,rows,look,sky) {
   if(t-S.wantAt>.07) S.lean=want
   S.skid=r.ph==='ride' && v<S.v-14 && S.v>55 && push<-150
   if(S.v>6) S.still=t
-  // 转弯时身子往里压。
+  // Lean into turns.
   const turn=Math.atan2(Math.sin(r.a-S.a),Math.cos(r.a-S.a))
   S.a=r.a
   S.roll+=((dt>0?Math.max(-.13,Math.min(.13,turn/dt*S.v/TOP*.045)):0)-S.roll)*Math.min(1,dt*8)
@@ -178,7 +181,7 @@ export function step(i,p,t,dt,xy,rows,look,sky) {
   }
   if(!driver) { S.x=x; S.y=y; return }
   if(t-S.rearAt>.5 && !S.dropped && S.rearAt>0) { S.dropped=true; burst(z,x+Math.cos(r.a)*14,y+Math.sin(r.a)*7,kind,7) }
-  // 步子跟着路程走：小跑一个来回 46 像素，飞奔 96 像素。
+  // Strides follow distance: 46 px per trot cycle, 96 per gallop cycle.
   const gone=Math.min(20,Math.hypot(x-S.x,y-S.y)), fast=S.v/TOP
   S.x=x; S.y=y
   if(gone>.05 && !S.air) {
@@ -188,12 +191,12 @@ export function step(i,p,t,dt,xy,rows,look,sky) {
     if(now!==before && (fast<.46 ? now%2 : now%4===3||now%4===1)) { S.foot++; hoof(S,z,x-Math.cos(r.a)*8,y,r.a,S.v,kind,t,S.foot%2?1:-1) }
   }
   if(S.skid && kind!=='wood') for(let n=0;n<2;n++) puff(z,x+Math.cos(r.a)*rand(6,20),y+rand(-2,4),kind,Math.cos(r.a)*S.v*.5,Math.sin(r.a)*S.v*.3-9,rand(2.5,5),rand(.3,.5))
-  // 站久了：回头看看、刨刨地、甩甩鬃毛。
+  // After standing for a while: looks back, paws the ground, tosses its mane.
   if(r.ph==='ride' && t-S.still>2.5 && t>S.trickNext) {
     S.trick=['look','stamp','toss'][(Math.random()*3)|0]; S.trickAt=t; S.trickNext=t+rand(5,10)
     if(S.trick==='stamp') { puff(z,x+Math.cos(r.a)*14,y,kind,-8,-8,2.4,.4); puff(z,x+Math.cos(r.a)*12,y+1,kind,8,-6,2,.4) }
   }
-  // 火：越快越旺，跑起来往身后拖成一条。
+  // Fire grows with speed and trails behind.
   const hot=.22+fast*.9+(t-S.rearAt<.6?.8:0)+(S.trick==='toss'&&t-S.trickAt<.8?.6:0)+(S.air?.4:0)
   S.heat=(S.heat??.2)+(Math.min(1.35,hot)-(S.heat??.2))*Math.min(1,dt*5)
   S.fire+=dt*(3+S.heat*42)
@@ -213,23 +216,23 @@ export function tick(t,dt) {
   live(flames,q=>{ q.x+=(q.vx+Math.sin(t*13+q.seed)*9)*dt; q.y+=q.vy*dt; q.h+=q.vh*dt })
   while(prints.length && t-prints[0].t>5) prints.shift()
 }
-// 过来的那一段路：跑到 k=.64 正好在人身边站住。
+// Running up: stops beside the player at k = .64.
 function arrive(r,k) {
   if(!r.glide) return r.at
   const q=1-(1-Math.min(1,k/.64))**1.45
   return [r.glide[0]+(r.at[0]-r.glide[0])*q,r.glide[1]+(r.at[1]-r.glide[1])*q]
 }
-const JUMP=.66     // 上马：k 到这里开始跳
+const JUMP=.66     // mounting: the jump starts at this k
 const landed=(S,on)=>on?ease(Math.max(0,((S?.k||0)-JUMP)/(1-JUMP))):1-(S?.k||0)
 
-// 人头顶的名字、按键提示抬高多少。
+// How far to raise name tags and prompts.
 export function lift(p,i) {
   const r=p.ride, S=state[i]
   const [,h]=seatAt(rowOf(p.face),0,r.seat)
   return (Math.max(0,-h)+(r.seat?19:4))*(r.ph==='ride'?1:landed(S,r.ph==='on'))
 }
 
-// ---- 画 ----
+// ---- Drawing ----
 function drawBody(c,im,row,k,list=null) {
   const flip=flipped(row), r=flip?8-row:row, [cw,ch]=CELL, [ox,oy]=ORIGIN
   c.save()
@@ -245,14 +248,14 @@ function drawBody(c,im,row,k,list=null) {
   c.imageSmoothingEnabled=smooth
   c.restore()
 }
-// 鬃毛和尾巴上一簇簇的火舌：跟着身子动，跑起来往后拖长。
+// Tongues of fire on mane and tail move with the body and stretch backwards at speed.
 function tongues(c,row,k,a,heat,fast,t) {
   const flip=flipped(row), roots=FIRE[flip?8-row:row]
   const dx=-Math.cos(a)*fast*1.25, dy=-Math.sin(a)*fast*(row===4?.35:.6)-.75+fast*.3
   const [sx,sy]=k===REAR||k===REAR+1?[-2,-4]:k===LEAP?[1,1]:[0,0]
   for(const [m,[u,w]] of roots.entries()) {
     const x=((flip?MID*2-u-sx:u+sx)-MID)*SCALE, y=(w+sy-GROUND)*SCALE
-    // 每一簇长短不一，忽长忽短；根部细亮，梢上发红，摆得越远越厉害。
+    // Flickering lengths, thin and bright at the root, red and swinging at the tip.
     const n=Math.round((2+heat*(row===0||row===4?3.5:8))*(.75+.35*Math.sin(t*7+m*2.3)+(m%2)*.2))
     for(let j=n;j>=0;j--) {
       const q=j/(n+.01), sway=Math.sin(t*(10+fast*7)+m*1.9+j*.55)*(.4+q*3.2)
@@ -279,10 +282,10 @@ const poseOf=(S,t)=>{
   const since=t-S.actAt
   if(S.actKind==='wave' && since<1.7) return 'wave'+(Math.floor(since*6)%2)
   if(S.actKind==='pet' && since<1.3) return 'pet'+(Math.floor(since*5)%2)
-  if(t-S.rearAt<.5) return 1            // 扬蹄时人往前搂住它
+  if(t-S.rearAt<.5) return 1            // the rider hugs its neck while it rears
   return S.air?2:S.lean||0
 }
-// 毯子和缰绳：毯子搭在马背上人坐的地方，缰绳从嘴边连到前面那人的手里。
+// Blanket and reins: under the riders, and from the mouth to the front rider's hands.
 function blanket(c,row,k,rein) {
   const r=flipped(row)?8-row:row
   if(r===0) return
@@ -320,13 +323,13 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   let face=r.ph==='ride'?p.face:faceOf(r.a), dip=0, alpha=1, flash=0, grow=1
   if(r.ph==='on') {
     if(r.ball) {
-      // 四周太窄：从球里出来，一团火光里站好。
+      // Too narrow around: it appears from its ball in a burst of fire.
       const k=S.k
       if(k<.2) { ball(c,r.from,[x,y],k/.2,t); alpha=0 }
       else { flash=Math.max(0,1-(k-.2)/.3); grow=ease(Math.min(1,(k-.2)/.2)); ring(c,x,y,(k-.2)/.3) }
     }else alpha=Math.min(1,S.k/.12)
   }
-  // 有人跳上来、跳下去，马背沉一下。
+  // Its back dips when someone jumps on or off.
   for(const q of riders) {
     const Q=state[q.i]
     if(!Q) continue
@@ -354,13 +357,13 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
         const Q=state[q.i]
         if(!Q || s.players[q.i].ride?.ph!=='ride') continue
         const [u,v]=seatAt(row,k,q.seat,two), turn=q.seat && Q.actKind==='wave' && t-Q.actAt<1.7 ? 0 : face
-        // 人比马慢半拍：马落下去的时候人还在上面。
+        // The rider lags half a beat behind, still up while the horse comes down.
         const lag=S.v>TOP*.46&&!S.air ? Math.sin((S.phase-.42)*6.283)*1.8 : S.air ? -Math.sin(Math.PI*S.air.k)*3 : S.v>8 ? -(k%2)*1.2 : 0
         drawRider(art,c,q.look,turn,poseOf(Q,t),u,v+lag+1,(k===REAR||k===REAR+1)?R.tilt*dir:0)
       }
     }
     if(R.far) {
-      // 迎面跑来：人在马头后面，先画人。
+      // Running towards the camera: the rider is behind its head, so draw the rider first.
       if(row===0) { seated(); drawBody(c,im,row,k) }
       else { drawBody(c,im,row,k); blanket(c,row,k,r.rein); seated(); drawBody(c,im,row,k,R.front(k)) }
       tongues(c,row,k,r.a,S.heat||.2,S.v/TOP,t)
@@ -397,7 +400,7 @@ function ring(c,x,y,k) {
   c.beginPath(); c.ellipse(x,y,10+k*44,4+k*17,0,0,7); c.stroke()
   c.strokeStyle='#ff8a3d'; c.lineWidth=2; c.beginPath(); c.ellipse(x,y,5+k*32,2+k*12,0,0,7); c.stroke(); c.restore()
 }
-// 上下马的那一下：踩一步、手一撑、翻上去；下来是侧身一跳，落地屈一下膝。
+// Mounting: a step, a hand on its back, a swing. Dismounting: a jump to the side with bent knees.
 function hop(art,c,P,Q,q,row,x,y,t) {
   const [u,v]=seatAt(row,0,q.seat), seat=[x+u,y+3+v], on=P.ph==='on'
   const K=on?Math.max(0,(Q.k-JUMP)/(1-JUMP)):Q.k, a=on?P.from:seat, b=on?seat:P.to
@@ -413,15 +416,16 @@ function hop(art,c,P,Q,q,row,x,y,t) {
   art.hero(q.look,0,0,dir,K>0&&K<1?1:null,1)
   c.restore()
   if(call) {
-    // 吹声口哨叫它。
+    // A whistle to call it.
     c.save(); c.globalAlpha=Math.min(1,Q.k*8)*(1-Math.max(0,Q.k-.3)/.12); c.fillStyle='#ffe58a'; c.strokeStyle='#4b2b1c'; c.lineWidth=2.5; c.font='bold 12px system-ui'; c.textAlign='center'
     for(const [n,ch] of [[0,'♪'],[1,'♫']]) { const X=a[0]+9+n*9, Y=a[1]-32-Math.sin(t*9+n*2)*2-n*4; c.strokeText(ch,X,Y); c.fillText(ch,X,Y) }
     c.restore()
   }
 }
 
-// ---- 站着等的那匹 ----
-// 借来的那匹自己沿路小跑回铃野身边；自己的那匹看着你，等久了化成一团火光回球里去。
+// ---- The one that waits ----
+// A borrowed one trots back to its owner by itself; your own watches you and after a while returns
+// to its ball in a burst of fire.
 export function drawMoor(art,c,ids,M,t,target) {
   const im=bake(art,ids,M.form,M.shiny)
   if(!im) return
@@ -456,12 +460,12 @@ export function drawMoor(art,c,ids,M,t,target) {
   c.restore()
   if(petted<1.6) hearts(c,x+4,y-56,petted)
 }
-// 铃野身边等着教人的那匹（剧情点 farm_steed，life.js 调）。
+// The one waiting beside the teacher (story spot farm_steed, called by life.js).
 export function drawTeacher(art,c,ids,form,u,v,t) {
   drawMoor(art,c,ids,{at:[u,v],a:0,look:6,form,rein:1,since:0,petAt:-9},t,null)
 }
 
-// ---- 地上 ----
+// ---- On the ground ----
 export function drawGround(c,z,view,t) {
   c.save()
   for(const q of prints) if(q.z===z && q.x>view.x-9&&q.x<view.x+view.w+9&&q.y>view.y-9&&q.y<view.y+view.h+9) {
@@ -473,7 +477,7 @@ export function drawGround(c,z,view,t) {
 export function drawAir(c,z,t) {
   c.save()
   for(const q of puffs) if(q.z===z) {
-    // 一小团土，由几块方的叠成，边散边淡。
+    // A small cloud of square pieces, spreading and fading.
     const k=q.age/q.life, R=q.size*(1+k*1.7)
     c.globalAlpha=(1-k)**1.3*.72
     for(let n=0;n<4;n++) { const a=q.seed+n*1.7, d=R*.55, s=R*(1.15-n*.12); c.fillStyle=q.col[n<2?1:0]; c.fillRect(Math.round((q.x+Math.cos(a)*d-s/2)*2)/2,Math.round((q.y+Math.sin(a)*d*.6-k*5-s/2)*2)/2,s,s) }
@@ -486,7 +490,7 @@ export function drawAir(c,z,t) {
   }
   c.restore()
 }
-// 夜里它就是一盏灯，跑得越快越亮。
+// At night it is a lamp, brighter the faster it runs.
 export function lights(s,region,pos,moors,t) {
   const out=[]
   s.players.forEach((p,i)=>{
@@ -497,7 +501,7 @@ export function lights(s,region,pos,moors,t) {
   })
   return out
 }
-// 教骑那一圈：两面旗子，下一面在晃，脚边有箭头指着往哪边跑。
+// The riding lesson: two flags, the next one waving, arrows at your feet.
 export function lesson(art,c,index,s,region,me,pos,view,t) {
   const L=index.mounts?.lesson
   if(!L || L.z!==region) return []
@@ -523,7 +527,8 @@ export function lesson(art,c,index,s,region,me,pos,view,t) {
   }]])
 }
 
-// ---- 声音 ----（每个座位页自己放，和 mounts.sounds 一起调）
+// ---- Sound ----
+// Each seat page plays its own, together with mounts.sounds.
 const heard=[null,null]
 export function sounds(p,me,beep,now,couch) {
   const r=p.ride, S=state[me], mine=r && isLand(r.form)
@@ -540,7 +545,7 @@ export function sounds(p,me,beep,now,couch) {
   }
   if(H.jump && now>H.jump) { H.jump=0; beep('mountUp',{}) }
   if(r.act && r.act[0]!==H.act) { H.act=r.act[0]; if(r.act[1]==='pet') beep('neigh',{soft:true}) }
-  if(r.seat && couch) return          // 同屏时蹄声由前座放一次就够
+  if(r.seat && couch) return          // in couch play the front seat's hoofbeats are enough
   const surface={wood:'wood',dust:'road',soil:'road',wet:'wet',snow:'soft',sand:'soft'}
   if((r.rear||0)!==H.rear) { H.rear=r.rear||0; beep('neigh',{}) }
   if((r.jumps||0)!==H.hop) { H.hop=r.jumps||0; beep('jump',{}); H.thud=now+(r.hop?.[5]||.4) }
@@ -550,7 +555,7 @@ export function sounds(p,me,beep,now,couch) {
   const n=Math.floor(S.phase*4)
   if(n!==H.beat) {
     const gallop=S.v>TOP*.46
-    // 小跑两拍（嗒、嗒），飞奔三拍带一个空拍（嗒哒哒——）。
+    // Two beats for the trot, three and a rest for the gallop.
     if(gallop ? n%4!==2 : n%2) beep('hoof',{volume:.35+S.v/TOP*.55,ground:surface[S.kindNow]||'grass',accent:gallop&&n%4===1})
     H.beat=n
   }

@@ -1,6 +1,6 @@
-// 沉船湾用到的贴图：各种烧坏程度的渔屋、火苗、烟、渔网、铁笼、木桶、断桅、小船。
-// 都是第一次用到时画一次存起来，之后每帧只贴图：逐像素的活不放在每帧里做（以前卡顿就是这么来的）。
-// 屋子从镇上那张房屋图里取，按像素熏黑、烧穿、塌顶，和别处的房子是同一种画法。
+// Sprites for Shipwreck Bay: huts in every stage of damage, flames, smoke, net, cage, barrel, mast
+// and boat. Each is baked once on first use, because per-pixel work inside a frame causes stutter.
+// Huts start from the town's house sheet and are sooted, burnt through and collapsed per pixel.
 
 const canvas = (w, h, paint) => {
   const im = document.createElement('canvas')
@@ -16,7 +16,7 @@ const stroke = (g, points, color, w) => {
   g.strokeStyle = color; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'
   g.beginPath(); points.forEach(([x, y], n) => n ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke()
 }
-// 带深色描边的木料：先画粗一圈的深色，再画本色和上沿的亮边。
+// Outlined timber: a thicker dark line first, then the wood and its lit upper edge.
 function beam(g, x0, y0, x1, y1, w, color, light, dark = '#2a1a14') {
   stroke(g, [[x0, y0], [x1, y1]], dark, w + 2)
   stroke(g, [[x0, y0], [x1, y1]], color, w)
@@ -24,7 +24,8 @@ function beam(g, x0, y0, x1, y1, w, color, light, dark = '#2a1a14') {
 }
 
 const rand = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
-// 平滑噪声；px、py 是横竖的周期（格），取整周期就能首尾相接。随机数先算好一张表，逐像素查表比每次算快得多。
+// Smooth noise. px and py are the periods in cells; whole numbers make it tile. A precomputed
+// random table is much faster than hashing per pixel.
 const TABLE = Float32Array.from({ length: 4096 }, (_, n) => rand(n))
 const wrap = (n, size) => ((n % size) + size) % size
 function noise(x, y, seed, px = 4096, py = 4096) {
@@ -35,8 +36,9 @@ function noise(x, y, seed, px = 4096, py = 4096) {
   return (p + (q - p) * u) * (1 - v) + (r + (s - r) * u) * v
 }
 
-// ---- 火苗 ----
-// 一张图里横排 FRAMES 帧，首尾相接地循环；三种大小。一个像素对应地图上的一个像素，和人物、伙伴一样粗细。
+// ---- Flames ----
+// FRAMES frames side by side, looping, in three sizes. One sprite pixel is one world pixel, like
+// characters and creatures.
 export const FRAMES = 14
 export const FLAMES = { s: [14, 18], m: [24, 34], l: [38, 54] }
 const HEAT = [[.8, [255, 246, 196]], [.52, [255, 214, 84]], [.28, [255, 156, 44]], [.1, [238, 92, 28]], [0, [160, 42, 22]]]
@@ -49,7 +51,8 @@ export function flame(size) {
     for (let f = 0; f < FRAMES; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const up = (h - y) / h, side = Math.abs((x + .5) / w * 2 - 1)
       const roll = f / FRAMES * 6
-      // 每一列有自己的火头高度，高高低低分成几条火舌；火舌越往上越往旁边飘，里层矮、外层高。
+      // Every column has its own height, forming tongues that lean further out towards the top;
+      // inner layers are shorter.
       const lean = (noise(y / h * 2.2 + roll, 3, w + 9, 6) - .5) * up * 9
       const top = (1 - Math.pow(side, 2.6)) * (.42 + .66 * noise((x + lean) / w * 4.2, roll / 2, w, 4096, 3))
       const heat = (top - up) * 1.2 + (noise(x / 3.4, y / 4.2 + roll * 2, w + 5, 4096, 12) - .5) * .3 - Math.max(0, .1 - up) * side * 5
@@ -63,7 +66,7 @@ export function flame(size) {
   })
 }
 
-// ---- 烟和光 ----
+// ---- Smoke and light ----
 const puffs = {}
 export function puff(kind) {
   return puffs[kind] ||= canvas(32, 32, g => {
@@ -88,17 +91,18 @@ export function glow(color) {
   })
 }
 
-// ---- 渔屋 ----
-// 贴图 240×240（地图上 120×120），脚底中点在 (120, 212)。
+// ---- Huts ----
+// 240x240 sprite covering 120x120 world pixels, standing on (120, 212).
 export const HUT = { size: 240, x: 120, y: 212 }
 const W = 220, H = 196, LEFT = 10, TOP = 20
 const SHEET = { thatch: [416, 413, 420, 397], tile: [413, 23, 414, 374] }
-// 五间屋子：草顶和瓦顶，瓦的颜色各不相同。
+// Five huts: thatch or tiles, each with its own tile colour.
 const KIND = [
   { sheet: 'thatch', seed: 3 }, { sheet: 'tile', seed: 7, roof: [70, 128, 140] }, { sheet: 'thatch', seed: 12, roof: [196, 150, 84] },
   { sheet: 'tile', seed: 18, roof: [168, 88, 62] }, { sheet: 'tile', seed: 25, roof: [92, 104, 148] },
 ]
-// 烧完以后剩下的样子：第三间只剩柱子，最后一间屋顶还在，其余塌了半边。
+// What remains after the fire: only posts of the third, the last keeps its roof, the others are
+// half collapsed.
 const RUIN = ['collapsed', 'collapsed', 'charred', 'collapsed', 'burning']
 const huts = new Map()
 export const hutKey = (n, state) => state === 'out' ? n + 'out' : n + state
@@ -111,14 +115,15 @@ export function hut(sheet, n, state) {
 
 const mix = (a, b, k) => a + (b - a) * k
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-// 塌掉以后屋顶的上沿：左边一截还立着，往右一路塌到墙头。数值是占屋高的比例，从上往下。
+// Upper edge of a collapsed roof, from a standing stub on the left down to the wall on the right,
+// as a fraction of the height from the top.
 function sag(x, seed) {
   const jag = (noise(x * 26, 1, seed) - .5) * .09 + (noise(x * 70, 4, seed) - .5) * .05
   const fall = x < .34 ? 0 : x < .5 ? (x - .34) / .16 * .44 : x < .86 ? .44 + (x - .5) * .22 : .52 - (x - .86) * .5
   return x < .34 ? jag * .4 + Math.max(0, .1 - x * .2) : fall + .1 + jag
 }
 function stub(x, seed) {
-  // 只剩柱子和矮矮一截墙根。
+  // Only posts and a low stretch of wall.
   return .76 + (noise(x * 18, 2, seed) - .5) * .24 + (noise(x * 60, 3, seed) - .5) * .08
 }
 
@@ -128,7 +133,7 @@ function bakeHut(sheet, n, state) {
   return canvas(HUT.size, HUT.size, g => {
     disc(g, 124, 206, 104, 15, '#163b3a4d')
     if (shape === 'collapsed' || shape === 'charred') {
-      // 地上一圈烧黑的痕迹。
+      // A ring of scorched ground.
       disc(g, 120, 205, 112, 17, '#2a201c88')
       disc(g, 128, 207, 84, 12, '#191312aa')
     }
@@ -142,7 +147,7 @@ function bakeHut(sheet, n, state) {
         const u = x / W, v = y / H
         let r = d[o], gr = d[o + 1], b = d[o + 2]
         const lum = (r * .3 + gr * .59 + b * .11) / 255
-        // 屋顶换色：瓦是青绿色的，草顶是黄的。
+        // Recolour the roof: tiles are teal in the source, thatch is yellow.
         if (kind.roof && v < .64 && (kind.sheet === 'tile' ? gr > r + 14 && b > r : r > 120 && gr > 95 && b < gr - 25 && v < .58)) {
           const k = lum * 1.75
           r = kind.roof[0] * k; gr = kind.roof[1] * k; b = kind.roof[2] * k
@@ -159,7 +164,7 @@ function bakeHut(sheet, n, state) {
           d[o] = r; d[o + 1] = gr; d[o + 2] = b
           continue
         }
-        // 熏黑：屋顶重、墙脚轻；塌掉的那半边更重。
+        // Soot: heavy on the roof, light at the base, heavier on the collapsed half.
         let soot = shape === 'burning' ? clamp((rough - .47 + (.62 - v) * .6) * 2.4) * .88
           : shape === 'collapsed' ? clamp((rough - .3 + (u - .35) * .7 + (.6 - v) * .5) * 2) * .95 : clamp(.72 + rough * .4)
         if (out) soot = clamp(soot + .3)
@@ -172,7 +177,7 @@ function bakeHut(sheet, n, state) {
         const edge = shape === 'collapsed' ? v - sag(u, seed) : shape === 'charred' ? v - stub(u, seed) : 1
         if (edge < 0) { d[o + 3] = 0; continue }
         if (shape === 'charred' && noise(x / 9, y / 12, seed + 8) > .62 && v < .93) { d[o + 3] = 0; continue }
-        // 屋顶烧穿的洞，洞边一圈还红着。
+        // Holes burnt through the roof, their rims still glowing.
         if (shape === 'burning' && v < .56) {
           const hole = noise(x / 17, y / 13, seed + 5)
           if (hole > .7) { r = 34; gr = 18; b = 16; if (hole < .735 && !out) { r = 255; gr = 128; b = 38 } }
@@ -189,7 +194,7 @@ function bakeHut(sheet, n, state) {
     const X = u => LEFT + u * W, Y = v => TOP + v * H
     const wood = out ? '#3a322e' : '#33221b', sheen = out ? '#5a524d' : '#a0471d'
     if (shape === 'collapsed') {
-      // 塌口后面：黑洞洞的屋里，和翘起来的椽子。
+      // Behind the gap: the dark inside and rafters sticking up.
       g.fillStyle = '#1a100e'
       g.beginPath(); g.moveTo(X(.36), Y(.2)); g.lineTo(X(.5), Y(.42)); g.lineTo(X(.92), Y(.52)); g.lineTo(X(.92), Y(.72)); g.lineTo(X(.3), Y(.72)); g.fill()
       beam(g, X(.42), Y(.6), X(.56), Y(.12), 6, wood, sheen)
@@ -204,7 +209,7 @@ function bakeHut(sheet, n, state) {
     }
     g.drawImage(face, LEFT, TOP)
     if (shape === 'collapsed') {
-      // 塌下来搭在墙上的大梁和一片屋顶，门前散着碎木。
+      // A fallen beam and a piece of roof against the wall, splinters by the door.
       beam(g, X(.44), Y(.4), X(.99), Y(.66), 8, wood, sheen)
       beam(g, X(.64), Y(.38), X(.86), Y(.86), 6, wood, sheen)
       beam(g, X(.84), Y(.99), X(1.02), Y(.9), 6, wood, sheen)
@@ -231,7 +236,7 @@ function boards(g, x, y, w, count, tall = 7) {
   }
 }
 function mending(g, X, Y, seed) {
-  // 新立的屋架：两道人字梁、一根脊梁，下面已经铺了几排新板。
+  // The new frame: two pairs of rafters and a ridge, the first rows of boards already on.
   const wood = '#dca868', light = '#ffe0ac', dark = '#6d4426'
   beam(g, X(.38), Y(.56), X(.62), Y(.1), 7, wood, light, dark)
   beam(g, X(.9), Y(.58), X(.62), Y(.1), 7, wood, light, dark)
@@ -239,14 +244,14 @@ function mending(g, X, Y, seed) {
   beam(g, X(.24), Y(.08), X(.64), Y(.1), 6, wood, light, dark)
   boards(g, X(.46), Y(.44), 92, 4)
   boards(g, X(.66), Y(.7), 46, 3)
-  // 靠墙的梯子和一摞新木板。
+  // A ladder against the wall and a stack of new boards.
   const [lx, ly, ux, uy] = [X(.13), Y(1.02), X(.27), Y(.3)]
   for (const dx of [0, 15]) beam(g, lx + dx, ly, ux + dx, uy, 4, '#b98148', '#e8bd80', '#5b3a22')
   for (let k = 1; k < 9; k++) beam(g, mix(lx, ux, k / 9), mix(ly, uy, k / 9), mix(lx, ux, k / 9) + 15, mix(ly, uy, k / 9), 3, '#cf9857', null, '#5b3a22')
   boards(g, X(.68), Y(.93), 54, 3, 6)
 }
 function patched(g, X, Y, n) {
-  // 修好了：墙上、屋顶上看得出几块新木板，窗下晾着一排小鱼干。
+  // Repaired: visible new boards on wall and roof, small fish drying under the window.
   boards(g, X(.1), Y(.78), 28, 3, 6)
   boards(g, X([.6, .22, .56, .7, .3][n]), Y(.34), 34, 3, 6)
   const x0 = X(.62), x1 = X(.95), y = Y(.66)
@@ -257,11 +262,11 @@ function patched(g, X, Y, n) {
   }
 }
 
-// ---- 关小鲤鱼王的三样东西 ----
+// ---- The three traps ----
 const parts = {}
 const part = (name, w, h, paint) => parts[name] ||= canvas(w * 2, h * 2, g => { g.scale(2, 2); paint(g) })
 
-// 鼓起来的渔网（盖在三只鱼身上）：84×44，底边中点对齐。
+// The bulging net over three fish: 84x44, bottom centre.
 export const net = () => part('net', 84, 46, g => {
   g.save()
   g.beginPath(); g.moveTo(3, 42); g.quadraticCurveTo(8, 15, 27, 10); g.quadraticCurveTo(42, 3, 58, 10); g.quadraticCurveTo(78, 16, 81, 42)
@@ -272,11 +277,11 @@ export const net = () => part('net', 84, 46, g => {
     stroke(g, [[k * 10 + 40, 48 + dy], [k * 10 + 14, 22 + dy], [k * 10 - 8, -6 + dy]], color, .8)
   }
   g.restore()
-  // 网边的粗绳和浮子。
+  // Thick rope and floats along the edge.
   for (const [color, w] of [['#4b3526', 3.4], ['#c99b5e', 1.8]]) stroke(g, [[3, 42], [22, 44], [42, 44.5], [62, 44], [81, 42]], color, w)
   for (const x of [12, 30, 54, 72]) { disc(g, x, 43.5, 3.4, 2.8, '#5a2a22'); disc(g, x, 43, 2.5, 2, '#e2603e'); box(g, x - 1, 42, 2, 1, '#ffd0a8') }
 })
-// 剪开以后瘪在沙上的网。
+// The net lying flat on the sand once cut.
 export const flatNet = () => part('flatNet', 84, 24, g => {
   g.save()
   g.beginPath(); g.ellipse(40, 13, 36, 9, 0, 0, 7); g.fillStyle = '#7a5a3826'; g.fill(); g.clip()
@@ -294,12 +299,13 @@ export function stake(art, x, y, loop) {
   if (loop) { art.rect(x - 4, y - 10, 8, 3, '#4b3526'); art.rect(x - 3, y - 10, 6, 2, '#e0bd83') }
 }
 
-// 断桅：斜插在沙嘴上，伸到水面上方，笼子就吊在它的头上。桅脚在 (12, 78)，桅头在 (113, 28)。
+// The broken mast leans from the sandbar over the water with the cage on its tip. Foot at (12, 78),
+// tip at (113, 28).
 export const mast = () => part('mast', 134, 96, g => {
   disc(g, 14, 79, 17, 5, '#5a412c66'); disc(g, 12, 78, 12, 4, '#c8995f')
   beam(g, 12, 76, 113, 28, 7, '#7d4c31', '#b9794c')
   for (const k of [.18, .42, .66, .86]) { const x = mix(12, 113, k), y = mix(76, 28, k); stroke(g, [[x - 2, y - 5], [x + 3, y + 4]], '#3b241a', 2) }
-  // 折断的横桁和一片破帆。
+  // A snapped yard and a torn sail.
   beam(g, 50, 26, 72, 64, 4.5, '#6d432c', '#a86c43')
   g.fillStyle = '#4a3a30'; g.beginPath(); g.moveTo(51, 29); g.lineTo(71, 63); g.lineTo(62, 84); g.lineTo(57, 71); g.lineTo(49, 82); g.lineTo(46, 60); g.lineTo(38, 64); g.closePath(); g.fill()
   g.fillStyle = '#e9d5a6'; g.beginPath(); g.moveTo(51, 32); g.lineTo(69, 63); g.lineTo(61, 80); g.lineTo(57, 67); g.lineTo(49, 78); g.lineTo(47, 57); g.lineTo(40, 61); g.closePath(); g.fill()
@@ -307,7 +313,7 @@ export const mast = () => part('mast', 134, 96, g => {
   stroke(g, [[110, 23], [115, 33]], '#4b3526', 3)
   g.fillStyle = '#3b241a'; g.beginPath(); g.moveTo(112, 24); g.lineTo(125, 18); g.lineTo(120, 25); g.lineTo(129, 27); g.lineTo(115, 33); g.fill()
 })
-// 铁笼：40×38，前后两层栏杆分开画，鱼在中间。
+// Cage, 40x38: front and back bars are separate so the fish fits between them.
 const bars = (g, y0, y1, dark, body, shine, xs) => {
   for (const x of xs) { box(g, x - 1.5, y0, 3.5, y1 - y0, dark); box(g, x - .5, y0, 1.6, y1 - y0, body); box(g, x - .5, y0, .6, y1 - y0, shine) }
 }
@@ -332,7 +338,7 @@ export function chain(art, x0, y0, x1, y1) {
     if (k % 2) { art.rect(x - 1, y - 2, 2, 4, '#20282e'); art.rect(x - 1, y - 1, 1, 2, '#aab8be') } else { art.rect(x - 2, y - 2, 4, 4, '#20282e'); art.rect(x - 1, y - 1, 2, 2, '#8d9ba2') }
   }
 }
-// 木桶：34×36，桶口后沿和桶身分开，最小的那只从中间探头。
+// Barrel, 34x36: the back rim is separate so the smallest one can peek out.
 export const barrelBack = () => part('barrelBack', 38, 40, g => { disc(g, 19, 9, 14, 5, '#2c1a12'); disc(g, 19, 9.5, 12, 4, '#2d5d78'); disc(g, 16, 9, 5, 1.4, '#7cc4dc') })
 export const barrel = () => part('barrel', 38, 40, g => {
   g.save()
@@ -352,7 +358,7 @@ export const stone = () => part('stone', 34, 22, g => {
   for (const [x, y] of [[8, 15], [21, 14], [12, 7]]) box(g, x, y, 3, 1.5, '#6f8a5a')
 })
 
-// 头目的小船：56×26，船底中点对齐。
+// The leader's boat, 56x26, bottom centre.
 export const boat = () => part('boat', 60, 28, g => {
   g.fillStyle = '#2b1b16'; g.beginPath(); g.moveTo(2, 8); g.quadraticCurveTo(30, 18, 58, 6); g.quadraticCurveTo(53, 25, 40, 26); g.lineTo(17, 26); g.quadraticCurveTo(6, 24, 2, 8); g.fill()
   g.fillStyle = '#4b4a58'; g.beginPath(); g.moveTo(5, 11); g.quadraticCurveTo(30, 20, 55, 9); g.quadraticCurveTo(50, 22, 39, 24); g.lineTo(18, 24); g.quadraticCurveTo(9, 22, 5, 11); g.fill()
@@ -363,7 +369,7 @@ export const plank = () => part('plank', 34, 10, g => {
   box(g, 0, 1, 34, 8, '#3d2819'); box(g, 1, 2, 32, 5, '#b98148'); box(g, 1, 2, 32, 1, '#ecc48a'); box(g, 1, 5, 32, 1, '#94632f'); box(g, 4, 3, 2, 2, '#4b3526'); box(g, 28, 3, 2, 2, '#4b3526')
 })
 
-// ---- 村里的小物件 ----
+// ---- Village props ----
 export const well = () => part('well', 48, 54, g => {
   disc(g, 24, 46, 19, 7, '#00000033')
   for (const x of [8, 37]) { box(g, x, 12, 4, 30, '#3d2819'); box(g, x + 1, 12, 2, 30, '#a06c3e') }
@@ -392,11 +398,11 @@ export const ashes = () => part('ashes', 52, 30, g => {
   disc(g, 26, 24, 23, 5, '#1d140f88'); disc(g, 26, 22, 17, 5, '#3a302b'); disc(g, 23, 20, 9, 3, '#5d534d')
   for (let k = 0; k < 9; k++) box(g, 10 + rand(k) * 30, 18 + rand(k + 5) * 7, 4, 1.5, k % 2 ? '#1b1411' : '#746a62')
 })
-// 旧伤：沙地上一道道烧焦的痕迹（死光扫过以后留一会儿）。
+// Old wounds: scorch marks left on the sand for a while by the beam.
 export const scorch = () => part('scorch', 30, 14, g => {
   disc(g, 15, 7, 13, 5, '#2a1a1466'); disc(g, 15, 7, 9, 3.4, '#1a0f0c99'); disc(g, 14, 6.6, 4, 1.6, '#0d0706aa')
 })
-// 沉船底舱：绑着布的铜钟、木箱和箱后的毯子。
+// The wreck's hold: a bronze bell wrapped in cloth, a crate and the blanket behind it.
 export const bell = () => part('bell', 40, 48, g => {
   disc(g, 20, 44, 17, 3.5, '#00000044')
   for (const x of [3, 34]) { box(g, x, 6, 4, 38, '#2f1c12'); box(g, x + 1, 6, 2, 38, '#8a5a34') }
@@ -404,7 +410,7 @@ export const bell = () => part('bell', 40, 48, g => {
   g.fillStyle = '#3f2a10'; g.beginPath(); g.moveTo(14, 9); g.lineTo(26, 9); g.quadraticCurveTo(27, 22, 32, 29); g.lineTo(8, 29); g.quadraticCurveTo(13, 22, 14, 9); g.fill()
   g.fillStyle = '#c08a34'; g.beginPath(); g.moveTo(15, 10); g.lineTo(25, 10); g.quadraticCurveTo(26, 21, 30, 28); g.lineTo(10, 28); g.quadraticCurveTo(14, 21, 15, 10); g.fill()
   stroke(g, [[17, 12], [14, 26]], '#f0cd74', 1.6); box(g, 11, 24, 18, 1, '#8a5f1e')
-  // 钟舌上缠的布还是新的。
+  // The cloth around the clapper is still new.
   disc(g, 20, 32, 6, 5, '#4c4a52'); disc(g, 20, 31.5, 5, 4, '#e8e4da'); stroke(g, [[16, 30], [24, 33]], '#b9b3a6', 1); stroke(g, [[22, 35], [25, 40]], '#e8e4da', 2)
 })
 export const crate = () => part('crate', 34, 32, g => {

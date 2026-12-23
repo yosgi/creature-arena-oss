@@ -25,11 +25,12 @@
     </div>
     <script type="module">
       import { createFx, buildingLights } from './fx.js'
-      // 演示：假的瓦片地面 + 几栋"房子"光源 + 一个提灯的玩家 + 几只会弹跳的小怪，测量 fx 自己的每帧耗时。
+      // Demo: fake tile ground, a few "house" lights, a player with a lantern and some bouncing
+      // creatures, to measure how long fx itself takes per frame.
       const params = new URLSearchParams(location.search)
       const fx = createFx({ seed: 7, quality: params.get('q') || 'high' })
       const canvas = document.getElementById('view'), ctx = canvas.getContext('2d')
-      const RES = 2 // 与 art.js 的 RESOLUTION 一致：每个世界像素 2 个画布像素
+      const RES = 2 // same as RESOLUTION in art.js: 2 canvas pixels per world pixel
       let W = 0, H = 0
       function resize() {
         const zoom = Math.max(1.5, Math.min(innerWidth / 400, 3))
@@ -41,7 +42,7 @@
       addEventListener('resize', resize)
       resize()
 
-      // 背景只烘焙一次（模拟 field.js 的 chunk 缓存），不计入 fx 耗时。
+      // The background is baked once, like the chunk cache in field.js, and not counted as fx time.
       const TILE = 24, COLS = 80, ROWS = 50
       const ground = document.createElement('canvas')
       ground.width = COLS * TILE; ground.height = ROWS * TILE
@@ -85,7 +86,7 @@
         $('clock').textContent = String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0')
         if (walking) { px += 46 * dt; if (px > COLS * TILE - 100) px = 100; py = 470 + Math.sin(t * 0.4) * 30 }
         const view = { x: Math.round(Math.max(0, px - W / 2)), y: Math.round(Math.max(0, py - H / 2)), w: W, h: H }
-        // —— 游戏自己的绘制（不计时）——
+        // The game's own drawing (not timed)
         ctx.save()
         ctx.translate(-view.x, -view.y)
         ctx.drawImage(ground, view.x, view.y, W, H, view.x, view.y, W, H)
@@ -94,7 +95,7 @@
           ctx.fillStyle = '#ffe594'; ctx.fillRect(u - 30, v - 26, 6, 8); ctx.fillRect(u + 24, v - 26, 6, 8)
           ctx.fillStyle = '#44323a'; ctx.fillRect(u - 56, v - 30, 3, 30)
         }
-        // —— fx 计时开始 ——
+        // fx timing starts
         const t0 = performance.now()
         if (walking && now - stepAt > 260) { fx.dust(px, py, { dir: 0 }); stepAt = now }
         fx.ambientLeaves(view, dt, 2)
@@ -114,7 +115,7 @@
         if (raining) fx.rain(ctx, view, dt, 0.9)
         fx.lighting(ctx, view, { minutes, rain: raining ? 0.9 : 0, lights: [...lights, { x: px, y: py - 8, r: 46, color: '#fff8a3' }], t })
         const cost = performance.now() - t0
-        // —— fx 计时结束 ——
+        // fx timing ends
         ctx.restore()
         fx.frame(cost)
         samples.push(cost)

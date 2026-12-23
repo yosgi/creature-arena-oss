@@ -9,7 +9,8 @@
     <style>
       html, body { margin:0; height:100%; overflow:hidden; background:#10272c; font:14px/1.5 system-ui,'PingFang SC',sans-serif; color:#fff6d5 }
       iframe { position:fixed; top:0; height:100%; border:0; background:transparent }
-      /* 主机画面：两人的野外画在 iframe 后面这块画布上（couch.js 创建，?core=0 时没有）。 */
+      /* Host picture: both players' fields are drawn on this canvas behind the iframes (created by
+         couch.js, absent with ?core=0). */
       #world { position:fixed; inset:0; width:100%; height:100%; image-rendering:pixelated }
       body.fixed #p1 { left:0; width:50% }
       body.fixed #p2 { left:50%; width:50% }
@@ -20,12 +21,14 @@
       body.shared-battle #p1 { left:0; width:var(--seatWidth) }
       body.shared-battle #p2 { right:0; width:var(--seatWidth) }
       #sharedArena { position:fixed; left:50%; top:8px; transform:translateX(-50%); width: var(--arenaWidth); height:auto; max-height:calc(100dvh - 16px); image-rendering:pixelated; z-index:3; pointer-events:none }
-      /* 主机模式的战场外壳（couch.js 开、每帧摆位置）；#sharedSlot 是共享合屏时中间那一格（同 #sharedArena 的位置和比例）。 */
+      /* Arena shells in host mode (opened and placed every frame by couch.js). #sharedSlot is the
+         middle cell of a shared merged battle, with the position and ratio of #sharedArena. */
       iframe.arena { left:-200vw; width:720px; height:1280px; z-index:3; visibility:hidden; pointer-events:none }
       #sharedSlot { position:fixed; left:50%; top:8px; transform:translateX(-50%); width:var(--arenaWidth); aspect-ratio:720/878; max-height:calc(100dvh - 16px); visibility:hidden; pointer-events:none }
       #sharedBattleHeader { position:fixed; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; background:#122b41; color:#fff2d1; border:1px solid #57717a; border-radius:12px; padding:5px 10px; z-index:5; white-space:nowrap }
       #sharedBattleHeader button { border:1px solid #7a938f; border-radius:8px; background:#254752; color:#fff2d1; padding:5px 11px; font:inherit; cursor:pointer }
-      /* 两人合成一个的对话（talk.js）：横跨两边、放在底部正中，盖在两个座位页上面。 */
+      /* Shared dialogue (talk.js): across both sides at the bottom centre, above the two seat
+         pages. */
       #sharedTalk { position:fixed; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:9; box-sizing:border-box; width:min(92vw,820px); max-height:46dvh; overflow:auto; padding:14px 20px; color:#fff6dc; background:linear-gradient(140deg,#214446fa,#112a30fd 80%); border:1px solid #e5c784; border-radius:10px; box-shadow:inset 0 0 0 3px #142727,0 0 0 2px #142528,0 12px 34px #07151966 }
       #sharedTalk header { display:flex; align-items:center; gap:10px; min-height:30px }
       #sharedTalk canvas { width:48px; height:48px; image-rendering:pixelated }
@@ -38,7 +41,8 @@
       #sharedTalk button.gold { color:#2b2413; background:#e8c069 }
       #sharedTalk i { margin-left:7px; padding:1px 6px; border-radius:6px; font-style:normal; font-size:12px; font-weight:700; color:#ffe08c; background:#10272c }
       #sharedTalk i.seat2 { color:#8fe0ff }
-      /* 有人用手柄时的 A / B 键标：A 贴左上角或跟在 1P / 2P 后面，B 贴右上角。 */
+      /* A / B key labels when someone uses a controller: A at the upper left or after 1P / 2P, B at
+         the upper right. */
       #sharedTalk button { position:relative }
       #sharedTalk [data-key]::after { content:attr(data-key); content:attr(data-key) / ''; min-width:19px; padding:0 4px; box-sizing:border-box; font:800 12px/19px system-ui,sans-serif; text-align:center; color:#fff; background:#2c8442; border-radius:10px; box-shadow:0 0 0 1.5px #10272c }
       #sharedTalk [data-back]::after { background:#c03a34 }
@@ -51,7 +55,8 @@
       html.tv #sharedTalk p { font-size:26px }
       html.tv #sharedTalk :is(small,footer span,i) { font-size:18px }
       html.tv #sharedTalk button { font-size:21px; min-height:52px }
-      /* 两人一起玩的枫桥镇小活动（town_shared.js）：正中一个大面板，下面一人一栏，用各自的颜色。 */
+      /* Maple Bridge minigame played together (town_shared.js): one large panel in the middle, with
+         a column in each player's colour below. */
       #sharedTown { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9; box-sizing:border-box; width:min(94vw,800px,calc((100dvh - 290px)*1.74)); padding:10px 14px 12px; color:#fff6dc; background:#3a2230f5; border:2px solid #ffd99a; border-radius:18px; box-shadow:0 12px 34px #0009; user-select:none; -webkit-user-select:none }
       #sharedTown header { display:flex; justify-content:space-between; align-items:baseline; gap:14px; margin-bottom:7px }
       #sharedTown strong { font-size:18px }
@@ -69,7 +74,8 @@
       #sharedTown button { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:3px 11px; font:inherit; font-size:14px; color:#fff6dc; background:#5a3542; border:1px solid #ffd99a88; border-radius:11px; cursor:pointer }
       #sharedTown .tp-a { font-weight:700; color:#43251f; background:var(--seat); border-color:#fff }
       #sharedTown kbd { min-width:19px; padding:1px 5px; border-radius:6px; font:700 12px/1.5 system-ui,sans-serif; text-align:center; color:#fff6dc; background:#2c1a26 }
-      /* 画面在地图上的活动（赛跑、上台亮相）：缩成一细条，赛跑放最上面，不挡跑道近处的伙伴。 */
+      /* Activities with their picture on the map (race, show) shrink to a strip; the race's goes to
+         the top, clear of the creatures on the near side of the track. */
       #sharedTown[data-shape=small] { top:auto; bottom:max(12px,env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 390px); padding:5px 10px; border-radius:14px }
       #sharedTown[data-shape=small][hidden] { display:none }
       #sharedTown[data-shape=small][data-kind=race] { top:max(8px,env(safe-area-inset-top)); bottom:auto }

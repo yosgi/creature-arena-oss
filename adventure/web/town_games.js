@@ -1,6 +1,7 @@
-// 枫桥镇的小活动面板、坐车提示和按键（town_games.js）。
-// 规则和输赢（没有输）都在服务端 town_games.py；这里按快照画，两次快照之间用本机时钟往前推一点，按键直接发 ['town',[键]]。
-// 有场地的活动（赛跑、上台亮相、体检、画像）画面在地图上，面板缩成底部一条，不挡视线。
+// Panels, train prompts and keys of Maple Bridge's minigames. Rules and results (nobody loses) are
+// in town_games.py on the server. This module draws snapshots, runs the local clock ahead a little
+// between them, and sends keys as ['town',[key]]. Activities with a place on the map (race, show,
+// check-up, portrait) shrink the panel to a strip at the bottom.
 import {clock,trainAt,carAt,doodle,poser} from './town.js'
 import {prize,picture,heart} from './town_rooms.js'
 import {actionKey,sayKeys} from './pad.js'
@@ -12,13 +13,13 @@ let send, beep, art, ids, index=null, state=null, seat=0, play=null, ride=null, 
 export function mount(transmit,sound,a,i) { send=transmit; beep=sound; art=a; ids=i }
 export const active=()=>!!(play||ride)
 export const playing=()=>!!play
-// 提示里写的 A / B / X / Y，换成这位玩家手上真正要按的。
-// 触屏没有按键，接受按钮又被面板盖着：告诉他先离开。
+// Replaces A / B / X / Y in hints with this player's real keys. Touch has none, and the panel
+// covers the accept button, so it says to leave first.
 const touchOnly=()=>!onPad()&&!couch()&&matchMedia('(pointer:coarse)').matches
 export const keyed=text=>touchOnly()?text.replace('按 Y 接受','离开小活动就能接受'):sayKeys(text,k=>actionKey(k,couch(),onPad()))
 export function steer(dx) { steerX=dx }
 const now=()=>performance.now()/1000
-// 面板自己的时钟：只往前走，最多比最近一次快照快 0.4 秒。
+// The panel's clock only runs forward, at most 0.4 s ahead of the latest snapshot.
 function time() { if(!play) return 0; const want=play.phase==='gather'?0:serverT+(play.phase==='play'?Math.min(.4,now()-got):0); shown=Math.abs(want-shown)>.35?want:Math.max(shown,want); return shown }
 const since=(v)=>v+(play.phase==='play'?Math.min(.4,now()-got):0)
 
@@ -30,8 +31,8 @@ export function tap(k) {
     struck={lane,at:now()}; beep?.(lane==='left'?150:210,.12,0,.16); navigator.vibrate?.(18)
     return send('town',['hit',lane])
   }
-  if(k==='left'||k==='right') return          // 方向由摇杆 / 方向键的 axis 送出去，这里只有鼓要单独算。
-  if(ride?.car && k==='a') beep?.(660,.18,0,.08)   // 车头那一声等服务端的汽笛，两个人一起听见
+  if(k==='left'||k==='right') return          // the axis of stick or arrow keys carries the direction; only the drum counts single presses
+  if(ride?.car && k==='a') beep?.(660,.18,0,.08)   // the engine's whistle waits for the server, so both players hear it together
   send('town',[k])
 }
 export const press=k=>{ if(k==='left'||k==='right') { if(play?.kind==='drums') tap(k); else { send('axis',[k==='left'?-1:1,0]); send('axis',[0,0]) } } else tap(k) }
@@ -63,7 +64,7 @@ function ui() {
 const IN_WORLD=new Set(['race','sitting'])
 const compact=()=>play && play.phase!=='end' && (IN_WORLD.has(play.kind) || play.kind==='checkup' && play.phase==='play' || play.kind==='contest' && play.acts?.[seat]?.step==='show')
 
-// field.js 每次收到快照调用。
+// field.js calls this with every snapshot.
 export function update(s,me,data) {
   state=s; seat=me; index=data
   const town=s.scene.trip?.town, was=play, point=s.scene.trip?.point
@@ -85,7 +86,7 @@ export function update(s,me,data) {
   if(bar) strip(town)
 }
 export function hide() { share(false); play=ride=look=null; $('townPlay')?.classList.remove('show'); $('townBar')?.classList.remove('show'); $('ui')?.classList.remove('town-busy') }
-// 汽笛：小火车在附近，要开了或有人拉了一下。
+// Whistle: the train is near and about to leave, or somebody pulled it.
 let blew=0, stood=null
 function whistle(town,s) {
   const p=s.players[seat]
@@ -95,7 +96,8 @@ function whistle(town,s) {
   if(pull) blew=town.toot
   stood=leaving
 }
-// 面板上的字：shape 是大小（full 整张、small 一条、look 看画），how 是玩法（两人一样），line 是说给这一位的。
+// Texts of the panel: shape is the size (full, small for a strip, look for viewing pictures), how
+// the rules (the same for both), line is for this player only.
 function words() {
   const shape=look?'look':compact()?'small':'full'
   const text=look?'':play.phase==='gather'?play.how:play.phase==='end'?play.line:play.kind==='sitting'&&play.oops!=null&&play.oops<1.6?'「哎呀，动了动了！再来——」':play.kind==='ferris'||play.kind==='card'||play.kind==='koi'||play.kind==='ring'||play.kind==='drums'||play.kind==='sort'?'':play.kind==='race'?raceLine():''
@@ -113,14 +115,15 @@ function layout(box) {
   if(line.textContent!==said) line.textContent=said
   buttons(box.lastChild,look?[]:play.bar)
 }
-// 同屏时交给主机的（town_shared.js）：正在玩的这一局，字、按钮和画好的画面。没在玩时为 null。
+// For the couch host (town_shared.js): the current round with texts, buttons and picture, or null.
 export function sharedInfo() {
   const box=$('townPlay')
   if(!play||!box) return null
   const {shape,title,clock,text}=words(), gather=play.phase==='gather'
   return {id:play.id,kind:play.kind,region:state.players[seat].region,shape,title,clock,how:gather?text:'',line:gather?'':text,bar:play.bar,pad:onPad(),steer:steerX,canvas:box.children[1]}
 }
-// 主机把两边合上了（on）：自己的面板藏起来，画面改成两个人的都标出来，摩天轮的窗两个人都能转。
+// The host merged both panels (on): hide this one and mark both players in the picture. Both can
+// turn the Ferris wheel's window.
 export function share(on,steer=0) {
   mateSteer=steer
   if(both===on) return
@@ -144,7 +147,7 @@ function strip(town) {
   else { g.fillStyle='#c23a34'; g.fillRect(-13,-3,18,10); g.fillStyle='#e2563f'; g.fillRect(3,-11,10,18); g.fillStyle='#4a4653'; g.fillRect(-10,-10,5,7); g.fillStyle='#bfe8ef'; g.fillRect(5,-8,6,6); g.fillStyle='#aeb8c2'; for(const x of [-9,0,8]) { g.beginPath(); g.arc(x,9,3.6,0,7); g.fill() } }
   g.restore()
 }
-// 声音：开始、捞到、套中、跳一步、收工。
+// Sounds: start, caught, ringed, a dance step, finish.
 function cues(was) {
   if(was?.id!==play.id) return
   if(play.phase==='play'&&was.phase==='gather') beep?.(880,.16,0,.08)
@@ -155,7 +158,7 @@ function cues(was) {
   heard=mark
 }
 
-// ---- 画面 ----
+// ---- Picture ----
 function frame() {
   raf=0
   const box=$('townPlay')
@@ -163,7 +166,7 @@ function frame() {
   raf=requestAnimationFrame(frame)
   if(play && play.phase==='play') { if(play.kind==='race') box.children[2].textContent=raceLine(); }
   if(box.dataset.shape==='small') return
-  // 合上时放得更大，画细一点。
+  // A merged panel is larger, so draw it finer.
   const c=box.children[1], fine=both?3:2, g=c.getContext('2d'), t=now()
   if(c.width!==W*fine) { c.width=W*fine; c.height=H*fine }
   art.drawOn(g,()=>{
@@ -234,10 +237,11 @@ const LANE=[W/2-52,W/2+52], LINE_Y=136
 function drums(g,t,wall) {
   const {rect,oval}=art, beat=play.beat||.56, pulse=1-mod(t/beat,1)
   backdrop(g,'#7a2a3a','#8a3346'); for(let k=0;k<6;k++) { const x=20+k*56; oval(x,14+Math.sin(wall+k)*2,9,10,DARK); oval(x,14+Math.sin(wall+k)*2,8,9,k%2?'#ffc85a':'#ff9b4a') }
-  // 合上时，好友踩的那一下按服务端记的画。
+  // When merged, the friend's step is drawn from the server's record.
   const mate=both?play.last?.[1-seat]:null, stepped=side=>struck?.lane===side&&now()-struck.at<.16||mate?.[1]===side&&t-mate[0]<.2
   LANE.forEach((x,n)=>{ g.globalAlpha=.35; rect(x-24,0,48,LINE_Y,n?'#2d7f86':'#d8912c'); g.globalAlpha=1; const hit=stepped(n?'right':'left'); oval(x,LINE_Y+10,37,24,DARK); oval(x,LINE_Y+8,34,21,'#b8322f'); oval(x,LINE_Y+(hit?8:5),28+pulse*1.6,16,DARK); oval(x,LINE_Y+(hit?8:5),26.6+pulse*1.6,14.6,hit?GOLD:'#fbeed0'); text(g,n?'右':'左',x,LINE_Y+11,13,n?'#2d7f86':'#b8691c') })
-  // 自己踩中的鼓点收掉；合上时两个人都踩中了才收，先踩中的那位在旁边亮一颗自己颜色的心。
+  // Remove drum notes already hit. When merged, only after both hit them; whoever was first gets a
+  // heart in their own colour beside it.
   const who=both?play.seats:[seat], hits=i=>new Map(play.hits?.[i]||[]), mine=who.map(hits), other=both?null:hits(1-seat)
   ;(play.notes||[]).forEach(([at,lane],n)=>{ const dy=(at-t)*96, y=LINE_Y+5-dy, x=LANE[lane]
     const age=t-at
@@ -245,7 +249,7 @@ function drums(g,t,wall) {
     if(mine.every(got=>got.has(n))) return
     if(y<-12||y>H+6) return; g.globalAlpha=y>LINE_Y+20?.35:1; oval(x,y,15,12,DARK); oval(x,y,13.4,10.4,lane?'#4fc0b4':'#ffb347'); oval(x-3,y-3,5,3,'#ffffff99'); if(other?.has(n)) heart(g,x+15,y-6,2.4,SEAT[1-seat]); if(both) who.forEach((i,k)=>mine[k].has(n)&&heart(g,x+(i?17:-17),y-6,3,SEAT[i])); g.globalAlpha=1 })
   if(play.phase==='play'&&t<beat*3.6) text(g,['先听','三','二','一'][clamp(Math.floor(t/beat),0,3)],W/2,82,22,CREAM,'center',DARK)
-  // 拍子声：每拍轻轻一下，伙伴在两边跟着跳。
+  // A soft tick on every beat; the creatures dance on both sides.
   if(play.phase==='play') { const n=Math.floor(t/beat); if(drums.id!==play.id||drums.n!==n) { if(drums.id===play.id) beep?.(n%4?330:440,.05,0,.05); drums.id=play.id; drums.n=n } }
   const list=state.players.filter((p,i)=>play.seats.includes(i)||state.solo)
   list.forEach((p,n)=>mon(g,p.lead,n?W-34:34,H-12-Math.abs(Math.sin(t/beat*PI))*13,42,[7,0,1,0][Math.floor(t/beat)%4],'Idle',p.shiny))
@@ -257,7 +261,7 @@ function ferris(g,t) {
   const px=-turn*110
   if(night) for(let n=0;n<40;n++) rect(mod(noise(n,1)*W*1.6+px*.2,W*1.2)-20,noise(n,2)*80,1.6,1.6,noise(n,Math.floor(now()*2))>.2?'#fff6cf':'#8fa0cf')
   const h=112+up*24-24
-  // 走过的地方，一样一样排在天边。
+  // Places already visited line up on the horizon.
   g.fillStyle=night?'#23406a':'#4fa3cf'; g.fillRect(0,h-6,W,12)
   const far=(x,fn)=>{ g.save(); g.translate(W/2+x+px,h); g.globalAlpha=clamp((up-.35)*2.6,0,1); fn(); g.restore(); g.globalAlpha=1 }
   g.fillStyle=night?'#2c4a55':'#8fbf8a'; g.beginPath(); g.moveTo(0,H); for(let x=0;x<=W;x+=8) g.lineTo(x,h+4-Math.sin((x-px)*.021)*7-Math.sin((x-px)*.05)*3); g.lineTo(W,H); g.fill()
@@ -267,11 +271,11 @@ function ferris(g,t) {
   far(96,()=>{ g.fillStyle='#6b4b3a'; g.beginPath(); g.moveTo(-20,-10); g.lineTo(18,-15); g.lineTo(12,0); g.lineTo(-14,0); g.fill(); line(-2,-12,4,-34,'#6b4b3a',2.6); label('沉船湾',0) })
   far(196,()=>{ g.fillStyle='#8fa3bd'; g.beginPath(); g.moveTo(-34,0); g.lineTo(-6,-46); g.lineTo(8,-26); g.lineTo(18,-38); g.lineTo(40,0); g.fill(); g.fillStyle='#fff'; g.beginPath(); g.moveTo(-6,-46); g.lineTo(-13,-34); g.lineTo(2,-34); g.fill(); label('北风山',0) })
   function label(s) { text(g,s,0,14,9,'#fffaf0','center','#2a4a5a') }
-  // 脚下的镇子：越高越小，小火车绕着跑。
+  // The town below: smaller with height, the train going round.
   const z=1.35-up*.6, base=h+30+up*8
   for(let n=0;n<34;n++) { const x=W/2+(noise(n,4)-.5)*520*z+px*1.3, y=base+noise(n,5)*52*z; if(x<-20||x>W+20) continue; const c=['#c8553a','#d8912c','#3f7a86','#7a5a9a','#b5517a'][n%5]; if(n%3===0) { oval(x,y-5*z,9*z,8*z,n%2?'#e88a35':'#d9532f'); continue } rect(x-8*z,y-9*z,16*z,10*z,'#f3dcb8'); g.fillStyle=c; g.beginPath(); g.moveTo(x-10*z,y-9*z); g.lineTo(x,y-18*z); g.lineTo(x+10*z,y-9*z); g.fill(); rect(x-2*z,y-5*z,4*z,5*z,night?'#ffe08a':'#6b4131') }
   for(let n=0;n<5;n++) { const a=now()*.5-n*.16, x=W/2+Math.cos(a)*120*z+px*1.3, y=base+22*z+Math.sin(a)*18*z; rect(x-5*z,y-6*z,10*z,6*z,['#b8322f','#2d7f86','#d8912c','#6b4f96','#c4472f'][n]) }
-  // 车厢的窗框，和趴在窗边的大家。
+  // The window frame of the car, and everyone leaning at it.
   const sway=Math.sin(now()*.9)*2; rect(0,0,W,9,RED); rect(0,9,W,3,GOLD); for(const x of [0,W/2-3,W-8]) rect(x,0,x===W/2-3?6:8,H,RED); rect(0,H-32,W,32,DARK); rect(0,H-30,W,30,'#8e3a2c'); rect(0,H-30,W,5,'#e0a45c')
   const who=state.players.filter((p,i)=>play.seats.includes(i)||state.solo); who.forEach((p,n)=>{ const x=W/2+(who.length>1?(n?66:-66):0); art.hero(art.dressed(p.look,p.outfit,p.accessories),x-16,H-6+sway*.4,turn<-.25?3:turn>.25?5:4,null,2); mon(g,p.lead,x+24,H-24+sway*.4-Math.abs(Math.sin(now()*3))*(up>.8?4:0),30,turn<-.25?3:turn>.25?5:4,'Idle',p.shiny) })
   if(up>.965) text(g,'最高处！',W/2,34,15,CREAM,'center',DARK)
@@ -284,7 +288,7 @@ function contest(g,t,wall) {
     poser(art,g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall,2); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?'准备好了！':'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,both||+i===seat?SEAT[i]:CREAM,'center',DARK) }
     if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK); for(let k=0;k<12;k++) heart(g,x-38+(k%6)*15,40+Math.floor(k/6)*12,3.4,'#ff7f94') } })
 }
-// 合影：取景框里、相片上、手记里都用这一张。
+// The group photo, used in the viewfinder, on the print and in the journal.
 function bridge(g,night) {
   const {rect,oval}=art, sky=g.createLinearGradient(0,0,0,H); sky.addColorStop(0,night?'#1b2850':'#8fd0ee'); sky.addColorStop(1,night?'#4a5a8a':'#fff0d0'); g.fillStyle=sky; g.fillRect(0,0,W,H)
   for(let k=0;k<30;k++) { const x=noise(k,6)*W, y=52+noise(k,7)*34; oval(x,y,22,17,['#d9532f','#e88a35','#c23a34','#f0b445'][k%4]); oval(x-5,y-5,10,7,'#ffffff22') }
@@ -320,7 +324,7 @@ function sort(g,t,wall) {
     const c=blue?'#4a86d0':'#e2563f'; oval(x,y,11,10.6,DARK); oval(x,y,9.8,9.4,c); oval(x-3,y-3.6,3.4,2.4,'#ffffffaa'); line(x,y-9,x+3,y-15,'#4f8f56',2.4); oval(x+6,y-14,4,2.2,'#7cc25a'); g.globalAlpha=1
   }
   const arm=(play.items||[]).filter(q=>q[2]!=null).at(-1), lean=arm&&t-arm[3]<.35?(arm[2]?1:-1)*26:0; line(W/2-34,H,W/2-34+lean*.4,100,DARK,9); line(W/2-34,H,W/2-34+lean*.4,100,'#fff',6); oval(W/2-34+lean*.4,98,7,7,'#57b79c')
-  // 数字放右上角：底下中间是机械臂的杆子。
+  // the number goes to the upper right: the claw's rod is in the middle at the bottom
   text(g,'分好 '+(play.good||0)+' / '+(play.total||18),W-10,20,12,'#2f5a62','right','#fff')
   if(both) for(const i of play.seats) mon(g,state.players[i].lead,W/2+(i?62:-62),116,30,0,'Idle',state.players[i].shiny)
   else mon(g,state.players[seat].lead,W/2+42,H-24,30,0,'Idle',state.players[seat].shiny)

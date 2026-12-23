@@ -9,7 +9,7 @@ import * as valley from './valley.js'
 import {drawTeacher} from './steeds.js'
 import {umbrella} from './weather.js'
 import {spot as townSpot, orangeTag} from './town.js'
-// 野外片数和每片的外观属性由 field.js 在拿到 info.json 后传进来（configure）。
+// Number of outdoor regions and their looks, passed in by configure once info.json has loaded.
 let world={zones:12,looks:[]}
 export function configure(field) {
   world={zones:field?.zones?.length??12,looks:field?.looks||[]}
@@ -17,8 +17,9 @@ export function configure(field) {
 const outdoors=z=>z>=0&&z<world.zones
 const look=z=>world.looks[z]||{}
 
-// The room clock drives both the scenery and the characters on duty.
-// opts.tint=false：暮色、夜色和窗灯路灯交给 fx.lighting，这里只画灯塔光束和萤火虫。
+// The room clock drives both the scenery and the characters on duty. With opts.tint=false, dusk,
+// night and window lights are left to fx.lighting and only the lighthouse beam and fireflies are
+// drawn here.
 export function light(art,c,a,z,map,view,me,t,opts={}) {
   const {rect,glow,oval,rnd}=art
   const {x,y,w,h}=view
@@ -67,7 +68,7 @@ export function light(art,c,a,z,map,view,me,t,opts={}) {
       }
       if(tint)glow(u,v,36,'#ffb24b55')
     }
-    // 萤火虫：下雨、下雪时不出来。
+    // Fireflies stay away in rain and snow.
     const calm=opts.calm??1
     if(calm>.05)for(let i=0;i<52;i++){
       const u=rnd(i*16+4)*1536+Math.sin(t+i)*8,v=rnd(i*13+5)*1152+Math.cos(t*.55+i)*6
@@ -87,7 +88,8 @@ export function details(art,c,scene,z,positions,t) {
     glow(u,v,15,'#adfff9cc')
     rect(u-1,v-5,2,10,'#f9ffd6');rect(u-4,v-1,8,2,'#f9ffd6')
   }
-  // 寻踪罗盘：本区的隐藏小路和足迹远远就闪，画成一圈金色的光和一个小爪印（shop.py view_extra）。
+  // Tracking compass: hidden paths and tracks in the region glow golden from afar with a small paw
+  // print (view_extra in shop.py).
   for(const [i,j] of scene.compass||[]) {
     const u=i*24+12,v=j*24+12,k=(t*1.4+i*.37)%1
     c.globalAlpha=1-k
@@ -99,7 +101,9 @@ export function details(art,c,scene,z,positions,t) {
   }
   scene.lines.forEach((cast,i)=>{
     if(!cast) return
-    // 浮漂按本地时钟画：假咬钩轻轻一点（小涟漪），真咬钩猛地沉下去（大水花 + 感叹号），拉线时绷紧乱晃。
+    // The float follows the local clock: a nibble taps it with a small ripple, a bite pulls it
+    // under with a big splash and an exclamation mark, and during the fight the line is taut and
+    // swings.
     const {mode,k}=bobber(cast),[x,y]=positions[i]
     const fight=mode==='fight', bite=mode==='bite'
     const dip=mode==='nibble'?Math.sin(k*Math.PI)*3:bite?6*k:fight?4+Math.sin(t*23)*3:0
@@ -115,7 +119,7 @@ export function details(art,c,scene,z,positions,t) {
     c.strokeStyle='#d0faff'
     c.stroke()
     if(bite||fight) {
-      // 猛沉：浮漂没进水里，两圈大水波 + 水花。
+      // Bite: the float is under, two large rings and spray.
       c.beginPath()
       c.ellipse(u,v-dip,ring*1.7,ring*.55,0,0,7)
       c.strokeStyle='#d0faff88'
@@ -133,8 +137,9 @@ export function details(art,c,scene,z,positions,t) {
   })
 }
 
-// wet：雨有多大，下大了街上的人会撑伞。hop(名字)：这个人刚开口时抬高几像素（speakers.js）。
-// near：看着这个画面的人在哪儿（两人共一张画面时两个都给），居民转向离得最近的那个。
+// wet is the strength of the rain; people open umbrellas in heavy rain. hop(name) lifts a person
+// who just started speaking (speakers.js). near lists the viewers' positions, both when two share
+// the picture, and residents face the closest.
 export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
   for(const [n,name,look,i,j,shop,direction,moving] of people) {
     const u=i*24+12,v=j*24+12, me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
@@ -154,11 +159,11 @@ export function residents(art,objects,people,near,t,wet=0,hop=()=>0) {
   }
 }
 
-// 看店的帮手（life.KEEPERS）：站在柜台边，进门先招呼一声。
+// Shopkeepers (life.KEEPERS) stand by the counter and greet you on entering.
 export function keeper(art,objects,who,near,t) {
   const [,look,outfit,i,j]=who, u=i*24+12, v=j*24+12
   const me=near.reduce((a,b)=>Math.hypot(b[0]-u,b[1]-v)<Math.hypot(a[0]-u,a[1]-v)?b:a)
-  // 有人走近就转过去；平时朝着门口。
+  // They face someone close by, otherwise the door.
   const face=Math.hypot(me[0]-u,me[1]-v)<65 ? (8+Math.round(Math.atan2(u-me[0],me[1]-v)*4/Math.PI))%8 : 0
   objects.push([v,()=>art.hero(art.dressed(look,outfit),u,v,face,null,.95)])
 }
@@ -167,8 +172,8 @@ export function clockLabel(minutes, day) {
   return (Number.isInteger(day) ? '第'+day+'天　' : '')+(minutes>=360 && minutes<1080?'☀ ':'☾ ')+[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 
-// Keep each street recognisable even before the player sees a shopkeeper.
-// room：房间的稳定 ID（regions.py 的 ROOM_TABLE）。
+// Keep each street recognisable even before the player sees a shopkeeper. room is the stable room
+// id from ROOM_TABLE in regions.py.
 export function facade(art,room,signOnly=false) {
   const {rect:r,oval:o,line:l}=art
   const dark='#3a2734',light='#ffe7a3'
@@ -176,7 +181,7 @@ export function facade(art,room,signOnly=false) {
     'room.herder_hut':'#66743a','room.herbalist':'#366d42','room.maple_gym':'#b2462e','room.lane_seven':'#d07a32','room.deepwood_gym':'#3f7a4a',
     'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a',
     'room.wool_shed':'#7b5a86','room.dog_house':'#8c5a34','room.cheese_house':'#b98420',
-    // 第五章：峡谷道馆、研究所主楼、研究所档案室。
+    // Chapter five: gorge gym, laboratory, laboratory archive.
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74'})[room]
   if(!tint) return
   if(!signOnly && ['room.tackle_shop','room.bakery','room.herbalist'].includes(room)) {
@@ -201,34 +206,34 @@ export function facade(art,room,signOnly=false) {
     o(0,-46,8,5,light)
     for(const x of [-4,0,4]) l(x-1,-50,x+1,-46,tint,1.5)
   } else if(room==='room.maple_gym') {
-    // 枫叶：五个小瓣加叶柄。
+    // Maple leaf: five lobes and a stem.
     for(let j=0;j<5;j++){const g=j*1.26-1.57;o(Math.cos(g)*4,-47+Math.sin(g)*4,3,3,'#ffd27a')}
     l(0,-44,0,-38,light,2)
   } else if(room==='room.lane_seven') {
-    // 柿子巷七号：一颗柿子，门牌「7」缺了一角。
+    // Persimmon Lane 7: a persimmon, and a chipped number 7.
     o(0,-45,6,5,'#e8742c');r(-3,-51,6,2,'#4f6b2a');r(-1,-53,2,3,'#4f6b2a')
     for(const x of [-38,32]) {o(x+5,-12,4,4,'#e8742c');o(x+11,-10,4,4,'#d9622b')}
   } else if(room==='room.gorge_gym') {
-    // 峡谷道馆：门牌上一道闪电，屋顶一根避雷针。
+    // Gorge gym: lightning on the sign, a rod on the roof.
     l(2,-53,-2,-46,'#ffe35a',2.5);l(-2,-46,3,-45,'#ffe35a',2.5);l(3,-45,-1,-39,'#ffe35a',2.5)
     l(30,-30,30,-58,dark,2);o(30,-58,2,2,'#ffe35a')
   } else if(room==='room.lab_main') {
-    // 研究所主楼：门牌上一只空的小笼子，门边一个旧电闸箱。
+    // Laboratory: an empty cage on the sign, an old switch box at the door.
     r(-5,-50,10,8,dark);for(const x of [-3,0,3]) r(x,-50,1,8,light)
     r(30,-20,8,11,dark);r(31,-19,6,9,'#7c8691');l(34,-17,34,-12,'#e0d25a',1.5)
   } else if(room==='room.lab_archive') {
-    // 研究所档案室：门牌上一摞纸，门边贴着半张封条。
+    // Archive: a stack of paper on the sign, half a seal at the door.
     for(const y of [-50,-47,-44]) r(-5,y,10,2,y===-47?'#d9d2b8':light)
     r(-38,-22,10,4,'#f1ead2');l(-38,-22,-28,-18,'#b8433a',1.5)
   } else if(room==='room.wool_shed') {
-    // 羊毛棚：门牌上一个毛线球，门边挂着两绺羊毛。
+    // Wool shed: a ball of yarn on the sign, two tufts of wool at the door.
     o(0,-46,6,6,light);l(-5,-48,5,-44,tint,1);l(-5,-44,5,-48,tint,1);l(-2,-51,2,-41,tint,1);l(5,-42,10,-39,light,1.5)
     for(const x of [-37,34]) {o(x,-14,4,5,'#fffcea');o(x+1,-10,3,4,'#e9e2d2')}
   } else if(room==='room.dog_house') {
-    // 牧犬小屋：门牌上一个爪印。
+    // Sheepdog hut: a paw print on the sign.
     o(0,-44,4,3.4,light);for(const [x,y] of [[-5,-48],[-2,-51],[2,-51],[5,-48]]) o(x,y,1.8,2.2,light)
   } else if(room==='room.cheese_house') {
-    // 奶酪坊：门牌上一块三角奶酪，门边两只奶桶。
+    // Dairy: a wedge of cheese on the sign, two milk cans at the door.
     for(let j=0;j<8;j++) r(-7+j,-43-j*.6,14-j,1.6,'#ffd45e')
     r(-7,-44,14,4,'#ffd45e');o(-2,-43,1.4,1.4,tint);o(3,-42,1.2,1.2,tint)
     for(const x of [-41,33]) {r(x,-14,8,13,'#a9b7bd');r(x+1,-17,6,4,'#c9d4d8');r(x,-10,8,2,'#7f9097')}
@@ -262,14 +267,16 @@ export function trackedFootprints(art,c,trip,me,actors) {
   for(const s of trip.spots){
     if(s.kind!=='elite' || (s.stage!==1 && s.stage!==2))continue
     const u=s.x*24+12,v=s.y*24+12
-    // 足迹进度两人共用，离任何一位在场的训练家近都显出来：合屏时左右两半由不同座位画，按「离自己多远」算会在接缝两边不一致。
+    // Track progress is shared, and tracks show near any trainer present: halves of a merged view
+    // are drawn by different seats, so using only the own distance would differ across the seam.
     const d=Math.min(...[me,...actors].map(([a,b])=>Math.hypot(u-a,v-b)))
     const opacity=Math.max(0,Math.min(1,(190-d)/72))
     if(opacity)footprints(art,c,s,u,v,opacity,true,actors)
   }
 }
 
-// 牧场的阿响和小芒逃跑：沿路线匀速跑，进度按本地时钟算，不跟着快照一顿一顿。
+// The two fleeing at the ranch run their route at constant speed on the local clock, not per
+// snapshot.
 const flights=new Map()
 function flight(flee,t,late) {
   if(!flights.has(flee.at)){flights.clear();flights.set(flee.at,t-flee.age)}
@@ -285,7 +292,8 @@ function flight(flee,t,late) {
   }
   return null
 }
-// 栈道边的彩虹：头一回走近时浮出来指一下路，十来秒就淡掉，不一直挂着；离开湖区两分钟以上再来才会再出一次。
+// The rainbow by the pier appears on the first approach as a hint, fades after some ten seconds,
+// and returns only after more than two minutes away from the lake.
 const DOCK_BOW={rise:1.5,hold:8,fade:3,near:190,again:120}
 let dockBow={at:null,seen:-1e9}
 export function dockBowAlpha(near,t) {
@@ -301,15 +309,15 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {x,y,w,h}=view
   north.landmarks(art,c,objects,trip,view,me,t,ids,players)
   for(const s of trip.spots){
-    if(s.id.startsWith('school'))continue // 旧校舍的东西都由 school.js 画
+    if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
-    if(s.north)continue // 北风山的人和东西都由 north.js 画
-    if(valley.owns(s.id))continue  // 赤岩谷的旧村子由 valley.js 画
+    if(s.north)continue // people and things on North Wind mountain are drawn by north.js
+    if(valley.owns(s.id))continue  // the old village in Red Rock Valley is drawn by valley.js
     if(s.flee){
       for(const [look,late,dx,dy] of [[s.trainer,0,0,0],[9,.35,25,5]]){
         const f=flight(s.flee,t,late)
         if(!f)continue
-        // 小芒从旁边起跑，半秒内并到路上。
+        // Starts from the side and joins the route within half a second.
         const near=Math.max(0,1-Math.max(0,t-flights.get(s.flee.at)-late)*2)
         const a=f.x+dx*near,b=f.y+dy*near
         objects.push([b,()=>{
@@ -322,7 +330,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     const u=s.x*24+12,v=s.y*24+12
     if(u<x-60||v<y-45||u>x+w+60||v>y+h+80)continue
     const d=Math.hypot(u-me[0],v-me[1])
-    // 重做过的道馆：馆主连同登场、输赢的动作都由 gyms.js 画。
+    // Leaders of gyms in gyms.js are drawn there, with entrance and reactions.
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
     const bow=k==='lake_shore' && s.rainbow ? dockBowAlpha(d<DOCK_BOW.near && s.rainbow!=='wait',t) : 0
@@ -342,7 +350,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{
-      // ---- 第二章 ----
+      // ---- Chapter two ----
       if(k==='lake_shore'||k==='lake_island'){
         const onIsland=me[0]>=39*24 && me[1]>=29*24 && me[1]<32*24
         const riding=trip.lakeRides?.some(ride=>ride &&
@@ -362,7 +370,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
           line(u-23,v-17+j*4,u+23,v-13+j*4,'#dfcba5',1.5)
           line(u+j*8-5,v-28,u+j*8+4,v-5,'#dfcba5',1.5)
         }
-        // 网角上挂着一枚小标签。
+        // A small tag on the corner of the net.
         orangeTag(art,u+21,v-12)
         art.hero(14,u+39,v-5,face(u+39,v-5),null,.95)
         art.hero(15,u+61,v+9,face(u+61,v+9),null,.95)
@@ -372,7 +380,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         art.hero(s.trainer,u,v,face(u,v),null,.95)
         art.hero(9,u+25,v+5,face(u+25,v+5),null,.95)
         if(s.call&&!art.talking){
-          // 该找他说话了：头上跳一个感叹号。
+          // Someone to talk to next: a bouncing exclamation mark.
           const y=v-44+Math.abs(Math.sin(t*4))*-5
           rect(u-4,y-2,8,17,'#253342');rect(u-3,y-1,6,15,'#ffda4a')
           rect(u-3,y+8,6,2,'#253342')
@@ -380,14 +388,14 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
         return
       }
       if(k.startsWith('farm_')&&farm(art,c,s,u,v,t,ids,face(u,v)))return
-      // 城外雾林的两串脚印，和家乡湿地的画法一样。
+      // The two tracks in Misty Pines look like those at home.
       if(k.startsWith('fog_print')){pawPrints(art,u,v,s.angle);if(s.call&&!art.talking)callMark(art,u,v-26,t);return}
-      // 栖婆婆、雾面狐、双弹瓦斯和幼崽（fog_art.js）。
+      // Granny Qi, the Hazefox, Weezing and its young (fog_art.js).
       if((k.startsWith('fog_')||k==='hall_keeper')&&fogLandmark(art,c,s,u,v,me,t,ids))return
       if(s.trainer!=null&&!s.form){art.hero(s.trainer,u,v,face(u,v),null,.95);return}
       if(k==='ahe_mother'){art.hero(11,u,v,0,null,.95);return}
       if(k==='old_photo'){
-        // 小桌和相框；拍过合照后，旁边多一个新的。
+        // The small table with the photo; after the group photo a second one stands beside it.
         rect(u-17,v-11,34,5,'#4c3328');rect(u-16,v-11,32,3,'#a56f43')
         rect(u-14,v-6,3,7,'#4c3328');rect(u+11,v-6,3,7,'#4c3328')
         const frame=(x,edge,paper,mark)=>{rect(x-7,v-24,14,13,'#33241f');rect(x-6,v-23,12,11,edge);rect(x-4,v-21,8,7,paper);rect(x-2,v-18,2,4,mark);rect(x+1,v-17,2,3,'#f2e2b8')}
@@ -452,7 +460,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     }])
   }
 }
-// 小爪印：一串朝下一处线索的方向。
+// Paw prints pointing to the next clue.
 function pawPrints({oval},u,v,a=0) {
   const ca=Math.cos(a), sa=Math.sin(a)
   for(let j=0;j<5;j++){
@@ -460,7 +468,8 @@ function pawPrints({oval},u,v,a=0) {
     oval(u+ca*f-sa*side,v+sa*f+ca*side,2,2.4,'#6a4a2e')
   }
 }
-// 牧场的日常（ranch_life.py）：羊毛、风筝、告示板这些小物件，和趴着数羊的大麦。返回 true 表示画完了。
+// Everyday things on the ranch (ranch_life.py): wool, kite, notice board, the farmer counting
+// sheep. True means it was drawn here.
 function farm(art,c,s,u,v,t,ids,face) {
   const {rect,oval,line,sprite}=art
   const k=s.id, dark='#352536', wood='#80503a'
@@ -492,7 +501,7 @@ function farm(art,c,s,u,v,t,ids,face) {
     rect(u-9,v-40,19,3,'#8d7434');rect(u-5,v-45,11,6,'#b98d34')
     rect(u+4,v-22,1,5,'#4f8a3f');oval(u+4,v-23,2.5,2.5,'#f08aa0')
   }else if(s.trainer!=null){
-    // 小豆把风筝放上了天：一根长线从手里牵上去。
+    // The kite is up, on a long line from the child's hand.
     if(s.kite){
       const x=u+30+Math.sin(t*.8)*7,y=v-88+Math.sin(t*1.3)*4
       c.save();c.globalAlpha=.75;line(u+5,v-14,x,y+9,'#f4f1e4',.9);c.restore()
@@ -522,18 +531,21 @@ function kite({rect,line,oval},x,y,t) {
   for(let j=0;j<4;j++)oval(x+Math.sin(t*3+j)*2.5,y+13+j*5,1.8,1.3,j%2?'#ffda79':'#f28a7a')
   rect(x+2,y+20,5,4,'#fff6dc')
 }
-// 快龙救援的计时按镜头分开记（opts.slot，缺省 0）：两个镜头看不同区域时不会互相把计时重置。
+// Dragonite's rescue is timed per camera (opts.slot, default 0), so cameras on different regions do
+// not reset each other.
 const rescues=[]
-// 雨、雷、薄雾和晴天的光影在 weather.js；这里画跟剧情有关的：城外雾林的浓雾、风暴里的快龙和插的小旗。
+// Rain, thunder, mist and sunlight are in weather.js. Here is only what belongs to the story: the
+// thick fog of Misty Pines, Dragonite in the storm, the small flags.
 export function weather(art,c,trip,z,view,t,ids,opts={}) {
   const {x,y,w,h}=view
   const {rect,oval,sprite}=art
-  // 海边（look.coast）的雷雨里快龙出海救援。
+  // Dragonite flies out in thunderstorms at the coast (look.coast).
   const key=trip.sky==='雷雨'&&look(z).coast?z:-1
   const slot=opts.slot??0
   if(key!==rescues[slot]?.key)rescues[slot]={key,start:t+2.5}
   const rescue=rescues[slot]
-  // 城外雾林的故事：走散时浓雾把画面四周都盖住，只看得清身边；之后只剩双弹瓦斯和幼崽身边那一团。
+  // Misty Pines: while separated, fog covers all but the surroundings; later only the patch around
+  // Weezing and its young remains.
   if(trip.fog===2){
     const u=x+w/2,v=y+h/2,g=c.createRadialGradient(u,v,50,u,v,Math.max(w,h)*.55)
     g.addColorStop(0,'#dbe6ea30');g.addColorStop(.45,'#d3e0e6a0');g.addColorStop(1,'#cbdae1ee')
@@ -548,10 +560,10 @@ export function weather(art,c,trip,z,view,t,ids,opts={}) {
       for(let i=0;i<5;i++)oval(u-90+(i*47+t*7)%180,v-56+i*27,58,8,'#f4fbff2a')
     }
   }
-  // strength：天气有多浓（赤岩谷的旧村子里没有风暴）。
+  // strength is how thick the weather is; Red Rock Valley's old village has no storms.
   c.save()
   c.globalAlpha*=opts.strength??1
-  // 风暴里快龙出海救援：每场雷雨、每片海边只飞过一次，从高处斜着掠向海面。
+  // One flight per thunderstorm and coast, slanting down from above to the sea.
   const k=(t-rescue.start)/6
   if(key>=0&&k>=0&&k<=1){
     const u=x-60+(w+120)*k,v=y+h*(.12+.1*k)+Math.sin(t*3)*4

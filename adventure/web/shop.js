@@ -1,12 +1,12 @@
-// 商店面板、背包（道具、选用的球、衣柜）和 HUD 上的效果倒计时。
-// 图标全部用 SVG 在代码里画，不引外部素材。服务端规则见 shop.py：这里只负责显示和把操作发回去。
+// Shop panel, bag (items, chosen ball, wardrobe) and effect timers in the HUD. Icons are SVG drawn
+// in code. The rules are in shop.py; this module displays them and sends actions back.
 import { speakerColor } from './speakers.js'
 import { gearIcon } from './gear_art.js'
 
 const $ = id => document.getElementById(id)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
-// 和野外精灵同一尺度也认得出来的小剪影。
+// Small silhouettes, recognisable at the scale of field sprites.
 const ICONS = {
   balls: '<circle cx="12" cy="12" r="10" fill="#fff3d6"/><path d="M2 12a10 10 0 0 1 20 0Z" fill="#fa6655"/><circle cx="12" cy="12" r="3" fill="#fff5cd"/>',
   bait: '<path d="M15 2v13a6 6 0 1 1-12 0l4 3" fill="none" stroke="#addde7"/><circle cx="15" cy="9" r="5" fill="#ec945e"/><path d="M12 6l6 6m-6 0 6-6" stroke="#ffdc86"/>',
@@ -22,7 +22,7 @@ const ICONS = {
   salve: '<path d="M9 2h6v4l3 4v10q0 2-2 2H8q-2 0-2-2V10l3-4Z" fill="#e9f8f4"/><path d="M6 13h12v7q0 2-2 2H8q-2 0-2-2Z" fill="#57b79c"/><path d="M12 14v6m-3-3h6" stroke="#fff"/>',
   tonic: '<path d="M12 3q9 9 8 14q-1 4-8 4t-8-4q-1-5 8-14Z" fill="#fffaf0"/><path d="M5 15h14v3q-2 3-7 3t-7-3Z" fill="#253b3a"/><circle cx="12" cy="11" r="1.6" fill="#e8564a" stroke="none"/>',
 }
-// 服装图标：一件小衣服，颜色和 art.js 里的配色对应。
+// Outfit icons: a small garment in the colours used by art.js.
 const OUTFIT_COLORS = {
   trainer: ['#d8434a', '#f2f0e6'], fisher: ['#e6b229', '#386076'], baker: ['#f4f1e8', '#7d5d48'],
   rose_dress:['#dc6793','#fff1dc'],blue_dress:['#5884c8','#d9f1ff'],green_dress:['#6a9e65','#dced9c'],purple_dress:['#8b61ac','#efd1ed'],gold_armor:['#ce9c43','#9f4147'],wizard: ['#52358a', '#f5c94a'], explorer: ['#ad9459', '#5c874a'], knight: ['#a6b0bf', '#c43f3a'], festival: ['#314597', '#ee7aa0'],
@@ -46,7 +46,7 @@ const EFFECT = { sprint: ['bread', '面包'], charm: ['charm', '香囊'], compas
 const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
 const effectsOf = a => Object.fromEntries((a.effects || []).map(([k, s]) => [k, s]))
 
-// ---- 商店 ----
+// ---- Shop ----
 export function shopPanel(a, panel, { send, beep, index }) {
   const badges = a.badges || 0, owned = a.wardrobe || []
   const rows = panel.offers.map(([key, qty, cost, tag, need], i) => {
@@ -73,12 +73,14 @@ export function shopPanel(a, panel, { send, beep, index }) {
   $('shop').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (buying) return
     buying = true
-    // 按下的这个不禁用：不然光标会跳去「返回」，想再买一个时一按就把店关了。
+    // Keep the pressed button enabled, or the focus would jump to "back" and the next press would
+    // close the shop.
     const paused = [...$('shop').querySelectorAll('button')].filter(btn => btn !== b && !btn.disabled)
     paused.forEach(btn => { btn.disabled = true })
     b.setAttribute('aria-busy', 'true')
     send('buy', [panel.id, Number(b.dataset.buy)])
-    // 买成了服务端会让面板整个重画；这一下被服务端当成过期操作丢掉时不会重画，过一会儿放开让人再按。
+    // A purchase makes the server redraw the panel. If it dropped the action as outdated there is
+    // no redraw, so release the buttons after a moment.
     setTimeout(() => {
       if (!b.isConnected) return
       buying = false
@@ -89,8 +91,9 @@ export function shopPanel(a, panel, { send, beep, index }) {
   if (panel.message.includes('+') || panel.message.startsWith('换上了')) beep('purchase')
 }
 
-// ---- 背包 ----
-// 只在内容变了时重画（秒数另外就地更新，不重画，免得手柄焦点一秒跳一次）。
+// ---- Bag ----
+// Redraw only when the content changes. Seconds are updated in place, so controller focus does not
+// jump.
 export function inventoryKey(a) {
   const fx = effectsOf(a)
   const party = (a.trip?.party || [0]).map(n => [n, a.book?.[n]?.level, a.book?.[n]?.next == null])
@@ -148,7 +151,7 @@ export function wardrobe(a, {send,index,art,look}) {
   const box=$('wardrobe')
   box.dataset.items=wardrobeKey(a)
   const owned = a.wardrobe || [], equipment=a.accessories||{}, slots=index.accessorySlots||{}
-  // 一件都没有的分类不列：只剩一个「不佩戴」没什么可选的。
+  // Hide empty categories; only "wear nothing" would be left to choose.
   const groups=[['outfit','服装'],['head','头饰'],['hand','手持'],['offhand','盾牌'],['back','背部']]
     .filter(([slot])=>slot==='outfit'||owned.some(k=>slots[k]===slot))
   const faces=[0,2,4,6], directions=['正面','左侧','背面','右侧']
@@ -183,7 +186,7 @@ export function wardrobe(a, {send,index,art,look}) {
     b.onclick = () => send('use',slot==='outfit'?['outfit',key]:['accessory',slot,key])
   })
 }
-// 每帧（服务端快照）就地更新按钮上的秒数。
+// Update the seconds on buttons in place with every snapshot.
 export function tickInventory(a) {
   const fx = effectsOf(a)
   for (const b of document.querySelectorAll('#inventory [data-left]')) {
@@ -192,7 +195,7 @@ export function tickInventory(a) {
   }
 }
 
-// ---- HUD：起效中的道具，带剩余时间 ----
+// ---- HUD: active items with time left ----
 export function hud(a, ui) {
   let box = $('effectChips')
   if (!box) {
@@ -214,7 +217,7 @@ export function hud(a, ui) {
   }
 }
 
-// 服务端下发当前球。快速换球始终跳过空库存。
+// The server sends the current ball. Quick switching always skips kinds you have none of.
 export function ballInfo(a, index) {
   const bag = a.bag
   if (!bag) return { kind:'balls', count:0, empty:false, label:'投球', name:'精灵球' }

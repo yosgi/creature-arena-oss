@@ -1,14 +1,18 @@
-// 进地图时的小标题。第一次到有故事的地图：一张标题卡（第 N 话、标题、一句提示、一张小图）；
-// 以后再来，或没有故事的地图：只出一个小名牌。文字和「要不要出卡」由服务端给（titles.py），这里管什么时候放和怎么画。
+// Titles on entering a map: a card on the first visit to a map with a story (episode, title, hint,
+// picture), a small tag on later visits or without a story. The server decides which and supplies
+// the text (titles.py); this module decides when to show it and draws it.
 //
-// 规矩：地图画好了才放；菜单、对话、对战、奖励开着时等着；放的时候可以走动，按确认键跳过；
-// 卡在的时候，刚打开的开场对话先留着（update 返回 true），卡收起再出来。
-// 同屏双人：两边画面合着时两人合用一张；分着时各放各的。
+// - Wait for the map to be drawn, and for menus, dialogue, battles and rewards to close.
+// - Players can walk while it shows and skip it with the confirm key.
+// - An opening dialogue that has just begun is held back (update returns true) until the card is
+//   gone.
+// - In couch play a merged view shares one card; split views show their own.
 
 export const CARD_MS = 3400, TAG_MS = 2200, SETTLE_MS = 300
 const OUT_MS = 320, JOIN_MS = 1900, AGAIN_MS = 60000, STUCK_MS = 15000
 
-// 这一刻两人合着看，对方已经在放（或刚放过）同一张：'share' 跟着他那张，'skip' 不用再放，'' 自己放。
+// In a merged view, when the partner shows (or just showed) the same card: 'share' theirs, 'skip',
+// or '' to show your own.
 export function together(mine, other, merged, now) {
   if (!merged || !other || other.zone !== mine.zone) return ''
   if (other.live && now < other.end + 1000) {
@@ -19,8 +23,8 @@ export function together(mine, other, merged, now) {
 }
 
 export function createTitles({ send, beep, blocked, talking, drawn, names, table, ids, host, seat }) {
-  let cur = null      // 正在等或正在放的一张
-  let last = null     // 上一次待过的野外区域
+  let cur = null      // the one waiting or showing
+  let last = null     // the last outdoor region visited
   let done = new Set(), told = 0, toldKey = ''
   let el = null, timer = 0
 
@@ -76,14 +80,15 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
     if (cur.phase === 'wait') {
       if (!drawn() || blocked()) {
         cur.clear = 0
-        // 名牌过了时候就算了；标题卡一直等到有空。
+        // A tag that waits too long is dropped; a card waits as long as needed.
         if (!cur.card && t - cur.since > 5000) finish()
         return
       }
       cur.clear ||= t
       if (t - cur.clear < SETTLE_MS) return
     } else if (blocked()) {
-      // 对战、菜单或别的对话开了：让开。刚露脸就被打断的卡，等有空再放一次。
+      // A battle, menu or other dialogue opened: make way. A card interrupted at once is shown
+      // again later.
       if (cur.card && t - cur.start < 800) {
         const { zone, n } = cur
         drop()
@@ -95,7 +100,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
     if (way === 'skip') return finish()
     if (way === 'share') {
       if (cur.phase === 'show') hide()
-      // 后到的人也要来得及看。
+      // Whoever joins late gets enough time to read.
       if (!cur.start) o.end = Math.max(o.end, t + JOIN_MS)
       cur.phase = 'share'
       return
@@ -132,7 +137,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       const title = el.querySelector('strong')
       title.setAttribute('aria-label', info.title)
       title.style.setProperty('--n', info.title.length)
-      // 一个字一个字地写上去，大小和歪斜都差一点点，像手写的。
+      // Written character by character, with slightly varying size and angle, like handwriting.
       ;[...info.title].forEach((ch, i) => {
         const s = document.createElement('span')
         s.textContent = ch
@@ -165,11 +170,12 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
   }
 
   return {
-    // 刚收到新区域、地图还没载好：先告诉服务端留住开场对话。
+    // A new region was received but its map is not loaded: ask the server to hold the opening
+    // dialogue.
     arrive(z, title) {
       if (title?.[1] && !done.has(z)) tell('hold', z)
     },
-    // 每个状态包来一次（地图已经载好）。返回 true：这段对话先别显示。
+    // Called with every state once the map is loaded. True: do not show this dialogue yet.
     update(z, title, point) {
       if (z >= names.outdoors()) {
         if (cur) drop()
@@ -177,7 +183,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       }
       const first = !!title?.[1] && !!table()?.[z]
       if (cur && cur.zone !== z) drop()
-      if (first && done.has(z)) tell('seen', z) // 服务端还没记下（比如刚好在对战）：再报一次
+      if (first && done.has(z)) tell('seen', z) // the server missed it (a battle, for example): report again
       const card = first && !done.has(z)
       if (!cur && (card || last !== z)) {
         begin(z, card, title?.[0] || 1)
@@ -185,7 +191,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       last = z
       if (!cur?.card) return false
       tell('hold', z)
-      // 卡还没放、对话已经开着：让对话先说完。
+      // The card has not shown but the dialogue is open: let the dialogue finish.
       if (!point || (cur.phase === 'wait' && talking())) return false
       cur.held ||= now()
       if (cur.phase === 'wait' && now() - cur.held > STUCK_MS) {
@@ -194,7 +200,7 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
       }
       return true
     },
-    // 按了确认键，或自己去和人、东西互动：收起标题卡。真的收了返回 true。
+    // The confirm key, or an interaction, puts the card away. True if there was one.
     skip() {
       if (!cur?.card || !['show', 'share'].includes(cur.phase)) return false
       if (cur.phase === 'share') {
@@ -214,26 +220,26 @@ export function createTitles({ send, beep, blocked, talking, drawn, names, table
   }
 }
 
-// ---- 小图：72 × 48 的像素画，只给一点线索，不讲结局 ----
+// ---- Pictures: 72x48 pixels, a hint of the story without its ending ----
 export const PIC_W = 72, PIC_H = 48
 function picture(canvas, draw) {
   const g = canvas.getContext('2d')
   const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
-  // 圆角的一团：按行缩进。
+  // A rounded blob, indented row by row.
   const blob = (x, y, w, h, c) => {
     for (let i = 0; i < h; i++) {
       const k = (i + .5) / h * 2 - 1, half = Math.round(Math.sqrt(1 - k * k) * w / 2)
       r(x + Math.round(w / 2) - half, y + i, half * 2, 1, c)
     }
   }
-  // 从上到下几段颜色。
+  // Bands of colour from top to bottom.
   const bands = (...rows) => rows.forEach(([y, c], i) => r(0, y, PIC_W, (rows[i + 1]?.[0] ?? PIC_H) - y, c))
-  // 小人：帽子、脸、身子。
+  // A small figure: hat, face, body.
   const kid = (x, y, hat, coat) => { r(x, y, 5, 2, hat); r(x + 1, y + 2, 4, 2, '#f0c69a'); r(x, y + 4, 5, 4, coat); r(x, y + 8, 2, 1, '#3a3440'); r(x + 3, y + 8, 2, 1, '#3a3440') }
   draw({ r, blob, bands, kid, g })
 }
 const SCENES = {
-  // 傍晚的灯塔，灯下有个影子望着海。
+  // The lighthouse at dusk, a shadow below looking out to sea.
   lighthouse({ r, blob, bands }) {
     bands([0, '#4a5a8c'], [9, '#8a6f9c'], [17, '#d98f83'], [24, '#f4bd7c'], [29, '#3f7f9d'], [35, '#357090'], [42, '#2c5f7e'])
     r(44, 27, 14, 2, '#ffe3a0'); r(47, 31, 9, 1, '#f4c98c'); r(43, 34, 12, 1, '#d9b08c'); r(50, 38, 8, 1, '#a99a96')
@@ -241,11 +247,11 @@ const SCENES = {
     for (let i = 0; i < 22; i++) r(10 - Math.floor(i / 8), 15 + i, 9 + Math.floor(i / 8) * 2, 1, i % 11 < 5 ? '#f4eee0' : '#cf5a4c')
     r(9, 13, 11, 2, '#46424f'); r(11, 8, 7, 5, '#ffe58a'); r(10, 6, 9, 2, '#cf5a4c'); r(13, 4, 3, 2, '#cf5a4c')
     for (let i = 0; i < 26; i++) r(18 + i, 9 - Math.floor(i / 9), 1, 3 + Math.floor(i / 9) * 2, 'rgba(255,240,170,' + (.62 - i * .02) + ')')
-    // 影子：长脖子、两只角、尾巴上一点光。
+    // The shadow: long neck, two horns, a light at the tail.
     const d = '#2d2f42'
     r(27, 26, 3, 6, d); r(27, 24, 5, 3, d); r(26, 22, 1, 3, d); r(29, 22, 1, 2, d); blob(24, 30, 8, 8, d); r(21, 34, 4, 2, d); r(20, 32, 2, 2, '#ff9b6a'); r(25, 37, 2, 2, d); r(29, 37, 2, 2, d)
   },
-  // 路中间一座会打呼噜的「小山」，一辆面粉车过不去。
+  // A snoring "hill" in the middle of the road, a flour cart that cannot pass.
   sleeper({ r, blob, bands }) {
     bands([0, '#8ccbe0'], [12, '#a9dbe3'], [20, '#8fbf6a'], [27, '#7fb35f'])
     blob(6, 5, 14, 5, '#eef8f4'); blob(50, 3, 16, 5, '#eef8f4')
@@ -256,7 +262,7 @@ const SCENES = {
     r(43, 9, 4, 1, '#fff'); r(45, 10, 1, 1, '#fff'); r(44, 11, 1, 1, '#fff'); r(43, 12, 4, 1, '#fff'); r(49, 4, 3, 1, '#fff'); r(50, 5, 1, 1, '#fff'); r(49, 6, 3, 1, '#fff')
     r(57, 33, 10, 5, '#a06c43'); r(58, 30, 4, 3, '#f3ecda'); r(62, 31, 4, 2, '#e4d9c2'); r(58, 38, 3, 3, '#4b3a34'); r(64, 38, 3, 3, '#4b3a34')
   },
-  // 夜里的小羊睡在干草上，铃铛歪在一边。
+  // The lamb asleep on hay at night, its bell askew.
   lamb({ r, blob, bands }) {
     bands([0, '#8d5f42'], [30, '#7a5037'])
     for (let x = 0; x < 72; x += 12) r(x, 0, 1, 34, '#6f4934')
@@ -268,7 +274,7 @@ const SCENES = {
     r(23, 9, 4, 1, '#fff'); r(25, 10, 1, 1, '#fff'); r(24, 11, 1, 1, '#fff'); r(23, 12, 4, 1, '#fff'); r(30, 4, 3, 1, '#fff'); r(31, 5, 1, 1, '#fff'); r(30, 6, 3, 1, '#fff')
     blob(56, 32, 8, 7, '#f0c23c'); r(59, 31, 2, 1, '#a97c22'); r(59, 38, 2, 2, '#a97c22')
   },
-  // 雨里的湖，雾后面站着一个影子，岸边漂着旧网。
+  // The lake in rain, a figure in the mist, an old net by the shore.
   lake({ r, blob, bands }) {
     bands([0, '#5f7f9c'], [10, '#7899ae'], [17, '#46697f'], [22, '#3b7f96'], [32, '#33708a'], [40, '#2b5f78'])
     blob(-6, 9, 32, 14, '#3f6272'); blob(44, 7, 38, 16, '#3f6272'); r(0, 19, 72, 3, '#4f7f90')
@@ -281,7 +287,7 @@ const SCENES = {
     for (let i = 0; i < 5; i++) { r(4 + i * 4, 37, 1, 8, '#c4b48e'); r(3, 37 + i * 2, 19, 1, '#a99a76') }
     r(14, 40, 4, 2, '#8a6a4a'); r(8, 43, 3, 2, '#b45a4c')
   },
-  // 浓雾里的桥，两个人各在一头。
+  // The bridge in thick fog, one person at each end.
   fog({ r, blob, bands, kid }) {
     bands([0, '#8fa6ab'], [14, '#9fb4b4'], [26, '#7f9c98'], [34, '#6f9390'])
     for (const [x, h, c] of [[2, 24, '#66847f'], [12, 19, '#7d9994'], [52, 20, '#7d9994'], [61, 26, '#66847f'], [40, 14, '#8da6a2'], [27, 15, '#8da6a2']]) for (let i = 0; i < h; i++) r(x + 4 - Math.floor(i * 5 / h), 30 - h + i, 1 + Math.floor(i * 5 / h) * 2, 1, c)
@@ -290,7 +296,7 @@ const SCENES = {
     kid(15, 26, '#d5484e', '#b23c44'); kid(52, 26, '#3fa79a', '#2f7f86')
     for (const [x, y, w, h, a] of [[-8, 20, 44, 8, .5], [30, 24, 46, 9, .5], [22, 12, 30, 7, .4], [20, 28, 32, 11, .72], [-6, 38, 50, 8, .55], [34, 40, 46, 8, .55]]) blob(x, y, w, h, 'rgba(232,240,238,' + a + ')')
   },
-  // 夜里的渔村着了火，海上立着一条长长的影子。
+  // The fishing village burning at night, a long shadow standing in the sea.
   fire({ r, blob, bands }) {
     bands([0, '#2b2540'], [10, '#54304a'], [18, '#93423f'], [25, '#cf6a3c'], [29, '#2a4660'], [37, '#233c55'])
     const d = '#1d3350', e = '#2d4f74'
@@ -303,7 +309,7 @@ const SCENES = {
     for (let i = 0; i < 14; i++) r(28 + (i * 13) % 43, 2 + (i * 7) % 18, 1, 1, i % 2 ? '#ffd27a' : '#ff8a4a')
     r(30, 41, 14, 1, '#d9783f'); r(52, 44, 12, 1, '#d9783f')
   },
-  // 傍晚的小村：房子有影子，人没有。
+  // A village at dusk: the houses cast shadows, the people none.
   village({ r, blob, bands }) {
     bands([0, '#c9738a'], [8, '#e8927a'], [16, '#f7bb79'], [23, '#a8584a'], [28, '#c98a5c'])
     blob(30, 8, 14, 14, '#fff0b8'); blob(-10, 15, 42, 20, '#8f4a48'); blob(38, 13, 46, 24, '#8f4a48'); r(0, 28, 72, 20, '#c98a5c')
@@ -313,12 +319,12 @@ const SCENES = {
       r(x + 2, 24, 4, 4, '#ffe07a'); r(x + w - 5, 26, 4, 8, '#7a4a3a')
     }
     r(17, 12, 1, 6, '#6d4038'); for (let i = 0; i < 7; i++) r(19 + i * 5, 17 + [0, 1, 2, 2, 2, 1, 0][i], 2, 2, '#ffe9a0')
-    // 提着花篮的婆婆和一个孩子，脚下什么都没有。
+    // An old woman with a flower basket and a child, nothing at their feet.
     r(38, 33, 5, 3, '#ece4dc'); r(38, 36, 5, 2, '#eebf96'); r(37, 38, 7, 6, '#9a5a78'); r(44, 39, 4, 3, '#a9743f'); r(44, 37, 2, 2, '#ff8fa0'); r(46, 37, 2, 2, '#fff2a0')
     r(20, 37, 4, 2, '#5a3a34'); r(20, 39, 4, 2, '#eebf96'); r(19, 41, 6, 4, '#5f8f8a')
     r(54, 42, 9, 2, '#8e5a46'); r(57, 36, 3, 7, '#6f6a72')
   },
-  // 夜里的旧校舍，一扇窗里有双眼睛，咧着嘴。
+  // The old school at night: eyes and a grin in one window.
   school({ r, blob, bands }) {
     bands([0, '#1f2a4a'], [14, '#2b3a5e'], [26, '#38496a'], [38, '#2d4a48'])
     blob(55, 3, 11, 11, '#fff1b4'); blob(52, 2, 10, 10, '#1f2a4a')
@@ -327,27 +333,27 @@ const SCENES = {
     r(32, 5, 8, 8, '#6d5a5c'); r(31, 4, 10, 2, '#463c50'); r(34, 7, 4, 4, '#1f2a4a'); blob(34, 7, 4, 4, '#e0b64a')
     for (const x of [16, 25, 43, 52]) for (const y of [18, 30]) { r(x, y, 6, 6, '#241f33'); r(x + 3, y, 1, 6, '#574649') }
     r(33, 30, 7, 10, '#3f6f92'); r(38, 35, 1, 1, '#e8d08a')
-    // 窗里的那位。
+    // The one in the window.
     r(43, 18, 6, 6, '#6b3f96'); r(43, 18, 1, 1, '#241f33'); r(48, 18, 1, 1, '#241f33'); r(44, 20, 1, 1, '#ff5a5a'); r(47, 20, 1, 1, '#ff5a5a'); r(44, 22, 4, 1, '#fff')
     r(0, 40, 72, 8, '#2d4a48'); r(32, 40, 9, 8, '#59604f')
-    // 地上有个长耳朵的影子，没有主人。
+    // A shadow with long ears on the ground, and nobody it belongs to.
     blob(10, 42, 14, 5, '#182a30'); r(22, 41, 3, 2, '#182a30'); r(22, 45, 3, 1, '#182a30')
   },
-  // 红叶镇的下午：小火车冒着烟绕过摩天轮，两个孩子在站台上挥手。
+  // An afternoon in Maple Bridge: the small train steams past the Ferris wheel, two children wave.
   train({ r, blob, bands, kid }) {
     bands([0, '#8fcbe2'], [12, '#b7dfe6'], [21, '#f6d9a4'], [27, '#c9a45f'])
     blob(4, 4, 15, 5, '#f4fbfb'); blob(10, 2, 9, 5, '#f4fbfb')
-    // 摩天轮
+    // Ferris wheel
     for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; r(56 + Math.round(Math.cos(a) * 11), 13 + Math.round(Math.sin(a) * 11), 1, 1, '#fff6e0') }
     for (let i = 0; i < 9; i++) { r(56 - i, 13 + i, 1, 1, '#e9d3b4'); r(56 + i, 13 + i, 1, 1, '#e9d3b4'); r(56 - i, 13 - i, 1, 1, '#e9d3b4'); r(56 + i, 13 - i, 1, 1, '#e9d3b4') }
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .2; r(55 + Math.round(Math.cos(a) * 11), 13 + Math.round(Math.sin(a) * 11), 3, 3, ['#d5484e', '#f0b43f', '#3fa79a', '#5a86c9'][i % 4]) }
     for (let i = 0; i < 14; i++) { r(55 - Math.floor(i / 2), 14 + i, 1, 1, '#8b5b4a'); r(57 + Math.floor(i / 2), 14 + i, 1, 1, '#8b5b4a') }
-    // 红叶树和屋顶
+    // maples and roofs
     for (const [x, y, w, h, c] of [[-6, 9, 20, 18, '#c8452f'], [6, 14, 16, 13, '#e07a2f'], [27, 14, 14, 12, '#d9582f'], [63, 15, 16, 13, '#c8452f']]) { r(x + Math.floor(w / 2) - 1, y + h - 3, 2, 8, '#6a4430'); blob(x, y, w, h, c); blob(x + 3, y + 2, w - 9, h - 8, '#f2a344') }
     r(20, 20, 9, 9, '#f3e2c2'); for (let i = 0; i < 5; i++) r(18 + i, 20 - i, 13 - i * 2, 1, '#7d4a5a'); r(23, 24, 3, 5, '#7a4a3a')
-    // 铁轨
+    // rails
     r(0, 39, 72, 9, '#b98f55'); for (let x = 1; x < 72; x += 5) r(x, 40, 3, 3, '#7b5638'); r(0, 40, 72, 1, '#6b6f7a')
-    // 火车头和两节车厢
+    // engine and two carriages
     r(44, 28, 7, 10, '#b83a3a'); r(45, 30, 5, 4, '#bfe6e0'); r(43, 27, 9, 1, '#5a2730'); r(51, 32, 11, 6, '#d5484e'); r(51, 32, 11, 1, '#f2867a'); r(57, 28, 3, 4, '#46424f'); r(56, 27, 5, 1, '#46424f'); r(62, 34, 2, 3, '#f0c23c')
     for (const [x, c] of [[26, '#3fa79a'], [8, '#e0a83a']]) { r(x, 31, 15, 7, c); r(x, 30, 15, 1, '#fff2d0'); for (const k of [2, 6, 10]) r(x + k, 32, 3, 3, '#fff4c4'); r(x + 15, 36, 3, 1, '#46424f') }
     for (const x of [10, 18, 28, 36, 45, 52, 58]) blob(x, 37, 4, 4, '#3a3440')
@@ -355,7 +361,7 @@ const SCENES = {
     kid(3, 39, '#d5484e', '#b23c44'); kid(10, 40, '#3fa79a', '#2f7f86'); r(8, 39, 1, 3, '#f0c69a')
     for (const [x, y] of [[16, 8], [33, 6], [40, 25], [22, 44], [47, 45], [66, 42], [5, 30]]) r(x, y, 2, 1, x % 2 ? '#e8642f' : '#f2b34a')
   },
-  // 断桥两头：这边一个老人，对岸一排雪人。
+  // The broken bridge: an old man here, a row of snowmen over there.
   bridge({ r, blob, bands }) {
     bands([0, '#9cc4de'], [12, '#bcd9e8'], [22, '#d5e8ee'])
     for (let i = 0; i < 16; i++) { r(18 - i, 7 + i, 1 + i * 2, 1, i < 5 ? '#fff' : '#8fabc0'); r(52 - i, 4 + i, 1 + i * 2, 1, i < 6 ? '#fff' : '#9db7ca') }
@@ -368,7 +374,7 @@ const SCENES = {
     for (let i = 0; i < 22; i++) r((i * 19) % 72, (i * 13) % 46, 1, 1, '#fff')
   },
 }
-// 一片草地，上沿高低不平。
+// Grass with an uneven upper edge.
 function g3(r, x, y, w, c, top) {
   r(x, y, w, PIC_H - y, c)
   for (let i = 0; i < w; i += 3) r(x + i, y - (i * 7 % 3 ? 1 : 0), 3, 1, top)

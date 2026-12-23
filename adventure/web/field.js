@@ -1,34 +1,29 @@
 import * as life from './life.js'
 import * as north from './north.js'
-// 野外画面（地形、精灵、特效、光照、同屏镜头）在 world.js；这里是野外的交互和界面。
-// 区域、地图、镜头等状态归 world.js，这里只读；要改都调 world.js 的小函数。
+// Interaction and interface of the field. The picture (terrain, sprites, effects, light, couch
+// cameras) is in world.js, which also owns region, map and camera; this module only reads them and
+// changes them through functions of world.js.
 import {skyName} from './weather.js'
 import {map,art,tile,width,height,index,region,requested,indoor,view,model,effects,ids,couchPos,couchAct,look,landOf,
   resetWorld,requestRegion,loadArea,enterRegion,setMarker,markArrival,addEffect,bindField} from './world.js'
 import {L as LAYER} from './terrain.js'
-// 原先在这里的画面接口，game.js、couch.js 和测试照旧从 field.js 取（art.js 直接从 world.js 取 initWorld / draw）。
+// The drawing interface that game.js, couch.js and tests take from field.js (art.js takes initWorld
+// / draw from world.js directly).
 export {fx,storyForms,companionStep,splitCamera,focusPlan,couchCamera,couchPrompt} from './world.js'
 let rewardTimer=0, rewardAt=0
 const REWARD_HOLD=700
-// 路牌、小地图、大地图、故事目标（signs.js）。
 import {signCard,minimap,regionMap} from './signs.js'
-// 手记里的人物卡片（people.js）。
 import {peoplePage,peopleKey} from './people.js'
 let lastSigns=null, lastWarp=null, waitingSign=null
-// 场景技能（居合斩、碎岩、怪力）：障碍绘制、动画和互动提示都在 skills.js。
 import * as skills from './skills.js'
 import * as gyms from './gyms.js'
 import * as actions from './actions.js'
 import * as pad from './pad.js'
-// 商店面板、背包（道具、选用的球、衣柜）、HUD 上的效果倒计时（shop.js）。
 import * as shopUi from './shop.js'
-// 浮漂、拉线小游戏和收获卡片（fishing.js）。
 import * as fishing from './fishing.js'
 import {grannyPortrait} from './fog_art.js'
-// 谁在说话：颜色、头像、名牌（speakers.js 的表）。
 import * as speakers from './speakers.js'
 import * as school from './school.js'
-// 枫桥镇的小活动面板、坐小火车的提示条（town_games.js）。
 import * as townUi from './town_games.js'
 import {noticeCue,talkVoice,fieldSfx} from './story_music.js'
 import {createTitles} from './titles.js'
@@ -40,22 +35,25 @@ const $ = id => document.getElementById(id)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 let terrain, send, beep, toast, portrait, state, seat, selected, target
 let storyPoint=null, storyLine=0
-// 页面重搭之前正读着的那段（对话和第几句）：搭好以后接着读，不从头再来。
+// What was being read (dialogue and line) before the page was rebuilt, to continue there.
 let reading=null
 export const readOn=(was,point)=>was?.point.ticket===point.ticket?was:null
-// 同屏双人合并对话（talk.js）。sheetTalk：对话卡里正在看的那段；together：主机把两人的对话合成一个时的回调；
-// heldUntil：刚被对方翻页或收起，这之前不收确认键，免得两人差不多同时按时跳过一句。
+// Merging couch dialogues (talk.js). sheetTalk: the dialogue open in the card; together: callback
+// while the host shows both as one; heldUntil: the partner has just paged or closed it, so ignore
+// confirm until then, or two near-simultaneous presses would skip a line.
 let sheetTalk=null, together=null, heldUntil=0
 const TURN_HOLD=350
-// 最后一页出现两个以上选项时，这么久以内的确认不算，并重新计时（毫秒）。
+// When the last page shows two or more choices, a confirm within this time (ms) does not count and
+// restarts it.
 const CHOICE_HOLD=450
 let notice, lastCode, pendingUntil = 0, lastGain = null
 export function couchInfo() {
   if (region < 0 || region !== state?.players[seat].region || !view) return null
   return { region, indoor: !!indoor, apart: !!state.scene.trip?.apart, pos: couchPos, act: couchAct, focus: ownFocus(), talk: talkNow() }
 }
-// 同屏主机画面要的、只有本页知道的画面信息：头顶的按键提示、动作目标轮廓、选中的野生（不要求已有镜头）。
-// 进地图的小标题（titles.js）。gate 由 game.js 给：暂停、进化仪式、加载画面这些野外之外的界面，还有同屏的主机页。
+// What only this page knows and the couch host draws: key hints overhead, outline of the action
+// target, the selected wild creature (needs no camera yet). gate for titles.js comes from game.js:
+// pause, evolution and loading screens, and the couch host page.
 let titleGate={blocked:()=>false,host:()=>null,seat:0}
 export const bindTitles=gate=>{titleGate=gate}
 const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,#reelGame.show'
@@ -64,15 +62,16 @@ outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
   blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||titleGate.blocked(),
   drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
-// 确认键先收标题卡。
-// 标题卡还在时按 A：收起标题。身边正好有能互动的东西就返回 false，这一下照样算数（按钮上写着「荡秋千」，按了就得荡）；
-// 只有野生伙伴时这一下只收标题，免得想跳过标题却开了一场对战。
+// The confirm key puts the title card away first. Next to something to interact with it returns
+// false, so the same press also does what the button says. With only a wild creature near, the
+// press just closes the title, so that skipping it never starts a battle.
 export const titleSkip=()=>titles.skip() && actionNow.primary!=='interact'
 export function drawInfo() {
   return { act: couchAct, focus: ownFocus(), target, talk: talkNow() }
 }
-// 当前房间码。换房间时按房间记的序号（收获卡片 haulSeen、收服卡片 lastGain）要清掉（评审 C7）；
-// 同一房间断线重连不清，重连时弹出的卡片照旧。
+// Current room code. Counters kept per room (haulSeen for catch cards, lastGain for reward cards)
+// are cleared on a change of room, but not when reconnecting to the same one, so pending cards
+// still appear.
 let roomCode = null
 export function room(code) {
   if(code===roomCode) return
@@ -99,7 +98,7 @@ export function reset() {
   pendingUntil = 0
   lastSigns = lastWarp = waitingSign = null
 }
-// 小地图上每格的颜色：和地形用同一套色阶的中间级。
+// Colour of each minimap tile: the middle step of the terrain's ramp.
 function ground(x,y) {
   const z = region, p = model?.pal
   if(!p) return landOf(z)
@@ -109,7 +108,8 @@ function ground(x,y) {
     case '=': return p.swatch(p.path)
     case 'T': return p.swatch('forest')
     case 'R': return p.swatch('cliff')
-    // 房子是红屋顶的颜色；map_detail.py 摆的东西（椰树、长椅、水晶……）用深一点的绿，不和房子混在一起。
+    // Buildings are roof red; things placed by map_detail.py (palms, benches, crystals) a darker
+    // green, to tell them apart.
     case '#': return map.buildings.some(([i,j])=>Math.abs(i-x)<4&&y<=j&&y>j-3) ? '#884837' : p.swatch('forest')
     case 'V': return '#2f4a63'
     default: return model.member[LAYER.SHORE][y*model.W+x] ? p.swatch('shore') : p.swatch('ground')
@@ -231,11 +231,13 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     '<canvas width="48" height="48" hidden></canvas><h3></h3></header><p class="storyLine" aria-live="polite"></p>'+
     '<footer><small class="storyCount"></small><button id="storyNext" class="gold">继续　›</button>'+
     '<div class="storyChoices" hidden></div>'+
-    // 只有用手柄时才露出来，告诉他 B 能返回；约战问候看完就开打，没有返回。
+    // shown only with a controller, to tell that B goes back; the trainee's challenge starts a
+    // battle and has no way back
     (id==='gymGreeting'?'':'<button class="talkBack padOnly">返回</button>')+'</footer></section>'
   const box=$(id), next=box.querySelector('#storyNext'), options=box.querySelector('.storyChoices')
   choices.forEach(button=>options.append(button))
-  // 连按确认翻到选项这一步时先停半拍，免得顺手选中（和剧情对话的 CHOICE_HOLD 一样，一直连按就一直不算）。
+  // Pause briefly when repeated confirms reach the choices, so none is picked by accident (as
+  // CHOICE_HOLD).
   let openAt=0
   options.addEventListener('click',e=>{
     if(performance.now()>=openAt)return
@@ -266,12 +268,13 @@ function storyDialogue(id, name, text, form, choices=[], {endLabel, optional=fal
     if(back&&options.querySelector('.talkBack'))back.hidden=true
     pad.clear()
     openAt=performance.now()+CHOICE_HOLD
-    // 「继续」收起后光标别丢：键盘接着就能用方向键选（手柄下一帧自己会找）。
+    // Keep a cursor when "continue" disappears, so the arrow keys can choose at once (a controller
+    // finds one itself).
     if(!document.documentElement.dataset.couch)options.querySelector('button')?.focus({preventScroll:true})
     return true
   }
   next.onclick=()=>{ if(!advance()){ sheet.close(); talkDone(id,'dismiss') } }
-  // 点对话的文字也能翻页，和剧情对话一样。
+  // Clicking the text also turns the page, as in story dialogue.
   box.querySelector('.storyLine').onclick=()=>{ if(at<pages.length-1)advance() }
   const back=box.querySelector('.padOnly')
   if(back)back.onclick=()=>sheet.close()
@@ -325,7 +328,7 @@ function updateLife(a) {
   $('fieldMenu').disabled=$('atlas').disabled=$('journalQuick').disabled=!!cast
   $('journalQuick').hidden=!a.trip
   $('ui').classList.toggle('fishing',!!cast)
-  // 浮漂的轻点 / 猛沉、拉线小游戏和收获卡片都在 fishing.js。
+  // fishing.js handles nibbles and bites, the reeling game and the catch card.
   fishing.update(cast,a.haul)
   const reel=$('reel'), fight=cast?.phase==='fight'
   reel.hidden=!cast || fight
@@ -351,7 +354,7 @@ function updateLife(a) {
     return
   }
   if(sheet.dataset.talk===String(panel.id)) return
-  // 买完重画：光标（手柄或键盘）留在刚买的那一行，可以接着买。
+  // Redrawn after a purchase: the cursor stays on the row just bought, ready to buy again.
   const padBuy=pad.marked()?.dataset.buy, buyFocus=padBuy??document.activeElement?.dataset?.buy
   sheet.dataset.talk=panel.id
   if(!panel.message) beep(panel.offers||panel.goods?'shopBell':'talk',0,0,{voice:'person'})
@@ -375,7 +378,8 @@ function updateLife(a) {
   }
   if(!sheet.open){
     sheet.showModal()
-    // 浏览器会把焦点给第一个「购买」；停在返回，免得开店时多按一下就花了钱（手柄也是这样）。
+    // The browser would focus the first "buy"; stay on "back", so that one press too many does not
+    // spend money.
     if(document.activeElement?.matches('[data-buy], #purchase')) $('closeSheet').focus({preventScroll:true})
   }
 }
@@ -390,7 +394,7 @@ function drawRegionMap(container,travel=false,flying=false) {
   container.dataset.mapKey=regionMapKey(state.scene)
   regionMap(container,{index,region,unlocked:state.scene.signs||[],visited:state.scene.trip?.visited||[],revealed:state.scene.revealedRegions,links:state.scene.revealedLinks,
     travel,onSelect:z=>warpTo(z,flying)})
-  // 石碑面板按行列数收放，地点少的时候不留一大块空框（style.css 的 --sign-rows / --sign-cols）。
+  // The signpost panel shrinks with its rows and columns (--sign-rows / --sign-cols in style.css).
   if(container.id==='signposts')for(const k of ['rows','cols'])
     $('fieldSheet').style.setProperty('--sign-'+k,container.querySelector('.regionMap').style.getPropertyValue('--map-'+k))
 }
@@ -398,7 +402,7 @@ function journalHint(goal) {
   const gate=goal.via==null?null:map.gates[goal.via]
   const gym=index.spots?.[goal.id]?.kind==='gym'
   const destination=goal.z===region?'就在这一带。':'在'+title(goal.z)+'。'
-  // 旧校舍的目标本身就是一句提示，不再套「可以去看看」。
+  // The old school's goal is a hint in itself and needs no "you could go to".
   if(goal.id==='school')return destination+(gate?'可以从「'+gate.name+'」过去。':'')
   return (gym?'可以去挑战':'可以去看看')+goal.name+'。'+destination+(gate?'可以从「'+gate.name+'」过去。':'')
 }
@@ -408,7 +412,7 @@ function openMap() {
     (flying?'<p class="mapFlyHint">白羽翅膀 · 选择已解锁地点飞行</p>':'')+'<div id="mapRegions"></div></section>'
   drawRegionMap($('mapRegions'),flying,flying)
 }
-// 快速旅行只由实际交互的石碑打开。
+// Fast travel opens only from a signpost the player really touched.
 function warpTo(z,flying=false) {
   $('fieldSheet').close()
   send(flying?'fly':'warp',z)
@@ -444,20 +448,22 @@ function interactSign(z) {
   if(close && waitingSign===null) openSignTravel()
   else send('sign',z)
 }
-// 不能直投的目标仍然可以选中，用来对战。
+// Targets out of throwing range can still be selected, for a battle.
 function inReach(m) {
   return !!(m?.[7] || m?.[9])
 }
-// 自动动作提示只在目标跟前出现：[面朝它时, 没面朝它时] 的像素距离（一格 24）。
-// 隔着两格就冒出来的话，路过谁都会抢走按钮，想找块空地骑上、下来都难。
-// 服务端的判定（46）比这里宽，按下去不会落空；点地图/物体自动寻路仍使用原来的入口。
+// Prompts appear only right in front of the target: pixels [when facing it, when not] (a tile is
+// 24). Further away, everything one passes would take the button, and there would be no free spot
+// to mount or dismount. The server's range (46) is wider, so a press never misses. Walking by
+// tapping the map uses its own entry.
 export const INTERACTION_REACH={outdoor:[38,26], indoor:[35,26], surface:[34,26], furniture:[33,33], wild:[52,38], sign:[44,44]}
 export function withinInteraction(d, kind, inside=false, front=true) {
   const limit=INTERACTION_REACH[kind] ?? INTERACTION_REACH[inside?'indoor':'outdoor']
   return d<limit[front?0:1]
 }
-// 占好几格的东西（大树、雕像、码头），中心站不到跟前：从中心到最近能站的那格有多远，就多让多少。
-// 能站上去、或者旁边一格就能站的是 0。
+// For things several tiles large (big trees, statues, piers) whose centre is out of reach: the
+// distance from the centre to the nearest walkable tile is added. 0 if it or a tile beside it can
+// be stood on.
 export function standOff(open,a,b) {
   if(open(a,b)) return 0
   let best=Infinity
@@ -466,7 +472,8 @@ export function standOff(open,a,b) {
   return best===Infinity ? 0 : Math.max(0,best-12)
 }
 function reachableWild(m,x,y) {
-  // 水里的只有骑着的人够得着；坐骑大，隔远一点也行。
+  // Creatures in the water are within reach only while riding on it, from a little further since
+  // mounts are large.
   if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98
   return inReach(m) && withinInteraction(Math.hypot(m[2]-x,m[3]-y),'wild',false,facingTarget(state.players[seat].face,m[2]-x,m[3]-y))
 }
@@ -474,23 +481,26 @@ function catchLabel(m,p) {
   if (!m) return ''
   const [id,key,x,y,face,walking,level,rate,down,reason,quiet,rear,mine]=m
   const label=(m[14]?'✦ ':'')+map.names[key]+' Lv.'+level
-  // 趴下的伙伴：自己打趴的可以投球，好友打趴的只能看。
-  // 角落的信息条只放一行关键结论；规则讲解在新手故事里讲过了。
+  // Fainted creatures: throw at your own, only look at the friend's. The chip has room for one
+  // line; the opening story explains the rules.
   if(down) return label+' · '+(mine?(rate?'投球 '+rate+'%':'靠近投球'):'好友的')+' · '+down+'秒'
   if(!inReach(m)) return (key==='ditto'||key==='scyther'?'？':label)+' · 靠近'
   if(reason) return label+' · '+(m[17]===1?'钓上岸 · ':'')+reason
   const bonus=[quiet?'潜行':'',rear?'背后':''].filter(Boolean).join('·')
   return label+' · 投球 '+rate+'%'+(bonus?' ('+bonus+')':'')
 }
-// 互动键挑目标：人、剧情地点、路牌算近一格（TALK_BONUS 像素），
-// 站在人旁边时不会被身后的门、通路、亮光、树和石头抢走；正站在门口时门照样优先，门不会被路过的人堵住。
-// prev 是上一次选中的目标（JSON 键）：它还在、也没比最好的那个差出 KEEP_INTERACT 像素，就继续选它，按钮不来回跳。
-// 野生伙伴、好友不在这里比，和互动目标一起交给 actions.pickAction 排。
+// Choosing what the interact key does: people, story spots and signs count as TALK_BONUS pixels
+// nearer, so doors, paths, glints, trees and rocks behind do not take over while standing beside a
+// person. Standing in a doorway, the door still wins, and passers-by cannot block it. prev is the
+// last choice (JSON key): it is kept while present and at most KEEP_INTERACT pixels worse than the
+// best, so the button does not flicker. Wild creatures and friends are ranked together with this
+// result in actions.pickAction.
 export const TALK_BONUS=24
 export const KEEP_INTERACT=10
-// 剧情地点里站着人或伙伴的（不是脚印、木箱这些东西）。没追到底的精英只有痕迹，不算。
+// Story spots with a person or creature (rather than tracks or crates). An elite not tracked down
+// yet has only traces.
 export const livingSpot=s=>(s.kind!=='elite' || s.stage>=4) && !!(s.form || s.trainer!=null)
-// 角色朝向：0 朝南、2 朝西、4 朝北、6 朝东。约 100° 的前方扇区优先。
+// Facing: 0 south, 2 west, 4 north, 6 east. A front sector of about 100 degrees takes precedence.
 export function facingTarget(face,dx,dy) {
   const distance=Math.hypot(dx,dy)
   const angle=face*Math.PI/4
@@ -510,19 +520,21 @@ export function pickInteract(offers, prev=null) {
   }
   return best
 }
-// 「对战」「投球」的自动目标：上一个目标还在范围里、也没比最近的那只远出 KEEP_TARGET 像素，就继续锁着它，
-// 两只挨得近时目标不会随着它们走动来回跳。near 已按（好友打趴的排后，再按距离）排好。
+// Automatic target of battle and throw: the previous one is kept while in range and at most
+// KEEP_TARGET pixels further than the nearest, so two creatures close together do not swap. near is
+// already sorted (the friend's fainted ones last, then by distance).
 export const KEEP_TARGET=12
 export function pickWild(near, prev, dist, blocked=()=>false) {
   if(!near.length) return null
   const held=prev==null ? null : near.find(m=>m[0]===prev)
   return held && blocked(held)===blocked(near[0]) && dist(held)<=dist(near[0])+KEEP_TARGET ? held : near[0]
 }
-// 收集身边能互动的东西，选出一个放进 interactPick（按钮由 layoutActions 统一摆）。
-// offer：d 距离、id 发给服务端的值、kind（见 actions.OFFER_KINDS）、detail 按钮上的小字、talk 是否算「说话」。
+// Collects what can be interacted with nearby and puts one into interactPick (layoutActions places
+// the button). An offer has d distance, id the value sent to the server, kind (OFFER_KINDS in
+// actions.js), detail the small text on the button, talk whether it counts as talking.
 let interactPick=null, deskNear=false
 function promptNear(x,y) {
-  const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // 能走的格子，同 regions.py 的 PASSABLE
+  const near=INTERACTION_REACH[indoor?'indoor':'outdoor'], open=(i,j)=>'.=+,'.includes(map.rows[j]?.[i]??'T')   // walkable tiles, same as PASSABLE in regions.py
   const offers=[]
   const face=state.players[seat].face
   const prevKey=interactPick?JSON.stringify(interactPick.id):null
@@ -530,7 +542,7 @@ function promptNear(x,y) {
   deskNear=false
   const offer=(a,b,id,kind,detail,talk=false,limit=near,extra)=>{
     const d=Math.hypot(a*24+12-x,b*24+12-y), front=facingTarget(face,a*tile+tile/2-x,b*tile+tile/2-y)
-    // 数字是这件事自己定的距离（几个人一起做的大场面），不看朝向。
+    // a number is the spot's own range (large scenes with several people), regardless of facing
     let most=limit
     if(Array.isArray(limit)) {
       if(d>=limit[0]+24) return
@@ -538,7 +550,9 @@ function promptNear(x,y) {
     }
     if(d<most) offers.push({d,id,kind,talk,at:[a,b],front,...actions.offerText(detail,extra)})
   }
-  // 骑着马也能说话、看路牌、进门（按下去它自己停住让人下来）；树、石头、水边、长椅这些要先下来。飞奔的时候什么都不提示，免得一路闪。
+  // Riders can talk, read signs and enter doors (the steed stops and lets them off), but trees,
+  // rocks, shores and benches need dismounting first. No prompts at a gallop, or they would flicker
+  // all the way.
   const riding=state.players[seat].ride, mounted=mounts.onLand(state.players[seat])
   if(state.scene.lines[seat] || riding && (!mounted || riding.ph!=='ride' || riding.v>(riding.seat?20:96))) return
   for(const s of state.scene.trip?.spots||[])if(!s.roadMoving&&!s.flee)offer(s.x,s.y,{site:s.id},'spot',s.label||s.name,true,s.reach?s.reach-2:near,
@@ -554,7 +568,7 @@ function promptNear(x,y) {
   for(const i of state.scene.roadworks||[]) offer(map.gates[i].x,map.gates[i].y,i,'sign','前面还在修路',false,58,{verb:'看看'})
   for(const [name,z,a,b,,n] of state.scene.routes) if(region===z) offer(a,b,{route:n},'route',name)
   for(const [a,b] of state.scene.glints) offer(a,b,[a,b],'glint','亮光')
-  // 坐下、荡秋千、堆沙堡这些小事（map_play.py）。
+  // Small things such as sitting, swinging and sand castles (map_play.py).
   if(!indoor && !mounted) for(const p of state.scene.play||[]) offer(p.wide?clamp(Math.floor(x/tile),p.x+p.wide[0],p.x+p.wide[1]):p.x,p.y,{play:p.id},'spot',p.name,false,near,{verb:p.verb})
   if(!indoor) for(const o of skills.offers(state.scene)) offer(o.x,o.y,{skill:o.id},'skill','',false,near,{verb:skills.label(o),obstacle:o})
   if(indoor) {
@@ -564,13 +578,14 @@ function promptNear(x,y) {
       offer(col,row,{prop},'furniture',name,false,INTERACTION_REACH.furniture,{box:[a,b,w,h]})
     })
   }
-  // 身边一格多的范围内没有别的可做，才提示摇树、翻石头、钓鱼。
-  // 人或伙伴就在身边（不到一格半）时先和他们互动，树和石头不抢；
-  // 只要够得着人或伙伴，哪怕正对着水，也不提示钓鱼：走开一点再抛竿。
+  // Trees, rocks and fishing are offered only when nothing else is within about a tile. People and
+  // creatures nearby come first, and while one is in reach no fishing is offered, even facing
+  // water: step away to cast.
   const living=offers.filter(o=>o.live)
   if(!indoor && !mounted && !living.some(o=>o.d<30)) {
     const otherNear=offers.some(o=>o.d<=INTERACTION_REACH.surface[0])
-    // 已经站在长椅、鸟食台这些小东西跟前，就不让旁边的树和石头抢走按钮。
+    // In front of a bench, bird table or the like, trees and rocks beside it do not take the
+    // button.
     const otherFront=offers.some(o=>o.front || o.id?.play && o.d<actions.SEAT_STEP)
     for(let j=Math.floor(y/tile)-1;j<=Math.floor(y/tile)+1;j++)
       for(let i=Math.floor(x/tile)-1;i<=Math.floor(x/tile)+1;i++){
@@ -581,13 +596,14 @@ function promptNear(x,y) {
       }
   }
   interactPick=pickInteract(offers,prevKey)
-  // 商店的自助柜台就在里屋台子上（查看物品的那个位置）。
+  // The shop's self-service counter is the table in its room (the inspect spot).
   deskNear=offers.some(o=>o.kind==='inspect')
   if(interactPick) interact=interactPick.id
 }
-// ---- 单一动作键 ----
-// 互动目标、野生伙伴、好友、柜台交给 actions.decide 挑出主键和副键；这里把对应的按钮摆进右下角。
-// 按钮 id 不变（#inspectPlace / #counter / #peerDuel / #challenge / #throwBall），键盘、手柄、测试都还认这些 id。
+// ---- Single action key ----
+// actions.decide chooses primary and secondary action among interaction target, wild creature,
+// friend and counter; this places their buttons at the lower right. The button ids (#inspectPlace,
+// #counter, #peerDuel, #challenge, #throwBall) are used by keyboard, controller and tests.
 const ACTION_IDS={interact:'inspectPlace',counter:'counter',duel:'peerDuel',challenge:'challenge',throw:'throwBall',ride:'rideMain',rideSide:'rideSide'}
 const DIFFICULTY_LABEL={weak:'弱',medium:'中',strong:'强'}
 const BATTLE_LABEL={gym:'道馆对手',boss:'首领',elite:'精英',legend:'传说宝可梦'}
@@ -600,7 +616,7 @@ function battleLabel(button,kind,difficulty,detail='') {
 let actionPrev=null, actionNow={primary:null,chip:null}
 function setLabel(el,icon,verb,detail) {
   const key=icon+'|'+verb+'|'+detail
-  // updateLife 每次会把柜台按钮重写成纯文字，所以还要看图标在不在。
+  // updateLife rewrites the counter button as plain text, so also check that the icon is there.
   if(el.dataset.label===key && el.firstChild?.className==='actIcon') return
   el.dataset.label=key
   el.replaceChildren()
@@ -621,10 +637,12 @@ function layoutActions(s,me,x,y,dist,down,empty) {
   const fishing=!!a.lines[me]
   const r=actions.decide({
     fishing,
-    // 和野生伙伴比时只有人和路牌按「说话」档（近 24 像素）；剧情地点和门、道具一档（近 12 像素）——
-    // 开场「芦苇中的小包」67 像素、身边的伙伴 48 像素，要让伙伴先上主键。
+    // Compared with wild creatures only people and signs count as talking (24 px nearer); story
+    // spots rank with doors and items (12 px), so that a creature beside you comes before a story
+    // item further away.
     interact:actions.interactCandidate(interactPick),
-    // 好友钓上岸的伙伴（target[17]===2）只能看，服务端不收挑战：和好友打趴的一样当「做不了」的灰键。
+    // A creature landed by the friend (target[17]===2) can only be looked at, since the server
+    // accepts no challenge; it gets a disabled button, like one the friend knocked out.
     wild:target && {d:dist(target),front:facingTarget(s.players[me].face,target[2]-x,target[3]-y),reach:inReach(target)&&target[17]!==2,down,mine:target[12],rate:target[7],reason:target[9],empty},
     peer:peer && {couch:document.documentElement.hasAttribute('data-couch'),solo:s.solo,trip:a.trip,me:s.players[me],peer,region,
       busy:a.busy,fishing,d:Math.hypot(peer.pos[0]-x,peer.pos[1]-y)},
@@ -654,17 +672,18 @@ function layoutActions(s,me,x,y,dist,down,empty) {
   if(target) battleLabel($('challenge'),'野生宝可梦',target[18])
   if(a.counter) setLabel($('counter'),'shop',r.primary==='counter'?(a.shopName||'商店'):'商店','')
   if(r.chip==='duel') setLabel($('peerDuel'),'duel','邀请对战',peer.name||'')
-  // 野生伙伴的名字、等级、成功率只在它占着主键或副键时显示，贴在动作键上面。
+  // Name, level and catch rate of the wild creature show only while it holds one of the two keys,
+  // above them.
   if(r.primary!=='challenge' && r.primary!=='throw' && r.chip!=='challenge' && r.chip!=='throw') $('wildFocus').textContent=''
 }
-// 主键的目标：人物和宝可梦描边，物体在脚下画圈。
-// 这一层自己这个座位的动作目标（couch.js 每帧取走，交给另一层画，见 world.js 的 drawFocus）。
+// Target of the primary key: people and creatures get an outline, objects a ring at their feet.
+// couch.js takes it every frame for the other layer (drawFocus in world.js).
 function ownFocus() {
   return { primary: actionNow.primary?.startsWith('ride') ? null : actionNow.primary, pick: interactPick, wild: target?.[0] ?? null, difficulty: target?.[18] }
 }
-// world.js 画面要读的交互状态（见 world.js 的 bindField）。
+// Interaction state the picture needs (bindField in world.js).
 bindField({target:()=>target, focus:ownFocus, gateShown, edgeRoom, talk:()=>talkNow()})
-// 手柄、键盘找按钮用：'primary' 或 'chip'，看得见才返回。
+// Finds the button for controller and keyboard: 'primary' or 'chip', only if visible.
 export function actionButton(slot) {
   const el=document.querySelector('#actionDock [data-slot="'+slot+'"]')
   return el && !el.hidden ? el : null
@@ -696,7 +715,8 @@ const MENU_PAGES = [
   ['bag','背包',backpack], ['wardrobe','衣柜',openWardrobe], ['team','队伍',openBook], ['journal','手记',guide],
   ['map','地图',openMap], ['settings','设置',settings],
 ]
-// 面板的内容重画前后，光标留在同一个控件上（手柄的高亮框或键盘焦点）；那个控件没了就不管。
+// Keeps the cursor (controller highlight or keyboard focus) on the same control when a panel is
+// redrawn, if it still exists.
 function keepFocus(box,redraw) {
   const mark=pad.marked(), at=box.contains(mark)?mark:box.contains(document.activeElement)?document.activeElement:null
   const data=at&&Object.entries(at.dataset).find(([k])=>!['pad','paged'].includes(k))
@@ -735,10 +755,10 @@ export function openMenu(page='bag') {
   entry[2]()
   $('sheetBody').scrollTop=0
   if(!sheet.open)sheet.showModal()
-  // 浏览器总把焦点给第一个标签（背包）：挪到正开着的这一页。
+  // The browser always focuses the first tab (bag); move to the open page's.
   if(document.activeElement?.closest('#fieldMenuTabs')) sheet.querySelector('[aria-current="true"]')?.focus()
 }
-// 在手柄和键盘之间换了：把开着的界面上写的键改过来。
+// Switched between controller and keyboard: update the key names written on open panels.
 export function keysChanged() {
   pad.refreshKeycaps()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
@@ -757,7 +777,7 @@ export function turnMenu(dir) {
   openMenu(pages[(at+dir+pages.length)%pages.length][0])
 }
 export function mount(ui, transmit, message, sound, icon, evolving) {
-  // 自己去和人、东西互动：标题卡让开，别挡着。
+  // Interacting with someone or something dismisses the title card.
   send=(action,value)=>{ if(action==='site'||action==='interact')titles.skip(); return transmit(action,value) }
   toast=message
   beep=sound
@@ -774,7 +794,8 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     '<button id="reel" hidden></button>'+
     '<button id="cutLine" hidden>剪线</button>'+
     '<div class="stick" id="stick"><div></div></div>'+
-    // 右下角的动作区：一个主键（data-slot=primary）+ 最多一个小副键（data-slot=chip），由 layoutActions 摆。
+    // Action area at the lower right: one primary key (data-slot=primary) and at most one small
+    // secondary (data-slot=chip), placed by layoutActions.
     '<section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid">'+
     '<button id="sneak">潜行</button>'+
     '<button id="inspectPlace" hidden></button><button id="counter" hidden></button><button id="peerDuel" hidden></button><button id="rideMain" hidden></button><button id="rideSide" hidden></button>'+
@@ -795,7 +816,8 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   townUi.mount(send,beep,art,ids)
   fishing.mount(send,beep,new Proxy({},{get:(_,k)=>map?.forms?.[k]||map?.names?.[k]}))
   const dialog=$('fieldSheet')
-  // 合着的时候自己的框是透明的：鼠标或触屏真的点到它不算（代码里的 .click() 照常）。
+  // While merged, this page's box is transparent: real clicks and taps on it are ignored, .click()
+  // from code works.
   for(const el of [dialog,$('storyDialogue')])el.addEventListener('click',e=>{
     if(e.isTrusted&&document.body.dataset.talk){e.stopPropagation();e.preventDefault()}
   },true)
@@ -807,7 +829,8 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     if(dialog.dataset.site){delete dialog.dataset.site;send('dismiss')}
   }
   $('atlas').onclick=()=>openMenu('map')
-  // 中央站的远途站台：直接打开大地图，坐车去点亮过路牌的地方。
+  // Long-distance platform of the central station: opens the map to travel to any unlocked
+  // signpost.
   $('inspectPlace').onclick=()=>{if(interact?.gym)send('gym',interact.gym);else if(interact?.site==='long_train')openSignTravel();else if(interact?.site)send('site',interact.site);else if(interact?.sign!==undefined)interactSign(interact.sign);else if(interact!==null) send('interact',interact)}
   $('closeSheet').onclick=()=>{ if(!crewBack()) dialog.close() }
   dialog.addEventListener('cancel',e=>{ if(crewBack())e.preventDefault() })
@@ -828,7 +851,8 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
   $('throwBall').onclick=()=>attempt('throw')
   $('peerDuel').onclick=()=>send('duel')
 }
-// force 为假是按确认键收的：刚弹出来的那一下多半是还在连按投球，不收，让人看清收服了谁。
+// force is false for the confirm key: right after the card appears that is likely a repeated throw,
+// so it stays open and shows what was caught.
 export function dismissReward(force=true) {
   const box=$('catchReward')
   if(!box?.classList.contains('show')) return false
@@ -837,8 +861,9 @@ export function dismissReward(force=true) {
   box.classList.remove('show')
   return true
 }
-// 收服奖励：大号弹窗。第一次自己收服、伙伴册新物种、闪光、稀有更隆重；点一下或几秒后自动收起，不挡操作。
-// 投球（events）、邀请同行和礼物（gain）都走这里。
+// Reward card for a new creature. First catch, new species, shiny and rare ones are celebrated
+// more. A tap or a few seconds close it, and it blocks nothing. Throws (events), invitations and
+// gifts (gain) all come here.
 const RARITY_LABELS={normal:'普通伙伴',rare:'稀有伙伴','very-rare':'非常稀有伙伴',legendary:'传说伙伴',mythical:'梦幻伙伴'}
 function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
   let box=document.getElementById('catchReward')
@@ -847,7 +872,7 @@ function reward({key,coins=0,boxed,fresh,level,shiny,count,rare,source,rarity}){
     box.id='catchReward'
     box.innerHTML='<div class="cr-burst"></div><div class="cr-rays"></div><div class="cr-card"><p class="cr-kicker"></p>'+
       '<div class="cr-portrait"><canvas width="48" height="48"></canvas></div><h2></h2><p class="cr-line"></p><p class="cr-tags"></p><small class="cr-pointer">点击或回车继续</small><small class="cr-gamepad"></small></div>'
-    // 只有卡片本身能点（点一下收起）；四周照常能摇杆、点按钮，不挡操作。
+    // Only the card itself takes taps; stick and buttons around it keep working.
     box.querySelector('.cr-card').onclick=dismissReward
     document.body.appendChild(box)
   }
@@ -897,7 +922,7 @@ export function update(s,me) {
     return
   }
   $('ui').classList.toggle('indoors',indoor)
-  // 新解锁的路牌弹一张小卡；传送（同区也算）淡入一下。
+  // A newly unlocked signpost shows a small card; travelling fades in, also within a region.
   const signKey=seat+':'+(a.signs||[]).join(',')
   if(lastSigns && lastSigns.split(':')[0]===String(seat)) {
     const before=lastSigns.split(':')[1].split(',')
@@ -918,7 +943,8 @@ export function update(s,me) {
   gyms.update(a,beep)
   if(!p.ride)fieldSfx(p,a,map.rows,tile,indoor,beep,look(region))
   mounts.sounds(p,me,(cue,options)=>beep(cue,0,0,options))
-  // 沉船湾：死光、塌屋、长啸的声音按服务器的钟响（离渔村越远越轻）；过场时收起按钮。
+  // Shipwreck Bay: beam, collapsing houses and cries sound by the server clock, softer with
+  // distance from the village. Cutscenes hide the buttons.
   bay.sounds(a.trip?.bay,performance.now()/1000,me,clamp(1-(Math.hypot(x-1220,y-840)-260)/700,0,1),(cue,volume)=>beep(cue,0,0,{volume}))
   $('ui').classList.toggle('in-scene',!!a.trip?.bay?.scene?.seats.includes(me))
   if(a.trip)tripUpdate(a.trip)
@@ -937,7 +963,8 @@ export function update(s,me) {
     beep(noticeCue(a.notice[1]))
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
-  // 好友打趴的目标排在最后：手柄没法切换目标，别让它挡住身边能对战的伙伴。
+  // The friend's fainted targets come last: a controller cannot change target, and they must not
+  // hide one that can be battled.
   const blocked=m=>!!(m[8] && !m[12] || m[17]===2)
   const front=m=>facingTarget(p.face,m[2]-x,m[3]-y)
   const near=a.wild.filter(m=>reachableWild(m,x,y)).sort((a,b)=>Number(blocked(a))-Number(blocked(b)) || Number(front(b))-Number(front(a)) || dist(a)-dist(b))
@@ -946,7 +973,7 @@ export function update(s,me) {
   if(!a.wild.some(m=>m[0]===selected && dist(m)<260) || (target?.[0]===selected && !locked))selected=null
   target=preferred.includes(locked) ? locked : pickWild(preferred,target?.[0],dist,blocked)
   const can=!a.lines[me] && inReach(target) && !a.busy && performance.now()>=pendingUntil
-  // 服务端自动切到下一种有库存的球，投球标签和库存显示同步。
+  // The server switches to the next ball in stock by itself; keep label and count in step.
   const balls=shopUi.ballInfo(a,index)
   const down=target?.[8], empty=balls.empty
   $('challenge').disabled=!can || !!down
@@ -974,7 +1001,8 @@ export function update(s,me) {
     for(const node of $('exits').querySelectorAll('.localStop')) node.remove()
     localStops(a)
   }
-  // 不是投球得到的伙伴（邀请同行、礼物……）也弹同一个大号收服奖励。刚连上时看到的旧记录不再弹。
+  // Creatures gained without a throw (invitations, gifts) show the same card; old records seen on
+  // connecting do not.
   if(a.gain && lastGain!==null && a.gain[0]!==lastGain) {
     const [,,key,level,shiny,fresh,boxed,count,source,rare,rarity]=a.gain
     reward({key,level,shiny,fresh,boxed,count,rare,source,rarity})
@@ -1020,7 +1048,7 @@ export function tap(e) {
     return
   }
   if(state.players[seat].ride && !mounts.onLand(state.players[seat])) {
-    // 骑着时点水面就往那边游，点水里的伙伴就靠过去。
+    // While riding on water a tap on it swims there, and a tap on a creature in it approaches.
     const m=state.scene.wild.find(q=>q[19] && Math.hypot(q[2]-x,q[3]-y)<26)
     if(m) { selected=m[0]; return send('approach',m[0]) }
     setMarker([x,y,performance.now()/1000])
@@ -1068,9 +1096,10 @@ export function tap(e) {
   else send('move',dest)
 }
 
-// 队友箭头要留在的区域和要躲开的 HUD：摇杆、右下角动作按钮、小地图、顶栏按钮。
-// 直接量 DOM，桌面、手机、电视和同屏半屏的布局都不用另写。量 DOM 会强制重排，每 250 ms 才重新量一次。
-// 区域取 #ui 的范围：平时是整个窗口，同屏合屏时是自己那半边。结果是 CSS 像素，画的时候再换成世界坐标。
+// The area for the partner arrow and the HUD parts it avoids: stick, action buttons, minimap, top
+// bar. Measured from the DOM, so desktop, phone, TV and half screens need no layout of their own;
+// measuring forces a reflow, hence every 250 ms at most. The area is that of #ui: the window, or
+// this player's half when merged. In CSS pixels, converted to world coordinates when drawn.
 let hudEdges=null, hudEdgesAt=-1e9
 function hudLayout() {
   const at=performance.now()
@@ -1135,19 +1164,21 @@ function typeBadges(form) {
     '<span class="monType" data-type="'+t+'">'+(elements[t]||t)+'</span>').join('')+'</span>'
 }
 const tags={gym:'道馆',boss:'霸主',elite:'精英',legend:'传说',clue:'调查',story:'往事',hook:'车站'}
-// 队伍面板：点一只伙伴弹出小菜单（查看 / 换位 / 设为随行 / 寄存或入队）。
-// group 是当前分页；menu 是开着菜单的那只；crewView 是展开详情的那只；
-// pick 是「换位」「换下谁」时等着选第二只的状态：{kind:'swap'|'replace', from}。
+// Team panel: tapping a creature opens a small menu (view, swap, set as follower, store or add).
+// group is the page; menu the creature with an open menu; crewView the one with details; pick waits
+// for the second creature of a swap or replacement: {kind:'swap' 'replace', from}.
 let group='team', menu=-1, crewView=-1, pick=null, crewBusy=0, crewFocus='', crewPad=false, crewShown=''
-// 放生：bulk 是电脑箱「批量放生」时选中的编号（Set，不在批量模式时为 null）；
-// ask 是确认框 {ids, step}，step 2 是异色 / 高等级伙伴的第二次确认。经验由服务端报价（trip.quote），确认框只负责显示。
-// askNonce 从随机数起（评审 N3）：页面重载后不会又从 1 数，撞上服务端还留着的上一份报价。
-// freed 是刚发出去、还没等到结果的那一次；said 是放完以后写在列表上面的那句话。
+// Releasing: bulk is the Set of selected indices in the box's bulk mode, else null. ask is the
+// confirmation {ids, step}, where step 2 asks again for shiny or high-level ones. The server quotes
+// the experience (trip.quote). askNonce starts at a random number, so that after a reload it cannot
+// match an old quote the server still holds. freed is the release sent and not answered yet; said
+// is the sentence above the list afterwards.
 let freed=null, said=''
-// 播一次进化仪式（game.js 给的），播完才算数。
+// Plays an evolution (provided by game.js) and resolves at its end.
 let evolve=async()=>{}
 let bulk=null, ask=null, askNonce=Math.floor(Math.random()*2147483646)
-// 鼠标按住一行伙伴时，这个时刻之前不重画面板：按下和松开之间换掉按钮，浏览器就不算点击，这一下会白点。
+// Do not redraw the panel before this moment while the mouse holds a row: replacing the button
+// between press and release would lose the click.
 let crewHold=0
 function crewSync(){
   const a=state?.scene?.trip
@@ -1158,7 +1189,8 @@ function crewSync(){
   crewFreed(a.released)
   partyPage()
 }
-// 结果回来之前就把面板关了：说一声，有伙伴进化照样演一遍（评审 R5-27）。正忙着别的就先等着。
+// The panel was closed before the result arrived: still tell it, and show evolutions. Waits while
+// something else is going on.
 function lateFreed(done){
   if(!done || done.id===freed.was || done.ids.join()!==freed.ids.join())return
   if(state.scene.kind!=='field' || document.querySelector('dialog[open]') || storyActive())return
@@ -1166,7 +1198,8 @@ function lateFreed(done){
   toast(freedLine(done,k=>map.forms[k]))
   if(done.growth.some(r=>r.evolved))evolve(done)
 }
-// 放生的结果回来了：留在电脑箱，说一声谁长大了，可以接着放下一批。只认自己刚发的那一次。
+// The result of a release: stay in the box, tell who grew, and allow the next batch. Only for this
+// page's own request.
 function crewFreed(done){
   if(!freed || !done || done.id===freed.was || done.ids.join()!==freed.ids.join())return
   const multi=freed.multi
@@ -1179,7 +1212,7 @@ function crewFreed(done){
     crewFocus=next<0?'':'mon'+next
   }
   if(!done.growth.some(r=>r.evolved))return
-  // 有伙伴进化：先把面板收起来看它进化，看完回到电脑箱原来的地方。
+  // Someone evolves: put the panel away to watch, then return to the same place in the box.
   const back=group
   setTimeout(()=>{
     if(state.scene.kind!=='field')return
@@ -1195,41 +1228,44 @@ function crewFreed(done){
     })
   },0)
 }
-// 放完以后的一句话。
+// The sentence shown after a release.
 export function freedLine(done,name){
   const up=done.growth.filter(r=>r.levelled).map(r=>name(r.form)+' 升到 Lv.'+r.level)
   const gained=Math.max(0,...done.growth.map(r=>r.gained))
   return done.ids.length+' 只伙伴回到了原野。'+(up.length?up.join('、')+'！':gained?'队伍各得 '+gained+' 点经验。':'队伍已到等级上限，没有获得经验。')
 }
-// 多选里的「选重复的」：同一种（含队伍里的）留下最强的一只，其余的勾上。
-// 异色、高等级和锁着的从不自动勾，它们也优先留下。
+// "Select duplicates": of each species (team included) keep the strongest and select the rest.
+// Shiny, high-level and locked ones are never selected automatically and are kept first.
 export function duplicates(book,box,team,locked,rules){
   const keep=new Map(), rank=n=>{const m=book[n];return [team.includes(n)||!!locked[n]?1:0,m.shiny?1:0,m.level,m.xp||0]}
   const better=(a,b)=>{const x=rank(a),y=rank(b);for(let k=0;k<x.length;k++)if(x[k]!==y[k])return x[k]>y[k];return false}
   for(const n of [...team,...box]){const f=book[n].form;if(!keep.has(f)||better(n,keep.get(f)))keep.set(f,n)}
-  // 比留下的那只等级还高的不勾（队伍里的、异色的优先留下，等级可能更低）：放生收不回来（评审 R5-26）。
+  // Never select one with a higher level than the one kept (team members and shiny ones are kept
+  // first and may be lower), since a release cannot be undone.
   return box.filter(n=>keep.get(book[n].form)!==n && book[n].level<=book[keep.get(book[n].form)].level && !locked[n] && !precious(book[n],rules)).sort((a,b)=>book[a].level-book[b].level).slice(0,rules.max||12)
 }
 function crewPress(e){
-  // 「换位 / 换下谁」点一行就会发操作，不拦重画；其余情况点一行只改本页的菜单或勾选。
+  // Tapping a row while choosing the second creature sends an action and may be redrawn; otherwise
+  // it only changes the menu or selection on this page.
   if(pick || !e.target.closest?.('#crew .monRow'))return
   crewHold=performance.now()+4000
   const end=()=>{
     removeEventListener('pointerup',end,true)
     removeEventListener('pointercancel',end,true)
-    // 点击事件紧跟在松开之后，等它处理完再补上错过的重画。
+    // The click follows the release; catch up on the skipped redraw after it.
     crewHold=performance.now()+50
     setTimeout(crewSync,60)
   }
   addEventListener('pointerup',end,true)
   addEventListener('pointercancel',end,true)
 }
-// 报价是不是这一次确认框要的：编号（nonce）和伙伴编号列表都要对上（评审 N3）。服务端原样带回发去的编号列表。
+// Whether a quote belongs to this confirmation: nonce and list of indices must both match; the
+// server returns the list unchanged.
 export function quoteMatches(q,want){
   return !!q && !!want && q.nonce===want.nonce && Array.isArray(q.ids) && q.ids.length===want.ids.length &&
     q.ids.every((n,k)=>n===want.ids[k])
 }
-// 测试用：当前的报价编号。
+// For tests: the current quote number.
 export function askNonceNow(){ return askNonce }
 function imageTag(k,shiny=false){
   return '<canvas class="monIcon'+(shiny?' shiny':'')+'" data-form="'+k+'" width="48" height="48"></canvas>'
@@ -1237,7 +1273,8 @@ function imageTag(k,shiny=false){
 function fillIcons(){
   for(const canvas of $('sheetBody').querySelectorAll('[data-form]'))showPortrait(canvas,canvas.dataset.form,portrait)
 }
-// 已按当前形态、等级计算的实战基础属性，使用战斗引擎导出的未取整数值。
+// Base stats for the current form and level, using the unrounded values exported from the battle
+// engine.
 export function memberStats(m,data) {
   const g=data.statGrowth||{step:.02,until:10,late_step:.015,max_bonus:.48}
   const boost=1+Math.min(g.max_bonus,g.step*(Math.min(m.level,g.until)-1)+g.late_step*Math.max(0,m.level-g.until))
@@ -1264,13 +1301,15 @@ function memberInfo(n){
     [status,n===0?'最初的伙伴':title(m.area),m.nature,m.size?Math.round(m.size*100)+'% 体型':'',index.skills[k]].filter(Boolean).join(' · ')+
     '</small>'+mounts.rideLine(index,m)+statRow(m)+'<p>'+list+'</p><b>'+(ult?'绝招　'+ult:'最终进化后解锁绝招')+'</b></section>'
 }
-// 队伍面板的签名：队伍顺序和每只伙伴的样子（进化、升级、新收服进电脑箱）变了才重画。
+// Signature of the team panel: redraw only when the team's order or a creature (evolution, level,
+// new catch) changed.
 function crewKey(trip,book){
   return trip.party.join(',')+'|'+book.map(m=>m.form+':'+m.level+':'+m.xp+':'+(m.walked||0)+':'+(m.shiny?1:0)+(m.released?':r':'')).join(',')+
     '|'+JSON.stringify(trip.quote||null)+'|'+(trip.released?.id||'')+'|'+Object.keys(trip.locked||{}).join(',')
 }
-// 发一条整理操作。末尾带上发出时看到的队伍：服务端只在队伍没变时执行，连点、重发都只生效一次。
-// 回包之前按钮先锁住；1.5 秒没变化（被服务端拒绝）就解锁重画。
+// Sends one change with the team as seen at that moment. The server applies it only if the team is
+// unchanged, so repeated taps and resends take effect once. Buttons stay locked until the reply, or
+// 1.5 s if it was refused.
 function crewAct(op,...ids){
   if(performance.now()<crewBusy)return
   send('team',[op,...ids,state.scene.trip.party.slice()])
@@ -1280,9 +1319,10 @@ function crewAct(op,...ids){
   partyPage()
   setTimeout(()=>{ if($('fieldSheet').open && $('crew') && crewBusy && performance.now()>=crewBusy){crewBusy=0;partyPage()} },1550)
 }
-// 放生：先要一份报价（不改服务端状态），确认后再发 release。都带上发出时看到的队伍。
+// Releasing asks for a quote first, which changes nothing on the server, and sends release after
+// the confirmation; both include the team as seen.
 function askRelease(ids){
-  // 每次报价带一个新编号，确认框只认回来的同一个编号（评审 L6）。
+  // Every quote gets a new number, and the confirmation accepts only that one.
   askNonce=(askNonce+1)%2147483647
   ask={ids:ids.slice(),step:1,nonce:askNonce}
   menu=-1
@@ -1339,7 +1379,8 @@ function bulkStart(first){
   said=''
   menu=crewView=-1
 }
-// 批量放生勾选一只：只改这一行和上面的计数，不重画列表（分页、焦点、下一次点击都不受影响）。
+// Selecting one in bulk mode changes only its row and the count, not the list, so page, focus and
+// the next click are unaffected.
 function bulkToggle(btn,n){
   const a=state.scene, why=a.trip.locked?.[n], max=a.trip.releaseRules?.max||12
   said=''
@@ -1354,7 +1395,7 @@ function bulkToggle(btn,n){
     btn.setAttribute('aria-pressed',on)
     btn.querySelector('.tick').textContent=on?'✓':''
   }
-  // 提示写在面板里：普通的提示条会被对话框盖住。
+  // The hint is inside the panel: a toast would be covered by the dialog.
   $('bulkNote').textContent=note
   $('bulkNote').classList.toggle('warn',note!==BULK_TIP)
   $('bulkCount').textContent=bulk.size
@@ -1370,10 +1411,10 @@ function crewName(n){
 function partyPage(){
   const a=state.scene,team=a.trip.party,book=a.book
   const busy=performance.now()<crewBusy
-  // 服务端状态变了，菜单和「选第二只」里引用的伙伴可能已经不在原来的分页里：对不上就收起。
+  // The server's state changed: close menus and selections whose creature has left the page.
   if(pick && (pick.kind==='swap'?!team.includes(pick.from)||team.length<2:team.includes(pick.from)||book[pick.from]===undefined))pick=null
   const shown=pick?'team':group
-  // 放生了的伙伴还在伙伴册里（编号不动），但不在任何列表里出现。
+  // Released creatures stay in the book, so indices do not move, but appear in no list.
   const box=book.map((m,i)=>i).filter(i=>!team.includes(i)&&!book[i].released)
   const locked=a.trip.locked||{}, rules=a.trip.releaseRules||{max:12}
   if(ask && ask.ids.some(n=>!book[n]||book[n].released))ask=null
@@ -1382,11 +1423,13 @@ function partyPage(){
   const list=shown==='team'?team:box
   if(!list.includes(menu))menu=-1
   if(crewView>=0 && !book[crewView])crewView=-1
-  // 记下焦点（键盘的 activeElement 或手柄的高亮框），重画后放回同一个控件上。
+  // Remember the focus (activeElement or the controller's highlight) and restore it after
+  // redrawing.
   const sheet=$('fieldSheet'), old=sheet.querySelector('.pad-focus[data-key]')||(sheet.contains(document.activeElement)?document.activeElement:null)
   const focusKey=crewFocus||old?.dataset?.key||''
   const usePad=crewPad||!!sheet.querySelector('.pad-focus')
-  // 换了分页（含「换下谁」切到队伍）就从顶上看起；同一页重画保持滚动位置。
+  // A different page (or "replace" switching to the team) starts at the top; the same page keeps
+  // its scroll position.
   const scroll=crewShown===shown?$('wildList')?.scrollTop||0:0
   crewShown=shown
   const gone=book.filter(m=>m.released).length
@@ -1411,7 +1454,7 @@ function partyPage(){
     releasePage(a,busy)
     return crewFinish(a,book,busy,focusKey,usePad)
   }
-  // 电脑箱的「批量放生」：点伙伴勾选，一次确认。
+  // "Bulk release" in the box: tap to select, confirm once.
   if(shown==='box'&&!pick&&box.length){
     const free=box.filter(n=>!locked[n])
     if(bulk){
@@ -1430,7 +1473,8 @@ function partyPage(){
         '<button id="bulkRelease" data-key="bulkRelease" class="bulkRelease">多选放生</button>'
       $('bulkRelease').disabled=busy||!free.length
       $('bulkRelease').onclick=()=>{
-        // 列表停在正看着的地方，焦点给画面里第一只能放生的。
+        // The list stays where it is and the focus goes to the first visible creature that can be
+        // released.
         const seen=$('wildList').getBoundingClientRect()
         const here=[...$('wildList').querySelectorAll('.monRow')].filter(b=>{ const r=b.getBoundingClientRect(); return pad.visible(b) && r.top>=seen.top-2 && r.bottom<=seen.bottom+2 }).map(b=>+b.dataset.mon).find(n=>!locked[n])
         bulkStart();crewFocus='mon'+(here??free[0]??'');partyPage()
@@ -1444,12 +1488,13 @@ function partyPage(){
     btn.className='monRow'+(at>=0&&at<3?' fights':'')+(menu===n||crewView===n?' viewed':'')+(pick?.from===n?' picking':'')+(chosen?' chosen':'')+(bulk&&locked[n]?' locked':'')
     btn.dataset.key='mon'+n
     btn.dataset.mon=n
-    // 不能放生的那几只不设 disabled：手柄能走到，点了会说明原因。
+    // Those that cannot be released are not disabled, so a controller can reach them and learn why.
     if(bulk&&locked[n])btn.setAttribute('aria-disabled','true')
     else if(bulk)btn.setAttribute('aria-pressed',chosen)
     const tick=bulk?'<em class="tick">'+(locked[n]?'—':chosen?'✓':'')+'</em>':''
     const marks=(at===0?'<em class="fighter lead">随行</em>':'')+(at>=0&&at<3?'<em class="fighter">出战</em>':'')
-    // 卡片只放认得出、比得了的：名字、等级、属性、三项数值。在哪收服的、会什么写在「招式」里。
+    // Cards show only what helps to recognise and compare: name, level, types, three stats. Where
+    // it was caught and its moves are under "moves".
     btn.innerHTML=imageTag(m.form,m.shiny)+'<span class="monBody"><span class="monName">'+tick+'<b>'+(m.shiny?'✦ ':'')+map.forms[m.form]+'</b><i>Lv.'+m.level+'</i>'+mounts.rideBadge(index,m)+'</span>'+
       '<span class="monMarks">'+typeBadges(m.form)+marks+'</span>'+
       (bulk&&locked[n]?'<small>'+locked[n]+'</small>':statRow(m))+
@@ -1473,7 +1518,7 @@ function partyPage(){
     row.append(btn)
     $('wildList').append(row)
     if(menu!==n)return
-    // 小菜单就在这一行下面，手柄按下就能走进去。
+    // The small menu is right below the row, so pressing down enters it.
     const items=at>=0?[
       ['view','招式'],
       ['swap','换位',team.length<2],
@@ -1503,7 +1548,8 @@ function partyPage(){
         if(act==='in'&&team.length>=6){pick={kind:'replace',from:n};menu=-1;crewFocus='mon'+team[0];return partyPage()}
         if(act==='release')return askRelease([n])
         crewFocus='mon'+n
-        // 寄存 / 入队后这只换到另一页去了，焦点落到同一页的邻居上。
+        // After storing or adding, the creature is on the other page; the focus goes to its
+        // neighbour.
         if(act==='box'||act==='in')crewFocus='mon'+(list[list.indexOf(n)+1]??list[list.indexOf(n)-1]??n)
         if(act==='lead')return crewAct('swap',n,team[0])
         if(act==='box')return crewAct('box',n)
@@ -1540,7 +1586,7 @@ function crewFinish(a,book,busy,focusKey,usePad){
     crewFocus=''
     crewPad=false
   }else if(busy && focusKey){
-    // 等回包时按钮是灰的，焦点先记着，回包重画时再放回去。
+    // Buttons are disabled while waiting for the reply; remember the focus for the redraw.
     crewFocus=focusKey
     crewPad=usePad
   }else{
@@ -1548,7 +1594,7 @@ function crewFinish(a,book,busy,focusKey,usePad){
     crewPad=false
   }
 }
-// Esc / 手柄 B 先一层层退：选第二只 → 菜单 → 详情，最后才关面板。
+// Esc / B goes back one level at a time: second choice, menu, details, then the panel.
 function crewBack(){
   if(!$('crew'))return false
   if(ask){$('askCancel').click();return true}
@@ -1564,13 +1610,14 @@ function showCrew(){
   menu=crewView=-1
   pick=null
   bulk=ask=null
-  if(freed)freed.multi=false   // 重新打开时结果还没回来：回来照样说一声，不再接着多选
+  if(freed)freed.multi=false   // reopened before the result arrived: still tell it, but do not resume the selection
   said=''
   partyPage()
 }
-// ---- 同一页里的小分页（队伍 / 电脑箱、手记的六页）：LT / RT 切换 ----
+// ---- Sub-pages (team / box, the journal's six pages): LT / RT ----
 const subTabs=()=>[...($('sheetBody')?.querySelectorAll('#crew > .tripTabs > button, #guide > .tripTabs > button')||[])]
-// 标签上写键：前一页 LT、后一页 RT，和上面大分页的 LB / RB 一样；只有两页时左边 LT、右边 RT。
+// Key labels on the tabs: LT on the previous page, RT on the next, like LB / RB on the main tabs.
+// With two pages LT is on the left and RT on the right.
 function tabKeys(){
   const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold')), n=tabs.length
   if(at<0)return
@@ -1586,7 +1633,8 @@ export function turnTab(dir){
   next.click()
   return true
 }
-// 手柄在电脑箱里的快捷键：X 从光标这只开始多选，多选时 X 选重复的、Y 放生所选。
+// Controller shortcuts in the box: X starts a selection at the cursor; while selecting, X picks
+// duplicates and Y releases them.
 export function crewShortcut(key){
   if(!$('fieldSheet')?.open || !$('crew')?.classList.contains('box'))return false
   if(bulk){const b=$(key==='x'?'bulkTwins':'bulkGo');if(b&&!b.disabled)b.click();return true}
@@ -1598,7 +1646,8 @@ export function crewShortcut(key){
   partyPage()
   return true
 }
-// 手记一页放不下时自己往下滚：上下键先滚，滚到头再挪光标。next 是光标本来要去的控件。
+// Journal pages longer than the screen: up and down scroll first and move the cursor at the end.
+// next is the control the cursor would move to.
 export function scrollGuide(dir,next){
   const box=$('guideBody')
   if(!box || dir!=='up'&&dir!=='down')return false
@@ -1689,12 +1738,12 @@ function drawGuide(tab){
   }else if(tab==='rides'){
     mounts.ridesPage(body,index,state.scene.book,a,imageTag)
     fillIcons()
-    // 没遇到过的那几只，图还没载过。
+    // pictures of those never met are not loaded yet
     art.loadWild(Object.keys(index.mounts.rides),['Idle']).then(()=>$('ridesPage')?.isConnected&&fillIcons()).catch(()=>{})
   }else if(a.school?.stolen){
     body.innerHTML=school.COVER+'<p class="journalHint">纪念册夹在手记里，也被叼走了。找到阿影就能拿回来，离开这一带也会自己飞回来。</p>'
   }else{
-    // 路上得到的照片：[画布 id, 说明, 怎么画]，再多一张就在这里加一行。
+    // Photos received on the way: [canvas id, caption, how to draw]; add new ones here.
     const album=[
       a.dragonPhoto&&['dragonPhoto','和电龙的合照 · 灯塔下',cv=>art.dragonPhoto(cv,a.dragonPhoto)],
       a.bayPhoto&&['bayPhoto','毯子下的旧照 · 沉船底舱',cv=>art.oldPhoto(cv)],
@@ -1706,7 +1755,7 @@ function drawGuide(tab){
       (a.school?.page?school.PAGE:'')+(a.keepsakes||[]).map(k=>'<div class="keepsake"><strong>'+esc(k.title)+'</strong>'+(k.snap?'<canvas class="townSnap"></canvas>':'')+'<p>'+esc(k.text)+'</p></div>').join('')+
       '<div class="travelNotes">'+[a.first,a.evolution,...Object.values(a.story),...a.log.slice().reverse()].filter(Boolean).map(line=>'<p>'+line+'</p>').join('')+'</div>'+
       '<small>'+(state.saved?'自动存档 · 原设备可继续':'存档暂不可用')+'</small>'
-    // 出发那天还不认识电龙；和它的合照另有一张。
+    // on the day of departure they had not met Ampharos yet; there is another photo with it
     art.photo($('pairPhoto'),state.players,[0,0],false,false)
     for(const [id,,paint] of album)paint($(id))
     const snaps=(a.keepsakes||[]).filter(k=>k.snap)
@@ -1725,12 +1774,13 @@ function closeStory() {
   storyLine=0
   const box=$('storyDialogue')
   lastWho=''
-  // 清空：留着的旧按钮会和对话卡里的同名。
+  // empty it, since the old buttons would share ids with those in the dialogue card
   if(box){box.hidden=true;box.textContent=''}
   showPhoto(null)
   $('ui').classList.remove('story-talking')
 }
-// 刚答完的那段：服务器收到之前，晚一步到的旧状态里还有它，别又弹出来。真没办成（被拒绝）过一会儿会再出现。
+// The dialogue just answered: a late state from before the server received the answer still
+// contains it and must not open it again. If the answer was refused, it reappears after a while.
 let answered=null, answeredUntil=0
 function chooseStory(point, command) {
   answered=point.ticket
@@ -1738,8 +1788,8 @@ function chooseStory(point, command) {
   closeStory()
   send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?undefined:[point.ticket,command])
 }
-// ---- 同屏双人：交给主机合并的对话 ----
-// 这边正在看的对话；没有、或上面盖着别的界面时为 null。
+// ---- Couch: dialogue handed to the host for merging ----
+// The dialogue being read here, or null if there is none or something covers it.
 export function talkInfo() {
   const sheet=$('fieldSheet')
   if(storyActive()&&storyPoint) {
@@ -1754,10 +1804,10 @@ export function talkInfo() {
   return {id:t.id,rows:t.rows,stage:t.at+open,ends:t.ends,...talkButtons(open?options:null),face:talkFace(t.box),speaker:speakerNow(t.rows[t.at].split('\n')[0],t.title)}
 }
 const storyRows=new WeakMap()
-// ---- 谁在说话 ----
+// ---- Who is speaking ----
 let lastWho='', spokenBy={who:null,since:0}
 const whoIs=(name,title,form)=>speakers.describe(name,title,{players:state?.players,scene:state?.scene,cards:index?.people,forms:map?.forms,form})
-// 名字后面的小标：同屏写 1P / 2P，单人只在自己说话时写「你」。
+// Small mark after the name: 1P / 2P in couch play; alone, "you" only when the player speaks.
 const seatMark=who=>who.kind!=='player'?'':document.documentElement.dataset.couch?(who.seat===seat?document.documentElement.dataset.couch:3-document.documentElement.dataset.couch)+'P':who.seat===seat?'你':''
 const speakerNow=(name,title)=>{const who=whoIs(name,title);return {kind:who.kind,name:who.name,color:who.color,mark:seatMark(who)}}
 function showSpeaker(box,tag,name,title,form) {
@@ -1767,7 +1817,8 @@ function showSpeaker(box,tag,name,title,form) {
   speakers.dress(box,box.querySelector('header'),box.querySelector(tag),who,seatMark(who),changed)
   drawFace(box.querySelector('header canvas'),who,form)
 }
-// 头像：人、换了衣服的人、伙伴、自己画的，都没有就写名字的第一个字。旁白和地点说明不画（地点自带伙伴的照画）。
+// Portrait of a person, creature or hand-drawn figure, otherwise the first character of the name.
+// None for narration and descriptions (unless the place brings its own creature).
 function drawFace(canvas,who,form) {
   let look=who.look
   if(who.kind==='narrator'||who.kind==='scene')look=form||null
@@ -1778,7 +1829,7 @@ function drawFace(canvas,who,form) {
   if(look[0]==='@'){if(!villager(canvas,look.slice(1))&&!villager(canvas,who.name))speakers.initial(canvas,who);return}
   if(typeof look==='string'){
     if(showPortrait(canvas,look,portrait))return
-    // 图还没载进来：先写名字，载好再换。
+    // The picture is not loaded: write the name first and replace it later.
     if(who.color)speakers.initial(canvas,who)
     if(ids[look]!=null)art.loadWild([look],['Idle']).then(()=>canvas.isConnected&&showPortrait(canvas,look,portrait)).catch(()=>{})
     return
@@ -1789,11 +1840,12 @@ const talkFace=box=>box.querySelector('header canvas:not([hidden])')
 function talkButtons(root) {
   const buttons=root?[...root.querySelectorAll('button')]:[]
   const at=pad.marked()
-  // pad：这边现在用的是手柄；back：B 键那个按钮是第几个；onBack：光标停在它上面。
+  // pad: a controller is in use here; back: index of the button for B; onBack: the cursor is on it.
   return {choices:buttons.map(b=>b.textContent),cmds:buttons.map(b=>b.dataset.resolve||''),focus:buttons.indexOf(at),
     pad:document.documentElement.hasAttribute('data-gamepad'),back:buttons.findIndex(b=>b.matches('.talkBack')),onBack:!!at?.matches('.talkBack')}
 }
-// 主机告诉这边合上了没有；合上时把自己的对话框藏起来。收起时晚一点再放出来，不让正在关的框闪一下。
+// The host says whether the dialogues are merged; while they are, hide this page's box. It
+// reappears a little late, so that a closing box does not flash.
 export function talkTogether(picked) {
   together=picked
   if(picked)document.body.dataset.talk='shared'
@@ -1801,7 +1853,7 @@ export function talkTogether(picked) {
 }
 export const talkHeld=()=>performance.now()<heldUntil
 const talkHold=()=>{heldUntil=performance.now()+TURN_HOLD}
-// 对方翻到了第 stage 步，这边跟上（不再出一遍声）。
+// The partner moved to this step: follow without a sound.
 export function talkGo(stage) {
   talkHold()
   if(storyActive()&&storyPoint) {
@@ -1810,16 +1862,17 @@ export function talkGo(stage) {
   }
   for(let i=talkInfo()?.stage??stage;i<stage&&sheetTalk.advance();i++);
 }
-// 这边选了 cmd（dismiss 是看完收起）：合着的时候告诉主机，由它决定对方要不要跟着。
+// cmd was chosen here (dismiss closes after reading): while merged, tell the host, which decides
+// about the partner.
 function talkDone(id,cmd) {
   const tell=together
   if(!tell)return
   talkHold()
   tell(id,cmd)
 }
-// 对方选了 cmd，这边照做；没有这个选项就收起。
+// The partner chose cmd: do the same, or close if there is no such choice.
 export function talkPartner(id,cmd) {
-  if(talkInfo()?.id!==id)return // 这边刚好换成了另一段，不能替它答
+  if(talkInfo()?.id!==id)return // this page has just moved to another dialogue and must not answer that one
   together=null
   talkHold()
   if(storyActive()&&storyPoint)return chooseStory(storyPoint,storyPoint.buttons.some(([c])=>c===cmd)?cmd:'dismiss')
@@ -1827,14 +1880,15 @@ export function talkPartner(id,cmd) {
   if(same)same.click()
   else $('fieldSheet')?.close()
 }
-// 鼠标或触屏点了主机那个框：-1 是继续，-2 是返回，其他是第几个选项。
+// Click or tap on the host's box: -1 continue, -2 back, otherwise the index of the choice.
 export function talkPress(i) {
   const root=storyActive()?$('storyDialogue'):sheetTalk?.box
   if(i<0)root?.querySelector(i===-2?'.talkBack':'#storyNext')?.click()
   else (storyActive()?root:root?.querySelector('.storyChoices'))?.querySelectorAll('button')[i]?.click()
 }
 
-// 对话带着照片（dragon_photo.py）：在对话框上方摆出来，这段对话收起才收走。刚拍的那张闪一下。
+// A dialogue with a photo (dragon_photo.py): shown above the box until the dialogue closes, with a
+// flash when it has just been taken.
 function showPhoto(point) {
   const card=$('storyPhoto'), key=point?.photo?point.ticket+point.photo:''
   if(!card || (card.dataset.shown||'')===key)return
@@ -1870,7 +1924,8 @@ function paintStory(quiet=false) {
     next.id='storyNext';next.className='gold';next.textContent='继续 ›';next.onclick=advanceStory
     choices.append(next)
   }else{
-    // 有得选的时候先停半拍；一直连按就一直不算，松手停一下再按才选。
+    // Pause briefly when there is a choice; repeated presses restart it, so only a deliberate press
+    // chooses.
     let openAt=point.buttons.length>1?performance.now()+CHOICE_HOLD:0
     for(const [cmd,label] of point.buttons){
       const button=document.createElement('button')
@@ -1898,7 +1953,8 @@ function updateStory(point) {
   reading=null
   if(!resumed && storyPoint?.ticket===point.ticket && JSON.stringify(storyPoint)===JSON.stringify(point))return
   if(storyPoint?.ticket!==point.ticket)storyLine=0
-  // 同一段对话的内容变了（比如同伴刚替两人做了决定）：回到第一句变了的地方，别停在后面跳过新内容。
+  // The dialogue changed (the partner has just decided for both, for example): go back to the first
+  // changed line instead of skipping it.
   if(storyPoint?.ticket===point.ticket){
     const line=r=>r&&r.speaker+'\n'+r.text, changed=point.dialogue.findIndex((r,i)=>line(r)!==line(storyPoint.dialogue[i]))
     if(changed>=0)storyLine=Math.min(storyLine,changed)
@@ -1930,7 +1986,7 @@ export function storyKey(key) {
 }
 
 function tripUpdate(a){
-  // 标题卡在时，开场对话等它收起再出来。
+  // An opening dialogue waits until the title card is gone.
   if(titles.update(region,a.title,a.point))a.point=null
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
   crewSync()
@@ -1990,26 +2046,29 @@ function tripUpdate(a){
   }
 }
 
-// 手柄和键盘的收线按键与触屏按钮共用同一入口。
+// Reeling with controller or keyboard uses the same entry as the touch button.
 export function reelActive() { return fishing.active() }
 export function reelTap(key) { fishing.tap(key) }
-// 枫桥镇：正在玩小活动或坐在小火车上时，按键先交给它。
-// 离开野外画面（进对战、看结果）时收起小活动：面板不能盖在战斗上，也不能继续吃确认键。回到野外由下一份快照重新打开。
+// In a Maple Bridge minigame or on the train, keys go there first. Leaving the field (battle,
+// results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
+// the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
 export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
 export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
 
-// ---- 手柄按 A / 谁在说话 ----
-// A 现在该按的「继续」；光标自己移到别的按钮上时不算（两人合着的框里看不到这个光标，仍是继续）。
+// ---- What A does in a dialogue, and who speaks ----
+// The "continue" that A should press now. Not when the player moved the cursor to another button,
+// unless merged: the shared box does not show this cursor.
 export function talkNext() {
   const root=storyActive()?$('storyDialogue'):$('fieldSheet')?.open&&sheetTalk?.box.isConnected?sheetTalk.box:null
   const next=root?.querySelector('#storyNext'), at=pad.marked()
   return !next||next.hidden||!together&&at&&at!==next&&root.contains(at)?null:next
 }
-// 正在显示的这句是谁说的，给画面标感叹号用；spot 是在哪个地点聊。自己人和旁白的 who 是空的。没在对话时为 null。
+// Who says the line on screen, for the exclamation mark on the map; spot is where they talk. who is
+// empty for players and narration. null without a dialogue.
 function talkNow() {
   const now=speakingNow()
-  if(!now)spokenBy={who:null,since:0}   // 聊完了：下次开口再跳
+  if(!now)spokenBy={who:null,since:0}   // finished: hop again next time
   return now
 }
 function speakingNow() {
@@ -2025,7 +2084,8 @@ function speakingNow() {
     if(t.id==='point')spot=state?.scene.trip?.point?.id||''
   }
   const now=whoIs(who,title), talking=now.kind==='player'||now.kind==='person'
-  // since：这个人开口的时刻，地图上的人跟着轻轻跳一下（speakers.js 的 hop）；跨页可比。
+  // since: when this person started speaking, for the small hop on the map (hop in speakers.js);
+  // comparable across pages.
   if(spokenBy.who!==who)spokenBy={who,since:performance.timeOrigin+performance.now()}
   return {spot,who:now.kind==='person'?who:'',seat:now.seat,color:talking?now.color:'',since:spokenBy.since}
 }

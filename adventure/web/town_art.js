@@ -1,12 +1,14 @@
-// 枫桥镇的房子（town_art.js）：每座烘焙一张图，会动的部分（摩天轮、旋转木马、钟、晨芽生物的屏幕）每帧另画。
-// 原点在门口地面中点（u = 列*24+12，v = 行*24+21），和 world.js 的 prop 一致。
-// 住家和铺子用已有的彩绘房子换颜色、加招牌；钟楼、玻璃大楼、温室、舞台、鼓台、游乐设施是这里画的。
+// Buildings of Maple Bridge, one baked picture each; moving parts (Ferris wheel, carousel, clock,
+// screens) are drawn every frame. The origin is the ground in the middle of the door (u =
+// col*24+12, v = row*24+21), like prop in world.js. Homes and shops reuse the painted houses with
+// new colours and signs; the clock tower, glass tower, greenhouse, stages and rides are drawn here.
 const PI=Math.PI, DARK='#2c2233', GOLD='#ffd36b', CREAM='#fff2cf'
 const mod=(a,b)=>((a%b)+b)%b
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 const SHEETS={lab:[8,0,402,397],tackle_shop:[413,23,414,374],bakery:[831,0,419,386],photo_studio:[0,404,415,405],herbalist:[416,413,420,397],
   hall:[837,386,417,423],dojo:[0,817,424,432],temple:[425,810,410,441],clock:[836,809,418,443]}
-// [彩绘房子, 宽, 高, 换颜色 [从色相, 到色相, 转多少, 饱和度倍数], 装饰]
+// [painted house, width, height, recolour [hue from, hue to, rotation, saturation factor],
+// decoration]
 const PAINTED={
   town_inn:['hall',136,126,[140,220,-175,1.15],innSign],
   town_bread:['bakery',118,106,null,breadSign],
@@ -85,7 +87,7 @@ function flats(art,g) {
     rect(x,y,18,16,DARK); rect(x+1,y+1,16,14,noise(f,k)>.45?'#ffe3a0':'#9fd3dc'); rect(x+8,y+1,1.5,14,'#fff6e0'); rect(x+1,y+1,16,3,'#ffffff66')
     rect(x-2,y+16,22,3,['#c8553a','#3f9a94','#d8912c','#7a5a9a'][(f+k)%4]); if((f*3+k)%3===0) for(let q=0;q<4;q++) oval(x+2+q*5,y+15,2.6,2.4,q%2?'#4f8f56':'#ff8f9c')
   }
-  // 晾衣绳：一排小衣服。
+  // A clothes line with a row of small clothes.
   art.line(-44,-58,44,-58,'#8a7a70',1); for(let k=0;k<7;k++) rect(-38+k*12,-58,7,9,['#e2563f','#fff','#4fa3cf','#ffd36b','#c79be8','#fff','#5b9a55'][k])
   rect(-14,-31,28,32,DARK); rect(-12,-29,24,30,'#8a5a3a'); rect(-10,-27,9,18,'#bfe8ef'); rect(1,-27,9,18,'#bfe8ef'); awning(art,0,-37,36,'#5d8f9f',CREAM); pot(art,-28,3,['#ffd66b','#fff']); pot(art,28,3,['#ff8f9c','#fff'])
 }
@@ -128,7 +130,7 @@ function wheelBase(art) {
 }
 export function wheelAt(now) { return now*.11 }
 function wheel(art,g,now,night) {
-  // 大轮子：十二节小车厢，永远正着。
+  // The big wheel: twelve cars that always hang upright.
   const R=66, cy=-92, a0=wheelAt(now)
   for(const s of [-1,1]) { art.line(s*40,-4,0,cy,DARK,8); art.line(s*40,-4,0,cy,'#f2f4ee',5) }
   g.strokeStyle=DARK; g.lineWidth=6; g.beginPath(); g.arc(0,cy,R,0,7); g.stroke(); g.strokeStyle='#f2c14e'; g.lineWidth=3.4; g.stroke(); g.strokeStyle='#e2563f'; g.lineWidth=2.4; g.beginPath(); g.arc(0,cy,R-13,0,7); g.stroke()
@@ -162,7 +164,8 @@ function carousel(art,g,now,ids,night) {
 }
 function sproutTower(art,g) {
   const {rect,oval,line}=art
-  // 晨芽生物：干净明亮的玻璃楼，圆角、屋顶花园、门口两棵修得圆圆的小树。
+  // Sprout Bio: a bright glass tower with rounded corners, a roof garden and two round trees at the
+  // door.
   oval(0,2,88,11,'#163b3a4d')
   const slab=(x,y,w,h,r,c)=>{ g.fillStyle=c; g.beginPath(); g.roundRect(x,y,w,h,r); g.fill() }
   slab(-56,-196,112,190,[26,26,0,0],'#4f7f86'); slab(-54,-194,108,186,[24,24,0,0],'#f3faf8')
@@ -171,9 +174,9 @@ function sproutTower(art,g) {
   slab(-84,-60,168,62,[12,12,0,0],'#4f7f86'); slab(-82,-58,164,59,[10,10,0,0],'#fbfefd'); rect(-82,-50,164,3,'#57b79c')
   for(const s of [-1,1]) for(let k=0;k<3;k++) { const x=s*(30+k*17)-7; slab(x,-42,14,36,3,'#a8e0de'); rect(x+2,-40,3,31,'#ffffff99') }
   slab(-20,-44,40,45,4,'#4f7f86'); slab(-18,-42,36,43,3,'#cdf3ee'); rect(-.5,-42,1.5,43,'#4f7f86'); rect(-14,-39,4,34,'#ffffffaa'); rect(5,-39,4,34,'#ffffffaa')
-  // 屋顶花园。
+  // Roof garden.
   for(let k=0;k<11;k++) { oval(-42+k*8.4,-197-(k%2)*3,6,5,'#5fae7c'); oval(-44+k*8.4,-199-(k%2)*3,3,2.4,'#8fd49a') }
-  // 标志：两片刚冒头的芽。
+  // Logo: two sprouting leaves.
   const leaf=(s)=>{ g.fillStyle=s>0?'#57b79c':'#7fd0a4'; g.beginPath(); g.moveTo(0,-128); g.quadraticCurveTo(s*4,-150,s*21,-148); g.quadraticCurveTo(s*20,-131,0,-128); g.fill() }
   oval(0,-136,28,25,'#4f7f86'); oval(0,-136,26.4,23.4,'#ffffff'); leaf(-1); leaf(1); line(0,-129,0,-120,'#57b79c',3)
   slab(-46,-72,92,17,5,'#4f7f86'); slab(-45,-71,90,15,4,'#57b79c'); g.fillStyle='#fff'; g.font='bold 11px system-ui'; g.textAlign='center'; g.fillText('晨 芽 生 物',0,-59.5)
@@ -184,8 +187,8 @@ const cache=new Map()
 function baked(art,kind) {
   if(cache.has(kind)) return cache.get(kind)
   const p=PAINTED[kind]
-  if(p && !art.imgs['world-houses']) return null   // 房屋图没载入：画不了，也别占这一帧的名额（评审 R5-33）
-  if(art.mayBake && !art.mayBake()) return null    // 这一帧已经现画过一件，下一帧再画
+  if(p && !art.imgs['world-houses']) return null   // the house sheet has not loaded: nothing to draw, and do not use up this frame's bake
+  if(art.mayBake && !art.mayBake()) return null    // one was already baked this frame; wait for the next
   const [w,h]=p?[150,150]:[BUILT[kind][0]+20,BUILT[kind][1]+24]
   const paint=p&&recolor(art,p[0],p[1],p[2],p[3])
   if(p && !paint) return null
@@ -201,7 +204,7 @@ function baked(art,kind) {
   cache.set(kind,out)
   return out
 }
-// 画一座；u, v 是门口地面中点。ids 用来画旋转木马上的伙伴。
+// Draw one building; u, v is the ground at the door. ids provide the creatures on the carousel.
 export function drawBuilding(art,g,kind,u,v,now,night,ids) {
   const b=baked(art,kind)
   if(!b) return
@@ -215,7 +218,7 @@ let minutes=720
 export const setMinutes=v=>{ minutes=v??720 }
 function hands(art) { const a=minutes/60*PI/6-PI/2, b=minutes/60*PI*2-PI/2; art.line(0,-131,Math.cos(a)*7,-131+Math.sin(a)*7,DARK,2.4); art.line(0,-131,Math.cos(b)*11,-131+Math.sin(b)*11,DARK,1.4); art.oval(0,-131,1.6,1.6,'#e2563f') }
 function glass(art,g,now,night) {
-  // 夜里一层层亮着灯，楼顶的小灯慢慢呼吸。
+  // At night its floors light up and the roof lamp pulses slowly.
   if(night) for(let f=0;f<8;f++) for(let k=0;k<6;k++) if(noise(f+3,k)>.35 && !(f>1&&f<5&&k>1&&k<4)) { g.globalAlpha=.75; art.rect(-48+k*16.4,-178+f*18,14,13,'#fff3c0') } g.globalAlpha=1
   art.glow(0,-206,9+Math.sin(now*1.6)*3,'#a6ffe0aa'); const x=-54+mod(now*26,150); if(x<40) { g.globalAlpha=.28; g.fillStyle='#fff'; g.beginPath(); g.moveTo(x,-60); g.lineTo(Math.min(54,x+26),-190); g.lineTo(Math.min(54,x+34),-190); g.lineTo(Math.min(54,x+8),-60); g.fill(); g.globalAlpha=1 }
 }

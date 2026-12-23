@@ -1,12 +1,15 @@
-// 构建号握手（评审 C1）：服务端在入房回包里带上自己的构建号（build），客户端拿 info.json 里自己的比。
-// 不一样说明这页是旧代码（服务端重启后旧页面自动重连，或者 服务端先于网页部署）：不再处理任何游戏数据，
-// 提示后刷新。同一个服务端构建号只直接刷新一次（sessionStorage 记着）；刷新后还对不上（Pages 还没部署好），
-// 就显示「更新中，请稍候」，按 15、30、60、120、240 秒退避再刷新。构建号的来源见 build_id.py。
+// Build id handshake. The server sends its build id on joining and this page compares it with its
+// own from info.json. A mismatch means this page runs old code (it reconnected after a server
+// restart, or the server was deployed before the web files): stop processing game data, say so and
+// reload. Each server build causes one immediate reload, remembered in sessionStorage; if it still
+// differs, the web files are not deployed yet, so retry after 15, 30, 60, 120 and 240 seconds. See
+// build_id.py for where the ids come from.
 export const KEY = 'prologue.reload.'
 export const BACKOFF = [15, 30, 60, 120, 240]
 
-// 纯函数：决定这次握手怎么办。store 是 sessionStorage 那样的 {getItem, setItem}（读写失败当没有）。
-// 返回 {action:'ok'} / {action:'reload', text, delay:0} / {action:'wait', text, delay:毫秒}。
+// Decide what to do, without side effects beyond store, a sessionStorage-like { getItem, setItem }
+// whose failures are ignored. Returns { action: 'ok' }, { action: 'reload', text, delay: 0 } or {
+// action: 'wait', text, delay: ms }.
 export function decide(client, server, store) {
   if (!server || !client || server === client) return { action: 'ok' }
   const key = KEY + server
@@ -15,19 +18,20 @@ export function decide(client, server, store) {
     tries = Math.max(0, parseInt(store.getItem(key) || '0', 10) || 0)
     store.setItem(key, String(tries + 1))
   } catch {
-    // 存储用不了就记不住刷过没有：一律当已经刷过，按退避等一会儿再刷，绝不连环秒刷。
+    // Without storage there is no memory of earlier reloads: assume there was one and back off,
+    // never loop.
     tries = 1
   }
   if (tries === 0) return { action: 'reload', text: '游戏已更新，正在刷新…', delay: 0 }
   return { action: 'wait', text: '更新中，请稍候', delay: BACKOFF[Math.min(tries - 1, BACKOFF.length - 1)] * 1000 }
 }
 
-// 对上了就清掉记数，下次部署又能直接刷新一次。
+// A match clears the counter, so the next deployment can reload at once again.
 export function settle(server, store) {
   try { if (server) store?.removeItem(KEY + server) } catch {}
 }
 
-// 刷新哪一页：同屏双人（couch.html 里的两个同源 iframe）要刷整页，couch.js 本身也可能是旧的。
+// Which page to reload: in couch play the whole couch.html, since couch.js may be outdated too.
 export function reloadTarget(win) {
   try { if (win.top && win.top !== win && win.top.location.origin === win.location.origin) return win.top }
   catch {}

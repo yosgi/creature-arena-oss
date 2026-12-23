@@ -1,7 +1,7 @@
-// 树、松树、石块的像素精灵（纯函数，返回 RGBA 缓冲，node 里可测）。
-// 和地形用同一套色阶（palette.js）：光从左上方来，按球面 / 椭球面的法线算明暗，
-// 再用 4×4 有序抖动量化到 6 级色阶；外轮廓一像素描边（受光的左上方描浅一级）。
-// 锚点 (ax, ay) 是物体落地的那一点，field.js 按原来的位置贴图，碰撞和互动位置都不变。
+// Pixel sprites for trees, pines and rocks: pure functions returning RGBA buffers, testable in
+// node. Same shading as the terrain (palette.js): light from the upper left, sphere normals, 4x4
+// ordered dithering to six steps, and a one-pixel outline that is a step lighter on the lit side.
+// The anchor (ax, ay) is where the object stands.
 import { rng, bayer, hash3 } from './terrain.js'
 import { parseHex } from './palette.js'
 
@@ -15,7 +15,7 @@ function set(s, x, y, rgb, a = 255) {
   const o = (y * s.w + x) * 4
   s.data[o] = rgb[0]; s.data[o + 1] = rgb[1]; s.data[o + 2] = rgb[2]; s.data[o + 3] = a
 }
-// 落地影子：扁椭圆，冷色半透明，外圈抖动一半。
+// Ground shadow: a flat ellipse, cool and translucent, dithered at the rim.
 function groundShadow(s, cx, cy, rx, ry) {
   for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
     const e = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2
@@ -25,7 +25,7 @@ function groundShadow(s, cx, cy, rx, ry) {
 }
 const level = (v, x, y, lo = 1) => Math.max(lo, Math.min(5, Math.floor(v * 5.6 + (bayer(x, y) - .5) * .45)))
 
-// 把一张「色阶下标」图（-1 透明）按 ramp 写进精灵，顺带描边。
+// Write a map of ramp indices (-1 is transparent) through ramp into the sprite, with an outline.
 function paint(s, idx, ramp, outline = true) {
   const { w, h } = s
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h && idx[y * w + x] >= 0
@@ -40,14 +40,14 @@ function paint(s, idx, ramp, outline = true) {
   }
 }
 
-// 阔叶树：一团团叶簇（大球面明暗 + 小叶团的起伏），树干三列明暗，底下落影。
-// n 是 0～3 的变体（大小和叶簇位置不同），maple 用枫叶色阶。
+// Broadleaf tree: large spheres of leaves with small tufts on top, a three-tone trunk, a shadow. n
+// is the variant, 0-3; maple uses the autumn ramp.
 export function treeSprite(pal, { seed = 0, n = 0, maple = false } = {}) {
   const k = .74 + n * .08, r = rng(seed * 31 + n * 7 + (maple ? 3 : 0))
   const s = canvas(72, 84, 36, 78)
   const R = pal.ramps, leaf = maple ? R.maple : R.foliage, bark = R.bark
   groundShadow(s, 2, -1, 18 * k, 5.5 * k)
-  // 树干和根。
+  // Trunk and roots.
   const tw = Math.round(3.8 * k)
   const trunk = new Int8Array(s.w * s.h).fill(-1)
   for (let y = -20; y <= 0; y++) {
@@ -60,10 +60,10 @@ export function treeSprite(pal, { seed = 0, n = 0, maple = false } = {}) {
     }
   }
   paint(s, trunk, bark)
-  // 叶簇：大球。
+  // Large leaf spheres.
   const big = [[0, -35, 15], [-12, -27, 11.5], [12, -28, 11.5], [-6, -44, 10.5], [7, -43, 10.5], [0, -25, 12]]
     .map(([x, y, rr]) => [x * k + (r() - .5) * 3, y * k + (r() - .5) * 2, rr * k * (.92 + r() * .16)])
-  // 小叶团：分布在大球表面，用来做一团团的起伏。
+  // Small tufts spread over the spheres.
   const tufts = []
   for (const [x, y, rr] of big) for (let q = 0; q < 6; q++) {
     const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rr * .85
@@ -80,7 +80,7 @@ export function treeSprite(pal, { seed = 0, n = 0, maple = false } = {}) {
     }
     if (best === -1e9) continue
     let v = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]
-    // 最近的小叶团给一点局部起伏。
+    // The nearest tuft adds local relief.
     let tb = 0
     for (const [cx, cy, rr] of tufts) {
       const dx = x + .5 - cx, dy = y + .5 - cy, h = rr * rr - dx * dx - dy * dy
@@ -88,12 +88,12 @@ export function treeSprite(pal, { seed = 0, n = 0, maple = false } = {}) {
       const z = Math.sqrt(h) / rr, l = (dx / rr) * LIGHT[0] + (dy / rr) * LIGHT[1] + z * LIGHT[2]
       if (z > tb) { tb = z; v = v * .55 + l * .45 }
     }
-    // 下半部背光，压暗一点（环境光遮蔽）。
-    // 法线点乘光照在 [-1, 1]，球面正对镜头约 0.6；拉伸到 0～1 后左上亮、右下暗，层次才拉得开。
+    // Darken the lower half, which faces away from the light. Normal dot light is about 0.6 facing
+    // the camera; stretching it to 0-1 separates the lit upper left from the shaded lower right.
     v = (v + .14) / 1.3 - Math.max(0, (y + 26 * k) / (18 * k)) * .24
     idx[(s.ay + y) * s.w + s.ax + x] = level(v, x, y)
   }
-  // 几颗亮叶。
+  // A few bright leaves.
   for (let q = 0; q < 10; q++) {
     const [cx, cy, rr] = big[q % 3 === 0 ? 3 : q % 2 ? 1 : 0]
     const x = Math.round(cx - rr * .35 + (r() - .5) * rr * .6), y = Math.round(cy - rr * .35 + (r() - .5) * rr * .5)
@@ -104,7 +104,7 @@ export function treeSprite(pal, { seed = 0, n = 0, maple = false } = {}) {
   return s
 }
 
-// 松树：四层下垂的针叶，左亮右暗，每层下沿压一道暗边；frost 时每层顶上积雪。
+// Pine: four drooping tiers, lit left, a dark edge under each tier; frost adds snow on top.
 export function pineSprite(pal, { seed = 0, n = 0, frost = false } = {}) {
   const k = .9 + n * .06, r = rng(seed * 37 + n * 5 + 1)
   const s = canvas(56, 84, 28, 78)
@@ -120,7 +120,7 @@ export function pineSprite(pal, { seed = 0, n = 0, frost = false } = {}) {
     for (let y = top; y <= base + 2; y++) {
       const f = (y - top) / (base - top)
       for (let x = -Math.ceil(half) - 1; x <= half + 1; x++) {
-        // 下沿是一排小锯齿（针叶下垂），越往上越窄。
+        // Serrated lower edges, narrower towards the top.
         const droop = Math.sin(x * 1.3 + t * 2 + r() * .3) * 1.3
         const w = half * Math.min(1, f * 1.05)
         if (Math.abs(x) > w || y > base + droop) continue
@@ -141,8 +141,9 @@ export function pineSprite(pal, { seed = 0, n = 0, frost = false } = {}) {
   return s
 }
 
-// 石块：一大两小的多面体（法线取整后再算明暗，像凿出来的面），裂缝、左上亮边；
-// 林地里长青苔，有霜的区域顶上积雪；crystal 时后面长一簇晶柱。
+// Rock: one large and two small facets, shaded with rounded normals as if chiselled, with cracks
+// and a bright upper left edge. Moss in woods, snow in frosty regions, a crystal cluster behind
+// with crystal.
 export function rockSprite(pal, { seed = 0, n = 0, frost = false, moss = false, crystal = false } = {}) {
   const r = rng(seed * 41 + n * 3 + 2)
   const s = canvas(48, 56, 24, 50)
@@ -150,7 +151,7 @@ export function rockSprite(pal, { seed = 0, n = 0, frost = false, moss = false, 
   groundShadow(s, 2, -1, 16, 4.5)
   const idx = new Int8Array(s.w * s.h).fill(-1), top = new Uint8Array(s.w * s.h)
   if (crystal) {
-    // 晶柱：三根，中间最高；左面亮、右面暗，顶上一像素高光。
+    // Three crystals, the middle one tallest, lit left, shaded right, a one-pixel highlight on top.
     const cr = R.crystal, cidx = new Int8Array(s.w * s.h).fill(-1)
     for (let q = 0; q < 3; q++) {
       const h = 9 + (q === 1 ? 9 : 2) + (r() * 3 | 0), x0 = -9 + q * 6, lean = q - 1
@@ -170,7 +171,7 @@ export function rockSprite(pal, { seed = 0, n = 0, frost = false, moss = false, 
       const dx = (x + .5 - cx) / a, dy = (y + .5 - cy) / b, e = dx * dx + dy * dy
       if (e >= 1) continue
       const z = Math.sqrt(1 - e), score = z * b - cy * .2
-      // 法线按 0.5 取整：一块块平面，像凿出来的。
+      // Rounding normals to 0.5 gives flat, chiselled faces.
       if (score > best) { best = score; N = [Math.round(dx * 2) / 2, Math.round(dy * 2.2) / 2.2, Math.round(z * 2) / 2 + .2] }
     }
     if (!N) continue
@@ -179,7 +180,7 @@ export function rockSprite(pal, { seed = 0, n = 0, frost = false, moss = false, 
     idx[o] = level((v + .3) / 1.3, x, y)
     if (N[1] / len < -.42) top[o] = 1
   }
-  // 裂缝：主石上一两道折线。
+  // One or two cracks across the main rock.
   for (let q = 0; q < 1 + (n % 2); q++) {
     let x = Math.round(-4 + r() * 8), y = -18 + (r() * 4 | 0)
     for (let step = 0; step < 6; step++) {
@@ -192,7 +193,7 @@ export function rockSprite(pal, { seed = 0, n = 0, frost = false, moss = false, 
     }
   }
   paint(s, idx, stone)
-  // 顶面：青苔或积雪。
+  // Moss or snow on top.
   for (let o = 0; o < top.length; o++) {
     if (!top[o] || idx[o] < 2) continue
     const x = o % s.w, y = (o / s.w) | 0

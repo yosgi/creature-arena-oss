@@ -1,8 +1,9 @@
-// 枫桥镇的画面：环线小火车、铺装和街景、来来往往的人、摊位和活动场地、傍晚的小节目，还有枫树林里的铁轨和落叶堆。
-// 房子的画法在 town_art.js，屋里（旅馆、车站、面包店、晨芽生物）在 town_rooms.js，小活动的面板和按键在 town_games.js。
-//
-// 车、行人、水花都只由服务端时间（trip.town.t）决定：本机按收到的时刻对表，两半屏幕、两台电脑看到的是同一列车、同一群人。
-// 时刻表和环线几何来自 index.town.train（town_train.py 的 public），这里的 trainAt / carAt 是它的翻译。
+// Maple Bridge outdoors: the loop train, paving and street scenery, passers-by, stalls and activity
+// grounds, evening shows, and the rails and leaf piles in the maple forest. Buildings are in
+// town_art.js, interiors in town_rooms.js, panels and keys of the minigames in town_games.js.
+// Trains, people and fountains depend only on the server time (trip.town.t), so both halves of a
+// screen and both computers see the same. Timetable and loop geometry come from index.town.train
+// (public in town_train.py); trainAt / carAt are its translation.
 import {TOWN_KINDS,drawBuilding,buildingGlow,wheelAt,carouselAt} from './town_art.js'
 
 
@@ -15,7 +16,7 @@ const TILE=24, PI=Math.PI
 const mod=(a,b)=>((a%b)+b)%b
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const face8=(dx,dy)=>(8+Math.round(Math.atan2(-dx,dy)*4/PI))%8
-// 出场的伙伴：第一次进镇时载入。
+// Creatures that appear here, loaded on the first visit.
 const EXTRAS=['pichu','sentret','mapleling','magikarp','eevee','marill','igglybuff','pidgey','chikorita','togepi','jigglypuff','vulpix','growlithe','psyduck','butterfree']
 let asked=false
 export function prepare(art) {
@@ -24,9 +25,10 @@ export function prepare(art) {
   art.loadWild(EXTRAS.filter(k=>index.forms[k]),['Walk','Idle','Sleep']).catch(()=>{})
 }
 
-// ---- 对表 ----
+// ---- Clock ----
 let offset=null, lastStamp=null
-// 每帧调一次：收到新的服务端时刻就微调，差得多（刚进镇、掉线回来）就直接对齐。
+// Called every frame: nudges the clock towards each new server time, and jumps when it is far off
+// (just entered or reconnected).
 export function sync(trip,t) {
   const now=trip?.town?.t
   if(now==null || now===lastStamp) return
@@ -36,7 +38,7 @@ export function sync(trip,t) {
 }
 export const clock=(trip,t)=>offset==null ? trip?.town?.t||0 : t+offset
 
-// ---- 小火车 ----
+// ---- Loop train ----
 function travelled(t,gap) {
   const {speed:v,ease:e}=T.train, total=gap/v+e
   if(t<=0) return 0
@@ -73,7 +75,7 @@ export function woodCars(now) {
   if(head-cars*T.train.car>length+60) return []
   return Array.from({length:cars},(_,k)=>n%2 ? [length-head+k*T.train.car,y,PI] : [head-k*T.train.car,y,0])
 }
-// 坐在第几节、哪个座位：人在地图上的位置。
+// Which carriage and seat: a passenger's position on the map.
 const SEAT=[-13,12]
 function seatAt(now,car,i) {
   const [x,y,a]=carAt(now,car), s=car===0 ? -15+i*9 : SEAT[i]
@@ -84,7 +86,8 @@ export function rider(trip,i,t) {
   return ride ? seatAt(clock(trip,t),ride.car,i) : null
 }
 
-// 一节车：地面上转着角度的长方形往上拉高，朝南的侧面看得见，拐弯时也是顺的。
+// A carriage is a rotated rectangle on the ground, extruded upwards; the south sides are visible,
+// also in turns.
 const mix=(hex,k)=>{
   const n=parseInt(hex.slice(1),16), f=v=>clamp(Math.round(k>0?v+(255-v)*k:v*(1+k)),0,255)
   return '#'+[n>>16,n>>8&255,n&255].map(v=>f(v).toString(16).padStart(2,'0')).join('')
@@ -101,12 +104,12 @@ function poly(g,points,color,edge) {
   g.fill()
   if(edge) { g.strokeStyle=edge; g.lineWidth=1; g.stroke() }
 }
-// 朝南的几面墙；paint(画点的函数, 这一面的长度, 朝向) 往墙上加窗户、金边。
+// The walls facing south. paint(draw point, length, direction) adds windows and gold trim.
 function walls(g,pts,low,high,color,paint) {
   for(let n=0;n<4;n++) {
     const [ax,ay]=pts[n], [bx,by]=pts[(n+1)%4], len=Math.hypot(bx-ax,by-ay)
     const ny=-(bx-ax)/len*-1, nx=(by-ay)/len
-    // 四角按顺时针排，外法线是 (dy, -dx)；朝南才画。
+    // Corners run clockwise with outer normal (dy, -dx); draw only walls facing south.
     const south=-(bx-ax)/len
     if(south<=.02) continue
     const shade=mix(color,-.24*(1-south)-(nx>0?.06:0))
@@ -130,14 +133,14 @@ function wheels(art,g,x,y,a,roll) {
     art.line(px,py,px+Math.cos(roll)*2.6,py+Math.sin(roll)*2.6,'#e9edf2',1)
   }
 }
-// who：坐在这节里的人 [{u 前后位置, draw(x,y)}]。
+// who: passengers of this carriage [{u position along it, draw(x,y)}].
 function carriage(art,g,n,x,y,a,roll,who,names,lit) {
   const color=PAINT[n%PAINT.length], pts=corners(x,y,a,-21,21,11)
   wheels(art,g,x,y,a,roll)
   poly(g,pts.map(([u,v])=>[u,v-3]),mix(color,-.5),DARK)
   poly(g,corners(x,y,a,-18,18,8.5).map(([u,v])=>[u,v-4]),'#6d4630')
   const c=Math.cos(a), s=Math.sin(a)
-  // 椅背：一节两排。
+  // Seat backs, two rows per carriage.
   for(const u of [-19,-3,13]) {
     const p=corners(x+c*u,y+s*u,a,-1.5,1.5,8.5)
     poly(g,[...p.map(([q,w])=>[q,w-10])],'#e0a45c','#5a3524')
@@ -148,7 +151,7 @@ function carriage(art,g,n,x,y,a,roll,who,names,lit) {
     const many=Math.max(1,Math.round(len/12))
     for(let k=0;k<many;k++) quad(g,at,(k+.18)/many,(k+.82)/many,4,8,mix(shade,.22))
   })
-  // 靠北的边只画一道金线，看得出车厢是敞开的。
+  // The north side is only a gold line, which shows that the carriage is open.
   g.strokeStyle=GOLD; g.lineWidth=1.4; g.beginPath()
   pts.forEach(([u,v],k)=>k?g.lineTo(u,v-12):g.moveTo(u,v-12)); g.closePath(); g.stroke()
   for(const [u,v] of pts) { art.rect(u-1,v-20,2,9,DARK); art.oval(u,v-21,1.8,1.8,lit?'#fff3b0':'#ffdf8c') }
@@ -182,11 +185,11 @@ function engine(art,g,x,y,a,roll,who,lit) {
     })
     poly(g,pts.map(([u,v])=>[u,v-20]),mix(red,.1),DARK)
     poly(g,corners(x,y,a,-4,20,5).map(([u,v])=>[u,v-21]),mix(red,.32))
-    // 圆圆的车头灯和小鼻子。
+    // Round headlight and small nose.
     const fx=x+c*23, fy=y+s*23
     if(s>-.5) { art.oval(fx,fy-12,6*Math.max(.35,Math.abs(s)),7,DARK); art.oval(fx,fy-12,4.6*Math.max(.35,Math.abs(s)),5.6,'#ffe9a0') }
     if(lit) art.glow(fx+c*10,fy+s*10-8,26,'#fff0a0aa')
-    // 黄铜气包和烟囱。
+    // Brass dome and chimney.
     const dx=x+c*4, dy=y+s*4; art.oval(dx,dy-24,5,5,DARK); art.oval(dx,dy-24.5,3.8,3.8,'#ffcf5c')
     const hx=x+c*15, hy=y+s*15
     art.rect(hx-3.5,hy-36,7,16,DARK); art.rect(hx-2.5,hy-35,5,15,'#4a4653'); art.rect(hx-5.5,hy-39,11,5,DARK); art.rect(hx-4.5,hy-38,9,3,GOLD)
@@ -194,7 +197,7 @@ function engine(art,g,x,y,a,roll,who,lit) {
   if(s>.15) { cab(); boiler() } else if(s<-.15) { boiler(); cab() } else { boiler(); cab() }
 }
 function steam(art,g,now,at,strong) {
-  // 烟是在「那一刻」的烟囱上冒出来的，所以会拖在车后面。
+  // Smoke leaves the chimney where it was at that moment, so it trails behind.
   for(let k=0;k<7;k++) {
     const age=mod(now*1.5+k/7*1.6,1.6)
     const [x,y,a]=at(now-age*.55), life=age/1.6
@@ -213,7 +216,7 @@ function bubble(g,text,x,y,color='#5a2c26',size=9) {
   g.beginPath(); g.moveTo(x-4,y-1); g.lineTo(x,y+4); g.lineTo(x+4,y-1); g.fill()
   g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,x,y-h+size+3+n*(size+3)))
 }
-// 长句子折成两三行，气泡不会横穿半个屏幕。
+// Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
 export function wrap(text,n=13) {
   const out=[]
   for(const part of text.split('\n')) {
@@ -230,7 +233,7 @@ export function wrap(text,n=13) {
 export {bubble}
 
 const PASSENGERS={2:[{look:0,outfit:'grandpa',u:-1,id:'grandpa'}],3:[{look:5,outfit:'rose_dress',u:0},{look:6,outfit:'trainer',u:-13}],1:[]}
-// 坐车时朝哪边看：窗外（朝南），车头里朝前。
+// Passengers look out (south), in the engine ahead.
 function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
   const town=trip.town, at=n=>carAt(now,n), on=(x,y)=>x>view.x-70&&x<view.x+view.w+70&&y>view.y-40&&y<view.y+view.h+90
   const st=trainAt(now), roll=st.d/4
@@ -268,7 +271,8 @@ function drawTrain(art,g,objects,s,trip,view,now,t,ids,night) {
   }])
 }
 
-// ---- 地面：铺装、铁轨、桥、跑道。按 16×16 格一块烘焙，一片区域最多 12 块 ----
+// ---- Ground: paving, rails, bridges, race track. Baked in blocks of 16x16 tiles, at most 12 per
+// region ----
 const AREA=16
 const noise=(x,y)=>{ const v=Math.sin(x*127.1+y*311.7)*43758.5; return v-Math.floor(v) }
 function district(x,y) { return y>=33 ? 'park' : x>=43 && y>=17 ? 'new' : x<22 && y>=17 ? 'market' : 'plaza' }
@@ -292,14 +296,14 @@ function paveCell(art,x,y,rows) {
     const s=j%2?6:0
     for(let i=-1;i<2;i++) { const px=Math.max(0,i*12+s), pw=Math.min(TILE,i*12+s+11)-px; if(pw>0) rect(u+px,v+j*8,pw,7,noise(x*2+i,y*3+j)>.6?light:noise(x+i,y*7+j)>.45?a:b) }
   }
-  // 路边石。
+  // Kerb stones.
   if(!road(x,y-1)) { rect(u,v,TILE,3,'#f6ead0'); rect(u,v+3,TILE,1,edge) }
   if(!road(x,y+1)) { rect(u,v+TILE-3,TILE,3,'#f6ead0'); rect(u,v+TILE-1,TILE,1,edge) }
   if(!road(x-1,y)) rect(u,v,3,TILE,'#f6ead0')
   if(!road(x+1,y)) rect(u+TILE-3,v,3,TILE,'#f6ead0')
 }
 function rails(art,g,points,step=8) {
-  // points(d) 给 [x,y,a]；sleepers 先画完再画铁条，拐弯处不会压住。
+  // points(d) gives [x,y,a]. All sleepers come before the rails, so they never cover them in turns.
   const {length,at}=points
   for(let d=0;d<length;d+=step) {
     const [x,y,a]=at(d), c=Math.cos(a), s=Math.sin(a)
@@ -328,26 +332,26 @@ function groundTile(art,R,gx,gy) {
     each((x,y,k)=>{
       if(k==='=' && !inRace(x,y) && y>5 || k==='#' && y>5) paveCell(art,x,y,rows)
       else if((k==='.'||k===',') && noise(x*3,y*5)>.62) {
-        // 飘下来的红叶，草地上的小花。
+        // Fallen red leaves and small flowers on the grass.
         for(let n=0;n<3;n++) { const u=x*TILE+noise(x,n)*20, v=y*TILE+noise(n,y+x)*20; oval(u,v,2.4,1.5,['#d9532f','#e88a35','#c23a34'][n]) }
       }
     })
-    // 广场中间的大枫叶拼花，喷泉压在叶心上。
+    // A large maple leaf mosaic in the square, with the fountain at its centre.
     const [fx,fy]=T.fountain, px=(fx+.5)*TILE, py=fy*TILE
     oval(px,py,88,66,'#b1573f'); oval(px,py,84,62,'#f0dcb6'); oval(px,py,78,57,'#c96b46'); oval(px,py,75,54,'#e9cfa3')
     g.save(); g.translate(px,py+4)
     g.fillStyle='#c8553a'; g.beginPath()
     for(let n=0;n<11;n++) { const a=-PI/2+(n-5)*.5, r=n%2?70:38; g.lineTo(Math.cos(a)*r,Math.sin(a)*r*.74) }
     g.lineTo(6,30); g.lineTo(6,48); g.lineTo(-6,48); g.lineTo(-6,30); g.closePath(); g.fill(); g.restore()
-    // 赛跑道。
+    // Race track.
     const cx=race.x*TILE+12, cy=race.y*TILE+12, rx=race.rx*TILE, ry=race.ry*TILE
-    // 跑道压着的路面先铺成草地，椭圆外面才不会露出石头角。
+    // Paved tiles under the track become grass first, so no stone corners show outside the ellipse.
     each((x,y,k)=>{ if(k==='=' && inRace(x,y)) { rect(x*TILE,y*TILE,TILE,TILE,'#c1bb82'); for(let n=0;n<7;n++) rect(x*TILE+noise(x*3,n+y)*22,y*TILE+noise(n,x+y*5)*22,2,2,['#beb977','#c8c299','#707d5a','#84965a'][n%4]) } })
     const ring=(k,w,color)=>{ g.strokeStyle=color; g.lineWidth=w; g.beginPath(); g.ellipse(cx,cy,rx+k,ry+k,0,0,7); g.stroke() }
     ring(0,58,'#f6ead0'); ring(0,53,'#b4573c'); ring(0,50,'#c96a48')
     for(const k of [-13,0,13]) ring(k,1.4,'#f6dcc0')
     for(let n=0;n<8;n++) for(let m=0;m<3;m++) rect(cx-4+m*4,cy-ry-24+n*6,4,6,(n+m)%2?'#fff':'#2c2233')
-    // 湖边木栈道、红叶老桥。
+    // Boardwalk by the lake and the old maple bridge.
     for(let y=34;y<36;y++) for(let x=7;x<20;x++) for(let n=0;n<4;n++) {
       rect(x*TILE+n*6,y*TILE,6,TILE,noise(x*4+n,y)>.5?'#b98352':'#ab7647'); rect(x*TILE+n*6,y*TILE,1,TILE,'#7b5033')
     }
@@ -356,18 +360,18 @@ function groundTile(art,R,gx,gy) {
     rect(bx,23*TILE-3,bw,3*TILE+8,'#5a2a26')
     for(let n=0;n<bw/5;n++) rect(bx+n*5,23*TILE,4,3*TILE,['#c2553c','#cf6446','#b64a36'][n%3])
     rect(bx,24*TILE+8,bw,8,'#e9b36a40')
-    // 环线。桥上的那几格先铺枕木桥面。
+    // The loop. Tiles on bridges get a deck of sleepers first.
     for(const y of [16,32]) { rect(14*TILE-6,y*TILE-3,3*TILE+12,30,'#5a3b2b'); rect(14*TILE-6,y*TILE-3,3*TILE+12,3,'#c58c55'); rect(14*TILE-6,y*TILE+24,3*TILE+12,4,'#8a5a3a') }
     g.strokeStyle='#a58f74'; g.lineWidth=28; g.beginPath()
     for(let d=0;d<=T.train.length;d+=8) { const [x,y]=trackAt(d); g.lineTo(x,y) } g.closePath()
     g.globalAlpha=.55; g.stroke(); g.globalAlpha=1
     rails(art,g,{length:T.train.length,at:trackAt})
-    // 远途铁路和两处站台。
+    // The long-distance railway and its two platforms.
     const ly=8*TILE+12
     g.globalAlpha=.55; rect(3*TILE,ly-14,58*TILE,28,'#a58f74'); g.globalAlpha=1
     rails(art,g,{length:58*TILE,at:d=>[3*TILE+d,ly,0]})
     for(const [x0,x1] of [[27,38],[48,54]]) { rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-2,'#8f7a6a'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,TILE-6,'#dccbb0'); rect(x0*TILE,10*TILE,(x1-x0)*TILE,3,'#ffd36b') }
-    // 环线的站台：黄线和小爪印。
+    // Platforms of the loop: yellow line and paw prints.
     for(const s of T.train.stops) { const u=s.x*TILE+12, v=s.y*TILE+12; oval(u,v,15,10,'#fff2cf'); oval(u,v,12.5,8,'#c8553a'); oval(u,v+1.5,3.6,2.8,'#fff2cf'); for(const k of [-4.5,0,4.5]) oval(u+k,v-3+Math.abs(k)*.25,1.5,1.7,'#fff2cf') }
   })
 }
@@ -384,8 +388,9 @@ export function ground(art,c,R,view) {
     }
 }
 
-// ---- 街上的人 ----
-// 每条路线都不跨铁轨：[折线（格）, 几个人, 速度, 带不带伙伴]。位置只由时间决定。
+// ---- People in the street ----
+// No route crosses the rails: [polyline in tiles, number of people, speed, with creature]. Position
+// depends only on time.
 const WALKS=[
   [[[10,24],[54,24]],9,30],[[[54,23.2],[18,23.2]],5,26],[[[18,25],[43,25],[43,26.4],[54,26.4]],5,28],
   [[[28,18.2],[36.5,18.2],[36.5,22.3],[28,22.3],[28,18.2]],6,22],[[[18,14.4],[59,14.4]],6,30],[[[59,15],[27,15]],3,24],
@@ -412,7 +417,7 @@ function people() {
   return crowd
 }
 function walkerAt(p,now) {
-  // 走一段歇一歇：每 9 秒里有 2.4 秒停下来看看。
+  // Walk and rest: 2.4 of every 9 seconds are a stop to look around.
   const beat=9, u=now+p.rest, k=Math.floor(u/beat), r=u-k*beat, gone=(k*(beat-2.4)+Math.min(r,beat-2.4))*p.pace+p.start
   const w=mod(gone,p.length*2), back=w>p.length, d=back?p.length*2-w:w
   const leg=p.legs.find(([a,l])=>d<=a+l)||p.legs.at(-1), q=clamp((d-leg[0])/leg[1],0,1), [a,b]=[leg[2],leg[3]]
@@ -421,13 +426,13 @@ function walkerAt(p,now) {
 }
 function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
   const [ex,ey]=carAt(now,0)
-  // 夜深了人就少一些，傍晚最热闹。
+  // Fewer people late at night, most in the evening.
   const share=hour>=22||hour<6 ? .3 : hour>=17 ? 1 : .8
   people().forEach((p,n)=>{
     if(n%10/10>=share) return
     const w=walkerAt(p,now)
     if(w.x<view.x-30||w.x>view.x+view.w+30||w.y<view.y-6||w.y>view.y+view.h+44) return
-    // 有人走过来就往旁边让一让。
+    // Step aside for a player who comes close.
     for(const [a,b] of pos) { const dx=w.x-a, dy=w.y-b, d=Math.hypot(dx,dy); if(d<17) { w.x+=(d>1?dx/d:1)*(17-d); w.y+=(d>1?dy/d:0)*(17-d)*.6 } }
     const face=w.moving?face8(w.dx,w.dy):face8(Math.sin(n+Math.floor(now/9)),1)
     objects.push([w.y,()=>{
@@ -436,14 +441,14 @@ function drawCrowd(art,g,objects,view,now,t,pos,hour,ids,toot) {
     }])
     if(p.pet && ids[p.pet]) {
       const q=walkerAt(p,now-.7), x=q.x-(w.moving?0:12), y=q.y+3
-      // 汽笛一响，近处的伙伴跟着叫。
+      // When the whistle blows, creatures nearby call too.
       const cry=now-toot<1.8 && Math.hypot(x-ex,y-ey)<230, hop=cry?Math.abs(Math.sin(now*9+n))*7:0
       if(cry) objects.push([y+30,()=>{ g.fillStyle='#fff6dc'; g.strokeStyle='#5a2c26'; g.lineWidth=2.5; g.font='bold 11px system-ui'; g.textAlign='center'; g.strokeText('♪',x+8,y-20-hop); g.fillText('♪',x+8,y-20-hop) }])
       objects.push([y,()=>art.sprite(ids[p.pet],x,y-hop,w.moving?face8(q.dx,q.dy):face,w.moving?'Walk':'Idle',.6,now+n,false,true)])
     }
   })
 }
-// 坐着不动的：长椅上、喷泉边、茶屋门口、湖边钓鱼。
+// Those who sit still: on benches, at the fountain, at the tea house, fishing at the lake.
 const SITTERS=[[29.2,20.3,3,'blue_dress','eevee'],[35.2,20.4,6,'fisher','psyduck'],[4,15.4,7,'granny',null],[18.6,36.3,1,'fisher','marill'],[49.6,19.4,2,'labcoat',null],
   [52.4,24.6,1,'explorer','growlithe'],[24.6,24.6,5,'rose_dress','togepi'],[36,35.2,4,'trainer','vulpix'],[39.5,39.6,6,'festival','jigglypuff'],[46,39.6,2,'baker','sentret']]
 function drawSitters(art,g,objects,view,now,ids,cheer) {
@@ -458,7 +463,7 @@ function drawSitters(art,g,objects,view,now,ids,cheer) {
   })
 }
 
-// ---- 街景 ----
+// ---- Street scenery ----
 const LAMPS=[[10,22.6],[13.6,26.6],[18,22.6],[22.6,22.6],[26.4,17],[38,17],[26.4,22.6],[38,22.6],[43,22.6],[48,25.8],[53.4,25.8],[57.2,17.6],[18,13.6],[28.6,13.6],[36.4,13.6],[43,13.6],[55,13.6],
   [21.6,33],[27,33],[34.4,33],[44,33],[50,33],[54.6,35.8],[21.4,40],[34.4,41],[7.2,28],[7.2,38],[60.4,24.8]]
 const BENCHES=[[29.2,19.6],[35.2,19.7],[24.6,23.9],[52.4,23.9],[36,34.6],[4,14.8]]
@@ -469,7 +474,7 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
   LAMPS.forEach(([x,y],n)=>put(x,y,(u,v)=>{
     const modern=district(x,y)==='new'
     if(modern) {
-      // 晨芽生物捐的路灯：一根细杆，顶上一片发光的小叶子。
+      // Lamps donated by Sprout Bio: a thin pole with a glowing leaf on top.
       oval(u+2,v,6,2,'#28373069'); rect(u-1.5,v-38,3,38,'#7d919b'); rect(u-1.5,v-38,1,38,'#dfe9ec')
       oval(u-6,v-41,8,4.4,'#57b79c'); oval(u-6,v-42,6,2.8,night?'#dffff0':'#a9ecd4'); oval(u+7,v-38,6,3.4,'#57b79c'); oval(u+7,v-39,4.4,2,night?'#dffff0':'#a9ecd4')
       if(night) art.glow(u,v-38,24,'#a6ffe088')
@@ -481,36 +486,36 @@ function furniture(art,g,objects,view,now,night,town,ids,t) {
     rect(u-12,v-9,24,11,DARK); rect(u-11,v-8,22,9,'#b8765a'); rect(u-11,v-8,22,3,'#d9977a')
     for(let k=0;k<7;k++) { const px=u-9+k*3, py=v-11-(k%3)*3+Math.sin(now*1.6+k+n)*.6; oval(px,py+2,3.4,2.8,'#4f8f56'); oval(px,py-1,2.1,2.1,['#ff8f9c','#ffd66b','#fff4e4','#f0734f'][(k+n)%4]) }
   }))
-  // 喷泉。
+  // Fountain.
   const [fx,fy]=T.fountain
   put(fx,fy+.4,(u,v)=>{
     oval(u,v-10,38,25,DARK); oval(u,v-12,37,24,'#d6c2a4'); oval(u,v-14,31,19,'#8a7a70'); oval(u,v-13,30,18,'#4aa3c4'); oval(u-4,v-16,20,10,'#8ad3e4')
     for(let k=0;k<3;k++) { const r=mod(now*.7+k/3,1); g.globalAlpha=(1-r)*.6; g.strokeStyle='#eafcff'; g.lineWidth=1; g.beginPath(); g.ellipse(u,v-13,6+r*22,4+r*12,0,0,7); g.stroke() } g.globalAlpha=1
     rect(u-4,v-32,8,20,'#b7a489'); rect(u-3,v-32,3,20,'#e6d6ba'); oval(u,v-33,15,6,DARK); oval(u,v-34,14,5,'#d6c2a4'); oval(u,v-35,11,3,'#7fd0e4')
-    // 顶上一只小石像鲤鱼王，喷着水。
+    // A small stone Magikarp on top, spouting water.
     if(ids.magikarp) art.sprite(ids.magikarp,u,v-35,0,'Idle',.5,0,false,true)
     for(let k=0;k<14;k++) { const r=mod(now*1.1+k/14,1), a=k*PI*2/7; rect(u+Math.cos(a)*r*24-1,v-52+r*r*44+Math.sin(a)*r*8-r*14,2,3,k%2?'#e8fbff':'#a7e4f2') }
   },70)
-  // 摊位。
+  // Stalls.
   for(const [x,y,kind] of T.stalls) put(x,y+.35,(u,v)=>stall(art,g,kind,u,v,now,ids,night))
-  // 红叶老桥的栏杆：北边在人后面，南边在人前面。
+  // Railings of the old maple bridge: the north one behind people, the south one in front.
   for(const [y,front] of [[22.5,0],[25.75,1]]) put(15,y,(u,v)=>{
     for(let k=-5;k<=5;k++) { const h=5*(1-(k/5.5)**2); rect(u+k*12-2,v-16-h,4,17,'#5a2222'); rect(u+k*12-1,v-16-h,2,16,'#d8493a') }
     for(const dy of [-15,-7]) { g.strokeStyle='#5a2222'; g.lineWidth=5; g.beginPath(); g.moveTo(u-64,v+dy); g.quadraticCurveTo(u,v+dy-10,u+64,v+dy); g.stroke(); g.strokeStyle=front?'#ef6a4f':'#d8493a'; g.lineWidth=3; g.stroke() }
     if(front) for(const k of [-60,0,60]) { oval(u+k,v-22-(k?0:5),5,6,'#5a2222'); oval(u+k,v-22-(k?0:5),4,5,night?'#ffd46a':'#f5a13c') }
   },120)
-  // 环线站牌。
+  // Signs of the loop stops.
   T.train.stops.forEach((s,n)=>put(...[[28.9,17.1],[57.5,21.6],[38.9,33.1],[6.5,25.4]][n],(u,v)=>{
     rect(u-1.5,v-34,3,35,DARK); rect(u-24,v-47,48,16,DARK); rect(u-23,v-46,46,14,'#b8322f'); rect(u-23,v-46,46,2,GOLD)
     g.fillStyle='#fff6dc'; g.font='bold 8px system-ui'; g.textAlign='center'; g.fillText(s.name,u,v-36)
     const w=town.wait
     if(w && w[0]===n) bubble(g,'还有 '+Math.max(1,Math.ceil(w[1]))+' 秒',u,v-52,'#b8322f',8)
   }))
-  // 远途列车：每隔一阵停在北边的站台。
+  // The long-distance train stops at the northern platform now and then.
   const far=mod(now,70), k=far<8?1-far/8:far<46?0:far<56?(far-46)/10:9
   if(k<2) { const hx=36.4*TILE+(far<8?-1:1)*k*k*900
     for(let n=0;n<4;n++) { const x=hx-n*62, y=8*TILE+12; if(near(view,x,y,80)) objects.push([y+10,()=>longCar(art,g,x,y,n,night)]) } }
-  // 街对面拉的彩旗：在人头顶上。
+  // Bunting across the street, above people's heads.
   for(const [x0,x1,y] of [[27.4,37.2,18],[27.4,37.2,22.3],[22,33.6,33.4],[34.6,50,33.4]]) {
     const a=x0*TILE+12, b=x1*TILE+12, v=y*TILE-22
     if(b<view.x||a>view.x+view.w||v<view.y-30||v>view.y+view.h+30) continue
@@ -540,16 +545,16 @@ function stall(art,g,kind,u,v,now,ids,night) {
     for(let k=0;k<3;k++) { const r=mod(now*.5+k/3,1); g.globalAlpha=(1-r)*.5; oval(u-10+k*10+Math.sin(now+k)*2,v-32-r*14,3+r*3,2+r*3,'#fff') } g.globalAlpha=1 }
   if(kind==='fruit') for(let k=0;k<4;k++) for(let m=0;m<3;m++) oval(u-27+k*16+m*4,v-25-(m%2)*3,3.2,3.2,['#d9433a','#f0a13c','#7ab857','#8a5bb0'][k])
   if(kind==='ice') for(let k=0;k<4;k++) { poly(g,[[u-26+k*17,v-28],[u-18+k*17,v-28],[u-22+k*17,v-20]],'#d9a15c'); oval(u-22+k*17,v-31,5,4.6,['#ffb7cf','#fff3d8','#b7e6c8','#c8a07c'][k]) }
-  // 条纹棚子。
+  // Striped awning.
   for(let k=0;k<8;k++) { rect(u-42+k*10.5,v-68,11,14,k%2?look[1]:look[0]); oval(u-36.7+k*10.5,v-54,5.3,4.4,k%2?look[1]:look[0]) }
   rect(u-42,v-70,84,3,DARK); rect(u-42,v-68,84,2,'#ffffff55')
   rect(u-17,v-83,34,14,DARK); rect(u-16,v-82,32,12,'#fff2cf'); g.fillStyle='#7a3328'; g.font='bold 9px system-ui'; g.textAlign='center'; g.fillText(look[2],u,v-73)
   for(const k of [-38,38]) { oval(u+k,v-46,5,6,DARK); oval(u+k,v-46,4,5,night?'#ffd46a':'#f08a3c'); if(night) art.glow(u+k,v-46,20,'#ffce6a88') }
 }
 
-// ---- 地点：活动入口、落叶堆、送货机器人、小节目 ----
+// ---- Spots: activity entrances, leaf piles, delivery robot, evening shows ----
 function keeper(art,look,outfit,u,v,me) { art.hero(art.dressed(look,outfit),u,v,Math.hypot(me[0]-u,me[1]-v)<90?face8(me[0]-u,me[1]-v):0,null,.95) }
-// landmarks 遇到镇上的地点（s.town）就交给这里。
+// landmarks passes the town's spots (s.town) on to this.
 export function spot(art,g,objects,s,trip,me,t,ids) {
   const u=s.x*TILE+12, v=s.y*TILE+12, k=s.id, town=trip.town||{}, now=clock(trip,t)
   const put=(fn,dy=0)=>objects.push([v+dy,fn])
@@ -557,7 +562,7 @@ export function spot(art,g,objects,s,trip,me,t,ids) {
   if(k==='town_granny') return put(()=>{
     keeper(art,s.trainer,s.outfit,u,v,me)
     art.rect(u-4,v-11,8,8,'#fff6e4'); art.rect(u-3,v-8,6,4,'#e8c9a0')
-    // 口袋里的小家伙：没说破之前只露一对耳朵尖。
+    // The little one in the pocket: only the tips of its ears until it has been mentioned.
     const f=(town.fx||[]).find(q=>q[1]==='pocket')
     if(town.granny && ids.pichu) { const jump=f?Math.max(0,1-(now-f[4])/1.2)*14*Math.abs(Math.sin((now-f[4])*6)):0; art.sprite(ids.pichu,u+13,v+2-jump,0,'Idle',.55,t,false,true) }
     else if(Math.sin(now*1.7)>.2) { art.rect(u-3,v-11,2,3,'#f4d65a'); art.rect(u+1,v-11,2,3,'#f4d65a'); art.rect(u-3,v-12,2,1,DARK); art.rect(u+1,v-12,2,1,DARK) }
@@ -615,7 +620,7 @@ function leafPile(art,g,k,u,v,town,now) {
     if(q<1) { g.fillStyle=color(n); g.save(); g.translate(u+Math.cos(a)*(14+q*46*noise(n,4))+Math.sin(age*4+n)*5,v-6-up*4*q*(1-q)); g.rotate(age*5+n); g.fillRect(-3,-2,6,4); g.restore() }
   }
 }
-// 小画家的画：每张都不像，但帽子和伙伴总画对了一点点。
+// The young painter's pictures: never quite alike, but hat and creature are always a little right.
 export function doodle(art,g,x,y,d,k=1) {
   const r=n=>noise(d.seed+n,d.seed*.37), hue=n=>['#e2563f','#3f9a94','#f2b03c','#6b4f96','#4f8f56','#d977a0'][Math.floor(r(n)*6)]
   g.save(); g.translate(x,y); g.scale(k,k); g.lineCap='round'; g.lineWidth=2.4
@@ -628,7 +633,7 @@ export function doodle(art,g,x,y,d,k=1) {
   g.restore()
 }
 export function orangeTag(art,x,y,k=1) {
-  // 橘色的三角标签：货箱、渔网上都是同一个。只画，不加任何提示。
+  // The orange triangle label, the same on crates and fishing nets. Drawn without any hint in text.
   const {line,rect}=art, n=Math.max(4,Math.round(9*k))
   line(x,y-3*k,x,y+1,'#54402f',1)
   for(let j=0;j<n;j++) rect(x-j*.62*k-1,y+j,j*1.24*k+2,1,'#4a2a18')
@@ -644,7 +649,7 @@ function robotAt(art,g,x,y,face,now,done) {
   if(face!==4) { rect(x-6+look,y-14+dy,12,6,'#25434f'); for(const u of [-3,3]) rect(x+u-1+look,y-12+dy,2,mod(now,3)<.12?1:3,'#7ff0d8') }
   if(done) { const k=Math.sin(now*10)*4; art.line(x+8,y-12,x+13,y-20+k*.4,'#cfd8da',2); oval(x+13,y-21+k*.4,2,2,'#7ff0d8') }
 }
-// 晨芽生物夜里的货车：停在后门，箱子上挂着小标签。
+// Sprout Bio's truck at night, at the back door; its crates carry the small label.
 function truck(art,g,u,v) {
   const {rect,oval}=art
   g.globalAlpha=.3; oval(u,v+3,40,7,'#132630'); g.globalAlpha=1
@@ -660,7 +665,7 @@ function crates(art,x,y) {
 function raceScene(art,g,objects,play,s,now,t,ids) {
   const race=T.race, cx=race.x*TILE+12, cy=race.y*TILE+12, rx=race.rx*TILE, ry=race.ry*TILE
   play.runners.forEach(([form,name,seat,shiny,d,fun,boost,done],n)=>{
-    // 服务端每 0.05 秒给一次进度，这里顺着跑一点，不会一顿一顿。
+    // The server sends progress every 0.05 s; run ahead a little to avoid jerks.
     const key='race'+n, was=smoothRace.get(key), k=was&&was.id===play.id?was.d+(d-was.d)*.25:d
     smoothRace.set(key,{id:play.id,d:k})
     const a=-PI/2+k*PI*2, lane=(n-(play.runners.length-1)/2)*13
@@ -691,10 +696,10 @@ function stageScene(art,g,objects,play,s,now,t,ids) {
     objects.push([v+60,()=>{ poser(art,g,a,p,id,x,v,t); for(let k=0;k<a.votes;k++) { const q=mod(t*.6+k*.37,1); g.globalAlpha=1-q; heart(g,x-22+k*4,v-34-q*22,2.6,'#ff7f94') } g.globalAlpha=1 }])
   })
 }
-// 伙伴正在圆台、跑道、舞台、鼓台上：身后就不再跟着一只。
+// The creature is on the platform, track, stage or drum stage, so none follows its player.
 export const performing=(trip,i)=>[trip?.town?.play,trip?.town?.other].some(q=>q && ['checkup','race','contest','drums'].includes(q.kind) && q.phase!=='end' && q.seats?.includes(i))
 export function heart(g,x,y,r,color) { g.fillStyle=color; g.beginPath(); g.moveTo(x,y+r*1.5); g.bezierCurveTo(x-r*2.2,y-r*.2,x-r,y-r*1.6,x,y-r*.4); g.bezierCurveTo(x+r,y-r*1.6,x+r*2.2,y-r*.2,x,y+r*1.5); g.fill() }
-// 戴着帽子摆姿势的伙伴（舞台上和比赛面板里都用）。
+// A creature posing with a hat, used on the stage and in the contest panel.
 export function poser(art,g,a,p,id,x,y,t,big=1) {
   const box=art.imgs[id+'Idle']?.bounds
   if(!box) return
@@ -717,7 +722,7 @@ export function hat(art,g,kind,x,y,k=1) {
   else if(kind==='pot') { r(-9,-7,18,9,'#2f3a44'); r(-8,-6,16,7,'#7d8c98'); r(-8,-6,16,2,'#b9c6cf'); r(8,-5,7,2,'#2f3a44') }
 }
 function dancers(art,objects,play,s,now,t,ids) {
-  // 鼓台下跟着跳的伙伴：自己的在前，镇上的在后。
+  // Creatures dancing below the drum stage: the players' in front, the town's behind.
   const x=28*TILE+12, y=40*TILE+16, forms=[...play.seats.map(i=>[s.players[i].lead,s.players[i].shiny]),['pichu'],['marill'],['sentret'],['igglybuff'],['psyduck']]
   forms.forEach(([form,shiny],n)=>{
     const id=ids[form], box=art.imgs[id+'Idle']?.bounds
@@ -727,7 +732,7 @@ function dancers(art,objects,play,s,now,t,ids) {
   })
 }
 
-// ---- 每个镜头：把镇上的东西放进 objects ----
+// ---- Per camera: put everything in town into objects ----
 export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
   const town=trip?.town
   if(!town || !T) return
@@ -753,7 +758,7 @@ export function draw(art,c,objects,R,s,trip,view,pos,t,ids) {
     if(j.mine && !j.done && near(view,gx,gy)) objects.push([gy-9,()=>{ art.oval(gx,gy+2,15,7,'#ffd36b88'); parcel(art,gx,gy-34-Math.abs(Math.sin(t*3))*6,12) }])
     if(!j.done) for(const i of j.seats) if(pos[i] && s.players[i].region===R.z && !town.rides?.[i]) { const [a,b]=pos[i]; objects.push([b+.5,()=>parcel(art,a,b-29+Math.sin(t*8)*(s.players[i].moving?1:0),11)]) }
   }
-  // 白天后门停着送货小车；夜里换成货车。
+  // A delivery cart stands at the back door by day, the truck at night.
   const [dx,dy]=[54*TILE+12,20*TILE+16]
   if(near(view,dx,dy,90)) {
     const late=hour>=20||hour<5
@@ -766,13 +771,13 @@ function wood(art,g,objects,view,now,t) {
   cars.forEach(([x,y,a],n)=>{
     if(!near(view,x,y,70)) return
     objects.push([y+10,()=>n?carriage(art,g,n,x,y,a,now*20,[{u:n%2?-6:6,draw:(u,v)=>art.hero(art.dressed((n*3)%8,CLOTHES[n]),u,v,0,null,.82)}],null,false):engine(art,g,x,y,a,now*20,[{u:-13,draw:(u,v)=>art.hero(art.dressed(0,'conductor'),u,v,0,null,.86)}],false)])
-    // 车尾卷起来的落叶。
+    // Leaves whirled up behind the train.
     if(n===cars.length-1) objects.push([y+30,()=>{ for(let k=0;k<26;k++) { const r=mod(now*1.3+k/26,1), s=Math.cos(a); g.globalAlpha=1-r; g.fillStyle=['#d9532f','#e88a35','#c23a34','#f0b445'][k%4]; g.save(); g.translate(x-s*(26+r*90),y-6-Math.sin(r*PI)*(16+noise(k,2)*34)+noise(k,5)*18); g.rotate(now*6+k); g.fillRect(-3,-2,6,4); g.restore() } g.globalAlpha=1 }])
   })
   if(cars.length && near(view,cars[0][0],cars[0][1],70)) objects.push([cars[0][1]+60,()=>steam(art,g,now,q=>woodCars(q)[0]||cars[0],false)])
 }
 
-// ---- 夜色之后：气泡、烟花、放飞的灯 ----
+// ---- After the night tint: bubbles, fireworks, released lanterns ----
 export function above(art,g,R,s,trip,view,pos,t) {
   const town=trip?.town
   if(!town || !T) return
@@ -786,7 +791,8 @@ export function above(art,g,R,s,trip,view,pos,t) {
     if(kind==='parcel' && age<2) for(let k=0;k<14;k++) { const a=k*PI/7; g.globalAlpha=1-age/2; art.rect(x+Math.cos(a)*age*40,y-20+Math.sin(a)*age*26+age*age*16,3,3,['#ffd36b','#e2563f','#3f9a94','#fff'][k%4]) }
     g.globalAlpha=1
   }
-  // 开烟花的晚上，对岸自己也会放几朵；灯笼夜的河面上漂着灯。
+  // On firework nights the other shore sends up a few by itself; on lantern nights lights drift on
+  // the river.
   if(town.eventOn && isTown(R.z)) {
     if(town.event==='fireworks') for(let n=0;n<2;n++) { const every=5.2, k=Math.floor(now/every+n*.5), age=mod(now+n*every*.5,every); firework(art,g,(9+noise(k,n)*14)*TILE,(41+noise(n,k)*3)*TILE,age,k,k+n) }
     if(town.event==='lantern') for(let n=0;n<14;n++) { const y=mod(now*7+n*88,48*TILE), x=15.5*TILE+Math.sin(now*.4+n*2)*22; if(near(view,x,y)&&!(y>22*TILE&&y<26.4*TILE)&&!(y>33.6*TILE&&y<36.4*TILE)) lantern(art,g,x,y,.7,n,now) }
@@ -806,21 +812,21 @@ function firework(art,g,x,y,age,n,id) {
   g.globalAlpha=(1-q)*.35; art.glow(x,cy,r+22,palette[0]+'aa')
   for(let k=0;k<30;k++) {
     const a=k*PI*2/15+(k>14?.2:0), m=k>14?.58:1
-    // 每三朵有一朵是枫叶形。
+    // Every third one has the shape of a maple leaf.
     const leaf=id%3===0 ? .72+.28*Math.abs(Math.sin(a*2.5)) : 1
     g.globalAlpha=(1-q)*(Math.sin(age*30+k)>-.4?1:.4)
     art.rect(x+Math.cos(a)*r*m*leaf-1,cy+Math.sin(a)*r*m*leaf+q*q*26-1,2.6,2.6,palette[k%2])
   }
   g.globalAlpha=1
 }
-// 夜里的灯：交给 fx.lighting 挖亮。
+// Lights at night, cut out of the dark by fx.lighting.
 export function lights(R,trip,view,t) {
   if(!T || !trip?.town) return []
   const now=clock(trip,t), out=[]
   if(isTown(R.z)) {
     for(const [x,y] of LAMPS) out.push({x:x*TILE+12,y:y*TILE-14,r:52,color:district(x,y)==='new'?'#b6ffe6':'#ffd890'})
     for(const [x,y] of T.stalls) out.push({x:x*TILE+12,y:y*TILE-14,r:58,color:'#ffca78'})
-    // 喷泉池底的灯、站牌灯；傍晚的小节目自己带着一圈暖光。
+    // Lights in the fountain and at the stops; evening shows bring their own warm glow.
     out.push({x:T.fountain[0]*TILE+12,y:T.fountain[1]*TILE,r:84,color:'#ffe2a8'})
     for(const s of T.train.stops) out.push({x:s.x*TILE+12,y:s.y*TILE,r:56,color:'#ffd890'})
     for(const s of trip.spots||[]) if(s.id.startsWith('event_')) out.push({x:s.x*TILE+12,y:s.y*TILE-6,r:s.id==='event_concert'?104:72,color:'#ffdb98'})

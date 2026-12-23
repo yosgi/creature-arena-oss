@@ -1,13 +1,14 @@
-/* 电视模式（10 英尺 UI）——纯附加样式表，只在 <html class="tv"> 时生效，其余模式完全不受影响。
-   加载：index.html 与 couch.html 都加 <link rel="stylesheet" href="./tv.css">，再 document.documentElement.classList.add('tv')。
-   同屏双人时两个 iframe 也要各自加 tv 类（见 perf_report.md 里的自动启用片段）。
-
-   做法：
-   - 野外 HUD（#ui、#nav）整体按 1.5 倍缩放，而不是逐个改字号：现有样式里几十处 px 值不用动，
-     按钮之间的相对位置也保持不变。缩放容器先缩到 90% 视口 ÷ 1.5，放大后正好落在 5% 安全区以内。
-   - 用 transform 而不是 zoom：命中测试、getBoundingClientRect（couch.js 的 hud() 挖洞）都按变换后的位置算。
-   - 弹窗 #fieldSheet 在顶层（top layer），不受祖先 transform 影响，单独放大。
-   - 面板背景改为不透明、边框加粗加亮，远看对比度更高。 */
+/* TV mode (viewed from a sofa): an additional style sheet that only applies with <html class="tv">.
+   index.html and couch.html link it; the class goes on the document element, in couch play also in
+   both seat iframes.
+   - The field HUD (#ui, #nav) is scaled by 1.5 as a whole instead of changing each font size, which
+     keeps the positions of buttons relative to each other. Its container first shrinks to 90% of
+     the viewport / 1.5, so the result lies inside the 5% safe area.
+   - transform rather than zoom: hit tests and getBoundingClientRect (hud() in couch.js) use the
+     transformed position.
+   - The dialog #fieldSheet is in the top layer, out of reach of ancestors' transforms, and is
+     scaled separately.
+   - Panels get opaque backgrounds and thicker, brighter borders for contrast from afar. */
 
 html.tv {
   --tv-scale: 1.5;
@@ -18,7 +19,7 @@ html.tv {
   --tv-ink: #fff8e2;
 }
 
-/* ---------- HUD 容器：5% 安全区 + 1.5 倍 ---------- */
+/* ---------- HUD container: 5% safe area and 1.5x ---------- */
 html.tv #ui {
   inset: auto;
   left: var(--tv-safe-x);
@@ -28,7 +29,7 @@ html.tv #ui {
   transform: scale(var(--tv-scale));
   transform-origin: 0 0;
 }
-/* 非野外界面（主页、选人、结算）内容多，放大 1.3 倍以免溢出 */
+/* Other screens (home, picker, results) hold more, so only 1.3x to avoid overflow */
 html.tv #ui:not([data-kind=field]) {
   --tv-scale: 1.3;
 }
@@ -38,7 +39,8 @@ html.tv #nav {
   transform: scale(var(--tv-scale));
   transform-origin: 100% 0;
 }
-/* 容器内部原先用 env(safe-area-inset-*) 的偏移已经被外层安全区覆盖，收紧成固定小间距 */
+/* The outer safe area already covers the env(safe-area-inset-*) offsets inside, so use small fixed
+   gaps */
 html.tv #fieldNav { top:0; left:0 }
 html.tv #atlas canvas { width: 150px; height: 90px }
 html.tv .catchControls { right: 0; bottom: 0 }
@@ -46,7 +48,7 @@ html.tv #reel { right: 0; bottom: 20px }
 html.tv .stick,
 html.tv #ui[data-kind=field] .stick { left: 0; bottom: 0 }
 
-/* ---------- 高对比面板 ---------- */
+/* ---------- High contrast panels ---------- */
 html.tv #atlas,
 html.tv #fieldMenu,
 html.tv #journalQuick,
@@ -79,7 +81,7 @@ html.tv .catchControls button:disabled { opacity: .5 }
 html.tv #wildFocus { font-size: 14px; line-height: 1.45 }
 html.tv #wildFocus:empty { visibility: hidden }
 
-/* 手柄焦点框：远处也要一眼看到当前选中的是哪个 */
+/* Controller focus: the selection must be obvious from afar */
 html.tv .pad-focus,
 html.tv :focus-visible {
   outline: 3px solid #fff3a0 !important;
@@ -87,7 +89,7 @@ html.tv :focus-visible {
   box-shadow: 0 0 0 6px #0009 !important;
 }
 
-/* ---------- 提示条（toast）、手柄提示条 ---------- */
+/* ---------- Toast and controller hints ---------- */
 html.tv #toast {
   top: calc(var(--tv-safe-y) + 10%);
   transform: translateX(-50%) scale(var(--tv-scale));
@@ -105,7 +107,8 @@ html.tv #padHint {
   font-size: 13px;
 }
 
-/* ---------- 手柄键位角标（A/B/X/Y/LB/Start），在 1.5 倍容器里再放大一点 ---------- */
+/* ---------- Key badges (A/B/X/Y/LB/Start), slightly larger still inside the 1.5x container
+   ---------- */
 html.tv[data-couch] [data-pad]::after,
 html.tv [data-pad]::after {
   left: -10px;
@@ -117,7 +120,7 @@ html.tv [data-pad]::after {
   box-shadow: 0 0 0 2px #000b;
 }
 
-/* ---------- 弹窗（顶层，不受 #ui 变换影响，单独放大） ---------- */
+/* ---------- Dialog in the top layer, not affected by the transform of #ui ---------- */
 html.tv #fieldSheet {
   zoom: 1.5;
   width: min(60vw, 630px);
@@ -128,9 +131,10 @@ html.tv #fieldSheet {
 html.tv body[data-half] #fieldSheet { width: min(30vw, 630px) }
 html.tv #fieldSheet::backdrop { background: #050d10b3 }
 
-/* ---------- 同屏双人外壳 couch.html ---------- */
-/* 固定左右分屏时的中缝：更粗更亮 */
-/* 同屏合屏：两层 iframe 都是全宽，各自的 HUD 只占自己那半边（与 style.css 的 data-half 规则对应）。 */
+/* ---------- Couch shell couch.html ---------- */
+/* Divider of the fixed split screen: thicker and brighter */
+/* Merged view: both iframes are full width and each HUD uses only its own half (matches data-half
+   in style.css). */
 html.tv body[data-half=left] #ui {
   width: calc((50vw - 2 * var(--tv-safe-x)) / var(--tv-scale));
 }
@@ -164,12 +168,14 @@ html.tv body[data-half] #fieldSheet[open]:has(#point) { width:min(30vw,600px) }
 html.tv #fieldSheet[open]:has(.storyDialogue) { width:min(60vw,630px); max-height:48vh }
 html.tv body[data-half] #fieldSheet[open]:has(.storyDialogue) { width:min(30vw,630px) }
 
-/* ---------- 说明文字再大一号（用户反馈：电视上说明文字太小） ----------
-   之前实测：弹窗里的说明小字 10–14px（放大后 15–21px）。这里只抬「说明性」的小字，标题、按钮、数字角标不动。
-   用 max(…, em)：段落不比周围正文小（继承正文字号的不变），small 保留一点层级；偏小的都抬到 15px。弹窗里还会再乘 1.5。 */
+/* ---------- Larger descriptions ----------
+   Only small descriptive text is raised; titles, buttons and badges stay. max(..., em) keeps
+   paragraphs no smaller than the text around them and small a little below; anything smaller
+   becomes 15px. Dialogs multiply by another 1.5. */
 html.tv :is(#ui, dialog) p { font-size: max(15px, 1em) }
 html.tv :is(#ui, dialog) small { font-size: max(15px, .8em) }
-/* 动作按钮里的小字有宽度上限（9.5em 省略号），只大一号，免得被截断 */
+/* Small text in action buttons has a maximum width (9.5em, then an ellipsis), so raise it by one
+   size only */
 html.tv :is(#ui, dialog) [data-slot] > small { font-size: 13px }
 html.tv :is(#ui, dialog) :is(.stages, .experience > div, .teamGain, .itemRow b, #discoveries b, #signCard span, .book-list small) { font-size: 15px }
 html.tv :is(#ui, dialog) :is(.entries, .letters, .memberDetail, #guideBody, .wares p, #crew .monRow span) { font-size: 16px }
@@ -184,14 +190,15 @@ html.tv #atlas span { font-size: 13px }
 html.tv #fieldSheet #wildList .monTypes .monType { font-size: 14px }
 html.tv :is(#ui, dialog) #crew .monRow span.monType { font-size: 14px }
 
-/* ---------- 放大的战场（style.css 的 data-battle） ----------
-   场地按整屏算，所以 #ui 不再缩进、放大；面板自己离边远一点，里面的内容单独放大。 */
+/* ---------- Enlarged battlefield (data-battle in style.css) ----------
+   The field is computed for the whole screen, so #ui is neither inset nor scaled; the panels keep
+   their own distance from the edge and scale their contents. */
 html.tv body[data-battle] #ui { inset:0; width:auto; height:auto; transform:none }
 html.tv body[data-battle] { --edge:2.5vw; --col:190px; --strip:205px }
 html.tv body[data-battle=side] { --fh:min(94dvh, calc((100vw - 440px)*1.2194)) }
 html.tv body[data-battle=side] :is(#encounterBar, #battleInfo, #sharedControls) > * { zoom:1.25 }
 html.tv body[data-battle=stack] #sharedControls > * { zoom:1.25 }
-/* 半边屏幕里四张牌竖着排，放大以后要收一点才放得下。 */
+/* On half a screen the four cards are stacked, and must shrink a little to fit. */
 html.tv body[data-battle=stack] #sharedControls .shared-card:not(.shared-swap-target,[data-kind="signature"]) {
   display:grid; grid-template-columns:auto minmax(0,1fr); min-height:62px; padding:6px 8px; gap:2px 6px;
 }

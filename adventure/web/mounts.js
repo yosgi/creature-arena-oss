@@ -1,14 +1,16 @@
-// 骑乘的画面（mounts.js）：坐骑、背上的人、水花和水痕、急流漩涡、桥洞、漂流物、水里的影子。
-// 服务端的状态见 mounts.py（p.ride / p.moor / scene.trip.mount），静态数据在 index.mounts（seas.py）。
-// 每帧 step 推进一次（world.frame），各镜头只管画；所有动画按本地时钟走，不等服务端。
+// Riding: mounts, riders, splashes and wakes, rapids and whirlpools, bridge arches, flotsam,
+// shadows in the water. Server state is described in mounts.py (p.ride, p.moor, scene.trip.mount),
+// static data in index.mounts (seas.py). step runs once per frame (world.frame) and cameras only
+// draw; all animation uses the local clock.
 import * as steeds from './steeds.js'
 const TILE=24
-const SCALE=1.5            // 坐骑按原图 1.5 倍画。先用 Scale3x 放大到 3 倍再半格贴，边缘是干净的像素，不糊
+const SCALE=1.5            // mounts are drawn at 1.5x: Scale3x first, then halved, which keeps pixel edges clean
 const UP=3
 
-// 每个朝向一行（精灵表的行：0 南、1 东南、2 东、3 东北、4 北；5–7 是 3–1 的镜像，座位跟着翻）。
-// seats：前座、后座在原图里的位置（人坐下的那一点）；duo：坐两个人时前后座各挪一点。
-// front：哪一块身体要盖在人前面（原图里的矩形）；far：后座离镜头更远，要先画；wade：水面齐到第几行。
+// One row per direction in the sheet: 0 S, 1 SE, 2 E, 3 NE, 4 N; 5-7 mirror 3-1, seats included.
+// seats: front and back seat in sheet pixels; duo: their offsets with two riders; front: the part
+// of the body drawn over the riders; far: the back seat is further away and drawn first; wade: the
+// row of the waterline.
 const POSE={
   lapras:{wade:34,mid:24,shift:[[0,0],[-1,-1],[0,0],[0,1]],bow:[27,15],rows:[
     {seats:[[23.5,12],[23.5,9]],duo:[[4.5,1],[-6,-1]],front:[[0,0,48,56]],far:true},
@@ -26,7 +28,8 @@ const POSE={
 export const isMount=form=>!!POSE[form]||steeds.isLand(form)
 export const onLand=p=>!!p?.ride && steeds.isLand(p.ride.form)
 const frameOf=k=>k===3?2:k===1?1:0
-// 座位在原图里的坐标（含这一帧身体的起伏）。row 0–7，k 帧，n 座位，two 是不是坐了两个人。
+// Seat position in sheet pixels, including this frame's bob: row 0-7, frame k, seat n, two riders
+// or one.
 export function seatAt(form,row,k,n,two=false) {
   const P=POSE[form], flip=row>4, r=P.rows[flip?8-row:row]
   let [x,y]=form==='gyarados' ? r.seats[n][frameOf(k)] : r.seats[n]
@@ -41,9 +44,9 @@ function fronts(form,row,k) {
   return flip ? list.map(([x,y,w,h])=>[P.mid*2-x-w,y,w,h]) : list
 }
 
-// ---- 放大 ----
+// ---- Scaling ----
 const sheets=new Map(), asked=new Set()
-// Scale3x：斜线补成斜线，不是把每个像素涂成一大块，也不会像平滑缩放那样发糊。
+// Scale3x keeps diagonals as diagonals, without blocks or the blur of smooth scaling.
 export function scale3x(src,w,h) {
   const out=new Uint32Array(w*3*h*3)
   const at=(x,y)=>x<0||y<0||x>=w||y>=h ? 0 : src[y*w+x]
@@ -90,20 +93,21 @@ function mountSheet(art,ids,form,shiny) {
   return sheet
 }
 
-// ---- 背上的人 ----
-// 走路的小人直接贴上去是站着的。这里把腿收掉，换成跨坐的腿，身子按快慢前倾后仰，手扶着前面；烘焙成小图反复用。
+// ---- Riders ----
+// A walking character pasted on a mount would stand. Replace the legs by straddling ones, lean the
+// body with the speed, put the hands in front, and bake the result.
 const riders=new Map(), INK='#2a2537'
 const DIRECTION=[3,2,2,2,1,0,0,0]
-// pose：0 坐着、1 前倾、2 压低、-1 后仰、'wave0'/'wave1' 挥手、'pet0'/'pet1' 俯身拍拍
+// pose: 0 sitting, 1 leaning forward, 2 low, -1 leaning back, 'wave0'/'wave1', 'pet0'/'pet1'
 export function rider(art,look,face,pose) {
   const dir=DIRECTION[face], key=JSON.stringify(look)+dir+'/'+pose
   const had=riders.get(key)
   if(had) return had
-  const W=96, H=80, base=66               // 画布一格半像素，两边各留出一整只翅膀；base 是坐下的那条线
+  const W=96, H=80, base=66               // 1.5 canvas pixels per pixel, room for a wing on both sides; base is the seat line
   const raw=document.createElement('canvas'); raw.width=W; raw.height=H
-  // 骑着的时候手要扶着坐骑：剑和盾背到背上。
+  // Hands hold the mount, so sword and shield go on the back.
   art.previewTrainer(raw,art.stowed(look),null,face,2)
-  const feet=H-4, cut=feet-8              // 脚底；裤腰（小人 32 行里的第 28 行）
+  const feet=H-4, cut=feet-8              // the feet, and the waistband (row 28 of 32)
   const {skin,shirt,pants}=art.wearColors(look)
   const out=document.createElement('canvas'); out.width=W; out.height=H
   const g=out.getContext('2d')
@@ -113,26 +117,26 @@ export function rider(art,look,face,pose) {
   const box=(x,y,w,h,col)=>{ g.fillStyle=col; g.fillRect(x,y,w,h) }
   const c=W/2
   if(!side && dir===1) {
-    // 背对镜头：两条腿跨在两边，坐在身子底下。
+    // From behind: legs to both sides, below the body.
     for(const s of [-1,1]) { box(c+s*13-5,base-5,10,11,INK); box(c+s*13-3,base-3,6,6,pants); box(c+s*13-3,base+2,6,2,'#4a3a35') }
   }
-  // 身子：一行行往前挪，越高挪得越多，就是弯腰，不是整个人平移。
-  const top=feet-64, rows=cut-top      // 整个 32 行都要，高帽子才不缺尖
+  // Shift the body row by row, more towards the top, which bends it instead of moving it.
+  const top=feet-64, rows=cut-top      // all 32 rows, or tall hats lose their tips
   for(let y=0;y<rows;y+=2) {
     const up=(rows-y)/rows
     const dx=side ? Math.round(side*lean*up*3.2/2)*2 : 0
     const dy=side ? (lean>0?Math.round(lean*up*1.5/2)*2:0) : lean>0 ? (dir===1?-2*Math.round(up):Math.round(lean*up)*2) : lean<0 ? -2*Math.round(up) : 0
-    // 正、背面往上抬的那几行多带一行下来，抬起的地方才不会裂开一条缝。
+    // In front and back views repeat a few rows where the body rises, so no gap opens.
     const tall=!side && dy<0 ? Math.min(4,rows-y) : 2
     g.drawImage(raw,0,top+y,W,tall,dx,base-rows+y+dy,W,tall)
   }
   if(side) {
-    // 侧面：大腿往前、小腿垂下来夹着坐骑。
+    // From the side: thigh forward, lower leg down along the mount.
     const s=side, X=x=>s>0?c+x:c-x
     const b=(x,y,w,h,col)=>box(s>0?X(x):X(x)-w,y,w,h,col)
     b(-7,base-6,18,9,INK); b(5,base-2,8,14,INK); b(5,base+9,11,5,INK)
     b(-5,base-4,14,5,pants); b(7,base-2,4,11,pants); b(7,base+10,7,2,'#4a3a35')
-    // 手：扶着前面；挥手时抬起来；拍拍时往前伸。
+    // Hands: in front, raised to wave, stretched forward to pat.
     const pet=String(pose).startsWith('pet')
     if(!String(pose).startsWith('wave')) {
       const low=pet?(pose==='pet1'?6:2):0, far=pet?6:0, m=lean*2
@@ -150,7 +154,7 @@ export function rider(art,look,face,pose) {
   return made
 }
 
-// ---- 每个座位的动画状态 ----
+// ---- Animation state per seat ----
 const state=[null,null], wakes=[[],[]], drops=[], moors=[null,null], hits=[0,0]
 const rowOf=face=>(8-face)%8
 export const riding=p=>!!(p?.ride)
@@ -160,10 +164,11 @@ function flowAt(index,z,x,y) {
   for(const [a,b,w,h,dx,dy] of index.mounts?.rapids[z]||[]) if(u>=a&&u<a+w&&v>=b&&v<b+h) return [dx,dy]
   return (index.mounts?.whirls[z]||[]).some(([a,b,r])=>Math.hypot(u-a,v-b)<r) ? [0,0] : null
 }
-// 骑上去以后：带头的伙伴收回球里；同行的人（小枫、栗子、阿牧）站在岸边等，下来再跟上。
+// While riding, the lead partner is in its ball; human companions wait on the shore and rejoin
+// afterwards.
 export function leftBehind(i,p,companions) {
   const e=companions.get('escort'+i)
-  // 陆地上同行的人一路跟着跑，只有带头的伙伴收回球里。
+  // On land companions run along and only the lead partner is put away.
   if(onLand(p)) { companions.delete('f'+i); return false }
   if(p.ride) {
     companions.delete('f'+i)
@@ -173,7 +178,7 @@ export function leftBehind(i,p,companions) {
   if(e?.shore!==undefined) { if(e.shore!==p.region || Math.hypot(e.pos[0]-p.pos[0],e.pos[1]-p.pos[1])>140) companions.delete('escort'+i); else delete e.shore }
   return false
 }
-// 停在岸边等着的就是带头的那只时，岸上不再画一只。
+// When the lead partner itself waits at the shore, do not draw it a second time as a follower.
 export const hidesFollower=(i,p)=>!!p.ride || !!p.moor && p.moor.form===p.lead
 const wet=(rows,x,y)=>{ const k=rows?.[Math.floor(y/TILE)]?.[Math.floor(x/TILE)]; return k==='~'||k==='+' }
 function drop(z,x,y,vx,vy,life,size=1.6,col='#e9fbff') {
@@ -185,7 +190,8 @@ function splash(z,x,y,n,power=1) {
     drop(z,x+Math.cos(a)*13,y+Math.sin(a)*5,Math.cos(a)*v,46*power+Math.random()*34,.55+Math.random()*.25,1.2+Math.random()*1.6)
   }
 }
-// 每帧一次。who=[{p,s}] 按座位；placed 是插值后的位置；cue(name, options) 出声。
+// Once per frame. who = [{ p, s }] by seat; placed holds interpolated positions; cue(name, options)
+// plays a sound.
 export function step(t,dt,who,placed,index,rowsOf) {
   steeds.tick(t,dt)
   who.forEach((q,i)=>{
@@ -195,7 +201,8 @@ export function step(t,dt,who,placed,index,rowsOf) {
       if(!moors[i] || moors[i].gone!=null || Math.hypot(moors[i].at[0]-moor.at[0],moors[i].at[1]-moor.at[1])>4) moors[i]={...moor,since:t,pet:moor.pet,petAt:-9}
       if(moor.pet!==moors[i].pet) { moors[i].pet=moor.pet; moors[i].petAt=t; }
     } else if(moors[i] && moors[i].gone==null) {
-      // 等够了，或者又骑上去了：骑上去的直接收掉，否则慢慢沉回水里游走。
+      // Waited long enough or mounted again: when mounted, remove it at once; otherwise it sinks
+      // and swims off.
       if(r || !p || p.region!==moors[i].z) moors[i]=null
       else moors[i].gone=t
     } else if(moors[i] && t-moors[i].gone>1.6) moors[i]=null
@@ -220,13 +227,13 @@ export function step(t,dt,who,placed,index,rowsOf) {
     }
     const len=r.ph==='on'?1.15:.6
     if(r.ph!=='ride') {
-      // 按本地时钟走，和服务端的进度差太多才对齐一下。
+      // Follow the local clock and realign only when far from the server's progress.
       let k=(t-S.t0)/len
       if(Math.abs(k-r.k)>.18) { S.t0=t-r.k*len; k=r.k }
       S.k=Math.max(0,Math.min(1,k))
       if(r.ph==='on' && driver && r.swim && S.k<.45 && Math.random()<dt*26) drop(p.region,r.at[0]+(Math.random()-.5)*44,r.at[1]+4,0,30+Math.random()*24,.4,1.4)
     }
-    // 速度变化决定人往前压还是往后仰。
+    // Acceleration decides whether the rider leans forward or back.
     const was=S.v
     S.v+=(r.v-S.v)*Math.min(1,dt*9)
     const push=dt>0?(S.v-was)/dt:0
@@ -235,7 +242,7 @@ export function step(t,dt,who,placed,index,rowsOf) {
     if(want!==S.want) { S.want=want; S.wantAt=t }
     if(t-S.wantAt>(want<0?.05:.12)) S.lean=want
     if(S.v>8) S.still=t
-    // 划水：动得快划得快，停着也慢慢踩水。
+    // Paddling: faster with speed, slow treading when still.
     const beat=r.form==='gyarados' ? 1.5+S.v/26 : 1.3+S.v/24
     S.phase+=dt*beat
     if(r.act && r.act[0]!==S.act) {
@@ -248,7 +255,7 @@ export function step(t,dt,who,placed,index,rowsOf) {
     if(r.ph==='ride') {
       const a=r.a, fast=speed/top
       if(r.form==='lapras' && t>S.humAt) { S.humAt=t+11+Math.random()*10; if(speed>10) S.noteAt=t }
-      // 水痕：一路留下两道分开的白线；停下来就在四周荡一圈圈涟漪。
+      // Wake: two diverging white lines while moving, rings when still.
       if(t-S.wakeAt>(speed>10?.055:.9)) {
         S.wakeAt=t
         wakes[i].push({x:x-Math.cos(a)*(speed>10?16:0),y:y+4-Math.sin(a)*(speed>10?7:0),a,v:speed,t,big:r.form==='gyarados'?1.45:1})
@@ -278,7 +285,7 @@ const rings=[]
 function wakesRing(d) { if(rings.length<60) rings.push({z:d.z,x:d.x,y:d.y,age:0}) }
 export function resetMounts() { state.fill(null); moors.fill(null); wakes.forEach(w=>w.length=0); drops.length=0; rings.length=0; steeds.resetSteeds() }
 
-// 名字、按键提示要抬高多少。
+// How far to raise name tags and prompts.
 export function lift(p,i) {
   const r=p.ride
   if(!r) return 0
@@ -292,13 +299,14 @@ function seatOffset(form,row,k,n,two) {
   return [(x-P.mid)*SCALE,(y-P.wade)*SCALE+4]
 }
 
-// 把坐骑画在水里：水面以下的部分发暗发虚，水线上一圈白沫；dip 往下沉多少（世界像素）。
+// Draw a mount in the water: dim and faint below the surface, foam along the waterline. dip is how
+// far it sinks in world pixels.
 function drawBody(art,c,ids,form,shiny,face,k,x,y,dip,alpha=1,only=null) {
   const sheet=mountSheet(art,ids,form,shiny)
   if(!sheet) return
   const P=POSE[form], row=rowOf(face), {im,w,h}=sheet
-  const left=Math.round((x-P.mid*SCALE)*2)/2, line=Math.round((y+4)*2)/2      // line：水面在屏幕上的高度
-  const above=Math.max(0,P.wade-dip/SCALE)                                    // 水面以上露出多少行
+  const left=Math.round((x-P.mid*SCALE)*2)/2, line=Math.round((y+4)*2)/2      // line: the water surface on screen
+  const above=Math.max(0,P.wade-dip/SCALE)                                    // rows above the surface
   const paint=(sx,sy,sw,sh,a)=>{
     if(sw<=0||sh<=0) return
     c.globalAlpha=a
@@ -316,7 +324,7 @@ function drawBody(art,c,ids,form,shiny,face,k,x,y,dip,alpha=1,only=null) {
   c.imageSmoothingEnabled=smooth
   c.restore()
 }
-// 水圈、影子只画在水面上：靠着岸的时候不会画到沙滩上。
+// Rings and shadows only on water, never on the beach.
 let land=null
 function onWater(c,x,y,w=84,h=30) {
   if(!land) return
@@ -350,7 +358,7 @@ function drawRider(art,c,look,face,pose,x,y) {
   c.drawImage(R.im,Math.round((x-24)*2)/2,Math.round((y-R.base/2)*2)/2,48,40)
   c.imageSmoothingEnabled=smooth
 }
-// 同一只背上的人：[{i,look,seat}]，前座在前。
+// Riders of one mount, [{ i, look, seat }], front seat first.
 function party(s,i,looks) {
   const r=s.players[i].ride, list=[{i,seat:0,look:looks[i]}]
   const o=s.players[1-i], q=o?.ride
@@ -363,7 +371,7 @@ const poseOf=(S,t)=>{
   if(S.actKind==='pet' && since<1.3) return 'pet'+(Math.floor(since*5)%2)
   return S.lean||0
 }
-// 一只坐骑连同背上的人。driver 是前座的座位号。
+// One mount with its riders. driver is the seat number in front.
 export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   if(onLand(s.players[driver])) return steeds.drawRide(art,c,ids,s,driver,pos,t,looks)
   const p=s.players[driver], r=p.ride, S=state[driver]
@@ -371,7 +379,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   const form=r.form, at=r.ph==='ride'?pos[driver]:r.at
   let [x,y]=at
   const moving=S.v>8, k=Math.floor(S.phase)%4
-  // 起伏：慢慢一上一下；有人跳上来、跳下去的时候沉一下再弹回来；被撞、受惊晃一晃。
+  // Bobbing: slow waves, a dip when someone jumps on or off, a shake after a hit or a fright.
   let dip=Math.sin(t*(moving?3.1:1.7)+driver)*(form==='gyarados'?1.6:1.2)
   const people=party(s,driver,looks)
   for(const q of people) {
@@ -386,13 +394,13 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   if(shook<.6) x+=Math.sin(shook*42)*3.5*(1-shook/.6)
   let face=p.face
   if(r.ph==='on') {
-    // 从水底浮上来，朝岸边靠过来。
+    // Rises from the bottom and comes to the shore.
     const q=ease(Math.min(1,S.k/.45))
     face=faceOf(r.a)
     if(r.glide) { x+=(r.glide[0]-x)*(1-q); y+=(r.glide[1]-y)*(1-q); dip+=(1-q)*(form==='gyarados'?26:4) }
     if(r.swim) { dip+=(1-q)*(form==='gyarados'?70:46); x-=Math.cos(r.a)*(1-q)*42; y-=Math.sin(r.a)*(1-q)*24 }
   }else if(r.ph==='off') face=faceOf(r.a)
-  // 停久了会回头看看背上的人：换到侧一点的朝向待一会儿。
+  // After standing for a while it turns a little and looks back at its riders.
   const idle=t-S.still
   if(r.ph==='ride' && idle>3.2) {
     const beat=(idle-3.2)%7
@@ -408,7 +416,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   c.restore()
   drawBody(art,c,ids,form,r.shiny,face,k,x,y,dip)
   waterline(c,x,y,form,face,t,S.v,shade)
-  // 先画离镜头远的人，再画近的；最后把该挡在前面的脖子、头补一遍。
+  // Draw the riders by distance from the camera, then the neck and head that belong in front again.
   const order=[...people].sort((a,b)=>POSE[form].rows[row>4?8-row:row].far ? b.seat-a.seat : a.seat-b.seat)
   for(const q of order) {
     const Q=state[q.i], ph=s.players[q.i].ride?.ph
@@ -419,7 +427,7 @@ export function drawRide(art,c,ids,s,driver,pos,t,looks) {
   }
   const list=fronts(form,row,k)
   if(list.length) drawBody(art,c,ids,form,r.shiny,face,k,x,y,dip,1,list)
-  // 上下的那一跳：人是站着的小人，画在最前面。
+  // The jump on or off uses the standing character, drawn in front of everything.
   for(const q of people) {
     const Q=state[q.i], R=s.players[q.i].ride
     if(Q && R && R.ph!=='ride') hop(art,c,R,Q,q,face,x,y,dip,form,k,t)
@@ -437,7 +445,7 @@ function hop(art,c,R,Q,q,face,x,y,dip,form,k,t) {
   const e=on?ease(K):K, px=a[0]+(b[0]-a[0])*e, py=a[1]+(b[1]-a[1])*e
   const arc=Math.sin(Math.PI*K)*(on?20:15)
   const dir=faceOf(Math.atan2(b[1]-a[1],b[0]-a[0]))
-  // 起跳前先蹲一下，招手叫它过来。
+  // Before jumping: crouch and wave it over.
   const crouch=on && Q.k>.4 && Q.k<.52
   const [w,h]=crouch?[1.1,.86]:K>0&&K<1?[.95,1.07]:[1,1]
   if(K>0) { c.save(); c.globalAlpha=.25; art.oval(px,a[1]+(b[1]-a[1])*e+ (on?0:0),6,2,'#0b2c48'); c.restore() }
@@ -468,10 +476,12 @@ function notes(c,x,y,k) {
   c.restore()
 }
 
-// 停在岸边等着的坐骑：看着刚下去的人，轻轻上下；被拍会高兴；等够了沉下去游走。
+// A mount waiting at the shore watches whoever got off, bobs, enjoys pats, and swims away in the
+// end.
 function drawMoor(art,c,ids,M,t,target) {
   if(steeds.isLand(M.form)) return steeds.drawMoor(art,c,ids,M,t,target)
-  // 往外退到等人的地方；暴鲤龙太高，趴低一些，只露出上半身。
+  // Back off to its waiting place. Gyarados is tall, so it lies low with only its upper body
+  // showing.
   const back=ease(Math.min(1,(t-M.since)/1.5)), from=M.from||M.at
   let dip=Math.sin(t*1.8)*1.3+back*(M.form==='gyarados'?26:4), alpha=1
   const x=from[0]+(M.at[0]-from[0])*back, y=from[1]+(M.at[1]-from[1])*back
@@ -486,7 +496,7 @@ function drawMoor(art,c,ids,M,t,target) {
   if(petted<1.6) hearts(c,x+4,y-46+dip*.5,petted)
 }
 
-// ---- 水面层：画在地面之后、所有站着的东西之前 ----
+// ---- Water layer: after the ground, before anything standing ----
 export function drawWater(art,c,index,z,rows,view,t,s) {
   steeds.drawGround(c,z,view,t)
   const M=index.mounts
@@ -498,7 +508,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
     if(!seen((a+w/2)*TILE,(b+h/2)*TILE,(w+h)*TILE)) continue
     c.lineCap='round'
     for(let k=0;k<w*h*1.7;k++) {
-      // 一道道白浪顺着水流冲过去。
+      // White streaks run with the current.
       const seed=Math.sin(k*71.7+a*3)*43758.5, r1=seed-Math.floor(seed), r2=(seed*7.13)%1, q=(t*(.55+Math.abs(r2)*.35)+r1)%1
       const len=12+r1*16
       const u=(a+(dx>0?q:1-q)*w)*TILE, v=(b+Math.abs(r2))*TILE+(h-1)*TILE*r1+dy*q*20+Math.sin(q*9+k)*2.5
@@ -520,7 +530,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
       c.beginPath(); c.ellipse(x,y,R*d,R*d*.74,0,-spin,-spin+1.5+d*.5); c.stroke()
     }
   }
-  // 水痕
+  // wake
   c.lineCap='round'
   for(const [i,list] of wakes.entries()) {
     if(s.players[i]?.region!==z) continue
@@ -528,7 +538,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
       for(let n=1;n<list.length;n++) {
         const a=list[n-1], b=list[n]
         if(b.v<=10||a.v<=10||Math.cos(b.a-a.a)<.55) continue
-        // 位置被校正（往回跳或跳远了）的那一段不连线，免得画出折线。
+        // Skip segments where the position was corrected, or the line would show a kink.
         const jx=b.x-a.x, jy=b.y-a.y
         if(jx*Math.cos(b.a)+jy*Math.sin(b.a)<0 || jx*jx+jy*jy>3600) continue
         const at=q=>{ const age=t-q.t, w=(11+26*(1-Math.exp(-age*1.5))*Math.min(1,q.v/110))*q.big; return [q.x-Math.sin(q.a)*side*w,q.y+Math.cos(q.a)*side*w*.62,age] }
@@ -545,7 +555,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
         c.globalAlpha=(1-age/1.9)*.5; c.strokeStyle='#d6f4ff'; c.lineWidth=1.2
         c.save(); onWater(c,q.x,q.y); c.beginPath(); c.ellipse(q.x,q.y+2,30+age*16,10+age*6.5,0,0,7); c.stroke(); c.restore()
       }else if(age<.9 && wet(rows,q.x,q.y)) {
-        // 身后翻起来的一道碎沫。
+        // Broken foam behind the mount.
         c.globalAlpha=(1-age/.9)*.34*Math.min(1,q.v/90); c.fillStyle='#f3fdff'
         c.beginPath(); c.ellipse(q.x,q.y,(7+age*9)*q.big,(3+age*3.5)*q.big,0,0,7); c.fill()
       }
@@ -554,7 +564,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
   c.lineWidth=1
   for(const q of rings) if(q.z===z && wet(rows,q.x,q.y)) { c.globalAlpha=(1-q.age/.5)*.6; c.strokeStyle='#e4f9ff'; c.beginPath(); c.ellipse(q.x,q.y,2+q.age*12,1+q.age*5,0,0,7); c.stroke() }
   c.restore()
-  // 桥洞：木板边上一道暗影和两根桩，看得出底下能过。
+  // Arches: a dark edge along the planks and two posts show that you can pass below.
   for(const [a,b,w,h,way] of M.arches[z]||[]) {
     if(!seen((a+w/2)*TILE,(b+h/2)*TILE,160)) continue
     for(let i=a;i<a+w;i++) for(let j=b;j<b+h;j++) {
@@ -569,7 +579,7 @@ export function drawWater(art,c,index,z,rows,view,t,s) {
 }
 const lowest=(rows,i,b,h)=>{ for(let j=b+h;j>b;j--) if(rows[j]?.[i]==='~' && rows[j-1][i]==='+') return j; return 0 }
 
-// 桥洞底下：钻过去的时候，把先前画好的木板再盖回来。
+// Under a bridge: draw the planks again over the mount.
 const deck={im:null}
 function underArch(index,z,x,y) {
   for(const [a,b,w,h,way] of index.mounts?.arches[z]||[]) {
@@ -579,7 +589,7 @@ function underArch(index,z,x,y) {
   }
   return null
 }
-// 地面刚画好、还没画别的时候先把桥面抄下来。返回要盖回去的几块，没有就是空的。
+// Copy the deck right after the ground is drawn. Returns the pieces to put back, or an empty list.
 export function deckCopies(c,index,z,rows,s,pos) {
   const out=[]
   s.players.forEach((p,i)=>{
@@ -600,7 +610,7 @@ export function deckCopies(c,index,z,rows,s,pos) {
 function drawDeck(c,rows,q) {
   const {m,box:[a,b,w,h]}=q, S=m.a*TILE
   c.save()
-  c.globalAlpha=q.alpha*.76   // 木板缝里还看得见自己，钻过宽栈桥时不会找不着人
+  c.globalAlpha=q.alpha*.76   // stay visible through the planks, so nobody gets lost under a wide pier
   for(let j=b;j<b+h;j++) for(let i=a;i<a+w;i++) if(rows[j]?.[i]==='+' || rows[j]?.[i]==='=') {
     const sx=Math.round(m.a*i*TILE+m.e)-q.x, sy=Math.round(m.d*j*TILE+m.f)-q.y
     c.drawImage(q.im,sx,sy,S,S,i*TILE,j*TILE,TILE,TILE)
@@ -608,7 +618,7 @@ function drawDeck(c,rows,q) {
   c.restore()
 }
 
-// ---- 站着的东西：坐骑、等着的坐骑、漂流物、水花 ----
+// ---- Standing things: mounts, waiting mounts, flotsam, spray ----
 export function addObjects(art,c,objects,ids,index,z,rows,s,me,pos,looks,view,t,decks) {
   s.players.forEach((p,i)=>{
     const M=moors[i]
@@ -668,12 +678,12 @@ function drawFind(art,c,look,x,y,afloat,t) {
     rect(-5,-7,4,4,'#f3e6c4'); rect(0,-8,5,5,'#ffd27a')
   }
   c.restore()
-  // 隔一会儿闪一下，远处也能注意到。
+  // A blink now and then attracts attention from afar.
   const g=(t*.55+x*.013)%1
   if(g<.3) { const q=Math.sin(g/.3*Math.PI); c.save(); c.globalAlpha=q; rect(x+7,y-18-3*q,1,7*q,'#fffbd6'); rect(x+7-3*q,y-18,7*q,1,'#fffbd6'); c.restore() }
 }
 
-// ---- 水里的伙伴 ----
+// ---- Creatures in the water ----
 const shades=new Map()
 function shadeSheet(art,key) {
   let im=shades.get(key)
@@ -686,7 +696,7 @@ function shadeSheet(art,key) {
   shades.set(key,im)
   return im
 }
-const known=new Map()     // 编号 -> 已经看清到几成，慢慢浮上来，不会一下跳出来
+const known=new Map()     // id -> how clearly it is seen, so it surfaces gradually
 export const GLOW={chinchou:'#ffe98a88',lanturn:'#ffe98a88',staryu:'#ff9c9c55',starmie:'#c59cff55',tentacool:'#8fd8ff33'}
 export function reveal(id,d,dt) {
   const want=Math.max(0,Math.min(1,(158-d)/52)), old=known.get(id)??want
@@ -695,7 +705,7 @@ export function reveal(id,d,dt) {
   if(known.size>80) known.delete(known.keys().next().value)
   return now
 }
-// 远看只是水下一团影子，近了才浮上来看清是谁。返回 true 表示已经画好。
+// A shadow under water from afar; it surfaces when you come close. True means it was drawn here.
 export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
   const [id,key,,,face,walk,,,,,,,,size,shiny,,emote]=row
   const k=reveal(id,near,dt), name=ids[key]+(walk?'Walk':'Idle'), im=shadeSheet(art,name)
@@ -707,7 +717,7 @@ export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
   if(shine && night) art.glow(u,v-8,24+Math.sin(t*2+id)*3,shine)
   c.save()
   if(k<1) {
-    // 影子压扁一点、随水晃，像在水面底下。
+    // The shadow is flattened and sways with the water.
     c.globalAlpha=.5*(1-k)
     c.translate(u+Math.sin(t*2+id)*1.5,v+5)
     c.scale(1,.72)
@@ -715,7 +725,7 @@ export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
   }
   c.restore()
   if(k>0) {
-    // 浮上来：下面三成泡在水里。
+    // Surfaced: the lower 30 % stays under water.
     const depth=(1-k)*bounds.height*.8*up, line=v+2, base=v+5+bob+depth, src=shiny?null:art.imgs[name]
     const draw=alpha=>{ c.globalAlpha*=alpha; if(src) c.drawImage(src,f*w,r*h,w,h,Math.round(u-bounds.mid*up),Math.round(base-bounds.bottom*up),Math.round(w*up),Math.round(h*up)); else art.sprite(ids[key],u,base,face,walk?'Walk':'Idle',up,t+id*.42,true) }
     c.save(); c.globalAlpha=k; c.beginPath(); c.rect(u-60,line,120,40); c.clip(); draw(.35); c.restore()
@@ -726,7 +736,7 @@ export function drawSwimmer(art,c,ids,row,u,v,t,near,night,dt) {
   return k
 }
 
-// ---- 伙伴页、按钮 ----
+// ---- Partner page and buttons ----
 export function rideInfo(index,mon) {
   const M=index?.mounts, own=M?.rides[mon.form]
   if(own) return {ready:!!(mon.bond||(mon.walked||0)>=M.need),text:own.text,kind:own.kind}
@@ -735,13 +745,14 @@ export function rideInfo(index,mon) {
 }
 const KIND={water:'水面',land:'陆地'}
 const badge=(kind,ready=true)=>'<i class="rideMark '+kind+(ready?'':' wait')+'" title="可骑乘 · '+KIND[kind]+'"></i>'
-// 图鉴（伙伴册）里的小记号：按形态的名字找，这一条进化线上有能骑的就标在那一格。
+// A small mark in the dex on the form that can be ridden, looked up by form name.
 export function albumMark(index,name) {
   const M=index?.mounts
   const form=M && Object.keys(M.rides).find(k=>index.forms[k]===name)
   return form ? badge(M.rides[form].kind) : ''
 }
-// 手记「坐骑」页：骑过的亮着，写一起跑过多远；没骑过的只有剪影，不说是谁。
+// The journal's mounts page: those you have ridden, with the distance covered; the others only as
+// silhouettes, without a name.
 const STATUS=(q,mon,need)=>q.ready ? '' : '再一起走 '+Math.max(1,need-(mon.walked||0))+' 步，它就肯让你骑了'
 export function ridesKey(index,book,trip) {
   const M=index?.mounts
@@ -768,7 +779,7 @@ export function rideLine(index,mon) {
   return q.ready ? '<p class="rideLine '+q.kind+'">'+tag+q.text+'</span></p>'
     : '<p class="rideLine later">'+tag+'再一起走一段路，它就肯让你骑了</span></p>'
 }
-// 缩略图角上的小记号：只有已经是能骑的形态才有。
+// Thumbnail badge, only for creatures already in a rideable form.
 export const rideBadge=(index,mon)=>index?.mounts?.rides[mon.form] ? badge(index.mounts.rides[mon.form].kind,rideInfo(index,mon).ready) : ''
 export function offers(index,scene) {
   const names=index.forms
@@ -776,15 +787,18 @@ export function offers(index,scene) {
     const name=names[form]||''
     const verb={on:'骑上'+name,off:form==='land'?'下马':'上岸',join:'坐到后面',find:'看看',fish:'在这里钓鱼',pet:'摸摸'+name,wave:'挥挥手'}[what]
     const label=what==='find' ? ({bottle:'捞起瓶子',drift:'翻翻浮木',crate:'打开箱子',chest:'打开箱子',shell:'看看贝壳',nest:'看看草窝'}[form]||verb) : verb
-    // quiet：只在右下角的按钮上写，不在头顶飘字。陆地上随时能上马、下马，一直飘着太吵。
+    // quiet: shown on the button only, not above the head. On land you can always mount or
+    // dismount, and a permanent prompt would be a nuisance.
     return {what,id,form,label,value:id?{ride:what,id}:{ride:what},quiet:what==='fish'||what==='pet'||id==='land'||form==='land',steed:id==='land'||form==='land'||index.mounts?.rides[form]?.kind==='land'}
   })
 }
 
 const ICONS={on:'ride',off:'land',join:'ride',find:'pick',fish:'fish',pet:'heart',wave:'wave'}, STEED_ICONS={on:'steed',join:'steed',off:'down'}
-// 骑乘的动作放进右下角的主键和副键（不加新键）。r 是 actions.decide 的结果，会就地改；返回 [[按钮 id, 动作], …]。
-//   身边有野生伙伴、剧情、人：那些照旧在主键；只有「钓鱼」让位给「骑上」。空着的位置补上骑乘的。
-//   陆地的「骑上」哪里都能用，所以不抢：身边正有别的事、人还在走的时候先不冒出来，免得连按时一脚踩上去。
+// Put riding actions on the primary button and the chip. r is the result of actions.decide and is
+// modified in place; returns [[button id, action], ...]. Creatures, story and people keep the
+// primary button; only fishing gives way to mounting, and riding fills empty places. Mounting on
+// land is possible everywhere, so it holds back while something else is near or you are walking, or
+// repeated presses would put you in the saddle.
 let landAt=0
 export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   const land=o=>o.what==='on' && o.id==='land'
@@ -798,7 +812,8 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
     out.push(['rideMain',left.shift()])
     if(had && !r.chip) r.chip=had
   }
-  // 骑着马的时候，副键留给「下马」：不然身边有两件事就下不来。只有投球不让（骑着也能投，评审 R5-30）。
+  // On horseback the chip is reserved for dismounting, or two things nearby would leave no way
+  // down. Only throwing keeps its place.
   const off=left.findIndex(o=>o.what==='off' && o.form==='land')
   if(off>0 && r.primary!=='ride') left.unshift(...left.splice(off,1))
   if(left.length && (!r.chip || off>=0 && r.primary!=='ride' && r.chip!=='throw' || r.chip==='duel' && !land(left[0]) || left[0].what==='pet' && r.primary==='ride' && r.chip==='interact' || r.primary!=='ride' && r.chip==='interact' && kind==='fish')) {
@@ -808,7 +823,8 @@ export function pickRide(r,list,kind,occupied=false,now=performance.now()) {
   return out
 }
 
-// ---- 声音 ----（每个座位页自己按状态放，规则同 bay.sounds；主机页不出声）
+// ---- Sound ----
+// Each seat page plays its own from the state, like bay.sounds; the host page stays silent.
 const heard=[null,null]
 export function sounds(p,me,beep,now=performance.now()/1000) {
   const r=p.ride, H=heard[me]||(heard[me]={ph:'',hit:0,act:0,pet:0,swim:0,hum:now+6,surge:0,moor:false})
@@ -830,7 +846,7 @@ export function sounds(p,me,beep,now=performance.now()/1000) {
   if(H.hop && now>H.hop) { H.hop=0; beep('mountUp',{}) }
   if((r.hit||0)!==H.hit) { H.hit=r.hit||0; beep('bump',{}); beep('splash',{volume:.6}) }
   if(r.act && r.act[0]!==H.act) { H.act=r.act[0]; if(r.act[1]!=='wave') beep('mountHum',{bright:true,deep:heavy}) }
-  if(r.seat && document.documentElement.hasAttribute('data-couch')) return   // 同屏时水声由前座放一次就够
+  if(r.seat && document.documentElement.hasAttribute('data-couch')) return   // in couch play the front seat's water sounds are enough
   if(r.ph==='ride' && r.v>14 && now>H.swim) {
     const fast=r.v/(heavy?208:122)
     H.swim=now+(heavy?.62:.95)-fast*.22

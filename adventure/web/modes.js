@@ -1,11 +1,13 @@
-// 标题页先选模式：单人冒险、同屏双人、好友联机。这里只有纯函数（test_modes.py 用 node 直接测）。
+// Play modes on the title page: solo, couch, online. Pure functions only, tested by test_modes.py
+// in node.
 export const CODE = /^[A-Z2-9]{8}$/
 export const MODE_NAMES = { solo: '单人', couch: '同屏双人', friends: '好友联机' }
-// 同屏时两个座位「确认」的键，和 couch.js 的 KEYS 一致。
+// The confirm key of each couch seat, matching KEYS in couch.js.
 export const CONFIRM_KEYS = { 1: 'F', 2: 'K' }
 
-// 这份存档怎么玩。同屏双人不靠记录，只看 2P 座位有没有真的进去过（留了钥匙）：从哪个页面打开过都不会改变它。
-// 单人、联机看记录；都没有（旧存档）时为空，表示不知道。read 直接读 localStorage 的原始键名（不带座位前缀）。
+// How a save is played. Couch saves are recognised by 2P's key, proof that 2P really joined,
+// whichever page opened them last; solo and online saves by a stored note. Empty when unknown (old
+// saves). read takes raw localStorage keys, without seat prefix.
 export function saveMode(code, read) {
   const mode = read('wild.mode.' + code)
   if (mode === 'solo') return 'solo'
@@ -13,16 +15,18 @@ export function saveMode(code, read) {
   return mode === 'friends' ? 'friends' : ''
 }
 
-// 换页时带上电视模式、旧画面路径这类开关，别的参数不带。
+// Carry switches such as TV mode and the old render path to the next page, and nothing else.
 export function pageUrl(page, search, extra = {}) {
   const from = new URLSearchParams(search), out = new URLSearchParams()
   for (const key of ['tv', 'core']) if (from.has(key)) out.set(key, from.get(key))
   for (const [key, value] of Object.entries(extra)) out.set(key, value)
-  const query = out.toString() // 不用 out.size：Safari 17 之前没有
+  const query = out.toString() // out.size is missing before Safari 17
   return page + (query ? '?' + query : '')
 }
 
-// 标题页能继续的存档。同屏双人页只列双人能玩的：单人存档的第二个位置是 AI 同伴，联机存档的在好友手里，2P 都进不去。
+// Saves the title page can continue. The couch page lists only saves two can play: the second place
+// of a solo save is an AI, and that of an online save belongs to a friend, so 2P could join
+// neither.
 export function savesFor(couch, read) {
   const last = read('summer.last') || ''
   const fits = code => CODE.test(code) && (!couch || ['couch', ''].includes(saveMode(code, read)))
@@ -37,7 +41,7 @@ export function saveLabel(code, read) {
   return (mode ? mode + ' · ' : '') + code
 }
 
-// 同屏准备页的一句话：告诉这个座位的人现在该做什么、按哪个键。
+// One line in the couch lobby telling this seat what to do now and which key to press.
 export function couchReadyLine(seat, mine, theirs, joined) {
   const other = 3 - seat + 'P'
   const how = n => '键盘 ' + CONFIRM_KEYS[n] + ' 或手柄 A'

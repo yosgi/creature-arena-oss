@@ -1,15 +1,16 @@
-// fx.js —— 野外画面的轻量特效层：昼夜光照、脚步扬尘、落叶、草摆动、精灵弹跳。
-// 纯 canvas 2D，无依赖。风格与 art.js 一致：硬边像素、分档的光圈，不用模糊。
+// Light effects for the field: day and night light, footstep dust, falling leaves, swaying grass,
+// sprite bobbing. Plain canvas 2D without dependencies, hard-edged pixels and stepped glows like
+// art.js.
 //
-// 约定：
-// - 所有坐标都是"世界像素"（与 field.js 的 view / map 相同）。调用时 ctx 已经 translate(-view.x,-view.y)，
-//   也就是和 field.js 里 life.light(...) 同一个位置。
-// - 每帧不分配对象：粒子用定长 TypedArray 池（上限约 300），光照精灵只在第一次用到时预渲染。
-// - 画质 'low' | 'high'。createFx 时按设备自动选；把每帧耗时喂给 fx.frame(ms)，持续超过 20 ms 会自动降到 low。
+// - Coordinates are world pixels and the context is already translated by -view.x, -view.y.
+// - Nothing is allocated per frame: particles live in fixed typed arrays, light sprites are baked
+//   on first use.
+// - Quality is 'low' or 'high', chosen from the device. Feed frame times to fx.frame(ms): above 20
+//   ms for a while it drops to low.
 
 const TAU = Math.PI * 2
 
-// 可复现的随机数（mulberry32），同一个 seed 画出的尘土和落叶一样，方便截图对比。
+// Reproducible random numbers (mulberry32), so equal seeds give equal screenshots.
 function rng(seed) {
   let a = seed >>> 0 || 1
   return () => {
@@ -20,7 +21,7 @@ function rng(seed) {
   }
 }
 
-// 把整数 id 散列成 0..1 的相位，让每只精灵的弹跳节奏错开。
+// Hash an id to a phase in 0..1, so sprites do not bob in step.
 function phaseOf(id) {
   let h = (typeof id === 'number' ? id : String(id).split('').reduce((s, ch) => s * 31 + ch.charCodeAt(0), 7)) | 0
   h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
@@ -28,7 +29,7 @@ function phaseOf(id) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-// 设备默认画质：小屏、少核、省流量或"减少动态效果"时从 low 开始，其余从 high 开始。
+// Default quality: low on small screens, few cores, data saver or reduced motion.
 export function detectQuality(win = typeof window !== 'undefined' ? window : null) {
   if (!win) return 'high'
   const nav = win.navigator || {}
@@ -43,8 +44,8 @@ export function detectQuality(win = typeof window !== 'undefined' ? window : nul
   return 'high'
 }
 
-// 按 life.light 的规则从 map.buildings 生成光源（窗户、灯塔、路灯），世界坐标。
-// 结果可以缓存到换区域为止：建筑不会动。
+// Lights for map.buildings (windows, lighthouse, street lamps) in world coordinates. Cacheable per
+// region, since buildings do not move.
 export function buildingLights(buildings, tile = 24) {
   const out = []
   for (const [i, j, kind] of buildings || []) {
@@ -52,15 +53,15 @@ export function buildingLights(buildings, tile = 24) {
     if (kind === 'light') out.push({ x: u, y: v - 72, r: 54, color: '#fff27d' })
     else if (kind === 'red' || kind === 'blue') {
       out.push({ x: u - 27, y: v - 20, r: 30, color: '#ffbd52' }, { x: u + 27, y: v - 20, r: 30, color: '#ffbd52' })
-      out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // 门口路灯
-    } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // 停摆的钟面在雾里泛白
-    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut') continue // 渔屋的光跟着火走，见 bay.js
+      out.push({ x: u - 54, y: v - 23, r: 40, color: '#ffc768', flicker: true }) // street lamp by the door
+    } else if (kind === 'clocktower') out.push({ x: u, y: v - 78, r: 26, color: '#f2ead8' }) // the stopped clock face glows in the fog
+    else if (kind === 'mill' || kind === 'cave' || kind === 'wreck' || kind === 'elder_tree' || kind === 'bay_hut') continue // hut lights follow the fire, see bay.js
     else out.push({ x: u, y: v - 18, r: 34, color: '#ffb24b' })
   }
   return out
 }
 
-// 时间 → 暮色/夜色强度，与 life.light 保持同一条曲线，换过去画面不会突变。
+// Time of day to twilight and night strength.
 function skyAt(minutes) {
   const hour = (minutes ?? 720) / 60
   const twilight = Math.max(0, 1 - Math.min(Math.abs(hour - 6), Math.abs(hour - 18)) / 2)
@@ -68,7 +69,7 @@ function skyAt(minutes) {
   return { twilight, night }
 }
 
-// 粒子种类
+// particle kinds
 const DUST = 0, LEAF = 1, SPARK = 2
 const LEAF_COLORS = ['#7fb24a', '#a9cf5c', '#e0a43c', '#d8693b']
 const DUST_COLOR = '#efe2bd', SPARK_COLOR = '#fff2a4'
@@ -78,18 +79,19 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
   let level = quality === 'low' || quality === 'high' ? quality : detectQuality()
   let auto = quality == null || quality === 'auto'
 
-  // ---- 粒子池（结构数组，固定容量，不产生垃圾）----
+  // ---- Particle pool: a struct of arrays with fixed capacity, no garbage ----
   const N = Math.max(32, Math.min(600, maxParticles | 0))
   const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N)
   const life = new Float32Array(N), span = new Float32Array(N), size = new Float32Array(N)
   const kind = new Uint8Array(N), tint = new Uint8Array(N)
-  // 每个粒子记下生在哪片区域（tag 设定，之后生的都记这个）：多个镜头看不同区域时，各画各区域的粒子。
+  // The region each particle was born in (set by tag), so cameras on different regions draw only
+  // their own.
   const zone = new Int32Array(N)
-  let alive = 0 // 活着的粒子都在 [0, alive)，死掉的和末尾交换
+  let alive = 0 // live particles fill [0, alive); a dead one swaps with the last
   let mark = 0
 
   function spawn(k, x, y, sx, sy, ttl, sz, c = 0) {
-    // 低画质只用一半容量；满了就覆盖最老的那一格之外的随机一格，避免无限增长。
+    // Low quality uses half the capacity. When full, a random slot is overwritten.
     const cap = level === 'low' ? N >> 1 : N
     let i = alive
     if (alive >= cap) i = (random() * cap) | 0
@@ -104,7 +106,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     life[i] = life[j]; span[i] = span[j]; size[i] = size[j]; kind[i] = kind[j]; tint[i] = tint[j]; zone[i] = zone[j]
   }
 
-  // ---- 光照：低分辨率光照图 + 预渲染光圈 ----
+  // ---- Lighting: a low-resolution light map with baked glows ----
   const sprites = new Map() // key → canvas
   let lightmap = null, lctx = null
   function makeCanvas(w, h) {
@@ -113,7 +115,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     c.width = w; c.height = h
     return c
   }
-  // 分档光圈：5 个同心圆叠出硬边台阶，像素风；只在第一次用到某个 (颜色, 半径档) 时画一次。
+  // Stepped glow of 5 concentric circles, baked once per (colour, radius step).
   function lightSprite(color, r) {
     const key = color + '|' + r
     let s = sprites.get(key)
@@ -136,7 +138,8 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     return s
   }
 
-  // 每帧耗时监控：指数平均超过 20 ms 持续约半秒就降档；低档下持续 5 秒低于 9 ms 再升回来（仅自动模式）。
+  // Frame-time monitor: a moving average above 20 ms for about half a second lowers the quality; 5
+  // s below 9 ms raises it again. Automatic mode only.
   let avg = 0, slow = 0, fast = 0
   function setQuality(q, fromAuto = false) {
     if (q !== 'low' && q !== 'high') return level
@@ -144,7 +147,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
     if (q === level) return level
     level = q
     if (level === 'low' && alive > N >> 1) alive = N >> 1
-    lightmap = null // 换分辨率，下次重建
+    lightmap = null // resolution changed, rebuild next time
     onQuality?.(level)
     return level
   }
@@ -156,9 +159,9 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       if (q === 'auto') { auto = true; return level }
       return setQuality(q)
     },
-    // 把本帧总耗时（ms，含游戏自己的绘制）喂进来；返回当前画质。
+    // Report this frame's total cost in ms, game drawing included; returns the current quality.
     frame(ms) {
-      if (!(ms >= 0) || ms > 250) return level // 切后台回来的长帧不算
+      if (!(ms >= 0) || ms > 250) return level // ignore the long frame after returning from the background
       avg = avg ? avg * 0.9 + ms * 0.1 : ms
       if (!auto) return level
       if (level === 'high') {
@@ -171,11 +174,13 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       return level
     },
 
-    // 昼夜光照。view = {x,y,w,h}（世界坐标），lights = [{x,y,r,color,flicker?}]。
-    // 做法：小光照图先铺夜色，再用 destination-out 把光源处"挖亮"，最后一次性贴回主画布；
-    // 高画质再用 'screen' 叠一层暖色光晕。整帧只有 1 次大图绘制 + 每个光源 1~2 次小图绘制，没有逐像素循环。
+    // Day and night light. view = { x, y, w, h }, lights = [{ x, y, r, color, flicker? }], world
+    // coordinates. Fill a small light map with night, punch out the lights with destination-out and
+    // stretch it over the canvas once; high quality adds warm glows with 'screen'. One large draw
+    // plus one or two small ones per light, no per-pixel loop.
     lighting(ctx, view, { minutes = 720, rain = 0, indoor = false, lights = [], t = performance.now() / 1000, sky = null } = {}) {
-      // sky：指定天色 {twilight, night}，不按钟点算（赤岩谷的旧村子里总是傍晚）。
+      // sky forces { twilight, night } regardless of the hour (Red Rock Valley's old village is
+      // always at dusk).
       const { twilight, night } = sky || skyAt(minutes)
       const gloom = Math.min(1, rain) * 0.35
       const dark = indoor ? night * 0.25 : Math.min(0.8, night * 0.56 + gloom * 0.3)
@@ -187,14 +192,14 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
         ctx.restore()
       }
       if (dark < 0.02) return
-      const scale = level === 'low' ? 4 : 2 // 每个光照图像素 = 几个世界像素
+      const scale = level === 'low' ? 4 : 2 // world pixels per light map pixel
       const lw = Math.ceil(view.w / scale) + 1, lh = Math.ceil(view.h / scale) + 1
       if (!lightmap || lightmap.width < lw || lightmap.height < lh || lightmap.width > lw * 1.5) {
         lightmap = makeCanvas(lw, lh)
         lctx = lightmap.getContext('2d')
         lctx.imageSmoothingEnabled = false
       }
-      // 光照图跟着世界网格对齐，镜头移动时光圈边缘不闪。
+      // Align the light map to the world grid so glows do not shimmer as the camera moves.
       const ox = Math.floor(view.x / scale) * scale, oy = Math.floor(view.y / scale) * scale
       lctx.globalCompositeOperation = 'copy'
       lctx.globalAlpha = 1
@@ -207,9 +212,9 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
         let r = L.r || 32
         if (L.flicker && level === 'high') r += Math.sin(t * 9 + L.x * 0.7) > 0.6 ? -2 : 0
         if (L.x + r < view.x || L.x - r > view.x + view.w || L.y + r < view.y || L.y - r > view.y + view.h) continue
-        const rr = Math.max(2, Math.round(r / scale / 2) * 2) // 半径按 2 个光照像素分档，缓存命中率高
+        const rr = Math.max(2, Math.round(r / scale / 2) * 2) // radius steps of 2 light pixels keep the cache hit rate high
         const s = lightSprite('#ffffff', rr)
-        lctx.globalAlpha = L.strength ?? 0.88 // 不完全挖空，光圈中心保留一点夜色，不会像白天
+        lctx.globalAlpha = L.strength ?? 0.88 // leave a little night in the centre so it never looks like daytime
         lctx.drawImage(s, Math.round((L.x - ox) / scale) - rr - 1, Math.round((L.y - oy) / scale) - rr - 1)
         visible.push(L, rr)
       }
@@ -217,7 +222,8 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       ctx.imageSmoothingEnabled = false
       ctx.globalAlpha = dark
       ctx.drawImage(lightmap, 0, 0, lw, lh, ox, oy, lw * scale, lh * scale)
-      // 暖色光晕（screen 混合：只提亮不过曝，冷色地面上也保持暖调）。低画质省掉这一层。
+      // Warm glow: 'screen' brightens without clipping and stays warm on cold ground. Skipped in
+      // low quality.
       if (level === 'high') {
         ctx.globalCompositeOperation = 'screen'
         ctx.globalAlpha = Math.min(0.4, dark * 0.55)
@@ -232,7 +238,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       ctx.restore()
     },
 
-    // 脚步扬尘：在 (x,y) 脚下冒几团小土。
+    // Footstep dust at (x, y).
     dust(x, y, { dir = 0, strength = 1 } = {}) {
       const n = level === 'low' ? 2 : 4
       for (let k = 0; k < n; k++) {
@@ -241,18 +247,18 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       }
     },
 
-    // 落叶：摇树、穿过草丛时调用一次，爆出 n 片叶子。
+    // A burst of n leaves, for shaken trees and tall grass.
     leaves(x, y, n = 6) {
       n = level === 'low' ? Math.min(3, n) : n
       for (let k = 0; k < n; k++)
         spawn(LEAF, x + (random() - 0.5) * 24, y - random() * 20, (random() - 0.5) * 18, 4 + random() * 10, 1.2 + random() * 0.8, 2, (random() * LEAF_COLORS.length) | 0)
     },
-    // 环境落叶：每帧调用，rate = 每秒片数（只在高画质下生效）。
+    // Ambient leaves, called every frame; rate per second, high quality only.
     ambientLeaves(view, dt, rate = 1.5) {
       if (level !== 'high' || random() > rate * Math.min(0.05, dt || 0)) return
       spawn(LEAF, view.x + random() * view.w, view.y - 4, 6 + random() * 8, 10 + random() * 8, 4 + random() * 2, 2, (random() * LEAF_COLORS.length) | 0)
     },
-    // 小火星/光点（投球命中、收服成功等）。
+    // Sparks for hits and catches.
     sparks(x, y, n = 8) {
       n = level === 'low' ? n >> 1 : n
       for (let k = 0; k < n; k++) {
@@ -261,39 +267,39 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       }
     },
 
-    // 草摆动：返回某个世界位置的草尖水平偏移（整数像素）。风从左往右推，相位按位置错开。
+    // Grass sway: horizontal offset of the tip at a world position in whole pixels. The wind moves
+    // left to right.
     sway(t, x, y, strength = 1) {
       if (level === 'low') return 0
       return Math.round((Math.sin(t * 1.7 + x * 0.045 + y * 0.02) + Math.sin(t * 0.6 + x * 0.013) * 0.5) * strength)
     },
-    // 画一小撮会摆动的草（3 根 1px 草叶），用于近景草丛。
+    // A tuft of three 1 px blades for nearby grass.
     grass(ctx, x, y, t, color = '#3f7a3c', strength = 1.5) {
       const off = api.sway(t, x, y, strength)
       ctx.fillStyle = color
       const bx0 = Math.round(x), by = Math.round(y)
       for (let k = -1; k <= 1; k++) {
         const bx = bx0 + k * 3, h = 7 - Math.abs(k) * 2
-        ctx.fillRect(bx, by - h + 2, 1, h - 2) // 草茎不动
-        ctx.fillRect(bx + off, by - h, 1, 2) // 草尖随风偏移
+        ctx.fillRect(bx, by - h + 2, 1, h - 2) // the stem stays still
+        ctx.fillRect(bx + off, by - h, 1, 2) // the tip follows the wind
       }
     },
 
-    // 精灵弹跳：walking 时一蹦一跳（落地压扁），站着时轻微呼吸。
-    // 返回 {dx, dy, sx, sy}：dy 为整数像素的抬高（负数向上），sx/sy 为横纵缩放。
-    // 用法：sprite(id, u + b.dx, v + b.dy, face, anim, scale)；需要压扁时 ctx.translate(u,v); ctx.scale(b.sx,b.sy)。
+    // Sprite bobbing: hops with a squash on landing while walking, light breathing while standing.
+    // Returns { dx, dy, sx, sy } with dy in whole pixels (negative is up).
     bob(t, id, walking) {
       const p = phaseOf(id)
       if (walking) {
-        const k = (t * 3.4 + p) % 1 // 每秒约 3.4 跳
+        const k = (t * 3.4 + p) % 1 // about 3.4 hops per second
         const hop = Math.sin(k * Math.PI)
         const land = k < 0.12 ? 1 - k / 0.12 : 0
         return { dx: 0, dy: -Math.round(hop * 2.5), sx: 1 + land * 0.1, sy: 1 - land * 0.1 }
       }
-      const b = Math.sin((t * 1.6 + p) * TAU) // 呼吸
+      const b = Math.sin((t * 1.6 + p) * TAU) // breathing
       return { dx: 0, dy: 0, sx: 1 - b * (level === 'low' ? 0 : 0.025), sy: 1 + b * (level === 'low' ? 0 : 0.035) }
     },
 
-    // 推进粒子：重力、阻力、寿命。dt 单位秒。
+    // Advance particles: gravity, drag, lifetime. dt in seconds.
     update(dt) {
       dt = Math.min(0.05, Math.max(0, dt || 0))
       for (let i = alive - 1; i >= 0; i--) {
@@ -308,10 +314,10 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       }
     },
 
-    // 之后生出的粒子记在区域 z 上（见 draw 的 only）。
+    // Particles born from now on belong to region z (see only in draw).
     tag(z) { mark = z },
-    // 画粒子。camera = {x,y,w,h}（世界坐标），视口外的粒子跳过。按种类分批，减少状态切换。
-    // only：只画记在这片区域上的粒子（多镜头）；不给就全画。
+    // Draw particles, skipping those outside camera and batching by kind to save state changes.
+    // only limits them to one region when there are several cameras.
     draw(ctx, camera, only) {
       if (!alive) return
       const x0 = camera ? camera.x - 8 : -1e9, y0 = camera ? camera.y - 8 : -1e9
@@ -326,14 +332,14 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
           if (x < x0 || x > x1 || y < y0 || y > y1) continue
           const f = life[i] / span[i]
           if (k === DUST) {
-            // 土团先长大后变淡；透明度分 4 档，保持像素块的干净边缘。
+            // Dust grows, then fades in four alpha steps that keep pixel edges clean.
             ctx.globalAlpha = Math.ceil((1 - f) * 4) / 5
             const s = Math.round(size[i] + f * 3)
             ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s)
           } else if (k === LEAF) {
             ctx.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1
             ctx.fillStyle = LEAF_COLORS[tint[i]]
-            // 叶子翻转：宽 2 高 1 和宽 1 高 2 交替
+            // Leaves flip between 2x1 and 1x2.
             if (((life[i] * 6 + i) | 0) & 1) ctx.fillRect(Math.round(x), Math.round(y), 2, 1)
             else ctx.fillRect(Math.round(x), Math.round(y), 1, 2)
           } else {
@@ -346,7 +352,7 @@ export function createFx({ seed = 1, quality = null, maxParticles = 300, onQuali
       ctx.restore()
     },
 
-    // 调试/验证用
+    // for debugging and checks
     stats() {
       return { particles: alive, capacity: level === 'low' ? N >> 1 : N, quality: level, auto, frameAvgMs: +avg.toFixed(2), lightSprites: sprites.size }
     },

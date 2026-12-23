@@ -4,13 +4,14 @@ import { createTalk, partnerMove, sharedStage } from './talk.js'
 import { createTownBox, samePlay } from './town_shared.js'
 import { createWarmup } from './warmup.js'
 
-// 电视模式：?tv=1 强制开启，?tv=0 强制关闭；否则在「接了手柄 + 窗口 ≥ 1600px + 粗指针或无指针」时自动开启。
-// 同屏 iframe 跟随父页面（iframe 只有半屏宽，不能自己按宽度判断）。电脑接电视时浏览器常报精细指针，那种情况用 ?tv=1。
+// TV mode: ?tv=1 forces it on, ?tv=0 off. Otherwise it turns on with a controller connected, a
+// window of at least 1600 px and a coarse or missing pointer. Seat iframes follow this page, being
+// only half as wide. A computer on a TV often reports a fine pointer; use ?tv=1 there.
 ;(function tvMode() {
   const q = new URLSearchParams(location.search), root = document.documentElement
   const parentTv = () => { try { return window.parent !== window && parent.document.documentElement.classList.contains('tv') } catch { return false } }
   const padOn = () => [...gamepads()].some(g => g && g.connected)
-  // 设置里记住的「开 / 关」，两个座位共用这一个（同一块屏幕）。?tv= 仍然优先。
+  // The on/off choice remembered in settings, shared by both seats. ?tv= still wins.
   const pref = () => { try { return localStorage.getItem('couch.prologue.tv') } catch { return null } }
   const want = () => q.get('tv') === '1' || parentTv() ||
     (q.get('tv') !== '0' && window.parent === window && (pref() === 'on' || (pref() !== 'off' && innerWidth >= 1600 &&
@@ -21,13 +22,16 @@ import { createWarmup } from './warmup.js'
   for (const e of ['gamepadconnected', 'gamepaddisconnected', 'resize', 'storage']) addEventListener(e, apply)
   if (window.parent !== window) setInterval(apply, 2000)
 })()
-// 同屏双人：两个同源 iframe 各占一个座位。这里读手柄和键盘，每帧把输入和镜头交给两边。
-// 两人在同一片野外时画面合成一张，离远了沿两人连线的中垂线自动分屏；进屋、换区域或对战时左右各半。
+// Couch play: two same-origin iframes, one per seat. This page reads controllers and keyboard and
+// hands input and cameras to both every frame. In the same outdoor region the views merge,
+// splitting along the perpendicular bisector between the players when they part; interiors,
+// different regions and battles use left and right halves.
 const frames = [document.getElementById('p1'), document.getElementById('p2')]
 const api = i => {
   try { return frames[i].contentWindow?.couchApi || null } catch { return null }
 }
-// 主机画面（默认）：本页一块画布画两人的野外（core.js），两个 iframe 只当界面壳。?core=0 走原来的两层 iframe 各画各的。
+// Host rendering (default): one canvas here draws the field for both players (core.js) and the
+// iframes are only interface. With ?core=0 each iframe draws its own field.
 const coreMode = new URLSearchParams(location.search).get('core') !== '0'
 let hostCore = null
 if (coreMode) {
@@ -35,16 +39,18 @@ if (coreMode) {
   canvas.id = 'world'
   canvas.setAttribute('aria-hidden', 'true')
   document.body.prepend(canvas)
-  // 主机画面载入失败就退回各页自己画（座位页看不到 couchHost.core、也收不到镜头）。
+  // If the host renderer fails to load, the seats draw for themselves: they see no couchHost.core
+  // and receive no camera.
   import('./core.js').then(m => {
     hostCore = m
     window.couchHost.core = m.events
-    // 素材一直载不完（没失败也没好）就别让座位页一直透明等着：15 秒还没好就退回各页自己画。
+    // Assets that neither load nor fail must not leave the seats transparent forever: fall back
+    // after 15 s.
     setTimeout(() => { if (hostCore === m && !m.isReady()) dropCore('host init timed out') }, 15000)
     return m.init()
   }).catch(e => dropCore(e))
 }
-// 退回原来的两层 iframe（各页自己画）：载入失败、初始化超时、或连续出错时。
+// Fall back to seats drawing for themselves: load failure, init timeout, or repeated errors.
 function dropCore(why) {
   console.error('couch host renderer off:', why)
   if (!hostCore) return
@@ -54,10 +60,11 @@ function dropCore(why) {
 }
 let coreFails = 0
 
-// 主机模式的声音（?core=0 时为 null）：本页一个 AudioContext 放两个座位的音效和 1P 的配乐，座位页不再各建一个。
-// 配乐规则仍在 1P 座位页的 music() 里算（含 2P 战斗曲交给 1P），算好的「放什么」交来这里放；2P 不碰配乐。
-// 音效按座位：声像 1P 偏左、2P 偏右，音量用座位自己的设置，限流分开记；2P 的音效不压低配乐（以前 2P 那份没有配乐可压）。
-// 退回座位页自己画野外（dropCore）只关画面，声音和战场仍归本页，中途不换手，不会出现两份配乐。
+// Sound in host mode (null with ?core=0): one AudioContext here plays both seats' effects and 1P's
+// music. The rules for what to play stay in 1P's page (sound.js), including 2P's battle track; 2P
+// never touches music. Effects are panned per seat, use that seat's volume and throttle separately;
+// 2P's do not duck the music. dropCore only gives up rendering: sound and arenas stay here, so
+// music can never play twice.
 const sound = coreMode ? (() => {
   const audio = createAudio({ stereo: false, prefix: 'couch.host.audio.', maxSfx: 24 })
   audio.setEnabled(false)
@@ -70,7 +77,7 @@ const sound = coreMode ? (() => {
     api(1)?.mixAudio?.()
     return ok
   })
-  // 第一次在本页（或战场里）点一下、按个键就解锁；座位页里的手势由座位页转来（unlock）。
+  // The first press here or in an arena unlocks sound; seats forward their own gestures via unlock.
   const gesture = () => { if (audio.isEnabled() && audio.stats().state !== 'running') unlock() }
   for (const type of ['pointerdown', 'keydown']) addEventListener(type, gesture, { capture: true })
   return {
@@ -90,11 +97,14 @@ const sound = coreMode ? (() => {
   }
 })() : null
 
-// 主机模式的战场（?core=0 时为 null）：每个座位一个外壳 arena-seat.html?couch=N（一直留着），战场 iframe 开在外壳里，
-// 外壳的 prologueEngine 指回那个座位页的 engine。战场页按 parent 的网址认座位（声像、保留画面），所以战场构建不用改。
-// 平时外壳按座位页里的占位（.engine.slot，同以前战场的 CSS）摆，盖在座位页上面；座位页盖在战场上的界面（倒计时、提示、弹窗）
-// 由主机挖洞露出来，也照样点得到。共享合屏时出画面那个座位的战场直接摆在中间（#sharedSlot），不再每 32 ms 拷一帧。
-// 编译仍排 queueArena 一个一个来，预热、复用、出错重开、35 秒超时都还在座位页的 engine 里。
+// Arenas in host mode (null with ?core=0): each seat has a permanent shell,
+// arena-seat.html?couch=N, holding the arena iframe, whose prologueEngine points back to that
+// seat's engine. The arena page identifies its seat from the parent URL, so the arena build needs
+// no changes. A shell follows the placeholder (.engine.slot) in its seat page and covers that page;
+// interface that belongs on top (countdown, toasts, dialogs) shows through holes and stays
+// clickable. In a shared battle the rendering seat's arena moves to #sharedSlot. Compilation still
+// queues through queueArena; warm-up, reuse, recovery and the 35 s timeout stay in the seat's
+// engine.
 const arenaShells = coreMode ? [1, 2].map(seat => {
   const el = document.createElement('iframe')
   el.className = 'arena'
@@ -104,7 +114,8 @@ const arenaShells = coreMode ? [1, 2].map(seat => {
   el.src = './arena-seat.html?couch=' + seat
   document.body.appendChild(el)
   ready.then(() => {
-    // 战场载好后在下两帧报「已上场」（parent.requestAnimationFrame）：外壳停在屏幕外时可能不跑帧，借本页的。
+    // A loaded arena reports itself mounted two frames later through parent.requestAnimationFrame.
+    // A shell parked off-screen may get no frames, so lend it this page's.
     el.contentWindow.requestAnimationFrame = cb => requestAnimationFrame(cb)
     el.contentWindow.cancelAnimationFrame = id => cancelAnimationFrame(id)
   })
@@ -121,7 +132,7 @@ const arenas = arenaShells && {
     f.className = 'engine'
     f.allow = 'autoplay'
     f.src = src
-    // 在战场里点牌也算第一次手势（解锁声音）。
+    // Clicking a card inside the arena also counts as the first gesture that unlocks sound.
     f.addEventListener('load', () => { try { f.contentWindow.addEventListener('pointerdown', () => sound?.gesture(), true) } catch {} })
     s.el.contentDocument.body.appendChild(f)
     return f
@@ -135,7 +146,8 @@ const arenas = arenaShells && {
 }
 const sharedSlot = document.getElementById('sharedSlot')
 const r1 = v => Math.round(v * 10) / 10
-// evenodd 下重叠的洞会互相抵消（断线卡片盖着倒计时、提示时按钮会被战场盖住），先切成互不重叠的矩形；切过的不留圆角。
+// Overlapping holes cancel out under evenodd (a disconnect card over the countdown would be covered
+// by the arena), so cut them into disjoint rectangles; cut ones lose their rounded corners.
 function splitHoles(holes) {
   const out = []
   for (const hole of holes) {
@@ -150,9 +162,11 @@ function splitHoles(holes) {
   }
   return out
 }
-// 战场画布 1280 高里场地那一段（和 style.css 的 data-battle 一致）：上面是名牌条，下面是牌。
+// The field part of the 1280-high arena canvas, matching data-battle in the CSS: name plates above,
+// cards below.
 const FIELD_TOP = 90, FIELD_END = 968, FIELD_H = FIELD_END - FIELD_TOP
-// 战场上给座位页的界面挖洞：整块减去每个圆角矩形（evenodd），坐标相对外壳。crop：放大的战场只露场地那一段。
+// Clip path with holes for the seat's interface: the full box minus each rounded rectangle
+// (evenodd), relative to the shell. crop keeps only the field part of an enlarged arena.
 function holesPath([l, t], w, h, holes, crop) {
   if (!holes.length && !crop) return 'none'
   const top = crop ? h * FIELD_TOP / 1280 : 0, end = crop ? h * FIELD_END / 1280 : h
@@ -169,7 +183,8 @@ function holesPath([l, t], w, h, holes, crop) {
   }
   return "path(evenodd,'" + d + "')"
 }
-// 每帧摆两个座位的战场外壳。shared：共享合屏正在显示（出画面的座位 rendererSeat 摆中间，只露场地那一段，牌在两边座位页）。
+// Places both arena shells every frame. shared: the shared battle is showing, so rendererSeat's
+// arena sits in the middle, cropped to the field, with the cards in the seat pages.
 function placeArenas(shared) {
   arenaShells.forEach((s, i) => {
     let st = null
@@ -200,20 +215,21 @@ function placeArenas(shared) {
   })
 }
 
-// 一块键盘两个人：1P 左手 WASD、右手 F G R T；2P 右手方向键、左手 K L I O，两人的手不交叉。
+// Two people on one keyboard: 1P uses WASD and F G R T, 2P the arrows and K L I O, so hands never
+// cross.
 const KEYS = [
   { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', a: ['KeyF', 'Space'], b: 'KeyG', x: 'KeyR', y: 'KeyT',
     lb: 'KeyQ', rb: 'KeyE', lt: 'KeyZ', rt: 'KeyC', back: 'Digit1', start: 'Tab' },
   { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', a: 'KeyK', b: 'KeyL', x: 'KeyI', y: 'KeyO',
     lb: 'KeyU', rb: 'KeyP', lt: 'KeyJ', rt: 'KeyM', back: 'Digit0', start: ['Enter', 'NumpadEnter'] },
 ]
-// taps 记住这一帧内按下又松开的键，短按也不会漏。
+// taps keeps keys pressed and released within one frame, so short presses are not lost.
 const held = new Set(), taps = new Set()
 function bound(code) {
   return KEYS.some(map => Object.values(map).some(v => v === code || (Array.isArray(v) && v.includes(code))))
 }
 function keyEvent(e, down) {
-  // 松键一律处理：按着 Cmd/Ctrl 时松开的键也要清掉，否则人物会一直走。
+  // Always process key-up, even with Cmd/Ctrl held, or the character would keep walking.
   if (!down) held.delete(e.code)
   if (e.metaKey || e.ctrlKey || e.altKey || !bound(e.code)) return
   e.preventDefault()
@@ -222,7 +238,8 @@ function keyEvent(e, down) {
     if (!e.repeat) taps.add(e.code)
   }
 }
-// 焦点只是在本页的两个 iframe 之间移动时不算离开；整页真正失焦才清掉按住的键。
+// Focus moving between this page's iframes is not a blur; only release keys when the page loses
+// focus.
 function release() {
   setTimeout(() => {
     if (document.hasFocus()) return
@@ -243,10 +260,11 @@ window.couchHost = {
     api(0)?.setSound(on)
     api(1)?.setSound(on)
   },
-  // seat：排队的座位。那一页编译到一半刷新了，它的 start 永远不会结束：那页重新载入或 40 秒（比座位页 35 秒的超时长）就放行下一个，
-  // 免得之后两人的战场都卡在「正在载入战场」（评审 N2，原来就有）。
-  // 40 秒从轮到它时算起；还没轮到那页就换掉了，就不再替旧页开战场（会留下没人管的战场）。
-  // 比对文档而不是只听 load：页面第一次载入慢时，排队之后也会来一次 load，那不算换页。
+  // seat is the queued seat. If its page reloads mid-compile, start never settles, so a reload or
+  // 40 s (longer than the seat's own 35 s timeout) lets the next one through; otherwise both arenas
+  // would hang. The 40 s run from its turn, and a page replaced before its turn is skipped, since
+  // its arena would have no owner. Compare documents rather than listen for load: a slow first load
+  // also fires load after queueing and is not a replacement.
   queueArena(start, seat) {
     const el = seat ? frames[seat - 1] : null, page = el?.contentDocument
     const reloaded = () => !!el && el.contentDocument !== page
@@ -268,12 +286,14 @@ window.couchHost = {
   sound,
   arenas,
   covered: () => warm.covered,
-  // 两个座位是不是在同一个房间里、各玩各的角色（同伴是 AI、掉线或在另一台设备上时不是）。
+  // Whether both seats are in one room with different characters. False with an AI partner, a
+  // dropped connection, or the partner on another device.
   paired() {
     const [one, two] = [0, 1].map(i => guard(() => api(i)?.info()))
     return !!(one?.joined && two?.joined && one.code === two.code && one.me !== two.me)
   },
-  // 两个座位的过场拼成一幅时对齐用：这一步（key）第一次有座位来问时记下时刻，返回到现在过了多少毫秒。
+  // Aligns an intro shared by both seats: remembers when a seat first asked for this step and
+  // returns the ms since.
   introClock(key) {
     if (!introSteps.has(key)) {
       if (introSteps.size > 30) introSteps.clear()
@@ -281,7 +301,8 @@ window.couchHost = {
     }
     return performance.now() - introSteps.get(key)
   },
-  // 战斗过场的开场底图：主机画布上这个座位那一半此刻的画面（对战时一律左右分屏）。主机没在画时为 null。
+  // Opening shot for the battle intro: this seat's half of the host canvas right now (battles
+  // always split left and right). Null when the host is not drawing.
   snapshot(seat) {
     const src = document.getElementById('world')
     if (!hostCore || !src || src.hidden || !src.width) return null
@@ -310,9 +331,11 @@ function input(i, raw, now) {
   return p
 }
 
-// 手柄按 gamepad.index 固定绑定座位：先按键的手柄先占 1P，拔掉后只空出自己的座位，不会串到另一人。
+// Controllers bind to a seat by gamepad.index: the first one used takes 1P, and unplugging frees
+// only its own seat.
 const seats = [null, null], keyboardAt = [-Infinity, -Infinity]
-// onPad：这个座位此刻听手柄还是键盘；seen：两样东西上一帧各按着什么。
+// onPad: whether this seat currently listens to its controller or the keyboard. seen: what each
+// held last frame.
 const IDLE = { x: 0, y: 0, held: {} }
 const onPad = [false, false], seen = [{ keys: IDLE, pad: IDLE }, { keys: IDLE, pad: IDLE }]
 function bindPads(now) {
@@ -322,13 +345,13 @@ function bindPads(now) {
   for (const g of all) {
     if (!g || !g.connected || seats.includes(g.index)) continue
     const woke = g.buttons.some(b => b.pressed) || g.axes.some(v => Math.abs(v) > 0.5)
-    // 优先占一个最近 10 秒没人用键盘的空座位，不把正在用键盘的人挤掉。
+    // Prefer a free seat whose keyboard has been idle for 10 s, so nobody typing is pushed out.
     const open = [0, 1].filter(s => seats[s] == null)
     const free = open.find(s => now - keyboardAt[s] > 10000) ?? open[0]
     if (woke && free != null) {
       seats[free] = g.index
       const pad = readPad(g)
-      controls[free] = inputState(pad.held) // 唤醒手柄的那一下不算操作
+      controls[free] = inputState(pad.held) // the press that wakes a controller is not an action
       seen[free] = { keys: seen[free].keys, pad }
       onPad[free] = true
     }
@@ -392,7 +415,8 @@ function sharedLayout(a, b, one, two, now) {
         pendingSource = source
         sharedWaitAt = now
       }
-      // 主机自己摆战场时不再每 32 ms 拷一帧，换了画面来源才拷一次，看是不是全黑（画不出来就分屏）。
+      // With arenas placed by the host, copy only when the source changes, to check for an
+      // all-black picture (then split).
       if (source !== checkedSource || (!arenaShells && now - sharedDrawAt >= 32)) {
         // Only the battlefield band is shown; the names and cards around it are HTML panels.
         sharedContext.drawImage(source, 0, source.height * FIELD_TOP / 1280, source.width, source.height * FIELD_H / 1280, 0, 0, 720, FIELD_H)
@@ -418,11 +442,12 @@ function sharedLayout(a, b, one, two, now) {
   return active
 }
 
-// 两人在看同一段对话：合成一个（talk.js）。谁翻页另一边都跟上；谁选了，按 partnerMove 决定另一边要不要跟着。
+// Both players in the same conversation: merge it (talk.js). Turning a page moves both; after a
+// choice, partnerMove decides whether the other follows.
 const talkBox = createTalk(i => api(0)?.talkPress(i))
 function shareTalk(a, b, one, two) {
   if (!a || !b) {
-    // 另一边的页面没了（刷新、没载进来）：把这边自己的框放出来，别一直藏着。
+    // The other page is gone (reloaded, not loaded): show this side's own box again.
     (a || b)?.talkTogether(null)
     return talkBox.hide()
   }
@@ -439,7 +464,8 @@ function shareTalk(a, b, one, two) {
   talkBox.show(a.talk(), b.talk())
 }
 
-// 两人在玩枫桥镇的同一局小活动：合成正中一个大面板（town_shared.js）。各玩各的、一边走开了就各回各的那半边。
+// Both players in the same Maple Bridge minigame: one large panel in the middle (town_shared.js).
+// Separate games, or one walking off, go back to their own halves.
 const townBox = createTownBox((seat, k) => api(seat - 1)?.townPress(k))
 function shareTown(a, b, one, two) {
   const pair = a && b && one?.joined && two?.joined && one.code === two.code && one.me !== two.me
@@ -451,17 +477,18 @@ function shareTown(a, b, one, two) {
 }
 
 let joinAt = 0, joinWait = 3000
-// 合屏时每人的 HUD 和弹窗放在自己此刻在屏幕上的那一侧：分割线沿两人连线的中垂线转，
-// 1P 走到 2P 右边后，1P 的弹窗也该跟到右半边，不能留在原先的左半边。
-// 刚合屏时按当下左右分；之后左右差超过两格（48 世界像素）才换边，免得两人上下站着时来回跳；
-// 任何一边开着菜单、对话或剧情时不换，免得正在操作的界面突然跳走。
+// In a merged view each player's HUD and dialogs stay on the side where they currently are,
+// following the dividing line. Sides are decided on merging, then swap only past 48 world pixels,
+// so players standing one above the other do not flip back and forth, and never while either has a
+// menu, dialogue or story open.
 const SWAP_AT = 48
 let swapped = false, wasMerged = false
 function halves(merged, one, two, f1) {
   const a = f1?.pos?.[one?.me], b = f1?.pos?.[two?.me]
   if (merged && a && b) {
     const dx = b[0] - a[0]
-    // 刚合屏：开着菜单的留在原来那半边（分屏时 1P 左、2P 右），不跳走（评审 R5-28）。
+    // Just merged with a menu open: stay on the split-view side (1P left, 2P right) so nothing
+    // jumps.
     if (!wasMerged) swapped = !one.menu && !two.menu && dx < 0
     else if (!one.menu && !two.menu && (swapped ? dx > SWAP_AT : dx < -SWAP_AT)) swapped = !swapped
   }
@@ -485,11 +512,12 @@ function guard(fn) {
     return null
   }
 }
-// 刚按下一个键，或刚把方向推过半（摇杆轻微漂移不算）。
+// A fresh key press, or a direction just pushed past half; ignores stick drift.
 const pushed = raw => Math.abs(raw.x) > 0.5 || Math.abs(raw.y) > 0.5
 const fresh = (raw, old) => (pushed(raw) && !pushed(old)) || Object.keys(raw.held).some(k => raw.held[k] && !old.held[k])
-// 预热的是 1P 的战场，但两边的战场排同一条队（queueArena）：哪边开打都要马上放行，否则另一边会一直等在后面。
-// 每次现取 1P 那页的开关，那页刷新过也不会拿着旧的。
+// The warm-up loads 1P's arena, but both arenas share queueArena: a battle on either side must
+// release it at once or the other waits forever. Looked up every time, since 1P's page may have
+// reloaded.
 const engine1 = () => api(0)?.warmEngine
 const warm = createWarmup({
   open: () => engine1()?.open(),
@@ -502,8 +530,9 @@ const warm = createWarmup({
 let heldUnder = []
 function step(now) {
   const pads = bindPads(now)
-  // 手柄和键盘都能操作自己的座位，谁刚按下就听谁的：碰过一下手柄，不能让这个座位的键盘从此没反应；
-  // 键盘有个键没收到松开（macOS 按着 Cmd 时会丢），也不能让手柄没反应。
+  // Controller and keyboard can both drive a seat, and the last one pressed wins: touching the
+  // controller must not disable the keyboard, and a key whose release was lost (macOS with Cmd
+  // held) must not block the controller.
   const raws = [0, 1].map(i => {
     const keys = readKeys(KEYS[i]), stick = pads[i] ? readPad(pads[i]) : null
     const typing = !!(keys.x || keys.y || Object.values(keys.held).some(Boolean))
@@ -512,8 +541,8 @@ function step(now) {
     if (!stick) onPad[i] = false
     else if (fresh(stick, old.pad)) onPad[i] = true
     else if (fresh(keys, old.keys)) onPad[i] = false
-    else if (!typing && (pushed(stick) || now - keyboardAt[i] > 10000)) onPad[i] = true // 键盘松开了、摇杆还推着：接着走
-    // 换过去的那一刻，本来就按着的键不算新按下。
+    else if (!typing && (pushed(stick) || now - keyboardAt[i] > 10000)) onPad[i] = true // keyboard released while the stick is still held: keep walking
+    // Keys already held at the moment of switching are not new presses.
     if (before !== onPad[i]) {
       controls[i].last = (onPad[i] ? old.pad : old.keys).held
       controls[i].dir = ''
@@ -522,9 +551,11 @@ function step(now) {
     return onPad[i] ? stick : keys
   })
   taps.clear()
-  // 加载画面盖着时按键不给座位；没盖着时记下「刚动过」，免得正走着路时启动战场。
+  // While the loading cover is up, keys do not reach the seats; otherwise note the activity, so an
+  // arena does not start while someone is walking.
   if (warm.covered) {
-    // 盖着时就按住的键，画面收起后不算新按下，免得误点「准备」或选中伙伴。
+    // Keys held under the cover are not new presses once it lifts, or they would hit "ready" or a
+    // partner.
     raws.forEach((r, i) => { heldUnder[i] = r.held })
     raws.fill(IDLE)
   } else {
@@ -547,7 +578,8 @@ function step(now) {
   if (b) guard(() => b.input(p2, onPad[1]))
   guard(() => shareTalk(a, b, one, two))
   guard(() => shareTown(a, b, one, two))
-  // 1P 真正进了房间，2P 才跟进；加入失败（单人存档、座位被占）就逐次拉长间隔，最多 60 秒试一次。
+  // 2P follows once 1P is really in a room. Failed joins (solo save, seat taken) back off up to 60
+  // s.
   if (one?.joined && two && !two.online && now > joinAt) {
     joinAt = now + joinWait
     joinWait = Math.min(60000, joinWait * 2)
@@ -555,14 +587,16 @@ function step(now) {
   }
   if (two?.joined) joinWait = 3000
   if (one && !one.online) {
-    // 1P 回到标题：2P 跟着离开（或收起「进不来」的提示），下次 1P 进房间时马上跟进，不接着上次拉长的间隔等。
+    // 1P is back at the title: 2P leaves too, or drops its "cannot join" note, and the back-off
+    // resets.
     if (two?.online || two?.refused) b.leave()
     joinAt = 0
     joinWait = 3000
   }
   const f1 = one?.field, f2 = two?.field
-  // 主机画面：合不合屏看两个座位的状态（主机自己的区域和位置），不看各层的 field 信息。
-  // 主机模块还没载到或载入失败（hostCore 为空）时整帧走原来的两层 iframe，照样能合屏（评审 N3）。
+  // Host rendering: merging depends on both seats' states, not on each layer's field info. Until
+  // the host module has loaded, or after it failed, whole frames take the two-iframe path, which
+  // can merge too.
   const useCore = !!(coreMode && hostCore)
   const ss = useCore ? [a && guard(() => a.seatState()), b && guard(() => b.seatState())] : null
   const merged = useCore ? !!hostCore.mergeable(ss[0], ss[1]) : !!(f1 && f2 && f1.pos && f2.pos && !one.fight && !two.fight && f1.region === f2.region && f1.region >= 0 &&
@@ -573,7 +607,8 @@ function step(now) {
   if (arenaShells) placeArenas(shared)
   if (one?.joined && two?.joined && [one.kind, two.kind].every(kind => ['lobby', 'pick', 'field'].includes(kind)) &&
       !one.hasRenderer && !two.hasRenderer) {
-    // 第一次盖着加载画面预热；开始过却两边都没有战场，说明出错重开或 1P 那页刷新过，照旧直接载。
+    // The first warm-up runs under the loading cover. Started before yet no arena left means
+    // recovery or a reload of 1P's page: load directly.
     if (warm.started) a.prewarmBattle()
     else warm.begin()
   }
@@ -586,7 +621,7 @@ function step(now) {
     return
   }
   const prompts = merged ? { [one.me]: f1.act || '', [two.me]: f2.act || '' } : null
-  // 动作目标的轮廓也一样：两层都画两个人的（上层只画自己那一半，接缝另一边的轮廓不能丢）。
+  // Outlines too: both layers draw both players' targets, so none is lost across the seam.
   const focus = merged ? { [one.me]: f1.focus || null, [two.me]: f2.focus || null } : null
   const talks = merged ? [f1.talk, f2.talk] : null
   const side = halves(merged, one, two, f1)
@@ -599,10 +634,12 @@ function step(now) {
     b.half(side[1])
   })
 }
-// 主机画面的一帧：主机画哪几个座位、各自的镜头，画完把镜头交回座位页（点地图、小地图、提示位置用）。
-// 合屏时两人整屏各一个镜头，1P 不裁，2P 只画自己那一半（接缝两边一致）；分屏时各画在自己 iframe 的位置上。
-// 在对战、大厅、选伙伴、没连上的座位不画，由座位页自己显示；两边房间不同（或座位号相同）时主机只画 1P。
-// 主机还在载入素材、或这片区域还没进好时也算主机在画（座位页透明、不自己画），免得座位页先建一遍地形。
+// One host frame: decide which seats to draw and their cameras, then hand the cameras back (for map
+// taps, minimap and prompts). Merged: two full-size cameras, 1P unclipped, 2P only its half. Split:
+// each at its iframe's position. Seats in battle, lobby, partner choice or offline show themselves;
+// with different rooms, or the same seat number, the host only draws 1P. While assets or the region
+// are loading the host still counts as drawing, so the seat does not build terrain it will not
+// need.
 function coreFrame(apis, ss, merged, shared, tags) {
   const draw = [0, 1].map(i => (!shared && ss[i]?.world ? ss[i] : null))
   if (draw[0] && draw[1] && (draw[0].code !== draw[1].code || draw[0].me === draw[1].me)) draw[1] = null
@@ -617,21 +654,23 @@ function coreFrame(apis, ss, merged, shared, tags) {
     const r = frames[i].getBoundingClientRect()
     return { ss: s, rect: [r.left, r.top, r.width, r.height], cam }
   })
-  // 对战中、打完的结算画面（wildResult 等）都留着区域，回到野外不用重进、不闪一帧空白和淡入；回大厅、选伙伴、断线才放掉（评审 N2）。
+  // Keep the region during battles and result screens, so returning does not re-enter with a blank
+  // frame and a fade. Lobby, partner choice and disconnects release it.
   const keep = ss.filter((s, i) => s && !seats[i] && !['lobby', 'pick'].includes(s.state.scene.kind)).map(s => s.me)
   let views = null
   try {
     views = hostCore.render(seats, keep)
     coreFails = 0
   } catch (e) {
-    // 偶尔一帧出错照常退给座位页自己画；连着 30 帧（约半秒）都出错就整个关掉主机画面，不再每帧刷错误。
+    // A single failed frame falls back to the seats; 30 in a row (about half a second) turn the
+    // host renderer off instead of logging every frame.
     if (++coreFails === 1) console.error(e)
     if (coreFails >= 30) dropCore(e)
     views = [null, null]
   }
   apis.forEach((x, i) => x && guard(() => {
     x.view(views[i])
-    // 主机不画的座位自己画，镜头照分屏时那样只给标签。
+    // Seats the host does not draw render themselves, with only labels as in the split view.
     x.camera(views[i] ? null : { tags })
   }))
 }

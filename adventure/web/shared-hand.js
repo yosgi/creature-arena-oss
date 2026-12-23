@@ -1,8 +1,9 @@
 import { battleKey as keyName } from './pad.js'
-// Both local seats use the same authoritative card IDs and legal targets.
-// The renderer draws only the battlefield; hands, rosters and foes are HTML beside it.
-// 键位和战场里的手柄界面（scripts/ui/pad_battle_hud.gd）同一条规则：跟着牌的种类走，不随手牌位置变。
-// A 换人、B 护盾，其他牌从左到右用 X、Y，放不下时左右键换一组；没有换人或护盾时 A / B 空着。
+// Both local seats use the same authoritative card ids and legal targets. The renderer draws only
+// the battlefield; hands, rosters and foes are HTML beside it. Keys follow the same rule as the
+// arena's own controller interface (scripts/ui/pad_battle_hud.gd): they belong to the kind of card,
+// not its position. A swaps, B shields, the others take X and Y from left to right, with left /
+// right for the next group. Without a swap or shield card, A or B is unused.
 const fixed = {swap: 'a', shield: 'b'}
 const free = ['x', 'y']
 export function faceKeys(cards, page = 0) {
@@ -27,13 +28,15 @@ const reasonText = {
   partner_cooldown: '伙伴冷却', signature_cooldown: '绝招蓄力中',
   unit_busy: '伙伴正在行动', owner_not_active: '伙伴未上场',
 }
-// 战场画布是竖的 720×1280，场地只占中间一段（y 90～968），上面是名牌条、下面是牌。屏幕不够竖时只露场地、放到最大，
-// 牌和双方的情况改用网页上的面板：'side' 牌在右边、对手在左边；'stack' 给同屏时的半边：牌竖排在旁边、伙伴在底下一条。
-// 竖着拿的手机、共享合屏（couch.js 摆）返回 ''，照旧。
+// The arena canvas is a portrait 720x1280 with the field at y 90-968, name plates above and cards
+// below. On screens that are not tall enough only the field is shown, as large as possible, and
+// cards and rosters become HTML panels. 'side' has cards right and foes left; 'stack', for half a
+// screen in couch play, stacks the cards beside the field with partners in a strip below. Portrait
+// phones and the shared battle (placed by couch.js) return ''.
 export function battleShape(w, h) {
   return w >= h * 1.2 ? 'side' : w >= h * .72 ? 'stack' : ''
 }
-// 每一方此刻在场上的那只：对手在前，自己不算（自己的在手牌上面）。
+// Whoever is on the field for each side, opponents first, without yourself (shown above the hand).
 export function battleSides(frame) {
   const { units = {}, teams = {}, active = {}, side_teams: camps = {} } = frame.state || {}
   const mine = frame.side, camp = side => camps[side] ?? side
@@ -44,7 +47,8 @@ export function battleSides(frame) {
       mon: { form: unit.form, hp: unit.hp, maxHp: unit.max_hp } }
   }).filter(Boolean).sort((a, b) => a.ally - b.ally)
 }
-// 剩下的时间：一场最多 480 秒（data/battle_config.json 的 match_time_limit，test_shared_hand.py 核对）。
+// Time left: a match lasts at most 480 s (match_time_limit in data/battle_config.json, checked by
+// test_shared_hand.py).
 export const MATCH_SECONDS = 480
 export function clock(state) {
   const left = Math.max(0, Math.ceil(MATCH_SECONDS - (state?.elapsed || 0)))
@@ -64,7 +68,8 @@ export class SharedHand {
     this.root = document.createElement('section')
     this.root.id = 'sharedControls'
     this.root.hidden = true
-    // 按着牌的时候不重画：能量、血量一秒变好几次，按下和松开之间换掉按钮，浏览器就不算点击（评审 R5-23）。
+    // Do not redraw while a card is pressed. Energy and health change several times a second, and
+    // replacing the button between press and release loses the click.
     this.held = false
     this.root.onpointerdown = e => {
       if (e.button) return
@@ -72,10 +77,10 @@ export class SharedHand {
       const end = () => {
         removeEventListener('pointerup', end, true)
         removeEventListener('pointercancel', end, true)
-        // 弹出右键菜单、窗口失去焦点时可能等不到松开（评审 R5-31）。
+        // A context menu or a lost focus may swallow the release.
         removeEventListener('contextmenu', end, true)
         removeEventListener('blur', end)
-        // 点击紧跟在松开之后，等它处理完再补上错过的重画。
+        // The click follows the release; catch up on the skipped redraw after it.
         setTimeout(() => {
           this.held = false
           if (this.data) this.render()
@@ -86,7 +91,8 @@ export class SharedHand {
       addEventListener('contextmenu', end, true)
       addEventListener('blur', end)
     }
-    // 单人放大战场时左边的一栏：对手、队友此刻场上的伙伴和剩下的时间（合屏、半边屏幕时样式里收起）。
+    // Left column in enlarged solo battles: active opponents, allies and time left. CSS hides it in
+    // merged and half-screen views.
     this.info = document.createElement('section')
     this.info.id = 'battleInfo'
     this.infoKey = ''
@@ -113,7 +119,8 @@ export class SharedHand {
     }
     this.data = frame.controls
     this.playable = playable
-    // 牌变少、那一组没了就真的退回来，之后再摸到牌不会自己跳过去。
+    // When cards run out and this group is gone, really go back, so that drawing cards later does
+    // not jump ahead.
     this.page = faceKeys(this.cards, this.page).page
     if (!this.cards.some(card => card.id === this.selection)) this.selection = null
     if (this.root.parentNode !== parent) {

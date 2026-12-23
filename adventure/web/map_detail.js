@@ -1,8 +1,9 @@
-// 野外的细节：map_detail.py 摆的东西怎么画、怎么动。样子在 map_props.js（每种烤成一张小图，只画一次），这里管：
-//   ground()  地上的花纹，烤进地形块里，之后每帧不花钱；
-//   things()  立着的东西和它们的小动作（风车叶、秋千、火苗、一碰就散的落叶堆），以及住在那儿的伙伴；
-//   sit()     坐下的人画在哪儿、什么姿势（位置由服务端 map_play.py 给）。
-// 反应只看时间和人的位置：几个镜头同一帧各画一遍，结果一样；状态按时间推进，同一时刻再算一次不会多走一步。
+// Field details placed by map_detail.py: how they are drawn and move. Shapes are in map_props.js,
+// each baked once. This module has ground(), patterns baked into terrain chunks at no cost per
+// frame; things(), standing objects with small motions and the creatures living there; and sit(),
+// where and how a seated person is drawn (positions come from map_play.py). Reactions depend only
+// on time and positions, so all cameras in a frame agree, and asking twice for the same instant
+// does not advance anything twice.
 import { propSprite, shades, TULIP, CHIMES } from './map_props.js'
 import { drawEmote, EMOTES } from './emotes.js'
 
@@ -11,7 +12,7 @@ const TAU = Math.PI * 2, hash = (n, k = 1) => { const s = Math.sin(n * 127.1 + k
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), near = (list, u, v) => { let d = 1e9; for (const [a, b] of list) d = Math.min(d, Math.hypot(a - u, b - v)); return d }
 const css = (hex, v) => { const [r, g, b] = shades(hex)[v]; return `rgb(${r},${g},${b})` }
 
-// ---- 小图缓存 ----
+// ---- Sprite cache ----
 const pics = new Map()
 let spent = 0, stamp = -1, baker = null
 const asked = new Set()
@@ -23,7 +24,8 @@ function keep(key, p) {
   pics.set(key, out)
   return out
 }
-// 大树要画几十毫秒，交给地形的后台线程做（world.js 的 bakery），做好以前先不画；没有后台线程就一帧做一点。
+// Large trees take tens of ms, so the terrain worker bakes them (see world.js) and they appear when
+// done. Without a worker, a little is baked per frame.
 export const baked = (key, p) => { asked.delete(key); keep(key, p) }
 export function forget() { baker = null; asked.clear() }
 function pic(kind, v = 0) {
@@ -35,7 +37,7 @@ function pic(kind, v = 0) {
   spent += performance.now() - t0
   return out
 }
-// 刚进这片区域：把它要用的小图都先排上，走过去时已经在了。
+// On entering a region, queue all its sprites, so that they are ready when you get there.
 export function prepare(look, worker) {
   baker = worker
   if (!baker) return
@@ -51,12 +53,12 @@ export function prepare(look, worker) {
 }
 const put = (c, p, u, v) => p && c.drawImage(p.canvas, Math.round(u - p.ax), Math.round(v - p.ay))
 
-// 这片地图夜里亮着的灯，交给 fx.lighting。
+// Lamps lit at night in this region, for fx.lighting.
 const LAMPS = { beacon: [0, -42, 74, '#ffd98a'], lantern: [0, -26, 48, '#ffd08a'], campfire: [0, -8, 88, '#ffae5c'], treehouse: [12, -98, 60, '#ffe39a'], pavilion: [48, -34, 74, '#ffd9a0'],
   bigcrystal: [12, -34, 70, '#b9b4ff'], crystal: [0, -14, 34, '#b9b4ff'], chime: [0, -16, 24, '#e2c8ff'], stall: [24, -36, 46, '#ffdf9a'], mushroom: [0, -14, 22, '#ffd6b8'], picnic: [13, -20, 40, '#ffd9a0'] }
 export const lights = look => (look.things || []).flatMap(([kind, x, y]) => { const q = LAMPS[kind]; return q ? [{ x: U(x) + q[0], y: V(y) + q[1], r: q[2], color: q[3] }] : [] })
 
-// ---- 地上的花纹 ----
+// ---- Ground patterns ----
 const FLOWERS = ['#fffdfa', '#ffe27a', '#f59ab5', '#b79cf0']
 const GROUND = {
   ripples(r, x, y, q) { for (let k = 0; k < 3; k++) for (let i = 0; i < 24; i += 2) { const w = (q.x * 24 + i), b = k * 8 + 4 + Math.round(2.4 * Math.sin(w * .11 + (q.y * 3 + k) * 1.3) + Math.sin(w * .043)); if (Math.sin(w * .06 + (q.y * 3 + k) * 2.2) > -.35) { r(x + i, y + b, 2, 1, '#d3ac68'); r(x + i, y + b + 1, 2, 1, '#fbe7b4') } } },
@@ -82,7 +84,7 @@ const GROUND = {
   petals(r, x, y, q) { if (q.n(1) < .6 * q.k) for (let k = 0; k < 3; k++) r(x + q.n(k + 3) * 21, y + q.n(k + 9) * 21, 3, 2, ['#79b04c', '#c9a94c', '#8dc05a'][k]) },
   straw(r, x, y, q) { if (q.n(1) < .75 * q.k) for (let k = 0; k < 6; k++) { const a = x + q.n(k + 3) * 19, b = y + q.n(k + 13) * 21; r(a, b, 4, 1, k % 2 ? '#e8c45c' : '#c79a3e'); if (k % 3 === 0) r(a + 1, b + 1, 1, 3, '#d6ad4a') } },
   windfall(r, x, y, q) { if (q.n(1) < .3) { const a = x + 5 + q.n(2) * 12, b = y + 8 + q.n(3) * 10; r(a - 2, b, 5, 4, '#a93430'); r(a - 1, b - 1, 4, 4, '#dc4b40'); r(a - 1, b - 1, 1, 1, '#ffb9a8'); r(a + 1, b - 3, 1, 2, '#5d7a3a') } if (q.n(4) < .5) for (let k = 0; k < 2; k++) r(x + q.n(k + 5) * 20, y + q.n(k + 8) * 20, 3, 2, '#7fae49') },
-  // 翻过的地：一垄一垄，靠边的地方垄头长短不齐。
+  // Tilled soil in rows with uneven ends.
   furrows(r, x, y, q) {
     for (let k = 0; k < 12; k++) {
       const row = (q.y - q.y0) * 12 + k, last = (q.y1 - q.y0 + 1) * 12 - 1, end = Math.min(row, last - row)
@@ -102,33 +104,34 @@ const GROUND = {
   },
   glowmoss(r, x, y, q) { if (q.n(1) < .5 * q.k) { const m = 3 + q.n(2) * 5; for (let k = 0; k < m; k++) { const a = x + 3 + q.n(k + 3) * 16, b = y + 4 + q.n(k + 13) * 15; r(a - 1, b, 5, 2, '#3f8f8a'); r(a, b - 1, 3, 2, '#6fd8c0'); if (k % 3 === 0) r(a + 1, b - 1, 1, 1, '#e4fff2') } } },
   sunpatch(r, x, y, q) { const cx = (q.x0 + q.x1 + 1) * 12, cy = (q.y0 + q.y1 + 1) * 12; for (let j = 0; j < 24; j += 2) for (let i = 0; i < 24; i += 2) { const e = Math.hypot((q.x * 24 + i - cx) / 74, (q.y * 24 + j - cy) / 58) + (hash(q.x * 24 + i, q.y * 24 + j) - .5) * .22; if (e < 1) r(x + i, y + j, 2, 2, css('#86b868', e < .5 ? 4 : e < .8 ? 3 : 2)) } if (q.n(1) < .7 * q.k) GROUND.daisies(r, x, y, { ...q, k: 3 }) },
-  poolrim(r, x, y) {},   // 见 rims()：石头要压在水上面，不能烤进地里
+  poolrim(r, x, y) {},   // see rims(): the stones lie above the water and cannot be baked into the ground
   rails(r, x, y) { for (let k = 0; k < 3; k++) { r(x + 1 + k * 8, y + 3, 4, 19, '#5a4038'); r(x + 1 + k * 8, y + 3, 1, 19, '#8a6450') } for (const b of [7, 17]) { r(x, y + b, 24, 1, '#c8ccd6'); r(x, y + b + 1, 24, 1, '#7a7f8c'); r(x, y + b + 2, 24, 1, '#3a3644') } },
 }
 const OVER_ROAD = new Set(['planks', 'rails'])
-// 地形块烤好以后往上添一格（world.js 的 finishChunk 每格调用一次）。
+// Added on top of a baked terrain chunk, called once per tile.
 export function ground(art, look, rows, i, j, x, y, noise) {
   const kind = rows[j][i]
-  if (!look.decals || !'.,=#'.includes(kind)) return   // # 是摆着东西的格子，底下的地还是地
+  if (!look.decals || !'.,=#'.includes(kind)) return   // # is a tile with an object on it; the ground below is still ground
   for (const [name, x0, y0, x1, y1, v] of look.decals) {
     if (i < x0 || i > x1 || j < y0 || j > y1 || kind === '=' && !OVER_ROAD.has(name)) continue
-    // k：越靠近这一片的边上越稀，看不出方框。
+    // k thins the pattern towards the edges so no rectangle shows.
     const k = 1 - clamp(Math.hypot((i - (x0 + x1) / 2) / Math.max(1, (x1 - x0 + 1) / 2), (j - (y0 + y1) / 2) / Math.max(1, (y1 - y0 + 1) / 2)) - .35, 0, .9)
     GROUND[name]?.(art.rect, x, y, { x: i, y: j, x0, y0, x1, y1, v, k, rows, n: n => noise(n * 7 + 301 + name.length * 13) })
   }
 }
 
-// ---- 会动的部分 ----
-// 每件东西自己的小状态，按「区域:编号」存；at(o,t) 返回离上次过了多久，同一时刻第二次问得到 0。
+// ---- Moving parts ----
+// State per object, keyed "region:id". at(o, t) returns the time since the last call, 0 when asked
+// again for the same instant.
 const states = new Map()
 function state(region, n) { const k = region + ':' + n; if (!states.has(k)) states.set(k, { t: -1 }); return states.get(k) }
 const tick = (o, t) => { const d = o.t < 0 ? 0 : clamp(t - o.t, 0, .1); o.t = t; return d }
 const ease = (o, k, to, dt, speed = 6) => (o[k] = (o[k] ?? to) + (to - (o[k] ?? to)) * Math.min(1, dt * speed))
-// 飞起来的叶子、花瓣：只记出发时的样子，位置按时间算。
+// Flying leaves and petals store only their start; positions follow from time.
 let bits = []
 function fling(u, v, n, colors, t, power = 1) { for (let i = 0; i < n && bits.length < 160; i++) { const a = hash(i, t) * TAU, s = (14 + hash(i, t + 1) * 30) * power; bits.push({ u, v, a: Math.cos(a) * s, b: Math.sin(a) * s * .45, h: 34 + hash(i, t + 2) * 40 * power, c: colors[i % colors.length], t, life: 1 + hash(i, t + 3) * .7 }) } }
 const LEAFS = ['#c9532a', '#e39a35', '#a8382a', '#e6b94a']
-// 高的东西把人挡在后面时变淡。
+// Tall things fade while someone is behind them.
 const TALL = { oak: [96, 150], bigmaple: [100, 190], treehouse: [66, 180], arch: [84, 130], palm: [30, 74], hut: [30, 56], lookout: [18, 80], hammock: [60, 60], stall: [44, 58], haystack: [34, 44], windpine: [44, 66], beacon: [14, 60], bigcrystal: [36, 76], umbrella: [26, 52], barrels: [26, 40], boat: [44, 26], nets: [44, 40] }
 
 function flame(art, u, v, t) {
@@ -138,7 +141,7 @@ function flame(art, u, v, t) {
 const swingAngle = (t, busy, phase) => Math.sin(t * 2.1 + phase) * (busy ? .34 : .05)
 const SWINGS = [[-34, -68], [58, -72]]
 
-// 立着的东西的额外动作：(环境, 横坐标, 落地纵坐标, 状态, 变体)。
+// Extra motion of standing objects: (environment, x, ground y, state, variant).
 const LIVE = {
   windsock({ art, t }, u, v) { for (let i = 0; i < 6; i++) { const y = v - 78 + i * 1.6 + Math.sin(t * 3.4 - i * .7) * (1 + i * .55), h = 11 - i * 1.2; art.rect(u + 2 + i * 6, y, 6, h, i % 2 ? '#fbf0dc' : '#ee7a34'); art.rect(u + 2 + i * 6, y + h - 2, 6, 2, i % 2 ? '#d6c4a4' : '#b9501f') } },
   oak({ art, c, t, rest }, u, v) {
@@ -155,14 +158,14 @@ const LIVE = {
   stall({ art, c, t, row, people }, u, v) { if ((row('orch_stall')?.ago ?? 9) < 2.6) { const [a, b] = people.reduce((p, q) => Math.hypot(q[0] - u - 24, q[1] - v) < Math.hypot(p[0] - u - 24, p[1] - v) ? q : p); drawEmote(c, EMOTES.heart, a, b, t, 42) } for (let i = 0; i < 2; i++) { const a = t * 1.3 + i * 3; art.rect(u + 24 + Math.cos(a) * 26, v - 38 + Math.sin(a * 2) * 5, 2, 2, '#fff3b0') } },
   bigcrystal({ art, t, dark }, u, v, o, k) { art.glow(u + 12, v - 34, 46 + Math.sin(t * 1.4 + k) * 5, k ? '#8fd4ff3a' : '#b2a8ff3a'); const s = (t * .45 + k * .5) % 1; if (s < .16) { const x = u + 16 + k * 3, y = v - 58, r = Math.sin(s / .16 * Math.PI) * 6; art.rect(x - r, y, r * 2 + 1, 1, '#ffffff'); art.rect(x, y - r, 1, r * 2 + 1, '#ffffff') } },
   crystal({ art, t }, u, v, o, k) { art.glow(u, v - 13, 20 + Math.sin(t * 1.8 + u) * 3, ['#b99af53a', '#8fd4ff3a', '#f0a6dc3a'][k % 3]) },
-  // 敲一下，从第几根开始，一根接一根亮过去。
+  // One strike lights up the bars in turn from the one that was hit.
   chime({ art, t, row }, u, v, o, k) {
     const ago = row('cave_chime')?.ago ?? 99, first = (row('cave_chime')?.n || 0) % 5, late = ago - ((k - first + 5) % 5) * .22, on = late > 0 && late < 1.6 ? 1 - late / 1.6 : 0
     art.glow(u, v - 16, 13 + on * 26, CHIMES[k % 5] + (on ? 'aa' : '33'))
     if (on) { art.oval(u, v, 8 + (1 - on) * 40, 3 + (1 - on) * 14, CHIMES[k % 5] + Math.round(on * 60).toString(16).padStart(2, '0')); art.rect(u - 1, v - 30 - k * 3 - (1 - on) * 16, 3, 3, '#ffffff') }
   },
   minecart({ art, t }, u, v) { art.glow(u + 14, v - 34, 14 + Math.sin(t * 2) * 2, '#8fd4ff55') },
-  // 每隔一会儿喷一次水：先冒泡，再冲上来，落下来的水花散开。
+  // A blowhole: bubbles, then a spout, then falling spray.
   blowhole({ art, t }, u, v) {
     const k = t % 9
     if (k < 1.4) for (let i = 0; i < 4; i++) art.oval(u + (hash(i, Math.floor(t * 6)) - .5) * 9, v - 9 - hash(i, 3) * 3, 1.6, 1.3, '#dff6ff')
@@ -172,7 +175,7 @@ const LIVE = {
   treehouse({ art, t, dark }, u, v) { if (dark > .1) art.glow(u + 12, v - 98, 30 + Math.sin(t * 3), '#ffdf8a55') },
   feeder({ art, t, row }, u, v) { const ago = row('ever_feed')?.ago ?? 99; if (ago < 25) for (let i = 0; i < 10; i++) { const p = Math.min(1, ago * 1.6 + hash(i, 1) * .3), dx = (hash(i, 2) - .5) * 64 * p; art.rect(u + dx, v + 3 + hash(i, 4) * 9 - Math.sin(p * Math.PI) * 30, 2, 1, '#f0d27a') } },
 }
-// 从侧面看时盖在坐着的人前面的那一层：[小图, 比本体晚多少]。
+// The layer in front of a seated person: [sprite, how much later than the object].
 const FRONT = { tub: ['tubfront', 18], treehouse: ['treerail', 2.5] }
 const FLAT = new Set(['picnic', 'pavilion'])
 
@@ -193,7 +196,7 @@ export function things(E) {
     if (!p || u + p.w < x || u - p.ax > x + w || v - p.ay > y + h || v + p.h - p.ay < y) return
     const tall = TALL[kind]
     objects.push([FLAT.has(kind) ? -3 : v, () => {
-      // 有人被挡在后面就变淡；水平范围按这件东西的中线算。
+      // Fade when someone is behind; the horizontal range is around the object's centre line.
       const mid = u - p.ax + p.w / 2, hide = tall && people.some(([a, b]) => Math.abs(a - mid) < tall[0] && b < v && v - b < tall[1])
       if (hide) c.globalAlpha = .45
       const lift = kind === 'castle' || kind === 'cairn' ? Math.max(0, 1 - (E.row(kind === 'castle' ? 'sand_castle' : 'rock_cairn')?.ago ?? 9) * 4) : 0
@@ -210,7 +213,7 @@ export function things(E) {
   for (const [n, q] of (CRITTERS[E.id] || []).entries()) q.draw({ ...E, o: state(region, 'c' + n) })
   if (bits.length) objects.push([1e6, () => { for (const b of bits) { const k = (t - b.t) / b.life; art.rect(b.u + b.a * k, b.v + b.b * k - Math.sin(Math.min(1, k * 1.1) * Math.PI) * b.h * .6 - 2, 3, 2, b.c) } }])
 }
-// 水洼边上一圈圆石头，压在岸线上，拐角的地方放大一点的，看不出方格。每个水洼只画一次，存成一张图。
+// Round stones along the edge of a pool, larger at corners to hide the grid. Baked once per pool.
 const STONES = [['#55504a', '#8e877b', '#c6bead'], ['#38335a', '#6a6290', '#b1a9d6'], ['#94683c', '#cba063', '#f8e2b0']]
 function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {
   const wet = (i, j) => rows[j]?.[i] === '~', solid = (i, j) => !'.,=+'.includes(rows[j]?.[i] ?? 'R'), done = new Set(), list = []
@@ -218,7 +221,7 @@ function rimOf(rows, [, x0, y0, x1, y1, v = 0]) {
     if (!wet(i, j) || done.has(i + ',' + j)) continue
     const pool = [[i, j]]
     done.add(i + ',' + j)
-    let open = false   // 连到外面的是海，不是水洼
+    let open = false   // connected to the outside: sea, not a pool
     for (const [a, b] of pool) for (const [m, n] of [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]]) if (wet(m, n) && !done.has(m + ',' + n)) { if (m < x0 || m > x1 || n < y0 || n > y1) open = true; else { done.add(m + ',' + n); pool.push([m, n]) } }
     if (open) continue
     for (const [a, b] of pool) {
@@ -251,30 +254,30 @@ function rims({ look, region, rows, view: { x, y, w, h }, objects, c }) {
     objects.push([-2.5, () => c.drawImage(p.canvas, p.u, p.v)])
   })
 }
-// 茶亭的顶：有人走进去就变淡，看得见里面。
+// The tea pavilion's roof fades when someone is inside.
 function roof({ people, c, objects, t }, u, v, o) {
   const p = pic('pavilionroof'), inside = people.some(([a, b]) => a > u - 26 && a < u + 122 && b > v - 112 && b < v + 6)
   const a = ease(o, 'a', inside ? .22 : 1, tick(o, t))
   objects.push([v + 6, () => { c.globalAlpha = a; put(c, p, u, v); c.globalAlpha = 1 }])
 }
-// 倒木：里面垫在脚下，外壳盖在人上面；走进去外壳变淡。
+// The fallen log: its inside lies under your feet, its shell above you, fading once you enter.
 function bigLog({ people, c, objects, t }, u, v, o) {
   const inner = pic('biglogin'), shell = pic('biglog'), inside = people.some(([a, b]) => a > u - 20 && a < u + 188 && b > v - 74 && b < v - 14), behind = people.some(([a, b]) => a > u - 20 && a < u + 188 && b <= v - 74 && b > v - 120)
   const a = ease(o, 'a', inside ? .16 : behind ? .6 : 1, tick(o, t))
   objects.push([-3, () => a < .99 && put(c, inner, u, v)], [v, () => { c.globalAlpha = a; put(c, shell, u, v); c.globalAlpha = 1 }])
 }
-// 落叶堆：踩上去哗地散开，走远以后风又把叶子吹拢。
+// A leaf pile bursts when stepped on; the wind gathers it again once you are gone.
 function leafPile(E, u, v, k, n) {
   const { people, objects, c, t, region } = E, o = state(region, n), d = near(people, u, v - 4)
   if (o.burst && t - o.burst > 16 && d > 90) o.burst = 0
   if (!o.burst && d < 15) { o.burst = t; fling(u, v, 26, LEAFS, t) }
   const p = pic('leafpile', o.burst ? 3 + k : k), shy = SENTRET.includes((u - 12) / T + ',' + (v - 21) / T) && o.burst ? t - o.burst : 0
   objects.push([o.burst ? -2 : v, () => put(c, p, u, v)])
-  // 有两堆里藏着一只尾立：叶子一散，它站起来看你。
+  // Two piles hide a Sentret, which stands up and looks at you.
   if (shy > .25) objects.push([v + 1, () => { const s = Math.min(1, (shy - .25) * 5); c.save(); c.translate(u, v); c.scale(1, s); E.wild('sentret', 0, 0, 0, 'Idle', .72, t); c.restore(); if (shy < 3) drawEmote(c, EMOTES.alert, u, v, t, 26); else if (d < 60) drawEmote(c, EMOTES.heart, u, v, t, 26) }])
 }
 const SENTRET = ['20,20', '41,32']
-// 纸风车：一直慢慢转，有人从旁边走过就转得飞快。
+// Pinwheels turn slowly and spin fast when someone passes.
 function pinwheel({ people, objects, c, t }, u, v, k, o) {
   const dt = tick(o, t), d = near(people, u, v), gust = 1.6 + Math.sin(t * .5 + u * .01) * 1.1
   ease(o, 'speed', d < 34 ? 17 : gust, dt, d < 34 ? 7 : .8)
@@ -282,7 +285,7 @@ function pinwheel({ people, objects, c, t }, u, v, k, o) {
   const p = pic('pinwheel', (k % 4) * 4 + (Math.floor(o.turn / (Math.PI / 8)) % 4))
   objects.push([v, () => put(c, p, u, v)])
 }
-// 白沙滩上的脚印：一左一右，过一会儿被风抹平。
+// Footprints on the white sand, left and right, smoothed by the wind after a while.
 let steps = []
 function prints({ id, people, t, art, objects, rows }) {
   if (id !== 'white_sand') return
@@ -304,10 +307,12 @@ function ball({ ball: [u, v, roll], art, objects, c }) {
   }])
 }
 
-// ---- 住在这儿的伙伴 ----
-// 只是风景：不能对战，也不挡路。离人近了会有反应，夜里大多睡觉。坐标是格子。
+// ---- Resident creatures ----
+// Scenery only: no battles, no collision. They react when you come close and mostly sleep at night.
+// Tiles.
 const FACE = (dx, dy) => (Math.round(Math.atan2(-dx, dy) * 4 / Math.PI) + 8) % 8
-// 沿一条折线来回走，到头歇一会儿。返回位置、朝向和是不是在走。
+// Walk a polyline back and forth with a rest at each end. Returns position, facing and whether it
+// walks.
 function stroll(path, t, speed, rest = 3) {
   const legs = [], pts = [...path, ...path.slice(1, -1).reverse(), path[0]]
   let total = 0
@@ -318,7 +323,8 @@ function stroll(path, t, speed, rest = 3) {
 }
 const px = path => path.map(([x, y]) => [U(x), V(y) - 4])
 const inView = ({ view: { x, y, w, h } }, u, v, m = 40) => u > x - m && u < x + w + m && v > y - m && v < y + h + m + 20
-// 一家子排成一列散步；有人走近，领头的停下来看你，冒一颗心。夜里挤在一起睡。
+// A family out for a walk in a row; the first one stops, looks at you and shows a heart. At night
+// they huddle.
 const family = (form, path, scales, { speed = 16, gap = 17, nap = true, night = false } = {}) => ({ forms: [form], draw(E) {
   const { t, dark, objects, people, o, c } = E, pts = px(path), dt = tick(o, t)
   if (!inView(E, (pts[0][0] + pts.at(-1)[0]) / 2, (pts[0][1] + pts.at(-1)[1]) / 2, 260)) return
@@ -327,7 +333,7 @@ const family = (form, path, scales, { speed = 16, gap = 17, nap = true, night = 
   o.clock = (o.clock || 0) + (stop ? 0 : dt)
   scales.forEach((s, n) => { const q = stroll(pts, o.clock - n * gap / speed, speed), look = stop && people.reduce((a, b) => Math.hypot(b[0] - q.u, b[1] - q.v) < Math.hypot(a[0] - q.u, a[1] - q.v) ? b : a); objects.push([q.v + n * .01, () => { E.wild(form, q.u, q.v, stop ? FACE(look[0] - q.u, look[1] - q.v) : q.face, q.walk && !stop ? 'Walk' : 'Idle', s, t + n * .4); if (stop && !n) drawEmote(c, EMOTES.heart, q.u, q.v, t, 26) }]) })
 } })
-// 螃蟹：人一靠近就横着钻进沙里，只露两只眼睛；走远了再冒出来。
+// Crabs dig into the sand when you come near, leaving only their eyes, and return later.
 const crab = (x, y, form = 'krabby') => ({ forms: [form], draw(E) {
   const { t, objects, people, o, c, art } = E, u0 = U(x), v = V(y) - 6, dt = tick(o, t)
   if (!inView(E, u0, v)) return
@@ -338,7 +344,8 @@ const crab = (x, y, form = 'krabby') => ({ forms: [form], draw(E) {
     else { const wink = Math.floor(t * 1.3 + x) % 5 === 0; for (const s of [-3, 3]) { art.rect(u + s - 1, v - 5, 2, 4, '#c8553a'); art.rect(u + s - 1, v - 7, 3, wink ? 1 : 3, '#fff7ea'); if (!wink) art.rect(u + s, v - 6, 1, 1, '#2a2028') } }
   }])
 } })
-// 待在一处的：when 白天 day / 夜里 night 才在；bob 在水里漂；act 另画的小动作。
+// Stays in place. when: only during day or night; bob: floating in water; act: extra motion to
+// draw.
 const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, emote, act, dy = 0 } = {}) => ({ forms: [form], draw(E) {
   const { t, dark, objects, people, c } = E, u = U(x) + (bob ? Math.sin(t * .5 + x) * bob * 3 : 0), v = V(y) - 4 + dy + Math.sin(t * 1.6 + y) * bob, night = dark > .5
   if (when && (when === 'night') !== night || !inView(E, u, v)) return
@@ -351,7 +358,8 @@ const still = (form, x, y, { face = 0, scale = .72, when, bob = 0, nap = true, e
     act?.(E, u, v, sleep)
   }])
 } })
-// 一群小鸟在地上啄食：人走近就飞起来躲到树上，走远再落回来；撒了鸟食就不怕人。夜里不在。
+// Small birds pecking: they fly into the trees when you come near and return later. After bird food
+// they are not afraid. Absent at night.
 const flock = (form, x, y, n) => ({ forms: [form], draw(E) {
   const { t, dark, objects, people, o, art } = E, u0 = U(x), v0 = V(y), dt = tick(o, t), fed = (E.row('ever_feed')?.ago ?? 99) < 25
   if (!inView(E, u0, v0, 120)) return
@@ -363,7 +371,7 @@ const flock = (form, x, y, n) => ({ forms: [form], draw(E) {
     objects.push([v + (up > .05 ? 400 : 0), () => { if (up > .05) art.oval(u, v, 6 * (1 - up), 2, '#1b2a2c33'); E.wild(form, u, v - lift - Math.sin(k * Math.PI) * 6, up > .05 ? (i % 2 ? 6 : 2) : FACE(u0 - gu, v0 - gv), up > .05 ? 'Walk' : 'Idle', .5, t * (up > .05 ? 2 : 1) + i) }])
   }
 } })
-// 毽子草一家乘着风飘过整片草原，夜里停在大橡树底下。
+// A Hoppip family drifts across the meadow and rests under the large oak at night.
 const drift = (forms, y, speed) => ({ forms: [...new Set(forms)], draw(E) {
   const { t, dark, objects, art } = E
   if (dark > .5) return forms.forEach((f, n) => { const u = U(18) + n * 21, v = V(20) + (n % 2) * 7; if (inView(E, u, v)) objects.push([v, () => E.wild(f, u, v, 0, 'Sleep', .55, t * .5 + n)]) })
@@ -372,7 +380,7 @@ const drift = (forms, y, speed) => ({ forms: [...new Set(forms)], draw(E) {
     if (inView(E, u, v)) objects.push([v, () => { art.oval(u, v, 7, 2, '#1b2a2c33'); E.wild(f, u, v - up, 6, 'Idle', .58, t + n) }])
   })
 } })
-// 走路草：白天只露着头上的叶子，夜里围着蘑菇圈跳舞。
+// Oddish show only their leaves by day and dance around the mushroom ring at night.
 const oddishRing = (x, y) => ({ forms: ['oddish'], draw(E) {
   const { t, dark, objects, people, art, c, o } = E, u0 = (x + .5) * T, v0 = (y + .5) * T, dt = tick(o, t)
   if (!inView(E, u0, v0, 90)) return
@@ -386,32 +394,32 @@ const oddishRing = (x, y) => ({ forms: ['oddish'], draw(E) {
     }])
   }
 } })
-// 小拳石装成石头：走近了才睁眼。
+// A Geodude posing as a rock opens its eyes when you come close.
 const pretend = (x, y) => ({ forms: ['geodude'], draw(E) {
   const { t, objects, people, o, art, c } = E, u = U(x), v = V(y) - 3, dt = tick(o, t)
   if (!inView(E, u, v)) return
   const seen = ease(o, 'seen', near(people, u, v) < 52 ? 1 : 0, dt, 7)
   objects.push([v, () => { if (seen < .5) { art.oval(u, v, 13, 4, '#1b2a2c55'); art.oval(u, v - 7, 12, 9, '#4e4a5c'); art.oval(u - 1, v - 8, 10, 7, '#817b8f'); art.oval(u - 4, v - 11, 4, 2.5, '#aaa4b6') } else { E.wild('geodude', u, v - Math.sin(clamp(seen, 0, 1) * Math.PI) * 14, 0, 'Idle', .72, t); if (seen < .985) drawEmote(c, EMOTES.alert, u, v, t, 28) } }])
 } })
-// 稻草鸦站在稻草人的胳膊上，一点也不怕。
+// A crow on the scarecrow's arm, not scared at all.
 const perch = (form, x, y, dx, dy, scale) => ({ forms: [form], draw(E) {
   const { t, dark, objects, c } = E, u = U(x) + dx, v = V(y) + dy, ago = E.row('orch_crow')?.ago ?? 99, hop = ago < .9 ? Math.abs(Math.sin(ago * 7)) * 10 : 0
   if (inView(E, u, v)) objects.push([V(y) + .5, () => { E.wild(form, u, v - hop, 7, dark > .5 ? 'Sleep' : 'Idle', scale, t); if (ago < 2.5) drawEmote(c, dark > .5 ? EMOTES.sleep : EMOTES.note, u, v, t, 24) }])
 } })
-// 呆呆兽把尾巴泡在海里钓鱼，隔一阵尾巴一沉。
+// Slowpoke fishing with its tail, which dips now and then.
 const tailFisher = (x, y) => still('slowpoke', x, y, { face: 4, scale: .8, emote: EMOTES.question, act({ art, t, c }, u, v, sleep) {
   const k = t % 13, tug = !sleep && k > 11
   art.line(u + 2, v + 1, u + 6, v + 20 + (tug ? 4 : 0), '#e58aa0', 4); art.rect(u + 4, v + 17 + (tug ? 4 : 0), 5, 4, '#f7ead0')
   for (let i = 0; i < 2; i++) { const r = ((t * .6 + i / 2) % 1); art.oval(u + 6, v + 24, 4 + r * 9, 1.5 + r * 3, `rgba(235,252,255,${.45 * (1 - r)})`) }
   if (tug && k < 12.4) drawEmote(c, EMOTES.alert, u, v, t, 32)
 } })
-// 海星夜里在岸边一闪一闪。
+// Staryu blinking on the shore at night.
 const starryShore = spots => ({ forms: ['staryu'], draw(E) {
   const { t, dark, objects, art } = E
   if (dark < .4) return
   spots.forEach(([x, y], n) => { const u = U(x), v = V(y); if (inView(E, u, v)) objects.push([v, () => { E.wild('staryu', u, v, 0, 'Idle', .55, t + n); const s = Math.max(0, Math.sin(t * 1.8 - n * 1.1)); if (s > .05) art.glow(u, v - 9, 8 + s * 14, '#ff6a5a88') }]) })
 } })
-// 长尾怪手在果树上晃，人从树下走过就丢下一个苹果。
+// An Aipom in the fruit tree drops an apple when someone walks below.
 const appleThief = (x, y) => ({ forms: ['aipom'], draw(E) {
   const { t, dark, objects, people, o, art, c } = E, u = U(x), v = V(y), dt = tick(o, t), d = near(people, u, v + 10)
   if (!inView(E, u, v, 80)) return
@@ -439,9 +447,9 @@ const CRITTERS = {
 }
 export const forms = id => [...new Set((CRITTERS[id] || []).flatMap(q => q.forms))].concat(id === 'maple_wood' ? 'sentret' : [])
 
-// ---- 坐下 ----
+// ---- Sitting ----
 const eased = new Map()
-// 这个人现在画在哪里：坐着的时候移到座位上，刚坐下 / 刚起身时滑过去。没坐返回 null。
+// Where a person is drawn now: on the seat, gliding there and back. Null when not sitting.
 export function sit(rest, n, a, b, t) {
   const r = rest?.[n], o = eased.get(n) || { k: 0, t }
   o.k = clamp(o.k + (r ? 1 : -1) * clamp(t - o.t, 0, .1) * 6, 0, 1); o.t = t
@@ -460,7 +468,8 @@ export function seated(art, c, p, who, t, pants = '#3f4a66') {
   let u = x, v = y - 9
   if (pose === 'swing') { const a = swingAngle(t, true, x > 530 ? 1 : 0); u += Math.sin(a) * 46; v -= (1 - Math.cos(a)) * 46 }
   c.save()
-  // 坐着：身体画到腰带（小人 32 行里的第 27 行），座面以下另画两条小腿垂下来。
+  // Seated: the body down to the belt (row 27 of 32), with the lower legs drawn separately below
+  // the seat.
   c.beginPath(); c.rect(u - 40, v - 70, 80, 71); c.clip(); who(u, v + 6, face); c.restore()
   if (pose !== 'high') { c.save(); c.translate(u - x, 0); legs(v); c.restore() }
 }

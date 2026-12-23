@@ -1,19 +1,22 @@
 import * as school from './school.js'
-// Drawings here share the collision grid in regions.py. The camera is in field.js.
-// room：房间在 regions.ROOMS 里的位置（运行时下标 - 野外数），新增野外不影响。
-// 屋里（旧校舍和道馆除外）窗户的玻璃格 [x, y, w, h]，下雨、入夜和闪电时 weather.panes 画在上面。和 interior() 里的窗户对着改。
+// Drawings here share the collision grid in regions.py. The camera is in world.js. room is the
+// position in regions.ROOMS (runtime index minus the number of outdoor regions), so new regions do
+// not shift it. Window panes [x, y, w, h] per room, except the old school and gyms; weather.panes
+// draws rain, night and lightning on them. Keep in sync with the windows in interior().
 const SQUARE=[98,143].flatMap(x=>[[x+4,23,7,11],[x+13,23,7,11],[x+4,36,7,11],[x+13,36,7,11]])
 const ROUND=[[123,25,7,7],[134,25,7,7],[123,36,7,7],[134,36,7,7]]
 export const windowPanes=(room,id,gym)=>gym||id===school.ROOM?null:[1,4,8,9].includes(room)?ROUND:SQUARE
 export function interior(art,room,furniture,id,rows,gym) {
   if(id===school.ROOM) return school.room(art)
   const {bake,rect:r,oval:o,line:l,rnd,glow}=art
-  // 枫桥道馆（枫叶红）。第二章：旧信号塔（铁灰蓝）、柿子巷七号（柿子橙）。
+  // Maple gym (maple red); chapter two: old signal tower (iron blue), Persimmon Lane 7 (orange).
   const colors=['#388a89','#824657','#28667e','#b84c36','#386078',
     '#9b632d','#537344','#42845d','#364b63','#635085','#b07a3e','#b2462e','#2f6b5e','#4a5a72','#d07a32']
-  // 第三章起按房间 ID 取颜色（别的章节在前面插房间时，下标会变）：沙岩道馆（砂岩色、石地）、深林道馆（苔绿）。
-  // 第四章：归巢会会馆（雾蓝）、修船坊（船木棕）、雾港道馆（钟楼灰、石地）。
-  // 第五章：峡谷道馆（雷云灰紫、石地）、研究所主楼（铁灰、石地）、研究所档案室（旧纸蓝灰）。
+  // From chapter three on, colours go by room id, because indexes shift when rooms are inserted:
+  // sandstone gym (sandstone, stone floor), deepwood gym (moss); chapter four: homing hall (misty
+  // blue), shipwright (timber), fog gym (clock tower grey, stone floor); chapter five: gorge gym
+  // (storm grey-violet, stone floor), main laboratory (iron grey, stone floor), archive (old paper,
+  // blue-grey).
   const byId={'room.sandstone_gym':'#b8864e','room.deepwood_gym':'#3f7a4a',
     'room.homing_hall':'#4f7486','room.shipwright':'#8a5a3a','room.fog_gym':'#646a82',
     'room.gorge_gym':'#5a5878','room.lab_main':'#56606a','room.lab_archive':'#4c5f74',
@@ -309,7 +312,7 @@ function furnishing(art,[kind,col,row,cols,rows]) {
       r(x+3,y+3,13,14,'#fff3d1');r(x+17,y+2,23,15,'#619171')
       for(let j=0;j<4;j++) r(x+19+j*5,y+3,2,12,cream)
       break
-    // 牧场的三间小屋。
+    // The three huts on the ranch.
     case '毛线筐': case '奶桶':
       for(let j=0;j<rows;j++){
         const v=y+12+j*24
@@ -390,8 +393,9 @@ function furnishing(art,[kind,col,row,cols,rows]) {
   }
 }
 
-// 野外的天气粒子和装饰按区域外观属性（look，服务端下发）画，不看区域下标。
-// env：这个镜头现在的天气（weather.sense）：萤火虫只在不下雨的夜里亮，洞里一直亮；雨天不飘花瓣和沙。
+// Particles and decorations in a region follow its look from the server, never its index. env is
+// the weather seen by this camera (weather.sense): fireflies only on dry nights, always in caves;
+// no petals or sand in rain.
 export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
   const {rect,oval,line,rnd}=art
   if(look.decor==='rails') rails(art,x,y,w,h,look.rails??30)
@@ -425,7 +429,8 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
     }
   }
   if(look.fog) {
-    // 第四章：整片一层很淡的雾幕，外加几条慢慢横移的雾带（一层矩形 + 几个椭圆，开销很小）。
+    // Chapter four: a thin veil of mist and a few bands drifting sideways (one rectangle and some
+    // ellipses, cheap).
     rect(x,y,w,h,'#e4edf01a')
     for(let i=0;i<4;i++) {
       const a=x+((t*4+rnd(i+120)*w*1.4)%(w*1.4))-.2*w
@@ -445,7 +450,7 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
     const u=x+((rnd(i+63)*w+t*(leaves?14:6)+(snow&&blow?blow[0]%w+w:0))%w),v=y+((rnd(i+35)*h+t*(snow?20:fire?-16:leaves?12:petals?8:5)+(snow&&blow?blow[1]%h+h:0)+h*100)%h)
     if(snow||fire) rect(u,v,2,2,snow?'#fffef7cc':'#ffdd84')
     else if(leaves) {
-      // 落叶：左右摆着往下飘。
+      // Falling leaves swing as they come down.
       if(i%2) continue
       const s=Math.sin(t*2+i)*3
       rect(u+s,v,3,2,['#d9622b','#e8a33a','#b8432e'][i%3]);rect(u+s+1,v-1,1,1,'#ffd27a')
@@ -459,7 +464,7 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
       }
     } else if(p==='spray') line(u,v,u+4,v-1,'#fffff466')
     else if(p==='dust') {
-      // 第三章的石阵和回廊：一阵阵横着吹过的细沙。
+      // Fine sand in gusts across the stone circles and halls of chapter three.
       if(i%2) continue
       const s=(t*38+rnd(i+7)*w)%w
       line(x+s,v,x+s+6,v+Math.sin(t+i)*1.5,'#f3dfae55')
@@ -467,7 +472,8 @@ export function decorations(art,look,t,x,y,w,h,fences,env,blow) {
   }
 }
 
-// 铁轨：从地图第 row 行起三行宽（枫桥镇第 7 行，铁道旁荒地第 30 行），枕木一格一根。
+// Rails: three tiles wide from map row row (7 in Maple Bridge, 30 by the railway), one sleeper per
+// tile.
 function rails(art,x,y,w,h,row) {
   const {rect}=art
   const top=row*24, bottom=(row+3)*24
@@ -477,7 +483,8 @@ function rails(art,x,y,w,h,row) {
   for(const v of [top+18,top+48]) {rect(a,v,b-a,3,'#8e98a0');rect(a,v,b-a,1,'#e6edf0')}
 }
 
-// 柿子巷：主街（第 24 行）两边每隔几格一根木杆，杆间拉着一串小灯笼，傍晚轻轻晃。
+// Persimmon Lane: posts every few tiles along the main street (row 24), strings of small lanterns
+// between them.
 function lanterns(art,x,y,w,h,t) {
   const {rect,oval,line}=art
   const v=22*24+6
@@ -498,7 +505,8 @@ function lanterns(art,x,y,w,h,t) {
   }
 }
 
-// 雾港古城：运河石桥两头各立一根灯柱，灯罩里一团暖黄的光，在雾里轻轻晃。桥的位置见 regions.canals。
+// Fog Harbor: lamps at both ends of the canal bridges, swaying in the mist. Positions in
+// regions.canals.
 function bridgeLamps(art,x,y,w,h,t) {
   const {rect,oval}=art
   for(const [col,row] of [[15,12],[22,12],[15,24],[22,24],[15,33],[22,33],[41,14],[48,14],[41,24],[48,24],[41,34],[48,34]]) {
@@ -510,7 +518,7 @@ function bridgeLamps(art,x,y,w,h,t) {
   }
 }
 
-// 钟楼区停摆的钟楼（不能进的地标）：细高的石塔，顶上一面停住的钟。原点在塔底中央。
+// The stopped clock tower, a landmark without an entrance. Origin at the middle of its base.
 export function clocktower(art,t) {
   const {rect,oval,line,glow}=art
   rect(-26,-8,52,8,'#4a4650')
@@ -519,14 +527,15 @@ export function clocktower(art,t) {
   rect(-6,-26,12,20,'#3a3640');rect(-4,-24,8,18,'#5a3e30')
   oval(0,-92,15,15,'#3a3640');oval(0,-92,12.5,12.5,'#f2ead8')
   for(let k=0;k<12;k++) {const a=k*Math.PI/6;rect(Math.cos(a)*10-0.5,-92+Math.sin(a)*10-0.5,1.5,1.5,'#3a3640')}
-  // 指针停在一个奇怪的时刻：时针朝左下，分针朝右上。
+  // The hands stopped at an odd time: hour hand lower left, minute hand upper right.
   line(0,-92,-6,-87,'#2a2630',2);line(0,-92,7,-101,'#2a2630',1.5)
   for(let j=0;j<12;j++) rect(-24+j*2,-132+j*1.2,48-j*4,2,j%2?'#4a4e66':'#3a3e56')
   line(0,-146,0,-160,'#3a3640',2)
   if(glow) glow(0,-92,18+Math.sin(t*.7)*2,'#f2ead822')
 }
 
-// 旧信号塔：细高的铁架塔，顶上一盏小黄灯。原点在塔底中央。
+// The old signal tower: a slim iron mast with a small yellow lamp. Origin at the middle of its
+// base.
 export function signal(art,t) {
   const {rect,oval,line,glow}=art
   rect(-22,-6,44,8,'#4a4048')
@@ -539,7 +548,8 @@ export function signal(art,t) {
   rect(-6,-30,12,30,'#352536');rect(-4,-28,8,28,'#6a4a33')
 }
 
-// 车站（不能进的大建筑）：红瓦站房、钟和站牌。原点在建筑底边中央。
+// The station, a building without an entrance: red tiles, a clock, a sign. Origin at the middle of
+// its base.
 export function station(art) {
   const {rect,oval,line}=art
   rect(-60,-56,120,56,'#352536');rect(-58,-54,116,52,'#e9d6b0')
@@ -550,7 +560,8 @@ export function station(art) {
   rect(-26,-52,52,9,'#24453f');for(let j=0;j<4;j++) rect(-20+j*11,-49,7,3,'#ffe5a2')
 }
 
-// 古树之心的千年古树（不能进的大地标）：粗树干、盘根和一大团树冠，树干中间一圈发光的木纹。
+// The thousand-year tree, a landmark without an entrance: trunk, roots, a huge crown, glowing grain
+// in the middle.
 export function elderTree(art) {
   const {rect,oval}=art
   for(const [x,w] of [[-58,22],[36,22],[-30,14],[18,14]]) oval(x+w/2,-4,w,6,'#5a3f2c')
@@ -636,7 +647,7 @@ export function details(art,look,kind,x,y,noise) {
     }
     if(d==='shells') l(x+2,y+13,x+14,y+9,'#ffe5a288')
   } else if(d==='leaves' && noise(7)<.4) {
-    // 枫树林：地上的落叶。
+    // Maple wood: leaves on the ground.
     for(let n=0;n<3;n++) r(x+noise(70+n)*20,y+noise(80+n)*20,3,2,['#c9532a','#e39a35','#a8382a'][n])
   } else if(d==='fruit' && noise(8)<.12) {
     o(a,b,3,3,'#d9433a');r(a-1,b-2,1,1,'#ffd6c0');r(a,b-4,1,2,'#5d7a3a')

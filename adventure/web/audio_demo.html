@@ -57,7 +57,7 @@ import { createAudio, CUES, NEW_CUES, MOODS, MODES, FAMILIES, REGION_FAMILY } fr
 
 const $ = id => document.getElementById(id)
 const audio = createAudio({ role: 'primary', meter: true, debug: true })
-window.audio = audio // 方便在控制台 / 无头测试里调用
+window.audio = audio // for the console and headless tests
 
 const names = ['雾松林','北风山','月见洞','赤岩谷','常青林','风车草原','牧场','星落湖','岩岸','潮汐镇','白沙滩','沉船湾']
 MODES.forEach(m => $('mode').add(new Option(m, m)))
