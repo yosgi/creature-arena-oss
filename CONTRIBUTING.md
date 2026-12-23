@@ -16,6 +16,7 @@ short episodes, by many people, in one shared world. You can help without writin
 | Add a creature with its moves | Write one data file: [Adding a creature](docs/adding_creatures.md) | Little |
 | Draw or compose | Attach it to an idea, or open a pull request | None |
 | Write an episode | Write one Python module: [Writing an episode](adventure/docs/episodes.md) | Some |
+| Write a post for the website, or improve it | Two short Markdown files, or a page: [Website](site/README.md) | None or some |
 | Improve the game itself | Read [the code style](docs/code_style.md), then open a pull request | Yes |
 
 If an idea is chosen and someone else builds it, your name is credited with it.

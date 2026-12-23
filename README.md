@@ -26,7 +26,7 @@ There is no ready-made download and no public server yet, so you start the game 
    python3 tools/install_art.py https://example.com/OWNER/creature-arena-assets.git
    ```
 
-   Without it the auto-battler shows placeholder figures, and the story adventure does not start.
+   Without it both parts work, but simple stand-ins take the place of most creatures.
 
 3. Import the project once: `godot --headless --path . --import`
 
@@ -98,7 +98,7 @@ tools/ci/test_adventure.sh        # story adventure
 python3 tools/ci/check_docs.py    # links and paths in the documentation
 ```
 
-Install the art package first. Without it, the tests that need real sprites are skipped or fail. See
+Tests that need real sprites are skipped when the art package is not installed. See
 [Testing and tools](docs/testing_and_tools.md).
 
 ### Service addresses

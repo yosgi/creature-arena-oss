@@ -43,6 +43,7 @@ export function standOff(open,a,b) {
   return best===Infinity ? 0 : Math.max(0,best-12)
 }
 export function reachableWild(m,x,y) {
+  if(!m) return false
   // Creatures in the water are within reach only while riding on it, from a little further since
   // mounts are large.
   if(m[19]) return !!state.players[seat].ride && !mounts.onLand(state.players[seat]) && inReach(m) && Math.hypot(m[2]-x,m[3]-y)<98

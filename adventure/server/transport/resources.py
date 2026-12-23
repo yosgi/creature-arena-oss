@@ -1,10 +1,12 @@
 """Files shared by the local web server and the Pages build."""
+import os
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 from creatures.roster import PARTNERS
 from field.wild import WORLD
 from stories import people
+from transport import stand_ins
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT.parent/'assets'
@@ -45,13 +47,9 @@ for atlas in ('world-houses.png', 'world-landscape.png'):
     FILES['/'+atlas] = ROOT/'web'/atlas
 for track in ['menu', 'battle', 'battle_hard']:
     FILES['/'+track+'.mp3'] = ASSETS/'audio/music'/(track+'.mp3')
-if not (ASSETS/'pokemon/pikachu/AnimData.xml').is_file():
-    raise RuntimeError(
-        'The story adventure needs the optional art package. Run: python3 tools/install_art.py <path-or-url>')
 BUNDLE = ROOT.parent/'build/prologue-battle'
 for ext in ['html', 'js', 'wasm', 'pck', 'audio.worklet.js', 'audio.position.worklet.js']:
     FILES['/arena/index.'+ext] = BUNDLE/('index.'+ext)
-sprites = {}
 # Extra animations needed by the story. Other forms only ship walking and idling, to keep the
 # download small.
 STORY_ANIMS = {'ninetales': ('HitGround',), 'gengar': ('Pain', 'HitGround'), 'snorlax': ('Sleep',),
@@ -65,21 +63,55 @@ partner_ids = {p['id'] for p in PARTNERS}
 for species in WORLD['forms']:
     if species not in partner_ids:
         species_by_id['wild_'+species] = species
-for ident, species in species_by_id.items():
-    base = ASSETS/'pokemon'/species
-    FILES['/credits/'+species] = base/'credits.txt'
-    anims = {a.findtext('Name'): a for a in ET.parse(base/'AnimData.xml').findall('./Anims/Anim')}
-    for name, anim in anims.items():
-        source = anim.findtext('CopyOf', name)
-        anim = anims[source] if source in anims else anim
-        file = base/(source+'-Anim.png')
-        # Ampharos's tail swing (Shoot) and closed eyes (Sleep) are only for the one at the
-        # lighthouse (web/dragon.js).
-        extra = (name in STORY_ANIMS.get(species, ()) or ident == 'lamp'
-                 and name in ('Shoot', 'Sleep'))
-        if (name not in ('Walk', 'Idle') and not extra) or not file.exists():
+
+
+def animations_of(ident, species):
+    """What the client may ask for. Ampharos's tail swing (Shoot) and closed eyes (Sleep) are only
+    for the one at the lighthouse (web/dragon.js)."""
+    lighthouse = ('Shoot', 'Sleep') if ident == 'lamp' else ()
+    return {'Walk', 'Idle', *STORY_ANIMS.get(species, ()), *lighthouse}
+
+
+def load_sprites(folder):
+    """Files by URL, [width, height, frames] by sheet, and the species shown as stand-ins."""
+    files, sheets, missing = {}, {}, set()
+    types = stand_ins.types()
+    for ident, species in species_by_id.items():
+        base, wanted = folder/species, animations_of(ident, species)
+        if not (base/'AnimData.xml').is_file():
+            missing.add(species)
+            for name in wanted:
+                files[f'/{ident}{name}.png'] = stand_ins.sheet(types.get(species))
+                sheets[f'{ident}{name}'] = [stand_ins.SIZE, stand_ins.SIZE, stand_ins.FRAMES]
             continue
-        key = str(ident)+name
-        FILES['/'+key+'.png'] = file
-        sprites[key] = [int(anim.findtext(k)) for k in ('FrameWidth', 'FrameHeight')]
-        sprites[key].append(len(anim.findall('./Durations/Duration')))
+        files['/credits/'+species] = base/'credits.txt'
+        anims = {a.findtext('Name'): a
+                 for a in ET.parse(base/'AnimData.xml').findall('./Anims/Anim')}
+        for name, anim in anims.items():
+            source = anim.findtext('CopyOf', name)
+            anim = anims[source] if source in anims else anim
+            file = base/(source+'-Anim.png')
+            if name not in wanted or not file.exists():
+                continue
+            key = f'{ident}{name}'
+            files['/'+key+'.png'] = file
+            sheets[key] = [int(anim.findtext(k)) for k in ('FrameWidth', 'FrameHeight')]
+            sheets[key].append(len(anim.findall('./Durations/Duration')))
+    return files, sheets, missing
+
+
+sprite_files, sprites, missing_art = load_sprites(ASSETS/'pokemon')
+FILES.update(sprite_files)
+
+
+def art_notice(missing=missing_art):
+    """A line for the console when sprites are missing; empty otherwise."""
+    return ('Creatures shown as stand-ins, because their sprites are not installed '
+            f'(tools/install_art.py): {len(missing)}' if missing else '')
+
+
+def require_art(missing=missing_art, environ=os.environ):
+    """Stops a release that lacks sprites, unless it is meant to have stand-ins."""
+    if missing and environ.get('ALLOW_STAND_INS') != '1':
+        raise SystemExit(f"{art_notice(missing)}: {', '.join(sorted(missing))}\n"
+                         'Set ALLOW_STAND_INS=1 to build with stand-ins.')

@@ -192,6 +192,14 @@ class ActionButton(unittest.TestCase):
         """)
         self.assertEqual([True,False,True,False,True,False,True,False,None],r)
 
+    def test_no_creature_is_within_reach_of_an_empty_spot(self):
+        # Tapping empty ground asks for this, and has to go on and walk there.
+        r = self.run_node("""
+          const near=await import(%s)
+          console.log(JSON.stringify(near.reachableWild(undefined,0,0)))
+        """ % json.dumps((WEB / 'field/nearby.js').as_uri()))
+        self.assertIs(False, r)
+
     def test_things_behind_you_only_count_when_touching(self):
         r = self.run_node("""
           const near=f.withinInteraction, rows=['.....','.TTT.','.TTT.','.TTT.','.....','TTTTT','TTTTT','TTTTT']
