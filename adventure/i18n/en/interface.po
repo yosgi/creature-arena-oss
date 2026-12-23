@@ -571,6 +571,10 @@ msgstr "Start battle"
 msgid "继续 ›"
 msgstr "Continue ›"
 
+#: web/field/dialogue.js
+msgid "就聊到这儿"
+msgstr "That is all for now"
+
 #: web/field/guide.js
 msgid "就在这一带。"
 msgstr "It's right around here."

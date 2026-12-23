@@ -54,6 +54,17 @@ class OneMap(unittest.TestCase):
         f.cross(0, gate(LAKE, RANCH))
         self.assertEqual([RANCH, RANCH], [p['region'] for p in f.players])
 
+    def test_a_friend_who_put_the_controller_down_comes_along(self):
+        f = self.start(30)
+        f.tide_open(1, 'lake_welcome')
+        f.listen[0] = None
+        f.now += 61
+        f.act(0, 'axis', [1, 0])
+        f.act(1, 'axis', [0, 0])  # sent by the page alone
+        f.cross(0, gate(RANCH, LAKE))
+        self.assertEqual([LAKE, LAKE], [p['region'] for p in f.players])
+        self.assertIsNone(f.panel[1])
+
     def test_fast_travel_takes_both(self):
         f = self.start(30)
         f.warp_go(0, MEADOW)
@@ -87,6 +98,52 @@ class Talks(unittest.TestCase):
         self.assertEqual([0, 0], f.life.coins)
         f.tick(.05)
         self.assertTrue(all(f.panel))
+
+    def test_the_winner_of_a_quarrel_chooses_from_where_they_stand(self):
+        f = self.f
+        self.open()
+        hold(f, 'pay', 'refuse')
+        hold(f, 'pay', 'refuse')
+        self.assertEqual('settle', f.panel[0][0])
+        f.act(0, 'resolve', [f.panel[0][1], 'yield'])
+        hold(f, 'refuse', 'pay')  # only the friend's choice counts now
+        self.assertIn(CHOICE, f.flags)
+        self.assertEqual([0, 0], f.life.coins)
+        self.assertIsNone(f.decider)
+
+    def test_the_right_to_decide_ends_with_the_question(self):
+        f = self.f
+        self.open()
+        hold(f, 'pay', 'refuse')
+        hold(f, 'pay', 'refuse')
+        f.act(0, 'resolve', [f.panel[0][1], 'yield'])
+        f.tick(.05)
+        self.assertIsNotNone(f.decider)
+        for i in (0, 1):
+            f.act(i, 'dismiss', None)
+        f.tick(.05)
+        self.assertIsNone(f.decider)
+
+    def test_a_dismissed_night_does_not_come_back_in_the_next_quarrel(self):
+        f = self.f
+        self.assertTrue(f.ask_rest(0, 8))
+        f.act(0, 'dismiss', None)
+        f.act(1, 'dismiss', None)
+        f.tick(.05)
+        self.assertIsNone(f.resting)
+        self.open()
+        hold(f, 'pay', 'refuse')
+        hold(f, 'pay', 'refuse')
+        f.act(1, 'resolve', [f.panel[1][1], 'yield'])
+        self.assertEqual(FRAUD, f.panel[0][0])
+
+    def test_news_of_the_companion_reaches_the_player(self):
+        f = Field([dict(partner=0, name='甲'), dict(partner=1, name='乙')], True, seed=5)
+        f.tell(1, (('B', '给你。'),))
+        for seat in range(2):
+            f.big(seat, '发现了小路！')
+        self.assertEqual([2, 0], [len(w) for w in f.words])
+        self.assertIsNone(f.panel[1])
 
     def test_money_is_told_in_words(self):
         f = self.f

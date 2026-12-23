@@ -100,9 +100,11 @@ class Roads:
         for seat in seats:
             self.stop(seat)
             a = self.players[seat]
+            follows = seat != i and pillion != seat
+            if follows:
+                self.get_off(seat)  # first, for it sets the place beside the mount on the old map
             a.update(region=z, pos=center(*obj['landing']), face=4 if z >= OUTDOORS else 0)
-            if seat != i and pillion != seat:
-                self.get_off(seat)
+            if follows:
                 a['pos'] = self.companion_landing(a['pos'], z, seat)
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1

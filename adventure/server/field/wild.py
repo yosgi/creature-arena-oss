@@ -71,6 +71,7 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
         self.init_settle()
         self.exit_used = [None, None]  # map whose exits this trainer can walk across
         self.exit_from = [None, None]  # last place clear of an exit
+        self.pressed_at = [0, 0]  # last time this trainer did anything
         self.back_until = [0, 0]  # turning back from an exit until then
         # Set at key moments such as unlocking a signpost; the room then saves within a second.
         # The room notices catches and doors by itself.
@@ -122,6 +123,9 @@ class Field(Gyms, Expedition, Signposts, Roads, FieldSkills, Population, WildMov
             return
         if action == 'title':
             return self.title_report(i, value)
+        # The client sends its settings and an idle stick by itself.
+        if action not in ('run', 'timingMode') and value not in ([0, 0], [0, 0, 0]):
+            self.pressed_at[i] = self.now
         if self.held(i) or any(act(self, i, action, value) for act in hooks('act')):
             return
         if action == 'run':

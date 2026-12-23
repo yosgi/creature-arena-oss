@@ -13,6 +13,7 @@ HELP = 'help_friend'  # panel: what a trainer thinks while the friend fights
 # is enough for the computer. Walking, gathering and fishing go on.
 WAITS = ('site', 'challenge', 'duel', 'buy', 'rest', 'search')
 WAITING_KINDS = ('spot', 'talk', 'counter', 'inspect', 'gym', 'sign')
+AWAY = 60  # seconds without a press after which a friend has put the controller down
 BACK_TIME = .9  # how long a trainer walks back on their own from an exit
 
 
@@ -55,6 +56,8 @@ class Together:
         if self.listen[j] == i:
             self.hush(j)  # it was listening to the very talk that leads away
         p, q = self.players[i], self.players[j]
+        if self.wake(j):
+            return [i, j]
         if self.busy(j, include_walk=False) or self.held(j):
             self.notice(i, say('{name}还在忙，等等再一起走吧。', name=self.partner_name(i)))
             return None
@@ -64,13 +67,25 @@ class Together:
             return None
         return [i, j]
 
+    def wake(self, j):
+        """Whether a friend who has put the controller down comes along whatever they had open."""
+        if (self.now-self.pressed_at[j] < AWAY or self.fights[j] or self.held(j)
+            or self.players[j].get('battling')):
+            return False
+        if self.results[j]:
+            self.close_result(j)
+        if self.panel[j]:
+            self.hush(j)
+        return True
+
     # ---- The friend is fighting ----
     def mate_fights(self, i):
         """Whether the friend is in a battle this trainer has no part in."""
         j = 1-i
         return bool(not self.solo and not self.offline[i] and not self.offline[j]
                     and not self.fights[i] and not self.results[i]
-                    and (self.fights[j] or self.results[j]))
+                    and (self.fights[j] or self.results[j]
+                         and self.players[i]['region'] == self.players[j]['region']))
 
     def waits(self, i, action, value):
         """Whether this action has to wait for the friend's battle; the trainer says so then."""
