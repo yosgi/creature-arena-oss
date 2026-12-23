@@ -10,6 +10,12 @@ cp -R scenes scripts data "$stage/"
 sed -i.bak -e 's/1 个精灵球/1 点能量/g' -e 's/精灵球/能量/g' \
   -e 's/} *球/} 点能量/g' -e 's/球不足/能量不足/g' -e 's/球不够/能量不够/g' \
   -e 's/支援球/支援能量/g' -e 's/1球/1 点能量/g' -e 's/2球/2 点能量/g' \
+  -e 's/ot enough \(Poké B\|b\)alls/ot enough energy/g' -e 's/Low balls/Low energy/' \
+  -e 's/more Ball(s)/more energy/' -e 's/Poké Ball progress/energy/' \
+  -e 's/Poké Balls are available/you have energy/' -e 's/have Poké Balls/have energy/' \
+  -e 's/Poké Balls nearly full/Energy nearly full/' -e 's/+1 Poké Ball/+1 energy/' \
+  -e 's/% ball"/% energy"/' -e 's/-ball swap/-energy swap/' -e 's/{cost} ball\./{cost} energy./' \
+  -e 's/{balls} balls/{balls} energy/' -e 's/"Balls {n}/"Energy {n}/' \
   "$stage/data/i18n/battle.json" "$stage/data/i18n/common.json"
 cp -R assets/{fonts,effects,props,ui,terrain,audio} "$stage/assets/"
 forms=$(cd adventure/server && python3 -c 'from creatures.roster import ASSETS; from creatures.field_data import FORMS; print(*sorted(set(ASSETS).union(FORMS)))')

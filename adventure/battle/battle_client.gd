@@ -67,7 +67,8 @@ class JourneyHud extends "res://scripts/ui/pad_battle_hud.gd":
 		return row
 
 func _ready():
-	Loc.set_locale("zh_CN")
+	browser = JavaScriptBridge.get_interface("window")
+	Loc.set_locale(str(browser.arenaLocale()))
 	ThemeDB.fallback_font = Loc.font()
 	theme = Theme.new()
 	theme.default_font = Loc.font()
@@ -77,7 +78,6 @@ func _ready():
 	music = MusicPlayer.new()
 	music.parent_controlled = true
 	add_child(music)
-	browser = JavaScriptBridge.get_interface("window")
 	sfx.played.connect(func(id: String, _db: float):
 		var priority := int(sfx._sound_def(id).get("priority", 1))
 		if priority >= 3:

@@ -190,6 +190,8 @@ func _initialize():
 			# The page draws the hand, because the arena fills the picture. Only seats with a human need
 			# it.
 			if i == 0 or joined or not bool(spec.get("solo",false)):
+				# Names in the language of this seat. The simulation itself never reads the locale.
+				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 			packets.append(packet)
 		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined}))
