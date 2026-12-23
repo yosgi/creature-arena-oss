@@ -5,6 +5,8 @@ simulated with the real battle core.
     python3 balance_report.py --battles  also run balance_probe.gd in Godot (minutes)
     python3 balance_report.py --battles --only=maple --seeds=24  only the twin gym
     python3 balance_report.py --battles --only=fog_swarm         only the volunteer battle
+    python3 balance_report.py --comeback --seeds=12  the same battles with and without evolving
+                                                     at half health (battle/comeback.py)
 """
 import json
 from pathlib import Path
@@ -240,10 +242,65 @@ def variant_cases(seeds):
     return cases
 
 
-def run_battles(seeds=6, only='', variants=False):
+def comeback_cases(seeds):
+    """Every battle whose recommended lead is at most one level past an evolution, played with
+    leads that are one win short of it: once as they are, once allowed to evolve at half health.
+    """
+    out = []
+    for case in battle_cases(seeds):
+        human = 2 if 'coop' in case['name'] else 1
+        parties = [[dict(m) for m in p] for p in case['parties']]
+        for party in parties[:human]:
+            key, gate = lead_of(party[0]), None
+            for n, need in enumerate(REQUIREMENTS):
+                if key and need-1 <= party[0]['level'] <= need+1 and n+1 < len(LINES[key]):
+                    gate = n, need
+            if gate:
+                n, need = gate
+                health = party[0]['health']
+                party[0] = unit(dict(member(key, need-1, 0), form=LINES[key][n]), health)
+                new = unit(dict(member(key, need, 0), form=LINES[key][n+1]))
+                party[0]['comeback'] = dict(family=new['family'], stage=new['stage'])
+        if any('comeback' in m for p in parties for m in p):
+            plain = [[{k: v for k, v in m.items() if k != 'comeback'} for m in p]
+                     for p in parties]
+            out += [dict(case, name='without '+case['name'], parties=plain),
+                    dict(case, name='with '+case['name'], parties=parties)]
+    return out
+
+
+def lead_of(member_):
+    return next((k for k in STARTERS if unit(mon(k, 1))['family'] == member_['family']), None)
+
+
+def comeback_report(results):
+    groups = {}
+    for r in results:
+        which, kind = r['name'].split(' ')[:2]
+        g = groups.setdefault(kind+(' coop' if 'coop' in r['name'] else ''), {}).setdefault(
+            which, dict(games=0, wins=0, evolved=0, time=0))
+        g['games'] += r['games']
+        g['wins'] += r['wins']
+        g['evolved'] += r['evolved']
+        g['time'] += r['mean_time']*r['games']
+    print('| battles | games | win rate without | with | evolved in | seconds without | with |')
+    print('|---|---|---|---|---|---|---|')
+    total = {w: dict(games=0, wins=0, evolved=0, time=0) for w in ('without', 'with')}
+    for name, g in [*groups.items(), ('all', total)]:
+        a, b = g['without'], g['with']
+        if g is not total:
+            for w in g:
+                for k in g[w]:
+                    total[w][k] += g[w][k]
+        n = a['games']
+        print(f"| {name} | {n} | {a['wins']/n:.0%} | {b['wins']/n:.0%} | {b['evolved']/n:.0%} "
+              f"| {a['time']/n:.0f} | {b['time']/n:.0f} |")
+
+
+def run_battles(seeds=6, only='', variants=False, comeback=False):
     wanted = [w for w in only.split(',') if w] or ['']
-    cases = [c for c in (variant_cases(seeds) if variants else battle_cases(seeds))
-             if any(w in c['name'] for w in wanted)]
+    make = variant_cases if variants else comeback_cases if comeback else battle_cases
+    cases = [c for c in make(seeds) if any(w in c['name'] for w in wanted)]
     with tempfile.TemporaryDirectory() as tmp:
         src, dst = Path(tmp)/'cases.json', Path(tmp)/'out.json'
         src.write_text(json.dumps(cases))
@@ -254,6 +311,11 @@ def run_battles(seeds=6, only='', variants=False):
 
 
 def main():
+    if '--comeback' in sys.argv:
+        only = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--only=')), '')
+        seeds = int(next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--seeds=')), 6))
+        comeback_report(run_battles(seeds, only, comeback=True))
+        return
     print('## 升级节奏（只打当地野生，单场最多升一级）')
     for key, trail in xp_table():
         print(key, ' '.join(f'Lv{lv}@{w}胜' for lv, w in trail))

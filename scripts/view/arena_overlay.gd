@@ -151,6 +151,7 @@ func draw_overlay() -> void:
 		BattleText.draw_text(_stage._overlay, font, at2, text, size_px, Color(col, a), text != raw, maxi(4, size_px / 5), Color(0.05, 0.07, 0.1, a))
 	_ending.draw_ko_banner(font, k)
 	_ending.draw_story(font, k)
+	_stage._comeback.draw_line(font, k)
 	_stage._gym.overlay(_stage._overlay, font, k)
 
 

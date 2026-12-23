@@ -30,6 +30,7 @@ const AttackLaunchFx := preload("res://scripts/view/attack_launch_fx.gd")
 const RecoveryFx := preload("res://scripts/view/recovery_fx.gd")
 const ArenaBarrels := preload("res://scripts/view/arena_barrels.gd")
 const ArenaPartnerFx := preload("res://scripts/view/arena_partner_fx.gd")
+const ComebackFx := preload("res://scripts/view/comeback_fx.gd")
 const ArenaEnding := preload("res://scripts/view/arena_ending.gd")
 const UltimateFx := preload("res://scripts/view/ultimate_fx.gd")
 const UltimateEvents := preload("res://scripts/view/ultimate_events.gd")
@@ -127,6 +128,7 @@ func _ensure_nodes() -> void:
 		_barrel_view = ArenaBarrels.new(self)
 		_partner_fx = ArenaPartnerFx.new(self)
 		_ending = ArenaEnding.new(self)
+		_comeback = ComebackFx.new(self)
 		_labels_view = ArenaOverlay.new(self, _ending)
 		_recovery = RecoveryFx.new(self)
 		_transitions = UnitTransitions.new(self, _recovery)
@@ -676,6 +678,9 @@ func handle_event(ev: Dictionary) -> void:
 			_partner_fx.on_partner_returned(ev)
 		"evolved":
 			_transitions.on_evolved(ev)
+			_comeback.on_changed(ev)
+		"comeback_started":
+			_comeback.on_started(ev)
 		"status_applied":
 			_status_fx.on_status_applied(ev)
 		"skill_used":
@@ -979,6 +984,7 @@ func _process(delta: float) -> void:
 			_speed_trails.remove_at(i)
 	_sync_units(delta)
 	_ending.sync_story()
+	_comeback.process(delta)
 	_gym.sync(delta)
 	_recovery.flush_periodic_totals()
 	if not _cue_pending.is_empty():
@@ -992,10 +998,12 @@ func _process(delta: float) -> void:
 			if v.visible and v.sprites != null and not active_sprite_sets.has(v.sprites):
 				active_sprite_sets.append(v.sprites)
 		sprites.trim_inactive_animations(active_sprite_sets)
-	_telegraphs.sync_telegraphs(delta)
+	# While the field stands still, nothing is continued between two snapshots.
+	var moving := 0.0 if _comeback.active() else delta
+	_telegraphs.sync_telegraphs(moving)
 	_barrel_view.sync_barrels(delta)
 	_identity.sync(delta, sim)
-	_projectiles.track_projectiles(delta)
+	_projectiles.track_projectiles(moving)
 	_projectiles.sample_projectile_paths()
 	_projectiles.sample_sky_wakes()
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if _crowded() else 1.0)
@@ -1177,6 +1185,7 @@ func _draw_units() -> void:
 		return
 	var ci := _units_layer
 	_gym.ground(ci)
+	_comeback.draw_ground(ci)
 	_ult_painter.draw_field_zones(ci)
 	_ult_painter.draw_ultimate_zones(ci)
 	_ult_painter.draw_recoiling_beams(ci)

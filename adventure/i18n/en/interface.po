@@ -1480,6 +1480,10 @@ msgid "{name}趴在地上了。点「继续探索」后 {down} 秒内投球，�
 msgstr "{name} is lying on the ground. Press “Keep exploring” and throw a ball within {down} seconds. It's much easier now."
 
 #: web/game/result_screen.js
+msgid "{who}在战斗中进化成了{mon}！"
+msgstr "{who} evolved into {mon} during the battle!"
+
+#: web/game/result_screen.js
 msgid "落败扣款"
 msgstr "Lost"
 

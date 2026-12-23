@@ -127,6 +127,8 @@ class Match:
         self.lock = False
         self.join_party = None
         self.joined = False
+        # [side index, party index] of every partner that evolved during the battle.
+        self.evolved = []
 
     def action(self, i, name, val):
         if name == 'load':
@@ -195,6 +197,7 @@ class Match:
         reply = json.loads(raw[7:])
         self.phase = reply.get('phase', False)
         self.joined = reply.get('joined', False)
+        self.evolved = reply.get('evolved', [])
         self.frames = reply['packets']
         for frame in self.frames:
             frame['id'] = self.id

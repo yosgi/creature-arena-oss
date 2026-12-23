@@ -169,6 +169,7 @@ var signature_cooldown := 0.0
 var sig_ready_t := 0.0           # seconds since the ultimate became ready; advances locally between snapshots
 var _sig_ready_sim := -1.0
 var evolution_cue := 0.0
+var radiance := 0.0             # 0..1, how far the sprite is lost in light (comeback_fx.gd)
 var stage_sprites: Dictionary = {}   # stage -> SpriteSet
 var stage_sprite_dirs: Dictionary = {} # stage -> sprite_dir; decoded only when the stage is reached
 var sprite_library = null
@@ -954,6 +955,9 @@ func draw_sprite(ci: CanvasItem, now: float) -> void:
 	if (flash_timer > 0.0 and not _soft_hit_flash) or enter_timer > ENTER_TIME * 0.5:
 		# The compatibility renderer clamps modulation above 1, which turns the sprite almost white.
 		mod = Color(4.0, 4.0, 4.0, a)
+	elif radiance > 0.0 and faint_time < 0.0:
+		var light := 1.0 + 3.0 * radiance
+		mod = Color(light, light, light, a)
 	elif flash_timer > 0.0:
 		var brightness := 1.0 + 0.3 * flash_timer / BASIC_FLASH_TIME
 		mod *= Color(brightness, brightness, brightness, 1.0)

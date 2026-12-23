@@ -8,6 +8,7 @@ const BattleUnit = preload("res://scripts/battle/battle_unit.gd")
 const BattleConfig = preload("res://scripts/battle/battle_config.gd")
 const TacticsAI = preload("res://scripts/battle/tactics_ai.gd")
 const StoryStand = preload("res://scripts/battle/story_stand.gd")
+const Comeback = preload("res://scripts/battle/comeback.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 const Loc = preload("res://scripts/i18n/loc.gd")
 const BattleText = preload("res://scripts/ui/battle_text.gd")
@@ -122,6 +123,14 @@ func _initialize():
 	# Arena rules of gym leaders: rising tide, changing wind, the lunch box (see gym_rules.gd).
 	if spec.has("gym"):
 		runner.sim.gym = GymRules.create(String(spec.gym))
+	# Partners that may evolve during the battle, decided by the server. Opponents never carry the entry.
+	var comeback = Comeback.new()
+	runner.sim.comeback = comeback
+	if spec.has("parties"):
+		for i in mini(2, spec.parties.size()):
+			if sides[i] != enemy:
+				comeback.allow(sides[i], spec.parties[i])
+	var waiting := []   # cards pressed while the field stands still
 	var auto_seats := [false, bool(spec.get("solo",false)) and not wild]
 	var joined := false
 	if auto_seats[1]:
@@ -140,6 +149,7 @@ func _initialize():
 			_add_wild_ally(runner.sim, cmd.join, spec.gates[0])
 			sides[1] = "a2"
 			joined = true
+			comeback.allow("a2", cmd.join)
 		for i in 2:
 			var ai := bool(cmd.get("assist", [false,false])[i]) or (i == 1 and bool(spec.get("solo",false)) and not wild)
 			if wild and not joined and i == 1:
@@ -147,6 +157,11 @@ func _initialize():
 			if ai != auto_seats[i]:
 				runner.sim.set_tactics(sides[i], ai)
 				auto_seats[i] = ai
+			# Nobody is watching a seat played by the AI: its moment waits for the trainer.
+			if ai:
+				comeback.absent[sides[i]] = true
+			else:
+				comeback.absent.erase(sides[i])
 		if spec.has("phase") and not phase:
 			var boss = runner.sim.get_active_unit(enemy)
 			if boss != null and boss.is_alive() and boss.hp_ratio() <= 0.5:
@@ -155,7 +170,13 @@ func _initialize():
 				runner.sim.apply_shield(boss, 3.0, 0.35)
 				boss.signature_charge = 1.0
 		var rejections := [[],[]]
-		for action in cmd.cards:
+		waiting.append_array(cmd.cards)
+		var actions := [] if comeback.frozen() else waiting
+		if not comeback.frozen():
+			waiting = []
+		elif waiting.size() > 8:
+			waiting = waiting.slice(-8)
+		for action in actions:
 			var idx := int(action.seat)
 			if wild and not joined and idx == 1:
 				continue
@@ -194,7 +215,8 @@ func _initialize():
 				Loc.set_locale(str(cmd.get("locales", ["zh_CN", "zh_CN"])[i]))
 				packet.controls = _hand_controls(runner.sim, sides[i], state.hand)
 			packets.append(packet)
-		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined}))
+		print("@battle",Serde.to_json({"packets":packets,"winner":runner.winner_team(),"phase":phase,"joined":joined,
+			"evolved":comeback.done.map(func(uid): return [sides.find(runner.sim.units[uid].side), runner.sim.units[uid].slot])}))
 		if runner.is_over():
 			break
 	quit()

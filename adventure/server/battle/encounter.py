@@ -113,6 +113,9 @@ class Encounter:
         self.ally_used = set()
         self.ally_tonic = None
         self.ai_ally = False
+        # See battle/comeback.py: chances by (side, party index), and what evolved, by seat.
+        self.comebacks = {}
+        self.evolved = {}
 
     def join(self, seat, slots, party, ai=False):
         """The second trainer joins. ai: the solo companion, who has no page to load and is played

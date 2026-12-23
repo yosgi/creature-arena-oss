@@ -5,6 +5,7 @@ extends SceneTree
 # godot --headless --path . -s adventure/tools/balance_probe.gd -- <cases.json> <out.json>
 const Runner = preload("res://server/battle_runner.gd")
 const Factory = preload("res://server/battle_sim_factory.gd")
+const Comeback = preload("res://scripts/battle/comeback.gd")
 const GymRules = preload("res://scripts/battle/gym_rules.gd")
 
 const STEP := 0.075
@@ -21,6 +22,7 @@ func _initialize() -> void:
 		var total := 0.0
 		var left := 0.0
 		var issues := ""
+		var evolved := 0
 		for n in int(c.get("seeds", 8)):
 			var r := _run(c, 1000 + n * 7919)
 			if r.has("issue"):
@@ -30,9 +32,10 @@ func _initialize() -> void:
 			draws += int(r.winner == "draw")
 			total += float(r.time)
 			left += float(r.left)
+			evolved += int(r.evolved > 0)
 		var played := maxi(1, int(c.get("seeds", 8)))
 		out.append({"name": c.name, "wins": wins, "draws": draws, "games": played,
-			"mean_time": total / played, "hp_left": left / played, "issue": issues})
+			"mean_time": total / played, "hp_left": left / played, "evolved": evolved, "issue": issues})
 		print("PROBE %s %d/%d draws=%d t=%.1f hp_left=%.2f %s" % [c.name, wins, played, draws, total / played, left / played, issues])
 	var f := FileAccess.open(args[1], FileAccess.WRITE)
 	f.store_string(JSON.stringify(out))
@@ -75,6 +78,9 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 				"start_stage": int(m.stage), "stat_mult": {"hp": boost * float(m.get("health", 1)), "attack": boost * float(m.get("strength", 1)), "defense": boost}})
 			unit.evolution_gates = [5, 10]
 	var enemy: String = "b1" if coop else "opponent"
+	runner.sim.comeback = Comeback.new()
+	for k in sides.size():
+		runner.sim.comeback.allow(sides[k], c.parties[order[k]])
 	if str(c.get("terrain", "")) != "":
 		runner.apply_opening_terrain(c.terrain, enemy)
 	if str(c.get("gym", "")) != "":
@@ -104,4 +110,5 @@ func _run(c: Dictionary, seed: int) -> Dictionary:
 			var u = runner.sim.units[uid]
 			hp += maxf(0.0, float(u.hp))
 			mx += float(u.max_hp)
-	return {"winner": runner.winner_team() if runner.is_over() else "draw", "time": t, "left": hp / maxf(1.0, mx)}
+	return {"winner": runner.winner_team() if runner.is_over() else "draw", "time": t, "left": hp / maxf(1.0, mx),
+		"evolved": runner.sim.comeback.done.size()}

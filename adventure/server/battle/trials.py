@@ -1,4 +1,5 @@
 """One referee and one authoritative outcome, even when two browsers are playing."""
+from battle import comeback
 from battle.bridge import Match
 from battle.encounter import member
 from battle.formation import rating
@@ -202,11 +203,23 @@ class Trial:
                 # `calm` weather instead of a new sandstorm.
                 if spot.get('calm') and field.helped(spot['id']):
                     self.game.spec['phase'] = spot['calm']
+        # See battle/comeback.py: chances by (side, party index), and what evolved, by seat.
+        self.comebacks = {}
+        self.evolved = {}
+        for i, party in zip(self.seats, parties):
+            if self.pays(field, i):
+                comeback.prepare(field, self, i, self.slots[i], party, self.foe)
         self.game.meta['count'] = 2
         self.loading = 0
         self.outcome = None
         self.retreated = None
         self.used = {i: {self.slots[i][0]} for i in self.seats}
+
+    def pays(self, field, i):
+        """Whether winning gives this seat experience (Rewards.grow_team in finish_trial)."""
+        need = self.site.get('after')
+        return not (self.duel or self.site.get('stand')
+                    or need and field.seen[i].get(need) != '胜利')
 
     def member(self, field, i, n):
         """The partner sent out. In the solo version of the starter-only battle the AI rival has

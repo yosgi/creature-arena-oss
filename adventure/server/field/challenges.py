@@ -363,6 +363,7 @@ class Challenges:
                                    gained=after['xp']-before['xp'], coins=prize,
                                    coinsLost=lost if result == 'loss' and trial.locked_gym
                                    else None, teammates=teammates, badge=badge,
+                                   braved=trial.evolved.get(i, []),
                                    **self.growth_result(i, growth, rule))
             if captured:
                 self.results[i]['eliteCapture'] = captured
