@@ -1,5 +1,8 @@
 extends "res://scripts/app/solo_session.gd"
 
+# Free training: a local 1v1 battle between two chosen creatures at any stage. The opponent moves, fights or stands still.
+# Changing a creature or the opponent's behaviour restarts the battle.
+
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 

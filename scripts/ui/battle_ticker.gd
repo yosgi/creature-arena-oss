@@ -1,5 +1,8 @@
 extends Control
 
+# One-line battle log at the top of the screen. Queues short messages by priority, drops old ones and scrolls long ones.
+# Shows the current hint while there is nothing to report, or when the hint is urgent.
+
 const BattleText := preload("res://scripts/ui/battle_text.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const TeamView := preload("res://scripts/ui/team_view.gd")

@@ -1,5 +1,8 @@
 extends Control
 
+# Screen for exporting and importing the save as text, and for backing it up to and restoring it from the cloud with a code.
+# The dialogs are in save_dialogs.gd; reading and writing the save belongs to the progress service.
+
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const SaveDialogs := preload("res://scripts/app/save_dialogs.gd")

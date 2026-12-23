@@ -1,5 +1,8 @@
 extends RefCounted
 
+# Ranks teams of three unlocked families, in order, against three known opponents: first by the number of type advantages,
+# then by total base stats, then by how good the matchups are. Works on data only and shows nothing.
+
 const TEAM_SIZE := 3
 const ORDERS := [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
 const BASE_STATS_PATH := "res://data/base_stat_totals.json"

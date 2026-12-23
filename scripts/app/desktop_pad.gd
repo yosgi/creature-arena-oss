@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+# Gamepad control for the desktop app: moves a focus ring over the buttons of any screen and passes card buttons to the
+# battle HUD. Keyboard, mouse or touch input switches it off until the gamepad is used again.
+
 const Loc := preload("res://scripts/i18n/loc.gd")
 
 # Controller focus is separate from keyboard focus. The touch lists intentionally

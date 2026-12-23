@@ -1,5 +1,8 @@
 extends Control
 
+# Controls around a training battle: pick both creatures, change the opponent's behaviour, use the ultimate.
+# Replaces the battle HUD there and reports the free area for the arena. The rules are in training_session.gd.
+
 const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
