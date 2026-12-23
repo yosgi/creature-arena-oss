@@ -218,10 +218,20 @@ function bubble(g,text,x,y,color='#5a2c26',size=9) {
   g.fillStyle=color; rows.forEach((r,n)=>g.fillText(r,x,y-h+size+3+n*(size+3)))
 }
 // Wrap long sentences to two or three lines, so bubbles do not cross half the screen.
+const CJK=/[\u3400-\u9fff]/
 export function wrap(text,n=13) {
   const out=[]
   for(const part of text.split('\n')) {
     let rest=part
+    if(!CJK.test(part)) { // letters are half as wide, and lines break between words
+      let row=''
+      for(const word of part.split(' ')) {
+        if(row&&(row+' '+word).length>n*2) { out.push(row); row=word }
+        else row=row?row+' '+word:word
+      }
+      out.push(row)
+      continue
+    }
     while(rest.length>n+2) {
       let cut=n
       for(let k=n+1;k>n-5;k--) if('，。！？、…」'.includes(rest[k-1])) { cut=k; break }

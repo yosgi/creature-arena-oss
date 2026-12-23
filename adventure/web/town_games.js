@@ -178,11 +178,13 @@ function frame() {
   })
 }
 function backdrop(g,a,b) { g.fillStyle=a; g.fillRect(0,0,W,H); g.fillStyle=b; for(let k=0;k<12;k++) g.fillRect(k*28,0,14,H) }
-function text(g,s,x,y,size=11,color=CREAM,align='center',edge) { g.font='bold '+size+'px system-ui'; g.textAlign=align; if(edge) { g.lineWidth=3; g.strokeStyle=edge; g.lineJoin='round'; g.strokeText(s,x,y) } g.fillStyle=color; g.fillText(s,x,y) }
+const CJK=/[\u3400-\u9fff]/
+// With `room`, a text wider than that is drawn smaller.
+function text(g,s,x,y,size=11,color=CREAM,align='center',edge,room) { g.font='bold '+size+'px system-ui'; if(room) { const w=g.measureText(s).width; if(w>room) g.font='bold '+size*room/w+'px system-ui' } g.textAlign=align; if(edge) { g.lineWidth=3; g.strokeStyle=edge; g.lineJoin='round'; g.strokeText(s,x,y) } g.fillStyle=color; g.fillText(s,x,y) }
 function gather(g,t) {
   g.fillStyle='#14263699'; g.fillRect(0,0,W,H)
   state.players.forEach((p,i)=>{ const on=play.seats.includes(i)||state.solo; g.globalAlpha=on?1:.35; art.hero(art.dressed(p.look,p.outfit,p.accessories),W/2+(i?34:-34),108-(on?Math.abs(Math.sin(t*4+i))*4:0),0,null,2); g.globalAlpha=1; if(on) text(g,p.name||'',W/2+(i?34:-34),124,9,SEAT[i],'center',DARK) })
-  if(!state.solo && play.seats.length<2) text(g,tr('好友也走过来，就能一起玩'),W/2,150,11,CREAM,'center',DARK)
+  if(!state.solo && play.seats.length<2) text(g,tr('好友也走过来，就能一起玩'),W/2,150,11,CREAM,'center',DARK,W-16)
 }
 function mon(g,form,x,y,size,face=0,anim='Idle',shiny=false,t=now()) { const id=ids[form], b=art.imgs[id+'Idle']?.bounds; if(!b) return; art.sprite(id,x,y,face,art.imgs[id+anim]?anim:'Idle',size/Math.max(b.width,b.height),t,!!shiny,true) }
 
@@ -287,7 +289,7 @@ function contest(g,t,wall) {
   const list=Object.entries(play.acts||{})
   list.forEach(([i,a],n)=>{ const x=list.length>1?W/2+(n?78:-78):W/2, y=H-36; g.globalAlpha=.25; g.fillStyle='#fff6c0'; g.beginPath(); g.moveTo(x-10,0); g.lineTo(x+10,0); g.lineTo(x+46,y+4); g.lineTo(x-46,y+4); g.fill(); g.globalAlpha=1; oval(x,y+2,40,7,'#ffe9a8')
     poser(art,g,{...a,pose:a.step==='hat'?'':a.pose},state.players[+i],ids[a.form],x,y,wall,2); const word=a.step==='hat'?a.hatName:a.step==='pose'?a.poseName:a.step==='wait'?tr('准备好了！'):'' ; if(word) { text(g,a.step==='wait'?word:'◀ '+word+' ▶',x,H-10,12,both||+i===seat?SEAT[i]:CREAM,'center',DARK) }
-    if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK); for(let k=0;k<12;k++) heart(g,x-38+(k%6)*15,40+Math.floor(k/6)*12,3.4,'#ff7f94') } })
+    if(play.phase==='end'||a.step==='show') { text(g,a.award,x,26,list.length>1?9:13,GOLD,'center',DARK,list.length>1?148:W-16); for(let k=0;k<12;k++) heart(g,x-38+(k%6)*15,40+Math.floor(k/6)*12,3.4,'#ff7f94') } })
 }
 // The group photo, used in the viewfinder, on the print and in the journal.
 function bridge(g,night) {
@@ -334,15 +336,16 @@ function checkupCard(g,t,wall) {
   const {rect,oval}=art, c=play.card; backdrop(g,'#e3f1ee','#d4e8e4'); rect(38,8,244,168,'#4f7f86'); rect(40,10,240,164,'#fffefa'); rect(40,10,240,22,'#57b79c'); text(g,tr('伙伴体检卡'),W/2,26,13,'#fff')
   if(!c) { mon(g,play.form,W/2,130,72,0,'Idle',play.shiny); return }
   oval(88,112,34,9,'#cdeee6'); mon(g,play.form,88,116-Math.abs(Math.sin(wall*3))*3,62,0,'Idle',play.shiny); text(g,play.name,88,140,12,'#2f5a62')
-  c.rows.forEach(([a,b],n)=>{ text(g,a,140,58+n*28,10,'#57a08c','left'); g.fillStyle='#2f4a52'; text(g,b,166,58+n*28,b.length>9?9:11,'#2f4a52','left'); rect(140,64+n*28,128,1,'#d4e8e4') }); text(g,tr('医嘱：{advice}', { advice: c.advice }),W/2,166,11,'#c8553a')
+  g.font='bold 10px system-ui'; const values=Math.max(166,146+Math.max(...c.rows.map(([a])=>g.measureText(a).width)))
+  c.rows.forEach(([a,b],n)=>{ text(g,a,140,58+n*28,10,'#57a08c','left'); g.fillStyle='#2f4a52'; text(g,b,values,58+n*28,CJK.test(b)&&b.length>9?9:11,'#2f4a52','left',null,268-values); rect(140,64+n*28,128,1,'#d4e8e4') }); text(g,tr('医嘱：{advice}', { advice: c.advice }),W/2,166,11,'#c8553a','center',null,228)
 }
 function sheet(g,x,y,d) { const {rect}=art; rect(x-55,y-70,110,140,'#00000033'); rect(x-57,y-73,112,140,'#fffaf0'); rect(x-14,y-79,26,10,'#ffd36bcc'); doodle(art,g,x-1,y+32,d,1.7) }
 function sitting(g) { backdrop(g,'#e9d8b6','#dcc79c'); if(play.drawing) sheet(g,W/2,H/2,play.drawing) }
 const MARK={koi:tr('鱼'),ring:tr('圈'),drums:tr('鼓'),race:tr('跑'),ferris:tr('轮'),contest:tr('星'),photo:tr('照'),delivery:tr('送')}
 function card(g,t,wall) {
   const {rect,oval}=art, own=new Set(state.scene.trip.town?.stamps||[]), all=index?.town?.stamps||[]
-  backdrop(g,'#c8553a','#bd4c33'); rect(14,8,292,168,DARK); rect(16,10,288,164,'#fff6e0'); rect(16,10,288,20,RED); text(g,tr('枫桥镇集章卡'),W/2,24,12,CREAM)
-  all.forEach(([k,name],n)=>{ const x=54+(n%4)*71, y=57+Math.floor(n/4)*63; if(own.has(k)) { g.save(); g.translate(x,y); g.rotate((noise(n,3)-.5)*.5); oval(0,0,23,23,'#c23a34'); oval(0,0,20,20,'#fff2cf'); g.strokeStyle='#c23a34'; g.lineWidth=1.4; g.beginPath(); g.arc(0,0,17,0,7); g.stroke(); text(g,MARK[k]||tr('枫'),0,7,19,'#c23a34'); g.restore() } else { g.setLineDash([4,4]); g.strokeStyle='#c9ab84'; g.lineWidth=1.6; g.beginPath(); g.arc(x,y,22,0,7); g.stroke(); g.setLineDash([]) } text(g,name,x,y+33,9,own.has(k)?'#8a2f26':'#a58f74') })
-  text(g,tr('五个章：红叶头饰　八个章：一节写着你们名字的车厢'),W/2,169,8.4,'#8a5a3a')
+  backdrop(g,'#c8553a','#bd4c33'); rect(14,8,292,168,DARK); rect(16,10,288,164,'#fff6e0'); rect(16,10,288,20,RED); text(g,tr('枫桥镇集章卡'),W/2,24,12,CREAM,'center',null,276)
+  all.forEach(([k,name],n)=>{ const x=54+(n%4)*71, y=57+Math.floor(n/4)*63; if(own.has(k)) { g.save(); g.translate(x,y); g.rotate((noise(n,3)-.5)*.5); oval(0,0,23,23,'#c23a34'); oval(0,0,20,20,'#fff2cf'); g.strokeStyle='#c23a34'; g.lineWidth=1.4; g.beginPath(); g.arc(0,0,17,0,7); g.stroke(); text(g,MARK[k]||tr('枫'),0,7,19,'#c23a34','center',null,30); g.restore() } else { g.setLineDash([4,4]); g.strokeStyle='#c9ab84'; g.lineWidth=1.6; g.beginPath(); g.arc(x,y,22,0,7); g.stroke(); g.setLineDash([]) } text(g,name,x,y+33,9,own.has(k)?'#8a2f26':'#a58f74','center',null,68) })
+  text(g,tr('五个章：红叶头饰　八个章：一节写着你们名字的车厢'),W/2,169,8.4,'#8a5a3a','center',null,276)
 }
 const SCENES={koi,ring,drums,ferris,contest,photo,sort,checkup:checkupCard,sitting,card,race:(g,t,wall)=>{ backdrop(g,'#7fbf7a','#74b370'); art.oval(W/2,150,130,20,'#c96a48'); (play.runners||[]).forEach(([form,name,s,shiny,d,f,b,done],n)=>{ const x=52+n*72; mon(g,form,x,152-Math.abs(Math.sin(wall*5+n))*12,46,0,'Idle',shiny); text(g,name,x,172,9,s>=0?SEAT[s]:CREAM,'center',DARK); if(done!=null) text(g,tr('{done} 秒', { done }),x,86,10,CREAM,'center',DARK) }) }}

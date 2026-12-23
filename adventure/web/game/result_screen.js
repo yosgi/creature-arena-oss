@@ -1,5 +1,5 @@
 // Result of a battle: verdict, rewards, experience bars and evolutions.
-import { tr } from '../i18n.js'
+import { language, SOURCE, tr } from '../i18n.js'
 import { revealPopupElement } from '../popup.js'
 import * as field from '../field.js'
 import * as art from '../art.js'
@@ -27,6 +27,9 @@ function growthRows(a) {
     levelled: f.level > b.level, evolved: f.form !== b.form, capped: f.next == null,
     bar: [b.xp, b.floor ?? b.xp, b.next, f.xp, f.floor ?? f.xp, f.next] }]
 }
+// One line after another, as read out by a screen reader.
+const sentences = rows => language === SOURCE ? rows.join('。')
+  : rows.map(row => /[.!?…]$/.test(row) ? row : row + '.').join(' ')
 function growthRow(r, i) {
   const name = field.formName(r.old)
   const tag = r.fought ? '<em class="role fought">' + tr('上场') + '</em>' : '<em class="role bench">' + tr('跟队') + '</em>'
@@ -88,7 +91,7 @@ export function wildResult(a) {
     li.querySelector('.xpBar i').style.width=(segs[segs.length-1].to*100)+'%'
     li.querySelector('.xpBar').setAttribute('aria-valuenow',Math.round(segs[segs.length-1].to*100))
     li.querySelector('.gainLine').textContent=r.evolved?tr('即将进化！'):r.levelled?tr('等级提升！'):''
-    li.querySelector('.gainAnnouncement').textContent=lines[i].join('。')
+    li.querySelector('.gainAnnouncement').textContent=sentences(lines[i])
     li.classList.add('done')
     if (r.levelled) li.classList.add('levelled')
     if (r.evolved) li.classList.add('evolving')
@@ -125,7 +128,7 @@ export function wildResult(a) {
       const s=segs[seg]
       li.classList.add('active')
       li.querySelector('.xpBar i').style.width=((s.from+(s.to-s.from)*t)*100)+'%'
-      li.querySelector('.gainAnnouncement').textContent=lines[i].slice(0,seg+1).join('。')
+      li.querySelector('.gainAnnouncement').textContent=sentences(lines[i].slice(0,seg+1))
       if (t>=1) {
         if (seg===0 && r.levelled) beep('levelUp')
         if (seg+1<segs.length) { seg++; began=now+120 }

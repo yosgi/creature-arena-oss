@@ -244,7 +244,8 @@ def catalog(language):
     settings = languages()[language]
     entries = [e for rows in read(language).values() for e in rows]
     # The people and places of the story come before a creature or move that shares their name.
-    names = {'glossary': {row['source']: row['translation'] for row in glossary(language)}}
+    names = {'glossary': {row['source']: row['translation'] for row in glossary(language)
+                          if row['translation']}}
     if language != SOURCE:
         names.update(battle_names(settings['battle']))
     return Catalog(language, entries, names, settings.get('plural', 'other'))
