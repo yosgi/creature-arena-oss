@@ -25,11 +25,11 @@ class WarmupTest(unittest.TestCase):
         self.assertEqual([WAIT,WAIT],steps(dict(phase='boot',covered=True,held=True,since=900),dict(phase='boot',held=True,idleFor=9999)))
 
     def test_slow_files_let_the_player_in(self):
-        self.assertEqual([(False,True,False)],steps(dict(covered=True,since=4000)))
+        self.assertEqual([(False,True,False)],steps(dict(covered=True,since=12000)))
 
     def test_curtain_never_stays_when_boot_hangs_or_fails(self):
         self.assertEqual([WAIT,(False,True,False),(False,True,True),(False,True,True)],steps(
-            dict(phase='boot',covered=True,since=9000),dict(phase='boot',covered=True,since=10000),
+            dict(phase='boot',covered=True,since=24000),dict(phase='boot',covered=True,since=25000),
             dict(phase='boot',covered=True,failed=True),dict(phase='boot',covered=True,loaded=True)))
 
     def test_without_curtain_waits_for_a_still_player(self):
@@ -39,6 +39,26 @@ class WarmupTest(unittest.TestCase):
     def test_a_fight_boots_at_once_and_hands_over(self):
         self.assertEqual([(True,True,True),(True,False,True),(False,False,True)],steps(
             dict(covered=True,fighting=True),dict(fighting=True),dict(phase='boot',fighting=True)))
+
+    def test_a_couch_loads_both_arenas_one_after_the_other(self):
+        # Starting the second engine at that seat's first own battle froze both players for seconds.
+        code='''
+          import {pairWarmup} from './warmup.js'
+          const make=()=>({log:[],h:false,l:false,f:false,b:false,open(){this.log.push('open')},go(){this.log.push('go')},held(){return this.h},loaded(){return this.l},failed(){return this.f},fighting(){return this.b}})
+          const a=make(),b=make(),pages=[a,null],p=pairWarmup(()=>pages),out=[]
+          p.open();out.push(p.loaded());pages[1]=b;a.h=true;out.push(p.held());p.go();a.l=true;out.push(p.loaded());b.l=true;out.push(p.loaded())
+          const c=make(),d=make(),q=pairWarmup(()=>[c,d]);c.b=true;q.go();out.push([c.log,d.log]);d.b=true;q.go();out.push(d.log)
+          c.f=true;out.push(q.failed());d.l=true;out.push(q.loaded())
+          console.log(JSON.stringify([a.log,b.log,out]))'''
+        out=json.loads(subprocess.run(['node','--input-type=module','-e',code],cwd=WEB,capture_output=True,text=True,check=True).stdout)
+        self.assertEqual([['open','go'],['go'],[False,True,False,True,[['go','go'],['go']],['go'],False,True]],out)
+
+    def test_the_rehearsal_is_a_short_battle_the_server_hands_out(self):
+        from transport.resources import WEB_FILES
+        self.assertIn('battle_rehearsal.json',WEB_FILES)
+        packets=json.loads((WEB/'battle_rehearsal.json').read_text())
+        self.assertIn('state',packets[0])
+        self.assertLess(len(packets),60)
 
     def run_warmup(self, body):
         stub='''

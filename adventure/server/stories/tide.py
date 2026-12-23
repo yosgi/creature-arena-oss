@@ -303,7 +303,8 @@ class TideStory(DragonPhoto):
                 for seat in self.tide_seats():
                     self.life.coins[seat] += 30
                     self.record(seat, '接受乔叔的委托：买三份蜂蜜面包。')
-                    self.notice(seat, '乔叔的委托已开启 · 金币 +30')
+                    self.tell(seat, (('乔叔', '那就拜托你们啦！买面包的钱我先垫上，可别饿着自己。'),
+                                     ('旁白', '乔叔塞给每人 30 金币。委托已写进手记。')), '乔叔', both=False, cue='questAccept')
             elif cmd == 'later' and not story['accepted']:
                 for seat in self.tide_seats():
                     story['deferred'][seat] = True
@@ -331,7 +332,7 @@ class TideStory(DragonPhoto):
                 for seat in self.team(i):
                     self.record(seat, text)
                     if cmd == 'give_bread':
-                        self.notice(seat, '衣柜 + 赶海雨衣')
+                        self.big(seat, '乔叔送的赶海雨衣，已经挂进衣柜了。')
                     waiting = self.panel[seat] and self.panel[seat][0] == key
                     # A friend standing there sees it happen too.
                     if seat == i or self.near_dragon(seat, 46) and (

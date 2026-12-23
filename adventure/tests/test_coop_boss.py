@@ -137,21 +137,9 @@ class WildPicker(unittest.TestCase):
 
 
 class CoopBoss(unittest.TestCase):
-    def test_elites_are_solo_only(self):
-        # Elites were not balanced for two: the panel has no "invite", and a forged coop request
-        # is refused, with neither an invitation nor a battle.
+    def test_elites_can_be_fought_together(self):
         elites = [k for k, s in SPOTS.items() if s['kind'] == 'elite']
         self.assertTrue(elites)
-        for solo in (False, True):
-            for k in elites:
-                f = game(solo)
-                f.add_mon(0, member('pichu', 8, 9))
-                f.request(0, k, True)
-                self.assertIsNone(f.invite, k)
-                self.assertIsNone(f.fights[0], k)
-                self.assertIn('独自挑战', f.notices[0][1] if f.notices[0] else '', k)
-        # The panel of an elite whose hiding place was found (step 4 of the trail) only has
-        # "alone", for one player and for two.
         for solo in (False, True):
             f = game(solo)
             f.add_mon(0, member('pichu', 8, 9))
@@ -160,8 +148,8 @@ class CoopBoss(unittest.TestCase):
             for k in elites:
                 f.panel[0] = (k, 1)
                 buttons = [b[0] for b in f.actions(0)['buttons']]
-                self.assertNotIn('coop', buttons, k)
                 self.assertIn('fight', buttons, k)
+                self.assertIn('coop', buttons, k)
 
     def test_every_coop_trial_is_two_trainers_against_one_boss(self):
         for k in COOP_SPOTS:

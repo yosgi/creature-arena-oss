@@ -88,10 +88,16 @@ export const engine = (window.prologueEngine = {
       }
     })
   },
+  // The sample battle for the arena to play while nobody sees it (battle.html), fetched with the
+  // engine. A real battle that is waiting goes first.
+  sample: null,
+  rehearsal() { return this.rehearsing() ? this.sample : null },
+  rehearsing: () => !state?.fight,
   preload(hold = false) {
     if (!hold) this.release()
     if (this.controlOnly || this.frame || this.loading) return
     this.holding = hold
+    if (hold) this.sample = fetch('./battle_rehearsal.json').then(r => (r.ok ? r.json() : null), () => null)
     const start = () => new Promise(resolve => {
       if (this.controlOnly || this.frame) { resolve(); return }
       this.finishLoad = resolve
@@ -143,8 +149,10 @@ export const engine = (window.prologueEngine = {
     this.controlOnly = control
     document.body.toggleAttribute('data-control-only', control)
     if (control) {
-      // A preloaded WASM instance is also released, including its WebGL context.
-      this.releaseRenderer()
+      // A running engine is only put to sleep: starting another for this seat's next own battle
+      // would freeze both seats for seconds. One still loading is given up.
+      if (this.loaded) this.park()
+      else this.releaseRenderer()
       this.sync({fight: state.fight})
     } else {
       sharedHand.clear()
@@ -160,6 +168,13 @@ export const engine = (window.prologueEngine = {
       }
     }
     this.update()
+  },
+  // Puts the loaded arena away between battles, or while the other seat's shows the shared one.
+  park() {
+    this.showFrame(false)
+    this.push({ stop: true })
+    this.started = ''
+    this.showing = ''
   },
   releaseRenderer() {
     this.completeLoad()
@@ -200,6 +215,7 @@ export const engine = (window.prologueEngine = {
       source.addEventListener('keydown', e => { arenaKey(); window.onkeydown?.(e) }, true)
       source.addEventListener('keyup', e => window.onkeyup?.(e), true)
     }
+    this.sample = null
     this.completeLoad()
     this.push({ mute: !enabled })
     this.mixAudio()
@@ -257,10 +273,7 @@ export const engine = (window.prologueEngine = {
   },
   stop() {
     intro.stop()
-    this.showFrame(false)
-    this.push({ stop: true })
-    this.started = ''
-    this.showing = ''
+    this.park()
     this.lastFrame = null
     timing.forget()
     this.recoveries = 0

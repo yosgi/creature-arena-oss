@@ -36,16 +36,23 @@ class Mounts(SeaLife):
         self.init_reins()
 
     def mount_ready(self, i, wild=None, kind='water'):
-        """First partner in the team that can be ridden now, on water by default: (index, partner)
-        or None.
+        """First partner that can be ridden now, on water by default: (index, partner) or None.
+        The team comes first. A story partner also comes when called from the box: with a full
+        team Lapras lands there, and nobody could reach the island.
         """
-        for n in self.party[i]:
+        boxed = [n for n in range(len(self.books[i])) if n not in self.party[i]]
+        for n in filter(lambda n: self.on_call(i, n), [*self.party[i], *boxed]):
             mon = self.books[i][n]
             ride = RIDES.get(mon.get('form'))
             if (ride and ride['kind'] == kind and not mon.get('released') and ready(mon)
                 and (wild is None or ride['wild'] == wild)):
                 return n, mon
         return None
+
+    def on_call(self, i, n):
+        """Whether this partner comes when a mount is wanted."""
+        return (type(n) is int and 0 <= n < len(self.books[i])
+                and (n in self.party[i] or bool(self.books[i][n].get('bond'))))
 
     def mount_busy(self, i):
         return bool(self.fights[i] or self.results[i] or self.panel[i] or self.life.talk[i]
@@ -115,7 +122,7 @@ class Mounts(SeaLife):
         for a in range(x-2, x+3):
             for b in range(y-2, y+3):
                 if (a, b) in skip or not ((a, b) in main or (a, b) in shore['isle'] or
-                                          (a, b) in shore['story'] and self.lake_cleared()):
+                                          (a, b) in shore['story'] and self.lake_island_open()):
                     continue
                 d = math.dist(center(a, b), at)
                 if d <= LAND_REACH and (best is None or d < best[0]):
@@ -270,8 +277,7 @@ class Mounts(SeaLife):
                 return False
             return True
         n = r['n']
-        ok = (type(n) is int and n in self.party[i] and 0 <= n < len(self.books[i])
-              and not self.books[i][n].get('released') and self.books[i][n]['form'] == r['form'])
+        ok = (self.on_call(i, n) and not self.books[i][n].get('released') and self.books[i][n]['form'] == r['form'])
         if land and (ok or r.get('lent')):
             return True
         if r['ph'] != 'off' and (not ok or self.bay_held(i) or self.lake_rides[i]):
@@ -633,11 +639,22 @@ class Mounts(SeaLife):
             return False
         x = 17 if side > 0 else 64*TILE-17
         mate = self.rider_mate(i)
+        friend = self.company(i)
+        if mate is None and friend is not None:
+            # On a mount of their own beside this one, the friend swims along; otherwise wait.
+            o = self.players[friend].get('ride')
+            if not (o and o['ph'] == 'ride' and not self.steed_kind(o)
+                    and math.dist(o['at'], r['at']) < 10*TILE and not self.mount_busy(friend)):
+                self.sea_say(i, 'wait', say('{name}还在那边等我，回去叫上再一起走。',
+                                            name=self.partner_name(i)), 5)
+                return False
+            mate = friend
         for seat in [i]+([mate] if mate is not None else []):
             q = self.players[seat]
+            y = q['ride']['at'][1] if seat != i and q['ride']['seat'] == 0 else r['at'][1]
             q['region'] = q['ride']['z'] = to
-            q['ride']['at'] = [x, r['at'][1]]
-            q['pos'] = [x, r['at'][1]]
+            q['ride']['at'] = [x, y]
+            q['pos'] = [x, y]
             self.sea_goal[seat] = []
             self.events[seat] = self.notices[seat] = None
             self.changes[seat] += 1
@@ -667,8 +684,7 @@ class Mounts(SeaLife):
                     and (self.steed_load(i, r) if land else seas.open_water(p['region'], r['at'])))
             if good and r['seat'] == 0:
                 n = r.get('n')
-                good = (type(n) is int and n in self.party[i]
-                        and self.books[i][n].get('form') == r['form'] and ready(self.books[i][n]))
+                good = (self.on_call(i, n) and self.books[i][n].get('form') == r['form'] and ready(self.books[i][n]))
             if not good:
                 p.pop('ride')
                 continue

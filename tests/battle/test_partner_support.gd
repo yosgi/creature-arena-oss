@@ -117,6 +117,15 @@ func _initialize() -> void:
 	renderer.setup(Vector2(480, 576), 32.0)
 	for terrain_id in ["electric", "sand", "ice", "lava"]:
 		_check(renderer.get_terrain_texture(terrain_id) != null, "%s has a terrain texture" % terrain_id)
+	# Baking takes hundreds of milliseconds in the browser: the next battle must reuse the pictures.
+	var second = TerrainRenderer.new()
+	second.use_atlas = false
+	second.setup(Vector2(480, 576), 32.0)
+	_check(second.get_terrain_texture("lava") == renderer.get_terrain_texture("lava"), "battles share the baked terrain")
+	second.setup(Vector2(320, 320), 32.0)
+	_check(second.get_terrain_texture("lava") != renderer.get_terrain_texture("lava"), "another arena size is baked anew")
+	_check(renderer.get_terrain_texture("lava") != null, "the first battle keeps its own terrain")
+	second.free()
 	renderer.free()
 	# Force UI scripts to parse with the new event and tooltip paths.
 	_check(ArenaView != null and BattleHud != null, "view and HUD scripts load")

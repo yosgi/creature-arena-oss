@@ -19,6 +19,7 @@ from random import Random
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ROOT
+from field.dialogue import JOINT, UNKNOWN
 from i18n import say
 from stories.episode import Episode
 from world.places import SPOTS
@@ -132,6 +133,8 @@ CARDS = {
         (END, STAY, '说秋千上总有个凉凉的人和他一起坐。'),
     ]),
 }
+
+JOINT[HOME_TALK] = JOINT[GHOST] = (TOGETHER, STAY)
 
 
 def register(places):
@@ -352,9 +355,12 @@ class SchoolStory:
     def school_enter(self, i):
         stage = self.school_stage()
         if stage == 'quiet':
-            self.notice(i, '林子里有小孩在数数。「七……八……九……」数到九，又从头数起。')
+            text = '林子里有小孩在数数。「七……八……九……」数到九，又从头数起。'
+            first = 'school_counting' not in self.seen[i]
+            self.seen[i]['school_counting'] = 1
+            (self.big if first else self.notice)(i, text)
         elif self.school_stolen(i):
-            self.notice(i, '影子嗖地掠过来，又把手记叼走了。')
+            self.big(i, '影子嗖地掠过来，又把手记叼走了。')
             if not self.school_scene:
                 self.school_play('again', i)
         if stage == STAY:
@@ -473,7 +479,7 @@ class SchoolStory:
                 and not self.results[n]]
         for n in self.school_seats():
             if n not in near:
-                self.notice(n, '远处的旧铃响了一声。手记回来了，放学小路也通了。')
+                self.big(n, '远处的旧铃响了一声。手记回来了，放学小路也通了。')
         self.school_play('hug', i, near or [i], HOME_TALK)
 
     def school_choose(self, i, cmd):
@@ -483,7 +489,8 @@ class SchoolStory:
         self.flags[VOTES[i]] = cmd
         self.want_save = True
         j = 1-i
-        if not self.solo and not self.offline[j] and self.flags.get(VOTES[j]) != cmd:
+        if (not self.solo and not self.offline[j] and not self.agreed
+            and self.flags.get(VOTES[j]) != cmd):
             self.notice(j,
                         say('{name}想让阿影{choice}。去最后一间教室一起决定吧。', name=self.school_name(i),
                             choice=CHOICES[cmd]))
@@ -495,7 +502,7 @@ class SchoolStory:
             return self.school_join(1 if self.flags.get(HAUNT) == '1' and not self.solo else 0)
         self.school_finish(STAY)
         for n in self.school_seats():
-            self.notice(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
+            self.big(n, '阿影拍了拍胸口，留下来看门。以后随时可以来找它玩。')
 
     def school_finish(self, end):
         self.flags[END] = end
@@ -531,7 +538,7 @@ class SchoolStory:
                 self.school_play('leave', seat, here, gain=(seat, gain))
         for i in self.school_seats():
             if i != seat:
-                self.notice(i, say('阿影钻进了{name}的影子里，一起放学了。', name=self.school_name(seat)))
+                self.big(i, say('阿影钻进了{name}的影子里，一起放学了。', name=self.school_name(seat)))
 
     def school_after_trial(self, trial, outcome):
         """A playful battle: win, loss, draw, retreat and disconnect all count, so nobody gets
@@ -653,7 +660,7 @@ class SchoolStory:
         scene = self.school_scene
         if START in self.flags or DONE in self.flags:
             return bool(scene and scene['kind'] == 'theft')
-        self.notice(i, '推不开。门后有人捂着嘴在笑。')
+        self.tell(i, (('旁白', '推不开。门后有人捂着嘴在笑。'), (UNKNOWN, '嘻嘻……')), UNKNOWN, both=False)
         return True
 
     def school_target(self):
@@ -705,7 +712,7 @@ class SchoolStory:
         elif key == LIGHT:
             self.notice(i, '窗外的光斜斜地落在地板上，影子拉得老长。')
         elif key == SHUT:
-            self.notice(i, '门关着。门后有人在小声数数，数到九就停了。')
+            self.tell(i, ((UNKNOWN, '七……八……九……'), ('旁白', '门关着。门后的声音数到九就停了。')), UNKNOWN)
         elif key == SWING and not self.school_kids():
             self.school_mark('swing', self.school_owner(i))
             if self.school_owner(i):

@@ -56,11 +56,11 @@ dialog:not([open]) { pointer-events:none }
   animation-duration:.29s;
 }
 
-#catchReward .cr-card {
+.catchCard .cr-card {
   transform:none; translate:var(--popup-back) 0; scale:.98;
   transition:translate .18s ease-in, scale .18s ease-in;
 }
-#catchReward.show .cr-card {
+.catchCard.show .cr-card {
   translate:0 0; scale:1;
   animation:seatPopupIn .37s cubic-bezier(.16,.8,.3,1) both;
 }
@@ -90,7 +90,7 @@ body[data-half=right] #evoCeremony { left:50% }
   dialog, dialog[open], dialog[open]::backdrop,
   #ui > .dialog.card, #ui[data-kind] > .center.card,
   #pause > .card, #requestBar, #wildJoinBar, #toast,
-  #catchReward .cr-card, #catchReward.show .cr-card,
+  .catchCard .cr-card, .catchCard.show .cr-card,
   #signCard, #signCard.show, #haulCard, #haulCard.show,
   #reelGame, #reelGame.show, #evoCeremony, #evoCeremony.open {
     animation:none !important; transition:none !important;

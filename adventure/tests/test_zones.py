@@ -12,6 +12,7 @@ from unittest.mock import patch
 import world
 from activities.life import GOODS, PEOPLE, PIERS
 from rooms import saves
+from stories.homes import ROOMS as HOMES
 from stories.lamplight import LAMP_KEY, LAMP_ROOMS
 from world import regions
 from world.places import SPOTS, TRACKS
@@ -100,6 +101,7 @@ class Ids(unittest.TestCase):
                                'room.cheese_house', 'room.old_school', 'room.wreck_hold',
                                'room.maple_bakery', 'room.sprout_lobby', 'room.sprout_checkup',
                                'room.sprout_lab', 'room.sprout_canteen')}
+        ch1_rooms |= HOMES
         self.assertTrue(all(s['z'] < OUTDOORS or s['z'] in ch1_rooms for s in SPOTS.values()))
         self.assertTrue(all(a < OUTDOORS and b < OUTDOORS for _, _, a, b in TRACKS))
         # The door of every room is in its own zone, and leaving goes back there.
@@ -108,11 +110,12 @@ class Ids(unittest.TestCase):
             # floors upstairs have no street door; the stairs lead to the lobby of the same
             # building
             if ROOM_TABLE[n][0] in UPSTAIRS:
-                self.assertEqual([REGION_INDEX[UPSTAIRS[ROOM_TABLE[n][0]][0]]],
-                                 [g['to'] for g in GATES[OUTDOORS+n]])
+                self.assertEqual(REGION_INDEX[UPSTAIRS[ROOM_TABLE[n][0]][0]],
+                                 GATES[OUTDOORS+n][0]['to'])
                 continue
             self.assertIn(OUTDOORS+n, [g['to'] for g in GATES[z]])
-            self.assertEqual([z], [g['to'] for g in GATES[OUTDOORS+n]])
+            self.assertEqual(z, GATES[OUTDOORS+n][0]['to'])
+            self.assertTrue(all(g['kind'] == 'stairs' for g in GATES[OUTDOORS+n][1:]))
         self.assertEqual(len(SIGNS), OUTDOORS)
 
 

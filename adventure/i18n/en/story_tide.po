@@ -378,13 +378,15 @@ msgstr "We set off from Tide Town and promised to meet at the championship with 
 msgid "接受乔叔的委托：买三份蜂蜜面包。"
 msgstr "We said yes to Uncle Joe: three loaves of Honey Bread."
 
+#. said by 乔叔
 #: server/stories/tide.py
-msgid "乔叔的委托已开启"
-msgstr "New errand from Uncle Joe"
+msgid "那就拜托你们啦！买面包的钱我先垫上，可别饿着自己。"
+msgstr "I'm counting on you! Here is money for the bread, and don't go hungry yourselves."
 
+#. said by 旁白
 #: server/stories/tide.py
-msgid "金币 +30"
-msgstr "+30 coins"
+msgid "乔叔塞给每人 30 金币。委托已写进手记。"
+msgstr "Uncle Joe hands each of you 30 coins. The errand is in your journal."
 
 #: server/stories/tide.py
 msgid "电龙一直望着大海，没有回应。"
@@ -396,8 +398,8 @@ msgid "太好了！这件赶海雨衣送给你们。以后出去旅行，也能�
 msgstr "Oh, that's wonderful! This Beachcomber Raincoat is for you. It'll be handy on your travels too."
 
 #: server/stories/tide.py
-msgid "衣柜 + 赶海雨衣"
-msgstr "Wardrobe + Beachcomber Raincoat"
+msgid "乔叔送的赶海雨衣，已经挂进衣柜了。"
+msgstr "Uncle Joe's beachcomber raincoat now hangs in your wardrobe."
 
 #: server/stories/tide.py
 msgid "乔叔的委托"

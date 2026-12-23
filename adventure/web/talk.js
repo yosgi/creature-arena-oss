@@ -1,5 +1,7 @@
-import { COUCH_KEYS } from './pad.js'
+import { COUCH_KEYS, gamepads } from './pad.js'
 import { dress, hop } from './speakers.js'
+import { reveal, dim } from './reveal.js'
+import { caps, drawChoices, paintChoices } from './choices.js'
 // Shared dialogue in couch play: when both players see the same conversation, the host (couch.js)
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
 // choices still run through their own code. This module decides whether to merge and what the other
@@ -38,7 +40,7 @@ const TOGETHER = {
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
 // The box. press(i) reports a click or tap on button i; -1 is "continue", -2 is "back".
-export function createTalk(press) {
+export function createTalk(press, seats = () => []) {
   const box = document.createElement('section')
   box.id = 'sharedTalk'
   box.hidden = true
@@ -50,39 +52,54 @@ export function createTalk(press) {
   box.addEventListener('pointerdown', e => e.preventDefault())
   document.body.appendChild(box)
   const [face, name, count] = box.firstChild.children, line = box.children[1], foot = box.lastChild
-  let drawn = '', spoke = ''
-  function button(label, i, gold, who, key = '', back = false) {
+  let drawn = '', spoke = '', told = ''
+  // One button with its keys in front, as in the rows of choices.js.
+  function button(label, i, gold, slot, keys) {
     const b = document.createElement('button')
     b.type = 'button'
     b.tabIndex = -1
-    b.textContent = label
-    b.classList.toggle('gold', gold)
-    if (key) b.dataset.key = key
-    if (i === -2 || back) b.dataset.back = ''
-    for (const [seat, onPad] of who) {
-      const tag = document.createElement('i')
-      tag.className = 'seat' + seat
-      tag.textContent = seat + 'P'
-      tag.dataset.key = onPad ? 'A' : COUCH_KEYS[seat].A
-      b.append(tag)
-    }
+    b.className = gold ? 'talkOn' : 'pickLeave'
+    b.append(caps(keys, slot), label)
     b.onclick = () => press(i)
     foot.append(b)
   }
+  let picking = null, litAt = 0
+  requestAnimationFrame(function draw() {
+    if (picking && !box.hidden) {
+      const [one, two] = seats().map(seat => seat?.holds?.())
+      // A decision of both comes from the server and is the same on both pages.
+      const rows = [...(one?.view || []), ...(two?.view || [])]
+      const holds = rows.filter((row, n) => rows.findIndex(other => other.seat === row.seat) === n)
+      if (one) paintChoices(box, holds, one.names, one.hint(picking.say))
+    }
+    requestAnimationFrame(draw)
+  })
   return {
     hide() {
+      picking = null
       if (!box.hidden) box.hidden = true
-      drawn = spoke = ''
+      drawn = spoke = told = ''
     },
     show(a, b) {
+      // With two controllers both seats read A / B, also before the second one was first pressed.
+      if (gamepads().filter(pad => pad?.connected).length > 1) {
+        const own = { a: 'A', b: 'B', y: 'Y', x: 'X', leave: 'X', start: 'Start' }
+        ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
+      }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.focus, b.focus, a.pad, b.pad, a.onBack, b.onBack, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, !!a.face, a.speaker])
       if (key === drawn) return
       drawn = key
       const by = a.speaker || { kind: 'person', name: who, color: '' }
       dress(box, box.firstChild, name, by, by.mark, spoke !== by.kind + by.name)
       spoke = by.kind + by.name
-      line.textContent = text.join('\n')
+      const words = a.id + at + text
+      if (words !== told) {
+        const hold = reveal(line, text.join('\n'))
+        dim(box, hold)
+        litAt = performance.now() + hold
+      } else if (performance.now() > litAt) dim(box, 0) // a redraw must not dim the buttons again
+      told = words
       count.textContent = a.rows.length > 1 ? at + 1 + ' / ' + a.rows.length : ''
       face.hidden = !a.face
       if (a.face) {
@@ -92,18 +109,27 @@ export function createTalk(press) {
         c.drawImage(a.face, 0, 0, 48, 48)
       }
       foot.textContent = ''
-      const hint = document.createElement('span')
+      box.querySelector('.picks')?.remove()
       // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
-      hint.textContent = real.some(cmd => !partnerMove(a.id, cmd)) ? tr('各自选择') : real.length > 1 ? tr('谁选都算两个人的') : tr('谁按确认都行')
+      const own = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd))
+      picking = a.picks && b.picks ? { say: own ? tr('长按按键来选，各选各的') : tr('长按按键来选，谁选都算两个人的') } : null
+      box.classList.toggle('picking', !!picking)
+      if (picking) {
+        const keys = slot => [...new Set([a, b].map(one => one.picks.keys[slot === a.picks.out ? 'leave' : slot]))]
+        const both = act => { for (const seat of a.picks.joint ? seats().slice(0, 1) : seats()) act(seat) }
+        drawChoices(box, a.picks.rows, keys, n => seats()[0]?.holdChoice(n), a.picks.way ? [a.picks.way, () => both(seat => seat?.leaveTalk()), a.picks.out] : null)
+        box.hidden = false
+        return
+      }
+      const hint = document.createElement('span')
+      hint.textContent = own ? tr('各自选择') : real.length > 1 ? tr('谁选都算两个人的') : tr('谁按确认都行')
       foot.append(hint)
-      // The confirm key is shown at each player's cursor, or on the button when there is only
-      // "continue"; the back key on "back". Seats using the keyboard get their keyboard key.
-      const both = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])].join(' / ')
-      const on = test => [[1, a.pad], [2, b.pad]].filter(([s]) => test(s === 1 ? a : b))
-      if (a.choices.length) a.choices.forEach((label, i) => button(label, i, i === 0, a.choices.length > 1 ? on(x => x.focus === i) : [], i === a.back ? both('B') : '', i === a.back))
-      else button(tr('继续　›'), -1, true, [], both('A'))
-      if (a.back < 0) button(tr('返回'), -2, false, a.choices.length ? on(x => x.onBack) : [], both('B'))
+      // The keys of both seats: one when they are the same (two controllers).
+      const keys = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])]
+      const go = a.choices.findIndex((label, n) => n !== a.back)
+      button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
+      button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
       box.hidden = false
     },
   }

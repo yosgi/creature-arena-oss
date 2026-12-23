@@ -1,0 +1,100 @@
+"""When the two trainers cannot agree: after the second disagreement a duel settles who chooses.
+The joint decisions themselves are in dialogue.py.
+"""
+from i18n import say
+
+SETTLE = 'settle'  # both read it: let a duel decide
+QUARRELS = 2  # disagreements before that
+
+
+class Settling:
+    """Mixed into Field."""
+
+    def init_settle(self):
+        self.split = [None, 0]  # the decision they disagree about, and how often so far
+        self.let_go = [True, True]  # each disagreement needs a fresh press
+        self.pressed = [-99, -99]  # last report of a held choice
+        self.settling = None  # dict(key, hour, duel): the decision a duel is about
+        self.decider = None  # (panel key, seat): the winner chooses alone
+
+    def disagree(self):
+        """Both bars are full, on different choices."""
+        host = 1 if self.listen[0] is not None else 0
+        key = self.panel[host][0]
+        self.split = [key, self.split[1]+1 if self.split[0] == key else 1]
+        self.pledges, self.let_go = [None, None], [False, False]
+        if self.split[1] < QUARRELS or self.players[0].get('ride') or self.players[1].get('ride'):
+            return
+        self.settling = dict(key=key, hour=self.resting, duel=None)
+        self.listen, self.mirror = [None, None], [None, None]
+        self.ticket += 1
+        for i in range(2):
+            self.stop(i)
+            self.panel[i] = (SETTLE, self.ticket)
+            self.changes[i] += 1
+            self.offered[i] = self.ticket
+
+    def settle_panel(self, i, ticket):
+        a, b = self.partner_name(1), self.partner_name(0)
+        return self.story_panel(dict(
+            ticket=ticket, id=SETTLE, title='一决胜负', form='', level=0,
+            text=self.tide_lines(((a, '咱俩又想不到一块儿去了。'), (b, '那我们来决胜负吧，赢的人说了算！'))),
+            buttons=[['go', '来，决胜负！'], ['yield', '听你的']]))
+
+    def settle_act(self, i, value):
+        """An answer to that: fight, or let the friend choose."""
+        if (not self.settling or not isinstance(value, list) or len(value) != 2
+            or value[0] != self.panel[i][1]):
+            return
+        if value[1] == 'yield':
+            return self.choose_alone(1-i)
+        if value[1] != 'go' or any(self.fights) or any(self.results) or any(self.offline):
+            return
+        self.panel[0] = self.panel[1] = None
+        self.begin_trial(i, 'duel', True)
+        self.settling['duel'] = self.fights[i]
+        if not self.fights[i]:
+            self.settling, self.split = None, [None, 0]
+
+    def duel_settled(self, trial, outcome):
+        """The duel is over. Without a winner they talk it over again."""
+        if not self.settling or self.settling['duel'] is not trial:
+            return
+        self.settling['duel'] = None
+        if outcome in ('A', 'B'):
+            self.settling['winner'] = trial.host if outcome == 'A' else 1-trial.host
+        else:
+            self.settling, self.split = None, [None, 0]
+
+    def tick_settle(self):
+        if not self.settling:
+            return
+        if any(self.offline):
+            self.drop_settle()
+        elif 'winner' in self.settling:
+            if not any(self.results) and not any(self.fights) and not any(self.panel):
+                self.choose_alone(self.settling['winner'])
+        elif not self.settling['duel'] and not all(p and p[0] == SETTLE for p in self.panel):
+            self.drop_settle()  # one of them walked away from it
+
+    def drop_settle(self):
+        for i, panel in enumerate(self.panel):
+            if panel and panel[0] == SETTLE:
+                self.panel[i] = None
+                self.changes[i] += 1
+        self.settling, self.split = None, [None, 0]
+
+    def choose_alone(self, seat):
+        """Open the decision again; only this trainer's hold counts now."""
+        what, self.settling = self.settling, None
+        self.split, self.let_go = [None, 0], [True, True]
+        self.panel[0] = self.panel[1] = None
+        self.decider = (what['key'], seat)
+        self.notice(1-seat, say('这次听{name}的。', name=self.partner_name(1-seat)))
+        if what['hour'] is not None:
+            if not self.ask_rest(seat, what['hour']):
+                self.decider = None
+            return
+        self.ticket += 1
+        self.panel[seat] = (what['key'], self.ticket)
+        self.changes[seat] += 1

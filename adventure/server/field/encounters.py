@@ -79,17 +79,24 @@ class Encounters:
                     and self.players[j]['region'] == self.players[i]['region'])
 
     def nearby_wild_fight(self, i):
-        """Only a free, nearby human can join the other trainer's live encounter."""
+        """The friend's wild battle, when this trainer is free and near enough to join at once."""
+        f, p, other = self.wild_fight(i), self.players[i], self.players[1-i]
+        if (not f or self.panel[i] or math.dist(p['pos'], other['pos']) > 110
+            or not (p.get('ride') and other.get('ride')
+                    or visible(p['pos'], other['pos'], p['region']))):
+            return None
+        return f
+
+    def wild_fight(self, i):
+        """The friend's wild battle, when a second trainer on the same map can still join it."""
         j = 1-i
         f = self.fights[j]
         p, other = self.players[i], self.players[j]
         if (self.solo or self.offline[i] or self.offline[j] or self.fights[i] or self.results[i]
-            or self.staff_approach[i] or self.panel[i] or self.life.talk[i] or self.life.lines[i]
+            or self.staff_approach[i] or self.life.talk[i] or self.life.lines[i]
             or self.invite or not isinstance(f, Encounter) or len(f.seats) != 1 or f.retreating
             or f.outcome or f.game.winner or p['region'] != other['region'] or self.fog_apart()
-            or math.dist(p['pos'], other['pos']) > 110
-            or not (p.get('ride') and other.get('ride')
-                    or visible(p['pos'], other['pos'], p['region']))):
+            or bool(p.get('ride')) != bool(other.get('ride'))):
             return None
         return f
 
@@ -142,6 +149,10 @@ class Encounters:
         self.changes[i] += 1
         self.results[i] = None
         self.gym_result(i)
+        if done and done.get('joinedCard'):
+            # The card for a partner won in this battle waits until the result is closed.
+            self.gains[i] = done['joinedCard']
+            self.gains[i][1] = self.now
         if done:
             for mark, closed in RESULTS.items():
                 if done.get(mark):

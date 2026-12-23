@@ -258,7 +258,6 @@ class Steeds:
             if why is None:
                 # Getting off moves the rider a little, so do not measure the distance to the
                 # signpost again.
-                self.steed_end(i, False)
                 self.warp_go(i, value)
             elif why:
                 self.notice(i, why)
@@ -313,6 +312,7 @@ class Steeds:
         go(i)
         if p['region'] == old:
             r['v'] = 0
+            self.exit_used[i] = None
             return
         z = p['region']
         door = next((g for g in GATES[z] if g['to'] == old
@@ -323,7 +323,7 @@ class Steeds:
         r.pop('hop', None)
         if mate is not None:
             q = self.players[mate]
-            if not self.solo:
+            if not self.solo and q['region'] != z:  # an exit takes both along by itself
                 go(mate)
             if q['region'] == z:
                 q['ride'].update(z=z, at=list(r['at']), a=r['a'])
@@ -430,6 +430,13 @@ class Steeds:
             v = self.steed_step(i, r, a, v, walls, dt, want)
         r['v'] = round(v, 1)
         p.update(pos=list(r['at']), face=facing(a), moving=v > 6)
+        door = v and self.stepped_out(i, z, p['pos'])
+        if door:
+            if r.get('lent'):
+                self.sea_say(i, 'lent', '它回头朝铃野那边看了看，不肯走远。', 5)
+            else:
+                self.steed_carry(i, lambda seat: self.cross(seat, door))
+            return
         self.reins_tick(i, r)
 
     def steed_follow(self, i, r, walls, dt):

@@ -166,7 +166,10 @@ class RanchStory:
             self.life.coins[i] -= price
             self.flags[CHOICE] = str(i)
             self.flags[PAID] = str(price)
-            self.notice(i, say('交给阿响 {price} 金币', price=price))
+            self.tell(i, (('旁白', say('{name}数出 {price} 金币，放进阿响手里。钱袋里还剩 {left} 金币。',
+                                    name=self.players[i].get('name') or '你', price=price,
+                                    left=self.life.coins[i])),
+                          ('阿响', '够了够了！两位真是大好人，我这就去买药。')), '阿响')
         else:
             self.flags[CHOICE] = 'refused'
         self.ranch_herder_post(self.life.residents[HERDER])
@@ -272,7 +275,7 @@ class RanchStory:
             # Each player gets the gift; what does not fit into the bag becomes coins (stow).
             gift = listing(self.stow(seat, item, qty) for item, qty in GIFT)
             self.record(seat, say('阿牧的谢礼：{gift}。', gift=gift))
-            self.notice(seat, note+say('阿牧的谢礼：{gift}', gift=gift))
+            self.big(seat, note+say('阿牧的谢礼：{gift}', gift=gift))
         self.ranch_herder_post(self.life.residents[HERDER])
         self.ranch_record(self.flags[FRAUD])
         for seat in seats:

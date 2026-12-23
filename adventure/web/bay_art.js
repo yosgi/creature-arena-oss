@@ -3,7 +3,8 @@
 // Huts start from the town's house sheet and are sooted, burnt through and collapsed per pixel.
 
 const canvas = (w, h, paint) => {
-  const im = document.createElement('canvas')
+  // Also runs in sprite_worker.js, which has no document.
+  const im = typeof document === 'undefined' ? new OffscreenCanvas(w, h) : document.createElement('canvas')
   im.width = w; im.height = h
   const g = im.getContext('2d', { willReadFrequently: true })
   g.imageSmoothingEnabled = false
@@ -43,6 +44,8 @@ export const FRAMES = 14
 export const FLAMES = { s: [14, 18], m: [24, 34], l: [38, 54] }
 const HEAT = [[.8, [255, 246, 196]], [.52, [255, 214, 84]], [.28, [255, 156, 44]], [.1, [238, 92, 28]], [0, [160, 42, 22]]]
 const flames = {}
+export const hasFlame = size => !!flames[size]
+export const keepFlame = (size, im) => { flames[size] ||= im }
 export function flame(size) {
   if (flames[size]) return flames[size]
   const [w, h] = FLAMES[size]
@@ -107,6 +110,7 @@ const RUIN = ['collapsed', 'collapsed', 'charred', 'collapsed', 'burning']
 const huts = new Map()
 export const hutKey = (n, state) => state === 'out' ? n + 'out' : n + state
 export const hasHut = (n, state) => huts.has(hutKey(n, state))
+export const keepHut = (n, state, im) => { if (!hasHut(n, state)) huts.set(hutKey(n, state), im) }
 export function hut(sheet, n, state) {
   const key = hutKey(n, state)
   if (!huts.has(key)) huts.set(key, bakeHut(sheet, n, state))

@@ -155,7 +155,7 @@ class DragonPhoto:
                     if waiting:
                         self.panel[j] = None
                         self.changes[j] += 1
-                    self.notice(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
+                    self.big(j, '乔叔拍了一张灯塔下的合照 · 收进手记')
         self.tide_open(i, PRINT)
 
     # Greeting and petting. When someone approaches, it wags its tail and lights up (GREET); after

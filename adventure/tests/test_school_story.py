@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from rooms.session import Adventure
+from reading import read_all
 from stories import school
 from stories.school import (
     BELL, BLUE_DOOR, BOARD, CARDS, COUNTED, DESKS, DONE, EARS_TALK, END, END_DAY, FOREST, FOUND,
@@ -154,7 +155,9 @@ class Opening(Helpers):
         gate = next(g for g in GATES[FOREST] if g['to'] == SCHOOL)
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], FOREST)
-        self.assertIn('推不开', self.f.notices[0][1])
+        self.tick()
+        self.assertIn('推不开', self.f.actions(0)['text'])
+        read_all(self.f)
         self.steal()
         self.f.cross(0, gate)
         self.assertEqual(self.f.players[0]['region'], SCHOOL)

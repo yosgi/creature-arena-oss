@@ -105,7 +105,7 @@ export function signCard(name) {
   if(!box){
     box=document.createElement('div')
     box.id='signCard'
-    box.innerHTML='<small>' + tr('解锁了') + '</small><strong></strong><span>' + tr('靠近已解锁的石碑即可快速旅行') + '</span>'
+    box.innerHTML='<small>' + tr('解锁了') + '</small><strong></strong><span>' + tr('在任意已点亮的石碑前，都能快速旅行到这里') + '</span>'
     box.onclick=()=>box.classList.remove('show')
     document.body.appendChild(box)
   }

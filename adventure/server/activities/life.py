@@ -186,14 +186,16 @@ class Life:
         person = self.residents[n]
         return person.z, *cell(person.pos)
 
-    def rest(self, f, i, hour):
+    def rest(self, f, i, hour, agreed=False):
         if type(hour) is not int or hour not in (8, 20):
             return
         if any(f.fights) or any(self.lines):
             return f.notice(i, '先结束对战或收竿吧。')
+        if not agreed and f.ask_rest(i, hour):
+            return
         self.votes[i] = (hour, f.now+20)
         other = self.votes[1-i]
-        if (not f.solo and not f.offline[1-i]
+        if (not agreed and not f.solo and not f.offline[1-i]
             and not (other and other[1] > f.now and other[0] == hour)):
             f.notice(i, '等好友也选同一时间。')
             return f.notice(1-i, say('好友想休息到{hour}点。点背包一起休息。', hour=hour))
@@ -402,7 +404,7 @@ class Life:
                     return True
                 self.found.add(n)
                 for seat in range(2):
-                    f.notice(seat, say('发现了{name}！地图上多了一条路。', name=name))
+                    f.big(seat, say('发现了{name}！地图上多了一条路。', name=name))
                 return True
             landing = next(q for q in neighbours(x, y) if clear(center(*q), z))
             f.cross(i, dict(to=z, landing=landing))

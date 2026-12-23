@@ -109,6 +109,7 @@ export function describe(name, title, ctx = {}) {
   const id = name, shown = ctx.shown || name
   const seat = ctx.players ? ctx.players.findIndex(p => idOf(p) === name) : -1
   if (seat >= 0) return { kind: 'player', id, name: shown, seat, color: PLAYER_COLORS[seat], look: ctx.players[seat] }
+  if (name === '？？？') return { kind: 'person', id, name: shown, color: '#8a86b8', look: 'shadow' }
   const look = faceOf(name, ctx)
   if (look == null && name === title) return { kind: 'scene', id, name: shown, color: '', look: null }
   return { kind: 'person', id, name: shown, color: speakerColor(name), look }
@@ -134,6 +135,21 @@ export function dress(box, header, tag, who, marker = '', changed = false) {
 }
 
 // Without a portrait, show the first character of the name on a disc in the tag's colour.
+// Someone nobody has seen yet: a dark figure with two pale eyes.
+export function shadow(canvas) {
+  const g = canvas.getContext('2d'), n = canvas.width / 48
+  g.setTransform(n, 0, 0, n, 0, 0)
+  g.fillStyle = '#2b2a44'
+  g.fillRect(0, 0, 48, 48)
+  g.fillStyle = '#12111f'
+  g.beginPath()
+  g.arc(24, 21, 11, 0, 7)
+  g.ellipse(24, 47, 18, 15, 0, 0, 7)
+  g.fill()
+  g.fillStyle = '#e9e6ff'
+  for (const x of [19, 27]) g.fillRect(x, 20, 3, 4)
+  g.setTransform(1, 0, 0, 1, 0, 0)
+}
 export function initial(canvas, who) {
   const g = canvas.getContext('2d'), n = canvas.width
   g.clearRect(0, 0, n, canvas.height)

@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from reading import read_all
 from rooms import saves
 from rooms.room import Room
 from stories.ranch import (
@@ -211,6 +212,8 @@ class RanchStoryTest(unittest.TestCase):
         self.assertNotIn('flee', field.nearest(0, FRAUD))
         field.players[0].update(region=RANCH, pos=center(33, 30))
         field.act(0, 'site', FRAUD)
+        self.assertEqual('help_friend', field.panel[0][0])
+        field.act(0, 'dismiss', None)
         self.assertIsNone(field.panel[0])
         field.act(1, 'ok', None)
         self.assertEqual(RUN_PATH, field.nearest(0, FRAUD)['flee']['path'])

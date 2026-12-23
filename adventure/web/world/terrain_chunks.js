@@ -60,9 +60,13 @@ export function bakery() {
   if(typeof Worker==='undefined') return baker
   try {
     baker=new Worker(new URL('../terrain_worker.js',import.meta.url),{type:'module'})
-    baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay}})=>{
+    baker.onmessage=({data:{prop,id,x,y,data,w,h,ax,ay,shimmer,foam}})=>{
       if(prop) return detail.baked(prop,{data,w,h,ax,ay})
       const R=[...regions.values()].find(R=>R.bakeId===id), key=x/side+','+y/side
+      if(foam) {
+        if(R) { R.waterFx={shimmer:toCanvas(shimmer),foam:toCanvas(foam)}; R.foamAt=47; R.water=false }
+        return
+      }
       if(!R?.asked.delete(key) || R.chunks.has(key)) return
       finishChunk(R,x/side,y/side,art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0)))
     }
@@ -75,14 +79,16 @@ function quitBakery(why) {
   baker?.terminate()
   baker=null
   detail.forget()
-  for(const R of regions.values()) R.asked?.clear()
+  for(const R of regions.values()) { R.asked?.clear(); if(R.foamAt<47) R.water=false }
 }
+// What the worker needs to build the region's terrain model.
+const recipe=R=>({id:R.bakeId??=++bakeId,rows:R.map.rows,look:look(R.z),seed:look(R.z).seed??R.z})
 export function askChunk(R,i,j) {
   const key=i+','+j, at=R.asked.get(key)
   // The worker reports no error but does not answer: stop waiting and draw the rest here.
   if(at) { if(performance.now()-at>5000) quitBakery('no answer'); return }
   R.asked.set(key,performance.now())
-  baker.postMessage({id:R.bakeId??=++bakeId,rows:R.map.rows,look:look(R.z),seed:look(R.z).seed??R.z,x:i*side,y:j*side,side})
+  baker.postMessage({...recipe(R),x:i*side,y:j*side,side})
 }
 export const idle=fn=>typeof requestIdleCallback==='function' ? requestIdleCallback(fn,{timeout:800}) : setTimeout(fn,40)
 // A small piece of idle work (part of a foam atlas, a sprite): if too little idle time is left,
@@ -125,8 +131,10 @@ export function prefetch(R) {
 // Water atlases (glints 8 frames x 4 variants, foam 47 shapes x 6 frames), built once per region.
 // Foam is built 8 shapes per idle period into one canvas, and shapes not done yet have no foam; all
 // 47 at once would stall slow phones. R.foamAt records progress, so leaving the region pauses it.
+// The worker makes both at once where there is one: the shapes take 20 ms a period on a fast Mac.
+const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
 export function buildWaterFx(R) {
-  const toCanvas=({data,w,h})=>art.bake(w,h,c=>c.putImageData(new ImageData(data,w,h),0,0))
+  if(bakery()) return baker.postMessage({...recipe(R),foam:true})
   R.waterFx={shimmer:toCanvas(shimmerAtlas(R.model)),foam:art.bake(47*tile,FOAM_FRAMES*tile,()=>{})}
   idleWork(()=>foamStep(R))
 }

@@ -50,6 +50,13 @@ function menuKey(e, k, root) {
   } else return false
   return true
 }
+// The rows of a talk are held (choices.js), so their keys are followed all the time.
+const talkHeld = { a: false, b: false, x: false, y: false }
+function talkHold(k, down, fresh = false) {
+  const key = { e: 'a', ' ': 'a', enter: 'a', q: 'b', y: 'y', f: 'x' }[k]
+  if (key) talkHeld[key] = down
+  if (field.choosing()) field.choiceKeys({ ...talkHeld, fresh: fresh && !!key, leave: fresh && k === 'escape' })
+}
 window.onkeydown = (e) => {
   // In couch play the host distributes all keys to the two players first. "Continue" on the
   // evolution screen takes the focus into this page; handling evolution before this would swallow
@@ -69,13 +76,18 @@ window.onkeydown = (e) => {
   if (battleKeyDown(e, k)) return
   // The reward card comes before the dialogue, which the styles hide while the card shows (same
   // order as controllers).
-  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && document.querySelector('#catchReward.show')) {
+  if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && field.rewardOpen()) {
     e.preventDefault()
     if (!e.repeat) field.dismissReward(false)
     return
   }
+  talkHold(k, true, !e.repeat)
+  if (field.choosing()) return e.preventDefault()
   if (field.storyActive()){
-    e.preventDefault();if(!e.repeat)field.storyKey(k);return
+    e.preventDefault()
+    // Holding the key reads on.
+    if (!e.repeat || ['e',' ','enter'].includes(k) && field.readsOn() && field.talkNext()) field.storyKey(k)
+    return
   }
   if ((k === 'enter' || k === ' ' || k === 'e') && !e.repeat &&
       !ui.querySelector('dialog[open]') && (field.dismissReward(false) || field.titleSkip())) {
@@ -125,8 +137,9 @@ window.onkeydown = (e) => {
   if ((k === 'e' || k === ' ' || k === 'f' || k === 'y') && $('actionDock') && !ui.querySelector('dialog[open]')) {
     e.preventDefault()
     if (e.repeat) return
-    if (k === 'y') tapIf('joinWild') || tapIf('acceptTrip') || tapIf('journalQuick')
+    if (k === 'y') tapIf('acceptTrip') || tapIf('journalQuick')
     else if (k !== 'f' && !$('reel').hidden) $('reel').click()
+    else if (k !== 'f' && (tapIf('joinWild') || tapIf('joinTown'))) return
     else field.actionButton(k === 'f' ? 'chip' : 'primary')?.click()
     return
   }
@@ -159,6 +172,7 @@ window.onkeydown = (e) => {
   }
 }
 window.onkeyup = (e) => {
+  if (!couchHost()) talkHold(e.key.toLowerCase(), false)
   if (couchHost()) return couchHost().key(e, false)
   const k = e.key.toLowerCase()
   if (pressed[k]) {

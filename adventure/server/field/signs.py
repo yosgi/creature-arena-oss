@@ -162,11 +162,15 @@ class Signposts:
     def warp_go(self, i, z):
         """Warp there; the caller has already checked that it is allowed."""
         x, y = sign_landing(z)
-        # The solo companion comes along, as through a door.
-        for seat in ([0, 1] if self.solo else [i]):
+        # The other trainer comes along, as through a door.
+        seats = self.leaving(i, far=True)
+        if seats is None:
+            return
+        for seat in seats:
             if seat != i and (self.fights[seat] or self.players[seat].get('battling')):
                 continue
             self.stop(seat)
+            self.get_off(seat)
             q = self.players[seat]
             spot = center(x, y)
             if seat != i:
@@ -176,7 +180,8 @@ class Signposts:
             self.warped[seat] += 1
             self.events[seat] = None
             self.changes[seat] += 1
-        self.notice(i, say('来到了{sign}', sign=SIGNS[z][3]))
+        for seat in seats:
+            self.notice(seat, say('来到了{sign}', sign=SIGNS[z][3]))
 
     def sign_act(self, i, action, value):
         if action == 'sign':
@@ -248,8 +253,9 @@ class Signposts:
     def travel_view(self, i):
         z = self.players[i]['region']
         revealed = self.story_regions()
-        gates = [n for n, g in enumerate(GATES[z]) if g['kind'] != 'gate'
-                 or self.gate_open(z, g['to'], revealed)]
+        gates = [n for n, g in enumerate(GATES[z])
+                 if (g['kind'] != 'gate' or self.gate_open(z, g['to'], revealed))
+                 and not any(shuts(self, g) for shuts in hooks('shuts'))]
         goal = self.goal(i)
         if goal:
             dest = goal['z']

@@ -1,0 +1,890 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/homes.py
+msgid "{who}送了你{item}"
+msgstr "From {who}: {item}"
+
+#: server/stories/homes.py
+msgid "当——钟楼的钟响了，是{name}敲的。"
+msgstr "Dong! The tower bell rings. That was {name}."
+
+#: server/stories/homes.py
+msgid "啪。凉凉的。墙上多了你的手印，这间屋子也认得你了。"
+msgstr "Pat. Nice and cool. Your handprint is on the wall now, so this house knows you too."
+
+#: server/stories/homes.py
+msgid "灯亮了。湾口的水面上，多了一条金色的小路。"
+msgstr "The lamp is lit. A small golden road appears on the water of the bay."
+
+#: server/stories/homes.py
+msgid "波波飞了三步，交给了{name}。"
+msgstr "Pidgey hops three steps and hands it to {name}."
+
+#: server/stories/homes.py
+msgid "波波送来一张明信片，是{name}写的。"
+msgstr "Pidgey brings a postcard. {name} wrote it."
+
+#: server/stories/homes.py
+msgid "波波出发了，收信人：{name}。"
+msgstr "Pidgey is on its way! To: {name}."
+
+#: server/stories/homes_data.py
+msgid "茶爷爷"
+msgstr "Grandpa Tea"
+
+#: server/stories/homes_data.py
+msgid "坐，坐。茶要慢慢喝，话也慢慢说。"
+msgstr "Sit, sit. Tea is for drinking slowly, and talk is for talking slowly."
+
+#: server/stories/homes_data.py
+msgid "旧茶壶给了可达鸭。它戴着去赶过三次集，回来都有人问在哪儿买的。"
+msgstr "I gave the old teapot to Psyduck. It has worn it to market three times, and people always ask where it was bought."
+
+#: server/stories/homes_data.py
+msgid "一个人喝茶是解渴。两个人喝，才叫喝茶。"
+msgstr "Drinking alone is for thirst. Drinking together, now that is tea."
+
+#: server/stories/homes_data.py
+msgid "糖糖"
+msgstr "Candy"
+
+#: server/stories/homes_data.py
+msgid "欢迎！先尝，再挑，挑不出来就再尝。"
+msgstr "Welcome! Taste first, then choose. If you can't choose, taste again."
+
+#: server/stories/homes_data.py
+msgid "宝宝丁说只睡五分钟。那是昨天的事了。"
+msgstr "Igglybuff said it would nap for five minutes. That was yesterday."
+
+#: server/stories/homes_data.py
+msgid "糖饼婆婆是我师父。她教我的第一课：给孩子的那块，永远多浇一圈。"
+msgstr "Granny Sugarcake taught me everything. Lesson one: a child's piece always gets an extra swirl."
+
+#: server/stories/homes_data.py
+msgid "老邮差"
+msgstr "Old Postman"
+
+#: server/stories/homes_data.py
+msgid "信我不看，可是信封会说话。这一封，写的人笑了。"
+msgstr "I never read the letters, but envelopes talk. Whoever wrote this one was smiling."
+
+#: server/stories/homes_data.py
+msgid "波波第一天上班，把信都送回了寄信人家里。大家收到自己的信，还挺高兴。"
+msgstr "On its first day, Pidgey took every letter back to its sender. People were rather pleased to get their own mail."
+
+#: server/stories/homes_data.py
+msgid "有话想说？写下来。走路的话会忘，信不会。"
+msgstr "Something to say? Write it down. Words get lost on the road. Letters don't."
+
+#: server/stories/homes_data.py
+msgid "花婶"
+msgstr "Auntie Bloom"
+
+#: server/stories/homes_data.py
+msgid "随便看，随便闻。打喷嚏也没关系，它们当是在鼓掌。"
+msgstr "Look and sniff all you like. Sneezing is fine too. The flowers think it's applause."
+
+#: server/stories/homes_data.py
+msgid "有人来买花道歉，有人来买花道谢。我都多给一枝，叫『还有以后』。"
+msgstr "Some buy flowers to say sorry, some to say thanks. I always add one more. I call it “see you again”."
+
+#: server/stories/homes_data.py
+msgid "浇水不用多。你站在旁边陪一会儿，它就长。"
+msgstr "It doesn't need much water. Stand beside it for a while, and it grows."
+
+#: server/stories/homes_data.py
+msgid "看星星的阿衡"
+msgstr "Heng the Stargazer"
+
+#: server/stories/homes_data.py
+msgid "白天也看得见。把圆顶一合，星星就以为天黑了。"
+msgstr "You can see them by day, too. Close the dome, and the stars think it's night."
+
+#: server/stories/homes_data.py
+msgid "我给一颗星起了我奶奶的名字。它不太亮，可是每天都在。"
+msgstr "I named a star after my grandma. It isn't very bright, but it's there every day."
+
+#: server/stories/homes_data.py
+msgid "月亮伊布比我准时。它一抬头，我就知道该开灯了。"
+msgstr "Umbreon keeps better time than I do. When it looks up, I know it's time for the lamp."
+
+#: server/stories/homes_data.py
+msgid "楼长婆婆"
+msgstr "Granny Landlady"
+
+#: server/stories/homes_data.py
+msgid "这楼里住着九户人家，加一只卡蒂狗，它也交房租，交的是网球。"
+msgstr "Nine families live here, and one Growlithe. It pays rent as well, in tennis balls."
+
+#: server/stories/homes_data.py
+msgid "谁家做了好吃的，香味先上楼，人再上楼。"
+msgstr "When someone cooks something good, the smell goes upstairs first and the neighbours follow."
+
+#: server/stories/homes_data.py
+msgid "灯坏了找我，睡不着也找我。我这儿有热牛奶。"
+msgstr "Come to me if a light is broken, or if you can't sleep. I have warm milk."
+
+#: server/stories/homes_data.py
+msgid "灯笼姐姐"
+msgstr "Lantern Sister"
+
+#: server/stories/homes_data.py
+msgid "灯笼不怕小。小的那盏，照得见回家的那一步。"
+msgstr "A lantern may be small. The small one lights the last step home."
+
+#: server/stories/homes_data.py
+msgid "糊歪了也别拆。歪的那盏最好认，一眼就知道是谁家的。"
+msgstr "If it turns out crooked, keep it. The crooked one is the easiest to find. Everyone knows whose home it is."
+
+#: server/stories/homes_data.py
+msgid "六尾帮我点灯，我帮它梳尾巴。梳到第四条，它就睡着了。"
+msgstr "Vulpix helps me light the lanterns, and I brush its tails. By the fourth one, it's asleep."
+
+#: server/stories/homes_data.py
+msgid "守钟人"
+msgstr "Clock Keeper"
+
+#: server/stories/homes_data.py
+msgid "听见了吗？它走得不快也不慢。急的都是人。"
+msgstr "Hear that? It goes neither fast nor slow. Only people hurry."
+
+#: server/stories/homes_data.py
+msgid "小火车和我对表。它晚一分钟，我就晚一分钟，全镇谁也没迟到。"
+msgstr "The little train and I set our clocks by each other. When it's a minute late, so am I, and nobody in town is late at all."
+
+#: server/stories/homes_data.py
+msgid "想敲就敲一下。钟挂在那儿，就是想让人听见。"
+msgstr "Ring it if you like. A bell hangs there to be heard."
+
+#: server/stories/homes_data.py
+msgid "玩具叔叔"
+msgstr "Uncle Toys"
+
+#: server/stories/homes_data.py
+msgid "都可以摸。没被抱过的玩具，才容易坏。"
+msgstr "You may touch everything. It's the toys nobody hugs that break."
+
+#: server/stories/homes_data.py
+msgid "皮丘每天都来上班，坐一天火车，下班了还舍不得走。"
+msgstr "Pichu comes to work every day, rides the train all day, and still doesn't want to go home."
+
+#: server/stories/homes_data.py
+msgid "小时候我最想要的那个玩具，店里没有。所以我就自己开了这家店。"
+msgstr "The toy I wanted most as a child was never in the shop. So I opened this one."
+
+#: server/stories/homes_data.py
+msgid "站里的大叔"
+msgstr "Depot Uncle"
+
+#: server/stories/homes_data.py
+msgid "慢一点没关系，别摔着。你别摔着，包裹也别摔着。"
+msgstr "Take your time and don't trip. Neither you, nor the parcel."
+
+#: server/stories/homes_data.py
+msgid "有个包裹寄了三年，换了四个地址，昨天终于有人签收了。我们全站鼓了掌。"
+msgstr "One parcel travelled for three years and four addresses. Yesterday someone finally signed for it. The whole depot clapped."
+
+#: server/stories/homes_data.py
+msgid "腕力什么都搬得动，就是搬不动说再见。司机一走，它就蹲在门口。"
+msgstr "Machop can lift anything but a goodbye. When a driver leaves, it sits down by the door."
+
+#: server/stories/homes_data.py
+msgid "小禾"
+msgstr "Little He"
+
+#: server/stories/homes_data.py
+msgid "这里全年都是春天。冬天来的人，都不肯回去。"
+msgstr "It's spring here all year round. People who come in winter never want to leave."
+
+#: server/stories/homes_data.py
+msgid "走路草晚上会偷偷散步。早上每个花盆都有人，就是换了位置。"
+msgstr "Oddish sneaks out for walks at night. Every pot is full in the morning, just not in the same order."
+
+#: server/stories/homes_data.py
+msgid "种坏过很多。它们都在后面的肥料堆里，又变成了别的花。"
+msgstr "I've got plenty wrong. It all went on the compost and came back as other flowers."
+
+#: server/stories/homes_data.py
+msgid "贝姨"
+msgstr "Aunt Bei"
+
+#: server/stories/homes_data.py
+msgid "回来得正好！碗自己拿，哪只顺眼拿哪只。"
+msgstr "Just in time! Take a bowl, whichever one you like the look of."
+
+#: server/stories/homes_data.py
+msgid "灶是第一个修好的。大家说，先让屋子冒烟，冒这种烟。"
+msgstr "The stove was the first thing we mended. Let the house smoke, everyone said, but this kind of smoke."
+
+#: server/stories/homes_data.py
+msgid "有一天傍晚，暴鲤龙把头伸到窗边。它不吃鱼，它是来闻汤的。"
+msgstr "One evening Gyarados put its head to the window. Not for the fish. It came to smell the soup."
+
+#: server/stories/homes_data.py
+msgid "织网婆婆"
+msgstr "Granny Netweaver"
+
+#: server/stories/homes_data.py
+msgid "那天的火，烧掉了三张网。你看，又织回来两张了。"
+msgstr "The fire took three nets. Look, two of them are back already."
+
+#: server/stories/homes_data.py
+msgid "网眼我织得大。小鱼小虾，让它们再长一年。"
+msgstr "I weave wide holes. The little fish and shrimp can grow for another year."
+
+#: server/stories/homes_data.py
+msgid "给大钳蟹织了条围巾。它舍不得戴，天天夹着。"
+msgstr "I knitted Kingler a scarf. It won't wear it, it's too precious. It carries it around all day."
+
+#: server/stories/homes_data.py
+msgid "木匠阿桥"
+msgstr "Qiao the Carpenter"
+
+#: server/stories/homes_data.py
+msgid "这间烧得最厉害，所以修得最久。你听，门关上的声音，多踏实。"
+msgstr "This one burned the worst, so it took the longest. Hear how the door closes? Solid."
+
+#: server/stories/homes_data.py
+msgid "每一根木头都是大家抬来的。有一根特别长，是暴鲤龙从海里顶上来的。"
+msgstr "Everyone carried a beam. One is extra long. Gyarados pushed that one up out of the sea."
+
+#: server/stories/homes_data.py
+msgid "房子不怕旧，怕没人回来。"
+msgstr "A house doesn't mind being old. It minds when nobody comes home."
+
+#: server/stories/homes_data.py
+msgid "小螺"
+msgstr "Little Shell"
+
+#: server/stories/homes_data.py
+msgid "嘘——把耳朵贴近一点。每个贝壳里的海都不一样。"
+msgstr "Shh, put your ear closer. There's a different sea in every shell."
+
+#: server/stories/homes_data.py
+msgid "最小的那只鲤鱼王，我也认得它。它跳起来的时候总是歪向左边。"
+msgstr "I know the smallest Magikarp, too. It always leans left when it jumps."
+
+#: server/stories/homes_data.py
+msgid "我把那天的事写下来，装进瓶子里了。最后一句是：后来大家都没事。"
+msgstr "I wrote down what happened that day and put it in a bottle. The last line says: and then everyone was all right."
+
+#: server/stories/homes_data.py
+msgid "守灯的海叔"
+msgstr "Uncle Hai, Lamp Keeper"
+
+#: server/stories/homes_data.py
+msgid "船回来之前，这盏灯不睡。船回来之后，我再睡。"
+msgstr "This lamp doesn't sleep until the boats are back. When they are, I do."
+
+#: server/stories/homes_data.py
+msgid "下大雨那晚灯灭了，是暴鲤龙的眼睛照着大家回来的。真的，我看见了。"
+msgstr "The night of the big rain, the lamp went out, and Gyarados's eyes lit the way home. Really. I saw it."
+
+#: server/stories/homes_data.py
+msgid "灯笼鱼是自己游来的。它说这儿缺一盏灯，那就它来。"
+msgstr "Chinchou swam here by itself. It said a lamp was missing, so it would be the lamp."
+
+#: server/stories/homes_data.py
+msgid "讲解员"
+msgstr "Guide"
+
+#: server/stories/homes_data.py
+msgid "欢迎来到明天！在这里，等待已经过时了。"
+msgstr "Welcome to tomorrow! Here, waiting is a thing of the past."
+
+#: server/stories/homes_data.py
+msgid "小朋友最爱问：睡一觉就长大，那第二天它还认得我吗？……手册上没有这一条。"
+msgstr "Children always ask: if it grows up overnight, will it still know me in the morning? ...That's not in my handbook."
+
+#: server/stories/homes_data.py
+msgid "我家那只长得可慢了。我还没舍得带它来。"
+msgstr "Mine at home grows so slowly. I haven't had the heart to bring it here."
+
+#: server/stories/homes_data.py
+msgid "来参观的小妹妹"
+msgstr "Little Visitor"
+
+#: server/stories/homes_data.py
+msgid "妈妈说，它明天就能长得比我高。"
+msgstr "Mum says it could be taller than me by tomorrow."
+
+#: server/stories/homes_data.py
+msgid "可是我的围巾才织到一半。是按现在的它量的。"
+msgstr "But I've only knitted half the scarf. I measured it for how big it is now."
+
+#: server/stories/homes_data.py
+msgid "波克比，你慢慢来，好不好？"
+msgstr "Togepi, you take your time, all right?"
+
+#: server/stories/homes_data.py
+msgid "档案员"
+msgstr "Archivist"
+
+#: server/stories/homes_data.py
+msgid "每一位伙伴都有号码。名字？名字那一栏……一直没有人让我填。"
+msgstr "Every partner has a number. A name? Nobody has ever asked me to fill in that box."
+
+#: server/stories/homes_data.py
+msgid "收到的信也归这里。上面说，放好就行，不用回。"
+msgstr "The letters end up here as well. I was told to put them away. No need to answer."
+
+#: server/stories/homes_data.py
+msgid "我把每一封都看过了。总得有个人看过。"
+msgstr "I've read every one of them. Somebody should."
+
+#: server/stories/homes_data.py
+msgid "上夜班的人"
+msgstr "Night Worker"
+
+#: server/stories/homes_data.py
+msgid "六楼的灯从来不关。关了，我怕找不到路。"
+msgstr "The lights on the sixth floor are never off. If they were, I might not find my way."
+
+#: server/stories/homes_data.py
+msgid "半夜电梯会自己下去一趟。大概是去喝水吧。"
+msgstr "The lift goes down by itself in the middle of the night. Perhaps it's thirsty."
+
+#: server/stories/homes_data.py
+msgid "你们玩完早点回家。真好，还有人在家等。"
+msgstr "Go home early when you're done. It's nice to have someone waiting."
+
+#: server/stories/homes_data.py
+msgid "老花匠"
+msgstr "Old Gardener"
+
+#: server/stories/homes_data.py
+msgid "这棵小树是老板亲手种的，十年了。她不许人催，连肥料也不让放。"
+msgstr "The boss planted this little tree herself, ten years ago. Nobody may hurry it. She won't even allow fertiliser."
+
+#: server/stories/homes_data.py
+msgid "楼下什么都快。就这一棵，她说慢慢来。"
+msgstr "Everything downstairs is fast. Only this one may take its time, she says."
+
+#: server/stories/homes_data.py
+msgid "她有时候晚上上来坐一会儿，带两只杯子。"
+msgstr "Some evenings she comes up and sits for a while. She brings two cups."
+
+#: server/stories/homes_data.py
+msgid "热茶"
+msgstr "Hot Tea"
+
+#: server/stories/homes_data.py
+msgid "倒一杯"
+msgstr "Pour a cup"
+
+#: server/stories/homes_data.py
+msgid "枫叶茶。先是一点点苦，后来甜很久。"
+msgstr "Maple leaf tea. A little bitter at first, then sweet for a long time."
+
+#: server/stories/homes_data.py
+msgid "茶叶在杯子里慢慢站起来，像刚睡醒。"
+msgstr "The leaves stand up slowly in the cup, as if they had just woken."
+
+#: server/stories/homes_data.py
+msgid "白气绕了一圈，在你鼻尖上停了一下。"
+msgstr "The steam goes round once and rests on the tip of your nose."
+
+#: server/stories/homes_data.py
+msgid "尝一颗"
+msgstr "Try one"
+
+#: server/stories/homes_data.py
+msgid "草莓味。舌头变红了，不信照照镜子。"
+msgstr "Strawberry. Your tongue is red now. Go and look in a mirror."
+
+#: server/stories/homes_data.py
+msgid "薄荷味。吸一口气，像站在北风山顶上。"
+msgstr "Mint. One breath, and you're standing on top of North Wind Mountain."
+
+#: server/stories/homes_data.py
+msgid "「猜」味。先是橘子，然后是爆米花，最后好像是……秋天？"
+msgstr "“Guess” flavour. First orange, then popcorn, and at the end... autumn?"
+
+#: server/stories/homes_data.py
+msgid "枫糖味。粘牙。这一会儿你说话都是甜的。"
+msgstr "Maple syrup. It sticks to your teeth. Everything you say is sweet for a while."
+
+#: server/stories/homes_data.py
+msgid "卷一团"
+msgstr "Spin some"
+
+#: server/stories/homes_data.py
+msgid "卷好了！比你的脑袋还大。"
+msgstr "Done! It's bigger than your head."
+
+#: server/stories/homes_data.py
+msgid "一朵粉色的云，拿在手里走。"
+msgstr "A pink cloud to carry around."
+
+#: server/stories/homes_data.py
+msgid "明信片"
+msgstr "Postcard"
+
+#: server/stories/homes_data.py
+msgid "写一张"
+msgstr "Write one"
+
+#: server/stories/homes_data.py
+msgid "今天看见一片很像你的云。"
+msgstr "Today I saw a cloud that looked just like you."
+
+#: server/stories/homes_data.py
+msgid "糖饼给你留了一半。真的是一半。"
+msgstr "I saved you half a sugar cake. Really half."
+
+#: server/stories/homes_data.py
+msgid "下次走慢一点，我想跟你一起看完那段路。"
+msgstr "Walk a little slower next time. I'd like to see the end of that road with you."
+
+#: server/stories/homes_data.py
+msgid "没什么事，就是想写给你。"
+msgstr "No special reason. I just wanted to write to you."
+
+#: server/stories/homes_data.py
+msgid "小苗"
+msgstr "Seedling"
+
+#: server/stories/homes_data.py
+msgid "浇浇水"
+msgstr "Water it"
+
+#: server/stories/homes_data.py
+msgid "咕咚，咕咚。叶子上挂着一颗水珠，亮亮的。"
+msgstr "Glug, glug. One bright drop stays on a leaf."
+
+#: server/stories/homes_data.py
+msgid "它晃了晃，像在说谢谢。"
+msgstr "It sways a little, as if to say thank you."
+
+#: server/stories/homes_data.py
+msgid "茶壶座。壶嘴朝着东边，所以那边的早晨总是先热起来。"
+msgstr "The Teapot. Its spout points east, so mornings always warm up over there first."
+
+#: server/stories/homes_data.py
+msgid "小火车座。七节车厢，最后一节总是跑得慢一点，前面的都在等它。"
+msgstr "The Little Train. Seven carriages. The last one is always a bit slow, and the others wait for it."
+
+#: server/stories/homes_data.py
+msgid "两个人座。两颗星挨得很近，离得再远的人看过去，它们也还是在一起。"
+msgstr "The Two Friends. Two stars side by side. However far away you look from, they are still together."
+
+#: server/stories/homes_data.py
+msgid "门铃"
+msgstr "Doorbells"
+
+#: server/stories/homes_data.py
+msgid "按一户"
+msgstr "Ring one"
+
+#. said by 201
+#: server/stories/homes_data.py
+msgid "门没锁！锁上的是冰箱。"
+msgstr "It's open! It's the fridge that's locked."
+
+#. said by 103
+#: server/stories/homes_data.py
+msgid "稍等……是找我的，还是找我家胖丁的？找它要预约。"
+msgstr "One moment... is it for me, or for our Jigglypuff? You need an appointment for Jigglypuff."
+
+#. said by 302
+#: server/stories/homes_data.py
+msgid "你听，这一段笛子我吹对了！你再按一次，我就又紧张了。"
+msgstr "Listen, I got this bit of the flute right! Ring again and I'll be nervous again."
+
+#. said by 204
+#: server/stories/homes_data.py
+msgid "楼下的？上来吃饭！什么，你是谁？没关系，也上来吃饭。"
+msgstr "From downstairs? Come up and eat! What, who are you? Never mind, come up and eat too."
+
+#: server/stories/homes_data.py
+msgid "灯笼"
+msgstr "Lantern"
+
+#: server/stories/homes_data.py
+msgid "点一盏"
+msgstr "Light one"
+
+#: server/stories/homes_data.py
+msgid "六盏灯都亮着。它们一起晃了晃，墙上的影子也跟着跳舞。"
+msgstr "All six lanterns are lit. They sway together, and the shadows on the wall dance along."
+
+#: server/stories/homes_data.py
+msgid "钟绳"
+msgstr "Bell Rope"
+
+#: server/stories/homes_data.py
+msgid "敲钟"
+msgstr "Ring the bell"
+
+#: server/stories/homes_data.py
+msgid "当——屋顶上的鸽子飞了一圈，又落回原来的地方。"
+msgstr "Dong! The pigeons on the roof fly one round and land where they were."
+
+#: server/stories/homes_data.py
+msgid "当——声音走过了桥，走过了河，一直走到车站。"
+msgstr "Dong! The sound goes over the bridge, over the river, all the way to the station."
+
+#: server/stories/homes_data.py
+msgid "当——有人在街上抬起头，笑了一下。"
+msgstr "Dong! Someone in the street looks up and smiles."
+
+#: server/stories/homes_data.py
+msgid "发条玩具"
+msgstr "Wind-up Toy"
+
+#: server/stories/homes_data.py
+msgid "上发条"
+msgstr "Wind it up"
+
+#: server/stories/homes_data.py
+msgid "小鼓手出发了！咚，咚，咚，一步一下。"
+msgstr "The little drummer sets off! Dum, dum, dum, one beat for each step."
+
+#: server/stories/homes_data.py
+msgid "铁皮蜗牛出发了。别催它，它在赶路。"
+msgstr "The tin snail sets off. Don't rush it, it's hurrying already."
+
+#: server/stories/homes_data.py
+msgid "跳跳蛙出发了！一、二……它自己多跳了一下。"
+msgstr "The hopping frog sets off! One, two... and one extra hop of its own."
+
+#: server/stories/homes_data.py
+msgid "包裹"
+msgstr "Parcel"
+
+#: server/stories/homes_data.py
+msgid "盖个章"
+msgstr "Stamp it"
+
+#: server/stories/homes_data.py
+msgid "啪！「小心轻放」。"
+msgstr "Thump! “Handle with care.”"
+
+#: server/stories/homes_data.py
+msgid "啪！「里面是蛋糕」。"
+msgstr "Thump! “Cake inside.”"
+
+#: server/stories/homes_data.py
+msgid "啪！「请微笑签收」。"
+msgstr "Thump! “Please sign with a smile.”"
+
+#: server/stories/homes_data.py
+msgid "喷雾阀"
+msgstr "Mist Valve"
+
+#: server/stories/homes_data.py
+msgid "拧开"
+msgstr "Turn it"
+
+#: server/stories/homes_data.py
+msgid "细细的水雾落下来，叶子沙沙地响。彩虹！就在你手边。"
+msgstr "Fine mist drifts down and the leaves rustle. A rainbow! Right beside your hand."
+
+#: server/stories/homes_data.py
+msgid "整个温室都舒了一口气。"
+msgstr "The whole greenhouse breathes out."
+
+#: server/stories/homes_data.py
+msgid "大锅"
+msgstr "Big Pot"
+
+#: server/stories/homes_data.py
+msgid "搅一搅"
+msgstr "Stir"
+
+#: server/stories/homes_data.py
+msgid "姜、萝卜、一大把葱。勺子一转，香味就跑出门了。"
+msgstr "Ginger, radish and a big bunch of spring onions. One turn of the spoon, and the smell runs out of the door."
+
+#: server/stories/homes_data.py
+msgid "咕嘟咕嘟。锅底沉着一只勺子，是昨天那只。"
+msgstr "Bubble, bubble. There's a spoon at the bottom. It's yesterday's."
+
+#: server/stories/homes_data.py
+msgid "补一个结"
+msgstr "Tie a knot"
+
+#: server/stories/homes_data.py
+msgid "绕一圈，穿过去，拉紧。这个结歪了一点，婆婆说"
+msgstr "Round, through and pull. This knot is a little crooked. Granny says"
+
+#. said by 绕一圈，穿过去，拉紧。这个结歪了一点，婆婆说
+#: server/stories/homes_data.py
+msgid "歪的更牢。"
+msgstr "Crooked ones hold better."
+
+#: server/stories/homes_data.py
+msgid "又补好一格。大钳蟹在旁边用力地点头。"
+msgstr "One more hole mended. Kingler nods hard beside you."
+
+#: server/stories/homes_data.py
+msgid "白墙"
+msgstr "White Wall"
+
+#: server/stories/homes_data.py
+msgid "印个手印"
+msgstr "Leave a handprint"
+
+#: server/stories/homes_data.py
+msgid "你的手印还在墙上。旁边多了一个小小的爪印。"
+msgstr "Your handprint is still on the wall. There's a tiny pawprint next to it now."
+
+#: server/stories/homes_data.py
+msgid "贝壳风铃"
+msgstr "Shell Chime"
+
+#: server/stories/homes_data.py
+msgid "碰一碰"
+msgstr "Touch it"
+
+#: server/stories/homes_data.py
+msgid "叮——像早上的第一个浪。"
+msgstr "Ting! Like the first wave of the morning."
+
+#: server/stories/homes_data.py
+msgid "咚——像船碰到了码头。"
+msgstr "Bong! Like a boat touching the pier."
+
+#: server/stories/homes_data.py
+msgid "呼噜噜——像很大的朋友在睡觉。"
+msgstr "Brrrumm... like a very big friend, asleep."
+
+#: server/stories/homes_data.py
+msgid "点亮"
+msgstr "Light it"
+
+#: server/stories/homes_data.py
+msgid "灯还亮着。远处有一条船晃了晃，像在挥手。"
+msgstr "The lamp is still burning. Far out, a boat rocks, as if waving."
+
+#: server/stories/homes_data.py
+msgid "拍一张"
+msgstr "Take a photo"
+
+#: server/stories/homes_data.py
+msgid "滴——访客证：今天的客人，和今天的伙伴。"
+msgstr "Beep! Visitor pass: today's guest, with today's partner."
+
+#: server/stories/homes_data.py
+msgid "滴——照片里，伙伴正好打了个哈欠。"
+msgstr "Beep! In the photo, your partner is in the middle of a yawn."
+
+#: server/stories/homes_data.py
+msgid "滴——有效期：玩到开心为止。"
+msgstr "Beep! Valid until: you've had enough fun."
+
+#: server/stories/homes_data.py
+msgid "排队的伙伴"
+msgstr "Pokémon in Line"
+
+#: server/stories/homes_data.py
+msgid "没有一只回头。最后那只的尾巴，偷偷摇了一下。"
+msgstr "Not one of them looks round. The last one's tail gives a secret little wag."
+
+#: server/stories/homes_data.py
+msgid "你小声说了句「加油」。有一只耳朵动了动。"
+msgstr "You whisper “good luck”. One ear twitches."
+
+#: server/stories/homes_data.py
+msgid "取餐铃"
+msgstr "Counter Bell"
+
+#: server/stories/homes_data.py
+msgid "按一下"
+msgstr "Press it"
+
+#: server/stories/homes_data.py
+msgid "叮！布丁抖了抖，像在点头。"
+msgstr "Ding! The pudding wobbles, as if nodding."
+
+#: server/stories/homes_data.py
+msgid "叮！「今天限一个。……好吧，两个。」"
+msgstr "Ding! “One each today. ...Oh, all right, two.”"
+
+#: server/stories/homes_data.py
+msgid "营养膏"
+msgstr "Growth Paste"
+
+#: server/stories/homes_data.py
+msgid "尝一点"
+msgstr "Try a little"
+
+#: server/stories/homes_data.py
+msgid "没有味道。再尝一口，还是没有。"
+msgstr "It tastes of nothing. Another try. Still nothing."
+
+#: server/stories/homes_data.py
+msgid "伙伴闻了闻，把脸转开了，又看了看你的口袋。口袋里有糖饼。"
+msgstr "Your partner sniffs it, turns away and looks at your pocket. There's a sugar cake in there."
+
+#: server/stories/homes_data.py
+msgid "嗡——吐出一张纸：伙伴的鼻子，特大号。"
+msgstr "Whirr! Out comes a sheet: your partner's nose, extra large."
+
+#: server/stories/homes_data.py
+msgid "嗡——吐出一张纸：两只手，贴在一起。"
+msgstr "Whirr! Out comes a sheet: two hands, side by side."
+
+#: server/stories/homes_data.py
+msgid "嗡——吐出一张纸：一个爪印。它自己按的。"
+msgstr "Whirr! Out comes a sheet: one pawprint. It pressed the button itself."
+
+#: server/stories/homes_data.py
+msgid "水慢慢地渗下去。它一点也不急。"
+msgstr "The water sinks in slowly. The tree is in no hurry at all."
+
+#: server/stories/homes_data.py
+msgid "一片新叶子，比指甲还小。"
+msgstr "A new leaf, smaller than a fingernail."
+
+#: server/stories/homes_data.py
+msgid "风一吹，它晃了晃，好像长高了一点点。也可能没有。"
+msgstr "It sways in the wind. It looks a tiny bit taller. Or maybe not."
+
+#: server/stories/homes_data.py
+msgid "小火车绕着镇子转，像一条会冒烟的项链。"
+msgstr "The little train circles the town like a necklace that puffs smoke."
+
+#: server/stories/homes_data.py
+msgid "老茶屋的窗户亮着，有人朝这边举了举杯子。"
+msgstr "The windows of the Old Teahouse are lit. Someone lifts a cup in your direction."
+
+#: server/stories/homes_data.py
+msgid "湖的那一头，灯塔一闪，一闪。"
+msgstr "Across the lake, the lighthouse blinks. And blinks."
+
+#: server/stories/homes_data.py
+msgid "两片小叶子伸开了！"
+msgstr "Two little leaves open!"
+
+#: server/stories/homes_data.py
+msgid "花苞鼓起来了，像握着一个小拳头。"
+msgstr "A bud swells up, like a tiny fist."
+
+#: server/stories/homes_data.py
+msgid "开了！是一朵颜色像傍晚的花。"
+msgstr "It's in bloom! One flower, the colour of evening."
+
+#: server/stories/homes_data.py
+msgid "第一盏亮了。屋子里像多了一个人。"
+msgstr "The first one is lit. It feels as if someone else is in the room."
+
+#: server/stories/homes_data.py
+msgid "第二盏亮了。六尾的影子变成了两只。"
+msgstr "The second one is lit. Vulpix has two shadows now."
+
+#: server/stories/homes_data.py
+msgid "第三盏亮了，是歪的那一盏。"
+msgstr "The third one is lit, the crooked one."
+
+#: server/stories/homes_data.py
+msgid "第四盏亮了。门口路过的人往里看了一眼。"
+msgstr "The fourth one is lit. Someone passing by looks in."
+
+#: server/stories/homes_data.py
+msgid "第五盏亮了，还差最后一盏。"
+msgstr "The fifth one is lit. Just one to go."
+
+#: server/stories/homes_data.py
+msgid "六盏都亮了！墙上全是小小的枫叶影子。"
+msgstr "All six are lit! Little maple leaf shadows cover the walls."
+
+#: server/stories/homes_data.py
+msgid "食堂阿姨"
+msgstr "Canteen Auntie"
+
+#: server/stories/homes_data.py
+msgid "两只杯子轻轻碰了一下。叮。"
+msgstr "Two cups touch lightly. Clink."
+
+#: server/stories/homes_data.py
+msgid "你们交换了一颗。原来是一样的味道。"
+msgstr "You swap sweets. They taste the same after all."
+
+#: server/stories/homes_data.py
+msgid "两朵云碰在一起，粘成了一朵。"
+msgstr "Two clouds touch and stick together into one."
+
+#: server/stories/homes_data.py
+msgid "你们一起拉的。这一声，传得特别远。"
+msgstr "You pulled together. This one can be heard far, far away."
+
+#: server/stories/homes_data.py
+msgid "两个玩具在路上碰见了，互相让了一下。"
+msgstr "Two toys meet on the road, and each makes way for the other."
+
+#: server/stories/homes_data.py
+msgid "两个声音叠在一起，听起来像一首歌。"
+msgstr "The two sounds blend. It sounds like a song."
+
+#: server/stories/homes_data.py
+msgid "一个往左搅，一个往右搅。汤转了个花。"
+msgstr "One stirs left, one stirs right. The soup makes a flower."
+
+#: server/stories/homes_data.py
+msgid "你按着，他打结。这一格补得最快。"
+msgstr "One holds, one ties. No hole was ever mended faster."
+
+#: server/stories/homes_data.py
+msgid "你们一人看一只眼，看见的是同一座小镇。"
+msgstr "One eye each, and you both see the same little town."
+
+#: server/stories/homes_data.py
+msgid "两张脸一起贴了上去。这张谁也不许拿走。"
+msgstr "Two faces, one photo. Neither of you gives this one away."
+
+#: server/stories/homes_data.py
+msgid "两张访客证连在一起，没有裁开。"
+msgstr "Two visitor passes, still joined together."
+
+#: server/stories/homes_data.py
+msgid "你们同时按了两户，楼上楼下一起喊"
+msgstr "You ring two flats at once. Upstairs and downstairs call out together"
+
+#. said by 你们同时按了两户，楼上楼下一起喊
+#: server/stories/homes_data.py
+msgid "谁呀？"
+msgstr "Who is it?"
+
+#: server/stories/homes_data.py
+msgid "两个人喝，才叫喝茶。"
+msgstr "Drinking together, now that is tea."
+
+#: server/stories/homes_data.py
+msgid "在老茶屋里喝了一杯枫叶茶。"
+msgstr "Drank a cup of maple leaf tea in the Old Teahouse."
+
+#: server/stories/homes_data.py
+msgid "你站在旁边陪一会儿，它就长。"
+msgstr "Stand beside it for a while, and it grows."
+
+#: server/stories/homes_data.py
+msgid "把一棵小苗浇到开花。那朵花的颜色像傍晚。"
+msgstr "Watered a seedling until it bloomed. The flower was the colour of evening."
+
+#: server/stories/homes_data.py
+msgid "小的那盏，照得见回家的那一步。"
+msgstr "The small one lights the last step home."
+
+#: server/stories/homes_data.py
+msgid "点亮了铺子里的六盏灯，墙上全是枫叶影子。"
+msgstr "Lit the six lanterns in the shop. Maple leaf shadows covered the walls."
+
+#: server/stories/homes_data.py
+msgid "它不太亮，可是每天都在。"
+msgstr "It isn't very bright, but it's there every day."
+
+#: server/stories/homes_data.py
+msgid "一起找到了茶壶座、小火车座和两个人座。"
+msgstr "Found the Teapot, the Little Train and the Two Friends together."
+
+#: server/stories/homes_data.py
+msgid "在新房子的白墙上印了一个手印。"
+msgstr "Left a handprint on the white wall of the new house."
+
+#: server/stories/homes_data.py
+msgid "新房子的白墙上，又多了一个手印。"
+msgstr "Now there's one more handprint on the white wall of the new house."

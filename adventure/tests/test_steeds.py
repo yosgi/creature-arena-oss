@@ -517,7 +517,7 @@ class Together(unittest.TestCase):
                 run(f, 1.5)
                 self.assertEqual(MEADOW if ok else RANCH, f.players[1]['region'])
                 self.assertEqual(ok, not f.players[1].get('ride'))
-                self.assertTrue(f.players[0].get('ride'))
+                self.assertEqual(ok, not f.players[0].get('ride'))  # both go
                 gone += ok
         self.assertGreater(gone, 3)
 

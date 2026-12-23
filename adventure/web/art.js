@@ -1,7 +1,9 @@
 // The field view only needs world.js, not the field.js interface, so render-only pages can use it.
 import * as world from './world.js'
-import { drawGear, drawHat } from './gear_art.js'
-import { OUTFIT_LOOKS, PEOPLE, lookOf, paintTrainer } from './trainer_art.js'
+import { drawGear } from './gear_art.js'
+import { bakedTrainer, baker, measured } from './sprite_bakery.js'
+import { measureSheet } from './sprite_measure.js'
+import { OUTFIT_LOOKS, PEOPLE, lookOf, paintSheet } from './trainer_art.js'
 const RESOLUTION = 2
 // Native pixel coordinates. Faces use the project's eight-row animation layout.
 const board = document.querySelector('#world'),
@@ -45,28 +47,16 @@ function glow(x, y, r, color) {
   g.addColorStop(1, color.slice(0, 7) + '00')
   rect(x - r, y - r, r * 2, r * 2, g)
 }
-// Transparent margins vary considerably between families. Anchor to the actual feet.
-function measure(img, w, h) {
+// The measuring of sprite_worker.js done here: the first frame only, or the whole sheet.
+function measure(img, w, h, n, whole) {
   const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const g = canvas.getContext('2d')
+  canvas.width = whole ? img.width : w
+  canvas.height = whole ? img.height : h
+  const g = canvas.getContext('2d', { willReadFrequently: true })
   g.drawImage(img, 0, 0)
-  const pixels = g.getImageData(0, 0, w, h).data
-  let l = w,
-    r = 0,
-    u = h,
-    b = 0
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (pixels[(y * w + x) * 4 + 3] > 100) {
-        l = Math.min(l, x)
-        r = Math.max(r, x)
-        u = Math.min(u, y)
-        b = Math.max(b, y)
-      }
-  return { width: r - l + 1, height: b - u + 1, bottom: b + 1, mid: (r + l + 1) / 2 }
+  return measureSheet(g.getImageData(0, 0, canvas.width, canvas.height), w, h, whole ? n : 1)
 }
+const anchorsOf = (im, cells) => im.anchors ||= measure(im, ...cells, true).anchors
 // Shiny recolouring is baked once per sheet: c.filter costs 2-3 ms per frame.
 const shinyCache = new Map()
 function shinySheet(key) {
@@ -81,31 +71,9 @@ function shinySheet(key) {
   g.filter = 'hue-rotate(110deg) saturate(1.45)'
   g.drawImage(src, 0, 0)
   im.bounds = src.bounds
+  im.anchors = src.anchors
   shinyCache.set(key, im)
   return im
-}
-// Some follower frames are offset by several pixels inside their transparent canvas. Centre and
-// ground each frame, so walking, turning and idling share one world position.
-const spriteAnchors = new Map()
-function stableSpriteAnchor(key,w,h,n,frame,row) {
-  if(!spriteAnchors.has(key)){
-    const src=imgs[key], canvas=document.createElement('canvas')
-    canvas.width=src.width;canvas.height=src.height
-    const g=canvas.getContext('2d')
-    g.drawImage(src,0,0)
-    const pixels=g.getImageData(0,0,src.width,src.height).data
-    const anchors=[]
-    for(let r=0;r<Math.floor(src.height/h);r++)for(let k=0;k<n;k++){
-      let left=w,right=-1,bottom=-1
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-        if(pixels[((r*h+y)*src.width+k*w+x)*4+3]<=100)continue
-        left=Math.min(left,x);right=Math.max(right,x);bottom=Math.max(bottom,y)
-      }
-      anchors.push(bottom<0?src.bounds:{mid:(left+right+1)/2,bottom:bottom+1})
-    }
-    spriteAnchors.set(key,anchors)
-  }
-  return spriteAnchors.get(key)[row*n+frame]||imgs[key].bounds
 }
 function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny = false, stable = false) {
   const key = id + anim,
@@ -114,7 +82,7 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
   const [w, h, n] = meta.sprites[key],
     k = floor(phase * (anim === 'Sleep' ? 1.2 : anim === 'Idle' ? 6 : 10)) % n
   const row=Math.min(mod(8-face,8),Math.floor(im.height/h)-1)
-  const {bottom,mid}=stable?stableSpriteAnchor(key,w,h,n,k,row):im.bounds
+  const {bottom,mid}=stable&&anchorsOf(im,meta.sprites[key])[row*n+k]||im.bounds
   const {width}=im.bounds
   if (!silhouette) oval(x, y, Math.min(10, width * 0.42) * scale, 2.4 * scale, '#18273950')
   c.drawImage(
@@ -133,23 +101,14 @@ function sprite(id, x, y, face = 0, anim = 'Idle', scale = 1, phase = t, shiny =
 const framesPerDirection = 6
 const trainerSheets = [], trainerSpecs = []
 
-function addSheet(spec) {
+// Finished sheets become canvases, since single rows are read back later (trainerTop).
+function addSheet(spec, image) {
   const sheet = document.createElement('canvas')
   sheet.width = 24 * 24
   sheet.height = 64
   const g = sheet.getContext('2d')
-  paintTrainer(g, spec)
-  // Hats bob with the head: frames 1 and 4 (walking) or 2 and 3 (standing) are one pixel up.
-  if (spec.hat && !spec.armor)
-    for (let row = 0; row < 2; row++)
-      for (let col = 0; col < 24; col++) {
-        const n = col % framesPerDirection, up = row ? n % 3 === 1 : n === 2 || n === 3
-        g.save()
-        g.beginPath(); g.rect(col * 24, row * 32, 24, 32); g.clip()
-        g.translate(col * 24 + 12, row * 32 + 6 - up)
-        drawHat(g, spec.hat, floor(col / framesPerDirection))
-        g.restore()
-      }
+  if (image) g.drawImage(image, 0, 0)
+  else paintSheet(g, spec)
   trainerSpecs.push(spec)
   return trainerSheets.push(sheet) - 1
 }
@@ -163,12 +122,18 @@ export function wearColors(look) {
 }
 
 // Arriving somewhere busy needs many new houses and outfits at once, which used to stall a frame
-// (0.2 s in Maple Bridge). The field bakes at most one per frame, hidden by the entry fade. Menu
-// portraits skip this limit and are right the first time.
-let onStage = false, baking = 0
-export const mayBake = () => !onStage || !baking++
-const staged = fn => { onStage = true; baking = 0; try { fn() } finally { onStage = false } }
-const dressedIds = new Map()
+// (0.2 s in Maple Bridge). The field always bakes one per frame, and more, at most 6, only in the
+// frame's first 6 ms; the entry fade hides it. Menu portraits skip this limit and are right the
+// first time.
+let onStage = false, baking = 0, stagedAt = 0
+export const mayBake = () => !onStage || !baking++ || (baking <= 6 && performance.now() - stagedAt < 6)
+const setStage = () => {
+  // The page that draws has the worker measure the sheets loaded at the start as well.
+  if (!stagedAt) for (const [key, im] of Object.entries(imgs)) if (im.bounds && !im.anchors) measured(key, ...meta.sprites[key]).then(got => { im.anchors ||= got?.anchors })
+  onStage = true; baking = 0; stagedAt = performance.now()
+}
+const staged = fn => { setStage(); try { fn() } finally { onStage = false } }
+const dressedIds = new Map(), painting = new Set()
 // Sprite id of a player look (0-7) wearing an outfit, baked on first use. Unknown outfits fall back
 // to the plain look.
 export function dressed(look, outfit, accessories = {}) {
@@ -179,9 +144,20 @@ export function dressed(look, outfit, accessories = {}) {
   if (!style && !(bare && own.hat)) return Object.keys(accessories || {}).length ? {id:look,accessories} : look
   const key = look + ':' + (style ? outfit : '') + (bare ? ':bare' : '')
   if (!dressedIds.has(key)) {
+    if (onStage && baker()) {
+      // Painted in the worker; the plain look stands in for the few frames until it is done.
+      const spec = lookOf(look, style, bare)
+      dressedIds.set(key, look)
+      bakedTrainer(spec).then(image => {
+        // A menu may have painted it in the meantime.
+        if (painting.delete(key)) dressedIds.set(key, addSheet(spec, image))
+      })
+      painting.add(key)
+      return look
+    }
     if (!mayBake()) return look
     dressedIds.set(key, addSheet(lookOf(look, style, bare)))
-  }
+  } else if (!onStage && painting.delete(key)) dressedIds.set(key, addSheet(lookOf(look, style, bare)))
   const id=dressedIds.get(key)
   return Object.keys(accessories || {}).length ? {id,accessories} : id
 }
@@ -284,7 +260,7 @@ export function walkStrip(id, face, anim = 'Walk', shiny = false) {
   canvas.width = cell * n; canvas.height = h
   const g = canvas.getContext('2d')
   for (let k = 0; k < n; k++) {
-    const { mid, bottom } = stableSpriteAnchor(key, w, h, n, k, row)
+    const { mid, bottom } = anchorsOf(src, [w, h, n])[row * n + k] || src.bounds
     g.save(); g.beginPath(); g.rect(k * cell, 0, cell, h); g.clip()
     g.drawImage(im, k * w, row * h, w, h, k * cell + Math.round(cell / 2 - mid), Math.round(h - bottom), w, h)
     g.restore()
@@ -681,7 +657,14 @@ async function loadSheet(key) {
   const im = new Image()
   im.src = './' + key + '.png'
   await im.decode()
-  if (meta.sprites[key]) im.bounds = measure(im, ...meta.sprites[key])
+  const cells = meta.sprites[key]
+  if (cells) {
+    // Creatures arrive while playing, so the worker measures them whole. The few sheets every page
+    // loads at the start only need their first frame.
+    const got = key.startsWith('wild_') && await measured(key, ...cells)
+    im.bounds = (got || measure(im, ...cells)).bounds
+    if (got) im.anchors = got.anchors
+  }
   imgs[key] = im
 }
 const pendingSheets = new Map()
@@ -766,8 +749,7 @@ export function drawViews(list, now = performance.now() / 1000) {
     W = H = undefined
   }
   c = ctx
-  onStage = true
-  baking = 0
+  setStage()
   // Balance save/restore even on errors, or clips and state would pile up every frame.
   ctx.save()
   try {

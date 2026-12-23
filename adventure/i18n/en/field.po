@@ -282,6 +282,34 @@ msgstr "Our first badge together"
 msgid "和{mate}一起在{name}拿到。"
 msgstr "Earned with {mate} at {name}."
 
+#: server/field/dialogue.py
+msgid "{name}，一起来玩「{title}」吧！"
+msgstr "{name}, let's play {title}!"
+
+#: server/field/dialogue.py
+msgid "一个人玩"
+msgstr "Play alone"
+
+#: server/field/dialogue.py
+msgid "有点困了。一起睡到早上八点吗？"
+msgstr "Getting sleepy. Shall we sleep until eight in the morning?"
+
+#: server/field/dialogue.py
+msgid "一起歇到晚上八点吗？"
+msgstr "Shall we rest until eight in the evening?"
+
+#: server/field/dialogue.py
+msgid "休息"
+msgstr "Rest"
+
+#: server/field/dialogue.py
+msgid "一起休息"
+msgstr "Rest together"
+
+#: server/field/dialogue.py
+msgid "再逛一会儿"
+msgstr "Look around more"
+
 #: server/field/encounters.py
 msgid "战斗已结束。"
 msgstr "The battle is over."
@@ -622,6 +650,30 @@ msgstr "{mon} evolved into {mon2}!"
 msgid "卡比兽堵住了麦田小径，先想办法让它挪开吧。"
 msgstr "Snorlax is blocking the Wheatfield Path. Find a way to make it move first."
 
+#: server/field/settle.py
+msgid "一决胜负"
+msgstr "Settle it"
+
+#: server/field/settle.py
+msgid "咱俩又想不到一块儿去了。"
+msgstr "We can't agree again."
+
+#: server/field/settle.py
+msgid "那我们来决胜负吧，赢的人说了算！"
+msgstr "Then let's battle it out. The winner decides!"
+
+#: server/field/settle.py
+msgid "来，决胜负！"
+msgstr "Let's settle it!"
+
+#: server/field/settle.py
+msgid "听你的"
+msgstr "You decide"
+
+#: server/field/settle.py
+msgid "这次听{name}的。"
+msgstr "This time {name} decides."
+
 #: server/field/signs.py
 msgid "解锁了{sign}，可以在石碑处快速旅行。"
 msgstr "Unlocked {sign}. You can now travel fast from its stone."
@@ -681,6 +733,30 @@ msgstr "Stand by an unlocked stone to travel fast."
 #: server/field/signs.py
 msgid "来到了{sign}"
 msgstr "Arrived at {sign}"
+
+#: server/field/together.py
+msgid "{name}还在忙，等等再一起走吧。"
+msgstr "{name} is still busy. Wait a moment and leave together."
+
+#: server/field/together.py
+msgid "{name}在出口等你，一起走吧。"
+msgstr "{name} is waiting for you at the exit. Leave together!"
+
+#: server/field/together.py
+msgid "{name}还在战斗呢，我去帮忙吧！"
+msgstr "{name} is still battling. I'll go and help!"
+
+#: server/field/together.py
+msgid "去帮忙"
+msgstr "Go and help"
+
+#: server/field/together.py
+msgid "{name}还在战斗呢，等打完再说吧。"
+msgstr "{name} is still battling. This can wait until it's over."
+
+#: server/field/together.py
+msgid "等{name}收拾好，再一起来吧。"
+msgstr "Let's wait until {name} is ready and come back together."
 
 #: server/field/trails.py
 msgid "痕迹往{direction}去了。"

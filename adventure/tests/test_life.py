@@ -4,6 +4,7 @@ from activities.fishing import TABLE as FISHING
 from activities.gym_puzzles import OPEN
 from activities.life import HOUR, PASSAGES, PEOPLE, PIERS
 from field.wild import Field
+from reading import read_all
 from world.gym_plans import PLANS
 from world.places import GYM_STAFF
 from world.regions import (
@@ -190,23 +191,47 @@ class TownTest(unittest.TestCase):
         self.assertEqual(self.life.bags[0]['balls'], 10)
 
     def test_secret_round_trips(self):
+        self.f.offline[1] = True  # or the friend would have to walk along
         for n, (name, a, b, dark) in enumerate(PASSAGES):
             z, x, y = a
             self.a.update(region=z, pos=HOME.copy())
+            self.b.update(region=z, pos=HOME.copy())
             self.use([x, y])
             if dark:
                 self.assertNotIn(n, self.life.found)
                 self.life.offset = 20*HOUR
                 self.use([x, y])
             self.assertIn(n, self.life.found)
+            self.f.tick(.05)
+            read_all(self.f)
             self.assertIn(name, [r[0] for r in self.f.view(1)['routes']])
             for target in (b, a):
                 self.use(dict(route=n))
                 self.assertEqual(self.a['region'], target[0])
                 self.assertTrue(clear(self.a['pos'], target[0]))
-        self.assertEqual(self.b['region'], 9)
+                self.f.tick(.05)
+                read_all(self.f)
+
+    def test_friends_side_by_side_decide_to_rest_together(self):
+        f = self.f
+        f.act(0, 'rest', 20)
+        self.assertEqual(['rest_together']*2, [p[0] for p in f.panel])
+        ticket = f.panel[0][1]
+        f.act(0, 'pledge', [ticket, 'sleep'])
+        f.act(1, 'pledge', [ticket, 'awake'])
+        for _ in range(30):
+            f.tick(.05)
+        self.assertTrue(f.panel[0])  # they do not agree
+        for cmd in (None, 'sleep'):  # let go, then press again
+            f.act(0, 'pledge', [ticket, cmd])
+            f.act(1, 'pledge', [ticket, cmd])
+        for _ in range(25):
+            f.tick(.05)
+        self.assertEqual([None, None], f.panel)
+        self.assertTrue(self.life.night(f.now))
 
     def test_rest(self):
+        self.b['region'] = 5  # apart, each asks from their own bag
         self.f.act(0, 'rest', 20)
         self.assertFalse(self.life.night(0))
         self.assertEqual(self.f.view(1)['invitation'], 20)

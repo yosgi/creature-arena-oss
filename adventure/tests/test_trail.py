@@ -114,7 +114,7 @@ class Trail(unittest.TestCase):
         self.assertEqual(4, f.trail_stage(0, 'elite9'))
         a = f.view(0)['trip']['point']
         self.assertEqual('persian', a['form'])
-        self.assertIn('fight', [c for c, _ in a['buttons']])
+        self.assertIn('coop', [c for c, _ in a['buttons']])
         self.assertEqual('persian', self.spot('elite9')['form'])
         self.assertFalse(self.spot('elite9')['hidden'])
 
@@ -144,7 +144,8 @@ class Trail(unittest.TestCase):
                              f.results[0]['eliteCapture'])
             self.assertEqual('persian', f.books[0][-1]['form'])
             self.assertEqual([10, 10], [bag['balls'] for bag in f.life.bags])
-            self.assertIsNone(f.panel[1])
+            # The friend could not start one of their own meanwhile, only wait for this battle.
+            self.assertEqual('help_friend', ally['id'])
             f.act(1, 'resolve', [ally['ticket'], 'fight'])
             f.begin_trial(1, key, False)
             self.assertIsNone(f.fights[1])

@@ -566,6 +566,7 @@ class TideStoryTest(unittest.TestCase):
         self.assertFalse(f.gate_open(ranch, lake))
         f.flags[FRAUD] = 'rescued'
         self.assertTrue(f.gate_open(ranch, lake))
+        f.panel[:] = [None, None]
         f.cross(0, gate(ranch, lake))
         self.assertEqual(lake, f.players[0]['region'])
         self.assertEqual({TOWN, meadow, ranch, lake}, f.story_regions())

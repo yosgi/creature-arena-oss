@@ -3,6 +3,7 @@ from math import dist
 
 from battle.encounter import member
 from creatures.field_data import FORMS, ROOT
+from field.dialogue import JOINT
 from i18n import listing, say
 from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING, ENDINGS, GIFT,
                                 GIFT_LINES, GO, LOGS, MACHAMP, MACHAMP_LEVEL, MEET, MEET_LINES,
@@ -11,6 +12,9 @@ from stories.north_data import (ARON, BIRD, CARVE, CARVING, CHOICE, DAY, ENDING,
                                 STAY, TANG, TEA, TIE, WIND)
 from world.places import SPOTS
 from world.regions import center
+
+JOINT[SOUP] = (GO, STAY)
+
 
 class NorthTalks:
     """Mixed into NorthStory."""
@@ -204,7 +208,7 @@ class NorthTalks:
             if 'north_ball' not in self.seen[i]:
                 self.seen[i]['north_ball'] = 1
                 self.keep(i, 'north_ball', '小棠的雪球', '捏得圆圆的，一直没舍得扔。她说，等桥好了再打雪仗。')
-                self.notice(i, '收下了小棠的雪球，夹进了纪念册。')
+                self.big(i, '收下了小棠的雪球，夹进了纪念册。')
         elif cmd in ('pet', 'twirl', 'spoon'):
             self.north_pop({'pet': 'baa', 'twirl': 'spin', 'spoon': 'burp2'}[cmd], here)
             if cmd == 'spoon':
@@ -240,7 +244,7 @@ class NorthTalks:
     def north_vote(self, i, cmd):
         first = next(iter(self.n_votes), i)
         self.n_votes[i] = cmd
-        if self.north_pair() and self.n_votes.get(1-i) != cmd:
+        if self.north_pair() and self.n_votes.get(1-i) != cmd and not self.agreed:
             self.notice(1-i, say('{name}想带怪力一起走，去茶棚商量一下吧。' if cmd == GO else
                                  '{name}想让怪力留下来，去茶棚商量一下吧。', name=self.partner_name(1-i)))
             return self.notice(i, '等同伴也选一样的才算数，之前都可以改主意。')

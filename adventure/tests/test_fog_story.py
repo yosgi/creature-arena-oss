@@ -165,9 +165,6 @@ class Apart(Helpers):
         f.cross(0, gate)
         self.tick()
         self.assertEqual(ENTER, self.panel(0))
-        self.assertFalse(self.hidden(0))  # the companion is still at the lake and shown as usual
-        f.cross(1, gate)
-        self.tick()
         self.assertEqual(ENTER, self.panel(1))
         self.assertTrue(self.hidden(0) and self.hidden(1))
         self.assertIn('谁也没有听见回答', f.actions(1)['text'])

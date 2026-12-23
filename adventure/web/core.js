@@ -20,18 +20,18 @@ export async function init() {
 }
 export const isReady = () => ready
 const indoor = z => z >= zones
-// Whether the two views can merge: both drawn by the host, same room, different seats, in the same
-// outdoor region or the same small room, which fits on screen whole. Halls and gyms follow the
-// player and stay split.
+// Whether the two views can merge: both drawn by the host, same room code, different seats, in the same
+// region, indoors or out.
 export function mergeable(a, b) {
   if (!ready || !a?.world || !b?.world || a.code !== b.code || a.me === b.me || a.state.fight || b.state.fight) return false
   const z = a.state.players[a.me].region
   // When separated in Misty Pines each state masks the other player (region -1): stay split even
   // side by side.
-  return z >= 0 && z === b.state.players[b.me].region && (!indoor(z) || world.wholeRoom(z)) &&
+  return z >= 0 && z === b.state.players[b.me].region &&
     a.state.players[b.me].region === z && b.state.players[a.me].region === z
 }
-export const indoorShared = s => indoor(s.state.players[s.me].region)
+// Small rooms are drawn once for both; in larger ones two cameras part as they do outdoors.
+export const indoorShared = s => world.wholeRoom(s.state.players[s.me].region)
 // Interpolated positions by seat, used for swapping sides in the merged view.
 export const positions = () => world.couchPos
 

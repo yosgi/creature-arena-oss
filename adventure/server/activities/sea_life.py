@@ -5,7 +5,7 @@ from activities.fishing import HOOK_STAY
 from activities.mount_rules import ELBOW, LIFE_COUNT, RIDES, SHORE, facing, roomy
 from i18n import say
 from world import seas
-from world.regions import MAPS, Z, cell, center
+from world.regions import MAPS, TILE, Z, cell, center
 
 _field = {}
 _dry = {}
@@ -84,9 +84,11 @@ class SeaLife:
             if p.get('ride') or p['region'] not in SHORE or self.solo and i or self.mount_busy(i):
                 continue
             spot = cell(p['pos'])
-            wet = (spot not in SHORE[p['region']]['isle']
+            shore = SHORE[p['region']]
+            wet = (spot not in shore['isle']
                    and MAPS[p['region']]['rows'][spot[1]][spot[0]] == '~')
-            if (wet or spot in SHORE[p['region']]['isle'] and not self.mount_ready(i)
+            apart = spot in shore['isle'] or spot in shore['story'] and self.lake_island_open()
+            if (wet or apart and not self.mount_ready(i)
                 and self.join_offer(i) is None and not self.mate_afloat(i)):
                 self.mount_drop(i, '' if wet else '能下水的伙伴不在队伍里。路过的渔船把你捎回了岸边。', True)
                 if self.solo:
@@ -94,8 +96,14 @@ class SeaLife:
                     self.players[1]['pos'] = self.companion_landing(p['pos'], p['region'], 1)
 
     def mate_afloat(self, i):
-        """The friend is riding Lapras nearby, so wait to be picked up."""
-        r = self.players[1-i].get('ride')
+        """The friend is riding Lapras nearby, or landed here as well and can call it again, so
+        wait to be picked up.
+        """
+        p, q = self.players[i], self.players[1-i]
+        r = q.get('ride')
+        if (not self.solo and not r and not self.offline[1-i] and q['region'] == p['region']
+            and math.dist(p['pos'], q['pos']) < 9*TILE and self.mount_ready(1-i, False)):
+            return cell(q['pos']) not in self.dry_land(1-i, q['region'])
         return bool(not self.solo and r and not self.offline[1-i]
                     and r['z'] == self.players[i]['region'] and RIDES[r['form']]['seats'] > 1)
 

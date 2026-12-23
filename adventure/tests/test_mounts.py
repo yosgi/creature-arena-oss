@@ -101,6 +101,8 @@ def afloat(f, z, x, y, i=0, a=0):
     p['ride'].update(ph='ride', k=1)
     p['ride'].pop('from')
     p['face'] = facing(a)
+    if not f.solo:
+        f.offline[1-i] = True  # alone at sea; friends wait for each other (test_together_talk)
     if f.solo:
         q = f.players[1]
         q.update(region=z, pos=center(x, y))
@@ -491,6 +493,9 @@ class NeverStuck(unittest.TestCase):
         n = f.players[0]['ride']['n']
         f.act(0, 'team', ['box', n])
         run(f, .2)
+        self.assertIn('ride', f.players[0], 'a story partner comes from the box too')
+        f.books[0][n].pop('bond')
+        run(f, .2)
         self.assertNotIn(n, f.party[0])
         self.dry(f)
         self.assertIn('岸', f.notices[0][1])
@@ -500,6 +505,7 @@ class NeverStuck(unittest.TestCase):
         put(f, 0, SAND, 25, 42)
         run(f, .3)
         self.assertEqual((25, 42), cell(f.players[0]['pos']))
+        f.books[0][f.party[0][-1]].pop('bond')
         f.act(0, 'team', ['box', f.party[0][-1]])
         run(f, .3)
         self.dry(f)

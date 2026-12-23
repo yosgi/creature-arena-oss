@@ -305,10 +305,29 @@ export function dockBowAlpha(near,t) {
   const age=t-dockBow.at, {rise,hold,fade}=DOCK_BOW
   return Math.max(0,Math.min(1,age/rise,(rise+hold+fade-age)/fade))
 }
+// From the boardwalk to the island. The pier is at cell (33,29) of the lake.
+function lakeBow(c,bow,{x,y,w,h},me,t) {
+  const u=33*24+12,v=29*24+12
+  if(!bow || u<x-160||v<y-45||u>x+w+60||v>y+h+80)return
+  const alpha=dockBowAlpha(Math.hypot(u-me[0],v-me[1])<DOCK_BOW.near && bow!=='wait',t)
+  if(alpha<=0)return
+  c.save()
+  c.globalAlpha=.64*alpha
+  for(const [i,color] of ['#ed838d','#f1c476','#f3e78b','#9cdda4','#83d2ee','#ba9de6'].entries()){
+    c.beginPath()
+    c.moveTo(u+6,v+i*1.8)
+    c.quadraticCurveTo(u+72,v-47+i*1.8,u+145,v+i*1.8)
+    c.strokeStyle=color
+    c.lineWidth=2.2
+    c.stroke()
+  }
+  c.restore()
+}
 export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
   const {rect,line,oval,glow,sprite}=art
   const {x,y,w,h}=view
   north.landmarks(art,c,objects,trip,view,me,t,ids,players)
+  lakeBow(c,trip.lakeBow,view,me,t)
   for(const s of trip.spots){
     if(s.id.startsWith('school'))continue // everything at the old school is drawn by school.js
     if(trip.bay && ownsBay(s.id))continue
@@ -334,20 +353,7 @@ export function landmarks(art,c,objects,trip,view,me,t,ids,players) {
     // Leaders of gyms in gyms.js are drawn there, with entrance and reactions.
     if(drawsSpot(s.id))continue
     const k=s.id, bob=Math.sin(t*2+u)
-    const bow=k==='lake_shore' && s.rainbow ? dockBowAlpha(d<DOCK_BOW.near && s.rainbow!=='wait',t) : 0
-    if(bow>0){
-      c.save()
-      c.globalAlpha=.64*bow
-      for(const [i,color] of ['#ed838d','#f1c476','#f3e78b','#9cdda4','#83d2ee','#ba9de6'].entries()){
-        c.beginPath()
-        c.moveTo(u+6,v+i*1.8)
-        c.quadraticCurveTo(u+72,v-47+i*1.8,u+145,v+i*1.8)
-        c.strokeStyle=color
-        c.lineWidth=2.2
-        c.stroke()
-      }
-      c.restore()
-    }
+    if(s.home)continue // people and things in houses are drawn by rooms/homes.js and rooms/sprout.js
     if(s.town){ townSpot(art,c,objects,s,trip,me,t,ids); continue }
     const face=(x,y)=>(Math.round(Math.atan2(x-me[0],me[1]-y)*4/Math.PI)+8)%8
     objects.push([v,()=>{

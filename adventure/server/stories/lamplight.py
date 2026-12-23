@@ -76,7 +76,7 @@ class Lamplight:
                 bag['balls'] = min(30, bag['balls']+3)
             self.life.coins[seat] += 20
             self.record(seat, say('灯塔的约定 · {story}', story=LAMP_END))
-            self.notice(seat, LAMP_END+'\n精灵球 +3　金币 +20')
+            self.big(seat, LAMP_END+'\n乔叔送来 3 个精灵球和 20 金币。')
         self.inspect(i, key)
 
     def lamp_decorate(self, i, spots):

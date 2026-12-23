@@ -63,6 +63,8 @@ class Trip:
     def trip_action(self, i, action, value):
         if action in ('mark', 'meet', 'share') and self.fog_apart():
             return self.notice(i, FAR)
+        if self.dialogue_act(i, action, value):
+            return
         if action == 'team':
             self.manage(i, value)
         elif (action == 'site' and isinstance(value, str)
@@ -177,7 +179,12 @@ class Trip:
         invitation = self.invite
         if invitation:
             invitation = dict(invitation, left=max(0, round(invitation['until']-self.now)))
-        point = self.actions(i) if self.panel[i] else None
+        point = self.point_of(i)
+        if point:
+            point = self.one_way(i, point)
+        joint = self.joint_view(i)
+        if point and joint:
+            point = dict(point, joint=joint)
         if (point and point['id'] in GYM_DIALOGUE
             and any(cmd in ('fight', 'coop') for cmd, _ in point['buttons'])):
             point['speech'] = GYM_DIALOGUE[point['id']]
@@ -185,6 +192,7 @@ class Trip:
             point['advice'] = next((row for row in segments(point['text'])
                                     if row.startswith('首发')), None)  # i18n: skip
         return dict(dict(
+            pledges=self.pledge_view() if joint else None,
             party=self.party[i].copy(), sky=self.sky, low=self.tide, spots=spots, point=point,
             roads=[n for n, (key, *_) in enumerate(TRACKS) if self.open_track(key)],
             swarm=self.ambush.get(z, 0) > self.now, stats=self.stats[i].copy(),

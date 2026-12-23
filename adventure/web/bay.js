@@ -4,6 +4,7 @@
 // so both players, both cameras and anyone reconnecting see the same moment. Sprites are in
 // bay_art.js. World coordinates, 24 px per tile.
 import * as A from './bay_art.js'
+import { bakedFlame, bakedHut } from './sprite_bakery.js'
 import { drawEmote, EMOTES } from './emotes.js'
 import { orangeTag } from './town.js'
 
@@ -112,6 +113,7 @@ export const DRENCH = [1.4, 2.6, 3.6, 4.6, 5.8]
 function flames(c, list, x, y, t, size, seed) {
   if (size <= .02) return
   list.forEach(([dx, dy, kind], k) => {
+    if (!A.hasFlame(kind)) return
     const im = A.flame(kind), [w, h] = A.FLAMES[kind]
     const f = Math.floor(t * 11 + k * 5 + seed * 3) % A.FRAMES, s = size * (1 + Math.sin(t * 3 + k * 2) * .06)
     c.drawImage(im, f * w, 0, w, h, Math.round(x + dx - w * s / 2), Math.round(y + dy - h * s + 2), w * s, h * s)
@@ -141,10 +143,10 @@ function house(art, c, b, now, t, n, x, y, dim) {
   // Switch to the soaked look as each fire dies, or the whole row would change when the rain ends.
   if (FIRES[state] && fire < .35) state = 'out'
   if (!A.hasHut(n, state)) {
-    // Sprites are normally baked while idle. If one is missing, show a similar one and bake at most
-    // one per frame.
+    // prepare() has it baked. Until then show a similar one, or nothing under the entry fade.
     const spare = ['burning', 'collapsed', 'charred', 'out', 'mend', 'fixed', 'whole'].find(k => A.hasHut(n, k))
-    if (baked >= 1) { if (!spare) return; state = spare } else baked++
+    if (!spare) return
+    state = spare
   }
   const im = A.hut(sheet, n, state), k = .5, shake = hit ? Math.sin(age * 60) * 2.4 * (1 - age / 1.6) : 0
   const before = c.globalAlpha
@@ -708,13 +710,12 @@ function campfire(art, c, objects, b, now, t, people) {
 
 // ---- Frame entry points ----
 // people: player positions in this region. Returns Gyarados as of now, for overlay and lights.
-let baked = 0, wanted = false
+let wanted = false
 export function stage(art, c, objects, trip, view, people, t, minutes) {
   const b = trip.bay
   if (!b) return null
   if (b.phase === undefined) { hold(art, c, objects, b, t); return null }
   if (!wanted) { wanted = true; art.loadWild(['gyarados', 'magikarp'], ['Walk', 'Idle', 'Attack', 'Hurt', 'Sleep']).catch(() => { wanted = false }) }
-  baked = 0
   const now = clock(b, t), { x, y, w, h } = view, D = b.gone && !(b.left !== undefined && now - b.left < 1.5) ? null : pose(b, now, people, t)
   prepare(art, b)
   const seen = (u, v, r = 90) => u > x - r && u < x + w + r && v > y - 20 && v < y + h + 150
@@ -832,19 +833,21 @@ export function camera(trip, me, cx, cy, t, together) {
 }
 
 // ---- Baking hut sprites ahead ----
-// The current look and the ones it can turn into, one at a time while idle; done within seconds of
-// entering the bay.
+// The current look and the ones it can turn into, one after the other in the sprite
+// worker; done within a second of entering the bay.
 const NEXT = { whole: ['burning', 'collapsed'], burning: ['collapsed', 'out'], collapsed: ['out'], charred: ['out'], out: ['mend'], mend: ['fixed'], fixed: [] }
 let baking = false
-const idle = fn => globalThis.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60)
 function prepare(art, b) {
   if (baking || !art.imgs['world-houses']) return
-  const jobs = b.houses.map((s, n) => [n, s])
-  if (b.phase !== 'calm') b.houses.forEach((s, n) => NEXT[s].forEach(k => jobs.push([n, k])))
-  const job = jobs.find(([n, s]) => !A.hasHut(n, s))
-  if (!job) return
+  const missing = ([n, s]) => !A.hasHut(n, s), now = b.houses.map((s, n) => [n, s]).find(missing)
+  const size = !now && ['s', 'm', 'l'].find(k => !A.hasFlame(k))
+  const job = now || !size && b.phase !== 'calm' && b.houses.flatMap((s, n) => NEXT[s].map(k => [n, k])).find(missing)
+  if (!job && !size) return
   baking = true
-  idle(() => { baking = false; A.hut(art.imgs['world-houses'], ...job); for (const k of ['s', 'm', 'l']) A.flame(k) })
+  // Without the worker they are baked here on first use.
+  const done = job ? bakedHut(...job).then(im => im ? A.keepHut(...job, im) : A.hut(art.imgs['world-houses'], ...job))
+    : bakedFlame(size).then(im => im ? A.keepFlame(size, im) : A.flame(size))
+  done.finally(() => { baking = false })
 }
 
 // ---- Tide Town: once Ampharos has the old photo, a light on the steps points north at night ----

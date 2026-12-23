@@ -1,0 +1,142 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+#: server/stories/sprout.py
+msgid "左边的脚印"
+msgstr "Left Footprints"
+
+#: server/stories/sprout.py
+msgid "站上去"
+msgstr "Step on"
+
+#: server/stories/sprout.py
+msgid "右边的脚印"
+msgstr "Right Footprints"
+
+#: server/stories/sprout.py
+msgid "值班册"
+msgstr "Night Book"
+
+#: server/stories/sprout.py
+msgid "翻开按住"
+msgstr "Hold it open"
+
+#: server/stories/sprout.py
+msgid "转转盘"
+msgstr "Turn the dial"
+
+#: server/stories/sprout.py
+msgid "叶子"
+msgstr "Leaf"
+
+#: server/stories/sprout.py
+msgid "水滴"
+msgstr "Drop"
+
+#: server/stories/sprout.py
+msgid "星星"
+msgstr "Star"
+
+#: server/stories/sprout.py
+msgid "爪印"
+msgstr "Paw"
+
+#: server/stories/sprout.py
+msgid "「谢谢你们的营养膏！才一个星期，它就长到我肩膀那么高了。"
+msgstr "“Thank you for your growth paste! In just one week it has grown up to my shoulder."
+
+#: server/stories/sprout.py
+msgid "就是……它不太认得自己的玩具了。这是正常的吗？」"
+msgstr "Only... it doesn't really know its own toys any more. Is that normal?”"
+
+#: server/stories/sprout.py
+msgid "右上角盖着章：已归档。"
+msgstr "Stamped in the corner: Filed."
+
+#: server/stories/sprout.py
+msgid "「它现在跑得好快，我追不上了。"
+msgstr "“It runs so fast now that I can't keep up."
+
+#: server/stories/sprout.py
+msgid "有没有让它等等我的那一种？」"
+msgstr "Do you have one that makes it wait for me?”"
+
+#: server/stories/sprout.py
+msgid "「不用回信。我只是想告诉你们，它叫小圆。"
+msgstr "“No need to answer. I only wanted to tell you that its name is Dumpling."
+
+#: server/stories/sprout.py
+msgid "表格上没有写名字的地方，我就写在这儿了。」"
+msgstr "There was no box for a name on the form, so I'm writing it here.”"
+
+#: server/stories/sprout.py
+msgid "一夜长大，不用等待！……咦，它们怎么都不看镜子，只看着你们？"
+msgstr "All grown up overnight, no waiting! ...Oh? Why are they looking at you and not at the mirror?"
+
+#: server/stories/sprout.py
+msgid "按住这一页，图案就在这儿。一松手，它又换一页。"
+msgstr "Hold this page down and the signs stay. Let go, and it turns to another page."
+
+#: server/stories/sprout.py
+msgid "脚印亮了。旁边还有一对，等着另一个人。"
+msgstr "The footprints light up. There's another pair, waiting for someone else."
+
+#: server/stories/sprout.py
+msgid "收好的信"
+msgstr "Letters Put Away"
+
+#: server/stories/sprout.py
+msgid "再看一封"
+msgstr "Read another"
+
+#: server/stories/sprout.py
+msgid "轻轻放回去"
+msgstr "Put them back gently"
+
+#: server/stories/sprout.py
+msgid "转盘上有四种图案，要对上四个。"
+msgstr "The dial has four signs. You need four in the right order."
+
+#: server/stories/sprout.py
+msgid "柜门贴着"
+msgstr "The cabinet door says"
+
+#. said by 柜门贴着
+#: server/stories/sprout.py
+msgid "图案在值班册里。请一个人按住那一页，另一个人来转。"
+msgstr "The signs are in the night book. One holds the page, the other turns the dial."
+
+#: server/stories/sprout.py
+msgid "咔嗒。已经对上：{signs}"
+msgstr "Click. Right so far: {signs}"
+
+#: server/stories/sprout.py
+msgid "有人按住了值班册。第一个图案是？"
+msgstr "Someone is holding the night book open. What's the first sign?"
+
+#: server/stories/sprout.py
+msgid "……谢谢你们也看过了。这样，就有三个人记得它们。"
+msgstr "...Thank you for reading them too. Now there are three of us who remember."
+
+#: server/stories/sprout.py
+msgid "转盘空转了一圈。值班册还合着呢。"
+msgstr "The dial just spins. The night book is still shut."
+
+#: server/stories/sprout.py
+msgid "咔。弹回去了，从头再来。"
+msgstr "Clack. It springs back. Start again from the first sign."
+
+#: server/stories/sprout.py
+msgid "咔嗒——柜门开了。里面是一叠没有回过的信。"
+msgstr "Click! The door opens. Inside is a stack of letters nobody answered."
+
+#: server/stories/sprout.py
+msgid "信底下压着{item}和一张字条"
+msgstr "Under the letters lies {item} with a note"
+
+#. said by 信底下压着{item}和一张字条
+#: server/stories/sprout.py
+msgid "给加班到最晚的人。"
+msgstr "For whoever stays the latest."

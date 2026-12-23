@@ -330,9 +330,14 @@ msgstr "Slap the desk"
 msgid "看看课桌"
 msgstr "Look at the desk"
 
+#. said by 旁白
 #: server/stories/school.py
 msgid "推不开。门后有人捂着嘴在笑。"
 msgstr "It won't open. Behind the door, someone is giggling into their hands."
+
+#: server/stories/school.py
+msgid "嘻嘻……"
+msgstr "Hee hee…"
 
 #: server/stories/school.py
 msgid "旧校舍里数数的声音"
@@ -383,8 +388,13 @@ msgid "窗外的光斜斜地落在地板上，影子拉得老长。"
 msgstr "Light slants in through the window onto the floorboards and makes all the shadows long."
 
 #: server/stories/school.py
-msgid "门关着。门后有人在小声数数，数到九就停了。"
-msgstr "The door is shut. Behind it, someone is counting in a whisper. At nine, they stop."
+msgid "七……八……九……"
+msgstr "Seven… eight… nine…"
+
+#. said by 旁白
+#: server/stories/school.py
+msgid "门关着。门后的声音数到九就停了。"
+msgstr "The door is shut. The voice behind it stops at nine."
 
 #: server/stories/school.py
 msgid "阿影抢先坐了上去，荡得比谁都高。"

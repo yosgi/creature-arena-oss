@@ -3,6 +3,7 @@ stories and Sprout Biotech.
 """
 import json
 import unittest
+from activities.town_games import GAMES
 from math import dist
 
 from activities import town_games as tg
@@ -45,7 +46,15 @@ class Town(unittest.TestCase):
         s = SPOTS[key]
         self.f.players[i].update(region=s['z'], pos=center(s['x'], s['y']), moving=False)
         self.f.stop(i)
+        self.site(i, key)
+
+    def site(self, i, key):
+        """Start a game without the question whether the friend plays along (class Asking)."""
         self.f.act(i, 'site', key)
+        if self.f.asking:
+            kind = next(k for k, game in GAMES.items() if game.title == self.f.asking[1])
+            self.f.drop_asking()
+            self.f.town_begin(i, kind, asked=True)
 
     def tap(self, i, k):
         self.f.act(i, 'town', [k])
@@ -278,6 +287,253 @@ class Games(Town):
             f.act(0, 'axis', [0, 1])
             self.assertTrue(f.axis[0])
 
+    def test_skipping_ahead_does_not_lock_the_friend_out(self):
+        f = self.f
+        for kind in ('koi', 'ring', 'drums', 'race', 'ferris', 'contest', 'photo'):
+            self.go(0, 'game_'+kind)
+            self.run_for(1)
+            self.assertEqual('先开始', self.town(0)['play']['bar'][0][1])
+            self.tap(0, 'a')
+            self.run_for(1.5)
+            self.assertEqual('play', f.town_play[0].phase, kind)
+            self.go(1, 'game_'+kind)
+            self.assertIs(f.town_play[0], f.town_play[1], kind)
+            self.assertEqual([0, 1], f.town_play[0].seats)
+            self.run_for(2)
+            self.assertTrue(self.town(1)['play']['bar'], kind)
+            for i in (0, 1):
+                self.tap(i, 'b')
+
+    def test_an_invited_friend_joins_from_afar_and_walks_over(self):
+        f = self.f
+        f.players[1]['pos'] = center(30, 24)
+        self.go(0, 'game_photo')
+        f.tick(STEP)
+        invite = self.town(1)['invite']
+        self.assertEqual(('photo', '甲'), (invite['kind'], invite['name']))
+        f.act(1, 'town', ['join', invite['id']+1])
+        f.act(1, 'town', ['join'])
+        self.assertIsNone(f.town_play[1])
+        f.act(1, 'town', ['join', invite['id']])
+        self.assertIs(f.town_play[0], f.town_play[1])
+        self.assertNotIn('invite', self.town(1))
+        self.run_for(8)
+        goal = center(SPOTS['game_photo']['x'], SPOTS['game_photo']['y'])
+        self.assertLess(dist(f.players[1]['pos'], goal), 40)
+        # Nobody is invited to a page of one's own, nor from another place.
+        for i in (0, 1):
+            self.tap(i, 'b')
+        self.go(0, 'stamp_desk')
+        self.assertNotIn('invite', self.town(1))
+        self.tap(0, 'a')
+        self.go(0, 'game_koi')
+        f.players[1]['region'] = mt.WOOD
+        self.assertNotIn('invite', self.town(1))
+
+    def test_the_friend_runs_into_the_picture_until_the_shutter(self):
+        f = self.f
+        self.go(0, 'game_photo')
+        self.until(lambda: f.town_play[0].phase == 'play')
+        self.tap(0, 'a')
+        self.run_for(2)
+        self.assertGreater(f.town_play[0].count, -1)
+        self.go(1, 'game_photo')
+        self.assertIs(f.town_play[0], f.town_play[1])
+        self.run_for(4)
+        self.assertIsNone(f.town_play[0].snap, 'the count starts again when both are ready')
+        self.tap(1, 'a')
+        self.run_for(2)
+        f.act(1, 'town', ['hit', 'right'])
+        self.until(lambda: f.town_play[0].phase == 'end', 10)
+        self.assertEqual(['stand', 'hug'], [q['pose'] for q in f.town_play[0].snap['seats']])
+        for i in (0, 1):
+            self.assertEqual(2, len(f.keepsake(i, 'maple_photo')['snap']['seats']))
+
+    def test_the_picture_does_not_wait_forever_for_the_friend(self):
+        self.go(0, 'game_photo')
+        self.go(1, 'game_photo')
+        self.until(lambda: self.f.town_play[0].phase == 'play')
+        self.tap(0, 'a')
+        self.until(lambda: self.f.town_play[0].phase == 'end', 20)
+
+    def test_the_photo_spot_reaches_the_camera_and_the_bridge(self):
+        f = self.f
+        for x, y in ((15, 25), (17, 23), (19, 25)):
+            f.players[0]['pos'] = center(x, y)
+            self.site(0, 'game_photo')
+            self.assertTrue(f.town_play[0], (x, y))
+            self.tap(0, 'b')
+
+    def test_both_read_the_rules_before_it_starts(self):
+        f = self.f
+        self.go(0, 'game_koi')
+        self.go(1, 'game_koi')
+        self.run_for(1)
+        self.tap(0, 'a')
+        self.run_for(1)
+        self.assertEqual('gather', f.town_play[0].phase)
+        self.assertEqual([0], self.town(1)['play']['agreed'])
+        self.tap(1, 'a')
+        f.tick(STEP)
+        self.assertEqual('play', f.town_play[0].phase)
+
+    def test_another_round_together(self):
+        f = self.f
+        self.go(0, 'game_ferris')
+        self.go(1, 'game_ferris')
+        self.until(lambda: f.town_play[0].phase == 'end')
+        old = f.town_play[0]
+        self.tap(1, 'x')
+        self.assertIs(old, f.town_play[0], 'a press just after the end belongs to the game')
+        self.run_for(1.2)
+        self.tap(1, 'x')
+        self.assertIsNot(old, f.town_play[0])
+        self.assertIs(f.town_play[0], f.town_play[1])
+        self.assertEqual([0, 1], f.town_play[0].seats)
+
+    def test_a_beat_counts_when_it_was_seen(self):
+        f = self.f
+        self.go(0, 'game_drums')
+        self.until(lambda: f.town_play[0].phase == 'play')
+        g = f.town_play[0]
+        for n, (t, side) in enumerate(g.notes[:3]):
+            self.until(lambda: g.t >= t+.3)
+            # Late arrival, but the page showed the bean on the drum. Nonsense times do not count.
+            seen = [t, 'x', t-3][n]
+            f.act(0, 'town', ['hit', side, seen])
+        self.assertEqual({0: 2}, g.hits[0])
+
+    def sort_together(self):
+        f = self.f
+        for i in (0, 1):
+            f.players[i].update(region=mt.LAB, pos=center(16, 9))
+            self.site(i, 'sprout_sort')
+        g = f.town_play[0]
+        self.assertIs(g, f.town_play[1])
+        self.until(lambda: g.phase == 'play')
+        return g
+
+    def test_each_sorts_their_own_fruit_and_some_need_both(self):
+        f, g = self.f, self.sort_together()
+        owners = [q['who'] for q in g.items]
+        self.assertEqual({0, 1, 2}, set(owners))
+        self.assertLess(abs(owners.count(0)-owners.count(1)), 2)
+        mine = next(q for q in g.items if q['who'] == 1)
+        self.until(lambda: g.t > mine['t']+.2)
+        f.act(0, 'town', ['hit', 'left', g.t])
+        self.assertIsNone(mine['to'], 'the friend cannot take it away')
+        f.act(1, 'town', ['hit', 'left', g.t])
+        self.assertEqual(0, mine['to'])
+        both = next(q for q in g.items if q['who'] == 2)
+        self.until(lambda: g.t > both['t']+.2)
+        for i, to in ((0, None), (1, 1)):
+            for q in g.items:
+                if q is not both and q['to'] is None and q['t'] < g.t:
+                    q.update(to=0, at=g.t)
+            f.act(i, 'town', ['hit', 'right', g.t])
+            self.assertEqual(to, both['to'])
+        self.assertEqual(1, g.claps)
+
+    def test_whoever_stays_sorts_everything(self):
+        f, g = self.f, self.sort_together()
+        self.tap(1, 'b')
+        for who in (1, 2):
+            q = next(q for q in g.items if q['who'] == who and q['to'] is None and q['t'] > g.t)
+            self.until(lambda: g.t > q['t']+.2)
+            for o in g.items:
+                if o is not q and o['to'] is None and o['t'] < g.t:
+                    o.update(to=0, at=g.t)
+            f.act(0, 'town', ['hit', 'left', g.t])
+            self.assertEqual(0, q['to'])
+
+    def test_both_point_out_places_from_the_wheel(self):
+        f = self.f
+        self.go(0, 'game_ferris')
+        self.go(1, 'game_ferris')
+        g = f.town_play[0]
+        self.until(lambda: g.phase == 'play')
+        self.tap(0, 'a')
+        self.assertEqual({}, g.found, 'too low to see')
+        self.until(g.high)
+        for i, x in ((0, -1), (1, 1)):
+            f.act(i, 'axis', [x, 0])
+        self.run_for(1.2)
+        self.assertLess(g.eye[0], -.8)
+        self.assertGreater(g.eye[1], .8)
+        g.eye.update({0: g.PLACES['lighthouse'], 1: g.PLACES['peak']})
+        self.tap(0, 'a')
+        self.tap(1, 'a')
+        self.assertEqual({'lighthouse': 0, 'peak': 1}, g.found)
+        self.until(lambda: g.phase == 'end')
+        self.assertIn('2', self.town(0)['play']['together'])
+
+    def test_both_stroke_the_patient_then_swap(self):
+        f = self.f
+        f.players[1].update(region=SPOTS['sprout_exam']['z'])
+        self.go(1, 'sprout_exam')
+        self.go(0, 'sprout_exam')
+        g = f.town_play[0]
+        self.assertIs(g, f.town_play[1])
+        self.assertEqual(1, g.patient)
+        self.until(lambda: g.phase == 'play')
+        self.tap(0, 'a')
+        self.tap(1, 'a')
+        self.assertEqual({0: 1, 1: 1}, g.pats)
+        self.until(lambda: g.phase == 'end')
+        self.assertTrue(f.keepsake(1, 'maple_checkup'))
+        self.assertFalse(f.keepsake(0, 'maple_checkup'))
+        self.run_for(1)
+        self.tap(1, 'x')
+        self.assertIs(f.town_play[0], f.town_play[1])
+        self.assertEqual(0, f.town_play[0].patient)
+
+    def test_two_sit_for_the_painter(self):
+        f = self.f
+        self.go(0, 'town_painter')
+        self.go(1, 'town_painter')
+        g = f.town_play[0]
+        self.assertIs(g, f.town_play[1])
+        self.until(lambda: g.phase == 'play')
+        f.act(1, 'axis', [1, 0])
+        self.run_for(8)
+        self.assertEqual('play', g.phase, 'both have to hold still')
+        f.act(1, 'axis', [0, 0])
+        self.until(lambda: g.phase == 'end', 20)
+        self.assertEqual(2, len(self.town(0)['play']['drawings']))
+
+    def test_two_parcels_for_two(self):
+        f = self.f
+        self.go(0, 'game_delivery')
+        f.players[1]['pos'] = center(30, 24)
+        f.tick(STEP)
+        invite = self.town(1)['invite']
+        self.assertEqual('delivery', invite['kind'])
+        f.act(1, 'town', ['join', invite['id']])
+        job = f.town_job
+        self.assertNotEqual(job['goals'][0], job['goals'][1])
+        self.assertTrue(self.town(1)['job']['mine'])
+        self.assertNotIn('invite', self.town(1))
+        for i in (0, 1):
+            _, x, y, _ = mt.PARCELS[job['goals'][i]]
+            f.players[i]['pos'] = center(x, y)
+            f.tick(STEP)
+            self.assertIn('delivery', self.town(i)['stamps'])
+            self.assertEqual(bool(i), bool(job['end']))
+            self.assertFalse(self.town(i)['job']['mine'])
+
+    def test_the_companion_takes_the_second_part_in_solo(self):
+        f = self.f
+        f.solo = True
+        for kind, spot in (('ferris', 'game_ferris'), ('sort', 'sprout_sort'), ('checkup', 'sprout_exam')):
+            f.players[0]['region'] = SPOTS[spot]['z']
+            self.go(0, spot)
+            g = f.town_play[0]
+            self.until(lambda: g.phase == 'end', 70)
+            did = {'ferris': lambda: 1 in g.found.values(), 'sort': lambda: any(q['by'] == 1 for q in g.items),
+                   'checkup': lambda: g.pats.get(1)}[kind]
+            self.assertTrue(did(), kind)
+            f.town_leave(0)
+
     def test_delivery_on_foot_and_late(self):
         f = self.f
         for late in (False, True):
@@ -508,7 +764,7 @@ T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify(
         s = SPOTS['game_koi']
         f.players[1].update(region=s['z'], pos=center(s['x'], s['y']), moving=False)
         f.stop(1)
-        f.act(1, 'site', 'game_koi')
+        self.site(1, 'game_koi')
         for _ in range(300):
             f.tick(1/30)
         self.assertTrue(f.town_play[1])
@@ -524,6 +780,55 @@ T.update(scene,1,{forms:{}});const on=now();T.hide();console.log(JSON.stringify(
         text = json.dumps([[s['name'], s.get('label', '')] for s in SPOTS.values() if s['z'] in mt.PLACES], ensure_ascii=False)
         for word in ('小满', '小枫', '归巢', '苇姨', '阿枫', '栗子'):
             self.assertNotIn(word, text)
+
+
+class Asking(Town):
+    """One box asks both whether they play together (field/dialogue.py, PLAY)."""
+    def ask(self):
+        f = self.f
+        for i in (1, 0):
+            s = SPOTS['game_koi']
+            f.players[i].update(region=s['z'], pos=center(s['x'], s['y']), moving=False)
+            f.stop(i)
+        f.act(0, 'site', 'game_koi')
+        self.assertEqual(['play_together']*2, [panel[0] for panel in f.panel])
+        self.assertEqual([None, None], f.town_play)
+        self.assertEqual(['join', 1.1], f.pledge_view()[0])  # who asked is waiting
+
+    def hold(self, i, cmd, seconds=1.4):
+        for _ in range(int(seconds/.1)):
+            if self.f.panel[i]:
+                self.f.act(i, 'pledge', [self.f.panel[i][1], cmd])
+            self.f.tick(.1)
+
+    def test_the_friend_joins(self):
+        self.ask()
+        self.hold(0, 'join')
+        self.assertIsNotNone(self.f.asking)
+        self.hold(1, 'join')
+        self.assertEqual([0, 1], self.f.town_play[0].seats)
+        self.assertIs(*self.f.town_play)
+        self.assertEqual([None, None], self.f.panel)
+
+    def test_either_says_alone(self):
+        for seat in (0, 1):
+            self.setUp()
+            self.ask()
+            self.hold(seat, 'alone')
+            self.assertEqual([0], self.f.town_play[0].seats)
+            self.assertIsNone(self.f.town_play[1])
+            self.assertEqual([None, None], self.f.panel)
+
+    def test_leaving_the_question_starts_nothing(self):
+        self.ask()
+        self.f.act(1, 'dismiss', None)
+        self.assertEqual([None]*4, [*self.f.panel, *self.f.town_play])
+
+    def test_a_friend_who_goes_offline_is_not_waited_for(self):
+        self.ask()
+        self.f.offline[1] = True
+        self.f.tick(.1)
+        self.assertEqual([0], self.f.town_play[0].seats)
 
 
 if __name__ == '__main__':

@@ -17,6 +17,7 @@ matching stage, and there is never a second Ninetales.
 """
 from math import dist
 
+from field.dialogue import JOINT
 from field.movement import direction
 from i18n import say
 from stories.episode import Episode
@@ -129,6 +130,8 @@ CARDS = {
         (GUEST_TALK, '他问起一座灯塔，说有只电龙在下面等他。'),
         ('village', '他留下一张纸条，说自己往北走了。')]),
 }
+
+JOINT[FOX] = ('stop', 'stay')
 
 
 def register(places):
@@ -645,7 +648,7 @@ class ValleyStory:
         if cmd == 'lay' and phase == 'rest' and LAID not in self.flags:
             self.flags[LAID] = '1'
             self.valley_record(LAID)
-            return self.notice(i, '你把花放在石碑前。风吹过来，它没有倒。')
+            return self.big(i, '你把花放在石碑前。风吹过来，它没有倒。')
         if cmd == 'join' and phase == 'ruin' and not self.shared_story_claimed(FOX):
             self.valley_join(i)
 
@@ -659,7 +662,8 @@ class ValleyStory:
         self.valley_votes[i] = cmd
         # Without the friend online one player decides, as in the old school and on the north
         # mountain, or this chapter would never go on.
-        if not self.solo and not self.offline[1-i] and self.valley_votes.get(1-i) != cmd:
+        if (not self.solo and not self.offline[1-i] and not self.agreed
+            and self.valley_votes.get(1-i) != cmd):
             wish = '让它停下来' if cmd == 'stop' else '让它留在这一天'
             self.notice(1-i,
                         say('{name}想{wish}，去村口看看九尾吧。', name=self.players[i].get('name') or '同伴',

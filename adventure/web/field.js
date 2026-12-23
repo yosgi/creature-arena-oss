@@ -30,10 +30,10 @@ import {
   target, selected, aim, select, interact, forgetInteract, gateShown, inReach, reachableWild,
   catchLabel, facingTarget, pickWild, promptNear
 } from './field/nearby.js'
-import { dismissReward, reward } from './field/reward.js'
+import { dismissReward, reward, rewardOpen } from './field/reward.js'
 import { settings, MENU_PAGES, bindMenu, keepFocus, openMenu, subTabs } from './field/menu.js'
 import {
-  forgetStory, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
+  forgetStory, updatePledges, keepReading, storyDialogue, gymGreeting, storyActive, talkDone, updateStory,
   talkNow
 } from './field/dialogue.js'
 import {
@@ -56,10 +56,10 @@ export {
   INTERACTION_REACH, withinInteraction, standOff, TALK_BONUS, KEEP_INTERACT, livingSpot,
   facingTarget, pickInteract, KEEP_TARGET, pickWild
 } from './field/nearby.js'
-export { dismissReward } from './field/reward.js'
+export { dismissReward, rewardOpen } from './field/reward.js'
 export { menuPage, openMenu, keysChanged, turnMenu } from './field/menu.js'
 export {
-  readOn, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
+  readOn, readsOn, lineHeld, choosing, choiceKeys, holdChoice, holdView, holdHint, holdNames, storyActive, talkInfo, talkTogether, talkHeld, talkGo, talkPartner, talkPress, storyKey,
   talkNext
 } from './field/dialogue.js'
 export { freedLine, duplicates, quoteMatches, askNonceNow, crewShortcut } from './field/crew.js'
@@ -82,7 +82,7 @@ const overlays='dialog[open],#catchReward.show,#signCard.show,#evoCeremony.open,
 const outdoorTitle=z=>title(z)
 outdoorTitle.outdoors=()=>index?.zones.length??0
 const titles=createTitles({send:(...a)=>send?.(...a), beep:cue=>beep?.(cue), talking:storyActive,
-  blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||titleGate.blocked(),
+  blocked:()=>document.hidden||state?.scene.kind!=='field'||!!state.fight||storyActive()||!!document.querySelector(overlays)||rewardOpen()||titleGate.blocked(),
   drawn:()=>!!view, names:outdoorTitle, table:()=>index?.titles, ids:()=>index.regionIds, host:()=>titleGate.host(), seat:()=>titleGate.seat})
 // The confirm key puts the title card away first. Next to something to interact with it returns
 // false, so the same press also does what the button says. With only a wild creature near, the
@@ -234,7 +234,7 @@ export function mount(ui, transmit, message, sound, icon, evolving) {
     '</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e8b447" stroke="#ffe4a0" stroke-width="2"/><path d="M12 6l4 6-4 6-4-6Z" fill="#fff1b2"/></svg><strong></strong></div><button id="quickBall" aria-label="' +
     tr('切换球') + '"></button></div></div><section id="requestBar" hidden><span id="requestText"></span><button class="gold" id="acceptTrip">' + tr('接受') +
     '<small class="keyHint">Y</small></button><button id="declineTrip">' + tr('婉拒') +
-    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('Y 加入战斗') +
+    '</button></section><section id="wildJoinBar" hidden><button class="gold" id="joinWild">' + tr('加入战斗') +
     '</button></section><button id="reel" hidden></button><button id="cutLine" hidden>' + tr('剪线') +
     '</button><div class="stick" id="stick"><div></div></div><section class="catchControls" id="actionDock"><div id="wildFocus"></div><div class="actionGrid"><button id="sneak">' +
     tr('潜行') +
@@ -330,14 +330,14 @@ export function update(s,me) {
   const nearbyBattle=a.joinWild
   $('wildJoinBar').hidden=!nearbyBattle
   if(nearbyBattle){
-    $('joinWild').textContent=tr('加入战斗 · {name}', { name: nearbyBattle.name })
+    $('joinWild').textContent=tr('和{friend}一起打 · {name}', { friend: s.players[1-me].name, name: nearbyBattle.name })
     $('joinWild').onclick=()=>send('joinWild',nearbyBattle.id)
   }
   promptNear(x,y)
   if (a.notice && a.notice[0]!==lastNotice) {
     lastNotice=a.notice[0]
-    const [,text,cue]=a.notice
-    toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
+    const [,text,cue,told]=a.notice
+    if(!told)toast(cue==='invitation'?townUi.keyed(text,a.invited):text)
     beep(cue==='invitation'?'notice':cue||'notice')
   }
   const dist = m=>Math.hypot(m[2]-x,m[3]-y)
@@ -488,6 +488,7 @@ function tripUpdate(a){
   const sheet=$('fieldSheet'), point=a.point, v=a.invited
   crewSync()
   if(sheet.open && $('guide') && $('guide').dataset.signature!==guideKey(a))guide($('guide').dataset.tab)
+  updatePledges(a.pledges)
   updateStory(point)
   if(point?.dialogue){
     if(sheet.dataset.site){delete sheet.dataset.site;if(sheet.open)sheet.close()}
@@ -550,5 +551,5 @@ export function reelTap(key) { fishing.tap(key) }
 // results) hides the minigame, or its panel would cover the battle and keep taking the confirm key;
 // the next field snapshot reopens it.
 export const leaveTown=()=>townUi.hide()
-export const townShared=()=>townUi.sharedInfo(), townShare=(on,steer)=>townUi.share(on,steer)
-export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=x=>townUi.steer(x), townPress=k=>townUi.press(k)
+export const townShared=()=>townUi.sharedInfo(), townShare=on=>townUi.share(on)
+export const townActive=()=>townUi.active(), townPlaying=()=>townUi.playing(), townTap=k=>townUi.tap(k), townSteer=(x,y)=>townUi.steer(x,y), townPress=k=>townUi.press(k)
