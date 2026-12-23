@@ -3,7 +3,7 @@
 // pieces are baked on their own and sorted with the people, so one can walk behind them.
 // Everything that happens comes from the server (stories/homes.py) with its time, so both halves
 // of a screen show the same.
-import { bubble, wrap } from '../town.js'
+import { wrap } from '../town.js'
 import { kit, since } from './kit.js'
 import { TOWN_HOMES } from './town_homes.js'
 import { BAY_HOMES } from './bay_homes.js'
@@ -29,16 +29,21 @@ function clock(h,t) {
   return t+offset
 }
 
-// A line is laid out and painted once.
-const lines=new Map()
-function saying(art,text) {
+// A line is laid out and painted once; its tail is drawn apart, so that a bubble moved aside from the
+// buttons at the edge still points at whoever speaks.
+const lines=new Map(), FONT="800 9px 'Avenir Next Rounded','PingFang SC','Noto Sans SC',system-ui,sans-serif"
+function saying(art,g,text) {
   if(!lines.has(text)) {
     if(lines.size>40) lines.clear()
-    const rows=wrap(text.replace(/^「|」$/g,''),14), h=rows.split('\n').length*12+18, w=190
-    lines.set(text,{w,h,image:art.bake(w*4,h*4,g=>{ g.scale(4,4); bubble(g,rows,w/2,h-7) })})
+    const rows=wrap(text.replace(/^「|」$/g,''),14).split('\n'); g.font=FONT
+    const w=Math.ceil(Math.max(...rows.map(r=>g.measureText(r).width)))+18, h=rows.length*12+10
+    lines.set(text,{w,h,image:art.bake(w*4,h*4,c=>{ c.scale(4,4); c.fillStyle='#5a2c26'; c.beginPath(); c.roundRect(0,0,w,h,6); c.fill(); c.fillStyle='#fffdf6'; c.beginPath(); c.roundRect(1.4,1.4,w-2.8,h-2.8,5); c.fill(); c.fillStyle='#5a2c26'; c.font=FONT; c.textAlign='center'; c.textBaseline='middle'; rows.forEach((r,n)=>c.fillText(r,w/2,11.5+n*12)) })})
   }
   return lines.get(text)
 }
+// Things on the wall speak from below, so that the bubble does not hide what they do.
+const BELOW=new Set(['home_taste','home_floss','home_bells','home_light','home_ring','home_stamp','home_mist','home_soup','home_net','home_print','home_shell','home_lamp','sprout_pudding'])
+const BUTTONS=48 // width of the buttons at the outer edges of the screen, in world pixels
 
 export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   const trip=s.scene.trip, room=ALL[id]||{}
@@ -60,8 +65,13 @@ export function drawHome(art,g,objects,id,region,s,pos,t,ids,view) {
   for(const [key,text] of h.says) {
     const q=trip.spots.find(p=>p.id===key)
     if(!q) continue
-    const {image,w,h:tall}=saying(art,text), x=clamp(q.x*24+12,view.x+w/2+2,Math.max(view.x+w/2+2,view.x+view.w-w/2-2)), y=Math.max(view.y+tall+2,q.y*24+12-(q.outfit?37:room.over?.[key]??40))
-    objects.push([9999,()=>g.drawImage(image,x-w/2,y-tall,w,tall)])
+    const {image,w,h:tall}=saying(art,g,text), at=q.x*24+12, low=BELOW.has(key), side=view.w-w>BUTTONS*2?BUTTONS:3
+    const x=clamp(at,view.x+w/2+side,Math.max(view.x+w/2+side,view.x+view.w-w/2-side)), foot=clamp(at,x-w/2+9,x+w/2-9)
+    const y=low?q.y*24+36:Math.max(view.y+3,q.y*24+12-(q.outfit?37:room.over?.[key]??40)-tall-6), edge=low?y+1.4:y+tall-1.4, tip=low?y-6:y+tall+6
+    objects.push([9999,()=>{
+      g.fillStyle='#5a2c26'; g.beginPath(); g.moveTo(foot-5,edge); g.lineTo(foot+5,edge); g.lineTo(foot+(at-foot)*.2,tip); g.fill(); g.imageSmoothingEnabled=true; g.drawImage(image,x-w/2,y,w,tall); g.imageSmoothingEnabled=false
+      g.fillStyle='#fffdf6'; g.beginPath(); g.moveTo(foot-3.2,edge); g.lineTo(foot+3.2,edge); g.lineTo(foot+(at-foot)*.2,tip+(low?2.4:-2.4)); g.fill()
+    }])
   }
   return !!ALL[id] && !REMADE[id]  // town_rooms.js adds what happens in those
 }

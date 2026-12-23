@@ -31,6 +31,7 @@ function door(art,u,y,mat,text,g) { const {rect}=art; rect(u-4,y-6,T+8,18,mat); 
 const plant=(art,u,v,k=1)=>{ art.oval(u,v+1,10*k,3*k,'#14263444'); art.rect(u-7*k,v-11*k,14*k,12*k,DARK); art.rect(u-6*k,v-10*k,12*k,10*k,'#f4f8f7'); for(let n=0;n<8;n++) { const a=-PI*.9+n*PI*.115; art.line(u,v-10*k,u+Math.cos(a)*13*k,v-14*k+Math.sin(a)*15*k,'#3f8a66',2.4*k); art.oval(u+Math.cos(a)*14*k,v-15*k+Math.sin(a)*16*k,4*k,3*k,n%2?'#5fae7c':'#7fd0a4') } }
 function windowAt(art,x,y,w,h,frame,sky='#bfeaf2') { const {rect,oval}=art; rect(x-2,y-2,w+4,h+4,DARK); rect(x,y,w,h,sky); oval(x+w*.3,y+h*.35,w*.16,2.5,'#ffffffcc'); oval(x+w*.7,y+h*.55,w*.13,2,'#ffffffaa'); rect(x+w/2-1,y,2,h,frame); rect(x-3,y+h+1,w+6,3,frame) }
 
+const tiles=art=>(x,y,u,v)=>{ art.rect(u,v,T,T,'#b9ccd0'); art.rect(u,v,23,23,(x+y)%2?'#e6f0f0':'#dbe8e9'); art.rect(u,v,23,1,'#ffffff'); if(noise(x,y)>.8) art.rect(u+4,v+5,9,1,'#ffffffaa') }
 function lift(art,g) {
   // Lift centred on column 3; doors and indicator are drawn every frame.
   const {rect}=art; rect(56,16,56,58,LINE); rect(58,18,52,55,'#dfe9ea'); rect(61,32,46,41,DARK); rect(115,28,13,44,LINE); rect(116,29,11,42,'#f3faf8')

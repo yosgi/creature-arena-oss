@@ -2445,7 +2445,7 @@ msgstr "Pushed our boat again. Thank you."
 
 #: server/world/zones.py
 msgid "五楼展示厅"
-msgstr "Showroom, 5F"
+msgstr "Fifth Floor: Showroom"
 
 #: server/world/zones.py
 msgid "留言墙"
@@ -2457,7 +2457,7 @@ msgstr "“What do you want to be when you grow up?” Notes everywhere. The low
 
 #: server/world/zones.py
 msgid "六楼档案室"
-msgstr "Archive, 6F"
+msgstr "Sixth Floor: Archive"
 
 #: server/world/zones.py
 msgid "编号表"
@@ -2469,7 +2469,7 @@ msgstr "One number for each partner. The name column is empty, except beside 041
 
 #: server/world/zones.py
 msgid "七楼屋顶花园"
-msgstr "Roof Garden, 7F"
+msgstr "Seventh Floor: Roof Garden"
 
 #: server/world/zones.py
 msgid "风向标"

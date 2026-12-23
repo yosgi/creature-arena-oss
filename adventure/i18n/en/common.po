@@ -490,7 +490,7 @@ msgstr "Sweet Jars"
 
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "棉花糖机"
-msgstr "Candyfloss Machine"
+msgstr "Candyfloss"
 
 #: server/stories/homes_data.py server/world/furniture.py
 msgid "大望远镜"

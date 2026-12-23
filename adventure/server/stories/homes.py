@@ -37,6 +37,7 @@ class Homes:
         self.homes_turn = {}  # (seat, place) -> lines heard
 
     def homes_say(self, key, text):
+        self.homes_says.pop(key, None)  # the newest line is drawn over the others
         self.homes_says[key] = [self.now, text]
 
     def homes_count(self, flag):
