@@ -843,7 +843,7 @@ msgstr "You can come back here from any other signpost."
 msgid "想去别处时，再来石碑前按一次就行。"
 msgstr "To travel, press again at the signpost."
 
-#: web/field/minimap.js
+#: web/field/minimap.js web/talk.js
 msgid "确认"
 msgstr "OK"
 

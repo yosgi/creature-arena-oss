@@ -107,6 +107,17 @@ class Wiring(unittest.TestCase):
     def test_served(self):
         self.assertTrue(FILES['/talk.js'].exists())
 
+    def test_more_answers_than_keys_are_all_shown(self):
+        # The lift has seven floors; the shared box once offered only the first.
+        self.assertEqual([['7', 'at1'], ['6', ''], ['5', 'at2'], ['1', '']], js('''
+          const make=()=>({kids:[],cls:'',append(x){this.kids.push(x)},classList:{toggle(c,on){if(on)one.cls=c}}})
+          let one
+          globalThis.document={createElement:()=>one=make()}
+          const a={choices:['7','6','5','back','1'],back:3,focus:0}, all=t.grid(a,{...a,focus:2},()=>{})
+          return all.kids.map(k=>[k.textContent,k.cls])'''))
+        page = (WEB/'field/dialogue.js').read_text(encoding='utf-8')
+        self.assertIn("toggle('many',buttons.length>SLOTS.length)", page)
+
     def test_hidden_boxes_stay_reachable_for_the_pad(self):
         # pad.js skips buttons with visibility:hidden or pointer-events:none, so the box can only
         # be hidden by transparency.

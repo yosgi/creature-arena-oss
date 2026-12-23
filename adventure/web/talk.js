@@ -1,7 +1,7 @@
 import { COUCH_KEYS, gamepads } from './pad.js'
 import { dress, hop } from './speakers.js'
 import { reveal, dim } from './reveal.js'
-import { caps, drawChoices, paintChoices } from './choices.js'
+import { SLOTS, caps, drawChoices, paintChoices } from './choices.js'
 // Shared dialogue in couch play: when both players see the same conversation, the host (couch.js)
 // shows one box at the bottom centre. Both original boxes stay alive but hidden, and paging and
 // choices still run through their own code. This module decides whether to merge and what the other
@@ -36,6 +36,23 @@ const TOGETHER = {
   'fog_bridge:straight': 'close', 'fog_bridge:detour': 'close', 'fog_lead:straight': 'close', 'fog_lead:detour': 'close',
   'fog_print0:follow': 'close', 'fog_print1:follow': 'close',
   'dragon_photo:shoot': 'same', 'lamplight:photo': 'same', 'lamplight:pet': 'close',
+}
+// All answers in the columns that the hidden pages use too, so that a cursor moves as it is seen.
+export function grid(a, b, press) {
+  const all = document.createElement('div')
+  all.className = 'storyChoices grid'
+  a.choices.forEach((label, n) => {
+    if (n === a.back) return
+    const one = document.createElement('button')
+    one.type = 'button'
+    one.tabIndex = -1
+    one.textContent = label
+    one.classList.toggle('at1', a.focus === n)
+    one.classList.toggle('at2', b.focus === n)
+    one.onclick = () => press(n)
+    all.append(one)
+  })
+  return all
 }
 export const partnerMove = (id, cmd) => TOGETHER[id + ':' + cmd] || TOGETHER[cmd] || ''
 
@@ -87,7 +104,7 @@ export function createTalk(press, seats = () => []) {
         ;[a, b] = [a, b].map(one => ({ ...one, pad: true, picks: one.picks && { ...one.picks, keys: own } }))
       }
       const at = Math.min(a.stage, a.rows.length - 1), [who, ...text] = a.rows[at].split('\n')
-      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, !!a.face, a.speaker])
+      const key = JSON.stringify([a.id, at, who, text, a.choices, a.cmds, a.pad, b.pad, a.mirror, b.mirror, a.picks, b.picks, a.focus, b.focus, !!a.face, a.speaker])
       if (key === drawn) return
       drawn = key
       const by = a.speaker || { kind: 'person', name: who, color: '' }
@@ -110,6 +127,7 @@ export function createTalk(press, seats = () => []) {
       }
       foot.textContent = ''
       box.querySelector('.answers')?.remove()
+      box.querySelector('.grid')?.remove()
       // "Back" has no command: you only leave, so it does not count as a separate choice.
       const real = a.cmds.filter(Boolean)
       const own = !(a.mirror || b.mirror) && real.some(cmd => !partnerMove(a.id, cmd))
@@ -128,7 +146,12 @@ export function createTalk(press, seats = () => []) {
       // The keys of both seats: one when they are the same (two controllers).
       const keys = k => [...new Set([a.pad ? k : COUCH_KEYS[1][k], b.pad ? k : COUCH_KEYS[2][k]])]
       const go = a.choices.findIndex((label, n) => n !== a.back)
-      button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
+      // More answers than keys: all of them, with the cursor of each player.
+      const many = real.filter((cmd, n) => n !== a.back).length > SLOTS.length
+      box.classList.toggle('many', many)
+      if (many) foot.before(grid(a, b, press))
+      if (many) button(tr('确认'), a.focus, true, 'a', keys('A'))
+      else button(go < 0 ? tr('继续　›') : a.choices[go], go, true, 'a', keys('A'))
       button(a.back < 0 ? tr('返回') : a.choices[a.back], a.back < 0 ? -2 : a.back, false, 'b', keys('B'))
       box.hidden = false
     },

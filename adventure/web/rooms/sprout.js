@@ -95,7 +95,6 @@ const UPPER={
     tall:[
       [166,20,86,112,86,k=>{ const {r,o,l}=k; [[42,14,0],[70,24,1],[104,36,2]].forEach(([u,h,n])=>{ const w=n===2?30:24; o(u,168,w/2+3,3,'#1a122833'); r(u-w/2-1,167-h*.6,w+2,h*.6+1,DARK); r(u-w/2,168-h*.6,w,h*.6-1,'#ffffff'); r(u-w/2,168-h*.6,w,3,TEAL); r(u-w/2,164,w,3,'#d8e8e4'); statue(k,u,167-h*.6,[.62,.72,1.05][n],n) }); for(const [u,v] of [[54,160],[83,152]]) { k.poly([[u,v-3],[u+6,v],[u,v+3]],'#f09a6a') } }],
       [168,380,106,58,64,k=>{ k.o(408,167,28,4,'#1a122833'); k.r(383,158,50,9,DARK); k.r(384,159,48,7,'#f09a6a'); k.r(384,159,48,2,'#ffd0b0'); tubes(k,408,158) }],
-      [222,428,176,28,50,k=>{ k.pot(442,220,'#ffffff',.9); k.fern(442,212,.95,'#5fae7c') }],
       [118,130,72,28,48,k=>{ k.pot(144,116,'#ffffff',.9); k.fern(144,108,.95,'#5fae7c') }]],
     live({art,g,k,now,objects,ids,s,sprout,acts}) {
       const {r,o,l}=k, pads=sprout?.pads||[-1,-1], show=sprout?.show, age=show?now-show[0]:-1, wake=sprout?.wake||0

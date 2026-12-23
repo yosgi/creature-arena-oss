@@ -31,6 +31,15 @@
 @keyframes lightUp { from { opacity:.28; filter:grayscale(.8) } }
 @media (prefers-reduced-motion:reduce) { .phrase { animation:none } }
 
+/* ---- More answers than keys: a grid, the same on both pages and in the shared box ---- */
+:is(#storyDialogue,.storyDialogue,#sharedTalk).many .storyChoices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.many .storyChoices button { width:100%; min-height:50px; font-size:18px; font-weight:700 }
+.many .storyChoices .storyBack { grid-column:3; justify-self:end; width:auto; min-height:38px; font-size:15px }
+#sharedTalk .grid { margin-bottom:12px }
+#sharedTalk .grid .at1 { border-color:#ffe08c; box-shadow:0 0 0 3px #ffe08c }
+#sharedTalk .grid .at2 { border-color:#8fe0ff; box-shadow:0 0 0 3px #8fe0ff }
+#sharedTalk .grid .at1.at2 { box-shadow:0 0 0 3px #ffe08c,0 0 0 6px #8fe0ff }
+
 /* ---- The choices of a talk (choices.js): a row each, with its key, and a ring while it is held ---- */
 .picking > :is(.storyChoices,footer) { display:none!important }
 .answers { display:flex; flex-direction:column; gap:8px; width:100%; margin-top:4px }

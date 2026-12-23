@@ -2637,20 +2637,12 @@ msgid "城墙外小道"
 msgstr "Path outside the City Wall"
 
 #: server/world/zones.py
-msgid "雾林小火车"
-msgstr "Mistwood Train"
-
-#: server/world/zones.py
 msgid "荒地东坡"
 msgstr "East Slope of the Wilds"
 
 #: server/world/zones.py
 msgid "研究所坡道"
 msgstr "Lab Slope"
-
-#: server/world/zones.py
-msgid "旧电缆沟"
-msgstr "Old Cable Trench"
 
 #: server/world/zones.py
 msgid "雷雨栈桥"

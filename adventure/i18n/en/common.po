@@ -330,6 +330,14 @@ msgstr "Friend"
 msgid "{count} 只伙伴回到了原野。"
 msgstr "{count} {count|partner|partners} returned to the wild."
 
+#: server/field/walking.py server/world/zones.py
+msgid "雾林小火车"
+msgstr "Mistwood Train"
+
+#: server/field/walking.py server/world/zones.py
+msgid "旧电缆沟"
+msgstr "Old Cable Trench"
+
 #: server/field/weather.py server/world/sky.py web/weather.js
 msgid "晴"
 msgstr "Clear"

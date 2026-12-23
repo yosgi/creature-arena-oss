@@ -61,6 +61,8 @@ export const choosing=()=>{
 function offerChoices(box,buttons,{joint=null,leave,inSheet=false}) {
   picks=holding=null
   armed=false
+  // More answers than keys (the floors of a lift): a grid with a cursor, here and in talk.js.
+  box.classList.toggle('many',buttons.length>SLOTS.length)
   if(buttons.length<2||buttons.length>SLOTS.length)return
   if(joint)buttons.sort((a,b)=>(joint.cmds.indexOf(a.dataset.resolve)+1||9)-(joint.cmds.indexOf(b.dataset.resolve)+1||9))
   const out=buttons.length<SLOTS.length?'x':'start'
