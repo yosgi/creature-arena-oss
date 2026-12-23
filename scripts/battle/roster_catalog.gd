@@ -3,7 +3,7 @@ extends RefCounted
 ## Authored evolution lines are added in dex order. Both battle and collection
 ## read the same catalog, while the original Gen 1 source stays reproducible.
 const BASE := "res://data/roster_001_151.json"
-const INDEX := "res://data/roster_expansions.json"
+const CommunityPacks := preload("res://scripts/content/community_packs.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 
 static func read_json(path: String) -> Dictionary:
@@ -15,7 +15,7 @@ static func read_json(path: String) -> Dictionary:
 
 static func packs() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for path in read_json(INDEX).get("packs", []):
+	for path in read_json(CommunityPacks.index_path).get("packs", []):
 		out.append(read_json(str(path)))
 	return out
 

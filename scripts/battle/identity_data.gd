@@ -1,10 +1,12 @@
 extends RefCounted
 
 # Combat identity data: data/identity/index.json lists the evolution lines, each has its own data/identity/<family>.json,
-# and roles.json holds role baselines and combat stances. Cached statically and shared by client, server and tests.
+# and roles.json holds role baselines and combat stances. Community packs carry the same record in their "identity" section.
+# Cached statically and shared by client, server and tests.
 # A role is fixed per evolution line; stance, identity_key and AI overrides belong to a form (forms.<form_id>).
 # Read-only. A missing or malformed file yields empty dictionaries and an entry in issues().
 
+const CommunityPacks := preload("res://scripts/content/community_packs.gd")
 const DIR := "res://data/identity/"
 const ROLES: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
 const ROLE_SOURCES: Array[String] = ["unite", "unite_extended", "project"]
@@ -39,8 +41,19 @@ static func _ensure() -> void:
 	var fams: Variant = _index.get("families", [])
 	if not fams is Array:
 		return
+	var records := {}
 	for fid in fams:
-		var d := _read(DIR + String(fid) + ".json")
+		records[String(fid)] = _read(DIR + String(fid) + ".json")
+	for pack in CommunityPacks.read_all():
+		var record: Dictionary = pack.get("identity", {})
+		var family := str(record.get("family_id", ""))
+		if family == "" or records.has(family):
+			_issues.append("community pack: missing or duplicate identity '%s'" % family)
+			continue
+		records[family] = record
+		(fams as Array).append(family)
+	for fid in records:
+		var d: Dictionary = records[fid]
 		if d.is_empty():
 			continue
 		_families[String(fid)] = d

@@ -1,9 +1,11 @@
 extends RefCounted
 
 # Localization as a static API without an autoload, so headless tests can use it directly.
-# Tables: data/i18n/<area>.json = {"en": {key: text}, "zh_CN": {key: text}}, with {name} placeholders.
+# Tables: data/i18n/<area>.json = {"en": {key: text}, "zh_CN": {key: text}}, with {name} placeholders. Community packs carry
+# the same structure in their "text" section; they can add keys but not replace existing ones.
 # The language only affects local presentation, never battle results, random seeds or the room protocol.
 
+const CommunityPacks := preload("res://scripts/content/community_packs.gd")
 const LOCALES: Array[String] = ["en", "zh_CN"]
 # Order of the language buttons in settings.
 const LOCALES_ORDER_FOR_UI: Array[String] = ["zh_CN", "en"]
@@ -117,11 +119,16 @@ static func _ensure_loaded() -> void:
 		if json.parse(text) != OK or not (json.data is Dictionary):
 			push_warning("Loc: cannot parse %s.json" % area)
 			continue
-		var data: Dictionary = json.data
-		for loc in LOCALES:
-			var part: Variant = data.get(loc, {})
-			if part is Dictionary:
-				(_tables[loc] as Dictionary).merge(part, true)
+		_merge_tables(json.data, true)
+	for pack in CommunityPacks.read_all():
+		_merge_tables(pack.get("text", {}), false)
+
+
+static func _merge_tables(data: Dictionary, overwrite: bool) -> void:
+	for loc in LOCALES:
+		var part: Variant = data.get(loc, {})
+		if part is Dictionary:
+			(_tables[loc] as Dictionary).merge(part, overwrite)
 
 
 # ---------------------------------------------------------------- lookups by stable id

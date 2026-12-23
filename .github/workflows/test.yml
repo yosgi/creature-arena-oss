@@ -60,6 +60,17 @@ jobs:
           path: ${{ runner.temp }}/test-logs
           retention-days: 7
 
+  content:
+    name: Creature packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check community creatures
+        run: |
+          python3 tools/check_creatures.py
+          python3 -m unittest discover -s tools/tests
+
   story:
     name: Story adventure tests
     runs-on: ubuntu-latest

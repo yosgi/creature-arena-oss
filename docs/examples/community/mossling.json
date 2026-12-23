@@ -1,0 +1,184 @@
+{
+  "content_version": "2026-12-24-mossling",
+  "sources": {
+    "species": "Original creature by <your GitHub name>",
+    "sprites": "Original art by <your GitHub name>, CC BY-NC 4.0"
+  },
+  "default_unlocks": [],
+  "forms": [
+    {
+      "dex": 9601,
+      "id": "mossling",
+      "name_en": "Mossling",
+      "name_zh": "苔团团",
+      "type": "grass",
+      "secondary_type": "",
+      "family_id": "mossling",
+      "stage": 1,
+      "max_stage": 1,
+      "sprite_dir": "res://assets/pokemon/mossling",
+      "original": true
+    }
+  ],
+  "creatures": {
+    "mossling": {
+      "display_name": "MOSSLING",
+      "type": "grass",
+      "secondary_type": "",
+      "max_hp": 180,
+      "attack": 12,
+      "defense": 12,
+      "speed": 80,
+      "radius": 13,
+      "visual_scale": 0.8,
+      "preferred_range": 120,
+      "moves": [
+        "mossling_leaf_toss",
+        "mossling_nudge"
+      ],
+      "signature": "mossling_moss_ring",
+      "partner_skill": "mossling_soft_bed",
+      "role": "ranged",
+      "unite_role": "attacker",
+      "sprite_dir": "res://assets/pokemon/mossling",
+      "placeholder_color": "7fb069",
+      "evolution": {
+        "max_stage": 1,
+        "stages": [
+          {
+            "stage": 1,
+            "form_id": "mossling",
+            "name_key": "pokemon.mossling.stage1",
+            "sprite_dir": "res://assets/pokemon/mossling",
+            "hp_mult": 1,
+            "attack_mult": 1,
+            "defense_mult": 1,
+            "speed_mult": 1,
+            "visual_scale": 0.8,
+            "role": "ranged",
+            "preferred_range": 120,
+            "move_overrides": {}
+          }
+        ]
+      }
+    }
+  },
+  "loadouts": {
+    "mossling": {
+      "moves": [
+        "mossling_leaf_toss",
+        "mossling_nudge"
+      ],
+      "signature": "mossling_moss_ring",
+      "partner_skill": "mossling_soft_bed",
+      "source": {
+        "note": "Original creature."
+      }
+    }
+  },
+  "moves": {
+    "mossling_leaf_toss": {
+      "display_name": "LEAF TOSS",
+      "type": "grass",
+      "kind": "projectile",
+      "power": 17,
+      "range": 150,
+      "windup": 0.42,
+      "cooldown": 3.2,
+      "projectile_speed": 300,
+      "vfx_profile": "johto_celebi_clockleaf",
+      "sfx": "cast_swish"
+    },
+    "mossling_nudge": {
+      "display_name": "NUDGE",
+      "type": "normal",
+      "kind": "projectile",
+      "power": 14,
+      "range": 120,
+      "windup": 0.35,
+      "cooldown": 3.6,
+      "projectile_speed": 260,
+      "vfx_profile": "johto_celebi_amber_relic",
+      "sfx": "hit_heavy"
+    },
+    "mossling_moss_ring": {
+      "display_name": "MOSS RING",
+      "type": "grass",
+      "kind": "signature",
+      "power": 40,
+      "range": 180,
+      "windup": 1.0,
+      "cooldown": 0,
+      "shape": "circle",
+      "radius": 70,
+      "vfx_profile": "johto_celebi_reverse_dial",
+      "sfx": "status_buff"
+    },
+    "mossling_soft_bed": {
+      "display_name": "SOFT BED",
+      "type": "grass",
+      "kind": "status",
+      "power": 0,
+      "range": 116,
+      "windup": 0.45,
+      "cooldown": 0,
+      "status_target": "active_ally",
+      "status": "haste",
+      "duration": 1.4,
+      "vfx_profile": "johto_celebi_time_chime",
+      "sfx": "status_buff"
+    }
+  },
+  "ultimate_profiles": {
+    "mossling_moss_ring": "orbit"
+  },
+  "partner_forms": {
+    "mossling": "storm_haste"
+  },
+  "identity": {
+    "family_id": "mossling",
+    "role": "attacker",
+    "batch": "community",
+    "forms": {
+      "mossling": {
+        "stage": 1,
+        "role_source": "project",
+        "stance": "mobile_poke"
+      }
+    }
+  },
+  "text": {
+    "en": {
+      "pokemon.mossling.stage1": "Mossling",
+      "move.mossling_leaf_toss": "Leaf Toss",
+      "move.mossling_nudge": "Nudge",
+      "move.mossling_moss_ring": "Moss Ring",
+      "move.mossling_soft_bed": "Soft Bed",
+      "move.mossling_leaf_toss.desc": "Toss a leaf in a straight line.",
+      "move.mossling_nudge.desc": "A short, friendly push.",
+      "move.mossling_moss_ring.desc": "Grow a ring of moss that hits every opponent inside.",
+      "move.mossling_soft_bed.desc": "As a partner, let the active ally rest on moss and attack faster for a moment."
+    },
+    "zh_CN": {
+      "pokemon.mossling.stage1": "苔团团",
+      "move.mossling_leaf_toss": "抛叶",
+      "move.mossling_nudge": "轻轻一推",
+      "move.mossling_moss_ring": "苔藓环",
+      "move.mossling_soft_bed": "软软的床",
+      "move.mossling_leaf_toss.desc": "沿直线抛出一片叶子。",
+      "move.mossling_nudge.desc": "轻轻推一下近处的对手。",
+      "move.mossling_moss_ring.desc": "长出一圈苔藓，命中圈内所有对手。",
+      "move.mossling_soft_bed.desc": "助战时让在场的队友在苔藓上歇一歇，短时间内出手更快。"
+    }
+  },
+  "egg_tiers": {
+    "common": [
+      "mossling"
+    ]
+  },
+  "pve_pools": {
+    "common": [
+      "mossling"
+    ]
+  }
+}
