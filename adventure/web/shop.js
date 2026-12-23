@@ -3,6 +3,8 @@
 import { tr, idOf } from './i18n.js'
 import { speakerColor } from './speakers.js'
 import { gearIcon } from './gear_art.js'
+import * as pad from './pad.js'
+import { tabKeys } from './field/menu.js'
 
 const $ = id => document.getElementById(id)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -58,7 +60,7 @@ export function shopPanel(a, panel, { send, beep, index }) {
     const full = outfit ? have : have + qty > limit
     const disabled = locked || full || a.coins < cost
     const label = locked ? tr('需 {need} 徽章', { need }) : outfit && have ? tr('已拥有') : full ? (qty === 1 ? tr('已满') : tr('装不下')) : a.coins < cost ? tr('余额不足') : tr('购买')
-    const count = outfit ? (have ? tr('已在衣柜') : (index.accessorySlots?.[key]?tr('配饰 · 永久拥有'):tr('服装 · 永久拥有'))) : tr('持有 {have} / {limit}', { have, limit })
+    const count = outfit ? (have ? '' : (index.accessorySlots?.[key]?tr('配饰 · 永久拥有'):tr('服装 · 永久拥有'))) : tr('持有 {have} / {limit}', { have, limit })
     const extra = key === 'balls' && qty > 1 ? ' · '+tr('省 3 金') : ''
     return '<div class="itemRow' + (tag === 'special' ? ' special' : '') + (locked ? ' locked' : '') + '">' + itemIcon(key, index) + '<div><strong>' + esc(name) +
       (qty > 1 ? ' ×' + qty : '') + '</strong> <b>' + tr('{cost} 金', { cost }) + '</b>' +
@@ -100,47 +102,88 @@ export function inventoryKey(a) {
   return JSON.stringify([a.bag, !!a.sprint, Object.keys(fx), a.ball, party])
 }
 let feeding = false
+export function stopFeeding() { feeding = false }
+// A grid of tiles with one description beside it (bag, wardrobe, people): the description follows
+// the cursor, the mouse and the focus. A finger has no cursor: its first tap only shows the
+// description, the second one acts.
+export function described(box, tile, show) {
+  let shown = null, finger = false
+  const pick = el => {
+    if (!el || el === shown) return
+    shown?.classList.remove('told')
+    shown = el
+    el.classList.add('told')
+    show(el)
+  }
+  const over = e => { finger = false; pick(e.target.closest?.(tile)) }
+  box.onpointerdown = e => { finger = e.pointerType === 'touch' && e.target.closest(tile) !== shown }
+  box.onpointerover = e => { if (e.pointerType !== 'touch') over(e) }
+  box.onpointercancel = () => { finger = false }
+  if (box.told) { box.removeEventListener('padmark', box.told); box.removeEventListener('focusin', box.focused) }
+  box.addEventListener('focusin', box.focused = e => { if (!finger) over(e) })
+  box.addEventListener('padmark', box.told = over)
+  if (box.tapped) box.removeEventListener('click', box.tapped, true)
+  box.addEventListener('click', box.tapped = e => {
+    const el = e.target.closest(tile), first = finger
+    finger = false
+    if (!el) return
+    pick(el)
+    if (first || el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); e.stopPropagation() }
+  }, true)
+  return pick
+}
+// All descriptions lie on one another and one is visible: the box keeps the height of the longest,
+// so nothing moves with the cursor.
+const descriptions = (id, entries) => '<div id="' + id + '" class="about">' + entries.map(([key, name, text]) =>
+  '<p id="' + id + '-' + esc(key) + '" data-about="' + esc(key) + '"><strong>' + esc(name) + '</strong>' + esc(text) + '</p>').join('') + '</div>'
+const describe = (id, key) => {
+  for (const p of $(id).children) p.classList.toggle('on', p.dataset.about === key)
+}
+let toldItem = ''
+// Moves the controller's cursor when it is in use, otherwise the keyboard focus.
+const moveTo = (el, padded) => padded ? pad.mark(el) : el.focus()
 export function inventory(a, { send, index, art, look, names }) {
   const bag = a.bag, fx = effectsOf(a)
   $('inventory').dataset.items = inventoryKey(a)
   const keys = Object.keys(index.items).filter(k => ['balls', 'bait', 'bread'].includes(k) || bag[k] > 0)
+  const about = {}
   const rows = keys.map(key => {
     let [name, limit, desc] = index.items[key]
-    let action = ''
-    if (key === 'bait') action = '<button data-toggle="autoBait" aria-pressed="' + bag.autoBait + '">' + (bag.autoBait ? tr('自动用') : tr('留着')) + '</button>'
-    if (key === 'bread') action = '<button id="eatBread" data-left="sprint" ' + (!bag.bread || a.sprint ? 'disabled' : '') + '>' + (a.sprint ? tr('{sprint} 秒', { sprint: a.sprint }) : tr('吃一个')) + '</button>'
-    if (BALLS.includes(key)) {
-      const on = a.ball === key
-      action = '<button data-ball="' + key + '" aria-pressed="' + on + '" ' + (!bag[key] && key !== 'balls' ? 'disabled' : '') + '>' + (on ? tr('使用中') : tr('选用')) + '</button>'
-    }
-    if (TIMED.includes(key)) {
-      const left = fx[key]
-      action = '<button data-use="' + key + '" data-left="' + key + '" ' + (left ? 'disabled' : '') + '>' + (left ? clock(left) : LABEL[key]) + '</button>'
-    }
-    if (key === 'snack') action = '<button data-snack aria-expanded="' + feeding + '">' + tr('喂一只') + '</button>'
     if (key === 'balls' && !bag.balls) desc = tr('用完了，击败野生伙伴补 1 个。')
-    let row = '<div class="itemRow">' + itemIcon(key, index) + '<div><strong>' + esc(name) + '</strong> <b>' + (bag[key] || 0) + ' / ' + limit +
-      '</b><small>' + esc(desc) + '</small></div>' + action + '</div>'
-    if (key === 'snack' && feeding) {
-      const party = (a.trip?.party || [0]).filter(n => a.book?.[n])
-      row += '<div class="feedRow">' + party.map(n => {
-        const m = a.book[n], top = m.next == null
-        return '<button data-feed="' + n + '" ' + (top ? 'disabled' : '') + '>' + esc(names[m.form] || m.form) + ' Lv.' + m.level + (top ? tr(' · 已到上限') : '') + '</button>'
-      }).join('') + '</div>'
-    }
-    return row
+    about[key] = desc
+    // attributes of the tile, its label, whether it can be used now, whether it is switched on
+    let use = '', label = '', off = false, on = false, left = ''
+    if (key === 'bait') { on = !!bag.autoBait; use = 'data-toggle="autoBait"'; label = on ? tr('自动用') : tr('留着') }
+    if (key === 'bread') { off = !bag.bread || !!a.sprint; use = 'id="eatBread"'; left = 'sprint'; label = a.sprint ? tr('{sprint} 秒', { sprint: a.sprint }) : tr('吃一个') }
+    if (BALLS.includes(key)) { on = a.ball === key; off = !bag[key] && key !== 'balls'; use = 'data-ball="' + key + '"'; label = on ? tr('使用中') : tr('选用') }
+    if (TIMED.includes(key)) { off = !!fx[key]; use = 'data-use="' + key + '"'; left = key; label = fx[key] ? clock(fx[key]) : LABEL[key] }
+    if (key === 'snack') { on = feeding; use = 'data-snack aria-expanded="' + feeding + '"'; label = tr('喂一只') }
+    return '<button class="itemTile" data-item="' + key + '" aria-describedby="itemInfo-' + key + '" ' + use + (on ? ' aria-pressed="true"' : '') + (off ? ' aria-disabled="true"' : '') + '>' + itemIcon(key, index) +
+      '<b>' + (bag[key] || 0) + '<i>/' + limit + '</i></b><strong>' + esc(name) + '</strong><em' + (left ? ' data-left="' + left + '"' : '') + '>' + label + '</em></button>'
   })
-  $('inventory').innerHTML = rows.join('')
+  if (!bag.snack) feeding = false
+  // Who eats it is asked below the description, so nothing above moves.
+  const feed = !feeding ? '' : '<div class="feedRow">' + (a.trip?.party || [0]).filter(n => a.book?.[n]).map(n => {
+    const m = a.book[n], top = m.next == null
+    return '<button data-feed="' + n + '" ' + (top ? 'disabled' : '') + '>' + esc(names[m.form] || m.form) + ' Lv.' + m.level + (top ? tr(' · 已到上限') : '') + '</button>'
+  }).join('') + '</div>'
+  $('inventory').innerHTML = rows.join('') + descriptions('itemInfo', keys.map(key => [key, index.items[key][0], about[key]])) + feed
   const box = $('inventory')
+  const tell = described(box, '.itemTile', el => {
+    toldItem = el.dataset.item
+    describe('itemInfo', toldItem)
+  })
+  tell(box.querySelector('[data-item="' + toldItem + '"]') || box.querySelector('.itemTile'))
   box.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => send('use', [b.dataset.toggle, !bag[b.dataset.toggle]]))
   box.querySelectorAll('[data-ball]').forEach(b => b.onclick = () => send('use', ['ball', b.dataset.ball]))
-  box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { b.disabled = true; send('use', ['use', b.dataset.use]) })
-  box.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feeding = false; send('use', ['use', 'snack', Number(b.dataset.feed)]) })
+  box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { b.setAttribute('aria-disabled', 'true'); send('use', ['use', b.dataset.use]) })
+  box.querySelectorAll('[data-feed]').forEach(b => b.onclick = () => { feeding = false; moveTo(box.querySelector('[data-snack]'), pad.marked()); send('use', ['use', 'snack', Number(b.dataset.feed)]) })
   const snack = box.querySelector('[data-snack]')
   if (snack) snack.onclick = () => {
+    const by = pad.marked()
     feeding = !feeding
     inventory(a, { send, index, art, look, names })
-    box.querySelector('[data-feed]:not(:disabled)')?.focus()
+    moveTo(box.querySelector('[data-feed]:not(:disabled)') || box.querySelector('[data-snack]'), by)
   }
   if ($('eatBread')) $('eatBread').onclick = () => send('use', 'bread')
 }
@@ -156,21 +199,33 @@ export function wardrobe(a, {send,index,art,look}) {
     .filter(([slot])=>slot==='outfit'||owned.some(k=>slots[k]===slot))
   const faces=[0,2,4,6], directions=[tr('正面'),tr('左侧'),tr('背面'),tr('右侧')]
   let angle=Number(box.dataset.angle)||0
-  box.innerHTML = '<aside class="wardrobePreview" aria-label="' + tr('人物搭配预览') + '"><h4>' + tr('当前搭配') +
+  // One kind of clothes at a time, so that everything of it is on one screen.
+  const slot=groups.some(([id])=>id===box.dataset.slot)?box.dataset.slot:'outfit'
+  box.dataset.slot=slot
+  const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
+  const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')
+  const nameOf=key=>key?index.outfits[key][0]:slot==='outfit'?tr('原本的样子'):tr('不佩戴')
+  box.innerHTML = '<div class="tripTabs">' + groups.map(([id,label])=>'<button data-wear="'+id+'"'+(id===slot?' class="gold"':'')+'>'+label+'</button>').join('') + '</div><aside class="wardrobePreview" aria-label="' + tr('人物搭配预览') + '"><h4>' + tr('当前搭配') +
     '</h4><canvas id="wardrobePreview" width="288" height="288" role="img" aria-label="' + tr('当前装扮') +
     '"></canvas><div class="wardrobeRotate"><button id="wardrobeLeft" data-rotate="-1" aria-label="' + tr('向左旋转') +
     '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="wardrobeDirection" aria-live="polite"></span><button id="wardrobeRight" data-rotate="1" aria-label="' + tr('向右旋转') +
-    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups">' +
-    groups.map(([slot,label])=>{
-    const choices=['',...owned.filter(k=>(slots[k]||'outfit')===slot)]
-    const active=slot==='outfit'?(a.outfit||''):(equipment[slot]||'')
-    return '<section class="wardrobeGroup"><h5>'+label+'</h5><div class="wardrobeChoices">'+choices.map(key=>
-      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
-      esc(key?index.outfits[key][0]:slot==='outfit'?tr('原本的样子'):tr('不佩戴'))+'</span>'+
-      (index.gearEffects?.[key]?'<small class="gearEffect">'+esc(index.gearEffects[key])+'</small>':'')+'</button>'
-    ).join('')+'</div></section>'
-  }).join('') +
-    (owned.length===0?'<small>' + tr('旧照相馆出售服装和配饰。') + '</small>':'') + '</div>'
+    '"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:scaleX(-1)"><path d="M8 4 3.5 8.5 8 13M4 8.5h9.5a5.5 5.5 0 0 1 0 11H8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></aside><div class="wardrobeGroups"><div class="wardrobeChoices">' +
+    choices.map(key=>
+      '<button data-outfit="'+esc(key)+'" data-slot="'+slot+'" aria-describedby="outfitInfo-'+esc(key)+'" aria-pressed="'+(key===active)+'"><canvas width="96" height="74"></canvas><span>'+
+      esc(nameOf(key))+'</span>'+(index.gearEffects?.[key]?'<i class="gearMark" title="'+esc(index.gearEffects[key])+'">✦</i>':'')+'</button>'
+    ).join('') + '</div>' +
+    (owned.length===0?'<small>' + tr('旧照相馆出售服装和配饰。') + '</small>':'') + '</div>' +
+    descriptions('outfitInfo',choices.map(key=>[key,nameOf(key),key?index.outfits[key][2]:'']))
+  tabKeys()
+  for(const tab of box.querySelectorAll('[data-wear]'))tab.onclick=()=>{
+    const by=pad.marked(), here=by===tab||document.activeElement===tab
+    box.dataset.slot=tab.dataset.wear
+    wardrobe(a,{send,index,art,look})
+    if(here)moveTo(box.querySelector('[data-wear="'+box.dataset.slot+'"]'),by===tab)
+  }
+  described(box,'[data-outfit]',el=>{
+    describe('outfitInfo',el.dataset.outfit)
+  })(box.querySelector('[data-outfit][aria-pressed=true]')||box.querySelector('[data-outfit]'))
   const drawPreview=()=>{
     box.dataset.angle=angle
     $('wardrobeDirection').textContent=directions[angle]

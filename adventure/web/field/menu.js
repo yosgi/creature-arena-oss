@@ -59,7 +59,7 @@ export function keysChanged() {
   pad.refreshKeycaps()
   if($('retreat')) $('retreat').dataset.pad=pad.keyName('Start')
   if(!$('fieldMenuTabs')) return
-  tabKeys()
+  tabKeys(false)
   const at=[...$('fieldMenuTabs').children].filter(tab=>!tab.hidden), now=at.findIndex(tab=>tab.getAttribute('aria-current')==='true')
   if(now<0) return
   at[(now+at.length-1)%at.length].dataset.shoulder=pad.keyName('LB')
@@ -72,14 +72,25 @@ export function turnMenu(dir) {
   const at=pages.findIndex(([id])=>id===current)
   openMenu(pages[(at+dir+pages.length)%pages.length][0])
 }
-// Sub-pages (team / box, the journal's six pages) are turned with LT / RT.
-export const subTabs=()=>[...($('sheetBody')?.querySelectorAll('#crew > .tripTabs > button, #guide > .tripTabs > button')||[])]
+// Sub-pages (team / box, kinds of clothes, the journal) are turned with LT / RT.
+export const subTabs=()=>[...($('sheetBody')?.querySelectorAll('#crew > .tripTabs > button, #guide > .tripTabs > button, #wardrobe > .tripTabs > button')||[])]
 // Key labels on the tabs: LT on the previous page, RT on the next, like LB / RB on the main tabs.
 // With two pages LT is on the left and RT on the right.
-export function tabKeys(){
+// While the open one has pages of its own, LT and RT turn those first (popup.js): the label then
+// is on the page bar.
+let place={index:0,count:1}
+globalThis.addEventListener?.('prologue:page',e=>{ place=e.detail; tabKeys(false) })
+export function tabKeys(fresh=true){
+  if(fresh)place={index:0,count:1}
   const tabs=subTabs(), at=tabs.findIndex(b=>b.classList.contains('gold')), n=tabs.length
   if(at<0)return
   for(const b of tabs)delete b.dataset.shoulder
-  tabs[(at+n-1)%n].dataset.shoulder=pad.keyName(n===2&&at===0?'RT':'LT')
-  if(n>2)tabs[(at+1)%n].dataset.shoulder=pad.keyName('RT')
+  if(n<2)return
+  const before=place.index===0, after=place.index===place.count-1
+  if(n===2){
+    if(at?before:after)tabs[1-at].dataset.shoulder=pad.keyName(at?'LT':'RT')
+    return
+  }
+  if(before)tabs[(at+n-1)%n].dataset.shoulder=pad.keyName('LT')
+  if(after)tabs[(at+1)%n].dataset.shoulder=pad.keyName('RT')
 }

@@ -28,7 +28,7 @@ export function localStops(a) {
   for(const [name,z,,,to,n] of a.routes) if(z===region) travelButton(title(to),name,{route:n})
 }
 export function inventory(a) {
-  shopUi.inventory(a,{send,index,art,look:state.players[seat].look,names:map.names})
+  shopUi.inventory(a,{send,index,art,look:state.players[seat].look,names:map.forms})
 }
 export function updateWardrobe(a) {
   const box=$('wardrobe')
@@ -51,9 +51,10 @@ export function backpack() {
   $('sheetBody').innerHTML=(a.bag?
     '<header class="wallet"><h3>' + tr('道具背包') + '</h3><strong>' + tr('{coins} 金币', { coins: a.coins }) + '</strong></header><section id="inventory"></section>':
     '<p class="wallet">' + tr('金币 {coins}　香饵 {bait}', { coins: a.coins, bait: a.bait }) + '</p>') +
-    '<h3 class="areaTime">' + title(region) + '　<span id="bagTime">' + life.clockLabel(a.minutes,a.day) +
-    '</span></h3><div id="exits"></div><section id="camp"><button id="morning">' + tr('睡到早上') + '</button><button id="evening">' + tr('等到夜里') +
-    '</button></section><p id="invitation"></p>'
+    '<section id="camp"><h3 class="areaTime">' + title(region) + '　<span id="bagTime">' + life.clockLabel(a.minutes,a.day) +
+    '</span></h3><button id="morning">' + tr('睡到早上') + '</button><button id="evening">' + tr('等到夜里') +
+    '</button></section><p id="invitation"></p><div id="exits"></div>'
+  shopUi.stopFeeding()
   if(a.bag) inventory(a)
   localStops(a)
   for(const [id,hour] of [['morning',8],['evening',20]]) $(id).onclick=()=>{

@@ -4,5 +4,9 @@ msgstr ""
 "Language: en\n"
 
 #: web/people.js
+msgid "再选一次看后面"
+msgstr "Choose again for more"
+
+#: web/people.js
 msgid "还没有认识谁。路上遇到的人，会记在这里。"
 msgstr "You haven't met anyone yet. The people you meet on the way will be remembered here."

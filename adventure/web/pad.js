@@ -120,11 +120,14 @@ function centre(el) {
 // "copy link" come last.
 export function preferred(list) {
   // Buy buttons get no default focus, or tapping A through a dialogue would spend coins.
-  const minor = el => el.closest('.tripTabs') || el.matches('[data-buy], #purchase') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
+  const minor = el => el.closest('.tripTabs, .popup-pages') || el.matches('[data-buy], #purchase, [data-rotate], #bulkRelease') || el.matches(MINOR) || (el.closest('#pause') && el.id === 'back')
   // After turning a page while selecting for release, focus the first creature, never the release
   // button. The same if none can be released; A then only explains why.
   const row = list.find(el => el.matches('.monRow[aria-pressed]')) || list.some(el => el.id === 'bulkGo') && list.find(el => el.matches('.monRow'))
   if (row) return row
+  // The wardrobe starts on what is worn.
+  const worn = list.find(el => el.matches('[data-outfit][aria-pressed=true]'))
+  if (worn) return worn
   const first = list.find(el => el.classList.contains('gold') && !minor(el)) || list.find(el => !minor(el)) || null
   // Only "back" is left (journal): focus the current tab, or the first A would close the page at
   // once.
@@ -135,6 +138,8 @@ export function step(list, from, dir) {
   const [x, y, a] = centre(from)
   const [vx, vy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir]
   const inList = from.closest('#crew #wildList')
+  // Sideways out of a grid only to what is beside it: at the edge the page turns instead.
+  const grid = vx && from.closest('#crew #wildList, .peopleGrid, .wardrobeChoices, #inventory, .albumGrid')
   let best = null, score = Infinity
   for (const el of list) {
     if (el === from) continue
@@ -143,6 +148,7 @@ export function step(list, from, dir) {
     const along = vx ? (vx > 0 ? b.left - a.right : a.left - b.right) : (vy > 0 ? b.top - a.bottom : a.top - b.bottom)
     const centreAlong = (u - x) * vx + (v - y) * vy
     if (centreAlong <= 2 && along < -4) continue
+    if (grid && (b.bottom <= a.top || b.top >= a.bottom)) continue
     const across = vx ? Math.abs(v - y) : Math.abs(u - x)
     // The partner list scrolls by itself: finish the list before leaving it, since rows scrolled
     // away overlap the buttons outside.
@@ -165,6 +171,7 @@ export function mark(el) {
   // Couch play never moves the real focus: jumping between iframes causes a blur that drops the
   // other player's held keys.
   if (!document.documentElement.dataset.couch) el.focus({ preventScroll: true })
+  el.dispatchEvent?.(new CustomEvent('padmark', { bubbles: true }))
   if (el.closest('#wildList, #guideBody') || !el.closest('[data-paged], dialog')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 export function marked() {

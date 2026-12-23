@@ -10,21 +10,23 @@ import * as timing from './timing.js'
 import { reset } from './connection.js'
 import { languageRow, fillLanguages } from './language_choice.js'
 
+const VOLUMES = [['master', tr('总音量')], ['music', tr('音乐音量')], ['sfx', tr('音效音量')]]
 let prefsBox = null
 export function refreshPrefs() {
   if (prefsBox?.isConnected) fillPrefs(prefsBox)
 }
 function fillPrefs(box) {
   prefsBox = box
-  const vol = Math.round(audio.getVolumes().master * 100)
-  if (!box.hasChildNodes()) box.innerHTML = '<h3>' + tr('设置') + '</h3><section class="prefGroup"><h4>' + tr('声音') + '</h4>' +
-    (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('音乐') + '</span><button id="prefMusic" aria-pressed="' + enabled + '">' + (enabled ? tr('开') : tr('关')) + '</button></div>') +
-    '<div class="prefRow"><span>' + tr('音量') + ' <b id="prefVolume">' + vol + '%</b></span><button id="volDown" aria-label="' + tr('音量减小') +
-    '">－</button><button id="volUp" aria-label="' + tr('音量增大') + '">＋</button></div></section><section class="prefGroup"><h4>' + tr('显示') +
-    '</h4><div class="prefRow"><span>' + tr('电视模式') + '</span><button id="prefTv">' + TV_LABEL[tvPref()] +
-    '</button></div>' + (state?.scene.kind === 'field' ? '<div class="prefRow"><span>' + tr('战斗按键时机') + '</span><button id="prefTiming">' + timing.MODES[timing.mode()] + '</button></div>' : '') +
-    (couchSeat === 2 ? '' : '<div class="prefRow"><span>' + tr('语言') + '</span>' + languageRow() + '</div>') +
-    '</section><section class="prefGroup"><h4>' + tr('冒险') + '</h4><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
+  const vol = VOLUMES.map(([kind]) => Math.round(audio.getVolumes()[kind] * 100))
+  const row = (name, control, about = '') => '<div class="prefRow"><span>' + name + (about ? '<small>' + about + '</small>' : '') + '</span>' + control + '</div>'
+  if (!box.hasChildNodes()) box.innerHTML = '<section class="prefGroup"><h4>' + tr('声音') + '</h4>' +
+    (couchSeat === 2 ? '' : row(tr('音乐'), '<button id="prefMusic"></button>')) +
+    VOLUMES.map(([kind, label]) => couchSeat === 2 && kind === 'music' ? '' : row(label, '<button id="' + kind + 'Down" aria-label="' + label + ' －">－</button><i class="volBar" id="' + kind +
+      'Bar"><b></b></i><button id="' + kind + 'Up" aria-label="' + label + ' ＋">＋</button>')).join('') + '</section><section class="prefGroup"><h4>' + tr('显示和操作') + '</h4>' +
+    row(tr('电视模式'), '<button id="prefTv"></button>', tr('离屏幕远时，把字和按钮放大。')) +
+    (state?.scene.kind === 'field' ? row(tr('战斗按键时机'), '<button id="prefTiming">' + timing.MODES[timing.mode()] + '</button>', tr('光圈合拢时按一下，出招更强。')) : '') +
+    (couchSeat === 2 ? '' : row(tr('语言'), languageRow())) +
+    '</section><section class="prefGroup"><div class="prefRow pref-exit"><span>' + tr('返回标题画面') +
     '</span><button id="prefLeave">' + tr('返回标题') + '</button></div><section id="prefLeaveAsk" hidden><p>' +
     (couchSeat ? tr('结束本地双人冒险并返回标题？') : tr('结束冒险并返回标题？')) + '</p><div class="prefRow"><button id="prefLeaveCancel">' + tr('取消') +
     '</button><button id="prefLeaveConfirm">' + tr('确认离开') + '</button></div></section></section>'
@@ -32,21 +34,26 @@ function fillPrefs(box) {
   if ($('prefMusic')) {
     $('prefMusic').textContent = enabled ? tr('开') : tr('关')
     $('prefMusic').setAttribute('aria-pressed', enabled)
+    $('prefMusic').onclick = () => setMusic(!enabled)
   }
-  $('prefVolume').textContent = vol + '%'
   $('prefTv').textContent = TV_LABEL[tvPref()]
-  if ($('prefMusic')) $('prefMusic').onclick = () => setMusic(!enabled)
-  const step = (d) => {
-    audio.setVolumes({ master: Math.round(Math.min(1, Math.max(0, audio.getVolumes().master + d)) * 10) / 10 })
-    engine.mixAudio()
-    music()
-    refreshPrefs()
-    beep()
-  }
-  $('volDown').onclick = () => step(-0.1)
-  $('volUp').onclick = () => step(0.1)
-  $('volDown').disabled = vol <= 0
-  $('volUp').disabled = vol >= 100
+  VOLUMES.forEach(([kind], i) => {
+    if (!$(kind + 'Bar')) return
+    $(kind + 'Bar').firstChild.style.width = vol[i] + '%'
+    $(kind + 'Bar').dataset.value = vol[i] + '%'
+    for (const [id, d] of [['Down', -0.1], ['Up', 0.1]]) {
+      const button = $(kind + id)
+      // Not disabled at the end: the cursor would jump away.
+      button.setAttribute('aria-disabled', d < 0 ? vol[i] <= 0 : vol[i] >= 100)
+      button.onclick = () => {
+        audio.setVolumes({ [kind]: Math.round(Math.min(1, Math.max(0, audio.getVolumes()[kind] + d)) * 10) / 10 })
+        engine.mixAudio()
+        music()
+        refreshPrefs()
+        beep()
+      }
+    }
+  })
   $('prefTv').onclick = () => {
     const order = ['auto', 'on', 'off']
     setTv(order[(order.indexOf(tvPref()) + 1) % 3])
@@ -59,12 +66,12 @@ function fillPrefs(box) {
   }
   $('prefLeave').onclick = () => {
     $('prefLeaveAsk').hidden = false
-    $('prefLeave').disabled = true
+    $('prefLeave').parentElement.hidden = true
     pad.mark($('prefLeaveCancel'))
   }
   $('prefLeaveCancel').onclick = () => {
     $('prefLeaveAsk').hidden = true
-    $('prefLeave').disabled = false
+    $('prefLeave').parentElement.hidden = false
     pad.mark($('prefLeave'))
   }
   $('prefLeaveConfirm').onclick = () => {
