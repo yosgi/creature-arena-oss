@@ -1,5 +1,5 @@
 #!/bin/bash
-# 用法：fetch.sh <kind> <cache_dir> <name...>
+# Usage: fetch.sh <kind> <cache_dir> <name...>
 kind=$1; dir=$2; shift 2
 for id in "$@"; do
   f="$dir/$id.json"

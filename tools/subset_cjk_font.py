@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""把 Noto Sans SC 裁成网页包用的子集字体。
+"""Cuts Noto Sans SC down to the subset font of the web build.
 
-字符集 = ASCII + 常用中英文标点 + GB2312 一级汉字（3755 字）+ data/i18n/*.json 中出现的全部字符。
-翻译表新增文字后重新运行即可。原始字体放在被忽略的 .asset-cache/fonts/（见 assets/fonts/README.md）。
-用法：python3 tools/subset_cjk_font.py [源字体路径]
+Keeps ASCII, common punctuation, the 3755 level 1 characters of GB2312 and every character used in
+data/i18n/*.json. Run it again after adding text. The full font belongs in the ignored
+.asset-cache/fonts/ (see assets/fonts/README.md).
+
+Usage: python3 tools/subset_cjk_font.py [source font]
 """
 import json
 import sys

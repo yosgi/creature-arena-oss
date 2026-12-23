@@ -1,10 +1,11 @@
 extends SceneTree
 
-# 数值调参探针（不进总控，不随导出）：房间默认阵容的所有席位都由 default 战术 AI 代打，只统计胜负，便于多进程并行扫种子。
+# Win counts of the default room teams with the default tactics AI on every seat, for scanning seeds
+# in parallel processes.
 #   godot --headless --path . -s res://tools/balance/probe.gd -- --mode=room1v1 --seeds=60 [--start=1] [--swap]
-#   --mode=room1v1 | room2v2：默认 room_rosters；--swap 交换 A / B 阵容（区分阵容强弱与席位偏差）
-#   --rosters=a.json：覆盖 room_rosters（{"1v1": {...}, "2v2": {...}}，用于比较候选阵容）
-# 输出一行 "RESULT <label> A=<n> B=<n> draw=<n> mean_time=<s>"。随机 PvE 的平衡见 tests/battle/test_pve_balance.gd。
+#   --mode=room1v1|room2v2; --swap exchanges the teams, to tell team strength from seat bias
+#   --rosters=a.json replaces room_rosters ({"1v1": {...}, "2v2": {...}})
+# Prints "RESULT <label> A=<n> B=<n> draw=<n> mean_time=<s>".
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 

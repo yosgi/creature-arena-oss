@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""并行跑单只进化线的 1v1 循环赛，汇总胜率。默认从第 1 阶段开局。
+"""Plays a 1v1 round robin between families in parallel and reports win rates.
 
-用法：
+Usage:
   python3 -I tools/balance/round_robin.py [--adventure] [--jobs 6] [--seeds 1] [--start-stage 1|max] [--out result.json] [--root .]
 
-公开冒险路线的最终形态循环赛：
+Final forms of the public adventure families:
   python3 -I tools/balance/round_robin.py --adventure --start-stage max --rng-base 49873 --out result.json
 
-每个分片是一个 headless Godot 进程（tools/balance/round_robin.gd）。双方战术 AI 操作手牌；平局各记半场。默认目标48%–58%，梦幻/超梦仅豁免目标统计，仍参与对战。
-这是单只宝可梦的基线，不代表三只编队、玩家手动出牌或剧情难度加成。
-输出：按胜率排序的表格；--out 另存胜率、开局阶段、逐场进化阶段及对局记录。
+Each shard is a headless Godot process (round_robin.gd) with the tactics AI on both sides. A draw
+counts as half a win. The default target is 48% to 58%; Mew and Mewtwo still play but are exempt.
+This is a baseline for single creatures, not for teams of three, human play or story difficulty.
+--out saves win rates, start stage, stages reached and every match.
 """
 import argparse
 import json
@@ -105,16 +106,16 @@ def main():
 	p.add_argument("--root", default=".")
 	p.add_argument("--jobs", type=int, default=6)
 	p.add_argument("--seeds", type=int, default=1)
-	p.add_argument("--start-stage", choices=("1", "max"), default="1", help="开局阶段：默认 1；max 只用于最终形态专项对照")
+	p.add_argument("--start-stage", choices=("1", "max"), default="1", help="starting stage; max compares final forms")
 	p.add_argument("--out")
-	p.add_argument("--adventure", action="store_true", help="只测公开的冒险进化线，使用冒险招式与数值")
-	p.add_argument("--seed-offset", type=int, default=0, help="使用不同种子区段复测，例如 709；无需先跑之前的种子")
-	p.add_argument("--rng-base", type=int, default=9000, help="种子 0 第一个座位的 RNG 值，用于复现已记录的对局")
+	p.add_argument("--adventure", action="store_true", help="only public adventure families, with adventure moves and numbers")
+	p.add_argument("--seed-offset", type=int, default=0, help="start at another seed, for an independent sample")
+	p.add_argument("--rng-base", type=int, default=9000, help="RNG value of seed 0 in the first seat, to reproduce a recorded match")
 	p.add_argument("--target-min", type=float, default=.48)
 	p.add_argument("--target-max", type=float, default=.58)
-	p.add_argument("--exclude", default="mew,mewtwo", help="目标统计豁免；仍会作为对手参战")
-	p.add_argument("--focus", default="", help="逗号分隔的进化线；只运行涉及这些进化线的对局")
-	p.add_argument("--quiet", action="store_true", help="只打印汇总行")
+	p.add_argument("--exclude", default="mew,mewtwo", help="exempt from the target, but still opponents")
+	p.add_argument("--focus", default="", help="comma-separated families; play only their matches")
+	p.add_argument("--quiet", action="store_true", help="print only the summary")
 	args = p.parse_args()
 	if args.jobs < 1 or args.seeds < 1 or args.seed_offset < 0 or args.rng_base < 0 or not 0 <= args.target_min <= args.target_max <= 1:
 		p.error("jobs/seeds must be positive, RNG base and seed offset nonnegative and target within [0,1]")

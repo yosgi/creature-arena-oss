@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""从 data/identity/*.json 生成 docs/unite_combat_audit.md（44 条进化线 × 形态的审计表）。
+"""Generates docs/unite_combat_audit.md, an audit table (in Chinese) of data/identity/*.json.
 
-用法：python3 tools/identity_audit.py [--check]
---check：只比较生成结果与仓库中的文件，不一致时退出码 1（CI / 测试用）。
+Usage: python3 tools/identity_audit.py [--check]
+--check compares the file with the data and exits with 1 when they differ.
 """
 import json
 import os

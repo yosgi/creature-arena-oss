@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""把 ai_behavior_probe.gd 的 JSON 汇总成 Markdown 表（AI 行为审计用）。
+"""Turns the JSON of ai_behavior_probe.gd into Markdown tables (in Chinese).
 
-用法：python3 tools/ai_audit/summarize.py <probe.json> [--top=15] [--min-active=60]
+Usage: python3 tools/ai_audit/summarize.py <probe.json> [--top=15] [--min-active=60]
 """
 import json
 import statistics
@@ -28,7 +28,7 @@ def main():
     print(f"# {path}\n")
     print(f"opts: {d['opts']}  matches={g['matches']}  avg_len={g['seconds']/g['matches']:.1f}s  draws={g.get('draws',0):.0f}\n")
 
-    # ---- 全局
+    # --- Overall
     act = sum(f["active_s"] for f in forms.values())
     ready = sum(f["ready_s"] for f in forms.values())
     rir = sum(f["ready_in_range_idle_s"] for f in forms.values())
@@ -56,7 +56,7 @@ def main():
     pact = sum(f["partner_active_s"] for f in forms.values())
     print(f"- 主战/伙伴贴身互挡 {crowd:.1f}s（伙伴在场 {pact/60:.1f} 分钟），绕行 {sum(f['detours'] for f in forms.values())} 次\n")
 
-    # ---- 按五定位
+    # --- By role
     print("## 按五定位")
     print("| 定位 | 可行动 分钟 | 出手/分 | 射程内就绪未出手% | 射程外就绪% | 姿态禁攻% |")
     print("|---|---|---|---|---|---|")
@@ -83,14 +83,14 @@ def main():
             print(f"| {k} | {v/60:.1f} | {ma.get(k, 0)/(v/60):.2f} |")
     print()
 
-    # ---- 射程内不出手的原因
+    # --- Reasons for not attacking in range
     print("## 射程内就绪却不出手：起作用的门槛（互斥，秒）")
     rs = sorted(d["reasons"].items(), key=lambda x: -x[1])
     for k, v in rs[:top]:
         print(f"- {k}: {v:.1f}s ({pct(v, rir):.1f}%)")
     print()
 
-    # ---- 按形态：每分钟出手 / 射程内不出手比例
+    # --- By form: attacks per minute and idle share in range
     rows = [(k, f) for k, f in forms.items() if f["active_s"] >= min_active]
     print(f"## 形态：每可行动分钟伤害出手最少（可行动 ≥ {min_active:.0f}s）")
     print("| 形态 | 风格/定位 | 招式 | 可行动 s | 出手/分 | 射程内就绪未出手% | 射程外就绪% | 卡住% | 反转/分 |")
@@ -133,7 +133,7 @@ def main():
         print(f"| {k} | {','.join(f['moves'])} | {base:.2f} | {buf:.2f} | {has:.2f} | {f['hasted_active_s']:.0f} |")
     print()
 
-    # ---- 定位模式分段：零出手段比例（ai_decision 只在模式切换时发，回到“无模式”不算切换，非 speedster 的段边界偏粗）
+    # --- Role mode segments without attacks (ai_decision fires only on mode changes, so segments are coarse outside speedsters)
     print("## 定位模式分段：零出手段占比（段数 ≥ 20）")
     print("| 定位:模式 | 段数 | 零出手段% | 平均时长 s | 每段出手 |")
     print("|---|---|---|---|---|")
@@ -168,7 +168,7 @@ def main():
         print(f"| {k} | {','.join(f['moves'])} | {f['hold_freeze_s']:.1f} | {pct(f['hold_freeze_s'], f['active_s']):.1f} | {f['hold_freeze_runs']} |")
     print()
 
-    # ---- 招式：技能后等待 / 无效
+    # --- Moves: wait after skills and no effect
     print("## 非伤害招式：用后到下一次伤害出手的可行动秒数")
     print("| 招式 | kind/目标 | 状态 | 使用 | 伙伴使用 | 无效% | 间隔中位 | p90 | ≥4s% | ≥6s% | ≥10s% | 删失 | 其中未攻击又放同一招 |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")

@@ -1,10 +1,10 @@
-# 招式规格：api_id -> (kind 代码, 原作摘要 en, 原作摘要 zh, 本作覆盖参数)
-# kind 代码：P 投射物 / M 近战 / S 变化(状态) / H 自我治疗 / PR 守住类 / F 场地
-#           SIG 绝招 / D 伙伴突进 / V 伙伴齐射 / G 伙伴护卫 / PH 伙伴治疗
-# 摘要为自行复述的原作效果，不照抄 flavor text。
+# Moves: api_id -> (kind code, summary en, summary zh, overrides for this game)
+# Kinds: P projectile, M melee, S status, H self heal, PR protect, F field, SIG signature,
+#   partner skills: D dash, V volley, G guard, PH heal
+# Summaries are our own words, never the games' flavour text.
 
 MOVES = {
-    # ---------------- 投射物小技能
+    # --- Projectile skills
     "razor-leaf": ("P", "Launches sharp leaves at opposing Pokémon; high critical-hit ratio.", "向对手射出锋利的叶片，容易击中要害。", {"crit_stage": 1}),
     "seed-bomb": ("P", "Slams a barrage of hard-shelled seeds down on the target.", "将外壳坚硬的种子砸向目标。", {}),
     "petal-blizzard": ("P", "Stirs up a violent storm of petals that hits everything around the user.", "卷起猛烈的花瓣风暴，攻击周围所有宝可梦。", {"range": 210}),
@@ -42,7 +42,7 @@ MOVES = {
     "shadow-ball": ("P", "Hurls a shadowy blob that may lower the target's Sp. Def stat.", "投掷影子之球攻击，有时会降低对手的特防。", {"range": 240}),
     "charge-beam": ("P", "Fires an electric beam that may raise the user's Sp. Atk stat.", "发射电击光束，有时会提高自己的特攻。", {}),
 
-    # ---------------- 近战小技能
+    # --- Melee skills
     "scratch": ("M", "Rakes the target with hard, pointed claws.", "用坚硬且锐利的爪子抓对手。", {}),
     "fire-fang": ("M", "Bites with flame-cloaked fangs; may burn the target or make it flinch.", "用覆盖着火焰的牙齿咬，有时会使对手灼伤或畏缩。", {}),
     "dragon-claw": ("M", "Slashes the target with huge, sharp claws.", "用尖锐的巨爪劈开对手。", {}),
@@ -85,7 +85,7 @@ MOVES = {
     "hammer-arm": ("M", "Swings a strong, heavy fist; the user's Speed stat is lowered.", "挥下强力而沉重的拳头，自己的速度会降低。", {}),
     "night-slash": ("M", "Slashes the instant an opportunity arises; high critical-hit ratio.", "抓住瞬间的破绽劈开对手，容易击中要害。", {"crit_stage": 1}),
 
-    # ---------------- 变化招式（小技能或伙伴技能）
+    # --- Status moves (skills or partner skills)
     "withdraw": ("S", "Withdraws into its hard shell, raising its Defense stat.", "缩入壳里，提高自己的防御。", {"status": "defense_up_1", "duration": 5.0, "status_target": "self"}),
     "thunder-wave": ("S", "Launches a weak jolt of electricity that paralyzes the target.", "向对手放出微弱的电击，让对手麻痹。", {"status": "paralysis", "duration": 2.5, "status_target": "enemy"}),
     "agility": ("S", "Relaxes and lightens the body to sharply raise its Speed stat.", "放松身体使其变得轻盈，大幅提高自己的速度。", {"status": "speed_up_2", "duration": 5.0, "status_target": "self"}),
@@ -120,7 +120,7 @@ MOVES = {
     "poison-gas": ("S", "Sprays a cloud of poison gas that poisons opposing Pokémon.", "将毒气吹向对手，让对手中毒。", {"status": "poisoned", "duration": 4.0, "status_target": "enemy"}),
     "eerie-impulse": ("S", "Radiates an odd impulse that harshly lowers the target's Sp. Atk.", "放出怪异电波，大幅降低对手的特攻。", {"status": "attack_down_1", "duration": 4.0, "status_target": "enemy"}),
 
-    # ---------------- 治疗 / 守住 / 场地
+    # --- Healing, Protect and fields
     "synthesis": ("H", "Restores the user's HP; the amount varies with the weather.", "回复自己的 HP，回复量会随天气变化。", {}),
     "roost": ("H", "Lands and rests to restore up to half its max HP.", "降落到地面休息，回复最多一半的最大 HP。", {}),
     "moonlight": ("H", "Restores the user's HP; the amount varies with the weather.", "回复自己的 HP，回复量会随天气变化。", {}),
@@ -130,14 +130,14 @@ MOVES = {
     "grassy-terrain": ("F", "Turns the ground into grass for five turns, restoring HP of grounded Pokémon and powering up Grass moves.", "在 5 回合内变为青草场地，地面上的宝可梦每回合回复 HP，草属性招式威力提高。", {"terrain": "grass"}),
     "rain-dance": ("F", "Summons heavy rain for five turns, powering up Water-type moves and weakening Fire-type moves.", "在 5 回合内降下大雨，水属性招式威力提高，火属性招式威力降低。", {"terrain": "water"}),
 
-    # ---------------- 伙伴治疗
+    # --- Partner heals
     "life-dew": ("PH", "Scatters mysterious water that restores the HP of the user and its allies.", "喷洒出神奇的水，回复自己和场上同伴的 HP。", {"cooldown": 14.0, "heal_pct": 0.15}),
     "pollen-puff": ("PH", "Fires a pollen puff that explodes on an enemy or heals an ally.", "向对手发射会爆炸的花粉团；对同伴使用时则回复其 HP。", {"cooldown": 18.0, "heal_pct": 0.2}),
     "aromatherapy": ("PH", "Releases a soothing scent that heals all status conditions in the party.", "散发出安抚人心的香气，治愈同伴全员的异常状态。", {"cooldown": 14.0, "heal_pct": 0.15}),
     "heal-pulse": ("PH", "Emits a healing pulse that restores the target's HP by up to half.", "放出治愈波动，回复对象最多一半的最大 HP。", {"cooldown": 18.0, "heal_pct": 0.2}),
     "aqua-ring": ("PH", "Envelops itself in a veil of water that restores HP every turn.", "用水做成的面纱包裹自身，每回合回复 HP。", {"cooldown": 20.0, "heal_pct": 0.1, "status": "regen", "duration": 6.0}),
 
-    # ---------------- 绝招
+    # --- Signature moves
     "solar-beam": ("SIG", "Absorbs light in one turn, then attacks in the next.", "第一回合收集满满的日光，第二回合发射光束攻击。", {"shape": "line", "width": 72, "range": 340}),
     "frenzy-plant": ("SIG", "Slams the target with an enormous tree; the user can't move on the next turn.", "用大树猛烈撞击对手，下一回合自己无法动弹。", {"shape": "circle", "radius": 92}),
     "flamethrower": ("SIG", "Scorches the target with an intense blast of fire; may burn it.", "向对手发射烈焰进行攻击，有时会让对手灼伤。", {"shape": "line", "width": 60, "range": 280}),
@@ -188,7 +188,7 @@ MOVES = {
     "dark-pulse": ("SIG", "Releases a horrible aura imbued with dark thoughts; may make the target flinch.", "放出充满恶意的恐怖气场，有时会使对手畏缩。", {"shape": "circle", "radius": 88}),
     "crabhammer": ("SIG", "Hammers the target with a large pincer; high critical-hit ratio.", "用大钳子敲打对手，容易击中要害。", {"shape": "line", "width": 56, "range": 220, "crit_stage": 1}),
 
-    # ---------------- 伙伴突进
+    # --- Partner dashes
     "flame-charge": ("D", "Cloaks itself in flame and attacks, then raises its Speed stat.", "让火焰覆盖全身攻击对手，并提高自己的速度。", {}),
     "fly": ("D", "Flies up high on the first turn, then strikes the target on the next.", "第一回合飞上高空，第二回合攻击对手。", {"windup": 0.5}),
     "rapid-spin": ("D", "A spin attack that removes binding moves and hazards, and raises Speed.", "旋转身体攻击，能解除束缚与撒菱类效果，并提高自己的速度。", {}),
@@ -205,7 +205,7 @@ MOVES = {
     "waterfall": ("D", "Charges at the target with great force; may make it flinch.", "以惊人的气势扑向对手，有时会使对手畏缩。", {}),
     "double-hit": ("D", "Slams the target with a tail or the like, striking twice in a row.", "用尾巴等拍打对手，连续攻击两次。", {}),
 
-    # ---------------- 伙伴齐射
+    # --- Partner volleys
     "electroweb": ("V", "Catches opposing Pokémon in an electric net, lowering their Speed.", "用电网捉住对手攻击，并降低对手的速度。", {"count": 3, "spread_deg": 26, "status": "slow", "duration": 1.8}),
     "pin-missile": ("V", "Fires sharp spikes at the target two to five times in a row.", "向对手发射锐针，连续攻击 2～5 次。", {"count": 5, "spread_deg": 20}),
     "acid-spray": ("V", "Spits fluid that melts the target, harshly lowering its Sp. Def.", "喷出能溶化对手的液体，大幅降低对手的特防。", {"count": 3, "spread_deg": 22, "status": "mark", "duration": 3.0}),
@@ -217,7 +217,7 @@ MOVES = {
     "icicle-spear": ("V", "Launches sharp icicles at the target two to five times in a row.", "发射尖锐的冰柱，连续攻击 2～5 次。", {"count": 5, "spread_deg": 18}),
     "mud-shot": ("V", "Hurls a blob of mud that lowers the target's Speed.", "向对手投掷泥块攻击，并降低对手的速度。", {"count": 3, "spread_deg": 20, "status": "slow", "duration": 1.8}),
 
-    # ---------------- 伙伴护卫
+    # --- Partner guards
     "follow-me": ("G", "Draws attention to itself, making all targets take aim only at the user.", "引起注意，使对手只攻击自己（优先度很高）。", {"shield_reduction": 0.3, "duration": 3.0}),
     "quick-guard": ("G", "Protects the user and its allies from priority moves this turn.", "守护自己和同伴免受先制招式的攻击。", {"shield_reduction": 0.5, "duration": 2.0}),
     "rage-powder": ("G", "Scatters irritating powder so opposing Pokémon aim only at the user.", "撒出令人烦躁的粉末吸引注意，使对手只攻击自己。", {"shield_reduction": 0.3, "duration": 3.0}),
@@ -226,7 +226,7 @@ MOVES = {
     "wide-guard": ("G", "Protects the user's side from moves that hit multiple targets this turn.", "守护己方免受范围攻击招式的伤害。", {"shield_reduction": 0.5, "duration": 2.0}),
 }
 
-# 多段 / 可变威力招式在本作中用于折算的等效威力（原作字段保持 null 或原值）。
+# Equivalent power of multi-hit and variable-power moves; the canon field stays null or unchanged.
 EFFECTIVE_POWER = {
     "fury-swipes": 54, "double-kick": 60, "double-hit": 70, "fury-attack": 45, "pin-missile": 75,
     "bullet-seed": 75, "rock-blast": 75, "icicle-spear": 75, "electro-ball": 70, "grass-knot": 60,

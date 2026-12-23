@@ -1,6 +1,6 @@
 extends SceneTree
-# 导出合并后每条进化线每个阶段的招式组合（kind / power / range / status），供 AI 行为审计离线分析。
-# 用法：godot --headless --path . -s res://tools/ai_audit/dump_kits.gd -- <out.json>
+# Exports the merged moves of every form (kind, power, range, status) for offline analysis.
+#   godot --headless --path . -s res://tools/ai_audit/dump_kits.gd -- <out.json>
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleUnit := preload("res://scripts/battle/battle_unit.gd")
 

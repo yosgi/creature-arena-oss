@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-# 用法：python3 -I tools/vfx/gen_barrel_sprite.py [assets/props/barrel.png] [--preview 预览.png]
-# 生成场上补给木桶的像素图条（项目原创，非外部素材）：一行 4 格，每格 CELL_W×CELL_H，图在格内 (1,1) 起、四周留 1 像素透明边防采样串格。
-#   0 完好 / 1 裂纹（中血）/ 2 重裂（低血）/ 3 纯白剪影（受击闪白时叠加）
-# 造型：鼓腹桶身 + 竖向桶板缝 + 两道随桶身弧度下弯的铁箍 + 俯视可见的桶盖；左上受光、右侧背光，深棕描边保证在土色地面上可读。
-# 改尺寸要同步 scripts/view/arena_view.gd 的 BARREL_SPRITE_* 常量。
+# Draws the barrel sprite strip, original art of this project:
+#   python3 -I tools/vfx/gen_barrel_sprite.py [assets/props/barrel.png] [--preview preview.png]
+# Four cells: intact, cracked, badly cracked, white hit flash. Each image starts at (1, 1) and has a
+# transparent border against texture bleeding. After changing the size, update BARREL_SPRITE_* in
+# scripts/view/arena_view.gd.
 import math
 import sys
 
 from PIL import Image
 
-W, H = 19, 25            # 单帧像素（含描边）
+W, H = 19, 25  # frame size with outline
 CELL_W, CELL_H = W + 2, H + 2
 FRAMES = 4
-CX = W // 2              # 中心列 9
-LID_CY = 3               # 桶盖椭圆中心行
+CX = W // 2  # centre column
+LID_CY = 3  # centre row of the lid
 LID_RX, LID_RY = 6.5, 2.4
-BODY_TOP, BODY_BOT = 3, 23   # 桶身侧面起止行（底沿另加弧度）
+BODY_TOP, BODY_BOT = 3, 23  # top and bottom row of the body; the lower edge is curved
 
 OUTLINE = (43, 22, 10, 255)
 WOOD = [(98, 50, 22, 255), (133, 72, 33, 255), (168, 98, 46, 255), (199, 128, 63, 255), (228, 165, 96, 255)]
@@ -28,13 +28,14 @@ WHITE = (255, 255, 255, 255)
 
 
 def half_w(y: float) -> float:
-    # 鼓腹：上下口半宽 6.5，腰部 8.8（含描边；不到 9，免得腰线单像素外凸）
+    # Bulge: half width 6.5 at both ends and 8.8 at the waist; 9 would leave a single pixel sticking
+    # out
     t = (y - BODY_TOP) / float(BODY_BOT - BODY_TOP)
     return 6.5 + 2.3 * math.sin(math.pi * min(max(t, 0.0), 1.0))
 
 
 def bottom_y(x: int) -> float:
-    # 底沿：正面看是下弯的椭圆弧
+    # The lower edge curves down
     u = (x - CX) / half_w(BODY_BOT)
     return BODY_BOT + 1.2 * math.sqrt(max(0.0, 1.0 - u * u))
 
@@ -64,7 +65,7 @@ def base_frame() -> Image.Image:
                 px[x, y] = OUTLINE
                 continue
             if in_lid(x, y):
-                # 桶盖：外圈深色箍口，内圈两条横向木板缝，左上亮
+                # Lid: dark rim, two planks, lit from the upper left
                 if not in_lid(x, y, 1.3):
                     px[x, y] = LID[0]
                 elif y == LID_CY:
@@ -74,17 +75,17 @@ def base_frame() -> Image.Image:
                 continue
             hw = half_w(y)
             u = (x - CX) / hw                      # -1..1
-            # 圆柱受光：左偏中最亮，右缘最暗
+            # Lit as a cylinder: brightest left of the centre, darkest at the right edge
             light = math.cos((u + 0.35) * math.pi * 0.62)
             k = 0 if light < 0.15 else 1 if light < 0.45 else 2 if light < 0.78 else 3
             if -0.55 < u < -0.3:
                 k = 4 if light > 0.9 else k
             c = WOOD[k]
-            # 桶板缝：随鼓腹弯曲的竖线
+            # Plank seams follow the bulge
             for s in (-0.62, -0.2, 0.22, 0.64):
                 if round(s * hw) == x - CX:
                     c = SEAM if k >= 1 else OUTLINE
-            # 铁箍：两道，正面下弯
+            # Two iron hoops, curving down
             sag = round(0.9 * math.sqrt(max(0.0, 1.0 - u * u)))
             for hy in (7, 18):
                 r = y - sag - hy
@@ -97,7 +98,7 @@ def base_frame() -> Image.Image:
     return im
 
 
-# 裂纹：折线顶点（像素坐标），逐段连成 8 连通的裂缝；裂缝右侧补亮边（木茬），铁箍上不画裂缝
+# Cracks as polylines in pixels, with a bright right edge and none across the hoops
 CRACKS_1 = [
     [(7, 9), (6, 11), (7, 13), (6, 15), (7, 17)],
     [(7, 13), (9, 14)],
@@ -109,7 +110,7 @@ CRACKS_2 = CRACKS_1 + [
     [(9, 20), (10, 22)],
     [(4, 12), (5, 14)],
 ]
-CHIPS_2 = [(13, 1), (14, 1), (14, 2), (15, 2)]   # 桶盖右上缺口：挖空成透明并补描边
+CHIPS_2 = [(13, 1), (14, 1), (14, 2), (15, 2)]  # missing piece at the lid's upper right: transparent, with an outline
 
 
 def line_px(a, b):

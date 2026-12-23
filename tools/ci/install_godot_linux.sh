@@ -31,7 +31,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
 PY
 chmod 755 "$HOME/.local/bin/godot"
 
-# --editor-only：测试作业只需要 headless 编辑器，不下载约 1 GB 的导出模板
+# --editor-only: tests need just the headless editor, not about 1 GB of export templates
 if [[ "${1:-}" != "--editor-only" && ! -s "$template_dir/web_nothreads_release.zip" ]]; then
   templates="$cache_dir/Godot_v4.7.2-stable_export_templates.tpz"
   download_checked Godot_v4.7.2-stable_export_templates.tpz \

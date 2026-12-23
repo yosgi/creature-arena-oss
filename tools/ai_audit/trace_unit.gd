@@ -1,12 +1,13 @@
 extends SceneTree
 
-# 单个单位的逐拍轨迹（只读）：复现 AI 审计报告里的具体问题。每 --every 拍打印一行：
-# 时间、state、定位模式、到目标的边距、各招式剩余 CD、出手节拍、速度倍率、当前速度、意图里的关键记忆。
-# 用法：
-#   perl -e 'alarm 120; exec @ARGV' godot --headless --path . -s res://tools/ai_audit/trace_unit.gd \
-#     -- --a=ponyta --b=geodude --stage=max --seed=1 --unit=player_0 --from=0 --to=40 --every=3 < /dev/null
-# 参数：--a / --b 双方阵容（逗号分隔）、--stage=1|max、--seed、--unit（缺省 player_0）、--from / --to（秒）、
-#   --every（每几拍一行，缺省 3）、--tactics=0 关掉双方战术 AI（只看单位 AI）、--events=1 同时打印该单位的事件。
+# Read-only trace of one unit, to reproduce a finding of the audit. Prints time, state, role mode,
+# distance, cooldowns, speed and key memory every few ticks.
+#   perl -e 'alarm 120; exec @ARGV' godot --headless --path . -s res://tools/ai_audit/trace_unit.gd
+#   \
+#     -- --a=ponyta --b=geodude --stage=max --seed=1 --unit=player_0 --from=0 --to=40 --every=3 <
+#     /dev/null
+# --a and --b are comma-separated teams, --from and --to are seconds, --every counts ticks,
+# --tactics=0 turns off both tactics AIs, --events=1 also prints the unit's events.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 

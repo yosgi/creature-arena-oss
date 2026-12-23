@@ -1,49 +1,49 @@
 extends SceneTree
 
-# AI 行为审计探针（只读，不改战斗逻辑）：用固定种子的 BattleSim 跑一批对局，逐 tick 采样单位状态，
-# 统计"该出手却不出手 / 技能后长时间不攻击 / 抖动 / 卡住 / 无效技能 / 残血不换人不开盾 / 伙伴抢位"等指标，
-# 按宝可梦形态与招式分组写成 JSON，交给 summarize.py 出表。
-#
-# 用法（带超时）：
-#   perl -e 'alarm 900; exec @ARGV' godot --headless --path . -s res://tools/ai_audit/ai_behavior_probe.gd \
+# Read-only audit of AI behaviour. Runs seeded matches, samples every unit each tick and counts
+# missed attacks, long gaps after skills, jitter, stuck units, wasted skills, unused rescues and
+# crowding. Writes JSON per form and move for summarize.py. Run it with a time limit:
+#   perl -e 'alarm 900; exec @ARGV' godot --headless --path . -s
+#   res://tools/ai_audit/ai_behavior_probe.gd \
 #     -- --matches=135 --seed-base=4100 --stage=1 --out=/tmp/ai_probe.json < /dev/null
-# 参数：
-#   --matches=N     对局数（缺省 135：81 条进化线 × 每局 6 只 ≈ 每条线 10 次）
-#   --seed-base=N   种子基数（对局 i 的种子 = base + i；阵容也由它决定）
-#   --stage=1|max   开局阶段（1 = 正常开局，进化由手牌 + 战术 AI；max = 直接最终形态）
-#   --size=N        每方队伍人数（缺省 3；1 = 无后备，可隔离单位 AI）
-#   --only=a,b      只用这些进化线组队（复现单个问题时用）
-#   --vs=a,b        固定对手阵容（与 --only 搭配）
-#   --profile=id    双方战术画像（缺省 default）
-#   --out=path      结果 JSON
+# Options:
+#   --matches=N     number of matches (default 135)
+#   --seed-base=N   match i uses seed base + i, which also picks its teams
+#   --stage=1|max   1 starts normally and evolves by cards; max starts at the final form
+#   --size=N        members per side (default 3; 1 isolates the unit AI)
+#   --only=a,b      build teams from these families only
+#   --vs=a,b        fixed opponents, with --only
+#   --profile=id    tactics profile of both sides
+#   --out=path      result file
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 
 const EPS := 0.000001
 const DAMAGE_KINDS := ["melee", "projectile", "volley", "dash"]
-# 技能后多少"可行动秒"内没有伤害出手算"长时间不攻击"。
+# Seconds able to act after a skill without a damaging attack that count as a long gap.
 const GAP_THRESHOLDS := [4.0, 6.0, 10.0]
-# 低血救场：在场单位 HP 比例低于此值、手里有可打的换人 / 护盾却没打，持续多久算"没救"。
+# Rescue: the active unit is below this HP share with a playable swap or shield unused for this
+# long.
 const LOW_HP := 0.35
 const RESCUE_LOOKBACK := 8.0
 const RESCUE_MIN_SECONDS := 2.0
-# 卡住：可行动、目标在射程外、几乎不动的连续秒数。
+# Stuck: able to act, target out of range, and hardly moving for this many seconds.
 const STUCK_SECONDS := 2.0
 const STILL_SPEED := 3.0
 
 var cfg
 var sim
-var forms := {}      # 形态键 -> 统计
-var moves := {}      # move_id -> 统计
+var forms := {}  # form key -> statistics
+var moves := {}  # move_id -> statistics
 var global := {}
-var reasons := {}    # 射程内就绪却不出手时的 (move_style|role 模式|state) 计数
+var reasons := {}  # (move_style|role mode|state) -> count of ready moves held back in range
 var faint_rescue := {"faints": 0, "with_swap": 0, "with_shield": 0, "with_any": 0, "examples": []}
 var samples := {"post_skill_gaps": [], "stuck": [], "in_range_idle": []}
-# 战术 AI 的"受压"判定（tactics_ai._under_pressure）是否跟得上：在场单位 HP 低于护盾阈值时每 0.5 秒采样一次，
-# 之后 1 秒内真的挨打的样本里，有多少当时判定为"不受压"（护盾分支因此不触发）。
+# Checks tactics_ai._under_pressure: samples every 0.5 s while the active unit is below the shield
+# threshold, and counts hits within the next second that it had judged as no pressure.
 var pressure := {"low_samples": 0, "low_hit": 0, "low_hit_no_pressure": 0, "low_hit_no_pressure_shield_ok": 0}
 var _press_q := {}   # side -> [{t, pressure, shield_ok, hit}]
-var _u := {}         # unit_id -> 运行中记录
+var _u := {}  # unit_id -> running record
 var _match_info := {}
 
 
@@ -70,7 +70,7 @@ func _initialize() -> void:
 	var cursor := 0
 	for i in n:
 		if cursor + size * 2 > order.size() or i == 0:
-			# 每轮洗一次牌，保证每条进化线出场次数接近
+			# Shuffle once per round so every family appears about equally often
 			order = fams.duplicate()
 			for k in range(order.size() - 1, 0, -1):
 				var j := shuf.randi_range(0, k)
@@ -102,8 +102,8 @@ func _initialize() -> void:
 
 
 func _stage_of(fid: String, stage: String) -> int:
-	# 席位 start_stage 由 sim 按每只单位的 max_stage 夹取（battle_sim._apply_seat_bonus），
-	# 传一个足够大的值即可让每只都以自己的最终形态登场（不能按首发的 max_stage，否则队友会被截断）。
+	# The sim clamps start_stage to each unit's max_stage, so one large value gives everybody the
+	# final form
 	if stage == "max":
 		return 9
 	return 1
@@ -134,7 +134,7 @@ func _play(a: Array, b: Array, rng_seed: int, stage: String, profile: String) ->
 	_add(global, "draws", 1.0 if sim.winner == "" or sim.winner == "draw" else 0.0)
 
 
-# ---------------------------------------------------------------- 分组
+# --- Grouping
 
 func _form_key(u) -> String:
 	return "%s:%d" % [u.creature_id, u.evolution_stage]
@@ -172,7 +172,7 @@ func _is_damage(mid: String) -> bool:
 	return String(mv.get("kind", "")) in DAMAGE_KINDS and float(mv.get("power", 0.0)) > 0.0
 
 
-# ---------------------------------------------------------------- 单位记录
+# --- Unit records
 
 func _rec(u) -> Dictionary:
 	if not _u.has(u.id):
@@ -195,14 +195,14 @@ func _close_unit(uid: String, why: String) -> void:
 		var g: float = float(r["active_acc"]) - float(pg["acc"])
 		mm["gap_censored"] = int(mm["gap_censored"]) + 1
 		(mm["censor"] as Dictionary)[why] = int((mm["censor"] as Dictionary).get(why, 0)) + 1
-		# 离场前已经超过阈值的也计入（这是下限）
+		# Also count units already past the threshold when they leave; this is a lower bound
 		for i in GAP_THRESHOLDS.size():
 			if g >= GAP_THRESHOLDS[i]:
 				mm["gap_over"][i] = int(mm["gap_over"][i]) + 1
 	_u.erase(uid)
 
 
-# ---------------------------------------------------------------- 事件
+# --- Events
 
 func _on_event(ev: Dictionary) -> void:
 	var t := String(ev.get("type", ""))
@@ -252,7 +252,7 @@ func _on_event(ev: Dictionary) -> void:
 						p["ok"] = true
 		"damage":
 			var tu = sim.units.get(String(ev.get("target_id", "")))
-			# 中毒 / 灼伤等持续伤害（periodic）不来自敌方前摇，护盾也挡不住，不算"真的挨打"
+			# Periodic damage has no windup and ignores shields, so it is no real hit
 			if tu != null and int(ev.get("amount", 0)) > 0 and not bool(ev.get("periodic", false)) and String(ev.get("source_id", "")) != "" \
 					and _press_q.has(tu.side) and sim.get_active_unit(tu.side) == tu:
 				for q in _press_q[tu.side]:
@@ -280,7 +280,7 @@ func _on_event(ev: Dictionary) -> void:
 		"partner_returned":
 			_close_unit(String(ev.get("unit_id", "")), "partner_returned")
 		"evolved":
-			# 进化后换分组：把待结算的间隔留在原记录里（按可行动秒计，形态无关）
+			# Evolution changes the group; an open gap stays with the old record
 			var u3 = sim.units.get(String(ev.get("unit_id", "")))
 			if u3 != null and _u.has(u3.id):
 				_u[u3.id]["form"] = _form_key(u3)
@@ -308,7 +308,7 @@ func _mark_effective(src: String, mid: String) -> void:
 			p["ok"] = true
 
 
-# 非伤害技能 / 伤害出手结束上一段"技能后等待"。
+# A damaging attack ends the wait after a skill.
 func _finish_gap(u, r: Dictionary, by_skill: bool = false, next_move: String = "") -> void:
 	var pg: Dictionary = r["pending_gap"]
 	if pg.is_empty():
@@ -316,7 +316,7 @@ func _finish_gap(u, r: Dictionary, by_skill: bool = false, next_move: String = "
 	var g: float = float(r["active_acc"]) - float(pg["acc"])
 	var mm := _move(String(pg["move"]))
 	if by_skill:
-		# 又放了一个技能：上一个技能的等待按删失处理（仍未攻击）
+		# Another skill: the previous wait ends without an attack (censored)
 		mm["gap_censored"] = int(mm["gap_censored"]) + 1
 		var why := "same_skill_again" if next_move == String(pg["move"]) else "other_skill"
 		(mm["censor"] as Dictionary)[why] = int((mm["censor"] as Dictionary).get(why, 0)) + 1
@@ -334,7 +334,7 @@ func _finish_gap(u, r: Dictionary, by_skill: bool = false, next_move: String = "
 	r["pending_gap"] = {}
 
 
-# ---------------------------------------------------------------- 每 tick 采样
+# --- Per-tick sampling
 
 func _buffed(u) -> bool:
 	for st in ["attack", "defense", "speed"]:
@@ -403,13 +403,13 @@ func _sample() -> void:
 			fm["hasted_active_s"] = float(fm["hasted_active_s"]) + dt
 		if _buffed(u):
 			fm["buffed_active_s"] = float(fm["buffed_active_s"]) + dt
-		# 方向反转（速度方向夹角 > 120°，两拍都在动）
+		# Reversal: more than 120 degrees between two ticks, moving in both
 		var v: Vector2 = u.velocity
 		var pv: Vector2 = r["prev_vel"]
 		if v.length() > 10.0 and pv.length() > 10.0 and v.dot(pv) < -0.5 * v.length() * pv.length():
 			fm["reversals"] = int(fm["reversals"]) + 1
 		r["prev_vel"] = v
-		# 绕行次数（单位 AI 内部记忆，只读）
+		# Detours, read from the unit AI's memory
 		var mem: Dictionary = sim._unit_ai._memory.get(u.id, {})
 		if not mem.is_empty() and int(mem["detour_until"]) > int(r["detour_until"]) and int(mem["detour_until"]) > int(sim.tick):
 			fm["detours"] = int(fm["detours"]) + 1
@@ -430,7 +430,8 @@ func _sample() -> void:
 				reasons[key] = float(reasons.get(key, 0.0)) + dt
 			else:
 				fm["ready_out_range_s"] = float(fm["ready_out_range_s"]) + dt
-		# 站桩冻结：近战 / 肉盾判定"已到位"（unit_ai 记忆 holding）却在近战射程外，近战已就绪、几乎不动
+		# Frozen in place: melee or tank thinks it is in position (holding) but is out of melee
+		# range, ready and still
 		var melee_mid := ""
 		for mid in u.move_ids:
 			var mvx: Dictionary = cfg.move(mid)
@@ -445,7 +446,7 @@ func _sample() -> void:
 				fm["hold_freeze_runs"] = int(fm["hold_freeze_runs"]) + 1
 		else:
 			r["freeze_run"] = 0.0
-		# 卡住：目标在所有伤害招式射程外、不在前摇、几乎不动
+		# Stuck: out of range of every damaging move, no windup, hardly moving
 		var any_in := false
 		for mid in u.move_ids:
 			if _is_damage(mid) and _in_range(u, t, mid):
@@ -462,7 +463,7 @@ func _sample() -> void:
 				fm["stuck_s"] = float(fm["stuck_s"]) + dt
 		else:
 			r["stuck_run"] = 0.0
-	# 伙伴与主战抢位：两者软避让区重叠，且至少一方想动却几乎没动
+	# Partner and active unit overlap, at least one wants to move and hardly does
 	for side in sim.sides:
 		var a = sim.get_active_unit(side)
 		var p = sim.get_partner_unit(side)
@@ -489,7 +490,7 @@ func _expire_eff(u, r: Dictionary) -> void:
 	r["pending_eff"] = keep
 
 
-# ---------------------------------------------------------------- 残血救场
+# --- Rescuing a low-HP fighter
 
 func _sample_rescue() -> void:
 	for side in sim.sides:
@@ -572,7 +573,7 @@ func _sample_pressure(side: String) -> void:
 	q.append({"t": sim.elapsed, "unit": u.id, "pressure": ai._under_pressure(sim), "shield_ok": shield_ok, "hit": false})
 
 
-# 定位模式的一段（从一次 ai_decision 到下一次 / 离场）：段数、零出手段数、总时长、出手数。
+# One segment of a role mode, from an ai_decision to the next: count, attacks, duration.
 func _end_episode(r: Dictionary) -> void:
 	var m := String(r.get("ep_mode", ""))
 	if m == "" or not forms.has(String(r["form"])):
@@ -590,13 +591,14 @@ func _end_episode(r: Dictionary) -> void:
 	r["ep_mode"] = ""
 
 
-# 射程内就绪却不出手的"起作用的那道门槛"，互斥分类，顺序与 unit_ai._think / _try_attack 一致：
-#   hold_fire:<mode>   定位包压火（kite_step 恒压火；disengage 对无远程伤害的非 ranged 单位压火）
-#   unsupported_kind   在射程内的就绪招式都是单位 AI 不会用的（volley / dash，或同类第二个伤害招式）
-#   chase_gate         unit_ai.gd:464：melee/tank 远程就绪且在射程内、近战够不着（> 1.25×射程）、追击未满 fallback 秒
-#   pressing_gate      unit_ai.gd:466：ranged 处于 pressing、近战够不着
-#   too_close          unit_ai.gd:470：贴身且近战即将就绪，远程不急着发
-#   other|style|mode|state  以上都不是（闪避 / 逃离预警 / 护卫等待 / 本 tick 刚就绪等）
+# The gate that holds back a ready move in range, checked in the order of unit_ai._think and
+# _try_attack:
+#   hold_fire:<mode>   the role tactics hold fire
+#   unsupported_kind   the unit AI never uses this kind of ready move
+#   chase_gate         melee or tank still chasing although a ranged move is ready
+#   pressing_gate      a pressing ranged unit out of melee reach
+#   too_close          at contact with a melee move almost ready
+#   other|style|mode|state   anything else, such as dodging or guarding
 func _idle_reason(u, t, ready: Array, mem: Dictionary) -> String:
 	var mode: String = sim._unit_ai.roles.mode_of(u)
 	var ai = sim._unit_ai

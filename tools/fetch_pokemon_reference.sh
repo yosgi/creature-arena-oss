@@ -23,7 +23,7 @@ for entry in '0001 bulbasaur' '0004 charmander' '0007 squirtle' '0025 pikachu'; 
 done
 curl --fail --location --silent --show-error "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/$revision/LICENSE.md" -o "$asset_root/SPRITECOLLAB_LICENSE.md"
 
-# 进化形态：同一角色的完整动作集并不一致，只下载游戏读取器实际使用的动作。
+# Action sets differ between forms, so fetch only the actions the game's reader uses.
 evolution_revision="f31f25893fe2358e73bc9582f2de9a445ddaa9ad"
 evolution_base="https://raw.githubusercontent.com/PMDCollab/SpriteCollab/$evolution_revision/sprite"
 while read -r dex name actions; do

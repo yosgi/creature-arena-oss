@@ -1,5 +1,6 @@
-# 由 PokéAPI 本地缓存 + 手写规格生成 data/moves_canon.json 与 data/i18n/moves.json，并按需修正 roster 职业。
-# 用法：python3 -I build_moves.py <cache_root> <learnsets_derived.json> <tools_dir> <repo_root>
+# Builds data/moves_canon.json and data/i18n/moves.json from the PokeAPI cache and the specs, and
+# corrects roster roles where needed.
+#   python3 -I build_moves.py <cache_root> <learnsets_derived.json> <tools_dir> <repo_root>
 import json
 import os
 import sys
@@ -61,7 +62,7 @@ TERRAIN_EN = {"grass": "Grassy Field", "water": "Water Field"}
 TERRAIN_ZH = {"grass": "青草场地", "water": "水流场地"}
 EXISTING_STATUSES = {"slow", "regen", "burn", "mark", "taunt", "poisoned", "attack_up_1", "attack_up_2", "defense_up_1", "defense_up_2", "speed_up_2", "crit_up_2", "attack_down_1", "defense_down_1", "speed_down_1", "paralysis", "sleep", "stun", "protect", "toxic"}
 
-# 原作机制在实时中的特殊映射说明（中文）
+# How canon mechanics map to real time; Chinese text shipped in the move data
 SPECIAL_NOTES = {
     "solar-beam": "原作蓄力一回合 → 本作较长前摇。",
     "future-sight": "原作两回合后命中 → 本作 1.8 秒预警后落下。",
@@ -196,10 +197,10 @@ def game_of_form(form):
 
 def learn_method(form, api):
     e = derived[form]["moves"].get(api)
-    return e  # [method, level] 或 None
+    return e  # [method, level] or None
 
 
-# ---------------------------------------------------------------- 读取原作数据
+# --- Read canon data
 canon_raw = {}
 for api in MOVES:
     canon_raw[api] = json.load(open(os.path.join(cache_root, "move", api + ".json"), encoding="utf-8"))
@@ -209,7 +210,7 @@ def mid(api):
     return "canon_" + api.replace("-", "_")
 
 
-# ---------------------------------------------------------------- 配招校验
+# --- Validate move sets
 usage = {}  # api -> set(family)
 learnsets = {}
 errors = []
@@ -246,7 +247,8 @@ for fam, stages in FAMILIES.items():
                     ent["level"] = lm[1]
                 methods[mid(api)] = ent
             else:
-                # 继承：同进化线更早阶段的形态学会过（原作进化后保留已学招式）
+                # Inherited: an earlier stage of the family learned it, and evolved forms keep their
+                # moves
                 found = None
                 for prev_form, *_ in stages[:idx]:
                     plm = learn_method(prev_form, api)
@@ -301,7 +303,7 @@ if errors:
     sys.exit(1)
 
 
-# ---------------------------------------------------------------- 本作参数
+# --- Game parameters
 def build_move(api):
     code, sum_en, sum_zh, ov = MOVES[api]
     raw = canon_raw[api]
@@ -410,7 +412,8 @@ def build_move(api):
         m["heal_pct"] = ov["heal_pct"]
         m["range"] = 260
         m["windup"] = 0.5
-        # 作伙伴技能时不读 cooldown；被编进常规招式栏时要有冷却，否则回复可无间隔连发
+        # A partner skill ignores cooldown, but in a normal slot healing needs one or it could be
+        # spammed
         m["cooldown"] = ov.get("cooldown", 0.0)
     if status:
         m["status"] = status
@@ -422,7 +425,7 @@ def build_move(api):
         m["crit_stage"] = ov["crit_stage"]
     if ov.get("status_chance") is not None:
         m["status_chance"] = ov["status_chance"]
-    # 视觉与音效
+    # Visuals and sound
     m["vfx_profile"] = api.replace("-", "_")
     if code in ("P", "V", "SIG"):
         m["vfx"] = TEX + TYPE_TEX[mtype]
@@ -450,7 +453,7 @@ def build_move(api):
         m["sfx"] = "hit_heavy" if m["power"] >= 18 else "hit_light"
     else:
         m["sfx"] = "hit_light"
-    # 映射说明
+    # Mapping notes
     if power is not None or api in EFF:
         if "power" in m:
             if api in EFF:
@@ -501,7 +504,7 @@ def build_move(api):
         "summary_zh": sum_zh,
         "source_url": "https://pokeapi.co/api/v2/move/%s/" % api,
     }
-    # 合法学习者（100 个形态在各自选定版本中的学习方式）
+    # Legal learners: how each form learns the move in its chosen version
     learners = {}
     for f in forms_by_id:
         lm = learn_method(f, api)
@@ -607,7 +610,7 @@ out = {
     "moves": moves_out,
     "learnsets": learnsets,
 }
-# learners 列表较长：整体缩进 2，learners 压成单行，减小文件体积
+# learners is long, so keep it on one line to save space
 for _m in moves_out.values():
     _m["learners"] = "@@L@@" + json.dumps(_m["learners"], ensure_ascii=False, separators=(",", ":"))
 text = json.dumps(out, ensure_ascii=False, indent=2)
@@ -622,7 +625,7 @@ with open(os.path.join(repo, "data/i18n/moves.json"), "w", encoding="utf-8") as 
     json.dump({"en": dict(sorted(i18n_en.items())), "zh_CN": dict(sorted(i18n_zh.items()))}, fh, ensure_ascii=False, indent=2)
     fh.write("\n")
 
-# 职业修正写回 roster（只改 role / preferred_range）
+# Write role corrections (role and preferred_range only) back to the roster
 changed = False
 for fam, stages in ROLE_FIXES.items():
     cr = roster["creatures"][fam]

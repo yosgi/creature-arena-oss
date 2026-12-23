@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# 部署前排空房间服务（docs/progression_2v2_contract.md 第 4 节）。
-#   tools/ci/drain_server.sh            签名调用 drain，每 DRAIN_POLL_INTERVAL 秒轮询 /healthz，
-#                                       active_matches == 0 后返回 0；超过 DRAIN_TIMEOUT 秒则 undrain 并失败退出（不中断比赛）。
-#   tools/ci/drain_server.sh undrain    签名调用 undrain（部署失败、旧进程仍在排空时恢复开房）。
-# 环境变量：
-#   DRAIN_SSH_KEY   必填，CI 的 Ed25519 私钥（公钥须在 deploy_signers 中）
-#   DRAIN_BASE_URL       默认 http://localhost:8080
-#   DRAIN_TIMEOUT        默认 1800（秒）：等待对局结束（或旧版服务端房间清空）的上限
-#   DRAIN_POLL_INTERVAL  默认 15（秒）
-#   DRAIN_SEND_ATTEMPTS  默认 6：单次 drain / undrain 请求遇 429 / 5xx / 网络错误时的最多尝试次数
-#                        （退避 5、10、20、30、30 秒，加上每次最多 20 秒请求超时，最坏约 3.5 分钟）
-#   DEPLOY_SIGNERS       默认本目录下 deploy_signers（服务端用同一文件验签；本地只用于预检）
-# 签名消息 = "creature-arena-drain\n<action>\n<ts>\n<nonce>\n"，命名空间 creature-arena-drain。
-# 最坏耗时（默认值）：预检 / 健康检查约 1 分钟 + drain 请求 3.5 分钟 + 等待 30 分钟 + undrain 3.5 分钟 ≈ 38 分钟，
-# 与 deploy.yml 中该步骤的 timeout-minutes（40）一致。
+# Drains the room server before a deployment (docs/progression_2v2_contract.md, section 4).
+#   tools/ci/drain_server.sh          signs a drain request and waits until no match is active;
+#                                     after DRAIN_TIMEOUT it undrains and fails, ending no match
+#   tools/ci/drain_server.sh undrain  opens the server again after a failed deployment.
+# Environment:
+#   DRAIN_SSH_KEY         required, private Ed25519 key whose public key is in deploy_signers
+#   DRAIN_BASE_URL        default http://localhost:8080
+#   DRAIN_TIMEOUT         default 1800 seconds to wait for running matches
+#   DRAIN_POLL_INTERVAL   default 15 seconds
+#   DRAIN_SEND_ATTEMPTS   default 6 attempts per request on 429, 5xx or network errors
+#                         (back-off 5, 10, 20, 30, 30 s)
+#   DEPLOY_SIGNERS        default deploy_signers beside this script, used only for the local check
+# Signed message, in namespace creature-arena-drain: "creature-arena-drain\n<action>\n<ts>\n<nonce>\n"
+# With the defaults it takes at most about 38 minutes, so give the CI step 40.
 set -euo pipefail
 
 action=${1:-drain}
@@ -43,8 +42,8 @@ drained=false
 finished=false
 cleanup() {
   local code=$?
-  # 已排空但没有正常完成（被中断 / 意外错误）：恢复开房，避免服务器一直拒绝新房间。
-  # drain 响应丢失（drained 未置位）时由 deploy.yml 的 undrain 步骤与服务端 drain_max_seconds 兜底。
+  # Drained but not finished, for example interrupted: open the server again. If the drain response
+  # was lost, the workflow's undrain step and the server's drain_max_seconds take over.
   if [[ "$drained" == true && "$finished" != true ]]; then
     echo "drain: aborted after draining; sending undrain" >&2
     send_retry undrain 3 || true
@@ -57,14 +56,15 @@ trap cleanup EXIT
 printf '%s\n' "$DRAIN_SSH_KEY" > "$scratch/key"
 chmod 600 "$scratch/key"
 
-# 预检：私钥对应的公钥必须在 deploy_signers 中（否则服务端只会回 401，原因不透明）
+# The key must be in deploy_signers, or the server would only answer an unexplained 401
 pub=$(ssh-keygen -y -f "$scratch/key" | awk '{print $2}')
 if ! awk '{for (i = 1; i <= NF; i++) print $i}' "$signers" | grep -qxF "$pub"; then
   echo "drain: the DRAIN_SSH_KEY public key is not listed in $signers" >&2
   exit 1
 fi
 
-# 调用一次 /api/admin/drain。返回 0 成功（打印响应 JSON）；2 = 不应重试（400 / 401 等）；1 = 可重试（429 / 5xx / 网络错误）
+# Calls /api/admin/drain once. 0 = success (prints the JSON), 1 = retry (429, 5xx, network), 2 = do
+# not retry
 send_once() {
   local act=$1 ts nonce status
   ts=$(date +%s)
@@ -98,7 +98,7 @@ PY
   esac
 }
 
-# 有上限的退避重试：只重试 429 / 5xx / 网络错误
+# Bounded back-off, only for 429, 5xx and network errors
 send_retry() {
   local act=$1 max=$2 i delay=5 rc
   for ((i = 1; i <= max; i++)); do
@@ -119,7 +119,7 @@ send_retry() {
   return 1
 }
 
-# 恢复开房；失败时明确报告生产仍在排空
+# Opens the server again; a failure states clearly that production is still draining
 undrain_or_warn() {
   if send_retry undrain "$1"; then
     return 0
@@ -129,8 +129,8 @@ undrain_or_warn() {
   return 1
 }
 
-# 读取 /healthz：输出 "<draining> <active_matches>"；
-# 不支持排空的旧版本（无 draining 字段且 protocol_version < 3）输出 "legacy <rooms>"；其他不合规的响应视为失败
+# Prints "<draining> <active_matches>" from /healthz, or "legacy <rooms>" for an old server without
+# draining (protocol_version < 3). Any other answer is a failure.
 health() {
   curl --fail --silent --show-error --max-time 10 "$base/healthz" | python3 -c '
 import json, sys
@@ -169,8 +169,8 @@ if [[ -z "$first" ]]; then
 fi
 
 if [[ "$first" == legacy* ]]; then
-  # 首次升级：线上仍是不支持排空的旧版本（protocol_version < 3、无 draining 字段），无法拒绝新房间；
-  # 只能等它没有任何未关闭房间时再部署（DRAIN_TIMEOUT 内等不到则停止本次部署）。
+  # An old server cannot refuse new rooms, so wait until it has none, or stop this deployment at
+  # DRAIN_TIMEOUT.
   echo "drain: server predates drain support; waiting until it has no open rooms (one-time upgrade path)" >&2
   while true; do
     now=$(date +%s)
@@ -205,7 +205,7 @@ while true; do
     read -r draining active <<< "$state"
     echo "drain: draining=$draining active_matches=$active elapsed=$((now - start))s"
     if [[ "$draining" == false ]]; then
-      # 服务端重启、自动失效或被手动 undrain：重新排空
+      # The server restarted, or its drain expired or was undone: drain again
       echo "drain: server is not draining (restarted / expired?); draining again"
       send_retry drain "$attempts" || echo "drain: re-drain failed; will retry on next poll" >&2
     elif (( active == 0 )); then

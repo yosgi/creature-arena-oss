@@ -1,5 +1,6 @@
-# 进化线配招：family -> [每阶段 (form, [小技能1, 小技能2], 绝招, 伙伴技)]
-# 招式名用 PokéAPI api_id；生成器负责校验合法性（含 pre-evolution 继承）。
+# Moves per family: family -> [(form, [small move 1, small move 2], signature, partner skill) per
+# stage]. Names are PokeAPI api_ids; the generator checks that they are legal, including inherited
+# moves.
 
 BATCH1 = ["magnemite", "growlithe", "ponyta", "sandshrew", "machop", "abra", "clefairy", "gastly",
           "geodude", "shellder", "krabby", "doduo", "oddish", "psyduck"]
@@ -195,13 +196,13 @@ FAMILIES = {
     ],
 }
 
-# 由于合法招式只有近战 / 变化，需要把这些形态的职业调整为近战（写回 roster_001_100.json）。
+# Forms whose legal moves are only melee or status get a melee role in roster_001_100.json.
 ROLE_FIXES = {
     "caterpie": {1: ("melee", 72)},
     "spearow": {1: ("melee", 72), 2: ("melee", 72)},
 }
 
-# 第一批机制样例招式（30 招）：覆盖四个职业、主要属性与交接文档的六个样例机制。
+# First 30 moves: all four classes, the main types and the six sample mechanics.
 BATCH1_MOVES = [
     "agility", "swords-dance", "focus-energy", "thunder-wave", "protect", "recover",
     "electro-ball", "zap-cannon", "flamethrower", "fire-fang", "flame-charge", "hydro-pump",

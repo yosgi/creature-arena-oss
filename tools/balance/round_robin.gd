@@ -1,12 +1,13 @@
 extends SceneTree
-# 1v1 进化线循环赛的一个分片（由 round_robin.py 并行启动）。
-# 默认第 1 阶段开局，进化由真实手牌和战术 AI 决定；RR_START_STAGE=max 仅用于最终形态专项对照。
-# 环境变量：RR_SHARD / RR_SHARDS（分片序号 / 总数）、RR_SEEDS（每个对局每个座位的种子数）、RR_OUT（结果 JSON 路径）。
-# RR_SEED_OFFSET 指定种子区段（默认 0）；RR_RNG_BASE + seed * 101 + flip，与 Python 保存的 seed 一致。
-# RR_ADVENTURE=1 只选择公开冒险路线，加载该模式的实际招式和数值。
-# 旁路 .meta.json 记录配置指纹、开局阶段、宝可梦池及种子参数。
-# RR_FAMS 可限制为涉及指定进化线的对局，适合做局部改动的快速回归。
-# 每对宝可梦按种子 × 交换座位各打一场，双方都开战术 AI；结果按对局逐条写出。
+# One shard of the 1v1 round robin, started by round_robin.py. Every pair plays each seed from both
+# seats with the tactics AI on both sides. Environment:
+#   RR_SHARD, RR_SHARDS   shard number and count
+#   RR_SEEDS              seeds per pair and seat; RR_SEED_OFFSET skips the first ones
+#   RR_RNG_BASE           a match uses base + seed * 101 + flip
+#   RR_START_STAGE=max    start at the final form instead of stage 1
+#   RR_ADVENTURE=1        only public adventure families, with adventure moves and numbers
+#   RR_FAMS               only pairs with one of these families
+#   RR_OUT                result path; .meta.json beside it records config fingerprint and settings
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 const ContentIndex := preload("res://scripts/progress/content_index.gd")
@@ -53,7 +54,7 @@ func _initialize() -> void:
 	quit()
 
 
-# 返回胜负及双方实际达到的最高进化阶段，用于发现“开局第 1 阶段，但从未进化”的假测试。
+# Returns the result and the highest stage each side reached, to reveal matches that never evolved.
 func _play(cfg, a: String, b: String, rng_seed: int, opening_stage: String) -> Dictionary:
 	var a_stage := int(cfg.data["creatures"][a]["evolution"]["max_stage"]) if opening_stage == "max" else 1
 	var b_stage := int(cfg.data["creatures"][b]["evolution"]["max_stage"]) if opening_stage == "max" else 1
@@ -67,7 +68,7 @@ func _play(cfg, a: String, b: String, rng_seed: int, opening_stage: String) -> D
 	var b_peak := b_stage
 	var a_evolutions := 0
 	var b_evolutions := 0
-	# 正式对局的时限来自配置（目前 480 秒）；留一秒兜底，避免脚本错误造成无限循环。
+	# The config sets the time limit; one more second avoids an endless loop after a script error.
 	var time_cap: float = cfg.get_float("sim", "match_time_limit", 480.0) + 1.0
 	while not sim.is_over and sim.elapsed < time_cap:
 		sim.step()

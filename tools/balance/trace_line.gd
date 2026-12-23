@@ -1,7 +1,7 @@
 extends SceneTree
-# 单条进化线对一组对手的 1v1 拆解：默认第 1 阶段开局，进化由真实手牌与战术 AI 决定。
-# 环境变量：TL_FAMS=逗号分隔的进化线、TL_OPPS=逗号分隔的对手、TL_SEEDS=每座位种子数、TL_START_STAGE=max 用于最终形态专项对照。
-# 用法：TL_FAMS=drowzee,tentacool godot --headless --path . -s res://tools/balance/trace_line.gd
+# Breaks down one family's 1v1 matches against a group of opponents, starting from stage 1.
+#   TL_FAMS=drowzee,tentacool godot --headless --path . -s res://tools/balance/trace_line.gd
+# Environment: TL_FAMS, TL_OPPS, TL_SEEDS (per seat), TL_START_STAGE=max for final forms.
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
 

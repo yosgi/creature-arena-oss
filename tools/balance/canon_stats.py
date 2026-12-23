@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""原作种族值 → 本作四维的换算与对比报告（只读，不改数据）。
+"""Compares canon base stats with this game's four stats, and can write them back.
 
-用法：
+Usage:
   bash tools/moves/fetch.sh pokemon .asset-cache/pokeapi/pokemon $(cat tools/moves/forms.txt)
   python3 -I tools/balance/canon_stats.py .asset-cache/pokeapi/pokemon . [--out report.md] [--json out.json]
          [--attack physical|max|avg] [--defense physical|max|avg] [--apply]
 
-换算：本作不区分物理 / 特殊，攻击取 max(攻击, 特攻)，防御取 max(防御, 特防)（可用参数改）。
-每一维做线性映射 game = a + b × canon。缺省用固定系数 FROZEN_MAPS（按改动前的数值量级对齐）；
---refit 则按"阶段 1 形态的当前数值"的均值与标准差重新对齐。
-进化形态用同一映射直接换算，再除以阶段 1 得到隐含的阶段倍率，与当前 evolution.stages 对比。
-当前数值 = 基础值 × 阶段倍率（不含 identity stat_mult 与养成加成）。
+This game has one attack and one defence, by default the higher of the physical and special value.
+Each stat is mapped as game = a + b * canon, with the fixed FROZEN_MAPS or, with --refit, by aligning
+mean and deviation with the current stage 1 forms. An evolved form uses the same map; dividing by
+stage 1 gives the multipliers to compare with evolution.stages. Current values exclude the identity
+stat_mult and progress bonuses. The report (in Chinese) shows the values before --apply.
 
---apply：把换算后的四维写回 roster_001_151.json 与 battle_config.json（基础值 + 各阶段 hp_mult / attack_mult /
-defense_mult / speed_mult，倍率保留两位小数）；加 --roster-only 则不动 battle_config.json 的手调首批。报告仍按写回前的数值生成。
+--apply writes base values and stage multipliers to roster_001_151.json and battle_config.json;
+--roster-only leaves the hand-tuned creatures of battle_config.json alone.
 """
 import argparse
 import json
@@ -23,8 +23,8 @@ import sys
 
 STATS = ("max_hp", "attack", "defense", "speed")
 MULT_KEY = {"max_hp": "hp_mult", "attack": "attack_mult", "defense": "defense_mult", "speed": "speed_mult"}
-# 固定映射：按改动前（commit a837e52）阶段 1 数值对齐得到，攻击 / 防御为取最大值口径。
-# --apply 用它保证重跑结果不变；--refit 改为按当前数据重新对齐。
+# Aligned with the original hand-made stage 1 values. A fixed map makes --apply repeatable, because
+# aligning with its own output (--refit) would drift.
 FROZEN_MAPS = {
 	"max_hp": {"a": 138.08, "b": 0.9016},
 	"attack": {"a": 6.88, "b": 0.0797},
@@ -71,7 +71,7 @@ def load(cache_dir, root):
 	with open(os.path.join(root, "data/battle_config.json")) as f:
 		cfg = json.load(f)
 	creatures = dict(roster.get("creatures", {}))
-	creatures.update(cfg.get("creatures", {}))  # battle_config 优先，与 merge_sources 一致
+	creatures.update(cfg.get("creatures", {}))  # battle_config wins, as in merge_sources
 	families = {}
 	for form in roster["forms"]:
 		families.setdefault(form["family_id"], []).append(form)
@@ -124,7 +124,7 @@ def propose(rows, maps, attack_mode, defense_mode):
 
 
 def apply(rows, root, files):
-	"""写回四维：阶段 1 换算值取整为基础值，进化阶段倍率 = 换算值 / 阶段 1 换算值。"""
+	"""Writes rounded stage 1 values as base stats and later stages as multipliers of stage 1."""
 	by_family = {}
 	for r in rows:
 		by_family.setdefault(r["family"], {})[r["stage"]] = r
@@ -216,16 +216,16 @@ def report(rows, maps, args):
 
 def main():
 	p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	p.add_argument("cache_dir", help="PokéAPI /pokemon 响应缓存目录")
-	p.add_argument("root", help="项目根目录")
+	p.add_argument("cache_dir", help="cache of PokeAPI /pokemon responses")
+	p.add_argument("root", help="project root")
 	p.add_argument("--attack", choices=("physical", "max", "avg"), default="max")
 	p.add_argument("--defense", choices=("physical", "max", "avg"), default="max")
 	p.add_argument("--top", type=int, default=20)
-	p.add_argument("--out", help="Markdown 报告路径（缺省输出到 stdout）")
-	p.add_argument("--json", help="另存逐形态换算结果 JSON")
-	p.add_argument("--apply", action="store_true", help="把换算后的四维写回数据文件")
-	p.add_argument("--refit", action="store_true", help="按当前数据重新对齐映射系数（缺省用 FROZEN_MAPS）")
-	p.add_argument("--roster-only", action="store_true", help="--apply 只写 roster，保留 battle_config.json 里手调的首批宝可梦")
+	p.add_argument("--out", help="Markdown report (default: stdout)")
+	p.add_argument("--json", help="also save the values per form as JSON")
+	p.add_argument("--apply", action="store_true", help="write the mapped stats to the data files")
+	p.add_argument("--refit", action="store_true", help="align the map with the current data instead of FROZEN_MAPS")
+	p.add_argument("--roster-only", action="store_true", help="--apply leaves battle_config.json alone")
 	args = p.parse_args()
 	canon, creatures, families = load(args.cache_dir, args.root)
 	rows = current_rows(canon, creatures, families)
