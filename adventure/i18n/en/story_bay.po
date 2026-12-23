@@ -232,6 +232,10 @@ msgid "剪断绳子"
 msgstr "Cut the ropes"
 
 #: server/stories/bay_data.py
+msgid "剪断"
+msgstr "Cut"
+
+#: server/stories/bay_data.py
 msgid "剪断了西滩的绳子，三只小鲤鱼王跳回了水里。"
 msgstr "We cut the ropes on West Beach, and three little Magikarp leapt back into the water."
 
@@ -240,12 +244,28 @@ msgid "撬开笼子"
 msgstr "Open the cage"
 
 #: server/stories/bay_data.py
+msgid "撬开"
+msgstr "Pry open"
+
+#: server/stories/bay_data.py
+msgid "笼子"
+msgstr "cage"
+
+#: server/stories/bay_data.py
 msgid "撬开了断桅下的铁笼，两只小鲤鱼王游了出来。"
 msgstr "We forced open the iron cage under the broken mast, and two little Magikarp swam out."
 
 #: server/stories/bay_data.py
 msgid "搬开石头"
 msgstr "Move the stones"
+
+#: server/stories/bay_data.py
+msgid "搬开"
+msgstr "Move"
+
+#: server/stories/bay_data.py
+msgid "石头"
+msgstr "stones"
 
 #: server/stories/bay_data.py
 msgid "搬开了桶口的石头。最小的那只游到一半，又回头看了看。"

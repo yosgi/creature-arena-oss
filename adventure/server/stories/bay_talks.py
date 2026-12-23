@@ -52,7 +52,7 @@ class BayTalks:
             self.stats[i]['rescues'] += 1
             self.bay_note(self.flags[DOUSED])
             return self.announce(say('{mon}把路口的小火浇灭了。', mon=FORMS[self.players[i]['lead']]))
-        _, text, n = FREE[key]
+        _, _, _, text, n = FREE[key]
         self.flags[key] = text
         self.bay_freed[key] = self.now
         if key in self.bay_leave and self.bay_leave[key] is None:

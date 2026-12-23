@@ -92,6 +92,14 @@ window.onkeydown = (e) => {
   // The reward card comes before the dialogue, which the styles hide while the card shows (same
   // order as controllers).
   if (field.storyActive() && ['e',' ','enter','escape'].includes(k) && field.rewardOpen()) {
+    const card = $('catchReward')
+    if (card.open && k !== 'escape') {
+      // Choices on the card: the key presses the focused one.
+      e.preventDefault()
+      const to = card.contains(document.activeElement) && document.activeElement.closest('button')
+      if (!e.repeat) (to || card.querySelector('button')).click()
+      return
+    }
     e.preventDefault()
     if (!e.repeat) field.dismissReward(false)
     return

@@ -2,6 +2,7 @@
 import unittest
 
 from field.roads import inward
+from field.together import AWAY
 from field.wild import Field
 from reading import hold
 from stories.lake import NET
@@ -208,6 +209,33 @@ class Talks(unittest.TestCase):
         self.open()
         self.assertTrue(f.panel[0])
         self.assertIsNone(f.panel[1])
+
+    def test_a_late_dismiss_does_not_close_the_next_page(self):
+        f = self.f
+        self.open()
+        old = f.panel[0][1]
+        f.ticket += 1
+        f.panel[0] = (f.panel[0][0], f.ticket)
+        f.act(0, 'dismiss', old)
+        self.assertTrue(f.panel[0])
+        f.act(0, 'dismiss', f.panel[0][1])
+        self.assertFalse(f.panel[0])
+
+    def test_a_friend_who_left_the_controller_does_not_block_a_decision(self):
+        f = self.f
+        self.open()
+        ticket, cmd = f.point_of(0)['ticket'], f.joint(0)[0]
+        def held(seconds):
+            f.act(0, 'pledge', [ticket, None])
+            for _ in range(int(seconds/.2)):
+                f.act(0, 'pledge', [ticket, cmd])
+                run(f, .2)
+        f.pressed_at[1] = f.now
+        held(3)
+        self.assertNotIn(CHOICE, f.flags)
+        f.pressed_at[1] = f.now-AWAY
+        held(3)
+        self.assertIn(CHOICE, f.flags)
 
     def test_a_forged_answer_does_nothing(self):
         f = self.f

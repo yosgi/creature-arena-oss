@@ -21,7 +21,7 @@ asks fog_keeper_gone).
 from math import dist
 
 from field.dialogue import ALONE, JOINT
-from i18n import say
+from i18n import Line, say
 from stories.episode import Episode
 from world.places import SPOTS
 from world.regions import Z, center
@@ -273,7 +273,7 @@ class FogStory:
         name = self.players[lead].get('name') or '同伴'
         who = self.players[me].get('name') or '同伴'
         return self.tide_lines([(seat.get(s, s),
-                                 say(line, lead=name, who=who)) for s, line in rows])
+                                 line if type(line) is Line else say(line, lead=name, who=who)) for s, line in rows])
 
     def fog_record(self, text):
         for i in self.fog_seats():

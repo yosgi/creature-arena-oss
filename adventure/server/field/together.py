@@ -85,6 +85,7 @@ class Together:
         return bool(not self.solo and not self.offline[i] and not self.offline[j]
                     and not self.fights[i] and not self.results[i]
                     and (self.fights[j] or self.results[j]
+                         and self.now-self.pressed_at[j] < AWAY
                          and self.players[i]['region'] == self.players[j]['region']))
 
     def waits(self, i, action, value):

@@ -223,6 +223,10 @@ msgid "同伴邀请你：{name}。按 Y 接受。"
 msgstr "Your friend invites you: {name}. Press Y to accept."
 
 #: server/field/challenges.py
+msgid "现在还去不了，等这边忙完再接受吧。"
+msgstr "You can't go just yet. Accept once things settle here."
+
+#: server/field/challenges.py
 msgid "邀请已取消。"
 msgstr "The invitation was cancelled."
 

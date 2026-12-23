@@ -92,7 +92,9 @@ class Challenges:
         cmds = [cmd for cmd, _ in point['buttons']]
         host = i if self.listen[i] is None else self.listen[i]
         if ('fight' not in cmds or 'coop' not in cmds or not self.panel[host]
-            or not self.side_by_side(host, self.panel[host][0])):
+            or not self.side_by_side(host, self.panel[host][0])
+            or SPOTS.get(self.panel[host][0], {}).get('code')
+            and not self.solo and not self.ch4_code_ok(1-host)):
             return point
         return dict(point, buttons=[row for row in point['buttons'] if row[0] != 'fight'])
 
@@ -169,13 +171,13 @@ class Challenges:
             return
         if value[1] and v['host'] == i:
             return
+        if value[1] and (any(self.fights) or any(self.results) or v['id'] in self.busy_sites):
+            return self.notice(i, '现在还去不了，等这边忙完再接受吧。')
         self.invite = None
         if not value[1]:
             if plain_duel(v):
                 self.duel_cool = self.now+DUEL_COOLDOWN
             return self.announce('邀请已取消。')
-        if any(self.fights) or any(self.results) or v['id'] in self.busy_sites:
-            return
         if self.gym_staff_remaining(v['host'], v['id']):
             return self.notice(v['host'], self.gym_staff_notice(v['host'], v['id']))
         # Check again on acceptance: the host's held day may be over, or the friend may not have

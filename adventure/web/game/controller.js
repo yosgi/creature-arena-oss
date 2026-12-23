@@ -307,6 +307,13 @@ export function padInput(p) {
     return
   }
   padArenaHint = ''
+  if (pause.hidden && field.rewardOpen() && field.storyActive()) {
+    // The card covers the dialogue, so no button may reach what nobody can see. A closed the plain
+    // card above; one with choices is a menu.
+    if (padWalking) { padWalking = false; setStick(null) }
+    if ($('catchReward').open) padMenu($('catchReward'), p)
+    return
+  }
   if (pause.hidden && field.choosing()) {
     // Rows to hold (choices.js), in the story box and in the card.
     if (padWalking) { padWalking = false; setStick(null) }

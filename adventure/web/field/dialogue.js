@@ -248,7 +248,7 @@ function chooseStory(point, command) {
   answered=point.ticket
   answeredUntil=performance.now()+1200
   closeStory()
-  send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?undefined:[point.ticket,command])
+  send(command==='dismiss'?'dismiss':'resolve',command==='dismiss'?point.ticket:[point.ticket,command])
 }
 // The dialogue being read here, or null if there is none or something covers it.
 export function talkInfo() {

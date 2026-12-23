@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 from i18n import po
-from i18n.lines import BREAK, CJK, FIELD, PLURALS, SAID, Line, Name, fill, parts_of, say, speech
+from i18n.lines import BREAK, CJK, FIELD, PLURALS, SAID, Line, Name, fill, listing, parts_of, say, speech
 
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT/'i18n'
@@ -296,6 +296,17 @@ def templates():
     return [row[1:] for row in sorted(out, key=lambda row: -row[0])]
 
 
+COUNTED = re.compile(r'(.+) ×(\d+)')
+
+
+def enumerated(text):
+    """A value such as '金币 ×10、驱兽香囊 ×1' as its parts, so that each is translated by itself."""
+    rows = [COUNTED.fullmatch(part) for part in text.split('、')]
+    if not all(rows):
+        return text
+    return listing(say('{item} ×{qty}', item=m[1], qty=m[2]) for m in rows)
+
+
 def recognise(text, names=()):
     """The line a finished sentence was made from, or None. Values that are one of `names` are
     names of players.
@@ -306,7 +317,7 @@ def recognise(text, names=()):
         if literal in text:
             match = pattern.fullmatch(text)
             if match:
-                values = {k: Name(v) if v in names else v for k, v in match.groupdict().items()}
+                values = {k: Name(v) if v in names else enumerated(v) for k, v in match.groupdict().items()}
                 return Line(text, ((template, values, context),))
     return None
 

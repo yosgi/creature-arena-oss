@@ -5,7 +5,7 @@ stops and listens. The listener sees the speaker's own panel, follows it from pa
 answer too: an answer counts for the speaker, who started the talk.
 """
 from field.settle import REST, SETTLE
-from field.together import HELP
+from field.together import AWAY, HELP
 from i18n import say
 
 WORD = 'word'  # panel of a short scene without a place of its own (tell)
@@ -192,6 +192,8 @@ class Dialogue:
             return True
         if action not in ('resolve', 'dismiss') or not self.panel[i]:
             return False
+        if action == 'dismiss' and type(value) is int and value != self.panel[i][1]:
+            return True  # meant for the page before, which is gone
         if self.panel[i][0] == SETTLE:
             if action == 'dismiss':
                 self.drop_settle()
@@ -292,6 +294,11 @@ class Dialogue:
             if p and self.chief(self.panel[i][0]) == i and self.now-p[2] >= HOLD:
                 return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
         a, b = self.pledges
+        for i, p in enumerate(self.pledges):
+            # A friend who has put the controller down does not hold up the decision for ever.
+            if (p and not self.pledges[1-i] and self.now-p[2] >= HOLD
+                and self.now-self.pressed_at[1-i] >= AWAY and self.chief(self.panel[i][0]) != 1-i):
+                return self.agree(i if self.listen[i] is None else self.listen[i], p[1])
         if (not a or not b or self.panel[0][0] != self.panel[1][0]
             or self.now-max(a[2], b[2]) < HOLD):
             return

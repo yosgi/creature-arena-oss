@@ -358,6 +358,10 @@ msgstr "Invite"
 msgid "黑衣人"
 msgstr "Stranger in black"
 
+#: server/stories/bay_data.py server/stories/north_data.py
+msgid "绳子"
+msgstr "rope"
+
 #: server/stories/bay_data.py server/world/zones.py
 msgid "村口的木屋"
 msgstr "The cabin at the village entrance"

@@ -236,10 +236,6 @@ msgid "铲子只剩个柄。岩石堆里，有什么打了个嗝。"
 msgstr "Only the handle is left of the shovel. Somewhere in the rocks, something burps."
 
 #: server/stories/north_data.py
-msgid "绳子"
-msgstr "rope"
-
-#: server/stories/north_data.py
 msgid "铁钉"
 msgstr "nails"
 

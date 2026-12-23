@@ -214,8 +214,8 @@ class BayStory(BayScenes, BayTalks):
         elif k in SITES:
             point['label'] = PLACE[k]
             if k+WON in self.flags:
-                point.update(kind='story', name=FREE[k][0], verb=FREE[k][0][:2],
-                             label=FREE[k][0][2:])
+                point.update(kind='story', name=FREE[k][0], verb=FREE[k][1],
+                             label=FREE[k][2])
                 for f in ('bench', 'bench_level', 'prize'):
                     point.pop(f, None)
         elif k == GYARADOS and self.bay_calm():
