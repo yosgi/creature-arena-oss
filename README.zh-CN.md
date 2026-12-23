@@ -80,6 +80,7 @@ godot --headless --path . -s res://server/server_main.gd -- --web-root=build/web
 | `tools/` | 数值、内容、打包和 CI 工具 |
 | `assets/`、`asset_library/` | 游戏素材和 CC0 原始素材包 |
 | `docs/` | 参考文档 |
+| `site/` | [网站](site/README.md)：更新记录、图鉴和角色，从游戏直接生成 |
 
 ### 测试
 

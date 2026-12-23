@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('story.title') }}{% endblock %}
+{% block description %}{{ ui('story.lead') }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('story.title') }}</h1>
+  <p class="lead">{{ ui('story.lead') }}</p>
+  <div class="episodes">
+    {% for episode in world.episodes %}{{ parts.episode_card(episode) }}{% endfor %}
+    <a class="episode empty" href="{{ link('join/') }}">
+      <span class="blank" aria-hidden="true">?</span>
+      <span class="where">{{ ui('story.episode', n=world.episodes|length + 1) }}</span>
+      <strong>{{ ui('story.next') }}</strong>
+      <span class="hint">{{ ui('story.next.text') }}</span>
+    </a>
+  </div>
+</div>
+{% endblock %}

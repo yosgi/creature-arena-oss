@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('moves.title') }}{% endblock %}
+{% block description %}{{ ui('moves.lead', count=dex.moves|length) }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('moves.title') }}</h1>
+  <p class="lead">{{ ui('moves.lead', count=dex.moves|length) }}</p>
+  <p><a href="{{ link('travel/') }}">{{ ui('moves.travel') }}</a></p>
+  <form class="filters" data-filter="#list" data-shown="{{ ui('moves.shown') }}">
+    <label>{{ ui('moves.search') }}<input type="search" name="text" autocomplete="off"></label>
+    <label>{{ ui('dex.type') }}<select name="type"><option value="">{{ ui('dex.any') }}</option>
+      {% for id in dex.types %}<option value="{{ id }}">{{ game('type.' ~ id) }}</option>{% endfor %}</select></label>
+    <label>{{ ui('moves.kind') }}<select name="kind"><option value="">{{ ui('dex.any') }}</option>
+      {% for id in ['melee', 'projectile', 'volley', 'dash', 'signature', 'status', 'heal', 'field', 'protect', 'guard'] %}<option value="{{ id }}">{{ game('pokedex.move.kind.' ~ id) }}</option>{% endfor %}</select></label>
+    <label>{{ ui('moves.slot') }}<select name="slot"><option value="">{{ ui('dex.any') }}</option>
+      {% for id in ['move', 'adventure', 'signature', 'partner'] %}<option value="{{ id }}">{{ ui('creature.slot.' ~ id) }}</option>{% endfor %}</select></label>
+    <button class="button plain small" type="reset">{{ ui('dex.reset') }}</button>
+    <output></output>
+  </form>
+  <div class="move-list" id="list">
+    {% for move in dex.moves|sort(attribute='first.type') %}
+    <a class="move-row type-{{ move.first.type }}" href="{{ link('moves/' ~ move.slug ~ '/') }}" data-text="{% for t in all_texts %}{{ move.name(t)|lower }} {% endfor %}" data-type="{{ move.types|join(' ') }}" data-kind="{{ move.kinds|join(' ') }}" data-slot="{{ move.slots|join(' ') }}">
+      <strong>{{ move.name(texts) }}</strong>
+      <span class="hint">{{ game('type.' ~ move.first.type) }} · {{ move.first.kind_name(texts) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="none" hidden>{{ ui('moves.none') }}</p>
+</div>
+{% endblock %}

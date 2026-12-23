@@ -1,0 +1,55 @@
+{% macro type(id) %}<span class="type type-{{ id }}">{{ game('type.' + id) }}</span>{% endmacro %}
+
+{% macro types(ids) %}<span class="types">{% for id in ids %}{{ type(id) }}{% endfor %}</span>{% endmacro %}
+
+{% macro creature_card(creature) %}
+<a class="mon-card type-{{ creature.types[0] }}" href="{{ link('dex/' ~ creature.id ~ '/') }}">
+  <span class="ground">{{ sprite(creature.id, 72, 2) }}</span>
+  <span class="mon-name">{{ creature.name(texts) }}</span>
+</a>
+{% endmacro %}
+
+{# People are drawn in the browser by the drawing code of the game, see static/people.js. #}
+{% macro portrait(person) %}
+{% if person.form %}<span class="portrait">{{ sprite(person.form, 72, 2) }}</span>
+{% else %}<canvas class="portrait" width="48" height="48" data-look="{{ person.look|tojson|forceescape }}" aria-hidden="true"></canvas>
+{% endif %}
+{% endmacro %}
+
+{% macro person_card(person, spoilers=true) %}
+<article class="person" id="{{ person.id }}">
+  {{ portrait(person) }}
+  <div>
+    <h3>{{ person.name }}</h3>
+    <p class="says">{{ person.line }}</p>
+    {% if person.form %}<p><a href="{{ link('dex/' ~ person.form ~ '/') }}">{{ ui('people.dex') }}</a></p>{% endif %}
+    {% if spoilers %}
+    <details>
+      <summary>{{ ui('people.moments') }}</summary>
+      <ul>{% for moment in person.moments %}<li>{{ moment }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </div>
+</article>
+{% endmacro %}
+
+{% macro episode_card(episode) %}
+<a class="episode" href="{{ link('story/' ~ episode.id ~ '/') }}">
+  <img class="pixel frame" src="{{ file('static/places/' ~ episode.id ~ '.webp') }}" width="844" height="474" loading="lazy" alt="">
+  <span class="where">{{ ui('story.episode', n=episode.number) }} · {{ episode.place }}</span>
+  <strong>{{ episode.title }}</strong>
+  <span class="hint">{{ episode.hint }}</span>
+</a>
+{% endmacro %}
+
+{% macro post_row(post) %}
+<li><a class="post-row" href="{{ link('updates/' ~ post.slug ~ '/') }}">
+  <time datetime="{{ post.day }}">{{ post.day }}</time>
+  <span><strong>{{ post.title }}</strong><span class="hint">{{ post.summary }}</span></span>
+</a></li>
+{% endmacro %}
+
+{# A link into the repository; just the words while the repository is not public. #}
+{% macro source(target, label, class='') %}
+{% if repo() %}<a{% if class %} class="{{ class }}"{% endif %} href="{{ repo(target) }}">{{ label }}</a>{% else %}<span class="quiet">{{ label }}</span>{% endif %}
+{% endmacro %}

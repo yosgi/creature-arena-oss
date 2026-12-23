@@ -1,0 +1,9 @@
+{# A standing creature, animated in CSS. Without the art package its number stands in for it. #}
+{% macro sprite(creature, art, source, box, most, name) -%}
+{% if art %}
+{% set scale = art.scale(box, most) %}
+<span class="mon" style="--w:{{ (art.width * scale)|round(2) }}px;--h:{{ (art.height * scale)|round(2) }}px;--n:{{ art.frames }};--t:{{ art.seconds }}s"><img loading="lazy" src="{{ source }}" width="{{ (art.width * art.frames * scale)|round|int }}" height="{{ (art.height * scale)|round|int }}" alt="{{ name }}"></span>
+{%- else %}
+<span class="mon missing type-{{ creature.types[0] }}" aria-hidden="true">{{ creature.number }}</span>
+{%- endif %}
+{%- endmacro %}

@@ -81,4 +81,5 @@ The scripts in `tests/demos/` open scenes with fixed content, for example the ar
 | --- | --- |
 | Web client | `tools/cloudflare/build.sh`, see [Server operation](server_runbook.md#publishing-the-web-client) |
 | Battle view of the story | `adventure/build_battle.sh` |
+| Website | `python3 site/build.py`, see [its notes](../site/README.md) |
 | macOS app with both parts | `tools/macos/build.sh`, see [its notes](../tools/macos/README.md) |

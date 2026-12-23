@@ -40,8 +40,34 @@ export const PEOPLE = [
   someone('neat', 'glasses', '#eec3a0', '#2c2d3a', '#c8434a', ['#20212c', '#31323f', '#4b4c5e'], ['#1b1c26', '#2a2b38'], { accent: '#c8434a' }),
   someone('neat', 'conductor', '#f0c6a6', '#4a3440', '#765f89', ['#201f2c', '#34324a', '#524f70'], ['#1a1a26', '#2a2938'], { accent: '#a58ac0' }),
 ]
+// ---- Outfits ----
+// Keys match shop.OUTFITS on the server. Hats are drawn by drawHat in gear_art.js.
+export const OUTFIT_LOOKS = {
+  trainer: { hat: 'visor', top0: 'a42c3a', top1: 'd8434a', top2: 'f2564c', bottom0: '2c3b62', bottom1: '3c5288', accent0: 'e9e3d4', accent1: 'ffffff' },
+  fisher: { hat: 'bucket', top0: 'c2841a', top1: 'e6b229', top2: 'ffd84a', bottom0: '28465a', bottom1: '386076', accent0: 'fff09a', accent1: 'fff8cf' },
+  baker: { hat: 'toque', top0: 'bdb6aa', top1: 'e6e1d6', top2: 'fbf8f0', bottom0: '664636', bottom1: '7d5d48', accent0: 'e0a249', accent1: 'f4c67c' },
+  wizard: { hat: 'wizard', top0: '35225a', top1: '52358a', top2: '7550b4', bottom0: '2a1c45', bottom1: '3a2862', accent0: 'f5c94a', accent1: 'fff0a6' },
+  explorer: { hat: 'pith', top0: '857042', top1: 'ad9459', top2: 'cbb27a', bottom0: '5a472c', bottom1: '725e3b', accent0: '5c874a', accent1: '7fac5f' },
+  knight: { hat: null, top0: '6f7c93', top1: 'a9b6c8', top2: 'eef4fb', bottom0: '474e62', bottom1: '67708a', accent0: 'c43f3a', accent1: 'e8665a', armor: { trim: '#f2b63f', plume: '#e2423f' } },
+  festival: { hat: 'flower', top0: '212d66', top1: '314597', top2: '4b66c2', bottom0: '212d66', bottom1: '314597', accent0: 'ee7aa0', accent1: 'ffc2d6' },
+}
+Object.assign(OUTFIT_LOOKS, {
+  rose_dress: {hat:'flower', top0:'923e65',top1:'dc6793',top2:'f5a7c2',bottom0:'923e65',bottom1:'dc6793',accent0:'fff1dc',accent1:'fff7eb',skirt:['#923e65','#e77fa5','#fff1dc']},
+  blue_dress: {hat:'bow',top0:'364985',top1:'5884c8',top2:'a4d3ef',bottom0:'364985',bottom1:'5884c8',accent0:'cce6ff',accent1:'f5fbff',skirt:['#263d72','#70a1e0','#d9f1ff']},
+  green_dress: {hat:'flower',top0:'36634c',top1:'6a9e65',top2:'bada8a',bottom0:'36634c',bottom1:'6a9e65',accent0:'e5ed9d',accent1:'f5f2b2',skirt:['#396449','#83ae6b','#dced9c']},
+  purple_dress: {hat:'bow',top0:'55336b',top1:'8b61ac',top2:'c6a2de',bottom0:'55336b',bottom1:'8b61ac',accent0:'f0b7e2',accent1:'fff0f5',skirt:['#4e315e','#9e71bc','#efd1ed']},
+  gold_armor: {hat:null,top0:'a8641f',top1:'e6a637',top2:'ffe39a',bottom0:'6e3b22',bottom1:'955630',accent0:'9f4147',accent1:'ed7867',armor:{trim:'#b8323f',plume:'#7a5bd0'}},
+})
+// Worn by the people of Maple Bridge and never sold: lab coats, suits, uniforms, aprons.
+Object.assign(OUTFIT_LOOKS, {
+  labcoat: {hat:'glasses',top0:'b7c9cd',top1:'e6f1f1',top2:'ffffff',bottom0:'4a6a72',bottom1:'5f838b',accent0:'57b79c',accent1:'8fe0c8'},
+  suit: {hat:'none',top0:'2f5a62',top1:'3f7680',top2:'5a98a0',bottom0:'2a3f48',bottom1:'38525c',accent0:'e8f4f2',accent1:'ffffff'},
+  conductor: {hat:'conductor',top0:'23344f',top1:'31507a',top2:'4a74a6',bottom0:'23344f',bottom1:'2c4266',accent0:'ffca59',accent1:'ffe89d'},
+  granny: {hat:'bun',top0:'7a4a6a',top1:'a8688e',top2:'c98aac',bottom0:'5a3a52',bottom1:'74506a',accent0:'fff6e4',accent1:'ffffff'},
+  grandpa: {hat:'beret',top0:'6a4a32',top1:'8f6a48',top2:'b08a62',bottom0:'4a4038',bottom1:'62564a',accent0:'d9b06a',accent1:'f0d9a8'},
+})
 const hex = c => '#' + c
-/* Person look wearing an outfit (OUTFIT_LOOKS in art.js); bare takes the hat off for other
+/* Person look wearing an outfit (an entry of OUTFIT_LOOKS); bare takes the hat off for other
    headgear. */
 export function lookOf(look, outfit = null, bare = false) {
   const who = PEOPLE[look]

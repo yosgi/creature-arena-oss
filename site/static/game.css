@@ -1,0 +1,7 @@
+/* Shows the auto-battler, which has a fixed picture of 9:16, as large as the window allows. */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #102225 !important; }
+#canvas {
+  position: absolute !important; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(100vw, 100dvh * 9 / 16) !important;
+  height: min(100dvh, 100vw * 16 / 9) !important;
+}

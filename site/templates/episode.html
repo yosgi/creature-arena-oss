@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% block title %}{{ episode.title }}{% endblock %}
+{% block description %}{{ episode.hint }}{% endblock %}
+{% block head %}<script type="module" src="{{ file('static/people.js') }}"></script>{% endblock %}
+{% block content %}
+<section class="hero low">
+  <img class="pixel" src="{{ file('static/places/' ~ episode.id ~ '.webp') }}" width="844" height="474" alt="">
+  <div class="hero-text">
+    <p class="where">{{ ui('story.episode', n=episode.number) }} · {{ episode.place }}</p>
+    <h1>{{ episode.title }}</h1>
+    <p>{{ episode.hint }}</p>
+  </div>
+</section>
+<div class="wrap">
+  <p class="hint">{{ ui('story.spoilers') }}</p>
+  {% if episode.people %}
+  <section>
+    <h2>{{ ui('story.people') }}</h2>
+    <div class="people">{% for person in episode.people %}{{ parts.person_card(person, spoilers=false) }}{% endfor %}</div>
+  </section>
+  {% endif %}
+  {% if episode.wild %}
+  <section>
+    <h2>{{ ui('story.wild') }}</h2>
+    <div class="mon-row">{% for form in episode.wild %}{{ parts.creature_card(dex.by_id[form]) }}{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+{% include 'comments.html' %}
+{% endblock %}

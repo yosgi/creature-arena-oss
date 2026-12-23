@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creature Arena</title>
+<link rel="stylesheet" href="static/site.css">
+<script>
+  // The language chosen last time, or the one of the browser.
+  let saved = null
+  try { saved = localStorage.getItem('language') } catch {}
+  location.replace((saved || (navigator.language.startsWith('zh') ? 'zh' : 'en')) + '/')
+</script>
+</head>
+<body class="choose">
+<p><a class="button" href="zh/" lang="zh-CN">中文</a> <a class="button" href="en/">English</a></p>
+</body>
+</html>

@@ -139,7 +139,8 @@ class Checker:
         except UnicodeDecodeError:
             return
         for m in MENTION.finditer(text):
-            if not self.exists(m[1], posixpath.dirname(path)):
+            # The website links to pages on GitHub: blob/<branch>/<path>.
+            if not self.exists(m[1].removeprefix('blob/main/'), posixpath.dirname(path)):
                 line = text.count('\n', 0, m.start()) + 1
                 self.problems.append(f'{path}:{line}: no such document: {m[1]}')
 

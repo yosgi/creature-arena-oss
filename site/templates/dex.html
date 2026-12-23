@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('dex.title') }}{% endblock %}
+{% set lead = ui('dex.lead', count=dex.creatures|length, original=dex.creatures|selectattr('original')|list|length) %}
+{% block description %}{{ ui('dex.lead', count=dex.creatures|length, original=dex.creatures|selectattr('original')|list|length) }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('dex.title') }}</h1>
+  <p class="lead">{{ lead }}</p>
+  <form class="filters" data-filter="#list" data-shown="{{ ui('dex.shown') }}">
+    <label>{{ ui('dex.search') }}<input type="search" name="text" autocomplete="off"></label>
+    <label>{{ ui('dex.type') }}<select name="type"><option value="">{{ ui('dex.any') }}</option>
+      {% for id in dex.types %}<option value="{{ id }}">{{ game('type.' ~ id) }}</option>{% endfor %}</select></label>
+    <label>{{ ui('dex.role') }}<select name="role"><option value="">{{ ui('dex.any') }}</option>
+      {% for id in ['attacker', 'speedster', 'all_rounder', 'defender', 'supporter'] %}<option value="{{ id }}">{{ game('role.' ~ id) }}</option>{% endfor %}</select></label>
+    <label>{{ ui('dex.origin') }}<select name="from"><option value="">{{ ui('dex.any') }}</option>
+      {% for id, _, _ in generations %}<option value="{{ id }}">{{ ui('gen.' ~ id) }}</option>{% endfor %}</select></label>
+    <button class="button plain small" type="reset">{{ ui('dex.reset') }}</button>
+    <output></output>
+  </form>
+  <div class="mon-grid" id="list">
+    {% for creature in dex.creatures %}
+    <a class="mon-card type-{{ creature.types[0] }}" href="{{ link('dex/' ~ creature.id ~ '/') }}" data-text="{{ creature.number }} {{ creature.id }}{% for t in all_texts %} {{ creature.name(t)|lower }}{% endfor %}" data-type="{{ creature.types|join(' ') }}" data-role="{{ creature.role }}" data-from="{{ creature.generation }}">
+      <span class="ground">{{ sprite(creature.id, 72, 2) }}</span>
+      <span class="number">{{ creature.number }}</span>
+      <span class="mon-name">{{ creature.name(texts) }}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p class="none" hidden>{{ ui('dex.none') }}</p>
+</div>
+{% endblock %}

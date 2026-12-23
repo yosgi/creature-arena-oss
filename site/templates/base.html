@@ -1,0 +1,60 @@
+{% import 'parts.html' as parts with context %}
+<!doctype html>
+<html lang="{{ html_language[language] }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %}{% if path %} · {{ ui('site.name') }}{% endif %}</title>
+<meta name="description" content="{% block description %}{{ ui('site.about') }}{% endblock %}">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ self.description() }}">
+{% if settings.url %}
+<meta property="og:image" content="{{ settings.url.rstrip('/') }}/static/places/tide_town.webp">
+<link rel="canonical" href="{{ settings.url.rstrip('/') }}/{{ language }}/{{ path }}">
+{% endif %}
+{% for other in languages %}
+<link rel="alternate" hreflang="{{ html_language[other] }}" href="{{ (settings.url.rstrip('/') ~ '/' ~ other ~ '/' ~ path) if settings.url else link(path, other) }}">
+{% endfor %}
+<link rel="alternate" type="application/atom+xml" title="{{ ui('updates.title') }}" href="{{ link('updates/') }}feed.xml">
+<link rel="icon" href="{{ file('static/icon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ file('static/site.css') }}">
+<script type="module" src="{{ file('static/site.js') }}"></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<a class="skip" href="#content">{{ ui('nav.skip') }}</a>
+<header class="bar">
+  <a class="brand" href="{{ link() }}">{{ ui('site.name') }}</a>
+  <nav aria-label="{{ ui('nav.menu') }}">
+    {% for target, key in menu %}
+    <a href="{{ link(target) }}"{% if path.startswith(target) %} aria-current="{{ 'page' if path == target else 'true' }}"{% endif %}>{{ ui(key) }}</a>
+    {% endfor %}
+  </nav>
+  <span class="bar-end">
+    {% for other in languages if other != language %}
+    <a class="language" href="{{ link(path, other) }}" lang="{{ html_language[other] }}" data-language="{{ other }}">{{ '中文' if other == 'zh' else 'English' }}</a>
+    {% endfor %}
+    <a class="button small" href="{{ link('play/') }}">{{ ui('nav.play') }}</a>
+  </span>
+</header>
+<main id="content">
+{% block content %}{% endblock %}
+</main>
+<footer>
+  <div class="wrap">
+    <nav aria-label="{{ ui('footer.explore') }}"><h2>{{ ui('footer.explore') }}</h2>
+      {% for target, key in [('play/', 'nav.play'), ('story/', 'nav.story'), ('people/', 'nav.people'), ('dex/', 'nav.dex'), ('moves/', 'nav.moves'), ('travel/', 'nav.travel')] %}
+      <a href="{{ link(target) }}">{{ ui(key) }}</a>
+      {% endfor %}
+    </nav>
+    <nav aria-label="{{ ui('footer.project') }}"><h2>{{ ui('footer.project') }}</h2>
+      {% for target, key in [('updates/', 'nav.updates'), ('join/', 'nav.join'), ('code/', 'nav.code'), ('credits/', 'nav.credits')] %}
+      <a href="{{ link(target) }}">{{ ui(key) }}</a>
+      {% endfor %}
+      {% if repo() %}<a href="{{ repo() }}">GitHub</a>{% endif %}
+    </nav>
+    <p class="disclaimer">{{ ui('site.disclaimer') }}</p>
+  </div>
+</footer>
+</body>
+</html>

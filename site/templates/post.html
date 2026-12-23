@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block description %}{{ post.summary }}{% endblock %}
+{% block content %}
+<article class="wrap narrow prose">
+  <p class="where"><time datetime="{{ post.day }}">{{ post.day }}</time></p>
+  <h1>{{ post.title }}</h1>
+  {{ post.html|safe }}
+</article>
+<nav class="wrap narrow turn">
+  {% if newer %}<a href="{{ link('updates/' ~ newer.slug ~ '/') }}"><span class="hint">{{ ui('updates.newer') }}</span>{{ newer.title }}</a>{% endif %}
+  {% if older %}<a class="next" href="{{ link('updates/' ~ older.slug ~ '/') }}"><span class="hint">{{ ui('updates.older') }}</span>{{ older.title }}</a>{% endif %}
+</nav>
+{% include 'comments.html' %}
+{% endblock %}

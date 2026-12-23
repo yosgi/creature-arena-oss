@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('join.title') }}{% endblock %}
+{% block description %}{{ ui('join.lead') }}{% endblock %}
+{% set guide = 'blob/main/CONTRIBUTING' ~ ('.zh-CN' if language == 'zh' else '') ~ '.md' %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('join.title') }}</h1>
+  <p class="lead">{{ ui('join.lead') }}</p>
+  <div class="ways">
+    {% for key, form, doc in [('episode', 'issues/new?template=episode_idea.yml', 'blob/main/adventure/docs/episodes.md'),
+                              ('creature', 'issues/new?template=creature_idea.yml', 'blob/main/docs/adding_creatures.md'),
+                              ('translate', '', 'blob/main/adventure/docs/translating.md'),
+                              ('fix', 'issues/new?template=bug_report.yml', guide)] %}
+    <section>
+      <h2>{{ ui('join.' ~ key) }}</h2>
+      <p>{{ ui('join.' ~ key ~ '.text') }}</p>
+      {% if repo() %}<p class="actions">{% if form %}{{ parts.source(form, ui('join.form'), 'button small') }}{% endif %} {{ parts.source(doc, ui('join.guide')) }}</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
+  <section>
+    <h2>{{ ui('join.how') }}</h2>
+    <ol class="steps">{% for step, text in ui('join.steps') %}<li><strong>{{ step }}</strong><span>{{ text }}</span></li>{% endfor %}</ol>
+  </section>
+  <section class="prose">
+    <h2>{{ ui('join.fit') }}</h2>
+    <ul>{% for row in ui('join.fits') %}<li>{{ row }}</li>{% endfor %}</ul>
+    <p>{{ ui('join.rights') }} {% if repo() %}{{ parts.source(guide, ui('join.rights.link')) }}{% endif %}</p>
+  </section>
+</div>
+{% endblock %}

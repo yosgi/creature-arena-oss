@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}{{ move.name(texts) }}{% endblock %}
+{% block description %}{{ move.first.description(texts) }}{% endblock %}
+{% block content %}
+<section class="mon-hero low type-{{ move.first.type }}">
+  <div class="wrap"><div>
+    <p class="number">{{ move.first.kind_name(texts) }}</p>
+    <h1>{{ move.name(texts) }}</h1>
+    {{ parts.types(move.types) }}
+  </div></div>
+</section>
+<div class="wrap narrow">
+  <section>
+    <h2>{{ ui('moves.who') }}</h2>
+    <ul class="users">
+      {% for creature, use in move.uses %}
+      <li>
+        <a class="ground type-{{ creature.types[0] }}" href="{{ link('dex/' ~ creature.id ~ '/') }}">{{ sprite(creature.id, 64, 2) }}</a>
+        <div>
+          <h3><a href="{{ link('dex/' ~ creature.id ~ '/') }}">{{ creature.name(texts) }}</a> <span class="slot">{{ ui('creature.slot.' ~ use.slot) }}</span></h3>
+          <p>{{ use.description(texts) }}</p>
+          <p class="facts">{% for fact in use.facts(texts) %}<span>{{ fact }}</span>{% endfor %}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

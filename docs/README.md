@@ -14,6 +14,7 @@ the [adventure guide](../adventure/README.md).
 | [Contributing](../CONTRIBUTING.md) | Join in: ideas, art, text and code |
 | [Code style](code_style.md) | Write code and comments that fit in |
 | [Testing and tools](testing_and_tools.md) | Run the tests, simulate balance, build packages |
+| [Website](../site/README.md) | Write an update, change a page, publish the site |
 
 ## Auto-battler
 

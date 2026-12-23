@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('credits.title') }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('credits.title') }}</h1>
+  <p class="lead">{{ ui('credits.original') }}</p>
+  <p>{{ ui('credits.lead') }} <a href="https://sprites.pmdcollab.org/">{{ ui('credits.collab') }}</a></p>
+  <p>{{ parts.source('blob/main/ASSET_LICENSES.md', ui('credits.assets')) if repo() }}</p>
+  {% set rows = dex.creatures|rejectattr('original')|selectattr('id', 'in', sprites)|list %}
+  {% if rows %}
+  <table>
+    <thead><tr><th>{{ ui('credits.for') }}</th><th>{{ ui('credits.who') }}</th></tr></thead>
+    <tbody>{% for creature in rows %}<tr><td><a href="{{ link('dex/' ~ creature.id ~ '/') }}">{{ creature.number }} {{ creature.name(texts) }}</a></td><td>{{ artists[creature.id]|join(', ') }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p>{{ ui('credits.none') }}</p>{% endif %}
+</div>
+{% endblock %}

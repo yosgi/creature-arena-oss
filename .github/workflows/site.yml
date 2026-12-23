@@ -1,0 +1,62 @@
+name: Website
+
+# Publishes the website to GitHub Pages. Off until the repository variable PUBLISH_SITE is "true".
+# Set ART_REPO_URL as well, or most creatures are shown as placeholders.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    if: vars.PUBLISH_SITE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the page about the code counts the commits
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: site/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/creature-arena-godot
+          key: godot-templates-4.7.2-stable
+      - run: bash tools/ci/install_godot_linux.sh
+      - run: python3 -m pip install -r site/requirements.txt
+      - name: Install optional art package
+        if: vars.ART_REPO_URL != ''
+        env:
+          ART_REPO_URL: ${{ vars.ART_REPO_URL }}
+        run: python3 tools/install_art.py "$ART_REPO_URL"
+      - name: Export the auto-battler
+        run: |
+          godot --headless --path . --import
+          mkdir -p build/site/game
+          godot --headless --path . --export-release "Web (Cloudflare Pages)" build/site/game/index.html
+      - run: python3 site/build.py --game build/site/game
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

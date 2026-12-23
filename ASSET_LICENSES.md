@@ -5,6 +5,7 @@ The [MIT licence](LICENSE) covers the source code only: scripts, shaders, scene 
 | Files | Terms |
 | --- | --- |
 | `assets/pokemon/<original creature>/`, `docs/art/*.png` | Original project art made by `adventure/tools/art_gen`. Copyright of the contributors. No reuse licence has been granted yet. |
+| `site/static/places/*.webp` | Pictures of the story maps, taken by `site/export/places.cjs`. Same terms as the art they show: the original project art above and `adventure/web/world-*.png` below. |
 | `assets/props/`, `assets/audio/combat/` | Original project assets, same terms as above. |
 | `assets/ui/expedition/` | Project badges combined with Kenney CC0 glyphs. The project-made part has the same terms as above. |
 | `assets/audio/music/menu.mp3`, `battle.mp3`, `battle_hard.mp3` | AI-generated music made with Suno on a paid plan by the project owner, who distributes it with this game. Not covered by MIT and not licensed for use outside this project. |

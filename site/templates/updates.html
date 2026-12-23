@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('updates.title') }}{% endblock %}
+{% block description %}{{ ui('updates.lead') }}{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+  <div class="head"><h1>{{ ui('updates.title') }}</h1><a href="{{ link('updates/') }}feed.xml">{{ ui('updates.feed') }}</a></div>
+  <p class="lead">{{ ui('updates.lead') }}</p>
+  <ul class="posts">{% for post in posts %}{{ parts.post_row(post) }}{% endfor %}</ul>
+</div>
+{% endblock %}

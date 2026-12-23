@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('play.title') }}{% endblock %}
+{% set battle = settings.play.battle or (file('play/battle/') if has_game else '') %}
+{% set adventure = settings.play.adventure %}
+{% block content %}
+<div class="wrap narrow">
+  <h1>{{ ui('play.title') }}</h1>
+  <p class="lead">{{ ui('play.lead') }}</p>
+  {% if battle or adventure %}
+  <section>
+    <h2>{{ ui('play.now') }}</h2>
+    {% if adventure %}
+    <h3>{{ ui('home.adventure') }}</h3>
+    <p>{{ ui('home.adventure.text') }}</p>
+    <p><a class="button" href="{{ adventure }}">{{ ui('nav.play') }}</a></p>
+    {% endif %}
+    {% if battle %}
+    <h3>{{ ui('home.battle') }}</h3>
+    <p>{{ ui('home.battle.text') }}</p>
+    <p><a class="button" href="{{ battle }}">{{ ui('nav.play') }}</a></p>
+    <p class="hint">{{ ui('play.size') }}</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <p>{{ ui('play.offline') }}</p>
+  {% endif %}
+  <section>
+    <h2>{{ ui('play.self') }}</h2>
+    <p>{{ ui('play.self.text') }}</p>
+    <h3>{{ ui('play.self.first') }}</h3>
+    <pre><code>{% if repo() %}git clone {{ repo()|trim('/') }}.git creature-arena
+cd creature-arena
+{% endif %}python3 tools/install_art.py &lt;art-package&gt;
+godot --headless --path . --import</code></pre>
+    <p class="hint">{{ ui('play.self.art') }}</p>
+    <h3>{{ ui('play.self.battle') }}</h3>
+    <pre><code>godot --path .</code></pre>
+    <h3>{{ ui('play.self.adventure') }}</h3>
+    <pre><code>python3 -m pip install -r adventure/requirements.txt
+bash adventure/build_battle.sh
+python3 adventure/server/server.py</code></pre>
+    <p>{{ ui('play.self.open') }}</p>
+    {% if repo() %}<p>{{ parts.source('blob/main/README' ~ ('.zh-CN' if language == 'zh' else '') ~ '.md', ui('play.self.guide')) }}</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

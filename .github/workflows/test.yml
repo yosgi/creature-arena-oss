@@ -79,6 +79,26 @@ jobs:
           python3 tools/check_creatures.py
           python3 -m unittest discover -s tools/tests
 
+  site:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: site/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/creature-arena-godot
+          key: godot-editor-4.7.2-stable
+      - run: bash tools/ci/install_godot_linux.sh --editor-only
+      - run: python3 -m pip install -r site/requirements.txt
+      - run: godot --headless --path . --import
+      - run: python3 -m unittest discover -s site/tests
+
   story:
     name: Story adventure tests
     runs-on: ubuntu-latest

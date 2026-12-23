@@ -88,6 +88,7 @@ Code comments and reference pages are in English. The story texts and the pages 
 | `tools/` | Balance, content, packaging and CI tools |
 | `assets/`, `asset_library/` | Game assets and the original CC0 packs |
 | `docs/` | Reference pages |
+| `site/` | [Website](site/README.md): update log, Pokédex and characters, built from the game |
 
 ### Tests
 

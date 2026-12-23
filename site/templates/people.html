@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('people.title') }}{% endblock %}
+{% block description %}{{ ui('people.lead') }}{% endblock %}
+{% block head %}<script type="module" src="{{ file('static/people.js') }}"></script>{% endblock %}
+{% set groups = world.episodes|selectattr('people')|list %}
+{% block content %}
+<div class="wrap with-aside">
+  <aside>
+    <nav aria-label="{{ ui('nav.menu') }}">
+      {% for episode in groups %}<a href="#at-{{ episode.id }}">{{ episode.place }}</a>{% endfor %}
+      {% for place, cast in world.elsewhere %}<a href="#place-{{ loop.index }}">{{ place }}</a>{% endfor %}
+    </nav>
+  </aside>
+  <div>
+    <h1>{{ ui('people.title') }}</h1>
+    <p class="lead">{{ ui('people.lead') }}</p>
+    {% for episode in groups %}
+    <section id="at-{{ episode.id }}">
+      <div class="head"><h2>{{ episode.place }}</h2><a href="{{ link('story/' ~ episode.id ~ '/') }}">{{ episode.title }}</a></div>
+      <div class="people">{% for person in episode.people %}{{ parts.person_card(person) }}{% endfor %}</div>
+    </section>
+    {% endfor %}
+    {% for place, cast in world.elsewhere %}
+    <section id="place-{{ loop.index }}">
+      <h2>{{ place }}</h2>
+      <div class="people">{% for person in cast %}{{ parts.person_card(person) }}{% endfor %}</div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('travel.title') }}{% endblock %}
+{% block description %}{{ ui('travel.lead') }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('travel.title') }}</h1>
+  <p class="lead">{{ ui('travel.lead') }}</p>
+  <section>
+    <h2>{{ ui('travel.skills') }}</h2>
+    <p>{{ ui('travel.skills.text') }}</p>
+    {% for skill in world.skills %}
+    <article class="travel">
+      <h3>{{ skill.name }}</h3>
+      <p>{{ ui('travel.clears', thing=skill.obstacle) }}</p>
+      <p>{{ ui('travel.types') }} {{ parts.types(skill.types) }}</p>
+      {% if skill.forms %}
+      <p>{{ ui('travel.also') }}</p>
+      <p class="names">{% for form in skill.forms %}<a href="{{ link('dex/' ~ form ~ '/') }}">{{ dex.by_id[form].name(texts) }}</a>{% endfor %}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </section>
+  <section>
+    <h2>{{ ui('travel.gear') }}</h2>
+    <p>{{ ui('travel.gear.text') }}</p>
+    <dl class="gear">
+      {% for gear in world.gear %}
+      <div><dt>{{ gear.name }} <span class="slot">{{ ui('travel.gear.price', price=gear.price) if gear.price else ui('travel.gear.gift') }}</span></dt><dd>{{ gear.text }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+</div>
+{% endblock %}

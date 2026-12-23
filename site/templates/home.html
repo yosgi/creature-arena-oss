@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('site.name') }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <img class="pixel" src="{{ file('static/places/tide_town.webp') }}" width="844" height="474" alt="">
+  <div class="hero-text">
+    <h1>{{ ui('home.title') }}</h1>
+    <p>{{ ui('home.lead') }}</p>
+    <p class="actions"><a class="button" href="{{ link('play/') }}">{{ ui('nav.play') }}</a>
+      <a class="button plain" href="{{ link('story/') }}">{{ ui('nav.story') }}</a></p>
+  </div>
+</section>
+<div class="wrap">
+  <section>
+    <h2>{{ ui('home.modes') }}</h2>
+    <div class="modes">
+      <div>
+        <img class="pixel frame" src="{{ file('static/places/windmill_meadow.webp') }}" width="844" height="474" loading="lazy" alt="">
+        <h3>{{ ui('home.adventure') }}</h3>
+        <p>{{ ui('home.adventure.text') }}</p>
+      </div>
+      <div>
+        <div class="arena frame" aria-hidden="true">
+          <span class="side">{{ sprite('charizard', 130, 3) }}{{ sprite('pikachu', 80, 2) }}</span>
+          <span class="side">{{ sprite('blastoise', 130, 3) }}{{ sprite('eevee', 80, 2) }}</span>
+        </div>
+        <h3>{{ ui('home.battle') }}</h3>
+        <p>{{ ui('home.battle.text') }}</p>
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="head"><h2>{{ ui('home.story') }}</h2><a href="{{ link('story/') }}">{{ ui('home.story.all') }}</a></div>
+    <div class="episodes">
+      {% for episode in world.episodes[1:4] %}{{ parts.episode_card(episode) }}{% endfor %}
+    </div>
+  </section>
+  <section>
+    <div class="head"><h2>{{ ui('home.updates') }}</h2><a href="{{ link('updates/') }}">{{ ui('home.updates.all') }}</a></div>
+    <ul class="posts">{% for post in posts %}{{ parts.post_row(post) }}{% endfor %}</ul>
+  </section>
+  <section>
+    <div class="head"><h2>{{ ui('home.dex', creatures=dex.creatures|length, moves=dex.moves|length) }}</h2><a href="{{ link('dex/') }}">{{ ui('home.dex.open') }}</a></div>
+    <p>{{ ui('home.dex.text') }}</p>
+    <div class="mon-row">
+      {% for id in ['mapleling', 'ampharos', 'hazefox', 'lapras', 'crimsonhart', 'ninetales', 'platcat', 'gengar'] %}
+      {{ parts.creature_card(dex.by_id[id]) }}
+      {% endfor %}
+    </div>
+  </section>
+  <section class="call">
+    <h2>{{ ui('home.join') }}</h2>
+    <p>{{ ui('home.join.text') }}</p>
+    <p><a class="button" href="{{ link('join/') }}">{{ ui('home.join.open') }}</a></p>
+  </section>
+</div>
+{% endblock %}

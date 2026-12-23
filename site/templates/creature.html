@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% set name = creature.name(texts) %}
+{% block title %}{{ creature.name(texts) }}{% endblock %}
+{% block description %}{{ creature.style(texts, 'playstyle') or game('role.' ~ creature.role ~ '.desc') }}{% endblock %}
+{% block content %}
+<section class="mon-hero type-{{ creature.types[0] }}">
+  <div class="wrap">
+    <span class="stage">{{ sprite(creature.id, 220, 5) }}</span>
+    <div>
+      <p class="number">{{ creature.number }} · {{ ui('gen.' ~ creature.generation) }}</p>
+      <h1>{{ name }}</h1>
+      {{ parts.types(creature.types) }}
+      <p class="role"><strong>{{ game('role.' ~ creature.role) }}</strong> · {{ game('stance.' ~ creature.stance) }}</p>
+      <p>{{ creature.style(texts, 'playstyle') or game('role.' ~ creature.role ~ '.desc') }}</p>
+      {% if creature.original %}<p class="note">{{ ui('creature.original') }}</p>{% endif %}
+      {% if not creature.released %}<p class="note">{{ ui('creature.training') }}</p>{% endif %}
+    </div>
+  </div>
+</section>
+<div class="wrap columns">
+  <div>
+    <section>
+      <h2>{{ ui('creature.moves') }}</h2>
+      {% for move in creature.moves %}
+      <article class="move type-{{ move.type }}">
+        <p class="slot">{{ ui('creature.slot.' ~ move.slot) }}</p>
+        <h3><a href="{{ link('moves/' ~ dex.page_of[creature.id, move.slot, move.id].slug ~ '/') }}">{{ move.name(texts) }}</a> {{ parts.type(move.type) }}</h3>
+        <p>{{ move.description(texts) }}</p>
+        <p class="facts"><span>{{ move.kind_name(texts) }}</span>{% for fact in move.facts(texts) %}<span>{{ fact }}</span>{% endfor %}</p>
+      </article>
+      {% endfor %}
+    </section>
+    {% if creature.style(texts, 'strength') %}
+    <section>
+      <h2>{{ ui('creature.play') }}</h2>
+      <dl class="style">
+        {% for part in ['strength', 'weakness', 'counter'] if creature.style(texts, part) %}
+        <dt>{{ ui('creature.' ~ part) }}</dt><dd>{{ creature.style(texts, part) }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+    {% endif %}
+  </div>
+  <div>
+    <section>
+      <h2>{{ ui('creature.stats') }}</h2>
+      <dl class="stats" title="{{ ui('creature.stats.note') }}">
+        {% for stat in stats %}
+        <dt>{{ game('pokedex.stat.' ~ stat) }}</dt>
+        <dd><span class="meter" style="--v:{{ (creature.stats[stat] / dex.stat_max[stat] * 100)|round(1) }}%"></span>{{ creature.stats[stat] }}</dd>
+        {% endfor %}
+      </dl>
+    </section>
+    <section>
+      <h2>{{ ui('creature.line') }}</h2>
+      {% if creature.line|length > 1 %}
+      <div class="line">{% for form in creature.line %}{{ parts.creature_card(dex.by_id[form]) }}{% endfor %}</div>
+      {% else %}<p>{{ ui('creature.line.none') }}</p>{% endif %}
+    </section>
+    <section>
+      <h2>{{ ui('creature.matchup') }}</h2>
+      <h3>{{ ui('creature.weak') }}</h3>
+      <p>{% if creature.weak %}{{ parts.types(creature.weak) }}{% else %}{{ ui('creature.nothing') }}{% endif %}</p>
+      <h3>{{ ui('creature.resists') }}</h3>
+      <p>{% if creature.resists %}{{ parts.types(creature.resists) }}{% else %}{{ ui('creature.nothing') }}{% endif %}</p>
+    </section>
+    <section>
+      <h2>{{ ui('creature.home') }}</h2>
+      {% set homes = world.places_of(creature.id) %}
+      {% if homes %}<h3>{{ ui('creature.home.wild') }}</h3><p>{{ homes|join(' · ') }}</p>
+      {% else %}<p>{{ ui('creature.home.none') }}</p>{% endif %}
+      {% if world.finder_of(creature.id) %}<h3>{{ ui('creature.home.skill') }}</h3><p>{{ world.finder_of(creature.id) }}</p>{% endif %}
+    </section>
+    {% if artists.get(creature.id) and not creature.original %}
+    <p class="hint">{{ ui('creature.art') }}: <a href="{{ link('credits/') }}">PMD SpriteCollab</a></p>
+    {% endif %}
+  </div>
+</div>
+<nav class="wrap turn">
+  <a href="{{ link('dex/' ~ previous.id ~ '/') }}"><span class="hint">{{ ui('creature.previous') }}</span>{{ previous.number }} {{ previous.name(texts) }}</a>
+  <a class="next" href="{{ link('dex/' ~ following.id ~ '/') }}"><span class="hint">{{ ui('creature.next') }}</span>{{ following.number }} {{ following.name(texts) }}</a>
+</nav>
+{% include 'comments.html' %}
+{% endblock %}

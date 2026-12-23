@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{{ ui('code.title') }}{% endblock %}
+{% block description %}{{ ui('code.lead') }}{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1>{{ ui('code.title') }}</h1>
+  <p class="lead">{{ ui('code.lead') }}</p>
+  <dl class="numbers">
+    {% for key, value in [('commits', facts.commits), ('lines', facts.lines), ('modules', facts.modules), ('tests', facts.test_files)] %}
+    <div><dd>{{ value|thousands }}</dd><dt>{{ ui('code.number.' ~ key) }}</dt></div>
+    {% endfor %}
+  </dl>
+  <p class="hint">{% for name, lines in facts.by_language %}{{ name }} {{ (lines / facts.lines * 100)|round|int }}%{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <section>
+    <h2>{{ ui('code.parts') }}</h2>
+    <dl class="parts">
+      {% for folder, name, text in ui('code.parts.list') %}
+      <div><dt><strong>{{ name }}</strong><code>{{ folder }}</code></dt><dd>{{ text }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+  <section>
+    <h2>{{ ui('code.rules') }}</h2>
+    <dl class="parts">
+      {% for name, text in ui('code.rules.list') %}<div><dt><strong>{{ name }}</strong></dt><dd>{{ text }}</dd></div>{% endfor %}
+    </dl>
+    <p>{{ ui('code.site') }}</p>
+  </section>
+  {% if repo() %}
+  <section>
+    <h2>{{ ui('code.read') }}</h2>
+    <p class="names">{{ parts.source('', ui('code.repository')) }}
+      {% for key, target in [('architecture', 'architecture'), ('style', 'code_style'), ('testing', 'testing_and_tools'), ('index', 'README')] %}{{ parts.source('blob/main/docs/' ~ target ~ '.md', ui('code.doc.' ~ key)) }}{% endfor %}</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
