@@ -42,7 +42,7 @@ You need Python to check the file, and [Godot](../README.md#play) to play with t
 | `forms` | One entry per evolution stage: id, names, type, stage. Original creatures set `"original": true` and use a free number above 9000; the check tells you the next one. |
 | `creatures` | The numbers of the first stage, and `evolution.stages` with multipliers for the later ones. |
 | `loadouts` | For each form: two ordinary moves, the signature move and the partner skill. |
-| `moves` | Your own moves. You can also use the id of any existing move in `loadouts`. |
+| `moves` | Your own moves. You can also use any move of the game itself in `loadouts`, but not one from another community pack. |
 | `ultimate_profiles` | How the signature move plays, for example `orbit`, `storm`, `quake` or `healing`. |
 | `partner_forms` | What the creature does when it helps from the bench: a profile of `data/partner_support.json`. |
 | `identity` | Its role in a team and its stance, which steers how the AI moves it. |
