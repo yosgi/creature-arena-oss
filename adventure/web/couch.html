@@ -15,6 +15,8 @@
       body.fixed #p1 { left:0; width:50% }
       body.fixed #p2 { left:50%; width:50% }
       body.fixed::after { content:""; position:fixed; inset:0 auto 0 50%; width:4px; transform:translateX(-50%); z-index:8; pointer-events:none; background:#dfd2a1; box-shadow:0 0 0 1px #10272c,0 0 8px #142b35 }
+      body.title #p1 { left:0; width:100% }
+      body.title #p2 { left:0; width:100%; visibility:hidden }
       body.merged #p1, body.merged #p2 { left:0; width:100% }
       body.merged #p2 { pointer-events:none; z-index:2 }
       body.shared-battle { --arenaWidth: min(50vw, calc((100dvh - 16px) * 720 / 878)); --seatWidth: calc((100vw - var(--arenaWidth)) / 2); background: #132b33 }
