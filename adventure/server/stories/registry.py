@@ -1,11 +1,11 @@
 """Every story of the world, and the lookups shared code uses to reach their hooks.
 
-To add a story, import it here and add its EPISODE to EPISODES. Three activities (gyms, map_play and
-mounts) use the same record because they run between the stories in every step.
+To add a story, import it here and add its EPISODE to EPISODES. Four activities (gyms, map_play,
+mounts and bond) use the same record because they run between the stories in every step.
 """
 from functools import lru_cache
 
-from activities import gyms, map_play, mounts
+from activities import bond, gyms, map_play, mounts
 from stories import (bay, chapter1, chapter2, chapter3, chapter4, chapter5, elites, fog, home_gyms,
                      homeland, lake, lamplight, maple_town, meadow, north, ranch, ranch_life, reins,
                      school, tide, valley)
@@ -17,7 +17,7 @@ from world import places
 EPISODES = tuple(module.EPISODE for module in (
     gyms, bay, tide, meadow, home_gyms, ranch, lake, elites, lamplight, homeland, chapter1,
     chapter3, chapter4, chapter5, fog, school, north, valley, chapter2, ranch_life, reins, map_play,
-    maple_town, mounts))
+    maple_town, mounts, bond))
 
 # The older stories run in this order in every step. They share random numbers and flags, so do
 # not reorder them. Stories that are not listed run afterwards, in the order of EPISODES.

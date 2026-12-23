@@ -283,6 +283,20 @@ export function createRecipes({ tone, hiss }) {
       tone(G, { type: 'sine', f: 1250, f2: 1500, dur: 0.13, vol: 0.055, a: 0.02 })
       tone(G, { type: 'sine', f: 1400, f2: 2050, dur: 0.24, vol: 0.06, a: 0.02, t: 0.18 })
     },
+    // High five: a bright smack and a small happy third
+    clap: G => {
+      hiss(G, { type: 'bandpass', f: 1900, f2: 1100, dur: 0.07, vol: 0.2, q: 0.8 })
+      hiss(G, { type: 'highpass', f: 3200, dur: 0.03, vol: 0.08, t: 0.004 })
+      tone(G, { type: 'triangle', f: mtof(79), dur: 0.1, vol: 0.07, t: 0.07 })
+      tone(G, { type: 'triangle', f: mtof(83), dur: 0.24, vol: 0.07, t: 0.14 })
+    },
+    // Camera: the mirror goes up, the shutter falls
+    shutter: G => {
+      hiss(G, { type: 'bandpass', f: 3400, f2: 2200, dur: 0.035, vol: 0.14, q: 1.4 })
+      tone(G, { type: 'triangle', f: 420, f2: 260, dur: 0.04, vol: 0.08 })
+      hiss(G, { type: 'bandpass', f: 2300, f2: 1300, dur: 0.05, vol: 0.12, q: 1.4, t: 0.085 })
+      tone(G, { type: 'sine', f: 200, f2: 130, dur: 0.05, vol: 0.08, t: 0.09 })
+    },
     // Shaking a tree: a longer, lower rustle and a thud on the trunk
     treeShake: G => {
       tone(G, { type: 'sine', f: 160, f2: 110, dur: 0.1, vol: 0.09 })

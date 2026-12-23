@@ -289,11 +289,6 @@ msgstr "The Wheatfield Path and the Ranch Hill Path to the Ranch are open."
 msgid "吃了吃了！你看，它在嚼！"
 msgstr "It's eating, it's eating! Look, it's chewing!"
 
-#. said by A
-#: server/stories/tide.py
-msgid "慢点吃，没人跟你抢。"
-msgstr "Slow down. Nobody's going to take it from you."
-
 #. said by 乔叔
 #: server/stories/tide.py
 msgid "我劝了好几天，嘴皮子都磨破了，它就是不理我。这件赶海雨衣你拿着，海边的雨说来就来，别着凉。"

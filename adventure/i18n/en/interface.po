@@ -499,7 +499,7 @@ msgstr "Move down"
 msgid "关闭"
 msgstr "Close"
 
-#: web/field.js web/field/dialogue.js web/game/lobby.js web/game/panels.js web/talk.js
+#: web/field.js web/field/dialogue.js web/field/mate.js web/game/lobby.js web/game/panels.js web/talk.js
 msgid "返回"
 msgstr "Back"
 
@@ -686,6 +686,78 @@ msgstr "You can continue on this device"
 #: web/field/guide.js
 msgid "存档暂不可用"
 msgstr "Saving is not available right now"
+
+#: web/field/mate.js
+msgid "击掌！"
+msgstr "High five!"
+
+#: web/field/mate.js
+msgid "一起吃"
+msgstr "Eat together"
+
+#: web/field/mate.js
+msgid "比就比！"
+msgstr "You're on!"
+
+#: web/field/mate.js
+msgid "找{name}"
+msgstr "{name}"
+
+#: web/field/mate.js
+msgid "击掌"
+msgstr "High five"
+
+#: web/field/mate.js
+msgid "分着吃"
+msgstr "Share food"
+
+#: web/field/mate.js
+msgid "没有面包"
+msgstr "No bread"
+
+#: web/field/mate.js
+msgid "今天吃饱了"
+msgstr "Full for today"
+
+#: web/field/mate.js
+msgid "送东西"
+msgstr "Give"
+
+#: web/field/mate.js
+msgid "赛跑"
+msgstr "Race"
+
+#: web/field/mate.js
+msgid "戳一下"
+msgstr "Poke"
+
+#: web/field/mate.js
+msgid "和{name}一起"
+msgstr "With {name}"
+
+#: web/field/mate.js
+msgid "送什么给{name}？"
+msgstr "What will you give {name}?"
+
+#: web/field/mate.js
+msgid "对方装不下了"
+msgstr "Their bag is full"
+
+#: web/field/mate.js
+msgid "口袋空空的，下次再送吧。"
+msgstr "Your pockets are empty. Maybe next time."
+
+#: web/field/mate.js
+msgid "送给{name}"
+msgstr "Give to {name}"
+
+#: web/field/mate.js
+msgid "送出后自己还剩 {n}"
+msgstr "You'll have {n} left"
+
+#: web/field/mate.js
+msgid "{name}走开了。"
+msgstr "{name} walked off."
 
 #: web/field/minimap.js
 msgid "区域地图"
@@ -2268,10 +2340,6 @@ msgid "《{title}》"
 msgstr "“{title}”"
 
 #: web/town.js
-msgid "呜——"
-msgstr "Toot!"
-
-#: web/town.js
 msgid "还有 {n} 秒"
 msgstr "{n}s to go"
 
@@ -2538,6 +2606,14 @@ msgstr "Packing your bags for the road"
 #: web/weather.js
 msgid "大雪"
 msgstr "Heavy snow"
+
+#: web/world/bond.js
+msgid "终点"
+msgstr "Finish"
+
+#: web/world/bond.js
+msgid "跑！"
+msgstr "Go!"
 
 #: web/world.js
 msgid "挑战！"

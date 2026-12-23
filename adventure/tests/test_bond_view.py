@@ -1,0 +1,61 @@
+"""The friend on the action button and the speech bubbles in the browser (web/field/mate.js,
+web/world/bond.js)."""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parents[1] / 'web'
+
+
+@unittest.skipUnless(shutil.which('node'), 'node not installed')
+class BondView(unittest.TestCase):
+    def run_node(self, body):
+        script = ("const m=await import(%s); const b=await import(%s);const out=x=>console.log(JSON.stringify(x));%s"
+                  % (json.dumps((WEB / 'field/mate.js').as_uri()), json.dumps((WEB / 'world/bond.js').as_uri()), body))
+        done = subprocess.run(['node', '--input-type=module', '-e', script], capture_output=True, text=True, timeout=30)
+        self.assertEqual('', done.stderr)
+        return json.loads(done.stdout)
+
+    PICK = """
+      const near={near:true}, go=(r,o,t)=>{const f=m.pickMate(r,{b:near,me:0,name:'阿南',moving:false,busy:false,...o},t); return [r.primary||'',r.chip||'',f&&f.label]}
+    """
+
+    def test_friend_is_only_offered_on_an_empty_button_after_standing(self):
+        self.assertEqual([
+            ['', '', None], ['', '', None], ['mate', '', '找阿南'], ['challenge', '', None], ['', '', None], ['', '', None],
+        ], self.run_node(self.PICK + """
+          out([go({},{moving:true},1000), go({},{},1200), go({},{},1700), go({primary:'challenge'},{},1800),
+            go({},{busy:true},1900), go({},{b:{near:false}},9000)])"""))
+
+    def test_an_invitation_never_pushes_another_action_away(self):
+        self.assertEqual([
+            ['mate', '', '击掌！'], ['challenge', 'mate', '击掌！'], ['interact', 'throw', None], ['', '', None],
+        ], self.run_node(self.PICK + """
+          const asked={b:{near:true,offer:{id:4,by:1,kind:'five'}},moving:true}, own={b:{near:true,offer:{id:5,by:0,kind:'five'}}}
+          out([go({},asked,1), go({primary:'challenge',chip:'ride'},asked,1), go({primary:'interact',chip:'throw'},asked,1), go({},own,9000)])"""))
+
+    def test_steps_for_the_amount(self):
+        self.assertEqual([[-1, 1], [-5, -1, 1, 5], [-10, -1, 1, 10]], self.run_node('out([3,12,400].map(m.steps))'))
+
+    def test_bubbles_of_neighbours_do_not_overlap_and_stay_in_view(self):
+        boxes = self.run_node("""
+          const view={x:0,y:0,w:640,h:400}
+          out([b.placeBubble(300,200,120,30,-1,view), b.placeBubble(330,200,120,30,1,view), b.placeBubble(10,12,120,30,-1,view), b.placeBubble(636,200,120,30,1,view)])""")
+        self.assertLessEqual(boxes[0][0] + 120, boxes[1][0])
+        for x, y in boxes:
+            self.assertTrue(4 <= x <= 516 and y >= 4)
+
+    def test_long_lines_are_broken_without_losing_text(self):
+        rows = self.run_node("""
+          const c={measureText:t=>({width:[...t].reduce((n,x)=>n+(x>'\\u2fff'?10:5),0)})}
+          out([b.rowsOf(c,'有朵云长得像呆呆兽，我多看了一会儿。',10,115).rows, b.rowsOf(c,'I saw a cloud shaped like a Slowpoke. I had to look twice.',10,160).rows])""")
+        self.assertEqual('有朵云长得像呆呆兽，我多看了一会儿。', ''.join(rows[0]))
+        self.assertEqual('I saw a cloud shaped like a Slowpoke. I had to look twice.', ' '.join(rows[1]))
+        self.assertTrue(all(row[0] not in '，。' for row in rows[0]))
+        self.assertGreaterEqual(len(rows[0]), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

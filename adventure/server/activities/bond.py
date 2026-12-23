@@ -1,0 +1,732 @@
+"""What the two trainers do with each other on the road: short exchanges in speech bubbles, and,
+standing side by side, a shared meal, a gift, a high five, a poke and a race.
+
+- The server decides everything, so both screens show the same.
+- Nothing here blocks: a bubble never stops anybody, an invitation simply runs out, and only a
+  finished gift opens a dialogue (Dialogue.tell).
+- Goods move in one step on the server. Each gift names the giver's ticket, which counts up with
+  every gift, so a repeated or late message does nothing.
+In solo play the companion answers for herself, and now and then offers something from her own bag.
+"""
+from math import dist
+from random import Random, SystemRandom
+
+from activities import shop
+from activities.bond_lines import (ASKS, EATING, EXCHANGES, FIVE_DONE, GIVES, POKED, POKED_OUT,
+                                   RACE_DRAW, RACE_LOST, RACE_WON, THANKS)
+from i18n import say
+from stories.episode import Episode
+from world.regions import (OUTDOORS, REGION_IDS, TILE, Z, ZONES, cell, center, clear, near_gate,
+                           route, visible)
+from world.sky import RAIN
+
+# ---- Speech ----
+HEAR = 130  # pixels between two trainers who chat
+CALM = 4  # seconds without anything else before somebody starts
+SETTLE = 12  # and after coming to another map
+GAP = (75, 150)  # seconds between two exchanges
+AGAIN = 90*60  # before the same exchange may come back
+EVENT = 240  # how long something that happened is worth a remark
+CHAPTER = 900
+FAR = 14*TILE  # further apart than this for AWAY seconds counts as having fallen behind
+AWAY = 6
+# ---- Side by side ----
+REACH = 64
+REACH_SOLO = 100  # the companion keeps three cells away outdoors and comes closer when asked
+SIDE = 11  # pixels to each side of the middle when they stand or sit together
+OPEN = {'five': 6, 'eat': 12, 'race': 12, 'gift': 20}  # seconds an invitation stays open
+POKE_WAIT = 2.5
+CHOOSING = 45  # a trainer who picks a gift gets dialogues of their own only afterwards
+MEALS = 2  # shared meals per day
+MEAL_TIME = 7
+MEAL_SPRINT = 90
+COMPANION = (.6, 1.1)  # seconds the companion takes to answer
+READY = 3  # countdown of a race
+RACE_TIME = 30
+FINISH = 24
+COINS = 'coins'
+# Extra weight of what just happened, a place, the weather or the hour; anywhere is 1.
+EVENTS = {'won', 'lost', 'badge', 'partner', 'behind', 'nofish', 'fished', 'mount', 'lowballs',
+          'poor', 'rich'}
+CHAPTERS = {'road', 'ranch_fraud', 'school', 'bridge', 'village', 'lake_lapras', 'bay', 'fog_end'}
+TIMES = {'day', 'night', 'morning', 'noon', 'dusk', 'wet', 'storm', 'mist', 'clear', 'outdoor',
+         'indoor'}
+
+
+def seconds(text):
+    """How long a bubble stays: enough to read it, also in a longer language."""
+    return min(5, 1.6+.15*len(text))
+
+
+class Bond:
+    """Mixed into Field."""
+
+    def init_bond(self):
+        self.speech = [None, None]  # what each trainer says now: [text, id, until, kind]
+        self.speech_id = SystemRandom().randrange(1<<20)
+        self.banter = []  # the rest of the exchange: (seat, text)
+        self.banter_next = 0
+        self.banter_from = 40
+        self.said = {}  # exchange -> when it was last heard
+        self.calm = self.bond_look = 0
+        self.happened = {}  # tag -> (time, seat)
+        self.saw = None  # what bond_watch compares with
+        self.apart_since = None
+        # From a random start, so that a message from before a restart never fits.
+        self.bond_ticket = [SystemRandom().randrange(1<<20) for _ in range(2)]
+        self.choosing = [0, 0]
+        self.offer = None
+        self.offer_id = 0
+        self.poked = [[], []]
+        self.meals = [-1, 0]
+        self.meal = None
+        self.five = None
+        self.race = self.race_spot = None
+        self.bond_fx = None
+        self.answer_at = None  # the companion's answer: (time, invitation)
+        self.treat = [-1, 0]  # day of her last gift, and when she may ask again
+
+    # ---- Who is free ----
+    def at_ease(self, i):
+        """Nothing at all goes on with this trainer."""
+        return self.bond_free(i) and not self.bond_choosing(i)
+
+    def bond_free(self, i):
+        """The same, but the gift panel may be open."""
+        p = self.players[i]
+        return not (self.fights[i] or self.results[i] or p.get('battling') or self.panel[i]
+                    or self.words[i] or self.life.talk[i] or self.life.lines[i] or self.lurk[i]
+                    or self.invite or self.staff_approach[i] or self.offline[i]
+                    or self.title_until[i] > self.now
+                    or (p.get('ride') or {}).get('ph') in ('on', 'off')
+                    or self.town_busy(i) or self.held(i))
+
+    def bond_choosing(self, i):
+        """Whether this trainer has the gift panel open; a dialogue waits for it."""
+        return self.choosing[i] > self.now
+
+    def bond_gap(self):
+        """Pixels between the two, or None on different maps."""
+        a, b = self.players
+        return dist(a['pos'], b['pos']) if a['region'] == b['region'] else None
+
+    def bond_hush(self):
+        """Places and moments of a story where nobody is in the mood for jokes."""
+        from stories.fog import WOODS
+        from stories.valley import VALLEY, inside
+        p = self.players[0]
+        return bool(self.fog_apart() or p['region'] == WOODS and self.fog_on()
+                    and not self.fog_done()
+                    or p['region'] == VALLEY and 'village' not in self.flags
+                    and any(inside(q['pos'], 2) for q in self.players))
+
+    def bond_near(self):
+        """Whether the two can do something together now."""
+        gap = self.bond_gap()
+        if gap is None or gap > (REACH_SOLO if self.solo else REACH):
+            return False
+        a, b = self.players
+        z = a['region']
+        return (not (a.get('ride') or b.get('ride') or any(self.rest) or self.fog_apart())
+                and visible(a['pos'], b['pos'], z, self.walls(0, z)))
+
+    def bond_idle(self):
+        """The same, also while one of them has the gift panel open."""
+        return bool(self.bond_free(0) and self.bond_free(1) and self.bond_near()
+                    and not self.meal and not self.five and not self.race)
+
+    def together(self, i):
+        return self.bond_idle() and self.at_ease(i) and self.at_ease(1-i)
+
+    # ---- Speaking ----
+    def speak_up(self, i, text, kind='', stay=None):
+        self.speech_id += 1
+        self.speech[i] = [text, self.speech_id, self.now+(stay or seconds(text)), kind]
+
+    def bond_event(self, tag, i=None):
+        self.happened[tag] = (self.now, i)
+
+    def bond_watch(self):
+        """Notice what happened since the last look."""
+        flags = {k for k in CHAPTERS if k in self.flags}
+        now = [dict(result=(self.results[i] or {}).get('result'),
+                    gain=(self.gains[i] or [None])[0], haul=self.life.hauls[i],
+                    line=bool(self.life.lines[i]), badges=self.badge_count(i))
+               for i in range(2)]
+        saw, self.saw = self.saw, (now, flags)
+        if saw is None:
+            return
+        for key in flags-saw[1]:
+            self.bond_event(key)
+        for i, (old, new) in enumerate(zip(saw[0], now)):
+            if self.solo and i:
+                continue  # she only comes along, so the news is the player's
+            if new['result'] != old['result'] and new['result'] in ('victory', 'loss'):
+                self.bond_event('won' if new['result'] == 'victory' else 'lost', i)
+            if new['gain'] != old['gain'] and new['gain'] is not None:
+                self.bond_event('partner', i)
+            if new['badges'] > old['badges']:
+                self.bond_event('badge', i)
+            if new['haul'] is not old['haul'] and new['haul']:
+                self.bond_event('fished', i)
+                self.happened.pop('nofish', None)
+            elif old['line'] and not new['line']:
+                self.bond_event('nofish', i)
+        gap = self.bond_gap()
+        if gap is None or gap > FAR:
+            self.apart_since = self.now if self.apart_since is None else self.apart_since
+        elif gap < HEAR:
+            if (self.apart_since is not None and self.now-self.apart_since > AWAY
+                and not any(self.offline)):
+                late = 1 if self.solo else next(
+                    (i for i, p in enumerate(self.players) if p.get('moving')), 1)
+                self.bond_event('behind', late)
+            self.apart_since = None
+
+    def bond_tags(self):
+        """{tag: trainer it is about, or None} of everything that is true now."""
+        z = self.players[0]['region']
+        hour, night = self.life.hour(self.now), self.life.night(self.now)
+        tags = {REGION_IDS[z]: None, 'night' if night else 'day': None}
+        if z < OUTDOORS:
+            tags['outdoor'] = None
+            if ZONES[z].get('coast'):
+                tags['coast'] = None
+        else:
+            tags['indoor'] = None
+        for name, yes in (('morning', 6 <= hour < 9), ('noon', 11 <= hour < 13),
+                          ('dusk', 17 <= hour < 19), ('wet', self.sky in RAIN),
+                          ('storm', self.sky == '雷雨'), ('mist', self.sky == '薄雾'),
+                          ('clear', self.sky == '晴')):
+            if yes:
+                tags[name] = None
+        for tag, (at, i) in self.happened.items():
+            if self.now-at < (CHAPTER if tag in CHAPTERS else EVENT):
+                tags[tag] = i
+        for tag in CHAPTERS:
+            if tag in self.flags:
+                tags.setdefault(tag, None)
+        riders = [i for i, p in enumerate(self.players) if p.get('ride')]
+        if riders:
+            tags['mount'] = riders[0]
+            if len(riders) == 2 and not any(p['ride'].get('seat') for p in self.players):
+                tags['mount_both'] = None
+        for i in range(1 if self.solo else 2):
+            bag, coins = self.life.bags[i], self.life.coins[i]
+            if sum(bag.get(k, 0) for k in shop.BALL_KINDS) <= 2:
+                tags['lowballs'] = i
+            if coins < 4:
+                tags['poor'] = i
+            elif coins >= 250:
+                tags['rich'] = i
+        return tags
+
+    def bond_pick(self):
+        """(name, seat of A) of the next exchange, or None."""
+        tags = self.bond_tags()
+        pool = []
+        for name, (when, _) in EXCHANGES.items():
+            if self.now-self.said.get(name, -AGAIN) < AGAIN or any(t not in tags for t in when):
+                continue
+            kinds = set(when)
+            fresh = any(k in self.happened and k in CHAPTERS for k in kinds)
+            weight = (8 if kinds & EVENTS or fresh else 1.5 if kinds & CHAPTERS or not kinds
+                      else 2 if kinds <= TIMES else 4)
+            about = next((tags[t] for t in when if tags[t] is not None), None)
+            pool.append((name, about, weight))
+        if not pool:
+            return None
+        at = self.bond_rng.random()*sum(w for *_, w in pool)
+        for name, about, weight in pool:
+            at -= weight
+            if at <= 0:
+                break
+        return name, self.bond_rng.randrange(2) if about is None else about
+
+    def tick_banter(self):
+        """At most one exchange at a time, one line after the other."""
+        ease = self.at_ease(0) and self.at_ease(1)
+        gap = self.bond_gap()
+        if not ease or gap is None or gap > HEAR*1.6:
+            self.calm = self.now
+            if self.banter:
+                self.banter = []
+                self.speech = [None, None]
+            return
+        if self.banter:
+            if self.now >= self.banter_next:
+                seat, line = self.banter.pop(0)
+                self.speak_up(seat, line)
+                self.banter_next = self.speech[seat][2]+.15
+            return
+        if (self.now < self.banter_from or self.now-self.calm < CALM or gap > HEAR
+            or any(self.speech) or self.offer or self.meal or self.five or self.race
+            or self.bond_hush()):
+            return
+        found = self.bond_pick()
+        self.banter_from = self.now+self.bond_rng.uniform(*GAP)
+        if not found:
+            return
+        name, a = found
+        self.said[name] = self.now
+        names = dict(a=self.players[a].get('name') or '', b=self.partner_name(a))
+        self.banter = [(a if who == 'A' else 1-a, say(text, **names))
+                     for who, text in EXCHANGES[name][1]]
+        self.banter_next = self.now
+        for tag in EXCHANGES[name][0]:  # one remark about it is enough
+            if tag in EVENTS:
+                self.happened.pop(tag, None)
+
+    # ---- Inviting ----
+    def bond_act(self, i, action, value):
+        if action != 'bond':
+            return False
+        if self.solo and i:
+            return True
+        do, *rest = value if isinstance(value, list) and value else [None]
+        if do == 'choose' and len(rest) == 1:
+            self.choosing[i] = (
+                self.now+CHOOSING if rest[0] is True and self.bond_near() and self.bond_free(i)
+                else 0)
+        elif do == 'give' and len(rest) == 3:
+            self.give(i, *rest)
+        elif do == 'yes' and len(rest) == 1:
+            if (self.offer and type(rest[0]) is int and rest[0] == self.offer['id']
+                and self.offer['by'] != i):
+                self.bond_accept(i)
+        elif rest or not isinstance(do, str):
+            pass
+        elif do == 'poke':
+            self.choosing[i] = 0
+            self.poke(i)
+        elif do in ('five', 'eat', 'race'):
+            self.choosing[i] = 0
+            self.bond_ask(i, do)
+        return True
+
+    def bond_why_not(self, i, kind):
+        """Why this cannot be proposed now, as a line for the trainer, or ''."""
+        if kind == 'eat':
+            if self.meals_left() <= 0:
+                return '今天已经一起吃过两顿了，肚子圆圆的。明天再吃吧。'
+            if self.bread_from(i) is None:
+                return '背包里没有蜂蜜面包了。面包店的麦子那里有。'
+        if kind == 'race':
+            if self.players[i]['region'] >= OUTDOORS:
+                return '屋里可不能赛跑，会撞到桌子的。'
+            if not self.race_goal():
+                return '这附近没有地方跑，换个宽敞点的地方吧。'
+        return ''
+
+    def bond_ask(self, i, kind):
+        if not self.together(i):
+            if self.at_ease(i) and self.bond_near():
+                self.notice(i, say('{name}正忙着，等一下再说吧。', name=self.partner_name(i)))
+            return
+        offer = self.offer
+        if offer and offer['by'] != i and offer['kind'] == kind:
+            return self.bond_accept(i)  # both had the same idea
+        if offer and offer['by'] == i and offer['kind'] == kind:
+            return
+        why = self.bond_why_not(i, kind)
+        if why:
+            return self.notice(i, why)
+        self.bond_offer(i, kind)
+
+    def bond_offer(self, i, kind, **more):
+        self.banter = []
+        self.speech[1-i] = None
+        self.offer_id += 1
+        self.offer = dict(id=self.offer_id, by=i, kind=kind, until=self.now+OPEN[kind], **more)
+        self.speak_up(i, ASKS[kind], 'ask', OPEN[kind])
+        if self.solo and i == 0:
+            self.answer_at = (self.now+self.bond_rng.uniform(*COMPANION), self.offer_id)
+
+    def bond_accept(self, i):
+        offer = self.offer
+        if not self.together(i):
+            return
+        kind, by = offer['kind'], offer['by']
+        why = '' if kind == 'gift' else self.bond_why_not(by, kind)
+        self.bond_drop()
+        if why:
+            for seat in self.team(i):
+                self.notice(seat, why)
+        elif kind == 'gift':
+            self.hand_over(by, offer['item'], offer['qty'])
+        elif kind == 'eat':
+            self.eat_together(by)
+        elif kind == 'race':
+            self.start_race()
+        else:
+            self.step_closer(by)
+            self.five = dict(until=self.now+.9)
+
+    def bond_drop(self):
+        if self.offer:
+            self.speech[self.offer['by']] = None
+        self.offer = self.answer_at = None
+
+    def step_closer(self, i):
+        """Both come to the middle, side by side."""
+        a, b = (p['pos'] for p in self.players)
+        z = self.players[0]['region']
+        mid = [(a[0]+b[0])/2, (a[1]+b[1])/2]
+        left = 0 if a[0] <= b[0] else 1
+        spots = [None, None]
+        for seat, side in ((left, -SIDE), (1-left, SIDE)):
+            spots[seat] = [mid[0]+side, mid[1]]
+        if not all(clear(s, z, self.walls(0, z)) for s in spots):
+            return
+        for seat, spot in enumerate(spots):
+            self.axis[seat] = None
+            self.paths[seat] = [spot]
+
+    def bond_goal(self):
+        """Whether the solo companion walks somewhere of her own instead of following."""
+        return bool(self.five or self.meal or self.race)
+
+    # ---- High five, poke ----
+    def tick_five(self):
+        if not self.five:
+            return
+        if not (self.at_ease(0) and self.at_ease(1)):
+            self.five = None
+            return
+        if any(self.paths) and self.now < self.five['until']:
+            return
+        self.five = None
+        a, b = self.players
+        gap = self.bond_gap()
+        if gap is None or gap > REACH:
+            return
+        left = 0 if a['pos'][0] <= b['pos'][0] else 1
+        self.players[left]['face'], self.players[1-left]['face'] = 6, 2
+        self.bond_effect('five', [(a['pos'][0]+b['pos'][0])/2, (a['pos'][1]+b['pos'][1])/2])
+        self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(FIVE_DONE))
+
+    def bond_effect(self, kind, pos, seat=None):
+        self.speech_id += 1
+        self.bond_fx = dict(kind=kind, id=self.speech_id, at=self.now, seat=seat,
+                            region=self.players[0]['region'], pos=[round(v, 1) for v in pos])
+
+    def poke(self, i):
+        j = 1-i
+        if not self.together(i) or self.poked[j] and self.now-self.poked[j][-1] < POKE_WAIT:
+            return
+        self.banter = []
+        self.poked[j] = [t for t in self.poked[j] if self.now-t < 40]+[self.now]
+        self.bond_effect('poke', self.players[j]['pos'], j)
+        lines = POKED_OUT if len(self.poked[j]) > 4 else POKED
+        self.speak_up(j, self.bond_rng.choice(lines))
+
+    # ---- Eating together ----
+    def meals_left(self):
+        day = shop.day(self.life, self.now)
+        return MEALS-(self.meals[1] if self.meals[0] == day else 0)
+
+    def bread_from(self, i):
+        """Whose bread is shared: one's own first, then the friend's."""
+        return next((n for n in (i, 1-i) if self.life.bags[n].get('bread', 0) > 0), None)
+
+    def eat_together(self, i):
+        owner = self.bread_from(i)
+        self.life.bags[owner]['bread'] -= 1
+        day = shop.day(self.life, self.now)
+        self.meals = [day, self.meals[1]+1 if self.meals[0] == day else 1]
+        for n in range(2):
+            self.life.sprint[n] = max(self.life.sprint[n], self.now+MEAL_SPRINT)
+        self.want_save = True
+        self.step_closer(i)
+        self.meal = dict(at=self.now, end=self.now+MEAL_TIME, sat=False,
+                         here=[True, True], lines=self.bond_rng.sample(EATING, 2),
+                         left=self.meals_left(), owner=owner)
+
+    def tick_meal(self):
+        meal = self.meal
+        if not meal:
+            return
+        if not meal['sat']:
+            if any(self.paths) and self.now-meal['at'] < 1:
+                return
+            meal.update(sat=True, end=self.now+MEAL_TIME, at=self.now)
+            for seat in range(2):
+                self.paths[seat].clear()
+                self.players[seat].update(face=0, moving=False)
+        for seat in range(2):
+            # Walking away is always possible; the other finishes the bread.
+            up = self.now-meal['at'] > .8 and self.axis[seat] and self.axis[seat][2] > self.now
+            if up or not self.at_ease(seat) or self.players[seat].get('ride'):
+                meal['here'][seat] = False
+        if self.solo and not meal['here'][0]:
+            meal['here'][1] = False
+        for n, at in enumerate((1.2, 3.8)):
+            if len(meal['lines']) == 2-n and self.now-meal['at'] > at:
+                line, seat = meal['lines'].pop(0), n
+                if meal['here'][seat]:
+                    self.speak_up(seat, line)
+        if self.now >= meal['end'] or not any(meal['here']):
+            self.meal = None
+            text = say('{name}的蜂蜜面包，两个人分着吃完了。两个人都跑得更快了，还剩 {n} 秒。',
+                       name=self.players[meal['owner']].get('name') or '',
+                       n=max(0, round(self.life.sprint[0]-self.now)))
+            for seat in self.team(0):
+                self.notice(seat, text)
+
+    def bond_seated(self, i):
+        return bool(self.meal and self.meal['sat'] and self.meal['here'][i]
+                    or self.race and self.now < self.race['go'])
+
+    # ---- Giving ----
+    def room_for(self, i, item):
+        """How many of this item trainer i can pass on now."""
+        own = self.life.coins[i] if item == COINS else self.life.bags[i].get(item, 0)
+        if item == COINS:
+            return own
+        if item == 'balls' and not all(self.ch4_shop_ok(n, item) for n in range(2)):
+            return 0  # held balls come back later and would not fit any more
+        return max(0, min(own, shop.limit_of(item)-self.life.bags[1-i].get(item, 0)))
+
+    def give(self, i, ticket, item, qty):
+        from activities.life import ITEMS
+        self.choosing[i] = 0
+        if type(ticket) is not int or ticket != self.bond_ticket[i]:
+            return
+        if type(item) is not str or item != COINS and item not in ITEMS or type(qty) is not int:
+            return
+        # The friend may still be reading about the previous gift, or choosing one too.
+        busy = (self.fights, self.results, self.life.talk, self.life.lines, self.offline)
+        if not self.bond_near() or any(row[n] for row in busy for n in range(2)):
+            return self.notice(i, say('{name}走开了，这次没有送出去。', name=self.partner_name(i)))
+        if qty < 1 or qty > (self.life.coins[i] if item == COINS else self.life.bags[i].get(item, 0)):
+            return
+        if qty > self.room_for(i, item):
+            return self.notice(i, say('{name}的背包装不下这么多。', name=self.partner_name(i)))
+        self.hand_over(i, item, qty)
+
+    def hand_over(self, i, item, qty):
+        """The one place where something changes hands: both sides in one step."""
+        j = 1-i
+        if not 1 <= qty <= self.room_for(i, item):
+            return
+        if item == COINS:
+            self.life.coins[i] -= qty
+            self.life.coins[j] += qty
+            left = [self.life.coins[i], self.life.coins[j]]
+            what = say('{n} 金币', n=qty)
+        else:
+            self.life.bags[i][item] -= qty
+            self.life.bags[j][item] = self.life.bags[j].get(item, 0)+qty
+            left = [self.life.bags[i][item], self.life.bags[j][item]]
+            what = say('{item} ×{n}', item=shop.name_of(item), n=qty)
+        self.bond_ticket[i] += 1
+        self.changes[i] += 1
+        self.want_save = True
+        me, you = self.partner_name(j), self.partner_name(i)
+        self.banter, self.speech = [], [None, None]
+        self.bond_drop()
+        self.bond_effect('gift', self.players[j]['pos'], j)
+        self.tell(i, (
+            ('AB'[i], self.bond_rng.choice(GIVES)),
+            ('旁白', say('{me}把 {what} 送给了{you}。{me}还有 {left}，{you}现在有 {now}。', me=me,
+                       you=you, what=what, left=left[0], now=left[1])),
+            ('AB'[j], self.bond_rng.choice(THANKS))),
+            say('{me}的礼物', me=me), cue='coin' if item == COINS else 'itemGet')
+
+    # ---- Racing ----
+    def race_goal(self):
+        """A place to run to, the same way for both, or None."""
+        z = self.players[0]['region']
+        if self.race_spot and self.race_spot[:2] == (z, cell(self.players[0]['pos'])):
+            return self.race_spot[2]
+        a, b = (p['pos'] for p in self.players)
+        walls, best = self.walls(0, z), None
+        x, y = cell([(a[0]+b[0])/2, (a[1]+b[1])/2])
+        for dx, dy in ((14, 0), (-14, 0), (0, 12), (0, -12), (10, 8), (-10, 8), (10, -8),
+                       (-10, -8), (8, 0), (-8, 0), (0, 8), (0, -8)):
+            spot = center(x+dx, y+dy)
+            if not clear(spot, z, walls) or near_gate(z, x+dx, y+dy, 4):
+                continue
+            ways = [route(p, spot, z, blocked=walls) for p in (a, b)]
+            if not all(ways):
+                continue
+            far = [length(p, way) for p, way in zip((a, b), ways)]
+            if max(far) > 24*TILE:
+                continue
+            rank = abs(far[0]-far[1])+max(0, 12*TILE-min(far))
+            if best is None or rank < best[0]:
+                best = (rank, spot)
+        self.race_spot = (z, cell(self.players[0]['pos']), best and best[1])
+        return best and best[1]
+
+    def start_race(self):
+        goal = self.race_goal()
+        if not goal:
+            return
+        z = self.players[0]['region']
+        for seat in range(2):
+            self.stop(seat)
+        self.race = dict(z=z, goal=list(goal), go=self.now+READY)
+        if self.solo:
+            self.paths[1] = route(self.players[1]['pos'], list(goal), z, True, self.walls(1, z))
+
+    def tick_race(self):
+        race = self.race
+        if not race:
+            return
+        a, b = self.players
+        if any(self.fights) or any(p['region'] != race['z'] for p in (a, b)) or any(self.offline):
+            self.race = None
+            return
+        if self.now < race['go']:
+            return
+        there = [i for i, p in enumerate((a, b)) if dist(p['pos'], race['goal']) < FINISH]
+        late = self.now-race['go'] > RACE_TIME
+        if not there and not late:
+            return
+        self.race = None
+        if not there:
+            return self.speak_up(self.bond_rng.randrange(2), self.bond_rng.choice(RACE_DRAW))
+        won = there[0] if len(there) == 1 else min(
+            there, key=lambda i: dist(self.players[i]['pos'], race['goal']))
+        self.bond_effect('race', race['goal'], won)
+        self.speak_up(won, self.bond_rng.choice(RACE_WON))
+        self.banter = [(1-won, self.bond_rng.choice(RACE_LOST))]
+        self.banter_next = self.now+1.6
+
+    # ---- The companion of a solo player ----
+    def tick_companion_bond(self):
+        if self.answer_at and self.now >= self.answer_at[0]:
+            due, self.answer_at = self.answer_at[1], None
+            if self.offer and self.offer['id'] == due:
+                self.bond_accept(1)
+        if (self.offer or self.banter or any(self.speech) or self.now < self.treat[1]
+            or self.now-self.calm < CALM or not self.together(0) or self.bond_hush()):
+            return
+        self.treat[1] = self.now+20
+        mine, hers = self.life.bags
+        day = shop.day(self.life, self.now)
+        balls = sum(mine.get(k, 0) for k in shop.BALL_KINDS)
+        if self.treat[0] != day and balls <= 2 and hers.get('balls', 0) >= 4:
+            qty = min(3, self.room_for(1, 'balls'))
+            if qty:
+                self.treat[0] = day
+                return self.bond_offer(1, 'gift', item='balls', qty=qty)
+        if 'won' in self.happened and self.now-self.happened['won'][0] < 30:
+            self.happened.pop('won')
+            return self.bond_offer(1, 'five')
+        if (self.treat[0] != day and self.bread_from(1) == 1 and self.meals_left() > 0
+            and self.life.sprint[0] <= self.now):
+            self.treat[0] = day
+            return self.bond_offer(1, 'eat')
+
+    # ---- Every step ----
+    def tick_bond(self):
+        for i in range(2):
+            if self.speech[i] and self.now >= self.speech[i][2]:
+                self.speech[i] = None
+        if self.now >= self.bond_look:
+            self.bond_look = self.now+.25
+            self.bond_watch()
+        offer = self.offer
+        if offer and (self.now >= offer['until'] or not self.bond_near() or not self.at_ease(0)
+                      or not self.at_ease(1)):
+            self.bond_drop()
+        if self.solo:
+            self.tick_companion_bond()
+        self.tick_banter()
+        self.tick_five()
+        self.tick_meal()
+        self.tick_race()
+        if self.bond_fx and self.now-self.bond_fx['at'] > 2:
+            self.bond_fx = None
+        return bool(self.five or self.race)
+
+    def bond_view(self, i, z):
+        """Entry 'bond' of the trip part of the view."""
+        here = [p['region'] == z for p in self.players]
+        out = dict(say=[s and here[n] and [s[0], s[1], s[3]] or None
+                        for n, s in enumerate(self.speech)])
+        if self.bond_idle() and not (self.solo and i):
+            from activities.life import ITEMS
+            out.update(near=True, ticket=self.bond_ticket[i],
+                       meals=self.meals_left(), bread=self.bread_from(i) is not None,
+                       room={k: self.room_for(i, k) for k in (COINS, *ITEMS)
+                             if k == COINS or self.life.bags[i].get(k, 0)},
+                       theirs={k: self.life.bags[1-i].get(k, 0) for k in ITEMS
+                               if self.life.bags[i].get(k, 0)})
+        if self.offer:
+            o = self.offer
+            out['offer'] = dict(id=o['id'], by=o['by'], kind=o['kind'],
+                                left=round(o['until']-self.now, 1))
+            if o['kind'] == 'gift':
+                out['offer'].update(item=o['item'], qty=o['qty'])
+        if any(t > self.now for t in self.choosing):
+            out['choosing'] = [t > self.now for t in self.choosing]
+        meal = self.meal
+        if meal and meal['sat'] and all(here):
+            out['eat'] = [[*(round(v, 1) for v in self.players[n]['pos'])]
+                          if meal['here'][n] else None for n in range(2)]
+            out['eaten'] = round(self.now-meal['at'], 2)
+        if self.race and self.race['z'] == z:
+            out['race'] = [*self.race['goal'], round(self.race['go']-self.now, 2)]
+        fx = self.bond_fx
+        if fx and fx['region'] == z:
+            out['fx'] = [fx['kind'], fx['id'], *fx['pos'], fx['seat'],
+                         round(self.now-fx['at'], 2)]
+        return dict(bond=out)
+
+    # ---- Saves ----
+    def save_bond(self):
+        return dict(said={k: round(t, 1) for k, t in self.said.items() if self.now-t < AGAIN},
+                    meals=self.meals, treat=self.treat[0])
+
+    def load_bond(self, data):
+        """A damaged entry only means that lines may repeat. The meals count as eaten then."""
+        data = data if isinstance(data, dict) else {}
+        said = data.get('said')
+        self.said = {k: t for k, t in (said.items() if isinstance(said, dict) else ())
+                     if k in EXCHANGES and type(t) in (int, float)}
+        meals, treat = data.get('meals'), data.get('treat')
+        if isinstance(meals, list) and len(meals) == 2 and all(type(n) is int for n in meals):
+            self.meals = meals
+        elif meals is not None:
+            self.meals = [shop.day(self.life, self.now), MEALS]
+        self.treat = [treat if type(treat) is int else -1, self.now+30]
+        self.saw = None
+        self.banter_from = self.now+40
+
+
+def length(start, way):
+    """Pixels along a path as walking keeps it: the next step is the last entry."""
+    total, at = 0, start
+    for spot in reversed(way):
+        total += dist(at, spot)
+        at = spot
+    return total
+
+
+def start(f):
+    # Its own random numbers, so that nothing else in the world changes.
+    f.bond_rng = Random(f.rng.getstate()[1][0])
+    f.init_bond()
+
+
+def crossed(f, i, origin, z):
+    """Give people a moment to look around on a new map."""
+    f.banter_from = max(f.banter_from, f.now+SETTLE)
+    f.bond_drop()
+
+
+EPISODE = Episode(
+    'bond',
+    rules=Bond,
+    start=start,
+    tick=lambda f, dt: f.tick_bond(),
+    act=lambda f, i, action, value: f.bond_act(i, action, value),
+    seated=lambda f, i: f.bond_seated(i),
+    crossed=crossed,
+    view=lambda f, i, z: f.bond_view(i, z),
+    save_key='bond',
+    save=lambda f: f.save_bond(),
+    load=lambda f, value: f.load_bond(value))

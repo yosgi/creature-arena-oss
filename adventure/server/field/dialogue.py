@@ -60,6 +60,7 @@ class Dialogue:
             if (self.words[i] and not self.panel[i] and not self.fights[i] and not self.results[i]
                 and not self.players[i].get('battling') and not self.held(i)
                 and not self.offline[i] and not self.town_busy(i)
+                and not self.bond_choosing(i)
                 and not self.players[i].get('ride') and not self.players[i].get('moving')):
                 self.stop(i)
                 self.ticket += 1
