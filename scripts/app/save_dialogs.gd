@@ -1,13 +1,8 @@
 extends Control
 
-# 单人中心的覆盖层对话框（铺满父控件，半透明遮罩 + 居中面板，拦截下层点击）：
-# - show_message(title, body, buttons)：通用提示；buttons 为 [{text, accent, action: Callable, name}]
-# - show_export(progress, bridge)：导出存档文本，可复制 / 下载（Web）/ 保存到 user://（桌面）
-# - show_import(progress, bridge)：剪贴板 / 文件 → 校验 → 摘要 → 二次确认覆盖 → 写入
-# - show_rewards(progress, icons, rewards)：孵蛋奖励（每场胜利"AI 挑战胜利（难度）：孵蛋印记 +1" / 获得的蛋：蛋色 + 稀有度文字 +
-#   星数 + 孵化时长；只展示已写入成功的奖励）
-# - show_tip(tip_id)：一次性提示（pve_intro 随机挑战改版 / egg_rules 孵蛋规则 / incubator 孵化器）；关闭时发 tip_acknowledged(tip_id)
-# 文案全部经 Loc（progress.json），字体 Loc.font()；720×1280 基准下正文 >= 26，最小 22（360×640 时 11 物理像素）。
+# Overlay dialogs of the solo hub and the save page: messages, save export and import, egg rewards and one-time tips.
+# An import is checked first, then summarised, and overwrites the save only after a second confirmation.
+# Rewards are shown only when they are already stored. Closing a tip emits tip_acknowledged(tip_id).
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -91,7 +86,7 @@ func _add_status() -> void:
 	col.add_child(status_label)
 
 
-# 存档里的 UTC 时间（YYYY-MM-DDTHH:MM:SSZ）→ 人读文本：只在展示层转换为 UTC+8 并明确标注
+# Saves store UTC. Dialogs show UTC+8 and label it as such.
 const DISPLAY_OFFSET_SECONDS := 8 * 3600
 
 
@@ -103,7 +98,7 @@ static func format_time(iso: String) -> String:
 	return Loc.t("progress.time_utc8", {"time": local.substr(0, 16)})
 
 
-# ---------------------------------------------------------------- 通用提示
+# --- Message ---
 
 func show_message(title: String, body: String, button_specs: Array = []) -> void:
 	kind = "message"
@@ -124,7 +119,7 @@ func show_message(title: String, body: String, button_specs: Array = []) -> void
 		col.add_child(b)
 
 
-# ---------------------------------------------------------------- 导出
+# --- Export ---
 
 func show_export(p_progress, p_bridge = null) -> void:
 	kind = "export"
@@ -181,7 +176,7 @@ func _download_export() -> void:
 	status_label.text = Loc.t("progress.export.saved_to", {"path": ProjectSettings.globalize_path(path)}) if ok else Loc.t("progress.export.copy_failed")
 
 
-# ---------------------------------------------------------------- 导入
+# --- Import ---
 
 func show_import(p_progress, p_bridge = null) -> void:
 	kind = "import"
@@ -205,7 +200,7 @@ func show_import(p_progress, p_bridge = null) -> void:
 	buttons["Confirm"].disabled = true
 
 
-# 文本在校验之后又被改动：作废已校验的内容，必须重新检查才能覆盖
+# The text changed after the check, so it must be checked again before overwriting.
 func set_import_text(text: String) -> void:
 	import_text = text
 	if buttons.has("Confirm") and not buttons["Confirm"].disabled:
@@ -272,7 +267,7 @@ func _on_file_picked(text: String, error: String) -> void:
 	check_import()
 
 
-# 第一步：校验并显示摘要；校验通过才允许"确认覆盖"
+# Step 1: check and summarise. Only a valid save can be confirmed.
 func check_import() -> void:
 	var res: Dictionary = progress.preview_import(import_text)
 	if not bool(res.get("ok", false)):
@@ -290,7 +285,7 @@ func check_import() -> void:
 	buttons["Confirm"].disabled = false
 
 
-# 第二步：玩家确认覆盖
+# Step 2: the player confirms overwriting.
 func confirm_import() -> void:
 	if buttons["Confirm"].disabled:
 		return
@@ -308,7 +303,7 @@ func confirm_import() -> void:
 		status_label.text = Loc.t("progress.save.failed") + NEWLINE + Loc.t("progress.save.error." + str(res.get("error", "write_failed")))
 
 
-# ---------------------------------------------------------------- 奖励
+# --- Rewards ---
 
 func show_adventure_reward(p_progress, icons, reward: Dictionary) -> void:
 	kind = "adventure_reward"
@@ -386,9 +381,8 @@ func show_adventure_reward(p_progress, icons, reward: Dictionary) -> void:
 	reveal.tween_callback(func() -> void: done.disabled = false)
 
 
-# rewards：progress.take_unshown_rewards() 的结果 [{source_id, kind: "pve" | "coop", difficulty, quality, mark_gained, egg}]
-# 每场胜利一行"AI 挑战胜利（困难）：孵蛋印记 +1"（合作为"合作挑战胜利"）；获得的蛋另起一格：蛋图形（颜色）+ 稀有度文字 + 星数 +
-# 孵化时长（不泄露宝可梦）
+# rewards: from progress.take_unshown_rewards(), [{source_id, kind: "pve" or "coop", difficulty, quality, mark_gained, egg}].
+# One line per win, and a box for each egg that does not tell which creature is inside.
 func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	kind = "rewards"
 	progress = p_progress
@@ -425,7 +419,7 @@ func show_rewards(p_progress, _icons, rewards: Array) -> void:
 	var marks := UiStyle.make_label(Loc.t("progress.reward.marks_now", {"marks": progress.egg_marks()}), 28, UiStyle.GOLD)
 	marks.name = "MarksNow"
 	col.add_child(marks)
-	# 只获得印记时不提示"放进孵化器"（还没有蛋）
+	# Without an egg there is nothing to hatch yet.
 	var hint_key := "progress.reward.hint" if not eggs.is_empty() else "progress.reward.hint_marks"
 	var hint := UiStyle.make_label(Loc.t(hint_key, {"left": maxi(0, 3 - int(progress.egg_marks()))}), 24, UiStyle.MUTED)
 	hint.custom_minimum_size = Vector2(PANEL_WIDTH - 60.0, 0)
@@ -447,7 +441,7 @@ static func _source_name(rd: Dictionary) -> String:
 	return Loc.t("progress.reward.coop_name" if str(rd.get("kind", "")) == "coop" else "progress.reward.pve_name", {"difficulty": dname})
 
 
-# ---------------------------------------------------------------- 提示
+# --- Tips ---
 
 func show_tip(tip_id: String) -> void:
 	kind = "tip"

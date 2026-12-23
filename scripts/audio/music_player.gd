@@ -67,7 +67,7 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-			# 网页战斗运行于可见的 iframe；外页获得焦点仍然在玩同一局。
+			# On the web the battle runs in an iframe; focus on the surrounding page still counts as playing.
 			if parent_controlled and OS.has_feature("web") and bool(JavaScriptBridge.eval("document.visibilityState === 'visible'", true)):
 				return
 			_backgrounded = true

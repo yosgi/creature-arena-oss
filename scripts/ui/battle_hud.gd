@@ -1,42 +1,21 @@
 extends Control
 
-# 移动端竖屏战斗 HUD（v3，契约见 docs/battle_contract.md v3 节与「画面、HUD、应用层接口」，布局见 docs/mobile_battle_ui.md）。
-# 顶部：双方状态卡（YOU / RIVAL：当前主战 + 阶段星标、3 枚队员圆点〔在场 / 后备 / 助战中 / 倒地〕、HP、伙伴剩余时间）
-#       + 跨界倒计时 + 场地信息带（技能触发的地形、对手精灵球与手牌数）；
-# 中部：战场区（输入穿透给下层）；底部：精灵球 x/5 与进度、抽牌进度、设置齿轮、手牌（最多 4 张）+ 绝招卡槽。
-# 出牌：按下卡牌拖动，战场上经 ArenaView.set_aim_preview 显示预览；松手落在合法目标 → card_play_requested，
-# 否则卡牌飞回、不发信号。HUD 只读 sim，绝不直接修改 sim。全部 _draw 自绘，单节点。
-# 文字：一律 Loc.t（battle.* 在 data/i18n/battle.json；名称类 content key 见 scripts/ui/battle_text.gd），字体 Loc.font()；
-# 反馈 / 说明以 key + 参数保存，绘制时解析，切换语言（Loc.subscribe）即重绘，不影响手牌、HP 等状态。
-# 字号下限按物理像素计算（含 canvas_items 拉伸与父节点缩放）：不低于 MIN_FONT_PX；放不下时先换行、再缩小、最后省略号，不溢出卡牌 / 按钮。
+# Portrait battle HUD, drawn by one Control. It reads the simulation and never changes it; plays leave as
+# card_play_requested. The arena area lets input through to the view below.
 #
-# 拖拽目标（单手拇指可达，详见 docs/mobile_battle_ui.md）：
-#   swap      —— 战场底部"目标条"（每个存活后备一张头像卡）；也可放到本方主战附近（默认后备）或 YOU 卡（最近的后备圆点）。
-#   shield    —— 目标条中的本方主战；也可放到本方主战附近或 YOU 卡。
-#   partner   —— 目标条列出全部非主战队员：可召唤的为合法目标；助战中 / 冷却（剩余秒数）/ 倒地 / 已有伙伴等不可召唤的变灰并写明原因，
-#                落在其上不出牌（抖动 + 原因提示）。也可放到 YOU 卡上对应的队员圆点。target = {"unit_id": 后备}
-#   evolve    —— 目标条中的本方主战卡（显示"阶段 n → n+1"，满级显示 MAX 且不可落）；也可放到本方主战附近或 YOU 卡。
-#   signature —— 战场任意处，松手点即瞄准点（经 ArenaView.screen_to_world，含视角翻转）。target = {"point": 世界坐标}
-#   拖回底部手牌区或其它位置 = 取消。
-# 音效：HUD 不播放音频，只发 ui_sound(ui_id)：card_pick（开始拖牌）、card_drop（合法松手出牌）、card_reject（被拒 / 落在不可用目标）、
-#       card_return（取消飞回）、ui_click（轻点卡牌说明、结算按钮、设置齿轮）。战斗事件的声音由应用层按已结算事件播放。
+# Dragging a card (reachable with one thumb; see docs/mobile_battle_ui.md):
+#   swap, partner   a bench creature in the target strip, or its dot on the YOU card
+#   shield, evolve  the active creature in the target strip, the active unit itself, or the YOU card
+#   signature       any point in the arena; the release point is the aim point
+#   anywhere else   cancels, and the card flies back
+# Targets come from sim.card_targets. A target that cannot be used stays visible with its reason.
+# In 2v2 a shield may also go to a teammate's active unit; every other card is limited to the player's own team.
 #
-# 卡面（P0：不查文档也能看懂）：费用（精灵球）+ 类型图标、短名称、一句效果、目标预览（换人 / 伙伴 = 可选后备头像，
-#   进化 = 当前主战头像 → 下一形态头像，护盾 = 主战头像）；不可打时目标行换成原因。轻点看详情气泡（列出可换上 / 可召唤的名字、
-#   进化"当前 → 下一形态"）。拖动时目标条与反馈行写出目标名字："换上：<名字>"、"召唤：<名字>"、"皮卡丘 → 雷丘"、
-#   绝招"<所属宝可梦>：<招式>"；无效目标写出原因。目标来自核心契约 sim.card_targets(side, card_id)（缺失时按 v3 规则回退）。
-# 2v2：顶部保留计时器和双方剩余宝可梦数；左侧箭头展开四席位的头像、HP、队员状态与精灵球。
-#   护盾可作用于队友当前主战，其他卡牌仍只能作用于自己的宝可梦。
-#   结算按 winner_team 与观察者队伍判断胜负，并显示队伍结果与双方剩余宝可梦数。1v1 外观与交互不变。
-# 结算面板：击倒结束时先留 RESULT_BEAT 秒给战场收尾演出（arena_view：终结慢动作、K.O.、胜利彩纸 / 失败压暗），
-#   再以 RESULT_INTRO 秒入场（胜利放大回弹 + 顶条高光，失败轻落）；面板就位前点按只跳过入场。
-# v5（docs/v5_contract.md 第 2 节）：第 1 卡槽固定渲染常驻换人牌 "<side>_swap"（卡面"常驻 · 每次 n 球"、内框标记；打出后不隐藏、
-#   不播消失 / 补抽 / 飞回动画；不可用时置灰写原因，含 swap_cooldown 剩余秒数），第 2–4 槽为随机牌；资源行"手牌 x/3"
-#   （random_hand_count，常驻换人与绝招不计）。进化卡与详情写明"进化增加最大 HP，已损 HP 保留"，伙伴详情写新时长与伤害 / 抽牌倍率。
-#   1v1 状态卡上主战与伙伴各一条状态图标条（类别图标 + 层数 + 剩余秒）。头像在固定圆框内按不透明区域裁切，不同体型都看得见。
-# v7（docs/v7_unite_contract.md 第 5 节）：定位徽章（role_badge.gd，五定位外形 + 颜色；旧职业 id 按旧样式）画在 1v1 状态卡名字前、
-#   2v2 紧凑卡头像右上、换人 / 伙伴牌目标头像与拖拽目标条头像右下角；get_role_badges() 返回最近一帧画出的徽章。
-#   派生招式（<id>@<form>）的名称与定义按基础招式取（battle_text.gd base_move_id / move_def）。
+# Text is stored as key plus parameters and resolved while drawing, so a language change only needs a redraw.
+# Sizes are checked in physical pixels: text wraps, then shrinks to MIN_FONT_PX, then gets an ellipsis.
+#
+# Slot 1 always holds the permanent swap card "<side>_swap": it is never hidden, dealt or recycled.
+# The HUD plays no audio. It emits ui_sound: card_pick, card_drop, card_reject, card_return, ui_click.
 
 signal feed_posted(ref: Dictionary, color: Color, priority: int)
 signal card_play_requested(card_id: String, target: Dictionary)
@@ -58,17 +37,17 @@ const UnitView := preload("res://scripts/view/unit_view.gd")
 const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
 
-# 基准画布与分区高度（逻辑像素，乘以 _scale 使用）
+# Base canvas and band heights in logical pixels, multiplied by _scale.
 const BASE_W := 720.0
 const BASE_H := 1280.0
 const PAD := 18.0
-const PANEL_H := 0.0        # 状态卡面板
-const TOP_H := 62.0          # 面板 + 场地信息带
-const TOP_H_2V2 := 62.0      # 四席位详情放入可折叠侧栏
+const PANEL_H := 0.0        # status card panel
+const TOP_H := 62.0          # panel and field strip
+const TOP_H_2V2 := 62.0      # four-player details live in a drawer
 const TOP_TIMER_W := 92.0
 const TOP_TIMER_GAP := 14.0
-const BOTTOM_H := 316.0       # 资源行 + 后备绝招 + 卡牌行 + 底部安全边
-const RES_ROW_Y := 38.0       # 资源行中心（相对底部区域顶边）
+const BOTTOM_H := 316.0       # resource row, cards and bottom safe area
+const RES_ROW_Y := 38.0       # centre of the resource row, from the top of the bottom band
 const CARDS_TOP := 112.0
 const CARD_H := 180.0
 const SIG_W := 164.0
@@ -77,11 +56,11 @@ const MINI_W := 136.0
 const MINI_H := 52.0
 const CHIP_W := 220.0
 const CHIP_H := 118.0
-const CHIP_W_SINGLE := 340.0  # 只有一个目标（进化 / 护盾）时目标条更宽，放得下"当前 → 下一形态"
-const MINI_CARD_H := 68.0     # 2v2 紧凑状态卡
+const CHIP_W_SINGLE := 340.0  # wider when there is one target, to fit "current -> next form"
+const MINI_CARD_H := 68.0     # compact 2v2 status card
 const MINI_CARD_STEP := 74.0
-const GEAR_SIZE := 64.0       # 设置齿轮（资源行右端，右手拇指可达，不占战场）
-const MIN_FONT_PX := 10       # 文字下限（物理像素）
+const GEAR_SIZE := 64.0       # at the right end of the resource row, within reach of the thumb
+const MIN_FONT_PX := 10       # smallest text, in physical pixels
 
 const BASE := Color("102225")
 const PANEL := Color("172c2d")
@@ -120,94 +99,94 @@ const FEEDBACK_SECONDS := 2.6
 const SHAKE_SECONDS := 0.45
 const FLYBACK_SECONDS := 0.22
 const RECYCLE_SECONDS := 0.8
-const PENDING_SECONDS := 1.5       # 已发出出牌请求、等待 sim / 服务器结果的最长时间
+const PENDING_SECONDS := 1.5       # longest wait for the simulation or server to answer a play
 const TIP_SECONDS := 2.6
-const DRAG_THRESHOLD := 14.0       # 基准像素：超过即视为拖拽，否则为轻点
-const UNIT_DROP_RADIUS := 110.0    # 基准像素：落在本方在场单位附近即算命中
-# 触摸与模拟鼠标去重窗口：不同来源、该时间内、近位置的第二次按下视为同一次
+const DRAG_THRESHOLD := 14.0       # base pixels; less than this is a tap
+const UNIT_DROP_RADIUS := 110.0    # base pixels around an own unit that count as a hit
+# A second press from another source, this soon and this close, is the same touch (see _accept_press).
 const DEDUPE_MS := 350
 const DEDUPE_DIST := 48.0
 
-# 契约中的全部拒绝原因（卡面简写 battle.short.<reason>；长文案 reject.<reason> 由应用 agent 维护）
+# Every reject reason. battle.short.<reason> is the text on the card, reject.<reason> the long one.
 const REASONS: Array[String] = ["battle_over", "card_not_in_hand", "unknown_card", "insufficient_pokeballs", "invalid_target",
 	"swap_in_progress", "no_bench", "same_terrain", "owner_not_active", "unit_busy", "signature_cooldown",
 	"max_stage", "partner_active", "partner_cooldown", "swap_cooldown"]
-# 目标条上会让目标"不可落"的原因（其余如精灵球不足、忙碌为临时状态：仍可松手，由权威方裁决）。
-# fainted 是 card_targets 对倒地队员给出的原因（不是出牌拒绝原因）。
+# Reasons that stop a drop on a target. Others (not enough balls, busy) are temporary: the drop goes through and the
+# authority decides. fainted comes from card_targets and is not a reject reason.
 const BLOCKING_REASONS: Array[String] = ["max_stage", "partner_active", "partner_cooldown", "invalid_target", "no_bench",
 	"battle_over", "card_not_in_hand", "unknown_card", "owner_not_active", "fainted"]
 const RESULT_REASONS: Array[String] = ["knockout", "time_limit", "forfeit", "aborted", "driven_off"]
-# 击倒结束时先留给战场收尾演出（终结慢动作、K.O. 字样、胜利彩纸 / 失败压暗）的时间，再弹出结算面板；
-# 其余原因（超时 / 弃权 / 中止）直接进入面板动画。期间覆盖层已拦截输入，点按立即跳到面板。
+# After a knockout the arena gets this long for its ending before the result panel opens. The overlay already blocks input,
+# and a tap skips straight to the panel. Other endings open the panel at once.
 const RESULT_BEAT := {"victory": 0.75, "defeat": 0.6}
 const BattleAwards := preload("res://scripts/ui/battle_awards.gd")
-const RESULT_INTRO := 0.28              # 面板入场：遮罩渐深 + 面板放大回弹（胜利）/ 轻微下落（失败）
+const RESULT_INTRO := 0.28              # backdrop fades in while the panel bounces (victory) or drops slightly (defeat)
 
-var sim = null                # 鸭子类型：契约中的 BattleSim 公开字段与方法
+var sim = null                # duck-typed BattleSim
 var viewer_side := "player"
 
 var _font: Font
 var _scale := 1.0
-var _phys := 1.0                        # 本地像素 → 物理像素
+var _phys := 1.0                        # local pixels to physical pixels
 var _field_rect := Rect2()
 var _last_emitted_rect := Rect2(-1.0, -1.0, -1.0, -1.0)
 var _arena_view = null
 
-var _clock := 0.0                       # HUD 自身动画时钟（真实时间，与 sim 时间无关）
-# 合作开场 VS 画面：{top, top_sub, bottom, bottom_sub, caption}；剩余秒数由应用层每帧给出（服务端开场等待期间战斗不推进）
+var _clock := 0.0                       # animation clock in real time, independent of the simulation
+# {top, top_sub, bottom, bottom_sub, caption}. The app passes the time left each frame; the battle waits meanwhile.
 var _vs: Dictionary = {}
 var _vs_left := 0.0
 var _vs_total := 0.0
-var _frame_cache: Dictionary = {}       # U-9：_process / _draw 期间的手牌与卡牌目标缓存（"hand" / "targets:<card_id>"）
+var _frame_cache: Dictionary = {}       # hand and card targets while _process or _draw runs ("hand", "targets:<card_id>")
 var _frame_cache_on := false
-var _feedback: Dictionary = {}          # 可翻译引用 {"loc", "params"}；空 = 默认提示
+var _feedback: Dictionary = {}          # translatable reference {"loc", "params"}; empty shows the default hint
 var _feedback_until := -1.0
 var _feedback_priority := 0
 var _feedback_last_ref: Dictionary = {}
 var _feedback_last_at := -100.0
 var _shown_balls := 0.0
 var _ball_flash_until := -1.0
-# 以下按席位记录（setup 时按 sim 的全部席位重建）
+# Per side; setup rebuilds these for every side in the simulation.
 var _shown_hp: Dictionary = {"player": 1.0, "opponent": 1.0}
 var _shown_hp_unit: Dictionary = {"player": "", "opponent": ""}
 var _hit_flash_until: Dictionary = {"player": -1.0, "opponent": -1.0}
-var _alert_until: Dictionary = {"player": -1.0, "opponent": -1.0}   # 状态卡醒目闪框（对手伙伴 / 进化 / 自动绝招）
+var _alert_until: Dictionary = {"player": -1.0, "opponent": -1.0}   # status card flashes after a rival's partner, evolution or automatic ultimate
 var _last_active_id: Dictionary = {"player": "", "opponent": ""}
-var _avatar_cache: Dictionary = {}       # "creature:stage" -> Texture2D（或 null）
-var _avatar_crop: Dictionary = {}        # "creature:stage" -> Rect2（不透明区域裁切；不可读时为空矩形）
-var _status_strips: Dictionary = {}      # side -> {active: [items], partner: [items]}（最近一帧，测试用）
-var _role_badges: Array = []            # 最近一帧画出的定位徽章：[{where, unit_id, role, center, r}]（测试用）
+var _avatar_cache: Dictionary = {}       # "creature:stage" -> Texture2D or null
+var _avatar_crop: Dictionary = {}        # "creature:stage" -> opaque area, or an empty rect when the pixels cannot be read
+var _status_strips: Dictionary = {}      # side -> {active: [items], partner: [items]} from the last frame
+var _role_badges: Array = []            # badges drawn in the last frame: [{where, unit_id, role, center, r}]
 var _terrain_pulse_until := -1.0
 var _banner := ""
 var _info_open := false
 var _armed_card: Dictionary = {}
 
-# 卡牌动画状态（键为 card_id）
+# Card animations, keyed by card_id.
 var _shake_start: Dictionary = {}
 var _pending: Dictionary = {}           # card_id -> {until, pos}
 var _flyback: Dictionary = {}           # card_id -> {from, t0}
-var _drawn_at: Dictionary = {}          # card_id -> _clock（新抽到的卡弹出）
-var _recycling: Dictionary = {}         # card_id -> {card, rect, t0, sig, mini}（回收消失动画）
-var _slot_cache: Dictionary = {}        # card_id -> {card, rect, sig, mini}（最近一次的卡牌位置，供回收动画）
+var _drawn_at: Dictionary = {}          # card_id -> _clock, for the pop of a newly drawn card
+var _recycling: Dictionary = {}         # card_id -> {card, rect, t0, sig, mini} while a recycled card vanishes
+var _slot_cache: Dictionary = {}        # card_id -> {card, rect, sig, mini}: last known place, where a recycled card vanishes
 var _sig_ready_at := -100.0
 var _tip: Dictionary = {}               # {title(ref), body(ref), until, rect}
 
-# 拖拽状态
+# Dragging.
 var _press: Dictionary = {}             # {kind, index, card, start, pos, dragging, slot, mini}
-var _hover_target: Dictionary = {}      # 最近一次的落点判定结果
+var _hover_target: Dictionary = {}      # result of the last drop test
 var _last_press: Dictionary = {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
 var _last_release: Dictionary = {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
-var _ignored_kind := ""                 # 被去重吞掉的按下来源：其后续事件直到松开都忽略
+var _ignored_kind := ""                 # press source being ignored as a duplicate, until it is released
 
-# 结算覆盖层
+# Result overlay.
 var _overlay_visible := false
 var _result_title := ""                 # victory / defeat / draw
 var _result_reason := ""
 var _result_time := 0.0
 var _result_color := WHITE
 var _result_mode := "solo"
-var _result_team := ""                  # 2v2：win / lose / draw（队伍结果）；1v1 为空
-var _result_at := -100.0                # 结算面板开始入场的 _clock（之前为战场收尾演出）
+var _result_team := ""                  # 2v2: win, lose or draw; empty in 1v1
+var _result_at := -100.0                # _clock when the result panel starts to open; the arena ending plays before it
 var _rematch_voted := false
 var _button_press_until: Dictionary = {}
 var _last_team_ping_at := -100.0
@@ -226,14 +205,14 @@ var _skip_award_animation := false
 var _min_font_px := 9999
 var _overflow_count := 0
 var _ellipsis_count := 0
-var _ellipsized: Array[String] = []     # 最近被截断的原文（测试诊断用）
+var _ellipsized: Array[String] = []     # texts shortened recently
 
 
 func _ready() -> void:
 	_font = Loc.font()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
-	# 父节点是 Node2D 等非 Control 的 CanvasItem 时锚点按空矩形计算，改为手动跟随视口尺寸
+	# Anchors resolve against an empty rect under a Node2D parent, so follow the viewport size instead.
 	var parent := get_parent()
 	if parent is CanvasItem and not (parent is Control):
 		set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -252,7 +231,7 @@ func _exit_tree() -> void:
 	Loc.unsubscribe(_on_locale_changed)
 
 
-# 切换语言：所有文字都在绘制时按 key 解析，只需重绘（手牌、HP、拖拽等状态不变）
+# Text is resolved while drawing, so only a redraw is needed.
 func _on_locale_changed(_code: String) -> void:
 	_font = Loc.font()
 	queue_redraw()
@@ -264,7 +243,7 @@ func _fit_viewport() -> void:
 	size = rect.size
 
 
-# ---------------------------------------------------------------- 公开接口
+# --- Public API ---
 
 func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	sim = battle_sim
@@ -313,7 +292,7 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 		_hit_flash_until[side] = -1.0
 	_shown_balls = float(_side_state(viewer_side).get("pokeballs", 0))
 	if sim != null and bool(sim.is_over):
-		# 接入已结束的对局（重连 / 换屏）：没有收尾演出，面板直接就位
+		# Joined a finished battle after a reconnect: no arena ending, the panel is simply there.
 		_show_result(str(sim.winner), str(_sim_get("end_reason", "")), float(sim.elapsed), str(_sim_get("winner_team", "")), false)
 	_update_layout()
 	if is_inside_tree():
@@ -321,7 +300,7 @@ func setup(battle_sim, p_viewer_side: String = "player") -> void:
 	queue_redraw()
 
 
-# 画面层：屏幕↔世界换算、单位屏幕位置与瞄准预览。HUD 与 ArenaView 须处于同一坐标系（同一父节点、原点对齐）。
+# Used for coordinate conversion, unit positions and aim previews. HUD and ArenaView need the same parent and origin.
 func set_arena_view(view) -> void:
 	_arena_view = view
 	if _arena_view != null and _field_rect.size.x > 0.0:
@@ -332,8 +311,8 @@ func get_field_rect() -> Rect2:
 	return _field_rect
 
 
-# 结算覆盖层按钮："solo" → 再来一局 + 主菜单；"duo" → 再来一局（投票，按下后显示等待对手）+ 离开。
-# 兼容并行开发期的旧调用形式 set_result_actions("REMATCH", "LEAVE" | "MENU")：第二个参数为 LEAVE 视为 duo。
+# "solo": rematch and main menu. "duo": rematch vote and leave.
+# Older callers pass ("REMATCH", "LEAVE" | "MENU"); LEAVE as the second argument means duo.
 func set_result_actions(mode: String, exit_label: String = "") -> void:
 	if mode in ["duo", "solo", "coop"]:
 		_result_mode = mode
@@ -343,14 +322,14 @@ func set_result_actions(mode: String, exit_label: String = "") -> void:
 	queue_redraw()
 
 
-# 暂停 / 断线横幅（战场顶部），"" 清除。文案由调用方（应用层）本地化后传入，HUD 原样显示。
+# The caller passes text that is already localised; "" clears the banner.
 func set_status_banner(text: String) -> void:
 	_banner = text
 	queue_redraw()
 
 
-# 开场 VS 画面：info 为空或 seconds <= 0 时隐藏。同一场内重复调用只更新剩余时间（总时长取首次）。
-# 显示期间吞掉全部指针输入（开场不能出牌）。
+# Hidden when info is empty or seconds <= 0. Later calls for the same battle only update the time left.
+# Swallows all pointer input while visible, so no card can be played during the intro.
 func set_vs_intro(info: Dictionary, seconds: float) -> void:
 	if info.is_empty() or seconds <= 0.0:
 		if _vs_left > 0.0:
@@ -386,7 +365,7 @@ func show_team_ping_sent(kind: String) -> void:
 		queue_redraw()
 
 
-# 决胜战支援的提示（文案由调用方给 key / 参数；mate = 队友支援我，否则为支援方自己的反馈）
+# mate = a teammate supported me; otherwise this is feedback on the supporter's own action.
 func show_support_feedback(key: String, params: Dictionary, mate: bool) -> void:
 	_feed(key, params, TeamView.MATE if mate else GOLD, 2.5, 2, true)
 	queue_redraw()
@@ -407,7 +386,7 @@ func handle_event(ev: Dictionary) -> void:
 	var side: String = str(ev.get("side", ""))
 	var rel: String = _rel(side)
 	var mine := rel == "self"
-	var mate := rel == "mate"     # 2v2 队友：友方文案，不当作"对手"
+	var mate := rel == "mate"     # teammates get friendly wording, not the rival's
 	_track_battle_stats(ev, type)
 	match type:
 		"battle_started":
@@ -429,7 +408,7 @@ func handle_event(ev: Dictionary) -> void:
 				var card: Dictionary = ev.get("card", {})
 				var cid: String = str(card.get("card_id", ""))
 				if cid != "" and not _is_fixed_swap(card):
-					_drawn_at[cid] = _clock   # 常驻换人牌不播补抽弹出
+					_drawn_at[cid] = _clock   # the permanent swap card never plays the draw animation
 				if str(ev.get("reason", "")) != "start" and not card.is_empty():
 					_feed("battle.feed.drew", {"card": _card_title_ref(card)}, MUTED, 1.6, 0)
 		"pokeballs_changed":
@@ -512,10 +491,10 @@ func handle_event(ev: Dictionary) -> void:
 				else:
 					_feed("battle.feed.rival_status", {"name": tname, "status": stref}, MUTED, 1.4, importance)
 		"status_no_effect":
-			# 招式状态被属性免疫拒绝（寄生种子对草属性）：说明招式没有效果，免得施放方以为技能没放出去
+			# The target is immune to the status: say so, or the caster may think the move never fired.
 			var iref := _move_ref(str(ev.get("move_id", "")))
 			var iname := _unit_ref(str(ev.get("unit_id", "")))
-			# 本方施放的招式落空时提到普通优先级（不被抽牌等信息行盖掉）
+			# Raise the priority of the player's own misses so card draws do not hide them.
 			var ipri := 1 if _rel(_side_of(str(ev.get("source_id", "")))) == "self" else 0
 			if mine or mate:
 				_feed("battle.feed.status_no_effect", {"name": iname, "move": iref}, MUTED, 1.6, ipri)
@@ -560,7 +539,6 @@ func handle_event(ev: Dictionary) -> void:
 			var target_side: String = _side_of(str(ev.get("target_id", "")))
 			if target_side != "" and int(ev.get("amount", 1)) > 0 and not bool(ev.get("periodic", false)):
 				_hit_flash_until[target_side] = _clock + 0.25
-			# v5：暴击 / 守住挡下
 			var src_id: String = str(ev.get("source_id", ""))
 			if bool(ev.get("critical", false)) and src_id != "":
 				var src_rel := _rel(_side_of(src_id))
@@ -703,9 +681,8 @@ func _tutorial_card() -> Dictionary:
 	return {}
 
 
-# ---------------------------------------------------------------- 测试与演示用只读辅助（契约之外）
+# --- Read-only access for tests and demos ---
 
-# 当前反馈行文字（按当前语言解析）
 func get_feedback_text() -> String:
 	return BattleText.resolve(_feedback_ref())
 
@@ -714,12 +691,12 @@ func is_overlay_visible() -> bool:
 	return _overlay_visible
 
 
-# "标题|原因"（按当前语言解析）
+# "title|reason"
 func get_result_text() -> String:
 	return "%s|%s" % [_result_title_text(), _result_reason_text()]
 
 
-# 2v2 队伍结果行（按当前语言解析）；1v1 为空
+# Team result line in 2v2, "" in 1v1.
 func get_result_team_text() -> String:
 	if _result_team == "" or not _overlay_visible:
 		return ""
@@ -740,7 +717,7 @@ func is_dragging() -> bool:
 	return not _press.is_empty() and bool(_press.get("dragging", false))
 
 
-# 状态卡矩形。which：1v1 为 "you" / "rival"；2v2 另有 "mate"、"foe1"（= "rival"）、"foe2"。不存在返回空矩形。
+# which: "you" or "rival", and in 2v2 also "mate", "foe1" (same as "rival") and "foe2". Empty rect when absent.
 func get_status_card_rect(which: String) -> Rect2:
 	if _team_mode():
 		var side := ""
@@ -760,7 +737,7 @@ func get_status_card_rect(which: String) -> Rect2:
 	return get_player_card_rect(_rival_side())
 
 
-# 某席位的状态卡矩形：1v1 为 YOU / RIVAL 卡；2v2 为紧凑卡（左列 我方 / 队友，右列 对手 1 / 2）
+# 1v1: the YOU or RIVAL card. 2v2: a compact card, own team on the left and rivals on the right.
 func get_player_card_rect(side: String) -> Rect2:
 	var cards := _player_cards()
 	return cards.get(side, Rect2())
@@ -794,7 +771,7 @@ func _top_timer_rect() -> Rect2:
 	return Rect2(size.x * 0.5 - TOP_TIMER_W * s * 0.5, y, TOP_TIMER_W * s, 38.0 * s)
 
 
-# 状态卡上某队员圆点的中心（任一席位）；不存在返回 (-1, -1)
+# (-1, -1) when the unit has no dot.
 func get_team_dot_center(unit_id: String) -> Vector2:
 	var cards := _player_cards()
 	for side in cards:
@@ -823,14 +800,13 @@ func get_hand_slot_rect(index: int) -> Rect2:
 	return Rect2(PAD * s + (cw + CARD_GAP * s) * float(index), y0 + CARDS_TOP * s, cw, CARD_H * s)
 
 
-# 设置齿轮：资源行右端
 func get_settings_button_rect() -> Rect2:
 	var s: float = _scale
 	var gs: float = GEAR_SIZE * s
 	return Rect2(size.x - PAD * s - gs, _bottom_top() + RES_ROW_Y * s - gs * 0.5, gs, gs)
 
 
-# 卡牌当前所在矩形（手牌槽 / 绝招槽 / 后备小卡）；不在手中返回空矩形
+# Empty rect when the card is not in the hand.
 func get_card_rect(card_id: String) -> Rect2:
 	for e in _card_slots():
 		var d: Dictionary = e
@@ -839,7 +815,7 @@ func get_card_rect(card_id: String) -> Rect2:
 	return Rect2()
 
 
-# 拖拽某类卡时的目标条（战场底部）：[{unit_id, rect, legal, reason, label}]
+# Target strip for a card kind: [{unit_id, rect, legal, reason, label}]
 func get_drop_chips(kind: String) -> Array:
 	var card: Dictionary = {}
 	for c in _hand():
@@ -860,14 +836,14 @@ func get_drop_chips(kind: String) -> Array:
 	return out
 
 
-# 正在拖拽时反馈行的提示文字（按当前语言解析）；未拖拽返回 ""
+# "" when nothing is being dragged.
 func get_drag_hint_text() -> String:
 	if not is_dragging():
 		return ""
 	return str(_drag_hint()[0])
 
 
-# 卡面显示的文字（测试用）：{name, effect, reason, cost, targets: [目标行头像的 unit_id], owner, move}
+# {name, effect, reason, cost, targets: [unit_id], owner, move}
 func get_card_face(card_id: String) -> Dictionary:
 	for c in _hand():
 		var cd: Dictionary = c
@@ -899,25 +875,23 @@ func get_card_state(card_id: String) -> Dictionary:
 	return {}
 
 
-# 资源行的随机手牌计数文字（"手牌 x/3"，按当前语言解析）
 func get_hand_count_text() -> String:
 	var hand_max: int = maxi(1, int((_cfg_section("resources").get("draw", {}) as Dictionary).get("hand_max", 3)))
 	return Loc.t("battle.hud.hand_count", {"n": _random_hand_count(), "max": hand_max})
 
 
-# 正在播放回收消失动画的卡牌 id
 func get_recycling_ids() -> Array:
 	return _recycling.keys()
 
 
-# 自上次调用以来绘制过的最小字号（物理像素），调用后重置
+# Smallest font size drawn since the last call, in physical pixels. Reading it resets it.
 func take_min_font_px() -> int:
 	var v := _min_font_px
 	_min_font_px = 9999
 	return v
 
 
-# 自上次调用以来超出可用宽度的文字次数（应恒为 0）与被省略号截断的次数，调用后重置
+# Texts wider than their space since the last call (should always be 0). Reading it resets it.
 func take_overflow_count() -> int:
 	var v := _overflow_count
 	_overflow_count = 0
@@ -936,7 +910,7 @@ func take_ellipsized_texts() -> Array[String]:
 	return v
 
 
-# ---------------------------------------------------------------- 布局
+# --- Layout ---
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -961,7 +935,7 @@ func _update_layout() -> void:
 		layout_changed.emit(_field_rect)
 
 
-# 决胜战支援面板从手牌行起画，保留资源行与设置按钮。
+# The support panel of a deciding battle starts here and leaves the resource row and settings button visible.
 func get_bottom_free_top() -> float:
 	return _bottom_top() + CARDS_TOP * _scale
 
@@ -970,7 +944,7 @@ func _bottom_top() -> float:
 	return size.y - BOTTOM_H * _scale
 
 
-# 本地像素 → 物理像素（含 canvas_items 拉伸与父节点缩放）
+# Includes canvas stretching and parent scaling.
 func _update_phys() -> void:
 	if not is_inside_tree():
 		_phys = 1.0
@@ -979,7 +953,7 @@ func _update_phys() -> void:
 	_phys = maxf(0.05, xf.get_scale().x)
 
 
-# 战场区返回 false，让触摸/鼠标落到下层（画面层或其他 Control）；拖拽中的事件由 GUI 焦点继续送到 HUD
+# False over the arena, so presses reach the view below. A drag in progress still arrives through GUI focus.
 func _has_point(point: Vector2) -> bool:
 	if not Rect2(Vector2.ZERO, size).has_point(point):
 		return false
@@ -990,7 +964,7 @@ func _has_point(point: Vector2) -> bool:
 	return point.y < _field_rect.position.y or point.y >= _field_rect.end.y
 
 
-# ---------------------------------------------------------------- 输入
+# --- Input ---
 
 func _gui_input(event: InputEvent) -> void:
 	if _vs_left > 0.0:
@@ -1000,7 +974,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.canceled:
-			# 系统手势 / 来电打断：取消拖拽，不当作松手出牌
+			# Interrupted by a system gesture or a call: cancel the drag instead of playing the card.
 			_cancel_drag()
 		elif touch.pressed:
 			_on_pointer_down("touch", touch.index, touch.position)
@@ -1025,9 +999,9 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-# emulate_mouse_from_touch 打开时，一次触摸会同时产生 ScreenTouch/Drag 与模拟的 MouseButton/Motion（顺序因平台而异；
-# Web 浏览器还可能在 touchend 后补发兼容鼠标事件）。规则：同一时刻只跟随一个来源；
-# 另一来源在 DEDUPE_MS 内、DEDUPE_DIST 内的按下（相对上一次按下或松开位置）视为同一次触摸的影子，连同其后续事件一起忽略。
+# With emulate_mouse_from_touch one touch produces both touch and mouse events, in an order that depends on the platform;
+# browsers may also add mouse events after touchend. Only one source is followed at a time. A press from the other source
+# within DEDUPE_MS and DEDUPE_DIST of the last press or release is its shadow, and is ignored with everything after it.
 func _accept_press(kind: String, pos: Vector2) -> bool:
 	var now: int = Time.get_ticks_msec()
 	var dist: float = DEDUPE_DIST * maxf(_scale, 0.25)
@@ -1041,14 +1015,14 @@ func _accept_press(kind: String, pos: Vector2) -> bool:
 func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	if not _press.is_empty():
 		if str(_press["kind"]) != kind:
-			_ignored_kind = kind   # 正在跟随另一来源：这一来源的整次按下都忽略
+			_ignored_kind = kind   # following the other source, so ignore this whole press
 		return
 	if not _accept_press(kind, pos):
 		_ignored_kind = kind
 		return
 	_ignored_kind = ""
 	_last_press = {"kind": kind, "ms": Time.get_ticks_msec(), "pos": pos}
-	# 设置齿轮：任何时候可用（含结算覆盖层）
+	# The settings button works at any time, also over the result overlay.
 	if not (_overlay_visible and (_report_open or not get_result_awards().is_empty())) and get_settings_button_rect().grow(6.0 * _scale).has_point(pos):
 		_button_press_until["gear"] = _clock + 0.14
 		ui_sound.emit("ui_click")
@@ -1056,7 +1030,7 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 		queue_redraw()
 		return
 	if _overlay_visible:
-		# 面板未就位时点按只跳过入场，避免收尾演出期间误触"再来一局 / 主菜单"
+		# Until the panel is in place a tap only skips the intro, so nobody hits a result button by accident.
 		if get_result_intro_progress() < 1.0:
 			skip_result_intro()
 			return
@@ -1095,7 +1069,7 @@ func _on_pointer_down(kind: String, index: int, pos: Vector2) -> void:
 			_press = {"kind": kind, "index": index, "card": d["card"], "start": pos, "pos": pos, "dragging": false, "slot": rect, "mini": bool(d.get("mini", false))}
 			queue_redraw()
 			return
-	# 绝招槽里还没有卡：轻点显示蓄力说明
+	# Empty ultimate slot: a tap explains how it charges.
 	if signature_slot_unlocked() and get_signature_slot_rect().has_point(pos):
 		ui_sound.emit("ui_click")
 		_show_charge_tip()
@@ -1107,7 +1081,7 @@ func _on_pointer_move(kind: String, index: int, pos: Vector2) -> void:
 	_press["pos"] = pos
 	if not bool(_press["dragging"]) and pos.distance_to(_press["start"]) > DRAG_THRESHOLD * _scale:
 		if bool(_press["mini"]):
-			return   # 后备的绝招小卡不可拖
+			return   # ultimates of benched creatures cannot be dragged
 		_press["dragging"] = true
 		ui_sound.emit("card_pick")
 	if bool(_press["dragging"]):
@@ -1135,7 +1109,7 @@ func _on_pointer_up(kind: String, index: int, pos: Vector2) -> void:
 			_flyback[cid] = {"from": pos, "t0": _clock}
 			var blocked: String = str(drop.get("blocked_reason", ""))
 			if blocked != "":
-				# 落在不可用目标（如冷却中的后备、已满级）：抖动并提示原因，不出牌
+				# Dropped on an unusable target: shake and show the reason.
 				_shake_start[cid] = _clock
 				_feed("battle.hint.blocked", {"reason": drop.get("blocked_ref", _short_ref(blocked))}, RED, FEEDBACK_SECONDS, 2, true)
 				ui_sound.emit("card_reject")
@@ -1209,7 +1183,7 @@ func _update_armed_preview() -> void:
 		"unit_id": str(_armed_card.get("unit_id", "")), "move_id": str(_armed_card.get("move_id", "")), "valid": true})
 
 
-# 落点判定：{legal, target, where, chip_unit, blocked_reason, blocked_ref}
+# {legal, target, where, chip_unit, blocked_reason, blocked_ref}
 func _drop_target(card: Dictionary, pos: Vector2) -> Dictionary:
 	var kind: String = str(card["kind"])
 	var out := {"legal": false, "target": {}, "where": "none"}
@@ -1230,7 +1204,7 @@ func _drop_target(card: Dictionary, pos: Vector2) -> Dictionary:
 			if mate_hit != "" and not you.has_point(pos):
 				if kind == "shield" and mate_hit == _active_id(str(_mates()[0])):
 					return {"legal": true, "target": {"unit_id": mate_hit}, "where": "mate", "chip_unit": mate_hit}
-				# 换人、进化和伙伴仍只作用于自己的队伍。
+				# Swap, evolve and partner cards only work on the player's own team.
 				return {"legal": false, "target": {}, "where": "mate", "chip_unit": mate_hit, "blocked_reason": "not_yours",
 					"blocked_ref": BattleText.loc_ref("battle.hint.not_yours")}
 			if (not _team_mode() or _info_open) and you.has_point(pos):
@@ -1313,7 +1287,7 @@ func _update_preview() -> void:
 	_arena_view.set_aim_preview(preview)
 
 
-# 2v2：落点处的队友目标（队友状态卡或队友在场的主战 / 伙伴附近）；没有返回 ""
+# 2v2: a teammate's status card or a unit of theirs on the field; "" when there is none.
 func _teammate_target_at(pos: Vector2) -> String:
 	if not _team_mode():
 		return ""
@@ -1358,7 +1332,7 @@ func _show_card_tip(card: Dictionary) -> void:
 			body = BattleText.loc_ref("battle.tip.shield", {"pct": roundi(float(def.get("damage_reduction", 0.4)) * 100.0), "seconds": roundi(float(def.get("duration", 2.0)))})
 		"partner":
 			var pdef: Dictionary = _cfg_section("cards").get("partner", {})
-			# v5：伙伴削弱写进说明（时长、伤害倍率、抽牌进度倍率、召回冷却）
+			# A partner is weaker than an active unit, so the tip lists its limits.
 			body = BattleText.loc_ref("battle.tip.partner", {"seconds": roundi(float(pdef.get("duration", 5.0))), "cooldown": roundi(float(pdef.get("recall_cooldown", 18.0))),
 				"atk": roundi(float(pdef.get("attack_mult", 0.8)) * 100.0), "names": _target_names_ref(card)})
 		"evolve":
@@ -1430,7 +1404,7 @@ func _press_result_button(pos: Vector2) -> void:
 	queue_redraw()
 
 
-# ---------------------------------------------------------------- 事件反馈
+# --- Event feedback ---
 
 func _on_card_played(ev: Dictionary, rel: String) -> void:
 	var cid: String = str(ev.get("card_id", ""))
@@ -1461,7 +1435,7 @@ func _on_card_played(ev: Dictionary, rel: String) -> void:
 					_feed("battle.feed.rival_auto_cast", {"move": mref}, ALERT, FEEDBACK_SECONDS, 3, true)
 					_alert_until[str(ev.get("side", ""))] = _clock + 1.6
 		_:
-			pass   # 伙伴 / 进化：随后的 partner_summoned / evolved 给出具体文案
+			pass   # partner_summoned or evolved follows with the specific text
 
 
 func _on_rejected(card_id: String, reason: String) -> void:
@@ -1550,7 +1524,7 @@ func _on_evolved(ev: Dictionary, rel: String) -> void:
 		_alert_until[str(ev.get("side", ""))] = _clock + 1.6
 
 
-# 胜负：有 winner_team（v4 核心；2v2 的 winner 本身就是队伍）时与观察者所在队伍比较；否则按旧 1v1 规则比较席位。
+# Compares winner_team with the viewer's team when present (in 2v2 the winner is itself a team); otherwise compares sides.
 func _show_result(winner: String, reason: String, time_sec: float, winner_team: String = "", intro: bool = true) -> void:
 	_overlay_visible = true
 	_cancel_drag(false)
@@ -1568,10 +1542,10 @@ func _show_result(winner: String, reason: String, time_sec: float, winner_team: 
 		outcome = "victory"
 	elif winner != "" and winner != "draw" and _all_sides().has(winner):
 		outcome = "defeat"
-	# 服务端中止（如进程关闭）：winner_team = "none" / reason = "aborted"，不判平局
+	# Aborted by the server; this is not a draw.
 	if wt == "none" or reason == "aborted":
 		outcome = "aborted"
-	# 剧情战：对手自己退走，既不是胜利也不是落败
+	# Story battle: the opponent retreated, so nobody won.
 	if reason == "driven_off":
 		outcome = "driven_off"
 	_result_title = outcome
@@ -1588,14 +1562,14 @@ func _show_result(winner: String, reason: String, time_sec: float, winner_team: 
 		_result_at = _clock + (float(RESULT_BEAT.get(outcome, 0.0)) if reason == "knockout" else 0.0)
 
 
-# 结算面板入场进度：0 = 仍在战场收尾演出（不画覆盖层），1 = 面板完全就位（按钮可按）
+# 0 = the arena ending is still playing, 1 = the panel is in place and its buttons work.
 func get_result_intro_progress() -> float:
 	if not _overlay_visible:
 		return 0.0
 	return clampf((_clock - _result_at) / RESULT_INTRO, 0.0, 1.0)
 
 
-# 跳过收尾演出与面板入场（点按覆盖层 / 测试）
+# Used by taps on the overlay.
 func skip_result_intro() -> void:
 	if _overlay_visible:
 		_result_at = minf(_result_at, _clock - RESULT_INTRO)
@@ -1614,7 +1588,7 @@ func _result_reason_text() -> String:
 		return ""
 	if RESULT_REASONS.has(_result_reason):
 		return Loc.t("battle.result.reason.%s" % _result_reason)
-	return ""   # 未知原因不显示原始码
+	return ""   # never show an unknown code to the player
 
 
 func _feed(key: String, params: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
@@ -1625,8 +1599,9 @@ func _feed_ref(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS,
 	_set_feedback(ref, color, seconds, priority, force)
 
 
-# priority：0 信息（抽牌 / 得球 / 状态）< 1 普通 < 2 重要（被拒 / 结算 / 倒地 / 进化）< 3 警报（对手绝招预警、伙伴、进化、自动绝招）。
-# 低优先级文案不覆盖仍在显示的高优先级文案；force 忽略优先级。ref 为空 = 默认提示。
+# Priorities: 0 information, 1 normal, 2 important (rejected, fainted, evolved, result), 3 alert (rival ultimate, partner,
+# evolution). A lower priority never replaces a higher one that is still visible, unless force is set.
+# An empty ref restores the default hint.
 func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECONDS, priority: int = 1, force: bool = false) -> void:
 	if not ref.is_empty():
 		feed_posted.emit(ref, color, priority)
@@ -1649,7 +1624,6 @@ func _set_feedback(ref: Dictionary, color: Color, seconds: float = FEEDBACK_SECO
 	_feedback_until = _clock + seconds if seconds > 0.0 else -1.0
 
 
-
 func get_ticker_hint() -> String:
 	if is_dragging():
 		return str(_drag_hint()[0])
@@ -1666,7 +1640,7 @@ func _feedback_ref() -> Dictionary:
 	return _feedback
 
 
-# ---------------------------------------------------------------- 每帧
+# --- Per frame ---
 
 func _process(delta: float) -> void:
 	_begin_frame_cache()
@@ -1674,9 +1648,8 @@ func _process(delta: float) -> void:
 	_end_frame_cache()
 
 
-# U-9：一次 _process / _draw 内多处要手牌与卡牌目标（目标探测会对每个队员调 can_play_card），每次都向核心取会在
-# 低端机上制造大量临时数组。只在 _process / _draw 执行期间缓存（结束即清空），期间核心状态不变；
-# 帧外调用（输入处理、测试直接查询）照旧每次实时读取。
+# One frame asks for the hand and the card targets many times, and each request builds temporary arrays in the core.
+# Cache them only while _process or _draw runs, when the core cannot change. Input and direct queries read live values.
 func _begin_frame_cache() -> void:
 	_frame_cache.clear()
 	_frame_cache_on = true
@@ -1720,7 +1693,7 @@ func _process_frame(delta: float) -> void:
 		_expire_card_anims()
 		if _overlay_visible and not _press.is_empty():
 			_cancel_drag(false)
-		# 拖拽中施放者在动：持续刷新预览
+		# The caster moves during a drag, so keep the preview up to date.
 		if is_dragging():
 			_hover_target = _drop_target(_press["card"], _press["pos"])
 			_update_preview()
@@ -1773,7 +1746,7 @@ func _update_shown_hp(side: String, delta: float) -> void:
 	_shown_hp[side] = move_toward(cur, ratio, 1.2 * delta)
 
 
-# ---------------------------------------------------------------- sim 读取（只读）
+# --- Reading the simulation ---
 
 func _sim_get(key: String, fallback = null):
 	if sim == null:
@@ -1800,7 +1773,7 @@ func _cfg_section(name: String) -> Dictionary:
 	return d if d is Dictionary else {}
 
 
-# 1v1 的对手席位；2v2 为第一个敌方席位
+# In 2v2 the first enemy side.
 func _rival_side() -> String:
 	var e := _enemies()
 	if not e.is_empty():
@@ -1828,7 +1801,7 @@ func _mates() -> Array:
 	return TeamView.teammates(sim, viewer_side) if sim != null else []
 
 
-# (本队存活宝可梦数, 敌队存活宝可梦数)
+# (own team alive, enemy team alive)
 func _alive_by_relation() -> Vector2i:
 	var ours := 0
 	var theirs := 0
@@ -1935,7 +1908,7 @@ func _ug(unit, key: String, fallback):
 	return v if v != null else fallback
 
 
-# (当前阶段, 最终阶段)
+# (current stage, final stage)
 func _unit_stage(unit) -> Vector2i:
 	if unit == null:
 		return Vector2i(1, 1)
@@ -1992,7 +1965,7 @@ func _auto_unlocked(unit_id: String) -> bool:
 	return st.y > 1 and st.x >= st.y
 
 
-# 满级主战的自动绝招剩余秒（-1 不适用）：优先用画面层的本地连续计时
+# Seconds until the ultimate fires by itself, -1 when not applicable. The view's clock is continuous, so prefer it.
 func _auto_left(unit_id: String) -> float:
 	if not _auto_unlocked(unit_id) or _active_id(viewer_side) != unit_id:
 		return -1.0
@@ -2002,7 +1975,7 @@ func _auto_left(unit_id: String) -> float:
 	return maxf(0.0, _auto_window() - float(_ug(u, "signature_ready_time", 0.0)))
 
 
-# 在场单位；暂时无在场单位（换人进场中）时回退到最近一次的在场单位
+# Falls back to the last unit on the field while a swap is in progress.
 func _display_unit(side: String):
 	if sim == null:
 		return null
@@ -2053,7 +2026,7 @@ func _card_title_ref(card: Dictionary) -> Dictionary:
 	return BattleText.card_ref(str(card.get("def_id", "")), _cfg())
 
 
-# 卡面简写原因（battle.short.<reason>）；伙伴冷却带最短剩余秒数
+# Partner cooldowns include the shortest time left.
 func _short_ref(reason: String) -> Dictionary:
 	if reason == "":
 		return {}
@@ -2085,7 +2058,7 @@ func _team_ids(side: String) -> Array:
 	return (teams as Dictionary).get(side, []) if teams is Dictionary else []
 
 
-# 卡面显示状态：可否打出用"探测目标"判定（绝招用对方在场单位位置作瞄准点，其余用缺省目标）
+# Playability is tested with a probe target: an opposing unit's position for ultimates, the default target otherwise.
 func _card_info(card: Dictionary) -> Dictionary:
 	var probe: Dictionary = {}
 	var kind: String = str(card["kind"])
@@ -2115,7 +2088,6 @@ func _card_info(card: Dictionary) -> Dictionary:
 	return {"ok": ok, "reason": reason, "short_ref": short_ref, "cost": _cost_of(card), "status_ref": status_ref}
 
 
-# 目标不可用时的显示文案
 func _target_block_ref(card: Dictionary, unit_id: String, reason: String) -> Dictionary:
 	var u = _units().get(unit_id)
 	if u != null and not u.is_alive():
@@ -2142,7 +2114,7 @@ static func _vec(v) -> Vector2:
 	return Vector2.ZERO
 
 
-# ---------------------------------------------------------------- 坐标（委托 ArenaView，缺省时按同样规则自算）
+# --- Coordinates (from ArenaView, or the same rules without one) ---
 
 func _arena_size() -> Vector2:
 	var a: Array = _cfg_section("arena").get("size", [480, 576])
@@ -2186,7 +2158,7 @@ func _unit_screen_pos(unit_id: String) -> Vector2:
 	return _world_to_screen(_vec(u.position)) if u != null else Vector2(-9999, -9999)
 
 
-# YOU 卡上离落点最近的非主战队员圆点；bench_only 时只取存活 benched 非伙伴
+# Nearest dot of a benched team member. bench_only keeps living ones that are not already partners.
 func _nearest_team_dot(pos: Vector2, bench_only: bool) -> String:
 	var best := ""
 	var best_d := 30.0 * _scale
@@ -2205,10 +2177,10 @@ func _nearest_team_dot(pos: Vector2, bench_only: bool) -> String:
 	return best
 
 
-# ---------------------------------------------------------------- 卡槽
+# --- Card slots ---
 
-# 当前可交互的卡牌位置：[{card, rect, mini, sig}]（手牌槽、绝招槽、后备的绝招小卡）
-# v5：常驻换人牌固定第 1 槽（index 0），随机牌从第 2 槽开始；手中没有常驻换人牌（旧核心）时按旧规则从第 1 槽排。
+# Cards that can be touched now: [{card, rect, mini, sig}]. The permanent swap card takes slot 0 and random cards start at
+# slot 1. Without a permanent swap card random cards start at slot 0.
 func _card_slots() -> Array:
 	var out: Array = []
 	var hand := _hand()
@@ -2233,7 +2205,7 @@ func _card_slots() -> Array:
 	return out
 
 
-# 常驻换人牌（契约 v5：card_id = "<side>_swap"）
+# The core names it "<side>_swap".
 func _is_fixed_swap_id(card_id: String) -> bool:
 	return card_id == "%s_swap" % viewer_side
 
@@ -2249,7 +2221,7 @@ func _has_fixed_swap(hand: Array) -> bool:
 	return false
 
 
-# 随机手牌数（不含常驻换人与绝招）：优先 side_state.random_hand_count
+# Without the permanent swap card and ultimates.
 func _random_hand_count() -> int:
 	var st := _side_state(viewer_side)
 	if st.has("random_hand_count"):
@@ -2273,9 +2245,9 @@ func _mini_rect(i: int) -> Rect2:
 	return Rect2(sig.end.x - MINI_W * s * float(i + 1) - 8.0 * s * float(i), sig.position.y - MINI_H * s - 8.0 * s, MINI_W * s, MINI_H * s)
 
 
-# 卡牌目标（契约 v4 sim.card_targets(side, card_id)）：[{unit_id, creature_id, stage, ok, reason, next_stage?, move_id?}]。
-# sim 没有该方法（旧核心 / 无 card_id 的探测卡）时按 v3 规则自行列出：swap = 存活后备，partner = 全部非主战队员，
-# shield / evolve = 主战，signature = 所属单位。
+# [{unit_id, creature_id, stage, ok, reason, next_stage?, move_id?}] from sim.card_targets.
+# Without that method: swap lists living bench members, partner every non-active member, shield and evolve the active unit,
+# signature its owner.
 func _card_targets(card: Dictionary) -> Array:
 	var cid: String = str(card.get("card_id", ""))
 	var kind: String = str(card.get("kind", ""))
@@ -2328,7 +2300,7 @@ func _card_targets_uncached(card: Dictionary, cid: String, kind: String) -> Arra
 	return out
 
 
-# 卡面目标行要显示的目标（换人 / 伙伴：可选的后备；护盾 / 进化：主战）
+# Portraits on the card: bench members for swap and partner, the active unit for shield and evolve.
 func _face_targets(card: Dictionary) -> Array:
 	var kind: String = str(card.get("kind", ""))
 	var out: Array = []
@@ -2344,7 +2316,6 @@ func _face_targets(card: Dictionary) -> Array:
 	return out
 
 
-# 详情气泡里的名字列表（"皮卡丘、杰尼龟"）；没有时为"暂无"
 func _target_names_ref(card: Dictionary) -> Dictionary:
 	var parts: Array = []
 	for t in _face_targets(card):
@@ -2360,7 +2331,7 @@ func _target_names_ref(card: Dictionary) -> Dictionary:
 	return {"content": "", "fb": Loc.t("battle.tip.list_sep").join(PackedStringArray(parts))}
 
 
-# 选中目标后写出的文字："换上：X"、"召唤：X"、"X → Y"、"护盾：X"
+# Names the outcome of dropping on this target.
 func _target_text_ref(card: Dictionary, uid: String) -> Dictionary:
 	match str(card.get("kind", "")):
 		"swap":
@@ -2400,7 +2371,6 @@ func _card_face_name_ref(card: Dictionary) -> Dictionary:
 	return BattleText.card_short_ref(str(card.get("def_id", card.get("kind", ""))), _cfg())
 
 
-# 卡面一句效果
 func _card_effect_ref(card: Dictionary) -> Dictionary:
 	var cards := _cfg_section("cards")
 	match str(card.get("kind", "")):
@@ -2426,7 +2396,7 @@ func _card_effect_ref(card: Dictionary) -> Dictionary:
 	return {}
 
 
-# 目标条：[{unit_id, rect, legal, reason, label_ref, next_stage?}]（目标来自 _card_targets）
+# [{unit_id, rect, legal, reason, label_ref, next_stage?}]
 func _strip_chips(card: Dictionary) -> Array:
 	var kind: String = str(card.get("kind", ""))
 	var entries: Array = []
@@ -2482,7 +2452,7 @@ func _strip_top() -> float:
 	return _field_rect.end.y - (CHIP_H + 16.0) * _scale
 
 
-# ---------------------------------------------------------------- 绘制
+# --- Drawing ---
 
 func _draw() -> void:
 	_begin_frame_cache()
@@ -2615,7 +2585,7 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	var alert: bool = _clock < float(_alert_until.get(side, -1.0))
 	if alert and int(_clock * 8.0) % 2 == 0:
 		edge = ALERT
-	# 拖拽换人 / 护盾 / 伙伴 / 进化时，YOU 卡也是落点：高亮
+	# The YOU card is a drop target too, so highlight it.
 	if side == viewer_side and is_dragging():
 		var kind: String = str((_press["card"] as Dictionary)["kind"])
 		if kind != "signature":
@@ -2642,7 +2612,7 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 		name_text = BattleText.resolve(_unit_ref(str(unit.id)))
 		hp = maxi(0, int(unit.hp))
 		max_hp = maxi(1, int(unit.max_hp))
-	# 名字行右侧为主战的状态图标条
+	# Status icons of the active unit, to the right of its name.
 	var strips: Dictionary = {"active": [], "partner": []}
 	var strip_w: float = 0.0
 	if unit != null:
@@ -2664,21 +2634,20 @@ func _draw_status_card(rect: Rect2, side: String, label: String, accent: Color) 
 	draw_rect(Rect2(inner.position, Vector2(inner.size.x * minf(actual, shown), inner.size.y)), hp_color)
 	if unit != null and float(_ug(unit, "shield_time_left", 0.0)) > 0.0:
 		draw_rect(bar.grow(2.0 * s), KIND_COLORS["shield"], false, 2.0 * s)
-	# 底行：HP 数字（左）+ 伙伴剩余时间（右，伙伴色）
+	# Bottom row: HP on the left, partner time on the right.
 	var pid := _partner_id(side)
 	var pu = _units().get(pid) if pid != "" else null
 	var right_w := 0.0
 	if pu != null:
 		var ptxt := Loc.t("battle.hud.partner_time", {"seconds": ceili(float(_ug(pu, "partner_time_left", 0.0)))})
 		right_w = _text(ptxt, Vector2(rect.end.x - 12.0 * s, y + 106.0 * s), 20.0 * s, PARTNER_COLOR, 2, inner_w * 0.55)
-		# 伙伴自己的状态条（伙伴色描边，与主战分开）
+		# The partner's own statuses, outlined in the partner colour.
 		right_w += _draw_status_strip(rect.end.x - 12.0 * s - right_w - 6.0 * s, y + 99.0 * s, pu, inner_w * 0.22, PARTNER_COLOR, strips["partner"]) + 6.0 * s
 	_status_strips[side] = strips
 	_text(Loc.t("battle.hud.hp", {"hp": hp, "max": max_hp}), Vector2(x, y + 106.0 * s), 21.0 * s, WHITE, 0, inner_w - right_w - 8.0 * s)
 
 
-# 2v2 紧凑状态卡（基准 333×68）：左侧关系色竖条；头像（当前主战，关系色描边）+ 头像下的玩家标签（我方 / 队友 / 对手 n）；
-# 第一行主战名 + 阶段星、右上 3 枚队员圆点；第二行 HP 条（条内 HP 数值），他人卡右侧显示精灵球数。
+# 2v2 card: relation bar, portrait with player tag, name and stage stars, team dots, HP bar, and the ball count for others.
 func _draw_compact_card(rect: Rect2, side: String) -> void:
 	var s: float = _scale
 	var rel := _rel(side)
@@ -2705,7 +2674,7 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		_draw_avatar(av_c, av_r, str(unit.creature_id), st.x, accent, not alive)
 	else:
 		draw_circle(av_c, av_r, BAR_BG)
-	# 玩家标签：压在头像下沿
+	# The player tag overlaps the bottom of the portrait.
 	var tag := BattleText.resolve(TeamView.tag_ref(sim, viewer_side, side))
 	var tag_h: float = 22.0 * s
 	var tag_w: float = 58.0 * s
@@ -2713,18 +2682,16 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 	draw_rect(tag_r, Color(accent.darkened(0.55), 0.95))
 	draw_rect(tag_r, accent, false, 1.5 * s)
 	_text(tag, Vector2(tag_r.get_center().x, tag_r.end.y - 5.0 * s), 20.0 * s, accent.lightened(0.4), 1, tag_w - 4.0 * s)
-	# 队员圆点
 	var dots := _team_dot_centers(side, rect)
 	var dots_left: float = rect.end.x - 12.0 * s
 	if not dots.is_empty():
 		dots_left = ((dots[0] as Dictionary)["center"] as Vector2).x - 12.0 * s
 	for e in dots:
 		_draw_team_dot(e, side, accent)
-	# 主战名
 	var x: float = rect.position.x + 62.0 * s
 	var name_text := BattleText.resolve(_unit_ref(str(unit.id))) if unit != null else "---"
 	_text(name_text, Vector2(x, rect.position.y + 24.0 * s), 22.0 * s, WHITE if alive else MUTED, 0, maxf(10.0, dots_left - x - 6.0 * s))
-	# 他人：精灵球数（公开信息）
+	# Other players' ball counts are public.
 	var res_w: float = 0.0
 	if rel != "self":
 		var balls: int = int(_side_state(side).get("pokeballs", 0))
@@ -2732,7 +2699,6 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 		var bc := Vector2(rect.end.x - res_w + 10.0 * s, rect.position.y + 48.0 * s)
 		_draw_ball(bc, 8.0 * s, 1.0, false)
 		_text(str(balls), Vector2(bc.x + 13.0 * s, bc.y + 7.0 * s), 20.0 * s, GOLD, 0, res_w - 26.0 * s)
-	# HP 条（条内数值）
 	var hp := 0
 	var max_hp := 1
 	if unit != null:
@@ -2745,7 +2711,7 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 	var inner := Rect2(bar.position + Vector2(2.0, 2.0) * s, bar.size - Vector2(4.0, 4.0) * s)
 	if shown > actual:
 		draw_rect(Rect2(inner.position, Vector2(inner.size.x * shown, inner.size.y)), Color(WHITE, 0.45))
-	# 条内要写白色数值：填充色压暗，保证对比度
+	# White numbers go on top, so darken the fill for contrast.
 	var hp_color := GREEN if actual > 0.5 else (GOLD if actual > 0.2 else RED)
 	var shielded := unit != null and float(_ug(unit, "shield_time_left", 0.0)) > 0.0
 	if shielded:
@@ -2757,8 +2723,9 @@ func _draw_compact_card(rect: Rect2, side: String) -> void:
 	_text_outlined(Loc.t("battle.hud.hp", {"hp": hp, "max": max_hp}), Vector2(bar.get_center().x, bar.end.y - 5.0 * s), 20.0 * s, WHITE, bar.size.x - 8.0 * s)
 
 
-# 状态图标条（右对齐，从右往左排）：类别图标 + "×层 秒"。ring 透明 = 主战；伙伴传伙伴色描边。
-# 放不下的状态省略（画面上的头顶状态行完整显示）。out 收集绘制的条目（测试用）。返回占用宽度。
+# Right-aligned status icons. A transparent ring marks the active unit; partners pass their colour.
+# Statuses that do not fit are left out here, because the row over the unit's head shows them all.
+# Drawn items are appended to `out`. Returns the width used.
 func _draw_status_strip(right_x: float, cy: float, unit, max_w: float, ring: Color, out: Array) -> float:
 	var raw = _ug(unit, "statuses", {})
 	var sts := VfxLibrary.normalize_statuses(raw, _ug(unit, "status_stacks", null))
@@ -2794,17 +2761,17 @@ func _draw_status_strip(right_x: float, cy: float, unit, max_w: float, ring: Col
 	return maxf(0.0, used - gap)
 
 
-# 1v1 状态卡上的状态条（最近一帧）：{active: [{id, category, stacks, seconds, text, rect}], partner: [...]}
+# Last frame of the 1v1 card: {active: [{id, category, stacks, seconds, text, rect}], partner: [...]}
 func get_status_strip(side: String) -> Dictionary:
 	return _status_strips.get(side, {"active": [], "partner": []})
 
 
-# 最近一帧画出的定位徽章（状态卡 / 换人与伙伴牌的目标头像 / 拖拽目标条）：[{where, unit_id, role, center, r}]
+# Badges drawn in the last frame: [{where, unit_id, role, center, r}]
 func get_role_badges() -> Array:
 	return _role_badges
 
 
-# 单位的定位徽章（v7 五定位；旧快照的 ranged / melee / tank / support 按旧样式）：压在头像右下角。没有定位时不画。
+# At the lower right of a portrait; nothing is drawn without a role.
 func _draw_unit_badge(where: String, unit, c: Vector2, r: float, alpha: float = 1.0) -> void:
 	if unit == null:
 		return
@@ -2830,7 +2797,7 @@ func _draw_stars(center_first: Vector2, stage: int, p_max: int, r: float) -> voi
 			draw_polyline(pts, Color(DIM, 0.9), maxf(1.0, r * 0.18), true)
 
 
-# 队伍圆点（从右往左）：[{unit_id, center}]
+# Right to left: [{unit_id, center}]
 func _team_dot_centers(side: String, rect: Rect2) -> Array:
 	var out: Array = []
 	if sim == null:
@@ -2846,7 +2813,8 @@ func _team_dot_centers(side: String, rect: Rect2) -> Array:
 	return out
 
 
-# 在场 = 实心强调色带白圈；助战中 = 伙伴色 + 剩余时间环；存活后备 = 实心灰（召回冷却中加暗色扇形）；倒地 = 空心暗色 + 斜线
+# On the field: solid with a white ring. Partner: partner colour with a time ring. Bench: grey, with a dark sector while
+# recalled and cooling down. Fainted: hollow with a slash.
 func _draw_team_dot(e: Dictionary, side: String, accent: Color) -> void:
 	var s: float = _scale
 	var uid: String = str(e["unit_id"])
@@ -2899,7 +2867,7 @@ func _draw_bottom(w: float, h: float) -> void:
 	draw_rect(Rect2(0.0, y0, w, h - y0), PANEL)
 	draw_line(Vector2(0.0, y0), Vector2(w, y0), PANEL_EDGE, 3.0 * s)
 
-	# 资源行：精灵球 x/5（下一个球的进度画成扇形）+ 抽牌进度条与手牌数 + 设置齿轮（右端）
+	# Resource row: balls (the next one fills as a sector), draw progress, hand count and settings.
 	var st := _side_state(viewer_side)
 	var balls: int = int(st.get("pokeballs", 0))
 	var bmax: int = maxi(1, int((_cfg_section("resources").get("pokeballs", {}) as Dictionary).get("max", 5)))
@@ -2924,7 +2892,6 @@ func _draw_bottom(w: float, h: float) -> void:
 	var terrain_label := BattleText.t("battle.hud.field", {"field": BattleText.terrain_ref(terrain_id, _cfg())})
 	_text(terrain_label, Vector2(gear.position.x - 12.0 * s, cy + 8.0 * s), 20.0 * s, _terrain_color(terrain_id), 2, maxf(20.0 * s, gear.position.x - bx - 90.0 * s))
 
-	# 卡牌行
 	var guide := _tutorial_card() if _clock >= _feedback_until else {}
 	var slots := _card_slots()
 	var used: Dictionary = {}
@@ -2975,11 +2942,11 @@ func _draw_bottom(w: float, h: float) -> void:
 			else:
 				_draw_signature_card(rect, card, 1.0)
 		else:
-			# 常驻换人牌出牌请求未结算时原地变暗（不隐藏、不飞回）
+			# The permanent swap card only dims while its play is pending.
 			_draw_card(rect, card, 0.6 if (fixed and _pending.has(cid)) else 1.0)
 		if not guide.is_empty() and str(guide.get("kind", "")) == str(card.get("kind", "")):
 			draw_rect(rect.grow(3.0 * s), Color(GOLD, 0.75 + 0.25 * sin(_clock * 4.0)), false, 4.0 * s)
-	# 回收消失动画：卡牌缩小、变灰、上浮淡出，画一个回收标记
+	# Recycled cards shrink, turn grey and float away.
 	for cid in _recycling:
 		var rc: Dictionary = _recycling[cid]
 		var k3: float = clampf((_clock - float(rc["t0"])) / RECYCLE_SECONDS, 0.0, 1.0)
@@ -3005,7 +2972,7 @@ func _draw_gear() -> void:
 	var rad: float = r.size.x * 0.5
 	draw_circle(c, rad, BUTTON_BG)
 	draw_arc(c, rad, 0.0, TAU, 28, PANEL_EDGE, 2.0 * s, true)
-	# 齿轮：8 齿 + 中孔
+	# Gear with eight teeth and a hole.
 	var outer: float = rad * 0.62
 	var inner: float = rad * 0.46
 	var pts := PackedVector2Array()
@@ -3030,7 +2997,7 @@ func _draw_empty_slot(r: Rect2, next: bool, prog: float) -> void:
 		draw_line(Vector2(x, r.end.y), Vector2(x1, r.end.y), col, 2.0 * s)
 		x += dash * 2.0
 	if next and prog > 0.0:
-		# 下一张牌的抽牌进度：从底部向上填充
+		# The next card fills from the bottom as it is drawn.
 		var fh: float = r.size.y * prog
 		draw_rect(Rect2(r.position.x, r.end.y - fh, r.size.x, fh), Color("8fd3ff", 0.12))
 		_text("%d%%" % roundi(prog * 100.0), Vector2(r.get_center().x, r.get_center().y + 8.0 * s), 22.0 * s, Color(MUTED, 0.8), 1, r.size.x - 8.0 * s)
@@ -3046,8 +3013,8 @@ func _card_accent(card: Dictionary) -> Color:
 	return c
 
 
-# 普通卡（基准 180 高）：顶色条；第 1 行 费用精灵球（左）+ 类型图标（右）；第 2 行 短名称；第 3 行 一句效果（最多两行）；
-# 第 4 行 目标预览（换人 / 伙伴 = 可选后备头像，进化 = 当前主战 → 下一形态头像，护盾 = 主战头像）；不可打时第 4 行写原因。
+# Rows on a base height of 180: cost and type icon, short name, one-line effect, target portraits.
+# The last row shows the reason instead when the card cannot be played.
 func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var s: float = rect.size.y / CARD_H
 	var info := _card_info(card)
@@ -3063,7 +3030,7 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x, 8.0 * s)), Color(accent, a))
 	var fixed := str(card.get("kind", "")) != "signature"
 	if fixed:
-		# 常驻：内框双线 + 顶条上的钉形标记
+		# Permanent card: inner frame and a pin on the top bar.
 		draw_rect(rect.grow(-6.0 * s), Color(accent, a * 0.6), false, 1.5 * s)
 		draw_circle(Vector2(rect.get_center().x, rect.position.y + 4.0 * s), 4.0 * s, Color(WHITE, a))
 	var icon_r: float = 15.0 * s
@@ -3075,7 +3042,7 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	_text_box(BattleText.resolve(_card_effect_ref(card)), cx, rect.position.y + 72.0 * s, 50.0 * s, 20.0 * s, Color(PARTNER_COLOR if fixed else MUTED, maxf(a, 0.7)), mw)
 	if not ok:
 		var reason_text := BattleText.resolve(info["short_ref"])
-		# "还差 N 球"在窄屏英文下放不下（会被省略号截断）：退回简短的"球不足"，详情气泡仍写明差几球
+		# "Need N more" does not fit in English on narrow screens. Use the short form; the tip still says how many are missing.
 		if str(info["reason"]) == "insufficient_pokeballs" and not _fits_line(reason_text, mw):
 			reason_text = BattleText.resolve(_short_ref("insufficient_pokeballs"))
 		_text(reason_text, Vector2(cx, rect.position.y + 160.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
@@ -3083,7 +3050,7 @@ func _draw_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		_draw_face_targets(Rect2(rect.position.x, rect.position.y + 124.0 * s, rect.size.x, 52.0 * s), card, s, a)
 
 
-# 卡面目标行：头像（最多 2 个）；进化为 当前 → 下一形态
+# At most two portraits; evolution shows current -> next form.
 func _draw_face_targets(row: Rect2, card: Dictionary, s: float, a: float) -> void:
 	var targets := _face_targets(card)
 	if targets.is_empty():
@@ -3113,7 +3080,7 @@ func _draw_face_targets(row: Rect2, card: Dictionary, s: float, a: float) -> voi
 			_draw_unit_badge("card_" + kind, _units().get(str(t.get("unit_id", ""))), c + Vector2(r2 * 0.74, r2 * 0.7), 7.0 * s, a)
 
 
-# 宝可梦头像：深色圆底 + idle 朝下第一帧的中心区域 + 描边环；精灵库不可用时画配置的占位色圆点
+# Cropped from the first idle frame facing down. Without a sprite library it is a dot in the placeholder colour.
 func _draw_avatar(c: Vector2, r: float, creature_id: String, stage: int, ring: Color, dim: bool, alpha: float = 1.0) -> void:
 	draw_circle(c, r, Color(0.07, 0.1, 0.13, alpha))
 	var tex := _avatar_tex(creature_id, stage)
@@ -3128,7 +3095,8 @@ func _draw_avatar(c: Vector2, r: float, creature_id: String, stage: int, ring: C
 	draw_arc(c, r, 0.0, TAU, 28, ring, maxf(1.5, r * 0.12), true)
 
 
-# 头像裁切区域：按帧的不透明包围盒取正方形（体型大小不同的精灵都能填满固定圆框）；读不到像素时退回中心 62% 区域
+# Square around the opaque pixels, so small and large creatures both fill the circle. Without readable pixels it is the
+# central 62% of the frame.
 func _avatar_src(tex: Texture2D, key: String) -> Rect2:
 	var ts: Vector2 = tex.get_size()
 	var side_len: float = minf(ts.x, ts.y) * 0.62
@@ -3143,7 +3111,7 @@ func _avatar_src(tex: Texture2D, key: String) -> Rect2:
 			img.decompress()
 		var used: Rect2i = img.get_used_rect()
 		if used.size.x >= 4 and used.size.y >= 4:
-			# 正方形：取包围盒较长边，略放大留边；偏上（头部更有辨识度）
+			# Slightly larger than the longer side and moved up, because the head is the recognisable part.
 			var side2: float = minf(maxf(float(used.size.x), float(used.size.y)) * 1.08, minf(ts.x, ts.y))
 			var cx: float = float(used.position.x) + float(used.size.x) * 0.5
 			var cy: float = float(used.position.y) + minf(float(used.size.y) * 0.5, side2 * 0.5)
@@ -3172,14 +3140,14 @@ func _avatar_tex(creature_id: String, stage: int) -> Texture2D:
 			var anim = sset.get_anim("idle")
 			if anim != null:
 				tex = anim.get_frame(0, 0.0, true)
-	# 精灵库尚未就绪时不缓存失败结果（set_arena_view 之后再取）
+	# Do not cache a miss while the sprite library is not available yet.
 	if tex != null or _arena_view != null:
 		_avatar_cache[key] = tex
 	return tex
 
 
-# 开场 VS：压暗战场；对手条从右侧滑入（上方，对应战场上方的对手），本方条从左侧滑入（下方），中间 "VS" 弹出；
-# 最后 0.3 秒整体淡出。每条：名字、副标题、该方全部宝可梦头像（按当前进化阶段）。
+# The rival's banner slides in from the right at the top, the player's from the left at the bottom, matching the arena.
+# Everything fades out over the last 0.3 s.
 func _draw_vs_intro(w: float, h: float) -> void:
 	var shown := _vs_total - _vs_left
 	var fade := clampf(_vs_left / 0.3, 0.0, 1.0)
@@ -3227,15 +3195,14 @@ func _draw_vs_band(r: Rect2, title: String, sub: String, side: String, accent: C
 		x -= av_r * 2.3
 
 
-# 绝招卡（就绪）：金色发光边框；所属宝可梦名；就绪环（满级时为自动倒计时环）；招式名；一句效果（范围 / 直线伤害）；
-# 底部 READY / 自动倒计时 / 原因
+# Ready ultimate: owner, ready ring (a countdown ring once it fires by itself), move name, effect and status line.
 func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var s: float = rect.size.y / CARD_H
 	var info := _card_info(card)
 	var ok: bool = bool(info["ok"])
 	var status_ref: Dictionary = info["status_ref"]
 	var auto_on: bool = not status_ref.is_empty()
-	# 满级自动释放不扣球：精灵球不足时仍视为"会发生"
+	# Automatic casts are free, so a lack of balls does not dim the card.
 	var lively: bool = ok or (auto_on and str(info["reason"]) == "insufficient_pokeballs")
 	var a: float = alpha * (1.0 if lively else 0.6)
 	var cid: String = str(card["card_id"])
@@ -3256,7 +3223,6 @@ func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 	var rc := Vector2(cx, rect.position.y + 70.0 * s)
 	var ring_r: float = 26.0 * s
 	if auto_on:
-		# 自动倒计时环：剩余比例
 		var left := _auto_left(str(card.get("unit_id", "")))
 		var frac: float = clampf(left / maxf(0.1, _auto_window()), 0.0, 1.0)
 		draw_arc(rc, ring_r, 0.0, TAU, 40, Color(GOLD, 0.35 * a), 6.0 * s, true)
@@ -3275,7 +3241,7 @@ func _draw_signature_card(rect: Rect2, card: Dictionary, alpha: float) -> void:
 		_text(BattleText.resolve(info["short_ref"]), Vector2(cx, rect.position.y + 174.0 * s), 20.0 * s, RED if _shake_start.has(cid) else ORANGE, 1, mw)
 
 
-# 绝招槽（CD 未好）：在场宝可梦、招式名、冷却进度环和剩余秒数。
+# The ultimate is still charging: active creature, move name, progress ring and seconds left.
 func _draw_signature_charging(rect: Rect2) -> void:
 	var s: float = rect.size.y / CARD_H
 	draw_rect(rect, CARD_DARK)
@@ -3301,7 +3267,7 @@ func _draw_signature_charging(rect: Rect2) -> void:
 	_text(Loc.t("battle.sig.evolve" if locked else "battle.sig.cooldown"), Vector2(cx, rect.position.y + 171.0 * s), 20.0 * s, DIM.lightened(0.2), 1, mw)
 
 
-# 后备宝可梦已生成的绝招小卡（禁用）
+# Ready ultimate of a benched creature; it cannot be played.
 func _draw_mini_card(rect: Rect2, card: Dictionary) -> void:
 	var s: float = _scale
 	draw_rect(rect, Color("2a2618"))
@@ -3311,7 +3277,7 @@ func _draw_mini_card(rect: Rect2, card: Dictionary) -> void:
 	_text(Loc.t("battle.short.owner_not_active"), Vector2(cx, rect.position.y + 44.0 * s), 20.0 * s, ORANGE, 1, rect.size.x - 10.0 * s)
 
 
-# 费用：精灵球小图标（个数 = 费用），超过可用宽度时改为"球 ×N"
+# One ball icon per cost, or "ball xN" when they do not fit.
 func _draw_cost(left_center: Vector2, cost: int, s: float, a: float, max_w: float = 9999.0) -> void:
 	if cost <= 0:
 		return
@@ -3323,7 +3289,7 @@ func _draw_cost(left_center: Vector2, cost: int, s: float, a: float, max_w: floa
 		_draw_ball(left_center + Vector2(float(i) * 18.0 * s, 0.0), 8.0 * s, a, false)
 
 
-# 右对齐的费用图标，返回占用宽度
+# Returns the width used.
 func _draw_cost_right(right_center: Vector2, cost: int, s: float, a: float) -> float:
 	if cost <= 0:
 		return 0.0
@@ -3332,7 +3298,7 @@ func _draw_cost_right(right_center: Vector2, cost: int, s: float, a: float) -> f
 	return float(cost) * 18.0 * s
 
 
-# 精灵球图标：fill > 0 为实心（透明度 = fill），0 为空槽
+# fill is the opacity of a filled ball, 0 an empty slot.
 func _draw_ball(c: Vector2, r: float, fill: float, flash: bool) -> void:
 	if fill <= 0.0:
 		draw_circle(c, r, BAR_BG)
@@ -3369,14 +3335,14 @@ func _draw_glyph(kind: String, c: Vector2, r: float, col: Color) -> void:
 			pts.append(pts[0])
 			draw_polyline(pts, col, r * 0.14, true)
 		"partner":
-			# 两个并肩的头像（前实后虚）+ 小加号
+			# Two heads side by side and a plus sign.
 			draw_circle(c + Vector2(-r * 0.32, -r * 0.25), r * 0.36, Color(col, col.a * 0.45))
 			draw_circle(c + Vector2(r * 0.25, -r * 0.3), r * 0.4, col)
 			draw_arc(c + Vector2(r * 0.25, r * 0.75), r * 0.62, PI, TAU, 12, col, r * 0.2, true)
 			draw_line(c + Vector2(-r * 0.95, r * 0.55), c + Vector2(-r * 0.45, r * 0.55), col, r * 0.16)
 			draw_line(c + Vector2(-r * 0.7, r * 0.3), c + Vector2(-r * 0.7, r * 0.8), col, r * 0.16)
 		"evolve":
-			# 向上箭头 + 星
+			# Up arrow with a star.
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.95), c + Vector2(r * 0.6, -r * 0.25), c + Vector2(r * 0.22, -r * 0.25),
 				c + Vector2(r * 0.22, r * 0.8), c + Vector2(-r * 0.22, r * 0.8), c + Vector2(-r * 0.22, -r * 0.25), c + Vector2(-r * 0.6, -r * 0.25)]), col)
 			var star := PackedVector2Array()
@@ -3394,7 +3360,8 @@ func _draw_glyph(kind: String, c: Vector2, r: float, col: Color) -> void:
 			draw_colored_polygon(star2, col)
 
 
-# 拖拽层：目标条、跟手卡牌（偏到手指侧上方，不挡落点；在战场上缩小以免遮挡预览）、落点十字
+# Target strip, dragged card and crosshair. The card sits above the finger to keep the drop point visible, and shrinks over
+# the arena so it does not hide the preview.
 func _draw_drag_layer() -> void:
 	var s: float = _scale
 	var card: Dictionary = _press["card"]
@@ -3412,7 +3379,7 @@ func _draw_drag_layer() -> void:
 	var side_sign: float = -1.0 if pos.x > size.x * 0.5 else 1.0
 	var center := pos + Vector2(side_sign * (sz.x * 0.5 + 26.0 * s), -(sz.y * 0.5 + 26.0 * s))
 	center.x = clampf(center.x, sz.x * 0.5 + 4.0 * s, size.x - sz.x * 0.5 - 4.0 * s)
-	# 手指在目标条上：卡牌整体抬到目标条上方，不遮挡头像卡
+	# Over the strip, lift the card above the portraits.
 	if not chips.is_empty():
 		var strip_top: float = _field_rect.end.y - (CHIP_H + 16.0) * s
 		if pos.y >= strip_top - 8.0 * s and pos.y < _bottom_top():
@@ -3431,7 +3398,7 @@ func _draw_drag_layer() -> void:
 	draw_arc(pos, 8.0 * s, 0.0, TAU, 16, mark, 2.0 * s, true)
 
 
-# 拖拽中反馈行显示的操作提示：[文案, 颜色]
+# [text, colour] for the feedback line while dragging.
 func _drag_hint() -> Array:
 	var card: Dictionary = _press["card"]
 	var kind: String = str(card["kind"])
@@ -3441,7 +3408,6 @@ func _drag_hint() -> Array:
 	if bool(_hover_target.get("legal", false)):
 		var target: Dictionary = _hover_target.get("target", {})
 		var check := _can_play(card, target)
-		# 写出目标名字：换上：X / 召唤：X / X → Y / 护盾：X / 所属宝可梦：招式
 		var tref: Dictionary = {}
 		if kind == "signature":
 			tref = BattleText.loc_ref("battle.hint.sig_release", {"name": _unit_ref(str(card.get("unit_id", ""))), "move": _move_ref(str(card.get("move_id", "")))})
@@ -3474,8 +3440,7 @@ func _drag_hint() -> Array:
 	return [Loc.t("battle.hint.aim"), GOLD]
 
 
-# 目标条中的一张头像卡：顶部标签（"换上" / "召唤伙伴" / "当前 → 下一形态" / 不可用原因）、头像 + 名字 + 星标、HP 条与数值。
-# 进化卡：头像行为 当前 → 下一形态（下一形态用阶段精灵）。
+# One target: label or reason, portrait with name and stars, HP. Evolve cards show current -> next form.
 func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 	var s: float = _scale
 	var r: Rect2 = chip["rect"]
@@ -3515,11 +3480,11 @@ func _draw_chip(chip: Dictionary, kind: String, hover: bool) -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(ratio, 0.0, 1.0), bar.size.y)), (GREEN if ratio > 0.5 else (GOLD if ratio > 0.2 else RED)) if legal else DIM)
 	_text(Loc.t("battle.chip.hp", {"hp": int(u.hp), "max": int(u.max_hp)}), Vector2(cx, r.position.y + 110.0 * s), 20.0 * s, MUTED, 1, r.size.x - 12.0 * s)
 	if not legal:
-		# 不可用：斜线遮罩
+		# Unusable: a slash across the card.
 		draw_line(r.position + Vector2(6.0, 6.0) * s, r.end - Vector2(6.0, 6.0) * s, Color(RED, 0.35), 3.0 * s)
 
 
-# 换人 / 伙伴牌没有任何目标时，目标条位置写明原因
+# Shown in place of the strip when a swap or partner card has no target.
 func _draw_strip_notice(text: String) -> void:
 	var s: float = _scale
 	var r := Rect2(PAD * s, _strip_top() + CHIP_H * s * 0.3, size.x - PAD * s * 2.0, CHIP_H * s * 0.5)
@@ -3700,12 +3665,12 @@ func _draw_overlay(w: float, h: float) -> void:
 	var s: float = _scale
 	var p := get_result_intro_progress()
 	if p <= 0.0:
-		return   # 战场收尾演出中：不遮挡画面（输入仍被覆盖层拦截）
+		return   # the arena ending is still playing; the overlay already blocks input
 	var e := 1.0 - (1.0 - p) * (1.0 - p)
 	var victory := _result_title == "victory"
 	draw_rect(Rect2(0.0, 0.0, w, h), Color(0.04, 0.07, 0.10, 0.78 * e))
 	var panel := _report_panel_rect() if _report_open else _award_panel_rect() if not get_result_awards().is_empty() else Rect2(w * 0.5 - 300.0 * s, h * 0.5 - 280.0 * s, 600.0 * s, 560.0 * s)
-	# 入场：胜利从 0.86 放大并略微回弹；失败 / 其他从上方轻轻落下，不回弹
+	# Victory grows from 0.86 and overshoots slightly. Other results drop in from above without a bounce.
 	var sc := 1.0
 	var drop := 0.0
 	if p < 1.0:
@@ -3721,7 +3686,7 @@ func _draw_overlay(w: float, h: float) -> void:
 	draw_rect(panel, PANEL)
 	draw_rect(panel, _result_color, false, 4.0 * s)
 	draw_rect(Rect2(panel.position, Vector2(panel.size.x, 10.0 * s)), _result_color)
-	# 胜利：面板就位后顶条扫过一道高光
+	# Victory: a highlight sweeps the top bar once the panel is in place.
 	var since := _clock - _result_at - RESULT_INTRO
 	if victory and since >= 0.0 and since < 0.6:
 		var sx: float = panel.position.x + panel.size.x * (since / 0.6)
@@ -3741,7 +3706,7 @@ func _draw_overlay(w: float, h: float) -> void:
 		_text(_result_reason_text(), Vector2(cx, panel.position.y + 150.0 * s), 30.0 * s, WHITE, 1, panel.size.x - 40.0 * s)
 		var t: int = int(_result_time)
 		_text(Loc.t("battle.result.time", {"time": "%02d:%02d" % [int(t / 60.0), t % 60]}), Vector2(cx, panel.position.y + 194.0 * s), 24.0 * s, MUTED, 1, panel.size.x - 40.0 * s)
-		# 2v2：队伍结果 + 双方剩余宝可梦数
+		# 2v2: team result and creatures left on both sides.
 		var team_line := get_result_team_text()
 		if team_line != "":
 			_text(team_line, Vector2(cx, panel.position.y + 232.0 * s), 26.0 * s, _result_color.lightened(0.25), 1, panel.size.x - 40.0 * s)
@@ -3774,7 +3739,7 @@ func _draw_overlay(w: float, h: float) -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-# ---------------------------------------------------------------- 文字排版
+# --- Text layout ---
 
 func _min_local_px() -> int:
 	return ceili(float(MIN_FONT_PX) / _phys - 0.001)
@@ -3784,18 +3749,18 @@ func _note_px(px: int) -> void:
 	_min_font_px = mini(_min_font_px, roundi(float(px) * _phys))
 
 
-# 单行文字缩到字号下限后能否不省略地放进 max_width
+# Whether one line fits without an ellipsis at the minimum size.
 func _fits_line(value: String, max_width: float) -> bool:
 	return _font.get_string_size(BattleText.shown(_font, value), HORIZONTAL_ALIGNMENT_LEFT, -1, _min_local_px()).x <= max_width
 
 
-# 单行文字。align: 0 左对齐 / 1 居中 / 2 右对齐；超过 max_width 时按比例缩小字号（不低于物理 MIN_FONT_PX），
-# 仍放不下时截断加省略号。返回实际绘制宽度。
+# align: 0 left, 1 centre, 2 right. Shrinks to fit max_width down to MIN_FONT_PX, then adds an ellipsis.
+# Returns the width drawn.
 func _text(value: String, at: Vector2, font_size: float, color: Color, align: int = 0, max_width: float = -1.0) -> float:
 	return _text_impl(value, at, font_size, color, align, max_width, 0)
 
 
-# 居中、带深色描边的单行文字（HP 条内的数值等）
+# Centred with a dark outline, for numbers on HP bars.
 func _text_outlined(value: String, at: Vector2, font_size: float, color: Color, max_width: float) -> float:
 	return _text_impl(value, at, font_size, color, 1, max_width, maxi(1, roundi(font_size * 0.1)))
 
@@ -3803,7 +3768,7 @@ func _text_outlined(value: String, at: Vector2, font_size: float, color: Color, 
 func _text_impl(raw: String, at: Vector2, font_size: float, color: Color, align: int, max_width: float, outline: int) -> float:
 	if raw == "":
 		return 0.0
-	# 缺"→"字形时用占位字符排版，绘制时补画矢量箭头
+	# Fonts without the arrow glyph measure a placeholder, and draw_text adds a vector arrow.
 	var value := BattleText.shown(_font, raw)
 	var arrows := value != raw
 	var floor_px := _min_local_px()
@@ -3845,8 +3810,8 @@ func _ellipsize(value: String, px: int, max_width: float) -> String:
 	return "…"
 
 
-# 多行文字框：在 [top, top + box_h] 内最多 2 行（按空格断词，中文按字），先换行、再缩小（不低于下限）、最后省略号。
-# align 1 = 以 x 为中心，0 = 以 x 为左边。
+# At most two lines within [top, top + box_h]: wrap first (at spaces, or per character in Chinese), then shrink, then add
+# an ellipsis. align 1 centres on x, 0 starts at x.
 func _text_box(raw: String, x: float, top: float, box_h: float, font_size: float, color: Color, max_width: float, align: int = 1) -> void:
 	if raw == "":
 		return
@@ -3857,12 +3822,11 @@ func _text_box(raw: String, x: float, top: float, box_h: float, font_size: float
 	var lines: Array[String] = [value]
 	if _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > max_width:
 		lines = _wrap_two(value, px, max_width)
-	# 两行时字号受框高限制
+	# The box height also limits the size of two lines.
 	var line_h_k := 1.15
 	if lines.size() > 1:
 		px = maxi(floor_px, mini(px, int(floor(box_h / (2.0 * line_h_k)))))
 		lines = _wrap_two(value, px, max_width)
-	# 仍有行放不下：逐步缩小
 	var widest := 0.0
 	for ln in lines:
 		widest = maxf(widest, _font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
@@ -3890,7 +3854,7 @@ func _text_box(raw: String, x: float, top: float, box_h: float, font_size: float
 		BattleText.draw_text(self, _font, Vector2(lx, y0 + lh * float(i)), ln, px, color, arrows)
 
 
-# 拆成最多两行：有空格时在最接近中点且第一行放得下的空格处断开；否则（中文）按字数尽量填满第一行
+# Breaks at the space nearest the middle that lets the first line fit. Without spaces it fills the first line.
 func _wrap_two(value: String, px: int, max_width: float) -> Array[String]:
 	var out: Array[String] = []
 	if _font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_width:
@@ -3914,7 +3878,7 @@ func _wrap_two(value: String, px: int, max_width: float) -> Array[String]:
 		if _font.get_string_size(value.substr(0, i), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= max_width:
 			cut = i
 			break
-	# 尽量均分两行（避免第二行只剩一两个字）
+	# Keep the lines balanced, so the second is not left with one or two characters.
 	cut = maxi(cut, 1)
 	if n - cut < cut and float(n - cut) < float(cut) * 0.5:
 		cut = maxi(1, int((n + 1) / 2.0))

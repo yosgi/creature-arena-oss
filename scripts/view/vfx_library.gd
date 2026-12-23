@@ -1,11 +1,11 @@
 extends RefCounted
 
-# 招式特效配置（data/vfx_profiles.json，表现方维护）的解析层：profile 查找、阶段基元（含低特效模式）、弹道外观，
-# 以及画面与 HUD 共用的状态归类（状态 id / 配置 → 类别 → 图标与持续特效）与快照状态格式归一。
-# 不持有 Node、不绘制；绘制由 effect_layer.gd（一次性基元）与 arena_view.gd（持续状态特效）负责。
-# 缺 profile / 缺字段时一律安全回退（kind 缺省 → 属性缺省 → fallback），不报错、不告警。
-# v7：个性特效（identity_proc.vfx）先查进化线文件 data/identity/<family>.json 的 vfx_profiles（经 IdentityData），再查全局 profiles；
-# 进化线 profile 以 "identity/<family>/<vfx>" 登记进本实例的 profiles（不改动全局缓存），之后与招式 profile 走同一套阶段播放。
+# Resolves move effect profiles (data/vfx_profiles.json): which profile a move uses, the primitives of each phase and
+# the look of projectiles. Also maps statuses to the categories shared by the arena and the HUD.
+# Does not draw; effect_layer.gd and arena_view.gd do.
+# A missing profile or field falls back silently: by kind, then by type, then to `fallback`.
+# Trait effects look in data/identity/<family>.json first; those profiles are registered in this instance as
+# identity/<family>/<vfx> and never touch the shared cache.
 
 const IdentityData := preload("res://scripts/battle/identity_data.gd")
 const RosterCatalog := preload("res://scripts/battle/roster_catalog.gd")
@@ -14,7 +14,7 @@ const PATH := "res://data/vfx_profiles.json"
 const PHASES: Array[String] = ["cast", "travel", "impact", "aura"]
 const MELEE_KINDS: Array[String] = ["melee", "dash"]
 
-# 状态 id → 类别（已知 id；未知 id 再按 statuses 配置字段推断）
+# Known status ids. Others are inferred from their fields in the statuses config.
 const CATEGORY_BY_ID := {
 	"atk_up": "attack_up", "attack_up": "attack_up", "swords_dance": "attack_up",
 	"def_up": "defense_up", "defense_up": "defense_up", "harden": "defense_up",
@@ -30,7 +30,7 @@ const CATEGORY_BY_ID := {
 	"partner_haste": "speed_up", "quashed": "action_down",
 }
 const CONTROL_CATEGORIES: Array[String] = ["paralysis", "sleep", "stun", "freeze"]
-# 类别 → 持续特效 id（profile.aura 或 status_auras 缺省时）
+# Persistent effect used when neither profile.aura nor status_auras names one.
 const AURA_BY_CATEGORY := {
 	"speed_up": "afterimage", "attack_up": "blades", "crit_up": "focus", "defense_up": "guard_up", "speed_down": "slow", "rooted": "snare",
 	"attack_down": "debuff", "defense_down": "debuff", "action_down": "debuff", "paralysis": "static", "sleep": "zzz", "stun": "stars",
@@ -40,12 +40,12 @@ const AURA_BY_CATEGORY := {
 # Effects players react to keep the same silhouette regardless of the move that applied them.
 const FIXED_STATUS_AURAS := ["freeze", "sleep", "stun", "paralysis", "rooted", "speed_down", "protect", "guard",
 	"phasing", "heal_block", "burn", "poison"]
-# 持续特效 id → 状态图集行（AssetVfx 的 status 图集）；不在表里的保留矢量绘制（屏障、准星、嘲讽、聚焦、回复）。
-# 类别 → 施加瞬间的一次性大图（同一套图集行；暴击提升仍用矢量聚焦）
+# Category -> row of the status atlas, for both persistent icons and the one-shot sprite when a status lands.
+# Categories without a row keep their vector drawing.
 const CATEGORY_SPRITE := {
 	"burn": "status_burn", "poison": "status_poison", "sleep": "status_sleep", "stun": "status_stun",
 }
-# 状态图标排序：控制 / 保护最先（最影响操作判断），其次减益、增益
+# Icon order: control and protection first because they change what the player should do, then debuffs, then buffs.
 const CATEGORY_ORDER: Array[String] = ["freeze", "sleep", "stun", "paralysis", "rooted", "protect", "phasing", "taunt", "mark", "heal_block", "burn", "poison", "speed_down",
 	"action_down", "attack_down", "defense_down", "attack_up", "speed_up", "crit_up", "guard", "defense_up", "heal", "other"]
 
@@ -57,12 +57,12 @@ var type_defaults: Dictionary = {}
 var kind_defaults: Dictionary = {}
 var status_auras: Dictionary = {}
 var fallback_id := "default"
-var family_profiles: Dictionary = {}     # family -> {vfx id: profile}（首次查询时从 IdentityData 读取；测试可用 set_family_profiles 注入）
+var family_profiles: Dictionary = {}     # family -> {vfx id: profile}, read from IdentityData on first use
 
 
 func _init(path: String = PATH) -> void:
 	data = load_data(path)
-	profiles = _dict(data.get("profiles", {})).duplicate()   # 浅拷贝：登记进化线 profile 不污染全局缓存
+	profiles = _dict(data.get("profiles", {})).duplicate()   # shallow copy, so that registering trait profiles does not change the shared cache
 	if path == PATH:
 		profiles = RosterCatalog.extend_section(profiles, "vfx_profiles")
 	type_defaults = _dict(data.get("type_defaults", {}))
@@ -91,7 +91,7 @@ static func _arr(v: Variant) -> Array:
 	return v as Array if v is Array else []
 
 
-# 派生招式 id → 基础招式 id：招式定义的 base_id 优先，否则在 "@" 处截断
+# base_id wins; otherwise cut at "@".
 static func base_move_id(move_id: String, move: Dictionary = {}) -> String:
 	var b := str(move.get("base_id", ""))
 	if b != "":
@@ -112,8 +112,8 @@ func profile(id: String) -> Dictionary:
 	return _dict(profiles.get(id, profiles.get(fallback_id, {})))
 
 
-# 招式 → profile id：vfx_profile → 同名（连字符视为下划线）→ kind 缺省 → 属性缺省（按类别）→ fallback。
-# v7 形态派生招式（<move_id>@<form_id>，带 base_id）：派生条目自己的 vfx_profile 优先，同名查找按基础招式 id。
+# Order: vfx_profile, a profile with the same name (hyphens read as underscores), the kind default, the type default,
+# fallback. Form variants (<move_id>@<form_id>) use their own vfx_profile first and then the name of the base move.
 func resolve_id(move_id: String, move: Dictionary) -> String:
 	var explicit := str(move.get("vfx_profile", ""))
 	if explicit != "" and profiles.has(explicit):
@@ -142,8 +142,8 @@ func resolve_id(move_id: String, move: Dictionary) -> String:
 	return fallback_id if profiles.has(fallback_id) else ""
 
 
-# 个性特效 id → profile id：进化线 vfx_profiles 优先（登记为 identity/<family>/<vfx>），其次全局同名 profile；都没有返回 ""
-# （调用方按效果类型回退，不使用招式的 fallback profile）。
+# The family's own profile first, then a global one with the same name. "" when there is none: the caller then falls back by
+# effect type, not to the move fallback.
 func identity_profile_id(family: String, vfx_id: String) -> String:
 	if vfx_id == "":
 		return ""
@@ -167,7 +167,7 @@ func family_vfx_profiles(family: String) -> Dictionary:
 	return family_profiles[family]
 
 
-# 测试 / 演示：替换某进化线的 vfx_profiles（清掉已登记的同进化线 profile）
+# For tests and demos: replaces a family's profiles, including those already registered.
 func set_family_profiles(family: String, p: Dictionary) -> void:
 	family_profiles[family] = p
 	for key in profiles.keys():
@@ -175,7 +175,7 @@ func set_family_profiles(family: String, p: Dictionary) -> void:
 			profiles.erase(key)
 
 
-# 某阶段的基元列表。low = 低特效模式：profile.low[phase]（没有时取 key 基元，再没有取第一个）
+# In low-effect mode: profile.low[phase], or else the primitives marked key, or else the first one.
 func phase_specs(id: String, phase: String, low: bool = false) -> Array:
 	var p := profile(id)
 	if p.is_empty():
@@ -207,7 +207,7 @@ func profile_type(id: String) -> String:
 	return str(profile(id).get("type", "normal"))
 
 
-# profile 指定的持续特效（施加状态时记录）；没有返回 ""
+# "" when the profile has none.
 func profile_aura(id: String) -> String:
 	return str(_dict(profile(id).get("aura", {})).get("id", ""))
 
@@ -216,7 +216,7 @@ func profile_aura_color(id: String) -> String:
 	return str(_dict(profile(id).get("aura", {})).get("color", ""))
 
 
-# 轮廓签名（测试用）：cast / travel / impact 的基元名集合与弹道外观
+# Primitive names and projectile look, used by tests to check that moves are distinguishable.
 func outline_signature(id: String) -> String:
 	var p := profile(id)
 	var parts: Array[String] = []
@@ -235,7 +235,7 @@ func outline_signature(id: String) -> String:
 	return "|".join(parts)
 
 
-# 状态持续特效 id：记录的 profile 特效优先，其次 status_auras[状态 id]，再按类别
+# The recorded profile aura wins, then status_auras[status id], then the category.
 func aura_for_status(sid: String, def: Dictionary, recorded: String = "") -> String:
 	var category := status_category(sid, def)
 	if category in FIXED_STATUS_AURAS:
@@ -248,10 +248,10 @@ func aura_for_status(sid: String, def: Dictionary, recorded: String = "") -> Str
 	return str(AURA_BY_CATEGORY.get(category, ""))
 
 
-# ---------------------------------------------------------------- 状态归类（画面与 HUD 共用）
+# --- Status categories ---
 
-# 状态 id + 配置定义 → 类别（speed_up / attack_up / crit_up / defense_up / speed_down / attack_down / defense_down /
-# paralysis / sleep / stun / protect / heal / burn / poison / mark / taunt / other）
+# speed_up, attack_up, crit_up, defense_up, speed_down, attack_down, defense_down, paralysis, sleep, stun, protect, heal,
+# burn, poison, mark, taunt or other.
 static func status_category(sid: String, def: Dictionary = {}) -> String:
 	if CATEGORY_BY_ID.has(sid):
 		return str(CATEGORY_BY_ID[sid])
@@ -315,7 +315,7 @@ static func status_category(sid: String, def: Dictionary = {}) -> String:
 	return "other"
 
 
-# 带强度后缀的状态 id（招式库的 speed_up_2 / attack_up_1 等）→ 基础 id
+# Strips the strength suffix: attack_up_1 -> attack_up.
 static func base_status_id(sid: String) -> String:
 	var cut := sid.rfind("_")
 	if cut > 0 and sid.substr(cut + 1).is_valid_int():
@@ -327,8 +327,8 @@ static func is_control(cat: String) -> bool:
 	return CONTROL_CATEGORIES.has(cat)
 
 
-# 快照状态 → {status_id: {time_left, stacks}}。兼容 v3 的 {id: 剩余秒}、v5 快照的 {id: {time_left, stacks}}，
-# 以及本地 BattleUnit 的 statuses（{id: 秒}）+ status_stacks（{id: 层数}）分开存放的形式。
+# Returns {status_id: {time_left, stacks}}. Accepts {id: seconds}, {id: {time_left, stacks}}, and the split form of a local
+# BattleUnit: statuses {id: seconds} with status_stacks {id: stacks}.
 static func normalize_statuses(raw: Variant, stacks_raw: Variant = null) -> Dictionary:
 	var out: Dictionary = {}
 	if not (raw is Dictionary):
@@ -350,7 +350,7 @@ static func normalize_statuses(raw: Variant, stacks_raw: Variant = null) -> Dict
 	return out
 
 
-# 按类别排序的状态条目：[{id, category, time_left, stacks}]
+# Sorted by category: [{id, category, time_left, stacks}]
 static func status_entries(statuses: Dictionary, defs: Dictionary = {}) -> Array:
 	var out: Array = []
 	for sid in statuses:

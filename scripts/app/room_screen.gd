@@ -1,28 +1,19 @@
 extends Control
 
-# 好友房间页（协议 v5，docs/v6_contract.md 第 7 节）：
-# - 模式选择（未传会话时）：1v1 好友对战与双人合作挑战；四人 PvP 暂停开放。
-#   服务器协议低于 v5 时合作入口禁用并说明（set_coop_supported）。
-# - 合作建房：一个难度选择器和一个创建房间按钮；沿用本机编队。
-#   创建 → coop_difficulty_chosen(difficulty)；返回 → mode_select_requested。
-# - 合作大厅：两名真人进入后公开两个 AI 阵容；60 秒内各自编队、准备；房主可改难度重新抽取对手。
-#   改难度后双方重新准备；错误在面板里说明。
-# - 连接中（创建 / 加入 / 刷新重连 / 用恢复票据回到房间）。
-# - 大厅：房间模式标题、全部席位（1v1 两个、2v2 四个；本方队伍在前）——席位号、你 / 队友 / 对手、队伍 A / B、房主、
-#   在线 / 已准备 / 已断线 / 空位 状态（结束后显示想再来一局 / 已离开）；邀请链接复制 / 分享；准备、倒计时、再来一局（全员同意）、离开；
-#   服务器排空时显示"本局结束后房间会关闭"并禁用再来一局。
-# - 错误页：错误码 → 标题与说明（AppErrors）；房间已结束类错误（room_not_found / ticket_invalid / room_closed）
-#   额外提供"重新开房"（recreate_requested(mode) → app_main 回到模式选择）；始终提供"返回主菜单"。
-# 用法：先 setup(session, bridge) 再加入场景树；session 为 remote_session.gd，为 null 时显示模式选择。
-# 文案全部经 Loc；语言切换时 refresh() 重新生成当前页文字（不改会话 / 房间状态）。按钮点击发 ui_sound("ui_click")。
-# 竖屏 720×1280 逻辑像素（360×640 时字号减半）：正文 >= 26，按钮高 >= 100。
+# Everything about online rooms outside the battle: choosing a mode, choosing the co-op difficulty, connecting, the lobby and
+# the error page. Call setup(session, bridge) before adding it to the tree; without a session it shows the mode choice.
+#
+# In the co-op lobby the AI teams become public once both players are in. The host may change the difficulty, which clears both
+# ready flags. Errors that mean the room has ended also offer a new room.
+# refresh() rebuilds all texts from the session, so a language change never touches the room.
+# Sizes are for 720x1280 and shrink to half on 360x640: body text at least 26, buttons at least 100 high.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const AppErrors := preload("res://scripts/app/app_errors.gd")
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
 const RemoteSession := preload("res://scripts/app/remote_session.gd")
-# 可滚动列表的"轻点 vs 滑动"判定（v5 第 3 节）：大厅里的按钮登记为条目
+# Tells taps from scrolling; every lobby button is registered with it.
 const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
 
 signal menu_requested()
@@ -34,9 +25,9 @@ signal team_requested()
 signal ui_sound(ui_id: String)
 
 const COPY_RESULT_SECONDS := 4.0
-const NL := "\n"   # 多行文案的换行（文字本身都来自 Loc）
-const DOT := " · "  # 同一行内的分隔
-# 竖屏逻辑高度（720×1280；360×640 时等比缩小）：大厅内容超出时在 lobby_scroll 内滚动，标题区保持可见
+const NL := "\n"   # line break; the texts themselves come from Loc
+const DOT := " · "  # separator within a line
+# Portrait height in logical pixels. A longer lobby scrolls while its title stays visible.
 const LOGICAL_HEIGHT := 1280.0
 const SCREEN_MARGIN := 64.0 # make_screen_column: 28 top + 36 bottom
 
@@ -52,7 +43,7 @@ var mode_back_button: Button
 var busy_box: VBoxContainer
 var lobby_box: VBoxContainer
 var lobby_scroll: ScrollContainer
-var lobby_touch = null                  # 大厅滚动区的 touch_list（滑动与轻点区分）
+var lobby_touch = null                  # touch_list of the lobby's scroll area
 var error_box: VBoxContainer
 var seats_col: VBoxContainer
 var seats_panel: PanelContainer
@@ -70,8 +61,8 @@ var quick_team_button: Button
 var rematch_button: Button
 var next_opponents_box: VBoxContainer
 var next_opponents_title: Label
-var continue_button: Button # 合作结束：房主的"继续"（服务端候选取第一位，对手在下一场准备阶段揭晓）
-var _continue_failed := "" # "继续"被拒的原因；离开 finished 时清除
+var continue_button: Button # co-op, after a battle: host continues with the next opponent, who is revealed during planning
+var _continue_failed := "" # why "continue" was refused; cleared when leaving the finished state
 var leave_button: Button
 var cancel_button: Button
 var error_title_label: Label
@@ -80,9 +71,9 @@ var recreate_button: Button
 var menu_button: Button
 
 var invite_title_label: Label
-# 合作
+# Co-op.
 var coop_supported := true
-var coop_progress = null        # 合作难度页用的进度服务（setup_coop_select；本机编队）
+var coop_progress = null        # progress service of the difficulty page
 var coop_select_mode := false
 var coop_notice_key := ""
 var coop_box: VBoxContainer
@@ -99,19 +90,19 @@ var coop_enc_label: Label
 var coop_rule_label: Label
 var coop_change_label: Label
 var lobby_diff_row: HBoxContainer
-var lobby_diff_buttons: Dictionary = {}   # difficulty -> Button（大厅内房主改难度）
+var lobby_diff_buttons: Dictionary = {}   # difficulty -> Button for the host in the lobby
 var options_button: Button
 var options_overlay: ColorRect
 var options_panel: PanelContainer
 var options_close_button: Button
 var options_title_label: Label
-var _diff_failed := ""          # 最近一次改难度被拒的原因（"" 表示无）
+var _diff_failed := ""          # why the last difficulty change was refused, "" for none
 var _team_failed := false
 var _last_difficulty := ""
 var _seat_order: Array[String] = []
 var _mode_labels: Dictionary = {}   # mode -> [title Label, hint Label]
 var _copy_result_left := 0.0
-var _copy_result_key := ""     # 当前复制 / 分享结果提示的词条 key
+var _copy_result_key := ""     # text key of the last copy or share result
 
 
 func setup(p_session, p_bridge) -> void:
@@ -119,13 +110,13 @@ func setup(p_session, p_bridge) -> void:
 	bridge = p_bridge
 
 
-# 服务器协议低于 v4：合作入口禁用（加入场景树前后均可调用）
+# For servers without co-op support. Works before and after entering the tree.
 func set_coop_supported(on: bool) -> void:
 	coop_supported = on
 	refresh()
 
 
-# 合作选关页（无会话）：progress 为进度服务（可空：显示"本机进度不可用"）；notice_key 为顶部提示（如改选后需重新邀请）
+# p_progress may be null (progress unavailable). notice_key is an optional message at the top.
 func setup_coop_select(p_progress, notice_key: String = "", preferred_difficulty: String = "normal") -> void:
 	coop_select_mode = true
 	coop_progress = p_progress
@@ -142,7 +133,7 @@ func _ready() -> void:
 		session.room_changed.connect(_on_session_changed)
 		if session.has_signal("difficulty_change_rejected"):
 			session.difficulty_change_rejected.connect(_on_difficulty_change_rejected)
-		# 合作"继续"被拒（select_opponent / rematch）：恢复按钮并提示
+		# "Continue" was refused: enable the button and say why.
 		if session.has_signal("opponent_select_rejected"):
 			session.opponent_select_rejected.connect(_on_continue_rejected)
 		if session.has_signal("rematch_rejected"):
@@ -167,7 +158,7 @@ func _process(delta: float) -> void:
 		_update_countdown()
 
 
-# ---------------------------------------------------------------- 构建
+# --- Building ---
 
 func _build() -> void:
 	var col := UiStyle.make_screen_column(self, 22)
@@ -190,7 +181,7 @@ func _build() -> void:
 	mode_back_button.pressed.connect(_on_menu_pressed)
 	mode_box.add_child(mode_back_button)
 
-	# 建房只需要选难度和一个主要操作；其他规则留给房间设置。
+	# Creating a room needs only a difficulty and one button; everything else is in the room settings.
 	coop_box = UiStyle.make_vbox(16)
 	col.add_child(coop_box)
 	coop_notice_label = UiStyle.make_label("", 26, UiStyle.GOLD)
@@ -232,11 +223,11 @@ func _build() -> void:
 	lobby_box = UiStyle.make_vbox(14)
 	lobby_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lobby_scroll.add_child(lobby_box)
-	# 行显隐变化（如准备 → 倒计时多出席位行）后内容变高：按新的最小高度重新适配，否则滚动区停在旧高度、内容被裁掉
+	# Rows that appear or disappear change the height. Fit the scroll area again, or it stays short and clips its content.
 	lobby_box.minimum_size_changed.connect(func() -> void: _fit_lobby_scroll.call_deferred())
-	# 大厅超出一屏时可拖动滚动；大厅里的按钮都登记到 touch_list（纵向滑动不会误触"离开"等按钮）
+	# Dragging over a button scrolls instead of pressing it.
 	lobby_touch = TouchList.attach(lobby_scroll)
-	# 合作大厅：难度、两名训练家的阵容、规则。
+	# Co-op lobby: difficulty, the trainers' teams and rules.
 	coop_panel = UiStyle.make_panel()
 	lobby_box.add_child(coop_panel)
 	var coop_col := UiStyle.make_vbox(8)
@@ -273,7 +264,7 @@ func _build() -> void:
 	invite_title_label = UiStyle.make_label("", 26, UiStyle.DIM)
 	invite_col.add_child(invite_title_label)
 	link_label = UiStyle.make_label("", 24, UiStyle.LINK_ACCENT)
-	# 链接没有空格，允许任意位置折行
+	# A link has no spaces, so break it anywhere.
 	link_label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	invite_col.add_child(link_label)
 	var link_buttons := UiStyle.make_hbox(16)
@@ -305,7 +296,7 @@ func _build() -> void:
 	quick_team_button.name = "QuickRoomTeam"
 	quick_team_button.pressed.connect(_on_team_pressed)
 	lobby_box.add_child(quick_team_button)
-	# 编队、改难度、离开房间统一放进设置弹窗。
+	# Team, difficulty and leaving are in the settings dialog.
 	ready_button = UiStyle.make_button("", UiStyle.GREEN, 40)
 	ready_button.pressed.connect(_on_ready_pressed)
 	var action_row := UiStyle.make_hbox(12)
@@ -329,7 +320,7 @@ func _build() -> void:
 	leave_button = UiStyle.make_button("", UiStyle.RED, 36)
 	leave_button.pressed.connect(_on_leave_pressed)
 	_build_options_overlay()
-	# U-1：大厅里所有按钮都登记到 touch_list（含房主改难度的三个按钮）
+	# Register every lobby button, including the difficulty buttons.
 	var lobby_buttons: Array = [copy_button, share_button, quick_team_button, options_button, continue_button, ready_button, rematch_button]
 	for b in lobby_buttons:
 		lobby_touch.add_item(b)
@@ -404,7 +395,7 @@ func _close_options() -> void:
 	options_overlay.visible = false
 
 
-# 模式入口：大字标题 + 小字说明，标签不拦截点击（同主菜单入口）
+# Large title with a small description. The labels ignore clicks.
 func _mode_entry(m: String, accent: Color) -> Button:
 	var b := UiStyle.make_button("", accent, 40, 176.0)
 	b.name = "Mode" + m
@@ -424,7 +415,7 @@ func _mode_entry(m: String, accent: Color) -> Button:
 	return b
 
 
-# 席位行：左侧"玩家 n（你 / 队友 / 对手）"与"A 队 · 房主"，右侧状态
+# Player number, relation and team on the left, status on the right.
 func _make_seat_row(which: String) -> Dictionary:
 	var row := UiStyle.make_hbox(12)
 	row.name = "Seat_" + which
@@ -441,7 +432,7 @@ func _make_seat_row(which: String) -> Dictionary:
 	return {"row": row, "name": name_l, "detail": detail_l, "status": status_l}
 
 
-# 席位集合或顺序变化时重建行（1v1 ↔ 2v2、队伍信息到达后重排）
+# Rebuilds the rows when the seats or their order change.
 func _ensure_seat_rows(order: Array[String]) -> void:
 	if order == _seat_order:
 		return
@@ -457,7 +448,7 @@ func _ensure_seat_rows(order: Array[String]) -> void:
 	_seat_order = order.duplicate()
 
 
-# ---------------------------------------------------------------- 刷新
+# --- Refreshing ---
 
 func _enter_tree() -> void:
 	Loc.subscribe(_on_locale_changed)
@@ -471,7 +462,7 @@ func _on_locale_changed(_locale: String) -> void:
 	refresh()
 
 
-# 与状态无关的固定文案
+# Texts that do not depend on the state.
 func _refresh_static_texts() -> void:
 	title_label.text = Loc.t("room.title")
 	cancel_button.text = Loc.t("room.cancel")
@@ -525,7 +516,7 @@ func refresh() -> void:
 			_show_only(lobby_box)
 			_refresh_lobby()
 			_fit_lobby_scroll()
-			# 自动换行的标签在排版后才有准确高度：下一帧再校正一次
+			# Wrapping labels know their height only after layout, so fit again in the next frame.
 			_fit_lobby_scroll.call_deferred()
 		_:
 			_show_only(busy_box)
@@ -543,7 +534,7 @@ func _show_only(box: Control) -> void:
 		options_overlay.visible = false
 
 
-# 大厅滚动区高度：内容高度与（逻辑屏高 − 标题区）取小；内容放得下时与不滚动时外观一致
+# The content height, limited to the screen height below the title.
 func _fit_lobby_scroll() -> void:
 	if lobby_scroll == null or not lobby_scroll.visible:
 		return
@@ -558,7 +549,6 @@ func _fit_lobby_scroll() -> void:
 	lobby_scroll.custom_minimum_size = Vector2(0, minf(lobby_box.get_combined_minimum_size().y, avail))
 
 
-# 合作建房：刷新难度选择器的翻译；本机编队来自进度服务。
 func _refresh_coop_select() -> void:
 	var p = coop_progress
 	status_label.text = Loc.t("room.coop.select_title")
@@ -607,17 +597,18 @@ func _refresh_lobby() -> void:
 	var rs: String = session.get_room_state()
 	var my_seat: String = str(session.seat)
 	var online: bool = session.is_online()
-	# 改队失败提示只属于这一次开战前；开战 / 结束后清掉，下一场准备时不再残留
+	# A failed team change concerns only this planning phase.
 	if rs == "playing" or rs == "finished" or rs == "closed":
 		_team_failed = false
-	# "继续"失败提示只属于这一次结束页
+	# A failed "continue" concerns only this result page.
 	if rs != "finished":
 		_continue_failed = ""
 	var team_mode: bool = session.is_two_vs_two()
 	var ids: Array[String] = session.get_display_seat_ids()
 	_ensure_seat_rows(ids)
 	var votes: Dictionary = session.get_rematch_votes()
-	# 合作：准备 / 倒计时只显示两条对战线（训练家 + 对应玩家的队伍与准备状态）；结束后只显示两名玩家（上一场的 AI 阵容已无用）
+	# Co-op planning and countdown: two rows, each with a trainer and the player facing them. After the battle only the two
+	# players, because the AI teams no longer matter.
 	var lanes_only: bool = coop and (rs == "planning" or rs == "countdown")
 	for which in ids:
 		_refresh_seat_row(which, rs, votes)
@@ -636,7 +627,7 @@ func _refresh_lobby() -> void:
 	var full: bool = session.is_full_state(rs)
 	var draining: bool = session.is_draining()
 	draining_label.visible = draining
-	# 邀请面板只对房主显示（邀请链接只随房主席位保存）
+	# Only the host's seat has the invitation link.
 	invite_panel.visible = waiting and invite_url != "" and not draining and session.is_host_seat(my_seat)
 	link_label.text = invite_url
 	link_label.visible = false
@@ -667,24 +658,24 @@ func _refresh_lobby() -> void:
 	rematch_button.text = Loc.t("room.rematch_requested" if voted else "room.rematch")
 	if coop:
 		rematch_button.text = Loc.t("room.coop.next.waiting_friend" if voted else "room.coop.continue")
-	# 合作：队友已离开时无法继续（服务端拒绝 rematch: opponent_left），不再显示"继续"
+	# The server refuses to continue without the teammate.
 	var partner_left: bool = coop and rs == "finished" and _partner_left(my_seat)
 	if partner_left:
 		rematch_button.visible = false
 	next_opponents_box.visible = coop and rs == "finished" and not draining and not partner_left
 	if next_opponents_box.visible:
-		# 合作不列候选：房主点"继续"（发 select_opponent，取第一位候选，同时记房主的继续票），
-		# 队友等房主继续后点"准备继续"（rematch）；对手在下一场准备阶段揭晓。
+		# The candidates are not listed. The host's "continue" sends select_opponent with the first one, which also counts as the host's
+		# vote; the teammate then votes with rematch. The opponent is revealed during planning.
 		var candidates: Array = session.get_next_opponents()
 		var selected: String = session.get_selected_next_opponent()
 		var host: bool = session.is_host_seat(my_seat)
-		# 房主已选定但票被清掉（房主在 finished 断线重连，服务端清投票、保留选定）：仍给"继续"，改发 rematch 重新投票
+		# The host reconnected after choosing: the server kept the choice but dropped the vote, so vote again with rematch.
 		var host_revote: bool = host and selected != "" and not voted
 		var next_key := "room.coop.next.host" if host else "room.coop.next.guest"
 		if selected != "" and not host_revote:
 			next_key = "room.coop.next.host_waiting" if host else "room.coop.next.guest_chosen"
 		elif candidates.is_empty():
-			# 没有候选（抽取失败）：两人各自点"继续"，服务端开准备时再抽
+			# No candidates: both players press "continue" and the server draws when planning starts.
 			next_key = "room.coop.next.host"
 		next_opponents_title.text = Loc.t(next_key)
 		continue_button.visible = host and not candidates.is_empty() and (selected == "" or host_revote)
@@ -698,7 +689,7 @@ func _refresh_lobby() -> void:
 		else:
 			rematch_button.text = Loc.t("room.coop.next.waiting" if voted else "room.coop.next.accept")
 
-	# 合作模式下 ids 含 AI 伪席位；人数 / 准备数只算真人席位
+	# The seat list includes AI seats; count human ones only.
 	var total: int = session.get_seat_ids().size()
 	var status := ""
 	var sub := ""
@@ -759,7 +750,6 @@ func _refresh_lobby() -> void:
 	_update_countdown()
 
 
-# 合作大厅面板：难度、对手、房主改难度按钮与结果提示。
 func _refresh_coop_panel() -> void:
 	var d: String = session.get_difficulty()
 	if d != _last_difficulty:
@@ -767,7 +757,7 @@ func _refresh_coop_panel() -> void:
 		_diff_failed = ""
 	coop_diff_label.text = Loc.t("room.coop.difficulty_line", {"difficulty": RemoteSession.CoopClaims.difficulty_name(d),
 		"quality": int(AppSettings.DIFFICULTY_QUALITY.get(d, 0))}) if d != "" else Loc.t("room.coop.difficulty.unknown")
-	# 合作结束、可以继续时不再显示刚打完的对手（看起来像要再打一遍），下一位在准备阶段揭晓
+	# Hide the opponent just beaten, or it looks like the same battle again.
 	var rs_now: String = session.get_room_state()
 	var continue_pending: bool = rs_now == "finished" and not session.get_next_opponents().is_empty() and not session.is_draining() and not _partner_left(str(session.seat))
 	if session.has_encounter() and not continue_pending:
@@ -776,7 +766,7 @@ func _refresh_coop_panel() -> void:
 		var npc: String = RemoteSession.CoopClaims.encounter_npc(enc)
 		coop_enc_label.text = Loc.t("room.coop.encounter_terrain", {"npc": npc, "terrain": terr}) if terr != "" else Loc.t("room.coop.encounter", {"npc": npc})
 	else:
-		# 还没有对手 / 等着继续：等人时"队友加入后抽取"；结束后有候选时"继续后揭晓"；其余（抽取失败后两人都在等）"点准备后抽取"
+		# No opponent yet: drawn when the teammate joins, revealed after "continue", or drawn once both are ready.
 		var enc_key := "room.coop.encounter_on_ready"
 		if session.is_waiting_state(rs_now):
 			enc_key = "room.coop.encounter_random"
@@ -798,12 +788,12 @@ func _refresh_coop_panel() -> void:
 		note = Loc.t("error.%s" % str(session.coop_notice))
 		color = UiStyle.RED
 	elif _diff_failed != "":
-		# 已开战（invalid_state）时不提示"请重试"
+		# Do not suggest trying again when the battle has already started.
 		note = Loc.t("room.coop.difficulty_failed.invalid_state" if _diff_failed == "invalid_state" else "room.coop.difficulty_failed")
 		color = UiStyle.RED
 	elif pending != "":
 		note = Loc.t("room.coop.difficulty_changing")
-	# 一般操作说明放在设置弹窗；主屏只显示等待、错误与状态变化。
+	# General help is in the settings dialog; the main page shows only waiting, errors and changes.
 	coop_change_label.visible = note != ""
 	coop_change_label.text = note
 	coop_change_label.add_theme_color_override("font_color", color)
@@ -833,7 +823,7 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	detail_l.text = Loc.t("room.seat.detail_host" if session.is_host_seat(which) else "room.seat.detail", {"team": team_text})
 	var roster: Array = session.get_seat_roster(which)
 	if session.is_coop():
-		# 合作两名玩家同队，A / B 队只对 PvP 有意义：只写房主与队伍
+		# Both players are on the same team, so leave out the team letter.
 		var parts := PackedStringArray()
 		if session.is_host_seat(which):
 			parts.append(Loc.t("room.seat.host"))
@@ -861,8 +851,8 @@ func _refresh_seat_row(which: String, rs: String, votes: Dictionary) -> void:
 	status_l.add_theme_color_override("font_color", status_color)
 
 
-# AI 席位行 = 一条对战线：训练家 1/2 分别对应玩家 1/2。
-# 准备 / 倒计时：第二行写出该玩家当前队伍（改队后能看到），右侧是该玩家的准备状态；其他状态右侧为"电脑控制"。
+# One row per lane: trainer 1 or 2 against player 1 or 2. During planning and countdown the second line shows that player's
+# current team and the right side whether they are ready.
 func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: Label) -> void:
 	var trainer := "1" if which == "b1" else "2"
 	var human := "s0" if which == "b1" else "s1"
@@ -892,7 +882,7 @@ func _refresh_bot_row(which: String, name_l: Label, detail_l: Label, status_l: L
 		status_l.add_theme_color_override("font_color", UiStyle.MUTED)
 
 
-# 合作结束后：另一名真人已离开房间（joined false）
+# After a co-op battle: the other player has left the room.
 func _partner_left(my_seat: String) -> bool:
 	for which in session.get_seat_ids():
 		if which != my_seat and not AppSettings.to_bool(session.get_seat_info(which).get("joined", true), true):
@@ -900,7 +890,8 @@ func _partner_left(my_seat: String) -> bool:
 	return false
 
 
-# 合作结束："继续"与确认按钮放在难度面板下方（不用先滚过席位列表）；其他状态放回操作行之后
+# After a co-op battle the buttons sit right under the difficulty panel, so no scrolling is needed. Otherwise they go back below
+# the action row.
 func _place_next_actions(top: bool) -> void:
 	if top:
 		lobby_box.move_child(next_opponents_box, coop_panel.get_index() + 1)
@@ -925,7 +916,7 @@ func _result_text() -> String:
 	if outcome == "":
 		return ""
 	if session.is_coop():
-		# 合作：结果属于两人整场挑战，不是"你赢了 / 对手弃权"
+		# The result belongs to both players and the whole challenge.
 		if outcome == "draw":
 			return Loc.t("result.draw")
 		if outcome == "win":
@@ -940,7 +931,7 @@ func _result_text() -> String:
 	return Loc.t("room.result", {"result": head, "reason": Loc.t(reason_key)})
 
 
-# ---------------------------------------------------------------- 输入
+# --- Input ---
 
 func _on_session_changed(_arg = null) -> void:
 	refresh()
@@ -966,7 +957,7 @@ func _on_coop_back_pressed() -> void:
 	mode_select_requested.emit()
 
 
-# 大厅内房主改难度：交给服务端 set_difficulty；结果随 RoomState 到达（被拒时 difficulty_change_rejected）
+# The answer arrives with RoomState, or as difficulty_change_rejected.
 func _on_lobby_difficulty_pressed(d: String) -> void:
 	ui_sound.emit("ui_click")
 	if session == null:
@@ -1008,8 +999,8 @@ func _on_rematch_pressed() -> void:
 		refresh()
 
 
-# 房主"继续"：沿用 select_opponent 协议，取服务端候选的第一位（候选本身已由服务端随机抽取）；
-# 已选定但房主的票被清掉（断线重连）时改发 rematch 重新投票。发出后到服务端确认前按钮保持禁用。
+# Sends select_opponent with the first candidate, already drawn at random by the server, or rematch when only the vote was
+# lost. The button stays disabled until the server answers.
 func _on_continue_pressed() -> void:
 	var candidates: Array = session.get_next_opponents()
 	if candidates.is_empty() or session.is_continue_pending():

@@ -1,14 +1,15 @@
 extends "res://scripts/ui/battle_hud.gd"
 
-# Mac 和同屏双人共用。换人先打开候选栏，绝招自动瞄准对面主战。
-# 按一下直接出牌。键位跟着牌的种类走，不随手牌位置变：A 换人、B 护盾、LB 绝招；
-# 其他牌（伙伴、进化、多出来的护盾）从左到右用 X、Y，放不下时左右键换一组。手里没有换人或护盾时，A / B 空着不挪用。
+# Gamepad and shared-screen HUD. A swap first opens a list of candidates and ultimates aim at the opposing active unit;
+# every other card is played at once.
+# Buttons follow the kind of card, not its position: A swap, B shield, LB ultimate. The rest use X and Y from left to
+# right, paged with left and right. A and B stay empty when there is no swap or shield card.
 const PAD_FIXED := {"swap": "a", "shield": "b"}
 const PAD_FREE := ["x", "y"]
 var pad_page := 0
 var pad_color := Color("ffe27a")
 var pad_hint := ""
-# 两人共用键盘时，牌面上写真正要按的键：{"a": "F", …}。用手柄时是空的，照写 A / B / X / Y。
+# Key names to print when two players share a keyboard, e.g. {"a": "F"}. Empty with gamepads.
 var pad_names := {}
 var pad_flash_rect := Rect2()
 var pad_flash_until := 0
@@ -99,7 +100,7 @@ func _pad_play(slot: Dictionary) -> void:
 		_show_card_tip(card)
 		ui_sound.emit("card_reject")
 
-# 当前每个键对应哪张牌：{keys: {"a": slot, …}, pages: X / Y 那几张牌一共几组}
+# {keys: {"a": slot, ...}, pages: number of X / Y pages}
 func _pad_layout() -> Dictionary:
 	var keys := {}
 	var rest: Array = []
@@ -146,7 +147,7 @@ func pad_input(cmd: Dictionary) -> void:
 		queue_redraw()
 	if _overlay_visible:
 		var rects := _result_button_rects()
-		# 和点按一样：结算面板入场动画没播完时，先跳过动画，不直接离开。
+		# As with a tap, the first press skips the result animation instead of leaving.
 		if not bool(cmd.get("a", false)):
 			return
 		if get_result_intro_progress() < 1.0:
@@ -187,7 +188,7 @@ func _draw() -> void:
 	if pad_hint == "":
 		return
 	var view := get_viewport_rect().size
-	# 战场画布常被缩到半屏，字要比普通说明大一号才看得清。
+	# The canvas is often shrunk to half the screen, so this text is larger than usual.
 	var px := maxf(22.0, 26.0 * _scale)
 	if _overlay_visible:
 		if get_result_intro_progress() >= 1.0:
@@ -213,7 +214,7 @@ func _draw() -> void:
 		top = minf(top, (b[0] as Rect2).position.y)
 	var text := pad_hint if signature_slot_unlocked() else pad_hint.replace(" · %s 绝招" % _pad_name("lb"), "").replace(" · LB Ultimate", "")
 	_pad_hint_line(text + (" · 左右 换一组" if pages > 1 else ""), Vector2(view.x * 0.5, top - 10.0 * _scale), px)
-	# 牌面左上角挂键位；刚按下的那张闪一下边框。
+	# Button name at the top left of the card; the border flashes after a press.
 	var r := maxf(13.0, 17.0 * _scale)
 	for b in badges:
 		var rect: Rect2 = b[0]
@@ -227,7 +228,7 @@ func _draw() -> void:
 		draw_rect(pad_flash_rect.grow(5.0 * _scale), pad_color, false, maxf(2.0, 5.0 * _scale))
 		queue_redraw()
 
-# 复用已有换人目标条（头像、名字与血量），键位绑定具体队员，避免队员倒下时键位串位。
+# Reuses the swap strip. Buttons are bound to creatures, so they do not shift when one faints.
 func _draw_pad_swap(view: Vector2, px: float) -> void:
 	var chips := _strip_chips(_armed_card)
 	if chips.is_empty():
@@ -246,7 +247,7 @@ func _draw_pad_swap(view: Vector2, px: float) -> void:
 		draw_rect(box, Color(0.05, 0.1, 0.14, 0.9), false, 2.0 * _scale)
 		_text(_pad_name(SWAP_KEYS[index]), box.get_center() + Vector2(0, radius * 0.38), radius * 1.1, Color(0.12, 0.08, 0.02), 1)
 
-# 手柄提示条：深色圆角底，文字用 1P 金 / 2P 蓝。baseline 是文字基线的中心点。
+# Dark rounded backdrop with text in gold (player 1) or blue (player 2). baseline is the centre of the text baseline.
 func _pad_hint_line(text: String, baseline: Vector2, px: float) -> void:
 	var view_w := get_viewport_rect().size.x
 	var w := minf(view_w - 16.0, _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px)).x + px * 1.6)

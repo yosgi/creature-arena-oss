@@ -1,14 +1,14 @@
 extends RefCounted
 
-# 定位徽章（v7，docs/v7_unite_contract.md 第 5 节）：五种 UNITE 定位各有不同的颜色与外形，色弱玩家仅凭外形也能区分。
-#   attacker 攻击型   = 朝上三角（箭头）+ 准星点，朱橙
-#   speedster 敏捷型  = 菱形 + 双折线（加速），天蓝
-#   all_rounder 平衡型 = 圆形 + 交叉双剑（×），紫红
-#   defender 防御型   = 盾形 + 竖脊，蓝绿
-#   supporter 辅助型  = 十字形 + 中心点，黄
-# 配色取自 Okabe–Ito 色盲安全色板（在深色底上略提亮）；外形之外再加深色描边，压在任何地形与血条上都清楚。
-# 旧快照里的 ranged / melee / tank / support（v6 职业）仍按旧样式绘制（描边圆 + 箭 / 爪痕 / 盾 / 十字），保证回放与重连不出错。
-# 纯静态绘制，不持有 Node；画面（unit_view 血条）、HUD 与界面控件（role_badge_control.gd）共用。
+# Role badges, drawn statically on any CanvasItem and shared by HP bars, the HUD and menus.
+# Every role has its own shape as well as its own colour, so the shape alone is enough for colour-blind players:
+#   attacker     triangle with an aiming dot, vermilion
+#   speedster    diamond with a double chevron, sky blue
+#   all_rounder  circle with crossed blades, magenta
+#   defender     shield with a ridge, blue-green
+#   supporter    cross with a centre dot, yellow
+# The colours come from the Okabe-Ito colour-blind safe palette, slightly brightened for dark backgrounds.
+# Older snapshots may still carry ranged, melee, tank or support; those keep their previous look.
 
 const ROLES: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
 const LEGACY_ROLES: Array[String] = ["ranged", "melee", "tank", "support"]
@@ -51,7 +51,7 @@ static func color(role: String) -> Color:
 	return LEGACY_COLORS.get(role, UNKNOWN_COLOR)
 
 
-# 外形名：五定位见 SHAPES；旧职业统一为描边圆（legacy_<role>）；未知定位为 "dot"
+# See SHAPES. Older roles return legacy_<role>, unknown ones "dot".
 static func shape(role: String) -> String:
 	if SHAPES.has(role):
 		return str(SHAPES[role])
@@ -60,12 +60,12 @@ static func shape(role: String) -> String:
 	return "dot"
 
 
-# 外形轮廓（中心 c、外接半径 r，顺时针）；旧职业与未知定位为圆
+# Clockwise outline around c with radius r. Older and unknown roles are circles.
 static func silhouette(role: String, c: Vector2, r: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	match shape(role):
 		"triangle":
-			# 朝上的箭头三角：重心略下移，视觉上与其他外形等大
+			# Centre of mass moved down slightly, so it looks as large as the other shapes.
 			pts = PackedVector2Array([c + Vector2(0, -r * 1.05), c + Vector2(r * 1.0, r * 0.78), c + Vector2(-r * 1.0, r * 0.78)])
 		"diamond":
 			pts = PackedVector2Array([c + Vector2(0, -r * 1.08), c + Vector2(r * 1.0, 0), c + Vector2(0, r * 1.08), c + Vector2(-r * 1.0, 0)])
@@ -91,7 +91,7 @@ static func _grow(pts: PackedVector2Array, c: Vector2, by: float, r: float) -> P
 	return out
 
 
-# 画一个徽章：中心 c、半径 r、整体透明度 a。任意 CanvasItem 的 _draw / draw 信号回调内调用。
+# Call from a CanvasItem's _draw or draw signal.
 static func draw(ci: CanvasItem, c: Vector2, role: String, r: float, a: float = 1.0) -> void:
 	if not is_unite(role):
 		_draw_legacy(ci, c, role, r, a)
@@ -99,13 +99,13 @@ static func draw(ci: CanvasItem, c: Vector2, role: String, r: float, a: float = 
 	var col := Color(color(role), a)
 	var ink := Color(INK, a)
 	var sil := silhouette(role, c, r)
-	# 深色描边（外扩）+ 彩色外形
+	# Dark outline first, then the coloured shape.
 	ci.draw_colored_polygon(_grow(sil, c, maxf(1.4, r * 0.22), r), Color(INK, 0.92 * a))
 	ci.draw_colored_polygon(sil, col)
 	var lw := maxf(1.1, r * 0.2)
 	match role:
 		"attacker":
-			# 准星：中心点 + 下方短横（像箭头的尾羽）
+			# Aiming dot with a short bar below it, like the fletching of an arrow.
 			ci.draw_circle(c + Vector2(0, r * 0.22), maxf(1.0, r * 0.2), ink)
 		"speedster":
 			for k in 2:
@@ -120,7 +120,7 @@ static func draw(ci: CanvasItem, c: Vector2, role: String, r: float, a: float = 
 			ci.draw_circle(c, maxf(1.0, r * 0.18), ink)
 
 
-# 旧职业徽章（v6）：深色底圆 + 职业色描边圆 + 箭 / 爪痕 / 盾 / 十字；未知定位只画底圆与灰圈
+# Dark disc and coloured ring with an arrow, claw marks, shield or cross. Unknown roles get a plain grey ring.
 static func _draw_legacy(ci: CanvasItem, c: Vector2, role: String, r: float, a: float) -> void:
 	var col := Color(color(role), a)
 	ci.draw_circle(c, r + 1.5, Color(INK, 0.85 * a))

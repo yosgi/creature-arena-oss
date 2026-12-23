@@ -1,28 +1,17 @@
 extends Node
 
-# 音效播放层：所有音频路径与事件映射集中在 data/sfx_config.json（见 docs/battle_contract.md v3 "音效"）。
-# - play_event(ev, viewer_side)：只对已结算的战斗事件调用（单人 sim / 服务端 events）；按 events 映射选 sfx id，
-#   own_only 事件只在 ev.side == viewer_side 时播放；对方事件按 mix.opponent_volume_db 降低音量。
-# - play_ui(ui_id)：本地 UI 交互（按钮、拖牌、拒绝）。
-# - 节流：同一 sfx id 两次触发间隔 < min_interval 时丢弃；同一 sfx id 同时发声数 >= max_concurrent 时丢弃；
-#   全局最多 mix.max_voices 个声部（满时挤掉最早的低优先级声部，否则丢弃）。
-# - 压低：priority >= duck.trigger_priority 的声音播放后 duck.duration 秒内，priority <= duck.max_ducked_priority
-#   的声音（含正在播放的）降低 duck.duck_db。
-# - 静音或音量为 0 时不播放并停止正在播放的声音；被丢弃的声音从不排队补播。
-# - Web 端浏览器要求首个用户手势后才能出声：在此之前 play_* 直接丢弃（不阻塞游戏、不在解锁后集中补播）；
-#   引擎在首个输入事件时恢复 AudioContext。切后台 / 失去焦点时停止全部声音。
-# - 时钟：内部 _clock 由 _process(delta) 推进，测试可调用 advance(delta) 注入；音高抖动用独立 RNG，
-#   与战斗随机流无关。声部结束时间按 stream 长度 / pitch 计算（不依赖音频驱动是否真的在混音）。
-# - 条件映射 cases：min（数值下限）、equals（等于，布尔按 "true" / "false" 比较）、in（字段值属于列表）、nonempty、equals_viewer。
-#   v5 用 in / equals 区分暴击、守住挡下、控制状态、守住、增益（节流规则不变，每个新音效各自有 min_interval / max_concurrent）。
-# - v7 动态音效（docs/v7_unite_contract.md 第 5 节）：映射写 sfx_from（事件里放 sfx id 的字段）与 family_from（进化线字段）时，
-#   先查该进化线 data/identity/<family>.json 的 sfx_sounds（经 IdentityData），登记为 "identity/<family>/<sfx>"（缺省字段取映射的
-#   defaults），再查全局 sounds；都没有、或进化线音频文件尚不存在时静音（不告警）。节流、并发、优先级、own_only 与普通事件一致。
-# - 招式覆盖顺序：move_sounds（按基础招式 id）→ type_sounds（按招式属性，{type: {cast / impact / pulse / status: sfx id}}）
-#   → events 通用映射。属性取事件的 move_type 字段，缺省时经 move_type_provider(move_id)（战斗屏指向本局配置）；
-#   type_sounds 为空时不查属性。暴击、护盾及守住的伤害始终走通用映射。
-# - 画面时序的声音（进化蓄力 / 揭晓、开球 / 回收）由 ArenaView.sfx_cue 发出 view_* 事件，同样经 events 映射；
-#   对应的 sim 事件（evolved / unit_swapped）由画面提示触发音效。
+# Plays sound effects. Files, event mappings and mix settings all live in data/sfx_config.json.
+#
+# play_event takes settled battle events and picks a sound in this order: move_sounds (by base move id), type_sounds (by
+# move type), events. play_ui is for local interface sounds.
+# Sounds may be dropped but are never queued: by per-sound min_interval and max_concurrent, when all voices are busy with
+# higher priorities, while muted, or before the first user gesture that browsers require.
+# High-priority sounds duck low-priority ones for a moment (mix "duck").
+# Event rules match with min, equals, in, nonempty and equals_viewer; own_only events play for the viewer's side only.
+# Rules with sfx_from and family_from read the sound id from the event and look in data/identity/<family>.json first.
+# A trait sound whose file does not exist stays silent.
+# Sounds tied to view animations (ball opening, evolution) arrive as view_* events from ArenaView.sfx_cue.
+# The clock advances in _process or advance(). Pitch jitter has its own generator and never touches battle randomness.
 
 signal played(sfx_id: String, volume_db: float)
 
@@ -32,25 +21,25 @@ const CONFIG_PATH := "res://data/sfx_config.json"
 const SILENT_DB := -80.0
 
 var config: Dictionary = {}
-var sounds: Dictionary = {}       # sfx_id -> 定义
-var event_map: Dictionary = {}    # event type -> sfx id 或条件映射
+var sounds: Dictionary = {}       # sfx_id -> definition
+var event_map: Dictionary = {}    # event type -> sfx id or rule
 var move_sounds: Dictionary = {}  # move base id -> {cast, impact, pulse}; overrides generic combat events
 var signature_sounds: Dictionary = {} # move id -> cue profile for signature stages
 var type_sounds: Dictionary = {}  # move type -> {cast, impact, pulse, status}; consulted after move_sounds
 var ui_map: Dictionary = {}       # ui id -> sfx id
-var volume := 0.7                 # 线性 0..1
+var volume := 0.7                 # linear, 0..1
 var muted := false
-var unlocked := true              # Web 端首个手势前为 false
-var history: Array = []           # 测试 / 调试：最近播放的 [sfx_id, volume_db, time]
-# 进化线 sfx_sounds 的来源：Callable(family_id) -> Dictionary；为空时读 IdentityData（测试可注入）
+var unlocked := true              # false on the web until the first user gesture
+var history: Array = []           # recently played: [sfx_id, volume_db, time]
+# Callable(family_id) -> Dictionary. IdentityData is used when it is not set.
 var family_sounds_provider: Callable = Callable()
-# 招式属性来源：Callable(move_id) -> String；事件没有 move_type 且 type_sounds 非空时才调用（无效时视为无属性）
+# Callable(move_id) -> type, used when an event has no move_type.
 var move_type_provider: Callable = Callable()
-var _family_defs: Dictionary = {}   # "identity/<family>/<sfx>" -> 合并缺省字段后的定义（文件不存在时为 {}）
+var _family_defs: Dictionary = {}   # "identity/<family>/<sfx>" -> definition with defaults, {} when its file is missing
 const HISTORY_MAX := 64
 
 var _clock := 0.0
-var _last_played: Dictionary = {}   # sfx_id -> 时间
+var _last_played: Dictionary = {}   # sfx_id -> time
 var _voices: Array = []             # {sfx_id, player, end, priority, base_db}
 var _duck_until := -1.0
 var _streams: Dictionary = {}       # path -> AudioStream
@@ -109,7 +98,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-# Web 端首个手势解锁；不消费事件
+# The first gesture unlocks audio on the web. The event is not consumed.
 func _input(event: InputEvent) -> void:
 	if unlocked:
 		return
@@ -127,7 +116,7 @@ func _notification(what: int) -> void:
 			stop_all()
 
 
-# 推进内部时钟：回收已结束的声部、更新压低状态
+# Releases finished voices and updates ducking.
 func advance(delta: float) -> void:
 	_clock += maxf(0.0, delta)
 	var keep: Array = []
@@ -148,7 +137,7 @@ func now() -> float:
 	return _clock
 
 
-# ---------------------------------------------------------------- 公共接口
+# --- Public API ---
 
 func set_volume(linear: float) -> void:
 	volume = clampf(linear, 0.0, 1.0)
@@ -180,7 +169,7 @@ func play_ui(ui_id: String) -> bool:
 	return play_sfx(sfx_id, 0.0)
 
 
-# 战斗事件 → 音效；返回是否真的发声
+# Returns whether a sound was played.
 func play_event(ev: Dictionary, viewer_side: String) -> bool:
 	var type := str(ev.get("type", ""))
 	if type == "chime_interrupted":
@@ -209,7 +198,7 @@ func _stop_cast(unit_id: String, move_id: String) -> void:
 			_voices.remove_at(i)
 
 
-# 纯映射（不播放）：按事件类型与条件选 sfx id；不该播放时返回 ""
+# Mapping only; "" when nothing should play.
 func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 	var event_type := str(ev.get("type", ""))
 	var guarded := false
@@ -219,7 +208,7 @@ func resolve_event(ev: Dictionary, viewer_side: String) -> String:
 			return ""
 	if event_type == "signature_resolved" and _dict(ev.get("geometry", {})).has("clash_point"):
 		return ""
-	# 持续伤害与恢复会在四人战中频繁跳数；保留施放和直接命中的声音。
+	# Periodic ticks are too frequent in four-player battles; keep the sounds of the cast and of direct hits.
 	if bool(ev.get("periodic", false)) and event_type in ["heal", "damage"]:
 		return ""
 	if bool(ev.get("refreshed", false)) and event_type == "status_applied":
@@ -281,7 +270,7 @@ func _signature_sound_for_event(ev: Dictionary, event_type: String) -> Variant:
 	return profile.get(stage)
 
 
-# 招式覆盖：move_sounds → type_sounds；都没有该阶段时返回 null（走通用映射）
+# null when neither table has this phase; the event rules then apply.
 func _move_sound_for_event(ev: Dictionary) -> Variant:
 	var kind := str(ev.get("type", ""))
 	if kind == "damage" and bool(ev.get("critical", false)):
@@ -308,8 +297,8 @@ func _move_sound_for_event(ev: Dictionary) -> Variant:
 			return ""
 		if overrides.has("impact"):
 			return overrides["impact"]
-	# 属性命中音只替换普通命中：绝招结算（落空 / 命中）和重击（与 events.damage 的重击门槛一致）保留通用音，
-	# 否则落空的绝招会放命中声，重击也会丢掉更响的 hit_heavy
+	# Type sounds replace ordinary hits only. Ultimates and heavy hits (same threshold as events.damage) keep the general sounds;
+	# otherwise a missed ultimate would sound like a hit, and heavy hits would lose their weight.
 	if type_sounds.is_empty():
 		return null
 	if stage == "impact":
@@ -330,7 +319,7 @@ func _move_type(ev: Dictionary, move_id: String) -> String:
 	return ""
 
 
-# 事件归属方：优先 ev.side；否则按映射的 side_from 字段（单位 id 形如 <side>_<slot>）推出
+# ev.side, or the side derived from the unit id in the rule's side_from field.
 func event_side(ev: Dictionary) -> String:
 	var s: String = str(ev.get("side", ""))
 	if s != "":
@@ -343,7 +332,7 @@ func event_side(ev: Dictionary) -> String:
 	return ""
 
 
-# 单位 id 形如 <side>_<slot>：1v1 的 player / opponent，2v2 的 a1 / a2 / b1 / b2 等任意席位名
+# Unit ids look like <side>_<slot>.
 static func side_of_unit(unit_id: String) -> String:
 	for side in ["player", "opponent"]:
 		if unit_id.begins_with(side + "_"):
@@ -354,7 +343,7 @@ static func side_of_unit(unit_id: String) -> String:
 	return ""
 
 
-# 播放一个 sfx id；volume_offset_db 叠加在定义音量上。被节流 / 静音 / 未解锁时返回 false。
+# volume_offset_db is added to the definition's volume. Returns false when throttled, muted or locked.
 func play_sfx(sfx_id: String, volume_offset_db: float = 0.0, cast_owner := "", cast_move := "") -> bool:
 	if muted or volume <= 0.0 or not unlocked:
 		return false
@@ -424,7 +413,7 @@ func is_ducking() -> bool:
 	return _clock < _duck_until
 
 
-# 某个 sfx id 在当前压低 / 音量下的实际 volume_db（不含对方衰减），供测试与调试
+# Current volume_db including ducking, without the reduction for opponents.
 func effective_db(sfx_id: String) -> float:
 	var def: Dictionary = _sound_def(sfx_id)
 	return _voice_db({"priority": int(def.get("priority", 1)), "base_db": float(def.get("volume_db", 0.0))})
@@ -434,14 +423,14 @@ func reset_throttle() -> void:
 	_last_played.clear()
 
 
-# 测试 / 热重载：清掉已登记的进化线音效（下次按 provider / IdentityData 重新解析）
+# Trait sounds are resolved again on their next use.
 func clear_family_sounds() -> void:
 	_family_defs.clear()
 
 
-# ---------------------------------------------------------------- v7 动态音效（identity_proc.sfx）
+# --- Trait sounds ---
 
-# 事件字段给出 sfx id：进化线 sfx_sounds → 全局 sounds → ""（静音）
+# Family sounds first, then global ones, then "" (silent).
 func _resolve_dynamic(rule: Dictionary, ev: Dictionary) -> String:
 	var sfx_id: String = str(ev.get(str(rule["sfx_from"]), ""))
 	if sfx_id == "":
@@ -466,7 +455,7 @@ func _family_def(family: String, sfx_id: String, defaults: Dictionary) -> Dictio
 		table = _dict(IdentityData.family(family).get("sfx_sounds", {}))
 	var raw: Dictionary = _dict(table.get(sfx_id, {}))
 	var path: String = str(raw.get("path", ""))
-	# 内容批次尚未放入音频文件时静音，不走 _stream_for 的缺文件告警
+	# Silent when the file is missing, without the warning from _stream_for.
 	if path == "" or not ResourceLoader.exists(path):
 		return {}
 	var def: Dictionary = defaults.duplicate()
@@ -481,7 +470,7 @@ func _sound_def(sfx_id: String) -> Dictionary:
 	return _dict(_family_defs.get(sfx_id, {}))
 
 
-# ---------------------------------------------------------------- 内部
+# --- Internals ---
 
 func _case_matches(c: Dictionary, ev: Dictionary, viewer_side: String) -> bool:
 	var mins: Dictionary = _dict(c.get("min", {}))
@@ -528,7 +517,7 @@ func _apply_voice_volumes() -> void:
 			p.volume_db = _voice_db(voice)
 
 
-# 声部满时挤掉最早的、优先级不高于新声音的声部
+# Drops the oldest voice whose priority is not above the new sound.
 func _steal_voice(priority: int) -> bool:
 	for i in _voices.size():
 		var voice: Dictionary = _voices[i]

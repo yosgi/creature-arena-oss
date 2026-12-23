@@ -1,44 +1,42 @@
 extends RefCounted
 
-# 应用层设置：协议版本、服务器地址解析、命令行参数、席位凭证与恢复票据的存取、席位 → side / team 映射。
-# - 席位凭证 {room_id, seat, session_token, ws_url}：Web 版存 sessionStorage（每标签页独立、刷新保留），
-#   桌面版由 WebBridge 降级为内存存储。
-# - 恢复票据（协议 v3，见 docs/progression_2v2_contract.md 第 3 节）：每条 {room_id, seat, resume_ticket, expires_at, ws_url, invite_path?}，
-#   存 localStorage 键 RESUME_KEY（跨标签页 / 关闭后重开仍在），值为 {"tickets": [记录…]}，按 room_id + seat 区分
-#  （同一浏览器可同时持有多个席位的票据，最多 RESUME_MAX_RECORDS 条）；旧版单条记录格式仍可读。
-#   expires_at 为 Unix 秒（UTC）；"最近一条" = expires_at 最大（在线期间会顺延）。
-#   票据只用于 POST /api/rooms/resume 的请求体；不进 URL、日志、单人存档或导出文件。
-# 日志中不得输出 session_token / invite_token / resume_ticket。
+# Application constants and helpers: protocol version, server address, command line, seat rules, safe conversion of
+# server fields, and storage of seat credentials and resume tickets.
+#
+# Credentials {room_id, seat, session_token, ws_url} live in sessionStorage: one set per tab, kept over a reload.
+# Resume tickets live in localStorage under RESUME_KEY as {"tickets": [...]}, so they survive closing the tab. Each record is
+# {room_id, seat, resume_ticket, expires_at (Unix seconds, UTC), ws_url, invite_path?}. One browser may hold tickets for
+# several seats, up to RESUME_MAX_RECORDS. The newest is the one with the largest expires_at.
+# Never log session_token, invite_token or resume_ticket, and never put them in URLs, saves or exports.
 
 const SERVER_CONFIG_PATH := "res://data/server_config.json"
-# 客户端部署配置：api_base_url 为空时 Web 版用 location.origin（与服务端同域部署）；
-# 静态托管（如 Cloudflare Pages）与房间服务分域部署时，填房间服务的 https 地址。
+# An empty api_base_url means location.origin on the web (client and server on one domain). Set it to the https address of
+# the room service when the client is hosted elsewhere.
 const CLIENT_CONFIG_PATH := "res://data/client_config.json"
 const DESKTOP_DEFAULT_SERVER := "http://localhost:8080"
 const CREDENTIALS_KEY := "creature_arena.session"
 const CREDENTIAL_FIELDS: Array[String] = ["room_id", "seat", "session_token", "ws_url"]
 const RESUME_KEY := "creature_arena.resume"
 const RESUME_FIELDS: Array[String] = ["room_id", "resume_ticket", "ws_url"]
-# 服务端未给出票据有效期时的默认值（与服务端 resume_ticket_ttl 默认 15 分钟一致）；上限防止异常值让票据长期留存
+# Used when the server gives no lifetime; same as its default of 15 minutes. The maximum guards against absurd values.
 const RESUME_DEFAULT_TTL := 900.0
 const RESUME_MAX_TTL := 86400.0
 const RESUME_MAX_RECORDS := 8
 
 const MODE_1V1 := "1v1"
 const MODE_2V2 := "2v2"
-# 协议 v5：双人合作随机挑战（两名真人 s0→a1、s1→a2 同在 A 队；B 队 b1 / b2 为服务端 AI 伪席位，不占邀请位）。
-# v4 的 coop_story（按关卡）已删除（docs/v6_contract.md 第 7 节）。
+# Co-op against random opponents: players s0 and s1 are a1 and a2 on team A. b1 and b2 are AI seats run by the server.
 const MODE_COOP := "coop_pve"
 const MODES: Array[String] = ["1v1", "2v2", "coop_pve"]
-# 合作模式需要的最低房间协议版本（docs/v6_contract.md 第 7 节）；服务器协议低于此值时合作入口禁用并说明
+# Lowest protocol version with co-op rooms.
 const COOP_MIN_PROTOCOL := 5
-# 合作难度（顺序固定，docs/v6_contract.md 第 1 节）与品质分（只用于显示；发奖只由进度服务决定）
+# Fixed order. The scores are for display only; the progress service decides rewards.
 const DIFFICULTIES: Array[String] = ["easy", "normal", "hard"]
 const DIFFICULTY_QUALITY := {"easy": 0, "normal": 1, "hard": 2}
 const DEFAULT_DIFFICULTY := "easy"
-# 合作队伍大小（3 个阶段 1 family_id）
+# Different family ids of first-stage creatures.
 const COOP_TEAM_SIZE := 3
-# 协议 v3 席位：s0 为房主，按加入顺序依次填空位；host / guest 为 v1/v2 旧席位名，仍可解析
+# s0 is the host and seats fill in order. host and guest are the names used by older servers.
 const SEAT_IDS: Array[String] = ["s0", "s1", "s2", "s3"]
 const LEGACY_SEATS: Array[String] = ["host", "guest"]
 const SEAT_MAP := {
@@ -49,7 +47,7 @@ const SEAT_MAP := {
 }
 
 
-# 解析 JSON；失败返回 null 且不输出引擎错误（JSON.parse_string 失败会打印 ERROR）。
+# Returns null on failure without the engine error that JSON.parse_string prints.
 static func parse_json_quiet(text: String) -> Variant:
 	var json := JSON.new()
 	if json.parse(text) != OK:
@@ -57,7 +55,7 @@ static func parse_json_quiet(text: String) -> Variant:
 	return json.data
 
 
-# 服务端消息字段的安全转换：类型不符（畸形 / 恶意消息）时返回默认值，不产生脚本错误。
+# Safe conversion of server fields: a value of the wrong type becomes the default instead of a script error.
 static func to_float(v: Variant, default: float = 0.0) -> float:
 	if typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
 		var f := float(v)
@@ -73,14 +71,14 @@ static func to_int(v: Variant, default: int = 0) -> int:
 	return default
 
 
-# 字符串字段：只接受 String / StringName，其余（null、数字、容器）视为 ""，避免显示 "<null>" / "5.0"
+# Anything but a string becomes "", so the interface never shows "<null>" or "5.0".
 static func str_of(v: Variant) -> String:
 	if v is String or v is StringName:
 		return str(v)
 	return ""
 
 
-# 结果 / 关闭原因这类词条 id：只接受短的小写标识符，否则 ""（界面改用通用文案）
+# Accepts short lower-case identifiers only; otherwise "", and the interface uses a general text.
 static func reason_of(v: Variant) -> String:
 	var t := str_of(v).strip_edges()
 	if t == "" or t.length() > 32:
@@ -92,7 +90,7 @@ static func reason_of(v: Variant) -> String:
 	return t
 
 
-# 队伍结果：只接受 "A" / "B" / "draw"
+# "A", "B" or "draw", otherwise "".
 static func team_of_result(v: Variant) -> String:
 	var t := str_of(v)
 	return t if t in ["A", "B", "draw"] else ""
@@ -106,7 +104,7 @@ static func to_bool(v: Variant, default: bool = false) -> bool:
 	return default
 
 
-# 读取 data/server_config.json 的 protocol_version，缺失时为 1。
+# 1 when the file or field is missing.
 static func protocol_version() -> int:
 	var text := FileAccess.get_file_as_string(SERVER_CONFIG_PATH)
 	if text.is_empty():
@@ -118,7 +116,7 @@ static func protocol_version() -> int:
 	return int(d.get("protocol_version", 1))
 
 
-# 取 `-- --name=value` 形式的用户参数；不存在返回 ""。
+# Value of `--name=value`, or "".
 static func cmdline_value(args: PackedStringArray, arg_name: String) -> String:
 	var prefix := "--%s=" % arg_name
 	for a in args:
@@ -127,7 +125,7 @@ static func cmdline_value(args: PackedStringArray, arg_name: String) -> String:
 	return ""
 
 
-# 读取 data/client_config.json 的 api_base_url；缺失或解析失败为 ""。
+# "" when the file is missing or invalid.
 static func configured_api_base_url() -> String:
 	return _client_config_value("api_base_url")
 
@@ -149,7 +147,7 @@ static func _client_config_value(key: String) -> String:
 	return str(d.get(key, "")).strip_edges()
 
 
-# 服务器地址：--server 覆盖 > client_config.api_base_url > Web 版 location.origin > 桌面默认 localhost:8080；去掉末尾斜杠。
+# Order: --server, api_base_url, location.origin on the web, localhost:8080 on desktop. No trailing slash.
 static func resolve_server_url(bridge, args: PackedStringArray) -> String:
 	var url := cmdline_value(args, "server")
 	if url == "":
@@ -163,13 +161,13 @@ static func resolve_server_url(bridge, args: PackedStringArray) -> String:
 	return url
 
 
-# ---------------------------------------------------------------- 模式与席位
+# --- Modes and seats ---
 
 static func normalize_mode(mode: String) -> String:
 	return mode if MODES.has(mode) else MODE_1V1
 
 
-# 真人席位数（合作模式的 AI 席位不计入）
+# Human seats only.
 static func seat_count(mode: String) -> int:
 	return 4 if mode == MODE_2V2 else 2
 
@@ -178,24 +176,24 @@ static func is_coop(mode: String) -> bool:
 	return mode == MODE_COOP
 
 
-# 队伍模式（2v2 PvP 与合作挑战都用四 side 的 2v2 match）
+# 2v2 and co-op both use four sides.
 static func is_team_mode(mode: String) -> bool:
 	return mode == MODE_2V2 or mode == MODE_COOP
 
 
-# 难度 id：只接受 easy / normal / hard，否则 ""（服务端 / 本地畸形值不显示原样字符串）
+# easy, normal or hard, otherwise "".
 static func difficulty_of(v: Variant) -> String:
 	var d := str_of(v)
 	return d if DIFFICULTIES.has(d) else ""
 
 
-# 队伍字母：只接受 "A" / "B"（RoomState 的 seats.*.team；畸形值视为 ""）
+# "A" or "B", otherwise "".
 static func team_letter(v: Variant) -> String:
 	var t := str_of(v)
 	return t if t == "A" or t == "B" else ""
 
 
-# 合作队伍（3 个不同的非空 family_id 字符串）；不合法返回 []
+# Three different non-empty family ids, otherwise [].
 static func normalize_coop_team(v: Variant) -> Array:
 	if not v is Array:
 		return []
@@ -208,8 +206,8 @@ static func normalize_coop_team(v: Variant) -> Array:
 	return out if out.size() == COOP_TEAM_SIZE else []
 
 
-# 合作领取凭据（claim_token）只接受短的 [0-9A-Za-z_-] 串；否则 ""。凭据只交给进度服务暂存，
-# 不进 URL / 日志 / sessionStorage / 恢复票据记录。
+# Accepts short tokens of [0-9A-Za-z_-] only, otherwise "". The token goes to the progress service and nowhere else: not into
+# URLs, logs, sessionStorage or resume tickets.
 static func claim_token_of(v: Variant) -> String:
 	var t := str_of(v)
 	if t.length() < 16 or t.length() > 128:
@@ -221,7 +219,7 @@ static func claim_token_of(v: Variant) -> String:
 	return t
 
 
-# Unix 秒 → UTC ISO 字符串（带 Z）；存储 / 记录一律 UTC
+# ISO 8601 with a trailing Z; stored times are always UTC.
 static func utc_iso(unix: float) -> String:
 	return Time.get_datetime_string_from_unix_time(int(unix)) + "Z"
 
@@ -230,13 +228,13 @@ static func is_valid_seat(seat: String) -> bool:
 	return SEAT_IDS.has(seat) or LEGACY_SEATS.has(seat)
 
 
-# 席位 → 战斗 side（服务端未给出 side 时的回退；以服务端为准）
+# Fallback for servers that do not send a side.
 static func side_for_seat(seat: String, mode: String = MODE_1V1) -> String:
 	var entry: Array = _seat_entry(seat, mode)
 	return str(entry[0]) if not entry.is_empty() else ""
 
 
-# 席位 → 队伍 "A" | "B"（同上，仅作回退）
+# Fallback for servers that do not send a team, as above.
 static func team_for_seat(seat: String, mode: String = MODE_1V1) -> String:
 	var entry: Array = _seat_entry(seat, mode)
 	return str(entry[1]) if not entry.is_empty() else ""
@@ -248,7 +246,7 @@ static func _seat_entry(seat: String, mode: String) -> Array:
 	return v as Array if v is Array else []
 
 
-# 某模式下的全部席位 id（显示顺序）；旧版 host / guest 房间保持原顺序
+# In display order.
 static func seat_ids_for(mode: String, legacy: bool = false) -> Array[String]:
 	if legacy:
 		return LEGACY_SEATS.duplicate()
@@ -258,7 +256,7 @@ static func seat_ids_for(mode: String, legacy: bool = false) -> Array[String]:
 	return out
 
 
-# 1v1 的另一席位（旧接口；2v2 请按队伍判断）
+# 1v1 only; in 2v2 decide by team.
 static func other_seat(seat: String) -> String:
 	match seat:
 		"host":
@@ -272,9 +270,9 @@ static func other_seat(seat: String) -> String:
 	return ""
 
 
-# ---------------------------------------------------------------- 席位凭证（sessionStorage）
+# --- Seat credentials (sessionStorage) ---
 
-# 校验并规整凭证；任一字段缺失或席位非法时返回 {}。
+# {} when a field is missing or the seat is invalid.
 static func normalize_credentials(raw: Dictionary) -> Dictionary:
 	var out := {}
 	for f in CREDENTIAL_FIELDS:
@@ -314,13 +312,13 @@ static func clear_credentials(bridge) -> void:
 		bridge.session_remove(CREDENTIALS_KEY)
 
 
-# ---------------------------------------------------------------- 恢复票据（localStorage）
+# --- Resume tickets (localStorage) ---
 
 static func unix_now() -> float:
 	return Time.get_unix_time_from_system()
 
 
-# 票据有效期（秒）：服务端给出 resume_ticket_expires_at（Unix 秒）或 resume_ticket_ttl（秒）时用之，否则默认 15 分钟
+# Uses resume_ticket_expires_at (Unix seconds) or resume_ticket_ttl (seconds), otherwise the default lifetime.
 static func resume_expiry_from_response(data: Dictionary, now_unix: float) -> float:
 	var at: Variant = data.get("resume_ticket_expires_at", null)
 	if (typeof(at) == TYPE_FLOAT or typeof(at) == TYPE_INT) and float(at) > now_unix:
@@ -331,8 +329,8 @@ static func resume_expiry_from_response(data: Dictionary, now_unix: float) -> fl
 	return now_unix + RESUME_DEFAULT_TTL
 
 
-# 校验并规整票据记录；字段缺失、席位非法或 expires_at 非数字时返回 {}（不判断是否过期）。
-# seat 可缺省（旧版记录），缺省为 ""：只会被"不限定席位"的查询取到。
+# {} when a field is missing or invalid. Does not check expiry. Older records have no seat; those are found only by queries
+# that do not name one.
 static func normalize_resume(raw: Dictionary) -> Dictionary:
 	var out := {}
 	for f in RESUME_FIELDS:
@@ -350,7 +348,7 @@ static func normalize_resume(raw: Dictionary) -> Dictionary:
 	if seat_s != "" and not is_valid_seat(seat_s):
 		return {}
 	out["seat"] = seat_s
-	# 可选：房主的邀请路径（服务端恢复时不再返回邀请令牌，只能本地保存），只接受 /join/<hex>
+	# Host only: the server does not return the invitation again on resume. Accepts nothing but /join/<hex>.
 	var inv_v: Variant = raw.get("invite_path", "")
 	var inv: String = str(inv_v).strip_edges() if inv_v is String else ""
 	if inv.begins_with("/join/") and inv.length() <= 200 and inv.substr(6).is_valid_hex_number(false):
@@ -362,7 +360,7 @@ static func normalize_resume(raw: Dictionary) -> Dictionary:
 	return out
 
 
-# 存储中的全部合法记录（不判断过期），按 expires_at 从新到旧
+# All valid records, newest first, expired ones included.
 static func list_resume_records(bridge) -> Array:
 	var out: Array = []
 	if bridge == null:
@@ -377,7 +375,7 @@ static func list_resume_records(bridge) -> Array:
 		if d.get("tickets", null) is Array:
 			raw_list = d["tickets"]
 		else:
-			raw_list = [d]   # 旧版：单条记录
+			raw_list = [d]   # older format with a single record
 	for item in raw_list:
 		if item is Dictionary:
 			var r := normalize_resume(item as Dictionary)
@@ -405,7 +403,7 @@ static func _record_matches(r: Dictionary, room: String, seat: String, ticket: S
 	return true
 
 
-# 保存（或替换）一条票据：同一 room_id + seat 只保留最新一条；同一票据串不重复
+# Keeps one record per room and seat.
 static func save_resume_ticket(bridge, record: Dictionary) -> void:
 	var r := normalize_resume(record)
 	if bridge == null or r.is_empty():
@@ -422,7 +420,7 @@ static func save_resume_ticket(bridge, record: Dictionary) -> void:
 	_write_resume_records(bridge, keep.slice(0, RESUME_MAX_RECORDS))
 
 
-# 读取最近一条匹配的票据记录（不判断过期）；room / seat 为空表示不限定。没有返回 {}
+# Newest matching record, expired or not; {} when there is none. An empty room or seat matches any.
 static func peek_resume_ticket(bridge, room: String = "", seat: String = "") -> Dictionary:
 	for r in list_resume_records(bridge):
 		if _record_matches(r, room, seat, ""):
@@ -430,7 +428,7 @@ static func peek_resume_ticket(bridge, room: String = "", seat: String = "") -> 
 	return {}
 
 
-# 读取最近一条未过期且匹配的票据；所有已过期 / 损坏的记录顺带删除
+# Newest matching record that has not expired. Also deletes expired and damaged records.
 static func load_resume_ticket(bridge, now_unix: float, room: String = "", seat: String = "") -> Dictionary:
 	if bridge == null:
 		return {}
@@ -447,8 +445,8 @@ static func load_resume_ticket(bridge, now_unix: float, room: String = "", seat:
 	return {}
 
 
-# 删除票据。不带条件 = 全部删除；带条件时只删同时满足 room / ticket / seat 的记录：
-# localStorage 跨标签页共享，不能误删另一标签页刚换到的新票据、同一浏览器其他席位或其他房间的票据。
+# Deletes the records that match every given condition, or all of them without conditions. Tabs share localStorage, so a broad
+# delete could remove a ticket that another tab or seat has just received.
 static func clear_resume_ticket(bridge, only_room: String = "", only_ticket: String = "", only_seat: String = "") -> void:
 	if bridge == null:
 		return

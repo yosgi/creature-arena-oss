@@ -1,12 +1,9 @@
 extends RefCounted
 
-# 图鉴数据模型（纯逻辑，不依赖 Node）：筛选、搜索、详情数据。pokedex_screen.gd 与测试共用。
-# - 三态来自进度服务（progress.dex_state），图鉴本身不写存档。
-# - 筛选：state（all / unlocked / seen / unseen，互斥三态）+ type（含第二属性）+ role + stage + 搜索词，全部可组合。
-#   未遇见条目的属性 / 职业 / 阶段 / 名字都视为未知：不参与属性、职业、阶段筛选与名字搜索（编号仍可搜索），避免提前泄露。
-# - 战斗数据只读 BattleConfig.load_default()（与战斗相同的合并配置：moves_canon → roster → battle_config），
-#   并用战斗核心的 battle_unit.gd 按阶段计算属性与配招，保证与实战一致；原作资料（招式 canon 字段）只在缺词条时回退招式名，界面不展示。
-# - 稀有度读 data/egg_pools.json（本游戏的孵蛋分级，不是官方稀有度）；文件不存在时不显示。
+# Dex data: filtering, search and details. Pure logic without nodes, and it never writes the save.
+# Unseen creatures give nothing away: their type, role, stage and name match no filter or search; only the number does.
+# Battle numbers come from the same merged config and battle_unit.gd as real battles.
+# Rarity comes from data/egg_pools.json, the egg tiers of this game; without that file no rarity is shown.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
@@ -17,7 +14,7 @@ const EGG_POOLS_PATH := "res://data/egg_pools.json"
 const CANON_PATH := "res://data/moves_canon.json"
 const STATE_FILTERS: Array[String] = ["all", "unlocked", "seen", "unseen"]
 const TYPE_ORDER: Array[String] = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"]
-# v7：五定位，固定顺序（与 IdentityData.ROLES 一致）；筛选下拉始终列出这五项
+# Fixed order, same as IdentityData.ROLES; the filter always lists all five.
 const ROLE_ORDER: Array[String] = ["attacker", "speedster", "all_rounder", "defender", "supporter"]
 const STATS: Array[String] = ["hp", "attack", "defense", "speed"]
 
@@ -26,12 +23,12 @@ var content = null
 var cfg = null
 var _picker_forms: Array = []
 var pools: Dictionary = {}           # family -> {tier, stars, rank}
-var _canon_moves: Dictionary = {}    # move id -> canon 字典（合并配置缺 canon 时的回退）
+var _canon_moves: Dictionary = {}    # move id -> canon data, used when the merged config has none
 var _adventure_cfg = null
 var _developer_tiers: Dictionary = {}
-var _search_names: Dictionary = {}   # form id -> 规范化名字数组（中英文）
+var _search_names: Dictionary = {}   # form id -> normalised names in Chinese and English
 
-# 测试可注入；默认在首次需要时读取并在本进程内复用
+# Shared within the process; tests may replace it.
 static var _cfg_cache = null
 
 
@@ -48,7 +45,7 @@ func _init(p_progress, p_cfg = null, p_pools: Variant = null, p_picker: Dictiona
 		for fid in _picker_forms:
 			_search_names[fid] = _names_for(content.form(fid))
 		return
-	# 优先用内容索引已解析的蛋池（content_index v5：egg_tiers / family_tier），否则自行读取 egg_pools.json
+	# Prefer the pools already parsed by the content index.
 	var pool_doc: Variant = p_pools
 	if pool_doc == null and "egg_tiers" in content and not (content.egg_tiers as Dictionary).is_empty():
 		pool_doc = {"tiers": content.egg_tiers}
@@ -102,7 +99,7 @@ static func _read_json(path: String) -> Variant:
 	return json.data
 
 
-# 分级：优先用文件里的 stars；没有时按权重从高到低排 1、2、3 星，权重 0 的为特殊（4）
+# Uses `stars` from the file. Otherwise 1, 2, 3 by falling weight, and 4 for tiers with weight 0.
 func _build_pools(doc: Dictionary) -> void:
 	var tiers: Variant = doc.get("tiers", {})
 	if not tiers is Dictionary:
@@ -127,11 +124,11 @@ func _build_pools(doc: Dictionary) -> void:
 				pools[str(fam)] = {"tier": tid, "rank": r, "stars": stars}
 
 
-# ---------------------------------------------------------------- 名字与搜索
+# --- Names and search ---
 
 static func normalize(text: String) -> String:
 	var t := text.strip_edges().to_lower()
-	# 全角数字 / 字母 → 半角（中文输入法下常见）
+	# Chinese input methods often produce full-width digits and letters.
 	var out := ""
 	for i in t.length():
 		var c := t.unicode_at(i)
@@ -157,7 +154,7 @@ func _names_for(fd: Dictionary) -> Array:
 	return names
 
 
-# 编号搜索：带 # 时匹配确切编号，纯数字与 No. 保留前缀匹配。
+# "#25" matches exactly; "25" and "No.25" match as prefixes.
 static func _number_query(q: String) -> String:
 	var s := q.trim_prefix("#").trim_prefix("no")
 	if s == "" or not s.is_valid_int() or s.begins_with("-") or s.begins_with("+"):
@@ -177,7 +174,7 @@ func search_match(form_id: String, query: String) -> bool:
 			return dex == int(num)
 		if ("%03d" % dex).begins_with(num) or str(dex).begins_with(num):
 			return true
-	# 未遇见：真实名字不参与匹配
+	# Unseen: the real name must not match.
 	if state_for(form_id) == "unseen":
 		return false
 	for n in _search_names.get(form_id, []):
@@ -186,7 +183,7 @@ func search_match(form_id: String, query: String) -> bool:
 	return false
 
 
-# ---------------------------------------------------------------- 筛选
+# --- Filtering ---
 
 static func default_filter() -> Dictionary:
 	return {"state": "all", "type": "", "role": "", "stage": 0, "query": ""}
@@ -221,7 +218,7 @@ func matches(form_id: String, filter: Dictionary) -> bool:
 	return search_match(form_id, str(filter.get("query", "")))
 
 
-# 按图鉴编号排序的匹配 id 列表
+# Sorted by dex number.
 func filter_ids(filter: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if progress == null:
@@ -249,7 +246,6 @@ func type_options() -> Array[String]:
 	return out
 
 
-# 定位筛选项：固定五定位（顺序见 ROLE_ORDER），不随内容增减
 func role_options() -> Array[String]:
 	return ROLE_ORDER.duplicate()
 
@@ -264,26 +260,26 @@ func stage_options() -> Array[int]:
 	return out
 
 
-# ---------------------------------------------------------------- 解锁来源与稀有度
+# --- Unlock source and rarity ---
 
 # {kind: "starter" | "egg" | "stage", stage_id}
 func unlock_source(family_id: String) -> Dictionary:
 	if content.starter_families.has(family_id):
 		return {"kind": "starter", "stage_id": ""}
-	# v5 起内容索引登记为 "egg"；旧内容（关卡首通直接解锁）登记的是关卡 id
+	# "egg" for current content; older entries hold a stage id.
 	var src: String = str(content.reward_source.get(family_id, ""))
 	if src != "" and content.has_stage(src):
 		return {"kind": "stage", "stage_id": src}
 	return {"kind": "egg", "stage_id": ""}
 
 
-# 稀有度（只在已遇见 / 已解锁时由界面展示）；不在任何池或文件不存在时返回 {}
+# {} when the family is in no pool. The screen only shows it for seen or unlocked creatures.
 func rarity(family_id: String) -> Dictionary:
 	var v: Variant = pools.get(family_id, {})
 	return (v as Dictionary).duplicate() if v is Dictionary else {}
 
 
-# ---------------------------------------------------------------- 战斗数据
+# --- Battle data ---
 
 func _adventure_config():
 	if _adventure_cfg == null:
@@ -291,7 +287,7 @@ func _adventure_config():
 	return _adventure_cfg
 
 
-# 当前形态的战斗属性与配招（与战斗核心同一计算）
+# Computed exactly as the battle core does.
 func form_battle(form_id: String) -> Dictionary:
 	var fam: String = content.family_of(form_id)
 	var stage: int = content.form_stage(form_id)
@@ -316,7 +312,7 @@ func form_battle(form_id: String) -> Dictionary:
 		"defense": int(u.defense),
 		"speed": int(round(float(u.speed))),
 		"move_speed": float(u.speed),
-		# v7：定位按进化线固定（content_index 读 identity 数据）；姿态是形态属性
+		# The role belongs to the evolution line; the stance belongs to the form.
 		"role": str(content.form_role(form_id)) if content.has_method("form_role") else str(u.role),
 		"stance": str(content.form_stance(form_id)) if content.has_method("form_stance") else "",
 		"moves": moves.slice(0, regular_count),
@@ -329,7 +325,7 @@ func form_battle(form_id: String) -> Dictionary:
 	}
 
 
-# 招式定义；v7 形态派生招式（<id>@<form>）在配置中缺失时退回基础招式
+# Falls back to the base move when a form variant is not in the config.
 func move_def(move_id: String, use_adventure: bool = false) -> Dictionary:
 	if use_adventure or move_id.begins_with("adventure_"):
 		var adventure_move: Dictionary = _adventure_config().move(move_id)
@@ -341,14 +337,14 @@ func move_def(move_id: String, use_adventure: bool = false) -> Dictionary:
 	return m
 
 
-# 派生招式 id → 基础招式 id（base_id 优先，否则在 "@" 处截断）
+# base_id wins; otherwise cut at "@".
 func base_move_id(move_id: String) -> String:
 	var m: Dictionary = config().move(move_id)
 	var b := str(m.get("base_id", ""))
 	return b if b != "" else Loc.base_move_id(move_id)
 
 
-# 原作参考资料（canon 字段）；没有时返回 {}
+# {} when the move has no canon data.
 func move_canon(move_id: String) -> Dictionary:
 	var m: Dictionary = move_def(move_id)
 	var c: Variant = m.get("canon", null)
@@ -373,7 +369,7 @@ func move_name(move_id: String) -> String:
 	return str(move_def(move_id).get("display_name", base_move_id(move_id))).capitalize()
 
 
-# 下一阶段的变化：{next_form, stats: {stat: [old, new]}, slots: [[slot_key, old_id, new_id]]}；最终形态返回 {}
+# {next_form, stats: {stat: [old, new]}, slots: [[slot_key, old_id, new_id]]}, or {} for a final form.
 func evolution_delta(form_id: String) -> Dictionary:
 	var fam: String = content.family_of(form_id)
 	var next_form: String = content.form_for(fam, content.form_stage(form_id) + 1)
@@ -405,7 +401,7 @@ func evolution_delta(form_id: String) -> Dictionary:
 		"stance": [str(a.get("stance", "")), str(b.get("stance", ""))]}
 
 
-# 稀有度显示名：优先用进度方的孵蛋文案（progress.egg.tier.<tier> 等），否则按星级用图鉴自带文案
+# Prefers progress.egg.tier.<tier>, then the dex's own text for that number of stars.
 static func rarity_label(r: Dictionary) -> String:
 	var tier: String = str(r.get("tier", ""))
 	for pattern in ["progress.egg.tier.%s", "progress.eggs.tier.%s", "progress.egg.rarity.%s"]:

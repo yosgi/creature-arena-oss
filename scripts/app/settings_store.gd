@@ -1,12 +1,10 @@
 extends RefCounted
 
-# 本设备的玩家设置：language（"zh_CN" | "en"）、sfx_volume（0..1 线性）、muted。
-# - Web 版存 localStorage（经 web_bridge，键 STORAGE_KEY，JSON），跨刷新 / 重连 / 标签页保留；
-#   桌面版存 user://settings.cfg（ConfigFile）。
-# - 首次运行（未保存过语言）按浏览器 navigator.language（Web）或 OS.get_locale()（桌面）经 Loc.normalize 选择：
-#   中文（含繁体 / 地区变体）→ zh_CN，其余 → en。
-# - 设置只影响本地呈现与音量，不进入任何网络消息、战斗种子或房间协议。
-# 用法：store = SettingsStore.new(bridge); store.load_settings(); store.apply_locale()
+# Player settings of this device: language ("zh_CN" or "en"), sfx_volume (linear, 0..1) and muted.
+# Stored as JSON in localStorage on the web and in user://settings.cfg on desktop.
+# Without a saved language the first run uses the browser or system language: any Chinese variant gives zh_CN, anything else en.
+# Settings affect presentation only and never enter network messages or battle seeds.
+# Usage: store = SettingsStore.new(bridge); store.load_settings(); store.apply_locale()
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 
@@ -18,9 +16,9 @@ const SECTION := "settings"
 const DEFAULT_VOLUME := 0.7
 const DEFAULT_MUSIC_VOLUME := 0.45
 
-var bridge = null                # web_bridge.gd 或测试替身；null 视为桌面
-var path := DEFAULT_PATH         # 桌面配置文件路径（测试可改到临时文件）
-var system_locale_override := "" # 测试用：覆盖 OS.get_locale()
+var bridge = null                # web_bridge.gd; null means desktop
+var path := DEFAULT_PATH         # desktop settings file
+var system_locale_override := "" # replaces OS.get_locale() in tests
 
 var language := "en"
 var sfx_volume := DEFAULT_VOLUME
@@ -28,7 +26,7 @@ var music_volume := DEFAULT_MUSIC_VOLUME
 var muted := false
 var preferred_difficulty := "normal"
 var tutorial_steps := 0            # first-use tips: shield=1, evolve=2, ultimate=4
-var language_was_detected := false   # 本次语言来自自动检测（未保存过）
+var language_was_detected := false   # the language was detected, not saved
 
 
 func _init(p_bridge = null, p_path: String = DEFAULT_PATH) -> void:
@@ -40,14 +38,14 @@ func is_web() -> bool:
 	return bridge != null and bridge.is_web()
 
 
-# 读取已保存的设置；缺失字段用默认值，语言缺失时自动检测。
+# Missing fields use defaults; a missing language is detected.
 func load_settings() -> void:
 	var raw := _read_raw()
 	var lang_raw: Variant = raw.get("language", "")
 	var lang: String = str(lang_raw).strip_edges() if typeof(lang_raw) == TYPE_STRING else ""
 	language_was_detected = lang == ""
 	language = Loc.normalize(lang) if lang != "" else detect_language()
-	# 按类型读取：存储被手改或损坏时用默认值，不触发脚本错误，也不影响其他字段（评审 B2）
+	# Damaged or hand-edited storage falls back field by field.
 	var vol: Variant = raw.get("sfx_volume", DEFAULT_VOLUME)
 	var vol_ok: bool = (typeof(vol) == TYPE_FLOAT or typeof(vol) == TYPE_INT) and is_finite(float(vol))
 	sfx_volume = clampf(float(vol), 0.0, 1.0) if vol_ok else DEFAULT_VOLUME
@@ -62,7 +60,7 @@ func load_settings() -> void:
 	tutorial_steps = clampi(int(steps), 0, 7) if steps is int or steps is float else 0
 
 
-# 首选语言：Web 用浏览器语言（取不到时退回 OS 语言），桌面用 OS 语言
+# Browser language on the web, or the system language when the browser gives none.
 func detect_language() -> String:
 	var code := ""
 	if is_web():

@@ -1,8 +1,7 @@
 extends RefCounted
 
-# 应用壳屏幕（菜单、房间、错误）的共用样式：与 battle_hud.gd 配色一致，竖屏 720×1280 逻辑像素，
-# 按 canvas_items 拉伸到 360×640 时字号减半，所以正文 >= 26、按钮 >= 34、按钮高 >= 110。
-# 文字一律使用 Loc.font()（覆盖中英文的 Noto Sans SC 子集）。
+# Shared look of all screens outside the battle, in the colours of battle_hud.gd.
+# Sizes are for 720x1280 and shrink to half on 360x640: body text at least 26, button text 34, buttons 110 high.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 const RoleBadgeControl := preload("res://scripts/ui_kit/role_badge_control.gd")
@@ -90,7 +89,7 @@ static func _box(bg: Color, edge: Color, accent: Color, border: int) -> StyleBox
 	return sb
 
 
-# 深色浮起按钮和金色描边，沿用远征队的触控层级。
+# Raised dark buttons with a gold edge.
 static func make_button(text: String, accent: Color, font_size: int = 36, height: float = BUTTON_HEIGHT) -> Button:
 	var b := Button.new()
 	b.text = text
@@ -160,7 +159,7 @@ static func make_hbox(separation: int) -> HBoxContainer:
 	return h
 
 
-# 屏幕根：留出上下安全边距，并让较长的中文内容可滚动。
+# Leaves the safe areas free and scrolls when the content is too long.
 static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -188,7 +187,7 @@ static func make_screen_column(root: Control, separation: int) -> VBoxContainer:
 	return col
 
 
-# 定位标签：徽章（外形 + 颜色，色弱可辨）+ 定位名。text 为空时显示 Loc.role_name(role)；role 为空时返回空的 HBox。
+# Badge plus name. An empty text uses Loc.role_name(role); an empty role gives an empty box.
 static func make_role_tag(role: String, font_size: int, color: Color = MUTED, text: String = "") -> HBoxContainer:
 	var h := make_hbox(8)
 	h.name = "RoleTag"

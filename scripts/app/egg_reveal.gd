@@ -1,9 +1,7 @@
 extends Control
 
-# 孵化揭晓覆盖层（只在 progress.hatch_egg 写入 / 读回成功后打开）：
-# 蛋摇晃 + 裂开动画 ANIM_SECONDS（2.4 秒），任意时刻可点"跳过"；之后展示宝可梦头像、名字、稀有度文字 + 星数、
-# 职业、属性，以及"编入队伍"、"查看图鉴"、"完成"。纪念蛋展示纪念标记说明。竖屏 720×1280 内无需滚动即可领取。
-# 信号：closed、team_requested、dex_requested(form_id)、ui_sound(id)。
+# Overlay shown after progress.hatch_egg has stored a hatch: the egg shakes and opens (ANIM_SECONDS, can be skipped), then the
+# creature appears with its name, rarity, role and types. Everything fits a 720x1280 screen without scrolling.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -107,7 +105,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-# 推进动画（测试可直接调用）
+# Tests call this directly.
 func advance(delta: float) -> void:
 	if revealed:
 		return
@@ -142,7 +140,7 @@ func _reveal() -> void:
 	if bool(result.get("already", false)):
 		result_box.add_child(UiStyle.make_label(Loc.t("progress.egg.reveal.already"), 26, UiStyle.MUTED))
 	if fam == "":
-		# 纪念蛋：不增加战斗数值
+		# Commemorative eggs add no battle strength.
 		var memo = EggUi.EggIcon.new("commemorative", Vector2(140, 170))
 		memo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		result_box.add_child(memo)
@@ -170,7 +168,7 @@ func _reveal() -> void:
 	result_box.add_child(UiStyle.make_label(Loc.t("progress.dex.detail.rarity", {"tier": EggUi.tier_name(tier), "stars": EggUi.tier_stars(tier)}), 26, UiStyle.WHITE))
 	var role: String = content.family_role(fam)
 	if role != "":
-		# v7：定位徽章（外形 + 颜色）+ 定位名，居中
+		# Role badge and name, centred.
 		var tag := UiStyle.make_role_tag(role, 26, UiStyle.WHITE, Loc.t("progress.dex.detail.role", {"role": Loc.role_name(role)}))
 		tag.alignment = BoxContainer.ALIGNMENT_CENTER
 		var rn := tag.get_node("RoleName") as Label

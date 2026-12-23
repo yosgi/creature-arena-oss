@@ -1,12 +1,10 @@
 extends RefCounted
 
-# 战斗表现层（画面 + HUD）共用的文案取值：所有玩家可见文字经 Loc.t。
-# battle.* 由本层维护（data/i18n/battle.json）；宝可梦 / 招式 / 卡牌 / 职业 / 状态 / 场地 / 拒绝原因的名称是应用 agent
-# 维护的 content key（pokemon.<creature_id>.stage<n>、move.<id>、card.<def_id>(.desc)、role.<role>、status.<id>、
-# terrain.<id>(.desc)、reject.<reason>）。content key 尚未提供时退回配置里的英文名（不输出缺 key 告警、不显示原始 key），
-# 避免并行开发期画面出现 key 文本；有中文翻译后自动生效。
-# 文案里的"可翻译参数"写成 {"loc": key, "params": {...}} 或 {"content": key, "fb": 英文回退}，渲染时再解析，
-# 使切换语言后仍在显示的反馈 / 飘字同步变成新语言。
+# Text lookup shared by the arena and the HUD. Everything the player sees goes through here or Loc.
+# Names of creatures, moves, cards and so on are content keys. A missing key falls back to the English name in the
+# battle config, so raw keys never reach the screen.
+# Translatable values are {"loc": key, "params": {...}} or {"content": key, "fb": fallback}. They are resolved while
+# drawing, so text already on screen follows a language change.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 
@@ -15,7 +13,6 @@ static func t(key: String, params: Dictionary = {}) -> String:
 	return Loc.t(key, resolve_params(params))
 
 
-# content key：缺失时用 fallback（配置英文名），不告警
 static func content(key: String, fallback: String) -> String:
 	if Loc.has_key(key):
 		return Loc.t(key)
@@ -31,7 +28,7 @@ static func resolve_params(params: Dictionary) -> Dictionary:
 	return out
 
 
-# 解析一个可翻译值：String / 数字原样；{"loc": key, "params"} → Loc.t；{"content": key, "fb"} → content()
+# Strings and numbers pass through unchanged.
 static func resolve(v) -> String:
 	if v is Dictionary:
 		var d: Dictionary = v
@@ -58,13 +55,13 @@ static func _pretty(id: String) -> String:
 	return id.replace("_", " ").capitalize()
 
 
-# ---------------------------------------------------------------- content 名称（返回可翻译引用）
+# --- Content names (translatable references) ---
 
 static func creature_ref(creature_id: String, stage: int, cfg: Dictionary) -> Dictionary:
 	var cr: Dictionary = (cfg.get("creatures", {}) as Dictionary).get(creature_id, {})
 	var fb: String = str(cr.get("display_name", _pretty(creature_id))).capitalize()
 	var key := "pokemon.%s.stage%d" % [creature_id, maxi(1, stage)]
-	# 进化阶段的 name_key（配置中给出时优先）
+	# The config may name each evolution stage.
 	var evo: Dictionary = cr.get("evolution", {})
 	var stages: Array = evo.get("stages", [])
 	if stage >= 1 and stage <= stages.size() and stages[stage - 1] is Dictionary:
@@ -80,7 +77,7 @@ static func unit_ref(u, cfg: Dictionary) -> Dictionary:
 	return creature_ref(str(u.creature_id), stage, cfg)
 
 
-# 单位的下一进化形态名（已满级时为当前形态）；stage_override > 0 时直接用该阶段
+# Next form, or the current one at the final stage. stage_override > 0 names that stage directly.
 static func next_form_ref(u, cfg: Dictionary, stage_override: int = 0) -> Dictionary:
 	if u == null:
 		return content_ref("", "---")
@@ -92,8 +89,8 @@ static func next_form_ref(u, cfg: Dictionary, stage_override: int = 0) -> Dictio
 	return creature_ref(str(u.creature_id), nxt, cfg)
 
 
-# v7 形态派生招式（<move_id>@<form_id>，配置中带 base_id）：显示名、图标、特效与音效一律按基础招式。
-# 优先用配置里的 base_id，其次在 "@" 处截断；普通 id 原样返回。
+# Form variants (<move_id>@<form_id>) share name, icon, effects and sound with their base move.
+# base_id from the config wins; otherwise cut at "@".
 static func base_move_id(move_id: String, cfg: Dictionary = {}) -> String:
 	if move_id == "":
 		return ""
@@ -105,7 +102,7 @@ static func base_move_id(move_id: String, cfg: Dictionary = {}) -> String:
 	return Loc.base_move_id(move_id)
 
 
-# 招式定义：派生 id 在配置中缺失时退回基础招式的定义
+# Falls back to the base move when a variant is not in the config.
 static func move_def(move_id: String, cfg: Dictionary) -> Dictionary:
 	var moves: Variant = cfg.get("moves", {})
 	if not moves is Dictionary:
@@ -135,13 +132,13 @@ static func card_ref(def_id: String, cfg: Dictionary) -> Dictionary:
 	return content_ref("card.%s" % def_id, str(d.get("display_name", _pretty(def_id))).capitalize())
 
 
-# 状态名：content 的 status.<id> 优先；v5 新状态在 content 尚未提供时退回本层的 battle.status.<id>，再退回可读 id
+# status.<id>, then battle.status.<id>, then a readable form of the id.
 static func status_ref(status_id: String) -> Dictionary:
 	var key := "status.%s" % status_id
 	if not Loc.has_key(key):
 		if Loc.has_key("battle.status.%s" % status_id):
 			return loc_ref("battle.status.%s" % status_id)
-		# 带强度后缀的 id（attack_up_1 / speed_up_2）退回基础状态名
+		# Strip a strength suffix such as attack_up_1.
 		var cut := status_id.rfind("_")
 		if cut > 0 and status_id.substr(cut + 1).is_valid_int():
 			var base := status_id.substr(0, cut)
@@ -166,7 +163,7 @@ static func role_ref(role: String) -> Dictionary:
 	return content_ref("role.%s" % role, _pretty(role))
 
 
-# 拒绝原因长文案：reject.<reason>；未知原因退回 reject.unknown，再退回可读的原因 id
+# reject.<reason>, then reject.unknown, then a readable form of the reason.
 static func reject_ref(reason: String) -> Dictionary:
 	var key := "reject.%s" % reason
 	if not Loc.has_key(key) and Loc.has_key("reject.unknown"):
@@ -174,7 +171,7 @@ static func reject_ref(reason: String) -> Dictionary:
 	return content_ref(key, _pretty(reason))
 
 
-# 卡面短名称（battle.card.short.<def_id>，卡面放得下的 1 个词）；没有短名时退回 card.<def_id>
+# One word that fits on the card; falls back to card.<def_id>.
 static func card_short_ref(def_id: String, cfg: Dictionary) -> Dictionary:
 	var key := "battle.card.short.%s" % def_id
 	if Loc.has_key(key):
@@ -182,9 +179,9 @@ static func card_short_ref(def_id: String, cfg: Dictionary) -> Dictionary:
 	return card_ref(def_id, cfg)
 
 
-# ---------------------------------------------------------------- "→" 字形回退
-# 文案里的进化箭头"→"（U+2192）。当前字体子集缺该字形时用等宽的全角空格占位排版，再在占位处画矢量箭头，
-# 宽度测量、换行、省略号都按占位字符计算；字体加入该字形后自动改用字形。
+# --- Arrow fallback ---
+# When the font has no U+2192, a full-width space reserves its place in measuring and wrapping and a vector arrow is drawn
+# there. With the glyph in the font none of this applies.
 
 const ARROW := "→"
 const ARROW_SUB := "　"
@@ -194,14 +191,14 @@ static func arrow_fallback(font: Font) -> bool:
 	return font != null and not font.has_char(0x2192)
 
 
-# 排版用字符串（缺字形时 → 换成占位）
+# The string to use for layout.
 static func shown(font: Font, text: String) -> String:
 	if text.contains(ARROW) and arrow_fallback(font):
 		return text.replace(ARROW, ARROW_SUB)
 	return text
 
 
-# 画 shown() 处理过的字符串；arrows = true 时在每个占位处补画箭头（只有调用方确认做过替换时才传 true）
+# Draws a string prepared by shown(). Pass arrows = true only if a replacement was really made.
 static func draw_text(ci: CanvasItem, font: Font, pos: Vector2, text: String, px: int, color: Color, arrows: bool = false,
 		outline_px: int = 0, outline_color: Color = Color(0, 0, 0, 0)) -> void:
 	if outline_px > 0:
@@ -220,7 +217,7 @@ static func draw_text(ci: CanvasItem, font: Font, pos: Vector2, text: String, px
 		idx = text.find(ARROW_SUB, idx + 1)
 
 
-# 矢量右箭头：中心 c、总宽 w、按字号 px 定粗细；grow > 0 时画加粗的描边版本
+# c is the centre, w the total width and px sets the stroke. grow > 0 draws the thicker outline version.
 static func draw_arrow(ci: CanvasItem, c: Vector2, w: float, px: float, color: Color, grow: float = 0.0) -> void:
 	var t: float = maxf(1.5, px * 0.11) + grow
 	var head: float = px * 0.3 + grow * 0.5

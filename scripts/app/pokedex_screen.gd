@@ -1,17 +1,9 @@
 extends Control
 
-# 图鉴：100 个编号条目（data/roster_001_100.json 的 forms），三态明确区分：
-#   未遇见 —— 黑色剪影 + "???"；已遇见 —— 头像 + 名字（蓝色"已遇见"）；已解锁 —— 头像 + 名字（绿色"已解锁"，所属进化线可编队）。
-# 顶部：搜索（编号 / 中文名 / 英文名，未遇见条目的名字不参与匹配）、状态筛选（全部 / 已解锁 / 已遇见 / 未遇见）、
-#   属性（含第二属性）/ 职业 / 阶段下拉，可组合；显示结果数与"清除"。排序按图鉴编号。
-#   筛选只切换已建条目的 visible（100 条只在进入时建一次，不每帧重建），逻辑在 scripts/ui_kit/dex_model.gd。
-# 列表手势：scripts/ui_kit/touch_list.gd（从条目中心 / 空隙起滑都滚动，短点才打开详情）。
-# 详情：可垂直滚动的长页，关闭按钮固定在面板底部始终可点；展示形态名与编号、属性 / 职业、进化线与解锁状态、可编队提示、
-#   解锁来源与蛋的稀有度（仅已遇见 / 已解锁）、战斗数值与配招（仅已解锁；读取与战斗相同的合并配置）、进化后变化。
-# 切换语言：保留筛选、列表滚动位置、打开的详情及其滚动位置。头像按需加载（form_icons.gd，每帧少量）。
-# v7（docs/v7_unite_contract.md 第 5 节）：列表格右上角为定位徽章（未遇见不显示）；定位筛选固定五定位；详情只显示定位徽章 + 定位名。
-# 图鉴与编队详情不展示设计说明与资料出处：不显示定位职责、姿态、设计卡（招牌特性 / 打法 / 强项 / 弱点 / 反制 / 进化质变）、
-#   定位来源（官方 / 项目）、原作招式参考，也不附数值来源、助战倍率、"非官方稀有度"等解释。底层数据保留，其他系统仍在用。
+# Pokédex with three states per entry: unseen (silhouette and "???"), seen (picture and name) and unlocked (family can join
+# the team). Entries are built once and filters only change their visibility; the logic is in ui_kit/dex_model.gd.
+# Unseen entries give nothing away: no name in the search, no role badge. Battle numbers appear for unlocked families only.
+# A language change keeps the filters, scroll positions and the open detail page.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -167,7 +159,7 @@ func _process(_delta: float) -> void:
 		icons.pump()
 
 
-# 返回 / Esc：先关详情，再退出图鉴
+# Back closes the detail page first.
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
 		get_viewport().set_input_as_handled()
@@ -177,7 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			back_requested.emit()
 
 
-# ---------------------------------------------------------------- 筛选区
+# --- Filters ---
 
 func _build_filters(col: VBoxContainer) -> void:
 	var search_row := UiStyle.make_hbox(8)
@@ -268,7 +260,7 @@ func _make_option(node_name: String, count: int) -> OptionButton:
 	return o
 
 
-# 修改一个筛选条件并刷新列表（key: state / type / role / stage / query）
+# key: state, type, role, stage or query.
 func set_filter(key: String, value: Variant) -> void:
 	if filter.get(key) == value:
 		return
@@ -283,7 +275,7 @@ func clear_filters() -> void:
 	apply_filter()
 
 
-# 只切换可见性变化的条目；返回结果数
+# Returns the number of results.
 func apply_filter() -> int:
 	if scroll == null:
 		return 0
@@ -331,7 +323,7 @@ func _refresh_filter_texts() -> void:
 	stage_option.set_item_text(0, Loc.t("pokedex.filter.stage.any"))
 	for i in _stage_ids.size():
 		stage_option.set_item_text(i + 1, Loc.t("pokedex.filter.stage.n", {"n": _stage_ids[i]}))
-	# OptionButton 的按钮文字是选中项的副本：重新选中一次刷新
+	# An OptionButton copies the text of its selected item, so select it again to refresh the text.
 	for o in [type_option, role_option, stage_option]:
 		var opt: OptionButton = o
 		opt.select(opt.selected)
@@ -339,7 +331,7 @@ func _refresh_filter_texts() -> void:
 	empty_label.text = Loc.t("pokedex.filter.empty")
 
 
-# ---------------------------------------------------------------- 列表
+# --- List ---
 
 func _make_cell(fid: String) -> Control:
 	var b := UiStyle.make_pokemon_tile("", 22, CELL_SIZE.y)
@@ -376,7 +368,7 @@ func _make_cell(fid: String) -> Control:
 	var state := UiStyle.make_label("", 22, UiStyle.DIM)
 	state.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(state)
-	# 定位徽章：格子右上角（盖在头像区域外沿，不挡名字）；未遇见时隐藏，不提前泄露定位
+	# In the corner, clear of the name. Hidden while unseen, so the role is not given away.
 	var badge := RoleBadgeControl.new(str(model.content.form_role(fid)), 13.0)
 	badge.name = "RoleBadge"
 	var bs: Vector2 = badge.custom_minimum_size
@@ -422,7 +414,7 @@ func refresh() -> void:
 	_refresh_filter_texts()
 	apply_filter()
 	if detail != null and is_instance_valid(detail):
-		# 语言切换：重建详情文字并恢复其滚动位置（列表本身不重建，滚动位置不变）
+		# Rebuild the detail texts and restore their scroll position. The list itself is not rebuilt.
 		var keep := detail_form
 		var keep_scroll := detail_scroll.scroll_vertical if detail_scroll != null else 0
 		close_detail()
@@ -442,7 +434,7 @@ func dex_cell_state(fid: String) -> String:
 	return model.state_for(fid)
 
 
-# ---------------------------------------------------------------- 详情
+# --- Detail ---
 
 func open_detail(fid: String, with_sound: bool = true) -> void:
 	if with_sound:
@@ -482,7 +474,7 @@ func open_detail(fid: String, with_sound: bool = true) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(v)
 	_fill_detail(v, fid)
-	# 关闭按钮在滚动区之外，详情滚到哪里都能点到
+	# Outside the scroll area, so it can always be reached.
 	var close := UiStyle.make_button(Loc.t("progress.dialog.close"), UiStyle.DIM, 30, 88)
 	close.name = "Close"
 	close.pressed.connect(func() -> void:
@@ -491,7 +483,7 @@ func open_detail(fid: String, with_sound: bool = true) -> void:
 	outer.add_child(close)
 
 
-# 允许编队页在不创建完整图鉴列表的情况下复用同一份详情内容。
+# Also used by the team picker, which shows the same details without the list.
 func fill_detail_body(v: VBoxContainer, fid: String) -> void:
 	_fill_detail(v, fid)
 
@@ -525,7 +517,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 			types.append(Loc.t("type." + str(f["secondary_type"])))
 		_label(v, Loc.t("progress.dex.detail.types", {"types": Loc.t("progress.type_sep").join(types)}), 26, UiStyle.MUTED)
 		_fill_identity(v, fid)
-	# 进化线：每个形态的名字（未遇见为 ???）与状态
+	# Evolution line.
 	var chain_forms: Array = content.forms_of_family(fam)
 	_section(v, Loc.t("pokedex.detail.section.line"))
 	if chain_forms.size() > 1:
@@ -543,7 +535,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 			_label(v, entry, 24, state_color(ost))
 	else:
 		_label(v, Loc.t("progress.dex.detail.no_evolution"), 24, UiStyle.MUTED)
-	# 可编队提示
+	# Can this family join the team?
 	if not content.adventure_allows(fam):
 		_label(v, Loc.t("pokedex.catalog_only.detail"), 24, UiStyle.MUTED)
 		return
@@ -555,7 +547,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 			_label(v, Loc.t("pokedex.detail.team.ready"), 24, UiStyle.GREEN)
 	elif known:
 		_label(v, Loc.t("pokedex.detail.team.locked"), 24, UiStyle.MUTED)
-	# 解锁来源（不泄露具体内容）与蛋的稀有度（仅已遇见 / 已解锁）：v6 起只有"初始伙伴"或"孵蛋获得"（旧关卡来源也按孵蛋显示，不再提关卡）
+	# Where the family comes from and its egg rarity, without giving away more.
 	var src: Dictionary = model.unlock_source(fam)
 	if str(src["kind"]) == "starter":
 		_label(v, Loc.t("pokedex.detail.source.starter"), 24, UiStyle.GOLD)
@@ -571,7 +563,7 @@ func _fill_detail(v: VBoxContainer, fid: String) -> void:
 		_fill_battle(v, fid)
 
 
-# 定位：只显示徽章 + 定位名（职责说明、来源、姿态不在图鉴展示）
+# Badge and role name only.
 func _fill_identity(v: VBoxContainer, fid: String) -> void:
 	var role: String = model.content.form_role(fid)
 	if role != "":
@@ -608,7 +600,7 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 		_move_block(v, str(data["signature"]), Loc.t("pokedex.detail.slot.signature", {"name": model.move_name(str(data["signature"]))}), "signature", data)
 	if str(data["partner_skill"]) != "":
 		_move_block(v, str(data["partner_skill"]), Loc.t("pokedex.detail.slot.partner", {"name": model.move_name(str(data["partner_skill"]))}), "partner", data)
-	# 进化后的变化
+	# Changes on evolution.
 	var delta: Dictionary = model.evolution_delta(fid)
 	if delta.is_empty():
 		_section(v, Loc.t("pokedex.detail.evolve.final"))
@@ -632,7 +624,7 @@ func _fill_battle(v: VBoxContainer, fid: String) -> void:
 		_label(v, Loc.t("pokedex.detail.evolve.slot", {"slot": slot_name, "old": model.move_name(str(e[1])), "new": model.move_name(str(e[2]))}), 24, UiStyle.GREEN)
 
 
-# 一个招式：标题 + 效果行（属性 · 类型 · 威力 · 状态 · 冷却）+ 一句招式说明
+# Title, line of facts, one-sentence description.
 func _move_block(v: VBoxContainer, move_id: String, title: String, slot: String, unit_data: Dictionary) -> void:
 	var m: Dictionary = model.move_def(move_id, slot != "partner" and unit_data.get("adventure_move", "") != "")
 	var head := _label(v, title, 26, UiStyle.WHITE)

@@ -1,11 +1,8 @@
 extends Control
 
-# 孵蛋页：获得后即刻可孵；背包显示最多 9 颗未孵出的蛋（包括旧档正在计时的蛋）。
-# - 背包：3 列网格，先点一颗蛋选中，再点"孵化"（两步操作，滑动列表不会误触）；超过 9 颗的蛋留在队列并提示数量。
-# - 孵化：progress.hatch_egg 同一事务解锁进化线；写入成功后才播放 2–3 秒可跳过的揭晓动画。
-#   列表手势用 scripts/ui_kit/touch_list.gd（从蛋上起滑只滚动，不选中）。
-# - 未孵出的蛋不显示具体宝可梦。
-# 信号：back_requested、ui_sound(id)、team_requested、dex_requested(form_id)、challenge_requested（空背包时"去 AI 挑战"：回到难度选择）。
+# Egg page: egg progress and a bag with up to 9 unhatched eggs; any more wait in a queue.
+# Hatching takes two steps, select and then hatch, so scrolling cannot trigger it. The reveal plays only after the save was
+# written. Unhatched eggs never tell which creature is inside.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -90,7 +87,7 @@ func _ready() -> void:
 	margin.add_child(col)
 	title_label = UiStyle.make_label("", 44)
 	col.add_child(title_label)
-	# 印记与保底
+	# Marks and the guarantee counter.
 	var marks_panel := UiStyle.make_panel()
 	marks_panel.name = "Marks"
 	col.add_child(marks_panel)
@@ -108,7 +105,7 @@ func _ready() -> void:
 	mv.add_child(pity_label)
 	memorial_label = UiStyle.make_label("", 22, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 	mv.add_child(memorial_label)
-	# 孵化器
+	# Incubator.
 	inc_panel = UiStyle.make_panel()
 	inc_panel.name = "Incubator"
 	col.add_child(inc_panel)
@@ -130,9 +127,9 @@ func _ready() -> void:
 	hatch_button.name = "Hatch"
 	hatch_button.pressed.connect(hatch_current)
 	iv.add_child(hatch_button)
-	# 旧孵化器只供存档兼容，界面上直接从背包孵蛋。
+	# Kept for saves with a running incubator. Eggs are hatched straight from the bag.
 	inc_panel.visible = false
-	# 背包
+	# Bag.
 	bag_title = UiStyle.make_label("", 30, UiStyle.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 	col.add_child(bag_title)
 	bag_hint = UiStyle.make_label("", 22, UiStyle.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
@@ -206,7 +203,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		back_requested.emit()
 
 
-# ---------------------------------------------------------------- 文案
+# --- Texts ---
 
 func refresh() -> void:
 	if title_label == null:
@@ -228,7 +225,7 @@ func refresh() -> void:
 	clock_note.text = Loc.t("progress.egg.clock_note")
 
 
-# 已计场次（pending_win_quality → 难度名）："已计场次：简单 · 困难"；没有时为空
+# Difficulties of the wins counted so far, "" for none.
 func _counted_text() -> String:
 	var names: Array[String] = []
 	for q in progress.pending_win_quality():
@@ -340,7 +337,7 @@ func _refresh_place_button() -> void:
 	place_button.visible = int(progress.bag()["total"]) > 0
 
 
-# ---------------------------------------------------------------- 操作
+# --- Actions ---
 
 func select_egg(egg_id: String) -> void:
 	ui_sound.emit("ui_click")
@@ -399,7 +396,7 @@ func hatch_current() -> void:
 		return
 	status_label.text = ""
 	refresh()
-	# 写入 / 读回成功后才揭晓
+	# Only after the save was written.
 	_open_reveal(str(inc["tier"]), res)
 
 

@@ -1,24 +1,14 @@
 extends Control
 
-# 战斗屏：持有 ArenaView + BattleHud，接受一个会话对象（solo_session.gd 或 remote_session.gd）。
-# - 会话的 update(delta) 由 app_main 每帧调用；本屏每帧 drain_events 并分发给画面与 HUD。
-# - 视角：把会话的 viewer_side 原样交给 view.set_viewer_side / hud.setup(sim, viewer_side)。1v1 为 player / opponent；
-#   2v2 为本席位 side（a1 / a2 / b1 / b2，来自服务端），画面与 HUD 按 sim.team_of(viewer_side) 翻转（B 队观察者旋转 180°）。
-# - 远程会话开启 view.set_remote_mode(true)（单位插值、投射物外推）；合作本地对局期间关闭（本机逐 tick 推进，同单人）。
-# - HUD 信号：card_play_requested → session.play_card；restart_requested → session.rematch；
-#   exit_requested → session.leave；会话 rematch_rejected（重赛被拒）→ 重新 set_result_actions，"再来一局"恢复可按；ui_sound(ui_id) → sfx.play_ui；settings_requested → 本屏 settings_requested
-#   （app_main 弹出设置覆盖层，不暂停战斗时钟）。会话横幅 → hud.set_status_banner；语言切换时重新取横幅文案。
-# - 音效：每个分发给画面 / HUD 的已结算事件同时交给 sfx.play_event(ev, viewer_side)（battle_ended 带 winner_team 时按观察者队伍判断胜负）；
-#   事件时间落后当前 sim 时间超过 SFX_STALE_SECONDS（切后台回来、重连后补到的旧事件）只更新画面，不补播声音。
-#   画面按自身时序发出的音效提示（arena_view.sfx_cue：进化蓄力 / 揭晓、开球 / 回收）同样交给 sfx.play_event，按同一过时规则；
-#   sfx.move_type_provider 指向本局配置的招式属性（data/sfx_config.json 的 type_sounds 按属性选命中声）。
-# - 单人随机 AI 挑战（会话 pve_strip_text() 非空）：战场顶部（状态横幅下方）一条"AI 挑战 · 难度 · NPC"；
-#   结算横幅（孵蛋进度 2/3：再赢 1 场获得蛋 / 获得的蛋 / 保存失败去重试）由会话在写入成功后给出，本屏只显示。
-# - 合作随机挑战（会话 is_coop()）：同一位置一条"合作 · 遭遇名 · 对手：AI 1、AI 2"（遭遇名取会话 get_encounter_name()，
-#   旧会话回退 get_stage_name()）；奖励面板跟随会话 coop_reward_changed：写入中 / 已获得（印记、蛋）/ 已领过 / 未获胜 /
-#   断线判负不发奖 / 不可发奖 / 失败可重试（重试按钮）。
-#   奖励只在进度服务写入成功后展示。本席位全灭时的"队友仍在作战"由会话横幅给出，画面照常（观战）。
-# 用法：（可选）设置 sfx，add_child 之后调用 setup(session, sprites)。
+# Battle screen: connects one session (solo_session.gd or remote_session.gd) to ArenaView, BattleHud and the sound player.
+# app_main updates the session; this screen drains its events every frame and passes them on.
+#
+# Remote sessions turn on interpolation in the view, except while a co-op lane runs on this machine.
+# Events older than SFX_STALE_SECONDS (back from the background, after a reconnect) update the picture without sound.
+# Settings opened from here do not pause the battle.
+# Extra UI: the challenge strip, co-op rewards, the support panel of a deciding battle and the VS intro. Rewards appear only
+# after the progress service has stored them. The session supplies all texts.
+# Usage: set sfx if wanted, add_child, then setup(session, sprites).
 
 const ArenaView := preload("res://scripts/view/arena_view.gd")
 const BattleTicker := preload("res://scripts/ui/battle_ticker.gd")
@@ -39,23 +29,23 @@ signal next_opponent_requested()
 const BACKGROUND := Color("102225")
 const SFX_STALE_SECONDS := 0.75
 
-# 测试钩子：替换画面 / HUD 的构造（无效时使用真实 ArenaView / BattleHud）
+# Tests may replace the view and the HUD.
 var view_factory: Callable
 var hud_factory: Callable
 
 var session = null
 var sprites = null
-var arena_view = null           # ArenaView（Node2D）
-var hud = null                  # BattleHud（Control）
+var arena_view = null           # ArenaView
+var hud = null                  # BattleHud
 var training_controls: Control = null
 var ticker: BattleTicker
-var sfx = null                  # sfx_player.gd（可空：无音频时战斗照常）
-var diagnostic_sink: Callable   # (kind, detail)；只记录异常的大额普通攻击
+var sfx = null                  # sfx_player.gd, or null for a silent battle
+var diagnostic_sink: Callable   # (kind, detail); reports only abnormally large ordinary attacks
 var tutorial_steps := 7
 var tutorial_step_sink: Callable
-# 顶部条（合作 / 单人随机挑战）与合作奖励面板
+# Strip above the arena and co-op reward panel.
 var coop_strip: Label = null
-# 决胜战支援面板（只给失败方）：支援球、护盾、自己的宝可梦助战
+# Deciding battle, eliminated player only: balls, shield and own creatures as partners.
 var support_panel: PanelContainer = null
 var support_balls_label: Label = null
 var support_shield_button: Button = null
@@ -111,7 +101,7 @@ func setup(p_session, p_sprites) -> void:
 		hud.next_opponent_requested.connect(_on_next_opponent_requested)
 	hud.exit_requested.connect(_on_exit_requested)
 	hud.layout_changed.connect(_on_layout_changed)
-	# v3 HUD 新信号；旧 HUD / 测试替身没有时跳过
+	# Older HUDs and test stand-ins do not have these signals.
 	if hud.has_signal("ui_sound"):
 		hud.connect("ui_sound", _on_hud_ui_sound)
 	if hud.has_signal("feed_posted"):
@@ -193,8 +183,8 @@ func _process(delta: float) -> void:
 		ticker.set_hint(hud.get_ticker_hint(), hud.is_dragging())
 
 
-# 合作本地对局（docs/coop_local_lanes.md）在本机逐 tick 推进，画面直接跟随 sim（与单人相同）；
-# 被服务端改回快照模式后恢复远程插值 / 投射物外推。
+# A co-op lane that runs here is stepped locally, so the view follows it directly as in solo play.
+# Interpolation returns when the server takes the lane back.
 func _sync_view_mode() -> void:
 	if arena_view == null or session == null or not session.is_remote():
 		return
@@ -209,7 +199,7 @@ func _lane_local() -> bool:
 	return session != null and session.has_method("is_lane_local") and bool(session.is_lane_local())
 
 
-# 合作开场 VS：剩余时间以会话为准（服务端在此期间不推进本场），HUD 只负责画与吞输入。
+# The server holds the battle during the intro, so the session owns the remaining time.
 func _update_vs_intro() -> void:
 	if hud == null or not hud.has_method("set_vs_intro") or not _is_coop() or not session.has_method("get_intro_left"):
 		return
@@ -220,7 +210,7 @@ func _update_vs_intro() -> void:
 		hud.set_vs_intro({}, 0.0)
 
 
-# 语言切换：只刷新文案（横幅由会话按 key 重新生成），不触碰 sim、手牌或房间凭证
+# Refresh texts only; the battle, hand and room are not touched.
 func _on_locale_changed(_locale: String) -> void:
 	if hud != null and session != null:
 		hud.set_status_banner(str(session.get_banner()))
@@ -229,7 +219,7 @@ func _on_locale_changed(_locale: String) -> void:
 	_refresh_coop_ui()
 
 
-# 新 sim（开局 / 重赛）：重新装配画面与 HUD
+# A new battle: rebuild the view and the HUD.
 func _bind_sim() -> void:
 	if session == null or session.sim == null:
 		return
@@ -346,7 +336,7 @@ func _log_large_basic_hit(ev: Dictionary) -> void:
 	}))
 
 
-# 画面时序的音效提示：没有 time 的视为新；有 time 的与已结算事件一样按 SFX_STALE_SECONDS 判断
+# Cues without a time count as fresh.
 func _on_view_sfx_cue(ev: Dictionary) -> void:
 	if sfx == null or session == null or session.sim == null:
 		return
@@ -355,7 +345,7 @@ func _on_view_sfx_cue(ev: Dictionary) -> void:
 		sfx.play_event(ev, str(session.viewer_side))
 
 
-# 招式 id → 属性（type_sounds 用）；当前对局没有该招式时返回 ""
+# "" when the battle config does not have the move.
 func _move_type_of(move_id: String) -> String:
 	if session == null or session.sim == null or not ("config" in session.sim):
 		return ""
@@ -366,8 +356,8 @@ func _move_type_of(move_id: String) -> String:
 	return str((mv as Dictionary).get("type", "")) if mv is Dictionary else ""
 
 
-# 音效规则（data/sfx_config.json）用 battle_ended.winner 与观察者 side 比较判断胜利；2v2 的 winner 是队伍 id。
-# 事件带 winner_team 时改按观察者所在队伍判断：本队获胜 → winner 换成观察者 side（只影响交给音效的副本）。
+# Sound rules compare battle_ended.winner with the viewer's side, but in 2v2 the winner is a team id. For a win of the viewer's
+# team the copy passed to the sound player gets the viewer's side as winner.
 func _sfx_event(ev: Dictionary, side: String) -> Dictionary:
 	if str(ev.get("type", "")) != "battle_ended":
 		return ev
@@ -395,14 +385,14 @@ func _viewer_team(side: String) -> String:
 	return ""
 
 
-# 事件是否足够新以播放声音（没有时间戳的事件视为新）
+# Events without a timestamp count as fresh.
 static func _sfx_fresh(ev: Dictionary, now: float) -> bool:
 	if not ev.has("time"):
 		return true
 	return now - float(ev["time"]) <= SFX_STALE_SECONDS
 
 
-# 结算覆盖层按钮：单人 REMATCH / MENU，双人 REMATCH（投票）/ LEAVE。
+# Solo: rematch and menu. Remote: rematch vote and leave.
 func _apply_result_actions(remote: bool) -> void:
 	if hud.has_method("set_result_actions"):
 		var mode := "coop" if _is_coop() else "duo" if remote else "solo"
@@ -411,7 +401,7 @@ func _apply_result_actions(remote: bool) -> void:
 
 func _on_card_play_requested(card_id: String, target: Dictionary) -> void:
 	session.play_card(card_id, target)
-	# 单人会话出牌后立即产生事件，同帧分发，反馈不延迟一帧
+	# A solo play produces its events at once; dispatch them in the same frame.
 	_dispatch_events()
 
 
@@ -419,7 +409,7 @@ func _on_restart_requested() -> void:
 	session.rematch()
 
 
-# 重赛投票未成功（被拒 / 未连接）：重新设置结算按钮，HUD 的"再来一局"恢复可按（set_result_actions 会清除已投票状态）
+# Calling set_result_actions again clears the vote, so the button can be pressed again.
 func _on_rematch_rejected(_reason: String) -> void:
 	if hud != null and session != null:
 		_apply_result_actions(session.is_remote())
@@ -444,7 +434,7 @@ func _on_layout_changed(field_rect: Rect2) -> void:
 	_layout_coop_ui(field_rect)
 
 
-# ---------------------------------------------------------------- 顶部条 / 合作随机挑战
+# --- Top strip and co-op ---
 
 func _is_coop() -> bool:
 	return session != null and session.has_method("is_coop") and bool(session.is_coop())
@@ -498,7 +488,7 @@ func _build_support_panel() -> void:
 		support_guest_buttons.append(b)
 
 
-# 决胜战支援面板：盖在 HUD 底部手牌区（观战者没有手牌）；约每 0.1 秒按镜像刷新文案与可按状态
+# Covers the hand area, because a spectator has no cards. Refreshed about every 0.1 s.
 func _update_support_panel(delta: float) -> void:
 	if support_panel == null or session == null or not session.has_method("is_supporting"):
 		return
@@ -555,7 +545,7 @@ func _on_support_rejected(reason: String) -> void:
 		hud.show_support_feedback("battle.support.failed", {"reason": Loc.t(key if Loc.has_key(key) else "battle.support.reason.rejected")}, false)
 
 
-# 支援生效 / 失败的提示：幸存者看到"队友支援了…"，支援方看到自己的反馈
+# The surviving player learns what the teammate did; the supporter sees feedback on their own action.
 func _support_feedback(ev: Dictionary) -> void:
 	var type := str(ev.get("type", ""))
 	if (type != "support_used" and type != "support_failed") or hud == null or not hud.has_method("show_support_feedback"):
@@ -577,11 +567,11 @@ func _support_feedback(ev: Dictionary) -> void:
 
 
 func _build_strip() -> void:
-	# 对手与队伍信息由 HUD 左侧抽屉显示，战场不再悬浮一条遇敌横幅。
+	# The HUD drawer already lists opponents and teams, so there is no banner over the arena.
 	coop_strip = null
 
 
-# 顶部条在状态横幅（战场顶部 10～64 逻辑像素 × 缩放）下方；奖励面板再往下
+# The strip sits below the status banner (logical y 10 to 64), with the reward panel under it.
 func _layout_coop_ui(field: Rect2) -> void:
 	var s := maxf(0.5, size.x / 720.0) if size.x > 0.0 else 1.0
 	var pad := 16.0 * s
@@ -612,7 +602,7 @@ func _refresh_coop_ui() -> void:
 	var color := UiStyle.WHITE
 	match st:
 		"settled":
-			# 孵蛋进度 x/3 或获得的蛋（稀有度、星数、孵化时长），由房间会话统一生成
+			# The room session builds this text: egg progress, or the egg received.
 			text = str(session.get_coop_reward_text()) if session.has_method("get_coop_reward_text") else Loc.t("room.coop.reward.settled", {"items": reward_items_text(claims.rewards)})
 			color = UiStyle.GREEN
 		"retry", "settling", "already", "lost", "forfeit", "ineligible", "unavailable", "aborted":
@@ -624,7 +614,7 @@ func _refresh_coop_ui() -> void:
 	reward_label.add_theme_color_override("font_color", color)
 
 
-# 奖励条目（只用于显示）：孵蛋印记 +n、蛋 ×n（v6 不再有首通记录；旧会话摘要仍带 first_clear 时照常显示）
+# For display only. first_clear appears only in summaries from older sessions.
 static func reward_items_text(rewards: Variant) -> String:
 	var sm: Dictionary = RemoteSession.CoopClaims.reward_summary(rewards)
 	var parts := PackedStringArray()

@@ -1,39 +1,34 @@
 extends RefCounted
 
-# 战斗个性表现（v7，docs/v7_unite_contract.md 第 3.2 / 5 节），由 arena_view 持有并转发事件 / 每帧调用：
-# - identity_proc：按事件 vfx 查 profile（进化线 vfx_profiles → 全局 profiles，见 vfx_library.identity_profile_id），
-#   有 profile 时在施放者播 cast、在目标 / 落点播 impact；查不到时按 effects 的效果类型回退：
-#   chain = 折线电弧（position → to / 目标，多跳依次连）、knockback = 拖尾、zone = 地面圆环、shield = 护罩、
-#   counter_add / counter_set = 头顶层数标记闪光（计数本身由 unit_view 按 identity_state 常驻绘制）、counter_consume = 星爆、
-#   self_dash = 速度线，blink = 起点与落点光环、bonus_damage = 属性冲击、apply_status = 状态类别色圆环（持续特效由状态层绘制）、
-#   grab = 聚焦线 + 拉回拖尾、heal = 绿色十字、buff / cooldown / temp_stance / redirect / reflect 等有各自的小轮廓，未知效果 = 火花。
-# - 区域：以 sim.zones（快照顶层 zones）为准绘制柔和填充 + 脉动描边（属性色），对观察者有害的区域（敌方施放且 affects 为敌方）
-#   描边更粗、加警示虚线环与更高填充；剩余时间画成内圈进度弧。zone_spawned / zone_expired 事件只补出现 / 消失的一次性反馈，
-#   sim 没有 zones 字段时也能凭事件显示并在本地倒计时。低特效模式只省略区域内的装饰光点，危险区填充与描边不省略。
-# - knockback：目标沿推开方向拖尾 + 精灵压扁回弹；blink：起点残影 + 速度线 + 落点地面环。
-# 所有字段按契约鸭子类型读取，缺字段取缺省值，不报错；坐标一律先经 arena.to_display（观察者翻转）。
+# Visuals for creature traits: triggers (identity_proc), ground zones, knockback and blink. Owned by arena_view.
+#
+# A trigger plays the profile named by its vfx field. Without a profile it falls back to one shape per effect type.
+# Zones follow sim.zones. When the simulation has no such field, zone_spawned / zone_expired drive a local countdown.
+# Zones that hurt the viewer have a heavier outline, stronger fill and a dashed warning ring; low-effect mode only drops
+# the decoration inside a zone, never the danger marking.
+# Events are read defensively and every position goes through arena.to_display.
 
 const UnitView := preload("res://scripts/view/unit_view.gd")
 const VfxLibrary := preload("res://scripts/view/vfx_library.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
 
-const BODY_HEIGHT := 22.0        # 与 arena_view.BODY_HEIGHT 一致：身体中心相对脚底的高度
+const BODY_HEIGHT := 22.0        # must match arena_view.BODY_HEIGHT
 
 const ZONE_FADE := 0.3
 const ZONE_SPAWN_FX := 0.45
-const KNOCK_DEDUPE := 0.2        # 同一目标的 knockback 事件与 identity_proc 回退在该时间内只画一次拖尾
+const KNOCK_DEDUPE := 0.2        # a knockback event and its identity_proc fallback within this time draw one trail
 const LOG_MAX := 64
 const HAZARD_EDGE := Color("ffd23f")
 const DEFAULT_ZONE_COLOR := Color("c4ced5")
 const SHIELD_COLOR := Color("8fe3ff")
 const HEAL_COLOR := Color("7dff9a")
 
-var arena = null                  # arena_view（鸭子类型访问其视图、特效层与坐标换算）
-var type_colors: Dictionary = {}  # 属性 → 颜色（arena_view.TYPE_COLORS，由 arena 注入）
+var arena = null                  # arena_view, duck-typed
+var type_colors: Dictionary = {}  # type -> colour
 var zones: Dictionary = {}        # zone id -> {data, time_left, duration, fade, last_raw_left, from_sim}
-var proc_log: Array = []          # [{rule_id, unit_id, family, vfx, profile, effects: [do], prims: [基元名]}]（测试用）
-var zone_draws: Array = []        # 最近一帧画出的区域：[{id, center, radius, hostile, color, alpha, decor}]
-var _knock_at: Dictionary = {}    # target id -> arena 时间
+var proc_log: Array = []          # [{rule_id, unit_id, family, vfx, profile, effects: [do], prims}]
+var zone_draws: Array = []        # zones drawn in the last frame: [{id, center, radius, hostile, color, alpha, decor}]
+var _knock_at: Dictionary = {}    # target id -> arena time
 
 
 func _init(p_arena = null, p_type_colors: Dictionary = {}) -> void:
@@ -48,7 +43,7 @@ func clear() -> void:
 	_knock_at.clear()
 
 
-# ---------------------------------------------------------------- 工具
+# --- Helpers ---
 
 static func vec(v) -> Vector2:
 	if v is Vector2:
@@ -76,7 +71,7 @@ static func is_point(v) -> bool:
 	return false
 
 
-# effects：[{do, ...}] 或 ["chain", ...]（只给效果名）→ [{do, ...}]
+# Accepts [{do, ...}] or plain names such as ["chain", ...]; returns [{do, ...}].
 static func normalize_effects(raw) -> Array:
 	var out: Array = []
 	if raw is Array:
@@ -134,7 +129,8 @@ func _unit_family(uid: String) -> String:
 	return str(c) if c != null else ""
 
 
-# 目标点（显示坐标，身体高度）：to 可以是点、点数组、单位 id、单位 id 数组；也读 targets / hit_ids / chain_ids
+# Target points at body height in display space. `to` may be a point, a unit id or an array of either;
+# targets, hit_ids and chain_ids are read as well.
 func _to_points(ev: Dictionary) -> Array:
 	var out: Array = []
 	var raw: Variant = ev.get("to", null)
@@ -203,7 +199,7 @@ func on_identity_proc(ev: Dictionary) -> void:
 		if targets.is_empty():
 			n += arena._play_phase(pid, "impact", ctx)
 		else:
-			# 多跳（连锁）：每个落点各播一次命中
+			# Chains play one impact per target.
 			for p in targets.slice(0, 4):
 				var c2: Dictionary = arena._ctx(v, null, (p as Vector2) + Vector2(0, BODY_HEIGHT))
 				c2["suppress_ritual"] = ctx["suppress_ritual"]
@@ -235,7 +231,8 @@ func _spawn(p_name: String, pos: Vector2, to: Vector2, col: Color, spec: Diction
 		names.append(p_name)
 
 
-# 效果接收者：to = self → 施放者；ally / active_ally → 目标（缺省施放者）；其余 → 目标（缺省落点）
+# Who receives an effect: self is the caster; ally and active_ally are the target or else the caster;
+# anything else is the target or else the impact point.
 func _recipient(e: Dictionary, v, tv, pos_disp: Vector2) -> Vector2:
 	var to: String = str(e.get("to", ""))
 	if to == "self" and v != null:
@@ -257,7 +254,7 @@ func _fallback(e: Dictionary, ev: Dictionary, v, tv, pos_disp: Vector2, to_pts: 
 	var what: String = str(e.get("do", ""))
 	match what:
 		"chain":
-			# 电弧从事件位置（通常是原目标）依次跳到 to 的各个落点
+			# The arc starts at the event position, usually the original target, and jumps from point to point.
 			var from := pos_disp
 			var hops: Array = to_pts.duplicate()
 			if hops.is_empty():
@@ -362,7 +359,7 @@ func _recently_knocked(tid: String) -> bool:
 	return tid != "" and _knock_at.has(tid) and float(arena._time) - float(_knock_at[tid]) < KNOCK_DEDUPE
 
 
-# 起点残影：当前帧贴图放在 at_feet（显示坐标脚底），沿用 arena 的换人残影动画（收缩、闪白、淡出）
+# Leaves an afterimage of the current frame at at_feet (display space), using the arena's swap ghosts.
 func add_ghost(v, at_feet: Vector2) -> bool:
 	if v == null or not v.is_drawable():
 		return false
@@ -417,7 +414,7 @@ func on_blink(ev: Dictionary) -> void:
 	var lift := Vector2(0, -v.body_height(BODY_HEIGHT))
 	if from_feet.distance_to(to_feet) > 2.0:
 		_fx().spawn_prim("speedlines", from_feet + lift, to_feet + lift, col, {"n": 4, "len": 36.0}, 1.0)
-		# 瞬移：画面直接跳到落点（远程插值不在两点之间滑行）
+		# Jump at once, so remote interpolation does not slide between the two points.
 		if is_point(ev.get("to")):
 			v.snap_to(to_feet)
 	_fx().spawn_ring(to_feet, 6.0, 34.0, col, 3.0, 0.4, 0.45)
@@ -425,9 +422,9 @@ func on_blink(ev: Dictionary) -> void:
 	_fx().spawn_sparks(to_feet + lift, col.lightened(0.3), 4, 21.0, 0.19)
 
 
-# ---------------------------------------------------------------- 区域
+# --- Zones ---
 
-# zone_spawned：事件可直接带区域字段，或放在 ev.zone 中
+# The zone fields are either in the event itself or in ev.zone.
 func on_zone_spawned(ev: Dictionary) -> void:
 	var z: Dictionary = ev.get("zone", ev) if ev.get("zone", ev) is Dictionary else ev
 	var id: String = str(z.get("id", ev.get("zone_id", "")))
@@ -444,7 +441,7 @@ func on_zone_spawned(ev: Dictionary) -> void:
 	var r: float = maxf(8.0, float(z.get("radius", 60.0)))
 	var col := zone_color(z)
 	_fx().spawn_ring(center, r * 0.25, r, col, 4.0 if is_hostile(z) else 3.0, ZONE_SPAWN_FX, 1.0)
-	# 进化线 / 全局 profile（zone 的 vfx）：在区域中心播一次 cast
+	# The zone's own profile plays one cast at its centre.
 	var vfx_id: String = str(z.get("vfx", ""))
 	if vfx_id != "":
 		var fam: String = str(z.get("family", ev.get("family", _unit_family(str(z.get("owner_id", ""))))))
@@ -469,7 +466,7 @@ func on_zone_expired(ev: Dictionary) -> void:
 			_fx().spawn_ring(center, r, r * 0.4, Color(zone_color(z), 0.7), 2.0, 0.3, 1.0)
 
 
-# 每帧：sim.zones（快照）为准；没有该字段时按事件在本地倒计时。快照之间剩余时间本地递减，消失的区域淡出。
+# sim.zones is authoritative. Time left counts down locally between snapshots, and zones that vanish fade out.
 func sync(delta: float, sim) -> void:
 	var raw = sim.get("zones") if sim != null else null
 	if raw is Array:
@@ -530,7 +527,7 @@ func active_zone_ids() -> Array:
 	return out
 
 
-# 对观察者有害：敌方施放且作用于敌方（即观察者一方）；施放者未知时按 side 判断
+# Hostile = cast by an enemy and aimed at the viewer's team. Falls back to `side` when the caster is unknown.
 func is_hostile(z: Dictionary) -> bool:
 	var side: String = str(z.get("side", ""))
 	if side == "":
@@ -557,7 +554,7 @@ func zone_color(z: Dictionary) -> Color:
 	return arena._side_color(side) if side != "" else DEFAULT_ZONE_COLOR
 
 
-# 地面层绘制（单位之下、绝招预警之上）。危险区最后画，压在其他区域之上。
+# Below units and above ultimate warnings. Dangerous zones come last so they stay on top.
 func draw_zones(ci: CanvasItem, now: float) -> void:
 	zone_draws = []
 	if zones.is_empty():
@@ -584,27 +581,27 @@ func draw_zones(ci: CanvasItem, now: float) -> void:
 		var grow: float = clampf(float(e.get("age", 1.0)) / 0.2, 0.0, 1.0)
 		var rr := r * (0.6 + 0.4 * grow)
 		var pulse := 0.5 + 0.5 * sin(now * (7.0 if hostile else 4.0) + float(str(id).hash() % 17))
-		# 柔和填充：外圈淡、内圈稍深
+		# Soft fill, slightly deeper inside.
 		ci.draw_circle(center, rr, Color(col, (0.17 if hostile else 0.1) * a * (0.75 if crowded else 1.0)))
 		if not crowded:
 			ci.draw_circle(center, rr * 0.62, Color(col, (0.09 if hostile else 0.05) * a))
-		# 脉动描边
+		# Pulsing rim.
 		var rim_w := 3.6 if hostile else 2.2
 		ci.draw_arc(center, rr, 0.0, TAU, 24 if crowded else 48, Color(col.lightened(0.15), (0.6 + 0.35 * pulse) * a), rim_w + pulse * (1.2 if hostile else 0.6), true)
 		if hostile:
-			# 危险区：外侧旋转警示虚线环
+			# Danger: a rotating dashed ring outside.
 			var segs := 8 if crowded else 12
 			var spin := fmod(now * 1.6, TAU)
 			for k in segs:
 				var a0 := spin + TAU * float(k) / float(segs)
 				ci.draw_arc(center, rr + 5.0, a0, a0 + TAU / float(segs) * 0.5, 3, Color(HAZARD_EDGE, 0.85 * a), 2.2, true)
-		# 剩余时间：内圈进度弧（从正上方顺时针减少）
+		# Time left: an inner arc shrinking clockwise from the top.
 		var frac := clampf(float(e["time_left"]) / maxf(0.1, float(e["duration"])), 0.0, 1.0)
 		if frac > 0.0:
 			ci.draw_arc(center, maxf(4.0, rr - 5.0), -PI * 0.5, -PI * 0.5 + TAU * frac, 18 if crowded else 32, Color(1, 1, 1, 0.45 * a), 1.6, false)
 		var decor := not crowded
 		if decor:
-			# 装饰光点：缓慢环绕上浮（低特效模式省略，危险区本体不省略）
+			# Decorative motes; skipped in low-effect mode.
 			for k in 4:
 				var ang := now * 0.8 + TAU * float(k) / 4.0
 				var q := center + Vector2(cos(ang), sin(ang)) * rr * 0.55 + Vector2(0, -fmod(now * 12.0 + float(k) * 7.0, 14.0))

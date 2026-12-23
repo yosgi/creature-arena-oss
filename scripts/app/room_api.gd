@@ -1,15 +1,10 @@
 extends Node
 
-# 房间 HTTP API 客户端（HTTPRequest 封装）。每个请求一个临时 HTTPRequest 子节点，
-# 完成后回调 cb.call(result)，result 统一为：
+# HTTP client for the room service. Each request uses its own temporary HTTPRequest node and ends in cb.call(result):
 #   {ok: bool, status: int, error: String, message: String, data: Dictionary}
-# 错误码直接取服务端 {"error": code}（协议 v3 新增 server_draining 503、ticket_invalid 401、room_not_found 404）；
-# 本地码：network_error（不可达 / 超时）、bad_response、http_error、service_unavailable，
-# 以及响应 protocol_version 与本地不一致时的 version_mismatch。
-# 协议 v5（docs/v6_contract.md 第 7 节）：合作随机挑战建房 {mode: "coop_pve", difficulty, team}；join 带本机 team；
-# POST /api/coop/result、/api/coop/ack（请求体 protocol_version 5）用 claim_token 取回 / 确认合作结算（服务器重启后仍可取回）。
-# 建房错误：invalid_difficulty、invalid_team、room_full、mode_unavailable（原样作为错误码交给会话，界面经 AppErrors 显示）。
-# 注意：不得记录 session_token / invite_token / resume_ticket / claim_token；这些只放在 POST 请求体中，不进 URL。
+# `error` is the server's code or a local one: network_error, bad_response, http_error, service_unavailable, or
+# version_mismatch when the protocol versions differ.
+# Tokens (session, invite, resume, claim) travel only in POST bodies. Never log them or put them in a URL.
 
 const AppSettings := preload("res://scripts/app/app_settings.gd")
 
@@ -21,13 +16,13 @@ var base_url := "http://localhost:8080"
 var protocol_version := 1
 
 
-# mode："1v1"（2 席位）、"2v2"（4 席位）或 "coop_pve"（2 真人 + 2 AI）。
-# extra：合作模式的 {difficulty, team: [3 family_id]}；其他模式为空。只合并这两个字段，不允许覆盖协议字段。
+# mode: "1v1", "2v2" or "coop_pve". extra may hold difficulty and team; only these two are copied, so it cannot override
+# protocol fields.
 func create_room(mode: String, cb: Callable, extra: Dictionary = {}) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/rooms", build_create_body(protocol_version, mode, extra), "", cb)
 
 
-# team：本机编队（3 个 family_id）；为空时不带该字段（旧模式不需要）
+# team: three family ids, left out of the request when empty.
 func join_room(invite_token: String, cb: Callable, team: Array = []) -> void:
 	var body := {"protocol_version": protocol_version, "invite_token": invite_token}
 	if not team.is_empty():
@@ -35,12 +30,12 @@ func join_room(invite_token: String, cb: Callable, team: Array = []) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/rooms/join", body, "", cb)
 
 
-# 取回本席位的合作结算：{protocol_version, claim_token} → 结果（{result: {...}} 或扁平字段）
+# Fetches this seat's settlement: {result: {...}} or the same fields at the top level.
 func coop_result(claim_token: String, cb: Callable) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/coop/result", {"protocol_version": protocol_version, "claim_token": claim_token}, "", cb)
 
 
-# 确认已领取：服务端删除该席位的结算记录
+# The server then deletes the settlement record of this seat.
 func coop_ack(claim_token: String, cb: Callable) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/coop/ack", {"protocol_version": protocol_version, "claim_token": claim_token}, "", cb)
 
@@ -74,7 +69,6 @@ func _cloud_upload(path: String, save_text: String, code: String, generation: in
 	_request(HTTPClient.METHOD_POST, path, body, "", cb, CLOUD_REQUEST_TIMEOUT)
 
 
-# 建房请求体（纯函数，便于测试）
 static func build_create_body(version: int, mode: String, extra: Dictionary = {}) -> Dictionary:
 	var body := {"protocol_version": version, "mode": mode}
 	var difficulty := AppSettings.difficulty_of(extra.get("difficulty", ""))
@@ -85,8 +79,8 @@ static func build_create_body(version: int, mode: String, extra: Dictionary = {}
 	return body
 
 
-# 用恢复票据换取原席位的新会话凭证与新票据（旧票据随即失效）。
-# room_id：本地记录的房间（可选提示；票据未知且房间已不存在时服务端据此回 room_not_found 而不是 ticket_invalid）
+# Exchanges the ticket for a new session and a new ticket; the old ticket stops working.
+# room_id is a hint that lets the server answer room_not_found instead of ticket_invalid when the room is gone.
 func resume_room(resume_ticket: String, room_id: String, cb: Callable) -> void:
 	var body := {"protocol_version": protocol_version, "resume_ticket": resume_ticket}
 	if room_id != "":
@@ -102,7 +96,6 @@ func leave_room(room_id: String, session_token: String, cb: Callable) -> void:
 	_request(HTTPClient.METHOD_POST, "/api/rooms/%s/leave" % room_id.uri_encode(), {}, session_token, cb)
 
 
-# 把 HTTPRequest 的完成结果规整为统一结构（纯函数，便于测试）。
 static func parse_response(result: int, status: int, body: PackedByteArray, expected_version: int) -> Dictionary:
 	var out := {"ok": false, "status": status, "error": "", "message": "", "data": {}}
 	if result != HTTPRequest.RESULT_SUCCESS:
@@ -120,12 +113,12 @@ static func parse_response(result: int, status: int, body: PackedByteArray, expe
 			out["message"] = "Cloud save exceeds upload limit."
 			return out
 		var code: String = str(data.get("error", ""))
-		# 非房间服务的响应（静态托管返回 404/405/501 等且不是我们的 JSON 错误）→ 房间服务不可用
+		# A static host answered (404, 405, 501 without our JSON): there is no room service here.
 		out["error"] = code if code != "" else "service_unavailable"
 		out["message"] = str(data.get("message", "HTTP %d" % status))
 		return out
 	if not parsed is Dictionary:
-		# 2xx 但不是 JSON（如静态托管把 /api 回落到 index.html）同样说明这里没有房间服务
+		# 2xx without JSON, for example a static host serving index.html for /api: no room service either.
 		out["error"] = "service_unavailable"
 		out["message"] = "response is not a JSON object"
 		return out

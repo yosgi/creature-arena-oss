@@ -1,8 +1,8 @@
 extends RefCounted
 
-# 道馆馆主战的场地画面（规则在 scripts/battle/gym_rules.gd）。只读 sim.gym_view；其他对战它恒为空，这里什么都不画。
-# 地面层：水边、礁石、浪、风线、便当；叠加层：一句提示、风向牌、浪尖。每个战斗画面各有一份，双屏时方向按各自的视角翻转。
-# 位置固定的图形（礁石、虚线框）只在战场大小变了才重算；每帧只画十几条线。
+# Arena art for gym leader battles; the rules live in scripts/battle/gym_rules.gd. Reads sim.gym_view, which is empty in
+# every other battle. Each arena view owns one, so on a split screen directions flip with each viewer.
+# Fixed shapes (rocks, dashed frame) are rebuilt only when the arena size changes.
 const Rules := preload("res://scripts/battle/gym_rules.gd")
 const AssetVfx := preload("res://scripts/view/asset_vfx.gd")
 
@@ -16,7 +16,7 @@ const GOLD := Color("ffe07a")
 
 var _view                              # arena_view
 var _size := Vector2.ZERO
-var _rocks: Array = []                 # 每块礁石：{at, base, top}
+var _rocks: Array = []                 # per rock: {at, base, top}
 var _wave_key := ""
 var _wave_at := 0.0
 var _water := 0.0
@@ -34,7 +34,7 @@ func state() -> Dictionary:
 	return out if out is Dictionary else {}
 
 
-# 每帧一次：把快照里的进度接成连续的时间。
+# Turns the progress in snapshots into continuous time.
 func sync(delta: float) -> void:
 	var g := state()
 	if g.is_empty():
@@ -51,7 +51,7 @@ func sync(delta: float) -> void:
 		_wave_at = _now - float(wave.get("t", 0.0))
 
 
-# ---------------------------------------------------------------- 地面层
+# --- Ground ---
 
 func ground(ci: CanvasItem) -> void:
 	var g := state()
@@ -88,7 +88,7 @@ func _tide_ground(ci: CanvasItem, g: Dictionary) -> void:
 	var phase := str(g.get("phase", ""))
 	var edge: Vector2 = Rules.TIDE_INSET * _water
 	if phase == "bell":
-		# 水要涨到哪：先闪一圈虚线。
+		# A dashed frame shows how far the water will rise.
 		var inner := Rect2(Rules.TIDE_INSET, size - Rules.TIDE_INSET * 2.0)
 		var a := 0.45 + 0.4 * sin(_now * 9.0)
 		_dashed(ci, inner, Color(FOAM, a))
@@ -110,7 +110,7 @@ func _tide_ground(ci: CanvasItem, g: Dictionary) -> void:
 		ci.draw_circle(rock["at"] + Vector2(-7, -9), 7.0, Color("c3d0ca"))
 		ci.draw_line(rock["at"] + Vector2(3, -2), rock["at"] + Vector2(14, 4), Color("7b8b8c"), 2.0)
 		if alert:
-			# 浪来的时候，站得住的地方亮起来。
+			# Safe spots light up when the wave comes.
 			ci.draw_arc(rock["at"], Rules.ROCK_RADIUS + 6.0, 0.0, TAU, 30, Color(GOLD, 0.6 + 0.35 * sin(_now * 8.0)), 3.5, true)
 	if not alert:
 		return
@@ -142,7 +142,7 @@ func _bands(size: Vector2, edge: Vector2) -> Array[Rect2]:
 		Rect2(0, e.y, e.x, size.y - e.y * 2.0), Rect2(size.x - e.x, e.y, e.x, size.y - e.y * 2.0)]
 
 
-# 岸边一圈会动的白沫。
+# Moving foam along the shore.
 func _shore(ci: CanvasItem, r: Rect2) -> void:
 	var low: bool = _view.is_low_effects()
 	var pts := PackedVector2Array()
@@ -184,7 +184,7 @@ func _wind_ground(ci: CanvasItem, g: Dictionary) -> void:
 			if i % 4 == 0:
 				ci.draw_line(at, at + Vector2.from_angle(_now * 5.0 + i) * 6.0, Color(STRAW, 0.85), 2.5)
 	if _phase == "warn":
-		# 下一阵风从哪边来：迎风的一边先亮，箭头一排排往里推。
+		# Next gust: the windward side lights up first, then rows of arrows push inwards.
 		var next := _way(g, "next")
 		var k := clampf((_now - _phase_at) / Rules.WIND_WARN, 0.0, 1.0)
 		var side := next.orthogonal()
@@ -213,7 +213,7 @@ func _bento_ground(ci: CanvasItem, g: Dictionary) -> void:
 		ci.draw_arc(at, Rules.BENTO_RADIUS, a, a + 0.3, 5, Color(GOLD, 0.5 + 0.4 * sin(_now * 8.0) if warn else 0.85), 3.0, true)
 	var lift := 0.0
 	if warn:
-		# 从天上抛下来，越落越近。
+		# Falls from the sky towards its landing spot.
 		var k := clampf(age / Rules.BENTO_WARN, 0.0, 1.0)
 		lift = 190.0 * (1.0 - k * k)
 		ci.draw_circle(at, 8.0 + 9.0 * k, Color(0, 0, 0, 0.28))
@@ -242,7 +242,7 @@ func _box(ci: CanvasItem, at: Vector2) -> void:
 	ci.draw_rect(Rect2(at + Vector2(10, 0), Vector2(6, 9)), Color("83bd5f"))
 
 
-# ---------------------------------------------------------------- 叠加层
+# --- Overlay ---
 
 func overlay(ci: CanvasItem, font: Font, k: float) -> void:
 	var g := state()
@@ -258,7 +258,7 @@ func overlay(ci: CanvasItem, font: Font, k: float) -> void:
 		_view.draw_battle_line(font, k, key, {"tide": Color("bfe8ff"), "wind": STRAW, "bento": Color("ffc9a0")}.get(kind, GOLD), 0.0)
 
 
-# 浪尖盖过脚边：几团滚动的白沫。
+# The crest washes over the feet with rolling foam.
 func _crest(ci: CanvasItem, dir: float) -> void:
 	var x := _front_x(dir)
 	var size: Vector2 = _view.arena_size
@@ -272,7 +272,7 @@ func _crest(ci: CanvasItem, dir: float) -> void:
 		ci.draw_circle(at, (10.0 + 3.0 * float(i % 2)) * s, Color(FOAM, 0.9))
 
 
-# 左上角一块风向牌：一直看得到现在吹哪边，换风前指针先抖。
+# Weather vane in the top left corner; its needle trembles before the wind turns.
 func _weather_vane(ci: CanvasItem, g: Dictionary, k: float) -> void:
 	var r := maxf(17.0, 25.0 * k)
 	var at: Vector2 = _view.field_rect.position + Vector2(r * 1.35, r * 1.35)
@@ -291,7 +291,7 @@ func _weather_vane(ci: CanvasItem, g: Dictionary, k: float) -> void:
 	_chevron(ci, tip - way * r * 0.18, way, r * 0.36, Color("ef6a4c"), r * 0.17)
 
 
-# ---------------------------------------------------------------- 事件
+# --- Events ---
 
 func on_beat(ev: Dictionary) -> void:
 	var fx = _view._fx

@@ -1,20 +1,16 @@
 extends RefCounted
 
-# 单人会话：本地 BattleSim，不访问服务器。每帧 advance 并收集 drain_events；HUD 的出牌请求直接调用 sim.play_card("player", …)。
-# 公共接口与 remote_session.gd 一致，见该文件头注释。
+# Local battle session without a server. Same interface as remote_session.gd.
 #
-# 三种用法：
-# - 旧练习：SoloSession.new(cfg).start() —— 队伍取 config.teams，对手战术 AI 按 tactics.opponent_enabled。
-# - 立即练习：setup_practice(team) —— 玩家队伍为编队结果，对手取 config.teams.opponent（不计进度）。
-# - 随机 AI 挑战（接口约定 v6 第 6 节）：setup_pve(progress_service, begin_result) —— begin_result 为 progress.begin_pve 的返回值。
-#   对手席位取 encounter.solo：roster = team、席位加成 seat_bonus（start_stage / stat_mult）写入 match.seats[1]、
-#   战术画像 profile / tactics_enabled 经 set_tactics；encounter.terrain 非空时开局由对手方铺设；战斗种子 = begin_result.seed
-#  （刷新后继续同一场得到同一局面）。开局后 progress.bind_battle(run_id, sim)；battle_ended（胜负都）调用
-#   progress.settle_pve(run_id, sim)，写入成功后才在横幅显示"孵蛋进度 2/3：再赢 1 场获得蛋"或获得的蛋（稀有度文字 + 星数 + 孵化时长）；
-#   写入失败（retryable）提示回单人中心重试。重赛：再次 begin_pve(同一难度) 签发新的一场（新 run_id、新对手）。
-#   对局中出现过的形态（上场、助战、对局内进化）记为"已遇见"（预览阶段不记）。中途离开不结算，active_run 保留可继续。
-# 对局构造：战斗核心支持 match 参数（BattleSim.new(config, seed, draw_seeds, match)）时用 1v1 match；
-# 旧核心则复制配置并改写 teams（不支持席位加成）。战术画像经 set_tactics(side, enabled, profile)，配置里没有该画像时回退 default。
+# setup_practice(team)          practice against the default opponent; does not count for progress.
+# setup_pve(progress, begin)    random challenge. `begin` is the result of progress.begin_pve and fixes the opponent, the
+#                               terrain and the battle seed, so a reload continues with the same battle.
+# start()                       starts either of them, or a battle with the teams from the config.
+#
+# A challenge binds its battle to the run with progress.bind_battle. battle_ended then calls settle_pve for wins and losses,
+# and rewards are shown only once they are stored. Leaving early settles nothing, so the run can be continued.
+# A rematch asks begin_pve for a new run of the same difficulty.
+# Forms that appear in the battle are recorded as seen.
 
 const BattleConfig := preload("res://scripts/battle/battle_config.gd")
 const BattleSim := preload("res://scripts/battle/battle_sim.gd")
@@ -24,32 +20,32 @@ const EggUi := preload("res://scripts/app/egg_ui.gd")
 signal sim_changed()
 signal banner_changed(text: String)
 signal ended()
-signal settled(outcome: Dictionary)   # 随机挑战每局结束后：{run_id, battle_id, difficulty, won, ok, already, mark_gained, egg_marks, pending_quality, quality, egg, error, retryable}
+signal settled(outcome: Dictionary)   # after every challenge: {run_id, battle_id, difficulty, won, ok, already, mark_gained, egg_marks, pending_quality, quality, egg, error, retryable}
 
 const DEFAULT_PROFILE := "default"
 
 var config = null
 var sim = null
 var viewer_side := "player"
-var sim_factory: Callable    # (config, seed) -> sim；无效时用 BattleSim.new
-var fixed_seed := 0          # 非 0 时可复现：第 n 局种子 = fixed_seed + n
+var sim_factory: Callable    # (config, seed) -> sim; BattleSim.new when not set
+var fixed_seed := 0          # when set, battle n uses fixed_seed + n
 var match_index := 0
 
-# 随机挑战 / 练习参数
-var progress = null           # progress_service.gd（随机挑战模式）
-var pve_difficulty := ""      # 非空 = 随机挑战模式
+# Challenge and practice.
+var progress = null           # progress_service.gd, challenges only
+var pve_difficulty := ""      # not empty = challenge
 var run_id := ""
 var encounter: Dictionary = {}
-var player_team: Array = []   # 空 = config.teams.player
-var opponent_team: Array = [] # 空 = config.teams.opponent
-var opponent_bonus: Dictionary = {}   # 对手席位加成 {start_stage, stat_mult}（写入 match.seats[1]）
-var tactics_profile := ""     # 空 = 不调用 set_tactics（沿用核心默认）
+var player_team: Array = []   # empty = config.teams.player
+var opponent_team: Array = [] # empty = config.teams.opponent
+var opponent_bonus: Dictionary = {}   # {start_stage, stat_mult}, written to match.seats[1]
+var tactics_profile := ""     # empty = keep the core's default tactics
 var opponent_tactics := true
-var opening_terrain := ""     # 对手开场地形（空 / neutral = 无）
-var run_seed := 0             # 随机挑战的战斗种子（begin_pve 签发）
+var opening_terrain := ""     # terrain the opponent opens with; empty or neutral = none
+var run_seed := 0             # battle seed issued by begin_pve
 var battle_id := ""
 var last_outcome: Dictionary = {}
-var _pending_begin: Dictionary = {}   # 下一局使用的 begin_pve 结果（首局 = setup_pve 传入；重赛时为空 → 重新 begin_pve）
+var _pending_begin: Dictionary = {}   # begin_pve result for the next battle; empty on a rematch, which asks for a new one
 
 var _events: Array = []
 var _match_over := false
@@ -57,7 +53,7 @@ var _seen_forms: Array = []
 var _banner_key := ""
 var _banner_params: Dictionary = {}
 
-static var _match_support := -1   # -1 未检测；0 / 1
+static var _match_support := -1   # -1 not checked yet, 0 no, 1 yes
 
 
 func _init(p_config = null, p_sim_factory: Callable = Callable()) -> void:
@@ -65,14 +61,13 @@ func _init(p_config = null, p_sim_factory: Callable = Callable()) -> void:
 	sim_factory = p_sim_factory
 
 
-# 立即练习：使用编队结果，对手为配置中的默认队伍
 func setup_practice(team: Array) -> void:
 	pve_difficulty = ""
 	progress = null
 	player_team = team.duplicate()
 
 
-# 随机 AI 挑战：begin_result 为 progress.begin_pve(difficulty) 的成功结果（ok = true）
+# begin_result must be a successful result of progress.begin_pve.
 func setup_pve(p_progress, begin_result: Dictionary) -> void:
 	progress = p_progress
 	pve_difficulty = str(begin_result.get("difficulty", ""))
@@ -83,7 +78,7 @@ func is_pve() -> bool:
 	return progress != null and pve_difficulty != ""
 
 
-# 战场顶部条：AI 挑战 · 难度 · NPC（battle_screen 显示；非随机挑战为空）
+# "" outside challenges.
 func pve_strip_text() -> String:
 	if not is_pve():
 		return ""
@@ -104,7 +99,7 @@ func is_remote() -> bool:
 
 
 func update(delta: float) -> void:
-	# 随机挑战期间也轮询单写者锁（存储租约模式靠轮询续期）
+	# The save lock is a lease that has to be renewed during the battle.
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
 	if sim == null:
@@ -146,7 +141,7 @@ func get_banner() -> String:
 	if _banner_key == "":
 		return ""
 	var params := _banner_params.duplicate()
-	# 原因 / 蛋稀有度 / 时长按代码在取文案时再本地化，切换语言后横幅跟着变
+	# Codes are stored and translated here, so the banner follows a language change.
 	if params.has("reason_code"):
 		var rkey := "progress.save.error." + str(params["reason_code"])
 		params["reason"] = Loc.t(rkey if Loc.has_key(rkey) else "progress.save.error.write_failed")
@@ -180,10 +175,10 @@ func _new_match() -> void:
 		var begin: Dictionary = _pending_begin
 		_pending_begin = {}
 		if begin.is_empty():
-			# 重赛：同一难度签发新的一场（上一场已结算 → 新 run_id / 新对手；未结算 → 原样继续同一场）
+			# Rematch: a new run and opponent, or the same run if the last one was never settled.
 			begin = progress.begin_pve(pve_difficulty)
 		if not bool(begin.get("ok", false)):
-			# 无法开新的一场（另一页面持有写锁 / 写盘失败…）：保留旧 sim，如实说明，不开战
+			# No new run (save locked by another tab, write failed): keep the old battle and say so.
 			run_id = ""
 			battle_id = ""
 			_set_banner("progress.battle.pve_unavailable", {"reason_code": str(begin.get("error", "write_failed"))})
@@ -196,7 +191,7 @@ func _new_match() -> void:
 		match_config = config.for_adventure(progress.content.developer_mode)
 	sim = sim_factory.call(match_config, rng_seed) if sim_factory.is_valid() else _make_sim(rng_seed, match_config)
 	if is_pve() and run_id != "" and sim != null:
-		# 结算凭证：本局 run_id 与这个本地战斗核心实例绑定，settle_pve 只读它的结局
+		# settle_pve reads the outcome from this instance only.
 		progress.bind_battle(run_id, sim)
 	_apply_tactics()
 	_events.clear()
@@ -204,7 +199,7 @@ func _new_match() -> void:
 	_collect()
 
 
-# begin_pve 结果 → 本局参数（对手取 encounter.solo）
+# The opponent comes from encounter.solo.
 func _apply_begin(begin: Dictionary) -> void:
 	run_id = str(begin.get("run_id", ""))
 	battle_id = str(begin.get("battle_id", run_id))
@@ -224,7 +219,7 @@ func _apply_begin(begin: Dictionary) -> void:
 	opening_terrain = str(encounter.get("terrain", ""))
 
 
-# 1v1 match 描述（契约第 1 节）；没有自定义队伍时返回空（= 旧版 config.teams）
+# {} without custom teams, which means the teams from the config.
 func match_spec() -> Dictionary:
 	if player_team.is_empty() and opponent_team.is_empty():
 		return {}
@@ -232,7 +227,7 @@ func match_spec() -> Dictionary:
 	var mine: Array = player_team if not player_team.is_empty() else (teams.get("player", []) as Array)
 	var theirs: Array = opponent_team if not opponent_team.is_empty() else (teams.get("opponent", []) as Array)
 	var opp := {"side": "opponent", "team": "B", "roster": theirs.duplicate()}
-	# 席位加成（契约 v6 第 3 节）：只写入非缺省项（全缺省 = 旧行为）；数值由战斗核心夹取与校验
+	# Only values that differ from the default; the core clamps and validates them.
 	if int(opponent_bonus.get("start_stage", 1)) > 1:
 		opp["start_stage"] = int(opponent_bonus["start_stage"])
 	var sm: Variant = opponent_bonus.get("stat_mult", null)
@@ -263,7 +258,7 @@ func _make_sim(rng_seed: int, match_config):
 		return BattleSim.new(match_config, rng_seed)
 	if core_supports_match():
 		return BattleSim.new(match_config, rng_seed, {}, spec)
-	# 旧核心：复制配置并改写 teams（不修改调用方传入的配置）
+	# Older cores: rewrite the teams in a copy, so the caller's config stays unchanged.
 	var d: Dictionary = (match_config.data as Dictionary).duplicate(false)
 	var teams: Dictionary = (d.get("teams", {}) as Dictionary).duplicate(true)
 	var seats: Array = spec["seats"]
@@ -273,7 +268,6 @@ func _make_sim(rng_seed: int, match_config):
 	return BattleSim.new(BattleConfig.from_dict(d), rng_seed)
 
 
-# 配置中有该战术画像时用它，否则回退 default（核心尚未提供画像时同样安全）
 func resolve_profile(profile: String) -> String:
 	if profile == "" or config == null or not config.has_method("section"):
 		return DEFAULT_PROFILE
@@ -281,7 +275,7 @@ func resolve_profile(profile: String) -> String:
 	return profile if profiles.has(profile) else DEFAULT_PROFILE
 
 
-# 随机挑战的开场地形：开局由对手方铺设一次（持续时间按战斗配置）
+# Laid once by the opponent; it lasts as long as the battle config says.
 func _apply_opening_terrain() -> void:
 	if sim == null or opening_terrain == "" or opening_terrain == "neutral" or not is_pve():
 		return
@@ -305,7 +299,7 @@ func _collect() -> void:
 			_observe(ev as Dictionary)
 
 
-# 随机挑战：记录出现过的形态；battle_ended 触发一次结算
+# Records the forms that appear and settles once on battle_ended.
 func _observe(ev: Dictionary) -> void:
 	match str(ev.get("type", "")):
 		"unit_spawned":
@@ -341,7 +335,7 @@ func _flush_seen() -> void:
 		_seen_forms.clear()
 
 
-# 本局对玩家而言是否获胜（只用于展示；结算由进度服务直接读战斗核心实例核验）
+# For display only; the settlement checks the bound battle itself.
 static func _event_player_won(ev: Dictionary) -> bool:
 	if ev.has("winner_team") and str(ev["winner_team"]) != "":
 		return str(ev["winner_team"]) == "A"
@@ -357,7 +351,7 @@ func _on_battle_ended(ev: Dictionary) -> void:
 	var outcome := {"run_id": run_id, "battle_id": battle_id, "difficulty": pve_difficulty, "won": won, "ok": true, "already": false,
 		"mark_gained": false, "egg_marks": 0, "pending_quality": [], "quality": 0, "egg": {}, "error": "", "retryable": false, "source_id": ""}
 	if run_id != "":
-		# 胜负都结算：失败也清空 active_run（losses +1）；胜负以绑定的 sim 为准
+		# Losses are settled as well, because that also clears the active run.
 		var res: Dictionary = progress.settle_pve(run_id, sim)
 		for k in ["ok", "won", "already", "mark_gained", "egg_marks", "pending_quality", "quality", "egg", "error", "retryable", "source_id", "dex_form", "dex_complete"]:
 			if res.has(k) and res[k] != null:
@@ -367,13 +361,13 @@ func _on_battle_ended(ev: Dictionary) -> void:
 	settled.emit(outcome)
 
 
-# 结算横幅：只在写入 / 读回成功后展示孵蛋进度与蛋；失败时如实说明（可重试 → 去单人中心重试）
+# Progress and eggs are shown only after a successful write.
 func _set_banner_for(res: Dictionary) -> void:
 	if not bool(res.get("ok", false)):
 		if bool(res.get("retryable", false)):
 			_set_banner("progress.battle.save_failed")
 		else:
-			# 不可重试（存档被其他页面替换、不是当前这一场、更新版本只读…）：如实说明本局未记录，不提示去重试
+			# Another tab replaced the save, this is no longer the current run, or the save is read-only: retrying would not help.
 			_set_banner("progress.battle.not_recorded", {"reason_code": str(res.get("error", "write_failed"))})
 		return
 	if bool(res.get("already", false)):

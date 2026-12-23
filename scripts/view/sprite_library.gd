@@ -1,12 +1,12 @@
 extends RefCounted
 
-# 角色精灵库：读取 PMD SpriteCollab 格式（<sprite_dir>/AnimData.xml + *-Anim.png），
-# 切出 idle / walk / attack / hurt / faint 五种八方向动画。
-# 目录、XML、PNG 任一缺失或尺寸不符时，退回程序生成的占位角色（不输出任何 error/warning）。
-# 每只角色只在首次出现时加载待机图集；其他动作首次播放时才解码，并按对局缓存。
+# Loads creature sprites in the PMD SpriteCollab layout (<sprite_dir>/AnimData.xml and *-Anim.png) and cuts them into
+# idle, walk, attack, hurt and faint animations with eight directions.
+# A missing or malformed file silently falls back to a generated placeholder, so the game runs without the art package.
+# Only the idle sheet loads up front; other actions are decoded on first use and cached for the match.
 
-# 契约中的动画名 → 按优先级尝试的 SpriteCollab 动作。
-# PMD 新旧角色的动作集不同，缺少受击/倒地时不能让整只角色变成占位图。
+# Game animation -> SpriteCollab actions in order of preference. Action sets differ between creatures, so a missing hurt or
+# faint sheet must not turn the whole creature into a placeholder.
 const ANIM_FILES := {
 	"idle": ["Idle", "Walk"],
 	"walk": ["Walk"],
@@ -17,7 +17,7 @@ const ANIM_FILES := {
 const ANIM_NAMES: Array[String] = ["idle", "walk", "attack", "hurt", "faint"]
 const LOOPING := {"idle": true, "walk": true, "attack": false, "hurt": false, "faint": false}
 const DIR_COUNT := 8
-# PMD 帧内脚底（阴影中心）相对帧中心的偏移，单位为源像素；四只测试角色实测一致
+# Feet (centre of the shadow) relative to the frame centre, in source pixels.
 const PMD_FOOT_OFFSET := Vector2(0, 4)
 const PLACEHOLDER_FRAME := 32
 const DEFAULT_COLOR := Color("c4ced5")
@@ -37,7 +37,7 @@ const ARENA_BODY_SIZING := {
 	"steelix": Vector2(0.68, 59.0),
 }
 
-# 测试开关：为 true 时忽略素材，一律生成占位角色
+# For tests: ignore the art and always use placeholders.
 var force_placeholders := false
 
 static var _silhouettes: Dictionary = {}
@@ -46,20 +46,20 @@ var _cache: Dictionary = {}              # cache_key -> SpriteSet
 var _placeholder_cache: Dictionary = {}  # color html -> SpriteSet
 
 
-# 单个动画：frames[dir][frame] 为 Texture2D（AtlasTexture）
+# frames[dir][frame] is an AtlasTexture.
 class SpriteAnim extends RefCounted:
 	var name: String = ""
 	var frame_size: Vector2i = Vector2i.ZERO
 	var frame_count: int = 0
 	var dir_count: int = 1
-	var durations: PackedFloat32Array = PackedFloat32Array()   # 秒
-	var frame_ends: PackedFloat32Array = PackedFloat32Array()  # 累计结束时间
+	var durations: PackedFloat32Array = PackedFloat32Array()   # seconds
+	var frame_ends: PackedFloat32Array = PackedFloat32Array()  # cumulative end times
 	var total_time: float = 0.0
 	var rush_frame: int = -1
 	var hit_frame: int = -1
 	var return_frame: int = -1
 	var loop: bool = true
-	var frames: Array = []   # Array[Array[Texture2D]]，长度 dir_count
+	var frames: Array = []   # Array[Array[Texture2D]], one entry per direction
 
 	func set_durations(d: PackedFloat32Array) -> void:
 		durations = d
@@ -70,7 +70,7 @@ class SpriteAnim extends RefCounted:
 			frame_ends[i] = acc
 		total_time = acc
 
-	# 按播放时间取帧号；非循环动画停在最后一帧
+	# Animations that do not loop stay on their last frame.
 	func frame_at(t: float, looping: bool) -> int:
 		if frame_count <= 1 or total_time <= 0.0:
 			return 0
@@ -103,7 +103,7 @@ class SpriteAnim extends RefCounted:
 		return frame_start(hit_frame) if hit_frame >= 0 else total_time * 0.45
 
 
-# 一只角色的全部动画
+# All animations of one creature.
 class SpriteSet extends RefCounted:
 	var sprite_dir: String = ""
 	var is_placeholder: bool = false
@@ -111,7 +111,7 @@ class SpriteSet extends RefCounted:
 	var anims: Dictionary = {}   # anim name -> SpriteAnim
 	var lazy_anims: Dictionary = {} # anim name -> candidate XML entries; decode on first use
 	var reload_anims: Dictionary = {} # loaded non-idle anims can be decoded again after a web cache trim
-	var foot_offset: Vector2 = Vector2(0, 4)   # 脚底相对帧中心（源像素）
+	var foot_offset: Vector2 = Vector2(0, 4)   # feet relative to the frame centre, in source pixels
 	var arena_draw_scale := 1.0
 	var arena_width_scale := 1.0
 	var arena_standing_height := 0.0
@@ -184,7 +184,7 @@ class SpriteSet extends RefCounted:
 		return anim
 
 
-# 朝向向量 → 八方向索引（0 下、1 右下、2 右、3 右上、4 上、5 左上、6 左、7 左下）
+# 0 down, 1 down-right, 2 right, 3 up-right, 4 up, 5 up-left, 6 left, 7 down-left.
 static func dir_index(v: Vector2) -> int:
 	if v.length_squared() < 0.000001:
 		return 0
@@ -192,7 +192,7 @@ static func dir_index(v: Vector2) -> int:
 	return posmod(roundi(steps), DIR_COUNT)
 
 
-# 方向索引 → 单位向量（屏幕坐标，y 向下）
+# Screen space, y pointing down.
 static func dir_vector(index: int) -> Vector2:
 	var a: float = PI * 0.5 - float(posmod(index, DIR_COUNT)) * PI * 0.25
 	return Vector2(cos(a), sin(a))
@@ -203,15 +203,14 @@ func clear_cache() -> void:
 	_placeholder_cache.clear()
 
 
-# Web 对局中只保留当前在场角色的动作图集。待机图仍供换人卡头像使用；
-# 下次使用已释放的动作时，SpriteSet 会按原来的 XML 候选重新加载。
+# Web matches keep action sheets only for creatures on the field. Idle sheets stay for the card portraits, and a released
+# action is loaded again on its next use.
 func trim_inactive_animations(active_sets: Array) -> void:
 	for sset in _cache.values():
 		if sset is SpriteSet and not active_sets.has(sset):
 			(sset as SpriteSet).release_non_idle()
 
 
-# 按 creatures 配置项取精灵（读取 sprite_dir 与 placeholder_color）
 func get_for_creature(creature: Dictionary) -> SpriteSet:
 	var dir: String = str(creature.get("sprite_dir", ""))
 	var color_text: String = str(creature.get("placeholder_color", ""))
@@ -233,8 +232,8 @@ func get_sprite_set(sprite_dir: String, placeholder_color: Color) -> SpriteSet:
 
 # ---------------------------------------------------------------- AnimData.xml
 
-# 解析 AnimData.xml；返回 { anim_name: {frame_width, frame_height, durations(PackedInt32Array 单位 tick), source} }。
-# source 为实际使用的 PNG 前缀（CopyOf 已展开）。文件缺失或无效时返回空字典。
+# Returns {anim_name: {frame_width, frame_height, durations (PackedInt32Array, ticks), source}}, or {} when the file is
+# missing or invalid. source is the PNG prefix after resolving CopyOf.
 static func parse_anim_data(path: String) -> Dictionary:
 	var raw: Dictionary = {}
 	if not FileAccess.file_exists(path):
@@ -299,7 +298,7 @@ static func parse_anim_data(path: String) -> Dictionary:
 					raw[a_name] = {"frame_width": a_fw, "frame_height": a_fh, "durations": a_durs, "copy_of": a_copy}
 					(raw[a_name] as Dictionary).merge(a_marks)
 			field = ""
-	# 展开 CopyOf（最多追 8 层，防循环）
+	# Resolve CopyOf, at most 8 levels deep to survive loops.
 	var result: Dictionary = {}
 	for anim_name: String in raw:
 		var cur_name := anim_name
@@ -313,7 +312,7 @@ static func parse_anim_data(path: String) -> Dictionary:
 			entry = raw[target]
 			hops += 1
 		if str(entry.get("copy_of", "")) != "":
-			continue   # 引用断开或循环
+			continue   # broken or circular reference
 		result[anim_name] = {
 			"frame_width": int(entry["frame_width"]),
 			"frame_height": int(entry["frame_height"]),
@@ -326,7 +325,7 @@ static func parse_anim_data(path: String) -> Dictionary:
 	return result
 
 
-# ---------------------------------------------------------------- 真实素材
+# --- Real art ---
 
 func _load_real(sprite_dir: String) -> SpriteSet:
 	var base := sprite_dir.trim_suffix("/")
@@ -371,10 +370,9 @@ func _load_real(sprite_dir: String) -> SpriteSet:
 	return sset
 
 
-# ---------------------------------------------------------------- 占位角色
+# --- Placeholders ---
 
-# 程序生成的占位角色：圆身体 + 朝向眼睛/鼻尖 + 尾巴，走路有脚步与上下起伏，
-# 攻击前冲，受击闪白后仰，倒地压扁并显示 X 眼。每种颜色只生成一次。
+# A round body with eyes, nose and tail that shows its facing, steps, lunges, flinches and faints. Generated once per colour.
 func get_placeholder(color: Color) -> SpriteSet:
 	var key := color.to_html()
 	if _placeholder_cache.has(key):
@@ -383,7 +381,7 @@ func get_placeholder(color: Color) -> SpriteSet:
 	sset.is_placeholder = true
 	sset.color = color
 	sset.foot_offset = Vector2(0, 4)
-	# 每帧参数：bob（上下）、lean（沿朝向前后）、squash（纵向压缩）、feet（脚步相位）、flash、eyes（0 睁 1 闭 2 X）
+	# Per frame: bob (vertical), lean (along the facing), squash, feet (step phase), flash, eyes (0 open, 1 closed, 2 crossed).
 	var specs := {
 		"idle": [
 			{"t": 0.45}, {"t": 0.45, "bob": -1},
@@ -442,7 +440,7 @@ func _build_placeholder_anim(anim_name: String, frames_spec: Array, color: Color
 func _draw_placeholder_frame(img: Image, origin: Vector2i, dir: int, spec: Dictionary, color: Color) -> void:
 	var dv := dir_vector(dir)
 	var perp := Vector2(-dv.y, dv.x)
-	# 俯视透视：纵向位移压缩一半
+	# Top-down perspective: compress vertical offsets.
 	var dv_flat := Vector2(dv.x, dv.y * 0.6)
 	var bob: float = float(spec.get("bob", 0))
 	var lean: float = float(spec.get("lean", 0))
@@ -455,7 +453,7 @@ func _draw_placeholder_frame(img: Image, origin: Vector2i, dir: int, spec: Dicti
 	var oy := float(origin.y)
 	var rx := 9.0
 	var ry := 8.0 * squash
-	# 脚底锚点在帧中心下方 4px（与 PMD 一致）
+	# Feet 4 px below the frame centre, as in the PMD sheets.
 	var foot := Vector2(ox + 16.0, oy + 20.0) + dv_flat * lean
 	var center := foot + Vector2(0, -ry + bob)
 	var body := color.darkened(dim)
@@ -464,37 +462,36 @@ func _draw_placeholder_frame(img: Image, origin: Vector2i, dir: int, spec: Dicti
 	if flash:
 		body = Color(1, 1, 1)
 		light = Color(1, 1, 1)
-	# 脚：两只深色小椭圆，走路时沿朝向前后交替
+	# Feet alternate along the facing.
 	if squash > 0.7:
 		for s in [-1.0, 1.0]:
 			var fp: Vector2 = foot + perp * (4.5 * s) + dv_flat * (feet * s * 1.5) + Vector2(0, -1)
 			_fill_ellipse(img, fp, 2.6, 1.8, outline)
-	# 尾巴：在朝向反方向，先画以便被身体遮住
+	# The tail goes first so the body covers it.
 	var tail := center - dv_flat * (rx - 1.0) + Vector2(0, -2)
 	_fill_ellipse(img, tail, 3.4, 3.0, outline)
 	_fill_ellipse(img, tail, 2.4, 2.0, body.darkened(0.15))
-	# 身体
 	_fill_ellipse(img, center, rx + 1.0, ry + 1.0, outline)
 	_fill_ellipse(img, center, rx, ry, body)
 	_fill_ellipse(img, center + Vector2(-3, -3) * squash, 2.6, 1.8 * squash, light)
-	# 面朝下半圈（0,1,2,6,7）时画眼睛；朝上半圈只露出背部条纹
+	# Eyes only when facing the viewer.
 	var facing_viewer := dv.y > -0.1
 	if facing_viewer:
 		var face := center + Vector2(dv.x * 4.0, dv.y * 2.0 * squash + 0.5)
 		var spread := 3.2 * (0.45 + 0.55 * absf(dv.y))
 		for s in [-1.0, 1.0]:
 			var e: Vector2 = face + Vector2(spread * s, -1.0 * squash)
-			# 侧向时远侧眼睛被遮挡
+			# The far eye is hidden in side views.
 			if absf(dv.x) > 0.9 and s * dv.x < 0.0:
 				continue
 			_draw_eye(img, e, eyes, outline)
-		# 鼻尖/嘴
+		# Nose and mouth.
 		var nose := center + Vector2(dv.x * (rx - 1.5), dv.y * (ry * 0.55) + 1.5 * squash)
 		_fill_ellipse(img, nose, 1.4, 1.0, outline)
 	else:
 		var stripe := center + Vector2(-dv.x * 2.0, 1.0)
 		_fill_ellipse(img, stripe, 3.0, 1.6 * squash, body.darkened(0.25))
-		# 朝上时在前方画一对耳尖指示方向
+		# Facing away: two ear tips show the direction.
 		var tip := center + Vector2(dv.x * (rx - 1.0), -ry * 0.8)
 		_fill_ellipse(img, tip, 1.6, 1.6, outline)
 
@@ -519,7 +516,7 @@ func _set_px(img: Image, x: int, y: int, c: Color) -> void:
 		img.set_pixel(x, y, c)
 
 
-# 按行填充椭圆（Image.fill_rect 会自动裁剪到图像范围）
+# Row by row; Image.fill_rect clips to the image.
 func _fill_ellipse(img: Image, c: Vector2, rx: float, ry: float, col: Color) -> void:
 	if rx <= 0.0 or ry <= 0.0:
 		return

@@ -1,8 +1,7 @@
 extends Control
 
-# 界面用的定位徽章控件：在 Control 中按 role_badge.gd 画一个五定位（或旧职业）徽章，尺寸随 badge_radius。
-# 用于队伍选择、图鉴列表与详情、蛋孵化结果；文字标签由调用方另加（UiStyle.make_role_tag），这里只画图形。
-# 不拦截输入（MOUSE_FILTER_IGNORE），可直接叠在按钮上。
+# A role badge as a Control, sized by badge_radius. Draws only the shape (role_badge.gd); callers add their own label.
+# Ignores input, so it can sit on top of buttons.
 
 const RoleBadge := preload("res://scripts/view/role_badge.gd")
 

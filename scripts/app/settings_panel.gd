@@ -1,8 +1,7 @@
 extends Control
 
-# 设置覆盖层：语言（中文 / English）、SFX 音量滑杆、静音开关。主菜单与战斗中共用。
-# 只改本地设置（settings_store.gd）与播放层音量，不暂停也不影响本地 / 服务端战斗时钟、手牌与房间凭证。
-# 用法：panel.setup(settings, sfx)；add_child 后显示；关闭时发 closed 并自行释放。
+# Settings overlay for the menu and the battle: language, volume and mute. Changes only local settings and never pauses a
+# battle. Usage: panel.setup(settings, sfx), then add_child. It emits closed and frees itself.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -13,9 +12,9 @@ signal quit_solo_requested()
 const DIM_COLOR := Color(0.03, 0.05, 0.07, 0.72)
 
 var settings = null      # settings_store.gd
-var sfx = null           # sfx_player.gd（可空）
-var music = null         # music_player.gd（可空）
-var bridge = null        # web_bridge.gd（可空）
+var sfx = null           # sfx_player.gd or null
+var music = null         # music_player.gd or null
+var bridge = null        # web_bridge.gd or null
 
 var title_label: Label
 var language_label: Label
@@ -53,7 +52,7 @@ func setup(p_settings, p_sfx = null, p_battle: bool = false, p_quit_solo: bool =
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# 覆盖层拦截下层输入（战斗照常推进）
+	# Block input below while the battle goes on.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
 	dim.color = DIM_COLOR
@@ -162,7 +161,7 @@ func _ready() -> void:
 		close())
 	col.add_child(quit_solo_button)
 
-	# 素材致谢：leohpaz 音效为 CC-BY 4.0，必须在游戏内署名（来源见音频目录的 README）
+	# The leohpaz sounds are CC-BY 4.0 and must be credited in the game (see the README in the audio folder).
 	credits_label = UiStyle.make_label("", 20, UiStyle.DIM)
 	credits_label.name = "Credits"
 	credits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -323,7 +322,7 @@ func _on_volume_changed(value: float) -> void:
 	if sfx != null:
 		sfx.set_volume(linear)
 	volume_value_label.text = Loc.t("settings.volume_value", {"percent": int(round(value))})
-	# 拖动时给一个试听点击（受节流限制，不会连成一片）
+	# A click as a sample of the volume; throttling keeps it from becoming a rattle.
 	_click()
 
 

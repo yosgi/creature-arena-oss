@@ -5,7 +5,7 @@ extends Node2D
 
 const ATLAS_PATH := "res://assets/terrain/kenney_roguelike_16px.png"
 const SRC_TILE := 16
-const SRC_PITCH := 17   # 16px + 1px 间距
+const SRC_PITCH := 17   # 16 px tiles with 1 px spacing
 const TRANSITION_TIME := 0.55
 
 const T_WATER_ROCKS: Array[Vector2i] = [Vector2i(54, 23), Vector2i(55, 23)]
@@ -18,7 +18,7 @@ const SURFACE_PALETTES := {
 	"sand": [Color("8c7350"), Color("b6986a"), Color("d5b780")],
 	"lava": [Color("423a3b"), Color("65504a"), Color("9b5f4f")],
 }
-# 程序细节配色：[主线, 辅色]
+# Procedural detail colours: [main line, secondary]
 const DETAIL := {
 	"electric": [Color("f2d44a"), Color("fff3a6")],
 	"ice": [Color("eefcff"), Color("86c2d2")],
@@ -36,8 +36,8 @@ const TERRAIN_TINT := {
 	"lava": Color("ff7040"),
 }
 
-var use_atlas := true   # 测试可关闭，强制纯色
-var ambient := true     # 动态点缀（低特效模式由 arena_view 关闭）
+var use_atlas := true   # tests turn this off to force plain colours
+var ambient := true     # moving details; arena_view turns them off in low-effect mode
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
 
@@ -98,7 +98,7 @@ func is_transitioning() -> bool:
 	return _blend < 1.0
 
 
-# origin：过渡波从该世界坐标扩散（默认场地中心）
+# origin is the world position the transition spreads from; the default is the arena centre.
 func set_terrain(terrain: String, animate: bool = true, origin: Vector2 = Vector2(-1, -1)) -> void:
 	if not _textures.has(terrain):
 		terrain = "neutral"
@@ -108,7 +108,7 @@ func set_terrain(terrain: String, animate: bool = true, origin: Vector2 = Vector
 	_current = terrain
 	_blend = 0.0 if animate else 1.0
 	_origin = origin if origin.x >= 0.0 else arena_size * 0.5
-	# 最远角落距离，决定波前走完全场的半径
+	# The farthest corner decides how far the wave front has to travel.
 	_max_dist = 0.0
 	for c in [Vector2.ZERO, Vector2(arena_size.x, 0), Vector2(0, arena_size.y), arena_size]:
 		_max_dist = maxf(_max_dist, _origin.distance_to(c))
@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / TRANSITION_TIME)
 		dirty = true
-	# 水面高光在缓慢流动、电花 / 余烬等点缀在变化，只有它们可见时才逐帧重绘
+	# Redraw every frame only while something moving is visible (water glints, sparks, embers).
 	if ambient and (_current == "water" or (_previous == "water" and _blend < 1.0)):
 		dirty = true
 	if ambient and _current in AMBIENT_TERRAINS:
@@ -197,7 +197,7 @@ func _ease(t: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
 
-# 波前光环：半径与 _draw_wipe 相同，外圈地形色宽线 + 内侧白芯；点夹在场地矩形内（贴边成圆角矩形），收尾淡出
+# Same radius as _draw_wipe. Points are clamped to the arena, so the ring ends as a rounded rectangle along the edges.
 func _draw_front() -> void:
 	var a := sin(PI * _blend)
 	var inner := Rect2(Vector2(16, 16), arena_size - Vector2(32, 32))
@@ -249,7 +249,7 @@ func _draw_front() -> void:
 			draw_polyline(_front_points, Color(col, a * 0.32), 2.8, true)
 
 
-# 场地生效期间的动态点缀（固定数量，位置按序号哈希、随时间循环）；alpha 随过渡淡入
+# A fixed number of details, placed by hashing their index and looping over time. alpha follows the transition.
 func _draw_ambient(terrain: String, alpha: float) -> void:
 	var cols: Array = DETAIL.get(terrain, [Color.WHITE, Color.WHITE])
 	var c0: Color = cols[0]
@@ -257,7 +257,7 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 	var inner := Rect2(Vector2(tile_size, tile_size), arena_size - Vector2(tile_size, tile_size) * 2.0)
 	match terrain:
 		"electric":
-			# 电花：每个点约 1.6 秒闪一次，持续 0.18 秒，三折线 + 白芯
+			# Sparks: each spot flashes for 0.18 s about every 1.6 s.
 			for i in 7:
 				var period := 1.4 + float(i % 3) * 0.25
 				var ph := fposmod(_time + float(_hash(i, 3, 17) % 1000) / 1000.0 * period, period)
@@ -272,7 +272,7 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				draw_polyline(pts, Color(c0, 0.85 * k * alpha), 4.0)
 				draw_polyline(pts, Color(c1, k * alpha), 1.5)
 		"ice":
-			# 冰晶闪光：四角星缓慢明灭
+			# Ice glints.
 			for i in 10:
 				var p := inner.position + Vector2(float(_hash(i, 5, 31) % 1000) / 1000.0 * inner.size.x, float(_hash(i, 5, 37) % 1000) / 1000.0 * inner.size.y)
 				var s := sin(_time * (1.6 + float(i % 4) * 0.35) + float(i) * 1.9)
@@ -283,7 +283,7 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				draw_line(p - Vector2(r, 0), p + Vector2(r, 0), Color(c0, 0.9 * k * alpha), 2.0)
 				draw_line(p - Vector2(0, r), p + Vector2(0, r), Color(c0, 0.9 * k * alpha), 2.0)
 		"lava":
-			# 余烬：从地面缓慢上升、闪烁淡出
+			# Embers rising from the ground.
 			for i in 12:
 				var period := 1.8 + float(i % 4) * 0.3
 				var ph := fposmod(_time + float(i) * 0.37, period) / period
@@ -296,7 +296,7 @@ func _draw_ambient(terrain: String, alpha: float) -> void:
 				draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(c0, 0.75 * k * alpha))
 				draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), Color(c1, k * alpha))
 		"sand":
-			# 飞沙：贴地横向漂过的短线
+			# Sand blown along the ground.
 			for i in 14:
 				var hx := float(_hash(i, 9, 47) % 1000) / 1000.0
 				var hy := float(_hash(i, 9, 53) % 1000) / 1000.0
@@ -343,7 +343,7 @@ static func _hash(x: int, y: int, salt: int) -> int:
 	return absi(h ^ (h >> 16)) & 0x7fffffff
 
 
-# ---------------------------------------------------------------- 烘焙
+# --- Baking ---
 
 func _load_atlas_image() -> Image:
 	if not ResourceLoader.exists(ATLAS_PATH):
@@ -358,7 +358,7 @@ func _load_atlas_image() -> Image:
 		if img.decompress() != OK:
 			return null
 	img.convert(Image.FORMAT_RGBA8)
-	# 图集尺寸检查：至少要覆盖用到的最大格子 (56, 24)
+	# The atlas must reach the farthest tile in use, (56, 24).
 	if img.get_width() < 57 * SRC_PITCH - 1 or img.get_height() < 25 * SRC_PITCH:
 		return null
 	return img

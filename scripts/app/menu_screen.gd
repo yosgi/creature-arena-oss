@@ -1,10 +1,7 @@
 extends Control
 
-# 主菜单：单人冒险、创建房间、孵蛋、图鉴、存档管理与设置；在线编队在房间大厅。
-# 本机有未过期的房间恢复票据时显示"回到房间"（resume_requested）：不在启动时自动恢复，
-# 以免新开标签页把正在对战的旧标签页顶下线。单人与在线分别编队（均受解锁限制）。
-# 合作结算补领提示（set_coop_notice，app_main 启动补领后设置）：入口下方一行小字，无提示时隐藏。
-# 文案经 Loc，语言切换后即时刷新；按钮点击发 ui_sound("ui_click")，由 app_main 接到播放层。
+# Main menu. When this device holds a valid resume ticket it offers "return to room" instead of resuming by itself, so a new
+# tab does not push out an old one that is still playing. set_coop_notice shows a line about co-op rewards collected at startup.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -107,9 +104,8 @@ func _ready() -> void:
 	solo_button.pressed.connect(func() -> void:
 		ui_sound.emit("ui_click")
 		solo_requested.emit())
-	# 网页按 WebBridge 的 origin 跳转。Mac 包将冒险交给独立的内置 WebKit 窗口。
-	# Pages 上就是本站，同源直接跳；itch 版的包里没有 prologue/，origin 被 itch 构建改成 Pages，
-	# 不同源就新开标签页打开 Pages 上的开放世界，不在 itch 的 iframe 里跳 404。
+	# The web build opens the story through WebBridge's origin: in the same tab on this site, or in a new tab from itch.io, whose
+	# package does not contain it. The Mac app opens it in its own WebKit window.
 	if OS.has_feature("web") or OS.has_feature("rumblefield_mac"):
 		var story_button := _entry(col, "StoryAdventure", "menu.story", "menu.story.hint", UiStyle.GOLD)
 		story_button.pressed.connect(func() -> void:
@@ -268,7 +264,7 @@ func set_egg_summary(marks: int, ready: int) -> void:
 	refresh_texts()
 
 
-# key 为 "" 时隐藏
+# An empty key hides the line.
 func set_coop_notice(key: String, params: Dictionary = {}) -> void:
 	_coop_notice_key = key
 	_coop_notice_params = params.duplicate()
@@ -314,7 +310,7 @@ func _on_locale_changed(_locale: String) -> void:
 
 
 func _entry(col: VBoxContainer, node_name: String, title_key: String, hint_key: String, accent: Color) -> Button:
-	# 两个入口完全同尺寸；标题大字、说明小字，标签不拦截点击
+	# Both entries have the same size. Their labels ignore clicks.
 	var b := UiStyle.make_button("", accent, 40, 150.0)
 	b.name = node_name
 	var center := CenterContainer.new()
@@ -326,7 +322,7 @@ func _entry(col: VBoxContainer, node_name: String, title_key: String, hint_key: 
 	var labels: Array = []
 	for pair in [[42, UiStyle.WHITE], [26, accent]]:
 		var l := UiStyle.make_label("", int(pair[0]), pair[1])
-		# CenterContainer 内按内容宽度排版，不自动换行
+		# A CenterContainer sizes to its content, so wrapping would collapse the label.
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		v.add_child(l)
 		labels.append(l)
@@ -335,7 +331,7 @@ func _entry(col: VBoxContainer, node_name: String, title_key: String, hint_key: 
 	return b
 
 
-# 打开故事冒险的那段 JS。origin 为空（取不到）时退回同源的相对地址。
+# JavaScript that opens the story. An empty origin falls back to a relative address.
 static func story_url_script(origin: String) -> String:
 	if origin == "":
 		return "window.location.assign('prologue/')"

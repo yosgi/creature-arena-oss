@@ -1,22 +1,12 @@
 extends Control
 
-# 单人中心：难度选择 + 挑战、孵蛋进度、编队、图鉴。孵蛋和存档管理从主菜单进入。
-# 子页面（对手预览 pve_preview_screen.gd / 孵蛋 egg_screens.gd / 图鉴 / 编队）在本屏内切换。
+# Solo hub: difficulty choice, egg progress, team and Pokédex. Sub-pages open inside this screen.
 #
-# 主页布局：概况与孵蛋进度 → 难度下拉框 + 开始挑战 → 编队 / 图鉴 → 返回主菜单。
-# 未完成对局默认选中其难度，可继续或选择另一难度并确认切换。
-#
-# 对外信号：
-#   battle_ready(begin_result)：玩家在对手预览页点"开战"。begin_result 为 progress.begin_pve 的返回值（ok 为 true），
-#     app_main 用它构造 SoloSession.setup_pve(progress, begin_result)。推荐接这个信号。
-#   start_pve(difficulty)：契约信号。只有当 battle_ready 没有任何连接时，点难度按钮才直接发出它（由 app_main 自己
-#     begin_pve → 预览 → setup_pve）；battle_ready 已连接时本屏内部完成 begin_pve + 预览，不发 start_pve，避免重复预览。
-#   start_practice(team)、back_requested、ui_sound(id)、settings_imported(settings)。
-# 用法：hub = SoloHubScreen.new(); hub.setup(progress_service, bridge); add_child(hub)
-#   进入时自动展示：已写入成功但尚未展示的孵蛋奖励（progress.take_unshown_rewards）、存档提示（损坏回退、合并、存储不可用…）、
-#   一次性提示（pve_intro / egg_rules / incubator，progress.pending_tips → ack_tip，只展示一次）。
-#   结算 / 保存失败时显示"本次进度无法保存"与"重试"（progress.retry_save，同一 run_id 不会重复发放）。
-# 奖励只来自进度服务的结算结果；本屏没有任何直接发放奖励的入口。
+# When battle_ready(begin_result) is connected, the hub calls begin_pve and shows the preview itself. Otherwise it only emits
+# start_pve(difficulty) and leaves both to the caller.
+# On entry it shows stored rewards that were not displayed yet, notices about the save and one-time tips.
+# Rewards only ever come from the progress service.
+# Usage: hub = SoloHubScreen.new(); hub.setup(progress_service, bridge); add_child(hub)
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -45,7 +35,7 @@ var progress = null
 var bridge = null
 var icons = null
 var home: Control
-var page: Control = null           # 当前子页面（null = 主页）
+var page: Control = null           # null = home page
 var dialog: Control = null
 var title_label: Label
 var summary_label: Label
@@ -53,7 +43,7 @@ var notice_panel: PanelContainer
 var notice_label: Label
 var retry_button: Button
 var dismiss_button: Button
-# 孵蛋进度
+# Egg progress.
 var egg_progress_label: Label
 var slot_chips: Array[Label] = []
 var quality_label: Label
@@ -63,7 +53,7 @@ var odds_title: Label
 var odds_rows: Dictionary = {}     # difficulty -> Label
 var odds_note: Label
 var odds_open := false
-# 难度
+# Difficulty.
 var diff_selector: OptionButton
 var challenge_button: Button
 var diff_hint: Label
@@ -71,7 +61,7 @@ var selected_difficulty := "normal"
 var _difficulty_initialized := false
 var preferences = null
 var abandon_button: Button
-# 可滚动区
+# Scroll area.
 var scroll: ScrollContainer
 var touch = null
 var entries: Dictionary = {}       # name -> {button, title, hint}
@@ -195,7 +185,7 @@ func _build_notice(col: VBoxContainer) -> void:
 	nrow.add_child(dismiss_button)
 
 
-# 孵蛋进度：x/3 + 三个场次格（已计场次显示该场难度）+ 一句说明 + 概率详情开关
+# Three boxes with the difficulty of each counted win, a short explanation and a switch for the odds.
 func _build_egg_progress(col: VBoxContainer) -> void:
 	var panel := UiStyle.make_panel()
 	panel.name = "EggProgress"
@@ -281,7 +271,7 @@ func _build_difficulties(col: VBoxContainer) -> void:
 	col.add_child(diff_hint)
 
 
-# 其余入口放在可滚动区（touch_list：从按钮上起滑只滚动，轻点才触发）
+# Dragging over a button scrolls instead of pressing it.
 func _build_scroll(col: VBoxContainer) -> void:
 	scroll = ScrollContainer.new()
 	scroll.name = "HubScroll"
@@ -301,7 +291,7 @@ func _build_scroll(col: VBoxContainer) -> void:
 func _process(delta: float) -> void:
 	if icons != null and icons.pending() > 0:
 		icons.pump()
-	# 单写者锁：另一页关闭后本页自动接手（服务会重新加载存档并发 changed → refresh）
+	# Takes over the save soon after another tab closes; the service then reloads it and emits changed.
 	if progress != null and progress.has_method("poll"):
 		progress.poll(delta)
 
@@ -331,7 +321,7 @@ func _entry(parent: BoxContainer, id: String, accent: Color, action: Callable, h
 	entries[id] = {"button": b, "title": t, "hint": h}
 
 
-# ---------------------------------------------------------------- 文案与状态
+# --- Texts and state ---
 
 static func difficulty_name(d: String) -> String:
 	return Loc.t("progress.difficulty." + d) if Loc.has_key("progress.difficulty." + d) else d
@@ -428,7 +418,7 @@ func _refresh_egg_progress() -> void:
 			sb.bg_color = DIFFICULTY_COLORS.get(diff, UiStyle.GOLD)
 			chip.add_theme_color_override("font_color", UiStyle.BASE)
 		elif i < marks:
-			# 迁移档：旧印记按 0 分计（简单）；pending 缺失时仍显示为已计
+			# Migrated saves do not know the difficulty of older marks; they count as easy.
 			chip.text = difficulty_name("easy")
 			sb.bg_color = DIFFICULTY_COLORS["easy"]
 			chip.add_theme_color_override("font_color", UiStyle.BASE)
@@ -484,7 +474,7 @@ func _set_entry(id: String, title: String, hint: String) -> void:
 	(e["hint"] as Label).text = hint
 
 
-# 存档提示：保存失败（可重试）优先，其次损坏回退 / 合并 / 存储不可用等
+# A failed write comes first, because it can be retried. Then recovery, merge and storage notices.
 func _refresh_notice() -> void:
 	var kinds: Array = progress.notices.duplicate()
 	var failed: bool = not progress.save_ok() or progress.has_unsettled()
@@ -535,7 +525,7 @@ func _show_pending_rewards() -> void:
 	dlg.closed.connect(_show_pending_tip.call_deferred)
 
 
-# 一次性提示（pve_intro / egg_rules / incubator）：一次一个，玩家点"知道了"后记入存档，不再出现
+# One at a time, and never again once acknowledged.
 func _show_pending_tip() -> void:
 	if not is_inside_tree() or (dialog != null and is_instance_valid(dialog) and not dialog.is_queued_for_deletion()):
 		return
@@ -549,14 +539,14 @@ func _show_pending_tip() -> void:
 		_show_pending_tip.call_deferred())
 
 
-# ---------------------------------------------------------------- 随机 AI 挑战
+# --- Solo challenge ---
 
-# 点难度：另一档有未完成的一场 → 先确认放弃；同档 → 继续（begin_pve 原样返回）。
+# Asks before giving up an unfinished run of another difficulty. The same difficulty continues it.
 func choose_difficulty(d: String) -> void:
 	if not progress.can_play_pve() or not DIFFICULTIES.has(d):
 		return
 	ui_sound.emit("ui_click")
-	# 契约流程：没有人接 battle_ready 时把 begin_pve / 预览交给 app_main
+	# Nobody handles battle_ready, so the caller does begin_pve and the preview.
 	if get_signal_connection_list("battle_ready").is_empty():
 		start_pve.emit(d)
 		return
@@ -571,7 +561,7 @@ func choose_difficulty(d: String) -> void:
 	open_pve(d)
 
 
-# begin_pve（先写盘再返回）→ 对手预览；失败时说明原因，不开战
+# begin_pve writes the run before it returns.
 func open_pve(d: String) -> void:
 	var res: Dictionary = progress.begin_pve(d)
 	if not bool(res.get("ok", false)):
@@ -587,7 +577,7 @@ func show_preview(begin_result: Dictionary) -> void:
 	s.setup(progress, icons, begin_result)
 	s.fight_requested.connect(_on_fight_requested)
 	s.team_requested.connect(func() -> void: show_team(begin_result))
-	# 返回不放弃：active_run 保留，主页对应难度显示"继续上一场"
+	# Going back keeps the run; the home page then offers to continue it.
 	s.back_requested.connect(_close_page)
 	s.ui_sound.connect(func(id: String) -> void: ui_sound.emit(id))
 	_open_page(s)
@@ -614,7 +604,7 @@ func abandon_run() -> void:
 		_open_dialog().show_message(Loc.t("progress.save.failed"), error_text(str(res.get("error", "write_failed"))))
 
 
-# ---------------------------------------------------------------- 子页面
+# --- Sub-pages ---
 
 func _open_page(next: Control) -> void:
 	_close_page()
@@ -649,7 +639,7 @@ func show_eggs() -> void:
 		show_pokedex()
 		if page != null and page.has_method("open_detail"):
 			page.call("open_detail", form_id, false))
-	# 没有蛋时"去 AI 挑战"：回到主页的难度选择
+	# Without eggs, "go to a challenge" returns to the difficulty choice.
 	s.challenge_requested.connect(_close_page)
 	_open_page(s)
 
@@ -687,14 +677,14 @@ func _on_team_confirmed(team: Array, picker: Control, return_to_preview: Diction
 		return
 	var code: String = str(res.get("error", "write_failed"))
 	if progress.is_team_error(code):
-		# 队伍本身不合法（不是存储问题）：说明原因，不提示存档失败
+		# The team itself is not legal, so do not blame the save.
 		picker.call("set_status", Loc.t("progress.team.error." + code))
 		return
-	# 写入失败：留在编队页并如实提示（内存中的队伍未改变）
+	# The write failed: stay on the page and say so. The team in memory is unchanged.
 	picker.call("set_status", Loc.t("progress.save.failed") + NEWLINE + error_text(code))
 
 
-# ---------------------------------------------------------------- 存档导出 / 导入
+# --- Export and import ---
 
 func _open_dialog() -> Control:
 	if dialog != null and is_instance_valid(dialog):

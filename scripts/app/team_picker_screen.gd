@@ -1,13 +1,8 @@
 extends Control
 
-# 三人编队：列出第一世代各进化线的阶段 1 形态；只有已解锁进化线可选，未解锁的显示锁定与解锁方式。
-# - setup(icons_or_sprites, team, progress = null)：progress 为 progress_service.gd 时按存档解锁状态限制；
-#   为 null 时是旧版选队预览（全部可选，兼容尚未接入单人中心的 app_main）。
-# - 轻点位置再点宝可梦，或拖队伍位置 / 列表卡右侧箭头换位；长按队伍或列表头像查看详情。
-# 头像按需加载（form_icons.gd），只取每个形态第一帧。
-# 列表手势：scripts/ui_kit/touch_list.gd（滑动滚动，短点选择，长按看详情；点未解锁条目播放拒绝音效）。
-# v7：每个条目右侧与队伍位置右上角显示五定位徽章（外形 + 颜色，见 role_badge.gd）；未遇见过的进化线不显示定位。
-# 队伍下方只显示队伍构成提示（缺防御 / 缺辅助）；详情复用图鉴详情，同样不显示设计说明与资料出处。
+# Chooses a team of three first-stage creatures. With a progress service only unlocked families can be picked; without one
+# everything can. Tap a slot and then a creature, or swap by dragging; a long press opens the details.
+# Families never met appear as silhouettes without a role. The line below the team only says which roles are missing.
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -23,7 +18,7 @@ signal team_confirmed(team: Array)
 signal back_requested()
 signal ui_sound(ui_id: String)
 
-var entries: Array = []                  # 阶段 1 形态字典
+var entries: Array = []                  # first-stage forms
 var adventure_only := false
 var selected: Array[String] = ["pikachu", "squirtle", "bulbasaur"]
 var slot_index := 0
@@ -41,9 +36,9 @@ var save_button: Button
 var back_button: Button
 var scroll: ScrollContainer
 var touch = null
-var entry_badges: Dictionary = {}        # family id -> 定位徽章控件
+var entry_badges: Dictionary = {}        # family id -> role badge
 var entry_grips: Dictionary = {}
-var slot_badges: Array = []              # 队伍位置上的定位徽章
+var slot_badges: Array = []              # role badges on the team slots
 var detail: Control = null
 var detail_form := ""
 var detail_scroll: ScrollContainer = null
@@ -76,7 +71,7 @@ const SLOT_LONG_PRESS_MS := 480
 const SLOT_DRAG_SLOP := 16.0
 
 
-# p_icons：form_icons.gd（推荐）；传入其他对象（如旧调用方的 SpriteLibrary）时自建 form_icons
+# p_icons is a form_icons.gd; anything else (older callers pass a SpriteLibrary) is replaced by a new one.
 func setup(p_icons, team: Array, p_progress = null, p_adventure_only: bool = false) -> void:
 	icons = p_icons if p_icons != null and p_icons.has_method("request") else FormIcons.new()
 	progress = p_progress
@@ -177,11 +172,11 @@ func _ready() -> void:
 		button.clip_text = true
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		# 未解锁：头像显示为剪影（不剧透未遇见的形态，也更明确是锁定状态）
+		# Silhouette, which marks the lock and does not give the creature away.
 		button.add_theme_color_override("icon_disabled_color", Color(0.05, 0.07, 0.1, 0.9))
 		button.pressed.connect(_select_species.bind(id))
 		icons.request(button, str(f.get("sprite_dir", "")))
-		# 右侧留出徽章位置，名字不与徽章重叠
+		# Keep the name clear of the badge.
 		for st in ["normal", "hover", "pressed", "disabled"]:
 			var surface: StyleBox = button.get_theme_stylebox(st)
 			var flat: StyleBoxFlat = surface.get("base").duplicate() as StyleBoxFlat
@@ -336,7 +331,7 @@ func _apply_filters() -> void:
 	filter_count.text = Loc.t("progress.team.filter_count", {"shown": shown, "total": entries.size()})
 
 
-# 定位徽章：条目为右侧居中，队伍位置为右上角；不拦截点击
+# In the middle of the right edge for list entries, top right for team slots.
 func _attach_badge(button: Button, role: String, corner: bool) -> Control:
 	var badge := RoleBadgeControl.new(role, BADGE_R * (0.85 if corner else 1.0))
 	badge.name = "RoleBadge"
@@ -357,12 +352,12 @@ func _attach_badge(button: Button, role: String, corner: bool) -> Control:
 	return badge
 
 
-# 按钮整体着色（已选金色 / 未选位置变暗）会传给子节点：徽章反向抵消颜色，保持定位配色可辨（透明度照常跟随）
+# Buttons tint their children. Cancel the tint so the role colours stay recognisable, but follow the opacity.
 func _keep_badge_colors(badge: Control, parent_mod: Color) -> void:
 	badge.modulate = Color(1.0 / maxf(0.05, parent_mod.r), 1.0 / maxf(0.05, parent_mod.g), 1.0 / maxf(0.05, parent_mod.b), 1.0)
 
 
-# 是否可以显示进化线的定位（未遇见过的进化线不剧透）
+# Families never met do not reveal their role.
 func _role_visible(family_id: String) -> bool:
 	if progress == null or is_selectable(family_id):
 		return true
@@ -633,7 +628,6 @@ func _pulse_slot(index: int) -> void:
 	tween.tween_property(slot, "self_modulate", Color.WHITE, 0.24)
 
 
-# 返回 / Esc
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
 		get_viewport().set_input_as_handled()
@@ -681,7 +675,7 @@ func _open_detail(family_id: String, with_sound: bool = true) -> void:
 	var body := UiStyle.make_vbox(10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_scroll.add_child(body)
-	# 复用图鉴的完整属性、配招与进化数据生成逻辑；不把整页图鉴加入场景树。
+	# Use the Pokédex only to build the detail text; the page never enters the tree.
 	var renderer := PokedexScreen.new()
 	renderer.setup(progress, icons)
 	renderer.fill_detail_body(body, detail_form)
@@ -716,7 +710,7 @@ func _choose_slot(index: int) -> void:
 	refresh_texts()
 
 
-# 未解锁的进化线不能入队（按钮已禁用；这里再挡一次，防止测试 / 键盘绕过）
+# The button is disabled already; this also covers the keyboard.
 func _select_species(id: String) -> void:
 	if not is_selectable(id):
 		ui_sound.emit("card_reject")
@@ -733,7 +727,7 @@ func _select_species(id: String) -> void:
 		_pulse_slot.call_deferred(old_index)
 
 
-# 底部状态行：默认红色（保存失败等）；合作准备倒计时等提示可传其他颜色
+# Red by default for errors; pass another colour for neutral notes such as the planning timer.
 func set_status(text: String, color: Color = UiStyle.RED) -> void:
 	if status_label != null:
 		status_label.text = text
@@ -749,7 +743,7 @@ func refresh_texts() -> void:
 		return
 	title_label.text = Loc.t(title_key)
 	hint_label.text = Loc.t("progress.team.hint" if progress != null else "progress.team.hint_preview")
-	# 只给队伍构成提示；不再显示所选宝可梦的定位职责说明
+	# Mentions only what the team lacks.
 	var roles: Array[String] = []
 	for family_id in selected:
 		roles.append(str(content.family_role(family_id)))
@@ -780,7 +774,7 @@ func refresh_texts() -> void:
 			button.modulate = UiStyle.PLAYER_ACCENT if selected.has(id) else Color.WHITE
 		else:
 			button.disabled = true
-			# 未遇见过的进化线不剧透名字（头像在禁用状态下显示为剪影）；未解锁的进化线一律通过孵蛋获得
+			# Families never met keep their name secret. Every locked family comes from an egg.
 			var shown: String = progress.family_display_name(id) if progress != null else _name(id)
 			button.text = Loc.t("pokedex.team.entry_locked", {"dex": dex, "name": shown})
 			button.modulate = Color(1, 1, 1, 0.75)

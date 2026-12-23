@@ -1,54 +1,23 @@
 extends Node2D
 
-# 战场画面（v3）：把 480×576 世界等比缩放居中进 HUD 给出的战场矩形（四周深色留边），
-# 每帧读 sim 状态绘制地形、单位（主战 + 伙伴）、木桶、非追踪投射物、绝招预警、护盾、状态，并消费事件触发一次性反馈。
-# v3 增量：删除固定障碍物；木桶（落点预警阴影与倒计时 → 空投落地 → HP 条 → 受击闪烁 → 破坏碎片 + 奖励飘字图标）；
-# 伙伴（虚线描边 + 徽章 + 助战剩余时间环、入场 / 退场特效、伙伴技能演出 volley / dash / guard / heal）；
-# 进化（阶段星标、进化爆发与短暂光环、缺进化形态图时保持原图）；状态图标与持续表现、治疗绿色飘字、场地技能的地形变化；
-# 职业徽章；满级主战在手动优先窗口内头顶"即将自动释放"倒计时（自动释放走同一套预警演出）。
-# 所有玩家可见文字经 Loc（scripts/ui/battle_text.gd），字体一律 Loc.font()；切换语言时重绘（飘字按 key 渲染）。
-# v5 增量（docs/v5_contract.md 第 2 节）：
-#   招式特效 —— data/vfx_profiles.json（vfx_library.gd 解析）按招式组合基元：attack_started / skill_used / signature_telegraph /
-#     partner_skill_used 播 cast，投射物按 travel 的外观与拖尾绘制（无投射物的招式在施放者与目标之间画 beam），damage / skill_used /
-#     signature_resolved 播 impact；施加状态时记录 profile.aura，持续特效每帧按单位当前状态绘制（快照恢复 = 状态在即可，记录缺失时按
-#     status_auras / 状态类别）。低特效模式（set_effect_density ≤ LOW_DENSITY）只用 profile.low 的关键轮廓，绝招预警、命中数字照常。
-#   暴击 —— damage.critical：更大的金色数字 + "暴击！" + 白闪星形冲击；守住屏障挡下的伤害显示涟漪与"守住！"。
-#   状态 —— 每个单位头顶一行状态图标（含层数 ×n 与剩余整秒，主战与伙伴各自一行），在 Overlay 按屏幕像素排版；
-#     控制（麻痹 / 睡眠 / 眩晕）= 精灵着色 + 动作变化 + 脚下虚线圈 + 电网 / Zzz / 绕头星，保护 = 蜂窝六角屏障。
-#   体型 —— unit_view 按 visual_scale 以脚底为锚点缩放，HP 条、头顶标签、状态行与特效锚点随体型抬高。
-# v7 增量（docs/v7_unite_contract.md 第 5 节，实现见 identity_fx.gd）：identity_proc 按进化线 / 全局 vfx profile 播放，
-#   缺 profile 时按效果类型回退；快照 zones 画成地面区域（危险区优先、低特效只省略装饰）；knockback 拖尾 + 压扁、
-#   blink 起点残影 + 落点环；血条左侧为五定位徽章，血条下方为个性计数层数标记（最多 5 个）。
-#   派生招式 id（<id>@<form>）的特效 / 配置回退按基础招式（vfx_library.base_move_id）。
-# 打击感（只改画面，不碰 sim / 网络）：重击、暴击、绝招命中时攻守双方顿帧 50–80 ms（unit_view.hit_stop，按单位封顶），
-#   同一帧生成的命中特效在成形后定格同样时长（effect_layer.spawn_hold）；普攻保留短促的属性轮廓与命中方向，
-#   连发和散射共用起手光效，极短间隔内的重复命中共用装饰。冲刺类招式起手与命中时在脚下扬尘。
-# 场景时刻：场地切换（施放点法阵 + 地形层波前光环，见 terrain_renderer）；木桶落地扬尘 / 受击木屑 / 碎裂冲击波；
-#   伙伴入场（伙伴色精灵球 + 召唤法阵）与回收（同主战回收，伙伴色光束与球）；battle_ended 收尾：击倒时终结慢动作
-#   （画面时间倍率 0.35 → 1，约 0.55 秒）+ K.O. 字样，胜利再加金闪、胜者跳跃、彩纸，失败只压暗战场（HUD 随后弹出结算面板）。
+# Battlefield view: reads the battle state every frame to draw terrain, units, barrels, projectiles and warnings,
+# and turns battle events into one-shot feedback. It never changes the simulation.
 #
-# 坐标：
-#   世界坐标 —— sim 中的坐标（原点左上，player 在下方）。
-#   显示坐标 —— World 节点内部使用的坐标。viewer_side == "opponent" 时 = arena_size - 世界坐标
-#                （绕战场中心旋转 180°），使本方永远在屏幕下方；否则与世界坐标相同。
-#   屏幕坐标 —— 本节点局部坐标（与 HUD 局部坐标一致）。screen = view_origin + 显示坐标 × view_scale。
-#   精灵、HP 条、文字不随视角旋转（只旋转位置与朝向），所以翻转在数据层做，而不是旋转 World 节点。
+# Coordinates
+#   World    simulation space: origin at the top left, the player side at the bottom.
+#   Display  space inside the World node. Equal to world space, or arena_size - world when the viewer's team is B,
+#            so the viewer's team is always at the bottom. Only positions and facings are flipped, never the node,
+#            because sprites, HP bars and text must stay upright.
+#   Screen   local space of this node, shared with the HUD: view_origin + display * view_scale (before camera and shake).
 #
-# 节点结构（全部在 setup 前自动创建）：
-#   ArenaView (本节点，屏幕坐标；_draw 画留边)
-#   ├─ World (Node2D，position/scale = 显示→屏幕变换，叠加屏幕震动偏移)
-#   │   ├─ Terrain (terrain_renderer.gd，nearest)
-#   │   ├─ Units (绝招预警、木桶预警、瞄准预览、前摇范围、阴影、木桶、精灵、护盾、状态、投射物、HP 条 / 徽章，nearest)
-#   │   ├─ Effects (effect_layer.gd，linear)
-#   │   └─ PixelEffects (effect_layer.gd，nearest：绝招结算、护盾序列帧)
-#   ├─ Overlay (屏幕坐标：伤害飘字、施放者头顶招式名、自动绝招倒计时、木桶倒计时、瞄准标签)
-#   └─ Flash (屏幕坐标：绝招结算的短促全屏闪光，只覆盖战场矩形)
-#
-# 公开接口（见 docs/battle_contract.md「画面、HUD、应用层接口」）：setup(sim, sprites)、set_field_rect(rect)、
-# set_viewer_side(side)、world_to_screen(p)、screen_to_world(p)、handle_event(ev)、set_aim_preview(preview)、
-# set_remote_mode(on)。sim 按鸭子类型访问契约中的公开字段（v3：partner、barrels、单位 v3 字段）。
-# 画面音效提示：sfx_cue(ev) 用于进化提示和精灵球收放时序。
-#   ev 带 unit_id / side；源事件有 time 时 time = 源事件时间 + 画面延迟，战斗屏按同一套过时规则决定是否发声，映射见 data/sfx_config.json。
+# Node order, back to front (created before setup)
+#   World          display-to-screen transform, camera and shake
+#     Terrain, GroundFx, GroundAssets
+#     Units        warnings, aim preview, shadows, barrels, sprites, shields, statuses, projectiles, HP bars
+#     Effects      vector effects
+#     PixelEffects nearest-filtered sprite effects
+#   Overlay        screen-space text: damage numbers, move names, countdowns, aim labels
+#   Flash          brief flash limited to the arena rectangle
 
 const AttackPatterns := preload("res://scripts/battle/attack_patterns.gd")
 const SpriteLibrary := preload("res://scripts/view/sprite_library.gd")
@@ -65,14 +34,14 @@ const IdentityFx := preload("res://scripts/view/identity_fx.gd")
 const GymView := preload("res://scripts/view/gym_view.gd")
 const UltimatePatterns := preload("res://scripts/battle/ultimate_patterns.gd")
 const UnitSilhouette := preload("res://scripts/view/unit_silhouette.gdshader")
-const SILHOUETTE_TINT := 12.0  # 单位层材质用该红色通道值标记实色剪影。
+const SILHOUETTE_TINT := 12.0  # Red channel value that makes the unit shader draw a solid silhouette.
 
 signal sfx_cue(ev: Dictionary)
 
 const MARGIN_COLOR := Color("0d151c")
-const ALLY_COLOR := TeamView.SELF          # 观察者本人
-const MATE_COLOR := TeamView.MATE          # 2v2 队友
-const ENEMY_COLOR := TeamView.ENEMY        # 敌队
+const ALLY_COLOR := TeamView.SELF          # the viewer
+const MATE_COLOR := TeamView.MATE          # 2v2 teammate
+const ENEMY_COLOR := TeamView.ENEMY        # enemy team
 const ALLY_TELEGRAPH := Color("4fc3f7")
 const ALLY_TELEGRAPH_EDGE := Color("e8fbff")
 const ENEMY_TELEGRAPH := Color("ff1e3c")
@@ -80,8 +49,8 @@ const ENEMY_TELEGRAPH_EDGE := Color("ffd23f")
 const INVALID_COLOR := Color("ff3b30")
 const AIM_COLOR := Color("ffe14d")
 const SHIELD_COLOR := Color("8fe3ff")
-const PARTNER_ALLY := TeamView.PARTNER_TEAM     # 本队伙伴描边 / 徽章
-const PARTNER_ENEMY := TeamView.PARTNER_ENEMY   # 敌队伙伴
+const PARTNER_ALLY := TeamView.PARTNER_TEAM     # outline and badge of allied partners
+const PARTNER_ENEMY := TeamView.PARTNER_ENEMY   # enemy partners
 const HEAL_COLOR := Color("7dff9a")
 const ALLY_DAMAGE_COLOR := Color("79e6ff")
 const ENEMY_DAMAGE_COLOR := Color("ff756b")
@@ -89,13 +58,13 @@ const NEUTRAL_DAMAGE_COLOR := Color("d7dfe5")
 const GOLD := Color("f4cb61")
 const WOOD := Color("a8743f")
 const BARREL_WARN := Color("ffd23f")
-const BARREL_DROP_TIME := 0.28      # 落地动画时长
+const BARREL_DROP_TIME := 0.28      # landing animation length
 const BARREL_FLASH_TIME := 0.14
-# 木桶像素图条（tools/vfx/gen_barrel_sprite.py 生成）：4 格横排 = 完好 / 裂纹 / 重裂 / 白剪影（受击闪白）
+# Horizontal strip made by tools/vfx/gen_barrel_sprite.py: intact, cracked, badly cracked, white hit silhouette.
 const BARREL_SPRITE := preload("res://assets/props/barrel.png")
-const BARREL_SPRITE_SIZE := Vector2(19, 25)   # 单帧像素（含描边）
-const BARREL_SPRITE_CELL := 21.0              # 格宽：图四周各留 1 像素透明边，防最近邻采样串格
-const BARREL_SPRITE_WAIST := 17.0             # 桶腰（最宽行）像素宽
+const BARREL_SPRITE_SIZE := Vector2(19, 25)   # one frame in pixels, outline included
+const BARREL_SPRITE_CELL := 21.0              # includes a 1 px transparent border so nearest sampling never bleeds between cells
+const BARREL_SPRITE_WAIST := 17.0             # widest row of the barrel, in pixels
 const BARREL_FRAME_FLASH := 3
 const TYPE_COLORS := {
 	"normal": Color("efe6d2"),
@@ -131,7 +100,7 @@ const TERRAIN_COLORS := {
 	"mist": Color("d3a6ff"),
 	"time_room": Color("88d6ba"),
 }
-# 场地切换时施放点脚下的法阵（layered 彩色图集）
+# Circle drawn under the caster when the terrain changes (layered atlas).
 const TERRAIN_CIRCLES := {
 	"grass": "circle_toxic", "water": "circle_ice", "electric": "circle_holy",
 	"ice": "circle_ice", "lava": "circle_fire", "sand": "circle_holy",
@@ -203,10 +172,10 @@ const ULTIMATE_PULSE_ACCENTS := {
 }
 const BASIC_FX_INTERVAL := 0.075
 const BASIC_HIT_FX_LIFE := 0.22
-const HEAVY_HIT_HP_RATIO := 0.18  # 单次扣除至少 18% 最大 HP，或暴击，才播放受击动作
-const BODY_HEIGHT := 22.0           # 身体中心相对脚底的高度，用于特效/飘字定位
+const HEAVY_HIT_HP_RATIO := 0.18  # share of max HP one hit must take (or be critical) to play the hurt animation
+const BODY_HEIGHT := 22.0           # body centre above the feet; anchors effects and numbers
 const TEXT_LIFE := 0.95
-const TEXT_RISE := 46.0             # 飘字上升距离（基准像素）
+const TEXT_RISE := 46.0             # rise distance in base pixels
 const MAX_TEXTS := 24
 const PERIODIC_FEEDBACK_INTERVAL := 0.7
 const GHOST_LIFE := 0.4
@@ -217,64 +186,64 @@ const SPEED_TRAIL_SAMPLE := 0.055
 const SPEED_TRAIL_MAX := 18
 const PROJECTILE_PATH_POINTS := 6
 const PROJECTILE_PATH_MAX_STEP := 48.0
-const RECALL_LIFE := 0.42           # 换下回收：红色剪影被拉回精灵球
+const RECALL_LIFE := 0.42           # recalled unit: red silhouette pulled back into the ball
 const RECALL_RED := Color("ff4136")
-const RECALL_REACH := 74.0          # 精灵球抛出 / 回收点在本方出生点后方的距离（基准像素）
+const RECALL_REACH := 74.0          # distance behind the spawn point where the ball is thrown from and recalled to, in base pixels
 const FAINT_DUST := Color("b9ad98")
-const MIN_TEXT_PX := 10             # 屏幕文字下限（物理像素）
-const EXTRAPOLATE_MAX := 0.35       # 远程模式投射物外推上限（秒），防止快照长时间不到时飞出太远
+const MIN_TEXT_PX := 10             # smallest on-screen text, in physical pixels
+const EXTRAPOLATE_MAX := 0.35       # limit on remote projectile extrapolation, so a late snapshot does not send shots flying off
 const SHAKE_LIFE := 0.35
-const SHAKE_AMP := 9.0              # 基准像素（随 view_scale / 1.5 缩放）
+const SHAKE_AMP := 9.0              # base pixels, scaled by view_scale / 1.5
 const CAMERA_PUSH_ZOOM := 1.105
 const CAMERA_SIGNATURE_CHARGE_ZOOM := 1.14
 const CAMERA_SIGNATURE_IMPACT_ZOOM := 1.18
 const CAMERA_RETURN_SPEED := 7.5
 const FLASH_LIFE := 0.16
 const FLASH_ALPHA := 0.5
-# 状态图集（AssetVfx status 行）在身体周围的位置：[相对身体中心的偏移（× 体型）, 边长（× 体型）, 不透明度]。
-# 64 格里图案只占中间约一半，边长 30~40 时图案约 14~18 像素，避开精灵正面和 HP 条（脚底上方 64）。
+# Persistent status sprites around the body: [offset from body centre, edge length, opacity], both scaled by body size.
+# The art fills about half of each 64 px cell, so these sizes stay clear of the face and the HP bar 64 px above the feet.
 const STATUS_SPRITE_SLOTS := {
-	"status_stun": [Vector2(0, -27), 40.0, 0.9],      # 头顶绕星
-	"status_sleep": [Vector2(20, -26), 34.0, 0.85],   # 右上 Z
-	"status_burn": [Vector2(15, 6), 32.0, 0.85],      # 右侧腰间火苗
-	"status_poison": [Vector2(17, -8), 32.0, 0.8],    # 右侧毒泡
+	"status_stun": [Vector2(0, -27), 40.0, 0.9],      # stars over the head
+	"status_sleep": [Vector2(20, -26), 34.0, 0.85],   # top right
+	"status_burn": [Vector2(15, 6), 32.0, 0.85],      # flame at the right hip
+	"status_poison": [Vector2(17, -8), 32.0, 0.8],    # bubbles on the right
 }
-const STATUS_SPRITE_ONESHOT := 60.0     # 施加瞬间一次性大图边长（× 体型），约为常驻图的两倍；略透明，不整块挡住精灵
+const STATUS_SPRITE_ONESHOT := 60.0     # edge length of the one-shot sprite shown when a status lands
 const BIG_TEXT_LIFE := 1.0
-const CROWDED_DENSITY := 0.4        # 2v2 / 同屏 5 个以上单位：改走低特效轮廓并限制同时绘制数
-const LABEL_GAP := 4.0              # 标签避让的最小间距（屏幕像素）
-const LOW_DENSITY := 0.45           # 特效密度不高于该值 = 低特效模式（只保留 profile.low 关键轮廓）
+const CROWDED_DENSITY := 0.4        # 2v2 or five or more units on screen: low-effect outlines and fewer simultaneous effects
+const LABEL_GAP := 4.0              # minimum gap between labels, in screen pixels
+const LOW_DENSITY := 0.45           # at or below this density only the key outlines in profile.low are drawn
 const CRIT_COLOR := Color("ffb22e")
 const PROTECT_COLOR := Color("a8ffe0")
-const STATUS_ROW_MAX := 4           # 头顶状态行最多图标数（其余显示 +n）
+const STATUS_ROW_MAX := 4           # icons per status row; the rest become +n
 const MUTED_TEXT := Color("c4ced5")
-const HIT_STOP_MIN := 0.05          # 顿帧下限（秒）；上限见 UnitView.HIT_STOP_MAX
-const DUST_COLOR := Color("f3ead8")  # 冲刺扬尘（矢量尘团；atlas 的 tornado_dust 压扁后在土色地面上几乎看不见）
-const DUST_INTERVAL := 0.35         # 同一格扬尘的最短间隔（与地面残留共用节流表）
-# 绝招分层演出：pattern → 家族（未列出的 orb / delayed / rage / ring / orbit / clones / status / dash / ricochet 归 blast）
+const HIT_STOP_MIN := 0.05          # seconds; the upper limit is UnitView.HIT_STOP_MAX
+const DUST_COLOR := Color("f3ead8")  # vector dust puffs; the atlas dust is almost invisible on brown ground once flattened
+const DUST_INTERVAL := 0.35         # minimum time between dust puffs in the same cell; shares a throttle table with ground marks
+# Ultimate pattern -> effect family. Patterns not listed here use "blast".
 const ULT_FAMILY := {
 	"slam": "slam", "quake": "slam", "spikes": "slam",
 	"laser": "beam", "channel": "beam",
 	"storm": "storm", "aura": "storm",
 	"healing": "heal", "counter": "guard",
 }
-# 家族 → [结算震屏, 每段震屏]（× SHAKE_AMP）；治疗 / 守护只闪金 / 蓝光，不震
+# Family -> [shake on resolve, shake per pulse], times SHAKE_AMP. Healing and guarding flash without shaking.
 const ULT_SHAKE := {"slam": [1.3, 0.7], "blast": [1.0, 0.45], "beam": [0.8, 0.3], "storm": [0.6, 0.25], "heal": [0.0, 0.0], "guard": [0.0, 0.0]}
-const ULT_SHAKE_MAX := 1.3          # 绝招震屏强度上限（× SHAKE_AMP），多段只取较大值不累加
-const ULT_SHAKE_REST := 0.12        # 多段震屏：上一次震完后至少静止这么久才再震（不会连成一片）
-const ULT_FLASH_REST := 0.3         # 多段闪白同理
-const ULT_HIT_STOP := 0.07          # 绝招命中顿帧（受 UnitView 单次 / 整串上限约束）
+const ULT_SHAKE_MAX := 1.3          # pulses take the larger strength instead of adding up
+const ULT_SHAKE_REST := 0.12        # quiet time after a shake ends, so pulses do not blur together
+const ULT_FLASH_REST := 0.3         # same rule for white flashes
+const ULT_HIT_STOP := 0.07          # still subject to the per-hit and per-chain limits in UnitView
 const ULT_WHITE_FLASH := Color("fffaf0")
 const ULT_HEAL_FLASH := Color("ffe9a3")
 const ULT_GUARD_FLASH := Color("c4ecff")
-const SLOWMO_LIFE := 0.55           # 终结一击慢动作时长（真实秒）
-const SLOWMO_SCALE := 0.35          # 慢动作起始的画面时间倍率，随后缓回 1
+const SLOWMO_LIFE := 0.55           # real seconds of slow motion after the final blow
+const SLOWMO_SCALE := 0.35          # starting time scale, easing back to 1
 const VICTORY_GOLD := Color("ffd76a")
-const END_DIM := Color(0.04, 0.06, 0.09, 0.38)   # 失败收尾：战场压暗到该色（约 0.8 秒渐入）
+const END_DIM := Color(0.04, 0.06, 0.09, 0.38)   # the arena fades to this colour after a defeat
 
 var sim = null
 var quiet_combat_text := false
-var sprites = null                  # SpriteLibrary 实例
+var sprites = null                  # SpriteLibrary
 var field_rect := Rect2(0, 166, 720, 868)
 var arena_size := Vector2(480, 576)
 var tile_size := 32.0
@@ -293,11 +262,11 @@ var _sprite_prewarm_queue: Array = []
 var _auto_window := 4.0            # cards.signature.manual_priority_window
 var _partner_duration := 8.0
 var _barrel_radius := 16.0
-# 木桶本地副本：id -> {pos(世界), state, time_left, sim_tl, warn, hp, max_hp, shown_hp, flash, land_t, wobble, seen}
+# id -> {pos (world), state, time_left, sim_tl, warn, hp, max_hp, shown_hp, flash, land_t, wobble, seen}
 var _barrels: Dictionary = {}
-var _partner_fx_at: Dictionary = {}   # unit_id -> _time（伙伴入场特效去重：partner_summoned 与 unit_spawned 都可能到达）
-var _end_beat: Dictionary = {}        # battle_ended 收尾演出：{outcome: victory / defeat / draw, t: 真实秒, winners: [unit_id], ko: 击倒结束}
-var _slowmo_t := 0.0                  # 终结慢动作剩余（真实秒）
+var _partner_fx_at: Dictionary = {}   # unit_id -> _time; partner_summoned and unit_spawned may both arrive for one entrance
+var _end_beat: Dictionary = {}        # battle_ended sequence: {outcome: victory / defeat / draw, t: real seconds, winners: [unit_id], ko}
+var _slowmo_t := 0.0                  # real seconds of slow motion left
 var _time := 0.0
 var _sprite_trim_at := 0.0
 var _world: Node2D
@@ -312,26 +281,26 @@ var _basic_fx_times: Dictionary = {}
 var _overlay: Node2D
 var _flash_node: Node2D
 var _views: Dictionary = {}         # unit_id -> UnitView
-var _order: Array = []              # 复用的绘制顺序数组
+var _order: Array = []              # draw order, reused between frames
 var _ghosts: Array[Dictionary] = []
 var _speed_trails: Array[Dictionary] = []
 var _wind_wall_dents: Dictionary = {}
 var _last_speed_trail: Dictionary = {}
 var _texts: Array[Dictionary] = []
-var _cue_pending: Array[Dictionary] = []   # 延迟发出的音效提示：{at（画面 _time）, ev}，按加入顺序
+var _cue_pending: Array[Dictionary] = []   # delayed sound cues in insertion order: {at (_time), ev}
 var _last_periodic_feedback: Dictionary = {} # legacy tick feedback gate
 var _periodic_totals: Dictionary = {} # unit/type/source relation -> one bounded display window
 var _cone := PackedVector2Array()
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-# 绝招预警本地副本：id -> {data(世界坐标字典), time_left, sim_tl, seen, gone, gone_t}。
-# sim 中消失（seen 后缺席）的条目标记 gone 并保留 1 秒不绘制：远程模式下快照可能先于 signature_resolved 事件到达。
+# id -> {data (world), time_left, sim_tl, seen, gone, gone_t}. An entry that leaves the simulation stays hidden for
+# one second, because a remote snapshot can arrive before its signature_resolved event.
 var _tele: Dictionary = {}
-# 远程投射物外推：id -> {pos(上次快照世界坐标), age}
+# Remote projectile extrapolation: id -> {pos (world, last snapshot), age}
 var _proj_track: Dictionary = {}
 var _projectile_paths: Dictionary = {}
 var _sky_wakes: Dictionary = {}
 var _aim: Dictionary = {}
-var _aim_shape: Dictionary = {}     # 最近一次计算的绝招瞄准区域（世界坐标），供测试核对
+var _aim_shape: Dictionary = {}     # last computed ultimate area, in world space
 var _shake_t := 0.0
 var _shake_amp := 0.0
 var _camera_zoom := 1.0
@@ -350,25 +319,24 @@ var _interaction_camera_level := 0
 var _beam_locks: Array[Dictionary] = []
 var _flash_t := 0.0
 var _flash_color := Color.WHITE
-var _ult_shake_until := -10.0       # 绝招震屏 / 闪白最近一次结束的时刻（多段间隔闸门）
+var _ult_shake_until := -10.0       # when the last ultimate shake or flash ends; spaces out repeated pulses
 var _ult_flash_until := -10.0
-var _ult_log: Array = []            # 最近的绝招分层演出（测试用）：[{phase, pattern, family, sprites}]
+var _ult_log: Array = []            # recent layered ultimate effects: [{phase, pattern, family, sprites}]
 var _min_text_px := 9999
-var _phys := 1.0                    # Overlay 本地像素 → 物理像素
-var _rel_cache: Dictionary = {}     # side -> self / mate / enemy（观察者关系，setup / 换视角时清空）
-var _density_override := -1.0       # <0 自动（2v2 / 拥挤时降级），否则固定密度
-var _labels: Array = []             # 最近一帧实际绘制的头顶 / 脚下标签：[{rect, text, prio, kind}]
-# v5
+var _phys := 1.0                    # overlay-local pixels to physical pixels
+var _rel_cache: Dictionary = {}     # side -> self / mate / enemy; cleared by setup and by viewer changes
+var _density_override := -1.0       # below 0 = automatic, otherwise a fixed density
+var _labels: Array = []             # labels drawn in the last frame: [{rect, text, prio, kind}]
 var _vfx = null                     # VfxLibrary
 var _status_defs: Dictionary = {}   # config.statuses
 var _profile_cache: Dictionary = {} # move_id -> profile id
-var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}（施加时由 profile 记录；快照恢复时缺失则按状态推断）
-var _status_drawn: Dictionary = {}  # _draw_status_fx 每个单位复用的去重表（逐帧逐单位调用，不新建字典）
-var _status_rows: Array = []        # 最近一帧绘制的状态行（测试用）：[{unit_id, items: [{id, category, stacks, seconds, rect}]}]
-var _vfx_log: Array = []            # 最近触发的 profile 阶段（测试用）：[{profile, phase, count}]
-var _gym = null                     # 道馆馆主战的场地画面（gym_view.gd）
-var _identity = null                # v7 个性表现（identity_fx.gd）：identity_proc / 区域 / 击退 / 瞬移
-var _counter_pips: Array = []       # 最近一帧画出的个性计数标记：[{unit_id, pips: [{id, n, shown}]}]
+var _aura_rec: Dictionary = {}      # unit_id -> {status_id: aura id}, recorded when a status is applied
+var _status_drawn: Dictionary = {}  # reused by _draw_status_fx to avoid allocating a dictionary per unit per frame
+var _status_rows: Array = []        # rows drawn in the last frame: [{unit_id, items: [{id, category, stacks, seconds, rect}]}]
+var _vfx_log: Array = []            # recent effect phases: [{profile, phase, count}]
+var _gym = null                     # arena art for gym leader battles
+var _identity = null                # trait effects: triggers, zones, knockback, blink
+var _counter_pips: Array = []       # trait counters drawn in the last frame: [{unit_id, pips: [{id, n, shown}]}]
 
 
 func _init() -> void:
@@ -380,7 +348,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-# 切换语言：飘字 / 标签都在绘制时按 key 解析，这里只需重绘
+# Text is resolved while drawing, so a language change only needs a redraw.
 func _enter_tree() -> void:
 	Loc.subscribe(_on_locale_changed)
 
@@ -415,7 +383,7 @@ func _ensure_nodes() -> void:
 	_units_layer = Node2D.new()
 	_units_layer.name = "Units"
 	_units_layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# 实色剪影（进化变形）：调制色 r >= 8 时只取贴图 alpha，其余绘制不变
+	# The unit shader keeps only the texture alpha where modulate red is at least 8; other drawing is unchanged.
 	var sil := ShaderMaterial.new()
 	sil.shader = UnitSilhouette
 	_units_layer.material = sil
@@ -439,7 +407,7 @@ func _ensure_nodes() -> void:
 	_cone.resize(14)
 
 
-# ---------------------------------------------------------------- 公开接口
+# --- Public API ---
 
 func setup(p_sim, p_sprites) -> void:
 	_ensure_nodes()
@@ -530,8 +498,8 @@ func set_field_rect(rect: Rect2) -> void:
 	_apply_layout()
 
 
-# 观察者所在队伍为 B（1v1 的 opponent、2v2 的 b1 / b2）：整体绕战场中心旋转 180° 显示（本队永远在下方）。
-# 可在 setup 之前调用（按席位名推断队伍），setup 时再按 sim.team_of 校正。
+# Team B viewers (opponent in 1v1, b1 and b2 in 2v2) see the arena rotated by 180 degrees.
+# May be called before setup: the team is guessed from the side name and corrected by setup.
 func set_viewer_side(side: String) -> void:
 	viewer_side = side if side != "" else "player"
 	_rel_cache.clear()
@@ -541,7 +509,7 @@ func set_viewer_side(side: String) -> void:
 	_flip = want
 	_setup_terrain()
 	_ground.clear()
-	# 已有画面状态全部换算到新显示坐标
+	# Convert what is already on screen to the new display space.
 	for uid in _views:
 		var v = _views[uid]
 		v.flip = _flip
@@ -565,7 +533,7 @@ func is_flipped() -> bool:
 	return _flip
 
 
-# 远程镜像模式：单位显示位置指数逼近快照位置，投射物按 velocity 外推到下一个快照
+# Remote mode: units ease towards snapshot positions and projectiles are extrapolated by velocity.
 func set_remote_mode(on: bool) -> void:
 	remote_mode = on
 	for uid in _views:
@@ -581,7 +549,7 @@ func screen_to_world(p: Vector2) -> Vector2:
 	return to_display(_camera_focus + (p - view_origin - arena_size * view_scale * 0.5 - _shake_offset()) / maxf(view_scale * _camera_zoom, 0.0001))
 
 
-# 世界 ↔ 显示（翻转是对合变换，两个方向相同）
+# The flip is its own inverse, so this also converts display to world.
 func to_display(p: Vector2) -> Vector2:
 	return arena_size - p if _flip else p
 
@@ -590,12 +558,12 @@ func dir_to_display(v: Vector2) -> Vector2:
 	return -v if _flip else v
 
 
-# 当前战场在屏幕上的实际矩形（不含留边）
+# Screen rectangle of the arena, without margins.
 func get_arena_screen_rect() -> Rect2:
 	return Rect2(view_origin, arena_size * view_scale)
 
 
-# 拖拽瞄准预览：{} 清除；{kind, point(世界), unit_id, valid}，可选 arg（地形 id）、move_id（绝招，缺省取单位的绝招）
+# {} clears the preview. Otherwise {kind, point (world), unit_id, valid}, with optional arg (terrain id) and move_id.
 func set_aim_preview(preview: Dictionary) -> void:
 	_aim = preview.duplicate()
 	_aim_shape = {}
@@ -610,13 +578,13 @@ func get_aim_preview() -> Dictionary:
 	return _aim
 
 
-# 绝招瞄准区域（世界坐标），与契约结算一致；没有预览或不是绝招时为 {}
+# Ultimate aim area in world space; {} when no ultimate is being aimed.
 func get_aim_shape() -> Dictionary:
 	return _aim_shape
 
 
-# 契约「绝招结算」的区域计算：circle 中心 = 目标点（距施放者超过 range 截到 range）；
-# line 起点 = 施放者位置，方向指向目标点，长度 = range。目标点与施放者重合时方向取 fallback_dir。
+# Same area the battle resolves. A circle is centred on the target point, pulled in to `range`.
+# A line starts at the caster and is `range` long. fallback_dir is used when the target is on the caster.
 static func signature_area(caster_pos: Vector2, point: Vector2, move: Dictionary, fallback_dir: Vector2 = Vector2.UP) -> Dictionary:
 	var shape: String = str(move.get("shape", "circle"))
 	var rng: float = float(move.get("range", 200.0))
@@ -640,7 +608,7 @@ func get_unit_view(unit_id: String):
 	return _views.get(unit_id)
 
 
-# 单位当前显示位置（世界坐标，含远程插值）
+# World position as drawn, including remote interpolation.
 func get_unit_display_position(unit_id: String) -> Vector2:
 	var v = _views.get(unit_id)
 	if v == null:
@@ -649,17 +617,16 @@ func get_unit_display_position(unit_id: String) -> Vector2:
 	return to_display(v.position)
 
 
-# 单位当前在屏幕上的脚底位置（HUD 用于拖拽目标判定）
+# Screen position of the feet; the HUD uses it to pick drag targets.
 func get_unit_screen_position(unit_id: String) -> Vector2:
 	return world_to_screen(get_unit_display_position(unit_id))
 
 
-# 木桶：正在显示（预警或落地）的 id
 func get_barrel_ids() -> Array:
 	return _barrels.keys()
 
 
-# 木桶本地显示状态（测试用）：{state, time_left, hp, max_hp, pos}；不存在返回 {}
+# {state, time_left, hp, max_hp, pos}, or {} for an unknown barrel.
 func get_barrel_state(barrel_id: String) -> Dictionary:
 	var b: Dictionary = _barrels.get(barrel_id, {})
 	if b.is_empty():
@@ -667,7 +634,7 @@ func get_barrel_state(barrel_id: String) -> Dictionary:
 	return {"state": b["state"], "time_left": b["time_left"], "hp": b["hp"], "max_hp": b["max_hp"], "pos": b["pos"]}
 
 
-# 木桶落点在屏幕上的位置（含视角翻转）；不存在时返回 null
+# null for an unknown barrel.
 func get_barrel_screen_position(barrel_id: String):
 	var b: Dictionary = _barrels.get(barrel_id, {})
 	if b.is_empty():
@@ -675,7 +642,7 @@ func get_barrel_screen_position(barrel_id: String):
 	return world_to_screen(b["pos"])
 
 
-# 满级主战的自动绝招倒计时：>0 = 手动优先窗口剩余秒；0 = 窗口已过、等待合法目标；-1 = 不适用
+# Seconds left in the manual window before an ultimate fires by itself. 0 = waiting for a legal target, -1 = not applicable.
 func get_auto_countdown(unit_id: String) -> float:
 	var u = _unit(unit_id)
 	var v = _views.get(unit_id)
@@ -690,7 +657,7 @@ func get_auto_countdown(unit_id: String) -> float:
 	return maxf(0.0, _auto_window - v.sig_ready_t)
 
 
-# 投射物当前显示位置（世界坐标，远程模式含外推）；不存在时返回 null
+# World position as drawn, including remote extrapolation; null for an unknown projectile.
 func get_projectile_display_position(projectile_id: String):
 	var projs = sim.get("projectiles") if sim != null else null
 	if not (projs is Array):
@@ -701,7 +668,7 @@ func get_projectile_display_position(projectile_id: String):
 	return null
 
 
-# 特效密度：d <= 0 恢复自动（2v2 或同屏 5 个以上单位时降到 CROWDED_DENSITY），否则固定为 d（0.3–1.0，低端机可调低）
+# d <= 0 restores the automatic density; otherwise it is fixed at d, clamped to 0.3-1.0.
 func set_effect_density(d: float) -> void:
 	_density_override = clampf(d, 0.3, 1.0) if d > 0.0 else -1.0
 	var dens := _density_override if _density_override > 0.0 else (CROWDED_DENSITY if sim != null and _crowded() else 1.0)
@@ -714,7 +681,6 @@ func get_effect_density() -> float:
 	return _fx.density
 
 
-# 低特效模式：自动拥挤密度或手动密度 ≤ LOW_DENSITY。只保留 profile.low 的关键轮廓、预警与命中。
 func is_low_effects() -> bool:
 	var d: float = _density_override if _density_override > 0.0 else _fx.density
 	return d <= LOW_DENSITY + 0.001
@@ -726,7 +692,7 @@ func get_vfx_library():
 	return _vfx
 
 
-# 招式 → profile id（缓存；配置缺 vfx_profile 时按同名 / kind / 属性缺省回退）
+# Falls back to the move name, kind and type when the move has no vfx_profile.
 func get_vfx_profile_id(move_id: String) -> String:
 	if _profile_cache.has(move_id):
 		return str(_profile_cache[move_id])
@@ -737,44 +703,44 @@ func get_vfx_profile_id(move_id: String) -> String:
 	return pid
 
 
-# 直接播放某 profile 的一个阶段（cast / beam / impact），from / to 为显示坐标（身体中心）。返回生成的基元数。测试 / 演示用。
+# Plays one phase (cast, beam or impact) between two body centres in display space. Returns the number of primitives.
 func play_vfx(profile_id: String, phase: String, from_disp: Vector2, to_disp: Vector2, k: float = 1.0) -> int:
 	var ctx := {"caster": from_disp, "caster_feet": from_disp + Vector2(0, BODY_HEIGHT), "target": to_disp,
 		"target_feet": to_disp + Vector2(0, BODY_HEIGHT), "point": to_disp, "k": k}
 	return _play_phase(profile_id, phase, ctx)
 
 
-# 最近触发的 profile 阶段：[{profile, phase, count}]（测试用，最多 64 条）
+# Up to 64 entries: [{profile, phase, count}]
 func get_vfx_log() -> Array:
 	return _vfx_log
 
 
-# 最近的绝招分层演出：[{phase: telegraph / resolve / started / pulse, pattern, family, sprites}]（测试用，最多 32 条）
+# Up to 32 entries: [{phase: telegraph / resolve / started / pulse, pattern, family, sprites}]
 func get_ultimate_log() -> Array:
 	return _ult_log
 
 
-# 最近一帧绘制的状态行：[{unit_id, items: [{id, category, stacks, seconds, rect}], more}]
+# Rows drawn in the last frame: [{unit_id, items: [{id, category, stacks, seconds, rect}], more}]
 func get_status_rows() -> Array:
 	return _status_rows
 
 
-# v7：最近处理的 identity_proc：[{rule_id, unit_id, family, vfx, profile, effects, prims}]（测试用）
+# [{rule_id, unit_id, family, vfx, profile, effects, prims}]
 func get_identity_log() -> Array:
 	return _identity.proc_log
 
 
-# v7：最近一帧画出的区域：[{id, center, radius, hostile, color, alpha, decor, time_frac}]
+# Zones drawn in the last frame: [{id, center, radius, hostile, color, alpha, decor, time_frac}]
 func get_zone_draws() -> Array:
 	return _identity.zone_draws
 
 
-# v7：当前（未淡出）的区域 id
+# Zones that are not fading out.
 func get_zone_ids() -> Array:
 	return _identity.active_zone_ids()
 
 
-# v7：最近一帧画出的个性计数标记：[{unit_id, pips: [{id, n, shown}]}]
+# Trait counters drawn in the last frame: [{unit_id, pips: [{id, n, shown}]}]
 func get_counter_pips() -> Array:
 	return _counter_pips
 
@@ -783,7 +749,7 @@ func get_identity_fx():
 	return _identity
 
 
-# 当前飘字：[{text, size, color}]（测试用：暴击飘字更大）
+# [{text, size, color}]
 func get_floating_text_entries() -> Array:
 	var out: Array = []
 	for tx in _texts:
@@ -818,7 +784,6 @@ func floating_text_count() -> int:
 	return _texts.size()
 
 
-# 正在显示的绝招预警 id
 func get_telegraph_ids() -> Array:
 	var out: Array = []
 	for id in _tele:
@@ -835,7 +800,7 @@ func get_flash_alpha() -> float:
 	return FLASH_ALPHA * (_flash_t / FLASH_LIFE) if _flash_t > 0.0 else 0.0
 
 
-# 自上次调用以来绘制过的最小屏幕字号（物理像素，测试用），调用后重置
+# Smallest font size drawn since the last call, in physical pixels. Reading it resets it.
 func take_min_text_px() -> int:
 	var v := _min_text_px
 	_min_text_px = 9999
@@ -851,7 +816,7 @@ func handle_event(ev: Dictionary) -> void:
 			var uid0: String = str(ev.get("unit_id", ""))
 			var v = _ensure_view(uid0)
 			if v != null:
-				# 换回曾下场的单位时，视图缓存的是旧位置；以事件中的出生点为准
+				# A returning unit still has its old position cached in the view.
 				if ev.has("position"):
 					v.snap_to(to_display(_vec(ev["position"])))
 				var u0 = _unit(uid0)
@@ -910,7 +875,6 @@ func handle_event(ev: Dictionary) -> void:
 					_fx.spawn_signature_scene("aurora_reply", muzzle, muzzle + reply_axis * 28.0, 12.0, 0.24, true)
 					var wake: Vector2 = v.position
 					_fx.spawn_streak(wake - reply_axis * 18.0, wake + reply_axis * 29.0, Color("a3eaff", 0.83), 0.21)
-				# v5：招式起手（cast）
 				var cast_ctx := _ctx(v, _views.get(str(ev.get("target_id", ""))))
 				cast_ctx["k"] = _regular_vfx_scale(amid, v)
 				cast_ctx["basic_attack"] = kind in BASIC_ATTACK_KINDS
@@ -1152,7 +1116,7 @@ func handle_event(ev: Dictionary) -> void:
 				v.start_faint()
 				_fx.spawn_ring(v.position, 10.0, 44.0, Color(0.8, 0.75, 0.7), 4.0, 0.5, 0.45)
 				if not is_low_effects():
-					# 身体着地时脚下扬起一小团灰尘（低特效只留灰环）
+					# Dust when the body reaches the ground.
 					_fx.spawn_prim("debris", v.position + Vector2(0, -2), v.position, FAINT_DUST,
 						{"style": "dust", "n": 8, "life": 0.55, "delay": v.faint_landing_time()})
 		"unit_swapped":
@@ -1160,13 +1124,13 @@ func handle_event(ev: Dictionary) -> void:
 		"terrain_changed":
 			var terrain: String = str(ev.get("terrain", "neutral"))
 			var origin := arena_size * 0.5
-			# v3：场地由技能触发，波纹从施放者（by_unit）扩散；缺省时用该方主战
+			# The wave spreads from the caster, or from that side's active unit when by_unit is missing.
 			var src_id: String = str(ev.get("by_unit", ""))
 			if src_id == "" or not _views.has(src_id):
 				src_id = _active_id(str(ev.get("by_side", "")))
 			if src_id != "" and _views.has(src_id):
 				origin = (_views[src_id]).position
-			# 波前光环由地形层随逐格揭开一起画（与贴图同步）；这里只给施放点一个落地法阵 + 冲击环
+			# The terrain layer draws the wave front together with the tiles it uncovers; this only marks the cast point.
 			_terrain.set_terrain(terrain, true, origin)
 			_terrain_burst(origin, terrain)
 			if terrain != "neutral":
@@ -1252,7 +1216,7 @@ func handle_event(ev: Dictionary) -> void:
 		"battle_ended":
 			_flush_periodic_totals(true)
 			_on_battle_ended(ev)
-		# v7 个性（docs/v7_unite_contract.md 3.2）：ai_decision 只用于日志 / 调试，画面不表现
+		# ai_decision is for logs only and has no visual.
 		"identity_proc":
 			if ev.get("rule_id") == "chain_volley":
 				var foe = _views.get(str(ev.get("target_id", "")))
@@ -1342,7 +1306,7 @@ func _show_tick_feedback(ev: Dictionary, kind: String) -> bool:
 	return true
 
 
-# 场地切换的施放点：脚下法阵（地面层，不压扁，图集本身是俯视椭圆）+ 地形色冲击环 + 火花；低特效只留冲击环
+# The circle art is already drawn in perspective, so it is not flattened.
 func _terrain_burst(origin: Vector2, terrain: String) -> void:
 	var col: Color = TERRAIN_COLORS.get(terrain, Color.WHITE)
 	_fx.spawn_ring(origin, 8.0, 64.0, col, 4.5, 0.45, 0.45)
@@ -1354,9 +1318,9 @@ func _terrain_burst(origin: Vector2, terrain: String) -> void:
 	_fx.spawn_sparks(origin + Vector2(0, -BODY_HEIGHT), col, 10, 44.0, 0.4)
 
 
-# ---------------------------------------------------------------- v5：招式特效组合
+# --- Effect composition ---
 
-# 单位身体中心 / 头顶标签锚点（显示坐标，随体型）
+# Body centre and label anchors, in display space.
 func _body(v, mult: float = 1.0) -> Vector2:
 	return v.position + Vector2(0, -v.body_height(BODY_HEIGHT) * mult)
 
@@ -1364,11 +1328,10 @@ func _body(v, mult: float = 1.0) -> Vector2:
 func _head_pos(v) -> Vector2:
 	var extra: float = float(v.head_height()) - UnitView.HEAD_H
 	if not v.statuses.is_empty():
-		extra += 8.0      # 有状态行时再抬高一点，避免与状态行重叠
+		extra += 8.0      # clears the status row
 	return v.position + Vector2(0, -104.0 - extra)
 
 
-# 特效上下文：施放者 / 目标（视图）或目标点（显示坐标）
 func _body_vfx_scale(v) -> float:
 	return clampf(float(v.scale_shown), 0.75, 1.45) if v != null else 1.0
 
@@ -1431,7 +1394,7 @@ func _spec_color(v: Variant, base: Color) -> Color:
 	return Color.from_string(s, base)
 
 
-# 播放 profile 的一个阶段（cast / beam / impact），返回生成的基元数。低特效模式取 profile.low。
+# Plays one profile phase (cast, beam or impact) and returns the number of primitives. Low-effect mode uses profile.low.
 func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 	if pid == "":
 		return 0
@@ -1464,7 +1427,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			continue
 		var at := _anchor(anchor, ctx)
 		var pos := at
-		# 方向终点：施放阶段朝向目标；命中阶段沿施放者 → 目标方向继续
+		# Casts point at the target; impacts carry on along the caster-to-target direction.
 		var tgt: Vector2 = ctx["target"]
 		var cst: Vector2 = ctx["caster"]
 		var to: Vector2 = tgt if at.distance_to(tgt) > 1.0 else at + (tgt - cst)
@@ -1499,7 +1462,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 			if not asset.is_empty():
 				var place: Vector2 = ctx["caster"] if phase == "cast" else ctx["target"]
 				var size: float = (54.0 if phase == "cast" else 72.0) * k
-				# 无色命中素材是白色的，按属性色乘色；其余彩色素材保持原色
+				# Uncoloured hit art is white and takes the type colour; coloured art keeps its own.
 				var tint := Color.WHITE
 				if AssetVfx.is_tintable(asset_id):
 					tint = base_col
@@ -1507,7 +1470,7 @@ func _play_phase(pid: String, phase: String, ctx: Dictionary) -> int:
 					var feet: Vector2 = ctx["caster_feet"] if phase == "cast" else ctx["target_feet"]
 					_ground_assets.spawn_asset(feet, size, asset, 0.45, true, tint)
 				elif asset_id == "hit_heavy":
-					# 重击素材是俯视的地面冲击环：压扁铺在目标脚下，身上另补一个命中火花，不盖住精灵
+					# The heavy-hit art is a top-down ground ring: lay it under the feet and add a spark on the body.
 					_ground_assets.spawn_asset(ctx["target_feet"], size * 1.15, asset, 0.5, true, tint)
 					var spark: Dictionary = AssetVfx.frames("hit_spark")
 					if not spark.is_empty():
@@ -1565,7 +1528,7 @@ func _play_move_choreography(pid: String, phase: String, ctx: Dictionary, col: C
 	_fx.spawn_move_choreography(style, origin, target, col, scale, duration)
 
 
-# 状态施加时记录持续特效（profile.aura 优先）；快照恢复时没有记录，按 status_auras / 类别推断
+# profile.aura wins. Without a record (after a snapshot), _aura_of infers the aura from the status.
 func _record_aura(unit_id: String, sid: String, move_id: String) -> void:
 	if move_id == "":
 		var previous: Dictionary = _aura_rec.get(unit_id, {})
@@ -1586,7 +1549,7 @@ func _aura_of(unit_id: String, sid: String) -> String:
 	var rec: Dictionary = _aura_rec.get(unit_id, {})
 	var aura := str(rec.get(sid, ""))
 	if not rec.has(sid):
-		# 本地核心在单位上记录了施加来源招式（status_sources）：重建画面时也能还原招式自己的持续特效
+		# status_sources keeps the move that caused the status, so a rebuilt view can restore that move's own aura.
 		var v = _views.get(unit_id)
 		if v != null and v.status_sources.has(sid):
 			var src: Variant = v.status_sources[sid]
@@ -1602,7 +1565,7 @@ func _status_cat(sid: String) -> String:
 	return VfxLibrary.status_category(sid, dv as Dictionary if dv is Dictionary else {})
 
 
-# ---------------------------------------------------------------- 内部：数据访问
+# --- Data access ---
 
 func _config_dict() -> Dictionary:
 	if sim == null:
@@ -1644,7 +1607,7 @@ static func _vec(v) -> Vector2:
 	return Vector2.ZERO
 
 
-# 观察者关系：self / mate / enemy（缓存；中立返回 ""）
+# self, mate or enemy as seen by the viewer; "" for neutral.
 func _rel(side: String) -> String:
 	if side == "":
 		return ""
@@ -1678,7 +1641,7 @@ func _move(move_id: String) -> Dictionary:
 	var m = _moves.get(move_id)
 	if m is Dictionary:
 		return m
-	# v7 派生招式（<id>@<form>）在配置中缺失时按基础招式
+	# Form variants (<id>@<form>) fall back to the base move.
 	var base := VfxLibrary.base_move_id(move_id)
 	var b = _moves.get(base) if base != move_id else null
 	return b if b is Dictionary else {}
@@ -1740,14 +1703,14 @@ func _queue_match_effects() -> void:
 				if asset_id != "" and not _effect_prewarm_seen.has(asset_key):
 					_effect_prewarm_seen[asset_key] = true
 					_effect_prewarm_queue.append(asset_key)
-	# 状态图集只有一张纹理，任一行预热即可
+	# All status rows share one texture, so warming any row is enough.
 	if not _effect_prewarm_seen.has("asset:status_stun"):
 		_effect_prewarm_seen["asset:status_stun"] = true
 		_effect_prewarm_queue.append("asset:status_stun")
 
 
 func _prewarm_effects() -> void:
-	# 每帧最多准备两张，避免加载纹理本身成为开场长帧。
+	# At most two per frame, so that loading textures does not itself cause a long frame.
 	for i in mini(2, _effect_prewarm_queue.size()):
 		var path: String = _effect_prewarm_queue.pop_front()
 		if path.begins_with("asset:"):
@@ -1830,7 +1793,7 @@ func _setup_terrain() -> void:
 	_terrain.set_terrain(current, false)
 
 
-# ---------------------------------------------------------------- 内部：布局与每帧
+# --- Layout and per-frame update ---
 
 func _apply_layout() -> void:
 	var sx := field_rect.size.x / maxf(arena_size.x, 1.0)
@@ -1958,7 +1921,7 @@ func _process(delta: float) -> void:
 		return
 	if not _effect_prewarm_queue.is_empty() or not _sprite_prewarm_queue.is_empty():
 		_prewarm_effects()
-	# 终结慢动作：单位、飘字与三层特效按画面时间倍率推进；闪屏 / 震屏 / 收尾计时用真实时间
+	# Slow motion applies to units, text and effect layers. Flash, shake and the ending run on real time.
 	var real := delta
 	if not _end_beat.is_empty():
 		_end_beat["t"] = float(_end_beat["t"]) + real
@@ -1999,7 +1962,7 @@ func _process(delta: float) -> void:
 	_fx.density = dens
 	_pfx.density = dens
 	_ground_assets.density = dens
-	# 兜底：直接读 sim.terrain，漏掉事件时也能切换
+	# Fallback for a missed terrain event.
 	var t := _sim_terrain()
 	if t != _terrain.get_terrain():
 		_terrain.set_terrain(t, true)
@@ -2153,7 +2116,8 @@ func _sample_speed_trail(uid: String, v, before_pos: Vector2, delta: float) -> v
 	_last_speed_trail[uid] = _time
 
 
-# sim.telegraphs 是权威；本地副本让倒计时在快照之间连续，并在结算事件时还能拿到区域形状
+# The simulation is authoritative. The local copy keeps countdowns smooth between snapshots and still has the area
+# when the resolve event arrives.
 func _sync_telegraphs(delta: float) -> void:
 	var present: Dictionary = {}
 	var tgs = sim.get("telegraphs")
@@ -2286,7 +2250,7 @@ func _sample_projectile_paths() -> void:
 			_projectile_paths.erase(id)
 
 
-# ---------------------------------------------------------------- 事件细节
+# --- Combat events ---
 
 func _on_projectile_ended(ev: Dictionary) -> void:
 	var body_k := _body_vfx_scale(_views.get(str(ev.get("owner_id", ""))))
@@ -2318,7 +2282,7 @@ func _on_projectile_ended(ev: Dictionary) -> void:
 			else:
 				_fx.spawn_sparks(pos, col, 3, 17.0 * body_k, 0.15)
 		"barrel":
-			# 命中木桶：木屑火花（木桶受击闪烁由 barrel_damaged 负责）
+			# Wood chips; barrel_damaged handles the barrel's own flash.
 			_fx.spawn_sparks(pos, WOOD.lightened(0.3), 7, 24.0, 0.25)
 		"obstacle", "bounds":
 			_fx.spawn_sparks(pos, Color(0.85, 0.8, 0.7), 6, 22.0, 0.25)
@@ -2823,8 +2787,8 @@ func _damage_number_color(source_id: String, effectiveness: float) -> Color:
 	return base
 
 
-# 顿帧时长（秒）：重击 / 暴击 / 绝招命中按伤害占最大 HP 的比例在 HIT_STOP_MIN–HIT_STOP_MAX 间缩放；
-# 轻击、持续伤害、无招式伤害为 0。kind 为招式 kind（绝招 = signature）。
+# Hit-stop in seconds, scaled between HIT_STOP_MIN and HIT_STOP_MAX by the share of max HP lost.
+# Light hits, periodic damage and damage without a move return 0.
 static func hit_stop_time(ev: Dictionary, kind: String) -> float:
 	var amount: int = int(ev.get("amount", 0))
 	if amount <= 0 or bool(ev.get("periodic", false)) or str(ev.get("move_id", "")) == "":
@@ -2841,7 +2805,6 @@ static func hit_stop_time(ev: Dictionary, kind: String) -> float:
 	return minf(t, UnitView.HIT_STOP_MAX)
 
 
-# 命中：先给攻守双方顿帧（低特效模式跳过），本次生成的命中特效随之定格，再播放受击表现与飘字。
 func _show_melee_clash(ev: Dictionary) -> void:
 	var first = _views.get(str(ev.get("unit_id", "")))
 	var reply = _views.get(str(ev.get("target_id", "")))
@@ -2928,7 +2891,7 @@ func _on_damage(ev: Dictionary) -> void:
 	_pfx.spawn_hold = 0.0
 
 
-# 返回实际定格时长（双方取大；各自受 UnitView 的单次 / 整串上限约束）
+# Returns the time actually held: the longer of attacker and victim, after the limits in UnitView.
 func _start_hit_stop(ev: Dictionary) -> float:
 	if is_low_effects():
 		return 0.0
@@ -3091,13 +3054,13 @@ func _show_damage(ev: Dictionary) -> void:
 	var base: Vector2 = _body(v, 2.2)
 	var big := 1.25 if kind == "signature" else 1.0
 	if str(ev.get("status", "")) in ["burn", "poisoned", "poison"] or (move_id == "" and str(ev.get("source_id", "")) == ""):
-		# 持续伤害（灼伤等）：小号橙色数字
+		# Damage over time uses small orange numbers.
 		if _show_tick_feedback(ev, "damage"):
 			_spawn_raw(str(amount), base, damage_color, 28.0)
 		return
 	var crit: bool = bool(ev.get("critical", false))
 	if crit:
-		# 暴击保留金色标签和星形冲击；数字仍以来源队伍配色区分敌我。
+		# A critical adds a gold label and a star; the number keeps the colour of the attacker's team.
 		if _signature_scene(move_id, src) != "cross_cut":
 			_fx.spawn_crit(hit_pos, CRIT_COLOR, v.scale_shown)
 		_spawn_raw(str(amount), base, damage_color.lightened(0.12), 60.0 * big)
@@ -3112,7 +3075,7 @@ func _show_damage(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.super", {}, base + Vector2(0, -26 - (30 if crit else 0)), Color("ffe08a"), 28.0)
 	elif not crit and eff < 0.99:
 		_spawn_key("battle.fx.resist", {}, base + Vector2(0, -20 - (30 if crit else 0)), Color("c3ccd2"), 22.0)
-	# 场地加成：飘字下方小字提示
+	# Terrain bonus note under the number.
 	var tm: float = float(ev.get("terrain_multiplier", 1.0))
 	if not crit and is_equal_approx(eff, 1.0) and tm > 1.01:
 		_spawn_key("battle.fx.field_up", {}, base + Vector2(0, 14), TERRAIN_COLORS.get(_sim_terrain(), Color.WHITE), 22.0)
@@ -3146,7 +3109,7 @@ func _basic_directional_impact(pid: String, move: Dictionary, src, v, pos: Vecto
 			{"n": 2, "len": 12.0, "life": 0.13}, body_scale)
 
 
-# 冲刺类：kind = dash，或近战且起手带残影（电光一闪、神速等）；不造成伤害的加速技能不算
+# Dash moves, plus melee moves whose cast leaves afterimages. Speed boosts that deal no damage do not count.
 func _is_dash_move(m: Dictionary, pid: String) -> bool:
 	var kind := str(m.get("kind", ""))
 	if kind == "dash":
@@ -3159,8 +3122,7 @@ func _is_dash_move(m: Dictionary, pid: String) -> bool:
 	return false
 
 
-# 脚下扬尘（地面层，在单位之下）：kick = 起手向 run 反方向蹬出，否则命中时四散；同一格 DUST_INTERVAL 内只播一次
-# （与地面残留共用节流表）
+# kick = push-off against the run direction; otherwise dust scatters on impact. One puff per cell per DUST_INTERVAL.
 func _dash_dust(feet: Vector2, run: Vector2, k: float, kick: bool) -> void:
 	if is_low_effects():
 		return
@@ -3178,7 +3140,7 @@ func _on_swapped(ev: Dictionary) -> void:
 	var col := _side_color(side)
 	var out = _views.get(str(ev.get("out_id", "")))
 	if out != null and out.is_drawable() and out.faint_time < 0.0:
-		# 回收：红色剪影缩小并被拉向本方后方的精灵球（带 to 的残影走 _draw_recall_ghost）；低特效不画回收光束
+		# Recall: the silhouette shrinks into the ball behind its spawn point (drawn by _draw_recall_ghost).
 		var tex: Texture2D = out.current_texture()
 		if tex != null:
 			_ghosts.append({"tex": tex, "rect": out.posed_rect(tex, out.current_scale()), "t": 0.0, "color": col,
@@ -3187,7 +3149,7 @@ func _on_swapped(ev: Dictionary) -> void:
 		_sfx_cue("view_ball_recall", out, ev)
 		out.visible = false
 		out.shield_left = 0.0
-	# 入场表现由随后的 unit_spawned 统一处理（带出生点坐标），这里只确保视图存在
+	# unit_spawned follows with the spawn point and plays the entrance; only make sure the view exists.
 	_ensure_view(str(ev.get("in_id", "")))
 
 
@@ -3195,7 +3157,7 @@ func _on_card_played(ev: Dictionary) -> void:
 	var kind: String = str(ev.get("kind", ""))
 	var side: String = str(ev.get("side", ""))
 	if kind == "signature" and bool(ev.get("auto", false)):
-		# 自动释放：与手动同一套预警演出（随后的 signature_telegraph），这里只在施放者头顶标注"自动"
+		# The telegraph that follows is the same as for a manual cast; only mark this one as automatic.
 		var caster = _views.get(str(ev.get("unit_id", "")))
 		if caster == null:
 			caster = _views.get(_active_id(side))
@@ -3203,7 +3165,7 @@ func _on_card_played(ev: Dictionary) -> void:
 			_spawn_key("battle.fx.auto_cast", {}, _body(caster, 4.2), GOLD, 32.0, 1.2)
 		return
 	if kind != "shield":
-		return   # 换人 / 伙伴 / 进化 / 绝招由各自的后续事件演出
+		return   # the other cards have their own follow-up events
 	var actor = _views.get(_active_id(side))
 	if actor == null:
 		return
@@ -3668,7 +3630,7 @@ func _on_signature_telegraph(ev: Dictionary) -> void:
 			return
 		var col := _move_color(move_id)
 		_fx.spawn_beam(v.position, col, 0.5)
-		# v5：大招起手仪式（profile cast，略放大）
+		# Cast phase of the move profile, slightly enlarged.
 		var tctx := _ctx(v, null, to_display(_vec(ev.get("center", ev.get("origin", Vector2.ZERO)))))
 		tctx["k"] = 1.25
 		tctx["suppress_ritual"] = true # The charge layer provides a single floor circle.
@@ -3721,7 +3683,7 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			_fx.spawn_ring(at, 12.0, 48.0, col, 4.0, 0.45, 0.55)
 		else:
 			_fx.spawn_prim("cracks", at, at, col, {"r": 36.0, "life": 0.55})
-		# 地震结算本身不伤害：只在起跳处扬一圈尘、轻震一下，三次落地（ultimate_pulse）才是重头
+		# The quake itself deals no damage: a light jump here, and the weight goes to the three landings (ultimate_pulse).
 		var takeoff := ["dust_land", "floor", 1.1, col.lerp(DUST_COLOR, 0.5)]
 		if str(m.get("pulse_fx", "")) in ["skate", "ice_skater"]:
 			takeoff = ["circle_ice", "floor", 0.8, Color.WHITE]
@@ -3763,12 +3725,12 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 			focus = caster.position
 		_fx.spawn_ring(focus, 10.0, 90.0, col, 8.0, 0.5)
 	_pfx.spawn_elemental_impact(visual_type, focus, col, 2.1, 0.8)
-	# v5：按招式的结算冲击（落点处放大）
+	# Resolve impact at the landing point.
 	var sctx := _ctx(caster, null, focus)
 	sctx["target"] = focus
 	sctx["k"] = 1.6
 	_play_phase(get_vfx_profile_id(move_id), "impact", sctx)
-	# 绝招分层：按 pattern 家族叠 2–3 块属性色素材（低特效只留第一块），命中单位顿帧、素材随之定格
+	# Layered family art. Units that were hit pause, and the art freezes with them.
 	var held := _ult_hit_stop(hits)
 	_pfx.spawn_hold = held
 	_ground_assets.spawn_hold = held
@@ -3781,15 +3743,15 @@ func _on_signature_resolved(ev: Dictionary) -> void:
 	_ground_assets.spawn_hold = 0.0
 	_ult_note("resolve", pattern, family, n)
 	_spawn_key("battle.fx.move_shout", {"move": _move_ref(move_id)}, focus + Vector2(0, -40), col.lightened(0.35), 50.0, BIG_TEXT_LIFE)
-	# 治疗类绝招（威力 0）本来就不打人，不显示"未命中"
+	# Healing ultimates have no power, so an empty hit list is not a miss.
 	if hits.is_empty() and float(m.get("power", 1.0)) > 0.0:
 		_spawn_key("battle.fx.miss", {}, focus + Vector2(0, -6), Color("c3ccd2"), 30.0, BIG_TEXT_LIFE)
 	var shake_k: float = float((ULT_SHAKE.get(family, ULT_SHAKE["blast"]) as Array)[0])
 	_ult_kick(shake_k * (1.0 if not hits.is_empty() else 0.6), 1.0, _ult_flash_color(family, col), true)
 
 
-# 大招机制各自的起手反馈；角色施放动作由 UnitView 按该宝可梦的 Attack 动画播放。
-# 与 signature_resolved 同一帧到达：结算的分层冲击已在上面播过，这里只补机制本身的标识（暴走额外一根火柱）。
+# Arrives in the same frame as signature_resolved, which already played the layered impact.
+# Only the mark of the mechanic itself is added here.
 func _on_ultimate_pattern_started(ev: Dictionary) -> void:
 	var move_id := str(ev.get("move_id", ""))
 	var pattern := str(ev.get("pattern", ""))
@@ -3855,8 +3817,8 @@ func _spawn_sound_wave(start: Vector2, end: Vector2, width: float, color: Color)
 		{"n": 3, "scale": width / 70.0, "spread": 112.0, "life": 0.46})
 
 
-# 后续段独立演出；前摇仍由原招式预警提供，持续区域由快照绘制。
-# 每段按家族叠 1–2 块缩小的分层素材（orbit 的弹体另由投射物表现），震屏 / 闪白经 _ult_kick 闸门，多段不会连成一片。
+# Later pulses. The warning came with the original telegraph and lasting areas are drawn from the snapshot.
+# Shake and flash go through _ult_kick so that repeated pulses stay distinct.
 func _on_ultimate_pulse(ev: Dictionary) -> void:
 	var move_id := str(ev.get("move_id", ""))
 	var move := _move(move_id)
@@ -3949,7 +3911,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 				_fx.spawn_ring(focus, 8.0, float(ev.get("radius", 70.0)), col, 5.0, 0.48)
 	if pattern == "orbit":
 		return
-	# 反击：攒够伤害放出来的那一段按爆发处理（蓝色护盾色），没打中只闪一下护盾
+	# The counter's release is a burst in shield blue; a miss only flashes the shield.
 	var family := "storm" if air_hop else _ult_family(pattern)
 	if pattern == "counter" and not hits.is_empty():
 		family = "blast"
@@ -3976,7 +3938,7 @@ func _on_ultimate_pulse(ev: Dictionary) -> void:
 	_ult_kick(shake_k * (1.0 if not hits.is_empty() else 0.5), flash_k, ULT_WHITE_FLASH, false)
 
 
-# ---------------------------------------------------------------- 绝招分层演出
+# --- Layered ultimates ---
 
 func _ult_family(pattern: String) -> String:
 	return str(ULT_FAMILY.get(pattern, "blast"))
@@ -3991,10 +3953,10 @@ func _ult_flash_color(family: String, col: Color) -> Color:
 	return ULT_WHITE_FLASH.lerp(col, 0.18)
 
 
-# 家族 × 属性 → 分层素材清单 [id, mode, 尺寸倍率, 乘色, 锚点?]，按重要性排序（低特效只播第一块能用的）。
-# mode：floor = 压扁铺在脚下（地面层，不盖住精灵）/ stand = 底边落在脚下向上长 / body = 身体中心；
-# 锚点缺省为落点，"self" = 施放者脚下。彩色图集保持原色（乘白），白色 hits 图集乘属性色。
-# 没有对应色系的属性（一般 / 格斗 / 钢 / 地面 / 岩石 / 飞行）用白色命中图集或 Foozle 的岩石 / 龙卷。
+# Art list per family and type, most important first: [id, mode, size factor, tint, anchor?].
+# Mode: floor = flattened under the feet on the ground layer, stand = grows up from the feet, body = body centre.
+# The anchor defaults to the landing point; "self" is the caster's feet.
+# Coloured atlases are tinted white. White hit art takes the type colour and covers types without a matching atlas.
 func _ult_recipe(family: String, type: String, col: Color) -> Array:
 	var tone: String = AssetVfx.PALETTE.get(type, "")
 	var earthy := type in ["ground", "rock"]
@@ -4042,7 +4004,7 @@ func _ult_recipe(family: String, type: String, col: Color) -> Array:
 			out.append(["circle_ice", "floor", 1.0, w, "self"])
 		_:
 			if tone != "":
-				# 火系也用 burst_fire：profile 命中阶段对 blast 类火招已放 foozle_explosion，重叠两份会把开头的暗色圆盘放大
+				# Not foozle_explosion: fire blasts already play it in the profile impact, and two copies enlarge its dark opening disc.
 				out.append(["burst_" + tone, "body", 1.0, w])
 			elif earthy:
 				out.append(["foozle_rocks", "stand", 0.9, w])
@@ -4054,7 +4016,7 @@ func _ult_recipe(family: String, type: String, col: Color) -> Array:
 	return out
 
 
-# 按清单生成分层素材（经 _pfx / _ground_assets 的上限池），返回实际生成块数；低特效模式只生成第一块能用的。
+# Returns the number of sprites created. Low-effect mode creates only the first usable one.
 func _ult_spawn(recipe: Array, at: Vector2, self_at: Vector2, size: float, life: float) -> int:
 	var n := 0
 	for item in recipe:
@@ -4064,7 +4026,7 @@ func _ult_spawn(recipe: Array, at: Vector2, self_at: Vector2, size: float, life:
 			continue
 		var feet: Vector2 = self_at if piece.size() > 4 and str(piece[4]) == "self" else at
 		var s: float = size * float(piece[2])
-		# 像素素材放大有上限：按范围半径直接放大会把 32 px 原图拉到 6 倍以上，变成大色块；地面压扁的可以宽一些
+		# Limit the magnification: a 32 px sprite stretched to the full radius turns into blocks. Flattened art may go wider.
 		var cell: float = (frames["regions"] as Array)[0].size.x
 		s = minf(s, maxf(128.0, cell * 2.6) * (1.4 if str(piece[1]) == "floor" else 1.0))
 		var tint: Color = piece[3]
@@ -4081,7 +4043,7 @@ func _ult_spawn(recipe: Array, at: Vector2, self_at: Vector2, size: float, life:
 	return n
 
 
-# 直线绝招：沿光束铺一条属性色素材光带（只有火 / 冰 / 紫 / 毒色系有）；返回生成块数
+# Strip of coloured art along a beam; only fire, ice, violet and poison have one. Returns the number of sprites.
 func _ult_beam(line: Dictionary, type: String) -> int:
 	var tone: String = AssetVfx.PALETTE.get(type, "")
 	if tone == "dark":
@@ -4093,7 +4055,7 @@ func _ult_beam(line: Dictionary, type: String) -> int:
 	return 1
 
 
-# 预警蓄力：施放者脚下属性色法阵（持续整个前摇）+ 属性色光柱 + 向身体汇聚的火花；低特效只留脚下法阵。
+# Charge-up for the whole windup. Low-effect mode keeps only the circle under the feet.
 func _ult_charge(v, move_id: String, windup: float) -> void:
 	var type := _move_palette(_move(move_id))
 	var col := _move_color(move_id)
@@ -4113,7 +4075,7 @@ func _ult_charge(v, move_id: String, windup: float) -> void:
 	_ult_note("telegraph", str(_move(move_id).get("ultimate_pattern", "")), "", n)
 
 
-# 绝招命中顿帧：只作用于本段真正命中的单位（受 UnitView 单次 / 整串上限约束），返回定格时长；低特效不顿。
+# Pauses only the units this pulse hit and returns the time held. Low-effect mode never pauses.
 func _ult_hit_stop(hits: Array) -> float:
 	if is_low_effects():
 		return 0.0
@@ -4125,9 +4087,8 @@ func _ult_hit_stop(hits: Array) -> float:
 	return held
 
 
-# 绝招震屏 / 闪白：强度取较大值不累加；多段（ultimate_pulse）要等上一次震完 / 闪完再静止
-# ULT_SHAKE_REST / ULT_FLASH_REST 才能再来，连续多段不会糊成一片。force = 结算本身（每次施放只有一次），不受闸门限制。
-# 低特效模式不震不闪。
+# Takes the larger strength instead of adding up. Pulses must wait ULT_SHAKE_REST / ULT_FLASH_REST after the last
+# one ended; force skips that wait for the single resolve of each cast. Low-effect mode neither shakes nor flashes.
 func _ult_kick(shake_k: float, flash_k: float, flash_col: Color, force: bool) -> void:
 	if is_low_effects():
 		return
@@ -5051,9 +5012,9 @@ func _on_signature_cancelled(ev: Dictionary) -> void:
 		_show_cast_break(caster, str(ev.get("move_id", entry.get("data", {}).get("move_id", ""))), _body(caster))
 
 
-# ---------------------------------------------------------------- 胜负收尾
+# --- Battle ending ---
 
-# 画面时间倍率（终结慢动作期间 < 1）
+# Below 1 during the final slow motion.
 func get_time_scale() -> float:
 	if _slowmo_t <= 0.0:
 		return 1.0
@@ -5069,7 +5030,7 @@ func get_end_beat() -> Dictionary:
 	return _end_beat.duplicate()
 
 
-# K.O. 横幅：战场中央横贯一条暗带，金色（胜）/ 灰色（负）大字砸入后停留，约 1 秒内淡出（HUD 面板 0.6–0.75 秒后盖上）
+# Slams in and fades within about a second, just as the HUD result panel covers it.
 func _draw_ko_banner(font: Font, k: float) -> void:
 	if not bool(_end_beat.get("ko", false)):
 		return
@@ -5094,7 +5055,7 @@ func _draw_ko_banner(font: Font, k: float) -> void:
 	BattleText.draw_text(_overlay, font, Vector2(c.x - w * 0.5, c.y + float(px) * 0.36), text, px, Color(col, a), text != raw, maxi(4, px / 5), Color(0.05, 0.07, 0.1, a))
 
 
-# 观察者视角的胜负：有 winner_team 时与观察者队伍比较（2v2 的 winner 也是队伍 id）；平局 / 中止为 draw
+# Uses winner_team when present (in 2v2 the winner is also a team id). Aborted battles count as a draw.
 func _end_outcome(ev: Dictionary) -> String:
 	var wt := str(ev.get("winner_team", ""))
 	var w := str(ev.get("winner", ""))
@@ -5110,15 +5071,14 @@ func _end_outcome(ev: Dictionary) -> String:
 	return "defeat"
 
 
-# battle_ended：击倒时终结慢动作 + 战场中央 K.O. 横幅；胜利 = 金闪 + 轻震 + 胜者脚下金环 / 法阵、暴击星、彩纸并跳两下，
-# 失败 = 灰色 K.O. + 战场渐暗，不闪不震。低特效：保留慢动作、K.O.、闪光与金环，省略图集与彩纸。
-# 结算面板由 HUD 在 RESULT_BEAT 秒后弹出，这里的演出都在 1 秒内完成。
+# Everything here finishes within a second, because the HUD opens the result panel after RESULT_BEAT.
+# Low-effect mode keeps the slow motion, K.O. banner, flash and rings, and drops atlas art and confetti.
 func _on_battle_ended(ev: Dictionary) -> void:
 	_beam_locks.clear()
 	var outcome := _end_outcome(ev)
 	_end_beat = {"outcome": outcome, "t": 0.0, "winners": []}
 	_slowmo_t = 0.0
-	# driven_off：剧情战里对手自己退走，不是谁打赢了谁，不放胜利闪光和彩纸。
+	# driven_off: the story opponent retreated on its own, so there is no victory to celebrate.
 	if outcome == "draw" or str(ev.get("reason", "")) == "driven_off":
 		return
 	var low := is_low_effects()
@@ -5150,9 +5110,9 @@ func _on_battle_ended(ev: Dictionary) -> void:
 			_fx.spawn_prim("debris", _body(w, 1.8) + off, w.position, VICTORY_GOLD, {"style": "confetti", "n": 16, "life": 1.3, "delay": 0.08 * float(k)})
 
 
-# ---------------------------------------------------------------- 剧情战（story_stand.gd；普通对战 story_view 恒为空）
+# --- Story battles (story_stand.gd); story_view is empty in normal battles ---
 
-const STORY_LEAVE := 4.2      # 与 story_stand.LEAVE_TIME 一致
+const STORY_LEAVE := 4.2      # must match story_stand.LEAVE_TIME
 const STORY_MIST := Color("cfe3ec")
 const STORY_LAMP := Color("ffe27a")
 
@@ -5164,14 +5124,14 @@ func _on_story_beat(ev: Dictionary) -> void:
 	var low := is_low_effects()
 	match str(ev.get("phase", "")):
 		"mend":
-			# 湖水从四周聚到它身上，伤口合上
+			# Water gathers from all sides and closes the wound.
 			for n in 3:
 				_fx.spawn_ring(v.position, 84.0 - 14.0 * n, 10.0, Color("7fd4ff"), 4.0, 0.55 + 0.16 * n, 0.45)
 			if not low:
 				_ground_assets.spawn_asset(v.position, 120.0, AssetVfx.frames("splash_water"), 0.7, false)
 				_fx.spawn_prim("converge", _body(v), v.position, Color("b8ecff"), {"n": 12, "r": 60.0, "life": 0.7})
 		"helper":
-			# 灯塔的光先到：全场一闪、一道落雷、脚下灯环，然后才看见它
+			# The lighthouse light comes first: flash, bolt and lamp ring, and only then the helper appears.
 			_flash_t = FLASH_LIFE
 			_flash_color = STORY_LAMP
 			_shake_t = SHAKE_LIFE * 0.5
@@ -5190,7 +5150,7 @@ func _story_leave_progress() -> float:
 	return clampf(float(story.get("t", 0.0)) / STORY_LEAVE, 0.0, 1.0)
 
 
-# 退场时把对手一点点隐进雨雾里；援军脚边一直有一圈灯光。
+# The opponent fades into the mist as it leaves; the helper keeps a ring of lamplight.
 func _sync_story() -> void:
 	var story: Variant = sim.get("story_view") if sim != null else null
 	if not (story is Dictionary) or (story as Dictionary).is_empty():
@@ -5213,7 +5173,7 @@ func _draw_story(font: Font, k: float) -> void:
 			_overlay.draw_circle(glow, (26.0 + 13.0 * n + 4.0 * beat) * view_scale, Color(STORY_LAMP, 0.05 + 0.015 * beat))
 	var p := _story_leave_progress()
 	if p >= 0.0:
-		# 雨雾从远端漫下来
+		# Mist rolls in from the far edge.
 		var bands := 18
 		var reach: float = field_rect.size.y * (0.25 + 0.6 * smoothstep(0.0, 0.8, p))
 		for n in bands:
@@ -5224,11 +5184,11 @@ func _draw_story(font: Font, k: float) -> void:
 	var key := str(story.get("line", ""))
 	if key == "":
 		return
-	# 平时贴着战场上沿，不挡住打斗；退场时对手正往上沿退，改放到下半场。
+	# Sits at the top edge, out of the fight, and moves to the lower half while the opponent retreats upwards.
 	draw_battle_line(font, k, key, STORY_LAMP if helper != null else Color("bfe8ff"), 0.66 if p >= 0.0 else 0.0)
 
 
-# 战场上沿（at = 0）或战场高度 at 处的一行提示：剧情战和道馆场地规则共用。
+# One hint line at height `at` (0 = top edge, 1 = bottom). Shared by story battles and gym rules.
 func draw_battle_line(font: Font, k: float, key: String, col: Color, at: float) -> void:
 	var raw := BattleText.t(key)
 	var text := BattleText.shown(font, raw)
@@ -5247,7 +5207,7 @@ func draw_battle_line(font: Font, k: float, key: String, col: Color, at: float) 
 	BattleText.draw_text(_overlay, font, Vector2(c.x - w * 0.5, c.y + float(px) * 0.36), text, px, col, text != raw, maxi(3, px / 7), Color(0.02, 0.04, 0.07))
 
 
-# 胜者跳两下（收尾开始 0.3 秒后，每下 0.34 秒）
+# Two hops, starting 0.3 s into the ending, 0.34 s each.
 func _victory_hop(t: float) -> float:
 	var ht := t - 0.3
 	if ht <= 0.0 or ht >= 0.68:
@@ -5255,16 +5215,15 @@ func _victory_hop(t: float) -> float:
 	return 16.0 * sin(PI * fposmod(ht, 0.34) / 0.34)
 
 
-# ---------------------------------------------------------------- 入场 / 回收精灵球
+# --- Entering and leaving through the ball ---
 
-# 本方出生点后方（屏幕上本方在下、对方在上）略偏一侧：入场精灵球从这里抛出，换下时剪影被拉回这里
+# A little behind and to one side of the unit's spawn point: balls are thrown from here and recalled to here.
 func _ball_point(v) -> Vector2:
 	var dy := 1.0 if v.position.y >= arena_size.y * 0.5 else -1.0
 	return v.position + Vector2(-0.3 * dy, dy) * RECALL_REACH
 
 
-# 换人 / 开局入场：精灵球划弧落到出生点后开球（白爆 + 放射光线 + 阵营色短环），精灵在开球时才出现并回弹；
-# 低特效：不抛球，只留一道阵营色环 + 精灵自带闪白
+# The sprite appears only when the ball opens. Low-effect mode skips the throw and shows a ring instead.
 func _ball_enter_fx(v, ev: Dictionary = {}) -> void:
 	var col := _side_color(v.side)
 	if is_low_effects():
@@ -5274,11 +5233,11 @@ func _ball_enter_fx(v, ev: Dictionary = {}) -> void:
 		return
 	v.start_enter(UnitView.ENTER_BALL_TIME)
 	_fx.spawn_ball_enter(v.position, _ball_point(v), col, UnitView.ENTER_BALL_TIME, v.body_height(BODY_HEIGHT))
-	# 开球声对准球落地开启的瞬间，而不是抛出时
+	# Timed to the ball opening on the ground, not to the throw.
 	_sfx_cue("view_ball_open", v, ev, UnitView.ENTER_BALL_TIME)
 
 
-# 画面音效提示：delay > 0 时按画面时钟延后发出。
+# delay runs on the view clock.
 func _sfx_cue(type: String, v, src: Dictionary, delay: float = 0.0) -> void:
 	var cue := {"type": type, "unit_id": str(v.unit_id), "side": str(v.side)}
 	if src.has("time"):
@@ -5302,7 +5261,7 @@ func _flush_sfx_cues() -> void:
 		sfx_cue.emit(cue)
 
 
-# 换下回收：剪影先闪白再转红，加速缩小并被拉向精灵球；红色光束连接两者，结束时球合上闪一下
+# The silhouette turns white, then red, and shrinks faster and faster towards the ball.
 func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 	var p: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)
 	var r: Rect2 = g["rect"]
@@ -5312,14 +5271,14 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 	var sc := maxf(0.04, 1.0 - 0.96 * pull)
 	var sz := Vector2(r.size.x * sc * (1.0 - 0.25 * p), r.size.y * sc)
 	var ball_a := minf(1.0, p * 6.0) * (1.0 - maxf(0.0, p - 0.85) / 0.15)
-	# 伙伴回收（recall = 伙伴色）：光束与球用伙伴色，剪影保持白色（剪影标记 r >= 8，无法表现薄荷色）
+	# Partners keep a white silhouette: the marker needs red >= 8, which cannot express their mint colour.
 	var partner := g.has("recall")
 	var rc: Color = g.get("recall", RECALL_RED)
 	if bool(g.get("beam", true)):
 		var ba := sin(minf(1.0, p * 1.15) * PI) * 0.5 + 0.5 * (1.0 - p)
 		ci.draw_line(to, c, Color(rc, 0.35 * ba), 2.0 + 8.0 * (1.0 - p))
 		ci.draw_line(to, c, Color(1, 0.86, 0.82, 0.85 * ba) if not partner else Color(rc.lightened(0.6), 0.85 * ba), 2.0)
-	# 单位层材质的实色剪影标记（r >= 8）：白色剪影迅速转为纯红，饱和色精灵也不会残留原色
+	# Silhouette marker (red >= 8). Going quickly to pure red hides any leftover sprite colour.
 	var red := 0.0 if partner else minf(1.0, p * 5.0)
 	var tint := Color(SILHOUETTE_TINT, lerpf(1.0, 0.28, red), lerpf(1.0, 0.25, red))
 	ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5, sz), false, Color(tint, 1.0 - maxf(0.0, p - 0.8) * 5.0))
@@ -5329,10 +5288,10 @@ func _draw_recall_ghost(ci: CanvasItem, g: Dictionary) -> void:
 		ci.draw_circle(to, 5.0 + 9.0 * k, Color(1, 0.9, 0.88, 0.8 * (1.0 - k)))
 
 
-# ---------------------------------------------------------------- v3 事件：伙伴
+# --- Partner events ---
 
-# 伙伴入场：与主战同一套抛球开球，但球上半是伙伴色（本队薄荷 / 敌队橙），落点先亮起伙伴色召唤法阵，
-# 精灵在开球时才出现；低特效：不抛球，只留伙伴色环 + 精灵自带闪白。partner_summoned 与 unit_spawned 都可能到达，0.3 秒内去重。
+# Same throw as an active unit, in partner colours. partner_summoned and unit_spawned may both arrive,
+# so repeats within 0.3 s are ignored.
 func _partner_enter_fx(v) -> void:
 	var last: float = float(_partner_fx_at.get(v.unit_id, -10.0))
 	if _time - last < 0.3:
@@ -5370,13 +5329,13 @@ func _on_partner_returned(ev: Dictionary) -> void:
 		return
 	var col := _partner_color(str(ev.get("side", v.side)))
 	if reason == "fainted":
-		return   # 倒地表现由 unit_fainted 负责
+		return   # unit_fainted shows the collapse
 	if reason == "promoted":
-		# 只剩伙伴时转为主战：原地光圈，不消失
+		# The last unit standing becomes the active one: it stays and gets a ring.
 		_fx.spawn_ring(v.position, 8.0, 50.0, _side_color(v.side), 4.0, 0.45, 0.45)
 		return
 	if v.is_drawable() and v.faint_time < 0.0:
-		# 与主战换下同一套回收：白色剪影缩小被拉回伙伴色精灵球（光束 / 球为伙伴色）；低特效不画光束
+		# Same recall as an active unit, in partner colours.
 		var tex: Texture2D = v.current_texture()
 		if tex != null:
 			_ghosts.append({"tex": tex, "rect": v.posed_rect(tex, v.current_scale()), "t": 0.0, "color": col,
@@ -5419,14 +5378,14 @@ func _on_partner_support(ev: Dictionary) -> void:
 	if pos.distance_squared_to(v.position) > 64.0:
 		_fx.spawn_ring(pos, 6.0, 42.0, col, 3.0, 0.4, 0.5)
 		if not is_low_effects():
-			# 支援连线：伙伴 → 受益 / 受影响单位，落点一颗命中星
+			# Support link from the partner to each affected unit.
 			_fx.spawn_streak(_body(v), pos + Vector2(0, -BODY_HEIGHT), col, 0.35)
 			_pfx.spawn_asset(pos + Vector2(0, -BODY_HEIGHT), 52.0, AssetVfx.frames("hit_spark"), 0.32, false, col.lightened(0.3))
 	if show_heal:
 		_fx.spawn_plus(pos + Vector2(0, -BODY_HEIGHT), HEAL_COLOR, 6, 0.7)
 	elif show_shield:
 		_fx.spawn_dome(pos + Vector2(0, -BODY_HEIGHT), 38.0, SHIELD_COLOR, 0.6)
-	# 城都家族的伙伴技能没有单独的 partner.* 名字，直接用招式名，免得把 key 原样飘出来（电龙来帮忙时就会看到）。
+	# Some partner skills have no partner.* name; show the move name instead of leaking the raw key.
 	var support_key := "partner.%s" % profile_id
 	_spawn_ref(BattleText.loc_ref(support_key) if Loc.has_key(support_key) else BattleText.move_ref(profile_id, _cfg), _body(v, 4.0), col, 27.0, 1.0)
 
@@ -5445,7 +5404,7 @@ func _on_partner_skill(ev: Dictionary) -> void:
 	var body_k := _body_vfx_scale(v)
 	var tv = _views.get(str(ev.get("target_id", "")))
 	var from: Vector2 = v.position
-	# 契约：position 为技能目标位置（目标单位视图不存在时用它）
+	# position is the skill's target point, used when the target has no view.
 	var to: Vector2 = from + SpriteLibrary.dir_vector(v.dir) * 120.0
 	if tv != null:
 		to = tv.position
@@ -5473,7 +5432,7 @@ func _on_partner_skill(ev: Dictionary) -> void:
 	if kind in ["volley", "dash"]:
 		_fx.spawn_prim("speedlines", _body(v), _body(v) + (to - from).normalized() * 24.0 * body_k,
 			pcol, {"n": 2, "len": 16.0, "life": 0.18}, body_k)
-	# v5：伙伴技能也走招式 profile（起手；辅助类直接给目标命中表现，攻击类由 damage 事件负责）
+	# Supportive skills play their impact at once; for attacks the damage event does it.
 	var pctx := _ctx(v, tv, null if tv != null else to)
 	pctx["k"] = _regular_vfx_scale(move_id, v)
 	var ppid := get_vfx_profile_id(move_id)
@@ -5483,7 +5442,7 @@ func _on_partner_skill(ev: Dictionary) -> void:
 	_spawn_ref(_move_ref(move_id), _body(v, 4.2), pcol.lightened(0.2), 32.0, 1.3)
 
 
-# ---------------------------------------------------------------- v3 事件：进化 / 状态 / 技能
+# --- Evolution, statuses and skills ---
 
 func _on_evolved(ev: Dictionary) -> void:
 	var v = _ensure_view(str(ev.get("unit_id", "")))
@@ -5537,7 +5496,7 @@ func _on_status_applied(ev: Dictionary) -> void:
 		_spawn_move_accent(accent, c, axis, _move_color(status_move))
 	if cat not in ["rooted", "stun"]:
 		_fx.spawn_ring(c, 8.0, 36.0, col, 3.0, 0.35)
-	# 灼伤、中毒、睡眠和眩晕在施加时播放一次图集动画，低特效模式也保留。
+	# Burn, poison, sleep and stun play one atlas animation when applied, even in low-effect mode.
 	var sprite := _status_sprite_oneshot(v, cat)
 	# The application burst uses the same colors and shapes as the active status.
 	match cat:
@@ -5571,8 +5530,7 @@ func _on_status_applied(ev: Dictionary) -> void:
 	_push_text({"ref": ref, "priority": 2 if control else 1}, v.position + Vector2(-16, -v.body_height(BODY_HEIGHT) * 2.6), col, 28.0 if control else 24.0, 1.0, "")
 
 
-
-# 施加瞬间的一次性状态动画：放在常驻小图的位置附近、放大约两倍，播完一轮（0.6~1.1 秒）后淡出；无图集行返回 false
+# Plays once near the persistent icon at about twice its size. Returns false when the atlas has no row for it.
 func _status_sprite_oneshot(v, cat: String) -> bool:
 	var sprite_id: String = str(VfxLibrary.CATEGORY_SPRITE.get(cat, ""))
 	var frames: Dictionary = AssetVfx.frames(sprite_id) if sprite_id != "" else {}
@@ -5580,14 +5538,14 @@ func _status_sprite_oneshot(v, cat: String) -> bool:
 		return false
 	var sc: float = v.scale_shown
 	var slot: Array = STATUS_SPRITE_SLOTS.get(sprite_id, [Vector2.ZERO, 32.0, 1.0])
-	# 偏移略收：大图从常驻位置向身体靠一点，读得出“落在哪”，又不压住精灵正中
+	# Pulled slightly towards the body so the status reads clearly without covering the sprite.
 	var pos: Vector2 = _body(v) + (slot[0] as Vector2) * 0.8 * sc
 	var life := clampf(float((frames["regions"] as Array).size()) / float(frames["fps"]), 0.6, 1.1)
 	_pfx.spawn_asset(pos, STATUS_SPRITE_ONESHOT * sc, frames, life, false, Color(1, 1, 1, 0.85))
 	return true
 
 
-# 守住挡下攻击（核心 protect_blocked；旧版以 amount 0 的 damage + protected 表示）：屏障涟漪 + "守住！"
+# Older cores report a blocked hit as damage 0 with `protected` set.
 func _on_protect_blocked(ev: Dictionary) -> void:
 	var v = _views.get(str(ev.get("unit_id", ev.get("target_id", ""))))
 	if v == null or not v.is_drawable():
@@ -5608,7 +5566,7 @@ func _on_protect_blocked(ev: Dictionary) -> void:
 	_spawn_key("battle.fx.protected", {}, _body(v, 2.6), PROTECT_COLOR, 30.0, 0.9)
 
 
-# 招式状态被属性免疫拒绝（status_no_effect，如寄生种子对草属性）：目标头顶灰色"没有效果"，配色与"效果不佳"一致
+# The target's type is immune to the status.
 func _on_status_no_effect(ev: Dictionary) -> void:
 	var v = _views.get(str(ev.get("unit_id", "")))
 	if v == null or not v.is_drawable():
@@ -5616,7 +5574,6 @@ func _on_status_no_effect(ev: Dictionary) -> void:
 	_spawn_key("battle.fx.no_effect", {}, _body(v, 2.6), Color("c3ccd2"), 26.0, 1.0)
 
 
-# 叠层变化（同一状态再次施加且规则为 add_stack）：层数飘字 + 小圈
 func _show_status_move(ev: Dictionary, v, status: String, move_id: String) -> bool:
 	if SKARMORY_ARMOR_MOVES.has(move_id) and status.begins_with("defense_up"):
 		return true
@@ -5662,7 +5619,7 @@ func _on_status_expired(ev: Dictionary) -> void:
 		elif sid == "mark" and ev.get("move_id") == "adventure_magnetic_marker":
 			_fx.spawn_signature_scene("magnetic_release", _body(v), v.position, v.radius + 8.0, 0.29, true)
 	if v != null and v.is_drawable() and _status_cat(sid) == "protect" and ev.get("move_id", "") != "adventure_belly_block":
-		# 屏障消散：六角碎片
+		# The barrier breaks into hexagonal shards.
 		var c: Vector2 = _body(v)
 		var pts := PackedVector2Array()
 		for k in 6:
@@ -5702,7 +5659,7 @@ func _on_skill_used(ev: Dictionary) -> void:
 	if kind == "dash" or str(_move(move_id).get("type", "")) in ["ground", "rock"]:
 		_ground.impact(v.position, body_k)
 	var tv = _views.get(str(ev.get("target_id", "")))
-	# v5：变化 / 治疗 / 保护 / 场地招式的完整演出（攻击招式的起手由 attack_started 负责，避免重复）
+	# Attacks are left out because attack_started already played their cast.
 	if not (kind in ["melee", "projectile", "volley", "dash", "signature"]):
 		var pid := get_vfx_profile_id(move_id)
 		var sctx := _ctx(v, tv if tv != null else v)
@@ -5717,7 +5674,7 @@ func _on_skill_used(ev: Dictionary) -> void:
 	_spawn_ref(_move_ref(move_id), _body(v, 3.8), col.lightened(0.3), 28.0, 1.1)
 
 
-# ---------------------------------------------------------------- v3：木桶
+# --- Barrels ---
 
 func _barrel_entry(id: String, pos: Vector2) -> Dictionary:
 	if not _barrels.has(id):
@@ -5761,10 +5718,9 @@ func _on_barrel_damaged(ev: Dictionary) -> void:
 	var p := to_display(b["pos"]) + Vector2(0, -_barrel_radius)
 	_fx.spawn_sparks(p, WOOD.lightened(0.35), 6, 22.0, 0.25)
 	if not is_low_effects():
-		# 受击：暖色命中星 + 几片木屑
 		_pfx.spawn_asset(p, 56.0, AssetVfx.frames("hit_spark"), 0.32, false, Color("ffe2a8"))
 		_fx.spawn_prim("debris", p, p, WOOD, {"style": "rock", "n": 4, "life": 0.42})
-	# 数字放在 HP 条上方，不压条
+	# Above the HP bar, so the number does not cover it.
 	_spawn_raw(str(int(ev.get("amount", 0))), p + Vector2(18, -50), Color("f3e2c0"), 26.0, 0.7)
 
 
@@ -5780,7 +5736,6 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 	_fx.spawn_debris(p + Vector2(0, -_barrel_radius), WOOD, 12 if is_low_effects() else 16, 0.8)
 	_fx.spawn_ring(p, 8.0, 44.0, Color(0.95, 0.85, 0.6), 4.0, 0.4, 0.45)
 	if not is_low_effects():
-		# 碎裂：脚下压扁冲击波 + 铁箍碎块 + 贴地扬尘 + 轻震
 		_ground_assets.spawn_asset(p, 124.0, AssetVfx.frames("hit_heavy"), 0.55, true, Color("f3d9a8"))
 		_fx.spawn_prim("debris", p + Vector2(0, -_barrel_radius), p, Color("8a949c"), {"style": "rock", "n": 4, "life": 0.7})
 		_fx.spawn_prim("debris", p + Vector2(0, -2), p, FAINT_DUST, {"style": "dust", "n": 10, "life": 0.6})
@@ -5793,7 +5748,7 @@ func _on_barrel_broken(ev: Dictionary) -> void:
 		_spawn_key("battle.fx.barrel_ball", {"percent": pct}, p + Vector2(0, -_barrel_radius * 3.0), Color("ff8f86"), 30.0, 1.6, "ball")
 
 
-# sim.barrels 为权威；本地副本让预警倒计时在快照之间连续，并保留落地 / 受击动画状态
+# The simulation is authoritative. The local copy keeps countdowns smooth between snapshots and holds animation state.
 func _sync_barrels(delta: float) -> void:
 	var present: Dictionary = {}
 	var list = sim.get("barrels")
@@ -5825,7 +5780,7 @@ func _sync_barrels(delta: float) -> void:
 		if str(b["state"]) == "warning" and not present.has(id):
 			b["time_left"] = float(b["time_left"]) - delta
 		if bool(b["seen"]) and not present.has(id):
-			# 快照已移除（远程模式下 barrel_broken 可能晚到）：不再绘制
+			# Already gone from the snapshot; barrel_broken may still arrive later in remote mode.
 			_barrels.erase(id)
 			continue
 		b["flash"] = maxf(0.0, float(b["flash"]) - delta)
@@ -5839,7 +5794,6 @@ func _sync_barrels(delta: float) -> void:
 		b["shown_hp"] = move_toward(float(b["shown_hp"]), ratio, delta * 2.5)
 
 
-# 木桶触地：地面划痕 + 冲击环 + 轻震；全特效再加压扁的落地尘圈（dust_land）与两侧尘团
 func _barrel_touchdown(p: Vector2) -> void:
 	_ground.impact(p, 1.3)
 	_fx.spawn_ring(p, 6.0, 44.0, Color(0.85, 0.75, 0.6), 4.0, 0.35, 0.45)
@@ -5857,7 +5811,7 @@ func _draw_barrel_warning(ci: CanvasItem, b: Dictionary) -> void:
 	var tl: float = clampf(float(b["time_left"]), 0.0, warn)
 	var p := 1.0 - tl / warn
 	var r := _barrel_radius * 1.6
-	# 落点阴影：随倒计时变大变深
+	# The shadow grows and darkens with the countdown.
 	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.45))
 	ci.draw_circle(Vector2.ZERO, r * (0.35 + 0.65 * p), Color(0, 0, 0, 0.18 + 0.3 * p))
 	var blink := sin(_time * TAU * lerpf(3.0, 10.0, p)) > 0.0
@@ -5868,7 +5822,7 @@ func _draw_barrel_warning(ci: CanvasItem, b: Dictionary) -> void:
 		var a0 := spin + TAU * float(k) / float(segs)
 		ci.draw_arc(Vector2.ZERO, r + 14.0 - 8.0 * p, a0, a0 + TAU / float(segs) * 0.5, 6, Color(BARREL_WARN, 0.7), 3.0, true)
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# 落点虚影：淡色桶身 + 随预警圈闪烁的黄色剪影，告诉玩家“这里要落木桶”，又不会被看成已落地
+	# A pale barrel with a blinking yellow silhouette: clearly the landing spot, but not a barrel that has landed.
 	var ghost := _barrel_sprite_rect(c)
 	_draw_barrel_frame(ci, ghost, 0, Color(1.0, 0.92, 0.6, lerpf(0.16, 0.3, p)))
 	_draw_barrel_frame(ci, ghost, BARREL_FRAME_FLASH, Color(BARREL_WARN, 0.28 if blink else 0.1))
@@ -5887,7 +5841,7 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 		var k2 := (land_t - BARREL_DROP_TIME) / 0.2
 		squash = 1.0 - 0.18 * sin(k2 * PI)
 	var wob: float = sin(_time * 50.0) * 2.5 * (float(b["wobble"]) / 0.3)
-	# 阴影：下落中随高度从小到大
+	# The shadow grows as the barrel falls.
 	var fall_k := 1.0 if drop > -1.0 else clampf(land_t / BARREL_DROP_TIME, 0.0, 1.0)
 	ci.draw_set_transform(c, 0.0, Vector2(1.0, 0.42))
 	ci.draw_circle(Vector2.ZERO, r * (0.5 + 0.5 * fall_k), Color(0, 0, 0, 0.2 + 0.15 * fall_k))
@@ -5896,18 +5850,17 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 	var body := _barrel_sprite_rect(base, squash)
 	var w := body.size.x
 	var ratio := float(b["hp"]) / float(maxi(1, int(b["max_hp"])))
-	# 下落速度线：桶身上方两道竖线，越接近地面越短越淡
+	# Fall lines above the barrel fade near the ground.
 	if drop < -1.0:
 		var sl := minf(60.0, -drop * 0.5)
 		for sx in [-0.3, 0.3]:
 			var lx: float = base.x + w * float(sx)
 			ci.draw_line(Vector2(lx, body.position.y - 6.0 - sl), Vector2(lx, body.position.y - 6.0), Color(1, 0.95, 0.85, 0.55 * (sl / 60.0)), 2.0)
-	# 像素图：按剩余 HP 换裂纹帧；受击时叠白剪影闪一下
 	_draw_barrel_frame(ci, body, barrel_frame(ratio), Color.WHITE)
 	var flash: float = float(b["flash"])
 	if flash > 0.0:
 		_draw_barrel_frame(ci, body, BARREL_FRAME_FLASH, Color(1, 1, 1, 0.85 * flash / BARREL_FLASH_TIME))
-	# HP 条（落地后）
+	# HP bar, once landed.
 	if land_t >= BARREL_DROP_TIME:
 		var bar := Rect2(base.x - 20.0, body.position.y - 10.0, 40.0, 5.0)
 		ci.draw_rect(bar.grow(1.5), Color(0.04, 0.07, 0.09, 0.85))
@@ -5915,15 +5868,15 @@ func _draw_barrel(ci: CanvasItem, b: Dictionary) -> void:
 		ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), Color("e0a050"))
 
 
-# 剩余 HP 比例 → 图条帧：> 2/3 完好，> 1/3 裂纹，其余重裂
+# Above 2/3 HP intact, above 1/3 cracked, otherwise badly cracked.
 static func barrel_frame(ratio: float) -> int:
 	if ratio > 0.67:
 		return 0
 	return 1 if ratio > 0.34 else 2
 
 
-# 木桶图在世界中的矩形：桶腰宽度沿用旧矢量桶的 _barrel_radius × 1.25 × 1.7 + 描边（默认半径约 2.2× 像素，
-# 与单位精灵 2.5× 接近），底边落在落点（base）；squash < 1 时压扁变宽（落地回弹）
+# The base rests on `base`. The width comes from _barrel_radius and gives about 2.2x pixels, close to the 2.5x of units.
+# squash < 1 flattens and widens the barrel for the landing bounce.
 func _barrel_sprite_rect(base: Vector2, squash: float = 1.0) -> Rect2:
 	var s := (_barrel_radius * 1.25 * 1.7 + 4.0) / BARREL_SPRITE_WAIST
 	var sz := Vector2(BARREL_SPRITE_SIZE.x * s * (2.0 - squash), BARREL_SPRITE_SIZE.y * s * squash)
@@ -6123,8 +6076,7 @@ func _draw_status_flare(ci: CanvasItem, v, col: Color, rage: bool, low: bool) ->
 			ci.draw_line(foot, foot + Vector2(side * 3.0, -height * 0.42) * sc, Color(col.lightened(0.52), 0.92 * col.a), 2.8, true)
 
 
-
-# 飘字：raw 为不需翻译的数字；key / ref 在绘制时经 Loc 解析（切换语言后在飞的飘字也会变）。icon："draw" | "ball" | ""
+# Raw text needs no translation; keys and refs resolve while drawing. icon is "draw", "ball" or "".
 func _spawn_raw(text: String, display_pos: Vector2, color: Color, size: float, life: float = TEXT_LIFE, icon: String = "") -> void:
 	_push_text({"text": text}, display_pos, color, size, life, icon)
 
@@ -6140,9 +6092,9 @@ func _spawn_ref(ref: Dictionary, display_pos: Vector2, color: Color, size: float
 func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: float, life: float, icon: String) -> void:
 	if quiet_combat_text and entry.has("ref"):
 		return
-	# 2v2 / 拥挤时同时存在的飘字减半（特效密度降级的一部分）
+	# Halve the floating text when crowded.
 	var cap: int = 12 if _crowded() else (MAX_TEXTS if _fx.density >= 0.999 else maxi(8, roundi(float(MAX_TEXTS) * _fx.density * 0.8)))
-	# 持续恢复与状态每帧会生成相同字样；同一单位短时间内只保留一次。
+	# Continuous healing and statuses repeat the same text; keep one per unit for a short time.
 	if entry.has("ref") or (entry.has("text") and str(entry["text"]).begins_with("+")):
 		for old in _texts:
 			if float(old.get("t", 1.0)) < 0.45 and old.get("ref", {}) == entry.get("ref", {}) and old.get("text", "") == entry.get("text", "") \
@@ -6160,7 +6112,7 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 		if int(entry.priority) < int(_texts[victim].get("priority", 1)):
 			return
 		_texts.remove_at(victim)
-	# 同一目标同一瞬间可能同时受到普通攻击、个性追加伤害和中毒；逐层错开数字。
+	# Several hits can land on one target in the same instant; stack their numbers.
 	var nearby := 0
 	for old in _texts:
 		if float(old.get("t", 1.0)) < 0.3 and (old.get("anchor", old["pos"]) as Vector2).distance_to(display_pos) < 18.0:
@@ -6175,7 +6127,7 @@ func _push_text(entry: Dictionary, display_pos: Vector2, color: Color, size: flo
 	_texts.append(entry)
 
 
-# 当前飘字的文本（按当前语言解析，测试用）
+# Resolved in the current language.
 func get_floating_texts() -> Array[String]:
 	var out: Array[String] = []
 	for tx in _texts:
@@ -6189,7 +6141,7 @@ func _text_of(tx: Dictionary) -> String:
 	return str(tx.get("text", ""))
 
 
-# ---------------------------------------------------------------- 绘制
+# --- Drawing ---
 
 func _draw() -> void:
 	draw_rect(field_rect, MARGIN_COLOR)
@@ -6205,17 +6157,17 @@ func _draw_units() -> void:
 	_draw_field_zones(ci)
 	_draw_ultimate_zones(ci)
 	_draw_recoiling_beams(ci)
-	# 1. 绝招预警区域（最底层，单位画在上面）
+	# Draw order, back to front. Ultimate warnings go under everything.
 	for id in _tele:
 		if not bool((_tele[id] as Dictionary)["gone"]):
 			_draw_signature_telegraph(ci, _tele[id])
-	# 1b. 木桶落点预警
+	# Barrel landing spots.
 	for id in _barrels:
 		if str((_barrels[id] as Dictionary)["state"]) == "warning":
 			_draw_barrel_warning(ci, _barrels[id])
-	# 1c. v7 个性区域（快照 zones）：危险区更醒目，低特效模式只省略装饰
+	# Trait zones from the snapshot.
 	_identity.draw_zones(ci, _time)
-	# 2. 地面层：前摇范围 / 瞄准线、目标标记、施法光环
+	# Ground marks: windup ranges, aim lines, target marks, channel auras.
 	for uid in _views:
 		var v = _views[uid]
 		if not v.visible or not v.is_drawable() or v.faint_time >= 0.0:
@@ -6229,16 +6181,16 @@ func _draw_units() -> void:
 			var tv = _views[v.target_id]
 			if tv.visible and tv.faint_time < 0.0:
 				_draw_target_mark(ci, tv.position, _side_color(v.side), 0.55)
-	# 3. 瞄准预览（绝招区域 / 单位高亮 / 伙伴落点）
+	# Aim preview.
 	_draw_aim_preview(ci)
-	# 4. 阴影与阵营底圈（伙伴虚线环）
+	# Shadows and team rings.
 	_order.clear()
 	for uid in _views:
 		var v = _views[uid]
 		if v.visible and v.is_drawable():
 			v.draw_ground(ci, _side_color(v.side), _partner_color(v.side))
 			_order.append(v)
-	# 5. 落地木桶（地面物件，单位可从上面经过：不参与碰撞）
+	# Barrels do not collide, so units may walk over them.
 	for id in _barrels:
 		if str((_barrels[id] as Dictionary)["state"]) == "landed":
 			_draw_barrel(ci, _barrels[id])
@@ -6248,7 +6200,7 @@ func _draw_units() -> void:
 		for trail in _speed_trails:
 			var fade: float = pow(1.0 - float(trail["t"]) / SPEED_TRAIL_LIFE, 1.5)
 			ci.draw_texture_rect(trail["tex"], trail["rect"], false, Color(trail["color"], 0.42 * fade))
-	# 6. 精灵按 y 排序（单位很少，插入排序无分配）
+	# Sprites sorted by y. Insertion sort: few units and no allocation.
 	for a in range(1, _order.size()):
 		var item = _order[a]
 		var b := a - 1
@@ -6285,7 +6237,7 @@ func _draw_units() -> void:
 				_draw_fire_vortex(ci, field, true)
 	_draw_healing_auras(ci)
 	_draw_ultimate_clones(ci)
-	# 7. 换下单位的残影：收缩、闪白、淡出（换人回收为红色剪影被拉回精灵球）
+	# Afterimages of units that left.
 	for g in _ghosts:
 		if g.has("to"):
 			_draw_recall_ghost(ci, g)
@@ -6296,7 +6248,7 @@ func _draw_units() -> void:
 		var c := r.get_center()
 		var sz := Vector2(r.size.x * sc, r.size.y * (1.0 + p * 0.3) * sc)
 		ci.draw_texture_rect(g["tex"], Rect2(c - sz * 0.5 + Vector2(0, -p * 30.0), sz), false, Color(4, 4, 4, 1.0 - p))
-	# 8. 护盾气泡与持续状态
+	# Shields and persistent statuses.
 	for v in _order:
 		if v.shield_left > 0.0 and v.faint_time < 0.0:
 			_draw_shield_bubble(ci, v)
@@ -6306,9 +6258,9 @@ func _draw_units() -> void:
 			ci.draw_line(left, left + Vector2.RIGHT * width, Color("4e372c"), 4.0, true)
 			ci.draw_line(left, left + Vector2.RIGHT * width * v.recovery_cue_left / v.recovery_cue_total, Color("ffe6b8"), 2.0, true)
 		_draw_status_fx(ci, v)
-	# 9. 投射物
+	# Projectiles.
 	_draw_projectiles(ci)
-	# 10. HP 条、定位 / 伙伴徽章、阶段星标、个性计数标记
+	# HP bars, badges, stage stars and trait counters.
 	_counter_pips = []
 	var bar_bounds := Rect2(Vector2.ZERO, arena_size)
 	for v in _order:
@@ -6317,7 +6269,6 @@ func _draw_units() -> void:
 			_counter_pips.append({"unit_id": str(v.unit_id), "pips": v.last_pips})
 
 
-# 预警配色：本人青 / 队友紫 / 敌队红黄（敌我一眼可分）
 func _telegraph_colors(side: String) -> Array[Color]:
 	match _rel(side):
 		"self":
@@ -6327,8 +6278,8 @@ func _telegraph_colors(side: String) -> Array[Color]:
 	return [ENEMY_TELEGRAPH, ENEMY_TELEGRAPH_EDGE]
 
 
-# 绝招预警：区域填充随前摇加深；外圈从 1.6 倍收缩到区域边界（倒计时）；边框闪烁频率随剩余时间加快。
-# 对方预警用红 / 黄警示色并加旋转虚线与向前流动的亮线，本方用青色。
+# The fill deepens during the windup, an outer edge closes in as a countdown, and the border blinks faster near the end.
+# Enemy warnings add rotating dashes and lines that flow forwards.
 func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 	var d: Dictionary = entry["data"]
 	var windup: float = maxf(0.05, float(d.get("windup", 1.0)))
@@ -6393,14 +6344,14 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 			_fill_rect_dir(ci, o, dir, length, w, Color(0.1, 0.0, 0.02, 0.28))
 		_fill_rect_dir(ci, o, dir, length, w, Color(base, (0.34 if enemy else 0.2) + 0.08 * progress))
 		_fill_rect_dir(ci, o, dir, length * progress, w, Color(base, 0.4 if enemy else 0.32))
-		# 收缩边：从 1.7 倍宽收到区域宽度
+		# The closing edge starts 1.7 times as wide as the area.
 		var ww := w * (1.0 + 0.7 * (1.0 - progress))
 		for s in [-1.0, 1.0]:
 			ci.draw_line(o + n * ww * 0.5 * s, o + dir * length + n * ww * 0.5 * s, Color(base, 0.55), 2.0)
 			ci.draw_line(o + n * w * 0.5 * s, o + dir * length + n * w * 0.5 * s, edge_col, 4.0)
 		ci.draw_line(o + dir * length + n * w * 0.5, o + dir * length - n * w * 0.5, edge_col, 4.0)
 		if enemy:
-			# 短亮线沿实际攻击方向推进。
+			# Short bright lines advance in the attack direction.
 			var spacing := 46.0
 			var off := fmod(_time * 140.0, spacing)
 			var k := 0
@@ -6423,10 +6374,10 @@ func _draw_signature_telegraph(ci: CanvasItem, entry: Dictionary) -> void:
 			for k in segs:
 				var a0 := spin + TAU * float(k) / float(segs)
 				ci.draw_arc(c, r + 9.0, a0, a0 + TAU / float(segs) * 0.5, 6, Color(edge, 0.9), 3.0, true)
-			# 中心警示符号
+			# Exclamation mark.
 			ci.draw_line(c + Vector2(0, -14), c + Vector2(0, 4), Color(edge, 0.9), 5.0)
 			ci.draw_circle(c + Vector2(0, 11), 3.0, Color(edge, 0.9))
-		# 施放者到区域中心的连线
+		# Line from the caster to the area.
 		var caster = _views.get(str(d.get("unit_id", "")))
 		if caster != null:
 			ci.draw_dashed_line(caster.position, c, Color(base, 0.6), 2.0, 8.0)
@@ -6584,7 +6535,7 @@ func _draw_channel_aura(ci: CanvasItem, v) -> void:
 	ci.draw_arc(Vector2.ZERO, v.radius + 10.0 + pulse * 6.0, 0.0, TAU, 32, Color(col, 0.9), 4.0, true)
 	ci.draw_circle(Vector2.ZERO, v.radius + 6.0, Color(col, 0.18 + 0.12 * pulse))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
-	# 上升的能量线
+	# Rising energy lines.
 	for k in 4:
 		var ph := fmod(_time * 1.8 + float(k) * 0.25, 1.0)
 		var x: float = v.position.x + (float(k) - 1.5) * 10.0
@@ -6654,14 +6605,14 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 	var valid := bool(_aim.get("valid", true))
 	match kind:
 		"signature":
-			_aim_shape = _compute_aim_shape(_aim)   # 施放者在移动：每帧按当前位置重算
+			_aim_shape = _compute_aim_shape(_aim)   # the caster moves, so recompute every frame
 			if _aim_shape.is_empty():
 				return
 			var col: Color = AIM_COLOR if valid else INVALID_COLOR
 			var origin := to_display(_aim_shape["origin"])
 			var dir := dir_to_display(_aim_shape["direction"])
 			var aim_pt := to_display(_aim["point"])
-			# 射程圈（虚线）
+			# Dashed range ring.
 			var rng: float = float(_aim_shape["range"])
 			var dashes := 36
 			var bounds := Rect2(Vector2.ZERO, arena_size).grow(-2.0)
@@ -6669,7 +6620,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 				if k % 2 == 0:
 					var a0 := TAU * float(k) / float(dashes)
 					var a1 := a0 + TAU / float(dashes)
-					# 只画落在战场内的虚线段（World 层不裁剪）
+					# Only dashes inside the arena, because the World layer does not clip.
 					if bounds.has_point(origin + Vector2(cos(a0), sin(a0)) * rng) and bounds.has_point(origin + Vector2(cos(a1), sin(a1)) * rng):
 						ci.draw_arc(origin, rng, a0, a1, 4, Color(col, 0.45), 2.0, true)
 			if str(_aim_shape["shape"]) == "line":
@@ -6688,7 +6639,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 				ci.draw_dashed_line(origin, c, Color(col, 0.7), 2.0, 8.0)
 			_draw_reticle(ci, aim_pt + Vector2(0, BODY_HEIGHT * 0.6), col, 0.5)
 		"partner":
-			# 伙伴入场点（本方主战出生点 + 偏移）。
+			# Partner entry point.
 			var colp: Color = PARTNER_ALLY if valid else INVALID_COLOR
 			var at := to_display(partner_spawn_world(viewer_side))
 			var pulse := 0.5 + 0.5 * sin(_time * 6.0)
@@ -6713,7 +6664,7 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 				ci.draw_polyline(PackedVector2Array([Vector2(xx - 7.0, yy2 + 5.0), Vector2(xx, yy2 - 3.0), Vector2(xx + 7.0, yy2 + 5.0)]), Color(cole, 1.0 - ph), 3.5)
 			_draw_target_mark(ci, ve.position, cole, 0.95)
 		"blocked":
-			# 不可作为目标的单位（2v2 队友）：红色目标框
+			# Red frame on units that cannot be targeted (2v2 teammates).
 			var vb = _views.get(str(_aim.get("unit_id", "")))
 			if vb != null and vb.visible:
 				ci.draw_circle(_body(vb), 38.0, Color(INVALID_COLOR, 0.16))
@@ -6737,8 +6688,8 @@ func _draw_aim_preview(ci: CanvasItem) -> void:
 			_draw_target_mark(ci, v.position, col2, 0.95)
 
 
-# 伙伴入场点（世界坐标）：本席位主战出生点 + arena.partner_spawn_offset（B 队取反）。
-# 2v2 出生点取 arena.spawns_2v2；配置尚未提供时退回该席位当前主战位置。
+# World position: the side's spawn plus arena.partner_spawn_offset (negated for team B).
+# In 2v2 it falls back to the active unit's position when arena.spawns_2v2 is missing.
 func partner_spawn_world(side: String) -> Vector2:
 	var arena: Dictionary = _cfg.get("arena", {})
 	var off: Array = arena.get("partner_spawn_offset", [56, 0])
@@ -6773,7 +6724,7 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 		return
 	var target: Vector2 = tv.position if tv != null else origin + SpriteLibrary.dir_vector(v.dir) * 80.0
 	if tv == null and _barrels.has(str(v.windup_target_id)):
-		# v3：目标是木桶
+		# The target may be a barrel.
 		target = to_display((_barrels[str(v.windup_target_id)] as Dictionary)["pos"])
 	var dirv := target - origin
 	if dirv.length_squared() < 1.0:
@@ -6825,7 +6776,7 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 			ci.draw_dashed_line(origin + ray * v.radius, origin + ray * rng, Color(col, 0.3 + progress * 0.34), 2.0, 9.0)
 		return
 	if str(m.get("kind", "melee")) == "melee" and pattern != "wave":
-		# 近战：扇形范围，内圈随前摇填满
+		# Melee: a cone whose inner part fills up during the windup.
 		var reach: float = rng + v.radius
 		var half := deg_to_rad(42.0)
 		var base_ang := dirv.angle()
@@ -6833,7 +6784,7 @@ func _draw_attack_windup(ci: CanvasItem, v, progress: float) -> void:
 		_fill_cone(ci, origin, base_ang, half, reach * progress, Color(col, 0.30))
 		ci.draw_arc(origin, reach, base_ang - half, base_ang + half, 12, Color(col, 0.85), 2.5, true)
 	else:
-		# 远程（非追踪）：直线瞄准线指向发射瞬间的目标位置；射程弧淡显
+		# Ranged, non-homing: a line to the target position at launch.
 		var start: Vector2 = origin + dirv * (v.radius + 4.0)
 		var end := target
 		var w := 2.0 + 2.0 * progress
@@ -6863,7 +6814,7 @@ func _draw_reticle(ci: CanvasItem, pos: Vector2, col: Color, progress: float) ->
 	ci.draw_circle(c, 3.0, Color(col, 0.9))
 
 
-# 目标标记：四角括号，轻微呼吸
+# Four corner brackets that breathe slightly.
 func _draw_target_mark(ci: CanvasItem, pos: Vector2, col: Color, alpha: float) -> void:
 	var c := pos + Vector2(0, -BODY_HEIGHT * 0.8)
 	var h := 30.0 + sin(_time * 5.0) * 2.0
@@ -6896,7 +6847,7 @@ func _draw_projectiles(ci: CanvasItem) -> void:
 		var mid: String = str(pd.get("move_id", ""))
 		var m := _move(mid)
 		var col: Color = TYPE_COLORS.get(str(m.get("type", "normal")), Color.WHITE)
-		# v5：弹道外观 / 拖尾来自招式 profile.travel（缺省按属性）
+		# Shape and trail come from profile.travel, or from the type.
 		var profile_id: String = get_vfx_profile_id(mid)
 		var travel: Dictionary = get_vfx_library().travel(profile_id)
 		var recipe := str(pd.get("shape", ""))
@@ -7106,7 +7057,7 @@ static func _projectile_shape(configured: String, type: String) -> String:
 		_: return "star"
 
 
-# 投射物矢量外观（显示坐标，pos = 弹体中心，dir = 飞行方向）
+# pos is the centre of the projectile, dir its flight direction, both in display space.
 func _draw_travel_shape(ci: CanvasItem, shape: String, pos: Vector2, dir: Vector2, col: Color, k: float, t: float) -> void:
 	var n := Vector2(-dir.y, dir.x)
 	var s := 9.0 * k
@@ -7245,13 +7196,12 @@ func _disp_to_screen(p: Vector2) -> Vector2:
 	return view_origin + p * view_scale
 
 
-# Overlay：头顶 / 脚下标签与飘字。标签（瞄准、绝招预警施放者、自动绝招倒计时、木桶倒计时、2v2 单位标签）先收集，
-# 再按优先级避让：依次尝试原位 / 上下错开，仍放不下时改用简短版本（只留秒数），可选标签（2v2 脚下标签、木桶倒计时）直接省略。
-# 4 主战 + 2 伙伴同屏时名字与倒计时不互相重叠；最近一帧的结果见 get_overlay_labels()。
+# Labels and floating text. Labels are collected first and then placed by priority: original spot, shifted up or down,
+# then a short version. Optional ones (2v2 name tags, barrel countdowns) are dropped when nothing fits.
 func _draw_overlay() -> void:
 	_update_phys()
 	var font: Font = Loc.font()
-	var k := view_scale / 1.5    # 文本随战场缩放（基准 720 宽 ≈ 1.5）
+	var k := view_scale / 1.5    # text scales with the arena; 720 px wide is about 1.5
 	var team_mode := TeamView.is_team_mode(sim)
 	var specs: Array = []
 	if not _aim.is_empty():
@@ -7259,7 +7209,7 @@ func _draw_overlay() -> void:
 		if not aim_spec.is_empty():
 			specs.append(aim_spec)
 	if not quiet_combat_text:
-		# 施放者头顶：招式名 + 倒计时（敌队红底、本人青底、队友紫底）
+		# Above the caster: move name and countdown.
 		for id in _tele:
 			var e: Dictionary = _tele[id]
 			if bool(e["gone"]):
@@ -7283,7 +7233,7 @@ func _draw_overlay() -> void:
 			specs.append({"kind": "telegraph", "prio": 1 if rel == "enemy" else 2, "anchor": _disp_to_screen(_head_pos(v)),
 				"text": "%s %.1f" % [_move_name(str(d.get("move_id", ""))), tl], "short": "%.1f" % tl,
 				"px": maxi(_min_px(), roundi(26.0 * k)), "bg": bg, "fg": fg, "blink": rel == "enemy", "dirs": [0, -1, -2, 1]})
-	# 满级主战：手动优先窗口内"即将自动释放"倒计时环 + 文案；窗口已过则显示等待自动释放。2v2 中他人的倒计时只显示秒数
+	# Countdown to an automatic ultimate. In 2v2 the other players' countdowns show seconds only.
 	for side in TeamView.sides(sim):
 		var uid := _active_id(str(side))
 		var left := get_auto_countdown(uid)
@@ -7306,7 +7256,7 @@ func _draw_overlay() -> void:
 			"text": short if (quiet_combat_text or (team_mode and rel2 != "self")) else txt, "short": short,
 			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": bg2, "fg": col2, "blink": left <= 1.0, "dirs": [0, -1, -2, 1],
 			"ring": clampf(left / maxf(0.1, _auto_window), 0.0, 1.0), "ring_r": 15.0 * k + 4.0, "ring_k": k})
-	# 木桶预警倒计时
+	# Barrel countdown.
 	for id in _barrels:
 		var b: Dictionary = _barrels[id]
 		if str(b["state"]) != "warning":
@@ -7314,7 +7264,7 @@ func _draw_overlay() -> void:
 		var bt := "%.1f" % maxf(0.0, float(b["time_left"]))
 		specs.append({"kind": "barrel", "prio": 5, "anchor": _disp_to_screen(to_display(b["pos"]) + Vector2(0, -112.0)), "text": bt, "short": "",
 			"px": maxi(_min_px(), roundi(22.0 * k)), "bg": Color(0.3, 0.22, 0.02, 0.9), "fg": BARREL_WARN, "blink": true, "dirs": [0, -1, 1], "optional": true})
-	# 2v2：在场主战脚下的玩家标签（我方 / 队友 / 对手 n），与顶部状态卡头像下的小牌一致；放不下时省略
+	# 2v2 player tags under active units.
 	if team_mode:
 		for side in TeamView.sides(sim):
 			var v3 = _views.get(_active_id(str(side)))
@@ -7348,7 +7298,7 @@ func _draw_overlay() -> void:
 			sp2 = _float_avoid(sp2, w, float(size_px))
 		var icon: String = str(tx.get("icon", ""))
 		var icon_w := float(size_px) * 1.1 if icon != "" else 0.0
-		# 不越出战场矩形（对方半场顶部的飘字不压到顶部面板）
+		# Stay inside the arena so text at the top does not cover the HUD.
 		var half_w := (w + icon_w) * 0.5
 		if field_rect.size.x > half_w * 2.0:
 			sp2.x = clampf(sp2.x, field_rect.position.x + half_w, field_rect.end.x - half_w)
@@ -7364,8 +7314,8 @@ func _draw_overlay() -> void:
 	_gym.overlay(_overlay, font, k)
 
 
-# 头顶状态行（每个在场单位一行，主战与伙伴各自一行）：类别图标 + 层数（×n，>1 时）+ 剩余整秒。
-# 屏幕像素排版：字号不低于物理 MIN_TEXT_PX；超过 STATUS_ROW_MAX 个时最后一格显示 +n。
+# One row per unit on the field: category icon, stacks above 1, whole seconds left. Laid out in screen pixels
+# with a minimum text size; beyond STATUS_ROW_MAX the last cell shows +n.
 func _draw_status_rows(font: Font, k: float) -> void:
 	_status_rows = []
 	var px: int = maxi(_min_px(), roundi(17.0 * k))
@@ -7403,7 +7353,7 @@ func _draw_status_rows(font: Font, k: float) -> void:
 		var anchor := _disp_to_screen(v.status_row_anchor())
 		var x := clampf(anchor.x - total * 0.5, field_rect.position.x + 2.0, maxf(field_rect.position.x + 2.0, field_rect.end.x - total - 2.0))
 		var cy := clampf(anchor.y, field_rect.position.y + r + 2.0, field_rect.end.y - r - 2.0)
-		# 相邻单位（主战与伙伴挨着）的状态行互相避让：重叠时向上错开一行
+		# Move up a row when neighbouring units' rows overlap.
 		for _try in 3:
 			var probe := Rect2(x - 1.0, cy - r - 1.0, total + 3.0, r * 2.0 + 2.0)
 			var hit := false
@@ -7420,7 +7370,7 @@ func _draw_status_rows(font: Font, k: float) -> void:
 			var e2: Dictionary = it["e"]
 			var ic := Vector2(x + r, cy)
 			var cat: String = str(e2["category"])
-			# 底板：深色胶囊，保证数字在任何地形上可读；伙伴的状态行加伙伴色描边，与主战区分
+			# A dark plate keeps numbers readable on any terrain. Partner rows get an outline in the partner colour.
 			var plate := Rect2(x - 1.0, cy - r - 1.0, float(it["w"]) + 3.0, r * 2.0 + 2.0)
 			_overlay.draw_rect(plate, Color(0.04, 0.07, 0.09, 0.7 * a))
 			if v.is_partner:
@@ -7438,7 +7388,7 @@ func _draw_status_rows(font: Font, k: float) -> void:
 		_status_rows.append({"unit_id": str(uid), "items": row_items, "more": more, "partner": bool(v.is_partner)})
 
 
-# 2v2 拥挤时飘字避开已放置的标签（向上错开，最多 3 次）
+# In crowded 2v2 fights text avoids placed labels by moving up, at most three times.
 func _float_avoid(base: Vector2, w: float, px: float) -> Vector2:
 	var p := base
 	for _i in 3:
@@ -7454,7 +7404,7 @@ func _float_avoid(base: Vector2, w: float, px: float) -> Vector2:
 	return p
 
 
-# 最近一帧实际绘制的标签：[{kind, prio, rect(屏幕), text}]（测试用：检查互不重叠、简化与省略）
+# Labels drawn in the last frame: [{kind, prio, rect (screen), text}]
 func get_overlay_labels() -> Array:
 	var out: Array = []
 	for lab in _labels:
@@ -7462,7 +7412,7 @@ func get_overlay_labels() -> Array:
 	return out
 
 
-# 标签矩形（屏幕坐标，含自动绝招的倒计时环）；横向夹在战场矩形内，纵向不越过战场顶 / 底
+# Screen rectangle including the countdown ring, kept inside the arena.
 func _label_rect(font: Font, spec: Dictionary, text: String, offset_steps: int) -> Rect2:
 	var px: int = int(spec["px"])
 	var shown_text := BattleText.shown(font, text)
@@ -7506,7 +7456,7 @@ func _layout_labels(font: Font, specs: Array) -> Array:
 			if done:
 				break
 		if not done and not bool(spec.get("optional", false)):
-			# 必须显示（瞄准 / 预警 / 本人倒计时）：用简短版本放到离原位最远的候选处（极端拥挤时允许重叠）
+			# Required label: use the short version at the last candidate spot, even if it overlaps.
 			var text2: String = variants[variants.size() - 1]
 			var dirs: Array = spec["dirs"]
 			var lab2 := spec.duplicate()
@@ -7548,7 +7498,7 @@ func _draw_pill_rect(font: Font, r: Rect2, text: String, size_px: int, bg: Color
 	BattleText.draw_text(_overlay, font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + float(size_px) * 0.36), shown_text, size_px, fg, shown_text != text)
 
 
-# 奖励图标：draw = 卡牌（蓝色卡面 + 加号），ball = 精灵球
+# draw = a card with a plus sign, ball = a capture ball.
 func _draw_reward_icon(c: Vector2, r: float, icon: String, a: float) -> void:
 	if icon == "ball":
 		_overlay.draw_circle(c, r, Color(1, 1, 1, a))
@@ -7568,7 +7518,7 @@ func _draw_reward_icon(c: Vector2, r: float, icon: String, a: float) -> void:
 		_overlay.draw_line(c - Vector2(0, r * 0.4), c + Vector2(0, r * 0.4), Color(0.05, 0.07, 0.1, a), maxf(1.0, r * 0.22))
 
 
-# 瞄准标签：换人"换上：名字"、伙伴"召唤：名字"、进化"当前 → 下一形态"、护盾"护盾：名字"、绝招"所属宝可梦：招式"；不合法时加原因
+# Aim label per card kind, with the reason appended when the target is not legal.
 func _aim_label_spec(k: float) -> Dictionary:
 	var kind: String = str(_aim.get("kind", ""))
 	var valid := bool(_aim.get("valid", true))
@@ -7613,7 +7563,7 @@ func _aim_label_spec(k: float) -> Dictionary:
 	if text == "":
 		return {}
 	if (kind == "swap" or kind == "partner") and str(_aim.get("unit_id", "")) == "":
-		# 没有任何可选后备：直接说明，不显示占位名字
+		# No candidate on the bench: say so instead of showing a placeholder name.
 		text = BattleText.t("battle.chip.none_swap" if kind == "swap" else "battle.chip.none_partner")
 		at = _disp_to_screen(to_display(partner_spawn_world(viewer_side)) + Vector2(0, -84.0)) if kind == "partner" else at
 		return {"kind": "aim", "prio": 0, "anchor": at, "text": text, "short": "", "px": maxi(_min_px(), roundi(26.0 * k)),
@@ -7631,7 +7581,7 @@ func _note_text(px: int) -> void:
 	_min_text_px = mini(_min_text_px, roundi(float(px) * _phys))
 
 
-# 文字下限按物理像素计（含 canvas_items 拉伸与父节点缩放）
+# The minimum is in physical pixels, after canvas stretching and parent scaling.
 func _min_px() -> int:
 	return ceili(float(MIN_TEXT_PX) / _phys - 0.001)
 
@@ -7651,7 +7601,7 @@ func _draw_flash() -> void:
 		var strength := 0.42 if _camera_charge_left > 0.0 else 0.55 * minf(_camera_impact_left / 0.12, 1.0)
 		_flash_node.draw_rect(Rect2(ar.position, Vector2(ar.size.x, bar_height)), Color(0.025, 0.035, 0.07, strength))
 		_flash_node.draw_rect(Rect2(Vector2(ar.position.x, ar.end.y - bar_height), Vector2(ar.size.x, bar_height)), Color(0.025, 0.035, 0.07, strength))
-	# 对方绝招预警期间：战场边框红色脉冲（不遮挡战场内部）
+	# The arena border pulses red during an enemy ultimate warning.
 	if has_enemy_telegraph():
 		var pulse := 0.5 + 0.5 * sin(_time * 14.0)
 		var ar := get_arena_screen_rect()

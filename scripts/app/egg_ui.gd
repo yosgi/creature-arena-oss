@@ -1,8 +1,7 @@
 extends RefCounted
 
-# 孵蛋界面共用：稀有度颜色 / 文字 / 星数纹样、时长与本地时间文案、蛋图形控件。
-# 颜色之外总有稀有度文字 + 星数（或纹样）+ 剩余时间（色觉差异友好）。文案全部经 Loc（progress.json）。
-# 存储与计算一律 UTC；只在这里换算为玩家本地时间展示（时区偏移可注入，测试用）。
+# Shared by the egg screens: rarity colours, texts and stars, durations, local time, and the egg control.
+# Rarity is never shown by colour alone. Times are stored in UTC and converted to the player's time zone only here.
 
 const Loc := preload("res://scripts/i18n/loc.gd")
 
@@ -14,7 +13,7 @@ const TIER_COLORS := {
 	"commemorative": Color("b9c3cb"),
 }
 
-# 本地时区偏移（秒）；为 null 时读系统时区（Web 由浏览器提供）
+# Seconds from UTC; null uses the system time zone (the browser's on the web).
 static var offset_override: Variant = null
 
 
@@ -30,7 +29,7 @@ static func tier_stars(tier: String) -> String:
 	return Loc.t("progress.egg.stars." + (tier if tier != "" else "common"))
 
 
-# "稀有蛋 ★★★" / "Rare Egg ★★★"
+# "Rare Egg ★★★"
 static func egg_label(tier: String) -> String:
 	return Loc.t("progress.egg.label", {"name": Loc.t("progress.egg.name", {"tier": tier_name(tier)}), "stars": tier_stars(tier)})
 
@@ -56,17 +55,17 @@ static func local_offset_sec() -> int:
 	return int(tz.get("bias", 0)) * 60
 
 
-# UTC Unix 秒 → 本地 "HH:MM"
+# Unix seconds to local "HH:MM".
 static func local_clock(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix + local_offset_sec(), true).substr(11, 5)
 
 
-# UTC Unix 秒 → 本地 "MM-DD HH:MM"
+# Unix seconds to local "MM-DD HH:MM".
 static func local_datetime(unix: int) -> String:
 	return Time.get_datetime_string_from_unix_time(unix + local_offset_sec(), true).substr(5, 11)
 
 
-# 蛋图形：椭圆蛋身（稀有度颜色）+ 纹样（星数 / 传说纹样 / 纪念环），被选中时描边
+# Egg with its rarity colour and pattern, outlined when selected.
 # Same procedural shell used by the player's Evo Expedition game. The local tier
 # names map to its C/B/A/S shapes; a commemorative egg uses the pearl shell.
 const ExpeditionEgg := preload("res://scripts/app/expedition_egg_view.gd")

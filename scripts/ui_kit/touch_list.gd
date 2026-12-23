@@ -1,38 +1,29 @@
 extends Node
 
-# 可滚动列表的"轻点条目 vs 滑动列表"手势归属（接口约定 v5 第 3 节）。
+# Decides whether a press in a scrollable list is a tap on an item or a scroll.
 #
-# 问题：ScrollContainer 里每个条目是整块 Button（mouse_filter = STOP）时，从条目上起滑的触摸被按钮截获，
-# 列表不动或误打开条目；浏览器把触摸模拟成鼠标时还可能同一次按下触发两次。
+# Full-width buttons inside a ScrollContainer capture touches, so the list would not move or would open an item by accident,
+# and browsers that emulate a mouse may trigger one press twice. This node therefore sets items to MOUSE_FILTER_IGNORE and
+# handles the ScrollContainer's gui_input itself:
+#   - Released on the same item within tap_slop(): a tap. Disabled buttons emit item_rejected instead.
+#   - Moved past the threshold: a scroll along the list, or just a cancelled tap for the other direction.
+#   - Released while moving: inertia. The next press only catches the list and never opens an item.
+#   - Touch and emulated mouse: only the first source of a press is followed. The other is ignored, also for DEDUPE_MS after
+#     the release.
+# Wheel, trackpad, scroll bar and keyboard focus keep their normal behaviour. There is no global _input, so dragging battle
+# cards is not affected.
 #
-# 做法：把条目（及其子控件）设为 MOUSE_FILTER_IGNORE，指针事件只落到列表容器（ScrollContainer），
-# 由本节点在 ScrollContainer.gui_input 信号里统一判定，并 accept_event() 阻止引擎自带拖动重复处理：
-#   - 按下后移动距离 < tap_slop()（TAP_SLOP 逻辑像素按显示缩放换算到画布坐标）且在同一条目上抬起 → 轻点，
-#     触发条目（Button 发 pressed，或调用登记的回调）；禁用的 Button 改发 item_rejected。
-#   - 超过阈值且纵向为主方向 → 进入滚动（本节点直接改 scroll_vertical），取消该次轻点；
-#     横向为主方向 → 只取消轻点（列表横向不滚时什么都不做），不会误触起点或终点的另一张卡片。
-#   - 松手时按最近 100ms 的速度做惯性滚动；惯性期间再按下只"接住"列表，不触发任何条目；惯性自然停止也不触发。
-#   - 触摸与浏览器 / 引擎的触摸→鼠标模拟去重：一次按下只跟随最先到达的来源（touch / mouse），
-#     另一来源在本次手势内全部忽略；松手后 DEDUPE_MS 内、附近位置另一来源的按下也忽略（防 ghost click）。
-#   - 滚轮 / 触控板平移不拦截，仍由 ScrollContainer 自己处理；滚动条可直接拖动；
-#     条目保留键盘焦点（enable_keyboard_focus），ui_accept 由 Button 自己触发 pressed，follow_focus 让焦点条目滚入可见区。
-#   - 只作用于登记的 ScrollContainer，不安装全局 _input，战斗 HUD 的卡牌拖拽不受影响。
+# Usage:
+#   var touch = TouchList.attach(scroll)                   # one per ScrollContainer, safe to call again
+#   touch.add_item(button)                                 # a tap emits button.pressed
+#   touch.add_item(panel, _on_card.bind(id))               # any Control: a tap runs the callback
+#   touch.add_item(button, Callable(), _on_hold.bind(id))  # optional long press
+#   touch.enable_keyboard_focus(button)                    # optional focus frame for Tab and arrow keys
+# Pages that only scroll need nothing but attach().
 #
-# 用法（列表界面）：
-#   const TouchList := preload("res://scripts/ui_kit/touch_list.gd")
-#   var scroll := ScrollContainer.new()
-#   ...把条目加进 scroll 的内容容器...
-#   var touch = TouchList.attach(scroll)          # 幂等：同一个 ScrollContainer 只挂一个
-#   touch.add_item(button)                         # Button：轻点时发 button.pressed（原有 pressed.connect 不用改）
-#   touch.add_item(card_panel, _on_card.bind(id))  # 任意 Control：轻点时调用回调
-#   touch.add_item(button, Callable(), _on_hold.bind(id)) # 可选：长按回调，不触发轻点
-#   touch.enable_keyboard_focus(button)            # 可选：允许 Tab / 方向键聚焦并显示焦点框
-# 没有可点条目、只需要拖动滚动的长页（如图鉴详情）只调用 TouchList.attach(scroll) 即可。
-# 注意：
-#   - 条目内部不要放 MOUSE_FILTER_STOP 的子控件（add_item 会把现有子树设为 IGNORE；之后新增的子控件请用 IGNORE / PASS）。
-#   - 内容容器（Grid / VBox / CenterContainer）保持默认 PASS 或 IGNORE，空隙处起滑才能落到 ScrollContainer。
-#   - 条目重建时先 remove_item / clear_items；已释放的条目会被自动跳过。
-#   - 测试可设 clock_msec（毫秒时钟）与 slop_override；step_inertia(delta) 可手动推进惯性。
+# Children added to an item later must use IGNORE or PASS, and content containers must not use STOP, or a drag that starts
+# there never reaches the list. Call remove_item or clear_items before rebuilding items.
+# Tests may set clock_msec and slop_override, and drive inertia with step_inertia(delta).
 
 signal item_tapped(item: Control)
 signal item_rejected(item: Control)
@@ -43,18 +34,18 @@ signal item_drag_moved(item: Control, pos: Vector2)
 signal item_drag_ended(item: Control, pos: Vector2, canceled: bool)
 
 const META_KEY := "touch_list"
-# 轻点阈值：逻辑像素（CSS px），实际使用 tap_slop() 换算后的画布坐标
+# CSS pixels; tap_slop() converts them to canvas units.
 const TAP_SLOP := 10.0
 const SLOP_MIN_CANVAS := 6.0
 const SLOP_MAX_CANVAS := 48.0
 const DEDUPE_MS := 700
 const DEDUPE_RADIUS_SLOPS := 3.0
 const VELOCITY_WINDOW_MS := 100
-# 惯性（以 TAP_SLOP 对应的画布像素为单位换算，保持不同缩放下手感一致）
-const FLING_MIN_SPEED := 30.0      # × unit / 秒：低于此速度松手不惯性
-const FLING_MAX_SPEED := 800.0     # × unit / 秒
-const FLING_STOP_SPEED := 2.0      # × unit / 秒：低于此速度惯性结束
-const FLING_DECAY := 4.0           # 每秒指数衰减系数
+# Inertia, in multiples of the slop in canvas units so that it feels the same at any scale.
+const FLING_MIN_SPEED := 30.0      # x unit / s; slower releases do not fling
+const FLING_MAX_SPEED := 800.0     # x unit / s
+const FLING_STOP_SPEED := 2.0      # x unit / s; the fling ends below this
+const FLING_DECAY := 4.0           # exponential decay per second
 const PRESSED_TINT := Color(0.82, 0.82, 0.82, 1.0)
 const LONG_PRESS_MS := 480
 
@@ -67,18 +58,18 @@ var drag_handle_width := 0.0       # Opt-in: right edge of an enabled item can b
 var phase := Phase.IDLE
 
 var _items: Array = []              # [{control, action: Callable, long_action: Callable}]
-var _kind := ""                     # 当前手势来源 "touch" | "mouse"
+var _kind := ""                     # source of the current gesture: "touch" or "mouse"
 var _touch_index := -1
 var _ignored_kind := ""
 var _press_item: Control = null
 var _drag_candidate: Control = null
-var _press_pos := Vector2.ZERO      # 画布坐标
+var _press_pos := Vector2.ZERO      # canvas units
 var _drag_origin := Vector2.ZERO
 var _scroll_origin := Vector2.ZERO
-var _axis := 1                      # 0 横向 / 1 纵向
+var _axis := 1                      # 0 horizontal, 1 vertical
 var _caught_fling := false
 var _samples: Array = []            # [{ms, pos}]
-var _velocity := 0.0                # 惯性速度（画布像素 / 秒，沿 _axis，正值 = 内容向上 / 左移动）
+var _velocity := 0.0                # canvas units per second along _axis; positive moves the content up or left
 var _fling_axis := 1
 var _fling_pos := 0.0
 var _last_press := {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
@@ -87,7 +78,7 @@ var _tinted: Control = null
 var _tint_saved := Color.WHITE
 
 
-# 挂到 ScrollContainer 上（作为它的子节点）；重复调用返回同一个实例
+# Adds itself as a child of the ScrollContainer. Repeated calls return the same instance.
 static func attach(p_scroll: ScrollContainer) -> Node:
 	if p_scroll.has_meta(META_KEY):
 		var existing: Variant = p_scroll.get_meta(META_KEY)
@@ -119,7 +110,7 @@ func _bind(p_scroll: ScrollContainer) -> void:
 
 
 func _ready() -> void:
-	# 引擎自带的触摸拖动也用同一阈值（本节点已接管指针事件，这里只是兜底）
+	# Fallback only: this node already handles the pointer events.
 	scroll.scroll_deadzone = int(ceil(tap_slop()))
 	set_process(false)
 
@@ -130,7 +121,7 @@ func _exit_tree() -> void:
 	set_process(false)
 
 
-# ---------------------------------------------------------------- 条目
+# --- Items ---
 
 func add_item(item: Control, action: Callable = Callable(), long_action: Callable = Callable()) -> void:
 	remove_item(item)
@@ -155,7 +146,7 @@ func item_count() -> int:
 	return _items.size()
 
 
-# 条目允许键盘聚焦：显示描边焦点框（UiStyle 默认焦点框为空），焦点移动时列表自动滚到该条目
+# The default focus frame is empty, so draw one. The list scrolls to the focused item.
 static func enable_keyboard_focus(item: Control, color: Color = Color("f2d664")) -> void:
 	item.focus_mode = Control.FOCUS_ALL
 	var sb := StyleBoxFlat.new()
@@ -173,10 +164,10 @@ static func _set_ignore_recursive(c: Control) -> void:
 			_set_ignore_recursive(child as Control)
 
 
-# ---------------------------------------------------------------- 阈值与时钟
+# --- Threshold and clock ---
 
-# 显示缩放：画布（逻辑 720 宽）→ 窗口像素的倍率，以及窗口像素 / CSS 像素（设备像素比）
-# （按根窗口计算；headless 没有真实窗口时按项目设置的窗口尺寸 360×640 估算）
+# Canvas units (720 wide) to window pixels, divided by the device pixel ratio. Headless runs have no real window and assume
+# the 360x640 window from the project settings.
 func display_scale() -> float:
 	if not is_inside_tree():
 		return 1.0
@@ -192,7 +183,7 @@ func display_scale() -> float:
 	return minf(win_size.x / vis.x, win_size.y / vis.y)
 
 
-# 轻点阈值（画布坐标）：TAP_SLOP 个 CSS 像素对应的画布距离
+# TAP_SLOP in canvas units.
 func tap_slop() -> float:
 	if slop_override > 0.0:
 		return slop_override
@@ -217,14 +208,14 @@ func is_flinging() -> bool:
 	return absf(_velocity) > 0.0
 
 
-# 测试用：清空去重记录（真实时间间隔太短时，相邻步骤会被当成同一次触摸）
+# For tests, whose steps are close enough in time to be taken for one touch.
 func reset_dedupe() -> void:
 	_last_press = {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
 	_last_release = {"kind": "", "ms": -100000, "pos": Vector2.ZERO}
 	_ignored_kind = ""
 
 
-# ---------------------------------------------------------------- 输入
+# --- Input ---
 
 func _on_gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -243,7 +234,7 @@ func _on_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index != MOUSE_BUTTON_LEFT:
-			# 滚轮等交给 ScrollContainer；滚轮滚动时取消待定的轻点
+			# Wheel events belong to the ScrollContainer, but they cancel a pending tap.
 			if mb.pressed and phase == Phase.PENDING:
 				_cancel_tap()
 			return
@@ -277,7 +268,7 @@ func _accept_press(kind: String, pos: Vector2) -> bool:
 
 func _pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	if phase != Phase.IDLE:
-		# 正在跟随另一来源（或第二根手指）：本次按下忽略
+		# Already following another source or finger.
 		if _kind != kind:
 			_ignored_kind = kind
 		return
@@ -292,7 +283,7 @@ func _pointer_down(kind: String, index: int, pos: Vector2) -> void:
 	_drag_origin = pos
 	_samples.clear()
 	_samples.append({"ms": _now(), "pos": pos})
-	# 惯性中按下 = 接住列表：停住，但这次按下不触发条目
+	# A press during inertia catches the list and must not open an item.
 	_caught_fling = is_flinging()
 	_stop_fling(true)
 	phase = Phase.PENDING
@@ -328,7 +319,7 @@ func _pointer_move(kind: String, index: int, pos: Vector2) -> void:
 		_axis = 1 if absf(total.y) >= absf(total.x) else 0
 		if _axis_scrollable(_axis):
 			phase = Phase.SCROLLING
-			# 越过阈值时以当前位置为起点，避免列表突然跳动
+			# Start from the current position, so the list does not jump when the threshold is crossed.
 			_drag_origin = pos
 			_scroll_origin = Vector2(scroll.scroll_horizontal, scroll.scroll_vertical)
 			scroll_started.emit()
@@ -471,7 +462,7 @@ func _activate(item: Control) -> void:
 	if action.is_valid():
 		action.call()
 	elif item is BaseButton:
-		# 与真实点击一致：切换按钮先翻转状态（发 toggled），再发 pressed
+		# Like a real click: a toggle button changes state first, then emits pressed.
 		var b := item as BaseButton
 		if b.toggle_mode:
 			var group := b.button_group
@@ -495,7 +486,7 @@ func _untint() -> void:
 	_tinted = null
 
 
-# ---------------------------------------------------------------- 滚动与惯性
+# --- Scrolling and inertia ---
 
 func _axis_scrollable(axis: int) -> bool:
 	if axis == 1:
@@ -555,7 +546,7 @@ func _process(delta: float) -> void:
 	step_inertia(delta)
 
 
-# 推进惯性一步；返回是否仍在惯性中
+# Returns whether the fling is still running.
 func step_inertia(delta: float) -> bool:
 	if not is_flinging():
 		return false

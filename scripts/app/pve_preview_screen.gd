@@ -1,12 +1,8 @@
 extends Control
 
-# 对手预览页（接口约定 v6 第 6 节）：progress.begin_pve 成功之后、开战之前展示本场随机对手。
-# 内容：本次 NPC 名字、难度（推荐强度 · 品质 +n）、敌队 3 只头像与名字、开场地形、奖励"胜利 +1 孵蛋印记（孵蛋进度 x/3）"；
-# 继续上一场（begin_result.resumed）时说明对手不变。按钮：开战 → fight_requested(begin_result)；返回 → back_requested
-#（返回不放弃，active_run 保留）。
-# 只展示、不记录：预览期间不调用 record_seen，敌队要到对战中出场才记为"已遇见"；未遇见过的进化线显示剪影 + ？？？（不剧透）。
-# 用法：s = PvePreviewScreen.new(); s.setup(progress, icons, begin_result); add_child(s)
-#   单人中心内部使用；app_main 也可以单独全屏使用（铺满父控件，自带背景）。
+# Shows the random opponent of a solo challenge before the battle: name, difficulty, team, terrain and reward.
+# Going back keeps the run. The preview does not mark creatures as seen, and families never met appear as silhouettes.
+# Usage: s = PvePreviewScreen.new(); s.setup(progress, icons, begin_result); add_child(s)
 
 const UiStyle := preload("res://scripts/app/ui_style.gd")
 const Loc := preload("res://scripts/i18n/loc.gd")
@@ -77,7 +73,7 @@ func encounter() -> Dictionary:
 	return enc if enc is Dictionary else {}
 
 
-# 敌队家族 id（encounter.solo.team）
+# Family ids.
 func enemy_team() -> Array:
 	var solo: Variant = encounter().get("solo", {})
 	var team: Variant = (solo as Dictionary).get("team", []) if solo is Dictionary else []
@@ -214,7 +210,6 @@ func _process(_delta: float) -> void:
 		icons.pump()
 
 
-# 返回 / Esc
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and is_visible_in_tree():
 		get_viewport().set_input_as_handled()
@@ -224,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 static var _power_cache: Dictionary = {}
 
 
-# 推荐强度：读 data/pve_encounters.json 的 difficulties.<d>.power（内容方维护）；文件不可用时用 1 / 3 / 5
+# From data/pve_encounters.json, or 1 / 3 / 5 without that file.
 static func difficulty_power(d: String) -> int:
 	if _power_cache.is_empty():
 		var parsed: Variant = null
@@ -254,7 +249,7 @@ func refresh() -> void:
 	team_title.text = Loc.t("progress.preview.team")
 	own_team_title.text = Loc.t("progress.preview.own_team")
 	_refresh_own_team()
-	# 未遇见过的进化线不剧透：剪影 + ？？？（对战中见过或解锁后才显示）
+	# Silhouette and ??? for families never met.
 	for l in team_names:
 		l.text = progress.family_display_name(str(l.get_meta("family")))
 	for ic in team_icons:
@@ -326,7 +321,7 @@ func _refresh_recommendation_status() -> void:
 		recommendation_status.text += " " + Loc.t(_recommendation_error_key)
 
 
-# 开战：只发一次（防连点）
+# Emits only once, however often the button is pressed.
 func fight() -> void:
 	if _fired:
 		return

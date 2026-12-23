@@ -1,27 +1,21 @@
 extends Node2D
 
-# 一次性特效层（显示坐标，见 arena_view）：近战粒子贴图、命中/出入场圆环、火花、全场地形波纹，
-# v5 增加按招式组合的基元（spawn_prim：bolt 折线雷击 / arcs 弧形波 / orbit 环绕物 / converge 聚焦 / glyph 符号 / speedlines /
-# afterimage / slash / cracks / lattice 电网 / flash / spiral / starburst / stars / barrier 守住屏障 / crit 暴击冲击），支持 delay；
-# v2 增加绝招结算（圆形落雷 / 直线光束，使用 moves.*.vfx 序列帧放大）、取消碎裂、序列帧单次播放；
-# v3 增加木桶碎片（DEBRIS）、进化光柱（PILLARS）、突进残影（STREAK）、治疗十字（PLUS）、护盾罩（DOME）、齐射扇形（FAN）。
-# 入场精灵球（BALL_ENTER）：红白球沿抛物线落到出生点，开球白爆 + 放射光线 + 阵营色短环，一条特效走完整段。
-# 粒子源图在 Godot 导入阶段限制到 128×128；非标准素材仍在首次读取时缩小。
-# pixel = true 的实例用最近邻过滤（像素序列帧放大不糊），arena_view 用它承载绝招与护盾特效。
-# 特效条目存在数组中逐帧推进，结束后原地交换删除；无特效时不重绘。
-# 顿帧：spawn_hold > 0 时新生成的特效先播放 HOLD_AT 秒再定格 spawn_hold 秒（arena_view 在重击时设置，只影响画面）。
-# 无色命中（一般 / 格斗 / 钢）：spawn_hit_arc 沿攻击方向画粗弧形斩痕；atlas 动画可选 tint 乘色（白色素材按属性着色）。
-# 冲刺扬尘（spawn_dust）：脚下一圈压扁的尘团，起手向后蹬出、命中时向四周散开。
-# time_scale：画面时间倍率（arena_view 终结慢动作时 < 1），所有特效按它推进。碎片样式 confetti = 胜利彩纸。
+# One-shot effects in display space: particles, rings, slashes, lightning, debris, ultimates and sprite sequences.
+# It knows nothing about units or battle events; arena_view decides what to spawn and where.
+#
+# Entries live in one array, advance every frame and are removed by swapping with the last one. Nothing is redrawn while
+# the array is empty. With pixel = true the layer uses nearest filtering, so enlarged pixel art stays sharp.
+# spawn_hold implements hit-stop: a new effect plays for HOLD_AT seconds and then freezes for spawn_hold seconds.
+# time_scale slows every effect down for the final slow motion.
 
 const PARTICLE_CACHE_SIZE := 128
 const MAX_EFFECTS := 64
-const FRAME_CELL_MAX := 64        # 序列帧单元格边长上限：高 ≤64 的横条按"高 = 帧宽"切；更高的图按 64 网格切
-const HOLD_AT := 0.035            # 顿帧定格点：特效先播这么久（冲击已成形）再停住
+const FRAME_CELL_MAX := 64        # strips up to this height are cut into square cells of their own height, taller sheets into a grid of this size
+const HOLD_AT := 0.035            # hit-stop freezes an effect here, once the impact has taken shape
 const HIT_ARC_SEGS := 12
 
 enum Kind { PARTICLE, RING, SPARKS, FIELD_WAVE, BEAM, SIG_CIRCLE, SIG_LINE, SHARDS, FRAMES, DEBRIS, PILLARS, STREAK, PLUS, DOME, FAN, ELEMENTAL,
-	# v5：按招式组合的基元（data/vfx_profiles.json，见 spawn_prim）
+	# Primitives composed per move by data/vfx_profiles.json; see spawn_prim.
 	BOLT, ARCS, ORBIT, CONVERGE, GLYPH, SPEEDLINES, AFTERIMAGE, SLASH, CRACKS, LATTICE, FLASH, SPIRAL, STARBURST, STARS, BARRIER, CRIT, ASSET, ASSET_BEAM,
 	MOVE_WAVE, MOVE_BEAM, MOVE_ROCKS, MOVE_STORM, MOVE_PSYCHIC, MOVE_DRAIN, MOVE_BUBBLES, MOVE_QUAKE, ATTACK_SWEEP,
 	BALL_ENTER, HIT_ARC, DUST, CLASH_CONTACT, SIGNATURE_SCENE, SPECTRAL_ECHO }
@@ -30,7 +24,7 @@ const BALL_RED := Color("ec3b35")
 const BALL_DARK := Color("1d1f24")
 const CONFETTI := [Color("ffd76a"), Color("7cf2c2"), Color("ff8fb8"), Color("8fd3ff"), Color("ffffff")]
 
-# profile 基元名 → Kind（spawn_prim 用；未知名返回 false，不报错）
+# Primitive names used in profiles; spawn_prim returns false for unknown names.
 const PRIM_KINDS := {
 	"ring": Kind.RING, "sparks": Kind.SPARKS, "flash": Kind.FLASH, "starburst": Kind.STARBURST, "bolt": Kind.BOLT, "arcs": Kind.ARCS,
 	"orbit": Kind.ORBIT, "converge": Kind.CONVERGE, "glyph": Kind.GLYPH, "speedlines": Kind.SPEEDLINES, "afterimage": Kind.AFTERIMAGE,
@@ -41,15 +35,15 @@ const PRIM_KINDS := {
 
 var arena_rect := Rect2(0, 0, 480, 576)
 var pixel := false
-# 特效密度（0.3–1.0）：2v2 / 同屏单位多时由画面层降低，粒子数量与同时存在的特效上限按比例减少（低端手机帧率）
+# 0.3-1.0. Fewer particles and fewer simultaneous effects in crowded fights, to protect the frame rate on slow phones.
 var density := 1.0
 var time_scale := 1.0
-# 顿帧：> 0 时 _push 给新特效记录定格时长（调用方生成完命中特效后清零）
+# Above 0, _push stores this freeze time on new effects. The caller resets it after spawning the hit effects.
 var spawn_hold := 0.0
 
 var _effects: Array[Dictionary] = []
-var _tex_cache: Dictionary = {}       # path -> Texture2D 或 null（缺失）
-var _frames_cache: Dictionary = {}    # path -> {tex, regions} 或 {}（缺失）
+var _tex_cache: Dictionary = {}       # path -> Texture2D, or null when missing
+var _frames_cache: Dictionary = {}    # path -> {tex, regions}, or {} when missing
 var _wave_points := PackedVector2Array()
 var _had_effects := false
 var _quad := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
@@ -60,8 +54,8 @@ func _ready() -> void:
 	_wave_points.resize(49)
 
 
-# 读取序列帧：返回 {tex, regions: Array[Rect2]}；缺失返回 {}。
-# 规则：正方形且边长 > 64 → 整张单帧（粒子大图）；高 ≤ 64 → 横条，帧边长 = 高；否则按 64 网格行优先切。
+# Returns {tex, regions: Array[Rect2]}, or {} when missing. Square images above 64 px are a single frame, images up to
+# 64 px high are a strip of square frames, and anything else is a 64 px grid read row by row.
 func get_frames(path: String) -> Dictionary:
 	if _frames_cache.has(path):
 		return _frames_cache[path]
@@ -98,7 +92,7 @@ func effect_count() -> int:
 	return _effects.size()
 
 
-# 读取并缩小粒子贴图；缺失返回 null（调用方画纯色替代）
+# Null when missing; callers then draw a plain shape instead.
 func get_particle_texture(path: String) -> Texture2D:
 	if path == "":
 		return null
@@ -132,11 +126,11 @@ func _push(e: Dictionary) -> void:
 	queue_redraw()
 
 
-# 静态粒子贴图：放大并淡出（近战命中）
+# A still particle that grows and fades.
 func spawn_particle(path: String, pos: Vector2, rotation_rad: float, size: float, color: Color, life: float = 0.38) -> void:
 	var tex := get_particle_texture(path)
 	if tex == null:
-		# 贴图缺失：用彩色圆点 + 圆环替代
+		# No texture: a coloured dot and ring instead.
 		spawn_ring(pos, size * 0.15, size * 0.5, color, 4.0, life)
 		spawn_sparks(pos, color, 8, size * 0.55, life)
 		return
@@ -151,40 +145,40 @@ func spawn_sparks(pos: Vector2, color: Color, count: int, reach: float, life: fl
 	_push({"kind": Kind.SPARKS, "pos": pos, "color": color, "n": _scaled(count), "reach": reach, "life": life, "t": 0.0, "seed": randi() % 997})
 
 
-# 属性命中符号叠在原有贴图上；形状、运动方向与颜色一起区分属性。
+# Type symbol over the hit art; shape, motion and colour together identify the type.
 func spawn_elemental_impact(element: String, pos: Vector2, color: Color, scale: float = 1.0, life: float = 0.52) -> void:
 	_push({"kind": Kind.ELEMENTAL, "element": element, "pos": pos, "color": color, "scale": scale, "life": life, "t": 0.0})
 
 
-# 出入场光柱
+# Light column for entering and leaving.
 func spawn_beam(pos: Vector2, color: Color, life: float = 0.45) -> void:
 	_push({"kind": Kind.BEAM, "pos": pos, "color": color, "life": life, "t": 0.0})
 
 
-# 入场精灵球：from → pos（脚底）抛物线飞行 ball_t 秒，落地开球：白爆 + 放射光线 + accent 色短环；
-# body_h = 身体中心离脚底的高度（白爆位置）。总时长 = ball_t + 开球段。ball_top = 球上半色（伙伴用伙伴色，主战为红）。
+# The ball flies from `from` to `pos` (the feet) in ball_t seconds, then opens with a flash, rays and an accent ring.
+# body_h is the height of the flash above the feet; ball_top colours the upper half of the ball.
 func spawn_ball_enter(pos: Vector2, from: Vector2, accent: Color, ball_t: float, body_h: float = 22.0, life: float = 0.62,
 		ball_top: Color = BALL_RED) -> void:
 	_push({"kind": Kind.BALL_ENTER, "pos": pos, "from": from, "color": accent, "ball_t": clampf(ball_t, 0.05, life - 0.1),
 		"body_h": body_h, "n": _scaled(10), "life": life, "t": 0.0, "seed": randi() % 997, "ball": ball_top})
 
 
-# 绝招结算：圆形区域（中心爆闪 + 冲击环 + 落雷折线 + 放大序列帧）
+# Circular ultimate: flash, shock rings, lightning and enlarged frames.
 func spawn_signature_circle(center: Vector2, radius: float, color: Color, frames: Dictionary, life: float = 0.75, element: String = "electric") -> void:
 	_push({"kind": Kind.SIG_CIRCLE, "pos": center, "radius": radius, "color": color, "frames": frames, "life": life, "t": 0.0, "element": element, "seed": randi() % 997})
 
 
-# 绝招结算：直线光束（外辉 + 白芯 + 沿方向滚动平铺的序列帧 + 末端冲击）
+# Beam ultimate: outer glow, white core, frames tiled along the beam and an end impact.
 func spawn_signature_line(origin: Vector2, dir: Vector2, length: float, width: float, color: Color, frames: Dictionary, life: float = 0.7) -> void:
 	_push({"kind": Kind.SIG_LINE, "pos": origin, "dir": dir.normalized(), "length": length, "width": width, "color": color, "frames": frames, "life": life, "t": 0.0})
 
 
-# 碎裂：沿给定轮廓点生成碎片向外飞散并下落淡出（绝招取消）
+# Shards fly out from the given outline and fall; used for cancelled ultimates.
 func spawn_shards(points: PackedVector2Array, center: Vector2, color: Color, life: float = 0.6) -> void:
 	_push({"kind": Kind.SHARDS, "pos": center, "points": points, "color": color, "life": life, "t": 0.0})
 
 
-# 序列帧单次播放（护盾展开等）
+# Plays a frame sequence once.
 func spawn_frames(pos: Vector2, size: float, frames: Dictionary, color: Color, life: float = 0.4) -> void:
 	if frames.is_empty():
 		spawn_ring(pos, size * 0.2, size * 0.5, color, 4.0, life)
@@ -211,15 +205,15 @@ func spawn_asset_beam(origin: Vector2, target: Vector2, width: float, frames: Di
 		"life": life, "t": 0.0})
 
 
-# 无色接触命中：沿攻击方向（dir）鼓出的粗月牙斩痕，外层属性色、内层白芯，两端收尖；
-# radius / width 由调用方按威力与体型给出，mirror 翻转扫动方向，delay 用于重击的第二道。
+# Crescent slash bulging along `dir`: coloured outside, white core, pointed ends. The caller picks radius and width from
+# power and body size. mirror flips the sweep and delay is for the second slash of a heavy hit.
 func spawn_hit_arc(pos: Vector2, dir: Vector2, radius: float, width: float, color: Color, life: float = 0.26,
 		mirror: bool = false, delay: float = 0.0) -> void:
 	_push({"kind": Kind.HIT_ARC, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.RIGHT,
 		"r": radius, "w": width, "color": color, "mirror": mirror, "life": maxf(0.08, life), "t": -delay})
 
 
-# 扬尘：pos 为脚底，dir 为移动 / 攻击方向；kick = 起手向后蹬出，否则命中时四散。尘团数随密度缩减。
+# pos is at the feet, dir the direction of movement. kick throws the dust backwards; otherwise it scatters.
 func spawn_dust(pos: Vector2, dir: Vector2, size: float, color: Color, kick: bool = true, life: float = 0.42) -> void:
 	_push({"kind": Kind.DUST, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP,
 		"size": size, "color": color, "kick": kick, "n": _scaled(6 if kick else 7), "life": maxf(0.1, life), "t": 0.0,
@@ -279,46 +273,46 @@ func spawn_clash_contact(pos: Vector2, axis: Vector2, first: Color, second: Colo
 		"life": life, "s": scale, "t": 0.0, "beam": beam})
 
 
-# 全场波纹：从 origin 扩散，圆环被夹在场地矩形内，最终贴边成圆角矩形
+# Ring clamped to the arena rectangle, so it ends as a rounded rectangle along the edges.
 func spawn_field_wave(origin: Vector2, color: Color, life: float = 0.9) -> void:
 	_push({"kind": Kind.FIELD_WAVE, "pos": origin, "color": color, "life": life, "t": 0.0})
 
 
-# 木桶碎片：木板块向外上抛、受重力下落、旋转淡出
+# Planks thrown up and out, falling and spinning.
 func spawn_debris(pos: Vector2, color: Color, count: int = 10, life: float = 0.75) -> void:
 	_push({"kind": Kind.DEBRIS, "pos": pos, "color": color, "n": _scaled(count), "life": life, "t": 0.0, "seed": randi() % 997})
 
 
-# 进化：数道光柱自脚下升起 + 上升光点
+# Evolution: light columns and rising sparks.
 func spawn_pillars(pos: Vector2, color: Color, life: float = 1.0) -> void:
 	_push({"kind": Kind.PILLARS, "pos": pos, "color": color, "life": life, "t": 0.0, "seed": randi() % 997})
 
 
-# 突进：起点到终点的粗拖尾 + 等距残影圈
+# Dash trail with evenly spaced ghost rings.
 func spawn_streak(from: Vector2, to: Vector2, color: Color, life: float = 0.45) -> void:
 	_push({"kind": Kind.STREAK, "pos": from, "to": to, "color": color, "life": life, "t": 0.0})
 
 
-# 治疗：绿色十字在目标周围上升淡出
+# Healing: green crosses rising around the target.
 func spawn_plus(pos: Vector2, color: Color, count: int = 6, life: float = 0.9) -> void:
 	_push({"kind": Kind.PLUS, "pos": pos, "color": color, "n": _scaled(count), "life": life, "t": 0.0, "seed": randi() % 997})
 
 
-# 护盾罩：六边形罩展开后保持并淡出
+# Hexagonal shield that opens, holds and fades.
 func spawn_dome(pos: Vector2, radius: float, color: Color, life: float = 0.8) -> void:
 	_push({"kind": Kind.DOME, "pos": pos, "radius": radius, "color": color, "life": life, "t": 0.0})
 
 
-# 齐射：从 pos 沿 dir 展开 count 条扇形射线
+# Rays fanning out from pos along dir.
 func spawn_fan(pos: Vector2, dir: Vector2, spread_rad: float, count: int, length: float, color: Color, life: float = 0.4) -> void:
 	_push({"kind": Kind.FAN, "pos": pos, "dir": dir.normalized() if dir.length_squared() > 0.0001 else Vector2.UP, "spread": spread_rad,
 		"n": maxi(1, count), "length": length, "color": color, "life": life, "t": 0.0})
 
 
-# ---------------------------------------------------------------- v5：profile 基元
+# --- Profile primitives ---
 
-# 生成一个 profile 基元。pos = 锚点（显示坐标）；to = 方向 / 终点（bolt / arcs / streak / fan 用）；spec 为 vfx_profiles.json 中的字段；
-# k = 整体缩放（体型 / 大招）。未知基元名返回 false（不报错），供配置前后兼容。
+# pos is the anchor and `to` the direction or end point (bolt, arcs, streak, fan), both in display space.
+# spec holds the fields from vfx_profiles.json and k scales the whole effect. Returns false for unknown names.
 func spawn_prim(p_name: String, pos: Vector2, to: Vector2, color: Color, spec: Dictionary = {}, k: float = 1.0) -> bool:
 	if not PRIM_KINDS.has(p_name):
 		return false
@@ -399,14 +393,14 @@ static func _default_n(kind: int) -> int:
 	return 4
 
 
-# 暴击反馈：白闪 + 金色星形 + 外环（与 profile 无关，所有暴击统一）
+# The same effect for every critical hit, whatever the move.
 func spawn_crit(pos: Vector2, color: Color = Color("ffd23f"), k: float = 1.0) -> void:
 	_push({"kind": Kind.CRIT, "pos": pos, "to": pos, "dir": Vector2.UP, "color": color, "life": 0.7, "t": 0.0, "s": k, "seed": randi() % 997,
 		"n": 8, "r": 36.0 * k, "len": 0.0, "w": 4.0, "spread": 0.0, "spin": 0.0, "shape": "", "g": "", "size": 14.0, "angle": 0.0,
 		"turns": 0.0, "branches": 0, "sky": false, "cross": false, "jaws": false, "squash": 1.0})
 
 
-# 按密度缩减的粒子数（至少 2，保留可见反馈）
+# Never below 2, so there is always visible feedback.
 func _scaled(count: int) -> int:
 	if density >= 0.999:
 		return count
@@ -433,7 +427,7 @@ func _process(delta: float) -> void:
 		var e: Dictionary = _effects[i]
 		var hold: float = float(e.get("hold", 0.0))
 		if hold > 0.0 and float(e["t"]) >= HOLD_AT:
-			# 顿帧：定格在冲击成形的一帧，不推进 t（life 随之顺延）
+			# Hit-stop: t stands still, which also extends the effect's life.
 			e["hold"] = hold - delta
 			i += 1
 			continue
@@ -450,7 +444,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	for e in _effects:
 		if float(e["t"]) < 0.0:
-			continue   # 延迟启动的基元（delay）
+			continue   # delayed start
 		var p: float = clampf(float(e["t"]) / float(e["life"]), 0.0, 1.0)
 		var kind: int = int(e["kind"])
 		var pos: Vector2 = e["pos"]
@@ -461,7 +455,7 @@ func _draw() -> void:
 				var s: float = lerpf(float(e["s0"]), float(e["s1"]), 1.0 - (1.0 - p) * (1.0 - p))
 				var a: float = 1.0 - p * p
 				draw_set_transform(pos, float(e["rot"]), Vector2.ONE)
-				# 叠两次：底层彩色、上层白色核心，模拟加色发光
+				# Colour below, white core above: an approximation of additive glow.
 				draw_texture_rect(tex, Rect2(Vector2(-s, -s) * 0.5, Vector2(s, s)), false, Color(color, a))
 				draw_texture_rect(tex, Rect2(Vector2(-s, -s) * 0.35, Vector2(s, s) * 0.7), false, Color(1, 1, 1, a * 0.8))
 				draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -619,9 +613,9 @@ func _draw() -> void:
 				_draw_crit(e, p)
 
 
-# ---------------------------------------------------------------- v5 基元绘制
+# --- Primitive drawing ---
 
-# 折线雷击：from caster 时施放者 → 目标一道主干 + 分叉；sky 时在目标附近自天而降 n 道
+# From the caster: one trunk with branches to the target. With sky set: n bolts falling near the target.
 func _draw_bolt(e: Dictionary, p: float) -> void:
 	var col: Color = e["color"]
 	var flicker: float = 1.0 if int(float(e["t"]) * 30.0) % 3 != 0 else 0.55
@@ -659,7 +653,7 @@ func _jagged(a0: Vector2, b0: Vector2, segs: int, sd: int, col: Color, w: float,
 		prev = nxt
 
 
-# 同心弧形波：sky=false 且 to != pos 时由 pos 推向 to（电磁波），否则从 pos 向外（叫声 / 放电）
+# With sky = false and a separate target the waves travel towards it; otherwise they spread from pos.
 func _draw_arcs(e: Dictionary, p: float) -> void:
 	var col: Color = e["color"]
 	var a0: Vector2 = e["pos"]
@@ -686,7 +680,7 @@ func _draw_arcs(e: Dictionary, p: float) -> void:
 		else:
 			var base := d.angle()
 			draw_arc(c, r, base - spread * 0.5, base + spread * 0.5, 14, Color(col.lightened(0.3), aa), 3.5, true)
-			# 弧上的小电火花：与连续折线雷击的轮廓区分
+			# Sparks on the arc set it apart from a plain bolt.
 			var tip := c + Vector2(cos(base), sin(base)) * r
 			draw_line(tip, tip + d.rotated(0.9) * 6.0, Color(1, 1, 1, aa), 2.0)
 
@@ -704,7 +698,7 @@ func _draw_orbit(e: Dictionary, p: float) -> void:
 		draw_orbit_item(self, str(e["shape"]), q, ang + PI * 0.5, 9.0 * float(e["s"]), Color(col, a))
 
 
-# 环绕物：blade 剑影 / leaf 叶片 / star 星 / orb 光球
+# Shapes: blade, leaf, star, orb.
 static func draw_orbit_item(ci: CanvasItem, shape: String, q: Vector2, ang: float, sz: float, col: Color) -> void:
 	var d := Vector2(cos(ang), sin(ang))
 	var n := Vector2(-d.y, d.x)
@@ -735,7 +729,7 @@ func _draw_converge(e: Dictionary, p: float) -> void:
 		var outer := r0 * (1.0 - ph) + 6.0
 		var inner := maxf(4.0, outer - 16.0 * float(e["s"]))
 		draw_line(c + d * outer, c + d * inner, Color(col.lightened(0.3), 0.3 + 0.7 * ph), 2.5)
-	# 中心聚焦光：越到后段越亮
+	# Focus light, brighter towards the end.
 	draw_circle(c, 5.0 + 9.0 * p * float(e["s"]), Color(col.lerp(Color.WHITE, 0.5), 0.25 + 0.5 * p))
 
 
@@ -769,7 +763,7 @@ func _draw_slash(e: Dictionary, p: float) -> void:
 		var nk := Vector2(-dk.y, dk.x)
 		var off := nk * (float(k) - float(n - 1) * 0.5) * (w * 2.2)
 		if bool(e["jaws"]):
-			# 咬合：上下两道弧形牙痕相向合拢
+			# Bite: upper and lower rows of teeth closing.
 			var sgn := -1.0 if k % 2 == 0 else 1.0
 			var gap := (1.0 - reach) * 14.0 * float(e["s"])
 			var cc := c + Vector2(0, sgn * (gap + 6.0))
@@ -781,8 +775,8 @@ func _draw_slash(e: Dictionary, p: float) -> void:
 		draw_line(a0, b0, Color(1, 1, 1, a), maxf(1.0, w * 0.5))
 
 
-# 月牙斩痕：弧心在命中点后方，弧线鼓向攻击方向；前 12% 时间扫开（顿帧定格时已基本成形），随后整体前推并淡出。
-# 每段用 draw_primitive 画四边形（不走三角剖分，扫开初期的极窄段也不会报错）。
+# The arc is centred behind the hit and bulges along the attack. It sweeps open in the first 12% of its life, so it has
+# taken shape when hit-stop freezes it. Drawn with draw_primitive quads: triangulation fails on the very thin first slices.
 func _draw_hit_arc(e: Dictionary, p: float) -> void:
 	var d: Vector2 = e["dir"]
 	var col: Color = e["color"]
@@ -796,7 +790,7 @@ func _draw_hit_arc(e: Dictionary, p: float) -> void:
 	var a0 := d.angle() - half * sgn
 	var span := half * 2.0 * sgn * sweep
 	var thick := w * (1.0 - 0.35 * p)
-	# 三层：深色描边（白闪的精灵上也看得清）、属性色主体、白芯
+	# Dark rim (readable over a white flashing sprite), type colour, white core.
 	var rim := Color(col.darkened(0.55), a * 0.55)
 	var prev_ro := Vector2.ZERO
 	var prev_ri := Vector2.ZERO
@@ -808,7 +802,7 @@ func _draw_hit_arc(e: Dictionary, p: float) -> void:
 		var u := float(k) / float(HIT_ARC_SEGS)
 		var ang := a0 + span * u
 		var rd := Vector2(cos(ang), sin(ang))
-		# 两端收尖：宽度按 sin 分布，扫动前沿最粗
+		# Pointed ends, widest at the leading edge.
 		var taper := 0.12 + 0.88 * sin(PI * clampf(u * 0.85 + 0.15 * sweep, 0.0, 1.0))
 		var hw := thick * 0.5 * taper
 		var ro := c + rd * (r + hw + 2.5)
@@ -841,7 +835,7 @@ func _draw_hit_arc(e: Dictionary, p: float) -> void:
 		prev_ci = ci
 
 
-# 尘团：压扁的圆团沿地面外扩、略微上浮并淡出；每团先画偏下的暗色底再画亮色主体，在浅色地面上也有轮廓。
+# Flattened puffs spreading along the ground. A darker disc below each one keeps its outline on pale ground.
 func _draw_dust(e: Dictionary, p: float) -> void:
 	var c: Vector2 = e["pos"]
 	var d: Vector2 = e["dir"]
@@ -858,7 +852,7 @@ func _draw_dust(e: Dictionary, p: float) -> void:
 		var jitter := float((sd + k * 31) % 40) * 0.02 - 0.4
 		var ang := (back + (u - 0.5) * deg_to_rad(140.0) + jitter * 0.4) if kick else (TAU * u + jitter)
 		var reach := s * (0.45 + 0.35 * float((sd + k * 17) % 10) / 10.0)
-		# 起点就离开脚底一段，避免整团被单位精灵与阴影盖住
+		# Start away from the feet, where the sprite and its shadow would hide the puff.
 		var off := Vector2(cos(ang), sin(ang) * 0.5) * (s * 0.22 + reach * ease)
 		var r := s * (0.13 + 0.09 * float((sd + k * 13) % 5) / 5.0) * (0.6 + 0.7 * ease)
 		var q := c + off - Vector2(0, s * 0.12 * ease)
@@ -892,7 +886,7 @@ func _draw_lattice(e: Dictionary, p: float) -> void:
 	draw_lattice_shape(self, c, r, Color(col.lightened(0.3), a))
 
 
-# 菱形网格：外框菱形 + 交叉对角线（麻痹 / 冰冻 / 束缚的识别轮廓）
+# Diamond with crossed diagonals: marks paralysis, freezing and binding.
 static func draw_lattice_shape(ci: CanvasItem, c: Vector2, r: float, col: Color, w: float = 2.5) -> void:
 	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)])
 	ci.draw_polyline(pts, col, w, true)
@@ -926,7 +920,7 @@ func _draw_starburst(c: Vector2, r: float, n: int, col: Color, inner: float) -> 
 	_draw_starburst_static(self, c, r, n, col, inner)
 
 
-# 星形：inner = 0 时为放射尖刺（冲击），> 0 时为实心星
+# inner = 0 gives radiating spikes, above 0 a solid star.
 static func _draw_starburst_static(ci: CanvasItem, c: Vector2, r: float, n: int, col: Color, inner: float) -> void:
 	var m := maxi(3, n)
 	if inner > 0.0:
@@ -943,7 +937,8 @@ static func _draw_starburst_static(ci: CanvasItem, c: Vector2, r: float, n: int,
 		ci.draw_colored_polygon(PackedVector2Array([c + nn * r * 0.14, c + d * r, c - nn * r * 0.14]), col)
 
 
-# 守住屏障：蜂窝六角 + 强轮廓 + 扫光（区别于护盾牌的圆形气泡与伙伴守护的单层六边形罩）
+# Protect barrier: a honeycomb with a strong outline and a sweeping light, unlike the round shield bubble and the single
+# hexagon of a partner's guard.
 static func _draw_barrier(ci: CanvasItem, c: Vector2, r: float, col: Color, a: float, t: float, detailed: bool) -> void:
 	var pts := PackedVector2Array()
 	for k in 7:
@@ -976,7 +971,7 @@ func _draw_crit(e: Dictionary, p: float) -> void:
 	draw_arc(c, r * (0.6 + 1.1 * p), 0.0, TAU, 32, Color(col.lightened(0.3), 1.0 - p), 5.0 * (1.0 - p) + 1.0, true)
 
 
-# 矢量符号（profile glyph、持续状态标记、状态图标共用）。c 为中心，s 为半高。
+# Symbols shared by profiles, status marks and status icons. c is the centre, s half the height.
 static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Color) -> void:
 	var w := maxf(1.5, s * 0.22)
 	match g:
@@ -1052,7 +1047,7 @@ static func draw_glyph(ci: CanvasItem, g: String, c: Vector2, s: float, col: Col
 			ci.draw_circle(c, s * 0.4, col)
 
 
-# 低密度几何叠层：手机小屏也能从轮廓辨认招式属性。
+# Few large shapes, so the type stays readable on small screens.
 func _draw_elemental(e: Dictionary, p: float) -> void:
 	var c: Vector2 = e["pos"]
 	var col: Color = e["color"]
@@ -1136,18 +1131,18 @@ func _draw_sig_circle(e: Dictionary, p: float) -> void:
 	var r: float = float(e["radius"])
 	var col: Color = e["color"]
 	var t: float = float(e["t"])
-	# 1. 爆闪：前 20% 整个区域白 → 类型色
+	# Flash: the whole area goes from white to the type colour.
 	if p < 0.25:
 		var k := 1.0 - p / 0.25
 		draw_circle(c, r, Color(col.lerp(Color.WHITE, k), 0.55 * k + 0.2))
-	# 2. 冲击环两道
+	# Two shock rings.
 	for ring in 2:
 		var rp := clampf(p * 1.4 - float(ring) * 0.18, 0.0, 1.0)
 		if rp <= 0.0:
 			continue
 		var rr := r * (0.5 + 0.9 * (1.0 - (1.0 - rp) * (1.0 - rp)))
 		draw_arc(c, rr, 0.0, TAU, 48, Color(col.lightened(0.4), 1.0 - rp), 8.0 * (1.0 - rp) + 2.0, true)
-	# 3. 落雷折线（前 45%）
+	# Lightning.
 	if p < 0.45 and str(e.get("element", "electric")) == "electric":
 		var a := 1.0 - p / 0.45
 		var sd: int = int(e["seed"])
@@ -1163,12 +1158,12 @@ func _draw_sig_circle(e: Dictionary, p: float) -> void:
 				draw_line(prev, nxt, Color(col.lightened(0.5), a), 5.0)
 				draw_line(prev, nxt, Color(1, 1, 1, a), 2.0)
 				prev = nxt
-	# 4. 放大序列帧
+	# Enlarged frames.
 	if not (e["frames"] as Dictionary).is_empty():
 		var fr: Dictionary = e["frames"]
 		var regions: Array[Rect2] = fr["regions"]
 		var idx := _frame_at(fr, t, 16.0)
-		# 像素序列帧最多放大到原尺寸 3 倍：按范围半径放大会把小图拉成大色块
+		# At most 3x the original size; scaling small art to the full radius turns it into blocks.
 		var s := minf(r * 2.5, regions[idx].size.x * 3.0)
 		var a2 := 1.0 if p < 0.7 else 1.0 - (p - 0.7) / 0.3
 		draw_texture_rect_region(fr["tex"], Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), regions[idx], Color(1.4, 1.4, 1.4, a2))
@@ -1184,7 +1179,7 @@ func _draw_sig_line(e: Dictionary, p: float) -> void:
 	var w: float = float(e["width"])
 	var col: Color = e["color"]
 	var t: float = float(e["t"])
-	# 光束先在 15% 内射到末端，再保持并在末段收窄淡出
+	# The beam reaches its end within 15% of its life, holds, then narrows and fades.
 	var reach := length * clampf(p / 0.15, 0.0, 1.0)
 	var fade := 1.0 if p < 0.65 else 1.0 - (p - 0.65) / 0.35
 	var ww := w * (1.0 if p < 0.65 else fade)
@@ -1243,7 +1238,7 @@ func _draw_field_wave(origin: Vector2, color: Color, p: float) -> void:
 	var max_r := arena_rect.size.length()
 	var ease_p := 1.0 - (1.0 - p) * (1.0 - p)
 	var a := 1.0 - p
-	# 整场先轻微染色，再由扩散圆环收尾
+	# A light tint over the whole arena before the ring finishes it.
 	draw_rect(arena_rect, Color(color, 0.08 * a))
 	for ring in 2:
 		var r := max_r * ease_p - float(ring) * 36.0
@@ -1287,7 +1282,7 @@ func _draw_debris(e: Dictionary, p: float) -> void:
 		draw_circle(c, 26.0 * (1.0 - k2 * 0.5), Color(1, 0.95, 0.8, 0.45 * k2))
 
 
-# 其他碎片样式：drops 水滴（抛物线）/ bubbles 上浮气泡 / powder 粉尘云 / dirt 泥块 / rock 棱角石块 / dust 贴地扬尘（倒地）
+# Styles: drops, bubbles, powder, dirt, rock, dust (along the ground, for fainting) and confetti.
 func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 	var c: Vector2 = e["pos"]
 	var col: Color = e["color"]
@@ -1309,14 +1304,14 @@ func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 				var q3 := c + Vector2(cos(ang) * spd * t, sin(ang) * spd * 0.4 * t - 120.0 * t + 320.0 * t * t)
 				draw_circle(q3, 3.5 * (1.0 - p * 0.4), Color(col.lightened(0.3), a))
 			"dust":
-				# 贴地向两侧散开的灰团：先快后慢、逐渐变大变淡，略微上飘
+				# Grey puffs spread sideways, fast then slow, growing and fading.
 				var side := 1.0 if k % 2 == 0 else -1.0
 				var ez := 1.0 - (1.0 - p) * (1.0 - p)
 				var spread := 10.0 + (18.0 + float((sd + k * 17) % 16)) * ez
 				var q5 := c + Vector2(side * spread * (0.7 + 0.3 * absf(cos(ang))), sin(ang) * 2.5 - (2.0 + 5.0 * float(k % 3)) * ez)
 				draw_circle(q5, (3.0 + float(k % 3)) * (1.0 + 1.2 * ez), Color(col, 0.6 * (1.0 - p) * (1.0 - p * 0.3)))
 			"confetti":
-				# 彩纸：先向上 / 两侧抛出，再受重力缓慢飘落并左右摆动；矩形随翻转变窄，颜色按序号轮换（首色 = 调用色）
+				# Confetti is thrown up, then drifts down swaying. Pieces narrow as they flip; the first uses the caller's colour.
 				var pc: Color = col if k % CONFETTI.size() == 0 else CONFETTI[k % CONFETTI.size()]
 				var vx := cos(ang) * (50.0 + float((sd + k * 13) % 60))
 				var vy := -150.0 - float((sd + k * 7) % 80)
@@ -1334,7 +1329,7 @@ func _draw_debris_style(e: Dictionary, p: float, style: String) -> void:
 				draw_circle(c + Vector2(cos(ang), sin(ang)) * 30.0 * p, 3.0, Color(col, a))
 
 
-# 入场精灵球：前段飞行（旋转 + 残影），后段开球（两半弹开、白爆、放射光线、阵营色地面短环）
+# Flight first (spin and ghosts), then the opening (halves apart, flash, rays, ground ring).
 func _draw_ball_enter(e: Dictionary) -> void:
 	var t: float = float(e["t"])
 	var bt: float = float(e["ball_t"])
@@ -1344,7 +1339,7 @@ func _draw_ball_enter(e: Dictionary) -> void:
 	var land := feet + Vector2(0, -6)
 	if t < bt:
 		var q := t / bt
-		# 抛物线：落点前略上扬，弧高随距离
+		# The arc height depends on the distance.
 		var arc := minf(70.0, from.distance_to(land) * 0.55)
 		for k in 3:
 			var qk := maxf(0.0, q - 0.07 * float(k + 1))
@@ -1356,11 +1351,11 @@ func _draw_ball_enter(e: Dictionary) -> void:
 	var p := clampf((t - bt) / maxf(0.01, float(e["life"]) - bt), 0.0, 1.0)
 	var body := feet + Vector2(0, -float(e["body_h"]))
 	var fade := 1.0 - p
-	# 阵营色地面短环（压扁）
+	# Ground ring in the team colour.
 	draw_set_transform(feet, 0.0, Vector2(1.0, 0.45))
 	draw_arc(Vector2.ZERO, lerpf(10.0, 54.0, 1.0 - fade * fade), 0.0, TAU, 32, Color(accent, fade), 4.5 * (1.0 - p * 0.5), true)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	# 两半球壳向上 / 下弹开并淡出（前 40%）
+	# The two halves fly apart.
 	if p < 0.4:
 		var hp := p / 0.4
 		var ha := 1.0 - hp
@@ -1368,7 +1363,7 @@ func _draw_ball_enter(e: Dictionary) -> void:
 		var bot := land + Vector2(3.0 * hp, 4.0 * hp)
 		draw_colored_polygon(_half_disc(top, 9.5, PI - 0.9 * hp, TAU - 0.9 * hp), Color(e.get("ball", BALL_RED), ha))
 		draw_colored_polygon(_half_disc(bot, 9.5, 0.4 * hp, PI + 0.4 * hp), Color(1, 1, 1, ha))
-	# 放射光线：细长尖刺由内向外推出
+	# Rays pushed outwards.
 	var n: int = int(e["n"])
 	var sd: int = int(e["seed"])
 	var r0 := 6.0 + 30.0 * p
@@ -1379,13 +1374,13 @@ func _draw_ball_enter(e: Dictionary) -> void:
 		var nn := Vector2(-d.y, d.x) * (2.6 * fade + 0.4)
 		var len_k := r1 if k % 2 == 0 else lerpf(r0, r1, 0.65)
 		draw_colored_polygon(PackedVector2Array([body + d * r0 + nn, body + d * len_k, body + d * r0 - nn]), Color(Color.WHITE.lerp(accent, 0.25 * float(k % 2)), fade))
-	# 白爆：开球瞬间最亮，迅速缩回
+	# Brightest at the moment of opening, then shrinks quickly.
 	var fa := fade * fade * fade
 	draw_circle(body, 12.0 + 22.0 * p, Color(accent.lerp(Color.WHITE, 0.7), 0.35 * fa))
 	draw_circle(body, 9.0 + 14.0 * p * (1.0 - p), Color(1, 1, 1, 0.95 * fa))
 
 
-# 半圆多边形（a0 → a1，含圆心弦）
+# Half disc from a0 to a1, closed through the centre.
 static func _half_disc(c: Vector2, r: float, a0: float, a1: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for k in 9:
@@ -1394,7 +1389,7 @@ static func _half_disc(c: Vector2, r: float, a0: float, a1: float) -> PackedVect
 	return pts
 
 
-# 矢量精灵球：上红（top）下白、黑色腰线、中央白按钮；rot 为旋转角，a 为不透明度（换下单位回收时也用）
+# Also used when a unit is recalled. rot is the rotation, a the opacity, top the colour of the upper half.
 static func draw_ball(ci: CanvasItem, c: Vector2, r: float, rot: float, a: float, top: Color = BALL_RED) -> void:
 	ci.draw_circle(c, r + 1.2, Color(BALL_DARK, a))
 	ci.draw_colored_polygon(_half_disc(c, r, PI + rot, TAU + rot), Color(top, a))
@@ -1403,7 +1398,7 @@ static func draw_ball(ci: CanvasItem, c: Vector2, r: float, rot: float, a: float
 	ci.draw_line(c - d, c + d, Color(BALL_DARK, a), maxf(1.0, r * 0.22))
 	ci.draw_circle(c, r * 0.36, Color(BALL_DARK, a))
 	ci.draw_circle(c, r * 0.22, Color(1, 1, 1, a))
-	# 高光
+	# Highlight.
 	ci.draw_circle(c + Vector2(-r * 0.4, -r * 0.45), r * 0.18, Color(1, 1, 1, 0.55 * a))
 
 
@@ -1570,7 +1565,6 @@ static func draw_cinder_wisp(ci: CanvasItem, at: Vector2, heading: Vector2, age:
 	ci.draw_colored_polygon(outline, Color(tint.darkened(0.35), 0.83))
 	ci.draw_colored_polygon(PackedVector2Array([carried - Vector2(4.0, 0.0), tongue.lerp(carried, 0.33),
 		carried + Vector2(4.2, 0.0), carried + Vector2(0.0, 3.8)]), Color(tint.lightened(0.65), 0.93))
-
 
 
 static func draw_time_seed(ci: CanvasItem, origin: Vector2, center: Vector2, radius: float, progress: float) -> void:
